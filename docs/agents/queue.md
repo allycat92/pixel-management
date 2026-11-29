@@ -13,8 +13,8 @@
 |---|---|---|---|
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
-| GPT | `G41-lyra-3d` | REVIEW | art-inbox `17fa038`, QA `2ef2319`: 리라 8칸 기술 검사 통과(WARN: R5/R8 단검). Grok 검토·주인 승인 대기 |
-| Grok | `G42-lyra-motion-review` | READY | 리라 G41 단검·접지·머리 움직임 우선 검토 (`tasks/G42-lyra-motion-review.md`) |
+| GPT | `G41-lyra-3d` | REVIEW | art-inbox `17fa038`, QA `2ef2319`, Grok `37520ec` 유지 권고(메모: R4→R5 머리 약 3px, R5 단검·뒤 장화 겹침). 주인 승인 대기 |
+| Grok | `G42-lyra-motion-review` | REVIEW | `37520ec`: 유지 권고. 접지 6칸 목표 ±2px, R5 단검은 수정한다면 칼끝만. 실전 미확인, 80ms GIF와 4× 정지 기준 |
 
 ## 보류
 
