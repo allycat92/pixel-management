@@ -17,7 +17,7 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| Dot | `G46-kai-v4-video-repaint` | READY | 통과한 카이 실제 영상 16키를 재채색. 별도 후보 경로에만 납품; 기존 그림·게임 보존. (`tasks/G46-kai-v4-video-repaint.md`) |
+| Dot | `G46-kai-v4-video-repaint` | REVIEW | 후보 `eb656cb` (art-inbox). 1× 16칸 확인, 13→14 같은 지지발 4–5px 후퇴로 Grok 독립 검토 및 수정 대기. 게임 등록 금지. (`tasks/G46-kai-v4-video-repaint.md`) |
 | Dot | `G48-oswin-v1-video-repaint` | READY | G46 카이 납품 또는 명시적 보류 뒤, 오스윈 실제 영상 16키 재채색. 후보만 납품, 게임 보존. (`tasks/G48-oswin-v1-video-repaint.md`) |
 | Dot | `G50-seraphine-v3-video-repaint` | READY | G46·G48 납품 또는 명시적 보류 뒤 세라핀 실제 영상 16키 재채색. 후보만. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
