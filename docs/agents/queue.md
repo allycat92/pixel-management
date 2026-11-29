@@ -18,7 +18,7 @@
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
 | Dot | `G46-kai-v4-video-repaint` | REVIEW | 후보 `eb656cb` (art-inbox). 1× 16칸 확인, 13→14 같은 지지발 4–5px 후퇴로 Grok 독립 검토 및 수정 대기. 게임 등록 금지. (`tasks/G46-kai-v4-video-repaint.md`) |
-| Dot | `G48-oswin-v1-video-repaint` | READY | G46 카이 납품 또는 명시적 보류 뒤, 오스윈 실제 영상 16키 재채색. 후보만 납품, 게임 보존. (`tasks/G48-oswin-v1-video-repaint.md`) |
+| Dot | `G48-oswin-v1-video-repaint` | REVIEW | 후보 `77b6865` (art-inbox). 1×·4× 전투 모두 16칸 확인. 2→3 밀어올리는 부츠 움직임 독립 검토. 게임 등록 금지. (`tasks/G48-oswin-v1-video-repaint.md`) |
 | Dot | `G50-seraphine-v3-video-repaint` | READY | G46·G48 납품 또는 명시적 보류 뒤 세라핀 실제 영상 16키 재채색. 후보만. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
