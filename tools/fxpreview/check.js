@@ -22,6 +22,13 @@ const lits = [/#[0-9a-fA-F]{3,8}\b/, /rgba?\(/, /hsla?\(/, /'fx\//, /assets\//, 
 const hits = lits.filter((re) => re.test(code));
 hits.length ? fail(`skel.js has forbidden literals: ${hits.join(' ')}`) : ok('skel.js: no colour / art-path literals, no Math.random');
 
+// 화면을 그리는 모듈이 길드 난수(Math.random / 전역 rand)를 먼저 굴리면 로딩·프레임 타이밍에 따라 게임이 달라진다.
+for (const p of ['js/scene.js', 'js/battle.js']) {
+  const src = rd(p).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  /\bMath\s*\.\s*random\b|\brand\s*\(/.test(src)
+    ? fail(`${p}: uses the gameplay RNG`) : ok(`${p}: no direct gameplay RNG calls`);
+}
+
 // 2
 const ctx = { console, module: undefined };
 vm.createContext(ctx);

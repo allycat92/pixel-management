@@ -15,7 +15,6 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `C34-cosmetic-rng` | READY | 길드·전투 장식 애니메이션이 게임 난수를 쓰지 않게 장식 전용 난수로 — C33 해시 차이의 원인(엔진은 결정적) (`tasks/C34-cosmetic-rng.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
@@ -28,6 +27,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `C34-cosmetic-rng` | **DONE** (11-30, `dc5c5f2` 의 `js/battle.js`·`js/scene.js`·`tools/fxpreview/check.js` 합침): 길드·전투 장식이 각자 장식 전용 난수를 씀 — 지연 없음·배경 2.2초 지연·3초 대기 모두 대장 능력치·출격 해시 같음. 총괄 재시험: roll md5(그림자 포함) `f1712f75…`, battle.js 100 mismatch 0·miss 0, fxpreview check 통과 |
 | GPT | `Q30-regression-after-1129` | **DONE** (11-30, `a53d6fe` 보고만): 두 화면 폭 60일 — 오류·경고·가로 넘침·멈춤 0, 사망 0. 16칸 4명 한 전투 — 출격·귀환·1×·4× 관전 해시 모두 1014886204, 네 명 다 자기 시트로 16칸 표시(4× 한 판 카이 13/16은 화면 갱신 사이 건너뜀). 카이 첫 대기→달리기에서 발 하단 약 6px 올라감(공중 자세 시작) — 사실만 |
 | GPT | `C32-sheet-load-retry` | **DONE** (11-30, `2da9dd1` 의 `js/art.js` 만 합침): 시트 PNG 받기 실패(`ERR_INSUFFICIENT_RESOURCES` 재현) 뒤 1초·3초에 두 번 다시 받기, 관전 시작은 늦추지 않음. 총괄 재시험: roll md5 `f1712f75…` 일치, battle.js 100 mismatch 0·miss 0 |
 | Codex | `C33-crosscheck-sheet-retry` | **DONE** (11-30, `c4406d0`): 1/2회 실패 복구·최대 3회 확인. 「지연 성공 때 해시가 다름」은 C32 전부터 있던 것 — 총괄이 따로 조사(C34) |
