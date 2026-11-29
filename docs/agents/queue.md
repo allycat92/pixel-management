@@ -17,8 +17,6 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| Dot | `G48-oswin-v1-video-repaint` | REVIEW | v3 `807479b`, Grok `b6c2ff0` 애니메이션 PASS. 7→8 최하단 왼쪽은 뒤꿈치→중간 밑창으로 측정점이 바뀐 것. 실전 1×·4× 3판 각 16칸·판정 동일. 주인 승인 대기, 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
-| Dot | `G50-seraphine-v3-video-repaint` | REVIEW | v3 `807479b`, Grok `b6c2ff0` 애니메이션 PASS. 15번 접지 보정 확인, 3번 추가 보정은 선택 사항. 실전 1×·4× 3판 각 16칸·판정 동일. 주인 승인 대기, 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 
@@ -30,6 +28,8 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| Dot · Grok | `G48-oswin-v1-video-repaint` | **DONE** (11-29): 주인 승인 v3 `807479b` 등록. Grok `b6c2ff0` PASS. 등록 빌드 1×/4× 3판 각각 16/16칸·기존 판정과 일치. |
+| Dot · Grok | `G50-seraphine-v3-video-repaint` | **DONE** (11-29): 주인 승인 v3 `807479b` 등록. Grok `b6c2ff0` PASS. 등록 빌드 1×/4× 3판 각각 16/16칸·기존 판정과 일치. |
 | Dot · Grok | `G46-kai-v4-video-repaint` | **DONE** (11-29): 주인 승인한 카이 v3 `e1b9873` 등록. Grok `0682f9d` 애니메이션 PASS, 실전 1×·4× 3판 각 16칸·판정 동일. 14번 접지 보정 최대 2px. 다른 그림·코드 그대로. |
 | Grok · Dot | `G43-lyra-standing-motion` | **DONE** — 주인 승인: 실제 Grok 영상 기반 리라 달리기 16칸 등록. 단검 누락·루프 연결 수정. 실제 전투 1×/4× 3판에서 모두 16칸, 판정 해시 일치. |
 | Grok | `G42-lyra-motion-review` | 검토 종료 — G41 검토 결과 `37520ec` 보존. 주인은 G43 영상 기반 후속을 채택. |
