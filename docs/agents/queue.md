@@ -13,7 +13,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `G51-roderick-run-video` | READY | 2차 첫 항목: 로드릭 보병 원본 MP4만. 로드릭 검수 전 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
+| Grok | `G51-roderick-run-video` | FIX | v1 `6daac14` 실물 검수: 기준 배율 384px 칸에 창·망토가 안 들어가고 195→204 착지 단계가 빠짐. v2 원본만, 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
