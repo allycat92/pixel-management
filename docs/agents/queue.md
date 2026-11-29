@@ -18,8 +18,6 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
-| Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 
 ## 보류
 
@@ -29,6 +27,8 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `C32-sheet-load-retry` | **DONE** (11-30, `2da9dd1` 의 `js/art.js` 만 합침): 시트 PNG 받기 실패(`ERR_INSUFFICIENT_RESOURCES` 재현) 뒤 1초·3초에 두 번 다시 받기, 관전 시작은 늦추지 않음. 총괄 재시험: roll md5 `f1712f75…` 일치, battle.js 100 mismatch 0·miss 0 |
+| Codex | `C33-crosscheck-sheet-retry` | **DONE** (11-30, `c4406d0`): 1/2회 실패 복구·최대 3회 확인. 「지연 성공 때 해시가 다름」은 C32 전부터 있던 것 — 총괄이 따로 조사(C34) |
 | Dot · Grok | `G48-oswin-v1-video-repaint` | **DONE** (11-29): 주인 승인 v3 `807479b` 등록. Grok `b6c2ff0` PASS. 등록 빌드 1×/4× 3판 각각 16/16칸·기존 판정과 일치. |
 | Dot · Grok | `G50-seraphine-v3-video-repaint` | **DONE** (11-29): 주인 승인 v3 `807479b` 등록. Grok `b6c2ff0` PASS. 등록 빌드 1×/4× 3판 각각 16/16칸·기존 판정과 일치. |
 | Dot · Grok | `G46-kai-v4-video-repaint` | **DONE** (11-29): 주인 승인한 카이 v3 `e1b9873` 등록. Grok `0682f9d` 애니메이션 PASS, 실전 1×·4× 3판 각 16칸·판정 동일. 14번 접지 보정 최대 2px. 다른 그림·코드 그대로. |
