@@ -1,5 +1,7 @@
 # 도트 납품 대기열 (dot_queue)
 
+> **11-29 달리기 제작 방식 전환:** 기존 달리기는 등록 상태를 유지한다. 교체 및 아직 미등록 달리기 제작은 [G44 영상 기반 대기열](../../docs/agents/tasks/G44-gait-video-rollout.md)이 우선이다. 아래 3D 신규 요청은 디자인 참고용이며 그대로 진행하지 않는다. 마리솔 원화 보류 및 달리기 외 작업은 변경 없음.
+
 게임 브랜치(`claude/dot-fantasy-management-game-saupju`)의 이 파일이 **무엇을 그릴 차례인지**를 정한다.
 그림 쪽은 아래 「지금 차례」의 자기 줄만 하고, 결과는 **`art-inbox` 브랜치의 `art/inbox/`** 에 PNG + 납품 메모(`art/inbox/NOTES.md`)로 올린다.
 Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남기고, 이 표의 상태를 바꾼다.
