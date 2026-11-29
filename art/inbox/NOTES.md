@@ -2020,3 +2020,19 @@ RISKS AT GAME SIZE: 1×에서 뒤쪽 베일과 붉은 띠 윤곽을 각각 읽�
 본 방법: 등록용 96px 셀 및 [x4 확대](shots/G13/03-round3-preview-x4.png) 확인. 실전 재시험 미실행.
 측정: G1–G8 머리 y 469/472/465/464/469/472/465/464. G3 기준 조각 눈까지 50px/붉은 띠까지 149px, 동일 배율로 복제(눈은 목표보다 2px 아래). 같은 단계 짝 높이 차 0. y620 베일 뒤 x 99/98/90/90/99/98/90/90 (인접 최대 9px, 짝 0px). 동일 후방 붉은색 마스크 표본 면적 3776/3542/2951/2989/3672/3745/3139/2835px(평균에서 ±15% 이내; 마스크를 x<174/y665~764로 고정).
 남은 걱정: 1×에서 뒤쪽 베일과 붉은 띠 윤곽을 각각 읽기 어렵다. 철퇴 길이 18.0px 경고는 변경 범위 밖으로 남겨 둠.
+
+## gait/sheet_hero_lyra_run - 리라 — 가면 쓴 의적 (가면 의적) 이동
+CHECK: A — RESULT: PASS (with warnings)
+CHECK: B — RESULT: PASS (with warnings)
+WARN: 1 figure colours are between 150 and 170 from #FF00FF (allowed, but keep >= 170)
+DRY-RUN: sheet/hero/lyra: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 49.1
+REFERENCES LOADED: guide_run_a/b -> ok; guide_run_plain_a/b -> ok; size_run_a/b -> ok; preview_run.gif / preview_run_game_x4.gif -> ok (8 frames / 80ms); sheet_hero_lyra.png -> ok; portrait.png -> ok; pose.json -> ok.
+CHANGED: Original art rendered with the built-in image model using approved design and 3D pose references, then keyed, aligned and palette-normalized without rescaling the character. R1/R2/R3 standing toe x=294/218/143, R5/R6/R7 x=304/230/153 (guide 292/218/143 and 304/230/155); soles y=870, flights R4/R8 bottom y=840/844. One connected silhouette per frame.
+DEVIATIONS: (a) R1/R2 touch x=32, R7 touches x=351 without crossing; R5/R8 dagger does not follow the exact guide tip line, and +18px head height difference between half-cycles is visible in source. (b) Mask, burgundy curls, fleur-de-lis hood, coat and single dagger preserved; not pixel-identical to approved idle face. (c) Depth impression checked on static frames; wrist range, exact dagger rigidity, and one-frame hair lag were not verified.
+RISKS AT GAME SIZE: Look at R4→R5 for head bob; R5/R6 dagger may be hard to separate from the rear boot, and R8 tip is less distinct on dark ground. Converted 4× contact sheet reviewed; gameplay replay not run.
+3D GUIDE: The separate leg positions and exact contact toe ticks were useful. Dagger tip line and cape/near boot overlap need a second motion read.
+PROPOSALS: Grok to check R4→R5 bounce, R5/R8 dagger trajectory, and near/far leg change at 1×/4× before the owner's approval.
+## 판정 — gait/sheet_hero_lyra_run
+결과: Grok 검토 요청 · 주인 승인 대기 (기술 검수만 완료, 등록하지 않음)
+본 방법: 시트 4× 미리보기·8칸 접지와 비행 높이 검사.
+고칠 점: R5/R8 단검 경로와 R4→R5 머리 높이 차를 우선 비교.
