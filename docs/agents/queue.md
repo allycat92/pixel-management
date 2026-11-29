@@ -17,7 +17,6 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| Dot | `G46-kai-v4-video-repaint` | REVIEW | 카이 v3 `e1b9873`: Grok `0682f9d` 및 실전 QA 통과. 주인 승인 전 미등록. (`tasks/G46-kai-v4-video-repaint.md`) |
 | Dot | `G48-oswin-v1-video-repaint` | REVIEW | 오스윈 `77b6865`: Grok 동작 통과, 6→7→8→9 캔버스 재측정 중. 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
 | Dot | `G50-seraphine-v3-video-repaint` | FIX | 세라핀 `824c880`: Grok `0682f9d` FIX. 3·6·14·15번 지지 부츠/발목만 보정하고 같은 시드 확인. 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
@@ -31,6 +30,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| Dot · Grok | `G46-kai-v4-video-repaint` | **DONE** (11-29): 주인 승인한 카이 v3 `e1b9873` 등록. Grok `0682f9d` 애니메이션 PASS, 실전 1×·4× 3판 각 16칸·판정 동일. 14번 접지 보정 최대 2px. 다른 그림·코드 그대로. |
 | Grok · Dot | `G43-lyra-standing-motion` | **DONE** — 주인 승인: 실제 Grok 영상 기반 리라 달리기 16칸 등록. 단검 누락·루프 연결 수정. 실제 전투 1×/4× 3판에서 모두 16칸, 판정 해시 일치. |
 | Grok | `G42-lyra-motion-review` | 검토 종료 — G41 검토 결과 `37520ec` 보존. 주인은 G43 영상 기반 후속을 채택. |
 | GPT | `G41-lyra-3d` | 대체됨 — 8칸 3D 초안은 `17fa038` 보존, 등록하지 않음. G43 16칸 채택. |

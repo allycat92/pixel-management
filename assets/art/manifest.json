@@ -4358,7 +4358,7 @@
   },
   "sheet/hero/kai": {
     "file": "assets/art/sheets/sheet_hero_kai.png",
-    "h": 384,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -4393,16 +4393,24 @@
         "run": {
           "from": 7,
           "ms": [
-            80,
-            80,
-            80,
-            80,
-            80,
-            80,
-            80,
-            80
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40
           ],
-          "to": 14
+          "to": 22
         }
       },
       "cell": [
@@ -4470,6 +4478,38 @@
         [
           288,
           288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
       ],
       "gait": "light",
@@ -4478,11 +4518,11 @@
           "center": 192,
           "class": "light",
           "floor": 870,
-          "ms": 80,
+          "ms": 40,
           "pose": "art/requests/gait/run__hero_kai/pose.json",
           "src": [
-            "art/inbox/gait/sheet_hero_kai_run_a.png",
-            "art/inbox/gait/sheet_hero_kai_run_b.png"
+            "art/inbox/gait/video16/G46/sheet_hero_kai_run_a.png",
+            "art/inbox/gait/video16/G46/sheet_hero_kai_run_b.png"
           ],
           "step_px": 275.0,
           "stride": 45.5
