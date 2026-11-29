@@ -12,7 +12,7 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Grok | `G44-gait-video-rollout` | READY | 오스윈 v1 64–87 제한 PASS. **세라핀 원본 영상만** 시작. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G47-oswin-v1-video-trace` | READY | 오스윈 직접 영상 16키 추출·양손 칼 및 접지/공중 관절 추적. 후보 자료만. (`tasks/G47-oswin-v1-video-trace.md`) |
+| GPT | `G47-oswin-v1-video-trace` | REVIEW | 오스윈 영상 원본/관절/마네킹 16키와 두 속도 GIF, 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
 | Antigravity | `G46-kai-v4-video-repaint` | READY | 통과한 카이 실제 영상 16키를 재채색. 별도 후보 경로에만 납품; 기존 그림·게임 보존. (`tasks/G46-kai-v4-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
