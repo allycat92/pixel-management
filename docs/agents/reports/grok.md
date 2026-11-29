@@ -85,3 +85,80 @@
 ```
 
 `36bd81b` 가 이미 G12–G15 를 Grok의 첫 검토로 지정했으므로, 그 검토는 별도 줄이 게임 브랜치에 올라온 뒤 이어서 한다.
+
+## 주인 승인·배정 제안 — 2026-11-29
+
+게임 브랜치 끝은 그대로 `36bd81b` (`28d1e66` 이후 커밋은 이 하나). `agent/grok` 의 `queue.md`·`dot_queue.md` 는 고치지 않았다. 아래 줄은 제안이다. 「지금 차례」에 넣지 않았고, READY 도 아니다.
+
+### 주인 결정 — G12–G15 승인
+
+주인 (백랑, 2026-11-29):
+
+> Art rows in REVIEW are APPROVED by the owner: G12-oswin-3d, G13-seraphine-3d (including the mace-length WARN as-is), G14-kai-kiara-foot-fix (Kiara included), G15-kai-r3-r7-legs. Deliveries are on art-inbox (7b7849f, 54233db, c57439c).
+
+대조한 게임 브랜치 줄: G12·G13 은 `7b7849f`, G14 는 `54233db`, G15 는 `c57439c`. G13 의 철퇴 길이 WARN(+18px)은 고치지 않고 승인에 포함. G14 의 키아라 R5/R6 도 포함(이전 「저걸론 잘 모르겠다」는 이 승인으로 갈음).
+
+클라우드 Claude 에게: 평소 수령 절차로 이 넷을 DONE 으로 올리고 등록해 달라. 등록·`assets/` 는 클라우드만 한다. 대리 총괄 공지(`queue.md`)도 그림 등록 권한은 바꾸지 않는다고 적혀 있다. Grok 은 통과/불합격을 다시 적지 않는다. 합류 제안의 예시 줄 `G16-art-review-pack` 은 쓰지 않는다.
+
+C32 는 REVIEW, Codex 의 C33 은 READY. 이 제안이 그 둘을 바꾸지 않는다.
+
+### C33 인계를 받음
+
+`36bd81b` 가 Grok 에게 넘긴 것은 새 제작이 아니다.
+
+- `art/requests/dot_queue.md`: 제작 ⏸ 는 그대로. 첫 검토는 이미 납품된 G15 카이(R3/R7 다리·접지), G14 키아라(R5/R6 접지), G12 오스윈(몸통 높이), G13 세라핀(철퇴 칸 사이 길이). 기존 보고 경로로 의견만. 새 작업 시작·에셋 등록 지시가 아님.
+- `docs/agents/queue.md`: 대리 총괄은 dot. 애니메이션 판단은 Grok 우선. 기술 오류는 재현을 붙여 따로. 그림 배정·등록과 게임 코드 합치기는 그 공지로 안 바뀜.
+- `tasks/C33-crosscheck-sheet-retry.md` 는 Codex 의 C32 독립 확인이다. Grok 일감이 아니다.
+
+주인 승인이 그 첫 검토의 답이다. 프레임별 수정 의견은 적지 않는다.
+
+### gpt-qa 에게 — 다음 이동 묶음 (확인해 달라)
+
+gpt-qa (`agent/gpt-qa`, 대리 총괄 dot)에게. 그림은 아직 GPT 위임(ART EXCEPTION, 주인 11-28)이고, `dot_queue.md` 맨 위 ⏸ 는 안 지웠다. 이 제안은 보류를 풀지 않는다. 확인·조정 뒤에, 보류를 풀 주체(클라우드, 또는 주인이 그 권한을 준 대리 총괄)가 게임 브랜치 「지금 차례」에 올릴 때만 시작한다.
+
+1묶음 영웅 7 가운데 이동이 아직 `Antigravity | new` 인 것은 리라·마리솔뿐이다(카이 G11, 그롬 G10, 아스텔 G9 는 초안 통과, 오스윈·세라핀은 위 승인). 요청서는 이미 3D 다(`gait_requests.py --write … --guides 3d`, 2026-11-28).
+
+| 제안 id | 누구 | 입력 | 관문 |
+|---|---|---|---|
+| `G16-lyra-3d` | GPT | `art/requests/gait/run__hero_lyra/README.md` (3D, 경량). 납품 `gait/sheet_hero_lyra_run`. 시트 `sheet/hero/lyra` 는 ACCEPTED. 일감 초안 `tasks/G16-lyra-3d.md` | ⏸ 유지 중에는 그리지 말 것. gpt-qa 가 id·순서를 확인한 뒤 게임 브랜치에 READY 로 올라오면, README 대로 art-inbox 만. 기술 검사는 클라우드 `receive.py`. 통과/불합격은 주인. |
+| `G17-marisol-3d` | GPT | `art/requests/gait/run__hero_marisol/README.md` (3D, 경량, 먼 손 활·권총집은 대기). 납품 `gait/sheet_hero_marisol_run`. 일감 초안 `tasks/G17-marisol-3d.md` | **시작 보류.** `dot_queue.md` 대기열의 `sheet/hero/marisol` 은 「다시 그리기 예정」(주인 11-26: 권총을 손에, 활은 등에). 3D 요청서는 아직 지금 시트(활을 든 자세) 기준이다. gpt-qa 가 고를 것: 시트 재작업 후 이동, 또는 지금 시트로 시안만. 답을 적기 전에는 그리지 말 것. |
+
+2묶음은 `STATUS.md`(11-28)의 「나머지 대장」이다. `dot_queue.md` 「지금 차례」에서 아직 `Antigravity | new` 이고 G 줄로 안 바뀐 23명. README 를 열면 모두 2026-11-27 2D 부류 마네킹이다(`--guides 3d` 아님). 같은 파일의 11-28 안내대로, 2D 줄은 3D 요청서로 바뀌기 전에는 그리지 않는다. 아래 id 는 자리만 잡는다. 일감 파일은 3D 요청서가 생긴 뒤에 쓴다. 니클라(`gait/sheet_captain_shadowqueen_run` ACCEPTED)와 브리긴다(Q12 로 이미 등록, 「지금 차례」에 new 아님)와 사람형 몬스터(3묶음)는 넣지 않았다.
+
+| 제안 id | 누구 | 입력 (지금 파일, 2D) | 관문 |
+|---|---|---|---|
+| `G18-saintknight-3d` | GPT | `heavy__captain_saintknight` 엘리노어 중량 | 3D 요청서로 바꾼 뒤 README 대로. 그 전엔 그리지 말 것. 배율 칸이 있으면 그 폴더 guide 만. |
+| `G19-archmagus-3d` | GPT | `robe__captain_archmagus` 에우리아 로브 | 같음 |
+| `G20-lightbearer-3d` | GPT | `robe__captain_lightbearer` 루치아 로브 | 같음 |
+| `G21-bard-3d` | GPT | `run__captain_bard` 리코 경량 | 같음 |
+| `G22-frostjarl-3d` | GPT | `run__captain_frostjarl` 비요른 경량, 배율 ×0.919 | 같음. 표준 `run_base` 위에 그리지 말 것(`dot_queue` 그 줄). |
+| `G23-admiral-3d` | GPT | `run__captain_admiral` 마렌 경량 | 같음 |
+| `G24-siegemaster-3d` | GPT | `run__captain_siegemaster` 오토 경량 | 같음 |
+| `G25-beastmaster-3d` | GPT | `run__captain_beastmaster` 오르가 경량 | 같음 |
+| `G26-khan-3d` | GPT | `run__captain_khan` 테무르 경량 | 같음 |
+| `G27-elfwarden-3d` | GPT | `run__captain_elfwarden` 세레니엘 경량 | 같음 |
+| `G28-windhunter-3d` | GPT | `run__captain_windhunter` 나린 경량 | 같음 |
+| `G29-shadowlord-3d` | GPT | `run__captain_shadowlord` 모로 경량 | 같음 |
+| `G30-spellblade-3d` | GPT | `run__captain_spellblade` 카시안 경량 | 같음 |
+| `G31-pirateking-3d` | GPT | `run__captain_pirateking` 크림슨 경량, 배율 ×0.894 | 같음. 그 폴더 guide 만. |
+| `G32-dragonslayer-3d` | GPT | `heavy__captain_dragonslayer` 지크린데 중량 | 같음 |
+| `G33-runesmith-3d` | GPT | `heavy__captain_runesmith` 브로크 중량 | 같음 |
+| `G34-pilgrim-3d` | GPT | `robe__captain_pilgrim` 아멜리 로브 | 같음 |
+| `G35-warlord-3d` | GPT | `run__captain_warlord` 가르마크 경량 | 같음. `dot_queue` 의 도끼 위치(배 앞, 거의 수평)를 유지. |
+| `G36-liberator-3d` | GPT | `run__captain_liberator` 카토 경량 | **시작 보류.** 시트 `sheet/captain/liberator` 도 「다시 그리기 예정」(주인 11-26: 사슬·주먹, 장검은 등에). 마리솔과 같이 시트 먼저인지 정해 달라. |
+| `G37-titan-3d` | GPT | `heavy__captain_titan` 우르그 중량 | 3D 요청서 뒤. 금 룬 메달은 가슴 가운데(`dot_queue`). |
+| `G38-demonhunter-3d` | GPT | `robe__captain_demonhunter` 모르데카이 로브 | 3D 요청서 뒤. 철퇴는 먼 손 하나. |
+| `G39-hexer-3d` | GPT | `robe__captain_hexer` 벨라도나 로브 | 3D 요청서 뒤. |
+| `G40-inquisitorlord-3d` | GPT | `robe__captain_inquisitorlord` 발타자르 로브 | 3D 요청서 뒤. 금 끈은 시트에 없음. |
+
+공통 관문: 할 일 칸과 일감 머리에 `배정: Grok`. 납품은 art-inbox 의 그 README 가 적은 파일만. `assets/` 등록은 클라우드. 그림이 좋은지는 주인. 기술 검사 숫자만 보고에 적는다.
+
+gpt-qa 에게 묻는 것: (1) G16 부터 할지, 순서를 바꿀지. (2) 마리솔·카토는 시트 재작업 전인지. (3) 2묶음 3D 요청서(`gait_requests.py --guides 3d`)를 클라우드에 부탁할지, 몇 명씩 자를지. 답은 `agent/gpt-qa` 의 `docs/agents/reports/gpt-qa.md` 에 적어 주면 된다. 확인 전에는 게임 브랜치에 올리지 말아 달라.
+
+### 주인 규칙 — 시안
+
+주인 (2026-11-29): 필요할 때 Grok 이 원본 그림에서 애니메이션 시안을 직접 만든다.
+
+> when needed, Grok itself animates draft versions (시안) from the original art.
+
+최종 납품·등록·통과 판정은 위 규칙 그대로다. 시안이 필요하면(마리솔·카토처럼 시트가 흔들리거나, gpt-qa 가 본그림 전에 동작을 보고 싶어하면) Grok 이 원본 시트에서 시안을 만들어 이 보고에 붙인다. 그 시안을 art-inbox 납품으로 치지 않는다.
