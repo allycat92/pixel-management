@@ -13,7 +13,7 @@
 |---|---|---|---|
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
-| GPT | `G41-lyra-3d` | READY | 배정: Grok — 리라 경량 달리기 8프레임(3D 가이드), 승인 원본 기준. (`tasks/G41-lyra-3d.md`) |
+| GPT | `G41-lyra-3d` | REVIEW | 배정: Grok — 리라 경량 달리기 8프레임(3D 가이드), 승인 원본 기준. (`tasks/G41-lyra-3d.md`) |
 
 ## 보류
 

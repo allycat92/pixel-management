@@ -1736,3 +1736,10 @@ console.error(seed,rows.length,extra.length);
 **재현 경로:** `python3 tools/serve.py` → Q29의 동일 시험 저장·의뢰(고블린 레벨 5, 규모 4, 2일) → 82일 귀환 관전. Playwright의 새 프로필에서 초기 탐색 전에 `sheet_captain_lancer.png*`만 첫 1/2/3 요청에 `connectionfailed`를 넣는다. `Image`의 실제 load/error와 Canvas 본체 그리기를 관찰하고 관전은 스킵하지 않는다.
 
 **관문:** `node --check js/art.js` 통과. `SIM_JSON=1 node tools/sim/bot.js 6 200` 전후 출력 바이트 일치, md5 `f1712f75dd50877f69a65caf254be083`. `node tools/sim/battle.js 100` 전후 400회 중 `win/lose mismatches: 0`, 각 결과 `miss=0`, 시간 제한 0.
+
+## G41-lyra-3d — 리라 경량 달리기 8칸
+
+- 승인 대기 시트와 초상화, 3D 가이드를 기준으로 8칸 제작. 두 PNG는 art-inbox의 `art/inbox/gait/sheet_hero_lyra_run_{a,b}.png`. 게임 등록 아님.
+- 원본 1536×1024 두 장, 배율 0.1654, 96px 칸, 80ms, runStride 49.1. 발끝 R1/R2/R3 294/218/143, R5/R6/R7 304/230/153px(목표와 ±2), 접지 y870, 공중 y840/844. 프레임마다 연결 성분 1.
+- check_delivery A/B PASS (각 1색 RGB 거리 161.6 WARN). 3D 검사는 WARN: R1/R2/R7 경계선 접촉(넘어감 0), R5/R8 단검 끝이 안내 선에서 벗어남. gait_body PASS (H1 0.050, H2 0.113, H3 1.17, V1 1.005). add_gait dry-run PASS.
+- [실제 변환 4× 확인 컷](shots/G41/01-preview-x4.png)에서 의상과 실루엣은 유지. Grok 우선 검토: R4→R5 머리 높이 변화, R5/R6 뒤쪽 장화와 단검 분리, R8 단검 가독성. 게임 실전은 미확인. 사용자 승인 전 시트·manifest에 반영하지 않는다.
