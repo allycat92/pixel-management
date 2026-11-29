@@ -17,9 +17,9 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 
 ## 지금 차례 (그림 쪽은 이 절만 보면 된다 — 위에서부터)
 
-> **⏸ 전부 보류 (주인 2026-11-28): 그림 납품을 멈춘다.** 그래픽 제작 방식을 다시 정하는 중이다. 아래 줄은 하나도 시작하지 말고, 그리던 것도 art-inbox 에 올리지 말고 멈춘다(작업 파일은 PC 에 보관). 클라우드는 이 표시를 지울 때까지 납품을 받지 않는다. 새 지시는 이 자리에 적는다.
+> **▶ 납품 보류 해제 (주인 2026-11-29).** 만들어진 납품은 수령·검수한다. 이번에 제작을 시작하는 새 일감은 게임 대기열에서 READY로 연 리라 G41이다. 예전 2D 요청·개별 의존성은 기존대로 보류한다.
 
-> **애니메이션 검토: Grok 우선 (주인 2026-11-29).** 카이 G15·키아라 G14·오스윈 G12·세라핀 G13은 `agent/grok` 보고 `265565a`에 주인 승인 전달이 있어 중복 검토를 멈춘다. 승인 납품은 11-29 대리 총괄이 게임에 등록했다. 새 제작 보류는 그대로이며, Grok과의 검토·배정 제안은 `agent/grok`에서 주고받는다.
+> **애니메이션 검토: Grok 우선 (주인 2026-11-29).** 카이 G15·키아라 G14·오스윈 G12·세라핀 G13은 `agent/grok` 보고 `265565a`에 주인 승인 전달이 있어 중복 검토를 멈춘다. 승인 납품은 11-29 대리 총괄이 게임에 등록했다. 후속작은 게임 대기열에서 순서대로 열며, Grok과의 검토·배정 제안은 `agent/grok`에서 주고받는다.
 
 > **▶ 그림은 당분간 GPT 가 한다 (주인 2026-11-28: 「안티그래비티 한도를 확인하고 바꾸자는 지시 전까진 GPT 에 위임」).** 새 그림은 모두 **3D 마네킹 안내 그림** 방식(「싹 다 저렇게 돌리자」)으로 요청서를 다시 만들어 `docs/agents/queue.md` 의 `G…` 줄로 GPT 에게 간다. 아래 예전 2D 줄은 3D 요청서로 바뀔 때까지 보류.
 
@@ -42,7 +42,7 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 | GPT `G2` | **초안 통과·등록** (11-28) | `gait/sheet_captain_tactician_run` | 대장 전술가 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_tactician/README.md` |
 | GPT `G15` | **승인본 등록 (11-29, `c57439c`; G14 카이분 대체)** | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
 | ~~Antigravity~~ → GPT `G10` | 3D 로 교체 | `gait/sheet_hero_grom_run` | 그롬 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_grom/README.md` |
-| Antigravity | new | `gait/sheet_hero_lyra_run` | 리라 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_lyra/README.md` |
+| GPT `G41` | **DOT_READY** (11-29) | `gait/sheet_hero_lyra_run` | 리라 경량 3D 달리기 8프레임. `art/requests/gait/run__hero_lyra/README.md` · 공식 일감 `docs/agents/tasks/G41-lyra-3d.md` |
 | Antigravity | new | `gait/sheet_hero_marisol_run` | 마리솔 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_marisol/README.md` |
 | GPT `G12` | **승인본 등록 (11-29, `7b7849f`)** | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
 | ~~Antigravity~~ → GPT `G9` | 3D 로 교체 | `gait/sheet_hero_astel_run` | 아스텔 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_astel/README.md` |

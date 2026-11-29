@@ -13,11 +13,11 @@
 |---|---|---|---|
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
+| GPT | `G41-lyra-3d` | READY | 배정: Grok — 리라 경량 달리기 8프레임(3D 가이드), 승인 원본 기준. (`tasks/G41-lyra-3d.md`) |
 
 ## 보류
 
-- `G41-lyra-3d` — 배정 제안: Grok. 리라 3D 달리기 최초 후보. 요청서 준비만 됨, 제작 보류 해제 및 별도 READY 전에는 시작하지 않는다 (`tasks/G41-lyra-3d.md`).
-- `G16-art-review-pack`: `agent/grok` 보고 `265565a`에 G12–G15 주인 승인 전달이 올라와 중복 검토 중지. 이후 G12–G15 승인본은 11-29 대리 총괄이 게임에 등록했다. 리라 등 후속 제작은 별도 해제 전까지 보류.
+- `G16-art-review-pack`: `agent/grok` 보고 `265565a`에 G12–G15 주인 승인 전달이 올라와 중복 검토 중지. 이후 G12–G15 승인본은 11-29 대리 총괄이 게임에 등록했다. 별개인 리라 후속은 G41로 진행한다.
 
 ## 끝난 일
 
