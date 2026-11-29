@@ -17,8 +17,8 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| Dot | `G48-oswin-v1-video-repaint` | REVIEW | v3 `807479b`: 8·9번 뒤꿈치 너비 64/66px, 발끝 최대 2px. 7→8 최하단 왼쪽 가장자리 +3~4px는 독립 확인. 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
-| Dot | `G50-seraphine-v3-video-repaint` | REVIEW | v3 `807479b`: 15번만 10px 후퇴, 14→15·15→16 발끝 1× 2~3px/4× 1px. 독립 확인. 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
+| Dot | `G48-oswin-v1-video-repaint` | REVIEW | v3 `807479b`, Grok `b6c2ff0` 애니메이션 PASS. 7→8 최하단 왼쪽은 뒤꿈치→중간 밑창으로 측정점이 바뀐 것. 실전 1×·4× 3판 각 16칸·판정 동일. 주인 승인 대기, 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
+| Dot | `G50-seraphine-v3-video-repaint` | REVIEW | v3 `807479b`, Grok `b6c2ff0` 애니메이션 PASS. 15번 접지 보정 확인, 3번 추가 보정은 선택 사항. 실전 1×·4× 3판 각 16칸·판정 동일. 주인 승인 대기, 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 
