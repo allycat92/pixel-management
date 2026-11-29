@@ -241,7 +241,7 @@ G42 는 제작이 아니다. 게임 브랜치 `9401321` 의 `tasks/G42-lyra-moti
 
 주인 2026-11-29 12:06, Grok 에게 직접: 「아니, 내가 지시하려던건 원화를 바탕으로 너는 동영상 동작을 만들고, gpt쪽에서 그걸 프레임으로 끊는거였는데.」
 
-픽셀을 잘라 돌린 `4b8dc6e` 실험은 남기되 폐기다. 동작 소스는 `art/drafts/grok/G43-lyra-standing-motion/video/lyra_run_motion_v1.mp4` (1280×720, 24fps, 145프레임, 마젠타 배경, 제자리). 입력 정지는 `ref_idle.png`, 훑어보기는 `contact_v1.png`.
+픽셀을 잘라 돌린 `4b8dc6e` 실험은 남기되 폐기다. `8f88989` 에서 Dot 이 그 실험의 다리는 궤적이 약하다고 했다. 동작 소스는 `art/drafts/grok/G43-lyra-standing-motion/video/lyra_run_motion_v1.mp4` (1280×720, 24fps, 145프레임, 마젠타 배경, 제자리). 입력 정지는 `ref_idle.png`, 훑어보기는 `contact_v1.png`.
 
 하체 자기상관으로 한 주기는 24프레임(1초), 한 걸음은 12프레임이다. 0-based 로 제안하는 8키: R1 62, R2 63, R3 64, R4 66, R5 67, R6 70, R7 71, R8 76. 62–70 은 단검이 몸 뒤에 있고, 71은 가운데, 76 공중은 앞으로 흔들린다. 77은 더 앞이다. 참고 띠는 `video/suggested_keys.png`. 최종 칸은 만들지 않았다.
 
