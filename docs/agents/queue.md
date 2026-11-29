@@ -13,11 +13,14 @@
 |---|---|---|---|
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
-| Grok | `G16-art-review-pack` | READY | 카이 G15·키아라 G14·오스윈 G12·세라핀 G13 납품 애니메이션 검토 및 우선 수정 제안 (`tasks/G16-art-review-pack.md`) |
 | GPT | `G15-kai-r3-r7-legs` | REVIEW | (art-inbox `c57439c`) 카이 R3 다리 분리·바닥 선 제거, R7 다리 분리 — 기술 검사 PASS, 떨어진 조각 0. **주인 판정 대기** |
 | GPT | `G14-kai-kiara-foot-fix` | REVIEW | (art-inbox `54233db`) 카이 R7 발끝 85→159(가이드 159), 화면 미끄러짐 −8.9→+1.9px; 키아라 R5/R6 밑창 중심 ±3px 조정. 주인: 마네킹 개정 OK, 키아라는 「저걸론 잘 모르겠다」(판정 보류), 카이는 다리 뭉개짐 → G15 |
 | GPT | `G12-oswin-3d` | REVIEW | (art-inbox `7b7849f`) 오스윈 3차 — 몸 검사 PASS(얼굴 비율 1.00, 폭 출렁임 0, 가라앉음 없음 1.024). **주인 판정 대기** |
 | GPT | `G13-seraphine-3d` | REVIEW | (art-inbox `7b7849f`) 세라핀 3차 — 몸 검사 PASS(짝 차이 0, 얼굴 0.95), 철퇴 길이 +18px까지 변함(WARN). **주인 판정 대기** |
+
+## 보류
+
+- `G16-art-review-pack`: `agent/grok` 보고 `265565a`에 G12–G15 주인 승인 전달이 올라와 중복 검토 중지. 승인 전달과 게임 등록은 별개이며, 납품은 아직 등록되지 않았다. 리라 등 후속 제작은 별도 해제 전까지 보류.
 
 ## 끝난 일
 
