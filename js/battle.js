@@ -2086,7 +2086,13 @@ const Battle = (() => {
     } catch (e) { return 128; }
   }
 
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  // 그리기 효과만 이 난수를 쓴다. 전투 판정은 기존 전투 시드를 그대로 쓴다.
+  let cosmeticSeed = 0x4241544c;
+  function cosmeticRandom() {
+    cosmeticSeed = (Math.imul(cosmeticSeed, 1664525) + 1013904223) >>> 0;
+    return cosmeticSeed / 4294967296;
+  }
+  const rnd = (a, b) => a + cosmeticRandom() * (b - a);
   function spawn(view, n, x, y, o) {
     for (let i = 0; i < n && view.parts.length < 500; i++) {
       const ang = o.ang != null ? o.ang + rnd(-o.spread, o.spread) : rnd(0, Math.PI * 2);
@@ -2202,7 +2208,7 @@ const Battle = (() => {
     if (!f.shot) {
       if (sp && f.aoe) view.vfx.push({ type: 'whirl', t: 0, max: 0.45, x: X, y: Y - 12 - LIFT, r: Math.max(24, f.aoe * Z), color: '#cfe8ff' });
       if (sp && f.stun) T.forEach(([x, y]) => {
-        view.vfx.push({ type: 'quake', t: 0, max: 0.6, x, y, r: 26 + (f.aoe || 0) * Z * 0.6, seed: Math.random() * 10 });
+        view.vfx.push({ type: 'quake', t: 0, max: 0.6, x, y, r: 26 + (f.aoe || 0) * Z * 0.6, seed: cosmeticRandom() * 10 });
         spawn(view, 12, x, y, { ang: -Math.PI / 2, spread: 1.2, sp: [40, 120], life: [0.3, 0.6], color: '#b0987a', size: 3, add: false, grav: 300 });
       });
       if (sp && f.exec) T.forEach(([x, y]) => view.vfx.push({ type: 'xslash', t: 0, max: 0.35, x, y: y - 14 - LIFT }));
@@ -2227,7 +2233,7 @@ const Battle = (() => {
       const ang = Math.atan2(ty - LIFT - by, tx - X);
       for (let i = 0; i < 40; i++) {
         view.parts.length < 500 && view.parts.push({ x: X, y: by, vx: Math.cos(ang + rnd(-0.35, 0.35)) * rnd(160, 320), vy: Math.sin(ang + rnd(-0.35, 0.35)) * rnd(160, 320),
-          life: -rnd(0, 0.3), max: rnd(0.4, 0.7), size: 4, color: f.shot === 'fire' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffd84a') : '#c07aff', add: true, grav: 0, rise: 0 });
+          life: -rnd(0, 0.3), max: rnd(0.4, 0.7), size: 4, color: f.shot === 'fire' ? (cosmeticRandom() < 0.5 ? '#ff7a2a' : '#ffd84a') : '#c07aff', add: true, grav: 0, rise: 0 });
       }
     }
   }
@@ -2245,7 +2251,7 @@ const Battle = (() => {
   };
   function updateAmbient(view, dt) {
     const A = AMBIENT[view.terrain] || AMBIENT.plains;
-    if (Math.random() < A.n * dt * 8 && view.amb.length < 80) {
+    if (cosmeticRandom() < A.n * dt * 8 && view.amb.length < 80) {
       view.amb.push({ x: rnd(-20, CW), y: rnd(0, CH), vx: rnd(A.drift[0], A.drift[1]), vy: rnd(A.fall[0], A.fall[1]), life: 0, max: A.life * rnd(0.7, 1.3), ph: rnd(0, 6) });
     }
     view.amb.forEach((p) => { p.life += dt; p.x += p.vx * dt + Math.sin(p.life * 2 + p.ph) * 6 * dt; p.y += p.vy * dt; });
@@ -2360,7 +2366,7 @@ const Battle = (() => {
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, v.color);
         ctx.fillStyle = g; ctx.fillRect(Math.round(v.x - v.w / 2), Math.round(v.y - 90), v.w, 90);
         ctx.drawImage(glow(v.color, 16), v.x - 16, v.y - 16);
-        if (Math.random() < 0.3) spawn(view, 1, v.x + rnd(-v.w, v.w), v.y, { ang: -Math.PI / 2, spread: 0.2, sp: [40, 80], life: [0.3, 0.6], color: '#e8ffe8', size: 2 });
+        if (cosmeticRandom() < 0.3) spawn(view, 1, v.x + rnd(-v.w, v.w), v.y, { ang: -Math.PI / 2, spread: 0.2, sp: [40, 80], life: [0.3, 0.6], color: '#e8ffe8', size: 2 });
       } else if (v.type === 'burst') {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.max(0, 1 - k) * dim;
@@ -2552,7 +2558,7 @@ const Battle = (() => {
         }
       }
       // 거미줄에 걸림: 몸통에 들러붙은 거미줄 (남은 시간이 0.4초 아래면 옅어진다)
-      if (u.slowUntil > st.t) drawWebOn(ctx, X, Y - Math.round(S.h * 0.45), S.h, u.slowUntil - st.t, u.webSeed || (u.webSeed = 1 + Math.floor(Math.random() * 7)));
+      if (u.slowUntil > st.t) drawWebOn(ctx, X, Y - Math.round(S.h * 0.45), S.h, u.slowUntil - st.t, u.webSeed || (u.webSeed = 1 + Math.floor(cosmeticRandom() * 7)));
       if (u.g.routed && Math.floor(now / 250) % 2) text(ctx, '!', X, top - 2, 14, '#ffffff');
     }
     // 큰 괴물(1.5배 우두머리·거대 괴물·보스)의 몸이 먼저(뒤쪽에) 그린 아군 단원을 덮으면, 그 괴물 몸 자리 안에서만 단원을 반투명하게
@@ -2639,7 +2645,7 @@ const Battle = (() => {
         ctx.globalAlpha = 0.9; ctx.drawImage(glow(col, r), X - r, Y - r);
         ctx.globalAlpha = 0.5; ctx.drawImage(glow(col, r), X - dx * 10 - r, Y - dy * 10 - r);
         px(ctx, Math.round(X) - 2, Math.round(Y) - 2, 4, 4, '#ffffff');
-        if (Math.random() < 0.5) spawn(view, 1, X, Y, { sp: [5, 30], life: [0.15, 0.3], color: col, size: 2 });
+        if (cosmeticRandom() < 0.5) spawn(view, 1, X, Y, { sp: [5, 30], life: [0.15, 0.3], color: col, size: 2 });
       }
     });
     ctx.globalAlpha = 1;

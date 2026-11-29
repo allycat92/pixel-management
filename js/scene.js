@@ -6,6 +6,13 @@ const Scene = (() => {
   let cvs, ctx, bg;
   const actors = new Map(); // mercId -> {x, y, tx, ty, flip, wait, phase}
   let tick = 0;
+  // 배경 로딩·그리기 횟수가 길드의 판정 난수를 바꾸지 않도록 장식 전용으로 굴린다.
+  let cosmeticSeed = 0x5343454e;
+  function cosmeticRandom() {
+    cosmeticSeed = (Math.imul(cosmeticSeed, 1664525) + 1013904223) >>> 0;
+    return cosmeticSeed / 4294967296;
+  }
+  const cosmeticInt = (a, b) => a + Math.floor(cosmeticRandom() * (b - a + 1));
 
   // 덧그림 자리: 코드로 그린 방(code)과 일러스트 배경(art: assets/art bg/guild/day|night, 320x120)은 가구 위치가 다르다.
   //  board: 의뢰 쪽지 [x, y, 가로 간격, 세로 간격], fire: 불꽃 [왼쪽 x, 바닥 y, 빛 중심 x, y], counter: 바텐더 앞에 다시 그릴 카운터 [x, y, w, h],
@@ -29,8 +36,8 @@ const Scene = (() => {
     return pic;
   }
   function spot(L) {
-    const z = L.walk[rand(0, L.walk.length - 1)];
-    return { x: rand(z[0], z[1] - 16), y: rand(z[2], z[3]) - 16 };
+    const z = L.walk[cosmeticInt(0, L.walk.length - 1)];
+    return { x: cosmeticInt(z[0], z[1] - 16), y: cosmeticInt(z[2], z[3]) - 16 };
   }
 
   function init(canvasEl) {
@@ -153,15 +160,15 @@ const Scene = (() => {
     const [fx, base, gx, gy] = L.fire;
     const cols = ['#f2c94c', '#f39c12', '#e74c3c', '#fff4b0'];
     for (let i = 0; i < 26; i++) {
-      const x = fx + Math.floor(Math.random() * 20);
-      const h = 4 + Math.floor(Math.random() * 12);
+      const x = fx + Math.floor(cosmeticRandom() * 20);
+      const h = 4 + Math.floor(cosmeticRandom() * 12);
       const y = base - h;
-      px(ctx, x, y, 1, h, cols[Math.floor(Math.random() * 3)]);
+      px(ctx, x, y, 1, h, cols[Math.floor(cosmeticRandom() * 3)]);
     }
     px(ctx, fx + 6, base - 8 + (tick % 2), 4, 6, cols[3]);
     // 바닥에 비치는 불빛
     const glow = ctx.createRadialGradient(gx, gy, 4, gx, gy, 60);
-    glow.addColorStop(0, `rgba(242, 160, 60, ${0.18 + Math.random() * 0.06})`);
+    glow.addColorStop(0, `rgba(242, 160, 60, ${0.18 + cosmeticRandom() * 0.06})`);
     glow.addColorStop(1, 'rgba(242, 160, 60, 0)');
     ctx.fillStyle = glow;
     ctx.fillRect(220, 70, 100, 50);
@@ -175,8 +182,8 @@ const Scene = (() => {
       if (!actors.has(m.id)) {
         const p = spot(LAYOUT[layoutName]);
         actors.set(m.id, {
-          x: p.x, y: p.y, tx: 0, ty: 0, flip: Math.random() < 0.5,
-          wait: rand(5, 30), phase: rand(0, 3),
+          x: p.x, y: p.y, tx: 0, ty: 0, flip: cosmeticRandom() < 0.5,
+          wait: cosmeticInt(5, 30), phase: cosmeticInt(0, 3),
         });
         const a = actors.get(m.id); a.tx = a.x; a.ty = a.y;
       }
@@ -202,7 +209,7 @@ const Scene = (() => {
         if (m.status !== 'injured') {
           const p = spot(L);
           a.tx = p.x; a.ty = p.y;
-          a.wait = rand(8, 40);
+          a.wait = cosmeticInt(8, 40);
         }
         return;
       }
