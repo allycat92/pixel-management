@@ -472,3 +472,132 @@ Visual check of the numbered sheet and GIF: one straight infantry lance, same tw
 Dot에게: v1의 **141–227 포함** 게이트 1 원본 검수를 부탁한다. 16키는 위 목록. PASS 전에는 추출·재채색 금지. 201–203은 키에서 제외. 다른 캐릭터·마상·후처리는 이 관문이 끝나기 전에 시작하지 말 것.
 
 Dot: please run gate-1 source QA on v1 **141–227 inclusive**. Use the 16 keys above. No extract/repaint before PASS. Leave 201–203 out of the key set. Hold other characters, mounted sheets, and post-process until this gate finishes.
+
+## Grok→gpt-qa G51 v5 — 2026-11-29 19:46
+
+로드릭 보병 원본 영상 v5 자가 검사 결과 **PASS** (칸 폭·높이, 접지, 주기, 고유 자세). 추출·재채색은 하지 않았다. GitHub에는 올리지 않았고, 클라우드 에이전트도 호출하지 않았다. 포장만 `/workspace/g51/v5/deliver/`에 두었다. **Dot 게이트 1 QA를 요청한다.** 다만 아래 설계 변경(대기와 다른 수직 포트암 휴대)과 창끝이 영상 상단에 닿거나 1–수 픽셀 잘리는 점은 Dot이 함께 판단해야 한다.
+
+v2(`aca3e5cb8ec2d17ecedf54e2f750d37f273dee9cc80d5597ef05924db6b7bd42`), v3(`389c67d2e98122fee1c6a91d46727fa2734ccc5d16a3ed50224cf0c231d592a6`), v4(`f9bbd506cfd706764429a2d858395dcd3e9d43950859b46ca10de153c3a05807`)는 자가 검사에서 이미 반려해 올리지 않았다. 루프·16키 합집합 시트 폭은 v2 461.8, v3 406.6, v4 414.9였다.
+
+Roderick infantry source video v5 self-check: **PASS** on sheet fit (width and height), contacts, cycles, and distinct poses. No tracing or repaint. Nothing was written to GitHub and no cloud agent was called. Package is at `/workspace/g51/v5/deliver/`. **Requesting Dot gate-1 QA.** The port-arms carry (a design change vs the idle diagonal) and frequent lance-tip contact with the video top are known issues for Dot to judge. v2, v3 and v4 were self-rejected and not uploaded (unions 461.8, 406.6, 414.9 sheet px).
+
+경로 / target path: `art/drafts/grok/G44-gait-video/sheet_captain_lancer/v5/`.
+
+입력은 이전과 같다: 게임 `0175bcfb` `art/inbox/sheet_captain_lancer.png`, blob `e08e6784`. padded crop 363×428. `crop_idle.png` sha256 `f142f38eee0f67d220d01fcc9ab65539d0aa27ff9a3bed92e03cef9332ff120d`. `ref_frame.png` ×1.45, 526×621 at (377,79). 시트 환산은 영상 픽셀 × 428/621.
+
+### 파일 / files (SHA256)
+
+- `roderick_run_v5.mp4` — `597d840a40226a8e931934ad4cc3dc07ac1add025b618a74ea4ebb0c0bf6b18f` — 1280×720, 24fps, 289프레임, 12.041667초, 8,498,317 bytes
+- `crop_idle.png` — `f142f38eee0f67d220d01fcc9ab65539d0aa27ff9a3bed92e03cef9332ff120d`
+- `contact_226_247.png` — `ca1f13fd541f9c776f9020235f1dee84b5b748cd027968af4f35acc9a348796e` — 구간 226–247 포함, 번호 접촉표. 16키는 `*` 표시
+- `loop_226_247.gif` — `dfff18dba550af00ce440fb255d4e78f5e2b3f7c9810b4a6e772eb8989ab32f1` — 같은 구간, 360×450, GIF 40ms/프레임, 22장, 루프
+
+### 시트 칸 기하 / cell geometry (높이 검사)
+
+`/workspace/g51/sheet.png`는 1536×1024, 마젠타 위 자세 4개가 **한 줄**이다. `rev.py`의 `cells()`는 384폭 열로 자르고, `cell0.png`–`cell3.png`는 각각 **384×1024**다. 전경은 y=431–870, 대기 타이트 상자 (34,459,385,871), 바닥 y=870. 문서(`docs/pc_cloud_protocol.md`)도 “자세 4개 한 줄, 발바닥 y=870”이다. (2×2·칸 높이 512는 기마 시트 `sheet_captain_lancer_mounted.png`의 레이아웃이다.)
+
+따라서 이 보병 시트의 칸은 **384×1024**이지, 1024/2=512가 아니다.
+
+The infantry sheet is four poses in one row. Cell size is **384×1024**, not 512.
+
+### 휴대 설계 변경 / carry design change — for Dot
+
+대기(idle)는 창을 앞으로 기울인 대각 휴대(시트에서 약 35°, 창끝이 오른쪽 위, 깃발이 창끝 아래)이다. v5는 처음 약 1초 동안 창을 수직에 가까운 **포트암(port-arms)** 으로 들어 올리고, 이후 달리기 내내 그 자세를 유지한다. 창끝은 투구 바로 위, 파란 깃발은 창끝 옆. 망토는 등에 가깝게 내려온다. 보폭은 짧고 컴팩트하다.
+
+This is a **design change** from the idle, not a bug in the usual sense. Dot should judge whether a vertical port-arms run is acceptable for Roderick, or whether the next take must keep the idle’s diagonal-forward carry.
+
+검사 (a):
+
+- **창은 한 자루, 곧은 자루, 길이는 대략 일정하다.** 대기 시트에서 창끝 (384,503)부터 자루 끝을 따라가면 약 **361–389 시트 px**(×1.45면 영상 약 524–566px), 각도 약 35°. 영상 0번은 대기와 같은 대각 휴대로 보인다. 올린 뒤, 창끝이 화면 안에 있는 자세(예: 47·52·110·220)의 끝-끝 길이는 약 514–557 영상 px. y=0에 닿는 프레임의 보이는 길이는 하한 약 520–568로, 대기 길이와 맞다. 길이의 갑작스러운 점프나 두 번째 창은 없다.
+- **손은 처음부터 끝까지 두 손, 같은 자루 위.** 대기와 같이 앞손(깃발에 가깝)과 뒷손이 자루를 잡는다. 깃발은 **모든 289장에서 창끝에 남아 있다**(flag 픽셀 최소 5,627, 루프 최소 5,978).
+- **올리기 동안 손 간격은 바뀐다.** 0–24는 대기와 같은 넓은 간격. 26–32에서 두 손이 자루를 따라 미끄러지며 가슴 앞으로 모이고, 32 이후는 밀착한 포트암 그립으로 고정된다. 한 손이 떨어졌다가 다시 잡는 장면은 없다. 루프(226–247)에는 이 전환이 들어가지 않는다.
+
+### 올리기 전환은 루프에서 제외 / raise excluded (b)
+
+- 0–21: 대기에 가까운 대각 휴대, 22프레임 홀드(이웃 차이 대부분 <1%, 최대 3.93%).
+- 22–38: 창을 들어 올리는 전환(26부터 각도가 커지고, 30부터 창끝이 y=0에 닿음).
+- 39–52: 수직 휴대의 제자리 자세, 14프레임 홀드(이웃 차이 다수 <1%).
+- 달리기 시작은 약 53. 주기가 안정되는 것은 약 63–72 이후.
+
+조건 (b)대로 이 전환·홀드는 포장 루프에 넣지 않았다. v4와 같은 중간 70프레임 동결은 달리기 구간에 없다.
+
+### 주기 / cycle — PASS (≥2 clean copies)
+
+달리기 구간의 자기상관 최적 지연은 **22프레임**(평균 15.89%, 반주기 11은 평균 19.73%). 22가 좌+우 한 주기이다. 안정화 이후 클립에 약 10번 반복된다. 초반 53–62는 정지에서 달리기로 들어가는 전환(53↔75=34%)이라 루프에 쓰지 않았다.
+
+중간에 **118–125 약 8프레임 점프·발 번짐**이 있다(ymax 647–653, 바닥에서 약 40영상 px, 발 실루엣이 마젠타로 녹는 아티팩트). 이 구간은 루프에서 제외했다. 그 앞(72–93 등)과 뒤(126 이후)는 같은 22프레임 주기가 다시 맞는다.
+
+포장 루프: **226 포함–247 포함** (0-based, inclusive), 22프레임, 한 주기. 이음 247→226 = **6.98%**, 이웃 247→248 = 11.74%(이음이 더 작다). 226↔248(다음 같은 위상)=약 2.4%대. 247과 226은 같은 착지 홀드가 아니라 한 걸음 끝의 연속 두 장(247이 조금 앞)이므로, 키는 226만 쓰고 247은 키에서 뺐다.
+
+같은 단위의 앞선 복사본으로 72–93(이음 9.20% < 이웃 11.31%)도 쓸 수 있다.
+
+한 주기 고유 자세: **22개**(임계 5%, 22장 전부). 16개 이상 충족.
+
+### 접지·공중 / contacts and air — PASS (in the packaged loop)
+
+가까운 다리 = 캐릭터 오른발(R), 먼 다리 = 왼발(L). 바닥 y≈687.
+
+루프 226–247:
+
+- 226: L 후반·이지에 가까움(심은 발이 뒤 x≈456–497)
+- **227:** 양발 전환, L 이지 / **R 착지**(앞 x≈712–797, ymax 673 LOW)
+- 228–236: R 디딤, 심은 발이 앞→뒤로 이동. **R 중간 232–233**, **R 이지 236–237**(237 ymax 679 LOW)
+- **238:** 짧은 체공 양발(ymax 669, 670 기준 1px), R 이지 / **L 착지**
+- 239–247: L 디딤, 발이 앞→뒤. **L 중간 243–244**, 247은 L 후반. 다음 전환 248은 루프 밖(226과 같은 위상).
+
+양발이 동시에 한참 떨어진 점프는 이 루프에 없다. 체공은 전환 한 장(238)뿐이다. 좌우 착지–중간–이지가 모두 읽힌다.
+
+클립 전체에서는 118–125의 점프가 예외이고, 그 외 달리기의 낮은 ymax(671–679)는 같은 전환 위상이다.
+
+### 16키 추천 / 16-key recommendation (0-based)
+
+**226, 227, 228, 229, 230, 232, 233, 235, 236, 237, 238, 239, 241, 243, 245, 246**
+
+247은 시작 226과 거의 같은 후반 위상이라 키에서 제외. 연속 키 대칭차/합집합 최대 **24.92%**(230→232), 모두 약 25% 이하.
+
+### 칸 폭 / sheet fit (FIX 1) — PASS
+
+환산 영상×428/621. 384시트 px = 영상 557px. 8px 여백 칸은 368시트 px.
+
+- 포장 루프 226–247 전경 합집합: 영상 x=385–807, **423px**, 시트 **291.5px** (384보다 92.5px 여유, 368 여백 칸에도 여유)
+- 16키 합집합: 같은 x=385–807, 시트 **291.5px**
+- 가장 넓은 키이자 루프 최광: **227**, 영상 **396px**, 시트 **272.9px**
+- 16키 각각의 시트 폭: 226=246.7, 227=272.9, 228=271.5, 229=271.5, 230=255.0, 232=263.3, 233=263.3, 235=255.0, 236=221.9, 237=231.6, 238=244.7, 239=260.5, 241=259.1, 243=263.3, 245=248.1, 246=256.4. **16개 전부 368 이하.**
+- 무게중심 기준 고정 384칸을 씌워도 키 16개 모두 왼쪽 망토·오른쪽 창끝 바깥 전경 0px (잘림 없음).
+- 클립 전체 합집합은 올리기 전 대각 휴대 때문에 더 넓다: 영상 x=384–915, **532px**, 시트 **366.7px**. 이것도 384 이하, 368 여백에도 1.3px 여유. 최광 단일 프레임은 25번, 시트 **363.9px**. **289장 모두 368 이하.**
+
+This is the first take whose 16-key union, loop union, and even the whole-clip union fit in 384 sheet px (and under the 368 margin). Vertical port-arms is what collapsed the width.
+
+키만으로 384에 맞추기: 루프 합집합이 이미 291.5이므로 별도 축소 키셋은 필요 없다. (참고: v3 루프 47–152는 여전히 그런 16키 조합이 없다. 384 이하 49장의 합집합이 이미 388.7이고, 넓은 중간 91–104를 빼면 90→105=40.18%이다.)
+
+### 칸 높이·영상 상단 잘림 / height and video-top clip (c)
+
+- 루프·16키 합집합 높이: 영상 y=0–689, **690px**, 시트 **475.6px**.
+- 칸 높이 **1024**와 비교하면 548px 이상 여유가 있다. 잘린 창끝을 수십 픽셀 보태어도 1024 안에 남는다. (가령 칸을 512로 보더라도 475.6<512이지만, 이 시트의 칸은 1024다.)
+- **창끝이 영상 상단(y≤0)에 닿는 프레임은 289장 중 209장.** 루프 226–247에서는 22장 중 19장(230·231만 ymin=2, 4). 확대하면 올리기 직후(32·35)는 창머리가 분명하게 평평히 잘리고, 달리기 키는 대개 끝이 상단에 붙어 있으며 **1–수 픽셀의 첨단이 잘리거나 납작해 보이는 경우가 있다.** 110·47·52처럼 끝이 완전히 화면 안에 있는 장도 있다. 칸 높이 때문에 잘리는 것이 아니라, **720p 프레임 상단에 창끝이 닿아 소스 픽셀이 부족한 것**이다. 추출하면 창끝을 Dot이 몇 픽셀 복원해야 할 수 있다.
+
+Height vs the 1024 cell: PASS. Tip versus the video top: frequent flush/slight crop, a known issue, not a cell overflow.
+
+### 제약 검사 / other constraints (self)
+
+번호 접촉표·루프 GIF·확대 컷으로 확인했다. 곧은 보병 창 한 자루, 두 손이 같은 자루를 잡음(올리기 뒤 간격은 대기에 비해 좁음). 이중 창 없음. 파란 깃발은 289장 전부 창끝에 있다. 갑옷과 짧은 붉은 망토 유지, 망토는 달리면서도 비교적 몸에 붙는다. 찌르기·휘두르기·마상 없음. 카메라 고정, 인물은 마젠타 위에 머문다. 루프 안 몸 중심 x 약 608–616(폭 8px). 상자 높이 670–690(창끝 상단 접촉 포함).
+
+부츠는 대부분 대기의 청회색 강철과 같다. 다만 **235의 흔드는 다리에 청록 하이라이트**가 보이고, 245는 푸른 보라 반사가 좀 더 강하다. v2처럼 전 구간 틸 부츠는 아니다.
+
+### 알려진 오류 / known issues
+
+- **설계 변경:** 대기의 대각 전방 휴대가 아니라 수직 포트암. Dot 판단 사항.
+- **창끝이 영상 상단(y=0)에 자주 닿거나 1–수 픽셀 잘림.** 칸 1024 안에는 들어가지만, 소스에서 첨단이 비는 키가 많다.
+- 클립 중간 **118–125**에 약 40px 점프와 발 번짐. 포장 루프 밖이다.
+- 시작 0–21, 39–52의 홀드는 루프에서 제외했다.
+- 일부 흔드는 다리(특히 키 235)에 청록 하이라이트.
+
+### v3 vs v5 — Dot에 보낼 후보
+
+**v5를 게이트 1 후보로 보내는 것을 권한다.** 이유: v2–v4를 막았던 칸 폭을 처음으로 통과한다(루프·16키 합집합 291.5, 클립 전체 366.7, 모든 프레임 ≤363.9, 여백 368에도 여유). 접지·주기·고유 자세도 통과하고, 보폭과 망토가 컴팩트하다.
+
+v3은 대기와 같은 대각 창, 창끝 잘림 없음, 중간 점프도 없다는 점에서는 더 깨끗하다. 그러나 합집합 406.6으로 384에 안 들어가고, 키만 골라도 384 안에 유효한 16키가 없다(중간 보폭을 빼면 간격 40%). 폭을 맞추지 못하면 추출해도 칸에 안 들어간다.
+
+남는 판단은 Dot의 것: (1) 수직 포트암이 로드릭 달리기로 허용되는지, (2) 창끝 수 픽셀 복원이 가능한지. 포트암이 거절되면 대각 휴대를 유지한 채 보폭만 압축한 다음 테이크가 필요하다.
+
+Dot: v5 self-check is **PASS** on sheet fit, contacts, cycles, and distinct poses. Please start **gate-1 QA** (no extract/repaint by Grok). Please specifically judge the port-arms design change vs the idle diagonal carry, and the lance tip sitting on or slightly cropped by the video top. Do not use frames 0–52 (raise/holds) or 118–125 (hop glitch) as keys.
