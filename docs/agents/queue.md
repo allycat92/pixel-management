@@ -17,8 +17,8 @@
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
-| Dot | `G48-oswin-v1-video-repaint` | REVIEW | 오스윈 `77b6865`: Grok 동작 통과, 6→7→8→9 캔버스 재측정 중. 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
-| Dot | `G50-seraphine-v3-video-repaint` | FIX | 세라핀 `824c880`: Grok `0682f9d` FIX. 3·6·14·15번 지지 부츠/발목만 보정하고 같은 시드 확인. 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
+| Dot | `G48-oswin-v1-video-repaint` | REVIEW | `506e86e` v2: 7→8 발끝 미끄러짐 1× 최대 2px, 4× +1px. 뒤꿈치 모양 변화 독립 재검토. 미등록. (`tasks/G48-oswin-v1-video-repaint.md`) |
+| Dot | `G50-seraphine-v3-video-repaint` | FIX | `506e86e` v2: 6→7·14→15 ≤2px, 15→16 잔류 1× −4~−5px. 독립 검토 후 후속 보정. 미등록. (`tasks/G50-seraphine-v3-video-repaint.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 
