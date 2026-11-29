@@ -13,9 +13,6 @@
 |---|---|---|---|
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
-| GPT | `G41-lyra-3d` | REVIEW | art-inbox `17fa038`, QA `2ef2319`, Grok `37520ec` 유지 권고(메모: R4→R5 머리 약 3px, R5 단검·뒤 장화 겹침). 기존본 보존, G43 비교 결과 전달 · 주인 판정 대기 |
-| Grok | `G42-lyra-motion-review` | REVIEW | `37520ec`: 유지 권고. 접지 6칸 목표 ±2px, R5 단검은 수정한다면 칼끝만. 실전 미확인, 80ms GIF와 4× 정지 기준 |
-| Grok | `G43-lyra-standing-motion` | REVIEW | 실제 영상 `2991e14` → 지정 8키 직접 트레이스 → 마네킹·재채색 비교 GIF 주인에게 전달. 이전 `4b8dc6e` 오려 붙인 시안은 기준에서 제외. 게임 미등록 |
 
 ## 보류
 
@@ -25,6 +22,9 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| Grok · Dot | `G43-lyra-standing-motion` | **DONE** — 주인 승인: 실제 Grok 영상 기반 리라 달리기 16칸 등록. 단검 누락·루프 연결 수정. 실제 전투 1×/4× 3판에서 모두 16칸, 판정 해시 일치. |
+| Grok | `G42-lyra-motion-review` | 검토 종료 — G41 검토 결과 `37520ec` 보존. 주인은 G43 영상 기반 후속을 채택. |
+| GPT | `G41-lyra-3d` | 대체됨 — 8칸 3D 초안은 `17fa038` 보존, 등록하지 않음. G43 16칸 채택. |
 | GPT | `G12-oswin-3d` | **DONE — 승인본 등록** (11-29) 오스윈 중량 달리기 8칸 등록. 승인 납품 `7b7849f`. |
 | GPT | `G13-seraphine-3d` | **DONE — 승인본 등록** (11-29) 세라핀 로브 달리기 8칸 등록. 승인 납품 `7b7849f`. 철퇴 길이 +18px WARN은 승인대로 그대로. |
 | GPT | `G14-kai-kiara-foot-fix` | **DONE — 승인본 등록** (11-29) 키아라 수정 달리기 8칸 등록 (`54233db`). 카이 쪽은 승인된 후속 G15로 등록. |
