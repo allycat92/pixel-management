@@ -15,7 +15,6 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `Q30-regression-after-1129` | READY | 11-29 변경(16칸 달리기 4명·C32) 뒤 60일 두 화면 폭 회귀 + 16칸 4명 실전 관전·해시 (`tasks/Q30-regression-after-1129.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
@@ -28,6 +27,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `Q30-regression-after-1129` | **DONE** (11-30, `a53d6fe` 보고만): 두 화면 폭 60일 — 오류·경고·가로 넘침·멈춤 0, 사망 0. 16칸 4명 한 전투 — 출격·귀환·1×·4× 관전 해시 모두 1014886204, 네 명 다 자기 시트로 16칸 표시(4× 한 판 카이 13/16은 화면 갱신 사이 건너뜀). 카이 첫 대기→달리기에서 발 하단 약 6px 올라감(공중 자세 시작) — 사실만 |
 | GPT | `C32-sheet-load-retry` | **DONE** (11-30, `2da9dd1` 의 `js/art.js` 만 합침): 시트 PNG 받기 실패(`ERR_INSUFFICIENT_RESOURCES` 재현) 뒤 1초·3초에 두 번 다시 받기, 관전 시작은 늦추지 않음. 총괄 재시험: roll md5 `f1712f75…` 일치, battle.js 100 mismatch 0·miss 0 |
 | Codex | `C33-crosscheck-sheet-retry` | **DONE** (11-30, `c4406d0`): 1/2회 실패 복구·최대 3회 확인. 「지연 성공 때 해시가 다름」은 C32 전부터 있던 것 — 총괄이 따로 조사(C34) |
 | Dot · Grok | `G48-oswin-v1-video-repaint` | **DONE** (11-29): 주인 승인 v3 `807479b` 등록. Grok `b6c2ff0` PASS. 등록 빌드 1×/4× 3판 각각 16/16칸·기존 판정과 일치. |
