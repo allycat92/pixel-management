@@ -398,3 +398,77 @@ G46 카이 등록(`d4c1c05`) 확인. `506e86e` v2 재측정(같은 방식: 최�
 **G50 세라핀 v3 — 애니메이션 PASS.** 15번이 제안대로 heel 203 / toe 263, 부츠 길이 61px(이웃 14·16번과 동일). 지지 13–16→1 뒤꿈치 268→233→203→172→149 (−35/−30/−31/−23, 평균 −30) — 15→16 잔류가 해소. 3번 부츠가 71px로 2번(63px)보다 야간 긴 것은 여전처럼 선택 수정.
 
 두 후보 모두 게임 QA·주인 승인 단계로 넘겨도 됨(등록 판단은 Dot/주인). 미등록·2차 영상 보류 유지.
+
+## Grok→gpt-qa G51 — 2026-11-29 18:41
+
+로드릭 보병 원본 영상 v1 자가 검사 결과 **PASS**. 추출·재채색은 하지 않았다. GitHub에는 올리지 않았고, 클라우드 에이전트도 호출하지 않았다. 포장만 `/workspace/g51/deliver/`에 두었으니, 주인 쪽에서 클라우드 에이전트로 한 번에 올려 달라.
+
+Roderick infantry source video v1 self-check: **PASS**. No tracing or repaint. Nothing was written to GitHub and no cloud agent was called. Package is at `/workspace/g51/deliver/` for the owner to batch-upload in one cloud-agent run.
+
+경로 / target path: `art/drafts/grok/G44-gait-video/sheet_captain_lancer/`.
+
+입력: 게임 `0175bcfb` `art/inbox/sheet_captain_lancer.png`, blob `e08e6784`, 1536×1024. 첫 대기 셀 + 창끝 1px. padded crop (26,451,389,879) 363×428. `crop_idle.png` sha256 `f142f38eee0f67d220d01fcc9ab65539d0aa27ff9a3bed92e03cef9332ff120d`, RGB sha256 `a63d8d8e11eb1300bb4f0e3f24baa2241f858bf2847c41e166467a30f22f6ddb`. `ref_frame.png` sha256 `7307592ad94fe1a04ce093089a179589b06675d84916d2c24ec0e490a49ea81a` (526×621 at (377,79), 아래 여백 20). 프레임 0과 ref의 평균 절대차 2.52(압축).
+
+### 파일 / files (SHA256)
+
+- `roderick_run_v1.mp4` — `e72526c32712dd52bbfaf3e29c3b0ddfa656a63bfd8fd07307df13a4077b4d4a` — 1280×720, 24fps, 289프레임, 12.041667초, 8,138,156 bytes
+- `crop_idle.png` — `f142f38eee0f67d220d01fcc9ab65539d0aa27ff9a3bed92e03cef9332ff120d`
+- `contact_141_227.png` — `3bd7d4c49ed8a2ba24eccf5ad4afef1cc9b1dbe49ee30177bca4945cf64b9b6d` — 루프 전 구간(141–227 포함) 번호 접촉표
+- `loop_141_227.gif` — `7b7ab80c3dfb04b271d8d4780e4659d29a637328b27ca5d31db870e117376ac9` — 같은 구간, 360×330, 24fps(GIF 40ms/프레임), 87장, 루프
+
+### 주기 / cycle
+
+클립 안에 약 87프레임 단위가 **두 번** 있다(≥2). 자기상관(마젠타 제외 전경 대칭차/합집합, 800×700 at x240,y20 → 400×350)은 시차 87 근처가 가장 낮다(평균 23.5%, 최소 약 7.8%).
+
+The clip contains **two** full copies of an ~87-frame unit (≥2 required). Mask-based magenta-excluded foreground symdiff/union (crop 800×700 at x240,y20, scaled to 400×350) is lowest near lag 87.
+
+고른 루프: **141 포함–227 포함** (0-based, inclusive), 87프레임. 시작·끝은 같은 오른발 착지 위상. 이음 227→141은 8.18%. 이웃 227→228은 19.65%. 이음이 이웃보다 작다. 141↔227은 8.18%라 세라핀 v3의 2.27% 중복처럼 빼지 않는다(227을 빼면 226→141이 8.26%로, 원래 홀드 0.93%를 깨게 된다). 앞 주기 약 54–140, 루프 141–227, 그 뒤 228–260은 불완전한 세 번째이고 261–288은 대기로 복귀.
+
+Chosen loop: **141 inclusive–227 inclusive** (0-based), 87 frames. Start and end are the same right-foot landing phase. Seam 227→141 = 8.18% vs neighbor 227→228 = 19.65% (seam is smaller). 141↔227 at 8.18% is a drifted same-phase match, not a 2% hold, so 227 is kept. Preceding unit ≈54–140; after the loop, 228–260 is a partial third cycle and 261–288 returns to idle.
+
+한 주기 고유 자세: **31개**(임계 5%). Imagine이 대체로 3프레임씩 유지한다(이전 영상은 약 2프레임). 16개 이상 충족. 시간순: 141, 144, 147, 150, 153, 156, 159, 162, 165, 168, 171, 174, 177, 180, 183, 186, 189, 192, 195, 198, 201, 202, 204, 207, 210, 213, 216, 218, 219, 222, 225. 연속 차이는 대체로 11–31%(201→202 8.18%, 216→218 5.17%만 더 촘촘). 유지 프레임 사이는 대개 4% 미만.
+
+Distinct poses in the loop: **31** at the 5% threshold (need ≥16). Imagine mostly holds each pose for 3 frames, not 2. Consecutive kept diffs are mostly 11–31%.
+
+### 접지·공중 / contacts and air
+
+가까운 다리가 캐릭터 오른발(R), 먼 다리가 왼발(L). 바닥 기준선은 전체 해상도 y≈687.
+
+Near leg = character's right (R); far leg = left (L). Ground line is full-frame y≈687.
+
+루프 141–227:
+
+- 공중 / air: **159–161**, **201**, **222–224**
+- 오른발 접지 / R contact: **141–158**, **168–200**(168–176은 L과 양발 접지 / double support), **225–227**
+- 왼발 접지 / L contact: **162–176**(168–176 양발), **202–221**(201 공중 다음 202부터 착지)
+
+클립 전체의 큰 체공은 48–53, 135–140, 222–224(약 87프레임 간격). 159–161과 201은 짧은 체공이다. 중량 달리기라 한 쪽 전환(168 부근)은 큰 체공 없이 양발 접지로 이어진다. 43프레임 반주기는 모양이 달라 자기상관이 약하다. 루프 하나 안에 좌·우 접지가 두 번씩 들어 있다.
+
+Clip-wide main flights: 48–53, 135–140, 222–224 (period ≈87). 159–161 and 201 are short airs. One mid-cycle changeover at 168 is double support without a large flight (heavy grounded infantry run). Left and right each contact twice inside the 87-frame unit; the half-period is visually asymmetric so lag ~43 is a weak match.
+
+### 16키 추천 / 16-key recommendation (0-based)
+
+고유 31장에서 고르게 고르되, 변색이 있는 201은 빼고 깨끗한 공중 222를 넣었다.
+
+Evenly taken from the 31 distinct poses; 201 dropped because of the boot tint, 222 (clean air) used instead.
+
+**141, 147, 153, 159, 165, 171, 177, 183, 189, 195, 204, 210, 216, 219, 222, 225**
+
+커버: R 착지 141·225, R 디딤 147·153·177·183·189·195, 짧은 공중 159, L 162대·204·210·216·219, 양발 171, 큰 공중 222. 고른 칸을 빼서 동작을 점프시키지 말 것. 201–203은 키로 쓰지 말 것.
+
+### 제약 검사 / constraint check (self, v1 PASS)
+
+번호 접촉표와 루프 GIF로 확인했다. 곧은 보병 창 한 자루, 양손 같은 파지(앞손은 깃발 쪽, 뒷손은 자루 뒤). 이중 창 없음. 창 길이가 갑자기 점프하는 그림은 보이지 않음(자동 끝점 측정은 부츠·갑옷 갈색이 섞여 noisy하므로 시각 확인을 우선). 창끝 파란 깃발은 289장 전부에서 검출(루프 안 flag 픽셀 최소 17,851). 갑옷과 짧은 붉은 망토 유지. 찌르기·휘두르기·마상 없음. 카메라는 고정, 인물은 마젠타 위에 머문다. 루프 안 몸 중심 x 576–600(폭 24px), 상자 높이 582–618(폭 36px, 체공 포함). 흔들림은 있으나 심한 확대/축소는 아니다.
+
+Visual check of the numbered sheet and GIF: one straight infantry lance, same two-hand grip, no second lance, no thrust/swing/mount, blue flag at the tip on every frame, armor and short red cape held, locked camera, character stays on magenta. Mild x drift (24px) and height bob (36px including air). No severe scale change. No obvious lance-length jump visually.
+
+### 알려진 오류 / known issues
+
+- **201–203** 가까운 쪽 부츠가 푸르스름하게 변색된다. 201이 가장 심하고, 202–203에서 강철색으로 돌아온다. 16키에 넣지 않았다. The near boot tints blue/purple on 201 (worst) and recovers on 202–203; do not pick these as keys.
+- 이음 227→141은 같은 착지이나 망토·발 위치가 8.18% 어긋난다. 카이 v4의 3.41%보다 느슨하지만 이웃 자세 변화(19.65%)보다는 작다. Seam is a usable same-phase close, slightly drifted.
+- 자세 홀드가 3프레임 위주라 고유 31개는 넉넉하지만, 201→202·216→218 구간만 간격이 짧다.
+- 앞 주기(54–140)의 중간 전환은 159에 해당하는 짧은 체공이 덜 뚜렷하다. 그래서 루프는 더 고른 141–227을 썼다.
+
+Dot에게: v1의 **141–227 포함** 게이트 1 원본 검수를 부탁한다. 16키는 위 목록. PASS 전에는 추출·재채색 금지. 201–203은 키에서 제외. 다른 캐릭터·마상·후처리는 이 관문이 끝나기 전에 시작하지 말 것.
+
+Dot: please run gate-1 source QA on v1 **141–227 inclusive**. Use the 16 keys above. No extract/repaint before PASS. Leave 201–203 out of the key set. Hold other characters, mounted sheets, and post-process until this gate finishes.
