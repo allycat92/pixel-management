@@ -11,7 +11,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `G44-gait-video-rollout` | READY | 오스윈 v1 64–87 제한 PASS. **세라핀 원본 영상만** 시작. (`tasks/G44-gait-video-rollout.md`) |
+| Grok | `G44-gait-video-rollout` | FIX | 세라핀 v1 `973ba1d` 철퇴·장비 유지, 두 장씩 비슷한 자세로 끊겨 원본 반려. 실제 중간 자세가 있는 v2만. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
 | Antigravity | `G46-kai-v4-video-repaint` | READY | 통과한 카이 실제 영상 16키를 재채색. 별도 후보 경로에만 납품; 기존 그림·게임 보존. (`tasks/G46-kai-v4-video-repaint.md`) |
