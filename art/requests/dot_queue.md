@@ -19,7 +19,7 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 
 > **⏸ 전부 보류 (주인 2026-11-28): 그림 납품을 멈춘다.** 그래픽 제작 방식을 다시 정하는 중이다. 아래 줄은 하나도 시작하지 말고, 그리던 것도 art-inbox 에 올리지 말고 멈춘다(작업 파일은 PC 에 보관). 클라우드는 이 표시를 지울 때까지 납품을 받지 않는다. 새 지시는 이 자리에 적는다.
 
-> **애니메이션 검토: Grok 우선 (주인 2026-11-29).** 카이 G15·키아라 G14·오스윈 G12·세라핀 G13은 `agent/grok` 보고 `265565a`에 주인 승인 전달이 있어 중복 검토를 멈춘다. 게임 등록은 별도다. 제작 보류는 그대로이며, Grok과의 검토·배정 제안은 `agent/grok`에서 주고받는다.
+> **애니메이션 검토: Grok 우선 (주인 2026-11-29).** 카이 G15·키아라 G14·오스윈 G12·세라핀 G13은 `agent/grok` 보고 `265565a`에 주인 승인 전달이 있어 중복 검토를 멈춘다. 승인 납품은 11-29 대리 총괄이 게임에 등록했다. 새 제작 보류는 그대로이며, Grok과의 검토·배정 제안은 `agent/grok`에서 주고받는다.
 
 > **▶ 그림은 당분간 GPT 가 한다 (주인 2026-11-28: 「안티그래비티 한도를 확인하고 바꾸자는 지시 전까진 GPT 에 위임」).** 새 그림은 모두 **3D 마네킹 안내 그림** 방식(「싹 다 저렇게 돌리자」)으로 요청서를 다시 만들어 `docs/agents/queue.md` 의 `G…` 줄로 GPT 에게 간다. 아래 예전 2D 줄은 3D 요청서로 바뀔 때까지 보류.
 
@@ -35,18 +35,18 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 | Antigravity | new | `gait/sheet_captain_saintknight_run` | 대장 성광 기사 중량 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__captain_saintknight/README.md` |
 | Antigravity | new | `gait/sheet_captain_archmagus_run` | 대장 대현자 로브 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__captain_archmagus/README.md` |
 | Antigravity | new | `gait/sheet_captain_lightbearer_run` | 대장 빛의 사제 로브 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__captain_lightbearer/README.md` |
-| GPT `G4` | **초안 통과·등록** (11-28) | `gait/sheet_captain_huntress_run` | 대장 사냥꾼 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_huntress/README.md` |
+| GPT `G14` | **승인본 등록 (11-29, `54233db`)** | `gait/sheet_captain_huntress_run` | 대장 사냥꾼 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_huntress/README.md` |
 | Antigravity | new | `gait/sheet_captain_bard_run` | 대장 음유시인 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_bard/README.md` |
 | GPT `G7` | **초안 통과·등록** (11-28) | `gait/sheet_captain_fixer_run` | 대장 해결사 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_fixer/README.md` |
 | GPT `G8` | **초안 통과·등록** (11-28) | `gait/sheet_captain_veteran_run` | 대장 노병 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_veteran/README.md` |
 | GPT `G2` | **초안 통과·등록** (11-28) | `gait/sheet_captain_tactician_run` | 대장 전술가 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_tactician/README.md` |
-| GPT `G11` | **초안 통과·등록** (11-28) | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
+| GPT `G15` | **승인본 등록 (11-29, `c57439c`; G14 카이분 대체)** | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
 | ~~Antigravity~~ → GPT `G10` | 3D 로 교체 | `gait/sheet_hero_grom_run` | 그롬 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_grom/README.md` |
 | Antigravity | new | `gait/sheet_hero_lyra_run` | 리라 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_lyra/README.md` |
 | Antigravity | new | `gait/sheet_hero_marisol_run` | 마리솔 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_marisol/README.md` |
-| ~~Antigravity~~ → GPT `G12` | 3D 로 교체 | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
+| GPT `G12` | **승인본 등록 (11-29, `7b7849f`)** | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
 | ~~Antigravity~~ → GPT `G9` | 3D 로 교체 | `gait/sheet_hero_astel_run` | 아스텔 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_astel/README.md` |
-| ~~Antigravity~~ → GPT `G13` | 3D 로 교체 | `gait/sheet_hero_seraphine_run` | 세라핀 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_seraphine/README.md` |
+| GPT `G13` | **승인본 등록 (11-29, `7b7849f`, 승인 WARN 유지)** | `gait/sheet_hero_seraphine_run` | 세라핀 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_seraphine/README.md` |
 | Antigravity | new | `gait/sheet_monster_skeleton_run` | 해골 병사 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__monster_skeleton/README.md` |
 | Antigravity | new | `gait/sheet_monster_bandit_run` | 산적 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__monster_bandit/README.md` |
 | Antigravity | new | `gait/sheet_captain_frostjarl_run` | 비요른 달리기 8프레임 (C10, **배율 요청**: 마네킹 ×0.919 — 이 폴더의 `guide_run_a/b.png` 위에만 그린다, 표준 `run_base.aseprite` 위에 그리지 말 것). 도끼는 몸을 가로질러 뒤로 기울여 든다(총괄 결정, 대기와 다른 의도된 변경). 요청서 `art/requests/gait/run__captain_frostjarl/README.md` |

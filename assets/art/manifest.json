@@ -4640,7 +4640,7 @@
   },
   "sheet/hero/oswin": {
     "file": "assets/art/sheets/sheet_hero_oswin.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -4671,6 +4671,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -4706,14 +4720,63 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "heavy",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "heavy",
+          "floor": 870,
+          "ms": 101,
+          "pose": "art/requests/gait/heavy__hero_oswin/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_oswin_run_a.png",
+            "art/inbox/gait/sheet_hero_oswin_run_b.png"
+          ],
+          "step_px": 142.5,
+          "stride": 23.6
+        }
+      },
+      "runStride": 23.6
     },
     "w": 384
   },
   "sheet/hero/seraphine": {
     "file": "assets/art/sheets/sheet_hero_seraphine.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -4744,6 +4807,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -4779,8 +4856,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "robe",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "robe",
+          "floor": 870,
+          "ms": 96,
+          "pose": "art/requests/gait/robe__hero_seraphine/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_seraphine_run_a.png",
+            "art/inbox/gait/sheet_hero_seraphine_run_b.png"
+          ],
+          "step_px": 134.2,
+          "stride": 22.2
+        }
+      },
+      "runStride": 22.2
     },
     "w": 384
   },
