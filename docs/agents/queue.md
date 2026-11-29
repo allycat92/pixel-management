@@ -15,7 +15,7 @@
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 | GPT | `G41-lyra-3d` | REVIEW | art-inbox `17fa038`, QA `2ef2319`, Grok `37520ec` 유지 권고(메모: R4→R5 머리 약 3px, R5 단검·뒤 장화 겹침). 기존본 보존, G43 비교 결과 전달 · 주인 판정 대기 |
 | Grok | `G42-lyra-motion-review` | REVIEW | `37520ec`: 유지 권고. 접지 6칸 목표 ±2px, R5 단검은 수정한다면 칼끝만. 실전 미확인, 80ms GIF와 4× 정지 기준 |
-| Grok | `G43-lyra-standing-motion` | REVIEW | 원본 `4b8dc6e`, 추출·재채색 QA `a57b959`: 8칸 비교 GIF 전달, 발길·교대 보완 전 등록하지 않음 |
+| Grok | `G43-lyra-standing-motion` | REVIEW | 실제 영상 `2991e14` → 지정 8키 직접 트레이스 → 마네킹·재채색 비교 GIF 주인에게 전달. 이전 `4b8dc6e` 오려 붙인 시안은 기준에서 제외. 게임 미등록 |
 
 ## 보류
 
