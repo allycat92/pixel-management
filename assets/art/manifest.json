@@ -4494,7 +4494,7 @@
   },
   "sheet/hero/lyra": {
     "file": "assets/art/sheets/sheet_hero_lyra.png",
-    "h": 192,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -4525,6 +4525,28 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "to": 22
         }
       },
       "cell": [
@@ -4560,8 +4582,88 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 40,
+          "pose": "art/requests/gait/run__hero_lyra/video16/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_lyra_run_a.png",
+            "art/inbox/gait/sheet_hero_lyra_run_b.png"
+          ],
+          "stride": 49.1
+        }
+      },
+      "runStride": 49.1
     },
     "w": 384
   },

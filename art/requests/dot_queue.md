@@ -1,5 +1,7 @@
 # 도트 납품 대기열 (dot_queue)
 
+> **11-29 달리기 제작 방식 전환:** 기존 달리기는 등록 상태를 유지한다. 교체 및 아직 미등록 달리기 제작은 [G44 영상 기반 대기열](../../docs/agents/tasks/G44-gait-video-rollout.md)이 우선이다. 아래 3D 신규 요청은 디자인 참고용이며 그대로 진행하지 않는다. 마리솔 원화 보류 및 달리기 외 작업은 변경 없음.
+
 게임 브랜치(`claude/dot-fantasy-management-game-saupju`)의 이 파일이 **무엇을 그릴 차례인지**를 정한다.
 그림 쪽은 아래 「지금 차례」의 자기 줄만 하고, 결과는 **`art-inbox` 브랜치의 `art/inbox/`** 에 PNG + 납품 메모(`art/inbox/NOTES.md`)로 올린다.
 Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남기고, 이 표의 상태를 바꾼다.
@@ -42,7 +44,7 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 | GPT `G2` | **초안 통과·등록** (11-28) | `gait/sheet_captain_tactician_run` | 대장 전술가 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_tactician/README.md` |
 | GPT `G15` | **승인본 등록 (11-29, `c57439c`; G14 카이분 대체)** | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
 | ~~Antigravity~~ → GPT `G10` | 3D 로 교체 | `gait/sheet_hero_grom_run` | 그롬 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_grom/README.md` |
-| GPT `G41` | **DOT_READY** (11-29) | `gait/sheet_hero_lyra_run` | 리라 경량 3D 달리기 8프레임. `art/requests/gait/run__hero_lyra/README.md` · 공식 일감 `docs/agents/tasks/G41-lyra-3d.md` |
+| Grok · Dot `G43` | **승인본 등록 (11-29), G41 초안 대체** | `gait/sheet_hero_lyra_run` | 실제 Grok 영상 기반 리라 16프레임. 원본 72번 자세로 단검 복원, 82/16번 자세로 루프 보강. 게임 브랜치 원본 띠와 `art/requests/gait/run__hero_lyra/video16/pose.json`이 등록 기준. |
 | Antigravity | new | `gait/sheet_hero_marisol_run` | 마리솔 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_marisol/README.md` |
 | GPT `G12` | **승인본 등록 (11-29, `7b7849f`)** | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
 | ~~Antigravity~~ → GPT `G9` | 3D 로 교체 | `gait/sheet_hero_astel_run` | 아스텔 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_astel/README.md` |
