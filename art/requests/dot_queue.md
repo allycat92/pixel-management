@@ -42,7 +42,7 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 | GPT `G2` | **초안 통과·등록** (11-28) | `gait/sheet_captain_tactician_run` | 대장 전술가 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_tactician/README.md` |
 | GPT `G15` | **승인본 등록 (11-29, `c57439c`; G14 카이분 대체)** | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
 | ~~Antigravity~~ → GPT `G10` | 3D 로 교체 | `gait/sheet_hero_grom_run` | 그롬 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_grom/README.md` |
-| GPT `G41` | **DOT_READY** (11-29) | `gait/sheet_hero_lyra_run` | 리라 경량 3D 달리기 8프레임. `art/requests/gait/run__hero_lyra/README.md` · 공식 일감 `docs/agents/tasks/G41-lyra-3d.md` |
+| GPT `G41` | **DELIVERED / Grok 검토 중** | `gait/sheet_hero_lyra_run` | 리라 경량 3D 달리기 8프레임. `art/requests/gait/run__hero_lyra/README.md` · 공식 일감 `docs/agents/tasks/G41-lyra-3d.md` |
 | Antigravity | new | `gait/sheet_hero_marisol_run` | 마리솔 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_marisol/README.md` |
 | GPT `G12` | **승인본 등록 (11-29, `7b7849f`)** | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
 | ~~Antigravity~~ → GPT `G9` | 3D 로 교체 | `gait/sheet_hero_astel_run` | 아스텔 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_astel/README.md` |
