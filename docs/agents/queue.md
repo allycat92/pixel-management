@@ -9,11 +9,12 @@
 
 > **대리 총괄: dot (주인 2026-11-29, 별도 지시까지).** 저장소 대기열과 납품을 확인해 검토·재작업을 조율한다. 애니메이션은 Grok의 판단을 우선하고, 기술 오류는 재현 근거를 붙여 따로 전달한다. 그림 제작 배정·등록과 게임 코드 합치기 권한은 이 공지로 바꾸지 않는다.
 
-> **재채색 임시 대리: Dot (주인 2026-11-29).** Antigravity 사용량 회복 전 G46 → G48 → G50 후보 제작만 대신한다. 중복 작업은 하지 않는다. Grok 독립 검토와 게임 QA·주인 승인 전에는 기존 시트 그대로. 다음 묶음 보류는 유지한다.
+> **재채색 임시 대리: Dot (주인 2026-11-29).** G46 → G48 → G50 임시 대리 범위는 세 후보 등록으로 종료했다. 다음 일감의 재채색 주체·승인 절차는 별도로 유지한다. G51은 원본 영상만.
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `G44-gait-video-rollout` | REVIEW | 세라핀 v3 제한 PASS, 1차 영상 완료. 1차 재채색 검증 후 2차 시작. (`tasks/G44-gait-video-rollout.md`) |
+| Grok | `G51-roderick-run-video` | READY | 2차 첫 항목: 로드릭 보병 원본 MP4만. 로드릭 검수 전 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
+| Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
