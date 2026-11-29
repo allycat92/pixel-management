@@ -11,7 +11,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `G44-gait-video-rollout` | FIX | 카이 v2 `f75761d` 원본 QA 반려: 121–122/141–142 아래 활끝·시위가 무릎에 섞임, 루프 경계 튐. 카이 v3만 재생성, 오스윈·세라핀 대기. (`tasks/G44-gait-video-rollout.md`) |
+| Grok | `G44-gait-video-rollout` | READY | 카이 v4 원본 범위 PASS. **오스윈 원본 영상만** 시작, 세라핀은 검수 대기. (`tasks/G44-gait-video-rollout.md`) |
+| GPT | `G45-kai-v4-video-trace` | READY | 카이 v4 제한 PASS 원본에서 16키 추출·관절 검토·마네킹 검수 자료. 게임 등록/원본 재생성 없음. (`tasks/G45-kai-v4-video-trace.md`) |
 | GPT | `C32-sheet-load-retry` | REVIEW | 시트 PNG 받기 실패 뒤 다시 받기(Q29 동시부하 예외) — 먼저 재현해 원인 확인, 맞으면 `js/art.js` 에 다시 받기 2번 (`tasks/C32-sheet-load-retry.md`) |
 | Codex | `C33-crosscheck-sheet-retry` | REVIEW | `c4406d0` 독립 검수: 1/2회 실패 복구, 최대 3회, 지연 성공 1회, roll MD5 일치. 시나리오 내부 해시 일치; 지연 대조군 간 해시 차이는 미해명. C32 게임 코드 미합침 |
 
