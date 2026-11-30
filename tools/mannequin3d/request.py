@@ -341,7 +341,7 @@ def write_readme16(outdir, sid, key, entry, p, r, painter):
     blend_txt = '; '.join(f'{g} ' + ', '.join(f'{o} {w:.0%}' for o, w in d.items()) for g, d in blend.items()) or '없음'
     W = [f.get('weapon_px') for f in frames]
     wa = [w for f in frames for w in (f.get('weapon_angle') or [])]
-    face = next(((lv, m) for lv, m in r['checks'] if ' vs face' in m), None)
+    face = next(((lv, m) for lv, m in r['checks'] if ' vs face:' in m), None)
     hem = [f['hem']['bottom_above_floor_px'] for f in frames if f.get('hem')]
     cut = [f"{frames[i]['frame']} {'near' if s_ == 'N' else 'far'}" for (i, s_) in sorted(res['kick'])]
     name = gq.phase3_item(sid).get('name') or key
@@ -362,7 +362,8 @@ def write_readme16(outdir, sid, key, entry, p, r, painter):
         '| 파일 | 내용 |',
         '|---|---|',
         f'| `guide_{p}_a.png` / `guide_{p}_b.png` | **자세·자리·깊이 가이드** G1~G8 / G9~G16. 3072x1024, 384px 칸 8개, 칸마다 엉덩이 열 x=192, '
-        '디딘 발바닥 y=870, 배경 #FF00FF. 관절 점, 든 무기는 청록 반투명, 쥔 손에 청록 고리. 명암 = 깊이(밝음 = 가까움) |',
+        '디딘 발바닥 y=870, 배경 #FF00FF. 관절 점, 든 무기는 청록 — 몸보다 가까운 곳은 불투명(몸·얼굴 위에), 몸 뒤로 가는 곳은 점선 윤곽; '
+        '로브는 반투명(다리가 비쳐 보인다). 쥔 손에 청록 고리. 명암 = 깊이(밝음 = 가까움) |',
         f'| `guide_{p}_plain_a.png` / `_b.png` | 같은 칸, 점·고리·바닥 줄 없음 — 밑그림(언더레이)용 |',
         f'| `refpanel_{p}_1.png` / `_2.png` | **참고판 (보기만 — 베끼지 말 것)**: 칸마다 왼쪽 = 이 가이드, 오른쪽 = 같은 순간의 표본 '
         f'{sample} 칠한 칸. 옷 주름, 가려짐, 깊이를 보고 배우는 용도. 표본의 모양·색·자세를 옮기지 않는다 |',
@@ -427,22 +428,55 @@ def write_readme16(outdir, sid, key, entry, p, r, painter):
     if wa:
         L.append(f'- **손목 0~120도**: 손잡이 축은 아래팔 선에서 0~120도 안 (이 가이드: '
                  f'{min(w["deg"] for w in wa):.0f}~{max(w["deg"] for w in wa):.0f}도). 덜렁거리게 꺾지 않는다.')
-    if face:
-        L.append('- **얼굴과 겹치지 않는다**: 지팡이 선은 얼굴(코 높이)을 지나가지 않는다. 이 가이드에서 코 앞으로 '
-                 + face[1].split('closest ')[1].split(' ')[0] + ' px 가 가장 가깝다'
-                 + (' (25px 보다 가까워 WARN — 대기 그림처럼 지팡이는 얼굴 앞 가장자리 앞, 가까운 손이라 얼굴 위에 그려진다. '
-                    '얼굴 폭을 줄여 끼워 넣지 말고, 대기 그림의 얼굴 크기 그대로 두고 지팡이를 표의 자리에 둔다)' if face[0] == 'WARN' else '')
-                 + '.')
+    order = next((m for _, m in r['checks'] if 'near-hand prop vs face depth order' in m), None)
+    near = bool(W and all(W) and W[0].get('hand') == 'N')
+    if near:
+        ov = []
+        if order:
+            for tok in order.split('per frame ', 1)[1].split(';')[0].split():
+                fr, px = tok.split(':')
+                if int(px):
+                    ov.append(f'{fr} {px}px')
+        L.append('- **지팡이는 얼굴 앞에 (오너 2026-11-30)**: 보는 사람 쪽(가까운) 손으로 든다 — 지팡이와 얼굴·머리가 겹치는 곳에서는 '
+                 '**지팡이를 앞에 그리고 그 부분의 얼굴·머리를 가린다. 얼굴을 지팡이 위에 그리지 않는다.** 얼굴 가까이 지나가는 것은 괜찮다. '
+                 '얼굴 폭을 줄여 끼워 넣지 말고 대기 그림의 얼굴 크기 그대로 두고, 지팡이는 표의 자리에 둔다. 가이드는 지팡이가 몸·얼굴보다 '
+                 '가까운 곳을 불투명 청록으로 그렸다'
+                 + (f' — 이 가이드에서 코 앞으로 {face[1].split("closest ")[1].split(" ")[0]} px 가 가장 가깝고' if face else '')
+                 + (f', 겹치는 칸: {", ".join(ov)} (지팡이가 앞)' if ov else ', 겹치는 칸은 없다') + '.')
+    elif face:
+        L.append('- **얼굴**: 무기와 얼굴이 겹치면 가이드의 앞뒤(명암·점선)를 따른다. 이 가이드에서 코 앞으로 '
+                 + face[1].split('closest ')[1].split(' ')[0] + ' px 가 가장 가깝다.')
     L += ['- 칸마다 밑동·주먹·끝 좌표(±4px):', '', '```']
     L += [ln.strip() for ln in gq.weapon_table(pose, light)]
     L += ['```', '']
     if entry.get('robe'):
+        pf = [f['hem'].get('push_front_px', 0.0) for f in frames if f.get('hem')]
+        pb = [f['hem'].get('push_back_px', 0.0) for f in frames if f.get('hem')]
+        legs = next((m for _, m in r['checks'] if m.startswith('leg outside robe')), '')
+        split = bool(entry.get('robe_split'))
         L += [
             '## 로브 자락 규칙',
             '',
-            f'- 자락 아래 끝은 바닥 위 약 {span(hem)} px (가이드의 반투명 로브 모양 = 크기·자락 높이만 알려 주는 대리 모양, '
-            '걸음마다 일부러 움직이지 않는다). 천의 작은 흔들림은 그 위에 한 칸 늦게, 매끈하게 그린다.',
-            f'- **발이 자락을 뚫지 않는다**: 뒤로 찬 발이 자락 뒤로 나와도 되지만 자락 아래 끝 높이 근처에 둔다. 자락 밖에서 발이 자락 아래 끝보다 {retarget.PIERCE_ROWS}px 넘게 위로 '
+            f'- 자락 아래 끝은 바닥 위 약 {span(hem)} px. 가이드의 반투명 로브 = 로브의 크기·자락 높이와 **다리가 천을 미는 모양**을 알려 '
+            '주는 대리 모양이다. 천의 작은 흔들림은 그 위에 한 칸 늦게, 매끈하게 그린다.',
+        ]
+        if not split:
+            L += [
+                '- **다리가 로브를 뚫지 않는다 (오너 2026-11-30)**: 허벅지·무릎·정강이는 모든 칸에서 자락 윤곽 **안**에 있다 — 자락 아래 끝 '
+                '밑으로 보이는 발·발목만 괜찮다. 앞·뒷자락 사이 트임으로 바지가 보이는 것은 대기 그림대로 괜찮지만, 다리가 자락 윤곽 밖으로 '
+                '나가면 안 된다.',
+                '- **천은 다리에 밀린다**: 앞으로 나온 무릎이 앞자락을 밀어 불룩하게 한다(가슴에서 무릎까지 천이 당겨지고 무릎에서 아래 끝까지 '
+                '늘어진다); 뒤로 뻗은 정강이가 뒷자락을 뒤로 민다. 밀린 자락은 다리가 떠난 뒤 몇 칸에 걸쳐 천천히 돌아온다(튀지 않는다). '
+                f'이 가이드: 뒷자락 아래 끝이 다리에 밀려 나간 폭 {min(pb):.0f}~{max(pb):.0f} px, 앞자락 {min(pf):.0f}~{max(pf):.0f} px '
+                '— 칸마다 가이드의 로브 모양을 따른다.',
+            ]
+        else:
+            L.append('- **트인 로브 예외 (carry3d `robe_split`, 오너가 이 캐릭터에만 허락)**: 트임 사이로 다리가 자락 밖에 보여도 된다.')
+        if legs:
+            L.append(f'- 검사(leg outside robe): 다리(허벅지·무릎·정강이)가 자락 윤곽 밖으로 나온 최대 폭 '
+                     f'{legs.split("max excursion ")[1].split(",")[0]} (모든 칸).')
+        L += [
+            f'- **발도 자락을 뚫지 않는다**: 뒤로 찬 발이 자락 뒤로 나와도 되지만 자락 아래 끝 높이 근처에 둔다. 자락 밖에서 발이 자락 아래 끝보다 {retarget.PIERCE_ROWS}px 넘게 위로 '
             '보이면 안 된다 (가이드는 이 규칙에 맞춰 뒤꿈치 차올림을 깎았다'
             + (f': 깎은 칸 {", ".join(cut)}' if cut else '') + ').',
             '- 자락은 바닥에 닿지 않고, 발과 함께 앞뒤로 튀지 않는다.',
@@ -483,7 +517,13 @@ def write_readme16(outdir, sid, key, entry, p, r, painter):
         'Keep the accepted idle\'s body, face, colours and pixel size exactly; follow the mannequin\'s pose, depth (light = near)',
         'and placement cell by cell. Planted soles on y=870 at the table\'s x; a planted toe retreats exactly',
         f'{per:.1f} px a cell. The staff is ONE rigid object (same length every cell, straight shaft), wrist 0..120 deg to the',
-        'forearm, never through the face. The robe hem is never pierced by a foot (a kicked foot may show behind the robe but not more than 8 px above the hem line).',
+        'forearm. It is held in the NEAR (viewer-side) hand: where staff and face/head overlap, draw the STAFF IN FRONT and hide',
+        'that part of the face - never the face over the staff (close to the face is fine; keep the idle face size).',
+        *(['Legs never pierce the robe: thighs, knees and shins stay inside the robe outline in every cell (only feet below the',
+           'hem may show). The robe front bulges over the forward knee and the back is pushed out by the trailing shin, then',
+           'settles over the next cells - follow the mannequin robe cell by cell. A kicked foot may show behind the robe but not',
+           'more than 8 px above the hem line.'] if entry.get('robe') and not entry.get('robe_split') else
+          (['Split robe (owner exception robe_split): legs may show in the split.'] if entry.get('robe') else [])),
         f'The refpanels show the painted {sample} at the same moment: LOOK ONLY - never trace, copy or recolour it.',
         'Cover every mannequin pixel. When done, write the NOTES.md sections and stop.',
         '```',

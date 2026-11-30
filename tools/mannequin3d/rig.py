@@ -278,7 +278,10 @@ def fk(P, pose, props=None, robe=None):
     B.add_ellipsoid(nose, R_head, [7.0, 8.0, 6.0], 'head', 'nose')
 
     for pr in props or []:
+        n0 = len(B.ghosts)
         add_prop(B, P, pr)
+        for g in B.ghosts[n0:]:       # which hand holds it (render / checks: a near-hand prop is in front of the face)
+            g['hand'] = pr['between'][0] if pr.get('between') else pr.get('hand', 'N')
     if robe:
         add_robe(B, P, robe)
     return B
@@ -520,11 +523,61 @@ def add_skirt(B, rings, mat, part):
     B.ghosts.append({'type': 'skirt', 'rings': np.asarray(rings, float), 'mat': mat, 'part': part})
 
 
+WRAP_PARTS = ('thigh', 'shin')   # leg volumes the robe proxy wraps (feet below the hem may show: the robe rule)
+WRAP_MARGIN = 3.0                # px of cloth kept outside a thigh / shin that pushes the robe
+
+
+def leg_profile(B, tz, y_lo, y_hi):
+    """screen extents of the thighs and shins per 1-px height, as mid-plane world x (x - tz * z, the robe_hems units;
+    tz = tan(camera yaw)) -> (ys, front, back); -inf / +inf where no leg is at that height"""
+    cosy = 1.0 / math.sqrt(1.0 + tz * tz)
+    ys = np.arange(math.ceil(y_lo), math.floor(y_hi) + 1, dtype=float)
+    F = np.full(len(ys), -np.inf)
+    K = np.full(len(ys), np.inf)
+    for pr in B.prims:
+        if pr['type'] != 'capsule' or not pr['part'].startswith(WRAP_PARTS):
+            continue
+        a, b = pr['a'], pr['b']
+        n = int(np.ceil(np.linalg.norm(b - a) / 0.5)) + 2
+        t = np.linspace(0.0, 1.0, n)
+        c = a[None, :] + (b - a)[None, :] * t[:, None]
+        r = (pr['r0'] + (pr['r1'] - pr['r0']) * t)[:, None]
+        mx = (c[:, 0] - tz * c[:, 2])[:, None]
+        dy = ys[None, :] - c[:, 1][:, None]
+        inside = np.abs(dy) <= r
+        hw = np.sqrt(np.maximum(r * r - dy * dy, 0.0)) / cosy       # the sphere's screen half width, in mid-plane units
+        F = np.maximum(F, np.where(inside, mx + hw, -np.inf).max(0))
+        K = np.minimum(K, np.where(inside, mx - hw, np.inf).min(0))
+    return ys, F, K
+
+
+def _hull(pts, upper):
+    """concave majorant (upper=True: the largest x as a function of y) / convex minorant of points (y, x) -> vertices
+    sorted by y: the cloth stretched over them"""
+    pts = sorted(set((float(y), float(x)) for y, x in pts))
+    h = []
+    for p in pts:
+        while len(h) >= 2:
+            (y0, x0), (y1, x1) = h[-2], h[-1]
+            cr = (y1 - y0) * (p[1] - x0) - (x1 - x0) * (p[0] - y0)
+            if (cr >= 0) if upper else (cr <= 0):
+                h.pop()
+            else:
+                break
+        h.append(p)
+    return h
+
+
 def robe_rings(B, P, robe):
     """the robe proxy for one frame: (capelet rings, robe rings).
-    robe = {'hem_h': hem height above the floor, 'front': hem front x (world), 'back': hem back x, 'depth': hem half depth}.
+    robe = {'hem_h': hem height above the floor, 'front': hem front x (world), 'back': hem back x, 'depth': hem half depth,
+    'wrap': True + 'tz': tan(camera yaw) - the legs push the cloth}.
     The capelet hangs from the neck over the shoulders to the upper chest (flaring); the robe hangs from the chest and
-    widens in a straight line (A-line) to the hem - widest at the hem, no bulge."""
+    widens in a straight line (A-line) to the hem. WRAP (owner 2026-11-30: legs never pierce the robe): where a thigh or
+    shin reaches past that cone above the hem, the cloth is pushed out over it like real cloth - the front stretched from
+    the chest over the swing knee and hanging from it to the hem, the back pushed by the trailing shin -: each side's
+    screen edge becomes the hull of the cone edge and the leg surface + WRAP_MARGIN (extra rings at the hull corners);
+    a frame where no leg reaches the cone keeps the plain A-line."""
     J, Fm = B.joints, B.frames
     up = Fm['chest'] @ UP
     nk = J['neck0']
@@ -537,20 +590,70 @@ def robe_rings(B, P, robe):
                (cap_bot[1], cap_bot[0] - 2.0, 0.0, P['chest_r'][0] * 1.32, sh_w * 1.22)]
     top = chest + up * (P['chest'] * 0.12)
     a_top, c_top = P['chest_r'][0] * 1.06, P['chest_r'][2] * 1.02
-    hem_mid = (robe['front'] + robe['back']) / 2.0
-    a_hem = max((robe['front'] - robe['back']) / 2.0, a_top * 1.3)
+    front, back = robe['front'] + robe.get('push_front', 0.0), robe['back'] - robe.get('push_back', 0.0)
+    hem_mid = (front + back) / 2.0
+    a_hem = max((front - back) / 2.0, a_top * 1.3)
     c_hem = max(robe.get('depth', 0.0), c_top * 1.25)
     robe_r = [(top[1], top[0], 0.0, a_top, c_top), (robe['hem_h'], hem_mid, 0.0, a_hem, c_hem)]
-    return capelet, robe_r
+    push = {'front': 0.0, 'back': 0.0}
+    if robe.get('wrap'):
+        robe_r, push = wrap_rings(B, robe_r, robe.get('tz', 0.0), robe.get('wrap_margin', WRAP_MARGIN))
+    return capelet, robe_r, push
+
+
+def wrap_rings(B, rings, tz, margin):
+    """robe rings (top, hem) -> (rings with the legs wrapped, {'front', 'back': px the hem edge was pushed out})"""
+    (yt, cxt, _, at, ct), (yh, cxh, _, ah, ch) = rings
+    ext = lambda a, c: math.sqrt(a * a + (tz * c) ** 2)        # screen half width of a ring, mid-plane units
+    ys, F, K = leg_profile(B, tz, yh, yt)
+    has = np.isfinite(F)
+    if not has.any():
+        return rings, {'front': 0.0, 'back': 0.0}
+
+    def base(y):
+        u = (yt - y) / (yt - yh)
+        cx, a, c = cxt + (cxh - cxt) * u, at + (ah - at) * u, ct + (ch - ct) * u
+        return cx, a, c
+    f0 = np.array([base(y)[0] + ext(*base(y)[1:]) for y in ys])
+    k0 = np.array([base(y)[0] - ext(*base(y)[1:]) for y in ys])
+    top_f, top_k = cxt + ext(at, ct), cxt - ext(at, ct)
+    hem_f, hem_k = cxh + ext(ah, ch), cxh - ext(ah, ch)
+    # cloth falls from where a leg pushes it: the hem is at least as far out as any thigh / shin above it (no hem
+    # tucked back under a forward knee - the robe stays widest at its hem)
+    lf, lk = float(F[has].max()) + margin, float(K[has].min()) - margin
+    if not ((F[has] + margin > f0[has] + 0.25).any() or (K[has] - margin < k0[has] - 0.25).any()
+            or lf > hem_f + 0.25 or lk < hem_k - 0.25):
+        return rings, {'front': 0.0, 'back': 0.0}
+    fh = _hull([(yt, top_f), (yh, max(hem_f, lf))] + [(y, x + margin) for y, x in zip(ys[has], F[has])], upper=True)
+    kh = _hull([(yt, top_k), (yh, min(hem_k, lk))] + [(y, x - margin) for y, x in zip(ys[has], K[has])], upper=False)
+    hs = sorted(set([y for y, _ in fh] + [y for y, _ in kh]), reverse=True)
+    fy, fx = zip(*fh)
+    ky, kx = zip(*kh)
+    out = []
+    for y in hs:
+        f = max(float(np.interp(y, fy, fx)), base(y)[0] + ext(*base(y)[1:]))
+        k = min(float(np.interp(y, ky, kx)), base(y)[0] - ext(*base(y)[1:]))
+        _, _, c = base(y)
+        h = (f - k) / 2.0
+        a = math.sqrt(max(h * h - (tz * c) ** 2, (0.5 * h) ** 2))
+        out.append((y, (f + k) / 2.0, 0.0, a, c))
+    out[0] = rings[0]            # the top ring (at the chest) never moves
+    fe, ke = float(np.interp(yh, fy, fx)), float(np.interp(yh, ky, kx))
+    return out, {'front': max(0.0, fe - hem_f), 'back': max(0.0, hem_k - ke)}
 
 
 def add_robe(B, P, robe):
-    capelet, robe_r = robe_rings(B, P, robe)
+    capelet, robe_r, push = robe_rings(B, P, robe)
     add_skirt(B, robe_r, 'robe', 'robe')
     B.ghosts[-1]['hem_lift'] = (robe.get('lift_front', 0.0), robe.get('lift_back', 0.0))
     add_skirt(B, capelet, 'robe', 'capelet')
-    B.joints['hem_front'] = np.array([robe['front'], robe['hem_h'], 0.0])
-    B.joints['hem_back'] = np.array([robe['back'], robe['hem_h'], 0.0])
+    # the hem edges as drawn: the lagged cloth path (robe front / back) + where the legs push the hem out (robe_hems
+    # push_front / push_back, spread over the cells like cloth, + whatever this frame's legs still needed)
+    pf = robe.get('push_front', 0.0) + push['front']
+    pb = robe.get('push_back', 0.0) + push['back']
+    B.joints['hem_front'] = np.array([robe['front'] + pf, robe['hem_h'], 0.0])
+    B.joints['hem_back'] = np.array([robe['back'] - pb, robe['hem_h'], 0.0])
+    B.robe_push = {'front': pf, 'back': pb}
 
 
 # ---------------------------------------------------------------- IK

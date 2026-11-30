@@ -6,7 +6,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `guide_robe_a.png` / `guide_robe_b.png` | **자세·자리·깊이 가이드** G1~G8 / G9~G16. 3072x1024, 384px 칸 8개, 칸마다 엉덩이 열 x=192, 디딘 발바닥 y=870, 배경 #FF00FF. 관절 점, 든 무기는 청록 반투명, 쥔 손에 청록 고리. 명암 = 깊이(밝음 = 가까움) |
+| `guide_robe_a.png` / `guide_robe_b.png` | **자세·자리·깊이 가이드** G1~G8 / G9~G16. 3072x1024, 384px 칸 8개, 칸마다 엉덩이 열 x=192, 디딘 발바닥 y=870, 배경 #FF00FF. 관절 점, 든 무기는 청록 — 몸보다 가까운 곳은 불투명(몸·얼굴 위에), 몸 뒤로 가는 곳은 점선 윤곽; 로브는 반투명(다리가 비쳐 보인다). 쥔 손에 청록 고리. 명암 = 깊이(밝음 = 가까움) |
 | `guide_robe_plain_a.png` / `_b.png` | 같은 칸, 점·고리·바닥 줄 없음 — 밑그림(언더레이)용 |
 | `refpanel_robe_1.png` / `_2.png` | **참고판 (보기만 — 베끼지 말 것)**: 칸마다 왼쪽 = 이 가이드, 오른쪽 = 같은 순간의 표본 seraphine 칠한 칸. 옷 주름, 가려짐, 깊이를 보고 배우는 용도. 표본의 모양·색·자세를 옮기지 않는다 |
 | `compare_robe.png` | 오너 비교판 (네 줄: astel / 성격을 뺀 것 / 예전 8칸 3D 가이드 / 표본 영상 달리기) |
@@ -86,7 +86,7 @@ G16: feet x 104 .. 268 (hip column 192; near toe 268, far toe 154), near 19 px u
 
 - **한 덩어리의 단단한 물체**: 밑동→끝 315 px, 주먹→끝 210 px — 모든 칸에서 같은 길이. 곧은 자루는 밑동부터 끝까지 한 직선, 휘거나 줄이거나 늘이지 않는다.
 - **손목 0~120도**: 손잡이 축은 아래팔 선에서 0~120도 안 (이 가이드: 49~66도). 덜렁거리게 꺾지 않는다.
-- **얼굴과 겹치지 않는다**: 지팡이 선은 얼굴(코 높이)을 지나가지 않는다. 이 가이드에서 코 앞으로 16 px 가 가장 가깝다 (25px 보다 가까워 WARN — 대기 그림처럼 지팡이는 얼굴 앞 가장자리 앞, 가까운 손이라 얼굴 위에 그려진다. 얼굴 폭을 줄여 끼워 넣지 말고, 대기 그림의 얼굴 크기 그대로 두고 지팡이를 표의 자리에 둔다).
+- **지팡이는 얼굴 앞에 (오너 2026-11-30)**: 보는 사람 쪽(가까운) 손으로 든다 — 지팡이와 얼굴·머리가 겹치는 곳에서는 **지팡이를 앞에 그리고 그 부분의 얼굴·머리를 가린다. 얼굴을 지팡이 위에 그리지 않는다.** 얼굴 가까이 지나가는 것은 괜찮다. 얼굴 폭을 줄여 끼워 넣지 말고 대기 그림의 얼굴 크기 그대로 두고, 지팡이는 표의 자리에 둔다. 가이드는 지팡이가 몸·얼굴보다 가까운 곳을 불투명 청록으로 그렸다 — 이 가이드에서 코 앞으로 16 px 가 가장 가깝고, 겹치는 칸: G7 2px, G8 75px, G9 133px, G10 109px, G11 37px (지팡이가 앞).
 - 칸마다 밑동·주먹·끝 좌표(±4px):
 
 ```
@@ -110,8 +110,11 @@ G16: butt (235,716) fist (253,613) tip (290,407)  angle 80 deg  butt->tip 315 px
 
 ## 로브 자락 규칙
 
-- 자락 아래 끝은 바닥 위 약 42 px (가이드의 반투명 로브 모양 = 크기·자락 높이만 알려 주는 대리 모양, 걸음마다 일부러 움직이지 않는다). 천의 작은 흔들림은 그 위에 한 칸 늦게, 매끈하게 그린다.
-- **발이 자락을 뚫지 않는다**: 뒤로 찬 발이 자락 뒤로 나와도 되지만 자락 아래 끝 높이 근처에 둔다. 자락 밖에서 발이 자락 아래 끝보다 8px 넘게 위로 보이면 안 된다 (가이드는 이 규칙에 맞춰 뒤꿈치 차올림을 깎았다: 깎은 칸 G1 far, G2 far, G3 far, G4 far, G5 far, G8 near, G9 near, G10 near, G11 near, G12 near, G13 near, G16 far).
+- 자락 아래 끝은 바닥 위 약 42 px. 가이드의 반투명 로브 = 로브의 크기·자락 높이와 **다리가 천을 미는 모양**을 알려 주는 대리 모양이다. 천의 작은 흔들림은 그 위에 한 칸 늦게, 매끈하게 그린다.
+- **다리가 로브를 뚫지 않는다 (오너 2026-11-30)**: 허벅지·무릎·정강이는 모든 칸에서 자락 윤곽 **안**에 있다 — 자락 아래 끝 밑으로 보이는 발·발목만 괜찮다. 앞·뒷자락 사이 트임으로 바지가 보이는 것은 대기 그림대로 괜찮지만, 다리가 자락 윤곽 밖으로 나가면 안 된다.
+- **천은 다리에 밀린다**: 앞으로 나온 무릎이 앞자락을 밀어 불룩하게 한다(가슴에서 무릎까지 천이 당겨지고 무릎에서 아래 끝까지 늘어진다); 뒤로 뻗은 정강이가 뒷자락을 뒤로 민다. 밀린 자락은 다리가 떠난 뒤 몇 칸에 걸쳐 천천히 돌아온다(튀지 않는다). 이 가이드: 뒷자락 아래 끝이 다리에 밀려 나간 폭 7~31 px, 앞자락 0~2 px — 칸마다 가이드의 로브 모양을 따른다.
+- 검사(leg outside robe): 다리(허벅지·무릎·정강이)가 자락 윤곽 밖으로 나온 최대 폭 0 px (모든 칸).
+- **발도 자락을 뚫지 않는다**: 뒤로 찬 발이 자락 뒤로 나와도 되지만 자락 아래 끝 높이 근처에 둔다. 자락 밖에서 발이 자락 아래 끝보다 8px 넘게 위로 보이면 안 된다 (가이드는 이 규칙에 맞춰 뒤꿈치 차올림을 깎았다: 깎은 칸 G1 far, G2 far, G3 far, G4 far, G5 far, G8 near, G9 near, G10 near, G11 near, G12 near, G13 near, G16 far).
 - 자락은 바닥에 닿지 않고, 발과 함께 앞뒤로 튀지 않는다.
 
 ## 참고판 — 보기만
@@ -128,8 +131,7 @@ G16: butt (235,716) fist (253,613) tip (290,407)  angle 80 deg  butt->tip 315 px
 
 ## 자동 검사 (가이드, 사실만 — 판단은 오너)
 
-- [WARN] staff vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame G1:+31 G2:+31 G3:+31 G4:+29 G5:+27 G6:+24 G7:+20 G8:+17 G9:+16 G10:+17 G11:+19 G12:+22 G13:+25 G14:+27 G15:+29 G16:+30; closest 16 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)  TOO CLOSE: ['G6 +24', 'G7 +20', 'G8 +17', 'G9 +16', 'G10 +17', 'G11 +19', 'G12 +22', 'G13 +25']
-- OK 40개 (전부 `pose.json` mannequin3d.checks)
+- OK 45개 (전부 `pose.json` mannequin3d.checks)
 
 ## Prompt for GPT (short)
 
@@ -142,7 +144,12 @@ DO NOT START until the owner has approved this guide (dot_queue.md row).
 Keep the accepted idle's body, face, colours and pixel size exactly; follow the mannequin's pose, depth (light = near)
 and placement cell by cell. Planted soles on y=870 at the table's x; a planted toe retreats exactly
 18.1 px a cell. The staff is ONE rigid object (same length every cell, straight shaft), wrist 0..120 deg to the
-forearm, never through the face. The robe hem is never pierced by a foot (a kicked foot may show behind the robe but not more than 8 px above the hem line).
+forearm. It is held in the NEAR (viewer-side) hand: where staff and face/head overlap, draw the STAFF IN FRONT and hide
+that part of the face - never the face over the staff (close to the face is fine; keep the idle face size).
+Legs never pierce the robe: thighs, knees and shins stay inside the robe outline in every cell (only feet below the
+hem may show). The robe front bulges over the forward knee and the back is pushed out by the trailing shin, then
+settles over the next cells - follow the mannequin robe cell by cell. A kicked foot may show behind the robe but not
+more than 8 px above the hem line.
 The refpanels show the painted seraphine at the same moment: LOOK ONLY - never trace, copy or recolour it.
 Cover every mannequin pixel. When done, write the NOTES.md sections and stop.
 ```

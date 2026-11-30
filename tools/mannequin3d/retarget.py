@@ -37,7 +37,10 @@ How the 16 poses are made (n cells at equal phase steps, cell 1 = near touchdown
   6. robe (carry `robe`): the hem follows the legs (motions.robe_hems); ROBE RULE (owner: the hem must not be pierced by
      the feet): a swing foot that shows outside the robe above its hem has its heel kick - the lift above the minimum
      clearance (the sample's clearance x knee_lift + heel_kick) - cut in that cell (x KICK_STEPS) until it stays inside;
-     what is left is a FAIL.
+     what is left is a FAIL. Measured against the lagged cloth path; the drawn robe then also WRAPS the legs (owner
+     2026-11-30: legs never pierce the robe - rig.wrap_rings: pushed out over the swing knee and by the trailing shin, the
+     hem push spread over the cells), checked by checks.leg_robe_check (carry `robe_split`: an explicit split-robe
+     exception, WARN and no wrap).
 Checks (each OK / WARN / FAIL): checks.gait_checks (16-cell aware: floor, planted toe retreat, IK, stance knee >= 10,
 mirror halves, band, feet, hands, weapon wrist / rigid / face, robe), plus the plan's draft pass rules: planted-toe slip
 <= SLIP_PASS game px, hip lowered <= HIP_LOWER_PASS px, neighbour silhouette change <= NEIGHBOUR_MAX %, the seam change
@@ -473,12 +476,16 @@ def build_motion(carry, motion, n=N_CELLS, step_px=None, log=None):
         poses, metas, info = solve(P, carry, motion, step_px, n, kick, log, nudge)
         robes = [None] * n
         if carry.get('robe'):
-            robes = robe_hems(GAITS['run_robe'], P, [fk(P, p) for p in poses], Camera(yaw=YAW))
+            robes = robe_hems(GAITS['run_robe'], P, [fk(P, p) for p in poses], Camera(yaw=YAW),
+                              wrap=not carry.get('robe_split'))
         changed = False
         pierce, hidden = {}, {}
         for i, (p, m, rb) in enumerate(zip(poses, metas, robes)):
             if carry.get('robe'):
-                for s_, v in robe_pierce(P, p, m['props'], rb, Camera(yaw=YAW)).items():
+                # the robe rule's heel-kick cut is measured against the cloth path alone (no leg push): the motion stays
+                # the one the robe rule allowed before the wrap (owner 11-30: the robe follows the legs, the motion is kept)
+                plain = dict(rb, wrap=False, push_front=0.0, push_back=0.0)
+                for s_, v in robe_pierce(P, p, m['props'], plain, Camera(yaw=YAW)).items():
                     if v > PIERCE_ROWS:
                         pierce[(i, s_)] = v
                         if s_ not in m['stance']:

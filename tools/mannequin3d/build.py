@@ -91,6 +91,13 @@ def frame_record(body, cam, mask, spec, meta, pose, slot_origin):
         hb, _ = cam.to_screen(body.joints['hem_back'])
         rec['hem'] = {'bottom_above_floor_px': round(body.joints['hem_front'][1], 1),
                       'front_x_px': round(float(hf[0] - hip[0]), 1), 'back_x_px': round(float(hb[0] - hip[0]), 1)}
+        push = getattr(body, 'robe_push', None)
+        if push is not None:
+            # px the legs pushed each hem edge out past the lagged cloth path (screen px; owner 2026-11-30: legs never
+            # pierce the robe) - front_x / back_x above include it
+            c = math.cos(math.radians(cam.yaw))
+            rec['hem']['push_front_px'] = round(push.get('front', 0.0) * c, 1)
+            rec['hem']['push_back_px'] = round(push.get('back', 0.0) * c, 1)
     rec['angles_deg'] = {k: round(v, 2) for k, v in q.items() if k not in ('x',) and not k.startswith('_')}
     rec['props'] = meta.get('props', [])
     rec['weapon_angle'] = body.weapons     # deg to the forearm (0 = straight, + = up), limit, clamped (rig.py)
@@ -228,7 +235,7 @@ def render_gait(P, carry, spec, cam, scale):
     # robe: a first pass without the robe gives the legs; the hem follows them (robe_hems), then the real render
     robes = [None] * 8
     if carry.get('robe'):
-        robes = robe_hems(spec, P, [fk(P, pose) for pose, _ in frames], cam)
+        robes = robe_hems(spec, P, [fk(P, pose) for pose, _ in frames], cam, wrap=not carry.get('robe_split'))
     out = {k: [] for k in ('slots', 'plain', 'masks', 'recs', 'cells', 'bodies')}
     for i, (pose, meta) in enumerate(frames):
         body, img, m = render_frame(P, pose, cam, meta['props'], robes[i])
@@ -277,7 +284,8 @@ def build_char(key, carry, out, yaw, chest_open, log, allow_coarse=False):
              os.path.join(od, f'{s}_game_x4.gif'), spec['ms'])
     save_gif([im.crop((0, 380, SLOT_W, 900)) for im in slots], os.path.join(od, f'{s}_guide.gif'), spec['ms'])
     smooth_frames = gait_frames(spec, P, cam, carry, n=24)
-    srobes = robe_hems(spec, P, [fk(P, p) for p, _ in smooth_frames], cam) if carry.get('robe') else [None] * 24
+    srobes = (robe_hems(spec, P, [fk(P, p) for p, _ in smooth_frames], cam, wrap=not carry.get('robe_split'))
+              if carry.get('robe') else [None] * 24)
     smooth = []
     for (pose, meta), rb in zip(smooth_frames, srobes):
         _, im, _ = render_frame(P, pose, cam, meta['props'], rb)

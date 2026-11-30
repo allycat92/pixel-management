@@ -12,7 +12,7 @@
 [OK] far last swing cell G8: sole 19 px up (>= 1) - still in the air before the touchdown
 [OK] stance knee flex >= 10 deg: min 32.3
 [OK] mirror halves: knee flex near(f) vs far(f+8) max diff 0.0 deg (<= 3), hip height max diff 0.0 px (<= 1)
-[OK] x extent incl. props per frame (slot band 32..351): 86-307 90-306 129-303 129-300 129-298 125-299 113-304 104-311 86-315 90-313 129-307 129-300 129-296 125-296 113-300 104-305
+[OK] x extent incl. props per frame (slot band 32..351): 86-307 90-306 109-303 115-300 122-298 120-299 113-304 104-311 86-315 90-313 109-307 116-300 122-296 120-296 113-300 104-305
 [OK] band margin (>= 8 px to x 32..351, props included): min 36 px
 [OK] feet not covered by the other leg (>= 0.75; a foot lifted >= 8 px past a planted one >= 0.45): G1:1.00/1.00 G2:1.00/1.00 G3:1.00/1.00 G4:1.00/0.49 G5:1.00/0.67 G6:1.00/0.90 G7:1.00/1.00 G8:1.00/1.00 G9:1.00/1.00 G10:1.00/1.00 G11:1.00/1.00 G12:1.00/0.83 G13:1.00/1.00 G14:1.00/1.00 G15:1.00/1.00 G16:1.00/1.00
 [OK] far knee readable (visible or >= 14 px from the near knee)
@@ -23,12 +23,16 @@
 [OK] weapon angle (one-handed): G1:79.4 G2:79.5 G3:79.9 G4:80.8 G5:81.8 G6:83.0 G7:84.0 G8:84.7 G9:85.1 G10:85.1 G11:84.6 G12:83.8 G13:82.7 G14:81.6 G15:80.6 G16:79.8  max step 1.13 deg (<= 3.5), range 5.73 deg (<= 8.5)
 [OK] weapon tip path (relative to its fist): moves 0 2 3 4 4 4 3 1 0 2 3 4 4 4 3 1 px (<= 25), 0 reversals (<= 2) - one smooth path, no back-and-forth
 [OK] weapon run angle 82 vs idle 78 deg (+4; > 15 -> WARN, the README states the change)
-[WARN] staff vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame G1:+31 G2:+31 G3:+31 G4:+29 G5:+27 G6:+24 G7:+20 G8:+17 G9:+16 G10:+17 G11:+19 G12:+22 G13:+25 G14:+27 G15:+29 G16:+30; closest 16 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)  TOO CLOSE: ['G6 +24', 'G7 +20', 'G8 +17', 'G9 +16', 'G10 +17', 'G11 +19', 'G12 +22', 'G13 +25']
+[OK] staff vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame G1:+31 G2:+31 G3:+31 G4:+29 G5:+27 G6:+24 G7:+20 G8:+17 G9:+16 G10:+17 G11:+19 G12:+22 G13:+25 G14:+27 G15:+29 G16:+30; closest 16 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)  CLOSE: ['G6 +24', 'G7 +20', 'G8 +17', 'G9 +16', 'G10 +17', 'G11 +19', 'G12 +22', 'G13 +25'] - close is fine: the near-hand weapon is drawn IN FRONT of the face where they overlap (owner 2026-11-30)
+[OK] near-hand prop vs face depth order: overlap px per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:2 G8:75 G9:133 G10:109 G11:37 G12:0 G13:0 G14:0 G15:0 G16:0; the prop is in front and drawn over the head / face in every overlapping pixel (owner 2026-11-30: near hand -> the staff hides the face, never the face over the staff; close is fine)
 [OK] robe hem bottom above the floor (38-52, robe_base): [42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]
-[OK] robe hem width per frame [156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156, 156] px, max change 0% (<= 15%)
-[OK] robe widest row within 14 px of the hem (A-line, no bulge): [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]
-[OK] robe hem back edge x [-62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5, -62.5]: moves [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag
-[OK] robe hem front edge x [94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5]: moves [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag
+[OK] robe hem width per frame [185, 182, 176, 169, 163, 168, 173, 179, 185, 182, 176, 169, 163, 168, 173, 179] px, max change 4% (<= 15%)
+[OK] robe widest row within 14 px of the hem (A-line, no bulge): [7, 7, 7, 7, 8, 11, 10, 9, 7, 7, 8, 8, 8, 11, 10, 10]
+[OK] robe hem back edge x (cloth path) [-62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5]: moves [-0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag
+[OK] robe hem back edge pushed out by the legs (px) [31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7, 31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7]: change per cell max 7.3 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)
+[OK] robe hem front edge x (cloth path) [94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5]: moves [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag
+[OK] robe hem front edge pushed out by the legs (px) [0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0]: change per cell max 1.9 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)
+[OK] leg outside robe (thigh / shin outside the robe above the hem; feet below the hem allowed): max excursion 0 px, per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:0 G8:0 G9:0 G10:0 G11:0 G12:0 G13:0 G14:0 G15:0 G16:0
 [OK] planted toe slip vs step/8 (18.06 src px a cell): worst 0.01 game px (<= 0.5) over 12 planted pairs
 [OK] hip lowered to reach / keep the stance knee: max 0 px (<= 2)
 [OK] neighbour cells silhouette change: 14 25 20 16 15 12 16 25 14 26 20 15 15 12 15 25 % (max 26.1 <= 35)
