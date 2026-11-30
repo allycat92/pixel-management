@@ -266,14 +266,15 @@ Object.assign(Game, {
 
   // 임무 후 외부 용병단 변화
   // lostN: 전투 모드에서 실제로 잃은 인원 (없으면 옛 굴림)
-  extAfterMission(c, outcome, contract, lostN, lossRoll = Math.random) {
+  // levelRoll: 이긴 뒤 레벨이 오르는지 (30%) 굴리는 난수열. 귀환 때는 임무·용병단별 난수열을 받는다 (Q35, js/contract.js missionRng)
+  extAfterMission(c, outcome, contract, lostN, lossRoll = Math.random, levelRoll = Math.random) {
     const won = outcome === 'great' || outcome === 'success';
     let d = { great: 8, success: 5, fail: -8, disaster: -15 }[outcome];
     if (c.disposition === 'honor' && won && contract.cat === 'conflict' && contract.type !== 'sabotage') d += 3;
     if (c.disposition === 'faction' && c.sympathy === contract.issuer && won) d += 5;
     if (c.disposition === 'faction' && c.sympathy === contract.target) d -= 15;
     c.loyalty = clamp(c.loyalty + d, 0, 100);
-    if (won) { c.wins++; if (Math.random() < 0.3) c.level++; } else c.losses++;
+    if (won) { c.wins++; if (levelRoll() < 0.3) c.level++; } else c.losses++;
     let lost = 0;
     if (lostN != null) lost = lostN;
     else {

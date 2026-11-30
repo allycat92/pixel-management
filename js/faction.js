@@ -219,7 +219,8 @@ Object.assign(Game, {
     return Math.random() < wa / (wa + wb) ? a : b;
   },
 
-  changeControl(p, d, attacker, out) {
+  // r: 지방이 넘어가 세력 멸망·재앙 대두로 번질 때 쓰는 난수열 (기본은 세계 난수. 의뢰 결과로 번지면 임무 난수열 — Q35)
+  changeControl(p, d, attacker, out, r) {
     const pr = this.state.provinces[p];
     const before = pr.control;
     if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
@@ -227,12 +228,12 @@ Object.assign(Game, {
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (out) out.push({ p, d: pr.control - before });
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.atWar(attacker, pr.owner)) {
-      this.transferProvince(p, attacker);
+      this.transferProvince(p, attacker, r);
     } else if (pr.control <= 0) {
       pr.control = 5; // 전쟁 중이 아니면 지방이 넘어가지는 않는다
     }
   },
-  transferProvince(p, to) {
+  transferProvince(p, to, r) {
     const pr = this.state.provinces[p];
     const from = pr.owner;
     pr.owner = to;
@@ -242,7 +243,7 @@ Object.assign(Game, {
     this.log(`⚔ ${FACTIONS[to].name}${josa(FACTIONS[to].name, '이', '가')} ${FACTIONS[from].name}${josa(FACTIONS[from].name, '으로부터', '로부터')} 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '을', '를')} 빼앗았습니다!`, 'world');
     // 그 지방의 기존 의뢰 중 의뢰주가 바뀐 것은 무효
     this.state.contracts = this.state.contracts.filter((c) => c.story || c.boss || c.campaign || c.final || c.province !== p || c.issuer === to || c.cat === 'conflict');
-    if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, to);
+    if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, to, r);
   },
 
   // ───────── 전쟁 ─────────
@@ -278,7 +279,7 @@ Object.assign(Game, {
   },
 
   // ───────── 멸망과 재앙 ─────────
-  destroyFaction(f, by) {
+  destroyFaction(f, by, r) {
     const s = this.state;
     if (this.isDestroyed(f)) return;
     s.destroyed.push(f);
@@ -298,21 +299,21 @@ Object.assign(Game, {
     this.log(`☠ ${text}`, 'world');
     if (dropped) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 사라져 그들이 낸 의뢰나 그들을 상대로 한 의뢰 ${dropped}건이 게시판에서 내려갔습니다.`, 'world');
     s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text });
-    this.checkCalamity();
+    this.checkCalamity(r);
   },
 
   // 재앙 대두 판정: 패권국이 무너지면 그 봉인에 묶여 있던 재앙이, 세력이 셋 이상 멸망하면 약해진 패권국 쪽의 재앙이 깨어난다
-  checkCalamity() {
+  checkCalamity(r) {
     const s = this.state;
     if (s.calamity || s.calamityDefeated) return;
     const n = s.destroyed.length;
     let key = null;
     if (this.isDestroyed('crown')) key = 'beasts';
     else if (this.isDestroyed('church')) key = 'demons';
-    else if (n >= CALAMITY_TRIGGER) key = this.weakerSeal();
-    if (key) { this.riseCalamity(key); return; }
+    else if (n >= CALAMITY_TRIGGER) key = this.weakerSeal(r);
+    if (key) { this.riseCalamity(key, r); return; }
     if (n === CALAMITY_TRIGGER - 1 && !s.omen) {
-      s.omen = this.weakerSeal();
+      s.omen = this.weakerSeal(r);
       this.log(`불길한 징조: ${FACTIONS[s.omen].omen}`, 'world');
       s.pendingReports.push({ special: 'notice', enemy: FACTIONS[s.omen].leader, title: '불길한 징조', lines: [[null, FACTIONS[s.omen].omen]],
         foot: `세력이 하나만 더 멸망하면 재앙이 깨어납니다. (멸망 ${n}/${CALAMITY_TRIGGER})` });
@@ -320,13 +321,13 @@ Object.assign(Game, {
   },
 
   // 약해진 패권국 쪽 봉인이 깨질 가능성이 크다 (국력 비율에 따른 확률)
-  weakerSeal() {
+  weakerSeal(r = Math.random) {
     if (this.state.omen) return this.state.omen;
     const a = this.strength('crown'), b = this.strength('church');
-    return Math.random() < b / (a + b) ? 'beasts' : 'demons';
+    return r() < b / (a + b) ? 'beasts' : 'demons';
   },
 
-  riseCalamity(key) {
+  riseCalamity(key, r = Math.random) {
     const s = this.state;
     const F = FACTIONS[key];
     s.calamity = key;
@@ -341,13 +342,13 @@ Object.assign(Game, {
       s.calamityOrigin[p] = from;
       s.provinces[p].owner = key;
       s.provinces[p].control = 80;
-      if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key);
+      if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key, r);
     });
     // 대동맹: 세력들 사이의 전쟁이 멈추고, 모두가 재앙과 싸운다
     s.wars = [];
     const alive = this.aliveFactions();
     alive.forEach((a) => alive.forEach((b) => { if (a < b) this.changeRelation(a, b, 30); }));
-    alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), calamity: true }));
+    alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
     s.contracts = s.contracts.filter((c) => !c.campaign);
     this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 모든 세력이 칼을 거두고 대동맹을 맺습니다.`, 'world');
     s.pendingReports.push({ special: 'notice', enemy: F.leader, art: `rise_${key}`, title: `${F.name} 대두`, lines: [[null, F.rise]],
