@@ -2119,3 +2119,10 @@ G54 기호 전투 보기 유닛 아이콘 11종. 16px와 24px를 각각 따로 �
 - 자체 검사 통과: 빈 칸·같은 칸 없음, 배경 투명, 불투명 픽셀은 #ffffff 및 1px #0b0f14 외곽선만 사용, 확대본과 원본 픽셀 일치.
 - `preview_on_circles.png`: 게임 팔레트의 파랑·빨강 표식에서 16·24px 정배율과 16px 최근접 2배를 비교했다. 클래스는 원, 일반 몬스터는 마름모, 보스 예시는 육각형. 이것은 모의 합성으로, 실제 관전이나 등록은 하지 않았다.
 - 실전에서는 겹치는 부대 및 축소 캔버스에서 도적 가면과 졸개 얼굴, 덩치 주먹과 방패가 구별되는지 확인 권장. 외관 판정은 주인에게 맡긴다.
+
+## ui/sym — G54 FIX 1
+
+- 기존 기본 직업 5종은 그대로 유지. 직업 전용 새 가로 시트: `class16.png` 480×16, `class24.png` 720×24, 각 30칸(상급 10·최종 20), 각각 정수 최근접 8배 포함. 괴물 자산은 건드리지 않았으며 이번 사용 대상에서 제외.
+- 키 순서: paladin, guardian, crusader, swordmaster, swordsaint, berserker, ranger, pathfinder, beastcaller, sniper, skyarcher, arbalest, elementalist, archmage, stormmage, warder, sealmaster, chronomancer, highpriest, saint, oracle, battlepriest, inquisitor, templar, assassin, nightblade, poisoner, thief, phantom, smuggler.
+- 자체 검사: 기본 원본 바이트 일치, 새 칸 60개 크기·순서·빈 칸 없음 및 각 크기 35종 픽셀 고유, #ffffff/#0b0f14·알파 0/255만, 확대 일치. 크기별 원본 그리드에 직접 찍었고 단계 점은 넣지 않았다.
+- `preview_tree.png`는 기본·상급·최종을 10줄로 나열한 16/24px 정배율 합성. 코드·등록 없음. 실제 관전에서는 밀집·축소 상태에서 성기사 계통과 레인저 계통의 디테일 식별성, 테두리 단계 점과의 간섭을 확인할 것.
