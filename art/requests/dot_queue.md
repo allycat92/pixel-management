@@ -99,7 +99,7 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 종류: `new` 새 시트 · `fix` 같은 파일을 적힌 만큼만 · `idle-check` 대기 한 자세만 먼저 · `review` 글로만 답(교차 검수) · `뼈대`/`손질` PC 작업.
 GPT 는 `art/requests/GPT_STANDING.md`, PC 는 `tools/aseprite-mcp/pc/CLAUDE.md` 대로 일한다.
 
-### 아스텔 16칸 파일럿 가이드 (채색 전, 오너 판정 대기)
+### 아스텔 16칸 파일럿 가이드 — **오너 승인 (11-30 「일단 진행해봐」, 2차 가이드 `1d160c5`), GPT 채색 G52**
 
 - 클라우드님: `a4f74e0`의 `art/requests/gait/robe__hero_astel/retarget16/preview_robe*.gif` 두 개와 `docs/plans/img/astel_pilot/`의 게임 크기 GIF 두 개가 모두 16×40ms(640ms)로 저장되어 목표 16×48ms(768ms)보다 20% 빠릅니다. GIF 내보내기에서 10ms 단위로 누적 반올림한 `50,50,40,50,50,50,50,40,50,50,50,50,40,50,50,50`ms를 쓰면 770ms, 프레임 경계 오차 최대 4ms입니다. 다음 내보내기에 적용해 주세요. 포즈·게임 속도는 변경하지 않습니다.
 - 오너에게는 두 게임 크기 GIF의 프레임 픽셀을 그대로 유지한 박자 교정본을 전달했습니다. 가이드 승인 전에는 채색을 시작하지 않습니다. 펠릭스는 비교용입니다.
