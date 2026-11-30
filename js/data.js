@@ -197,7 +197,7 @@ const RANDOM_EVENTS = [
     run: (g) => {
       const idle = g.state.mercs.filter((m) => m.status !== 'quest');
       if (idle.length < 2) return '길드에 남은 단원이 적어 말다툼은 없었습니다.';
-      const [a, b] = idle.sort(() => Math.random() - 0.5);
+      const [a, b] = shuffle(idle);
       g.addRel(a, b, -15); g.changeMorale(a, -5); g.changeMorale(b, -5);
       return `단원 둘이 사소한 일로 크게 말다툼을 벌였습니다. (${a.name}·${b.name} 관계 악화)`;
     },
@@ -206,7 +206,7 @@ const RANDOM_EVENTS = [
     run: (g) => {
       const idle = g.state.mercs.filter((m) => m.status !== 'quest');
       if (idle.length < 2) return '함께 술을 마실 단원이 없었습니다.';
-      const [a, b] = idle.sort(() => Math.random() - 0.5);
+      const [a, b] = shuffle(idle);
       g.addRel(a, b, 12); g.changeMorale(a, 4); g.changeMorale(b, 4);
       return `단원 둘이 밤새 술잔을 기울이며 속 얘기를 나눴습니다. (${a.name}·${b.name} 관계 개선)`;
     },
