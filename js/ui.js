@@ -33,6 +33,15 @@ const UI = (() => {
   const mini = (look) => Sprites.clone(Sprites.merc(look, 2, 0), 'mini');
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+  // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다. 설명 한 줄은 마우스를 올렸을 때만
+  const REFINE_TIP = '전설 장비의 능력치를 처음 값의 5%만큼 올립니다(최대 +5). 단련은 이 장비에만 남습니다 — 다른 장비로 바꾸면 옮겨지지 않고, 팔 때 값도 그대로입니다.';
+  const refineTip = (it) => (it && it.ref ? `\n단련 +${it.ref}: 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.` : '');
+  function refineButton(it, after) {
+    if (!Game.canRefine(it.id)) return null;
+    const cost = Game.refineCost(it);
+    return el('button', { class: 'btn small', title: REFINE_TIP, disabled: Game.state.gold < cost ? 'disabled' : null,
+      onclick: () => { if (Game.refine(it.id) && after) after(); } }, icon('coin'), ` ${cost} 단련 +${(it.ref || 0) + 1}`);
+  }
 
   // 깃발
   const companyFlag = (c, scale = 2) => Sprites.clone(Sprites.flag(c.color, '#e8e4d8', scale, 2), 'flag');
@@ -137,7 +146,7 @@ const UI = (() => {
   function equipRow(m) {
     return el('div', { class: 'equip-row' }, ['weapon', 'armor', 'trinket'].map((slot) => {
       const it = m.equip && m.equip[slot];
-      return el('div', { class: `slot ${it ? `tier-${it.tier}` : ''}`, title: it ? `${it.name} (${bonusText(it.bonus)})` : `${SLOT_NAMES[slot]} 없음` },
+      return el('div', { class: `slot ${it ? `tier-${it.tier}` : ''}`, title: it ? `${it.name} (${bonusText(it.bonus)})${refineTip(it)}` : `${SLOT_NAMES[slot]} 없음` },
         it ? itemIcon(it.base, it.tier) : el('span', { class: 'slot-empty', text: SLOT_NAMES[slot][0] }));
     }));
   }
@@ -299,8 +308,9 @@ const UI = (() => {
       body.append(el('div', { class: 'row item-row current' },
         cur ? itemIcon(cur.base, cur.tier, 3) : el('span', { class: 'slot-empty big', text: '—' }),
         el('div', { class: 'grow' },
-          el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, text: cur ? cur.name : '장착 안 함' }),
+          el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null, text: cur ? cur.name : '장착 안 함' }),
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null),
+        cur ? refineButton(cur, () => openEquip(m.id)) : null,
         cur ? el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } }) : null));
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
@@ -959,7 +969,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, itemIcon, portrait, artPortrait, eventArt, mini, bonusText, signed, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, skillList, showK },
+    h: { el, icon, itemIcon, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, skillList, showK },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

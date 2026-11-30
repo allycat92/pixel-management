@@ -610,6 +610,46 @@ const Game = {
     this.saveManagement();
   },
 
+  // ───────── 장비 단련 (후반 금화 소모처, docs/plans/2026-11-30_late_gold_sinks.md ①) ─────────
+  // 전설(5등급) 장비만, 최대 REFINE_MAX 단계. k 단계: 처음 능력치 × (1 + 0.05k). 처음 능력치는 첫 단련 때 it.base0 에 남긴다.
+  // 값: 등급 정가 × 0.5 × 1.5^k (전설 1,600 → 800 · 1,200 · 1,800 · 2,700 · 4,050). 팔 때 값(item.price)은 그대로.
+  // 세력에서 빌린 장비, 출격 중인 단원의 장비(장착 잠금과 같은 규칙)는 단련할 수 없다. 난수를 쓰지 않는다.
+  // 저장 호환: it.ref · it.base0 · stats.refines 는 없어도 된다 (옛 저장 그대로).
+  REFINE_MAX: 5,
+  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0)); },
+  // 길드가 가진 장비(창고 또는 단원이 착용) 와 그 착용자
+  ownedItem(itemId) {
+    const s = this.state;
+    const it = s.inventory.find((x) => x.id === itemId);
+    if (it) return { item: it, merc: null };
+    for (const m of s.mercs) for (const slot of Object.keys(m.equip || {})) if (m.equip[slot] && m.equip[slot].id === itemId) return { item: m.equip[slot], merc: m };
+    return null;
+  },
+  // 단련할 수 있는 장비인가 (금화는 따로 본다)
+  canRefine(itemId) {
+    const o = this.ownedItem(itemId);
+    if (!o) return false;
+    const it = o.item;
+    if (it.tier !== 5 || it.loan || (it.ref || 0) >= this.REFINE_MAX) return false;
+    return !(o.merc && o.merc.status === 'quest' && this.equipGuard !== false);
+  },
+  refine(itemId) {
+    const s = this.state;
+    if (!this.canRefine(itemId)) return false;
+    const it = this.ownedItem(itemId).item;
+    const cost = this.refineCost(it);
+    if (s.gold < cost) { this.toast('금화가 부족합니다.'); return false; }
+    s.gold -= cost;
+    it.base0 = it.base0 || { ...it.bonus };
+    it.ref = (it.ref || 0) + 1;
+    Object.keys(it.base0).forEach((k) => { it.bonus[k] = Math.round(it.base0[k] * (1 + 0.05 * it.ref)); });
+    it.name = `${it.name.replace(/ \+\d+$/, '')} +${it.ref}`;
+    s.stats.refines = (s.stats.refines || 0) + 1;
+    this.log(`${it.name}${josa(it.name, '으로', '로')} 단련했습니다. (-${cost} 금화)`);
+    this.saveManagement();
+    return true;
+  },
+
   buyHerb() {
     const s = this.state;
     if (s.gold < HERB_PRICE) return this.toast('금화가 부족합니다.');

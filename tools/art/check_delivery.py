@@ -19,6 +19,13 @@ Run sets (--gait-pair <run_b.png>, positional = run_a.png): the body against the
 tools/art/gait_body.py (needs numpy; ~15 s): H1 phase-locked width pump, H2 same-phase mismatch, H3 head squashed
 vs the idle, V1 sunk figure, staff / spear fist -> tip length (FAIL); horizontal paste seam (WARN). The sheet and
 the request pose.json come from the file name (receive.py sheet_id / gait_pose) unless --sheet / --pose are given.
+With that pose.json (joints / weapon_px per cell: 16-cell sample-based runs, 3D-mannequin 8-cell requests) the set is also
+checked cell by cell (tools/art/pose_cells.py, needs numpy; ~5 s; opt-in with --pose-cells — off by default since 2026-11-30, see pose_cells.py known limits), each with a per-cell table:
+FOOT planted-foot toe x / sole y vs the guide (WARN > 0.5, FAIL > 1 game px) and the retreat between stance cells of one
+foot (same limits); FACE the near-hand staff where the guide's staff crosses the head must show staff colours along the
+guide line (WARN > 0.5, FAIL > 1 game px missing); STAFF painted staff length butt -> head centre vs weapon_px (WARN > 2 %,
+FAIL > 5 %) and bend (WARN > 0.5, FAIL > 2 game px); ROBE painted pixels outside the guide figure + 6 px between the knees
+and the hem (a proxy for legs outside the robe, WARN > 120 px; it also counts a wider painted robe).
 
 Usage:
   python3 tools/art/check_delivery.py art/inbox/sheet_hero_lyra.png
@@ -684,6 +691,52 @@ def gait_pair_checks(a, errors, warns, info):
         (errors if lv == "FAIL" else warns if lv == "WARN" else info).append("body: " + msg)
 
 
+def resolve_pose(a):
+    """(pose.json path, pose dict) of a gait set: --pose, else receive.gait_pose from the file name; (None, None)"""
+    import json
+    if a.pose:
+        with open(a.pose, encoding="utf-8") as f:
+            return a.pose, json.load(f)
+    m = re.match(r"(sheet_.+?)_(run|walk)_a\.png$", os.path.basename(a.png))
+    if not m:
+        return None, None
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import receive
+        pp, p = receive.gait_pose(m.group(1), m.group(2))
+    except (OSError, ValueError, ImportError):
+        return None, None
+    return (pp, p) if pp else (None, None)
+
+
+def pose_cell_checks(a, errors, warns, info):
+    """--gait-pair with a request pose.json (--pose or from the file name): tools/art/pose_cells.py per-cell checks -
+    planted foot toe / sole vs the guide and the retreat per cell, staff over the face, staff length / bend, legs outside
+    the robe (proxy). Findings go to errors / warns / info; returns the per-cell table lines"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import pose_cells
+    except ImportError as e:
+        warns.append(f"칸별 pose 검사 안 함 ({e}; numpy 필요)")
+        return []
+    try:
+        pose_path, pose = resolve_pose(a)
+    except (OSError, ValueError) as e:
+        errors.append(f"칸별 pose 검사: pose.json 을 읽지 못함 ({e})")
+        return []
+    if not pose:
+        info.append("칸별 pose 검사 안 함: 요청 pose.json 없음 (--pose 로 준다)")
+        return []
+    res, table = pose_cells.check(pose, [a.png, a.gait_pair], pose_cells.guide_plain(pose_path))
+    for lv, msg in res:
+        (errors if lv == "FAIL" else warns if lv == "WARN" else info).append("pose: " + msg)
+    return [f"pose.json: {pose_path}"] + table
+
+
 def copy_checks(a, errors, warns, info):
     """--copy-check: tools/mannequin3d/refpanel.py copy_check on the delivered set vs the sample's painted cells (needs numpy)"""
     import json
@@ -742,6 +795,8 @@ def main():
                                         "checks against the idle drawing (tools/art/gait_body.py)")
     ap.add_argument("--sheet", help="--gait-pair: the manifest sheet id (default: from the file name)")
     ap.add_argument("--pose", help="--gait-pair: the request pose.json the set was painted over (default: receive.py gait_pose)")
+    ap.add_argument("--pose-cells", action="store_true",
+                    help="opt-in (paused 2026-11-30): per-cell foot/face/staff/robe checks against the guide pose.json (tools/art/pose_cells.py). Known limits in that file.")
     ap.add_argument("--copy-check", action="store_true",
                     help="16-cell sample-based runs (needs --gait-pair): overlay every delivered cell on the sample's painted cells "
                          "(the retarget --pose names them, or --sample-strips) - WARN when a cell's silhouette IoU with a sample "
@@ -828,13 +883,20 @@ def main():
                 check_layers(a.aseprite, a.aseprite_exe, a.base, errors, warns, info)
             except Exception as e:  # noqa: BLE001
                 errors.append(str(e))
+    tables = []
     if a.gait_pair:
         gait_pair_checks(a, errors, warns, info)
+        if a.pose_cells and os.path.isfile(a.gait_pair):
+            tables = pose_cell_checks(a, errors, warns, info)
     if a.copy_check:
         copy_checks(a, errors, warns, info)
     print(f"== {a.png} ({a.layout}{src_note}, cell {cell})")
     for m in info:
         print("  info: " + m)
+    if tables:
+        print("  칸별 표 (tools/art/pose_cells.py):")
+        for m in tables:
+            print("    " + m)
     for m in warns:
         print("  WARN: " + m)
     for m in errors:

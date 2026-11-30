@@ -11,6 +11,10 @@
 //                  기본 'roll' 은 오늘 게임 그대로다 (md5 기준 불변).
 //                  4단계: 보낸 인원별 단어 승률, 시간이 다해 진 전투(인원별·유형별), 게시판 폭을 재앙이 일어난 판/아닌 판으로도 나눠 적는다 (stage3_notes.md 「Stage 4」)
 //   --jobs N — 판을 N 개 프로세스로 나눠 돌린다 (결과는 같다. 전투 모드는 한 판에 수십 초)
+//   SIM_SINKS=refine,sponsor — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
+//                  기본 봇은 쓰지 않는다 (md5 기준 불변). 켜면 JSON 에 sinks: { refines, refineGold, sponsored, sponsorGold, sponsorWins, sponsorFights } 가 붙는다.
+//                  refine — 장비 단련 (js/game.js refine, docs/plans/2026-11-30_late_gold_sinks.md ①)
+//                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투 모드에서만 뜻이 있다
 //   --set KEY=VALUE — 조정값 덮어쓰기 (js/stats.js KN 등, 여러 번). 예: --set BOARD_W=[0.05,0.15,0.2,0.3,0.3] --set BM_CAP_AHEAD=3
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
@@ -51,6 +55,43 @@ function mulberry(seed) {
   };
 }
 
+// 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 단련)로 부른다. 난수를 쓰지 않는다
+// st: 판마다의 기록 (JSON 의 sinks), on: 켜진 규칙 이름 집합
+const sinkReserve = (G) => (G.weeklyWageTotal() + G.weeklyUpkeepTotal()) * 3 + 2000;
+const SPONSOR_HOLD = 6000;   // 후원도 켜면 단련은 후원 한 번 값만큼 더 남긴다 (안 그러면 날마다 먼저 도는 단련이 남는 돈을 다 써서 후원이 거의 안 열린다)
+const SINK_POLICIES = {
+  // 후원 작전: 게시판에 받지 않은 후원 카드가 없고 쉬는 직속 용병단이 있을 때, 목록 맨 위(재앙 먼저)부터 「우세」 작전 하나.
+  // 금화가 (주급 + 유지비) 3주치 + 2,000 + 비용을 넘을 때만
+  sponsor(G, st) {
+    const s = G.state;
+    if (!G.battleMode() || s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
+    if (!G.ownCompanies().some((co) => !co.missionId && G.availableMembers(co).length)) return;
+    for (const row of G.sponsorOptions()) {
+      const o = row.bands[3];
+      if (!o || s.gold < sinkReserve(G) + o.fee) continue;
+      const g0 = s.gold;
+      if (G.sponsorOperation(o)) { st.sponsored++; st.sponsorGold += g0 - s.gold; if (G.isCalamity(o.target)) st.sponsorCal++; }
+      return;
+    }
+  },
+  // 장비 단련: 단원이 착용한 전설 장비를 단계가 낮은 것부터 하루 다섯 개까지. 금화가 (주급 + 유지비) 3주치 + 2,000 을 넘는 만큼만 쓴다
+  refine(G, st, on) {
+    const s = G.state, worn = [], hold = sinkReserve(G) + (on.has('sponsor') ? SPONSOR_HOLD : 0);
+    s.mercs.forEach((m) => Object.values(m.equip).forEach((it) => { if (it && G.canRefine(it.id)) worn.push(it); }));
+    worn.sort((a, b) => (a.ref || 0) - (b.ref || 0));
+    for (const it of worn.slice(0, 5)) {
+      const g0 = s.gold;
+      if (s.gold >= hold + G.refineCost(it) && G.refine(it.id)) st.refineGold += g0 - s.gold;
+    }
+  },
+};
+const sinkList = (names) => {
+  names.forEach((k) => { if (!SINK_POLICIES[k]) throw new Error(`unknown sink: ${k} (${Object.keys(SINK_POLICIES).join(', ')})`); });
+  return Object.keys(SINK_POLICIES).filter((k) => names.includes(k)).map((k) => SINK_POLICIES[k]);
+};
+const SINKS = (process.env.SIM_SINKS || '').split(',').map((x) => x.trim()).filter(Boolean);
+sinkList(SINKS);
+
 const CHECK_DAYS = [30, 60, 120, 180, 240, 300, 365];
 const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드는 90일 금화도 적는다 (중반 경제, 주인 결정 5). 'roll' 의 JSON 은 그대로
 
@@ -59,7 +100,10 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onStart(Game, ctx): 새 게임을 만든 직후, opts.onOffer(contract, units, chance, Game, ctx): 봇이 의뢰 하나를 저울질할 때마다 (보내기 전)
 // opts.onBattleOffer(contract, units, spec, estimate, Game, ctx): 전투 모드에서 최종 편성으로 평가한 의뢰마다 호출
 // opts.resolve: 'battle' 이면 전투 모드 (없으면 --resolve / SIM_RESOLVE)
+// opts.sinks: 금화 소모처 봇 규칙 이름 배열 (없으면 SIM_SINKS)
 function run(seed, days, mode, opts = {}) {
+  const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
+  const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
   const rnd = mulberry(seed);
   const M = Object.create(Math);
   M.random = rnd;
@@ -100,6 +144,7 @@ function run(seed, days, mode, opts = {}) {
 
   for (let d = 0; d < days; d++) {
     if (s.over) break;
+    sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
     // 시설
     ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'].forEach((k) => {
@@ -148,7 +193,7 @@ function run(seed, days, mode, opts = {}) {
     if (bs && s.day % 3 === 0) {
       const cos = G.ownCompanies().filter((co) => G.members(co).length);
       const w = [0, 0, 0, 0, 0];
-      s.contracts.filter((q) => ctx.Stats.kindOf(q) === 'normal' && !q.relief).forEach((q) => {
+      s.contracts.filter((q) => ctx.Stats.kindOf(q) === 'normal' && !q.relief && !q.sponsored).forEach((q) => {
         let best = -1;
         cos.forEach((co) => { const R = G.forecast(G.muster(q, [{ companyId: co.id, memberIds: G.members(co).map((m) => m.id) }])).R; if (R > best) best = R; });
         if (best >= 0) w[ctx.Stats.bandOf(best)]++;
@@ -159,13 +204,13 @@ function run(seed, days, mode, opts = {}) {
         b.n++; w.forEach((x, i) => { b.w[i] += x; });
         if (w[0] + w[1]) b.hard++;
         if (w[0] + w[1] + w[2]) b.mid++;
-        b.top += s.contracts.reduce((m, q) => (ctx.Stats.kindOf(q) === 'normal' && !q.relief ? Math.max(m, q.level) : m), 0);
+        b.top += s.contracts.reduce((m, q) => (ctx.Stats.kindOf(q) === 'normal' && !q.relief && !q.sponsored ? Math.max(m, q.level) : m), 0);
         if (w[3] + w[4]) b.easy++;
         if (w[0] + w[1] && w[3] + w[4]) b.both++;
       });
     }
-    // 의뢰: 이야기·보스·결전 우선, 그다음 보상순
-    const special = (c) => (c.story || c.boss || c.campaign || c.capStory ? 1e6 : 0);
+    // 의뢰: 이야기·보스·결전 우선 (후원 작전도: 보상이 0 이라 보상순으로는 맨 뒤), 그다음 보상순
+    const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : 0);
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
     const cs = s.contracts.slice().sort((a, b) => special(b) + b.reward - special(a) - a.reward);
     for (const c of cs) {
@@ -225,6 +270,11 @@ function run(seed, days, mode, opts = {}) {
     s.pendingReports.forEach((r) => {
       if (r.special === 'dialog' && r.choice) G.applyChoice(r.choice.hero, r.choice.ch, coin());
       if (r.quest && opts.onReport) opts.onReport(r, G, ctx);
+      if (r.quest && r.quest.sponsored) {
+        const won = r.outcome === 'great' || r.outcome === 'success';
+        sinkSt.sponsorFights++; if (won) sinkSt.sponsorWins++;
+        if (won && G.isCalamity(r.quest.target)) sinkSt.sponsorCalWins++;
+      }
       if (bs && r.quest && r.battle) {
         const won = r.outcome === 'great' || r.outcome === 'success', q = r.quest;
         if (!won && specialKey(q)) lostSpecial[specialKey(q)] = { day: s.day, band: r.battle.band };
@@ -280,6 +330,7 @@ function run(seed, days, mode, opts = {}) {
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
     ...(bs ? { battle: bs } : {}),
+    ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
   };
 }
 
@@ -315,6 +366,8 @@ function summarize(res, days) {
     ['captains (avg, end)', fmt(avg((r) => r.caps), 2)],
     ...(res.every((r) => r.battle) ? CHECK_DAYS_BM : CHECK_DAYS).filter((d) => d <= days).map((d) => [`gold @ day ${d}`, fmt(avg((r) => r.goldAt[d] ?? r.gold))]),
     ['lowest gold (avg of run minima)', fmt(avg((r) => r.minGold))],
+    ...(res.every((r) => r.sinks) ? [['sinks: refines / gold spent (avg per game)', `${fmt(avg((r) => r.sinks.refines), 1)} / ${fmt(avg((r) => r.sinks.refineGold))}`],
+      ['sinks: sponsored ops / gold spent / won of fought (avg per game)', `${fmt(avg((r) => r.sinks.sponsored), 1)} / ${fmt(avg((r) => r.sinks.sponsorGold))} / ${fmt(avg((r) => r.sinks.sponsorWins), 1)} of ${fmt(avg((r) => r.sinks.sponsorFights), 1)}`]] : []),
     ['weekly wages (end)', fmt(avg((r) => r.wage))],
     ['mercs / own companies / ext (end)', `${fmt(avg((r) => r.mercs), 1)} / ${fmt(avg((r) => r.comps), 1)} / ${fmt(avg((r) => r.ext), 1)}`],
     ...CHECK_DAYS.filter((d) => d <= days).map((d) => [`top-3 company power @ day ${d}`, fmt(avg((r) => r.powerAt[d]))]),
@@ -367,7 +420,7 @@ function summarize(res, days) {
 
 if (require.main === module) {
   if (process.argv[2] === '--worker') {
-    process.on('message', (m) => { process.send(run(m.seed, m.days, m.mode, { resolve: m.resolve, knobs: m.knobs }), () => process.exit(0)); });
+    process.on('message', (m) => { process.send(run(m.seed, m.days, m.mode, { resolve: m.resolve, knobs: m.knobs, sinks: m.sinks }), () => process.exit(0)); });
   } else {
     // 위치 인자: [runs] [days] [mode]. --resolve X, --jobs N 은 어디에 두어도 된다
     const argv = process.argv.slice(2), pos = [];
@@ -385,7 +438,7 @@ if (require.main === module) {
     const seed0 = +process.env.SIM_SEED || 1;
     const done = (res) => {
       if (process.env.SIM_JSON) console.log(JSON.stringify(res, null, 1));
-      else console.log(`root: ${ROOT}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}\n${summarize(res, days)}`);
+      else console.log(`root: ${ROOT}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}${SINKS.length ? ` | sinks ${SINKS.join(',')}` : ''}\n${summarize(res, days)}`);
     };
     if (jobs <= 1) {
       const res = [];
@@ -402,7 +455,7 @@ if (require.main === module) {
         const ch = fork(__filename, ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
         ch.on('message', (m) => { res[i] = m; });
         ch.on('exit', (code) => { live--; if (code || !res[i]) { console.error(`worker ${seed0 + i} failed`); process.exit(1); } spawn(); });
-        ch.send({ seed: seed0 + i, days, mode, resolve: RESOLVE, knobs });
+        ch.send({ seed: seed0 + i, days, mode, resolve: RESOLVE, knobs, sinks: SINKS });
       };
       for (let j = 0; j < jobs; j++) spawn();
     }
