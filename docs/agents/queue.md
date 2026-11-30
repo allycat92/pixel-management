@@ -17,8 +17,8 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G54-symbol-icons` | REVIEW | FIX 6 art-inbox `291af88`: 야수 사냥꾼의 뿔 장식 활 뒤에 발자국. 발톱 자국과 48px 비교, 다른 34칸 그대로. 주인 최종 시안 판단 대기. (`tasks/G54-symbol-icons.md` FIX 6) |
-| GPT | `Q38-symbol-view-qa` | REVIEW | 그림·기호·전환 10건 기록 일치, 지형 8종·90초 스트레스 확인. 22명 공성전에서 스킬/패주 태그 겹침, 고유 금 테두리 범례 누락. (`tasks/Q38-symbol-view-qa.md`) |
+| GPT | `G54-symbol-icons` | FIX | 주인: 야수 사냥꾼 **활대가 장식 때문에 찌그러져 보임** → 장식 덜고 매끈한 대칭 곡선, 짐승 재료는 양 끝·손잡이만. 발자국 구성 그대로, 시위는 상관없음. 그 한 칸만 (`tasks/G54-symbol-icons.md` FIX 7) |
+| GPT | `Q38-symbol-view-qa` | FIX 확인 | 보고 `985adc6` PASS(결과 독립 30/30). 결함 2(스킬 이름표가 부대 이름 가림, 범례에 「고유」 없음)는 총괄이 고침 → **같은 재현(3838·3831·3850)으로 확인만** (`tasks/Q38-symbol-view-qa.md` FIX 확인) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |

@@ -538,6 +538,7 @@ const BattleSym = (() => {
       // 부대 이름표: 덩어리 뒤쪽(자기 진영 쪽)에 둔다 — 맞붙은 앞쪽을 가리지 않게. 패주한 부대는 '패주'
       const placed = [];
       const overlaps = (b) => placed.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
+      const overlapArea = (b) => placed.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
       groupInfo.forEach((A) => {
         const g = A.g, nm = (names && names[g.id]) || g.name;
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
@@ -565,10 +566,19 @@ const BattleSym = (() => {
         c.font = `bold ${size}px ${FONT}`;
         const w = c.measureText(L.text).width + 10, h = size + 6;
         const cx = clamp(x, w / 2 + 4, CW - w / 2 - 4);
-        let y = clamp(y0 - R(u) - 18 - Math.min(age, 0.4) * 14, HEAD_H + h / 2 + 2, CH - h / 2 - 2);
-        for (let i = 0; i < 5 && overlaps({ x: cx - w / 2, y: y - h / 2, w, h }); i++) y = Math.max(HEAD_H + h / 2 + 2, y - h - 2);
+        // 자리 후보: 위로 몇 칸 → 아래로 몇 칸 → 양옆. 겹침이 없는 첫 자리, 없으면 가장 덜 겹치는 자리 (Q38: 위가 막히면 제자리로 돌아와 부대 이름을 가렸다)
+        const top = HEAD_H + h / 2 + 2, bot = CH - h / 2 - 2, up = y0 - R(u) - 18 - Math.min(age, 0.4) * 14, down = y0 + R(u) + 12 + h / 2, side = w / 2 + R(u) + 10;
+        const cands = [];
+        for (let i = 0; i < 4; i++) cands.push([cx, up - i * (h + 2)]);
+        for (let i = 0; i < 3; i++) cands.push([cx, down + i * (h + 2)]);
+        cands.push([x + side, y0], [x - side, y0]);
+        let px = cx, y = clamp(up, top, bot), best = Infinity;
+        for (const [qx, qy] of cands) {
+          const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+          if (area < best) { best = area; px = bx; y = by; if (!area) break; }
+        }
         const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
-        placed.push(pill(c, L.text, cx, y, size, col, L.color, clamp(a, 0, 1)));
+        placed.push(pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1)));
       });
       c.globalAlpha = 1;
 
@@ -617,6 +627,7 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', 'melee', SIDE[1].shades[1], 6.5));
     item('우두머리', (c) => body(c, 'hex', 'melee', SIDE[1].shades[0], 8));
     item('대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); });
+    item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     item('원거리', (c) => body(c, 'circle', 'ranged', SIDE[0].shades[0]));
     item('마법', (c) => body(c, 'circle', 'magic', SIDE[0].shades[0]));
     item('치유', (c) => body(c, 'circle', 'heal', SIDE[0].shades[0]));
