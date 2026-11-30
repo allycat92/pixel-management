@@ -1,0 +1,602 @@
+{
+  "out": [
+    {
+      "actual": {
+        "day": 30,
+        "gold": 629,
+        "rep": 461,
+        "rank": "D",
+        "own": 4,
+        "ext": 0,
+        "ownAssigned": 12,
+        "extHeads": 0,
+        "mercs": 13,
+        "level": 4.2308,
+        "caps": 2,
+        "weeklyWage": 638,
+        "weeklyUpkeep": 0,
+        "backpay": 0,
+        "all": {
+          "n": 9,
+          "min": 1,
+          "max": 6,
+          "avg": 4.3333,
+          "hist": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "5": 3,
+            "6": 3
+          }
+        },
+        "ordinary": {
+          "n": 5,
+          "min": 1,
+          "max": 6,
+          "avg": 4.2,
+          "hist": {
+            "1": 1,
+            "2": 1,
+            "6": 3
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 10,
+        "battleCap": 6,
+        "over": null,
+        "stats": {
+          "completed": 28,
+          "failed": 4,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "30일차 (화) · 정산까지 6일",
+        "gold": 629,
+        "rank": "D",
+        "n": 9,
+        "starMin": 1,
+        "starMax": 6,
+        "numbers": [
+          5,
+          5,
+          5,
+          3,
+          6,
+          6,
+          1,
+          2,
+          6
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "own",
+        "ownAssigned",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "all",
+        "ordinary",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 60,
+        "gold": 1742,
+        "rep": 1268,
+        "rank": "B",
+        "own": 4,
+        "ext": 0,
+        "ownAssigned": 16,
+        "extHeads": 0,
+        "mercs": 19,
+        "level": 6.6316,
+        "caps": 4,
+        "weeklyWage": 1602,
+        "weeklyUpkeep": 0,
+        "backpay": 0,
+        "all": {
+          "n": 7,
+          "min": 5,
+          "max": 9,
+          "avg": 7.4286,
+          "hist": {
+            "5": 1,
+            "6": 1,
+            "7": 1,
+            "8": 2,
+            "9": 2
+          }
+        },
+        "ordinary": {
+          "n": 2,
+          "min": 6,
+          "max": 7,
+          "avg": 6.5,
+          "hist": {
+            "6": 1,
+            "7": 1
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 10,
+        "battleCap": 8,
+        "over": null,
+        "stats": {
+          "completed": 57,
+          "failed": 7,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "60일차 (목) · 정산까지 4일",
+        "gold": 1742,
+        "rank": "B",
+        "n": 7,
+        "starMin": 5,
+        "starMax": 9,
+        "numbers": [
+          8,
+          8,
+          9,
+          9,
+          5,
+          6,
+          7
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "own",
+        "ext",
+        "ownAssigned",
+        "extHeads",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 90,
+        "gold": 5659,
+        "rep": 4626,
+        "rank": "S",
+        "own": 5,
+        "ext": 2,
+        "ownAssigned": 20,
+        "extHeads": 7,
+        "mercs": 23,
+        "level": 9.0435,
+        "caps": 6,
+        "weeklyWage": 2848,
+        "weeklyUpkeep": 459,
+        "backpay": 0,
+        "all": {
+          "n": 8,
+          "min": 6,
+          "max": 10,
+          "avg": 8,
+          "hist": {
+            "6": 2,
+            "7": 1,
+            "8": 2,
+            "9": 1,
+            "10": 2
+          }
+        },
+        "ordinary": {
+          "n": 6,
+          "min": 6,
+          "max": 10,
+          "avg": 8,
+          "hist": {
+            "6": 1,
+            "7": 1,
+            "8": 2,
+            "9": 1,
+            "10": 1
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 10,
+        "battleCap": 10,
+        "over": null,
+        "stats": {
+          "completed": 102,
+          "failed": 12,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "90일차 (토) · 정산까지 2일",
+        "gold": 5659,
+        "rank": "S",
+        "n": 8,
+        "starMin": 6,
+        "starMax": 10,
+        "numbers": [
+          10,
+          6,
+          8,
+          10,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "ownAssigned",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 120,
+        "gold": 16419,
+        "rep": 8271,
+        "rank": "S",
+        "own": 5,
+        "ext": 2,
+        "ownAssigned": 20,
+        "extHeads": 7,
+        "mercs": 26,
+        "level": 10.8846,
+        "caps": 9,
+        "weeklyWage": 4354,
+        "weeklyUpkeep": 459,
+        "backpay": 0,
+        "all": {
+          "n": 8,
+          "min": 6,
+          "max": 10,
+          "avg": 8.5,
+          "hist": {
+            "6": 1,
+            "8": 3,
+            "9": 2,
+            "10": 2
+          }
+        },
+        "ordinary": {
+          "n": 4,
+          "min": 9,
+          "max": 10,
+          "avg": 9.5,
+          "hist": {
+            "9": 2,
+            "10": 2
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 10,
+        "battleCap": 10,
+        "over": null,
+        "stats": {
+          "completed": 134,
+          "failed": 14,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "120일차 (월) · 정산까지 7일",
+        "gold": 16419,
+        "rank": "S",
+        "n": 8,
+        "starMin": 6,
+        "starMax": 10,
+        "numbers": [
+          8,
+          8,
+          8,
+          6,
+          10,
+          10,
+          9,
+          9
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "ownAssigned",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "calDay",
+        "calDefeated",
+        "late",
+        "capLimit",
+        "bmMax",
+        "battleCap",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 150,
+        "gold": 29595,
+        "rep": 10168,
+        "rank": "S",
+        "own": 5,
+        "ext": 2,
+        "ownAssigned": 19,
+        "extHeads": 7,
+        "mercs": 23,
+        "level": 12.5652,
+        "caps": 9,
+        "weeklyWage": 4610,
+        "weeklyUpkeep": 459,
+        "backpay": 0,
+        "all": {
+          "n": 5,
+          "min": 8,
+          "max": 11,
+          "avg": 9.4,
+          "hist": {
+            "8": 2,
+            "10": 2,
+            "11": 1
+          }
+        },
+        "ordinary": {
+          "n": 3,
+          "min": 10,
+          "max": 11,
+          "avg": 10.3333,
+          "hist": {
+            "10": 2,
+            "11": 1
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 11,
+        "battleCap": 11,
+        "over": null,
+        "stats": {
+          "completed": 172,
+          "failed": 27,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "150일차 (수) · 정산까지 5일",
+        "gold": 29595,
+        "rank": "S",
+        "n": 5,
+        "starMin": 8,
+        "starMax": 11,
+        "numbers": [
+          8,
+          8,
+          10,
+          11,
+          10
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "ownAssigned",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "calDay",
+        "calDefeated",
+        "late",
+        "capLimit",
+        "bmMax",
+        "battleCap",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 180,
+        "gold": 73388,
+        "rep": 13385,
+        "rank": "S",
+        "own": 5,
+        "ext": 2,
+        "ownAssigned": 19,
+        "extHeads": 7,
+        "mercs": 24,
+        "level": 14.0833,
+        "caps": 10,
+        "weeklyWage": 5510,
+        "weeklyUpkeep": 459,
+        "backpay": 0,
+        "all": {
+          "n": 1,
+          "min": 11,
+          "max": 11,
+          "avg": 11,
+          "hist": {
+            "11": 1
+          }
+        },
+        "ordinary": {
+          "n": 1,
+          "min": 11,
+          "max": 11,
+          "avg": 11,
+          "hist": {
+            "11": 1
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 12,
+        "battleCap": 12,
+        "over": null,
+        "stats": {
+          "completed": 219,
+          "failed": 29,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "180일차 (금) · 정산까지 3일",
+        "gold": 73388,
+        "rank": "S",
+        "n": 1,
+        "starMin": 11,
+        "starMax": 11,
+        "numbers": [
+          11
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "ownAssigned",
+        "extHeads",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "calDay",
+        "calDefeated",
+        "late",
+        "capLimit",
+        "bmMax",
+        "battleCap",
+        "stats"
+      ]
+    },
+    {
+      "actual": {
+        "day": 200,
+        "gold": 93179,
+        "rep": 15047,
+        "rank": "S",
+        "own": 5,
+        "ext": 2,
+        "ownAssigned": 19,
+        "extHeads": 7,
+        "mercs": 24,
+        "level": 15.125,
+        "caps": 10,
+        "weeklyWage": 6007,
+        "weeklyUpkeep": 459,
+        "backpay": 0,
+        "all": {
+          "n": 1,
+          "min": 11,
+          "max": 11,
+          "avg": 11,
+          "hist": {
+            "11": 1
+          }
+        },
+        "ordinary": {
+          "n": 1,
+          "min": 11,
+          "max": 11,
+          "avg": 11,
+          "hist": {
+            "11": 1
+          }
+        },
+        "cal": null,
+        "calDay": null,
+        "calDefeated": false,
+        "late": false,
+        "capLimit": 10,
+        "bmMax": 12,
+        "battleCap": 12,
+        "over": null,
+        "stats": {
+          "completed": 253,
+          "failed": 31,
+          "fallen": 0
+        }
+      },
+      "ui": {
+        "day": "200일차 (목) · 정산까지 4일",
+        "gold": 93179,
+        "rank": "S",
+        "n": 1,
+        "starMin": 11,
+        "starMax": 11,
+        "numbers": [
+          11
+        ]
+      },
+      "different_fields_vs_node": [
+        "gold",
+        "rep",
+        "ownAssigned",
+        "mercs",
+        "level",
+        "caps",
+        "weeklyWage",
+        "weeklyUpkeep",
+        "all",
+        "ordinary",
+        "calDay",
+        "calDefeated",
+        "late",
+        "capLimit",
+        "bmMax",
+        "battleCap",
+        "stats"
+      ]
+    }
+  ],
+  "warnings": []
+}
