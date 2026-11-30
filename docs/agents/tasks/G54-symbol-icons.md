@@ -28,3 +28,28 @@
 - `art/inbox/ui/sym/icons24.png` — 24×24 칸 11개 가로 한 줄(264×24).
 - 확인용 8배 확대 `icons16_x8.png`, `icons24_x8.png`, 그리고 파랑·빨강 원 위에 얹어 본 미리보기 한 장 `preview_on_circles.png`.
 - `art/inbox/NOTES.md` 에 「ui/sym」 절을 적고 멈춘다. 좋고 나쁨은 주인이 판단한다.
+
+## FIX 1 (11-30, 주인) — 직업마다 아이콘 하나, 단계까지 보이게
+
+주인: 「세분화라는 게 직업별로 단계까지 파악 가능하게 해서 개별 직업마다 아이콘이 따로 있기를 원한 건데. 몬스터 쪽만 색상 등으로 대강 구분하게 하고.」
+- **괴물 6종 아이콘은 쓰지 않는다**(괴물은 코드가 종류별 색으로 구분). 이미 그린 것은 두어도 된다.
+- **기본 직업 5종(warrior·rogue·archer·mage·cleric)은 이번 납품 그대로 쓴다.**
+- **새로 그릴 것: 상급 10 + 최종 20 = 30종.** 같은 계통은 기본 직업의 실루엣을 바탕으로 한 가지씩 더해, 계통이 한눈에 보이고 직업끼리는 확실히 다르게.
+- 단계(기본·상급·최종)는 코드가 원 테두리의 점으로 표시한다(기본 0·상급 1·최종 2) — 아이콘 안에 단계 표시를 넣지 않는다.
+
+| 기본 | 상급 | 최종 |
+|---|---|---|
+| warrior 전사 | paladin 성기사 | guardian 수호기사 · crusader 성전사 |
+| | swordmaster 검성 | swordsaint 검신 · berserker 광전사 |
+| archer 궁수 | ranger 레인저 | pathfinder 대륙 순찰자 · beastcaller 야수 사냥꾼 |
+| | sniper 저격수 | skyarcher 천궁 · arbalest 노궁 대장 |
+| mage 마법사 | elementalist 원소술사 | archmage 대마도사 · stormmage 뇌우술사 |
+| | warder 결계술사 | sealmaster 봉인술사 · chronomancer 시간술사 |
+| cleric 성직자 | highpriest 대사제 | saint 성자 · oracle 신탁자 |
+| | battlepriest 전투사제 | inquisitor 심판관 · templar 성당 기사 |
+| rogue 도적 | assassin 암살자 | nightblade 무영 · poisoner 독술사 |
+| | thief 대도 | phantom 괴도 · smuggler 밀수왕 |
+
+- 크기·색·형식은 위와 같다(16×16 과 24×24, 흰 한 색 + 1px `#0b0f14` 테두리, 투명 배경).
+- 납품: `art/inbox/ui/sym/class16.png`(16×16 칸 30개, 위 표를 왼쪽 위부터 행 순서대로 — paladin, guardian, crusader, swordmaster, swordsaint, berserker, ranger, …, thief, phantom, smuggler — 가로 한 줄 480×16), `class24.png`(720×24), 8배 확인본, 그리고 기본 5종과 함께 계통별로 늘어놓은 미리보기 `preview_tree.png`(계통 10줄 × 기본·상급·최종).
+- 대장·영웅 고유 직업(40개)은 이번에 그리지 않는다(주인이 첫 결과를 본 뒤 정한다).
