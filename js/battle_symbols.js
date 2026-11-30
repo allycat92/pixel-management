@@ -4,7 +4,8 @@
 //   2) 스킬 사용: 시전 파동 + 스킬 이름, 범위 원(실제 반경), 투사체 점과 꼬리, 치유 +, 돌진 선
 //   3) 이동 방향: 속도에서 뽑은 진행 화살표와 짧게 사라지는 자취
 // 보기 전용이다. 전투 상태(st)는 읽기만 하고, 기호 쪽 기록은 모두 이 모듈의 Map/WeakSet 에 둔다 (유닛·투사체·효과 객체에 키를 붙이지 않는다).
-// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 그림 파일도 쓰지 않는다 — 캔버스 도형과 글자만.
+// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 그림 파일은 두 가지만 읽는다: 지형 바닥(bg/battle/*)과 직업 상징물(ui/class_emblems).
+// 그림이 없거나 아직 안 불러졌으면 도형·역할 기호로 그린다.
 // js/battle.js 의 play() 가 BattleSym 이 있을 때만 쓴다 (시뮬레이션 도구는 이 파일을 읽지 않는다).
 'use strict';
 
@@ -41,6 +42,40 @@ const BattleSym = (() => {
   const MAGIC = { fire: 1, curse: 1, bolt: 1 };
   const roleOf = (u) => (u.healer ? 'heal' : u.skills[0].shot ? (MAGIC[u.skills[0].shot] ? 'magic' : 'ranged') : 'melee');
   const shapeOf = (u) => (u.boss ? 'hex' : u.mon ? 'diamond' : 'circle');
+  // 직업 상징물 (주인 11-30: 직업마다 그림 하나, 단계는 점으로, 테두리는 세력 색. 괴물은 색으로만)
+  // ui/class_emblems: 128px 칸 7×5, 아래 순서 (G54 시안을 그대로 아이콘으로 — 주인 「아이콘은 차라리 저게 낫다」)
+  const EMBLEMS = ['warrior', 'archer', 'mage', 'cleric', 'rogue', 'paladin', 'guardian', 'crusader', 'swordmaster', 'swordsaint', 'berserker',
+    'ranger', 'pathfinder', 'beastcaller', 'sniper', 'skyarcher', 'arbalest', 'elementalist', 'archmage', 'stormmage', 'warder', 'sealmaster',
+    'chronomancer', 'highpriest', 'saint', 'oracle', 'battlepriest', 'inquisitor', 'templar', 'assassin', 'nightblade', 'poisoner', 'thief',
+    'phantom', 'smuggler'];
+  const EMB_ID = 'ui/class_emblems', EMB_CELL = 128, EMB_COLS = 7;
+  const emblemOf = (u) => {
+    if (u.mon) return null;
+    const lk = u.look || {};
+    for (const k of [lk.master, lk.adv, u.cls, lk.cls]) { const i = k ? EMBLEMS.indexOf(k) : -1; if (i >= 0) return { i, tier: lk.master ? 2 : lk.adv ? 1 : 0 }; }
+    return null;
+  };
+  // 크기마다 한 번, 반씩 줄여 가며 미리 그려 둔다 (128 → 화면 크기를 한 번에 줄이면 뭉개진다)
+  const embCache = new Map();
+  function emblemCanvas(i, px) {
+    const key = i + '@' + px;
+    if (embCache.has(key)) return embCache.get(key);
+    const img = typeof Art !== 'undefined' && Art.image ? Art.image(EMB_ID) : null;
+    if (!img || typeof document === 'undefined') return null;
+    let src = img, sx0 = (i % EMB_COLS) * EMB_CELL, sy0 = Math.floor(i / EMB_COLS) * EMB_CELL, size = EMB_CELL;
+    while (size / 2 >= px) {
+      const half = document.createElement('canvas'); half.width = half.height = size / 2;
+      const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
+      hc.drawImage(src, sx0, sy0, size, size, 0, 0, size / 2, size / 2);
+      src = half; sx0 = 0; sy0 = 0; size /= 2;
+    }
+    const out = document.createElement('canvas'); out.width = out.height = px;
+    const oc = out.getContext('2d'); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(src, sx0, sy0, size, size, 0, 0, px, px);
+    embCache.set(key, out);
+    return out;
+  }
+  const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
   function radiusOf(u) {
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
@@ -459,15 +494,30 @@ const BattleSym = (() => {
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
         c.beginPath(); c.arc(x, y, hr, 0, Math.PI * 2); c.stroke();
         if (k > 0) { c.strokeStyle = hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
-        // 몸
+        // 몸. 직업 상징물이 있으면 어두운 원 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(괴물·그림 없음) 부대 색 + 역할 기호
+        const em = shape === 'circle' ? emblemOf(u) : null;
+        const ePx = em ? Math.round(r * 1.9 * scale) : 0, eCv = em ? emblemCanvas(em.i, ePx) : null;
         bodyPath(c, shape, x, y, r);
-        c.fillStyle = shade.get(u.g); c.fill();
-        c.lineWidth = u.unique ? 2.5 : 1.5; c.strokeStyle = u.unique ? GOLD : DARK;
-        if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
-        c.stroke(); c.setLineDash([]);
+        if (eCv) {
+          c.fillStyle = '#141a21'; c.fill();
+          c.lineWidth = 2.5; c.strokeStyle = hexOk(u.g.color) ? u.g.color : shade.get(u.g);
+          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
+          c.stroke(); c.setLineDash([]);
+          if (u.unique) { c.beginPath(); c.arc(x, y, r + 1.6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); }
+        } else {
+          c.fillStyle = shade.get(u.g); c.fill();
+          c.lineWidth = u.unique ? 2.5 : 1.5; c.strokeStyle = u.unique ? GOLD : DARK;
+          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
+          c.stroke(); c.setLineDash([]);
+        }
         if (shape === 'hex') { bodyPath(c, shape, x, y, r + 6.5); c.lineWidth = 1.5; c.strokeStyle = rgba(GOLD, 0.9); c.stroke(); }
         if (u.flash > 0) { bodyPath(c, shape, x, y, r); c.fillStyle = `rgba(255,255,255,${(0.75 * u.flash) / 0.18})`; c.fill(); }
-        glyph(c, roleOf(u), x, y, r, angOf(u));
+        if (eCv) {
+          const es = r * 1.9;
+          c.save(); c.beginPath(); c.arc(x, y, r - 0.5, 0, Math.PI * 2); c.clip();
+          c.imageSmoothingEnabled = true; c.drawImage(eCv, x - es / 2, y - es / 2, es, es); c.restore();
+          for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
+        } else glyph(c, roleOf(u), x, y, r, angOf(u));
         if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);
         // 상태: 기절(돌아가는 노란 점), 느려짐(점선 고리), 버프(공격 ▲ 빨강, 방어 ▲ 하늘)
         if (u.stunUntil > t) {
@@ -628,6 +678,9 @@ const BattleSym = (() => {
     item('우두머리', (c) => body(c, 'hex', 'melee', SIDE[1].shades[0], 8));
     item('대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); });
     item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
+    // 직업 상징물: 어두운 원 + 세력 색 테두리, 아래 금점 = 상급 1개·최종 2개 (그림이 아직 없으면 아래 역할 기호로 그린다)
+    item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });
+    item('상급·최종', (c) => { bodyPath(c, 'circle', 11, 9, 6.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#4f9cf0'; c.stroke(); [8.5, 13.5].forEach((px) => { c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, 16.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }); });
     item('원거리', (c) => body(c, 'circle', 'ranged', SIDE[0].shades[0]));
     item('마법', (c) => body(c, 'circle', 'magic', SIDE[0].shades[0]));
     item('치유', (c) => body(c, 'circle', 'heal', SIDE[0].shades[0]));

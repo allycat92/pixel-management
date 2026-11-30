@@ -6030,5 +6030,10 @@
     "file": "assets/art/map/erden_base.png",
     "h": 360,
     "w": 640
+  },
+  "ui/class_emblems": {
+    "file": "assets/art/ui/class_emblems.png",
+    "h": 640,
+    "w": 896
   }
 }
