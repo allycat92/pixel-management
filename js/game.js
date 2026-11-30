@@ -7,6 +7,9 @@ const SAVE_VERSION = 4;
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// 섞기: 늘 (길이-1)번만 난수를 쓴다. `sort(() => Math.random() - 0.5)` 는 JS 엔진마다 비교 횟수가 달라
+// 같은 시드라도 Node 와 브라우저의 난수 흐름이 갈린다(Q33).
+const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STORY_EXPIRES = 99999;
 

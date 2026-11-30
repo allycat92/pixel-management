@@ -476,7 +476,7 @@ Object.assign(Game, {
     const decl = [];
     // 재앙이 대두하면 세력들은 서로 칼을 겨누지 않는다
     if (!s.calamity) alive.forEach((a) => alive.forEach((b) => { if (a !== b) decl.push([a, b]); }));
-    decl.sort(() => Math.random() - 0.5).forEach(([a, b]) => {
+    shuffle(decl).forEach(([a, b]) => {
       if (s.wars.length >= 3 || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
       if (this.warsOf(a).length >= 2) return;
       const d = this.doctrine(a);
