@@ -2160,12 +2160,12 @@ G54 FIX 4 1단계: GPT 원본 상징물 시안, NovelAI 미사용. `emblem128.pn
 - berserker: 묵직한 양날 도끼
 - ranger: 초록 깃화살과 잎 무늬 숲 화살통
 - pathfinder: 녹색 끈 달린 황동 길잡이 나침반
-- beastcaller: 송곳니 모양 활끝이 달린 뿔활
+- beastcaller: 가죽과 초록 끈을 두른 짧은 짐승 부름 뿔피리 (FIX 5)
 - sniper: 청록 렌즈의 황동 조준경
 - skyarcher: 상아색 날개가 달린 하늘활
 - arbalest: 참나무 몸통과 권양기 달린 중노
-- elementalist: 세 원소 보석을 끼운 목제 지팡이
-- archmage: 금빛 테에 보라 수정을 가둔 대마도 지팡이
+- elementalist: 불·물·바람 세 구슬을 금테로 이은 삼각 부적 (FIX 5)
+- archmage: 별 꼭지 셋이 돋보이는 보라·금 천문 왕관 (FIX 5)
 - stormmage: 번개 머리를 품은 청록 두 갈래 마법봉
 - warder: 금박 별 문양의 보라 팔각 결계 부적
 - sealmaster: 적갈색 손잡이와 보라 문장이 달린 봉인 도장
@@ -2182,3 +2182,5 @@ G54 FIX 4 1단계: GPT 원본 상징물 시안, NovelAI 미사용. `emblem128.pn
 - thief: 자물쇠 따개 모양 이빨의 황동 열쇠
 - phantom: 얼굴 없는 옅은 녹색 천 소품 가면
 - smuggler: 이중 바닥을 드러낸 호두나무 바다 상자
+
+FIX 5: 지정한 세 칸만 교체. FIX 4 나머지 32칸의 RGBA 완전 일치. 48px 축소에서 기본 직업과 외곽 비교; 2단계 아이콘화·게임 등록은 하지 않았다.
