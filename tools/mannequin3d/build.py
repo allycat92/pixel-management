@@ -60,8 +60,9 @@ def frame_record(body, cam, mask, spec, meta, pose, slot_origin):
     rec = {'frame': meta['frame'], 'strip': meta['strip'], 'slot': meta['slot'], 'phase': meta['phase']}
     st = meta['stance']
     rec['feet_down'] = ['near' if s == 'N' else 'far' for s in st]
-    if len(st) == 2:      # double support: the leading (just landed) foot
-        rec['stance'] = 'near' if meta['strip'] == 'a' else 'far'
+    if len(st) == 2:      # double support: the leading (just landed) foot - meta 'lead' (16-cell runs), else by strip
+        lead = meta.get('lead')
+        rec['stance'] = ('near' if lead == 'N' else 'far') if lead else ('near' if meta['strip'] == 'a' else 'far')
     else:
         rec['stance'] = None if not st else ('near' if st[0] == 'N' else 'far')
     rec['hip_height_px'] = round(FLOOR - hip[1], 1)
@@ -142,16 +143,17 @@ def weapon_px(body, cam, props, slot_origin=0.0):
 def gait_pose_json(spec, P, cam, carry, recs, rep, scale):
     hips = [r['joints']['hip'][1] for r in recs]
     leans = [r['lean_deg'] for r in recs]
+    n = len(recs)            # 8 (class gaits) or 16 (retarget.py: a planted toe moves step / 8 a cell)
     out = {
         'set': spec['set'], 'gait': spec['gait'], 'movement_class': spec['class'], 'head_px': round(2 * P['head_r'][1], 1),
-        'baseline': FLOOR, 'scale': scale, 'frames_per_cycle': 8, 'nominal_ms': spec['ms'], 'step_px': spec['step_px'],
+        'baseline': FLOOR, 'scale': scale, 'frames_per_cycle': n, 'nominal_ms': spec['ms'], 'step_px': spec['step_px'],
         'run_stride_game_px': round(spec['step_px'] * scale, 1),
         'stride_rule': (f"class game stride {spec['stride_game_class']} px / sheet scale {scale} x leg factor "
                         f"{spec['leg_factor_used']} (fitted {spec['leg_factor']}; "
                         + ("more than 5% off the class mannequin's legs -> the stride follows the legs; the engine advances "
                            "this sheet by its own runStride, so the planted foot stays put)"
                            if spec['leg_factor_used'] != 1.0 else "within 5% -> 1: the class stride)")),
-        'speed_at_nominal_ms_game_px_s': round(spec['step_px'] / 4 * scale / (spec['ms'] / 1000.0), 1),
+        'speed_at_nominal_ms_game_px_s': round(spec['step_px'] / (n / 2) * scale / (spec['ms'] / 1000.0), 1),
         'bob_px': round(max(hips) - min(hips), 1), 'lean_deg': [min(leans), max(leans)],
         'bones_px': {'thigh': round(P['thigh'], 2), 'shin': round(P['shin'], 2), 'upper_arm': round(P['upper_arm'], 2),
                      'forearm_hand': round(P['forearm'] + P['hand'], 2)},
@@ -165,7 +167,7 @@ def gait_pose_json(spec, P, cam, carry, recs, rep, scale):
     fl = [FLOOR - r['lowest_px'] for r in recs if r['phase'] == 'flight']
     if fl:
         out['flight_clearance_px'] = min(fl)
-    if spec['gait'] != 'run':
+    if spec['gait'] != 'run' and n == 8:
         planted = []
         for leg, start in (('near', 0), ('far', 4)):
             xs = []

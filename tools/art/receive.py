@@ -40,6 +40,11 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
                                   staff / spear length FAIL; paste seam WARN; ~15 s), then add_gait.py --dry-run (stride from guides/<gait>_<sheet>,
                                   else the class's base set above; walk: walk_base); the register command is printed only when everything
                                   passed
+  gait/retarget16/<sheet stem>_run_a.png + _b.png (+ .aseprite)
+                                  a 16-cell run painted over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/
+                                  retarget16/, plan docs/plans/2026-11-30_video_sample_runs.md): check_delivery.py on the pair (1x8
+                                  strips) with that pose.json and --copy-check (WARN at IoU >= 0.8 with a painted sample cell), the
+                                  .aseprite checked for a mannequin, then add_gait.py --dry-run --pose <that pose.json>
   guides/<motion>__<stem>/<motion>__<stem>.aseprite   (motion = atk | hit | idle; stem = the sheet png stem without 'sheet_')
                                   a per-character motion mannequin from the PC (docs/plans/2026-11-26_motion_frames.md): the .aseprite
                                   is the whole delivery (plus mannequin_pc.py when the PC built it with a script: it is checked out with
@@ -58,6 +63,7 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
   python3 tools/art/receive.py guides/run_base/run_base
   python3 tools/art/receive.py guides/atk__class_warrior/atk__class_warrior
   python3 tools/art/receive.py gait/sheet_class_warrior_run
+  python3 tools/art/receive.py gait/retarget16/sheet_hero_astel_run
 """
 import argparse
 import json
@@ -99,8 +105,12 @@ def list_new():
         who = 'PC' if '(Aseprite)' in h else 'GPT'
         r = f[len('art/inbox/'):]
         m = GAIT_RE.match(r[:-4] if r.endswith('.png') else r)
+        m16 = GAIT16_RE.match(r[:-4] if r.endswith('.png') else r)
         kind = ''
-        if r.startswith('gait/'):
+        if m16:
+            kind = '  [16-cell gait frames (request.py --cells 16)]'
+            gaits.setdefault(f'retarget16/{m16.group(1)}_run', []).append(os.path.basename(f))
+        elif r.startswith('gait/'):
             kind = '  [gait frames: add_gait.py, NOT a base sheet]' if m else '  [gait/ but not named <sheet>_<run|walk>[_a|_b]]'
             if m:
                 gaits.setdefault(f'{m.group(1)}_{m.group(2)}', []).append(os.path.basename(f))
@@ -690,6 +700,9 @@ def motion_skeleton(rel, name, work, exe, tip):
 
 
 GAIT_RE = re.compile(r'^gait/(sheet_[^/]+?)_(run|walk)(?:_([ab]))?(?:\.aseprite)?$')
+# a 16-cell sample-based run (tools/mannequin3d/request.py --cells 16): its own folder, so a held 8-cell delivery of the
+# same sheet at gait/<stem>_run_a/b.png is never overwritten
+GAIT16_RE = re.compile(r'^gait/retarget16/(sheet_[^/]+?)_run(?:_([ab]))?(?:\.aseprite)?$')
 
 
 GAIT_CLASSES = os.path.join(ROOT, 'tools', 'art', 'specs', 'gait_classes.json')
@@ -924,6 +937,75 @@ def gait_delivery(rel, work, exe, tip):
     return rc
 
 
+def gait16_delivery(rel, work, exe, tip):
+    """a 16-cell run (art/inbox/gait/retarget16/<sheet stem>_run_a.png + _b.png, 3072x1024 each, 8 cells a strip) painted
+    over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/retarget16/): check_delivery.py on the pair
+    with that pose.json and --copy-check (the sample's painted cells), then add_gait.py --dry-run with it. Nothing is registered."""
+    m = GAIT16_RE.match(rel)
+    sheet = m.group(1)
+    stem = f'{sheet}_run'
+    out = os.path.join(work, 'gait16')
+    os.makedirs(out, exist_ok=True)
+    got = {}
+    for suffix in ('.aseprite', '_a.png', '_b.png'):
+        dst = os.path.join(out, stem + suffix)
+        if show('origin/art-inbox', f'art/inbox/gait/retarget16/{stem}{suffix}', dst):
+            got[suffix] = dst
+    print(f'# retarget16/{stem} (16-cell run for {sheet}) — tip {(tip or "?")[:7]}')
+    if '_a.png' not in got or '_b.png' not in got:
+        print(f'  FAIL: art/inbox/gait/retarget16/{stem}_a.png AND _b.png are needed (have: {sorted(got) or "none"})')
+        return 2 if not got else 1
+    sid = sheet_id(sheet[len('sheet_'):])
+    if not sid:
+        print(f'  FAIL: {sheet}.png is not registered in the manifest')
+        return 1
+    cls = gait_class(sheet) or 'light'
+    prefix = 'run' if cls == 'light' else cls
+    pose_path = os.path.join(ROOT, 'art', 'requests', 'gait', f'{prefix}__{sheet[len("sheet_"):]}', 'retarget16', 'pose.json')
+    if not os.path.isfile(pose_path):
+        print(f'  FAIL: no 16-cell request {os.path.relpath(pose_path, ROOT)} (python3 tools/mannequin3d/request.py {sid} --cells 16)')
+        return 1
+    rc = 0
+    extra = inbox_guides(work)
+    if '.aseprite' in got:
+        add_gait = _add_gait()
+        add_gait.EXTRA_GUIDES[:] = [extra] if extra else []
+        try:
+            why = add_gait.guide_reason(got['.aseprite'], exe)
+        except add_gait.Fail as e:
+            why = str(e)
+        print(f'  FAIL: {stem}.aseprite is a mannequin, not game frames: {why}' if why else
+              f'- {stem}.aseprite: no joints layer, no frame matches a skeleton')
+        rc = 1 if why else rc
+    strips = [got['_a.png'], got['_b.png']]
+    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), strips[0], '--gait-pair', strips[1],
+                        '--sheet', sid, '--pose', pose_path, '--copy-check', '--work', os.path.join(work, 'seams')],
+                       capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    print(f'- check_delivery.py (1x8 strips, --pose {os.path.relpath(pose_path, ROOT)}, --copy-check)'
+          + (' FAILED' if c.returncode else '') + ':')
+    for ln in c.stdout.decode('utf-8', 'replace').splitlines():
+        if ln.strip():
+            print('    ' + ln.strip()[:400])
+    rc = rc or c.returncode
+    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'add_gait.py'), sid, '--gait', 'run', '--src', *strips, '--pose', pose_path,
+           '--dry-run', '--work', os.path.join(work, 'add_gait'), '--aseprite-bin', exe] + (['--extra-guides', extra] if extra else [])
+    r = subprocess.run(cmd, capture_output=True)
+    print('- add_gait.py --dry-run' + (' FAILED' if r.returncode else '') + ':')
+    for ln in (r.stdout + r.stderr).decode('utf-8', 'replace').splitlines():
+        if ln.strip() and '원본 창' not in ln:
+            print('    ' + (ln.strip() if '거부' in ln or '마네킹' in ln else ln.strip()[:300]))
+    rc = rc or r.returncode
+    if rc:
+        print('- NOT ready to register: fix the FAIL lines above and deliver again')
+    else:
+        print(f'- register only after the owner approves (copy the files in first): python3 tools/art/add_gait.py {shlex.quote(sid)} '
+              f'--gait run --src art/inbox/gait/retarget16/{stem}_a.png art/inbox/gait/retarget16/{stem}_b.png '
+              f'--pose {os.path.relpath(pose_path, ROOT)}')
+    print(f'- work folder: {work}')
+    print(f'- after judging (pass or fail): git checkout {(tip or "?")[:7]} -- <the delivered paths>   (it then counts as reviewed)')
+    return rc
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('stem', nargs='?')
@@ -952,6 +1034,8 @@ def main():
         if MOTION_SET_RE.match(stem):
             return motion_skeleton(rel, stem, work, a.aseprite_exe, tip)
         return skeleton(rel, stem, work, a.aseprite_exe, tip)
+    if GAIT16_RE.match(rel):
+        return gait16_delivery(rel, work, a.aseprite_exe, tip)
     if rel.startswith('gait/'):
         return gait_delivery(rel, work, a.aseprite_exe, tip)
     path = f'art/inbox/{rel}.png'

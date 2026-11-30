@@ -780,9 +780,11 @@ M3D_IOU = 0.93               # 3D 마네킹(tools/mannequin3d) 가이드와의 �
 
 
 def m3d_masks():
-    """art/requests/gait/*/ 가운데 pose.json 의 source 에 tools/mannequin3d 가 있는 폴더(3D 마네킹 가이드를 넘긴 요청)의 guide 띠 실루엣"""
+    """art/requests/gait/*/ 가운데 pose.json 의 source 에 tools/mannequin3d 가 있는 폴더(3D 마네킹 가이드를 넘긴 요청)의 guide 띠 실루엣
+    (16칸 표본 가이드 art/requests/gait/*/retarget16/ 처럼 한 단계 아래 폴더도 — tools/mannequin3d/request.py --cells 16)"""
     out = []
-    for pose_path in sorted(glob.glob(os.path.join(ROOT, 'art', 'requests', 'gait', '*', 'pose.json'))):
+    root = os.path.join(ROOT, 'art', 'requests', 'gait')
+    for pose_path in sorted(glob.glob(os.path.join(root, '*', 'pose.json')) + glob.glob(os.path.join(root, '*', '*', 'pose.json'))):
         try:
             with open(pose_path, encoding='utf-8') as f:
                 pose = json.load(f)

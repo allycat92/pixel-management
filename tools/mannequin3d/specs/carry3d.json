@@ -15,7 +15,8 @@
     "fit_override": "optional fit values a human measured once: hip_h (hip joint height, source px, when clothing hides the crotch), arm (arm length factor vs the canonical arm : height ratio); top (source row of the head / hair top when a hat or a held prop above the head fools the top / hat-brim search: a slanted or plumed brim, a staff head or blade wider than 14 px; skips the brim search), head_top_y (source y of the head top under headgear as wide as its brim, e.g. a peaked cap: silhouette rows above it are dropped before the normal rules run), head (top-to-neck px), shoulder_h (shoulder row height above the floor), leg_w (lower-leg width) for bulky armour whose pauldrons start above the chin or whose cape tatters pass for a thin leg; measured = prose saying where they were read (ignored by fit.py)",
     "actions": "list of action guides to render (warrior only so far)",
     "personality": "the character's own movement personality ON TOP of the class gait (owner 2026-11-28: 'give types and characters their own movement personality'), never its rhythm: the stride rule (class stride x the leg factor for legs > 5% off - motions.gait_spec), the cadence (ms) and the planted-foot rule are not personality, so the engine's runCells keeps working. lean_add (deg, one value or [contact, catch, push, flight]), hip_drop (px lower hips, legs re-solved by IK), neck_up (deg, head kept up against the extra lean), pelvis_twist (replaces the table amplitude), swing_add ({leg phase: [d_thigh, d_knee, d_foot_pitch]} on the swing-leg table), notes / notes_ko (prose for the request README) - motions.personality(); summary_ko = one short Korean line (what makes this character's run its own, against its look-alikes) shown at the top of the README 「개성」 and in review overviews",
-    "request": "optional: the character's 3D request (tools/mannequin3d/request.py, gait_requests.py --write SHEET --guides 3d): look = what the painter paints over the mannequin (outfit, hair, cloth, colours) in English, look_ko = the same in Korean"
+    "request": "optional: the character's 3D request (tools/mannequin3d/request.py, gait_requests.py --write SHEET --guides 3d): look = what the painter paints over the mannequin (outfit, hair, cloth, colours) in English, look_ko = the same in Korean",
+    "retarget": "16-cell run from a finished video run (tools/mannequin3d/retarget.py; plan docs/plans/2026-11-30_video_sample_runs.md). sample = the primary sample (art/requests/gait/samples/samples.json; default the class's: light kai, heavy oswin, robe seraphine) - its contact timing is kept; blend = {legs|body|arms: {other sample: weight}} (the rest is the primary); knobs = personality RELATIVE TO THE SAMPLE (neutral 0 for an add, 1 for a scale): lean_add (deg on the sample's mean screen lean, calibrated on this body), lean_osc, bob, hip_add (px), stride (x the REGISTERED runStride; != 1 is a preview only), knee_lift, heel_kick (px; the robe rule may cut it), arm_swing / arm_offset / elbow_add (the free arm), twist_add (deg on the sample character's pelvis twist), neck_add (deg on its neck_up). why / notes_ko / summary_ko: prose. Not part of request.py's carry_sha256 (adding it does not stale the 8-cell 3D requests)"
   },
   "chars": {
     "warrior": {
@@ -571,6 +572,30 @@
       "request": {
         "look": "Felix (펠릭스), the cheerful young hedge mage, exactly as on the accepted sheet: short messy blond hair; a worn, patched, floppy pointed wizard hat in dark blue-purple with a curled tip, a muted ochre-gold brim band and an ochre patch; a blue-purple short shoulder cape with a round ring clasp and small ochre diamond marks; a belted blue-purple robe to the shins with a muted ochre-gold hem trim; a rope belt with knotted hanging ends; a brown leather satchel on the back hip; dark trousers and brown boots showing under the hem; ONE long, slightly crooked plain wooden staff (plain wooden top: no orb, no flame, no glow); a cheerful young face. Robe and hat stay in the dark blue-purple family (#5a4a7a), never pink or magenta; no magic effects.",
         "look_ko": "승인된 시트 그대로의 펠릭스: 짧고 헝클어진 금발, 끝이 말린 낡고 기운 자국 있는 흐물한 짙은 청보라 고깔모자(탁한 황토 금색 챙 띠와 황토색 덧댄 천), 둥근 고리 걸쇠와 작은 황토색 마름모 무늬가 있는 청보라 어깨 망토, 정강이까지 오는 청보라 로브(탁한 황토 금색 단), 매듭 끝이 늘어진 밧줄 허리띠, 뒤쪽 허리의 갈색 가죽 가방, 옷자락 아래로 보이는 짙은 바지와 갈색 장화, 길고 조금 굽은 맨 나무 지팡이 한 자루(나무 끝 그대로: 구슬·불꽃·빛 없음), 명랑한 젊은 얼굴. 로브와 모자는 짙은 청보라(#5a4a7a 계열) — 분홍·자홍 금지, 마법 효과 없음."
+      },
+      "retarget": {
+        "sample": "seraphine",
+        "blend": {
+          "legs": {
+            "kai": 0.1,
+            "oswin": 0.3
+          },
+          "body": {
+            "kai": 0.3
+          }
+        },
+        "knobs": {
+          "lean_add": -7.9,
+          "lean_osc": 1.5,
+          "bob": 2.0,
+          "hip_add": -2.5,
+          "knee_lift": 1.3,
+          "heel_kick": 4.0,
+          "twist_add": 2.0,
+          "neck_add": 6.0
+        },
+        "why": "Felix (personality above): a cheerful country mage - upright (screen lean ~4: the blended body curves lean ~11.9, lean_add -7.9), a springy bounce (body 30% Kai, bob x2, lean swing x1.5), eager lifted steps (knee_lift 1.3; the robe rule cuts the lift behind the hem), chin up (neck_up +4 = Seraphine's -2 + 6), hips swaying more (twist 8 = Seraphine's 6 + 2); legs 10% Kai + 30% Oswin for the knee lift / tuck; the staff in both hands is the carry's chest lock. Guides only in the pilot (the owner sees Astel vs Felix from the same sample). Started from the 11-30 motion-library prototype (vsample/motionlib, felix), made relative to the sample, then bob 1.5 -> 2, knee_lift 1 -> 1.3, twist +2, neck +4 -> +6 in the pilot (11-30), and hip_add -1 -> -2.5 in the pilot run (11-30: the hips ride 2.5 px lower than the sample's stance knee gives - his springy dip, the opposite of Astel's +2): with -1 Astel's motion on Felix's body differed by 13.4% / 0.95 game px (rule >= 12% and >= 1 px), with -2.5 by 14.2% / 1.04 (bob 2.5 also passed, 1.03, but the hip bob is already 25 px against Astel's 10; lean_add -8.4 passed at 1.02 but leans 3.5 deg, below his 4-5) - the two differ on either body (distinct.py).",
+        "summary_ko": "명랑한 시골 마법사의 통통 튀는 걸음: 곧게 서서 턱을 들고, 세라핀보다 크게 출렁이며(카이 몸통 30%, 출렁임 2배) 발을 높이 든다."
       }
     },
     "magda": {
@@ -923,6 +948,29 @@
       "request": {
         "look": "Astel (아스텔), the last disciple of the burned mage tower, exactly as on the accepted sheet: young man, long pale silver-grey hair (#c9c2b8) swept back, tied low into a tail with a gold hair ring, loose strands at the temples; round dark-rimmed glasses; calm, serious face (skin #f2c9a0); deep-purple robe (#3a1a5a) with gold (#f2d24b) scroll embroidery and gold trim, a short shoulder capelet with a round magenta-gem brooch and a cream cravat; brown leather belt with a gold buckle; the robe split into long front and back panels to the shins (a gold-trimmed front tab with a gold fleur mark) with dark-purple trousers showing in the split; dark-purple boots with gold bands; an OPEN book in a leather holder strapped at the near hip; the staff: a dark-brown wooden shaft with gold fittings, a gold butt cap and a gold RING head with four points around a purple orb (no glow).",
         "look_ko": "승인된 시트 그대로의 아스텔: 젊은 남자, 뒤로 넘겨 금색 머리고리로 낮게 묶은 긴 은회색 머리(#c9c2b8)와 관자놀이의 흘러내린 가닥, 검은 테 동그란 안경, 차분하고 진지한 얼굴(피부 #f2c9a0); 금색(#f2d24b) 덩굴 자수와 금테를 두른 짙은 보라 로브(#3a1a5a), 둥근 자홍 보석 브로치와 크림색 크라바트가 달린 짧은 어깨 망토, 금 버클의 갈색 가죽 허리띠, 정강이까지 앞·뒤로 갈라진 긴 자락(금테 앞자락에 금색 문장)과 그 사이로 보이는 짙은 보라 바지, 금띠 두른 짙은 보라 장화, 가까운 허리에 가죽 끈으로 맨 펼친 책; 지팡이: 금장식의 짙은 갈색 나무 자루, 금 밑동, 보라 구슬을 감싼 네 갈래 금고리 머리 (빛 없음)."
+      },
+      "retarget": {
+        "sample": "seraphine",
+        "blend": {
+          "legs": {
+            "oswin": 0.35
+          }
+        },
+        "knobs": {
+          "lean_add": -10.5,
+          "lean_osc": 0.6,
+          "bob": 0.8,
+          "hip_add": 2.0,
+          "knee_lift": 0.6,
+          "heel_kick": 4.0,
+          "arm_swing": 0.55,
+          "arm_offset": -8.0,
+          "elbow_add": 20.0,
+          "twist_add": 0.0,
+          "neck_add": -3.0
+        },
+        "why": "Astel (personality above): an upright hurried scholar - screen lean ~5.7 deg (Seraphine's video leans ~16: lean_add -10.5), the lean swings less (0.6), a smaller bob (0.8), low gliding feet (knee_lift 0.6), hips 2 px higher, the head pushed forward (neck_up -5 = Seraphine's -2 - 3), hips rolling like Seraphine's (twist 6). Legs 35% Oswin: the Seraphine trace's trailing knee, inferred under the robe, stays nearly straight; Oswin's knee bend and foot path give the short quick steps. The free (far) fist pumps short (arm_swing 0.55) and low in front of the belt (arm_offset -8, elbow +20). Values from the 11-30 motion-library prototype (vsample/motionlib, astel), made relative to the sample; knee_lift 0.8 -> 0.6 in the pilot (11-30) so that Felix's motion on Astel's body and Astel's on Felix's differ by >= 12% / 1 game px (distinct.py).",
+        "summary_ko": "곧고 바쁜 학자의 종종걸음: 세라핀보다 10도쯤 덜 숙이고(화면 약 5.7도), 엉덩이 2px 높이, 발은 낮게 미끄러지듯, 고개는 앞으로, 빈손은 허리띠 앞에서 짧게."
       }
     },
     "grom": {

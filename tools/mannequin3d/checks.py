@@ -314,9 +314,9 @@ def weapon_stability(recs, carry=None):
         G = np.array([rel(w, 'fist') for w in W])
         dev = float(np.max(np.hypot(*(G - G.mean(0)).T)))
         ab = []
-        if n == 8:
-            for i in range(4):
-                j = i + 4
+        if n % 2 == 0:
+            for i in range(n // 2):
+                j = i + n // 2
                 ab.append(max(abs(_wrapd(A[i] - A[j])),
                               *(float(np.hypot(*(rel(W[i], k) - rel(W[j], k))))
                                 for k in ('fist', 'tip'))))
@@ -384,9 +384,68 @@ def run_angle(W):
     return float(math.degrees(math.atan2(np.sin(a).mean(), np.cos(a).mean())))
 
 
+def planted_runs(recs, leg):
+    """the cyclic runs of consecutive cells in which `leg` ('N' / 'F') is down -> [[cell index, ...], ...]"""
+    n = len(recs)
+    down = [any(s[0].upper() == leg for s in r['feet_down']) for r in recs]
+    if all(down):
+        return [list(range(n))]
+    starts = [i for i in range(n) if down[i] and not down[i - 1]]
+    runs = []
+    for s0 in starts:
+        run, i = [], s0
+        while down[i % n] and len(run) < n:
+            run.append(i % n)
+            i += 1
+        runs.append(run)
+    return runs
+
+
+SWING_BACK_TOL = 1.0        # px: an n-cell swing foot never moves backward over the ground by more than this a cell
+
+
+def swing_path_checks(spec, recs):
+    """n-cell runs (retarget.py, 16 cells): per leg and swing window (lift-off .. touchdown) the swing foot moves FORWARD
+    over the ground every cell (its toe x step + the body's travel step/(n/2) a cell), the first swing cell does not
+    snap up, and the last one is still in the air (a reach, not a second contact)"""
+    n = len(recs)
+    per = spec['step_px'] / (n / 2)
+    kh = spec.get('leg_k', 1.0)
+    org = lambda r: ((r['slot'] - 1) * SLOT_W if spec['gait'] == 'run' else 0) + HIP_X
+    out = []
+    for leg in 'NF':
+        name = 'near' if leg == 'N' else 'far'
+        sw = [i for i in range(n) if not any(s[0].upper() == leg for s in recs[i]['feet_down'])]
+        if not sw or len(sw) == n:
+            continue
+        for s0 in [i for i in sw if (i - 1) % n not in sw]:
+            seq, i = [], s0
+            while i % n in sw and len(seq) < n:
+                seq.append(i % n)
+                i += 1
+            cells = [(seq[0] - 1) % n] + seq + [(seq[-1] + 1) % n]
+            xs = [recs[k]['joints']['toetip' + leg][0] - org(recs[k]) for k in cells]
+            ground = [round(xs[k + 1] - xs[k] + per, 1) for k in range(len(xs) - 1)]
+            back = [g for g in ground if g < -SWING_BACK_TOL]
+            out.append((FAIL if back else OK, f"{name} swing foot {recs[seq[0]]['frame']}..{recs[seq[-1]]['frame']} over the "
+                        f"ground per cell (toe step + body travel {per:.1f}): {ground} px - forward every cell (no step back "
+                        f"> {SWING_BACK_TOL:g} px)"))
+            first, last = recs[seq[0]], recs[seq[-1]]
+            up_first, up_last = FLOOR - first['sole_px'][leg], FLOOR - last['sole_px'][leg]
+            okt = up_first <= TOE_OFF_SOLE_MAX * kh
+            out.append((OK if okt else FAIL, f"{name} toe-off {first['frame']}: sole {up_first} px up (<= "
+                        f"{TOE_OFF_SOLE_MAX * kh:.0f}) - no snap up"))
+            okr = up_last >= 1 or len(seq) == 1
+            out.append((OK if okr else FAIL, f"{name} last swing cell {last['frame']}: sole {up_last} px up (>= 1) - still "
+                        'in the air before the touchdown'))
+    return out
+
+
 def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     out = []
-    step4 = spec['step_px'] / 4
+    n = len(recs)            # 8 (class gaits) or 16 (retarget.py)
+    half = n // 2
+    step4 = spec['step_px'] / half
     tops = [r['top_px'] for r in recs]
     out.append((OK, f"head top y {min(tops)}..{max(tops)} (spread {max(tops) - min(tops)} px), hip height "
                     f"{min(r['hip_height_px'] for r in recs)}..{max(r['hip_height_px'] for r in recs)}, lean "
@@ -402,7 +461,7 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
         out.append((FAIL if low else OK, f'flight clearance (>= {need} px): '
                     + ', '.join(f"{r['frame']} {FLOOR - r['lowest_px']} px" for r in fl)))
     # planted toes
-    for start, leg in ((0, 'N'), (4, 'F')):
+    for start, leg in (((0, 'N'), (4, 'F')) if n == 8 else ()):
         xs = []
         for k in range(len(spec['stance'])):
             r = recs[(start + k) % 8]
@@ -412,9 +471,19 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
         okr = all(abs(v - step4) <= 1.0 for v in ret)
         out.append((OK if okr else FAIL, f"planted {'near' if leg == 'N' else 'far'} toe x {xs} -> retreat per cell {ret} "
                                          f"(target {step4:.1f} +-1)"))
+    if n != 8:
+        for leg in 'NF':
+            for run in planted_runs(recs, leg):
+                xs = [round(recs[i]['joints']['toetip' + leg][0] - ((recs[i]['slot'] - 1) * SLOT_W if spec['gait'] == 'run'
+                                                                      else 0) - HIP_X, 1) for i in run]
+                ret = [round(xs[i] - xs[i + 1], 1) for i in range(len(xs) - 1)]
+                okr = all(abs(v - step4) <= 1.0 for v in ret)
+                out.append((OK if okr else FAIL, f"planted {'near' if leg == 'N' else 'far'} toe x "
+                            f"({recs[run[0]]['frame']}..{recs[run[-1]]['frame']}) {xs} -> retreat per cell {ret} "
+                            f"(target {step4:.1f} +-1)"))
     bad = [r['frame'] for r in recs if not r['ik_reached']]
     out.append((FAIL if bad else OK, 'IK: every stance foot reached' if not bad else f'IK could not reach: {bad}'))
-    out += foot_path_checks(spec, recs)
+    out += foot_path_checks(spec, recs) if n == 8 else swing_path_checks(spec, recs)
     lowered = [(r['frame'], r['hip_lowered_px']) for r in recs if r.get('hip_lowered_px')]
     if lowered:
         out.append((WARN, 'hip lowered to reach the planted foot: ' + ', '.join(f'{f} {v} px' for f, v in lowered)))
@@ -427,10 +496,10 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     out.append((FAIL if low else OK, f'stance knee flex >= 10 deg: min {min(v for _, _, v in kn):.1f}'
                 + (f'  too straight: {low}' if low else '')))
     # mirror halves
-    dk = [abs(recs[f]['knee_flex_deg']['N'] - recs[(f + 4) % 8]['knee_flex_deg']['F']) for f in range(8)]
-    dh = [abs(recs[f]['hip_height_px'] - recs[(f + 4) % 8]['hip_height_px']) for f in range(8)]
+    dk = [abs(recs[f]['knee_flex_deg']['N'] - recs[(f + half) % n]['knee_flex_deg']['F']) for f in range(n)]
+    dh = [abs(recs[f]['hip_height_px'] - recs[(f + half) % n]['hip_height_px']) for f in range(n)]
     okm = max(dk) <= 3.0 and max(dh) <= 1.0
-    out.append((OK if okm else FAIL, f'mirror halves: knee flex near(f) vs far(f+4) max diff {max(dk):.1f} deg (<= 3), '
+    out.append((OK if okm else FAIL, f'mirror halves: knee flex near(f) vs far(f+{half}) max diff {max(dk):.1f} deg (<= 3), '
                                      f'hip height max diff {max(dh):.1f} px (<= 1)'))
     # band
     ext = [extent_x(im) for im in plains]
@@ -473,7 +542,7 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     for s in 'NF':
         pts = np.array([[r['joints']['hand' + s][0] - r['joints']['hip'][0], r['joints']['hand' + s][1] - r['joints']['hip'][1]]
                         for r in recs])
-        trav[s] = float(max(np.hypot(*(pts[i] - pts[j])) for i in range(8) for j in range(8)))
+        trav[s] = float(max(np.hypot(*(pts[i] - pts[j])) for i in range(n) for j in range(n)))
     locked = bool((carry or {}).get('two_hand'))
     lowh = [s for s in 'NF' if trav[s] < 12.0]
     if locked:      # both fists on a chest-locked weapon: they ride the trunk (bob, lean, twist) by design

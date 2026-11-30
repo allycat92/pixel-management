@@ -1,0 +1,54 @@
+{
+  "about": "Finished VIDEO runs kept as motion samples for tools/mannequin3d/retarget.py (plan docs/plans/2026-11-30_video_sample_runs.md, owner 2026-11-30: pilot with Astel). Each trace is GPT's hand-traced 2D joints of the 16 video frames that became the registered 16-cell run (the trace record k = painted cell k of the delivered strips, a: 1-8, b: 9-16). retarget.py takes from a sample only the contact timing, the foot path shape and the bob / lean shape - never raw joint angles, never pixels. The painted strips are shown to the painter as a LOOK-ONLY reference (refpanel) and are the reference of the copy check (check_delivery.py --copy-check). Files are byte copies of origin/agent/gpt-qa blobs (README.md).",
+  "class_default": {"light": "kai", "heavy": "oswin", "robe": "seraphine"},
+  "samples": {
+    "kai": {
+      "trace": "kai-v4-trace.json",
+      "class": "light",
+      "sheet": "sheet/hero/kai",
+      "carry_key": "kai",
+      "fps": 24,
+      "repeat_frame": 130,
+      "painted": ["art/inbox/gait/video16/G46/sheet_hero_kai_run_a.png", "art/inbox/gait/video16/G46/sheet_hero_kai_run_b.png"],
+      "trace_task": "docs/agents/tasks/G45-kai-v4-video-trace.md",
+      "trace_commit": "2d20b287637dcc23a6765296f7a0f9fd6038edd0",
+      "trace_blob": "6d5f0ac1355a34f70df4b16e98bf54a7aeb8480f",
+      "trace_path": "docs/agents/reports/shots/G45/kai-v4-trace.json",
+      "video": {"commit": "075c0ad99fe793867a29386b91060dc57f97e640", "path": "art/drafts/grok/G44-gait-video/sheet_hero_kai/kai_run_v4.mp4",
+                "sha256": "585cc54511d36c3cc02c491bbb261820cb196524ff92db1dbfac32980798aa6c"},
+      "repaint_task": "docs/agents/tasks/G46-kai-v4-video-repaint.md"
+    },
+    "oswin": {
+      "trace": "oswin-v1-trace.json",
+      "class": "heavy",
+      "sheet": "sheet/hero/oswin",
+      "carry_key": "oswin",
+      "fps": 24,
+      "repeat_frame": 88,
+      "painted": ["art/inbox/gait/video16/G48/sheet_hero_oswin_run_a.png", "art/inbox/gait/video16/G48/sheet_hero_oswin_run_b.png"],
+      "trace_task": "docs/agents/tasks/G47-oswin-v1-video-trace.md",
+      "trace_commit": "1f50f00c2298c8957e331f3d89e7576eaf4bf8e4",
+      "trace_blob": "510a9dfd051b6bd5fd782ef658ad603bb5e4dace",
+      "trace_path": "docs/agents/reports/shots/G47/oswin-v1-trace.json",
+      "video": {"commit": "43ec9be88b83cffc5e94cafec901625283d1d5e2", "path": "art/drafts/grok/G44-gait-video/sheet_hero_oswin/oswin_run_v1.mp4",
+                "sha256": "0edc8ecccb7393f3c10fc66839e490dabc9f543616e1401757098a3b17e19a00"},
+      "repaint_task": "docs/agents/tasks/G48-oswin-v1-video-repaint.md"
+    },
+    "seraphine": {
+      "trace": "seraphine-v3-trace.json",
+      "class": "robe",
+      "sheet": "sheet/hero/seraphine",
+      "carry_key": "seraphine",
+      "fps": 24,
+      "repeat_frame": 261,
+      "painted": ["art/inbox/gait/video16/G50/sheet_hero_seraphine_run_a.png", "art/inbox/gait/video16/G50/sheet_hero_seraphine_run_b.png"],
+      "trace_task": "docs/agents/tasks/G49-seraphine-v3-video-trace.md",
+      "trace_commit": "6f9a3b0a9e60405d156cb4312c5a67074f603cf1",
+      "trace_blob": "29ade8d56e90340644f0cb491842b3c2ccc1067e",
+      "trace_path": "docs/agents/reports/shots/G49/seraphine-v3-trace.json",
+      "video": {"commit": "87c49515e528870d80edb87bd65ddca4aa6a1934", "path": "art/drafts/grok/G44-gait-video/sheet_hero_seraphine/v3/seraphine_run_v3.mp4",
+                "sha256": "4bff091a2c6f4f77eb3afa500c6208f29caf09e2d9eff15fc18cf679ab5b7d63"},
+      "repaint_task": "docs/agents/tasks/G50-seraphine-v3-video-repaint.md"
+    }
+  }
+}

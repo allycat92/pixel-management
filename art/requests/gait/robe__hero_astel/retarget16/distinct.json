@@ -1,0 +1,98 @@
+{
+ "sample": {
+  "silhouette_pct_per_cell": [
+   27.6,
+   27.2,
+   27.2,
+   27.1,
+   27.1,
+   27.5,
+   28.0,
+   29.7,
+   28.8,
+   28.1,
+   28.0,
+   27.6,
+   27.1,
+   27.1,
+   27.4,
+   28.4
+  ],
+  "silhouette_pct": 27.7,
+  "silhouette_pct_max": 29.7,
+  "joints": {
+   "mean_src": 15.02,
+   "max_src": 32.54,
+   "mean_game": 2.48,
+   "max_game": 5.38
+  },
+  "label": "vs the sample alone (seraphine, no blend, no personality) on astel's body",
+  "level": "OK"
+ },
+ "personality": {
+  "silhouette_pct_per_cell": [
+   25.7,
+   25.5,
+   25.4,
+   25.5,
+   25.9,
+   27.1,
+   28.7,
+   30.3,
+   27.3,
+   26.8,
+   26.3,
+   26.1,
+   25.9,
+   26.5,
+   27.7,
+   28.7
+  ],
+  "silhouette_pct": 26.8,
+  "silhouette_pct_max": 30.3,
+  "joints": {
+   "mean_src": 13.56,
+   "max_src": 32.54,
+   "mean_game": 2.24,
+   "max_game": 5.38
+  },
+  "label": "personality on vs off (same blend, knobs neutral)",
+  "level": "OK"
+ },
+ "class:felix": {
+  "silhouette_pct_per_cell": [
+   23.3,
+   23.4,
+   17.4,
+   11.3,
+   12.5,
+   15.6,
+   18.6,
+   22.1,
+   22.4,
+   22.4,
+   16.9,
+   11.7,
+   12.5,
+   15.3,
+   18.1,
+   22.2
+  ],
+  "silhouette_pct": 17.9,
+  "silhouette_pct_max": 23.4,
+  "joints": {
+   "mean_src": 8.31,
+   "max_src": 30.34,
+   "mean_game": 1.37,
+   "max_game": 5.02
+  },
+  "label": "vs felix's motion on astel's body (same class)",
+  "level": "OK"
+ },
+ "thresholds": {
+  "sample": 10.0,
+  "personality": 10.0,
+  "class": 12.0,
+  "class_joint": 1.0
+ }
+}
