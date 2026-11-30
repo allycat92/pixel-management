@@ -338,6 +338,12 @@ h3 { font-size: 14px; margin: 8px 0; }
 .battle-region, .stat-token { white-space: nowrap; }
 /* 640x360 캔버스를 정수 배율(1배, 고해상도 화면에선 2배)로 보여 도트가 고르게 찍히게 한다. 좁은 화면에서만 줄어든다. */
 .battle-canvas { width: 100%; height: auto; aspect-ratio: auto 320 / 180; border: 2px solid var(--shadow); display: block; image-rendering: pixelated; box-sizing: border-box; }
+/* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
+.battle-canvas.sym { image-rendering: auto; }
+.battle-stage.sym .cutin { display: none; }
+.sym-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); }
+.sym-legend span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.sym-legend canvas { width: 22px; height: 22px; image-rendering: auto; }
 .battle-timer { float: right; color: var(--muted, #b8a98a); font-weight: normal; }
 .modal-body:has(.battle) { max-width: 760px; }
 .battle-roster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
