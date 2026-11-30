@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G54-symbol-icons` | FIX | 주인: **야수 사냥꾼만 한 번 더** — 활 뒤로 짐승 발톱 자국이나 발자국. 원소술사·대마도사는 그대로. 128px 한 칸만, 48px 축소 비교 함께 (`tasks/G54-symbol-icons.md` FIX 6) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 6 art-inbox `291af88`: 야수 사냥꾼의 뿔 장식 활 뒤에 발자국. 발톱 자국과 48px 비교, 다른 34칸 그대로. 주인 최종 시안 판단 대기. (`tasks/G54-symbol-icons.md` FIX 6) |
 | GPT | `Q38-symbol-view-qa` | REVIEW | 그림·기호·전환 10건 기록 일치, 지형 8종·90초 스트레스 확인. 22명 공성전에서 스킬/패주 태그 겹침, 고유 금 테두리 범례 누락. (`tasks/Q38-symbol-view-qa.md`) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
