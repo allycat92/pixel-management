@@ -7,6 +7,9 @@ const SAVE_VERSION = 4;
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// 같은 규칙을 주어진 난수열(r)로: 귀환 결과처럼 임무 시드에서 뽑아야 하는 곳 (Q35)
+const randBy = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const pickBy = (r, arr) => arr[Math.floor(r() * arr.length)];
 // 섞기: 늘 (길이-1)번만 난수를 쓴다. `sort(() => Math.random() - 0.5)` 는 JS 엔진마다 비교 횟수가 달라
 // 같은 시드라도 Node 와 브라우저의 난수 흐름이 갈린다(Q33).
 const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
@@ -138,24 +141,27 @@ const Game = {
   },
 
   // ───────── 용병: 대장과 대원 ─────────
-  uniqueMercName() {
+  uniqueMercName(r = Math.random) {
     const usedNames = new Set(this.state ? [...this.state.mercs, ...this.state.recruits].map((m) => m.name) : []);
     Object.values(HEROES).forEach((h) => usedNames.add(h.name));
     Object.values(CAPTAINS).forEach((c) => usedNames.add(c.name));
-    let name = pick(NAMES), tries = 0;
-    while (usedNames.has(name) && tries++ < 40) name = pick(NAMES);
+    let name = pickBy(r, NAMES), tries = 0;
+    while (usedNames.has(name) && tries++ < 40) name = pickBy(r, NAMES);
     return name;
   },
-  baseMerc(role, cls, stats) {
+  // r: 난수열 (기본은 세계 난수). 임무 결과로 생기는 단원(영입 의뢰를 끝낸 대장)은 임무 시드의 난수열을 받는다 (Q35).
+  // 이름 고르기는 다시 뽑는 횟수가 지금 명단에 달려 있으므로, 그때는 한 번 뽑은 값으로 갈라 낸 난수열을 따로 쓴다 (뒤의 굴림이 밀리지 않게)
+  baseMerc(role, cls, stats, r = Math.random) {
+    const nameRng = r === Math.random ? r : Stats.rng(Math.floor(r() * 4294967296) || 1);
     return {
       id: this.state ? this.state.nextId++ : 0,
-      name: this.uniqueMercName(), role, cls, level: 1, exp: 0,
+      name: this.uniqueMercName(nameRng), role, cls, level: 1, exp: 0,
       str: stats.str, dex: stats.dex, int: stats.int, maxHp: stats.hp,
       trait: 'none', grow: { str: 0, dex: 0, int: 0, hp: 0 },
       status: 'idle', injury: 0, missionId: null, quests: 0, bond: 0, companyId: null,
-      fatigue: 0, morale: rand(60, 75), rel: {}, lastQuest: this.state ? this.state.day : 1,
+      fatigue: 0, morale: randBy(r, 60, 75), rel: {}, lastQuest: this.state ? this.state.day : 1,
       equip: { weapon: null, armor: null, trinket: null },
-      look: { cls, skin: pick(SKIN_TONES), hair: pick(HAIR_COLORS), longHair: Math.random() < 0.4 },
+      look: { cls, skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 },
     };
   },
   // 용병 유닛: 같은 직업·레벨이면 능력치가 같다
@@ -166,13 +172,13 @@ const Game = {
   },
   makeMerc(cls, level) { return this.makeUnit(cls, level); },
   // 용병대장: 고유 직업, 높은 성장성
-  makeCaptain(cap, level = 1) {
+  makeCaptain(cap, level = 1, r = Math.random) {
     const cc = CAPTAIN_CLASSES[cap];
-    const m = this.baseMerc('captain', cc.style, cc.base);
+    const m = this.baseMerc('captain', cc.style, cc.base, r);
     m.cap = cap;
-    m.trait = pick(TRAIT_POOL);
+    m.trait = pickBy(r, TRAIT_POOL);
     m.look.cap = cap;
-    for (let i = 1; i < level; i++) this.levelUp(m, true);
+    for (let i = 1; i < level; i++) this.levelUp(m, true, r);
     return m;
   },
   isCaptain(m) { return m && m.role === 'captain'; },
@@ -201,7 +207,8 @@ const Game = {
     return g;
   },
 
-  levelUp(m, silent) {
+  // r: 대장 성장 굴림의 난수열. 임무에서 돌아와 오르는 레벨은 임무·단원별 난수열을 받는다 (Q35, js/contract.js missionRng)
+  levelUp(m, silent, r = Math.random) {
     const g = this.growthOf(m);
     m.level++;
     m.grow = m.grow || { str: 0, dex: 0, int: 0, hp: 0 };
@@ -210,7 +217,7 @@ const Game = {
       let gain;
       if (this.isCaptain(m)) {
         // 대장: 성장률이 보장되고, 운이 좋으면 더 오른다
-        gain = Math.floor(g[k]) + (Math.random() < g[k] % 1 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0);
+        gain = Math.floor(g[k]) + (r() < g[k] % 1 ? 1 : 0) + (r() < 0.15 ? 1 : 0);
       } else {
         // 대원: 직업 성장률대로 정확히 오른다
         m.grow[k] += g[k] || 0;
@@ -358,15 +365,15 @@ const Game = {
     this.saveManagement();
   },
 
-  // 레벨업 했으면 true
-  gainExp(m, amount) {
+  // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp)
+  gainExp(m, amount, r) {
     if (m.trait === 'genius') amount = Math.round(amount * 1.5);
     m.exp += amount;
     let leveled = false;
     while (m.exp >= this.expToNext(m)) {
       if (this.atCap(m)) { m.exp = this.expToNext(m) - 1; break; } // 레벨 상한: 전직해야 더 자란다
       m.exp -= this.expToNext(m);
-      this.levelUp(m);
+      this.levelUp(m, false, r);
       leveled = true;
     }
     return leveled;
@@ -542,16 +549,17 @@ const Game = {
   },
 
   // ───────── 장비 / 상점 ─────────
-  makeItem(base, tier) {
+  // r: 난수열 (상점은 세계 난수, 임무 전리품은 임무 시드의 난수열 — Q35)
+  makeItem(base, tier, r = Math.random) {
     const b = ITEM_BASES[base], t = TIERS[tier];
     const bonus = {};
     let anyStat = null;
     Object.entries(b.bonus).forEach(([k, v]) => {
-      const stat = k === 'any' ? (anyStat = pick(['str', 'dex', 'int'])) : k;
-      bonus[stat] = (bonus[stat] || 0) + Math.max(1, Math.round(v * t.mul * (0.9 + Math.random() * 0.2)));
+      const stat = k === 'any' ? (anyStat = pickBy(r, ['str', 'dex', 'int'])) : k;
+      bonus[stat] = (bonus[stat] || 0) + Math.max(1, Math.round(v * t.mul * (0.9 + r() * 0.2)));
     });
     const name = base === 'ring' ? `${t.name} ${STAT_NAMES[anyStat]}의 반지` : `${t.name} ${b.name}`;
-    return { id: this.state.nextId++, base, slot: b.slot, tier, name, bonus, price: Math.round(t.price * (0.9 + Math.random() * 0.2)) };
+    return { id: this.state.nextId++, base, slot: b.slot, tier, name, bonus, price: Math.round(t.price * (0.9 + r() * 0.2)) };
   },
 
   makeUniqueItem(def) {

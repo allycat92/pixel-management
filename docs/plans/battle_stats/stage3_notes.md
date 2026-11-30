@@ -1775,3 +1775,11 @@ Gates:
 - Probe (same 1,366 battles, round 2 → round 3): carried ticks 0.55% → 0.31%; runs starting under the hit flash 54 → 0 (melee); zero-motion runs (<0.5 px) 65 → 0; facing flips per contact-second 0.150 → 0.120; runs < 8 px 801 → 244. Independent scan seeds 51–53 × 365 d (1,323 battles): runs starting on a hit tick 23 → 11 of 6,830, all 11 from a projectile in flight (0.16%), stand-offs 0.
 - Paired bands vs round 2 within noise (pooled −0.48 pp, SE 0.31): boss offers 백중 50.3 / 우세 88.1, non-boss sent 48.7 / 89.9. Boss knobs unchanged.
 - Gates: roll md5 f1712f75 (also SIM_SHADOW=1), battle.js 100 miss 0, shadow --check all 0. VER stays 2 (round-2 reports open their written result directly).
+
+## C35 — post-return rolls from the mission seed (2026-11-30, Q35)
+
+- Q35 (GPT) found that in battle mode a boss-fight death was rolled from the shared world RNG on the return day, so reopening the pre-return save or recruiting the day before flipped death and survival with the same battle hash. Captain growth, external company level-up, covert exposure, loot, the faction/calamity chain after a province transfer, a captain joining after the last chapter and the replay seed were also re-rolled on return, in both modes.
+- Fix: `Game.missionRng(mission, tag, ...ids)` = `Stats.rng(Stats.mix(base, tag, mission.id, ...ids))`, base = `spec.seed` for battle-resolved missions, else `rseed` (or the derived roll seed for old saves). Tags are listed next to the function. Probabilities and rules unchanged: with `missionRng` returning `Math.random` the old md5 f1b34f13… is reproduced exactly.
+- Still read from state at return (not random, unchanged): guild-size floor for the death rule, `shopMaxTier()` for loot tier, external loyalty for roll-mode betrayal draw count, `nextId`.
+- Verification: browser reopen/recruit pairs in both modes for boss death, growth, exposure, external company and loot — 0 differences (HEAD control reproduces Q35); node reload harness 0/491 (roll), 0/284 (battle), forced disaster 0/31; independent code review OK.
+- Gates: bot md5 `6fa269009ece3d7f6ec7f663111945b4` (also SIM_SHADOW=1), battle.js 100 mismatches 0, shadow --check all 0. Bot aggregates match a stream-shift control (noise).

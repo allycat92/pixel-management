@@ -347,7 +347,8 @@ Object.assign(Game, {
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, returnDay: s.day + days, chance };
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
-    if (s.resolve !== 'battle') mission.rseed = this.rollMissionSeed(mission);
+    // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
+    if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
     ext.forEach((e) => {
@@ -373,13 +374,23 @@ Object.assign(Game, {
       ...mission.units.map((u) => u.companyId));
   },
 
+  // 귀환 후처리의 난수열 (Q35): 출격 때 굳힌 임무 시드 × 쓰임새(tag) × 임무 번호 × 대상 번호(단원·용병단).
+  // 귀환하는 날 세계 난수(Math.random)가 어디까지 흘렀는지와 무관하다 — 귀환 전 저장을 다시 열거나 전날 신병을 뽑아도 같은 결과.
+  // 쓰임새·대상마다 따로라서 굴림 하나가 늘거나 줄어도 다른 굴림이 밀리지 않는다. 옛 저장의 출격(시드 없음)은 출격 기록에서 다시 만든다.
+  // 쓰는 tag: 0x726f6c6c(전투 출격의 옛 판정 seeded — 예약, 다른 데 쓰지 말 것) 0xdea7 사망 0x67726f 성장 0x65786c 외부단 레벨 0x657870 발각
+  //   0x77726c 세력·재앙 연쇄 0x6c6f6f 전리품 0x73686f 연출 시드 0x6a6f69 대장 합류. 새 굴림은 새 tag 를 쓴다.
+  missionRng(mission, tag, ...ids) {
+    const base = mission.spec?.bm ? mission.spec.seed : (mission.rseed ?? this.rollMissionSeed(mission));
+    return Stats.rng(Stats.mix(base, tag, mission.id, ...ids));
+  },
+
   resolveMission(mission) {
     const s = this.state;
     const c = mission.contract;
-    const seeded = !mission.spec?.bm && mission.rseed != null ? Stats.rng(mission.rseed) : null;
-    // 판정의 값은 출격 시드에서, 공유 난수의 소비 위치는 옛 방식 그대로다.
-    // 같은 귀환 경로에서 성장·전리품·세계 사건이 받는 난수가 밀리지 않는다.
-    const resultRoll = seeded ? () => { Math.random(); return seeded(); } : Math.random;
+    // 판정의 값은 출격 시드에서, 공유 난수의 소비 위치는 옛 방식 그대로다 (C14/C20).
+    // 전투가 정하는 출격(spec.bm)은 이 굴림으로 결과를 정하지 않는다 (배신 자리의 소비뿐). 전투를 돌리지 못한 판의 옛 판정만 이 값을 쓴다.
+    const seeded = Stats.rng(mission.spec?.bm ? Stats.mix(mission.spec.seed, 0x726f6c6c, mission.id) : (mission.rseed ?? this.rollMissionSeed(mission)));
+    const resultRoll = () => { Math.random(); return seeded(); };
     const { own, ext, allMembers } = this.unitParts(mission.units);
     const report = { quest: c, outcome: null, gold: 0, rep: 0, members: [], ext: [], standing: [], control: [], notes: [], companies: [] };
 
@@ -418,7 +429,7 @@ Object.assign(Game, {
     }
     const won = outcome === 'great' || outcome === 'success';
     report.outcome = outcome;
-    report.seed = rand(1, 1e9); // 전투 연출용 시드 (옛 재생용. 전투 모드는 report.battle.spec 을 그대로 재생한다)
+    report.seed = randBy(this.missionRng(mission, 0x73686f), 1, 1e9); // 전투 연출용 시드 (옛 재생용. 전투 모드는 report.battle.spec 을 그대로 재생한다). 다시 열어도 같은 연출 (Q35)
     // 그림자 전투: 굳혀 둔 편성으로 능력치 전투를 한 번 돌려 report.shadow 에 적는다 (결과·화면·난수와 무관, js/muster.js)
     if (!fought && this.shadowResolve) this.shadowResolve(mission, report, mods);
     const fates = fought ? this.fatesOf(fought.spec, fought.rec) : null;
@@ -435,8 +446,10 @@ Object.assign(Game, {
       report.gold = Math.round(gold - share);
       report.rep = Math.round(c.rep * (outcome === 'great' ? 1.5 : 1));
       s.stats.completed++;
-      if (Math.random() < mods.loot) {
-        const it = this.makeItem(pick(Object.keys(ITEM_BASES)), this.shopMaxTier());
+      // 보물 사냥: 나오는지·무엇인지·능력치 모두 임무의 전리품 난수열에서 (Q35)
+      const lootRoll = this.missionRng(mission, 0x6c6f6f);
+      if (lootRoll() < mods.loot) {
+        const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
         report.notes.push(`보물 사냥: 「${it.name}」 획득`);
       }
@@ -468,7 +481,7 @@ Object.assign(Game, {
     s.rep = Math.max(0, s.rep + report.rep);
 
     // 세력 영향
-    this.applyContractEffects(c, outcome, report);
+    this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870), this.missionRng(mission, 0x77726c));
 
     // 직속 단원
     const baseExp = (15 + c.level * 18) * (this.perk('clans') ? 1.2 : 1);
@@ -490,7 +503,9 @@ Object.assign(Game, {
       if (f) deathChance = special && outcome === 'disaster' && f.fate === 1 && !dead.some((d) => d.company === m.companyId) && s.mercs.length > KB.GUILD_FLOOR ? KB.DEATH_P * mods.death : 0;
       if (this.isCaptain(m)) deathChance = 0; // 용병대장은 쓰러져도 죽지 않는다 (대신 크게 다친다)
       if (m.trait === 'sturdy') deathChance *= 0.6;
-      if ((!f || deathChance > 0) && resultRoll() < deathChance) {   // 옛 판정은 확률이 0 이어도 굴린다 (난수 순서 유지)
+      // 전투 모드의 사망 굴림은 임무·단원별 난수열 (부상과 같은 방식, Q35). 옛 판정은 확률이 0 이어도 판정 난수열에서 굴린다 (순서 유지)
+      const deathRoll = f ? this.missionRng(mission, 0xdea7, m.id) : resultRoll;
+      if ((!f || deathChance > 0) && deathRoll() < deathChance) {
         r.dead = true;
         dead.push(r);
         s.stats.fallen++;
@@ -500,7 +515,7 @@ Object.assign(Game, {
         return;
       }
       r.exp = Math.round(baseExp * expMul);
-      r.levelUp = this.gainExp(m, r.exp);
+      r.levelUp = this.gainExp(m, r.exp, this.missionRng(mission, 0x67726f, m.id));   // 대장 성장 굴림도 임무·단원별 (Q35)
       if (f) {
         // 전투 모드의 부상 (설계 6장): 쓰러짐 — 이기면 0.6, 지면 0.9 (대참사 +2일), 서 있었지만 체력 25% 미만 — 0.3 (1~2일), 물러남 — 없음.
         let inj = f.fate === 1 ? (won ? KB.INJ_WIN : KB.INJ_LOSE) : f.fate === 0 && f.hp < 25 ? KB.INJ_LOW : 0;
@@ -594,7 +609,7 @@ Object.assign(Game, {
         }
         lostN = Math.min(KB.EXT_LOST_CAP, lostN);
       }
-      const lost = e.betrayed ? 0 : this.extAfterMission(e, outcome, c, lostN, resultRoll);
+      const lost = e.betrayed ? 0 : this.extAfterMission(e, outcome, c, lostN, resultRoll, this.missionRng(mission, 0x65786c, e.id));
       if (e.betrayed) { e.missionId = null; this.state.companies = this.state.companies.filter((x) => x.id !== e.id); }
       report.ext.push({ name: e.name, color: e.color, look: e.captain.look, lost, loyalty: e.loyalty - before, betrayed: !!e.betrayed });
       report.companies.push({ name: e.name, color: e.color, own: false, size: e.size + lost, level: e.level, look: e.captain.look, betrayed: !!e.betrayed });
@@ -611,7 +626,7 @@ Object.assign(Game, {
     const repost = !this.deadTarget(c);
     if (c.final && !won && s.calamity && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     if (c.capStory) {
-      if (won) this.completeCaptainChapter(c.capStory);
+      if (won) this.completeCaptainChapter(c.capStory, this.missionRng(mission, 0x6a6f69));
       else if (repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
     if (c.boss) {
@@ -628,7 +643,9 @@ Object.assign(Game, {
   },
 
   // ───────── 세력 영향 적용 ─────────
-  applyContractEffects(c, outcome, report) {
+  // exposeRoll: 공작 발각(30%) 굴림의 난수열, worldRoll: 지방이 넘어가 세력 멸망·재앙 대두로 번질 때의 난수열.
+  // 귀환 때는 둘 다 임무 난수열을 받는다 (Q35)
+  applyContractEffects(c, outcome, report, exposeRoll = Math.random, worldRoll = Math.random) {
     const won = outcome === 'great' || outcome === 'success';
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];
     const boost = outcome === 'great' ? 1.3 : 1;
@@ -636,7 +653,7 @@ Object.assign(Game, {
     if (eff.issuer) this.changeStanding(c.issuer, Math.round(eff.issuer * (eff.issuer > 0 ? boost : 1)), out);
     if (eff.target && c.target) this.changeStandingWithAllies(c.target, eff.target, out);
     // 공작은 성공해도 정체가 드러날 수 있다
-    if (c.type === 'sabotage' && won && c.target && Math.random() < 0.3) {
+    if (c.type === 'sabotage' && won && c.target && exposeRoll() < 0.3) {
       this.changeStanding(c.target, -9, out);
       report.notes.push(`${FACTIONS[c.target].name}에 길드의 개입이 드러났습니다.`);
     }
@@ -657,7 +674,7 @@ Object.assign(Game, {
           if (this.capitalHolds(p, c.issuer)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.target].name}의 수도는 함락되지 않았지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 이기면 함락)`);
-          } else this.transferProvince(p, c.issuer);
+          } else this.transferProvince(p, c.issuer, worldRoll);
         }
       }
       else if (won && cp.side === 'defend') this.changeControl(p, 40, null, report.control);
@@ -667,7 +684,7 @@ Object.assign(Game, {
           if (this.capitalHolds(p, c.target)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 지면 함락)`);
-          } else this.transferProvince(p, c.target);
+          } else this.transferProvince(p, c.target, worldRoll);
         }
       }
       else this.changeControl(p, 15, null, report.control);
@@ -678,9 +695,9 @@ Object.assign(Game, {
     if (eff.control) {
       const p = c.province;
       const o = this.owner(p);
-      if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control);
-      if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control);
-      if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control);
+      if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control, worldRoll);
+      if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control, worldRoll);
+      if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control, worldRoll);
     }
     if (eff.score) scoreFor(eff.score);
     if (eff.relation && c.target) this.changeRelation(c.issuer, c.target, eff.relation);
