@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G52-astel-retarget16` | FIX | 막힘 `b8d4487`(디딘 발 최대 42px 어긋남·G9 전후 지팡이 앞가림 없음)에 대한 답: 둘째 세트를 바탕으로 칸마다 손보기 — 발은 `pose.json` 의 `toe_x_px`, 지팡이는 `weapon_px` 곧은 막대를 마지막 레이어로, 자락이 다리를 덮게 (`tasks/G52-astel-retarget16.md` FIX 1) |
+| GPT | `G52-astel-retarget16` | REVIEW | (art-inbox `67df806`) FIX 1 납품 — 납품 검사 PASS(경고 1: 색 하나가 배경색에 가까움), 지팡이 길이 범위 1.1px, 얼굴 비율 1.06, 표본 겹침 최대 0.60, add_gait dry-run OK. 디딘 발 가이드 차이 최대 1px(GPT 측정). 지팡이 머리 모양이 대기(둥근 고리)와 다름(마름모+보석) — 사실만. **주인 판정 대기** |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
