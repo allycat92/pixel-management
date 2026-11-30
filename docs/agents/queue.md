@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `Q36-c35-crosscheck` | REVIEW | C35(귀환 굴림 임무 시드) 교차 확인 — 실제 UI 출격 포함 다시 열기·전날 신병 0 차이, 옛 출격 중 저장, 보스 전사 비율 전후 (`tasks/Q36-c35-crosscheck.md`) |
+| GPT | `G52-astel-retarget16` | READY | 아스텔 16칸 달리기 그리기 — 표본 방식 시험, 주인 안내 인형 승인(11-30 「일단 진행해봐」). 지팡이는 얼굴 앞, 다리는 로브 안 (`tasks/G52-astel-retarget16.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
@@ -28,6 +28,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `Q36-c35-crosscheck` | **DONE** (11-30, `a38eb6a` 보고만): C35 확인 — 실제 UI 파견 포함 다시 열기·전날 신병 전투 48/48·roll 60/60 차이 0, 옛 출격 중 저장 16건 차이 0, 보스 전사율 전 30.6%·후 24.4%(둘 다 설계 30% 범위). 남은 둘: 전리품 등급이 귀환 때 길드 등급을 읽음 → 총괄이 출격 때 고정(`mission.lootTier`), 인원 하한(3명)은 안전 규칙이라 귀환 때 그대로 둠 |
 | Claude | `C35-return-rolls-fixed` | **DONE** (11-30): Q35 고침 — 귀환 후처리 굴림 전부를 임무 시드(`missionRng`)로. 브라우저 재현(두 모드, 보스·성장·발각·외부단·전리품, 다시 열기·전날 신병) 차이 0, 고치기 전 코드는 Q35 그대로 재현. 독립 코드 검토 OK. 새 봇 md5 `6fa269009ece3d7f6ec7f663111945b4` |
 | GPT | `Q35-reload-stability` | **DONE** (11-30, `7c043e9` 보고만): 일반 판정은 두 모드 모두 다시 열어도 같음. **전투 판정 보스전 전사가 귀환 때 공용 난수로 다시 굴려짐**(26건 중 4건 전사↔생존, 전날 신병 모집으로도 뒤집힘). 대장 성장·외부단 레벨·공작 발각도 두 모드에서 다시 굴려짐 → 총괄이 고치는 중(C35) |
 | GPT | `Q34-cross-engine-check` | **DONE** (11-30, `b0099f4` 보고만): 섞기 고침 뒤 시드 1·2·3 각 120일 Node·Chromium 독립 주행 363/363 상태 원문·SHA-256·난수 호출 수 일치. 새 md5 `f1b34f13…` 재현. 비교 함수 안 난수는 더 없음 |

@@ -32,6 +32,18 @@
   `guide_<p>_plain_a/b.png`(밑그림), `size_<p>_a/b.png`, `pose.json`(`mannequin3d` 표시, 시트 배율), `preview_<p>.gif`·`preview_<p>_game_x4.gif`.
   보폭·박자·디딘 발 규칙은 부류 그대로이고, 개성(기울기·엉덩이 높이·무기 드는 법)만 캐릭터마다 다르다. `--check` 는 3D 폴더의
   carry3d.json 항목과 가이드 PNG 가 만든 때와 같은지 본다. 납품에 마네킹 색이 남거나 실루엣이 가이드와 거의 같으면 `add_gait.py` 가 받지 않는다.
+- **표본 16칸 요청 (오너 2026-11-30 "아스텔로 시험 진행해", 계획 `docs/plans/2026-11-30_video_sample_runs.md`)**:
+  `python3 tools/mannequin3d/request.py <시트> --cells 16` 이 완성된 영상 달리기(`samples/` — 카이·오스윈·세라핀 관절 기록)의
+  발 닿는 시점·발이 그리는 길·오르내림만 가져와 그 캐릭터의 3D 마네킹을 16칸으로 움직인다(`tools/mannequin3d/retarget.py`; 캐릭터의
+  `carry3d.json` `retarget` 블록 — 표본, 섞기, 표본 기준 성격 손잡이). 등록된 runStride 는 그대로, 디딘 발은 칸마다 step/8.
+  폴더 `<요청>/retarget16/`: `guide_<p>_a/b.png`(3072x1024, 칸 8개씩), `pose.json`(16칸, 접지 표), `contact_table.md`,
+  `refpanel_<p>_1/2.png`(같은 순간의 표본 칠한 칸 — **보기만, 베끼지 말 것**), `compare_<p>.png`(오너 비교판: 이 캐릭터 / 성격 뺀 것 /
+  예전 3D 가이드 / 표본), `distinct.json`("서로 다른가": 표본·성격 유무·같은 부류 다른 캐릭터). 로브 규칙: 뒤로 찬 발이 자락 밖으로
+  8px 넘게 나오지 않게 뒤꿈치 차올림을 깎는다. 납품 자리는 `art/inbox/gait/retarget16/<시트 png 이름>_run_a.png` + `_b.png`
+  (8칸 납품 자리를 덮어쓰지 않게 따로 둔다); 받기 `python3 tools/art/receive.py gait/retarget16/<시트 png 이름>_run` = 납품 검사
+  `check_delivery.py <run_a> --gait-pair <run_b> --pose <retarget16/pose.json> --copy-check` (3072 폭은 1x8 로 읽고, 표본 칸과
+  IoU 0.8 이상이면 경고) + `add_gait.py --dry-run --pose <retarget16/pose.json>`. 오너가 가이드를 승인하기 전에는 그리지 않는다.
+  첫 요청: `robe__hero_astel/retarget16/` (파일럿, 2026-11-30; 펠릭스는 가이드만 — 요청 폴더 없음).
 
 ## 요청 목록
 

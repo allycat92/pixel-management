@@ -12,9 +12,10 @@ RGB SSD (FFT) with independent x / y scale: coarse sx 0.60-1.25, sy 0.75-1.25 (s
 head top -70..+60 rows, x -90..+120 around the idle head box (anchor moved to x=192), then +-0.05 in steps of 0.0125
 within +-8 px. A frame whose error is more than HEAD_LOST x the median error is "head not found" (WARN, skipped).
 
-  H1  phase-locked width pump: range over the 4 phase pairs (n, n+4) of mean(sx(n), sx(n+4))        FAIL > 0.09
+  16-frame sets (sample-based runs, two 3072-px strips): the phase pairs are (n, n+8), the seam needs 12 of 16 frames.
+  H1  phase-locked width pump: range over the phase pairs (n, n+half; 8 cells: n+4, 16: n+8) of the mean sx FAIL > 0.09
       (a body stretched sideways in some phases and squeezed in others - Magda .138; accepted max .075)
-  H2  same-phase mismatch: max |s(n) - s(n+4)| for sx or sy                                        FAIL > 0.15
+  H2  same-phase mismatch: max |s(n) - s(n+half)| for sx or sy                                     FAIL > 0.15
       (the two half-cycles do not repeat: Seraphine sy .275; accepted max .112)
   H3  head squashed vs the idle: median sx / sy                                                    FAIL < 0.78 or > 1.25
       (Grom .66; accepted .86-1.13)
@@ -233,25 +234,26 @@ def seam_peaks(frames, y_lo=350, y_hi=FLOOR - 60):
 
 def check_seam(frames, head_y):
     peaks = seam_peaks(frames)
+    need = SEAM_FRAMES * len(frames) // 8          # 6 of 8 frames (12 of 16)
     ys = [y for r, y in peaks if y is not None and r > SEAM_RATIO]
-    if len(ys) < SEAM_FRAMES:
+    if len(ys) < need:
         return None
     med = float(np.median(ys))
     idx = [i for i, (r, y) in enumerate(peaks) if y is not None and r > SEAM_RATIO and abs(y - med) <= SEAM_ROW_TOL]
-    if len(idx) < SEAM_FRAMES:
+    if len(idx) < need:
         return None
     rows = np.array([peaks[i][1] for i in idx], float)
     hy = np.array([head_y[i] if head_y[i] is not None else np.nan for i in idx], float)
     ok = ~np.isnan(hy)
     fixed = float(np.ptp(rows[ok])) if ok.any() else float(np.ptp(rows))
     follow = float(np.ptp(rows[ok] - hy[ok])) if ok.sum() >= 2 else None
-    detail = (f'row y {", ".join(str(int(peaks[i][1])) for i in idx)} in {len(idx)}/8 frames, ratio '
+    detail = (f'row y {", ".join(str(int(peaks[i][1])) for i in idx)} in {len(idx)}/{len(frames)} frames, ratio '
               f'{", ".join(f"{peaks[i][0]:.1f}" for i in idx)}')
     if follow is not None and follow < fixed:
         # it moves with the head: a belt / armour line, not a paste seam
         return ('OK', f'SEAM: strongest row-difference line at y~{med:.0f} follows the figure (row - head row spread '
                       f'{follow:.0f} px < row spread {fixed:.0f}): a belt or armour line ({detail})')
-    return ('WARN', f'SEAM: a horizontal cut at y~{med:.0f} in {len(idx)}/8 frames that does not follow the figure\'s bob '
+    return ('WARN', f'SEAM: a horizontal cut at y~{med:.0f} in {len(idx)}/{len(frames)} frames that does not follow the figure\'s bob '
                     f'(row spread {fixed:.0f} px, row - head row spread {follow if follow is not None else float("nan"):.0f} px; '
                     f'{detail}) - upper and lower body pasted together as separate pieces? Join the drawing across it')
 
@@ -349,8 +351,10 @@ def check_set(sid, strips, pose=None, log=None):
     _, delivery = _m3d()
     frames = load_frames(strips)
     out = []
-    if len(frames) != 8:
-        return [('FAIL', f'{len(frames)} slots in the strips, a run set has 8')]
+    n = len(frames)
+    if n not in (8, 16):
+        return [('FAIL', f'{n} slots in the strips, a run set has 8 (or 16: a sample-based run, 3072-px strips)')]
+    half = n // 2            # frame f and f + half are the same leg phase (the two half-cycles)
     try:
         T, W, d = idle_head(sid)
     except Exception as e:  # noqa: BLE001
@@ -367,21 +371,21 @@ def check_set(sid, strips, pose=None, log=None):
     sy = np.array([h[2] if h else np.nan for h in heads])
     hy = [h[3] if h else None for h in heads]
     out.append(('OK', 'head block per frame (sx/sy/top y): ' + ' '.join(
-        f'F{i + 1}:{sx[i]:.2f}/{sy[i]:.2f}/{hy[i]}' + ('' if ok[i] else '?') for i in range(8))))
-    pairs = [i for i in range(4) if ok[i] and ok[i + 4]]
+        f'F{i + 1}:{sx[i]:.2f}/{sy[i]:.2f}/{hy[i]}' + ('' if ok[i] else '?') for i in range(n))))
+    pairs = [i for i in range(half) if ok[i] and ok[i + half]]
     if pairs:
-        pm = [(sx[i] + sx[i + 4]) / 2 for i in pairs]
+        pm = [(sx[i] + sx[i + half]) / 2 for i in pairs]
         h1 = max(pm) - min(pm)
         msg = (f'H1 width pump: phase-pair mean head sx {" ".join(f"{v:.3f}" for v in pm)} -> range {h1:.3f} (FAIL > {H1_FAIL})')
         out.append(('FAIL', msg + ' - the body is stretched sideways in some phases and squeezed in others: move it as one '
                                   'block (100% width)') if h1 > H1_FAIL else ('OK', msg))
-        dx = [abs(sx[i] - sx[i + 4]) for i in pairs]
-        dy = [abs(sy[i] - sy[i + 4]) for i in pairs]
+        dx = [abs(sx[i] - sx[i + half]) for i in pairs]
+        dy = [abs(sy[i] - sy[i + half]) for i in pairs]
         h2 = max(max(dx), max(dy))
-        msg = (f'H2 same-phase mismatch: |s(n) - s(n+4)| sx {" ".join(f"{v:.3f}" for v in dx)}, '
+        msg = (f'H2 same-phase mismatch: |s(n) - s(n+{half})| sx {" ".join(f"{v:.3f}" for v in dx)}, '
                f'sy {" ".join(f"{v:.3f}" for v in dy)} -> max {h2:.3f} (FAIL > {H2_FAIL})')
-        out.append(('FAIL', msg + ' - the two half-cycles do not repeat (head / upper body wobble): frame n and n+4 are the '
-                                  'same phase') if h2 > H2_FAIL else ('OK', msg))
+        out.append(('FAIL', msg + f' - the two half-cycles do not repeat (head / upper body wobble): frame n and n+{half} are '
+                                  'the same phase') if h2 > H2_FAIL else ('OK', msg))
     else:
         out.append(('WARN', 'H1 / H2: no phase pair with the head found in both frames - not checked'))
     if ok.any():
@@ -389,7 +393,7 @@ def check_set(sid, strips, pose=None, log=None):
         msg = f'H3 head aspect vs the idle: median sx/sy {h3:.2f} (FAIL < {H3_LO} or > {H3_HI})'
         out.append(('FAIL', msg + (' - the head is squashed (narrower than the idle head for its height)' if h3 < H3_LO else
                                    ' - the head is stretched sideways')) if not H3_LO <= h3 <= H3_HI else ('OK', msg))
-    if pose and len(pose.get('frames', [])) == 8:
+    if pose and len(pose.get('frames', [])) == n:
         light = pose.get('gait') == 'run'
         tops = [delivery.head_band_top(fg_mask(a), fr, light) for fr, a in zip(pose['frames'], frames)]
         r = [(FLOOR - t) / (FLOOR - d['top']) for t in tops if t is not None]

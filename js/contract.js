@@ -349,6 +349,8 @@ Object.assign(Game, {
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
+    // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·대장간이 바뀌어도 이 출격의 보상 등급은 같다.
+    mission.lootTier = this.shopMaxTier();
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
     ext.forEach((e) => {
@@ -449,7 +451,7 @@ Object.assign(Game, {
       // 보물 사냥: 나오는지·무엇인지·능력치 모두 임무의 전리품 난수열에서 (Q35)
       const lootRoll = this.missionRng(mission, 0x6c6f6f);
       if (lootRoll() < mods.loot) {
-        const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), this.shopMaxTier(), lootRoll);
+        const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), mission.lootTier || this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
         report.notes.push(`보물 사냥: 「${it.name}」 획득`);
       }

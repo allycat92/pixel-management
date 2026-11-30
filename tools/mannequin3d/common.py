@@ -91,8 +91,18 @@ def on_bg(rgba, bg=PREVIEW_BG, floor_y=None):
     return im
 
 
+def gif_delays(ms, n):
+    """per-frame GIF delays for a cadence of `ms` a frame: GIF stores 10 ms steps, so a cadence that is not a multiple of
+    10 is written as the cumulative times rounded to 10 ms (QA 2026-11-30: 16 x 48 ms -> 50,50,40,50,50,50,50,40,... =
+    770 ms a loop, every frame boundary within 5 ms of k x 48; a flat 40 ms played the pilot 20% fast)"""
+    if abs(ms / 10.0 - round(ms / 10.0)) < 1e-9:
+        return [int(round(ms))] * n
+    t = [int(round(k * ms / 10.0 + 1e-9)) * 10 for k in range(n + 1)]
+    return [t[k + 1] - t[k] for k in range(n)]
+
+
 def save_gif(frames, path, ms):
-    ms = ms if isinstance(ms, list) else [ms] * len(frames)
+    ms = ms if isinstance(ms, list) else gif_delays(ms, len(frames))
     frames[0].save(path, save_all=True, append_images=frames[1:], duration=ms, loop=0, disposal=2, optimize=False)
 
 

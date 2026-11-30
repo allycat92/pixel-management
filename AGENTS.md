@@ -26,6 +26,9 @@
   (`--allow-draft` is a test flag that always implies `--dry-run`).
 - GPT handoff (battle sprites): `python3 tools/art/handoff.py` builds `art/requests/phase3/<id>/` (concept, posekit guides,
   `guide_strip.png` layout, README with the GPT prompt); rules in `art/requests/gpt_handoff_notes.md`; GPT works from `art/requests/GPT_STANDING.md` + `dot_queue.md` 「지금 차례」 (old per-item messages: `art/requests/archive/phase3_gpt_log.md`).
+- Sample-based 16-cell runs (owner 2026-11-30 pilot, `docs/plans/2026-11-30_video_sample_runs.md`): `python3 tools/mannequin3d/request.py <sheet> --cells 16`
+  (`tools/mannequin3d/retarget.py`: a finished video run's contact timing / foot path / bob from `art/requests/gait/samples/` drives the character's fitted
+  3D mannequin; `retarget` block per character in `specs/carry3d.json`; registered runStride kept; distinctness, robe and copy checks report facts only).
 - Procedural pixel characters: `tools/pixelart/` (`python3 tools/pixelart/baren.py OUT_DIR`).
 - Run skeleton draft: `python3 tools/pixelart/run8.py OUT_DIR --aseprite tools/art/ase_headless.sh` (8-frame mannequin, starting template only — the PC
   session makes the mannequin sequences, `check_skeleton.py` checks them; `art/requests/guides/SPEC.md`).
