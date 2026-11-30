@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G54-symbol-icons` | FIX | 주인: 직업마다 아이콘 하나, 단계까지 보이게(괴물은 색으로만). 기본 5종은 그대로, **상급 10 + 최종 20 = 30종 새로** — 계통 실루엣 유지, 단계는 코드가 테두리 점으로 (`tasks/G54-symbol-icons.md` FIX 1) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 1 art-inbox `9de81a7`: 상급·최종 30종 × 16·24px 및 계통별 미리보기. 기본 5종 그대로, 게임 미등록. (`tasks/G54-symbol-icons.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
