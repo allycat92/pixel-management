@@ -1,3 +1,5 @@
+> **종료 (2026-11-30): 주인 불합격 — 그리지 않는다.** Grok 복귀 전까지 캐릭터 모션 작업 멈춤.
+
 # 아스텔 — 마탑의 마지막 제자 (마탑 계승자) — 16칸 달리기 가이드 (표본 seraphine 리듬 + astel 성격, 3D 마네킹 — 게임 그림 아님) · `sheet/hero/astel` → `gait/retarget16/sheet_hero_astel_run`
 
 **상태: 시험(파일럿) 요청 — 오너 2026-11-30 "아스텔로 시험 진행해", 계획 `docs/plans/2026-11-30_video_sample_runs.md`.** 그림: **GPT**. **오너가 가이드 움직임(`preview_robe.gif`, `preview_robe_game_x4.gif`)과 비교판 `compare_robe.png` 을 보고 "이 캐릭터답게 뛴다"고 승인하기 전에는 그리지 않는다.** 승인은 `art/requests/dot_queue.md` 줄로 알린다.
