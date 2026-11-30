@@ -2961,6 +2961,7 @@ const Battle = (() => {
     const t1 = document.createElement('div'); t1.className = 'troops-title'; t1.textContent = q.enemy ? '적 (괴물)' : `적 (${FACTIONS[q.target || q.issuer].name})`;
     cols[0].append(t0); cols[1].append(t1);
     const enemyNames = new Map();
+    const names = [];   // 부대 표시 이름 (현황판과 기호 보기가 같이 쓴다)
     const rows = st.groups.map((g) => {
       let name = g.name;
       if (g.side === 1 && st.groups.filter((other) => other.side === 1 && other.name === name).length > 1) {
@@ -2968,6 +2969,7 @@ const Battle = (() => {
         enemyNames.set(name, number);
         name += ` ${number}`;
       }
+      names[g.id] = name;
       const trainees = groups[g.id].units.filter((u) => u.recruit).length;
       const r = rosterRow(g, name, trainees);
       cols[g.side].append(r.row);
@@ -2987,7 +2989,6 @@ const Battle = (() => {
     skip.textContent = '결과 보기 ▶▶';
     const foot = document.createElement('div');
     foot.className = 'modal-actions';
-    foot.append(speedBtn, skip);
     const ticker = document.createElement('div');
     ticker.className = 'battle-ticker';
     const stage = document.createElement('div');
@@ -2995,7 +2996,30 @@ const Battle = (() => {
     const cutin = document.createElement('div');
     cutin.className = 'cutin';
     stage.append(cvs, cutin);
-    wrap.append(head, stage, ticker, roster, foot);
+    // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
+    // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
+    let symOn = !!sym && BattleSym.load();
+    let symCvs = null, symBtn = null, legend = null;
+    const applyView = () => {
+      cvs.style.display = symOn ? 'none' : '';
+      symCvs.style.display = symOn ? '' : 'none';
+      legend.style.display = symOn ? '' : 'none';
+      stage.classList.toggle('sym', symOn);
+      symBtn.textContent = symOn ? '그림 보기' : '기호 보기';
+    };
+    if (sym) {
+      symCvs = document.createElement('canvas');
+      symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
+      stage.insertBefore(symCvs, cutin);
+      legend = BattleSym.legend();
+      symBtn = document.createElement('button');
+      symBtn.className = 'btn small';
+      symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
+      applyView();
+    }
+    foot.append(...[speedBtn, symBtn, skip].filter(Boolean));
+    wrap.append(...[head, stage, legend, ticker, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const showCutin = (c) => {
       const pic = (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
@@ -3022,13 +3046,15 @@ const Battle = (() => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       // 큰 타격 순간에는 잠깐 멈춘다 (타격감)
-      // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다
+      // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다. 기호 보기에는 멈춤이 없다 (빠르기만 다르다)
+      if (symOn) view.stop = 0;
       if (view.stop > 0) view.stop = Math.max(0, view.stop - dt);
       else { acc += dt * speeds[speedIdx] * 1.3; view.clock += dt * Math.min(2, speeds[speedIdx]) * 1.3; view.idleClock = (view.idleClock || 0) + dt; }
       view.speedK = speeds[speedIdx];
       while (acc >= DT) {
         acc -= DT;
         step(st);
+        if (sym) sym.tick(view.clock);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
         ingest(view, st);
@@ -3040,7 +3066,9 @@ const Battle = (() => {
         cutShown = st.cutins.length; lastCut = now;
       } else if (st.cutins.length > cutShown && now - lastCut <= 1300) cutShown = st.cutins.length;
       const ended = st.over && st.t - st.endT > 0.6;
-      draw(ctx, view, st, now, ended ? { text: labelText, good: won } : null);
+      const endLabel = ended ? { text: labelText, good: won } : null;
+      if (symOn) sym.draw(symCvs, view.clock, endLabel);
+      else draw(ctx, view, st, now, endLabel);
       // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
       const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
       if (now - rosterTick > 200 || announceRetreat) {
