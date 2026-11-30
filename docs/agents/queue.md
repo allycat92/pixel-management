@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G54-symbol-icons` | FIX | 주인: 방향은 맞고 품질이 아쉬움 — **더 높은 해상도로**(48·64px) FIX 2 디자인을 바탕으로 35종 새로 찍기 (`tasks/G54-symbol-icons.md` FIX 3) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 3 art-inbox `d3e102a`: 컬러 직업 아이콘 35종 × 48·64px, 8세력 미리보기. 외관 판정 대기, 게임 미등록. (`tasks/G54-symbol-icons.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
