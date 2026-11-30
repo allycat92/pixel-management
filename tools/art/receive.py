@@ -43,7 +43,9 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
   gait/retarget16/<sheet stem>_run_a.png + _b.png (+ .aseprite)
                                   a 16-cell run painted over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/
                                   retarget16/, plan docs/plans/2026-11-30_video_sample_runs.md): check_delivery.py on the pair (1x8
-                                  strips) with that pose.json and --copy-check (WARN at IoU >= 0.8 with a painted sample cell), the
+                                  strips) with that pose.json and --copy-check (WARN at IoU >= 0.8 with a painted sample cell; with
+                                  the pose.json also the per-cell checks of tools/art/pose_cells.py: planted foot vs the guide toe,
+                                  staff over the face, staff length / bend, legs outside the robe), the
                                   .aseprite checked for a mannequin, then add_gait.py --dry-run --pose <that pose.json>
   guides/<motion>__<stem>/<motion>__<stem>.aseprite   (motion = atk | hit | idle; stem = the sheet png stem without 'sheet_')
                                   a per-character motion mannequin from the PC (docs/plans/2026-11-26_motion_frames.md): the .aseprite
