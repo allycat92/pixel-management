@@ -18,7 +18,7 @@
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
-| GPT | `G54-symbol-icons` | FIX | 주인: 시안 32종 그대로, **헷갈리는 3종만 다시**(원소술사·대마도사·야수 사냥꾼 — 기본 직업과 실루엣부터 다르게). 전사·검신은 그대로 (`tasks/G54-symbol-icons.md` FIX 5) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 5 art-inbox `2230097`: 원소술사(세 원소 구슬 부적)·대마도사(천문 왕관)·야수 사냥꾼(뿔피리)만 교체, 나머지 32칸 픽셀 일치(총괄 재확인). **주인 판단 대기** — 통과하면 2단계(48·64px 아이콘화) READY (`tasks/G54-symbol-icons.md` FIX 5) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
