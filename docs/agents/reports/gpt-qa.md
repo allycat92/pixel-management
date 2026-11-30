@@ -1873,3 +1873,22 @@ console.log({ pair, calls: i, next: values[i], posts: values[i] >= 0.45 });
 ```
 
 Node `[40,21], 10, 0.414761479…, false`; Chromium `[40,53], 9, 0.742931514…, true`.
+
+## Q34-cross-engine-check — 섞기 수정 뒤 일치
+
+- 대상 게임 `3640045c232b813a800423b83dba10a53e5cae6e`. Node v24.22.3(V8 13.6.233.17-node.63)와 Chromium 143.0.7499.4를 서로의 저장을 주입하지 않고 새로 시작했다. **시드 1·2·3 각각 120회 다음 날, 총 360일 전환 전부 일치.** 초기 상태 3쌍을 포함하면 363/363에서 정렬·반올림하지 않은 `JSON.stringify(Game.state)` 원문, SHA-256, 누적 난수 호출 수가 모두 같았다. Q33의 첫 갈림이던 시드 1의 15일도 일치(966회, 금화 864, 의뢰 9장). 브라우저 오류·경고 0.
+- 방법: `tools/sim/bot.js`의 기본 전투 캠페인 의사결정을 별도 임시 하니스로 양쪽에 동일하게 적용(`run(seed,120,'all',{resolve:'battle',equipGuard:true,shadow:false})`). Q32/Q33처럼 `Game.newGame('battle')`로 양쪽에서 똑같이 시작한 뒤 봇의 mulberry 시드로 대장 선택과 관리를 진행. Node는 VM에서 `G.nextDay()`, Chromium(1280×900, 각 시드 새 프로필)은 실제 페이지의 `#next-day` 버튼 핸들러로 진행하고 의뢰 탭을 렌더했다. 보상/선택은 양쪽 모두 같은 봇 규칙(`applyChoice`, 처리 후 `pendingReports=[]`); 매일 상태는 이 처리가 끝난 직후 채취했다. 별도 관전·수동 관리·다른 브라우저 엔진·120일 이후는 확인하지 않았다.
+- `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` → `f1b34f13dc121df3d3eecc79a2931467`, 새 기준 재현. 코드·에셋 수정 없음.
+
+| 시드 | 121일(120회 진행) 난수 호출 누계 | 금화 / 의뢰 수 | 완료 / 실패 / 사망 | 최종 상태 SHA-256 |
+|---|---:|---:|---:|---|
+| 1 | 7,347 | 15,990 / 4 | 127 / 14 / 0 | `48b9d1e5a5dc1d6a9c28ff2a1b99d8988ae96dcf5284196bfa11c32be0fde5e1` |
+| 2 | 6,970 | 5,912 / 3 | 97 / 19 / 0 | `7fc211f2d05a786ffb7ed4b9609135b3c8d8c3dca3b36e8ad11550bc96cf90b3` |
+| 3 | 6,598 | 5,071 / 6 | 97 / 22 / 0 | `b38a7c5a03d821ea37d136fd3f160a19ad8e99548b14d086ef11ff140efab0e0` |
+
+**정적 검색(`js/`):** `sort/toSorted`, `Object.keys/entries/values`, `for…in` 사용부와 난수 호출을 대조했다. 비교 함수가 난수를 뽑는 남은 사례는 발견하지 못했다(`js/game.js:10`은 설명 주석). 아래는 입력 키 순서에 따라 난수의 *대상*이 달라지는 후보이며, 현재 일반 객체의 열거 순서는 ECMAScript에 정의되어 있으므로 그 자체로 Node·Chromium 차이의 증거가 아니다.
+
+- 상점·전리품: `js/game.js:549–552,575`, `js/contract.js:439`(보너스 키별 굴림 및 아이템 키 배열 추첨).
+- 직업: `js/company.js:176`, `js/muster.js:63`, `js/battle.js:551`(`Object.keys(CLASSES)`에서 추첨; 뒤 두 곳은 전투 쪽 로컬 난수).
+- 세계 선택·의뢰 생성: `js/world.js:131`에서 만든 지방 키 배열이 `js/faction.js:192,211,392–394`의 전선 후보 순서에 전달된다. `js/contract.js:746,834`의 영웅·보스 및 `js/captains.js:139`의 대장 순회는 조건이 맞는 의뢰를 해당 순서로 생성한다(저장 객체의 삽입 순서까지 같아야 함).
+- 다른 엔진까지 재현성을 확장한다면 별도 후보: `Math.pow`를 쓰는 비용·의뢰 전력·전투 예측(`js/game.js:125,436`, `js/contract.js:110`, `js/stats.js:401–405,480`)은 근사값 차이가 경계값에 닿을 가능성이 있다. 이 세 시드의 상태에는 차이 없음.
