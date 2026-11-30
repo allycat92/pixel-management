@@ -33,3 +33,5 @@ only the delivery files it names to the `art-inbox` branch (e.g. art/inbox/gait/
 Everything else above still holds: no game code, no assets/, never push to claude/... , never force-push. Report on agent/gpt-qa.
 If something needs a decision, write "## <id> — 막힘" in your report and stop.
 ```
+
+PHONE (owner 2026-11-30): phone layouts are a bonus only. Do not require phone-width checks in QA unless a task asks; if you happen to see a phone-only problem, note it, but nobody does extra work for it.
