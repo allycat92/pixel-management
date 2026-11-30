@@ -18,7 +18,7 @@
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G55-map-v2-terrain` | REVIEW | art-inbox `7514f0e`: 640×360 에르덴 지형 바닥, 마스크 차이 0px. 총괄 오버레이 검수·주인 판정 대기. (`tasks/G55-map-v2-terrain.md`) |
-| GPT | `G54-symbol-icons` | FIX | 주인: **상징물 시안부터, 시안도 GPT가** — 직업마다 상징물 35종 128px 시안만 그리고 멈춘다(NovelAI 시안 안 씀). 아이콘화(48·64px)는 주인 확인 뒤 (`tasks/G54-symbol-icons.md` FIX 4) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 4 1단계 art-inbox `fabf5c2`: 직업 상징물 시안 35종 128px 및 계통표. 주인 선택 전 아이콘화·등록 보류. (`tasks/G54-symbol-icons.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
