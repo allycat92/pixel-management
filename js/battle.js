@@ -2998,7 +2998,7 @@ const Battle = (() => {
     stage.append(cvs, cutin);
     // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
     // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
-    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum }, names) : null;
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
     const applyView = () => {

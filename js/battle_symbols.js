@@ -157,7 +157,7 @@ const BattleSym = (() => {
   // ───────── 전투 하나의 기호 보기 ─────────
   // st: 전투 상태 (읽기만), K: battle.js 의 상수·도우미 { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, groupAlive }, names: 부대 표시 이름 (현황판과 같은 번호)
   function create(st, K, names) {
-    const { TOP, BOTTOM, DT, SHOT_COLOR, buffSum } = K;
+    const { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain } = K;
     const sy = (y) => PY0 + (y - TOP) * PSY;
     const trail = new Map();         // 유닛 → [x0, y0, x1, y1, ...] (틱마다, 시뮬레이션 좌표)
     const vel = new Map();           // 유닛 → [vx, vy] 틱당 이동의 지수 평균
@@ -220,7 +220,8 @@ const BattleSym = (() => {
       const major = !!(u.unique || u.boss || u.captain);
       const color = skillColor(sk, u.side, SHOT_COLOR);
       fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: major ? 1 : 0.7 });
-      tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
+      // 이름표는 특기·궁극기를 가진 이름 있는 인물(대장·영웅)과 보스만 (주인 11-30: 일반 유닛 기술은 뻔하다)
+      if (u.unique || u.boss) tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -276,6 +277,14 @@ const BattleSym = (() => {
       // 판
       c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
       c.fillStyle = '#18251f'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+      // 전장 그림(지형 배경)을 판 밑에 옅게 깐다 — 현장감 (주인 11-30). 기호가 묻히지 않게 어둡게 덮는다
+      const bgArt = terrain && typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
+      if (bgArt) {
+        c.save(); c.imageSmoothingEnabled = false;
+        c.globalAlpha = 0.55; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.45)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.restore();
+      }
       c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1;
       c.beginPath();
       for (let x = 0; x <= 320; x += 20) { c.moveTo(Math.round(sx(x)) + 0.5, PITCH.y); c.lineTo(Math.round(sx(x)) + 0.5, PITCH.y + PITCH.h); }
