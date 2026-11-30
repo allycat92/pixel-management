@@ -2126,3 +2126,9 @@ G54 기호 전투 보기 유닛 아이콘 11종. 16px와 24px를 각각 따로 �
 - 키 순서: paladin, guardian, crusader, swordmaster, swordsaint, berserker, ranger, pathfinder, beastcaller, sniper, skyarcher, arbalest, elementalist, archmage, stormmage, warder, sealmaster, chronomancer, highpriest, saint, oracle, battlepriest, inquisitor, templar, assassin, nightblade, poisoner, thief, phantom, smuggler.
 - 자체 검사: 기본 원본 바이트 일치, 새 칸 60개 크기·순서·빈 칸 없음 및 각 크기 35종 픽셀 고유, #ffffff/#0b0f14·알파 0/255만, 확대 일치. 크기별 원본 그리드에 직접 찍었고 단계 점은 넣지 않았다.
 - `preview_tree.png`는 기본·상급·최종을 10줄로 나열한 16/24px 정배율 합성. 코드·등록 없음. 실제 관전에서는 밀집·축소 상태에서 성기사 계통과 레인저 계통의 디테일 식별성, 테두리 단계 점과의 간섭을 확인할 것.
+
+## ui/sym — G54 FIX 2
+
+- 기본 5·상급 10·최종 20 전부 새 색 픽셀 그림으로 제작. 24px 한 줄 840×24, 32px 한 줄 1120×32. 기본 순서 warrior·archer·mage·cleric·rogue → FIX 1 표 순서. 기존 시트는 변경하지 않음. 두 크기 그리드에서 각각 픽셀 도형과 명암을 찍었으며 확대판만 최근접 8배.
+- 장비 실루엣, 닳은 철·금속·가죽·목재, 밝기가 다른 재질색 2–3단계, 어두운 바깥 1px. 70칸 내용·투명 여백·알파 0/255·35종 고유·확대 일치 확인. 단계 점, 세력 링, 글자는 원본에 없음.
+- `preview_tree_px.png`는 24px·32px 정배율 10줄 계통표. 현행 `js/world.js`의 FACTIONS 값을 확인해 왕국, 북부, 자유 도시, 교단, 엘프, 부족 연합, 마물군, 마왕군 색을 사용(요청서의 data.js에는 선언 없음). 모든 세력에 아이콘 자체는 동일. 실제 관전에서는 가장 어두운 마왕군/마물군 테두리가 지형 위에 묻히지 않는지 별도 확인 권장. 게임 코드·등록 없음.
