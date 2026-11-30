@@ -734,7 +734,8 @@ const Game = {
     }
 
     this.fillContracts(false);
-    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign)) this.fillContracts(true);
+    // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
+    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
 
     const newRank = this.rankIndex();
     if (newRank > prevRank) {

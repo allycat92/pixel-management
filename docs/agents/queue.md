@@ -17,7 +17,6 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `Q37-gold-sinks-ui` | READY | 장비 단련·후원 작전(`b59d5bf`) 실제 화면 QA — 두 폭, 표시 조건(150일/재앙), 출격·귀환, 저장 (`tasks/Q37-gold-sinks-ui.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
@@ -30,6 +29,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `Q37-gold-sinks-ui` | **DONE** (11-30, `4deda0e` 보고만): 단련·후원 두 폭 흐름 PASS, 후원 출격·귀환 5건 지방 이동 0, 다시 열기 결과 같음. 결함 2 → 총괄이 고침: ① 장악도 5 미만 지방에 후원 성공 시 바닥(5)이 오히려 올리고 보고는 반대로 표시 → 올리지 않고 최종값으로 보고 ② 후원 카드만 남으면 비상 보충을 건너뜀 → 후원 카드는 일반 의뢰로 세지 않음 |
 | GPT | `Q36-c35-crosscheck` | **DONE** (11-30, `a38eb6a` 보고만): C35 확인 — 실제 UI 파견 포함 다시 열기·전날 신병 전투 48/48·roll 60/60 차이 0, 옛 출격 중 저장 16건 차이 0, 보스 전사율 전 30.6%·후 24.4%(둘 다 설계 30% 범위). 남은 둘: 전리품 등급이 귀환 때 길드 등급을 읽음 → 총괄이 출격 때 고정(`mission.lootTier`), 인원 하한(3명)은 안전 규칙이라 귀환 때 그대로 둠 |
 | GPT | `G52-astel-retarget16` | **닫음 — 주인 불합격** (11-30, art-inbox `67df806`): 「이건 너무 기괴한데… 그록이 살아날 때까지 캐릭터 모션은 건드리지 않는 게 낫겠다.」 등록하지 않음. 표본 방식(안내 인형 위에 다시 그리기) 시험 종료 |
 | Claude | `C35-return-rolls-fixed` | **DONE** (11-30): Q35 고침 — 귀환 후처리 굴림 전부를 임무 시드(`missionRng`)로. 브라우저 재현(두 모드, 보스·성장·발각·외부단·전리품, 다시 열기·전날 신병) 차이 0, 고치기 전 코드는 Q35 그대로 재현. 독립 코드 검토 OK. 새 봇 md5 `6fa269009ece3d7f6ec7f663111945b4` |
