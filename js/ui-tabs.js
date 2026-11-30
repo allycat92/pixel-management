@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, itemIcon, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK } = UI.h;
+  const { el, icon, itemIcon, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -215,7 +215,8 @@
     if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} ${signed(eff.target)}`));
     if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌 — 재앙 종식` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
-    else if (eff.control) parts.push(el('span', { class: 'chip', text: `장악도 ${signed(eff.control)}` }));
+    else if (eff.control) parts.push(el('span', { class: 'chip', text: `장악도 ${signed(c.sponsored ? Math.round(eff.control * Game.doctrine(c.target).defense) : eff.control)}` }));
+    if (c.sponsored && Game.isCalamity(c.target)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
     if (eff.relation) parts.push(el('span', { class: 'chip good', text: '양 세력 관계 개선' }));
     if (c.type === 'sabotage') parts.push(el('span', { class: 'chip warn', text: '정체 노출 위험' }));
     return el('div', { class: 'chips' }, parts);
@@ -260,7 +261,8 @@
         c.target ? el('span', { class: 'small muted', text: 'vs' }) : null, c.target ? factionTag(c.target) : null,
         c.enemy ? el('span', { class: 'small muted', text: `· ${c.enemy}` }) : null),
       el('div', { class: 'quest-info' },
-        el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${c.reward}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
+        c.sponsored ? el('div', { class: 'muted' }, icon('coin'), ' 후원 · 보상 없음')
+          : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${c.reward}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
         el('div', {}, icon('star'), ` 명성 +${c.rep}`),
         Game.battleMode() ? bestWord(c, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
@@ -297,7 +299,8 @@
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '의뢰' }),
-      el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' })));
+      el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
+      Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
     if (Game.battleMode()) {
       root.append(el('details', { class: 'forecast-help' },
         el('summary', { 'data-fkey': 'forecast-help', text: '예상 전황이란?' }),
@@ -325,6 +328,28 @@
         el('span', { class: 'tag tag-quest', text: `${mi.returnDay - s.day}일 후 귀환` })))));
     }
   };
+
+  // 작전 후원 (Game.sponsorOperation): 고를 작전 목록과 난이도(우세·백중·열세). 산 카드는 게시판의 「[후원]」 의뢰가 된다
+  function openSponsor(band = 3, rows = Game.sponsorOptions()) {
+    const s = Game.state;
+    const list = rows.filter((r) => r.bands[band]).map((r) => {
+      const o = r.bands[band];
+      return el('div', { class: 'row' },
+        el('div', { class: 'grow' },
+          el('div', { class: 'parties' }, factionTag(r.issuer), el('span', { class: 'small muted', text: 'vs' }), factionTag(r.target)),
+          el('div', { class: 'small', text: `${QUEST_TYPES[r.type].name} · ${PROVINCES[r.province].name} · ★${o.level}` }),
+          effectPreview(o.card)),
+        el('button', { class: 'btn small primary', disabled: s.gold < o.fee ? 'disabled' : null,
+          onclick: () => { if (Game.sponsorOperation(o)) UI.closeModal(); } }, icon('coin'), ` ${o.fee} 후원`));
+    });
+    UI.openModal(el('div', {},
+      el('h2', { text: '작전 후원' }),
+      el('p', { class: 'muted small', text: '금화를 내고 세력의 작전을 게시판에 올립니다. 보상은 없고, 이기면 의뢰 세력의 평판이 오르고 상대 지방의 장악도가 떨어집니다. 지방은 넘어가지 않습니다.' }),
+      el('div', { class: 'row-inline' }, SPONSOR_BANDS.map((b) => el('button', { class: `btn small ${b === band ? 'primary' : ''}`, 'aria-pressed': String(b === band),
+        onclick: () => openSponsor(b, rows) }, el('b', { class: BAND_CLASS[b], text: Stats.BAND_NAMES[b] })))),
+      list.length ? el('div', { class: 'list' }, list) : el('p', { class: 'muted small', text: '지금은 고를 수 있는 작전이 없습니다.' }),
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
+  }
 
   // 전투 모드(Game.RESOLVE === 'battle'): 성공률 대신 다섯 단어. 시간 안내는 편성을 마친 파견 창에만 표시한다.
   const BAND_CLASS = ['c-worst', 'c-bad', 'c-mid', 'c-good', 'c-great'];
@@ -843,12 +868,14 @@
   };
 
   // ───────── 상점 ─────────
-  function itemRow(it, price, label, onClick, disabled) {
+  // extra: 판매 버튼 앞에 둘 요소 (창고의 단련 버튼)
+  function itemRow(it, price, label, onClick, disabled, extra) {
     return el('div', { class: `row item-row tier-${it.tier}` },
       el('div', { class: 'item-icon' }, itemIcon(it.base, it.tier, 3)),
       el('div', { class: 'grow' },
-        el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
+        el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
         el('div', { class: 'small' }, el('span', { class: 'muted', text: `${SLOT_NAMES[it.slot]} · ` }), bonusText(it.bonus))),
+      extra || null,
       it.loan ? el('span', { class: 'small muted', text: '판매 불가' })
         : el('button', { class: 'btn small', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`));
   }
@@ -868,7 +895,7 @@
     }) : el('p', { class: 'empty', text: '모두 팔렸습니다.' })));
     root.append(el('h3', { class: 'group-title', text: `창고 (${s.inventory.length})` }));
     root.append(el('div', { class: 'list' }, s.inventory.length ? s.inventory.map((it) =>
-      itemRow(it, Game.sellPrice(it), '판매', () => UI.confirmBox(`${it.name}${josa(it.name, '을', '를')} ${Game.sellPrice(it)} 금화에 팔까요?`, () => Game.sell(it.id)))) :
+      itemRow(it, Game.sellPrice(it), '판매', () => UI.confirmBox(`${it.name}${josa(it.name, '을', '를')} ${Game.sellPrice(it)} 금화에 팔까요?`, () => Game.sell(it.id)), false, refineButton(it))) :
       el('p', { class: 'empty', text: '창고가 비어 있습니다.' })));
     root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다.' }));
   };

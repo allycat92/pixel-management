@@ -6,6 +6,11 @@ const TIER_LEVELS = [[1, 3], [2, 5], [3, 6], [4, 8], [5, 9], [7, 10]];
 const LATE_MAX_LEVEL = 14;
 // 권장 인원: 용병단 하나가 3~4명이므로 일반 의뢰는 2~4명, 결전은 용병단 수 × 3 + 1, 최종 결전은 3개 용병단 거의 만원
 const FINAL_SIZE = 11;
+// 후원 작전 (Game.sponsorOperation): 비용 = 그 카드가 원래 줄 보상 × 1.5, 게시판에 7일, 같은 의뢰 세력은 7일에 한 번,
+// 지방 2개 이하 세력은 상대로 삼지 않는다, 재앙을 친 작전에 이기면 재앙 국력 -8 (최종 결전이 그만큼 쉬워진다). 목록은 8줄까지, 난이도는 우세·백중·열세
+const SPONSOR_OPEN_DAY = 150;
+const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
+const SPONSOR_BANDS = [3, 2, 1];
 
 // 의뢰 결과가 세계에 주는 영향 (평판, 장악도, 전쟁 판세)
 const CONTRACT_EFFECTS = {
@@ -212,13 +217,110 @@ Object.assign(Game, {
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
     const max = 3 + s.facilities.board + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c)); // 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장)
-    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign).length;
     let guard = 0;
+    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored).length;   // 후원 작전은 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.makeRandomContract());
     }
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
+  },
+
+  // ───────── 후원 작전 (docs/plans/2026-11-30_late_gold_sinks.md ③) ─────────
+  // 길드가 금화를 내고 세력의 작전을 게시판에 올린다: 보상 금화 없음, 이기면 의뢰 세력 평판 +, 상대 지방 장악도 - (지방은 넘어가지 않는다).
+  // 전투 모드에서만 (난이도를 다섯 단어로 고른다). 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,
+  // 세계 난수(Math.random)를 쓰지 않으므로 사도 안 사도 내일의 세계는 같다.
+  // 상대 세력: 전쟁 상대(공성), 전쟁이 아니면 관계 -15 이하의 적대 세력(공작). 재앙이 있으면 재앙을 치는 작전이 먼저.
+  sponsorReady(f) {
+    const cd = this.state.sponsorCd && this.state.sponsorCd[f];
+    return cd == null || this.state.day - cd >= SPONSOR_COOLDOWN;
+  },
+  // 후원 작전은 후반의 금화 소모처다(주인 11-30). 재앙이 나타났거나 150일이 지나야 열린다 — 그 전에 싼값으로 세력 평판을 사지 못하게.
+  sponsorOpen() { return this.battleMode() && (this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY); },
+  sponsorPairs(all) {
+    const s = this.state, cal = s.calamity, out = [];
+    if (!this.sponsorOpen()) return out;
+    this.aliveFactions().forEach((f) => {
+      if (FACTIONS[f].neutral || !this.willHire(f) || !this.sponsorReady(f) || !this.provincesOf(f).length) return;
+      const wars = this.warsOf(f);
+      this.activeFactions().forEach((t) => {
+        // 지방 2개 이하의 세력은 상대로 삼지 않는다 (금화로 세력을 망하게 하지 않게)
+        if (t === f || this.provincesOf(t).length <= SPONSOR_SAFE_PROVINCES) return;
+        const war = wars.includes(t);
+        if (!war && (this.isCalamity(t) || this.relation(f, t) > -15)) return;
+        const front = this.reachable(f, t).filter((p) => this.provinceOpen(p))
+          .sort((a, b) => s.provinces[a].control - s.provinces[b].control || PROVINCE_KEYS.indexOf(a) - PROVINCE_KEYS.indexOf(b));
+        if (front.length) out.push({ issuer: f, target: t, province: front[0], type: war ? 'siege' : 'sabotage' });
+      });
+    });
+    out.sort((a, b) => (b.target === cal) - (a.target === cal) || this.standing(b.issuer) - this.standing(a.issuer)
+      || FACTION_KEYS.indexOf(a.issuer) - FACTION_KEYS.indexOf(b.issuer));
+    return all ? out : out.slice(0, SPONSOR_ROWS);
+  },
+  // 작전 하나(pair)의 ★level 카드 (v: 같은 별의 두 번째 후보). 같은 날 같은 작전·별·후보면 언제 만들어도 같다. keepId 가 없으면 의뢰 번호를 쓰지 않는다 (미리 보기)
+  sponsorCard(o, level, v, keepId) {
+    const s = this.state, id0 = s.nextId, fk = Object.keys(FACTIONS);
+    const r = Stats.rng(Stats.mix(s.salt || 1, s.day, fk.indexOf(o.issuer) + 1, fk.indexOf(o.target) + 1,
+      PROVINCE_KEYS.indexOf(o.province) + 1, Object.keys(QUEST_TYPES).indexOf(o.type) + 1, level, v, 0x5b0));
+    const world = Math.random;
+    Math.random = r;
+    let c;
+    try { c = this.makeContract({ province: o.province, issuer: o.issuer, target: o.target, type: o.type, level }); } finally {
+      Math.random = world;
+      if (!keepId) s.nextId = id0;
+    }
+    c.fee = Math.round(c.reward * SPONSOR_FEE);
+    c.reward = 0;
+    c.sponsored = true;
+    c.expires = s.day + SPONSOR_DAYS;
+    c.title = `[후원] ${c.title}`;
+    return c;
+  },
+  // 고를 수 있는 작전과 난이도: [{ issuer, target, province, type, bands: { 3: 우세, 2: 백중, 1: 열세 → { level, v, band, card, fee, day } | null } }]
+  // 난이도는 가장 강한 직속 용병단(단원 전부)의 예상으로 정한다 — 그 단어가 되는 가장 높은 별. 게시판 카드의 예상과 같은 방식이다.
+  // 별마다 후보 카드 둘 (요구 전투력의 ±10% 굴림 때문에 별 하나 사이에 단어가 건너뛰는 일이 있어, 고를 수 있는 단어가 빠지지 않게)
+  sponsorOptions() {
+    const s = this.state;
+    const cp = this.battleMode() ? this.capability() : null;
+    const co = cp && cp.companyId && this.company(cp.companyId);
+    if (!co) return [];
+    const units = [{ companyId: co.id, memberIds: this.members(co).map((m) => m.id) }];
+    const cap = this.battleCap();
+    return this.sponsorPairs().map((o) => {
+      const bands = {};
+      SPONSOR_BANDS.forEach((b) => { bands[b] = null; });
+      let easiest = 0;
+      for (let L = cap; L >= 1 && easiest <= Math.max(...SPONSOR_BANDS); L--) {
+        easiest = 0;
+        for (let v = 0; v < 2; v++) {
+          const card = this.sponsorCard(o, L, v);
+          const band = this.forecast(this.muster(card, units)).band;
+          if (band in bands && !bands[band]) bands[band] = { ...o, level: L, v, band, card, fee: card.fee, day: s.day };
+          easiest = Math.max(easiest, band);
+        }
+      }   // 두 후보가 모두 압도인 별에서 멈춘다 (더 낮은 별은 모두 압도)
+      return { ...o, bands };
+    }).filter((row) => SPONSOR_BANDS.some((b) => row.bands[b]));
+  },
+  // opt: sponsorOptions 의 bands[b] 하나. 같은 날, 아직 고를 수 있는 작전이어야 한다
+  sponsorOperation(opt) {
+    const s = this.state;
+    const ok = opt && opt.day === s.day && this.sponsorPairs(true).some((o) => o.issuer === opt.issuer && o.target === opt.target
+      && o.province === opt.province && o.type === opt.type);
+    // 목록에 있던 선택만, 그리고 미리 본 카드 그대로(번호가 그새 바뀌었으면 다시 고르게 한다)
+    const offered = ok && this.sponsorOptions().some((r) => Object.values(r.bands || {}).some((o) => o && o.issuer === opt.issuer && o.target === opt.target
+      && o.province === opt.province && o.type === opt.type && o.level === opt.level && (o.v || 0) === (opt.v || 0)));
+    if (!ok || !offered || (opt.card && opt.card.id !== s.nextId)) { this.toast('지금은 이 작전을 후원할 수 없습니다.'); return null; }
+    const fee = this.sponsorCard(opt, opt.level, opt.v || 0).fee;
+    if (s.gold < fee) { this.toast('금화가 부족합니다.'); return null; }
+    const c = this.sponsorCard(opt, opt.level, opt.v || 0, true);
+    s.gold -= fee;
+    s.contracts.unshift(c);
+    s.sponsorCd = { ...(s.sponsorCd || {}), [opt.issuer]: s.day };
+    s.stats.sponsored = (s.stats.sponsored || 0) + 1;
+    this.log(`${c.title}: ${FACTIONS[opt.issuer].name}의 작전을 후원했습니다. (-${fee} 금화)`);
+    this.saveManagement();
+    return c;
   },
 
   // ───────── 대규모 결전 ─────────
@@ -660,6 +762,8 @@ Object.assign(Game, {
       report.notes.push(`${FACTIONS[c.target].name}에 길드의 개입이 드러났습니다.`);
     }
     if (eff.mod && c.target) this.state.factions[c.target].mod += eff.mod;
+    // 후원 작전으로 재앙을 꺾으면 재앙의 세가 줄어든다 (최종 결전 요구 전투력 finalReq 가 낮아진다)
+    if (c.sponsored && won && this.isCalamity(c.target) && this.state.calamity === c.target) this.state.factions[c.target].mod += SPONSOR_CAL_MOD;
     const w = c.target ? this.war(c.issuer, c.target) : null;
     const scoreFor = (d) => { if (w) w.score += w.a === c.issuer ? d : -d; };
 
@@ -697,9 +801,14 @@ Object.assign(Game, {
     if (eff.control) {
       const p = c.province;
       const o = this.owner(p);
-      if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control, worldRoll);
-      if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control, worldRoll);
-      if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control, worldRoll);
+      if (c.sponsored) {
+        // 후원 작전은 지방을 빼앗지 못한다: 공격한 세력 없이 장악도만 깎는다 (상대의 끈기 doctrine.defense 는 그대로, 0 이 되면 5 로 버틴다)
+        if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control * this.doctrine(o).defense, null, report.control, worldRoll);
+      } else {
+        if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control, worldRoll);
+        if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control, worldRoll);
+        if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control, worldRoll);
+      }
     }
     if (eff.score) scoreFor(eff.score);
     if (eff.relation && c.target) this.changeRelation(c.issuer, c.target, eff.relation);
