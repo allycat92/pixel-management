@@ -2250,3 +2250,48 @@ G56 A/B. 7×5(29+빈칸 6), 7×4(23+빈칸 5); 128px/투명. 두 시트의 칸 �
 21. 천 개의 침 여왕 사하르 — 높은 독침 세 갈래와 황토 키틴 머리
 22. 거인왕 고르무드 — 얼음 옥좌와 상아 왕관
 23. 이름 없는 별의 그림자 — 자주빛 균열이 간 남색 별
+
+## ui/sym unique
+
+G57 대장 33·특별 용병 7. 7×6, 128px, 마지막 둘만 빈칸. 원본/48px 보기, 제조 순서와 구별 확인. G54 스타일과 직업 설명 확인. NovelAI·외부 그림·자산 등록 없음.
+
+1. blademaster: 포도주색 천의 칼집 카타나
+2. ironwall: 창살과 리벳의 철벽 방패
+3. tactician: 나무 전술판
+4. lancer: 작은 푸른 깃발의 마상 창
+5. huntress: 열린 쇠 덫
+6. hedgemage: 호박석과 나뭇가지 지팡이
+7. fieldmedic: 십자 천 의무 가방
+8. fixer: 두 꺾임의 쇠 자물쇠 따개
+9. veteran: 올리브 리본 종군 훈장
+10. windhunter: 은녹색 깃 바람 표지
+11. shadowlord: 열쇠구멍의 흑요석 인장 반지
+12. bard: 포도주색 금테 류트
+13. beastmaster: 송곳니 장식 늑대 목걸이
+14. runesmith: 청록 룬 모루
+15. pilgrim: 남색 끈 가리비 펜던트
+16. spellblade: 푸른 룬 상감의 넓은 마검
+17. saintknight: 햇살 플랜지 성철퇴
+18. hexer: 초록 밀랍과 끈의 저주 짚 묶음
+19. liberator: 끊어진 쇠 족쇄 한 쌍
+20. admiral: 남색 함선 조타륜
+21. elfwarden: 은테 참잎 브로치
+22. warlord: 붉은 보석을 잡은 발톱 지휘봉
+23. khan: 금빛 말머리 깃대 장식
+24. siegemaster: 돌과 나무 투석기
+25. inquisitorlord: 적갈색 육각 향로
+26. pirateking: 금테 남색 삼각 모자
+27. frostjarl: 눈꽃 은테 상아 술뿔
+28. dragonslayer: 베인 자국의 고룡 비늘 트로피
+29. demonhunter: 은빛 사슬 퇴마 철퇴
+30. archmagus: 남색 하늘의 금빛 혼천의
+31. lightbearer: 상아 유리 금빛 등불
+32. shadowqueen: 자주빛 초승달 관
+33. titan: 금각 새긴 쪼개진 거석
+34. silverscout: 잎 깃의 일자 은화살
+35. exsaint: 갈라진 상아색 성배
+36. outlaw: 날렵한 자주·은 가면
+37. pitchampion: 붉은 띠 월계관
+38. towerheir: 황동 잠금 금서
+39. corsair: 파랑 황동 수발 권총
+40. fallencommander: 갈라진 푸른 방패와 은날개 휘장
