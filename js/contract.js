@@ -803,7 +803,13 @@ Object.assign(Game, {
       const o = this.owner(p);
       if (c.sponsored) {
         // 후원 작전은 지방을 빼앗지 못한다: 공격한 세력 없이 장악도만 깎는다 (상대의 끈기 doctrine.defense 는 그대로, 0 이 되면 5 로 버틴다)
-        if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control * this.doctrine(o).defense, null, report.control, worldRoll);
+        // (Q37) 0 에서 5 로 되돌리는 바닥이 이미 5 아래인 장악도를 올리지 않게, 그리고 보고는 최종값 기준으로
+        if (eff.control < 0 && o === c.target) {
+          const pr = this.state.provinces[p], before = pr.control;
+          this.changeControl(p, eff.control * this.doctrine(o).defense, null, null, worldRoll);
+          if (pr.control > before) pr.control = before;
+          if (report.control) report.control.push({ p, d: pr.control - before });
+        }
       } else {
         if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control, worldRoll);
         if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control, worldRoll);
