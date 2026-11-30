@@ -18,7 +18,7 @@
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G53-baren-ult-pieces` | REVIEW | (art-inbox) 조각 4개 납품 — 크기·칸 수·기준점 키트와 일치, 키트 밖 색 0, 알파 0/128/255. 임시 복사본에서 미리보기에 넣어 GIF 로 주인께 보임. **주인 판정 대기** (등록은 승인 뒤) |
-| GPT | `G54-symbol-icons` | READY | 기호 전투 보기 유닛 아이콘 11종(직업 5·괴물 6) × 16·24px, 흰 한 색 + 테두리 (`tasks/G54-symbol-icons.md`) |
+| GPT | `G54-symbol-icons` | REVIEW | (art-inbox) 아이콘 11종 × 16·24px 납품 — 크기 맞음, 색 흰·테두리 두 색만, 원 위 미리보기 포함. **주인 판정 대기** (승인 뒤 기호 보기에 연결) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
