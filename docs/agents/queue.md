@@ -18,6 +18,9 @@
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `G54-symbol-icons` | **DONE — 주인 승인** (11-30, art-inbox `ca40e61`): 「아이콘은 차라리 저게 낫다」 → 128px 상징물 시안을 그대로 아이콘으로 등록(`ui/class_emblems`), 기호 보기에 연결(세력 색 테두리·단계 점). 픽셀 재작업(2단계) 없음 |
+| GPT | `G56-enemy-emblems` | READY | 주인: 「나머지(적, 기타 세력 등)도 비슷하게」 — 괴물·적 우두머리 상징물, G54 와 같은 그림체 128px. A 지금 게임 29 → B 에르덴 23 (`tasks/G56-enemy-emblems.md`) |
+| GPT | `G57-captain-hero-emblems` | READY | 대장 33 + 특별 용병 7 고유 직업 상징물 40, G54 와 같은 그림체 (`tasks/G57-captain-hero-emblems.md`) |
+| GPT | `G58-faction-crests` | READY | 세력 문장 25(큰 6·작은 4·주민·재앙 5·재해 3·추종 5·빛의 군세), 세력 색 위주, 24px 에서도 읽히게 (`tasks/G58-faction-crests.md`) |
 | GPT | `Q38-symbol-view-qa` | FIX 확인 | 보고 `985adc6` PASS(결과 독립 30/30). 결함 2(스킬 이름표가 부대 이름 가림, 범례에 「고유」 없음)는 총괄이 고침 → **같은 재현(3838·3831·3850)으로 확인만** (`tasks/Q38-symbol-view-qa.md` FIX 확인) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
