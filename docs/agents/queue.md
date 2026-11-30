@@ -15,7 +15,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `Q32-late-game-battle` | REVIEW | 전투 판정 기본에서 365일 후반 경제(금화 수입·지출)와 의뢰판 ★ 분포 다시 재기 — 숫자와 재현만 (`tasks/Q32-late-game-battle.md`) |
+| GPT | `Q33-node-browser-divergence` | READY | 같은 시드 봇 주행이 Node 와 브라우저에서 15일부터 갈리는 원인 찾기(C34 뒤에도 게임 난수를 쓰는 화면 코드가 있는지) — 원인만, 고치지 않음 (`tasks/Q33-node-browser-divergence.md`) |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
 | GPT | `G45-kai-v4-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `2d20b28`; 게임 변경 없음. (`tasks/G45-kai-v4-video-trace.md`) |
@@ -28,6 +28,7 @@
 
 | 누구 | id | 결과 |
 |---|---|---|
+| GPT | `Q32-late-game-battle` | **DONE** (11-30, `9c79410` 보고만): 전투 판정 기본 365일 8판 — 금화 최저/중앙/최고 11,378 / 41,372 / 255,117(roll 시절 29만~40만보다 낮고 폭이 넓음). ★11 이상은 재앙 없이도 S등급 150일 무렵 열림(3/8판). 365일 의뢰판 1~11장. Node 저장을 브라우저에서 열면 7/7 일치, 같은 시드 독립 주행은 15일부터 갈림 → Q33 |
 | GPT | `Q31-forecast-timeout` | **DONE** (11-30, `e15a0f7` 보고만): 13종×1~4명×3등급 4,680판 — 시간 초과 패 압도 0/1,560 · 우세 7/1,560 · 백중 25/1,560. 「시간이 빠듯함」 경고가 32건 중 28건을 미리 알림(경고 없이 진 것 4/4,532). 대표 3건 재현 |
 | GPT | `C34-cosmetic-rng` | **DONE** (11-30, `dc5c5f2` 의 `js/battle.js`·`js/scene.js`·`tools/fxpreview/check.js` 합침): 길드·전투 장식이 각자 장식 전용 난수를 씀 — 지연 없음·배경 2.2초 지연·3초 대기 모두 대장 능력치·출격 해시 같음. 총괄 재시험: roll md5(그림자 포함) `f1712f75…`, battle.js 100 mismatch 0·miss 0, fxpreview check 통과 |
 | GPT | `Q30-regression-after-1129` | **DONE** (11-30, `a53d6fe` 보고만): 두 화면 폭 60일 — 오류·경고·가로 넘침·멈춤 0, 사망 0. 16칸 4명 한 전투 — 출격·귀환·1×·4× 관전 해시 모두 1014886204, 네 명 다 자기 시트로 16칸 표시(4× 한 판 카이 13/16은 화면 갱신 사이 건너뜀). 카이 첫 대기→달리기에서 발 하단 약 6px 올라감(공중 자세 시작) — 사실만 |
