@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `G54-symbol-icons` | FIX | 주인: 야수 사냥꾼 **활대가 S자로 보임** → 한쪽으로만 휜 C 곡선(궁수 활 윤곽을 바탕으로 대각선), 끝은 뼈·뿔, 손잡이 초록. 발자국 그대로. 그 한 칸만 (`tasks/G54-symbol-icons.md` FIX 8) |
+| GPT | `G54-symbol-icons` | REVIEW | FIX 8 art-inbox `ca40e61`: 야수 사냥꾼 활대는 반달 C 곡선 하나, 발자국 구성 유지. 48px에서 휨 방향 확인 및 다른 34칸 동일. (`tasks/G54-symbol-icons.md` FIX 8) |
 | GPT | `Q38-symbol-view-qa` | FIX 확인 | 보고 `985adc6` PASS(결과 독립 30/30). 결함 2(스킬 이름표가 부대 이름 가림, 범례에 「고유」 없음)는 총괄이 고침 → **같은 재현(3838·3831·3850)으로 확인만** (`tasks/Q38-symbol-view-qa.md` FIX 확인) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
