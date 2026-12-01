@@ -95,9 +95,14 @@ const WorldMap = (() => {
 
   // ───────── 세계 2: 640×360, 지방 번호 그림 (js/worlds/v2_map.js, worldLabels) ─────────
   // 지도 그림(map/erden) 위에 세력 색을 반투명하게 덮고, 지방 경계는 어둡게·세력 경계는 진하게 그린다. 그림이 없으면 지형 색 바탕.
-  // 기본 보기는 세력 색·수도 별·봉인·명소 기호·지역 이름뿐. 지방 이름은 확대(지역을 누르면 ×2)·마우스를 올린 곳·선택한 곳에만.
+  // 기본 보기는 세력 색·수도 별·명소 그림·지역 이름뿐. 지방 이름은 확대(지역을 누르면 ×2)·마우스를 올린 곳·선택한 곳에만.
+  // 봉인은 지도에 그리지 않는다 (주인 12-02 「지워」: 봉인 상태는 세력 탭 봉인 패널에서만). 'seal' 명소 그림도 쓰지 않는다.
   // 세계 1 은 위 함수들을 그대로 쓴다 (이 부분은 WORLD.id !== 1 일 때만 돈다. 난수를 쓰지 않는다)
-  // 명소 기호 5×5 (그림 아이콘이 오기 전까지, docs/world_v2/tools/render.py GLY 와 같은 모양)
+  // 명소 그림: ui/landmark_icons (896×256, 128px 칸 7×2, 아래 LM_ICONS 순서). 그림이 없으면 아래 5×5 코드 기호로 대신한다
+  // (docs/world_v2/tools/render.py GLY 와 같은 모양)
+  const LM_ICONS = ['castle', 'fort', 'temple', 'tower', 'cave', 'nest', 'market', 'harbor', 'spring', 'ruin', 'seal', 'gate'];
+  const LM_CELL = 128, LM_COLS = 7;
+  const LM_PX = [18, 22]; // 그리는 크기 (지도 픽셀): 전체 보기, ×2 확대
   const GLY = {
     castle: ['X.X.X', 'XXXXX', 'XX.XX', 'XX.XX', 'XXXXX'],
     fort: ['X.X.X', 'X.X.X', 'XXXXX', 'X...X', 'XXXXX'],
@@ -112,8 +117,6 @@ const WorldMap = (() => {
   };
   const MARK = {
     star: [['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '.XX.XX.', 'X.....X'], '#f6cc46'],
-    great: [['..XXX..', '.X...X.', 'X.....X', 'X..X..X', 'X.....X', '.X...X.', '..XXX..'], '#ff5cd6'],
-    lesser: [['.XXX.', 'X...X', 'X...X', 'X...X', '.XXX.'], '#ffa0ec'],
     gate: [['X.X.X', '.XXX.', 'XX.XX', '.XXX.', 'X.X.X'], '#ffffff'],
   };
   Object.keys(GLY).forEach((k) => { MARK[k] = [GLY[k], '#f4e8c6']; });
@@ -133,12 +136,13 @@ const WorldMap = (() => {
   let regOf = null;        // 지방 번호 → 지역 키
   let ridge = null;        // 능선(cutEdges) 픽셀: 2 = 경계 위, 1 = 한 칸 두께
   let regionCentre = null, regionLabel = null; // 지역 → 중심 [x, y], 이름 자리 [x, y]
-  let marks = null;        // 지방 → 봉인·명소 기호 (수도 별은 그릴 때 덧붙인다)
+  let marks = null;        // 지방 → 명소 기호 (수도 별은 그릴 때 덧붙인다. 봉인은 그리지 않는다)
+  let bbox = null;         // 지방 → [x0, y0, x1, y1] (확대할 때 고른 지방이 보이게)
   let under = null, underArt = null; // 바탕 RGBA (지도 그림 또는 지형 색), 그림에서 왔는지
   let zoom = null;         // 확대 중이면 보이는 320×180 칸의 왼쪽 위 [x, y]
   let hover = null;
   let fronts = new Set(), frontKey = '';
-  const outlines = new Map(), stamps = new Map();
+  const outlines = new Map(), stamps = new Map(), icons = new Map();
 
   const artMap = () => (typeof Art !== 'undefined' && Art.image ? Art.image('map/erden') : null);
   const hash01 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -152,11 +156,13 @@ const WorldMap = (() => {
     const cut = new Set();
     (WORLD.cutEdges || []).forEach(([a, b]) => { cut.add(idx[a] * 256 + idx[b]); cut.add(idx[b] * 256 + idx[a]); });
     ridge = new Uint8Array(W * H);
-    const sum = {};
+    const sum = {}, box = lab.keys.map(() => [W, H, -1, -1]);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x, L = d[i];
         if (!L) continue;
+        const b = box[L - 1];
+        if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y;
         const r = regOf[L], c = sum[r] || (sum[r] = [0, 0, 0]);
         c[0] += x; c[1] += y; c[2]++;
         if (x < W - 1 && d[i + 1] && cut.has(L * 256 + d[i + 1])) ridge[i] = ridge[i + 1] = 2;
@@ -178,12 +184,11 @@ const WorldMap = (() => {
       const best = R.provinces.map((k) => PROVINCES[k].pos).reduce((a, b) => ((b[0] - cx) ** 2 + (b[1] - cy) ** 2 < (a[0] - cx) ** 2 + (a[1] - cy) ** 2 ? b : a));
       regionLabel[r] = [(cx + best[0]) / 2, r === 'isles' ? 322 : (cy + best[1]) / 2 + 9];
     });
-    const seals = {};
-    (WORLD.seals || []).forEach((sl) => { seals[sl.key] = sl; });
+    bbox = {};
+    lab.keys.forEach((k, i) => { if (box[i][2] >= 0) bbox[k] = box[i]; });
     marks = {};
     PROVINCE_KEYS.forEach((k) => {
       const p = PROVINCES[k], m = [];
-      if (p.seal && seals[p.seal]) m.push(seals[p.seal].grade === 'great' ? 'great' : 'lesser');
       (p.landmarks || []).forEach((lk) => {
         const l = WORLD.landmarks[lk];
         if (!l || l.icon === 'seal' || (l.owner && l.owner.capital && l.icon !== 'gate') || !MARK[l.icon]) return;
@@ -328,6 +333,39 @@ const WorldMap = (() => {
     stamps.set(key, cv);
     return cv;
   }
+  // 명소 그림 한 장 (px×px, 크기마다 한 번): 128px 칸을 반씩 줄여 가며 부드럽게 줄인다 (js/battle_symbols.js emblemCanvas 와 같은 방식)
+  // 그림이 없거나 아직 안 불러졌으면 null → 코드 기호
+  function iconOf(kind, size) {
+    const i = LM_ICONS.indexOf(kind);
+    if (i < 0 || kind === 'seal') return null;
+    const key = kind + '@' + size;
+    if (icons.has(key)) return icons.get(key);
+    const img = typeof Art !== 'undefined' && Art.image ? Art.image('ui/landmark_icons') : null;
+    if (!img) return null;
+    let src = img, sx0 = (i % LM_COLS) * LM_CELL, sy0 = Math.floor(i / LM_COLS) * LM_CELL, cell = LM_CELL;
+    while (cell / 2 >= size) {
+      const half = document.createElement('canvas'); half.width = half.height = cell / 2;
+      const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
+      hc.drawImage(src, sx0, sy0, cell, cell, 0, 0, cell / 2, cell / 2);
+      src = half; sx0 = 0; sy0 = 0; cell /= 2;
+    }
+    const out = document.createElement('canvas'); out.width = out.height = size;
+    const oc = out.getContext('2d'); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(src, sx0, sy0, cell, cell, 0, 0, size, size);
+    icons.set(key, out);
+    return out;
+  }
+  // 수도 별·명소 한 줄의 그림들 → [{ cv, w, h }] (명소는 그림, 그림이 없으면 코드 기호)
+  function markRow(ms, z) {
+    const size = LM_PX[z - 1];
+    return ms.map((m) => {
+      const ic = m !== 'star' ? iconOf(m, size) : null;
+      if (ic) return { cv: ic, w: size, h: size };
+      const st = stampOf(m, z);
+      return { cv: st, w: st.width, h: st.height };
+    });
+  }
+
   // 전쟁 전선: 하루에 한 번 (소유·전쟁이 바뀌어도 다시) 센다. 그림마다 Game.reachable 을 부르지 않는다
   function frontSet() {
     const s = Game.state, out = new Set();
@@ -338,7 +376,9 @@ const WorldMap = (() => {
     return out;
   }
 
-  function drawLabel(ctx, k, X, Y) {
+  // 글자 상자가 지도 밖으로 잘리지 않게 안쪽으로 민다 (가운데 X, 너비 w)
+  const inside = (X, w) => clamp(X, Math.ceil(w / 2) + 3, W - Math.ceil(w / 2) - 3);
+  function labelLines(k) {
     const pr = PROVINCES[k];
     const pass = (WORLD.passes || []).find((pz) => pz.province === k);
     let lines = [[pr.short, '#141010', k === selected ? '#f2c94c' : Game.provinceOpen(k) ? '#f2ead4' : '#ddd1df']];
@@ -347,9 +387,16 @@ const WorldMap = (() => {
       if (pass.name.startsWith(pr.short) || pr.short.startsWith(pass.name)) lines = [[pl[0], pl[1], lines[0][2]]];
       else lines.push(pl);
     }
+    return lines;
+  }
+  function drawLabel(ctx, k, X, Y) {
+    const lines = labelLines(k);
     ctx.font = FONT2;
-    lines.forEach(([t, bg, fg]) => {
-      const w = Math.ceil(ctx.measureText(t).width);
+    const ws = lines.map(([t]) => Math.ceil(ctx.measureText(t).width));
+    X = inside(X, Math.max(...ws));       // 가장자리 이름(▲서리 고개 등)은 글자 너비만큼 안쪽으로
+    Y = clamp(Y, 1, H - 13 * lines.length - 1); // 위·아래 가장자리에서도 잘리지 않게
+    lines.forEach(([t, bg, fg], j) => {
+      const w = ws[j];
       px(ctx, Math.round(X - w / 2 - 2), Y, w + 4, 13, bg);
       ctx.fillStyle = fg;
       ctx.fillText(t, X, Y + 1);
@@ -371,23 +418,26 @@ const WorldMap = (() => {
     ctx.drawImage(base, ox, oy, W / z, H / z, 0, 0, W, H);
     if (hover && hover !== selected) outline(outlineOf(hover, '#efe6d6'));
     if (blink && PROVINCES[selected]) outline(outlineOf(selected, '#f2c94c'));
-    // 수도 별·봉인·명소 기호, 전선 칼, 지부 깃발, 결전 표시
+    // 수도 별·명소 그림, 전선 칼, 지부 깃발, 결전 표시 (봉인은 그리지 않는다)
+    const off = zoom ? 13 : 10, labelY = {}; // 이름은 그림 줄 가운데에서 off 아래. 가장자리에서 그림 줄을 밀면 이름도 같이 민다
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
-      const X = sx(x), Y = sy(y) - (zoom ? 10 : 0);
-      if (X < -20 || Y < -20 || X > W + 20 || Y > H + 20) return;
-      const ms = Game.isCapital(k) ? ['star', ...marks[k]] : marks[k];
-      const step = 8 * z, x0 = X - Math.floor((ms.length - 1) * step / 2);
-      ms.forEach((m, i) => {
-        const st = stampOf(m, z), w = MARK[m][0][0].length, h = MARK[m][0].length;
-        ctx.drawImage(st, x0 + i * step - Math.floor(w * z / 2) - z, Y - Math.floor(h * z / 2) - z);
-      });
-      const left = x0 - (ms.length ? 4 * z : 0), right = x0 + (ms.length ? (ms.length - 1) * step + 4 * z : 0);
+      const X = sx(x), cy = sy(y);
+      if (X < -30 || X > W + 30 || (zoom ? cy < 0 || cy >= H : cy < -30 || cy > H + 30)) return; // 확대: 중심이 위·아래로 나간 지방은 그리지 않는다
+      const row = markRow(Game.isCapital(k) ? ['star', ...marks[k]] : marks[k], z);
+      const top = row.length ? Math.max(...row.map((r) => r.h)) / 2 : 3 * z;
+      const lo = Math.ceil(top) + 5, hi = Math.min(H - Math.ceil(top) - 1, H - 13 * labelLines(k).length - 1 - off);
+      const Y = clamp(cy - (zoom ? 10 : 4), lo, Math.max(lo, hi)); // 그림 줄·계약 점·이름이 위·아래 가장자리에서 잘리지 않게
+      labelY[k] = Y + off;
+      const gap = z - 1, total = row.reduce((a, r) => a + r.w, 0) + gap * Math.max(0, row.length - 1);
+      const left = X - Math.floor(total / 2), right = left + total;
+      let cx = left;
+      row.forEach((r) => { ctx.drawImage(r.cv, cx, Y - Math.floor(r.h / 2)); cx += r.w + gap; });
       if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
       else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
-      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Y - 6 - 2 * z, 3, 3, '#ef6a6a');
+      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
     });
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
     const home = homeProvince();
@@ -406,7 +456,7 @@ const WorldMap = (() => {
     ctx.textBaseline = 'top';
     ctx.font = FONT2B;
     if (!zoom) Object.entries(regionLabel).forEach(([r, [x, y]]) => {
-      const name = WORLD.regions[r].name, X = sx(x), Y = sy(y);
+      const name = WORLD.regions[r].name, X = inside(sx(x), ctx.measureText(name).width + 2), Y = Math.min(sy(y), H - 14);
       ctx.fillStyle = '#100c0a';
       [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([dx, dy]) => ctx.fillText(name, X + dx, Y + dy));
       ctx.fillStyle = '#ffeebe';
@@ -416,8 +466,8 @@ const WorldMap = (() => {
     if (hover && hover !== selected) shown.push(hover);
     if (PROVINCES[selected]) shown.push(selected);
     shown.forEach((k) => {
-      const [x, y] = PROVINCES[k].pos, X = sx(x), Y = sy(y) + (zoom ? 3 : 6);
-      if (X > -40 && X < W + 40 && Y > -14 && Y < H) drawLabel(ctx, k, X, Y);
+      const [x, y] = PROVINCES[k].pos, X = sx(x), cy = sy(y);
+      if (X >= 0 && X <= W && cy >= 0 && cy < H) drawLabel(ctx, k, X, k in labelY ? labelY[k] : cy + (zoom ? 3 : 6)); // 중심이 보이는 지방만 (가장자리 이름은 drawLabel 이 안쪽으로 민다)
     });
   }
 
@@ -435,10 +485,20 @@ const WorldMap = (() => {
     });
     return best;
   }
-  // 지역을 ×2 로 (그 지역의 중심이 가운데 오게, 지도 밖으로는 나가지 않게)
+  // 지역을 ×2 로 (그 지역의 중심이 가운데 오게, 지도 밖으로는 나가지 않게).
+  // 고른 지방(섬 포함)과 그 위 그림·아래 이름이 보이는 칸 안에 들게 가운데를 민다: 지방이 다 들어가면 지방 상자 전체를, 아니면 중심 둘레를.
   function zoomTo(k) {
     const c = regionCentre[PROVINCES[k].region] || PROVINCES[k].pos;
-    zoom = [clamp(Math.round(c[0] - W / 4), 0, W / 2), clamp(Math.round(c[1] - H / 4), 0, H / 2)];
+    const vw = W / 2, vh = H / 2, [px0, py0] = PROVINCES[k].pos;
+    const mx = 36, up = 18, down = 20;  // 중심 둘레 여유 (지도 픽셀): 이름 반 폭, 위 그림, 아래 이름 두 줄
+    const b = bbox[k] || [px0, py0, px0, py0];
+    const fit = (lo, hi, plo, phi, size) => (hi - lo <= size ? [lo, hi] : [plo, phi]);
+    const [x0, x1] = fit(Math.min(b[0], px0 - mx), Math.max(b[2], px0 + mx), px0 - mx, px0 + mx, vw);
+    const [y0, y1] = fit(Math.min(b[1], py0 - up), Math.max(b[3], py0 + down), py0 - up, py0 + down, vh);
+    // 보이는 칸 [zx, zx + vw] 가 [x0, x1] 을 품는 범위 안에서, 지역 중심에 가장 가깝게
+    const zx = clamp(Math.round(c[0] - vw / 2), Math.ceil(x1 - vw), Math.floor(x0));
+    const zy = clamp(Math.round(c[1] - vh / 2), Math.ceil(y1 - vh), Math.floor(y0));
+    zoom = [clamp(zx, 0, W - vw), clamp(zy, 0, H - vh)];
   }
 
   function draw(ctx, now) {

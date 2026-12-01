@@ -237,7 +237,7 @@ FACTIONS = {
     'corsairs': {
         'name': '붉은 돛 형제단', 'short': '붉은 돛', 'tier': 'minor', 'color': '#3a3a44', 'accent': '#c0392b',
         'alignment': 'free', 'strength': 35, 'capital': 'redsail', 'homeland': ['isles'], 'unitName': '붉은 돛 선원',
-        'desc': '남쪽 군도의 해적왕 크림슨을 따르는 형제단. 자유 도시의 바다 독점에 맞서 「바다는 주인이 없다」고 외친다. 심연 합창단이 그들 사이에 숨어 있다.',
+        'desc': '남쪽 군도의 해적왕 크림슨을 따르는 형제단. 자유 도시의 바다 독점에 맞서 「바다는 주인이 없다」고 외친다. 물속 종소리를 노래하는 자들이 그들 사이에 섞여 있다는 소문이 돈다.',
         'seal': '없음', 'calamityRole': '잠긴 종이 울리면 군도가 가장 먼저 잠긴다. 악의 길(심연)에서는 형제단 일부가 어둠 편에 선다.',
         'doctrine': {'name': '주인 없는 바다', 'motto': '바다는 주인이 없다', 'aggression': 1.1, 'warAt': -45, 'peaceAt': 40, 'reach': 2, 'defense': 0.9,
                      'targets': {'cities': 2.2, 'crown': 0.6}, 'drift': {'cities': -2, 'marsh': 1}, 'bias': ['raid', 'sabotage'], 'pay': 1.1},
