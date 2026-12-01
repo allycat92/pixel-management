@@ -135,7 +135,8 @@ const WorldMap = (() => {
   let lab = null;          // { w, h, keys, data }: 픽셀별 지방 번호 (0 = 바다, i+1 = keys[i])
   let regOf = null;        // 지방 번호 → 지역 키
   let ridge = null;        // 능선(cutEdges) 픽셀: 2 = 경계 위, 1 = 한 칸 두께
-  let regionCentre = null, regionLabel = null; // 지역 → 중심 [x, y], 이름 자리 [x, y]
+  let regionCentre = null, regionLabel = null; // 지역 → 중심 [x, y], 이름 기본 자리 [x, y]
+  let regionLabelAt = null, regionLabelKey = ''; // 지역 → 실제 이름 자리 [X, Y] (명소 그림·수도 별·다른 이름을 피한 자리), 그 자리를 정한 배치
   let marks = null;        // 지방 → 명소 기호 (수도 별은 그릴 때 덧붙인다. 봉인은 그리지 않는다)
   let bbox = null;         // 지방 → [x0, y0, x1, y1] (확대할 때 고른 지방이 보이게)
   let under = null, underArt = null; // 바탕 RGBA (지도 그림 또는 지형 색), 그림에서 왔는지
@@ -198,6 +199,7 @@ const WorldMap = (() => {
     });
     under = null; underArt = null; zoom = null; hover = null; frontKey = '';
     outlines.clear();
+    regionLabelAt = null; regionLabelKey = '';
   }
 
   // 바탕: 지도 그림이 있으면 그 픽셀, 없으면(또는 못 읽으면) 지형 색으로 그린 바탕
@@ -404,6 +406,65 @@ const WorldMap = (() => {
     });
   }
 
+  // 지역 이름 자리 (전체 보기): 기본 자리의 글자(테두리 포함)가 명소 그림·수도 별(boxes: [x, y, w, h])이나 먼저 놓인 지역 이름과
+  // 겹치면, 근처 후보 자리 중 가까운 순으로 처음 비는 곳으로 옮긴다. 후보는 글자 상자가 그 지역 땅 위(60% 이상)인 곳을 먼저,
+  // 없으면 지역을 감싸는 상자 안(섬 지역처럼 땅이 잘게 나뉜 곳)인 곳을. 다 막히면 기본 자리.
+  // 그림 줄·글꼴 폭이 바뀔 때만 다시 센다 (draw2 의 regionLabelKey). ctx.font 는 FONT2B 로 불린다
+  function placeRegionLabels(ctx, boxes) {
+    const d = lab.data, out = {}, placed = [];
+    const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    const free = (bx, extra) => !boxes.some((b) => hit(bx, b)) && !extra.some((b) => hit(bx, b));
+    const regs = Object.keys(regionLabel).map((r) => {
+      const name = WORLD.regions[r].name, m = ctx.measureText(name);
+      const w = m.width, aL = m.actualBoundingBoxLeft, aR = m.actualBoundingBoxRight, aU = m.actualBoundingBoxAscent, aD = m.actualBoundingBoxDescent;
+      const ok = [aL, aR, aU, aD].every((v) => Number.isFinite(v));
+      // 글자 잉크 + 테두리 1px + 여유 1px (가운데 정렬·위 기준선)
+      const box = (X, Y) => (ok
+        ? [Math.floor(X - aL) - 2, Math.floor(Y - aU) - 2, Math.ceil(aL + aR) + 4, Math.ceil(aU + aD) + 4]
+        : [Math.floor(X - w / 2) - 2, Y - 2, Math.ceil(w) + 4, 15]);
+      const [x, y] = regionLabel[r];
+      const X0 = inside(Math.round(x), w + 2), Y0 = Math.min(Math.round(y), H - 14);
+      return { r, w, box, X0, Y0 };
+    });
+    const pos = (g, X, Y) => [inside(X, g.w + 2), clamp(Y, 2, H - 14)];
+    // 1) 기본 자리가 그림·앞선 기본 이름과 안 겹치면 그대로 둔다
+    const moving = [];
+    regs.forEach((g) => {
+      const bx = g.box(g.X0, g.Y0);
+      if (free(bx, placed)) { out[g.r] = [g.X0, g.Y0]; placed.push(bx); } else moving.push(g);
+    });
+    // 2) 겹친 이름만 근처 후보로
+    const offs = [];
+    for (let dy = -30; dy <= 30; dy += 3) for (let dx = -48; dx <= 48; dx += 4) offs.push([dx, dy]);
+    offs.sort((a, b) => (a[0] ** 2 + (a[1] * 1.5) ** 2) - (b[0] ** 2 + (b[1] * 1.5) ** 2));
+    moving.forEach((g) => {
+      const rb = [W, H, -1, -1]; // 지역을 감싸는 상자
+      for (let i = 0; i < W * H; i++) {
+        if (!d[i] || regOf[d[i]] !== g.r) continue;
+        const x = i % W, y = (i - x) / W;
+        if (x < rb[0]) rb[0] = x; if (y < rb[1]) rb[1] = y; if (x > rb[2]) rb[2] = x; if (y > rb[3]) rb[3] = y;
+      }
+      const landFrac = (b) => {
+        let area = 0;
+        for (let y = Math.max(0, b[1]); y < Math.min(H, b[1] + b[3]); y++) {
+          for (let x = Math.max(0, b[0]); x < Math.min(W, b[0] + b[2]); x++) { const L = d[y * W + x]; if (L && regOf[L] === g.r) area++; }
+        }
+        return area / (b[2] * b[3]);
+      };
+      const inBox = (b) => b[0] >= rb[0] && b[1] >= rb[1] && b[0] + b[2] - 1 <= rb[2] && b[1] + b[3] - 1 <= rb[3];
+      let land = null, boxed = null;
+      for (const [dx, dy] of offs) {
+        const [X, Y] = pos(g, g.X0 + dx, g.Y0 + dy), bx = g.box(X, Y);
+        if (!free(bx, placed)) continue;
+        if (landFrac(bx) >= 0.6) { land = [X, Y, bx]; break; }
+        if (!boxed && inBox(bx)) boxed = [X, Y, bx];
+      }
+      const pick = land || boxed;
+      if (pick) { out[g.r] = [pick[0], pick[1]]; placed.push(pick[2]); } else { out[g.r] = [g.X0, g.Y0]; placed.push(g.box(g.X0, g.Y0)); }
+    });
+    return out;
+  }
+
   function draw2(ctx, now) {
     const s = Game.state;
     const art = !!artMap();
@@ -420,6 +481,7 @@ const WorldMap = (() => {
     if (blink && PROVINCES[selected]) outline(outlineOf(selected, '#f2c94c'));
     // 수도 별·명소 그림, 전선 칼, 지부 깃발, 결전 표시 (봉인은 그리지 않는다)
     const off = zoom ? 13 : 10, labelY = {}; // 이름은 그림 줄 가운데에서 off 아래. 가장자리에서 그림 줄을 밀면 이름도 같이 민다
+    const markBoxes = []; // 전체 보기: 그린 수도 별·명소 그림 상자 [x, y, w, h] (지역 이름이 피한다)
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
       const X = sx(x), cy = sy(y);
@@ -434,7 +496,11 @@ const WorldMap = (() => {
       // 확대: 중심은 보이지만 그림 줄이 좌우 가장자리에 걸리면 안쪽으로 민다 (왼쪽 전선 칼·오른쪽 깃발·자물쇠 자리까지, 전체 보기는 그대로)
       const left = zoom ? clamp(X - Math.floor(total / 2), 5, Math.max(5, W - 10 - total)) : X - Math.floor(total / 2), right = left + total;
       let cx = left;
-      row.forEach((r) => { ctx.drawImage(r.cv, cx, Y - Math.floor(r.h / 2)); cx += r.w + gap; });
+      row.forEach((r) => {
+        ctx.drawImage(r.cv, cx, Y - Math.floor(r.h / 2));
+        if (!zoom) markBoxes.push([cx, Y - Math.floor(r.h / 2), r.w, r.h]);
+        cx += r.w + gap;
+      });
       if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
@@ -457,8 +523,12 @@ const WorldMap = (() => {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = FONT2B;
-    if (!zoom) Object.entries(regionLabel).forEach(([r, [x, y]]) => {
-      const name = WORLD.regions[r].name, X = inside(sx(x), ctx.measureText(name).width + 2), Y = Math.min(sy(y), H - 14);
+    if (!zoom) {
+      const lk = markBoxes.join(';') + '|' + Object.values(WORLD.regions).map((R) => ctx.measureText(R.name).width).join(',');
+      if (lk !== regionLabelKey) { regionLabelKey = lk; regionLabelAt = placeRegionLabels(ctx, markBoxes); }
+    }
+    if (!zoom) Object.entries(regionLabelAt).forEach(([r, [X, Y]]) => {
+      const name = WORLD.regions[r].name;
       ctx.fillStyle = '#100c0a';
       [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([dx, dy]) => ctx.fillText(name, X + dx, Y + dy));
       ctx.fillStyle = '#ffeebe';
