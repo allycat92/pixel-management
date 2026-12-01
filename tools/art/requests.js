@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const ctx = { console };
 vm.createContext(ctx);
-['data', 'classes', 'world', 'content'].forEach((f) => {
+['data', 'classes', 'worlds/v1', 'world', 'content'].forEach((f) => {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', `${f}.js`), 'utf8').replace("'use strict';", ''), ctx, { filename: f });
 });
 const D = vm.runInContext('({ CAPTAINS, CAPTAIN_CLASSES, HEROES, HERO_CLASSES, FACTIONS, CLASSES, STARTER_CAPTAINS, ENEMIES })', ctx);

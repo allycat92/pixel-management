@@ -25,16 +25,7 @@ const CONTRACT_EFFECTS = {
   battle:     { win: { issuer: 18, target: -22, score: 30 }, lose: { issuer: -10, target: 3, score: -20 } },
 };
 
-// 본거지에서 지방까지 거리(인접 단계)
-const HOPS = (() => {
-  const d = { royal: 0 };
-  const q = ['royal'];
-  while (q.length) {
-    const p = q.shift();
-    ADJACENCY[p].forEach((n) => { if (d[n] == null) { d[n] = d[p] + 1; q.push(n); } });
-  }
-  return d;
-})();
+// 본거지에서 지방까지 거리(인접 단계): HOPS 는 js/world.js installWorld 가 WORLD.home 에서 채운다
 
 Object.assign(Game, {
   // 재앙이 대두한 뒤에는 의뢰 난이도 상한이 열린다 (★10 → ★14)

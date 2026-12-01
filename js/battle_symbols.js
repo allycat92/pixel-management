@@ -107,6 +107,14 @@ const BattleSym = (() => {
     embCache.set(key, out);
     return out;
   }
+  // 세력 문장 한 장 (새 캔버스, 그림이 없거나 아직 안 불러졌으면 null) — js/ui-tabs.js 세력 카드
+  function crest(f, px) {
+    const src = emblemCanvas('ui/faction_crests', CRESTS.indexOf(f), px);
+    if (!src) return null;
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    c.getContext('2d').drawImage(src, 0, 0);
+    return c;
+  }
   function radiusOf(u) {
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
@@ -740,5 +748,5 @@ const BattleSym = (() => {
     return box;
   }
 
-  return { create, legend, load, save, KEY };
+  return { create, legend, load, save, KEY, crest };
 })();

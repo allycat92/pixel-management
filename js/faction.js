@@ -110,7 +110,7 @@ Object.assign(Game, {
     s.loans = s.loans || {};
     this.aliveFactions().forEach((f) => {
       const v = this.standing(f);
-      FACTION_LOANS[f].forEach((def, i) => {
+      (FACTION_LOANS[f] || []).forEach((def, i) => { // 세계 2 의 작은 세력은 아직 대여 장비가 없다
         const key = this.loanKey(f, i);
         if (!s.loans[key] && v >= def.at) {
           const it = this.makeUniqueItem(def);
