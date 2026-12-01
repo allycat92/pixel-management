@@ -56,6 +56,7 @@ Object.assign(Game, {
   willHire(f) {
     if (!f || FACTIONS[f].neutral) return true;
     if (this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return false; // 재앙·반군(세계 2)은 용병을 고용하지 않는다
+    if (this.totalWarFoe(f)) return false; // 세계 2 전면전: 길드에 선전포고한 세력 (멈춘 동안도)
     return this.standing(f) + this.rankIndex() * 4 > -40;
   },
 
@@ -66,7 +67,7 @@ Object.assign(Game, {
     if (!list.length) return 'royal';
     const w = list.map((p) => {
       const [lo, hi] = TIER_LEVELS[PROVINCES[p].tier];
-      return 1 + (PROVINCES[p].home ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
+      return 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
         + (this.warsOf(this.owner(p)).length ? 1 : 0);
     });
     let x = Math.random() * w.reduce((a, b) => a + b, 0);
@@ -107,9 +108,12 @@ Object.assign(Game, {
     // 금화는 전쟁에서 나온다: 전쟁 의뢰 ×1.5, 평시 분쟁 ×0.7, 외교 ×0.6, 괴물·치안 ×0.3
     const war = t.cat === 'campaign' || (!!target && this.atWar(issuer, target));
     let catMul = war ? 1.5 : t.cat === 'conflict' ? 0.7 : t.cat === 'diplomacy' ? 0.6 : 0.3;
-    if (s.calamityDefeated && !war) catMul *= 1.8; // 재앙 이후 전후 복구 의뢰
+    // 보수 조정값 (WORLD.tuning — 세계 1 은 값이 없어 옛 상수 그대로): postCalamityPay 재앙 토벌 뒤 전쟁 아닌 의뢰, afterCalamityPay 재앙 토벌 뒤 모든 의뢰
+    const T = WORLD.tuning;
+    if (s.calamityDefeated && !war) catMul *= T.postCalamityPay ?? 1.8; // 재앙 이후 전후 복구 의뢰
     let mul = (1 + s.facilities.board * 0.08) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
       * this.standingMul(issuer) * catMul * (FACTIONS[issuer].neutral ? 1 : this.doctrine(issuer).pay);
+    if (T.afterCalamityPay && s.calamityDefeated) mul *= T.afterCalamityPay;
     // 전투 모드: 60~120일 의뢰는 금화·명성을 조금 더 준다 (주인 결정 5, 59일까지와 121일부터는 그대로). 카드에 보이는 값이 곧 받는 값.
     // 마감이 없는 의뢰(이야기·대장 이야기·보스·최종 결전, opts.noDeadline)는 받지 않는다 — 창 안에서 만들어 두고 121일 뒤에 받아 가지 못하게
     const mid = s.resolve === 'battle' && !opts.noDeadline ? this.midBoost(s.day) : 0;
@@ -140,6 +144,9 @@ Object.assign(Game, {
     let enemies = this.warsOf(issuer);
     const cal = this.state.calamity;
     if (cal && enemies.includes(cal) && Math.random() < 0.75) enemies = [cal];
+    // 세계 2 전면전: 반패권 연합 세력은 주로 그 세력을 친다 (세계 1 에는 전면전이 없어 난수를 뽑지 않는다)
+    const tw = this.state.totalWar, foe = tw && !tw.end && !tw.paused ? tw.f : null;
+    if (!cal && foe && enemies.includes(foe) && Math.random() < 0.75) enemies = [foe];
     // 주적은 관계가 조금만 나빠도 평시 공작 대상이 된다
     const rivals = FACTION_KEYS.filter((f) => f !== issuer && !enemies.includes(f) && this.provincesOf(f).length
       && this.relation(issuer, f) <= (doc.targets[f] ? 10 : -15));
@@ -187,6 +194,7 @@ Object.assign(Game, {
     }
     const c = this.makeContract({ province: p, issuer, target, type });
     if (FACTIONS[target].rebel) c.title = `반란 진압: ${c.title}`; // 세계 2: 패권 쪽 「반란 진압」 의뢰
+    if (this.totalWarFoe(target)) c.title = `${WORLD.totalWar.prefix}${c.title}`; // 세계 2 전면전: 「반패권 연합」 의뢰
     return c;
   },
 
@@ -324,11 +332,14 @@ Object.assign(Game, {
     const defender = attacker === w.a ? w.b : w.a;
     const fronts = this.reachable(attacker, defender);
     if (!fronts.length) return;
-    const p = this.pressTarget(attacker, w, fronts); // 세계 2 는 공세 쪽이 누르고 있는 집중 전선에서 (세계 1 은 무작위 그대로)
+    let p = this.pressTarget(attacker, w, fronts); // 세계 2 는 공세 쪽이 누르고 있는 집중 전선에서 (세계 1 은 무작위 그대로)
+    // 세계 2 전면전: 연합 쪽 결전은 capitalFocus 확률로 그 세력의 수도에서 (닿을 때만) — 「해방」은 길드 공략전으로 수도를 점거하는 것
+    if (w.total && this.totalWarFoe(defender) && fronts.includes(CAPITALS[defender]) && Math.random() < WORLD.rules.conquest.capitalFocus) p = CAPITALS[defender];
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
-    const late = this.lateGame() ? 3 : 0;
+    const T = WORLD.tuning;
+    const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (세계 1: +3)
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
     cp.slots = level >= 7 ? 3 : 2;
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
@@ -337,10 +348,10 @@ Object.assign(Game, {
       if (!this.willHire(issuer)) return;
       const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), days: 4 });
       c.req = Math.round(c.req * 1.05);
-      c.reward = Math.round(c.reward * 1.8);
+      c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (세계 1: 1.8)
       c.rep = c.rep * 2;
       c.expires = s.day + 5;
-      c.title = `${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
+      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
       c.campaign = { ...cp, side };
       s.contracts.unshift(c);
       offered++;
@@ -784,7 +795,11 @@ Object.assign(Game, {
           if (this.capitalHolds(p, c.issuer)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.target].name}의 수도는 함락되지 않았지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 이기면 함락)`);
-          } else this.transferProvince(p, c.issuer, worldRoll);
+          } else {
+            this.transferProvince(p, c.issuer, worldRoll);
+            // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
+            if (this.totalWarFoe(c.target) && p === CAPITALS[c.target]) this.state.totalWar.guildTook = this.state.day;
+          }
         }
       }
       else if (won && cp.side === 'defend') this.changeControl(p, 40, null, report.control);

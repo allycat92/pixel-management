@@ -149,6 +149,21 @@ check(RB.sealBreak === true && RU.calamity.onePerGame === true,
 check(Object.entries(RB.leaders).every(([h, c]) => J.factions[h].hegemon && ADD[c] && ADD[c].rebel === h && ADD[c].soldierFrom === h && V2.addDoctrines[c]
   && V2.seals.some((x) => x.grade === 'great' && x.keepers.includes(h) && x.holds === ADD[c].follows)),
   'rebel cults: crown <- cult_ember, church <- cult_blackoath, each follows its hegemon\'s seal calamity');
+check(RU.cornered.rebelCapital === true, 'rules.cornered.rebelCapital: rebels holding a hegemon capital = cornered (owner decision 12-01)');
+// ── M5 엔딩·전면전 (world_v2.json endings[].screen, totalWar.news) ──
+const C5 = RU.conquest, E5 = V2.endings || {};
+check(C5.at === 45 && C5.hostileAt === -30 && C5.loseShare === 0.6 && C5.allianceRelations === 30 && C5.allyAt > 0 && C5.capitalFocus > 0 && C5.capitalFocus <= 1,
+  'rules.conquest: 45 provinces, hostile at -30, total war lost at 60%, alliance +30');
+check(['salvation', 'darkness', 'conquest', 'liberation', 'hegemony'].every((k) => E5[k] && E5[k].title && E5[k].banner && E5[k].lines.length), 'endings: good-path screens for salvation, darkness, conquest, liberation, hegemony');
+check(['salvation', 'conquest'].every((k) => Object.keys(J.factions).filter((f) => ['major', 'minor'].includes(J.factions[f].tier)).every((f) => E5[k].branches[f] && E5[k].branches[f].name && E5[k].branches[f].line)),
+  'endings: salvation and conquest branch for every living faction');
+check(E5.salvation.standing.ally && E5.salvation.standing.neutral && E5.salvation.standing.hostile && E5.conquest.standing.ally && E5.conquest.standing.neutral, 'endings: standing tiers (salvation ally/neutral/hostile, conquest ally/neutral)');
+check(E5.hegemony.causes.share && E5.hegemony.causes.home && E5.liberation.causes.guild && E5.liberation.causes.other, 'endings: hegemony (60% / home taken) and liberation (guild / other) causes');
+check(['start', 'exile', 'pause', 'resume', 'cease'].every((k) => V2.totalWar.news[k] && V2.totalWar.news[k].title), 'totalWar.news: start, exile, pause, resume, cease');
+// SPOILERS.md 4: 산의 문 쪽 글(gate)과 마물 군단 설명에 맹약이 없다
+const dp = V2.seals.find((x) => x.key === 'dragonpact');
+check(dp.gate && dp.gate.name === '산의 문' && ['crack', 'resonance', 'rise'].every((k) => dp.gate[k] && !/맹약/.test(dp.gate[k])) && !/맹약/.test(V2.patchFactions.beasts.desc),
+  'dragon pact gate lines (산의 문) and the beasts desc never say 맹약 (SPOILERS.md 4)');
 const jd = J.factions.jarls.doctrine;
 check(jd.targets.north && jd.targets.elves && jd.aggression >= 1.2 && (jd.drift.north || 0) < 0 && (jd.drift.elves || 0) < 0, 'jarls are the aggressor (targets north/elves, aggression >= 1.2, relations drift worse)');
 

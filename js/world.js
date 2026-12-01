@@ -229,6 +229,13 @@ const DOCTRINES = {
 const PROV_DIST = {};
 // 길드 본부에서 지방까지 거리 (인접 단계, js/contract.js travelDays)
 const HOPS = {};
+// 길드 본거지: 세계 정의의 home. 세계 2 의 「망명」(전면전, js/faction.js startTotalWar)이 s.home 으로 옮기면 setHome 이 거리(HOPS)를 다시 센다
+let HOME_PROVINCE = null;
+function homeProvince() { return HOME_PROVINCE; }
+function setHome(p) {
+  HOME_PROVINCE = p;
+  replaceObject(HOPS, bfsFrom(p, ADJACENCY));
+}
 
 // ───────── 세계 설치 ─────────
 // WORLD: 지금 설치된 세계 정의 (id, map {w, h}, home, tuning …). 새 게임은 s.world, 불러오기는 s.world || 1 로 installWorld 를 부른다
@@ -323,6 +330,6 @@ function installWorld(n) {
   const dist = {};
   PROVINCE_KEYS.forEach((a) => { dist[a] = bfsFrom(a, ADJACENCY); });
   replaceObject(PROV_DIST, dist);
-  replaceObject(HOPS, bfsFrom(W.home, ADJACENCY));
+  setHome(W.home);
 }
 installWorld(1);

@@ -608,7 +608,7 @@
       const boss = BOSSES[p];
       info.replaceChildren(...[
         el('h3', { class: 'region-name', text: pr.name }),
-        el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${pr.home ? ' · 길드 본부' : ''}` })),
+        el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${p === homeProvince() ? ' · 길드 본부' : ''}` })),
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
         ...regionLines(p),
@@ -682,18 +682,48 @@
 
   // 세계 2 봉인 상태: 수호 세력마다 봉인과 그 상태, 진행 중인 반란·재해 (규칙: 수호 세력이 몰리면 그 봉인이 깨진다)
   // 용의 맹약의 두 수호 세력은 따로 적는다 — 부족 연합 줄은 「산의 문」으로만 (두 자물쇠가 한 봉인이라는 것은 숨은 진실, docs/world_v2/SPOILERS.md 4)
+  // resonanceHeld: 공명으로 그쳤지만 반란의 봉인 예외(rules.rebellion.sealBreak)로 아직 깨질 수 있는 봉인 — 「깨짐」으로 적지 않는다
+  // slain·driven: 재해가 끝나 다시 닫힌 작은 봉인, calmed: 깨어난 재앙이 토벌된 큰 봉인
   const SEAL_STATE = { omen: ['징조', 'warn'], warn: ['흔들림', 'bad'], rise: ['깨짐', 'bad'], resonance: ['깨짐 · 공명', 'bad'], scourge: ['깨짐 · 재해', 'bad'],
+    resonanceHeld: ['공명 · 아직 버팀', 'bad'], slain: ['재해 토벌 · 다시 닫힘', 'good'], driven: ['재해 물러감 · 다시 닫힘', 'good'], calmed: ['깨짐 · 재앙 토벌', 'warn'],
     cracked: ['금 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
   function sealRows() {
-    const s = Game.state, rows = [];
+    const s = Game.state, rows = [], gates = [];
     (WORLD.seals || []).forEach((seal) => seal.keepers.forEach((f) => {
-      const gate = seal.key === 'dragonpact' && f === 'clans';   // 산의 문 줄은 부족 연합 자신의 상태만 (맹약의 상태를 옮겨 적지 않는다)
-      const c = (s.cornered || {})[f] || {}, st = gate ? null : (s.seals || {})[seal.key];
-      const state = st ? st.result : c.done ? 'fallen' : c.q > 0 ? 'warn' : c.omen ? 'omen' : 'intact';
-      const name = gate ? '산의 문' : seal.name;
-      rows.push({ f, name, state, grade: seal.grade });
+      // 산의 문 줄(용의 맹약의 둘째 수호 세력)은 부족 연합 자신의 상태만 적고, 맹약 줄 곁에 두지 않는다 (맨 뒤, 큰·작은 봉인 표시 없이)
+      const gate = !!seal.gate && seal.keepers.indexOf(f) > 0;
+      const c = (s.cornered || {})[f] || {};
+      let st = gate ? null : (s.seals || {})[seal.key];
+      // 맹약 줄: 산의 문 쪽에서 생긴 균열·공명은 옮겨 적지 않는다 (재앙이 깨어난 것은 누구나 아는 일이라 그대로)
+      if (st && seal.gate && st.by !== f && st.result !== 'rise') st = null;
+      let state = st ? st.result : c.done ? 'fallen' : c.q > 0 ? 'warn' : c.omen ? 'omen' : 'intact';
+      if (st && (st.result === 'resonance' || st.result === 'cracked') && Game.rebelSeal(seal, f)) state = st.result === 'resonance' ? 'resonanceHeld' : 'cracked';
+      if (st && st.result === 'scourge' && !(s.scourge && s.scourge.key === seal.holds)) {
+        const lg = (s.scourgeLog || []).filter((x) => x.key === seal.holds && x.end).pop();
+        if (lg) state = lg.end === 'slain' ? 'slain' : 'driven';
+      }
+      if (st && st.result === 'rise' && s.calamity !== seal.holds && (s.calamityLog || []).some((x) => x.key === seal.holds && x.end)) state = 'calmed';
+      (gate ? gates : rows).push({ f, name: gate ? seal.gate.name : seal.name, state, grade: gate ? 'gate' : seal.grade });
     }));
-    return rows;
+    return rows.concat(gates);
+  }
+  // 세계 2 전면전 (js/faction.js startTotalWar): 상대, 날수, 그 세력의 영지 / 패배 문턱, 이길 길(수도)
+  function totalWarChip() {
+    const s = Game.state, tw = s.totalWar;
+    if (!tw || tw.end) return null;
+    const F = FACTIONS[tw.f];
+    return el('span', { class: 'chip bad', title: `이기면 「해방」: ${PROVINCES[CAPITALS[tw.f]].name}${josa(PROVINCES[CAPITALS[tw.f]].name, '을', '를')} 길드 공략전으로 점령. 지면 「패권의 시대」: ${F.short}${josa(F.short, '이', '가')} 영지 ${Game.totalWarLose()}곳 또는 길드 본거지 점령` },
+      factionFlag(tw.f, 1), ` 전면전: ${F.short} ${tw.paused ? '(재앙과 싸우는 동안 멈춤)' : `(${s.day - tw.day + 1}일째 · 영지 ${Game.provincesOf(tw.f).length}/${Game.totalWarLose()})`}`);
+  }
+  // 제패 문턱에 다가간 세력 (재앙이 없을 때, 문턱의 2/3 이상): 그 세력과 길드가 적대면 엔딩 대신 전면전
+  function conquestChip() {
+    const s = Game.state, C = WORLD.rules && WORLD.rules.conquest;
+    if (!C || s.calamity || (s.totalWar && !s.totalWar.end)) return null;
+    let top = null, n = 0;
+    Game.aliveFactions().forEach((f) => { const k = Game.provincesOf(f).length; if (k > n) { n = k; top = f; } });
+    if (!top || n < C.at * 2 / 3) return null;
+    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `한 세력이 영지 ${C.at}곳을 쥐면 제패 엔딩. 그 세력과 길드가 적대(평판 ${C.hostileAt} 이하)면 전면전` },
+      factionFlag(top, 1), ` 제패까지: ${FACTIONS[top].short} ${n}/${C.at}`);
   }
   function sealPanelV2() {
     const s = Game.state;
@@ -702,14 +732,15 @@
     const omen = rows.some((r) => r.state === 'omen' || r.state === 'warn');
     return el('div', { class: `seal-panel ${omen ? 'omen' : ''}` },
       el('div', { class: 'seal-head' }, el('b', { text: '봉인 상태' }),
-        s.resonance ? el('span', { class: 'chip bad', text: `봉인 공명 ×${s.resonance} (재앙 국력 +${Math.round(s.resonance * WORLD.rules.calamity.resonanceMul * 100)}%)` }) : null,
+        s.resonance && s.calamity ? el('span', { class: 'chip bad', text: `봉인 공명 ×${s.resonance} (재앙 국력 +${Math.round(s.resonance * WORLD.rules.calamity.resonanceMul * 100)}%)` }) : null,
         s.scourge ? el('span', { class: 'chip bad' }, factionFlag(s.scourge.key, 1), ` 재해: ${FACTIONS[s.scourge.key].name} (${s.day - s.scourge.day + 1}일째)`) : null,
+        totalWarChip(), conquestChip(),
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
-      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면(멸망, 시작 영지의 1/4 이하로 5일, 또는 수도를 잃고 절반 이하) 그 봉인이 깨집니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면(멸망, 시작 영지의 1/4 이하로 5일, 수도를 잃고 절반 이하, 또는 반군에게 수도를 빼앗김) 그 봉인이 깨집니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
       el('div', { class: 'chips' }, rows.map((r) => {
         const [label, cls] = SEAL_STATE[r.state] || SEAL_STATE.intact;
-        return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : '작은 봉인' }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
+        return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : r.grade === 'lesser' ? '작은 봉인' : `${FACTIONS[r.f].name}${josa(FACTIONS[r.f].name, '이', '가')} 지키는 ${r.name}` }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
       })));
   }
 
