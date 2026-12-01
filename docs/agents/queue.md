@@ -18,7 +18,7 @@
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `Q38-symbol-view-qa` | REVIEW | 수정 2개 확인, 이름표 위치 1회 점프 남음. 결과 기호/그림 3/3, 보고 `gpt-qa.md` Q38 FIX 확인 |
-| GPT | `G59-landmark-icons` | READY | 새 지도 랜드마크 아이콘 12종(성·요새·신전·탑·동굴·둥지·시장·항구·샘·폐허·봉인·하늘의 문), G54~G58 그림체, 지도 위 16~24px 에서 구별되게 (`tasks/G59-landmark-icons.md`) |
+| GPT | `G59-landmark-icons` | REVIEW | art-inbox `83d1265`: 랜드마크 12종, 128/24/16px 및 에르덴 배경 비교. 게임 미등록 |
 | GPT | `Q39-world-v2-playtest` | READY | 새 대륙(에르덴) 실제 화면 QA — `?world=2` 새 게임: 지도·세력 탭·봉인과 재앙·반란 소식·저장/다시 열기·숨은 진실 누설. 코드 수정 없음 (`tasks/Q39-world-v2-playtest.md`) |
 | GPT | `G54-symbol-icons` | **DONE — 주인 승인** (11-30, art-inbox `ca40e61`): 「아이콘은 차라리 저게 낫다」 → 128px 상징물 시안을 그대로 아이콘으로 등록(`ui/class_emblems`), 기호 보기에 연결(세력 색 테두리·단계 점). 픽셀 재작업(2단계) 없음 |
 | GPT | `G56-enemy-emblems` | **DONE — 주인 승인** (12-01 「아이콘은 다 괜찮아 보여」): 적 상징물 52 — `ui/enemy_emblems`(지금 29, 기호 보기 괴물 마름모·우두머리 육각에 연결) + `ui/enemy_emblems_erden`(23, 새 대륙 데이터 이전 때) |
