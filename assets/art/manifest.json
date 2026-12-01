@@ -6055,5 +6055,10 @@
     "file": "assets/art/ui/faction_crests.png",
     "h": 512,
     "w": 896
+  },
+  "ui/landmark_icons": {
+    "file": "assets/art/ui/landmark_icons.png",
+    "h": 256,
+    "w": 896
   }
 }
