@@ -2,7 +2,8 @@
 'use strict';
 
 const WorldMap = (() => {
-  const W = MAP_W, H = MAP_H;
+  let W = MAP_W, H = MAP_H; // 설치된 세계의 지도 크기 (세계 1: 320×180, 세계 2: 640×360 — create 에서 세계가 바뀌면 다시 잰다)
+  let builtWorld = null; // owner·terrainLayer 를 만든 세계 정의
   let owner = null;     // 픽셀별 지방 키
   let terrainLayer = null;
   let baseKey = '', base = null;
@@ -91,7 +92,356 @@ const WorldMap = (() => {
     px(ctx, x, y - 8, 1, 8, '#1b1420'); px(ctx, x + 1, y - 8, 4, 3, col); px(ctx, x + 2, y - 7, 1, 1, '#ffffff');
   }
 
+
+  // ───────── 세계 2: 640×360, 지방 번호 그림 (js/worlds/v2_map.js, worldLabels) ─────────
+  // 지도 그림(map/erden) 위에 세력 색을 반투명하게 덮고, 지방 경계는 어둡게·세력 경계는 진하게 그린다. 그림이 없으면 지형 색 바탕.
+  // 기본 보기는 세력 색·수도 별·봉인·명소 기호·지역 이름뿐. 지방 이름은 확대(지역을 누르면 ×2)·마우스를 올린 곳·선택한 곳에만.
+  // 세계 1 은 위 함수들을 그대로 쓴다 (이 부분은 WORLD.id !== 1 일 때만 돈다. 난수를 쓰지 않는다)
+  // 명소 기호 5×5 (그림 아이콘이 오기 전까지, docs/world_v2/tools/render.py GLY 와 같은 모양)
+  const GLY = {
+    castle: ['X.X.X', 'XXXXX', 'XX.XX', 'XX.XX', 'XXXXX'],
+    fort: ['X.X.X', 'X.X.X', 'XXXXX', 'X...X', 'XXXXX'],
+    temple: ['..X..', '.XXX.', '..X..', 'XXXXX', 'X.X.X'],
+    tower: ['.XXX.', '.X.X.', '.XXX.', '.XXX.', 'XXXXX'],
+    cave: ['.XXX.', 'XXXXX', 'XX.XX', 'X...X', 'X...X'],
+    nest: ['X...X', '.X.X.', 'XXXXX', 'XXXXX', '.XXX.'],
+    market: ['..X..', '.XXX.', 'XXXXX', 'X.X.X', 'X.X.X'],
+    harbor: ['..X..', 'XXXXX', '..X..', 'X.X.X', '.XXX.'],
+    spring: ['..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.'],
+    ruin: ['X.X..', 'X.X.X', 'XXX.X', 'XXXXX', 'XXXXX'],
+  };
+  const MARK = {
+    star: [['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '.XX.XX.', 'X.....X'], '#f6cc46'],
+    great: [['..XXX..', '.X...X.', 'X.....X', 'X..X..X', 'X.....X', '.X...X.', '..XXX..'], '#ff5cd6'],
+    lesser: [['.XXX.', 'X...X', 'X...X', 'X...X', '.XXX.'], '#ffa0ec'],
+    gate: [['X.X.X', '.XXX.', 'XX.XX', '.XXX.', 'X.X.X'], '#ffffff'],
+  };
+  Object.keys(GLY).forEach((k) => { MARK[k] = [GLY[k], '#f4e8c6']; });
+  // 지형 색 바탕의 잔무늬 (render.py 와 같은 규칙: 픽셀 해시 < 0.035 인 곳에 [dy, dx, 색])
+  const TERRAIN_DOTS = {
+    forest: [[0, 0, [18, 40, 18]], [-1, 0, [18, 40, 18]], [-1, -1, [30, 70, 30]], [-1, 1, [30, 70, 30]], [1, 0, [80, 50, 25]]],
+    mountain: [[0, 0, [60, 30, 25]], [-1, 0, [240, 150, 40]], [0, -1, [60, 30, 25]], [0, 1, [60, 30, 25]]],
+    frost: [[0, 0, [120, 140, 160]], [-1, 0, [255, 255, 255]], [0, -1, [150, 170, 190]], [0, 1, [150, 170, 190]]],
+    swamp: [[0, 0, [40, 70, 70]], [0, 1, [40, 70, 70]], [-1, 2, [150, 160, 70]]],
+    desert: [[0, 0, [170, 120, 60]], [0, 1, [170, 120, 60]], [-1, 1, [245, 215, 150]]],
+    holy: [[0, 0, [245, 240, 220]], [-1, 0, [245, 240, 220]], [-2, 0, [245, 240, 220]], [-1, -1, [245, 240, 220]], [-1, 1, [245, 240, 220]]],
+    plains: [[0, 0, [200, 235, 150]], [0, 1, [200, 235, 150]]],
+    coast: [[0, 0, [200, 230, 160]]],
+  };
+  const FONT2 = '11px Galmuri11, monospace', FONT2B = 'bold 11px Galmuri11, monospace';
+  let lab = null;          // { w, h, keys, data }: 픽셀별 지방 번호 (0 = 바다, i+1 = keys[i])
+  let regOf = null;        // 지방 번호 → 지역 키
+  let ridge = null;        // 능선(cutEdges) 픽셀: 2 = 경계 위, 1 = 한 칸 두께
+  let regionCentre = null, regionLabel = null; // 지역 → 중심 [x, y], 이름 자리 [x, y]
+  let marks = null;        // 지방 → 봉인·명소 기호 (수도 별은 그릴 때 덧붙인다)
+  let under = null, underArt = null; // 바탕 RGBA (지도 그림 또는 지형 색), 그림에서 왔는지
+  let zoom = null;         // 확대 중이면 보이는 320×180 칸의 왼쪽 위 [x, y]
+  let hover = null;
+  let fronts = new Set(), frontKey = '';
+  const outlines = new Map(), stamps = new Map();
+
+  const artMap = () => (typeof Art !== 'undefined' && Art.image ? Art.image('map/erden') : null);
+  const hash01 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+  function prepare2() {
+    lab = worldLabels();
+    const d = lab.data;
+    regOf = [null, ...lab.keys.map((k) => PROVINCES[k].region)];
+    const idx = {};
+    lab.keys.forEach((k, i) => { idx[k] = i + 1; });
+    const cut = new Set();
+    (WORLD.cutEdges || []).forEach(([a, b]) => { cut.add(idx[a] * 256 + idx[b]); cut.add(idx[b] * 256 + idx[a]); });
+    ridge = new Uint8Array(W * H);
+    const sum = {};
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, L = d[i];
+        if (!L) continue;
+        const r = regOf[L], c = sum[r] || (sum[r] = [0, 0, 0]);
+        c[0] += x; c[1] += y; c[2]++;
+        if (x < W - 1 && d[i + 1] && cut.has(L * 256 + d[i + 1])) ridge[i] = ridge[i + 1] = 2;
+        if (y < H - 1 && d[i + W] && cut.has(L * 256 + d[i + W])) ridge[i] = ridge[i + W] = 2;
+      }
+    }
+    for (let i = W * H - 1; i >= 0; i--) {
+      if (ridge[i] !== 2) continue;
+      if (i + 1 < W * H && !ridge[i + 1]) ridge[i + 1] = 1;
+      if (i + W < W * H && !ridge[i + W]) ridge[i + W] = 1;
+    }
+    // 지역 이름 자리: 지역 픽셀의 무게중심과 그에 가장 가까운 지방 중심의 가운데 (render.py 와 같은 규칙)
+    regionCentre = {}; regionLabel = {};
+    Object.entries(WORLD.regions || {}).forEach(([r, R]) => {
+      const c = sum[r];
+      if (!c) return;
+      const cx = c[0] / c[2], cy = c[1] / c[2];
+      regionCentre[r] = [cx, cy];
+      const best = R.provinces.map((k) => PROVINCES[k].pos).reduce((a, b) => ((b[0] - cx) ** 2 + (b[1] - cy) ** 2 < (a[0] - cx) ** 2 + (a[1] - cy) ** 2 ? b : a));
+      regionLabel[r] = [(cx + best[0]) / 2, r === 'isles' ? 322 : (cy + best[1]) / 2 + 9];
+    });
+    const seals = {};
+    (WORLD.seals || []).forEach((sl) => { seals[sl.key] = sl; });
+    marks = {};
+    PROVINCE_KEYS.forEach((k) => {
+      const p = PROVINCES[k], m = [];
+      if (p.seal && seals[p.seal]) m.push(seals[p.seal].grade === 'great' ? 'great' : 'lesser');
+      (p.landmarks || []).forEach((lk) => {
+        const l = WORLD.landmarks[lk];
+        if (!l || l.icon === 'seal' || (l.owner && l.owner.capital && l.icon !== 'gate') || !MARK[l.icon]) return;
+        m.push(l.icon);
+      });
+      marks[k] = m;
+    });
+    under = null; underArt = null; zoom = null; hover = null; frontKey = '';
+    outlines.clear();
+  }
+
+  // 바탕: 지도 그림이 있으면 그 픽셀, 없으면(또는 못 읽으면) 지형 색으로 그린 바탕
+  function buildUnder() {
+    const im = artMap();
+    if (im) {
+      try {
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        const g = c.getContext('2d');
+        g.drawImage(im, 0, 0, W, H);
+        under = g.getImageData(0, 0, W, H).data; underArt = true;
+        return;
+      } catch (e) { /* file:// 등으로 픽셀을 못 읽으면 지형 바탕 */ }
+    }
+    const d = lab.data, out = new Uint8ClampedArray(W * H * 4);
+    const tcol = [null, ...lab.keys.map((k) => hex(TERRAIN[PROVINCES[k].terrain].color))];
+    const land = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[y * W + x] > 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, o = i * 4, L = d[i];
+        let col;
+        if (!L) {
+          col = ((x * 3 + y * 5) % 37 === 0 || (x + y * 2) % 53 === 0) ? [51, 68, 122] : [36, 48, 94];
+          if (land(x - 1, y) || land(x + 1, y) || land(x, y - 1) || land(x, y + 1) || land(x - 2, y) || land(x + 2, y) || land(x, y - 2) || land(x, y + 2)) {
+            col = col.map((v, j) => v * 0.6 + [70, 120, 128][j] * 0.4);
+          }
+        } else {
+          const v = 0.94 + hash01(x, y) * 0.1;
+          col = tcol[L].map((c) => c * v);
+        }
+        out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255;
+      }
+    }
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const L = d[y * W + x], r = hash01(x, y);
+        if (!L || r >= 0.035) continue;
+        const t = PROVINCES[lab.keys[L - 1]].terrain;
+        if (t === 'holy' && r >= 0.012) continue;
+        (TERRAIN_DOTS[t] || []).forEach(([dy, dx, c]) => {
+          const x2 = Math.min(W - 1, Math.max(0, x + dx)), y2 = Math.min(H - 1, Math.max(0, y + dy)), i2 = y2 * W + x2;
+          if (d[i2] !== L) return;
+          for (let j = 0; j < 3; j++) out[i2 * 4 + j] = out[i2 * 4 + j] * 0.45 + c[j] * 0.55;
+        });
+      }
+    }
+    under = out; underArt = false;
+  }
+
+  // 정치 지도: 바탕 × 세력 색 (소유가 바뀌거나 지도 그림이 막 불러졌을 때만 다시 그림)
+  function buildBase2() {
+    const s = Game.state, d = lab.data;
+    if (!under || underArt !== !!artMap()) buildUnder();
+    base = document.createElement('canvas'); base.width = W; base.height = H;
+    const c = base.getContext('2d');
+    const img = c.createImageData(W, H), out = img.data;
+    const own = [null], fc = [null];
+    lab.keys.forEach((k) => { const o = s.provinces[k].owner; own.push(o); fc.push(hex(FACTIONS[o].color)); });
+    const a = underArt ? 0.45 : 0.7, coastCol = [236, 218, 170];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x, o = i * 4, L = d[i];
+        let col = [under[o], under[o + 1], under[o + 2]];
+        if (L) {
+          const f = fc[L];
+          col = col.map((v, j) => v * (1 - a) + f[j] * a);
+          const l = x > 0 ? d[i - 1] : L, u = y > 0 ? d[i - W] : L;
+          const r = x < W - 1 ? d[i + 1] : L, dn = y < H - 1 ? d[i + W] : L;
+          if (!l || !u || !r || !dn) col = underArt ? col.map((v, j) => v * 0.4 + coastCol[j] * 0.6) : coastCol;
+          else {
+            const m = l !== L ? l : u !== L ? u : 0;
+            if (m) {
+              if (own[m] !== own[L]) col = [22, 16, 26];                     // 세력 경계는 진하게
+              else col = col.map((v) => v * (regOf[m] !== regOf[L] ? 0.5 : 0.74)); // 지역 경계 > 지방 경계
+            }
+          }
+          if (ridge[i]) col = ridge[i] === 2 && (x + y) % 4 === 0 ? [236, 220, 196] : [92, 62, 44]; // 끊긴 국경 = 산줄기
+        }
+        out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+    // 뱃길: 바다 위 점선
+    (WORLD.seaLanes || []).forEach(([pa, pb]) => {
+      const [ax, ay] = PROVINCES[pa].pos, [bx, by] = PROVINCES[pb].pos;
+      const n = Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+      for (let t = 0; t < n; t += 3) {
+        const x = Math.floor(ax + (bx - ax) * t / n), y = Math.floor(ay + (by - ay) * t / n);
+        if (!d[y * W + x]) px(c, x, y, 1, 1, '#bedce6');
+      }
+    });
+  }
+
+  // 지방 하나의 테두리 (지도 해상도, 지방을 감싸는 상자 크기로, 색마다 한 번 만들어 둔다) → { cv, x, y }
+  function outlineOf(k, col) {
+    const key = k + col;
+    if (outlines.has(key)) return outlines.get(key);
+    const L = lab.keys.indexOf(k) + 1, d = lab.data, edge = [];
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (d[i] !== L) continue;
+        if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || d[i - 1] !== L || d[i + 1] !== L || d[i - W] !== L || d[i + W] !== L) {
+          edge.push(x, y);
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+      }
+    }
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, x1 - x0 + 1); cv.height = Math.max(1, y1 - y0 + 1);
+    const c = cv.getContext('2d');
+    c.fillStyle = col;
+    for (let j = 0; j < edge.length; j += 2) c.fillRect(edge[j] - x0, edge[j + 1] - y0, 1, 1);
+    const o = { cv, x: x0, y: y0 };
+    outlines.set(key, o);
+    return o;
+  }
+  // 기호 한 장 (윤곽 포함, 배율마다 한 번)
+  function stampOf(kind, z) {
+    const key = kind + z;
+    if (stamps.has(key)) return stamps.get(key);
+    const [pat, col] = MARK[kind];
+    const h = pat.length, w = pat[0].length;
+    const cv = document.createElement('canvas'); cv.width = (w + 2) * z; cv.height = (h + 2) * z;
+    const c = cv.getContext('2d');
+    [['#120e0c', 0], [col, 1]].forEach(([fill, inner]) => {
+      pat.forEach((row, j) => [...row].forEach((ch, i) => {
+        if (ch !== 'X') return;
+        if (inner) px(c, (i + 1) * z, (j + 1) * z, z, z, fill);
+        else px(c, i * z, j * z, 3 * z, 3 * z, fill);
+      }));
+    });
+    stamps.set(key, cv);
+    return cv;
+  }
+  // 전쟁 전선: 하루에 한 번 (소유·전쟁이 바뀌어도 다시) 센다. 그림마다 Game.reachable 을 부르지 않는다
+  function frontSet() {
+    const s = Game.state, out = new Set();
+    new Set(PROVINCE_KEYS.map((k) => s.provinces[k].owner)).forEach((o) => {
+      if (FACTIONS[o].neutral) return;
+      Game.warsOf(o).forEach((f) => Game.reachable(f, o).forEach((k) => out.add(k)));
+    });
+    return out;
+  }
+
+  function drawLabel(ctx, k, X, Y) {
+    const pr = PROVINCES[k];
+    const pass = (WORLD.passes || []).find((pz) => pz.province === k);
+    let lines = [[pr.short, '#141010', k === selected ? '#f2c94c' : Game.provinceOpen(k) ? '#f2ead4' : '#ddd1df']];
+    if (pass) {
+      const pl = ['▲' + pass.name, '#462e1e', '#fae2b4'];
+      if (pass.name.startsWith(pr.short) || pr.short.startsWith(pass.name)) lines = [[pl[0], pl[1], lines[0][2]]];
+      else lines.push(pl);
+    }
+    ctx.font = FONT2;
+    lines.forEach(([t, bg, fg]) => {
+      const w = Math.ceil(ctx.measureText(t).width);
+      px(ctx, Math.round(X - w / 2 - 2), Y, w + 4, 13, bg);
+      ctx.fillStyle = fg;
+      ctx.fillText(t, X, Y + 1);
+      Y += 13;
+    });
+  }
+
+  function draw2(ctx, now) {
+    const s = Game.state;
+    const art = !!artMap();
+    const key = PROVINCE_KEYS.map((k) => s.provinces[k].owner).join(',') + (art ? '|art' : '');
+    if (key !== baseKey) { buildBase2(); baseKey = key; }
+    const fk = `${s.day}|${key}|${s.wars.map((w) => `${w.a}-${w.b}`).join(',')}`;
+    if (fk !== frontKey) { frontKey = fk; fronts = frontSet(); }
+    const z = zoom ? 2 : 1, ox = zoom ? zoom[0] : 0, oy = zoom ? zoom[1] : 0;
+    const sx = (x) => Math.round((x - ox) * z), sy = (y) => Math.round((y - oy) * z);
+    const outline = (o) => ctx.drawImage(o.cv, sx(o.x), sy(o.y), o.cv.width * z, o.cv.height * z);
+    const blink = Math.floor(now / 400) % 2 === 0;
+    ctx.drawImage(base, ox, oy, W / z, H / z, 0, 0, W, H);
+    if (hover && hover !== selected) outline(outlineOf(hover, '#efe6d6'));
+    if (blink && PROVINCES[selected]) outline(outlineOf(selected, '#f2c94c'));
+    // 수도 별·봉인·명소 기호, 전선 칼, 지부 깃발, 결전 표시
+    PROVINCE_KEYS.forEach((k) => {
+      const [x, y] = PROVINCES[k].pos;
+      const X = sx(x), Y = sy(y) - (zoom ? 10 : 0);
+      if (X < -20 || Y < -20 || X > W + 20 || Y > H + 20) return;
+      const ms = Game.isCapital(k) ? ['star', ...marks[k]] : marks[k];
+      const step = 8 * z, x0 = X - Math.floor((ms.length - 1) * step / 2);
+      ms.forEach((m, i) => {
+        const st = stampOf(m, z), w = MARK[m][0][0].length, h = MARK[m][0].length;
+        ctx.drawImage(st, x0 + i * step - Math.floor(w * z / 2) - z, Y - Math.floor(h * z / 2) - z);
+      });
+      const left = x0 - (ms.length ? 4 * z : 0), right = x0 + (ms.length ? (ms.length - 1) * step + 4 * z : 0);
+      if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
+      if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
+      if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
+      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Y - 6 - 2 * z, 3, 3, '#ef6a6a');
+    });
+    // 출격 중인 용병단 (본부 → 목적지 → 본부)
+    const home = WORLD.home;
+    s.missions.forEach((mi, i) => {
+      const [hx, hy] = PROVINCES[home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
+      const total = Math.max(1, mi.returnDay - mi.startDay);
+      let p = clamp((s.day - mi.startDay + 0.5) / total, 0, 1);
+      p = p < 0.5 ? p * 2 : (1 - p) * 2;
+      if (mi.contract.province === home) p = 0.5;
+      const x = sx(hx + (tx - hx) * p) + (i % 3) * 4 - 4, y = sy(hy + (ty - hy) * p) - 4 - (i % 2) * 3;
+      const co = Game.company(mi.units[0].companyId);
+      if (co) ctx.drawImage(Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
+    });
+    // 지역 이름 (전체 보기), 지방 이름 (확대했을 때 모두, 아니면 마우스를 올린 곳·선택한 곳만)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = FONT2B;
+    if (!zoom) Object.entries(regionLabel).forEach(([r, [x, y]]) => {
+      const name = WORLD.regions[r].name, X = sx(x), Y = sy(y);
+      ctx.fillStyle = '#100c0a';
+      [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([dx, dy]) => ctx.fillText(name, X + dx, Y + dy));
+      ctx.fillStyle = '#ffeebe';
+      ctx.fillText(name, X, Y);
+    });
+    const shown = zoom ? PROVINCE_KEYS.filter((k) => k !== selected && k !== hover) : [];
+    if (hover && hover !== selected) shown.push(hover);
+    if (PROVINCES[selected]) shown.push(selected);
+    shown.forEach((k) => {
+      const [x, y] = PROVINCES[k].pos, X = sx(x), Y = sy(y) + (zoom ? 3 : 6);
+      if (X > -40 && X < W + 40 && Y > -14 && Y < H) drawLabel(ctx, k, X, Y);
+    });
+  }
+
+  // 지도 좌표 → 지방. 섬은 중심에서 map.minClickRadius(14px) 안이면 바다를 눌러도 고른다
+  function pickAt(mx, my) {
+    const x = Math.floor(mx), y = Math.floor(my);
+    const p = x >= 0 && y >= 0 && x < W && y < H ? owner[y * W + x] : null;
+    if (p) return p;
+    const r = (WORLD.map && WORLD.map.minClickRadius) || 14;
+    let best = null, bd = r * r;
+    PROVINCE_KEYS.forEach((k) => {
+      if (!PROVINCES[k].island) return;
+      const [ix, iy] = PROVINCES[k].pos, dd = (ix - mx) ** 2 + (iy - my) ** 2;
+      if (dd <= bd) { bd = dd; best = k; }
+    });
+    return best;
+  }
+  // 지역을 ×2 로 (그 지역의 중심이 가운데 오게, 지도 밖으로는 나가지 않게)
+  function zoomTo(k) {
+    const c = regionCentre[PROVINCES[k].region] || PROVINCES[k].pos;
+    zoom = [clamp(Math.round(c[0] - W / 4), 0, W / 2), clamp(Math.round(c[1] - H / 4), 0, H / 2)];
+  }
+
   function draw(ctx, now) {
+    if (WORLD.id !== 1) { draw2(ctx, now); return; }
     const s = Game.state;
     const key = PROVINCE_KEYS.map((k) => s.provinces[k].owner).join(',');
     if (key !== baseKey) { buildBase(); baseKey = key; }
@@ -117,11 +467,11 @@ const WorldMap = (() => {
     }
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
     s.missions.forEach((mi, i) => {
-      const [hx, hy] = PROVINCES.royal.pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
+      const [hx, hy] = PROVINCES[WORLD.home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
       const total = Math.max(1, mi.returnDay - mi.startDay);
       let p = clamp((s.day - mi.startDay + 0.5) / total, 0, 1);
       p = p < 0.5 ? p * 2 : (1 - p) * 2;
-      if (mi.contract.province === 'royal') p = 0.5;
+      if (mi.contract.province === WORLD.home) p = 0.5;
       const x = hx + (tx - hx) * p + (i % 3) * 4 - 4, y = hy + (ty - hy) * p - 4 - (i % 2) * 3;
       const co = Game.company(mi.units[0].companyId);
       if (co) ctx.drawImage(Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
@@ -141,18 +491,41 @@ const WorldMap = (() => {
   }
 
   function create(onSelect) {
-    if (!owner) { buildOwner(); buildTerrain(); }
+    if (builtWorld !== WORLD) {
+      W = MAP_W; H = MAP_H; builtWorld = WORLD; baseKey = '';
+      buildOwner();
+      if (WORLD.id === 1) buildTerrain(); else prepare2();
+      if (!PROVINCES[selected]) selected = WORLD.home;
+    }
     const cvs = document.createElement('canvas');
     cvs.width = W; cvs.height = H;
     cvs.className = 'world-map';
     const ctx = cvs.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    cvs.addEventListener('click', (e) => {
-      const r = cvs.getBoundingClientRect();
-      const x = Math.floor(((e.clientX - r.left) / r.width) * W), y = Math.floor(((e.clientY - r.top) / r.height) * H);
-      const p = owner[y * W + x];
-      if (p) { selected = p; onSelect(p); }
-    });
+    if (WORLD.id === 1) {
+      cvs.addEventListener('click', (e) => {
+        const r = cvs.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - r.left) / r.width) * W), y = Math.floor(((e.clientY - r.top) / r.height) * H);
+        const p = owner[y * W + x];
+        if (p) { selected = p; onSelect(p); }
+      });
+    } else {
+      // 세계 2: 전체 보기에서 누르면 그 지역을 ×2 로 확대하며 고른다. 바다를 누르거나 오른쪽 클릭이면 전체 보기로
+      const at = (e) => {
+        const r = cvs.getBoundingClientRect(), z = zoom ? 2 : 1;
+        return pickAt((zoom ? zoom[0] : 0) + ((e.clientX - r.left) / r.width) * W / z, (zoom ? zoom[1] : 0) + ((e.clientY - r.top) / r.height) * H / z);
+      };
+      cvs.addEventListener('click', (e) => {
+        const p = at(e);
+        if (!p) { if (zoom) { zoom = null; draw(ctx, performance.now()); } return; }
+        if (!zoom) zoomTo(p);
+        selected = p; onSelect(p);
+        draw(ctx, performance.now());
+      });
+      cvs.addEventListener('contextmenu', (e) => { if (zoom) { e.preventDefault(); zoom = null; draw(ctx, performance.now()); } });
+      cvs.addEventListener('mousemove', (e) => { hover = at(e); });
+      cvs.addEventListener('mouseleave', () => { hover = null; });
+    }
     if (raf) cancelAnimationFrame(raf);
     let last = 0;
     const loop = (now) => {
@@ -169,5 +542,9 @@ const WorldMap = (() => {
     create,
     get selected() { return selected; },
     set selected(k) { selected = k; },
+    // 세계 2 확대: focus(k) 는 k 의 지역을 ×2 로, zoomOut 은 전체 보기로 (세계 1 에서는 아무것도 하지 않는다)
+    get zoomed() { return !!zoom; },
+    focus(k) { if (WORLD.id !== 1 && lab && PROVINCES[k]) zoomTo(k); },
+    zoomOut() { zoom = null; },
   };
 })();

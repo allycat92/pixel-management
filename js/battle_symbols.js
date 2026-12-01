@@ -32,6 +32,7 @@ const BattleSym = (() => {
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
   const sx = (x) => PX0 + x * PSX;
   function rgba(hex, a) {
     const n = parseInt(hex.slice(1, 7), 16);
@@ -48,19 +49,50 @@ const BattleSym = (() => {
     'ranger', 'pathfinder', 'beastcaller', 'sniper', 'skyarcher', 'arbalest', 'elementalist', 'archmage', 'stormmage', 'warder', 'sealmaster',
     'chronomancer', 'highpriest', 'saint', 'oracle', 'battlepriest', 'inquisitor', 'templar', 'assassin', 'nightblade', 'poisoner', 'thief',
     'phantom', 'smuggler'];
-  const EMB_ID = 'ui/class_emblems', EMB_CELL = 128, EMB_COLS = 7;
+  // 주인 12-01 「아이콘은 다 괜찮아 보여」: 적(G56)·고유 직업(G57)·세력 문장(G58)도 같은 방식으로
+  // ui/enemy_emblems: 지금 게임의 적 29 (ENEMIES 키 = 이름), ui/enemy_emblems_erden: 새 대륙 적 23 (데이터 이전 때 쓴다)
+  const ENEMY_EMBLEMS = ['고블린', '산적', '사막 도적', '해골 병사', '리자드맨', '고블린 왕', '데스 나이트', '들늑대', '지옥견', '거대 거미', '전갈 거인',
+    '거미 여왕', '모래 폭군', '숲 트롤', '오크', '서리 트롤', '설인', '서리 거인 왕', '늪 슬라임', '망령', '리치의 망령', '늪의 마녀', '와이번', '하피', '가고일',
+    '고룡 이그니스', '미믹', '마족 전사', '마왕 베르녹스'];
+  const ENEMY_EMBLEMS_ERDEN = ['임프', '마계 기사', '서리 망령', '구울', '얼음 리치', '뒤틀린 나무정령', '포자 괴물', '독 덩굴', '거미 여왕의 새끼', '익사자',
+    '바다뱀', '심해 어인', '크라켄 촉수', '세이렌', '모래 벌레', '서리 거인', '별똥 정령', '망자왕 할바르', '썩은 뿌리 모르그라스', '가라앉은 왕 탈라쿤',
+    '천 개의 침 여왕 사하르', '거인왕 고르무드', '이름 없는 별의 그림자'];
+  // ui/unique_emblems: 대장 33 (CAPTAIN_CLASSES 키) + 특별 용병 7 (HERO_CLASSES 키)
+  const UNIQUE_EMBLEMS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter',
+    'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord',
+    'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan',
+    'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander'];
+  // ui/faction_crests: 세력 문장 25 (새 대륙 세력 순서). 지금 게임 세력 키는 같은 이름을 쓴다
+  const CRESTS = ['crown', 'north', 'cities', 'church', 'elves', 'clans', 'jarls', 'marsh', 'corsairs', 'khan', 'locals', 'beasts', 'demons', 'dead',
+    'blight', 'deep', 'scourge_sand', 'scourge_giant', 'scourge_star', 'cult_ember', 'cult_blackoath', 'cult_bonewake', 'cult_witherleaf', 'cult_choir', 'light'];
+  const EMB_CELL = 128, EMB_COLS = 7;
   const emblemOf = (u) => {
-    if (u.mon) return null;
     const lk = u.look || {};
-    for (const k of [lk.master, lk.adv, u.cls, lk.cls]) { const i = k ? EMBLEMS.indexOf(k) : -1; if (i >= 0) return { i, tier: lk.master ? 2 : lk.adv ? 1 : 0 }; }
+    if (u.mon) {
+      let i = ENEMY_EMBLEMS.indexOf(u.mon);
+      if (i >= 0) return { id: 'ui/enemy_emblems', i, tier: 0 };
+      i = ENEMY_EMBLEMS_ERDEN.indexOf(u.mon);
+      return i >= 0 ? { id: 'ui/enemy_emblems_erden', i, tier: 0 } : null;
+    }
+    const hc = lk.hcls || (u.heroKey && typeof HEROES !== 'undefined' && HEROES[u.heroKey] && HEROES[u.heroKey].hcls);
+    for (const k of [u.capKey, lk.cap, hc]) { const i = k ? UNIQUE_EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/unique_emblems', i, tier: 0 }; }
+    for (const k of [lk.master, lk.adv, u.cls, lk.cls]) { const i = k ? EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/class_emblems', i, tier: lk.master ? 2 : lk.adv ? 1 : 0 }; }
     return null;
   };
+  // 부대의 세력 문장: 직영·외부 용병단(자기 깃발)은 없음. 세력 색이 같은 세력을 찾는다 (전투 상태에 세력 키를 따로 두지 않는다)
+  function crestOf(g) {
+    if (g.player || typeof FACTIONS === 'undefined' || !hexOk(g.color)) return -1;
+    const col = g.color.toLowerCase();
+    const k = Object.keys(FACTIONS).find((f) => FACTIONS[f] && typeof FACTIONS[f].color === 'string' && FACTIONS[f].color.toLowerCase() === col);
+    return k ? CRESTS.indexOf(k) : -1;
+  }
   // 크기마다 한 번, 반씩 줄여 가며 미리 그려 둔다 (128 → 화면 크기를 한 번에 줄이면 뭉개진다)
   const embCache = new Map();
-  function emblemCanvas(i, px) {
-    const key = i + '@' + px;
+  function emblemCanvas(id, i, px) {
+    if (i < 0 || !(px > 0)) return null;
+    const key = id + '#' + i + '@' + px;
     if (embCache.has(key)) return embCache.get(key);
-    const img = typeof Art !== 'undefined' && Art.image ? Art.image(EMB_ID) : null;
+    const img = typeof Art !== 'undefined' && Art.image ? Art.image(id) : null;
     if (!img || typeof document === 'undefined') return null;
     let src = img, sx0 = (i % EMB_COLS) * EMB_CELL, sy0 = Math.floor(i / EMB_COLS) * EMB_CELL, size = EMB_CELL;
     while (size / 2 >= px) {
@@ -75,7 +107,14 @@ const BattleSym = (() => {
     embCache.set(key, out);
     return out;
   }
-  const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
+  // 세력 문장 한 장 (새 캔버스, 그림이 없거나 아직 안 불러졌으면 null) — js/ui-tabs.js 세력 카드
+  function crest(f, px) {
+    const src = emblemCanvas('ui/faction_crests', CRESTS.indexOf(f), px);
+    if (!src) return null;
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    c.getContext('2d').drawImage(src, 0, 0);
+    return c;
+  }
   function radiusOf(u) {
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
@@ -494,16 +533,17 @@ const BattleSym = (() => {
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
         c.beginPath(); c.arc(x, y, hr, 0, Math.PI * 2); c.stroke();
         if (k > 0) { c.strokeStyle = hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
-        // 몸. 직업 상징물이 있으면 어두운 원 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(괴물·그림 없음) 부대 색 + 역할 기호
-        const em = shape === 'circle' ? emblemOf(u) : null;
-        const ePx = em ? Math.round(r * 1.9 * scale) : 0, eCv = em ? emblemCanvas(em.i, ePx) : null;
+        // 몸. 상징물(직업·고유 직업·적)이 있으면 어두운 몸 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(그림 없음) 부대 색 + 역할 기호
+        const em = emblemOf(u);
+        const eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
+        const ePx = em ? Math.round(r * eK * scale) : 0, eCv = em ? emblemCanvas(em.id, em.i, ePx) : null;
         bodyPath(c, shape, x, y, r);
         if (eCv) {
           c.fillStyle = '#141a21'; c.fill();
           c.lineWidth = 2.5; c.strokeStyle = hexOk(u.g.color) ? u.g.color : shade.get(u.g);
           if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
           c.stroke(); c.setLineDash([]);
-          if (u.unique) { c.beginPath(); c.arc(x, y, r + 1.6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); }
+          if (u.unique && shape === 'circle') { c.beginPath(); c.arc(x, y, r + 1.6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); }
         } else {
           c.fillStyle = shade.get(u.g); c.fill();
           c.lineWidth = u.unique ? 2.5 : 1.5; c.strokeStyle = u.unique ? GOLD : DARK;
@@ -513,8 +553,8 @@ const BattleSym = (() => {
         if (shape === 'hex') { bodyPath(c, shape, x, y, r + 6.5); c.lineWidth = 1.5; c.strokeStyle = rgba(GOLD, 0.9); c.stroke(); }
         if (u.flash > 0) { bodyPath(c, shape, x, y, r); c.fillStyle = `rgba(255,255,255,${(0.75 * u.flash) / 0.18})`; c.fill(); }
         if (eCv) {
-          const es = r * 1.9;
-          c.save(); c.beginPath(); c.arc(x, y, r - 0.5, 0, Math.PI * 2); c.clip();
+          const es = r * eK;
+          c.save(); bodyPath(c, shape, x, y, r - 0.5); c.clip();
           c.imageSmoothingEnabled = true; c.drawImage(eCv, x - es / 2, y - es / 2, es, es); c.restore();
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
@@ -594,7 +634,9 @@ const BattleSym = (() => {
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
         const size = Math.round(12 * big);
         c.font = `bold ${size}px ${FONT}`;
-        const w = c.measureText(str).width + 10, h = size + 6;
+        const ci = crestOf(g), cs = size + 6, cCv = ci >= 0 ? emblemCanvas('ui/faction_crests', ci, Math.round(cs * scale)) : null;
+        const cw = cCv ? cs + 2 : 0;     // 세력 문장 자리 (이름표 왼쪽)
+        const w = c.measureText(str).width + 10 + cw, h = size + 6;
         const back = g.routed ? 0 : dirs[g.side];
         const want = back > 0 ? A.minX - 9 - w / 2 : back < 0 ? A.maxX + 9 + w / 2 : A.cx;
         let x = clamp(want, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2);
@@ -603,7 +645,13 @@ const BattleSym = (() => {
         if (g.routed || Math.abs(x - want) > 6) { x = clamp(A.cx, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2); y = A.top - h / 2 - 8; }
         y = clamp(y, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
         for (let i = 0; i < 4 && overlaps({ x: x - w / 2, y: y - h / 2, w, h }); i++) y += i % 2 ? -(h + 2) * (i + 1) : (h + 2) * (i + 1);
-        placed.push(pill(c, str, x, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), g.routed ? 0.8 : 0.92));
+        const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), g.routed ? 0.8 : 0.92);
+        if (cCv) {
+          const bx = box.x - cs - 2;
+          c.globalAlpha = g.routed ? 0.6 : 0.92; c.fillStyle = DARK; c.fillRect(Math.round(bx), Math.round(y - h / 2), cs + 2, h);
+          c.globalAlpha = g.routed ? 0.6 : 1; c.imageSmoothingEnabled = true; c.drawImage(cCv, bx + 1, y - cs / 2, cs, cs); c.globalAlpha = 1;
+          placed.push({ x: bx, y: box.y, w: box.w + cs + 2, h: box.h });
+        } else placed.push(box);
       });
       c.restore();   // 판 자르기 끝
 
@@ -700,5 +748,5 @@ const BattleSym = (() => {
     return box;
   }
 
-  return { create, legend, load, save, KEY };
+  return { create, legend, load, save, KEY, crest };
 })();

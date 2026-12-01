@@ -6035,5 +6035,25 @@
     "file": "assets/art/ui/class_emblems.png",
     "h": 640,
     "w": 896
+  },
+  "ui/enemy_emblems": {
+    "file": "assets/art/ui/enemy_emblems.png",
+    "h": 640,
+    "w": 896
+  },
+  "ui/enemy_emblems_erden": {
+    "file": "assets/art/ui/enemy_emblems_erden.png",
+    "h": 512,
+    "w": 896
+  },
+  "ui/unique_emblems": {
+    "file": "assets/art/ui/unique_emblems.png",
+    "h": 768,
+    "w": 896
+  },
+  "ui/faction_crests": {
+    "file": "assets/art/ui/faction_crests.png",
+    "h": 512,
+    "w": 896
   }
 }

@@ -491,6 +491,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 
 .faction-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .faction-card { border-top: 4px solid var(--fc); }
+.faction-crest { width: 32px; height: 32px; flex: none; image-rendering: auto; }
 .standing { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
 .stand-bar { position: relative; height: 10px; background: #1b1420; border: 1px solid var(--shadow); }
 .stand-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
@@ -500,6 +501,10 @@ h3 { font-size: 14px; margin: 8px 0; }
 .s-hostile { color: var(--bad); } .s-cold { color: #f0955a; } .s-neutral { color: var(--ink); }
 .s-friendly { color: #b8e0a0; } .s-trusted { color: var(--good); } .s-ally { color: #7ed3c8; }
 .rel-chips .chip { font-size: 10px; }
+.minor-fold { margin-top: 12px; }
+.minor-fold > .faction-grid { margin-top: 10px; }
+.minor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; padding: 6px 8px; border: 2px solid var(--line); }
+.minor-row .chip { font-size: 11px; }
 .r-war { color: #fff; background: #8f2d3a; } .r-hostile { color: var(--bad); } .r-tense { color: var(--gold); }
 .r-peace { color: var(--muted); } .r-ally { color: var(--good); }
 .war-row .grow { display: flex; flex-direction: column; gap: 3px; }

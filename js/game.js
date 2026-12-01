@@ -4,6 +4,7 @@
 
 const SAVE_KEY = 'pixel-guild-save-v4';
 const SAVE_VERSION = 4;
+const DEV_WORLD_KEY = 'pixel-guild-dev-world'; // 세계 2 개발용 선택 (Game.newWorldChoice)
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -52,6 +53,7 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
+      world: this.newWorldChoice(), // 세계 (js/worlds/v1.js …). 기본 1, 세계 2 는 숨겨 둔 개발용 선택
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
       guildName: '은빛 늑대 길드',
       day: 1, gold: 450, rep: 0, nextId: 1,
@@ -65,6 +67,7 @@ const Game = {
       pendingReports: [], over: null, won: false,
     };
     const s = this.state;
+    installWorld(s.world);
     this.initWorld();
     // 시작 용병단: 대원 2명 (용병대장과 합쳐 3명). 첫 용병대장은 후보 셋 중에서 고른다.
     const units = ['warrior', 'cleric'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
@@ -78,6 +81,15 @@ const Game = {
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
+  },
+
+  // 새 게임의 세계: 기본 1. 세계 2 (89 영지, js/worlds/v2.js)는 아직 숨겨 둔 개발용 선택 — 주소에 ?world=2,
+  // 또는 localStorage 'pixel-guild-dev-world' = '2'. 봇은 Game.devWorld (tools/sim/bot.js SIM_WORLD=2). 난수를 쓰지 않는다
+  newWorldChoice() {
+    let v = this.devWorld != null ? String(this.devWorld) : null;
+    if (v == null) try { v = new URLSearchParams(location.search).get('world'); } catch (e) { /* 무시 */ }
+    if (v == null) try { v = localStorage.getItem(DEV_WORLD_KEY); } catch (e) { /* 무시 */ }
+    return v === '2' && WORLDS[2] ? 2 : 1;
   },
 
   save() {
@@ -94,6 +106,7 @@ const Game = {
       const st = JSON.parse(raw);
       if (st.version !== SAVE_VERSION) return false;
       this.state = st;
+      installWorld(st.world || 1); // world 가 없는 옛 저장은 세계 1
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       let seedAdded = false;
@@ -570,7 +583,7 @@ const Game = {
     return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
   },
   shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0))); },
-  sellPrice(item) { return Math.round(item.price * 0.4); },
+  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1)); }, // 세계 2 붉은 돛 형제단 신뢰: 판매가 +20%
 
   refreshShop() {
     const s = this.state;

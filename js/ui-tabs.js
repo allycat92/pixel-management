@@ -246,8 +246,9 @@
       : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, `⚔ 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
       : story ? el('div', { class: 'story-banner' }, `★ ${story.name}의 이야기 ${c.story.ch + 1}장`)
       : c.capStory ? el('div', { class: 'story-banner captain-banner' }, `♛ 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
-        : c.boss ? el('div', { class: 'story-banner boss-banner' }, `☠ 재앙 · ${BOSSES[c.boss].name}`) : null;
-    return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
+        : c.boss ? el('div', { class: 'story-banner boss-banner' }, `☠ 재앙 · ${BOSSES[c.boss].name}`)
+        : c.scourge ? el('div', { class: 'story-banner boss-banner' }, `☠ 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
+    return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
       banner,
       el('div', { class: 'card-head' },
         el('div', { class: 'quest-icon' }, visual),
@@ -577,8 +578,27 @@
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '대륙 에르덴' }),
-      el('span', { class: 'muted small', text: '색은 지방을 다스리는 세력입니다. ⚔는 전쟁 중인 전선, ★는 수도입니다.' })));
+      el('span', { class: 'muted small', text: '색은 지방을 다스리는 세력입니다. ⚔는 전쟁 중인 전선, ★는 수도입니다.'
+        + (WORLD.id !== 1 ? ' 지역을 누르면 두 배로 크게 봅니다 (바다를 누르거나 오른쪽 클릭: 전체 지도).' : '') })));
     const info = el('div', { class: 'region-info' });
+    // 세계 2: 지역 영향력 (세력마다 그 지역에 가진 지방의 장악도 합 ÷ 지역 지방 수, 저장하지 않고 그때 센다)과 명소·고개
+    const regionLines = (p) => {
+      const pr = PROVINCES[p], R = WORLD.id !== 1 && WORLD.regions ? WORLD.regions[pr.region] : null;
+      if (!R) return [];
+      const sum = {};
+      R.provinces.forEach((q) => { const st = s.provinces[q]; sum[st.owner] = (sum[st.owner] || 0) + st.control; });
+      const inf = Object.entries(sum).map(([f, v]) => [f, v / R.provinces.length]).sort((a, b) => b[1] - a[1]);
+      const pass = (WORLD.passes || []).find((pz) => pz.province === p);
+      return [
+        el('div', { class: 'small muted', text: `${R.name} · 지방 ${R.provinces.length}곳` }),
+        el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '지역 영향력' }),
+          el('div', { class: 'bar thin' }, inf.map(([f, v]) => el('div', { class: 'bar-fill', title: `${FACTIONS[f].name} ${Math.round(v)}`, style: `width:${v}%;background:${FACTIONS[f].color}` }))),
+          el('span', { class: 'small', text: inf.length ? Math.round(inf[0][1]) : 0 })),
+        el('div', { class: 'chips' }, inf.map(([f, v]) => el('span', { class: 'chip', title: `${FACTIONS[f].name}의 지역 영향력` }, factionFlag(f, 1), ` ${FACTIONS[f].short} ${Math.round(v)}`))),
+        (pr.landmarks || []).length ? el('div', { class: 'small', text: `명소: ${pr.landmarks.map((l) => WORLD.landmarks[l].name).join(', ')}` }) : null,
+        pass ? el('div', { class: 'small muted', text: `▲ ${pass.name}: ${pass.desc}` }) : null,
+      ];
+    };
     const fill = (p) => {
       const pr = PROVINCES[p], st = s.provinces[p];
       const owner = st.owner;
@@ -591,6 +611,7 @@
         el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${pr.home ? ' · 길드 본부' : ''}` })),
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
+        ...regionLines(p),
         wars.length ? el('div', { class: 'small bad' }, '⚔ 전선: ', wars.map((f) => FACTIONS[f].name).join(', ')) : null,
         el('div', { class: 'small muted', text: open ? `활동 가능 · 의뢰 난이도 ★${TIER_LEVELS[pr.tier][0]}~${TIER_LEVELS[pr.tier][1]}` : `잠김 — 길드 ${RANKS[pr.tier].name} 등급 필요` }),
         el('div', { class: 'enemy-list' }, TERRAIN[pr.terrain].enemies.map((e) => el('div', { class: 'enemy' },
@@ -609,8 +630,13 @@
           el('button', { class: 'btn small', text: '파견', onclick: () => openDispatch(c) }))) : el('div', { class: 'muted small', text: '의뢰가 없습니다.' })) : null,
       ].filter(Boolean));
     };
-    const select = el('select', { id: 'map-region', class: 'input', onchange: (e) => pickRegion(e.target.value) },
-      PROVINCE_KEYS.map((p) => el('option', { value: p, text: PROVINCES[p].name })));
+    // 세계 2 는 지역마다 <optgroup>, 고르면 그 지역을 확대한다
+    const option = (p) => el('option', { value: p, text: PROVINCES[p].name });
+    const select = WORLD.id !== 1 && WORLD.regions
+      ? el('select', { id: 'map-region', class: 'input', onchange: (e) => { WorldMap.focus(e.target.value); pickRegion(e.target.value); } },
+        Object.values(WORLD.regions).map((R) => el('optgroup', { label: R.name }, R.provinces.map(option))))
+      : el('select', { id: 'map-region', class: 'input', onchange: (e) => pickRegion(e.target.value) },
+        PROVINCE_KEYS.map(option));
     function pickRegion(p) {
       WorldMap.selected = p;
       select.value = p;
@@ -619,7 +645,8 @@
     const cvs = WorldMap.create(pickRegion);
     pickRegion(WorldMap.selected);
     root.append(el('div', { class: 'map-layout' }, el('div', {},
-      el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: '지역' }), select),
+      el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: '지역' }), select,
+        WORLD.id !== 1 ? el('button', { class: 'btn small', text: '전체 지도', onclick: () => WorldMap.zoomOut() }) : null),
       el('div', { class: 'map-wrap' }, cvs)), info));
   };
 
@@ -653,10 +680,49 @@
         likes.length ? el('span', { class: 'chip', text: `주로 ${likes.join('·')} 의뢰` }) : null));
   }
 
+  // 세계 2 봉인 상태: 수호 세력마다 봉인과 그 상태, 진행 중인 반란·재해 (규칙: 수호 세력이 몰리면 그 봉인이 깨진다)
+  // 용의 맹약의 두 수호 세력은 따로 적는다 — 부족 연합 줄은 「산의 문」으로만 (두 자물쇠가 한 봉인이라는 것은 숨은 진실, docs/world_v2/SPOILERS.md 4)
+  const SEAL_STATE = { omen: ['징조', 'warn'], warn: ['흔들림', 'bad'], rise: ['깨짐', 'bad'], resonance: ['깨짐 · 공명', 'bad'], scourge: ['깨짐 · 재해', 'bad'],
+    cracked: ['금 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
+  function sealRows() {
+    const s = Game.state, rows = [];
+    (WORLD.seals || []).forEach((seal) => seal.keepers.forEach((f) => {
+      const gate = seal.key === 'dragonpact' && f === 'clans';   // 산의 문 줄은 부족 연합 자신의 상태만 (맹약의 상태를 옮겨 적지 않는다)
+      const c = (s.cornered || {})[f] || {}, st = gate ? null : (s.seals || {})[seal.key];
+      const state = st ? st.result : c.done ? 'fallen' : c.q > 0 ? 'warn' : c.omen ? 'omen' : 'intact';
+      const name = gate ? '산의 문' : seal.name;
+      rows.push({ f, name, state, grade: seal.grade });
+    }));
+    return rows;
+  }
+  function sealPanelV2() {
+    const s = Game.state;
+    const rebels = Object.values(s.rebellions || {}).filter((rb) => !rb.end);
+    const rows = sealRows();
+    const omen = rows.some((r) => r.state === 'omen' || r.state === 'warn');
+    return el('div', { class: `seal-panel ${omen ? 'omen' : ''}` },
+      el('div', { class: 'seal-head' }, el('b', { text: '봉인 상태' }),
+        s.resonance ? el('span', { class: 'chip bad', text: `봉인 공명 ×${s.resonance} (재앙 국력 +${Math.round(s.resonance * WORLD.rules.calamity.resonanceMul * 100)}%)` }) : null,
+        s.scourge ? el('span', { class: 'chip bad' }, factionFlag(s.scourge.key, 1), ` 재해: ${FACTIONS[s.scourge.key].name} (${s.day - s.scourge.day + 1}일째)`) : null,
+        rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
+          ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
+      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면(멸망, 시작 영지의 1/4 이하로 5일, 또는 수도를 잃고 절반 이하) 그 봉인이 깨집니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      el('div', { class: 'chips' }, rows.map((r) => {
+        const [label, cls] = SEAL_STATE[r.state] || SEAL_STATE.intact;
+        return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : '작은 봉인' }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
+      })));
+  }
+
   // 재앙 세력 / 봉인 상태
   function calamityPanel() {
     const s = Game.state;
     const cal = s.calamity;
+    if (!cal && WORLD.seals) {
+      return s.calamityDefeated
+        ? el('div', {}, el('div', { class: 'seal-panel' }, el('div', { class: 'seal-head' }, el('b', { text: '봉인 회복' })),
+          el('div', { class: 'small', text: `${FACTIONS[s.calamityDefeated].leader}${josa(FACTIONS[s.calamityDefeated].leader, '은', '는')} 쓰러졌습니다. 대륙에 다시 아침이 찾아왔습니다.` })), sealPanelV2())
+        : sealPanelV2();
+    }
     if (!cal) {
       const n = (s.destroyed || []).length;
       const text = s.calamityDefeated
@@ -678,15 +744,17 @@
         el('div', { class: 'small', text: F.desc }),
         el('div', { class: 'chips' },
           el('span', { class: 'chip bad', text: `국력 ${Game.strength(cal)} (매일 증가)` }),
-          el('span', { class: `chip ${provs.length >= CALAMITY_DARKNESS - 2 ? 'bad' : 'warn'}`, text: `점령 ${provs.length}/${CALAMITY_DARKNESS} (도달 시 암흑시대)` }),
+          el('span', { class: `chip ${provs.length >= Game.darknessAt() - 2 ? 'bad' : 'warn'}`, text: `점령 ${provs.length}/${Game.darknessAt()} (도달 시 암흑시대)` }),
           el('span', { class: 'chip', text: `${s.day - s.calamityDay + 1}일째` })),
         fin ? el('div', { class: 'row-inline' },
           Game.battleMode() ? bestWord(fin)
             : el('span', { class: 'small', text: `최종 결전 요구 전투력 ${fin.req} — 재앙의 영토를 빼앗을수록 낮아집니다.` }),
           el('button', { class: 'btn small primary', text: '최종 결전', onclick: () => openDispatch(fin) })) : null,
-        fin ? deathWarning(fin) : null));
+        fin ? deathWarning(fin) : null,
+        WORLD.seals ? sealPanelV2() : null));
   }
 
+  let minorFoldOpen = false;   // 세계 2 세력 탭: 작은 세력 줄을 펼쳐 두었는지 (다시 그려도 유지)
   T.factions = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
@@ -706,20 +774,23 @@
           factionFlag(w.b, 2));
       })));
     }
-    root.append(el('h3', { class: 'group-title', text: '세력 목록' }));
-    root.append(el('div', { class: 'faction-grid' }, FACTION_KEYS.map((f) => {
+    const factionCard = (f) => {
       const F = FACTIONS[f];
       const v = Game.standing(f);
       const ss = Game.standingState(v);
       const provs = Game.provincesOf(f);
+      const loans = FACTION_LOANS[f] || [];
       if (Game.isDestroyed(f)) {
         return el('div', { class: 'card faction-card destroyed', style: `--fc:${F.color}` },
           el('div', { class: 'card-head' }, factionFlag(f, 4),
             el('div', { class: 'card-title' }, el('div', { class: 'name', text: F.name }), el('div', { class: 'small bad', text: '☠ 멸망' }))),
           el('p', { class: 'small muted desc', text: `「${DOCTRINES[f].motto}」 — 그 외침은 이제 역사 속으로 사라졌습니다.` }));
       }
+      // 세계 2: 세력 문장 그림(ui/faction_crests)이 있으면 깃발 옆에
+      const crest = WORLD.id !== 1 && typeof BattleSym !== 'undefined' && BattleSym.crest ? BattleSym.crest(f, 32) : null;
+      if (crest) crest.className = 'faction-crest';
       return el('div', { class: `card faction-card ${F.hegemon ? 'hegemon' : ''}`, style: `--fc:${F.color}` },
-        el('div', { class: 'card-head' }, factionFlag(f, 4),
+        el('div', { class: 'card-head' }, factionFlag(f, 4), crest,
           el('div', { class: 'card-title' },
             el('div', { class: 'name' }, F.name, F.hegemon ? el('span', { class: 'chip hegemon-chip', text: '패권국' }) : null),
             el('div', { class: 'small muted', text: `국력 ${Game.strength(f)} · 영토 ${provs.length}곳` }))),
@@ -733,15 +804,29 @@
         standingWeightLine(f),
         el('div', { class: 'perks' },
           perkLine(v >= 45, `45 신뢰: ${F.perk.desc}`),
-          perkLine(v >= FACTION_LOANS[f][0].at, `${FACTION_LOANS[f][0].at} 대여: ${FACTION_LOANS[f][0].name}`),
+          loans[0] ? perkLine(v >= loans[0].at, `${loans[0].at} 대여: ${loans[0].name}`) : null,
           perkLine(v >= ELITE_AT, `${ELITE_AT} 매주 정예 용병 (${TRAITS[FACTION_TRAITS[f]].name})`),
-          perkLine(v >= FACTION_LOANS[f][1].at, `${FACTION_LOANS[f][1].at} 대여: ${FACTION_LOANS[f][1].name}`),
-          FACTION_LOANS[f][2] ? perkLine(v >= FACTION_LOANS[f][2].at, `${FACTION_LOANS[f][2].at} 전설 대여: ${FACTION_LOANS[f][2].name}`) : null),
+          loans[1] ? perkLine(v >= loans[1].at, `${loans[1].at} 대여: ${loans[1].name}`) : null,
+          loans[2] ? perkLine(v >= loans[2].at, `${loans[2].at} 전설 대여: ${loans[2].name}`) : null),
         el('div', { class: 'chips rel-chips' }, FACTION_KEYS.filter((g) => g !== f && !Game.isDestroyed(g)).map((g) => {
           const rs = Game.relationState(f, g);
           return el('span', { class: `chip ${rs.cls}`, title: `관계 ${Game.relation(f, g)}` }, factionFlag(g, 1), ` ${FACTIONS[g].short} ${rs.label}`);
         })));
-    })));
+    };
+    root.append(el('h3', { class: 'group-title', text: '세력 목록' }));
+    // 세계 2: 큰 세력 6 은 카드로, 작은 세력 4 는 한 줄로 접어 둔다 (펼치면 같은 카드)
+    const minors = WORLD.minors || [];
+    root.append(el('div', { class: 'faction-grid' }, FACTION_KEYS.filter((f) => !minors.includes(f)).map(factionCard)));
+    if (minors.length) {
+      root.append(el('details', { class: 'minor-fold', open: minorFoldOpen || null, ontoggle: (e) => { minorFoldOpen = e.target.open; } },
+        el('summary', { class: 'minor-row' }, el('b', { class: 'small', text: '작은 세력' }), minors.map((f) => {
+          const ss = Game.standingState(Game.standing(f));
+          return el('span', { class: `chip ${Game.isDestroyed(f) ? 'bad' : ''}`, title: FACTIONS[f].name }, factionFlag(f, 1),
+            Game.isDestroyed(f) ? ` ${FACTIONS[f].short} ☠` : ` ${FACTIONS[f].short} · 영토 ${Game.provincesOf(f).length} · `,
+            Game.isDestroyed(f) ? null : el('span', { class: ss.cls, text: `${ss.label} ${Game.standing(f)}` }));
+        })),
+        el('div', { class: 'faction-grid' }, minors.map(factionCard))));
+    }
     const news = s.log.filter((l) => l.kind === 'world').slice(0, 12);
     if (news.length) {
       root.append(el('h3', { class: 'group-title', text: '대륙 소식' }));

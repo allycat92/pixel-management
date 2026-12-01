@@ -25,16 +25,7 @@ const CONTRACT_EFFECTS = {
   battle:     { win: { issuer: 18, target: -22, score: 30 }, lose: { issuer: -10, target: 3, score: -20 } },
 };
 
-// 본거지에서 지방까지 거리(인접 단계)
-const HOPS = (() => {
-  const d = { royal: 0 };
-  const q = ['royal'];
-  while (q.length) {
-    const p = q.shift();
-    ADJACENCY[p].forEach((n) => { if (d[n] == null) { d[n] = d[p] + 1; q.push(n); } });
-  }
-  return d;
-})();
+// 본거지에서 지방까지 거리(인접 단계): HOPS 는 js/world.js installWorld 가 WORLD.home 에서 채운다
 
 Object.assign(Game, {
   // 재앙이 대두한 뒤에는 의뢰 난이도 상한이 열린다 (★10 → ★14)
@@ -64,7 +55,7 @@ Object.assign(Game, {
   // 길드 명성이 높으면 다소 껄끄러운 세력도 일을 맡긴다
   willHire(f) {
     if (!f || FACTIONS[f].neutral) return true;
-    if (this.isCalamity(f) || this.isDestroyed(f)) return false; // 재앙은 용병을 고용하지 않는다
+    if (this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return false; // 재앙·반군(세계 2)은 용병을 고용하지 않는다
     return this.standing(f) + this.rankIndex() * 4 > -40;
   },
 
@@ -168,6 +159,7 @@ Object.assign(Game, {
     if (enemies.length && Math.random() < 0.8) {
       target = pickTarget(enemies);
       type = this.isCalamity(target) ? pick(['raid', 'raid', 'siege', 'rescue', 'warDefense', 'warDefense'])
+        : FACTIONS[target].rebel ? pick(['siege', 'siege', 'raid', 'rescue', 'warDefense', 'warDefense']) // 세계 2 반란 진압 (사절은 보내지 않는다)
         : weighted(['raid', 'siege', 'sabotage', 'rescue', 'warDefense', 'envoy']);
     } else if (rivals.length) {
       target = pickTarget(rivals);
@@ -193,7 +185,9 @@ Object.assign(Game, {
       }
       p = pick(cand);
     }
-    return this.makeContract({ province: p, issuer, target, type });
+    const c = this.makeContract({ province: p, issuer, target, type });
+    if (FACTIONS[target].rebel) c.title = `반란 진압: ${c.title}`; // 세계 2: 패권 쪽 「반란 진압」 의뢰
+    return c;
   },
 
   campaignSize(slots) { return slots * 3 + 1; },
@@ -330,7 +324,7 @@ Object.assign(Game, {
     const defender = attacker === w.a ? w.b : w.a;
     const fronts = this.reachable(attacker, defender);
     if (!fronts.length) return;
-    const p = pick(fronts);
+    const p = this.pressTarget(attacker, w, fronts); // 세계 2 는 공세 쪽이 누르고 있는 집중 전선에서 (세계 1 은 무작위 그대로)
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
@@ -412,7 +406,11 @@ Object.assign(Game, {
     const { allMembers } = this.unitParts(units);
     let d = contract.days;
     if (allMembers.length) d += this.partyMods(allMembers).days;
-    if (PROVINCES[contract.province].terrain === 'forest' && this.perk('elves')) d -= 1;
+    const P = PROVINCES[contract.province];
+    if (P.terrain === 'forest' && this.perk('elves')) d -= 1;
+    // 세계 2 작은 세력의 신뢰 혜택 (세계 1 에는 그 세력이 없어 perk 가 늘 거짓): 흑수 — 늪지, 칸국 — 사막·오아시스 길의 초원
+    if (P.terrain === 'swamp' && this.perk('marsh')) d -= 1;
+    if ((P.terrain === 'desert' || (P.terrain === 'plains' && P.region === 'oasisroad')) && this.perk('khan')) d -= 1;
     return Math.max(1, d);
   },
 
@@ -519,6 +517,7 @@ Object.assign(Game, {
     }
 
     const mods = this.partyMods(allMembers.length ? allMembers : []);
+    if (this.perk('jarls') && (PROVINCES[c.province] || {}).terrain === 'frost') mods.injury *= 0.7; // 세계 2 야를 연맹 신뢰: 설원 의뢰 부상 -30%
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
@@ -736,6 +735,11 @@ Object.assign(Game, {
     if (c.boss) {
       if (won) this.defeatBoss(c.boss);
       else if (repost) s.contracts.unshift({ ...c, id: s.nextId++ });
+    }
+    // 세계 2 재해 토벌: 이기면 봉인이 다시 닫힌다 (js/faction.js endScourge). 지면 다시 걸린다 (그 재해가 아직 깨어 있으면)
+    if (c.scourge) {
+      if (won && s.scourge && s.scourge.key === c.scourge) this.endScourge('slain');
+      else if (!won && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
     if (c.story) {
       if (won) this.completeStory(c.story);

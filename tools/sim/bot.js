@@ -6,6 +6,7 @@
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
+//   SIM_WORLD=2 — 세계 2 (89 영지, js/worlds/v2.js)로 새 게임을 시작한다 (opts.world 로도). 기본 1 = 오늘의 13 지방 (md5 기준 불변)
 //   --resolve battle (또는 SIM_RESOLVE=battle) — 3단계 전투 모드로 돌린다 (Game.RESOLVE = 'battle': 굳힌 편성의 전투가 결과를 정한다).
 //                  봇은 의뢰를 다섯 단어 예상으로 고른다 (우세·압도는 받고, 백중은 가끔). 요약에 단어별 승률·날짜 구간·부상·사망을 더한다.
 //                  기본 'roll' 은 오늘 게임 그대로다 (md5 기준 불변).
@@ -23,7 +24,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
-const FILES = ['data.js', 'classes.js', 'world.js', 'content.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
@@ -101,6 +102,7 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onBattleOffer(contract, units, spec, estimate, Game, ctx): 전투 모드에서 최종 편성으로 평가한 의뢰마다 호출
 // opts.resolve: 'battle' 이면 전투 모드 (없으면 --resolve / SIM_RESOLVE)
 // opts.sinks: 금화 소모처 봇 규칙 이름 배열 (없으면 SIM_SINKS)
+// opts.world: 새 게임의 세계 (없으면 SIM_WORLD, 기본 1)
 function run(seed, days, mode, opts = {}) {
   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
   const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
@@ -118,7 +120,10 @@ function run(seed, days, mode, opts = {}) {
   G.equipGuard = !!opts.equipGuard;
   if (opts.shadow === false || (opts.shadow == null && !SHADOW)) G.shadowBattle = false;
   const coin = () => (rnd() < 0.5 ? 0 : 1);
+  const world = +(opts.world || process.env.SIM_WORLD || 1);
+  if (world !== 1) G.devWorld = world;   // 세계 1 은 손대지 않는다 (md5 기준)
   G.newGame();
+  if (world !== 1 && G.state.world !== world) throw new Error(`world ${world} is not available (state.world ${G.state.world})`);
   if (battle) G.setResolve('battle');
   if (opts.onStart) opts.onStart(G, ctx);
   G.state.pendingReports = [];
@@ -246,8 +251,8 @@ function run(seed, days, mode, opts = {}) {
         takenR = est.R;
         if (!seenOffer.has(c.id)) { seenOffer.add(c.id); bs.offered[band]++; }
         take = band >= 3 || (band === 2 && rnd() < 0.34);
-        // 재앙이 암흑시대 문턱(점령 CALAMITY_DARKNESS-2 이상)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
-        const doom = s.calamity && G.provincesOf(s.calamity).length >= ctx.CALAMITY_DARKNESS - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
+        // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — 세계 1 은 CALAMITY_DARKNESS 9, 세계 2 는 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
+        const doom = s.calamity && G.provincesOf(s.calamity).length >= (G.darknessAt ? G.darknessAt() : ctx.CALAMITY_DARKNESS) - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
         // 다시 올라온 특별 의뢰(이야기·대장 이야기·보스·최종)에 진 적이 있으면: 예상이 그때보다 나아졌거나 압도일 때만, 아니면 열흘은 쉰다
         const sk = specialKey(c), lost = sk && lostSpecial[sk];
@@ -438,7 +443,7 @@ if (require.main === module) {
     const seed0 = +process.env.SIM_SEED || 1;
     const done = (res) => {
       if (process.env.SIM_JSON) console.log(JSON.stringify(res, null, 1));
-      else console.log(`root: ${ROOT}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}${SINKS.length ? ` | sinks ${SINKS.join(',')}` : ''}\n${summarize(res, days)}`);
+      else console.log(`root: ${ROOT}${+process.env.SIM_WORLD > 1 ? ` | world: ${+process.env.SIM_WORLD}` : ''}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}${SINKS.length ? ` | sinks ${SINKS.join(',')}` : ''}\n${summarize(res, days)}`);
     };
     if (jobs <= 1) {
       const res = [];
