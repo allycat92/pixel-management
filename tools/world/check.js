@@ -142,8 +142,10 @@ check(lesser.every((x) => ADD[x.holds] && ADD[x.holds].scourge && ADD[x.holds].c
   'every lesser seal holds a scourge faction (lair = seal site, leader, doctrine)');
 check(RU.scourge && RU.scourge.extra[0] === 1 && RU.scourge.extra[1] === 2 && RU.scourge.max >= 3, 'rules.scourge: boss + 1-2 provinces');
 const RB = RU.rebellion;
-check(RB && RB.share === 0.25 && RB.days === 20 && RB.after === 100 && same(RB.delay, [0, 15]) && same(RB.provinces, [2, 3]) && RB.control === 60 && RB.returnControl === 40 && RB.disperseDays === 90,
-  'rules.rebellion: 25% for 20 days after day 100, 0-15 day delay, 2-3 provinces at 60, back at 40, disperse after 90 days');
+// 주인 결정 2026-12-02 「조정」: 구원에서 게임이 끝나므로 문턱을 25%·100일 → 20%·60일로 앞당기고 반군의 세 80% → 75%, 수도 압박 30% → 25%
+check(RB && RB.share === 0.2 && RB.days === 20 && RB.after === 60 && same(RB.delay, [0, 15]) && same(RB.provinces, [2, 3]) && RB.control === 60 && RB.returnControl === 40 && RB.disperseDays === 90
+  && RB.power === 0.75 && RB.press === 0.25,
+  'rules.rebellion: 20% for 20 days after day 60, 0-15 day delay, 2-3 provinces at 60, back at 40, disperse after 90 days, power 75%, press 25% (tuned 2026-12-02)');
 check(RB.sealBreak === true && RU.calamity.onePerGame === true,
   'rules.rebellion.sealBreak: a hegemon cornered by its rebellion breaks its great seal even after an earlier calamity (the one exception to onePerGame)');
 check(Object.entries(RB.leaders).every(([h, c]) => J.factions[h].hegemon && ADD[c] && ADD[c].rebel === h && ADD[c].soldierFrom === h && V2.addDoctrines[c]

@@ -423,14 +423,16 @@ const WorldMap = (() => {
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
       const X = sx(x), cy = sy(y);
-      if (X < -30 || X > W + 30 || (zoom ? cy < 0 || cy >= H : cy < -30 || cy > H + 30)) return; // 확대: 중심이 위·아래로 나간 지방은 그리지 않는다
+      // 확대: 중심이 보이는 칸 밖(위·아래·좌우)에 있는 지방은 그리지 않는다 (가장자리에 반쯤 잘린 그림 줄이 남지 않게)
+      if (zoom ? X < 0 || X >= W || cy < 0 || cy >= H : X < -30 || X > W + 30 || cy < -30 || cy > H + 30) return;
       const row = markRow(Game.isCapital(k) ? ['star', ...marks[k]] : marks[k], z);
       const top = row.length ? Math.max(...row.map((r) => r.h)) / 2 : 3 * z;
       const lo = Math.ceil(top) + 5, hi = Math.min(H - Math.ceil(top) - 1, H - 13 * labelLines(k).length - 1 - off);
       const Y = clamp(cy - (zoom ? 10 : 4), lo, Math.max(lo, hi)); // 그림 줄·계약 점·이름이 위·아래 가장자리에서 잘리지 않게
       labelY[k] = Y + off;
       const gap = z - 1, total = row.reduce((a, r) => a + r.w, 0) + gap * Math.max(0, row.length - 1);
-      const left = X - Math.floor(total / 2), right = left + total;
+      // 확대: 중심은 보이지만 그림 줄이 좌우 가장자리에 걸리면 안쪽으로 민다 (왼쪽 전선 칼·오른쪽 깃발·자물쇠 자리까지, 전체 보기는 그대로)
+      const left = zoom ? clamp(X - Math.floor(total / 2), 5, Math.max(5, W - 10 - total)) : X - Math.floor(total / 2), right = left + total;
       let cx = left;
       row.forEach((r) => { ctx.drawImage(r.cv, cx, Y - Math.floor(r.h / 2)); cx += r.w + gap; });
       if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
