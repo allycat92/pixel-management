@@ -17,11 +17,13 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
+| GPT | `Q38-symbol-view-qa` | READY | (다시 올림) 보고 `985adc6` 의 결함 2개(스킬 이름표가 부대 이름 가림, 범례 「고유」 없음)를 총괄이 고쳤다 → **같은 재현(3838·3831·3850)으로 고쳐졌는지 확인만** 해서 보고 (`tasks/Q38-symbol-view-qa.md` 「FIX 확인」 절) |
+| GPT | `G59-landmark-icons` | READY | 새 지도 랜드마크 아이콘 12종(성·요새·신전·탑·동굴·둥지·시장·항구·샘·폐허·봉인·하늘의 문), G54~G58 그림체, 지도 위 16~24px 에서 구별되게 (`tasks/G59-landmark-icons.md`) |
+| GPT | `Q39-world-v2-playtest` | READY | 새 대륙(에르덴) 실제 화면 QA — `?world=2` 새 게임: 지도·세력 탭·봉인과 재앙·반란 소식·저장/다시 열기·숨은 진실 누설. 코드 수정 없음 (`tasks/Q39-world-v2-playtest.md`) |
 | GPT | `G54-symbol-icons` | **DONE — 주인 승인** (11-30, art-inbox `ca40e61`): 「아이콘은 차라리 저게 낫다」 → 128px 상징물 시안을 그대로 아이콘으로 등록(`ui/class_emblems`), 기호 보기에 연결(세력 색 테두리·단계 점). 픽셀 재작업(2단계) 없음 |
 | GPT | `G56-enemy-emblems` | **DONE — 주인 승인** (12-01 「아이콘은 다 괜찮아 보여」): 적 상징물 52 — `ui/enemy_emblems`(지금 29, 기호 보기 괴물 마름모·우두머리 육각에 연결) + `ui/enemy_emblems_erden`(23, 새 대륙 데이터 이전 때) |
 | GPT | `G57-captain-hero-emblems` | **DONE — 주인 승인** (12-01 「아이콘은 다 괜찮아 보여」): 고유 직업 40 — `ui/unique_emblems`, 대장·특별 용병 유닛 원 안에 연결 |
 | GPT | `G58-faction-crests` | **DONE — 주인 승인** (12-01 「아이콘은 다 괜찮아 보여」): 세력 문장 25 — `ui/faction_crests`, 기호 보기 부대 이름표 앞에 연결(직영·외부 용병단 제외). 새 지도·세력 탭은 데이터 이전 때 |
-| GPT | `Q38-symbol-view-qa` | FIX 확인 | 보고 `985adc6` PASS(결과 독립 30/30). 결함 2(스킬 이름표가 부대 이름 가림, 범례에 「고유」 없음)는 총괄이 고침 → **같은 재현(3838·3831·3850)으로 확인만** (`tasks/Q38-symbol-view-qa.md` FIX 확인) |
 | GPT | `G55-map-v2-terrain` | **DONE — 초안 승인** (11-30, art-inbox `7514f0e`): 주인 「초안 단계 승인(솔직히 좀 단조로워 보여)」 → `map/erden` 으로 등록(지도 탭 연결은 새 지도 데이터 이전 때). 다듬은 판은 나중에 따로 |
 | GPT | `G49-seraphine-v3-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `6f9a3b0`; 게임 변경 없음. (`tasks/G49-seraphine-v3-video-trace.md`) |
 | GPT | `G47-oswin-v1-video-trace` | REVIEW | 원본 16키 추적·마네킹 완료 `1f50f00`; 게임 변경 없음. (`tasks/G47-oswin-v1-video-trace.md`) |
