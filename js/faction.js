@@ -121,7 +121,8 @@ Object.assign(Game, {
       const v = this.standing(f);
       (FACTION_LOANS[f] || []).forEach((def, i) => { // 세계 2 의 작은 세력은 세계 정의의 addLoans (js/world.js installWorldTables)
         const key = this.loanKey(f, i);
-        if (!s.loans[key] && v >= def.at) {
+        // 세계 2 전면전의 상대는 대여를 다시 내주지 않는다 (재앙으로 전면전이 멈춘 동안도 — totalWarFoe, Q41). 세계 1 에는 전면전이 없다
+        if (!s.loans[key] && v >= def.at && !this.totalWarFoe(f)) {
           const it = this.makeUniqueItem(def);
           it.tier = i === 0 ? 4 : 5;
           if (i >= 2) it.legendary = true;
@@ -163,9 +164,10 @@ Object.assign(Game, {
   },
   weeklyElites() {
     const s = this.state;
-    s.recruits = s.recruits.filter((r) => !r.elite || (!this.isDestroyed(r.elite) && this.standing(r.elite) >= ELITE_AT));
+    // 세계 2 전면전의 상대는 정예도 보내지 않는다 (대여와 같게, 멈춘 동안도)
+    s.recruits = s.recruits.filter((r) => !r.elite || (!this.isDestroyed(r.elite) && this.standing(r.elite) >= ELITE_AT && !this.totalWarFoe(r.elite)));
     this.aliveFactions().forEach((f) => {
-      if (this.standing(f) >= ELITE_AT && !s.recruits.some((r) => r.elite === f)) {
+      if (this.standing(f) >= ELITE_AT && !this.totalWarFoe(f) && !s.recruits.some((r) => r.elite === f)) {
         s.recruits.unshift(this.makeElite(f));
         this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 정예 용병을 모집소로 보냈습니다.`, 'good');
       }
@@ -465,6 +467,18 @@ Object.assign(Game, {
       const cl = (s.calamityLog || []).filter((x) => x.key === key && !x.end).pop();
       if (cl) { cl.end = 'slain'; cl.endDay = s.day; }
       s.resonance = 0;   // 봉인 공명은 「지금 재앙」의 국력에만 붙는다: 다음 재앙(반란의 봉인 예외)이 물려받지 않는다
+      // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
+      // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
+      // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
+      const due = this.deferredSealBreaks()[0];
+      if (due) {
+        s.pendingReports.push({ special: 'news', title: `${F.leader} 토벌`, factions: [key],
+          text: `${s.day}일째, ${s.guildName}의 용병단들이 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨렸습니다. ${F.name}${josa(F.name, '은', '는')} 흩어졌지만, 대륙에 아침은 아직 오지 않았습니다. 반란에 흔들린 봉인 하나가 이날만을 기다리고 있었습니다.` });
+        const c = s.cornered[due.h];
+        if (!c.omen && this.sealOmen(due.h, 0)) c.omen = s.day;
+        this.breakSeal(due.seal, due.h);
+        if (s.calamity) return;
+      }
       this.salvationEnding(key);
       return;
     }
@@ -476,6 +490,10 @@ Object.assign(Game, {
   sealWorld() { return !!WORLD.seals; },
   sealsOf(f) { return (WORLD.seals || []).filter((x) => x.keepers.includes(f)); },
   sealByKey(k) { return (WORLD.seals || []).find((x) => x.key === k); },
+  // 해금 키 story:<id>:<n> (docs/world_v2/SPOILERS.md): 그 용병대장·특별 용병의 이야기 n장(0부터)을 마쳤는가
+  storyDone(id, n) { const s = this.state, c = (s.captains || {})[id] || (s.heroes || {})[id]; return !!c && (c.ch || 0) > n; },
+  // 용의 맹약의 두 자물쇠(맹약의 불·산의 문)가 한 봉인이라는 것이 드러났는가 (SPOILERS.md 4, story:titan:1). 그 전에는 둘을 잇지 않는다
+  gateLinked() { return this.storyDone('titan', 1); },
   // 봉인이 깨지면 무엇인가 일어날 수 있는가 (징조를 띄울지): 큰 봉인은 큰 재앙이 아직 한 번도 없을 때, 작은 봉인은 재앙·재해가 없을 때.
   // 예외 (rules.rebellion.sealBreak, 주인 계획 §2 「어떻게 끝나나」): 반란에 몰린 패권 f 의 큰 봉인은 큰 재앙이 이미 한 번 깨어났다
   // 토벌되었어도, 금이 갔거나 공명했던 봉인이어도 깨진다 — 그 봉인의 재앙이 아직 깨어난 적이 없고 지금 깨어 있는 재앙이 없으면
@@ -493,6 +511,16 @@ Object.assign(Game, {
     if (!rb || (rb.end && rb.end !== 'won') || seal.grade !== 'great' || !seal.keepers.includes(f)) return false;
     const st = (s.seals || {})[seal.key];
     return !(st && st.result === 'rise');
+  },
+  // 반란으로 미뤄 둔 봉인 깨짐: 반란에 몰린 패권(반란 진행 중 또는 'won')의 큰 봉인 가운데, 그날 다른 재앙이 깨어 있어 공명으로 그친 것
+  // (rebelSeal — 그 봉인의 재앙이 아직 깨어난 적이 없다). 지금 재앙이 사라지면 깨진다 → [{ h, seal }] (반란 순서, rebellionDaily 와 같게)
+  deferredSealBreaks() {
+    const s = this.state;
+    if (!this.sealWorld()) return [];
+    return Object.values(s.rebellions || {})
+      .filter((rb) => (!rb.end || rb.end === 'won') && s.cornered && s.cornered[rb.hegemon] && s.cornered[rb.hegemon].done)
+      .map((rb) => ({ h: rb.hegemon, seal: this.sealsOf(rb.hegemon).find((x) => x.grade === 'great') }))
+      .filter((x) => x.seal && this.rebelSeal(x.seal, x.h));
   },
   sealWorldDaily() {
     if (this.endingDaily()) return;
@@ -726,7 +754,8 @@ Object.assign(Game, {
     if (!RR) return;
     s.rebellions = s.rebellions || {};
     s.rebelPlan = s.rebelPlan || {};
-    // 세계 흐름: 패권이 영지 25% 이상을 100일 뒤에 20일 넘게 쥐면, 그날부터 0~15일 뒤 (세계 난수로 한 번만 뽑는다). 큰 재앙이 깨어 있는 동안은 미룬다
+    // 세계 흐름: 패권이 영지 share(20%) 이상을 after(60)일 뒤에 days(20)일 넘게 쥐면, 그날부터 0~15일 뒤 (세계 난수로 한 번만 뽑는다). 큰 재앙이 깨어 있는 동안은 미룬다
+    // (주인 결정 2026-12-02 「조정」: 25%·100일 → 20%·60일 — 구원에서 게임이 끝나 100일 뒤의 반란은 거의 첫 재앙에 막혔다)
     Object.keys(RR.leaders).forEach((h) => {
       if (s.rebellions[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h)) return;
       const pl = (s.rebelPlan[h] = s.rebelPlan[h] || { since: 0, at: 0 });
@@ -970,7 +999,7 @@ Object.assign(Game, {
     }
     return false;
   },
-  // 재앙 격파 = 구원 엔딩 (답 19). 계속할 수 있다 (반란의 봉인 예외로 둘째 재앙이 깨어날 수 있으므로 — rules.rebellion.sealBreak)
+  // 재앙 격파 = 구원 엔딩 (답 19). 게임이 끝난다 (주인 결정 2026-12-02 「끝내기」 — 반란으로 미룬 봉인 깨짐이 걸린 날은 defeatCalamity 가 부르지 않는다)
   // 갈래: 재앙이 물러간 뒤 영지가 가장 많은 세력 × 그 세력과 길드의 평판
   salvationEnding(key) {
     const s = this.state, C = FACTIONS[key];
@@ -979,13 +1008,14 @@ Object.assign(Game, {
     if (!top) return;
     this.endGame('salvation', { cal: key, f: top, tier: this.standingTier(top), vars: { cal: C.name, leader: C.leader, f: FACTIONS[top].name } });
   },
-  // 엔딩 기록: s.endings 에 쌓고, 구원 말고는 게임을 끝낸다 (s.over = key, s.ending). 화면은 special 'ending' (js/ui.js)
+  // 엔딩 기록: s.endings 에 쌓고 게임을 끝낸다 (s.over = key, s.ending). 구원도 끝낸다 (주인 결정 2026-12-02 「끝내기」). 화면은 special 'ending' (js/ui.js)
+  // (2026-12-02 전의 저장에는 「계속하기」로 넘긴 구원 기록이 s.endings 에 남아 있을 수 있다 — 그 판은 그대로 이어지고, 다음 재앙을 쓰러뜨리면 끝난다)
   endGame(key, info) {
     const s = this.state;
     const rec = { key, day: s.day, ...info };
     rec.vars = { ...(info.vars || {}), day: s.day };
     (s.endings = s.endings || []).push(rec);
-    if (key !== 'salvation') { s.over = key; s.ending = rec; }
+    s.over = key; s.ending = rec;
     const v = this.endingView(rec);
     this.log(`${key === 'salvation' ? '☀' : '✦'} 엔딩 「${v.title}」`, 'world');
     s.pendingReports.push({ special: 'ending', ...rec });
@@ -1002,7 +1032,7 @@ Object.assign(Game, {
     if (br) lines.push(this.fillText(br.line, vars));
     if (S.standing && r.tier && S.standing[r.tier]) lines.push(this.fillText(S.standing[r.tier], vars));
     return { title: br ? `${S.title} — ${br.name}` : S.title, banner: S.banner, lines, foot: S.foot ? this.fillText(S.foot, vars) : '',
-      good: !['darkness', 'hegemony'].includes(r.key), cont: r.key === 'salvation' };
+      good: !['darkness', 'hegemony'].includes(r.key), cont: false };
   },
 
   // ───────── 매일: 전선 압박, 결전 생성·자동 결판 ─────────

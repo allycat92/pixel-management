@@ -157,6 +157,11 @@ function run(seed, days, mode, opts = {}) {
   G.newGame();
   if (world !== 1 && G.state.world !== world) throw new Error(`world ${world} is not available (state.world ${G.state.world})`);
   if (battle) G.setResolve('battle');
+  // 세계 2 비교용 (SIM_W2_PAST_SALVATION=1): 구원 엔딩을 적기만 하고 게임을 끝내지 않는다 — 2026-12-02 전 규칙(「계속하기」)의 세계 흐름을 다시 잰다
+  if (world !== 1 && process.env.SIM_W2_PAST_SALVATION) {
+    const eg = G.endGame;
+    G.endGame = function (key, info) { const rec = eg.call(this, key, info); if (key === 'salvation') { this.state.over = null; this.state.ending = null; } return rec; };
+  }
   if (opts.onStart) opts.onStart(G, ctx);
   G.state.pendingReports = [];
   G.chooseStarter(ctx.STARTER_CAPTAINS[Math.floor(rnd() * 3)]);
@@ -423,6 +428,8 @@ function w2Rows(res, days) {
     ['ending day by key (median, min)', Object.entries(endDays).map(([k, v]) => `${k} ${median(v)} (${Math.min(...v)})`).join(' · ') || '-'],
     ['conquest: faction@day/standing tier', conq.join(' ') || '-'],
     ['conquest before day 150', W.filter((w) => w.ending && w.ending.key === 'conquest' && w.ending.day < 150).length],
+    // 주인 결정 2026-12-02 「다」: 제패는 드문 결말로 둔다 (기준 45곳 그대로) — 보통 판은 재앙과 구원으로 간다
+    ['conquest = rare ending by design (at 45)', `${ends.filter((k) => k === 'conquest').length} of ${N} runs (owner 2026-12-02: no rule change)`],
     ['total war: runs / started / outcome', `${W.filter((w) => w.totalWars.length).length} / ${tws.length} / ${cnt(tws.map((t) => `${t.f}:${t.end || 'running'}${t.exile ? '+exile' : ''}`))}`],
     ['darkness / hegemony / liberation', `${ends.filter((k) => k === 'darkness').length} / ${ends.filter((k) => k === 'hegemony').length} / ${ends.filter((k) => k === 'liberation').length}`],
     ['still running at end', `${ends.filter((k) => k === 'running').length} (of which salvation seen: ${W.filter((w) => !w.ending && w.endings.some((e) => e.key === 'salvation')).length})`],
@@ -434,6 +441,9 @@ function w2Rows(res, days) {
     ['calamities slain / by rebellion break', `${cals.filter((c) => c.end).length} / ${cals.filter((c) => c.rebel).length}`],
     ['scourges (total / by key / end)', `${W.flatMap((w) => w.scourges).length} / ${cnt(W.flatMap((w) => w.scourges).map((c) => c.key))} / ${cnt(W.flatMap((w) => w.scourges).map((c) => c.end || 'live'))}`],
     ['rebellions (total / runs) by end', `${rebs.length} / ${W.filter((w) => w.rebellions.length).length} ${cnt(rebs.map((r) => `${r.hegemon}:${r.end || 'live'}`))}`],
+    ['crown or church cornered (runs, target 8-16 of 48)', `${corn.filter((c) => c.crown || c.church).length}`],
+    ['salvation day (median, min, max)', salv.length ? `${median(salv.map((e) => e.day))} (${Math.min(...salv.map((e) => e.day))}, ${Math.max(...salv.map((e) => e.day))})` : '-'],
+    ['salvation after a deferred rebel seal break (runs)', W.filter((w) => w.ending && w.ending.key === 'salvation' && w.calamities.length >= 2).length],
     ['crown cornered / church cornered (runs)', `${hegCorn('crown')} / ${hegCorn('church')} (by rebels holding capital: ${corn.filter((c) => c.crown && c.crown[1] === 'rebels').length} / ${corn.filter((c) => c.church && c.church[1] === 'rebels').length})`],
     ['cornered by faction (runs)', cnt(corn.flatMap((c) => Object.keys(c)))],
     ...W2_TOP_DAYS.filter((d) => d <= days).map((d) => { const v = W.map((w) => w.top[d]).filter(Boolean); return [`largest faction @ day ${d} (avg / max provinces)`, v.length ? `${mean(v.map((x) => x[1]))} / ${Math.max(...v.map((x) => x[1]))} (n=${v.length})` : '-']; }),

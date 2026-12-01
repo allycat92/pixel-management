@@ -347,6 +347,9 @@ const UI = (() => {
       // 옛 저장(첫 대장을 고르다 새로고침해 선택 화면이 사라진 경우) 복구
       if (Game.needsStarter() && !s.pendingReports.some((x) => x.special === 'starter')) s.pendingReports.unshift({ special: 'starter' });
       if (!s.pendingReports.length) return;
+      // 세계 2: 게임이 엔딩으로 끝났으면 엔딩 화면을 맨 마지막에 (같은 날 뒤에 쌓인 소식·보고서를 먼저 — 엔딩 화면에는 닫는 버튼이 없다)
+      const q = s.pendingReports, ei = s.over ? q.findIndex((x) => x.special === 'ending') : -1;
+      if (ei >= 0 && ei < q.length - 1) q.push(...q.splice(ei, 1));
       const item = s.pendingReports.shift();
       s.reportSlot = { item };
       if (!item.special) s.reportSlot.stage = s.settings.battle ? 'battle' : 'report';
@@ -686,7 +689,7 @@ const UI = (() => {
         el('div', { class: 'modal-actions' }, cont, restart));
     }
     if (r.special === 'ending') {
-      // 세계 2 엔딩 (js/faction.js endGame · endingView, 글은 world_v2.json endings[].screen). 구원은 계속할 수 있다
+      // 세계 2 엔딩 (js/faction.js endGame · endingView, 글은 world_v2.json endings[].screen)
       const v = Game.endingView(r);
       const F = r.cal ? FACTIONS[r.cal] : null;
       const pic = r.key === 'salvation' ? eventArt('savior') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait dead-boss')))
@@ -699,7 +702,8 @@ const UI = (() => {
         v.lines.map((line) => el('p', { text: line })),
         el('p', { class: 'muted', text: `${r.day}일 · 완수 ${s.stats.completed} · 실패 ${s.stats.failed} · 전사 ${s.stats.fallen} · 명성 ${s.rep}` }),
         v.foot ? el('p', { class: 'muted small', text: v.foot }) : null,
-        el('div', { class: 'modal-actions' }, v.cont ? cont : null, restart));
+        // 엔딩은 게임을 끝낸다 (구원 포함, 주인 결정 2026-12-02). 2026-12-02 전 저장에 남은 「계속하기」 구원 보고만 계속 버튼을 둔다 (s.over 없음)
+        el('div', { class: 'modal-actions' }, v.cont || !s.over ? cont : null, restart));
     }
     if (r.special === 'darkness') {
       const F = FACTIONS[s.calamity] || FACTIONS.demons;

@@ -2,7 +2,7 @@
 // 세계 2 엔딩 시험 장치 (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
-//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate (기본: 전부)
+//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation (기본: 전부)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1). 세계 1 은 건드리지 않는다.
 'use strict';
 const vm = require('vm');
@@ -10,13 +10,15 @@ const { run } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
 let fails = 0;
 const check = (ok, msg, ctx) => { if (!ok) { fails++; console.log(`  FAIL ${msg}${ctx ? ` (${ctx})` : ''}`); } return ok; };
 const V = (ctx, expr) => vm.runInContext(expr, ctx);
+// 억지로 손보는 날: 구원에서 게임이 끝나므로 (주인 결정 2026-12-02) 보통 판의 첫 재앙(봇 중앙값 123일) 전에 손본다 (예전 160일)
+const FORCE_DAY = 70;
 
 // 가장 큰 세력 (but: 빼고 고를 세력)
 function largest(G, but) { let top = null, n = 0; G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (f !== but && k > n) { n = k; top = f; } }); return top; }
@@ -45,15 +47,23 @@ function forceProvinces(G, ctx, f, n) {
   return G.provincesOf(f).length;
 }
 const setStanding = (G, f, v) => { G.state.factions[f].standing = v; };
+// Q41: 전면전의 상대는 평판을 억지로 올려도 대여를 다시 내주지 않는다 (멈춘 동안도). 평판은 되돌려 둔다
+function loanLeak(G, f) {
+  const s = G.state, v = s.factions[f].standing;
+  s.factions[f].standing = 100;
+  G.checkFactionRewards();
+  s.factions[f].standing = v;
+  return s.inventory.some((it) => it.loan === f) || s.mercs.some((m) => Object.values(m.equip).some((it) => it && it.loan === f)) || Object.keys(s.loans || {}).some((k) => k.startsWith(`${f}:`));
+}
 const textsOf = (G) => G.state.pendingReports.map((r) => [r.text, ...(r.lines || []).map((l) => l[1]), r.foot].filter(Boolean).join(' ')).join(' | ');
 
 // 시나리오: { policy, onDay(G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
 const S = {
-  // 160일 뒤 재앙이 없는 첫날: 가장 큰 세력을 45곳으로, 평판 60 → 제패 엔딩 (ally)
+  // FORCE_DAY 뒤 재앙이 없는 첫날: 가장 큰 세력을 45곳으로, 평판 60 → 제패 엔딩 (ally)
   'conquest-ally': {
     onDay(G, ctx, st) {
       const s = G.state;
-      if (st.done || s.day < 160 || s.calamity) return;
+      if (st.done || s.day < FORCE_DAY || s.calamity) return;
       st.done = true; st.f = largest(G);
       setStanding(G, st.f, 60);
       st.n = forceProvinces(G, ctx, st.f, 45);
@@ -68,7 +78,7 @@ const S = {
   'conquest-neutral': {
     onDay(G, ctx, st) {
       const s = G.state;
-      if (st.done || s.day < 160 || s.calamity) return;
+      if (st.done || s.day < FORCE_DAY || s.calamity) return;
       st.done = true; st.f = largest(G);
       setStanding(G, st.f, 0);
       st.n = forceProvinces(G, ctx, st.f, 45);
@@ -83,21 +93,24 @@ const S = {
   totalwar: {
     onDay(G, ctx, st) {
       const s = G.state;
-      if (!st.done && s.day >= 160 && !s.calamity) {
+      if (!st.done && s.day >= FORCE_DAY && !s.calamity) {
         st.done = true; st.f = largest(G, st.but);
         setStanding(G, st.f, -90);
         st.home0 = V(ctx, 'homeProvince()');
         st.n = forceProvinces(G, ctx, st.f, 45);
       }
-      if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); }
+      if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); st.leak = loanLeak(G, s.totalWar.f); }
     },
     after(G, ctx, st) {
       const s = G.state, tw = (s.totalWars || [])[0];
       if (!check(tw && tw.f === st.f && tw.day === st.started, 'total war started against the forced faction', JSON.stringify(tw))) return 'no total war';
-      check(!s.ending || ['liberation', 'hegemony'].includes(s.ending.key), 'total war ends only in liberation/hegemony', s.ending && s.ending.key);
+      // 전면전이 재앙에 멈춘 동안 그 재앙을 토벌하면 구원으로 끝난다 (주인 결정 2026-12-02 「끝내기」), 재앙이 이기면 어둠
+      check(!s.ending || ['liberation', 'hegemony'].includes(s.ending.key) || (['salvation', 'darkness'].includes(s.ending.key) && tw.paused),
+        'total war ends only in liberation/hegemony (or salvation/darkness while paused by a calamity)', s.ending && s.ending.key);
       if (st.home0 && G.owner(st.home0) === st.f && tw.day === st.started) check(!!tw.exile, 'exile when the guild home lay in its land');
       if (tw.exile) check(st.homeHops === 0 && V(ctx, 'homeProvince()') === tw.exile.to && G.state.home === tw.exile.to, 'exile moved WORLD home (HOPS 0 at the new home)');
       check(!G.willHire(st.f) || !!tw.end, 'hegemon refuses to hire during total war');
+      check(st.leak === false, 'no loans (re)issued by the total-war foe even at standing 100 (Q41)', String(st.leak));
       return `${tw.f} start@${tw.day} ${tw.exile ? `exile ${tw.exile.from}->${tw.exile.to} ` : ''}end=${tw.end || 'running'}${tw.endDay ? `@${tw.endDay}` : ''} ending=${s.ending ? s.ending.key : '-'} n=${G.provincesOf(tw.f).length}`;
     },
   },
@@ -119,6 +132,7 @@ const S = {
           (s.seals = s.seals || {})[seal.key] = { day: s.day, by: seal.keepers[0], result: 'rise' };
           G.riseCalamity(seal.holds, Math.random, { seal, by: seal.keepers[0] });
           st.cal = s.calamity; st.pausedOk = !!(s.totalWar.paused) && !s.wars.some((w) => w.total);
+          st.leakPaused = loanLeak(G, st.f);
         }
       }
     },
@@ -126,8 +140,11 @@ const S = {
       const s = G.state, tw = (s.totalWars || [])[0];
       if (!tw) { check(false, 'total war started'); return 'none'; }
       if (st.raised) check(st.pausedOk, 'calamity pauses the total war (no total wars left)');
+      if (st.raised) check(st.leakPaused === false, 'no loans from the total-war foe while the war is paused by a calamity (Q41)', String(st.leakPaused));
       const cl = (s.calamityLog || []).find((c) => c.key === st.cal);
-      if (cl && cl.end && cl.endDay < s.day) check(!tw.paused, 'total war resumed or ceased once the calamity was gone', JSON.stringify(tw));
+      // 재앙 토벌은 보통 구원 엔딩으로 게임을 끝내므로 (2026-12-02) 다시 붙거나 흩어지는 것은 게임이 이어진 판에서만 본다
+      if (cl && cl.end && cl.endDay < s.day && !s.calamity && !s.over) check(!tw.paused, 'total war resumed or ceased once the calamity was gone', JSON.stringify(tw));
+      if (s.ending && s.ending.key === 'salvation') check(G.standingTier(tw.f) === 'hostile', 'salvation during a paused total war keeps the foe hostile in the branch tier');
       return `${tw.f} start@${tw.day} raised=${st.cal || '-'}@${st.raised || '-'} calEnd=${cl && cl.end ? cl.endDay : '-'} tw.end=${tw.end || 'running'} ending=${s.ending ? s.ending.key : '-'}`;
     },
   },
@@ -136,7 +153,8 @@ const S = {
     policy: 'ignorecal',
     after(G) { const e = G.state.ending; return e ? `${e.key} ${e.cal || ''} @${e.day}` : 'none'; },
   },
-  // 왕국 반란 → 다른 재앙(망자 군단) → 반군이 왕국을 무너뜨림 ('won', 맹약은 공명) → 재앙 토벌 → 이튿날 미룬 봉인 깨짐 (고룡)
+  // 왕국 반란 → 다른 재앙(망자 군단) → 반군이 왕국을 무너뜨림 ('won', 맹약은 공명) → 재앙 토벌 → 같은 순간 미룬 봉인 깨짐 (마물 군단)
+  // 주인 결정 2026-12-02 「끝내기」: 미룬 봉인 깨짐이 걸린 날의 토벌은 구원 엔딩이 아니다 — 토벌 소식 → 대두 순서로 쌓이고 게임은 이어진다
   'deferred-break': {
     policy: 'ignorecal',
     onDay(G, ctx, st) {
@@ -151,7 +169,13 @@ const S = {
         st.destroyed = G.isDestroyed('crown');
       } else if (st.step === 1 && s.rebellions.crown.end === 'won' && s.seals.dragonpact) {
         st.step = 2; st.mid = s.seals.dragonpact.result;
+        st.pending = G.deferredSealBreaks().map((x) => x.seal.key).join(',');
+        s.pendingReports = [];
         G.defeatCalamity();
+        // 같은 순간: 엔딩 없음, 새 재앙, 보고 순서 (저장 왕복 뒤에도 같다 — pendingReports 는 저장되는 평범한 배열)
+        const q = JSON.parse(JSON.stringify(s.pendingReports));
+        st.now = { over: s.over, salv: (s.endings || []).filter((e) => e.key === 'salvation').length, calamity: s.calamity,
+          order: q.map((r) => r.special === 'ending' ? 'ending' : r.title.endsWith('토벌') ? 'slain' : r.title.endsWith('대두') ? 'rise' : r.title === '불길한 징조' ? 'omen' : null).filter(Boolean).join('>') };
       } else if (st.step === 2 && s.day > 0) {
         st.step = 3; st.after = { calamity: s.calamity, seal: { ...s.seals.dragonpact } };
       }
@@ -161,7 +185,12 @@ const S = {
       check(st.cal1 === 'dead' && st.destroyed, 'second calamity up and crown destroyed by rebels');
       check(st.mid === 'resonance', 'crown cornered during another calamity: resonance first', st.mid);
       check(st.after.calamity === 'beasts' && st.after.seal.result === 'rise' && st.after.seal.rebel, 'deferred break after rebellion won: beasts rise', JSON.stringify(st.after));
-      return `${st.cal1} -> crown destroyed (won) -> ${st.mid} -> ${st.after.calamity} (${st.after.seal.result}${st.after.seal.rebel ? ', rebel' : ''})`;
+      check(st.pending === 'dragonpact', 'deferred break pending before the slaying', st.pending);
+      check(!st.now.over && st.now.salv === 0 && st.now.calamity === 'beasts', 'slaying with a deferred break pending: no salvation ending, the next calamity rises at once', JSON.stringify(st.now));
+      check(/^slain>(omen>)?rise$/.test(st.now.order), 'report order: slain news, (first omen), rise — no ending', st.now.order);
+      const e = G.state.ending;
+      if (e) check(e.key !== 'salvation' || G.state.endings.filter((x) => x.key === 'salvation').length === 1, 'at most one salvation ending, at the last slaying');
+      return `${st.cal1} -> crown destroyed (won) -> ${st.mid} -> slain [${st.now.order}] -> ${st.after.calamity} (${st.after.seal.result}${st.after.seal.rebel ? ', rebel' : ''}) ending=${e ? e.key : '-'}`;
     },
   },
   // 교단 반란에 반군이 대성당을 쥐면 영지 수와 상관없이 몰림 → 성광의 봉인이 깨져 마왕군 (반군 합류)
@@ -186,6 +215,21 @@ const S = {
       check(st.nAfter > G.startProvinces('church') * 0.5, 'church still held more than half of its start provinces');
       check(st.cal === 'demons' && st.rb === 'joined', 'holy light seal broke, rebels joined the demons', `${st.cal} ${st.rb}`);
       return `church ${st.nAfter}/${G.startProvinces('church')} provinces, cornered ${st.c.how} -> ${st.cal}, rebellion ${st.rb}`;
+    },
+  },
+  // 보통 봇 (정책 없음): 큰 재앙을 토벌하면 구원 엔딩으로 게임이 끝난다 (주인 결정 2026-12-02 「끝내기」). 미룬 봉인 깨짐이 걸린 판은 둘째 재앙 뒤에
+  salvation: {
+    after(G, ctx, st, r) {
+      const s = G.state, e = s.ending, salv = (s.endings || []).filter((x) => x.key === 'salvation');
+      if (!e) return `running (calamities ${(s.calamityLog || []).length})`;
+      if (e.key === 'salvation') {
+        check(s.over === 'salvation' && r.day === e.day, 'salvation ends the game on the day of the slaying', `${s.over} ${r.day} ${e.day}`);
+        check(salv.length === 1, 'exactly one salvation ending', salv.length);
+        check(!s.calamity && (s.calamityLog || []).every((c) => c.end === 'slain'), 'every risen calamity slain');
+        check(!G.deferredSealBreaks().length, 'no deferred seal break left pending at the salvation');
+        check(!G.endingView(e).cont, 'salvation screen has no 계속하기');
+      }
+      return `${e.key} @${e.day} calamities ${(s.calamityLog || []).map((c) => `${c.key}${c.rebel ? '*' : ''}`).join('>')}`;
     },
   },
   // 부족 연합 쪽 (산의 문) 소식에 맹약이 나오지 않는다: 대두 / 공명 / 균열

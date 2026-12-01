@@ -693,9 +693,10 @@
       // 산의 문 줄(용의 맹약의 둘째 수호 세력)은 부족 연합 자신의 상태만 적고, 맹약 줄 곁에 두지 않는다 (맨 뒤, 큰·작은 봉인 표시 없이)
       const gate = !!seal.gate && seal.keepers.indexOf(f) > 0;
       const c = (s.cornered || {})[f] || {};
-      let st = gate ? null : (s.seals || {})[seal.key];
-      // 맹약 줄: 산의 문 쪽에서 생긴 균열·공명은 옮겨 적지 않는다 (재앙이 깨어난 것은 누구나 아는 일이라 그대로)
-      if (st && seal.gate && st.by !== f && st.result !== 'rise') st = null;
+      let st = (s.seals || {})[seal.key];
+      // 두 자물쇠의 줄은 저마다 자기 쪽에서 생긴 일만 적는다 (Q41): 산의 문이 깨져 재앙이 깨어나면 「부족 연합 · 산의 문 깨짐」이고
+      // 맹약 줄은 「깨짐」으로 적지 않는다. 둘이 한 봉인이라는 것이 드러난 뒤(story:titan:1)에만 다른 쪽에서 깨진 것도 함께 적는다
+      if (st && seal.gate && st.by !== f && !(st.result === 'rise' && Game.gateLinked())) st = null;
       let state = st ? st.result : c.done ? 'fallen' : c.q > 0 ? 'warn' : c.omen ? 'omen' : 'intact';
       if (st && (st.result === 'resonance' || st.result === 'cracked') && Game.rebelSeal(seal, f)) state = st.result === 'resonance' ? 'resonanceHeld' : 'cracked';
       if (st && st.result === 'scourge' && !(s.scourge && s.scourge.key === seal.holds)) {
