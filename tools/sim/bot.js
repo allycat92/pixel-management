@@ -94,6 +94,37 @@ const SINKS = (process.env.SIM_SINKS || '').split(',').map((x) => x.trim()).filt
 sinkList(SINKS);
 
 const CHECK_DAYS = [30, 60, 120, 180, 240, 300, 365];
+// 세계 2 봇 정책 (SIM_POLICY=이름, 기본 끔): 의뢰를 받기 전에 거른다 (false 면 받지 않는다). 난수를 쓰지 않는다
+//   kingmaker — 분쟁·결전은 가장 큰 세력(SIM_FAVOR 로 고정 가능)이 낸 것만 받는다: 길드가 한 세력을 키우면 제패(45곳)에 닿는가
+//   ignorecal — 큰 재앙을 치는 의뢰(최종 결전·재앙 상대 결전·분쟁)를 받지 않는다: 재앙을 내버려 두면 어둠(45곳)에 닿는가
+const POLICY = process.env.SIM_POLICY || null;
+const W2_POLICIES = {
+  kingmaker(c, G) {
+    if (c.cat !== 'conflict' && c.cat !== 'campaign' && !c.campaign) return true;
+    if (c.final || G.isCalamity(c.target)) return true;
+    let fav = process.env.SIM_FAVOR || null;
+    if (!fav || G.isDestroyed(fav)) { let n = 0; G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (k > n) { n = k; fav = f; } }); }
+    return c.issuer === fav;
+  },
+  ignorecal(c, G) { return !(c.final || (c.target && G.isCalamity(c.target) && G.state.calamity === c.target)); },
+};
+// 세계 2 기록 (SIM_WORLD=2): 엔딩 (제패·전면전·어둠·해방·패권의 시대, 구원), 큰 재앙·재해·반란·몰림, 가장 큰 세력의 영지
+const W2_TOP_DAYS = [100, 150, 200, 250, 300, 365, 500, 730];
+function w2Record(G, s, top) {
+  const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
+  return {
+    ending: s.ending ? pick(s.ending, ['key', 'day', 'f', 'tier', 'cause', 'cal']) : null,
+    endings: (s.endings || []).map((e) => pick(e, ['key', 'day', 'f', 'tier', 'cause', 'cal'])),
+    totalWars: (s.totalWars || []).map((tw) => ({ ...pick(tw, ['f', 'day', 'start', 'end', 'endDay', 'paused', 'branches']), exile: tw.exile ? tw.exile.to : null })),
+    calamities: (s.calamityLog || []).map((c) => pick(c, ['key', 'day', 'by', 'rebel', 'end', 'endDay'])),
+    scourges: (s.scourgeLog || []).map((c) => pick(c, ['key', 'day', 'by', 'end', 'endDay'])),
+    rebellions: Object.values(s.rebellions || {}).map((rb) => pick(rb, ['hegemon', 'day', 'end', 'endDay', 'capDay', 'cornered'])),
+    cornered: Object.fromEntries(Object.entries(s.cornered || {}).filter(([, c]) => c.done).map(([f, c]) => [f, [c.done, c.how]])),
+    seals: Object.fromEntries(Object.entries(s.seals || {}).map(([k, v]) => [k, pick(v, ['day', 'by', 'result', 'rebel', 'was'])])),
+    resonance: s.resonance || 0,
+    top,
+  };
+}
 const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드는 90일 금화도 적는다 (중반 경제, 주인 결정 5). 'roll' 의 JSON 은 그대로
 
 // opts.script: makeScript() 결과, opts.onReport(report, Game, ctx): 의뢰 보고서가 나올 때마다
@@ -102,7 +133,8 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onBattleOffer(contract, units, spec, estimate, Game, ctx): 전투 모드에서 최종 편성으로 평가한 의뢰마다 호출
 // opts.resolve: 'battle' 이면 전투 모드 (없으면 --resolve / SIM_RESOLVE)
 // opts.sinks: 금화 소모처 봇 규칙 이름 배열 (없으면 SIM_SINKS)
-// opts.world: 새 게임의 세계 (없으면 SIM_WORLD, 기본 1)
+// opts.world: 새 게임의 세계 (없으면 SIM_WORLD, 기본 1), opts.policy: 세계 2 봇 정책 (W2_POLICIES 이름 또는 함수 (c, Game) → 받아도 되는가)
+// opts.onDay(Game, ctx): 날마다 봇이 움직이기 전에 (시험 장치)
 function run(seed, days, mode, opts = {}) {
   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
   const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
@@ -146,9 +178,15 @@ function run(seed, days, mode, opts = {}) {
   // 전투 모드 봇: 진 특별 의뢰를 같은 예상으로 바로 다시 받지 않는다 (사람이라면 몇 번 지고 나면 키워서 다시 온다)
   const specialKey = (c) => (c.story ? `h${c.story.hero}:${c.story.ch}` : c.capStory ? `c${c.capStory.key}:${c.capStory.ch}` : c.boss ? `b${c.boss}` : c.final ? 'final' : null);
   const lostSpecial = {};
+  const w2top = world !== 1 ? {} : null;
+  // 세계 2 봇 정책 (opts.policy 이름 또는 함수, 없으면 SIM_POLICY. 기본은 끔 — 엔딩이 닿는지 보는 시험용)
+  const pol = opts.policy || POLICY;
+  const policy = typeof pol === 'function' ? pol : pol ? W2_POLICIES[pol] : null;
+  if (pol && !policy) throw new Error(`unknown policy: ${pol} (${Object.keys(W2_POLICIES).join(', ')})`);   // 세계 2 기록 (JSON 의 w2). 세계 1 은 아무것도 더하지 않는다 (md5 기준)
 
   for (let d = 0; d < days; d++) {
     if (s.over) break;
+    if (opts.onDay) opts.onDay(G, ctx);   // 시험 장치 (tools/sim/endings.js): 봇이 움직이기 전에 세계를 손본다
     sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
     // 시설
@@ -221,6 +259,7 @@ function run(seed, days, mode, opts = {}) {
     for (const c of cs) {
       if (!s.contracts.includes(c)) continue;
       if (mode === 'monster' && c.cat !== 'monster') continue;
+      if (policy && !policy(c, G)) continue;
       // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
       const minMembers = battle ? 1 : 2;
       const free = s.companies.filter((co) => !co.missionId && (co.own ? G.availableMembers(co).filter((m) => m.fatigue < 80).length >= minMembers : !G.extRefusal(co, c)));
@@ -319,6 +358,12 @@ function run(seed, days, mode, opts = {}) {
         .sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
     }
     minGold = Math.min(minGold, s.gold);
+    // 세계 2: 가장 큰 세력의 영지 (제패 45곳까지의 거리)
+    if (w2top && W2_TOP_DAYS.includes(s.day)) {
+      let top = null, n = 0;
+      G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (k > n) { n = k; top = f; } });
+      w2top[s.day] = [top, n];
+    }
     const rn = G.rank().name;
     if (!(rn in rankAt)) rankAt[rn] = s.day;
   }
@@ -335,6 +380,7 @@ function run(seed, days, mode, opts = {}) {
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
     ...(bs ? { battle: bs } : {}),
+    ...(w2top ? { w2: w2Record(G, s, w2top) } : {}),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
   };
 }
@@ -354,6 +400,45 @@ function setKnob(knobs, input) {
   let d = knobs;
   ks.slice(0, -1).forEach((k) => { d = d[k] = d[k] || {}; });
   d[ks[ks.length - 1]] = val;
+}
+
+// 세계 2 요약 (w2): 엔딩 분포, 제패한 세력·날, 전면전, 구원, 큰 재앙·재해, 반란, 몰림, 가장 큰 세력
+function w2Rows(res, days) {
+  const N = res.length, cnt = (arr) => { const o = {}; arr.forEach((k) => { o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
+  const W = res.map((r) => r.w2);
+  const mean = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : '-');
+  const ends = res.map((r) => (r.w2.ending ? r.w2.ending.key : r.over || 'running'));   // 파산 등 엔딩 밖의 게임 오버는 그 이름으로
+  const median = (a) => { const v = a.slice().sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : '-'; };
+  const endDays = {};
+  W.forEach((w) => { if (w.ending) (endDays[w.ending.key] = endDays[w.ending.key] || []).push(w.ending.day); });
+  const conq = W.filter((w) => w.ending && w.ending.key === 'conquest').map((w) => `${w.ending.f}@${w.ending.day}/${w.ending.tier}`);
+  const tws = W.flatMap((w) => w.totalWars);
+  const salv = W.flatMap((w) => w.endings.filter((e) => e.key === 'salvation'));
+  const cals = W.flatMap((w) => w.calamities);
+  const rebs = W.flatMap((w) => w.rebellions);
+  const corn = W.map((w) => w.cornered);
+  const hegCorn = (h) => corn.filter((c) => c[h]).length;
+  const rows = [['-- world 2 (M5 endings)', ''],
+    ['ending (first game-ending event)', cnt(ends)],
+    ['ending day by key (median, min)', Object.entries(endDays).map(([k, v]) => `${k} ${median(v)} (${Math.min(...v)})`).join(' · ') || '-'],
+    ['conquest: faction@day/standing tier', conq.join(' ') || '-'],
+    ['conquest before day 150', W.filter((w) => w.ending && w.ending.key === 'conquest' && w.ending.day < 150).length],
+    ['total war: runs / started / outcome', `${W.filter((w) => w.totalWars.length).length} / ${tws.length} / ${cnt(tws.map((t) => `${t.f}:${t.end || 'running'}${t.exile ? '+exile' : ''}`))}`],
+    ['darkness / hegemony / liberation', `${ends.filter((k) => k === 'darkness').length} / ${ends.filter((k) => k === 'hegemony').length} / ${ends.filter((k) => k === 'liberation').length}`],
+    ['still running at end', `${ends.filter((k) => k === 'running').length} (of which salvation seen: ${W.filter((w) => !w.ending && w.endings.some((e) => e.key === 'salvation')).length})`],
+    ['salvation endings (runs / total, avg day)', `${W.filter((w) => w.endings.some((e) => e.key === 'salvation')).length} / ${salv.length} (${mean(salv.map((e) => e.day))})`],
+    ['salvation branch faction/tier', cnt(salv.map((e) => `${e.f}/${e.tier}`))],
+    ['great calamities risen (runs / total / 2nd in run)', `${W.filter((w) => w.calamities.length).length} / ${cals.length} / ${W.filter((w) => w.calamities.length >= 2).length}`],
+    ['great calamities by key', cnt(cals.map((c) => c.key))],
+    ['first calamity day (median)', (() => { const d = W.map((w) => (w.calamities[0] || {}).day).filter(Boolean).sort((a, b) => a - b); return d.length ? d[Math.floor(d.length / 2)] : '-'; })()],
+    ['calamities slain / by rebellion break', `${cals.filter((c) => c.end).length} / ${cals.filter((c) => c.rebel).length}`],
+    ['scourges (total / by key / end)', `${W.flatMap((w) => w.scourges).length} / ${cnt(W.flatMap((w) => w.scourges).map((c) => c.key))} / ${cnt(W.flatMap((w) => w.scourges).map((c) => c.end || 'live'))}`],
+    ['rebellions (total / runs) by end', `${rebs.length} / ${W.filter((w) => w.rebellions.length).length} ${cnt(rebs.map((r) => `${r.hegemon}:${r.end || 'live'}`))}`],
+    ['crown cornered / church cornered (runs)', `${hegCorn('crown')} / ${hegCorn('church')} (by rebels holding capital: ${corn.filter((c) => c.crown && c.crown[1] === 'rebels').length} / ${corn.filter((c) => c.church && c.church[1] === 'rebels').length})`],
+    ['cornered by faction (runs)', cnt(corn.flatMap((c) => Object.keys(c)))],
+    ...W2_TOP_DAYS.filter((d) => d <= days).map((d) => { const v = W.map((w) => w.top[d]).filter(Boolean); return [`largest faction @ day ${d} (avg / max provinces)`, v.length ? `${mean(v.map((x) => x[1]))} / ${Math.max(...v.map((x) => x[1]))} (n=${v.length})` : '-']; }),
+  ];
+  return rows;
 }
 
 function summarize(res, days) {
@@ -390,6 +475,7 @@ function summarize(res, days) {
     ['calamity defeated (avg day)', `${res.filter((r) => r.calDefeated).length} (${Math.round(avg((r) => r.calDefDay) * N / Math.max(1, res.filter((r) => r.calDefeated).length))})`],
     ['dark age (game over)', res.filter((r) => r.over === 'darkness').length],
   ];
+  if (res.every((r) => r.w2)) rows.push(...w2Rows(res, days));
   if (res.every((r) => r.battle)) {
     // 전투 모드 표: 판들을 합친 값
     const sum = (f) => res.reduce((a, r) => a + f(r.battle), 0);

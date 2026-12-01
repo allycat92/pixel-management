@@ -257,7 +257,7 @@ Object.assign(Game, {
     const c0 = this._cap;
     if (c0 && c0.st === s && c0.day === s.day && c0.n === s.mercs.length) return c0;
     const out = { st: s, day: s.day, n: s.mercs.length, companyId: 0, tabs: [] };
-    const home = PROVINCE_KEYS.find((k) => PROVINCES[k].home) || PROVINCE_KEYS[0];
+    const home = homeProvince() || PROVINCE_KEYS[0];
     const cos = this.ownCompanies().filter((co) => this.members(co).length)
       .map((co) => ({ co, p: this.ownCompanyPower(co, this.members(co), 'hunt') })).sort((a, b) => b.p - a.p).slice(0, Stats.KN.BOARD_TOP);
     cos.forEach(({ co }) => {
@@ -329,7 +329,7 @@ Object.assign(Game, {
     const cap = this.battleCap();
     let level = 1;
     for (let L = 1; L <= cap; L++) if (tab.R[L] >= Stats.KN.BANDS[3]) level = L;
-    const home = PROVINCE_KEYS.find((k) => PROVINCES[k].home) || PROVINCE_KEYS[0];
+    const home = homeProvince() || PROVINCE_KEYS[0];
     const c = this.makeContract({ province: home, type: 'hunt', issuer: this.owner(home), level, size: 2 });
     c.relief = true;
     c.reward = Math.round(c.reward * 1.5);

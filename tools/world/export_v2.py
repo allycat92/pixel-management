@@ -103,6 +103,7 @@ ADD_ENEMIES = {
     '모래 벌레': {'tpl': 'slime', 'arch': 'blob', 'pal': {'M': '#c9a45a', 'D': '#8a6a30', 'L': '#e8d5a3', 'E': '#1b1420'}, 'big': True},
     '별똥 정령': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#c8c8ff', 'D': '#8a8ad8', 'L': '#ffffff', 'E': '#f2c94c'}},
 }
+BEASTS_DESC = '천 년을 잠들어 있던 고룡 이그니스가 잿불 요람에서 깨어나, 등뼈 산맥의 마물들을 이끌고 대륙을 집어삼키려 한다.'
 # 세계 2 의 마왕군: 언데드는 망자 군단으로 옮겼다 (주인 답 5, ownerDecisions undead). 괴물 목록은 JSON calamities.demons
 DEMONS_TEXT = {'unitName': '마족의 군세',
                'desc': '성광의 봉인이 무너지자 안개 늪 아래 잠들어 있던 마계의 문이 열렸다. 마왕 베르녹스가 마족의 군세를 이끌고 산 자의 땅을 노린다.',
@@ -121,6 +122,9 @@ TUNING = {
     'startControl': {'core': 70, 'border': 50},  # 시작 장악도: 수도·안쪽 / 다른 세력과 맞닿은 영지
     'campaignFlipAt': 50,                 # 길드 없는 결전 승리 뒤 장악도가 이 값 이하면 영지가 넘어간다 (수도 제외, 0 = 끔)
     'lastStandShare': 0.25,               # 결사 항전: 시작 영지의 이 몫 이하 (최소 2). 0 = 세계 1 의 「2곳 이하」
+    # M5 경제 (js/contract.js makeContract): 첫 큰 재앙이 토벌된 뒤 모든 의뢰 보수 ×0.67. 세계 2 는 재앙 뒤에도 세력 전쟁(상한 5)이
+    # 이어져 결전·전쟁 의뢰가 쏟아진다 — 봇 48×365 금화가 세계 1 의 약 5배(19.9만 vs 4만)였고, 거의 모두 토벌 뒤 결전(24만)·전쟁 분쟁(10.7만)
+    'afterCalamityPay': 0.67,
 }
 # JSON doctrine.bias 는 선호 순서 목록이다. 게임의 bias 는 가중치 표 (js/contract.js makeConflictContract)
 BIAS_WEIGHTS = [2, 1.5, 1.5, 1.2]
@@ -231,6 +235,8 @@ def build(J):
         s = seal_of[C[k]['seal']]
         patch_factions[k] = {'lairs': [C[k]['lair']], 'omen': s['omen'], 'rise': s['rise']}
     patch_factions['demons'].update({'monsters': C['demons']['monsters'], 'unitName': DEMONS_TEXT['unitName'], 'desc': DEMONS_TEXT['desc']})
+    # 마물 군단 설명에 「왕국과 맺은 맹약이 깨지자」를 쓰지 않는다: 세계 2 에서는 산의 문(부족 연합) 쪽에서 깨어날 수도 있다 (SPOILERS.md 4)
+    patch_factions['beasts']['desc'] = BEASTS_DESC
     patch_doctrines['demons'] = {'desc': DEMONS_TEXT['doctrineDesc']}
 
     W = {
@@ -266,6 +272,9 @@ def build(J):
         'landmarks': J['landmarks'],
         'iconTypes': J['iconTypes'],
         'rules': J['rules'],
+        # M5 엔딩 (원인 × 길드의 길): 선한 길의 화면 글만 (screen). 악의 길 갈래는 M9. 전면전 소식 글 (totalWar.news)
+        'endings': {e['key']: e['screen'] for e in J['endings'] if e.get('screen')},
+        'totalWar': {k: J['totalWar'][k] for k in ('news', 'prefix')},
     }
     return W
 
@@ -277,7 +286,7 @@ def js_value(v):
 def render_world(W):
     out = [HEADER, "'use strict';\n\n", 'const WORLD_V2 = {\n']
     for k, v in W.items():
-        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'patchFactions', 'patchDoctrines', 'addLoans', 'addEnemies', 'landmarks', 'regions', 'factionInfo') and isinstance(v, dict):
+        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'patchFactions', 'patchDoctrines', 'addLoans', 'addEnemies', 'landmarks', 'regions', 'factionInfo', 'endings') and isinstance(v, dict):
             out.append(f'  {k}: {{\n')
             for kk, vv in v.items():
                 out.append(f'    {json.dumps(kk)}: {js_value(vv)},\n')

@@ -685,6 +685,22 @@ const UI = (() => {
         el('p', { class: 'muted small', text: `살아남은 세력: ${(r.alive || Game.aliveFactions()).map((f) => FACTIONS[f].name).join(', ') || '없음'} · 이후 전쟁이 아닌 의뢰의 보수가 높아집니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
+    if (r.special === 'ending') {
+      // 세계 2 엔딩 (js/faction.js endGame · endingView, 글은 world_v2.json endings[].screen). 구원은 계속할 수 있다
+      const v = Game.endingView(r);
+      const F = r.cal ? FACTIONS[r.cal] : null;
+      const pic = r.key === 'salvation' ? eventArt('savior') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait dead-boss')))
+        : r.key === 'darkness' ? eventArt('darkness') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')))
+        : r.f ? el('div', { class: 'news-flags' }, factionFlag(r.f, 4)) : null;
+      return el('div', { class: 'report' },
+        el('div', { class: `report-banner ${v.good ? 'good great' : 'bad disaster'}`, text: v.banner }),
+        pic,
+        el('h3', { class: 'ending-title', text: `「${v.title}」` }),
+        v.lines.map((line) => el('p', { text: line })),
+        el('p', { class: 'muted', text: `${r.day}일 · 완수 ${s.stats.completed} · 실패 ${s.stats.failed} · 전사 ${s.stats.fallen} · 명성 ${s.rep}` }),
+        v.foot ? el('p', { class: 'muted small', text: v.foot }) : null,
+        el('div', { class: 'modal-actions' }, v.cont ? cont : null, restart));
+    }
     if (r.special === 'darkness') {
       const F = FACTIONS[s.calamity] || FACTIONS.demons;
       return el('div', { class: 'report' },

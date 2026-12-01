@@ -386,10 +386,11 @@ const WorldMap = (() => {
       if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
+      else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
       if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Y - 6 - 2 * z, 3, 3, '#ef6a6a');
     });
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
-    const home = WORLD.home;
+    const home = homeProvince();
     s.missions.forEach((mi, i) => {
       const [hx, hy] = PROVINCES[home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
       const total = Math.max(1, mi.returnDay - mi.startDay);
@@ -467,11 +468,11 @@ const WorldMap = (() => {
     }
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
     s.missions.forEach((mi, i) => {
-      const [hx, hy] = PROVINCES[WORLD.home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
+      const [hx, hy] = PROVINCES[homeProvince()].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
       const total = Math.max(1, mi.returnDay - mi.startDay);
       let p = clamp((s.day - mi.startDay + 0.5) / total, 0, 1);
       p = p < 0.5 ? p * 2 : (1 - p) * 2;
-      if (mi.contract.province === WORLD.home) p = 0.5;
+      if (mi.contract.province === homeProvince()) p = 0.5;
       const x = hx + (tx - hx) * p + (i % 3) * 4 - 4, y = hy + (ty - hy) * p - 4 - (i % 2) * 3;
       const co = Game.company(mi.units[0].companyId);
       if (co) ctx.drawImage(Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
@@ -495,7 +496,7 @@ const WorldMap = (() => {
       W = MAP_W; H = MAP_H; builtWorld = WORLD; baseKey = '';
       buildOwner();
       if (WORLD.id === 1) buildTerrain(); else prepare2();
-      if (!PROVINCES[selected]) selected = WORLD.home;
+      if (!PROVINCES[selected]) selected = homeProvince();
     }
     const cvs = document.createElement('canvas');
     cvs.width = W; cvs.height = H;

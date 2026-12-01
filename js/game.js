@@ -107,6 +107,7 @@ const Game = {
       if (st.version !== SAVE_VERSION) return false;
       this.state = st;
       installWorld(st.world || 1); // world 가 없는 옛 저장은 세계 1
+      if (st.home && PROVINCES[st.home]) setHome(st.home); // 세계 2 전면전의 「망명」으로 옮긴 본거지
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       let seedAdded = false;
