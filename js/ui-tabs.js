@@ -713,6 +713,7 @@
         fin ? deathWarning(fin) : null));
   }
 
+  let minorFoldOpen = false;   // 세계 2 세력 탭: 작은 세력 줄을 펼쳐 두었는지 (다시 그려도 유지)
   T.factions = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
@@ -732,13 +733,12 @@
           factionFlag(w.b, 2));
       })));
     }
-    root.append(el('h3', { class: 'group-title', text: '세력 목록' }));
-    root.append(el('div', { class: 'faction-grid' }, FACTION_KEYS.map((f) => {
+    const factionCard = (f) => {
       const F = FACTIONS[f];
       const v = Game.standing(f);
       const ss = Game.standingState(v);
       const provs = Game.provincesOf(f);
-      const loans = FACTION_LOANS[f] || []; // 세계 2 의 작은 세력은 아직 대여 장비가 없다
+      const loans = FACTION_LOANS[f] || [];
       if (Game.isDestroyed(f)) {
         return el('div', { class: 'card faction-card destroyed', style: `--fc:${F.color}` },
           el('div', { class: 'card-head' }, factionFlag(f, 4),
@@ -771,7 +771,21 @@
           const rs = Game.relationState(f, g);
           return el('span', { class: `chip ${rs.cls}`, title: `관계 ${Game.relation(f, g)}` }, factionFlag(g, 1), ` ${FACTIONS[g].short} ${rs.label}`);
         })));
-    })));
+    };
+    root.append(el('h3', { class: 'group-title', text: '세력 목록' }));
+    // 세계 2: 큰 세력 6 은 카드로, 작은 세력 4 는 한 줄로 접어 둔다 (펼치면 같은 카드)
+    const minors = WORLD.minors || [];
+    root.append(el('div', { class: 'faction-grid' }, FACTION_KEYS.filter((f) => !minors.includes(f)).map(factionCard)));
+    if (minors.length) {
+      root.append(el('details', { class: 'minor-fold', open: minorFoldOpen || null, ontoggle: (e) => { minorFoldOpen = e.target.open; } },
+        el('summary', { class: 'minor-row' }, el('b', { class: 'small', text: '작은 세력' }), minors.map((f) => {
+          const ss = Game.standingState(Game.standing(f));
+          return el('span', { class: `chip ${Game.isDestroyed(f) ? 'bad' : ''}`, title: FACTIONS[f].name }, factionFlag(f, 1),
+            Game.isDestroyed(f) ? ` ${FACTIONS[f].short} ☠` : ` ${FACTIONS[f].short} · 영토 ${Game.provincesOf(f).length} · `,
+            Game.isDestroyed(f) ? null : el('span', { class: ss.cls, text: `${ss.label} ${Game.standing(f)}` }));
+        })),
+        el('div', { class: 'faction-grid' }, minors.map(factionCard))));
+    }
     const news = s.log.filter((l) => l.kind === 'world').slice(0, 12);
     if (news.length) {
       root.append(el('h3', { class: 'group-title', text: '대륙 소식' }));

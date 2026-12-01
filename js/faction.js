@@ -21,7 +21,12 @@ Object.assign(Game, {
       }
     }
     s.provinces = {};
-    PROVINCE_KEYS.forEach((k) => { s.provinces[k] = { owner: PROVINCES[k].owner, control: 70 }; });
+    // 시작 장악도: 수도·안쪽 영지 / 다른 주인과 맞닿은 영지 (WORLD.tuning.startControl, 세계 1 은 둘 다 70)
+    const sc = WORLD.tuning.startControl;
+    PROVINCE_KEYS.forEach((k) => {
+      const border = !Object.values(CAPITALS).includes(k) && ADJACENCY[k].some((q) => PROVINCES[q].owner !== PROVINCES[k].owner);
+      s.provinces[k] = { owner: PROVINCES[k].owner, control: border ? sc.border : sc.core };
+    });
     s.wars = [];
     INITIAL_WARS.forEach(([a, b]) => this.startWar(a, b, true));
   },
@@ -110,7 +115,7 @@ Object.assign(Game, {
     s.loans = s.loans || {};
     this.aliveFactions().forEach((f) => {
       const v = this.standing(f);
-      (FACTION_LOANS[f] || []).forEach((def, i) => { // 세계 2 의 작은 세력은 아직 대여 장비가 없다
+      (FACTION_LOANS[f] || []).forEach((def, i) => { // 세계 2 의 작은 세력은 세계 정의의 addLoans (js/world.js installWorldTables)
         const key = this.loanKey(f, i);
         if (!s.loans[key] && v >= def.at) {
           const it = this.makeUniqueItem(def);
@@ -189,12 +194,37 @@ Object.assign(Game, {
 
   // ───────── 영토 ─────────
   owner(p) { return this.state.provinces[p].owner; },
-  provincesOf(f) { return PROVINCE_KEYS.filter((k) => this.owner(k) === f); },
+  // 주인 색인: 세력별 영지 목록과 전선 목록(reachable·frontOf)을 주인이 바뀔 때까지 모아 둔다 (migration.md §4.7).
+  // 주인은 setOwner 로만 바꾼다 (색인을 버린다). 돌려준 배열은 고치지 않는다 (filter 로 새 배열을 만들어 쓴다)
+  ownerIndex() {
+    const s = this.state;
+    if (this.ownIdx && this.ownIdx.prov === s.provinces) return this.ownIdx;
+    const by = {};
+    PROVINCE_KEYS.forEach((k) => { const o = s.provinces[k].owner; (by[o] = by[o] || []).push(k); });
+    this.ownIdx = { prov: s.provinces, by, reach: {}, front: {} };
+    return this.ownIdx;
+  },
+  setOwner(p, f) { this.state.provinces[p].owner = f; this.ownIdx = null; },
+  provincesOf(f) { return this.ownerIndex().by[f] || []; },
+  // 세력의 시작 영지 수 (세계 정의의 주인 그대로)
+  startProvinces(f) {
+    if (!this.startCount || this.startCount.world !== WORLD) {
+      this.startCount = { world: WORLD, n: {} };
+      PROVINCE_KEYS.forEach((k) => { const o = PROVINCES[k].owner; this.startCount.n[o] = (this.startCount.n[o] || 0) + 1; });
+    }
+    return this.startCount.n[f] || 0;
+  },
+  // 결사 항전: 영지가 이만큼 이하 (세계 1 은 2곳, 세계 2 는 시작 영지의 25% · 최소 2)
+  lastStandAt(f) { const sh = WORLD.tuning.lastStandShare; return sh ? Math.max(2, Math.floor(this.startProvinces(f) * sh)) : 2; },
   strength(f) {
     if (!f || FACTIONS[f].neutral) return 0;
+    const T = WORLD.tuning;
     const n = this.provincesOf(f).length;
-    const desperate = n <= 2 && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
-    return Math.max(5, Math.round((FACTIONS[f].strength * 0.5 + n * 12 + this.state.factions[f].mod) * desperate));
+    const desperate = n <= this.lastStandAt(f) && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
+    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight;
+    let mod = this.state.factions[f].mod;
+    if (T.modCap && !this.isCalamity(f)) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 세계 2: 의뢰로 쌓인 mod 는 기본 국력의 25% 까지
+    return Math.max(5, Math.round((base + mod) * desperate));
   },
   isCapital(p) { return Object.entries(CAPITALS).some(([f, c]) => c === p && this.owner(p) === f); },
   // 패권국의 수도는 길드가 개입하거나 재앙이 쳐들어오지 않는 한 함락되지 않는다
@@ -204,14 +234,27 @@ Object.assign(Game, {
   provinceOpen(p) { return PROVINCES[p].tier <= this.rankIndex(); },
   // a 세력과 b 세력이 맞닿은 지방 (a 소유 지방 중 b와 인접한 곳)
   frontOf(a, b) {
-    return this.provincesOf(a).filter((p) => ADJACENCY[p].some((q) => this.owner(q) === b));
+    const idx = this.ownerIndex(), key = `${a}>${b}`;
+    return idx.front[key] || (idx.front[key] = this.provincesOf(a).filter((p) => ADJACENCY[p].some((q) => this.owner(q) === b)));
   },
   doctrine(f) { return DOCTRINES[f] || DOCTRINES.cities; },
   // att 세력이 칠 수 있는 def 세력의 지방 (원정 거리 안)
   reachable(att, def) {
+    const idx = this.ownerIndex(), key = `${att}>${def}`;
+    if (idx.reach[key]) return idx.reach[key];
     const reach = this.doctrine(att).reach;
     const mine = this.provincesOf(att);
-    return this.provincesOf(def).filter((p) => mine.some((q) => PROV_DIST[q][p] <= reach));
+    return (idx.reach[key] = this.provincesOf(def).filter((p) => mine.some((q) => PROV_DIST[q][p] <= reach)));
+  },
+  // 이 전쟁에서 att 가 누를 전선: 세계 2 는 집중 전선 (w.focus[att] — 넘어가거나 focusDays 가 지날 때까지 같은 곳), 세계 1 은 날마다 무작위
+  pressTarget(att, w, fronts) {
+    const days = WORLD.tuning.focusDays;
+    if (!days || !w) return pick(fronts);
+    const s = this.state, fo = (w.focus = w.focus || {}), cur = fo[att];
+    if (cur && s.day < cur.until && fronts.includes(cur.p)) return cur.p;
+    const p = pick(fronts);
+    fo[att] = { p, until: s.day + days };
+    return p;
   },
   // 공세 쪽 고르기: 국력 × 호전성
   pickAttacker(a, b) {
@@ -236,7 +279,7 @@ Object.assign(Game, {
   transferProvince(p, to, r) {
     const pr = this.state.provinces[p];
     const from = pr.owner;
-    pr.owner = to;
+    this.setOwner(p, to);
     pr.control = 35;
     const war = this.war(from, to);
     if (war) { war.score += war.a === to ? 15 : -15; war.weariness += 6; }
@@ -340,7 +383,7 @@ Object.assign(Game, {
     spawn.forEach((p) => {
       const from = this.owner(p);
       s.calamityOrigin[p] = from;
-      s.provinces[p].owner = key;
+      this.setOwner(p, key);
       s.provinces[p].control = 80;
       if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key, r);
     });
@@ -368,7 +411,7 @@ Object.assign(Game, {
         const near = ADJACENCY[p].map((q) => this.owner(q)).filter((o) => FACTION_KEYS.includes(o) && !this.isDestroyed(o));
         to = near.length ? near.sort((a, b) => this.strength(b) - this.strength(a))[0] : 'locals';
       }
-      s.provinces[p].owner = to;
+      this.setOwner(p, to);
       s.provinces[p].control = 50;
     });
     s.wars = s.wars.filter((w) => !w.calamity);
@@ -389,12 +432,13 @@ Object.assign(Game, {
       const o = this.owner(p);
       if (!this.warsOf(o).length && s.provinces[p].control < 70) s.provinces[p].control += 1;
     });
+    const T = WORLD.tuning;
     const press = (att, def, w) => {
       const fronts = this.reachable(att, def);
       if (!fronts.length) return;
-      const p = pick(fronts);
+      const p = this.pressTarget(att, w, fronts);
       const ratio = this.strength(att) / this.strength(def);
-      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2);
+      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul;
       if (this.isGuardedCapital(p, att)) this.changeControl(p, -rand(0, 2), null); // 패권국 수도는 일상 압박으로 함락되지 않음
       else if (this.isCapital(p)) this.changeControl(p, hit * 0.6, att);       // 약소국의 수도는 끈질기게 버티지만 결국 무너진다
       else this.changeControl(p, hit, att);
@@ -406,7 +450,7 @@ Object.assign(Game, {
         // 동맹 세력의 반격 (재앙의 공세는 아래에서 하루 한 번)
         const ally = w.b;
         if (Math.random() < 0.3) press(ally, w.a, w);
-      } else if (Math.random() < 0.6) {
+      } else if (Math.random() < T.pressChance) {
         // 양측이 번갈아 상대 전선을 압박
         const att = this.pickAttacker(w.a, w.b);
         press(att, att === w.a ? w.b : w.a, w);
@@ -451,6 +495,9 @@ Object.assign(Game, {
       // 길드가 빠진 결전은 결정타가 되지 못한다: 장악도를 크게 깎을 뿐
       this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}의 승리 (길드는 참전하지 않았습니다)`, 'world');
       if (this.owner(p) === def) this.changeControl(p, this.isCapital(p) ? -20 : -35, att);
+      // 세계 2: 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
+      const flipAt = WORLD.tuning.campaignFlipAt;
+      if (flipAt && this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt) this.transferProvince(p, att);
     } else {
       this.changeControl(p, 20);
       const w = this.war(att, def);
@@ -477,9 +524,10 @@ Object.assign(Game, {
     const decl = [];
     // 재앙이 대두하면 세력들은 서로 칼을 겨누지 않는다
     if (!s.calamity) alive.forEach((a) => alive.forEach((b) => { if (a !== b) decl.push([a, b]); }));
+    const cap = WORLD.tuning;
     shuffle(decl).forEach(([a, b]) => {
-      if (s.wars.length >= 3 || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
-      if (this.warsOf(a).length >= 2) return;
+      if (s.wars.length >= cap.warCap || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
+      if (this.warsOf(a).length >= cap.warCapPer) return;
       const d = this.doctrine(a);
       const t = d.targets[b] || 1;
       const threshold = d.warAt + (d.targets[b] ? 10 : -15); // 주적이 아니면 웬만해선 먼저 치지 않는다

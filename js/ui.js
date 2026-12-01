@@ -2,7 +2,9 @@
 // 각 탭 화면은 ui-tabs.js 에서 UI.tabs 에 등록한다.
 'use strict';
 
-const FACTION_MARK = { crown: 3, north: 1, cities: 0, church: 1, elves: 2, clans: 3, beasts: 2, demons: 1, locals: 0 };
+const FACTION_MARK = { crown: 3, north: 1, cities: 0, church: 1, elves: 2, clans: 3, beasts: 2, demons: 1, locals: 0,
+  // 세계 2: 작은 세력과 새 재앙 (깃발 무늬 0 사각 · 1 마름모 · 2 늑대 · 3 검 중에서, 문장 그림이 오기 전 자리 채움)
+  jarls: 2, marsh: 1, corsairs: 3, khan: 0, dead: 1, blight: 2, deep: 0 };
 
 const UI = (() => {
   let tab = 'companies';

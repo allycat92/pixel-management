@@ -26,31 +26,63 @@ OUT_MAP = os.path.join(ROOT, 'js', 'worlds', 'v2_map.js')
 HEADER = ('// 생성물 — 손으로 고치지 않는다. tools/world/export_v2.py 가 docs/world_v2/world_v2.json 에서 만든다\n'
           '// (다시 만들기: python3 tools/world/export_v2.py, 검사: node tools/world/check.js)\n')
 
-# ── JSON 에 없는, 게임이 세력 표에 바로 쓰는 값 (M1 자리 채움. M3·M4 에서 다듬는다) ──
+# ── JSON 에 없는, 게임이 세력 표에 바로 쓰는 값 (M1 자리 채움, M3 에서 다듬음) ──
 # 작은 세력 병사 외형: 이미 있는 세력의 병사 정의를 그대로 쓰고 색만 자기 세력 색으로 (js/world.js factionSoldierLook 의 tint)
 # 정예 용병 특성도 같은 세력의 것을 빌린다 (FACTION_TRAITS)
 SOLDIER_FROM = {'jarls': 'north', 'marsh': 'clans', 'corsairs': 'cities', 'khan': 'cities'}
-# 강령 설명 (JSON 의 doctrine 에는 desc 가 없다)
+# 강령 설명 (JSON 의 doctrine 에는 desc 가 없다). 근거: docs/world_v2/lore/final/factions.md 의 각 세력 절 (제안 줄은 쓰지 않음)과 JSON doctrine.targets
 DOCTRINE_DESC = {
-    'jarls': '야를은 피오르 밖의 일에 좀처럼 나서지 않는다. 다만 겨울이 깊어지면 긴배를 띄워 약한 이웃의 숲을 친다.',
-    'marsh': '흑수는 늪을 떠나지 않는다. 마을을 태운 교단을 잊지 않으며, 늪에 들어온 적에게는 끝까지 버틴다.',
-    'corsairs': '형제단은 자유 도시의 바다 독점을 깨려 한다. 바닷길을 타고 먼 해안까지 습격한다.',
-    'khan': '칸의 기마궁수는 멈추지 않는다. 노예 상인을 사냥하며 자유 도시의 교역로를 노린다.',
+    'jarls': '야를은 피오르 밖의 일에 좀처럼 나서지 않는다. 발렌 공작가와는 한 솥을 나누는 사이라 북부의 적은 곧 야를의 적이다. '
+             '긴배 용골감을 베러 고대 숲 가장자리로 도끼를 들고 내려가, 엘프와 자주 부딪친다.',
+    'marsh': '흑수는 늪을 떠나지 않는다. 마을을 태운 교단의 심문관과, 둑을 쌓아 물길을 말리는 왕국 일꾼을 잊지 않는다. '
+             '먼저 칼을 뽑는 일은 드물지만, 늪에 들어온 적은 물길이 기억한다.',
+    'corsairs': '금화 헌장 뒤 바다에서 밀려난 어민의 후손들이다. 의회의 바다 독점을 깨려고 의회 깃발을 단 배라면 어디든 쫓아가며, '
+                '바닷길을 타고 먼 해안까지 습격한다.',
+    'khan': '말을 탈 줄 알면 누구나 전사다. 칸의 기마궁수는 노예 상인을 사냥하고, 사슬 장사를 눈감아 주는 자유 도시의 교역로를 노린다. '
+            '붉은 모래 부족 연합과는 형제로 지낸다.',
+}
+# 작은 세력의 대여 장비 (js/world.js FACTION_LOANS 와 같은 모양: 45 신뢰·75 맹우). JSON loans 의 이름이 물건이면 그 이름을 쓰고,
+# 짐승·배·지도처럼 물건이 아닌 것은 그 세력의 물건으로 바꿨다. 큰 세력보다 조금 작게 (45 ≈ 18, 75 ≈ 22~24)
+MINOR_LOANS = {
+    'jarls': [{'at': 45, 'base': 'leather', 'name': '서리 늑대 모피 망토', 'bonus': {'hp': 14, 'dex': 5}},
+              {'at': 75, 'base': 'sword', 'name': '야를의 긴배 도끼', 'bonus': {'str': 14, 'hp': 8}}],
+    'marsh': [{'at': 45, 'base': 'amulet', 'name': '늪 안내인의 갈대 끈', 'bonus': {'hp': 8, 'dex': 6, 'int': 4}},
+              {'at': 75, 'base': 'dagger', 'name': '흑수 독침 투창', 'bonus': {'dex': 14, 'str': 8}}],
+    'corsairs': [{'at': 45, 'base': 'dagger', 'name': '붉은 돛 단검', 'bonus': {'dex': 11, 'str': 6}},
+                 {'at': 75, 'base': 'ring', 'name': '크림슨의 금화 반지', 'bonus': {'str': 7, 'dex': 8, 'int': 7}}],
+    'khan': [{'at': 45, 'base': 'leather', 'name': '초원 기수의 가죽 조끼', 'bonus': {'hp': 12, 'dex': 7}},
+             {'at': 75, 'base': 'bow', 'name': '칸의 각궁', 'bonus': {'dex': 16, 'str': 6}}],
 }
 # 새 재앙 3종: JSON calamities 에 없는 짧은 이름·병력 이름·설명과 강령 (재앙 강령은 기존 마물·마왕군과 같은 틀)
+# 근거: docs/world_v2/LORE.md 봉인 절 (가두는 것·깨어날 때)과 lore/final/seals.md 「맺어진 날」
 CALAMITY_TEXT = {
     'dead': {'short': '망자군', 'unitName': '망자 군단',
-             'desc': '서리 무덤의 봉인이 끊기자 얼음 왕관의 망자왕 할바르가 깨어났다. 쓰러진 자를 일으켜 세우며 남쪽으로 내려온다.',
-             'doctrine': {'name': '영원한 겨울', 'motto': '산 자는 모두 우리 곁에 눕는다.',
-                          'desc': '망자 군단은 협상하지 않는다. 쓰러진 자를 망자로 일으켜 끝없이 세를 불린다.'}},
+             'desc': '겨울 파수가 끊기자 서리 협곡의 검은 제단이 열렸다. 얼음 왕관을 쓴 망자왕 할바르가 손을 들면 쓰러진 이들이 다시 일어나 그 뒤에 줄을 선다.',
+             'doctrine': {'name': '망자의 행렬', 'motto': '쓰러진 자는 모두 일어나 줄을 선다.',
+                          'desc': '망자 군단은 협상하지 않는다. 쓰러진 자를 일으켜 줄 세우며 끝없이 세를 불린다.'}},
     'blight': {'short': '뒤틀린 숲', 'unitName': '뒤틀린 숲의 괴물',
-               'desc': '뿌리의 봉인석이 갈라지자 세계수 뿌리 밑의 썩은 뿌리 모르그라스가 깨어났다. 숲이 미쳐 날뛴다.',
-               'doctrine': {'name': '썩은 뿌리', 'motto': '숲은 모든 것을 삼킨다.',
-                            'desc': '뒤틀린 숲은 협상하지 않는다. 숲이 닿는 곳마다 뿌리를 내리며 끝없이 세를 불린다.'}},
+               'desc': '봉인석이 갈라지자 세계수 그루터기에서 검은 뿌리가 솟았다. 썩은 뿌리 모르그라스의 숨이 닿은 나무들이 뒤틀리며 사람과 엘프를 가리지 않고 덮친다.',
+               'doctrine': {'name': '썩은 뿌리', 'motto': '숨이 닿은 것은 모두 뒤틀린다.',
+                            'desc': '뒤틀린 숲은 협상하지 않는다. 숲이 닿는 곳마다 검은 뿌리를 내리며 끝없이 세를 불린다.'}},
     'deep': {'short': '심연', 'unitName': '심연의 무리',
-             'desc': '잠긴 종이 울리자 가라앉은 왕 탈라쿤이 종탑 암초 아래에서 일어났다. 바다가 해안을 삼키기 시작한다.',
-             'doctrine': {'name': '가라앉은 노래', 'motto': '바다는 모든 것을 끌어내린다.',
+             'desc': '종탑 암초의 종이 울리자 가라앉은 왕 탈라쿤이 깊은 물에서 일어났다. 그가 몸을 뒤척일 때마다 바닷물이 해안 마을의 문지방을 넘는다.',
+             'doctrine': {'name': '깊은 물', 'motto': '종이 울렸다. 바다가 뭍을 되찾는다.',
                           'desc': '심연의 무리는 협상하지 않는다. 바닷길을 타고 해안을 덮치며 끝없이 세를 불린다.'}},
+}
+# 큰 세력: JSON 의 색·설명과 강령의 AI 값(targets 등)을 세계 1 의 강령 위에 덮는다 (desc·bias·activity·pay 는 세계 1 그대로)
+MAJOR_PATCH_KEYS = ('color', 'accent', 'desc')
+DOCTRINE_AI_KEYS = ('aggression', 'warAt', 'peaceAt', 'reach', 'defense', 'targets', 'drift')
+# 세계 진행 조정값 (js/faction.js, migration.md §4). 세계 1 의 값은 js/worlds/v1.js tuning (오늘 그대로)
+TUNING = {
+    'warCap': 5, 'warCapPer': 2,          # 전쟁 상한: 전체 / 세력당 (rules.warCap)
+    'pressChance': 0.7,                   # 전쟁마다 하루 전선 압박 확률
+    'pressMul': 2.5,                      # 압박 피해 배율 (봇 24×365: 3 은 세계 1 보다 영지가 40% 빨리 넘어가 2.5)
+    'focusDays': 12,                      # 집중 전선: 한 지방을 넘어가거나 이만큼 지날 때까지 누른다 (0 = 끔, 날마다 무작위 전선)
+    'provinceWeight': round(156 / 89, 4), # 영지당 국력 (156/N: 영지 국력 합을 세계 1 의 13×12 와 같게)
+    'modCap': 0.25,                       # 의뢰로 쌓인 mod 상한 (기본 국력 대비, 0 = 없음)
+    'startControl': {'core': 70, 'border': 50},  # 시작 장악도: 수도·안쪽 / 다른 세력과 맞닿은 영지
+    'campaignFlipAt': 50,                 # 길드 없는 결전 승리 뒤 장악도가 이 값 이하면 영지가 넘어간다 (수도 제외, 0 = 끔)
+    'lastStandShare': 0.25,               # 결사 항전: 시작 영지의 이 몫 이하 (최소 2). 0 = 세계 1 의 「2곳 이하」
 }
 # JSON doctrine.bias 는 선호 순서 목록이다. 게임의 bias 는 가중치 표 (js/contract.js makeConflictContract)
 BIAS_WEIGHTS = [2, 1.5, 1.5, 1.2]
@@ -129,7 +161,12 @@ def build(J):
                            'release': c['release'], 'seal': c['seal']}
         add_doctrines[k] = calamity_doctrine(t['doctrine'])
     # 세계 2 에서 기존 재앙의 근거지·전조·대두 글을 바꾼다 (마왕군 둥지는 안개 늪 하나 — 답 5. 세계 1 로 돌아가면 되돌린다)
-    patch_factions = {}
+    patch_factions, patch_doctrines, add_loans = {}, {}, {}
+    for f in majors:
+        patch_factions[f] = {k: F[f][k] for k in MAJOR_PATCH_KEYS}
+        patch_doctrines[f] = {k: F[f]['doctrine'].get(k, {} if k in ('targets', 'drift') else None) for k in DOCTRINE_AI_KEYS}
+    for f in minors:
+        add_loans[f] = MINOR_LOANS[f]
     for k in ('beasts', 'demons'):
         s = seal_of[C[k]['seal']]
         patch_factions[k] = {'lairs': [C[k]['lair']], 'omen': s['omen'], 'rise': s['rise']}
@@ -149,6 +186,9 @@ def build(J):
         'addDoctrines': add_doctrines,
         'traitsFrom': traits_from,
         'patchFactions': patch_factions,
+        'patchDoctrines': patch_doctrines,
+        'addLoans': add_loans,
+        'tuning': TUNING,
         'factionInfo': {f: {'tier': F[f]['tier'], 'alignment': F[f]['alignment'], 'homeland': F[f]['homeland'], 'seal': F[f]['seal'],
                             'doctrine': F[f]['doctrine']} for f in living},
         'provinces': provinces,
@@ -173,7 +213,7 @@ def js_value(v):
 def render_world(W):
     out = [HEADER, "'use strict';\n\n", 'const WORLD_V2 = {\n']
     for k, v in W.items():
-        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'landmarks', 'regions', 'factionInfo') and isinstance(v, dict):
+        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'patchFactions', 'patchDoctrines', 'addLoans', 'landmarks', 'regions', 'factionInfo') and isinstance(v, dict):
             out.append(f'  {k}: {{\n')
             for kk, vv in v.items():
                 out.append(f'    {json.dumps(kk)}: {js_value(vv)},\n')

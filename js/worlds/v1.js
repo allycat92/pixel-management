@@ -20,6 +20,11 @@ const WORLD_V1 = {
     'elves|clans': -10,
   },
   initialWars: [['crown', 'north'], ['cities', 'clans']],
+  // 세계 진행 조정값 (js/faction.js, docs/world_v2/migration.md §4). 세계 1 은 2026-11 의 동작 그대로 (md5 기준)
+  // warCap/warCapPer 전쟁 상한 (전체/세력당), pressChance·pressMul 하루 전선 압박 확률·피해 배율, focusDays 집중 전선 (0 = 날마다 무작위 전선),
+  // provinceWeight 영지당 국력, modCap 의뢰 mod 상한 (0 = 없음), startControl 시작 장악도, campaignFlipAt 길드 없는 결전 승리로 넘어가는 장악도 (0 = 안 넘어감),
+  // lastStandShare 결사 항전 몫 (0 = 2곳 이하)
+  tuning: { warCap: 3, warCapPer: 2, pressChance: 0.6, pressMul: 1, focusDays: 0, provinceWeight: 12, modCap: 0, startControl: { core: 70, border: 70 }, campaignFlipAt: 0, lastStandShare: 0 },
   // tier: 활동에 필요한 길드 등급, terrain: 지형(몬스터·배경), pos: 320×180 지도 위 중심
   provinces: {
     royal:      { short: '왕도', name: '왕도 크라운홀', terrain: 'plains', owner: 'crown', tier: 0, pos: [150, 112], home: true,

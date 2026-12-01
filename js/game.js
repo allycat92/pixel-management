@@ -583,7 +583,7 @@ const Game = {
     return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
   },
   shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0))); },
-  sellPrice(item) { return Math.round(item.price * 0.4); },
+  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1)); }, // 세계 2 붉은 돛 형제단 신뢰: 판매가 +20%
 
   refreshShop() {
     const s = this.state;

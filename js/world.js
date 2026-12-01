@@ -231,7 +231,7 @@ const PROV_DIST = {};
 const HOPS = {};
 
 // ───────── 세계 설치 ─────────
-// WORLD: 지금 설치된 세계 정의 (id, map {w, h}, home …). 새 게임은 s.world, 불러오기는 s.world || 1 로 installWorld 를 부른다
+// WORLD: 지금 설치된 세계 정의 (id, map {w, h}, home, tuning …). 새 게임은 s.world, 불러오기는 s.world || 1 로 installWorld 를 부른다
 // 세계 2 (js/worlds/v2.js, tools/world/export_v2.py 생성물)는 그 파일을 읽은 곳(게임·봇)에서만 있다
 const WORLDS = { 1: WORLD_V1 };
 if (typeof WORLD_V2 !== 'undefined') WORLDS[2] = WORLD_V2;
@@ -262,7 +262,7 @@ function worldLabels() {
   worldLabelCache[WORLD.id] = lab;
   return lab;
 }
-// 세계가 세력 표(FACTIONS·DOCTRINES·FACTION_TRAITS)에 더하거나 바꾼 것. 다른 세계를 설치하면 먼저 되돌린다 (세계 1 의 표는 오늘 그대로)
+// 세계가 세력 표(FACTIONS·DOCTRINES·FACTION_LOANS·FACTION_TRAITS)에 더하거나 바꾼 것. 다른 세계를 설치하면 먼저 되돌린다 (세계 1 의 표는 오늘 그대로)
 const worldUndo = [];
 function undoWorldTables() {
   while (worldUndo.length) {
@@ -290,6 +290,9 @@ function installWorldTables(W) {
     setWorldEntry(FACTIONS, f, F);
   });
   Object.entries(W.addDoctrines || {}).forEach(([f, d]) => setWorldEntry(DOCTRINES, f, d));
+  // 큰 세력의 강령 AI 값(주적·관계 경향·끈기 …)을 그 세계 값으로. 이름·표어·설명·의뢰 성향은 그대로
+  Object.entries(W.patchDoctrines || {}).forEach(([f, patch]) => setWorldEntry(DOCTRINES, f, { ...DOCTRINES[f], ...patch }));
+  Object.entries(W.addLoans || {}).forEach(([f, loans]) => setWorldEntry(FACTION_LOANS, f, loans));
   Object.entries(W.traitsFrom || {}).forEach(([f, src]) => setWorldEntry(FACTION_TRAITS, f, FACTION_TRAITS[src]));
 }
 function installWorld(n) {

@@ -103,6 +103,17 @@ check(['dead', 'blight', 'deep'].every((c) => ADD[c] && ADD[c].calamity && V2.ad
   'new calamities have FACTIONS/DOCTRINES entries and an existing lair');
 const docKeys = ['name', 'motto', 'desc', 'aggression', 'warAt', 'peaceAt', 'reach', 'defense', 'targets', 'drift', 'activity', 'bias', 'pay'];
 check(Object.values(V2.addDoctrines).every((d) => docKeys.every((k) => d[k] != null) && !Array.isArray(d.bias)), 'added doctrines have the game shape (bias as weights)');
+// M3: 큰 세력의 색·강령 AI 값, 작은 세력의 대여 장비, 세계별 진행 조정값
+check(V2.majors.every((f) => V2.patchFactions[f] && V2.patchFactions[f].color === J.factions[f].color && V2.patchFactions[f].accent === J.factions[f].accent),
+  'majors take world_v2.json colours/accents');
+check(V2.majors.every((f) => V2.patchDoctrines[f] && same(V2.patchDoctrines[f].targets, J.factions[f].doctrine.targets || {}) && V2.patchDoctrines[f].defense === J.factions[f].doctrine.defense),
+  'majors take world_v2.json doctrine targets/defense');
+const BASES = ['sword', 'bow', 'staff', 'dagger', 'mace', 'plate', 'leather', 'robe', 'ring', 'amulet'];
+check(V2.minors.every((f) => (V2.addLoans[f] || []).length === 2 && V2.addLoans[f].every((l, i) => l.at === [45, 75][i] && BASES.includes(l.base) && l.name && Object.keys(l.bonus).length)),
+  'minor factions have two loans (45/75) on existing item bases');
+check(same(Object.keys(ctx.V1.tuning).sort(), Object.keys(V2.tuning).sort()), 'world 1 and world 2 tuning tables have the same keys');
+check(ctx.V1.tuning.warCap === 3 && V2.tuning.warCap === J.rules.warCap.total && V2.tuning.warCapPer === J.rules.warCap.perFaction, `war cap: world 1 3, world 2 ${V2.tuning.warCap}/${V2.tuning.warCapPer} (rules.warCap)`);
+check(Math.abs(V2.tuning.provinceWeight * N - 13 * 12) < 0.01, `province weight ${V2.tuning.provinceWeight} = 156/${N}`);
 
 // ── 봉인 ──
 V2.seals.forEach((s) => {
@@ -157,8 +168,8 @@ check(!noTouch.length, `every land adjacency touches in the raster (${noTouch.sl
 const g = {};
 vm.createContext(g);
 vm.runInContext(['js/data.js', 'js/classes.js', 'js/worlds/v1.js', 'js/worlds/v2.js', 'js/worlds/v2_map.js', 'js/world.js', 'js/content.js'].map(read).join('\n')
-  + '\nthis.T = () => JSON.stringify({ F: Object.entries(FACTIONS), D: Object.entries(DOCTRINES), T: Object.entries(FACTION_TRAITS), FACTION_KEYS, CALAMITY_KEYS, CAPITALS, INITIAL_RELATIONS, INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W, MAP_H });'
-  + '\nthis.installWorld = installWorld; this.provinceAt = provinceAt; this.X = () => ({ FACTIONS, DOCTRINES, FACTION_KEYS, PROVINCE_KEYS, HOPS, CAPITALS, MAP_W, MAP_H });', g, { filename: 'game-world.js' });
+  + '\nthis.T = () => JSON.stringify({ F: Object.entries(FACTIONS), D: Object.entries(DOCTRINES), L: Object.entries(FACTION_LOANS), T: Object.entries(FACTION_TRAITS), FACTION_KEYS, CALAMITY_KEYS, CAPITALS, INITIAL_RELATIONS, INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W, MAP_H });'
+  + '\nthis.installWorld = installWorld; this.provinceAt = provinceAt; this.X = () => ({ FACTIONS, DOCTRINES, FACTION_LOANS, FACTION_KEYS, PROVINCE_KEYS, HOPS, CAPITALS, MAP_W, MAP_H });', g, { filename: 'game-world.js' });
 const t1 = g.T();
 const demons1 = g.X().FACTIONS.demons;
 g.installWorld(2);
@@ -168,10 +179,13 @@ check(['jarls', 'marsh', 'corsairs', 'khan', 'dead', 'blight', 'deep'].every((f)
 check(V2.minors.every((f) => X.FACTIONS[f].soldier === X.FACTIONS[V2.addFactions[f].soldierFrom].soldier && X.FACTIONS[f].perk), 'installWorld(2): minor soldier def reused, perk present');
 check(['dead', 'blight', 'deep'].every((f) => X.FACTIONS[f].monsters.length >= 1), 'installWorld(2): new calamities have known monsters');
 check(same(X.FACTIONS.demons.lairs, ['mist']), 'installWorld(2): demons lair = mist');
+check(X.FACTIONS.crown.color === J.factions.crown.color && X.FACTIONS.north.color === J.factions.north.color && X.FACTIONS.crown.soldier, 'installWorld(2): crown purple, north navy (soldier def kept)');
+check(V2.majors.every((f) => same(X.DOCTRINES[f].targets, J.factions[f].doctrine.targets || {}) && X.DOCTRINES[f].motto && X.DOCTRINES[f].bias), 'installWorld(2): major doctrines patched (targets from JSON, motto/bias kept)');
+check(V2.minors.every((f) => X.FACTION_LOANS[f] && X.FACTION_LOANS[f].length === 2), 'installWorld(2): minor loans in FACTION_LOANS');
 check(Object.keys(X.HOPS).length === 89 && X.HOPS.royal === 0, 'installWorld(2): HOPS from royal');
 check(K.every((k) => g.provinceAt(...P[k].pos) === k) && g.provinceAt(0, 0) === null, 'installWorld(2): provinceAt reads the label raster');
 g.installWorld(1);
-check(g.T() === t1, 'installWorld(1) after (2): world 1 tables identical (FACTIONS, DOCTRINES, traits, provinces, distances)');
+check(g.T() === t1, 'installWorld(1) after (2): world 1 tables identical (FACTIONS, DOCTRINES, loans, traits, provinces, distances)');
 check(g.X().FACTIONS.demons === demons1, 'installWorld(1) after (2): original faction objects restored');
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks passed');

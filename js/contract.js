@@ -321,7 +321,7 @@ Object.assign(Game, {
     const defender = attacker === w.a ? w.b : w.a;
     const fronts = this.reachable(attacker, defender);
     if (!fronts.length) return;
-    const p = pick(fronts);
+    const p = this.pressTarget(attacker, w, fronts); // 세계 2 는 공세 쪽이 누르고 있는 집중 전선에서 (세계 1 은 무작위 그대로)
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
@@ -403,7 +403,11 @@ Object.assign(Game, {
     const { allMembers } = this.unitParts(units);
     let d = contract.days;
     if (allMembers.length) d += this.partyMods(allMembers).days;
-    if (PROVINCES[contract.province].terrain === 'forest' && this.perk('elves')) d -= 1;
+    const P = PROVINCES[contract.province];
+    if (P.terrain === 'forest' && this.perk('elves')) d -= 1;
+    // 세계 2 작은 세력의 신뢰 혜택 (세계 1 에는 그 세력이 없어 perk 가 늘 거짓): 흑수 — 늪지, 칸국 — 사막·오아시스 길의 초원
+    if (P.terrain === 'swamp' && this.perk('marsh')) d -= 1;
+    if ((P.terrain === 'desert' || (P.terrain === 'plains' && P.region === 'oasisroad')) && this.perk('khan')) d -= 1;
     return Math.max(1, d);
   },
 
@@ -510,6 +514,7 @@ Object.assign(Game, {
     }
 
     const mods = this.partyMods(allMembers.length ? allMembers : []);
+    if (this.perk('jarls') && (PROVINCES[c.province] || {}).terrain === 'frost') mods.injury *= 0.7; // 세계 2 야를 연맹 신뢰: 설원 의뢰 부상 -30%
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
