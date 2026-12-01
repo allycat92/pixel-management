@@ -64,7 +64,7 @@ Object.assign(Game, {
   pickProvince() {
     const s = this.state, r = this.rankIndex();
     const list = PROVINCE_KEYS.filter((p) => this.provinceOpen(p) && this.willHire(this.owner(p)));
-    if (!list.length) return 'royal';
+    if (!list.length) return homeProvince(); // 열린 곳이 없으면 길드 본거지 (총력전 망명 중이면 옮겨 간 본거지 — 적지에 의뢰를 내지 않는다)
     const w = list.map((p) => {
       const [lo, hi] = TIER_LEVELS[PROVINCES[p].tier];
       return 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
