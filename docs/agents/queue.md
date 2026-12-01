@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
-| GPT | `Q38-symbol-view-qa` | READY | (다시 올림) 보고 `985adc6` 의 결함 2개(스킬 이름표가 부대 이름 가림, 범례 「고유」 없음)를 총괄이 고쳤다 → **같은 재현(3838·3831·3850)으로 고쳐졌는지 확인만** 해서 보고 (`tasks/Q38-symbol-view-qa.md` 「FIX 확인」 절) |
+| GPT | `Q38-symbol-view-qa` | **DONE** (12-02, `63715db`): 두 수정 확인(겹침 없음, 범례 「고유」), 결과 독립 3/3. 남은 것 — 새 부대 이름표가 생길 때 스킬 이름표가 한 프레임에 68px 튐 → 총괄이 고침(한 번 잡은 쪽 자리를 지킴) |
 | GPT | `G59-landmark-icons` | READY | 새 지도 랜드마크 아이콘 12종(성·요새·신전·탑·동굴·둥지·시장·항구·샘·폐허·봉인·하늘의 문), G54~G58 그림체, 지도 위 16~24px 에서 구별되게 (`tasks/G59-landmark-icons.md`) |
 | GPT | `Q39-world-v2-playtest` | READY | 새 대륙(에르덴) 실제 화면 QA — `?world=2` 새 게임: 지도·세력 탭·봉인과 재앙·반란 소식·저장/다시 열기·숨은 진실 누설. 코드 수정 없음 (`tasks/Q39-world-v2-playtest.md`) |
 | GPT | `G54-symbol-icons` | **DONE — 주인 승인** (11-30, art-inbox `ca40e61`): 「아이콘은 차라리 저게 낫다」 → 128px 상징물 시안을 그대로 아이콘으로 등록(`ui/class_emblems`), 기호 보기에 연결(세력 색 테두리·단계 점). 픽셀 재작업(2단계) 없음 |

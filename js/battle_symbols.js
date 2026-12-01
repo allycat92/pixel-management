@@ -671,9 +671,17 @@ const BattleSym = (() => {
         for (let i = 0; i < 3; i++) cands.push([cx, down + i * (h + 2)]);
         cands.push([x + side, y0], [x - side, y0]);
         let px = cx, y = clamp(up, top, bot), best = Infinity;
-        for (const [qx, qy] of cands) {
-          const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
-          if (area < best) { best = area; px = bx; y = by; if (!area) break; }
+        // 한 번 자리 잡은 이름표는 시전자를 따라가되 그 쪽(위·아래·옆) 자리를 지킨다 — 새 이름표가 생겼다고 한 프레임에 크게 튀지 않게 (Q38 재확인)
+        if (L.off) {
+          const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+          if (area <= w * h * 0.25) { best = area; px = bx; y = by; }
+        }
+        if (best === Infinity) {
+          for (const [qx, qy] of cands) {
+            const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+            if (area < best) { best = area; px = bx; y = by; if (!area) break; }
+          }
+          L.off = [px - x, y - y0];
         }
         const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
         placed.push(pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1)));
