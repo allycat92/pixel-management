@@ -274,19 +274,29 @@ function setWorldEntry(obj, key, value) {
   worldUndo.push([obj, key, Object.prototype.hasOwnProperty.call(obj, key), obj[key]]);
   obj[key] = value;
 }
+// 재앙·재해의 괴물: 아직 적 정의(ENEMIES)가 없는 이름은 빼고, 출시 전 재앙(release B)은 대체 재앙의 괴물로 채우고 (rules.rollout),
+// 그래도 모자라면 근거지 지형의 적으로 채운다
+function worldMonsters(W, def) {
+  const ok = (n) => ENEMIES[n] && !ENEMIES[n].boss;
+  const m = def.monsters.filter(ok);
+  (def.fallbackMonsters || []).forEach((n) => { if (m.length < 6 && ok(n) && !m.includes(n)) m.push(n); });
+  TERRAIN[(W.provinces[def.lairs[0]] || {}).terrain || 'plains'].enemies.forEach((n) => { if (m.length < 3 && ok(n) && !m.includes(n)) m.push(n); });
+  return m;
+}
 function installWorldTables(W) {
-  Object.entries(W.patchFactions || {}).forEach(([f, patch]) => setWorldEntry(FACTIONS, f, { ...FACTIONS[f], ...patch }));
+  // 세계의 적 자리 채움 (재앙·재해 우두머리 등, 기존 틀을 색만 바꿔 그린다). 괴물 목록을 거르기 전에 넣는다
+  // (세계 1 은 addEnemies 가 없어 ENEMIES 를 건드리지 않는다 — 세계 1 은 js/content.js 를 읽기 전에 설치된다)
+  if (W.addEnemies && typeof ENEMIES !== 'undefined') Object.entries(W.addEnemies).forEach(([n, d]) => setWorldEntry(ENEMIES, n, d));
+  Object.entries(W.patchFactions || {}).forEach(([f, patch]) => {
+    const F = { ...FACTIONS[f], ...patch };
+    if (patch.monsters && typeof ENEMIES !== 'undefined') F.monsters = worldMonsters(W, F);
+    setWorldEntry(FACTIONS, f, F);
+  });
   Object.entries(W.addFactions || {}).forEach(([f, def]) => {
     const F = { ...def };
-    // 작은 세력 병사: 기존 세력의 병사 정의를 그대로 쓴다 (색은 factionSoldierLook 이 자기 세력 색으로 칠한다)
+    // 작은 세력·반군 병사: 기존 세력의 병사 정의를 그대로 쓴다 (색은 factionSoldierLook 이 자기 세력 색으로 칠한다)
     if (def.soldierFrom) F.soldier = FACTIONS[def.soldierFrom].soldier;
-    // 새 재앙의 괴물: 아직 적 정의(ENEMIES)가 없는 이름은 빼고, 모자라면 근거지 지형의 적으로 채운다
-    if (def.monsters && typeof ENEMIES !== 'undefined') {
-      const ok = (n) => ENEMIES[n] && !ENEMIES[n].boss;
-      const m = def.monsters.filter(ok);
-      TERRAIN[(W.provinces[def.lairs[0]] || {}).terrain || 'plains'].enemies.forEach((n) => { if (m.length < 3 && ok(n) && !m.includes(n)) m.push(n); });
-      F.monsters = m;
-    }
+    if (def.monsters && typeof ENEMIES !== 'undefined') F.monsters = worldMonsters(W, def);
     setWorldEntry(FACTIONS, f, F);
   });
   Object.entries(W.addDoctrines || {}).forEach(([f, d]) => setWorldEntry(DOCTRINES, f, d));

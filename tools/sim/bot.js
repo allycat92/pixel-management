@@ -251,8 +251,8 @@ function run(seed, days, mode, opts = {}) {
         takenR = est.R;
         if (!seenOffer.has(c.id)) { seenOffer.add(c.id); bs.offered[band]++; }
         take = band >= 3 || (band === 2 && rnd() < 0.34);
-        // 재앙이 암흑시대 문턱(점령 CALAMITY_DARKNESS-2 이상)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
-        const doom = s.calamity && G.provincesOf(s.calamity).length >= ctx.CALAMITY_DARKNESS - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
+        // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — 세계 1 은 CALAMITY_DARKNESS 9, 세계 2 는 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
+        const doom = s.calamity && G.provincesOf(s.calamity).length >= (G.darknessAt ? G.darknessAt() : ctx.CALAMITY_DARKNESS) - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
         // 다시 올라온 특별 의뢰(이야기·대장 이야기·보스·최종)에 진 적이 있으면: 예상이 그때보다 나아졌거나 압도일 때만, 아니면 열흘은 쉰다
         const sk = specialKey(c), lost = sk && lostSpecial[sk];

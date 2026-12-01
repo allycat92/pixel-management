@@ -32,8 +32,8 @@ HEADER = ('// 생성물 — 손으로 고치지 않는다. tools/world/export_v2
 SOLDIER_FROM = {'jarls': 'north', 'marsh': 'clans', 'corsairs': 'cities', 'khan': 'cities'}
 # 강령 설명 (JSON 의 doctrine 에는 desc 가 없다). 근거: docs/world_v2/lore/final/factions.md 의 각 세력 절 (제안 줄은 쓰지 않음)과 JSON doctrine.targets
 DOCTRINE_DESC = {
-    'jarls': '야를은 피오르 밖의 일에 좀처럼 나서지 않는다. 발렌 공작가와는 한 솥을 나누는 사이라 북부의 적은 곧 야를의 적이다. '
-             '긴배 용골감을 베러 고대 숲 가장자리로 도끼를 들고 내려가, 엘프와 자주 부딪친다.',
+    'jarls': '야를은 겨울마다 긴배를 띄워 남쪽 땅을 시험한다 — 북부 공작가의 영지든 엘프의 숲 가장자리든, '
+             '약한 곳을 찾아 약탈하고 버티는 곳에서는 물러난다. 땅 욕심보다 습격이 먼저이고, 싸움이 길어지면 강화도 빨리 받아들인다.',
     'marsh': '흑수는 늪을 떠나지 않는다. 마을을 태운 교단의 심문관과, 둑을 쌓아 물길을 말리는 왕국 일꾼을 잊지 않는다. '
              '먼저 칼을 뽑는 일은 드물지만, 늪에 들어온 적은 물길이 기억한다.',
     'corsairs': '금화 헌장 뒤 바다에서 밀려난 어민의 후손들이다. 의회의 바다 독점을 깨려고 의회 깃발을 단 배라면 어디든 쫓아가며, '
@@ -69,6 +69,44 @@ CALAMITY_TEXT = {
              'doctrine': {'name': '깊은 물', 'motto': '종이 울렸다. 바다가 뭍을 되찾는다.',
                           'desc': '심연의 무리는 협상하지 않는다. 바닷길을 타고 해안을 덮치며 끝없이 세를 불린다.'}},
 }
+# M4 재해 3종 (작은 봉인): JSON scourges 에 없는 짧은 이름·병력 이름·설명. 근거: lore/final/seals.md 「맺어진 날」
+SCOURGE_TEXT = {
+    'scourge_sand': {'short': '천 개의 침', 'unitName': '전갈 거인 무리',
+                     'desc': '모래 신전이 무너지자 천 개의 침 여왕 사하르가 모래 밑에서 올라왔다. 전갈 거인 무리가 그 뒤를 따라 오아시스를 하나씩 말려 간다.',
+                     'doctrine': {'name': '마른 모래', 'motto': '모래가 덮은 것은 돌아오지 않는다.', 'desc': '재해는 협상하지 않는다. 봉인의 틈에서 새어 나와 그 둘레를 놓지 않는다.'}},
+    'scourge_giant': {'short': '거인왕', 'unitName': '서리 거인 무리',
+                      'desc': '침묵이 깨지자 거인왕 고르무드가 얼음 옥좌에서 일어났다. 그가 고함을 지르면 서리 거인들이 일어나 산을 넘는다.',
+                      'doctrine': {'name': '옥좌의 고함', 'motto': '고함이 닿는 곳까지가 거인의 땅이다.', 'desc': '재해는 협상하지 않는다. 봉인의 틈에서 새어 나와 그 둘레를 놓지 않는다.'}},
+    'scourge_star': {'short': '별의 그림자', 'unitName': '별의 그림자',
+                     'desc': '서고의 자물쇠가 녹자 떨어진 별의 그림자가 고대 숲 가장자리로 번졌다. 해가 높이 떠도 그 그림자는 짧아지지 않는다.',
+                     'doctrine': {'name': '짧아지지 않는 그림자', 'motto': '그림자는 해를 기다리지 않는다.', 'desc': '재해는 협상하지 않는다. 봉인의 틈에서 새어 나와 그 둘레를 놓지 않는다.'}},
+}
+# M4 반군 강령 (패권 수도 근처 봉기, rules.rebellion): 땅 욕심보다 수도를 노린다. 강화하지 않는다 (진압·흩어짐·재앙 합류로만 끝난다)
+REBEL_DOCTRINE = {'aggression': 1.8, 'warAt': 0, 'peaceAt': 9999, 'reach': 1, 'defense': 0.75, 'targets': {}, 'drift': {}, 'activity': 0, 'bias': {}, 'pay': 1}
+REBEL_TEXT = {
+    'cult_ember': {'name': '새 왕의 불', 'motto': '용이 깨면 왕관은 재가 된다.'},
+    'cult_blackoath': {'name': '검은 서약', 'motto': '문은 아래에 있고, 우리는 문을 연다.'},
+}
+# M4 세계 2 의 적 자리 채움 (ENEMIES 에 없는 재앙·재해 우두머리와 망자 군단·재해 병력). 그림이 오기 전에는 기존 틀(tpl)을 색만 바꿔 그린다
+# (js/world.js installWorldTables 가 ENEMIES 에 넣고, 세계 1 을 설치하면 뺀다)
+ADD_ENEMIES = {
+    '망자왕 할바르': {'tpl': 'imp', 'arch': 'armored', 'pal': {'M': '#3a4a5a', 'D': '#1e2a36', 'A': '#a7e8f4', 'E': '#7ef0ff'}, 'big': True, 'boss': True},
+    '썩은 뿌리 모르그라스': {'tpl': 'brute', 'arch': 'brute', 'pal': {'M': '#3a4a14', 'D': '#22300a', 'L': '#6a7a2a', 'A': '#4a3218', 'E': '#b5d43a'}, 'big': True, 'boss': True},
+    '가라앉은 왕 탈라쿤': {'tpl': 'imp', 'arch': 'brute', 'pal': {'M': '#1e5a6a', 'D': '#0e3a4a', 'A': '#3fd0c0', 'E': '#f2c94c'}, 'big': True, 'boss': True},
+    '천 개의 침 여왕 사하르': {'tpl': 'bug', 'arch': 'beast', 'pal': {'M': '#8a6210', 'D': '#5a3e08', 'L': '#d9a441', 'E': '#d6455d'}, 'big': True, 'boss': True},
+    '거인왕 고르무드': {'tpl': 'brute', 'arch': 'brute', 'pal': {'M': '#4f84ac', 'D': '#2f5a7c', 'L': '#a8d0ec', 'A': '#d9a441', 'E': '#ffffff'}, 'big': True, 'boss': True},
+    '이름 없는 별의 그림자': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#2a2a5a', 'D': '#14143a', 'L': '#8a8ad8', 'E': '#ffffff'}, 'big': True, 'boss': True},
+    '서리 망령': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#a7d8e8', 'D': '#6f9ab0', 'L': '#e8f8ff', 'E': '#3fd0f0'}},
+    '구울': {'tpl': 'imp', 'arch': 'beast', 'pal': {'M': '#8a9a7a', 'D': '#5a6a4a', 'A': '#4a3a3a', 'E': '#d6455d'}},
+    '얼음 리치': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#6ab0d6', 'D': '#3d7a9c', 'L': '#d0ecf8', 'E': '#ffffff'}, 'big': True},
+    '서리 거인': {'tpl': 'brute', 'arch': 'brute', 'pal': {'M': '#8fb4cc', 'D': '#5f849c', 'L': '#d8ecf8', 'A': '#4a5a6b', 'E': '#3d4a9c'}, 'big': True},
+    '모래 벌레': {'tpl': 'slime', 'arch': 'blob', 'pal': {'M': '#c9a45a', 'D': '#8a6a30', 'L': '#e8d5a3', 'E': '#1b1420'}, 'big': True},
+    '별똥 정령': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#c8c8ff', 'D': '#8a8ad8', 'L': '#ffffff', 'E': '#f2c94c'}},
+}
+# 세계 2 의 마왕군: 언데드는 망자 군단으로 옮겼다 (주인 답 5, ownerDecisions undead). 괴물 목록은 JSON calamities.demons
+DEMONS_TEXT = {'unitName': '마족의 군세',
+               'desc': '성광의 봉인이 무너지자 안개 늪 아래 잠들어 있던 마계의 문이 열렸다. 마왕 베르녹스가 마족의 군세를 이끌고 산 자의 땅을 노린다.',
+               'doctrineDesc': '마왕군은 협상하지 않는다. 마계의 문에서 끝없이 군세를 불러내며 세를 불린다.'}
 # 큰 세력: JSON 의 색·설명과 강령의 AI 값(targets 등)을 세계 1 의 강령 위에 덮는다 (desc·bias·activity·pay 는 세계 1 그대로)
 MAJOR_PATCH_KEYS = ('color', 'accent', 'desc')
 DOCTRINE_AI_KEYS = ('aggression', 'warAt', 'peaceAt', 'reach', 'defense', 'targets', 'drift')
@@ -160,6 +198,28 @@ def build(J):
                            'lairs': [c['lair']], 'desc': t['desc'], 'monsters': c['monsters'], 'omen': s['omen'], 'rise': s['rise'],
                            'release': c['release'], 'seal': c['seal']}
         add_doctrines[k] = calamity_doctrine(t['doctrine'])
+    # M4 재해 3종 (작은 봉인의 재앙): 재앙 세력과 같은 틀 (calamity) 에 scourge 표시 — 큰 재앙(s.calamity)과 따로 하나씩 깬다
+    for k, c in J['scourges'].items():
+        s = seal_of[c['seal']]
+        t = SCOURGE_TEXT[k]
+        add_factions[k] = {'name': c['name'], 'short': t['short'], 'color': c['color'], 'accent': c['accent'], 'strength': c['strength'],
+                           'calamity': True, 'scourge': True, 'unitName': t['unitName'], 'leader': c['leader'], 'leaderTitle': c['leaderTitle'],
+                           'lairs': [s['site']], 'desc': t['desc'], 'monsters': c['monsters'], 'omen': s['omen'], 'rise': s['rise'], 'seal': c['seal']}
+        add_doctrines[k] = calamity_doctrine(t['doctrine'])
+    # M4 반군 (rules.rebellion): 패권의 봉인을 따르는 추종 세력이 임시 세력으로. 병사는 그 패권의 병사 정의를 추종 세력 색으로 칠한다
+    for k, c in J['cults'].items():
+        rb = c.get('rebel')
+        if not rb:
+            continue
+        add_factions[k] = {'name': c['name'], 'short': rb['short'], 'color': c['color'], 'accent': c['accent'], 'strength': rb['strength'],
+                           'rebel': rb['hegemon'], 'unitName': rb['unitName'], 'desc': rb['desc'], 'follows': c['follows'], 'soldierFrom': rb['hegemon']}
+        add_doctrines[k] = {**REBEL_TEXT[k], 'motto': motto(REBEL_TEXT[k]['motto']), 'desc': rb['desc'], **REBEL_DOCTRINE}
+    # 출시 전 큰 재앙(release B)은 대두 글만 띄우고 괴물은 대체 재앙(fallbackUntilRelease)의 것을 쓴다 (rules.rollout)
+    for k, c in C.items():
+        if c.get('release') == 'B':
+            fb = seal_of[c['seal']]['fallbackUntilRelease']
+            add_factions[k]['fallback'] = fb
+            add_factions[k]['fallbackMonsters'] = C[fb]['monsters']
     # 세계 2 에서 기존 재앙의 근거지·전조·대두 글을 바꾼다 (마왕군 둥지는 안개 늪 하나 — 답 5. 세계 1 로 돌아가면 되돌린다)
     patch_factions, patch_doctrines, add_loans = {}, {}, {}
     for f in majors:
@@ -170,6 +230,8 @@ def build(J):
     for k in ('beasts', 'demons'):
         s = seal_of[C[k]['seal']]
         patch_factions[k] = {'lairs': [C[k]['lair']], 'omen': s['omen'], 'rise': s['rise']}
+    patch_factions['demons'].update({'monsters': C['demons']['monsters'], 'unitName': DEMONS_TEXT['unitName'], 'desc': DEMONS_TEXT['desc']})
+    patch_doctrines['demons'] = {'desc': DEMONS_TEXT['doctrineDesc']}
 
     W = {
         'id': 2,
@@ -188,6 +250,7 @@ def build(J):
         'patchFactions': patch_factions,
         'patchDoctrines': patch_doctrines,
         'addLoans': add_loans,
+        'addEnemies': ADD_ENEMIES,
         'tuning': TUNING,
         'factionInfo': {f: {'tier': F[f]['tier'], 'alignment': F[f]['alignment'], 'homeland': F[f]['homeland'], 'seal': F[f]['seal'],
                             'doctrine': F[f]['doctrine']} for f in living},
@@ -199,6 +262,7 @@ def build(J):
         'seaLanes': J['seaLanes'],
         'seals': J['seals'],
         'scourges': J['scourges'],
+        'cults': {k: {kk: v[kk] for kk in ('name', 'follows', 'hideout') if kk in v} for k, v in J['cults'].items()},
         'landmarks': J['landmarks'],
         'iconTypes': J['iconTypes'],
         'rules': J['rules'],
@@ -213,7 +277,7 @@ def js_value(v):
 def render_world(W):
     out = [HEADER, "'use strict';\n\n", 'const WORLD_V2 = {\n']
     for k, v in W.items():
-        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'patchFactions', 'patchDoctrines', 'addLoans', 'landmarks', 'regions', 'factionInfo') and isinstance(v, dict):
+        if k in ('provinces', 'adjacency', 'addFactions', 'addDoctrines', 'patchFactions', 'patchDoctrines', 'addLoans', 'addEnemies', 'landmarks', 'regions', 'factionInfo') and isinstance(v, dict):
             out.append(f'  {k}: {{\n')
             for kk, vv in v.items():
                 out.append(f'    {json.dumps(kk)}: {js_value(vv)},\n')

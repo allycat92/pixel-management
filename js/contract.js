@@ -55,7 +55,7 @@ Object.assign(Game, {
   // 길드 명성이 높으면 다소 껄끄러운 세력도 일을 맡긴다
   willHire(f) {
     if (!f || FACTIONS[f].neutral) return true;
-    if (this.isCalamity(f) || this.isDestroyed(f)) return false; // 재앙은 용병을 고용하지 않는다
+    if (this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return false; // 재앙·반군(세계 2)은 용병을 고용하지 않는다
     return this.standing(f) + this.rankIndex() * 4 > -40;
   },
 
@@ -159,6 +159,7 @@ Object.assign(Game, {
     if (enemies.length && Math.random() < 0.8) {
       target = pickTarget(enemies);
       type = this.isCalamity(target) ? pick(['raid', 'raid', 'siege', 'rescue', 'warDefense', 'warDefense'])
+        : FACTIONS[target].rebel ? pick(['siege', 'siege', 'raid', 'rescue', 'warDefense', 'warDefense']) // 세계 2 반란 진압 (사절은 보내지 않는다)
         : weighted(['raid', 'siege', 'sabotage', 'rescue', 'warDefense', 'envoy']);
     } else if (rivals.length) {
       target = pickTarget(rivals);
@@ -184,7 +185,9 @@ Object.assign(Game, {
       }
       p = pick(cand);
     }
-    return this.makeContract({ province: p, issuer, target, type });
+    const c = this.makeContract({ province: p, issuer, target, type });
+    if (FACTIONS[target].rebel) c.title = `반란 진압: ${c.title}`; // 세계 2: 패권 쪽 「반란 진압」 의뢰
+    return c;
   },
 
   campaignSize(slots) { return slots * 3 + 1; },
@@ -732,6 +735,11 @@ Object.assign(Game, {
     if (c.boss) {
       if (won) this.defeatBoss(c.boss);
       else if (repost) s.contracts.unshift({ ...c, id: s.nextId++ });
+    }
+    // 세계 2 재해 토벌: 이기면 봉인이 다시 닫힌다 (js/faction.js endScourge). 지면 다시 걸린다 (그 재해가 아직 깨어 있으면)
+    if (c.scourge) {
+      if (won && s.scourge && s.scourge.key === c.scourge) this.endScourge('slain');
+      else if (!won && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
     if (c.story) {
       if (won) this.completeStory(c.story);

@@ -4,7 +4,9 @@
 
 const FACTION_MARK = { crown: 3, north: 1, cities: 0, church: 1, elves: 2, clans: 3, beasts: 2, demons: 1, locals: 0,
   // 세계 2: 작은 세력과 새 재앙 (깃발 무늬 0 사각 · 1 마름모 · 2 늑대 · 3 검 중에서, 문장 그림이 오기 전 자리 채움)
-  jarls: 2, marsh: 1, corsairs: 3, khan: 0, dead: 1, blight: 2, deep: 0 };
+  jarls: 2, marsh: 1, corsairs: 3, khan: 0, dead: 1, blight: 2, deep: 0,
+  // M4: 반군(추종 세력)과 재해
+  cult_ember: 3, cult_blackoath: 1, scourge_sand: 0, scourge_giant: 2, scourge_star: 1 };
 
 const UI = (() => {
   let tab = 'companies';

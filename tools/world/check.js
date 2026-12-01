@@ -131,6 +131,27 @@ check(V2.majors.every((f) => V2.seals.some((s) => s.grade === 'great' && s.keepe
 check(V2.seals.every((s) => s.fallbackUntilRelease !== 'demons'), 'no seal falls back to demons (answer 5)');
 check(V2.patchFactions.demons && same(V2.patchFactions.demons.lairs, ['mist']) && V2.regions.fogswamp.provinces.includes('mist'), 'demons only from the Fog Swamp');
 
+// ── M4: 봉인 규칙 값, 재해, 반군, 야를 강령 (주인 결정 2026-12-01) ──
+const RU = J.rules;
+check(RU.darkness.at === 45 && RU.cornered.quarterShare === 0.25 && RU.cornered.quarterDays === 5 && RU.cornered.capitalLostShare === 0.5 && RU.omen.share === 0.4,
+  'rules: darkness 45, cornered 25%/5 days or capital lost at <=50%, omen 40%');
+check(RU.calamity.riseNeighbours === 2 && RU.calamity.riseControl === 80 && RU.calamity.resonanceMul === 0.15 && RU.calamity.spreadPer > 0, 'rules.calamity: rise site + 2 at 80, resonance +15%, spread per N');
+check(V2.seals.every((x) => Array.isArray(x.precursors) && x.precursors.length === 3), 'every seal has three precursor lines (lore/final/seals.md)');
+const lesser = V2.seals.filter((x) => x.grade === 'lesser');
+check(lesser.every((x) => ADD[x.holds] && ADD[x.holds].scourge && ADD[x.holds].calamity && same(ADD[x.holds].lairs, [x.site]) && ADD[x.holds].leader && V2.addDoctrines[x.holds]),
+  'every lesser seal holds a scourge faction (lair = seal site, leader, doctrine)');
+check(RU.scourge && RU.scourge.extra[0] === 1 && RU.scourge.extra[1] === 2 && RU.scourge.max >= 3, 'rules.scourge: boss + 1-2 provinces');
+const RB = RU.rebellion;
+check(RB && RB.share === 0.25 && RB.days === 20 && RB.after === 100 && same(RB.delay, [0, 15]) && same(RB.provinces, [2, 3]) && RB.control === 60 && RB.returnControl === 40 && RB.disperseDays === 90,
+  'rules.rebellion: 25% for 20 days after day 100, 0-15 day delay, 2-3 provinces at 60, back at 40, disperse after 90 days');
+check(RB.sealBreak === true && RU.calamity.onePerGame === true,
+  'rules.rebellion.sealBreak: a hegemon cornered by its rebellion breaks its great seal even after an earlier calamity (the one exception to onePerGame)');
+check(Object.entries(RB.leaders).every(([h, c]) => J.factions[h].hegemon && ADD[c] && ADD[c].rebel === h && ADD[c].soldierFrom === h && V2.addDoctrines[c]
+  && V2.seals.some((x) => x.grade === 'great' && x.keepers.includes(h) && x.holds === ADD[c].follows)),
+  'rebel cults: crown <- cult_ember, church <- cult_blackoath, each follows its hegemon\'s seal calamity');
+const jd = J.factions.jarls.doctrine;
+check(jd.targets.north && jd.targets.elves && jd.aggression >= 1.2 && (jd.drift.north || 0) < 0 && (jd.drift.elves || 0) < 0, 'jarls are the aggressor (targets north/elves, aggression >= 1.2, relations drift worse)');
+
 // ── 랜드마크 ──
 check(Object.values(V2.landmarks).every((l) => P[l.province] && V2.iconTypes[l.icon]), `all ${Object.keys(V2.landmarks).length} landmarks sit on a province and have a shared icon type`);
 check(K.every((k) => (P[k].landmarks || []).every((l) => V2.landmarks[l] && V2.landmarks[l].province === k)), 'province landmark lists match');
@@ -168,8 +189,8 @@ check(!noTouch.length, `every land adjacency touches in the raster (${noTouch.sl
 const g = {};
 vm.createContext(g);
 vm.runInContext(['js/data.js', 'js/classes.js', 'js/worlds/v1.js', 'js/worlds/v2.js', 'js/worlds/v2_map.js', 'js/world.js', 'js/content.js'].map(read).join('\n')
-  + '\nthis.T = () => JSON.stringify({ F: Object.entries(FACTIONS), D: Object.entries(DOCTRINES), L: Object.entries(FACTION_LOANS), T: Object.entries(FACTION_TRAITS), FACTION_KEYS, CALAMITY_KEYS, CAPITALS, INITIAL_RELATIONS, INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W, MAP_H });'
-  + '\nthis.installWorld = installWorld; this.provinceAt = provinceAt; this.X = () => ({ FACTIONS, DOCTRINES, FACTION_LOANS, FACTION_KEYS, PROVINCE_KEYS, HOPS, CAPITALS, MAP_W, MAP_H });', g, { filename: 'game-world.js' });
+  + '\nthis.T = () => JSON.stringify({ E: Object.entries(ENEMIES), F: Object.entries(FACTIONS), D: Object.entries(DOCTRINES), L: Object.entries(FACTION_LOANS), T: Object.entries(FACTION_TRAITS), FACTION_KEYS, CALAMITY_KEYS, CAPITALS, INITIAL_RELATIONS, INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W, MAP_H });'
+  + '\nthis.installWorld = installWorld; this.provinceAt = provinceAt; this.E = () => ENEMIES; this.X = () => ({ FACTIONS, DOCTRINES, FACTION_LOANS, FACTION_KEYS, PROVINCE_KEYS, HOPS, CAPITALS, MAP_W, MAP_H });', g, { filename: 'game-world.js' });
 const t1 = g.T();
 const demons1 = g.X().FACTIONS.demons;
 g.installWorld(2);
@@ -179,6 +200,15 @@ check(['jarls', 'marsh', 'corsairs', 'khan', 'dead', 'blight', 'deep'].every((f)
 check(V2.minors.every((f) => X.FACTIONS[f].soldier === X.FACTIONS[V2.addFactions[f].soldierFrom].soldier && X.FACTIONS[f].perk), 'installWorld(2): minor soldier def reused, perk present');
 check(['dead', 'blight', 'deep'].every((f) => X.FACTIONS[f].monsters.length >= 1), 'installWorld(2): new calamities have known monsters');
 check(same(X.FACTIONS.demons.lairs, ['mist']), 'installWorld(2): demons lair = mist');
+const XE = g.E();
+const leaders = Object.values(X.FACTIONS).filter((F) => F.calamity).map((F) => F.leader);
+check(leaders.every((n) => XE[n] && XE[n].boss), `installWorld(2): every calamity/scourge leader has a boss enemy (${leaders.filter((n) => !(XE[n] && XE[n].boss)).join(',')})`);
+check(Object.values(X.FACTIONS).filter((F) => F.calamity).every((F) => F.monsters.length >= 3 && F.monsters.every((n) => XE[n] && !XE[n].boss)), 'installWorld(2): calamities and scourges field >= 3 known monsters');
+check(!X.FACTIONS.demons.monsters.some((n) => ['해골 병사', '망령', '데스 나이트'].includes(n)) && ['해골 병사', '망령', '데스 나이트'].every((n) => X.FACTIONS.dead.monsters.includes(n)),
+  'installWorld(2): the undead moved from the demons to the dead (ownerDecisions undead)');
+check(['cult_ember', 'cult_blackoath'].every((c) => X.FACTIONS[c].soldier === X.FACTIONS[X.FACTIONS[c].rebel].soldier), 'installWorld(2): rebels reuse their hegemon\'s soldier def (cult colour tint)');
+const cols = Object.entries(X.FACTIONS).map(([, F]) => String(F.color).toLowerCase());
+check(new Set(cols).size === cols.length, 'installWorld(2): faction colours unique (battle crests find the faction by colour)');
 check(X.FACTIONS.crown.color === J.factions.crown.color && X.FACTIONS.north.color === J.factions.north.color && X.FACTIONS.crown.soldier, 'installWorld(2): crown purple, north navy (soldier def kept)');
 check(V2.majors.every((f) => same(X.DOCTRINES[f].targets, J.factions[f].doctrine.targets || {}) && X.DOCTRINES[f].motto && X.DOCTRINES[f].bias), 'installWorld(2): major doctrines patched (targets from JSON, motto/bias kept)');
 check(V2.minors.every((f) => X.FACTION_LOANS[f] && X.FACTION_LOANS[f].length === 2), 'installWorld(2): minor loans in FACTION_LOANS');
