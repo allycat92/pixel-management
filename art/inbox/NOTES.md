@@ -2325,3 +2325,20 @@ G58 세력 문장 25개. 요청 순서(7×4, 128px, 마지막 셋만 투명). �
 23. 시든 잎 회: 뒤틀린 숲 계열의 누른 잎맥과 찢어진 잎
 24. 심연 합창단: 심연 계열의 진주와 청록 파문
 25. 빛의 군세: #f4efd8 상아 날개와 #f2d24b 금빛 태양
+
+## ui/map landmark
+
+G59; 896×256 RGBA, 7×2 (128×128, row-major, last two fully transparent). Original raster illustrations with G54 style as reference, no NovelAI or outside icons. [128/24/16px + Erden backdrop](ui/map/preview_landmark.png). The map composite is static, not registration or gameplay. At 16px the lower detailing is intentionally lost; tower and gate are clearest against rock/woods at 24px. Solid roof and empty belfry verified at source size. No gameplay files changed.
+
+1. castle 성: 밝은 주탑, 양쪽 주홍 지붕 원탑
+2. fort 요새: 낮은 사각 흉벽과 검은 문, 황토색 장식천
+3. temple 신전: 따뜻한 박공지붕·별도 받침의 열주
+4. tower 탑: 둥근 어두운 석탑, 푸른 둥근 지붕
+5. cave 동굴: 넓은 회색 바위 속 검은 입구
+6. nest 둥지: 낮은 덩굴 그릇과 창백한 알 둘
+7. market 시장: 주황 줄무늬 차양을 건 넓은 노점
+8. harbor 항구: 청록 물가, 비스듬한 잔교와 나룻배
+9. spring 샘: 청록 물웅덩이와 밝은 솟는 물
+10. ruin 폐허: 이끼 낀 부서진 아치와 낮은 돌무더기
+11. seal 봉인: 자주색 바위에 접힌 날개와 호박빛 심장
+12. gate 하늘의 문: 막힌 지붕과 종 없는 검은 종루, 밝은 사각 벽체
