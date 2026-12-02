@@ -15,6 +15,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| GPT | `Q45-wartime-elite-and-tag-recheck` | READY | 전면전 정예 영입 막힘(`404c21b`)과 기호 보기 스킬 이름표 튐 고침(`fd18c49`) 확인. (`tasks/Q45-wartime-elite-and-tag-recheck.md`) |
 | Grok | `G51-roderick-run-video` | FIX | v5 `e941cb8` 실물 검수: 폭 해결, 권장 12/16키 창끝이 원본 상단에 닿아 잘림. 대각 양손 휴대·여백 유지한 새 원본만. 다른 영상·후처리 대기. (`tasks/G51-roderick-run-video.md`) |
 | Grok | `G44-gait-video-rollout` | REVIEW | 1차 3명 검증·승인·등록 완료. G51 로드릭부터 2차 원본 관문 진행. (`tasks/G44-gait-video-rollout.md`) |
 | GPT | `Q38-symbol-view-qa` | **DONE** (12-02, `63715db`): 두 수정 확인(겹침 없음, 범례 「고유」), 결과 독립 3/3. 남은 것 — 새 부대 이름표가 생길 때 스킬 이름표가 한 프레임에 68px 튐 → 총괄이 고침(한 번 잡은 쪽 자리를 지킴) |
