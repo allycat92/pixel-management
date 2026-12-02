@@ -1,0 +1,19 @@
+{
+  "ult": {
+    "demonhunter": {"trig":[["and",["monsters",2],["allyLow",0.55]]],"fb":0.45},
+    "liberator": {"trig":[["and",["allyStunned"],["allyLow",0.65]],["and",["enemyCast"],["allyLowN",2,0.5]]]},
+    "shadowlord": {"trig":[["and",["foeLow",2,0.6],["allyLow",0.5]]],"dot":0.7},
+    "warlord": {"trig":[["and",["foesDown",2],["allyLowN",2,0.55]]]},
+    "spellblade": {"trig":[["and",["leaderNear",40],["allyLowN",2,0.55]]],"mul":2.15},
+    "elfwarden": {"trig":[["and",["diver"],["allyLow",0.55]]]},
+    "siegemaster": {"trig":[["and",["monBig",200],["allyLow",0.5]],["and",["cluster",4,30],["allyLowN",2,0.55]]]},
+    "fixer": {"dmg":4,"dmg2":2.7},
+    "pilgrim": {"dmg":0.65,"regen":0.04},
+    "pirateking": {"atk":0.35,"heal":0.22},
+    "fieldmedic": {"hp":0.45,"heal":2.2},
+    "bard": {"atk":0.35,"per":0.12},
+    "shadowqueen": {"mul":2.7},
+    "inquisitorlord": {"dmg":3.4,"dmg2":1.25},
+    "hedgemage": {"dmg":1.35}
+  }
+}
