@@ -30,6 +30,7 @@ Object.assign(Game, {
     s.wars = [];
     INITIAL_WARS.forEach(([a, b]) => this.startWar(a, b, true));
     this.lmSeenHome();   // 본거지의 명소는 1일 차부터 가 본 곳 (GPT Q51)
+    this.historyCheck();   // 연대기: 처음부터 열린 진실(always)은 소식 없이 적기만 한다 (M8)
   },
 
   // ───────── 세력 생존 ─────────
@@ -1529,6 +1530,55 @@ Object.assign(Game, {
     if (h && this.lmAt(h).length && s.landmarksSeen[h] == null) s.landmarksSeen[h] = s.day;
   },
   landmarkSeen(p) { return !!(this.state.landmarksSeen && this.state.landmarksSeen[p] != null); },
+
+  // ───────── 연대기 (M8, migration.md §5 Content · §7.9; 주인 답 51 「별도 역사 탭 등으로 열람가능. 그 외에는 자연스럽게 스토리 통해서」) ─────────
+  // 숨은 진실의 해금 키 (WORLD.eras[].truths[].unlock, docs/world_v2/SPOILERS.md): always · story:<용병대장·특별 용병>:<n> (그 이야기 n장(0부터)을 마침) ·
+  // landmark:<영지> (길드가 그 명소 영지를 다녀옴 — lmVisit). 진실 글은 열리기 전에는 화면·소식 어디에도 쓰지 않는다. 난수를 쓰지 않는다.
+  // 「속삭임 끊기」(tbRecruitJoin)로 합류한 대장은 이야기 장을 건너뛰므로 그 story 진실은 잠긴 채다 (설계: 진실은 이야기를 직접 겪어야 열린다, 주인 답 51)
+  truthOpen(t) {
+    const [kind, id, n] = String((t && t.unlock) || '').split(':');
+    if (kind === 'always') return true;
+    if (kind === 'story') return this.storyDone(id, +n);
+    if (kind === 'landmark') return this.landmarkSeen(id);
+    return false;
+  },
+  truthKey(era, i) { return `${era.key}:${i}`; },
+  // 새로 열린 진실을 s.truthsSeen[시대:번호] = 날 (소식 없이 적은 것은 0) 로 적고, 시대마다 소식 한 줄 「연대기에 새 기록: <시대>」 (진실 글·해금 갈래는 쓰지 않는다).
+  // 장부가 없으면 (새 게임 1일 차, 장부 전의 저장) 그때 열려 있던 것은 소식 없이 적기만 한다. 부르는 곳: initWorld · load (장부 전의 저장) · worldDaily 끝 · resolveMission 끝
+  historyCheck() {
+    const s = this.state, eras = WORLD.eras || [];
+    const quiet = !s.truthsSeen;
+    s.truthsSeen = s.truthsSeen || {};
+    eras.forEach((e) => {
+      let fresh = false;
+      e.truths.forEach((t, i) => {
+        const k = this.truthKey(e, i);
+        if (s.truthsSeen[k] != null || !this.truthOpen(t)) return;
+        s.truthsSeen[k] = quiet ? 0 : s.day;   // 0 = 소식 없이 적은 것 (처음부터 열림·장부 전의 저장) — 「새 기록」 표시도 없다
+        fresh = true;
+      });
+      if (fresh && !quiet) this.log(`📜 연대기에 새 기록: ${e.name}`, 'event');
+    });
+  },
+  // 연대기 화면 자료 (js/ui-tabs.js T.history): 시대마다 공개 글, 진실은 열렸으면 { text, day }, 아니면 { hint } 만 (글을 넘기지 않는다)
+  historyView() {
+    const s = this.state, seen = s.truthsSeen || {};
+    const HINT = { story: '어느 이야기의 한 장을 마치면', landmark: '어느 명소를 다녀오면' };
+    return (WORLD.eras || []).map((e) => ({
+      key: e.key, name: e.name, years: e.years, text: e.public,
+      truths: e.truths.map((t, i) => (this.truthOpen(t)
+        ? { open: true, text: t.text, day: seen[this.truthKey(e, i)] ?? null }
+        : { open: false, hint: HINT[String(t.unlock).split(':')[0]] || '언젠가' })),
+    }));
+  },
+  // 지방 설명 (world_v2.json provinces[].desc, 지역 패널). 두 자물쇠 봉인(용의 맹약, seals[].gate)의 봉인지는 gateLinked 전에는 「맹약」이 든 문장을 뺀다:
+  // 잿불 요람이 맹약의 봉인지라는 것과 왕궁의 「맹약의 불」을 잇지 않게 (SPOILERS.md 4, lmSealName 과 같은 해금 키)
+  provinceDesc(p) {
+    const pr = PROVINCES[p], d = (pr && pr.desc) || '';
+    const z = pr && pr.seal && this.sealByKey(pr.seal);
+    if (!z || !z.gate || this.gateLinked()) return d;
+    return d.split(/(?<=\.)\s+/).filter((x) => !x.includes('맹약')).join(' ');
+  },
   // 깃털 이름 (guild.feather 의 글 「봉인 강화 의뢰 → 서리 깃털」에서). 천사 이름은 쓰지 않는다
   lmFeatherName(l) { const t = (l.text && l.text.guild) || ''; return t.includes('→') ? t.split('→')[1].trim() : '깃털'; },
   // 매주 (worldWeekly 끝): 길드 혜택이 열린 명소에서 가끔 의뢰가 오른다 — 봉인 강화 (feather: 봉인이 아직 성하고 그 깃털을 아직 받지 않았으면)와
@@ -1934,6 +1984,7 @@ Object.assign(Game, {
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
     this.sealWorldDaily();
     this.lmDaily();   // 명소: 주인이 바뀐 명소의 소식
+    this.historyCheck();   // 연대기: 새로 열린 진실 (M8)
   },
 
   autoResolveCampaign(cp, p) {

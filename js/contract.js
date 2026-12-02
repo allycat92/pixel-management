@@ -12,6 +12,9 @@ const FINAL_SIZE = 14;
 const SPONSOR_OPEN_DAY = 150;
 const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
 const SPONSOR_BANDS = [3, 2, 1];
+// 후반 보수 시범 (GPT D3 경제 시범안, 2026-12-02): 전투 모드만, from 일부터 일반 의뢰(게시판)·결전의 금화 × mul — 게시할 때 굳힌다 (카드에 보이는 값이 곧 받는 값).
+// 명성·급료·대여료·이야기/대장 이야기/보스/최종 결전·명소·속삭임·재해 토벌·구호·후원 작전 비용은 그대로, 굴림 모드는 그대로. P3 뒤 다시 잰다
+const LATE_PAY = { from: 60, mul: 0.95, battleOnly: true };
 
 // 의뢰 결과가 세계에 주는 영향 (평판, 장악도, 전쟁 판세)
 const CONTRACT_EFFECTS = {
@@ -210,6 +213,14 @@ Object.assign(Game, {
   // 기본 의뢰 인원이 4인 용병단 시절보다 늘어난 몫 (5인 용병대: +1). 이야기·보스 의뢰도 같은 몫만큼 늘린다
   contractSizeGrow() { return this.companySize() - 4; },
 
+  // LATE_PAY: 게시하는 일반 의뢰·결전 카드의 금화 (난수를 쓰지 않는다)
+  latePay(c) {
+    const s = this.state, L = LATE_PAY;
+    if (L.battleOnly && s.resolve !== 'battle') return c;
+    if (s.day >= L.from && c.reward > 0) c.reward = Math.round(c.reward * L.mul);
+    return c;
+  },
+
   makeRandomContract() {
     const p = this.pickProvince();
     const owner = this.owner(p);
@@ -233,7 +244,7 @@ Object.assign(Game, {
     const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
-      s.contracts.push(this.makeRandomContract());
+      s.contracts.push(this.latePay(this.makeRandomContract()));
     }
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
   },
@@ -282,6 +293,7 @@ Object.assign(Game, {
     const level = rand(N.levels[0], N.levels[1]);
     const c = this.makeContract({ province: p, type: pick(['hunt', 'hunt', 'escort', 'explore', 'magic', 'defense']), issuer: this.owner(p), level, days });
     c.nearHome = true;
+    this.latePay(c);   // (nearBoard.until 45 < LATE_PAY.from 60 — 지금은 늘 그대로)
     s.contracts[s.contracts.indexOf(out.c)] = c;
   },
 
@@ -406,6 +418,7 @@ Object.assign(Game, {
       const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), reqSize: cp.slots * 3 + 1, days: 4 });
       c.req = Math.round(c.req * 1.05);
       c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (기본 1.8)
+      this.latePay(c);
       c.rep = c.rep * 2;
       c.expires = s.day + 5;
       c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
@@ -875,6 +888,7 @@ Object.assign(Game, {
         this.log(`「${c.title}」${josa(c.title, '은', '는')} 다시 도전할 수 있습니다.`);
       }
     }
+    this.historyCheck();   // 연대기 (M8): 이 귀환으로 마친 이야기 장·처음 다녀온 명소가 연 진실 (소식 한 줄)
   },
 
   // ───────── 세력 영향 적용 ─────────

@@ -4,7 +4,7 @@
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board (기본: 전부)
+//             landmark-stale, near-board, history (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -16,6 +16,8 @@
 //   landmark-stale (M7) 고정 굴림: 봉인이 그새 공명한 봉인 강화 의뢰는 출격 불가 (불러오기·열어 둔 창·게시판 정리), 이미 떠난 출격은 깃털 없이 까닭 한 줄
 //   near-board (GPT Q52) 고정 굴림: 초반에 해 볼 만한 1~2일 의뢰가 없으면 먼 카드 한 장이 본거지 근처 ★1~2 의뢰로 바뀌는지
 //     (이동 일수는 보통 의뢰의 travelDays 그대로, 해 볼 만한 전쟁 의뢰는 바꾸지 않고 분쟁 카드는 괴물 카드 뒤에)
+//   history (M8 연대기) 고정 굴림: 숨은 진실이 해금 키 갈래마다 (always · story:<대장>·story:<특별 용병> · landmark) 열리고 소식 한 줄을 남기는지,
+//     열리기 전에는 진실 글이 화면 자료(historyView)·일지 어디에도 없는지, 저장 왕복, 잿불 요람 지방 설명 (SPOILERS.md 4), 루치아·모르데카이 대사
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -26,7 +28,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -1488,6 +1490,120 @@ const U = {
       check(rep && !(s.feathers && s.feathers.blackaltar) && rep.notes.filter((t) => t.includes(c.lmFeather)).length <= 1, 'lost stale mission: no feather', rep && rep.outcome);
       out.push(`lost: ${rep && rep.outcome}`);
     }
+    return out.join(' · ');
+  },
+  // 5. 연대기 (M8, migration.md §5 Content): 해금 키 갈래마다 진실이 열리는지, 열리기 전에는 글이 어디에도 없는지 (docs/world_v2/SPOILERS.md)
+  history() {
+    const out = [];
+    const { G, ctx } = freshGame(mulberry(5208));
+    const ERAS = V(ctx, 'WORLD.eras'), HER = V(ctx, 'HEROES'), CAP = V(ctx, 'CAPTAINS'), PROV = V(ctx, 'PROVINCES');
+    const truths = ERAS.flatMap((e) => e.truths.map((t, i) => ({ e, t, k: `${e.key}:${i}` })));
+    check(ERAS.length === 9 && truths.length >= 13 && ERAS.every((e) => e.name && e.years && e.public), 'nine eras with public text exported to WORLD.eras', `${ERAS.length} eras, ${truths.length} truths`);
+    truths.forEach(({ t }) => {
+      const [kind, id, n] = t.unlock.split(':'), who = HER[id] || CAP[id];
+      check(kind === 'always' || (kind === 'story' && who && who.chapters.length > +n) || (kind === 'landmark' && PROV[id] && (PROV[id].landmarks || []).length > 0), `unlock key resolves: ${t.unlock}`);
+    });
+    const news = () => G.state.log.filter((l) => l.text.includes('연대기에 새 기록')).map((l) => l.text);
+    // 잠긴 진실의 글이 화면 자료·일지에 새지 않는다. 잠긴 줄은 글 없이 해금 갈래만
+    const noLeak = (when) => {
+      const view = G.historyView(), shown = JSON.stringify(view) + JSON.stringify(G.state.log);
+      const leaked = truths.filter(({ t }) => !G.truthOpen(t) && shown.includes(t.text)).map((x) => x.k);
+      const lockedRows = view.flatMap((e) => e.truths).filter((t) => !t.open);
+      check(!leaked.length && lockedRows.every((t) => t.text == null && /이야기|명소/.test(t.hint)), `${when}: no locked truth text in the view or the log`, leaked.join(','));
+    };
+    // 이 진실이 열렸고, 그 시대의 소식이 정확히 한 줄 (진실 글 없이)
+    const opened = (k, label) => {
+      const x = truths.find((y) => y.k === k), line = `📜 연대기에 새 기록: ${x.e.name}`;
+      const n = news().filter((t) => t === line).length;
+      check(G.truthOpen(x.t) && G.state.truthsSeen[k] === G.state.day && n === 1 && !news().some((t) => t.includes(x.t.text)), `${label}: ${x.t.unlock} opens with one news line`, `${n} × 「${line}」`);
+    };
+    // 새 게임: always 만 열려 있고, 소식 없이 적기만 한다
+    let s = G.state;
+    check(s.truthsSeen && Object.keys(s.truthsSeen).join() === 'rift:0' && s.truthsSeen['rift:0'] === 0 && !news().length, 'new game: only the always truth, recorded quietly', JSON.stringify(s.truthsSeen));
+    noLeak('day 1');
+    G.historyCheck();
+    check(!news().length, 'nothing new → no news');
+    // story:<용병대장>:<n> — 우르그(titan) 0장 → 거인의 황혼 진실 하나, 1장 → 봉인의 해 진실 (용의 맹약 셋) 하나
+    s.day = 10;
+    G.completeCaptainChapter({ key: 'titan', ch: 0 }, mulberry(1));
+    G.historyCheck();
+    opened('gatekeepers:1', 'captain story');
+    check(!G.truthOpen(truths.find((x) => x.k === 'sealing:1').t), 'titan chapter 1 truth still locked after chapter 0');
+    noLeak('after titan 0');
+    // story:<특별 용병>:<n> — 아스텔 0장으로는 아무것도 안 열리고, 1장을 마치면 세 시대의 진실 넷이 한꺼번에 (시대마다 한 줄)
+    s.day = 20;
+    s.heroes.astel = { appeared: true, hired: true, ch: 0, dead: false };
+    G.completeStory({ hero: 'astel', ch: 0 });
+    const n0 = news().length;
+    G.historyCheck();
+    check(news().length === n0, 'astel chapter 0 opens nothing (keys are story:astel:1)');
+    s.day = 21;
+    G.completeStory({ hero: 'astel', ch: 1 });
+    G.historyCheck();
+    ['wings:0', 'tower:0', 'tower:3', 'omens:2'].forEach((k) => check(s.truthsSeen[k] === 21, `astel 1 opens ${k}`));
+    opened('wings:0', 'hero story'); opened('tower:0', 'hero story'); opened('omens:2', 'hero story');
+    check(news().filter((t) => t.endsWith('마탑의 시대')).length === 1, 'two truths of one era → one news line');
+    noLeak('after astel 1');
+    // landmark:<영지> — 대성당령(sanctum)을 다녀온 귀환 (resolveMission 의 lmVisit → historyCheck): 그날 바로 열린다
+    s.day = 30; s.rep = 100000; s.gold = 100000; s.pendingReports = [];
+    const c = G.makeContract({ province: 'sanctum', issuer: 'church', type: 'hunt' });
+    s.contracts.push(c);
+    const co = G.ownCompanies()[0];
+    G.dispatch(c.id, [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }]);
+    const mi = s.missions.find((x) => x.contract.id === c.id);
+    check(!!mi && !G.truthOpen(truths.find((x) => x.k === 'sealing:0').t), 'sanctum truth locked before the visit');
+    s.missions = s.missions.filter((x) => x !== mi);
+    mi.chance = 0; if (mi.spec && mi.spec.bm) { mi.spec.bm = null; mi.rseed = mi.rseed || 1; }   // 져도 다녀온 것 (lmVisit 은 이기든 지든)
+    G.resolveMission(mi);
+    opened('sealing:0', 'landmark visit (lost mission)');
+    noLeak('after sanctum');
+    // 저장 왕복: 장부가 그대로, 다시 부르면 소식이 늘지 않는다
+    const before = news().length;
+    check(reload(G), 'save/reload keeps the chronicle record');
+    G.historyCheck();
+    check(news().length === before, 'no repeated news after reload');
+    // 장부 전의 저장: 불러올 때 이미 열린 것을 소식 없이 (0 으로) 적는다 — 그 뒤 첫 귀환이 연 것과 섞이지 않게
+    s = G.state;
+    delete s.truthsSeen;
+    const n1 = news().length;
+    G.save(); G.state = null;
+    check(G.load(), 'pre-record save loads');
+    s = G.state;
+    check(news().length === n1 && s.truthsSeen && ['rift:0', 'sealing:0', 'wings:0', 'gatekeepers:1'].every((k) => s.truthsSeen[k] === 0), 'save without the record: open truths recorded quietly at load', JSON.stringify(s.truthsSeen));
+    // story:<용병대장>:<n> 를 실제 귀환으로 (resolveMission → completeCaptainChapter → 끝의 historyCheck): 카시안 1장 → 노래의 시대, 그날 소식 한 줄
+    s.day = 40;
+    s.mercs.forEach((m) => { if (m.status === 'injured') { m.status = 'idle'; m.injury = 0; } });
+    s.captains.spellblade.ch = 1;
+    check(!G.truthOpen(truths.find((x) => x.k === 'song:0').t), 'spellblade chapter 1 truth locked before the return');
+    const sc = G.makeContract({ province: CAP.spellblade.chapters[1].province, issuer: 'church', type: 'hunt' });
+    sc.capStory = { key: 'spellblade', ch: 1 };
+    s.contracts.push(sc);
+    const co2 = G.ownCompanies().find((x) => G.availableMembers(x).length);
+    G.dispatch(sc.id, [{ companyId: co2.id, memberIds: G.availableMembers(co2).map((m) => m.id) }]);
+    const mi2 = s.missions.find((x) => x.contract.id === sc.id);
+    s.missions = s.missions.filter((x) => x !== mi2);
+    mi2.chance = 1; if (mi2.spec && mi2.spec.bm) { mi2.spec.bm = null; mi2.rseed = mi2.rseed || 1; }
+    G.resolveMission(mi2);
+    check(s.captains.spellblade.ch === 2, 'spellblade chapter 1 completed by the return', JSON.stringify(s.captains.spellblade));
+    opened('song:0', 'captain story via resolveMission');
+    noLeak('after spellblade 1');
+    // 연대기 화면 자료: 시대 9개 모두 공개 글, 열린 진실만 글
+    const view = G.historyView();
+    check(view.length === 9 && view.every((e) => e.text) && view.flatMap((e) => e.truths).filter((t) => t.open).length === Object.keys(s.truthsSeen).length, 'history view: nine eras, open rows match the record');
+    out.push(`open ${Object.keys(s.truthsSeen).length}/${truths.length}, news ${news().length}`);
+    // 지방 설명 (SPOILERS.md 4): 잿불 요람은 story:titan:1 전에는 「맹약」 문장을 뺀다
+    {
+      const { G: G2 } = freshGame(mulberry(5209));
+      const d0 = G2.provinceDesc('dragon');
+      check(!G2.gateLinked() && d0 && !d0.includes('맹약') && G2.provinceDesc('royal') === PROV.royal.desc, 'dragon desc hides the pact before story:titan:1', d0);
+      G2.completeCaptainChapter({ key: 'titan', ch: 0 }, mulberry(2)); G2.completeCaptainChapter({ key: 'titan', ch: 1 }, mulberry(3));
+      check(G2.gateLinked() && G2.provinceDesc('dragon') === PROV.dragon.desc, 'dragon desc in full after story:titan:1', G2.provinceDesc('dragon'));
+      check(Object.keys(PROV).every((p) => G2.provinceDesc(p) === PROV[p].desc), 'other provinces show desc as is');
+    }
+    // 대사 (migration.md §5 Content): 루치아의 예언 뒷구절은 소개가 아니라 1장을 마친 뒤 (SPOILERS.md 12), 데스 나이트는 서리 무덤에서
+    const lb = CAP.lightbearer, dh = CAP.demonhunter || HER.demonhunter, said = (ls) => ls.map((l) => l[1]).join(' ');
+    check(!said(lb.intro).includes('심판') && said(lb.chapters[0].after).includes('그가 어둠을 택하면 날개가 다시 내려와 그를 심판하리라'), 'prophecy line after Lucia chapter 1, not in her intro');
+    check(said(dh.chapters[1].before).includes('서리 무덤') && !said(dh.chapters[1].before).includes('문이 보낸'), 'demonhunter chapter 2: the death knight comes from the frost tomb');
     return out.join(' · ');
   },
 };
