@@ -195,6 +195,7 @@ Object.assign(Game, {
     const c = this.makeContract({ province: p, issuer, target, type });
     if (FACTIONS[target].rebel) c.title = `반란 진압: ${c.title}`; // 세계 2: 패권 쪽 「반란 진압」 의뢰
     if (this.totalWarFoe(target)) c.title = `${WORLD.totalWar.prefix}${c.title}`; // 세계 2 전면전: 「반패권 연합」 의뢰
+    if (c.war) this.tbLeadMark(c);   // 세계 2 봉인의 속삭임: 그 세력 상대 전쟁 의뢰 일부는 영웅이 지휘한다 (M6, js/faction.js)
     return c;
   },
 
@@ -220,7 +221,7 @@ Object.assign(Game, {
     const max = 3 + s.facilities.board + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c)); // 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored).length;   // 후원 작전은 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.makeRandomContract());
@@ -353,6 +354,7 @@ Object.assign(Game, {
       c.expires = s.day + 5;
       c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
       c.campaign = { ...cp, side };
+      this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
       s.contracts.unshift(c);
       offered++;
     });
@@ -752,6 +754,10 @@ Object.assign(Game, {
       if (won && s.scourge && s.scourge.key === c.scourge) this.endScourge('slain');
       else if (!won && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
+    // 세계 2 봉인의 속삭임 (M6, js/faction.js): 영웅 토벌·영웅이 지휘한 의뢰를 이기면 그 영웅을 꺾었다 (갈래는 보고서에서). 지면 다음 날 다시 올라온다.
+    // 「속삭임 끊기」를 마치면 그 부관이 대장으로 합류한다 (합류 굴림은 대장 영입 의뢰와 같은 임무 난수열)
+    if (won && (c.tbHero != null || c.tbLead != null)) this.tbHeroBeaten(c.tbHero != null ? c.tbHero : c.tbLead, c, report.standing);
+    if (won && c.tbRecruit) this.tbRecruitJoin(c.tbRecruit, this.missionRng(mission, 0x6a6f69));
     if (c.story) {
       if (won) this.completeStory(c.story);
       else if (!s.heroes[c.story.hero].dead && repost) {
@@ -976,7 +982,7 @@ Object.assign(Game, {
       this.changeRelation(a, b, d);
       notes.push(`${FACTIONS[a].short}↔${FACTIONS[b].short} 관계 ${d > 0 ? '+' : ''}${d}`);
     });
-    if (e.peace) { const [a, b] = e.peace.split('|'); if (this.atWar(a, b)) { this.endWar(a, b, '그롬의 중재로'); notes.push('휴전 성립'); } }
+    if (e.peace) { const [a, b] = e.peace.split('|'); if (this.atWar(a, b) && !this.tbNoPeace(this.war(a, b))) { this.endWar(a, b, '그롬의 중재로'); notes.push('휴전 성립'); } }
     if (e.gold) { this.state.gold += e.gold; notes.push(`금화 +${e.gold}`); }
     return notes;
   },

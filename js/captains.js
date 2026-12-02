@@ -115,9 +115,12 @@ Object.assign(Game, {
       if (s.phases[ph.key] !== 'locked' || r < ph.rank) return;
       s.phases[ph.key] = 'open';
       ph.list.forEach((k) => { if (s.captains[k].status === 'locked') s.captains[k].status = 'challenge'; });
-      this.log(`새 영입 과제(${ph.name}): 용병대장 ${ph.list.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (모집소)`, 'event');
-      s.pendingReports.push({ special: 'dialog', captain: ph.list[0], title: `영입 과제 — ${ph.name}`,
-        lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${ph.list.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
+      // 세계 2 봉인의 속삭임 (M6): 적의 부관('foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다 (세계 1 에는 'foe' 가 없다)
+      ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') cs.was = 'challenge'; });
+      const heard = ph.list.filter((k) => s.captains[k].status !== 'foe');
+      this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (모집소)`, 'event');
+      s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,
+        lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
           [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 저마다 길드가 증명해야 할 것이 있습니다.']],
         foot: '모집소에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 기한을 넘기거나 불가능해지면 떠납니다.' });
     });

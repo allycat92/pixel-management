@@ -557,7 +557,133 @@
    "root": "시든 궁수 리샤엘 (모르그라스의 속삭임, 가시 활)",
    "drownedbell": "익사한 제독 볼크 (탈라쿤의 속삭임, 닻 사슬)"
   },
-  "dragonpactNote": "용의 맹약은 수호 세력이 둘 (왕국·부족). 강화되는 쪽이 고른 세력이고, 다른 쪽이 몰려도 같은 봉인이 깨진다."
+  "dragonpactNote": "용의 맹약은 수호 세력이 둘 (왕국·부족). 강화되는 쪽이 고른 세력이고, 다른 쪽이 몰려도 같은 봉인이 깨진다.",
+  "rules": {
+   "window": [
+    100,
+    130
+   ],
+   "power": 1,
+   "warAt": -20,
+   "fearRelations": 20,
+   "fearStrength": 0.1,
+   "fearDrift": 0,
+   "failsafe": {
+    "after": 90,
+    "every": 30,
+    "step": 0.25
+   },
+   "lieutenants": 2,
+   "ltFrom": [
+    "locked",
+    "challenge",
+    "lost"
+   ],
+   "heroLevel": {
+    "leader": 3,
+    "lieutenant": 2
+   },
+   "heroReq": 1.3,
+   "heroPay": 2.5,
+   "leadReq": 1.15,
+   "leadEvery": 3,
+   "traitorStanding": -65,
+   "traitorCap": -30,
+   "rewards": {
+    "killGold": 60,
+    "ransomGold": 140,
+    "ransomStanding": 15
+   },
+   "text": "수치 (M6, js/faction.js 「세계 2 타이 브레이커」): window 발동일 범위 (100일에 세계 난수 한 번으로 고른다), power 국력 배율 가산 (1 = ×2, 줄지 않음), warAt 즉시 선전포고 문턱 (전쟁 상한 무시, 강화 없음), fearRelations 겁먹은 이웃끼리 관계, fearStrength 그 세력과 전쟁 중인 공포 연합의 국력 가산, fearDrift 매주 그 세력과 이웃의 관계 변화 (문턱 아래가 되면 바로 전쟁. 0 = 끔: 봇 96판에서 끄고도 발동한 판이 모두 결판나 설계 값 그대로 둔다), failsafe 발동 after 일 뒤 every 일마다 국력 +step, heroLevel 영웅 의뢰 ★ = 길드 등급 기준 ★(등급+2) + 이 값, heroReq·heroPay 「영웅 토벌」 요구 전투력·보수 배율, leadReq·leadEvery 영웅이 지휘하는 그 세력 상대 결전·전쟁 의뢰 (의뢰 번호가 leadEvery 의 배수인 전쟁 의뢰, 결전은 모두), traitorStanding 영웅을 이기면 그 세력 평판이 이 값 이하로, traitorCap 「배신자 길드」 평판 상한, rewards 갈래 보상 (금화 = 값 × 영웅 의뢰 ★)."
+  },
+  "heroKit": {
+   "dragonpact": {
+    "name": "잿불의 기사 브란트",
+    "gear": {
+     "base": "sword",
+     "name": "브란트의 화염 창",
+     "bonus": {
+      "str": 14,
+      "dex": 6,
+      "hp": 6
+     }
+    }
+   },
+   "holylight": {
+    "name": "검은 서약의 성기사 오르텐",
+    "gear": {
+     "base": "mace",
+     "name": "오르텐의 저주 철퇴",
+     "bonus": {
+      "str": 11,
+      "int": 11
+     }
+    }
+   },
+   "frosttomb": {
+    "name": "서리 망령 기사 에이리크",
+    "gear": {
+     "base": "sword",
+     "name": "에이리크의 얼음 대검",
+     "bonus": {
+      "str": 16,
+      "hp": 10
+     }
+    }
+   },
+   "root": {
+    "name": "시든 궁수 리샤엘",
+    "gear": {
+     "base": "bow",
+     "name": "리샤엘의 가시 활",
+     "bonus": {
+      "dex": 16,
+      "str": 6
+     }
+    }
+   },
+   "drownedbell": {
+    "name": "익사한 제독 볼크",
+    "gear": {
+     "base": "mace",
+     "name": "볼크의 닻 사슬",
+     "bonus": {
+      "str": 15,
+      "hp": 12
+     }
+    }
+   }
+  },
+  "news": {
+   "fire": {
+    "title": "봉인의 속삭임",
+    "text": "{f}의 진영에서 밤마다 낯선 속삭임이 들린다는 소문이 돕니다. {f:은/는} 하룻밤 새 군세를 두 배로 불려 국경을 넘었고, {hero:이/가} 그 선봉에 섰습니다. 겁에 질린 이웃들이 서로 손을 잡습니다.",
+    "declare": "{f:은/는} {foes}에 전쟁을 선포했습니다. 이 전쟁은 강화로 끝나지 않습니다.",
+    "foot": "{f:이/가} 영지 {at}곳을 쥐면 대륙의 패권이 갈리고, {f:이/가} 무너지면 {seal:이/가} 깨집니다. 공포 연합이 「영웅 토벌」 의뢰를 냅니다. 적의 영웅을 꺾으면 {f:은/는} 길드를 배신자로 여깁니다."
+   },
+   "surge": {
+    "title": "속삭임이 커진다",
+    "text": "결판이 나지 않자 {f}의 군세가 다시 불어났습니다. 그 진영의 속삭임이 더 커졌다는 소문입니다."
+   },
+   "traitor": {
+    "title": "배신자 길드",
+    "text": "{hero:을/를} 꺾은 일로 {f:은/는} {guild:을/를} 배신자로 낙인찍었습니다. {f}의 문은 다시는 예전처럼 열리지 않을 것입니다.",
+    "foot": "{f} 평판 {standing} — 이 판이 끝날 때까지 {cap} 위로 오르지 않습니다."
+   },
+   "end": {
+    "title": "속삭임이 그치다",
+    "conquest": "{f:이/가} 대륙의 절반에 손을 뻗자 밤마다 들리던 속삭임이 그쳤습니다.",
+    "seal": "{seal:이/가} 깨지던 밤, {f}의 진영에서 들리던 속삭임이 그쳤습니다. 그 목소리가 기다리던 것이 무엇이었는지 이제 모두가 압니다.",
+    "other": "{seal:이/가} 깨지자 {f}의 기세도 꺾였습니다. 그 진영의 속삭임이 그쳤습니다.",
+    "fallen": "{f:이/가} 무너지자 그 진영의 속삭임도 그쳤습니다.",
+    "heroes": "{heroes:은/는} 자취를 감추었습니다."
+   },
+   "recruit": {
+    "title": "속삭임 끊기",
+    "before": "{name}의 눈빛은 아직 흐립니다. 그 귀에 들어앉은 속삭임을 끊으려면 그가 처음 그 목소리를 들은 자리를 찾아가야 합니다.",
+    "after": "…이제 조용하군. 빚을 졌다. 그 빚을 갚을 때까지는 네 깃발 아래 서겠다."
+   }
+  }
  },
  "factions": {
   "crown": {

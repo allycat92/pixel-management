@@ -659,6 +659,24 @@ const UI = (() => {
         el('p', { text: r.text }),
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
+    if (r.special === 'tbChoice') {
+      // 세계 2 봉인의 속삭임 (M6): 꺾은 영웅의 갈래를 고른다 (js/faction.js tiebreakReward). 고른 효과는 고를 때 한 번 적용·저장되고 칸이 비워진다
+      const tb = s.tiebreak, h = tb && tb.heroes && tb.heroes[r.hero];
+      const open = !!h && h.status === 'beaten' && !h.branch;
+      const F = FACTIONS[r.f];
+      return el('div', { class: 'report news' },
+        el('div', { class: 'report-banner news-banner', text: `${r.name}${josa(r.name, '을', '를')} 꺾었습니다` }),
+        el('div', { class: 'news-flags' }, factionFlag(r.f, 4)),
+        el('p', { text: `${F.name}의 영웅 ${r.name}${josa(r.name, '이', '가')} 길드의 손에 쓰러졌습니다. 어떻게 하겠습니까? 어느 쪽을 골라도 ${F.name}${josa(F.name, '은', '는')} 길드를 배신자로 여깁니다.` }),
+        open ? el('div', { class: 'choice-box' }, r.branches.map((b) => {
+          const info = Game.tbBranchInfo(r.hero, b);
+          return el('button', { class: 'btn choice', onclick: () => {
+            const res = Game.tiebreakReward(r.hero, b);
+            if (res) Game.toast(`${info.label}: ${res.notes.join(' · ')}`);
+            finishSlot();
+          } }, `${info.label} — ${info.desc}`);
+        })) : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+    }
     if (r.special === 'grace') {
       // 유예 주간에 급료를 미룬 정산 (전투 모드, js/game.js weeklyPayday)
       return el('div', { class: 'report' },

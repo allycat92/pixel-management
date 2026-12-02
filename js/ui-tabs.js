@@ -716,6 +716,20 @@
     return el('span', { class: 'chip bad', title: `이기면 「해방」: ${PROVINCES[CAPITALS[tw.f]].name}${josa(PROVINCES[CAPITALS[tw.f]].name, '을', '를')} 길드 공략전으로 점령. 지면 「패권의 시대」: ${F.short}${josa(F.short, '이', '가')} 영지 ${Game.totalWarLose()}곳 또는 길드 본거지 점령` },
       factionFlag(tw.f, 1), ` 전면전: ${F.short} ${tw.paused ? '(재앙과 싸우는 동안 멈춤)' : `(${s.day - tw.day + 1}일째 · 영지 ${Game.provincesOf(tw.f).length}/${Game.totalWarLose()})`}`);
   }
+  // 세계 2 봉인의 속삭임 (M6, js/faction.js): 강해진 세력, 국력 배율, 날수, 영지 / 제패 문턱, 남은 영웅. 「배신자 길드」 표시
+  function tiebreakChip() {
+    const s = Game.state, tb = s.tiebreak;
+    const traitor = Object.keys(s.traitor || {}).filter((f) => !Game.isDestroyed(f));
+    const out = [];
+    if (tb && tb.f && !tb.end) {
+      const F = FACTIONS[tb.f], left = tb.heroes.filter((h) => h.status === 'active');
+      out.push(el('span', { class: 'chip bad', title: `${F.short}${josa(F.short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐면 패권이 갈리고, 무너지면 봉인이 깨집니다. 남은 영웅: ${left.map((h) => h.name).join(', ') || '없음'}. 영웅을 꺾으면 ${F.short}${josa(F.short, '은', '는')} 길드를 배신자로 여깁니다.` },
+        factionFlag(tb.f, 1), ` 봉인의 속삭임: ${F.short} 국력 ×${+(1 + tb.power).toFixed(2)} (${s.day - tb.day + 1}일째 · 영지 ${Game.provincesOf(tb.f).length}/${WORLD.rules.conquest.at} · 영웅 ${left.length})`));
+    }
+    traitor.forEach((f) => out.push(el('span', { class: 'chip bad', title: `봉인의 속삭임의 영웅을 꺾었습니다. ${FACTIONS[f].short} 평판은 게임 끝까지 ${Game.tbRules().traitorCap} 위로 오르지 않고, ${FACTIONS[f].short}${josa(FACTIONS[f].short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐면 엔딩이 아니라 전면전입니다.` },
+      factionFlag(f, 1), ` 배신자 길드 (${FACTIONS[f].short})`)));
+    return out;
+  }
   // 제패 문턱에 다가간 세력 (재앙이 없을 때, 문턱의 2/3 이상): 그 세력과 길드가 적대면 엔딩 대신 전면전
   function conquestChip() {
     const s = Game.state, C = WORLD.rules && WORLD.rules.conquest;
@@ -735,7 +749,7 @@
       el('div', { class: 'seal-head' }, el('b', { text: '봉인 상태' }),
         s.resonance && s.calamity ? el('span', { class: 'chip bad', text: `봉인 공명 ×${s.resonance} (재앙 국력 +${Math.round(s.resonance * WORLD.rules.calamity.resonanceMul * 100)}%)` }) : null,
         s.scourge ? el('span', { class: 'chip bad' }, factionFlag(s.scourge.key, 1), ` 재해: ${FACTIONS[s.scourge.key].name} (${s.day - s.scourge.day + 1}일째)`) : null,
-        totalWarChip(), conquestChip(),
+        totalWarChip(), conquestChip(), tiebreakChip(),
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
       el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면(멸망, 시작 영지의 1/4 이하로 5일, 수도를 잃고 절반 이하, 또는 반군에게 수도를 빼앗김) 그 봉인이 깨집니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
@@ -873,6 +887,8 @@
     const statusText = {
       candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중', pursuing: `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
+      // 세계 2 봉인의 속삭임 (M6): 적의 부관으로 나섰다. 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
+      foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 적의 부관',
     }[cs.status];
     const lookOf = { cls: CC.style, cap: key, ...C.look };
     const challenge = CAPTAIN_CHALLENGES[key], battle = Game.battleMode();
@@ -915,7 +931,7 @@
       const head = el('div', { class: 'cap-phase-head' }, el('b', { text: `${ph.name} 영입 과제` }),
         el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})` : ` 합류 ${joined}/${ph.list.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
-      const order = { pursuing: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
+      const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
       const list = [...ph.list].sort((a, b) => order[s.captains[a].status] - order[s.captains[b].status]);
       box.append(el('div', { class: `cap-phase ${st}` }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
     });
