@@ -3,13 +3,16 @@
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
-//             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, scourge-cap, slain-news, landmarks, near-board (기본: 전부)
+//             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
+//             landmark-stale, near-board (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
 //   landmarks (M7) 도 고정 굴림: 명소 효과가 주인을 따라 움직이는지, 재앙이 주인 효과·원군 자리를 물려받는지, 세계 1 은 그대로인지
 //     (GPT Q51: 잿불 요람은 story:titan:1 전에는 「산의 문」으로만, 본거지 명소는 1일 차부터 방문, 원군 글은 부대·정예 수)
 //   tiebreak-trigger (주인 결정 2026-12-02 8 「넓힘」) 고정 굴림: 작은 세력의 몰림·작은 재해는 발동을 막지 않고, 큰 재앙이 발동일 전에 깨어나면 취소
+//   tiebreak-reload (M6 이어하기) 고정 굴림: 옛 규칙의 skip·cancelled 를 창 안에서 한 번만 다시 열고, 큰 재앙 기록·종결·후보 없음·창 밖·세계 1 은 그대로
+//   landmark-stale (M7) 고정 굴림: 봉인이 그새 공명한 봉인 강화 의뢰는 출격 불가 (불러오기·열어 둔 창·게시판 정리), 이미 떠난 출격은 깃털 없이 까닭 한 줄
 //   near-board (GPT Q52) 고정 굴림: 세계 2 초반에 해 볼 만한 1~2일 의뢰가 없으면 먼 카드 한 장이 본거지 근처 ★1~2 의뢰로 바뀌는지, 세계 1 은 그대로인지
 //     (이동 일수는 보통 의뢰의 travelDays 그대로, 해 볼 만한 전쟁 의뢰는 바꾸지 않고 분쟁 카드는 괴물 카드 뒤에)
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
@@ -21,7 +24,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'scourge-cap', 'slain-news', 'landmarks', 'near-board'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -781,6 +784,130 @@ const U = {
     }
     return out.join(' · ');
   },
+  // 발동 조건을 넓힌 뒤의 이어하기 (M6, docs/agents/tasks/M6-whisper-trigger-save-transition.md, js/faction.js tbReopen): 7000271 전의 규칙이 작은 세력의
+  // 몰림·멸망만으로 적은 { skip } · { at, cancelled } 를 창(100~130일) 안에서 한 번만 다시 연다. ① skip → 남은 날에서 한 번 뽑기 ② cancelled → 원래 발동일
+  // (이미 지났으면 그날 바로) ③ 큰 재앙 기록·지금 재앙·종결·후보 없음·전면전이면 그대로 ④ 발동·결판한 기록, 130일 뒤, late, 세계 1 은 그대로.
+  // 저장·다시 열기를 거듭해도 추첨·발동·소식이 겹치지 않는다
+  'tiebreak-reload'() {
+    const out = [];
+    const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');
+    // 옛 저장: 세계 2, 작은 세력(흑수)만 몰린 판에 옛 규칙의 기록을 둔다. 세계 난수 사용 횟수를 센다 (ctx.Math.random 을 감싼다)
+    const oldSave = (seed, day, tb, setup) => {
+      const { G, ctx } = freshGame(2, mulberry(seed));
+      const s = G.state, base = ctx.Math.random, n = { draws: 0 };
+      ctx.Math.random = () => { n.draws++; return base(); };
+      s.rep = 100000; s.pendingReports = [];
+      s.day = 62; (s.cornered = s.cornered || {}).marsh = { q: 0, done: 62, how: 'quarter', cause: 'war' };
+      s.day = day; s.tiebreak = tb;
+      if (setup) setup(G, ctx, s);
+      check(reload(G), 'old save round-trips');
+      return { G, ctx, s: G.state, n };
+    };
+    const fireNews = (G, ctx) => G.state.pendingReports.filter((r) => r.title === V(ctx, 'WORLD.tiebreaker.news.fire.title')).length;
+    // 하루씩 to 일까지, 날마다 저장·다시 열기를 두 번 (같은 날 tiebreakDaily 를 한 번 더 불러도 새 추첨이 없는지)
+    const days = (G, from, to) => {
+      for (let d = from; d <= to; d++) {
+        const st = G.state; st.day = d;
+        G.tiebreakDaily();
+        const snap = JSON.stringify(G.state.tiebreak);
+        check(reload(G) && reload(G), `reload on day ${d}`);
+        if (!G.state.tiebreak.f) { G.tiebreakDaily(); check(JSON.stringify(G.state.tiebreak) === snap, `no second draw on day ${d}`, `${snap} -> ${JSON.stringify(G.state.tiebreak)}`); }
+      }
+    };
+    // ① { skip: 100 } + 작은 세력 몰림 이력만: 104일에 이어 열면 105일 하루가 남은 날(105~130) 가운데 한 번 뽑고, 그날 한 번 발동
+    {
+      const { G, ctx, n } = oldSave(9200, 104, { skip: 100 });
+      for (let i = 0; i < 3; i++) check(reload(G), 'repeated reloads before the next day change nothing');
+      check(G.state.tiebreak.skip === 100 && !G.state.tiebreak.at && n.draws === 0, 'loading alone does not reopen or draw', `${JSON.stringify(G.state.tiebreak)} ${n.draws}`);
+      G.state.day = 105; G.tiebreakDaily();
+      const t = G.state.tiebreak, at = t.at;
+      check(t.re === 105 && at >= 105 && at <= 130 && !t.skip && !t.cancelled, 'skip reopened once inside the window: drawn from the remaining days', JSON.stringify(t));
+      days(G, 106, 131);
+      const T = G.state.tiebreak;
+      check(T.f && T.day === at && T.at === at, 'fires once on the drawn day', JSON.stringify({ at, f: T.f, day: T.day }));
+      check(fireNews(G, ctx) === 1, 'one fire news', fireNews(G, ctx));
+      out.push(`skip:100 @104 -> re 105, at ${at}, fired ${T.f}@${T.day}`);
+    }
+    // ② { at: 110, cancelled: 107 } / { at: 110, cancelled: 109 } + 작은 세력 멸망만: 110일까지면 110일 그대로 (추첨 없음)
+    for (const [cancel, load] of [[107, 108], [109, 109]]) {
+      const { G, ctx, n } = oldSave(9201 + cancel, load, { at: 110, cancelled: cancel }, (G2, c2, s2) => { (s2.destroyed = s2.destroyed || []).push('marsh'); });
+      const d0 = n.draws;
+      G.state.day = load; G.tiebreakDaily();
+      check(G.state.tiebreak.at === 110 && G.state.tiebreak.re === load && !G.state.tiebreak.cancelled && n.draws === d0, `cancelled:${cancel} reopened at day 110 without a draw`, `${JSON.stringify(G.state.tiebreak)} draws ${n.draws - d0}`);
+      days(G, load + 1, 131);
+      const T = G.state.tiebreak;
+      check(T.f && T.day === 110 && fireNews(G, ctx) === 1, `cancelled:${cancel}: fires on day 110 once`, JSON.stringify({ f: T.f, day: T.day, news: fireNews(G, ctx) }));
+      out.push(`at110/cancelled${cancel} @${load} -> fired ${T.f}@${T.day}`);
+    }
+    // ② 예약일이 이미 지났지만 130일 이내 (총괄 보고 항목): 115일에 이어 열면 그날 바로 발동 (원래 발동일 at 110 은 그대로 남긴다, 추첨 없음)
+    {
+      const { G, ctx } = oldSave(9210, 115, { at: 110, cancelled: 107 });
+      G.state.day = 115; G.tiebreakDaily();
+      const T = G.state.tiebreak;
+      check(T.f && T.day === 115 && T.at === 110 && fireNews(G, ctx) === 1, 'past the scheduled day but within 130: fires on the day it is reopened', JSON.stringify({ f: T.f, day: T.day, at: T.at }));
+      days(G, 116, 131);
+      check(fireNews(G, ctx) === 1 && G.state.tiebreak.day === 115, 'no second fire');
+      out.push(`at110/cancelled107 @115 -> fired ${T.f}@${T.day}`);
+    }
+    // ③ 같은 플래그라도 다시 열지 않는다: 99·100일의 큰 재앙 기록 (토벌됨), 지금 깨어 있는 재앙, 게임 종료, 유효 후보 없음, 전면전 기록
+    const keep = [
+      // 기록만 남은 큰 재앙 (지금 깨어 있지 않음 — 다른 조건과 따로 본다)
+      ['calamity log day 99', { skip: 100 }, (G, ctx, s) => { s.calamityLog = [{ key: 'dead', day: 99, seal: 'frosttomb', by: 'north' }]; }],
+      ['calamity log day 100', { at: 110, cancelled: 100 }, (G, ctx, s) => { s.calamityLog = [{ key: 'dead', day: 100, seal: 'frosttomb', by: 'north' }]; }],
+      ['calamity awake', { at: 110, cancelled: 107 }, (G, ctx, s) => { s.day = 107; (s.cornered = s.cornered || {}).north = { q: 0, done: 107, how: 'quarter', cause: 'war' }; G.breakSeal(greatOf(G, 'north'), 'north'); s.day = 108; }],
+      ['game over', { skip: 100 }, (G, ctx, s) => { s.over = { key: 'test', day: 104 }; }],
+      ['no candidates', { at: 110, cancelled: 107 }, (G, ctx, s) => { V(ctx, 'FACTION_KEYS').forEach((f) => { s.cornered[f] = s.cornered[f] || { q: 0, done: 70, how: 'quarter', cause: 'war' }; }); }],
+      ['total war (ended)', { skip: 100 }, (G, ctx, s) => { s.totalWar = { f: 'crown', day: 100, start: 45, end: 'beaten', endDay: 103 }; s.totalWars = [s.totalWar]; }],
+    ];
+    keep.forEach(([name, tb, setup], i) => {
+      const { G, ctx, n } = oldSave(9220 + i, 104, tb, setup);
+      const before = JSON.stringify(G.state.tiebreak), d0 = n.draws;
+      const from = G.state.day + 1;
+      for (let d = from; d <= 131; d++) { G.state.day = d; G.tiebreakDaily(); if (d === 112) check(reload(G), `${name}: reload`); }
+      const T = G.state.tiebreak;
+      check(!T.f && !T.re && JSON.stringify(T) === before && fireNews(G, ctx) === 0, `${name}: not reopened`, JSON.stringify(T));
+      check(n.draws === d0 || G.state.calamity, `${name}: no tie-breaker draw`, n.draws - d0);
+    });
+    out.push(`kept closed: ${keep.map((k) => k[0]).join(', ')}`);
+    // ③ 다시 연 뒤 큰 재앙이 깨어나 취소되면 또 열지 않는다 (re 표시)
+    {
+      const { G, ctx } = oldSave(9230, 104, { skip: 100 });
+      G.state.day = 105; G.tiebreakDaily();
+      G.state.tiebreak.at = 128;
+      G.state.day = 106; (G.state.cornered.north = { q: 0, done: 106, how: 'quarter', cause: 'war' }); G.breakSeal(greatOf(G, 'north'), 'north');
+      G.tiebreakDaily();
+      check(G.state.tiebreak.cancelled === 106 && G.state.tiebreak.re === 105, 'reopened record cancelled by a great calamity', JSON.stringify(G.state.tiebreak));
+      G.state.calamity = null; G.state.calamityLog = []; G.state.calamityDefeated = null;   // 시험 장치: 재앙 기록이 지워져도 re 가 있으면 다시 열지 않는다
+      for (let d = 107; d <= 131; d++) { G.state.day = d; G.tiebreakDaily(); }
+      check(!G.state.tiebreak.f && fireNews(G, ctx) === 0, 'a reopened record is never reopened twice');
+      out.push('re-cancel stays closed');
+    }
+    // ④ 그대로: 이미 발동한 기록, 결판난 기록, 130일 뒤, late, 세계 1
+    {
+      const { G, ctx } = oldSave(9240, 104, { skip: 100 }, (G2) => { G2.state.day = 104; G2.fireTiebreak('crown'); });
+      const f0 = G.state.tiebreak.day, news0 = fireNews(G, ctx);
+      days(G, 105, 108);
+      check(G.state.tiebreak.f === 'crown' && G.state.tiebreak.day === f0 && fireNews(G, ctx) === news0, 'already fired: unchanged');
+      G.endTiebreak(G.state.tiebreak, 'conquest');
+      const endSnap = G.state.tiebreak.end;
+      days(G, 109, 112);
+      check(G.state.tiebreak.end === endSnap && fireNews(G, ctx) === news0, 'already resolved: unchanged');
+      for (const [name, day, tb] of [['after the window', 131, { skip: 100 }], ['late', 120, { skip: 120, late: true }], ['cancelled, after the window', 140, { at: 110, cancelled: 107 }]]) {
+        const { G: G2, ctx: c2, n } = oldSave(9250 + day, day, tb);
+        const before = JSON.stringify(G2.state.tiebreak);
+        for (let d = day; d <= day + 3; d++) { G2.state.day = d; G2.tiebreakDaily(); }
+        check(JSON.stringify(G2.state.tiebreak) === before && fireNews(G2, c2) === 0 && n.draws === 0, `${name}: unchanged`, JSON.stringify(G2.state.tiebreak));
+      }
+      const { G: G1 } = freshGame(1, mulberry(9260));
+      const s1 = G1.state;
+      s1.day = 105; G1.tiebreakDaily();
+      check(s1.tiebreak === undefined, 'world 1: no tie-breaker record', JSON.stringify(s1.tiebreak));
+      s1.tiebreak = { skip: 100 }; G1.tiebreakDaily();
+      check(JSON.stringify(s1.tiebreak) === '{"skip":100}' && !G1.tbReopen(s1.tiebreak), 'world 1: a stray record is left alone');
+      out.push('fired/resolved/after-window/late/world1 unchanged');
+    }
+    return out.join(' · ');
+  },
   // 세계 2 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard, js/contract.js nearBoardCheck): 먼 카드뿐인 게시판 → 한 장이 본거지 근처 ★1~2·1~2일 의뢰로.
   // 해 볼 만한 1~2일 의뢰가 want 장 있으면 그대로, 한 번에 한 장씩 max 장까지, until 일 뒤에는 없음, 세계 1 에는 조정값이 없어 게시판·난수 그대로
   'near-board'() {
@@ -1191,6 +1318,150 @@ const U = {
       const c1 = G1.makeContract({ province: 'royal', issuer: 'crown', type: 'hunt' });
       check(!G1.lmWorld() && G1.capitalFallAt('royal') === 40 && G1.lmReinforce(c1) === null && !G1.muster(c1, []).groups.some((x) => x.landmark), 'world 1 has no landmark effects');
       out.push('world1 ok');
+    }
+    return out.join(' · ');
+  },
+  // 봉인 강화 의뢰가 이미 바뀐 봉인을 가리킬 때 (M7, docs/agents/tasks/M7-landmark-feather-stale-offer.md, js/faction.js lmStale): 100일 검은 제단(북부)의
+  // 「봉인 강화」, 101일 다른 큰 재앙이 깨어 있는 동안 북부가 몰려 서리 무덤이 공명 (북부·의뢰주는 살아 있다).
+  // ① 미출격: 그날 게시판·지도에서 내려가고 (fillContracts), 저장 불러오기·열어 둔 파견 창·옛 카드 식별자로도 출격할 수 없다. 다른 명소·일반 의뢰·의뢰주는 그대로
+  // ② 이미 출격: 굳힌 전투 그대로, 보통 귀환 보상은 그대로, 깃털·「봉인을 다졌다」 없이 까닭 한 줄 (총괄 결정). 봉인이 그대로인 대조: 깃털 1회·정상 보고·다시 열기 유지
+  'landmark-stale'() {
+    const out = [];
+    const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');
+    const ready = (G) => {   // 직속 용병단을 다시 보낼 수 있게 (시험 장치)
+      const s = G.state;
+      s.mercs.forEach((m) => { if (m.companyId != null) { m.status = 'idle'; m.fatigue = 0; delete m.missionId; } });
+      s.companies.forEach((co) => { co.missionId = null; });
+      const co = G.ownCompanies()[0];
+      return [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }];
+    };
+    // 100일: 북부·교단 우호 60 → 검은 제단과 가라앉은 수도원의 봉인 강화, 일반 의뢰 하나
+    const setup = (seed) => {
+      const { G, ctx } = freshGame(2, mulberry(seed));
+      const s = G.state;
+      s.rep = 100000; s.gold = 100000; s.day = 100; s.pendingReports = [];
+      setStanding(G, 'north', 60); setStanding(G, 'church', 60);
+      let c = null, other = null;
+      for (let i = 0; i < 60 && !(c && other); i++) {
+        s.contracts = []; G.lmWeekly();
+        c = s.contracts.find((x) => x.lm === 'blackaltar'); other = s.contracts.find((x) => x.lm === 'sunkenabbey');
+      }
+      const plain = G.makeContract({ province: 'royal', issuer: 'crown', type: 'hunt' });
+      s.contracts.push(plain);
+      check(!!c && !!other && c.issuer === 'north' && !!c.lmFeather, 'black altar seal contract posted by the north', c && `${c.title} ${c.issuer}`);
+      return { G, ctx, c, other, plain };
+    };
+    // 101일: 엘프의 큰 봉인이 깨져 큰 재앙이 깨어 있고, 북부가 몰려 서리 무덤은 공명만 한다
+    const resonate = (G) => {
+      const s = G.state, g = ['elves', 'cities', 'crown'].find((x) => greatOf(G, x) && greatOf(G, x).key !== 'frosttomb' && greatOf(G, x).key !== greatOf(G, 'church').key);
+      s.day = 101;
+      (s.cornered = s.cornered || {})[g] = { q: 0, done: 101, how: 'quarter', cause: 'war' }; G.breakSeal(greatOf(G, g), g);
+      s.cornered.north = { q: 0, done: 101, how: 'quarter', cause: 'war' }; G.breakSeal(greatOf(G, 'north'), 'north');
+      check(!!s.calamity && s.seals.frosttomb && s.seals.frosttomb.result === 'resonance' && !G.isDestroyed('north'), 'frost tomb resonates while another calamity is awake; the north lives',
+        JSON.stringify({ cal: s.calamity, frost: s.seals.frosttomb }));
+      return g;
+    };
+    const resolveWon = (G, c) => {
+      const s = G.state, mi = s.missions.find((x) => x.contract.id === c.id);
+      s.missions = s.missions.filter((x) => x !== mi);
+      mi.chance = 1; s.pendingReports = [];
+      G.resolveMission(mi);
+      return s.pendingReports.find((r) => r.quest && r.quest.id === c.id);
+    };
+    const sealedText = (G, rep) => [...rep.notes, ...G.state.log.slice(0, 10).map((l) => l.text)].some((t) => /봉인을 다졌/.test(t));
+    // ① 미출격 — 불러오기: 저장된 게시판에 남아 있어도 불러올 때 내리고, 옛 카드 식별자로 출격할 수 없다
+    {
+      const { G, c, other, plain } = setup(7101);
+      const g = resonate(G);
+      const nStand = G.standing('north');
+      G.save(); G.state = null; G.load();
+      const s = G.state;
+      check(!s.contracts.some((x) => x.id === c.id), 'load: the stale seal contract is taken down');
+      check(s.contracts.some((x) => x.id === other.id) === !G.lmStale(other) && s.contracts.some((x) => x.id === plain.id), 'load: other landmark / plain contracts stay');
+      G.dispatch(c.id, ready(G));
+      check(!s.missions.some((mi) => mi.contract.id === c.id), 'old card id: no dispatch');
+      check(G.standing('north') === nStand && !G.isDestroyed('north'), 'issuer untouched');
+      out.push(`load: stale card dropped (calamity ${s.calamity} via ${g})`);
+    }
+    // ① 미출격 — 열어 둔 파견 창 (같은 판에서 바로 dispatch): 내리고 출격하지 않는다. 그날 게시판 정리(fillContracts)도 내린다, 만료(expires)를 기다리지 않는다
+    {
+      const { G, c, other, plain } = setup(7102);
+      resonate(G);
+      const s = G.state;
+      check(c.expires > s.day && s.contracts.some((x) => x.id === c.id), 'not yet expired, still on the board before the day ends');
+      const stale = G.lmStale(c);
+      check(!!stale && !G.lmStale(other) && !G.lmStale(plain), 'only the black altar contract is stale');
+      G.dispatch(c.id, ready(G));
+      check(!s.missions.length && !s.contracts.some((x) => x.id === c.id), 'open dialog: refused and taken down');
+      check(s.contracts.some((x) => x.id === other.id) && s.contracts.some((x) => x.id === plain.id), 'other contracts stay');
+      // 그날 게시판 정리 (nextDay 끝의 fillContracts): 같은 기록의 카드를 다시 두어도 내린다
+      s.contracts.push({ ...c, id: s.nextId++ });
+      G.fillContracts(false);
+      check(!s.contracts.some((x) => x.lm === 'blackaltar'), 'board refresh takes the stale card down');
+      // 하루를 넘기면 lmWeekly 도 다시 올리지 않는다 (봉인 기록)
+      for (let i = 0; i < 20; i++) G.lmWeekly();
+      check(!s.contracts.some((x) => x.lm === 'blackaltar'), 'not reposted');
+      // 다른 명소 의뢰는 그대로 출격된다
+      G.dispatch(other.id, ready(G));
+      check(s.missions.some((mi) => mi.contract.id === other.id), 'another landmark contract still dispatches');
+      out.push(`open dialog: refused (${G.lmStaleWhy(stale)})`);
+    }
+    // ② 이미 출격: 출격 → 공명 → 저장·불러오기 (굳힌 전투 그대로) → 이긴 귀환: 보수·명성 그대로, 깃털·「봉인을 다졌다」 없음, 까닭 한 줄
+    // 대조: 봉인이 그대로면 같은 출격이 깃털 1회 · 정상 보고 · 다시 열어도 유지
+    const golds = {};
+    for (const changed of [true, false]) {
+      const { G, c } = setup(7103);
+      G.dispatch(c.id, ready(G));
+      let s = G.state;
+      const mi0 = s.missions.find((x) => x.contract.id === c.id);
+      check(!!mi0, `${changed ? 'stale' : 'control'}: dispatched`);
+      const frozen = JSON.stringify(mi0);
+      if (changed) resonate(G); else s.day = 101;
+      check(reload(G), 'save/reload with the mission out');
+      s = G.state;
+      check(JSON.stringify(s.missions.find((x) => x.contract.id === c.id)) === frozen, 'the saved mission is unchanged');
+      s.day = 102;
+      const rep = resolveWon(G, c);
+      check(!!rep && rep.outcome !== 'fail' && rep.outcome !== 'disaster', 'won', rep && rep.outcome);
+      golds[changed] = rep && rep.gold;
+      if (changed) {
+        const lines = rep.notes.filter((t) => t.includes(c.lmFeather));
+        check(!(s.feathers && s.feathers.blackaltar) && !sealedText(G, rep), 'stale: no feather, no 「봉인을 다졌다」', JSON.stringify({ f: s.feathers, notes: rep.notes }));
+        check(lines.length === 1 && /공명/.test(lines[0]), 'stale: one line explaining the seal changed', JSON.stringify(rep.notes));
+        check(rep.gold > 0 && rep.rep > 0, 'stale: normal mission rewards kept', `${rep.gold} ${rep.rep}`);
+        out.push(`dispatched then resonated: gold ${rep.gold}, rep ${rep.rep}, note 「${lines[0]}」`);
+      } else {
+        check(s.feathers && s.feathers.blackaltar && s.feathers.blackaltar.day === 102 && sealedText(G, rep) && rep.notes.filter((t) => /봉인을 다진/.test(t)).length === 1, 'control: one feather and the normal report', JSON.stringify(s.feathers));
+        G.lmContractWon(c, { notes: [] });
+        check(Object.keys(s.feathers).length === 1, 'control: no second feather');
+        check(reload(G) && G.state.feathers.blackaltar, 'control: feather kept after reload');
+        for (let i = 0; i < 20; i++) G.lmWeekly();
+        check(!G.state.contracts.some((x) => x.lm === 'blackaltar'), 'control: no repost after the feather');
+        out.push(`control: feather ${c.lmFeather} day 102`);
+      }
+    }
+    check(golds.true === golds.false, 'stale and control returns pay the same gold', JSON.stringify(golds));
+    // 까닭 한 줄도 공개 이름만 (SPOILERS.md 4): 잿불 요람의 봉인 강화가 바뀌면 gateLinked 전에는 「산의 문」
+    {
+      const { G, ctx } = freshGame(2, mulberry(7105));
+      const em = V(ctx, 'WORLD.landmarks.embercradle'), s = G.state;
+      (s.seals = s.seals || {})[em.owner.seal] = { day: 1, by: 'clans', result: 'resonance' };
+      const st = G.lmStale({ lm: 'embercradle', lmFeather: G.lmFeatherName(em) });
+      check(!G.gateLinked() && st && G.lmStaleWhy(st).startsWith('산의 문') && !G.lmStaleWhy(st).includes('용의 맹약'), 'stale line names 산의 문 before story:titan:1', st && G.lmStaleWhy(st));
+    }
+    // 진 출격: 까닭 한 줄은 지더라도 적고, 깃털은 없다
+    {
+      const { G, c } = setup(7104);
+      G.dispatch(c.id, ready(G));
+      resonate(G);
+      const s = G.state, mi = s.missions.find((x) => x.contract.id === c.id);
+      s.missions = s.missions.filter((x) => x !== mi);
+      mi.chance = 0; if (mi.spec && mi.spec.bm) { mi.spec.bm = null; mi.rseed = mi.rseed || 1; }
+      s.pendingReports = []; s.day = 102;
+      G.resolveMission(mi);
+      const rep = s.pendingReports.find((r) => r.quest && r.quest.id === c.id);
+      check(rep && !(s.feathers && s.feathers.blackaltar) && rep.notes.filter((t) => t.includes(c.lmFeather)).length <= 1, 'lost stale mission: no feather', rep && rep.outcome);
+      out.push(`lost: ${rep && rep.outcome}`);
     }
     return out.join(' · ');
   },

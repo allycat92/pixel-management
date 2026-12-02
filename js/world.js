@@ -331,5 +331,6 @@ function installWorld(n) {
   PROVINCE_KEYS.forEach((a) => { dist[a] = bfsFrom(a, ADJACENCY); });
   replaceObject(PROV_DIST, dist);
   setHome(W.home);
+  if (typeof WorldMap !== 'undefined' && WorldMap.warm) WorldMap.warm(); // 세계 2 지도 코드 바탕을 미리 센다 (Worker, 안 되면 쉬는 틈에. 시뮬레이터에는 지도가 없다)
 }
 installWorld(1);

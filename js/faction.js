@@ -51,7 +51,7 @@ Object.assign(Game, {
   dropDeadTargets() {
     const s = this.state;
     const n = s.contracts.length;
-    s.contracts = s.contracts.filter((c) => !this.deadTarget(c));
+    s.contracts = s.contracts.filter((c) => !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)));   // 세계 2: 봉인이 바뀐 봉인 강화 의뢰 (M7)
     return n - s.contracts.length;
   },
   // 전쟁·관계 계산에 참여하는 세력 (살아 있는 6세력 + 대두한 재앙)
@@ -939,6 +939,7 @@ Object.assign(Game, {
   // 방관 가운데 고른다. 한 판에 한 번. 세계 1 에는 WORLD.tiebreaker 가 없어 아래는 돌지 않는다 (난수도 뽑지 않는다).
   // s.tiebreak 는 세계 2 의 하루가 처음 볼 때 만든다 (s.cornered 와 같은 방식 — 옛 저장도 그대로 돈다, SAVE_VERSION 그대로):
   //   { at: 발동일, skip: 100일에 이미 큰 재앙이 깨어나 없는 판, cancelled: 발동 전에 큰 재앙이 깨어나 (또는 전면전으로) 취소된 날,
+  //     re: 옛 규칙의 skip·cancelled 를 다시 연 날 (tbReopen — 한 번만),
   //     day, f, seal, gate, power: 국력 배율 가산, boosts: 안전장치 횟수, allies: 공포 연합, heroes: [영웅], end, endDay, endSeal, endBy,
   //     seen: 결판을 따져 본 재앙 기록 수 (s.calamityLog 색인), passed: [결판이 아니었던 봉인 붕괴 { day, seal, by, why }],
   //     collapsed: 끝내 결판이 없어 속삭임이 그 세력의 큰 봉인을 깬 날 (rules.collapse — 발동 180일 뒤, 모든 발동이 365일 전에 결판나게) }
@@ -981,9 +982,29 @@ Object.assign(Game, {
       if (s.day > R.window[1]) { s.tiebreak = { skip: s.day, late: true }; return; }
       tb = s.tiebreak = { at: randBy(Math.random, Math.max(s.day, R.window[0]), R.window[1]) };
     }
-    if (tb.skip || tb.cancelled) return;
+    if ((tb.skip || tb.cancelled) && !(tb = this.tbReopen(tb))) return;
     if (!this.tbCalm()) { tb.cancelled = s.day; return; }   // 그 사이에 큰 재앙이 깨어나면 (전면전이 열리면) 취소
     if (s.day >= tb.at) this.fireTiebreak();
+  },
+  // 옛 규칙의 기록 다시 보기 (M6 이어하기, docs/agents/tasks/M6-whisper-trigger-save-transition.md): 7000271 전의 규칙은 작은 세력의 멸망·몰림만으로도
+  // { skip } (100일) 이나 { at, cancelled } (발동일 전) 를 적었다. 넓힌 규칙이 스스로 적는 skip·cancelled 는 큰 재앙 기록·재앙 토벌·게임 종료·
+  // 전면전·후보 없음 가운데 하나가 있어야 생기고 그것들은 한 번 생기면 지워지지 않으므로 (s.calamityLog·s.calamityDefeated·s.over·s.totalWars),
+  // 그 어느 것도 없는 기록은 옛 규칙의 것이다. 그런 기록을 창(100~130일) 안에서 처음 보는 날 한 번만 다시 연다:
+  //   skip → 남은 날 (그날~130일) 가운데 세계 난수 한 번으로 발동일. cancelled → 원래 발동일 그대로 (난수 없음) — 이미 지났으면 그날 바로 발동
+  //   (넓힌 규칙이라면 그날 이미 발동했을 것이므로 가장 가까운 날). 다시 연 기록은 re: 그날 — 그 뒤에 다시 취소되면 또 열지 않는다.
+  // 발동했거나 결판난 기록 (f), late, 창 밖 (130일 뒤), 세계 1 (tbRules 없음) 은 그대로. 다시 열지 않으면 null, 열면 새 기록
+  tbReopen(tb) {
+    const s = this.state, R = this.tbRules();
+    if (!R || tb.f || tb.late || tb.re || s.day < R.window[0] || s.day > R.window[1]) return null;
+    if (!this.tbCalm() || s.totalWar || (s.totalWars || []).length || !this.tbCands().length) return null;
+    const at = tb.cancelled && tb.at ? tb.at : randBy(Math.random, Math.max(s.day, R.window[0]), R.window[1]);
+    return (s.tiebreak = { at, re: s.day });
+  },
+  // 발동할 수 있는 세력: 살아 있고 큰 봉인을 지키는 큰 세력 가운데 영지가 있고 전면전의 패권이 아니며 아직 몰리지 않은 세력. 난수를 쓰지 않는다
+  tbCands() {
+    const s = this.state, greatOf = (g) => this.sealsOf(g).find((x) => x.grade === 'great');
+    return this.aliveFactions().filter((g) => !FACTIONS[g].minor && greatOf(g) && this.provincesOf(g).length && !this.totalWarFoe(g)
+      && !(s.cornered && s.cornered[g] && s.cornered[g].done));   // 이미 몰린 세력은 봉인을 다시 깰 수 없다 (큰 봉인 수호 세력이 몰리면 큰 재앙이 깨어나 발동하지 않으므로 시험 장치에서만 생긴다)
   },
   // 맞닿은 살아 있는 세력 (작은 세력 포함. 재앙·재해·반군·주민은 FACTION_KEYS 가 아니다)
   tbNeighbours(f) {
@@ -997,8 +1018,7 @@ Object.assign(Game, {
     if (s.tiebreak && s.tiebreak.f) return null;   // 한 판에 한 번
     const old = s.tiebreak, tb = (s.tiebreak = { at: old && !old.f && old.at ? old.at : s.day });   // 시험 장치가 억지로 부르면 skip·cancelled 기록은 버린다
     const greatOf = (g) => this.sealsOf(g).find((x) => x.grade === 'great');
-    const cands = this.aliveFactions().filter((g) => !FACTIONS[g].minor && greatOf(g) && this.provincesOf(g).length && !this.totalWarFoe(g)
-      && !(s.cornered && s.cornered[g] && s.cornered[g].done));   // 이미 몰린 세력은 봉인을 다시 깰 수 없다 (큰 봉인 수호 세력이 몰리면 큰 재앙이 깨어나 발동하지 않으므로 시험 장치에서만 생긴다)
+    const cands = this.tbCands();
     if (!cands.length) { tb.cancelled = s.day; return null; }
     const f = force && cands.includes(force) ? force : pick(cands);
     const seal = greatOf(f), gate = !!seal.gate && seal.keepers.indexOf(f) > 0;   // 부족 연합 쪽은 「산의 문」으로만 적는다 (SPOILERS.md 4)
@@ -1585,10 +1605,27 @@ Object.assign(Game, {
       s.contracts.push(c);
     });
   },
-  // 명소 의뢰를 마쳤다 (js/contract.js resolveMission, 이겼을 때): 봉인 강화면 깃털 (M9 의 「날개 받은 자」·마지막 결전 천사의 재료)
-  lmContractWon(c, report) {
+  // 봉인 강화 의뢰가 가리키는 봉인이 그새 바뀌었는가 (M7, docs/agents/tasks/M7-landmark-feather-stale-offer.md): lmWeekly 는 봉인 기록
+  // (s.seals — 균열·공명·붕괴)이 없을 때만 올리므로, 기록이 있으면 올린 뒤에 바뀐 것이다. 바뀌었으면 { l, z, rec, name } (봉인 이름은 lmSealName —
+  // 잿불 요람은 gateLinked 전에는 「산의 문」), 아니면 null. 봉인 강화가 아닌 의뢰·세계 1 (WORLD.landmarks 없음) 은 null. 난수를 쓰지 않는다
+  lmStale(c) {
+    const s = this.state, l = c && c.lmFeather && WORLD.landmarks && WORLD.landmarks[c.lm];
+    const key = l && l.owner && l.owner.seal, rec = key && s.seals && s.seals[key], z = rec && this.sealByKey(key);
+    return z ? { l, z, rec, name: this.lmSealName(l, z) } : null;
+  },
+  // 바뀐 까닭 한 줄 (게시판에서 내릴 때의 알림·이미 떠난 출격의 보고): 금이 감·공명·깨짐
+  lmStaleWhy(st) {
+    const how = { cracked: '금이 갔습니다', resonance: '공명했습니다' }[st.rec.result] || '깨졌습니다';
+    return `${st.name}${josa(st.name, '이', '가')} 그사이 ${how}`;
+  },
+  // 명소 의뢰를 마쳤다 (js/contract.js resolveMission): 이겼으면 봉인 강화의 깃털 (M9 의 「날개 받은 자」·마지막 결전 천사의 재료).
+  // 출격한 뒤 봉인이 바뀌었으면 (lmStale, M7 총괄 결정: 보통 귀환·전투 보상은 그대로) 깃털도 「봉인을 다졌다」는 글도 없이, 까닭 한 줄만 (이기든 지든)
+  lmContractWon(c, report, won = true) {
     const s = this.state, l = WORLD.landmarks && WORLD.landmarks[c.lm];
     if (!l || !c.lmFeather) return;
+    const st = this.lmStale(c);
+    if (st) { report.notes.push(`${this.lmStaleWhy(st)}. 봉인 강화는 이룰 수 없어 「${c.lmFeather}」${josa(c.lmFeather, '은', '는')} 받지 못했습니다.`); return; }
+    if (!won) return;
     s.feathers = s.feathers || {};
     if (s.feathers[l.key]) return;
     s.feathers[l.key] = { day: s.day, name: c.lmFeather };

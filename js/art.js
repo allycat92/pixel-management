@@ -166,5 +166,7 @@ const Art = (() => {
     return () => clearTimeout(timer);
   }
 
-  return { load, has, img, image, idOf, sheet, anim, sheetFor, beforeBattle, count: () => Object.keys(manifest).length };
+  // manifest 항목 그대로 (없으면 null). 지도 그림(map/erden)의 coast 처럼 그림이 무엇에 맞춰 그려졌는지 볼 때
+  const meta = (id) => (id && manifest[id]) || null;
+  return { load, has, img, image, meta, idOf, sheet, anim, sheetFor, beforeBattle, count: () => Object.keys(manifest).length };
 })();

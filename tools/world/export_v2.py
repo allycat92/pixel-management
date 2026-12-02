@@ -255,7 +255,8 @@ def build(J):
 
     W = {
         'id': 2,
-        'map': {'w': J['map']['size'][0], 'h': J['map']['size'][1], 'minClickRadius': J['map']['minClickRadius'], 'islands': J['map']['islands']},
+        # coast: 해안선 판 (지방 번호 그림의 판). js/map.js 는 지도 그림(map/erden)의 manifest coast 가 이 값과 같을 때만 그림을 깐다
+        'map': {'w': J['map']['size'][0], 'h': J['map']['size'][1], 'coast': J['map']['coast'], 'minClickRadius': J['map']['minClickRadius'], 'islands': J['map']['islands']},
         'home': home[0],
         'factionKeys': living,
         'majors': majors,

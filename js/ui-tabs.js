@@ -306,7 +306,9 @@
     const rf = Game.battleMode() ? Game.lmReinforce(c) : null, out = [];
     if (rf && rf.ally) out.push(el('div', { class: 'small good', text: `🏛 원군: ${Game.lmReinforceLabel(rf.ally.unit, rf.ally.count, rf.ally.name)} — 지원 부대 자리가 남으면` }));
     if (rf && rf.foe) out.push(el('div', { class: 'small bad', text: `🏛 적 원군: ${rf.foe.mon || FACTIONS[rf.foe.f].unitName} (${rf.foe.name})` }));
-    if (c.lmFeather) out.push(el('div', { class: 'small good', text: `🪶 이기면 「${c.lmFeather}」` }));
+    // 봉인이 그새 바뀐 봉인 강화 (M7): 게시판에는 남지 않지만 (fillContracts·불러오기·dispatch 가 내린다) 남아 보이면 깃털 대신 까닭을 적는다
+    const st = c.lmFeather && Game.lmStale(c);
+    if (c.lmFeather) out.push(st ? el('div', { class: 'small bad', text: `🪶 ${Game.lmStaleWhy(st)} — 깃털 없음` }) : el('div', { class: 'small good', text: `🪶 이기면 「${c.lmFeather}」` }));
     return out.length ? el('div', { class: 'landmark-note' }, out) : null;
   }
 
