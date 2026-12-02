@@ -16,7 +16,7 @@ Object.defineProperty(Game, 'RESOLVE', {
 
 // 세계 2 명소 원군 부대의 능력치 배율 (주인 세력 병사보다 조금 강하다)
 const LM_REINF_K = 1.15;
-// 세계 2 봉인의 속삭임 편승: 길드 편에서 싸우는 영웅의 능력치 배율 (적일 때의 의뢰 배율 대신. 등급은 같다 — 우두머리 보스, 부관 큰 괴물)
+// 세계 2 봉인의 속삭임 편승: 길드 편에서 싸우는 영웅의 능력치 배율 (적일 때의 의뢰 배율 대신. 등급은 같다 — 우두머리 보스, 부장 큰 괴물)
 const TB_ALLY_K = 0.75;
 
 Object.assign(Game, {
@@ -50,13 +50,13 @@ Object.assign(Game, {
     return false;
   },
 
-  // 편성 규칙은 옛 전투의 plan() (js/battle.js) 과 같다: 양쪽 최대 3부대, 부대마다 3~4명.
+  // 편성 규칙은 옛 전투의 plan() (js/battle.js) 과 같다: 양쪽 최대 3부대, 부대마다 3~5명 (5인 용병대 P1: 적 무리·지원·외부 용병단은 4~5명).
   // 다른 점: 적·지원 부대·아군 외형이 저마다 따로 난수를 쓴다 — 누구를 보내든 적 편성은 같다 (다시 굴릴 수 없다).
   // day: 전투 시드에 섞는 날 (기본 오늘. 옛 저장의 출격은 출발한 날)
   // missionId: 실제 출격에서만 주는 번호. 의뢰판 예상에는 배신을 아직 드러내지 않는다.
   muster(c, units, day, missionId) {
     const s = this.state;
-    const MAX_GROUPS = 3, GROUP_MIN = 3, GROUP_MAX = 4;
+    const MAX_GROUPS = 3, GROUP_MIN = 3, GROUP_MAX = 5;
     const { own, ext, allMembers } = this.unitParts(units);
     // 전투 모드: 적 편성과 전투 시드가 저장의 소금에서 나온다 (의뢰 번호만으로는 예측할 수 없고, 날짜를 섞지 않아 하루가 지나도 같다)
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
@@ -74,13 +74,18 @@ Object.assign(Game, {
     const aid = allMembers.length ? Stats.aidOf(this.partyMods(allMembers).success) : 1;
     own.forEach((o) => {
       if (groups.length >= MAX_GROUPS || !o.ms.length) return;
-      const ms = [...o.ms].sort((a, b) => (this.isCaptain(b) ? 1 : 0) - (this.isCaptain(a) ? 1 : 0) || b.level - a.level);
+      // 대장 → 부관 → 레벨 순 (진형의 첫 자리는 대장, js/battle.js setup)
+      const rank = (m) => (this.isCaptain(m) ? 2 : this.isAide(m, o.c) ? 1 : 0);
+      const ms = [...o.ms].sort((a, b) => rank(b) - rank(a) || b.level - a.level);
       const us = ms.slice(0, GROUP_MAX).map((m) => {
         const sh = Stats.sheet(m, { type: c.type, party: o.ms, company: o.c, members: o.ms, contract: c, aid });
-        return { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
-          leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m),
+        const kit = this.kitOf(m, o.c);
+        const u = { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
+          leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: kit.sk,
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
+        if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
+        return u;
       });
       // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다: 그 용병단에서 가장 낮은 단원의 레벨 (집에 두고 온 단원 포함)
       // 전투 모드: 대장은 빼고 실제 대원의 레벨만 본다 — 대장 혼자인 용병단에 대장 레벨의 수습이 붙지 않게 (대원이 없으면 1레벨)
@@ -111,7 +116,7 @@ Object.assign(Game, {
     for (let i = 0; i < fill; i++) {
       const f = ally || 'locals';
       const r = Stats.rng(Stats.mix(foeSeed, 0x5a9, i));
-      const n = rInt(r, GROUP_MIN, GROUP_MAX), base = rInt(r, 0, 99);
+      const n = rInt(r, GROUP_MIN + 1, GROUP_MAX), base = rInt(r, 0, 99);   // 지원 부대 4~5명
       const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
       const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
@@ -123,7 +128,7 @@ Object.assign(Game, {
       groups.push(g);
     }
     // 세계 2 봉인의 속삭임 편승 (M6, 주인 결정 2026-12-02 6, js/faction.js tbAllyOf): 강화된 세력이 낸 전쟁·결전 의뢰에는 그 세력의 영웅이
-    // 아군 지원 부대(명소의 원군이 아닌 것)의 우두머리 자리에 선다. 그런 부대가 없으면 영웅이 그 세력 병사 둘과 따로 한 부대를 이루되, 진영당 최대
+    // 아군 지원 부대(명소의 원군이 아닌 것)의 우두머리 자리에 선다. 그런 부대가 없으면 영웅이 그 세력 병사 셋과 따로 한 부대를 이루되 (5인 용병대 P1: 둘 → 셋), 진영당 최대
     // MAX_GROUPS 부대를 넘지 않는다 — 보낸 용병단·명소의 원군이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (카드: 「지원 부대 자리가 남으면」).
     // 명소의 원군(답 30)은 그대로 둔다. 난수를 쓰지 않는다. 굴림 모드의 재생(js/battle.js tbHeroPlan)도 같은 규칙
     const allyHero = this.tbAllyOf ? this.tbAllyOf(c) : null;
@@ -131,7 +136,7 @@ Object.assign(Game, {
       const F = FACTIONS[c.issuer];
       let g = groups.find((x) => x.kind === 'support' && !x.landmark);
       if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
-        g = { side: 0, kind: 'support', name: '', color: F.color, units: [null, ...[1, 2].map((j) => {
+        g = { side: 0, kind: 'support', name: '', color: F.color, units: [null, ...[1, 2, 3].map((j) => {
           const lk = factionSoldierLook(c.issuer, c.id + j);
           return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, 'minion', Stats.KN.SUPPORT_K) };
         })] };
@@ -144,7 +149,7 @@ Object.assign(Game, {
       }
     }
 
-    // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3. 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
+    // 적군: 2~3개 부대, 부대마다 우두머리 + 3~4 (보스는 + 3~4, ★6 이상 꽉 찬 부대가 더 잦다). 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
     const r = Stats.rng(foeSeed);
     const extra = c.level >= 6 ? 1 : 0;   // 높은 난이도일수록 꽉 찬 부대가 나온다
     if (c.enemy) {
@@ -164,7 +169,7 @@ Object.assign(Game, {
         const lead = i === 0 ? c.enemy : (def.boss ? rPick(r, pool) : c.enemy);
         const ldef = ENEMIES[lead] || {};
         const us = [mon(lead, true)];
-        const n = ldef.boss ? rInt(r, 2, 3) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN - 1, GROUP_MAX - 1) + extra);
+        const n = ldef.boss ? rInt(r, 3, 4) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         for (let j = 0; j < n; j++) us.push(mon(minion(), false));
         groups.push({ side: 1, kind: 'foe', name: ldef.boss ? lead : `${lead} 무리`, color: cal ? FACTIONS[cal].color : '#7a2430', units: us });
       }
@@ -175,7 +180,7 @@ Object.assign(Game, {
         const bigs = pool.filter((n) => ENEMIES[n].big);
         const lead = rfo.mon || rPick(fr, bigs.length ? bigs : pool);
         const us = [mon(lead, true)];
-        const n = clamp(rfo.count + 2, GROUP_MIN, GROUP_MAX);
+        const n = clamp(rfo.count + 3, GROUP_MIN + 1, GROUP_MAX);
         while (us.length < n) us.push(mon(rPick(fr, small.length ? small : pool), false));
         const g = { side: 1, kind: 'foe', name: `${FACTIONS[cal].unitName} 원군 (${rfo.name})`, color: FACTIONS[cal].color, units: us, landmark: rfo.lm };
         const foes = groups.filter((x) => x.side === 1);
@@ -185,7 +190,7 @@ Object.assign(Game, {
     } else {
       const f = c.target || c.issuer;
       for (let i = 0; i < groupsN; i++) {
-        const n = Math.min(GROUP_MAX, rInt(r, GROUP_MIN, GROUP_MAX) + extra);
+        const n = 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);   // 부대장 + 3~4
         const base = rInt(r, 0, 99);
         const us = Array.from({ length: n }, (_, j) => {
           const lk = factionSoldierLook(f, base + j), rank = j === 0 ? 'leader' : 'minion';
@@ -195,7 +200,7 @@ Object.assign(Game, {
       }
     }
     // 세계 2 봉인의 속삭임 (M6, js/faction.js tbHeroOf): 아직 꺾이지 않은 영웅이 적 첫 부대의 우두머리 자리에 선다 (난수를 쓰지 않는다).
-    // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부관은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
+    // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부장은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
     const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
     const g0 = hero && groups.find((g) => g.side === 1);
     if (g0) {
@@ -212,7 +217,7 @@ Object.assign(Game, {
   },
 
   // 봉인의 속삭임 영웅 한 명의 전투 유닛. 적(ally=false): 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY),
-  // 부관은 그 대장의 외형·직업 (큰 괴물 등급, 적 배율). 아군(편승): 같은 등급에 배율 TB_ALLY_K (적 배율 대신 — 지원 부대의 우두머리, 보스 표시는 없다)
+  // 부장은 그 대장의 외형·직업 (큰 괴물 등급, 적 배율). 아군(편승): 같은 등급에 배율 TB_ALLY_K (적 배율 대신 — 지원 부대의 우두머리, 보스 표시는 없다)
   tbHeroUnit(hero, sc, bm, ally) {
     let u;
     const k = ally ? TB_ALLY_K : sc.k;

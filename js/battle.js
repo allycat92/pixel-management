@@ -1,5 +1,5 @@
 // 실시간 집단 전투
-// 용병대장 1 + 대원 2~3으로 이루어진 부대가 양쪽 최대 3개씩(3vs3) 전장에서 스스로 판단해 싸운다.
+// 용병대장 1 + 부관 1 + 대원 3으로 이루어진 부대(5인 용병대, 2026-12-02)가 양쪽 최대 3개씩(3vs3) 전장에서 스스로 판단해 싸운다.
 // 의뢰의 결과(대성공/성공/실패/대실패)는 판정에서 정해지고, 전투는 시드를 바꿔 가며 실제로
 // 시뮬레이션해 그 결과가 나오는 판을 찾아 재생한다. 연출을 위해 짜 맞춘 각본은 없다.
 // 능력치 전투(run): 출격 때 굳힌 편성(spec, js/muster.js)의 체력·공격·방어로 한 판을 그대로 돌려 기록을 낸다.
@@ -536,9 +536,9 @@ const Battle = (() => {
   }
 
   // ───────── 부대 편성 ─────────
-  // 양쪽 최대 3개 부대, 부대마다 3~4명(대장 1 + 2~3). 큰 도트(약 32×16 논리 단위)로 그려도 읽히는 규모.
+  // 양쪽 최대 3개 부대, 부대마다 3~5명(대장 1 + 부관 1 + 대원 3, 적 무리는 우두머리 + 3~4). 큰 도트(약 32×16 논리 단위)로 그려도 읽히는 규모.
   const MAX_GROUPS = 3;              // 한 진영의 최대 부대 수
-  const GROUP_MIN = 3, GROUP_MAX = 4; // 부대 인원 (대장 포함)
+  const GROUP_MIN = 3, GROUP_MAX = 5; // 부대 인원 (대장 포함)
   // 적 부대 수: 낮은 난이도 2개, ★5 이상·결전·최종 결전·보스 3개
   const enemyGroupsFor = (q) => (q.campaign || q.final || q.boss || q.level >= 5 ? 3 : 2);
 
@@ -558,10 +558,10 @@ const Battle = (() => {
     (report.companies || []).forEach((c) => {
       if (groups.length >= MAX_GROUPS) return;
       if (c.own && c.members) {
-        // 대장 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
-        const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0)
+        // 대장 → 부관 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
+        const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || (b.aide ? 1 : 0) - (a.aide ? 1 : 0)
           || (deadIds.has(b.id) ? 1 : 0) - (deadIds.has(a.id) ? 1 : 0) || b.level - a.level);
-        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null }));
+        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null, aide: m.aide || undefined }));
         // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다
         looksFor(c.color, Math.max(0, GROUP_MIN - units.length)).forEach((lk) => units.push({ look: lk, cls: lk.cls, str: 0.7, recruit: true }));
         groups.push({ side: 0, name: c.name, color: c.color, player: true, units });
@@ -590,7 +590,7 @@ const Battle = (() => {
     const ally = FACTIONS[issuer] && !FACTIONS[issuer].neutral ? issuer : null;
     for (let i = 0; i < allyFill; i++) {
       const f = ally || 'locals';
-      const n = rInt(r, GROUP_MIN, GROUP_MAX);
+      const n = rInt(r, GROUP_MIN + 1, GROUP_MAX);   // 지원 부대 4~5명 (js/muster.js 와 같다)
       const base = rInt(r, 0, 99); // 부대마다 한 번: 세력의 병과 순서대로 섞인다 (사제만 넷인 부대가 없게)
       const units = Array.from({ length: n }, (_, k) => {
         const lk = UI.h.soldierLook(f, base + k);
@@ -599,7 +599,7 @@ const Battle = (() => {
       groups.push({ side: 0, name: ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units });
     }
 
-    // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3
+    // 적군: 2~3개 부대, 부대마다 우두머리 + 3~4 (js/muster.js 와 같다)
     if (q.enemy) {
       const def = ENEMIES[q.enemy] || {};
       const cal = FACTIONS[q.target] && FACTIONS[q.target].calamity ? q.target : null;
@@ -610,7 +610,7 @@ const Battle = (() => {
         const lead = i === 0 ? q.enemy : (def.boss ? rPick(r, pool) : q.enemy);
         const ldef = ENEMIES[lead] || {};
         const units = [{ mon: lead, scale: ldef.boss ? 3 : 2, str: ldef.boss ? 1.4 : 1.1, boss: !!ldef.boss, bigMon: true }];
-        const n = ldef.boss ? rInt(r, 2, 3) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN - 1, GROUP_MAX - 1) + extra);
+        const n = ldef.boss ? rInt(r, 3, 4) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         for (let k = 0; k < n; k++) {
           const m = minion();
           units.push({ mon: m, scale: ENEMIES[m] && ENEMIES[m].big ? 2 : 1, str: 1, bigMon: !!(ENEMIES[m] && ENEMIES[m].big) });
@@ -620,7 +620,7 @@ const Battle = (() => {
     } else {
       const f = q.target || q.issuer;
       for (let i = 0; i < enemyN; i++) {
-        const n = Math.min(GROUP_MAX, rInt(r, GROUP_MIN, GROUP_MAX) + extra);
+        const n = 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         const base = rInt(r, 0, 99);
         const units = Array.from({ length: n }, (_, k) => {
           const lk = UI.h.soldierLook(f, base + k);
@@ -633,7 +633,7 @@ const Battle = (() => {
     return groups;
   }
   // 세계 2 봉인의 속삭임 (M6, js/muster.js 와 같은 자리): 굴림 모드의 재생에도 영웅을 세운다 — 적대(영웅 토벌·지휘)는 적 첫 부대의 우두머리,
-  // 편승(그 세력의 의뢰)은 아군 지원 부대의 우두머리 (지원 부대가 없으면 그 세력 병사 둘과 한 부대 — 진영당 3부대 안에서만). 출격 뒤 꺾였거나 흩어진 영웅이어도 그 전투에는 있었다.
+  // 편승(그 세력의 의뢰)은 아군 지원 부대의 우두머리 (지원 부대가 없으면 그 세력 병사 셋과 한 부대 — 진영당 3부대 안에서만). 출격 뒤 꺾였거나 흩어진 영웅이어도 그 전투에는 있었다.
   // 난수를 쓰지 않는다
   function tbHeroPlan(q, groups) {
     const tb = typeof Game !== 'undefined' && Game.state && Game.state.tiebreak;
@@ -650,7 +650,7 @@ const Battle = (() => {
       const F = FACTIONS[q.issuer];
       let g = groups.find((x) => x.side === 0 && !x.player);
       if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
-        g = { side: 0, name: '', color: F.color, units: [null, ...[1, 2].map((k) => { const lk = UI.h.soldierLook(q.issuer, q.id + k); return { look: lk, cls: lk.cls, str: 0.85 }; })] };
+        g = { side: 0, name: '', color: F.color, units: [null, ...[1, 2, 3].map((k) => { const lk = UI.h.soldierLook(q.issuer, q.id + k); return { look: lk, cls: lk.cls, str: 0.85 }; })] };
         groups.push(g);
       }
       if (g) {   // 진영당 최대 MAX_GROUPS 부대: 보낸 용병단이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (js/muster.js 와 같다)
@@ -658,6 +658,23 @@ const Battle = (() => {
         g.name = `${ally.name}의 부대 (${F.short})`;
       }
     }
+  }
+
+  // 대형 (5인 용병대 P1, 설계안 §7 「진형(5칸)」): 대장(부대의 첫 자리)은 뒤 가운데, 앞줄 셋(위·아래·맨 앞), 뒷줄 둘(위·아래).
+  // 근접은 앞줄부터, 원거리·치유는 뒷줄부터 서고, 그 줄이 차면 다른 줄로. [가로(앞쪽 +), 깊이]. 모든 쌍이 같은 편 최소 간격(SEP_X·SEP_Y 18) 이상이고
+  // 세로는 ±10 안 (3부대 띠의 세로 간격 30). 여섯째부터는 뒷줄 뒤로 늘어선다 (옛 큰 용병단의 재생용)
+  const FORM_CAP = [-8, 0];
+  const FORM_FRONT = [[10, -10], [10, 10], [28, 0]];
+  const FORM_BACK = [[-26, -9], [-26, 9]];
+  // kits: 부대 단원마다 스킬 목록 (첫 자리 = 대장). -> 단원마다 [가로, 깊이]
+  function formation(kits) {
+    const front = FORM_FRONT.slice(), back = FORM_BACK.slice();
+    return kits.map((sk, k) => {
+      if (k === 0) return FORM_CAP;
+      const b = sk && sk[0], melee = b && b.tgt !== 'hurt' && !b.shot;
+      const first = melee ? front : back, other = melee ? back : front;
+      return first.shift() || other.shift() || [-44 - 18 * (k - 5), k % 2 ? -9 : 9];
+    });
   }
 
   // ───────── 시뮬레이션 ─────────
@@ -674,29 +691,28 @@ const Battle = (() => {
         const cy = TOP + ((BOTTOM - TOP) * (i + 0.5)) / list.length;
         const back = list.length === 3 && i === 1 ? 14 : 0;
         const cx = side === 0 ? 58 - back : W - 58 + back;
+        // 스킬: 직속 단원은 자기 스킬, 그 밖에는 직업 기본기 (+ 부대장은 범용 특기)
+        const skillsOfUd = (ud, captain) => {
+          if (ud.sk) return ud.sk;
+          if (ud.mon) return monsterSkills(ud);
+          const basic = (CLASS_SKILLS[ud.cls] || CLASS_SKILLS.warrior).b;
+          return captain ? [basic, GENERIC_SPECIAL[ud.cls] || GENERIC_SPECIAL.warrior] : [basic];
+        };
+        const kits = groups[g.id].units.map((ud, k) => skillsOfUd(ud, k === 0));
+        const slots = formation(kits);
         g.units = groups[g.id].units.map((ud, k) => {
           const captain = k === 0;
           const base = ud.mon ? { ...MONSTER_STATS } : { ...(CLASS_STATS[ud.cls] || CLASS_STATS.warrior) };
           if (ud.mon && ud.bigMon) { base.hp *= ud.boss ? 7 : 2.6; base.atk *= ud.boss ? 2.4 : 1.6; base.speed *= 0.85; }
-          // 스킬: 직속 단원은 자기 스킬, 그 밖에는 직업 기본기 (+ 부대장은 범용 특기)
-          let skills = ud.sk;
-          if (!skills) {
-            if (ud.mon) skills = monsterSkills(ud);
-            else {
-              const basic = (CLASS_SKILLS[ud.cls] || CLASS_SKILLS.warrior).b;
-              skills = captain ? [basic, GENERIC_SPECIAL[ud.cls] || GENERIC_SPECIAL.warrior] : [basic];
-            }
-          }
+          const skills = kits[k];
           let str = ud.str * (side === 1 ? bias : 1);
           if (captain) str *= 1.15;
           if (ud.doomed) str *= 0.6;
           const S = real ? ud.st : null;
           if (S && ud.mon && Stats.ARCH[ud.arch]) base.speed = Stats.ARCH[ud.arch].speed;   // 괴물의 속도는 틀이 정한다
           const hp = S ? S.hp : base.hp * str * (captain && !ud.mon ? 1.6 : 1) * (ud.unique ? 1.15 : 1);
-          // 대형: 대장이 뒤 가운데, 대원 둘이 앞 위아래, 셋째는 맨 앞 (큰 도트끼리 겹치지 않는 간격: SEP_X·SEP_Y 타원 밖)
           const fwd = side === 0 ? 1 : -1;
-          const SLOT = [[-8, 0], [10, -10], [10, 10], [28, 0]];
-          const [sx, sy] = SLOT[k] || [-8 - 18 * (k - 3), k % 2 ? -10 : 10];
+          const [sx, sy] = slots[k];
           const ox = fwd * sx, oy = sy;
           const unit = {
             g, side, captain, ...ud,
@@ -1376,7 +1392,7 @@ const Battle = (() => {
   // ───────── 능력치 전투 (그림자) ─────────
   // spec(js/muster.js 가 출격 때 굳힌 편성) 하나로 한 판을 끝까지 돌린다. 같은 spec 이면 언제나 같은 기록이 나온다.
   // 전투 계산을 바꾸면 VER 을 올린다. 편성 밖에서 읽는 표(스킬·속도·조정값)는 tab 요약값으로 따로 지킨다.
-  const VER = 2;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28)
+  const VER = 3;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02)
   const fnv = (h, v) => { for (let i = 0; i < 4; i++) { h ^= (v >>> (i * 8)) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
   let fixedTables = null;
   let tabSource = null, tabCache = null;
@@ -1384,8 +1400,10 @@ const Battle = (() => {
     if (fixedTables === null) {
       const monsterTable = Object.keys(ENEMIES).map((mon) => [mon, ENEMIES[mon].tpl,
         monsterSkills({ mon }), monsterSkills({ mon, bigMon: true }), monsterSkills({ mon, boss: true, bigMon: true })]);
+      // 5인 용병대 P1: 진형 칸과 부관 키트 표도 (부관 키트는 편성(spec)의 sk 로 굳혀 들어가지만, 표가 바뀌었는지 tab 으로도 보이게 — 설계안 §4.2)
       fixedTables = JSON.stringify([VER, DT, CLASS_STATS, MONSTER_STATS.speed, GENERIC_SPECIAL, SLOW_MUL,
-        Object.keys(CLASS_SKILLS).map((k) => CLASS_SKILLS[k].b), monsterTable]);
+        Object.keys(CLASS_SKILLS).map((k) => CLASS_SKILLS[k].b), monsterTable, FORM_CAP, FORM_FRONT, FORM_BACK,
+        typeof ELITE_AIDE !== 'undefined' ? ELITE_AIDE : null, typeof HERO_CLASSES !== 'undefined' ? Object.keys(HERO_CLASSES).map((k) => HERO_CLASSES[k].aideActs) : null]);
     }
     const src = JSON.stringify([Stats.KN, Stats.ARCH, Stats.REF, Stats.RANK]);
     if (src === tabSource) return tabCache;
@@ -3145,5 +3163,5 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, VER, SHOW_K, showNum, setup, step, begin, record, run, last: () => lastSt };
+  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, last: () => lastSt };
 })();

@@ -257,6 +257,8 @@ const S = {
         st.step = 2;
         st.c = { ...(s.cornered.church || {}) };
         st.cal = s.calamity; st.rb = s.rebellions.church.end;
+        st.log = (s.calamityLog || []).map((x) => `${x.key}@${x.day}/${x.seal}/${x.by}`).join(',');
+        st.deferred = G.deferredSealBreaks().map((x) => `${x.h}:${x.seal.key}`).join(',');
       }
     },
     after(G, ctx, st) {
@@ -268,11 +270,19 @@ const S = {
       }
       if (!check(st.step === 2, 'church rebellion forced')) return 'not forced';
       check(st.c.done && st.c.how === 'rebels', 'church cornered because rebels hold its capital', JSON.stringify(st.c));
+      // 손본 다음 날 다른 세력의 봉인이 먼저 깨졌다 (다른 세력이 같은 날 몰림 — 세계 난수에 달린 우연. 5인 용병대 P1 뒤 seed 1002: 북부가 61일에 몰려
+      // 망자 군단이 먼저 깨어났고 교단의 봉인 붕괴는 미뤄졌다). 그때도 몰림 검사(위)는 그대로 보고, 교단의 성광 봉인이 미룬 깨짐
+      // (deferredSealBreaks)에 실제로 걸렸는지 확인한 뒤에만 「마왕군 대두」 검사를 건너뛴 판으로 센다 (3/4 규칙)
+      if (st.cal && st.cal !== 'demons' && !/demons@/.test(st.log || '')) {
+        if (!check(/(^|,)church:/.test(st.deferred || ''), 'another seal broke first: the church seal break is deferred, not lost', `${st.cal} deferred [${st.deferred}] log ${st.log}`)) return 'church seal break not deferred';
+        forceSkipped['church-rebels'] = (forceSkipped['church-rebels'] || 0) + 1;
+        return `skipped (another seal broke first the next day: ${st.log}; deferred ${st.deferred})`;
+      }
       // 전제 확인: 반란 직후(몰림이 정해지기 전날) 교단은 시작 영지의 절반 넘게 쥐었다 — 그래서 몰림은 「수도 상실 + 절반 이하」가 아니라 반군의 수도 점거 탓.
       // 위에서 교단을 churchRoomyAt 곳까지 채우므로 반란이 rules.rebellion.provinces 보다 많이 떼어 가거나 대성당 말고 더 잃었을 때만 걸린다
       // (몰린 다음 날 영지 수는 재앙의 대두가 봉인지와 이웃을 가져가 줄어 있으므로 쓰지 않는다)
       check(st.nAfter > G.startProvinces('church') * 0.5, 'church still held more than half of its start provinces after the rebellion', `${st.nAfter}/${G.startProvinces('church')}`);
-      check(st.cal === 'demons' && st.rb === 'joined', 'holy light seal broke, rebels joined the demons', `${st.cal} ${st.rb}`);
+      check(st.cal === 'demons' && st.rb === 'joined', 'holy light seal broke, rebels joined the demons', `${st.cal} ${st.rb} log ${st.log}`);
       return `church ${st.n0}${st.nTop > st.n0 ? `->${st.nTop}` : ''} -> ${st.nAfter}/${G.startProvinces('church')} provinces, cornered ${st.c.how} -> ${st.cal}, rebellion ${st.rb}`;
     },
   },

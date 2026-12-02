@@ -231,12 +231,14 @@ function run(seed, days, mode, opts = {}) {
     if (G.ownCompanies().length < G.maxCompanies() && s.gold > G.companyCost() + 300) G.createCompany();
     // 특별 용병·정예 영입
     s.recruits.slice().forEach((r) => { if (s.mercs.length < G.capacity() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
-    // 대원 모집: 빈 자리만큼, 직업을 돌아가며
+    // 대원 모집: 빈 자리만큼(대원 칸 + 부관 칸), 직업을 돌아가며. 5인 용병대 전의 체크아웃(SIM_ROOT)은 부관 칸이 없다
     const ORDER = ['warrior', 'archer', 'cleric', 'mage', 'rogue', 'warrior', 'archer', 'mage'];
+    const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
+    const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
     G.ownCompanies().forEach((c) => {
       let guard = 0;
-      while (guard++ < 10 && !c.missionId && G.unitsOf(c).length + G.reserve().filter((m) => !G.isCaptain(m)).length < G.unitSlots() && s.mercs.length < G.capacity()) {
-        const cls = ORDER[G.unitsOf(c).length % ORDER.length];
+      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && s.mercs.length < G.capacity()) {
+        const cls = ORDER[crew(c) % ORDER.length];
         const vet = s.gold > G.unitHireCost(cls, true) + G.weeklyWageTotal() * 2 + 300;
         if (s.gold < G.unitHireCost(cls, vet) + G.weeklyWageTotal() + 150) break;
         if (!G.hireUnit(cls, vet)) break;
@@ -248,6 +250,18 @@ function run(seed, days, mode, opts = {}) {
       if (m.status === 'quest') return;
       const c = G.ownCompanies().find((co) => !co.missionId && !G.slotProblem(m, co) && (!G.isCaptain(m) || !G.captainOf(co)));
       if (c) G.assign(m.id, c.id);
+    });
+    // 부관 칸 (5인 용병대): 특별 용병(레벨순) > 정예(레벨순) > 대리 부관 = 가장 레벨 높은 대원. 부관 키트가 없는 대리 부관은 키트 있는 단원이 오면 바꾼다
+    if (G.aideOf) G.ownCompanies().forEach((c) => {
+      if (c.missionId) return;
+      const cur = G.aideOf(c);
+      if (cur && G.hasAideKit(cur) && cur.hcls) return;
+      const cand = G.members(c).filter((m) => !G.isCaptain(m) && m.status !== 'quest')
+        .sort((a, b) => (b.hcls ? 2 : G.hasAideKit(b) ? 1 : 0) - (a.hcls ? 2 : G.hasAideKit(a) ? 1 : 0) || b.level - a.level || a.id - b.id);
+      const best = cand[0];
+      if (!best || best === cur) return;
+      if (cur && (cur.hcls ? 2 : G.hasAideKit(cur) ? 1 : 0) >= (best.hcls ? 2 : G.hasAideKit(best) ? 1 : 0)) return;
+      G.setAide(c.id, best.id);
     });
     // 외부 계약: 돈 많으면
     if (G.extCompanies().length < 2 && s.market.length && s.gold > 3000) G.contractCompany(s.market[0].id);

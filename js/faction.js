@@ -713,7 +713,7 @@ Object.assign(Game, {
     const near = this.warsOf(key).filter((f) => FACTION_KEYS.includes(f) && this.willHire(f)).sort((a, b) => this.strength(b) - this.strength(a));
     const issuer = near[0] || 'locals';
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[site].tier][1], this.rankIndex() + 2), 3, this.maxContractLevel());
-    const c = this.makeContract({ province: site, issuer, target: key, type: 'hunt', enemy: F.leader, title: `재해 토벌 — ${F.leader}`, level, size: 4, noDeadline: true });
+    const c = this.makeContract({ province: site, issuer, target: key, type: 'hunt', enemy: F.leader, title: `재해 토벌 — ${F.leader}`, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
     c.scourge = key;
     c.req = Math.round(c.req * 1.3);
     c.reward = Math.round(c.reward * 4);
@@ -901,7 +901,7 @@ Object.assign(Game, {
   //     day, f, seal, gate, power: 국력 배율 가산, boosts: 안전장치 횟수, allies: 공포 연합, heroes: [영웅], end, endDay, endSeal, endBy,
   //     seen: 결판을 따져 본 재앙 기록 수 (s.calamityLog 색인), passed: [결판이 아니었던 봉인 붕괴 { day, seal, by, why }],
   //     collapsed: 끝내 결판이 없어 속삭임이 그 세력의 큰 봉인을 깬 날 (rules.collapse — 발동 180일 뒤, 모든 발동이 365일 전에 결판나게) }
-  //   영웅 = { kind: 'leader' | 'lt', name, cap (부관: 대장 키), level, status: 'active' | 'beaten' | 'gone', day, by, branch, recruit, joined }
+  //   영웅 = { kind: 'leader' | 'lt', name, cap (부장: 대장 키), level, status: 'active' | 'beaten' | 'gone', day, by, branch, recruit, joined }
   // s.traitor[f] = true: 「배신자 길드」 (그 세력의 영웅을 이김). 평판 상한 rules.traitorCap, 제패 대신 전면전 (guildHostile)
   tbRules() { return WORLD.tiebreaker.rules; },
   // 타이 브레이커 세력의 전쟁은 강화로 끝나지 않는다 (결판이 날 때까지)
@@ -980,7 +980,7 @@ Object.assign(Game, {
     if (!cands.length) { tb.cancelled = s.day; return null; }
     const f = force && cands.includes(force) ? force : pick(cands);
     const seal = greatOf(f), gate = !!seal.gate && seal.keepers.indexOf(f) > 0;   // 부족 연합 쪽은 「산의 문」으로만 적는다 (SPOILERS.md 4)
-    // 부관 둘: 아직 영입되지 않은 대장 (시기별 대장 중 소문 전·과제 중·떠난 이). 대장 영입 흐름을 다시 쓴다 — 그동안 상태는 'foe' (과제·영입 의뢰가 돌지 않는다)
+    // 부장 둘: 아직 영입되지 않은 대장 (시기별 대장 중 소문 전·과제 중·떠난 이). 대장 영입 흐름을 다시 쓴다 — 그동안 상태는 'foe' (과제·영입 의뢰가 돌지 않는다)
     const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status));
     const heroes = [{ kind: 'leader', name: T.heroKit[seal.key].name, status: 'active' }];
     while (heroes.length < 1 + R.lieutenants && pool.length) {
@@ -1111,7 +1111,7 @@ Object.assign(Game, {
     // 결판이 된 재앙 기록 (발동 뒤 처음 기록이 아니라 실제로 고른 기록 — tbResolved 의 tb.endLog)
     const cl = (how === 'seal' || how === 'other') && tb.endLog != null ? (s.calamityLog || [])[tb.endLog] : null;
     if (cl) { tb.endSeal = cl.seal; tb.endBy = cl.by; }   // endBy: 몰려 봉인을 깬 수호 세력 (공포 연합이었는지는 tb.allies)
-    // 아직 꺾이지 않은 영웅은 흩어진다. 부관은 원래 자리로 (영입 과제가 이어진다). 「영웅 토벌」 의뢰는 내리고 영웅 지휘·동행 표시는 거둔다
+    // 아직 꺾이지 않은 영웅은 흩어진다. 부장은 원래 자리로 (영입 과제가 이어진다). 「영웅 토벌」 의뢰는 내리고 영웅 지휘·동행 표시는 거둔다
     const gone = tb.heroes.filter((h) => h.status === 'active');
     gone.forEach((h) => {
       h.status = 'gone';
@@ -1129,7 +1129,7 @@ Object.assign(Game, {
     this.log(`☾ ${N.title}: ${text}`, 'world');
     s.pendingReports.push({ special: 'news', title: N.title, factions: [tb.f], text });
   },
-  // 부관으로 나갔던 대장을 원래 자리로. 소문 전('locked')이었는데 그 사이 그 시기의 과제가 열렸으면 과제('challenge')로 —
+  // 부장으로 나갔던 대장을 원래 자리로. 소문 전('locked')이었는데 그 사이 그 시기의 과제가 열렸으면 과제('challenge')로 —
   // checkCaptains 는 시기가 열리는 날에만 'locked' 대장을 과제로 올리므로, 'locked' 로 돌려 두면 영영 영입할 수 없다
   tbRestoreCaptain(key) {
     const s = this.state, cs = s.captains[key], ph = this.captainPhase(key);
@@ -1153,7 +1153,7 @@ Object.assign(Game, {
     });
   },
   // 「영웅 토벌」: 공포 연합 세력(그 세력과 전쟁 중, 가장 센 쪽부터)이 그 세력의 전선 영지에 낸다. 영웅마다 하나, 마감 없음
-  // ★ = 길드 등급 기준 ★(등급 + 2) + heroLevel (우두머리 +3, 부관 +2) — 지역 보스급
+  // ★ = 길드 등급 기준 ★(등급 + 2) + heroLevel (우두머리 +3, 부장 +2) — 지역 보스급
   checkTbContracts(tb) {
     const s = this.state, R = this.tbRules(), f = tb.f;
     s.contracts = s.contracts.filter((c) => c.tbHero == null || (tb.heroes[c.tbHero] && tb.heroes[c.tbHero].status === 'active'));   // 꺾인 영웅의 토벌 의뢰는 남기지 않는다
@@ -1169,7 +1169,7 @@ Object.assign(Game, {
       }
       if (!p) return;
       const level = clamp(this.rankIndex() + 2 + R.heroLevel[h.kind === 'leader' ? 'leader' : 'lieutenant'], 3, this.maxContractLevel());
-      const c = this.makeContract({ province: p, issuer, target: f, type: 'raid', level, size: 4, noDeadline: true, title: `영웅 토벌 — ${h.name}` });
+      const c = this.makeContract({ province: p, issuer, target: f, type: 'raid', level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true, title: `영웅 토벌 — ${h.name}` });
       c.tbHero = i;
       c.req = Math.round(c.req * R.heroReq);
       c.reward = Math.round(c.reward * R.heroPay);
@@ -1258,7 +1258,7 @@ Object.assign(Game, {
     if (b === 'ransom') return { label: '포로', desc: `몸값 금화 ${W.ransomGold * h.level} · 공포 연합 평판 +${W.ransomStanding}` };
     return { label: '영입', desc: `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 용병대장으로 합류` };
   },
-  // 갈래 고르기: 'kill' 처치 (유일 장비 + 금화) | 'ransom' 포로 (몸값 + 공포 연합 평판) | 'recruit' 영입 (부관만: 「속삭임 끊기」 이야기 의뢰 → 대장 합류)
+  // 갈래 고르기: 'kill' 처치 (유일 장비 + 금화) | 'ransom' 포로 (몸값 + 공포 연합 평판) | 'recruit' 영입 (부장만: 「속삭임 끊기」 이야기 의뢰 → 대장 합류)
   tiebreakReward(i, branch) {
     const s = this.state, tb = s.tiebreak, R = this.tbRules();
     const h = tb && tb.heroes && tb.heroes[i];
@@ -1301,7 +1301,7 @@ Object.assign(Game, {
       const issuer = FACTIONS[owner].neutral || FACTIONS[owner].rebel || this.isCalamity(owner) || this.isDestroyed(owner) || !this.willHire(owner) ? 'locals' : owner;
       const ph = this.captainPhase(h.cap);
       const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][0], this.rankIndex() + 2, (ph ? ph.level : 5) - 3), 1, this.maxContractLevel());
-      const c = this.makeContract({ province: p, type: 'magic', issuer, title: `${N.title} — ${h.name}`, level, size: 3, noDeadline: true });
+      const c = this.makeContract({ province: p, type: 'magic', issuer, title: `${N.title} — ${h.name}`, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
       c.tbRecruit = h.cap;
       c.expires = STORY_EXPIRES;
       c.reward = Math.round(c.reward * 1.3);
@@ -1314,13 +1314,13 @@ Object.assign(Game, {
       }
     });
   },
-  // 모집소의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부관 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중
+  // 모집소의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부장 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중
   tbFoeText(key) {
     const tb = this.state.tiebreak, h = tb && (tb.heroes || []).find((x) => x.cap === key);
     if (h && h.recruit) return `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 합류`;
-    return tb && tb.f ? `봉인의 속삭임 — ${FACTIONS[tb.f].name}의 영웅 (부관)` : '봉인의 속삭임 — 강화된 세력의 영웅 (부관)';
+    return tb && tb.f ? `봉인의 속삭임 — ${FACTIONS[tb.f].name}의 영웅 (부장)` : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)';
   },
-  // 모집소 배지: 그 대장이 소속된 세력 (봉인의 속삭임의 부관). 없으면 null
+  // 모집소 배지: 그 대장이 소속된 세력 (봉인의 속삭임의 부장). 없으면 null
   tbFoeFaction(key) {
     const tb = this.state.tiebreak;
     return tb && tb.f && (tb.heroes || []).some((x) => x.cap === key) ? tb.f : null;
@@ -1646,7 +1646,7 @@ Object.assign(Game, {
     if (out.length && this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) out.push(`${FACTIONS[l.owner.capital].short} 신뢰 혜택과 겹치지 않음`);
     return out.join(', ');
   },
-  // 원군은 한 부대 (3~4명, js/muster.js GROUP_MIN~MAX)이고 그 앞 count 명이 정예(우두머리 등급)다 — 숫자를 부대 인원으로 읽지 않게 (GPT Q51)
+  // 원군은 한 부대 (4~5명, js/muster.js — 5인 용병대 P1)이고 그 앞 count 명이 정예(우두머리 등급)다 — 숫자를 부대 인원으로 읽지 않게 (GPT Q51)
   // from: 명소 이름 (의뢰 카드 — 괄호 하나로 「왕실 근위대 부대 (맹약의 불, 정예 2명 포함)」)
   lmReinforceLabel(unit, count, from) { return `${unit} 부대 (${from ? `${from}, ` : ''}정예 ${count}명 포함)`; },
   lmReinforceText(l) { return l.reinforce && this.lmNeeds(l) ? this.lmReinforceLabel(l.reinforce.unit, l.reinforce.count) : ''; },

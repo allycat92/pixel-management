@@ -10,16 +10,17 @@
 
   // ───────── 용병단 ─────────
   function memberRow(m, c) {
-    const cap = Game.isCaptain(m);
-    return el('button', { type: 'button', class: `mrow ${m.status} ${cap ? 'captain-row' : ''}`,
+    const cap = Game.isCaptain(m), aide = !cap && c && Game.isAide(m, c);
+    return el('button', { type: 'button', class: `mrow ${m.status} ${cap ? 'captain-row' : ''} ${aide ? 'aide-row' : ''}`,
       'data-fkey': `merc-${m.id}`, 'aria-label': `${m.name} 상세`, onclick: () => UI.openMerc(m.id) },
       mini(m.look),
       el('span', { class: 'grow' },
-        el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장', text: '♛' }) : null, m.name,
+        el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장', text: '♛' }) : null,
+          aide ? el('span', { class: `aide-mark${Game.hasAideKit(m) ? '' : ' stand-in'}`, title: Game.hasAideKit(m) ? '부관 (부관 키트)' : '대리 부관 (자기 키트)', text: '◈' }) : null, m.name,
           el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', text: ' ★' }) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
-          : `${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`)),
+          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`)),
       el('span', { class: 'mtags' },
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: `부상 ${Math.ceil(m.injury)}일` }) : null,
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
@@ -31,8 +32,9 @@
   function ownCompanyPanel(c) {
     const s = Game.state;
     const leader = Game.leader(c);
+    const aide = Game.aideOf(c);
     const units = Game.unitsOf(c);
-    const ms = leader ? [leader, ...units] : units;
+    const ms = [leader, aide, ...units].filter(Boolean);
     const battle = Game.battleMode();
     const lead = leader && Game.leadOf(leader);
     const leadText = lead && describeLead(lead, battle);
@@ -46,7 +48,7 @@
         companyFlag(c, 3),
         el('div', { class: 'grow' },
           el('div', { class: 'cname', text: c.name }),
-          el('div', { class: `small ${leader ? 'muted' : 'bad'}`, text: `${leader ? `대장 ${leader.name}(${Game.className(leader)})` : battle ? '대장 없음' : '대장 없음 (전투력 -15%)'} · 대원 ${units.length}/${Game.unitSlots()}${Game.unitSlots() < 3 ? '(병영 1단계부터 3명)' : ''} · 전적 ${c.wins}승 ${c.losses}패${battle ? '' : ` · 기본 전투력 ${ms.length ? Game.ownCompanyPower(c, ms, null) : 0}`}` }),
+          el('div', { class: `small ${leader ? 'muted' : 'bad'}`, text: `${leader ? `대장 ${leader.name}(${Game.className(leader)})` : battle ? '대장 없음' : '대장 없음 (전투력 -15%)'} · 부관 ${aide ? `${aide.name}${Game.hasAideKit(aide) ? '' : '(대리)'}` : '없음'} · 대원 ${units.length}/${Game.unitSlots()} · 전적 ${c.wins}승 ${c.losses}패${battle ? '' : ` · 기본 전투력 ${ms.length ? Game.ownCompanyPower(c, ms, null) : 0}`}` }),
           battle && ms.length ? el('div', { class: 'small muted', text: `단원 합계 · ${combatStats(stats)}` }) : null,
           lead ? el('div', { class: 'small lead-line', title: leadText }, '지휘 ', el('b', { text: `「${lead.name}」` }), ` ${leadText}${Game.leadScale(leader) > 1 ? ' (×1.5)' : ''}`) : null,
           el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '결속도' }),
@@ -55,6 +57,7 @@
         el('div', { class: 'company-status' },
           mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일 후 귀환` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           mi ? el('div', { class: 'small muted', text: mi.contract.title }) : null)),
+      ms.length ? aideSlotLine(c, aide, units) : null,
       el('div', { class: 'members' }, ms.length ? ms.map((m) => memberRow(m, c)) : el('div', { class: 'pad' },
         el('p', { class: 'muted small', text: '대장이 없어도 일반 단원 한 명을 배속하면 첫 출격을 할 수 있습니다.' }),
         el('div', { class: 'row-inline' },
@@ -66,6 +69,29 @@
         el('button', { class: 'btn small', text: '이름 변경', onclick: () => renameCompany(c) }),
         el('button', { class: 'btn small danger', text: '해산', disabled: c.missionId ? 'disabled' : null,
           onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '을', '를')} 해산할까요? 단원들은 예비 인원이 됩니다.`, () => Game.disbandCompany(c.id)) })));
+  }
+
+  // 부관 칸 (5인 용병대): 특별 용병·세력 정예는 부관 키트(강화 기본기·특기), 일반 대원은 「대리 부관」(자기 키트). 같은 용병단 안에서 맡기거나 내린다
+  function aideSlotLine(c, aide, units) {
+    const busy = !!c.missionId;
+    const pickAide = () => {
+      const list = units.filter((m) => m.status !== 'quest');
+      UI.openModal(el('div', {},
+        el('h2', { text: `「${c.name}」 부관 맡기기` }),
+        el('p', { class: 'muted small', text: '부관 키트(강화 기본기 · 특기)는 특별 용병과 세력 정예만 씁니다. 일반 대원은 대리 부관으로 서서 자기 키트로 싸웁니다. 같은 용병단 안이라 결속도는 떨어지지 않습니다.' }),
+        list.length ? el('div', { class: 'list' }, list.map((m) => el('div', { class: 'row' }, mini(m.look),
+          el('div', { class: 'grow' }, el('div', { text: `${m.name} Lv. ${m.level}` }),
+            el('div', { class: 'small muted', text: `${Game.className(m)} · ${Game.hasAideKit(m) ? `부관 키트: ${Game.aideKitOf(m).map((b) => b.name).join(' · ')}` : '대리 부관 (자기 키트)'}` })),
+          el('button', { class: 'btn small', text: aide ? '맞바꾸기' : '부관으로', onclick: () => { Game.setAide(c.id, m.id); UI.closeModal(); } }))))
+          : el('p', { class: 'muted small', text: '부관으로 세울 대원이 없습니다.' }),
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
+    };
+    return el('div', { class: 'company-slots small pad' },
+      aide ? el('span', { class: 'muted', text: `부관 ${aide.name} — ${Game.hasAideKit(aide) ? '부관 키트' : '대리 부관 (자기 키트)'} ` })
+        : el('span', { class: 'slot-empty', text: '부관 칸 비어 있음 — 특별 용병·정예는 부관 키트, 일반 대원은 대리 부관' }), ' ',
+      el('button', { class: 'btn small', text: aide ? '부관 바꾸기' : '부관 맡기기', 'data-fkey': `aide-${c.id}`, disabled: busy || !units.length ? 'disabled' : null, onclick: pickAide }),
+      aide ? el('button', { class: 'btn small', text: '대원 칸으로', disabled: busy || units.length >= Game.unitSlots() ? 'disabled' : null,
+        title: units.length >= Game.unitSlots() ? '대원 칸이 가득 찼습니다' : '', onclick: () => Game.setAide(c.id, null) }) : null);
   }
 
   function openCompanyAssignment(company, fromReserve) {
@@ -194,7 +220,7 @@
   function quickAssign(m) {
     const open = Game.ownCompanies().filter((c) => !c.missionId && !Game.slotProblem(m, c));
     if (open.length === 1) Game.assign(m.id, open[0].id);
-    else if (!open.length) UI.toast(Game.isCaptain(m) ? '대장 자리가 빈 용병단이 없습니다. 용병단을 새로 창설하세요.' : '대원 자리가 빈 대기 중인 용병단이 없습니다.');
+    else if (!open.length) UI.toast(Game.isCaptain(m) ? '대장 자리가 빈 용병단이 없습니다. 용병단을 새로 창설하세요.' : '부관·대원 자리가 빈 대기 중인 용병단이 없습니다.');
     else UI.openMerc(m.id);
   }
 
@@ -542,7 +568,7 @@
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
-          }, mini(m.look), `${Game.isCaptain(m) ? '♛' : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
+          }, mini(m.look), `${Game.isCaptain(m) ? '♛' : Game.isAide(m) ? '◈' : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
       }));
       if (keep && document.activeElement !== active) focusKey(keep);
 
@@ -923,7 +949,7 @@
   };
 
   // ───────── 모집소 ─────────
-  // 봉인의 속삭임 부관의 소속 배지: 세력 색 칩 「<세력> 소속」 (예전 빨간 「⚔ 적」 — 영웅은 적이 아니라 그 세력 소속이다)
+  // 봉인의 속삭임 부장의 소속 배지: 세력 색 칩 「<세력> 소속」 (예전 빨간 「⚔ 적」 — 영웅은 적이 아니라 그 세력 소속이다)
   function tbFactionChip(key) {
     const f = Game.tbFoeFaction ? Game.tbFoeFaction(key) : null;
     if (!f) return el('span', { class: 'chip', text: '봉인의 속삭임' });
@@ -936,8 +962,8 @@
     const statusText = {
       candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중', pursuing: `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
-      // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부관)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
-      foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부관)',
+      // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
+      foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)',
     }[cs.status];
     const lookOf = { cls: CC.style, cap: key, ...C.look };
     const challenge = CAPTAIN_CHALLENGES[key], battle = Game.battleMode();
@@ -950,7 +976,7 @@
         el('div', { class: 'card-title' },
           el('div', { class: 'name' }, C.name, el('span', { class: 'muted small', text: ` ${C.title}` })),
           el('div', { class: 'sub' }, el('span', { class: 'role-badge captain', text: '♛ 대장' }), ' ',
-            cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부관: 「<세력> 소속」 (주인 결정 2026-12-02 6)
+            cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부장: 「<세력> 소속」 (주인 결정 2026-12-02 6)
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
       ch ? el('div', { class: 'challenge small' },

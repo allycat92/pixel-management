@@ -54,6 +54,7 @@ const Game = {
       version: SAVE_VERSION,
       world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
+      company5: 1,  // 5인 용병대(대장 1 + 부관 1 + 대원 3) 규칙으로 만든 저장 (normalizeCompanies 참고)
       guildName: '은빛 늑대 길드',
       day: 1, gold: 450, rep: 0, nextId: 1,
       mercs: [], recruits: [], companies: [], market: [],
@@ -68,8 +69,9 @@ const Game = {
     const s = this.state;
     installWorld();
     this.initWorld();
-    // 시작 용병단: 대원 2명 (용병대장과 합쳐 3명). 첫 용병대장은 후보 셋 중에서 고른다.
-    const units = ['warrior', 'cleric'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
+    // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
+    // 5인 용병대 P1: 의뢰 권장 인원이 +1(첫날 게시판 3~4명, 드물게 5명)이 되어 시작 인원도 3 → 4 (옛 규칙의 첫날처럼 거의 모든 의뢰를 인원 부족 없이 받는다)
+    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
     const co = this.createCompany(true);
     units.forEach((m) => { m.companyId = co.id; });
     co.cohesion = 30;
@@ -268,8 +270,37 @@ const Game = {
     const c = this.currentClass(m);
     return [{ key: c.key, name: c.name, skill: c.skill, fx: c.fx }];
   },
-  // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브
+  // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 특기?], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
+  // c: 그 단원이 서는 용병단 (없으면 지금 소속). 부관 키트는 특별 용병(aideActs)·세력 정예(eliteAideBasic + ELITE_AIDE 특기)가 부관 칸에 설 때만.
+  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)·패시브(p)는 P2·P3
+  kitOf(m, c) {
+    if (this.isCaptain(m)) return { sk: CAPTAIN_CLASSES[m.cap].acts, aide: false, kit: false };
+    const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
+    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: kit ? H.aideActs : H.acts, aide, kit }; }
+    const b = this.currentClass(m).b;
+    return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit };
+  },
+  // 부관 키트를 미리 본다 (모집 창·단원 카드): 이 단원이 부관 칸에 서면 쓸 [기본기, 특기]. 부관 키트가 없으면 null
+  aideKitOf(m) {
+    if (!this.hasAideKit(m)) return null;
+    if (m.hcls) return HERO_CLASSES[m.hcls].aideActs;
+    return [eliteAideBasic(this.currentClass(m).b), ELITE_AIDE[m.elite].special];
+  },
+  // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브. 부관 칸이면 부관 키트(aide: true), 아니면 부관 키트 미리 보기(aideKit)를 덧붙인다
   skillsOf(m) {
+    const out = this.skillsBase(m);
+    const kit = this.kitOf(m);
+    if (kit.kit) {
+      out.actives = kit.sk.map((b, i) => ({ name: b.name, battle: describeBattle(b), mission: i === 0 && !m.hcls ? out.actives[0].mission : undefined }));
+      out.aide = true;
+    } else {
+      const ak = this.aideKitOf(m);
+      if (ak) out.aideKit = ak.map((b) => ({ name: b.name, battle: describeBattle(b) }));
+      if (kit.aide) out.standIn = true;
+    }
+    return out;
+  },
+  skillsBase(m) {
     const battle = this.battleMode();
     if (this.isCaptain(m)) {
       const C = CAPTAIN_CLASSES[m.cap], k = this.leadScale(m);
@@ -284,12 +315,8 @@ const Game = {
     const c = this.currentClass(m);
     return { actives: [{ name: c.skill, battle: describeBattle(c.b), mission: describeFx(c.fx, battle) }], passive: null };
   },
-  // 전투에서 쓰는 액티브 스킬 [기본기, 특기?]
-  battleSkillsOf(m) {
-    if (this.isCaptain(m)) return CAPTAIN_CLASSES[m.cap].acts;
-    if (m.hcls) return HERO_CLASSES[m.hcls].acts;
-    return [this.currentClass(m).b];
-  },
+  // 전투에서 쓰는 액티브 스킬 [기본기, 특기?] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
+  battleSkillsOf(m, c) { return this.kitOf(m, c).sk; },
   canPromote(m) { return !this.isCaptain(m) && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
   canMaster(m) { return !this.isCaptain(m) && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
   promote(mercId, key) {

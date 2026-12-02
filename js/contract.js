@@ -4,8 +4,9 @@
 // 지방 등급별 의뢰 난이도 범위
 const TIER_LEVELS = [[1, 3], [2, 5], [3, 6], [4, 8], [5, 9], [7, 10]];
 const LATE_MAX_LEVEL = 14;
-// 권장 인원: 용병단 하나가 3~4명이므로 일반 의뢰는 2~4명, 결전은 용병단 수 × 3 + 1, 최종 결전은 3개 용병단 거의 만원
-const FINAL_SIZE = 11;
+// 권장 인원: 용병단 하나가 5명(대장 + 부관 + 대원 3)이므로 일반 의뢰는 3~5명 (companySize() 를 따른다 — Game.contractSizeGrow),
+// 결전은 용병단 수 × 4 + 1, 최종 결전은 3개 용병단 거의 만원 (5인 용병대 전에는 2~4명 · × 3 + 1 · 11)
+const FINAL_SIZE = 14;
 // 후원 작전 (Game.sponsorOperation): 비용 = 그 카드가 원래 줄 보상 × 1.5, 게시판에 7일, 같은 의뢰 세력은 7일에 한 번,
 // 지방 2개 이하 세력은 상대로 삼지 않는다, 재앙을 친 작전에 이기면 재앙 국력 -8 (최종 결전이 그만큼 쉬워진다). 목록은 8줄까지, 난이도는 우세·백중·열세
 const SPONSOR_OPEN_DAY = 150;
@@ -97,7 +98,11 @@ Object.assign(Game, {
     const aim = this._aim;   // 전투 모드: battleLevel 이 겨냥한 예상 단계 (게시판의 층 나누기)
     const enemy = t.cat === 'monster' ? (opts.enemy || this.monsterEnemy(opts.type, p, level))
       : this.isCalamity(target) ? (opts.enemy || pick(FACTIONS[target].monsters)) : (opts.enemy || null);
-    const size = opts.size || ({ monster: rand(2, 3), conflict: { raid: 3, siege: rand(3, 4), sabotage: 2, rescue: 3, warDefense: rand(3, 4), counterspy: 2 }[opts.type], diplomacy: 3 }[t.cat]) || 3;
+    // 기본 권장 인원은 4인 용병단 시절의 표 + (companySize() − 4). 요구 전투력과 명성 보너스는 그 표의 인원(reqSize)으로 센다 —
+    // 적이 늘어난 몫은 적 무리 +1 (js/muster.js)이 맡으므로 요구 전투력(전투 모드의 적 배율 k)을 한 번 더 올리지 않는다 (5인 용병대 P1)
+    const base = opts.size ? 0 : ({ monster: rand(2, 3), conflict: { raid: 3, siege: rand(3, 4), sabotage: 2, rescue: 3, warDefense: rand(3, 4), counterspy: 2 }[opts.type], diplomacy: 3 }[t.cat]) || 3;
+    const size = opts.size || base + this.contractSizeGrow();
+    const reqSize = opts.reqSize || (opts.size ? opts.size : base);
     const days = opts.days || this.travelDays(p) + (level > 5 ? 1 : 0);
     const title = opts.title || pick(t.titles)
       .replace('{e}', enemy || '').replace('{p}', pick(PROVINCES[p].places))
@@ -105,7 +110,7 @@ Object.assign(Game, {
       .replace('{tWith}', target ? josa(FACTIONS[target].short, '과', '와') : '')
       .replace('{i}', FACTIONS[issuer].short);
     // 권장 인원이 용병단 크기에 맞춰 줄었으므로(옛 4~6명 → 2~4명) 요구 전투력은 옛 인원 기준(×1.25)으로 매긴다
-    const req = Math.round(24 * Math.pow(1.4, level - 1) * (0.9 + Math.random() * 0.2) * (0.8 + Math.min(size * 1.25, 6) * 0.1));
+    const req = Math.round(24 * Math.pow(1.4, level - 1) * (0.9 + Math.random() * 0.2) * (0.8 + Math.min(reqSize * 1.25, 6) * 0.1));
     // 금화는 전쟁에서 나온다: 전쟁 의뢰 ×1.5, 평시 분쟁 ×0.7, 외교 ×0.6, 괴물·치안 ×0.3
     const war = t.cat === 'campaign' || (!!target && this.atWar(issuer, target));
     let catMul = war ? 1.5 : t.cat === 'conflict' ? 0.7 : t.cat === 'diplomacy' ? 0.6 : 0.3;
@@ -126,7 +131,7 @@ Object.assign(Game, {
       // 큰 의뢰 명성 보너스: 옛 기준(4명 이상)을 줄어든 권장 인원에 맞춰 3명 이상으로 — 이야기·보스·분쟁 의뢰는 예전처럼 받는다.
       // 외교 의뢰는 인원을 줄이지 않았으므로 예전처럼 없고, 괴물 의뢰(옛 2~4명 중 1/3만 받던 것)는 뺀다:
       // 3~4인 편제로 이미 등급이 빨리 오르므로(봇 S등급 79일 → 73일), 괴물 의뢰에 다시 주면 68일로 더 빨라진다.
-      rep: Math.round((4 + level * 3 + (size >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2)
+      rep: Math.round((4 + level * 3 + (reqSize >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2)
         * (mid ? 1 + Stats.KN.BM_MID_REP * mid : 1)),
       expires: s.day + rand(3, 6),
     };
@@ -201,7 +206,9 @@ Object.assign(Game, {
     return c;
   },
 
-  campaignSize(slots) { return slots * 3 + 1; },
+  campaignSize(slots) { return slots * 4 + 1; },   // 5인 용병대 (옛 slots × 3 + 1)
+  // 기본 의뢰 인원이 4인 용병단 시절보다 늘어난 몫 (5인 용병대: +1). 이야기·보스 의뢰도 같은 몫만큼 늘린다
+  contractSizeGrow() { return this.companySize() - 4; },
 
   makeRandomContract() {
     const p = this.pickProvince();
@@ -396,7 +403,7 @@ Object.assign(Game, {
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
       if (!this.willHire(issuer)) return;
-      const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), days: 4 });
+      const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), reqSize: cp.slots * 3 + 1, days: 4 });
       c.req = Math.round(c.req * 1.05);
       c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (기본 1.8)
       c.rep = c.rep * 2;
@@ -427,8 +434,10 @@ Object.assign(Game, {
     return { own, ext, allMembers: own.flatMap((o) => o.ms) };
   },
 
+  // 부관 키트(특별 용병·정예가 부관 칸)는 굴림 판정에서 전투력 ×AIDE_ROLL_MUL (설계안 §6. 대리 부관은 그대로)
   ownCompanyPower(c, ms, type, contract) {
-    const base = ms.reduce((sum, m) => sum + this.power(m, type, ms) * this.memberLeadMul(c, m, ms), 0);
+    const kitMul = (m) => (this.isAide(m, c) && this.hasAideKit(m) ? AIDE_ROLL_MUL : 1);
+    const base = ms.reduce((sum, m) => sum + this.power(m, type, ms) * this.memberLeadMul(c, m, ms) * kitMul(m), 0);
     return Math.round(base * SQUAD_POWER * this.cohesionMul(c) * this.leaderMul(c, type, ms, contract));
   },
 
@@ -758,6 +767,11 @@ Object.assign(Game, {
       if (won) o.c.wins++; else o.c.losses++;
       const lostHere = dead.filter((r) => r.company === o.c.id).length;
       o.c.cohesion = clamp(o.c.cohesion + (won ? 5 : 2) - lostHere * 20, 0, 100);
+      // 5인 용병대로 옮길 때 출격 중이던 용병단: 돌아온 날 부관을 고른다 (normalizeCompanies 의 한 번 고르기와 같은 규칙)
+      if (o.c.aidePick) {
+        const a = this.pickAide(o.c);
+        if (a) { const note = `편제 개편: 「${o.c.name}」의 부관은 ${a.name}입니다.`; report.notes.push(note); this.log(note, 'event'); }
+      }
       // 옛 저장에서 출격 중이던 큰 용병단은 귀환 후 정원에 맞춘다
       const moved = this.trimCompany(o.c);
       if (moved.length) {
@@ -767,7 +781,7 @@ Object.assign(Game, {
       }
       report.companies.push({
         name: o.c.name, color: o.c.color, own: true,
-        members: o.ms.map((m) => ({ id: m.id, name: m.name, look: m.look, cls: m.cls, level: m.level, leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m),
+        members: o.ms.map((m) => ({ id: m.id, name: m.name, look: m.look, cls: m.cls, level: m.level, leader: this.isCaptain(m), aide: this.isAide(m, o.c) ? (this.hasAideKit(m) ? 1 : 2) : undefined, unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m, o.c),
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null,
           capKey: m.cap || null, heroKey: m.hero || null })), // 전투 스프라이트 시트(sheet/captain/<capKey>, sheet/hero/<heroKey>)용
       });
@@ -820,7 +834,7 @@ Object.assign(Game, {
       else if (!won && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
     // 세계 2 봉인의 속삭임 (M6, js/faction.js): 영웅 토벌·영웅이 지휘한 의뢰를 이기면 그 영웅을 꺾었다 (갈래는 보고서에서). 지면 다음 날 다시 올라온다.
-    // 「속삭임 끊기」를 마치면 그 부관이 대장으로 합류한다 (합류 굴림은 대장 영입 의뢰와 같은 임무 난수열)
+    // 「속삭임 끊기」를 마치면 그 부장이 대장으로 합류한다 (합류 굴림은 대장 영입 의뢰와 같은 임무 난수열)
     if (won && (c.tbHero != null || c.tbLead != null)) this.tbHeroBeaten(c.tbHero != null ? c.tbHero : c.tbLead, c, report.standing);
     if (won && c.tbRecruit) this.tbRecruitJoin(c.tbRecruit, this.missionRng(mission, 0x6a6f69));
     if (c.story) {
@@ -949,7 +963,8 @@ Object.assign(Game, {
   // 최종 결전의 요구 전투력: 재앙의 국력에 비례 (영토를 빼앗을수록 쉬워진다)
   finalReq() {
     const cal = this.state.calamity;
-    return Math.round(this.strength(cal) * 33); // 3개 용병단이 3~4명씩이라 옛(×38)보다 낮춘다
+    return Math.round(this.strength(cal) * 33); // 3개 용병단이 3~4명씩이라 옛(×38)보다 낮췄다. 5인 용병대 P1(용병단 4~5명, FINAL_SIZE 14)에도 ×33 그대로 —
+    // 요구 전투력은 옛 인원 기준(makeContract 의 reqSize 와 같은 해석), 늘어난 몫은 적 무리 +1 이 맡는다. 굴림 판정의 최종 결전 승률은 GPT D 일감에서 다시 잰다
   },
 
   // ───────── 특별 용병 ─────────
@@ -992,7 +1007,7 @@ Object.assign(Game, {
       else if (owner !== target && !FACTIONS[owner].neutral && !this.isCalamity(owner)) issuer = owner;   // 재앙은 의뢰하지 않는다 (willHire)
       else if (h.faction && h.faction !== target && !this.isDestroyed(h.faction)) issuer = h.faction;   // 멸망한 후원 세력은 의뢰주가 될 수 없다 (QA Q9)
       const level = clamp(Math.max(TIER_LEVELS[PROVINCES[ch.province].tier][0], this.rankIndex() + 2), 1, 10);
-      const c = this.makeContract({ province: ch.province, type: ch.type, target, issuer, enemy: ch.enemy, title: ch.title, level, size: 3, noDeadline: true });
+      const c = this.makeContract({ province: ch.province, type: ch.type, target, issuer, enemy: ch.enemy, title: ch.title, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
       c.story = { hero: m.hero, ch: hs.ch };
       c.expires = STORY_EXPIRES;
       c.reward = Math.round(c.reward * 1.5);
@@ -1066,7 +1081,7 @@ Object.assign(Game, {
       // 이미 나간 임무는 건드리지 않는다. level·enemy·title 이 정해져 있어 makeContract 의 난수 순서는 의뢰주와 무관하다
       const owner = this.owner(p);
       const issuer = this.isCalamity(owner) || this.isDestroyed(owner) ? 'locals' : owner;
-      const c = this.makeContract({ province: p, issuer, type: b.type, enemy: b.enemy, title: b.title, level, size: 4, noDeadline: true });
+      const c = this.makeContract({ province: p, issuer, type: b.type, enemy: b.enemy, title: b.title, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
       c.cat = 'monster';
       c.boss = p;
       c.req = Math.round(c.req * 1.3);
