@@ -15,7 +15,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `G60-map-v2-b3-redraw` | REVIEW | 에르덴 지도 바닥 그림을 해안선 B3(주인 12-02 「훨씬 좋다. 이걸로 가자.」)에 맞춰 다시 그린다: 땅 마스크(호수 포함)와 정확히 같게, 지역별 지형 특색(피오르·빙원, 산줄기 곶·칼데라 화산, 모래언덕·염전, 늪 삼각주·갯벌, 리아스, 섬마다 다른 모양), 글자·국경·세력 색 없음. 납품 `art/inbox/map/erden_base(_x2).png` (`tasks/G60-map-v2-b3-redraw.md`, 안내 `art/requests/map_v2/`) |
+| GPT | `Q56-erden-b3-map-and-handoffs` | REVIEW | B3 지도·지도 그림 화면, 속삭임 옛 저장 다시 열기, 봉인 강화 의뢰 정리(거절 안내·귀환 설명) 실제 확인. (`tasks/Q56-erden-b3-map-and-handoffs.md`) |
+| GPT | `G60-map-v2-b3-redraw` | **DONE — 주인 승인** (12-02 「저 그림으로 바꾸자.」, art-inbox `569c4c2`): `map/erden` 교체, manifest `coast: B3` — 게임 지도 바탕으로 씀 |
 | GPT | `Q55-erden-trigger-landmark-nearboard` | **DONE** (12-02, `b18fb0f` 보고): 넓힌 발동(작은 세력 몰림·작은 재해 뒤 116일 발동, 큰 재앙 뒤 건너뜀·취소), 잿불 요람 「산의 문」(왕국이 쥐어도), 1일 본거지 방문, 원군 표기와 실제 인원 일치, 가까운 의뢰(45일 한 장 교체·46일 없음·보수 같음) — 통과, 콘솔 오류 0. 옛 저장 skip/cancelled 그대로는 `M6-whisper-trigger-save-transition`(진행 중) 몫 |
 | GPT | `Q54-erden-lore-place-names` | **DONE** (12-02, `a2ecea6` 보고): 플레이어용 불일치 0, 새 이름 20/20·동명 0. 동부 국경령 「감시탑」 3줄 → 「국경 망루」, OWNER_NOTES 옛 목록 6줄에 바뀐 이름 덧붙임 — 총괄이 반영 |
 | Claude | `M6-whisper-trigger-save-transition` | **DONE** (12-02): 옛 규칙의 skip·cancelled 를 창(100~130일) 안에서 한 번만 다시 연다(`tbReopen`, `re` 표시) — skip 은 남은 날에서 한 번 뽑기, cancelled 는 원래 발동일(이미 지났으면 그날 바로 발동, 추첨 없음); 큰 재앙 기록·지금 재앙·종결·후보 없음·전면전·발동/결판·130일 뒤·late·세계 1 은 그대로, 거듭 불러와도 추첨·발동·소식 중복 없음. endings.js `tiebreak-reload`, 기본 봇 속삭임 결과 그대로. (`tasks/M6-whisper-trigger-save-transition.md`) |
