@@ -14,6 +14,9 @@ Object.defineProperty(Game, 'RESOLVE', {
   set(v) { this.setResolve(v); },
 });
 
+// 세계 2 명소 원군 부대의 능력치 배율 (주인 세력 병사보다 조금 강하다)
+const LM_REINF_K = 1.15;
+
 Object.assign(Game, {
   // 귀환 때 능력치 전투를 그림자로 돌릴지 (저장하지 않는다). 브라우저에서는 끈다 — 아무도 보지 않는 기록 때문에 하루 넘기기가 휴대폰에서
   // 0.5초까지 늘었다(0~1단계 검증). 측정 도구(tools/sim/shadow.js, bot.js 의 SIM_SHADOW=1)만 켠다. 편성 굳히기(muster)는 늘 한다.
@@ -100,16 +103,22 @@ Object.assign(Game, {
     const groupsN = Math.min(MAX_GROUPS, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2);
     const ally = FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral ? c.issuer : null;
     const fill = Math.max(0, groupsN - groups.length);
+    // 세계 2 명소의 원군 (답 30, js/faction.js lmReinforce): 의뢰주가 같은 지역에 쥔 명소의 부대가 첫 지원 부대 자리에 선다 —
+    // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배. 세계 1 은 rf 가 늘 null (난수도 그대로)
+    const rf = this.lmReinforce ? this.lmReinforce(c) : null;
     for (let i = 0; i < fill; i++) {
       const f = ally || 'locals';
       const r = Stats.rng(Stats.mix(foeSeed, 0x5a9, i));
       const n = rInt(r, GROUP_MIN, GROUP_MAX), base = rInt(r, 0, 99);
-      const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K);
+      const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
+      const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
         const lk = factionSoldierLook(f, base + j);
-        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 ? 'leader' : 'minion', k) };
+        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
       });
-      groups.push({ side: 0, kind: 'support', name: ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us });
+      const g = { side: 0, kind: 'support', name: lr ? `${lr.unit} (${lr.name})` : ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us };
+      if (lr) g.landmark = lr.lm;
+      groups.push(g);
     }
 
     // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3. 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
@@ -135,6 +144,20 @@ Object.assign(Game, {
         const n = ldef.boss ? rInt(r, 2, 3) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN - 1, GROUP_MAX - 1) + extra);
         for (let j = 0; j < n; j++) us.push(mon(minion(), false));
         groups.push({ side: 1, kind: 'foe', name: ldef.boss ? lead : `${lead} 무리`, color: cal ? FACTIONS[cal].color : '#7a2430', units: us });
+      }
+      // 세계 2: 재앙이 쥔 명소의 원군 자리는 재앙의 괴물이 된다 (답 31). 적 부대가 꽉 찼으면 마지막 부대를 그 원군으로 바꾼다. 따로 난수열을 쓴다
+      const rfo = cal && rf && rf.foe && rf.foe.f === cal ? rf.foe : null;
+      if (rfo) {
+        const fr = Stats.rng(Stats.mix(foeSeed, 0x1a4d));
+        const bigs = pool.filter((n) => ENEMIES[n].big);
+        const lead = rfo.mon || rPick(fr, bigs.length ? bigs : pool);
+        const us = [mon(lead, true)];
+        const n = clamp(rfo.count + 2, GROUP_MIN, GROUP_MAX);
+        while (us.length < n) us.push(mon(rPick(fr, small.length ? small : pool), false));
+        const g = { side: 1, kind: 'foe', name: `${FACTIONS[cal].unitName} 원군 (${rfo.name})`, color: FACTIONS[cal].color, units: us, landmark: rfo.lm };
+        const foes = groups.filter((x) => x.side === 1);
+        if (foes.length < MAX_GROUPS) groups.push(g);
+        else groups[groups.lastIndexOf(foes[foes.length - 1])] = g;
       }
     } else {
       const f = c.target || c.issuer;

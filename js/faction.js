@@ -86,6 +86,7 @@ Object.assign(Game, {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
       d = d * (d > 0 ? w.gain : w.loss);
+      if (d > 0 && WORLD.landmarks) d *= this.lmStandingMul(f);   // 세계 2 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }
     st.standing = clamp(Math.round(st.standing + d), -100, 100);
@@ -229,7 +230,8 @@ Object.assign(Game, {
     const T = WORLD.tuning;
     const n = this.provincesOf(f).length;
     const desperate = n <= this.lastStandAt(f) && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
-    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight;
+    // 세계 2 명소 (M7): 쥔 명소의 국력·수입 (rules.strength 「+ 랜드마크 strength」, 재앙이 쥐어도 받는다 — 답 31)
+    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight + (WORLD.landmarks ? this.lmPower(f) : 0);
     let mod = this.state.factions[f].mod;
     if (T.modCap && !this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 세계 2: 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
     let v = (base + mod) * desperate;
@@ -245,7 +247,8 @@ Object.assign(Game, {
   // 세계 2 전면전: 제패한 세력의 수도도 같은 보호를 받는다 — 길드 공략전으로만 떨어진다 (rules.conquest, 「해방」)
   isGuardedCapital(p, attacker) { return this.isCapital(p) && (FACTIONS[this.owner(p)].hegemon || this.totalWarFoe(this.owner(p))) && !this.isCalamity(attacker) && !this.capitalOpenTo(p, attacker); },
   // 길드가 낀 결전(공략전 승리·방어전 패배)도 패권국 수도는 장악도 40 초과면 함락되지 않고 장악도만 -40 (양쪽 같은 규칙)
-  capitalHolds(p, attacker) { return this.isGuardedCapital(p, attacker) && this.state.provinces[p].control > CAPITAL_FALL_AT; },
+  // 세계 2: 명소의 수도 함락선 (capitalFallAt — 맹약의 불을 쥔 왕도는 30 이하에서 떨어진다)
+  capitalHolds(p, attacker) { return this.isGuardedCapital(p, attacker) && this.state.provinces[p].control > this.capitalFallAt(p); },
   provinceOpen(p) { return PROVINCES[p].tier <= this.rankIndex(); },
   // a 세력과 b 세력이 맞닿은 지방 (a 소유 지방 중 b와 인접한 곳)
   frontOf(a, b) {
@@ -257,9 +260,12 @@ Object.assign(Game, {
   reachable(att, def) {
     const idx = this.ownerIndex(), key = `${att}>${def}`;
     if (idx.reach[key]) return idx.reach[key];
-    const reach = this.doctrine(att).reach;
+    // 세계 2 명소의 원정 거리 (owner.reach — 칸의 천막): 교리 거리와 큰 쪽 (세계 1 은 명소가 없어 교리 그대로)
+    const reach = WORLD.landmarks ? Math.max(this.doctrine(att).reach, this.lmReach(att)) : this.doctrine(att).reach;
     const mine = this.provincesOf(att);
-    return (idx.reach[key] = this.provincesOf(def).filter((p) => mine.some((q) => PROV_DIST[q][p] <= reach)));
+    // 세계 2 명소의 바닷길 원정 거리 (seaReach): 항구 영지에서 항구 영지로는 한 칸 더 (세계 1 은 명소가 없어 그대로)
+    const sea = WORLD.landmarks ? this.lmSeaReach(att) : 0, ports = sea ? mine.filter((q) => this.lmPort(q)) : null;
+    return (idx.reach[key] = this.provincesOf(def).filter((p) => mine.some((q) => PROV_DIST[q][p] <= reach) || (sea && this.lmPort(p) && ports.some((q) => PROV_DIST[q][p] <= reach + sea))));
   },
   // 이 전쟁에서 att 가 누를 전선: 세계 2 는 집중 전선 (w.focus[att] — 넘어가거나 focusDays 가 지날 때까지 같은 곳), 세계 1 은 날마다 무작위
   pressTarget(att, w, fronts) {
@@ -285,6 +291,7 @@ Object.assign(Game, {
     const pr = this.state.provinces[p];
     const before = pr.control;
     if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
+    if (d < 0 && attacker && WORLD.landmarks) d *= this.lmDefense(p, pr.owner, attacker); // 세계 2 명소의 방어 (요새·지역 방어)
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)
@@ -1244,6 +1251,321 @@ Object.assign(Game, {
     this.captainJoin(key, [[CAPTAINS[key].name, WORLD.tiebreaker.news.recruit.after]], r);
   },
 
+  // ───────── 세계 2 명소 (migration.md §5 Landmarks, M7 「P3b」; world_v2.json landmarks 의 owner·guild·reinforce·calamityHeld, 답 30·31) ─────────
+  // 명소의 효과는 그 영지의 지금 주인이 받는다. 주인 색인(ownerIndex)과 함께 다시 세므로 주인이 바뀌면 곧바로 따라간다.
+  // 재앙·재해·반군이 쥐어도 주인 효과를 그대로 받고 (답 31: 재앙도 지역 이점을 받는다), 원군 자리는 재앙의 괴물이 된다 (lmReinforce).
+  // 길드 혜택은 주인 세력 우호 45 이상일 때만 (world_v2.md §5 「길드 혜택 (우호 45+)」; 지역 주민 같은 중립 주인은 늘, 재앙·반군·전면전 상대는 없음).
+  // 세계 1 에는 WORLD.landmarks 가 없어 아래는 하나도 돌지 않는다 (부르는 쪽이 WORLD.landmarks 를 먼저 본다. 난수는 lmWeekly 만, 세계 2 에서만)
+  lmWorld() { return !!WORLD.landmarks; },
+  // 세계마다 한 번: 명소 목록, 영지별 명소, 바닷길 항구 (해안·섬·바닷길 끝 영지 — seaReach 가 닿는 출발점)
+  lmIdx() {
+    if (this.lmCache && this.lmCache.world === WORLD) return this.lmCache;
+    const all = Object.values(WORLD.landmarks || {}), at = {}, port = {};
+    all.forEach((l) => { (at[l.province] = at[l.province] || []).push(l); });
+    PROVINCE_KEYS.forEach((k) => { if (PROVINCES[k].island || PROVINCES[k].terrain === 'coast') port[k] = true; });
+    (WORLD.seaLanes || []).forEach(([a, b]) => { port[a] = port[b] = true; });
+    all.forEach((l) => { if (l.owner && l.owner.seaReach) port[l.province] = true; });
+    return (this.lmCache = { world: WORLD, all, at, port });
+  },
+  lmAt(p) { return this.lmIdx().at[p] || []; },
+  // f 가 지금 쥔 명소 (주인 색인에 모아 둔다 — setOwner 가 색인을 버리면 다시 센다)
+  lmHeld(f) {
+    const idx = this.ownerIndex(), lm = (idx.lm = idx.lm || {});
+    return lm[f] || (lm[f] = this.lmIdx().all.filter((l) => this.owner(l.province) === f && this.lmNeeds(l)));
+  },
+  // 조건이 붙은 명소 (owner.needs: 아스텔 이야기에서 지은 새 마탑 — story:<id>:<n>, SPOILERS.md 의 해금 키 모양)
+  lmNeeds(l) {
+    const n = l.owner && l.owner.needs;
+    if (!n) return true;
+    const [kind, id, ch] = n.split(':');
+    return kind === 'story' && this.storyDone(id, +ch);
+  },
+  lmSum(f, key) { return this.lmHeld(f).reduce((a, l) => a + ((l.owner && l.owner[key]) || 0), 0); },
+  // 국력 (rules.strength: 「+ 랜드마크 strength」): strength + income (수입은 세력 국력으로 센다 — 「국력 +5 (수입)」)
+  lmPower(f) {
+    const idx = this.ownerIndex(), pw = (idx.lmPw = idx.lmPw || {});
+    return pw[f] ?? (pw[f] = this.lmSum(f, 'strength') + this.lmSum(f, 'income'));
+  },
+  // 방어 배율 (공격자가 장악도를 깎을 때): 이 영지의 방어 (vsRegion 이면 그 지역에 땅을 가진 공격자에게만), 주인이 쥔 명소의 지역 방어.
+  // 여러 개면 곱하되 ×0.5 아래로는 내려가지 않는다
+  lmDefense(p, owner, attacker) {
+    let m = 1;
+    const R = PROVINCES[p].region;
+    this.lmAt(p).forEach((l) => {
+      const o = l.owner || {};
+      if (o.defense && (!o.vsRegion || this.provincesOf(attacker).some((q) => PROVINCES[q].region === o.vsRegion))) m *= o.defense;
+    });
+    this.lmHeld(owner).forEach((l) => {
+      const o = l.owner || {};
+      if (o.regionDefense && o.region === R) m *= o.regionDefense;
+    });
+    return Math.max(0.5, m);
+  },
+  // 포위 손실 (siegeLoss, 왕립 곡창): 국력대로 결판난 결전(포위)에서 진 쪽 영지의 장악도 손실 — 명소와 같은 지역의 주인 영지만
+  lmSiegeMul(p, owner) {
+    const R = PROVINCES[p].region;
+    return this.lmHeld(owner).reduce((m, l) => (l.owner && l.owner.siegeLoss && PROVINCES[l.province].region === R ? m * (1 + l.owner.siegeLoss / 100) : m), 1);
+  },
+  // 매일 장악도 회복 (전쟁 중에도, 70 까지): recover (scope region → 주인의 그 지역 영지, 아니면 이 영지와 주인의 이웃 영지),
+  // recoverNeighbours (주인의 이웃 영지), 재앙이 쥐면 calamityHeld.lairHealPerDay (그 재앙의 둥지). 한 영지에 여럿이면 큰 값 하나
+  lmRecover() {
+    const s = this.state, up = {};
+    this.lmIdx().all.forEach((l) => {
+      const o = l.owner || {}, f = this.owner(l.province), ch = l.calamityHeld;
+      const add = (q, v) => { if (this.owner(q) === f) up[q] = Math.max(up[q] || 0, v); };
+      if (o.recover) {
+        if (o.scope === 'region') WORLD.regions[PROVINCES[l.province].region].provinces.forEach((q) => add(q, o.recover));
+        else { add(l.province, o.recover); ADJACENCY[l.province].forEach((q) => add(q, o.recover)); }
+      }
+      if (o.recoverNeighbours) ADJACENCY[l.province].forEach((q) => add(q, o.recoverNeighbours));
+      if (ch && ch.lairHealPerDay && this.isCalamity(f) && (!ch.only || ch.only === f)) (FACTIONS[f].lairs || []).forEach((q) => add(q, ch.lairHealPerDay));
+    });
+    Object.keys(up).forEach((q) => { const pr = s.provinces[q]; if (pr.control < 70) pr.control = Math.min(70, pr.control + up[q]); });
+  },
+  // 재앙이 쥔 명소의 지역 공격 (calamityHeld.regionAttack: 겨울문 요새 — 서리 변경 전체 공격 +15%)
+  lmAttackMul(att, p) {
+    if (!this.isCalamity(att)) return 1;
+    let m = 1;
+    this.lmHeld(att).forEach((l) => {
+      const c = l.calamityHeld;
+      if (c && c.regionAttack && c.region === PROVINCES[p].region && (!c.only || c.only === att)) m *= 1 + c.regionAttack / 100;
+    });
+    return m;
+  },
+  // 세계 전투 병력 (warUnits): 세계 전투 시뮬(P4)이 오기 전에는 국력대로 결판나는 결전(autoResolveCampaign)에 한 부대마다 +8%
+  lmWarMul(f) { return 1 + 0.08 * this.lmSum(f, 'warUnits'); },
+  // 바닷길 원정 거리 (seaReach): 항구 영지에서 항구 영지로 원정 거리 +1 (여러 개여도 +1)
+  // 원정 거리 (reach, 칸의 천막 — 칸국 수도): 쥔 쪽의 원정 거리가 적어도 이만큼 (칸국은 교리가 이미 2, 다른 세력·재앙이 쥐면 늘어난다)
+  lmReach(f) { return Math.max(0, ...this.lmHeld(f).map((l) => (l.owner && l.owner.reach) || 0)); },
+  lmSeaReach(f) { return this.lmHeld(f).some((l) => l.owner && l.owner.seaReach) ? 1 : 0; },
+  lmPort(p) { return !!this.lmIdx().port[p]; },
+  // 수도 함락선 (capitalFallAt): 길드가 낀 결전에서 수도가 떨어지는 장악도 (기본 CAPITAL_FALL_AT 40, 맹약의 불 -10 → 30)
+  capitalFallAt(p) {
+    if (!WORLD.landmarks) return CAPITAL_FALL_AT;
+    return CAPITAL_FALL_AT + this.lmAt(p).reduce((a, l) => a + ((l.owner && l.owner.capitalFallAt) || 0), 0);
+  },
+
+  // ── 길드 혜택 (guild) ──
+  // 수도 명소의 길드 혜택은 그 세력의 신뢰 혜택(perk, 45+) 자리다 (「기존 … 특전 자리」): 본래 세력(owner.capital)이 쥐는 동안은 perk 가 그 혜택이다.
+  // 다른 세력이 빼앗으면 그 명소의 guild 값이 새 주인 우호 45+ 로 열린다 — 본래 세력의 perk 를 이미 받으면 두 번 받지 않는다 (맹약의 불은 길드 본거지라 늘 없음)
+  LM_PERK: ['pactflame', 'cathedral', 'mootstone', 'councilhall', 'scalenest', 'khantent'],
+  lmPerkHome(l) { return this.LM_PERK.includes(l.key) && (l.key === 'pactflame' || this.owner(l.province) === (l.owner || {}).capital); },
+  // 명소에서 가끔 오르는 의뢰 (guild.unlock): 지금 게임에 없는 것만 (마녀 보스 의뢰는 BOSSES.mist, 우르그 이야기는 M8 대장 이야기)
+  LM_UNLOCK: { starvault: 'magic', chainmarket: 'escort', treasureisle: 'explore' },
+  // 길드가 이 명소의 혜택을 받는가: 주인 세력 우호 45 이상 (중립 주인은 늘). 재앙·반군·전면전 상대가 쥐면 없다
+  lmOpen(l) {
+    const f = this.owner(l.province);
+    if (!l.guild || this.lmPerkHome(l) || !this.lmNeeds(l)) return false;
+    if (this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) return false;
+    if (this.isCalamity(f) || FACTIONS[f].rebel || this.isDestroyed(f) || this.totalWarFoe(f)) return false;
+    return !!FACTIONS[f].neutral || this.perk(f);
+  },
+  lmGuild(key) { return this.lmIdx().all.filter((l) => l.guild && l.guild[key] != null && this.lmOpen(l)); },
+  // 길드가 그 근처에 있는가: 본거지나 지부가 명소 영지 또는 그 이웃에 / 그 지역에
+  lmNear(p) { const h = homeProvince(), b = this.state.branches; return p === h || !!b[p] || ADJACENCY[p].some((q) => q === h || b[q]); },
+  lmBased(region) { const h = homeProvince(); return PROVINCES[h].region === region || Object.keys(this.state.branches).some((q) => this.state.branches[q] && PROVINCES[q].region === region); },
+  // 의뢰 영지가 명소 혜택의 범위 안인가 (scope region · isles · terrain, 없으면 그 지역)
+  lmCovers(l, p) {
+    const g = l.guild, P = PROVINCES[p];
+    if (g.scope === 'isles') return !!P.island;
+    if (g.terrain) return P.terrain === g.terrain;
+    return P.region === PROVINCES[l.province].region;
+  },
+  // 이동 -1일 (travel): 의뢰를 만들 때 (rules.travel 「- 길 랜드마크」). 여러 개여도 -1
+  lmTravel(p) { return this.lmGuild('travel').some((l) => this.lmCovers(l, p)) ? 1 : 0; },
+  // 부상 회복 (heal): 본거지·지부가 명소 영지나 그 이웃에 있으면. 여럿이면 큰 값
+  lmHealMul() { return 1 + Math.max(0, ...this.lmGuild('heal').filter((l) => this.lmNear(l.province)).map((l) => l.guild.heal)) / 100; },
+  // 모집 숙련병 레벨 (recruitLevel): 본거지·지부가 그 지역에 있으면
+  lmRecruitLevel() { return Math.max(0, ...this.lmGuild('recruitLevel').filter((l) => this.lmBased(PROVINCES[l.province].region)).map((l) => l.guild.recruitLevel)); },
+  // 의뢰 보상 (reward): 명소 주인 세력이 낸 그 종류의 의뢰 (심문소 — 교단의 첩보 방어, 붉은 돛 항구 — 형제단의 습격). 의뢰를 만들 때
+  lmRewardMul(issuer, type) {
+    return 1 + Math.max(0, ...this.lmGuild('reward').filter((l) => this.owner(l.province) === issuer && (l.guild.types || []).includes(type)).map((l) => l.guild.reward)) / 100;
+  },
+  // 의뢰 중 혜택 (그 지역에서 하는 의뢰): 보물 (loot, 종류 한정 — 확률 +), 경험치 (xp), 죽음 확률 (injuryChance)
+  lmMission(c) {
+    const out = { loot: 0, xp: 1, death: 1 };
+    if (!WORLD.landmarks || !PROVINCES[c.province]) return out;
+    this.lmGuild('loot').forEach((l) => { if (this.lmCovers(l, c.province) && (l.guild.types || []).includes(c.type)) out.loot = Math.max(out.loot, l.guild.loot / 100); });
+    this.lmGuild('xp').forEach((l) => { if (this.lmCovers(l, c.province)) out.xp = Math.max(out.xp, 1 + l.guild.xp / 100); });
+    this.lmGuild('injuryChance').forEach((l) => { if (this.lmCovers(l, c.province)) out.death = Math.min(out.death, 1 + l.guild.injuryChance / 100); });
+    return out;
+  },
+  // 늘 받는 혜택 (우호 45+ 만 있으면): 전리품 판매가 (lootSale), 장비 단련 비용 (upgradeCost), 그 세력 우호도 상승 (standingGain)
+  lmShopCut() { return -Math.min(0, ...this.lmGuild('shop').filter((l) => typeof l.guild.shop === 'number').map((l) => l.guild.shop)) / 100; },   // 의회 회관 (다른 세력이 쥐었을 때)
+  lmSellMul() { return 1 + Math.max(0, ...this.lmGuild('lootSale').map((l) => l.guild.lootSale)) / 100; },
+  lmRefineMul() { return 1 + Math.min(0, ...this.lmGuild('upgradeCost').map((l) => l.guild.upgradeCost)) / 100; },
+  lmStandingMul(f) { return 1 + Math.max(0, ...this.lmGuild('standingGain').filter((l) => l.guild.faction === f).map((l) => l.guild.standingGain)) / 100; },
+
+  // ── 원군 (reinforce, 답 30) · 재앙이 쥐면 그 자리는 재앙의 괴물 (답 31) ──
+  // ally: 의뢰주가 같은 지역에 쥔 명소의 원군 (지원 부대 한 칸, js/muster.js). foe: 그 재앙을 치는 의뢰에서 재앙이 같은 지역에 쥔 명소
+  // (또는 calamityHeld.everyBattle — 와이번 둥지는 어디서든)의 괴물 원군. 난수를 쓰지 않는다
+  lmReinforce(c) {
+    if (!WORLD.landmarks || !c || !PROVINCES[c.province]) return null;
+    const R = PROVINCES[c.province].region, all = this.lmIdx().all;
+    const same = (l) => PROVINCES[l.province].region === R;
+    const iss = c.issuer && FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral && !this.isCalamity(c.issuer) ? c.issuer : null;
+    const a = iss ? all.find((l) => l.reinforce && same(l) && this.owner(l.province) === iss && this.lmNeeds(l)) : null;
+    const cal = c.target && this.isCalamity(c.target) ? c.target : null;
+    const eb = (l) => l.calamityHeld && l.calamityHeld.everyBattle && (!l.calamityHeld.only || l.calamityHeld.only === cal);   // only: 그 재앙만 (와이번 둥지 — 마물 군단)
+    const e = cal ? all.find((l) => this.owner(l.province) === cal && this.lmNeeds(l) && ((l.reinforce && same(l)) || eb(l))) : null;
+    if (!a && !e) return null;
+    const out = {};
+    if (a) out.ally = { lm: a.key, name: a.name, unit: a.reinforce.unit, count: a.reinforce.count, f: iss };
+    if (e) {
+      const ev = eb(e) ? e.calamityHeld.everyBattle : null;
+      out.foe = { lm: e.key, name: e.name, f: cal, mon: ev && ENEMIES[ev.unit] ? ev.unit : null, count: ev ? ev.count : e.reinforce.count };
+    }
+    return out;
+  },
+
+  // ── 주인이 바뀔 때 · 방문 기록 · 명소 의뢰 ──
+  // 매일 (worldDaily 끝): 명소의 주인이 바뀌었으면 세계 소식 한 줄 (어느 길로 바뀌었든 — 일상 압박·결전·재앙 대두·반란). 첫날은 적기만 한다
+  lmDaily() {
+    const s = this.state, all = this.lmIdx().all;
+    if (!s.landmarksSeen) { s.landmarksSeen = {}; if (this.lmAt(homeProvince()).length) s.landmarksSeen[homeProvince()] = s.day; }
+    if (!s.lmHeld) { s.lmHeld = {}; all.forEach((l) => { s.lmHeld[l.key] = this.owner(l.province); }); return; }
+    all.forEach((l) => {
+      const o = this.owner(l.province), was = s.lmHeld[l.key];
+      if (o === was) return;
+      s.lmHeld[l.key] = o;
+      const F = FACTIONS[o], fx = this.lmOwnerText(l);
+      const tail = !fx ? '' : this.isCalamity(o) ? ` ${F.name}도 이 명소의 힘을 얻습니다 (${fx}).` : ` (${fx})`;
+      this.log(`🏛 명소 「${l.name}」${josa(l.name, '이', '가')} ${F.name}의 손에 넘어갔습니다.${tail}`, 'world');
+    });
+  },
+  // 길드의 첫 방문 (의뢰를 마치고 돌아온 날 — 이기든 지든): s.landmarksSeen[영지] = 날. M8 역사 탭의 해금 키 landmark:<영지>
+  lmVisit(p) {
+    const s = this.state;
+    if (!WORLD.landmarks || !this.lmAt(p).length) return;
+    s.landmarksSeen = s.landmarksSeen || {};
+    if (s.landmarksSeen[p] == null) s.landmarksSeen[p] = s.day;
+  },
+  landmarkSeen(p) { return !!(this.state.landmarksSeen && this.state.landmarksSeen[p] != null); },
+  // 깃털 이름 (guild.feather 의 글 「봉인 강화 의뢰 → 서리 깃털」에서). 천사 이름은 쓰지 않는다
+  lmFeatherName(l) { const t = (l.text && l.text.guild) || ''; return t.includes('→') ? t.split('→')[1].trim() : '깃털'; },
+  // 매주 (worldWeekly 끝): 길드 혜택이 열린 명소에서 가끔 의뢰가 오른다 — 봉인 강화 (feather: 봉인이 아직 성하고 그 깃털을 아직 받지 않았으면)와
+  // LM_UNLOCK 의 탐사 의뢰. 보통 의뢰처럼 게시판 칸을 차지한다 (금화 흐름은 그대로 — 일감이 늘지 않고 바뀐다). 명소마다 한 번에 하나
+  // 해방 의뢰 (guild.freedRecruits — 황야의 노예 시장): 시장을 쥔 쪽(노예상)이 아니라 해방하는 쪽(부족·칸국)이 낸다. 그 둘이 쥐면 이미 풀려나 의뢰가 없다
+  lmLiberator(l) {
+    const lib = l.guild && l.guild.freedRecruits;
+    if (!lib || lib.includes(this.owner(l.province))) return null;
+    return lib.find((x) => FACTIONS[x] && !this.isDestroyed(x) && this.provincesOf(x).length && this.perk(x) && this.willHire(x)) || null;
+  },
+  lmWeekly() {
+    const s = this.state;
+    this.lmIdx().all.forEach((l) => {
+      const g = l.guild || {}, p = l.province, lib = g.freedRecruits ? this.lmLiberator(l) : null, f = lib || this.owner(p);
+      const seal = l.owner && l.owner.seal;
+      const kind = g.feather && seal && !(s.seals || {})[seal] && !(s.feathers || {})[l.key] ? 'feather' : this.LM_UNLOCK[l.key] ? 'unlock' : null;
+      if (!kind || !(g.freedRecruits ? lib : this.lmOpen(l)) || !this.provinceOpen(p) || !this.willHire(f)) return;
+      // 용의 맹약의 둘째 수호 세력(부족 연합)은 잿불 요람의 봉인 강화를 내지 않는다 — 두 자물쇠가 한 봉인이라는 숨은 진실 (SPOILERS.md 4, gateLinked 전)
+      const z = kind === 'feather' ? this.sealByKey(seal) : null;
+      if (z && z.gate && z.keepers.indexOf(f) > 0 && !this.gateLinked()) return;
+      if (s.contracts.some((c) => c.lm === l.key) || s.missions.some((mi) => mi.contract.lm === l.key)) return;
+      if (Math.random() >= 0.3) return;
+      const type = kind === 'feather' ? 'magic' : this.LM_UNLOCK[l.key];
+      const title = kind === 'feather' ? `봉인 강화 — ${l.name}` : `${g.unlock.replace(/ 의뢰$/, '')} — ${l.name}`;
+      const c = this.makeContract({ province: p, issuer: f, type, title, level: this.contractLevel(p, 1) });
+      c.expires = s.day + 7;
+      c.lm = l.key;
+      if (kind === 'feather') c.lmFeather = this.lmFeatherName(l);
+      s.contracts.push(c);
+    });
+  },
+  // 명소 의뢰를 마쳤다 (js/contract.js resolveMission, 이겼을 때): 봉인 강화면 깃털 (M9 의 「날개 받은 자」·마지막 결전 천사의 재료)
+  lmContractWon(c, report) {
+    const s = this.state, l = WORLD.landmarks && WORLD.landmarks[c.lm];
+    if (!l || !c.lmFeather) return;
+    s.feathers = s.feathers || {};
+    if (s.feathers[l.key]) return;
+    s.feathers[l.key] = { day: s.day, name: c.lmFeather };
+    report.notes.push(`봉인을 다진 보답으로 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다. (깃털 ${Object.keys(s.feathers).length}개)`);
+    this.log(`🪶 「${l.name}」의 봉인을 다졌습니다. 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다.`, 'good');
+  },
+
+  // ── 짧은 한국어 설명 (지역 패널·지도 풍선·소식). 게임이 실제로 쓰는 효과만 적는다 (숨은 진실·악의 길·하늘의 문은 적지 않는다 — SPOILERS.md) ──
+  lmRegionName(r) { return (WORLD.regions[r] || {}).name || r; },
+  // 어떤 곳인가 (힘이 아니다 — 지역 패널·풍선의 「명소」 줄): 수도, 봉인지, 보스의 둥지
+  lmOwnerTags(l) {
+    const o = l.owner || {}, out = [];
+    if (o.capital && FACTIONS[o.capital]) out.push(`${FACTIONS[o.capital].short} 수도`);
+    if (o.seal) { const z = this.sealByKey(o.seal); if (z) out.push(`${z.grade === 'great' ? '' : '작은 '}봉인지 (${z.name})`); }
+    if (o.bossLair && BOSSES[o.bossLair]) out.push(`${BOSSES[o.bossLair].name}의 둥지`);
+    return out.join(', ');
+  },
+  // 주인이 받는 효과 (게임이 쓰는 값만). 소식의 「힘을 얻습니다」와 「주인」 줄
+  lmOwnerText(l) {
+    const o = l.owner || {}, out = [], R = this.lmRegionName(PROVINCES[l.province].region);
+    if (o.strength) out.push(`국력 +${o.strength}`);
+    if (o.income) out.push(`수입 (국력 +${o.income})`);
+    if (o.defense) out.push(`${o.vsRegion ? `${this.lmRegionName(o.vsRegion)}에서 오는 공격 ` : ''}방어 ×${o.defense}`);
+    if (o.regionDefense) out.push(`${this.lmRegionName(o.region)} 방어 ×${o.regionDefense}`);
+    if (o.siegeLoss) out.push(`${R} 결전 포위 장악도 손실 ${o.siegeLoss}%`);
+    if (o.recover) out.push(`${o.scope === 'region' ? R : '이 영지와 이웃'} 장악도 회복 +${o.recover}/일`);
+    if (o.recoverNeighbours) out.push(`이웃 영지 장악도 회복 +${o.recoverNeighbours}/일`);
+    if (o.warUnits) out.push(`결전 전력 +${8 * o.warUnits}%`);
+    if (o.seaReach) out.push('바닷길 원정 거리 +1');
+    if (o.reach) out.push(`원정 거리 ${o.reach}`);
+    if (o.capitalFallAt) out.push(`수도 함락선 ${CAPITAL_FALL_AT + o.capitalFallAt}`);
+    return o.needs && !this.lmNeeds(l) ? '' : out.join(', ');
+  },
+  lmGuildText(l) {
+    const g = l.guild;
+    if (!g) return '';
+    if (l.key === 'pactflame') return '길드 본거지';
+    // 본래 세력이 쥐는 동안: 그 세력의 신뢰 혜택 자리 (perk). 빼앗기면 아래의 값이 새 주인 우호 45+ 로 (lmOpen)
+    if (this.lmPerkHome(l)) return `${FACTIONS[l.owner.capital].short} 신뢰 혜택 (${FACTIONS[l.owner.capital].short} 우호 45+)`;
+    const R = this.lmRegionName(PROVINCES[l.province].region), TN = (ts) => (ts || []).map((t) => (QUEST_TYPES[t] || {}).name || t).join('·');
+    const where = g.scope === 'isles' ? '섬' : g.terrain ? TERRAIN[g.terrain].name : R;
+    const out = [];
+    if (g.travel) out.push(`${where} 의뢰 이동 ${g.travel}일`);
+    if (g.heal) out.push(`본거지·지부가 가까우면 부상 회복 +${g.heal}%`);
+    if (g.xp) out.push(`${where} 의뢰 경험치 +${g.xp}%`);
+    if (g.recruitLevel) out.push(`${R}에 본거지·지부가 있으면 숙련병 레벨 +${g.recruitLevel}`);
+    if (g.reward) out.push(`${FACTIONS[this.owner(l.province)].short}의 ${TN(g.types)} 의뢰 보상 +${g.reward}%`);
+    if (g.loot) out.push(`${where} ${TN(g.types)} 의뢰 보물 확률 +${g.loot}%`);
+    if (g.injuryChance) out.push(`${where} 의뢰 죽음 확률 ${g.injuryChance}%`);
+    if (typeof g.shop === 'number') out.push(`상점 ${g.shop}%`);
+    if (g.lootSale) out.push(`전리품 판매가 +${g.lootSale}%`);
+    if (g.upgradeCost) out.push(`장비 단련 비용 ${g.upgradeCost}%`);
+    if (g.standingGain) out.push(`${FACTIONS[g.faction] ? FACTIONS[g.faction].short : ''} 우호도 상승 +${g.standingGain}%`);
+    const z = g.feather && l.owner && l.owner.seal ? this.sealByKey(l.owner.seal) : null;   // lmWeekly 와 같은 산의 문 규칙 (SPOILERS.md 4)
+    if (g.feather && !(z && z.gate && z.keepers.indexOf(this.owner(l.province)) > 0 && !this.gateLinked())) out.push(`봉인 강화 의뢰 → ${this.lmFeatherName(l)}`);
+    if (g.freedRecruits) { if (!g.freedRecruits.includes(this.owner(l.province))) out.push(`가끔 ${g.unlock} (${g.freedRecruits.map((f) => FACTIONS[f].short).join('·')} 우호 45+)`); }
+    else if (g.unlock && this.LM_UNLOCK[l.key]) out.push(`가끔 ${g.unlock}`);
+    if (out.length && this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) out.push(`${FACTIONS[l.owner.capital].short} 신뢰 혜택과 겹치지 않음`);
+    return out.join(', ');
+  },
+  lmReinforceText(l) { return l.reinforce && this.lmNeeds(l) ? `${l.reinforce.unit} ${l.reinforce.count}` : ''; },
+  // 재앙이 쥐면 (게임이 쓰는 특수 효과만): 둥지 회복, 지역 공격, 원군 괴물
+  lmCalamityText(l) {
+    const c = l.calamityHeld;
+    if (!c) return '';
+    const out = [];
+    if (c.lairHealPerDay) out.push(`둥지 장악도 회복 +${c.lairHealPerDay}/일`);
+    if (c.regionAttack) out.push(`${this.lmRegionName(c.region)} 공격 +${c.regionAttack}%`);
+    if (c.everyBattle) out.push(`어디서든 ${c.everyBattle.unit} 원군`);
+    return out.join(', ');
+  },
+  // 지역 패널·지도 풍선의 줄들: [[제목, 글], …]
+  lmLines(l) {
+    const f = this.owner(l.province), cal = this.isCalamity(f);
+    const lines = [];
+    const tg = this.lmOwnerTags(l);
+    if (tg) lines.push(['명소', tg]);
+    const ow = l.owner && l.owner.needs && !this.lmNeeds(l) ? '아직 지어지지 않았습니다' : this.lmOwnerText(l);
+    if (ow) lines.push(['주인', ow]);
+    const gt = this.lmGuildText(l);
+    const lib = l.guild && l.guild.freedRecruits;   // 해방 의뢰는 주인이 아니라 해방하는 쪽이 낸다 (제 우호 조건을 글에 적는다)
+    if (gt) lines.push([this.lmPerkHome(l) ? '길드' : lib ? `길드${this.lmLiberator(l) ? ' ✓' : ''}` : `길드${this.lmOpen(l) ? ' ✓' : FACTIONS[f].neutral ? '' : ' (우호 45+)'}`, gt]);
+    const rt = this.lmReinforceText(l);
+    if (rt) lines.push(['원군', cal ? `${FACTIONS[f].unitName} (재앙의 괴물)` : `${rt} (주인 세력이 이 지역에서 낸 의뢰)`]);
+    const ct = this.lmCalamityText(l);
+    const only = l.calamityHeld && FACTIONS[l.calamityHeld.only];   // only: 그 재앙만 (맹약의 불·와이번 둥지 — 마물 군단, 겨울문 요새 — 망자 군단)
+    if (ct) lines.push([only ? `${only.name}${josa(only.name, '이', '가')} 쥐면` : '재앙이 쥐면', ct]);
+    return lines;
+  },
+
   // ───────── 세계 2 엔딩: 제패 · 전면전 · 어둠 · 구원 (migration.md §5 Conquest and total war, M5; world_v2.md §6·§9) ─────────
   // 세계 1 에는 WORLD.endings 가 없어 아래는 돌지 않는다 (난수도 뽑지 않는다). 글은 world_v2.json endings[].screen · totalWar.news
   // 악의 길 갈래(빛의 귀환·어둠의 승리·해방의 어두운 갈래, 서약이 드러나는 전면전)는 M9: TODO 자리만 둔다
@@ -1421,13 +1743,14 @@ Object.assign(Game, {
       const o = this.owner(p);
       if (!this.warsOf(o).length && s.provinces[p].control < 70) s.provinces[p].control += 1;
     });
+    if (WORLD.landmarks) this.lmRecover();   // 세계 2 명소의 장악도 회복 (전쟁 중에도)
     const T = WORLD.tuning;
     const press = (att, def, w) => {
       const fronts = this.reachable(att, def);
       if (!fronts.length) return;
       const p = this.pressTarget(att, w, fronts);
       const ratio = this.strength(att) / this.strength(def);
-      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul;
+      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * (WORLD.landmarks ? this.lmAttackMul(att, p) : 1);   // 세계 2: 재앙이 쥔 명소의 지역 공격
       if (this.isGuardedCapital(p, att)) this.changeControl(p, -rand(0, 2), null); // 패권국 수도는 일상 압박으로 함락되지 않음
       else if (this.isCapital(p)) this.changeControl(p, hit * 0.6, att);       // 약소국의 수도는 끈질기게 버티지만 결국 무너진다
       else this.changeControl(p, hit, att);
@@ -1501,18 +1824,20 @@ Object.assign(Game, {
     });
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
     if (this.sealWorld()) this.sealWorldDaily();
+    if (WORLD.landmarks) this.lmDaily();   // 세계 2 명소: 주인이 바뀐 명소의 소식
   },
 
   autoResolveCampaign(cp, p) {
     const att = cp.attacker, def = cp.defender;
     if (!this.atWar(att, def)) return;
-    const sa = this.strength(att), sb = this.strength(def);
+    let sa = this.strength(att), sb = this.strength(def);
+    if (WORLD.landmarks) { sa *= this.lmWarMul(att); sb *= this.lmWarMul(def); }   // 세계 2 명소의 세계 전투 병력 (warUnits)
     if (Math.random() < sa / (sa + sb)) {
       // 수도는 길드가 개입하지 않은 결전으로는 함락되지 않는다 (포위만 된다)
-      if (this.owner(p) === def && this.isGuardedCapital(p, att)) { this.changeControl(p, -30); this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 수도를 포위했지만 함락시키지 못했습니다.`, 'world'); return; }
+      if (this.owner(p) === def && this.isGuardedCapital(p, att)) { this.changeControl(p, -30 * (WORLD.landmarks ? this.lmSiegeMul(p, def) : 1)); this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 수도를 포위했지만 함락시키지 못했습니다.`, 'world'); return; }
       // 길드가 빠진 결전은 결정타가 되지 못한다: 장악도를 크게 깎을 뿐
       this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}의 승리 (길드는 참전하지 않았습니다)`, 'world');
-      if (this.owner(p) === def) this.changeControl(p, this.isCapital(p) ? -20 : -35, att);
+      if (this.owner(p) === def) this.changeControl(p, (this.isCapital(p) ? -20 : -35) * (WORLD.landmarks ? this.lmSiegeMul(p, def) : 1), att);   // 세계 2 명소: 포위 손실 감소
       // 세계 2: 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
       const flipAt = WORLD.tuning.campaignFlipAt;
       // 세계 2 재해는 영지 rules.scourge.max 곳까지만: 0 이 되든(changeControl 이 1 로 버틴다) campaignFlipAt 이하든 넘어가지 않는다. 소식도 그대로 적는다
@@ -1582,6 +1907,7 @@ Object.assign(Game, {
       else if (st.standing >= 30) st.standing -= 1;
       if (st.standing <= -60 && this.provincesOf(f).length && Math.random() < 0.35 * (1 - this.rankIndex() * 0.08)) this.retaliate(f);
     });
+    if (WORLD.landmarks) this.lmWeekly();   // 세계 2 명소의 봉인 강화·탐사 의뢰 (난수는 세계 2 에서만)
   },
 
   // 적대 세력의 보복

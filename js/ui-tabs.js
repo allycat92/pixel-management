@@ -207,7 +207,7 @@
     const gainer = attack ? c.issuer : c.target;
     // 세계 2: 영지 상한에 닿은 재해는 이겨도 넘겨받지 못하고 장악도만 깎는다 (scourgeHeld, Q47)
     if (Game.scourgeFull && Game.scourgeFull(gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 영지 유지 (재해는 ${WORLD.rules.scourge.max}곳까지)`;
-    if (Game.capitalHolds(c.province, gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${CAPITAL_FALL_AT} 이하에서 ${fall})`;
+    if (Game.capitalHolds(c.province, gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${Game.capitalFallAt(c.province)} 이하에서 ${fall})`;   // 세계 2 명소: 맹약의 불을 쥔 왕도는 30
     return `${verb} ${name} ${fall}`;
   }
   function effectPreview(c) {
@@ -274,9 +274,21 @@
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
       effectPreview(c),
       deathWarning(c),
+      landmarkNote(c),
       el('div', { class: 'card-foot' },
         el('span', { class: 'muted small', text: story ? `${story.name} 필수` : weightHint(c.type) }),
         el('button', { class: 'btn', text: '파견', 'data-fkey': `dispatch-${c.id}`, disabled: free.length ? null : 'disabled', onclick: () => openDispatch(c) })));
+  }
+
+  // 세계 2 명소 (M7): 원군 (주인 세력 의뢰 · 같은 지역, 답 30), 재앙이 쥔 명소의 괴물 원군 (답 31), 봉인 강화 의뢰의 깃털. 세계 1 은 아무것도 없다
+  function landmarkNote(c) {
+    if (!WORLD.landmarks) return null;
+    // 원군은 전투 모드의 전장에만 선다 (굴림 모드의 성공 확률은 원군을 보지 않는다). 아군 원군은 보낸 용병단이 지원 부대 자리를 다 채우면 서지 못한다 (js/muster.js)
+    const rf = Game.battleMode() ? Game.lmReinforce(c) : null, out = [];
+    if (rf && rf.ally) out.push(el('div', { class: 'small good', text: `🏛 원군: ${rf.ally.unit} ${rf.ally.count} (${rf.ally.name}) — 지원 부대 자리가 남으면` }));
+    if (rf && rf.foe) out.push(el('div', { class: 'small bad', text: `🏛 적 원군: ${rf.foe.mon || FACTIONS[rf.foe.f].unitName} (${rf.foe.name})` }));
+    if (c.lmFeather) out.push(el('div', { class: 'small good', text: `🪶 이기면 「${c.lmFeather}」` }));
+    return out.length ? el('div', { class: 'landmark-note' }, out) : null;
   }
 
   function weightHint(type) {
@@ -598,7 +610,12 @@
           el('div', { class: 'bar thin' }, inf.map(([f, v]) => el('div', { class: 'bar-fill', title: `${FACTIONS[f].name} ${Math.round(v)}`, style: `width:${v}%;background:${FACTIONS[f].color}` }))),
           el('span', { class: 'small', text: inf.length ? Math.round(inf[0][1]) : 0 })),
         el('div', { class: 'chips' }, inf.map(([f, v]) => el('span', { class: 'chip', title: `${FACTIONS[f].name}의 지역 영향력` }, factionFlag(f, 1), ` ${FACTIONS[f].short} ${Math.round(v)}`))),
-        (pr.landmarks || []).length ? el('div', { class: 'small', text: `명소: ${pr.landmarks.map((l) => WORLD.landmarks[l].name).join(', ')}` }) : null,
+        // 세계 2 명소 (M7): 이름과 지금 주인이 받는 효과, 길드 혜택 (✓ = 지금 받음), 원군, 재앙이 쥐면 (js/faction.js lmLines)
+        ...(pr.landmarks || []).map((lk) => {
+          const l = WORLD.landmarks[lk];
+          return el('div', { class: 'small landmark' }, el('b', { text: `🏛 ${l.name}` }), Game.landmarkSeen(p) ? null : el('span', { class: 'muted', text: ' · 아직 가 보지 않음' }),
+            ...Game.lmLines(l).map(([k, v]) => el('div', { class: k.startsWith('길드 ✓') ? 'good' : 'muted', text: `${k}: ${v}` })));
+        }),
         pass ? el('div', { class: 'small muted', text: `▲ ${pass.name}: ${pass.desc}` }) : null,
       ];
     };
@@ -1021,7 +1038,7 @@
   T.shop = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
-      el('span', { class: 'muted small', text: `매주 새 물건 · 최대 ${TIERS[Game.shopMaxTier()].name} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : ''}` })));
+      el('span', { class: 'muted small', text: `매주 새 물건 · 최대 ${TIERS[Game.shopMaxTier()].name} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : WORLD.landmarks && Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상 3일 즉시 회복 · 보유 ${s.herbs}개` })),

@@ -5786,14 +5786,14 @@
    "name": "맹약의 불",
    "province": "royal",
    "text": {
-    "owner": "왕국 국력 +8, 왕도 함락 저항",
+    "owner": "왕국 국력 +2, 왕도 함락 저항",
     "guild": "길드 본거지 (기존)",
     "reinforce": "왕실 근위대 2",
     "calamityHeld": "마물 군단이 쥐면 이그니스 매일 회복"
    },
    "icon": "castle",
    "owner": {
-    "strength": 8,
+    "strength": 2,
     "capitalFallAt": -10
    },
    "guild": {
@@ -5832,14 +5832,14 @@
    "name": "왕립 룬석 광산",
    "province": "kingsmine",
    "text": {
-    "owner": "국력 +5 (수입)",
+    "owner": "국력 +2 (수입)",
     "guild": "장비 강화 비용 -15%",
     "reinforce": null,
     "calamityHeld": null
    },
    "icon": "cave",
    "owner": {
-    "strength": 5
+    "strength": 2
    },
    "guild": {
     "upgradeCost": -15
@@ -5941,7 +5941,8 @@
    },
    "calamityHeld": {
     "regionAttack": 15,
-    "region": "frostmarch"
+    "region": "frostmarch",
+    "only": "dead"
    }
   },
   "blackaltar": {
@@ -6113,7 +6114,7 @@
    "icon": "castle",
    "owner": {
     "capital": "elves",
-    "strength": 4
+    "strength": 2
    },
    "reinforce": {
     "unit": "숲 순찰대 궁수",
@@ -6244,7 +6245,7 @@
    "icon": "gate",
    "owner": {
     "capital": "church",
-    "strength": 6,
+    "strength": 3,
     "gate": true
    },
    "guild": {
@@ -6363,7 +6364,8 @@
     "everyBattle": {
      "unit": "와이번",
      "count": 1
-    }
+    },
+    "only": "beasts"
    }
   },
   "giantbarrow": {
@@ -6371,14 +6373,14 @@
    "name": "첫 문지기의 무덤",
    "province": "giantbarrow",
    "text": {
-    "owner": "부족 국력 +5",
+    "owner": "부족 국력 +3",
     "guild": "거인혈 대장 우르그 이야기",
     "reinforce": "거인혈 전사 1",
     "calamityHeld": null
    },
    "icon": "ruin",
    "owner": {
-    "strength": 5
+    "strength": 3
    },
    "guild": {
     "unlock": "거인혈 대장 우르그 이야기"
@@ -6421,7 +6423,7 @@
    "icon": "castle",
    "owner": {
     "capital": "clans",
-    "strength": 4
+    "strength": 2
    },
    "guild": {
     "xp": 20
@@ -6443,7 +6445,7 @@
    },
    "icon": "market",
    "owner": {
-    "income": 3
+    "income": 1
    },
    "guild": {
     "shop": "저주 장비",
@@ -6462,7 +6464,7 @@
    },
    "icon": "market",
    "owner": {
-    "income": 6
+    "income": 3
    },
    "guild": {
     "unlock": "해방 의뢰",
@@ -6485,7 +6487,7 @@
    "icon": "castle",
    "owner": {
     "capital": "cities",
-    "strength": 4
+    "strength": 2
    },
    "guild": {
     "shop": -15
@@ -6567,7 +6569,7 @@
    },
    "icon": "harbor",
    "owner": {
-    "income": 3
+    "income": 1
    },
    "guild": {
     "lootSale": 15,
@@ -6579,14 +6581,14 @@
    "name": "피의 투기장",
    "province": "oasis",
    "text": {
-    "owner": "자유 도시 국력 +5",
+    "owner": "자유 도시 국력 +2",
     "guild": "투기장 지원자 (전사 계열)",
     "reinforce": "투기장 검투사 1",
     "calamityHeld": null
    },
    "icon": "fort",
    "owner": {
-    "strength": 5
+    "strength": 2
    },
    "guild": {
     "recruit": "warrior"
@@ -6679,7 +6681,7 @@
    },
    "icon": "cave",
    "owner": {
-    "income": 2
+    "income": 1
    },
    "guild": {
     "unlock": "보물 탐사 의뢰"

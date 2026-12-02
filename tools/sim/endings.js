@@ -3,8 +3,9 @@
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
-//             tiebreak, tiebreak-conquest, scourge-cap, slain-news (기본: 전부)
+//             tiebreak, tiebreak-conquest, scourge-cap, slain-news, landmarks (기본: 전부)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
+//   landmarks (M7) 도 고정 굴림: 명소 효과가 주인을 따라 움직이는지, 재앙이 주인 효과·원군 자리를 물려받는지, 세계 1 은 그대로인지
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1). 세계 1 은 건드리지 않는다.
 'use strict';
 const vm = require('vm');
@@ -12,7 +13,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'scourge-cap', 'slain-news'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'scourge-cap', 'slain-news', 'landmarks'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -99,7 +100,8 @@ const S = {
         st.done = true; st.f = largest(G, st.but);
         setStanding(G, st.f, -90);
         st.home0 = V(ctx, 'homeProvince()');
-        st.n = forceProvinces(G, ctx, st.f, 45);
+        // 46곳: 손본 날의 일상 압박(worldDaily)이 판정(endingDaily) 전에 한 곳을 빼앗아도 45 에 걸리게 (M7 뒤 seed 1000 totalwar-other 가 그날 44 로 내려갔다)
+        st.n = forceProvinces(G, ctx, st.f, 46);
       }
       if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); st.leak = loanLeak(G, s.totalWar.f); }
     },
@@ -595,6 +597,130 @@ const U = {
       const F = V(ctx, `FACTIONS[${JSON.stringify(key)}]`);
       check(s.world === 1 && s.log.some((l) => l.text === `☀ ${F.leader} 토벌! ${F.name}${V(ctx, `josa(${JSON.stringify(F.name)}, '이', '가')`)} 무너지고 대륙에 다시 아침이 찾아옵니다.`), 'world 1 slaying text unchanged', key);
       out.push(`world1 ${key} ok`);
+    }
+    return out.join(' · ');
+  },
+  // 3. 명소 (M7, migration.md §5 Landmarks · §4.4-5): 주인 효과 (국력·방어·수도 함락선·회복), 길드 혜택 (우호 45+), 원군 (답 30),
+  // 주인이 바뀌면 효과와 소식이 따라가고, 재앙이 쥐면 주인 효과와 원군 자리(괴물)를 물려받는다 (답 31). 방문 기록, 깃털, 저장 왕복, 세계 1 불변
+  landmarks() {
+    const out = [];
+    const { G, ctx } = freshGame(2, mulberry(4172));
+    const s = G.state, LM = V(ctx, 'WORLD.landmarks');
+    s.rep = 100000;   // 모든 지방을 연다 (provinceOpen)
+    G.lmDaily();      // 첫날: 주인만 적는다
+    check(s.lmHeld && s.lmHeld.runemine === 'crown' && G.landmarkSeen('royal'), 'first day records holders and the home landmark as seen', JSON.stringify(s.landmarksSeen));
+    // 주인 효과: 국력
+    const pw0 = { crown: G.lmPower('crown'), north: G.lmPower('north') };
+    check(pw0.crown === LM.pactflame.owner.strength + LM.runemine.owner.strength && pw0.north === LM.valencastle.owner.strength, 'crown/north landmark strength', JSON.stringify(pw0));
+    const st0 = { crown: G.strength('crown'), north: G.strength('north') };
+    G.transferProvince('kingsmine', 'north');
+    const pw1 = { crown: G.lmPower('crown'), north: G.lmPower('north') };
+    check(pw1.crown === pw0.crown - LM.runemine.owner.strength && pw1.north === pw0.north + LM.runemine.owner.strength, 'rune mine strength moves with the province', JSON.stringify(pw1));
+    check(G.strength('north') > st0.north && G.strength('crown') < st0.crown, 'strength follows (north up, crown down)', `${st0.north}->${G.strength('north')} ${st0.crown}->${G.strength('crown')}`);
+    G.lmDaily();
+    const news = s.log.filter((l) => l.kind === 'world' && l.text.includes('명소 「왕립 룬석 광산」'));
+    check(news.length === 1 && news[0].text.includes(V(ctx, 'FACTIONS.north.name')) && !/undefined|\{/.test(news[0].text), 'world news line when a landmark changes hands', news.map((l) => l.text).join(' | '));
+    // 수도 함락선 (맹약의 불 -10): 왕도는 장악도 30 초과면 버틴다 (기본 40)
+    s.provinces.royal.control = 35;
+    check(G.capitalFallAt('royal') === 30 && G.capitalHolds('royal', 'north') === true, 'pact flame: royal holds at 35 (falls at 30)', G.capitalFallAt('royal'));
+    s.provinces.royal.control = 30;
+    check(G.capitalHolds('royal', 'north') === false, 'royal falls at 30');
+    s.provinces.royal.control = 70;
+    // 방어: 국경 요새 ×0.8 (교리 방어 위에)
+    s.provinces.border.control = 60; s.provinces.granary.control = 60;
+    G.changeControl('border', -10, 'north'); G.changeControl('granary', -10, 'north');
+    check(60 - s.provinces.border.control < 60 - s.provinces.granary.control, 'border fort defence x0.8', `${s.provinces.border.control} vs ${s.provinces.granary.control}`);
+    // 길드 혜택: 왕의 다리 (왕관령 이동 -1일) — 왕국 우호 45 이상일 때만
+    setStanding(G, 'crown', 0);
+    const tr0 = G.lmTravel('granary');
+    setStanding(G, 'crown', 60);
+    check(tr0 === 0 && G.lmTravel('granary') === 1 && G.lmTravel('valen') === 0, 'kings bridge travel -1 only at standing 45+ and only in its region');
+    // 원군 (답 30): 왕국 의뢰 · 왕관령 → 맹약의 불의 왕실 근위대가 첫 지원 부대 자리에
+    const cr = G.makeContract({ province: 'granary', issuer: 'crown', type: 'hunt' });
+    const rf = G.lmReinforce(cr), g = G.muster(cr, []).groups.find((x) => x.landmark);
+    check(rf && rf.ally && rf.ally.lm === 'pactflame' && g && g.side === 0 && g.name.startsWith(LM.pactflame.reinforce.unit), 'crown contract in the crownlands gets the royal guard', g && g.name);
+    check(!G.lmReinforce(G.makeContract({ province: 'valen', issuer: 'north', type: 'hunt' })) || G.lmReinforce(G.makeContract({ province: 'valen', issuer: 'north', type: 'hunt' })).ally.f === 'north', 'reinforcement only for the holder');
+    // 주인이 바뀌면 원군도 따라간다: 왕도를 북부가 쥐면 북부 의뢰(왕관령)에 왕실 근위대, 왕국 의뢰에는 국경 요새의 궁수
+    G.setOwner('royal', 'north');
+    const rfN = G.lmReinforce(G.makeContract({ province: 'granary', issuer: 'north', type: 'hunt' })), rfC = G.lmReinforce(G.makeContract({ province: 'granary', issuer: 'crown', type: 'hunt' }));
+    check(rfN && rfN.ally.lm === 'pactflame' && rfC && rfC.ally.lm === 'borderfort', 'reinforcement moves with ownership', `${rfN && rfN.ally.lm} ${rfC && rfC.ally.lm}`);
+    G.setOwner('royal', 'crown');
+    // 재앙이 쥐면 (답 31): 서리 무덤이 깨져 망자 군단 → 룬석 광산·겨울문 요새를 쥐면 국력·지역 공격·원군 자리(괴물)를 물려받는다
+    G.breakSeal(G.sealByKey('frosttomb'), 'north');
+    const cal = s.calamity;
+    check(cal === 'dead', 'dead rise', cal);
+    const calPw0 = G.lmPower(cal), calSt0 = G.strength(cal);
+    G.setOwner('kingsmine', cal); G.setOwner('nfort', cal);
+    check(G.lmPower(cal) === calPw0 + LM.runemine.owner.strength && G.strength(cal) > calSt0, 'calamity inherits owner strength', `${calPw0}->${G.lmPower(cal)}`);
+    check(Math.abs(G.lmAttackMul(cal, 'frost') - 1.15) < 1e-9 && G.lmAttackMul(cal, 'royal') === 1 && G.lmAttackMul('jarls', 'frost') === 1, 'winter gate held by a calamity: frostmarch attack +15%');
+    check(!G.lmOpen(LM.runemine), 'no guild benefit from a calamity-held landmark');
+    const cc = G.makeContract({ province: 'frost', issuer: 'jarls', target: cal, type: 'raid' });
+    const rfo = G.lmReinforce(cc), sp = G.muster(cc, []);
+    const fg = sp.groups.find((x) => x.side === 1 && x.landmark === 'wintergate');
+    check(rfo && rfo.foe && rfo.foe.lm === 'wintergate' && fg && fg.units.every((u) => u.mon), 'calamity reinforce slot becomes its monsters', fg && fg.name);
+    // 재앙 원군의 조건 (검토 2026-12-02): 아직 지어지지 않은 새 마탑은 원군을 내지 않고, 와이번 둥지의 원군은 마물 군단만 (calamityHeld.only)
+    G.setOwner('nfort', 'north'); G.setOwner('manaspring', cal);
+    const rfT = G.lmReinforce(G.makeContract({ province: 'frost', issuer: 'jarls', target: cal, type: 'raid' }));
+    check(!G.lmNeeds(LM.newtower) && !(rfT && rfT.foe), 'unbuilt new tower gives the calamity no reinforcement', JSON.stringify(rfT));
+    G.setOwner('manaspring', 'north'); G.setOwner('nfort', cal);
+    G.setOwner('wyverncliff', cal);
+    const rfW = G.lmReinforce(G.makeContract({ province: 'oasis', issuer: 'cities', target: cal, type: 'raid' }));
+    check(!(rfW && rfW.foe) && G.lmLines(LM.wyvernnests).some(([a]) => a.startsWith(V(ctx, 'FACTIONS.beasts.name'))), 'wyvern nests: everyBattle only for the beasts', JSON.stringify(rfW));
+    // 소식은 효과만 적는다: 봉인지·수도 같은 이름은 「힘」이 아니다 (얼음 옥좌는 효과가 없어 「힘을 얻습니다」 없이)
+    G.lmDaily(); G.setOwner('icethrone', cal); G.lmDaily();
+    const nI = s.log.filter((l) => l.kind === 'world' && l.text.includes(`「${LM.icethrone.name}」`));
+    check(nI.length === 1 && !nI[0].text.includes('힘을 얻습니다') && !nI[0].text.includes('봉인지'), 'news tail lists effects only', nI.map((l) => l.text).join(' | '));
+    G.setOwner('khanate', cal); G.lmDaily();
+    const nK = s.log.filter((l) => l.kind === 'world' && l.text.includes(`「${LM.khantent.name}」`));
+    check(nK.length === 1 && nK[0].text.includes('힘을 얻습니다 (원정 거리 2)') && !nK[0].text.includes('수도'), 'calamity news names the landmark power', nK.map((l) => l.text).join(' | '));
+    check(G.lmReach(cal) === 2 && G.lmReach('khan') === 0, 'khan tent reach 2 moves to the holder');
+    G.setOwner('khanate', 'khan'); G.setOwner('icethrone', 'jarls'); G.setOwner('wyverncliff', 'clans');
+    // 수도 명소의 길드 혜택: 본래 세력이 쥐면 그 세력의 신뢰 혜택 자리, 빼앗기면 새 주인 우호 45+ (본래 세력 혜택을 이미 받으면 겹치지 않음)
+    setStanding(G, 'church', 0); setStanding(G, 'cities', 0); setStanding(G, 'crown', 60);
+    check(!G.lmOpen(LM.cathedral), 'cathedral held by the church: the church perk is the benefit');
+    G.setOwner('sanctum', 'crown'); G.setOwner('port', 'crown');
+    check(G.lmOpen(LM.cathedral) && Math.abs(G.lmShopCut() - 0.15) < 1e-9, 'captured capital landmarks open for the new holder at 45+', G.lmShopCut());
+    setStanding(G, 'church', 60);
+    check(!G.lmOpen(LM.cathedral), 'no double benefit with the original perk');
+    G.setOwner('sanctum', 'church'); G.setOwner('port', 'cities'); setStanding(G, 'church', 0);
+    // 해방 의뢰는 해방하는 쪽(부족·칸국)이 낸다 — 노예 시장을 쥔 자유 도시가 아니라
+    setStanding(G, 'clans', 60); setStanding(G, 'khan', 0);
+    let lc = null;
+    for (let i = 0; i < 40 && !lc; i++) { s.contracts = []; G.lmWeekly(); lc = s.contracts.find((x) => x.lm === 'chainmarket'); }
+    check(lc && lc.issuer === 'clans', 'liberation contract issued by the liberators', lc && `${lc.title} ${lc.issuer}`);
+    s.contracts = [];
+    // 길드 방문 기록 (M8 역사 탭 landmark:<영지>)
+    check(!G.landmarkSeen('frost'), 'frost not seen yet');
+    G.lmVisit('frost'); G.lmVisit('granary');
+    check(s.landmarksSeen.frost === s.day && G.landmarkSeen('granary'), 'visit recorded', JSON.stringify(s.landmarksSeen));
+    // 설명 글: 모든 명소가 빈칸·undefined 없이
+    const bad = Object.values(LM).filter((l) => G.lmLines(l).some(([a, b]) => !b || /undefined|null|NaN/.test(a + b)));
+    check(!bad.length, 'landmark lines are filled', bad.map((l) => l.key).join(','));
+    check(reload(G), 'save/reload round trip with landmark state');
+    out.push(`crown ${pw0.crown}->${pw1.crown}, north ${pw0.north}->${pw1.north}, ${cal} +${G.lmPower(cal) - calPw0}, foe group 「${fg && fg.name}」`);
+    // 깃털: 성광 봉인(가라앉은 수도원)은 교단 우호 45+ 에서 봉인 강화 의뢰 → 이기면 깃털
+    {
+      const { G: G2 } = freshGame(2, mulberry(77));
+      const s2 = G2.state;
+      s2.rep = 100000;
+      setStanding(G2, 'church', 60);
+      let c = null;
+      for (let i = 0; i < 40 && !c; i++) { s2.contracts = []; G2.lmWeekly(); c = s2.contracts.find((x) => x.lm === 'sunkenabbey'); }
+      check(!!c && c.lmFeather && c.title.includes('봉인 강화'), 'seal-strengthening contract at the sunken abbey', c && c.title);
+      const rep2 = { notes: [] };
+      if (c) G2.lmContractWon(c, rep2);
+      check(!!(s2.feathers && s2.feathers.sunkenabbey) && rep2.notes.length === 1, 'feather earned', JSON.stringify(s2.feathers));
+      setStanding(G2, 'church', 10); s2.contracts = [];
+      for (let i = 0; i < 20; i++) G2.lmWeekly();
+      check(!s2.contracts.some((x) => x.lm === 'sunkenabbey'), 'no seal contract below standing 45 / after the feather');
+      out.push(`feather ${c && c.lmFeather}`);
+    }
+    // 세계 1: 명소가 없다 (함락선 40, 원군 없음, 지원 부대 그대로)
+    {
+      const { G: G1 } = freshGame(1, mulberry(4172));
+      const c1 = G1.makeContract({ province: 'royal', issuer: 'crown', type: 'hunt' });
+      check(!G1.lmWorld() && G1.capitalFallAt('royal') === 40 && G1.lmReinforce(c1) === null && !G1.muster(c1, []).groups.some((x) => x.landmark), 'world 1 has no landmark effects');
+      out.push('world1 ok');
     }
     return out.join(' · ');
   },

@@ -543,6 +543,20 @@ const WorldMap = (() => {
     });
   }
 
+  // 세계 2 지도 풍선 글: 지방 이름 · 주인, 고개, 명소 (이름과 지금 효과)
+  function tipOf(k) {
+    const P = PROVINCES[k], o = Game.owner(k), lines = [`${P.name} — ${FACTIONS[o].name}`];
+    const pass = (WORLD.passes || []).find((pz) => pz.province === k);
+    if (pass) lines.push(`▲ ${pass.name}`);
+    (P.landmarks || []).forEach((lk) => {
+      const l = WORLD.landmarks[lk];
+      if (!l || !Game.lmLines) return;
+      lines.push(`🏛 ${l.name}`);
+      Game.lmLines(l).forEach(([a, b]) => lines.push(`  ${a}: ${b}`));
+    });
+    return lines.join('\n');
+  }
+
   // 지도 좌표 → 지방. 섬은 중심에서 map.minClickRadius(14px) 안이면 바다를 눌러도 고른다
   function pickAt(mx, my) {
     const x = Math.floor(mx), y = Math.floor(my);
@@ -656,8 +670,13 @@ const WorldMap = (() => {
         draw(ctx, performance.now());
       });
       cvs.addEventListener('contextmenu', (e) => { if (zoom) { e.preventDefault(); zoom = null; draw(ctx, performance.now()); } });
-      cvs.addEventListener('mousemove', (e) => { hover = at(e); });
-      cvs.addEventListener('mouseleave', () => { hover = null; });
+      // 풍선 (세계 2 명소, M7): 지방 이름 + 명소마다 이름과 효과 몇 줄 (js/faction.js lmLines). 명소가 없으면 이름과 고개만
+      cvs.addEventListener('mousemove', (e) => {
+        const h = at(e);
+        if (h !== hover) cvs.title = h ? tipOf(h) : '';
+        hover = h;
+      });
+      cvs.addEventListener('mouseleave', () => { hover = null; cvs.title = ''; });
     }
     if (raf) cancelAnimationFrame(raf);
     let last = 0;

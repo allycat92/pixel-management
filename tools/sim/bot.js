@@ -130,7 +130,14 @@ function w2Record(G, s, top) {
       heroes: (s.tiebreak.heroes || []).map((h) => pick(h, ['kind', 'cap', 'status', 'by', 'branch', 'joined'])) } : null,
     traitor: Object.keys(s.traitor || {}),
     resonance: s.resonance || 0,
-    top,
+    // 세계 2 명소 (M7): 끝날 때 세력별로 쥔 명소 수, 재앙(큰 재앙·재해)·반군이 쥔 수와 정점, 주인이 바뀐 횟수, 길드가 다녀간 명소 영지, 깃털
+    landmarks: top.lm ? (() => {
+      const held = {};
+      top.lm.held.forEach((o) => { held[o] = (held[o] || 0) + 1; });
+      return { held, cal: top.lm.held.filter((o) => G.isCalamity(o)).length, calPeak: top.lm.calPeak, moves: top.lm.moves,
+        seen: Object.keys(s.landmarksSeen || {}).length, feathers: Object.keys(s.feathers || {}).length };
+    })() : null,
+    top: Object.fromEntries(Object.entries(top).filter(([k]) => k !== 'lm')),
   };
 }
 const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드는 90일 금화도 적는다 (중반 경제, 주인 결정 5). 'roll' 의 JSON 은 그대로
@@ -377,6 +384,14 @@ function run(seed, days, mode, opts = {}) {
     // 세계 2 봉인의 속삭임: 그 세력이 결판 전까지 쥔 영지의 정점 (게임 상태에 적지 않고 봇 기록에만)
     if (w2top && s.tiebreak && s.tiebreak.f && (!s.tiebreak.end || s.tiebreak.endDay === s.day)) w2top.tbPeak = Math.max(w2top.tbPeak || 0, G.provincesOf(s.tiebreak.f).length);
     // 세계 2: 가장 큰 세력의 영지 (제패 45곳까지의 거리)
+    // 세계 2 명소 (M7): 주인이 바뀐 횟수, 재앙(큰 재앙·재해·반군)이 쥔 명소 수의 정점 (봇 기록에만)
+    if (w2top && G.lmWorld && G.lmWorld()) {
+      const lm = (w2top.lm = w2top.lm || { moves: 0, calPeak: 0, held: null });
+      const now = G.lmIdx().all.map((l) => G.owner(l.province));
+      if (lm.held) now.forEach((o, i) => { if (o !== lm.held[i]) lm.moves++; });
+      lm.held = now;
+      lm.calPeak = Math.max(lm.calPeak, now.filter((o) => G.isCalamity(o)).length);
+    }
     if (w2top && W2_TOP_DAYS.includes(s.day)) {
       let top = null, n = 0;
       G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (k > n) { n = k; top = f; } });
@@ -460,6 +475,7 @@ function w2Rows(res, days) {
     ['crown cornered / church cornered (runs)', `${hegCorn('crown')} / ${hegCorn('church')} (by rebels holding capital: ${corn.filter((c) => c.crown && c.crown[1] === 'rebels').length} / ${corn.filter((c) => c.church && c.church[1] === 'rebels').length})`],
     ['cornered by faction (runs)', cnt(corn.flatMap((c) => Object.keys(c)))],
     ...tbRows(W),
+    ...lmRows(W),
     ...W2_TOP_DAYS.filter((d) => d <= days).map((d) => { const v = W.map((w) => w.top[d]).filter(Boolean); return [`largest faction @ day ${d} (avg / max provinces)`, v.length ? `${mean(v.map((x) => x[1]))} / ${Math.max(...v.map((x) => x[1]))} (n=${v.length})` : '-']; }),
   ];
   return rows;
@@ -489,6 +505,20 @@ function tbRows(W) {
     ['tie-breaker failsafe boosts (avg)', fired.length ? (fired.reduce((a, t) => a + (t.boosts || 0), 0) / fired.length).toFixed(2) : '-'],
     ['heroes beaten / branch (kill, ransom, recruit) / joined', `${heroes.filter((h) => h.status === 'beaten').length} of ${heroes.length} / ${cnt(heroes.filter((h) => h.branch).map((h) => h.branch))} / ${heroes.filter((h) => h.joined).length}`],
     ['traitor guild (runs)', W.filter((w) => w.traitor && w.traitor.length).length],
+  ];
+}
+
+// 명소 (M7): 끝날 때 세력별 평균 명소 수, 재앙이 쥔 명소 (끝 / 정점), 주인이 바뀐 횟수, 다녀간 명소 영지, 깃털
+function lmRows(W) {
+  const L = W.map((w) => w.landmarks).filter(Boolean);
+  if (!L.length) return [];
+  const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
+  const fs = [...new Set(L.flatMap((l) => Object.keys(l.held)))].sort((a, b) => L.reduce((x, l) => x + (l.held[b] || 0), 0) - L.reduce((x, l) => x + (l.held[a] || 0), 0));
+  return [['-- landmarks 명소 (M7)', ''],
+    ['landmarks held at end (avg per run, of 42)', fs.map((f) => `${f} ${avg(L.map((l) => l.held[f] || 0))}`).join(' · ')],
+    ['landmarks held by a calamity/scourge (end avg / peak avg / runs with any)', `${avg(L.map((l) => l.cal))} / ${avg(L.map((l) => l.calPeak))} / ${L.filter((l) => l.calPeak).length}`],
+    ['landmark owner changes per run (avg)', avg(L.map((l) => l.moves))],
+    ['landmark provinces visited by the guild (avg) / feathers (avg, runs with any)', `${avg(L.map((l) => l.seen))} / ${avg(L.map((l) => l.feathers))}, ${L.filter((l) => l.feathers).length}`],
   ];
 }
 

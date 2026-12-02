@@ -43,7 +43,8 @@ Object.assign(Game, {
     return clamp(rand(lo, hi) + bonus + (Math.random() < 0.15 ? 1 : 0), 1, this.maxContractLevel());
   },
 
-  travelDays(p) { return Math.max(1, rand(1, 2) + Math.max(0, (HOPS[p] ?? 2) - 1) - (this.state.branches[p] ? 1 : 0)); },
+  // 세계 2 명소의 길 혜택 (rules.travel 「- 길 랜드마크」: 왕의 다리·조선소·긴배 선착장 등, 우호 45+)
+  travelDays(p) { return Math.max(1, rand(1, 2) + Math.max(0, (HOPS[p] ?? 2) - 1) - (this.state.branches[p] ? 1 : 0) - (WORLD.landmarks ? this.lmTravel(p) : 0)); },
 
   monsterEnemy(type, p, level) {
     if (type === 'magic') return MAGIC_ENEMIES[clamp(Math.floor((level - 1) / 2.5), 0, MAGIC_ENEMIES.length - 1)];
@@ -114,6 +115,7 @@ Object.assign(Game, {
     let mul = (1 + s.facilities.board * 0.08) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
       * this.standingMul(issuer) * catMul * (FACTIONS[issuer].neutral ? 1 : this.doctrine(issuer).pay);
     if (T.afterCalamityPay && s.calamityDefeated) mul *= T.afterCalamityPay;
+    if (WORLD.landmarks) mul *= this.lmRewardMul(issuer, opts.type);   // 세계 2 명소: 그 주인 세력의 그 종류 의뢰 보상 + (심문소·붉은 돛 항구)
     // 전투 모드: 60~120일 의뢰는 금화·명성을 조금 더 준다 (주인 결정 5, 59일까지와 121일부터는 그대로). 카드에 보이는 값이 곧 받는 값.
     // 마감이 없는 의뢰(이야기·대장 이야기·보스·최종 결전, opts.noDeadline)는 받지 않는다 — 창 안에서 만들어 두고 121일 뒤에 받아 가지 못하게
     const mid = s.resolve === 'battle' && !opts.noDeadline ? this.midBoost(s.day) : 0;
@@ -531,6 +533,9 @@ Object.assign(Game, {
 
     const mods = this.partyMods(allMembers.length ? allMembers : []);
     if (this.perk('jarls') && (PROVINCES[c.province] || {}).terrain === 'frost') mods.injury *= 0.7; // 세계 2 야를 연맹 신뢰: 설원 의뢰 부상 -30%
+    // 세계 2 명소의 길드 혜택 (그 지역에서 한 의뢰): 보물 확률 +, 죽음 확률 -, 경험치 + (세계 1 은 lmMission 이 아무것도 바꾸지 않는다)
+    const lmx = WORLD.landmarks ? this.lmMission(c) : null;
+    if (lmx) { mods.loot += lmx.loot; mods.death *= lmx.death; }
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
@@ -600,7 +605,7 @@ Object.assign(Game, {
     this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870), this.missionRng(mission, 0x77726c));
 
     // 직속 단원
-    const baseExp = (15 + c.level * 18) * (this.perk('clans') ? 1.2 : 1);
+    const baseExp = (15 + c.level * 18) * (this.perk('clans') ? 1.2 : 1) * (lmx ? lmx.xp : 1);
     const expMul = { great: 1.5, success: 1, fail: 0.5, disaster: 0.3 }[outcome];
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
@@ -732,6 +737,8 @@ Object.assign(Game, {
     });
 
     if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
+    // 세계 2 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
+    if (WORLD.landmarks) { this.lmVisit(c.province); if (won && c.lm) this.lmContractWon(c, report); }
     this.trackMission(mission, won, dead.length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
     this.log(`[${c.title}] ${label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, 명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`, won ? 'good' : 'bad');
@@ -800,7 +807,7 @@ Object.assign(Game, {
           // 패권국의 수도는 장악도를 40 이하로 떨어뜨려 둔 뒤에야 결전으로 함락시킬 수 있다
           if (this.capitalHolds(p, c.issuer)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
-            report.notes.push(`${FACTIONS[c.target].name}의 수도는 함락되지 않았지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 이기면 함락)`);
+            report.notes.push(`${FACTIONS[c.target].name}의 수도는 함락되지 않았지만 크게 흔들렸습니다. (장악도 ${this.capitalFallAt(p)} 이하에서 결전에 이기면 함락)`);
           } else if (this.scourgeFull(c.issuer)) {
             this.scourgeHeld(p, c.issuer, report);
           } else {
@@ -816,7 +823,7 @@ Object.assign(Game, {
           // 방어전에 져도 같은 보호: 패권국 수도는 장악도 40 초과면 장악도만 -40, 40 이하에서 지면 함락
           if (this.capitalHolds(p, c.target)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
-            report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 지면 함락)`);
+            report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${this.capitalFallAt(p)} 이하에서 결전에 지면 함락)`);
           } else if (this.scourgeFull(c.target)) this.scourgeHeld(p, c.target, report);
           else this.transferProvince(p, c.target, worldRoll);
         }
