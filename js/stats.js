@@ -84,7 +84,9 @@ const Stats = (() => {
     // 예전 값(1.082) 쪽으로 낮췄다 (한 부대 봇의 야전 의무관은 그만큼 조심스럽게 읽힌다: 백중 50 → 60%). 없으면 ranged 를 쓴다
     // 3판 검토: 원거리 몫(BM_CAL_ROLE)이 대장도 함께 세고 치유는 양(BM_CAL_HEAL)으로 세자 melee 1 → 1.029, ranged 1.109 → 1.056, heal 1.08 → 1.066,
     // rally 1.068 → 1.063 (대장 없는 용병단 대비. 다시 맞춘 값 — 새 시드의 성광 기사는 아래 표)
-    BM_CAL_LEAD: { melee: 1.029, ranged: 1.056, heal: 1.066, rally: 1.063, RANGE_MIN: 40 },
+    // aideRally (5인 용병대 P1, 설계안 §7 「leadStyle·roleCal 은 부관도 봄」): 부관 키트로 선 부관(u.aide 1)의 특기가 집결(자기 쪽 버프)이면 그 용병단에 곱한다
+    // (정예 부관 왕국·북부·붉은 모래·바람초원). 첫 값은 대장 rally 와 같게 둔 자리 값 — BM_CAL_* 재보정(GPT D)에서 맞춘다. 대장의 rally 와 겹치면 둘 다 곱한다
+    BM_CAL_LEAD: { melee: 1.029, ranged: 1.056, heal: 1.066, rally: 1.063, aideRally: 1.063, RANGE_MIN: 40 },
     // 대원의 싸움 방식 (C21 보정 3판, 새 값): 대장이 아닌 우리 단원(수습 빼고, 외부 용병단 포함)마다 첫 기술로 melee(사거리 < RANGE_MIN) / ranged / heal(치유)을
     // 고르고, 그 곱을 우리 단원 수로 기하 평균한다 (대장 자리는 1 — BM_CAL_LEAD 가 센다). margin 은 공격력·체력을 어디서 쓰든 똑같이 센다.
     // 실제 전투에서 근접 대원은 앞줄로 걸어 들어가 먼저 맞고 먼저 쓰러지며(후퇴 규칙은 쓰러진 머릿수를 센다), 원거리 대원은 뒤에서 끝까지 친다.
@@ -415,7 +417,8 @@ const Stats = (() => {
     if (!sk || !sk.length) return null;
     return { ranged: (sk[0].range || 0) >= KN.BM_CAL_LEAD.RANGE_MIN, heal: sk[0].tgt === 'hurt', rally: sk.some((k) => k.tgt === 'self' && k.buff) };
   }
-  // 직속 용병단마다 대장의 방식 곱, 수습을 뺀 인원으로 평균 (대장 없는 용병단·외부 용병단은 1)
+  // 직속 용병단마다 대장의 방식 곱, 수습을 뺀 인원으로 평균 (대장 없는 용병단·외부 용병단은 1).
+  // 부관 키트로 선 부관(u.aide 1)의 특기가 집결이면 aideRally 를 더 곱한다 (대리 부관은 자기 대원 키트라 roleCal 이 이미 센다)
   function leadCal(spec) {
     const L = KN.BM_CAL_LEAD;
     let w = 0, f = 0;
@@ -425,7 +428,9 @@ const Stats = (() => {
       const ld = g.kind === 'own' && g.units.find((u) => u.leader && u.capKey);
       const st = ld && leadStyle(ld.sk);
       const base = st ? (st.heal && L.heal != null ? L.heal : st.ranged ? L.ranged : L.melee) : 1;
-      w += n; f += n * base * (st && st.rally ? L.rally : 1);
+      const ad = g.kind === 'own' && g.units.find((u) => u.aide === 1 && !u.leader);
+      const ast = ad && leadStyle(ad.sk);
+      w += n; f += n * base * (st && st.rally ? L.rally : 1) * (ast && ast.rally && L.aideRally ? L.aideRally : 1);
     });
     return w ? f / w : 1;
   }

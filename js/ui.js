@@ -85,13 +85,21 @@ const UI = (() => {
   }
 
   // 스킬 목록: 액티브(◆, 전투 + 의뢰 효과)와 패시브(◇)
+  // 5인 용병대: sk.aide — 부관 칸에서 부관 키트를 쓰는 중 ([부관 기본기]), sk.aideKit — 부관 칸에 서면 쓸 키트 미리 보기 (특별 용병·정예),
+  // sk.standIn — 부관 키트 없이 부관 칸에 선 대리 부관
   function skillList(sk, opts = {}) {
     const rows = sk.actives.map((a, i) => el('div', { class: 'sk-row' },
       el('span', { class: `skill act ${i ? 'special' : ''}`, text: `◆ ${a.name}` }),
-      el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? '[기본기] ' : i ? '[특기] ' : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` })));
+      el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? (sk.aide ? '[부관 기본기] ' : '[기본기] ') : i ? '[특기] ' : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` })));
     if (sk.passive) rows.push(el('div', { class: 'sk-row' },
       el('span', { class: `skill passive ${sk.passive.lead ? 'lead' : ''}`, text: `◇ ${sk.passive.name}` }),
       el('span', { class: 'sk-desc', text: sk.passive.desc })));
+    if (sk.aideKit) rows.push(el('div', { class: 'sk-row aide-kit' },
+      el('span', { class: 'skill passive', title: '부관 칸에 서면 쓰는 키트 (대원 칸이면 위의 키트 그대로)', text: '◈ 부관 키트' }),
+      el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기]' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ') })));
+    if (sk.standIn) rows.push(el('div', { class: 'sk-row' },
+      el('span', { class: 'skill passive', text: '◈ 대리 부관' }),
+      el('span', { class: 'sk-desc muted', text: '부관 칸에 섰지만 부관 키트는 특별 용병·세력 정예만 씁니다 — 자기 키트 그대로' })));
     return el('div', { class: `skill-list small ${opts.compact ? 'compact' : ''}` }, rows);
   }
 
@@ -101,6 +109,12 @@ const UI = (() => {
         title: Game.battleMode() ? '각성: 전투 체력·공격 +15%' : '각성: 전투력 +15%', text: '각성' })) : null);
   }
 
+  // 부관 칸 배지 (5인 용병대): 부관 키트를 쓰면 「부관」, 일반 대원이 선 자리면 「대리 부관」. 부관이 아니면 null
+  function aideBadge(m) {
+    if (!Game.isAide(m)) return null;
+    return Game.hasAideKit(m) ? el('span', { class: 'role-badge aide', title: '부관: 부관 키트(강화 기본기·특기)로 싸운다', text: '◈ 부관' })
+      : el('span', { class: 'role-badge aide stand-in', title: '대리 부관: 부관 칸에 섰지만 자기 키트로 싸운다 (부관 키트는 특별 용병·세력 정예만)', text: '◈ 대리 부관' });
+  }
   function roleBadge(m) {
     if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: '용병대장: 고유 직업, 높은 성장률, 레벨 상한 40', text: '♛ 대장' });
     if (m.hcls) return el('span', { class: 'role-badge hero', title: '특별 용병: 고유 직업을 가진 대원. 이야기를 진행할수록 강해진다', text: '★ 특별 용병' });
@@ -181,7 +195,7 @@ const UI = (() => {
         el('div', { class: 'portrait-wrap' }, artPortrait(Art.idOf.merc(m), m.look)),
         el('div', { class: 'card-title' },
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
-          el('div', { class: 'sub' }, roleBadge(m), ' ', el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
+          el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
             m.trait !== 'none' ? el('span', { class: `trait ${TRAITS[m.trait].unique ? 'unique' : ''}`,
               title: describeTrait(m.trait, Game.battleMode()), text: TRAITS[m.trait].name }) : null),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
@@ -237,21 +251,29 @@ const UI = (() => {
   function openTransfer(mercId) {
     const m = Game.state.mercs.find((x) => x.id === mercId);
     if (!m) return;
+    const cap0 = Game.isCaptain(m);
     const rows = Game.ownCompanies().map((c) => {
       const here = m.companyId === c.id;
       const why = Game.slotProblem(m, c);
-      const cap = Game.captainOf(c);
+      const cap = Game.captainOf(c), aide = Game.aideOf(c);
+      const btn = (slot, label) => {
+        const no = c.missionId || (here ? (slot === 'aide' ? Game.isAide(m, c) : !Game.isAide(m, c)) || (slot === 'member' && Game.slotProblem(m, c, 'member'))
+          : Game.slotProblem(m, c, slot));
+        return el('button', { class: 'btn small', disabled: no ? 'disabled' : null, onclick: () => { Game.assign(m.id, c.id, slot); closeModal(); } }, label);
+      };
       return el('div', { class: 'row' }, companyFlag(c),
-        el('div', { class: 'grow' }, el('div', { text: c.name }),
-          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${c.cohesion}${c.missionId ? ' · 출격 중' : ''}` })),
-        el('button', { class: 'btn small', disabled: here || c.missionId || why ? 'disabled' : null,
-          onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : Game.isCaptain(m) ? '지휘 맡기기' : '배속'));
+        el('div', { class: 'grow' }, el('div', { text: `${c.name}${here ? ' (현재 소속)' : ''}` }),
+          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? aide.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${c.cohesion}${c.missionId ? ' · 출격 중' : ''}` })),
+        cap0 ? el('button', { class: 'btn small', disabled: here || c.missionId || why ? 'disabled' : null,
+          onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
+          : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
     });
     rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
       el('button', { class: 'btn small', disabled: m.companyId == null ? 'disabled' : null, onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
     openModal(el('div', { class: 'merc-detail' },
       el('h2', {}, mini(m.look), ` ${m.name} 배속 이동`),
-      el('p', { class: 'muted small', text: '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.' }),
+      el('p', { class: 'muted small', text: cap0 || m.companyId == null ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
+        : '다른 용병단으로 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다. 지금 용병단 안에서 부관 칸·대원 칸만 바꾸면 결속도는 그대로입니다.' }),
       el('div', { class: 'list' }, rows),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: closeModal }))));
   }
@@ -412,8 +434,6 @@ const UI = (() => {
       const gold = s.gold, rep = s.rep, before = s.log[0] || null;
       const queued = new Set(s.pendingReports);
       const out = orig.apply(this, arguments);
-      // 구원자 화면의 「살아남은 세력」은 쌓인 그 순간의 명단으로 고정한다 (같은 날 뒤이은 판정의 세력 멸망이 앞당겨 보이지 않게)
-      s.pendingReports.forEach((x) => { if (x.special === 'savior' && !queued.has(x) && !x.alive) x.alive = Game.aliveFactions(); });
       const report = s.pendingReports.find((x) => !x.special && x.quest === mission.contract && !reportDeltas.has(x));
       if (report) {
         // 판정 중 보고서보다 먼저 쌓인 소식(구원자·세력 멸망·징조 등)은 그 보고서 바로 뒤로: 전투보다 결과가 먼저 보이지 않게
@@ -667,7 +687,7 @@ const UI = (() => {
         el('div', { class: 'report-banner news-banner', text: r.title }),
         r.title.endsWith('멸망') ? eventArt('destroyed') : null,
         el('div', { class: 'news-flags' }, r.factions.map((f) => factionFlag(f, 4))),
-        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (세계 2 의 긴 소식 — 봉인의 속삭임·전면전, Q49. 세계 1 소식에는 줄바꿈이 없다)
+        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (긴 소식 — 봉인의 속삭임·전면전, Q49)
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'tbChoice') {
@@ -707,6 +727,7 @@ const UI = (() => {
         el('p', { class: 'muted small', text: '계속 플레이하며 남은 이야기와 세력의 운명을 지켜볼 수 있습니다.' }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
+    // 'savior'·'darkness' 는 엔딩(M5, special 'ending') 전의 보고다. 지금은 만들지 않지만 그때의 에르덴 저장에 남아 있을 수 있어 그대로 보여 준다
     if (r.special === 'savior') {
       const F = FACTIONS[r.calamity];
       return el('div', { class: 'report' },
@@ -1022,7 +1043,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, itemIcon, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, skillList, showK },
+    h: { el, icon, itemIcon, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

@@ -6,7 +6,7 @@
 
 읽는 것: docs/world_v2/world_v2.json (자료의 원본), docs/world_v2/province_labels.png
 (640x360 지방 번호 그림: 0 = 바다, i+1 = docs/world_v2/tools/_label_keys.json keys[i]).
-쓰는 것: js/worlds/v2.js (WORLD_V2: js/world.js installWorld(2) 가 쓰는 평범한 자료),
+쓰는 것: js/worlds/v2.js (WORLD_V2: js/world.js installWorld 가 쓰는 평범한 자료 — 에르덴이 하나뿐인 세계),
          js/worlds/v2_map.js (WORLD_V2_MAP: 지방 번호 그림의 줄 단위 RLE).
 두 파일은 생성물이다. 손으로 고치지 말고 JSON 이나 이 스크립트를 고친 뒤 다시 돌린다. 검사: node tools/world/check.js
 """
@@ -88,7 +88,7 @@ REBEL_TEXT = {
     'cult_blackoath': {'name': '검은 서약', 'motto': '문은 아래에 있고, 우리는 문을 연다.'},
 }
 # M4 세계 2 의 적 자리 채움 (ENEMIES 에 없는 재앙·재해 우두머리와 망자 군단·재해 병력). 그림이 오기 전에는 기존 틀(tpl)을 색만 바꿔 그린다
-# (js/world.js installWorldTables 가 ENEMIES 에 넣고, 세계 1 을 설치하면 뺀다)
+# (js/world.js installWorldTables 가 ENEMIES 에 넣는다. 다시 설치할 때는 먼저 뺐다가 다시 넣는다)
 ADD_ENEMIES = {
     '망자왕 할바르': {'tpl': 'imp', 'arch': 'armored', 'pal': {'M': '#3a4a5a', 'D': '#1e2a36', 'A': '#a7e8f4', 'E': '#7ef0ff'}, 'big': True, 'boss': True},
     '썩은 뿌리 모르그라스': {'tpl': 'brute', 'arch': 'brute', 'pal': {'M': '#3a4a14', 'D': '#22300a', 'L': '#6a7a2a', 'A': '#4a3218', 'E': '#b5d43a'}, 'big': True, 'boss': True},
@@ -117,10 +117,10 @@ BEASTS_DESC = '천 년을 잠들어 있던 고룡 이그니스가 잿불 요람�
 DEMONS_TEXT = {'unitName': '마족의 군세',
                'desc': '성광의 봉인이 무너지자 안개 늪 아래 잠들어 있던 마계의 문이 열렸다. 마왕 베르녹스가 마족의 군세를 이끌고 산 자의 땅을 노린다.',
                'doctrineDesc': '마왕군은 협상하지 않는다. 마계의 문에서 끝없이 군세를 불러내며 세를 불린다.'}
-# 큰 세력: JSON 의 색·설명과 강령의 AI 값(targets 등)을 세계 1 의 강령 위에 덮는다 (desc·bias·activity·pay 는 세계 1 그대로)
+# 큰 세력: JSON 의 색·설명과 강령의 AI 값(targets 등)을 js/world.js 기본 강령(옛 대륙에서 온 값) 위에 덮는다 (desc·bias·activity·pay 는 기본 그대로)
 MAJOR_PATCH_KEYS = ('color', 'accent', 'desc')
 DOCTRINE_AI_KEYS = ('aggression', 'warAt', 'peaceAt', 'reach', 'defense', 'targets', 'drift')
-# 세계 진행 조정값 (js/faction.js, migration.md §4). 세계 1 의 값은 js/worlds/v1.js tuning (오늘 그대로)
+# 세계 진행 조정값 (js/faction.js, migration.md §4). 아래 설명의 「세계 1」은 2026-12-02 에 없앤 옛 대륙(13 지방) — 값을 정한 근거로 남긴다
 TUNING = {
     'warCap': 5, 'warCapPer': 2,          # 전쟁 상한: 전체 / 세력당 (rules.warCap)
     'pressChance': 0.7,                   # 전쟁마다 하루 전선 압박 확률
@@ -196,7 +196,7 @@ def build(J):
         provinces[p['id']] = q
         adjacency[p['id']] = list(p['neighbours'])
 
-    # 세계 2 에서만 FACTIONS·DOCTRINES 에 더하는 세력 (installWorld 가 넣고, 세계 1 을 설치하면 뺀다)
+    # js/world.js 기본 표에 없어 FACTIONS·DOCTRINES 에 더하는 세력 (installWorld 가 넣는다)
     add_factions, add_doctrines, traits_from = {}, {}, {}
     for f in minors:
         d = F[f]
@@ -213,7 +213,7 @@ def build(J):
         t = CALAMITY_TEXT[k]
         add_factions[k] = {'name': c['name'], 'short': t['short'], 'color': c['color'], 'accent': c['accent'], 'strength': c['strength'],
                            'calamity': True, 'unitName': t['unitName'], 'leader': c['leader'], 'leaderTitle': c['leaderTitle'],
-                           'lairs': [c['lair']], 'desc': t['desc'], 'monsters': c['monsters'], 'omen': s['omen'], 'rise': s['rise'],
+                           'lairs': [c['lair']], 'desc': t['desc'], 'monsters': c['monsters'], 'rise': s['rise'],
                            'release': c['release'], 'seal': c['seal']}
         add_doctrines[k] = calamity_doctrine(t['doctrine'])
     # M4 재해 3종 (작은 봉인의 재앙): 재앙 세력과 같은 틀 (calamity) 에 scourge 표시 — 큰 재앙(s.calamity)과 따로 하나씩 깬다
@@ -222,7 +222,7 @@ def build(J):
         t = SCOURGE_TEXT[k]
         add_factions[k] = {'name': c['name'], 'short': t['short'], 'color': c['color'], 'accent': c['accent'], 'strength': c['strength'],
                            'calamity': True, 'scourge': True, 'unitName': t['unitName'], 'leader': c['leader'], 'leaderTitle': c['leaderTitle'],
-                           'lairs': [s['site']], 'desc': t['desc'], 'monsters': c['monsters'], 'omen': s['omen'], 'rise': s['rise'], 'seal': c['seal']}
+                           'lairs': [s['site']], 'desc': t['desc'], 'monsters': c['monsters'], 'rise': s['rise'], 'seal': c['seal']}
         add_doctrines[k] = calamity_doctrine(t['doctrine'])
     # M4 반군 (rules.rebellion): 패권의 봉인을 따르는 추종 세력이 임시 세력으로. 병사는 그 패권의 병사 정의를 추종 세력 색으로 칠한다
     for k, c in J['cults'].items():
@@ -238,7 +238,7 @@ def build(J):
             fb = seal_of[c['seal']]['fallbackUntilRelease']
             add_factions[k]['fallback'] = fb
             add_factions[k]['fallbackMonsters'] = C[fb]['monsters']
-    # 세계 2 에서 기존 재앙의 근거지·전조·대두 글을 바꾼다 (마왕군 둥지는 안개 늪 하나 — 답 5. 세계 1 로 돌아가면 되돌린다)
+    # 기존 재앙(js/world.js 기본 표)의 근거지·대두 글을 바꾼다 (마왕군 둥지는 안개 늪 하나 — 답 5)
     patch_factions, patch_doctrines, add_loans = {}, {}, {}
     for f in majors:
         patch_factions[f] = {k: F[f][k] for k in MAJOR_PATCH_KEYS}
@@ -247,7 +247,7 @@ def build(J):
         add_loans[f] = MINOR_LOANS[f]
     for k in ('beasts', 'demons'):
         s = seal_of[C[k]['seal']]
-        patch_factions[k] = {'lairs': [C[k]['lair']], 'omen': s['omen'], 'rise': s['rise']}
+        patch_factions[k] = {'lairs': [C[k]['lair']], 'rise': s['rise']}   # 징조 글은 봉인(seals[].omen)에서 읽는다
     patch_factions['demons'].update({'monsters': C['demons']['monsters'], 'unitName': DEMONS_TEXT['unitName'], 'desc': DEMONS_TEXT['desc']})
     # 마물 군단 설명에 「왕국과 맺은 맹약이 깨지자」를 쓰지 않는다: 세계 2 에서는 산의 문(부족 연합) 쪽에서 깨어날 수도 있다 (SPOILERS.md 4)
     patch_factions['beasts']['desc'] = BEASTS_DESC

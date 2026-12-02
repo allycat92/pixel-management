@@ -1,12 +1,12 @@
 'use strict';
 // Same Erden bot and seeds in both arms; old XP knobs only, not old game code.
-// Usage: SIM_WORLD=2 node tools/sim/measure/d1-leveling-catchup.js roll|battle old|new [seed,...]
+// Usage: node tools/sim/measure/d1-leveling-catchup.js roll|battle old|new [seed,...]   (Erden is the only world since 2026-12-02; SIM_WORLD=2 is still accepted)
 // One JSON object per seed on stdout. Optional seed list shards the default cohort.
 const assert = require('node:assert/strict');
 const { run, makeScript } = require('../bot');
 const [resolve, variant, selection] = process.argv.slice(2);
 assert(['roll', 'battle'].includes(resolve) && ['old', 'new'].includes(variant));
-assert.equal(process.env.SIM_WORLD, '2');
+assert(process.env.SIM_WORLD == null || process.env.SIM_WORLD === '2');
 assert(!Object.keys(process.env).some(k => /^SIM_(?!WORLD$)/.test(k)), 'unset other SIM_* variables');
 const seeds = Array.from({length: 48}, (_, i) => i + 1).flatMap(n => [n, n + 200]).sort((a,b) => a-b);
 const chosen = selection ? selection.split(',').map(Number) : seeds;

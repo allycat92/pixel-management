@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // 헤드리스 밸런스 시뮬레이터: 단순한 봇이 길드를 운영하며 N판을 돌린다.
 //   node tools/sim/bot.js [runs=12] [days=365] [mode=all|monster]
-//   SIM_ROOT=/path/to/other/checkout node tools/sim/bot.js ...   (다른 체크아웃의 js/ 로 비교)
+//   SIM_ROOT=/path/to/other/checkout node tools/sim/bot.js ...   (다른 체크아웃의 js/ 로 비교. 옛 대륙을 없애기 전의 체크아웃도
+//                  Game.devWorld = 2 로 에르덴을 돌린다. 세계 2 가 없던 체크아웃은 오류)
 //   SIM_SEED=1 (기본) — 판마다 seed+i 로 Math.random 을 고정해 재현 가능하게 돌린다.
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
-//   SIM_WORLD=2 — 세계 2 (89 영지, js/worlds/v2.js)로 새 게임을 시작한다 (opts.world 로도). 기본 1 = 오늘의 13 지방 (md5 기준 불변)
+//   새 게임은 늘 대륙 에르덴 (89 영지, js/worlds/v2.js). 옛 대륙(세계 1)은 2026-12-02 에 없앴다. SIM_WORLD=2 (opts.world 2)는
+//                  옛 명령이 그대로 돌게 받기만 한다 (아무것도 바꾸지 않는다). 다른 값은 오류
 //   SIM_TB_FORCE=1 — 세계 2 봉인의 속삭임(타이 브레이커, M6)의 옛 시험 장치 (Game.tbForce): 멸망·몰림 기록을 보지 않게 했다. 주인 결정 2026-12-02 8
 //                  (「100일까지 큰 재앙이 깨어나지 않았을 때」) 뒤로는 보통 판과 조건이 같다 — 큰 재앙이 이미 깨어났으면 그대로 없다
 //   --resolve battle (또는 SIM_RESOLVE=battle) — 3단계 전투 모드로 돌린다 (Game.RESOLVE = 'battle': 굳힌 편성의 전투가 결과를 정한다).
@@ -20,7 +22,7 @@
 //                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투 모드에서만 뜻이 있다
 //   --set KEY=VALUE — 조정값 덮어쓰기 (js/stats.js KN 등, 여러 번). 예: --set BOARD_W=[0.05,0.15,0.2,0.3,0.3] --set BM_CAP_AHEAD=3
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
-//                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 전 md5 6fa269009ece3d7f6ec7f663111945b4 가 나온다)
+//                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
 const fs = require('fs');
@@ -28,6 +30,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
+// worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
 const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
@@ -36,7 +39,7 @@ const LEVEL_KNOBS = process.env.SIM_LEVEL_KNOBS ? JSON.parse(process.env.SIM_LEV
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
-    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;this.CALAMITY_DARKNESS=CALAMITY_DARKNESS;'
+    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
     + (extra.includes('battle.js') ? 'this.Battle=Battle;' : '');
   return new vm.Script(src, { filename: 'game-bundle.js' });
@@ -100,7 +103,7 @@ const SINKS = (process.env.SIM_SINKS || '').split(',').map((x) => x.trim()).filt
 sinkList(SINKS);
 
 const CHECK_DAYS = [30, 60, 120, 180, 240, 300, 365];
-// 세계 2 봇 정책 (SIM_POLICY=이름, 기본 끔): 의뢰를 받기 전에 거른다 (false 면 받지 않는다). 난수를 쓰지 않는다
+// 봇 정책 (SIM_POLICY=이름, 기본 끔): 의뢰를 받기 전에 거른다 (false 면 받지 않는다). 난수를 쓰지 않는다
 //   kingmaker — 분쟁·결전은 가장 큰 세력(SIM_FAVOR 로 고정 가능)이 낸 것만 받는다: 길드가 한 세력을 키우면 제패(45곳)에 닿는가
 //   ignorecal — 큰 재앙을 치는 의뢰(최종 결전·재앙 상대 결전·분쟁)를 받지 않는다: 재앙을 내버려 두면 어둠(45곳)에 닿는가
 const POLICY = process.env.SIM_POLICY || null;
@@ -114,7 +117,7 @@ const W2_POLICIES = {
   },
   ignorecal(c, G) { return !(c.final || (c.target && G.isCalamity(c.target) && G.state.calamity === c.target)); },
 };
-// 세계 2 기록 (SIM_WORLD=2): 엔딩 (제패·전면전·어둠·해방·패권의 시대, 구원), 큰 재앙·재해·반란·몰림, 가장 큰 세력의 영지
+// 에르덴 기록 (JSON 의 w2): 엔딩 (제패·전면전·어둠·해방·패권의 시대, 구원), 큰 재앙·재해·반란·몰림, 가장 큰 세력의 영지
 const W2_TOP_DAYS = [100, 150, 200, 250, 300, 365, 500, 730];
 function w2Record(G, s, top) {
   const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
@@ -156,7 +159,7 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onBattleOffer(contract, units, spec, estimate, Game, ctx): 전투 모드에서 최종 편성으로 평가한 의뢰마다 호출
 // opts.resolve: 'battle' 이면 전투 모드 (없으면 --resolve / SIM_RESOLVE)
 // opts.sinks: 금화 소모처 봇 규칙 이름 배열 (없으면 SIM_SINKS)
-// opts.world: 새 게임의 세계 (없으면 SIM_WORLD, 기본 1), opts.policy: 세계 2 봇 정책 (W2_POLICIES 이름 또는 함수 (c, Game) → 받아도 되는가)
+// opts.world: 옛 인자 (2 만 받는다 — 세계는 에르덴 하나), opts.policy: 봇 정책 (W2_POLICIES 이름 또는 함수 (c, Game) → 받아도 되는가)
 // opts.onDay(Game, ctx): 날마다 봇이 움직이기 전에 (시험 장치)
 function run(seed, days, mode, opts = {}) {
   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
@@ -175,14 +178,15 @@ function run(seed, days, mode, opts = {}) {
   G.equipGuard = !!opts.equipGuard;
   if (opts.shadow === false || (opts.shadow == null && !SHADOW)) G.shadowBattle = false;
   const coin = () => (rnd() < 0.5 ? 0 : 1);
-  const world = +(opts.world || process.env.SIM_WORLD || 1);
-  if (world !== 1) G.devWorld = world;   // 세계 1 은 손대지 않는다 (md5 기준)
-  if (world !== 1 && (opts.tbForce || process.env.SIM_TB_FORCE === '1')) G.tbForce = true;   // 봉인의 속삭임 발동 조건 시험 (위 SIM_TB_FORCE)
+  const world = +(opts.world || process.env.SIM_WORLD || 2);
+  if (world !== 2) throw new Error(`world ${world} is not available: Erden (world 2) is the only world since 2026-12-02`);
+  G.devWorld = 2;   // 이 트리의 게임은 읽지 않는다. 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)이 에르덴으로 시작하게 (비교가 에르덴 대 에르덴이 되게)
+  if (opts.tbForce || process.env.SIM_TB_FORCE === '1') G.tbForce = true;   // 봉인의 속삭임 발동 조건 시험 (위 SIM_TB_FORCE)
   G.newGame();
-  if (world !== 1 && G.state.world !== world) throw new Error(`world ${world} is not available (state.world ${G.state.world})`);
+  if (G.state.world !== 2) throw new Error(`root ${ROOT} did not start Erden (state.world ${G.state.world}): it predates world 2 and cannot be compared`);
   if (battle) G.setResolve('battle');
-  // 세계 2 비교용 (SIM_W2_PAST_SALVATION=1): 구원 엔딩을 적기만 하고 게임을 끝내지 않는다 — 2026-12-02 전 규칙(「계속하기」)의 세계 흐름을 다시 잰다
-  if (world !== 1 && process.env.SIM_W2_PAST_SALVATION) {
+  // 비교용 (SIM_W2_PAST_SALVATION=1): 구원 엔딩을 적기만 하고 게임을 끝내지 않는다 — 2026-12-02 전 규칙(「계속하기」)의 세계 흐름을 다시 잰다
+  if (process.env.SIM_W2_PAST_SALVATION) {
     const eg = G.endGame;
     G.endGame = function (key, info) { const rec = eg.call(this, key, info); if (key === 'salvation') { this.state.over = null; this.state.ending = null; } return rec; };
   }
@@ -207,11 +211,11 @@ function run(seed, days, mode, opts = {}) {
   // 전투 모드 봇: 진 특별 의뢰를 같은 예상으로 바로 다시 받지 않는다 (사람이라면 몇 번 지고 나면 키워서 다시 온다)
   const specialKey = (c) => (c.story ? `h${c.story.hero}:${c.story.ch}` : c.capStory ? `c${c.capStory.key}:${c.capStory.ch}` : c.boss ? `b${c.boss}` : c.final ? 'final' : null);
   const lostSpecial = {};
-  const w2top = world !== 1 ? {} : null;
-  // 세계 2 봇 정책 (opts.policy 이름 또는 함수, 없으면 SIM_POLICY. 기본은 끔 — 엔딩이 닿는지 보는 시험용)
+  const w2top = {};
+  // 봇 정책 (opts.policy 이름 또는 함수, 없으면 SIM_POLICY. 기본은 끔 — 엔딩이 닿는지 보는 시험용)
   const pol = opts.policy || POLICY;
   const policy = typeof pol === 'function' ? pol : pol ? W2_POLICIES[pol] : null;
-  if (pol && !policy) throw new Error(`unknown policy: ${pol} (${Object.keys(W2_POLICIES).join(', ')})`);   // 세계 2 기록 (JSON 의 w2). 세계 1 은 아무것도 더하지 않는다 (md5 기준)
+  if (pol && !policy) throw new Error(`unknown policy: ${pol} (${Object.keys(W2_POLICIES).join(', ')})`);
 
   for (let d = 0; d < days; d++) {
     if (s.over) break;
@@ -227,12 +231,14 @@ function run(seed, days, mode, opts = {}) {
     if (G.ownCompanies().length < G.maxCompanies() && s.gold > G.companyCost() + 300) G.createCompany();
     // 특별 용병·정예 영입
     s.recruits.slice().forEach((r) => { if (s.mercs.length < G.capacity() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
-    // 대원 모집: 빈 자리만큼, 직업을 돌아가며
+    // 대원 모집: 빈 자리만큼(대원 칸 + 부관 칸), 직업을 돌아가며. 5인 용병대 전의 체크아웃(SIM_ROOT)은 부관 칸이 없다
     const ORDER = ['warrior', 'archer', 'cleric', 'mage', 'rogue', 'warrior', 'archer', 'mage'];
+    const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
+    const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
     G.ownCompanies().forEach((c) => {
       let guard = 0;
-      while (guard++ < 10 && !c.missionId && G.unitsOf(c).length + G.reserve().filter((m) => !G.isCaptain(m)).length < G.unitSlots() && s.mercs.length < G.capacity()) {
-        const cls = ORDER[G.unitsOf(c).length % ORDER.length];
+      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && s.mercs.length < G.capacity()) {
+        const cls = ORDER[crew(c) % ORDER.length];
         const vet = s.gold > G.unitHireCost(cls, true) + G.weeklyWageTotal() * 2 + 300;
         if (s.gold < G.unitHireCost(cls, vet) + G.weeklyWageTotal() + 150) break;
         if (!G.hireUnit(cls, vet)) break;
@@ -244,6 +250,18 @@ function run(seed, days, mode, opts = {}) {
       if (m.status === 'quest') return;
       const c = G.ownCompanies().find((co) => !co.missionId && !G.slotProblem(m, co) && (!G.isCaptain(m) || !G.captainOf(co)));
       if (c) G.assign(m.id, c.id);
+    });
+    // 부관 칸 (5인 용병대): 특별 용병(레벨순) > 정예(레벨순) > 대리 부관 = 가장 레벨 높은 대원. 부관 키트가 없는 대리 부관은 키트 있는 단원이 오면 바꾼다
+    if (G.aideOf) G.ownCompanies().forEach((c) => {
+      if (c.missionId) return;
+      const cur = G.aideOf(c);
+      if (cur && G.hasAideKit(cur) && cur.hcls) return;
+      const cand = G.members(c).filter((m) => !G.isCaptain(m) && m.status !== 'quest')
+        .sort((a, b) => (b.hcls ? 2 : G.hasAideKit(b) ? 1 : 0) - (a.hcls ? 2 : G.hasAideKit(a) ? 1 : 0) || b.level - a.level || a.id - b.id);
+      const best = cand[0];
+      if (!best || best === cur) return;
+      if (cur && (cur.hcls ? 2 : G.hasAideKit(cur) ? 1 : 0) >= (best.hcls ? 2 : G.hasAideKit(best) ? 1 : 0)) return;
+      G.setAide(c.id, best.id);
     });
     // 외부 계약: 돈 많으면
     if (G.extCompanies().length < 2 && s.market.length && s.gold > 3000) G.contractCompany(s.market[0].id);
@@ -319,8 +337,8 @@ function run(seed, days, mode, opts = {}) {
         takenR = est.R;
         if (!seenOffer.has(c.id)) { seenOffer.add(c.id); bs.offered[band]++; }
         take = band >= 3 || (band === 2 && rnd() < 0.34);
-        // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — 세계 1 은 CALAMITY_DARKNESS 9, 세계 2 는 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
-        const doom = s.calamity && G.provincesOf(s.calamity).length >= (G.darknessAt ? G.darknessAt() : ctx.CALAMITY_DARKNESS) - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
+        // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — rules.darkness.at 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
+        const doom = s.calamity && G.provincesOf(s.calamity).length >= G.darknessAt() - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
         // 다시 올라온 특별 의뢰(이야기·대장 이야기·보스·최종)에 진 적이 있으면: 예상이 그때보다 나아졌거나 압도일 때만, 아니면 열흘은 쉰다
         const sk = specialKey(c), lost = sk && lostSpecial[sk];
@@ -390,17 +408,17 @@ function run(seed, days, mode, opts = {}) {
     }
     minGold = Math.min(minGold, s.gold);
     // 세계 2 봉인의 속삭임: 그 세력이 결판 전까지 쥔 영지의 정점 (게임 상태에 적지 않고 봇 기록에만)
-    if (w2top && s.tiebreak && s.tiebreak.f && (!s.tiebreak.end || s.tiebreak.endDay === s.day)) w2top.tbPeak = Math.max(w2top.tbPeak || 0, G.provincesOf(s.tiebreak.f).length);
-    // 세계 2: 가장 큰 세력의 영지 (제패 45곳까지의 거리)
-    // 세계 2 명소 (M7): 주인이 바뀐 횟수, 재앙(큰 재앙·재해·반군)이 쥔 명소 수의 정점 (봇 기록에만)
-    if (w2top && G.lmWorld && G.lmWorld()) {
+    if (s.tiebreak && s.tiebreak.f && (!s.tiebreak.end || s.tiebreak.endDay === s.day)) w2top.tbPeak = Math.max(w2top.tbPeak || 0, G.provincesOf(s.tiebreak.f).length);
+    // 명소 (M7): 주인이 바뀐 횟수, 재앙(큰 재앙·재해·반군)이 쥔 명소 수의 정점 (봇 기록에만)
+    if (G.lmIdx) {   // 명소(M7)가 생기기 전의 체크아웃(SIM_ROOT)에는 없다
       const lm = (w2top.lm = w2top.lm || { moves: 0, calPeak: 0, held: null });
-      const now = G.lmIdx().all.map((l) => G.owner(l.province));
-      if (lm.held) now.forEach((o, i) => { if (o !== lm.held[i]) lm.moves++; });
-      lm.held = now;
-      lm.calPeak = Math.max(lm.calPeak, now.filter((o) => G.isCalamity(o)).length);
+      const lmNow = G.lmIdx().all.map((l) => G.owner(l.province));
+      if (lm.held) lmNow.forEach((o, i) => { if (o !== lm.held[i]) lm.moves++; });
+      lm.held = lmNow;
+      lm.calPeak = Math.max(lm.calPeak, lmNow.filter((o) => G.isCalamity(o)).length);
     }
-    if (w2top && W2_TOP_DAYS.includes(s.day)) {
+    // 가장 큰 세력의 영지 (제패 45곳까지의 거리)
+    if (W2_TOP_DAYS.includes(s.day)) {
       let top = null, n = 0;
       G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (k > n) { n = k; top = f; } });
       w2top[s.day] = [top, n];
@@ -421,7 +439,7 @@ function run(seed, days, mode, opts = {}) {
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
     ...(bs ? { battle: bs } : {}),
-    ...(w2top ? { w2: w2Record(G, s, w2top) } : {}),
+    w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
   };
 }
@@ -624,7 +642,7 @@ if (require.main === module) {
     const seed0 = +process.env.SIM_SEED || 1;
     const done = (res) => {
       if (process.env.SIM_JSON) console.log(JSON.stringify(res, null, 1));
-      else console.log(`root: ${ROOT}${+process.env.SIM_WORLD > 1 ? ` | world: ${+process.env.SIM_WORLD}` : ''}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}${SINKS.length ? ` | sinks ${SINKS.join(',')}` : ''}\n${summarize(res, days)}`);
+      else console.log(`root: ${ROOT}${RESOLVE === 'battle' ? ' | resolve: battle' : ''}${Object.keys(knobs).length ? ` | knobs ${JSON.stringify(knobs)}` : ''}${SINKS.length ? ` | sinks ${SINKS.join(',')}` : ''}\n${summarize(res, days)}`);
     };
     if (jobs <= 1) {
       const res = [];

@@ -30,6 +30,7 @@ const BattleSym = (() => {
     { main: '#ef5b4c', light: '#ffb8ad', shades: ['#d4473a', '#eaa82e', '#8a3422'] },
   ];
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
+  const AIDE_SILVER = '#d4d9e2';   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
@@ -291,11 +292,11 @@ const BattleSym = (() => {
         if (!u.healer && !sk.shot && u.target) fxs.push({ kind: 'strike', a: u, b: u.target, side: u.side, t0: clock, dur: 0.3 });
         return;
       }
-      const major = !!(u.unique || u.boss || u.captain);
+      const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
       const color = skillColor(sk, u.side, SHOT_COLOR);
       fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: major ? 1 : 0.7 });
-      // 이름표는 특기·궁극기를 가진 이름 있는 인물(대장·영웅)과 보스만 (주인 11-30: 일반 유닛 기술은 뻔하다)
-      if (u.unique || u.boss) tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
+      // 이름표는 특기·궁극기를 가진 이름 있는 인물(대장·영웅)과 보스만 (주인 11-30: 일반 유닛 기술은 뻔하다). 정예 부관(부관 키트의 세력 특기)도 — 컷인은 없다 (설계안 §4.3)
+      if (u.unique || u.boss || u.aide === 1) tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -524,7 +525,7 @@ const BattleSym = (() => {
         }
       });
 
-      // 유닛 기호: 모양(사람 ● / 괴물 ◆ / 우두머리 ⬢), 부대 색, 역할 기호, 체력 고리, 대장 별, 상태
+      // 유닛 기호: 모양(사람 ● / 괴물 ◆ / 우두머리 ⬢), 부대 색, 역할 기호, 체력 고리, 대장 별, 부관 은색 이중 테두리, 상태
       live.slice().sort((a, b) => a.y - b.y).forEach((u) => {
         const x = sx(u.x), y = sy(u.y), r = R(u), shape = shapeOf(u), routed = u.g.routed;
         c.globalAlpha = routed ? 0.55 : 1;
@@ -559,6 +560,13 @@ const BattleSym = (() => {
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
         if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);
+        // 부관: 체력 고리 바깥의 은색 이중 테두리 (대리 부관은 점선)
+        if (u.aide) {
+          c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER;
+          if (u.aide === 2) c.setLineDash([2.5, 2.5]);
+          [hr + 3, hr + 5.4].forEach((rr) => { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke(); });
+          c.setLineDash([]);
+        }
         // 상태: 기절(돌아가는 노란 점), 느려짐(점선 고리), 버프(공격 ▲ 빨강, 방어 ▲ 하늘)
         if (u.stunUntil > t) {
           for (let i = 0; i < 3; i++) {
@@ -733,6 +741,9 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', 'melee', SIDE[1].shades[1], 6.5));
     item('우두머리', (c) => body(c, 'hex', 'melee', SIDE[1].shades[0], 8));
     item('대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); });
+    const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
+    item('부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); });
+    item('대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); });
     item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     // 직업 상징물: 어두운 원 + 세력 색 테두리, 아래 금점 = 상급 1개·최종 2개 (그림이 아직 없으면 아래 역할 기호로 그린다)
     item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });

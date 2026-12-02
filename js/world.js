@@ -40,13 +40,12 @@ const FACTIONS = {
     perk: { key: 'exp', desc: '의뢰 경험치 +20%' },
     soldier: { skins: ['#8fae6a', '#6f8e4a', '#c68a5c'], hairs: ['#2b1d14', '#5a3720'], classes: ['warrior', 'warrior', 'rogue', 'archer'] },
   },
-  // ── 재앙 세력: 패권국이 무너지거나 세력이 셋 이상 멸망하면 대두한다 ──
+  // ── 재앙 세력: 봉인을 지키는 세력이 몰리면 깨어난다 (WORLD.seals). 징조 글은 봉인 쪽(seals[].omen)에 있다 ──
   beasts: {
     name: '마물 군단', short: '마물군', color: '#5a1a10', accent: '#f39c12', strength: 170, calamity: true, unitName: '마물 군단',
     leader: '고룡 이그니스', leaderTitle: '용왕', lairs: ['dragon'],
     desc: '왕국과 맺은 고대의 맹약이 깨지자, 천 년을 잠든 고룡 이그니스가 깨어나 마물들을 이끌고 대륙을 집어삼키려 한다.',
     monsters: ['와이번', '오크', '숲 트롤', '하피', '가고일', '서리 트롤'],
-    omen: '용의 등뼈 산맥에서 땅울림이 그치지 않습니다. 맹약의 힘이 약해지고 있습니다.',
     rise: '맹약이 깨졌습니다. 용의 등뼈 산맥이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 대륙의 마물들이 그 포효에 응답합니다.',
   },
   demons: {
@@ -54,7 +53,6 @@ const FACTIONS = {
     leader: '마왕 베르녹스', leaderTitle: '마계의 군주', lairs: ['mist', 'frost'],
     desc: '성광의 봉인이 무너지자 안개 늪 아래 잠들어 있던 마계의 문이 열렸다. 마왕 베르녹스가 악마와 언데드를 이끌고 산 자의 땅을 노린다.',
     monsters: ['마족 전사', '지옥견', '해골 병사', '망령', '데스 나이트', '리치의 망령'],
-    omen: '안개 늪의 밤이 길어지고, 묘지의 망자들이 뒤척입니다. 성광의 봉인이 약해지고 있습니다.',
     rise: '봉인이 무너졌습니다. 안개 늪 한가운데 마계의 문이 열리고, 마왕 베르녹스가 악마와 언데드의 군세를 이끌고 걸어 나왔습니다.',
   },
   locals: {
@@ -71,11 +69,9 @@ function factionSoldierLook(f, i) {
 }
 
 // 아래 세계 식별자(FACTION_KEYS ~ INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W/H)는
-// 세계 정의(js/worlds/v1.js …)에서 installWorld(n) 이 제자리에 채운다 (const 참조가 그대로 살도록 비우고 다시 채움)
+// 대륙 에르덴의 정의(js/worlds/v2.js)에서 installWorld 가 제자리에 채운다 (const 참조가 그대로 살도록 비우고 다시 채움)
 const FACTION_KEYS = [];
 const CALAMITY_KEYS = [];
-const CALAMITY_TRIGGER = 3;        // 이만큼 세력이 멸망하면 재앙이 대두
-const CALAMITY_DARKNESS = 9;       // 재앙이 이만큼 지방을 차지하면 암흑시대 (게임 오버)
 // 세력의 수도: 일상적인 전선 압박으로는 함락되지 않는다 (결전·공성으로만)
 const CAPITALS = {};
 
@@ -100,24 +96,15 @@ const PROVINCES = {};
 const PROVINCE_KEYS = [];
 let MAP_W = 0, MAP_H = 0;
 
-// 지도 좌표 → 지방 (바다면 null). 지도 그리기(js/map.js)가 쓴다. 세계 1 의 ADJACENCY 는 이 규칙에서 얼린 값 (tools/world/check_equal.js)
-// 지방 번호 그림(label raster)을 가진 세계(세계 2, js/worlds/v2_map.js)는 그 그림을 읽는다
-function mapNoise(x, y) {
-  return Math.sin(x * 0.21 + y * 0.07) * 4 + Math.sin(y * 0.18 - x * 0.05) * 4 + Math.sin((x + y) * 0.5) * 1.5;
-}
+// 지도 좌표 → 지방 (바다면 null). 지도 그리기(js/map.js)가 쓴다. 지방 번호 그림(label raster, js/worlds/v2_map.js)을 읽는다
+// (그림을 읽지 않은 곳 — 봇 — 에서는 늘 null)
 function provinceAt(x, y) {
   const lab = worldLabels();
-  if (lab) return x >= 0 && y >= 0 && x < lab.w && y < lab.h ? lab.keys[lab.data[y * lab.w + x] - 1] || null : null;
-  let best = null, bd = 1e9;
-  for (const k of PROVINCE_KEYS) {
-    const [px, py] = PROVINCES[k].pos;
-    const d = Math.hypot((x - px) * 0.85, y - py);
-    if (d < bd) { bd = d; best = k; }
-  }
-  return bd < 34 + mapNoise(x, y) ? best : null;
+  if (!lab) return null;
+  return x >= 0 && y >= 0 && x < lab.w && y < lab.h ? lab.keys[lab.data[y * lab.w + x] - 1] || null : null;
 }
 
-// 인접 지방 (육지로 맞닿은 지방). 세계 정의에 얼려 둔 값 (세계 1 은 위 provinceAt 래스터가 계산하던 그대로)
+// 인접 지방 (육지로 맞닿은 지방). 세계 정의에 얼려 둔 값 (tools/world/export_v2.py)
 const ADJACENCY = {};
 
 // ───────── 용병단 ─────────
@@ -229,7 +216,7 @@ const DOCTRINES = {
 const PROV_DIST = {};
 // 길드 본부에서 지방까지 거리 (인접 단계, js/contract.js travelDays)
 const HOPS = {};
-// 길드 본거지: 세계 정의의 home. 세계 2 의 「망명」(전면전, js/faction.js startTotalWar)이 s.home 으로 옮기면 setHome 이 거리(HOPS)를 다시 센다
+// 길드 본거지: 세계 정의의 home. 전면전의 「망명」(js/faction.js startTotalWar)이 s.home 으로 옮기면 setHome 이 거리(HOPS)를 다시 센다
 let HOME_PROVINCE = null;
 function homeProvince() { return HOME_PROVINCE; }
 function setHome(p) {
@@ -238,11 +225,9 @@ function setHome(p) {
 }
 
 // ───────── 세계 설치 ─────────
-// WORLD: 지금 설치된 세계 정의 (id, map {w, h}, home, tuning …). 새 게임은 s.world, 불러오기는 s.world || 1 로 installWorld 를 부른다
-// 세계 2 (js/worlds/v2.js, tools/world/export_v2.py 생성물)는 그 파일을 읽은 곳(게임·봇)에서만 있다
-const WORLDS = { 1: WORLD_V1 };
-if (typeof WORLD_V2 !== 'undefined') WORLDS[2] = WORLD_V2;
-let WORLD = null;
+// WORLD: 대륙 에르덴의 정의 (js/worlds/v2.js, tools/world/export_v2.py 생성물: id 2, map {w, h}, home, tuning, rules …).
+// 옛 대륙(세계 1, 13 지방)은 2026-12-02 에 없앴다 (주인: 「그냥 없애고 하는게 빠르지 않아?」). 옛 대륙의 저장은 Game.load 가 거절한다
+const WORLD = WORLD_V2;
 function bfsFrom(start, adj) {
   const d = { [start]: 0 };
   const q = [start];
@@ -254,22 +239,22 @@ function bfsFrom(start, adj) {
 }
 function replaceObject(o, src) { Object.keys(o).forEach((k) => { delete o[k]; }); Object.assign(o, src); }
 function replaceArray(a, src) { a.length = 0; a.push(...src); }
-// 지방 번호 그림: 세계 정의의 줄 RLE(WORLD_V2_MAP)를 처음 쓸 때 한 번 푼다. 그림이 없는 세계(세계 1)는 null
-const worldLabelCache = {};
+// 지방 번호 그림: 세계 정의의 줄 RLE(WORLD_V2_MAP)를 처음 쓸 때 한 번 푼다. 그림을 읽지 않은 곳(봇은 v2_map.js 를 읽지 않는다)은 null
+let worldLabelCache;
 function worldLabels() {
-  if (!WORLD || WORLD.id === 1) return null;
-  if (worldLabelCache[WORLD.id] !== undefined) return worldLabelCache[WORLD.id];
-  const M = WORLD.id === 2 && typeof WORLD_V2_MAP !== 'undefined' ? WORLD_V2_MAP : null;
+  if (worldLabelCache !== undefined) return worldLabelCache;
+  const M = typeof WORLD_V2_MAP !== 'undefined' ? WORLD_V2_MAP : null;
   let lab = null;
   if (M) {
     const data = new Uint8Array(M.w * M.h);
     M.rows.forEach((r, y) => { let x = y * M.w; for (let i = 0; i < r.length; i += 2) { data.fill(r[i], x, x + r[i + 1]); x += r[i + 1]; } });
     lab = { w: M.w, h: M.h, keys: M.keys, data };
   }
-  worldLabelCache[WORLD.id] = lab;
+  worldLabelCache = lab;
   return lab;
 }
-// 세계가 세력 표(FACTIONS·DOCTRINES·FACTION_LOANS·FACTION_TRAITS)에 더하거나 바꾼 것. 다른 세계를 설치하면 먼저 되돌린다 (세계 1 의 표는 오늘 그대로)
+// 세계가 세력 표(FACTIONS·DOCTRINES·FACTION_LOANS·FACTION_TRAITS·ENEMIES)에 더하거나 바꾼 것. 다시 설치할 때 먼저 되돌린다
+// (위의 기본 표 + 세계 정의의 patch/add 가 에르덴의 표다. 파일을 읽을 때 한 번, 적 정의(js/content.js)가 생긴 뒤 새 게임·불러오기에서 다시 설치한다)
 const worldUndo = [];
 function undoWorldTables() {
   while (worldUndo.length) {
@@ -290,20 +275,23 @@ function worldMonsters(W, def) {
   TERRAIN[(W.provinces[def.lairs[0]] || {}).terrain || 'plains'].enemies.forEach((n) => { if (m.length < 3 && ok(n) && !m.includes(n)) m.push(n); });
   return m;
 }
+// 적 정의(js/content.js ENEMIES)가 이미 있는가. 파일을 읽을 때의 설치는 content.js 앞이라 없다
+// (게임 파일을 한 덩어리로 읽는 봇·검사에서는 아직 초기화 전인 const 라 typeof 도 던진다)
+function enemiesReady() { try { return typeof ENEMIES !== 'undefined'; } catch (e) { return false; } }
 function installWorldTables(W) {
   // 세계의 적 자리 채움 (재앙·재해 우두머리 등, 기존 틀을 색만 바꿔 그린다). 괴물 목록을 거르기 전에 넣는다
-  // (세계 1 은 addEnemies 가 없어 ENEMIES 를 건드리지 않는다 — 세계 1 은 js/content.js 를 읽기 전에 설치된다)
-  if (W.addEnemies && typeof ENEMIES !== 'undefined') Object.entries(W.addEnemies).forEach(([n, d]) => setWorldEntry(ENEMIES, n, d));
+  const enemies = enemiesReady();
+  if (W.addEnemies && enemies) Object.entries(W.addEnemies).forEach(([n, d]) => setWorldEntry(ENEMIES, n, d));
   Object.entries(W.patchFactions || {}).forEach(([f, patch]) => {
     const F = { ...FACTIONS[f], ...patch };
-    if (patch.monsters && typeof ENEMIES !== 'undefined') F.monsters = worldMonsters(W, F);
+    if (patch.monsters && enemies) F.monsters = worldMonsters(W, F);
     setWorldEntry(FACTIONS, f, F);
   });
   Object.entries(W.addFactions || {}).forEach(([f, def]) => {
     const F = { ...def };
     // 작은 세력·반군 병사: 기존 세력의 병사 정의를 그대로 쓴다 (색은 factionSoldierLook 이 자기 세력 색으로 칠한다)
     if (def.soldierFrom) F.soldier = FACTIONS[def.soldierFrom].soldier;
-    if (def.monsters && typeof ENEMIES !== 'undefined') F.monsters = worldMonsters(W, def);
+    if (def.monsters && enemies) F.monsters = worldMonsters(W, def);
     setWorldEntry(FACTIONS, f, F);
   });
   Object.entries(W.addDoctrines || {}).forEach(([f, d]) => setWorldEntry(DOCTRINES, f, d));
@@ -312,11 +300,10 @@ function installWorldTables(W) {
   Object.entries(W.addLoans || {}).forEach(([f, loans]) => setWorldEntry(FACTION_LOANS, f, loans));
   Object.entries(W.traitsFrom || {}).forEach(([f, src]) => setWorldEntry(FACTION_TRAITS, f, FACTION_TRAITS[src]));
 }
-function installWorld(n) {
-  const W = WORLDS[n];
-  if (!W) throw new Error(`unknown world ${n}`);
+// 에르덴을 설치한다 (새 게임·불러오기마다. 몇 번을 불러도 같은 표가 된다)
+function installWorld() {
+  const W = WORLD;
   undoWorldTables();
-  WORLD = W;
   MAP_W = W.map.w; MAP_H = W.map.h;
   installWorldTables(W);
   replaceArray(FACTION_KEYS, W.factionKeys);
@@ -331,6 +318,6 @@ function installWorld(n) {
   PROVINCE_KEYS.forEach((a) => { dist[a] = bfsFrom(a, ADJACENCY); });
   replaceObject(PROV_DIST, dist);
   setHome(W.home);
-  if (typeof WorldMap !== 'undefined' && WorldMap.warm) WorldMap.warm(); // 세계 2 지도 코드 바탕을 미리 센다 (Worker, 안 되면 쉬는 틈에. 시뮬레이터에는 지도가 없다)
+  if (typeof WorldMap !== 'undefined' && WorldMap.warm) WorldMap.warm(); // 지도 코드 바탕을 미리 센다 (Worker, 안 되면 쉬는 틈에. 시뮬레이터에는 지도가 없다)
 }
-installWorld(1);
+installWorld();

@@ -13,7 +13,9 @@ Talk to the owner in Korean, short and plain. Every time you are told "계속" /
    no rebase, no force push).
 4. Do exactly what the row's task file (docs/agents/tasks/<id>.md) says. You test and report; you do not change game code (EXCEPT a row the lead moved to you whose id starts with `C` - then you
    fix code for that task exactly like Codex would, with the same test rules: node --check, node tools/sim/battle.js 100 miss=0,
-   bot md5 as the task says; owner decision 2026-11-27) and
+   bot md5 as the task says - the current baseline is in docs/agents/README.md: since 2026-12-02 Erden is the only world, so
+   `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` needs no SIM_WORLD and the old world-1 md5s (6fa26900... of 11-30, 43c3781b... after the 12-02 leveling change) are retired;
+   owner decision 2026-11-27) and
    you do not draw. Reproduce in the real UI where possible; give seeds / steps so the lead can repeat it.
 5. Write the report section in docs/agents/reports/gpt-qa.md (screenshots under docs/agents/reports/shots/<id>/, each < 500 KB),
    set the row to REVIEW in your branch's queue.md, commit with a message starting with the task id, push origin agent/gpt-qa.

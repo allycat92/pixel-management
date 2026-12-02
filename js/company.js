@@ -1,10 +1,12 @@
 // 용병단: 길드 직속 용병단과 외부 계약 용병단
 'use strict';
 
-// 용병단은 소수 정예다: 용병대장 1 + 대원 2~3명 (3~4명)
-const SQUAD_MAX = 4;          // 한 용병단(전투 부대)의 최대 인원
+// 용병단은 소수 정예다: 용병대장 1 + 부관 1 + 대원 3명 = 5명 (주인 2026-12-02 「추천대로」, docs/plans/2026-12-02_company5_captain_lieutenant.md §1)
+// 병영 단계와 상관없이 처음부터 다섯 자리가 열린다 (병영은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
+const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
-const EXT_SIZE = [3, 4];      // 외부 용병단 인원 범위
+const EXT_SIZE = [4, 5];      // 외부 용병단 인원 범위 (5인 용병대 전에는 3~4)
+const AIDE_ROLL_MUL = 1.25;   // 굴림 판정: 부관 키트(특별 용병·정예가 부관 칸)의 전투력 배율 (설계안 §6. 대리 부관은 1)
 // 머릿수가 줄어든 만큼 한 사람의 몫이 크다 (용병단이 4~9명이던 시절과 전력·보수를 맞춘다)
 const SQUAD_POWER = 1.3;      // 직속 용병단 전투력 배율
 const EXT_MEMBER_MUL = 1.4;   // 외부 용병단 단원 한 명의 전투력·몸값 배율
@@ -18,18 +20,41 @@ Object.assign(Game, {
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
   maxCompanies() { return 1 + this.state.facilities.barracks; },
-  // 용병단 = 용병대장 1 + 대원 2명, 병영 1단계부터 대원 3명 (3~4명)
-  unitSlots() { return this.state.facilities.barracks >= 1 ? 3 : 2; },
-  companySize() { return 1 + this.unitSlots(); },
+  // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (병영 단계와 상관없다, Q1)
+  unitSlots() { return 3; },
+  companySize() { return 1 + 1 + this.unitSlots(); },
   captainOf(c) { return this.members(c).find((m) => this.isCaptain(m)) || null; },
-  unitsOf(c) { return this.members(c).filter((m) => !this.isCaptain(m)); },
-  // 이 단원이 이 용병단에 들어갈 자리가 있는가 (없으면 이유)
-  slotProblem(m, c) {
+  // 부관: 회사가 안다 (c.aideId). 남는 대장은 부관이 될 수 없다 (Q4)
+  aideOf(c) {
+    if (!c || c.aideId == null) return null;
+    const m = this.state.mercs.find((x) => x.id === c.aideId);
+    return m && m.companyId === c.id && !this.isCaptain(m) ? m : null;
+  },
+  isAide(m, c) { c = c || (m && m.companyId != null ? this.company(m.companyId) : null); return !!(c && m && this.aideOf(c) === m); },
+  canAide(m) { return !!m && !this.isCaptain(m); },               // 누구나 부관 칸에 설 수 있다 (일반 대원은 대리 부관, Q2)
+  hasAideKit(m) { return !!m && !this.isCaptain(m) && (!!m.hcls || !!(m.elite && ELITE_AIDE[m.elite])); },   // 부관 키트는 특별 용병·정예만
+  // 대원 칸 (대장·부관 제외)
+  unitsOf(c) { const a = this.aideOf(c); return this.members(c).filter((m) => !this.isCaptain(m) && m !== a); },
+  // 이 단원이 이 용병단에 들어갈 자리 (slot: 'aide' | 'member', 없으면 빈 자리 아무 데나). 들어갈 수 없으면 이유, 있으면 null
+  slotProblem(m, c, slot) {
     if (this.isCaptain(m)) {
+      if (slot === 'aide') return '용병대장은 부관 자리에 설 수 없습니다.';
       const cap = this.captainOf(c);
       return cap && cap.id !== m.id ? `이미 용병대장 ${cap.name}${josa(cap.name, '이', '가')} 이끌고 있습니다.` : null;
     }
-    return this.unitsOf(c).filter((x) => x.id !== m.id).length >= this.unitSlots() ? `대원 정원이 가득 찼습니다. (최대 ${this.unitSlots()}명)` : null;
+    const aide = this.aideOf(c);
+    const aideFull = aide && aide.id !== m.id;
+    const unitsFull = this.unitsOf(c).filter((x) => x.id !== m.id).length >= this.unitSlots();
+    if (slot === 'aide') return aideFull ? `부관 자리에 이미 ${aide.name}${josa(aide.name, '이', '가')} 있습니다.` : null;
+    if (slot === 'member') return unitsFull ? `대원 정원이 가득 찼습니다. (최대 ${this.unitSlots()}명)` : null;
+    return unitsFull && aideFull ? `정원이 가득 찼습니다. (부관 1 + 대원 ${this.unitSlots()}명)` : null;
+  },
+  // 자리를 정하지 않고 배속할 때의 자리: 특별 용병·정예는 빈 부관 칸 먼저, 그 밖에는 대원 칸 먼저 (차면 빈 부관 칸 — 대리 부관)
+  autoSlot(m, c) {
+    if (this.isCaptain(m)) return 'captain';
+    const aideFree = !this.slotProblem(m, c, 'aide'), memberFree = !this.slotProblem(m, c, 'member');
+    if (this.hasAideKit(m) && aideFree) return 'aide';
+    return memberFree ? 'member' : aideFree ? 'aide' : null;
   },
   companyCost() { return 80 + this.ownCompanies().length * 120; },
 
@@ -51,7 +76,7 @@ Object.assign(Game, {
     }
     const used = new Set(s.companies.map((c) => c.color));
     const color = COMPANY_COLORS.find((c) => !used.has(c)) || pick(COMPANY_COLORS);
-    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, cohesion: 20, wins: 0, losses: 0, missionId: null };
+    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: 20, wins: 0, losses: 0, missionId: null };
     s.companies.push(co);
     if (!free) { this.log(`길드 직속 「${co.name}」${josa(co.name, '을', '를')} 창설했습니다.`, 'good'); this.saveManagement(); }
     return co;
@@ -71,15 +96,18 @@ Object.assign(Game, {
     if (c && name) { c.name = name; this.saveManagement(); }
   },
 
-  // 단원을 용병단에 배속 (companyId null 이면 예비 인원으로)
-  assign(mercId, companyId) {
+  // 단원을 용병단에 배속 (companyId null 이면 예비 인원으로). slot: 'aide' | 'member' (없으면 autoSlot)
+  // 같은 용병단 안에서 자리만 바꿀 때는 setAide (결속도가 떨어지지 않는다)
+  assign(mercId, companyId, slot) {
     const m = this.state.mercs.find((x) => x.id === mercId);
     if (!m || m.status === 'quest') return;
     if (companyId != null) {
       const c = this.company(companyId);
       if (!c || !c.own || c.missionId) return;
-      const why = this.slotProblem(m, c);
+      if (m.companyId === companyId && slot) return this.setAide(companyId, slot === 'aide' ? m.id : null, m.id);
+      const why = this.slotProblem(m, c, slot);
       if (why) return this.toast(why);
+      slot = slot || this.autoSlot(m, c);
     }
     this.leaveCompany(m, 8);
     m.companyId = companyId;
@@ -87,17 +115,37 @@ Object.assign(Game, {
       const c = this.company(companyId);
       if (c.wins + c.losses > 0) c.cohesion = Math.max(0, c.cohesion - 6); // 손발을 맞춰 온 용병단에 새 얼굴이 들어오면 흔들린다
       if (this.isCaptain(m)) c.leaderId = m.id; // 용병대장이 단장을 맡는다
+      else if (slot === 'aide') c.aideId = m.id;
+    }
+    this.saveManagement();
+  },
+  // 같은 용병단 안에서 부관을 정한다: mercId 를 부관으로 (지금 부관은 대원 칸으로 — 자리를 맞바꾼다). mercId null 이면 부관 who(없으면 지금 부관)를 대원 칸으로
+  setAide(companyId, mercId, who) {
+    const c = this.company(companyId);
+    if (!c || !c.own || c.missionId) return;
+    const cur = this.aideOf(c);
+    if (mercId == null) {
+      if (!cur || (who != null && cur.id !== who)) return;
+      if (this.unitsOf(c).length >= this.unitSlots()) return this.toast(`대원 정원이 가득 찼습니다. (최대 ${this.unitSlots()}명)`);
+      c.aideId = null;
+    } else {
+      const m = this.members(c).find((x) => x.id === mercId);
+      if (!m) return;   // 이 용병단 단원이 아니다 (다른 용병단에서 데려오려면 assign)
+      if (!this.canAide(m)) return this.toast('용병대장은 부관 자리에 설 수 없습니다.');
+      if (m.status === 'quest') return;
+      c.aideId = m.id;   // 지금 부관은 m 이 비운 대원 칸으로 간다 (인원은 그대로)
     }
     this.saveManagement();
   },
 
-  // 용병단에서 빠질 때: 결속도 하락, 단장 교체
+  // 용병단에서 빠질 때: 결속도 하락, 단장 교체, 부관 자리 비움
   leaveCompany(m, cohesionLoss) {
     const c = m.companyId != null && this.company(m.companyId);
     if (!c) return;
     c.cohesion = Math.max(0, c.cohesion - cohesionLoss);
     m.companyId = null;
     if (c.leaderId === m.id) c.leaderId = null; // 대원은 단장을 대신할 수 없다
+    if (c.aideId === m.id) c.aideId = null;
   },
 
   leader(c) { return this.state.mercs.find((m) => m.id === c.leaderId && m.companyId === c.id) || null; },
@@ -121,8 +169,8 @@ Object.assign(Game, {
   // 파견 가능한 단원(부상자 제외)
   availableMembers(c) { return this.members(c).filter((m) => m.status === 'idle'); },
 
-  // 정원을 넘는 대원을 예비 인원으로 돌린다 (옛 저장의 큰 용병단, 병영 축소 등)
-  // 대장은 빼지 않고, 특별 용병은 마지막까지 남기며, 레벨이 낮은 대원부터 뺀다. 출격 중인 단원은 귀환 후에 정리한다.
+  // 정원을 넘는 대원을 예비 인원으로 돌린다 (옛 저장의 큰 용병단 등). 대원 칸(부관 제외)만 센다 — 부관은 따로 한 자리.
+  // 대장·부관은 빼지 않고, 특별 용병은 마지막까지 남기며, 레벨이 낮은 대원부터 뺀다. 출격 중인 단원은 귀환 후에 정리한다.
   trimCompany(c) {
     const over = this.unitsOf(c).length - this.unitSlots();
     if (over <= 0) return [];
@@ -132,30 +180,82 @@ Object.assign(Game, {
     out.forEach((m) => { m.companyId = null; });
     return out;
   },
-  // 저장을 불러올 때: 용병단 크기 규칙(대장 1 + 대원 2~3, 외부 3~4명)에 맞춘다. 몇 번을 돌려도 결과가 같다.
+  // 5인 용병대로 옮긴 옛 저장의 부관 고르기 (한 번): 대원 칸의 특별 용병(레벨 높은 순) → 없으면 부관 키트가 있는 정예 → 없으면 빈 칸. 고른 단원 (없으면 null)
+  pickAide(c) {
+    delete c.aidePick;
+    if (this.aideOf(c)) return null;
+    const cand = this.unitsOf(c);
+    const best = (list) => list.sort((a, b) => b.level - a.level || a.id - b.id)[0];
+    const m = best(cand.filter((x) => x.hcls)) || best(cand.filter((x) => this.hasAideKit(x)));
+    c.aideId = m ? m.id : null;
+    return m || null;
+  },
+  // 저장을 불러올 때: 용병단 크기 규칙(대장 1 + 부관 1 + 대원 3, 외부 4~5명)에 맞춘다. 몇 번을 돌려도 결과가 같다.
+  //  매번: 부관(c.aideId)이 그 용병단의 대장 아닌 단원을 가리키는지(아니면 비움), 대원 칸 ≤ 3 (넘치면 trimCompany)
+  //  한 번(s.company5): 5인 용병대로 옮길 때 — 용병단마다 대원 가운데 특별 용병(레벨 높은 순) → 없으면 정예 → 없으면 빈 칸을 부관으로 (pickAide).
+  //  누구도 예비 인원으로 옮기지 않는다 (Q3). 출격 중인 용병단은 그대로 두고 c.aidePick 을 달아 귀환하는 날 고른다 (contract.js).
+  //  외부 용병단은 정원 +1 과 그만큼의 계약금·유지비 (공짜로 1명 늘지 않게), 게시판에 걸린 의뢰의 권장 인원은 새 의뢰처럼 +1 (구호 의뢰 제외)
   normalizeCompanies() {
     const s = this.state;
     const moved = [];
+    this.ownCompanies().forEach((c) => {
+      if (c.aideId != null && !this.aideOf(c)) c.aideId = null;
+    });
+    const home = (c) => !c.missionId && !this.members(c).some((m) => m.status === 'quest');
+    if (!s.company5) {
+      const picked = [], later = [];
+      this.ownCompanies().forEach((c) => {
+        if (this.aideOf(c)) return;
+        if (!home(c)) { c.aidePick = 1; later.push(c); return; }
+        const m = this.pickAide(c);
+        if (m) picked.push(`${m.name}(「${c.name}」)`);
+      });
+      // 게시판의 의뢰: 새로 올라오는 의뢰와 권장 인원을 맞춘다 (아래 상한 맞춤이 결전·최종 결전을 새 크기로 자른다)
+      const grow = this.contractSizeGrow();
+      (s.contracts || []).forEach((q) => {
+        if (q.relief) return;
+        q.size = q.final ? FINAL_SIZE : q.campaign ? this.campaignSize(q.campaign.slots) : Math.min(SQUAD_MAX, (q.size || 0) + grow);
+      });
+      if (this.ownCompanies().length) {
+        this.log(`용병단 편제 개편: 용병단은 이제 대장 1명 · 부관 1명 · 대원 ${this.unitSlots()}명 (최대 ${this.companySize()}명)입니다.`
+          + (picked.length ? ` 부관: ${picked.join(', ')}.` : '')
+          + (later.length ? ` 출격 중인 ${later.map((c) => `「${c.name}」`).join(', ')}${josa(later[later.length - 1].name, '은', '는')} 귀환하면 부관을 정합니다.` : '')
+          + ' 빈 부관 칸에는 특별 용병·세력 정예(부관 키트)나 일반 대원(대리 부관)을 세울 수 있습니다.', 'event');
+      }
+    }
+    // 옮길 때 출격 중이던 용병단: 돌아와 있으면 지금 고른다 (귀환하는 날 contract.js 가 먼저 고른다)
+    this.ownCompanies().forEach((c) => { if (c.aidePick && home(c)) this.pickAide(c); });
     this.ownCompanies().forEach((c) => moved.push(...this.trimCompany(c)));
     if (moved.length) {
-      this.log(`용병단 편제 개편: 용병단은 대장 1명과 대원 ${this.unitSlots()}명까지입니다. ${moved.map((m) => m.name).join(', ')}${josa(moved.map((m) => m.name).join(', '), '이', '가')} 예비 인원으로 옮겨졌습니다.`, 'event');
+      this.log(`용병단 편제 개편: 용병단은 대장 1명, 부관 1명과 대원 ${this.unitSlots()}명까지입니다. ${moved.map((m) => m.name).join(', ')}${josa(moved.map((m) => m.name).join(', '), '이', '가')} 예비 인원으로 옮겨졌습니다.`, 'event');
     }
     const away = this.ownCompanies().filter((c) => c.missionId && this.unitsOf(c).length > this.unitSlots());
     if (away.length) {
       this.log(`용병단 편제 개편: 출격 중인 ${away.map((c) => `「${c.name}」`).join(', ')}${josa(away[away.length - 1].name, '은', '는')} 귀환하면 정원을 넘는 대원을 예비 인원으로 옮깁니다.`, 'event');
     }
     // 외부 용병단(계약 중·시장): 4명까지 줄이고 계약금·유지비를 한 번만 다시 매긴다.
-    // 단원 한 명의 몫이 EXT_MEMBER_MUL 배가 되었으니, 값도 (새 인원 × 배율 / 옛 인원) 비율로 고친다.
+    // 단원 한 명의 몫이 EXT_MEMBER_MUL 배가 되었으니, 값도 (새 인원 × 배율 / 옛 인원) 비율로 고친다. (4 = 그때의 외부 용병단 최대 인원)
     if (!s.squadRule) {
       [...this.extCompanies(), ...(s.market || [])].forEach((c) => {
         const oldMax = Math.max(1, c.maxSize || c.size || 1);
-        c.maxSize = Math.min(oldMax, EXT_SIZE[1]);
+        c.maxSize = Math.min(oldMax, 4);
         c.size = Math.min(c.size, c.maxSize);
         const k = (c.maxSize * EXT_MEMBER_MUL) / oldMax;
         c.signFee = Math.round(c.signFee * k);
         c.upkeep = Math.round(c.upkeep * k);
       });
       s.squadRule = 1;
+    }
+    // 5인 용병대 (한 번): 외부 용병단 정원 +1 (EXT_SIZE 3~4 → 4~5). 지금 인원은 그대로 — 주마다 한 명씩 채운다 (weeklyCompanies).
+    // 계약금·유지비는 (새 정원 / 옛 정원) 비율로 한 번 다시 매긴다
+    if (!s.company5) {
+      [...this.extCompanies(), ...(s.market || [])].forEach((c) => {
+        const oldMax = Math.max(1, c.maxSize || c.size || 1), newMax = Math.min(EXT_SIZE[1], oldMax + 1);
+        c.maxSize = newMax;
+        c.signFee = Math.round(c.signFee * newMax / oldMax);
+        c.upkeep = Math.round(c.upkeep * newMax / oldMax);
+      });
+      s.company5 = 1;
     }
     // 이미 게시된 의뢰의 권장 인원도 새 규칙에 맞춘다
     [...(s.contracts || []), ...(s.missions || []).map((mi) => mi.contract)].forEach((q) => {

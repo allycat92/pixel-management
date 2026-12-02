@@ -15,7 +15,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `D1-leveling-catchup-data` | REVIEW | 레벨업 속도 조정(`74dbbcb`) 뒤 에르덴 데이터: 전직 시점·등급, 판 흐름·경제, ★별 승률, 옛 값 대비. (`tasks/D1-leveling-catchup-data.md`) |
+| GPT | `D2-company5-p1-data` | REVIEW | 5인 용병대 1차(`1873cf8`) 측정: B0 대 P1 표, 예상 재보정 값, kit_sweep 띠 밖 목록, 굴림 배율, 경제·보스·초반 게시판·결정성. (`tasks/D2-company5-p1-data.md`) |
+| GPT | `D1-leveling-catchup-data` | **DONE** (12-02, `df4dd1f` 보고, 384판): 첫 전직 굴림 118→61일·전투 150→80일(등급 S→B, A 진입 전 92/96·86/96), L20 은 후반(200일대), 전투 승률 92.0→92.1%, 구원 판 88→96·암흑 7→0, 급료 부담 굴림 18→22%·전투 43→33%. 조정값 유지 권고 → 유지 |
 | GPT | `Q56-erden-b3-map-and-handoffs` | **DONE** (12-02, `051f051` 보고): B3 지도·그림 제자리, 89곳 풍선 178/178, 확대 이름 2,352개 겹침 0, 호수·석호 클릭, 첫 열기 213~360ms. 옛 속삭임 저장 4경우 한 번만 예약·발동, 봉인 강화 의뢰 거절 안내·게시판 내림·귀환 설명·정상 깃털 1 — 통과, 콘솔 오류 0 |
 | GPT | `G60-map-v2-b3-redraw` | **DONE — 주인 승인** (12-02 「저 그림으로 바꾸자.」, art-inbox `569c4c2`): `map/erden` 교체, manifest `coast: B3` — 게임 지도 바탕으로 씀 |
 | GPT | `Q55-erden-trigger-landmark-nearboard` | **DONE** (12-02, `b18fb0f` 보고): 넓힌 발동(작은 세력 몰림·작은 재해 뒤 116일 발동, 큰 재앙 뒤 건너뜀·취소), 잿불 요람 「산의 문」(왕국이 쥐어도), 1일 본거지 방문, 원군 표기와 실제 인원 일치, 가까운 의뢰(45일 한 장 교체·46일 없음·보수 같음) — 통과, 콘솔 오류 0. 옛 저장 skip/cancelled 그대로는 `M6-whisper-trigger-save-transition`(진행 중) 몫 |

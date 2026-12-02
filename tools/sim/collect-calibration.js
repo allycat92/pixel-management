@@ -114,11 +114,19 @@ function runHuman(seed, days, collector) {
       for (const member of Game.reserve()) {
         if (member.status === 'idle' && !Game.slotProblem(member, co)) Game.assign(member.id, co.id);
       }
-      while (Game.unitsOf(co).length < Game.unitSlots()) {
-        const cls = ['warrior', 'cleric', 'archer'][Game.unitsOf(co).length];
+      // 5인 용병대: 대원 칸 3 + 부관 칸 1 (부관 칸에는 가장 레벨 높은 대원이 대리 부관으로 선다 — 특별 용병·정예가 오면 그쪽)
+      const crew = () => Game.members(co).filter((m) => !Game.isCaptain(m)).length;
+      const crewSlots = Game.aideOf ? Game.companySize() - 1 : Game.unitSlots();
+      while (crew() < crewSlots) {
+        const cls = ['warrior', 'cleric', 'archer', 'mage'][crew() % 4];
         const vet = s.gold >= Game.unitHireCost(cls, true) + pay() * 2 + 300;
         if (s.gold < Game.unitHireCost(cls, vet) + pay() + 100 || !Game.hireUnit(cls, vet)) break;
         Game.assign(s.mercs.at(-1).id, co.id);
+      }
+      if (Game.aideOf && !Game.aideOf(co)) {
+        const best = Game.members(co).filter((m) => !Game.isCaptain(m) && m.status !== 'quest')
+          .sort((a, b) => (Game.hasAideKit(b) ? 1 : 0) - (Game.hasAideKit(a) ? 1 : 0) || b.level - a.level)[0];
+        if (best) Game.setAide(co.id, best.id);
       }
       for (const member of Game.members(co)) {
         if (Game.canPromote(member) && s.gold > PROMOTE_COST + pay() + 100) Game.promote(member.id, PROMOTIONS[member.cls][0].key);
