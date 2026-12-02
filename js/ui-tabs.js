@@ -205,8 +205,11 @@
     const attack = c.campaign.side === 'attack';
     const [verb, fall] = attack ? ['승리 시', '점령'] : ['패배 시', '함락'];
     const gainer = attack ? c.issuer : c.target;
-    // 세계 2: 영지 상한에 닿은 재해는 이겨도 넘겨받지 못하고 장악도만 깎는다 (scourgeHeld, Q47)
-    if (Game.scourgeFull && Game.scourgeFull(gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 영지 유지 (재해는 ${WORLD.rules.scourge.max}곳까지)`;
+    // 세계 2: 영지 상한에 닿은 재해는 이겨도 넘겨받지 못하고 장악도만 깎는다 (scourgeHeld, Q47 — 최대 40, 최소 1 로 버틴다: 지금 값으로 적는다, Q49)
+    if (Game.scourgeFull && Game.scourgeFull(gainer)) {
+      const cur = Game.state.provinces[c.province].control, after = Math.max(1, cur - CAPITAL_FALL_AT);
+      return `${verb} ${name} 유지 · 장악도 ${cur === after ? '변화 없음' : `${cur} → ${after}`} (재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지)`;
+    }
     if (Game.capitalHolds(c.province, gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${Game.capitalFallAt(c.province)} 이하에서 ${fall})`;   // 세계 2 명소: 맹약의 불을 쥔 왕도는 30
     return `${verb} ${name} ${fall}`;
   }
@@ -216,7 +219,8 @@
     const parts = [];
     if (eff.issuer && !FACTIONS[c.issuer].neutral) parts.push(el('span', { class: 'chip good' }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} ${signed(eff.issuer)}`));
     if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} ${signed(eff.target)}`));
-    if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌 — 재앙 종식` }));
+    // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49). 세계 1 은 예전 문구 그대로
+    if (c.final) parts.push(el('span', { class: 'chip warn', text: WORLD.id !== 1 ? `승리 시 ${FACTIONS[c.target].leader} 토벌` : `승리 시 ${FACTIONS[c.target].leader} 토벌 — 재앙 종식` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
     else if (eff.control) parts.push(el('span', { class: 'chip', text: `장악도 ${signed(c.sponsored ? Math.round(eff.control * Game.doctrine(c.target).defense) : eff.control)}` }));
     if (c.sponsored && Game.isCalamity(c.target)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
@@ -232,6 +236,7 @@
   }
 
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
+  const HARD_BOARD_HINT = '지금 보낼 수 있는 의뢰는 모두 「열세」나 「무모」입니다. 무리하지 말고 부대를 정비하세요 — 부상 회복·장비·훈련·대원 보충 뒤 다시 보거나, 다음 날 새로 올라오는 의뢰를 기다려도 됩니다.';
   const defaultDispatchMembers = (c, avail) => avail.filter((m) => m.fatigue < 80
     || Game.battleMode() && m.hero && m.hero === c.story?.hero);
 
@@ -262,7 +267,7 @@
           el('div', { class: 'small muted' }, `${PROVINCES[c.province].name}`))),
       el('div', { class: 'parties' },
         el('span', { class: 'small muted', text: '의뢰주' }), factionTag(c.issuer),
-        c.target ? el('span', { class: 'small muted', text: 'vs' }) : null, c.target ? factionTag(c.target) : null,
+        c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null,
         c.enemy ? el('span', { class: 'small muted', text: `· ${c.enemy}` }) : null),
       el('div', { class: 'quest-info' },
         c.sponsored ? el('div', { class: 'muted' }, icon('coin'), ' 후원 · 보상 없음')
@@ -274,10 +279,24 @@
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
       effectPreview(c),
       deathWarning(c),
+      tiebreakNote(c),
       landmarkNote(c),
       el('div', { class: 'card-foot' },
         el('span', { class: 'muted small', text: story ? `${story.name} 필수` : weightHint(c.type) }),
         el('button', { class: 'btn', text: '파견', 'data-fkey': `dispatch-${c.id}`, disabled: free.length ? null : 'disabled', onclick: () => openDispatch(c) })));
+  }
+
+  // 세계 2 봉인의 속삭임 (M6, 주인 결정 2026-12-02 6): 영웅은 강화된 세력 소속. 그 세력을 상대로 한 의뢰면 영웅이 적을 이끌고 (적대 —
+  // 이기면 배신자 길드), 그 세력이 낸 의뢰면 영웅이 아군 지원 부대를 이끈다 (편승 — 토벌 보상·배신자 낙인 없음). 세계 1 은 아무것도 없다
+  function tiebreakNote(c) {
+    const tb = Game.state.tiebreak;
+    if (!tb || !tb.f || !Game.tbHeroOf) return null;
+    const F = FACTIONS[tb.f], foe = Game.tbHeroOf(c), ally = Game.tbAllyOf(c);
+    if (foe) return el('div', { class: 'small warn tb-note' }, factionFlag(tb.f, 1),
+      ` ${F.name}의 영웅 ${foe.name}${josa(foe.name, '이', '가')} 상대편에 섭니다. 이기면 ${F.short}${josa(F.short, '은', '는')} 길드를 배신자로 여깁니다.`);
+    if (ally) return el('div', { class: 'small good tb-note' }, factionFlag(tb.f, 1),
+      ` ${F.name}의 영웅 ${ally.name}${josa(ally.name, '이', '가')} 길드 편에서 함께 싸웁니다 (편승 — 지원 부대 자리가 남으면).`);
+    return null;
   }
 
   // 세계 2 명소 (M7): 원군 (주인 세력 의뢰 · 같은 지역, 답 30), 재앙이 쥔 명소의 괴물 원군 (답 31), 봉인 강화 의뢰의 깃털. 세계 1 은 아무것도 없다
@@ -330,6 +349,11 @@
     // 보낼 용병단이 하나도 없다 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다 — Q16, stage3_notes.md 「One-company polish」)
     if (Game.waitingForReturn()) root.append(el('p', { class: 'small muted wait-hint', text: waitHint() }));
     if (!s.contracts.length) root.append(el('p', { class: 'empty', text: '지금은 의뢰가 없습니다. 내일 다시 확인하세요.' }));
+    else if (Game.battleMode() && !s.missions.length) {
+      // 전투 모드에서 나가 있는 의뢰가 없고, 보낼 수 있는 의뢰가 모두 열세·무모일 때 (Q48): 부대 정비와 다음 날 갱신 안내. 화면만 — 게시판·난수는 그대로
+      const ests = s.contracts.map(bestEst).filter(Boolean);
+      if (ests.length && ests.every((e) => e.band <= 1)) root.append(el('p', { class: 'small muted wait-hint', text: HARD_BOARD_HINT }));
+    }
     groups.forEach(([name, list]) => {
       if (!list.length) return;
       root.append(el('h3', { class: 'group-title', text: `${name} (${list.length})` }));
@@ -352,7 +376,7 @@
       const o = r.bands[band];
       return el('div', { class: 'row' },
         el('div', { class: 'grow' },
-          el('div', { class: 'parties' }, factionTag(r.issuer), el('span', { class: 'small muted', text: 'vs' }), factionTag(r.target)),
+          el('div', { class: 'parties' }, factionTag(r.issuer), el('span', { class: 'small muted', text: '대' }), factionTag(r.target)),
           el('div', { class: 'small', text: `${QUEST_TYPES[r.type].name} · ${PROVINCES[r.province].name} · ★${o.level}` }),
           effectPreview(o.card)),
         el('button', { class: 'btn small primary', disabled: s.gold < o.fee ? 'disabled' : null,
@@ -385,8 +409,8 @@
       : m.status === 'quest' ? '귀환 대기' : m.status === 'injured' ? '회복 필요' : '출격 편성에 포함 필요';
     return el('span', { class: 'bad small', text: `${HEROES[key].name} ${reason}` });
   }
-  // 의뢰 카드: 지금 보낼 수 있는 용병단 가운데 가장 나은 예상
-  function bestWord(c, manualOnly) {
+  // 지금 보낼 수 있는 용병단 가운데 가장 나은 예상 (없으면 null)
+  function bestEst(c) {
     const s = Game.state;
     let best = null;
     s.companies.filter((co) => !co.missionId).forEach((co) => {
@@ -402,12 +426,18 @@
         if (est && (!best || est.R > best.R)) best = est;
       }
     });
+    return best;
+  }
+  // 의뢰 카드: 지금 보낼 수 있는 용병단 가운데 가장 나은 예상. 예상 단어는 한 덩어리로 (「무 / 모」로 갈라지지 않게, Q48), 기준 안내는 아래 줄에
+  // (forecast-cell: 칸을 세로로 쌓는다 — 가로 flex 의 옆자리로 밀려 「1개 부 / 대 기 / 준」으로 갈라지지 않게)
+  function bestWord(c, manualOnly) {
+    const best = bestEst(c);
     if (!best) return el('div', {},
       c.story ? storyRequirement(c) : null,
       manualOnly ? el('span', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
       !manualOnly && !c.story ? el('span', { class: 'muted', text: '보낼 용병단 없음' }) : null);
-    return el('div', {}, '예상 전황 ', wordEl(best),
-      Game.dispatchSlots(c) > 1 ? el('span', { class: 'muted small', text: ' · 1개 부대 기준' }) : null);
+    return el('div', { class: 'forecast-cell' }, el('span', { class: 'forecast-word' }, '예상 전황 ', wordEl(best)),
+      Game.dispatchSlots(c) > 1 ? el('div', { class: 'muted small', text: '1개 부대 기준' }) : null);
   }
 
   function chanceLabel(c) {
@@ -581,7 +611,7 @@
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
-        factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: 'vs' }) : null, c.target ? factionTag(c.target) : null),
+        factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
       el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),
       listBox, memberBox, summary,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }), go)));
@@ -665,7 +695,7 @@
     const cvs = WorldMap.create(pickRegion);
     pickRegion(WorldMap.selected);
     root.append(el('div', { class: 'map-layout' }, el('div', {},
-      el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: '지역' }), select,
+      el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: WORLD.id !== 1 ? '지방 찾기' : '지역' }), select,
         WORLD.id !== 1 ? el('button', { class: 'btn small', text: '전체 지도', onclick: () => WorldMap.zoomOut() }) : null),
       el('div', { class: 'map-wrap' }, cvs)), info));
   };
@@ -706,7 +736,7 @@
   // slain·driven: 재해가 끝나 다시 닫힌 작은 봉인, calmed: 깨어난 재앙이 토벌된 큰 봉인
   const SEAL_STATE = { omen: ['징조', 'warn'], warn: ['흔들림', 'bad'], rise: ['깨짐', 'bad'], resonance: ['깨짐 · 공명', 'bad'], scourge: ['깨짐 · 재해', 'bad'],
     resonanceHeld: ['공명 · 아직 버팀', 'bad'], slain: ['재해 토벌 · 다시 닫힘', 'good'], driven: ['재해 물러감 · 다시 닫힘', 'good'], calmed: ['깨짐 · 재앙 토벌', 'warn'],
-    cracked: ['금 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
+    cracked: ['금이 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
   function sealRows() {
     const s = Game.state, rows = [], gates = [];
     (WORLD.seals || []).forEach((seal) => seal.keepers.forEach((f) => {
@@ -743,10 +773,13 @@
     const out = [];
     if (tb && tb.f && !tb.end) {
       const F = FACTIONS[tb.f], left = tb.heroes.filter((h) => h.status === 'active');
-      out.push(el('span', { class: 'chip bad', title: `${F.short}${josa(F.short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐면 패권이 갈리고, 무너지면 봉인이 깨집니다. 남은 영웅: ${left.map((h) => h.name).join(', ') || '없음'}. 영웅을 꺾으면 ${F.short}${josa(F.short, '은', '는')} 길드를 배신자로 여깁니다.` },
-        factionFlag(tb.f, 1), ` 봉인의 속삭임: ${F.short} 국력 ×${+(1 + tb.power).toFixed(2)} (${s.day - tb.day + 1}일째 · 영지 ${Game.provincesOf(tb.f).length}/${WORLD.rules.conquest.at} · 영웅 ${left.length})`));
+      // 결판 (주인 결정 2026-12-02 5): 45곳 · 그 세력의 봉인 · 그 세력이 싸운 수호 세력의 봉인. 길의 셋 (6): 적대·편승·방관
+      const paused = !!s.calamity;
+      out.push(el('span', { class: 'chip bad', title: `결판: ${F.short}${josa(F.short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐거나, ${F.short}${josa(F.short, '이', '가')} 무너져 그 봉인이 깨지거나, ${F.short}${josa(F.short, '과', '와')} 싸우던 수호 세력이 그 전쟁으로 무너져 봉인이 깨질 때. 상관없는 곳의 봉인 붕괴로는 끝나지 않습니다.`
+        + `${paused ? ' 재앙과 싸우는 동안에는 새 전쟁을 열지 않습니다.' : ''} ${F.short}의 영웅: ${left.map((h) => h.name).join(', ') || '없음'}. 영웅 토벌로 맞서면 배신자 길드가 되고, ${F.short}의 의뢰를 받으면 영웅이 길드 편에서 싸웁니다.` },
+        factionFlag(tb.f, 1), ` 봉인의 속삭임: ${F.short} 국력 ×${+(1 + tb.power).toFixed(2)} (${s.day - tb.day + 1}일째 · 영지 ${Game.provincesOf(tb.f).length}/${WORLD.rules.conquest.at} · 영웅 ${left.length}${paused ? ' · 재앙과 싸우는 동안 전쟁 멈춤' : ''})`));
     }
-    traitor.forEach((f) => out.push(el('span', { class: 'chip bad', title: `봉인의 속삭임의 영웅을 꺾었습니다. ${FACTIONS[f].short} 평판은 게임 끝까지 ${Game.tbRules().traitorCap} 위로 오르지 않고, ${FACTIONS[f].short}${josa(FACTIONS[f].short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐면 엔딩이 아니라 전면전입니다.` },
+    traitor.forEach((f) => out.push(el('span', { class: 'chip bad', title: `${FACTIONS[f].name}의 영웅을 꺾었습니다. 이후 ${FACTIONS[f].short} 평판 상한 ${Game.tbRules().traitorCap} (게임이 끝날 때까지). ${FACTIONS[f].short}${josa(FACTIONS[f].short, '이', '가')} 영지 ${WORLD.rules.conquest.at}곳을 쥐면 엔딩이 아니라 전면전입니다.` },
       factionFlag(f, 1), ` 배신자 길드 (${FACTIONS[f].short})`)));
     return out;
   }
@@ -757,7 +790,7 @@
     let top = null, n = 0;
     Game.aliveFactions().forEach((f) => { const k = Game.provincesOf(f).length; if (k > n) { n = k; top = f; } });
     if (!top || n < C.at * 2 / 3) return null;
-    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `한 세력이 영지 ${C.at}곳을 쥐면 제패 엔딩. 그 세력과 길드가 적대(평판 ${C.hostileAt} 이하)면 전면전` },
+    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `영지 ${C.at}곳: 제패 결말. 그 세력과 평판이 ${C.hostileAt} 이하이거나 배신자로 낙인찍혔다면 전면전.` },
       factionFlag(top, 1), ` 제패까지: ${FACTIONS[top].short} ${n}/${C.at}`);
   }
   function sealPanelV2() {
@@ -772,7 +805,9 @@
         totalWarChip(), conquestChip(), tiebreakChip(),
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
-      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면(멸망, 시작 영지의 1/4 이하로 5일, 수도를 잃고 절반 이하, 또는 반군에게 수도를 빼앗김) 그 봉인이 깨집니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      el('details', { class: 'small muted seal-help' }, el('summary', { text: '몰림이란?' }),
+        el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 봉인은 깨지지 않고 그 재앙의 기세만 더할 수 있습니다.` })),
       el('div', { class: 'chips' }, rows.map((r) => {
         const [label, cls] = SEAL_STATE[r.state] || SEAL_STATE.intact;
         return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : r.grade === 'lesser' ? '작은 봉인' : `${FACTIONS[r.f].name}${josa(FACTIONS[r.f].name, '이', '가')} 지키는 ${r.name}` }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
@@ -833,7 +868,7 @@
         const pct = 50 + clamp(w.score, -100, 100) / 2;
         return el('div', { class: 'row war-row' },
           factionFlag(w.a, 2), el('div', { class: 'grow' },
-            el('div', {}, `${FACTIONS[w.a].name} vs ${FACTIONS[w.b].name}`),
+            el('div', {}, `${FACTIONS[w.a].name} 대 ${FACTIONS[w.b].name}`),
             el('div', { class: 'war-bar' }, el('div', { class: 'war-fill', style: `width:${pct}%;background:${FACTIONS[w.a].color}` }),
               el('div', { class: 'war-rest', style: `background:${FACTIONS[w.b].color}` })),
             el('div', { class: 'small muted', text: `${s.day - w.start + 1}일째 · 전쟁 피로 ${Math.round(w.weariness)} · 전선 ${new Set([...Game.reachable(w.a, w.b), ...Game.reachable(w.b, w.a)]).size}곳` })),
@@ -901,14 +936,21 @@
   };
 
   // ───────── 모집소 ─────────
+  // 봉인의 속삭임 부관의 소속 배지: 세력 색 칩 「<세력> 소속」 (예전 빨간 「⚔ 적」 — 영웅은 적이 아니라 그 세력 소속이다)
+  function tbFactionChip(key) {
+    const f = Game.tbFoeFaction ? Game.tbFoeFaction(key) : null;
+    if (!f) return el('span', { class: 'chip', text: '봉인의 속삭임' });
+    const F = FACTIONS[f];
+    return el('span', { class: 'chip faction-chip', style: `--fc:${F.color}`, title: `봉인의 속삭임으로 강화된 ${F.name}의 영웅입니다.` }, factionFlag(f, 1), ` ${F.short} 소속`);
+  }
   // 용병대장 한 명의 카드 (영입 현황판용)
   function captainCard(key) {
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
     const statusText = {
       candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중', pursuing: `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
-      // 세계 2 봉인의 속삭임 (M6): 적의 부관으로 나섰다. 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
-      foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 적의 부관',
+      // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부관)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
+      foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부관)',
     }[cs.status];
     const lookOf = { cls: CC.style, cap: key, ...C.look };
     const challenge = CAPTAIN_CHALLENGES[key], battle = Game.battleMode();
@@ -921,7 +963,7 @@
         el('div', { class: 'card-title' },
           el('div', { class: 'name' }, C.name, el('span', { class: 'muted small', text: ` ${C.title}` })),
           el('div', { class: 'sub' }, el('span', { class: 'role-badge captain', text: '♛ 대장' }), ' ',
-            cs.status === 'foe' ? el('span', { class: 'chip bad', text: '⚔ 적' }) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부관 (Q46)
+            cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부관: 「<세력> 소속」 (주인 결정 2026-12-02 6)
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
       ch ? el('div', { class: 'challenge small' },
@@ -1068,7 +1110,7 @@
           el('div', { class: 'muted small', text: `현재: ${f.desc(lv)}` }),
           maxed ? null : el('div', { class: 'good small', text: `다음: ${f.desc(lv + 1)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
-          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, onclick: () => Game.upgrade(key) }, icon('coin'), ` ${cost}`));
+          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`));
     })));
     const st = s.stats;
     root.append(el('h3', { class: 'group-title', text: '길드 기록' }),

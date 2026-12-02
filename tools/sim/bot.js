@@ -127,7 +127,11 @@ function w2Record(G, s, top) {
     tiebreak: s.tiebreak ? { ...pick(s.tiebreak, ['at', 'skip', 'cancelled', 'day', 'f', 'seal', 'end', 'endDay', 'endSeal', 'endBy', 'boosts', 'power']),
       endAlly: s.tiebreak.endBy && s.tiebreak.allies ? s.tiebreak.allies.includes(s.tiebreak.endBy) : null,
       n: s.tiebreak.f ? G.provincesOf(s.tiebreak.f).length : null, peak: top.tbPeak || null,
-      heroes: (s.tiebreak.heroes || []).map((h) => pick(h, ['kind', 'cap', 'status', 'by', 'branch', 'joined'])) } : null,
+      heroes: (s.tiebreak.heroes || []).map((h) => pick(h, ['kind', 'cap', 'status', 'by', 'branch', 'joined'])),
+      // 결판이 아니었던 봉인 붕괴 (주인 결정 2026-12-02 5), 열린 채 끝난 판의 까닭 (게임이 끝남 / 재앙이 깨어 있음 / 그 세력의 봉인 상태)
+      passed: (s.tiebreak.passed || []).map((x) => `${x.why}:${x.seal}`),
+      open: s.tiebreak.f && !s.tiebreak.end ? { over: s.over || null, calamity: s.calamity || null, cornered: !!(s.cornered && s.cornered[s.tiebreak.f] && s.cornered[s.tiebreak.f].done),
+        seal: ((s.seals || {})[s.tiebreak.seal] || {}).result || null, spent: !!s.calamityDefeated } : null } : null,
     traitor: Object.keys(s.traitor || {}),
     resonance: s.resonance || 0,
     // 세계 2 명소 (M7): 끝날 때 세력별로 쥔 명소 수, 재앙(큰 재앙·재해)·반군이 쥔 수와 정점, 주인이 바뀐 횟수, 길드가 다녀간 명소 영지, 깃털
@@ -481,27 +485,33 @@ function w2Rows(res, days) {
   return rows;
 }
 
-// 봉인의 속삭임 (M6): 발동 비율, 발동일, 세력, 결말 (seal / other = 그 세력이 만든 큰 봉인 붕괴, conquest / totalwar = 제패 근접,
-// rebel / elsewhere = 그 세력과 상관없는 큰 봉인 붕괴 — 다른 수호 세력의 반란, 그 세력과 싸운 적 없는 수호 세력, fallen, 365일까지 미결), 영웅 갈래
-// 「forced outcome」: 발동한 판 중 결판이 제패 근접(45곳·전면전) 또는 그 세력이 만든 큰 봉인 붕괴인 판 — 주인 의도는 발동하면 늘 이 둘 중 하나
+// 봉인의 속삭임 (M6): 발동 비율, 발동일, 세력, 결말 (seal / other = 그 세력이 만든 큰 봉인 붕괴, conquest / totalwar = 제패 근접, fallen 멸망,
+// open at ending = 결판 전에 게임이 끝남 (상관없는 봉인 붕괴 뒤 그 재앙의 토벌로 구원 등), unresolved = 마지막 날까지 미결 — 까닭을 따로 적는다), 영웅 갈래.
+// 상관없는 봉인 붕괴 (rebel 반란이 만든 몰림 / elsewhere 그 세력이 싸운 적 없는 수호 세력) 는 주인 결정 2026-12-02 5 부터 결판이 아니다 (passed 줄).
+// 「forced outcome」: 발동한 판 중 결판이 제패 근접(45곳·전면전) 또는 그 세력이 만든 큰 봉인 붕괴인 판
 function tbRows(W) {
   const cnt = (arr) => { const o = {}; arr.forEach((k) => { o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
   const T = W.map((w) => w.tiebreak).filter(Boolean), fired = T.filter((t) => t.f);
   const median = (a) => { const v = a.slice().sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : '-'; };
-  const outcome = (t) => (!t.end ? 'unresolved' : t.end === 'seal' || t.end === 'other' ? 'seal broken'
+  const outcome = (t) => (!t.end ? (t.open && t.open.over ? `open at ending:${t.open.over}` : 'unresolved') : t.end === 'seal' || t.end === 'other' ? 'seal broken'
     : t.end === 'conquest' || t.end === 'totalwar' ? 'conquest-near' : t.end === 'rebel' || t.end === 'elsewhere' ? `pre-empted:${t.end}` : t.end);
+  // 365일에 열린 채 (게임도 안 끝남): 까닭 — 재앙이 깨어 있음(대동맹), 큰 재앙이 이미 토벌돼 큰 봉인이 다시 깨질 수 없음(spent), 그 세력이 몰렸는데 봉인이 공명·금으로 그침
+  const why = (t) => [t.open.calamity ? `calamity ${t.open.calamity} awake` : null, t.open.spent ? 'a great calamity already slain' : null,
+    t.open.cornered ? `cornered, seal ${t.open.seal || 'held'}` : null].filter(Boolean).join(', ') || 'no seal broke, under 45';
   const forced = fired.filter((t) => ['seal broken', 'conquest-near'].includes(outcome(t))).length;
   const heroes = fired.flatMap((t) => t.heroes);
   return [['-- tie-breaker 봉인의 속삭임 (M6)', ''],
     ['tie-breaker: checked / skipped at day 100 / cancelled / fired', `${T.length} / ${T.filter((t) => t.skip).length} / ${T.filter((t) => t.cancelled).length} / ${fired.length} of ${W.length} runs`],
     ['tie-breaker fire day (median, min, max)', fired.length ? `${median(fired.map((t) => t.day))} (${Math.min(...fired.map((t) => t.day))}, ${Math.max(...fired.map((t) => t.day))})` : '-'],
     ['tie-breaker target', cnt(fired.map((t) => t.f))],
-    ['tie-breaker outcome (conquest-near / seal broken / pre-empted by an unrelated seal break / unresolved)', cnt(fired.map(outcome))],
+    ['tie-breaker outcome (conquest-near / seal broken / open when the game ended / unresolved at the last day)', cnt(fired.map(outcome))],
+    ['tie-breaker unrelated breaks passed (owner 2026-12-02: not a result)', cnt(fired.flatMap((t) => (t.passed || []).map((x) => x.split(':')[0])))],
+    ['tie-breaker unresolved at the last day (why)', fired.filter((t) => !t.end && t.open && !t.open.over).map((t) => `${t.f}@${t.day}: ${why(t)}`).join(' · ') || '-'],
     ['tie-breaker end detail (end@days after fire, peak provinces)', fired.map((t) => `${t.f}:${t.end || 'open'}${t.end ? `@+${t.endDay - t.day}` : ''}/${t.peak || '-'}`).join(' ') || '-'],
-    ['tie-breaker forced outcome (of fired)', fired.length ? `${forced}/${fired.length}` : '-'],
+    ['tie-breaker forced outcome (of fired; the rest ended with the game or open)', fired.length ? `${forced}/${fired.length}` : '-'],
     ['tie-breaker seal broken by (own / its frightened neighbour / other keeper; seal+other only)', (() => { const b = fired.filter((t) => t.endBy && (t.end === 'seal' || t.end === 'other'));
       return `${b.filter((t) => t.endBy === t.f).length} / ${b.filter((t) => t.endBy !== t.f && t.endAlly).length} / ${b.filter((t) => t.endBy !== t.f && !t.endAlly).length}`; })()],
-    ['tie-breaker pre-empted (rebellion / unrelated keeper)', `${fired.filter((t) => t.end === 'rebel').length} / ${fired.filter((t) => t.end === 'elsewhere').length}`],
+    ['tie-breaker pre-empted (old saves only: rebellion / unrelated keeper)', `${fired.filter((t) => t.end === 'rebel').length} / ${fired.filter((t) => t.end === 'elsewhere').length}`],
     ['tie-breaker failsafe boosts (avg)', fired.length ? (fired.reduce((a, t) => a + (t.boosts || 0), 0) / fired.length).toFixed(2) : '-'],
     ['heroes beaten / branch (kill, ransom, recruit) / joined', `${heroes.filter((h) => h.status === 'beaten').length} of ${heroes.length} / ${cnt(heroes.filter((h) => h.branch).map((h) => h.branch))} / ${heroes.filter((h) => h.joined).length}`],
     ['traitor guild (runs)', W.filter((w) => w.traitor && w.traitor.length).length],

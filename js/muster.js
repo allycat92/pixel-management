@@ -16,6 +16,8 @@ Object.defineProperty(Game, 'RESOLVE', {
 
 // 세계 2 명소 원군 부대의 능력치 배율 (주인 세력 병사보다 조금 강하다)
 const LM_REINF_K = 1.15;
+// 세계 2 봉인의 속삭임 편승: 길드 편에서 싸우는 영웅의 능력치 배율 (적일 때의 의뢰 배율 대신. 등급은 같다 — 우두머리 보스, 부관 큰 괴물)
+const TB_ALLY_K = 0.75;
 
 Object.assign(Game, {
   // 귀환 때 능력치 전투를 그림자로 돌릴지 (저장하지 않는다). 브라우저에서는 끈다 — 아무도 보지 않는 기록 때문에 하루 넘기기가 휴대폰에서
@@ -120,6 +122,27 @@ Object.assign(Game, {
       if (lr) g.landmark = lr.lm;
       groups.push(g);
     }
+    // 세계 2 봉인의 속삭임 편승 (M6, 주인 결정 2026-12-02 6, js/faction.js tbAllyOf): 강화된 세력이 낸 전쟁·결전 의뢰에는 그 세력의 영웅이
+    // 아군 지원 부대(명소의 원군이 아닌 것)의 우두머리 자리에 선다. 그런 부대가 없으면 영웅이 그 세력 병사 둘과 따로 한 부대를 이루되, 진영당 최대
+    // MAX_GROUPS 부대를 넘지 않는다 — 보낸 용병단·명소의 원군이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (카드: 「지원 부대 자리가 남으면」).
+    // 명소의 원군(답 30)은 그대로 둔다. 난수를 쓰지 않는다 (세계 1 은 늘 null). 굴림 모드의 재생(js/battle.js tbHeroPlan)도 같은 규칙
+    const allyHero = this.tbAllyOf ? this.tbAllyOf(c) : null;
+    if (allyHero && FACTIONS[c.issuer]) {
+      const F = FACTIONS[c.issuer];
+      let g = groups.find((x) => x.kind === 'support' && !x.landmark);
+      if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
+        g = { side: 0, kind: 'support', name: '', color: F.color, units: [null, ...[1, 2].map((j) => {
+          const lk = factionSoldierLook(c.issuer, c.id + j);
+          return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, 'minion', Stats.KN.SUPPORT_K) };
+        })] };
+        groups.push(g);
+      }
+      if (g) {
+        g.units[0] = this.tbHeroUnit(allyHero, sc, bm, true);
+        g.name = `${allyHero.name}의 부대 (${F.short})`;
+        g.tbHero = 'ally';
+      }
+    }
 
     // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3. 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
     const r = Stats.rng(foeSeed);
@@ -176,17 +199,9 @@ Object.assign(Game, {
     const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
     const g0 = hero && groups.find((g) => g.side === 1);
     if (g0) {
-      let u;
-      if (hero.kind === 'leader') {
-        const arch = (ENEMIES[hero.name] || {}).arch || 'armored';
-        u = { mon: hero.name, arch, rank: 'boss', scale: 3, boss: true, bigMon: true, st: Stats.enemy(arch, sc.lv, 'boss', sc.k) };
-        if (bm) u.sk = Stats.monsterSkills(u);
-      } else {
-        const CC = CAPTAIN_CLASSES[hero.cap], lk = { cls: CC.style, cap: hero.cap, ...CAPTAINS[hero.cap].look };
-        u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', sc.k) };
-      }
-      g0.units[0] = u;
-      g0.name = `${hero.name}의 부대`;
+      g0.units[0] = this.tbHeroUnit(hero, sc, bm, false);
+      g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
+      g0.tbHero = 'foe';
     }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
@@ -194,6 +209,24 @@ Object.assign(Game, {
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
     return bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec;
+  },
+
+  // 봉인의 속삭임 영웅 한 명의 전투 유닛. 적(ally=false): 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY),
+  // 부관은 그 대장의 외형·직업 (큰 괴물 등급, 적 배율). 아군(편승): 같은 등급에 배율 TB_ALLY_K (적 배율 대신 — 지원 부대의 우두머리, 보스 표시는 없다)
+  tbHeroUnit(hero, sc, bm, ally) {
+    let u;
+    const k = ally ? TB_ALLY_K : sc.k;
+    if (hero.kind === 'leader') {
+      const arch = (ENEMIES[hero.name] || {}).arch || 'armored';
+      u = { mon: hero.name, arch, rank: 'boss', scale: ally ? 2 : 3, boss: !ally, bigMon: true, st: Stats.enemy(arch, sc.lv, 'boss', k) };
+      if (ally) u.named = hero.name;
+      if (bm) u.sk = Stats.monsterSkills(u);
+    } else {
+      const CC = CAPTAIN_CLASSES[hero.cap], lk = { cls: CC.style, cap: hero.cap, ...CAPTAINS[hero.cap].look };
+      u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', k) };
+      if (ally) u.art = `portrait/captain/${hero.cap}`;
+    }
+    return u;
   },
 
   // 굳힌 편성의 예상 전력비 { R, band } — 능력치와 스킬 빈도만 읽는다 (위치·시드·배신 없음)

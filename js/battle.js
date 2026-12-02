@@ -629,7 +629,35 @@ const Battle = (() => {
         groups.push({ side: 1, name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units });
       }
     }
+    tbHeroPlan(q, groups);
     return groups;
+  }
+  // 세계 2 봉인의 속삭임 (M6, js/muster.js 와 같은 자리): 굴림 모드의 재생에도 영웅을 세운다 — 적대(영웅 토벌·지휘)는 적 첫 부대의 우두머리,
+  // 편승(그 세력의 의뢰)은 아군 지원 부대의 우두머리 (지원 부대가 없으면 그 세력 병사 둘과 한 부대 — 진영당 3부대 안에서만). 출격 뒤 꺾였거나 흩어진 영웅이어도 그 전투에는 있었다.
+  // 난수를 쓰지 않는다 (세계 1 에는 s.tiebreak 가 없어 바로 돌아간다)
+  function tbHeroPlan(q, groups) {
+    const tb = typeof Game !== 'undefined' && Game.state && Game.state.tiebreak;
+    if (!tb || !tb.heroes) return;
+    const unitOf = (h, ally) => (h.kind === 'leader'
+      ? { mon: h.name, scale: ally ? 2 : 3, str: ally ? 1.2 : 1.4, boss: !ally, bigMon: true, named: ally ? h.name : undefined }
+      : { look: { cls: CAPTAIN_CLASSES[h.cap].style, cap: h.cap, ...CAPTAINS[h.cap].look }, cls: CAPTAIN_CLASSES[h.cap].style, str: 1.25, named: h.name, unique: true,
+        capKey: h.cap, art: ally ? `portrait/captain/${h.cap}` : null });
+    const fi = q.tbHero != null ? q.tbHero : q.tbLead;
+    const foe = fi != null && tb.heroes[fi], g1 = foe && groups.find((g) => g.side === 1);
+    if (g1) { g1.units[0] = unitOf(foe, false); g1.name = `${foe.name}의 부대 (${FACTIONS[tb.f].short})`; }
+    const ally = q.tbAlly != null && tb.heroes[q.tbAlly];
+    if (ally && FACTIONS[q.issuer]) {
+      const F = FACTIONS[q.issuer];
+      let g = groups.find((x) => x.side === 0 && !x.player);
+      if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
+        g = { side: 0, name: '', color: F.color, units: [null, ...[1, 2].map((k) => { const lk = UI.h.soldierLook(q.issuer, q.id + k); return { look: lk, cls: lk.cls, str: 0.85 }; })] };
+        groups.push(g);
+      }
+      if (g) {   // 진영당 최대 MAX_GROUPS 부대: 보낸 용병단이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (js/muster.js 와 같다)
+        g.units[0] = unitOf(ally, true);
+        g.name = `${ally.name}의 부대 (${F.short})`;
+      }
+    }
   }
 
   // ───────── 시뮬레이션 ─────────

@@ -656,7 +656,7 @@ const UI = (() => {
         el('div', { class: 'report-banner news-banner', text: r.title }),
         r.title.endsWith('멸망') ? eventArt('destroyed') : null,
         el('div', { class: 'news-flags' }, r.factions.map((f) => factionFlag(f, 4))),
-        el('p', { text: r.text }),
+        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (세계 2 의 긴 소식 — 봉인의 속삭임·전면전, Q49. 세계 1 소식에는 줄바꿈이 없다)
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'tbChoice') {
@@ -667,7 +667,7 @@ const UI = (() => {
       return el('div', { class: 'report news' },
         el('div', { class: 'report-banner news-banner', text: `${r.name}${josa(r.name, '을', '를')} 꺾었습니다` }),
         el('div', { class: 'news-flags' }, factionFlag(r.f, 4)),
-        el('p', { text: `${F.name}의 영웅 ${r.name}${josa(r.name, '이', '가')} 길드의 손에 쓰러졌습니다. 어떻게 하겠습니까? 어느 쪽을 골라도 ${F.name}${josa(F.name, '은', '는')} 길드를 배신자로 여깁니다.` }),
+        el('p', { text: `${F.name}의 영웅 ${r.name}${josa(r.name, '이', '가')} 길드의 손에 쓰러졌습니다. 어떻게 하겠습니까? 무엇을 선택하든 ${F.name}${josa(F.name, '은', '는')} 길드를 배신자로 여깁니다.` }),
         open ? el('div', { class: 'choice-box' }, r.branches.map((b) => {
           const info = Game.tbBranchInfo(r.hero, b);
           return el('button', { class: 'btn choice', onclick: () => {
