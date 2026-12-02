@@ -163,6 +163,15 @@ const UI = (() => {
       r.length ? el('span', { class: 'bad', text: `불화: ${r.map((x) => x.name).join(', ')}` }) : null);
   }
 
+  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·모집소 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
+  // 레벨 상한에 막힌 단원은 배율을 적지 않는다 (승급 전에는 레벨이 오르지 않는다)
+  function parLine(m, opts) {
+    if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
+    const mul = Game.atCap(m) ? 1 : Game.catchUpMul(m, 'mission');
+    return el('div', { class: 'small muted', title: '길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다',
+      text: `길드 기대 레벨 Lv.${Math.floor(Game.parLevel())}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}` });
+  }
+
   // 단원 카드 (모집소 지원자, 단원 상세 창)
   function mercCard(m, opts = {}) {
     const co = m.companyId != null && Game.company(m.companyId);
@@ -192,7 +201,8 @@ const UI = (() => {
         el('span', { class: Game.atCap(m) ? 'warn' : '', text: Game.atCap(m)
           ? (Game.isCaptain(m) ? `최고 레벨 ${Game.levelCap(m)}` : m.hcls ? `레벨 상한 ${Game.levelCap(m)} — ${Game.heroCh(m) < Game.heroStoryLength(m) ? '이야기를 진행해야 성장합니다' : '최고 단계'}`
             : `레벨 상한 ${Game.levelCap(m)} — ${Game.classTier(m) < 2 ? '승급해야 성장합니다' : '최고 단계'}`)
-          : `경험치 ${m.exp}/${Game.expToNext(m)} · 레벨 상한 ${Game.levelCap(m)}` })),
+          : `경험치 ${m.exp}/${Game.expToNext(m)} · 레벨 상한 ${Game.levelCap(m)}` }),
+        parLine(m, opts)),
       opts.recruit ? null : equipRow(m),
       opts.recruit ? null : relationLine(m),
       el('div', { class: 'card-foot' },
@@ -491,6 +501,7 @@ const UI = (() => {
         m.dead ? el('div', { class: 'bad' }, icon('skull'), ' 전사')
           : el('div', {},
             el('div', { class: 'small', text: `경험치 +${m.exp}` }),
+            m.cu ? el('div', { class: 'good small', title: '길드 기대 레벨보다 낮은 단원은 경험치를 더 받습니다', text: `경험치 ×${m.cu} (선배들의 지도)` }) : null,
             m.levelUp ? el('div', { class: 'good small', text: '레벨 상승!' }) : null,
             // 전투 모드: 전투에서 실제로 쓰러진 단원만 표시한다 (부상은 쓰러졌거나 크게 다친 단원에게만 생긴다)
             m.down ? el('div', { class: 'bad small', text: m.injury ? `쓰러짐 · 부상 ${m.injury}일` : '쓰러짐' })

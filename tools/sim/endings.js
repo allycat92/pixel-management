@@ -36,6 +36,16 @@ const FORCE_DAY = 70;
 // 손볼 수 없던 판: FORCE_DAY 전에 깨어난 재앙이 게임이 끝날 때까지 살아 있어 (구원·어둠) 재앙 없는 날이 오지 않았다. 세계 난수에 따라 생기는
 // 판이라 (GPT Q52 가까운 의뢰가 난수 흐름을 바꾼 뒤 seed 1003: 63일 대두 → 199일 구원) 실패로 세지 않고 적어 두되, 시나리오마다 판의 3/4 이상은 손봐야 한다
 const forceSkipped = {};
+// 봉인의 속삭임 시나리오(tiebreak·tiebreak-conquest)는 100일까지 큰 재앙이 깨어나지 않은 판에서만 발동한다 — 그 밖의 판은 skipped.
+// 그래도 판의 3/8 이상은 실제로 확인해야 한다 (12-02 레벨 속도 전 5/8, 뒤 4/8: 구원이 빨라져 100일 전에 끝난 판이 하나 늘었다)
+const tbChecked = {};
+const TB_MIN_SHARE = 3 / 8;
+// 100일 전에 게임이 끝난 판: 재앙이 깨어났다 토벌되어 (구원) 끝났으면 「100일 전 재앙」과 같은 skip, 아니면 null (그대로 실패로 본다)
+function tbEndedEarly(G, st) {
+  const s = G.state;
+  if (st.fired || !s.over || s.day >= 100 || !(s.calamityLog || []).length) return null;
+  return `skipped (calamity before day 100 — game over (${s.over}) on day ${s.day})`;
+}
 // (deferred-break·church-rebels 도 같은 규칙: 60일 뒤 재앙이 없는 날에 손보므로, 60일 전에 깨어난 재앙이 끝까지 살아 있으면 skipped — 마지막 인자 60)
 function notForced(G, st, name, done = st.done, from = FORCE_DAY) {
   if (done) return null;
@@ -45,6 +55,8 @@ function notForced(G, st, name, done = st.done, from = FORCE_DAY) {
   return `skipped (calamity awake from day ${cl.day} to the end — no calamity-free day from ${from})`;
 }
 
+// church-rebels: 반란이 가장 많이 떼어 가고(rules.rebellion.provinces 의 큰 쪽) 대성당까지 잃어도 교단이 시작 영지의 절반 넘게 남으려면 쥐어야 할 영지 수
+function churchRoomyAt(G, ctx) { return Math.floor(G.startProvinces('church') * 0.5) + V(ctx, 'WORLD.rules.rebellion.provinces[1]') + 2; }
 // 가장 큰 세력 (but: 빼고 고를 세력)
 function largest(G, but) { let top = null, n = 0; G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (f !== but && k > n) { n = k; top = f; } }); return top; }
 // f 가 영지 n 곳을 쥘 때까지 맞닿은 영지를 넘긴다 (수도·재앙·반군 땅은 빼고, 빼앗기는 세력은 시작 영지의 절반 넘게 남긴다 — 몰리지 않게)
@@ -229,10 +241,14 @@ const S = {
   'church-rebels': {
     onDay(G, ctx, st) {
       const s = G.state;
+      // 이 시나리오는 넉넉한 교단이 반군에게 몰리는 경우를 본다: 60일의 교단 땅이 적으면 반란 뒤 절반 이하가 되어 「수도 상실」로 몰린다
+      // (레벨 속도를 올린 뒤 2026-12-02 seed 1000·1002). 그래서 손보기 전에 교단을 churchRoomyAt 곳까지 채운다 (forceProvinces, 이웃은 절반 넘게 남김)
       if (st.step === undefined && s.day >= 60 && !s.calamity && !s.calamityDefeated && !G.isDestroyed('church')) {
-        const rb = G.triggerRebellion('church', 'world');
+        const n0 = G.provincesOf('church').length, need = churchRoomyAt(G, ctx);
+        if (n0 < need && forceProvinces(G, ctx, 'church', need) < need) { st.short = `${G.provincesOf('church').length}/${need}`; return; }
+        const nTop = G.provincesOf('church').length, rb = G.triggerRebellion('church', 'world');
         if (!rb) return;
-        st.step = 1; st.n0 = G.provincesOf('church').length;
+        st.step = 1; st.n0 = n0; st.nTop = nTop;
         G.transferProvince(V(ctx, 'CAPITALS').church, rb.cult);
         st.nAfter = G.provincesOf('church').length;
       } else if (st.step === 1) {
@@ -244,11 +260,18 @@ const S = {
     after(G, ctx, st) {
       const sk = notForced(G, st, 'church-rebels', st.step !== undefined, 60);
       if (sk) return sk;
+      if (st.step === undefined && st.short) {   // 이웃에게서 넘길 땅이 모자랐다 (3/4 규칙에 센다)
+        forceSkipped['church-rebels'] = (forceSkipped['church-rebels'] || 0) + 1;
+        return `skipped (could not grow the church to keep more than half after the rebellion: ${st.short})`;
+      }
       if (!check(st.step === 2, 'church rebellion forced')) return 'not forced';
       check(st.c.done && st.c.how === 'rebels', 'church cornered because rebels hold its capital', JSON.stringify(st.c));
-      check(st.nAfter > G.startProvinces('church') * 0.5, 'church still held more than half of its start provinces');
+      // 전제 확인: 반란 직후(몰림이 정해지기 전날) 교단은 시작 영지의 절반 넘게 쥐었다 — 그래서 몰림은 「수도 상실 + 절반 이하」가 아니라 반군의 수도 점거 탓.
+      // 위에서 교단을 churchRoomyAt 곳까지 채우므로 반란이 rules.rebellion.provinces 보다 많이 떼어 가거나 대성당 말고 더 잃었을 때만 걸린다
+      // (몰린 다음 날 영지 수는 재앙의 대두가 봉인지와 이웃을 가져가 줄어 있으므로 쓰지 않는다)
+      check(st.nAfter > G.startProvinces('church') * 0.5, 'church still held more than half of its start provinces after the rebellion', `${st.nAfter}/${G.startProvinces('church')}`);
       check(st.cal === 'demons' && st.rb === 'joined', 'holy light seal broke, rebels joined the demons', `${st.cal} ${st.rb}`);
-      return `church ${st.nAfter}/${G.startProvinces('church')} provinces, cornered ${st.c.how} -> ${st.cal}, rebellion ${st.rb}`;
+      return `church ${st.n0}${st.nTop > st.n0 ? `->${st.nTop}` : ''} -> ${st.nAfter}/${G.startProvinces('church')} provinces, cornered ${st.c.how} -> ${st.cal}, rebellion ${st.rb}`;
     },
   },
   // 보통 봇 (정책 없음): 큰 재앙을 토벌하면 구원 엔딩으로 게임이 끝난다 (주인 결정 2026-12-02 「끝내기」). 미룬 봉인 깨짐이 걸린 판은 둘째 재앙 뒤에
@@ -306,6 +329,10 @@ const S = {
     after(G, ctx, st) {
       const s = G.state, tb = s.tiebreak;
       if (st.skip) return `skipped (${st.skip})`;
+      // 100일 전에 구원으로 게임이 끝난 판 (레벨 속도를 올린 뒤 2026-12-02 seed 1005 는 91일 구원): 발동할 날이 오지 않았다
+      const early = tbEndedEarly(G, st);
+      if (early) return early;
+      tbChecked.tiebreak = (tbChecked.tiebreak || 0) + 1;
       if (!check(st.fired && tb && tb.f === st.target, 'tie-breaker fired on the forced faction', JSON.stringify(tb && { f: tb.f, skip: tb.skip }))) return 'not fired';
       const R = V(ctx, 'WORLD.tiebreaker.rules');
       check(st.ratio >= 1.9, 'strength doubled at fire', st.ratio.toFixed(2));
@@ -354,6 +381,9 @@ const S = {
     after(G, ctx, st) {
       const s = G.state, tb = s.tiebreak, R = V(ctx, 'WORLD.tiebreaker.rules');
       if (st.skip) return `skipped (${st.skip})`;
+      const early = tbEndedEarly(G, st);   // tiebreak 과 같다
+      if (early) return early;
+      tbChecked['tiebreak-conquest'] = (tbChecked['tiebreak-conquest'] || 0) + 1;
       if (!check(tb && tb.f === st.f, 'tie-breaker fired')) return 'not fired';
       if (st.traitor) {
         check(st.choice === 'kill,ransom', 'leader choice offers kill/ransom only', st.choice);
@@ -1497,6 +1527,7 @@ SCEN.forEach((name) => {
   }
   console.log(`  endings: ${JSON.stringify(out)}`);
   if (forceSkipped[name]) check(forceSkipped[name] * 4 <= RUNS, `${name}: at least 3/4 of the runs forced`, `${forceSkipped[name]} of ${RUNS} skipped`);
+  if (name === 'tiebreak' || name === 'tiebreak-conquest') check((tbChecked[name] || 0) >= RUNS * TB_MIN_SHARE, `${name}: at least 3/8 of the runs fired and checked`, `${tbChecked[name] || 0} of ${RUNS}`);
 });
 console.log(`\n${fails ? `${fails} check(s) failed` : 'all checks passed'}`);
 process.exit(fails ? 1 : 0);
