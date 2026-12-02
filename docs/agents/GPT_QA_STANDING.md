@@ -35,3 +35,8 @@ If something needs a decision, write "## <id> — 막힘" in your report and sto
 ```
 
 PHONE (owner 2026-11-30): phone layouts are a bonus only. Do not require phone-width checks in QA unless a task asks; if you happen to see a phone-only problem, note it, but nobody does extra work for it.
+
+DATA (owner 2026-12-02: 「초안이나 개편안만 네가 작성하고 데이터 확보는 qa쪽으로 돌려 그게 효율적이잖아」): the lead writes drafts and redesigns; GPT gathers the data.
+Rows whose id starts with `D` are data tasks: run the bot/battle sims and measurement scripts the task names (tools/sim/*), in your own scratch copy,
+and report tables + raw numbers + exact commands (seeds, env vars) in gpt-qa.md. You may add measurement scripts only under tools/sim/measure/ on agent/gpt-qa
+if the task says so; never change game code for a D row. Numbers must be reproducible from the commands you list.
