@@ -231,6 +231,54 @@ Object.assign(Game, {
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
   },
 
+  // ───────── 세계 2 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
+  // 에르덴은 의뢰가 멀어 (89 영지, 1일 의뢰 비율 W1 26% / W2 12%) 50일 금화가 세계 1 의 약 70% 였다. 그래서 초반(until 일까지) 날마다
+  // 게시판을 채운 뒤 (js/game.js nextDay), 길드가 해 볼 만한 1~2일 일반 의뢰 — 전투 모드는 가장 강한 직속 용병단의 예상이 백중(band) 이상,
+  // 굴림 모드는 직속 용병단 중 가장 나은 성공 확률이 chance 이상, 가까운 의뢰 카드는 늘 셈 — 가 want 장보다 적으면 멀거나 승산이 낮은
+  // 일반 카드 한 장을 본거지에서 hops 칸 안의 ★levels 일반 의뢰(괴물·치안)로 바꾼다. 이동 일수는 다른 의뢰와 같은 travelDays 이고
+  // 그것이 days 안에 드는 영지만 쓴다 (같은 영지의 두 카드가 이동 일수를 달리 보이지 않게). 해 볼 만한 전쟁 의뢰는 바꾸지 않고,
+  // 분쟁 카드는 괴물·외교 카드 뒤에. 게시판 칸 수·보수 규칙은 그대로, 가까운 의뢰(c.nearHome)는 게시판과 출격 중을 합쳐 max 장까지
+  // (하루에 한 장씩). 첫 게시판(새 게임)은 건드리지 않는다.
+  // 세계 1 은 nearBoard 가 null 이라 부르지 않는다 (난수도 그대로 — md5 기준)
+  nearBoardCheck() {
+    const s = this.state, N = WORLD.tuning.nearBoard;
+    if (!N || s.day > N.until) return;
+    const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
+    if (nearOut >= N.max) return;
+    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge
+      && c.tbHero == null && !c.tbRecruit);
+    const cos = this.ownCompanies().filter((co) => this.members(co).length);
+    if (!pool.length || !cos.length) return;
+    const unitOf = (co) => [{ companyId: co.id, memberIds: this.members(co).map((m) => m.id) }];
+    let odds;
+    if (this.battleMode()) {
+      const cp = this.capability(), co = cp.companyId && this.company(cp.companyId);
+      if (!co) return;
+      const u = unitOf(co);
+      odds = (c) => this.forecast(this.muster(c, u)).band - N.band;   // 0 이상이면 해 볼 만하다
+    } else odds = (c) => Math.max(...cos.map((co) => this.successChance(c, unitOf(co)))) - N.chance;
+    const rated = pool.map((c, i) => ({ c, i, o: c.nearHome ? 1 : odds(c) }));
+    if (rated.filter((x) => x.c.days <= N.days[1] && x.o >= 0).length >= N.want) return;
+    // 바꿀 카드: 멀면서 승산이 낮은 것 → 먼 것 → 승산이 낮은 것, 같은 무리 안에서는 괴물·외교 카드가 분쟁 카드보다 먼저, 그다음 더 멀고 더 승산이 낮은 것
+    // (난수를 쓰지 않는다). 길드가 해 볼 만한 전쟁 의뢰(보수 ×1.5 — 초반 금화의 몫)는 멀어도 바꾸지 않는다. 해 볼 수 없는 전쟁 의뢰는 바꿀 수 있다
+    // (봇 96판 50일: 전쟁 의뢰를 모두 지키면 전투 모드 금화가 바꾸기 전보다 낮았고 (65%), 해 볼 만한 것만 지키면 굴림 75%·전투 76%)
+    const far = (x) => (x.c.days > N.days[1] ? 2 : 0) + (x.o < 0 ? 1 : 0), conf = (x) => (x.c.cat === 'conflict' ? 1 : 0);
+    const out = rated.filter((x) => !x.c.nearHome && far(x) && !(x.c.war && x.o >= 0)).sort((a, b) => far(b) - far(a) || conf(a) - conf(b) || b.c.days - a.c.days || a.o - b.o || a.i - b.i)[0];
+    if (!out) return;
+    // 영지: hops 칸 안에서 무작위로 하나씩 꺼내 보통 의뢰와 같은 travelDays 를 굴려, days 안에 드는 첫 곳 (본거지·1칸은 늘 1~2일)
+    const near = PROVINCE_KEYS.filter((p) => (HOPS[p] ?? 99) <= N.hops && this.provinceOpen(p) && this.willHire(this.owner(p)));
+    let p = null, days = 0;
+    while (near.length && !p) {
+      const q = near.splice(rand(0, near.length - 1), 1)[0], d = this.travelDays(q);
+      if (d <= N.days[1]) { p = q; days = Math.max(d, N.days[0]); }
+    }
+    if (!p) return;
+    const level = rand(N.levels[0], N.levels[1]);
+    const c = this.makeContract({ province: p, type: pick(['hunt', 'hunt', 'escort', 'explore', 'magic', 'defense']), issuer: this.owner(p), level, days });
+    c.nearHome = true;
+    s.contracts[s.contracts.indexOf(out.c)] = c;
+  },
+
   // ───────── 후원 작전 (docs/plans/2026-11-30_late_gold_sinks.md ③) ─────────
   // 길드가 금화를 내고 세력의 작전을 게시판에 올린다: 보상 금화 없음, 이기면 의뢰 세력 평판 +, 상대 지방 장악도 - (지방은 넘어가지 않는다).
   // 전투 모드에서만 (난이도를 다섯 단어로 고른다). 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,

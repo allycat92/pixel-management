@@ -134,6 +134,11 @@ TUNING = {
     # M5 경제 (js/contract.js makeContract): 첫 큰 재앙이 토벌된 뒤 모든 의뢰 보수 ×0.67. 세계 2 는 재앙 뒤에도 세력 전쟁(상한 5)이
     # 이어져 결전·전쟁 의뢰가 쏟아진다 — 봇 48×365 금화가 세계 1 의 약 5배(19.9만 vs 4만)였고, 거의 모두 토벌 뒤 결전(24만)·전쟁 분쟁(10.7만)
     'afterCalamityPay': 0.67,
+    # 초반 가까운 의뢰 (GPT Q52, js/contract.js nearBoardCheck): until 일까지 해 볼 만한 1~2일 의뢰(전투 모드 예상 band 이상 = 백중,
+    # 굴림 모드 성공 확률 chance 이상)가 want 장보다 적으면 멀거나 승산이 낮은 카드 한 장을 본거지 hops 칸 안의 ★levels 의뢰(이동 days 일)로
+    # 바꾼다. 가까운 의뢰는 게시판·출격 중을 합쳐 max 장까지. 봇 2026-12-02: max·want 1 (GPT 제안 그대로)은 50일 완료 +6 이지만 금화는 거의
+    # 그대로여서 2 로 (migration.md 「Q52」)
+    'nearBoard': {'until': 45, 'hops': 2, 'levels': [1, 2], 'days': [1, 2], 'band': 2, 'chance': 0.5, 'max': 2, 'want': 2},
 }
 # JSON doctrine.bias 는 선호 순서 목록이다. 게임의 bias 는 가중치 표 (js/contract.js makeConflictContract)
 BIAS_WEIGHTS = [2, 1.5, 1.5, 1.2]

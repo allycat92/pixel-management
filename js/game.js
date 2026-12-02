@@ -752,6 +752,7 @@ const Game = {
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
+    if (WORLD.tuning.nearBoard) this.nearBoardCheck();   // 세계 2 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
