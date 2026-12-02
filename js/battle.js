@@ -4136,7 +4136,7 @@ const Battle = (() => {
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
     const showCutin = (c, long) => {
       // 적의 이름 있는 대장 궁극기는 초상 없는 띠 「적 궁극기 — 이름」 (§4.3)
-      const pic = c.foe ? null : (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
+      const pic = c.foe || c.merged ? null : (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
       const txt = document.createElement('div');
       txt.className = 'cutin-text';
       txt.innerHTML = '';
@@ -4147,11 +4147,23 @@ const Battle = (() => {
       cutin.classList.remove('play');
       cutin.classList.toggle('ult', !!c.ult);
       cutin.classList.toggle('foe', !!c.foe);
+      cutin.classList.toggle('merged', !!c.merged);   // 합친 띠는 한 줄 (좁은 화면에서 넘치면 말줄임)
       cutin.classList.toggle('short', !long);
       void cutin.offsetWidth; // 애니메이션 다시 시작
       cutin.classList.add('play');
     };
     let shownEvents = 0, retreatShown = false;
+    // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
+    // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
+    // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
+    // 기호 보기는 컷인 띠를 숨기므로 (.battle-stage.sym .cutin) 기다리지 않고 예전처럼 바로 넘긴다
+    const CUT_TAIL_MS = 750, CUT_MIN_MS = 450;
+    let tail = null, tailEnd = 0, tailSet = false;   // tail: 합칠 궁극기 목록 (띠를 띄우기 전), tailEnd: 닫을 시각
+    const mergeUlts = (list) => {
+      if (list.length === 1) return list[0];
+      const allFoe = list.every((c) => c.foe);
+      return { ult: true, merged: true, foe: allFoe, name: list.map((c) => (c.foe && !allFoe ? `적 ${c.name || ''}` : c.name || '')).join(' · '), skill: list.map((c) => c.skill).join(' · ') };
+    };
 
     let finished = false;
     const finish = () => { if (finished) return; finished = true; stop(); onDone(); };
@@ -4185,7 +4197,8 @@ const Battle = (() => {
         if (c.ult) { const i = cutQ.findIndex((x) => !x.ult); cutQ.splice(i < 0 ? cutQ.length : i, 0, c); }
         else if (!cutQ.length && now - lastCut > cutGap) cutQ.push(c);
       }
-      if (cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
+      const closing = st.over && st.t - st.endT > END_HOLD;
+      if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
       const endLabel = ended ? { text: labelText, good: won } : null;
       if (symOn) sym.draw(symCvs, view.clock, endLabel);
@@ -4218,7 +4231,18 @@ const Battle = (() => {
           }));
         }
       }
-      if (st.over && st.t - st.endT > END_HOLD) return finish();
+      if (closing) {
+        if (symOn) return finish();
+        if (!tailSet) {
+          tailSet = true;
+          tail = cutQ.filter((c) => c.ult);
+          cutQ.length = 0;
+          if (!tail.length) { tail = null; tailEnd = lastCut + CUT_MIN_MS; }
+        }
+        // 띄운 컷인이 막 시작했으면 조금(짧은 띠의 절반 남짓) 보여 준 뒤에 바꾼다
+        if (tail && now - lastCut > Math.min(cutGap, CUT_MIN_MS)) { showCutin(mergeUlts(tail), false); lastCut = now; tail = null; tailEnd = now + CUT_TAIL_MS; }
+        if (!tail && now >= tailEnd) return finish();
+      }
       raf = requestAnimationFrame(loop);
     };
     const start = () => {
