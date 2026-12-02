@@ -410,7 +410,8 @@ const Game = {
   hireCost(m) { return this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2); },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
-    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0), 2, UNIT_TIERS[0].cap);
+    // 세계 2 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
+    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + (WORLD.landmarks ? this.lmRecruitLevel() : 0), 2, UNIT_TIERS[0].cap);
   },
   unitHireCost(cls, veteran) { return this.hireCost({ role: 'unit', cls, level: veteran ? this.veteranLevel() : 1, trait: 'none' }); },
   hireUnit(cls, veteran) {
@@ -584,8 +585,8 @@ const Game = {
   shopMaxTier() {
     return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
   },
-  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0))); },
-  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1)); }, // 세계 2 붉은 돛 형제단 신뢰: 판매가 +20%
+  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0) - (WORLD.landmarks ? this.lmShopCut() : 0))); },   // 세계 2: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
+  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * (WORLD.landmarks ? this.lmSellMul() : 1)); }, // 세계 2 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
 
   refreshShop() {
     const s = this.state;
@@ -631,7 +632,7 @@ const Game = {
   // 세력에서 빌린 장비, 출격 중인 단원의 장비(장착 잠금과 같은 규칙)는 단련할 수 없다. 난수를 쓰지 않는다.
   // 저장 호환: it.ref · it.base0 · stats.refines 는 없어도 된다 (옛 저장 그대로).
   REFINE_MAX: 5,
-  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0)); },
+  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0) * (WORLD.landmarks ? this.lmRefineMul() : 1)); },   // 세계 2 명소 (왕립 룬석 광산 -15%)
   // 길드가 가진 장비(창고 또는 단원이 착용) 와 그 착용자
   ownedItem(itemId) {
     const s = this.state;
@@ -722,7 +723,7 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1);
+    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1) * (WORLD.landmarks ? this.lmHealMul() : 1);   // 세계 2 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
       if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * 2));
