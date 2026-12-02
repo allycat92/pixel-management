@@ -41,6 +41,9 @@ check(K.every((k) => TERRAINS.includes(P[k].terrain)), 'terrains are the 8 exist
 check(K.every((k) => Number.isInteger(P[k].tier) && P[k].tier >= 0 && P[k].tier <= 5), 'tiers 0..5');
 check(K.every((k) => P[k].pos[0] >= 0 && P[k].pos[0] < V2.map.w && P[k].pos[1] >= 0 && P[k].pos[1] < V2.map.h), `pos inside ${V2.map.w}x${V2.map.h}`);
 check(K.every((k) => Array.isArray(P[k].places) && P[k].places.length > 0), 'every province has places');
+// 의뢰 제목의 장소 (places) 가 다른 지방의 이름·짧은 이름과 같으면 어디로 가는지 헷갈린다 (Q48: 은빛 숲 왕궁의 「엘프 유적」)
+const placeClash = K.flatMap((k) => P[k].places.filter((pl) => K.some((o) => o !== k && (P[o].name === pl || P[o].short === pl))).map((pl) => `${k}:${pl}`));
+check(!placeClash.length, `no place name equals another province's name ${placeClash.join(',')}`);
 const homes = K.filter((k) => P[k].home);
 check(homes.length === 1 && homes[0] === V2.home && V2.home === 'royal', `one home province '${V2.home}'`);
 check(K.every((k) => V2.regions[P[k].region]), 'every province has a region');

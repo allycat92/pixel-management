@@ -248,6 +248,9 @@ h3 { font-size: 14px; margin: 8px 0; }
 .forecast-help summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .forecast-help p { margin: 6px 0 0; }
 .forecast-line b { font-size: 1.15em; }
+.forecast-word { white-space: nowrap; }
+.quest-info > div.forecast-cell { flex-direction: column; align-items: flex-start; gap: 0; }   /* 예상 단어 아래 줄에 「1개 부대 기준」 (Q48) */
+.forecast-cell > .small { white-space: nowrap; }
 .forecast-scale { display: flex; gap: 4px; margin: 4px 0 2px; }
 .forecast-scale span { flex: 1; text-align: center; font-size: 11px; padding: 2px 0; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; opacity: 0.45; }
 .forecast-scale span.on { opacity: 1; font-weight: bold; border-color: currentColor; }
@@ -529,6 +532,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 /* ───────── 평판 혜택 / 전쟁 의뢰 ───────── */
 .chip.loan { margin-left: 6px; color: var(--gold); border-color: var(--accent); }
 .chip.war { margin-left: 4px; background: #8f2d3a; color: #fff; border-color: #5e1d26; }
+.chip.faction-chip { border-color: var(--fc); box-shadow: inset 3px 0 0 var(--fc); color: var(--ink); }   /* 봉인의 속삭임 부관의 「<세력> 소속」 배지 (세력 색) */
 .war-gold { color: var(--gold); font-weight: bold; }
 .perks { display: flex; flex-direction: column; gap: 1px; }
 
