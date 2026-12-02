@@ -304,7 +304,7 @@
     if (!WORLD.landmarks) return null;
     // 원군은 전투 모드의 전장에만 선다 (굴림 모드의 성공 확률은 원군을 보지 않는다). 아군 원군은 보낸 용병단이 지원 부대 자리를 다 채우면 서지 못한다 (js/muster.js)
     const rf = Game.battleMode() ? Game.lmReinforce(c) : null, out = [];
-    if (rf && rf.ally) out.push(el('div', { class: 'small good', text: `🏛 원군: ${rf.ally.unit} ${rf.ally.count} (${rf.ally.name}) — 지원 부대 자리가 남으면` }));
+    if (rf && rf.ally) out.push(el('div', { class: 'small good', text: `🏛 원군: ${Game.lmReinforceLabel(rf.ally.unit, rf.ally.count, rf.ally.name)} — 지원 부대 자리가 남으면` }));
     if (rf && rf.foe) out.push(el('div', { class: 'small bad', text: `🏛 적 원군: ${rf.foe.mon || FACTIONS[rf.foe.f].unitName} (${rf.foe.name})` }));
     if (c.lmFeather) out.push(el('div', { class: 'small good', text: `🪶 이기면 「${c.lmFeather}」` }));
     return out.length ? el('div', { class: 'landmark-note' }, out) : null;

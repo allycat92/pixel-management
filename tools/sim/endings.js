@@ -3,11 +3,17 @@
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
-//             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, scourge-cap, slain-news, landmarks (기본: 전부)
+//             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, scourge-cap, slain-news, landmarks, near-board (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
 //   landmarks (M7) 도 고정 굴림: 명소 효과가 주인을 따라 움직이는지, 재앙이 주인 효과·원군 자리를 물려받는지, 세계 1 은 그대로인지
+//     (GPT Q51: 잿불 요람은 story:titan:1 전에는 「산의 문」으로만, 본거지 명소는 1일 차부터 방문, 원군 글은 부대·정예 수)
+//   tiebreak-trigger (주인 결정 2026-12-02 8 「넓힘」) 고정 굴림: 작은 세력의 몰림·작은 재해는 발동을 막지 않고, 큰 재앙이 발동일 전에 깨어나면 취소
+//   near-board (GPT Q52) 고정 굴림: 세계 2 초반에 해 볼 만한 1~2일 의뢰가 없으면 먼 카드 한 장이 본거지 근처 ★1~2 의뢰로 바뀌는지, 세계 1 은 그대로인지
+//     (이동 일수는 보통 의뢰의 travelDays 그대로, 해 볼 만한 전쟁 의뢰는 바꾸지 않고 분쟁 카드는 괴물 카드 뒤에)
+//   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
+//   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1). 세계 1 은 건드리지 않는다.
 'use strict';
 const vm = require('vm');
@@ -15,7 +21,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'scourge-cap', 'slain-news', 'landmarks'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'scourge-cap', 'slain-news', 'landmarks', 'near-board'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -24,6 +30,17 @@ const check = (ok, msg, ctx) => { if (!ok) { fails++; console.log(`  FAIL ${msg}
 const V = (ctx, expr) => vm.runInContext(expr, ctx);
 // 억지로 손보는 날: 구원에서 게임이 끝나므로 (주인 결정 2026-12-02) 보통 판의 첫 재앙(봇 중앙값 123일) 전에 손본다 (예전 160일)
 const FORCE_DAY = 70;
+// 손볼 수 없던 판: FORCE_DAY 전에 깨어난 재앙이 게임이 끝날 때까지 살아 있어 (구원·어둠) 재앙 없는 날이 오지 않았다. 세계 난수에 따라 생기는
+// 판이라 (GPT Q52 가까운 의뢰가 난수 흐름을 바꾼 뒤 seed 1003: 63일 대두 → 199일 구원) 실패로 세지 않고 적어 두되, 시나리오마다 판의 3/4 이상은 손봐야 한다
+const forceSkipped = {};
+// (deferred-break·church-rebels 도 같은 규칙: 60일 뒤 재앙이 없는 날에 손보므로, 60일 전에 깨어난 재앙이 끝까지 살아 있으면 skipped — 마지막 인자 60)
+function notForced(G, st, name, done = st.done, from = FORCE_DAY) {
+  if (done) return null;
+  const s = G.state, cl = (s.calamityLog || [])[0];
+  if (!(cl && cl.day < from && (s.over || cl.endDay == null || cl.endDay >= s.day))) return null;
+  forceSkipped[name] = (forceSkipped[name] || 0) + 1;
+  return `skipped (calamity awake from day ${cl.day} to the end — no calamity-free day from ${from})`;
+}
 
 // 가장 큰 세력 (but: 빼고 고를 세력)
 function largest(G, but) { let top = null, n = 0; G.aliveFactions().forEach((f) => { const k = G.provincesOf(f).length; if (f !== but && k > n) { n = k; top = f; } }); return top; }
@@ -74,7 +91,8 @@ const S = {
       st.n = forceProvinces(G, ctx, st.f, 45);
     },
     after(G, ctx, st) {
-      const e = G.state.ending;
+      const e = G.state.ending, sk = notForced(G, st, 'conquest-ally');
+      if (sk) return sk;
       if (!check(st.done, 'forced')) return;
       check(e && e.key === 'conquest' && e.f === st.f && e.tier === 'ally', 'conquest ending, ally tier', JSON.stringify(e));
       return e ? `${e.key} ${e.f} ${e.tier} @${e.day}` : 'none';
@@ -89,7 +107,8 @@ const S = {
       st.n = forceProvinces(G, ctx, st.f, 45);
     },
     after(G, ctx, st) {
-      const e = G.state.ending;
+      const e = G.state.ending, sk = notForced(G, st, 'conquest-neutral');
+      if (sk) return sk;
       check(e && e.key === 'conquest' && e.f === st.f && e.tier === 'neutral', 'conquest ending, neutral tier', JSON.stringify(e));
       return e ? `${e.key} ${e.f} ${e.tier} @${e.day}` : 'none';
     },
@@ -108,7 +127,8 @@ const S = {
       if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); st.leak = loanLeak(G, s.totalWar.f); }
     },
     after(G, ctx, st) {
-      const s = G.state, tw = (s.totalWars || [])[0];
+      const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, st.but ? 'totalwar-other' : 'totalwar');
+      if (sk) return sk;
       if (!check(tw && tw.f === st.f && tw.day === st.started, 'total war started against the forced faction', JSON.stringify(tw))) return 'no total war';
       // 전면전이 재앙에 멈춘 동안 그 재앙을 토벌하면 구원으로 끝난다 (주인 결정 2026-12-02 「끝내기」), 재앙이 이기면 어둠
       check(!s.ending || ['liberation', 'hegemony'].includes(s.ending.key) || (['salvation', 'darkness'].includes(s.ending.key) && tw.paused),
@@ -143,7 +163,8 @@ const S = {
       }
     },
     after(G, ctx, st) {
-      const s = G.state, tw = (s.totalWars || [])[0];
+      const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, 'totalwar-calamity');
+      if (sk) return sk;
       if (!tw) { check(false, 'total war started'); return 'none'; }
       if (st.raised) check(st.pausedOk, 'calamity pauses the total war (no total wars left)');
       if (st.raised) check(st.leakPaused === false, 'no loans from the total-war foe while the war is paused by a calamity (Q41)', String(st.leakPaused));
@@ -187,6 +208,8 @@ const S = {
       }
     },
     after(G, ctx, st) {
+      const sk = notForced(G, st, 'deferred-break', st.step !== undefined, 60);
+      if (sk) return sk;
       if (!check(st.step >= 3, 'deferred-break sequence ran', `step ${st.step}`)) return `step ${st.step}`;
       check(st.cal1 === 'dead' && st.destroyed, 'second calamity up and crown destroyed by rebels');
       check(st.mid === 'resonance', 'crown cornered during another calamity: resonance first', st.mid);
@@ -216,6 +239,8 @@ const S = {
       }
     },
     after(G, ctx, st) {
+      const sk = notForced(G, st, 'church-rebels', st.step !== undefined, 60);
+      if (sk) return sk;
       if (!check(st.step === 2, 'church rebellion forced')) return 'not forced';
       check(st.c.done && st.c.how === 'rebels', 'church cornered because rebels hold its capital', JSON.stringify(st.c));
       check(st.nAfter > G.startProvinces('church') * 0.5, 'church still held more than half of its start provinces');
@@ -716,6 +741,111 @@ const U = {
     }
     return out.join(' · ');
   },
+  // 발동 조건 (주인 결정 2026-12-02 8): 「100일까지 큰 재앙이 깨어나지 않았을 때」. 작은 봉인 수호 세력(야를 연맹)의 몰림과 그 재해, 작은 세력(흑수)의
+  // 몰림은 100일 판정도 발동일까지의 날도 막지 않는다. 발동일 전에 큰 재앙이 깨어나면 취소, 100일 전에 깨어났으면 그 판에는 없다
+  'tiebreak-trigger'() {
+    const out = [];
+    const fresh = (seed) => { const { G, ctx } = freshGame(2, mulberry(seed)); G.state.rep = 100000; G.state.pendingReports = []; return { G, ctx, s: G.state }; };
+    const corner = (s, f) => { (s.cornered = s.cornered || {})[f] = { q: 0, done: s.day, how: 'quarter', cause: 'war' }; };
+    // 1. 야를 연맹이 몰려 얼음 옥좌의 재해가 깨어나고 흑수도 몰린 판: 100일에 발동일을 뽑고, 창 안에서 흑수가 다시 몰려도 그날 발동한다
+    {
+      const { G, s } = fresh(9100);
+      s.day = 60; corner(s, 'jarls'); G.breakSeal(G.sealByKey('icethrone'), 'jarls'); corner(s, 'marsh');
+      check(!!s.scourge && !s.calamity, 'jarls cornered: the ice-throne scourge rises, no great calamity', `${s.scourge && s.scourge.key} ${s.calamity}`);
+      s.day = 100; G.tiebreakDaily();
+      const tb = s.tiebreak, at = tb && tb.at;
+      check(tb && at >= 100 && at <= 130 && !tb.skip && !tb.cancelled, 'minor cornering and a lesser scourge before day 100 do not block the draw', JSON.stringify(tb));
+      for (let d = 101; d <= 130 && !s.tiebreak.f && !s.tiebreak.cancelled; d++) { s.day = d; if (d === 101) corner(s, 'corsairs'); G.tiebreakDaily(); }
+      check(s.tiebreak.f && s.tiebreak.day === at && !s.tiebreak.cancelled, 'fires on the drawn day (a minor cornered inside the window does not cancel)', JSON.stringify({ at, f: s.tiebreak.f, day: s.tiebreak.day, c: s.tiebreak.cancelled }));
+      out.push(`minors+scourge: drawn ${at}, fired ${s.tiebreak.f}@${s.tiebreak.day}`);
+    }
+    // 2. 100일에 발동일을 뽑은 뒤 그날 전에 큰 재앙(서리 무덤 → 망자 군단)이 깨어나면 취소, 창이 끝날 때까지 발동하지 않는다
+    {
+      const { G, s } = fresh(9101);
+      s.day = 100; G.tiebreakDaily();
+      s.tiebreak.at = 125;
+      s.day = 101; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
+      G.tiebreakDaily();
+      check(s.calamity === 'dead' && s.tiebreak.cancelled === 101 && !s.tiebreak.f, 'a great calamity before the drawn day cancels', JSON.stringify(s.tiebreak));
+      for (let d = 102; d <= 131; d++) { s.day = d; G.tiebreakDaily(); }
+      check(!s.tiebreak.f, 'never fires after the cancel');
+      out.push(`calamity day 101 -> cancelled ${s.tiebreak.cancelled}`);
+    }
+    // 3. 100일 전에 큰 재앙이 깨어났으면 (토벌되었어도) 100일 판정에서 건너뛴다
+    {
+      const { G, s } = fresh(9102);
+      s.day = 90; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
+      s.day = 100; G.tiebreakDaily();
+      check(s.tiebreak && s.tiebreak.skip === 100 && !s.tiebreak.at, 'a great calamity before day 100: skipped', JSON.stringify(s.tiebreak));
+      out.push(`calamity day 90 -> skip ${s.tiebreak.skip}`);
+    }
+    return out.join(' · ');
+  },
+  // 세계 2 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard, js/contract.js nearBoardCheck): 먼 카드뿐인 게시판 → 한 장이 본거지 근처 ★1~2·1~2일 의뢰로.
+  // 해 볼 만한 1~2일 의뢰가 want 장 있으면 그대로, 한 번에 한 장씩 max 장까지, until 일 뒤에는 없음, 세계 1 에는 조정값이 없어 게시판·난수 그대로
+  'near-board'() {
+    const out = [];
+    for (const mode of ['roll', 'battle']) {
+      const { G, ctx } = freshGame(2, mulberry(5150));
+      const s = G.state, N = V(ctx, 'WORLD.tuning.nearBoard'), HOPS = V(ctx, 'HOPS');
+      if (mode === 'battle') G.setResolve('battle');
+      s.day = 10;
+      const far = () => { s.contracts = []; for (let i = 0; i < 4; i++) { const c = G.makeContract({ province: 'frost', issuer: G.owner('frost'), type: 'hunt', level: 9, days: 5 }); s.contracts.push(c); } };
+      far();
+      const ids = s.contracts.map((c) => c.id);
+      G.nearBoardCheck();
+      const nc = s.contracts.filter((c) => c.nearHome);
+      check(nc.length === 1 && s.contracts.length === 4 && s.contracts.filter((c) => ids.includes(c.id)).length === 3, `${mode}: one far card replaced per check`, s.contracts.map((c) => `${c.id}:${c.days}${c.nearHome ? '*' : ''}`).join(' '));
+      const c = nc[0];
+      check(c && HOPS[c.province] <= N.hops && c.level >= N.levels[0] && c.level <= N.levels[1] && c.days >= N.days[0] && c.days <= N.days[1] && c.cat === 'monster',
+        `${mode}: near card within ${N.hops} hops, ★${N.levels.join('-')}, ${N.days.join('-')} days`, c && `${c.province} hops ${HOPS[c.province]} ★${c.level} ${c.days}d ${c.cat}`);
+      // 이동 일수는 보통 의뢰와 같은 규칙 (travelDays: rand(1,2) + hops-1 - 지부 - 길 명소) — 같은 영지의 카드보다 빠르지 않다
+      const minDays = (q) => Math.max(1, 1 + Math.max(0, HOPS[q] - 1) - (s.branches[q] ? 1 : 0) - G.lmTravel(q));
+      const nearSeen = [];
+      for (let i = 0; i < 30; i++) { far(); G.nearBoardCheck(); s.contracts.filter((x) => x.nearHome).forEach((x) => nearSeen.push(x)); }
+      const fast = nearSeen.filter((x) => x.days < minDays(x.province));
+      check(nearSeen.length === 30 && !fast.length && nearSeen.every((x) => x.days <= N.days[1]), `${mode}: near-card travel follows travelDays (never faster than another card there)`,
+        fast.map((x) => `${x.province} hops ${HOPS[x.province]} ${x.days}d`).join(' ') || nearSeen.length);
+      // 전쟁 의뢰는 바꾸지 않고, 평시 분쟁은 괴물 카드 뒤에
+      {
+        s.contracts = [];
+        const mk = (o) => { const x = G.makeContract(Object.assign({ level: 9, days: 5 }, o)); s.contracts.push(x); return x; };
+        const fs = V(ctx, 'FACTION_KEYS').filter((f) => !V(ctx, 'FACTIONS')[f].minor && G.willHire(f));
+        let wa = null, pe = null;
+        fs.forEach((a) => fs.forEach((b) => { if (a !== b) { if (G.atWar(a, b)) wa = wa || [a, b]; else pe = pe || [a, b]; } }));
+        const war = mk({ province: 'frost', issuer: wa[0], target: wa[1], type: 'raid', level: 1 }), mon = mk({ province: 'frost', issuer: G.owner('frost'), type: 'hunt' });
+        const peace = mk({ province: 'frost', issuer: pe[0], target: pe[1], type: 'raid' });
+        const warOk = war.war && !peace.war && peace.cat === 'conflict';
+        G.nearBoardCheck();
+        const step1 = s.contracts.includes(war) && !s.contracts.includes(mon) && s.contracts.includes(peace);
+        G.nearBoardCheck();
+        const step2 = s.contracts.includes(war) && (N.max < 2 || N.want < 2 || !s.contracts.includes(peace));
+        check(warOk && step1 && step2, `${mode}: a far war card the guild can win (★1) is never replaced, the monster card goes before the conflict card`, `${wa} ${pe} ${warOk} ${step1} ${step2}`);
+        // 해 볼 수 없는 전쟁 의뢰(★12)는 바꿀 수 있다
+        s.contracts = []; const warLow = mk({ province: 'frost', issuer: wa[0], target: wa[1], type: 'raid', level: 12 });
+        G.nearBoardCheck();
+        check(warLow.war && !s.contracts.includes(warLow) && s.contracts.some((x) => x.nearHome), `${mode}: a far war card the guild cannot win is replaced`);
+      }
+      // 하루에 한 장씩, 게시판·출격 중을 합쳐 max 장까지 (가까운 카드는 해 볼 만한 짧은 의뢰로 센다 — want 장이 되면 그친다)
+      far(); for (let i = 0; i < 4; i++) G.nearBoardCheck();
+      const nn = s.contracts.filter((x) => x.nearHome).length;
+      check(nn === Math.min(N.max, N.want) && s.contracts.length === 4, `${mode}: one card per check, at most ${N.max} (want ${N.want})`, nn);
+      // 해 볼 만한 짧은 의뢰가 이미 want 장 있으면 바꾸지 않는다
+      far(); for (let i = 0; i < N.want; i++) s.contracts.push(G.makeContract({ province: 'royal', issuer: 'crown', type: 'hunt', level: 1, days: 1 }));
+      const before = JSON.stringify(s.contracts.map((x) => x.id));
+      G.nearBoardCheck();
+      check(JSON.stringify(s.contracts.map((x) => x.id)) === before, `${mode}: ${N.want} winnable 1-day cards keep the board`);
+      far(); s.day = N.until + 1; G.nearBoardCheck();
+      check(!s.contracts.some((x) => x.nearHome), `${mode}: nothing after day ${N.until}`);
+      out.push(`${mode} ${c && `${c.province}/★${c.level}/${c.days}d`}`);
+    }
+    {
+      const { G, ctx } = freshGame(1, mulberry(5150));
+      check(V(ctx, 'WORLD.tuning.nearBoard') == null, 'world 1 has no near-board tuning (board and RNG unchanged)');
+      out.push('world1 ok');
+    }
+    return out.join(' · ');
+  },
   'scourge-cap'() {
     const MAX = 4, out = [];
     // 3 → 4 허용, 확장한 땅은 직전 주인(자유 도시)을 적어 둔다
@@ -921,6 +1051,7 @@ const U = {
     const { G, ctx } = freshGame(2, mulberry(4172));
     const s = G.state, LM = V(ctx, 'WORLD.landmarks');
     s.rep = 100000;   // 모든 지방을 연다 (provinceOpen)
+    check(s.landmarksSeen && s.landmarksSeen.royal === 1, 'home landmark seen from day 1 (new game, before any lmDaily)', JSON.stringify(s.landmarksSeen));
     G.lmDaily();      // 첫날: 주인만 적는다
     check(s.lmHeld && s.lmHeld.runemine === 'crown' && G.landmarkSeen('royal'), 'first day records holders and the home landmark as seen', JSON.stringify(s.landmarksSeen));
     // 주인 효과: 국력
@@ -1007,11 +1138,36 @@ const U = {
     check(!G.landmarkSeen('frost'), 'frost not seen yet');
     G.lmVisit('frost'); G.lmVisit('granary');
     check(s.landmarksSeen.frost === s.day && G.landmarkSeen('granary'), 'visit recorded', JSON.stringify(s.landmarksSeen));
+    // 원군 글은 부대와 정예 수 (GPT Q51: 「왕실 근위대 2」 인데 3명이 섰다 — 부대 3~4명 중 앞 count 명이 정예)
+    check(G.lmReinforceText(LM.pactflame) === `${LM.pactflame.reinforce.unit} 부대 (정예 ${LM.pactflame.reinforce.count}명 포함)` && g.units.length > LM.pactflame.reinforce.count
+      && G.lmReinforceLabel('u', 2, 'L') === 'u 부대 (L, 정예 2명 포함)',
+      'reinforcement text names the group and its elites', `${G.lmReinforceText(LM.pactflame)} / ${g.units.length} units`);
+    // 해금 전 누설 (GPT Q51, SPOILERS.md 4): 잿불 요람은 story:titan:1 전에는 주인이 누구든 「산의 문」, 어느 명소 글에도 「용의 맹약」이 없다. 해금 뒤에는 본래 이름
+    {
+      const em = LM.embercradle, ho = G.owner(em.province), tc = s.captains.titan, ch0 = tc.ch;
+      const allText = () => Object.values(LM).map((l) => G.lmLines(l).map((x) => x.join(': ')).join(' / ')).join(' | ');
+      check(!G.gateLinked() && G.lmOwnerTags(em) === '봉인지 (산의 문)' && !allText().includes('용의 맹약'), 'ember cradle reads 산의 문 before story:titan:1', G.lmOwnerTags(em));
+      G.setOwner(em.province, 'crown');
+      check(G.lmOwnerTags(em) === '봉인지 (산의 문)' && !allText().includes('용의 맹약'), 'still 산의 문 when the crown holds it', G.lmOwnerTags(em));
+      G.setOwner(em.province, ho);
+      tc.ch = 2;
+      check(G.gateLinked() && G.lmOwnerTags(em) === '봉인지 (용의 맹약)', 'after story:titan:1 the seal name shows', G.lmOwnerTags(em));
+      tc.ch = ch0;
+    }
     // 설명 글: 모든 명소가 빈칸·undefined 없이
     const bad = Object.values(LM).filter((l) => G.lmLines(l).some(([a, b]) => !b || /undefined|null|NaN/.test(a + b)));
     check(!bad.length, 'landmark lines are filled', bad.map((l) => l.key).join(','));
     check(reload(G), 'save/reload round trip with landmark state');
     out.push(`crown ${pw0.crown}->${pw1.crown}, north ${pw0.north}->${pw1.north}, ${cal} +${G.lmPower(cal) - calPw0}, foe group 「${fg && fg.name}」`);
+    // 본거지 방문 (GPT Q51): 1일 차에 출격해 2일 차에 다른 명소에서 돌아와도 (lmDaily 전) 본거지는 1일 차 방문으로 남는다. 장부가 없던 옛 저장은 처음 본 날로
+    {
+      const { G: G3, ctx: c3 } = freshGame(2, mulberry(31));
+      const s3 = G3.state, kb = V(c3, 'WORLD.landmarks.kingsbridge.province');
+      s3.day = 2; G3.lmVisit(kb);
+      check(s3.landmarksSeen.royal === 1 && s3.landmarksSeen[kb] === 2 && G3.landmarkSeen('royal'), 'home stays a day-1 visit when the first return is elsewhere', JSON.stringify(s3.landmarksSeen));
+      delete s3.landmarksSeen; s3.day = 5; G3.lmVisit(kb);
+      check(s3.landmarksSeen.royal === 5 && s3.landmarksSeen[kb] === 5, 'old save without the ledger: home recorded on first sight', JSON.stringify(s3.landmarksSeen));
+    }
     // 깃털: 성광 봉인(가라앉은 수도원)은 교단 우호 45+ 에서 봉인 강화 의뢰 → 이기면 깃털
     {
       const { G: G2 } = freshGame(2, mulberry(77));
@@ -1069,6 +1225,7 @@ SCEN.forEach((name) => {
     console.log(`  seed ${1000 + i}: day ${r.day} ${line}`);
   }
   console.log(`  endings: ${JSON.stringify(out)}`);
+  if (forceSkipped[name]) check(forceSkipped[name] * 4 <= RUNS, `${name}: at least 3/4 of the runs forced`, `${forceSkipped[name]} of ${RUNS} skipped`);
 });
 console.log(`\n${fails ? `${fails} check(s) failed` : 'all checks passed'}`);
 process.exit(fails ? 1 : 0);

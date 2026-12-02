@@ -86,7 +86,7 @@ const WORLD_V2 = {
     "\uc2dc\ub4e0 \uad81\uc218 \ub9ac\uc0e4\uc5d8": {"tpl": "imp", "arch": "caster", "pal": {"M": "#5a6a2a", "D": "#36401a", "A": "#8a6a3a", "E": "#b5d43a"}, "big": true, "boss": true},
     "\uc775\uc0ac\ud55c \uc81c\ub3c5 \ubcfc\ud06c": {"tpl": "imp", "arch": "brute", "pal": {"M": "#2e5a6a", "D": "#173a46", "A": "#c9c2b8", "E": "#7ef0ff"}, "big": true, "boss": true},
   },
-  tuning: {"warCap": 5, "warCapPer": 2, "pressChance": 0.7, "pressMul": 2.5, "focusDays": 12, "provinceWeight": 1.7528, "modCap": 0.25, "startControl": {"core": 70, "border": 50}, "campaignFlipAt": 50, "lastStandShare": 0.25, "afterCalamityPay": 0.67},
+  tuning: {"warCap": 5, "warCapPer": 2, "pressChance": 0.7, "pressMul": 2.5, "focusDays": 12, "provinceWeight": 1.7528, "modCap": 0.25, "startControl": {"core": 70, "border": 50}, "campaignFlipAt": 50, "lastStandShare": 0.25, "afterCalamityPay": 0.67, "nearBoard": {"until": 45, "hops": 2, "levels": [1, 2], "days": [1, 2], "band": 2, "chance": 0.5, "max": 2, "want": 2}},
   factionInfo: {
     "crown": {"tier": "major", "alignment": "order", "homeland": ["crownlands"], "seal": "용의 맹약 (공동 수호: 맹약의 불)", "doctrine": {"name": "왕권 확립", "motto": "반역자는 왕의 검을 받으리라", "aggression": 1.3, "warAt": -45, "peaceAt": 65, "reach": 1, "defense": 0.8, "targets": {"north": 2.5, "clans": 1.2}, "drift": {"north": -3, "church": 1}, "bias": ["siege", "raid", "counterspy"]}},
     "north": {"tier": "major", "alignment": "order", "homeland": ["duchies", "frostmarch"], "seal": "서리 무덤의 봉인", "doctrine": {"name": "자치 수호", "motto": "북부는 굴복하지 않는다", "aggression": 0.8, "warAt": -60, "peaceAt": 45, "reach": 1, "defense": 0.9, "targets": {"crown": 1.6}, "drift": {"crown": -1, "cities": 1, "jarls": 1}, "bias": ["sabotage", "warDefense", "rescue"]}},

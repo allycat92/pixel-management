@@ -29,6 +29,7 @@ Object.assign(Game, {
     });
     s.wars = [];
     INITIAL_WARS.forEach(([a, b]) => this.startWar(a, b, true));
+    if (WORLD.landmarks) this.lmSeenHome();   // 세계 2: 본거지의 명소는 1일 차부터 가 본 곳 (GPT Q51)
   },
 
   // ───────── 세력 생존 ─────────
@@ -929,7 +930,7 @@ Object.assign(Game, {
   },
 
   // ───────── 세계 2 타이 브레이커 「봉인의 속삭임」 (migration.md §5 Tie-breaker, M6; world_v2.json tiebreaker) ─────────
-  // 100일까지 아무도 무너지지 않으면 (멸망·몰림이 한 번도 없고 큰 재앙도 없으면) 100~130일 가운데 하루, 큰 봉인을 지키는 큰 세력 하나가
+  // 100일까지 큰 재앙이 깨어나지 않았으면 (주인 결정 2026-12-02 8 — 작은 세력의 몰림·작은 재해는 막지 않는다) 100~130일 가운데 하루, 큰 봉인을 지키는 큰 세력 하나가
   // 극단적으로 강해진다 (국력 ×2, 줄지 않음). 사건은 셋 중 하나로만 끝난다 (주인 결정 2026-12-02 5 「결판 아닌 걸로」): 그 세력 자신의 큰 봉인이
   // 깨짐 (용의 맹약은 어느 수호 세력 쪽이든), 그 세력이 실제로 싸운 수호 세력이 그 전쟁으로 몰려 봉인이 깨짐 (이미 돌던 반란이 수도를 쥔 몰림은 아니다),
   // 그 세력이 영지 45곳 (제패 또는 전면전). 상관없는 곳의 봉인 붕괴는 결판이 아니다 — 사건은 열린 채 남고, 그 재앙과 싸우는 대동맹 동안에는
@@ -937,7 +938,7 @@ Object.assign(Game, {
   // 영웅은 그 세력 소속이다 (주인 결정 6): 길드는 적대(영웅 토벌·영웅이 지휘하는 의뢰), 편승(그 세력의 전쟁·결전 의뢰 — 영웅이 아군으로 함께 싸운다),
   // 방관 가운데 고른다. 한 판에 한 번. 세계 1 에는 WORLD.tiebreaker 가 없어 아래는 돌지 않는다 (난수도 뽑지 않는다).
   // s.tiebreak 는 세계 2 의 하루가 처음 볼 때 만든다 (s.cornered 와 같은 방식 — 옛 저장도 그대로 돈다, SAVE_VERSION 그대로):
-  //   { at: 발동일, skip: 100일에 이미 누가 무너져 없는 판, cancelled: 발동 전에 누가 몰려 취소된 날,
+  //   { at: 발동일, skip: 100일에 이미 큰 재앙이 깨어나 없는 판, cancelled: 발동 전에 큰 재앙이 깨어나 (또는 전면전으로) 취소된 날,
   //     day, f, seal, gate, power: 국력 배율 가산, boosts: 안전장치 횟수, allies: 공포 연합, heroes: [영웅], end, endDay, endSeal, endBy,
   //     seen: 결판을 따져 본 재앙 기록 수 (s.calamityLog 색인), passed: [결판이 아니었던 봉인 붕괴 { day, seal, by, why }],
   //     collapsed: 끝내 결판이 없어 속삭임이 그 세력의 큰 봉인을 깬 날 (rules.collapse — 발동 180일 뒤, 모든 발동이 365일 전에 결판나게) }
@@ -953,15 +954,15 @@ Object.assign(Game, {
     if (f === tb.f) return 1 + tb.power;
     return tb.allies.includes(f) && this.atWar(f, tb.f) ? 1 + this.tbRules().fearStrength : 1;
   },
-  // 아직 아무도 무너지지 않았는가: 멸망·몰림이 한 번도 없고, 큰 재앙이 깨어난 적이 없고, 전면전도 없다
-  // (시험 장치 Game.tbForce — tools/sim/bot.js SIM_TB_FORCE=1: 멸망·몰림 기록은 보지 않는다. 발동 비율이 낮아 결말을 재려고 쓴다)
+  // 아직 큰 재앙이 깨어나지 않았는가 (주인 결정 2026-12-02 8 「넓힘」): 큰 재앙이 깨어난 적이 없고, 전면전도 없다.
+  // 작은 세력·작은 봉인 수호 세력(야를 연맹·칸국)의 몰림·멸망과 작은 재해(s.scourge)는 막지 않는다. 큰 봉인 수호 세력이 몰리면
+  // 그 봉인이 깨져 큰 재앙이 깨어나므로 (cornerDaily → breakSeal) 따로 볼 것이 없다. 옛 조건(멸망·몰림이 한 번도 없을 때)은 봇 144판 중
+  // 3판이 1년 내내 큰 재앙·엔딩 없이 끝났다 (Q48 자연 플레이에서도 흑수 몰림으로 미발동). 시험 장치 Game.tbForce 는 이제 같은 조건이다
   tbCalm() {
     const s = this.state;
-    if (s.over || s.calamity || s.calamityDefeated || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end)) return false;
-    if (this.tbForce) return true;
-    return !(s.destroyed || []).length && !Object.values(s.cornered || {}).some((c) => c.done);
+    return !(s.over || s.calamity || s.calamityDefeated || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end));
   },
-  // 하루 한 번 (sealWorldDaily — 몰림 판정 뒤라 그날 몰린 세력이 있으면 발동하지 않는다). 게임이 끝난 날에도 결말만은 적는다
+  // 하루 한 번 (sealWorldDaily — 몰림 판정 뒤라 그날 큰 봉인 수호 세력이 몰려 큰 재앙이 깨어났으면 발동하지 않는다). 게임이 끝난 날에도 결말만은 적는다
   tiebreakDaily() {
     const s = this.state, R = this.tbRules();
     if (!R) return;
@@ -974,14 +975,14 @@ Object.assign(Game, {
     if (s.over) return;
     if (!tb) {
       if (s.day < R.window[0]) return;
-      // 판정하는 날 (100일): 아직 아무도 무너지지 않았으면 그날 세계 난수 한 번으로 발동일을 고른다. 아니면 이 판에는 없다
+      // 판정하는 날 (100일): 아직 큰 재앙이 깨어나지 않았으면 그날 세계 난수 한 번으로 발동일을 고른다. 아니면 이 판에는 없다
       if (!this.tbCalm()) { s.tiebreak = { skip: s.day }; return; }
       // 옛 저장 (M6 전에 저장해 100일 뒤에 불러옴): 창이 지났으면 이 판에는 없고, 창 안이면 남은 날 가운데서 고른다 (보통 판은 100일 — 그대로)
       if (s.day > R.window[1]) { s.tiebreak = { skip: s.day, late: true }; return; }
       tb = s.tiebreak = { at: randBy(Math.random, Math.max(s.day, R.window[0]), R.window[1]) };
     }
     if (tb.skip || tb.cancelled) return;
-    if (!this.tbCalm()) { tb.cancelled = s.day; return; }   // 그 사이에 누가 몰리면 취소
+    if (!this.tbCalm()) { tb.cancelled = s.day; return; }   // 그 사이에 큰 재앙이 깨어나면 (전면전이 열리면) 취소
     if (s.day >= tb.at) this.fireTiebreak();
   },
   // 맞닿은 살아 있는 세력 (작은 세력 포함. 재앙·재해·반군·주민은 FACTION_KEYS 가 아니다)
@@ -997,7 +998,7 @@ Object.assign(Game, {
     const old = s.tiebreak, tb = (s.tiebreak = { at: old && !old.f && old.at ? old.at : s.day });   // 시험 장치가 억지로 부르면 skip·cancelled 기록은 버린다
     const greatOf = (g) => this.sealsOf(g).find((x) => x.grade === 'great');
     const cands = this.aliveFactions().filter((g) => !FACTIONS[g].minor && greatOf(g) && this.provincesOf(g).length && !this.totalWarFoe(g)
-      && !(s.cornered && s.cornered[g] && s.cornered[g].done));   // 이미 몰린 세력은 봉인을 다시 깰 수 없다 (시험 장치 tbForce 에서만 생긴다)
+      && !(s.cornered && s.cornered[g] && s.cornered[g].done));   // 이미 몰린 세력은 봉인을 다시 깰 수 없다 (큰 봉인 수호 세력이 몰리면 큰 재앙이 깨어나 발동하지 않으므로 시험 장치에서만 생긴다)
     if (!cands.length) { tb.cancelled = s.day; return null; }
     const f = force && cands.includes(force) ? force : pick(cands);
     const seal = greatOf(f), gate = !!seal.gate && seal.keepers.indexOf(f) > 0;   // 부족 연합 쪽은 「산의 문」으로만 적는다 (SPOILERS.md 4)
@@ -1526,7 +1527,7 @@ Object.assign(Game, {
   // 매일 (worldDaily 끝): 명소의 주인이 바뀌었으면 세계 소식 한 줄 (어느 길로 바뀌었든 — 일상 압박·결전·재앙 대두·반란). 첫날은 적기만 한다
   lmDaily() {
     const s = this.state, all = this.lmIdx().all;
-    if (!s.landmarksSeen) { s.landmarksSeen = {}; if (this.lmAt(homeProvince()).length) s.landmarksSeen[homeProvince()] = s.day; }
+    this.lmSeenHome();
     if (!s.lmHeld) { s.lmHeld = {}; all.forEach((l) => { s.lmHeld[l.key] = this.owner(l.province); }); return; }
     all.forEach((l) => {
       const o = this.owner(l.province), was = s.lmHeld[l.key];
@@ -1540,9 +1541,17 @@ Object.assign(Game, {
   // 길드의 첫 방문 (의뢰를 마치고 돌아온 날 — 이기든 지든): s.landmarksSeen[영지] = 날. M8 역사 탭의 해금 키 landmark:<영지>
   lmVisit(p) {
     const s = this.state;
-    if (!WORLD.landmarks || !this.lmAt(p).length) return;
-    s.landmarksSeen = s.landmarksSeen || {};
+    if (!WORLD.landmarks) return;
+    this.lmSeenHome();
+    if (!this.lmAt(p).length) return;
     if (s.landmarksSeen[p] == null) s.landmarksSeen[p] = s.day;
+  },
+  // 본거지의 명소 (맹약의 불)는 처음부터 가 본 곳이다 (GPT Q51): 새 게임 1일 차에 적고 (initWorld), 장부가 없던 옛 저장·망명으로 옮긴
+  // 본거지는 lmVisit·lmDaily 가 처음 볼 때 그날로 적는다. 난수를 쓰지 않는다 (세계 1 에는 WORLD.landmarks 가 없어 부르지 않는다)
+  lmSeenHome() {
+    const s = this.state, h = homeProvince();
+    s.landmarksSeen = s.landmarksSeen || {};
+    if (h && this.lmAt(h).length && s.landmarksSeen[h] == null) s.landmarksSeen[h] = s.day;
   },
   landmarkSeen(p) { return !!(this.state.landmarksSeen && this.state.landmarksSeen[p] != null); },
   // 깃털 이름 (guild.feather 의 글 「봉인 강화 의뢰 → 서리 깃털」에서). 천사 이름은 쓰지 않는다
@@ -1590,13 +1599,18 @@ Object.assign(Game, {
   // ── 짧은 한국어 설명 (지역 패널·지도 풍선·소식). 게임이 실제로 쓰는 효과만 적는다 (숨은 진실·악의 길·하늘의 문은 적지 않는다 — SPOILERS.md) ──
   lmRegionName(r) { return (WORLD.regions[r] || {}).name || r; },
   // 어떤 곳인가 (힘이 아니다 — 지역 패널·풍선의 「명소」 줄): 수도, 봉인지, 보스의 둥지
+  // 봉인지 이름은 lmSealName (용의 맹약의 둘째 자물쇠 — 잿불 요람 — 는 gateLinked 전에는 「산의 문」, GPT Q51)
   lmOwnerTags(l) {
     const o = l.owner || {}, out = [];
     if (o.capital && FACTIONS[o.capital]) out.push(`${FACTIONS[o.capital].short} 수도`);
-    if (o.seal) { const z = this.sealByKey(o.seal); if (z) out.push(`${z.grade === 'great' ? '' : '작은 '}봉인지 (${z.name})`); }
+    if (o.seal) { const z = this.sealByKey(o.seal); if (z) out.push(`${z.grade === 'great' ? '' : '작은 '}봉인지 (${this.lmSealName(l, z)})`); }
     if (o.bossLair && BOSSES[o.bossLair]) out.push(`${BOSSES[o.bossLair].name}의 둥지`);
     return out.join(', ');
   },
+  // 명소가 지키는 봉인의 이름 (지역 패널·풍선). 용의 맹약처럼 두 자물쇠(seals[].gate)가 있는 봉인의 명소는 둘째 수호 세력 쪽 자물쇠의 자리다
+  // (잿불 요람 — 부족 연합의 「산의 문」; 왕국 쪽 맹약의 불은 수도 명소라 봉인지 태그가 없다). 두 자물쇠가 한 봉인이라는 것은 숨은 진실이라
+  // (docs/world_v2/SPOILERS.md 4, story:titan:1) gateLinked 전에는 주인이 누구든 공개 이름 「산의 문」으로만 적는다 — lmWeekly 와 같은 해금 키
+  lmSealName(l, z) { return z.gate && !this.gateLinked() ? z.gate.name : z.name; },
   // 주인이 받는 효과 (게임이 쓰는 값만). 소식의 「힘을 얻습니다」와 「주인」 줄
   lmOwnerText(l) {
     const o = l.owner || {}, out = [], R = this.lmRegionName(PROVINCES[l.province].region);
@@ -1640,7 +1654,10 @@ Object.assign(Game, {
     if (out.length && this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) out.push(`${FACTIONS[l.owner.capital].short} 신뢰 혜택과 겹치지 않음`);
     return out.join(', ');
   },
-  lmReinforceText(l) { return l.reinforce && this.lmNeeds(l) ? `${l.reinforce.unit} ${l.reinforce.count}` : ''; },
+  // 원군은 한 부대 (3~4명, js/muster.js GROUP_MIN~MAX)이고 그 앞 count 명이 정예(우두머리 등급)다 — 숫자를 부대 인원으로 읽지 않게 (GPT Q51)
+  // from: 명소 이름 (의뢰 카드 — 괄호 하나로 「왕실 근위대 부대 (맹약의 불, 정예 2명 포함)」)
+  lmReinforceLabel(unit, count, from) { return `${unit} 부대 (${from ? `${from}, ` : ''}정예 ${count}명 포함)`; },
+  lmReinforceText(l) { return l.reinforce && this.lmNeeds(l) ? this.lmReinforceLabel(l.reinforce.unit, l.reinforce.count) : ''; },
   // 재앙이 쥐면 (게임이 쓰는 특수 효과만): 둥지 회복, 지역 공격, 원군 괴물
   lmCalamityText(l) {
     const c = l.calamityHeld;
@@ -1663,7 +1680,7 @@ Object.assign(Game, {
     const lib = l.guild && l.guild.freedRecruits;   // 해방 의뢰는 주인이 아니라 해방하는 쪽이 낸다 (제 우호 조건을 글에 적는다)
     if (gt) lines.push([this.lmPerkHome(l) ? '길드' : lib ? `길드${this.lmLiberator(l) ? ' ✓' : ''}` : `길드${this.lmOpen(l) ? ' ✓' : FACTIONS[f].neutral ? '' : ' (우호 45+)'}`, gt]);
     const rt = this.lmReinforceText(l);
-    if (rt) lines.push(['원군', cal ? `${FACTIONS[f].unitName} (재앙의 괴물)` : `${rt} (주인 세력이 이 지역에서 낸 의뢰)`]);
+    if (rt) lines.push(['원군', cal ? `${FACTIONS[f].unitName} (재앙의 괴물)` : `${rt} · 주인 세력이 이 지역에서 낸 의뢰`]);
     const ct = this.lmCalamityText(l);
     const only = l.calamityHeld && FACTIONS[l.calamityHeld.only];   // only: 그 재앙만 (맹약의 불·와이번 둥지 — 마물 군단, 겨울문 요새 — 망자 군단)
     if (ct) lines.push([only ? `${only.name}${josa(only.name, '이', '가')} 쥐면` : '재앙이 쥐면', ct]);
