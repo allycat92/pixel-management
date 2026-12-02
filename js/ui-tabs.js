@@ -81,7 +81,7 @@
         el('p', { class: 'muted small', text: '부관 키트(강화 기본기 · 특기)는 특별 용병과 세력 정예만 씁니다. 일반 대원은 대리 부관으로 서서 자기 키트로 싸웁니다. 같은 용병단 안이라 결속도는 떨어지지 않습니다.' }),
         list.length ? el('div', { class: 'list' }, list.map((m) => el('div', { class: 'row' }, mini(m.look),
           el('div', { class: 'grow' }, el('div', { text: `${m.name} Lv. ${m.level}` }),
-            el('div', { class: 'small muted', text: `${Game.className(m)} · ${Game.hasAideKit(m) ? `부관 키트: ${Game.aideKitOf(m).map((b) => b.name).join(' · ')}` : '대리 부관 (자기 키트)'}` })),
+            el('div', { class: 'small muted', text: `${Game.className(m)} · ${Game.hasAideKit(m) ? `부관 키트: ${Game.aideKitOf(m).map((b) => b.name).join(' · ')}${Game.aidePassiveOf(m) ? ` · ◇ ${Game.aidePassiveOf(m).name} (${Game.aidePassiveOf(m).role})` : ''}` : '대리 부관 (자기 키트)'}` })),
           el('button', { class: 'btn small', text: aide ? '맞바꾸기' : '부관으로', onclick: () => { Game.setAide(c.id, m.id); UI.closeModal(); } }))))
           : el('p', { class: 'muted small', text: '부관으로 세울 대원이 없습니다.' }),
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
@@ -990,7 +990,7 @@
         })) : null,
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-        passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true } }, { compact: true }),
+        passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(key) }, { compact: true }),
       cs.status === 'pursuing' && C.chapters[cs.ch] ? el('div', { class: 'small warn', text: `다음: 「${C.chapters[cs.ch].title}」 — ${PROVINCES[C.chapters[cs.ch].province].name}` }) : null);
   }
 
@@ -1035,7 +1035,7 @@
             el('div', { class: 'small muted', text: `힘 ${lv1.str} · 민첩 ${lv1.dex} · 지력 ${lv1.int} · 체력 ${lv1.maxHp}` }))),
         el('p', { class: 'small', text: C.desc }),
         UI.h.skillList({ actives: [{ name: CLASS_SKILLS[cls].name, battle: describeBattle(CLASS_SKILLS[cls].b), mission: describeFx(CLASS_SKILLS[cls].fx, Game.battleMode()) }] }, { compact: true }),
-        el('div', { class: 'small muted', text: `승급: ${PROMOTIONS[cls].map((p) => `${p.name} → ${MASTERS[p.key].map((x) => x.name).join('/')}`).join(' · ')}` }),
+        el('div', { class: 'small muted', text: `승급: ${PROMOTIONS[cls].map((p) => `${p.name}(${p.p.role}) → ${MASTERS[p.key].map((x) => `${x.name}(${x.p.role})`).join('/')}`).join(' · ')}` }),
         el('div', { class: 'card-foot' },
           el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => Game.hireUnit(cls, false) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
           el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => Game.hireUnit(cls, true) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
