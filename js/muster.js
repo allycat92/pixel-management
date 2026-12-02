@@ -148,6 +148,23 @@ Object.assign(Game, {
         groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
       }
     }
+    // 세계 2 봉인의 속삭임 (M6, js/faction.js tbHeroOf): 아직 꺾이지 않은 영웅이 적 첫 부대의 우두머리 자리에 선다 (난수를 쓰지 않는다).
+    // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부관은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
+    const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
+    const g0 = hero && groups.find((g) => g.side === 1);
+    if (g0) {
+      let u;
+      if (hero.kind === 'leader') {
+        const arch = (ENEMIES[hero.name] || {}).arch || 'armored';
+        u = { mon: hero.name, arch, rank: 'boss', scale: 3, boss: true, bigMon: true, st: Stats.enemy(arch, sc.lv, 'boss', sc.k) };
+        if (bm) u.sk = Stats.monsterSkills(u);
+      } else {
+        const CC = CAPTAIN_CLASSES[hero.cap], lk = { cls: CC.style, cap: hero.cap, ...CAPTAINS[hero.cap].look };
+        u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', sc.k) };
+      }
+      g0.units[0] = u;
+      g0.name = `${hero.name}의 부대`;
+    }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),

@@ -7,6 +7,8 @@
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
 //   SIM_WORLD=2 — 세계 2 (89 영지, js/worlds/v2.js)로 새 게임을 시작한다 (opts.world 로도). 기본 1 = 오늘의 13 지방 (md5 기준 불변)
+//   SIM_TB_FORCE=1 — 세계 2 봉인의 속삭임(타이 브레이커, M6)의 발동 조건에서 멸망·몰림 기록을 보지 않는다 (Game.tbForce). 보통 판은 작은 세력이
+//                  100일 전에 몰려 거의 발동하지 않으므로, 발동했을 때의 결말(제패 근접 / 봉인 붕괴)을 재려고 쓴다. 큰 재앙이 이미 깨어났으면 그대로 없다
 //   --resolve battle (또는 SIM_RESOLVE=battle) — 3단계 전투 모드로 돌린다 (Game.RESOLVE = 'battle': 굳힌 편성의 전투가 결과를 정한다).
 //                  봇은 의뢰를 다섯 단어 예상으로 고른다 (우세·압도는 받고, 백중은 가끔). 요약에 단어별 승률·날짜 구간·부상·사망을 더한다.
 //                  기본 'roll' 은 오늘 게임 그대로다 (md5 기준 불변).
@@ -121,6 +123,12 @@ function w2Record(G, s, top) {
     rebellions: Object.values(s.rebellions || {}).map((rb) => pick(rb, ['hegemon', 'day', 'end', 'endDay', 'capDay', 'cornered'])),
     cornered: Object.fromEntries(Object.entries(s.cornered || {}).filter(([, c]) => c.done).map(([f, c]) => [f, [c.done, c.how]])),
     seals: Object.fromEntries(Object.entries(s.seals || {}).map(([k, v]) => [k, pick(v, ['day', 'by', 'result', 'rebel', 'was'])])),
+    // 봉인의 속삭임 (M6): 발동일·세력·결말 (seal 그 세력의 봉인 / other 다른 큰 봉인 / totalwar / conquest / fallen), 결말 날의 영지, 영웅 갈래, 배신자 표시
+    tiebreak: s.tiebreak ? { ...pick(s.tiebreak, ['at', 'skip', 'cancelled', 'day', 'f', 'seal', 'end', 'endDay', 'endSeal', 'endBy', 'boosts', 'power']),
+      endAlly: s.tiebreak.endBy && s.tiebreak.allies ? s.tiebreak.allies.includes(s.tiebreak.endBy) : null,
+      n: s.tiebreak.f ? G.provincesOf(s.tiebreak.f).length : null, peak: top.tbPeak || null,
+      heroes: (s.tiebreak.heroes || []).map((h) => pick(h, ['kind', 'cap', 'status', 'by', 'branch', 'joined'])) } : null,
+    traitor: Object.keys(s.traitor || {}),
     resonance: s.resonance || 0,
     top,
   };
@@ -154,6 +162,7 @@ function run(seed, days, mode, opts = {}) {
   const coin = () => (rnd() < 0.5 ? 0 : 1);
   const world = +(opts.world || process.env.SIM_WORLD || 1);
   if (world !== 1) G.devWorld = world;   // 세계 1 은 손대지 않는다 (md5 기준)
+  if (world !== 1 && (opts.tbForce || process.env.SIM_TB_FORCE === '1')) G.tbForce = true;   // 봉인의 속삭임 발동 조건 시험 (위 SIM_TB_FORCE)
   G.newGame();
   if (world !== 1 && G.state.world !== world) throw new Error(`world ${world} is not available (state.world ${G.state.world})`);
   if (battle) G.setResolve('battle');
@@ -318,6 +327,8 @@ function run(seed, days, mode, opts = {}) {
     G.nextDay();
     s.pendingReports.forEach((r) => {
       if (r.special === 'dialog' && r.choice) G.applyChoice(r.choice.hero, r.choice.ch, coin());
+      // 세계 2 봉인의 속삭임: 꺾은 영웅의 갈래를 무작위로 (처치·포로·영입 — 배신자 갈래들이 고루 돌게). 세계 1 에는 이 보고서가 없다
+      if (r.special === 'tbChoice') G.tiebreakReward(r.hero, r.branches[Math.floor(rnd() * r.branches.length)]);
       if (r.quest && opts.onReport) opts.onReport(r, G, ctx);
       if (r.quest && r.quest.sponsored) {
         const won = r.outcome === 'great' || r.outcome === 'success';
@@ -363,6 +374,8 @@ function run(seed, days, mode, opts = {}) {
         .sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
     }
     minGold = Math.min(minGold, s.gold);
+    // 세계 2 봉인의 속삭임: 그 세력이 결판 전까지 쥔 영지의 정점 (게임 상태에 적지 않고 봇 기록에만)
+    if (w2top && s.tiebreak && s.tiebreak.f && (!s.tiebreak.end || s.tiebreak.endDay === s.day)) w2top.tbPeak = Math.max(w2top.tbPeak || 0, G.provincesOf(s.tiebreak.f).length);
     // 세계 2: 가장 큰 세력의 영지 (제패 45곳까지의 거리)
     if (w2top && W2_TOP_DAYS.includes(s.day)) {
       let top = null, n = 0;
@@ -446,9 +459,37 @@ function w2Rows(res, days) {
     ['salvation after a deferred rebel seal break (runs)', W.filter((w) => w.ending && w.ending.key === 'salvation' && w.calamities.length >= 2).length],
     ['crown cornered / church cornered (runs)', `${hegCorn('crown')} / ${hegCorn('church')} (by rebels holding capital: ${corn.filter((c) => c.crown && c.crown[1] === 'rebels').length} / ${corn.filter((c) => c.church && c.church[1] === 'rebels').length})`],
     ['cornered by faction (runs)', cnt(corn.flatMap((c) => Object.keys(c)))],
+    ...tbRows(W),
     ...W2_TOP_DAYS.filter((d) => d <= days).map((d) => { const v = W.map((w) => w.top[d]).filter(Boolean); return [`largest faction @ day ${d} (avg / max provinces)`, v.length ? `${mean(v.map((x) => x[1]))} / ${Math.max(...v.map((x) => x[1]))} (n=${v.length})` : '-']; }),
   ];
   return rows;
+}
+
+// 봉인의 속삭임 (M6): 발동 비율, 발동일, 세력, 결말 (seal / other = 그 세력이 만든 큰 봉인 붕괴, conquest / totalwar = 제패 근접,
+// rebel / elsewhere = 그 세력과 상관없는 큰 봉인 붕괴 — 다른 수호 세력의 반란, 그 세력과 싸운 적 없는 수호 세력, fallen, 365일까지 미결), 영웅 갈래
+// 「forced outcome」: 발동한 판 중 결판이 제패 근접(45곳·전면전) 또는 그 세력이 만든 큰 봉인 붕괴인 판 — 주인 의도는 발동하면 늘 이 둘 중 하나
+function tbRows(W) {
+  const cnt = (arr) => { const o = {}; arr.forEach((k) => { o[k] = (o[k] || 0) + 1; }); return JSON.stringify(o); };
+  const T = W.map((w) => w.tiebreak).filter(Boolean), fired = T.filter((t) => t.f);
+  const median = (a) => { const v = a.slice().sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : '-'; };
+  const outcome = (t) => (!t.end ? 'unresolved' : t.end === 'seal' || t.end === 'other' ? 'seal broken'
+    : t.end === 'conquest' || t.end === 'totalwar' ? 'conquest-near' : t.end === 'rebel' || t.end === 'elsewhere' ? `pre-empted:${t.end}` : t.end);
+  const forced = fired.filter((t) => ['seal broken', 'conquest-near'].includes(outcome(t))).length;
+  const heroes = fired.flatMap((t) => t.heroes);
+  return [['-- tie-breaker 봉인의 속삭임 (M6)', ''],
+    ['tie-breaker: checked / skipped at day 100 / cancelled / fired', `${T.length} / ${T.filter((t) => t.skip).length} / ${T.filter((t) => t.cancelled).length} / ${fired.length} of ${W.length} runs`],
+    ['tie-breaker fire day (median, min, max)', fired.length ? `${median(fired.map((t) => t.day))} (${Math.min(...fired.map((t) => t.day))}, ${Math.max(...fired.map((t) => t.day))})` : '-'],
+    ['tie-breaker target', cnt(fired.map((t) => t.f))],
+    ['tie-breaker outcome (conquest-near / seal broken / pre-empted by an unrelated seal break / unresolved)', cnt(fired.map(outcome))],
+    ['tie-breaker end detail (end@days after fire, peak provinces)', fired.map((t) => `${t.f}:${t.end || 'open'}${t.end ? `@+${t.endDay - t.day}` : ''}/${t.peak || '-'}`).join(' ') || '-'],
+    ['tie-breaker forced outcome (of fired)', fired.length ? `${forced}/${fired.length}` : '-'],
+    ['tie-breaker seal broken by (own / its frightened neighbour / other keeper; seal+other only)', (() => { const b = fired.filter((t) => t.endBy && (t.end === 'seal' || t.end === 'other'));
+      return `${b.filter((t) => t.endBy === t.f).length} / ${b.filter((t) => t.endBy !== t.f && t.endAlly).length} / ${b.filter((t) => t.endBy !== t.f && !t.endAlly).length}`; })()],
+    ['tie-breaker pre-empted (rebellion / unrelated keeper)', `${fired.filter((t) => t.end === 'rebel').length} / ${fired.filter((t) => t.end === 'elsewhere').length}`],
+    ['tie-breaker failsafe boosts (avg)', fired.length ? (fired.reduce((a, t) => a + (t.boosts || 0), 0) / fired.length).toFixed(2) : '-'],
+    ['heroes beaten / branch (kill, ransom, recruit) / joined', `${heroes.filter((h) => h.status === 'beaten').length} of ${heroes.length} / ${cnt(heroes.filter((h) => h.branch).map((h) => h.branch))} / ${heroes.filter((h) => h.joined).length}`],
+    ['traitor guild (runs)', W.filter((w) => w.traitor && w.traitor.length).length],
+  ];
 }
 
 function summarize(res, days) {

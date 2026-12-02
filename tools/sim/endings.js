@@ -2,7 +2,8 @@
 // 세계 2 엔딩 시험 장치 (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
-//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation (기본: 전부)
+//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
+//             tiebreak, tiebreak-conquest (기본: 전부)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1). 세계 1 은 건드리지 않는다.
 'use strict';
 const vm = require('vm');
@@ -10,7 +11,7 @@ const { run } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -232,6 +233,97 @@ const S = {
       return `${e.key} @${e.day} calamities ${(s.calamityLog || []).map((c) => `${c.key}${c.rebel ? '*' : ''}`).join('>')}`;
     },
   },
+  // 봉인의 속삭임 (M6): TB_DAY 에 큰 세력 하나(판마다 돌아가며)를 억지로 강화한다 (발동 조건의 멸망·몰림 기록은 보지 않는다 — 보통 판은 작은 세력이
+  // 100일 전에 몰려 거의 발동하지 않는다). 확인: 국력 ×2, 관계 문턱 이하 이웃과 전쟁, 영웅 셋, 그 세력의 전쟁은 강화로 끝나지 않음, 영웅을 이기면 배신자
+  // (평판 상한), 부족 연합 쪽 글에 맹약 없음, 그리고 결판이 365일 안에 제패 근접(45곳·전면전) 또는 큰 봉인 붕괴
+  tiebreak: {
+    onDay(G, ctx, st) {
+      const s = G.state, TB_DAY = 100;
+      if (!st.fired && !st.skip && s.day >= TB_DAY) {
+        if (s.calamity || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end)) { st.skip = `calamity before day ${TB_DAY}`; return; }
+        const before = G.strength(st.target);
+        s.pendingReports = [];
+        const tb = G.fireTiebreak(st.target);
+        if (!tb) { st.skip = `${st.target} not available`; return; }
+        st.fired = s.day; st.f = tb.f;
+        st.ratio = G.strength(tb.f) / before;
+        st.heroes = tb.heroes.length; st.lts = tb.heroes.filter((h) => h.kind === 'lt').every((h) => s.captains[h.cap].status === 'foe');
+        st.text = textsOf(G);
+        // 선전포고: 관계 문턱(warAt) 이하였던 이웃은 모두 전쟁
+        const R = V(ctx, 'WORLD.tiebreaker.rules');
+        st.warsOk = G.tbNeighbours(tb.f).every((g) => G.atWar(tb.f, g) || G.relation(tb.f, g) > R.warAt);
+        st.foes = new Set(G.warsOf(tb.f));
+        st.peaceBroke = [];
+        return;
+      }
+      const tb = s.tiebreak;
+      if (st.fired && tb && tb.f && !tb.end && !s.calamity) {
+        // 결판 전에는 그 세력의 전쟁이 강화로 끝나지 않는다 (상대가 멸망하거나 몰려 재앙이 깨어난 날은 빼고)
+        st.foes.forEach((g) => { if (!G.atWar(tb.f, g) && !G.isDestroyed(g) && G.provincesOf(g).length) st.peaceBroke.push(`${g}@${s.day}`); });
+        st.foes = new Set(G.warsOf(tb.f));
+        if (s.traitor && s.traitor[tb.f]) st.maxTraitorStanding = Math.max(st.maxTraitorStanding ?? -100, G.standing(tb.f));
+      }
+      if (st.fired && tb && tb.end && !st.endText) { st.endText = textsOf(G); }
+    },
+    after(G, ctx, st) {
+      const s = G.state, tb = s.tiebreak;
+      if (st.skip) return `skipped (${st.skip})`;
+      if (!check(st.fired && tb && tb.f === st.target, 'tie-breaker fired on the forced faction', JSON.stringify(tb && { f: tb.f, skip: tb.skip }))) return 'not fired';
+      const R = V(ctx, 'WORLD.tiebreaker.rules');
+      check(st.ratio >= 1.9, 'strength doubled at fire', st.ratio.toFixed(2));
+      check(st.warsOk, 'war declared on every neighbour at relation <= warAt');
+      check(st.heroes === 1 + R.lieutenants && st.lts, 'leader + lieutenants (unrecruited captains, status foe)', `${st.heroes} ${st.lts}`);
+      check(!st.peaceBroke.length, 'its wars never end in peace while unresolved', st.peaceBroke.join(' '));
+      check(!/[{}]|undefined|null/.test(st.text), 'fire news filled', st.text.slice(0, 160));
+      if (tb.f === 'clans') check(!/맹약/.test(`${st.text} ${st.endText || ''}`), 'clans-side tie-breaker news never names 맹약 (SPOILERS.md 4)', `${st.text} ${st.endText || ''}`.slice(0, 200));
+      if (s.traitor && s.traitor[tb.f]) check(G.isDestroyed(tb.f) || (st.maxTraitorStanding ?? -100) <= R.traitorCap, 'traitor standing capped', st.maxTraitorStanding);
+      const beaten = tb.heroes.filter((h) => h.status === 'beaten');
+      if (beaten.length) check(s.traitor && s.traitor[tb.f], 'beating a hero marks the traitor guild');
+      check(tb.heroes.every((h) => h.kind === 'lt' || h.branch !== 'recruit'), 'the leader cannot be recruited');
+      check(tb.heroes.filter((h) => h.joined).every((h) => s.captains[h.cap].status === 'joined'), 'recruited lieutenant joined via the captain flow');
+      // 주인 의도: 발동하면 반드시 둘 중 하나 — 제패 근접(45곳: 제패 엔딩 또는 전면전) 또는 큰 봉인 붕괴 (그 세력의 것이든, 그 세력이 몰아붙인 수호 세력의 것이든)
+      // rebel·elsewhere: 그 세력과 상관없는 큰 봉인이 먼저 깨져 (반란 등) 사건이 끝남 — 결판은 났지만 그 세력이 만든 것은 아니다 (요약 줄에 그대로 적는다)
+      check(['seal', 'other', 'conquest', 'totalwar', 'rebel', 'elsewhere'].includes(tb.end), 'forced outcome: conquest-near or a broken great seal by the end', `${tb.end} day ${s.day}`);
+      return `${tb.f} @${tb.day} x${st.ratio.toFixed(2)} -> ${tb.end || 'unresolved'}${tb.end ? `@+${tb.endDay - tb.day}` : ''} heroes ${tb.heroes.map((h) => `${h.kind}:${h.status}${h.branch ? `/${h.branch}` : ''}${h.joined ? '+joined' : ''}`).join(' ')} ending=${s.ending ? s.ending.key : '-'}`;
+    },
+  },
+  // 봉인의 속삭임의 제패 갈래: 100일에 가장 큰 큰 세력을 강화하고 영지 45곳으로 → 짝수 판은 영웅을 이겨 배신자(→ 전면전, tb.end totalwar),
+  // 홀수 판은 영웅과 싸우지 않아 평판 60 (→ 제패 엔딩 ally, tb.end conquest)
+  'tiebreak-conquest': {
+    onDay(G, ctx, st) {
+      const s = G.state;
+      if (st.fired || st.skip || s.day < 100) return;
+      if (s.calamity || (s.calamityLog || []).length) { st.skip = 'calamity before day 100'; return; }
+      const f = G.aliveFactions().filter((g) => !V(ctx, 'FACTIONS')[g].minor).sort((a, b) => G.provincesOf(b).length - G.provincesOf(a).length)[0];
+      const tb = G.fireTiebreak(f);
+      if (!tb) { st.skip = `${f} not available`; return; }
+      st.fired = s.day; st.f = f;
+      if (st.traitor) {
+        s.pendingReports = [];
+        G.tbHeroBeaten(0, { level: 8, tbHero: 0 });
+        const q = s.pendingReports.find((r) => r.special === 'tbChoice');
+        st.choice = q && q.branches.join(',');
+        st.reward = G.tiebreakReward(0, 'recruit') === null && !!G.tiebreakReward(0, 'kill');   // 우두머리는 영입 갈래가 없다
+        st.standing = G.standing(f);
+        G.changeStanding(f, 80, null, true);
+        st.capped = G.standing(f);
+      } else setStanding(G, f, 60);
+      st.n = forceProvinces(G, ctx, f, 45);
+    },
+    after(G, ctx, st) {
+      const s = G.state, tb = s.tiebreak, R = V(ctx, 'WORLD.tiebreaker.rules');
+      if (st.skip) return `skipped (${st.skip})`;
+      if (!check(tb && tb.f === st.f, 'tie-breaker fired')) return 'not fired';
+      if (st.traitor) {
+        check(st.choice === 'kill,ransom', 'leader choice offers kill/ransom only', st.choice);
+        check(st.reward, 'leader cannot take the recruit branch; kill works');
+        check(st.standing <= R.traitorStanding && st.capped <= R.traitorCap, 'traitor: standing below -60, capped at -30', `${st.standing} ${st.capped}`);
+        // 같은 날 (억지로 넘긴 영지 때문에) 다른 수호 세력이 몰려 재앙이 깨어났으면 결판은 봉인 붕괴로 먼저 적힌다 — 전면전은 그래도 시작된다
+        check(['totalwar', 'other', 'seal', 'rebel', 'elsewhere'].includes(tb.end) && (s.totalWars || []).some((t) => t.f === st.f && t.day === tb.endDay), 'traitor guild + 45 provinces: total war, not an ending', `${tb.end} ${s.ending && s.ending.key}`);
+      } else check(tb.end === 'conquest' && s.ending && s.ending.key === 'conquest' && s.ending.f === st.f, 'not traitor + 45 provinces: conquest ending', `${tb.end} ${s.ending && s.ending.key}`);
+      return `${st.f} n=${st.n} traitor=${!!st.traitor} -> tb.end=${tb.end}@${tb.endDay} ending=${s.ending ? s.ending.key : '-'} totalWar=${(s.totalWars || []).map((t) => `${t.f}:${t.end || 'running'}`).join(',') || '-'}`;
+    },
+  },
   // 부족 연합 쪽 (산의 문) 소식에 맹약이 나오지 않는다: 대두 / 공명 / 균열
   'clans-gate': {
     policy: 'ignorecal',
@@ -279,7 +371,9 @@ SCEN.forEach((name) => {
   console.log(`== ${name}`);
   const out = summary[name] = {};
   for (let i = 0; i < RUNS; i++) {
-    const st = name === 'clans-gate' ? { variant: ['rise', 'resonance', 'crack'][i % 3] } : {};
+    const st = name === 'clans-gate' ? { variant: ['rise', 'resonance', 'crack'][i % 3] }
+      : name === 'tiebreak' ? { target: ['crown', 'north', 'cities', 'church', 'elves', 'clans'][i % 6] }
+      : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
     const r = run(1000 + i, DAYS, 'all', { world: 2, policy: sc.policy,
       onStart(G, ctx) { G0 = G; ctx0 = ctx; },

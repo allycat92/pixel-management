@@ -103,6 +103,15 @@ ADD_ENEMIES = {
     '모래 벌레': {'tpl': 'slime', 'arch': 'blob', 'pal': {'M': '#c9a45a', 'D': '#8a6a30', 'L': '#e8d5a3', 'E': '#1b1420'}, 'big': True},
     '별똥 정령': {'tpl': 'ghost', 'arch': 'caster', 'pal': {'M': '#c8c8ff', 'D': '#8a8ad8', 'L': '#ffffff', 'E': '#f2c94c'}},
 }
+# M6 타이 브레이커 우두머리 (tiebreaker.heroKit 의 이름): 그림이 오기 전 자리 채움 — M4 우두머리와 같이 기존 틀을 색만 바꿔 그린다.
+# 기사·제독은 사람이지만 그림 틀은 갑옷 입은 imp (해골 병사·데스 나이트와 같은 틀), 궁수는 주술 틀이 아니라 원거리가 없다 (Stats.monsterSkills: caster 만 원거리)
+TB_ENEMY = {
+    'dragonpact': {'tpl': 'imp', 'arch': 'armored', 'pal': {'M': '#7a2a1a', 'D': '#4a1a10', 'A': '#f39c12', 'E': '#ffd27a'}},
+    'holylight': {'tpl': 'imp', 'arch': 'armored', 'pal': {'M': '#2a2a36', 'D': '#16161e', 'A': '#b8862a', 'E': '#d6455d'}},
+    'frosttomb': {'tpl': 'imp', 'arch': 'armored', 'pal': {'M': '#8fb4cc', 'D': '#4f7a96', 'A': '#e8f8ff', 'E': '#3fd0f0'}},
+    'root': {'tpl': 'imp', 'arch': 'caster', 'pal': {'M': '#5a6a2a', 'D': '#36401a', 'A': '#8a6a3a', 'E': '#b5d43a'}},
+    'drownedbell': {'tpl': 'imp', 'arch': 'brute', 'pal': {'M': '#2e5a6a', 'D': '#173a46', 'A': '#c9c2b8', 'E': '#7ef0ff'}},
+}
 BEASTS_DESC = '천 년을 잠들어 있던 고룡 이그니스가 잿불 요람에서 깨어나, 등뼈 산맥의 마물들을 이끌고 대륙을 집어삼키려 한다.'
 # 세계 2 의 마왕군: 언데드는 망자 군단으로 옮겼다 (주인 답 5, ownerDecisions undead). 괴물 목록은 JSON calamities.demons
 DEMONS_TEXT = {'unitName': '마족의 군세',
@@ -256,7 +265,7 @@ def build(J):
         'patchFactions': patch_factions,
         'patchDoctrines': patch_doctrines,
         'addLoans': add_loans,
-        'addEnemies': ADD_ENEMIES,
+        'addEnemies': {**ADD_ENEMIES, **{J['tiebreaker']['heroKit'][k]['name']: {**v, 'big': True, 'boss': True} for k, v in TB_ENEMY.items()}},
         'tuning': TUNING,
         'factionInfo': {f: {'tier': F[f]['tier'], 'alignment': F[f]['alignment'], 'homeland': F[f]['homeland'], 'seal': F[f]['seal'],
                             'doctrine': F[f]['doctrine']} for f in living},
@@ -275,6 +284,8 @@ def build(J):
         # M5 엔딩 (원인 × 길드의 길): 선한 길의 화면 글만 (screen). 악의 길 갈래는 M9. 전면전 소식 글 (totalWar.news)
         'endings': {e['key']: e['screen'] for e in J['endings'] if e.get('screen')},
         'totalWar': {k: J['totalWar'][k] for k in ('news', 'prefix')},
+        # M6 타이 브레이커 「봉인의 속삭임」: 수치(rules), 봉인별 우두머리(heroKit), 소식 글(news)
+        'tiebreaker': {k: J['tiebreaker'][k] for k in ('name', 'rules', 'heroKit', 'news')},
     }
     return W
 
