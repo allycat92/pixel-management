@@ -990,7 +990,7 @@
         })) : null,
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-        passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [] }, { compact: true }),
+        passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(key) }, { compact: true }),
       cs.status === 'pursuing' && C.chapters[cs.ch] ? el('div', { class: 'small warn', text: `다음: 「${C.chapters[cs.ch].title}」 — ${PROVINCES[C.chapters[cs.ch].province].name}` }) : null);
   }
 

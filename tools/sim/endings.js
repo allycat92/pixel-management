@@ -45,7 +45,8 @@ const TB_MIN_SHARE = 3 / 8;
 // 100일 전에 게임이 끝난 판: 재앙이 깨어났다 토벌되어 (구원) 끝났으면 「100일 전 재앙」과 같은 skip, 아니면 null (그대로 실패로 본다)
 function tbEndedEarly(G, st) {
   const s = G.state;
-  if (st.fired || !s.over || s.day >= 100 || !(s.calamityLog || []).length) return null;
+  // 100일로 넘어가는 그날 밤에 끝난 판(s.day 100, P3 뒤 seed 1006)도 발동할 날(100일 아침)이 오지 않았다
+  if (st.fired || !s.over || s.day > 100 || !(s.calamityLog || []).length) return null;
   return `skipped (calamity before day 100 — game over (${s.over}) on day ${s.day})`;
 }
 // (deferred-break·church-rebels 도 같은 규칙: 60일 뒤 재앙이 없는 날에 손보므로, 60일 전에 깨어난 재앙이 끝까지 살아 있으면 skipped — 마지막 인자 60)

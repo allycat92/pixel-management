@@ -95,6 +95,11 @@ const UI = (() => {
       byName[a.name] = byName[a.name] || d;
       return el('div', { class: 'sk-row' }, el('span', { class: `skill act ${i ? 'special' : ''}`, text: `◆ ${a.name}` }), d);
     });
+    // 궁극기 (5인 용병대 P3, 대장만): 「★ 이름」 [궁극기 · 계열] 조건 한 줄 → 효과. 전투당 한 번
+    if (sk.ult) rows.push(el('div', { class: 'sk-row ult' },
+      el('span', { class: 'skill ult', title: '전투당 한 번, 조건이 맞으면 터지는 궁극기', text: `★ ${sk.ult.name}` }),
+      el('span', { class: 'sk-desc' }, el('b', { class: 'ult-tag', text: `[궁극기 · ${sk.ult.cat}] ` }), `조건: ${sk.ult.trig} → ${sk.ult.desc}`,
+        el('span', { class: 'muted', text: sk.ult.awake ? ' (각성 +25%)' : ` — Lv.${CAPTAIN_AWAKEN}부터 +25%` }))));
     if (sk.passive) {
       const d = el('span', { class: 'sk-desc', text: sk.passive.desc });
       byName[sk.passive.name] = d;
@@ -528,6 +533,8 @@ const UI = (() => {
       : end === 'time' ? (good ? '아군이 제한 시간 동안 거점을 지켰습니다.' : '제한 시간 안에 적을 쓰러뜨리지 못해 패배했습니다.')
       : null;
     const c = r.quest;
+    // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
+    const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
     const members = el('div', { class: 'report-members' });
     // 전투 판정 보고서: 단원마다 피해·처치·치유 (m.bt, 화면 눈금). 피해+치유가 가장 큰 단원에게 ★. 옛 보고서에는 없다
     const score = (m) => (m.bt ? (m.bt.dealt || 0) + (m.bt.healed || 0) : 0);
@@ -579,7 +586,7 @@ const UI = (() => {
         el('span', {}, icon('star'), ` ${signed(r.rep)}`)),
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
-      r.notes.length ? el('div', { class: 'small notes' }, r.notes.map((n) => el('div', { text: `• ${n}` }))) : null,
+      notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
   }
 
@@ -596,7 +603,7 @@ const UI = (() => {
         el('div', { class: 'skill adv', text: CC.name }),
         el('div', { class: 'small', text: CC.desc }),
         skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-          passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [] }, { compact: true }),
+          passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(k) }, { compact: true }),
         el('div', { class: 'small muted', text: `힘 ${CC.base.str} · 민첩 ${CC.base.dex} · 지력 ${CC.base.int} · 체력 ${CC.base.hp}` }),
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
         el('button', { class: 'btn primary', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`));

@@ -241,7 +241,7 @@ const BattleSym = (() => {
     const seen = new WeakSet();      // 이미 옮겨 온 st.fx
     const shotTrail = new Map();     // 날아가는 투사체 → 지나온 점들
     const downSeen = new Set();
-    let fxs = [], tags = [];         // 그릴 효과, 스킬 이름표
+    let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
     let lastClock = null, scale = 0, layer = null;
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
@@ -276,6 +276,13 @@ const BattleSym = (() => {
         else if (f.kind === 'guard') fxs.push({ kind: 'guard', x: f.x, y: f.y, tx: f.tx, ty: f.ty, t0, dur: 0.45 });
         else if (f.kind === 'hit') fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
+        else if (f.kind === 'ult') {
+          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 이름표 「궁극기 — 이름」 + 판 위쪽 띠 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
+          fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
+          if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
+          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.name}`, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: 3 });
+          banners.push({ text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 });
+        }
       }
       const flying = new Set(st.shots);
       for (const s of st.shots) {
@@ -657,6 +664,15 @@ const BattleSym = (() => {
       const placed = [];
       const overlaps = (b) => placed.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
       const overlapArea = (b) => placed.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
+      // 궁극기 띠 (P3)의 자리: 머리띠 바로 아래, 가장 최근 것 하나. 부대 이름표·스킬 이름표보다 먼저 자리를 잡아 이름표가 띠 밑에 깔리지 않게 한다 (그리기는 이름표 뒤)
+      banners = banners.filter((b) => clock - b.t0 < b.dur);
+      const ban = banners[banners.length - 1], banSize = Math.round(17 * big), banY = HEAD_H + 22;
+      if (ban) {
+        c.font = `bold ${banSize}px ${FONT}`;
+        const bw = c.measureText(ban.text).width + 10, bh = banSize + 6;
+        placed.push({ x: CW / 2 - bw / 2 - 4, y: banY - bh / 2 - 2, w: bw + 8, h: bh + 4 });
+      }
+
       groupInfo.forEach((A) => {
         const g = A.g, nm = (names && names[g.id]) || g.name;
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
@@ -729,6 +745,12 @@ const BattleSym = (() => {
       c.fillStyle = SIDE[1].main; c.fillRect(bx + Math.round(bw * ka), by, bw - Math.round(bw * ka), bh);
       c.fillStyle = '#ffffff'; c.fillRect(bx + bw / 2 - 1, by - 4, 2, bh + 8);
 
+      // 궁극기 띠 (P3): 자리는 위에서 잡았다
+      if (ban) {
+        const age = clock - ban.t0, a = age < ban.dur * 0.75 ? 1 : 1 - (age - ban.dur * 0.75) / (ban.dur * 0.25);
+        pill(c, ban.text, CW / 2, banY, banSize, ban.side === 0 ? GOLD : '#ff9a8a', ban.side === 0 ? GOLD : SIDE[1].main, clamp(a, 0, 1));
+      }
+
       if (endLabel) {
         c.fillStyle = 'rgba(8,10,14,0.6)'; c.fillRect(0, 160, CW, 64);
         c.textAlign = 'center';
@@ -769,6 +791,7 @@ const BattleSym = (() => {
     item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
     item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
     item('표식', (c) => { c.strokeStyle = MARK; c.lineWidth = 1.5; c.beginPath(); c.arc(11, 11, 4, 0, Math.PI * 2); c.moveTo(4, 11); c.lineTo(18, 11); c.moveTo(11, 4); c.lineTo(11, 18); c.stroke(); });
+    item('궁극기', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5); c.strokeStyle = GOLD; c.lineWidth = 1.5; [7.5, 10].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); star(c, 17, 5, 3.5, GOLD); });
     item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     // 직업 상징물: 어두운 원 + 세력 색 테두리, 아래 금점 = 상급 1개·최종 2개 (그림이 아직 없으면 아래 역할 기호로 그린다)
     item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });

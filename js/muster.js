@@ -94,6 +94,7 @@ Object.assign(Game, {
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
         if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다
+        if (kit.ult) u.ult = kit.ult;   // 궁극기 (P3): { key, pow } — 엔진이 CAPTAIN_ULT[key] 를 읽는다
         return u;
       });
       // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다: 그 용병단에서 가장 낮은 단원의 레벨 (집에 두고 온 단원 포함)
@@ -238,8 +239,13 @@ Object.assign(Game, {
       if (ally) u.named = hero.name;
       if (bm) u.sk = Stats.monsterSkills(u);
     } else {
+      // 이름 있는 대장(부장)은 대장 키트를 쓴다 (P3, Q7: 적이든 편승이든 — 설계안 §2.1 「muster·plan·tbHeroUnit 모두 같은 키트」):
+      // 그 대장의 기본기·특기(acts), 지휘 패시브(lead.p — 표식·노림 등), 궁극기. 적이면 대신 능력치 배율 ×ULT_TUNE.tbK (Q7 「그쪽 능력치 배율을 낮춰」 — 편승 영웅은 TB_ALLY_K 그대로)
       const CC = CAPTAIN_CLASSES[hero.cap], lk = { cls: CC.style, cap: hero.cap, ...CAPTAINS[hero.cap].look };
-      u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', k) };
+      const uk = CC.ult && !ally ? ULT_TUNE.tbK : 1;
+      u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', k * uk), sk: CC.acts };
+      if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
+      if (CC.ult) u.ult = { key: hero.cap, pow: 1 };
       if (ally) u.art = `portrait/captain/${hero.cap}`;
     }
     return u;
@@ -305,8 +311,11 @@ Object.assign(Game, {
       const rec = Battle.run(spec);
       const verdict = this.judge(spec, rec, mods);
       const share = Stats.foeShare(spec, rec);
+      // 궁극기 발동 (P3, 기록의 ults — 해시 밖): 보고서 한 줄·측정용 { s: 편, k: 대장 키, n: 이름, t: 초 }
+      const flat = spec.groups.flatMap((g) => g.units);
+      const ults = (rec.ults || []).map((x) => ({ s: x.s, k: x.k, n: (flat[x.i] && flat[x.i].named) || null, t: x.t }));
       report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
-        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec };
+        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}) };
       this.judgedHere.add(report.battle);   // 이 화면에서 방금 판정한 전투: 재생 전에 다시 돌려 보지 않는다 (Battle.play, 검증 6번)
       return { spec, rec, verdict, est, share };
     } catch (e) {

@@ -272,11 +272,15 @@ const Game = {
   },
   // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 특기?], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
   // c: 그 단원이 서는 용병단 (없으면 지금 소속). 부관 키트는 특별 용병(aideActs)·세력 정예(eliteAideBasic + ELITE_AIDE 특기)가 부관 칸에 설 때만.
-  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)는 P3.
+  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)는 대장만 (P3).
   // p (P2, 설계안 §2.1·§5): 전투 패시브 목록 — 대장 lead.p, 부관 키트(특별 용병 HERO_P·정예 ELITE_AIDE_P) + 정예의 대원 패시브,
   // 대원(정예·대리 부관 포함) 상급 p + 최상급 p (누적, Q8). 대원 칸의 특별 용병은 패시브 없음 (지금 acts·fx 만)
   kitOf(m, c) {
-    if (this.isCaptain(m)) { const C = CAPTAIN_CLASSES[m.cap]; return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [] }; }
+    // 궁극기 (P3, §3): 대장만 — { key: 대장 키, pow: Lv20 각성 ×ULT_TUNE.awaken (Q6) }. 엔진은 CAPTAIN_ULT[key] 의 수를 읽는다
+    if (this.isCaptain(m)) {
+      const C = CAPTAIN_CLASSES[m.cap];
+      return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [], ult: C.ult ? { key: m.cap, pow: m.level >= CAPTAIN_AWAKEN ? ULT_TUNE.awaken : 1 } : null };
+    }
     const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
     if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: kit ? H.aideActs : H.acts, aide, kit, p: kit && H.p ? [H.p] : [] }; }
     const b = this.currentClass(m).b;
@@ -331,7 +335,8 @@ const Game = {
     if (this.isCaptain(m)) {
       const C = CAPTAIN_CLASSES[m.cap], k = this.leadScale(m);
       return { actives: C.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-        passive: { name: C.lead.name, desc: `지휘: ${describeLead(C.lead, battle)}${k > 1 ? ' (×1.5)' : ` — Lv.${CAPTAIN_AWAKEN}부터 ×1.5`}`, lead: true } };
+        passive: { name: C.lead.name, desc: `지휘: ${describeLead(C.lead, battle)}${k > 1 ? ' (×1.5)' : ` — Lv.${CAPTAIN_AWAKEN}부터 ×1.5`}`, lead: true },
+        ult: ultLine(m.cap, m.level) };
     }
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls], sc = 1 + this.heroCh(m) * 0.25;

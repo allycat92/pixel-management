@@ -630,6 +630,13 @@ body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .skill-list.compact .sk-row { flex-direction: column; gap: 0; }
 /* 전투 패시브 (5인 용병대 P2): 역할 글자, ◆ = 하는 일을 바꾸는 패시브 */
 .skill.passive.battle-p { background: #1d2a22; border-color: #7ed37e; color: #cdeccd; }
+.skill.ult { background: #3a1420; border-color: #f2c94c; color: #ffe08a; }
+.ult-tag { color: #ffd84a; font-weight: bold; }
+.cutin.ult { border-top-color: #ff6a4a; border-bottom-color: #ff6a4a; }
+.cutin.ult .cutin-skill { color: #ffd84a; font-size: 22px; }
+.cutin.foe { background: linear-gradient(270deg, rgba(48, 12, 16, 0.92) 0%, rgba(48, 12, 16, 0.75) 60%, rgba(48, 12, 16, 0) 100%); justify-content: flex-end; }
+.cutin.foe .cutin-skill { color: #ff9a8a; }
+.cutin.play.short { animation-duration: 0.6s; }
 .p-role { color: #a7c7a7; font-size: 0.92em; }
 .p-role.act { color: #f2d29a; }
 .sk-sub { margin-top: 2px; }

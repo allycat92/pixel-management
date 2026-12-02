@@ -90,6 +90,12 @@ const Stats = (() => {
     // 전투 패시브의 몫 (5인 용병대 P2, 설계안 §7 「오라는 forecast 배율」): 우리 용병단마다 굴림 대응(passiveRoll, js/classes.js)의 전투력 곱^pow ×
     // (1 / 부상 배율)^prot, 머릿수로 평균. 자기 능력치 곱(self)은 muster 가 st 에 이미 구웠다. 첫 값은 굴림 대응 그대로 — GPT D3 재보정 자리. pow 0·prot 0 = 끔
     BM_CAL_PASSIVE: { pow: 1, prot: 0.5 },
+    // 대장 궁극기의 몫 (5인 용병대 P3, 설계안 §7 「ultValue」): 우리 용병단마다 대장 궁극기 계열(cat)의 값 × 발동 확률 × 각성(pow)을 R 에 곱한다
+    // (적 쪽의 이름 있는 대장 궁극기는 나눈다). 발동 확률 = 표의 fire (js/classes.js CAPTAIN_ULT, 백중 이하에서 잰 값) × band[궁극기를 빼고 본 단어] —
+    // 어려운 싸움일수록 조건(아군 쓰러짐·체력 낮음·「압박」)이 잘 맞는다 (33명 평균 백중 이하 80%·우세 68%·압도 24% → band 우세 0.85·압도 0.3).
+    // 계열 값은 어림: V 11~16(최상급 대원 15초 몫의 0.5~0.75)이 5명 용병단 화력의
+    // 약 10% → R 로 약 5% 를 발동 확률만큼. GPT D4 가 단어별 발동률과 켬/끔 승률로 다시 맞춘다. 모두 0 = 끔
+    BM_CAL_ULT: { D: 0.05, C: 0.05, P: 0.04, R: 0.05, B: 0.04, band: [1.1, 1.05, 1, 0.85, 0.3] },
     // 대원의 싸움 방식 (C21 보정 3판, 새 값): 대장이 아닌 우리 단원(수습 빼고, 외부 용병단 포함)마다 첫 기술로 melee(사거리 < RANGE_MIN) / ranged / heal(치유)을
     // 고르고, 그 곱을 우리 단원 수로 기하 평균한다 (대장 자리는 1 — BM_CAL_LEAD 가 센다). margin 은 공격력·체력을 어디서 쓰든 똑같이 센다.
     // 실제 전투에서 근접 대원은 앞줄로 걸어 들어가 먼저 맞고 먼저 쓰러지며(후퇴 규칙은 쓰러진 머릿수를 센다), 원거리 대원은 뒤에서 끝까지 친다.
@@ -486,6 +492,26 @@ const Stats = (() => {
     });
     return w ? f / w : 1;
   }
+  // 대장 궁극기의 기대값 (BM_CAL_ULT, P3): 한 궁극기 = 계열 값 × fire × band[b] × pow (발동 확률은 1 에서 멈춘다).
+  // 우리 직속 용병단은 머릿수로 평균한 곱, 적 쪽(봉인의 속삭임 부장)은 나눈다. b: 궁극기를 빼고 본 예상 단어
+  function ultValue(u, b) {
+    const U = u && u.ult && typeof CAPTAIN_ULT !== 'undefined' && CAPTAIN_ULT[u.ult.key], C = KN.BM_CAL_ULT;
+    if (!U || !C) return 0;
+    const p = Math.min(1, (U.fire || 0.5) * ((C.band && C.band[b]) || 1));
+    return (C[U.cat] || 0) * p * (u.ult.pow || 1);
+  }
+  function ultCal(spec, b) {
+    if (!KN.BM_CAL_ULT) return 1;
+    let w = 0, f = 0, foe = 1;
+    spec.groups.forEach((g) => {
+      if (g.side !== 0) { g.units.forEach((u) => { if (u.ult) foe *= 1 + ultValue(u, 4 - b); }); return; }
+      if (g.kind !== 'own') return;
+      const n = g.units.filter((u) => !u.recruit).length;
+      const ld = g.units.find((u) => u.ult);
+      w += n; f += n * (1 + ultValue(ld, b));
+    });
+    return (w ? f / w : 1) / foe;
+  }
   // 치유의 양 (BM_CAL_HEAL): 우리 치유 / 적 피해, 적 치유 / 우리 피해 (k = 1)
   function healCal(sd, boss) {
     if (!sd) return 1;
@@ -510,13 +536,16 @@ const Stats = (() => {
       cal *= leadCal(spec) * roleCal(spec) * healCal(sd, boss) * passiveCal(spec);
       // 보스 판의 확신도 (BM_CAL_BOSS.sure): ln R 을 줄여 반반 쪽으로 당긴다 (시간 보정 ② 앞)
       const sure = (R) => (boss && B.sure !== 1 ? Math.pow(R, B.sure) : R);
+      const m = margin(spec.groups);
+      // 궁극기의 기대값 (P3): 궁극기를 빼고 본 단어로 발동 확률을 고른다
+      if (spec.groups.some((g) => g.units.some((u) => u.ult))) cal *= ultCal(spec, bandOf(sure(m * cal)));
       // 4단계 시간 보정: 버티는 의뢰가 아니면 적을 다 깎는 어림 시간으로 ① R 을 고치고 ② 시간 초과의 몫만큼 승률을 깎는다
       if (spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
         const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd);
-        const R1 = sure(margin(spec.groups) * cal * Math.pow(KN.BM_TIME_MID * lim / Math.max(tk, T0), KN.BM_TIME_BIAS));
+        const R1 = sure(m * cal * Math.pow(KN.BM_TIME_MID * lim / Math.max(tk, T0), KN.BM_TIME_BIAS));
         return tk > T0 ? fromP(R1, timeSurvival(tk, lim, T0)) : { R: +R1.toFixed(3), band: bandOf(+R1.toFixed(3)) };
       }
-      const R = +sure(margin(spec.groups) * cal).toFixed(3);
+      const R = +sure(m * cal).toFixed(3);
       return { R, band: bandOf(R) };
     }
     const R = +(margin(spec.groups) * cal).toFixed(3);
@@ -564,5 +593,5 @@ const Stats = (() => {
   }
 
   return { KN, KNOBS, REF, ARCH, RANK, ELV, ELV_BM, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
-    kindOf, nominalReq, scale, ruleOf, margin, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, oursOf, judge, monsterSkills, foeShare };
+    kindOf, nominalReq, scale, ruleOf, margin, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, ultValue, ultCal, oursOf, judge, monsterSkills, foeShare };
 })();

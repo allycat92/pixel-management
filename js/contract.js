@@ -443,11 +443,14 @@ Object.assign(Game, {
     return Math.round(base * pr.group * SQUAD_POWER * this.cohesionMul(c) * this.leaderMul(c, type, ms, contract));
   },
   // 용병단의 전투 패시브 → 굴림 판정 배율 (설계안 §6). 자기 몫은 단원마다, 용병단 몫·부상·사망은 같은 이름의 패시브를 한 번만 센다
+  // 대장 궁극기(P3)의 굴림 대응도 여기서 (§6 계열 배율 ultRoll — D·C·B 전투력, P 부상·사망, R 사망, B 대성공. 각성 ×1.25 몫)
   passiveRollOf(c, ms, contract) {
     const seen = new Set(), self = new Map();
-    let group = 1, injury = 1, death = 1;
+    let group = 1, injury = 1, death = 1, great = 1, ultPower = 1;
     ms.forEach((m) => {
-      const ps = this.kitOf(m, c).p || [];
+      const kit = this.kitOf(m, c);
+      if (kit.ult) { const u = ultRoll(kit.ult); ultPower *= u.power; injury *= u.injury; death *= u.death; great *= u.great; }
+      const ps = kit.p || [];
       if (!ps.length) return;
       self.set(m.id, passiveRoll(ps, contract).self);
       const fresh = ps.filter((p) => !seen.has(p.name));
@@ -455,7 +458,7 @@ Object.assign(Game, {
       const r = passiveRoll(fresh, contract);
       group += r.group - 1; injury *= r.injury; death *= r.death;
     });
-    return { self, group, injury: Math.max(0.4, injury), death: Math.max(0.3, death) };
+    return { self, group: group * ultPower, injury: Math.max(0.4, injury), death: Math.max(0.3, death), great };
   },
 
   unitsPower(contract, units) {
@@ -618,7 +621,7 @@ Object.assign(Game, {
     // 전투 패시브 (P2): 굴림 판정의 부상·사망 배율 (§6 — 보호류·회복류·부활). 전투가 정하는 출격(spec.bm)은 패시브가 전투 안에서 이미 일했다
     // 정예 부관 「계약 전문가」: 보상 금화 +10% → +15% (§5.3, 두 방식 모두)
     own.forEach((o) => {
-      if (!(mission.spec && mission.spec.bm)) { const pr = this.passiveRollOf(o.c, o.ms, c); mods.injury *= pr.injury; mods.death *= pr.death; }
+      if (!(mission.spec && mission.spec.bm)) { const pr = this.passiveRollOf(o.c, o.ms, c); mods.injury *= pr.injury; mods.death *= pr.death; mods.great *= pr.great; }
       if (o.ms.some((m) => m.elite && m.trait === 'broker' && this.isAide(m, o.c) && this.hasAideKit(m))) mods.gold += 0.05;
     });
     // 명소의 길드 혜택 (그 지역에서 한 의뢰): 보물 확률 +, 죽음 확률 -, 경험치 +
@@ -627,6 +630,9 @@ Object.assign(Game, {
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
+    // 궁극기가 터졌으면 보고서에 한 줄씩 (P3): 우리 대장 / 적의 이름 있는 대장
+    // 굴림 모드는 결과를 굴림이 정하고 재생은 연출이라, 재생에서 터진 궁극기는 보고서를 열 때 붙인다 (js/battle.js play → report.replayUlts, js/ui.js missionReport)
+    if (fought && report.battle && report.battle.ults) report.battle.ults.forEach((x) => { const t = ultNote(x); if (t) report.notes.push(t); });
     let outcome;
     if (fought) outcome = fought.verdict.outcome;
     else {
@@ -806,6 +812,7 @@ Object.assign(Game, {
         name: o.c.name, color: o.c.color, own: true,
         members: o.ms.map((m) => ({ id: m.id, name: m.name, look: m.look, cls: m.cls, level: m.level, leader: this.isCaptain(m), aide: this.isAide(m, o.c) ? (this.hasAideKit(m) ? 1 : 2) : undefined, unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m, o.c),
           p: (() => { const kp = this.kitOf(m, o.c).p; return kp && kp.length ? kp : undefined; })(),   // 전투 패시브 (P2) — 굴림 재생(Battle.plan)도 같은 패시브로 싸운다
+          ult: this.kitOf(m, o.c).ult || undefined,   // 궁극기 (P3) — 굴림 재생도 같은 궁극기
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null,
           capKey: m.cap || null, heroKey: m.hero || null })), // 전투 스프라이트 시트(sheet/captain/<capKey>, sheet/hero/<heroKey>)용
       });

@@ -279,7 +279,7 @@ const CAPTAIN_STYLE = {
 };
 // 기본기(acts[0])는 5인 용병대 설계 P1 (docs/plans/2026-12-02_company5_captain_lieutenant.md §5.1, 주인 「추천대로」 12-02)에 따라
 // 같은 레벨·같은 역할 최상급 대원의 가장 센 기본기(공격력까지 곱한 e) 이상으로 맞췄다. 이미 넘던 7명(해결사·그림자 두목·마검사·해방 검투사·
-// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다. 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기는 P3.
+// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다. 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기 ult 는 P3 (아래 CAPTAIN_ULT).
 // cap(style, 외형, 지휘, 액티브, 보정): tilt는 능력치 쏠림 (기본치 +2, 성장 +0.4)
 function cap(name, style, desc, look, lead, acts, tilt = {}) {
   const st = CAPTAIN_STYLE[style];
@@ -613,6 +613,189 @@ const CAPTAIN_P = {
   titan: { name: '거인의 위압', role: '거대 전열', desc: '자기 체력 +20%, 기절 면역; 체력 40% 이하 받는 피해 -30%; 반경 30 적 공격 -10%', self: { hp: 1.2, stunImm: true }, lowHp: { at: 0.4, dr: 0.3 }, debuff: { r: 30, atk: 0.1 } },
 };
 Object.entries(CAPTAIN_P).forEach(([k, p]) => { CAPTAIN_CLASSES[k].lead.p = p; });
+
+// ───────── 대장 궁극기 (5인 용병대 P3, 설계안 §3·§4·§5.1 — 주인 12-02 「전투에 한번만 발동되는 강력한 액티브 스킬(조건 충족시 발동)」) ─────────
+// 대장 키트의 skills[] 밖에 둔다 (쿨 루프·unitRates·기호 보기의 특기 감지가 그대로). 전투당 한 번, 조건(trig)이 맞고 목표가 있으면 터진다.
+// trig: 조건 목록 — 하나라도 맞으면 (OR). ['and', 조건, 조건 …] 은 모두 맞아야 (AND — 첫 조건의 목표를 쓴다), ['or', 조건, …] 은 그 안에서 하나라도. 엔진(js/battle.js ultCheck)이 0.25초(5틱)마다,
+// 그리고 특기를 쓰기 직전에 본다. fb: 「또는 자기 체력 35% 이하」 대신 조건 — 조건이 드문 6명(창기병·해결사·대심문관·해적왕·용살자·마귀 사냥꾼)만 (§4.1).
+// fx: 엔진의 동작 이름(ULT_FX). 나머지 수는 그 동작이 읽는다 — 숫자만 바꿔 다시 맞춘다 (GPT D3·D4, 코드 수정 없이).
+// cat: §6 굴림 대응 계열 — D 피해 · C 제압 · P 보호 · R 부활 · B 강화. fire: 예상(js/stats.js ultCal)의 발동 확률 — 백중 이하에서 잰 값 (아래 「압박」 주석, D4 가 다시 잰다).
+// Lv20 각성: 피해·치유·보호막·지속 피해·버프 크기 ×ULT_TUNE.awaken (Q6, 지속 시간·기절 길이는 그대로).
+// 약한 대장(GPT D2 kit_sweep 0.62~0.95: 해결사·해적왕·그림자 두목·밤의 여왕·음유 검객·마검사·전쟁군주·칸·창기병·철벽 수호자)은 문서 범위의 위쪽 — was 가 문서 값 (화면에는 안 나온다)
+const ULT_TUNE = {
+  awaken: 1.25,          // Lv20 각성 (Q6)
+  fbHp: 0.35,            // 대신 조건 「자기 체력 35% 이하」 (표의 fb 가 1 보다 작으면 그 값 — 약한 대장 셋(창기병·해결사·해적왕)은 45%)
+  tbK: 0.9,              // 봉인의 속삭임 부장(이름 있는 대장)이 적일 때 궁극기를 쓰는 대신 능력치 배율 × (Q7 — 편승 영웅은 그대로)
+  outnumbered: [1.3, 2], // 「수로 밀리면」: 적 서 있는 수 ≥ 우리 × 1.3 이고 2명 이상 많을 때
+  castWindow: 0.5,       // 「적 마법사·치유사가 특기를 쓰면」: 그 뒤 이 초 안
+  stunWindow: 0.5,       // 「자기가 기절당하면」: 기절이 걸린(면역으로 막았어도) 뒤 이 초 안
+  on: true,              // false: 전투 엔진이 궁극기를 쓰지 않는다 (측정의 켬/끔 — 굴림 대응·예상은 그대로)
+};
+// 「압박」 조건 (P3 빠른 점검 뒤, 해석): 위치·흐름만 보는 조건(둘러싸임·모임·사거리 안·처치 수 …)은 쉬운 싸움에서도 늘 맞아, 문서 조건 그대로는
+// 33명 평균 발동률 백중 이하 81%·우세 75%·압도 61% 였고 14명은 압도에서도 90% 넘게 터졌다 (봇이 보낸 전투 392개 × 대장 33명, scratch ultband).
+// 그런 조건에는 「단, 아군 누군가 체력 50% 이하일 때」(근접 몸싸움형은 자기 체력 75%)를 AND 로 붙인다 → 80% · 68% · 24%
+// (주인 Q6 「쉬운 싸움에선 안 나올 수 있다」). 「큰 적」은 보스·큰 괴물·이름 있는 적장만 (js/battle.js isHuge — §4.1 이 드문 조건으로 본 것).
+// 문서의 「적 우두머리·큰 적」(창기병·해결사·용살자)은 큰 적 갈래는 그대로, 무리 우두머리 갈래(leaderNear·leaderLow — 무리마다 있어 늘 맞는다)는
+// 더 센 압박 「아군 2명이 체력 50% 이하」(ULT_PRESS_LEAD)를 붙여 둘 다 둔다 — ULT_PRESS 였으면 압도 발동률 29·30·23% → 46·43·40%, 이것은 31·31·25% (봇 전투 392개 바꿔 끼우기)
+const ULT_PRESS_LEAD = ['allyLowN', 2, 0.5];
+// 문은 이 한 값(ULT_KNOBS.press)으로 다시 맞춘다. fire 는 같은 측정의 백중 이하 발동률 (0.05 단위)
+const ULT_PRESS = ['allyLow', 0.5];
+const CAPTAIN_ULT = {
+  // ── 창설 후보 ──
+  blademaster: { name: '검귀난무', cat: 'D', fire: 0.7, trig: [['and', ['foesNear', 3, 30], ['selfHp', 0.75]]], fx: 'spin', n: 5, every: 0.4, dmg: 1.2, aoe: 30, drain: 0.2, imm: 2,
+    desc: '제자리 회전베기 5번(0.4초 간격) 범위 30 ×1.2, 그동안 흡혈 20%·기절 면역' },
+  ironwall: { name: '불락의 성채', cat: 'P', fire: 0.7, trig: [['allyLowN', 2, 0.5]], fx: 'bastion', r: 50, dur: 6, dr: 0.6, endR: 30, endStun: 0.8,
+    desc: '6초 도발(반경 50 적이 자기만 노림)·자기 받는 피해 -60%, 끝날 때 반경 30 기절 0.8초', was: '문서 -50%·0.6초' },
+  tactician: { name: '필승의 포진', cat: 'B', fire: 0.55, trig: [['outnumbered']], fx: 'formation', cdr: 0.25, dur: 6,
+    desc: '용병단 기본기·특기 대기 -25% (6초), 대장·부관 특기 즉시 준비' },
+  lancer: { name: '창기병의 돌격', cat: 'D', fire: 1, fb: 0.45, trig: [['bigNear', 120], ['and', ['leaderNear', 120], ULT_PRESS_LEAD]], fx: 'charge', path: 5, width: 14, pathDmg: 2.5, pathStun: 1.0, dmg: 4.0,
+    desc: '그 대상까지 일직선 돌격 — 지나는 적 최대 5명 ×2.5 기절 1초, 대상 ×4.0', was: '문서 ×2.2·×3.5' },
+  huntress: { name: '사냥터 봉쇄', cat: 'C', fire: 1, trig: [['and', ['cluster', 3, 24], ULT_PRESS]], fx: 'trapfield', r: 40, n: 5, every: 1, stun: 0.5, mark: 0.25,
+    desc: '그 자리에 덫밭(범위 40, 5초): 안의 적 1초마다 기절 0.5초·받는 피해 +25%' },
+  hedgemage: { name: '뇌운 소환', cat: 'D', fire: 0.95, trig: [['and', ['ownSpecialHit', 3], ULT_PRESS]], fx: 'storm', n: 4, every: 0.6, hits: 3, dmg: 1.2, stun: 0.4,
+    desc: '0.6초 간격 4번, 무작위 적 3명에게 낙뢰 ×1.2 기절 0.4초' },
+  fieldmedic: { name: '야전 수술', cat: 'R', fire: 0.75, trig: [['down', 1]], fx: 'surgery', hp: 0.4, heals: 2, heal: 2.0,
+    desc: '쓰러진 아군을 체력 40%로 일으키고 (부활 상한 안에서), 가장 다친 아군 2명 치유 ×2.0' },
+  fixer: { name: '청부 완료', cat: 'D', fire: 1, fb: 0.45, trig: [['bigLow', 0.5], ['and', ['leaderLow', 0.5], ULT_PRESS_LEAD]], fx: 'contract', dmg: 3.5, exec: 1.0, n: 2, dmg2: 2.4,
+    desc: '그 대상에게 순간 이동해 ×3.5 (빈사 +100%), 이어 체력이 가장 낮은 적 2명 ×2.4', was: '문서 ×3.0·×2.0' },
+  veteran: { name: '서른 번의 전쟁', cat: 'P', fire: 0.95, trig: [['selfHp', 0.4]], fx: 'undying', dur: 6, r: 50, heal: 0.8,
+    desc: '6초 동안 용병단 누구도 쓰러지지 않음 (체력 1에서 버팀), 끝날 때 반경 50 치유 ×0.8' },
+  // ── 초반 갈래 ──
+  windhunter: { name: '폭풍의 눈', cat: 'D', fire: 0.65, trig: [['and', ['or', ['foesDown', 0.5], ['foeFlee']], ULT_PRESS]], fx: 'volley', n: 10, every: 0.2, dmg: 1.1,
+    desc: '2초 동안 화살 10발 — 달아나는 적·체력 낮은 적 먼저 ×1.1' },
+  shadowlord: { name: '밤의 청산', cat: 'D', fire: 0.45, trig: [['and', ['foeLow', 3, 0.5], ULT_PRESS]], fx: 'nightpurge', r: 50, dot: 0.6, dur: 6, antiheal: 0.5,
+    desc: '반경 50 적 전원 독 (초당 ×0.6, 6초) + 받는 치유 -50%', was: '문서 ×0.5' },
+  bard: { name: '영웅의 발라드', cat: 'B', fire: 0.55, trig: [['down', 1]], fx: 'ballad', dur: 10, atk: 0.3, spd: 0.2, per: 0.1,
+    desc: '10초 동안 용병단 패주 안 함 + 공격 +30%·이동 +20%, 쓰러진 아군 1명마다 공격 +10% 더', was: '문서 +25%' },
+  beastmaster: { name: '늑대 왕의 사냥', cat: 'C', fire: 0.9, trig: [['and', ['foesNear', 1, 30], ['selfHp', 0.75]]], fx: 'wolves', n: 2, hp: 0.25, atk: 0.5, dur: 8, pounce: 0.5,
+    desc: '늑대 2마리를 더 풀기 (8초, 각 체력 25%·공격 ×0.5), 첫 덮침 기절 0.5초' },
+  runesmith: { name: '대룬 각인', cat: 'P', fire: 0.95, trig: [['allyLow', 0.4, 'melee']], fx: 'runecircle', r: 40, dur: 8, dr: 0.3, foeAtk: 0.25,
+    desc: '그 자리에 룬 진 (범위 40, 8초): 안의 아군 받는 피해 -30%·기절 면역, 안의 적 공격 -25%' },
+  pilgrim: { name: '맨발의 행진', cat: 'P', fire: 0.65, trig: [['selfHp', 0.5]], fx: 'sanctuary', r: 40, n: 6, every: 1, dmg: 0.5, regen: 0.03,
+    desc: '6초 동안 걷는 성역 (반경 40): 적 초당 ×0.5, 아군 초당 최대 체력 3% 회복' },
+  // ── 중반 1 ──
+  spellblade: { name: '마검 해방', cat: 'D', fire: 0.9, trig: [['and', ['leaderNear', 40], ULT_PRESS]], fx: 'unleash', dur: 8, mul: 2.0, range: 40, aoe: 14,
+    desc: '8초 변신 — 기본기 ×2.0, 검기 사거리 40·범위 14', was: '문서 ×1.8, 조건 30' },
+  saintknight: { name: '성광 강림', cat: 'P', fire: 0.95, trig: [['allyLow', 0.3]], fx: 'descent', shield: 0.35, dur: 5, r: 60, heal: 1.0,
+    desc: '용병단 보호막 최대 체력 35% (5초) + 범위 60 치유 ×1.0' },
+  hexer: { name: '대역병', cat: 'C', fire: 0.5, trig: [['marked', 2]], fx: 'plague', vuln: 0.2, antiheal: 0.6, dur: 8,
+    desc: '적 전원에게 퍼짐: 받는 피해 +20%·받는 치유 -60% (8초)' },
+  liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.35, trig: [['and', ['allyStunned'], ULT_PRESS]], fx: 'unchain', imm: 8, aoe: 20, dmg: 2.0, stun: 0.8,
+    desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 20 ×2.0 기절 0.8초' },
+  admiral: { name: '함대 일제 포격', cat: 'D', fire: 1, trig: [['and', ['cluster', 3, 28, 70], ULT_PRESS]], fx: 'barrage', n: 3, every: 0.7, aoe: 28, dmg: 1.6, stun: 0.4,
+    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 28 ×1.6 기절 0.4초' },
+  elfwarden: { name: '세계수의 분노', cat: 'C', fire: 0.85, trig: [['diver']], fx: 'roots', r: 30, root: 2, dmg: 1.5, dur: 6, dr: 0.25,
+    desc: '우리 후열 주변 반경 30 적 전원 뿌리 묶기 2초 ×1.5 + 6초 숲 결계 (후열 받는 피해 -25%)' },
+  // ── 중반 2 ──
+  warlord: { name: '정복자의 함성', cat: 'C', fire: 0.9, trig: [['and', ['foesDown', 2], ULT_PRESS]], fx: 'conquer', r: 70, fear: 2.5, dur: 8, rout: 1.25,
+    desc: '반경 70 적 공포 2.5초 (행동 못 함) + 8초 동안 적 패주 기준 +25%', was: '문서 2초·+20%, 조건은 우리 편이 쓰러뜨린 수' },
+  khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.95, trig: [['and', ['foesNear', 2, 40, 1], ULT_PRESS]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.95,
+    desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.95', was: '문서 ×0.8' },
+  siegemaster: { name: '대공성 포격', cat: 'D', fire: 1, trig: [['monBig', 200], ['and', ['cluster', 4, 30], ULT_PRESS]], fx: 'siege', range: 200, aoe: 40, dmg: 3.0, dmg2: 1.5, delay: 2,
+    desc: '사거리 200 범위 40 ×3.0 방어 무시, 2초 뒤 같은 곳 ×1.5' },
+  inquisitorlord: { name: '화형 선고', cat: 'C', fire: 0.8, fb: 1, trig: [['enemyCast']], fx: 'pyre', dmg: 3.0, silence: 6, aoe: 30, dmg2: 1.0, r: 50, heal: 0.8,
+    desc: '그 시전자(없으면 가장 가까운 적)에게 신성 ×3.0 + 침묵 6초, 주변 반경 30 ×1.0, 자기 주변 반경 50 아군 치유 ×0.8' },
+  pirateking: { name: '약탈의 밤', cat: 'B', fire: 1, fb: 0.45, trig: [['and', ['leaderDown'], ULT_PRESS]], fx: 'plunder', dur: 10, heal: 0.2, atk: 0.25,
+    desc: '10초 동안 용병단이 처치할 때마다 그 아군 체력 20% 회복·특기 즉시 준비, 용병단 공격 +25%', was: '문서 8초·+20%' },
+  frostjarl: { name: '영원한 겨울', cat: 'C', fire: 0.65, trig: [['and', ['foesNear', 4, 40, 1], ['selfHp', 0.75]]], fx: 'winter', r: 60, stun: 1.5, slow: 6, dmg: 1.2,
+    desc: '반경 60 적 기절 1.5초 + 6초 둔화 + ×1.2' },
+  // ── 후반 ──
+  dragonslayer: { name: '용살의 일격', cat: 'D', fire: 0.95, fb: 1, trig: [['bigLow', 0.5], ['and', ['leaderLow', 0.5], ULT_PRESS_LEAD]], fx: 'leap', dmg: 6.0, exec: 1.5, stun: 1.5,
+    desc: '그 대상에게 도약해 ×6.0 (빈사 +150%) 기절 1.5초' },
+  demonhunter: { name: '퇴마 결계', cat: 'C', fire: 0.3, fb: 1, trig: [['and', ['monsters', 3], ULT_PRESS]], fx: 'exorcism', r: 60, stun: 1.0, dur: 6, vuln: 0.25, vulnMon: 0.4,
+    desc: '반경 60 적 기절 1초 + 6초 받는 피해 +25% (괴물·큰 적 +40%), 결계 안 아군 기절 면역' },
+  archmagus: { name: '별의 붕괴', cat: 'D', fire: 0.8, trig: [['and', ['inRange', 6], ULT_PRESS]], fx: 'collapse', dmg: 0.9, stun: 0.6,
+    desc: '전장의 적 전원 ×0.9 + 기절 0.6초' },
+  lightbearer: { name: '새벽의 부활', cat: 'R', fire: 0.7, trig: [['down', 1]], fx: 'dawn', hp: 0.35, r: 60, heal: 2.0,
+    desc: '쓰러진 용병단 아군 전원을 체력 35%로 (부활 상한 안에서) + 범위 60 치유 ×2.0' },
+  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.95, trig: [['and', ['kills', 3], ULT_PRESS], ['selfHp', 0.5]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.5,
+    desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.5', was: '문서 5초·×2.0' },
+  titan: { name: '대지 분쇄', cat: 'D', fire: 0.95, trig: [['and', ['selfStunned'], ['selfHp', 0.8]], ['selfHp', 0.5]], fx: 'quake', aoe: 45, dmg: 2.8, stun: 1.5, dmg2: 1.4, delay: 1, imm: 8,
+    // 거인의 피는 패시브로 기절 면역이라 「자기가 기절당하면」은 기절이 걸리려는 순간(면역으로 막아도)을 센다 (해석)
+    desc: '범위 45 ×2.8 기절 1.5초, 1초 뒤 여진 ×1.4 + 자기 8초 기절 면역' },
+};
+// 측정 도구용 덮어쓰기 (LEVEL_KNOBS 와 같은 방식): var ULT_KNOBS = { tune: { on: false }, ult: { blademaster: { dmg: 1.4 } }, press: 0.5, pressLead: ['allyLowN', 2, 0.5] } — 봇은 SIM_ULT_KNOBS
+if (typeof ULT_KNOBS !== 'undefined' && ULT_KNOBS) {
+  Object.assign(ULT_TUNE, ULT_KNOBS.tune || {});
+  if (ULT_KNOBS.press != null) ULT_PRESS[1] = ULT_KNOBS.press;
+  if (ULT_KNOBS.pressLead) ULT_PRESS_LEAD.splice(0, ULT_PRESS_LEAD.length, ...ULT_KNOBS.pressLead);   // 무리 우두머리 갈래의 압박 (예: ['allyLowN', 2, 0.5])
+  Object.entries(ULT_KNOBS.ult || {}).forEach(([k, v]) => Object.assign(CAPTAIN_ULT[k], v));
+}
+Object.entries(CAPTAIN_ULT).forEach(([k, u]) => { CAPTAIN_CLASSES[k].ult = u; });
+
+// 조건 한 줄 (화면, §4.1 describeTrig). key: 대장 키 (「(자기 특기)가 …」에 특기 이름)
+// 갈래(OR)는 「, 또는 」로 잇고, AND 갈래는 「A (단, B일 때)」로 괄호에 가둬 다른 갈래에 번지지 않게 한다. 체력 조건은 이름꼴(「… 이하」)에
+// 「이면」(갈래)·「일 때」(단서)를 붙인다
+function describeTrig(key) {
+  const U = CAPTAIN_ULT[key];
+  if (!U) return '';
+  const NOUN = { selfHp: 1, allyLow: 1, allyLowN: 1, foeLow: 1, bigLow: 1, leaderLow: 1 };
+  const one = (c) => {
+    const [k, a, b, x] = c;
+    switch (k) {
+      case 'and': return `${cond(c[1])} (단, ${c.slice(2).map(one).join('·')}일 때)`;
+      case 'or': return c.slice(1).map(cond).join(' 또는 ');
+      case 'foesNear': return x ? `적 근접 ${a}명이 ${b} 안에 오면` : a === 1 ? `적이 ${b} 안에 오면` : `반경 ${b} 안에서 적 ${a}명에게 둘러싸이면`;
+      case 'cluster': return b && x ? `사거리 끝(${x} 이상)에 적 ${a}명이 모이면` : `적 ${a}명이 반경 ${b} 안에 모이면`;
+      case 'allyLow': return `아군${b === 'melee' ? '(근접)' : ''} 누군가 체력 ${pct(a)} 이하`;
+      case 'allyLowN': return `아군 ${a}명이 체력 ${pct(b)} 이하`;
+      case 'down': return '아군이 쓰러지면';
+      case 'selfHp': return `자기 체력 ${pct(a)} 이하`;
+      case 'foeLow': return `체력 ${pct(b)} 이하인 적이 ${a}명`;
+      case 'foesDown': return a < 1 ? `적이 ${a === 0.5 ? '절반' : pct(a)} 쓰러지면` : `적 ${a}명을 쓰러뜨리면`;
+      case 'foeFlee': return '적이 달아나기 시작하면';
+      case 'leaderNear': return `적 우두머리가 ${a} 안에 오면`;
+      case 'bigNear': return `큰 적(보스·큰 괴물·이름 있는 적장)이 ${a} 안에 오면`;
+      case 'monBig': return `보스·큰 괴물이 ${a} 안에 있으면`;
+      case 'bigLow': return `큰 적(보스·큰 괴물·이름 있는 적장) 체력 ${pct(a)} 이하`;
+      case 'leaderLow': return `적 우두머리 체력 ${pct(a)} 이하`;
+      case 'leaderDown': return '적 우두머리가 쓰러지면';
+      case 'diver': return '적이 우리 후열(원거리·치유사)에 붙으면';
+      case 'outnumbered': return '우리 편이 수로 밀리면';
+      case 'allyStunned': return '아군이 기절하면';
+      case 'selfStunned': return '자기가 기절당하면';
+      case 'enemyCast': return '적 마법사·치유사가 특기를 쓰면';
+      case 'ownSpecialHit': return `「${CAPTAIN_CLASSES[key].acts[1].name}」${josa(CAPTAIN_CLASSES[key].acts[1].name, '이', '가')} 적 ${a}명을 맞히면`;
+      case 'kills': return `자기가 ${a}명 쓰러뜨리면`;
+      case 'marked': return `표식이 적 ${a}명에게 걸리면`;
+      case 'monsters': return `괴물 적 ${a}명이 살아 있으면`;
+      case 'inRange': return `사거리 안에 적 ${a}명이 들어오면`;
+      default: return k;
+    }
+  };
+  // 갈래 하나 (끝이 「…면」이 되게)
+  const cond = (c) => (NOUN[c[0]] ? `${one(c)}이면` : one(c));
+  const alts = U.trig.map(cond);
+  if (U.fb) alts.push(`자기 체력 ${pct(U.fb < 1 ? U.fb : ULT_TUNE.fbHp)} 이하이면`);
+  return alts.join(', 또는 ');
+}
+// 보고서 한 줄 (P3): 전투 기록의 ults 하나 { k: 대장 키, t: 초, s: 진영, n: 이름 } — 전투 모드(js/contract.js)·굴림 모드 재생(js/ui.js) 같은 글
+function ultNote(x) {
+  const U = CAPTAIN_ULT[x.k];
+  if (!U) return null;
+  return `${x.s === 0 ? '' : '적 '}궁극기 「${U.name}」 발동 — ${x.n || (x.s === 0 ? '대장' : '적 대장')} (전투 ${Math.max(1, Math.round(x.t))}초)`;
+}
+// 화면용 궁극기 한 줄 { name, trig, desc, cat, awake }. lv: 대장 레벨 (없으면 각성 안내만)
+const ULT_CAT_NAME = { D: '피해', C: '제압', P: '보호', R: '부활', B: '강화' };
+function ultLine(key, lv) {
+  const U = CAPTAIN_ULT[key];
+  if (!U) return null;
+  return { name: U.name, trig: describeTrig(key), desc: U.desc, cat: ULT_CAT_NAME[U.cat], awake: lv != null && lv >= CAPTAIN_AWAKEN };
+}
+// 굴림 판정의 대응 (§6, 정적 배율만 — 다시 굴리기 없음): D 전투력 +5% · C +4% · P 부상 ×0.85·사망 ×0.75 · R 사망 ×0.5 · B 전투력 +5%·대성공 ×1.1.
+// 각성(pow 1.25)은 더하는 몫·줄이는 몫에 곱한다. 수치는 봇 측정(GPT D4)으로 맞춘다
+const ULT_ROLL = { D: { power: 0.05 }, C: { power: 0.04 }, P: { injury: 0.85, death: 0.75 }, R: { death: 0.5 }, B: { power: 0.05, great: 1.1 } };
+function ultRoll(ult) {
+  const out = { power: 1, injury: 1, death: 1, great: 1 };
+  const U = ult && CAPTAIN_ULT[ult.key], R = U && ULT_ROLL[U.cat];
+  if (!R) return out;
+  const k = ult.pow || 1;
+  if (R.power) out.power = 1 + R.power * k;
+  if (R.injury) out.injury = 1 - (1 - R.injury) * k;
+  if (R.death) out.death = 1 - (1 - R.death) * k;
+  if (R.great) out.great = 1 + (R.great - 1) * k;
+  return out;
+}
 
 // 외부 용병단 (§7 「적 쪽」 줄): 같은 직업 단계 패시브 — 11레벨부터 상급, 21레벨부터 최상급 (Stats.generic 의 전직 평균과 같은 경계).
 // 갈래는 난수 없이 용병단 번호와 자리로 정한다 (편성·재생이 같은 값을 낸다)
