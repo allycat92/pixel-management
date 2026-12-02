@@ -221,7 +221,7 @@ Object.assign(Game, {
     const s = this.state;
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
     const max = 3 + s.facilities.board + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
-    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c)); // 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장)
+    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c))); // 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
     const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
@@ -488,7 +488,16 @@ Object.assign(Game, {
   dispatch(contractId, units) {
     const s = this.state;
     const c = s.contracts.find((x) => x.id === contractId);
+    // 세계 2: 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다 — 세계 1 은 예전처럼 조용히 돌아간다
+    if (!c && WORLD.landmarks && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    const stale = c.lmFeather && this.lmStale(c);
+    if (stale) {
+      // 세계 2 봉인 강화 의뢰인데 그 봉인이 그새 금이 가거나 공명·붕괴했다 (M7): 게시판에서 내리고 출격을 막는다 (보통은 그날 fillContracts·불러오기가 이미 내린다)
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      this.toast(`${this.lmStaleWhy(stale)}. 이 봉인 강화 의뢰는 맡을 수 없어 게시판에서 내렸습니다.`);
+      return this.emit();
+    }
     if (this.deadTarget(c)) {
       // 옛 저장 등에 남은, 상대나 의뢰주가 이미 사라진 의뢰 (QA Q8·Q9)
       s.contracts = s.contracts.filter((x) => x.id !== contractId);
@@ -786,7 +795,7 @@ Object.assign(Game, {
 
     if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
     // 세계 2 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
-    if (WORLD.landmarks) { this.lmVisit(c.province); if (won && c.lm) this.lmContractWon(c, report); }
+    if (WORLD.landmarks) { this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won); }   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
     this.trackMission(mission, won, dead.length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
     this.log(`[${c.title}] ${label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, 명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`, won ? 'good' : 'bad');

@@ -94,7 +94,10 @@ const WorldMap = (() => {
 
 
   // ───────── 세계 2: 640×360, 지방 번호 그림 (js/worlds/v2_map.js, worldLabels) ─────────
-  // 지도 그림(map/erden) 위에 세력 색을 반투명하게 덮고, 지방 경계는 어둡게·세력 경계는 진하게 그린다. 그림이 없으면 지형 색 바탕.
+  // 지도 그림(map/erden) 위에 세력 색을 반투명하게 덮고, 지방 경계는 어둡게·세력 경계는 진하게 그린다.
+  // 그림은 manifest 항목의 coast 가 이 세계의 해안선 판(WORLD.map.coast, 지금 'B3')과 같을 때만 깐다 — 옛 해안선에 맞춰 그린
+  // erden_base.png (coast 없음)는 등록은 남기되 쓰지 않는다 (GPT G60 다시 그리기가 coast: 'B3' 로 등록되면 그때부터 쓴다).
+  // 그림이 없으면 코드 바탕: js/map_relief.js (해안선 B3 의 지형 성격 — 해안 띠, 얕은 바다, 빙원, 숲, 늪, 사막, 밭, 언덕, 성지, 화산)를 한 번 세어 둔다.
   // 기본 보기는 세력 색·수도 별·명소 그림·지역 이름뿐. 지방 이름은 확대(지역을 누르면 ×2)·마우스를 올린 곳·선택한 곳에만.
   // 봉인은 지도에 그리지 않는다 (주인 12-02 「지워」: 봉인 상태는 세력 탭 봉인 패널에서만). 'seal' 명소 그림도 쓰지 않는다.
   // 세계 1 은 위 함수들을 그대로 쓴다 (이 부분은 WORLD.id !== 1 일 때만 돈다. 난수를 쓰지 않는다)
@@ -120,17 +123,6 @@ const WorldMap = (() => {
     gate: [['X.X.X', '.XXX.', 'XX.XX', '.XXX.', 'X.X.X'], '#ffffff'],
   };
   Object.keys(GLY).forEach((k) => { MARK[k] = [GLY[k], '#f4e8c6']; });
-  // 지형 색 바탕의 잔무늬 (render.py 와 같은 규칙: 픽셀 해시 < 0.035 인 곳에 [dy, dx, 색])
-  const TERRAIN_DOTS = {
-    forest: [[0, 0, [18, 40, 18]], [-1, 0, [18, 40, 18]], [-1, -1, [30, 70, 30]], [-1, 1, [30, 70, 30]], [1, 0, [80, 50, 25]]],
-    mountain: [[0, 0, [60, 30, 25]], [-1, 0, [240, 150, 40]], [0, -1, [60, 30, 25]], [0, 1, [60, 30, 25]]],
-    frost: [[0, 0, [120, 140, 160]], [-1, 0, [255, 255, 255]], [0, -1, [150, 170, 190]], [0, 1, [150, 170, 190]]],
-    swamp: [[0, 0, [40, 70, 70]], [0, 1, [40, 70, 70]], [-1, 2, [150, 160, 70]]],
-    desert: [[0, 0, [170, 120, 60]], [0, 1, [170, 120, 60]], [-1, 1, [245, 215, 150]]],
-    holy: [[0, 0, [245, 240, 220]], [-1, 0, [245, 240, 220]], [-2, 0, [245, 240, 220]], [-1, -1, [245, 240, 220]], [-1, 1, [245, 240, 220]]],
-    plains: [[0, 0, [200, 235, 150]], [0, 1, [200, 235, 150]]],
-    coast: [[0, 0, [200, 230, 160]]],
-  };
   const FONT2 = '11px Galmuri11, monospace', FONT2B = 'bold 11px Galmuri11, monospace';
   let lab = null;          // { w, h, keys, data }: 픽셀별 지방 번호 (0 = 바다, i+1 = keys[i])
   let regOf = null;        // 지방 번호 → 지역 키
@@ -139,14 +131,21 @@ const WorldMap = (() => {
   let regionLabelAt = null, regionLabelKey = ''; // 지역 → 실제 이름 자리 [X, Y] (명소 그림·수도 별·다른 이름을 피한 자리), 그 자리를 정한 배치
   let marks = null;        // 지방 → 명소 기호 (수도 별은 그릴 때 덧붙인다. 봉인은 그리지 않는다)
   let bbox = null;         // 지방 → [x0, y0, x1, y1] (확대할 때 고른 지방이 보이게)
-  let under = null, underArt = null; // 바탕 RGBA (지도 그림 또는 지형 색), 그림에서 왔는지
+  let pick = null;         // 누르기·풍선용 픽셀별 지방 번호 (lab.data 와 같고, 바다에 닿지 않는 호수는 둘러싼 지방)
+  let under = null, underArt = null; // 바탕 RGBA (지도 그림), 그림에서 왔는지
+  let relief = null;       // 코드 바탕 (MapRelief: 땅 = 세력 색 × kf + u, fixed = 경계 뒤에 덮는 색, er = 해안 픽셀). 세계·해안선 판마다 한 번, 다 셀 때까지 quick
   let zoom = null;         // 확대 중이면 보이는 320×180 칸의 왼쪽 위 [x, y]
   let hover = null;
   let fronts = new Set(), frontKey = '';
   const outlines = new Map(), stamps = new Map(), icons = new Map();
 
-  const artMap = () => (typeof Art !== 'undefined' && Art.image ? Art.image('map/erden') : null);
-  const hash01 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+  // 지도 그림: 이 세계의 해안선 판에 맞춰 그린 것만 (manifest 항목의 coast === WORLD.map.coast)
+  const ISLES_LABEL_Y = 314; // 섬 지역 이름 줄 (해안선 B3: 322 는 보물섬·종탑 암초 꼭대기에 걸린다)
+  const artMap = () => {
+    if (typeof Art === 'undefined' || !Art.image || !Art.meta) return null;
+    const m = Art.meta('map/erden'), coast = WORLD.map && WORLD.map.coast;
+    return m && coast && m.coast === coast ? Art.image('map/erden') : null;
+  };
 
   function prepare2() {
     lab = worldLabels();
@@ -183,10 +182,37 @@ const WorldMap = (() => {
       const cx = c[0] / c[2], cy = c[1] / c[2];
       regionCentre[r] = [cx, cy];
       const best = R.provinces.map((k) => PROVINCES[k].pos).reduce((a, b) => ((b[0] - cx) ** 2 + (b[1] - cy) ** 2 < (a[0] - cx) ** 2 + (a[1] - cy) ** 2 ? b : a));
-      regionLabel[r] = [(cx + best[0]) / 2, r === 'isles' ? 322 : (cy + best[1]) / 2 + 9];
+      regionLabel[r] = [(cx + best[0]) / 2, r === 'isles' ? ISLES_LABEL_Y : (cy + best[1]) / 2 + 9];
     });
     bbox = {};
     lab.keys.forEach((k, i) => { if (box[i][2] >= 0) bbox[k] = box[i]; });
+    // 누르기·풍선용 지방 그림: 지도 가장자리에 닿지 않는 물(호수 — 거울 호수·회색 호수 …)은 둘러싼 지방으로 (해안선 B3 부터 호수가 물이다)
+    pick = Uint8Array.from(d);
+    {
+      const N = W * H, seen = new Uint8Array(N), st = [];
+      // 물 칸 s 에서 이어진 물을 모두 seen 으로. cells 가 있으면 그 칸들과 맞닿은 땅의 지방별 횟수(votes)도 모은다
+      const flood = (s, cells, votes) => {
+        st.length = 0; st.push(s); seen[s] = 1;
+        while (st.length) {
+          const i = st.pop(), x = i % W;
+          if (cells) cells.push(i);
+          for (let q = 0; q < 4; q++) {
+            const j = q === 0 ? (x > 0 ? i - 1 : -1) : q === 1 ? (x < W - 1 ? i + 1 : -1) : q === 2 ? i - W : i + W;
+            if (j < 0 || j >= N) continue;
+            if (d[j]) { if (votes) votes[d[j]] = (votes[d[j]] || 0) + 1; } else if (!seen[j]) { seen[j] = 1; st.push(j); }
+          }
+        }
+      };
+      for (let x = 0; x < W; x++) { if (!d[x] && !seen[x]) flood(x); if (!d[N - W + x] && !seen[N - W + x]) flood(N - W + x); }
+      for (let y = 0; y < H; y++) { if (!d[y * W] && !seen[y * W]) flood(y * W); if (!d[y * W + W - 1] && !seen[y * W + W - 1]) flood(y * W + W - 1); }
+      for (let s = 0; s < N; s++) {
+        if (d[s] || seen[s]) continue;
+        const cells = [], votes = {};
+        flood(s, cells, votes);
+        const L = Object.keys(votes).reduce((a, b) => (votes[b] > (votes[a] || 0) || (votes[b] === votes[a] && +b < +a) ? b : a), null);
+        if (L) cells.forEach((i) => { pick[i] = +L; });
+      }
+    }
     marks = {};
     PROVINCE_KEYS.forEach((k) => {
       const p = PROVINCES[k], m = [];
@@ -197,12 +223,12 @@ const WorldMap = (() => {
       });
       marks[k] = m;
     });
-    under = null; underArt = null; zoom = null; hover = null; frontKey = '';
+    under = null; underArt = null; relief = null; zoom = null; hover = null; frontKey = '';
     outlines.clear();
     regionLabelAt = null; regionLabelKey = '';
   }
 
-  // 바탕: 지도 그림이 있으면 그 픽셀, 없으면(또는 못 읽으면) 지형 색으로 그린 바탕
+  // 바탕: 지도 그림이 있으면 그 픽셀, 없으면(또는 못 읽으면) 코드 바탕 (js/map_relief.js, 세계마다 한 번만 센다)
   function buildUnder() {
     const im = artMap();
     if (im) {
@@ -212,73 +238,52 @@ const WorldMap = (() => {
         g.drawImage(im, 0, 0, W, H);
         under = g.getImageData(0, 0, W, H).data; underArt = true;
         return;
-      } catch (e) { /* file:// 등으로 픽셀을 못 읽으면 지형 바탕 */ }
+      } catch (e) { /* file:// 등으로 픽셀을 못 읽으면 코드 바탕 */ }
     }
-    const d = lab.data, out = new Uint8ClampedArray(W * H * 4);
-    const tcol = [null, ...lab.keys.map((k) => hex(TERRAIN[PROVINCES[k].terrain].color))];
-    const land = (x, y) => x >= 0 && y >= 0 && x < W && y < H && d[y * W + x] > 0;
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = y * W + x, o = i * 4, L = d[i];
-        let col;
-        if (!L) {
-          col = ((x * 3 + y * 5) % 37 === 0 || (x + y * 2) % 53 === 0) ? [51, 68, 122] : [36, 48, 94];
-          if (land(x - 1, y) || land(x + 1, y) || land(x, y - 1) || land(x, y + 1) || land(x - 2, y) || land(x + 2, y) || land(x, y - 2) || land(x, y + 2)) {
-            col = col.map((v, j) => v * 0.6 + [70, 120, 128][j] * 0.4);
-          }
-        } else {
-          const v = 0.94 + hash01(x, y) * 0.1;
-          col = tcol[L].map((c) => c * v);
-        }
-        out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255;
-      }
+    // 다 센 코드 바탕이 아직 없으면 quick 바탕으로 그리고, 다 세면 바탕을 다시 만든다 (세계 설치 때 warm 이 이미 시작해 두었다)
+    relief = MapRelief.get(WORLD);
+    if (!relief) {
+      relief = MapRelief.quick(lab, WORLD.provinces, WORLD);
+      MapRelief.schedule(lab, WORLD.provinces, WORLD, () => { baseKey = ''; });
     }
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const L = d[y * W + x], r = hash01(x, y);
-        if (!L || r >= 0.035) continue;
-        const t = PROVINCES[lab.keys[L - 1]].terrain;
-        if (t === 'holy' && r >= 0.012) continue;
-        (TERRAIN_DOTS[t] || []).forEach(([dy, dx, c]) => {
-          const x2 = Math.min(W - 1, Math.max(0, x + dx)), y2 = Math.min(H - 1, Math.max(0, y + dy)), i2 = y2 * W + x2;
-          if (d[i2] !== L) return;
-          for (let j = 0; j < 3; j++) out[i2 * 4 + j] = out[i2 * 4 + j] * 0.45 + c[j] * 0.55;
-        });
-      }
-    }
-    under = out; underArt = false;
+    under = null; underArt = false;
   }
 
   // 정치 지도: 바탕 × 세력 색 (소유가 바뀌거나 지도 그림이 막 불러졌을 때만 다시 그림)
   function buildBase2() {
     const s = Game.state, d = lab.data;
-    if (!under || underArt !== !!artMap()) buildUnder();
+    if (underArt === null || underArt !== !!artMap() || (!underArt && relief.quick && MapRelief.get(WORLD))) buildUnder();
     base = document.createElement('canvas'); base.width = W; base.height = H;
     const c = base.getContext('2d');
     const img = c.createImageData(W, H), out = img.data;
     const own = [null], fc = [null];
     lab.keys.forEach((k) => { const o = s.provinces[k].owner; own.push(o); fc.push(hex(FACTIONS[o].color)); });
-    const a = underArt ? 0.45 : 0.7, coastCol = [236, 218, 170];
+    const coastCol = [236, 218, 170], R = relief, fx = R && R.fixed, kf = R && R.kf, uu = R && R.u;
+    // 픽셀마다 배열을 만들지 않게 r, g, b 로 센다 (첫 지도 열기가 무겁지 않게)
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
-        const i = y * W + x, o = i * 4, L = d[i];
-        let col = [under[o], under[o + 1], under[o + 2]];
+        const i = y * W + x, o = i * 4, L = d[i], f = fc[L];
+        let r0, g0, b0;
+        if (underArt) {
+          r0 = under[o]; g0 = under[o + 1]; b0 = under[o + 2];
+          if (L) { r0 = r0 * 0.55 + f[0] * 0.45; g0 = g0 * 0.55 + f[1] * 0.45; b0 = b0 * 0.55 + f[2] * 0.45; }
+        } else if (L) { const k = kf[i]; r0 = f[0] * k + uu[i * 3]; g0 = f[1] * k + uu[i * 3 + 1]; b0 = f[2] * k + uu[i * 3 + 2]; } else { r0 = 0; g0 = 0; b0 = 0; }
         if (L) {
-          const f = fc[L];
-          col = col.map((v, j) => v * (1 - a) + f[j] * a);
           const l = x > 0 ? d[i - 1] : L, u = y > 0 ? d[i - W] : L;
           const r = x < W - 1 ? d[i + 1] : L, dn = y < H - 1 ? d[i + W] : L;
-          if (!l || !u || !r || !dn) col = underArt ? col.map((v, j) => v * 0.4 + coastCol[j] * 0.6) : coastCol;
-          else {
+          if (!l || !u || !r || !dn) { // 해안 띠 (코드 바탕은 fixed 가 칠한다)
+            if (underArt) { r0 = r0 * 0.4 + coastCol[0] * 0.6; g0 = g0 * 0.4 + coastCol[1] * 0.6; b0 = b0 * 0.4 + coastCol[2] * 0.6; }
+          } else {
             const m = l !== L ? l : u !== L ? u : 0;
             if (m) {
-              if (own[m] !== own[L]) col = [22, 16, 26];                     // 세력 경계는 진하게
-              else col = col.map((v) => v * (regOf[m] !== regOf[L] ? 0.5 : 0.74)); // 지역 경계 > 지방 경계
+              if (own[m] !== own[L]) { r0 = 22; g0 = 16; b0 = 26; }        // 세력 경계는 진하게
+              else { const q = regOf[m] !== regOf[L] ? 0.5 : 0.74; r0 *= q; g0 *= q; b0 *= q; } // 지역 경계 > 지방 경계
             }
           }
-          if (ridge[i]) col = ridge[i] === 2 && (x + y) % 4 === 0 ? [236, 220, 196] : [92, 62, 44]; // 끊긴 국경 = 산줄기
         }
-        out[o] = col[0]; out[o + 1] = col[1]; out[o + 2] = col[2]; out[o + 3] = 255;
+        if (!underArt && fx[o + 3]) { r0 = fx[o]; g0 = fx[o + 1]; b0 = fx[o + 2]; }      // 바다·호수, 해안 띠, 화산 테·용암
+        if (L && ridge[i]) { if (ridge[i] === 2 && (x + y) % 4 === 0) { r0 = 236; g0 = 220; b0 = 196; } else { r0 = 92; g0 = 62; b0 = 44; } } // 끊긴 국경 = 산줄기
+        out[o] = r0; out[o + 1] = g0; out[o + 2] = b0; out[o + 3] = 255;
       }
     }
     c.putImageData(img, 0, 0);
@@ -404,6 +409,29 @@ const WorldMap = (() => {
       ctx.fillText(t, X, Y + 1);
       Y += 13;
     });
+  }
+
+  // 확대 보기의 지방 이름: 글자 상자가 겹치는 두 이름(해안선 B3 의 포도원·붉은 협곡처럼 중심이 가까운 곳)은 좌우로 반씩 벌린다.
+  // at: [[지방, X, Y]] (제자리에서 X 를 고친다). 몇 번 되풀이해 새로 생긴 겹침도 푼다
+  function spreadLabels(ctx, at) {
+    ctx.font = FONT2;
+    const bx = at.map(([k, X, Y]) => {
+      const lines = labelLines(k), w = Math.max(...lines.map(([t]) => Math.ceil(ctx.measureText(t).width))) + 4;
+      return { w, y0: clamp(Y, 1, H - 13 * lines.length - 1), h: 13 * lines.length };
+    });
+    for (let it = 0; it < 6; it++) {
+      let moved = false;
+      for (let a = 0; a < at.length; a++) for (let b = a + 1; b < at.length; b++) {
+        const A = bx[a], B = bx[b];
+        if (A.y0 >= B.y0 + B.h || B.y0 >= A.y0 + A.h) continue;
+        const xa = inside(at[a][1], A.w - 4), xb = inside(at[b][1], B.w - 4), need = (A.w + B.w) / 2 + 2 - Math.abs(xa - xb);
+        if (need <= 0) continue;
+        const s = xa < xb || (xa === xb && a < b) ? -1 : 1, d = Math.ceil(need / 2);
+        at[a][1] = inside(xa + s * d, A.w - 4); at[b][1] = inside(xb - s * d, B.w - 4);
+        moved = true;
+      }
+      if (!moved) break;
+    }
   }
 
   // 지역 이름 자리 (전체 보기): 기본 자리의 글자(테두리 포함)가 명소 그림·수도 별(boxes: [x, y, w, h])이나 먼저 놓인 지역 이름과
@@ -537,10 +565,13 @@ const WorldMap = (() => {
     const shown = zoom ? PROVINCE_KEYS.filter((k) => k !== selected && k !== hover) : [];
     if (hover && hover !== selected) shown.push(hover);
     if (PROVINCES[selected]) shown.push(selected);
+    const at = [];
     shown.forEach((k) => {
       const [x, y] = PROVINCES[k].pos, X = sx(x), cy = sy(y);
-      if (X >= 0 && X <= W && cy >= 0 && cy < H) drawLabel(ctx, k, X, k in labelY ? labelY[k] : cy + (zoom ? 3 : 6)); // 중심이 보이는 지방만 (가장자리 이름은 drawLabel 이 안쪽으로 민다)
+      if (X >= 0 && X <= W && cy >= 0 && cy < H) at.push([k, X, k in labelY ? labelY[k] : cy + (zoom ? 3 : 6)]); // 중심이 보이는 지방만 (가장자리 이름은 drawLabel 이 안쪽으로 민다)
     });
+    if (zoom) spreadLabels(ctx, at);
+    at.forEach(([k, X, Y]) => drawLabel(ctx, k, X, Y));
   }
 
   // 세계 2 지도 풍선 글: 지방 이름 · 주인, 고개, 명소 (이름과 지금 효과)
@@ -560,16 +591,18 @@ const WorldMap = (() => {
   // 지도 좌표 → 지방. 섬은 중심에서 map.minClickRadius(14px) 안이면 바다를 눌러도 고른다
   function pickAt(mx, my) {
     const x = Math.floor(mx), y = Math.floor(my);
-    const p = x >= 0 && y >= 0 && x < W && y < H ? owner[y * W + x] : null;
+    const p = x >= 0 && y >= 0 && x < W && y < H && pick[y * W + x] ? lab.keys[pick[y * W + x] - 1] : null;
     if (p) return p;
+    // 섬: 섬 상자 안(보물섬 환초의 석호처럼 섬이 감싼 물)이면 그 섬, 아니면 중심에서 minClickRadius 안의 가장 가까운 섬
     const r = (WORLD.map && WORLD.map.minClickRadius) || 14;
-    let best = null, bd = r * r;
+    let best = null, bd = r * r, inBox = null, ibd = Infinity;
     PROVINCE_KEYS.forEach((k) => {
       if (!PROVINCES[k].island) return;
-      const [ix, iy] = PROVINCES[k].pos, dd = (ix - mx) ** 2 + (iy - my) ** 2;
+      const [ix, iy] = PROVINCES[k].pos, dd = (ix - mx) ** 2 + (iy - my) ** 2, b = bbox[k];
+      if (b && mx >= b[0] && mx < b[2] + 1 && my >= b[1] && my < b[3] + 1 && dd < ibd) { ibd = dd; inBox = k; }
       if (dd <= bd) { bd = dd; best = k; }
     });
-    return best;
+    return inBox || best;
   }
   // 지역을 ×2 로 (그 지역의 중심이 가운데 오게, 지도 밖으로는 나가지 않게).
   // 고른 지방(섬 포함)과 그 위 그림·아래 이름이 보이는 칸 안에 들게 가운데를 민다: 지방이 다 들어가면 지방 상자 전체를, 아니면 중심 둘레를.
@@ -697,6 +730,12 @@ const WorldMap = (() => {
     // 세계 2 확대: focus(k) 는 k 의 지역을 ×2 로, zoomOut 은 전체 보기로 (세계 1 에서는 아무것도 하지 않는다)
     get zoomed() { return !!zoom; },
     focus(k) { if (WORLD.id !== 1 && lab && PROVINCES[k]) zoomTo(k); },
+    // 세계 2 코드 바탕을 쉬는 틈에 미리 센다 (js/world.js installWorld 가 부른다. 지도 탭 첫 열기에 1 초 넘게 멈추지 않게)
+    warm() {
+      if (!WORLD || WORLD.id === 1 || typeof MapRelief === 'undefined') return;
+      const L = worldLabels();
+      if (L) MapRelief.schedule(L, WORLD.provinces, WORLD);
+    },
     zoomOut() { zoom = null; },
   };
 })();

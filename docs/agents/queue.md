@@ -15,10 +15,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q55-erden-trigger-landmark-nearboard` | REVIEW | 넓힌 속삭임 발동 조건, 잿불 요람 누설·방문·원군 표기 고침, 초반 가까운 의뢰(1~45일) 실제 확인. (`tasks/Q55-erden-trigger-landmark-nearboard.md`) |
+| GPT | `G60-map-v2-b3-redraw` | REVIEW | 에르덴 지도 바닥 그림을 해안선 B3(주인 12-02 「훨씬 좋다. 이걸로 가자.」)에 맞춰 다시 그린다: 땅 마스크(호수 포함)와 정확히 같게, 지역별 지형 특색(피오르·빙원, 산줄기 곶·칼데라 화산, 모래언덕·염전, 늪 삼각주·갯벌, 리아스, 섬마다 다른 모양), 글자·국경·세력 색 없음. 납품 `art/inbox/map/erden_base(_x2).png` (`tasks/G60-map-v2-b3-redraw.md`, 안내 `art/requests/map_v2/`) |
+| GPT | `Q55-erden-trigger-landmark-nearboard` | **DONE** (12-02, `b18fb0f` 보고): 넓힌 발동(작은 세력 몰림·작은 재해 뒤 116일 발동, 큰 재앙 뒤 건너뜀·취소), 잿불 요람 「산의 문」(왕국이 쥐어도), 1일 본거지 방문, 원군 표기와 실제 인원 일치, 가까운 의뢰(45일 한 장 교체·46일 없음·보수 같음) — 통과, 콘솔 오류 0. 옛 저장 skip/cancelled 그대로는 `M6-whisper-trigger-save-transition`(진행 중) 몫 |
 | GPT | `Q54-erden-lore-place-names` | **DONE** (12-02, `a2ecea6` 보고): 플레이어용 불일치 0, 새 이름 20/20·동명 0. 동부 국경령 「감시탑」 3줄 → 「국경 망루」, OWNER_NOTES 옛 목록 6줄에 바뀐 이름 덧붙임 — 총괄이 반영 |
-| Claude | `M6-whisper-trigger-save-transition` | READY | 12-02 주인 결정 8: 큰 재앙 중심으로 발동 조건 넓힘, 창 안의 기존 skip/cancelled 저장·예약일·재앙 대조. (`tasks/M6-whisper-trigger-save-transition.md`) |
-| Claude | `M7-landmark-feather-stale-offer` | READY | Q51 기존 손질에 봉인 상태 바뀐 깃털 의뢰 추가: 남은 카드·기존 저장·출격 중 귀환 분리. (`tasks/M7-landmark-feather-stale-offer.md`) |
+| Claude | `M6-whisper-trigger-save-transition` | **DONE** (12-02): 옛 규칙의 skip·cancelled 를 창(100~130일) 안에서 한 번만 다시 연다(`tbReopen`, `re` 표시) — skip 은 남은 날에서 한 번 뽑기, cancelled 는 원래 발동일(이미 지났으면 그날 바로 발동, 추첨 없음); 큰 재앙 기록·지금 재앙·종결·후보 없음·전면전·발동/결판·130일 뒤·late·세계 1 은 그대로, 거듭 불러와도 추첨·발동·소식 중복 없음. endings.js `tiebreak-reload`, 기본 봇 속삭임 결과 그대로. (`tasks/M6-whisper-trigger-save-transition.md`) |
+| Claude | `M7-landmark-feather-stale-offer` | **DONE** (12-02): 봉인 기록이 생긴 봉인 강화 의뢰(`lmStale`)는 그날 게시판·지도에서 내리고 불러오기·열어 둔 파견 창·옛 카드 식별자로 출격 불가(의뢰주·다른 의뢰 그대로); 이미 출격한 것은 보통 귀환 보상 그대로, 깃털·「봉인을 다졌다」 없이 까닭 한 줄(총괄 권고안); 봉인이 그대로면 깃털 1회. endings.js `landmark-stale`. (`tasks/M7-landmark-feather-stale-offer.md`) |
 | GPT | `Q53-erden-whisper-paths-and-text` | **DONE** (12-02, `9ec4460` 보고): 대리 총괄 합격 기준 모두 통과 — 무관한 봉인에 사건 계속·올바른 기록으로 결판, 반란 경계, 대동맹 정전, 구원 시 열린 채 끝, 편승(아군 「우르그의 부대」 두 보기, 배신자 없음)·적대 3갈래(우두머리 2)·방관, 출격 중 결판 중복 없음, 「왕국 소속」 칩, Q48·Q49 화면, 세계 1 공용 표시(1280/540/390). 콘솔 오류 0, 새 결함 없음 |
 | GPT | `Q52-erden-early-economy` | **DONE** (12-02, `e37633f` 보고): 768판 측정 — 50일 금화 세계 2 가 세계 1 의 약 70%(구조적, 네 조합 모두 같은 방향). 주원인은 이동: 1일 의뢰 25.7%→11.8%, 실제 파견 1.9→2.9일, 귀환 47→33회. 보수 단가·성공률 문제 아님. 제안 → 총괄: 세계 2 초반(1~45일) 본거지 2칸 안 ★1~2 짧은 의뢰 한 장 보장 시험 |
 | GPT | `Q51-erden-landmarks-qa` | **DONE** (12-02, `dca041f` 보고): 명소 42곳 표시, 주인 바뀜 소식, 길드 혜택(이동 −1일·회복·경험치 +20%), 원군(아군·재앙 괴물, 두 보기), 명소 의뢰·깃털·방문 기록, 하루 넘기기 중앙 6.6ms, 콘솔 오류 0 — 통과. 남은 것 → 총괄이 고침(12-02): ① 높음 — 잿불 요람이 해금 전 「봉인지 (용의 맹약)」을 보임(`lmOwnerTags` 가 `gateLinked()` 를 따라야) ② 1일 출격 시 본거지 명소 방문 누락 ③ 지도 풍선에 「아직 가 보지 않음」 없음, 왕실 근위대 「2」 표기 |
