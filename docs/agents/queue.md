@@ -15,7 +15,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q54-erden-lore-place-names` | READY | 장소 이름 20곳 바뀐 뒤(`f2817f3`) 로어 원고·공개 글에서 옛 이름이 그 영지 안 장소를 가리키는 곳 찾기(다른 지방 이름과 구분). (`tasks/Q54-erden-lore-place-names.md`) |
+| GPT | `Q54-erden-lore-place-names` | **DONE** (12-02, `a2ecea6` 보고): 플레이어용 불일치 0, 새 이름 20/20·동명 0. 동부 국경령 「감시탑」 3줄 → 「국경 망루」, OWNER_NOTES 옛 목록 6줄에 바뀐 이름 덧붙임 — 총괄이 반영 |
 | Claude | `M6-whisper-trigger-save-transition` | READY | 12-02 주인 결정 8: 큰 재앙 중심으로 발동 조건 넓힘, 창 안의 기존 skip/cancelled 저장·예약일·재앙 대조. (`tasks/M6-whisper-trigger-save-transition.md`) |
 | Claude | `M7-landmark-feather-stale-offer` | READY | Q51 기존 손질에 봉인 상태 바뀐 깃털 의뢰 추가: 남은 카드·기존 저장·출격 중 귀환 분리. (`tasks/M7-landmark-feather-stale-offer.md`) |
 | GPT | `Q53-erden-whisper-paths-and-text` | **DONE** (12-02, `9ec4460` 보고): 대리 총괄 합격 기준 모두 통과 — 무관한 봉인에 사건 계속·올바른 기록으로 결판, 반란 경계, 대동맹 정전, 구원 시 열린 채 끝, 편승(아군 「우르그의 부대」 두 보기, 배신자 없음)·적대 3갈래(우두머리 2)·방관, 출격 중 결판 중복 없음, 「왕국 소속」 칩, Q48·Q49 화면, 세계 1 공용 표시(1280/540/390). 콘솔 오류 0, 새 결함 없음 |
