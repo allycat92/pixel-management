@@ -506,6 +506,7 @@ const Game = {
     const s = this.state;
     const m = s.recruits.find((r) => r.id === id);
     if (!m) return;
+    if (m.elite && this.totalWarFoe && this.totalWarFoe(m.elite)) return this.toast(`${FACTIONS[m.elite].name}${josa(FACTIONS[m.elite].name, '과', '와')} 전면전 중이라 그 정예는 영입할 수 없습니다.`);
     if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
     const cost = this.hireCost(m);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');

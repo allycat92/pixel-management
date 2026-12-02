@@ -924,6 +924,7 @@ Object.assign(Game, {
     const tw = { f, day: s.day, start: this.provincesOf(f).length, home: homeProvince(), exile: null, paused: null, end: null };
     s.totalWar = tw;
     (s.totalWars = s.totalWars || []).push(tw);
+    s.recruits = s.recruits.filter((r) => r.elite !== f);   // 모집소에 와 있던 그 세력 정예도 돌아간다 (Q44)
     const allies = this.aliveFactions().filter((g) => g !== f && this.provincesOf(g).length);
     // 반패권 연합: 연합 안의 전쟁은 멈추고 (재앙 대동맹과 같은 틀) 서로 관계 +30. 반란·재해와의 싸움은 그대로
     s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));
