@@ -2183,7 +2183,7 @@ const Battle = (() => {
     for (const u of live) { u.ox = u.x; u.oy = u.y; u.dashed = false; }
     for (const u of live) {
       u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
-      // 대기 감소(cdr, 40% 상한)는 시계를 빨리 돌린다. 침묵이면 특기 시계가 멈춘다
+      // 대기 감소(cdr, 40% 상한)는 시계를 빨리 돌린다. 침묵이면 특기 시계가 멈추고 특기도 쓰지 못한다
       const bcdr = u.buffs.length ? buffSum(u, 'cdr', st.t) : 0;   // 궁극기 필승의 포진 (버프)
       const cdk = u.pa.cdr || bcdr ? 1 / (1 - min(0.4, u.pa.cdr + bcdr)) : 1, silent = u.silenceUntil > st.t;
       u.skills.forEach((sk, i) => { if (!(i && silent)) sk.left -= DT * cdk; });
@@ -2203,7 +2203,7 @@ const Battle = (() => {
       // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];
       if (special && special.left <= 0 && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
-      if (special && special.left <= 0) {
+      if (special && special.left <= 0 && !silent) {   // 침묵: 특기를 쓰지 못한다 (주인 12-03 「특기 봉쇄」 — 대기만 멈추는 게 아니라 발동도 막음)
         const t = pickTarget(st, u, special, live);
         if (t) { endRun(st, u); useSkill(st, u, special, t, live); continue; }
       }
@@ -2444,9 +2444,10 @@ const Battle = (() => {
   // ───────── 능력치 전투 (그림자) ─────────
   // spec(js/muster.js 가 출격 때 굳힌 편성) 하나로 한 판을 끝까지 돌린다. 같은 spec 이면 언제나 같은 기록이 나온다.
   // 전투 계산을 바꾸면 VER 을 올린다. 편성 밖에서 읽는 표(스킬·속도·조정값)는 tab 요약값으로 따로 지킨다.
-  const VER = 5;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02).
+  const VER = 6;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02).
                    // 4: 5인 용병대 P2 — 전투 패시브(대원·부관·대장·외부 용병단), 특기의 독·이동·기절 저항 버프 (2026-12-02)
                    // 5: 5인 용병대 P3 — 대장 궁극기(조건 평가·펄스 st.pending·부활·불사·변신·소환), 이름 있는 적 대장(부장)의 궁극기, 기절 면역·대기 감소 버프 (2026-12-02)
+                   // 6: 침묵 중 특기 사용 금지 (주인 12-03, GPT D3) (2026-12-03)
   const fnv = (h, v) => { for (let i = 0; i < 4; i++) { h ^= (v >>> (i * 8)) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
   let fixedTables = null;
   let tabSource = null, tabCache = null;

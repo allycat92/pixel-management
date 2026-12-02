@@ -526,7 +526,7 @@ const MEMBER_P = {
   archmage: { name: '마력 과부하', role: '광역 폭딜·화력 보조', desc: '자기 범위 ×1.25; 맞힌 적은 2초 동안 받는 피해 +8%', self: { aoe: 1.25 }, onHit: { mark: [0.08, 2] } },
   stormmage: { name: '전도', role: '다수 견제', act: 1, desc: '맞힌 적의 기절 +0.2초', onHit: { stun: 0.2 } },
   warder: { name: '보호 결계', role: '보호 마법사', act: 1, desc: '전투 시작 때 용병단 전원에게 보호막(최대 체력 15%)', opening: { shield: 0.15, scope: 'group' } },
-  sealmaster: { name: '봉인', role: '적 특기 봉쇄', act: 1, desc: '적 마법사·우두머리를 노리고, 맞힌 적은 2초 침묵(특기 대기가 멈춤)', prefer: ['caster', 'captain'], onHit: { silence: 2 } },
+  sealmaster: { name: '봉인', role: '적 특기 봉쇄', act: 1, desc: '적 마법사·우두머리를 노리고, 맞힌 적은 2초 침묵(그동안 특기를 쓰지 못함)', prefer: ['caster', 'captain'], onHit: { silence: 2 } },
   chronomancer: { name: '가속', role: '아군 가속', act: 1, desc: '용병단 기본기·특기 대기 -10%', aura: [{ r: 'group', cdr: 0.1 }] },
   // 성직자 계통
   highpriest: { name: '축복의 손길', role: '광역 치유', act: 1, desc: '반경 40 아군이 초당 최대 체력 0.5% 회복', aura: [{ r: 40, regen: 0.005 }] },
