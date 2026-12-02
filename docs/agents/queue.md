@@ -15,7 +15,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q55-erden-trigger-landmark-nearboard` | READY | 넓힌 속삭임 발동 조건, 잿불 요람 누설·방문·원군 표기 고침, 초반 가까운 의뢰(1~45일) 실제 확인. (`tasks/Q55-erden-trigger-landmark-nearboard.md`) |
+| GPT | `Q55-erden-trigger-landmark-nearboard` | **DONE** (12-02, `b18fb0f` 보고): 넓힌 발동(작은 세력 몰림·작은 재해 뒤 116일 발동, 큰 재앙 뒤 건너뜀·취소), 잿불 요람 「산의 문」(왕국이 쥐어도), 1일 본거지 방문, 원군 표기와 실제 인원 일치, 가까운 의뢰(45일 한 장 교체·46일 없음·보수 같음) — 통과, 콘솔 오류 0. 옛 저장 skip/cancelled 그대로는 `M6-whisper-trigger-save-transition`(진행 중) 몫 |
 | GPT | `Q54-erden-lore-place-names` | **DONE** (12-02, `a2ecea6` 보고): 플레이어용 불일치 0, 새 이름 20/20·동명 0. 동부 국경령 「감시탑」 3줄 → 「국경 망루」, OWNER_NOTES 옛 목록 6줄에 바뀐 이름 덧붙임 — 총괄이 반영 |
 | Claude | `M6-whisper-trigger-save-transition` | READY | 12-02 주인 결정 8: 큰 재앙 중심으로 발동 조건 넓힘, 창 안의 기존 skip/cancelled 저장·예약일·재앙 대조. (`tasks/M6-whisper-trigger-save-transition.md`) |
 | Claude | `M7-landmark-feather-stale-offer` | READY | Q51 기존 손질에 봉인 상태 바뀐 깃털 의뢰 추가: 남은 카드·기존 저장·출격 중 귀환 분리. (`tasks/M7-landmark-feather-stale-offer.md`) |
