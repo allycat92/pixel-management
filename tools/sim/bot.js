@@ -604,4 +604,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { run, summarize, makeScript, ROOT };
+module.exports = { run, summarize, makeScript, mulberry, ROOT };

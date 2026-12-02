@@ -801,6 +801,8 @@ Object.assign(Game, {
           if (this.capitalHolds(p, c.issuer)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.target].name}의 수도는 함락되지 않았지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 이기면 함락)`);
+          } else if (this.scourgeFull(c.issuer)) {
+            this.scourgeHeld(p, c.issuer, report);
           } else {
             this.transferProvince(p, c.issuer, worldRoll);
             // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
@@ -815,7 +817,8 @@ Object.assign(Game, {
           if (this.capitalHolds(p, c.target)) {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${CAPITAL_FALL_AT} 이하에서 결전에 지면 함락)`);
-          } else this.transferProvince(p, c.target, worldRoll);
+          } else if (this.scourgeFull(c.target)) this.scourgeHeld(p, c.target, report);
+          else this.transferProvince(p, c.target, worldRoll);
         }
       }
       else this.changeControl(p, 15, null, report.control);

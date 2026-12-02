@@ -287,6 +287,7 @@ Object.assign(Game, {
     if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
+    if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)
     if (out) out.push({ p, d: pr.control - before });
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.atWar(attacker, pr.owner)) {
       this.transferProvince(p, attacker, r);
@@ -294,17 +295,38 @@ Object.assign(Game, {
       pr.control = 5; // 전쟁 중이 아니면 지방이 넘어가지는 않는다
     }
   },
+  // 세계 2 재해가 이미 영지 rules.scourge.max 곳을 쥐었는가: 그러면 어느 경로로도(일상 압박·자동 결전의 campaignFlipAt·길드 결전·의뢰) 지방이 더 넘어가지 않는다.
+  // 3 → 4 는 되고 4 → 5 는 안 된다. 세계 1 에는 재해가 없어 늘 false (난수도 쓰지 않는다)
+  scourgeFull(to) {
+    const s = this.state;
+    return !!s.scourge && s.scourge.key === to && this.provincesOf(to).length >= WORLD.rules.scourge.max;
+  },
+  // 길드 결전에서 꽉 찬 재해 쪽이 이겼다 (js/contract.js): 지방은 넘어가지 않고 장악도만 CAPITAL_FALL_AT 깎인다 (수도 분기와 같이 교리 방어 배율 없이, 최소 1 로 버틴다).
+  // 보고서의 장악도 줄과 실제 장악도가 같다
+  scourgeHeld(p, key, report) {
+    const F = FACTIONS[key], pr = this.state.provinces[p], before = pr.control;
+    pr.control = Math.max(1, before - CAPITAL_FALL_AT);
+    report.control.push({ p, d: pr.control - before });
+    report.notes.push(`${F.name}${josa(F.name, '은', '는')} 영지 ${WORLD.rules.scourge.max}곳 넘게 넓히지 못합니다. 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았지만 크게 흔들렸습니다.`);
+  },
+  // 지방이 넘어갔으면 true. 꽉 찬 재해에게는 넘어가지 않는다 (false — 아무것도 바꾸지 않는다)
   transferProvince(p, to, r) {
     const pr = this.state.provinces[p];
     const from = pr.owner;
+    if (from !== to && this.scourgeFull(to)) return false;
     this.setOwner(p, to);
     pr.control = 35;
+    // 재해가 넓힌 땅은 재해에게 넘어가기 직전의 주인을 적어 둔다: 토벌·격퇴 때 그 주인이 살아 있으면 돌려받는다 (endScourge, 저장과 함께 — s.scourge.origin).
+    // 한 번 적힌 원래 주인은 덮어쓰지 않는다 — 대두 때의 시작 영지도, 되찾겼다 다시 점령된 땅도 rules.scourge.text 대로 원래 주인에게 돌아간다
+    const sc = this.state.scourge;
+    if (sc && sc.key === to && from !== to && !Object.prototype.hasOwnProperty.call(sc.origin, p)) sc.origin[p] = from;
     const war = this.war(from, to);
     if (war) { war.score += war.a === to ? 15 : -15; war.weariness += 6; }
     this.log(`⚔ ${FACTIONS[to].name}${josa(FACTIONS[to].name, '이', '가')} ${FACTIONS[from].name}${josa(FACTIONS[from].name, '으로부터', '로부터')} 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '을', '를')} 빼앗았습니다!`, 'world');
     // 그 지방의 기존 의뢰 중 의뢰주가 바뀐 것은 무효
     this.state.contracts = this.state.contracts.filter((c) => c.story || c.boss || c.campaign || c.final || c.province !== p || c.issuer === to || c.cat === 'conflict');
     if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, to, r);
+    return true;
   },
 
   // ───────── 전쟁 ─────────
@@ -463,7 +485,12 @@ Object.assign(Game, {
     s.calamity = null;
     s.calamityDefeated = key;
     if (s.calamityLair) delete s.calamityLair;
-    this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
+    // 세계 2: 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
+    // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌). 세계 1 은 봉인이 없어 늘 예전 문구 그대로
+    const due = this.sealWorld() ? this.deferredSealBreaks()[0] : null;
+    const next = !!due && this.sealCanBreak(due.seal, due.h);
+    if (next) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
+    else this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
     const dropped = s.contracts.filter((c) => c.target === key).length; // 이 재앙을 상대로 한 것만 센다
     this.dropDeadTargets();
     if (dropped) this.log(`${F.name}${josa(F.name, '이', '가')} 사라져 그들을 상대로 한 의뢰 ${dropped}건이 게시판에서 내려갔습니다.`, 'world');
@@ -474,8 +501,7 @@ Object.assign(Game, {
       // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
       // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
       // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
-      const due = this.deferredSealBreaks()[0];
-      if (due) {
+      if (next) {
         s.pendingReports.push({ special: 'news', title: `${F.leader} 토벌`, factions: [key],
           text: `${s.day}일째, ${s.guildName}의 용병단들이 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨렸습니다. ${F.name}${josa(F.name, '은', '는')} 흩어졌지만, 대륙에 아침은 아직 오지 않았습니다. 반란에 흔들린 봉인 하나가 이날만을 기다리고 있었습니다.` });
         const c = s.cornered[due.h];
@@ -1489,7 +1515,10 @@ Object.assign(Game, {
       if (this.owner(p) === def) this.changeControl(p, this.isCapital(p) ? -20 : -35, att);
       // 세계 2: 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
       const flipAt = WORLD.tuning.campaignFlipAt;
-      if (flipAt && this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt) this.transferProvince(p, att);
+      // 세계 2 재해는 영지 rules.scourge.max 곳까지만: 0 이 되든(changeControl 이 1 로 버틴다) campaignFlipAt 이하든 넘어가지 않는다. 소식도 그대로 적는다
+      if (flipAt && this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt && !this.transferProvince(p, att)) {
+        this.log(`「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았습니다: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '은', '는')} 영지 ${WORLD.rules.scourge.max}곳 넘게 넓히지 못합니다. (장악도 ${this.state.provinces[p].control})`, 'world');
+      }
     } else {
       this.changeControl(p, 20);
       const w = this.war(att, def);
