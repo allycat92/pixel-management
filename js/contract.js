@@ -662,7 +662,7 @@ Object.assign(Game, {
     this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870), this.missionRng(mission, 0x77726c));
 
     // 직속 단원
-    const baseExp = (15 + c.level * 18) * (this.perk('clans') ? 1.2 : 1) * (lmx ? lmx.xp : 1);
+    const baseExp = (LEVEL_TUNING.missionXp.base + c.level * LEVEL_TUNING.missionXp.perStar) * (this.perk('clans') ? 1.2 : 1) * (lmx ? lmx.xp : 1);
     const expMul = { great: 1.5, success: 1, fail: 0.5, disaster: 0.3 }[outcome];
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
@@ -693,7 +693,9 @@ Object.assign(Game, {
         return;
       }
       r.exp = Math.round(baseExp * expMul);
-      r.levelUp = this.gainExp(m, r.exp, this.missionRng(mission, 0x67726f, m.id));   // 대장 성장 굴림도 임무·단원별 (Q35)
+      const cu = this.catchUpMul(m, 'mission');
+      if (cu > 1) { r.cu = Math.round(cu * 100) / 100; r.exp = Math.round(r.exp * cu); }   // 「선배들의 지도」 (보고서 표시용 배율, gainExp 와 같은 반올림)
+      r.levelUp = this.gainExp(m, Math.round(baseExp * expMul), this.missionRng(mission, 0x67726f, m.id), 'mission');   // 대장 성장 굴림도 임무·단원별 (Q35)
       if (f) {
         // 전투 모드의 부상 (설계 6장): 쓰러짐 — 이기면 0.6, 지면 0.9 (대참사 +2일), 서 있었지만 체력 25% 미만 — 0.3 (1~2일), 물러남 — 없음.
         let inj = f.fate === 1 ? (won ? KB.INJ_WIN : KB.INJ_LOSE) : f.fate === 0 && f.hp < 25 ? KB.INJ_LOW : 0;

@@ -1,0 +1,80 @@
+'use strict';
+// Same Erden bot and seeds in both arms; old XP knobs only, not old game code.
+// Usage: SIM_WORLD=2 node tools/sim/measure/d1-leveling-catchup.js roll|battle old|new [seed,...]
+// One JSON object per seed on stdout. Optional seed list shards the default cohort.
+const assert = require('node:assert/strict');
+const { run, makeScript } = require('../bot');
+const [resolve, variant, selection] = process.argv.slice(2);
+assert(['roll', 'battle'].includes(resolve) && ['old', 'new'].includes(variant));
+assert.equal(process.env.SIM_WORLD, '2');
+assert(!Object.keys(process.env).some(k => /^SIM_(?!WORLD$)/.test(k)), 'unset other SIM_* variables');
+const seeds = Array.from({length: 48}, (_, i) => i + 1).flatMap(n => [n, n + 200]).sort((a,b) => a-b);
+const chosen = selection ? selection.split(',').map(Number) : seeds;
+assert(chosen.every(n => seeds.includes(n)) && new Set(chosen).size === chosen.length);
+const knobs = { missionXp: { base: 15, perStar: 18 }, trainXp: 5, catchUp: { perLevel: 0 } };
+const script = makeScript(resolve === 'battle' ? ['battle.js'] : [], variant === 'old' ? `var LEVEL_KNOBS = ${JSON.stringify(knobs)};` : '');
+const thresholds = [5, 10, 15, 20];
+for (const seed of chosen) {
+  const initial = {}, byRank = {}, stars = {}, stamps = {};
+  let l20 = null, master = null, spendRank = '', minGold = Infinity;
+  const result = run(seed, 365, 'default', {
+    resolve, script, shadow: false,
+    onStart(G) {
+      const s = G.state;
+      const milestone = (m, phase) => ({day: s.day, rank: G.rank().name, phase, level: m.level});
+      const add = m => {
+        if (s.day !== 1 || G.isCaptain(m) || m.hero || m.elite || m.hcls) return;
+        initial[m.id] ??= { start: m.level, cls: m.cls, at: {} };
+        for (const t of thresholds) if (m.level >= t) initial[m.id].at[t] ??= milestone(m, 'hire');
+      };
+      s.mercs.forEach(add);
+      const wrap = (name, cb) => {
+        const base = G[name];
+        G[name] = function (...args) { const v = base.apply(this, args); cb(args, v); return v; };
+      };
+      for (const method of ['hireUnit', 'hire', 'chooseStarter']) wrap(method, () => s.mercs.forEach(add));
+      wrap('levelUp', ([m, silent]) => {
+        if (silent) return;
+        if (initial[m.id] && thresholds.includes(m.level)) initial[m.id].at[m.level] ??= milestone(m, 'level');
+        if (m.level >= 20 && !G.isCaptain(m) && !m.hcls) l20 ??= milestone(m, 'level');
+      });
+      for (const [method, prop] of [['promote', 'adv'], ['promoteMaster', 'master']]) wrap(method, ([id]) => {
+        const m = s.mercs.find(x => x.id === id);
+        if (!m || !m[prop]) return;
+        if (initial[id]) initial[id][prop] ??= milestone(m, method);
+        if (prop === 'master') master ??= milestone(m, method);
+      });
+      const rankRow = rank => byRank[rank] ??= {days:0, allN:0, allLv:0, unitN:0, unitLv:0, wage:0, deposits:0, contract:0};
+      let gold = s.gold;
+      minGold = gold;
+      Object.defineProperty(s, 'gold', { enumerable:true, configurable:true, get:() => gold, set(v) {
+        if (spendRank && v > gold) rankRow(spendRank).deposits += v-gold;
+        gold = v;
+        minGold = Math.min(minGold, gold);
+      }});
+      wrap('nextDay', () => {
+        if ([50,100,200].includes(s.day)) stamps[s.day] = s.gold;
+      });
+    },
+    onDay(G) {
+      const s = G.state, rank = spendRank = G.rank().name;
+      const b = byRank[rank] ??= {days:0, allN:0, allLv:0, unitN:0, unitLv:0, wage:0, deposits:0, contract:0};
+      b.days++; b.wage += G.weeklyWageTotal()/7;
+      for (const m of s.mercs) {
+        b.allN++; b.allLv += m.level;
+        if (!G.isCaptain(m) && !m.hero && !m.elite && !m.hcls) { b.unitN++; b.unitLv += m.level; }
+      }
+    },
+    onReport(r, G) {
+      const bin = Math.floor((G.state.day-1)/30)*30+1;
+      const k = `${bin}/${r.quest.level}`;
+      const x = stars[k] ??= [0,0];
+      x[0]++; x[1] += +(r.outcome === 'great' || r.outcome === 'success');
+      byRank[spendRank].contract += r.gold || 0;
+    }
+  });
+  const { day, over, gold, minGold: minEndOfDayGold, rankAt, w2, completed, failed, fallen } = result;
+  console.log(JSON.stringify({seed, resolve, variant, day, over, gold, minGold, minEndOfDayGold, rankAt,
+    calamity: w2.calamities[0] ?? null, ending: w2.ending, endings:w2.endings, completed, failed, fallen,
+    initial: Object.values(initial), l20, master, byRank, stars, stamps}));
+}

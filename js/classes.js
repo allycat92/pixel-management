@@ -107,6 +107,23 @@ const UNIT_TIERS = [
   { name: '상급', cap: 20, at: 10, cost: 350 },
   { name: '최상급', cap: 30, at: 20, cost: 900 },
 ];
+// 레벨 속도 조정값 (주인 2026-12-02: 「의뢰 등을 통한 레벨링이 너무 늦어」). 옛 값은 괄호 — 모두 옛 값으로 두면 예전 판이 그대로 나온다.
+//   missionXp: 임무 경험치 = (base + perStar×별) × 결과 배율 (옛 15, 18). trainXp: 훈련장 단계 × 이 값 / 쉬는 날 (옛 5)
+//   catchUp 「선배들의 지도」: 길드 기대 레벨보다 낮은 대원(대장 제외)은 임무·훈련 경험치 × min(max, 1 + perLevel × (기대 − 레벨)) (옛 perLevel 0 = 끔).
+//     기대 레벨 = parBase + parPerRank × (등급 + 등급 안 명성 진행도) (F 2 · E 4 · … · S 14), S 이후 postSDays 일마다 +1, parMax 까지.
+//     src: 경험치 출처별 적용 (사건 경험치는 받지 않는다). 설계안 0.25·최대 2 로는 세계 2 에서 초기 멤버의 L10 이 A 등급이라 0.75·3 (docs/agents/STATUS.md 12-02)
+// 도구는 스크립트 앞머리에 var LEVEL_KNOBS = { catchUp: { perLevel: 0 } } 처럼 두어 덮어쓴다 (js/stats.js STAT_KNOBS 와 같은 방식). 봇: SIM_LEVEL_KNOBS (tools/sim/bot.js)
+const LEVEL_TUNING = {
+  missionXp: { base: 30, perStar: 20 },
+  trainXp: 7,
+  catchUp: { perLevel: 0.75, max: 3, parBase: 2, parPerRank: 2, postSDays: 20, parMax: 20, src: { mission: 1, training: 1, event: 0 } },
+};
+if (typeof LEVEL_KNOBS !== 'undefined' && LEVEL_KNOBS) {
+  const mergeLv = (dst, src) => Object.keys(src).forEach((k) => {
+    if (src[k] && typeof src[k] === 'object' && dst[k] && typeof dst[k] === 'object') mergeLv(dst[k], src[k]); else dst[k] = src[k];
+  });
+  mergeLv(LEVEL_TUNING, LEVEL_KNOBS);
+}
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;
 const PROMOTE_COST = UNIT_TIERS[1].cost;
 const MASTER_LEVEL = UNIT_TIERS[2].at;

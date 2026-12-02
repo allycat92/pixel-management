@@ -379,8 +379,27 @@ const Game = {
     this.saveManagement();
   },
 
-  // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp)
-  gainExp(m, amount, r) {
+  // 길드 기대 레벨 (「선배들의 지도」, js/classes.js LEVEL_TUNING.catchUp): 등급과 등급 안 명성 진행도로 오르고, S 이후엔 날짜로 오른다
+  parLevel() {
+    const s = this.state, T = LEVEL_TUNING.catchUp, i = this.rankIndex(), nx = RANKS[i + 1];
+    if (!nx) {
+      const since = s.sDay == null ? 0 : Math.max(0, s.day - s.sDay);
+      return Math.min(T.parMax, T.parBase + T.parPerRank * i + (T.postSDays > 0 ? since / T.postSDays : 0));
+    }
+    const frac = clamp((s.rep - RANKS[i].rep) / (nx.rep - RANKS[i].rep), 0, 1);
+    return Math.min(T.parMax, T.parBase + T.parPerRank * (i + frac));
+  },
+  // 경험치 배율 (1 = 없음). src: 'mission' | 'training' | 'event' — 대장은 받지 않는다
+  catchUpMul(m, src) {
+    const T = LEVEL_TUNING.catchUp;
+    if (!(T.perLevel > 0) || !src || !T.src[src] || this.isCaptain(m)) return 1;
+    const gap = this.parLevel() - m.level;
+    return gap > 0 ? Math.min(T.max, 1 + T.perLevel * gap) : 1;
+  },
+  // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp). src: 경험치 출처 (catchUpMul)
+  gainExp(m, amount, r, src) {
+    const cu = this.catchUpMul(m, src);
+    if (cu > 1) amount = Math.round(amount * cu);
     if (m.trait === 'genius') amount = Math.round(amount * 1.5);
     m.exp += amount;
     let leveled = false;
@@ -735,7 +754,7 @@ const Game = {
         m.injury -= heal * (m.trait === 'sturdy' ? 1.5 : 1);
         if (m.injury <= 0) { m.injury = 0; m.status = 'idle'; this.log(`${m.name}${josa(m.name, '이', '가')} 부상에서 회복했습니다.`); }
       } else if (m.status === 'idle' && s.facilities.training > 0) {
-        this.gainExp(m, Math.round(s.facilities.training * 5 * (m.trait === 'lazy' ? 0.5 : 1)));
+        this.gainExp(m, Math.round(s.facilities.training * LEVEL_TUNING.trainXp * (m.trait === 'lazy' ? 0.5 : 1)), undefined, 'training');
       }
     });
 
@@ -763,6 +782,8 @@ const Game = {
       this.refreshShop();
       if (RANKS[newRank].name === 'S' && !s.won) { s.won = true; s.pendingReports.push({ special: 'win' }); }
     }
+    // 처음 S 에 닿은 날 (길드 기대 레벨, parLevel). sDay 가 없는 옛 저장은 불러온 뒤 첫날에 적힌다 (불러오기는 저장을 바꾸지 않는다 — 그때까지 parLevel 은 S 진입 그대로)
+    if (newRank === RANKS.length - 1 && s.sDay == null) s.sDay = s.day;
     this.checkHeroes();
     this.checkCaptains();
     this.checkBosses();

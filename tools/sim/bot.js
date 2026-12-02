@@ -19,6 +19,8 @@
 //                  refine — 장비 단련 (js/game.js refine, docs/plans/2026-11-30_late_gold_sinks.md ①)
 //                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투 모드에서만 뜻이 있다
 //   --set KEY=VALUE — 조정값 덮어쓰기 (js/stats.js KN 등, 여러 번). 예: --set BOARD_W=[0.05,0.15,0.2,0.3,0.3] --set BM_CAP_AHEAD=3
+//   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
+//                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 전 md5 6fa269009ece3d7f6ec7f663111945b4 가 나온다)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
 const fs = require('fs');
@@ -30,7 +32,9 @@ const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.j
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
+const LEVEL_KNOBS = process.env.SIM_LEVEL_KNOBS ? JSON.parse(process.env.SIM_LEVEL_KNOBS) : null;
 function makeScript(extra = [], prelude = '') {
+  if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;this.CALAMITY_DARKNESS=CALAMITY_DARKNESS;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
