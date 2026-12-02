@@ -202,6 +202,15 @@ h3 { font-size: 14px; margin: 8px 0; }
 .pip.on { background: var(--gold); }
 .facility .name { font-weight: bold; }
 
+/* 연대기 (M8) */
+.history .era { gap: 6px; max-width: 760px; }
+.era-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--gold); }
+.era-text, .truth { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.truth.open { padding: 6px 8px; border-left: 3px solid var(--gold); background: rgba(217, 164, 65, 0.08); }
+.truth.open .tag { margin-left: 6px; }
+.truth.locked { padding: 2px 8px; border-left: 3px dashed var(--line); }
+.province-desc { margin: 2px 0; line-height: 1.5; }
+
 /* 일지 */
 .log { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .log-line { padding: 4px 6px; border-bottom: 1px dashed var(--line); }

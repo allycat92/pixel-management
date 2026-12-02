@@ -1,4 +1,4 @@
-// 탭 화면: 용병단, 의뢰(+파견 창), 지도, 세력, 모집소, 상점, 시설, 일지
+// 탭 화면: 용병단, 의뢰(+파견 창), 지도, 세력, 모집소, 상점, 시설, 연대기, 일지
 'use strict';
 
 (() => {
@@ -685,6 +685,9 @@
       const boss = BOSSES[p];
       info.replaceChildren(...[
         el('h3', { class: 'region-name', text: pr.name }),
+        // 지방 설명과 장소 (world_v2.json provinces[].desc·places, M8). 설명은 Game.provinceDesc — 해금 전 숨은 진실을 잇는 문장은 뺀다
+        Game.provinceDesc(p) ? el('p', { class: 'small province-desc', text: Game.provinceDesc(p) }) : null,
+        (pr.places || []).length ? el('div', { class: 'small muted', text: `장소: ${pr.places.join(' · ')}` }) : null,
         el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${p === homeProvince() ? ' · 길드 본부' : ''}` })),
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
@@ -1128,6 +1131,22 @@
     const st = s.stats;
     root.append(el('h3', { class: 'group-title', text: '길드 기록' }),
       el('div', { class: 'row' }, `완수 ${st.completed} · 실패 ${st.failed} · 전사 ${st.fallen} · 지부 ${Object.keys(s.branches).length}곳`));
+  };
+
+  // ───────── 연대기 (M8) ─────────
+  // 시대마다 공개 글. 숨은 진실은 열렸을 때만 글을 보이고, 아니면 해금 갈래만 (Game.historyView 가 글을 넘기지 않는다 — SPOILERS.md)
+  T.history = (root) => {
+    const s = Game.state, eras = Game.historyView();
+    const all = eras.reduce((a, e) => a + e.truths.length, 0), open = eras.reduce((a, e) => a + e.truths.filter((t) => t.open).length, 0);
+    root.append(el('div', { class: 'panel-head' }, el('h2', { text: '에르덴 연대기' }),
+      el('span', { class: 'muted small', text: `밝혀진 이야기 ${open}/${all} — 이야기와 명소에서 숨은 기록이 열립니다.` })));
+    root.append(el('div', { class: 'list history' }, eras.map((e) => el('section', { class: 'card era' },
+      el('div', { class: 'era-head' }, el('b', { text: e.name }), el('span', { class: 'small muted', text: e.years })),
+      el('p', { class: 'era-text', text: e.text }),
+      ...e.truths.map((t) => (t.open
+        ? el('p', { class: 'truth open' }, el('span', { class: 'truth-mark', text: '📜 ' }), t.text,
+          t.day > 0 && s.day - t.day < 7 ? el('span', { class: 'tag tag-promo', text: '새 기록' }) : null)
+        : el('p', { class: 'truth locked small muted', text: `🔒 아직 밝혀지지 않은 이야기가 있다 (${t.hint})` })))))));
   };
 
   // ───────── 일지 ─────────

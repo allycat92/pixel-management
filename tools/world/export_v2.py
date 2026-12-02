@@ -292,6 +292,9 @@ def build(J):
         'totalWar': {k: J['totalWar'][k] for k in ('news', 'prefix')},
         # M6 타이 브레이커 「봉인의 속삭임」: 수치(rules), 봉인별 우두머리(heroKit), 소식 글(news)
         'tiebreaker': {k: J['tiebreaker'][k] for k in ('name', 'rules', 'heroKit', 'news')},
+        # M8 연대기 탭 (js/ui-tabs.js T.history): 시대마다 공개 글(public)과 해금 키(unlock)가 붙은 숨은 진실(truths). 진실 글은 해금 전에는
+        # 화면·소식 어디에도 쓰지 않는다 (docs/world_v2/SPOILERS.md, js/faction.js truthOpen)
+        'eras': [{k: e[k] for k in ('key', 'name', 'years', 'public', 'truths')} for e in J['eras']],
     }
     return W
 
@@ -308,7 +311,7 @@ def render_world(W):
             for kk, vv in v.items():
                 out.append(f'    {json.dumps(kk)}: {js_value(vv)},\n')
             out.append('  },\n')
-        elif k in ('seals', 'passes') and isinstance(v, list):
+        elif k in ('seals', 'passes', 'eras') and isinstance(v, list):
             out.append(f'  {k}: [\n')
             for vv in v:
                 out.append(f'    {js_value(vv)},\n')
