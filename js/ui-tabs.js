@@ -204,7 +204,10 @@
     const name = PROVINCES[c.province].name;
     const attack = c.campaign.side === 'attack';
     const [verb, fall] = attack ? ['승리 시', '점령'] : ['패배 시', '함락'];
-    if (Game.capitalHolds(c.province, attack ? c.issuer : c.target)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${CAPITAL_FALL_AT} 이하에서 ${fall})`;
+    const gainer = attack ? c.issuer : c.target;
+    // 세계 2: 영지 상한에 닿은 재해는 이겨도 넘겨받지 못하고 장악도만 깎는다 (scourgeHeld, Q47)
+    if (Game.scourgeFull && Game.scourgeFull(gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 영지 유지 (재해는 ${WORLD.rules.scourge.max}곳까지)`;
+    if (Game.capitalHolds(c.province, gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${CAPITAL_FALL_AT} 이하에서 ${fall})`;
     return `${verb} ${name} ${fall}`;
   }
   function effectPreview(c) {
