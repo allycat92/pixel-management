@@ -20,13 +20,14 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 function describeBattle(b) {
   const parts = [];
   if (b.tgt === 'hurt') parts.push(`${b.aoe ? '범위 ' : ''}치유 ×${b.heal}`);
-  else if (b.tgt === 'self') parts.push(`주변 아군${b.buff.atk ? ` 공격 +${pct(b.buff.atk)}` : ''}${b.buff.def ? ` 받는 피해 -${pct(b.buff.def)}` : ''} ${b.buff.dur}초`);
+  else if (b.tgt === 'self') parts.push(`주변 아군${b.buff.atk ? ` 공격 +${pct(b.buff.atk)}` : ''}${b.buff.def ? ` 받는 피해 -${pct(b.buff.def)}` : ''}${b.buff.spd ? ` 이동 +${pct(b.buff.spd)}` : ''}${b.buff.stunRes ? ` 기절 저항 ${pct(b.buff.stunRes)}` : ''} ${b.buff.dur}초`);
   else {
     parts.push(`${b.shot ? '원거리' : '근접'}${b.aoe ? ' 범위' : ''}${b.hits ? ` ${b.hits}명` : ''} 공격 ×${b.dmg}`);
     if (b.dash) parts.push('돌진');
     if (b.stun) parts.push(`기절 ${b.stun}초`);
     if (b.drain) parts.push(`흡혈 ${pct(b.drain)}`);
     if (b.exec) parts.push(`빈사 대상 +${pct(b.exec)}`);
+    if (b.dot) parts.push(`독 초당 ×${b.dot[0]} ${b.dot[1]}초`);
   }
   if (b.tgt === 'hurt' && b.buff) parts.push(`대상 ${b.buff.atk ? `공격 +${pct(b.buff.atk)}` : ''}${b.buff.def ? ` 받는 피해 -${pct(b.buff.def)}` : ''} ${b.buff.dur}초`);
   if (b.selfBuff) {
@@ -278,7 +279,7 @@ const CAPTAIN_STYLE = {
 };
 // 기본기(acts[0])는 5인 용병대 설계 P1 (docs/plans/2026-12-02_company5_captain_lieutenant.md §5.1, 주인 「추천대로」 12-02)에 따라
 // 같은 레벨·같은 역할 최상급 대원의 가장 센 기본기(공격력까지 곱한 e) 이상으로 맞췄다. 이미 넘던 7명(해결사·그림자 두목·마검사·해방 검투사·
-// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다. 궁극기·전투 패시브는 P3.
+// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다. 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기는 P3.
 // cap(style, 외형, 지휘, 액티브, 보정): tilt는 능력치 쏠림 (기본치 +2, 성장 +0.4)
 function cap(name, style, desc, look, lead, acts, tilt = {}) {
   const st = CAPTAIN_STYLE[style];
@@ -380,7 +381,7 @@ const CAPTAIN_CLASSES = {
 
   // ── 후반 영입 과제 대상 (6) ──
   dragonslayer: cap('용살자', 'warrior', '고룡의 비늘을 꿰뚫은 전설의 전사. 재앙 앞에서 물러선 적이 없다.', L('#6a1a14', '#f39c12', 'helmet', 'sword'),
-    { name: '용의 목을 벤 자', power: 0.08, types: { hunt: 0.15 }, vsCalamity: 0.25 },
+    { name: '용의 목을 벤 자', power: 0.08, types: { hunt: 0.15 }, vsCalamity: 0.3 },
     [SK.melee('용살검', 1.65, 1.0, { exec: 0.3 }), SK.melee('용의 목 베기', 2.4, 10, { dash: true, exec: 1.0 })], { str: 1.5 }),
   demonhunter: cap('마귀 사냥꾼', 'cleric', '마계의 문 너머까지 다녀왔다는 퇴마사. 죽음의 냄새를 맡는다.', L('#2a2a3a', '#c9c2b8', 'hood', 'mace'),
     { name: '퇴마의 인장', power: 0.06, types: { counterspy: 0.2 }, vsCalamity: 0.2, party: { death: 0.4 } },
@@ -407,7 +408,7 @@ const CAPTAIN_KEYS = Object.keys(CAPTAIN_CLASSES);
 const HERO_CAPS = [15, 22, 30, 40];           // 완료한 장 수별 레벨 상한
 const HERO_GROWTH = [0.62, 0.75, 0.88, 1.0];  // 완료한 장 수별 성장률 배율
 // aideActs: 부관 칸에 설 때만 쓰는 부관 키트 [강화 기본기, 특기] (5인 용병대 P1, 설계안 §5.2 — 부관 목표 e 1.5~1.8, 치유 H1.3~1.4).
-// 대원 칸에 서면 acts 그대로 (Q3). 전투 패시브 p 는 P2.
+// 대원 칸에 서면 acts 그대로 (Q3). 전투 패시브 p (부관 칸일 때만) 는 아래 HERO_P (P2).
 const HERO_CLASSES = {
   silverscout: { name: '은빛 순찰자', style: 'archer', skill: '숲의 눈',
     base: { str: 6, dex: 13, int: 6, hp: 34 }, growth: { str: 1.6, dex: 3.8, int: 1.2, hp: 7 },
@@ -455,19 +456,19 @@ const HERO_CLASSES = {
 
 // ───────── 세력 정예: 부관 키트 (5인 용병대 P1, 설계안 §5.3) ─────────
 // 정예(m.elite)가 부관 칸에 서면: 기본기 = 지금 직업 기본기를 강화 (eliteAideBasic), 특기 = 그 세력의 특기 (아래 표). 대원 칸이면 지금 그대로.
-// 표에 없는 세력(반군 등 — 정예를 보내지 않는다)의 정예는 부관 칸에 서도 대리 부관처럼 자기 키트. 전투 패시브(p)와 특기의 독·이동 버프·
-// 기절 저항은 엔진 어휘가 들어오는 P2 에서 더한다 (지금은 피해·치유·공격/받는 피해 버프만).
+// 표에 없는 세력(반군 등 — 정예를 보내지 않는다)의 정예는 부관 칸에 서도 대리 부관처럼 자기 키트. 전투 패시브(p)는 아래 ELITE_AIDE_P (P2),
+// 특기의 독(흑수)·이동 버프(바람초원)·기절 저항(북부)은 P2 에 들어왔다.
 const ELITE_AIDE = {
   crown:    { special: SK.rally('왕실 근위 방진', { def: 0.3, atk: 0.1, dur: 6 }, 45, 12) },
-  north:    { special: SK.rally('겨울 맹세', { def: 0.25, dur: 6 }, 50, 11) },          // P2: + 기절 저항
+  north:    { special: SK.rally('겨울 맹세', { def: 0.25, stunRes: 0.5, dur: 6 }, 50, 11) },   // P2: 기절 저항 50% (설계안은 값 없음 — 해석)
   cities:   { special: SK.shot('용병 계약 사격', 'bolt', 1.0, 95, 8, { hits: 3 }) },
   church:   { special: SK.heal('성광 세례', 1.0, 70, 11, { aoe: 40 }) },
   elves:    { special: SK.shot('숲의 화살비', 'arrow', 0.9, 100, 8, { hits: 4 }) },
   clans:    { special: SK.rally('전쟁 함성', { atk: 0.3, dur: 6 }, 50, 11) },
   jarls:    { special: SK.shot('도끼 투척', 'dagger', 1.4, 60, 8, { hits: 2, stun: 0.4 }) },
-  marsh:    { special: SK.shot('늪의 독', 'curse', 0.8, 70, 9, { aoe: 16 }) },            // P2: + 독 초당 ×0.3 5초
+  marsh:    { special: SK.shot('늪의 독', 'curse', 0.8, 70, 9, { aoe: 16, dot: [0.3, 5] }) },   // P2: 독 초당 ×0.3 5초
   corsairs: { special: SK.shot('갈고리 투척', 'dagger', 1.6, 70, 9, { stun: 0.8 }) },
-  khan:     { special: SK.rally('초원의 기수', { atk: 0.15, dur: 6 }, 50, 10) },         // P2: + 이동 +25%
+  khan:     { special: SK.rally('초원의 기수', { atk: 0.15, spd: 0.25, dur: 6 }, 50, 10) },   // P2: 이동 +25%
 };
 // 기본기 율 (Stats.unitRates 와 같은 셈): 공격 dmg × hits × (범위 1.4) / cd, 치유 heal × (범위 1.8) / cd
 const skillRate = (b) => (b.tgt === 'hurt' ? b.heal * (b.aoe ? 1.8 : 1) / b.cd : (b.dmg || 0) * (b.hits || 1) * (b.aoe ? 1.4 : 1) / b.cd);
@@ -485,3 +486,219 @@ function eliteAideBasic(b) {
   else if (r > max) v *= max / r;
   return { ...b, [key]: +v.toFixed(2) };
 }
+
+// ───────── 전투 패시브 (5인 용병대 P2, 설계안 docs/plans/2026-12-02_company5_captain_lieutenant.md §2.2·§5) ─────────
+// 패시브 하나 = { name, desc(짧은 한국어), role(역할), act(1 = 「하는 일」을 바꾸는 패시브 ◆), ...효과 키 }. 효과 키 (§2.2 어휘, 엔진 js/battle.js):
+//   self {atk, def, hp (능력치 곱 — 능력치 전투는 muster 가 st 에 굽는다), range(사거리 +), aoe(범위 ×), drain(흡혈 +), pierce(방어 무시 +), stunImm, stunRes}
+//   aura [{ r(반경 | 'group' 용병단), atk, dr(받는 피해 −), spd, cdr(대기 −), regen(초당 최대 HP), range, stunRes, healIn(받는 치유 +), exec(빈사 추가 +),
+//           aoe(범위 ×), bigDr(큰 적에게 받는 피해 −), cls(그 기본 직업만), back(원거리·치유사만), ranged(원거리만) }]
+//   debuff { r, atk, spd, heal(받는 치유 −), miss(기본기 빗나감) } — 반경 r 의 적
+//   lowHp { at, atk, dr, shield(한 번) } · allyDown { atk, dr, max } (용병단 아군이 쓰러질 때마다)
+//   onKill { atk, max, heal, cdCut, cdReset, chain(반경 — 빈사 적에게 돌진), stealth, rally {r, atk, dur}, groupCd(용병단 특기 −초), groupAtk {atk, dur, max},
+//            healR {r, hp}, fear {r, atk, max} }
+//   opening { dur, atk, dr, spd, shield, scope 'self'|'group', ranged } · vsBig(보스·큰 적·적 우두머리 피해 +) · vsMon(작은 괴물 피해 +)
+//   guard { share, r } (대신 맞기) · taunt { r, dur, every, at(HP 이하일 때만) } · smoke { r, at, miss, dur, every }
+//   onHit { mark [+, 초], hobble [이동 −, 초], slow 초, dot [초당 배율, 초, 쌓임], antiheal [−, 초], stun +초, silence 초, weaken [공격 −, 초], one(표식은 한 명만) }
+//   onSpecial { mark } · prefer 'back'|'caster'|'healer'|'low'|'captain'|'big'|'cluster'|'diver' (또는 배열) · preferDmg · dodge · stealth(초) · revive {hp}
+//   lifelink · routMul · summon {n, hp, atk} · every {cd, dmg, aoe} · afterSpecial {n, dmgMul} · firstHit {atk, dur} · ward {at, shield} · healBuff {dr, dur}
+//   unstun {atk, dur} · succeed (지휘 승계)
+// 겹침 (§2.2): 같은 이름의 오라·약화는 가장 큰 것 하나, 다른 이름끼리는 더한다. 받는 피해 − 합 0.6, regen 초당 3%, cdr 40%, stunRes 80% 상한,
+// 대신 맞기는 한 아군에 가장 가까운 보호자 하나·share 35% 상한, 보호막은 더 클 때만 덮어씀, 부활은 단위마다 1번·용병단마다 2번.
+
+// 대원 (§5.4): 상급 1개 + 최상급 1개 (누적, Q8). 기본기는 그대로 (하향 없음), 기본 직업 다섯은 패시브 없음
+const MEMBER_P = {
+  // 전사 계통
+  paladin: { name: '수호의 맹세', role: '보호 탱커', act: 1, desc: '반경 20 아군이 받는 피해의 15%를 대신 맞는다', guard: { share: 0.15, r: 20 } },
+  guardian: { name: '불굴', role: '본진 방패', act: 1, desc: '대신 맞기 15% → 30%; 체력 30% 이하에서 한 번 보호막(최대 체력 30%)', guard: { share: 0.3, r: 20 }, lowHp: { at: 0.3, shield: 0.3 } },
+  crusader: { name: '성전의 기세', role: '전열 돌격 깃발', act: 1, desc: '적을 쓰러뜨리면 반경 30 아군 공격 +10% (4초)', onKill: { rally: { r: 30, atk: 0.1, dur: 4 } } },
+  swordmaster: { name: '선제 일섬', role: '후열 돌파', act: 1, desc: '적 후열(원거리·치유사)을 노린다; 시작 5초 자기 공격 +30%', prefer: 'back', opening: { dur: 5, atk: 0.3 } },
+  swordsaint: { name: '검의 경지', role: '우두머리 결투', act: 1, desc: '적 우두머리를 노린다; 기절 저항 50%', prefer: 'captain', self: { stunRes: 0.5 } },
+  berserker: { name: '광폭', role: '끌어당기는 딜러', act: 1, desc: '체력 50% 이하에서 공격 +40%, 그때 반경 30 적을 4초 도발 (10초에 한 번)', lowHp: { at: 0.5, atk: 0.4 }, taunt: { r: 30, dur: 4, every: 10, at: 0.5 } },
+  // 궁수 계통
+  ranger: { name: '호위 사격', role: '후열 호위', act: 1, desc: '우리 후열에 붙은 적을 먼저 쏘고, 그 적에게 피해 +15%', prefer: 'diver', preferDmg: 0.15 },
+  pathfinder: { name: '길잡이', role: '기동 지원', desc: '용병단 이동 +10%, 원거리 사거리 +10', aura: [{ r: 'group', spd: 0.1, range: 10 }] },
+  beastcaller: { name: '사냥개 몰이', role: '둔화 제어', act: 1, desc: '맞힌 적을 1초 둔화', onHit: { slow: 1 } },
+  sniper: { name: '표적 지정', role: '후열 저격', act: 1, desc: '적 치유사·마법사를 노리고, 맞힌 적은 3초 동안 받는 피해 +15%', prefer: 'caster', onHit: { mark: [0.15, 3] } },
+  skyarcher: { name: '천리안', role: '우두머리·보스 저격', act: 1, desc: '적 우두머리·큰 적을 노리고, 그들에게 피해 +25%', prefer: 'big', vsBig: 0.25 },
+  arbalest: { name: '관통', role: '장갑 파괴', desc: '방어 무시 +30%', self: { pierce: 0.3 } },
+  // 마법사 계통
+  elementalist: { name: '밀집 조준', role: '광역 딜', act: 1, desc: '가장 밀집한 적 무리를 노린다', prefer: 'cluster' },
+  archmage: { name: '마력 과부하', role: '광역 폭딜·화력 보조', desc: '자기 범위 ×1.25; 맞힌 적은 2초 동안 받는 피해 +8%', self: { aoe: 1.25 }, onHit: { mark: [0.08, 2] } },
+  stormmage: { name: '전도', role: '다수 견제', act: 1, desc: '맞힌 적의 기절 +0.2초', onHit: { stun: 0.2 } },
+  warder: { name: '보호 결계', role: '보호 마법사', act: 1, desc: '전투 시작 때 용병단 전원에게 보호막(최대 체력 15%)', opening: { shield: 0.15, scope: 'group' } },
+  sealmaster: { name: '봉인', role: '적 특기 봉쇄', act: 1, desc: '적 마법사·우두머리를 노리고, 맞힌 적은 2초 침묵(특기 대기가 멈춤)', prefer: ['caster', 'captain'], onHit: { silence: 2 } },
+  chronomancer: { name: '가속', role: '아군 가속', act: 1, desc: '용병단 기본기·특기 대기 -10%', aura: [{ r: 'group', cdr: 0.1 }] },
+  // 성직자 계통
+  highpriest: { name: '축복의 손길', role: '광역 치유', act: 1, desc: '반경 40 아군이 초당 최대 체력 0.5% 회복', aura: [{ r: 40, regen: 0.005 }] },
+  saint: { name: '기적', role: '생존 보장', act: 1, desc: '전투당 한 번, 처음 쓰러진 아군을 체력 30%로 일으킨다', revive: { hp: 0.3 } },
+  oracle: { name: '예지', role: '공격 지원 치유', act: 1, desc: '용병단 공격 +5%, 기절 저항 30%', aura: [{ r: 'group', atk: 0.05, stunRes: 0.3 }] },
+  battlepriest: { name: '전투 기도', role: '싸우는 치유사', act: 1, desc: '준 피해의 30%만큼 가장 다친 아군을 치유', lifelink: 0.3 },
+  inquisitor: { name: '이단 심문', role: '적 치유 끊기', act: 1, desc: '적 치유사를 노리고, 맞힌 적은 4초 동안 받는 치유 -50%', prefer: 'healer', onHit: { antiheal: [0.5, 4] } },
+  templar: { name: '빛의 방벽', role: '성스러운 탱커', act: 1, desc: '반경 20 아군 피해 20% 대신 맞기; 체력 40% 이하에서 받는 피해 -25%', guard: { share: 0.2, r: 20 }, lowHp: { at: 0.4, dr: 0.25 } },
+  // 도적 계통
+  assassin: { name: '그림자 걸음', role: '후열 암살', act: 1, desc: '적 후열을 노린다; 시작 3초 은신(적이 노리지 못함)', prefer: 'back', stealth: 3 },
+  nightblade: { name: '처형자', role: '연쇄 처형', act: 1, desc: '적을 쓰러뜨리면 반경 60 안의 빈사(체력 35% 이하) 적에게 바로 돌진', onKill: { chain: 60 } },
+  poisoner: { name: '맹독', role: '보스 깎기', act: 1, desc: '맞힌 적에게 독(초당 공격 ×0.3, 4초, 3번까지 쌓임)', onHit: { dot: [0.3, 4, 3] } },
+  thief: { name: '날렵함', role: '회피 견제', act: 1, desc: '받는 기본기를 15% 확률로 피한다', dodge: 0.15 },
+  phantom: { name: '신출귀몰', role: '교란', act: 1, desc: '회피 15% → 25%; 맞힌 적은 3초 동안 공격 -15%', dodge: 0.25, onHit: { weaken: [0.15, 3] } },
+  smuggler: { name: '연막', role: '구출·교란', act: 1, desc: '반경 20 아군이 체력 30% 이하가 되면 그 자리 반경 20 적의 기본기 빗나감 50% (3초, 10초에 한 번)', smoke: { r: 20, at: 0.3, miss: 0.5, dur: 3, every: 10 } },
+};
+Object.values(PROMOTIONS).forEach((list) => list.forEach((p) => { p.p = MEMBER_P[p.key]; p.pname = p.p.name; ADV_CLASSES[p.key].p = p.p; ADV_CLASSES[p.key].pname = p.pname; }));
+Object.values(MASTERS).forEach((list) => list.forEach((m) => { m.p = MEMBER_P[m.key]; m.pname = m.p.name; MASTER_CLASSES[m.key].p = m.p; MASTER_CLASSES[m.key].pname = m.pname; }));
+
+// 특별 용병 (§5.2): 부관 칸일 때만. 처음부터 ×1.0 (장에 따라 커지지 않는다)
+const HERO_P = {
+  silverscout: { name: '숲의 눈', role: '표적 지정·원거리 지원', act: 1, desc: '맞힌 적은 3초 동안 받는 피해 +10%; 용병단 원거리 사거리 +12; 큰 적 피해 +15%', onHit: { mark: [0.1, 3] }, aura: [{ r: 'group', range: 12 }], vsBig: 0.15 },
+  exsaint: { name: '들판의 미사', role: '두 번째 치유사·생존', act: 1, desc: '반경 50 아군 초당 1% 회복; 전투당 한 번 처음 쓰러진 아군을 체력 30%로', aura: [{ r: 50, regen: 0.01 }], revive: { hp: 0.3 } },
+  outlaw: { name: '의적의 신호', role: '후열 침투', act: 1, desc: '시작 4초 은신, 적 후열을 노림, 처치 시 2초 다시 은신; 용병단 빈사 추가 피해 +15%', stealth: 4, prefer: 'back', onKill: { stealth: 2 }, aura: [{ r: 'group', exec: 0.15 }] },
+  pitchampion: { name: '투기장의 함성', role: '전열 난전·끌어당기기', act: 1, desc: '10초마다 반경 30 적을 3초 도발; 체력 50% 이하 공격 +40%; 처치 시 체력 12% 회복', taunt: { r: 30, dur: 3, every: 10 }, lowHp: { at: 0.5, atk: 0.4 }, onKill: { heal: 0.12 } },
+  towerheir: { name: '금지된 강의', role: '광역 화력', desc: '자기 범위 ×1.3; 「금지된 주문」이 맞힌 적은 5초 동안 받는 피해 +20%; 용병단 마법사 대기 -10%', self: { aoe: 1.3 }, onSpecial: { mark: [0.2, 5] }, aura: [{ r: 'group', cdr: 0.1, cls: 'mage' }] },
+  corsair: { name: '갑판의 호령', role: '기동·개전', desc: '시작 6초 용병단 공격 +20%·이동 +20%; 자기 처치 시 용병단 특기 남은 시간 -1초', opening: { dur: 6, atk: 0.2, spd: 0.2, scope: 'group' }, onKill: { groupCd: 1 } },
+  fallencommander: { name: '기사단 전법', role: '보호·지휘 승계', act: 1, desc: '반경 30 아군 피해 20% 대신 맞기; 용병단 받는 피해 -8%; 대장이 쓰러지면 대장 오라를 잇고, 용병단은 대장을 잃어도 패주하지 않는다', guard: { share: 0.2, r: 30 }, aura: [{ r: 'group', dr: 0.08 }], succeed: true },
+};
+Object.entries(HERO_P).forEach(([k, p]) => { HERO_CLASSES[k].p = p; });
+
+// 세력 정예 부관 (§5.3): 부관 칸일 때만. 특성 의뢰 효과는 부관 칸에서 조금 강화 (ELITE_AIDE_TRAIT, 굴림·능력치 모두)
+const ELITE_AIDE_P = {
+  crown: { name: '왕실 근위', role: '방진·보호', act: 1, desc: '반경 24 아군 피해 15% 대신 맞기; 용병단 받는 피해 -8%', guard: { share: 0.15, r: 24 }, aura: [{ r: 'group', dr: 0.08 }] },
+  north: { name: '북부 기사도', role: '버티는 전열', desc: '체력 40% 이하 받는 피해 -30%; 아군이 쓰러질 때마다 용병단 공격 +8% (3번)', lowHp: { at: 0.4, dr: 0.3 }, allyDown: { atk: 0.08, max: 3 } },
+  cities: { name: '계약 전문가', role: '마무리', act: 1, desc: '처치마다 공격 +6% (3번); 체력 낮은 적을 노린다', onKill: { atk: 0.06, max: 3 }, prefer: 'low' },
+  church: { name: '성광의 축복', role: '치유 지원', desc: '반경 40 아군 초당 0.8% 회복, 받는 치유 +10%', aura: [{ r: 40, regen: 0.008, healIn: 0.1 }] },
+  elves: { name: '숲의 사수', role: '후열 호위', act: 1, desc: '용병단 원거리 공격 +10%; 우리 후열에 붙은 적을 노린다', aura: [{ r: 'group', atk: 0.1, ranged: true }], prefer: 'diver' },
+  clans: { name: '전쟁 함성', role: '공격 오라', desc: '용병단 공격 +8%', aura: [{ r: 'group', atk: 0.08 }] },
+  jarls: { name: '얼음 피', role: '둔화·기절 저항', act: 1, desc: '맞힌 적 1초 둔화; 반경 30 아군 기절 저항 40%; 시작 6초 자기 공격 +30%', onHit: { slow: 1 }, aura: [{ r: 30, stunRes: 0.4 }], opening: { dur: 6, atk: 0.3 } },
+  marsh: { name: '늪지 사냥꾼', role: '독·둔화', act: 1, desc: '맞힌 적에게 독(초당 ×0.25, 3초); 반경 40 적 이동 -15%', onHit: { dot: [0.25, 3] }, debuff: { r: 40, spd: 0.15 } },
+  corsairs: { name: '갑판 돌입', role: '후열 습격', act: 1, desc: '적 후열을 노린다; 처치 시 체력 10% 회복, 용병단 공격 +5% (6초, 3번)', prefer: 'back', onKill: { heal: 0.1, groupAtk: { atk: 0.05, dur: 6, max: 3 } } },
+  khan: { name: '초원의 바람', role: '기동', desc: '용병단 이동 +15%; 시작 5초 용병단 원거리 공격 +20%', aura: [{ r: 'group', spd: 0.15 }], opening: { dur: 5, atk: 0.2, scope: 'group', ranged: true } },
+};
+Object.entries(ELITE_AIDE_P).forEach(([f, p]) => { ELITE_AIDE[f].p = p; });
+// 정예 부관의 특성 의뢰 효과 강화 (§5.3 「지금 값 유지·조금 강화」): 왕실 근위 +20% → +30%, 북부 기사도 +5% → +8%, 전쟁 함성 +15% → +20% (전투력 곱의 비),
+// 계약 전문가 보상 금화 +10% → +15% (js/contract.js). 성광의 축복·숲의 사수는 그대로
+const ELITE_AIDE_TRAIT = { royalguard: 1.3 / 1.2, northknight: 1.08 / 1.05, warcry: 1.2 / 1.15 };
+
+// 대장 강화 패시브 lead.p (§5.1). 지휘(의뢰 효과)는 그대로이고 그 위에 전투 패시브를 더한다
+const CAPTAIN_P = {
+  blademaster: { name: '돌격 신호', role: '돌격 선봉', desc: '처음 적을 벨 때 용병단 공격 +20% (8초); 처치마다 자기 체력 8% 회복', firstHit: { atk: 0.2, dur: 8 }, onKill: { heal: 0.08 } },
+  ironwall: { name: '방진', role: '보호', act: 1, desc: '반경 24 아군 피해 25% 대신 맞기; 용병단 받는 피해 -10%', guard: { share: 0.25, r: 24 }, aura: [{ r: 'group', dr: 0.1 }] },
+  tactician: { name: '전술 지휘', role: '가속·표적', act: 1, desc: '용병단 기본기·특기 대기 -10%; 기본기로 적 우두머리를 노리고, 맞힌 적은 4초 동안 받는 피해 +15%', aura: [{ r: 'group', cdr: 0.1 }], prefer: 'captain', onHit: { mark: [0.15, 4] } },
+  lancer: { name: '돌파', role: '돌격', desc: '시작 6초 자기 공격 +40%; 큰 적 피해 +25%', opening: { dur: 6, atk: 0.4 }, vsBig: 0.25 },
+  huntress: { name: '사냥감 지정', role: '표적·둔화', act: 1, desc: '기본기로 맞힌 적(한 번에 1명)은 6초 동안 받는 피해 +12%·이동 -30%', onHit: { mark: [0.12, 6], hobble: [0.3, 6], one: true } },
+  hedgemage: { name: '실전 마법', role: '마법 지원', desc: '용병단 마법사 공격 +15%; 자기 범위 ×1.3', aura: [{ r: 'group', atk: 0.15, cls: 'mage' }], self: { aoe: 1.3 } },
+  fieldmedic: { name: '야전 의술', role: '지속 치유', desc: '반경 50 아군 초당 최대 체력 1.5% 회복', aura: [{ r: 50, regen: 0.015 }] },
+  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +8% (3번)', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.08, max: 3 } },
+  veteran: { name: '노병의 관록', role: '버티기', desc: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%, 패주 기준 ×0.8', allyDown: { dr: 0.08, max: 3 }, aura: [{ r: 'group', stunRes: 0.3 }], routMul: 0.8 },
+  windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15; 시작 6초 용병단 공격 +15%', aura: [{ r: 'group', range: 15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },
+  shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 도적 빈사 추가 피해 +25%; 맞힌 적에게 독(초당 ×0.2, 3초)', prefer: 'back', aura: [{ r: 'group', exec: 0.25, cls: 'rogue' }], onHit: { dot: [0.2, 3] } },
+  bard: { name: '행군가', role: '사기', desc: '용병단 공격 +10%·이동 +10%; 패주 기준 ×0.8', aura: [{ r: 'group', atk: 0.1, spd: 0.1 }], routMul: 0.8 },
+  beastmaster: { name: '무리의 우두머리', role: '소환', act: 1, desc: '늑대 한 마리가 늘 함께 싸운다 (오르가 체력 20%·공격 ×0.4); 큰 적 피해 +20%', summon: { n: 1, hp: 0.2, atk: 0.4 }, vsBig: 0.2 },
+  runesmith: { name: '룬 각인', role: '보호막', desc: '용병단 전원 시작 보호막(최대 체력 12%); 자기 방어 +15%', opening: { shield: 0.12, scope: 'group' }, self: { def: 1.15 } },
+  pilgrim: { name: '순례의 맹세', role: '지속 치유', desc: '반경 40 아군 초당 1% 회복, 기절 저항 40%', aura: [{ r: 40, regen: 0.01, stunRes: 0.4 }] },
+  spellblade: { name: '마력 공명', role: '흡혈 연격', desc: '자기 흡혈 15%; 특기 뒤 기본기 3번 ×1.5', self: { drain: 0.15 }, afterSpecial: { n: 3, dmgMul: 1.5 } },
+  saintknight: { name: '빛의 가호', role: '보호', desc: '반경 50 아군 받는 피해 -12%; 아군이 체력 30% 이하가 되면 보호막 15% (아군마다 한 번)', aura: [{ r: 50, dr: 0.12 }], ward: { at: 0.3, shield: 0.15 } },
+  hexer: { name: '저주 거래', role: '약화', desc: '반경 60 적 공격 -12%; 맞힌 적은 4초 동안 받는 피해 +10%', debuff: { r: 60, atk: 0.12 }, onHit: { mark: [0.1, 4] } },
+  liberator: { name: '쇠사슬을 끊은 자', role: '기절 저항', desc: '용병단 기절 저항 50%; 기절에서 풀린 아군 3초 공격 +30%', aura: [{ r: 'group', stunRes: 0.5 }], unstun: { atk: 0.3, dur: 3 } },
+  admiral: { name: '함포 엄호', role: '포격 지원', act: 1, desc: '8초마다 가장 밀집한 적에게 포탄 ×0.8 범위 20; 용병단 원거리 사거리 +10', every: { cd: 8, dmg: 0.8, aoe: 20 }, aura: [{ r: 'group', range: 10 }] },
+  elfwarden: { name: '숲의 수호대', role: '후열 보호', desc: '용병단 후열(원거리·치유사) 받는 피해 -20%; 용병단 궁수 공격 +12%', aura: [{ r: 'group', dr: 0.2, back: true }, { r: 'group', atk: 0.12, cls: 'archer' }] },
+  warlord: { name: '군세 통솔', role: '공포', desc: '시작 10초 용병단 공격 +15%; 처치마다 반경 60 적 공격 -5% (5번)', opening: { dur: 10, atk: 0.15, scope: 'group' }, onKill: { fear: { r: 60, atk: 0.05, max: 5 } } },
+  khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
+  siegemaster: { name: '공성 설계', role: '장갑 파괴', desc: '큰 적 피해 +30%; 자기 사거리 +20, 방어 무시 +30%', vsBig: 0.3, self: { range: 20, pierce: 0.3 } },
+  inquisitorlord: { name: '심문', role: '적 치유 끊기', desc: '반경 60 적 받는 치유 -30%; 자기 치유를 받은 아군 3초 받는 피해 -10%', debuff: { r: 60, heal: 0.3 }, healBuff: { dr: 0.1, dur: 3 } },
+  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 40 아군 체력 5% 회복', onKill: { atk: 0.08, max: 5, healR: { r: 40, hp: 0.05 } } },
+  frostjarl: { name: '겨울의 방벽', role: '둔화 전열', desc: '자기 방어 +20%; 반경 30 적 이동 -20%·공격 -8%', self: { def: 1.2 }, debuff: { r: 30, spd: 0.2, atk: 0.08 } },
+  dragonslayer: { name: '용의 목을 벤 자', role: '거대 적 사냥', desc: '큰 적 피해 +35%; 용병단이 큰 적에게 받는 피해 -20%', vsBig: 0.35, aura: [{ r: 'group', bigDr: 0.2 }] },
+  demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
+  archmagus: { name: '대현자의 가르침', role: '마법 지원', desc: '용병단 마법사 범위 ×1.25·공격 +10%; 자기 사거리 +20', aura: [{ r: 'group', aoe: 1.25, atk: 0.1, cls: 'mage' }], self: { range: 20 } },
+  lightbearer: { name: '새벽의 약속', role: '지속 치유', desc: '반경 50 아군 초당 1.5% 회복, 받는 치유 +15%', aura: [{ r: 50, regen: 0.015, healIn: 0.15 }] },
+  shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신', onKill: { cdReset: true }, stealth: 4 },
+  titan: { name: '거인의 위압', role: '거대 전열', desc: '자기 체력 +20%, 기절 면역; 체력 40% 이하 받는 피해 -30%; 반경 30 적 공격 -10%', self: { hp: 1.2, stunImm: true }, lowHp: { at: 0.4, dr: 0.3 }, debuff: { r: 30, atk: 0.1 } },
+};
+Object.entries(CAPTAIN_P).forEach(([k, p]) => { CAPTAIN_CLASSES[k].lead.p = p; });
+
+// 외부 용병단 (§7 「적 쪽」 줄): 같은 직업 단계 패시브 — 11레벨부터 상급, 21레벨부터 최상급 (Stats.generic 의 전직 평균과 같은 경계).
+// 갈래는 난수 없이 용병단 번호와 자리로 정한다 (편성·재생이 같은 값을 낸다)
+function extPassives(cls, L, id, j) {
+  const adv = L > 10 && PROMOTIONS[cls] ? PROMOTIONS[cls][((id || 0) + j) % 2] : null;
+  if (!adv) return undefined;
+  const out = [adv.p];
+  if (L > 20) out.push(MASTERS[adv.key][Math.floor(((id || 0) + j) / 2) % 2].p);
+  return out;
+}
+
+// 패시브 목록 → 엔진이 읽는 한 덩어리 (js/battle.js setup). 없으면 null
+function mergePassives(ps) {
+  if (!ps || !ps.length) return null;
+  const v = { self: { atk: 1, def: 1, hp: 1, range: 0, aoe: 1, drain: 0, pierce: 0, stunImm: false, stunRes: 0 }, aura: [], debuff: [], lowHp: [], allyDown: [], onKill: [],
+    opening: [], vsBig: 0, vsMon: 0, guard: null, taunt: null, onHit: [], onSpecial: [], prefer: null, preferDmg: 0, dodge: 0, stealth: 0, revive: null, lifelink: 0,
+    routMul: 1, summon: null, every: null, afterSpecial: null, firstHit: null, ward: null, healBuff: null, unstun: null, smoke: null, succeed: false, names: [] };
+  ps.forEach((p) => {
+    if (!p) return;
+    v.names.push(p.name);
+    const s = p.self;
+    if (s) {
+      ['atk', 'def', 'hp', 'aoe'].forEach((k) => { if (s[k]) v.self[k] *= s[k]; });
+      ['range', 'drain', 'pierce', 'stunRes'].forEach((k) => { if (s[k]) v.self[k] += s[k]; });
+      if (s.stunImm) v.self.stunImm = true;
+    }
+    (p.aura || []).forEach((a) => v.aura.push({ ...a, name: p.name }));
+    if (p.debuff) v.debuff.push({ ...p.debuff, name: p.name });
+    if (p.lowHp) v.lowHp.push(p.lowHp);
+    if (p.allyDown) v.allyDown.push({ ...p.allyDown, name: p.name });
+    if (p.onKill) v.onKill.push(p.onKill);
+    if (p.opening) v.opening.push(p.opening);
+    if (p.onHit) v.onHit.push({ ...p.onHit, name: p.name });
+    if (p.onSpecial) v.onSpecial.push({ ...p.onSpecial, name: p.name });
+    v.vsBig += p.vsBig || 0; v.vsMon += p.vsMon || 0; v.lifelink += p.lifelink || 0; v.preferDmg += p.preferDmg || 0;
+    if (p.guard && (!v.guard || p.guard.share > v.guard.share)) v.guard = p.guard;   // 대신 맞기: 15% → 30% 처럼 큰 값이 앞의 것을 대신한다
+    if (p.dodge) v.dodge = Math.max(v.dodge, p.dodge);                               // 회피 15% → 25% 도 마찬가지
+    if (p.stealth) v.stealth = Math.max(v.stealth, p.stealth);
+    if (p.prefer) v.prefer = p.prefer;                                                // 최상급의 노림이 상급의 것을 대신한다
+    if (p.routMul) v.routMul = Math.min(v.routMul, p.routMul);
+    ['taunt', 'revive', 'summon', 'every', 'afterSpecial', 'firstHit', 'ward', 'healBuff', 'unstun', 'smoke'].forEach((k) => { if (p[k]) v[k] = p[k]; });
+    if (p.succeed) v.succeed = true;
+  });
+  return v;
+}
+
+// 굴림 판정의 대응 (§6, 정적 배율만): 한 단원의 패시브 → { self: 자기 전투력 곱, group: 용병단 전투력 곱, injury, death }.
+// 공격류(오라·시작·쓰러짐 누적·포격·소환) 전투력 + 값 × 0.6 (시작 효과는 15초 기준 몫), 보호류(받는 피해 −·대신 맞기·보호막) 부상 × (1 − 값 × 0.8),
+// 회복류(regen·부활·lifelink) 부상 ×0.9·사망 ×0.8 (부활 ×0.6), vsBig 괴물·보스·결전 전투력 + 값 × 0.5, 역할 키(노림·적중·회피·은신·도발·대기 감소) 하나당 자기 +3%.
+// 수치는 P2·P3 봇 측정(GPT D3)으로 맞춘다
+const PASSIVE_ROLL = { atk: 0.6, prot: 0.8, regenInj: 0.9, regenDeath: 0.8, reviveDeath: 0.6, big: 0.5, role: 0.03, every: 0.1, summon: 0.12 };
+function passiveRoll(ps, contract) {
+  const R = PASSIVE_ROLL, out = { self: 1, group: 1, injury: 1, death: 1 };
+  if (!ps || !ps.length) return out;
+  const big = !!(contract && (contract.enemy || contract.boss || contract.campaign || contract.final));
+  let selfAdd = 0, groupAdd = 0, regen = false, guard = 0;
+  const prot = (x) => { out.injury *= 1 - Math.min(0.9, x * R.prot); };
+  ps.forEach((p) => {
+    if (!p) return;
+    (p.aura || []).forEach((a) => {
+      if (a.atk) groupAdd += a.atk * R.atk * (a.cls || a.ranged ? 0.4 : 1);   // 한 직업·원거리만이면 용병단 몫은 작다
+      if (a.dr || a.bigDr) prot((a.dr || 0) + (a.bigDr || 0) * (big ? 1 : 0));
+      if (a.regen) regen = true;
+      if (a.cdr) selfAdd += R.role;
+    });
+    const o = p.opening;
+    if (o) {
+      const k = Math.min(1, (o.dur || 15) / 15);
+      if (o.atk) (o.scope === 'group' ? (groupAdd += o.atk * k * R.atk * (o.ranged ? 0.4 : 1)) : (selfAdd += o.atk * k * R.atk));
+      if (o.shield) prot(o.shield);
+    }
+    if (p.allyDown) { if (p.allyDown.atk) groupAdd += p.allyDown.atk * R.atk; if (p.allyDown.dr) prot(p.allyDown.dr); }
+    if (p.every) groupAdd += R.every;
+    if (p.summon) selfAdd += R.summon;
+    if (p.guard) guard = Math.max(guard, p.guard.share);   // 대신 맞기는 큰 값 하나 (mergePassives 와 같다)
+    if (p.lowHp) { if (p.lowHp.dr) prot(p.lowHp.dr); if (p.lowHp.shield) prot(p.lowHp.shield); }
+    if (p.lifelink) regen = true;
+    if (p.revive) { out.injury *= R.regenInj; out.death *= R.reviveDeath; }
+    if (big && (p.vsBig || p.vsMon)) selfAdd += Math.max(p.vsBig || 0, p.vsMon || 0) * R.big;
+    ['prefer', 'onHit', 'dodge', 'stealth', 'taunt'].forEach((k) => { if (p[k]) selfAdd += R.role; });
+  });
+  if (guard) prot(guard);
+  if (regen) { out.injury *= R.regenInj; out.death *= R.regenDeath; }
+  out.self = 1 + selfAdd; out.group = 1 + groupAdd;
+  return out;
+}
+
+// 화면용: 패시브 한 줄 { name, desc, role, act }
+const passiveLine = (p) => (p ? { name: p.name, desc: p.desc, role: p.role, act: !!p.act } : null);

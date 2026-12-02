@@ -30,6 +30,7 @@ const BattleSym = (() => {
     { main: '#ef5b4c', light: '#ffb8ad', shades: ['#d4473a', '#eaa82e', '#8a3422'] },
   ];
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
+  const TAUNT = '#ff5a4a', GUARD = '#9fd0ff', MARK = '#ff8a5a';   // 전투 패시브 (5인 용병대 P2): 도발 고리·대신 맞기 선·표식 조준선
   const AIDE_SILVER = '#d4d9e2';   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -272,6 +273,7 @@ const BattleSym = (() => {
         else if (f.kind === 'ring') fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: f.r, color: f.color, t0, dur: 1, soft: true });
         else if (f.kind === 'heal') fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
         else if (f.kind === 'drain') fxs.push({ kind: 'drain', x: f.x, y: f.y, tx: f.tx, ty: f.ty, t0, dur: 0.5 });
+        else if (f.kind === 'guard') fxs.push({ kind: 'guard', x: f.x, y: f.y, tx: f.tx, ty: f.ty, t0, dur: 0.45 });
         else if (f.kind === 'hit') fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
       }
@@ -488,6 +490,11 @@ const BattleSym = (() => {
           const a = f.a, b = f.b, x0 = sx(a.x), y0 = sy(a.y), x1 = sx(b.x), y1 = sy(b.y), d = Math.hypot(x1 - x0, y1 - y0) || 1;
           c.strokeStyle = rgba(p < 0.3 ? '#ffffff' : SIDE[f.side].light, 0.9 * (1 - p)); c.lineWidth = 3; c.lineCap = 'round';
           c.beginPath(); c.moveTo(x0 + ((x1 - x0) / d) * R(a), y0 + ((y1 - y0) / d) * R(a)); c.lineTo(x1 - ((x1 - x0) / d) * (R(b) - 2), y1 - ((y1 - y0) / d) * (R(b) - 2)); c.stroke();
+        } else if (f.kind === 'guard') {
+          // 대신 맞기: 보호자 → 지킨 아군, 짧은 하늘색 선 (0.5초에 한 번만 온다)
+          const x0 = sx(f.x), y0 = sy(f.y), x1 = sx(f.tx), y1 = sy(f.ty);
+          c.strokeStyle = rgba(GUARD, 0.85 * (1 - p)); c.lineWidth = 2; c.setLineDash([3, 2]);
+          c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
         } else if (f.kind === 'drain') {
           const x0 = sx(f.x), y0 = sy(f.y), x1 = sx(f.tx), y1 = sy(f.ty);
           c.strokeStyle = rgba('#c07aff', 0.8 * (1 - p)); c.lineWidth = 2;
@@ -528,7 +535,8 @@ const BattleSym = (() => {
       // 유닛 기호: 모양(사람 ● / 괴물 ◆ / 우두머리 ⬢), 부대 색, 역할 기호, 체력 고리, 대장 별, 부관 은색 이중 테두리, 상태
       live.slice().sort((a, b) => a.y - b.y).forEach((u) => {
         const x = sx(u.x), y = sy(u.y), r = R(u), shape = shapeOf(u), routed = u.g.routed;
-        c.globalAlpha = routed ? 0.55 : 1;
+        const hidden = u.stealthUntil > t;   // 은신: 반투명 (적이 노리지 못한다)
+        c.globalAlpha = routed ? 0.55 : hidden ? 0.38 : 1;
         // 체력 고리
         const k = clamp(u.hp / u.maxHp, 0, 1), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
@@ -575,6 +583,18 @@ const BattleSym = (() => {
           }
         }
         if (u.slowUntil > t) { c.strokeStyle = 'rgba(230,230,240,0.85)'; c.lineWidth = 1.5; c.setLineDash([2, 3]); c.beginPath(); c.arc(x, y, hr + 4, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
+        // 전투 패시브 (P2): 도발 중인 단원은 붉은 톱니 고리, 표식(받는 피해 +)이 걸린 적은 주황 조준선 — 둘 다 걸려 있는 동안만
+        if (u.tauntShow > t) {
+          c.strokeStyle = TAUNT; c.lineWidth = 2; c.beginPath();
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + clock * 2, rr = hr + (i % 2 ? 4 : 7); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+          c.closePath(); c.stroke();
+        }
+        if (buffSum(u, 'vuln', t) > 0) {
+          const mx = x + r * 0.9, my = y + r * 0.6;
+          c.strokeStyle = MARK; c.lineWidth = 1.5; c.beginPath(); c.arc(mx, my, 3.2, 0, Math.PI * 2);
+          c.moveTo(mx - 5, my); c.lineTo(mx + 5, my); c.moveTo(mx, my - 5); c.lineTo(mx, my + 5); c.stroke();
+        }
+        if (u.shield > 0) { c.strokeStyle = 'rgba(159,208,255,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, hr + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
         const ba = buffSum(u, 'atk', t) > 0, bd = buffSum(u, 'def', t) > 0;
         [[ba, '#ff7a6a'], [bd, '#7fd6e8']].filter((b) => b[0]).forEach((b, i) => {
           const bx = x - r * 0.85 - i * 7, by = y - r * 0.7;
@@ -699,7 +719,7 @@ const BattleSym = (() => {
       // 머리띠: 양쪽 서 있는 수 + 전력 막대 (싸우는 유닛의 남은 체력 비, 가운데 흰 눈금이 반반)
       c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, HEAD_H);
       const hpS = [0, 0], n = [0, 0], all = [0, 0];
-      st.units.forEach((u) => { all[u.side]++; if (u.alive && !u.fled && !u.g.routed) { n[u.side]++; hpS[u.side] += u.hp; } });
+      st.units.forEach((u) => { if (u.summon) return; all[u.side]++; if (u.alive && !u.fled && !u.g.routed) { n[u.side]++; hpS[u.side] += u.hp; } });   // 소환 늑대는 머릿수·전력에서 뺀다 (명단·기록과 같게)
       const hs = Math.round(15 * big);
       label(c, `아군 ${n[0]}/${all[0]}`, 12, 27, hs, SIDE[0].light, 'left');
       label(c, `적 ${n[1]}/${all[1]}`, CW - 12, 27, hs, SIDE[1].light, 'right');
@@ -744,6 +764,11 @@ const BattleSym = (() => {
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
     item('부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); });
     item('대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); });
+    // 전투 패시브 (P2)
+    item('도발', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = TAUNT; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = i % 2 ? 7.5 : 9.8; c[i ? 'lineTo' : 'moveTo'](11 + Math.cos(a) * rr, 11 + Math.sin(a) * rr); } c.closePath(); c.stroke(); });
+    item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
+    item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
+    item('표식', (c) => { c.strokeStyle = MARK; c.lineWidth = 1.5; c.beginPath(); c.arc(11, 11, 4, 0, Math.PI * 2); c.moveTo(4, 11); c.lineTo(18, 11); c.moveTo(11, 4); c.lineTo(11, 18); c.stroke(); });
     item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     // 직업 상징물: 어두운 원 + 세력 색 테두리, 아래 금점 = 상급 1개·최종 2개 (그림이 아직 없으면 아래 역할 기호로 그린다)
     item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });

@@ -88,19 +88,43 @@ const UI = (() => {
   // 5인 용병대: sk.aide — 부관 칸에서 부관 키트를 쓰는 중 ([부관 기본기]), sk.aideKit — 부관 칸에 서면 쓸 키트 미리 보기 (특별 용병·정예),
   // sk.standIn — 부관 키트 없이 부관 칸에 선 대리 부관
   function skillList(sk, opts = {}) {
-    const rows = sk.actives.map((a, i) => el('div', { class: 'sk-row' },
-      el('span', { class: `skill act ${i ? 'special' : ''}`, text: `◆ ${a.name}` }),
-      el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? (sk.aide ? '[부관 기본기] ' : '[기본기] ') : i ? '[특기] ' : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` })));
-    if (sk.passive) rows.push(el('div', { class: 'sk-row' },
-      el('span', { class: `skill passive ${sk.passive.lead ? 'lead' : ''}`, text: `◇ ${sk.passive.name}` }),
-      el('span', { class: 'sk-desc', text: sk.passive.desc })));
+    // 이름 → 그 줄의 설명 칸: 전투 패시브가 앞 줄(특기·지휘)과 이름이 같으면 새 줄 대신 그 줄 아래에 붙인다 (같은 이름 두 줄로 보이지 않게)
+    const byName = {};
+    const rows = sk.actives.map((a, i) => {
+      const d = el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? (sk.aide ? '[부관 기본기] ' : '[기본기] ') : i ? '[특기] ' : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` });
+      byName[a.name] = byName[a.name] || d;
+      return el('div', { class: 'sk-row' }, el('span', { class: `skill act ${i ? 'special' : ''}`, text: `◆ ${a.name}` }), d);
+    });
+    if (sk.passive) {
+      const d = el('span', { class: 'sk-desc', text: sk.passive.desc });
+      byName[sk.passive.name] = d;
+      rows.push(el('div', { class: 'sk-row' }, el('span', { class: `skill passive ${sk.passive.lead ? 'lead' : ''}`, text: `◇ ${sk.passive.name}` }), d));
+    }
+    // 전투 패시브 (5인 용병대 P2): 「◇ 이름」 [전투 패시브] 효과 · 역할 (◆ 표시 = 하는 일을 바꾸는 패시브)
+    (sk.passives || []).forEach((p) => {
+      const tag = p.aide ? '[부관 패시브] ' : '[전투 패시브] ', host = byName[p.name];
+      if (host) host.append(el('div', { class: 'sk-sub' }, `${tag}${p.desc} `, roleTag(p)));
+      else rows.push(passiveRow(p, tag));
+    });
     if (sk.aideKit) rows.push(el('div', { class: 'sk-row aide-kit' },
       el('span', { class: 'skill passive', title: '부관 칸에 서면 쓰는 키트 (대원 칸이면 위의 키트 그대로)', text: '◈ 부관 키트' }),
-      el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기]' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ') })));
+      el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기]' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ')
+        + (sk.aidePassive ? ` / [패시브] ${sk.aidePassive.name}: ${sk.aidePassive.desc} — 역할: ${sk.aidePassive.role}` : '') })));
     if (sk.standIn) rows.push(el('div', { class: 'sk-row' },
       el('span', { class: 'skill passive', text: '◈ 대리 부관' }),
       el('span', { class: 'sk-desc muted', text: '부관 칸에 섰지만 부관 키트는 특별 용병·세력 정예만 씁니다 — 자기 키트 그대로' })));
     return el('div', { class: `skill-list small ${opts.compact ? 'compact' : ''}` }, rows);
+  }
+
+  // 전투 패시브 한 줄: 이름(◇), 효과, 역할. act = 노림·대신 맞기·은신 … 처럼 하는 일을 바꾸는 패시브 (역할 글자를 강조)
+  function passiveRow(p, tag = '') {
+    return el('div', { class: 'sk-row' },
+      el('span', { class: 'skill passive battle-p', title: p.act ? '하는 일을 바꾸는 패시브' : '전투 패시브', text: `◇ ${p.name}` }),
+      el('span', { class: 'sk-desc' }, `${tag}${p.desc} `, roleTag(p)));
+  }
+  // 「◆ 역할: …」 — 줄이 꺾여도 ◆ 와 「역할:」이 떨어지지 않게 붙는 빈칸(nbsp)
+  function roleTag(p, tagName = 'span') {
+    return el(tagName, { class: p.act ? 'p-role act' : 'p-role', text: `${p.act ? '◆\u00a0' : ''}역할:\u00a0${p.role}` });
   }
 
   function skillLine(m) {
@@ -284,11 +308,15 @@ const UI = (() => {
     const m = s.mercs.find((x) => x.id === mercId);
     if (!m || Game.isCaptain(m) || m.hcls) return;
     const statName = { str: '힘', dex: '민첩', int: '지력', maxHp: '체력' };
-    const card = (look, name, skill, desc, bonus, foot, current) => el('div', { class: `promo-card ${current ? 'current' : ''}` },
+    const card = (look, name, skill, desc, bonus, foot, current, pas) => el('div', { class: `promo-card ${current ? 'current' : ''}` },
       el('div', { class: 'portrait-wrap' }, Sprites.clone(Sprites.merc(look, 4, 0), 'promo-portrait')),
       el('div', { class: 'name', text: name }),
       el('div', { class: 'skill act', text: `◆ ${skill}` }),
       el('div', { class: 'small', text: desc }),
+      // 전직 패시브 (5인 용병대 P2): 상급 1개 + 최상급 1개, 누적. 역할을 바꾸는 패시브는 ◆ 역할
+      pas ? el('div', { class: 'promo-passive small' },
+        el('span', { class: 'skill passive battle-p', text: `◇ ${pas.name}` }), ` ${pas.desc} `,
+        roleTag(pas, 'div')) : null,
       bonus ? el('div', { class: 'small good' }, '즉시',
         Object.entries(bonus).flatMap(([k, v]) => [' ', el('span', { class: 'stat-token', text: `${statName[k]}+${v}` })])) : null,
       foot);
@@ -307,7 +335,7 @@ const UI = (() => {
             : el('button', { class: 'btn primary small', disabled: !can || s.gold < PROMOTE_COST ? 'disabled' : null,
               title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promote(m.id, p.key); openPromote(m.id); } },
             icon('coin'), ` ${PROMOTE_COST} 승급`);
-          const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master);
+          const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
           if (locked) c.classList.add('locked');
           return c;
         })),
@@ -320,13 +348,13 @@ const UI = (() => {
             : el('button', { class: 'btn primary small', disabled: !Game.canMaster(m) || s.gold < MASTER_COST ? 'disabled' : null,
               title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); } },
             icon('coin'), ` ${MASTER_COST} 승급`);
-          const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key);
+          const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
           if ((m.adv && !mine) || (m.master && m.master !== mc.key)) c.classList.add('locked');
           return c;
         }))));
     openModal(el('div', {},
       el('h2', {}, mini(m.look), ` ${m.name}의 직업 계통 — 현재 ${Game.className(m)} 레벨 ${m.level}`),
-      el('p', { class: 'muted small', text: '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
+      el('p', { class: 'muted small', text: '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 상급 전직 때 전투 패시브 하나, 최상급 전직 때 하나를 더 받아 둘 다 씁니다 — ◆ 역할은 노리는 적·대신 맞기·은신처럼 전투에서 하는 일을 바꿉니다. 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
       tree,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '뒤로', onclick: () => openMerc(m.id) }))));
   }
@@ -568,7 +596,7 @@ const UI = (() => {
         el('div', { class: 'skill adv', text: CC.name }),
         el('div', { class: 'small', text: CC.desc }),
         skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-          passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true } }, { compact: true }),
+          passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [] }, { compact: true }),
         el('div', { class: 'small muted', text: `힘 ${CC.base.str} · 민첩 ${CC.base.dex} · 지력 ${CC.base.int} · 체력 ${CC.base.hp}` }),
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
         el('button', { class: 'btn primary', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`));

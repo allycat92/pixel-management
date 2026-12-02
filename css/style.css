@@ -628,6 +628,12 @@ body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .skill.act.special { background: #3a2a10; border-color: var(--gold); color: var(--gold); }
 .skill.passive { background: #1a2a3a; border-color: #7fd6e8; color: #bfeaf4; }
 .skill-list.compact .sk-row { flex-direction: column; gap: 0; }
+/* 전투 패시브 (5인 용병대 P2): 역할 글자, ◆ = 하는 일을 바꾸는 패시브 */
+.skill.passive.battle-p { background: #1d2a22; border-color: #7ed37e; color: #cdeccd; }
+.p-role { color: #a7c7a7; font-size: 0.92em; }
+.p-role.act { color: #f2d29a; }
+.sk-sub { margin-top: 2px; }
+.promo-passive { border-top: 1px dashed #3a4a3a; margin-top: 3px; padding-top: 3px; line-height: 1.35; }
 .cap-card .pitch, .starter-card .pitch { font-style: italic; color: var(--gold); }
 .tree-col.masters { grid-template-columns: 1fr 1fr 1fr 1fr !important; }
 .class-tree { grid-template-columns: 1fr 2fr 4fr; }

@@ -19,6 +19,14 @@ const LM_REINF_K = 1.15;
 // 세계 2 봉인의 속삭임 편승: 길드 편에서 싸우는 영웅의 능력치 배율 (적일 때의 의뢰 배율 대신. 등급은 같다 — 우두머리 보스, 부장 큰 괴물)
 const TB_ALLY_K = 0.75;
 
+// 전투 패시브의 자기 능력치 곱 (self.atk / def / hp, 설계안 §2.2 「정적」)을 굳힌 능력치에 굽는다 — 예상(forecast)도 이 값을 본다. 전투(js/battle.js)는 다시 곱하지 않는다
+function passiveStats(u) {
+  const v = mergePassives(u.p);
+  if (!v || !u.st) return;
+  const s = v.self;
+  if (s.hp !== 1 || s.atk !== 1 || s.def !== 1) u.st = { hp: Math.round(u.st.hp * s.hp), atk: +(u.st.atk * s.atk).toFixed(1), def: +(u.st.def * s.def).toFixed(1) };
+}
+
 Object.assign(Game, {
   // 귀환 때 능력치 전투를 그림자로 돌릴지 (저장하지 않는다). 브라우저에서는 끈다 — 아무도 보지 않는 기록 때문에 하루 넘기기가 휴대폰에서
   // 0.5초까지 늘었다(0~1단계 검증). 측정 도구(tools/sim/shadow.js, bot.js 의 SIM_SHADOW=1)만 켠다. 편성 굳히기(muster)는 늘 한다.
@@ -85,6 +93,7 @@ Object.assign(Game, {
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
+        if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다
         return u;
       });
       // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다: 그 용병단에서 가장 낮은 단원의 레벨 (집에 두고 온 단원 포함)
@@ -103,6 +112,8 @@ Object.assign(Game, {
       const cap = e.captain.look;
       const us = [{ look: cap, cls: cap.cls, leader: true, st: Stats.generic(cap.cls, e.level, 'leader', k) }];
       looksFor(r, e.color, n - 1).forEach((lk) => us.push({ look: lk, cls: lk.cls, st: Stats.generic(lk.cls, e.level, 'minion', k) }));
+      // 외부 용병단도 같은 직업 단계 패시브 (P2, 설계안 §7 「적 쪽」 — 값어치 = 가격). 갈래는 용병단 번호와 자리로 (난수 없음)
+      us.forEach((u, j) => { const ps = extPassives(u.cls, e.level, e.id, j); if (ps) { u.p = ps; passiveStats(u); } });
       groups.push({ side: 0, kind: 'ext', companyId: e.id, name: e.name, color: e.color, player: true, ext: true, level: e.level, units: us });
     });
 

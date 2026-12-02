@@ -435,10 +435,27 @@ Object.assign(Game, {
   },
 
   // 부관 키트(특별 용병·정예가 부관 칸)는 굴림 판정에서 전투력 ×AIDE_ROLL_MUL (설계안 §6. 대리 부관은 그대로)
+  // 전투 패시브(P2)의 굴림 대응 (§6, passiveRoll): 자기 몫은 그 단원에, 용병단 몫(오라 등)은 용병단 전체에. 정예 부관의 특성 의뢰 효과 강화(ELITE_AIDE_TRAIT)도 여기서
   ownCompanyPower(c, ms, type, contract) {
-    const kitMul = (m) => (this.isAide(m, c) && this.hasAideKit(m) ? AIDE_ROLL_MUL : 1);
-    const base = ms.reduce((sum, m) => sum + this.power(m, type, ms) * this.memberLeadMul(c, m, ms) * kitMul(m), 0);
-    return Math.round(base * SQUAD_POWER * this.cohesionMul(c) * this.leaderMul(c, type, ms, contract));
+    const kitMul = (m) => (this.isAide(m, c) && this.hasAideKit(m) ? AIDE_ROLL_MUL * (m.elite && ELITE_AIDE_TRAIT[m.trait] && (m.trait !== 'royalguard' || ['defense', 'warDefense', 'battle'].includes(type)) ? ELITE_AIDE_TRAIT[m.trait] : 1) : 1);
+    const pr = this.passiveRollOf(c, ms, contract);
+    const base = ms.reduce((sum, m) => sum + this.power(m, type, ms) * this.memberLeadMul(c, m, ms) * kitMul(m) * (pr.self.get(m.id) || 1), 0);
+    return Math.round(base * pr.group * SQUAD_POWER * this.cohesionMul(c) * this.leaderMul(c, type, ms, contract));
+  },
+  // 용병단의 전투 패시브 → 굴림 판정 배율 (설계안 §6). 자기 몫은 단원마다, 용병단 몫·부상·사망은 같은 이름의 패시브를 한 번만 센다
+  passiveRollOf(c, ms, contract) {
+    const seen = new Set(), self = new Map();
+    let group = 1, injury = 1, death = 1;
+    ms.forEach((m) => {
+      const ps = this.kitOf(m, c).p || [];
+      if (!ps.length) return;
+      self.set(m.id, passiveRoll(ps, contract).self);
+      const fresh = ps.filter((p) => !seen.has(p.name));
+      fresh.forEach((p) => seen.add(p.name));
+      const r = passiveRoll(fresh, contract);
+      group += r.group - 1; injury *= r.injury; death *= r.death;
+    });
+    return { self, group, injury: Math.max(0.4, injury), death: Math.max(0.3, death) };
   },
 
   unitsPower(contract, units) {
@@ -598,6 +615,12 @@ Object.assign(Game, {
 
     const mods = this.partyMods(allMembers.length ? allMembers : []);
     if (this.perk('jarls') && (PROVINCES[c.province] || {}).terrain === 'frost') mods.injury *= 0.7; // 세계 2 야를 연맹 신뢰: 설원 의뢰 부상 -30%
+    // 전투 패시브 (P2): 굴림 판정의 부상·사망 배율 (§6 — 보호류·회복류·부활). 전투가 정하는 출격(spec.bm)은 패시브가 전투 안에서 이미 일했다
+    // 정예 부관 「계약 전문가」: 보상 금화 +10% → +15% (§5.3, 두 방식 모두)
+    own.forEach((o) => {
+      if (!(mission.spec && mission.spec.bm)) { const pr = this.passiveRollOf(o.c, o.ms, c); mods.injury *= pr.injury; mods.death *= pr.death; }
+      if (o.ms.some((m) => m.elite && m.trait === 'broker' && this.isAide(m, o.c) && this.hasAideKit(m))) mods.gold += 0.05;
+    });
     // 명소의 길드 혜택 (그 지역에서 한 의뢰): 보물 확률 +, 죽음 확률 -, 경험치 +
     const lmx = this.lmMission(c);
     mods.loot += lmx.loot; mods.death *= lmx.death;
@@ -782,6 +805,7 @@ Object.assign(Game, {
       report.companies.push({
         name: o.c.name, color: o.c.color, own: true,
         members: o.ms.map((m) => ({ id: m.id, name: m.name, look: m.look, cls: m.cls, level: m.level, leader: this.isCaptain(m), aide: this.isAide(m, o.c) ? (this.hasAideKit(m) ? 1 : 2) : undefined, unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m, o.c),
+          p: (() => { const kp = this.kitOf(m, o.c).p; return kp && kp.length ? kp : undefined; })(),   // 전투 패시브 (P2) — 굴림 재생(Battle.plan)도 같은 패시브로 싸운다
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null,
           capKey: m.cap || null, heroKey: m.hero || null })), // 전투 스프라이트 시트(sheet/captain/<capKey>, sheet/hero/<heroKey>)용
       });
@@ -805,7 +829,7 @@ Object.assign(Game, {
       const lost = e.betrayed ? 0 : this.extAfterMission(e, outcome, c, lostN, resultRoll, this.missionRng(mission, 0x65786c, e.id));
       if (e.betrayed) { e.missionId = null; this.state.companies = this.state.companies.filter((x) => x.id !== e.id); }
       report.ext.push({ name: e.name, color: e.color, look: e.captain.look, lost, loyalty: e.loyalty - before, betrayed: !!e.betrayed });
-      report.companies.push({ name: e.name, color: e.color, own: false, size: e.size + lost, level: e.level, look: e.captain.look, betrayed: !!e.betrayed });
+      report.companies.push({ id: e.id, name: e.name, color: e.color, own: false, size: e.size + lost, level: e.level, look: e.captain.look, betrayed: !!e.betrayed });
     });
 
     if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;

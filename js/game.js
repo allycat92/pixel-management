@@ -272,19 +272,36 @@ const Game = {
   },
   // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 특기?], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
   // c: 그 단원이 서는 용병단 (없으면 지금 소속). 부관 키트는 특별 용병(aideActs)·세력 정예(eliteAideBasic + ELITE_AIDE 특기)가 부관 칸에 설 때만.
-  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)·패시브(p)는 P2·P3
+  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)는 P3.
+  // p (P2, 설계안 §2.1·§5): 전투 패시브 목록 — 대장 lead.p, 부관 키트(특별 용병 HERO_P·정예 ELITE_AIDE_P) + 정예의 대원 패시브,
+  // 대원(정예·대리 부관 포함) 상급 p + 최상급 p (누적, Q8). 대원 칸의 특별 용병은 패시브 없음 (지금 acts·fx 만)
   kitOf(m, c) {
-    if (this.isCaptain(m)) return { sk: CAPTAIN_CLASSES[m.cap].acts, aide: false, kit: false };
+    if (this.isCaptain(m)) { const C = CAPTAIN_CLASSES[m.cap]; return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [] }; }
     const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
-    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: kit ? H.aideActs : H.acts, aide, kit }; }
+    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: kit ? H.aideActs : H.acts, aide, kit, p: kit && H.p ? [H.p] : [] }; }
     const b = this.currentClass(m).b;
-    return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit };
+    const p = this.memberPassives(m);
+    // 정예의 부관 패시브는 앞에 둔다: 노림(prefer)은 뒤의 것이 이기므로, 대원이 전직으로 고른 노림(예: 천공 사수 큰 적)이 세력 기본 노림을 대신한다
+    if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
+    return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
+  },
+  // 대원의 전직 패시브: [상급, 최상급] (기본 직업은 없음)
+  memberPassives(m) {
+    const out = [];
+    if (m.adv && ADV_CLASSES[m.adv] && ADV_CLASSES[m.adv].p) out.push(ADV_CLASSES[m.adv].p);
+    if (m.master && MASTER_CLASSES[m.master] && MASTER_CLASSES[m.master].p) out.push(MASTER_CLASSES[m.master].p);
+    return out;
   },
   // 부관 키트를 미리 본다 (모집 창·단원 카드): 이 단원이 부관 칸에 서면 쓸 [기본기, 특기]. 부관 키트가 없으면 null
   aideKitOf(m) {
     if (!this.hasAideKit(m)) return null;
     if (m.hcls) return HERO_CLASSES[m.hcls].aideActs;
     return [eliteAideBasic(this.currentClass(m).b), ELITE_AIDE[m.elite].special];
+  },
+  // 부관 칸에 서면 더해지는 전투 패시브 (미리 보기). 없으면 null
+  aidePassiveOf(m) {
+    if (!this.hasAideKit(m)) return null;
+    return (m.hcls ? HERO_CLASSES[m.hcls].p : ELITE_AIDE[m.elite].p) || null;
   },
   // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브. 부관 칸이면 부관 키트(aide: true), 아니면 부관 키트 미리 보기(aideKit)를 덧붙인다
   skillsOf(m) {
@@ -296,8 +313,17 @@ const Game = {
     } else {
       const ak = this.aideKitOf(m);
       if (ak) out.aideKit = ak.map((b) => ({ name: b.name, battle: describeBattle(b) }));
+      const ap = this.aidePassiveOf(m);
+      if (ap) out.aidePassive = passiveLine(ap);
       if (kit.aide) out.standIn = true;
     }
+    // 전투 패시브 (P2): 대장 lead.p · 대원 전직 패시브 · 부관 키트 패시브 — 화면에 「◇ 이름: 효과 [역할]」
+    const ep = m.elite && kit.kit ? ELITE_AIDE[m.elite].p : null, ownPrefer = (kit.p || []).some((p) => p !== ep && p.prefer);
+    out.passives = (kit.p || []).map((p) => {
+      const line = { ...passiveLine(p), aide: (m.hcls && kit.kit) || p === ep };
+      if (p === ep && p.prefer && ownPrefer) line.desc += ' (노리는 적은 전직 패시브를 따른다)';
+      return line;
+    });
     return out;
   },
   skillsBase(m) {
