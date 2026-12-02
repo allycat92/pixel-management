@@ -106,7 +106,7 @@ Object.assign(Game, {
     const ally = FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral ? c.issuer : null;
     const fill = Math.max(0, groupsN - groups.length);
     // 세계 2 명소의 원군 (답 30, js/faction.js lmReinforce): 의뢰주가 같은 지역에 쥔 명소의 부대가 첫 지원 부대 자리에 선다 —
-    // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배. 세계 1 은 rf 가 늘 null (난수도 그대로)
+    // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배
     const rf = this.lmReinforce ? this.lmReinforce(c) : null;
     for (let i = 0; i < fill; i++) {
       const f = ally || 'locals';
@@ -125,7 +125,7 @@ Object.assign(Game, {
     // 세계 2 봉인의 속삭임 편승 (M6, 주인 결정 2026-12-02 6, js/faction.js tbAllyOf): 강화된 세력이 낸 전쟁·결전 의뢰에는 그 세력의 영웅이
     // 아군 지원 부대(명소의 원군이 아닌 것)의 우두머리 자리에 선다. 그런 부대가 없으면 영웅이 그 세력 병사 둘과 따로 한 부대를 이루되, 진영당 최대
     // MAX_GROUPS 부대를 넘지 않는다 — 보낸 용병단·명소의 원군이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (카드: 「지원 부대 자리가 남으면」).
-    // 명소의 원군(답 30)은 그대로 둔다. 난수를 쓰지 않는다 (세계 1 은 늘 null). 굴림 모드의 재생(js/battle.js tbHeroPlan)도 같은 규칙
+    // 명소의 원군(답 30)은 그대로 둔다. 난수를 쓰지 않는다. 굴림 모드의 재생(js/battle.js tbHeroPlan)도 같은 규칙
     const allyHero = this.tbAllyOf ? this.tbAllyOf(c) : null;
     if (allyHero && FACTIONS[c.issuer]) {
       const F = FACTIONS[c.issuer];

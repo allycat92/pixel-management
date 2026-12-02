@@ -4,7 +4,6 @@
 
 const SAVE_KEY = 'pixel-guild-save-v4';
 const SAVE_VERSION = 4;
-const DEV_WORLD_KEY = 'pixel-guild-dev-world'; // 세계 2 개발용 선택 (Game.newWorldChoice)
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -53,7 +52,7 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
-      world: this.newWorldChoice(), // 세계 (js/worlds/v1.js …). 기본 1, 세계 2 는 숨겨 둔 개발용 선택
+      world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
       guildName: '은빛 늑대 길드',
       day: 1, gold: 450, rep: 0, nextId: 1,
@@ -67,7 +66,7 @@ const Game = {
       pendingReports: [], over: null, won: false,
     };
     const s = this.state;
-    installWorld(s.world);
+    installWorld();
     this.initWorld();
     // 시작 용병단: 대원 2명 (용병대장과 합쳐 3명). 첫 용병대장은 후보 셋 중에서 고른다.
     const units = ['warrior', 'cleric'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
@@ -83,15 +82,6 @@ const Game = {
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
-  // 새 게임의 세계: 기본 1. 세계 2 (89 영지, js/worlds/v2.js)는 아직 숨겨 둔 개발용 선택 — 주소에 ?world=2,
-  // 또는 localStorage 'pixel-guild-dev-world' = '2'. 봇은 Game.devWorld (tools/sim/bot.js SIM_WORLD=2). 난수를 쓰지 않는다
-  newWorldChoice() {
-    let v = this.devWorld != null ? String(this.devWorld) : null;
-    if (v == null) try { v = new URLSearchParams(location.search).get('world'); } catch (e) { /* 무시 */ }
-    if (v == null) try { v = localStorage.getItem(DEV_WORLD_KEY); } catch (e) { /* 무시 */ }
-    return v === '2' && WORLDS[2] ? 2 : 1;
-  },
-
   save() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); return true; } catch (e) { return false; }
   },
@@ -99,15 +89,19 @@ const Game = {
     this.save();
     this.emit();
   },
+  // 불러오지 못하면 false (새 게임). 옛 대륙(세계 1, 13 지방)의 저장 — s.world 가 1 이거나 세계 칸이 없던 때의 저장 — 은
+  // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
   load() {
+    this.oldWorldSave = false;
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const st = JSON.parse(raw);
       if (st.version !== SAVE_VERSION) return false;
+      if (st.world !== 2) { this.oldWorldSave = true; return false; }
       this.state = st;
-      installWorld(st.world || 1); // world 가 없는 옛 저장은 세계 1
-      if (st.home && PROVINCES[st.home]) setHome(st.home); // 세계 2 전면전의 「망명」으로 옮긴 본거지
+      installWorld();
+      if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       let seedAdded = false;
@@ -429,8 +423,8 @@ const Game = {
   hireCost(m) { return this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2); },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
-    // 세계 2 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
-    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + (WORLD.landmarks ? this.lmRecruitLevel() : 0), 2, UNIT_TIERS[0].cap);
+    // 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
+    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + this.lmRecruitLevel(), 2, UNIT_TIERS[0].cap);
   },
   unitHireCost(cls, veteran) { return this.hireCost({ role: 'unit', cls, level: veteran ? this.veteranLevel() : 1, trait: 'none' }); },
   hireUnit(cls, veteran) {
@@ -604,8 +598,8 @@ const Game = {
   shopMaxTier() {
     return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
   },
-  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0) - (WORLD.landmarks ? this.lmShopCut() : 0))); },   // 세계 2: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
-  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * (WORLD.landmarks ? this.lmSellMul() : 1)); }, // 세계 2 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
+  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
+  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * this.lmSellMul()); }, // 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
 
   refreshShop() {
     const s = this.state;
@@ -651,7 +645,7 @@ const Game = {
   // 세력에서 빌린 장비, 출격 중인 단원의 장비(장착 잠금과 같은 규칙)는 단련할 수 없다. 난수를 쓰지 않는다.
   // 저장 호환: it.ref · it.base0 · stats.refines 는 없어도 된다 (옛 저장 그대로).
   REFINE_MAX: 5,
-  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0) * (WORLD.landmarks ? this.lmRefineMul() : 1)); },   // 세계 2 명소 (왕립 룬석 광산 -15%)
+  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0) * this.lmRefineMul()); },   // 명소 (왕립 룬석 광산 -15%)
   // 길드가 가진 장비(창고 또는 단원이 착용) 와 그 착용자
   ownedItem(itemId) {
     const s = this.state;
@@ -742,7 +736,7 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1) * (WORLD.landmarks ? this.lmHealMul() : 1);   // 세계 2 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
+    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
       if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * 2));
@@ -771,7 +765,7 @@ const Game = {
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
-    if (WORLD.tuning.nearBoard) this.nearBoardCheck();   // 세계 2 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
+    this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
@@ -790,7 +784,7 @@ const Game = {
 
     // 파산 판정
     // 전투 모드는 빚이 한 주 급료(DEBT_WEEKS)까지는 버틴다 (예전 'roll' 은 -300)
-    // 세계 2: 같은 날 엔딩으로 끝났으면 (s.ending) 파산·빈 길드로 덮어쓰지 않는다. 세계 1 은 그대로
+    // 같은 날 엔딩으로 끝났으면 (s.ending) 파산·빈 길드로 덮어쓰지 않는다
     if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
       s.over = 'bankrupt';
       s.pendingReports.push({ special: 'bankrupt' });

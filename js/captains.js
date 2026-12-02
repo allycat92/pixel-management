@@ -115,7 +115,7 @@ Object.assign(Game, {
       if (s.phases[ph.key] !== 'locked' || r < ph.rank) return;
       s.phases[ph.key] = 'open';
       ph.list.forEach((k) => { if (s.captains[k].status === 'locked') s.captains[k].status = 'challenge'; });
-      // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부관, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다 (세계 1 에는 'foe' 가 없다)
+      // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부관, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다
       ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') cs.was = 'challenge'; });
       const heard = ph.list.filter((k) => s.captains[k].status !== 'foe');
       this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (모집소)`, 'event');

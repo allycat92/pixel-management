@@ -634,7 +634,7 @@ const Battle = (() => {
   }
   // 세계 2 봉인의 속삭임 (M6, js/muster.js 와 같은 자리): 굴림 모드의 재생에도 영웅을 세운다 — 적대(영웅 토벌·지휘)는 적 첫 부대의 우두머리,
   // 편승(그 세력의 의뢰)은 아군 지원 부대의 우두머리 (지원 부대가 없으면 그 세력 병사 둘과 한 부대 — 진영당 3부대 안에서만). 출격 뒤 꺾였거나 흩어진 영웅이어도 그 전투에는 있었다.
-  // 난수를 쓰지 않는다 (세계 1 에는 s.tiebreak 가 없어 바로 돌아간다)
+  // 난수를 쓰지 않는다
   function tbHeroPlan(q, groups) {
     const tb = typeof Game !== 'undefined' && Game.state && Game.state.tiebreak;
     if (!tb || !tb.heroes) return;

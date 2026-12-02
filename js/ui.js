@@ -412,8 +412,6 @@ const UI = (() => {
       const gold = s.gold, rep = s.rep, before = s.log[0] || null;
       const queued = new Set(s.pendingReports);
       const out = orig.apply(this, arguments);
-      // 구원자 화면의 「살아남은 세력」은 쌓인 그 순간의 명단으로 고정한다 (같은 날 뒤이은 판정의 세력 멸망이 앞당겨 보이지 않게)
-      s.pendingReports.forEach((x) => { if (x.special === 'savior' && !queued.has(x) && !x.alive) x.alive = Game.aliveFactions(); });
       const report = s.pendingReports.find((x) => !x.special && x.quest === mission.contract && !reportDeltas.has(x));
       if (report) {
         // 판정 중 보고서보다 먼저 쌓인 소식(구원자·세력 멸망·징조 등)은 그 보고서 바로 뒤로: 전투보다 결과가 먼저 보이지 않게
@@ -667,7 +665,7 @@ const UI = (() => {
         el('div', { class: 'report-banner news-banner', text: r.title }),
         r.title.endsWith('멸망') ? eventArt('destroyed') : null,
         el('div', { class: 'news-flags' }, r.factions.map((f) => factionFlag(f, 4))),
-        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (세계 2 의 긴 소식 — 봉인의 속삭임·전면전, Q49. 세계 1 소식에는 줄바꿈이 없다)
+        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (긴 소식 — 봉인의 속삭임·전면전, Q49)
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'tbChoice') {
@@ -707,6 +705,7 @@ const UI = (() => {
         el('p', { class: 'muted small', text: '계속 플레이하며 남은 이야기와 세력의 운명을 지켜볼 수 있습니다.' }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
+    // 'savior'·'darkness' 는 엔딩(M5, special 'ending') 전의 보고다. 지금은 만들지 않지만 그때의 에르덴 저장에 남아 있을 수 있어 그대로 보여 준다
     if (r.special === 'savior') {
       const F = FACTIONS[r.calamity];
       return el('div', { class: 'report' },

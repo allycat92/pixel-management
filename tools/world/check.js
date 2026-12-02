@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 세계 2 자료 검사 (docs/world_v2/migration.md §2 — docs/world_v2/tools/final_build.py 검사를 node 로 옮김):
+// 대륙 에르덴(세계 2, 하나뿐인 세계) 자료 검사 (docs/world_v2/migration.md §2 — docs/world_v2/tools/final_build.py 검사를 node 로 옮김):
 //   js/worlds/v2.js·v2_map.js (tools/world/export_v2.py 생성물)가 게임이 쓸 수 있는 세계인지 본다.
 //   89 지방, id·이름 겹침 없음, 인접이 대칭이고 모두 이어짐, 살아 있는 세력마다 자기 땅인 수도 하나, 봉인마다 자리와 수호 세력
 //   (별의 서고는 문서로 남긴 예외), 시작 전쟁은 맞닿은 세력끼리, 강령의 주적은 원정 거리 안, 옮긴 이야기의 등급 규칙,
-//   지방 번호 그림, 그리고 installWorld(2) → installWorld(1) 이 세계 1 의 세력 표를 그대로 되돌리는지.
+//   지방 번호 그림, js/content.js 가 쓰는 지방 키, 그리고 installWorld 가 세력 표를 채우고 다시 설치해도 같은 표가 되는지.
+//   (옛 대륙 — 세계 1, js/worlds/v1.js — 은 2026-12-02 에 없앴다)
 //   node tools/world/check.js   → 모두 맞으면 "all checks passed", 아니면 종료 코드 1
 'use strict';
 const fs = require('fs');
@@ -14,8 +15,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(['js/worlds/v1.js', 'js/worlds/v2.js', 'js/worlds/v2_map.js'].map(read).join('\n')
-  + '\nthis.V1 = WORLD_V1; this.V2 = WORLD_V2; this.MAP = WORLD_V2_MAP;', ctx, { filename: 'worlds.js' });
+vm.runInContext(['js/worlds/v2.js', 'js/worlds/v2_map.js'].map(read).join('\n')
+  + '\nthis.V2 = WORLD_V2; this.MAP = WORLD_V2_MAP;', ctx, { filename: 'worlds.js' });
 const { V2, MAP } = ctx;
 const J = JSON.parse(read('docs/world_v2/world_v2.json'));
 
@@ -33,9 +34,10 @@ const dn = dupOf(K.map((k) => P[k].name));
 check(!dn.length, `province names unique ${dn.join(',')}`);
 const ds = dupOf(K.map((k) => P[k].short));
 check(!ds.length, `province short labels unique ${ds.join(',')}`);
-const OLD = Object.keys(ctx.V1.provinces);
-check(OLD.every((k) => P[k] && P[k].tier === ctx.V1.provinces[k].tier && P[k].terrain === ctx.V1.provinces[k].terrain),
-  'the 13 old keys exist with their old tier and terrain');
+// js/content.js 의 이야기·보스·대장 과제는 옛 대륙의 지방 키를 쓴다 (에르덴에 같은 키로 남아 있다)
+const contentKeys = [...new Set([...read('js/content.js').matchAll(/\bprovince: '([a-z0-9]+)'/g)].map((m) => m[1]))];
+const missingKeys = contentKeys.filter((k) => !P[k]);
+check(contentKeys.length >= 10 && !missingKeys.length, `every province key in js/content.js exists (${contentKeys.length} keys${missingKeys.length ? `; missing ${missingKeys.join(',')}` : ''})`);
 const TERRAINS = ['plains', 'forest', 'swamp', 'mountain', 'desert', 'frost', 'holy', 'coast'];
 check(K.every((k) => TERRAINS.includes(P[k].terrain)), 'terrains are the 8 existing ones');
 check(K.every((k) => Number.isInteger(P[k].tier) && P[k].tier >= 0 && P[k].tier <= 5), 'tiers 0..5');
@@ -98,7 +100,7 @@ living.forEach((f) => {
     check(dd <= doc.reach, `doctrine target ${f}->${t} reachable (dist ${dd} <= reach ${doc.reach})`);
   });
 });
-// 세계 2 에서만 더하는 세력 표 (installWorld 가 FACTIONS·DOCTRINES 에 넣는다)
+// 기본 표에 더하는 세력 표 (installWorld 가 FACTIONS·DOCTRINES 에 넣는다)
 const ADD = V2.addFactions;
 check(V2.minors.every((f) => ADD[f] && V2.addDoctrines[f] && ADD[f].soldierFrom && V2.traitsFrom[f]), 'minor factions have FACTIONS/DOCTRINES entries, soldier source and trait source');
 check(same(V2.calamityKeys, ['beasts', 'demons', 'dead', 'blight', 'deep']), 'calamity keys: 2 old + dead/blight/deep');
@@ -114,8 +116,9 @@ check(V2.majors.every((f) => V2.patchDoctrines[f] && same(V2.patchDoctrines[f].t
 const BASES = ['sword', 'bow', 'staff', 'dagger', 'mace', 'plate', 'leather', 'robe', 'ring', 'amulet'];
 check(V2.minors.every((f) => (V2.addLoans[f] || []).length === 2 && V2.addLoans[f].every((l, i) => l.at === [45, 75][i] && BASES.includes(l.base) && l.name && Object.keys(l.bonus).length)),
   'minor factions have two loans (45/75) on existing item bases');
-check(same(Object.keys(ctx.V1.tuning).sort(), Object.keys(V2.tuning).sort()), 'world 1 and world 2 tuning tables have the same keys');
-check(ctx.V1.tuning.warCap === 3 && V2.tuning.warCap === J.rules.warCap.total && V2.tuning.warCapPer === J.rules.warCap.perFaction, `war cap: world 1 3, world 2 ${V2.tuning.warCap}/${V2.tuning.warCapPer} (rules.warCap)`);
+const TUNING_KEYS = ['warCap', 'warCapPer', 'pressChance', 'pressMul', 'focusDays', 'provinceWeight', 'modCap', 'startControl', 'campaignFlipAt', 'lastStandShare', 'afterCalamityPay', 'nearBoard'];
+check(TUNING_KEYS.every((k) => V2.tuning[k] != null && V2.tuning[k] !== 0), `tuning has every key the game reads, none off (${TUNING_KEYS.filter((k) => V2.tuning[k] == null || V2.tuning[k] === 0).join(',')})`);
+check(V2.tuning.warCap === J.rules.warCap.total && V2.tuning.warCapPer === J.rules.warCap.perFaction, `war cap ${V2.tuning.warCap}/${V2.tuning.warCapPer} (rules.warCap)`);
 check(Math.abs(V2.tuning.provinceWeight * N - 13 * 12) < 0.01, `province weight ${V2.tuning.provinceWeight} = 156/${N}`);
 
 // ── 봉인 ──
@@ -205,38 +208,36 @@ const sea = new Set(J.seaLanes.map(([a, b]) => (a < b ? `${a}|${b}` : `${b}|${a}
 const noTouch = land.filter((e) => !sea.has(e) && !touch.has(e));
 check(!noTouch.length, `every land adjacency touches in the raster (${noTouch.slice(0, 5).join(',')})`);
 
-// ── installWorld: 세계 2 를 설치했다가 세계 1 로 돌아오면 세계 1 의 표가 그대로인가 ──
+// ── installWorld: 게임 파일을 한 덩어리로 읽어도 (파일을 읽을 때의 설치는 적 정의 전) 새 게임·불러오기의 설치가 표를 다 채우고, 다시 설치해도 같은가 ──
 const g = {};
 vm.createContext(g);
-vm.runInContext(['js/data.js', 'js/classes.js', 'js/worlds/v1.js', 'js/worlds/v2.js', 'js/worlds/v2_map.js', 'js/world.js', 'js/content.js'].map(read).join('\n')
+vm.runInContext(['js/data.js', 'js/classes.js', 'js/worlds/v2.js', 'js/worlds/v2_map.js', 'js/world.js', 'js/content.js'].map(read).join('\n')
   + '\nthis.T = () => JSON.stringify({ E: Object.entries(ENEMIES), F: Object.entries(FACTIONS), D: Object.entries(DOCTRINES), L: Object.entries(FACTION_LOANS), T: Object.entries(FACTION_TRAITS), FACTION_KEYS, CALAMITY_KEYS, CAPITALS, INITIAL_RELATIONS, INITIAL_WARS, PROVINCES, PROVINCE_KEYS, ADJACENCY, PROV_DIST, HOPS, MAP_W, MAP_H });'
   + '\nthis.installWorld = installWorld; this.provinceAt = provinceAt; this.E = () => ENEMIES; this.X = () => ({ FACTIONS, DOCTRINES, FACTION_LOANS, FACTION_KEYS, PROVINCE_KEYS, HOPS, CAPITALS, MAP_W, MAP_H });', g, { filename: 'game-world.js' });
+g.installWorld();
 const t1 = g.T();
-const demons1 = g.X().FACTIONS.demons;
-g.installWorld(2);
 const X = g.X();
-check(X.PROVINCE_KEYS.length === 89 && X.FACTION_KEYS.length === 10 && X.MAP_W === 640 && X.MAP_H === 360, 'installWorld(2): 89 provinces, 10 factions, 640x360');
-check(['jarls', 'marsh', 'corsairs', 'khan', 'dead', 'blight', 'deep'].every((f) => X.FACTIONS[f] && X.DOCTRINES[f]), 'installWorld(2): minors and new calamities in FACTIONS/DOCTRINES');
-check(V2.minors.every((f) => X.FACTIONS[f].soldier === X.FACTIONS[V2.addFactions[f].soldierFrom].soldier && X.FACTIONS[f].perk), 'installWorld(2): minor soldier def reused, perk present');
-check(['dead', 'blight', 'deep'].every((f) => X.FACTIONS[f].monsters.length >= 1), 'installWorld(2): new calamities have known monsters');
-check(same(X.FACTIONS.demons.lairs, ['mist']), 'installWorld(2): demons lair = mist');
+check(X.PROVINCE_KEYS.length === 89 && X.FACTION_KEYS.length === 10 && X.MAP_W === 640 && X.MAP_H === 360, 'installWorld: 89 provinces, 10 factions, 640x360');
+check(['jarls', 'marsh', 'corsairs', 'khan', 'dead', 'blight', 'deep'].every((f) => X.FACTIONS[f] && X.DOCTRINES[f]), 'installWorld: minors and new calamities in FACTIONS/DOCTRINES');
+check(V2.minors.every((f) => X.FACTIONS[f].soldier === X.FACTIONS[V2.addFactions[f].soldierFrom].soldier && X.FACTIONS[f].perk), 'installWorld: minor soldier def reused, perk present');
+check(['dead', 'blight', 'deep'].every((f) => X.FACTIONS[f].monsters.length >= 1), 'installWorld: new calamities have known monsters');
+check(same(X.FACTIONS.demons.lairs, ['mist']), 'installWorld: demons lair = mist');
 const XE = g.E();
 const leaders = Object.values(X.FACTIONS).filter((F) => F.calamity).map((F) => F.leader);
-check(leaders.every((n) => XE[n] && XE[n].boss), `installWorld(2): every calamity/scourge leader has a boss enemy (${leaders.filter((n) => !(XE[n] && XE[n].boss)).join(',')})`);
-check(Object.values(X.FACTIONS).filter((F) => F.calamity).every((F) => F.monsters.length >= 3 && F.monsters.every((n) => XE[n] && !XE[n].boss)), 'installWorld(2): calamities and scourges field >= 3 known monsters');
+check(leaders.every((n) => XE[n] && XE[n].boss), `installWorld: every calamity/scourge leader has a boss enemy (${leaders.filter((n) => !(XE[n] && XE[n].boss)).join(',')})`);
+check(Object.values(X.FACTIONS).filter((F) => F.calamity).every((F) => F.monsters.length >= 3 && F.monsters.every((n) => XE[n] && !XE[n].boss)), 'installWorld: calamities and scourges field >= 3 known monsters');
 check(!X.FACTIONS.demons.monsters.some((n) => ['해골 병사', '망령', '데스 나이트'].includes(n)) && ['해골 병사', '망령', '데스 나이트'].every((n) => X.FACTIONS.dead.monsters.includes(n)),
-  'installWorld(2): the undead moved from the demons to the dead (ownerDecisions undead)');
-check(['cult_ember', 'cult_blackoath'].every((c) => X.FACTIONS[c].soldier === X.FACTIONS[X.FACTIONS[c].rebel].soldier), 'installWorld(2): rebels reuse their hegemon\'s soldier def (cult colour tint)');
+  'installWorld: the undead moved from the demons to the dead (ownerDecisions undead)');
+check(['cult_ember', 'cult_blackoath'].every((c) => X.FACTIONS[c].soldier === X.FACTIONS[X.FACTIONS[c].rebel].soldier), 'installWorld: rebels reuse their hegemon\'s soldier def (cult colour tint)');
 const cols = Object.entries(X.FACTIONS).map(([, F]) => String(F.color).toLowerCase());
-check(new Set(cols).size === cols.length, 'installWorld(2): faction colours unique (battle crests find the faction by colour)');
-check(X.FACTIONS.crown.color === J.factions.crown.color && X.FACTIONS.north.color === J.factions.north.color && X.FACTIONS.crown.soldier, 'installWorld(2): crown purple, north navy (soldier def kept)');
-check(V2.majors.every((f) => same(X.DOCTRINES[f].targets, J.factions[f].doctrine.targets || {}) && X.DOCTRINES[f].motto && X.DOCTRINES[f].bias), 'installWorld(2): major doctrines patched (targets from JSON, motto/bias kept)');
-check(V2.minors.every((f) => X.FACTION_LOANS[f] && X.FACTION_LOANS[f].length === 2), 'installWorld(2): minor loans in FACTION_LOANS');
-check(Object.keys(X.HOPS).length === 89 && X.HOPS.royal === 0, 'installWorld(2): HOPS from royal');
-check(K.every((k) => g.provinceAt(...P[k].pos) === k) && g.provinceAt(0, 0) === null, 'installWorld(2): provinceAt reads the label raster');
-g.installWorld(1);
-check(g.T() === t1, 'installWorld(1) after (2): world 1 tables identical (FACTIONS, DOCTRINES, loans, traits, provinces, distances)');
-check(g.X().FACTIONS.demons === demons1, 'installWorld(1) after (2): original faction objects restored');
+check(new Set(cols).size === cols.length, 'installWorld: faction colours unique (battle crests find the faction by colour)');
+check(X.FACTIONS.crown.color === J.factions.crown.color && X.FACTIONS.north.color === J.factions.north.color && X.FACTIONS.crown.soldier, 'installWorld: crown purple, north navy (soldier def kept)');
+check(V2.majors.every((f) => same(X.DOCTRINES[f].targets, J.factions[f].doctrine.targets || {}) && X.DOCTRINES[f].motto && X.DOCTRINES[f].bias), 'installWorld: major doctrines patched (targets from JSON, motto/bias kept)');
+check(V2.minors.every((f) => X.FACTION_LOANS[f] && X.FACTION_LOANS[f].length === 2), 'installWorld: minor loans in FACTION_LOANS');
+check(Object.keys(X.HOPS).length === 89 && X.HOPS.royal === 0, 'installWorld: HOPS from royal');
+check(K.every((k) => g.provinceAt(...P[k].pos) === k) && g.provinceAt(0, 0) === null, 'installWorld: provinceAt reads the label raster');
+g.installWorld();
+check(g.T() === t1, 'installWorld twice: tables identical (ENEMIES, FACTIONS, DOCTRINES, loans, traits, provinces, distances)');
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks passed');
 process.exit(fails ? 1 : 0);

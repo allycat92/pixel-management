@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 세계 2 엔딩 시험 장치 (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
+// 엔딩 시험 장치 (대륙 에르덴 — 하나뿐인 세계) (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
@@ -8,16 +8,18 @@
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
-//   landmarks (M7) 도 고정 굴림: 명소 효과가 주인을 따라 움직이는지, 재앙이 주인 효과·원군 자리를 물려받는지, 세계 1 은 그대로인지
+//   landmarks (M7) 도 고정 굴림: 명소 효과가 주인을 따라 움직이는지, 재앙이 주인 효과·원군 자리를 물려받는지
 //     (GPT Q51: 잿불 요람은 story:titan:1 전에는 「산의 문」으로만, 본거지 명소는 1일 차부터 방문, 원군 글은 부대·정예 수)
 //   tiebreak-trigger (주인 결정 2026-12-02 8 「넓힘」) 고정 굴림: 작은 세력의 몰림·작은 재해는 발동을 막지 않고, 큰 재앙이 발동일 전에 깨어나면 취소
-//   tiebreak-reload (M6 이어하기) 고정 굴림: 옛 규칙의 skip·cancelled 를 창 안에서 한 번만 다시 열고, 큰 재앙 기록·종결·후보 없음·창 밖·세계 1 은 그대로
+//   tiebreak-reload (M6 이어하기) 고정 굴림: 옛 규칙의 skip·cancelled 를 창 안에서 한 번만 다시 열고, 큰 재앙 기록·종결·후보 없음·창 밖은 그대로.
+//     옛 대륙(세계 1)·세계 칸이 없던 저장은 불러오지 않는다 (2026-12-02, js/game.js load)
 //   landmark-stale (M7) 고정 굴림: 봉인이 그새 공명한 봉인 강화 의뢰는 출격 불가 (불러오기·열어 둔 창·게시판 정리), 이미 떠난 출격은 깃털 없이 까닭 한 줄
-//   near-board (GPT Q52) 고정 굴림: 세계 2 초반에 해 볼 만한 1~2일 의뢰가 없으면 먼 카드 한 장이 본거지 근처 ★1~2 의뢰로 바뀌는지, 세계 1 은 그대로인지
+//   near-board (GPT Q52) 고정 굴림: 초반에 해 볼 만한 1~2일 의뢰가 없으면 먼 카드 한 장이 본거지 근처 ★1~2 의뢰로 바뀌는지
 //     (이동 일수는 보통 의뢰의 travelDays 그대로, 해 볼 만한 전쟁 의뢰는 바꾸지 않고 분쟁 카드는 괴물 카드 뒤에)
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
-// 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1). 세계 1 은 건드리지 않는다.
+// 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
+// 옛 대륙(세계 1)은 2026-12-02 에 없앴다: 세계 1 만 보던 하위 검사(속삭임 기록·가까운 의뢰·토벌 문구·명소 없음)도 함께 뺐다.
 'use strict';
 const vm = require('vm');
 const { run, makeScript, mulberry } = require('./bot.js');
@@ -171,7 +173,7 @@ const S = {
         if (seal) {
           st.raised = s.day;
           (s.seals = s.seals || {})[seal.key] = { day: s.day, by: seal.keepers[0], result: 'rise' };
-          G.riseCalamity(seal.holds, Math.random, { seal, by: seal.keepers[0] });
+          G.riseCalamity(seal.holds, ctx.Math.random, { seal, by: seal.keepers[0] });   // the seeded game RNG (host Math.random made this scenario differ run to run)
           st.cal = s.calamity; st.pausedOk = !!(s.totalWar.paused) && !s.wars.some((w) => w.total);
           st.leakPaused = loanLeak(G, st.f);
         }
@@ -430,7 +432,7 @@ const S = {
 
 // ───────── 고정 굴림 재현 (acting lead 인계 docs/agents/tasks/M4-M5-erden-maintenance.md) ─────────
 // 새 게임 하나: rng 는 Math.random 대역, 저장은 판마다의 Map (G.save / G.load 왕복을 그대로 쓴다)
-function freshGame(world, rng) {
+function freshGame(rng) {
   const store = new Map();
   const M = Object.create(Math);
   M.random = rng;
@@ -439,7 +441,6 @@ function freshGame(world, rng) {
   makeScript().runInContext(ctx);
   const G = ctx.Game;
   G.equipGuard = false; G.shadowBattle = false;
-  if (world !== 1) G.devWorld = world;
   G.newGame();
   G.chooseStarter('blademaster');   // 바렌
   G.state.pendingReports = [];
@@ -452,7 +453,7 @@ const SK = 'scourge_sand';
 // 1. 소재해의 다섯 번째 영지: 고정 굴림 0.21, 세계 2 바렌, 평판 100000, 20일. 모래 사원 봉인이 깨져 사원·오아시스 → 사슬 시장·조선소를 장악도 1에서 −4 로
 // n = 3 이면 사슬 시장까지만 (3 → 4 경계 대조)
 function scourgeBase(n = 4) {
-  const { G, ctx } = freshGame(2, () => 0.21);
+  const { G, ctx } = freshGame(() => 0.21);
   const s = G.state;
   s.rep = 100000; s.day = 20;
   G.breakSeal(G.sealByKey('sandtemple'), 'khan');
@@ -475,7 +476,7 @@ const U = {
     const out = [];
     const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');
     const fresh = (f, seed = 4242) => {
-      const { G, ctx } = freshGame(2, mulberry(seed));
+      const { G, ctx } = freshGame(mulberry(seed));
       const s = G.state;
       s.rep = 100000; s.day = 100; s.pendingReports = [];
       const tb = G.fireTiebreak(f);
@@ -636,7 +637,7 @@ const U = {
   'tiebreak-paths'() {
     const out = [];
     const fresh = (seed) => {
-      const { G, ctx } = freshGame(2, mulberry(seed));
+      const { G, ctx } = freshGame(mulberry(seed));
       const s = G.state;
       s.rep = 100000; s.day = 100; s.gold = 100000; s.pendingReports = [];
       const tb = G.fireTiebreak('crown');
@@ -778,7 +779,7 @@ const U = {
   // 몰림은 100일 판정도 발동일까지의 날도 막지 않는다. 발동일 전에 큰 재앙이 깨어나면 취소, 100일 전에 깨어났으면 그 판에는 없다
   'tiebreak-trigger'() {
     const out = [];
-    const fresh = (seed) => { const { G, ctx } = freshGame(2, mulberry(seed)); G.state.rep = 100000; G.state.pendingReports = []; return { G, ctx, s: G.state }; };
+    const fresh = (seed) => { const { G, ctx } = freshGame(mulberry(seed)); G.state.rep = 100000; G.state.pendingReports = []; return { G, ctx, s: G.state }; };
     const corner = (s, f) => { (s.cornered = s.cornered || {})[f] = { q: 0, done: s.day, how: 'quarter', cause: 'war' }; };
     // 1. 야를 연맹이 몰려 얼음 옥좌의 재해가 깨어나고 흑수도 몰린 판: 100일에 발동일을 뽑고, 창 안에서 흑수가 다시 몰려도 그날 발동한다
     {
@@ -816,14 +817,14 @@ const U = {
   },
   // 발동 조건을 넓힌 뒤의 이어하기 (M6, docs/agents/tasks/M6-whisper-trigger-save-transition.md, js/faction.js tbReopen): 7000271 전의 규칙이 작은 세력의
   // 몰림·멸망만으로 적은 { skip } · { at, cancelled } 를 창(100~130일) 안에서 한 번만 다시 연다. ① skip → 남은 날에서 한 번 뽑기 ② cancelled → 원래 발동일
-  // (이미 지났으면 그날 바로) ③ 큰 재앙 기록·지금 재앙·종결·후보 없음·전면전이면 그대로 ④ 발동·결판한 기록, 130일 뒤, late, 세계 1 은 그대로.
+  // (이미 지났으면 그날 바로) ③ 큰 재앙 기록·지금 재앙·종결·후보 없음·전면전이면 그대로 ④ 발동·결판한 기록, 130일 뒤, late 는 그대로.
   // 저장·다시 열기를 거듭해도 추첨·발동·소식이 겹치지 않는다
   'tiebreak-reload'() {
     const out = [];
     const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');
     // 옛 저장: 세계 2, 작은 세력(흑수)만 몰린 판에 옛 규칙의 기록을 둔다. 세계 난수 사용 횟수를 센다 (ctx.Math.random 을 감싼다)
     const oldSave = (seed, day, tb, setup) => {
-      const { G, ctx } = freshGame(2, mulberry(seed));
+      const { G, ctx } = freshGame(mulberry(seed));
       const s = G.state, base = ctx.Math.random, n = { draws: 0 };
       ctx.Math.random = () => { n.draws++; return base(); };
       s.rep = 100000; s.pendingReports = [];
@@ -912,7 +913,7 @@ const U = {
       check(!G.state.tiebreak.f && fireNews(G, ctx) === 0, 'a reopened record is never reopened twice');
       out.push('re-cancel stays closed');
     }
-    // ④ 그대로: 이미 발동한 기록, 결판난 기록, 130일 뒤, late, 세계 1
+    // ④ 그대로: 이미 발동한 기록, 결판난 기록, 130일 뒤, late
     {
       const { G, ctx } = oldSave(9240, 104, { skip: 100 }, (G2) => { G2.state.day = 104; G2.fireTiebreak('crown'); });
       const f0 = G.state.tiebreak.day, news0 = fireNews(G, ctx);
@@ -928,22 +929,27 @@ const U = {
         for (let d = day; d <= day + 3; d++) { G2.state.day = d; G2.tiebreakDaily(); }
         check(JSON.stringify(G2.state.tiebreak) === before && fireNews(G2, c2) === 0 && n.draws === 0, `${name}: unchanged`, JSON.stringify(G2.state.tiebreak));
       }
-      const { G: G1 } = freshGame(1, mulberry(9260));
-      const s1 = G1.state;
-      s1.day = 105; G1.tiebreakDaily();
-      check(s1.tiebreak === undefined, 'world 1: no tie-breaker record', JSON.stringify(s1.tiebreak));
-      s1.tiebreak = { skip: 100 }; G1.tiebreakDaily();
-      check(JSON.stringify(s1.tiebreak) === '{"skip":100}' && !G1.tbReopen(s1.tiebreak), 'world 1: a stray record is left alone');
-      out.push('fired/resolved/after-window/late/world1 unchanged');
+      out.push('fired/resolved/after-window/late unchanged');
+      // 옛 대륙(세계 1)과 세계 칸이 없던 저장은 불러오지 않는다 (알림 뒤 새 게임 — js/main.js). 에르덴 저장은 그대로
+      const { G: G1 } = freshGame(mulberry(9260));
+      const keep = JSON.stringify(G1.state);
+      check(reload(G1) && !G1.oldWorldSave, 'Erden save reloads');
+      for (const [name, world] of [['world 1', 1], ['no world field', undefined]]) {
+        const st = JSON.parse(keep);
+        if (world === undefined) delete st.world; else st.world = world;
+        G1.state = st; G1.save(); G1.state = null;
+        check(G1.load() === false && G1.oldWorldSave === true && G1.state === null, `${name} save refused (old continent)`);
+      }
+      out.push('old-continent saves refused');
     }
     return out.join(' · ');
   },
   // 세계 2 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard, js/contract.js nearBoardCheck): 먼 카드뿐인 게시판 → 한 장이 본거지 근처 ★1~2·1~2일 의뢰로.
-  // 해 볼 만한 1~2일 의뢰가 want 장 있으면 그대로, 한 번에 한 장씩 max 장까지, until 일 뒤에는 없음, 세계 1 에는 조정값이 없어 게시판·난수 그대로
+  // 해 볼 만한 1~2일 의뢰가 want 장 있으면 그대로, 한 번에 한 장씩 max 장까지, until 일 뒤에는 없음
   'near-board'() {
     const out = [];
     for (const mode of ['roll', 'battle']) {
-      const { G, ctx } = freshGame(2, mulberry(5150));
+      const { G, ctx } = freshGame(mulberry(5150));
       const s = G.state, N = V(ctx, 'WORLD.tuning.nearBoard'), HOPS = V(ctx, 'HOPS');
       if (mode === 'battle') G.setResolve('battle');
       s.day = 10;
@@ -996,11 +1002,6 @@ const U = {
       check(!s.contracts.some((x) => x.nearHome), `${mode}: nothing after day ${N.until}`);
       out.push(`${mode} ${c && `${c.province}/★${c.level}/${c.days}d`}`);
     }
-    {
-      const { G, ctx } = freshGame(1, mulberry(5150));
-      check(V(ctx, 'WORLD.tuning.nearBoard') == null, 'world 1 has no near-board tuning (board and RNG unchanged)');
-      out.push('world1 ok');
-    }
     return out.join(' · ');
   },
   'scourge-cap'() {
@@ -1052,7 +1053,7 @@ const U = {
       const c = smugglersDefence(G);
       if (n === 3) G.transferProvince('chainmarket', 'cities');   // 부두와 맞닿은 조선소는 그대로 두고 3곳으로
       const report = { standing: [], control: [], notes: [] }, before = s.provinces.smugglers.control;
-      G.applyContractEffects(c, outcome, report, () => 0.5, () => 0.5);
+      G.applyContractEffects(c, outcome, report, () => 0.5);
       const sum = report.control.filter((x) => x.p === 'smugglers').reduce((a, x) => a + x.d, 0);
       return { G, s, report, before, sum };
     };
@@ -1143,7 +1144,7 @@ const U = {
     const out = [];
     const MORNING = '대륙에 다시 아침이 찾아옵니다';
     [[4172, 'crown', true], [4442, 'crown', false], [4172, 'church', true]].forEach(([seed, h, all]) => {
-      const { G, ctx } = freshGame(2, mulberry(seed));
+      const { G, ctx } = freshGame(mulberry(seed));
       const s = G.state;
       s.day = 130;
       seed = `${seed} ${h}`;
@@ -1181,7 +1182,7 @@ const U = {
     });
     // 일반 구원 (미룬 봉인 없음): 아침 문구 그대로
     {
-      const { G, ctx } = freshGame(2, mulberry(4172));
+      const { G, ctx } = freshGame(mulberry(4172));
       const s = G.state;
       G.breakSeal(G.sealByKey('frosttomb'), 'north');
       const F = V(ctx, 'FACTIONS.dead');
@@ -1189,23 +1190,13 @@ const U = {
       check(worldNews(G, s.day).includes(`☀ ${F.leader} 토벌! ${F.name}${V(ctx, `josa(${JSON.stringify(F.name)}, '이', '가')`)} 무너지고 대륙에 다시 아침이 찾아옵니다.`) && s.ending && s.ending.key === 'salvation',
         'plain world-2 salvation keeps the morning line');
     }
-    // 세계 1: 예전 토벌 문구 그대로
-    {
-      const { G, ctx } = freshGame(1, mulberry(4172));
-      const s = G.state, key = V(ctx, 'FACTION_KEYS.concat(Object.keys(FACTIONS))').find((f) => G.isCalamity(f));
-      G.riseCalamity(key);
-      G.defeatCalamity();
-      const F = V(ctx, `FACTIONS[${JSON.stringify(key)}]`);
-      check(s.world === 1 && s.log.some((l) => l.text === `☀ ${F.leader} 토벌! ${F.name}${V(ctx, `josa(${JSON.stringify(F.name)}, '이', '가')`)} 무너지고 대륙에 다시 아침이 찾아옵니다.`), 'world 1 slaying text unchanged', key);
-      out.push(`world1 ${key} ok`);
-    }
     return out.join(' · ');
   },
   // 3. 명소 (M7, migration.md §5 Landmarks · §4.4-5): 주인 효과 (국력·방어·수도 함락선·회복), 길드 혜택 (우호 45+), 원군 (답 30),
-  // 주인이 바뀌면 효과와 소식이 따라가고, 재앙이 쥐면 주인 효과와 원군 자리(괴물)를 물려받는다 (답 31). 방문 기록, 깃털, 저장 왕복, 세계 1 불변
+  // 주인이 바뀌면 효과와 소식이 따라가고, 재앙이 쥐면 주인 효과와 원군 자리(괴물)를 물려받는다 (답 31). 방문 기록, 깃털, 저장 왕복
   landmarks() {
     const out = [];
-    const { G, ctx } = freshGame(2, mulberry(4172));
+    const { G, ctx } = freshGame(mulberry(4172));
     const s = G.state, LM = V(ctx, 'WORLD.landmarks');
     s.rep = 100000;   // 모든 지방을 연다 (provinceOpen)
     check(s.landmarksSeen && s.landmarksSeen.royal === 1, 'home landmark seen from day 1 (new game, before any lmDaily)', JSON.stringify(s.landmarksSeen));
@@ -1318,7 +1309,7 @@ const U = {
     out.push(`crown ${pw0.crown}->${pw1.crown}, north ${pw0.north}->${pw1.north}, ${cal} +${G.lmPower(cal) - calPw0}, foe group 「${fg && fg.name}」`);
     // 본거지 방문 (GPT Q51): 1일 차에 출격해 2일 차에 다른 명소에서 돌아와도 (lmDaily 전) 본거지는 1일 차 방문으로 남는다. 장부가 없던 옛 저장은 처음 본 날로
     {
-      const { G: G3, ctx: c3 } = freshGame(2, mulberry(31));
+      const { G: G3, ctx: c3 } = freshGame(mulberry(31));
       const s3 = G3.state, kb = V(c3, 'WORLD.landmarks.kingsbridge.province');
       s3.day = 2; G3.lmVisit(kb);
       check(s3.landmarksSeen.royal === 1 && s3.landmarksSeen[kb] === 2 && G3.landmarkSeen('royal'), 'home stays a day-1 visit when the first return is elsewhere', JSON.stringify(s3.landmarksSeen));
@@ -1327,7 +1318,7 @@ const U = {
     }
     // 깃털: 성광 봉인(가라앉은 수도원)은 교단 우호 45+ 에서 봉인 강화 의뢰 → 이기면 깃털
     {
-      const { G: G2 } = freshGame(2, mulberry(77));
+      const { G: G2 } = freshGame(mulberry(77));
       const s2 = G2.state;
       s2.rep = 100000;
       setStanding(G2, 'church', 60);
@@ -1341,13 +1332,6 @@ const U = {
       for (let i = 0; i < 20; i++) G2.lmWeekly();
       check(!s2.contracts.some((x) => x.lm === 'sunkenabbey'), 'no seal contract below standing 45 / after the feather');
       out.push(`feather ${c && c.lmFeather}`);
-    }
-    // 세계 1: 명소가 없다 (함락선 40, 원군 없음, 지원 부대 그대로)
-    {
-      const { G: G1 } = freshGame(1, mulberry(4172));
-      const c1 = G1.makeContract({ province: 'royal', issuer: 'crown', type: 'hunt' });
-      check(!G1.lmWorld() && G1.capitalFallAt('royal') === 40 && G1.lmReinforce(c1) === null && !G1.muster(c1, []).groups.some((x) => x.landmark), 'world 1 has no landmark effects');
-      out.push('world1 ok');
     }
     return out.join(' · ');
   },
@@ -1367,7 +1351,7 @@ const U = {
     };
     // 100일: 북부·교단 우호 60 → 검은 제단과 가라앉은 수도원의 봉인 강화, 일반 의뢰 하나
     const setup = (seed) => {
-      const { G, ctx } = freshGame(2, mulberry(seed));
+      const { G, ctx } = freshGame(mulberry(seed));
       const s = G.state;
       s.rep = 100000; s.gold = 100000; s.day = 100; s.pendingReports = [];
       setStanding(G, 'north', 60); setStanding(G, 'church', 60);
@@ -1473,7 +1457,7 @@ const U = {
     check(golds.true === golds.false, 'stale and control returns pay the same gold', JSON.stringify(golds));
     // 까닭 한 줄도 공개 이름만 (SPOILERS.md 4): 잿불 요람의 봉인 강화가 바뀌면 gateLinked 전에는 「산의 문」
     {
-      const { G, ctx } = freshGame(2, mulberry(7105));
+      const { G, ctx } = freshGame(mulberry(7105));
       const em = V(ctx, 'WORLD.landmarks.embercradle'), s = G.state;
       (s.seals = s.seals || {})[em.owner.seal] = { day: 1, by: 'clans', result: 'resonance' };
       const st = G.lmStale({ lm: 'embercradle', lmFeather: G.lmFeatherName(em) });
@@ -1516,7 +1500,7 @@ SCEN.forEach((name) => {
       : name === 'tiebreak' ? { target: ['crown', 'north', 'cities', 'church', 'elves', 'clans'][i % 6] }
       : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
-    const r = run(1000 + i, DAYS, 'all', { world: 2, policy: sc.policy,
+    const r = run(1000 + i, DAYS, 'all', { policy: sc.policy,
       onStart(G, ctx) { G0 = G; ctx0 = ctx; },
       onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); } });
     const line = sc.after ? sc.after(G0, ctx0, st, r) : '';

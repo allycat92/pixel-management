@@ -43,8 +43,8 @@ Object.assign(Game, {
     return clamp(rand(lo, hi) + bonus + (Math.random() < 0.15 ? 1 : 0), 1, this.maxContractLevel());
   },
 
-  // 세계 2 명소의 길 혜택 (rules.travel 「- 길 랜드마크」: 왕의 다리·조선소·긴배 선착장 등, 우호 45+)
-  travelDays(p) { return Math.max(1, rand(1, 2) + Math.max(0, (HOPS[p] ?? 2) - 1) - (this.state.branches[p] ? 1 : 0) - (WORLD.landmarks ? this.lmTravel(p) : 0)); },
+  // 명소의 길 혜택 (rules.travel 「- 길 랜드마크」: 왕의 다리·조선소·긴배 선착장 등, 우호 45+)
+  travelDays(p) { return Math.max(1, rand(1, 2) + Math.max(0, (HOPS[p] ?? 2) - 1) - (this.state.branches[p] ? 1 : 0) - this.lmTravel(p)); },
 
   monsterEnemy(type, p, level) {
     if (type === 'magic') return MAGIC_ENEMIES[clamp(Math.floor((level - 1) / 2.5), 0, MAGIC_ENEMIES.length - 1)];
@@ -56,8 +56,8 @@ Object.assign(Game, {
   // 길드 명성이 높으면 다소 껄끄러운 세력도 일을 맡긴다
   willHire(f) {
     if (!f || FACTIONS[f].neutral) return true;
-    if (this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return false; // 재앙·반군(세계 2)은 용병을 고용하지 않는다
-    if (this.totalWarFoe(f)) return false; // 세계 2 전면전: 길드에 선전포고한 세력 (멈춘 동안도)
+    if (this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return false; // 재앙·반군은 용병을 고용하지 않는다
+    if (this.totalWarFoe(f)) return false; // 전면전: 길드에 선전포고한 세력 (멈춘 동안도)
     return this.standing(f) + this.rankIndex() * 4 > -40;
   },
 
@@ -109,13 +109,13 @@ Object.assign(Game, {
     // 금화는 전쟁에서 나온다: 전쟁 의뢰 ×1.5, 평시 분쟁 ×0.7, 외교 ×0.6, 괴물·치안 ×0.3
     const war = t.cat === 'campaign' || (!!target && this.atWar(issuer, target));
     let catMul = war ? 1.5 : t.cat === 'conflict' ? 0.7 : t.cat === 'diplomacy' ? 0.6 : 0.3;
-    // 보수 조정값 (WORLD.tuning — 세계 1 은 값이 없어 옛 상수 그대로): postCalamityPay 재앙 토벌 뒤 전쟁 아닌 의뢰, afterCalamityPay 재앙 토벌 뒤 모든 의뢰
+    // 보수 조정값 (WORLD.tuning, 값이 없으면 기본값): postCalamityPay 재앙 토벌 뒤 전쟁 아닌 의뢰, afterCalamityPay 재앙 토벌 뒤 모든 의뢰
     const T = WORLD.tuning;
     if (s.calamityDefeated && !war) catMul *= T.postCalamityPay ?? 1.8; // 재앙 이후 전후 복구 의뢰
     let mul = (1 + s.facilities.board * 0.08) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
       * this.standingMul(issuer) * catMul * (FACTIONS[issuer].neutral ? 1 : this.doctrine(issuer).pay);
-    if (T.afterCalamityPay && s.calamityDefeated) mul *= T.afterCalamityPay;
-    if (WORLD.landmarks) mul *= this.lmRewardMul(issuer, opts.type);   // 세계 2 명소: 그 주인 세력의 그 종류 의뢰 보상 + (심문소·붉은 돛 항구)
+    if (s.calamityDefeated) mul *= T.afterCalamityPay;
+    mul *= this.lmRewardMul(issuer, opts.type);   // 명소: 그 주인 세력의 그 종류 의뢰 보상 + (심문소·붉은 돛 항구)
     // 전투 모드: 60~120일 의뢰는 금화·명성을 조금 더 준다 (주인 결정 5, 59일까지와 121일부터는 그대로). 카드에 보이는 값이 곧 받는 값.
     // 마감이 없는 의뢰(이야기·대장 이야기·보스·최종 결전, opts.noDeadline)는 받지 않는다 — 창 안에서 만들어 두고 121일 뒤에 받아 가지 못하게
     const mid = s.resolve === 'battle' && !opts.noDeadline ? this.midBoost(s.day) : 0;
@@ -146,7 +146,7 @@ Object.assign(Game, {
     let enemies = this.warsOf(issuer);
     const cal = this.state.calamity;
     if (cal && enemies.includes(cal) && Math.random() < 0.75) enemies = [cal];
-    // 세계 2 전면전: 반패권 연합 세력은 주로 그 세력을 친다 (세계 1 에는 전면전이 없어 난수를 뽑지 않는다)
+    // 전면전: 반패권 연합 세력은 주로 그 세력을 친다 (전면전이 없으면 난수를 뽑지 않는다)
     const tw = this.state.totalWar, foe = tw && !tw.end && !tw.paused ? tw.f : null;
     if (!cal && foe && enemies.includes(foe) && Math.random() < 0.75) enemies = [foe];
     // 주적은 관계가 조금만 나빠도 평시 공작 대상이 된다
@@ -231,18 +231,17 @@ Object.assign(Game, {
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
   },
 
-  // ───────── 세계 2 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
-  // 에르덴은 의뢰가 멀어 (89 영지, 1일 의뢰 비율 W1 26% / W2 12%) 50일 금화가 세계 1 의 약 70% 였다. 그래서 초반(until 일까지) 날마다
+  // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
+  // 에르덴은 의뢰가 멀어 (89 영지, 1일 의뢰 비율 옛 대륙 26% / 에르덴 12%) 50일 금화가 옛 대륙의 약 70% 였다. 그래서 초반(until 일까지) 날마다
   // 게시판을 채운 뒤 (js/game.js nextDay), 길드가 해 볼 만한 1~2일 일반 의뢰 — 전투 모드는 가장 강한 직속 용병단의 예상이 백중(band) 이상,
   // 굴림 모드는 직속 용병단 중 가장 나은 성공 확률이 chance 이상, 가까운 의뢰 카드는 늘 셈 — 가 want 장보다 적으면 멀거나 승산이 낮은
   // 일반 카드 한 장을 본거지에서 hops 칸 안의 ★levels 일반 의뢰(괴물·치안)로 바꾼다. 이동 일수는 다른 의뢰와 같은 travelDays 이고
   // 그것이 days 안에 드는 영지만 쓴다 (같은 영지의 두 카드가 이동 일수를 달리 보이지 않게). 해 볼 만한 전쟁 의뢰는 바꾸지 않고,
   // 분쟁 카드는 괴물·외교 카드 뒤에. 게시판 칸 수·보수 규칙은 그대로, 가까운 의뢰(c.nearHome)는 게시판과 출격 중을 합쳐 max 장까지
   // (하루에 한 장씩). 첫 게시판(새 게임)은 건드리지 않는다.
-  // 세계 1 은 nearBoard 가 null 이라 부르지 않는다 (난수도 그대로 — md5 기준)
   nearBoardCheck() {
     const s = this.state, N = WORLD.tuning.nearBoard;
-    if (!N || s.day > N.until) return;
+    if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
     const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge
@@ -383,14 +382,14 @@ Object.assign(Game, {
     const defender = attacker === w.a ? w.b : w.a;
     const fronts = this.reachable(attacker, defender);
     if (!fronts.length) return;
-    let p = this.pressTarget(attacker, w, fronts); // 세계 2 는 공세 쪽이 누르고 있는 집중 전선에서 (세계 1 은 무작위 그대로)
-    // 세계 2 전면전: 연합 쪽 결전은 capitalFocus 확률로 그 세력의 수도에서 (닿을 때만) — 「해방」은 길드 공략전으로 수도를 점거하는 것
+    let p = this.pressTarget(attacker, w, fronts); // 공세 쪽이 누르고 있는 집중 전선에서
+    // 전면전: 연합 쪽 결전은 capitalFocus 확률로 그 세력의 수도에서 (닿을 때만) — 「해방」은 길드 공략전으로 수도를 점거하는 것
     if (w.total && this.totalWarFoe(defender) && fronts.includes(CAPITALS[defender]) && Math.random() < WORLD.rules.conquest.capitalFocus) p = CAPITALS[defender];
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
     const T = WORLD.tuning;
-    const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (세계 1: +3)
+    const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
     cp.slots = level >= 7 ? 3 : 2;
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
@@ -399,7 +398,7 @@ Object.assign(Game, {
       if (!this.willHire(issuer)) return;
       const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), days: 4 });
       c.req = Math.round(c.req * 1.05);
-      c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (세계 1: 1.8)
+      c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (기본 1.8)
       c.rep = c.rep * 2;
       c.expires = s.day + 5;
       c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
@@ -471,7 +470,7 @@ Object.assign(Game, {
     if (allMembers.length) d += this.partyMods(allMembers).days;
     const P = PROVINCES[contract.province];
     if (P.terrain === 'forest' && this.perk('elves')) d -= 1;
-    // 세계 2 작은 세력의 신뢰 혜택 (세계 1 에는 그 세력이 없어 perk 가 늘 거짓): 흑수 — 늪지, 칸국 — 사막·오아시스 길의 초원
+    // 작은 세력의 신뢰 혜택: 흑수 — 늪지, 칸국 — 사막·오아시스 길의 초원
     if (P.terrain === 'swamp' && this.perk('marsh')) d -= 1;
     if ((P.terrain === 'desert' || (P.terrain === 'plains' && P.region === 'oasisroad')) && this.perk('khan')) d -= 1;
     return Math.max(1, d);
@@ -488,8 +487,8 @@ Object.assign(Game, {
   dispatch(contractId, units) {
     const s = this.state;
     const c = s.contracts.find((x) => x.id === contractId);
-    // 세계 2: 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다 — 세계 1 은 예전처럼 조용히 돌아간다
-    if (!c && WORLD.landmarks && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
+    // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
+    if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
     const stale = c.lmFeather && this.lmStale(c);
     if (stale) {
@@ -552,7 +551,7 @@ Object.assign(Game, {
   // 귀환하는 날 세계 난수(Math.random)가 어디까지 흘렀는지와 무관하다 — 귀환 전 저장을 다시 열거나 전날 신병을 뽑아도 같은 결과.
   // 쓰임새·대상마다 따로라서 굴림 하나가 늘거나 줄어도 다른 굴림이 밀리지 않는다. 옛 저장의 출격(시드 없음)은 출격 기록에서 다시 만든다.
   // 쓰는 tag: 0x726f6c6c(전투 출격의 옛 판정 seeded — 예약, 다른 데 쓰지 말 것) 0xdea7 사망 0x67726f 성장 0x65786c 외부단 레벨 0x657870 발각
-  //   0x77726c 세력·재앙 연쇄 0x6c6f6f 전리품 0x73686f 연출 시드 0x6a6f69 대장 합류. 새 굴림은 새 tag 를 쓴다.
+  //   0x77726c (옛 대륙의 세력·재앙 연쇄, 2026-12-02 에 없앰 — 예약, 다시 쓰지 말 것) 0x6c6f6f 전리품 0x73686f 연출 시드 0x6a6f69 대장 합류. 새 굴림은 새 tag 를 쓴다.
   missionRng(mission, tag, ...ids) {
     const base = mission.spec?.bm ? mission.spec.seed : (mission.rseed ?? this.rollMissionSeed(mission));
     return Stats.rng(Stats.mix(base, tag, mission.id, ...ids));
@@ -590,9 +589,9 @@ Object.assign(Game, {
 
     const mods = this.partyMods(allMembers.length ? allMembers : []);
     if (this.perk('jarls') && (PROVINCES[c.province] || {}).terrain === 'frost') mods.injury *= 0.7; // 세계 2 야를 연맹 신뢰: 설원 의뢰 부상 -30%
-    // 세계 2 명소의 길드 혜택 (그 지역에서 한 의뢰): 보물 확률 +, 죽음 확률 -, 경험치 + (세계 1 은 lmMission 이 아무것도 바꾸지 않는다)
-    const lmx = WORLD.landmarks ? this.lmMission(c) : null;
-    if (lmx) { mods.loot += lmx.loot; mods.death *= lmx.death; }
+    // 명소의 길드 혜택 (그 지역에서 한 의뢰): 보물 확률 +, 죽음 확률 -, 경험치 +
+    const lmx = this.lmMission(c);
+    mods.loot += lmx.loot; mods.death *= lmx.death;
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
@@ -659,10 +658,10 @@ Object.assign(Game, {
     s.rep = Math.max(0, s.rep + report.rep);
 
     // 세력 영향
-    this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870), this.missionRng(mission, 0x77726c));
+    this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
 
     // 직속 단원
-    const baseExp = (LEVEL_TUNING.missionXp.base + c.level * LEVEL_TUNING.missionXp.perStar) * (this.perk('clans') ? 1.2 : 1) * (lmx ? lmx.xp : 1);
+    const baseExp = (LEVEL_TUNING.missionXp.base + c.level * LEVEL_TUNING.missionXp.perStar) * (this.perk('clans') ? 1.2 : 1) * lmx.xp;
     const expMul = { great: 1.5, success: 1, fail: 0.5, disaster: 0.3 }[outcome];
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
@@ -796,8 +795,8 @@ Object.assign(Game, {
     });
 
     if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
-    // 세계 2 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
-    if (WORLD.landmarks) { this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won); }   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
+    // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
+    this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
     this.trackMission(mission, won, dead.length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
     this.log(`[${c.title}] ${label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, 명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`, won ? 'good' : 'bad');
@@ -834,9 +833,8 @@ Object.assign(Game, {
   },
 
   // ───────── 세력 영향 적용 ─────────
-  // exposeRoll: 공작 발각(30%) 굴림의 난수열, worldRoll: 지방이 넘어가 세력 멸망·재앙 대두로 번질 때의 난수열.
-  // 귀환 때는 둘 다 임무 난수열을 받는다 (Q35)
-  applyContractEffects(c, outcome, report, exposeRoll = Math.random, worldRoll = Math.random) {
+  // exposeRoll: 공작 발각(30%) 굴림의 난수열. 귀환 때는 임무 난수열을 받는다 (Q35)
+  applyContractEffects(c, outcome, report, exposeRoll = Math.random) {
     const won = outcome === 'great' || outcome === 'success';
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];
     const boost = outcome === 'great' ? 1.3 : 1;
@@ -870,7 +868,7 @@ Object.assign(Game, {
           } else if (this.scourgeFull(c.issuer)) {
             this.scourgeHeld(p, c.issuer, report);
           } else {
-            this.transferProvince(p, c.issuer, worldRoll);
+            this.transferProvince(p, c.issuer);
             // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
             if (this.totalWarFoe(c.target) && p === CAPITALS[c.target]) this.state.totalWar.guildTook = this.state.day;
           }
@@ -884,7 +882,7 @@ Object.assign(Game, {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${this.capitalFallAt(p)} 이하에서 결전에 지면 함락)`);
           } else if (this.scourgeFull(c.target)) this.scourgeHeld(p, c.target, report);
-          else this.transferProvince(p, c.target, worldRoll);
+          else this.transferProvince(p, c.target);
         }
       }
       else this.changeControl(p, 15, null, report.control);
@@ -900,14 +898,14 @@ Object.assign(Game, {
         // (Q37) 0 에서 5 로 되돌리는 바닥이 이미 5 아래인 장악도를 올리지 않게, 그리고 보고는 최종값 기준으로
         if (eff.control < 0 && o === c.target) {
           const pr = this.state.provinces[p], before = pr.control;
-          this.changeControl(p, eff.control * this.doctrine(o).defense, null, null, worldRoll);
+          this.changeControl(p, eff.control * this.doctrine(o).defense, null, null);
           if (pr.control > before) pr.control = before;
           if (report.control) report.control.push({ p, d: pr.control - before });
         }
       } else {
-        if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control, worldRoll);
-        if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control, worldRoll);
-        if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control, worldRoll);
+        if (eff.control < 0 && o === c.target) this.changeControl(p, eff.control, c.issuer, report.control);
+        if (eff.control > 0 && o === c.issuer) this.changeControl(p, eff.control, null, report.control);
+        if (c.type === 'warDefense' && !won && o === c.issuer) this.changeControl(p, eff.control, c.target, report.control);
       }
     }
     if (eff.score) scoreFor(eff.score);

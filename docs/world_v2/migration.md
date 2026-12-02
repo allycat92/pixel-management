@@ -2,7 +2,9 @@
 
 Audience: the implementing agent. Source of truth for the data is `world_v2.json`, which `tools/final_build.py` generates and validates. Owner-facing rules are in `world_v2.md`, and lore is in `LORE.md`. Line numbers refer to HEAD at the time of writing (2026-11-30). Re-grep them before editing.
 
-Ground rules from the owner, which apply to every step below:
+> **2026-12-02 — world 1 removed.** Owner: 「자꾸 옛대륙쪽때문에 진행이 지체되는거 같은데 그냥 없애고 하는게 빠르지 않아?」. `js/worlds/v1.js`, the world switch (`?world=`, `pixel-guild-dev-world`, `Game.devWorld`, bot `SIM_WORLD`), the 320×180 map, the world-1 calamity rules and `tools/world/check_equal.js` are gone; Erden is the only world (`installWorld()` takes no argument). Old world-1 / pre-world saves are refused on load with a Korean notice and a new game (`SAVE_VERSION` stays 4). The md5 re-baseline of answer 7 is done: `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` = `f37fc4282f27a0d2c46e721e2dfc2970` with no flag (plain and `SIM_SHADOW=1`), equal to the old `SIM_WORLD=2` value. Everything below about world 1, `SIM_WORLD=2`, v1 parity and the equality test is history.
+
+Ground rules from the owner, which apply to every step below (as written 2026-11-30):
 - **New games only** (answer 8). Old saves keep running on the 13-province world forever. Nothing converts a v1 world save into v2.
 - **One md5 re-baseline, at the end** (answer 7). Until then, the bot runs world v1 by default and the md5 gates stay identical. World v2 runs only behind an explicit flag (`SIM_WORLD=2` in the bot, `s.world === 2` in a game).
 - Korean UI, no extra clutter, deaths almost never, fixed difficulty. Art is costly. Every new visual starts as a code-drawn placeholder that falls back cleanly.

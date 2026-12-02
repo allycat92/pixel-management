@@ -21,7 +21,7 @@ Object.assign(Game, {
       }
     }
     s.provinces = {};
-    // 시작 장악도: 수도·안쪽 영지 / 다른 주인과 맞닿은 영지 (WORLD.tuning.startControl, 세계 1 은 둘 다 70)
+    // 시작 장악도: 수도·안쪽 영지 / 다른 주인과 맞닿은 영지 (WORLD.tuning.startControl)
     const sc = WORLD.tuning.startControl;
     PROVINCE_KEYS.forEach((k) => {
       const border = !Object.values(CAPITALS).includes(k) && ADJACENCY[k].some((q) => PROVINCES[q].owner !== PROVINCES[k].owner);
@@ -29,7 +29,7 @@ Object.assign(Game, {
     });
     s.wars = [];
     INITIAL_WARS.forEach(([a, b]) => this.startWar(a, b, true));
-    if (WORLD.landmarks) this.lmSeenHome();   // 세계 2: 본거지의 명소는 1일 차부터 가 본 곳 (GPT Q51)
+    this.lmSeenHome();   // 본거지의 명소는 1일 차부터 가 본 곳 (GPT Q51)
   },
 
   // ───────── 세력 생존 ─────────
@@ -87,12 +87,12 @@ Object.assign(Game, {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
       d = d * (d > 0 ? w.gain : w.loss);
-      if (d > 0 && WORLD.landmarks) d *= this.lmStandingMul(f);   // 세계 2 명소 (숲의 성소: 엘프 우호도 상승 +20%)
+      if (d > 0) d *= this.lmStandingMul(f);   // 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }
     st.standing = clamp(Math.round(st.standing + d), -100, 100);
     // 세계 2 「배신자 길드」 (봉인의 속삭임의 영웅을 이김, M6): 게임 끝까지 traitorCap(-30) 위로 오르지 않는다
-    if (this.state.traitor && this.state.traitor[f] && this.tbRules()) st.standing = Math.min(st.standing, this.tbRules().traitorCap);
+    if (this.state.traitor && this.state.traitor[f]) st.standing = Math.min(st.standing, this.tbRules().traitorCap);
     if (out) out.push({ f, d: st.standing - before });
     if (before > -60 && st.standing <= -60) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 길드를 적으로 간주하기 시작했습니다!`, 'bad');
     if (before < 45 && st.standing >= 45) this.log(`${FACTIONS[f].name}의 신뢰를 얻었습니다! 혜택: ${FACTIONS[f].perk.desc}`, 'good');
@@ -125,7 +125,7 @@ Object.assign(Game, {
       const v = this.standing(f);
       (FACTION_LOANS[f] || []).forEach((def, i) => { // 세계 2 의 작은 세력은 세계 정의의 addLoans (js/world.js installWorldTables)
         const key = this.loanKey(f, i);
-        // 세계 2 전면전의 상대는 대여를 다시 내주지 않는다 (재앙으로 전면전이 멈춘 동안도 — totalWarFoe, Q41). 세계 1 에는 전면전이 없다
+        // 세계 2 전면전의 상대는 대여를 다시 내주지 않는다 (재앙으로 전면전이 멈춘 동안도 — totalWarFoe, Q41)
         if (!s.loans[key] && v >= def.at && !this.totalWarFoe(f)) {
           const it = this.makeUniqueItem(def);
           it.tier = i === 0 ? 4 : 5;
@@ -218,27 +218,27 @@ Object.assign(Game, {
   provincesOf(f) { return this.ownerIndex().by[f] || []; },
   // 세력의 시작 영지 수 (세계 정의의 주인 그대로)
   startProvinces(f) {
-    if (!this.startCount || this.startCount.world !== WORLD) {
-      this.startCount = { world: WORLD, n: {} };
+    if (!this.startCount) {
+      this.startCount = { n: {} };
       PROVINCE_KEYS.forEach((k) => { const o = PROVINCES[k].owner; this.startCount.n[o] = (this.startCount.n[o] || 0) + 1; });
     }
     return this.startCount.n[f] || 0;
   },
-  // 결사 항전: 영지가 이만큼 이하 (세계 1 은 2곳, 세계 2 는 시작 영지의 25% · 최소 2)
-  lastStandAt(f) { const sh = WORLD.tuning.lastStandShare; return sh ? Math.max(2, Math.floor(this.startProvinces(f) * sh)) : 2; },
+  // 결사 항전: 영지가 이만큼 이하 (시작 영지의 lastStandShare 25% · 최소 2)
+  lastStandAt(f) { return Math.max(2, Math.floor(this.startProvinces(f) * WORLD.tuning.lastStandShare)); },
   strength(f) {
     if (!f || FACTIONS[f].neutral) return 0;
     const T = WORLD.tuning;
     const n = this.provincesOf(f).length;
     const desperate = n <= this.lastStandAt(f) && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
-    // 세계 2 명소 (M7): 쥔 명소의 국력·수입 (rules.strength 「+ 랜드마크 strength」, 재앙이 쥐어도 받는다 — 답 31)
-    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight + (WORLD.landmarks ? this.lmPower(f) : 0);
+    // 명소 (M7): 쥔 명소의 국력·수입 (rules.strength 「+ 랜드마크 strength」, 재앙이 쥐어도 받는다 — 답 31)
+    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight + this.lmPower(f);
     let mod = this.state.factions[f].mod;
-    if (T.modCap && !this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 세계 2: 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
+    if (!this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
     let v = (base + mod) * desperate;
-    // 세계 2 봉인 공명: 재앙이 깨어난 뒤 다른 수호 세력이 몰릴 때마다 지금 재앙 국력 +15% (rules.calamity.resonanceMul)
+    // 봉인 공명: 재앙이 깨어난 뒤 다른 수호 세력이 몰릴 때마다 지금 재앙 국력 +15% (rules.calamity.resonanceMul)
     if (this.state.resonance && this.state.calamity === f) v *= 1 + WORLD.rules.calamity.resonanceMul * this.state.resonance;
-    // 세계 2 봉인의 속삭임 (M6): 그 세력 ×(1 + power), 그 세력과 싸우는 공포 연합 +10% (세계 1 은 s.tiebreak 가 없다)
+    // 봉인의 속삭임 (M6): 그 세력 ×(1 + power), 그 세력과 싸우는 공포 연합 +10%
     if (this.state.tiebreak) v *= this.tbStrengthMul(f);
     return Math.max(5, Math.round(v));
   },
@@ -261,19 +261,19 @@ Object.assign(Game, {
   reachable(att, def) {
     const idx = this.ownerIndex(), key = `${att}>${def}`;
     if (idx.reach[key]) return idx.reach[key];
-    // 세계 2 명소의 원정 거리 (owner.reach — 칸의 천막): 교리 거리와 큰 쪽 (세계 1 은 명소가 없어 교리 그대로)
-    const reach = WORLD.landmarks ? Math.max(this.doctrine(att).reach, this.lmReach(att)) : this.doctrine(att).reach;
+    // 명소의 원정 거리 (owner.reach — 칸의 천막): 교리 거리와 큰 쪽
+    const reach = Math.max(this.doctrine(att).reach, this.lmReach(att));
     const mine = this.provincesOf(att);
-    // 세계 2 명소의 바닷길 원정 거리 (seaReach): 항구 영지에서 항구 영지로는 한 칸 더 (세계 1 은 명소가 없어 그대로)
-    const sea = WORLD.landmarks ? this.lmSeaReach(att) : 0, ports = sea ? mine.filter((q) => this.lmPort(q)) : null;
+    // 명소의 바닷길 원정 거리 (seaReach): 항구 영지에서 항구 영지로는 한 칸 더
+    const sea = this.lmSeaReach(att), ports = sea ? mine.filter((q) => this.lmPort(q)) : null;
     return (idx.reach[key] = this.provincesOf(def).filter((p) => mine.some((q) => PROV_DIST[q][p] <= reach) || (sea && this.lmPort(p) && ports.some((q) => PROV_DIST[q][p] <= reach + sea))));
   },
-  // 이 전쟁에서 att 가 누를 전선: 세계 2 는 집중 전선 (w.focus[att] — 넘어가거나 focusDays 가 지날 때까지 같은 곳), 세계 1 은 날마다 무작위
+  // 이 전쟁에서 att 가 누를 전선: 집중 전선 (w.focus[att] — 넘어가거나 focusDays 가 지날 때까지 같은 곳). 전쟁 밖의 압박은 무작위
   pressTarget(att, w, fronts) {
     const days = WORLD.tuning.focusDays;
-    if (!days || !w) return pick(fronts);
+    if (!w) return pick(fronts);
     const s = this.state, fo = (w.focus = w.focus || {}), cur = fo[att];
-    // 세계 2 반란: 반군은 패권의 수도를, 수도를 잃은 패권은 제 수도를 먼저 누른다
+    // 반란: 반군은 패권의 수도를, 수도를 잃은 패권은 제 수도를 먼저 누른다
     const cap = w.rebel ? CAPITALS[w.a === att ? w.b : att] : null;
     if (cap && fronts.includes(cap)) { fo[att] = { p: cap, until: s.day + days }; return cap; }
     if (cur && s.day < cur.until && fronts.includes(cur.p)) return cur.p;
@@ -287,24 +287,23 @@ Object.assign(Game, {
     return Math.random() < wa / (wa + wb) ? a : b;
   },
 
-  // r: 지방이 넘어가 세력 멸망·재앙 대두로 번질 때 쓰는 난수열 (기본은 세계 난수. 의뢰 결과로 번지면 임무 난수열 — Q35)
-  changeControl(p, d, attacker, out, r) {
+  changeControl(p, d, attacker, out) {
     const pr = this.state.provinces[p];
     const before = pr.control;
     if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
-    if (d < 0 && attacker && WORLD.landmarks) d *= this.lmDefense(p, pr.owner, attacker); // 세계 2 명소의 방어 (요새·지역 방어)
+    if (d < 0 && attacker) d *= this.lmDefense(p, pr.owner, attacker); // 명소의 방어 (요새·지역 방어)
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)
     if (out) out.push({ p, d: pr.control - before });
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.atWar(attacker, pr.owner)) {
-      this.transferProvince(p, attacker, r);
+      this.transferProvince(p, attacker);
     } else if (pr.control <= 0) {
       pr.control = 5; // 전쟁 중이 아니면 지방이 넘어가지는 않는다
     }
   },
   // 세계 2 재해가 이미 영지 rules.scourge.max 곳을 쥐었는가: 그러면 어느 경로로도(일상 압박·자동 결전의 campaignFlipAt·길드 결전·의뢰) 지방이 더 넘어가지 않는다.
-  // 3 → 4 는 되고 4 → 5 는 안 된다. 세계 1 에는 재해가 없어 늘 false (난수도 쓰지 않는다)
+  // 3 → 4 는 되고 4 → 5 는 안 된다
   scourgeFull(to) {
     const s = this.state;
     return !!s.scourge && s.scourge.key === to && this.provincesOf(to).length >= WORLD.rules.scourge.max;
@@ -318,7 +317,7 @@ Object.assign(Game, {
     report.notes.push(`재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지할 수 있습니다. 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았지만 크게 흔들렸습니다.`);
   },
   // 지방이 넘어갔으면 true. 꽉 찬 재해에게는 넘어가지 않는다 (false — 아무것도 바꾸지 않는다)
-  transferProvince(p, to, r) {
+  transferProvince(p, to) {
     const pr = this.state.provinces[p];
     const from = pr.owner;
     if (from !== to && this.scourgeFull(to)) return false;
@@ -333,7 +332,7 @@ Object.assign(Game, {
     this.log(`⚔ ${FACTIONS[to].name}${josa(FACTIONS[to].name, '이', '가')} ${FACTIONS[from].name}${josa(FACTIONS[from].name, '으로부터', '로부터')} 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '을', '를')} 빼앗았습니다!`, 'world');
     // 그 지방의 기존 의뢰 중 의뢰주가 바뀐 것은 무효
     this.state.contracts = this.state.contracts.filter((c) => c.story || c.boss || c.campaign || c.final || c.province !== p || c.issuer === to || c.cat === 'conflict');
-    if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, to, r);
+    if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, to);
     return true;
   },
 
@@ -370,11 +369,11 @@ Object.assign(Game, {
   },
 
   // ───────── 멸망과 재앙 ─────────
-  destroyFaction(f, by, r) {
+  destroyFaction(f, by) {
     const s = this.state;
     if (this.isDestroyed(f)) return;
     s.destroyed.push(f);
-    if (this.sealWorld()) (s.fellBy = s.fellBy || {})[f] = by || null;   // 세계 2: 누가 무너뜨렸나 (몰림의 원인 — 봉인의 속삭임 결판, tbJudge)
+    (s.fellBy = s.fellBy || {})[f] = by || null;   // 누가 무너뜨렸나 (몰림의 원인 — 봉인의 속삭임 결판, tbJudge)
     s.wars.filter((w) => w.a === f || w.b === f).forEach((w) => { s.wars = s.wars.filter((x) => x !== w); });
     const before = s.contracts.length;
     s.contracts = s.contracts.filter((c) => c.issuer !== f && c.target !== f);
@@ -391,36 +390,10 @@ Object.assign(Game, {
     this.log(`☠ ${text}`, 'world');
     if (dropped) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 사라져 그들이 낸 의뢰나 그들을 상대로 한 의뢰 ${dropped}건이 게시판에서 내려갔습니다.`, 'world');
     s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text });
-    this.checkCalamity(r);
+    // 재앙은 멸망이 아니라 수호 세력의 「몰림」으로 봉인이 깨질 때 깨어난다 (cornerDaily → breakSeal)
   },
 
-  // 재앙 대두 판정: 패권국이 무너지면 그 봉인에 묶여 있던 재앙이, 세력이 셋 이상 멸망하면 약해진 패권국 쪽의 재앙이 깨어난다
-  checkCalamity(r) {
-    const s = this.state;
-    if (this.sealWorld()) return; // 세계 2 는 수호 세력의 「몰림」으로 봉인이 깨진다 (cornerDaily)
-    if (s.calamity || s.calamityDefeated) return;
-    const n = s.destroyed.length;
-    let key = null;
-    if (this.isDestroyed('crown')) key = 'beasts';
-    else if (this.isDestroyed('church')) key = 'demons';
-    else if (n >= CALAMITY_TRIGGER) key = this.weakerSeal(r);
-    if (key) { this.riseCalamity(key, r); return; }
-    if (n === CALAMITY_TRIGGER - 1 && !s.omen) {
-      s.omen = this.weakerSeal(r);
-      this.log(`불길한 징조: ${FACTIONS[s.omen].omen}`, 'world');
-      s.pendingReports.push({ special: 'notice', enemy: FACTIONS[s.omen].leader, title: '불길한 징조', lines: [[null, FACTIONS[s.omen].omen]],
-        foot: `세력이 하나만 더 멸망하면 재앙이 깨어납니다. (멸망 ${n}/${CALAMITY_TRIGGER})` });
-    }
-  },
-
-  // 약해진 패권국 쪽 봉인이 깨질 가능성이 크다 (국력 비율에 따른 확률)
-  weakerSeal(r = Math.random) {
-    if (this.state.omen) return this.state.omen;
-    const a = this.strength('crown'), b = this.strength('church');
-    return r() < b / (a + b) ? 'beasts' : 'demons';
-  },
-
-  // opt (세계 2): { seal, by } — 깨진 봉인의 자리와 수호 세력이 아닌 이웃 2곳 (수도 제외)에서 장악도 80 으로 출현 (rules.calamity)
+  // 큰 재앙 대두. opt: { seal, by } — 깨진 봉인의 자리와 수호 세력이 아닌 이웃 2곳 (수도 제외)에서 장악도 80 으로 출현 (rules.calamity)
   riseCalamity(key, r = Math.random, opt) {
     const s = this.state;
     const F = FACTIONS[key];
@@ -429,55 +402,47 @@ Object.assign(Game, {
     s.factions[key].mod = 0;
     s.calamityOrigin = {};
     // 근거지와 그 주변을 장악하며 출현
-    let spawn;
-    if (opt) {
-      const RC = WORLD.rules.calamity, site = opt.seal.site;
-      spawn = [site];
-      ADJACENCY[site].forEach((q) => {
-        const o = this.owner(q);
-        if (spawn.length < 1 + RC.riseNeighbours && !this.isCapital(q) && !this.isCalamity(o) && !FACTIONS[o].rebel && !spawn.includes(q)) spawn.push(q);
-      });
-      s.calamityLair = site;
-      s.calamitySeal = { seal: opt.seal.key, by: opt.by, day: s.day };
-    } else {
-      spawn = [...F.lairs];
-      F.lairs.forEach((p) => ADJACENCY[p].forEach((q) => { if (spawn.length < F.lairs.length + 1 && !this.isCapital(q) && !spawn.includes(q)) spawn.push(q); }));
-    }
+    const RC = WORLD.rules.calamity, site = opt.seal.site;
+    const spawn = [site];
+    ADJACENCY[site].forEach((q) => {
+      const o = this.owner(q);
+      if (spawn.length < 1 + RC.riseNeighbours && !this.isCapital(q) && !this.isCalamity(o) && !FACTIONS[o].rebel && !spawn.includes(q)) spawn.push(q);
+    });
+    s.calamityLair = site;
+    s.calamitySeal = { seal: opt.seal.key, by: opt.by, day: s.day };
     spawn.forEach((p) => {
       const from = this.owner(p);
       s.calamityOrigin[p] = from;
       this.setOwner(p, key);
       s.provinces[p].control = 80;
-      if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key, r);
+      if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key);
     });
-    // 세계 2: 봉인을 깬 수호 세력이 그날 싸우던 세력 (대동맹으로 거두기 전 — 봉인의 속삭임 결판 tbJudge 가 읽는다)
-    const byFoes = opt && opt.by ? this.warsOf(opt.by).filter((g) => FACTION_KEYS.includes(g)) : null;
-    // 대동맹: 세력들 사이의 전쟁이 멈추고, 모두가 재앙과 싸운다 (세계 2: 반란·재해와의 싸움은 그대로)
-    s.wars = opt ? s.wars.filter((w) => w.rebel || w.scourge) : [];
+    // 봉인을 깬 수호 세력이 그날 싸우던 세력 (대동맹으로 거두기 전 — 봉인의 속삭임 결판 tbJudge 가 읽는다)
+    const byFoes = opt.by ? this.warsOf(opt.by).filter((g) => FACTION_KEYS.includes(g)) : null;
+    // 대동맹: 세력들 사이의 전쟁이 멈추고, 모두가 재앙과 싸운다 (반란·재해와의 싸움은 그대로)
+    s.wars = s.wars.filter((w) => w.rebel || w.scourge);
     const alive = this.aliveFactions();
     alive.forEach((a) => alive.forEach((b) => { if (a < b) this.changeRelation(a, b, 30); }));
     alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
     s.contracts = s.contracts.filter((c) => !c.campaign);
     this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 모든 세력이 칼을 거두고 대동맹을 맺습니다.`, 'world');
     // 그림이 아직 없는 재앙(출시 전 release B)은 대두를 글로만 띄운다 (rules.rollout)
-    // 세계 2: 용의 맹약이 산의 문(둘째 수호 세력) 쪽에서 깨졌으면 대두 글에 맹약을 적지 않는다 (SPOILERS.md 4 — gate.rise)
-    const gate = opt && opt.seal.gate && opt.seal.keepers.indexOf(opt.by) > 0;
+    // 용의 맹약이 산의 문(둘째 수호 세력) 쪽에서 깨졌으면 대두 글에 맹약을 적지 않는다 (SPOILERS.md 4 — gate.rise)
+    const gate = opt.seal.gate && opt.seal.keepers.indexOf(opt.by) > 0;
     s.pendingReports.push({ special: 'notice', enemy: F.leader, art: F.release === 'B' ? null : `rise_${key}`, title: `${F.name} 대두`, lines: [[null, gate ? opt.seal.gate.rise : F.rise]],
       foot: `모든 세력이 ${F.name}${josa(F.name, '과', '와')} 전쟁에 들어갑니다. ${F.name}${josa(F.name, '이', '가')} 지방 ${this.darknessAt()}곳을 차지하면 대륙은 암흑시대에 빠집니다. 최종 결전으로 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리세요.` });
-    // 세계 2: 이 재앙을 따르는 추종 세력의 반란은 재앙에 합류한다 (반군의 중심 영지와 쥐고 있던 수도가 재앙의 것이 된다 — endRebellion). 대두 소식 다음에
-    if (opt) Object.values(s.rebellions || {}).forEach((rb) => { if (!rb.end && FACTIONS[rb.cult].follows === key) this.endRebellion(rb, 'joined'); });
-    if (opt) {
-      // foes: 그날 by 와 싸우던 세력, cause: by 가 몰린 원인 (cornerDaily — 'rebels' | 'war'), fell: by 를 멸망시킨 쪽 (봉인의 속삭임 결판, tbJudge)
-      const cb = opt.by && s.cornered && s.cornered[opt.by];
-      (s.calamityLog = s.calamityLog || []).push({ key, day: s.day, seal: opt.seal.key, by: opt.by, rebel: !!(s.seals && s.seals[opt.seal.key] && s.seals[opt.seal.key].rebel),
-        foes: byFoes, cause: (cb && cb.cause) || null, fell: (opt.by && (s.fellBy || {})[opt.by]) || null, took: (cb && cb.took) || null });
-      // 전면전 중에 재앙이 깨어나면 전면전은 멈추고 대동맹으로 (패권 세력도 합류, 적대는 남는다 — totalWar.calamity). 위에서 전면전의 싸움도 거두었다
-      const tw = s.totalWar;
-      if (tw && !tw.end && !tw.paused) { tw.paused = s.day; this.totalWarNews('pause', tw); }
-    }
+    // 이 재앙을 따르는 추종 세력의 반란은 재앙에 합류한다 (반군의 중심 영지와 쥐고 있던 수도가 재앙의 것이 된다 — endRebellion). 대두 소식 다음에
+    Object.values(s.rebellions || {}).forEach((rb) => { if (!rb.end && FACTIONS[rb.cult].follows === key) this.endRebellion(rb, 'joined'); });
+    // foes: 그날 by 와 싸우던 세력, cause: by 가 몰린 원인 (cornerDaily — 'rebels' | 'war'), fell: by 를 멸망시킨 쪽 (봉인의 속삭임 결판, tbJudge)
+    const cb = opt.by && s.cornered && s.cornered[opt.by];
+    (s.calamityLog = s.calamityLog || []).push({ key, day: s.day, seal: opt.seal.key, by: opt.by, rebel: !!(s.seals && s.seals[opt.seal.key] && s.seals[opt.seal.key].rebel),
+      foes: byFoes, cause: (cb && cb.cause) || null, fell: (opt.by && (s.fellBy || {})[opt.by]) || null, took: (cb && cb.took) || null });
+    // 전면전 중에 재앙이 깨어나면 전면전은 멈추고 대동맹으로 (패권 세력도 합류, 적대는 남는다 — totalWar.calamity). 위에서 전면전의 싸움도 거두었다
+    const tw = s.totalWar;
+    if (tw && !tw.end && !tw.paused) { tw.paused = s.day; this.totalWarNews('pause', tw); }
   },
-  // 암흑시대 문턱: 재앙이 이만큼 지방을 차지하면 게임 오버 (세계 1 은 CALAMITY_DARKNESS 9, 세계 2 는 rules.darkness.at 45)
-  darknessAt() { return WORLD.rules && WORLD.rules.darkness ? WORLD.rules.darkness.at : CALAMITY_DARKNESS; },
+  // 암흑시대 문턱: 재앙이 이만큼 지방을 차지하면 어둠 엔딩 (rules.darkness.at 45)
+  darknessAt() { return WORLD.rules.darkness.at; },
 
   defeatCalamity() {
     const s = this.state;
@@ -499,41 +464,35 @@ Object.assign(Game, {
     s.calamity = null;
     s.calamityDefeated = key;
     if (s.calamityLair) delete s.calamityLair;
-    // 세계 2: 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
-    // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌). 세계 1 은 봉인이 없어 늘 예전 문구 그대로
-    const due = this.sealWorld() ? this.deferredSealBreaks()[0] : null;
+    // 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
+    // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)
+    const due = this.deferredSealBreaks()[0];
     const next = !!due && this.sealCanBreak(due.seal, due.h);
     if (next) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
     else this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
     const dropped = s.contracts.filter((c) => c.target === key).length; // 이 재앙을 상대로 한 것만 센다
     this.dropDeadTargets();
     if (dropped) this.log(`${F.name}${josa(F.name, '이', '가')} 사라져 그들을 상대로 한 의뢰 ${dropped}건이 게시판에서 내려갔습니다.`, 'world');
-    if (this.sealWorld()) {
-      const cl = (s.calamityLog || []).filter((x) => x.key === key && !x.end).pop();
-      if (cl) { cl.end = 'slain'; cl.endDay = s.day; }
-      s.resonance = 0;   // 봉인 공명은 「지금 재앙」의 국력에만 붙는다: 다음 재앙(반란의 봉인 예외)이 물려받지 않는다
-      // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
-      // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
-      // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
-      if (next) {
-        s.pendingReports.push({ special: 'news', title: `${F.leader} 토벌`, factions: [key],
-          text: `${s.day}일째, ${s.guildName}의 용병단들이 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨렸습니다. ${F.name}${josa(F.name, '은', '는')} 흩어졌지만, 대륙에 아침은 아직 오지 않았습니다. 반란에 흔들린 봉인 하나가 이날만을 기다리고 있었습니다.` });
-        const c = s.cornered[due.h];
-        if (!c.omen && this.sealOmen(due.h, 0)) c.omen = s.day;
-        this.breakSeal(due.seal, due.h);
-        if (s.calamity) return;
-      }
-      this.salvationEnding(key);
-      return;
+    const cl = (s.calamityLog || []).filter((x) => x.key === key && !x.end).pop();
+    if (cl) { cl.end = 'slain'; cl.endDay = s.day; }
+    s.resonance = 0;   // 봉인 공명은 「지금 재앙」의 국력에만 붙는다: 다음 재앙(반란의 봉인 예외)이 물려받지 않는다
+    // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
+    // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
+    // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
+    if (next) {
+      s.pendingReports.push({ special: 'news', title: `${F.leader} 토벌`, factions: [key],
+        text: `${s.day}일째, ${s.guildName}의 용병단들이 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨렸습니다. ${F.name}${josa(F.name, '은', '는')} 흩어졌지만, 대륙에 아침은 아직 오지 않았습니다. 반란에 흔들린 봉인 하나가 이날만을 기다리고 있었습니다.` });
+      const c = s.cornered[due.h];
+      if (!c.omen && this.sealOmen(due.h, 0)) c.omen = s.day;
+      this.breakSeal(due.seal, due.h);
+      if (s.calamity) return;
     }
-    s.pendingReports.push({ special: 'savior', calamity: key });
+    this.salvationEnding(key);
   },
 
-  // ───────── 세계 2: 봉인·재해·패권 반란 (migration.md §5 Seals, M4; docs/plans/2026-12-01_jarls_and_hegemon_rebellion.md) ─────────
-  // 세계 1 에는 WORLD.seals 가 없어 아래는 하나도 돌지 않는다 (난수도 뽑지 않는다)
-  sealWorld() { return !!WORLD.seals; },
-  sealsOf(f) { return (WORLD.seals || []).filter((x) => x.keepers.includes(f)); },
-  sealByKey(k) { return (WORLD.seals || []).find((x) => x.key === k); },
+  // ───────── 봉인·재해·패권 반란 (migration.md §5 Seals, M4; docs/plans/2026-12-01_jarls_and_hegemon_rebellion.md) ─────────
+  sealsOf(f) { return WORLD.seals.filter((x) => x.keepers.includes(f)); },
+  sealByKey(k) { return WORLD.seals.find((x) => x.key === k); },
   // 해금 키 story:<id>:<n> (docs/world_v2/SPOILERS.md): 그 용병대장·특별 용병의 이야기 n장(0부터)을 마쳤는가
   storyDone(id, n) { const s = this.state, c = (s.captains || {})[id] || (s.heroes || {})[id]; return !!c && (c.ch || 0) > n; },
   // 용의 맹약의 두 자물쇠(맹약의 불·산의 문)가 한 봉인이라는 것이 드러났는가 (SPOILERS.md 4, story:titan:1). 그 전에는 둘을 잇지 않는다
@@ -550,8 +509,8 @@ Object.assign(Game, {
   },
   // 패권 f 의 반란이 그 큰 봉인을 깰 수 있는가: 반란이 진행 중이거나 패권을 무너뜨리며 끝났고 ('won'), 그 봉인에서 재앙이 아직 깨어난 적이 없다
   rebelSeal(seal, f) {
-    const s = this.state, RR = WORLD.rules && WORLD.rules.rebellion;
-    const rb = f && RR && RR.sealBreak && (s.rebellions || {})[f];
+    const s = this.state, RR = WORLD.rules.rebellion;
+    const rb = f && RR.sealBreak && (s.rebellions || {})[f];
     if (!rb || (rb.end && rb.end !== 'won') || seal.grade !== 'great' || !seal.keepers.includes(f)) return false;
     const st = (s.seals || {})[seal.key];
     return !(st && st.result === 'rise');
@@ -560,7 +519,6 @@ Object.assign(Game, {
   // (rebelSeal — 그 봉인의 재앙이 아직 깨어난 적이 없다). 지금 재앙이 사라지면 깨진다 → [{ h, seal }] (반란 순서, rebellionDaily 와 같게)
   deferredSealBreaks() {
     const s = this.state;
-    if (!this.sealWorld()) return [];
     return Object.values(s.rebellions || {})
       .filter((rb) => (!rb.end || rb.end === 'won') && s.cornered && s.cornered[rb.hegemon] && s.cornered[rb.hegemon].done)
       .map((rb) => ({ h: rb.hegemon, seal: this.sealsOf(rb.hegemon).find((x) => x.grade === 'great') }))
@@ -767,7 +725,7 @@ Object.assign(Game, {
   // TODO(M9 악의 길): 그 파괴 공작 의뢰가 성공하면 this.sabotageSeal('starvault') — 재해가 없고 큰 재앙이 깨어 있지 않을 때 재해, 아니면 공명
   sabotageSeal(key) {
     const seal = this.sealByKey(key);
-    if (!seal || seal.keepers.length || !this.sealWorld()) return false;
+    if (!seal || seal.keepers.length) return false;
     this.breakSeal(seal, null);
     return true;
   },
@@ -785,7 +743,7 @@ Object.assign(Game, {
   // 반란의 단 하나의 입구. cause: 'world' (세계 흐름) | 'guild' (악의 길 「봉기 지원」, M9). 패권마다 게임당 한 번. 반란 기록 또는 null
   // TODO(M9 악의 길): 타락 30 이상으로 추종 세력과 접촉한 길드의 「봉기 지원」 의뢰가 성공하면 this.triggerRebellion(h, 'guild', 임무 난수열)
   triggerRebellion(h, cause = 'world', r = Math.random) {
-    const s = this.state, RR = WORLD.rules && WORLD.rules.rebellion;
+    const s = this.state, RR = WORLD.rules.rebellion;
     if (!RR || !RR.leaders[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h) || s.calamity) return null;
     s.rebellions = s.rebellions || {};
     if (s.rebellions[h]) return null;
@@ -936,7 +894,7 @@ Object.assign(Game, {
   // 그 세력이 영지 45곳 (제패 또는 전면전). 상관없는 곳의 봉인 붕괴는 결판이 아니다 — 사건은 열린 채 남고, 그 재앙과 싸우는 대동맹 동안에는
   // 새 전쟁을 열지 않는다 (강화·영웅은 그대로). 그 재앙의 토벌로 구원 엔딩이 나면 사건은 결판 없이 게임과 함께 끝난다.
   // 영웅은 그 세력 소속이다 (주인 결정 6): 길드는 적대(영웅 토벌·영웅이 지휘하는 의뢰), 편승(그 세력의 전쟁·결전 의뢰 — 영웅이 아군으로 함께 싸운다),
-  // 방관 가운데 고른다. 한 판에 한 번. 세계 1 에는 WORLD.tiebreaker 가 없어 아래는 돌지 않는다 (난수도 뽑지 않는다).
+  // 방관 가운데 고른다. 한 판에 한 번.
   // s.tiebreak 는 세계 2 의 하루가 처음 볼 때 만든다 (s.cornered 와 같은 방식 — 옛 저장도 그대로 돈다, SAVE_VERSION 그대로):
   //   { at: 발동일, skip: 100일에 이미 큰 재앙이 깨어나 없는 판, cancelled: 발동 전에 큰 재앙이 깨어나 (또는 전면전으로) 취소된 날,
   //     re: 옛 규칙의 skip·cancelled 를 다시 연 날 (tbReopen — 한 번만),
@@ -945,10 +903,10 @@ Object.assign(Game, {
   //     collapsed: 끝내 결판이 없어 속삭임이 그 세력의 큰 봉인을 깬 날 (rules.collapse — 발동 180일 뒤, 모든 발동이 365일 전에 결판나게) }
   //   영웅 = { kind: 'leader' | 'lt', name, cap (부관: 대장 키), level, status: 'active' | 'beaten' | 'gone', day, by, branch, recruit, joined }
   // s.traitor[f] = true: 「배신자 길드」 (그 세력의 영웅을 이김). 평판 상한 rules.traitorCap, 제패 대신 전면전 (guildHostile)
-  tbRules() { return WORLD.tiebreaker ? WORLD.tiebreaker.rules : null; },
+  tbRules() { return WORLD.tiebreaker.rules; },
   // 타이 브레이커 세력의 전쟁은 강화로 끝나지 않는다 (결판이 날 때까지)
   tbNoPeace(w) { const tb = this.state.tiebreak; return !!tb && !!tb.f && !tb.end && (w.a === tb.f || w.b === tb.f); },
-  // 국력 배율: 그 세력 ×(1 + power), 그 세력과 전쟁 중인 공포 연합 ×(1 + fearStrength) (strength 가 부른다. 세계 1 은 s.tiebreak 가 없어 1)
+  // 국력 배율: 그 세력 ×(1 + power), 그 세력과 전쟁 중인 공포 연합 ×(1 + fearStrength) (strength 가 부른다)
   tbStrengthMul(f) {
     const tb = this.state.tiebreak;
     if (!tb || !tb.f || tb.end) return 1;
@@ -992,7 +950,7 @@ Object.assign(Game, {
   // 그 어느 것도 없는 기록은 옛 규칙의 것이다. 그런 기록을 창(100~130일) 안에서 처음 보는 날 한 번만 다시 연다:
   //   skip → 남은 날 (그날~130일) 가운데 세계 난수 한 번으로 발동일. cancelled → 원래 발동일 그대로 (난수 없음) — 이미 지났으면 그날 바로 발동
   //   (넓힌 규칙이라면 그날 이미 발동했을 것이므로 가장 가까운 날). 다시 연 기록은 re: 그날 — 그 뒤에 다시 취소되면 또 열지 않는다.
-  // 발동했거나 결판난 기록 (f), late, 창 밖 (130일 뒤), 세계 1 (tbRules 없음) 은 그대로. 다시 열지 않으면 null, 열면 새 기록
+  // 발동했거나 결판난 기록 (f), late, 창 밖 (130일 뒤) 은 그대로. 다시 열지 않으면 null, 열면 새 기록
   tbReopen(tb) {
     const s = this.state, R = this.tbRules();
     if (!R || tb.f || tb.late || tb.re || s.day < R.window[0] || s.day > R.window[1]) return null;
@@ -1223,7 +1181,7 @@ Object.assign(Game, {
   // 영웅은 그 세력 소속이다 (주인 결정 2026-12-02 6). 결전(always)과 전쟁 의뢰(번호가 leadEvery 의 배수)에 남은 영웅 하나가 나선다:
   //  적대 — 그 세력을 상대로 한 의뢰: 영웅이 적을 지휘한다 (tbLead, 요구 전투력 ×leadReq). 이기면 그 영웅을 꺾은 것 (tbHeroBeaten)
   //  편승 — 그 세력이 낸 다른 세력 상대 의뢰: 영웅이 아군 지원 부대를 이끈다 (tbAlly, 요구 전투력 ×allyReq). 토벌 보상·배신자·평판 −65 는 없다
-  // (세계 1 에는 s.tiebreak 가 없어 바로 돌아간다. 난수를 쓰지 않는다)
+  // (난수를 쓰지 않는다)
   // tbBase: 표시 전의 요구 전투력·제목 (영웅이 빠지면 tbRetireHero 가 되돌린다)
   tbLeadMark(c, always) {
     const tb = this.state.tiebreak;
@@ -1380,12 +1338,11 @@ Object.assign(Game, {
   // 명소의 효과는 그 영지의 지금 주인이 받는다. 주인 색인(ownerIndex)과 함께 다시 세므로 주인이 바뀌면 곧바로 따라간다.
   // 재앙·재해·반군이 쥐어도 주인 효과를 그대로 받고 (답 31: 재앙도 지역 이점을 받는다), 원군 자리는 재앙의 괴물이 된다 (lmReinforce).
   // 길드 혜택은 주인 세력 우호 45 이상일 때만 (world_v2.md §5 「길드 혜택 (우호 45+)」; 지역 주민 같은 중립 주인은 늘, 재앙·반군·전면전 상대는 없음).
-  // 세계 1 에는 WORLD.landmarks 가 없어 아래는 하나도 돌지 않는다 (부르는 쪽이 WORLD.landmarks 를 먼저 본다. 난수는 lmWeekly 만, 세계 2 에서만)
-  lmWorld() { return !!WORLD.landmarks; },
-  // 세계마다 한 번: 명소 목록, 영지별 명소, 바닷길 항구 (해안·섬·바닷길 끝 영지 — seaReach 가 닿는 출발점)
+  // 난수는 lmWeekly 만 쓴다
+  // 한 번만: 명소 목록, 영지별 명소, 바닷길 항구 (해안·섬·바닷길 끝 영지 — seaReach 가 닿는 출발점)
   lmIdx() {
-    if (this.lmCache && this.lmCache.world === WORLD) return this.lmCache;
-    const all = Object.values(WORLD.landmarks || {}), at = {}, port = {};
+    if (this.lmCache) return this.lmCache;
+    const all = Object.values(WORLD.landmarks), at = {}, port = {};
     all.forEach((l) => { (at[l.province] = at[l.province] || []).push(l); });
     PROVINCE_KEYS.forEach((k) => { if (PROVINCES[k].island || PROVINCES[k].terrain === 'coast') port[k] = true; });
     (WORLD.seaLanes || []).forEach(([a, b]) => { port[a] = port[b] = true; });
@@ -1466,7 +1423,6 @@ Object.assign(Game, {
   lmPort(p) { return !!this.lmIdx().port[p]; },
   // 수도 함락선 (capitalFallAt): 길드가 낀 결전에서 수도가 떨어지는 장악도 (기본 CAPITAL_FALL_AT 40, 맹약의 불 -10 → 30)
   capitalFallAt(p) {
-    if (!WORLD.landmarks) return CAPITAL_FALL_AT;
     return CAPITAL_FALL_AT + this.lmAt(p).reduce((a, l) => a + ((l.owner && l.owner.capitalFallAt) || 0), 0);
   },
 
@@ -1509,7 +1465,7 @@ Object.assign(Game, {
   // 의뢰 중 혜택 (그 지역에서 하는 의뢰): 보물 (loot, 종류 한정 — 확률 +), 경험치 (xp), 죽음 확률 (injuryChance)
   lmMission(c) {
     const out = { loot: 0, xp: 1, death: 1 };
-    if (!WORLD.landmarks || !PROVINCES[c.province]) return out;
+    if (!PROVINCES[c.province]) return out;
     this.lmGuild('loot').forEach((l) => { if (this.lmCovers(l, c.province) && (l.guild.types || []).includes(c.type)) out.loot = Math.max(out.loot, l.guild.loot / 100); });
     this.lmGuild('xp').forEach((l) => { if (this.lmCovers(l, c.province)) out.xp = Math.max(out.xp, 1 + l.guild.xp / 100); });
     this.lmGuild('injuryChance').forEach((l) => { if (this.lmCovers(l, c.province)) out.death = Math.min(out.death, 1 + l.guild.injuryChance / 100); });
@@ -1525,7 +1481,7 @@ Object.assign(Game, {
   // ally: 의뢰주가 같은 지역에 쥔 명소의 원군 (지원 부대 한 칸, js/muster.js). foe: 그 재앙을 치는 의뢰에서 재앙이 같은 지역에 쥔 명소
   // (또는 calamityHeld.everyBattle — 와이번 둥지는 어디서든)의 괴물 원군. 난수를 쓰지 않는다
   lmReinforce(c) {
-    if (!WORLD.landmarks || !c || !PROVINCES[c.province]) return null;
+    if (!c || !PROVINCES[c.province]) return null;
     const R = PROVINCES[c.province].region, all = this.lmIdx().all;
     const same = (l) => PROVINCES[l.province].region === R;
     const iss = c.issuer && FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral && !this.isCalamity(c.issuer) ? c.issuer : null;
@@ -1561,13 +1517,12 @@ Object.assign(Game, {
   // 길드의 첫 방문 (의뢰를 마치고 돌아온 날 — 이기든 지든): s.landmarksSeen[영지] = 날. M8 역사 탭의 해금 키 landmark:<영지>
   lmVisit(p) {
     const s = this.state;
-    if (!WORLD.landmarks) return;
     this.lmSeenHome();
     if (!this.lmAt(p).length) return;
     if (s.landmarksSeen[p] == null) s.landmarksSeen[p] = s.day;
   },
   // 본거지의 명소 (맹약의 불)는 처음부터 가 본 곳이다 (GPT Q51): 새 게임 1일 차에 적고 (initWorld), 장부가 없던 옛 저장·망명으로 옮긴
-  // 본거지는 lmVisit·lmDaily 가 처음 볼 때 그날로 적는다. 난수를 쓰지 않는다 (세계 1 에는 WORLD.landmarks 가 없어 부르지 않는다)
+  // 본거지는 lmVisit·lmDaily 가 처음 볼 때 그날로 적는다. 난수를 쓰지 않는다
   lmSeenHome() {
     const s = this.state, h = homeProvince();
     s.landmarksSeen = s.landmarksSeen || {};
@@ -1607,9 +1562,9 @@ Object.assign(Game, {
   },
   // 봉인 강화 의뢰가 가리키는 봉인이 그새 바뀌었는가 (M7, docs/agents/tasks/M7-landmark-feather-stale-offer.md): lmWeekly 는 봉인 기록
   // (s.seals — 균열·공명·붕괴)이 없을 때만 올리므로, 기록이 있으면 올린 뒤에 바뀐 것이다. 바뀌었으면 { l, z, rec, name } (봉인 이름은 lmSealName —
-  // 잿불 요람은 gateLinked 전에는 「산의 문」), 아니면 null. 봉인 강화가 아닌 의뢰·세계 1 (WORLD.landmarks 없음) 은 null. 난수를 쓰지 않는다
+  // 잿불 요람은 gateLinked 전에는 「산의 문」), 아니면 null. 봉인 강화가 아닌 의뢰는 null. 난수를 쓰지 않는다
   lmStale(c) {
-    const s = this.state, l = c && c.lmFeather && WORLD.landmarks && WORLD.landmarks[c.lm];
+    const s = this.state, l = c && c.lmFeather && WORLD.landmarks[c.lm];
     const key = l && l.owner && l.owner.seal, rec = key && s.seals && s.seals[key], z = rec && this.sealByKey(key);
     return z ? { l, z, rec, name: this.lmSealName(l, z) } : null;
   },
@@ -1621,7 +1576,7 @@ Object.assign(Game, {
   // 명소 의뢰를 마쳤다 (js/contract.js resolveMission): 이겼으면 봉인 강화의 깃털 (M9 의 「날개 받은 자」·마지막 결전 천사의 재료).
   // 출격한 뒤 봉인이 바뀌었으면 (lmStale, M7 총괄 결정: 보통 귀환·전투 보상은 그대로) 깃털도 「봉인을 다졌다」는 글도 없이, 까닭 한 줄만 (이기든 지든)
   lmContractWon(c, report, won = true) {
-    const s = this.state, l = WORLD.landmarks && WORLD.landmarks[c.lm];
+    const s = this.state, l = WORLD.landmarks[c.lm];
     if (!l || !c.lmFeather) return;
     const st = this.lmStale(c);
     if (st) { report.notes.push(`${this.lmStaleWhy(st)}. 봉인 강화는 이룰 수 없어 「${c.lmFeather}」${josa(c.lmFeather, '은', '는')} 받지 못했습니다.`); return; }
@@ -1724,8 +1679,8 @@ Object.assign(Game, {
     return lines;
   },
 
-  // ───────── 세계 2 엔딩: 제패 · 전면전 · 어둠 · 구원 (migration.md §5 Conquest and total war, M5; world_v2.md §6·§9) ─────────
-  // 세계 1 에는 WORLD.endings 가 없어 아래는 돌지 않는다 (난수도 뽑지 않는다). 글은 world_v2.json endings[].screen · totalWar.news
+  // ───────── 엔딩: 제패 · 전면전 · 어둠 · 구원 (migration.md §5 Conquest and total war, M5; world_v2.md §6·§9) ─────────
+  // 글은 world_v2.json endings[].screen · totalWar.news
   // 악의 길 갈래(빛의 귀환·어둠의 승리·해방의 어두운 갈래, 서약이 드러나는 전면전)는 M9: TODO 자리만 둔다
   // 글 채우기: {key} 는 vars[key], {key:은/는} 은 받침에 맞는 조사를 붙인다
   fillText(t, vars) {
@@ -1762,7 +1717,7 @@ Object.assign(Game, {
   // 하루 한 번 (sealWorldDaily 맨 앞): 전면전의 결판, 그다음 제패 판정. 게임이 끝났으면 true
   endingDaily() {
     const s = this.state, C = WORLD.rules.conquest;
-    if (s.over || !C || !WORLD.endings) return !!s.over;
+    if (s.over) return true;
     const tw = s.totalWar;
     if (tw && !tw.end) {
       if (s.calamity) return false;   // 재앙과 싸우는 동안 전면전은 멈춰 있다 (riseCalamity)
@@ -1882,7 +1837,7 @@ Object.assign(Game, {
   },
   // 엔딩 화면의 글 (world_v2.json endings[key].screen): { title, banner, lines, foot, good, cont }
   endingView(r) {
-    const S = WORLD.endings && WORLD.endings[r.key];
+    const S = WORLD.endings[r.key];
     if (!S) return { title: r.key, banner: r.key, lines: [], foot: '', good: false, cont: false };
     const vars = { ...r.vars, guild: this.state.guildName };
     if (S.causes && r.cause) vars.cause = this.fillText(S.causes[r.cause], vars);
@@ -1902,14 +1857,14 @@ Object.assign(Game, {
       const o = this.owner(p);
       if (!this.warsOf(o).length && s.provinces[p].control < 70) s.provinces[p].control += 1;
     });
-    if (WORLD.landmarks) this.lmRecover();   // 세계 2 명소의 장악도 회복 (전쟁 중에도)
+    this.lmRecover();   // 명소의 장악도 회복 (전쟁 중에도)
     const T = WORLD.tuning;
     const press = (att, def, w) => {
       const fronts = this.reachable(att, def);
       if (!fronts.length) return;
       const p = this.pressTarget(att, w, fronts);
       const ratio = this.strength(att) / this.strength(def);
-      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * (WORLD.landmarks ? this.lmAttackMul(att, p) : 1);   // 세계 2: 재앙이 쥔 명소의 지역 공격
+      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * this.lmAttackMul(att, p);   // 재앙이 쥔 명소의 지역 공격
       if (this.isGuardedCapital(p, att)) this.changeControl(p, -rand(0, 2), null); // 패권국 수도는 일상 압박으로 함락되지 않음
       else if (this.isCapital(p)) this.changeControl(p, hit * 0.6, att);       // 약소국의 수도는 끈질기게 버티지만 결국 무너진다
       else this.changeControl(p, hit, att);
@@ -1922,7 +1877,7 @@ Object.assign(Game, {
         const ally = w.b;
         if (Math.random() < 0.3) press(ally, w.a, w);
       } else if (w.total) {
-        // 세계 2 전면전: 재앙 대동맹과 같은 틀 — 반패권 연합 세력의 반격 (제패한 세력의 공세는 아래에서 하루 한 번)
+        // 전면전: 재앙 대동맹과 같은 틀 — 반패권 연합 세력의 반격 (제패한 세력의 공세는 아래에서 하루 한 번)
         const foe = s.totalWar.f;
         if (Math.random() < 0.3) press(w.a === foe ? w.b : w.a, foe, w);
       } else if (Math.random() < T.pressChance) {
@@ -1940,8 +1895,8 @@ Object.assign(Game, {
     // 재앙은 날마다 세를 불리고, 하루에 한 곳을 덮친다
     if (s.calamity) {
       s.factions[s.calamity].mod += 0.3;
-      // 세계 2: 재앙이 쥔 영지 spreadPer 곳마다 하루 한 번 더 덮친다 (migration.md §4.4)
-      const extra = this.sealWorld() ? Math.floor(this.provincesOf(s.calamity).length / WORLD.rules.calamity.spreadPer) : 0;
+      // 재앙이 쥔 영지 spreadPer 곳마다 하루 한 번 더 덮친다 (migration.md §4.4)
+      const extra = Math.floor(this.provincesOf(s.calamity).length / WORLD.rules.calamity.spreadPer);
       for (let i = 0; i <= extra; i++) {
         const victims = this.warsOf(s.calamity).filter((f) => this.reachable(s.calamity, f).length);
         if (victims.length && Math.random() < 0.85) {
@@ -1950,26 +1905,21 @@ Object.assign(Game, {
         }
       }
       if (this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
-        if (WORLD.endings) {
-          const C = FACTIONS[s.calamity];
-          this.endGame('darkness', { cal: s.calamity, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(s.calamity).length } });
-        } else {
-          s.over = 'darkness';
-          s.pendingReports.push({ special: 'darkness' });
-        }
+        const C = FACTIONS[s.calamity];
+        this.endGame('darkness', { cal: s.calamity, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(s.calamity).length } });
       }
     }
-    // 세계 2 전면전: 제패한 세력은 하루 한 번 연합 세력 하나를 덮친다 (재앙의 공세와 같은 틀, 전쟁마다 누르지 않는다)
+    // 전면전: 제패한 세력은 하루 한 번 연합 세력 하나를 덮친다 (재앙의 공세와 같은 틀, 전쟁마다 누르지 않는다)
     const tw = s.totalWar;
     if (tw && !tw.end && !tw.paused) {
       const victims = this.warsOf(tw.f).filter((g) => (this.war(tw.f, g) || {}).total && this.reachable(tw.f, g).length);
       if (victims.length && Math.random() < 0.85) { const v = pick(victims); press(tw.f, v, this.war(tw.f, v)); }
     }
-    // 세계 2 반군: 전쟁마다의 압박과 별도로 날마다 패권 수도 쪽을 한 번 더 누른다 (봉기는 쉬지 않는다, rules.rebellion.press)
+    // 반군: 전쟁마다의 압박과 별도로 날마다 패권 수도 쪽을 한 번 더 누른다 (봉기는 쉬지 않는다, rules.rebellion.press)
     Object.values(s.rebellions || {}).forEach((rb) => {
       if (!rb.end && Math.random() < WORLD.rules.rebellion.press) press(rb.cult, rb.hegemon, this.war(rb.cult, rb.hegemon));
     });
-    // 세계 2 재해: 영지 rules.scourge.max 곳까지만, 하루 한 번 맞닿은 세력을 덮친다 (반 확률)
+    // 재해: 영지 rules.scourge.max 곳까지만, 하루 한 번 맞닿은 세력을 덮친다 (반 확률)
     if (s.scourge && this.provincesOf(s.scourge.key).length < WORLD.rules.scourge.max) {
       const k = s.scourge.key, victims = this.warsOf(k).filter((f) => this.reachable(k, f).length);
       if (victims.length && Math.random() < 0.5) { const v = pick(victims); press(k, v, this.war(k, v)); }
@@ -1982,25 +1932,25 @@ Object.assign(Game, {
       this.autoResolveCampaign(c.campaign, c.province);
     });
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
-    if (this.sealWorld()) this.sealWorldDaily();
-    if (WORLD.landmarks) this.lmDaily();   // 세계 2 명소: 주인이 바뀐 명소의 소식
+    this.sealWorldDaily();
+    this.lmDaily();   // 명소: 주인이 바뀐 명소의 소식
   },
 
   autoResolveCampaign(cp, p) {
     const att = cp.attacker, def = cp.defender;
     if (!this.atWar(att, def)) return;
     let sa = this.strength(att), sb = this.strength(def);
-    if (WORLD.landmarks) { sa *= this.lmWarMul(att); sb *= this.lmWarMul(def); }   // 세계 2 명소의 세계 전투 병력 (warUnits)
+    sa *= this.lmWarMul(att); sb *= this.lmWarMul(def);   // 명소의 세계 전투 병력 (warUnits)
     if (Math.random() < sa / (sa + sb)) {
       // 수도는 길드가 개입하지 않은 결전으로는 함락되지 않는다 (포위만 된다)
-      if (this.owner(p) === def && this.isGuardedCapital(p, att)) { this.changeControl(p, -30 * (WORLD.landmarks ? this.lmSiegeMul(p, def) : 1)); this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 수도를 포위했지만 함락시키지 못했습니다.`, 'world'); return; }
+      if (this.owner(p) === def && this.isGuardedCapital(p, att)) { this.changeControl(p, -30 * this.lmSiegeMul(p, def)); this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 수도를 포위했지만 함락시키지 못했습니다.`, 'world'); return; }
       // 길드가 빠진 결전은 결정타가 되지 못한다: 장악도를 크게 깎을 뿐
       this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}의 승리 (길드는 참전하지 않았습니다)`, 'world');
-      if (this.owner(p) === def) this.changeControl(p, (this.isCapital(p) ? -20 : -35) * (WORLD.landmarks ? this.lmSiegeMul(p, def) : 1), att);   // 세계 2 명소: 포위 손실 감소
-      // 세계 2: 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
+      if (this.owner(p) === def) this.changeControl(p, (this.isCapital(p) ? -20 : -35) * this.lmSiegeMul(p, def), att);   // 명소: 포위 손실 감소
+      // 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
       const flipAt = WORLD.tuning.campaignFlipAt;
-      // 세계 2 재해는 영지 rules.scourge.max 곳까지만: 0 이 되든(changeControl 이 1 로 버틴다) campaignFlipAt 이하든 넘어가지 않는다. 소식도 그대로 적는다
-      if (flipAt && this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt && !this.transferProvince(p, att)) {
+      // 재해는 영지 rules.scourge.max 곳까지만: 0 이 되든(changeControl 이 1 로 버틴다) campaignFlipAt 이하든 넘어가지 않는다. 소식도 그대로 적는다
+      if (this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt && !this.transferProvince(p, att)) {
         this.log(`「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았습니다: 재해(${FACTIONS[att].name})는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지할 수 있습니다. (장악도 ${this.state.provinces[p].control})`, 'world');
       }
     } else {
@@ -2066,7 +2016,7 @@ Object.assign(Game, {
       else if (st.standing >= 30) st.standing -= 1;
       if (st.standing <= -60 && this.provincesOf(f).length && Math.random() < 0.35 * (1 - this.rankIndex() * 0.08)) this.retaliate(f);
     });
-    if (WORLD.landmarks) this.lmWeekly();   // 세계 2 명소의 봉인 강화·탐사 의뢰 (난수는 세계 2 에서만)
+    this.lmWeekly();   // 명소의 봉인 강화·탐사 의뢰
   },
 
   // 적대 세력의 보복
