@@ -1,0 +1,1307 @@
+{
+  "video_sha256": "585cc54511d36c3cc02c491bbb261820cb196524ff92db1dbfac32980798aa6c",
+  "indexing": "zero-based",
+  "raw_crop_xywh": [
+    245,
+    40,
+    760,
+    660
+  ],
+  "trace_size_wh": [
+    300,
+    260
+  ],
+  "raw_floor_y_approx": 687,
+  "coordinates": "image pixel centers; tracked by eye, no inferred depth beyond limb overlaps. A and B are continuous gait tracks, not asserted anatomical left/right.",
+  "warning": "Mannequin bow line is indicative, not the bow silhouette. Follow the raw image for the attached string and tip shapes. Pose overlay is not a game asset.",
+  "records": [
+    {
+      "n": 112,
+      "joints": {
+        "head": [
+          162,
+          57
+        ],
+        "neck": [
+          157,
+          93
+        ],
+        "hip": [
+          155,
+          169
+        ],
+        "near_shoulder": [
+          126,
+          111
+        ],
+        "near_elbow": [
+          153,
+          125
+        ],
+        "near_hand": [
+          203,
+          114
+        ],
+        "far_shoulder": [
+          177,
+          108
+        ],
+        "far_elbow": [
+          202,
+          126
+        ],
+        "bow_hand": [
+          231,
+          115
+        ],
+        "A_knee": [
+          186,
+          205
+        ],
+        "A_ankle": [
+          206,
+          229
+        ],
+        "A_toe": [
+          226,
+          228
+        ],
+        "B_knee": [
+          117,
+          191
+        ],
+        "B_ankle": [
+          77,
+          192
+        ],
+        "B_toe": [
+          73,
+          209
+        ],
+        "bow_top": [
+          208,
+          39
+        ],
+        "bow_bottom": [
+          208,
+          188
+        ]
+      },
+      "raw_silhouette_bottom_y": 681,
+      "support_interpretation": "airborne",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 114,
+      "joints": {
+        "head": [
+          162,
+          58
+        ],
+        "neck": [
+          157,
+          94
+        ],
+        "hip": [
+          159,
+          171
+        ],
+        "near_shoulder": [
+          126,
+          110
+        ],
+        "near_elbow": [
+          146,
+          138
+        ],
+        "near_hand": [
+          181,
+          127
+        ],
+        "far_shoulder": [
+          177,
+          109
+        ],
+        "far_elbow": [
+          208,
+          126
+        ],
+        "bow_hand": [
+          233,
+          118
+        ],
+        "A_knee": [
+          187,
+          205
+        ],
+        "A_ankle": [
+          190,
+          241
+        ],
+        "A_toe": [
+          209,
+          249
+        ],
+        "B_knee": [
+          141,
+          205
+        ],
+        "B_ankle": [
+          106,
+          204
+        ],
+        "B_toe": [
+          98,
+          212
+        ],
+        "bow_top": [
+          208,
+          41
+        ],
+        "bow_bottom": [
+          211,
+          192
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "A-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 115,
+      "joints": {
+        "head": [
+          162,
+          55
+        ],
+        "neck": [
+          157,
+          90
+        ],
+        "hip": [
+          158,
+          173
+        ],
+        "near_shoulder": [
+          127,
+          110
+        ],
+        "near_elbow": [
+          136,
+          140
+        ],
+        "near_hand": [
+          159,
+          135
+        ],
+        "far_shoulder": [
+          176,
+          105
+        ],
+        "far_elbow": [
+          208,
+          125
+        ],
+        "bow_hand": [
+          233,
+          116
+        ],
+        "A_knee": [
+          174,
+          211
+        ],
+        "A_ankle": [
+          159,
+          245
+        ],
+        "A_toe": [
+          179,
+          249
+        ],
+        "B_knee": [
+          144,
+          204
+        ],
+        "B_ankle": [
+          116,
+          209
+        ],
+        "B_toe": [
+          113,
+          221
+        ],
+        "bow_top": [
+          209,
+          40
+        ],
+        "bow_bottom": [
+          211,
+          189
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "A-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 116,
+      "joints": {
+        "head": [
+          161,
+          53
+        ],
+        "neck": [
+          158,
+          88
+        ],
+        "hip": [
+          156,
+          169
+        ],
+        "near_shoulder": [
+          126,
+          108
+        ],
+        "near_elbow": [
+          133,
+          137
+        ],
+        "near_hand": [
+          154,
+          133
+        ],
+        "far_shoulder": [
+          175,
+          105
+        ],
+        "far_elbow": [
+          208,
+          124
+        ],
+        "bow_hand": [
+          232,
+          114
+        ],
+        "A_knee": [
+          156,
+          211
+        ],
+        "A_ankle": [
+          144,
+          242
+        ],
+        "A_toe": [
+          164,
+          249
+        ],
+        "B_knee": [
+          171,
+          190
+        ],
+        "B_ankle": [
+          132,
+          213
+        ],
+        "B_toe": [
+          129,
+          228
+        ],
+        "bow_top": [
+          209,
+          38
+        ],
+        "bow_bottom": [
+          211,
+          185
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "A-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections",
+        "B_knee",
+        "A_knee"
+      ]
+    },
+    {
+      "n": 117,
+      "joints": {
+        "head": [
+          158,
+          51
+        ],
+        "neck": [
+          155,
+          86
+        ],
+        "hip": [
+          151,
+          167
+        ],
+        "near_shoulder": [
+          123,
+          105
+        ],
+        "near_elbow": [
+          126,
+          134
+        ],
+        "near_hand": [
+          142,
+          138
+        ],
+        "far_shoulder": [
+          173,
+          100
+        ],
+        "far_elbow": [
+          206,
+          119
+        ],
+        "bow_hand": [
+          231,
+          109
+        ],
+        "A_knee": [
+          133,
+          202
+        ],
+        "A_ankle": [
+          109,
+          236
+        ],
+        "A_toe": [
+          129,
+          248
+        ],
+        "B_knee": [
+          183,
+          184
+        ],
+        "B_ankle": [
+          153,
+          215
+        ],
+        "B_toe": [
+          166,
+          230
+        ],
+        "bow_top": [
+          209,
+          34
+        ],
+        "bow_bottom": [
+          211,
+          182
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "A-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections",
+        "B_knee",
+        "A_knee"
+      ]
+    },
+    {
+      "n": 118,
+      "joints": {
+        "head": [
+          159,
+          51
+        ],
+        "neck": [
+          156,
+          85
+        ],
+        "hip": [
+          152,
+          165
+        ],
+        "near_shoulder": [
+          123,
+          106
+        ],
+        "near_elbow": [
+          124,
+          135
+        ],
+        "near_hand": [
+          133,
+          140
+        ],
+        "far_shoulder": [
+          173,
+          100
+        ],
+        "far_elbow": [
+          208,
+          120
+        ],
+        "bow_hand": [
+          233,
+          108
+        ],
+        "A_knee": [
+          124,
+          196
+        ],
+        "A_ankle": [
+          92,
+          233
+        ],
+        "A_toe": [
+          108,
+          248
+        ],
+        "B_knee": [
+          186,
+          174
+        ],
+        "B_ankle": [
+          169,
+          215
+        ],
+        "B_toe": [
+          182,
+          228
+        ],
+        "bow_top": [
+          210,
+          34
+        ],
+        "bow_bottom": [
+          215,
+          178
+        ]
+      },
+      "raw_silhouette_bottom_y": 685,
+      "support_interpretation": "near-floor transition",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 119,
+      "joints": {
+        "head": [
+          159,
+          53
+        ],
+        "neck": [
+          157,
+          88
+        ],
+        "hip": [
+          155,
+          169
+        ],
+        "near_shoulder": [
+          124,
+          109
+        ],
+        "near_elbow": [
+          118,
+          138
+        ],
+        "near_hand": [
+          122,
+          141
+        ],
+        "far_shoulder": [
+          175,
+          103
+        ],
+        "far_elbow": [
+          207,
+          119
+        ],
+        "bow_hand": [
+          234,
+          107
+        ],
+        "A_knee": [
+          120,
+          197
+        ],
+        "A_ankle": [
+          81,
+          209
+        ],
+        "A_toe": [
+          78,
+          229
+        ],
+        "B_knee": [
+          188,
+          181
+        ],
+        "B_ankle": [
+          187,
+          222
+        ],
+        "B_toe": [
+          213,
+          230
+        ],
+        "bow_top": [
+          211,
+          34
+        ],
+        "bow_bottom": [
+          215,
+          181
+        ]
+      },
+      "raw_silhouette_bottom_y": 635,
+      "support_interpretation": "airborne",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 120,
+      "joints": {
+        "head": [
+          161,
+          54
+        ],
+        "neck": [
+          158,
+          92
+        ],
+        "hip": [
+          156,
+          172
+        ],
+        "near_shoulder": [
+          125,
+          111
+        ],
+        "near_elbow": [
+          114,
+          138
+        ],
+        "near_hand": [
+          115,
+          142
+        ],
+        "far_shoulder": [
+          177,
+          106
+        ],
+        "far_elbow": [
+          208,
+          124
+        ],
+        "bow_hand": [
+          235,
+          111
+        ],
+        "A_knee": [
+          126,
+          190
+        ],
+        "A_ankle": [
+          76,
+          198
+        ],
+        "A_toe": [
+          72,
+          213
+        ],
+        "B_knee": [
+          185,
+          199
+        ],
+        "B_ankle": [
+          208,
+          225
+        ],
+        "B_toe": [
+          226,
+          229
+        ],
+        "bow_top": [
+          211,
+          36
+        ],
+        "bow_bottom": [
+          216,
+          183
+        ]
+      },
+      "raw_silhouette_bottom_y": 665,
+      "support_interpretation": "airborne",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 122,
+      "joints": {
+        "head": [
+          162,
+          58
+        ],
+        "neck": [
+          156,
+          95
+        ],
+        "hip": [
+          153,
+          171
+        ],
+        "near_shoulder": [
+          124,
+          111
+        ],
+        "near_elbow": [
+          110,
+          145
+        ],
+        "near_hand": [
+          118,
+          150
+        ],
+        "far_shoulder": [
+          176,
+          110
+        ],
+        "far_elbow": [
+          208,
+          125
+        ],
+        "bow_hand": [
+          234,
+          119
+        ],
+        "A_knee": [
+          125,
+          203
+        ],
+        "A_ankle": [
+          91,
+          196
+        ],
+        "A_toe": [
+          83,
+          210
+        ],
+        "B_knee": [
+          188,
+          208
+        ],
+        "B_ankle": [
+          194,
+          241
+        ],
+        "B_toe": [
+          216,
+          247
+        ],
+        "bow_top": [
+          211,
+          42
+        ],
+        "bow_bottom": [
+          215,
+          192
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 123,
+      "joints": {
+        "head": [
+          161,
+          56
+        ],
+        "neck": [
+          156,
+          94
+        ],
+        "hip": [
+          153,
+          174
+        ],
+        "near_shoulder": [
+          123,
+          111
+        ],
+        "near_elbow": [
+          117,
+          142
+        ],
+        "near_hand": [
+          129,
+          146
+        ],
+        "far_shoulder": [
+          175,
+          109
+        ],
+        "far_elbow": [
+          208,
+          126
+        ],
+        "bow_hand": [
+          233,
+          118
+        ],
+        "A_knee": [
+          140,
+          204
+        ],
+        "A_ankle": [
+          103,
+          207
+        ],
+        "A_toe": [
+          100,
+          216
+        ],
+        "B_knee": [
+          178,
+          206
+        ],
+        "B_ankle": [
+          173,
+          240
+        ],
+        "B_toe": [
+          190,
+          248
+        ],
+        "bow_top": [
+          210,
+          43
+        ],
+        "bow_bottom": [
+          214,
+          192
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 124,
+      "joints": {
+        "head": [
+          161,
+          55
+        ],
+        "neck": [
+          155,
+          91
+        ],
+        "hip": [
+          153,
+          171
+        ],
+        "near_shoulder": [
+          124,
+          109
+        ],
+        "near_elbow": [
+          127,
+          140
+        ],
+        "near_hand": [
+          137,
+          143
+        ],
+        "far_shoulder": [
+          175,
+          107
+        ],
+        "far_elbow": [
+          208,
+          124
+        ],
+        "bow_hand": [
+          233,
+          117
+        ],
+        "A_knee": [
+          145,
+          205
+        ],
+        "A_ankle": [
+          112,
+          211
+        ],
+        "A_toe": [
+          110,
+          222
+        ],
+        "B_knee": [
+          172,
+          210
+        ],
+        "B_ankle": [
+          157,
+          242
+        ],
+        "B_toe": [
+          178,
+          249
+        ],
+        "bow_top": [
+          209,
+          41
+        ],
+        "bow_bottom": [
+          213,
+          190
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 125,
+      "joints": {
+        "head": [
+          160,
+          53
+        ],
+        "neck": [
+          155,
+          88
+        ],
+        "hip": [
+          152,
+          169
+        ],
+        "near_shoulder": [
+          123,
+          108
+        ],
+        "near_elbow": [
+          135,
+          138
+        ],
+        "near_hand": [
+          152,
+          138
+        ],
+        "far_shoulder": [
+          174,
+          104
+        ],
+        "far_elbow": [
+          206,
+          122
+        ],
+        "bow_hand": [
+          232,
+          115
+        ],
+        "A_knee": [
+          176,
+          189
+        ],
+        "A_ankle": [
+          153,
+          222
+        ],
+        "A_toe": [
+          158,
+          233
+        ],
+        "B_knee": [
+          148,
+          211
+        ],
+        "B_ankle": [
+          139,
+          243
+        ],
+        "B_toe": [
+          155,
+          249
+        ],
+        "bow_top": [
+          209,
+          38
+        ],
+        "bow_bottom": [
+          211,
+          187
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections",
+        "B_knee",
+        "A_knee"
+      ]
+    },
+    {
+      "n": 126,
+      "joints": {
+        "head": [
+          161,
+          52
+        ],
+        "neck": [
+          155,
+          87
+        ],
+        "hip": [
+          149,
+          167
+        ],
+        "near_shoulder": [
+          124,
+          106
+        ],
+        "near_elbow": [
+          135,
+          136
+        ],
+        "near_hand": [
+          160,
+          135
+        ],
+        "far_shoulder": [
+          175,
+          101
+        ],
+        "far_elbow": [
+          207,
+          122
+        ],
+        "bow_hand": [
+          231,
+          113
+        ],
+        "A_knee": [
+          182,
+          179
+        ],
+        "A_ankle": [
+          155,
+          209
+        ],
+        "A_toe": [
+          163,
+          226
+        ],
+        "B_knee": [
+          135,
+          210
+        ],
+        "B_ankle": [
+          120,
+          242
+        ],
+        "B_toe": [
+          141,
+          250
+        ],
+        "bow_top": [
+          209,
+          38
+        ],
+        "bow_bottom": [
+          210,
+          184
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections",
+        "B_knee",
+        "A_knee"
+      ]
+    },
+    {
+      "n": 127,
+      "joints": {
+        "head": [
+          160,
+          51
+        ],
+        "neck": [
+          155,
+          86
+        ],
+        "hip": [
+          150,
+          166
+        ],
+        "near_shoulder": [
+          124,
+          105
+        ],
+        "near_elbow": [
+          141,
+          132
+        ],
+        "near_hand": [
+          171,
+          123
+        ],
+        "far_shoulder": [
+          174,
+          101
+        ],
+        "far_elbow": [
+          208,
+          119
+        ],
+        "bow_hand": [
+          232,
+          111
+        ],
+        "A_knee": [
+          183,
+          176
+        ],
+        "A_ankle": [
+          162,
+          211
+        ],
+        "A_toe": [
+          176,
+          230
+        ],
+        "B_knee": [
+          128,
+          206
+        ],
+        "B_ankle": [
+          101,
+          239
+        ],
+        "B_toe": [
+          115,
+          249
+        ],
+        "bow_top": [
+          211,
+          35
+        ],
+        "bow_bottom": [
+          209,
+          183
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "support_interpretation": "B-load/push",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 128,
+      "joints": {
+        "head": [
+          160,
+          51
+        ],
+        "neck": [
+          155,
+          86
+        ],
+        "hip": [
+          152,
+          167
+        ],
+        "near_shoulder": [
+          124,
+          104
+        ],
+        "near_elbow": [
+          148,
+          128
+        ],
+        "near_hand": [
+          183,
+          118
+        ],
+        "far_shoulder": [
+          175,
+          100
+        ],
+        "far_elbow": [
+          208,
+          118
+        ],
+        "bow_hand": [
+          233,
+          110
+        ],
+        "A_knee": [
+          189,
+          176
+        ],
+        "A_ankle": [
+          179,
+          215
+        ],
+        "A_toe": [
+          197,
+          234
+        ],
+        "B_knee": [
+          129,
+          207
+        ],
+        "B_ankle": [
+          90,
+          227
+        ],
+        "B_toe": [
+          94,
+          246
+        ],
+        "bow_top": [
+          212,
+          34
+        ],
+        "bow_bottom": [
+          210,
+          182
+        ]
+      },
+      "raw_silhouette_bottom_y": 679,
+      "support_interpretation": "airborne",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    },
+    {
+      "n": 129,
+      "joints": {
+        "head": [
+          162,
+          56
+        ],
+        "neck": [
+          157,
+          90
+        ],
+        "hip": [
+          155,
+          170
+        ],
+        "near_shoulder": [
+          125,
+          110
+        ],
+        "near_elbow": [
+          153,
+          127
+        ],
+        "near_hand": [
+          193,
+          115
+        ],
+        "far_shoulder": [
+          176,
+          104
+        ],
+        "far_elbow": [
+          207,
+          122
+        ],
+        "bow_hand": [
+          234,
+          112
+        ],
+        "A_knee": [
+          186,
+          199
+        ],
+        "A_ankle": [
+          203,
+          228
+        ],
+        "A_toe": [
+          223,
+          231
+        ],
+        "B_knee": [
+          123,
+          192
+        ],
+        "B_ankle": [
+          77,
+          200
+        ],
+        "B_toe": [
+          72,
+          224
+        ],
+        "bow_top": [
+          212,
+          36
+        ],
+        "bow_bottom": [
+          213,
+          184
+        ]
+      },
+      "raw_silhouette_bottom_y": 661,
+      "support_interpretation": "airborne",
+      "inferred": [
+        "hip",
+        "far_shoulder",
+        "hidden proximal leg sections"
+      ]
+    }
+  ]
+}

@@ -1207,8 +1207,9 @@ const Battle = (() => {
     for (const u of live) {
       if (!u.dots || !u.alive) continue;
       u.dots = u.dots.filter((d) => d.until > t);
-      for (const d of u.dots) if (u.alive) damage(st, u, d.per * PT * DT, false, d.src, DOT_HIT);
-      if (!u.dots.length) u.dots = null;
+      // 부활(tryRevive)이 독 목록을 비우면(null) 그 틱의 남은 독은 그친다 (GPT D3: 독 피해로 쓰러지다 부활하면 TypeError)
+      for (const d of u.dots) { if (!u.alive || !u.dots) break; damage(st, u, d.per * PT * DT, false, d.src, DOT_HIT); }
+      if (u.dots && !u.dots.length) u.dots = null;
     }
     // 도발: 반경 안의 적이 dur 초 동안 자기를 노린다 (보스는 절반), every 초에 한 번. at 이 있으면 HP 그 아래일 때만
     for (const q of st.provTaunt) {
