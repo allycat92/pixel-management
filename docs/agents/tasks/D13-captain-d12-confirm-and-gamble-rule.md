@@ -43,4 +43,4 @@
 - 결정성 문: `node tools/sim/battle.js 100`(불일치 0·겹침 통과), 봇 md5(plain·`SIM_SHADOW=1`) = 위 새 기준, `node tools/sim/shadow.js 6 200 --check`, `node tools/fxpreview/check.js`, `node tools/world/check.js`, `python3 tools/world/export_v2.py --check`, `node tools/sim/endings.js 8 365`.
 
 ## 보고
-`gpt-qa.md` 「D13-captain-d12-confirm-and-gamble-rule」 절: 맨 위 결정표, §A·§B 표, 명령 전부와 결정성 문 결과. 다음 일감은 `D14-captain-merit-economy`(합류 보상 켬/끔).
+`gpt-qa.md` 「D13-captain-d12-confirm-and-gamble-rule」 절: 맨 위 결정표, §A·§B 표, 명령 전부와 결정성 문 결과. 다음 일감은 `D14-captain-d13-confirm-and-conversion`(D13 반영 확인·영입 의뢰 전환), 그다음 `D15-captain-merit-economy`(합류 보상 켬/끔).

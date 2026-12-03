@@ -16,9 +16,21 @@ Object.assign(Game, {
   boldStar() { return this.rankIndex() + 2; },
   // 지금 공개된 대장 과제 중 아직 못 채운 도박꾼 계열 조건이 있는가 (의뢰 카드 표시용)
   boldWanted() {
-    const s = this.state, t = s.track || {};
+    const s = this.state;
     return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && CAPTAIN_CHALLENGES[key]
-      && CAPTAIN_CHALLENGES[key].conds.some((cd) => cd.t === 'stat' && GAMBLE_KEYS.includes(cd.k) && (t[cd.k] || 0) < cd.min));
+      && CAPTAIN_CHALLENGES[key].conds.some((cd) => cd.t === 'stat' && GAMBLE_KEYS.includes(cd.k) && this.capStat(cd.k, key) < cd.min));
+  },
+  // 도박꾼 셈(gambles·bigGambles)은 그 대장 과제가 공개된 뒤부터 센다 (D13 총괄 결정 12-03 — 게임 시작부터 세면 공개 때 이미 다 차 있어
+  // 답 10 의 「기준 ★ 이상」 표시가 뜨지 않았다). cs.gb = 공개 때 찍은 누적값, null = 부장으로 나가 있다 과제로 돌아올 때 찍음.
+  // cs.gb 가 없는 이미 열린 과제(옛 저장)는 처음부터 센 옛 값 그대로 — 손해 없음. 연속(hardStreak)은 원래 값.
+  gambleBase() { const t = this.state.track || {}; return { gambles: t.gambles || 0, bigGambles: t.bigGambles || 0 }; },
+  gambleFresh(cs) { return !!cs && (cs.status === 'locked' || cs.gb !== undefined || (cs.status === 'foe' && cs.was === 'locked')); },
+  capStat(k, key) {
+    const v = (this.state.track || {})[k] || 0;
+    if (k !== 'gambles' && k !== 'bigGambles') return v;
+    const cs = key && this.state.captains && this.state.captains[key];
+    if (!this.gambleFresh(cs)) return v;
+    return cs.gb ? Math.max(0, v - (cs.gb[k] || 0)) : 0;
   },
   // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why, open }
   //   open: 그 대장의 과제가 공개된 날 (과제 'challenge' 가 된 날. 조건 window 가 여기서부터 센다 — checkCaptains)
@@ -92,8 +104,9 @@ Object.assign(Game, {
       case 'dayMax': return { ok: s.day <= cd.v, dead: s.day > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` };
       case 'mercsMax': return { ok: s.mercs.length <= cd.v, text: `길드 인원 ${cd.v}명 이하 (현재 ${s.mercs.length}명)` };
       case 'companies': return { ok: this.ownCompanies().length >= cd.min, text: `직속 용병단 ${cd.min}개 이상 (현재 ${this.ownCompanies().length})` };
-      case 'stat': { const v = t[cd.k] || 0; const ref = GAMBLE_KEYS.includes(cd.k) ? ` (지금 ★${this.boldStar() + (cd.k === 'bigGambles' ? 2 : 0)} 이상)` : '';
-        return { ok: v >= cd.min, text: `${STAT_NAMES_CAP[cd.k]}${ref} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}` }; }
+      case 'stat': { const v = this.capStat(cd.k, key); const ref = GAMBLE_KEYS.includes(cd.k) ? ` (지금 ★${this.boldStar() + (cd.k === 'bigGambles' ? 2 : 0)} 이상)` : '';
+        const since = (cd.k === 'gambles' || cd.k === 'bigGambles') && this.gambleFresh(key && s.captains && s.captains[key]) ? '공개 후 ' : '';
+        return { ok: v >= cd.min, text: `${since}${STAT_NAMES_CAP[cd.k]}${ref} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}` }; }
       case 'noDeath': { const v = s.day - (t.lastDeath || 0); return { ok: v >= cd.days, text: `최근 ${cd.days}일간 전사자 없음 (${Math.min(v, cd.days)}/${cd.days}일)` }; }
       case 'adv': { const v = s.mercs.filter((m) => m.adv).length; return { ok: v >= cd.min, text: `상급 이상 대원 ${own(v, cd.min)}` }; }
       case 'masters': { const v = s.mercs.filter((m) => m.master).length; return { ok: v >= cd.min, text: `최상급 대원 ${own(v, cd.min)}` }; }
@@ -140,9 +153,9 @@ Object.assign(Game, {
     CAPTAIN_PHASES.forEach((ph) => {
       if (s.phases[ph.key] !== 'locked' || r < ph.rank) return;
       s.phases[ph.key] = 'open';
-      ph.list.forEach((k) => { if (s.captains[k].status === 'locked') s.captains[k].status = 'challenge'; });
+      ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'locked') { cs.status = 'challenge'; cs.gb = this.gambleBase(); } });
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다
-      ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') cs.was = 'challenge'; });
+      ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') { cs.was = 'challenge'; cs.gb = null; } });
       const heard = ph.list.filter((k) => s.captains[k].status !== 'foe');
       this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (모집소)`, 'event');
       s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,

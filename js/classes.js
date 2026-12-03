@@ -625,13 +625,13 @@ const CAPTAIN_P = {
   khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
   siegemaster: { name: '공성 설계', role: '장갑 파괴', desc: '큰 적 피해 +30%; 자기 사거리 +20, 방어 무시 +30%', vsBig: 0.3, self: { range: 20, pierce: 0.3 } },
   inquisitorlord: { name: '심문', role: '적 치유 끊기', desc: '반경 60 적 받는 치유 -30%; 자기 치유를 받은 아군 3초 받는 피해 -10%', debuff: { r: 60, heal: 0.3 }, healBuff: { dr: 0.1, dur: 3 } },
-  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +60%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.6 } },  // was 자기 체력 +45% (D11 시범 12-03, 켬 0.933 → 띠 0.95); 반경 40·5% (D10 12-03)
+  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +70%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.7 } },  // D13 검토 12-03 시범: ×1.6 은 셋째 묶음 압도 24.7%·옛 갭 +29.73 이 한 판 안쪽 — ×1.7 은 자기 빌드 판정으로 세 묶음 갭 ≤25.7·압도 ≤22%, 팀 0.973 (D14 정식 확인). was ×1.6 (D12); 자기 체력 +45% (D11 시범 12-03, 켬 0.933 → 띠 0.95); 반경 40·5% (D10 12-03)
   frostjarl: { name: '겨울의 방벽', role: '둔화 전열', desc: '자기 방어 +20%; 반경 30 적 이동 -20%·공격 -8%', self: { def: 1.2 }, debuff: { r: 30, spd: 0.2, atk: 0.08 } },
   dragonslayer: { name: '용의 목을 벤 자', role: '거대 적 사냥', desc: '큰 적 피해 +35%; 용병단이 큰 적에게 받는 피해 -20%', vsBig: 0.35, aura: [{ r: 'group', bigDr: 0.2 }] },
   demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
   archmagus: { name: '대현자의 가르침', role: '마법 지원', desc: '용병단 마법사 범위 ×1.25·공격 +10%; 자기 사거리 +20', aura: [{ r: 'group', aoe: 1.25, atk: 0.1, cls: 'mage' }], self: { range: 20 } },
   lightbearer: { name: '새벽의 약속', role: '지속 치유', desc: '반경 50 아군 초당 1.5% 회복, 받는 치유 +15%', aura: [{ r: 50, regen: 0.015, healIn: 0.15 }] },
-  shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신; 자기 체력 +35%', onKill: { cdReset: true }, stealth: 4, self: { hp: 1.35 } },  // D12 받음 12-03 (조건부): 1.25 는 새 묶음 켬 하락, 1.35 두 묶음 통과·일인군단 L20 1.838/1.127/1.004 — 단독 켬 1.00 넘음(주인 보고), 다음 묶음에서 다시 확인. D11 시범 12-03: 갭 +35.2/+36.9 는 켬 팔이 이미 98% 라 궁극기를 깎아서는 못 줄인다(켬 1 SE 넘게 깎임·4단 1.70 위협, 독립 검토) — 끔 팔(0.709)을 올림. was 체력 보정 없음
+  shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신; 자기 체력 +35%', onKill: { cdReset: true }, stealth: 4, self: { hp: 1.35 } },  // D12 받음 12-03, D13 확정: 1.25 는 새 묶음 켬 하락, 1.35 는 자기 빌드 판정으로 세 묶음 통과·일인군단 L20 1.838/1.127/1.004 — 단독 켬 1.00 넘음은 주인 참고 표시(문 아님). D11 시범 12-03: 갭 +35.2/+36.9 는 켬 팔이 이미 98% 라 궁극기를 깎아서는 못 줄인다(켬 1 SE 넘게 깎임·4단 1.70 위협, 독립 검토) — 끔 팔(0.709)을 올림. was 체력 보정 없음
   titan: { name: '거인의 위압', role: '거대 전열', desc: '자기 체력 +20%, 기절 면역; 체력 40% 이하 받는 피해 -30%; 반경 30 적 공격 -10%', self: { hp: 1.2, stunImm: true }, lowHp: { at: 0.4, dr: 0.3 }, debuff: { r: 30, atk: 0.1 } },
 };
 Object.entries(CAPTAIN_P).forEach(([k, p]) => { CAPTAIN_CLASSES[k].lead.p = p; });
