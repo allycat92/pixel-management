@@ -316,7 +316,7 @@ const CAPTAIN_CLASSES = {
     [SK.heal('응급 처치', 1.7, 70, 1.05), SK.heal('야전 병원', 1.3, 60, 9, { aoe: 40 })], { hp: 0.5 }),
   fixer: cap('해결사', 'rogue', '돈만 주면 무슨 일이든 처리하는 뒷골목의 해결사.', L('#2a2a2a', '#c9c2b8', 'hood', 'dagger'),
     { name: '뒷거래', power: 0.02, types: { sabotage: 0.2, rescue: 0.2 }, cls: { rogue: 0.08 }, party: { gold: 0.15 } },
-    // D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check): was 짧은 칼 ×1.05·빈사 0.3 · 뒤치기 ×2.0·8초
+    // D10 측정점 적용 (2026-12-03, 총괄 결정 — GPT 권고는 「조정」, 띠 0.95 밑·바닥 0.90 위 0.917): was 짧은 칼 ×1.05·빈사 0.3 · 뒤치기 ×2.0·8초
     [SK.melee('짧은 칼', 1.9, 0.7, { exec: 0.4 }), SK.melee('뒤치기', 2.4, 7, { dash: true, exec: 0.6 })]),
   veteran: cap('노병', 'warrior', '서른 번의 전쟁을 살아 돌아온 백발의 병사. 젊은 대원들이 그를 따른다.', L('#5a5a4a', '#c9c2b8', 'helmet', 'sword'),
     { name: '노병의 관록', power: 0.07, types: { defense: 0.1, warDefense: 0.1 } },
@@ -328,7 +328,7 @@ const CAPTAIN_CLASSES = {
     [SK.shot('바람 화살', 'arrow', 1.0, 100, 0.7), SK.shot('질풍 연사', 'arrow', 0.8, 100, 7, { hits: 4 })], { dex: 0.5 }),
   shadowlord: cap('그림자 두목', 'rogue', '뒷골목을 주름잡던 두목. 돈 냄새를 맡고, 어둠 속 일을 처리한다.', L('#1a1420', '#d9a441', 'hood', 'dagger'),
     { name: '밤의 계약', power: 0.03, cls: { rogue: 0.12 }, types: { sabotage: 0.2, rescue: 0.2, counterspy: 0.2 }, party: { gold: 0.18 } },
-    // D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check): was 뒷골목 칼질 ×1.05 · 독 묻은 투척 ×1.2·7초
+    // D10 측정점 적용 (2026-12-03, 총괄 결정 — GPT 권고는 「조정」, 띠 0.95 밑·바닥 0.90 위 0.926): was 뒷골목 칼질 ×1.05 · 독 묻은 투척 ×1.2·7초
     [SK.melee('뒷골목 칼질', 1.3, 0.7, { exec: 0.4 }), SK.shot('독 묻은 투척', 'dagger', 1.4, 60, 6.5, { hits: 3 })]),
   bard: cap('음유 검객', 'rogue', '노래와 검을 함께 다루는 떠돌이 검객. 그의 노래가 들리면 대원들이 힘을 낸다.', L('#7a2a5a', '#f2c94c', 'hat', 'dagger'),
     { name: '행군가', power: 0.03, party: { success: 0.05, gold: 0.1, noMoraleLoss: true } },
@@ -390,7 +390,7 @@ const CAPTAIN_CLASSES = {
     [SK.heal('정화', 1.6, 70, 1.05), SK.shot('화형 선고', 'fire', 1.6, 80, 9, { aoe: 16, stun: 0.5 })], { int: 0.5 }),
   pirateking: cap('해적왕', 'rogue', '붉은 돛 함대의 주인. 약탈할 것이 있는 곳이면 어디든 간다.', L('#7a1a1a', '#1b1420', 'hat', 'dagger'),
     { name: '붉은 돛', power: 0.03, types: { raid: 0.15 }, party: { gold: 0.2 } },
-    // D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check): was 커틀러스 ×1.1 · 갈고리 사슬 ×1.3·8초
+    // D10 측정점 적용 (2026-12-03, 총괄 결정 — GPT 권고는 「조정」, 띠 0.95 밑·바닥 0.90 위 0.933, GPT 는 체력 1.3 점 0.903 권고): was 커틀러스 ×1.1 · 갈고리 사슬 ×1.3·8초
     [SK.melee('커틀러스', 1.65, 0.7), SK.shot('갈고리 사슬', 'dagger', 1.6, 70, 7, { hits: 2, stun: 0.6 })], { str: 0.5 }),
   frostjarl: cap('서리 영주', 'warrior', '서리 협곡의 영주. 북부의 겨울처럼 무너지지 않는다.', L('#4a6a8a', '#e8eef2', 'helmet', 'sword'),
     { name: '겨울의 방벽', power: 0.06, types: { defense: 0.2, warDefense: 0.2 }, cls: { warrior: 0.06 } },
@@ -607,10 +607,10 @@ const CAPTAIN_P = {
   huntress: { name: '사냥감 지정', role: '표적·둔화', act: 1, desc: '기본기로 맞힌 적(한 번에 1명)은 6초 동안 받는 피해 +12%·이동 -30%', onHit: { mark: [0.12, 6], hobble: [0.3, 6], one: true } },
   hedgemage: { name: '실전 마법', role: '마법 지원', desc: '용병단 마법사 공격 +15%; 자기 범위 ×1.3', aura: [{ r: 'group', atk: 0.15, cls: 'mage' }], self: { aoe: 1.3 } },
   fieldmedic: { name: '야전 의술', role: '지속 치유', desc: '반경 56 아군 초당 최대 체력 1.9% 회복', aura: [{ r: 56, regen: 0.019 }] },  // was 반경 50 초당 1.5% (D5 시범 A 12-03)
-  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +30%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.3 } },  // was 공격 +8% (3번), 체력 보정 없음 (D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check))
+  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +30%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.3 } },  // was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
   veteran: { name: '노병의 관록', role: '버티기', desc: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%, 패주 기준 ×0.8', allyDown: { dr: 0.08, max: 3 }, aura: [{ r: 'group', stunRes: 0.3 }], routMul: 0.8 },
   windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15; 시작 6초 용병단 공격 +15%', aura: [{ r: 'group', range: 15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },
-  shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +45%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.45 } },  // was 용병단 도적 +25% (D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check))
+  shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +45%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.45 } },  // was 용병단 도적 +25% (D10 12-03)
   bard: { name: '행군가', role: '사기', desc: '용병단 공격 +17%·이동 +10%; 패주 기준 ×0.8; 자기 체력 +15%', aura: [{ r: 'group', atk: 0.17, spd: 0.1 }], routMul: 0.8, self: { hp: 1.15 } },  // 체력 +15% (D10 받음 12-03); was 공격 +10% (D5 시범 B 12-03)
   beastmaster: { name: '무리의 우두머리', role: '소환', act: 1, desc: '늑대 한 마리가 늘 함께 싸운다 (오르가 체력 20%·공격 ×0.4); 큰 적 피해 +20%', summon: { n: 1, hp: 0.2, atk: 0.4 }, vsBig: 0.2 },
   runesmith: { name: '룬 각인', role: '보호막', desc: '용병단 전원 시작 보호막(최대 체력 12%); 자기 방어 +15%', opening: { shield: 0.12, scope: 'group' }, self: { def: 1.15 } },
@@ -625,7 +625,7 @@ const CAPTAIN_P = {
   khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
   siegemaster: { name: '공성 설계', role: '장갑 파괴', desc: '큰 적 피해 +30%; 자기 사거리 +20, 방어 무시 +30%', vsBig: 0.3, self: { range: 20, pierce: 0.3 } },
   inquisitorlord: { name: '심문', role: '적 치유 끊기', desc: '반경 60 적 받는 치유 -30%; 자기 치유를 받은 아군 3초 받는 피해 -10%', debuff: { r: 60, heal: 0.3 }, healBuff: { dr: 0.1, dur: 3 } },
-  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +45%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.45 } },  // was 반경 40·5% (D10 받음 (2026-12-03, GPT-QA D10-captain-retune-check))
+  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +45%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.45 } },  // was 반경 40·5% (D10 12-03)
   frostjarl: { name: '겨울의 방벽', role: '둔화 전열', desc: '자기 방어 +20%; 반경 30 적 이동 -20%·공격 -8%', self: { def: 1.2 }, debuff: { r: 30, spd: 0.2, atk: 0.08 } },
   dragonslayer: { name: '용의 목을 벤 자', role: '거대 적 사냥', desc: '큰 적 피해 +35%; 용병단이 큰 적에게 받는 피해 -20%', vsBig: 0.35, aura: [{ r: 'group', bigDr: 0.2 }] },
   demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
@@ -683,14 +683,14 @@ const CAPTAIN_ULT = {
   fieldmedic: { name: '야전 수술', cat: 'R', fire: 0.6086, trig: [['down', 1]], fx: 'surgery', hp: 0.4, heals: 2, heal: 2.0,
     desc: '쓰러진 아군을 체력 40%로 일으키고 (부활 상한 안에서), 가장 다친 아군 2명 치유 ×2.0' },
   fixer: { name: '청부 완료', cat: 'D', fire: 0.8841, fb: 0.35, trig: [['bigLow', 0.5], ['and', ['leaderLow', 0.5], ULT_PRESS_LEAD]], fx: 'contract', dmg: 4, exec: 1.0, n: 2, dmg2: 2.7,
-    desc: '그 대상에게 순간 이동해 ×4.0 (빈사 +100%), 이어 체력이 가장 낮은 적 2명 ×2.7', was: 'P3 ×3.5·×2.4 (D4 조정 12-02); 문서 ×3.0·×2.0' },
+    desc: '그 대상에게 순간 이동해 ×4.0 (빈사 +100%), 이어 체력이 가장 낮은 적 2명 ×2.7', was: 'D10 12-03 (이전 fb 0.45); P3 ×3.5·×2.4 (D4 조정 12-02); 문서 ×3.0·×2.0' },
   veteran: { name: '서른 번의 전쟁', cat: 'P', fire: 0.7887, trig: [['selfHp', 0.4]], fx: 'undying', dur: 4.5, r: 50, heal: 0.65,
     desc: '4.5초 동안 용병단 누구도 쓰러지지 않음 (체력 1에서 버팀), 끝날 때 반경 50 치유 ×0.65', was: 'P3 6초·×0.8 (D4 조정 12-02)' },
   // ── 초반 갈래 ──
   windhunter: { name: '폭풍의 눈', cat: 'D', fire: 0.6125, trig: [['and', ['or', ['foesDown', 0.5], ['foeFlee']], ULT_PRESS]], fx: 'volley', n: 10, every: 0.2, dmg: 1.1,
     desc: '2초 동안 화살 10발 — 달아나는 적·체력 낮은 적 먼저 ×1.1' },
   shadowlord: { name: '밤의 청산', cat: 'D', fire: 0.8624, trig: [['and', ['foeLow', 2, 0.55], ['allyLowN', 2, 0.5]]], fx: 'nightpurge', r: 50, dot: 0.48, dur: 6, antiheal: 0.5,
-    desc: '반경 50 적 전원 독 (초당 ×0.48, 6초) + 받는 치유 -50%', was: 'P3 초당 ×0.6, 조건 적 3명 50%·압박 50% (D4 조정 12-02); 문서 ×0.5' },
+    desc: '반경 50 적 전원 독 (초당 ×0.48, 6초) + 받는 치유 -50%', was: 'D10 12-03 (이전 압박 아군 누군가 45%); P3 초당 ×0.6, 조건 적 3명 50%·압박 50% (D4 조정 12-02); 문서 ×0.5' },
   bard: { name: '영웅의 발라드', cat: 'B', fire: 0.3906, trig: [['down', 1]], fx: 'ballad', dur: 10, atk: 0.3, spd: 0.2, per: 0.1,
     desc: '10초 동안 용병단 패주 안 함 + 공격 +30%·이동 +20%, 쓰러진 아군 1명마다 공격 +10% 더', was: '문서 +25%' },
   beastmaster: { name: '늑대 왕의 사냥', cat: 'C', fire: 0.8543, trig: [['and', ['foesNear', 1, 30], ['selfHp', 0.75]]], fx: 'wolves', n: 2, hp: 0.25, atk: 0.5, dur: 8, pounce: 0.5,

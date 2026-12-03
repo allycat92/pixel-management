@@ -370,12 +370,12 @@ const HEROES = {
 // - 이후 길드 등급에 따라 시기별 대장들의 '영입 과제'가 공개된다. 과제를 달성하면 그 대장의 영입 의뢰(2장)가 열리고,
 //   완수하면 합류한다. 과제끼리 서로 부딪혀서 한꺼번에 이루기 어렵지만, 효율적이거나 과감한 플레이로 여러 명을 얻을 수 있다.
 const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran'];
-// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 시안은 L20 팀 지표(D9, 궁극기 켬) 순 —
+// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 첫 시안(옛)은 L20 팀 지표(D9, 궁극기 켬) 순 —
 // 쉬움 전술가 1.43·떠돌이 마법사 1.23·덫사냥꾼 1.17 / 보통 노병 1.10·창기병 1.07·바렌 1.00 / 어려움 야전 의무관 0.97·철벽 수호자 0.95·해결사 0.75(D10 하한 시안).
 // 자연 진행 자료(GPT D10 §E)로 다시 맞춘다. 표시만 하고 규칙에는 쓰지 않는다. STARTER_CAPTAINS 순서는 봇 md5 때문에 그대로 둔다(화면에서만 정렬).
-// D10 §E (12-03, 창설 고정 24판: 진행 속도·부상·금고·L5/L10 지표)로 고침: 의무관 어려움→쉬움, 바렌 보통→쉬움, 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75),
-// 덫사냥꾼 쉬움→보통, 철벽 어려움→보통, 창기병 보통→어려움. 해결사는 D10 상향 뒤에도 어려움(0.92).
-const STARTER_DIFFICULTY = { tactician: 1, fieldmedic: 1, blademaster: 1, veteran: 2, huntress: 2, ironwall: 2, hedgemage: 2, lancer: 3, fixer: 3 };
+// D10 §E (12-03, 창설 고정 24판 — 216판 전부 구원, 차이는 진행 속도·부상·금고·L5/L10 지표): GPT 가 우선 다시 보라고 한 둘만 옮김 —
+// 야전 의무관 어려움→보통(D·C 도달 빠르고 부상 적음), 떠돌이 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75). 나머지 경계는 24판 잡음 안이라 D11 §C 재측정 뒤.
+const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, veteran: 2, lancer: 2, blademaster: 2, hedgemage: 2, fieldmedic: 2, ironwall: 3, fixer: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
@@ -422,7 +422,7 @@ const CAPTAIN_CHALLENGES = {
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
   demonhunter: { name: '재앙과 싸운 자', tier: 2, conds: [{ t: 'calamity' }, { t: 'stat', k: 'calamity', min: 1 }, { t: 'noDeath', days: 20 }] },
   archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
-  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 12 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
+  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 14 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
 };
