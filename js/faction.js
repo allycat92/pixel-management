@@ -1137,6 +1137,8 @@ Object.assign(Game, {
     let st = cs.was || 'lost';
     if (st === 'locked' && ph && s.phases && s.phases[ph.key] !== 'locked') st = 'challenge';
     cs.status = st;
+    // 과제로 돌아오면 그날이 공개일 (부장으로 나가 있던 동안 기한(window)이 흐르지 않게)
+    if (st === 'challenge') cs.open = s.day;
     delete cs.was;
   },
   // 영웅 i 가 더는 나오지 않는다 (꺾였거나 흩어짐): 그 영웅의 「영웅 토벌」 의뢰를 내리고, 그 영웅이 지휘하던(적 쪽)·동행하던(편승, 아군 쪽)

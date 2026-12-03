@@ -279,7 +279,7 @@ const CAPTAIN_STYLE = {
 };
 // 기본기(acts[0])는 5인 용병대 설계 P1 (docs/plans/2026-12-02_company5_captain_lieutenant.md §5.1, 주인 「추천대로」 12-02)에 따라
 // 같은 레벨·같은 역할 최상급 대원의 가장 센 기본기(공격력까지 곱한 e) 이상으로 맞췄다. 이미 넘던 7명(해결사·그림자 두목·마검사·해방 검투사·
-// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다 (D5 기본 키트 시범 — 야전 의무관·순례 기사·음유 검객 — 과 D6 시범 — 전쟁군주·해방 검투사, 궁극기 수치 포함 — 은 기본기·특기·lead.p 를 함께 바꿨다, 12-03). 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기 ult 는 P3 (아래 CAPTAIN_ULT).
+// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다 (D5 기본 키트 시범 — 야전 의무관·순례 기사·음유 검객 — 과 D6 시범 — 전쟁군주·해방 검투사, 궁극기 수치 포함 — 은 기본기·특기·lead.p 를 함께 바꿨다, 12-03; D8 하한 시범 — 전쟁군주·퇴역 제독·서리 영주·마귀 사냥꾼·마검사·대심문관 — 은 기본기, 퇴역 제독은 특기·lead.p·궁극기까지, 12-03). 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기 ult 는 P3 (아래 CAPTAIN_ULT).
 // cap(style, 외형, 지휘, 액티브, 보정): tilt는 능력치 쏠림 (기본치 +2, 성장 +0.4)
 function cap(name, style, desc, look, lead, acts, tilt = {}) {
   const st = CAPTAIN_STYLE[style];
@@ -345,7 +345,8 @@ const CAPTAIN_CLASSES = {
   // ── 중반 영입 과제 대상 1 (6) ──
   spellblade: cap('마검사', 'mage', '검과 마법을 함께 다루는 이단의 기사. 마법사들의 힘을 한데 모은다.', L('#2a2a6a', '#7fd6e8', 'none', 'sword'),
     { name: '마력 공명', power: 0.04, cls: { mage: 0.15 }, types: { magic: 0.2 } },
-    [SK.melee('마력검', 1.2, 1.0, { aoe: 8 }), SK.shot('비검', 'bolt', 1.6, 80, 8, { hits: 2 })], { str: 1 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 마력검 ×1.2
+    [SK.melee('마력검', 1.5, 1.0, { aoe: 8 }), SK.shot('비검', 'bolt', 1.6, 80, 8, { hits: 2 })], { str: 1 }),
   saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
     { name: '빛의 가호', power: 0.03, cls: { cleric: 0.1 }, party: { death: 0.3, injury: 0.75 } },
     [SK.heal('빛의 손길', 1.45, 70, 1.05), SK.melee('성광 일격', 1.6, 8, { aoe: 14, stun: 0.4 })], { str: 0.5, hp: 0.5 }),
@@ -358,7 +359,8 @@ const CAPTAIN_CLASSES = {
     [SK.melee('사슬 휘두르기', 1.18, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 1.92, 7.5, { stun: 0.8 })], { str: 1 }),
   admiral: cap('퇴역 제독', 'archer', '자유 도시 함대를 이끌던 노제독. 바다 위의 전술을 땅에서도 쓴다.', L('#1a2a5a', '#f2c94c', 'hat', 'bow'),
     { name: '함대 지휘', power: 0.03, types: { escort: 0.15, battle: 0.1 }, party: { days: -1 } },
-    [SK.shot('석궁 사격', 'bolt', 1.45, 100, 0.95), SK.shot('함포 지원', 'fire', 1.6, 120, 10, { aoe: 22 })], { int: 0.5 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data, D7 재시험 안 + 기본기 ×1.75): was 석궁 사격 ×1.45 · 함포 지원 ×1.6 재사용 10초
+    [SK.shot('석궁 사격', 'bolt', 1.75, 100, 0.95), SK.shot('함포 지원', 'fire', 1.85, 120, 9, { aoe: 22 })], { int: 0.5 }),
   elfwarden: cap('엘프 숲지기', 'archer', '은빛 숲 순찰대를 이끄는 엘프. 숲의 허락 없이는 아무도 지나가지 못한다.', L('#2f6a3a', '#e8e4d8', 'band', 'bow'),
     { name: '숲의 수호대', power: 0.02, cls: { archer: 0.15 }, types: { explore: 0.15 }, party: { success: 0.03 } },
     [SK.shot('은잎 화살', 'arrow', 1.05, 110, 0.7), SK.shot('숲의 분노', 'arrow', 0.9, 110, 8, { hits: 4, stun: 0.3 })], { dex: 0.5 }),
@@ -367,7 +369,8 @@ const CAPTAIN_CLASSES = {
   warlord: cap('전쟁군주', 'warrior', '수많은 전쟁을 치른 지휘관. 세력 분쟁과 결전에서 진가를 발휘한다.', L('#5a3a1a', '#d6455d', 'helmet', 'sword'),
     { name: '군세 통솔', power: 0.03, types: { raid: 0.15, siege: 0.15, warDefense: 0.15, battle: 0.15 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 전쟁 도끼 ×1.25 · 돌격 나팔 공격 +30% 재사용 11초
-    [SK.melee('전쟁 도끼', 1.36, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.34, dur: 6 }, 50, 10)], { hp: 0.5 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 전쟁 도끼 ×1.36
+    [SK.melee('전쟁 도끼', 1.65, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.34, dur: 6 }, 50, 10)], { hp: 0.5 }),
   khan: cap('초원의 칸', 'archer', '말 위에서 태어난 유목 군주. 빠르게 치고 빠지는 전쟁을 안다.', L('#8a5a2a', '#e8c86a', 'band', 'bow'),
     { name: '기마 돌격', power: 0.04, types: { raid: 0.15, battle: 0.15 }, cls: { archer: 0.08, warrior: 0.08 }, party: { days: -1 } },
     [SK.shot('기마 사격', 'arrow', 1.15, 95, 0.75), SK.melee('기마 돌격', 1.5, 8, { dash: true, stun: 0.6 })], { str: 0.5, hp: 0.5 }),
@@ -376,13 +379,15 @@ const CAPTAIN_CLASSES = {
     [SK.shot('쇠뇌', 'bolt', 1.55, 110, 1.0), SK.shot('투석 사격', 'fire', 1.8, 130, 10, { aoe: 24 })], { str: 0.5, int: 0.5 }),
   inquisitorlord: cap('대심문관', 'cleric', '교단 심문소를 이끄는 냉혹한 사제. 이단과 첩자를 가려내는 데 실수가 없다.', L('#4a1a1a', '#f2c94c', 'hood', 'mace'),
     { name: '심문', power: 0.05, types: { counterspy: 0.25 }, party: { death: 0.6 } },
-    [SK.heal('정화', 1.4, 70, 1.05), SK.shot('화형 선고', 'fire', 1.6, 80, 9, { aoe: 16, stun: 0.5 })], { int: 0.5 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 정화 치유 ×1.4
+    [SK.heal('정화', 1.6, 70, 1.05), SK.shot('화형 선고', 'fire', 1.6, 80, 9, { aoe: 16, stun: 0.5 })], { int: 0.5 }),
   pirateking: cap('해적왕', 'rogue', '붉은 돛 함대의 주인. 약탈할 것이 있는 곳이면 어디든 간다.', L('#7a1a1a', '#1b1420', 'hat', 'dagger'),
     { name: '붉은 돛', power: 0.03, types: { raid: 0.15 }, party: { gold: 0.2 } },
     [SK.melee('커틀러스', 1.1, 0.7), SK.shot('갈고리 사슬', 'dagger', 1.3, 70, 8, { hits: 2, stun: 0.6 })], { str: 0.5 }),
   frostjarl: cap('서리 영주', 'warrior', '서리 협곡의 영주. 북부의 겨울처럼 무너지지 않는다.', L('#4a6a8a', '#e8eef2', 'helmet', 'sword'),
     { name: '겨울의 방벽', power: 0.06, types: { defense: 0.2, warDefense: 0.2 }, cls: { warrior: 0.06 } },
-    [SK.melee('서리 도끼', 1.4, 1.0, { stun: 0.2 }), SK.melee('빙결 강타', 1.5, 9, { aoe: 18, stun: 0.8 })], { hp: 1 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 서리 도끼 ×1.4
+    [SK.melee('서리 도끼', 1.7, 1.0, { stun: 0.2 }), SK.melee('빙결 강타', 1.5, 9, { aoe: 18, stun: 0.8 })], { hp: 1 }),
 
   // ── 후반 영입 과제 대상 (6) ──
   dragonslayer: cap('용살자', 'warrior', '고룡의 비늘을 꿰뚫은 전설의 전사. 재앙 앞에서 물러선 적이 없다.', L('#6a1a14', '#f39c12', 'helmet', 'sword'),
@@ -390,7 +395,8 @@ const CAPTAIN_CLASSES = {
     [SK.melee('용살검', 1.65, 1.0, { exec: 0.3 }), SK.melee('용의 목 베기', 2.4, 10, { dash: true, exec: 1.0 })], { str: 1.5 }),
   demonhunter: cap('마귀 사냥꾼', 'cleric', '마계의 문 너머까지 다녀왔다는 퇴마사. 죽음의 냄새를 맡는다.', L('#2a2a3a', '#c9c2b8', 'hood', 'mace'),
     { name: '퇴마의 인장', power: 0.06, types: { counterspy: 0.2 }, vsCalamity: 0.2, party: { death: 0.4 } },
-    [SK.shot('은탄', 'bolt', 1.6, 80, 0.85), SK.heal('퇴마의 빛', 1.2, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),
+    // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 은탄 ×1.6
+    [SK.shot('은탄', 'bolt', 1.8, 80, 0.85), SK.heal('퇴마의 빛', 1.2, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),
   archmagus: cap('대현자', 'mage', '세상에 남은 마지막 대현자. 별을 떨어뜨리는 주문을 안다.', L('#1a1a4a', '#f2f2ff', 'hat', 'staff'),
     { name: '대현자의 가르침', power: 0.06, cls: { mage: 0.15 }, types: { magic: 0.2 }, vsCalamity: 0.15 },
     [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30 })], { int: 1.5 }),
@@ -602,7 +608,7 @@ const CAPTAIN_P = {
   saintknight: { name: '빛의 가호', role: '보호', desc: '반경 50 아군 받는 피해 -12%; 아군이 체력 30% 이하가 되면 보호막 15% (아군마다 한 번)', aura: [{ r: 50, dr: 0.12 }], ward: { at: 0.3, shield: 0.15 } },
   hexer: { name: '저주 거래', role: '약화', desc: '반경 60 적 공격 -12%; 맞힌 적은 4초 동안 받는 피해 +10%', debuff: { r: 60, atk: 0.12 }, onHit: { mark: [0.1, 4] } },
   liberator: { name: '쇠사슬을 끊은 자', role: '기절 저항', desc: '용병단 기절 저항 50%; 기절에서 풀린 아군 3.2초 공격 +35%', aura: [{ r: 'group', stunRes: 0.5 }], unstun: { atk: 0.35, dur: 3.2 } },  // was 3초 공격 +30% (D6 시범 12-03)
-  admiral: { name: '함포 엄호', role: '포격 지원', act: 1, desc: '8초마다 가장 밀집한 적에게 포탄 ×0.8 범위 20; 용병단 원거리 사거리 +10', every: { cd: 8, dmg: 0.8, aoe: 20 }, aura: [{ r: 'group', range: 10 }] },
+  admiral: { name: '함포 엄호', role: '포격 지원', act: 1, desc: '8초마다 가장 밀집한 적에게 포탄 ×0.9 범위 20; 용병단 원거리 사거리 +10', every: { cd: 8, dmg: 0.9, aoe: 20 }, aura: [{ r: 'group', range: 10 }] },  // was 포탄 ×0.8 (D8 시범 12-03)
   elfwarden: { name: '숲의 수호대', role: '후열 보호', desc: '용병단 후열(원거리·치유사) 받는 피해 -20%; 용병단 궁수 공격 +12%', aura: [{ r: 'group', dr: 0.2, back: true }, { r: 'group', atk: 0.12, cls: 'archer' }] },
   warlord: { name: '군세 통솔', role: '공포', desc: '시작 10초 용병단 공격 +18%; 처치마다 반경 60 적 공격 -5% (5번)', opening: { dur: 10, atk: 0.18, scope: 'group' }, onKill: { fear: { r: 60, atk: 0.05, max: 5 } } },  // was 공격 +15% (D6 시범 12-03)
   khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
@@ -691,8 +697,8 @@ const CAPTAIN_ULT = {
     desc: '적 전원에게 퍼짐: 받는 피해 +20%·받는 치유 -60% (8초)' },
   liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.6488, trig: [['and', ['allyStunned'], ['allyLow', 0.75]], ['and', ['foesNear', 3, 35, 1], ['allyLow', 0.44]]], fx: 'unchain', imm: 8, aoe: 22, dmg: 2.05, stun: 0.8,
     desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 22 ×2.05 기절 0.8초', was: 'P3 조건 아군 기절 (단, 압박 50%)만 (D4 조정 12-02); D6 시범 12-03 (이전 aoe 20·dmg 2.0)' },
-  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ULT_PRESS]], fx: 'barrage', n: 3, every: 0.7, aoe: 28, dmg: 1.6, stun: 0.4,
-    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 28 ×1.6 기절 0.4초' },
+  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ['allyLow', 0.35]]], fx: 'barrage', n: 3, every: 0.7, aoe: 26, dmg: 1.3, stun: 0.3,
+    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 26 ×1.3 기절 0.3초', was: 'D8 시범 12-03 (이전 aoe 28·dmg 1.6·stun 0.4, 압박 allyLow 0.5)' },
   elfwarden: { name: '세계수의 분노', cat: 'C', fire: 0.7691, trig: [['and', ['diver'], ['allyLow', 0.55]]], was: 'P3 조건 후열에 붙으면만 (D4 조정 12-02)', fx: 'roots', r: 30, root: 2, dmg: 1.5, dur: 6, dr: 0.25,
     desc: '우리 후열 주변 반경 30 적 전원 뿌리 묶기 2초 ×1.5 + 6초 숲 결계 (후열 받는 피해 -25%)' },
   // ── 중반 2 ──
