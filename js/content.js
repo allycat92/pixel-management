@@ -433,6 +433,32 @@ const CAPTAIN_CHALLENGES = {
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
 };
 
+// ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
+// 과제 카드에 미리 보이고(★ 단), 대장이 합류할 때(captainJoin) 준다. 영입 의뢰 금화 배율은 의뢰를 올릴 때(checkCaptains).
+//   lv: 합류 레벨 + (더해서 20 이상이 되면 19 에서 자른다 — 각성은 보상으로 주지 않는다), gear: 3단 이름 있는 장비(gifts),
+//   vet: 대장 계열 숙련병 수(고용비 없음, 숙소가 가득이면 그 고용비만큼 금화), rep: 명성, pay: 영입 의뢰 금화 배율
+// on: false — D12 측정(봇 md5 cade8256…) 동안 게임에서는 끈다. 도구는 스크립트 앞머리에 var MERIT_KNOBS = { on: true } (봇: SIM_MERIT_KNOBS).
+const CAPTAIN_MERIT = {
+  on: false,
+  tiers: {
+    1: { lv: 0, gear: false, vet: 0, rep: 0, pay: 1.3 },
+    2: { lv: 1, gear: false, vet: 1, rep: 40, pay: 1.3 },
+    3: { lv: 2, gear: true, vet: 1, rep: 80, pay: 1.5 },
+    4: { lv: 0, gear: false, vet: 0, rep: 80, pay: 1.5 },   // 4단은 대장 자체가 보상 — 날 능력치·장비를 더 얹지 않는다
+  },
+  gifts: {
+    beastmaster: { base: 'bow', name: '무리 어미의 뼈활', bonus: { dex: 10, str: 3 } },
+    runesmith: { base: 'mace', name: '브로크의 룬 망치', bonus: { str: 6, int: 5 } },
+    elfwarden: { base: 'bow', name: '세계수 가지 장궁', bonus: { dex: 10, int: 3 } },
+    archmagus: { base: 'staff', name: '별을 떨구는 지팡이', bonus: { int: 23 } },
+    lightbearer: { base: 'amulet', name: '새벽 성광의 부적', bonus: { hp: 26, int: 7 } },
+  },
+};
+if (typeof MERIT_KNOBS !== 'undefined' && MERIT_KNOBS) {
+  if (MERIT_KNOBS.on != null) CAPTAIN_MERIT.on = !!MERIT_KNOBS.on;
+  Object.entries(MERIT_KNOBS.tiers || {}).forEach(([t, v]) => Object.assign(CAPTAIN_MERIT.tiers[t], v));
+}
+
 const CAPTAINS = {
   // ── 창설 후보 ──
   blademaster: {

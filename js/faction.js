@@ -1307,7 +1307,7 @@ Object.assign(Game, {
       const c = this.makeContract({ province: p, type: 'magic', issuer, title: `${N.title} — ${h.name}`, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
       c.tbRecruit = h.cap;
       c.expires = STORY_EXPIRES;
-      c.reward = Math.round(c.reward * 1.3);
+      c.reward = Math.round(c.reward * this.captainMerit(h.cap).pay);   // 영입 의뢰와 같은 단별 금화 배율 (CAPTAIN_MERIT, 꺼져 있으면 ×1.3)
       c.rep *= 2;
       s.contracts.unshift(c);
       if (!h.posted) {

@@ -173,7 +173,7 @@ Object.assign(Game, {
       const c = this.makeContract({ province: ch.province, type: ch.type, issuer, enemy: ch.enemy, title: ch.title, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
       c.capStory = { key, ch: cs.ch };
       c.expires = STORY_EXPIRES;
-      c.reward = Math.round(c.reward * 1.3);
+      c.reward = Math.round(c.reward * this.captainMerit(key).pay);
       c.rep *= 2;
       s.contracts.unshift(c);
       this.log(`영입 의뢰 「${ch.title}」 (${C.name} ${cs.ch + 1}/${C.chapters.length}장)이 올라왔습니다.`, 'event');
@@ -191,15 +191,47 @@ Object.assign(Game, {
     s.pendingReports.push({ special: 'dialog', captain: story.key, title: `${ch.title} — 완료`, lines: ch.after, foot: '' });
   },
 
-  captainJoin(key, before = [], r) {
-    const s = this.state, C = CAPTAINS[key], cs = s.captains[key];
+  // 단별 합류 보상 (CAPTAIN_MERIT, plan v2.3). 꺼져 있으면 단과 무관하게 옛 값(의뢰 금화 ×1.3, 나머지 없음)
+  captainMerit(key) {
+    const ch = CAPTAIN_CHALLENGES[key], tier = ch && ch.tier;
+    const t = CAPTAIN_MERIT.on && tier && CAPTAIN_MERIT.tiers[tier];
+    if (!t) return { tier: tier || 0, lv: 0, gear: null, vet: 0, rep: 0, pay: 1.3 };
+    return { tier, lv: t.lv, gear: t.gear ? CAPTAIN_MERIT.gifts[key] || null : null, vet: t.vet, rep: t.rep, pay: t.pay };
+  },
+  // 카드·합류 알림에 쓰는 보상 한 줄 (없으면 '')
+  captainMeritText(key) {
+    const M = this.captainMerit(key), out = [];
+    if (M.lv) out.push(`Lv+${M.lv}`);
+    if (M.gear) out.push(`「${M.gear.name}」`);
+    if (M.vet) out.push(`숙련 ${CLASSES[CAPTAIN_CLASSES[key].style].name} ${M.vet}명`);
+    if (M.rep) out.push(`명성 +${M.rep}`);
+    return out.join(', ');
+  },
+
+  captainJoin(key, before = [], r = Math.random) {
+    const s = this.state, C = CAPTAINS[key], cs = s.captains[key], M = this.captainMerit(key);
     const ph = this.captainPhase(key);
-    const level = Math.max(ph ? ph.level : 2, this.rankIndex() * 2 + 2);
+    const base = Math.max(ph ? ph.level : 2, this.rankIndex() * 2 + 2);
+    // 보상 레벨은 각성(L20)을 넘기지 않는다: 원래 20 미만이면 19 에서 자름 (원래 20 이상이면 그대로)
+    const level = M.lv ? (base >= 20 ? base : Math.min(base + M.lv, 19)) : base;
     const m = this.makeNamedCaptain(key, level, r);
     cs.status = 'joined';
     s.mercs.push(m);
-    this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.`, 'good');
+    const gains = [];
+    if (M.gear) { const it = this.makeUniqueItem(M.gear); s.inventory.push(it); gains.push(`이름 있는 장비 「${it.name}」`); }
+    for (let i = 0; i < M.vet; i++) {
+      const cls = CAPTAIN_CLASSES[key].style;
+      if (this.bedsUsed() >= this.capacity()) {
+        const g = this.unitHireCost(cls, true);
+        s.gold += g; gains.push(`숙소가 가득해 숙련병 대신 금화 +${g}`);
+      } else {
+        const u = this.makeUnit(cls, this.veteranLevel(), r);
+        s.mercs.push(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
+      }
+    }
+    if (M.rep) { s.rep += M.rep; gains.push(`명성 +${M.rep}`); }
+    this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}`, 'good');
     s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],
-      foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.` });
+      foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.${gains.length ? ` 합류 보상 — ${gains.join(', ')}.` : ''}` });
   },
 });
