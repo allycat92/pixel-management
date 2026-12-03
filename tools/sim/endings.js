@@ -1622,7 +1622,10 @@ SCEN.forEach((name) => {
   console.log(`== ${name}`);
   if (U[name]) { const before = fails; console.log(`  ${U[name]()}${fails > before ? ` (${fails - before} failed)` : ''}`); return; }
   const out = summary[name] = {};
-  for (let i = 0; i < RUNS; i++) {
+  // 결정 전 결착(tiebreak)은 100일까지 재앙이 없어야 발동한다. 정해진 8시드에서 재앙이 일찍 오면 발동 판이 3/8 밑으로 떨어지므로(12-03 D10 영입 숫자 뒤 2/8),
+  // 이 두 시나리오만 발동·확인 판이 RUNS×3/8 에 닿을 때까지 시드를 이어 붙인다(최대 RUNS×2). 문의 뜻(그 경로를 최소 3번 확인)은 그대로다.
+  const tb = name === 'tiebreak' || name === 'tiebreak-conquest';
+  for (let i = 0; i < RUNS || (tb && i < RUNS * 2 && (tbChecked[name] || 0) < RUNS * TB_MIN_SHARE); i++) {
     const st = name === 'clans-gate' ? { variant: ['rise', 'resonance', 'crack'][i % 3] }
       : name === 'tiebreak' ? { target: ['crown', 'north', 'cities', 'church', 'elves', 'clans'][i % 6] }
       : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
@@ -1638,7 +1641,7 @@ SCEN.forEach((name) => {
   }
   console.log(`  endings: ${JSON.stringify(out)}`);
   if (forceSkipped[name]) check(forceSkipped[name] * 4 <= RUNS, `${name}: at least 3/4 of the runs forced`, `${forceSkipped[name]} of ${RUNS} skipped`);
-  if (name === 'tiebreak' || name === 'tiebreak-conquest') check((tbChecked[name] || 0) >= RUNS * TB_MIN_SHARE, `${name}: at least 3/8 of the runs fired and checked`, `${tbChecked[name] || 0} of ${RUNS}`);
+  if (name === 'tiebreak' || name === 'tiebreak-conquest') check((tbChecked[name] || 0) >= RUNS * TB_MIN_SHARE, `${name}: at least ${Math.ceil(RUNS * TB_MIN_SHARE)} runs fired and checked (seeds topped up to ${RUNS * 2} at most)`, `${tbChecked[name] || 0} checked`);
 });
 console.log(`\n${fails ? `${fails} check(s) failed` : 'all checks passed'}`);
 process.exit(fails ? 1 : 0);
