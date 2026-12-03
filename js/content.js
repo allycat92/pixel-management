@@ -370,10 +370,12 @@ const HEROES = {
 // - 이후 길드 등급에 따라 시기별 대장들의 '영입 과제'가 공개된다. 과제를 달성하면 그 대장의 영입 의뢰(2장)가 열리고,
 //   완수하면 합류한다. 과제끼리 서로 부딪혀서 한꺼번에 이루기 어렵지만, 효율적이거나 과감한 플레이로 여러 명을 얻을 수 있다.
 const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran'];
-// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 시안은 L20 팀 지표(D9, 궁극기 켬) 순 —
+// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 첫 시안(옛)은 L20 팀 지표(D9, 궁극기 켬) 순 —
 // 쉬움 전술가 1.43·떠돌이 마법사 1.23·덫사냥꾼 1.17 / 보통 노병 1.10·창기병 1.07·바렌 1.00 / 어려움 야전 의무관 0.97·철벽 수호자 0.95·해결사 0.75(D10 하한 시안).
 // 자연 진행 자료(GPT D10 §E)로 다시 맞춘다. 표시만 하고 규칙에는 쓰지 않는다. STARTER_CAPTAINS 순서는 봇 md5 때문에 그대로 둔다(화면에서만 정렬).
-const STARTER_DIFFICULTY = { tactician: 1, hedgemage: 1, huntress: 1, veteran: 2, lancer: 2, blademaster: 2, fieldmedic: 3, ironwall: 3, fixer: 3 };
+// D10 §E (12-03, 창설 고정 24판 — 216판 전부 구원, 차이는 진행 속도·부상·금고·L5/L10 지표): GPT 가 우선 다시 보라고 한 둘만 옮김 —
+// 야전 의무관 어려움→보통(D·C 도달 빠르고 부상 적음), 떠돌이 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75). 나머지 경계는 24판 잡음 안이라 D11 §C 재측정 뒤.
+const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, veteran: 2, lancer: 2, blademaster: 2, hedgemage: 2, fieldmedic: 2, ironwall: 3, fixer: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
@@ -399,29 +401,29 @@ const CAPTAIN_CHALLENGES = {
   windhunter: { name: '질풍 같은 성장', tier: 2, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },
   shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
   bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
-  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 42 }] },
-  runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 6000 }, { t: 'window', d: 40 }] },
-  pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 22 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
+  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 38 }] },
+  runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 4500 }, { t: 'window', d: 45 }] },
+  pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 8 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 30 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -10 }] },
-  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -10 }, { t: 'standing', f: 'cities', min: 10 }] },
-  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 15 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }] },
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 20 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -10 }] },
+  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 10 }] },
+  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 10 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 50 }, { t: 'gold', min: 12000 }, { t: 'window', d: 60 }] },
-  elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }] },
+  elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
-  warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 13 }, { t: 'companies', min: 4 }, { t: 'window', d: 35 }] },
-  khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 6 }, { t: 'standing', f: 'clans', min: 20 }, { t: 'alive', f: 'clans' }] },
-  siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 3 }, { t: 'window', d: 60 }] },
-  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 50 }, { t: 'standing', f: 'elves', max: -10 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
+  warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 11 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
+  khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
+  siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
+  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
-  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 20 }, { t: 'standing', f: 'crown', max: 0 }, { t: 'alive', f: 'north' }] },
+  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 15 }, { t: 'standing', f: 'crown', max: 10 }, { t: 'alive', f: 'north' }] },
   // 후반 (등급 A부터)
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
-  demonhunter: { name: '재앙과 싸운 자', tier: 2, conds: [{ t: 'calamity' }, { t: 'stat', k: 'calamity', min: 2 }, { t: 'noDeath', days: 20 }] },
-  archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 12 }, { t: 'stat', k: 'magic', min: 12 }, { t: 'window', d: 60 }] },
-  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 15 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
-  shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 20000 }, { t: 'stat', k: 'counterspy', min: 5 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
+  demonhunter: { name: '재앙과 싸운 자', tier: 2, conds: [{ t: 'calamity' }, { t: 'stat', k: 'calamity', min: 1 }, { t: 'noDeath', days: 20 }] },
+  archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
+  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 14 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
+  shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
 };
 
