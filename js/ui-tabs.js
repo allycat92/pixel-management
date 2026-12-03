@@ -970,7 +970,7 @@
     }[cs.status];
     const lookOf = { cls: CC.style, cap: key, ...C.look };
     const challenge = CAPTAIN_CHALLENGES[key], battle = Game.battleMode();
-    const lostStanding = battle && challenge && challenge.conds.some((c) => c.t === 'standing' && Game.isDestroyed(c.f));
+    const lostStanding = battle && challenge && challenge.conds.some((c) => c.t === 'standing' && c.min != null && Game.isDestroyed(c.f));
     const ch = challenge && (cs.status === 'challenge' || cs.status === 'locked' || cs.status === 'lost' && lostStanding)
       ? Game.challengeOf(key) : null;
     return el('div', { class: `card cap-card st-${cs.status}` },
@@ -987,7 +987,8 @@
         ch.conds.map((c, i) => {
           const cd = challenge.conds[i], standing = battle && cd.t === 'standing';
           const unavailable = standing && c.dead;
-          const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : '세력이 멸망하면 영입 불가'}` : c.text;
+          // 최대형(적대 요구) 조건은 세력이 멸망해도 충족으로 남는다 (captains.js evalCond)
+          const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : cd.min != null ? '세력이 멸망하면 영입 불가' : '세력이 멸망해도 충족'}` : c.text;
           return el('div', { class: unavailable ? 'bad' : c.ok ? 'good' : c.dead ? 'bad' : 'muted',
             text: `${unavailable ? '✘' : c.ok ? '✔' : c.dead ? '✘' : '·'} ${text}` });
         })) : null,

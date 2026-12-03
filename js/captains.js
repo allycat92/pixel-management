@@ -59,9 +59,11 @@ Object.assign(Game, {
       case 'rep': return { ok: s.rep >= cd.min, text: `명성 ${cd.min} 이상 (${own(s.rep, cd.min)})` };
       case 'gold': return { ok: s.gold >= cd.min, text: `금화 ${cd.min} 보유 (현재 ${s.gold})` };
       case 'standing': {
-        const v = this.standing(cd.f), F = FACTIONS[cd.f].short;
+        // 최소형(우호 요구)은 세력이 멸망하면 더는 이룰 수 없다. 최대형(적대 요구)은 멸망한 세력이면 이미 충족된 것으로 본다
+        const v = this.standing(cd.f), F = FACTIONS[cd.f].short, gone = this.isDestroyed(cd.f);
+        if (cd.min == null && gone) return { ok: true, dead: false, text: `${F} 평판 ${cd.max} 이하 (멸망)` };
         const ok = cd.min != null ? v >= cd.min : v <= cd.max;
-        return { ok, dead: this.isDestroyed(cd.f), text: `${F} 평판 ${cd.min != null ? `${cd.min} 이상` : `${cd.max} 이하`} (현재 ${v})` };
+        return { ok, dead: cd.min != null && gone, text: `${F} 평판 ${cd.min != null ? `${cd.min} 이상` : `${cd.max} 이하`} (현재 ${v})` };
       }
       case 'alive': return { ok: !this.isDestroyed(cd.f), dead: this.isDestroyed(cd.f), text: `${FACTIONS[cd.f].name} 존속` };
       case 'dayMax': return { ok: s.day <= cd.v, dead: s.day > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` };
