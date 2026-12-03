@@ -434,6 +434,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 11px; background: #241b29; border: 1px solid var(--line); }
 .chip.good { color: var(--good); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--gold); }
+.chip.bold-star { color: var(--gold); margin-left: 4px; }
 .warn { color: var(--gold); }
 .ftag { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px 0 2px; font-size: 11px; background: #241b29; border: 1px solid var(--fc); border-left-width: 3px; }
 .parties { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 2px 0; }

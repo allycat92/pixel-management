@@ -558,6 +558,7 @@ Object.assign(Game, {
     const days = this.contractDays(c, units);
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, returnDay: s.day + days, chance };
+    mission.refStar = this.boldStar();   // 길드 기준 ★ 을 떠날 때 굳힌다 (도박꾼 계열 과제, js/captains.js)
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)

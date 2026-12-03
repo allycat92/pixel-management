@@ -101,13 +101,14 @@ const textsOf = (G) => G.state.pendingReports.map((r) => [r.text, ...(r.lines ||
 
 // 시나리오: { policy, onDay(G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
 const S = {
-  // FORCE_DAY 뒤 재앙이 없는 첫날: 가장 큰 세력을 45곳으로, 평판 60 → 제패 엔딩 (ally)
+  // FORCE_DAY 뒤 재앙이 없는 첫날: 가장 큰 세력을 45곳으로, 평판 90 → 제패 엔딩 (ally)
   'conquest-ally': {
     onDay(G, ctx, st) {
       const s = G.state;
       if (st.done || s.day < FORCE_DAY || s.calamity) return;
       st.done = true; st.f = largest(G);
-      setStanding(G, st.f, 60);
+      // 90: 손본 다음 날 그 세력을 친 의뢰가 돌아오면 하루에 -22 까지 떨어진다 (D12 반영·도박꾼 기준 ★ 뒤 seed 1005: 60 → 38, allyAt 45 밑)
+      setStanding(G, st.f, 90);
       st.n = forceProvinces(G, ctx, st.f, 45);
     },
     after(G, ctx, st) {
