@@ -671,6 +671,7 @@ body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .challenge { background: #241b29; border-left: 3px solid var(--gold); padding: 4px 6px; display: flex; flex-direction: column; gap: 1px; }
 .cap-card.st-challenge { border-color: #c58f1e; }
 .cap-status.s-challenge { color: var(--gold); }
+.cap-merit { color: var(--gold); margin: 2px 0 4px; }
 
 /* ───────── 일러스트 ───────── */
 img.art { image-rendering: pixelated; display: block; }

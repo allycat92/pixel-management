@@ -176,8 +176,9 @@ const Game = {
     };
   },
   // 용병 유닛: 같은 직업·레벨이면 능력치가 같다
-  makeUnit(cls, level = 1) {
-    const m = this.baseMerc('unit', cls, CLASSES[cls].base);
+  // r: 이름·외형 굴림 난수열 (기본 세계 난수; 대장 합류 보상 숙련병은 합류 임무의 난수열 — Q35)
+  makeUnit(cls, level = 1, r = Math.random) {
+    const m = this.baseMerc('unit', cls, CLASSES[cls].base, r);
     for (let i = 1; i < level; i++) this.levelUp(m, true);
     return m;
   },

@@ -375,7 +375,9 @@ const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'hun
 // 자연 진행 자료(GPT D10 §E)로 다시 맞춘다. 표시만 하고 규칙에는 쓰지 않는다. STARTER_CAPTAINS 순서는 봇 md5 때문에 그대로 둔다(화면에서만 정렬).
 // D10 §E (12-03, 창설 고정 24판 — 216판 전부 구원, 차이는 진행 속도·부상·금고·L5/L10 지표): GPT 가 우선 다시 보라고 한 둘만 옮김 —
 // 야전 의무관 어려움→보통(D·C 도달 빠르고 부상 적음), 떠돌이 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75). 나머지 경계는 24판 잡음 안이라 D11 §C 재측정 뒤.
-const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, veteran: 2, lancer: 2, blademaster: 2, hedgemage: 2, fieldmedic: 2, ironwall: 3, fixer: 3 };
+// D11 §C (12-03, 같은 방법 재측정): 자료 단계 3·3·3 을 그대로 씀 — 바렌 보통→쉬움(D10·D11 두 번 쉬움), 창기병·떠돌이 마법사 보통→어려움(두 번 어려움),
+// 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
+const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
@@ -401,14 +403,14 @@ const CAPTAIN_CHALLENGES = {
   windhunter: { name: '질풍 같은 성장', tier: 2, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },
   shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
   bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
-  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 38 }] },
+  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 36 }] },
   runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 4500 }, { t: 'window', d: 45 }] },
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 8 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 20 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -10 }] },
-  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 10 }] },
-  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 10 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }] },
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -5 }] },
+  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
+  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 50 }, { t: 'gold', min: 12000 }, { t: 'window', d: 60 }] },
   elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
@@ -417,15 +419,45 @@ const CAPTAIN_CHALLENGES = {
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
   inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
-  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 15 }, { t: 'standing', f: 'crown', max: 10 }, { t: 'alive', f: 'north' }] },
+  // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
+  // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
+  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'alive', f: 'north' }] },
   // 후반 (등급 A부터)
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
-  demonhunter: { name: '재앙과 싸운 자', tier: 2, conds: [{ t: 'calamity' }, { t: 'stat', k: 'calamity', min: 1 }, { t: 'noDeath', days: 20 }] },
+  // 마귀 사냥꾼 (D11 §B 구조 문제 — 12-03): 옛 과제(재앙 대두 + 재앙 의뢰 1 + 무사 20일)는 재앙이 깨어난 뒤에만 채워져 봇 45/48 이 과제 통과 당일~5일 안에 엔딩.
+  // 소개 대사대로 「문틈으로 새어 나온 것들」(괴물·마법 의뢰)을 재앙 전에 사냥하는 과제로 바꿈 — 시안, 숫자는 D12 축.
+  demonhunter: { name: '문틈의 사냥', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
   archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
-  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 14 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
+  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 13 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
 };
+
+// ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
+// 과제 카드에 미리 보이고(★ 단), 대장이 합류할 때(captainJoin) 준다. 영입 의뢰 금화 배율은 의뢰를 올릴 때(checkCaptains).
+//   lv: 합류 레벨 + (더해서 20 이상이 되면 19 에서 자른다 — 각성은 보상으로 주지 않는다), gear: 3단 이름 있는 장비(gifts),
+//   vet: 대장 계열 숙련병 수(고용비 없음, 숙소가 가득이면 그 고용비만큼 금화), rep: 명성, pay: 영입 의뢰 금화 배율
+// on: false — D12 측정(봇 md5 cade8256…) 동안 게임에서는 끈다. 도구는 스크립트 앞머리에 var MERIT_KNOBS = { on: true } (봇: SIM_MERIT_KNOBS).
+const CAPTAIN_MERIT = {
+  on: false,
+  tiers: {
+    1: { lv: 0, gear: false, vet: 0, rep: 0, pay: 1.3 },
+    2: { lv: 1, gear: false, vet: 1, rep: 40, pay: 1.3 },
+    3: { lv: 2, gear: true, vet: 1, rep: 80, pay: 1.5 },
+    4: { lv: 0, gear: false, vet: 0, rep: 80, pay: 1.5 },   // 4단은 대장 자체가 보상 — 날 능력치·장비를 더 얹지 않는다
+  },
+  gifts: {
+    beastmaster: { base: 'bow', name: '무리 어미의 뼈활', bonus: { dex: 10, str: 3 } },
+    runesmith: { base: 'mace', name: '브로크의 룬 망치', bonus: { str: 6, int: 5 } },
+    elfwarden: { base: 'bow', name: '세계수 가지 장궁', bonus: { dex: 10, int: 3 } },
+    archmagus: { base: 'staff', name: '별을 떨구는 지팡이', bonus: { int: 23 } },
+    lightbearer: { base: 'amulet', name: '새벽 성광의 부적', bonus: { hp: 26, int: 7 } },
+  },
+};
+if (typeof MERIT_KNOBS !== 'undefined' && MERIT_KNOBS) {
+  if (MERIT_KNOBS.on != null) CAPTAIN_MERIT.on = !!MERIT_KNOBS.on;
+  Object.entries(MERIT_KNOBS.tiers || {}).forEach(([t, v]) => Object.assign(CAPTAIN_MERIT.tiers[t], v));
+}
 
 const CAPTAINS = {
   // ── 창설 후보 ──
