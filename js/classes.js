@@ -396,7 +396,7 @@ const CAPTAIN_CLASSES = {
     { name: '겨울의 방벽', power: 0.06, types: { defense: 0.2, warDefense: 0.2 }, cls: { warrior: 0.06 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 서리 도끼 ×1.4
     // D9 시범 (2026-12-03, 0.934 → 2단 띠 0.95): was 서리 도끼 ×1.7
-    // D10 시범 (2026-12-03, 0.940 → 0.95): was 서리 도끼 ×1.8
+    // D10 시범 (2026-12-03, 0.940 → 0.95): was 서리 도끼 ×1.8 — D11 두 묶음 통과로 ×1.9 확정 (팀 0.955)
     [SK.melee('서리 도끼', 1.9, 1.0, { stun: 0.2 }), SK.melee('빙결 강타', 1.5, 9, { aoe: 18, stun: 0.8 })], { hp: 1 }),
 
   // ── 후반 영입 과제 대상 (6) ──
@@ -607,10 +607,10 @@ const CAPTAIN_P = {
   huntress: { name: '사냥감 지정', role: '표적·둔화', act: 1, desc: '기본기로 맞힌 적(한 번에 1명)은 6초 동안 받는 피해 +12%·이동 -30%', onHit: { mark: [0.12, 6], hobble: [0.3, 6], one: true } },
   hedgemage: { name: '실전 마법', role: '마법 지원', desc: '용병단 마법사 공격 +15%; 자기 범위 ×1.3', aura: [{ r: 'group', atk: 0.15, cls: 'mage' }], self: { aoe: 1.3 } },
   fieldmedic: { name: '야전 의술', role: '지속 치유', desc: '반경 56 아군 초당 최대 체력 1.9% 회복', aura: [{ r: 56, regen: 0.019 }] },  // was 반경 50 초당 1.5% (D5 시범 A 12-03)
-  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +30%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.3 } },  // was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
+  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +45%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.45 } },  // was 자기 체력 +30% (D11 시범 12-03, 켬 0.917 → 띠 0.95); was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
   veteran: { name: '노병의 관록', role: '버티기', desc: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%, 패주 기준 ×0.8', allyDown: { dr: 0.08, max: 3 }, aura: [{ r: 'group', stunRes: 0.3 }], routMul: 0.8 },
   windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15; 시작 6초 용병단 공격 +15%', aura: [{ r: 'group', range: 15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },
-  shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +45%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.45 } },  // was 용병단 도적 +25% (D10 12-03)
+  shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +60%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.6 } },  // was 자기 체력 +45% (D11 시범 12-03, 켬 0.926 → 띠 0.95); was 용병단 도적 +25% (D10 12-03)
   bard: { name: '행군가', role: '사기', desc: '용병단 공격 +17%·이동 +10%; 패주 기준 ×0.8; 자기 체력 +15%', aura: [{ r: 'group', atk: 0.17, spd: 0.1 }], routMul: 0.8, self: { hp: 1.15 } },  // 체력 +15% (D10 받음 12-03); was 공격 +10% (D5 시범 B 12-03)
   beastmaster: { name: '무리의 우두머리', role: '소환', act: 1, desc: '늑대 한 마리가 늘 함께 싸운다 (오르가 체력 20%·공격 ×0.4); 큰 적 피해 +20%', summon: { n: 1, hp: 0.2, atk: 0.4 }, vsBig: 0.2 },
   runesmith: { name: '룬 각인', role: '보호막', desc: '용병단 전원 시작 보호막(최대 체력 12%); 자기 방어 +15%', opening: { shield: 0.12, scope: 'group' }, self: { def: 1.15 } },
@@ -625,7 +625,7 @@ const CAPTAIN_P = {
   khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
   siegemaster: { name: '공성 설계', role: '장갑 파괴', desc: '큰 적 피해 +30%; 자기 사거리 +20, 방어 무시 +30%', vsBig: 0.3, self: { range: 20, pierce: 0.3 } },
   inquisitorlord: { name: '심문', role: '적 치유 끊기', desc: '반경 60 적 받는 치유 -30%; 자기 치유를 받은 아군 3초 받는 피해 -10%', debuff: { r: 60, heal: 0.3 }, healBuff: { dr: 0.1, dur: 3 } },
-  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +45%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.45 } },  // was 반경 40·5% (D10 12-03)
+  pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +60%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.6 } },  // was 자기 체력 +45% (D11 시범 12-03, 켬 0.933 → 띠 0.95); 반경 40·5% (D10 12-03)
   frostjarl: { name: '겨울의 방벽', role: '둔화 전열', desc: '자기 방어 +20%; 반경 30 적 이동 -20%·공격 -8%', self: { def: 1.2 }, debuff: { r: 30, spd: 0.2, atk: 0.08 } },
   dragonslayer: { name: '용의 목을 벤 자', role: '거대 적 사냥', desc: '큰 적 피해 +35%; 용병단이 큰 적에게 받는 피해 -20%', vsBig: 0.35, aura: [{ r: 'group', bigDr: 0.2 }] },
   demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
@@ -700,29 +700,29 @@ const CAPTAIN_ULT = {
   pilgrim: { name: '맨발의 행진', cat: 'P', fire: 0.5021, trig: [['selfHp', 0.5]], fx: 'sanctuary', r: 40, n: 6, every: 1, dmg: 0.5, regen: 0.03,
     desc: '6초 동안 걷는 성역 (반경 40): 적 초당 ×0.5, 아군 초당 최대 체력 3% 회복' },
   // ── 중반 1 ──
-  spellblade: { name: '마검 해방', cat: 'D', fire: 0.8965, trig: [['and', ['leaderNear', 40], ['allyLow', 0.4]]], fx: 'unleash', dur: 7, mul: 1.75, range: 40, aoe: 14,
-    desc: '7초 변신 — 기본기 ×1.75, 검기 사거리 40·범위 14', was: 'D10 시범 12-03 압도 26.9% → 압박 50%→40%, ×1.6 되돌림; D9 시범 12-03 (×1.6); P3 8초·×2.0 (D4 조정 12-02); 문서 ×1.8, 조건 30' },
+  spellblade: { name: '마검 해방', cat: 'D', fire: 0.8965, trig: [['and', ['leaderNear', 40], ['allyLow', 0.45]]], fx: 'unleash', dur: 7, mul: 1.75, range: 40, aoe: 14,
+    desc: '7초 변신 — 기본기 ×1.75, 검기 사거리 40·범위 14', was: 'D11 받음 12-03 압박 40%→45% (두 묶음 모두 문 통과, 팀 0.965); D10 시범 12-03 압도 26.9% → 압박 50%→40%, ×1.6 되돌림; D9 시범 12-03 (×1.6); P3 8초·×2.0 (D4 조정 12-02); 문서 ×1.8, 조건 30' },
   saintknight: { name: '성광 강림', cat: 'P', fire: 0.8529, trig: [['allyLow', 0.3]], fx: 'descent', shield: 0.35, dur: 5, r: 60, heal: 1.0,
     desc: '용병단 보호막 최대 체력 35% (5초) + 범위 60 치유 ×1.0' },
   hexer: { name: '대역병', cat: 'C', fire: 0.5855, trig: [['marked', 2]], fx: 'plague', vuln: 0.2, antiheal: 0.6, dur: 8,
     desc: '적 전원에게 퍼짐: 받는 피해 +20%·받는 치유 -60% (8초)' },
   liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.6488, trig: [['and', ['allyStunned'], ['allyLow', 0.75]], ['and', ['foesNear', 3, 35, 1], ['allyLow', 0.44]]], fx: 'unchain', imm: 8, aoe: 22, dmg: 2.05, stun: 0.8,
     desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 22 ×2.05 기절 0.8초', was: 'P3 조건 아군 기절 (단, 압박 50%)만 (D4 조정 12-02); D6 시범 12-03 (이전 aoe 20·dmg 2.0)' },
-  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ['allyLow', 0.3]]], fx: 'barrage', n: 3, every: 0.7, aoe: 26, dmg: 1.3, stun: 0.3,
-    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 26 ×1.3 기절 0.3초', was: 'D10 시범 12-03 ×1.15 는 켬 −10%p 로 되돌림, 압박 35%→30%; D9 시범 12-03 (×1.15); D8 시범 12-03 (이전 aoe 28·dmg 1.6·stun 0.4, 압박 allyLow 0.5)' },
+  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ['allyLow', 0.25]]], fx: 'barrage', n: 3, every: 0.7, aoe: 26, dmg: 1.3, stun: 0.3,
+    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 26 ×1.3 기절 0.3초', was: 'D11 시범 12-03 압박 30%→25% (×1.3 그대로; 30% 는 두 묶음 모두 문 못 넘음, 25% 는 새 묶음 통과·옛 묶음 갭 +30.4); D10 시범 12-03 ×1.15 는 켬 −10%p 로 되돌림, 압박 35%→30%; D9 시범 12-03 (×1.15); D8 시범 12-03 (이전 aoe 28·dmg 1.6·stun 0.4, 압박 allyLow 0.5)' },
   elfwarden: { name: '세계수의 분노', cat: 'C', fire: 0.7691, trig: [['and', ['diver'], ['allyLow', 0.55]]], was: 'P3 조건 후열에 붙으면만 (D4 조정 12-02)', fx: 'roots', r: 30, root: 2, dmg: 1.5, dur: 6, dr: 0.25,
     desc: '우리 후열 주변 반경 30 적 전원 뿌리 묶기 2초 ×1.5 + 6초 숲 결계 (후열 받는 피해 -25%)' },
   // ── 중반 2 ──
   warlord: { name: '정복자의 함성', cat: 'C', fire: 0.7458, trig: [['and', ['foesDown', 2], ['allyLowN', 2, 0.6]]], fx: 'conquer', r: 70, fear: 1.25, dur: 5, rout: 1.1,
     desc: '반경 70 적 공포 1.25초 (행동 못 함) + 5초 동안 적 패주 기준 +10%', was: 'P3 2.5초·8초·+25%, 압박 아군 1명 50% (D4 조정 12-02); 문서 2초·+20%, 조건은 우리 편이 쓰러뜨린 수; D6 시범 12-03 (이전 fear 1.3·rout 1.12)' },
-  khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.9479, trig: [['and', ['foesNear', 2, 40, 1], ULT_PRESS]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.8,
-    desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.8', was: 'D10 시범 12-03 갭 +31.9 (이전 ×0.85); D9 시범 12-03 (이전 ×0.95); 문서 ×0.8' },
+  khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.9479, trig: [['and', ['foesNear', 2, 40, 1], ['allyLow', 0.4]]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.8,
+    desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.8', was: 'D11 시범 12-03 새 묶음 압도 30.0% 가 ×0.75–0.85 모두 같아 압박을 좁힘 (아군 누군가 50%→40%); D10 시범 12-03 갭 +31.9 (이전 ×0.85); D9 시범 12-03 (이전 ×0.95); 문서 ×0.8' },
   siegemaster: { name: '대공성 포격', cat: 'D', fire: 0.921, trig: [['and', ['monBig', 200], ['allyLow', 0.6]], ['and', ['cluster', 4, 30], ['allyLow', 0.45]]], fx: 'siege', range: 200, aoe: 40, dmg: 2.1, dmg2: 0.9, delay: 2,
     desc: '사거리 200 범위 40 ×2.1 방어 무시, 2초 뒤 같은 곳 ×0.9', was: 'P3 ×3.0·×1.5, 큰 적 조건에 압박 없음·모임 압박 50% (D4 조정 12-02)' },
   inquisitorlord: { name: '화형 선고', cat: 'C', fire: 0.6571, fb: 1, trig: [['and', ['enemyCast'], ['allyLow', 0.4]]], fx: 'pyre', dmg: 3.0, silence: 6, aoe: 30, dmg2: 1.0, r: 50, heal: 0.8,
     desc: '그 시전자(없으면 가장 가까운 적)에게 신성 ×3.0 + 침묵 6초, 주변 반경 30 ×1.0, 자기 주변 반경 50 아군 치유 ×0.8' },
-  pirateking: { name: '약탈의 밤', cat: 'B', fire: 0.9436, fb: 0.45, trig: [['and', ['leaderDown'], ULT_PRESS]], fx: 'plunder', dur: 8, heal: 0.2, atk: 0.25,
-    desc: '8초 동안 용병단이 처치할 때마다 그 아군 체력 20% 회복·특기 즉시 준비, 용병단 공격 +25%', was: 'D10 12-03 (이전 10초); 문서 8초·+20%' },
+  pirateking: { name: '약탈의 밤', cat: 'B', fire: 0.9436, fb: 0.45, trig: [['and', ['leaderDown'], ULT_PRESS]], fx: 'plunder', dur: 7, heal: 0.2, atk: 0.25,
+    desc: '7초 동안 용병단이 처치할 때마다 그 아군 체력 20% 회복·특기 즉시 준비, 용병단 공격 +25%', was: 'D11 시범 12-03 새 묶음 갭 +30.6 (이전 8초); D10 12-03 (이전 10초); 문서 8초·+20%' },
   frostjarl: { name: '영원한 겨울', cat: 'C', fire: 0.5332, trig: [['and', ['foesNear', 4, 40, 1], ['selfHp', 0.75]]], fx: 'winter', r: 60, stun: 1.5, slow: 6, dmg: 1.2,
     desc: '반경 60 적 기절 1.5초 + 6초 둔화 + ×1.2' },
   // ── 후반 ──
@@ -734,8 +734,8 @@ const CAPTAIN_ULT = {
     desc: '전장의 적 전원 ×0.9 + 기절 0.6초' },
   lightbearer: { name: '새벽의 부활', cat: 'R', fire: 0.6032, trig: [['down', 1]], fx: 'dawn', hp: 0.35, r: 60, heal: 2.0,
     desc: '쓰러진 용병단 아군 전원을 체력 35%로 (부활 상한 안에서) + 범위 60 치유 ×2.0' },
-  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ['allyLowN', 2, 0.5]], ['selfHp', 0.35]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.5,
-    desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.5', was: '문서 5초·×2.0' },
+  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ['allyLowN', 2, 0.5]], ['selfHp', 0.35]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.3,
+    desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.3', was: 'D11 시범 12-03 갭 +35.2/+36.9 (두 묶음 모두 문 +35 넘음, 이전 ×2.5); 문서 5초·×2.0' },
   titan: { name: '대지 분쇄', cat: 'D', fire: 0.9133, trig: [['and', ['selfStunned'], ['selfHp', 0.8]], ['selfHp', 0.5]], fx: 'quake', aoe: 45, dmg: 2.8, stun: 1.5, dmg2: 1.4, delay: 1, imm: 8,
     // 거인의 피는 패시브로 기절 면역이라 「자기가 기절당하면」은 기절이 걸리려는 순간(면역으로 막아도)을 센다 (해석)
     desc: '범위 45 ×2.8 기절 1.5초, 1초 뒤 여진 ×1.4 + 자기 8초 기절 면역' },
