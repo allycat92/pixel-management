@@ -6,10 +6,11 @@ const STAT_NAMES_CAP = {
   monster: '괴물·치안 의뢰 성공', magic: '마법 조사 성공', raid: '습격 성공', siege: '거점 공략 성공',
   counterspy: '방첩 성공', campaign: '대규모 결전 승리', calamity: '재앙 세력 상대 의뢰 성공',
 };
-// 전투 모드(Game.RESOLVE === 'battle'): 확률 대신 출전 화면의 다섯 단어로 적는다 (출격 때 굳힌 예상 mission.est.band 로 센다)
+// 전투 모드(Game.RESOLVE === 'battle'): 확률 대신 출격 때 굳힌 예상 단계(mission.est.band)로 센다 — 예상 단계는 화면에 보이지 않고(주인 12-03), 과제 글은 「대등하거나 더 센 적」으로 적는다
 // 승률이 옛 문턱(성공률 80% / 40% / 25% 미만)에 가까운 단어로: 백중(약 50%) 이하 연속, 백중 이하, 열세(약 17%) 이하. 옛 대응(열세 이하 / 무모)은
 // 무모 승률이 0.5% 라 거인·그림자 여왕의 과제를 사실상 막았다 (stage3_notes.md)
-const STAT_NAMES_CAP_BATTLE = { hardStreak: '예상 「백중」 이하 의뢰 연속 성공', gambles: '예상 「백중」 이하 의뢰 성공', bigGambles: '예상 「열세」 이하 의뢰 성공' };
+// 예상 전황은 화면에 없다 (주인 12-03) — 셈은 출격 때 굳힌 예상 그대로(md5), 글은 뜻으로: 백중 이하 = 대등하거나 더 센 적, 열세 이하 = 확실히 더 센 적
+const STAT_NAMES_CAP_BATTLE = { hardStreak: '대등하거나 더 센 적을 상대로 한 의뢰 연속 성공', gambles: '대등하거나 더 센 적을 상대로 한 의뢰 성공', bigGambles: '확실히 더 센 적을 상대로 한 의뢰 성공' };
 
 Object.assign(Game, {
   // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why, open }

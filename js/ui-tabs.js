@@ -262,7 +262,6 @@
   }
 
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
-  const HARD_BOARD_HINT = '지금 보낼 수 있는 의뢰는 모두 「열세」나 「무모」입니다. 무리하지 말고 부대를 정비하세요 — 부상 회복·장비·훈련·대원 보충 뒤 다시 보거나, 다음 날 새로 올라오는 의뢰를 기다려도 됩니다.';
   const defaultDispatchMembers = (c, avail) => avail.filter((m) => m.fatigue < 80
     || Game.battleMode() && m.hero && m.hero === c.story?.hero);
 
@@ -299,7 +298,8 @@
         c.sponsored ? el('div', { class: 'muted' }, icon('coin'), ' 후원 · 보상 없음')
           : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${c.reward}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
         el('div', {}, icon('star'), ` 명성 +${c.rep}`),
-        Game.battleMode() ? bestWord(c, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
+        // 예상 전황(압도~무모)은 보이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」): 난이도 ★ 와 권장 인원을 보고 용병단 전력은 플레이어가 판단한다
+        Game.battleMode() ? dispatchNote(c, free.length, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
         el('div', { text: `권장 ${c.size}명 · ${c.days}일` }),
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
@@ -363,11 +363,6 @@
       el('h2', { text: '의뢰' }),
       el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
-    if (Game.battleMode()) {
-      root.append(el('details', { class: 'forecast-help' },
-        el('summary', { 'data-fkey': 'forecast-help', text: '예상 전황이란?' }),
-        el('p', { class: 'small', text: '무모는 이기기 매우 어려움, 열세는 불리함, 백중은 막상막하, 우세는 유리함, 압도는 크게 유리함을 뜻합니다. 유리해도 반드시 이기는 것은 아니며, 보낼 단원을 바꾸면 예상도 달라질 수 있습니다.' })));
-    }
     const groups = [
       ['특별', s.contracts.filter((c) => c.campaign || c.story || c.boss || c.capStory)],
       ['세력 분쟁', s.contracts.filter((c) => !c.campaign && !c.story && !c.boss && !c.capStory && c.cat !== 'monster')],
@@ -376,11 +371,6 @@
     // 보낼 용병단이 하나도 없다 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다 — Q16, stage3_notes.md 「One-company polish」)
     if (Game.waitingForReturn()) root.append(el('p', { class: 'small muted wait-hint', text: waitHint() }));
     if (!s.contracts.length) root.append(el('p', { class: 'empty', text: '지금은 의뢰가 없습니다. 내일 다시 확인하세요.' }));
-    else if (Game.battleMode() && !s.missions.length) {
-      // 전투 모드에서 나가 있는 의뢰가 없고, 보낼 수 있는 의뢰가 모두 열세·무모일 때 (Q48): 부대 정비와 다음 날 갱신 안내. 화면만 — 게시판·난수는 그대로
-      const ests = s.contracts.map(bestEst).filter(Boolean);
-      if (ests.length && ests.every((e) => e.band <= 1)) root.append(el('p', { class: 'small muted wait-hint', text: HARD_BOARD_HINT }));
-    }
     groups.forEach(([name, list]) => {
       if (!list.length) return;
       root.append(el('h3', { class: 'group-title', text: `${name} (${list.length})` }));
@@ -396,7 +386,8 @@
     }
   };
 
-  // 작전 후원 (Game.sponsorOperation): 고를 작전 목록과 난이도(우세·백중·열세). 산 카드는 게시판의 「[후원]」 의뢰가 된다
+  // 작전 후원 (Game.sponsorOperation): 고를 작전 목록과 난이도. 안쪽 단계(우세·백중·열세)는 그대로 쓰고 화면에는 쉬움·보통·어려움으로만 (주인 12-03 예상 전황 뺌)
+  const SPONSOR_LABEL = { 3: '쉬움', 2: '보통', 1: '어려움' };
   function openSponsor(band = 3, rows = Game.sponsorOptions()) {
     const s = Game.state;
     const list = rows.filter((r) => r.bands[band]).map((r) => {
@@ -411,24 +402,16 @@
     });
     UI.openModal(el('div', {},
       el('h2', { text: '작전 후원' }),
-      el('p', { class: 'muted small', text: '금화를 내고 세력의 작전을 게시판에 올립니다. 보상은 없고, 이기면 의뢰 세력의 평판이 오르고 상대 지방의 장악도가 떨어집니다. 지방은 넘어가지 않습니다.' }),
+      el('p', { class: 'muted small', text: '금화를 내고 세력의 작전을 게시판에 올립니다. 보상은 없고, 이기면 의뢰 세력의 평판이 오르고 상대 지방의 장악도가 떨어집니다. 지방은 넘어가지 않습니다. 난이도는 지금 길드의 용병단을 기준으로 고릅니다.' }),
       el('div', { class: 'row-inline' }, SPONSOR_BANDS.map((b) => el('button', { class: `btn small ${b === band ? 'primary' : ''}`, 'aria-pressed': String(b === band),
-        onclick: () => openSponsor(b, rows) }, el('b', { class: BAND_CLASS[b], text: Stats.BAND_NAMES[b] })))),
+        onclick: () => openSponsor(b, rows) }, el('b', { class: BAND_CLASS[b], text: SPONSOR_LABEL[b] })))),
       list.length ? el('div', { class: 'list' }, list) : el('p', { class: 'muted small', text: '지금은 고를 수 있는 작전이 없습니다.' }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
   }
 
-  // 전투 모드(Game.RESOLVE === 'battle'): 성공률 대신 다섯 단어. 시간 안내는 편성을 마친 파견 창에만 표시한다.
+  // 전투 모드: 예상 전황(압도~무모)·성공률을 보여 주지 않는다 (주인 12-03). 의뢰는 난이도 ★·권장 인원, 용병단은 인원·평균 레벨만 — 판단은 플레이어가 한다.
+  // BAND_CLASS 는 작전 후원 난이도 단추 색에만 남는다.
   const BAND_CLASS = ['c-worst', 'c-bad', 'c-mid', 'c-good', 'c-great'];
-  function forecastOf(c, units, withTimeRisk = false) {
-    try {
-      const spec = Game.muster(c, units), est = Game.forecast(spec);
-      return withTimeRisk ? { ...est, timeRisk: Stats.timeRisk(spec) } : est;
-    } catch (e) { return null; }
-  }
-  function wordEl(est) {
-    return est ? el('b', { class: BAND_CLASS[est.band], text: `「${Stats.BAND_NAMES[est.band]}」` }) : el('b', { class: 'muted', text: '-' });
-  }
   function storyRequirement(c) {
     const key = c.story.hero;
     const m = Game.state.mercs.find((member) => member.hero === key);
@@ -436,43 +419,21 @@
       : m.status === 'quest' ? '귀환 대기' : m.status === 'injured' ? '회복 필요' : '출격 편성에 포함 필요';
     return el('span', { class: 'bad small', text: `${HEROES[key].name} ${reason}` });
   }
-  // 지금 보낼 수 있는 용병단 가운데 가장 나은 예상 (없으면 null)
-  function bestEst(c) {
-    const s = Game.state;
-    let best = null;
-    s.companies.filter((co) => !co.missionId).forEach((co) => {
-      if (co.own) {
-        const ms = defaultDispatchMembers(c, Game.availableMembers(co));
-        if (!ms.length) return;
-        const us = [{ companyId: co.id, memberIds: ms.map((m) => m.id) }];
-        if (Game.storyHeroMissing(c, us)) return;
-        const est = forecastOf(c, us);
-        if (est && (!best || est.R > best.R)) best = est;
-      } else if (!c.story && !Game.extRefusal(co, c)) {
-        const est = forecastOf(c, [{ companyId: co.id }]);
-        if (est && (!best || est.R > best.R)) best = est;
-      }
-    });
-    return best;
+  // 의뢰 카드의 파견 안내 (전투 모드): 보낼 용병단이 없거나, 이야기 영웅이 빠졌거나, 모두 탈진일 때만
+  function dispatchNote(c, freeCount, manualOnly) {
+    if (c.story) {
+      const m = Game.state.mercs.find((x) => x.hero === c.story.hero);
+      if (!m || m.companyId == null || m.status !== 'idle') return el('div', {}, storyRequirement(c));
+    }
+    if (!freeCount) return el('div', { class: 'muted', text: '보낼 용병단 없음' });
+    return manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null;
   }
-  // 의뢰 카드: 지금 보낼 수 있는 용병단 가운데 가장 나은 예상. 예상 단어는 한 덩어리로 (「무 / 모」로 갈라지지 않게, Q48), 기준 안내는 아래 줄에
-  // (forecast-cell: 칸을 세로로 쌓는다 — 가로 flex 의 옆자리로 밀려 「1개 부 / 대 기 / 준」으로 갈라지지 않게)
-  function bestWord(c, manualOnly) {
-    const best = bestEst(c);
-    if (!best) return el('div', {},
-      c.story ? storyRequirement(c) : null,
-      manualOnly ? el('span', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
-      !manualOnly && !c.story ? el('span', { class: 'muted', text: '보낼 용병단 없음' }) : null);
-    return el('div', { class: 'forecast-cell' }, el('span', { class: 'forecast-word' }, '예상 전황 ', wordEl(best)),
-      Game.dispatchSlots(c) > 1 ? el('div', { class: 'muted small', text: '1개 부대 기준' }) : null);
-  }
-
-  function chanceLabel(c) {
-    if (c >= 0.9) return ['확실', 'c-great'];
-    if (c >= 0.7) return ['안정', 'c-good'];
-    if (c >= 0.5) return ['보통', 'c-mid'];
-    if (c >= 0.3) return ['위험', 'c-bad'];
-    return ['매우 위험', 'c-worst'];
+  // 출격 전력 한 줄: 인원·평균 레벨 (직속은 고른 단원, 외부는 그 용병단 수준). 예상이 아니라 사실만
+  function strengthText(us) {
+    const { allMembers, ext } = Game.unitParts(us);
+    const head = allMembers.length + ext.reduce((a, co) => a + co.size, 0);
+    const lv = allMembers.reduce((a, m) => a + m.level, 0) + ext.reduce((a, co) => a + co.level * co.size, 0);
+    return head ? `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}` : '—';
   }
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
@@ -553,7 +514,7 @@
               : `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}`) }),
             manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null),
           battle ? el('span', { class: 'power' }, Game.storyHeroMissing(c, [u]) ? storyRequirement(c)
-            : [el('span', { class: 'sr-only', text: '예상 ' }), wordEl(disabled || empty ? null : forecastOf(c, [u]))])
+            : [el('span', { class: 'sr-only', text: '출격 전력 ' }), el('b', { text: disabled || empty ? '—' : strengthText([u]) })])
             : el('b', { class: 'power' }, el('span', { class: 'sr-only', text: '전력 ' }), disabled || empty ? '—' : String(Game.unitsPower(c, [u]))));
       }));
       if (!comps.length) listBox.append(el('div', { class: 'muted small', text: '대기 중인 용병단이 없습니다.' }));
@@ -584,17 +545,15 @@
         return;
       }
       if (battle) {
-        const est = us.length && !missingHero ? forecastOf(c, us, true) : null;
+        let timeRisk = false;
+        try { timeRisk = us.length && !missingHero && Stats.timeRisk(Game.muster(c, us)); } catch (e) { timeRisk = false; }
+        const head = us.length ? Game.unitsHeadcount(us) : 0;
         summary.replaceChildren(...[
           missingHero ? storyRequirement(c)
-            : us.length ? el('div', { class: 'forecast-line' }, '예상 전황 ', wordEl(est), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
+            : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us) }),
+              el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
               : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
-          est?.timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
-          est ? el('div', { class: 'forecast-scale', role: 'list', 'aria-label': '예상 전황 단계' },
-            Stats.BAND_NAMES.map((w, i) => el('span', {
-              role: 'listitem', 'aria-current': i === est.band ? 'true' : null,
-              class: i === est.band ? `on ${BAND_CLASS[i]}` : '', text: w,
-            }))) : null,
+          timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${MAX_DISPATCH}개)` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
@@ -604,8 +563,6 @@
       }
       const pw = Game.unitsPower(c, us);
       const req = Game.effectiveReq(c);
-      const ch = Game.successChance(c, us);
-      const [label, cls] = chanceLabel(ch);
       const head = Game.unitsHeadcount(us);
       const owner = Game.owner(c.province);
       const hostile = req > c.req;
@@ -614,10 +571,10 @@
       summary.replaceChildren(...[
         el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` })),
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
-        us.length ? el('div', {}, '예상 성공률 ', el('b', { class: cls, text: `${Math.round(ch * 100)}% (${label})` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
+        us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
           : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${MAX_DISPATCH}개)` }) : null,
-        head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족해 성공률이 떨어집니다.` }) : null,
+        head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
         tired.length ? el('div', { class: 'bad small', text: `피로한 단원: ${tired.map((m) => m.name).join(', ')}` }) : null,
         missingHero ? el('div', { class: 'bad small', text: `${HEROES[c.story.hero].name}${josa(HEROES[c.story.hero].name, '이', '가')} 출격 단원에 있어야 합니다.` }) : null,
@@ -864,7 +821,7 @@
           el('span', { class: `chip ${provs.length >= Game.darknessAt() - 2 ? 'bad' : 'warn'}`, text: `점령 ${provs.length}/${Game.darknessAt()} (도달 시 암흑시대)` }),
           el('span', { class: 'chip', text: `${s.day - s.calamityDay + 1}일째` })),
         fin ? el('div', { class: 'row-inline' },
-          Game.battleMode() ? bestWord(fin)
+          Game.battleMode() ? el('span', { class: 'small', text: `최종 결전 난이도 ★${fin.level}` })
             : el('span', { class: 'small', text: `최종 결전 요구 전투력 ${fin.req} — 재앙의 영토를 빼앗을수록 낮아집니다.` }),
           el('button', { class: 'btn small primary', text: '최종 결전', onclick: () => openDispatch(fin) })) : null,
         fin ? deathWarning(fin) : null,
