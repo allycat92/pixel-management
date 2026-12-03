@@ -23,6 +23,26 @@ Object.assign(Game, {
   // 도박꾼 셈(gambles·bigGambles)은 그 대장 과제가 공개된 뒤부터 센다 (D13 총괄 결정 12-03 — 게임 시작부터 세면 공개 때 이미 다 차 있어
   // 답 10 의 「기준 ★ 이상」 표시가 뜨지 않았다). cs.gb = 공개 때 찍은 누적값, null = 부장으로 나가 있다 과제로 돌아올 때 찍음.
   // cs.gb 가 없는 이미 열린 과제(옛 저장)는 처음부터 센 옛 값 그대로 — 손해 없음. 연속(hardStreak)은 원래 값.
+  // 동시 영입 불가 (cond 'apart', 주인 12-03): key 와 함께할 수 없는 대장들. 양쪽으로 — apart(f) 를 가진 대장 ↔ f 세력 편 대장
+  // (과제에 f 평판 최소 조건이 있는 대장: 씨족 = 해방 검투사·초원의 칸·거인의 피, 엘프 = 엘프 숲지기). 먼저 합류한 쪽만 남는다.
+  factionCaptains(f) {
+    return Object.keys(CAPTAIN_CHALLENGES).filter((k) => CAPTAIN_CHALLENGES[k].conds.some((cd) => cd.t === 'standing' && cd.f === f && cd.min != null && cd.min > 0));
+  },
+  apartRivals(key) {
+    const out = [];
+    const mine = CAPTAIN_CHALLENGES[key] ? CAPTAIN_CHALLENGES[key].conds.filter((cd) => cd.t === 'apart') : [];
+    mine.forEach((cd) => this.factionCaptains(cd.f).forEach((k) => { if (k !== key && !out.includes(k)) out.push(k); }));
+    Object.entries(CAPTAIN_CHALLENGES).forEach(([k, ch]) => {
+      if (k !== key && !out.includes(k) && ch.conds.some((cd) => cd.t === 'apart' && this.factionCaptains(cd.f).includes(key))) out.push(k);
+    });
+    return out;
+  },
+  // 이미 합류한 맞수 (없으면 null)
+  apartBlocker(key) {
+    const caps = this.state.captains || {};
+    return this.apartRivals(key).find((k) => caps[k] && caps[k].status === 'joined') || null;
+  },
+  apartText(rivals) { return rivals.map((k) => CAPTAINS[k].name).join('·'); },
   gambleBase() { const t = this.state.track || {}; return { gambles: t.gambles || 0, bigGambles: t.bigGambles || 0 }; },
   gambleFresh(cs) { return !!cs && (cs.status === 'locked' || cs.gb !== undefined || (cs.status === 'foe' && cs.was === 'locked')); },
   capStat(k, key) {
@@ -112,13 +132,23 @@ Object.assign(Game, {
       case 'masters': { const v = s.mercs.filter((m) => m.master).length; return { ok: v >= cd.min, text: `최상급 대원 ${own(v, cd.min)}` }; }
       case 'bosses': { const v = Object.keys(s.bossDefeated).length; return { ok: v >= cd.min, text: `재앙급 괴물 토벌 ${own(v, cd.min)}` }; }
       case 'calamity': return { ok: !!(s.calamity || s.calamityDefeated), text: '재앙 세력이 대두함' };
+      // 동시 영입 불가: 맞수가 이미 합류했으면 이룰 수 없다. cd.rivals 는 challengeOf 가 붙이는 반대쪽(세력 편 대장) 줄
+      case 'apart': {
+        const rivals = cd.rivals || this.factionCaptains(cd.f).filter((k) => k !== key);
+        const caps = s.captains || {}, by = rivals.find((k) => caps[k] && caps[k].status === 'joined');
+        const name = this.apartText(rivals), fac = cd.f ? `${FACTIONS[cd.f].short} 편 대장 ` : '';
+        return by ? { ok: false, dead: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (${CAPTAINS[by].name} 합류함)` }
+          : { ok: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (먼저 합류한 쪽만)` };
+      }
       default: return { ok: false, text: '?' };
     }
   },
   challengeOf(key) {
     const ch = CAPTAIN_CHALLENGES[key];
     if (!ch) return null;
-    const conds = ch.conds.map((cd) => this.evalCond(cd, key));
+    // 세력 편 대장(맞수가 apart 를 가진 쪽)에게도 같은 줄을 보여 주고 판정한다
+    const back = Object.keys(CAPTAIN_CHALLENGES).filter((k) => k !== key && CAPTAIN_CHALLENGES[k].conds.some((cd) => cd.t === 'apart' && this.factionCaptains(cd.f).includes(key)));
+    const conds = ch.conds.map((cd) => this.evalCond(cd, key)).concat(back.length ? [this.evalCond({ t: 'apart', rivals: back }, key)] : []);
     return { name: ch.name, conds, ok: conds.every((c) => c.ok), dead: conds.some((c) => c.dead) };
   },
 
@@ -185,6 +215,12 @@ Object.assign(Game, {
         this.log(`${CAPTAINS[key].title} ${CAPTAINS[key].name}의 영입 과제를 이룰 수 없게 되었습니다. (${cs.why})`, 'bad');
       }
     });
+    // 영입 의뢰 중인데 맞수가 먼저 합류했다 → 떠남 (게시된 영입 의뢰도 내림, 출격 중인 의뢰는 돌아와도 합류하지 않는다 — captainJoin)
+    Object.entries(s.captains).forEach(([key, cs]) => {
+      if (cs.status !== 'pursuing') return;
+      const by = this.apartBlocker(key);
+      if (by) this.apartLeave(key, by);
+    });
     // 택한 대장의 영입 의뢰를 올린다
     Object.entries(s.captains).forEach(([key, cs]) => {
       if (cs.status !== 'pursuing') return;
@@ -236,8 +272,20 @@ Object.assign(Game, {
     return out.join(', ');
   },
 
+  // 맞수가 먼저 합류해 이 대장이 떠난다 (동시 영입 불가)
+  apartLeave(key, by) {
+    const s = this.state, cs = s.captains[key], C = CAPTAINS[key];
+    cs.status = 'lost';
+    cs.why = `${CAPTAINS[by].name}${josa(CAPTAINS[by].name, '과', '와')} 동시 영입 불가`;
+    delete cs.was;
+    s.contracts = s.contracts.filter((c) => !(c.capStory && c.capStory.key === key));
+    this.log(`${C.title} ${C.name}${josa(C.name, '은', '는')} ${CAPTAINS[by].title} ${CAPTAINS[by].name}${josa(CAPTAINS[by].name, '이', '가')} 있는 길드에 들어오지 않겠다며 떠났습니다.`, 'bad');
+  },
+
   captainJoin(key, before = [], r = Math.random) {
     const s = this.state, C = CAPTAINS[key], cs = s.captains[key], M = this.captainMerit(key);
+    const by = this.apartBlocker(key);
+    if (by) return this.apartLeave(key, by);
     const ph = this.captainPhase(key);
     const base = Math.max(ph ? ph.level : 2, this.rankIndex() * 2 + 2);
     // 보상 레벨은 각성(L20)을 넘기지 않는다: 원래 20 미만이면 19 에서 자름 (원래 20 이상이면 그대로)

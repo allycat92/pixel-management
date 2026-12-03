@@ -951,7 +951,7 @@
       ch ? el('div', { class: 'challenge small' },
         el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
         ch.conds.map((c, i) => {
-          const cd = challenge.conds[i], standing = battle && cd.t === 'standing';
+          const cd = challenge.conds[i] || { t: 'apart' }, standing = battle && cd.t === 'standing';
           const unavailable = standing && c.dead;
           // 최대형(적대 요구) 조건은 세력이 멸망해도 충족으로 남는다 (captains.js evalCond)
           const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : cd.min != null ? '세력이 멸망하면 영입 불가' : '세력이 멸망해도 충족'}` : c.text;

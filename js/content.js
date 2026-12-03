@@ -396,6 +396,7 @@ const CAPTAIN_PHASES = [
 // 조건 종류:
 //   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / window(d: 과제 공개 후 일수) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
 //   stat(k, min): gambles 출격 때 굳힌 길드 기준 ★ 이상 의뢰 성공 — 그 대장 과제 공개 후 누적 (js/captains.js trackMission·capStat), monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
+//   apart(f): f 세력 편 대장(과제에 f 평판 최소 조건이 있는 대장)과 동시 영입 불가 — 먼저 합류한 쪽만 남고 다른 쪽은 떠난다 (주인 12-03, js/captains.js apartRivals)
 //   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 재앙급 괴물 토벌 수 / calamity: 재앙이 대두한 적 있음
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
@@ -408,7 +409,7 @@ const CAPTAIN_CHALLENGES = {
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -5 }] },
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가
   hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
   liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
@@ -417,7 +418,7 @@ const CAPTAIN_CHALLENGES = {
   warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
-  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
+  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
   // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
   // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
