@@ -370,6 +370,11 @@ const HEROES = {
 // - 이후 길드 등급에 따라 시기별 대장들의 '영입 과제'가 공개된다. 과제를 달성하면 그 대장의 영입 의뢰(2장)가 열리고,
 //   완수하면 합류한다. 과제끼리 서로 부딪혀서 한꺼번에 이루기 어렵지만, 효율적이거나 과감한 플레이로 여러 명을 얻을 수 있다.
 const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran'];
+// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 시안은 L20 팀 지표(D9, 궁극기 켬) 순 —
+// 쉬움 전술가 1.43·떠돌이 마법사 1.23·덫사냥꾼 1.17 / 보통 노병 1.10·창기병 1.07·바렌 1.00 / 어려움 야전 의무관 0.97·철벽 수호자 0.95·해결사 0.75(D10 하한 시안).
+// 자연 진행 자료(GPT D10 §E)로 다시 맞춘다. 표시만 하고 규칙에는 쓰지 않는다. STARTER_CAPTAINS 순서는 봇 md5 때문에 그대로 둔다(화면에서만 정렬).
+const STARTER_DIFFICULTY = { tactician: 1, hedgemage: 1, huntress: 1, veteran: 2, lancer: 2, blademaster: 2, fieldmedic: 3, ironwall: 3, fixer: 3 };
+const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
