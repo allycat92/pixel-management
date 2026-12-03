@@ -1,0 +1,200 @@
+{
+ "pilot": {},
+ "outliers": {
+  "pilgrim": {
+   "acts": {
+    "1": {
+     "dmg": 1.75
+    }
+   },
+   "p": {}
+  },
+  "spellblade": {
+   "acts": {
+    "0": {
+     "dmg": 1.2
+    }
+   },
+   "p": {}
+  },
+  "admiral": {
+   "acts": {
+    "0": {
+     "dmg": 1.6
+    },
+    "1": {
+     "dmg": 1.85,
+     "cd": 9
+    }
+   },
+   "p": {
+    "every": {
+     "cd": 8,
+     "dmg": 0.9
+    }
+   },
+   "ult": {
+    "dmg": 1.3,
+    "aoe": 26,
+    "stun": 0.3,
+    "trig": [
+     [
+      "and",
+      [
+       "cluster",
+       3,
+       28,
+       70
+      ],
+      [
+       "allyLow",
+       0.35
+      ]
+     ]
+    ]
+   }
+  },
+  "warlord": {
+   "acts": {
+    "0": {
+     "dmg": 1.36
+    }
+   },
+   "p": {}
+  },
+  "siegemaster": {
+   "acts": {
+    "0": {
+     "dmg": 1.55
+    }
+   },
+   "p": {}
+  },
+  "inquisitorlord": {
+   "acts": {
+    "0": {
+     "heal": 1.4
+    }
+   },
+   "p": {}
+  },
+  "frostjarl": {
+   "acts": {
+    "0": {
+     "dmg": 1.4
+    }
+   },
+   "p": {}
+  },
+  "demonhunter": {
+   "acts": {
+    "0": {
+     "dmg": 1.6
+    }
+   },
+   "p": {}
+  },
+  "titan": {
+   "p": {
+    "self": {
+     "hp": 1.2
+    }
+   }
+  },
+  "dragonslayer": {
+   "acts": {
+    "0": {
+     "dmg": 1.25
+    },
+    "1": {
+     "dmg": 2.4
+    }
+   },
+   "p": {
+    "vsBig": 0.6
+   }
+  }
+ },
+ "axes": {
+  "pilgrim": [
+   "acts.1.dmg",
+   [
+    2,
+    2.3,
+    2.6
+   ]
+  ],
+  "spellblade": [
+   "acts.0.dmg",
+   [
+    1.35,
+    1.5,
+    1.65
+   ]
+  ],
+  "admiral": [
+   "acts.0.dmg",
+   [
+    1.6,
+    1.75,
+    1.9
+   ]
+  ],
+  "warlord": [
+   "acts.0.dmg",
+   [
+    1.5,
+    1.65,
+    1.8
+   ]
+  ],
+  "siegemaster": [
+   "acts.0.dmg",
+   [
+    1.7,
+    1.85,
+    2
+   ]
+  ],
+  "inquisitorlord": [
+   "acts.0.heal",
+   [
+    1.6,
+    1.8,
+    2
+   ]
+  ],
+  "frostjarl": [
+   "acts.0.dmg",
+   [
+    1.55,
+    1.7,
+    1.85
+   ]
+  ],
+  "demonhunter": [
+   "acts.0.dmg",
+   [
+    1.8,
+    2,
+    2.2
+   ]
+  ],
+  "titan": [
+   "p.self.hp",
+   [
+    1,
+    1.05,
+    1.1
+   ]
+  ],
+  "dragonslayer": [
+   "acts.1.dmg",
+   [
+    1.6,
+    1.8,
+    2
+   ]
+  ]
+ }
+}
