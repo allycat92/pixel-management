@@ -66,7 +66,7 @@ D9: 기본기를 올려도 해결사 0.859·그림자 두목 0.773·음유 검�
 - 결정성 문: `node tools/sim/battle.js 100`(불일치 0·겹침 통과), `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` 와 `SIM_SHADOW=1` 둘 다 `14197e09222b4b03cd5af39fe5e529f5`, `node tools/sim/shadow.js 6 200 --check`, `node tools/fxpreview/check.js`, `node tools/world/check.js`, `python3 tools/world/export_v2.py --check`, `node tools/sim/endings.js 8 365`.
 
 ## 이번에 안 하는 것
-- 전술가 띠 위(1.429)는 주인 결정 대기. 떠돌이 마법사(1.233)는 창설 대장 「1.30 넘을 때만 깎음」 규칙 안이라 그대로.
+- 전술가 띠 위(1.429)는 그대로 둔다 — 주인 12-03 「그냥 쉬움 모드인 셈 쳐」(첫 대장 중 쉬운 시작; 띠 판정·축 측정에서 뺌). 떠돌이 마법사(1.233)는 창설 대장 「1.30 넘을 때만 깎음」 규칙 안이라 그대로.
 - 단별 합류 보상(v2.3)은 숫자가 자리 잡은 뒤 총괄이 엔진에 넣는다.
 - 예상 보정(`BM_CAL_*`)·`fire` 값 고치기는 하지 않는다(발동률만 적음).
 
