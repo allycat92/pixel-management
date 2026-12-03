@@ -12,7 +12,8 @@ const STAT_NAMES_CAP = {
 const STAT_NAMES_CAP_BATTLE = { hardStreak: '예상 「백중」 이하 의뢰 연속 성공', gambles: '예상 「백중」 이하 의뢰 성공', bigGambles: '예상 「열세」 이하 의뢰 성공' };
 
 Object.assign(Game, {
-  // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why }
+  // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why, open }
+  //   open: 그 대장의 과제가 공개된 날 (과제 'challenge' 가 된 날. 조건 window 가 여기서부터 센다 — checkCaptains)
   initCaptains() {
     const s = this.state;
     s.captains = {};
@@ -50,8 +51,8 @@ Object.assign(Game, {
     if (this.isCalamity(c.target) || c.final) t.calamity++;
   },
 
-  // 과제 조건 하나 평가: { ok, text, dead(더는 이룰 수 없음) }
-  evalCond(cd) {
+  // 과제 조건 하나 평가: { ok, text, dead(더는 이룰 수 없음) }. key: 그 대장 (window 가 공개일 cs.open 을 읽는다)
+  evalCond(cd, key) {
     const s = this.state, t = s.track || {};
     const own = (v, min) => `${v}/${min}`;
     switch (cd.t) {
@@ -66,6 +67,14 @@ Object.assign(Game, {
         return { ok, dead: cd.min != null && gone, text: `${F} 평판 ${cd.min != null ? `${cd.min} 이상` : `${cd.max} 이하`} (현재 ${v})` };
       }
       case 'alive': return { ok: !this.isDestroyed(cd.f), dead: this.isDestroyed(cd.f), text: `${FACTIONS[cd.f].name} 존속` };
+      // 공개 후 N일 안에 (주인 12-03). 공개 전(카드 미리 보기)에는 기한이 아직 흐르지 않는다
+      case 'window': {
+        const cs = key && s.captains && s.captains[key], open = cs && cs.open;
+        if (open == null) return { ok: true, text: `공개 후 ${cd.d}일 안에` };
+        const end = open + cd.d, left = end - s.day;   // 공개일 + N일차까지 된다 (그날 남은 0일 = 오늘까지)
+        return { ok: left >= 0, dead: left < 0, text: `공개 후 ${cd.d}일 안에 (${left > 0 ? `남은 ${left}일` : left === 0 ? '오늘까지' : `${end}일차에 끝남`})` };
+      }
+      // 옛 절대 기한 (쓰는 과제 없음, 저장·도구 호환으로 남김)
       case 'dayMax': return { ok: s.day <= cd.v, dead: s.day > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` };
       case 'mercsMax': return { ok: s.mercs.length <= cd.v, text: `길드 인원 ${cd.v}명 이하 (현재 ${s.mercs.length}명)` };
       case 'companies': return { ok: this.ownCompanies().length >= cd.min, text: `직속 용병단 ${cd.min}개 이상 (현재 ${this.ownCompanies().length})` };
@@ -81,7 +90,7 @@ Object.assign(Game, {
   challengeOf(key) {
     const ch = CAPTAIN_CHALLENGES[key];
     if (!ch) return null;
-    const conds = ch.conds.map((cd) => this.evalCond(cd));
+    const conds = ch.conds.map((cd) => this.evalCond(cd, key));
     return { name: ch.name, conds, ok: conds.every((c) => c.ok), dead: conds.some((c) => c.dead) };
   },
 
@@ -124,11 +133,13 @@ Object.assign(Game, {
       s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,
         lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
           [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 저마다 길드가 증명해야 할 것이 있습니다.']],
-        foot: '모집소에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 기한을 넘기거나 불가능해지면 떠납니다.' });
+        foot: '모집소에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 공개 후 기한을 넘기거나 불가능해지면 떠납니다.' });
     });
     // 과제 판정: 달성 → 대장이 찾아오고 영입 의뢰 시작 / 불가능 → 떠남
     Object.entries(s.captains).forEach(([key, cs]) => {
       if (cs.status !== 'challenge') return;
+      // 공개일: 시기가 열린 날 같은 호출에서 적힌다. 옛 저장(공개일 없이 이미 과제 중)은 불러온 뒤 첫 판정일 — 플레이어가 손해 보지 않는 쪽
+      if (cs.open == null) cs.open = s.day;
       const ch = this.challengeOf(key);
       if (ch.ok) {
         cs.status = 'pursuing';
