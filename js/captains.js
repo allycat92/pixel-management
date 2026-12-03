@@ -140,6 +140,11 @@ Object.assign(Game, {
       if (cs.status !== 'challenge') return;
       // 공개일: 시기가 열린 날 같은 호출에서 적힌다. 옛 저장(공개일 없이 이미 과제 중)은 불러온 뒤 첫 판정일 — 플레이어가 손해 보지 않는 쪽
       if (cs.open == null) cs.open = s.day;
+      // 과제를 새로 쓴 대장(이름이 바뀜): 옛 저장의 공개일로 새 기한을 재면 보지도 못한 기한에 떠나므로 불러온 날부터 다시 센다.
+      // 12-03 마귀 사냥꾼 「재앙과 싸운 자」(기한 없음) → 「문틈의 사냥」(60일) — 과제 이름을 적지 않은 옛 저장은 이 대장만 해당
+      const chName = CAPTAIN_CHALLENGES[key] && CAPTAIN_CHALLENGES[key].name;
+      if (cs.chName !== chName && (cs.chName || key === 'demonhunter') && cs.open !== s.day) cs.open = s.day;
+      cs.chName = chName;
       const ch = this.challengeOf(key);
       if (ch.ok) {
         cs.status = 'pursuing';

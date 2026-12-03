@@ -376,7 +376,7 @@ const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'hun
 // D10 §E (12-03, 창설 고정 24판 — 216판 전부 구원, 차이는 진행 속도·부상·금고·L5/L10 지표): GPT 가 우선 다시 보라고 한 둘만 옮김 —
 // 야전 의무관 어려움→보통(D·C 도달 빠르고 부상 적음), 떠돌이 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75). 나머지 경계는 24판 잡음 안이라 D11 §C 재측정 뒤.
 // D11 §C (12-03, 같은 방법 재측정): 자료 단계 3·3·3 을 그대로 씀 — 바렌 보통→쉬움(D10·D11 두 번 쉬움), 창기병·떠돌이 마법사 보통→어려움(두 번 어려움),
-// 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 키트를 또 만지므로 D12 §C 에서 다시 본다.
+// 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
 const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
@@ -403,7 +403,7 @@ const CAPTAIN_CHALLENGES = {
   windhunter: { name: '질풍 같은 성장', tier: 2, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },
   shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
   bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
-  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 34 }] },
+  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 36 }] },
   runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 4500 }, { t: 'window', d: 45 }] },
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
@@ -419,7 +419,9 @@ const CAPTAIN_CHALLENGES = {
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
   inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
-  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'standing', f: 'crown', max: 20 }, { t: 'alive', f: 'north' }] },
+  // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
+  // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
+  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'alive', f: 'north' }] },
   // 후반 (등급 A부터)
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
   // 마귀 사냥꾼 (D11 §B 구조 문제 — 12-03): 옛 과제(재앙 대두 + 재앙 의뢰 1 + 무사 20일)는 재앙이 깨어난 뒤에만 채워져 봇 45/48 이 과제 통과 당일~5일 안에 엔딩.

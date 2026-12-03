@@ -607,7 +607,7 @@ const CAPTAIN_P = {
   huntress: { name: '사냥감 지정', role: '표적·둔화', act: 1, desc: '기본기로 맞힌 적(한 번에 1명)은 6초 동안 받는 피해 +12%·이동 -30%', onHit: { mark: [0.12, 6], hobble: [0.3, 6], one: true } },
   hedgemage: { name: '실전 마법', role: '마법 지원', desc: '용병단 마법사 공격 +15%; 자기 범위 ×1.3', aura: [{ r: 'group', atk: 0.15, cls: 'mage' }], self: { aoe: 1.3 } },
   fieldmedic: { name: '야전 의술', role: '지속 치유', desc: '반경 56 아군 초당 최대 체력 1.9% 회복', aura: [{ r: 56, regen: 0.019 }] },  // was 반경 50 초당 1.5% (D5 시범 A 12-03)
-  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +45%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.45 } },  // was 자기 체력 +30% (D11 시범 12-03, 켬 0.917 → 띠 0.95); was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
+  fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +30%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.3 } },  // 체력 ×1.45 는 D10 에서 켬 0.916 으로 평평(끔만 오름) — D11 시범은 궁극기 쪽. was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
   veteran: { name: '노병의 관록', role: '버티기', desc: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%, 패주 기준 ×0.8', allyDown: { dr: 0.08, max: 3 }, aura: [{ r: 'group', stunRes: 0.3 }], routMul: 0.8 },
   windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15; 시작 6초 용병단 공격 +15%', aura: [{ r: 'group', range: 15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },
   shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +60%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.6 } },  // was 자기 체력 +45% (D11 시범 12-03, 켬 0.926 → 띠 0.95); was 용병단 도적 +25% (D10 12-03)
@@ -631,7 +631,7 @@ const CAPTAIN_P = {
   demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
   archmagus: { name: '대현자의 가르침', role: '마법 지원', desc: '용병단 마법사 범위 ×1.25·공격 +10%; 자기 사거리 +20', aura: [{ r: 'group', aoe: 1.25, atk: 0.1, cls: 'mage' }], self: { range: 20 } },
   lightbearer: { name: '새벽의 약속', role: '지속 치유', desc: '반경 50 아군 초당 1.5% 회복, 받는 치유 +15%', aura: [{ r: 50, regen: 0.015, healIn: 0.15 }] },
-  shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신', onKill: { cdReset: true }, stealth: 4 },
+  shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신; 자기 체력 +25%', onKill: { cdReset: true }, stealth: 4, self: { hp: 1.25 } },  // D11 시범 12-03: 갭 +35.2/+36.9 는 켬 팔이 이미 98% 라 궁극기를 깎아서는 못 줄인다(켬 1 SE 넘게 깎임·4단 1.70 위협, 독립 검토) — 끔 팔(0.709)을 올림. was 체력 보정 없음
   titan: { name: '거인의 위압', role: '거대 전열', desc: '자기 체력 +20%, 기절 면역; 체력 40% 이하 받는 피해 -30%; 반경 30 적 공격 -10%', self: { hp: 1.2, stunImm: true }, lowHp: { at: 0.4, dr: 0.3 }, debuff: { r: 30, atk: 0.1 } },
 };
 Object.entries(CAPTAIN_P).forEach(([k, p]) => { CAPTAIN_CLASSES[k].lead.p = p; });
@@ -682,8 +682,8 @@ const CAPTAIN_ULT = {
     desc: '0.6초 간격 4번, 무작위 적 3명에게 낙뢰 ×1.2 기절 0.4초' },
   fieldmedic: { name: '야전 수술', cat: 'R', fire: 0.6086, trig: [['down', 1]], fx: 'surgery', hp: 0.4, heals: 2, heal: 2.0,
     desc: '쓰러진 아군을 체력 40%로 일으키고 (부활 상한 안에서), 가장 다친 아군 2명 치유 ×2.0' },
-  fixer: { name: '청부 완료', cat: 'D', fire: 0.8841, fb: 0.35, trig: [['bigLow', 0.5], ['and', ['leaderLow', 0.5], ULT_PRESS_LEAD]], fx: 'contract', dmg: 4, exec: 1.0, n: 2, dmg2: 2.7,
-    desc: '그 대상에게 순간 이동해 ×4.0 (빈사 +100%), 이어 체력이 가장 낮은 적 2명 ×2.7', was: 'D10 12-03 (이전 fb 0.45); P3 ×3.5·×2.4 (D4 조정 12-02); 문서 ×3.0·×2.0' },
+  fixer: { name: '청부 완료', cat: 'D', fire: 0.8841, fb: 0.35, trig: [['bigLow', 0.5], ['and', ['leaderLow', 0.5], ULT_PRESS_LEAD]], fx: 'contract', dmg: 4.5, exec: 1.0, n: 2, dmg2: 2.7,
+    desc: '그 대상에게 순간 이동해 ×4.5 (빈사 +100%), 이어 체력이 가장 낮은 적 2명 ×2.7', was: 'D11 시범 12-03 켬 0.917 → 띠 0.95, 갭 +15 여유 (이전 ×4.0); D10 12-03 (이전 fb 0.45); P3 ×3.5·×2.4 (D4 조정 12-02); 문서 ×3.0·×2.0' },
   veteran: { name: '서른 번의 전쟁', cat: 'P', fire: 0.7887, trig: [['selfHp', 0.4]], fx: 'undying', dur: 4.5, r: 50, heal: 0.65,
     desc: '4.5초 동안 용병단 누구도 쓰러지지 않음 (체력 1에서 버팀), 끝날 때 반경 50 치유 ×0.65', was: 'P3 6초·×0.8 (D4 조정 12-02)' },
   // ── 초반 갈래 ──
@@ -734,8 +734,8 @@ const CAPTAIN_ULT = {
     desc: '전장의 적 전원 ×0.9 + 기절 0.6초' },
   lightbearer: { name: '새벽의 부활', cat: 'R', fire: 0.6032, trig: [['down', 1]], fx: 'dawn', hp: 0.35, r: 60, heal: 2.0,
     desc: '쓰러진 용병단 아군 전원을 체력 35%로 (부활 상한 안에서) + 범위 60 치유 ×2.0' },
-  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ['allyLowN', 2, 0.5]], ['selfHp', 0.35]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.3,
-    desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.3', was: 'D11 시범 12-03 갭 +35.2/+36.9 (두 묶음 모두 문 +35 넘음, 이전 ×2.5); 문서 5초·×2.0' },
+  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ['allyLowN', 2, 0.5]], ['selfHp', 0.35]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.5,
+    desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.5', was: '문서 5초·×2.0' },
   titan: { name: '대지 분쇄', cat: 'D', fire: 0.9133, trig: [['and', ['selfStunned'], ['selfHp', 0.8]], ['selfHp', 0.5]], fx: 'quake', aoe: 45, dmg: 2.8, stun: 1.5, dmg2: 1.4, delay: 1, imm: 8,
     // 거인의 피는 패시브로 기절 면역이라 「자기가 기절당하면」은 기절이 걸리려는 순간(면역으로 막아도)을 센다 (해석)
     desc: '범위 45 ×2.8 기절 1.5초, 1초 뒤 여진 ×1.4 + 자기 8초 기절 면역' },
