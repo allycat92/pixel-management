@@ -411,7 +411,7 @@ const CAPTAIN_CHALLENGES = {
   saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -5 }] },
   hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
   liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
-  admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 50 }, { t: 'gold', min: 12000 }, { t: 'window', d: 60 }] },
+  admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
   elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
   warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
