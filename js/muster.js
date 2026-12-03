@@ -348,6 +348,15 @@ Object.assign(Game, {
     return out;
   },
 
+  // 용병단 전력 점수 (용병단 칸): 본거지의 기준 사냥 의뢰에 단원 전부를 보낸다고 치고 굳힌 편성의 Stats.strength. 출격 창은 실제 의뢰로 잰다
+  companyStrength(co, ids) {
+    const memberIds = ids || this.members(co).map((m) => m.id);
+    if (!memberIds.length) return 0;
+    const home = homeProvince() || PROVINCE_KEYS[0];
+    const ref = { id: 0, bseed: 0x5eed, foe: 0x5eed, type: 'hunt', cat: 'monster', level: 1, size: 3, days: 2, req: Math.round(Stats.nominalReq({ level: 1 })),
+      province: home, issuer: this.owner(home), target: null, enemy: '고블린' };
+    return Stats.strength(this.muster(ref, [{ companyId: co.id, memberIds }]));
+  },
   // 길드 전력 눈금: 전력이 높은 직속 용병단 (최대 BOARD_TOP 개, 단원 전부)이 별 등급마다 받을 예상 전력비 R. 기준 의뢰는 본거지의 고블린 토벌.
   // 하루에 한 번 잰다 (단원 수가 바뀌면 다시). -> { companyId(가장 강한 용병단), tabs: [{ companyId, R: [, R1 … R14] }] (강한 순) }
   capability() {

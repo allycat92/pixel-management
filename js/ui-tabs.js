@@ -49,7 +49,7 @@
         el('div', { class: 'grow' },
           el('div', { class: 'cname', text: c.name }),
           el('div', { class: `small ${leader ? 'muted' : 'bad'}`, text: `${leader ? `대장 ${leader.name}(${Game.className(leader)})` : battle ? '대장 없음' : '대장 없음 (전투력 -15%)'} · 부관 ${aide ? `${aide.name}${Game.hasAideKit(aide) ? '' : '(대리)'}` : '없음'} · 대원 ${units.length}/${Game.unitSlots()} · 전적 ${c.wins}승 ${c.losses}패${battle ? '' : ` · 기본 전투력 ${ms.length ? Game.ownCompanyPower(c, ms, null) : 0}`}` }),
-          battle && ms.length ? el('div', { class: 'small muted', text: `단원 합계 · ${combatStats(stats)}` }) : null,
+          battle && ms.length ? el('div', { class: 'small muted' }, el('b', { text: `전력 ${Game.companyStrength(c)}` }), ` · 단원 합계 · ${combatStats(stats)}`) : null,
           lead ? el('div', { class: 'small lead-line', title: leadText }, '지휘 ', el('b', { text: `「${lead.name}」` }), ` ${leadText}${Game.leadScale(leader) > 1 ? ' (×1.5)' : ''}`) : null,
           el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '결속도' }),
             el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${c.cohesion}%` })),
@@ -428,12 +428,15 @@
     if (!freeCount) return el('div', { class: 'muted', text: '보낼 용병단 없음' });
     return manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null;
   }
-  // 출격 전력 한 줄: 인원·평균 레벨 (직속은 고른 단원, 외부는 그 용병단 수준). 예상이 아니라 사실만
-  function strengthText(us) {
+  // 출격 전력 한 줄: 인원·평균 레벨·전력 점수 (직속은 고른 단원, 외부는 그 용병단 수준). 예상이 아니라 우리 쪽 세기만 (주인 12-03)
+  function strengthText(us, c) {
     const { allMembers, ext } = Game.unitParts(us);
     const head = allMembers.length + ext.reduce((a, co) => a + co.size, 0);
     const lv = allMembers.reduce((a, m) => a + m.level, 0) + ext.reduce((a, co) => a + co.level * co.size, 0);
-    return head ? `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}` : '—';
+    if (!head) return '—';
+    let pw = null;
+    try { pw = c ? Stats.strength(Game.muster(c, us)) : null; } catch (e) { pw = null; }
+    return `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}${pw != null ? ` · 전력 ${pw}` : ''}`;
   }
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
@@ -514,7 +517,7 @@
               : `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}`) }),
             manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null),
           battle ? el('span', { class: 'power' }, Game.storyHeroMissing(c, [u]) ? storyRequirement(c)
-            : [el('span', { class: 'sr-only', text: '출격 전력 ' }), el('b', { text: disabled || empty ? '—' : strengthText([u]) })])
+            : [el('span', { class: 'sr-only', text: '출격 전력 ' }), el('b', { text: disabled || empty ? '—' : strengthText([u], c) })])
             : el('b', { class: 'power' }, el('span', { class: 'sr-only', text: '전력 ' }), disabled || empty ? '—' : String(Game.unitsPower(c, [u]))));
       }));
       if (!comps.length) listBox.append(el('div', { class: 'muted small', text: '대기 중인 용병단이 없습니다.' }));
@@ -550,7 +553,7 @@
         const head = us.length ? Game.unitsHeadcount(us) : 0;
         summary.replaceChildren(...[
           missingHero ? storyRequirement(c)
-            : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us) }),
+            : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
               : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,

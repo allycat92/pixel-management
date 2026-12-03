@@ -406,6 +406,16 @@ const Stats = (() => {
     for (let i = 0; i < 30; i++) { const k = Math.sqrt(lo * hi); if (rho(k) >= 1) lo = k; else hi = k; }
     return Math.sqrt(lo * hi);
   }
+  // 용병단 전력 점수 (주인 12-03 「전력점수 숫자, 아주 정확할 필요 없음」): 굳힌 편성의 우리 용병단(직속·외부, 수습 포함, 지원 부대 빼고)
+  // 대원마다 √(공격 빈도 × 버티는 체력)을 더해 ×5. 적·승률은 보지 않는다 — 우리 쪽 세기만. 주사위·상태 변경 없음
+  function strength(spec) {
+    const us = spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').flatMap((g) => g.units).filter(Boolean);
+    const v = us.reduce((a, u) => {
+      const r = unitRates(u), A = u.st.atk, off = KN.K * A * r.dmg + KN.HEAL_K * A * r.heal;
+      return a + Math.sqrt(Math.max(0, off) * u.st.hp * (1 + u.st.def / Math.max(20, A)));
+    }, 0);
+    return Math.round(v * 5);
+  }
   // 4단계 (전투 모드): 우리 쪽(지원 부대·수습 포함)이 적 전체의 체력을 깎아 내는 데 걸릴 어림 시간(초). 양쪽 모두 처음 힘 그대로라 치고,
   // 적의 치유는 빼고 센다. margin 은 누가 이기는가만 보고 시간 제한(LIMIT)을 모른다 — 적이 많고 우리가 적으면 이길 싸움도 시간이 다해 진다 (Q5 #224, Q6 #721)
   // 양쪽이 처음 힘 그대로일 때(k = 1)의 sideOf — killTime 과 치유 보정(BM_CAL_HEAL)이 함께 쓴다
@@ -607,5 +617,5 @@ const Stats = (() => {
   }
 
   return { KN, KNOBS, REF, ARCH, RANK, ELV, ELV_BM, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
-    kindOf, nominalReq, scale, ruleOf, margin, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, ultValue, ultCal, oursOf, judge, monsterSkills, foeShare };
+    kindOf, nominalReq, scale, ruleOf, margin, strength, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, ultValue, ultCal, oursOf, judge, monsterSkills, foeShare };
 })();
