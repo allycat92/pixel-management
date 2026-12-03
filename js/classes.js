@@ -312,7 +312,8 @@ const CAPTAIN_CLASSES = {
   fieldmedic: cap('야전 의무관', 'cleric', '수많은 전장에서 부상병을 끌어낸 종군 의무관.', L('#e8e4d8', '#9c3b2e', 'none', 'mace'),
     { name: '야전 의술', power: 0.03, party: { injury: 0.6, death: 0.5 } },
     // D5 기본 키트 시범 A (2026-12-03, GPT-QA D5 「다음 제한 시범 후보」): was 응급 처치 ×1.4 · 야전 병원 ×0.9 재사용 11초
-    [SK.heal('응급 처치', 1.6, 70, 1.05), SK.heal('야전 병원', 1.12, 60, 9, { aoe: 40 })], { hp: 0.5 }),
+    // D9 받음 (2026-12-03, GPT-QA D9-captain-floor-and-outliers): was 응급 처치 ×1.6 · 야전 병원 ×1.12
+    [SK.heal('응급 처치', 1.7, 70, 1.05), SK.heal('야전 병원', 1.3, 60, 9, { aoe: 40 })], { hp: 0.5 }),
   fixer: cap('해결사', 'rogue', '돈만 주면 무슨 일이든 처리하는 뒷골목의 해결사.', L('#2a2a2a', '#c9c2b8', 'hood', 'dagger'),
     { name: '뒷거래', power: 0.02, types: { sabotage: 0.2, rescue: 0.2 }, cls: { rogue: 0.08 }, party: { gold: 0.15 } },
     [SK.melee('짧은 칼', 1.05, 0.7, { exec: 0.3 }), SK.melee('뒤치기', 2.0, 8, { dash: true, exec: 0.6 })]),
@@ -356,7 +357,8 @@ const CAPTAIN_CLASSES = {
   liberator: cap('해방 검투사', 'warrior', '투기장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
     { name: '쇠사슬을 끊은 자', power: 0.07, types: { rescue: 0.2 }, cls: { warrior: 0.06 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 사슬 휘두르기 ×1.05 · 족쇄 부수기 ×1.7 재사용 8초
-    [SK.melee('사슬 휘두르기', 1.18, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 1.92, 7.5, { stun: 0.8 })], { str: 1 }),
+    // D9 시범 (2026-12-03, GPT-QA D9 측정점 0.917 — 바닥 위, 2단 띠 0.95 아래): was 사슬 휘두르기 ×1.18 · 족쇄 부수기 ×1.92
+    [SK.melee('사슬 휘두르기', 1.75, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 2.2, 7.5, { stun: 0.8 })], { str: 1 }),
   admiral: cap('퇴역 제독', 'archer', '자유 도시 함대를 이끌던 노제독. 바다 위의 전술을 땅에서도 쓴다.', L('#1a2a5a', '#f2c94c', 'hat', 'bow'),
     { name: '함대 지휘', power: 0.03, types: { escort: 0.15, battle: 0.1 }, party: { days: -1 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data, D7 재시험 안 + 기본기 ×1.75): was 석궁 사격 ×1.45 · 함포 지원 ×1.6 재사용 10초
@@ -370,7 +372,8 @@ const CAPTAIN_CLASSES = {
     { name: '군세 통솔', power: 0.03, types: { raid: 0.15, siege: 0.15, warDefense: 0.15, battle: 0.15 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 전쟁 도끼 ×1.25 · 돌격 나팔 공격 +30% 재사용 11초
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 전쟁 도끼 ×1.36
-    [SK.melee('전쟁 도끼', 1.65, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.34, dur: 6 }, 50, 10)], { hp: 0.5 }),
+    // D9 시범 (2026-12-03, 0.943 → 2단 띠 0.95): was 전쟁 도끼 ×1.65
+    [SK.melee('전쟁 도끼', 1.72, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.34, dur: 6 }, 50, 10)], { hp: 0.5 }),
   khan: cap('초원의 칸', 'archer', '말 위에서 태어난 유목 군주. 빠르게 치고 빠지는 전쟁을 안다.', L('#8a5a2a', '#e8c86a', 'band', 'bow'),
     { name: '기마 돌격', power: 0.04, types: { raid: 0.15, battle: 0.15 }, cls: { archer: 0.08, warrior: 0.08 }, party: { days: -1 } },
     [SK.shot('기마 사격', 'arrow', 1.15, 95, 0.75), SK.melee('기마 돌격', 1.5, 8, { dash: true, stun: 0.6 })], { str: 0.5, hp: 0.5 }),
@@ -387,7 +390,8 @@ const CAPTAIN_CLASSES = {
   frostjarl: cap('서리 영주', 'warrior', '서리 협곡의 영주. 북부의 겨울처럼 무너지지 않는다.', L('#4a6a8a', '#e8eef2', 'helmet', 'sword'),
     { name: '겨울의 방벽', power: 0.06, types: { defense: 0.2, warDefense: 0.2 }, cls: { warrior: 0.06 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 서리 도끼 ×1.4
-    [SK.melee('서리 도끼', 1.7, 1.0, { stun: 0.2 }), SK.melee('빙결 강타', 1.5, 9, { aoe: 18, stun: 0.8 })], { hp: 1 }),
+    // D9 시범 (2026-12-03, 0.934 → 2단 띠 0.95): was 서리 도끼 ×1.7
+    [SK.melee('서리 도끼', 1.8, 1.0, { stun: 0.2 }), SK.melee('빙결 강타', 1.5, 9, { aoe: 18, stun: 0.8 })], { hp: 1 }),
 
   // ── 후반 영입 과제 대상 (6) ──
   dragonslayer: cap('용살자', 'warrior', '고룡의 비늘을 꿰뚫은 전설의 전사. 재앙 앞에서 물러선 적이 없다.', L('#6a1a14', '#f39c12', 'helmet', 'sword'),
@@ -405,7 +409,8 @@ const CAPTAIN_CLASSES = {
     [SK.heal('빛의 숨결', 1.4, 80, 1.4, { aoe: 10 }), SK.heal('새벽의 기적', 2.0, 90, 12, { aoe: 50, buff: { def: 0.3, dur: 5 } })], { int: 1, hp: 0.5 }),
   shadowqueen: cap('밤의 여왕', 'rogue', '대륙 모든 그림자 길드의 정점. 그녀가 원하면 왕도 밤에 잠들지 못한다.', L('#1a0a2a', '#d6455d', 'hood', 'dagger'),
     { name: '밤의 지배', power: 0.04, types: { sabotage: 0.2 }, vsCalamity: 0.1, party: { gold: 0.2, great: 1.4 } },
-    [SK.melee('밤의 칼날', 1.2, 0.65, { exec: 0.5 }), SK.melee('그림자 난무', 1.3, 8, { hits: 4, dash: true })], { dex: 1.5 }),
+    // D9 받음 (2026-12-03, GPT-QA D9-captain-floor-and-outliers): was 밤의 칼날 ×1.2 · 그림자 난무 ×1.3
+    [SK.melee('밤의 칼날', 1.4, 0.65, { exec: 0.5 }), SK.melee('그림자 난무', 1.45, 8, { hits: 4, dash: true })], { dex: 1.5 }),
   titan: cap('거인의 피', 'warrior', '거인족의 피를 이은 전사. 그가 땅을 치면 전열이 통째로 무너진다.', L('#5a3a2a', '#e8c86a', 'none', 'mace'),
     { name: '거인의 위압', power: 0.12, types: { hunt: 0.1 }, vsCalamity: 0.1 },
     [SK.melee('거인의 주먹', 1.35, 1.1, { aoe: 10, stun: 0.3 }), SK.melee('대지 강타', 1.8, 10, { aoe: 26, stun: 1.0 })], { str: 1, hp: 2 }),
@@ -689,26 +694,26 @@ const CAPTAIN_ULT = {
   pilgrim: { name: '맨발의 행진', cat: 'P', fire: 0.5021, trig: [['selfHp', 0.5]], fx: 'sanctuary', r: 40, n: 6, every: 1, dmg: 0.5, regen: 0.03,
     desc: '6초 동안 걷는 성역 (반경 40): 적 초당 ×0.5, 아군 초당 최대 체력 3% 회복' },
   // ── 중반 1 ──
-  spellblade: { name: '마검 해방', cat: 'D', fire: 0.8965, trig: [['and', ['leaderNear', 40], ULT_PRESS]], fx: 'unleash', dur: 7, mul: 1.75, range: 40, aoe: 14,
-    desc: '7초 변신 — 기본기 ×1.75, 검기 사거리 40·범위 14', was: 'P3 8초·×2.0 (D4 조정 12-02); 문서 ×1.8, 조건 30' },
+  spellblade: { name: '마검 해방', cat: 'D', fire: 0.8965, trig: [['and', ['leaderNear', 40], ULT_PRESS]], fx: 'unleash', dur: 7, mul: 1.6, range: 40, aoe: 14,
+    desc: '7초 변신 — 기본기 ×1.6, 검기 사거리 40·범위 14', was: 'D9 시범 12-03 갭·압도 (이전 ×1.75); P3 8초·×2.0 (D4 조정 12-02); 문서 ×1.8, 조건 30' },
   saintknight: { name: '성광 강림', cat: 'P', fire: 0.8529, trig: [['allyLow', 0.3]], fx: 'descent', shield: 0.35, dur: 5, r: 60, heal: 1.0,
     desc: '용병단 보호막 최대 체력 35% (5초) + 범위 60 치유 ×1.0' },
   hexer: { name: '대역병', cat: 'C', fire: 0.5855, trig: [['marked', 2]], fx: 'plague', vuln: 0.2, antiheal: 0.6, dur: 8,
     desc: '적 전원에게 퍼짐: 받는 피해 +20%·받는 치유 -60% (8초)' },
   liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.6488, trig: [['and', ['allyStunned'], ['allyLow', 0.75]], ['and', ['foesNear', 3, 35, 1], ['allyLow', 0.44]]], fx: 'unchain', imm: 8, aoe: 22, dmg: 2.05, stun: 0.8,
     desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 22 ×2.05 기절 0.8초', was: 'P3 조건 아군 기절 (단, 압박 50%)만 (D4 조정 12-02); D6 시범 12-03 (이전 aoe 20·dmg 2.0)' },
-  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ['allyLow', 0.35]]], fx: 'barrage', n: 3, every: 0.7, aoe: 26, dmg: 1.3, stun: 0.3,
-    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 26 ×1.3 기절 0.3초', was: 'D8 시범 12-03 (이전 aoe 28·dmg 1.6·stun 0.4, 압박 allyLow 0.5)' },
+  admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ['allyLow', 0.35]]], fx: 'barrage', n: 3, every: 0.7, aoe: 26, dmg: 1.15, stun: 0.3,
+    desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 26 ×1.15 기절 0.3초', was: 'D9 시범 12-03 갭·압도 (이전 ×1.3); D8 시범 12-03 (이전 aoe 28·dmg 1.6·stun 0.4, 압박 allyLow 0.5)' },
   elfwarden: { name: '세계수의 분노', cat: 'C', fire: 0.7691, trig: [['and', ['diver'], ['allyLow', 0.55]]], was: 'P3 조건 후열에 붙으면만 (D4 조정 12-02)', fx: 'roots', r: 30, root: 2, dmg: 1.5, dur: 6, dr: 0.25,
     desc: '우리 후열 주변 반경 30 적 전원 뿌리 묶기 2초 ×1.5 + 6초 숲 결계 (후열 받는 피해 -25%)' },
   // ── 중반 2 ──
   warlord: { name: '정복자의 함성', cat: 'C', fire: 0.7458, trig: [['and', ['foesDown', 2], ['allyLowN', 2, 0.6]]], fx: 'conquer', r: 70, fear: 1.25, dur: 5, rout: 1.1,
     desc: '반경 70 적 공포 1.25초 (행동 못 함) + 5초 동안 적 패주 기준 +10%', was: 'P3 2.5초·8초·+25%, 압박 아군 1명 50% (D4 조정 12-02); 문서 2초·+20%, 조건은 우리 편이 쓰러뜨린 수; D6 시범 12-03 (이전 fear 1.3·rout 1.12)' },
-  khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.9479, trig: [['and', ['foesNear', 2, 40, 1], ULT_PRESS]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.95,
-    desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.95', was: '문서 ×0.8' },
+  khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.9479, trig: [['and', ['foesNear', 2, 40, 1], ULT_PRESS]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.85,
+    desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.85', was: 'D9 시범 12-03 갭 (이전 ×0.95); 문서 ×0.8' },
   siegemaster: { name: '대공성 포격', cat: 'D', fire: 0.921, trig: [['and', ['monBig', 200], ['allyLow', 0.6]], ['and', ['cluster', 4, 30], ['allyLow', 0.45]]], fx: 'siege', range: 200, aoe: 40, dmg: 2.1, dmg2: 0.9, delay: 2,
     desc: '사거리 200 범위 40 ×2.1 방어 무시, 2초 뒤 같은 곳 ×0.9', was: 'P3 ×3.0·×1.5, 큰 적 조건에 압박 없음·모임 압박 50% (D4 조정 12-02)' },
-  inquisitorlord: { name: '화형 선고', cat: 'C', fire: 0.6571, fb: 1, trig: [['enemyCast']], fx: 'pyre', dmg: 3.0, silence: 6, aoe: 30, dmg2: 1.0, r: 50, heal: 0.8,
+  inquisitorlord: { name: '화형 선고', cat: 'C', fire: 0.6571, fb: 1, trig: [['and', ['enemyCast'], ['allyLow', 0.4]]], fx: 'pyre', dmg: 3.0, silence: 6, aoe: 30, dmg2: 1.0, r: 50, heal: 0.8,
     desc: '그 시전자(없으면 가장 가까운 적)에게 신성 ×3.0 + 침묵 6초, 주변 반경 30 ×1.0, 자기 주변 반경 50 아군 치유 ×0.8' },
   pirateking: { name: '약탈의 밤', cat: 'B', fire: 0.9436, fb: 0.45, trig: [['and', ['leaderDown'], ULT_PRESS]], fx: 'plunder', dur: 10, heal: 0.2, atk: 0.25,
     desc: '10초 동안 용병단이 처치할 때마다 그 아군 체력 20% 회복·특기 즉시 준비, 용병단 공격 +25%', was: '문서 8초·+20%' },
@@ -723,7 +728,7 @@ const CAPTAIN_ULT = {
     desc: '전장의 적 전원 ×0.9 + 기절 0.6초' },
   lightbearer: { name: '새벽의 부활', cat: 'R', fire: 0.6032, trig: [['down', 1]], fx: 'dawn', hp: 0.35, r: 60, heal: 2.0,
     desc: '쓰러진 용병단 아군 전원을 체력 35%로 (부활 상한 안에서) + 범위 60 치유 ×2.0' },
-  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ULT_PRESS], ['selfHp', 0.5]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.5,
+  shadowqueen: { name: '영원한 밤', cat: 'D', fire: 0.9235, trig: [['and', ['kills', 3], ['allyLowN', 2, 0.5]], ['selfHp', 0.35]], fx: 'eternalnight', dur: 6, miss: 0.3, mul: 2.5,
     desc: '6초 은신 (목표가 되지 않음) + 적 전원 빗나감 30% + 그동안 기본기 ×2.5', was: '문서 5초·×2.0' },
   titan: { name: '대지 분쇄', cat: 'D', fire: 0.9133, trig: [['and', ['selfStunned'], ['selfHp', 0.8]], ['selfHp', 0.5]], fx: 'quake', aoe: 45, dmg: 2.8, stun: 1.5, dmg2: 1.4, delay: 1, imm: 8,
     // 거인의 피는 패시브로 기절 면역이라 「자기가 기절당하면」은 기절이 걸리려는 순간(면역으로 막아도)을 센다 (해석)

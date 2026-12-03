@@ -620,6 +620,10 @@ h3 { font-size: 14px; margin: 8px 0; }
 .starter-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .starter-card .btn { margin-top: auto; }
 .starter-card .pitch { font-style: italic; color: var(--gold); }
+.starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
+.diff-badge.d1 { color: #1b1420; background: #8fd18a; border-color: #3f7a3a; }
+.diff-badge.d2 { color: #1b1420; background: #e8c86a; border-color: #8a6210; }
+.diff-badge.d3 { color: #f4f0e8; background: #a8433a; border-color: #5e1f1a; }
 body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .modal-body:has(.starter-choices) { max-width: 900px; }
 @media (min-width: 761px) {
@@ -656,6 +660,10 @@ body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .sk-sub { margin-top: 2px; }
 .promo-passive { border-top: 1px dashed #3a4a3a; margin-top: 3px; padding-top: 3px; line-height: 1.35; }
 .cap-card .pitch, .starter-card .pitch { font-style: italic; color: var(--gold); }
+.starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
+.diff-badge.d1 { color: #1b1420; background: #8fd18a; border-color: #3f7a3a; }
+.diff-badge.d2 { color: #1b1420; background: #e8c86a; border-color: #8a6210; }
+.diff-badge.d3 { color: #f4f0e8; background: #a8433a; border-color: #5e1f1a; }
 .tree-col.masters { grid-template-columns: 1fr 1fr 1fr 1fr !important; }
 .class-tree { grid-template-columns: 1fr 2fr 4fr; }
 .modal-body:has(.class-tree) { max-width: 1180px; }
