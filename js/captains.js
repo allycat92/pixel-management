@@ -2,16 +2,24 @@
 'use strict';
 
 const STAT_NAMES_CAP = {
-  streak: '연속 성공', hardStreak: '성공률 80% 미만 의뢰 연속 성공', gambles: '성공률 40% 미만 의뢰 성공', bigGambles: '성공률 25% 미만 의뢰 성공',
+  streak: '연속 성공', hardStreak: '길드 기준 ★ 이상 의뢰 연속 성공', gambles: '길드 기준 ★ 이상 의뢰 성공', bigGambles: '길드 기준 ★+2 이상 의뢰 성공',
   monster: '괴물·치안 의뢰 성공', magic: '마법 조사 성공', raid: '습격 성공', siege: '거점 공략 성공',
   counterspy: '방첩 성공', campaign: '대규모 결전 승리', calamity: '재앙 세력 상대 의뢰 성공',
 };
-// 전투 모드(Game.RESOLVE === 'battle'): 확률 대신 출전 화면의 다섯 단어로 적는다 (출격 때 굳힌 예상 mission.est.band 로 센다)
-// 승률이 옛 문턱(성공률 80% / 40% / 25% 미만)에 가까운 단어로: 백중(약 50%) 이하 연속, 백중 이하, 열세(약 17%) 이하. 옛 대응(열세 이하 / 무모)은
-// 무모 승률이 0.5% 라 거인·그림자 여왕의 과제를 사실상 막았다 (stage3_notes.md)
-const STAT_NAMES_CAP_BATTLE = { hardStreak: '예상 「백중」 이하 의뢰 연속 성공', gambles: '예상 「백중」 이하 의뢰 성공', bigGambles: '예상 「열세」 이하 의뢰 성공' };
+// 도박꾼 계열(hardStreak·gambles·bigGambles): 보이는 기준으로 센다 (주인 12-03 답 10). 길드 기준 ★ = 길드 등급 + 2 (영웅 토벌·여러 의뢰가 쓰는 그 기준) 을
+// 출격 때 mission.refStar 로 굳히고, 그 ★ 이상 의뢰 성공 = gambles·hardStreak, ★+2 이상 = bigGambles. 두 모드 같은 규칙.
+// 옛 셈(숨은 예상 단어 / 성공률 40%·25% 미만)은 refStar 가 없는 옛 저장의 이미 떠난 출격에만 남는다.
+const GAMBLE_KEYS = ['hardStreak', 'gambles', 'bigGambles'];
 
 Object.assign(Game, {
+  // 길드 기준 ★: 길드 등급 + 2 (도박꾼 계열 과제의 기준, 출격 때 mission.refStar 로 굳힘)
+  boldStar() { return this.rankIndex() + 2; },
+  // 지금 공개된 대장 과제 중 아직 못 채운 도박꾼 계열 조건이 있는가 (의뢰 카드 표시용)
+  boldWanted() {
+    const s = this.state, t = s.track || {};
+    return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && CAPTAIN_CHALLENGES[key]
+      && CAPTAIN_CHALLENGES[key].conds.some((cd) => cd.t === 'stat' && GAMBLE_KEYS.includes(cd.k) && (t[cd.k] || 0) < cd.min));
+  },
   // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why, open }
   //   open: 그 대장의 과제가 공개된 날 (과제 'challenge' 가 된 날. 조건 window 가 여기서부터 센다 — checkCaptains)
   initCaptains() {
@@ -37,11 +45,17 @@ Object.assign(Game, {
     if (deaths) t.lastDeath = this.state.day;
     if (!won) { t.streak = 0; t.hardStreak = 0; return; }
     t.streak++;
-    // 전투가 정한 출격(굳힌 편성 spec.bm)은 출격 때의 예상 단어로 센다
-    const est = mission.spec && mission.spec.bm && mission.est;
-    if (est ? est.band <= 2 : mission.chance < 0.8) t.hardStreak = (t.hardStreak || 0) + 1;
-    if (est ? est.band <= 2 : mission.chance < 0.4) t.gambles++;
-    if (est ? est.band <= 1 : mission.chance < 0.25) t.bigGambles++;
+    if (mission.refStar != null) {
+      // 출격 때 굳힌 길드 기준 ★ 이상 (주인 12-03 답 10)
+      if (c.level >= mission.refStar) { t.hardStreak = (t.hardStreak || 0) + 1; t.gambles++; }
+      if (c.level >= mission.refStar + 2) t.bigGambles++;
+    } else {
+      // 옛 저장의 이미 떠난 출격: 옛 셈 그대로 (전투 = 출격 때의 예상 단어, 굴림 = 성공률)
+      const est = mission.spec && mission.spec.bm && mission.est;
+      if (est ? est.band <= 2 : mission.chance < 0.8) t.hardStreak = (t.hardStreak || 0) + 1;
+      if (est ? est.band <= 2 : mission.chance < 0.4) t.gambles++;
+      if (est ? est.band <= 1 : mission.chance < 0.25) t.bigGambles++;
+    }
     if (c.cat === 'monster') t.monster++;
     if (c.type === 'magic') t.magic++;
     if (c.type === 'raid') t.raid++;
@@ -78,7 +92,8 @@ Object.assign(Game, {
       case 'dayMax': return { ok: s.day <= cd.v, dead: s.day > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` };
       case 'mercsMax': return { ok: s.mercs.length <= cd.v, text: `길드 인원 ${cd.v}명 이하 (현재 ${s.mercs.length}명)` };
       case 'companies': return { ok: this.ownCompanies().length >= cd.min, text: `직속 용병단 ${cd.min}개 이상 (현재 ${this.ownCompanies().length})` };
-      case 'stat': { const v = t[cd.k] || 0; return { ok: v >= cd.min, text: `${(this.battleMode && this.battleMode() && STAT_NAMES_CAP_BATTLE[cd.k]) || STAT_NAMES_CAP[cd.k]} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}` }; }
+      case 'stat': { const v = t[cd.k] || 0; const ref = GAMBLE_KEYS.includes(cd.k) ? ` (지금 ★${this.boldStar() + (cd.k === 'bigGambles' ? 2 : 0)} 이상)` : '';
+        return { ok: v >= cd.min, text: `${STAT_NAMES_CAP[cd.k]}${ref} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}` }; }
       case 'noDeath': { const v = s.day - (t.lastDeath || 0); return { ok: v >= cd.days, text: `최근 ${cd.days}일간 전사자 없음 (${Math.min(v, cd.days)}/${cd.days}일)` }; }
       case 'adv': { const v = s.mercs.filter((m) => m.adv).length; return { ok: v >= cd.min, text: `상급 이상 대원 ${own(v, cd.min)}` }; }
       case 'masters': { const v = s.mercs.filter((m) => m.master).length; return { ok: v >= cd.min, text: `최상급 대원 ${own(v, cd.min)}` }; }

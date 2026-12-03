@@ -391,11 +391,11 @@ const CAPTAIN_PHASES = [
 // 과제의 조건을 '한순간에 모두' 만족하면 그 대장이 길드를 찾아오고, 영입 의뢰(2장)가 시작된다.
 // 대장은 네 단계다 (주인 12-03): 1 일반 / 2 보상 붙은 일반 / 3 보상 + 뛰어난 성능 / 4 일인군단 (조건이 아주 까다롭다).
 //   tier 는 지금 엔진이 읽지 않는다 (합류 보상을 넣을 때 쓴다; docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2).
-// 운에 기대는 조건(연승, 열세 승)은 쓰지 않는다. 백중 이하 누적 승(gambles)은 도박꾼 대장에게만 작게 (주인 12-03).
+// 운에 기대는 조건(연승)은 쓰지 않는다. 길드 기준 ★(등급+2) 이상 의뢰 성공 누적(gambles)은 도박꾼 대장에게만 작게 (주인 12-03; 기준은 답 10 으로 숨은 예상 → 보이는 ★).
 // 기한은 공개 후 N일(window)이다. 기한을 넘기거나 조건이 불가능해지면(세력 멸망 등) 그 대장은 떠난다.
 // 조건 종류:
 //   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / window(d: 과제 공개 후 일수) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
-//   stat(k, min): gambles 예상 「백중」 이하 의뢰 성공 누적, monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
+//   stat(k, min): gambles 출격 때 굳힌 길드 기준 ★ 이상 의뢰 성공 누적 (js/captains.js trackMission), monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
 //   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 재앙급 괴물 토벌 수 / calamity: 재앙이 대두한 적 있음
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
@@ -407,14 +407,14 @@ const CAPTAIN_CHALLENGES = {
   runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 4500 }, { t: 'window', d: 45 }] },
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
-  spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 8 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
+  spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 7 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
   saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -5 }] },
   hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
   liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 50 }, { t: 'gold', min: 12000 }, { t: 'window', d: 60 }] },
   elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
-  warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 11 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
+  warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
   inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
