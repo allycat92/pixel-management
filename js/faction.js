@@ -1139,6 +1139,8 @@ Object.assign(Game, {
     cs.status = st;
     // 과제로 돌아오면 그날이 공개일 (부장으로 나가 있던 동안 기한(window)이 흐르지 않게)
     if (st === 'challenge') cs.open = s.day;
+    // 도박꾼 셈 기준점: 소문 전에 나갔던 대장은 돌아온 날부터 센다. 과제 중에 나갔던 대장은 원래 기준점 그대로 (그 사이 성공도 셈 — 손해 없음)
+    if (st === 'challenge' && (cs.gb === null || cs.was === 'locked')) cs.gb = this.gambleBase();
     delete cs.was;
   },
   // 영웅 i 가 더는 나오지 않는다 (꺾였거나 흩어짐): 그 영웅의 「영웅 토벌」 의뢰를 내리고, 그 영웅이 지휘하던(적 쪽)·동행하던(편승, 아군 쪽)
