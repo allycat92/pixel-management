@@ -279,7 +279,7 @@ const CAPTAIN_STYLE = {
 };
 // 기본기(acts[0])는 5인 용병대 설계 P1 (docs/plans/2026-12-02_company5_captain_lieutenant.md §5.1, 주인 「추천대로」 12-02)에 따라
 // 같은 레벨·같은 역할 최상급 대원의 가장 센 기본기(공격력까지 곱한 e) 이상으로 맞췄다. 이미 넘던 7명(해결사·그림자 두목·마검사·해방 검투사·
-// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다 (D5 기본 키트 시범 — 야전 의무관·순례 기사·음유 검객 — 은 기본기·특기·lead.p 를 함께 바꿨다, 12-03). 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기 ult 는 P3 (아래 CAPTAIN_ULT).
+// 대현자·빛의 사도·밤의 여왕)은 그대로. 특기(acts[1])는 바꾸지 않았다 (D5 기본 키트 시범 — 야전 의무관·순례 기사·음유 검객 — 과 D6 시범 — 전쟁군주·해방 검투사, 궁극기 수치 포함 — 은 기본기·특기·lead.p 를 함께 바꿨다, 12-03). 전투 패시브 lead.p 는 P2 (아래 CAPTAIN_P), 궁극기 ult 는 P3 (아래 CAPTAIN_ULT).
 // cap(style, 외형, 지휘, 액티브, 보정): tilt는 능력치 쏠림 (기본치 +2, 성장 +0.4)
 function cap(name, style, desc, look, lead, acts, tilt = {}) {
   const st = CAPTAIN_STYLE[style];
@@ -354,7 +354,8 @@ const CAPTAIN_CLASSES = {
     [SK.shot('저주탄', 'curse', 1.3, 85, 0.82, { exec: 0.3 }), SK.shot('역병 저주', 'curse', 0.9, 90, 9, { aoe: 22, stun: 0.5 })]),
   liberator: cap('해방 검투사', 'warrior', '투기장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
     { name: '쇠사슬을 끊은 자', power: 0.07, types: { rescue: 0.2 }, cls: { warrior: 0.06 } },
-    [SK.melee('사슬 휘두르기', 1.05, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 1.7, 8, { stun: 0.8 })], { str: 1 }),
+    // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 사슬 휘두르기 ×1.05 · 족쇄 부수기 ×1.7 재사용 8초
+    [SK.melee('사슬 휘두르기', 1.18, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 1.92, 7.5, { stun: 0.8 })], { str: 1 }),
   admiral: cap('퇴역 제독', 'archer', '자유 도시 함대를 이끌던 노제독. 바다 위의 전술을 땅에서도 쓴다.', L('#1a2a5a', '#f2c94c', 'hat', 'bow'),
     { name: '함대 지휘', power: 0.03, types: { escort: 0.15, battle: 0.1 }, party: { days: -1 } },
     [SK.shot('석궁 사격', 'bolt', 1.45, 100, 0.95), SK.shot('함포 지원', 'fire', 1.6, 120, 10, { aoe: 22 })], { int: 0.5 }),
@@ -365,7 +366,8 @@ const CAPTAIN_CLASSES = {
   // ── 중반 영입 과제 대상 2 (6) ──
   warlord: cap('전쟁군주', 'warrior', '수많은 전쟁을 치른 지휘관. 세력 분쟁과 결전에서 진가를 발휘한다.', L('#5a3a1a', '#d6455d', 'helmet', 'sword'),
     { name: '군세 통솔', power: 0.03, types: { raid: 0.15, siege: 0.15, warDefense: 0.15, battle: 0.15 } },
-    [SK.melee('전쟁 도끼', 1.25, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.3, dur: 6 }, 50, 11)], { hp: 0.5 }),
+    // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 전쟁 도끼 ×1.25 · 돌격 나팔 공격 +30% 재사용 11초
+    [SK.melee('전쟁 도끼', 1.36, 1.0, { aoe: 8 }), SK.rally('돌격 나팔', { atk: 0.34, dur: 6 }, 50, 10)], { hp: 0.5 }),
   khan: cap('초원의 칸', 'archer', '말 위에서 태어난 유목 군주. 빠르게 치고 빠지는 전쟁을 안다.', L('#8a5a2a', '#e8c86a', 'band', 'bow'),
     { name: '기마 돌격', power: 0.04, types: { raid: 0.15, battle: 0.15 }, cls: { archer: 0.08, warrior: 0.08 }, party: { days: -1 } },
     [SK.shot('기마 사격', 'arrow', 1.15, 95, 0.75), SK.melee('기마 돌격', 1.5, 8, { dash: true, stun: 0.6 })], { str: 0.5, hp: 0.5 }),
@@ -599,10 +601,10 @@ const CAPTAIN_P = {
   spellblade: { name: '마력 공명', role: '흡혈 연격', desc: '자기 흡혈 15%; 특기 뒤 기본기 3번 ×1.5', self: { drain: 0.15 }, afterSpecial: { n: 3, dmgMul: 1.5 } },
   saintknight: { name: '빛의 가호', role: '보호', desc: '반경 50 아군 받는 피해 -12%; 아군이 체력 30% 이하가 되면 보호막 15% (아군마다 한 번)', aura: [{ r: 50, dr: 0.12 }], ward: { at: 0.3, shield: 0.15 } },
   hexer: { name: '저주 거래', role: '약화', desc: '반경 60 적 공격 -12%; 맞힌 적은 4초 동안 받는 피해 +10%', debuff: { r: 60, atk: 0.12 }, onHit: { mark: [0.1, 4] } },
-  liberator: { name: '쇠사슬을 끊은 자', role: '기절 저항', desc: '용병단 기절 저항 50%; 기절에서 풀린 아군 3초 공격 +30%', aura: [{ r: 'group', stunRes: 0.5 }], unstun: { atk: 0.3, dur: 3 } },
+  liberator: { name: '쇠사슬을 끊은 자', role: '기절 저항', desc: '용병단 기절 저항 50%; 기절에서 풀린 아군 3.2초 공격 +35%', aura: [{ r: 'group', stunRes: 0.5 }], unstun: { atk: 0.35, dur: 3.2 } },  // was 3초 공격 +30% (D6 시범 12-03)
   admiral: { name: '함포 엄호', role: '포격 지원', act: 1, desc: '8초마다 가장 밀집한 적에게 포탄 ×0.8 범위 20; 용병단 원거리 사거리 +10', every: { cd: 8, dmg: 0.8, aoe: 20 }, aura: [{ r: 'group', range: 10 }] },
   elfwarden: { name: '숲의 수호대', role: '후열 보호', desc: '용병단 후열(원거리·치유사) 받는 피해 -20%; 용병단 궁수 공격 +12%', aura: [{ r: 'group', dr: 0.2, back: true }, { r: 'group', atk: 0.12, cls: 'archer' }] },
-  warlord: { name: '군세 통솔', role: '공포', desc: '시작 10초 용병단 공격 +15%; 처치마다 반경 60 적 공격 -5% (5번)', opening: { dur: 10, atk: 0.15, scope: 'group' }, onKill: { fear: { r: 60, atk: 0.05, max: 5 } } },
+  warlord: { name: '군세 통솔', role: '공포', desc: '시작 10초 용병단 공격 +18%; 처치마다 반경 60 적 공격 -5% (5번)', opening: { dur: 10, atk: 0.18, scope: 'group' }, onKill: { fear: { r: 60, atk: 0.05, max: 5 } } },  // was 공격 +15% (D6 시범 12-03)
   khan: { name: '기마 궁술', role: '기동·후열 사격', act: 1, desc: '시작 5초 용병단 이동 +30%; 적 후열을 노린다', opening: { dur: 5, spd: 0.3, scope: 'group' }, prefer: 'back' },
   siegemaster: { name: '공성 설계', role: '장갑 파괴', desc: '큰 적 피해 +30%; 자기 사거리 +20, 방어 무시 +30%', vsBig: 0.3, self: { range: 20, pierce: 0.3 } },
   inquisitorlord: { name: '심문', role: '적 치유 끊기', desc: '반경 60 적 받는 치유 -30%; 자기 치유를 받은 아군 3초 받는 피해 -10%', debuff: { r: 60, heal: 0.3 }, healBuff: { dr: 0.1, dur: 3 } },
@@ -687,15 +689,15 @@ const CAPTAIN_ULT = {
     desc: '용병단 보호막 최대 체력 35% (5초) + 범위 60 치유 ×1.0' },
   hexer: { name: '대역병', cat: 'C', fire: 0.5855, trig: [['marked', 2]], fx: 'plague', vuln: 0.2, antiheal: 0.6, dur: 8,
     desc: '적 전원에게 퍼짐: 받는 피해 +20%·받는 치유 -60% (8초)' },
-  liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.6488, trig: [['and', ['allyStunned'], ['allyLow', 0.75]], ['and', ['foesNear', 3, 35, 1], ['allyLow', 0.44]]], fx: 'unchain', imm: 8, aoe: 20, dmg: 2.0, stun: 0.8,
-    desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 20 ×2.0 기절 0.8초', was: 'P3 조건 아군 기절 (단, 압박 50%)만 (D4 조정 12-02)' },
+  liberator: { name: '쇠사슬의 해방', cat: 'B', fire: 0.6488, trig: [['and', ['allyStunned'], ['allyLow', 0.75]], ['and', ['foesNear', 3, 35, 1], ['allyLow', 0.44]]], fx: 'unchain', imm: 8, aoe: 22, dmg: 2.05, stun: 0.8,
+    desc: '아군 전원 기절 해제 + 8초 기절 면역, 자기 주변 범위 22 ×2.05 기절 0.8초', was: 'P3 조건 아군 기절 (단, 압박 50%)만 (D4 조정 12-02); D6 시범 12-03 (이전 aoe 20·dmg 2.0)' },
   admiral: { name: '함대 일제 포격', cat: 'D', fire: 0.97, trig: [['and', ['cluster', 3, 28, 70], ULT_PRESS]], fx: 'barrage', n: 3, every: 0.7, aoe: 28, dmg: 1.6, stun: 0.4,
     desc: '0.7초 간격 3번, 그때마다 가장 밀집한 곳 범위 28 ×1.6 기절 0.4초' },
   elfwarden: { name: '세계수의 분노', cat: 'C', fire: 0.7691, trig: [['and', ['diver'], ['allyLow', 0.55]]], was: 'P3 조건 후열에 붙으면만 (D4 조정 12-02)', fx: 'roots', r: 30, root: 2, dmg: 1.5, dur: 6, dr: 0.25,
     desc: '우리 후열 주변 반경 30 적 전원 뿌리 묶기 2초 ×1.5 + 6초 숲 결계 (후열 받는 피해 -25%)' },
   // ── 중반 2 ──
-  warlord: { name: '정복자의 함성', cat: 'C', fire: 0.7458, trig: [['and', ['foesDown', 2], ['allyLowN', 2, 0.6]]], fx: 'conquer', r: 70, fear: 1.3, dur: 5, rout: 1.12,
-    desc: '반경 70 적 공포 1.3초 (행동 못 함) + 5초 동안 적 패주 기준 +12%', was: 'P3 2.5초·8초·+25%, 압박 아군 1명 50% (D4 조정 12-02); 문서 2초·+20%, 조건은 우리 편이 쓰러뜨린 수' },
+  warlord: { name: '정복자의 함성', cat: 'C', fire: 0.7458, trig: [['and', ['foesDown', 2], ['allyLowN', 2, 0.6]]], fx: 'conquer', r: 70, fear: 1.25, dur: 5, rout: 1.1,
+    desc: '반경 70 적 공포 1.25초 (행동 못 함) + 5초 동안 적 패주 기준 +10%', was: 'P3 2.5초·8초·+25%, 압박 아군 1명 50% (D4 조정 12-02); 문서 2초·+20%, 조건은 우리 편이 쓰러뜨린 수; D6 시범 12-03 (이전 fear 1.3·rout 1.12)' },
   khan: { name: '천호의 선회 사격', cat: 'D', fire: 0.9479, trig: [['and', ['foesNear', 2, 40, 1], ULT_PRESS]], fx: 'circle', dur: 4, spd: 0.6, n: 8, every: 0.5, shots: 2, dmg: 0.95,
     desc: '4초 말 위 선회 (이동 +60%), 0.5초마다 화살 2발 ×0.95', was: '문서 ×0.8' },
   siegemaster: { name: '대공성 포격', cat: 'D', fire: 0.921, trig: [['and', ['monBig', 200], ['allyLow', 0.6]], ['and', ['cluster', 4, 30], ['allyLow', 0.45]]], fx: 'siege', range: 200, aoe: 40, dmg: 2.1, dmg2: 0.9, delay: 2,
