@@ -7,6 +7,7 @@ const LATE_MAX_LEVEL = 14;
 // 권장 인원: 용병단 하나가 5명(대장 + 부관 + 대원 3)이므로 일반 의뢰는 3~5명 (companySize() 를 따른다 — Game.contractSizeGrow),
 // 결전은 용병단 수 × 4 + 1, 최종 결전은 3개 용병단 거의 만원 (5인 용병대 전에는 2~4명 · × 3 + 1 · 11)
 const FINAL_SIZE = 14;
+const KINGS_SIZE = 20;   // 최종 결전 사천왕 (paceRule 4): 4 × 5 를 다 채운 것이 기준 (시안 §4.1)
 // 후원 작전 (Game.sponsorOperation): 비용 = 그 카드가 원래 줄 보상 × 1.5, 게시판에 7일, 같은 의뢰 세력은 7일에 한 번,
 // 지방 2개 이하 세력은 상대로 삼지 않는다, 재앙을 친 작전에 이기면 재앙 국력 -8 (최종 결전이 그만큼 쉬워진다). 목록은 8줄까지, 난이도는 우세·백중·열세
 const SPONSOR_OPEN_DAY = 150;
@@ -525,7 +526,7 @@ Object.assign(Game, {
 
   // ───────── 파견 ─────────
   // 한 의뢰에 보낼 수 있는 용병단 수: 일반 의뢰 1개, 결전은 의뢰에 적힌 수(2~3), 어떤 경우에도 3개까지
-  dispatchSlots(contract) { return Math.min(MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
+  dispatchSlots(contract) { return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
   dispatch(contractId, units) {
     const s = this.state;
     const c = s.contracts.find((x) => x.id === contractId);
@@ -559,6 +560,7 @@ Object.assign(Game, {
     if (own.some((o) => o.c.missionId || !o.ms.length) || ext.some((e) => e.missionId)) return;
     if (own.some((o) => o.ms.length > SQUAD_MAX || o.ms.some((m) => m.companyId !== o.c.id))) return;
     if (allMembers.some((m) => m.status !== 'idle')) return;
+    if (c.kings && ext.length) return this.toast('최종 결전에는 직속 용병단만 보낼 수 있습니다.');   // 사천왕 결전 (시안 §4.1)
     const refused = ext.find((e) => this.extRefusal(e, c));
     if (refused) return this.toast(`「${refused.name}」: ${this.extRefusal(refused, c)}`);
     const chance = this.successChance(c, units);
@@ -668,8 +670,14 @@ Object.assign(Game, {
     report.seed = randBy(this.missionRng(mission, 0x73686f), 1, 1e9); // 전투 연출용 시드 (옛 재생용. 전투 모드는 report.battle.spec 을 그대로 재생한다). 다시 열어도 같은 연출 (Q35)
     // 그림자 전투: 굳혀 둔 편성으로 능력치 전투를 한 번 돌려 report.shadow 에 적는다 (결과·화면·난수와 무관, js/muster.js)
     if (!fought && this.shadowResolve) this.shadowResolve(mission, report, mods);
-    const fates = fought ? this.fatesOf(fought.spec, fought.rec) : null;
-    const contrib = fought && this.contribOf ? this.contribOf(fought.spec, fought.rec) : null;   // 보고서 표시 전용 (피해·처치·치유)
+    const fates = fought ? fought.fates || this.fatesOf(fought.spec, fought.rec) : null;   // 사천왕 결전: 두 단계를 합친 결말 (한 번이라도 쓰러지면 쓰러짐)
+    const contrib = fought && this.contribOf ? fought.contrib || this.contribOf(fought.spec, fought.rec) : null;   // 보고서 표시 전용 (피해·처치·치유)
+    // 사천왕 결전: 쓰러뜨린 간부는 다시 나오지 않는다 (각개 전투에서 꺾었거나 토벌전에서 쓰러뜨림 — 주인 12-05). 토벌전에 져도 남는다
+    if (fought && fought.kingsDown && report.final) {
+      const kd = s.kingsDown || (s.kingsDown = {}), cal = report.final.cal;
+      kd[cal] = [...new Set([...(kd[cal] || []), ...fought.kingsDown])].sort();
+      this.kingsNotes(report);
+    }
     const KB = Stats.KN;
 
     // 금화: 외부 용병단 몫을 전력 비율대로 떼어 준다
@@ -1032,11 +1040,29 @@ Object.assign(Game, {
       title: `최종 결전 — ${F.leader}`, noDeadline: true });
     c.final = true;
     c.campaign = { id: s.nextId++, attacker: issuer, defender: cal, slots: 3, side: 'attack' };
+    // 최종 결전 사천왕 (paceRule 4 판): 직속 4개 용병단(20명), 각개 전투 → 토벌전. 이미 걸린 의뢰는 만든 판의 규칙 그대로 (c.kings 로 가른다)
+    if (this.kingsFinal()) { c.kings = 1; c.campaign.slots = KINGS_SLOTS; c.size = KINGS_SIZE; }
     c.req = this.finalReq();
     c.reward = Math.round(c.reward * 4);
     c.rep = 600;
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
+  },
+  // 사천왕 결전 보고서의 줄: 대진 결과 넷 + 토벌대 집결 + 토벌전 (시안 §7.2 — 화면의 대진표·이어 보기는 F3)
+  kingsNotes(report) {
+    const f = report.final, cal = f.cal, name = (id) => { const co = this.company(id); return co ? co.name : '용병단'; };
+    f.duels.forEach((d) => {
+      const K = this.kingOf(cal, d.slot);
+      report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 [${K.role.name}] ${K.name}: ${d.winner === 0 ? '승리, 간부를 쓰러뜨렸습니다' : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다`}`);
+    });
+    f.skipped.forEach((id) => report.notes.push(`「${name(id)}」: 맞설 간부가 없어 바로 토벌대에 들었습니다.`));
+    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`[${K.role.name}] ${K.name}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.`); });
+    if (f.raid) {
+      const n = f.raid.spec.groups.filter((g) => g.side === 0).reduce((a, g) => a + g.units.length, 0);
+      report.notes.push(`토벌대 집결: ${n}명이 모여 숨을 고르고 모두 회복했습니다. 상대 — ${FACTIONS[cal].leader}${f.joined.length ? ` + 합류한 간부 ${f.joined.length}명` : ' 혼자'}.`);
+    } else report.notes.push('토벌대 집결: 각개 전투에서 모두 쓰러져 토벌전을 치르지 못했습니다.');
+    const left = this.kingsOpen(cal).length;
+    if (left < 4) report.notes.push(`쓰러뜨린 간부는 다시 나오지 않습니다 — 남은 간부 ${left}명.`);
   },
   // 최종 결전의 요구 전투력: 재앙의 국력에 비례 (영토를 빼앗을수록 쉬워진다)
   finalReq() {

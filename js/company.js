@@ -5,6 +5,7 @@
 // 병영 단계와 상관없이 처음부터 다섯 자리가 열린다 (병영은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
 const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
+const KINGS_SLOTS = 4;       // 최종 결전 사천왕 (paceRule 4 판의 c.kings) 만: 직속 용병단 4개까지 (docs/plans/2026-12-05_final_battle_four_kings.md §4.1)
 const EXT_SIZE = [4, 5];      // 외부 용병단 인원 범위 (5인 용병대 전에는 3~4)
 const AIDE_ROLL_MUL = 1.25;   // 굴림 판정: 부관 키트(특별 용병·정예가 부관 칸)의 전투력 배율 (설계안 §6. 대리 부관은 1)
 // 머릿수가 줄어든 만큼 한 사람의 몫이 크다 (용병단이 4~9명이던 시절과 전력·보수를 맞춘다)
@@ -230,7 +231,7 @@ Object.assign(Game, {
       const grow = this.contractSizeGrow();
       (s.contracts || []).forEach((q) => {
         if (q.relief) return;
-        q.size = q.final ? FINAL_SIZE : q.campaign ? this.campaignSize(q.campaign.slots) : Math.min(SQUAD_MAX, (q.size || 0) + grow);
+        q.size = q.final ? (q.kings ? KINGS_SIZE : FINAL_SIZE) : q.campaign ? this.campaignSize(q.campaign.slots) : Math.min(SQUAD_MAX, (q.size || 0) + grow);
       });
       if (this.ownCompanies().length) {
         this.log(`용병단 편제 개편: 용병단은 이제 대장 1명 · 부관 1명 · 대원 ${this.unitSlots()}명 (최대 ${this.companySize()}명)입니다.`
@@ -275,7 +276,7 @@ Object.assign(Game, {
     }
     // 이미 게시된 의뢰의 권장 인원도 새 규칙에 맞춘다
     [...(s.contracts || []), ...(s.missions || []).map((mi) => mi.contract)].forEach((q) => {
-      const cap = q.final ? FINAL_SIZE : q.campaign ? this.campaignSize(q.campaign.slots) : SQUAD_MAX;
+      const cap = q.final ? (q.kings ? KINGS_SIZE : FINAL_SIZE) : q.campaign ? this.campaignSize(q.campaign.slots) : SQUAD_MAX;
       if (q.size > cap) q.size = cap;
     });
     return moved;

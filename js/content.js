@@ -583,6 +583,29 @@ const HEROES_POOL = {
 };
 Object.assign(HEROES, HEROES_POOL);
 
+// ───────── 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5) ─────────
+// 자리(1–4)마다 역할이 정해져 있고, 재앙은 이름·그림(기존 적 그림 mon)만 바꾼다. 이름은 가칭 — Antigravity A9 글이 오면 바꾼다.
+//   arch: 간부 능력치 틀 (js/stats.js ARCH) · p: 간부 전투 패시브 · elite: 휘하 정예 4명을 고르는 규칙 (재앙 괴물 목록에서)
+const KING_ROLES = [
+  { key: 'vanguard', name: '선봉', arch: 'armored', elite: ['melee', 'melee', 'melee', 'melee'],
+    p: { name: '선봉의 방벽', role: '단단한 앞줄', act: 1, desc: '10초마다 반경 30 적 3초 도발; 무리 받는 피해 -8%', taunt: { r: 30, dur: 3, every: 10 }, aura: [{ r: 'group', dr: 0.08 }] } },
+  { key: 'brute', name: '맹장', arch: 'brute', elite: ['melee', 'melee', 'big', 'any'],
+    p: { name: '맹장의 돌격', role: '돌격·광역', act: 1, desc: '시작 6초 공격 +30%; 처치마다 공격 +8% (3번)', opening: { dur: 6, atk: 0.3 }, onKill: { atk: 0.08, max: 3 } } },
+  { key: 'hexer', name: '주술', arch: 'caster', elite: ['caster', 'caster', 'melee', 'melee'],
+    p: { name: '주술의 저주', role: '원거리·약화', desc: '반경 50 적 공격 -12%', debuff: { r: 50, atk: 0.12 } } },
+  { key: 'hunter', name: '사냥꾼', arch: 'beast', elite: ['fast', 'fast', 'fast', 'fast'],
+    p: { name: '사냥꾼의 이빨', role: '뒷줄 노림·출혈', act: 1, desc: '적 후열을 노린다; 맞힌 적 출혈(초당 ×0.25, 4초, 2번 쌓임)', prefer: 'back', onHit: { dot: [0.25, 4, 2] } } },
+];
+// 재앙마다 간부 넷 (자리 순서). mon: 쓸 기존 적 그림 (ENEMIES — 보스가 아닌 것). name 이 없으면 「<재앙 짧은 이름>의 <자리>」.
+// 휘하 정예는 그 재앙의 괴물 목록(FACTIONS[cal].monsters)에서 고른다
+const KINGS = {
+  beasts: [{ mon: '가고일' }, { mon: '숲 트롤' }, { mon: '와이번' }, { mon: '하피' }],
+  demons: [{ mon: '데스 나이트' }, { mon: '마족 전사' }, { mon: '리치의 망령' }, { mon: '지옥견' }],
+  dead: [{ mon: '데스 나이트' }, { mon: '구울' }, { mon: '얼음 리치' }, { mon: '서리 망령' }],
+  blight: [{ mon: '가고일' }, { mon: '숲 트롤' }, { mon: '와이번' }, { mon: '거대 거미' }],
+  deep: [{ mon: '데스 나이트' }, { mon: '리자드맨' }, { mon: '서리 망령' }, { mon: '구울' }],
+};
+
 // ───────── 용병대장: 영입 서사 ─────────
 // 용병대장은 이름과 사연을 가진 단 한 명뿐인 인물이다.
 // - 시작할 때 후보 아홉 중 하나를 고른다. 고르지 않은 여덟은 다시 만날 수 없다.

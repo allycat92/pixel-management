@@ -58,6 +58,7 @@ const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_
 const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
 const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
 const FACILITY_KNOBS = process.env.SIM_FACILITY_KNOBS ? JSON.parse(process.env.SIM_FACILITY_KNOBS) : null;
+const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
@@ -356,8 +357,17 @@ function run(seed, days, mode, opts = {}) {
     const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : 0);
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
     const cs = s.contracts.slice().sort((a, b) => special(b) + b.reward - special(a) - a.reward);
+    // 최종 결전 사천왕 (paceRule 4, 전투 모드): 직속 용병단 넷이 다 함께 나서면 우세 이상이면, 다른 의뢰는 멈추고 쉬며 넷을 모은다 (옛 판에는 c.kings 가 없다)
+    let kingsHold = false;
+    const kq = battle && s.contracts.find((q) => q.kings);
+    if (kq) {
+      const cos = G.ownCompanies().filter((co) => G.members(co).length).map((co) => ({ companyId: co.id, memberIds: G.members(co).map((m) => m.id) }))
+        .sort((a, b) => G.unitsPower(kq, [b]) - G.unitsPower(kq, [a])).slice(0, KINGS_N);
+      kingsHold = cos.length > 0 && G.forecast(G.muster(kq, cos)).band >= 3;
+    }
     for (const c of cs) {
       if (!s.contracts.includes(c)) continue;
+      if (kingsHold && !c.kings) continue;
       if (mode === 'monster' && c.cat !== 'monster') continue;
       if (policy && !policy(c, G)) continue;
       // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
@@ -372,7 +382,8 @@ function run(seed, days, mode, opts = {}) {
         units = [unitOf(co)];
       } else {
         const sorted = free.map((co) => ({ co, u: unitOf(co) })).sort((a, b) => G.unitsPower(c, [b.u]) - G.unitsPower(c, [a.u]));
-        units = sorted.slice(0, c.campaign ? c.campaign.slots : 1).map((x) => x.u);
+        // G.dispatchSlots: 최종 결전 사천왕(paceRule 4, c.kings)은 직속 용병단만 4개 — 옛 의뢰는 campaign.slots 와 같은 값
+        units = sorted.filter((x) => !c.kings || x.co.own).slice(0, G.dispatchSlots(c)).map((x) => x.u);
       }
       const ch = G.successChance(c, units);
       if (opts.onOffer) opts.onOffer(c, units, ch, G, ctx);
@@ -393,6 +404,8 @@ function run(seed, days, mode, opts = {}) {
         // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — rules.darkness.at 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
         const doom = s.calamity && G.provincesOf(s.calamity).length >= G.darknessAt() - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
+        // 최종 결전 사천왕 (paceRule 4): 직속 용병단을 넷(그보다 적으면 있는 만큼) 모을 수 있을 때만 — 암흑 문턱이면 있는 대로
+        if (c.kings && !doom && units.length < Math.min(KINGS_N, G.ownCompanies().filter((co) => G.members(co).length).length)) take = false;
         // 다시 올라온 특별 의뢰(이야기·대장 이야기·보스·최종)에 진 적이 있으면: 예상이 그때보다 나아졌거나 압도일 때만, 아니면 열흘은 쉰다
         const sk = specialKey(c), lost = sk && lostSpecial[sk];
         if (take && lost && band < 4 && band <= lost.band && s.day < lost.day + 10) take = false;
