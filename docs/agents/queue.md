@@ -15,12 +15,15 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Antigravity | `A3-new-captain-portraits` | FIX | (12-04, 주인 「레오폴트는 좀 새로 뽑자. 너무 닮았어.」) `captain_purifier.png` 한 장만 다시 — 대심문관과 후드·왼쪽 불꽃 지팡이 구도가 겹침. 후드 없이, 오른손바닥 위 불꽃, 횃불·화로 머리 없음. 요청서 고침. 나머지 5장은 등록 끝 (`tasks/A3-new-captain-portraits.md` THIS ROUND) |
-| Antigravity | `A4-new-emblems-captains-heroes` | READY | (12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
-| Antigravity | `A5-ui-renewal-draft` | READY | (12-04, 주인 「나머지 UI 는 완전히 안티그래비티 쪽에 맡겨 리뉴얼 — 초안은 거기서, 총괄·GPT 가 한 번씩 검수해 가장 타당한 방향으로 다듬기」, A3·A4 다음) UI 리뉴얼 초안: 방향 문서 + 전후 스크린샷 + `agent/antigravity` 위 동작하는 시제품(아이콘 아틀라스 초안 포함). 끝나면 멈춤 (`tasks/A5-ui-renewal-draft.md`, 계획 `plans/2026-12-04_ui_renewal.md`) |
-| GPT | `Q58-new-captains-screen-qa` | READY | (12-04) 새 대장 6명 화면 QA — 초상화·문구·3:3 떠남·부관 갈래·옛 저장 채움·자질 켬 판 (`tasks/Q58-new-captains-screen-qa.md`) |
-| GPT | `Q57-ui-renewal-review` | QUEUED | (A5 가 올라오면 READY) UI 리뉴얼 초안 독립 검수 — 총괄 검수를 보기 전에, 계획서 §3 기준 (`tasks/Q57-ui-renewal-review.md`) |
-| Claude | `M7-ui-renewal-review` | QUEUED | (A5 가 올라오면) 총괄 검수 → GPT 검수와 대조해 계획서 §5 결론 → `A6-ui-renewal-polish` 열기 |
+| Antigravity | `A7-lore-captains-heroes` | READY | (12-04, 주인 「이미지 막힌 동안 로어 셔틀이나 시켜」 — 한도가 풀리면 A3·A4 먼저) 대장 39·특별 용병 7 글을 정본(LORE·world_v2·lore/final)과 대조: 옛 대륙 흔적·표기·연표·스포일러·모순 표 + 인물 설정표 + 새 6명 모자란 대사 초안. 글만, 코드 수정 없음 (`tasks/A7-lore-captains-heroes.md`) |
+| Antigravity | `A6-ui-renewal-polish` | READY | (12-04, A7 다음 — A8 보다 먼저) UI 리뉴얼 다듬기: 계획서 §5 결론대로. 코드 고침 먼저(null 알약·출격 알약 뜻·소식줄·12px·상단바 초점 가림·주점 512×192·HUD 미리보기·폴백·문장 축소), 아이콘 다시 그리기는 그림 한도가 풀리면(시설 7 필수 → 장비 → 공통 → 특성, 회화풍) (`tasks/A6-ui-renewal-polish.md`) |
+| Antigravity | `A8-lore-whisper-heroes` | READY | (12-04, A7 다음) 봉인의 속삭임 영웅 5명 인물 글·대사, 속삭임 소식 문장 점검, 재앙 수장 6명 한마디. 글만 (`tasks/A8-lore-whisper-heroes.md`) |
+| Antigravity | `A3-new-captain-portraits` | FIX | (**막힘 12-04: 그림 생성 모델 429 한도 — 리셋 뒤 바로**; 12-04, 주인 「레오폴트는 좀 새로 뽑자. 너무 닮았어.」) `captain_purifier.png` 한 장만 다시 — 대심문관과 후드·왼쪽 불꽃 지팡이 구도가 겹침. 후드 없이, 오른손바닥 위 불꽃, 횃불·화로 머리 없음. 요청서 고침. 나머지 5장은 등록 끝 (`tasks/A3-new-captain-portraits.md` THIS ROUND) |
+| Antigravity | `A4-new-emblems-captains-heroes` | READY | (**막힘 12-04: 429 한도 — A3 다음**; 12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
+| Antigravity | `A5-ui-renewal-draft` | **DONE** | (12-04, `4d57373` 검수 끝 — 두 검수 모두 「고쳐서」, 결론 계획서 §5 → A6) (12-04, 주인 「나머지 UI 는 완전히 안티그래비티 쪽에 맡겨 리뉴얼 — 초안은 거기서, 총괄·GPT 가 한 번씩 검수해 가장 타당한 방향으로 다듬기」, A3·A4 다음) UI 리뉴얼 초안: 방향 문서 + 전후 스크린샷 + `agent/antigravity` 위 동작하는 시제품(아이콘 아틀라스 초안 포함). 끝나면 멈춤 (`tasks/A5-ui-renewal-draft.md`, 계획 `plans/2026-12-04_ui_renewal.md`) |
+| GPT | `Q58-new-captains-screen-qa` | **DONE** | (12-04, `4751919` 보고 합침) 초상화·문구·3:3 떠남·속삭임 갈래·옛 저장·자질 켬 PASS. **FIX 1: 출격 중 맞수에게 떠난 대장의 영입 의뢰가 패배 귀환 뒤 다시 게시되어 재출격 가능** → 총괄이 고침 |
+| GPT | `Q57-ui-renewal-review` | **DONE** | (12-04, `da20dd6` 보고 합침) 한 줄 판정 「고쳐서」 — 출격 알약이 외부 계약단을 안 셈, 상단바가 초점 가림, 소식줄 경고 잘림, null 알약. 결정성 문 통과. 계획서 §5 |
+| Claude | `M7-ui-renewal-review` | **DONE** | (12-04) 총괄 검수 「고쳐서」 + Q57 대조 결론 계획서 §5 → A6 |
 | Antigravity | `A2-icon-symbol-review` | **DONE** (12-04, `731819d` 보고 합침): 그림이 필요한 곳 표 — 먼저 그릴 것 ① 새 대장 6명 고유 상징물(unique 7×7) ② 봉인의 속삭임 영웅 5명 적 상징물(erden 빈 칸 23–27) → A4. 시설 7·장비 14·공통 UI 14·특성 8 아이콘 새 아틀라스 안과 이미 있는 세력 문장·적 상징물을 의뢰·지도 칩에 잇는 코드 정리는 주인 결정 대기. 자질 배지는 글자 유지 권고. 24px 에서 닮은 쌍(성기사↔템플러 등) 손질 후보 기록 |
 | GPT | `D19-unit-aptitude-traits-on` | **DONE** (12-04, `b4f9213` 보고·도구 합침): P1 끔 유지 — 전투 240쌍 경제 악화 없음(D90 +6.84%, 패배 0, 200일 초과 22→23), 3·4단 대장 목표 밖 소폭 증가, 몸값은 P2 에서 재시험. P2 첫 시험값 성실 ×1.30·게으름 ×0.80·자질 배율 유지. endings 켬 실패는 시나리오 전제 → 총괄이 clans-gate 고침(켬·끔 통과). plan §10 |
 | GPT | `D18-purifier-pressure-and-new-church` | **DONE** (12-04, `de13276` 보고·도구 합침): 레오폴트 궁극기 압박 30% 받음(압도 20.7/25.0%, 팀 1.267/1.281, fire 0.723 — 새 묶음 갭 +35.09 는 지금과 같은 값이라 지켜봄). 콘라트·힐데가르트 받음(fire 0.497/0.355, 합류 9–10/48). 동시 합류 0. plan §24 |
