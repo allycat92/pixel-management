@@ -158,8 +158,9 @@ const LEVEL_PACE = (() => {
   if (LEVEL_TUNING.pace) mergeLv(t, LEVEL_TUNING.pace);
   return t;
 })();
-// 후반 성장 개편 스위치 (꺼 둠 — UNIT_RULES·CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임에만 s.paceRule = 2 가 붙고,
-// 그 판만 LEVEL_PACE 를 읽는다 (Game.pace() — 1 은 P1 때 만든 판: 성장 쪽만, 2 는 등급·봉인 쪽 RANK_PACE 도 — Game.rankPace()). 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
+// 후반 성장 개편 스위치 (꺼 둠 — UNIT_RULES·CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임에만 s.paceRule = 3 이 붙고,
+// 그 판만 LEVEL_PACE 를 읽는다 (Game.pace() — 1 은 P1 때 만든 판: 성장 쪽만, 2 는 등급·봉인 쪽 RANK_PACE 도 — Game.rankPace(), 3 은 시설 쪽 FACILITY_PACE 도 — Game.facPace()).
+// 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
 const PACE_RULES = { on: false };
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;

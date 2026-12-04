@@ -31,7 +31,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -478,7 +478,7 @@ function freshGame(rng, opts = {}) {
   const G = ctx.Game;
   G.equipGuard = false; G.shadowBattle = false;
   G.newGame();
-  if (opts.pace) G.state.paceRule = 2;   // 스위치와 상관없이 새 규칙 판으로 (seal-wait)
+  if (opts.pace) G.state.paceRule = Math.max(G.state.paceRule || 0, 2);   // 스위치와 상관없이 새 규칙 판으로 (seal-wait — 스위치를 켠 판은 3 그대로)
   G.chooseStarter('blademaster');   // 바렌
   G.state.pendingReports = [];
   if (!opts.gate) sealFixture(G, true);
@@ -617,6 +617,32 @@ const U = {
         out.push(`whisper ${tb.f} collapse waits -> ${tb.collapsed} ${s.calamity}`);
       }
     }
+    return out.join(' · ');
+  },
+  // 시설 쪽 새 규칙 (docs/plans/2026-12-04_late_growth_top_tier.md §7, js/data.js FACILITY_TUNING): paceRule 3 판은 새 표, 2(등급 쪽까지만) 판은 옛 표 그대로 —
+  // 저장 왕복 뒤에도. 침상·승급비·출정 피로·부상/사망 배율·선배 지도 기준을 숙소 5·병영 4·훈련장 5·의무실 5 에서 본다
+  'pace-facilities'() {
+    const { G, ctx } = freshGame(mulberry(9400), { pace: true, gate: true });
+    const P = V(ctx, 'FACILITY_PACE'), O = V(ctx, 'FACILITY_TUNING');
+    if (!P.dorm.bedsCo) return 'skipped (FACILITY_KNOBS turned the facility side off)';
+    const s = G.state, PC = V(ctx, 'PROMOTE_COST'), MC = V(ctx, 'MASTER_COST');
+    Object.assign(s.facilities, { dorm: 5, barracks: 4, training: 5, infirmary: 5 });
+    const look = () => [G.capacity(), G.promoteCost(1), G.promoteCost(2), G.marchFatigue(5), G.infirmaryCut('injury'), G.infirmaryCut('death'), G.mentorPar() === G.parLevel()].join(',');
+    const nCo = G.maxCompanies(), k = (T, key) => 1 - T.infirmary[key] * 5;
+    const want = (T) => [Math.max(T.dorm.beds[0] + T.dorm.beds[1] * 5, T.dorm.bedsCo ? T.dorm.bedsCo[0] + T.dorm.bedsCo[1] * 5 + T.dorm.bedsCo[2] * nCo : 0),
+      T.training.promoCut ? Math.round(PC * (1 - T.training.promoCut * 5)) : PC, T.training.promoCut ? Math.round(MC * (1 - T.training.promoCut * 5)) : MC,
+      T.infirmary.march ? Math.round(45 * (1 - T.infirmary.march * 5)) : 45, k(T, 'injury'), k(T, 'death'), true].join(',');
+    const out = [];
+    s.paceRule = 3;
+    const n3 = look();
+    check(G.facPace() && n3 === want(P), 'paceRule 3: new facility table', `${n3} vs ${want(P)}`);
+    check(reload(G) && G.state.paceRule === 3 && look() === n3, 'paceRule 3 survives save/load');
+    out.push(`rule 3: ${n3}`);
+    G.state.paceRule = 2;
+    const n2 = look();
+    check(!G.facPace() && n2 === want(O) && n2 !== n3, 'paceRule 2: old facility table', `${n2} vs ${want(O)}`);
+    check(reload(G) && G.state.paceRule === 2 && look() === n2, 'paceRule 2 keeps the old table after save/load');
+    out.push(`rule 2: ${n2}`);
     return out.join(' · ');
   },
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동

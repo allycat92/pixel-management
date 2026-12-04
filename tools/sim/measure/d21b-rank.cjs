@@ -14,8 +14,9 @@ const seeds=which?which.split(',').map(Number):universe;
 assert(seeds.length&&seeds.every(x=>universe.includes(x))&&new Set(seeds).size===seeds.length);
 const level=arm==='R2old'?profile('old_growth'):null;
 const rank=arm==='R2old'||arm==='R1'?profile('old_rank'):arm==='R2tb'?{pace:{sealGate:{tbWait:true}}}:null;
+const facility=arm==='R2old'||arm==='R1'?profile('old_facility'):null;   // §7 시설 쪽(paceRule 3)도 옛 효과로 — R1·R2old 팔은 시설 개편 전과 같은 판
 const pace=arm==='R0'?'':'var PACE_KNOBS={on:true};';
-const script=makeScript(mode==='battle'?['battle.js']:[],pace+(level?'var LEVEL_KNOBS='+JSON.stringify(level)+';':'')+(rank?'var RANK_KNOBS='+JSON.stringify(rank)+';':''));
+const script=makeScript(mode==='battle'?['battle.js']:[],pace+(level?'var LEVEL_KNOBS='+JSON.stringify(level)+';':'')+(rank?'var RANK_KNOBS='+JSON.stringify(rank)+';':'')+(facility?'var FACILITY_KNOBS='+JSON.stringify(facility)+';':''));
 const hash=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const add=(o,k,v)=>{o[k]=(o[k]||0)+v;};
 const avg=a=>a.length?Math.round(a.reduce((s,x)=>s+x,0)/a.length*100)/100:null;

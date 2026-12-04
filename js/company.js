@@ -19,7 +19,7 @@ Object.assign(Game, {
   members(c) { return this.state.mercs.filter((m) => m.companyId === c.id); },
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
-  maxCompanies() { return 1 + this.state.facilities.barracks; },
+  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 병영 단계 (js/data.js FACILITY_TUNING)
   // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (병영 단계와 상관없다, Q1)
   unitSlots() { return 3; },
   companySize() { return 1 + 1 + this.unitSlots(); },
@@ -294,7 +294,7 @@ Object.assign(Game, {
 
   refreshMarket() {
     const s = this.state;
-    const count = 2 + Math.floor(s.facilities.tavern / 2);
+    const M = this.facT().tavern.market, count = M[0] + Math.floor(s.facilities.tavern / M[1]);   // 2 + ⌊모집소 단계 / 2⌋
     s.market = [];
     for (let i = 0; i < count; i++) s.market.push(this.makeExtCompany());
   },
