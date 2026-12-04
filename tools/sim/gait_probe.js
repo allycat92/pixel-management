@@ -106,7 +106,7 @@ var Sprites = {}; var Art = undefined;`;
 // tools/sim/bot.js makeScript 와 같은 묶음에 덧붙인 battle.js (와 이동 부류 표)를 붙인다
 const gaitJs = fs.readFileSync(path.join(ROOT, 'js', 'gait_classes.js'), 'utf8');
 const script = new vm.Script((PRELUDE + '\n'
-  + ['data.js', 'classes.js', 'worlds/v2.js', 'world.js', 'content.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
+  + ['data.js', 'classes.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
     .map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
   + '\n' + gaitJs + '\n' + bsrc
   + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;this.Stats=Stats;this.Battle=Battle;this.GAIT_CLASSES=GAIT_CLASSES;'),
