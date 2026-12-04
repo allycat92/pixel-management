@@ -43,6 +43,6 @@ Every time you are told "계속" / "continue":
 Aseprite MCP safety (owner rule): use only the reviewed pinned aseprite-mcp commit, keep these five tools disabled - run_lua_script,
 audit_animation, animation_sanitize, start_preview_server, stop_preview_server (tools/aseprite-mcp/README.md). Never commit Aseprite
 binaries. NovelAI is for drafts only and only when the owner asks.
-Never push to claude/dot-fantasy-management-game-saupju. Never force-push. Never edit assets/ (the cloud registers art).
+Never push to claude/dot-fantasy-management-game-saupju. Never force-push. Never edit assets/ (the cloud registers art) - EXCEPTION (owner 2026-12-04, UI renewal A5/A6 only): on agent/antigravity you may edit css/js UI files, assets/art/ui/ and assets/art/manifest.json within docs/plans/2026-12-04_ui_renewal.md §4.
 If a request contradicts itself or needs a design decision, append "## 막힘 - <row id>" to NOTES.md with the question, push, and stop.
 ```

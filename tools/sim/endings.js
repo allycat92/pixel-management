@@ -423,7 +423,9 @@ const S = {
       if (st.step === undefined && s.day >= 30) {
         st.step = 1;
         s.pendingReports = [];
-        if (st.variant === 'rise') { G.breakSeal(dp, 'clans'); st.cal = s.calamity; }
+        // 대두 갈래: 30일 전에 다른 봉인이 먼저 깨져 재앙이 이미 깨어 있을 수 있다 (D19: 자질 규칙 켬 시드 1003 — 29일 deep).
+        // 그때 산의 문이 깨지면 대두가 아니라 공명이 맞으므로, 앞서 깨어 있던 재앙을 적어 두고 판정을 그 전제에 맞춘다.
+        if (st.variant === 'rise') { st.prior = s.calamity || null; G.breakSeal(dp, 'clans'); st.cal = s.calamity; st.result = (s.seals.dragonpact || {}).result; }
         else {
           G.breakSeal(G.sealByKey('frosttomb'), 'north');
           s.pendingReports = [];
@@ -439,10 +441,11 @@ const S = {
     after(G, ctx, st) {
       check(!/맹약/.test(st.text), `no 맹약 in clans-side news (${st.variant})`, st.text.slice(0, 200));
       check(/산의 문|용의 등뼈/.test(st.text), `clans-side news uses 산의 문 wording (${st.variant})`, st.text.slice(0, 200));
-      if (st.variant === 'rise') check(st.cal === 'beasts', 'beasts rose from the clans side');
+      if (st.variant === 'rise' && !st.prior) check(st.cal === 'beasts', 'beasts rose from the clans side');
+      if (st.variant === 'rise' && st.prior) check(st.cal === st.prior && st.result === 'resonance', 'clans gate broke under an earlier calamity: resonance', `${st.prior} -> ${st.cal} ${st.result}`);
       if (st.variant === 'resonance') check(st.result === 'resonance', 'resonance recorded');
       if (st.variant === 'crack') check(st.result === 'cracked', 'crack recorded');
-      return `${st.variant}: ${st.text.slice(0, 90)}…`;
+      return `${st.variant}${st.prior ? ` (earlier calamity ${st.prior})` : ''}: ${st.text.slice(0, 90)}…`;
     },
   },
 };

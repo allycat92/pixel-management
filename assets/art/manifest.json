@@ -269,6 +269,36 @@
     "h": 128,
     "w": 128
   },
+  "portrait/captain/purifier": {
+    "file": "assets/art/portraits/captain_purifier.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/captain/censer": {
+    "file": "assets/art/portraits/captain_censer.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/captain/mooncaller": {
+    "file": "assets/art/portraits/captain_mooncaller.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/captain/rootkeeper": {
+    "file": "assets/art/portraits/captain_rootkeeper.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/captain/crusader": {
+    "file": "assets/art/portraits/captain_crusader.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/captain/arbalest": {
+    "file": "assets/art/portraits/captain_arbalest.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/astel": {
     "file": "assets/art/portraits/hero_astel.png",
     "h": 128,
