@@ -25,6 +25,7 @@
             <span id="rank-next" class="small muted"></span>
           </div>
         </div>
+        <button id="ready-pill" type="button" class="ready-pill" title="출격 가능한 용병단 현황"></button>
       </div>
       <div class="top-actions">
         <button id="menu-btn" class="btn small">메뉴</button>
@@ -33,10 +34,19 @@
       </div>
     </header>
 
-    <div class="scene-wrap">
-      <canvas id="scene"></canvas>
-    </div>
-    <div id="ticker" class="ticker"></div>
+    <section class="guild-hero" aria-label="길드 현황">
+      <div class="scene-wrap">
+        <canvas id="scene"></canvas>
+      </div>
+      <div class="guild-hud">
+        <div id="guild-hud-grid" class="hud-grid"></div>
+        <div class="hud-ticker-wrap">
+          <span class="hud-ticker-label">최근 소식</span>
+          <div id="ticker" class="ticker"></div>
+          <button id="ticker-log-btn" type="button" class="btn small ticker-log-btn" title="전체 일지 보기">일지</button>
+        </div>
+      </div>
+    </section>
 
     <nav class="tabs">
       <button class="tab" data-tab="companies">용병단</button>
