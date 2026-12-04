@@ -18,6 +18,7 @@
 | Antigravity | `A3-new-captain-portraits` | FIX | (12-04, 주인 「레오폴트는 좀 새로 뽑자. 너무 닮았어.」) `captain_purifier.png` 한 장만 다시 — 대심문관과 후드·왼쪽 불꽃 지팡이 구도가 겹침. 후드 없이, 오른손바닥 위 불꽃, 횃불·화로 머리 없음. 요청서 고침. 나머지 5장은 등록 끝 (`tasks/A3-new-captain-portraits.md` THIS ROUND) |
 | Antigravity | `A4-new-emblems-captains-heroes` | READY | (12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
 | Antigravity | `A5-ui-renewal-draft` | READY | (12-04, 주인 「나머지 UI 는 완전히 안티그래비티 쪽에 맡겨 리뉴얼 — 초안은 거기서, 총괄·GPT 가 한 번씩 검수해 가장 타당한 방향으로 다듬기」, A3·A4 다음) UI 리뉴얼 초안: 방향 문서 + 전후 스크린샷 + `agent/antigravity` 위 동작하는 시제품(아이콘 아틀라스 초안 포함). 끝나면 멈춤 (`tasks/A5-ui-renewal-draft.md`, 계획 `plans/2026-12-04_ui_renewal.md`) |
+| GPT | `Q58-new-captains-screen-qa` | READY | (12-04) 새 대장 6명 화면 QA — 초상화·문구·3:3 떠남·부관 갈래·옛 저장 채움·자질 켬 판 (`tasks/Q58-new-captains-screen-qa.md`) |
 | GPT | `Q57-ui-renewal-review` | QUEUED | (A5 가 올라오면 READY) UI 리뉴얼 초안 독립 검수 — 총괄 검수를 보기 전에, 계획서 §3 기준 (`tasks/Q57-ui-renewal-review.md`) |
 | Claude | `M7-ui-renewal-review` | QUEUED | (A5 가 올라오면) 총괄 검수 → GPT 검수와 대조해 계획서 §5 결론 → `A6-ui-renewal-polish` 열기 |
 | Antigravity | `A2-icon-symbol-review` | **DONE** (12-04, `731819d` 보고 합침): 그림이 필요한 곳 표 — 먼저 그릴 것 ① 새 대장 6명 고유 상징물(unique 7×7) ② 봉인의 속삭임 영웅 5명 적 상징물(erden 빈 칸 23–27) → A4. 시설 7·장비 14·공통 UI 14·특성 8 아이콘 새 아틀라스 안과 이미 있는 세력 문장·적 상징물을 의뢰·지도 칩에 잇는 코드 정리는 주인 결정 대기. 자질 배지는 글자 유지 권고. 24px 에서 닮은 쌍(성기사↔템플러 등) 손질 후보 기록 |
