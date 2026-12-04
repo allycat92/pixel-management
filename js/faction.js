@@ -52,7 +52,7 @@ Object.assign(Game, {
   dropDeadTargets() {
     const s = this.state;
     const n = s.contracts.length;
-    s.contracts = s.contracts.filter((c) => !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)));   // 세계 2: 봉인이 바뀐 봉인 강화 의뢰 (M7)
+    s.contracts = s.contracts.filter((c) => !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c));   // 떠난 대장의 영입 의뢰 (Q58). 세계 2: 봉인이 바뀐 봉인 강화 의뢰 (M7)
     return n - s.contracts.length;
   },
   // 전쟁·관계 계산에 참여하는 세력 (살아 있는 6세력 + 대두한 재앙)
@@ -152,13 +152,14 @@ Object.assign(Game, {
   makeElite(f) {
     const sd = FACTIONS[f].soldier;
     const cls = pick(sd.classes);
-    const level = clamp(Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0), 3, 26);
+    const level = clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite'));   // 새 규칙 판: max(26, 기대 − 2)
     // 세력 정예는 이미 수련을 마친 대원: 레벨에 맞는 상급·최상급 직업을 갖고 온다
-    const m = this.makeUnit(cls, Math.min(level, UNIT_TIERS[0].cap));
-    if (level > UNIT_TIERS[0].cap) {
+    const c0 = this.tierCap(0), c1 = this.tierCap(1);   // 이 판의 단계 상한 (옛 판 UNIT_TIERS 그대로)
+    const m = this.makeUnit(cls, Math.min(level, c0));
+    if (level > c0) {
       this.applyPromotion(m, pick(PROMOTIONS[cls]).key);
-      while (m.level < Math.min(level, UNIT_TIERS[1].cap)) this.levelUp(m, true);
-      if (level > UNIT_TIERS[1].cap) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
+      while (m.level < Math.min(level, c1)) this.levelUp(m, true);
+      if (level > c1) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
     }
     m.trait = FACTION_TRAITS[f];
     m.elite = f;
@@ -527,6 +528,7 @@ Object.assign(Game, {
   },
   sealWorldDaily() {
     if (this.endingDaily()) { this.tiebreakDaily(); return; }   // 게임이 끝난 날: 봉인의 속삭임의 결말(제패)만 적는다
+    this.sealWaitDaily();   // 새 규칙 판: 버티던 큰 봉인 (길드가 준비되면 깨진다). 옛 표는 아무것도 하지 않는다
     this.rebellionDaily();
     this.scourgeDaily();
     this.cornerDaily();
@@ -607,6 +609,9 @@ Object.assign(Game, {
   // 작은 봉인은 재앙이나 다른 재해가 깨어 있는 동안 몰리면 공명·균열로 쓰인다 — 그 봉인은 그 뒤로 재해를 내지 않는다 (한 번에 하나)
   breakSeal(seal, by) {
     const s = this.state;
+    // 새 규칙 판 (rkT().sealGate): 큰 재앙이 깨어날 봉인인데 길드가 아직 준비되지 않았으면 버틴다 (s.sealWait — 준비되는 날 sealWaitDaily 가 다시 부른다).
+    // 몰림·반란·미뤄 둔 봉인·봉인의 속삭임 붕괴가 모두 이 길을 지난다
+    if (seal.grade === 'great' && this.sealGateOn() && this.sealCanBreak(seal, by) && !this.sealReady()) { this.sealHold(seal, by); return; }
     s.seals = s.seals || {};
     const had = s.seals[seal.key];
     if (this.sealCanBreak(seal, by)) {
@@ -629,6 +634,59 @@ Object.assign(Game, {
     const text = `${gate ? gate.crack : `${seal.name}에 금이 갔지만 아직 버티고 있습니다.`} ${seal.precursors[0]}`;
     this.log(`봉인의 균열: ${text}`, 'world');
     s.pendingReports.push({ special: 'news', title: '봉인의 균열', factions: [], text });
+  },
+  // ───────── 큰 봉인 준비 (새 규칙 판, js/data.js RANK_TUNING.sealGate — docs/plans/2026-12-04_late_growth_top_tier.md §3.3) ─────────
+  // 큰 봉인을 지키는 세력이 몰려도 길드가 큰 재앙에 맞설 준비(등급 S + 최상급 용병단 조항)를 갖추기 전에는 봉인이 버틴다.
+  // s.sealWait = { key, by, day, more: [{ key, by, day }] } (같은 날 둘째 큰 봉인 — 깨질 때 옛 규칙처럼 공명), s.sealReady = { day, by: 'guild' | 'backstop' | 'calamity' }
+  sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
+  // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
+  sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
+  // 지금 준비됐나 (상태를 바꾸지 않는다): backstopDay 가 지났거나, 등급 rank 이상 + 조항
+  sealReadyNow() {
+    const SG = this.rkT().sealGate;
+    if (this.state.day > SG.backstopDay) return 'backstop';
+    return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(SG.clauses) ? 'guild' : null;
+  },
+  // 준비됐나. 한 번 준비되면 그대로다 (대원이 죽거나 떠나도 — 승급 심사와 같은 방식). 큰 재앙이 한 번이라도 깨어났으면 (시험 장치 포함) 준비된 것으로 친다.
+  // 옛 표·옛 판은 늘 true
+  sealReady() {
+    const s = this.state;
+    if (!this.sealGateOn() || s.sealReady) return true;
+    const by = (s.calamityLog || []).length || s.calamity || s.calamityDefeated ? 'calamity' : this.sealReadyNow();
+    if (!by) return false;
+    s.sealReady = { day: s.day, by };
+    return true;
+  },
+  // 그 봉인(key) 또는 그 세력(by)이 몬 봉인이 버티는 중인가
+  sealHeld(key, by) {
+    const w = this.state.sealWait;
+    return !!w && [w, ...(w.more || [])].some((x) => (key != null && x.key === key) || (by != null && x.by === by));
+  },
+  // 깨질 큰 봉인을 붙들어 둔다. 소식은 버티기 시작할 때 한 번만
+  sealHold(seal, by) {
+    const s = this.state, w = s.sealWait;
+    const name = seal.gate && seal.keepers.indexOf(by) > 0 ? seal.gate.name : seal.name;   // 부족 연합 쪽은 「산의 문」으로만 (SPOILERS.md 4)
+    if (w) {
+      // 이미 다른 큰 봉인이 버티는 중: 둘째 봉인은 more 에 (풀리는 날 공명). 처음 붙들 때 한 줄 (몰림의 「불길한 징조」 뒤에 아무 말이 없지 않게)
+      if (w.key !== seal.key && !(w.more || []).some((x) => x.key === seal.key)) {
+        (w.more = w.more || []).push({ key: seal.key, by, day: s.day });
+        this.log(`봉인이 위태롭지만 버팁니다: ${name}도 아직 깨지지 않았습니다.`, 'world');
+      }
+      return;
+    }
+    s.sealWait = { key: seal.key, by, day: s.day };
+    this.log(`봉인이 위태롭지만 버팁니다: 지키던 이들이 무너졌는데도 ${name}${josa(name, '이', '가')} 아직 깨지지 않았습니다.`, 'world');
+    s.pendingReports.push({ special: 'news', title: '봉인이 버팁니다', factions: [],
+      text: `지키던 이들이 무너졌는데도 ${name}${josa(name, '이', '가')} 아직 깨지지 않았습니다. 길드가 큰 재앙에 맞설 채비를 갖출 때까지는 버틸 것입니다.` });
+  },
+  // 하루 한 번 (sealWorldDaily 맨 앞): 준비된 첫날을 적고, 버티던 봉인이 있으면 그날 깬다 (같은 날 붙든 둘째 봉인은 그 뒤에 — 옛 규칙처럼 공명)
+  sealWaitDaily() {
+    const s = this.state;
+    if (!this.sealGateOn()) return;
+    const ready = this.sealReady(), w = s.sealWait;
+    if (!w || !ready) return;
+    delete s.sealWait;
+    [w, ...(w.more || [])].forEach((x) => { const z = this.sealByKey(x.key); if (z) this.breakSeal(z, x.by); });
   },
   // 봉인 공명: 지금 재앙 국력 +15% (몰림마다, 작은 봉인 포함). 천공 첨탑 한 줄 (lore/final/seals.md 「하늘의 문」 — 공개 범위)
   resonate(seal, gate) {
@@ -918,9 +976,20 @@ Object.assign(Game, {
   // 작은 세력·작은 봉인 수호 세력(야를 연맹·칸국)의 몰림·멸망과 작은 재해(s.scourge)는 막지 않는다. 큰 봉인 수호 세력이 몰리면
   // 그 봉인이 깨져 큰 재앙이 깨어나므로 (cornerDaily → breakSeal) 따로 볼 것이 없다. 옛 조건(멸망·몰림이 한 번도 없을 때)은 봇 144판 중
   // 3판이 1년 내내 큰 재앙·엔딩 없이 끝났다 (Q48 자연 플레이에서도 흑수 몰림으로 미발동). 시험 장치 Game.tbForce 는 이제 같은 조건이다
+  // 새 규칙 판: 버티는 큰 봉인(s.sealWait)도 「깨어날 큰 재앙」으로 친다 (준비되면 바로 깨진다)
   tbCalm() {
     const s = this.state;
-    return !(s.over || s.calamity || s.calamityDefeated || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end));
+    return !(s.over || s.calamity || s.calamityDefeated || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end) || s.sealWait);
+  },
+  // 발동 창 [판정일, 마지막 날]. 옛 판과 새 규칙 판의 기본(sealGate.tbWait false)은 R.window 그대로 — 속삭임이 깨는 봉인은 breakSeal 에서 준비를 기다린다.
+  // tbWait 이면 길드가 큰 봉인 준비를 갖춘 날(s.sealReady — 늦어도 backstopDay 뒤)부터 같은 길이의 창으로 미룬다 (준비 전 ×2 세력이 세계 정치를 오래 비틀지 않게).
+  // 그때 아직 준비 전이면 null (판정하지 않는다)
+  tbWindow() {
+    const R = this.tbRules(), W = R.window;
+    if (!this.sealGateOn() || !this.rkT().sealGate.tbWait) return W;
+    if (!this.sealReady()) return null;
+    const d0 = Math.max(W[0], this.state.sealReady.day);
+    return [d0, d0 + W[1] - W[0]];
   },
   // 하루 한 번 (sealWorldDaily — 몰림 판정 뒤라 그날 큰 봉인 수호 세력이 몰려 큰 재앙이 깨어났으면 발동하지 않는다). 게임이 끝난 날에도 결말만은 적는다
   tiebreakDaily() {
@@ -934,12 +1003,13 @@ Object.assign(Game, {
     }
     if (s.over) return;
     if (!tb) {
-      if (s.day < R.window[0]) return;
+      const W = this.tbWindow();   // 옛 판은 R.window 그대로. 새 규칙 판은 길드가 준비된 날부터 (준비 전이면 null — 판정을 미룬다)
+      if (!W || s.day < W[0]) return;
       // 판정하는 날 (100일): 아직 큰 재앙이 깨어나지 않았으면 그날 세계 난수 한 번으로 발동일을 고른다. 아니면 이 판에는 없다
       if (!this.tbCalm()) { s.tiebreak = { skip: s.day }; return; }
       // 옛 저장 (M6 전에 저장해 100일 뒤에 불러옴): 창이 지났으면 이 판에는 없고, 창 안이면 남은 날 가운데서 고른다 (보통 판은 100일 — 그대로)
-      if (s.day > R.window[1]) { s.tiebreak = { skip: s.day, late: true }; return; }
-      tb = s.tiebreak = { at: randBy(Math.random, Math.max(s.day, R.window[0]), R.window[1]) };
+      if (s.day > W[1]) { s.tiebreak = { skip: s.day, late: true }; return; }
+      tb = s.tiebreak = { at: randBy(Math.random, Math.max(s.day, W[0]), W[1]) };
     }
     if ((tb.skip || tb.cancelled) && !(tb = this.tbReopen(tb))) return;
     if (!this.tbCalm()) { tb.cancelled = s.day; return; }   // 그 사이에 큰 재앙이 깨어나면 (전면전이 열리면) 취소
@@ -1026,7 +1096,9 @@ Object.assign(Game, {
     const CO = R.collapse;
     if (CO && !s.over && days >= CO.after && !s.calamity && !this.isDestroyed(f) && this.provincesOf(f).length) {
       const seal = this.sealByKey(tb.seal);
-      if (seal && this.sealCanBreak(seal, f)) {
+      // 새 규칙 판: 붕괴도 길드 준비(sealReady — 옛 판은 늘 true)를 기다린다 (준비 전에 「무너져 내렸다」 소식 뒤 「버팁니다」가 붙지 않게).
+      // 그 세력이 몰려 자기 봉인이 버티는 중이면 붕괴 소식을 날마다 다시 내지 않는다
+      if (seal && this.sealCanBreak(seal, f) && !this.sealHeld(seal.key) && this.sealReady()) {
         const N = WORLD.tiebreaker.news.collapse, sealName = tb.gate ? seal.gate.name : seal.name;
         if (N) {
           const text = this.fillText(N.text, { f: FACTIONS[f].name, seal: sealName });
@@ -1078,7 +1150,8 @@ Object.assign(Game, {
     if (s.ending && s.ending.key === 'conquest' && s.ending.f === f) return 'conquest';
     // 멸망: 사건을 이어 갈 세력이 없다. 단 반란으로 미뤄 둔 그 세력의 큰 봉인이 걸려 있으면 (deferredSealBreaks — 지금 재앙이 토벌되는 날 깨진다)
     // 그 봉인 붕괴가 결판 (a) 이다: 열어 둔다 (주인 결정 2026-12-02 5 「미뤄 둔 봉인은 다음 결판이 그대로 센다」)
-    if (this.isDestroyed(f) && !this.deferredSealBreaks().some((x) => x.h === f)) return 'fallen';
+    // 새 규칙 판: 그 세력이 몬 큰 봉인이 길드 준비를 기다리며 버티는 중이어도 (sealWait) 같다 — 깨지는 날이 결판이다
+    if (this.isDestroyed(f) && !this.deferredSealBreaks().some((x) => x.h === f) && !this.sealHeld(tb.seal, f)) return 'fallen';
     if (this.provincesOf(f).length >= WORLD.rules.conquest.at) return 'conquest';
     return null;
   },

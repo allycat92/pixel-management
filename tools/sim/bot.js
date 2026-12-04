@@ -28,6 +28,16 @@
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
+//   SIM_PACE_BOT=0|1 — 봇의 새 규칙 정책(침상·승급 금고)만 따로 (없으면 판의 s.paceRule 을 따름). 옛 값 묶음 검증: SIM_PACE_KNOBS on + SIM_LEVEL_KNOBS=old_growth.json + SIM_RANK_KNOBS=old_rank.json + SIM_FACILITY_KNOBS=old_facility.json + SIM_PACE_BOT=0
+//   SIM_PACE_KNOBS='{"on":true}' — 후반 성장 개편 켜기 (js/classes.js PACE_RULES, docs/plans/2026-12-04_late_growth_top_tier.md §3.2·§3.4). 게임 기본은 꺼짐.
+//                  켜면 새 게임에 s.paceRule = 3 이 붙고 그 판만 LEVEL_TUNING.pace·RANK_TUNING.pace·FACILITY_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
+//                  새 규칙 판에서 옛 성장 값 전부: SIM_LEVEL_KNOBS="$(cat tools/sim/profiles/old_growth.json)" (측정 도구의 「옛 판」 팔, d1-leveling-catchup.js old)
+//   SIM_RANK_KNOBS='{"pace":{"midRep":2.25}}' — 명성·등급 조정값 덮어쓰기 (js/data.js RANK_TUNING: 승급 심사 exam · 중반 명성 덤 midRep · 큰 봉인 준비 sealGate).
+//                  새 규칙 판에서 옛 등급 값 전부(심사·준비 없음, 덤 2.25): SIM_RANK_KNOBS="$(cat tools/sim/profiles/old_rank.json)".
+//                  옛 판 전부 재현: SIM_PACE_KNOBS on + old_growth.json + old_rank.json + old_facility.json + SIM_PACE_BOT=0 → 끈 판 md5
+//   SIM_FACILITY_KNOBS='{"pace":{"training":{"share":0.01}}}' — 시설 조정값 덮어쓰기 (js/data.js FACILITY_TUNING: 숙소 침상·훈련장 레벨 몫 훈련·선배 지도 넓힘·승급 교육·
+//                  의무실 피로·부상·사망·재활 — 새 규칙 판 s.paceRule >= 3 만). 새 규칙 판에서 옛 시설 효과 전부: SIM_FACILITY_KNOBS="$(cat tools/sim/profiles/old_facility.json)"
+//   SIM_FAC_RESERVE=4 — 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비가 이만큼이면 특별 용병·정예를 더 영입하지 않는다 (기본 4). 적어 두면 옛 시설 판에도 건다 (짝 측정용)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
 const fs = require('fs');
@@ -44,13 +54,21 @@ const LEVEL_KNOBS = process.env.SIM_LEVEL_KNOBS ? JSON.parse(process.env.SIM_LEV
 const ULT_KNOBS = process.env.SIM_ULT_KNOBS ? JSON.parse(process.env.SIM_ULT_KNOBS) : null;
 const MERIT_KNOBS = process.env.SIM_MERIT_KNOBS ? JSON.parse(process.env.SIM_MERIT_KNOBS) : null;
 const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_KNOBS) : null;
+const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
+const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
+const FACILITY_KNOBS = process.env.SIM_FACILITY_KNOBS ? JSON.parse(process.env.SIM_FACILITY_KNOBS) : null;
+const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
+const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   if (ULT_KNOBS) prelude = `var ULT_KNOBS = ${JSON.stringify(ULT_KNOBS)};\n${prelude}`;
   if (MERIT_KNOBS) prelude = `var MERIT_KNOBS = ${JSON.stringify(MERIT_KNOBS)};\n${prelude}`;
   if (UNIT_KNOBS) prelude = `var UNIT_KNOBS = ${JSON.stringify(UNIT_KNOBS)};\n${prelude}`;
+  if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
+  if (RANK_KNOBS) prelude = `var RANK_KNOBS = ${JSON.stringify(RANK_KNOBS)};\n${prelude}`;
+  if (FACILITY_KNOBS) prelude = `var FACILITY_KNOBS = ${JSON.stringify(FACILITY_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
-    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
+    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
     + (extra.includes('battle.js') ? 'this.Battle=Battle;' : '');
   return new vm.Script(src, { filename: 'game-bundle.js' });
@@ -233,6 +251,12 @@ function run(seed, days, mode, opts = {}) {
     if (opts.onDay) opts.onDay(G, ctx);   // 시험 장치 (tools/sim/endings.js): 봇이 움직이기 전에 세계를 손본다
     sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
+    // 후반 성장 개편 판(s.paceRule)만 켜는 봇 고침 둘 (docs/plans/2026-12-04_late_growth_top_tier.md §5). 끈 판은 옛 규칙 그대로 (md5 불변)
+    //  1. 침상: 대장은 침상을 쓰지 않으니 G.bedsUsed() 로 센다 (옛 s.mercs.length 는 남는 대장까지 세어 5번째 용병단을 못 채웠다)
+    //  2. 승급비: 아래 전직 줄
+    // SIM_PACE_BOT=0|1 로 봇 정책만 따로 끄고 켠다 (D21: 옛 값 묶음 P1old 를 옛 판과 맞춰 보려면 봇 정책도 옛 것이어야 함). 없으면 판의 표시를 따른다
+    const paceBot = PACE_BOT != null ? PACE_BOT : !!(G.pace && G.pace());
+    const bedsFree = () => (paceBot ? G.bedsUsed() : s.mercs.length) < G.capacity();
     // 시설
     ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'].forEach((k) => {
       const c = G.facilityCost(k);
@@ -241,14 +265,21 @@ function run(seed, days, mode, opts = {}) {
     // 용병단 창설
     if (G.ownCompanies().length < G.maxCompanies() && s.gold > G.companyCost() + 300) G.createCompany();
     // 특별 용병·정예 영입
-    s.recruits.slice().forEach((r) => { if (s.mercs.length < G.capacity() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
+    // 시설 쪽 새 규칙 판(숙소 침상이 병영을 따라 32까지 — FACILITY_TUNING.pace.dorm.bedsCo)만: 대장 아닌 예비가 FAC_BOT_RESERVE 명 넘게 쌓이면 더 영입하지 않는다.
+    // 옛 규칙(침상이 비면 영입)으로는 정예·특별 용병이 쌓여 예비 12명 + 대장 2 · 주급 1만 넘게 부풀고, 굴림 판은 최상급 승급 금고(주급 두 주 치)에 닿지 못해
+    // B 에 묶이거나 파산했다 (굴림 시드 8: 75–225일 B · 주 1만 · 금고 1만 안팎 → 파산). 금고를 지출 세 주 치로 올리는 안은 이른 특별 용병까지 막아 전투 시드 7 이 무너졌다.
+    // 옛 시설 값 묶음 old_facility.json 이면 옛 규칙 그대로 (md5 2247067a)
+    // SIM_FAC_RESERVE 를 적으면 옛 시설 판(old_facility)에도 같은 상한을 건다 — 시설 짝 측정에서 봇 규칙을 양쪽에 같게 (관문 md5 는 이 env 없이 돈다)
+    const facBot = paceBot && G.facT && (!!G.facT().dorm.bedsCo || !!process.env.SIM_FAC_RESERVE);
+    const reserveRoom = () => !facBot || G.reserve().filter((m) => !G.isCaptain(m)).length < FAC_BOT_RESERVE;
+    s.recruits.slice().forEach((r) => { if (bedsFree() && reserveRoom() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
     // 대원 모집: 빈 자리만큼(대원 칸 + 부관 칸), 직업을 돌아가며. 5인 용병대 전의 체크아웃(SIM_ROOT)은 부관 칸이 없다
     const ORDER = ['warrior', 'archer', 'cleric', 'mage', 'rogue', 'warrior', 'archer', 'mage'];
     const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
     const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
     G.ownCompanies().forEach((c) => {
       let guard = 0;
-      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && s.mercs.length < G.capacity()) {
+      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && bedsFree()) {
         const cls = ORDER[crew(c) % ORDER.length];
         const vet = s.gold > G.unitHireCost(cls, true) + G.weeklyWageTotal() * 2 + 300;
         if (s.gold < G.unitHireCost(cls, vet) + G.weeklyWageTotal() + 150) break;
@@ -262,6 +293,10 @@ function run(seed, days, mode, opts = {}) {
       const c = G.ownCompanies().find((co) => !co.missionId && !G.slotProblem(m, co) && (!G.isCaptain(m) || !G.captainOf(co)));
       if (c) G.assign(m.id, c.id);
     });
+    // 후반 성장 개편 판(paceBot)만: 자리 없는 예비 대장은 둘만 남기고 내보낸다 (레벨 낮은 쪽부터). 승급 심사·봉인 준비로 판이 길어지면 대장 이야기로 모인
+    // 남는 대장 10여 명의 주급이 주급의 40% 쯤을 먹어 최상급 승급비(MASTER_COST + 주급 두 주 치)를 막고 굴림 판이 파산했다 (seed 2 굴림 200일: 예비 대장 14명, 주 1.3만)
+    // 승급 심사가 있는 판만 (옛 등급 값 묶음 old_rank.json 이면 성장 쪽만 켠 P1 판 md5 aad1711a 그대로)
+    if (paceBot && G.rkT && G.rkT().exam) G.reserve().filter((m) => G.isCaptain(m) && m.status !== 'quest').sort((a, b) => b.level - a.level || a.id - b.id).slice(2).forEach((m) => G.dismiss(m.id));
     // 부관 칸 (5인 용병대): 특별 용병(레벨순) > 정예(레벨순) > 대리 부관 = 가장 레벨 높은 대원. 부관 키트가 없는 대리 부관은 키트 있는 단원이 오면 바꾼다
     if (G.aideOf) G.ownCompanies().forEach((c) => {
       if (c.missionId) return;
@@ -278,9 +313,13 @@ function run(seed, days, mode, opts = {}) {
     if (G.extCompanies().length < 2 && s.market.length && s.gold > 3000) G.contractCompany(s.market[0].id);
     G.extCompanies().forEach((c) => { if (c.contractEnd - s.day <= 3 && s.gold > G.renewCost(c) + 2000) G.renewCompany(c.id); });
     // 전직, 장비, 약초, 연회
+    // 후반 성장 개편 판(s.paceRule)만: 승급비 + 지출(상급 한 주 치 · 최상급 두 주 치, 시설 규칙과 같은 꼴) + 200 을 남긴다 (옛 gold > 650 / > 1400 은 지도로
+    // 여럿이 한꺼번에 L10·L20 에 닿는 날 승급비를 연달아 쓰고 바로 급료일에 파산했다 — 굴림 1004 일 71 최상급 3명, 굴림 18 일 57 상급 8명). 끈 판은 옛 규칙 그대로 (md5 불변)
+    // 새 규칙 판의 승급비는 G.promoteCost (훈련장 승급 교육 −6%/단계 — 옛 시설 표는 PROMOTE_COST·MASTER_COST 그대로)
+    const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
-      if (G.canPromote(m) && m.status !== 'quest' && s.gold > ctx.PROMOTE_COST + 300) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && s.gold > 1400) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(1) + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * 2 + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);

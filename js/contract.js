@@ -120,7 +120,7 @@ Object.assign(Game, {
     // 보수 조정값 (WORLD.tuning, 값이 없으면 기본값): postCalamityPay 재앙 토벌 뒤 전쟁 아닌 의뢰, afterCalamityPay 재앙 토벌 뒤 모든 의뢰
     const T = WORLD.tuning;
     if (s.calamityDefeated && !war) catMul *= T.postCalamityPay ?? 1.8; // 재앙 이후 전후 복구 의뢰
-    let mul = (1 + s.facilities.board * 0.08) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
+    let mul = (1 + s.facilities.board * this.facT().board.pay) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
       * this.standingMul(issuer) * catMul * (FACTIONS[issuer].neutral ? 1 : this.doctrine(issuer).pay);
     if (s.calamityDefeated) mul *= T.afterCalamityPay;
     mul *= this.lmRewardMul(issuer, opts.type);   // 명소: 그 주인 세력의 그 종류 의뢰 보상 + (심문소·붉은 돛 항구)
@@ -135,11 +135,11 @@ Object.assign(Game, {
       // 외교 의뢰는 인원을 줄이지 않았으므로 예전처럼 없고, 괴물 의뢰(옛 2~4명 중 1/3만 받던 것)는 뺀다:
       // 3~4인 편제로 이미 등급이 빨리 오르므로(봇 S등급 79일 → 73일), 괴물 의뢰에 다시 주면 68일로 더 빨라진다.
       rep: Math.round((4 + level * 3 + (reqSize >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2)
-        * (mid ? 1 + Stats.KN.BM_MID_REP * mid : 1)),
+        * (mid ? 1 + this.midRep() * mid : 1)),
       expires: s.day + rand(3, 6),
     };
     // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다
-    if (mid) c.repMul = 1 + Stats.KN.BM_MID_REP * mid;
+    if (mid) c.repMul = 1 + this.midRep() * mid;
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
@@ -238,8 +238,8 @@ Object.assign(Game, {
   fillContracts(force) {
     const s = this.state;
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
-    const max = 3 + s.facilities.board + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
-    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c))); // 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
+    const max = 3 + s.facilities.board * this.facT().board.slots + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
+    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c)); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
     const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
@@ -539,6 +539,13 @@ Object.assign(Game, {
       this.toast(`${this.lmStaleWhy(stale)}. 이 봉인 강화 의뢰는 맡을 수 없어 게시판에서 내렸습니다.`);
       return this.emit();
     }
+    if (this.capStale(c)) {
+      // 그 대장이 맞수 합류로 떠났다 (Q58: 옛 저장에 남은 재게시 카드)
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      const C = CAPTAINS[c.capStory.key];
+      this.toast(`${C.name}${josa(C.name, '은', '는')} 더는 길드에 들어올 생각이 없어 이 영입 의뢰는 맡을 수 없습니다. 게시판에서 내렸습니다.`);
+      return this.emit();
+    }
     if (this.deadTarget(c)) {
       // 옛 저장 등에 남은, 상대나 의뢰주가 이미 사라진 의뢰 (QA Q8·Q9)
       s.contracts = s.contracts.filter((x) => x.id !== contractId);
@@ -574,7 +581,7 @@ Object.assign(Game, {
     });
     allMembers.forEach((m) => {
       m.status = 'quest'; m.missionId = mission.id; m.lastQuest = s.day;
-      m.fatigue = Math.min(100, m.fatigue + 10 + days * 7);
+      m.fatigue = Math.min(100, m.fatigue + this.marchFatigue(days));   // 10 + 7×일 (새 규칙 판: 의무실 −8%/단계)
     });
     const names = [...own.map((o) => o.c.name), ...ext.map((e) => e.name)].join(', ');
     this.log(`[${c.title}] ${names} 출격. (${days}일 소요)`);
@@ -594,7 +601,7 @@ Object.assign(Game, {
   // 귀환하는 날 세계 난수(Math.random)가 어디까지 흘렀는지와 무관하다 — 귀환 전 저장을 다시 열거나 전날 신병을 뽑아도 같은 결과.
   // 쓰임새·대상마다 따로라서 굴림 하나가 늘거나 줄어도 다른 굴림이 밀리지 않는다. 옛 저장의 출격(시드 없음)은 출격 기록에서 다시 만든다.
   // 쓰는 tag: 0x726f6c6c(전투 출격의 옛 판정 seeded — 예약, 다른 데 쓰지 말 것) 0xdea7 사망 0x67726f 성장 0x65786c 외부단 레벨 0x657870 발각
-  //   0x77726c (옛 대륙의 세력·재앙 연쇄, 2026-12-02 에 없앰 — 예약, 다시 쓰지 말 것) 0x6c6f6f 전리품 0x73686f 연출 시드 0x6a6f69 대장 합류. 새 굴림은 새 tag 를 쓴다.
+  //   0x77726c (옛 대륙의 세력·재앙 연쇄, 2026-12-02 에 없앰 — 예약, 다시 쓰지 말 것) 0x6c6f6f 전리품 0x73686f 연출 시드 0x6a6f69 대장 합류. 0x736176 의무실이 살린 단원의 부상 기간 (새 규칙 판). 새 굴림은 새 tag 를 쓴다.
   missionRng(mission, tag, ...ids) {
     const base = mission.spec?.bm ? mission.spec.seed : (mission.rseed ?? this.rollMissionSeed(mission));
     return Stats.rng(Stats.mix(base, tag, mission.id, ...ids));
@@ -713,11 +720,15 @@ Object.assign(Game, {
     this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
 
     // 직속 단원
-    const baseExp = (LEVEL_TUNING.missionXp.base + c.level * LEVEL_TUNING.missionXp.perStar) * (this.perk('clans') ? 1.2 : 1) * lmx.xp;
+    // 새 규칙 판: 늦은 별 항 + k × max(0, 별 − from)² (lvT().missionXp.late — 옛 표는 k 0)
+    const MX = this.lvT().missionXp, late = MX.late && MX.late.k ? MX.late.k * Math.pow(Math.max(0, c.level - MX.late.from), 2) : 0;
+    const baseExp = (MX.base + c.level * MX.perStar + late) * (this.perk('clans') ? 1.2 : 1) * lmx.xp;
     const expMul = { great: 1.5, success: 1, fail: 0.5, disaster: 0.3 }[outcome];
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
     const special = fought && this.specialBattle(c);
+    // 의무실 (새 규칙 판, facT().infirmary): 부상·사망 확률 × (1 − 0.1×단계). 옛 표는 × 1 (그대로)
+    const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
     allMembers.forEach((m) => {
       const r = { id: m.id, name: m.name, cls: m.cls, look: m.look, exp: 0, levelUp: false, injury: 0, dead: false, company: m.companyId };
       m.missionId = null; m.status = 'idle'; m.quests++;
@@ -734,7 +745,11 @@ Object.assign(Game, {
       if (m.trait === 'sturdy') deathChance *= 0.6;
       // 전투 모드의 사망 굴림은 임무·단원별 난수열 (부상과 같은 방식, Q35). 옛 판정은 확률이 0 이어도 판정 난수열에서 굴린다 (순서 유지)
       const deathRoll = f ? this.missionRng(mission, 0xdea7, m.id) : resultRoll;
-      if ((!f || deathChance > 0) && deathRoll() < deathChance) {
+      const dRoll = !f || deathChance > 0 ? deathRoll() : 1;
+      // 의무실 (새 규칙 판): 같은 굴림을 줄인 확률과 견준다. 옛 확률로는 전사였던 단원(saved)은 살아남아 크게 다치고, 공용 난수(옛 판정 난수열·Math.random)를
+      // 더 쓰지 않는다 — 옛 판정에서 전사한 단원이 쓰지 않던 자리라 세계 난수 흐름이 의무실 단계로 갈리지 않는다. 옛 표는 deathCut 1 이라 saved 가 없다
+      const saved = dRoll < deathChance && !(dRoll < deathChance * deathCut);
+      if (dRoll < deathChance * deathCut) {
         r.dead = true;
         dead.push(r);
         s.stats.fallen++;
@@ -752,17 +767,20 @@ Object.assign(Game, {
         let inj = f.fate === 1 ? (won ? KB.INJ_WIN : KB.INJ_LOSE) : f.fate === 0 && f.hp < 25 ? KB.INJ_LOW : 0;
         inj *= mods.injury;
         if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
+        // 의무실은 실제 부상 굴림(injuryRoll)에만 붙는다: 공용 난수 소비는 옛 확률 그대로 (세계 난수 흐름이 의무실 단계로 갈리지 않게)
+        let injEff = inj * injCut;
         // 죽지 않은 단원: 대장이든, 특별하지 않은 전투든, 길드 인원 하한·용병단당 한 명 규칙에 막혔든 (설계 6장 규칙 5) 반드시 다친다
-        if (f.fate === 1 && outcome === 'disaster') inj = 1;
+        if (f.fate === 1 && outcome === 'disaster') inj = injEff = 1;
         let dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
         if (!won && fought.rec.end === 'retreat') dm = Math.round(dm * KB.RETREAT_MORALE);   // 질서 있게 물러났다 (대참사도: 남은 수습이 데리고 물러났다)
         if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
+        if (saved) inj = injEff = 1;   // 의무실이 살린 단원: 반드시 다친다 (공용 난수는 쓰지 않는다 — 위)
         if (inj > 0) {
           // 공용 난수는 옛 부상 굴림과 그 굴림이 열던 기간 굴림 자리에만 소비한다.
           // 실제 부상 여부와 기간은 출격 시드·단원별 난수열을 쓴다.
-          if (Math.random() < inj) Math.random();
+          if (!saved && Math.random() < inj) Math.random();
           const injuryRoll = Stats.rng(Stats.mix(fought.spec.seed, 0x696e6a, m.id));
-          if (injuryRoll() < inj) {
+          if (injuryRoll() < injEff) {
             const duration = injuryRoll();
             r.injury = f.fate === 1 ? 2 + Math.floor(duration * 3) + (outcome === 'disaster' ? 2 : 0) : 1 + Math.floor(duration * 2);
             if (mods.healHalf) r.injury = Math.ceil(r.injury / 2);
@@ -774,14 +792,28 @@ Object.assign(Game, {
       }
       let inj = injuryBase * mods.injury;
       if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
-      if (this.isCaptain(m) && outcome === 'disaster') inj = 1;
-      if (m.fatigue >= 80) inj *= 1.5;
+      // 의무실 (새 규칙 판): 줄인 확률 injEff 는 같은 굴림(ir)과 견준다. 공용 난수 소비(부상 굴림 + 옛 확률로 다쳤을 때의 기간 굴림)는 옛 확률 inj 그대로 —
+      // 전투 판정과 같이 세계 난수 흐름이 의무실 단계로 갈리지 않는다 (옛 표는 injEff === inj)
+      let injEff = inj * injCut;
+      if (this.isCaptain(m) && outcome === 'disaster') inj = injEff = 1;
+      if (m.fatigue >= 80) { inj *= 1.5; injEff *= 1.5; }
       const dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
       if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
-      if (resultRoll() < inj) {
-        r.injury = 2 + Math.floor(resultRoll() * 3) + (outcome === 'disaster' ? 2 : 0);
+      if (saved) {
+        // 의무실이 살린 단원 (옛 판정이면 전사 — 대참사뿐): 크게 다친다. 기간은 임무·단원별 난수열 (공용 난수는 쓰지 않는다)
+        r.injury = 2 + Math.floor(this.missionRng(mission, 0x736176, m.id)() * 3) + (outcome === 'disaster' ? 2 : 0);
         if (mods.healHalf) r.injury = Math.ceil(r.injury / 2);
         m.status = 'injured'; m.injury = r.injury;
+      } else {
+        const ir = resultRoll();
+        if (ir < inj) {
+          const du = resultRoll();
+          if (ir < injEff) {
+            r.injury = 2 + Math.floor(du * 3) + (outcome === 'disaster' ? 2 : 0);
+            if (mods.healHalf) r.injury = Math.ceil(r.injury / 2);
+            m.status = 'injured'; m.injury = r.injury;
+          }
+        }
       }
       report.members.push(r);
     });
@@ -867,7 +899,7 @@ Object.assign(Game, {
     if (c.final && !won && s.calamity && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     if (c.capStory) {
       if (won) this.completeCaptainChapter(c.capStory, this.missionRng(mission, 0x6a6f69));
-      else if (repost) s.contracts.unshift({ ...c, id: s.nextId++ });
+      else if (repost && !this.capStale(c)) s.contracts.unshift({ ...c, id: s.nextId++ });   // 떠난 대장의 의뢰는 다시 걸지 않는다 (Q58)
     }
     if (c.boss) {
       if (won) this.defeatBoss(c.boss);
@@ -1070,6 +1102,7 @@ Object.assign(Game, {
     const ch = h.chapters[story.ch];
     const m = s.mercs.find((x) => x.hero === story.hero);
     hs.ch = story.ch + 1;
+    if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)
     const rw = ch.reward;
     const gains = [];
     if (rw.item) {

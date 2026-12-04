@@ -18,6 +18,9 @@
 //     (이동 일수는 보통 의뢰의 travelDays 그대로, 해 볼 만한 전쟁 의뢰는 바꾸지 않고 분쟁 카드는 괴물 카드 뒤에)
 //   history (M8 연대기) 고정 굴림: 숨은 진실이 해금 키 갈래마다 (always · story:<대장>·story:<특별 용병> · landmark) 열리고 소식 한 줄을 남기는지,
 //     열리기 전에는 진실 글이 화면 자료(historyView)·일지 어디에도 없는지, 저장 왕복, 잿불 요람 지방 설명 (SPOILERS.md 4), 루치아·모르데카이 대사
+//   seal-wait (후반 성장 개편 §3.3, 스위치와 상관없이 새 규칙 판으로) 고정 굴림: 승급 심사(하루 한 칸·내려가지 않음·대기 일지 한 번)와 큰 봉인 준비
+//     (준비 전 몰림은 버팀 s.sealWait · 같은 날 둘째 봉인 · 저장 왕복 · 봉인의 속삭임 판정 미룸 · 준비되면 그날 깨짐 · 날짜 뒷문 · 두 번 깨지지 않음).
+//     새 규칙 판에서 세계를 손보는 다른 시나리오는 「길드 준비됨」으로 시작한다 (sealFixture)
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -28,7 +31,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -197,8 +200,10 @@ const S = {
     },
   },
   // 재앙을 치는 의뢰를 하나도 받지 않는다 → 어둠 (재앙이 영지 45곳)
+  // 새 규칙 판: 세계 규칙(재앙이 퍼져 어둠)을 보므로 「길드 준비됨」으로 시작한다 (fixture — 아니면 큰 봉인이 300일 뒷문까지 버텨 어둠에 닿지 못한다)
   darkness: {
     policy: 'ignorecal',
+    fixture: true,
     after(G) { const e = G.state.ending; return e ? `${e.key} ${e.cal || ''} @${e.day}` : 'none'; },
   },
   // 왕국 반란 → 다른 재앙(망자 군단) → 반군이 왕국을 무너뜨림 ('won', 맹약은 공명) → 재앙 토벌 → 같은 순간 미룬 봉인 깨짐 (마물 군단)
@@ -341,6 +346,8 @@ const S = {
         if (s.traitor && s.traitor[tb.f]) st.maxTraitorStanding = Math.max(st.maxTraitorStanding ?? -100, G.standing(tb.f));
       }
       if (st.fired && tb && tb.end && !st.endText) { st.endText = textsOf(G); }
+      // 합류한 부장의 대장 상태는 합류한 다음 아침(봇이 움직이기 전)에 본다: 새 규칙 판의 봇은 그 뒤 남는 예비 대장을 내보낼 수 있다 (tools/sim/bot.js paceBot)
+      if (st.fired && tb && tb.heroes) tb.heroes.forEach((h) => { if (h.joined && h.cap && !(st.joinSeen = st.joinSeen || {})[h.cap]) st.joinSeen[h.cap] = s.captains[h.cap].status; });
     },
     after(G, ctx, st) {
       const s = G.state, tb = s.tiebreak;
@@ -361,7 +368,7 @@ const S = {
       const beaten = tb.heroes.filter((h) => h.status === 'beaten');
       if (beaten.length) check(s.traitor && s.traitor[tb.f], 'beating a hero marks the traitor guild');
       check(tb.heroes.every((h) => h.kind === 'lt' || h.branch !== 'recruit'), 'the leader cannot be recruited');
-      check(tb.heroes.filter((h) => h.joined).every((h) => s.captains[h.cap].status === 'joined'), 'recruited lieutenant joined via the captain flow');
+      check(tb.heroes.filter((h) => h.joined).every((h) => ((st.joinSeen || {})[h.cap] ?? s.captains[h.cap].status) === 'joined'), 'recruited lieutenant joined via the captain flow', JSON.stringify(st.joinSeen || {}));
       // 맞수(동시 영입 불가)가 이미 합류했으면 영입 갈래가 없고 (tbBranches), 「속삭임 끊기」 중에 맞수가 합류하면 h.left 로 떠난다 (plan §18·§22)
       check(tb.heroes.filter((h) => h.left).every((h) => !h.joined && s.captains[h.cap].status === 'lost' && /동시 영입 불가/.test(s.captains[h.cap].why || '') && !s.contracts.some((c) => c.tbRecruit === h.cap)),
         'a lieutenant whose apart rival joined left (lost, no 속삭임 끊기 posted)', JSON.stringify(tb.heroes.filter((h) => h.left).map((h) => [h.cap, s.captains[h.cap].status, s.captains[h.cap].why || null])));
@@ -452,7 +459,16 @@ const S = {
 
 // ───────── 고정 굴림 재현 (acting lead 인계 docs/agents/tasks/M4-M5-erden-maintenance.md) ─────────
 // 새 게임 하나: rng 는 Math.random 대역, 저장은 판마다의 Map (G.save / G.load 왕복을 그대로 쓴다)
-function freshGame(rng) {
+// 후반 성장 개편 판 (SIM_PACE_KNOBS on, 또는 opts.pace — js/data.js RANK_TUNING.sealGate): 큰 봉인은 길드가 준비될 때까지 버틴다 (s.sealWait).
+// 세계 규칙을 보는 시나리오(억지로 봉인을 깨거나 세력을 모는 판)는 그 시간표가 아니라 세계의 흐름을 보므로 「길드는 이미 준비됨」(s.sealReady) 으로 시작한다.
+// 고정 굴림(freshGame)은 명성 100000 으로 등급 S 를 가정하므로 승급 심사도 다 치른 것으로 둔다 (exam: s.gateRank = S).
+// 준비·심사 규칙 자체는 seal-wait 시나리오가 본다 (opts.gate: 표시 없이). 옛 판은 아무것도 바꾸지 않는다
+function sealFixture(G, exam) {
+  const s = G.state;
+  if (G.sealGateOn && G.sealGateOn() && !s.sealReady) s.sealReady = { day: 0, by: 'fixture' };
+  if (exam && G.pace && G.pace() && G.rkT().exam) s.gateRank = s.gateRank || 6;
+}
+function freshGame(rng, opts = {}) {
   const store = new Map();
   const M = Object.create(Math);
   M.random = rng;
@@ -462,8 +478,10 @@ function freshGame(rng) {
   const G = ctx.Game;
   G.equipGuard = false; G.shadowBattle = false;
   G.newGame();
+  if (opts.pace) G.state.paceRule = Math.max(G.state.paceRule || 0, 2);   // 스위치와 상관없이 새 규칙 판으로 (seal-wait — 스위치를 켠 판은 3 그대로)
   G.chooseStarter('blademaster');   // 바렌
   G.state.pendingReports = [];
+  if (!opts.gate) sealFixture(G, true);
   return { G, ctx };
 }
 const reload = (G) => { const before = JSON.stringify(G.state); G.save(); G.state = null; const ok = G.load(); return ok && JSON.stringify(G.state) === before; };
@@ -491,7 +509,206 @@ function smugglersDefence(G) {
   return s.contracts.find((c) => c.campaign && c.province === 'smugglers' && c.campaign.side === 'defend');
 }
 const U = {
+  // 승급 심사·큰 봉인 준비 (docs/plans/2026-12-04_late_growth_top_tier.md §3.3, js/game.js gateDaily · js/faction.js sealHold/sealWaitDaily)
+  'seal-wait'() {
+    // RANK_KNOBS 가 등급 쪽을 끈 판 (old_rank.json 등 — 심사나 봉인 준비가 없다): 볼 규칙이 없다
+    { const { ctx } = freshGame(mulberry(9300), { pace: true, gate: true }); if (!V(ctx, 'RANK_PACE.exam') || !V(ctx, 'RANK_PACE.sealGate')) return 'skipped (RANK_KNOBS turned the rank side off)'; }
+    const out = [];
+    const fresh = (seed) => { const { G, ctx } = freshGame(mulberry(seed), { pace: true, gate: true }); G.state.pendingReports = []; return { G, ctx, s: G.state }; };
+    const corner = (s, f) => { (s.cornered = s.cornered || {})[f] = { q: 0, done: s.day, how: 'quarter', cause: 'war' }; };
+    const logs = (s, re) => s.log.filter((l) => re.test(l.text)).length;
+    // 대장 + 대원 3 (모두 최상급 lv) 직속 용병단을 n 개 더 만든다
+    const top = (G, ctx, n, lv, capLv) => {
+      const caps = Object.keys(V(ctx, 'CAPTAIN_CLASSES'));
+      for (let i = 0; i < n; i++) {
+        const co = G.createCompany(true), c = G.makeCaptain(caps[i % caps.length], capLv);
+        c.id = G.state.nextId++; c.companyId = co.id; co.leaderId = c.id; G.state.mercs.push(c);
+        ['warrior', 'archer', 'cleric'].forEach((cls) => { const m = G.makeVeteran(cls, lv); m.companyId = co.id; G.state.mercs.push(m); });
+      }
+    };
+    // 1. 승급 심사: 명성은 S 인데 심사 등급은 C. 대기 일지는 등급마다 한 번, 심사는 하루 한 칸, 대원이 떠나도 내려가지 않는다
+    {
+      const { G, ctx, s } = fresh(9300);
+      s.rep = 100000; s.day = 40;
+      check(G.repRankIndex() === 6 && G.rankIndex() === 3, 'rep S, exam rank C (F~C have no exam)', `${G.repRankIndex()} ${G.rankIndex()}`);
+      G.gateDaily(); G.gateDaily();
+      check(logs(s, /승급 심사/) === 1 && G.rankIndex() === 3, 'blocked: one exam-wait log line, rank stays C', `${logs(s, /승급 심사/)} ${G.rankIndex()}`);
+      check(G.examStatus().rank === 'B' && G.examStatus().waiting, 'examStatus: waiting for the B exam', JSON.stringify(G.examStatus()));
+      top(G, ctx, 5, 50, 46);
+      const seen = [];
+      for (let d = 41; d <= 44; d++) { s.day = d; G.gateDaily(); seen.push(G.rankIndex()); }
+      check(seen.join(',') === '4,5,6,6', 'one exam step per day (B, A, S)', seen.join(','));
+      const crew = s.mercs.filter((m) => !G.isCaptain(m) && m.level === 50);
+      crew.forEach((m) => { m.companyId = null; });
+      G.gateDaily();
+      check(G.rankIndex() === 6 && s.gateRank === 6, 'the exam rank never falls (crews gone)', `${G.rankIndex()} ${s.gateRank}`);
+      check(reload(G), 'exam state round-trips through save/load');
+      out.push(`exam C->${seen.join('>')}, log ${logs(s, /승급 심사/)}`);
+    }
+    // 2. 큰 봉인 준비: 준비 전에 북부·엘프가 몰린다 → 둘 다 버틴다 (한 번만 알림), 버티는 봉인은 「깨어날 큰 재앙」이라 100일 속삭임 판정은 건너뛴다,
+    //    저장 왕복 뒤 날짜 뒷문(300일 뒤)에 깨진다
+    {
+      const { G, ctx, s } = fresh(9301);
+      const backstop = V(ctx, 'RANK_PACE.sealGate.backstopDay');
+      s.day = 60; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
+      corner(s, 'elves'); G.breakSeal(G.sealByKey('root'), 'elves');
+      G.breakSeal(G.sealByKey('frosttomb'), 'north');   // 반란 길처럼 날마다 다시 불러도 겹치지 않는다
+      check(!s.calamity && !(s.calamityLog || []).length && !(s.seals || {}).frosttomb, 'not ready: the great seal holds', JSON.stringify(s.seals || {}));
+      check(s.sealWait && s.sealWait.key === 'frosttomb' && s.sealWait.day === 60 && (s.sealWait.more || []).map((x) => x.key).join() === 'root', 'sealWait records the first seal, the second in more', JSON.stringify(s.sealWait));
+      check(logs(s, /봉인이 위태롭지만 버팁니다: 지키던/) === 1 && logs(s, /봉인이 위태롭지만 버팁니다/) === 2, 'one 「봉인이 위태롭지만 버팁니다」 line per held seal', logs(s, /버팁니다/));
+      check(s.pendingReports.filter((r) => r.special === 'news' && r.title === '봉인이 버팁니다').length === 1, 'one 「봉인이 버팁니다」 news card', s.pendingReports.map((r) => r.title).join('|'));
+      for (let d = 100; d <= 140; d++) { s.day = d; G.sealWaitDaily(); G.tiebreakDaily(); }
+      check(s.tiebreak && s.tiebreak.skip === 100 && s.sealWait && !s.sealReady, 'a held great seal blocks the whisper like a risen calamity (skip on day 100); the seal still holds', JSON.stringify({ tb: s.tiebreak, w: !!s.sealWait }));
+      check(reload(G), 'seal wait round-trips through save/load');
+      const S2 = G.state;
+      S2.day = backstop; G.sealWaitDaily();
+      check(!!S2.sealWait && !S2.calamity, `holds on day ${backstop}`);
+      S2.day = backstop + 1; G.sealWaitDaily();
+      check(S2.calamity === 'dead' && !S2.sealWait && S2.sealReady && S2.sealReady.by === 'backstop' && S2.sealReady.day === backstop + 1, 'backstop: breaks the day after backstopDay', JSON.stringify({ c: S2.calamity, r: S2.sealReady }));
+      check(S2.seals.frosttomb.result === 'rise' && S2.seals.root.result === 'resonance', 'first seal rises, the second resonates (as on one day before)', JSON.stringify(S2.seals));
+      G.sealWaitDaily(); G.breakSeal(G.sealByKey('frosttomb'), 'north');
+      check(S2.calamityLog.length === 1, 'no double break', S2.calamityLog.length);
+      G.tiebreakDaily();
+      check(S2.tiebreak && S2.tiebreak.skip === 100 && !S2.tiebreak.f, 'whisper stays skipped', JSON.stringify(S2.tiebreak));
+      out.push(`hold 60 (+root) -> backstop ${S2.sealReady.day} ${S2.calamity}`);
+    }
+    // 3. 길드가 준비되면 (등급 S + 최상급 용병단 조항) 그다음 날 깨진다. 준비는 한 번 정해지면 대원이 떠나도 그대로
+    {
+      const { G, ctx, s } = fresh(9302);
+      s.day = 80; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
+      s.rep = 100000; top(G, ctx, 5, 50, 46);
+      for (let d = 81; d <= 83; d++) { s.day = d; G.gateDaily(); }
+      check(G.rankIndex() === 6 && !!s.sealWait, 'rank S after three exam days, the seal still held (checked once a day)', `${G.rankIndex()}`);
+      s.mercs.filter((m) => !G.isCaptain(m) && m.level === 50).slice(0, 1).forEach((m) => { m.level = 45; });   // 한 용병단만 평균 48.75 — 조항(3개 50 · 5개 46)은 그대로 찬다
+      s.day = 84; G.sealWaitDaily();
+      check(s.calamity === 'dead' && s.sealReady && s.sealReady.by === 'guild' && s.sealReady.day === 84, 'guild ready: the held seal breaks that day', JSON.stringify({ c: s.calamity, r: s.sealReady }));
+      s.mercs.filter((m) => !G.isCaptain(m)).forEach((m) => { m.companyId = null; });
+      check(G.sealReady() && s.sealReady.day === 84, 'readiness stays once set (crews gone)', JSON.stringify(s.sealReady));
+      s.day = 100; G.tiebreakDaily();
+      check(s.tiebreak && s.tiebreak.skip === 100, 'whisper skipped on day 100 (a great calamity rose)', JSON.stringify(s.tiebreak));
+      out.push(`hold 80 -> guild ready ${s.sealReady.day} ${s.calamity}`);
+    }
+    // 4. sealGate.tbWait 을 켜면 속삭임 판정이 준비를 기다리고, 창은 준비된 날부터 (같은 길이). 기본(끔)은 3번처럼 옛 창 그대로
+    {
+      const { G, ctx, s } = fresh(9303);
+      V(ctx, 'RANK_PACE.sealGate.tbWait = true');
+      for (let d = 100; d <= 140; d++) { s.day = d; G.sealWaitDaily(); G.tiebreakDaily(); }
+      check(!s.tiebreak && !s.sealReady, 'tbWait: no whisper decision before readiness', JSON.stringify(s.tiebreak));
+      s.rep = 100000; top(G, ctx, 5, 50, 46);
+      for (let d = 150; d <= 152; d++) { s.day = d; G.gateDaily(); }
+      s.day = 160; G.sealWaitDaily(); G.tiebreakDaily();
+      const W = V(ctx, 'WORLD.tiebreaker.rules.window');
+      check(s.sealReady && s.sealReady.day === 160 && s.tiebreak && s.tiebreak.at >= 160 && s.tiebreak.at <= 160 + W[1] - W[0], 'whisper window starts on the ready day', JSON.stringify({ r: s.sealReady, tb: s.tiebreak }));
+      out.push(`ready 160 -> whisper at ${s.tiebreak && s.tiebreak.at}`);
+    }
+    // 5. 봉인의 속삭임 붕괴(발동 180일 뒤)도 준비를 기다린다: 준비 전에는 「무너져 내렸다」 소식도, 버팀도 없다. 준비되면 그날 붕괴 → 큰 재앙
+    {
+      const { G, ctx, s } = fresh(9304);
+      s.day = 100; G.fireTiebreak();
+      const tb = s.tiebreak, CO = V(ctx, 'WORLD.tiebreaker.rules.collapse');
+      if (check(tb && tb.f && CO, 'whisper fired (collapse rule present)', JSON.stringify(tb))) {
+        s.day = tb.day + CO.after; G.tiebreakUpkeep(tb);
+        const N = V(ctx, 'WORLD.tiebreaker.news.collapse');
+        check(!tb.collapsed && !s.sealWait && !s.calamity && !logs(s, new RegExp(N.title)) && !logs(s, /버팁니다/), 'not ready: no collapse news, no held seal', JSON.stringify({ c: tb.collapsed, w: s.sealWait, cal: s.calamity }));
+        s.rep = 100000; top(G, ctx, 5, 50, 46);
+        for (let d = 1; d <= 3; d++) { s.day = tb.day + CO.after + d; G.gateDaily(); }
+        s.day++; G.sealWaitDaily(); G.tiebreakUpkeep(tb);
+        check(tb.collapsed === s.day && !!s.calamity && logs(s, new RegExp(N.title)) === 1 && !logs(s, /버팁니다/), 'ready: the collapse breaks the seal that day', JSON.stringify({ c: tb.collapsed, cal: s.calamity, r: s.sealReady }));
+        out.push(`whisper ${tb.f} collapse waits -> ${tb.collapsed} ${s.calamity}`);
+      }
+    }
+    return out.join(' · ');
+  },
+  // 시설 쪽 새 규칙 (docs/plans/2026-12-04_late_growth_top_tier.md §7, js/data.js FACILITY_TUNING): paceRule 3 판은 새 표, 2(등급 쪽까지만) 판은 옛 표 그대로 —
+  // 저장 왕복 뒤에도. 침상·승급비·출정 피로·부상/사망 배율·선배 지도 기준을 숙소 5·병영 4·훈련장 5·의무실 5 에서 본다
+  'pace-facilities'() {
+    const { G, ctx } = freshGame(mulberry(9400), { pace: true, gate: true });
+    const P = V(ctx, 'FACILITY_PACE'), O = V(ctx, 'FACILITY_TUNING');
+    if (!P.dorm.bedsCo) return 'skipped (FACILITY_KNOBS turned the facility side off)';
+    const s = G.state, PC = V(ctx, 'PROMOTE_COST'), MC = V(ctx, 'MASTER_COST');
+    Object.assign(s.facilities, { dorm: 5, barracks: 4, training: 5, infirmary: 5 });
+    const look = () => [G.capacity(), G.promoteCost(1), G.promoteCost(2), G.marchFatigue(5), G.infirmaryCut('injury'), G.infirmaryCut('death'), G.mentorPar() === G.parLevel()].join(',');
+    const nCo = G.maxCompanies(), k = (T, key) => 1 - T.infirmary[key] * 5;
+    const want = (T) => [Math.max(T.dorm.beds[0] + T.dorm.beds[1] * 5, T.dorm.bedsCo ? T.dorm.bedsCo[0] + T.dorm.bedsCo[1] * 5 + T.dorm.bedsCo[2] * nCo : 0),
+      T.training.promoCut ? Math.round(PC * (1 - T.training.promoCut * 5)) : PC, T.training.promoCut ? Math.round(MC * (1 - T.training.promoCut * 5)) : MC,
+      T.infirmary.march ? Math.round(45 * (1 - T.infirmary.march * 5)) : 45, k(T, 'injury'), k(T, 'death'), true].join(',');
+    const out = [];
+    s.paceRule = 3;
+    const n3 = look();
+    check(G.facPace() && n3 === want(P), 'paceRule 3: new facility table', `${n3} vs ${want(P)}`);
+    check(reload(G) && G.state.paceRule === 3 && look() === n3, 'paceRule 3 survives save/load');
+    out.push(`rule 3: ${n3}`);
+    G.state.paceRule = 2;
+    const n2 = look();
+    check(!G.facPace() && n2 === want(O) && n2 !== n3, 'paceRule 2: old facility table', `${n2} vs ${want(O)}`);
+    check(reload(G) && G.state.paceRule === 2 && look() === n2, 'paceRule 2 keeps the old table after save/load');
+    out.push(`rule 2: ${n2}`);
+    return out.join(' · ');
+  },
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동
+  // Q58 (12-04): 출격 중에 맞수 합류로 떠난 대장의 영입 의뢰 — 패배 귀환 뒤 다시 걸리지 않고, 남은 카드는 게시판·불러오기에서 내리고 출격도 막는다.
+  // 맞수 없는 대조군은 지금처럼 다시 걸린다. 이기고 돌아와도 떠난 대장은 장을 넘기지 않는다
+  'captain-apart-repost'() {
+    const out = [];
+    const trial = (rival, won) => {
+      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802));
+      const s = G.state, CAP = V(ctx, 'CAPTAINS');
+      s.day = 95;
+      s.captains.purifier = { status: 'pursuing', ch: 0 };
+      if (s.captains.liberator) s.captains.liberator = { status: 'locked' };
+      const ch = CAP.purifier.chapters[0];
+      const c = G.makeContract({ province: ch.province, issuer: 'church', type: ch.type, enemy: ch.enemy, title: ch.title });
+      c.capStory = { key: 'purifier', ch: 0 };
+      s.contracts.push(c);
+      s.mercs.forEach((m) => { if (m.status === 'injured') { m.status = 'idle'; m.injury = 0; } });
+      const co = G.ownCompanies().find((x) => G.availableMembers(x).length);
+      G.dispatch(c.id, [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }]);
+      const mi = s.missions.find((x) => x.contract.id === c.id);
+      check(!!mi, 'purifier recruit contract dispatched');
+      if (rival) {
+        s.captains.liberator = { status: 'pursuing', ch: CAP.liberator.chapters.length - 1 };
+        G.captainJoin('liberator', [], mulberry(9));
+        G.checkCaptains();
+        check(s.captains.liberator.status === 'joined' && s.captains.purifier.status === 'lost', 'rival joined during the mission: purifier left', JSON.stringify([s.captains.liberator.status, s.captains.purifier]));
+      }
+      s.missions = s.missions.filter((x) => x !== mi);
+      mi.chance = won ? 1 : 0; if (mi.spec && mi.spec.bm) { mi.spec.bm = null; mi.rseed = mi.rseed || 1; }
+      G.resolveMission(mi);
+      const board = () => s.contracts.filter((x) => x.capStory && x.capStory.key === 'purifier');
+      return { G, s, board, CAP };
+    };
+    { // 맞수 합류 + 패배: 다시 걸리지 않는다
+      const { s, board } = trial(true, false);
+      check(board().length === 0, 'left captain: no repost after a defeat', JSON.stringify(board().map((x) => x.id)));
+      check(s.captains.purifier.status === 'lost', 'still lost after the return');
+      out.push(`rival+loss: repost ${board().length}`);
+    }
+    { // 맞수 합류 + 승리: 장을 넘기지 않고 합류하지 않는다
+      const { s } = trial(true, true);
+      check(s.captains.purifier.status === 'lost' && s.captains.purifier.ch === 0 && !s.mercs.some((m) => m.capKey === 'purifier'), 'left captain: a won chapter does not advance or join', JSON.stringify(s.captains.purifier));
+      out.push(`rival+win: ${s.captains.purifier.status} ch ${s.captains.purifier.ch}`);
+    }
+    { // 대조군 (맞수 없음) + 패배: 지금처럼 다시 걸린다
+      const { s, board } = trial(false, false);
+      check(board().length === 1 && s.captains.purifier.status === 'pursuing', 'no rival: the recruit contract is reposted after a defeat', JSON.stringify([board().length, s.captains.purifier]));
+      out.push(`control loss: repost ${board().length}`);
+    }
+    { // 옛 저장에 남은 재게시 카드: 불러오기·다음 날에 내리고, 출격은 막는다
+      const { G, s, CAP } = trial(true, false);
+      const ch = CAP.purifier.chapters[0];
+      const stale = () => { const c = G.makeContract({ province: ch.province, issuer: 'church', type: ch.type, enemy: ch.enemy, title: ch.title }); c.capStory = { key: 'purifier', ch: 0 }; s.contracts.push(c); return c; };
+      const c1 = stale();
+      const co = G.ownCompanies().find((x) => G.availableMembers(x).length);
+      const n = s.missions.length;
+      if (co) G.dispatch(c1.id, [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }]);
+      check(s.missions.length === n && !s.contracts.some((x) => x.id === c1.id), 'stale card: dispatch refused and the card removed');
+      stale();
+      G.save(); G.state = null; check(G.load(), 'save loads');   // 불러오기가 카드를 내리므로 상태가 같지 않다 (reload 대신)
+      check(!G.state.contracts.some((x) => x.capStory && x.capStory.key === 'purifier'), 'stale card dropped at load');
+      out.push('stale card: refused, dropped at load');
+    }
+    return out.join(' · ');
+  },
   'tiebreak-rules'() {
     const out = [];
     const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');
@@ -1665,7 +1882,7 @@ SCEN.forEach((name) => {
       : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
     const r = run(1000 + i, DAYS, 'all', { policy: sc.policy,
-      onStart(G, ctx) { G0 = G; ctx0 = ctx; },
+      onStart(G, ctx) { G0 = G; ctx0 = ctx; if (sc.onDay || sc.fixture) sealFixture(G); },   // 세계를 손보는 시나리오·darkness 만 (salvation 은 보통 판 그대로)
       onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); } });
     const line = sc.after ? sc.after(G0, ctx0, st, r) : '';
     endingTextOk(G0);

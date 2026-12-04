@@ -113,18 +113,18 @@ const HEROES = {
     look: { skin: '#f5d6b8', hair: '#e3c565', longHair: true },
     intro: [
       [null, '뾰족한 귀의 궁수가 창가 자리에서 화살깃을 다듬고 있습니다.'],
-      ['카이', '왕국은 숲을 베고, 장로회의 강경파는 전쟁을 하자고 하지. 둘 다 숲을 지키는 방법은 아니야.'],
+      ['카이', '왕국은 숲을 베고, 원로회의 강경파는 전쟁을 하자고 하지. 둘 다 숲을 지키는 방법은 아니야.'],
       ['카이', '난 인간 쪽에서 길을 찾아보려고 한다. 너희 길드, 실력이 있다고 들었다.'],
     ],
     chapters: [
       {
-        bond: 3, province: 'silverwood', type: 'raid', target: 'crown', title: '벌목 야영지 습격',
+        bond: 3, province: 'loggers', type: 'raid', target: 'crown', title: '벌목 야영지 습격',
         before: [['카이', '왕국 벌목단이 허락도 없이 은빛 숲 경계를 넘었다. 경비병까지 붙여서.'], ['카이', '피를 보자는 게 아니야. 야영지를 무너뜨리고 쫓아내기만 하면 돼.']],
-        after: [['카이', '벌목꾼들은 돌아갔다. 장로들이 처음으로 인간에게 고맙다고 하더군.'], ['카이', '이 활은 장로회가 보낸 선물이다.']],
+        after: [['카이', '벌목꾼들은 돌아갔다. 원로들이 처음으로 인간에게 고맙다고 하더군.'], ['카이', '이 활은 원로회가 보낸 선물이다.']],
         reward: { item: { base: 'bow', name: '은빛 숲의 장궁', bonus: { dex: 13, str: 4 } } },
       },
       {
-        bond: 8, province: 'silverwood', type: 'envoy', target: 'crown', title: '숲의 경계 회담',
+        bond: 8, province: 'elfruin', type: 'envoy', target: 'crown', title: '숲의 경계 회담',
         before: [['카이', '왕국이 회담을 제안했다. 강경파는 함정이라며 전쟁을 원하고.'], ['카이', '회담장까지 사절을 지켜 다오. 결론은… 네 생각도 듣고 싶다, 단장.']],
         after: [['카이', '회담은 무사히 열렸다. 이제 정해야 해.']],
         choice: {
@@ -133,13 +133,13 @@ const HEROES = {
             { label: '엘프의 주장 — 숲 경계 확정', effects: { standing: { elves: 25, crown: -15 }, relations: { 'crown|elves': -10 } },
               after: [['카이', '숲은 숲으로 남는다. 고맙다, 단장.']] },
             { label: '왕국의 중재안 — 일부 개방과 공동 순찰', effects: { standing: { crown: 15, elves: 5, cities: 10 }, relations: { 'crown|elves': 30 } },
-              after: [['카이', '완벽한 답은 아니지만… 피는 흐르지 않겠지. 장로들은 내가 설득하마.']] },
+              after: [['카이', '완벽한 답은 아니지만… 피는 흐르지 않겠지. 원로들은 내가 설득하마.']] },
           ],
         },
         reward: { stats: { dex: 5, hp: 8 }, rep: 80, newTitle: '숲의 수호자' },
       },
       {
-        bond: 14, province: 'dragon', type: 'hunt', enemy: '와이번', title: '세계수의 씨앗',
+        bond: 14, province: 'wyverncliff', type: 'hunt', enemy: '와이번', title: '세계수의 씨앗',
         before: [['카이', '전설로만 전하던 세계수의 씨앗이 용의 등뼈 산맥에 있다고 한다.'], ['카이', '와이번들이 그 씨앗을 둥지에 품고 있다. 숲의 미래를 위해 되찾아야 해.']],
         after: [['카이', '씨앗을 숲에 심었다. 백 년 뒤엔 은빛 숲이 다시 하늘을 가리겠지.'], ['카이', '그때도 엘프들은 {guild}를 노래할 거다. 약속하지.']],
         reward: { stats: { dex: 6 }, rep: 150, newTitle: '세계수의 수호자', awaken: true, standing: { elves: 20 } },
@@ -157,12 +157,12 @@ const HEROES = {
     chapters: [
       {
         bond: 3, province: 'mist', type: 'magic', enemy: '늪 슬라임', title: '가라앉은 수도원의 역병',
-        before: [['세라핀', '늪지의 수도원에 역병이 돈대요. 교단은 모른 척하고 있고요.'], ['세라핀', '제가 파문당한 이유도 거기 있어요. 함께 가 주시겠어요?']],
-        after: [['세라핀', '역병의 근원은 교단 고위 사제가 숨겨 둔 저주받은 성물이었어요.'], ['세라핀', '이 묵주는 수도원장님이 주신 거예요. 이제 당신들 거예요.']],
+        before: [['세라핀', '가라앉은 수도원 곁 늪 마을에 역병이 돈대요. 교단은 모른 척하고 있고요.'], ['세라핀', '제가 파문당한 이유도 거기 있어요. 함께 가 주시겠어요?']],
+        after: [['세라핀', '역병의 근원은 교단 고위 사제가 숨겨 둔 저주받은 성물이었어요.'], ['세라핀', '이 묵주는 제 옛 수도원장님이 주신 거예요. 이제 당신들 거예요.']],
         reward: { item: { base: 'amulet', name: '성녀의 묵주', bonus: { int: 8, hp: 12 } } },
       },
       {
-        bond: 8, province: 'sanctum', type: 'rescue', target: 'church', title: '심문소의 수녀들',
+        bond: 8, province: 'inquisition', type: 'rescue', target: 'church', title: '심문소의 수녀들',
         before: [['세라핀', '역병의 진실을 말한 수녀들이 이단 혐의로 심문소에 갇혔어요.'], ['세라핀', '교단과 척을 지게 되겠지만… 그들을 두고 볼 수는 없어요.']],
         after: [['세라핀', '모두 무사해요. 교단은 이제 저를 이단으로 공표하겠죠.'], ['세라핀', '괜찮아요. 제가 믿는 빛은 심문소 안에 있지 않으니까요.']],
         reward: { stats: { int: 4, hp: 12 }, rep: 80, newTitle: '{guild}의 성녀' },
@@ -194,13 +194,13 @@ const HEROES = {
     ],
     chapters: [
       {
-        bond: 3, province: 'border', type: 'sabotage', target: 'crown', title: '세금 징수관의 금고',
-        before: [['리라', '국경령 징수관이 마을 세금을 두 배로 떼어먹고 있대. 왕의 이름을 팔아서.'], ['리라', '증거는 그 녀석 금고 안에 있어. 같이 털러 가자고!']],
+        bond: 3, province: 'northroad', type: 'sabotage', target: 'crown', title: '세금 징수관의 금고',
+        before: [['리라', '북부 가도 징수관이 마을 세금을 두 배로 떼어먹고 있대. 왕의 이름을 팔아서.'], ['리라', '증거는 그 녀석 금고 안에 있어. 같이 털러 가자고!']],
         after: [['리라', '장부 확보! 마을 사람들 돈은 전부 돌려줬어.'], ['리라', '이건 덤으로 챙긴 거. 단장님 몫이야.']],
         reward: { item: { base: 'dagger', name: '그림자 단검', bonus: { dex: 12, str: 5 } } },
       },
       {
-        bond: 8, province: 'frost', type: 'explore', enemy: '해골 병사', title: '가면 뒤의 이름',
+        bond: 8, province: 'nfort', type: 'explore', enemy: '해골 병사', title: '가면 뒤의 이름',
         before: [['리라', '사실… 난 몰락한 북부 백작가의 딸이야. 우리 집안의 마지막 기록이 북부 요새 지하에 있어.'], ['리라', '아버지가 정말 반역자였는지, 이제는 알아야겠어.']],
         after: [['리라', '아버지는 반역자가 아니었어. 누군가 왕도에서 꾸민 일이야.'], ['리라', '이름이 하나 나왔어. 왕의 재상.']],
         reward: { stats: { dex: 5, int: 3 }, rep: 80, newTitle: '백작가의 의적', standing: { north: 10 } },
@@ -270,20 +270,20 @@ const HEROES = {
     ],
     chapters: [
       {
-        bond: 3, province: 'mist', type: 'magic', enemy: '망령', title: '무너진 마탑의 서고',
+        bond: 3, province: 'towerruin', type: 'magic', enemy: '망령', title: '무너진 마탑의 서고',
         before: [['아스텔', '마탑 폐허 지하에 스승님의 서고가 남아 있을 거예요.'], ['아스텔', '폐허엔 그날 죽은 이들의 망령이 떠돈다더군요.']],
         after: [['아스텔', '찾았다… 스승님의 마지막 연구 노트.'], ['아스텔', '이 지팡이도요. 스승님께서 쓰시던 거예요.']],
         reward: { item: { base: 'staff', name: '대마도사의 지팡이', bonus: { int: 15, dex: 4 } } },
       },
       {
-        bond: 8, province: 'sanctum', type: 'sabotage', target: 'church', title: '불탄 서고의 명령서',
-        before: [['아스텔', '노트에 적혀 있었어요. 마탑을 불태운 건 사고가 아니라 교단 심문관들이었다고.'], ['아스텔', '심문소 기록 보관소에 그날의 명령서가 있을 거예요.']],
+        bond: 8, province: 'inquisition', type: 'sabotage', target: 'church', title: '불탄 서고의 명령서',
+        before: [['아스텔', '노트에 이상한 기록이 있었어요. 불타기 전날, 교단 심문관들이 마탑 서고를 드나들었다고.'], ['아스텔', '심문소 기록 보관소에 그날의 명령서가 있을 거예요.']],
         after: [['아스텔', '명령서를 찾았어요. 대신관의 인장이 찍혀 있네요.'], ['아스텔', '복수는 하지 않을 거예요. 하지만 잊지도 않을 거예요.']],
         reward: { stats: { int: 6, dex: 2 }, rep: 100, newTitle: '진실을 쥔 마도사' },
       },
       {
-        bond: 14, province: 'frost', type: 'magic', enemy: '서리 트롤', title: '새 마탑의 초석',
-        before: [['아스텔', '새 마탑을 세울 터를 찾았어요. 서리 협곡의 고대 마력 샘이요.'], ['아스텔', '샘을 지키는 괴물들부터 정리해야겠죠.']],
+        bond: 14, province: 'manaspring', type: 'magic', enemy: '서리 트롤', title: '새 마탑의 초석',
+        before: [['아스텔', '새 마탑을 세울 터를 찾았어요. 서리 변경의 고대 마력 샘이요.'], ['아스텔', '샘을 지키는 괴물들부터 정리해야겠죠.']],
         after: [['아스텔', '샘을 확보했어요. 이제 마탑을 세울 돈과… 후원자가 필요해요.']],
         choice: {
           prompt: '새 마탑의 후원자를 누구로 할까요?',
@@ -340,7 +340,7 @@ const HEROES = {
     ],
     chapters: [
       {
-        bond: 3, province: 'frost', type: 'defense', enemy: '해골 병사', title: '북부 요새의 망령들',
+        bond: 3, province: 'nfort', type: 'defense', enemy: '해골 병사', title: '북부 요새의 망령들',
         before: [['오스윈', '요새에서 죽은 내 기사들이 망령이 되어 떠돈다고 하네.'], ['오스윈', '그들을 편히 보내주는 게 단장으로서 내 마지막 의무일세.']],
         after: [['오스윈', '모두 잠들었네. 고맙네, 젊은 단장.'], ['오스윈', '이 갑옷은 요새 깃발 아래 묻혀 있던 것일세. 자네들이 쓰게.']],
         reward: { item: { base: 'plate', name: '기사단장의 백은 갑옷', bonus: { hp: 30, str: 6 } } },
@@ -521,8 +521,8 @@ const CAPTAINS = {
     intro: [['나린', '밀밭에 늑대왕이 돌아왔어. 녀석을 잡을 때까진 어느 깃발 아래에도 서지 않을 거야.'], ['나린', '도와준다면… 그다음엔 네 깃발 아래서 활을 당겨 주지.']],
     chapters: [
       { province: 'wheat', type: 'hunt', enemy: '들늑대', title: '늑대왕의 흔적',
-        before: [['나린', '발자국이 밀밭을 가로질러 숲으로 이어져. 무리부터 흩어 놓자.']], after: [['나린', '무리는 흩어졌어. 이제 녀석 혼자야.']] },
-      { province: 'silverwood', type: 'hunt', enemy: '숲 트롤', title: '숲 끝의 사냥',
+        before: [['나린', '발자국이 밀밭을 가로질러 늑대 숲으로 이어져. 무리부터 흩어 놓자.']], after: [['나린', '무리는 흩어졌어. 이제 녀석 혼자야.']] },
+      { province: 'wolfwood', type: 'hunt', enemy: '숲 트롤', title: '숲 끝의 사냥',
         before: [['나린', '트롤이 늑대왕의 굴로 가는 길을 막고 있어. 트롤부터 쓰러뜨리고 늑대왕을 처리하자.']], after: [['나린', '끝났다. 약속은 약속이지.']] },
     ],
     join: [['나린', '사냥꾼은 빚을 지고 살지 않아. 오늘부터 네 용병단의 바람이 되어 주지.']],
@@ -534,7 +534,7 @@ const CAPTAINS = {
       { province: 'port', type: 'escort', enemy: '산적', title: '밀수선 호위',
         before: [['모로', '오늘 밤 배가 들어온다. 화물이 뭔지는 묻지 마.']], after: [['모로', '깔끔했어. 이제 놈들 소굴이다.']] },
       { province: 'royal', type: 'defense', enemy: '산적', title: '빈민가 소탕',
-        before: [['모로', '산적 두목이 왕도 빈민가에 숨었다. 내 구역 사람들 다치지 않게 끝내.']], after: [['모로', '훌륭해. 돈 냄새가 나는 길드군.']] },
+        before: [['모로', '산적 두목이 왕도 빈민가로 숨어들었다. 거기 있는 내 사람들 다치지 않게 끝내.']], after: [['모로', '훌륭해. 돈 냄새가 나는 길드군.']] },
     ],
     join: [['모로', '거래 성립. 내 정보와 내 칼, 이제 네 거다. 몫만 잘 챙겨 줘.']],
   },
@@ -555,7 +555,7 @@ const CAPTAINS = {
     name: '엘리노어', title: '성광의 기사', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#e3c565', longHair: true },
     intro: [['엘리노어', '교단은 용병을 믿지 않아요. 하지만 저는 당신들이 지켜 낸 사람들을 봤어요.'], ['엘리노어', '대성당령의 망자들을 잠재우는 일을 함께해 주세요. 교단이 허락한다면, 제 검은 당신 것입니다.']],
     chapters: [
-      { province: 'sanctum', type: 'defense', enemy: '망령', title: '성당 묘지의 밤',
+      { province: 'graveyard', type: 'defense', enemy: '망령', title: '성당 묘지의 밤',
         before: [['엘리노어', '묘지의 망령들이 순례자를 해쳐요. 오늘 밤 지켜야 해요.']], after: [['엘리노어', '순례자들은 무사해요. 다음은 늪이에요.']] },
       { province: 'mist', type: 'escort', enemy: '해골 병사', title: '늪을 건너는 순례',
         before: [['엘리노어', '가라앉은 수도원까지 순례단을 호위해요. 해골 병사들이 길을 막고 있어요.']], after: [['엘리노어', '순례는 끝났습니다. 이제 제 맹세를 지킬 차례군요.']] },
@@ -568,8 +568,8 @@ const CAPTAINS = {
     name: '가르마크', title: '백전의 전쟁군주', trait: 'brave', look: { skin: '#c68a5c', hair: '#8c2f2f', longHair: false },
     intro: [['가르마크', '왕국과 북부, 어느 쪽 전쟁이든 나가 봤다. 이제는 누구 편도 아닌 전쟁을 하고 싶군.'], ['가르마크', '북부 변경을 휩쓰는 오크 군단을 함께 꺾는다면, 내 군세를 네 깃발 아래 두지.']],
     chapters: [
-      { province: 'valen', type: 'hunt', enemy: '오크', title: '변경의 오크 군단',
-        before: [['가르마크', '오크들이 발렌 마을들을 불태우고 있다. 정면으로 부순다.']], after: [['가르마크', '잔당이 협곡으로 달아났다. 끝까지 쫓는다.']] },
+      { province: 'greylake', type: 'hunt', enemy: '오크', title: '변경의 오크 군단',
+        before: [['가르마크', '오크들이 회색 호수 마을들을 불태우고 있다. 정면으로 부순다.']], after: [['가르마크', '잔당이 협곡으로 달아났다. 끝까지 쫓는다.']] },
       { province: 'frost', type: 'defense', enemy: '서리 트롤', title: '협곡 요새 사수',
         before: [['가르마크', '놈들이 서리 트롤을 끌고 요새로 온다. 사흘만 버티면 이긴다.']], after: [['가르마크', '버텼다. 좋은 전쟁이었어.']] },
     ],
@@ -592,8 +592,8 @@ const CAPTAINS = {
     name: '지크린데', title: '용살자', trait: 'brave', look: { skin: '#f2c9a0', hair: '#e3c565', longHair: true },
     intro: [['지크린데', '용의 등뼈 산맥에서 다시 날개 소리가 들린다. 고룡이 깨어나기 전에 새끼들부터 베어야 해.'], ['지크린데', '나와 함께 산을 오른다면, 남은 생은 네 용병단에서 용을 베며 보내겠다.']],
     chapters: [
-      { province: 'dragon', type: 'hunt', enemy: '와이번', title: '용의 등뼈 산맥의 날개',
-        before: [['지크린데', '와이번 둥지가 산맥 남쪽 절벽에 있다. 알까지 전부 부순다.']], after: [['지크린데', '둥지는 끝났다. 하지만 더 큰 것이 깨어나려 하고 있어.']] },
+      { province: 'wyverncliff', type: 'hunt', enemy: '와이번', title: '용의 등뼈 산맥의 날개',
+        before: [['지크린데', '와이번 둥지가 산맥 북쪽 절벽에 있다. 알까지 전부 부순다.']], after: [['지크린데', '둥지는 끝났다. 하지만 더 큰 것이 깨어나려 하고 있어.']] },
       { province: 'dragon', type: 'explore', enemy: '가고일', title: '고룡의 잠자리',
         before: [['지크린데', '고룡이 잠든 동굴을 확인해야 한다. 돌의 파수꾼들이 지키고 있지.']], after: [['지크린데', '봤다. 놈은 아직 잔다. 깨어나면… 그땐 함께 베자.']] },
     ],
@@ -613,9 +613,9 @@ const CAPTAINS = {
   // ── 초반 영입 과제 대상 (추가) ──
   bard: {
     name: '리코', title: '노래하는 검', trait: 'lucky', look: { skin: '#f2c9a0', hair: '#8c2f2f', longHair: true },
-    intro: [['리코', '내 노래는 공짜, 내 검은 비싸지. 그런데 요즘 왕도 극장에 협박장이 날아들어서 말이야.'], ['리코', '극장을 지켜 주면 내 노래와 검을 몽땅 네 용병단에 걸겠어.']],
+    intro: [['리코', '내 노래는 공짜, 내 검은 비싸지. 그런데 요즘 풍차 언덕 극장에 협박장이 날아들어서 말이야.'], ['리코', '극장을 지켜 주면 내 노래와 검을 몽땅 네 용병단에 걸겠어.']],
     chapters: [
-      { province: 'royal', type: 'defense', enemy: '산적', title: '극장의 밤',
+      { province: 'windmill', type: 'defense', enemy: '산적', title: '극장의 밤',
         before: [['리코', '공연 날 밤에 놈들이 쳐들어온대. 막이 내릴 때까지 버텨 줘.']], after: [['리코', '앙코르까지 무사히! 이제 협박장을 보낸 놈을 찾자.']] },
       { province: 'wheat', type: 'hunt', enemy: '고블린', title: '협박꾼의 정체',
         before: [['리코', '협박꾼이 고블린 떼를 부리는 산적이었어. 밀밭 소굴로 가자.']], after: [['리코', '이 이야기, 노래로 만들어야겠어.']] },
@@ -624,11 +624,11 @@ const CAPTAINS = {
   },
   beastmaster: {
     name: '오르가', title: '늑대 무리의 어미', trait: 'brave', look: { skin: '#8d5a3b', hair: '#2b1d14', longHair: true },
-    intro: [['오르가', '내 늑대들이 국경령 덫에 걸려 죽어 가고 있다. 덫을 놓은 건 밀렵꾼들이지.'], ['오르가', '내 새끼들을 구해 준다면, 무리째로 네 사냥에 따라가겠다.']],
+    intro: [['오르가', '내 늑대들이 왕의 사냥터 덫에 걸려 죽어 가고 있다. 덫을 놓은 건 밀렵꾼들이지.'], ['오르가', '내 새끼들을 구해 준다면, 무리째로 네 사냥에 따라가겠다.']],
     chapters: [
-      { province: 'border', type: 'explore', enemy: '들늑대', title: '덫이 깔린 숲길',
+      { province: 'kingswood', type: 'explore', enemy: '들늑대', title: '덫이 깔린 숲길',
         before: [['오르가', '덫을 피해 무리를 찾아야 한다. 겁에 질려 날뛰는 들늑대부터 진정시키자.']], after: [['오르가', '몇 마리는 구했다. 밀렵꾼 소굴이 남았어.']] },
-      { province: 'silverwood', type: 'hunt', enemy: '거대 거미', title: '밀렵꾼의 소굴',
+      { province: 'poacher', type: 'hunt', enemy: '거대 거미', title: '밀렵꾼의 소굴',
         before: [['오르가', '거대 거미가 밀렵꾼 소굴로 가는 길을 막고 있다. 거미부터 치우고 밀렵꾼을 처리하자.']], after: [['오르가', '무리는 무사하다. 이제 네가 우리 무리의 일부다.']] },
     ],
     join: [['오르가', '나와 내 늑대들은 이제 네 용병단과 함께 달린다. 사냥감은 놓치지 않아.']],
@@ -637,7 +637,7 @@ const CAPTAINS = {
     name: '브로크', title: '룬 새기는 대장장이', trait: 'diligent', look: { skin: '#e0ac7e', hair: '#a8642a', longHair: false },
     intro: [['브로크', '내 대장간 룬석을 도적들이 훔쳐 갔다. 그게 없으면 망치질을 할 수가 없어.'], ['브로크', '되찾아 주면 내 망치를 들고 네 용병단에 들어가지. 장비 손질은 덤이다.']],
     chapters: [
-      { province: 'border', type: 'escort', enemy: '산적', title: '룬석 운반로',
+      { province: 'kingsmine', type: 'escort', enemy: '산적', title: '룬석 운반로',
         before: [['브로크', '새 룬석을 광산에서 실어 와야 한다. 놈들이 또 노릴 거야.']], after: [['브로크', '한 덩이는 지켰다. 훔쳐 간 것도 되찾아야지.']] },
       { province: 'port', type: 'hunt', enemy: '리자드맨', title: '항구의 장물 창고',
         before: [['브로크', '훔친 룬석이 세렌 항구 창고에 있다더군. 도마뱀 놈들이 지킨다.']], after: [['브로크', '다 찾았다. 이 은혜는 망치로 갚겠다.']] },
@@ -648,9 +648,9 @@ const CAPTAINS = {
     name: '아멜리', title: '맨발의 순례자', trait: 'diligent', look: { skin: '#f5d6b8', hair: '#e3c565', longHair: true },
     intro: [['아멜리', '순례길에 도적이 들끓어 아무도 길을 나서지 못해요.'], ['아멜리', '순례자들을 지켜 주신다면, 이 발로 당신의 용병단과 함께 걷겠습니다.']],
     chapters: [
-      { province: 'wheat', type: 'escort', enemy: '산적', title: '밀밭 순례길',
+      { province: 'granary', type: 'escort', enemy: '산적', title: '밀밭 순례길',
         before: [['아멜리', '순례단이 밀밭을 지나요. 앞뒤를 지켜 주세요.']], after: [['아멜리', '모두 무사합니다. 다음은 숲길이에요.']] },
-      { province: 'silverwood', type: 'escort', enemy: '들늑대', title: '숲의 성소',
+      { province: 'sanctuary', type: 'escort', enemy: '들늑대', title: '숲의 성소',
         before: [['아멜리', '숲속 옛 성소까지가 순례의 끝이에요. 늑대가 많아요.']], after: [['아멜리', '순례는 끝났습니다. 이제 당신과 함께 걷겠어요.']] },
     ],
     join: [['아멜리', '길 위의 사람들을 지키는 것, 그게 제 맹세입니다. 당신의 대원들도요.']],
@@ -661,9 +661,9 @@ const CAPTAINS = {
     name: '벨라도나', title: '저주 거래상', trait: 'greedy', look: { skin: '#f5d6b8', hair: '#3a3f6b', longHair: true },
     intro: [['벨라도나', '저주를 팔다 보면 원한도 사지. 경쟁 마녀가 늪에서 내 고객들을 저주하고 있어.'], ['벨라도나', '그 마녀의 표식을 부숴 주면, 내 저주는 앞으로 네 적에게만 걸어 주지.']],
     chapters: [
-      { province: 'mist', type: 'magic', title: '늪에 박힌 저주 표식',
+      { province: 'witchwood', type: 'magic', title: '늪에 박힌 저주 표식',
         before: [['벨라도나', '표식이 늪 곳곳에 박혀 있어. 건드리면 괴물이 깨어난다.']], after: [['벨라도나', '표식은 부쉈어. 이제 주인을 만나러 가자.']] },
-      { province: 'redsand', type: 'magic', title: '황야의 저주 시장',
+      { province: 'cursemarket', type: 'magic', title: '황야의 저주 시장',
         before: [['벨라도나', '그 마녀는 붉은 모래 황야의 저주 시장에 숨었어.']], after: [['벨라도나', '거래 끝. 이제 내 저주는 네 편이야.']] },
     ],
     join: [['벨라도나', '좋은 거래였어. 앞으로 네 적의 불운은 전부 내 작품일 거야.']],
@@ -685,18 +685,18 @@ const CAPTAINS = {
     chapters: [
       { province: 'port', type: 'defense', enemy: '리자드맨', title: '세렌 부두 방어',
         before: [['마렌', '도마뱀 해적들이 부두를 노리고 있소. 상륙 지점을 막아야 하오.']], after: [['마렌', '부두는 지켰소. 놈들의 기지가 오아시스 쪽에 있소.']] },
-      { province: 'oasis', type: 'explore', enemy: '하피', title: '해적 기지 정찰',
+      { province: 'lighthouse', type: 'explore', enemy: '하피', title: '해적 기지 정찰',
         before: [['마렌', '하피가 지키는 교역로 바깥 절벽 뒤에 기지가 있소. 정찰을 부탁하오.']], after: [['마렌', '기지 위치를 의회에 넘겼소. 이제 그대의 제독이 되겠소.']] },
     ],
     join: [['마렌', '함대는 없어도 전술은 남았소. 그대의 용병단을 함대처럼 움직여 보이겠소.']],
   },
   elfwarden: {
     name: '세레니엘', title: '숲의 수호대장', trait: 'diligent', look: { skin: '#f5d6b8', hair: '#c9c2b8', longHair: true },
-    intro: [['세레니엘', '장로회는 인간을 믿지 않아요. 하지만 당신들이 숲을 위해 싸운 걸 봤어요.'], ['세레니엘', '고대 숲 깊은 곳의 위협을 함께 걷어 낸다면, 순찰대를 이끌고 당신 곁에 서겠어요.']],
+    intro: [['세레니엘', '원로회는 인간을 믿지 않아요. 하지만 당신들이 숲을 위해 싸운 걸 봤어요.'], ['세레니엘', '고대 숲 깊은 곳의 위협을 함께 걷어 낸다면, 순찰대를 이끌고 당신 곁에 서겠어요.']],
     chapters: [
       { province: 'silverwood', type: 'defense', enemy: '거대 거미', title: '순찰로 사수',
         before: [['세레니엘', '거미 떼가 순찰로를 끊었어요. 길을 되찾아야 해요.']], after: [['세레니엘', '길은 열렸어요. 근원은 더 깊은 숲에 있어요.']] },
-      { province: 'deepwood', type: 'hunt', enemy: '숲 트롤', title: '고대 숲의 트롤',
+      { province: 'mossruin', type: 'hunt', enemy: '숲 트롤', title: '고대 숲의 트롤',
         before: [['세레니엘', '트롤들이 고대 숲의 신성한 나무를 베고 있어요.']], after: [['세레니엘', '숲이 당신을 기억할 거예요. 저도요.']] },
     ],
     join: [['세레니엘', '은빛 숲 순찰대는 오늘부터 당신의 용병단과 함께합니다.']],
@@ -718,7 +718,7 @@ const CAPTAINS = {
     name: '발타자르', title: '심문관장', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#2b1d14', longHair: false },
     intro: [['발타자르', '대성당령에 첩자가 숨어 있다. 교단은 용병에게 이 일을 맡기는 것을 수치로 여기지.'], ['발타자르', '그러나 나는 결과만 본다. 첩자를 찾아내면, 심문소의 힘을 그대에게 빌려주겠다.']],
     chapters: [
-      { province: 'sanctum', type: 'defense', enemy: '망령', title: '심문소의 망령',
+      { province: 'inquisition', type: 'defense', enemy: '망령', title: '심문소의 망령',
         before: [['발타자르', '첩자가 심문소 지하의 망령을 풀어 놓았다. 증거를 지켜라.']], after: [['발타자르', '증거는 지켰다. 첩자는 늪으로 달아났다.']] },
       { province: 'mist', type: 'hunt', enemy: '리자드맨', title: '늪으로 달아난 첩자',
         before: [['발타자르', '첩자가 리자드맨 부락에 숨었다. 놓치지 마라.']], after: [['발타자르', '자백을 받았다. 그대는 신뢰할 만하다.']] },
@@ -729,9 +729,9 @@ const CAPTAINS = {
     name: '크림슨', title: '붉은 돛의 해적왕', trait: 'greedy', look: { skin: '#c68a5c', hair: '#8c2f2f', longHair: true },
     intro: [['크림슨', '내 보물섬 지도를 하피 놈들이 물고 갔다. 해적왕 체면이 말이 아니지.'], ['크림슨', '지도를 되찾아 주면, 내 선원들과 금고 열쇠를 네 용병단에 맡기지.']],
     chapters: [
-      { province: 'oasis', type: 'hunt', enemy: '하피', title: '하피 둥지의 지도',
-        before: [['크림슨', '하피 둥지가 교역로 바깥 절벽에 있다. 지도 조각을 전부 찾아야 해.']], after: [['크림슨', '반쪽은 찾았다. 나머지는 사막 도적 손에 있어.']] },
-      { province: 'redsand', type: 'escort', enemy: '사막 도적', title: '보물섬으로 가는 길',
+      { province: 'harpyrock', type: 'hunt', enemy: '하피', title: '하피 둥지의 지도',
+        before: [['크림슨', '하피 둥지가 바위섬 첨탑에 있다. 지도 조각을 전부 찾아야 해.']], after: [['크림슨', '반쪽은 찾았다. 나머지는 사막 도적 손에 있어.']] },
+      { province: 'redgorge', type: 'escort', enemy: '사막 도적', title: '보물섬으로 가는 길',
         before: [['크림슨', '황야에서 도적들이 뺏은 지도를 되찾으면 바다로 향할 거야. 항구까지 운반을 지켜 줘.']], after: [['크림슨', '보물은 네 몫도 있다. 해적왕은 의리가 있지.']] },
     ],
     join: [['크림슨', '붉은 돛은 이제 네 깃발 옆에서 펄럭인다. 약탈할 곳만 알려 줘.']],
@@ -753,9 +753,9 @@ const CAPTAINS = {
     name: '에우리아', title: '마지막 대현자', trait: 'genius', look: { skin: '#f5d6b8', hair: '#ffffff', longHair: true },
     intro: [['에우리아', '마탑이 무너진 뒤로 대현자는 나 하나 남았어요. 그리고 재앙의 기척을 느끼는 것도 나뿐이죠.'], ['에우리아', '고대의 봉인 서고를 지켜 준다면, 내 모든 지식을 당신의 용병단에 쓰겠어요.']],
     chapters: [
-      { province: 'deepwood', type: 'magic', enemy: '리치의 망령', title: '봉인 서고를 노리는 리치의 망령',
+      { province: 'starvault', type: 'magic', enemy: '리치의 망령', title: '봉인 서고를 노리는 리치의 망령',
         before: [['에우리아', '리치의 망령이 서고의 금서를 노려요. 책 한 권이라도 넘어가면 안 돼요.']], after: [['에우리아', '서고는 지켰어요. 마지막 금서는 용의 등뼈 산맥에 있어요.']] },
-      { province: 'dragon', type: 'explore', enemy: '가고일', title: '산맥의 마지막 금서',
+      { province: 'lavacave', type: 'explore', enemy: '가고일', title: '산맥의 마지막 금서',
         before: [['에우리아', '가고일들이 지키는 고대 도서관이에요. 조심해서 들어가요.']], after: [['에우리아', '이제 별을 떨어뜨리는 주문을 쓸 수 있어요. 재앙에게요.']] },
     ],
     join: [['에우리아', '마지막 대현자 에우리아, 당신의 용병단과 함께 재앙에 맞서겠어요.']],
@@ -769,7 +769,7 @@ const CAPTAINS = {
           // 예언의 뒷구절 (world_v2.json angels.prophecy): 소개(intro)가 아니라 1장을 마친 뒤 — 해금 키 story:lightbearer:0 (docs/world_v2/SPOILERS.md 12, M8)
           ['루치아', '예언에는 뒷구절이 있어요. 「그가 빛을 지키면 날개는 깃털로 남고, 그가 어둠을 택하면 날개가 다시 내려와 그를 심판하리라.」']] },
       { province: 'frost', type: 'magic', enemy: '해골 병사', title: '협곡의 검은 제단',
-        before: [['루치아', '협곡에 검은 제단이 세워졌어요. 해골 병사들이 지키고 있어요.']], after: [['루치아', '예언은 이루어졌어요. 이제 당신의 빛이 될게요.']] },
+        before: [['루치아', '협곡의 검은 제단을 망자들이 차지했어요. 해골 병사들이 지키고 있어요.']], after: [['루치아', '예언은 이루어졌어요. 이제 당신의 빛이 될게요.']] },
     ],
     join: [['루치아', '빛의 사도 루치아, 당신의 대원들 곁에서 새벽을 가져오겠어요.']],
   },
@@ -777,7 +777,7 @@ const CAPTAINS = {
     name: '니클라', title: '그림자 길드의 여왕', trait: 'greedy', look: { skin: '#e0ac7e', hair: '#1b1420', longHair: true },
     intro: [['니클라', '그림자 길드 안에 반역자가 생겼어. 여왕으로서 체면이 안 서지.'], ['니클라', '반역자를 처리해 주면, 대륙 모든 그림자가 네 용병단을 위해 움직일 거야.']],
     chapters: [
-      { province: 'port', type: 'defense', enemy: '산적', title: '여왕의 은신처',
+      { province: 'verna', type: 'defense', enemy: '산적', title: '여왕의 은신처',
         before: [['니클라', '반역자들이 내 은신처를 덮친대. 손님 대접을 해 줘.']], after: [['니클라', '훌륭해. 이제 반역자 두목 차례야.']] },
       { province: 'oasis', type: 'hunt', enemy: '사막 도적', title: '반역자의 최후',
         before: [['니클라', '두목은 사막 도적들 사이에 숨었어. 조용히 끝내.']], after: [['니클라', '그림자는 이제 네 편이야. 여왕의 약속이지.']] },
@@ -786,11 +786,11 @@ const CAPTAINS = {
   },
   titan: {
     name: '우르그', title: '거인의 피', trait: 'brave', look: { skin: '#c68a5c', hair: '#5a3720', longHair: true },
-    intro: [['우르그', '거인의 피를 이은 부족은 이제 나 하나다. 용의 등뼈 산맥에 조상의 무덤이 있지.'], ['우르그', '무덤을 지키는 것을 도와주면, 거인의 힘을 네 용병단에 빌려주겠다.']],
+    intro: [['우르그', '나는 거인의 피를 이은 부족의 전사다. 용의 등뼈 산맥에 조상의 무덤이 있지.'], ['우르그', '무덤을 지키는 것을 도와주면, 거인의 힘을 네 용병단에 빌려주겠다.']],
     chapters: [
-      { province: 'redsand', type: 'hunt', enemy: '전갈 거인', title: '조상의 길',
-        before: [['우르그', '무덤으로 가는 길목을 전갈 거인이 막았다. 힘으로 연다.']], after: [['우르그', '길은 열렸다. 무덤은 와이번 소굴 옆이다.']] },
-      { province: 'dragon', type: 'defense', enemy: '와이번', title: '거인의 무덤',
+      { province: 'rockfort', type: 'hunt', enemy: '전갈 거인', title: '조상의 길',
+        before: [['우르그', '무덤으로 가는 길목을 전갈 거인이 막았다. 힘으로 연다.']], after: [['우르그', '길은 열렸다. 무덤은 와이번이 날아드는 곳이다.']] },
+      { province: 'giantbarrow', type: 'defense', enemy: '와이번', title: '거인의 무덤',
         before: [['우르그', '와이번들이 조상의 뼈를 노린다. 무덤을 지킨다.']], after: [['우르그', '조상들이 편히 잠든다. 이제 네 전쟁을 돕겠다.']] },
     ],
     join: [['우르그', '거인의 피 우르그, 네 용병단의 맨 앞에 선다. 전열은 내가 부순다.']],
@@ -798,7 +798,7 @@ const CAPTAINS = {
   // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, plan §19) — 그림 없음: 절차 외형(look·L()) 으로 그려진다 ──
   purifier: {
     name: '레오폴트', title: '정화의 불꽃', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#8c2f2f', longHair: false },
-    intro: [['레오폴트', '빛이 닿지 않는 곳은 불로 밝힌다. 교단의 오랜 말이지. 나는 그 말을 글자 그대로 믿는 사람이오.'], ['레오폴트', '마탑 폐허에서 불탄 자들의 혼이 일어난다는 보고가 왔소. 함께 가서 끝까지 잠재워 준다면, 내 불을 그대의 용병단에 걸겠소.']],
+    intro: [['레오폴트', '빛이 닿지 않는 곳은 불로 밝힌다. 교단의 오랜 말이지. 어둠이든 모래 이교도든, 나는 그 말을 글자 그대로 믿는 사람이오.'], ['레오폴트', '마탑 폐허에서 불탄 자들의 혼이 일어난다는 보고가 왔소. 함께 가서 끝까지 잠재워 준다면, 내 불을 그대의 용병단에 걸겠소.']],
     chapters: [
       { province: 'towerruin', type: 'magic', enemy: '망령', title: '무너진 서고의 혼',
         before: [['레오폴트', '무너진 서고의 책장 사이로 망령들이 떠돈다. 교단이 「정화」하겠다고 맡은 땅이니, 마무리도 교단의 불이 해야지.']], after: [['레오폴트', '혼들은 잠들었소. 다음은 묘지 언덕이오. 그쪽 망자들은 잠들 생각이 없다더군.']] },
@@ -820,10 +820,10 @@ const CAPTAINS = {
   },
   mooncaller: {
     name: '이슈린', title: '달빛 샘의 무녀', trait: 'genius', look: { skin: '#f5d6b8', hair: '#3a3f6b', longHair: true },
-    intro: [['이슈린', '달빛 샘이 흐려지고 있어요. 샘이 마르면 숲의 상처도 더는 아물지 않아요.'], ['이슈린', '샘을 더럽히는 것들을 함께 걷어 내 주세요. 그러면 달의 노래를 당신의 용병단을 위해 부를게요.']],
+    intro: [['이슈린', '달빛 샘이 흐려지고 있어요. 숲 어귀에는 교단 기사단까지 와 있는데, 샘이 마르면 숲의 상처도 더는 아물지 않아요.'], ['이슈린', '샘을 더럽히는 것들을 함께 걷어 내 주세요. 그러면 달의 노래를 당신의 용병단을 위해 부를게요.']],
     chapters: [
       { province: 'moonwell', type: 'defense', enemy: '거대 거미', title: '달빛 샘의 밤',
-        before: [['이슈린', '거미 떼가 샘 둘레에 알을 슬고 있어요. 달이 뜨기 전에 막아야 해요.']], after: [['이슈린', '샘이 숨을 쉬어요. 하지만 흐린 물은 안개 해안에서 흘러들고 있어요.']] },
+        before: [['이슈린', '거미 떼가 샘 둘레에 알을 슬고 있어요. 달이 뜨기 전에 막아야 해요.']], after: [['이슈린', '샘이 숨을 쉬어요. 하지만 흐린 기운은 안개 해안에서 흘러들고 있어요.']] },
       { province: 'mistshore', type: 'magic', enemy: '늪 슬라임', title: '안개 해안의 흐린 물',
         before: [['이슈린', '해안 숲에 썩은 물웅덩이가 번져요. 그 안에서 무언가 자라고 있어요.']], after: [['이슈린', '물이 다시 맑아졌어요. 약속대로, 제 노래는 이제 당신 것이에요.']] },
     ],
@@ -831,7 +831,7 @@ const CAPTAINS = {
   },
   rootkeeper: {
     name: '아르보렌', title: '세계수의 뿌리지기', trait: 'sturdy', look: { skin: '#f2c9a0', hair: '#d8d0b8', longHair: true },
-    intro: [['아르보렌', '세계수 그루터기 아래에서 뿌리가 썩어 간다. 원로회는 숲의 침묵만 외고 있지.'], ['아르보렌', '천 년을 지켜 온 나도 혼자서는 힘에 부친다. 숲을 함께 지켜 준다면, 이 늙은 몸을 네 용병단의 맨 앞에 세우겠다.']],
+    intro: [['아르보렌', '세계수 그루터기 아래에서 뿌리가 썩어 간다. 교단의 성전 협박에도 원로회는 숲의 침묵만 외고 있지.'], ['아르보렌', '천 년을 지켜 온 나도 혼자서는 힘에 부친다. 숲을 함께 지켜 준다면, 이 늙은 몸을 네 용병단의 맨 앞에 세우겠다.']],
     chapters: [
       { province: 'spidervale', type: 'explore', enemy: '거대 거미', title: '거미 골짜기의 옛 뿌리길',
         before: [['아르보렌', '옛 엘프들이 뿌리를 살피던 길이 거미 골짜기 밑으로 나 있다. 거미들이 그 길에 둥지를 틀었다.']], after: [['아르보렌', '길은 찾았다. 썩은 냄새를 따라 트롤들이 숲 사원 쪽으로 몰려가고 있다.']] },

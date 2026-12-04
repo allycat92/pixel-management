@@ -69,6 +69,10 @@ const Game = {
     const s = this.state;
     // 대원 자질·특성 규칙(js/unit_rules.js, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 (company5 와 같은 방식 — 옛 저장은 지금 규칙 그대로)
     if (this.unitRulesOn()) s.unitRule = 1;
+    // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
+    // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
+    // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
+    if (this.paceRulesOn()) s.paceRule = 3;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -130,7 +134,13 @@ const Game = {
   },
 
   // ───────── 길드 등급 / 시설 ─────────
+  // 길드 등급: 명성 등급. 새 규칙 판(rkT().exam)은 min(명성 등급, 심사 등급 gateIndex()) — 명성은 심사 동안에도 쌓인다
   rankIndex() {
+    const i = this.repRankIndex();
+    return this.rankPace() && this.rkT().exam ? Math.min(i, this.gateIndex()) : i;
+  },
+  // 명성만으로 본 등급 (옛 규칙의 rankIndex)
+  repRankIndex() {
     let idx = 0;
     RANKS.forEach((r, i) => { if (this.state.rep >= r.rep) idx = i; });
     return idx;
@@ -138,7 +148,8 @@ const Game = {
   rank() { return RANKS[this.rankIndex()]; },
   nextRank() { return RANKS[this.rankIndex() + 1] || null; },
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
-  capacity() { return 6 + this.state.facilities.dorm * 3; },
+  // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
+  capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -202,6 +213,124 @@ const Game = {
   },
   // ───────── 대원 자질·특성 (js/unit_rules.js UNIT_RULES, 꺼 둔 스위치) ─────────
   unitRulesOn() { return typeof UNIT_RULES !== 'undefined' && !!UNIT_RULES.on; },
+  // ───────── 후반 성장 개편 (js/classes.js PACE_RULES · LEVEL_TUNING.pace, 꺼 둔 스위치) ─────────
+  // 스위치는 새 게임을 만들 때만 본다. 판의 규칙은 판의 표시(s.paceRule)만 본다 (unitRule 과 같은 방식 — 켠 판 저장을 끈 빌드에서 불러와도 그 판 규칙 그대로)
+  paceRulesOn() { return typeof PACE_RULES !== 'undefined' && !!PACE_RULES.on; },
+  pace() { return !!(this.state && this.state.paceRule); },
+  // 이 판의 레벨 표: 새 규칙 판은 LEVEL_PACE (옛 표 위에 pace 를 덮은 것), 아니면 LEVEL_TUNING (옛 표)
+  lvT() { return this.pace() && typeof LEVEL_PACE !== 'undefined' ? LEVEL_PACE : LEVEL_TUNING; },
+  // 이 판의 명성·등급 표 (js/data.js RANK_TUNING): 새 규칙 판은 RANK_PACE (승급 심사·중반 덤 1.0·봉인 준비), 아니면 옛 표 (심사·준비 없음)
+  rkT() { return this.rankPace() ? RANK_PACE : RANK_TUNING; },
+  // 등급·봉인 쪽 새 규칙 판: s.paceRule >= 2 (P1 성장 쪽만 있던 판 1 은 옛 등급 규칙 그대로)
+  rankPace() { return this.pace() && this.state.paceRule >= 2 && typeof RANK_PACE !== 'undefined'; },
+  // 시설 쪽 새 규칙 판: s.paceRule >= 3 (§7 — 1·2 로 만든 판은 시설 옛 효과 그대로)
+  facPace() { return this.pace() && this.state.paceRule >= 3 && typeof FACILITY_PACE !== 'undefined'; },
+  // 이 판의 시설 표 (js/data.js FACILITY_TUNING): 새 규칙 판은 FACILITY_PACE, 아니면 옛 표 (지금 효과 그대로)
+  facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
+  // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
+  promoteCost(tier) {
+    const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
+    return cut ? Math.round(base * (1 - cut)) : base;
+  },
+  // 훈련 천장: 가장 센 직속 용병단(대장 아닌 대원이 있는)의 대장 아닌 평균 레벨 − ceilGap. 직속 용병단에 대원이 없으면 null
+  trainCeiling() {
+    let top = null;
+    this.ownCompanies().forEach((c) => {
+      const crew = this.members(c).filter((m) => !this.isCaptain(m));
+      if (!crew.length) return;
+      const a = crew.reduce((x, m) => x + m.level, 0) / crew.length;
+      if (top == null || a > top) top = a;
+    });
+    return top == null ? null : top - this.facT().training.ceilGap;
+  },
+  // 「선배 지도 넓힘」 (새 규칙 판, facT().training.mentorGap): 대장 아닌 대원의 기대 레벨 = max(등급 기대 레벨, 천장 − mentorGap[훈련장 단계]).
+  // 옛 표(null)·훈련장 없음은 parLevel() 그대로. 천장은 부를 때마다 지금 용병단으로 잰다 (같은 날·같은 임무 안에서도 앞서 오른 레벨이 반영된다 — 결정적)
+  mentorPar() {
+    const par = this.parLevel(), G = this.facT().training.mentorGap, lv = this.state.facilities.training;
+    const g = G && lv > 0 ? G[Math.min(lv, G.length - 1)] : null;
+    if (g == null) return par;
+    const ceil = this.trainCeiling();
+    return ceil == null ? par : Math.max(par, ceil - g);
+  },
+  // 하루 훈련 경험치 (지도 배율 전): 단계 × trainXp. 새 규칙 판 「레벨 몫 훈련」: 대장 아닌 대원이 천장(ceil) 아래면 max(그것, share × 단계 × 다음 레벨 경험치)
+  trainXpOf(m, ceil) {
+    const lv = this.state.facilities.training, T = this.facT().training;
+    let xp = lv * this.lvT().trainXp;
+    if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
+    return Math.round(xp * (m.trait === 'lazy' ? 0.5 : 1));
+  },
+  // 의무실 부상·사망 확률 배율 (key 'injury' | 'death'): 1 − 값 × 단계 (옛 표 0 → 1)
+  infirmaryCut(key) { return 1 - this.facT().infirmary[key] * this.state.facilities.infirmary; },
+  // 출정 피로 10 + 7×일, 새 규칙 판은 의무실 −march×단계 (옛 표 그대로)
+  marchFatigue(days) {
+    const f = 10 + days * 7, k = this.facT().infirmary.march * this.state.facilities.infirmary;
+    return k ? Math.round(f * (1 - k)) : f;
+  },
+  // 전투 모드 중반 명성 덤 (contract.js makeContract): 판의 표 값, 옛 표는 Stats.KN.BM_MID_REP (2.25) 그대로
+  midRep() { const v = this.rkT().midRep; return v == null ? Stats.KN.BM_MID_REP : v; },
+  // ───────── 승급 심사 (새 규칙 판, rkT().exam — §3.3) ─────────
+  // 심사에서 보는 단계: 특별 용병(영웅)은 직업 단계가 없으니 레벨로 (≥20 최상급 · ≥10 상급), 일반 대원·세력 정예는 직업 단계
+  examTier(m) { return m.hero || m.hcls ? (m.level >= 20 ? 2 : m.level >= 10 ? 1 : 0) : this.classTier(m); },
+  // 조항 [n, tier, avg, cap] 을 채우는 직속 용병단 수: 대장 포함 4명 이상, 대장 아닌 대원 모두 단계 ≥ tier, 그 평균 레벨 ≥ avg, 대장 레벨 ≥ cap
+  // (조항마다 따로 센다 — 주력이 「용병단 3개」에도 들어간다)
+  examCount(cl) {
+    const [, tier, avg, cap] = cl;
+    return this.ownCompanies().filter((c) => {
+      const ms = this.members(c);
+      if (ms.length < 4) return false;
+      const crew = ms.filter((m) => !this.isCaptain(m)), lead = ms.find((m) => this.isCaptain(m));
+      if (!crew.length || (lead ? lead.level : 0) < cap) return false;
+      if (crew.some((m) => this.examTier(m) < tier)) return false;
+      return crew.reduce((a, m) => a + m.level, 0) / crew.length >= avg;
+    }).length;
+  },
+  examPass(clauses) { return !clauses || clauses.every((cl) => this.examCount(cl) >= cl[0]); },
+  // 심사 등급: s.gateRank (마지막으로 통과한 심사 등급, 내려가지 않는다) 위로 심사가 없는 등급은 그대로 열려 있다 (F~C)
+  gateIndex() {
+    const E = this.rkT().exam;
+    if (!E) return RANKS.length - 1;
+    let g = this.state.gateRank || 0;
+    while (g + 1 < RANKS.length && !E[RANKS[g + 1].name]) g++;
+    return g;
+  },
+  // 심사 글 (일지·화면): 「주력 용병단(4명 이상) 대원 전원 최상급·평균 Lv22·대장 Lv20, 용병단 3개(각 4명 이상) 대원 전원 상급·평균 Lv15」
+  examText(clauses) {
+    return (clauses || []).map(([n, tier, avg, cap]) => [n === 1 ? '주력 용병단(4명 이상)' : `용병단 ${n}개(각 4명 이상)`,
+      [tier ? `대원 전원 ${tier === 2 ? '최상급' : '상급'}` : '대원', `평균 Lv${avg}`, cap ? `대장 Lv${cap}` : null].filter(Boolean).join('·')].join(' ')).join(', ');
+  },
+  // 다음 심사의 형편 (화면용, 상태를 바꾸지 않는다): { rank: 다음 심사 등급 이름, clauses: [{ need, have, text }], waiting: 명성은 닿았는데 심사에 막혔나 } 또는 null
+  examStatus() {
+    const E = this.rkT().exam;
+    if (!this.rankPace() || !E) return null;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return null;
+    const cls = E[nx.name];
+    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls),
+      clauses: cls.map((cl) => ({ need: cl[0], have: this.examCount(cl), text: this.examText([cl]) })) };
+  },
+  // 하루 한 번 (nextDay 의 등급 확인 바로 앞): 다음 심사를 통과하면 심사 등급이 한 칸 오른다 (하루 한 칸, 내려가지 않음 — 대원이 죽거나 떠나도).
+  // 명성은 닿았는데 심사에 막히면 그 등급마다 한 번 일지에 적는다 (s.gateNote = 적은 등급 색인)
+  gateDaily() {
+    const s = this.state, E = this.rkT().exam;
+    if (!this.rankPace() || !E) return;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return;
+    if (this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
+    if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
+      s.gateNote = g + 1;
+      this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
+    }
+  },
+  // 늦은 판 상한 (lateCaps.vet·elite·ext): max(min, 기대 레벨 − gap). gap 이 없으면(옛 표) min 그대로
+  lateCap(key) {
+    const c = this.lvT().lateCaps[key];
+    return c.gap == null ? c.min : Math.max(c.min, Math.floor(this.parLevel() - c.gap));
+  },
+  // 늦은 판 바닥: 새 규칙 판에서 후반 모집(숙련병·세력 정예·외부 용병단)이 기대 레벨 − gap 아래로 오지 않게 (난수 없음). 옛 표는 0 (바닥 없음)
+  lateFloor(key) {
+    const c = this.lvT().lateCaps[key];
+    return c.gap == null ? 0 : Math.floor(this.parLevel() - c.gap);
+  },
   // 자질·특성이 붙는 「일반 대원」: 영웅·세력 정예·대장은 아니다
   isOrdinaryUnit(m) { return !!m && m.role === 'unit' && !m.hero && !m.hcls && !m.elite; },
   // 화면에 보일 자질 글자: 적힌 값, 자질 규칙 판의 일반 대원은 없으면 C (읽을 때만의 기본값 — 저장에 적지 않는다), 그 밖은 null
@@ -259,14 +388,24 @@ const Game = {
   },
   isCaptain(m) { return m && m.role === 'captain'; },
 
-  expToNext(m) { return m.level * 60 + m.level * m.level * 6; },
+  // 새 규칙 판(curve): L > from 이면 e(from) + slope × (L − from) — L20 위가 평평하다
+  expToNext(m) {
+    const C = this.lvT().curve;
+    if (C && m.level > C.from) return C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from);
+    return m.level * 60 + m.level * m.level * 6;
+  },
   heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
+  // 레벨 상한은 모두 여기서 (새 규칙 판은 lvT().caps — 최상급·대장 60, 영웅 15→25→40→60)
   levelCap(m) {
-    if (this.isCaptain(m)) return CAPTAIN_CAP;
-    if (m.hcls) return HERO_CAPS[this.heroCh(m)];
-    return UNIT_TIERS[this.classTier(m)].cap;
+    const C = this.lvT().caps;
+    if (this.isCaptain(m)) return C ? C.captain : CAPTAIN_CAP;
+    if (m.hcls) return (C ? C.hero : HERO_CAPS)[this.heroCh(m)];
+    return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
   },
+  heroCaps() { const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
+  // 직업 단계 t(0 기본 · 1 상급 · 2 최상급)의 레벨 상한 — 이 판의 표 (새 규칙 판 [10,20,60], 옛 판 UNIT_TIERS 10·20·30). 화면의 직업 나무 제목도 이것을 읽는다
+  tierCap(t) { const C = this.lvT().caps; return C ? C.unit[t] : UNIT_TIERS[t].cap; },
   classTier(m) { return m.master ? 2 : m.adv ? 1 : 0; },
   atCap(m) { return m.level >= this.levelCap(m); },
   growthOf(m) {
@@ -424,11 +563,13 @@ const Game = {
     const m = s.mercs.find((x) => x.id === mercId);
     const opt = m && !this.isCaptain(m) && PROMOTIONS[m.cls].find((p) => p.key === key);
     if (!m || !opt || !this.canPromote(m) || m.status === 'quest') return;
-    if (s.gold < PROMOTE_COST) return this.toast('금화가 부족합니다.');
-    s.gold -= PROMOTE_COST;
+    const cost = this.promoteCost(1);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
     this.applyPromotion(m, key);
+    if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영 (lvT().bank)
     this.changeMorale(m, 10);
-    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${PROMOTE_COST} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
   promoteMaster(mercId, key) {
@@ -436,11 +577,13 @@ const Game = {
     const m = s.mercs.find((x) => x.id === mercId);
     const mc = m && m.adv && MASTERS[m.adv].find((x) => x.key === key);
     if (!m || !mc || !this.canMaster(m) || m.status === 'quest') return;
-    if (s.gold < MASTER_COST) return this.toast('금화가 부족합니다.');
-    s.gold -= MASTER_COST;
+    const cost = this.promoteCost(2);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
     this.applyMaster(m, key);
+    if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영
     this.changeMorale(m, 15);
-    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${MASTER_COST} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
   applyPromotion(m, key) {
@@ -501,31 +644,42 @@ const Game = {
   },
 
   // 길드 기대 레벨 (「선배들의 지도」, js/classes.js LEVEL_TUNING.catchUp): 등급과 등급 안 명성 진행도로 오르고, S 이후엔 날짜로 오른다
+  // 새 규칙 판은 등급별 표(catchUp.parTable: F2 E4 D6 C8 B11 A20 S36)를 등급 안 명성 진행도로 보간한다
   parLevel() {
-    const s = this.state, T = LEVEL_TUNING.catchUp, i = this.rankIndex(), nx = RANKS[i + 1];
+    const s = this.state, T = this.lvT().catchUp, i = this.rankIndex(), nx = RANKS[i + 1], tab = T.parTable;
+    const at = (k) => tab[Math.min(k, tab.length - 1)];
     if (!nx) {
       const since = s.sDay == null ? 0 : Math.max(0, s.day - s.sDay);
-      return Math.min(T.parMax, T.parBase + T.parPerRank * i + (T.postSDays > 0 ? since / T.postSDays : 0));
+      return Math.min(T.parMax, (tab ? at(i) : T.parBase + T.parPerRank * i) + (T.postSDays > 0 ? since / T.postSDays : 0));
     }
     const frac = clamp((s.rep - RANKS[i].rep) / (nx.rep - RANKS[i].rep), 0, 1);
+    if (tab) return Math.min(T.parMax, at(i) + (at(i + 1) - at(i)) * frac);
     return Math.min(T.parMax, T.parBase + T.parPerRank * (i + frac));
   },
   // 경험치 배율 (1 = 없음). src: 'mission' | 'training' | 'event' — 대장은 받지 않는다
+  // 새 규칙 판(catchUp.captain): 대장도 기대 레벨 − captain 까지 받는다
+  // 새 규칙 판(facT().training.mentorGap): 대장 아닌 대원은 훈련장이 넓힌 기대 레벨(mentorPar)을 쓴다 — 예비·4·5번째 용병단이 주력을 따라간다
   catchUpMul(m, src) {
-    const T = LEVEL_TUNING.catchUp;
-    if (!(T.perLevel > 0) || !src || !T.src[src] || this.isCaptain(m)) return 1;
-    const gap = this.parLevel() - m.level;
+    const T = this.lvT().catchUp, cap = this.isCaptain(m);
+    if (!(T.perLevel > 0) || !src || !T.src[src] || (cap && T.captain == null)) return 1;
+    const gap = (cap ? this.parLevel() - T.captain : this.mentorPar()) - m.level;
     return gap > 0 ? Math.min(T.max, 1 + T.perLevel * gap) : 1;
   },
   // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp). src: 경험치 출처 (catchUpMul)
+  // 새 규칙 판(lvT().bank): 상한에서 넘친 경험치를 bank 레벨치까지 m.xpBank 에 모아 두고, 상한이 풀리면(승급 등) 다음 gainExp 에서 더한다
   gainExp(m, amount, r, src) {
     const cu = this.catchUpMul(m, src);
     if (cu > 1) amount = Math.round(amount * cu);
     if (m.trait === 'genius') amount = Math.round(amount * 1.5);
     m.exp += amount;
+    if (m.xpBank && !this.atCap(m)) { m.exp += m.xpBank; m.xpBank = 0; }
     let leveled = false;
     while (m.exp >= this.expToNext(m)) {
-      if (this.atCap(m)) { m.exp = this.expToNext(m) - 1; break; } // 레벨 상한: 전직해야 더 자란다
+      if (this.atCap(m)) { // 레벨 상한: 전직해야 더 자란다
+        const bank = this.lvT().bank;
+        if (bank > 0) m.xpBank = Math.min(Math.round(bank * this.expToNext(m)), (m.xpBank || 0) + m.exp - (this.expToNext(m) - 1));
+        m.exp = this.expToNext(m) - 1; break;
+      }
       m.exp -= this.expToNext(m);
       this.levelUp(m, false, r);
       leveled = true;
@@ -540,9 +694,11 @@ const Game = {
   },
   eff(m, stat) { return m[stat] + this.equipBonus(m, stat); },
 
+  // 새 규칙 판(lvT().wage): L > from 이면 w(from) + 레벨당 unit/captain — L20 위는 기울기만 (제곱식이 L50 에서 주급을 3배로 부풀리지 않게)
   wage(m) {
-    const L = m.level;
-    let w = (this.isCaptain(m) ? 20 + L * 12 + L * L * 0.45 : 8 + L * 7 + L * L * 0.3) * (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
+    const W = this.lvT().wage, cap = this.isCaptain(m), L = W && m.level > W.from ? W.from : m.level;
+    let w = (cap ? 20 + L * 12 + L * L * 0.45 : 8 + L * 7 + L * L * 0.3) + (L < m.level ? (cap ? W.captain : W.unit) * (m.level - L) : 0);
+    w *= (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
     if (m.trait === 'greedy') w *= 1.3;
     if (m.trait === 'diligent') w *= 0.8;
     return Math.round(w);
@@ -557,7 +713,18 @@ const Game = {
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
     // 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
-    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + this.lmRecruitLevel(), 2, UNIT_TIERS[0].cap);
+    return clamp(Math.max(this.lateFloor('vet'), 2 + this.state.facilities.tavern * this.facT().tavern.vet + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + this.lmRecruitLevel()), 2, this.lateCap('vet'));
+  },
+  // 숙련병 만들기: 기본 상한(10)을 넘는 레벨(새 규칙 판의 lateCaps.vet)은 세력 정예처럼 승급된 채로 온다. 10 이하는 makeUnit 그대로
+  makeVeteran(cls, level, r = Math.random, nat) {
+    const c0 = this.tierCap(0), c1 = this.tierCap(1);
+    if (level <= c0) return this.makeUnit(cls, level, r, nat);
+    const pk = (a) => a[Math.floor(r() * a.length)];
+    const m = this.makeUnit(cls, c0, r, nat);
+    this.applyPromotion(m, pk(PROMOTIONS[cls]).key);
+    while (m.level < Math.min(level, c1)) this.levelUp(m, true, r);
+    if (level > c1) { this.applyMaster(m, pk(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true, r); }
+    return m;
   },
   unitHireCost(cls, veteran) { return this.hireCost({ role: 'unit', cls, level: veteran ? this.veteranLevel() : 1, trait: 'none' }); },
   hireUnit(cls, veteran) {
@@ -571,7 +738,7 @@ const Game = {
     // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
     // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
     const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
-    const m = this.makeUnit(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
+    const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
     s.mercs.push(m);
     const natText = nat ? `, 자질 ${m.apt}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}` : '';
     this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
@@ -671,7 +838,7 @@ const Game = {
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${cost} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,
-        foot: `이야기를 진행할수록 레벨 상한(${HERO_CAPS.join('→')})과 성장률, 고유 스킬이 강해집니다.` });
+        foot: `이야기를 진행할수록 레벨 상한(${this.heroCaps().join('→')})과 성장률, 고유 스킬이 강해집니다.` });
     } else if (this.isCaptain(m)) {
       this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${cost} 금화)`, 'good');
     } else {
@@ -734,15 +901,15 @@ const Game = {
   },
 
   shopMaxTier() {
-    return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
+    return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= this.facT().forge.tierAt ? 1 : 0), 1, 5);
   },
-  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
+  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * this.facT().forge.cut - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
   sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * this.lmSellMul()); }, // 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
 
   refreshShop() {
     const s = this.state;
     const maxTier = this.shopMaxTier();
-    const count = 4 + s.facilities.forge;
+    const count = this.facT().forge.shelf[0] + this.facT().forge.shelf[1] * s.facilities.forge;
     s.shop = [];
     // 단원 직업에 맞는 무기를 하나는 꼭 진열
     const classes = s.mercs.map((m) => m.cls);
@@ -874,19 +1041,28 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
+    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (숙소 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
+    const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
+    const heal = (1 + s.facilities.infirmary * FI.heal) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
+    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (숙소와 더함, 다친 단원도)
+    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 숙소 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
+    // 새 규칙 판: 레벨 몫 훈련의 천장 (그날 아침 기준 — 레벨 몫 훈련만. 선배 지도의 mentorPar 는 경험치를 받을 때마다 그때의 천장을 다시 잰다)
+    const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
-      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * 2));
-      if (m.status !== 'quest' && idleDays > 7 && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
+      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * FD.rest) - homeRest);
+      if (m.status !== 'quest' && idleDays > 7 && !calm && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
       else if (m.morale > 80) this.changeMorale(m, -2);
       else if (m.morale > 70) this.changeMorale(m, -1);
       else if (m.morale < 55) this.changeMorale(m, 1);
       if (m.status === 'injured') {
         m.injury -= heal * (m.trait === 'sturdy' ? 1.5 : 1);
         if (m.injury <= 0) { m.injury = 0; m.status = 'idle'; this.log(`${m.name}${josa(m.name, '이', '가')} 부상에서 회복했습니다.`); }
-      } else if (m.status === 'idle' && s.facilities.training > 0) {
-        this.gainExp(m, Math.round(s.facilities.training * LEVEL_TUNING.trainXp * (m.trait === 'lazy' ? 0.5 : 1)), undefined, 'training');
+        // 재활 (그날 다쳐 있던 단원). 대장의 레벨업 굴림은 날·단원별 난수열 — 세계 난수(Math.random)가 의무실 단계로 갈리지 않게
+        if (rehab) this.gainExp(m, this.trainXpOf(m, ceil), Stats.rng(Stats.mix(s.day, 0x726568, m.id)), 'training');
+      } else if (m.status === 'idle' && trainLv > 0) {
+        this.gainExp(m, this.trainXpOf(m, ceil), undefined, 'training');
       }
     });
 
@@ -905,6 +1081,7 @@ const Game = {
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
+    this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
       this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');

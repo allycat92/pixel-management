@@ -114,17 +114,55 @@ const UNIT_TIERS = [
 //     기대 레벨 = parBase + parPerRank × (등급 + 등급 안 명성 진행도) (F 2 · E 4 · … · S 14), S 이후 postSDays 일마다 +1, parMax 까지.
 //     src: 경험치 출처별 적용 (사건 경험치는 받지 않는다). 설계안 0.25·최대 2 로는 세계 2 에서 초기 멤버의 L10 이 A 등급이라 0.75·3 (docs/agents/STATUS.md 12-02)
 // 도구는 스크립트 앞머리에 var LEVEL_KNOBS = { catchUp: { perLevel: 0 } } 처럼 두어 덮어쓴다 (js/stats.js STAT_KNOBS 와 같은 방식). 봇: SIM_LEVEL_KNOBS (tools/sim/bot.js)
+// 아래 윗단 값이 「옛 표」(지금 규칙 — 옛 저장과 PACE_RULES 를 끈 새 게임). pace 는 후반 성장 개편(docs/plans/2026-12-04_late_growth_top_tier.md §3.2)의
+// 「새 표」 덮어쓰기: s.paceRule 이 붙은 판(Game.pace())만 옛 표 위에 pace 를 덮은 표(LEVEL_PACE)를 읽는다 (Game.lvT()). 새 키의 옛 값은 「없음」과 같다:
+//   missionXp.late: 늦은 별 경험치 + k × max(0, 별 − from)² (옛 k 0)
+//   curve: L > from 이면 다음 레벨 경험치 = e(from) + slope × (L − from) (옛 null = 모든 레벨 60L + 6L²)
+//   bank: 상한에 닿아 넘친 경험치를 이 레벨치(× 그 레벨 경험치)까지 m.xpBank 에 저장, 승급하면 바로 반영 (옛 0 = 버림)
+//   caps: { unit: [기본, 상급, 최상급], captain, hero: [장 0..3] } 레벨 상한 (옛 null = UNIT_TIERS·CAPTAIN_CAP·HERO_CAPS). 읽는 곳은 Game.levelCap·tierCap·heroCaps.
+//         승급·최상급 레벨(PROMOTE_LEVEL·MASTER_LEVEL = UNIT_TIERS[1·2].at, 10·20)은 따로라 unit[0]·unit[1] 은 그 값과 같게 둔다 (사실상 unit[2] 만 조정값)
+//   leadCap: 대장 지휘 배율의 레벨 상한 min(L, leadCap) (옛 null = CAPTAIN_CAP 을 따라감. 새 표는 40 고정 — 대장 상한 60 이 배율을 몰래 키우지 않게)
+//   catchUp.parTable: 등급별 기대 레벨 (등급 안은 명성 진행도로 보간, 옛 null = parBase + parPerRank × 등급). catchUp.captain: 대장도 기대 − 이 값까지 지도 (옛 null = 대장 없음)
+//   wage: L > from 이면 주급 = w(from) + unit/captain × (L − from) (옛 null = 모든 레벨 제곱식)
+//   lateCaps: { vet, elite, ext } = { min, gap } → 상한 max(min, 기대 레벨 − gap) (옛 gap null = min 고정: 숙련병 10 · 정예 26 · 외부 용병단 22)
+// 옛 표를 새 판에서 그대로 쓰려면 LEVEL_KNOBS = { pace: { curve: null, missionXp: { late: { k: 0 } }, bank: 0, caps: null, ... } } 처럼 덮는다.
 const LEVEL_TUNING = {
-  missionXp: { base: 30, perStar: 20 },
+  missionXp: { base: 30, perStar: 20, late: { from: 4, k: 0 } },
   trainXp: 7,
-  catchUp: { perLevel: 0.75, max: 3, parBase: 2, parPerRank: 2, postSDays: 20, parMax: 20, src: { mission: 1, training: 1, event: 0 } },
+  catchUp: { perLevel: 0.75, max: 3, parBase: 2, parPerRank: 2, postSDays: 20, parMax: 20, src: { mission: 1, training: 1, event: 0 }, parTable: null, captain: null },
+  curve: null,
+  bank: 0,
+  caps: null,
+  leadCap: null,
+  wage: null,
+  lateCaps: { vet: { min: 10, gap: null }, elite: { min: 26, gap: null }, ext: { min: 22, gap: null } },
+  pace: {
+    missionXp: { late: { from: 4, k: 40 } },
+    catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },
+    curve: { from: 20, slope: 0 },
+    bank: 1,
+    caps: { unit: [10, 20, 60], captain: 60, hero: [15, 25, 40, 60] },
+    leadCap: 40,
+    wage: { from: 20, unit: 4, captain: 8 },
+    lateCaps: { vet: { min: 10, gap: 10 }, elite: { min: 26, gap: 2 }, ext: { min: 22, gap: 8 } },
+  },
 };
-if (typeof LEVEL_KNOBS !== 'undefined' && LEVEL_KNOBS) {
-  const mergeLv = (dst, src) => Object.keys(src).forEach((k) => {
-    if (src[k] && typeof src[k] === 'object' && dst[k] && typeof dst[k] === 'object') mergeLv(dst[k], src[k]); else dst[k] = src[k];
-  });
-  mergeLv(LEVEL_TUNING, LEVEL_KNOBS);
-}
+const mergeLv = (dst, src) => Object.keys(src).forEach((k) => {
+  if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) mergeLv(dst[k], src[k]);
+  else dst[k] = src[k] && typeof src[k] === 'object' ? JSON.parse(JSON.stringify(src[k])) : src[k];
+});
+if (typeof LEVEL_KNOBS !== 'undefined' && LEVEL_KNOBS) mergeLv(LEVEL_TUNING, LEVEL_KNOBS);
+// 새 표 = 옛 표(pace 뺀 깊은 사본) 위에 pace 를 덮은 것. 판 중간에 바뀌지 않는다
+const LEVEL_PACE = (() => {
+  const t = JSON.parse(JSON.stringify({ ...LEVEL_TUNING, pace: undefined }));   // pace 는 사본에서 빠진다
+  if (LEVEL_TUNING.pace) mergeLv(t, LEVEL_TUNING.pace);
+  return t;
+})();
+// 후반 성장 개편 스위치 (꺼 둠 — UNIT_RULES·CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임에만 s.paceRule = 3 이 붙고,
+// 그 판만 LEVEL_PACE 를 읽는다 (Game.pace() — 1 은 P1 때 만든 판: 성장 쪽만, 2 는 등급·봉인 쪽 RANK_PACE 도 — Game.rankPace(), 3 은 시설 쪽 FACILITY_PACE 도 — Game.facPace()).
+// 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
+const PACE_RULES = { on: false };
+if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;
 const PROMOTE_COST = UNIT_TIERS[1].cost;
 const MASTER_LEVEL = UNIT_TIERS[2].at;
@@ -351,13 +389,13 @@ const CAPTAIN_CLASSES = {
     { name: '마력 공명', power: 0.04, cls: { mage: 0.15 }, types: { magic: 0.2 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 마력검 ×1.2
     [SK.melee('마력검', 1.5, 1.0, { aoe: 8 }), SK.shot('비검', 'bolt', 1.6, 80, 8, { hits: 2 })], { str: 1 }),
-  saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
+  saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그녀가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
     { name: '빛의 가호', power: 0.03, cls: { cleric: 0.1 }, party: { death: 0.3, injury: 0.75 } },
     [SK.heal('빛의 손길', 1.45, 70, 1.05), SK.melee('성광 일격', 1.6, 8, { aoe: 14, stun: 0.4 })], { str: 0.5, hp: 0.5 }),
   hexer: cap('저주술사', 'mage', '저주를 사고파는 상인 마녀. 그녀의 저주는 계약서보다 확실하다.', L('#3a1a3a', '#7ed37e', 'hat', 'staff'),
     { name: '저주 거래', power: 0.03, types: { sabotage: 0.2, counterspy: 0.2 }, cls: { mage: 0.1 } },
     [SK.shot('저주탄', 'curse', 1.3, 85, 0.82, { exec: 0.3 }), SK.shot('역병 저주', 'curse', 0.9, 90, 9, { aoe: 22, stun: 0.5 })]),
-  liberator: cap('해방 검투사', 'warrior', '투기장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
+  liberator: cap('해방 검투사', 'warrior', '황야 노예 시장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
     { name: '쇠사슬을 끊은 자', power: 0.07, types: { rescue: 0.2 }, cls: { warrior: 0.06 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 사슬 휘두르기 ×1.05 · 족쇄 부수기 ×1.7 재사용 8초
     // D9 시범 (2026-12-03, GPT-QA D9 측정점 0.917 — 바닥 위, 2단 띠 0.95 아래): was 사슬 휘두르기 ×1.18 · 족쇄 부수기 ×1.92
@@ -423,7 +461,7 @@ const CAPTAIN_CLASSES = {
 
   // ── 갈림길 3:3 새 대장 (4, 주인 12-03) ── 교단 편 둘(정화의 불꽃·향로를 든 척후) + 엘프 편 둘(달빛 샘의 무녀·세계수의 뿌리지기).
   // 그림·문장·걷기 부류 없음 (절차 외형 L() + CAPTAINS look, 문장 null, 걷기는 방식 기본값) — 그림은 나중에 Antigravity 일감
-  purifier: cap('성화 마도사', 'mage', '「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다.', L('#e8dcc0', '#e8622a', 'hood', 'staff'),
+  purifier: cap('성화 마도사', 'mage', '「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다.', L('#e8dcc0', '#e8622a', 'none', 'staff'),
     { name: '성화의 가르침', power: 0.04, cls: { mage: 0.12 }, types: { raid: 0.15, magic: 0.15 } },
     // 새 3단 (12-03 갈림길 3:3) — 떠돌이 마법사(1.233) 틀 + 화상: 특기 dot 은 흑수 정예 「늪의 독」 꼴 (js/battle.js 2005)
     [SK.shot('정화의 불씨', 'fire', 1.3, 85, 1.0, { aoe: 12 }), SK.shot('화형의 원', 'fire', 1.5, 90, 9, { aoe: 24, dot: [0.4, 5] })], { int: 1 }),

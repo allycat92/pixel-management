@@ -274,6 +274,11 @@ Object.assign(Game, {
   completeCaptainChapter(story, r) {
     const s = this.state, C = CAPTAINS[story.key], cs = s.captains[story.key];
     const ch = C.chapters[story.ch];
+    // 출격 중에 맞수 합류로 떠났다 (Q58): 이겨도 장을 넘기지 않고 합류하지 않는다 (보수·평판 정산은 이미 끝났다)
+    if (!cs || cs.status === 'lost' || cs.status === 'joined') {
+      this.log(`${C.name}${josa(C.name, '은', '는')} 이미 떠나, 「${ch.title}」을 마쳤어도 길드에 오지 않습니다.`, 'bad');
+      return;
+    }
     cs.ch = story.ch + 1;
     if (cs.ch >= C.chapters.length) return this.captainJoin(story.key, ch.after, r);
     this.log(`${C.name}의 영입 의뢰 「${ch.title}」 완료! (${cs.ch}/${C.chapters.length})`, 'good');
@@ -297,6 +302,13 @@ Object.assign(Game, {
     return out.join(', ');
   },
 
+  // 대장 영입 의뢰인데 그 대장이 더는 이 장을 쫓고 있지 않다 (맞수 합류로 떠남·합류함·장이 바뀜) — Q58:
+  // 출격 중에 떠난 대장의 의뢰가 패배 귀환 뒤 다시 걸리던 문제. 게시판·불러오기에서 내리고, 출격·재게시를 막는다
+  capStale(c) {
+    if (!c || !c.capStory) return false;
+    const cs = this.state.captains[c.capStory.key];
+    return !cs || cs.status === 'lost' || cs.status === 'joined' || (cs.status === 'pursuing' && cs.ch !== c.capStory.ch);
+  },
   // 맞수가 먼저 합류해 이 대장이 떠난다 (동시 영입 불가)
   apartLeave(key, by) {
     const s = this.state, cs = s.captains[key], C = CAPTAINS[key];
@@ -326,7 +338,7 @@ Object.assign(Game, {
         const g = this.unitHireCost(cls, true);
         s.gold += g; gains.push(`숙소가 가득해 숙련병 대신 금화 +${g}`);
       } else {
-        const u = this.makeUnit(cls, this.veteranLevel(), r);
+        const u = this.makeVeteran(cls, this.veteranLevel(), r);   // 새 규칙 판: 10 넘는 숙련병은 승급된 채로 (lateCaps.vet)
         u.meritVet = 1;   // 영입 과제 「상급 이상 대원」 셈에서 뺀다 (plan §20 안 A)
         s.mercs.push(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
       }
