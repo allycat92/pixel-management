@@ -152,13 +152,14 @@ Object.assign(Game, {
   makeElite(f) {
     const sd = FACTIONS[f].soldier;
     const cls = pick(sd.classes);
-    const level = clamp(Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0), 3, 26);
+    const level = clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite'));   // 새 규칙 판: max(26, 기대 − 2)
     // 세력 정예는 이미 수련을 마친 대원: 레벨에 맞는 상급·최상급 직업을 갖고 온다
-    const m = this.makeUnit(cls, Math.min(level, UNIT_TIERS[0].cap));
-    if (level > UNIT_TIERS[0].cap) {
+    const c0 = this.tierCap(0), c1 = this.tierCap(1);   // 이 판의 단계 상한 (옛 판 UNIT_TIERS 그대로)
+    const m = this.makeUnit(cls, Math.min(level, c0));
+    if (level > c0) {
       this.applyPromotion(m, pick(PROMOTIONS[cls]).key);
-      while (m.level < Math.min(level, UNIT_TIERS[1].cap)) this.levelUp(m, true);
-      if (level > UNIT_TIERS[1].cap) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
+      while (m.level < Math.min(level, c1)) this.levelUp(m, true);
+      if (level > c1) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
     }
     m.trait = FACTION_TRAITS[f];
     m.elite = f;

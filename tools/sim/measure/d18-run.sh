@@ -35,7 +35,7 @@ recruit)
  done | xargs -P"${JOBS:-4}" -n4 bash -c 'run "recruit-$0-$1-$2.jsonl" node tools/sim/measure/d18-recruit.cjs "$0" "$2" "$3"'
  ;;
 gates)
- unset SIM_MERIT_KNOBS SIM_ULT_KNOBS
+ unset SIM_MERIT_KNOBS SIM_ULT_KNOBS SIM_PACE_KNOBS
  pids=()
  run plain.txt bash -o pipefail -c 'SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum' & pids+=("$!")
  run shadowmd5.txt bash -o pipefail -c 'SIM_JSON=1 SIM_SHADOW=1 node tools/sim/bot.js 6 200 | md5sum' & pids+=("$!")

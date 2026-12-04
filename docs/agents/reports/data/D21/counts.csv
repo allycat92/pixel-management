@@ -1,0 +1,10 @@
+mode,arm,n,salvation,bankrupt,t1_at_A,strict50_at_salvation,three_full_master_at_salvation,five_full_master_at_salvation,soft50_at_salvation
+battle,P0,48,48,0,0,0,0,0,0
+battle,P1,48,47,1,0,0,1,0,0
+battle,P1k25,48,48,0,0,0,1,0,0
+battle,P1old,48,48,0,0,0,0,0,0
+roll,P0,48,48,0,0,0,0,0,0
+roll,P1,48,46,2,0,0,7,0,0
+roll,P1k25,48,48,0,0,0,9,0,0
+roll,P1old,48,48,0,0,0,0,0,0
+battle,P1past,16,16,0,0,0,1,0,0

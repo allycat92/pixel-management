@@ -32,7 +32,7 @@ main|boost)
  } | xargs -P"${JOBS:-5}" -n3 bash -c 'kit "$0" "$1" "$2"'
  ;;
 gates)
- unset SIM_MERIT_KNOBS SIM_ULT_KNOBS
+ unset SIM_MERIT_KNOBS SIM_ULT_KNOBS SIM_PACE_KNOBS
  run plain.txt bash -o pipefail -c 'SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum' &
  run shadowmd5.txt bash -o pipefail -c 'SIM_JSON=1 SIM_SHADOW=1 node tools/sim/bot.js 6 200 | md5sum' &
  run battle.txt node tools/sim/battle.js 100 &

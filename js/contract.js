@@ -720,7 +720,9 @@ Object.assign(Game, {
     this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
 
     // 직속 단원
-    const baseExp = (LEVEL_TUNING.missionXp.base + c.level * LEVEL_TUNING.missionXp.perStar) * (this.perk('clans') ? 1.2 : 1) * lmx.xp;
+    // 새 규칙 판: 늦은 별 항 + k × max(0, 별 − from)² (lvT().missionXp.late — 옛 표는 k 0)
+    const MX = this.lvT().missionXp, late = MX.late && MX.late.k ? MX.late.k * Math.pow(Math.max(0, c.level - MX.late.from), 2) : 0;
+    const baseExp = (MX.base + c.level * MX.perStar + late) * (this.perk('clans') ? 1.2 : 1) * lmx.xp;
     const expMul = { great: 1.5, success: 1, fail: 0.5, disaster: 0.3 }[outcome];
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
@@ -1077,6 +1079,7 @@ Object.assign(Game, {
     const ch = h.chapters[story.ch];
     const m = s.mercs.find((x) => x.hero === story.hero);
     hs.ch = story.ch + 1;
+    if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)
     const rw = ch.reward;
     const gains = [];
     if (rw.item) {
