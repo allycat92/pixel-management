@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -531,6 +531,8 @@
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
+            'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? '부관 ' : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
+            title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `부관 ${m.name}` : m.name,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
           }, mini(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
@@ -665,7 +667,7 @@
             el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : `이 지방 의뢰 ${Math.min(s.provClears[p] || 0, boss.clears)}/${boss.clears}회 성공 시 출현` }))) : null,
         open ? el('h3', { text: `이 지방의 의뢰 (${contracts.length})` }) : null,
         open ? el('div', { class: 'list' }, contracts.length ? contracts.map((c) => el('div', { class: 'row' },
-          factionFlag(c.issuer),
+          factionFlag(c.issuer, 2, true),
           el('div', { class: 'grow' }, el('div', { text: c.title }), el('div', { class: 'small muted', text: `${QUEST_TYPES[c.type].name} · ★${c.level} · 보상 ${c.reward}` })),
           el('button', { class: 'btn small', text: '파견', onclick: () => openDispatch(c) }))) : el('div', { class: 'muted small', text: '의뢰가 없습니다.' })) : null,
       ].filter(Boolean));
@@ -688,7 +690,7 @@
   };
 
   // ───────── 세력 ─────────
-  const perkLine = (on, text) => el('div', { class: `small ${on ? 'good' : 'muted'}`, text: `${on ? '✔' : '○'} ${text}` });
+  const perkLine = (on, text) => el('div', { class: `small ${on ? 'good' : 'muted'}`, text: `${on ? '✓' : '○'} ${text}` });
   function standingWeightLine(f) {
     const w = Game.standingWeights(f);
     const parts = [];
@@ -713,7 +715,7 @@
         d.reach > 1 ? el('span', { class: 'chip warn', text: `원정 거리: 지방 ${d.reach}곳` }) : null,
         d.defense < 1 ? el('span', { class: 'chip good', text: `수비 ×${d.defense}` }) : null,
         d.pay > 1 ? el('span', { class: 'chip good', text: `보수 ×${d.pay}` }) : null,
-        foes.length ? el('span', { class: 'chip bad' }, '주적 ', foes.map((g) => factionFlag(g, 1))) : el('span', { class: 'chip', text: '주적 없음' }),
+        foes.length ? el('span', { class: 'chip bad' }, '주적 ', foes.map((g) => factionFlag(g, 1, true))) : el('span', { class: 'chip', text: '주적 없음' }),
         likes.length ? el('span', { class: 'chip', text: `주로 ${likes.join('·')} 의뢰` }) : null));
   }
 
@@ -843,12 +845,12 @@
       root.append(el('div', { class: 'list' }, s.wars.map((w) => {
         const pct = 50 + clamp(w.score, -100, 100) / 2;
         return el('div', { class: 'row war-row' },
-          factionFlag(w.a, 2), el('div', { class: 'grow' },
+          el('span', { class: 'war-crest', style: `--fc:${FACTIONS[w.a].color}`, title: FACTIONS[w.a].name }, factionFlag(w.a, 2, true)), el('div', { class: 'grow' },
             el('div', {}, `${FACTIONS[w.a].name} 대 ${FACTIONS[w.b].name}`),
             el('div', { class: 'war-bar' }, el('div', { class: 'war-fill', style: `width:${pct}%;background:${FACTIONS[w.a].color}` }),
               el('div', { class: 'war-rest', style: `background:${FACTIONS[w.b].color}` })),
             el('div', { class: 'small muted', text: `${s.day - w.start + 1}일째 · 전쟁 피로 ${Math.round(w.weariness)} · 전선 ${new Set([...Game.reachable(w.a, w.b), ...Game.reachable(w.b, w.a)]).size}곳` })),
-          factionFlag(w.b, 2));
+          el('span', { class: 'war-crest', style: `--fc:${FACTIONS[w.b].color}`, title: FACTIONS[w.b].name }, factionFlag(w.b, 2, true)));
       })));
     }
     const factionCard = (f) => {
@@ -954,7 +956,7 @@
           // 최대형(적대 요구) 조건은 세력이 멸망해도 충족으로 남는다 (captains.js evalCond)
           const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : cd.min != null ? '세력이 멸망하면 영입 불가' : '세력이 멸망해도 충족'}` : c.text;
           return el('div', { class: unavailable ? 'bad' : c.ok ? 'good' : c.dead ? 'bad' : 'muted',
-            text: `${unavailable ? '✘' : c.ok ? '✔' : c.dead ? '✘' : '·'} ${text}` });
+            text: `${unavailable ? '×' : c.ok ? '✓' : c.dead ? '×' : '·'} ${text}` });
         })) : null,
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
@@ -1119,7 +1121,7 @@
   // ───────── 일지 ─────────
   T.log = (root) => {
     root.append(el('h2', { text: '길드 일지' }));
-    root.append(el('div', { class: 'log' }, Game.state.log.map((l) => el('div', { class: `log-line ${l.kind}` },
-      el('span', { class: 'log-day', text: `${l.day}일차` }), Game.guildText(l.text)))));
+    root.append(el('div', { class: 'log' }, Game.state.log.map((l) => el('div', { class: `log-line ${l.kind} ic-line` },
+      el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14)))));
   };
 })();

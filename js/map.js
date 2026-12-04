@@ -513,7 +513,7 @@ const WorldMap = (() => {
     (P.landmarks || []).forEach((lk) => {
       const l = WORLD.landmarks[lk];
       if (!l || !Game.lmLines) return;
-      lines.push(`🏛 ${l.name}${Game.landmarkSeen(k) ? '' : ' · 아직 가 보지 않음'}`);   // 지역 패널(js/ui-tabs.js)과 같은 표시 (GPT Q51)
+      lines.push(`[명소] ${l.name}${Game.landmarkSeen(k) ? '' : ' · 아직 가 보지 않음'}`);   // 지역 패널(js/ui-tabs.js)과 같은 표시 (GPT Q51, A6 이모지 제거)
       Game.lmLines(l).forEach(([a, b]) => lines.push(`  ${a}: ${b}`));
     });
     return lines.join('\n');

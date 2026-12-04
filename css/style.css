@@ -29,6 +29,7 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--topbar-h, 72px) + 10px); }
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
@@ -109,8 +110,8 @@ button, input { font-family: inherit; font-size: inherit; }
 .rank-C, .rank-B { background: #3d6b9c; }
 .rank-A { background: #9c3b6b; }
 .rank-S { background: #c58f1e; color: #141118; }
-.rank-prog { display: flex; flex-direction: column; width: 140px; font-weight: normal; }
-.rank-prog .small { font-size: 11px; }
+.rank-prog { display: flex; flex-direction: column; width: 168px; font-weight: normal; }
+.rank-prog .small { font-size: 12px; white-space: nowrap; }
 .ready-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer;
@@ -122,15 +123,19 @@ button, input { font-family: inherit; font-size: inherit; }
 .ready-pill.warn { border-color: var(--line-brass); color: var(--gold); background: rgba(138, 98, 16, 0.25); }
 .top-actions { display: flex; gap: 8px; align-items: center; }
 
-/* 컴팩트 2열 길드 배너: 좌 주점 캔버스 + 우 4칸 현황 요약 & 소식줄 */
+/* 컴팩트 2열 길드 배너: 좌 주점 캔버스(512×192 잘림 없음) + 우 4칸 현황 요약 & 소식줄 */
 .guild-hero {
   display: grid;
-  grid-template-columns: 512px minmax(0, 1fr);
+  grid-template-columns: 514px minmax(0, 1fr);
   background: var(--panel);
   overflow: hidden;
+  align-items: stretch;
 }
-.scene-wrap { background: #000; line-height: 0; border-right: 2px solid var(--line); }
-#scene { width: 100%; height: 100%; display: block; aspect-ratio: 320 / 120; object-fit: cover; }
+.scene-wrap {
+  background: var(--inset); line-height: 0; border-right: 2px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+}
+#scene { width: 512px; height: 192px; max-width: 100%; display: block; aspect-ratio: 320 / 120; object-fit: contain; }
 .guild-hud {
   display: flex; flex-direction: column; justify-content: space-between;
   padding: 10px 12px; gap: 8px; min-width: 0;
@@ -151,26 +156,33 @@ button, input { font-family: inherit; font-size: inherit; }
 .hud-stat-head { display: flex; align-items: center; gap: 5px; }
 .hud-stat-label { font-size: 12px; color: var(--muted); }
 .hud-stat-val { font-size: 14px; font-weight: bold; color: var(--ink); font-variant-numeric: tabular-nums; }
-.hud-stat-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-stat-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-ticker-wrap {
-  display: flex; align-items: center; gap: 8px;
-  padding: 5px 9px; background: var(--inset); border: 1px solid var(--line); min-width: 0;
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 6px 9px; background: var(--inset); border: 1px solid var(--line); min-width: 0;
 }
 .hud-ticker-label {
-  flex: none; font-size: 11px; font-weight: bold; color: var(--gold);
+  flex: none; font-size: 12px; font-weight: bold; color: var(--gold);
   padding: 0 5px; background: rgba(201, 152, 58, 0.16); border: 1px solid var(--line-brass);
+  line-height: 1.5;
 }
 .ticker {
-  background: transparent; border: 0; box-shadow: none; padding: 0; font-size: 12px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 18px; flex: 1; min-width: 0;
+  background: transparent; border: 0; box-shadow: none; padding: 0; font-size: 12px; line-height: 1.42;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; min-height: 18px; flex: 1; min-width: 0; word-break: keep-all;
+}
+.ticker.bad, .ticker.event {
+  display: block; -webkit-line-clamp: unset; overflow: visible;
 }
 .ticker.good { color: var(--good); }
 .ticker.bad { color: var(--bad); }
 .ticker.event { color: var(--gold); }
+.ticker-log-btn { flex: none; padding: 1px 7px; font-size: 12px; line-height: 1.45; }
 
 @media (max-width: 920px) {
   .guild-hero { grid-template-columns: 1fr; }
-  .scene-wrap { border-right: 0; border-bottom: 2px solid var(--line); max-height: 200px; }
+  .scene-wrap { border-right: 0; border-bottom: 2px solid var(--line); }
+  #scene { width: 100%; height: auto; }
 }
 
 .tabs { display: flex; background: var(--panel); overflow-x: auto; }
@@ -195,7 +207,7 @@ button, input { font-family: inherit; font-size: inherit; }
 }
 .tab.active .badge:not(:empty) { background: #141118; color: var(--gold); }
 
-.panel { background: var(--panel); padding: 14px 16px; flex: 1; min-height: 320px; scroll-margin-top: 72px; }
+.panel { background: var(--panel); padding: 14px 16px; flex: 1; min-height: 320px; scroll-margin-top: calc(var(--topbar-h, 72px) + 10px); }
 .panel-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
@@ -421,10 +433,20 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
   width: 28px; height: 28px; display: grid; place-items: center;
   background: var(--inset); border: 2px solid var(--line);
 }
-.slot-empty { color: #6e5f7a; font-size: 11px; }
+.slot-empty { color: #9c8ea8; font-size: 11px; font-weight: bold; }
 .slot-empty.big { width: 28px; text-align: center; }
-.slot.tier-1 { border-color: #9a8a7a; } .slot.tier-2 { border-color: #d6dde4; }
-.slot.tier-3 { border-color: #7fd6e8; } .slot.tier-4 { border-color: #b48ae8; } .slot.tier-5 { border-color: #f4cc56; box-shadow: inset 0 0 0 1px #8c5c16; }
+.slot-ic-empty { filter: brightness(2.25) contrast(1.25); opacity: 0.92; }
+.slot.tier-1 { border-color: #9a8a7a; background: linear-gradient(180deg, rgba(154,138,122,0.16), var(--inset)); }
+.slot.tier-2 { border-color: #d6dde4; background: linear-gradient(180deg, rgba(214,221,228,0.18), var(--inset)); }
+.slot.tier-3 { border-color: #7fd6e8; background: linear-gradient(180deg, rgba(127,214,232,0.2), var(--inset)); }
+.slot.tier-4 { border-color: #b48ae8; background: linear-gradient(180deg, rgba(180,138,232,0.22), var(--inset)); }
+.slot.tier-5 { border-color: #f4cc56; background: linear-gradient(180deg, rgba(244,204,86,0.26), var(--inset)); box-shadow: inset 0 0 0 1px #8c5c16; }
+.tier-ic-1 { border: 1px solid rgba(154, 138, 122, 0.7); background-color: rgba(154, 138, 122, 0.14); }
+.tier-ic-2 { border: 1px solid rgba(214, 221, 228, 0.8); background-color: rgba(214, 221, 228, 0.16); filter: brightness(1.06); }
+.tier-ic-3 { border: 1px solid rgba(127, 214, 232, 0.85); background-color: rgba(127, 214, 232, 0.18); filter: drop-shadow(0 0 2px rgba(127, 214, 232, 0.45)); }
+.tier-ic-4 { border: 1px solid rgba(180, 138, 232, 0.9); background-color: rgba(180, 138, 232, 0.22); filter: drop-shadow(0 0 2px rgba(180, 138, 232, 0.55)); }
+.tier-ic-5 { border: 1px solid #f4cc56; background-color: rgba(244, 204, 86, 0.24); filter: drop-shadow(0 0 3px rgba(244, 204, 86, 0.65)); }
+.item-icon .atlas-ic, .slot .atlas-ic { border: 0; background-color: transparent; }
 .tier-text-1 { color: #d1c4b2; } .tier-text-2 { color: #eef3f7; } .tier-text-3 { color: #7fd6e8; }
 .tier-text-4 { color: #d0b2f5; } .tier-text-5 { color: #f4cc56; font-weight: bold; }
 .item-row .item-name { font-weight: bold; }
@@ -433,10 +455,11 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
   display: grid; place-items: center; width: 42px; height: 42px; flex: none;
   background: var(--inset); border: 2px solid var(--line); padding: 3px; line-height: 0;
 }
-.item-row.tier-2 .item-icon { border-color: #9aa4b4; }
-.item-row.tier-3 .item-icon { border-color: #5ca8bd; }
-.item-row.tier-4 .item-icon { border-color: #8f68c2; }
-.item-row.tier-5 .item-icon { border-color: var(--gold); }
+.item-row.tier-1 .item-icon { border-color: #9a8a7a; background: linear-gradient(180deg, rgba(154,138,122,0.16), var(--inset)); }
+.item-row.tier-2 .item-icon { border-color: #cfd8e3; background: linear-gradient(180deg, rgba(214,221,228,0.18), var(--inset)); }
+.item-row.tier-3 .item-icon { border-color: #7fd6e8; background: linear-gradient(180deg, rgba(127,214,232,0.2), var(--inset)); }
+.item-row.tier-4 .item-icon { border-color: #b48ae8; background: linear-gradient(180deg, rgba(180,138,232,0.22), var(--inset)); }
+.item-row.tier-5 .item-icon { border-color: var(--gold); background: linear-gradient(180deg, rgba(244,204,86,0.24), var(--inset)); box-shadow: inset 0 0 0 1px #8c5c16; }
 .diff { color: #7ed3c8; }
 .pad { padding: 4px 8px; }
 .modal-body h3 { margin: 12px 0 6px; color: var(--muted); font-size: 12px; }
@@ -548,6 +571,12 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 
 /* ───────── 길드 · 용병단 · 세력 개편 ───────── */
 .flag { image-rendering: pixelated; flex-shrink: 0; }
+.atlas-ic.flag { image-rendering: auto; }
+.war-crest { padding: 2px; background: var(--inset); border: 1px solid var(--fc, var(--line)); display: inline-grid; place-items: center; }
+.dialog-portrait { background: var(--inset); border: 2px solid var(--line-brass); padding: 4px; line-height: 0; flex-shrink: 0; }
+.dialog-box { flex: 1; min-height: 96px; background: var(--inset); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.05); padding: 10px 12px; }
+.report-member { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 74px; padding: 6px 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.tree-card { background: var(--panel-2); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.04); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; font-size: 11px; background: var(--inset); border: 1px solid var(--line); }
 .chip.good { color: var(--good); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--gold); }

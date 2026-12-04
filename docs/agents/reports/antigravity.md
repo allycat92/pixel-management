@@ -307,5 +307,55 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
 - 다음 차례: `A6-ui-renewal-polish` (코드 고침 먼저 진행).
 
+---
+
+## A6-ui-renewal-polish (1차: 코드·CSS 다듬기) — 2026-12-04
+
+> 기준: `docs/plans/2026-12-04_ui_renewal.md` **§5 결론** (M7 × GPT Q57 대조).
+> 변경 파일(계획서 §4 범위 엄수, 게임 규칙 파일 수정 0건): `index.html`, `css/style.css`, `js/ui.js`, `js/ui-tabs.js`, `js/map.js`, `js/battle_symbols.js`.
+> 전·후 스크린샷(1280×800, 10화면 20장): `docs/agents/reports/antigravity/a6/01_starter_{before,after}.png` ~ `10_merc_modal_{before,after}.png`.
+> *(※ 2차 아이콘 회화풍 다시 그리기 — 시설 7종 필수 → 장비 14 → 공통 UI 14 → 특성 8 — 는 `image-generator` HTTP 429 한도 리셋 대기 중이라 코드 다듬기를 먼저 납품한다.)*
+
+### 1. 계획서 §5 항목별 처리 결과
+
+| §5 # | 항목 | 결과 | 변경 내용 |
+|---|---|---|---|
+| **1** | 출격 알약 「null」 제거 | **고침** | `js/ui.js`: `uiIcon`에 폴백 글자(`⚔`/`⚑`/`⚠`) 전달 + `.filter(Boolean)`으로 `null` 텍스트 노출 차단. |
+| **2** | 소식줄 `#ticker` 잘림 | **고침** | `index.html`·`css/style.css`·`js/ui.js`: 기본 2줄·경고(`.bad`/`.event`) 무제한 줄바꿈, `title` 전문 부여, 우측 `일지` 바로가기 버튼(`#ticker-log-btn`) 추가. |
+| **3** | 새 11px 글자 → 12px | **고침** | `css/style.css`: `.hud-stat-sub`, `.hud-ticker-label`, `.rank-prog .small` 모두 `12px` 상향 (`.rank-prog` 폭 `168px`로 1줄 유지). |
+| **4** | 고정 상단바 초점 가림 | **고침** | `css/style.css`·`js/ui.js`: `ResizeObserver`로 `.topbar` 높이를 `--topbar-h`에 실시간 반영, `html { scroll-padding-top }`·`.panel { scroll-margin-top }` 적용 + `focusin`·`restoreFocus`에서 상단바 아래로 자동 스크롤 보정. |
+| **5** | 길드 배너 유지 | **유지** | 2열 배너 유지, 접기 토글 없음. |
+| **6·9** | 시설 7종 회화풍 다시 그리기 | **대기 (429 한도)** | 그림 생성 한도 리셋 직후 시설 7종부터 회화풍으로 다시 그려 `review/a6_icons_at_size.png`와 함께 2차 납품 예정. *(합치기 전 필수 항목이므로 아직 최종 합치기 대기 상태 명시.)* |
+| **7** | 출격 알약 뜻·이동 탭 | **고침** | `js/ui.js`: 직속 대기(`ownReady`) + 외부 계약단 대기(`extReady = Game.extCompanies()`) 모두 계산해 분리 표기(`외부 대기 1 (직속 0/1)` 등). 출격 가능 시 클릭하면 **`의뢰` 탭**, 아니면 `용병단` 탭으로 이동. |
+| **8** | 주점 캔버스 잘림 제거 | **고침** | `css/style.css`: `object-fit: cover` 제거 → `.guild-hero` 좌열 `514px`(테두리 2px 포함), `#scene` 정확 `512×192`(`object-fit: contain`)로 양옆 잘림 제거. |
+| **10** | 전투 연출 중 HUD 미리보기 | **고침** | `js/ui.js`: `unseenQuest` 동안 `lastHudSnap` 유지(새로고침 직후 스냅샷 없을 때는 중립 「전투 보고 대기」 표시)해 결과 전 부상·지출 변화 차단. |
+| **11** | PNG 404 폴백 + `?v=` 캐시 | **고침** | `js/ui.js`: `Art.image(artId)` 실로드 확인 + `Art.img(artId).src`(`?v=` 해시) 개별 로드 검증으로 PNG 404 시 즉시 기존 코드 스프라이트/기호 폴백(`#gold-icon`/`#rep-icon`도 `replaceChildren`으로 실시간 승격·폴백). |
+| **12** | 장비 등급·빈 칸 대비 (CSS) | **고침 (CSS 완료 / 그림 대기)** | `css/style.css`: `.tier-ic-1~5`·`.item-row.tier-1~5 .item-icon`·`.slot.tier-1~5` 등급 테두리·색조 복구, `.slot-ic-empty` 밝기·대비 상향(`filter: brightness(2.25) contrast(1.25)`). 칼/단검 실루엣 분리는 2차 아이콘 재작업 때 반영. |
+| **13** | 세력 문장 계단 축소 | **고침** | `css/style.css`·`js/ui.js`: `.atlas-ic.flag { image-rendering: auto }` 추가, 소형 세력 문장 `16px → 18px`, 전쟁 줄 세력색 테두리(`.war-crest`) 추가. |
+
+### 2. §5 「A6 에서 하면 좋은 것 (should)」 처리 목록
+- **함**:
+  - 소식줄·일지 첫 이모지(`⚔☠⚑🏛📜🪶🕊⚠🔒★`)를 렌더 시점에 `uiIcon`으로 변환(`renderRichText`, 규칙 파일 미수정), `ui-tabs.js` `✔`/`✘` → `✓`/`×`, `map.js:516` 툴팁 `🏛` → `[명소]`.
+  - HUD 정산 합계 `Game.paydayTotal()` 사용, 오늘 마감 의뢰·최단 귀환·부족 금화 표시, 전원 출격 중일 때 `warn` 대신 `info` 색 적용, 정산 카드 이동 탭 `companies` 통일.
+  - `BattleSym.KEYS` 공유로 `CRESTS`/`ENEMY_EMBLEMS`/`EMBLEMS` 중복 배열 제거, `battle_symbols.js:112` 낡은 주석 정리, 이름 없는 세력 문장·전쟁 줄·파견 대장/부관 칩에 `title`/`aria-label` 추가.
+  - 전투 보고서 단원 카드(`.report-member`)·대화창(`.dialog-box`/`.dialog-portrait`)·직업 계통도 카드(`.tree-card`)에 새 흑요석·황동 카드 규칙 적용.
+- **안 함 (보류/다음)**:
+  - 모집소 직업 카드 상징물 ↔ 목록/계통도 도트 통일 (기존 128px 직업 상징물 vs 도트 초상 선택은 M7/Q57 2차 확인 시 결정).
+  - 아이콘 4종 회화풍 다시 그리기 (429 한도 해제 뒤 진행).
+
+### 3. 확인 결과 (Q57 3건 · M7 2건 · 계획서 §3)
+- **Q57 재현 ① (직속 전원 부상 + 외부단 대기)**: `ready-pill` = `"외부 대기 1 (직속 0/1)"` (`ready-pill ok`), 클릭 시 `contracts` 탭 이동 — **통과**.
+- **Q57 재현 ② (의뢰 탭 깊은 스크롤 후 첫 파견 초점)**: `btnTop=359 >= topbarBottom=64`, `elementFromPoint = BUTTON.btn` — **통과**.
+- **Q57 재현 ③ (긴 금화·주급 경고 소식줄)**: 잘림 0(`scrollH === clientH`), `title` 전문 포함, `일지` 버튼 클릭 시 `log` 탭 이동 — **통과**.
+- **M7 재현 ① (`Art.has=()=>false` 및 `assets/art/ui/*.png` 404)**: 양쪽 모두 알약에 `"null"` 없음, 금화·명성·시설 7종 모두 코드 도트(`canvas.icon`)로 정상 폴백, JS 오류 0건 — **통과**.
+- **M7 재현 ② (전투 연출 중 HUD 스포일러)**: `battleSeen=true`, 연출 중 HUD 텍스트 변동 0(`unchangedDuringBattle=true`) — **통과**.
+- **수치·안정·결정성**: 주점 `512×192`(`object-fit: contain`), 폰트 `12px`, `.atlas-ic.flag` `image-rendering: auto`, `?v=` 해시 주소 확인, 첫 로딩 `0.56s`, 콘솔 오류 **0건**, 모바일 390px 가로 넘침 **0px**, `tools/world/export_v2.py --check` 통과(`v2.js`, `v2_map.js` ok), 게임 규칙 파일 수정 **0건**. *(Node 미설치 PC — 결정성 시뮬 6종은 총괄이 돌림.)*
+
+## A6 — PARTIAL REVIEW (코드 다듬기 완료 · 시설 7종 회화풍 재작업 대기)
+- §5 코드·CSS 필수 항목(1–4, 7, 8, 10, 11, 12 CSS, 13)과 Q57·M7 재현 전 항목 통과.
+- §5 #9 **시설 7종 회화풍 다시 그리기**는 `image-generator` 429 한도 해제 직후 2차 커밋으로 올린 뒤 최종 `## A6 — REVIEW` 보고 예정.
+- 다음 차례(한도 해제 대기 중): `A8-lore-whisper-heroes` (글만).
+
+
 
 
