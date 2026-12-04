@@ -368,7 +368,7 @@ function run(seed, days, mode, opts = {}) {
     s.pendingReports.forEach((r) => {
       if (r.special === 'dialog' && r.choice) G.applyChoice(r.choice.hero, r.choice.ch, coin());
       // 세계 2 봉인의 속삭임: 꺾은 영웅의 갈래를 무작위로 (처치·포로·영입 — 배신자 갈래들이 고루 돌게). 세계 1 에는 이 보고서가 없다
-      if (r.special === 'tbChoice') G.tiebreakReward(r.hero, r.branches[Math.floor(rnd() * r.branches.length)]);
+      if (r.special === 'tbChoice') { const br = G.tbBranches(r.hero); G.tiebreakReward(r.hero, br[Math.floor(rnd() * br.length)]); }   // 고를 때의 갈래 (맞수가 합류했으면 영입 없음)
       if (r.quest && opts.onReport) opts.onReport(r, G, ctx);
       if (r.quest && r.quest.sponsored) {
         const won = r.outcome === 'great' || r.outcome === 'success';

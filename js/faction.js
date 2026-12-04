@@ -1245,8 +1245,15 @@ Object.assign(Game, {
       this.log(`☾ ${N.title}: ${F.name} 평판 ${this.standing(f)} (이후 평판 상한 ${R.traitorCap})`, 'bad');
       s.pendingReports.push({ special: 'news', title: N.title, factions: [f], text });
     }
-    s.pendingReports.push({ special: 'tbChoice', hero: i, f, name: h.name, branches: h.kind === 'lt' ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'] });
+    s.pendingReports.push({ special: 'tbChoice', hero: i, f, name: h.name, branches: this.tbBranches(i) });
     return true;
+  },
+  // 고를 수 있는 갈래: 영입은 부장만, 그리고 맞수(동시 영입 불가, js/captains.js apartBlocker)가 이미 합류했으면 없다 —
+  // 영입해도 「속삭임 끊기」 뒤 떠나므로 처치·포로 보상만 날리는 함정이었다 (12-04 검토). 보고서 화면·봇은 고를 때 다시 묻는다
+  tbBranches(i) {
+    const tb = this.state.tiebreak, h = tb && tb.heroes && tb.heroes[i];
+    if (!h) return [];
+    return h.kind === 'lt' && !this.apartBlocker(h.cap) ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'];
   },
   tbGear(h) {
     const tb = this.state.tiebreak;
@@ -1267,7 +1274,7 @@ Object.assign(Game, {
   tiebreakReward(i, branch) {
     const s = this.state, tb = s.tiebreak, R = this.tbRules();
     const h = tb && tb.heroes && tb.heroes[i];
-    if (!h || h.status !== 'beaten' || h.branch || !['kill', 'ransom', 'recruit'].includes(branch) || (branch === 'recruit' && h.kind !== 'lt')) return null;
+    if (!h || h.status !== 'beaten' || h.branch || !this.tbBranches(i).includes(branch)) return null;
     h.branch = branch;
     const W = R.rewards, notes = [];
     const release = (why) => { if (h.cap && s.captains[h.cap]) { const cs = s.captains[h.cap]; cs.status = 'lost'; cs.why = why; delete cs.was; } };
@@ -1298,7 +1305,10 @@ Object.assign(Game, {
   tbRecruitDaily(tb) {
     const s = this.state, N = WORLD.tiebreaker.news.recruit;
     (tb.heroes || []).forEach((h) => {
-      if (h.kind !== 'lt' || !h.recruit || h.joined) return;
+      if (h.kind !== 'lt' || !h.recruit || h.joined || h.left) return;
+      // 「속삭임 끊기」 중에 맞수가 먼저 합류했다 → 떠남 (영입 의뢰 중인 대장과 같음, plan §18). 게시된 의뢰는 내린다 (출격 중이면 돌아와도 합류하지 않는다 — tbRecruitJoin)
+      const by = this.apartBlocker(h.cap);
+      if (by) { this.tbRecruitLeave(h, by); return; }
       if (s.contracts.some((c) => c.tbRecruit === h.cap) || s.missions.some((mi) => mi.contract.tbRecruit === h.cap)) return;
       const ch = (CAPTAINS[h.cap].chapters || [])[0];
       let p = ch && PROVINCES[ch.province] && this.provinceOpen(ch.province) ? ch.province : homeProvince();
@@ -1330,10 +1340,19 @@ Object.assign(Game, {
     const tb = this.state.tiebreak;
     return tb && tb.f && (tb.heroes || []).some((x) => x.cap === key) ? tb.f : null;
   },
+  // 영입 갈래의 부장이 맞수 때문에 떠난다: h.left = 그날 (다시 올리지 않음, h.joined 는 합류한 부장만), 게시된 「속삭임 끊기」도 내린다
+  tbRecruitLeave(h, by) {
+    const s = this.state;
+    h.left = s.day;
+    s.contracts = s.contracts.filter((c) => c.tbRecruit !== h.cap);
+    if (s.captains[h.cap] && s.captains[h.cap].status !== 'lost') this.apartLeave(h.cap, by);
+  },
   // 「속삭임 끊기」를 마쳤다: 대장 영입 흐름 그대로 합류 (js/captains.js captainJoin). r: 임무 난수열 (Q35)
   tbRecruitJoin(key, r) {
     const s = this.state, tb = s.tiebreak, h = tb && (tb.heroes || []).find((x) => x.cap === key);
-    if (!h || h.joined || !s.captains[key] || s.captains[key].status === 'joined') return;
+    if (!h || h.joined || h.left || !s.captains[key] || s.captains[key].status === 'joined') return;
+    const by = this.apartBlocker(key);
+    if (by) return this.tbRecruitLeave(h, by);
     h.joined = s.day;
     delete s.captains[key].was;
     this.captainJoin(key, [[CAPTAINS[key].name, WORLD.tiebreaker.news.recruit.after]], r);

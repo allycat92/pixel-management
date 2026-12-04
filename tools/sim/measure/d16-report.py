@@ -16,12 +16,18 @@ AXES={'purifier':('ult-2.5','burn-2','ult-3'),'censer':('ult-1.1','hp-1.4'),
       'mooncaller':('regen-1.4',),'rootkeeper':('regen-0','basic-1.95')}
 CLANS=('liberator','khan','titan')
 ELVES=('elfwarden','mooncaller','rootkeeper')
-TWIN=('purifier','censer')
-C_CLANS=('saintknight',*TWIN)
-C_ELVES=('inquisitorlord',*TWIN)
-CHURCH=('saintknight','inquisitorlord',*TWIN)
-NAMES=dict(zip((*CLANS,*ELVES,*CHURCH),
-    ('카토','테무르','우르그','세레니엘','이슈린','아르보렌','엘리노어','발타자르','레오폴트','아그네스')))
+NEW4=('purifier','censer')   # 12-03 새 교단 둘 (D16 원자료: apart 부족 연합 + 엘프)
+# 교단 편 묶음은 원자료의 대장 수로 고른다 (sides): 28명 = D16 원자료 (12-03, 새 교단 둘이 양쪽 갈림 모두),
+# 30명 = 주인 12-04 「교단 대장을 늘리는걸로」 뒤 (plan §22, 교단 편 대장마다 apart 하나)
+def sides(n):
+    if n==28:
+        return ('saintknight',*NEW4),('inquisitorlord',*NEW4),('saintknight','inquisitorlord',*NEW4)
+    assert n==30, n
+    return ('saintknight','purifier','censer'),('crusader','inquisitorlord','arbalest'),('saintknight','crusader','inquisitorlord','purifier','censer','arbalest')
+C_CLANS,C_ELVES,CHURCH=sides(30)
+NAME={'liberator':'카토','khan':'테무르','titan':'우르그','elfwarden':'세레니엘','mooncaller':'이슈린','rootkeeper':'아르보렌',
+      'saintknight':'엘리노어','crusader':'콘라트','inquisitorlord':'발타자르','purifier':'레오폴트','censer':'아그네스','arbalest':'힐데가르트'}
+NAMES={k:NAME[k] for k in (*CLANS,*ELVES,*CHURCH)}
 LOHI={1:(20,48),2:(8,20),3:(3,10),4:(0,3)}
 FAIL={'darkness','empty','bankrupt'}
 
@@ -34,7 +40,7 @@ def read(p): return json.loads((O/p).read_text())
 @lru_cache(None)
 def block(m,a,b):
     zs=[json.loads(x) for t in range(b,b+48,6) for x in (O/f'M-{a}-{m}-{t}.jsonl').read_text().splitlines()]
-    assert len(zs)==48 and all((r['seed'],r['mode'],r['arm'])==(b+i,m,a) and len(r['tiers'])==28 for i,r in enumerate(zs))
+    assert len(zs)==48 and all((r['seed'],r['mode'],r['arm'])==(b+i,m,a) and len(r['tiers']) in (28,30) for i,r in enumerate(zs))
     return zs
 
 def pool(m,a): return sum((block(m,a,b) for b in C),[])
@@ -154,6 +160,8 @@ print('\n아르보렌 균형 진단: `'+json.dumps(read('root-trigger.json'),ens
 print('### B. 영입·3:3 갈림\n')
 print('전투를 본 판정, 굴림을 참고. 표의 통과/합류는 켬과 끔을 따로 표기. 엔딩 당일 checkCaptains 전이만 제외하고 실제 최종 귀환·직접 합류 유지.\n')
 K=block('battle','off',B[0])[0]['tiers']
+C_CLANS,C_ELVES,CHURCH=sides(len(K))   # 원자료가 28명(D16)이면 그때의 묶음
+NAMES={k:NAME[k] for k in (*CLANS,*ELVES,*CHURCH)}
 for m in M:
     print(f'#### {m}\n')
     tab('대장/단',*(str(b)+' 끔→켬, 통과/합류' for b in B))

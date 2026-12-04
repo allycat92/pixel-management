@@ -21,7 +21,7 @@ function sample(seed){
  const r=run(seed,365,'default',{
   resolve:mode,shadow:false,
   onStart(game,ctx){
-   g=game;const defs=vm.runInContext('CAPTAIN_CHALLENGES',ctx);keys=Object.keys(defs);assert.equal(keys.length,28); // 12-04 갈림길 3:3 새 대장 넷 (24→28)
+   g=game;const defs=vm.runInContext('CAPTAIN_CHALLENGES',ctx);keys=Object.keys(defs);assert.equal(keys.length,30); // 12-04 갈림길 3:3 새 대장 넷 (24→28), 교단 둘 더 (28→30, plan §22)
    tiers=Object.fromEntries(keys.map(k=>[k,defs[k].tier]));event=Object.fromEntries(keys.map(k=>[k,[]]));
    const spec=vm.runInContext('CAPTAIN_MERIT',ctx);
    assert.equal(spec.on,arm!=='off');

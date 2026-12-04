@@ -68,6 +68,8 @@ const FIGURE = {
   censer: 'agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger',
   mooncaller: 'serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm',
   rootkeeper: 'ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots',
+  crusader: 'stern man in his late thirties, short brown hair, cream crusader tabard with a crimson sun emblem over plate armor, open helm, longsword and a tall church banner on his back',  // 교단 대장 둘 더 (12-04) — 그림은 아직 없음 (나중에 Antigravity 일감). 인물 설정만
+  arbalest: 'composed woman in her thirties, long dark-brown braided hair, cream church surcoat with deep-blue trim over light mail, open-faced helm, heavy crossbow and a small holy-water flask at the belt',
 };
 const HERO_FIGURE = {
   kai: 'young elf man, pointed ears, long blond hair, green ranger cloak, silver longbow',

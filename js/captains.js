@@ -25,7 +25,7 @@ Object.assign(Game, {
   // cs.gb 가 없는 이미 열린 과제(옛 저장)는 처음부터 센 옛 값 그대로 — 손해 없음. 연속(hardStreak)은 원래 값.
   // 동시 영입 불가 (cond 'apart', 주인 12-03): key 와 함께할 수 없는 대장들. 양쪽으로 — apart(f) 를 가진 대장 ↔ f 세력 편 대장
   // (과제에 f 평판 최소 조건이 있는 대장: 씨족 = 해방 검투사·초원의 칸·거인의 피, 엘프 = 엘프 숲지기·달빛 샘의 무녀·세계수의 뿌리지기). 먼저 합류한 쪽만 남는다.
-  // apart 를 가진 교단 편: 성광 기사(씨족)·대심문관(엘프)·정화의 불꽃·향로를 든 척후(둘 다) — 양쪽 모두 3:3 (주인 12-03, plan §19)
+  // apart 를 가진 교단 편 (주인 12-04: 대장마다 하나): 성광 기사·정화의 불꽃·향로를 든 척후(씨족) / 성전 기사단장·대심문관·성녀의 샘 파수대장(엘프) — 양쪽 모두 3:3, 시기 짝 맞음 (plan §19·§22)
   factionCaptains(f) {
     return Object.keys(CAPTAIN_CHALLENGES).filter((k) => CAPTAIN_CHALLENGES[k].conds.some((cd) => cd.t === 'standing' && cd.f === f && cd.min != null && cd.min > 0));
   },
@@ -65,7 +65,7 @@ Object.assign(Game, {
     s.track = { streak: 0, hardStreak: 0, gambles: 0, bigGambles: 0, monster: 0, magic: 0, raid: 0, siege: 0, counterspy: 0, campaign: 0, calamity: 0, lastDeath: 0 };
     s.pendingReports.unshift({ special: 'starter' });
   },
-  // 저장 뒤에 추가된 시기 대장 (12-03 갈림길 3:3 넷): 옛 저장에는 s.captains 키가 없어 checkCaptains·모집소가 s.captains[k].status 를 읽다 멈춘다.
+  // 저장 뒤에 추가된 시기 대장 (갈림길 새 대장: 12-03 넷, 12-04 교단 둘): 옛 저장에는 s.captains 키가 없어 checkCaptains·모집소가 s.captains[k].status 를 읽다 멈춘다.
   // 빠진 키를 채운다 — 시기가 이미 열렸으면 오늘 공개된 과제(공개일·도박꾼 기준을 오늘로: 기한·셈이 지금부터), 아니면 잠김. 옛 저장을 벌하지 않는다.
   // load() 와 checkCaptains 첫머리에서 부른다 (새 게임은 initCaptains 가 이미 다 만든다 — 아무 일도 안 함)
   fillNewCaptains() {

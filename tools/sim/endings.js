@@ -362,6 +362,9 @@ const S = {
       if (beaten.length) check(s.traitor && s.traitor[tb.f], 'beating a hero marks the traitor guild');
       check(tb.heroes.every((h) => h.kind === 'lt' || h.branch !== 'recruit'), 'the leader cannot be recruited');
       check(tb.heroes.filter((h) => h.joined).every((h) => s.captains[h.cap].status === 'joined'), 'recruited lieutenant joined via the captain flow');
+      // 맞수(동시 영입 불가)가 이미 합류했으면 영입 갈래가 없고 (tbBranches), 「속삭임 끊기」 중에 맞수가 합류하면 h.left 로 떠난다 (plan §18·§22)
+      check(tb.heroes.filter((h) => h.left).every((h) => !h.joined && s.captains[h.cap].status === 'lost' && /동시 영입 불가/.test(s.captains[h.cap].why || '') && !s.contracts.some((c) => c.tbRecruit === h.cap)),
+        'a lieutenant whose apart rival joined left (lost, no 속삭임 끊기 posted)', JSON.stringify(tb.heroes.filter((h) => h.left).map((h) => [h.cap, s.captains[h.cap].status, s.captains[h.cap].why || null])));
       // 주인 결정 2026-12-02 5: 결판은 셋 — 제패 근접(45곳: 제패 엔딩 또는 전면전), 그 세력의 큰 봉인 붕괴, 그 세력이 싸운 수호 세력의 봉인 붕괴.
       // 상관없는 봉인 붕괴(rebel·elsewhere)는 결판이 아니다 (tb.passed). 그 재앙의 토벌로 게임이 끝났으면(구원 등) 결판 없이 끝나도 된다. fallen = 멸망
       check(['seal', 'other', 'conquest', 'totalwar', 'fallen'].includes(tb.end) || (!tb.end && s.over), 'resolved by its own seal / a fought keeper / 45 provinces, or the game ended first', `${tb.end} day ${s.day} over=${s.over}`);
@@ -786,6 +789,33 @@ const U = {
       }
       check(!!G.state.tiebreak.end, 'stand-by run reached the event-ended-while-out check');
       out.push(`stand by: heroes ${G.state.tiebreak.heroes.map((h) => h.status).join('/')} (${G.state.tiebreak.end})`);
+    }
+    // 맞수(동시 영입 불가, plan §18·§22): 맞수가 이미 합류한 부장에게는 영입 갈래가 없다 (처치·포로 보상만 날리는 함정 — 12-04 검토).
+    // 영입 갈래를 고른 뒤 「속삭임 끊기」 중에 맞수가 합류하면 떠나고 의뢰도 내린다 (h.left, 다시 올리지 않음, 의뢰를 마쳐도 합류 없음)
+    {
+      const { G, tb } = fresh(8484);
+      const s = G.state, i = tb.heroes.findIndex((h) => h.kind === 'lt'), h = tb.heroes[i], k = 'purifier', rival = 'liberator';
+      // 시험 장치: 이 부장을 정화의 불꽃(apart 부족 연합)으로 바꾼다
+      if (h.cap !== k) {
+        if (s.captains[h.cap].status === 'foe') G.tbRestoreCaptain(h.cap);
+        const other = tb.heroes.find((x) => x !== h && x.cap === k);
+        if (other) other.cap = h.cap;
+        const cs = s.captains[k]; if (cs.status !== 'foe') { cs.was = cs.status; cs.status = 'foe'; }
+        h.cap = k;
+      }
+      s.captains[rival].status = 'joined';
+      G.tbHeroBeaten(i, { level: 5, tbHero: i }, []);
+      const q = s.pendingReports.find((r) => r.special === 'tbChoice' && r.hero === i);
+      check(q && q.branches.join() === 'kill,ransom' && G.tiebreakReward(i, 'recruit') === null && !h.branch, 'apart rival joined: no recruit branch for the lieutenant', q && q.branches.join());
+      s.captains[rival].status = 'challenge';
+      check(G.tbBranches(i).join() === 'kill,ransom,recruit' && !!G.tiebreakReward(i, 'recruit') && s.contracts.some((c) => c.tbRecruit === k), 'no rival joined: recruit branch posts 속삭임 끊기');
+      s.captains[rival].status = 'joined';
+      G.tbRecruitDaily(s.tiebreak);
+      G.tbRecruitJoin(k, Math.random);
+      check(h.left === s.day && !h.joined && s.captains[k].status === 'lost' && /동시 영입 불가/.test(s.captains[k].why || '') && !s.contracts.some((c) => c.tbRecruit === k),
+        'rival joined during 속삭임 끊기: the lieutenant leaves, contract taken down, no join', JSON.stringify({ left: h.left, joined: h.joined, cs: s.captains[k] }));
+      check(reload(G) && G.state.tiebreak.heroes[i].left === h.left, 'save/reload keeps the left lieutenant');
+      out.push(`apart lieutenant: ${q ? q.branches.join(',') : '-'} -> left (${s.captains[k].why})`);
     }
     return out.join(' · ');
   },

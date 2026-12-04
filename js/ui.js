@@ -737,7 +737,7 @@ const UI = (() => {
         el('div', { class: 'report-banner news-banner', text: `${r.name}${josa(r.name, '을', '를')} 꺾었습니다` }),
         el('div', { class: 'news-flags' }, factionFlag(r.f, 4)),
         el('p', { text: `${F.name}의 영웅 ${r.name}${josa(r.name, '이', '가')} 길드의 손에 쓰러졌습니다. 어떻게 하겠습니까? 무엇을 선택하든 ${F.name}${josa(F.name, '은', '는')} 길드를 배신자로 여깁니다.` }),
-        open ? el('div', { class: 'choice-box' }, r.branches.map((b) => {
+        open ? el('div', { class: 'choice-box' }, Game.tbBranches(r.hero).map((b) => {   // 고를 때 다시 묻는다: 그사이 맞수가 합류했으면 영입 갈래가 빠진다
           const info = Game.tbBranchInfo(r.hero, b);
           return el('button', { class: 'btn choice', onclick: () => {
             const res = Game.tiebreakReward(r.hero, b);

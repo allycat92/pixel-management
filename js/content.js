@@ -382,9 +382,9 @@ const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
-  { key: 'mid1', name: '중반', rank: 3, level: 9, list: ['spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden'] },
+  { key: 'mid1', name: '중반', rank: 3, level: 9, list: ['spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'crusader'] },
   { key: 'mid2', name: '중반', rank: 4, level: 12, list: ['warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'purifier', 'mooncaller'] },
-  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan', 'censer', 'rootkeeper'] },
+  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan', 'censer', 'rootkeeper', 'arbalest'] },
 ];
 
 // ───────── 대장 영입 과제 ─────────
@@ -409,7 +409,7 @@ const CAPTAIN_CHALLENGES = {
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19 3:3)
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
   hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
   liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
@@ -418,7 +418,7 @@ const CAPTAIN_CHALLENGES = {
   warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
-  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 대심문관·정화의 불꽃·향로를 든 척후 ↔ 엘프 셋, §19 3:3)
+  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 성전 기사단장·대심문관·성녀의 샘 파수대장 ↔ 엘프 셋, 주인 12-04 §22)
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
   // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
   // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
@@ -433,12 +433,18 @@ const CAPTAIN_CHALLENGES = {
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
   // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, docs/plans/2026-12-03_captain_bands_and_recruit_merit.md §19) ──
-  // 교단 편: 부족 연합 편·엘프 편 대장 모두와 동시 영입 불가
-  purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
-  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
-  // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(대심문관·정화의 불꽃·향로를 든 척후)과 동시 영입 불가 (challengeOf 가 자동으로 붙임)
+  // 교단 편 둘: 부족 연합 편 대장과 동시 영입 불가 (주인 12-04 「교단 대장을 늘리는걸로」: 교단 편 대장마다 apart 하나 — 엘프 쪽은 성전 기사단장·성녀의 샘 파수대장이 맡는다, §22)
+  purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (리드 예비 전투 48판 통과/합류 6/4 → 7/5). 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
+  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
+  // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(성전 기사단장·대심문관·성녀의 샘 파수대장)과 동시 영입 불가 (apartRivals 가 거꾸로도 붙임)
   mooncaller: { name: '달빛 샘의 서약', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 40 }, { t: 'stat', k: 'magic', min: 8 }, { t: 'alive', f: 'elves' }] },
   rootkeeper: { name: '뿌리의 시험', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
+  // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 교단 편 대장마다 apart 하나 ──
+  // 교단↔부족: 성광 기사(중반1)·정화의 불꽃(중반2)·향로를 든 척후(후반) ↔ 해방 검투사·초원의 칸·거인의 피
+  // 교단↔엘프: 성전 기사단장(중반1)·대심문관(중반2)·성녀의 샘 파수대장(후반) ↔ 엘프 숲지기·달빛 샘의 무녀·세계수의 뿌리지기
+  // 문턱은 교단 35 (교단 25 로 낮춘 다른 안은 교단 편 판이 붐벼 정화의 불꽃 합류 4/6 → 1/2 — 영입 의뢰 줄이 길어짐)
+  crusader: { name: '성전의 서약', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'monster', min: 25 }, { t: 'alive', f: 'church' }, { t: 'window', d: 55 }] },  // 엘프 숲지기(엘프 60·괴물 30·55일)의 거울. 봇 48판 중반1 55일 안 교단 최고 중앙 13·p75 38, 괴물 최고 중앙 32 — 교단 높은 판은 괴물 의뢰가 적어 「교단 30·괴물 30」은 3판뿐 → 괴물 25. 리드 예비 전투 48판 통과 13·합류 9 (교단 30 이면 14·10, 3단 위끝)
+  arbalest: { name: '샘의 파수꾼들', tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] },  // 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
 };
 
 // ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
@@ -461,6 +467,7 @@ const CAPTAIN_MERIT = {
     archmagus: { base: 'staff', name: '별을 떨구는 지팡이', bonus: { int: 23 } },
     lightbearer: { base: 'amulet', name: '새벽 성광의 부적', bonus: { hp: 26, int: 7 } },
     purifier: { base: 'staff', name: '정화의 불꽃 지팡이', bonus: { int: 14, hp: 6 } },
+    crusader: { base: 'sword', name: '성전 기사단의 깃발검', bonus: { str: 10, hp: 8 } },
   },
 };
 if (typeof MERIT_KNOBS !== 'undefined' && MERIT_KNOBS) {
@@ -832,5 +839,28 @@ const CAPTAINS = {
         before: [['아르보렌', '원로회는 회당 문을 닫고 들어앉았다. 사원이 무너지면 숲의 노래도 끊긴다. 트롤을 한 발짝도 들이지 마라.']], after: [['아르보렌', '사원은 버텼다. 천 년 만에 처음으로, 남에게 등을 맡겨 보겠다.']] },
     ],
     join: [['아르보렌', '뿌리지기 아르보렌, 이제 네 용병단의 방패가 되마. 내가 뿌리내린 땅은 어떤 적도 넘지 못한다.']],
+  },
+  // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 그림 없음: 절차 외형(look·L()) 으로 그려진다 ──
+  crusader: {
+    name: '콘라트', title: '성전 기사단장', trait: 'brave', look: { skin: '#f2c9a0', hair: '#6a4a2a', longHair: false },
+    intro: [['콘라트', '기사단은 숲 어귀에서 멈춰 섰소. 원로회가 숲을 닫았으니 성전은 기다리라는 명이 내려왔지.'], ['콘라트', '기다리는 동안 칼을 녹슬게 둘 수는 없소. 순례길과 종루 고개를 함께 지켜 준다면, 성전 기사단의 깃발을 그대의 용병단 앞에 세우겠소.']],
+    chapters: [
+      { province: 'pilgrimroad', type: 'hunt', enemy: '들늑대', title: '순례길의 늑대 떼',
+        before: [['콘라트', '순례길에 늑대 떼가 내려왔소. 지팡이 하나 든 순례자들이 쓰러지고 있지. 길 위에 한 마리도 남기지 마시오.']], after: [['콘라트', '길은 깨끗해졌소. 다음은 종루 고개요. 고개 수도원 위 하늘이 시끄럽다더군.']] },
+      { province: 'bellpass', type: 'defense', enemy: '하피', title: '종루 고개의 깃발',
+        before: [['콘라트', '하피 떼가 고갯마루를 차지했소. 고개 수도원에 기사단 깃발이 걸려 있소. 순례자들이 다 넘을 때까지 깃발을 지키시오.']], after: [['콘라트', '깃발은 한 번도 기울지 않았소. 기사단 아닌 자들과 나란히 선 건 처음인데, 나쁘지 않았소.']] },
+    ],
+    join: [['콘라트', '성전 기사단장 콘라트, 그대의 용병단에 깃발을 맡기겠소. 이 깃발이 선 곳에서 물러서는 자는 없소.']],
+  },
+  arbalest: {
+    name: '힐데가르트', title: '성녀의 샘 파수대장', trait: 'diligent', look: { skin: '#e0ac7e', hair: '#4a2e1a', longHair: true },
+    intro: [['힐데가르트', '성녀의 샘 물 한 모금을 마시려고 순례자들이 대륙을 건너와. 그 샘을 지키는 게 우리 석궁대야.'], ['힐데가르트', '숲에서 온 활잡이들은 샘 근처에 얼씬도 못 하게 해 왔어. 그런데 요즘은 능선에서 내려오는 것들이 순례자보다 많아. 샘과 순례 행렬을 함께 지켜 주면, 내 석궁대가 네 용병단의 등을 맡을게.']],
+    chapters: [
+      { province: 'saintspring', type: 'defense', enemy: '와이번', title: '능선에서 내려오는 날개',
+        before: [['힐데가르트', '와이번들이 등뼈 능선에서 샘으로 내려와. 물을 뜨러 온 순례자들이 먼저 노려져. 샘 둘레를 지켜.']], after: [['힐데가르트', '샘은 지켰어. 그런데 순례 행렬이 아직 순례자의 길 위에 있어. 이번엔 사람이 문제야.']] },
+      { province: 'pilgrimroad', type: 'escort', enemy: '산적', title: '샘으로 가는 순례 행렬',
+        before: [['힐데가르트', '산적들이 순례 행렬 꼬리를 물고 늘어졌어. 마지막 한 사람까지 샘에 닿게 해 줘.']], after: [['힐데가르트', '모두 샘에 닿았어. 물 뜨는 걸 보고서야 숨이 쉬어지네. 약속대로, 내 석궁은 이제 네 거야.']] },
+    ],
+    join: [['힐데가르트', '파수대장 힐데가르트, 오늘부터 네 용병단의 등을 지킨다. 내 화살이 닿는 데까지는 아무도 너희 등에 칼을 못 대.']],
   },
 };
