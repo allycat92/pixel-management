@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -269,8 +269,7 @@
     const s = Game.state;
     const t = QUEST_TYPES[c.type];
     const story = c.story ? HEROES[c.story.hero] : null;
-    const free = s.companies.filter((co) => !co.missionId && (co.own
-      ? Game.availableMembers(co).length : !Game.extRefusal(co, c)));
+    const free = contractReadyCompanies(c);
     const manualOnly = free.length && free.every((co) => co.own && !defaultDispatchMembers(c, Game.availableMembers(co)).length);
     const visual = c.enemy
       ? (enemyEmblem(c.enemy, 44) || Sprites.clone(Sprites.monster(c.enemy, 3, 0), 'monster'))

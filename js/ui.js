@@ -1009,6 +1009,14 @@ const UI = (() => {
     }
   }
 
+  // 의뢰 카드(ui-tabs.js) · 출격 알약 · HUD 가 같은 파견 가능 판정을 공유한다 (Q60)
+  function contractReadyCompanies(c) {
+    const s = Game.state;
+    return s.companies.filter((co) => !co.missionId && (co.own
+      ? Game.availableMembers(co).length > 0
+      : !Game.extRefusal(co, c)));
+  }
+
   function renderTop() {
     const s = Game.state;
     const shown = shownTop();
@@ -1045,6 +1053,10 @@ const UI = (() => {
       const ownReady = ownAll.filter((c) => !c.missionId && Game.availableMembers(c).length > 0);
       const extAll = Game.extCompanies();
       const extReady = extAll.filter((c) => !c.missionId);
+      const readyPerContract = s.contracts.map((c) => contractReadyCompanies(c));
+      const dispatchableContracts = readyPerContract.filter((list) => list.length > 0).length;
+      const ownCanAccept = ownReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
+      const extCanAccept = extReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
       const dueToday = s.contracts.filter((c) => !c.final && c.expires !== STORY_EXPIRES && c.expires <= s.day).length;
       const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Math.max(0, m.returnDay - s.day))) : null;
       lastHudSnap = {
@@ -1052,6 +1064,9 @@ const UI = (() => {
         ownReady: ownReady.length,
         extTotal: extAll.length,
         extReady: extReady.length,
+        dispatchableContracts,
+        ownCanAccept,
+        extCanAccept,
         injuredCnt: s.mercs.filter((m) => m.status === 'injured').length,
         bedsUsed: Game.bedsUsed(),
         capacity: Game.capacity(),
@@ -1071,6 +1086,8 @@ const UI = (() => {
     }
 
     const snap = lastHudSnap;
+    const canDispatch = !!(snap && snap.dispatchableContracts > 0);
+    const hasIdle = !!(snap && (snap.ownReady > 0 || snap.extReady > 0));
     const readyPill = $('#ready-pill');
     if (readyPill) {
       if (!snap) {
@@ -1080,24 +1097,29 @@ const UI = (() => {
         const ic = uiIcon('branch', 14, '', '⚑');
         readyPill.replaceChildren(...[ic, document.createTextNode(' 보고 대기')].filter(Boolean));
       } else {
-        const canDispatch = snap.ownReady > 0 || snap.extReady > 0;
         let pillCls = 'warn', pillIcon = 'warn', pillFallback = '⚠', pillText = ' 파견 불가';
-        if (snap.ownReady > 0 && snap.extReady > 0) {
+        let pillTitle = '용병단 상태를 확인합니다 (눌러서 용병단 탭으로)';
+        if (canDispatch) {
           pillCls = 'ok'; pillIcon = 'war'; pillFallback = '⚔';
-          pillText = ` 직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady} 대기`;
-        } else if (snap.ownReady > 0) {
-          pillCls = 'ok'; pillIcon = 'war'; pillFallback = '⚔';
-          pillText = ` 출격 가능 ${snap.ownReady}/${snap.ownTotal}`;
-        } else if (snap.extReady > 0) {
-          pillCls = 'ok'; pillIcon = 'war'; pillFallback = '⚔';
-          pillText = ` 외부 대기 ${snap.extReady} (직속 0/${snap.ownTotal})`;
+          pillTitle = `수락 가능한 의뢰 ${snap.dispatchableContracts}건 (눌러서 의뢰 탭으로)`;
+          if (snap.ownCanAccept > 0 && snap.extCanAccept > 0) {
+            pillText = ` 직속 ${snap.ownCanAccept}/${snap.ownTotal} · 외부 ${snap.extCanAccept} 대기`;
+          } else if (snap.ownCanAccept > 0) {
+            pillText = ` 출격 가능 ${snap.ownCanAccept}/${snap.ownTotal}`;
+          } else {
+            pillText = ` 외부 대기 ${snap.extCanAccept} (직속 0/${snap.ownTotal})`;
+          }
+        } else if (hasIdle) {
+          pillCls = 'warn'; pillIcon = 'warn'; pillFallback = '⚠';
+          pillText = ' 대기 중 · 맡을 의뢰 없음';
+          pillTitle = '대기 중인 용병단이 있으나 지금 맡을 수 있는 의뢰가 없습니다 (눌러서 용병단 탭으로)';
         } else if (snap.missions > 0) {
           pillCls = 'away'; pillIcon = 'branch'; pillFallback = '⚑';
           pillText = ` 출격 중 (${snap.missions})`;
         }
         readyPill.className = `ready-pill ${pillCls}`;
         readyPill.dataset.targetTab = canDispatch ? 'contracts' : 'companies';
-        readyPill.title = canDispatch ? '출격 가능한 용병단이 있습니다 (눌러서 의뢰 탭으로)' : '용병단 상태를 확인합니다 (눌러서 용병단 탭으로)';
+        readyPill.title = pillTitle;
         const ic = uiIcon(pillIcon, 14, '', pillFallback);
         readyPill.replaceChildren(...[ic, document.createTextNode(pillText)].filter(Boolean));
       }
@@ -1122,13 +1144,16 @@ const UI = (() => {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
           ? `외부 ${snap.extReady} 대기`
           : snap.extReady > 0 ? `직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
-        const compCls = snap.ownReady > 0 || snap.extReady > 0 ? 'ok' : snap.missions > 0 ? 'info' : 'warn';
+        const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
         const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 숙소 ${snap.bedsUsed}/${snap.capacity}` : `숙소 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
-          : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '의뢰 탭에서 파견 가능';
-        const questCls = snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
+          : canDispatch
+            ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰 탭에서 파견`)
+            : hasIdle ? '대기 중이나 맡을 수 있는 의뢰 없음'
+              : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
+        const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
         const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족)` : `예정 지출 ${snap.paydayCost}금`;
         hudGrid.replaceChildren(
@@ -1401,7 +1426,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();
