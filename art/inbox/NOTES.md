@@ -2345,3 +2345,18 @@ G59; 896×256 RGBA, 7×2 (128×128, row-major, last two fully transparent). Orig
 
 ## G60 — 에르덴 B3 지도 바닥 (후보)
 640×360, RGB 구분 색 240 (땅 144, 물 96). B3 땅 마스크 및 게임 지방 번호 그림과 각각 0픽셀 차이(섬·내륙 호수·환초 포함). 다섯 안내 파일을 d4a3d2d에서 열어 확인. 나무 수관·빙하 벽·산줄기·모래언덕·고원 단애·갯벌의 재질과 음영을 분리했고, 글자·세력 색·국경·아이콘을 넣지 않았다. 물은 지도 마스크로 고정, 해안에 어긋난 생성색을 정합했다. 북쪽 얼음 돔은 참고보다 입체적이며, 1배 지도에서 칼데라 용암 두 줄 및 난파선 두 척은 각각 분명히 셀 수 없다. 등록 안 함.
+
+## A3 - new captain portraits
+CHECK: 6장 모두 1024×1024 투명 RGBA PNG, `tools/art/process.py` 동일 절차(알파 크롭 → 정사각 하단 맞춤 → BOX 128×128 → MEDIANCUT 32색) 모의 변환 확인 — `captain_purifier`(31색, bbox 0,2..128,128), `captain_censer`(30색, bbox 1,0..127,128), `captain_crusader`(30색, bbox 1,0..127,128), `captain_arbalest`(30색, bbox 0,2..128,128), `captain_mooncaller`(29색, bbox 0,1..128,128), `captain_rootkeeper`(29색, bbox 0,2..128,128); 6장 모두 마젠타 번짐 0px, 글자·테두리 없음. 비교 시트 `art/inbox/review/a3_portraits_compare.png` (새 6장 + 기존 3장 `saintknight`·`inquisitorlord`·`elfwarden`, 위 128px 한 줄 / 아래 4배 한 줄). NovelAI·외부 그림 미사용, `assets/` 미수정.
+- `captain_purifier.png` (레오폴트 — 성화 마도사): 40대 광신적 눈매, 짧은 짙은 적갈색 머리(`#8c2f2f`), 크림 후드 로브(`#e8dcc0`)·주황 불꽃 장식(`#e8622a`)·불타는 향로 지팡이 유지; 후드 가장자리 대신 가슴 불꽃 자수·브로치에 주황 포인트를 집중해 발타자르(`inquisitorlord`)와 확연히 구분.
+- `captain_censer.png` (아그네스 — 성전 척후): 20대 후반 여성, 묶은 긴 갈색 머리(`#5a3720`), 옅은 천 후드 척후복(`#d8cfb0`)·청동빛 가죽 띠(`#b8862a`), 사슬 향로·가슴 단검 유지; 손 위쪽에 어색하게 뜨던 연기 꼬리는 제거해 실루엣을 깔끔히 정리.
+- `captain_crusader.png` (콘라트 — 성전 기사): 30대 후반 엄격한 남성, 짧은 갈색 머리(`#6a4a2a`), 열린 투구·강철 판금 위 크림 타바드(`#d8cfb0`)·진홍 태양 문장(`#9c2a2a`), 왼손 장검·등 뒤 교단 깃발 모두 반영.
+- `captain_arbalest.png` (힐데가르트 — 성광 석궁수): 30대 침착한 여성, 땋은 긴 짙은 갈색 머리(`#4a2e1a`), 열린 투구·사슬 갑옷 위 크림 서코트(`#d8cfb0`)·짙은 파랑 테두리(`#3d5a9c`), 어깨에 얹은 대형 석궁·가슴띠 성수병 모두 반영.
+- `captain_mooncaller.png` (이슈린 — 달의 무녀): 고요한 엘프 여성, 긴 짙은 남보라 머리(`#3a3f6b`)·뾰족 귀, 청록 의식 로브(`#2f5a6a`)·연한 달빛 파랑 자수(`#c8d8f0`), 초승달 장식 지팡이 모두 반영.
+- `captain_rootkeeper.png` (아르보렌 — 뿌리지기): 늙은 엘프 전사 남성, 긴 잿빛 은발(`#d8d0b8`)·뾰족 귀·주름, 나무껍질 이끼 초록 갑옷(`#3f5a2a`)·밝은 연두 덩굴(`#a7d26a`), 뿌리 감긴 나무 철퇴 모두 반영 (무기를 오른쪽 어깨에 얹어 `elfwarden`과 구도 통일).
+
+## 판정 — A3
+결과: 통과
+본 방법: 6장 1024×1024 원본 + `process.py` 모의 128×128 개별 6장 + `art/inbox/review/a3_portraits_compare.png`(기존 교단 2명 `saintknight`·`inquisitorlord` 및 엘프 `elfwarden`과 128px 1× 및 4× 나란히 대조) 육안 검수.
+남은 걱정: `captain_purifier`는 구도가 `inquisitorlord`와 유사하나 크림 로브·주황 불꽃·둥근 향로 머리로 색과 인상이 명확히 갈림; 최종 선택은 주인 확인 대기.
+
