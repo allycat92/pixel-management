@@ -28,10 +28,13 @@
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
-//   SIM_PACE_BOT=0|1 — 봇의 새 규칙 정책(침상·승급 금고)만 따로 (없으면 판의 s.paceRule 을 따름). 옛 값 묶음 검증: SIM_PACE_KNOBS on + SIM_LEVEL_KNOBS=old_growth.json + SIM_PACE_BOT=0
+//   SIM_PACE_BOT=0|1 — 봇의 새 규칙 정책(침상·승급 금고)만 따로 (없으면 판의 s.paceRule 을 따름). 옛 값 묶음 검증: SIM_PACE_KNOBS on + SIM_LEVEL_KNOBS=old_growth.json + SIM_RANK_KNOBS=old_rank.json + SIM_PACE_BOT=0
 //   SIM_PACE_KNOBS='{"on":true}' — 후반 성장 개편 켜기 (js/classes.js PACE_RULES, docs/plans/2026-12-04_late_growth_top_tier.md §3.2·§3.4). 게임 기본은 꺼짐.
-//                  켜면 새 게임에 s.paceRule = 1 이 붙고 그 판만 LEVEL_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
+//                  켜면 새 게임에 s.paceRule = 2 가 붙고 그 판만 LEVEL_TUNING.pace·RANK_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
 //                  새 규칙 판에서 옛 성장 값 전부: SIM_LEVEL_KNOBS="$(cat tools/sim/profiles/old_growth.json)" (측정 도구의 「옛 판」 팔, d1-leveling-catchup.js old)
+//   SIM_RANK_KNOBS='{"pace":{"midRep":2.25}}' — 명성·등급 조정값 덮어쓰기 (js/data.js RANK_TUNING: 승급 심사 exam · 중반 명성 덤 midRep · 큰 봉인 준비 sealGate).
+//                  새 규칙 판에서 옛 등급 값 전부(심사·준비 없음, 덤 2.25): SIM_RANK_KNOBS="$(cat tools/sim/profiles/old_rank.json)".
+//                  옛 판 전부 재현: SIM_PACE_KNOBS on + old_growth.json + old_rank.json + SIM_PACE_BOT=0 → 끈 판 md5
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
 const fs = require('fs');
@@ -49,6 +52,7 @@ const ULT_KNOBS = process.env.SIM_ULT_KNOBS ? JSON.parse(process.env.SIM_ULT_KNO
 const MERIT_KNOBS = process.env.SIM_MERIT_KNOBS ? JSON.parse(process.env.SIM_MERIT_KNOBS) : null;
 const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_KNOBS) : null;
 const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
+const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
@@ -56,6 +60,7 @@ function makeScript(extra = [], prelude = '') {
   if (MERIT_KNOBS) prelude = `var MERIT_KNOBS = ${JSON.stringify(MERIT_KNOBS)};\n${prelude}`;
   if (UNIT_KNOBS) prelude = `var UNIT_KNOBS = ${JSON.stringify(UNIT_KNOBS)};\n${prelude}`;
   if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
+  if (RANK_KNOBS) prelude = `var RANK_KNOBS = ${JSON.stringify(RANK_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
@@ -275,6 +280,10 @@ function run(seed, days, mode, opts = {}) {
       const c = G.ownCompanies().find((co) => !co.missionId && !G.slotProblem(m, co) && (!G.isCaptain(m) || !G.captainOf(co)));
       if (c) G.assign(m.id, c.id);
     });
+    // 후반 성장 개편 판(paceBot)만: 자리 없는 예비 대장은 둘만 남기고 내보낸다 (레벨 낮은 쪽부터). 승급 심사·봉인 준비로 판이 길어지면 대장 이야기로 모인
+    // 남는 대장 10여 명의 주급이 주급의 40% 쯤을 먹어 최상급 승급비(MASTER_COST + 주급 두 주 치)를 막고 굴림 판이 파산했다 (seed 2 굴림 200일: 예비 대장 14명, 주 1.3만)
+    // 승급 심사가 있는 판만 (옛 등급 값 묶음 old_rank.json 이면 성장 쪽만 켠 P1 판 md5 aad1711a 그대로)
+    if (paceBot && G.rkT && G.rkT().exam) G.reserve().filter((m) => G.isCaptain(m) && m.status !== 'quest').sort((a, b) => b.level - a.level || a.id - b.id).slice(2).forEach((m) => G.dismiss(m.id));
     // 부관 칸 (5인 용병대): 특별 용병(레벨순) > 정예(레벨순) > 대리 부관 = 가장 레벨 높은 대원. 부관 키트가 없는 대리 부관은 키트 있는 단원이 오면 바꾼다
     if (G.aideOf) G.ownCompanies().forEach((c) => {
       if (c.missionId) return;

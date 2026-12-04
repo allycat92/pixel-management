@@ -69,8 +69,9 @@ const Game = {
     const s = this.state;
     // 대원 자질·특성 규칙(js/unit_rules.js, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 (company5 와 같은 방식 — 옛 저장은 지금 규칙 그대로)
     if (this.unitRulesOn()) s.unitRule = 1;
-    // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT())
-    if (this.paceRulesOn()) s.paceRule = 1;
+    // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
+    // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
+    if (this.paceRulesOn()) s.paceRule = 2;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -132,7 +133,13 @@ const Game = {
   },
 
   // ───────── 길드 등급 / 시설 ─────────
+  // 길드 등급: 명성 등급. 새 규칙 판(rkT().exam)은 min(명성 등급, 심사 등급 gateIndex()) — 명성은 심사 동안에도 쌓인다
   rankIndex() {
+    const i = this.repRankIndex();
+    return this.rankPace() && this.rkT().exam ? Math.min(i, this.gateIndex()) : i;
+  },
+  // 명성만으로 본 등급 (옛 규칙의 rankIndex)
+  repRankIndex() {
     let idx = 0;
     RANKS.forEach((r, i) => { if (this.state.rep >= r.rep) idx = i; });
     return idx;
@@ -210,6 +217,65 @@ const Game = {
   pace() { return !!(this.state && this.state.paceRule); },
   // 이 판의 레벨 표: 새 규칙 판은 LEVEL_PACE (옛 표 위에 pace 를 덮은 것), 아니면 LEVEL_TUNING (옛 표)
   lvT() { return this.pace() && typeof LEVEL_PACE !== 'undefined' ? LEVEL_PACE : LEVEL_TUNING; },
+  // 이 판의 명성·등급 표 (js/data.js RANK_TUNING): 새 규칙 판은 RANK_PACE (승급 심사·중반 덤 1.0·봉인 준비), 아니면 옛 표 (심사·준비 없음)
+  rkT() { return this.rankPace() ? RANK_PACE : RANK_TUNING; },
+  // 등급·봉인 쪽 새 규칙 판: s.paceRule >= 2 (P1 성장 쪽만 있던 판 1 은 옛 등급 규칙 그대로)
+  rankPace() { return this.pace() && this.state.paceRule >= 2 && typeof RANK_PACE !== 'undefined'; },
+  // 전투 모드 중반 명성 덤 (contract.js makeContract): 판의 표 값, 옛 표는 Stats.KN.BM_MID_REP (2.25) 그대로
+  midRep() { const v = this.rkT().midRep; return v == null ? Stats.KN.BM_MID_REP : v; },
+  // ───────── 승급 심사 (새 규칙 판, rkT().exam — §3.3) ─────────
+  // 심사에서 보는 단계: 특별 용병(영웅)은 직업 단계가 없으니 레벨로 (≥20 최상급 · ≥10 상급), 일반 대원·세력 정예는 직업 단계
+  examTier(m) { return m.hero || m.hcls ? (m.level >= 20 ? 2 : m.level >= 10 ? 1 : 0) : this.classTier(m); },
+  // 조항 [n, tier, avg, cap] 을 채우는 직속 용병단 수: 대장 포함 4명 이상, 대장 아닌 대원 모두 단계 ≥ tier, 그 평균 레벨 ≥ avg, 대장 레벨 ≥ cap
+  // (조항마다 따로 센다 — 주력이 「용병단 3개」에도 들어간다)
+  examCount(cl) {
+    const [, tier, avg, cap] = cl;
+    return this.ownCompanies().filter((c) => {
+      const ms = this.members(c);
+      if (ms.length < 4) return false;
+      const crew = ms.filter((m) => !this.isCaptain(m)), lead = ms.find((m) => this.isCaptain(m));
+      if (!crew.length || (lead ? lead.level : 0) < cap) return false;
+      if (crew.some((m) => this.examTier(m) < tier)) return false;
+      return crew.reduce((a, m) => a + m.level, 0) / crew.length >= avg;
+    }).length;
+  },
+  examPass(clauses) { return !clauses || clauses.every((cl) => this.examCount(cl) >= cl[0]); },
+  // 심사 등급: s.gateRank (마지막으로 통과한 심사 등급, 내려가지 않는다) 위로 심사가 없는 등급은 그대로 열려 있다 (F~C)
+  gateIndex() {
+    const E = this.rkT().exam;
+    if (!E) return RANKS.length - 1;
+    let g = this.state.gateRank || 0;
+    while (g + 1 < RANKS.length && !E[RANKS[g + 1].name]) g++;
+    return g;
+  },
+  // 심사 글 (일지·화면): 「주력 용병단(4명 이상) 대원 전원 최상급·평균 Lv22·대장 Lv20, 용병단 3개(각 4명 이상) 대원 전원 상급·평균 Lv15」
+  examText(clauses) {
+    return (clauses || []).map(([n, tier, avg, cap]) => [n === 1 ? '주력 용병단(4명 이상)' : `용병단 ${n}개(각 4명 이상)`,
+      [tier ? `대원 전원 ${tier === 2 ? '최상급' : '상급'}` : '대원', `평균 Lv${avg}`, cap ? `대장 Lv${cap}` : null].filter(Boolean).join('·')].join(' ')).join(', ');
+  },
+  // 다음 심사의 형편 (화면용, 상태를 바꾸지 않는다): { rank: 다음 심사 등급 이름, clauses: [{ need, have, text }], waiting: 명성은 닿았는데 심사에 막혔나 } 또는 null
+  examStatus() {
+    const E = this.rkT().exam;
+    if (!this.rankPace() || !E) return null;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return null;
+    const cls = E[nx.name];
+    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls),
+      clauses: cls.map((cl) => ({ need: cl[0], have: this.examCount(cl), text: this.examText([cl]) })) };
+  },
+  // 하루 한 번 (nextDay 의 등급 확인 바로 앞): 다음 심사를 통과하면 심사 등급이 한 칸 오른다 (하루 한 칸, 내려가지 않음 — 대원이 죽거나 떠나도).
+  // 명성은 닿았는데 심사에 막히면 그 등급마다 한 번 일지에 적는다 (s.gateNote = 적은 등급 색인)
+  gateDaily() {
+    const s = this.state, E = this.rkT().exam;
+    if (!this.rankPace() || !E) return;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return;
+    if (this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
+    if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
+      s.gateNote = g + 1;
+      this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
+    }
+  },
   // 늦은 판 상한 (lateCaps.vet·elite·ext): max(min, 기대 레벨 − gap). gap 이 없으면(옛 표) min 그대로
   lateCap(key) {
     const c = this.lvT().lateCaps[key];
@@ -958,6 +1024,7 @@ const Game = {
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
+    this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
       this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');
