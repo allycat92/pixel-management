@@ -90,6 +90,8 @@ const Game = {
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
+    // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
+    if (this.heroPace()) s.heroPool = this.pickHeroPool(Math.floor(Math.random() * 4294967296));
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -519,6 +521,27 @@ const Game = {
     if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
     return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
   },
+  // 영웅 풀 고르기 (시안 §5.1): 등급 띠 E·D·C·B·A 에서 하나씩(5명), 4명이면 D 나 B 하나를 빼고, 6명이면 C 나 B 에서 하나 더 (4/5/6 = 25/50/25%).
+  // 같은 기본 직업 셋 이상 금지, 같은 연고 세력 둘 이상 금지, 치유 계통(성직자) 하나 이상 — 어긋나면 다시 뽑는다 (난수열이 같으면 늘 같은 결과)
+  pickHeroPool(seed) {
+    let a = seed >>> 0;
+    const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const keys = Object.keys(HEROES), band = (b) => keys.filter((k) => HEROES[k].unlock === b);
+    const pk = (list) => list[Math.floor(r() * list.length)];
+    const u = r(), n = u < 0.25 ? 4 : u < 0.75 ? 5 : 6;
+    for (let tries = 0; tries < 200; tries++) {
+      const pool = [1, 2, 3, 4, 5].map((b) => pk(band(b)));
+      if (n === 4) pool.splice(r() < 0.5 ? 1 : 3, 1);
+      if (n === 6) { const b = r() < 0.5 ? 3 : 4; const rest = band(b).filter((k) => !pool.includes(k)); if (rest.length) pool.push(pk(rest)); }
+      const cls = {}, fac = {};
+      pool.forEach((k) => { cls[HEROES[k].cls] = (cls[HEROES[k].cls] || 0) + 1; if (HEROES[k].faction) fac[HEROES[k].faction] = (fac[HEROES[k].faction] || 0) + 1; });
+      if (Object.values(cls).some((v) => v >= 3) || Object.values(fac).some((v) => v >= 2) || !cls.cleric) continue;
+      return pool;
+    }
+    return HERO_BASE_KEYS.slice();
+  },
+  // 이 판에 나올 수 있는 영웅 (옛 판·풀 없는 판은 지금 7명)
+  heroKeys() { return (this.state && this.state.heroPool) || HERO_BASE_KEYS; },
   // 영웅 개편 판의 장 보상 (js/classes.js HERO_REWARDS): 1장 전용 옵션 · 2장 지휘 보조(용병단 오라)·개인 패시브. 칸과 무관하게 켜진다. 옛 판은 없음
   heroRewards(m) { return this.heroPace() && m.hcls && typeof HERO_REWARDS !== 'undefined' ? HERO_REWARDS[m.hcls] || null : null; },
   heroPassives(m) {

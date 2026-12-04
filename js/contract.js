@@ -1065,7 +1065,8 @@ Object.assign(Game, {
 
   checkHeroes() {
     const s = this.state, r = this.rankIndex();
-    Object.entries(HEROES).forEach(([key, h]) => {
+    this.heroKeys().forEach((key) => {
+      const h = HEROES[key];
       if (!s.heroes[key]) s.heroes[key] = { appeared: false, hired: false, ch: 0, dead: false };
       const hs = s.heroes[key];
       if (!hs.appeared && r >= h.unlock && (!h.faction || this.standing(h.faction) > -30)) {
