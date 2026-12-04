@@ -641,10 +641,10 @@ Object.assign(Game, {
   sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
   // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
   sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
-  // 지금 준비됐나 (상태를 바꾸지 않는다): backstopDay 가 지났거나, 등급 rank 이상 + 조항
+  // 지금 준비됐나 (상태를 바꾸지 않는다): backstopDay 가 지났거나 (null = 뒷문 없음), 등급 rank 이상 + 조항
   sealReadyNow() {
     const SG = this.rkT().sealGate;
-    if (this.state.day > SG.backstopDay) return 'backstop';
+    if (SG.backstopDay != null && this.state.day > SG.backstopDay) return 'backstop';
     return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(SG.clauses) ? 'guild' : null;
   },
   // 준비됐나. 한 번 준비되면 그대로다 (대원이 죽거나 떠나도 — 승급 심사와 같은 방식). 큰 재앙이 한 번이라도 깨어났으면 (시험 장치 포함) 준비된 것으로 친다.
@@ -982,7 +982,7 @@ Object.assign(Game, {
     return !(s.over || s.calamity || s.calamityDefeated || (s.calamityLog || []).length || (s.totalWar && !s.totalWar.end) || s.sealWait);
   },
   // 발동 창 [판정일, 마지막 날]. 옛 판과 새 규칙 판의 기본(sealGate.tbWait false)은 R.window 그대로 — 속삭임이 깨는 봉인은 breakSeal 에서 준비를 기다린다.
-  // tbWait 이면 길드가 큰 봉인 준비를 갖춘 날(s.sealReady — 늦어도 backstopDay 뒤)부터 같은 길이의 창으로 미룬다 (준비 전 ×2 세력이 세계 정치를 오래 비틀지 않게).
+  // tbWait 이면 길드가 큰 봉인 준비를 갖춘 날(s.sealReady — backstopDay 가 있으면 늦어도 그 뒤)부터 같은 길이의 창으로 미룬다 (준비 전 ×2 세력이 세계 정치를 오래 비틀지 않게).
   // 그때 아직 준비 전이면 null (판정하지 않는다)
   tbWindow() {
     const R = this.tbRules(), W = R.window;
