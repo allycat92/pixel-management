@@ -15,8 +15,9 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Antigravity | `A2-icon-symbol-review` | READY | (12-04, 주인 「기존 그래픽 작업은 때려치고 지금 아이콘·심볼 형식에 맞춰 필요한 그림 검토」) 예전 그림 일(dot_queue 달리기·손질) 모두 그만두고, 지금 128px 상징물 아틀라스 형식 기준으로 그림이 필요한 곳을 표로 — 새 대장 6명 고유 상징물(unique_emblems 7×7 로 늘리는 안), 자질·특성 배지, 코드 기호 UI 아이콘 등. 그리지 않음, `agent/antigravity` 보고만 (`tasks/A2-icon-symbol-review.md`) |
-| Antigravity | `A3-new-captain-portraits` | READY | (12-04, 주인 「새 대장유닛 초상화도 발주」, A2 다음) 새 대장 6명 초상화(레오폴트·아그네스·콘라트·힐데가르트·이슈린·아르보렌) — 요청서 `art/requests/phase1.md` 맨 뒤 6명, 기존 대장 초상과 같은 화풍, `art-inbox` 의 `art/inbox/captain_<key>.png` (`tasks/A3-new-captain-portraits.md`) |
+| Antigravity | `A4-new-emblems-captains-heroes` | READY | (12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
+| Antigravity | `A2-icon-symbol-review` | **DONE** (12-04, `731819d` 보고 합침): 그림이 필요한 곳 표 — 먼저 그릴 것 ① 새 대장 6명 고유 상징물(unique 7×7) ② 봉인의 속삭임 영웅 5명 적 상징물(erden 빈 칸 23–27) → A4. 시설 7·장비 14·공통 UI 14·특성 8 아이콘 새 아틀라스 안과 이미 있는 세력 문장·적 상징물을 의뢰·지도 칩에 잇는 코드 정리는 주인 결정 대기. 자질 배지는 글자 유지 권고. 24px 에서 닮은 쌍(성기사↔템플러 등) 손질 후보 기록 |
+| Antigravity | `A3-new-captain-portraits` | **DONE** (12-04, art-inbox `4006e6d` 등록): 새 대장 6명 초상화 — 기존 교단·엘프 대장과 같은 화풍, `portrait/captain/<key>` 128px 등록 |
 | GPT | `D19-unit-aptitude-traits-on` | READY | (12-04) 일반 대원 자질·특성 P1 켬(`SIM_UNIT_KNOBS='{"on":true}'`) 대 끔 — 경제·꼬리·고용·전력 240판, 특성 고용비 균형(성실·게으름 후보), endings 켬 clans-gate 실패 원인. md5 기준 `d17b75c5…` (`tasks/D19-unit-aptitude-traits-on.md`) |
 | GPT | `D18-purifier-pressure-and-new-church` | **DONE** (12-04, `de13276` 보고·도구 합침): 레오폴트 궁극기 압박 30% 받음(압도 20.7/25.0%, 팀 1.267/1.281, fire 0.723 — 새 묶음 갭 +35.09 는 지금과 같은 값이라 지켜봄). 콘라트·힐데가르트 받음(fire 0.497/0.355, 합류 9–10/48). 동시 합류 0. plan §24 |
 | GPT | `D17-purifier-ult-trigger` | **DONE** (12-04, `3cea501` 보고·도구 합침): 세 후보(압박 35%·모임 4명·아군 둘) 모두 안 됨 — p35 가 새 묶음 압도 27.5%·갭 +35.09%p 로 가장 가까움, 아군 둘은 켬 −20%p. 레오폴트 임시 유지, D18 에서 압박 30%·25%. plan §23 |
