@@ -356,6 +356,25 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - §5 #9 **시설 7종 회화풍 다시 그리기**는 `image-generator` 429 한도 해제 직후 2차 커밋으로 올린 뒤 최종 `## A6 — REVIEW` 보고 예정.
 - 다음 차례(한도 해제 대기 중): `A8-lore-whisper-heroes` (글만).
 
+---
+
+## A8-lore-whisper-heroes — 2026-12-04
+
+> 기준 커밋: `origin/claude/dot-fantasy-management-game-saupju` `a62f204`. 글만 작성 (`js/`·`docs/world_v2/` 미수정).
+> 전문: `docs/agents/reports/antigravity/a8/whisper_heroes.md`.
+
+### 요약
+1. **봉인의 속삭임 영웅 5명 인물 글·대사**: 브란트(`맹약의 불`), 오르텐(`가라앉은 수도원`), 에이리크(`검은 제단`), 리샤엘(`세계수 그루터기`), 볼크(`종탑 암초`) 각 ~720–740자 인물 글 + 말버릇 + 전투 전 2개 + 꺾였을 때 1개 + 속삭임 끊긴 뒤 합류 대화 4줄(`recruit.after` 형식, 제안) 작성. 모두 정본 랜드마크와 연결하고 `SPOILERS.md` 경계 준수.
+2. **`tiebreaker.news` 소식 문장 점검 (`js/worlds/v2.js:374`)**:
+   - **주요 고칠 곳**: `recruit.before`의 남성 대명사 고정(`그가` → 여성 부장 대장에도 출력, 성별 중립안 제시), `recruit.after`의 반말 고정(존댓말 대장 충돌, 중립안 제시), `그 진영의 속삭임이…` 7곳 반복 완화, `fire.foot`의 `{f:이/가}` 3회 중복 및 `fire.declare` 대상 표기 명확화, `fire.text` 수치 직설 표현(`두 배` → `갑절`) 완화. (조사 `{key:은/는}`·`{key:이/가}`·`{key:을/를}` 문법 자체와 `SPOILERS.md` #4 `산의 문` 분리는 정상 확인.)
+3. **재앙·재해 수장 6명 한마디**: 망자왕 할바르·썩은 뿌리 모르그라스·가라앉은 왕 탈라쿤·천 개의 침 여왕 사하르·거인왕 고르무드·이름 없는 별의 그림자 — 각 깨어날 때 소식·전투 전·쓰러질 때 3문장씩 작성(`v2.js` 기존 `rise`와 비겹침, 숨은 진실 미노출).
+
+## A8 — REVIEW
+- 납품 파일: `docs/agents/reports/antigravity/a8/whisper_heroes.md`, `docs/agents/reports/antigravity.md` (`## A8-lore-whisper-heroes`).
+- 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
+- 남은 일감(`A3 FIX` 레오폴트 초상화, `A4` 상징물 11칸, `A6` 시설 7종 회화풍 재작업)은 모두 `image-generator` HTTP 429 한도 해제 뒤 이어서 진행 예정.
+
+
 
 
 
