@@ -1240,9 +1240,6 @@
       "size": "1536x1024",
       "out": "80x80 cells, body ~44px",
       "id": "sheet/monster/고블린",
-      "layout": "1x4",
-      "cell": 96,
-      "scale": 0.1654,
       "file": "sheet_monster_goblin.png",
       "priority": 4,
       "group": "지역 몬스터 (다음 묶음)",
@@ -1406,9 +1403,6 @@
       "size": "1536x1024",
       "out": "112x112 cells, body ~92px",
       "id": "sheet/monster/서리 트롤",
-      "layout": "2x2",
-      "cell": 96,
-      "scale": 0.1800,
       "file": "sheet_monster_frost-troll.png",
       "priority": 4,
       "group": "지역 몬스터 (다음 묶음)",
@@ -1416,6 +1410,7 @@
       "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
       "name": "몬스터 — 서리 트롤",
       "height": 92,
+      "cell": 112,
       "prompt": "Battle sprite of a monster: huge pale blue frost troll with icicles, ice club. Main color #9fc4dc, dark #6f94ac, accent #3a4a6b, eyes #3d4a9c. A large monster: draw it bigger and heavier than a human (it is shown about 1.5x human height). Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
       "nai": {
         "prompt": "no humans, solo, monster, huge pale blue frost troll with icicles, ice club, full body, three-quarter view, facing right, battle stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
@@ -2003,6 +1998,132 @@
       "scale": 0.1654,
       "cell": 112,
       "gait_split": "components"
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/purifier",
+      "file": "sheet_captain_purifier.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "레오폴트 — 정화의 불꽃 (성화 마도사)",
+      "ref": "art/inbox/captain_purifier.png",
+      "prompt": "Battle sprite of 레오폴트, a mercenary captain: zealous man in his forties, short dark-red hair, cream hooded fire-mage robes with orange flame trim, staff with a burning censer-like head. Class: 성화 마도사 (mage). Colors: skin #f2c9a0, hair #8c2f2f, outfit main color #e8dcc0, accent color #e8622a. Weapon: staff. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1boy, solo, zealous man in his forties, short dark-red hair, cream hooded fire-mage robes with orange flame trim, staff with a burning censer-like head, white outfit, orange trim, hood, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/censer",
+      "file": "sheet_captain_censer.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "아그네스 — 향로를 든 척후 (성전 척후)",
+      "ref": "art/inbox/captain_censer.png",
+      "prompt": "Battle sprite of 아그네스, a mercenary captain: agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger. Class: 성전 척후 (rogue). Colors: skin #e0ac7e, hair #5a3720 (long), outfit main color #d8cfb0, accent color #b8862a. Weapon: dagger. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1girl, solo, agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger, grey outfit, orange trim, hood, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/mooncaller",
+      "file": "sheet_captain_mooncaller.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "이슈린 — 달빛 샘의 무녀 (달의 무녀)",
+      "ref": "art/inbox/captain_mooncaller.png",
+      "prompt": "Battle sprite of 이슈린, a mercenary captain: serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm. Class: 달의 무녀 (cleric). Colors: skin #f5d6b8, hair #3a3f6b (long), outfit main color #2f5a6a, accent color #c8d8f0. Weapon: staff. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1girl, solo, serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm, slate grey outfit, silver trim, headband, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/rootkeeper",
+      "file": "sheet_captain_rootkeeper.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "아르보렌 — 세계수의 뿌리지기 (뿌리지기)",
+      "ref": "art/inbox/captain_rootkeeper.png",
+      "prompt": "Battle sprite of 아르보렌, a mercenary captain: ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots. Class: 뿌리지기 (warrior). Colors: skin #f2c9a0, hair #d8d0b8 (long), outfit main color #3f5a2a, accent color #a7d26a. Weapon: mace. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1boy, solo, ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots, olive outfit, lime green trim, headband, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/crusader",
+      "file": "sheet_captain_crusader.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "콘라트 — 성전 기사단장 (성전 기사)",
+      "ref": "art/inbox/captain_crusader.png",
+      "prompt": "Battle sprite of 콘라트, a mercenary captain: stern man in his late thirties, short brown hair, cream crusader tabard with a crimson sun emblem over plate armor, open helm, longsword and a tall church banner on his back. Class: 성전 기사 (warrior). Colors: skin #f2c9a0, hair #6a4a2a, outfit main color #d8cfb0, accent color #9c2a2a. Weapon: sword. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1boy, solo, stern man in his late thirties, short brown hair, cream crusader tabard with a crimson sun emblem over plate armor, open helm, longsword and a tall church banner on his back, grey outfit, red trim, helmet, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
+    },
+    {
+      "kind": "sheet",
+      "size": "1536x1024",
+      "out": "80x80 cells, body ~64px",
+      "id": "sheet/captain/arbalest",
+      "file": "sheet_captain_arbalest.png",
+      "priority": 5,
+      "group": "나머지 대장",
+      "heads": 4,
+      "after": "the 9 starter captains (priority 1)",
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png on the art-inbox branch",
+      "name": "힐데가르트 — 성녀의 샘 파수대장 (성광 석궁수)",
+      "ref": "art/inbox/captain_arbalest.png",
+      "prompt": "Battle sprite of 힐데가르트, a mercenary captain: composed woman in her thirties, long dark-brown braided hair, cream church surcoat with deep-blue trim over light mail, open-faced helm, heavy crossbow and a small holy-water flask at the belt. Class: 성광 석궁수 (archer). Colors: skin #e0ac7e, hair #4a2e1a (long), outfit main color #d8cfb0, accent color #3d5a9c. Weapon: bow. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).",
+      "nai": {
+        "prompt": "1girl, solo, composed woman in her thirties, long dark-brown braided hair, cream church surcoat with deep-blue trim over light mail, open-faced helm, heavy crossbow and a small holy-water flask at the belt, grey outfit, blue trim, helmet, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow",
+        "negative": "lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background"
+      },
+      "scale": 0.1654,
+      "cell": 96
     }
   ]
 }
