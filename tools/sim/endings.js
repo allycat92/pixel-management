@@ -28,7 +28,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -492,6 +492,69 @@ function smugglersDefence(G) {
 }
 const U = {
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동
+  // Q58 (12-04): 출격 중에 맞수 합류로 떠난 대장의 영입 의뢰 — 패배 귀환 뒤 다시 걸리지 않고, 남은 카드는 게시판·불러오기에서 내리고 출격도 막는다.
+  // 맞수 없는 대조군은 지금처럼 다시 걸린다. 이기고 돌아와도 떠난 대장은 장을 넘기지 않는다
+  'captain-apart-repost'() {
+    const out = [];
+    const trial = (rival, won) => {
+      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802));
+      const s = G.state, CAP = V(ctx, 'CAPTAINS');
+      s.day = 95;
+      s.captains.purifier = { status: 'pursuing', ch: 0 };
+      if (s.captains.liberator) s.captains.liberator = { status: 'locked' };
+      const ch = CAP.purifier.chapters[0];
+      const c = G.makeContract({ province: ch.province, issuer: 'church', type: ch.type, enemy: ch.enemy, title: ch.title });
+      c.capStory = { key: 'purifier', ch: 0 };
+      s.contracts.push(c);
+      s.mercs.forEach((m) => { if (m.status === 'injured') { m.status = 'idle'; m.injury = 0; } });
+      const co = G.ownCompanies().find((x) => G.availableMembers(x).length);
+      G.dispatch(c.id, [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }]);
+      const mi = s.missions.find((x) => x.contract.id === c.id);
+      check(!!mi, 'purifier recruit contract dispatched');
+      if (rival) {
+        s.captains.liberator = { status: 'pursuing', ch: CAP.liberator.chapters.length - 1 };
+        G.captainJoin('liberator', [], mulberry(9));
+        G.checkCaptains();
+        check(s.captains.liberator.status === 'joined' && s.captains.purifier.status === 'lost', 'rival joined during the mission: purifier left', JSON.stringify([s.captains.liberator.status, s.captains.purifier]));
+      }
+      s.missions = s.missions.filter((x) => x !== mi);
+      mi.chance = won ? 1 : 0; if (mi.spec && mi.spec.bm) { mi.spec.bm = null; mi.rseed = mi.rseed || 1; }
+      G.resolveMission(mi);
+      const board = () => s.contracts.filter((x) => x.capStory && x.capStory.key === 'purifier');
+      return { G, s, board, CAP };
+    };
+    { // 맞수 합류 + 패배: 다시 걸리지 않는다
+      const { s, board } = trial(true, false);
+      check(board().length === 0, 'left captain: no repost after a defeat', JSON.stringify(board().map((x) => x.id)));
+      check(s.captains.purifier.status === 'lost', 'still lost after the return');
+      out.push(`rival+loss: repost ${board().length}`);
+    }
+    { // 맞수 합류 + 승리: 장을 넘기지 않고 합류하지 않는다
+      const { s } = trial(true, true);
+      check(s.captains.purifier.status === 'lost' && s.captains.purifier.ch === 0 && !s.mercs.some((m) => m.capKey === 'purifier'), 'left captain: a won chapter does not advance or join', JSON.stringify(s.captains.purifier));
+      out.push(`rival+win: ${s.captains.purifier.status} ch ${s.captains.purifier.ch}`);
+    }
+    { // 대조군 (맞수 없음) + 패배: 지금처럼 다시 걸린다
+      const { s, board } = trial(false, false);
+      check(board().length === 1 && s.captains.purifier.status === 'pursuing', 'no rival: the recruit contract is reposted after a defeat', JSON.stringify([board().length, s.captains.purifier]));
+      out.push(`control loss: repost ${board().length}`);
+    }
+    { // 옛 저장에 남은 재게시 카드: 불러오기·다음 날에 내리고, 출격은 막는다
+      const { G, s, CAP } = trial(true, false);
+      const ch = CAP.purifier.chapters[0];
+      const stale = () => { const c = G.makeContract({ province: ch.province, issuer: 'church', type: ch.type, enemy: ch.enemy, title: ch.title }); c.capStory = { key: 'purifier', ch: 0 }; s.contracts.push(c); return c; };
+      const c1 = stale();
+      const co = G.ownCompanies().find((x) => G.availableMembers(x).length);
+      const n = s.missions.length;
+      if (co) G.dispatch(c1.id, [{ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }]);
+      check(s.missions.length === n && !s.contracts.some((x) => x.id === c1.id), 'stale card: dispatch refused and the card removed');
+      stale();
+      G.save(); G.state = null; check(G.load(), 'save loads');   // 불러오기가 카드를 내리므로 상태가 같지 않다 (reload 대신)
+      check(!G.state.contracts.some((x) => x.capStory && x.capStory.key === 'purifier'), 'stale card dropped at load');
+      out.push('stale card: refused, dropped at load');
+    }
+    return out.join(' · ');
+  },
   'tiebreak-rules'() {
     const out = [];
     const greatOf = (G, f) => G.sealsOf(f).find((x) => x.grade === 'great');

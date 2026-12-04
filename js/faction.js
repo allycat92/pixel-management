@@ -52,7 +52,7 @@ Object.assign(Game, {
   dropDeadTargets() {
     const s = this.state;
     const n = s.contracts.length;
-    s.contracts = s.contracts.filter((c) => !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)));   // 세계 2: 봉인이 바뀐 봉인 강화 의뢰 (M7)
+    s.contracts = s.contracts.filter((c) => !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c));   // 떠난 대장의 영입 의뢰 (Q58). 세계 2: 봉인이 바뀐 봉인 강화 의뢰 (M7)
     return n - s.contracts.length;
   },
   // 전쟁·관계 계산에 참여하는 세력 (살아 있는 6세력 + 대두한 재앙)
