@@ -5,6 +5,7 @@
 // 병영 단계와 상관없이 처음부터 다섯 자리가 열린다 (병영은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
 const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
+const KINGS_SLOTS = 4;       // 최종 결전 사천왕 (paceRule 4 판의 c.kings) 만: 직속 용병단 4개까지 (docs/plans/2026-12-05_final_battle_four_kings.md §4.1)
 const EXT_SIZE = [4, 5];      // 외부 용병단 인원 범위 (5인 용병대 전에는 3~4)
 const AIDE_ROLL_MUL = 1.25;   // 굴림 판정: 부관 키트(특별 용병·정예가 부관 칸)의 전투력 배율 (설계안 §6. 대리 부관은 1)
 // 머릿수가 줄어든 만큼 한 사람의 몫이 크다 (용병단이 4~9명이던 시절과 전력·보수를 맞춘다)
@@ -151,12 +152,28 @@ Object.assign(Game, {
   leader(c) { return this.state.mercs.find((m) => m.id === c.leaderId && m.companyId === c.id) || null; },
   cohesionMul(c) { return 0.9 + c.cohesion * 0.002; },
   // 대장의 지휘: 함께 출격한 대장이 없으면 -15%
-  leaderMul(c, type, ms, contract) {
+  // battle: 전투 능력치 쪽(js/stats.js parts) — 영웅 지휘 보조는 전투에선 오라 패시브가 맡으므로 굴림 보조항을 빼고 센다
+  leaderMul(c, type, ms, contract, battle) {
     const l = this.leader(c);
-    if (!l || (ms && !ms.includes(l))) return 0.85;
+    const hc = !battle && this.heroPace() ? this.heroCmdMul(c, type, ms) : null;
+    if (!l || (ms && !ms.includes(l))) return hc ? hc.noLead : 0.85;
     const lead = this.leadOf(l), k = this.leadScale(l);
     const vsCal = lead.vsCalamity && contract && (this.isCalamity(contract.target) || contract.boss || contract.final) ? lead.vsCalamity : 0;
-    return 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
+    const v = 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
+    return hc ? v * hc.mul : v;
+  },
+  // 영웅 개편 판의 2장 지휘 보조 (굴림): 2장 이상 영웅이 함께 출격하면 ×1.03, 그 영웅의 장기 의뢰면 +0.02. 대장 없는 출격 0.85 → 0.92 (오스윈 0.95).
+  // 같은 용병단에 둘이면 큰 것 하나. 없으면 null
+  heroCmdMul(c, type, ms) {
+    let best = null;
+    (ms || this.members(c)).forEach((m) => {
+      const R = m.hcls && this.heroRewards(m);
+      if (!R || !R.cmd || Math.max(this.heroCh(m), this.heroIdx(m) >= 3 ? 3 : 0) < 2) return;
+      const mul = 1.03 + (type && R.cmd.types && R.cmd.types.includes(type) ? 0.02 : 0), noLead = R.cmd.noLead || 0.92;
+      if (!best) best = { mul, noLead };
+      else { best.mul = Math.max(best.mul, mul); best.noLead = Math.max(best.noLead, noLead); }
+    });
+    return best;
   },
   // 대장의 직업별 지휘 보너스 (해당 기본 직업 대원에게)
   memberLeadMul(c, m, ms) {
@@ -214,7 +231,7 @@ Object.assign(Game, {
       const grow = this.contractSizeGrow();
       (s.contracts || []).forEach((q) => {
         if (q.relief) return;
-        q.size = q.final ? FINAL_SIZE : q.campaign ? this.campaignSize(q.campaign.slots) : Math.min(SQUAD_MAX, (q.size || 0) + grow);
+        q.size = q.final ? (q.kings ? KINGS_SIZE : FINAL_SIZE) : q.campaign ? this.campaignSize(q.campaign.slots) : Math.min(SQUAD_MAX, (q.size || 0) + grow);
       });
       if (this.ownCompanies().length) {
         this.log(`용병단 편제 개편: 용병단은 이제 대장 1명 · 부관 1명 · 대원 ${this.unitSlots()}명 (최대 ${this.companySize()}명)입니다.`
@@ -259,7 +276,7 @@ Object.assign(Game, {
     }
     // 이미 게시된 의뢰의 권장 인원도 새 규칙에 맞춘다
     [...(s.contracts || []), ...(s.missions || []).map((mi) => mi.contract)].forEach((q) => {
-      const cap = q.final ? FINAL_SIZE : q.campaign ? this.campaignSize(q.campaign.slots) : SQUAD_MAX;
+      const cap = q.final ? (q.kings ? KINGS_SIZE : FINAL_SIZE) : q.campaign ? this.campaignSize(q.campaign.slots) : SQUAD_MAX;
       if (q.size > cap) q.size = cap;
     });
     return moved;

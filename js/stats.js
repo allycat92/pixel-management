@@ -42,6 +42,10 @@ const Stats = (() => {
     GRACE_DAYS: 7,      // 패배 뒤 이 날수 동안은 주급 탈주·불만 탈주가 없고, 못 준 급료는 빚이 되지 않는다 (유예 주간)
     GRACE_EVERY: 14,    // 유예 주간은 이 날수에 한 번만 새로 열린다
     DEBT_WEEKS: 1,      // 전투 모드의 파산선: 빚이 주급 이만큼(주)을 넘을 때 (최소 300, 오늘의 선). 출격 중인 단원의 주급 한 번으로 파산하지 않게
+    // 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5·§8 — 첫 시험값, GPT D24 로 맞춘다):
+    // KINGS_LV 간부·정예·수장의 레벨 (봉인 준비 = 5개 단 평균 50 근처 기준), KING_K 자리별 간부 배율(선봉·맹장·주술·사냥꾼), ELITE_K 휘하 정예,
+    // RAID_BOSS_K 토벌전 재앙 수장 (RAID_BOSS_HP 는 그 체력에만 더 곱함), RAID_KING_K 토벌전에 합류한 간부 (각개 전투 값에 곱)
+    KINGS_LV: 60, KING_K: [2.8, 1.5, 2.6, 3.0], ELITE_K: 1.5, RAID_BOSS_K: 4, RAID_BOSS_HP: 1, RAID_KING_K: 1.3,
     BM_FINAL_K: 0.5,    // 전투 모드: 최종 결전의 적 배율 (재앙이 오늘보다 이른 길드 단계에 일어난다 — 길드 성장이 느려서)
     INJ_WIN: 0.6,       // 이긴 전투에서 쓰러진 단원이 다칠 확률 (설계 6장)
     INJ_LOSE: 0.9,      // 진 전투에서 쓰러진 단원이 다칠 확률
@@ -283,7 +287,7 @@ const Stats = (() => {
     // 정예 부관의 특성 강화 (5인 용병대 P2, 설계안 §5.3): 부관 칸에서 부관 키트를 쓰면 왕실 근위 +30%·북부 기사도 +8%·전쟁 함성 +20%
     if (m.elite && ctx.company && ELITE_AIDE_TRAIT[m.trait] && (m.trait !== 'royalguard' || ['defense', 'warDefense', 'battle'].includes(type))
       && Game.isAide(m, ctx.company) && Game.hasAideKit(m)) t *= ELITE_AIDE_TRAIT[m.trait];
-    if (m.awakened) t *= 1.15;
+    t *= Game.heroBattleMul(m);
     let bonus = 0;
     Game.classChain(m).forEach((c) => {
       const self = c.fx && c.fx.self;
@@ -299,7 +303,7 @@ const Stats = (() => {
       const rivals = others.filter((x) => Game.rel(m, x) <= RIVAL_REL).length;
       p.bond = (1 + 0.08 * Math.min(friends, 2)) * Math.pow(0.9, rivals) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
     }
-    p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
+    p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract, true) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
     p.apt = type ? aptOf(m, type) : 1;
     p.aid = ctx.aid || 1;
     return p;
