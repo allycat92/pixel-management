@@ -159,6 +159,39 @@ const RANKS = [
   { name: 'A', rep: 1900 },
   { name: 'S', rep: 3200 },
 ];
+// 명성·등급 조정값 (후반 성장 개편 §3.3, docs/plans/2026-12-04_late_growth_top_tier.md). 윗단이 「옛 표」(옛 저장과 PACE_RULES 를 끈 새 게임 —
+// 명성만으로 등급, 봉인은 몰리면 바로 깨짐). pace 는 s.paceRule >= 2 인 판(Game.rankPace() — P1 때 만든 판 1 은 옛 표)만 읽는 「새 표」 덮어쓰기 (RANK_PACE, Game.rkT()).
+//   exam: { 등급 이름: [조항, ...] } 승급 심사 (옛 null = 심사 없음). 조항 = [용병단 수, 대장 아닌 대원 모두의 최소 단계(0 아무거나 · 1 상급 · 2 최상급),
+//         대장 아닌 대원 평균 레벨, 대장 최소 레벨]. 직속 용병단은 대장 포함 4명 이상이면 센다. 일반 대원·세력 정예의 단계는 직업(classTier),
+//         특별 용병(영웅)은 레벨로 (≥20 최상급 · ≥10 상급, Game.examTier). 등급 = min(명성 등급, 심사 등급 s.gateRank) (Game.rankIndex)
+//   midRep: 전투 모드 중반 명성 덤 (옛 null = Stats.KN.BM_MID_REP 2.25 그대로, 새 표 1.0 — 가장 높을 때 ×2)
+//   sealGate: 큰 봉인 준비 { rank, clauses, backstopDay } (옛 null = 없음). 길드가 rank 등급 + clauses 를 갖추기 전에는 큰 재앙이 깨어날 봉인이
+//         버틴다 (s.sealWait, js/faction.js sealHold). backstopDay 일이 지나면 준비와 상관없이 깨진다. 봉인의 속삭임이 깨는 봉인(그 세력이 몬 봉인·
+//         180일 붕괴)도 같은 길이라 준비를 기다린다. tbWait: 속삭임의 발동 판정(100~130일)까지 준비된 날부터 같은 길이의 창으로 미룬다.
+//         false(기본): 옛 창 그대로 — 봇 전투 16판에서 true 는 준비된 날 버티던 봉인이 없던 4판이 구원 305~352일로 밀렸다 (false 는 15판 197~262일 · 해방 1판)
+// 도구는 스크립트 앞머리에 var RANK_KNOBS = { pace: { exam: null } } 처럼 두어 덮어쓴다 (봇: SIM_RANK_KNOBS). 옛 표 전부: tools/sim/profiles/old_rank.json
+const RANK_TUNING = {
+  exam: null,
+  midRep: null,
+  sealGate: null,
+  pace: {
+    exam: { B: [[1, 1, 12, 10], [2, 0, 8, 0]], A: [[1, 2, 22, 20], [3, 1, 15, 0]], S: [[3, 2, 35, 30], [5, 1, 25, 0]] },
+    midRep: 1.0,
+    sealGate: { rank: 'S', clauses: [[3, 2, 50, 45], [5, 2, 46, 0]], backstopDay: 300, tbWait: false },
+  },
+};
+// 덮어쓰기: 객체는 깊이 합치고 배열·null 은 통째로 바꾼다 (js/classes.js mergeLv 와 같은 규칙 — data.js 가 먼저 읽혀 따로 둔다)
+const mergeRk = (dst, src) => Object.keys(src).forEach((k) => {
+  if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) mergeRk(dst[k], src[k]);
+  else dst[k] = src[k] && typeof src[k] === 'object' ? JSON.parse(JSON.stringify(src[k])) : src[k];
+});
+if (typeof RANK_KNOBS !== 'undefined' && RANK_KNOBS) mergeRk(RANK_TUNING, RANK_KNOBS);
+// 새 표 = 옛 표(pace 뺀 깊은 사본) 위에 pace 를 덮은 것. 판 중간에 바뀌지 않는다
+const RANK_PACE = (() => {
+  const t = JSON.parse(JSON.stringify({ ...RANK_TUNING, pace: undefined }));
+  if (RANK_TUNING.pace) mergeRk(t, RANK_TUNING.pace);
+  return t;
+})();
 
 const RANDOM_EVENTS = [
   {

@@ -2,7 +2,8 @@
 // Same Erden bot and seeds in both arms; old XP knobs only, not old game code.
 // Usage: node tools/sim/measure/d1-leveling-catchup.js roll|battle old|new|d1old|d1new [seed,...]   (Erden is the only world since 2026-12-02; SIM_WORLD=2 is still accepted)
 // Arms (late-growth rework, docs/plans/2026-12-04_late_growth_top_tier.md §3.4): both old and new are pace games (PACE_KNOBS on, so the bot's
-// pace-only rules are the same in both). old = tools/sim/profiles/old_growth.json as LEVEL_KNOBS (every growth value as before the rework),
+// pace-only rules are the same in both). old = tools/sim/profiles/old_growth.json as LEVEL_KNOBS (every growth value as before the rework)
+// + tools/sim/profiles/old_rank.json as RANK_KNOBS (no rank exam / seal readiness, mid-game rep bonus 2.25 — §3.3),
 // new = the pace table. d1old / d1new are the 12-02 D1 arms unchanged (switch off; d1old = the pre-12-02 XP knobs).
 // One JSON object per seed on stdout. Optional seed list shards the default cohort.
 const assert = require('node:assert/strict');
@@ -16,8 +17,9 @@ const chosen = selection ? selection.split(',').map(Number) : seeds;
 assert(chosen.every(n => seeds.includes(n)) && new Set(chosen).size === chosen.length);
 const d1Knobs = { missionXp: { base: 15, perStar: 18 }, trainXp: 5, catchUp: { perLevel: 0 } };
 const oldGrowth = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'profiles', 'old_growth.json'), 'utf8'));
+const oldRank = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'profiles', 'old_rank.json'), 'utf8'));
 const prelude = {
-  old: `var PACE_KNOBS = {on:true};\nvar LEVEL_KNOBS = ${JSON.stringify(oldGrowth)};`,
+  old: `var PACE_KNOBS = {on:true};\nvar LEVEL_KNOBS = ${JSON.stringify(oldGrowth)};\nvar RANK_KNOBS = ${JSON.stringify(oldRank)};`,
   new: 'var PACE_KNOBS = {on:true};',
   d1old: `var LEVEL_KNOBS = ${JSON.stringify(d1Knobs)};`,
   d1new: '',

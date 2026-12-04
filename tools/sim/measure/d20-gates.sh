@@ -5,7 +5,7 @@ cd "$here/../../.."
 out="${1:-/tmp/d20-gates}"
 mkdir -p "$out"
 # 「끈 상태」 md5 관문: 켜 둔 조정값이 끼지 않게 (SIM_PACE_KNOBS 가 남아 있으면 새 규칙 판으로 돈다)
-unset SIM_PACE_KNOBS SIM_UNIT_KNOBS SIM_SHADOW SIM_MERIT_KNOBS SIM_LEVEL_KNOBS SIM_ULT_KNOBS
+unset SIM_PACE_KNOBS SIM_UNIT_KNOBS SIM_SHADOW SIM_MERIT_KNOBS SIM_LEVEL_KNOBS SIM_ULT_KNOBS SIM_RANK_KNOBS SIM_PACE_BOT
 run(){ local name=$1; shift; ( "$@" > "$out/$name.log" 2>&1; echo $? > "$out/$name.exit" ) & }
 run plain bash -o pipefail -c 'SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum'
 run shadow-md5 bash -o pipefail -c 'SIM_JSON=1 SIM_SHADOW=1 node tools/sim/bot.js 6 200 | md5sum'
