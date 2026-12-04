@@ -15,13 +15,14 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Antigravity | `A7-lore-captains-heroes` | READY | (12-04, 주인 「이미지 막힌 동안 로어 셔틀이나 시켜」 — 한도가 풀리면 A3·A4 먼저) 대장 39·특별 용병 7 글을 정본(LORE·world_v2·lore/final)과 대조: 옛 대륙 흔적·표기·연표·스포일러·모순 표 + 인물 설정표 + 새 6명 모자란 대사 초안. 글만, 코드 수정 없음 (`tasks/A7-lore-captains-heroes.md`) |
-| Antigravity | `A6-ui-renewal-polish` | READY | (12-04, A7 다음 — A8 보다 먼저) UI 리뉴얼 다듬기: 계획서 §5 결론대로. 코드 고침 먼저(null 알약·출격 알약 뜻·소식줄·12px·상단바 초점 가림·주점 512×192·HUD 미리보기·폴백·문장 축소), 아이콘 다시 그리기는 그림 한도가 풀리면(시설 7 필수 → 장비 → 공통 → 특성, 회화풍) (`tasks/A6-ui-renewal-polish.md`) |
-| Antigravity | `A8-lore-whisper-heroes` | READY | (12-04, A7 다음) 봉인의 속삭임 영웅 5명 인물 글·대사, 속삭임 소식 문장 점검, 재앙 수장 6명 한마디. 글만 (`tasks/A8-lore-whisper-heroes.md`) |
+| Antigravity | `A7-lore-captains-heroes` | REVIEW | (12-04 `24a5818` 납품 — 44건, 총괄 검증·반영 중) (12-04, 주인 「이미지 막힌 동안 로어 셔틀이나 시켜」 — 한도가 풀리면 A3·A4 먼저) 대장 39·특별 용병 7 글을 정본(LORE·world_v2·lore/final)과 대조: 옛 대륙 흔적·표기·연표·스포일러·모순 표 + 인물 설정표 + 새 6명 모자란 대사 초안. 글만, 코드 수정 없음 (`tasks/A7-lore-captains-heroes.md`) |
+| Antigravity | `A6-ui-renewal-polish` | READY | (12-04 `73ab7c9` 1차 코드 다듬기 납품 — 총괄 결정성 검사·GPT Q60 화면 확인 중; **시설 7종 회화풍은 한도 풀리면 2차**) (12-04, A7 다음 — A8 보다 먼저) UI 리뉴얼 다듬기: 계획서 §5 결론대로. 코드 고침 먼저(null 알약·출격 알약 뜻·소식줄·12px·상단바 초점 가림·주점 512×192·HUD 미리보기·폴백·문장 축소), 아이콘 다시 그리기는 그림 한도가 풀리면(시설 7 필수 → 장비 → 공통 → 특성, 회화풍) (`tasks/A6-ui-renewal-polish.md`) |
+| Antigravity | `A8-lore-whisper-heroes` | REVIEW | (12-04 `4b99dd8` 납품 — 총괄 검증·반영 중) (12-04, A7 다음) 봉인의 속삭임 영웅 5명 인물 글·대사, 속삭임 소식 문장 점검, 재앙 수장 6명 한마디. 글만 (`tasks/A8-lore-whisper-heroes.md`) |
 | Antigravity | `A3-new-captain-portraits` | FIX | (**막힘 12-04: 그림 생성 모델 429 한도 — 리셋 뒤 바로**; 12-04, 주인 「레오폴트는 좀 새로 뽑자. 너무 닮았어.」) `captain_purifier.png` 한 장만 다시 — 대심문관과 후드·왼쪽 불꽃 지팡이 구도가 겹침. 후드 없이, 오른손바닥 위 불꽃, 횃불·화로 머리 없음. 요청서 고침. 나머지 5장은 등록 끝 (`tasks/A3-new-captain-portraits.md` THIS ROUND) |
 | Antigravity | `A4-new-emblems-captains-heroes` | READY | (**막힘 12-04: 429 한도 — A3 다음**; 12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
 | Antigravity | `A5-ui-renewal-draft` | **DONE** | (12-04, `4d57373` 검수 끝 — 두 검수 모두 「고쳐서」, 결론 계획서 §5 → A6) (12-04, 주인 「나머지 UI 는 완전히 안티그래비티 쪽에 맡겨 리뉴얼 — 초안은 거기서, 총괄·GPT 가 한 번씩 검수해 가장 타당한 방향으로 다듬기」, A3·A4 다음) UI 리뉴얼 초안: 방향 문서 + 전후 스크린샷 + `agent/antigravity` 위 동작하는 시제품(아이콘 아틀라스 초안 포함). 끝나면 멈춤 (`tasks/A5-ui-renewal-draft.md`, 계획 `plans/2026-12-04_ui_renewal.md`) |
-| GPT | `Q59-q58-fix-recheck` | REVIEW | (12-04) Q58 고침(`e135cfe`) 화면 재확인 — 재현 그대로 재게시 0, 고치기 전 저장의 남은 카드 사라짐, 승리 귀환·대조군 (`tasks/Q59-q58-fix-recheck.md`) |
+| GPT | `Q60-a6-polish-screen-check` | REVIEW | (12-04) UI 리뉴얼 A6 1차(`agent/antigravity` `4b99dd8`) 화면 확인 — Q57 재현 3건, null·404 폴백, 전투 중 HUD, 주점 512×192·12px·문장·장비 등급, 새 이모지 대체·HUD 할 일 칸, 옛 저장. 총괄 결정성 문 통과 (`tasks/Q60-a6-polish-screen-check.md`) |
+| GPT | `Q59-q58-fix-recheck` | **DONE** | (12-04, `d683949` 보고 합침 — 4항목 PASS, 새 FIX 없음) Q58 고침(`e135cfe`) 화면 재확인 — 재현 그대로 재게시 0, 고치기 전 저장의 남은 카드 사라짐, 승리 귀환·대조군 (`tasks/Q59-q58-fix-recheck.md`) |
 | GPT | `Q58-new-captains-screen-qa` | **DONE** | (12-04, `4751919` 보고 합침) 초상화·문구·3:3 떠남·속삭임 갈래·옛 저장·자질 켬 PASS. **FIX 1: 출격 중 맞수에게 떠난 대장의 영입 의뢰가 패배 귀환 뒤 다시 게시되어 재출격 가능** → 총괄이 고침(12-04): `capStale` — 떠난·합류한 대장의 영입 의뢰는 패배 뒤 다시 걸지 않고, 게시판·불러오기에서 내리고 출격을 막으며, 이겨도 장을 넘기지 않음. endings `captain-apart-repost` 추가, md5 그대로 |
 | GPT | `Q57-ui-renewal-review` | **DONE** | (12-04, `da20dd6` 보고 합침) 한 줄 판정 「고쳐서」 — 출격 알약이 외부 계약단을 안 셈, 상단바가 초점 가림, 소식줄 경고 잘림, null 알약. 결정성 문 통과. 계획서 §5 |
 | Claude | `M7-ui-renewal-review` | **DONE** | (12-04) 총괄 검수 「고쳐서」 + Q57 대조 결론 계획서 §5 → A6 |
