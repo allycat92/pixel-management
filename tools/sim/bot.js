@@ -28,6 +28,7 @@
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
+//   SIM_PACE_BOT=0|1 — 봇의 새 규칙 정책(침상·승급 금고)만 따로 (없으면 판의 s.paceRule 을 따름). 옛 값 묶음 검증: SIM_PACE_KNOBS on + SIM_LEVEL_KNOBS=old_growth.json + SIM_PACE_BOT=0
 //   SIM_PACE_KNOBS='{"on":true}' — 후반 성장 개편 켜기 (js/classes.js PACE_RULES, docs/plans/2026-12-04_late_growth_top_tier.md §3.2·§3.4). 게임 기본은 꺼짐.
 //                  켜면 새 게임에 s.paceRule = 1 이 붙고 그 판만 LEVEL_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
 //                  새 규칙 판에서 옛 성장 값 전부: SIM_LEVEL_KNOBS="$(cat tools/sim/profiles/old_growth.json)" (측정 도구의 「옛 판」 팔, d1-leveling-catchup.js old)
@@ -48,6 +49,7 @@ const ULT_KNOBS = process.env.SIM_ULT_KNOBS ? JSON.parse(process.env.SIM_ULT_KNO
 const MERIT_KNOBS = process.env.SIM_MERIT_KNOBS ? JSON.parse(process.env.SIM_MERIT_KNOBS) : null;
 const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_KNOBS) : null;
 const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
+const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   if (ULT_KNOBS) prelude = `var ULT_KNOBS = ${JSON.stringify(ULT_KNOBS)};\n${prelude}`;
@@ -241,7 +243,8 @@ function run(seed, days, mode, opts = {}) {
     // 후반 성장 개편 판(s.paceRule)만 켜는 봇 고침 둘 (docs/plans/2026-12-04_late_growth_top_tier.md §5). 끈 판은 옛 규칙 그대로 (md5 불변)
     //  1. 침상: 대장은 침상을 쓰지 않으니 G.bedsUsed() 로 센다 (옛 s.mercs.length 는 남는 대장까지 세어 5번째 용병단을 못 채웠다)
     //  2. 승급비: 아래 전직 줄
-    const paceBot = !!(G.pace && G.pace());
+    // SIM_PACE_BOT=0|1 로 봇 정책만 따로 끄고 켠다 (D21: 옛 값 묶음 P1old 를 옛 판과 맞춰 보려면 봇 정책도 옛 것이어야 함). 없으면 판의 표시를 따른다
+    const paceBot = PACE_BOT != null ? PACE_BOT : !!(G.pace && G.pace());
     const bedsFree = () => (paceBot ? G.bedsUsed() : s.mercs.length) < G.capacity();
     // 시설
     ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'].forEach((k) => {
