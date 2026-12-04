@@ -767,12 +767,12 @@ const CAPTAIN_ULT = {
   // ── 갈림길 3:3 새 대장 (4, 주인 12-03) — fx 는 모두 있는 것을 다시 씀 (새 레시피 없음), fire 는 가값 (GPT 재보정) ──
   purifier: { name: '심판의 불기둥', cat: 'D', fire: 0.92, trig: [['and', ['cluster', 3, 30], ULT_PRESS]], fx: 'siege', range: 160, aoe: 40, dmg: 2.8, dmg2: 1.6, delay: 1.5,
     desc: '사거리 160 범위 40 ×2.8 방어 무시, 1.5초 뒤 같은 자리 불길 ×1.6', was: '새 3단 12-03 (갈림길 3:3): 공성 기술자 「대공성 포격」 fx·모임 갈래 (위치 조건이라 ULT_PRESS). 첫 안 적 4명 모임·범위 36 ×1.9/×1.1 은 160판 중 5판만 발동(팀 0.88) — 검토 12-03: 3명 모임·범위 40 ×2.8/×1.6 (발동 307/320, 팀 1.326). fire 0.92 는 공성 기술자·떠돌이 마법사 꼴 가값 — GPT 재보정' },
-  censer: { name: '향로의 장막', cat: 'D', fire: 0.9, trig: [['and', ['foesNear', 3, 30], ['allyLowN', 2, 0.5]], ['and', ['selfHp', 0.35], ULT_PRESS]], fx: 'eternalnight', dur: 3.5, miss: 0.2, mul: 1.2,
-    desc: '3.5초 은신 (목표가 되지 않음) + 적 전원 기본기 빗나감 20% + 그동안 기본기 ×1.2', was: '새 2단 12-03 (갈림길 3:3): 밤의 여왕 「영원한 밤」 fx 를 2단 크기로, 둘러싸임 갈래에 ULT_PRESS_LEAD 꼴 압박. 첫 안(보호 P, 압박 없는 자기 체력 40% 갈래, 4.5초·빗나감 30%·×1.6)은 160판 중 159판 발동·팀 1.38 — 검토 12-03: 밤의 여왕과 같은 D, 자기 체력 35% 갈래에 ULT_PRESS, 3.5초·20%·×1.2 (팀 1.10). fire 0.9 는 밤의 여왕 0.92 꼴 가값 — GPT 재보정' },
-  mooncaller: { name: '달빛 성역', cat: 'P', fire: 0.6434, trig: [['allyLowN', 2, 0.5]], fx: 'sanctuary', r: 45, n: 6, every: 1, dmg: 0.45, regen: 0.03,
-    desc: '6초 동안 걷는 달빛 성역 (반경 45): 적 초당 ×0.45, 아군 초당 최대 체력 3% 회복', was: '새 2단 12-03 (갈림길 3:3): 순례 기사 「맨발의 행진」 fx, 조건은 철벽 수호자 것 — fire 빌림 (GPT 재보정)' },
-  rootkeeper: { name: '뿌리 감옥', cat: 'C', fire: 0.6, trig: [['and', ['foesNear', 3, 40, 1], ['selfHp', 0.75]]], fx: 'winter', r: 55, stun: 1.3, slow: 5, dmg: 1.2,
-    desc: '반경 55 적을 뿌리로 묶어 기절 1.3초 + 5초 둔화 + ×1.2', was: '새 2단 12-03 (갈림길 3:3): 서리 영주 「영원한 겨울」 fx (반경 60·기절 1.5·6초·×1.2) 를 조금 작게, 조건 적 4명 → 3명 — fire 는 서리 영주 0.533 보다 넓은 조건이라 가값 0.6 (GPT 재보정)' },
+  censer: { name: '향로의 장막', cat: 'D', fire: 0.65, trig: [['and', ['foesNear', 3, 30], ['allyLowN', 2, 0.5]], ['and', ['selfHp', 0.35], ULT_PRESS]], fx: 'eternalnight', dur: 3.5, miss: 0.2, mul: 1.2,
+    desc: '3.5초 은신 (목표가 되지 않음) + 적 전원 기본기 빗나감 20% + 그동안 기본기 ×1.2', was: '새 2단 12-03 (갈림길 3:3): 밤의 여왕 「영원한 밤」 fx 를 2단 크기로, 둘러싸임 갈래에 ULT_PRESS_LEAD 꼴 압박. 첫 안(보호 P, 압박 없는 자기 체력 40% 갈래, 4.5초·빗나감 30%·×1.6)은 160판 중 159판 발동·팀 1.38 — 검토 12-03: 밤의 여왕과 같은 D, 자기 체력 35% 갈래에 ULT_PRESS, 3.5초·20%·×1.2 (팀 1.10). fire 0.65 는 D16 재보정 (세 묶음 683/1050) — 키트 받음' },
+  mooncaller: { name: '달빛 성역', cat: 'P', fire: 0.455, trig: [['allyLowN', 2, 0.5]], fx: 'sanctuary', r: 45, n: 6, every: 1, dmg: 0.45, regen: 0.03,
+    desc: '6초 동안 걷는 달빛 성역 (반경 45): 적 초당 ×0.45, 아군 초당 최대 체력 3% 회복', was: '새 2단 12-03 (갈림길 3:3): 순례 기사 「맨발의 행진」 fx, 조건은 철벽 수호자 것 — fire 0.455 는 D16 재보정 (478/1050) — 키트 받음' },
+  rootkeeper: { name: '뿌리 감옥', cat: 'C', fire: 0.625, trig: [['and', ['foesNear', 3, 40, 1], ['selfHp', 0.75]]], fx: 'winter', r: 55, stun: 1.3, slow: 5, dmg: 1.2,
+    desc: '반경 55 적을 뿌리로 묶어 기절 1.3초 + 5초 둔화 + ×1.2', was: '새 2단 12-03 (갈림길 3:3): 서리 영주 「영원한 겨울」 fx (반경 60·기절 1.5·6초·×1.2) 를 조금 작게, 조건 적 4명 → 3명 — fire 는 서리 영주 0.533 보다 넓은 조건이라 D16 재보정 0.625 (656/1050) — 키트 받음' },
 };
 // 측정 도구용 덮어쓰기 (LEVEL_KNOBS 와 같은 방식): var ULT_KNOBS = { tune: { on: false }, ult: { blademaster: { dmg: 1.4 } }, press: 0.5, pressLead: ['allyLowN', 2, 0.5] } — 봇은 SIM_ULT_KNOBS
 if (typeof ULT_KNOBS !== 'undefined' && ULT_KNOBS) {
