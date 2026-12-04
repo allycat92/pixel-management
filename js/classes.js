@@ -27,7 +27,7 @@ function describeBattle(b) {
     if (b.stun) parts.push(`기절 ${b.stun}초`);
     if (b.drain) parts.push(`흡혈 ${pct(b.drain)}`);
     if (b.exec) parts.push(`빈사 대상 +${pct(b.exec)}`);
-    if (b.dot) parts.push(`독 초당 ×${b.dot[0]} ${b.dot[1]}초`);
+    if (b.dot) parts.push(`${b.shot === 'fire' ? '화상' : '독'} 초당 ×${b.dot[0]} ${b.dot[1]}초`);   // 불 투사체의 지속 피해는 「화상」 (정화의 불꽃 「화형의 원」, 12-03) — 엔진은 같은 dot
   }
   if (b.tgt === 'hurt' && b.buff) parts.push(`대상 ${b.buff.atk ? `공격 +${pct(b.buff.atk)}` : ''}${b.buff.def ? ` 받는 피해 -${pct(b.buff.def)}` : ''} ${b.buff.dur}초`);
   if (b.selfBuff) {
@@ -420,6 +420,26 @@ const CAPTAIN_CLASSES = {
   titan: cap('거인의 피', 'warrior', '거인족의 피를 이은 전사. 그가 땅을 치면 전열이 통째로 무너진다.', L('#5a3a2a', '#e8c86a', 'none', 'mace'),
     { name: '거인의 위압', power: 0.12, types: { hunt: 0.1 }, vsCalamity: 0.1 },
     [SK.melee('거인의 주먹', 1.35, 1.1, { aoe: 10, stun: 0.3 }), SK.melee('대지 강타', 1.8, 10, { aoe: 26, stun: 1.0 })], { str: 1, hp: 2 }),
+
+  // ── 갈림길 3:3 새 대장 (4, 주인 12-03) ── 교단 편 둘(정화의 불꽃·향로를 든 척후) + 엘프 편 둘(달빛 샘의 무녀·세계수의 뿌리지기).
+  // 그림·문장·걷기 부류 없음 (절차 외형 L() + CAPTAINS look, 문장 null, 걷기는 방식 기본값) — 그림은 나중에 Antigravity 일감
+  purifier: cap('성화 마도사', 'mage', '「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다.', L('#e8dcc0', '#e8622a', 'hood', 'staff'),
+    { name: '성화의 가르침', power: 0.04, cls: { mage: 0.12 }, types: { raid: 0.15, magic: 0.15 } },
+    // 새 3단 (12-03 갈림길 3:3) — 떠돌이 마법사(1.233) 틀 + 화상: 특기 dot 은 흑수 정예 「늪의 독」 꼴 (js/battle.js 2005)
+    [SK.shot('정화의 불씨', 'fire', 1.3, 85, 1.0, { aoe: 12 }), SK.shot('화형의 원', 'fire', 1.5, 90, 9, { aoe: 24, dot: [0.4, 5] })], { int: 1 }),
+  censer: cap('성전 척후', 'rogue', '성전 기사단보다 먼저 숲과 모래에 들어가는 척후. 향로 연기 속에서 칼날이 먼저 닿는다.', L('#d8cfb0', '#b8862a', 'hood', 'dagger'),
+    { name: '향로의 길잡이', power: 0.03, types: { raid: 0.15, rescue: 0.15, explore: 0.15 }, cls: { rogue: 0.08 }, party: { injury: 0.85 } },
+    // 새 2단 (12-03 갈림길 3:3) — 해적왕(1.002) 틀: 커틀러스 ×1.65/0.7초 꼴 + 범위 8, 특기는 범위 기절 연막탄 (투사체 curse — 단검 그림 대신 연기 소용돌이, 관통 0.5)
+    [SK.melee('향로 사슬', 1.6, 0.7, { aoe: 8 }), SK.shot('성향 연막탄', 'curse', 1.2, 60, 8, { aoe: 18, stun: 0.6 })], { dex: 0.5, hp: 0.5 }),
+  mooncaller: cap('달의 무녀', 'cleric', '달빛 샘의 의식을 지키는 엘프 무녀. 그녀의 노래가 닿는 곳에서는 상처가 달빛처럼 아문다.', L('#2f5a6a', '#c8d8f0', 'band', 'staff'),
+    { name: '달빛 샘의 의식', power: 0.04, types: { magic: 0.15, explore: 0.1 }, party: { injury: 0.75, death: 0.6 } },
+    // 새 2단 (12-03 갈림길 3:3) — 대심문관(0.987) 틀: 치유 ×1.6/1.05초·사거리 75, 특기는 「화형 선고」(×1.6 범위 16 기절 0.5) 자리의 저주 덩굴
+    [SK.heal('달빛 이슬', 1.6, 75, 1.05), SK.shot('가시 덩굴', 'curse', 1.5, 85, 9, { aoe: 16, stun: 0.6 })], { int: 0.5 }),
+  rootkeeper: cap('뿌리지기', 'warrior', '세계수 뿌리를 천 년 동안 지켜 온 늙은 엘프 전사. 그가 땅을 짚으면 뿌리가 일어나 적을 묶는다.', L('#3f5a2a', '#a7d26a', 'band', 'mace'),
+    { name: '뿌리의 맹세', power: 0.05, types: { hunt: 0.1, explore: 0.1, defense: 0.1 }, party: { injury: 0.85 } },
+    // 새 2단 (12-03 갈림길 3:3) — 서리 영주(0.955) 틀: 기본기는 「서리 도끼」(×1.9/1초 기절 0.2) 꼴, 특기는 「빙결 강타」(×1.5 범위 18 기절 0.8) 꼴을 조금 넓게.
+    // 검토 12-03: 기본기 범위 8·흡혈 10% 를 붙인 첫 안은 팀 지수 1.32 (2단 띠 0.95~1.20 넘음) — 범위·흡혈 뺌, 특기 범위 24 → 20 (d13-team-kit n160 1.158)
+    [SK.melee('옹이 곤봉', 1.85, 1.05, { stun: 0.2 }), SK.melee('뿌리 일으키기', 1.3, 9, { aoe: 20, stun: 0.8 })], { hp: 1.5 }),
 };
 Object.values(CAPTAIN_CLASSES).forEach((c) => { c.lead.desc = describeLead(c.lead); });
 const CAPTAIN_KEYS = Object.keys(CAPTAIN_CLASSES);
@@ -633,6 +653,11 @@ const CAPTAIN_P = {
   lightbearer: { name: '새벽의 약속', role: '지속 치유', desc: '반경 50 아군 초당 1.5% 회복, 받는 치유 +15%', aura: [{ r: 50, regen: 0.015, healIn: 0.15 }] },
   shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신; 자기 체력 +35%', onKill: { cdReset: true }, stealth: 4, self: { hp: 1.35 } },  // D12 받음 12-03, D13 확정: 1.25 는 새 묶음 켬 하락, 1.35 는 자기 빌드 판정으로 세 묶음 통과·일인군단 L20 1.838/1.127/1.004 — 단독 켬 1.00 넘음은 주인 참고 표시(문 아님). D11 시범 12-03: 갭 +35.2/+36.9 는 켬 팔이 이미 98% 라 궁극기를 깎아서는 못 줄인다(켬 1 SE 넘게 깎임·4단 1.70 위협, 독립 검토) — 끔 팔(0.709)을 올림. was 체력 보정 없음
   titan: { name: '거인의 위압', role: '거대 전열', desc: '자기 체력 +20%, 기절 면역; 체력 40% 이하 받는 피해 -30%; 반경 30 적 공격 -10%', self: { hp: 1.2, stunImm: true }, lowHp: { at: 0.4, dr: 0.3 }, debuff: { r: 30, atk: 0.1 } },
+  // ── 갈림길 3:3 새 대장 (4, 주인 12-03) ── 팀 지수는 tools/sim/measure/d13-team-kit.cjs <key> balanced 20 160 (대조 0.9976 으로 나눔, 12-03 검토 반영)
+  purifier: { name: '꺼지지 않는 불', role: '화상 누적', act: 1, desc: '가장 밀집한 적 무리를 노린다; 기본기로 맞힌 적에게 화상(초당 ×0.3, 4초, 3번까지 쌓임); 자기 범위 ×1.2', prefer: 'cluster', onHit: { dot: [0.3, 4, 3] }, self: { aoe: 1.2 } },  // 새 3단 12-03: 원소술사 노림 + 독술사 맹독 + 대마법사 범위
+  censer: { name: '성향 연막', role: '회피·연막 교란', act: 1, desc: '받는 기본기를 25% 확률로 피한다; 맞힌 적은 3초 동안 공격 -15%; 반경 24 아군이 체력 35% 이하가 되면 그 자리 반경 24 적의 기본기 빗나감 50% (3초, 10초에 한 번); 자기 체력 +25%', dodge: 0.25, onHit: { weaken: [0.15, 3] }, smoke: { r: 24, at: 0.35, miss: 0.5, dur: 3, every: 10 }, self: { hp: 1.25 } },  // 새 2단 12-03: 환영(phantom)·밀수꾼(smuggler) 대장판 + 해적왕식 체력 (검토 12-03: 체력 +40% → +25%, 팀 1.38 → 1.10 의 일부)
+  mooncaller: { name: '달빛 축복', role: '지속 치유·보호', desc: '반경 50 아군 초당 최대 체력 1% 회복; 자기 치유를 받은 아군 3초 받는 피해 -10%', aura: [{ r: 50, regen: 0.01 }], healBuff: { dr: 0.1, dur: 3 } },  // 새 2단 12-03: 대심문관 healBuff 그대로, 적 치유 끊기 대신 약한 재생
+  rootkeeper: { name: '천 년의 나이테', role: '재생 전열', desc: '자기 방어 +10%; 반경 30 적 이동 -20%·공격 -6%; 반경 40 아군 초당 최대 체력 0.4% 회복', self: { def: 1.1 }, debuff: { r: 30, spd: 0.2, atk: 0.06 }, aura: [{ r: 40, regen: 0.004 }] },  // 새 2단 12-03: 서리 영주 둔화 전열 + 작은 재생 (방어 +20% 대신 +10%). 검토 12-03: 첫 안(체력 +20%·재생 0.8%)은 팀 1.32 → 지금 1.158
 };
 Object.entries(CAPTAIN_P).forEach(([k, p]) => { CAPTAIN_CLASSES[k].lead.p = p; });
 
@@ -739,6 +764,15 @@ const CAPTAIN_ULT = {
   titan: { name: '대지 분쇄', cat: 'D', fire: 0.9133, trig: [['and', ['selfStunned'], ['selfHp', 0.8]], ['selfHp', 0.5]], fx: 'quake', aoe: 45, dmg: 2.8, stun: 1.5, dmg2: 1.4, delay: 1, imm: 8,
     // 거인의 피는 패시브로 기절 면역이라 「자기가 기절당하면」은 기절이 걸리려는 순간(면역으로 막아도)을 센다 (해석)
     desc: '범위 45 ×2.8 기절 1.5초, 1초 뒤 여진 ×1.4 + 자기 8초 기절 면역' },
+  // ── 갈림길 3:3 새 대장 (4, 주인 12-03) — fx 는 모두 있는 것을 다시 씀 (새 레시피 없음), fire 는 가값 (GPT 재보정) ──
+  purifier: { name: '심판의 불기둥', cat: 'D', fire: 0.92, trig: [['and', ['cluster', 3, 30], ULT_PRESS]], fx: 'siege', range: 160, aoe: 40, dmg: 2.8, dmg2: 1.6, delay: 1.5,
+    desc: '사거리 160 범위 40 ×2.8 방어 무시, 1.5초 뒤 같은 자리 불길 ×1.6', was: '새 3단 12-03 (갈림길 3:3): 공성 기술자 「대공성 포격」 fx·모임 갈래 (위치 조건이라 ULT_PRESS). 첫 안 적 4명 모임·범위 36 ×1.9/×1.1 은 160판 중 5판만 발동(팀 0.88) — 검토 12-03: 3명 모임·범위 40 ×2.8/×1.6 (발동 307/320, 팀 1.326). fire 0.92 는 공성 기술자·떠돌이 마법사 꼴 가값 — GPT 재보정' },
+  censer: { name: '향로의 장막', cat: 'D', fire: 0.9, trig: [['and', ['foesNear', 3, 30], ['allyLowN', 2, 0.5]], ['and', ['selfHp', 0.35], ULT_PRESS]], fx: 'eternalnight', dur: 3.5, miss: 0.2, mul: 1.2,
+    desc: '3.5초 은신 (목표가 되지 않음) + 적 전원 기본기 빗나감 20% + 그동안 기본기 ×1.2', was: '새 2단 12-03 (갈림길 3:3): 밤의 여왕 「영원한 밤」 fx 를 2단 크기로, 둘러싸임 갈래에 ULT_PRESS_LEAD 꼴 압박. 첫 안(보호 P, 압박 없는 자기 체력 40% 갈래, 4.5초·빗나감 30%·×1.6)은 160판 중 159판 발동·팀 1.38 — 검토 12-03: 밤의 여왕과 같은 D, 자기 체력 35% 갈래에 ULT_PRESS, 3.5초·20%·×1.2 (팀 1.10). fire 0.9 는 밤의 여왕 0.92 꼴 가값 — GPT 재보정' },
+  mooncaller: { name: '달빛 성역', cat: 'P', fire: 0.6434, trig: [['allyLowN', 2, 0.5]], fx: 'sanctuary', r: 45, n: 6, every: 1, dmg: 0.45, regen: 0.03,
+    desc: '6초 동안 걷는 달빛 성역 (반경 45): 적 초당 ×0.45, 아군 초당 최대 체력 3% 회복', was: '새 2단 12-03 (갈림길 3:3): 순례 기사 「맨발의 행진」 fx, 조건은 철벽 수호자 것 — fire 빌림 (GPT 재보정)' },
+  rootkeeper: { name: '뿌리 감옥', cat: 'C', fire: 0.6, trig: [['and', ['foesNear', 3, 40, 1], ['selfHp', 0.75]]], fx: 'winter', r: 55, stun: 1.3, slow: 5, dmg: 1.2,
+    desc: '반경 55 적을 뿌리로 묶어 기절 1.3초 + 5초 둔화 + ×1.2', was: '새 2단 12-03 (갈림길 3:3): 서리 영주 「영원한 겨울」 fx (반경 60·기절 1.5·6초·×1.2) 를 조금 작게, 조건 적 4명 → 3명 — fire 는 서리 영주 0.533 보다 넓은 조건이라 가값 0.6 (GPT 재보정)' },
 };
 // 측정 도구용 덮어쓰기 (LEVEL_KNOBS 와 같은 방식): var ULT_KNOBS = { tune: { on: false }, ult: { blademaster: { dmg: 1.4 } }, press: 0.5, pressLead: ['allyLowN', 2, 0.5] } — 봇은 SIM_ULT_KNOBS
 if (typeof ULT_KNOBS !== 'undefined' && ULT_KNOBS) {

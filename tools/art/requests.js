@@ -63,7 +63,11 @@ const FIGURE = {
   archmagus: 'ancient wise woman, very long white hair, star-embroidered robes, glowing staff',
   lightbearer: 'radiant young woman, long golden hair, white robes, soft light around her hands',
   shadowqueen: 'dangerous elegant woman in her thirties, long black hair, dark hood, twin daggers',
-  titan: 'giant man with giant-blood, long brown hair, enormous build, stone-like skin, huge maul',
+  titan: 'giant man with giant-blood, long brown hair, enormous build, stone-like skin, huge maul',  // 갈림길 3:3 새 대장 (12-03) — 그림은 아직 없음 (나중에 Antigravity 일감). 인물 설정만
+  purifier: 'zealous man in his forties, short dark-red hair, cream hooded fire-mage robes with orange flame trim, staff with a burning censer-like head',
+  censer: 'agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger',
+  mooncaller: 'serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm',
+  rootkeeper: 'ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots',
 };
 const HERO_FIGURE = {
   kai: 'young elf man, pointed ears, long blond hair, green ranger cloak, silver longbow',
