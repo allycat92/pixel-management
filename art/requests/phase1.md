@@ -3,7 +3,7 @@
 > 이 파일은 `node tools/art/requests.js`로 게임 데이터에서 자동 생성된다. 직접 고치지 말고 생성기를 고칠 것.
 > 공통 규칙은 `art/STYLE.md`, 작업 절차는 `art/README.md`를 따른다.
 
-총 51장 · 결과물은 `art/inbox/<file>`에 PNG로 넣는다.
+총 57장 · 결과물은 `art/inbox/<file>`에 PNG로 넣는다.
 
 ## 용병대장 초상화
 
@@ -32,7 +32,7 @@ sharp-eyed woman in her thirties, long dark-blue hair, officer hat, holds a bato
 - 파일: `captain_lancer.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
 
 ```
-weathered man in his late thirties, dented knight helmet under his arm or on, long lance. Class: 창기병 (warrior-type mercenary captain). 말과 창을 잃고도 기사의 돌격만은 잊지 않은 사내. Colors: skin #f2c9a0, hair #5a3720, outfit main color #3d5a9c, accent color #e8e4d8. Weapon: sword. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+weathered man in his late thirties, dented knight helmet under his arm or on, long lance. Class: 창기병 (warrior-type mercenary captain). 말과 영지를 잃고도 기사의 돌격만은 잊지 않은 사내. Colors: skin #f2c9a0, hair #5a3720, outfit main color #3d5a9c, accent color #e8e4d8. Weapon: sword. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
 ```
 
 ### 키아라 — 숲의 덫꾼 (덫사냥꾼)
@@ -236,6 +236,48 @@ dangerous elegant woman in her thirties, long black hair, dark hood, twin dagger
 
 ```
 giant man with giant-blood, long brown hair, enormous build, stone-like skin, huge maul. Class: 거인의 피 (warrior-type mercenary captain). 거인족의 피를 이은 전사. 그가 땅을 치면 전열이 통째로 무너진다. Colors: skin #c68a5c, hair #5a3720 (long), outfit main color #5a3a2a, accent color #e8c86a. Weapon: mace. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 레오폴트 — 정화의 불꽃 (성화 마도사)
+- 파일: `captain_purifier.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+zealous man in his forties, short dark-red hair, cream hooded fire-mage robes with orange flame trim, staff with a burning censer-like head. Class: 성화 마도사 (mage-type mercenary captain). 「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다. Colors: skin #f2c9a0, hair #8c2f2f, outfit main color #e8dcc0, accent color #e8622a. Weapon: staff. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 아그네스 — 향로를 든 척후 (성전 척후)
+- 파일: `captain_censer.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger. Class: 성전 척후 (rogue-type mercenary captain). 성전 기사단보다 먼저 숲과 모래에 들어가는 척후. 향로 연기 속에서 칼날이 먼저 닿는다. Colors: skin #e0ac7e, hair #5a3720 (long), outfit main color #d8cfb0, accent color #b8862a. Weapon: dagger. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 이슈린 — 달빛 샘의 무녀 (달의 무녀)
+- 파일: `captain_mooncaller.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm. Class: 달의 무녀 (cleric-type mercenary captain). 달빛 샘의 의식을 지키는 엘프 무녀. 그녀의 노래가 닿는 곳에서는 상처가 달빛처럼 아문다. Colors: skin #f5d6b8, hair #3a3f6b (long), outfit main color #2f5a6a, accent color #c8d8f0. Weapon: staff. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 아르보렌 — 세계수의 뿌리지기 (뿌리지기)
+- 파일: `captain_rootkeeper.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots. Class: 뿌리지기 (warrior-type mercenary captain). 세계수 뿌리를 천 년 동안 지켜 온 늙은 엘프 전사. 그가 땅을 짚으면 뿌리가 일어나 적을 묶는다. Colors: skin #f2c9a0, hair #d8d0b8 (long), outfit main color #3f5a2a, accent color #a7d26a. Weapon: mace. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 콘라트 — 성전 기사단장 (성전 기사)
+- 파일: `captain_crusader.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+stern man in his late thirties, short brown hair, cream crusader tabard with a crimson sun emblem over plate armor, open helm, longsword and a tall church banner on his back. Class: 성전 기사 (warrior-type mercenary captain). 성광 교단 성전 기사단을 이끄는 기사. 그의 깃발이 선 곳에서는 전열이 한 걸음도 물러서지 않는다. Colors: skin #f2c9a0, hair #6a4a2a, outfit main color #d8cfb0, accent color #9c2a2a. Weapon: sword. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
+```
+
+### 힐데가르트 — 성녀의 샘 파수대장 (성광 석궁수)
+- 파일: `captain_arbalest.png` · 생성 크기: 1024x1024 · 게임 내 크기: 128x128
+
+```
+composed woman in her thirties, long dark-brown braided hair, cream church surcoat with deep-blue trim over light mail, open-faced helm, heavy crossbow and a small holy-water flask at the belt. Class: 성광 석궁수 (archer-type mercenary captain). 성녀의 샘을 지키는 석궁대의 대장. 능선 위에서 쏜 화살이 샘에 닿으려는 것들을 먼저 멈춰 세운다. Colors: skin #e0ac7e, hair #4a2e1a (long), outfit main color #d8cfb0, accent color #3d5a9c. Weapon: bow. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).
 ```
 
 ## 특별 용병 초상화

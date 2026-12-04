@@ -24,6 +24,8 @@
 //   SIM_ULT_KNOBS='{"tune":{"on":false}}' — 대장 궁극기 조정값 덮어쓰기 (js/classes.js ULT_KNOBS: tune = ULT_TUNE, ult = 대장 키별 CAPTAIN_ULT 수, press = 「압박」 체력 기준).
 //                  on:false 는 전투 엔진만 끈다 (굴림 대응·예상은 그대로 — 켬/끔 승률 비교용)
 //   SIM_MERIT_KNOBS='{"on":true}' — 단별 합류 보상 켜기 (js/content.js CAPTAIN_MERIT: on, tiers.<단> = { lv, gear, vet, rep, pay } 덮어쓰기). 게임 기본은 꺼짐.
+//   SIM_UNIT_KNOBS='{"on":true}' — 일반 대원 자질(E~S)·고유 특성 켜기 (js/unit_rules.js UNIT_RULES: on, apt.<글자> = { mul, w, cost }, traits, traitCost
+//                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
@@ -34,17 +36,19 @@ const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
 // worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
-const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
 const LEVEL_KNOBS = process.env.SIM_LEVEL_KNOBS ? JSON.parse(process.env.SIM_LEVEL_KNOBS) : null;
 const ULT_KNOBS = process.env.SIM_ULT_KNOBS ? JSON.parse(process.env.SIM_ULT_KNOBS) : null;
 const MERIT_KNOBS = process.env.SIM_MERIT_KNOBS ? JSON.parse(process.env.SIM_MERIT_KNOBS) : null;
+const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_KNOBS) : null;
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   if (ULT_KNOBS) prelude = `var ULT_KNOBS = ${JSON.stringify(ULT_KNOBS)};\n${prelude}`;
   if (MERIT_KNOBS) prelude = `var MERIT_KNOBS = ${JSON.stringify(MERIT_KNOBS)};\n${prelude}`;
+  if (UNIT_KNOBS) prelude = `var UNIT_KNOBS = ${JSON.stringify(UNIT_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
