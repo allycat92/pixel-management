@@ -72,7 +72,8 @@ const Game = {
     // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
     // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
     // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
-    if (this.paceRulesOn()) s.paceRule = 3;
+    // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
+    if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -226,6 +227,9 @@ const Game = {
   // 시설 쪽 새 규칙 판: s.paceRule >= 3 (§7 — 1·2 로 만든 판은 시설 옛 효과 그대로)
   facPace() { return this.pace() && this.state.paceRule >= 3 && typeof FACILITY_PACE !== 'undefined'; },
   // 이 판의 시설 표 (js/data.js FACILITY_TUNING): 새 규칙 판은 FACILITY_PACE, 아니면 옛 표 (지금 효과 그대로)
+  // 영웅 개편·최종 결전 4부대 판: s.paceRule >= 4 (12-05 — 3 으로 만든 판은 옛 영웅·옛 최종 결전 그대로)
+  heroPace() { return this.pace() && this.state.paceRule >= 4 && typeof HERO_PACE !== 'undefined' && !HERO_PACE.off; },
+  kingsFinal() { return this.pace() && this.state.paceRule >= 4 && typeof KINGS !== 'undefined'; },
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
@@ -396,14 +400,28 @@ const Game = {
   },
   heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
+  // 영웅 개편 판의 장 색인: 완료 장 수, 2장짜리 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
+  heroIdx(m) {
+    const ch = this.heroCh(m);
+    if (!this.heroPace() || !m.hero || !HEROES[m.hero]) return ch;
+    return HEROES[m.hero].chapters.length === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+  },
+  // 굴림 판정의 영웅 배율: 새 판은 장 색인의 힘 예산, 옛 판은 각성 ×1.15
+  heroMul(m) {
+    if (this.heroPace()) return m.hcls ? HERO_PACE.mul[this.heroIdx(m)] : 1;
+    return m.awakened ? 1.15 : 1;
+  },
+  // 전투 능력치의 각성 배율: 새 판은 없음 (장 보상 — 전용 장비·패시브·스킬 강화가 대신한다)
+  heroBattleMul(m) { return !this.heroPace() && m.awakened ? 1.15 : 1; },
   // 레벨 상한은 모두 여기서 (새 규칙 판은 lvT().caps — 최상급·대장 60, 영웅 15→25→40→60)
   levelCap(m) {
     const C = this.lvT().caps;
     if (this.isCaptain(m)) return C ? C.captain : CAPTAIN_CAP;
+    if (m.hcls && this.heroPace()) return Math.max(HERO_PACE.caps[this.heroIdx(m)], m.joinLv || 0);
     if (m.hcls) return (C ? C.hero : HERO_CAPS)[this.heroCh(m)];
     return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
   },
-  heroCaps() { const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
+  heroCaps() { if (this.heroPace()) return HERO_PACE.caps; const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
   // 직업 단계 t(0 기본 · 1 상급 · 2 최상급)의 레벨 상한 — 이 판의 표 (새 규칙 판 [10,20,60], 옛 판 UNIT_TIERS 10·20·30). 화면의 직업 나무 제목도 이것을 읽는다
   tierCap(t) { const C = this.lvT().caps; return C ? C.unit[t] : UNIT_TIERS[t].cap; },
   classTier(m) { return m.master ? 2 : m.adv ? 1 : 0; },
@@ -412,7 +430,7 @@ const Game = {
     if (this.isCaptain(m)) return { ...CAPTAIN_CLASSES[m.cap].growth };
     if (m.hcls) {
       // 특별 용병: 이야기를 진행할수록 성장률이 대장 수준으로 오른다
-      const k = HERO_GROWTH[this.heroCh(m)], g = {};
+      const k = this.heroPace() ? HERO_PACE.growth[this.heroIdx(m)] : HERO_GROWTH[this.heroCh(m)], g = {};
       Object.entries(HERO_CLASSES[m.hcls].growth).forEach(([key, v]) => { g[key] = v * k; });
       return g;
     }
@@ -473,7 +491,11 @@ const Game = {
     if (this.isCaptain(m)) return [];
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls];
-      return [{ key: `hero:${m.hcls}`, name: H.name, skill: H.skill, fx: H.fx, scale: 1 + this.heroCh(m) * 0.25 }];
+      const out = [{ key: `hero:${m.hcls}`, name: H.name, skill: H.skill, fx: H.fx, scale: 1 + this.heroCh(m) * 0.25 }];
+      // 영웅 개편 판: 1장 전용 옵션이 굴림에서 거드는 의뢰 종류 +10% (HERO_REWARDS.roll)
+      const R = this.heroRewards(m);
+      if (R && R.roll && this.heroCh(m) >= 1) out.push({ key: `gear:${m.hcls}`, name: R.opt.name, skill: R.opt.name, fx: { self: { types: Object.fromEntries(R.roll.map((t) => [t, 0.1])) } } });
+      return out;
     }
     const c = this.currentClass(m);
     return [{ key: c.key, name: c.name, skill: c.skill, fx: c.fx }];
@@ -490,12 +512,28 @@ const Game = {
       return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [], ult: C.ult ? { key: m.cap, pow: m.level >= CAPTAIN_AWAKEN ? ULT_TUNE.awaken : 1 } : null };
     }
     const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
-    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: kit ? H.aideActs : H.acts, aide, kit, p: kit && H.p ? [H.p] : [] }; }
+    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: this.heroActs(m, kit), aide, kit, p: [...(kit && H.p ? [H.p] : []), ...this.heroPassives(m)] }; }
     const b = this.currentClass(m).b;
     const p = this.memberPassives(m);
     // 정예의 부관 패시브는 앞에 둔다: 노림(prefer)은 뒤의 것이 이기므로, 대원이 전직으로 고른 노림(예: 천공 사수 큰 적)이 세력 기본 노림을 대신한다
     if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
     return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
+  },
+  // 영웅 개편 판의 장 보상 (js/classes.js HERO_REWARDS): 1장 전용 옵션 · 2장 지휘 보조(용병단 오라)·개인 패시브. 칸과 무관하게 켜진다. 옛 판은 없음
+  heroRewards(m) { return this.heroPace() && m.hcls && typeof HERO_REWARDS !== 'undefined' ? HERO_REWARDS[m.hcls] || null : null; },
+  heroPassives(m) {
+    const R = this.heroRewards(m);
+    if (!R) return [];
+    const ch = this.heroCh(m), done = Math.max(ch, this.heroIdx(m) >= 3 ? 3 : 0), out = [];
+    if (done >= 1 && R.opt) out.push(R.opt);
+    if (done >= 2) { if (R.cmd) out.push(R.cmd); if (R.own) out.push(R.own); }
+    return out;
+  },
+  // 영웅의 액티브 [기본기, 특기]: 3장(장 색인 3)을 마치면 HERO_REWARDS.up 덮어쓰기 사본. aideKit — 부관 키트(aideActs) 쪽
+  heroActs(m, aideKit) {
+    const H = HERO_CLASSES[m.hcls], base = aideKit ? H.aideActs : H.acts, R = this.heroRewards(m);
+    if (!R || !R.up || this.heroIdx(m) < 3) return base;
+    return base.map((b, i) => (i === 0 ? { ...b, ...((aideKit && R.up.aideBasic) || R.up.basic) } : { ...b, ...R.up.special }));
   },
   // 대원의 전직 패시브: [상급, 최상급] (기본 직업은 없음)
   memberPassives(m) {
@@ -507,7 +545,7 @@ const Game = {
   // 부관 키트를 미리 본다 (모집 창·단원 카드): 이 단원이 부관 칸에 서면 쓸 [기본기, 특기]. 부관 키트가 없으면 null
   aideKitOf(m) {
     if (!this.hasAideKit(m)) return null;
-    if (m.hcls) return HERO_CLASSES[m.hcls].aideActs;
+    if (m.hcls) return this.heroActs(m, true);
     return [eliteAideBasic(this.currentClass(m).b), ELITE_AIDE[m.elite].special];
   },
   // 부관 칸에 서면 더해지는 전투 패시브 (미리 보기). 없으면 null
@@ -548,7 +586,7 @@ const Game = {
     }
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls], sc = 1 + this.heroCh(m) * 0.25;
-      return { actives: H.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
+      return { actives: this.heroActs(m, false).map((b) => ({ name: b.name, battle: describeBattle(b) })),
         passive: { name: H.skill, desc: `${describeFx(H.fx, battle)}${sc > 1 ? ` (효과 ×${sc})` : ''}` } };
     }
     const c = this.currentClass(m);
@@ -758,7 +796,7 @@ const Game = {
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) p *= 1.2;
     if (m.trait === 'northknight') p *= 1.05;
     if (m.trait === 'warcry') p *= 1.15;
-    if (m.awakened) p *= 1.15;
+    p *= this.heroMul(m);
     // 직업 계통 스킬
     let bonus = 0;
     this.classChain(m).forEach((c) => {
@@ -864,6 +902,7 @@ const Game = {
 
   returnEquipment(m) {
     Object.keys(m.equip).forEach((slot) => {
+      if (slot === 'sig') return;   // 영웅 전용 장비는 그 영웅과 함께 남는다 (영웅 개편 판)
       if (m.equip[slot]) { this.state.inventory.push(m.equip[slot]); m.equip[slot] = null; }
     });
   },

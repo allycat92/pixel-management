@@ -151,12 +151,28 @@ Object.assign(Game, {
   leader(c) { return this.state.mercs.find((m) => m.id === c.leaderId && m.companyId === c.id) || null; },
   cohesionMul(c) { return 0.9 + c.cohesion * 0.002; },
   // 대장의 지휘: 함께 출격한 대장이 없으면 -15%
-  leaderMul(c, type, ms, contract) {
+  // battle: 전투 능력치 쪽(js/stats.js parts) — 영웅 지휘 보조는 전투에선 오라 패시브가 맡으므로 굴림 보조항을 빼고 센다
+  leaderMul(c, type, ms, contract, battle) {
     const l = this.leader(c);
-    if (!l || (ms && !ms.includes(l))) return 0.85;
+    const hc = !battle && this.heroPace() ? this.heroCmdMul(c, type, ms) : null;
+    if (!l || (ms && !ms.includes(l))) return hc ? hc.noLead : 0.85;
     const lead = this.leadOf(l), k = this.leadScale(l);
     const vsCal = lead.vsCalamity && contract && (this.isCalamity(contract.target) || contract.boss || contract.final) ? lead.vsCalamity : 0;
-    return 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
+    const v = 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
+    return hc ? v * hc.mul : v;
+  },
+  // 영웅 개편 판의 2장 지휘 보조 (굴림): 2장 이상 영웅이 함께 출격하면 ×1.03, 그 영웅의 장기 의뢰면 +0.02. 대장 없는 출격 0.85 → 0.92 (오스윈 0.95).
+  // 같은 용병단에 둘이면 큰 것 하나. 없으면 null
+  heroCmdMul(c, type, ms) {
+    let best = null;
+    (ms || this.members(c)).forEach((m) => {
+      const R = m.hcls && this.heroRewards(m);
+      if (!R || !R.cmd || Math.max(this.heroCh(m), this.heroIdx(m) >= 3 ? 3 : 0) < 2) return;
+      const mul = 1.03 + (type && R.cmd.types && R.cmd.types.includes(type) ? 0.02 : 0), noLead = R.cmd.noLead || 0.92;
+      if (!best) best = { mul, noLead };
+      else { best.mul = Math.max(best.mul, mul); best.noLead = Math.max(best.noLead, noLead); }
+    });
+    return best;
   },
   // 대장의 직업별 지휘 보너스 (해당 기본 직업 대원에게)
   memberLeadMul(c, m, ms) {

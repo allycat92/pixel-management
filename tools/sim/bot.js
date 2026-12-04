@@ -29,6 +29,7 @@
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
 //   SIM_PACE_BOT=0|1 — 봇의 새 규칙 정책(침상·승급 금고)만 따로 (없으면 판의 s.paceRule 을 따름). 옛 값 묶음 검증: SIM_PACE_KNOBS on + SIM_LEVEL_KNOBS=old_growth.json + SIM_RANK_KNOBS=old_rank.json + SIM_FACILITY_KNOBS=old_facility.json + SIM_PACE_BOT=0
+//   SIM_HERO_KNOBS='{"off":true}' — 영웅 개편(paceRule 4, js/classes.js HERO_PACE) 끄기·표 덮어쓰기 (profiles/old_hero.json). SIM_PACE_KNOBS='{"on":true,"rule":3}' = 12-05 이전 켬 판
 //   SIM_PACE_KNOBS='{"on":true}' — 후반 성장 개편 켜기 (js/classes.js PACE_RULES, docs/plans/2026-12-04_late_growth_top_tier.md §3.2·§3.4). 게임 기본은 꺼짐.
 //                  켜면 새 게임에 s.paceRule = 3 이 붙고 그 판만 LEVEL_TUNING.pace·RANK_TUNING.pace·FACILITY_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
 //                  새 규칙 판에서 옛 성장 값 전부: SIM_LEVEL_KNOBS="$(cat tools/sim/profiles/old_growth.json)" (측정 도구의 「옛 판」 팔, d1-leveling-catchup.js old)
@@ -57,6 +58,7 @@ const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_
 const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
 const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
 const FACILITY_KNOBS = process.env.SIM_FACILITY_KNOBS ? JSON.parse(process.env.SIM_FACILITY_KNOBS) : null;
+const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
 function makeScript(extra = [], prelude = '') {
@@ -67,6 +69,7 @@ function makeScript(extra = [], prelude = '') {
   if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
   if (RANK_KNOBS) prelude = `var RANK_KNOBS = ${JSON.stringify(RANK_KNOBS)};\n${prelude}`;
   if (FACILITY_KNOBS) prelude = `var FACILITY_KNOBS = ${JSON.stringify(FACILITY_KNOBS)};\n${prelude}`;
+  if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')

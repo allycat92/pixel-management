@@ -161,8 +161,11 @@ const LEVEL_PACE = (() => {
 // 후반 성장 개편 스위치 (꺼 둠 — UNIT_RULES·CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임에만 s.paceRule = 3 이 붙고,
 // 그 판만 LEVEL_PACE 를 읽는다 (Game.pace() — 1 은 P1 때 만든 판: 성장 쪽만, 2 는 등급·봉인 쪽 RANK_PACE 도 — Game.rankPace(), 3 은 시설 쪽 FACILITY_PACE 도 — Game.facPace()).
 // 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
-const PACE_RULES = { on: false };
+// rule: 켰을 때 새 판에 붙일 번호. 4 = 영웅 개편(HERO_PACE, Game.heroPace()) + 최종 결전 4부대·사천왕(Game.kingsFinal()) — 12-05 주인 승인,
+//   docs/plans/2026-12-05_hero_rework.md · 2026-12-05_final_battle_four_kings.md. PACE_KNOBS = { on: true, rule: 3 } 이면 그 전 판(켬 md5 58813524) 재현
+const PACE_RULES = { on: false, rule: 4 };
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
+if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.rule != null) PACE_RULES.rule = PACE_KNOBS.rule;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;
 const PROMOTE_COST = UNIT_TIERS[1].cost;
 const MASTER_LEVEL = UNIT_TIERS[2].at;
@@ -498,6 +501,22 @@ const CAPTAIN_KEYS = Object.keys(CAPTAIN_CLASSES);
 // 액티브 2개(기본기 + 특기) + 고유 패시브(fx). 장을 마칠수록 레벨 상한·성장률·패시브가 강해진다.
 const HERO_CAPS = [15, 22, 30, 40];           // 완료한 장 수별 레벨 상한
 const HERO_GROWTH = [0.62, 0.75, 0.88, 1.0];  // 완료한 장 수별 성장률 배율
+// 영웅 개편 (paceRule >= 4 판만 — Game.heroPace(), docs/plans/2026-12-05_hero_rework.md §2 설계 A, 주인 12-05 성장률 A).
+// 장 색인(Game.heroIdx — 완료 장 수, 2장짜리 영웅은 idx2 로 마지막 장 = 끝 단계 3)마다 한 표: 영웅이 늘어도 공통 표는 그대로.
+//   gate: 장 i 가 열리는 레벨 · bond: 장 i 의 인연 조건(1장만 가볍게 — 시안 §9-1 권함) · caps: 색인별 레벨 상한 · growth: 색인별 성장률 배율
+//   mul: 색인별 힘 예산 (굴림 판정의 각성 ×1.15 대신 Game.heroMul — 전투는 실제 장 보상으로 강해진다) · joinLv: 등급 띠(unlock 1..5 = E..A)별 합류 레벨
+// 도구: var HERO_KNOBS = { ... } 로 덮음 (봇 SIM_HERO_KNOBS). HERO_KNOBS = { off: true } 면 paceRule 4 판도 옛 영웅 규칙(old_hero.json)
+const HERO_PACE = {
+  gate: [10, 15, 20],
+  bond: [2, 0, 0],
+  caps: [10, 15, 20, 60],
+  idx2: [0, 1, 3],
+  mul: [1, 1.20, 1.28, 1.40],
+  growth: [0.62, 0.80, 0.85, 0.85],
+  joinLv: [3, 3, 6, 10, 14, 18],
+  off: false,
+};
+if (typeof HERO_KNOBS !== 'undefined' && HERO_KNOBS) Object.assign(HERO_PACE, JSON.parse(JSON.stringify(HERO_KNOBS)));
 // aideActs: 부관 칸에 설 때만 쓰는 부관 키트 [강화 기본기, 특기] (5인 용병대 P1, 설계안 §5.2 — 부관 목표 e 1.5~1.8, 치유 H1.3~1.4).
 // 대원 칸에 서면 acts 그대로 (Q3). 전투 패시브 p (부관 칸일 때만) 는 아래 HERO_P (P2).
 const HERO_CLASSES = {
@@ -648,6 +667,70 @@ const HERO_P = {
   fallencommander: { name: '기사단 전법', role: '보호·지휘 승계', act: 1, desc: '반경 30 아군 피해 20% 대신 맞기; 용병단 받는 피해 -8%; 대장이 쓰러지면 대장 오라를 잇고, 용병단은 대장을 잃어도 패주하지 않는다', guard: { share: 0.2, r: 30 }, aura: [{ r: 'group', dr: 0.08 }], succeed: true },
 };
 Object.entries(HERO_P).forEach(([k, p]) => { HERO_CLASSES[k].p = p; });
+
+// 영웅 개편 장 보상 (paceRule >= 4 판만, docs/plans/2026-12-05_hero_rework.md §3·§4 — 값은 첫 시험값, GPT D22 키트 훑기로 다시 맞춘다. 이름은 가칭 → Antigravity A10).
+//   opt: 1장 전용 장비의 전용 옵션 (영웅마다 하나로 고정 — 주인 12-05; kind 'spec' 특화 | 'fill' 보완). 전투 패시브 어휘 그대로, 칸과 무관하게 켜진다
+//   cmd: 2장 지휘 보조 — 전투는 용병단 오라 패시브, 굴림은 Game.leaderMul 보조항(×1.03, 장기 의뢰면 +0.02, 대장 없는 출격 0.85 → noLead)
+//   own: 2장 개인 패시브 (그 영웅 자신, 칸 무관)
+//   up: 3장 스킬 강화 — 덮어쓰기 { basic, special, aideBasic? } (원래 acts·aideActs 는 그대로 — 옛 판 전투 불변). 각성 ×1.15 를 대신한다
+//   roll: 굴림에서 1장 전용 옵션이 거드는 의뢰 종류 (+10%)
+const HERO_REWARDS = {
+  silverscout: {
+    opt: { name: '천공의 시위', kind: 'spec', desc: '사거리 +15; 큰 적 피해 +20%', self: { range: 15 }, vsBig: 0.2 },
+    cmd: { name: '숲길 안내', desc: '용병단 이동 +10%, 원거리 공격 +5%', aura: [{ r: 'group', spd: 0.1 }, { r: 'group', atk: 0.05, ranged: true }], types: ['hunt', 'explore', 'escort'] },
+    own: { name: '사냥꾼의 눈', act: 1, desc: '체력 낮은 적을 노리고 그 적에게 +15%; 처치 시 특기 -1초', prefer: 'low', preferDmg: 0.15, onKill: { cdCut: 1 } },
+    up: { basic: { name: '은빛 화살·극', dmg: 1.15, cd: 0.95 }, special: { name: '숲의 비·극', hits: 6, stun: 0.3 }, aideBasic: { name: '은빛 화살·극', dmg: 1.1, cd: 0.6 } },
+    roll: ['hunt', 'explore'],
+  },
+  exsaint: {
+    opt: { name: '파문장의 인장', kind: 'fill', desc: '6초마다 반경 16 성광 폭발(공격 ×0.8); 체력 +10%', every: { cd: 6, dmg: 0.8, aoe: 16 }, self: { hp: 0.1 } },
+    cmd: { name: '들판의 행렬', desc: '용병단 초당 0.3% 회복, 기절 저항 20%', aura: [{ r: 'group', regen: 0.003, stunRes: 0.2 }], types: ['rescue', 'escort'] },
+    own: { name: '끝나지 않은 기도', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
+    up: { basic: { name: '들판의 기도·극', heal: 1.35, cd: 1.3 }, special: { name: '성녀의 기적·극', aoe: 40, buff: { def: 0.2, dur: 4 } }, aideBasic: { name: '들판의 기도·극', heal: 1.5, cd: 0.9 } },
+    roll: ['magic', 'rescue'],
+  },
+  outlaw: {
+    opt: { name: '피 맛 단검', kind: 'spec', act: 1, desc: '처치하면 반경 50 빈사 적에게 돌진, 처치마다 공격 +6% (3번)', onKill: { chain: 50, atk: 0.06, max: 3 } },
+    cmd: { name: '의적의 연락망', desc: '용병단 이동 +8%, 빈사 추가 피해 +5%', aura: [{ r: 'group', spd: 0.08, exec: 0.05 }], types: ['rescue', 'sabotage'] },
+    own: { name: '가면 바꿔 쓰기', desc: '처치마다 3초 은신, 체력 8% 회복', onKill: { stealth: 3, heal: 0.08 } },
+    up: { basic: { name: '가면의 칼날·극', exec: 0.5, cd: 0.6 }, special: { name: '연막과 단검·극', aoe: 20, stun: 1.2 } },
+    roll: ['rescue', 'sabotage'],
+  },
+  pitchampion: {
+    opt: { name: '끊어진 족쇄', kind: 'fill', desc: '기절 저항 60%; 기절에서 풀리면 3초 공격 +20%', self: { stunRes: 0.6 }, unstun: { atk: 0.2, dur: 3 } },
+    cmd: { name: '투기장의 환호', desc: '용병단 공격 +6%', aura: [{ r: 'group', atk: 0.06 }], types: ['hunt', 'raid', 'battle'] },
+    own: { name: '끝까지 선다', desc: '아군이 쓰러질 때마다 공격 +8% (3번)', allyDown: { atk: 0.08, max: 3 } },
+    up: { basic: { name: '투기장 일격·극', dmg: 1.3, aoe: 8 }, special: { name: '피의 함성·극', aoe: 22, stun: 0.5, selfBuff: { atk: 0.5, dur: 5 } }, aideBasic: { name: '투기장 일격·극', dmg: 1.6, aoe: 8 } },
+    roll: ['hunt', 'raid'],
+  },
+  towerheir: {
+    opt: { name: '마탑의 결계석', kind: 'fill', desc: '전투 시작 보호막 25%; 체력 40% 이하 보호막 20% 한 번', opening: { dur: 1, shield: 0.25 }, ward: { at: 0.4, shield: 0.2 } },
+    cmd: { name: '공개 강의', desc: '용병단 대기 -6%', aura: [{ r: 'group', cdr: 0.06 }], types: ['magic'] },
+    own: { name: '마력 역류', desc: '특기 뒤 기본기 2번 피해 ×1.3', afterSpecial: { n: 2, dmgMul: 1.3 } },
+    up: { basic: { name: '비전 화살·극', cd: 1.4, aoe: 12 }, special: { name: '금지된 주문·극', dmg: 2.5, cd: 9, dot: [0.3, 4] }, aideBasic: { name: '비전 화살·극', cd: 1.05, aoe: 14 } },
+    roll: ['magic', 'hunt'],
+  },
+  corsair: {
+    opt: { name: '선장의 권총집', kind: 'spec', desc: '사거리 +10; 첫 적중 뒤 5초 공격 +30%', self: { range: 10 }, firstHit: { atk: 0.3, dur: 5 } },
+    cmd: { name: '전원 승선', desc: '시작 6초 용병단 보호막 8%, 이동 +8%', opening: { dur: 6, shield: 0.08, spd: 0.08, scope: 'group' }, types: ['escort'] },
+    own: { name: '약탈 본능', desc: '처치마다 공격 +5% (4번), 특기 -0.5초', onKill: { atk: 0.05, max: 4, cdCut: 0.5 } },
+    up: { basic: { name: '쌍권총', dmg: 0.9, hits: 2 }, special: { name: '포격 지원·극', aoe: 24, stun: 0.8, cd: 9 }, aideBasic: { name: '쌍권총', dmg: 1.05, hits: 2 } },
+    roll: ['escort', 'raid'],
+  },
+  fallencommander: {
+    opt: { name: '옛 군기', kind: 'fill', desc: '공격 +15%; 맞힌 적 3초 공격 -10%', self: { atk: 0.15 }, onHit: { weaken: [0.1, 3] } },
+    cmd: { name: '재건된 기사단', desc: '용병단 받는 피해 -5%, 기절 저항 20%', aura: [{ r: 'group', dr: 0.05, stunRes: 0.2 }], types: ['defense', 'warDefense', 'battle'], noLead: 0.95 },
+    own: { name: '마지막 기사', act: 1, desc: '체력 30% 이하 받는 피해 -30%, 반경 30 적 3초 도발', lowHp: { at: 0.3, dr: 0.3 }, taunt: { r: 30, dur: 3, at: 0.3 } },
+    up: { basic: { name: '기사의 검·극', dmg: 1.1, aoe: 10, stun: 0.3 }, special: { name: '방진 명령·극', cd: 9, buff: { def: 0.45, atk: 0.1, dur: 6 } }, aideBasic: { name: '기사의 검·극', dmg: 1.45, aoe: 10, stun: 0.3 } },
+    roll: ['defense', 'battle'],
+  },
+};
+// 지휘 보조(cmd)의 전투 패시브 꼴: 오라는 「용병단」 반경, 역할 문구
+Object.values(HERO_REWARDS).forEach((R) => {
+  R.opt.role = R.opt.role || (R.opt.kind === 'spec' ? '전용 장비 · 특화' : '전용 장비 · 보완');
+  R.cmd.role = R.cmd.role || '지휘 보조';
+  R.own.role = R.own.role || '개인 패시브';
+});
 
 // 세력 정예 부관 (§5.3): 부관 칸일 때만. 특성 의뢰 효과는 부관 칸에서 조금 강화 (ELITE_AIDE_TRAIT, 굴림·능력치 모두)
 const ELITE_AIDE_P = {

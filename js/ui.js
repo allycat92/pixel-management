@@ -78,6 +78,15 @@ const UI = (() => {
     const next = HEROES[m.hero].chapters[hs ? hs.ch : 0];
     const ch = Game.heroCh(m);
     const total = Game.heroStoryLength(m);
+    if (Game.heroPace()) {
+      // 영웅 개편 판 (HERO_PACE): 장은 레벨 관문 + 가벼운 인연, 상한·성장률은 장 색인 표 (옛 HERO_CAPS 를 보이던 버그 고침)
+      const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0;
+      const nextIdx = next ? (total === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch + 1, 2)] : ch + 1) : null;
+      return el('div', { class: 'hero-line' },
+        el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
+        next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
+        el('div', { class: 'small muted', text: `이야기 ${ch}/${total}장 · 레벨 상한 ${Game.levelCap(m)} · 성장률 ×${HERO_PACE.growth[idx]}${next ? ` (다음 장: 상한 ${HERO_PACE.caps[nextIdx]})` : ''}` }));
+    }
     return el('div', { class: 'hero-line' },
       el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
       next ? el('span', { class: 'muted small', text: ` 인연 ${m.bond}/${next.bond}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),

@@ -283,7 +283,7 @@ const Stats = (() => {
     // 정예 부관의 특성 강화 (5인 용병대 P2, 설계안 §5.3): 부관 칸에서 부관 키트를 쓰면 왕실 근위 +30%·북부 기사도 +8%·전쟁 함성 +20%
     if (m.elite && ctx.company && ELITE_AIDE_TRAIT[m.trait] && (m.trait !== 'royalguard' || ['defense', 'warDefense', 'battle'].includes(type))
       && Game.isAide(m, ctx.company) && Game.hasAideKit(m)) t *= ELITE_AIDE_TRAIT[m.trait];
-    if (m.awakened) t *= 1.15;
+    t *= Game.heroBattleMul(m);
     let bonus = 0;
     Game.classChain(m).forEach((c) => {
       const self = c.fx && c.fx.self;
@@ -299,7 +299,7 @@ const Stats = (() => {
       const rivals = others.filter((x) => Game.rel(m, x) <= RIVAL_REL).length;
       p.bond = (1 + 0.08 * Math.min(friends, 2)) * Math.pow(0.9, rivals) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
     }
-    p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
+    p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract, true) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
     p.apt = type ? aptOf(m, type) : 1;
     p.aid = ctx.aid || 1;
     return p;

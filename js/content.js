@@ -78,7 +78,7 @@ const BOSSES = {
 
 // ───────── 장비 ─────────
 const STAT_NAMES = { str: '힘', dex: '민첩', int: '지력', hp: '체력' };
-const SLOT_NAMES = { weapon: '무기', armor: '방어구', trinket: '장신구' };
+const SLOT_NAMES = { weapon: '무기', armor: '방어구', trinket: '장신구', sig: '전용' };   // sig: 영웅 전용 장비 칸 (영웅 개편 판만)
 const TIERS = [
   null,
   { name: '낡은', mul: 1, price: 60, color: '#9a8a7a' },

@@ -1054,7 +1054,10 @@ Object.assign(Game, {
     const m = this.baseMerc('unit', H.style, H.base);
     m.hero = key; m.hcls = h.hcls;
     if (!this.state.heroes[key]) this.state.heroes[key] = { appeared: true, hired: false, ch: 0, dead: false };
-    for (let i = 1; i < h.level; i++) this.levelUp(m, true);
+    // 영웅 개편 판: 등급 띠별 합류 레벨 (HERO_PACE.joinLv — 늦게 오는 영웅이 주력보다 한참 낮지 않게). 상한은 이 레벨 밑으로 안 내려간다 (levelCap)
+    const joinLv = this.heroPace() ? Math.max(h.level, HERO_PACE.joinLv[Math.min(h.unlock, HERO_PACE.joinLv.length - 1)] || 0) : h.level;
+    if (this.heroPace()) m.joinLv = joinLv;
+    for (let i = 1; i < joinLv; i++) this.levelUp(m, true);
     m.name = h.name; m.trait = h.trait; m.title = h.title;
     m.look = { cls: H.style, hcls: h.hcls, ...h.look };
     return m;
@@ -1074,7 +1077,7 @@ Object.assign(Game, {
     s.mercs.filter((m) => m.hero).forEach((m) => {
       const hs = s.heroes[m.hero], h = HEROES[m.hero];
       const ch = h.chapters[hs.ch];
-      if (!ch || m.bond < ch.bond || !this.provinceOpen(ch.province)) return;
+      if (!ch || !this.heroChapterReady(m, hs.ch, ch) || !this.provinceOpen(ch.province)) return;
       const posted = s.contracts.some((c) => c.story && c.story.hero === m.hero)
         || s.missions.some((mi) => mi.contract.story && mi.contract.story.hero === m.hero);
       if (posted) return;
@@ -1096,6 +1099,12 @@ Object.assign(Game, {
     });
   },
 
+  // 장이 열리는 조건: 옛 판은 인연만, 영웅 개편 판은 레벨 관문(HERO_PACE.gate) + 가벼운 인연(HERO_PACE.bond)
+  heroChapterReady(m, i, ch) {
+    if (!this.heroPace()) return m.bond >= ch.bond;
+    return m.level >= (HERO_PACE.gate[i] || 0) && m.bond >= (HERO_PACE.bond[i] || 0);
+  },
+
   completeStory(story) {
     const s = this.state;
     const h = HEROES[story.hero], hs = s.heroes[story.hero];
@@ -1105,10 +1114,22 @@ Object.assign(Game, {
     if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)
     const rw = ch.reward;
     const gains = [];
-    if (rw.item) {
+    if (rw.item && m && this.heroPace()) {
+      // 영웅 개편 판: 1장 장비는 그 영웅의 넷째 칸 「전용」에 바로 낀다 (일반 장비 3칸을 빼앗지 않음, 판매·해제 없음) + 전용 옵션 (HERO_REWARDS.opt)
+      const it = this.makeUniqueItem(rw.item);
+      it.slot = 'sig'; it.hero = story.hero;
+      m.equip.sig = it;
+      const R = this.heroRewards(m);
+      gains.push(`전용 장비 「${it.name}」${R && R.opt ? ` — ${R.opt.name}` : ''}`);
+    } else if (rw.item) {
       const it = this.makeUniqueItem(rw.item);
       s.inventory.push(it);
       gains.push(`전설 장비 「${it.name}」`);
+    }
+    if (this.heroPace() && m) {
+      const R = this.heroRewards(m), idx = this.heroIdx(m);
+      if (R && story.ch === 1 && R.cmd) gains.push(`지휘 보조 「${R.cmd.name}」 · 개인 패시브 「${R.own.name}」`);
+      if (R && idx >= 3 && R.up) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
     }
     if (rw.stats && m) {
       Object.entries(rw.stats).forEach(([k, v]) => { m[k === 'hp' ? 'maxHp' : k] += v; });
@@ -1117,7 +1138,7 @@ Object.assign(Game, {
     if (rw.rep) { s.rep += rw.rep; gains.push(`명성 +${rw.rep}`); }
     if (rw.standing) Object.entries(rw.standing).forEach(([f, d]) => { this.changeStanding(f, d); gains.push(`${FACTIONS[f].short} 평판 ${d > 0 ? '+' : ''}${d}`); });
     if (rw.newTitle && m) { m.title = rw.newTitle; gains.push(`칭호 「${rw.newTitle}」`); }
-    if (rw.awaken && m) { m.awakened = true; gains.push(`${m.name} 각성 (전투력 +15%)`); }
+    if (rw.awaken && m && !this.heroPace()) { m.awakened = true; gains.push(`${m.name} 각성 (전투력 +15%)`); }
     this.log(`${h.name}의 이야기 「${ch.title}」 완료! ${gains.join(', ')}`, 'good');
     s.pendingReports.push({ special: 'dialog', hero: story.hero, title: `${ch.title} — 완료`, lines: ch.after, foot: gains.join(' · '),
       choice: ch.choice ? { hero: story.hero, ch: story.ch } : null });
