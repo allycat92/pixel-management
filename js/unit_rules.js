@@ -4,7 +4,7 @@
 //   apt[g]: mul — Lv1 기초치(힘·민첩·지력·체력)와 성장률(growthOf 전체: 기본 + 상급·마스터) 둘 다에 곱한다 (주인 답 1가·2나).
 //           승급 보너스는 자질과 무관. w — 나올 비율(가중치). cost — 고용비 배율 (§2.3)
 //   traits: 특성 가중치 (평범 55 · 좋은 25 · 거래형 12 · 나쁜 8, §3). traitGroup·traitCost: 무리별 고용비 배율
-//   (거래형은 주급 공식에서 이미 탐욕 ×1.3 / 성실 ×0.8 로 갈린다)
+//   (거래형은 주급 공식에서 이미 탐욕 ×1.3 / 성실 ×0.8 로 갈린다 — 고용비의 기본값은 특성을 뺀 주급으로 잡아 두 번 걸리지 않게)
 // 자질·특성이 없는 대원(시작 3명·세력 정예·측정 도구의 makeUnit(cls, L)·옛 저장)은 C·평범으로 읽는다.
 // on: false — 게임에서는 끔. 도구는 스크립트 앞머리에 var UNIT_KNOBS = { on: true } (봇: SIM_UNIT_KNOBS).
 const UNIT_RULES = {
@@ -23,7 +23,9 @@ const UNIT_RULES = {
 };
 if (typeof UNIT_KNOBS !== 'undefined' && UNIT_KNOBS) {
   if (UNIT_KNOBS.on != null) UNIT_RULES.on = !!UNIT_KNOBS.on;
-  Object.entries(UNIT_KNOBS.apt || {}).forEach(([g, v]) => Object.assign(UNIT_RULES.apt[g], v));
+  // 모르는 자질 글자는 새로 만들지 않고 건너뛴다 (도구 오타로 죽지 않게)
+  Object.entries(UNIT_KNOBS.apt || {}).forEach(([g, v]) => { if (UNIT_RULES.apt[g]) Object.assign(UNIT_RULES.apt[g], v); });
   if (UNIT_KNOBS.traits) Object.assign(UNIT_RULES.traits, UNIT_KNOBS.traits);
+  if (UNIT_KNOBS.traitGroup) Object.assign(UNIT_RULES.traitGroup, UNIT_KNOBS.traitGroup);
   if (UNIT_KNOBS.traitCost) Object.assign(UNIT_RULES.traitCost, UNIT_KNOBS.traitCost);
 }

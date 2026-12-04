@@ -547,11 +547,12 @@ const Game = {
     if (m.trait === 'diligent') w *= 0.8;
     return Math.round(w);
   },
-  // 일반 대원에 자질·특성이 있으면 × 자질 배율 × 특성 무리 배율 (js/unit_rules.js, §2.3·§3). 없으면(C·평범) 지금 값 그대로
+  // 일반 대원에 자질·특성이 있으면 (§2.3 「고용비는 주급과 따로」) 특성을 뺀 주급 × 신병 2 / 숙련병 3 을 기본값으로
+  // × 자질 배율 × 특성 무리 배율 (js/unit_rules.js, §3). 탐욕·성실은 주급에서 이미 갈리므로 기본값에는 넣지 않는다. 없으면(C·평범) 지금 값 그대로
   hireCost(m) {
-    const base = this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2);
-    if (!this.isOrdinaryUnit(m) || (!m.apt && (!m.trait || m.trait === 'none'))) return base;
-    return Math.round(base * this.natureCostMul(m));
+    const mul = m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2;
+    if (!this.isOrdinaryUnit(m) || (!m.apt && (!m.trait || m.trait === 'none'))) return this.wage(m) * mul;
+    return Math.round(this.wage({ ...m, trait: 'none' }) * mul * this.natureCostMul(m));
   },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
@@ -568,7 +569,8 @@ const Game = {
     s.gold -= cost;
     // 자질 규칙 판: 만들 때 한 번 자질·특성을 굴린다 (소금 주사위 — 세계 난수를 더 쓰지 않는다). baseMerc 가 s.nextId 를 새 대원 id 로 쓴다
     // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
-    const nat = this.unitRulesOn() && s.unitRule ? this.rollUnitNature(s.nextId) : null;
+    // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
+    const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
     const m = this.makeUnit(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
     s.mercs.push(m);
     const natText = nat ? `, 자질 ${m.apt}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}` : '';

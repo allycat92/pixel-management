@@ -227,14 +227,20 @@ const UI = (() => {
     if (!Game.isOrdinaryUnit(m) || m.trait === 'none') return null;
     const caps = Game.captainClashes(m);
     if (!caps.length) return null;
-    const who = caps.map((c) => `${c.name}(${TRAITS[c.trait].name})`).join(', ');
-    return el('div', { class: 'small warn clash-line', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다',
-      text: `⚠ 대장 ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 (${TRAITS[m.trait].name})` });
+    // 「○○ 용병단 대장 바렌(용맹)과 상극」 (§3) — 대장이 용병단에 없으면 이름만
+    const who = caps.map((c) => {
+      const co = c.companyId != null && Game.company(c.companyId);
+      return `${co ? `${co.name} ` : ''}대장 ${c.name}(${TRAITS[c.trait].name})`;
+    }).join(', ');
+    return el('div', { class: 'small warn clash-line', title: `${TRAITS[m.trait].name} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다`,
+      text: `⚠ ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다` });
   }
-  // 자질·특성을 반영한 고용 시세 (지금 모집소는 단추 값으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3)
-  function natureCostText(m) {
-    if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.trait === 'none')) return '';
-    return ` · 시세 ${Game.hireCost(m)}`;
+  // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
+  // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
+  function natureCostSpan(m) {
+    if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.trait === 'none')) return null;
+    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 모집소는 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
+      text: ` · 몸값 ${Game.hireCost(m)}` });
   }
 
   // 단원 카드 (모집소 지원자, 단원 상세 창)
@@ -273,7 +279,8 @@ const UI = (() => {
       opts.recruit ? null : equipRow(m),
       opts.recruit ? null : relationLine(m),
       el('div', { class: 'card-foot' },
-        el('span', { class: 'muted', text: `주급 ${Game.wage(m)}${natureCostText(m)}` }),
+        natureCostSpan(m) ? el('span', { class: 'muted' }, el('span', { class: 'nowrap', text: `주급 ${Game.wage(m)}` }), natureCostSpan(m))
+          : el('span', { class: 'muted', text: `주급 ${Game.wage(m)}` }),
         el('div', { class: 'btns' }, opts.actions || [])));
   }
 
@@ -383,7 +390,7 @@ const UI = (() => {
         }))));
     openModal(el('div', {},
       el('h2', {}, mini(m.look), ` ${m.name}의 직업 계통 — 현재 ${Game.className(m)} 레벨 ${m.level}`),
-      el('p', { class: 'muted small', text: (Game.state.unitRule ? `대원은 모집할 때 정해지는 자질(E~S, 기초 능력치·성장률 배율)과 성격 특성이 있습니다 — ${m.name}: 자질 ${Game.unitApt(m) || 'C'}. 같은 직업·레벨·자질이면 능력치가 같고, 승급할 때마다`
+      el('p', { class: 'muted small', text: (Game.unitApt(m) ? `대원은 모집할 때 정해지는 자질(E~S, 기초 능력치·성장률 배율)과 성격 특성이 있습니다 — ${m.name}: 자질 ${Game.unitApt(m)}. 같은 직업·레벨·자질이면 능력치가 같고, 승급할 때마다`
         : '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다') + ' 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 상급 전직 때 전투 패시브 하나, 최상급 전직 때 하나를 더 받아 둘 다 씁니다 — ◆ 역할은 노리는 적·대신 맞기·은신처럼 전투에서 하는 일을 바꿉니다. 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
       tree,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '뒤로', onclick: () => openMerc(m.id) }))));

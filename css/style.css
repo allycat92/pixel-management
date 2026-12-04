@@ -314,8 +314,9 @@ h3 { font-size: 14px; margin: 8px 0; }
 .apt-C { background: #2c2a33; color: #d8d4c8; }
 .apt-B { background: #24452f; color: #a8e6b0; }
 .apt-A { background: #1f3f63; color: #a8d4ff; }
-.apt-S { background: #8a6210; color: #fff4b0; }
+.apt-S { background: #5a2a78; color: #f3d6ff; border-color: #c9a0e8; } /* 특별 특성 칩(.trait.unique 금색)과 다르게 */
 .clash-line { margin: 2px 0; }
+.nowrap { white-space: nowrap; }
 .bar { display: flex; }
 .bar-bonus { background: #7ed3c8; }
 .stat-val.boosted { color: #7ed3c8; }
