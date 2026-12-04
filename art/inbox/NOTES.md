@@ -2360,3 +2360,34 @@ CHECK: 6장 모두 1024×1024 투명 RGBA PNG, `tools/art/process.py` 동일 절
 본 방법: 6장 1024×1024 원본 + `process.py` 모의 128×128 개별 6장 + `art/inbox/review/a3_portraits_compare.png`(기존 교단 2명 `saintknight`·`inquisitorlord` 및 엘프 `elfwarden`과 128px 1× 및 4× 나란히 대조) 육안 검수.
 남은 걱정: `captain_purifier`는 구도가 `inquisitorlord`와 유사하나 크림 로브·주황 불꽃·둥근 향로 머리로 색과 인상이 명확히 갈림; 최종 선택은 주인 확인 대기.
 
+## A3 - purifier v2 (FIX)
+- `captain_purifier.png` (레오폴트 — 성화 마도사, 2차): 총괄 지적(`inquisitorlord`와 실루엣 중복) 반영. 후드·모자·횃불 화로 전부 제거하고 맨머리(뒤로 쓸어넘긴 짧은 짙은 적갈색 머리 `#8c2f2f`, 날카로운 눈매, 오른쪽 턱의 낡은 화상 흉터)로 전면 재제작. 높은 깃의 크림색·금박 성직 예복(`#e8dcc0`) + 주황 불꽃 장식(`#e8622a`), 가슴 높이로 들어 올린 빈 오른손바닥 위에 떠 있는 작은 주황 불꽃, 왼쪽 어깨에 기대어 세운 얇고 소박한 지팡이(불 없는 작은 금빛 태양 원반 머리) 구성. 1024×1024 투명 RGBA PNG, 마젠타·배경 잔여 0px.
+- 비교 시트: `art/inbox/review/a3_purifier_v2_compare.png` (`captain_purifier` v2 + `captain_inquisitorlord` + `captain_saintknight` + `captain_lightbearer`, 위 128px 1× / 아래 4× 나란히 대조). 나머지 5명(`censer`·`crusader`·`arbalest`·`mooncaller`·`rootkeeper`)은 그대로 유지.
+
+## 판정 — A3 purifier v2
+결과: 통과
+본 방법: 1024×1024 원본 + `art/inbox/review/a3_purifier_v2_compare.png`(128px 1× 및 4×에서 `inquisitorlord`·`saintknight`·`lightbearer` 3명과 나란히 대조) 육안 검수.
+남은 걱정: 없음. 맨머리·높은 깃·손바닥 작은 불꽃·어깨 지팡이로 `inquisitorlord`(어두운 후드·화로) 및 `lightbearer`(여성·광배)와 실루엣·배색·인상이 완전히 분리됨.
+
+## A4 - new emblems (6 unique + 5 erden bosses)
+- `art/inbox/ui/sym/unique128.png`: 896×896 RGBA (7×7, 칸 128×128). 기존 0~39번 칸은 `assets/art/ui/unique_emblems.png`에서 바이트 단위 동일 복사(검증 통과), 40~45번 6칸 추가, 46~48번 투명. 전 신규 칸 반투명 테두리 픽셀 0개(하드 알파).
+  - 40 (`purifier` 레오폴트): 크림·금빛 받침의 작은 화로 그릇과 솟아오르는 주황 불꽃 (기존 30번 `lightbearer` 등불과 분리)
+  - 41 (`censer` 아그네스): 대각선 짧은 강철 단검 + 작은 사슬 향로와 은은한 연기 한 줄 (기존 24번 `inquisitorlord` 대형 적색 향로와 분리)
+  - 42 (`mooncaller` 이슈린): 청록·은빛 초승달 지팡이 끝과 아래 수면 파문 (기존 31번 `shadowqueen` 어두운 관과 분리)
+  - 43 (`rootkeeper` 아르보렌): 이끼 낀 뿌리가 감긴 나무 철퇴와 연두빛 룬 (기존 20번 `elfwarden` 참나무 잎·1번 `ironwall` 방패와 분리)
+  - 44 (`crusader` 콘라트): 크림·진홍·금빛 태양 문장 방패와 세운 장검 (기존 `class_emblems` 7번 깃발과 분리)
+  - 45 (`arbalest` 힐데가르트): 청·금빛 장식의 정면 소형 석궁과 장전된 볼트 (기존 `class_emblems` 16번 측면 대형 석궁과 분리)
+- `art/inbox/ui/sym/enemy_erden128.png`: 896×512 RGBA (7×4, 칸 128×128). 기존 0~22번 칸은 `assets/art/ui/enemy_emblems_erden.png`에서 바이트 단위 동일 복사(검증 통과), 23~27번 5칸 추가. 전 신규 칸 반투명 테두리 픽셀 0개(하드 알파).
+  - 23 (`잿불의 기사 브란트`): 불타는 잿불이 휘감긴 흑철 창끝 (기존 `class_emblems` 0번 은빛 직검과 분리)
+  - 24 (`검은 서약의 성기사 오르텐`): 짙은 자주 수정이 박힌 흑철 가시 철퇴 (기존 `class_emblems` 27번 금빛 저울과 분리)
+  - 25 (`서리 망령 기사 에이리크`): 얼음 결정으로 벼린 푸른 대검 (기존 `class_emblems` 9번 날개 성검과 분리)
+  - 26 (`시든 궁수 리샤엘`): 이끼 낀 가시 덩굴 활과 교차한 화살 (기존 `class_emblems` 1번 단순 나무 활과 분리)
+  - 27 (`익사한 제독 볼크`): 녹슨 쇠사슬과 청록 따개비가 얽힌 대형 철제 닻 (기존 19번 심연 종과 분리)
+- 비교 시트: `art/inbox/review/a4_preview.png` (신규 11종 128/48/24px를 파랑·빨강 원 및 금테 육각 배지 위에서 겹치면 안 되는 기존 문장과 나란히 배치). NovelAI·외부 아이콘 미사용, `assets/`·`js/` 미수정.
+
+## 판정 — A4
+결과: 통과
+본 방법: `unique128.png`·`enemy_erden128.png` 원본 시트 전체 + `art/inbox/review/a4_preview.png`(128/48/24px 배지 대조) 육안 검수 + 스크립트 자동 검증(기존 0~39/0~22번 바이트 동일, 신규 11종 반투명 알파 0px, 고립 점 제거).
+남은 걱정: 없음. 24px에서도 11종 모두 겹치지 않는 실루엣으로 즉시 구별됨.
+
+
