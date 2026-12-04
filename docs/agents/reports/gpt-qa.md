@@ -8363,3 +8363,366 @@ main은 off/on | battle/roll | 8101, 9001, 9101, 9801부터 각각 48시드의 3
 정확한 실행 목록: `node tools/sim/battle.js 100`; `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`; `SIM_JSON=1 SIM_SHADOW=1 node tools/sim/bot.js 6 200 | md5sum`; `SIM_MERIT_KNOBS='{"on":true}' SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`; `node tools/sim/shadow.js 6 200 --check`; `node tools/fxpreview/check.js`; `node tools/world/check.js`; `python3 tools/world/export_v2.py --check`; `node tools/sim/endings.js 8 365`.
 
 **결정성 결과:** 끔 일반·그림자 md5 모두 `f8ad1ff1862445ed23631993da1a639a`, 켬 참고 md5 `6547507a535d0d88510881e30b6b3a90`. 전투 400판 승패 불일치 0, 편성 간격 405그룹 통과. 그림자 888전 재실행·JSON·단계 재생·종료 후 차이 모두 0. FX, 월드, 월드 내보내기, 엔딩 전부 통과.
+
+## D16-new-fork-captains-and-merit-fix
+
+검증 기준 `49a630aad68a55f4538718b94e2b3406c173e608`. 게임·봇 정책 파일 변경 없음.
+
+| 항목 | 결정 권고 | 수치와 이유 |
+|---|---|---|
+| 정화의 불꽃 레오폴트 | **유지(임시)**: 궁극기 ×2.8·화상 3중첩. 확정 받음 아님. | 팀 1.300/1.326. 압도 발동 35.4%/37.5%로 두 기준 풀 모두 25% 초과, 갭은 +30.0/+35.1%p. ×2.5는 갭 +27.5/+33.3으로 낮추지만 압도 발동은 그대로이고 n80 팀 1.235로 띠 밖. ×3.0·화상 2중첩도 압도 문 실패. 피해 수치보다 발동 조건을 다음 단일 축으로 검증. |
+| 향로를 든 척후 아그네스 | **받음**: 체력 ×1.25, 궁극기 ×1.2 유지. | 팀 1.091/1.114, 갭 +14.3/+18.1%p, 압도 8.0%/12.6%. 체력 ×1.4도 범위 안이나 현행을 고칠 필요 없음. |
+| 달빛 샘의 무녀 이슈린 | **받음**: 재생 초당 1.0% 유지. | 팀 1.069/1.073, 갭 +2.8/+17.5%p, 압도 2.8%/2.7%. 1.4%는 기본기(끔) 0.914로 올리지만 새 풀 켬 백중 −3.2%p, 현행 켬은 이미 목표 안. |
+| 세계수의 뿌리지기 아르보렌 | **받음**: 재생 0.4%, 기본기 ×1.85 유지. | 팀 1.186/1.158, 갭 +13.6/+23.7%p, 압도 7.5%/13.6%. ×1.95는 n80 팀 1.216으로 상단 밖. 재생 0으로 뺄 이유도 없음. |
+| 단별 합류 보상 안 A | **끔 유지**. 실제 상급만 세는 안 A는 유지 권고. | 전투 240쌍에서 패배 0→1(단측 p=.50), 200일 초과 25→23(p=.676, D15의 장기전 증가 재현 안 됨). 목표 밖 영입은 19→22(블록별 합). D90 금고 짝 중앙 +2.52% [−4.02, +10.23], 하위 10% 2,066→1,939. 수용 기준 불통과로 켜지 않음. |
+
+발동률 재보정 후보(고정 3풀 균등 합산): 레오폴트 **0.801**(841/1050, 기존 .920), 아그네스 **0.650**(683/1050, 기존 .900), 이슈린 **0.455**(478/1050, 기존 .6434), 아르보렌 **0.625**(656/1050, 기존 .600). 옛/새만 쓰면 각각 **.797/.647/.453/.636**. 아르보렌의 균형 셸 0회는 궁극기 미작동을 뜻하지 않는다. 레오폴트의 발동 조건을 바꾸면 .801을 그대로 쓰지 말고 다시 맞춘다.
+
+**영입.** 전투 끔/켬 각각 144판에서 교단↔부족, 교단↔엘프 3:3 동시 합류는 두 갈림 모두 **0판**. 끔에서 교단/부족/엘프 아무나 합류는 블록별 15/23/15, 18/23/13, 16/21/13판. 레오폴트는 맞수에 72/144, 아그네스는 69/144로 예비의 「약 절반」 재현. 카토 한 명이 각각 53·48판을 막았다. 구조를 바꾸라는 결론은 아니며, 목표에 맞는 판단은 총괄·주인 몫이다.
+
+전투 끔→켬 합류(9001·9101·9801): 레오폴트 4/6/7→6/6/5, 아그네스 9/11/6→6/8/7, 이슈린 14/8/7→12/12/11, 아르보렌 14/10/10→15/11/16. 빛의 사도 9/6/7→4/6/5로 전부 3단 범위. 대마도사는 7/5/8→7/13/9, 이번 끔 3블록에서는 11이 재현되지 않았고 켬 9101만 목표 초과. 목표 밖 인원 수 8/3/8→10/5/7로 순 3건 증가(블록별 합).
+
+**단별 끄기(각 240판).** 2단과 3단을 각각 빼면 1044 패배가 사라졌고, 4단을 빼면 그대로였다. 2단 제거는 그 시드의 끔 경로(구원 D155, D90/D120 금고 4,079/16,358)를 되찾았고, 3단 제거는 별도 경로(구원 D188, 금고 336/199)였다. 200일 초과는 켬 23 / 2단 제거 27 / 3단 제거 25 / 4단 제거 23. 켬 대비 D90 차의 신뢰구간은 모든 팔에서 0을 포함하거나(2·3단), 0에 고정(4단). **1044의 경로에는 2·3단이 모두 관여하지만, 어느 단이 보편적으로 꼬리를 만든다고 단정할 수 없다.** 따로 줄일 보상은 추천하지 않는다.
+
+### A. 키트 및 발동
+
+L20 균형 편성의 적 체력 50% 승률 지점 ÷ 대조군. 고정 후보 풀 archive blob 및 원시 파일 MD5 24/24 일치. 후보는 원본 시드·의뢰·적·파티를 보존하고 선두 대장만 변경. 동일 궁극기 중복 제외. 백중·압도는 각각 해당 시안의 궁극기 끔 편성 예상, 비교용 현행 켬도 같은 백중 표본. Δ 하락이 현행 1 SE 이상이면 유보. 발동 fire는 5예상띠×2시기 제한 표본을 모두 합친 기술값(새 자연 모집 발생률 아님). 셋째 풀은 참고.
+
+| 대장/축 | n80 OFF/ON | n160 OFF/ON | 옛/새/셋째 fire |
+|---|---|---|---|
+| purifier/stock | 0.843/1.300 | 0.874/1.326 | 279/350 (0.797) · 279/350 (0.797) · 283/350 (0.809) |
+| purifier/ult-2.5 | 0.843/1.235 | 0.874/1.257 | 279/350 (0.797) · 279/350 (0.797) · 283/350 (0.809) |
+| purifier/burn-2 | 0.825/1.294 | 0.867/1.316 | 278/350 (0.794) · 281/350 (0.803) · 283/350 (0.809) |
+| purifier/ult-3 | 0.843/1.345 | 0.874/1.370 | 279/350 (0.797) · 279/350 (0.797) · 283/350 (0.809) |
+| censer/stock | 0.838/1.091 | 0.861/1.114 | 224/350 (0.640) · 229/350 (0.654) · 230/350 (0.657) |
+| censer/ult-1.1 | 0.838/1.044 | 0.861/1.071 | 224/350 (0.640) · 229/350 (0.654) · 230/350 (0.657) |
+| censer/hp-1.4 | 0.875/1.126 | 0.894/1.155 | 216/350 (0.617) · 222/350 (0.634) · 216/350 (0.617) |
+| mooncaller/stock | 0.814/1.069 | 0.842/1.073 | 158/350 (0.451) · 159/350 (0.454) · 161/350 (0.460) |
+| mooncaller/regen-1.4 | 0.924/1.168 | 0.914/1.176 | 151/350 (0.431) · 154/350 (0.440) · 154/350 (0.440) |
+| rootkeeper/stock | 1.186/1.186 | 1.158/1.158 | 219/350 (0.626) · 226/350 (0.646) · 211/350 (0.603) |
+| rootkeeper/regen-0 | 1.146/1.146 | 1.127/1.127 | 219/350 (0.626) · 227/350 (0.649) · 215/350 (0.614) |
+| rootkeeper/basic-1.95 | 1.216/1.216 | 1.193/1.193 | 217/350 (0.620) · 226/350 (0.646) · 208/350 (0.594) |
+
+| 대장/축/풀 | 백중 OFF→ON | 갭 %p | 압도 발동 | 현행 켬→시안 켬 %p (1SE) | 예상 띠 이동 |
+|---|---|---|---|---|---|
+| purifier/stock/old | 49→73/80 | +30.0 | 29/82 (35.4%) | +0.0 (3.2) | 0 |
+| purifier/stock/new | 35→55/57 | +35.1 | 30/80 (37.5%) | +0.0 (2.4) | 0 |
+| purifier/stock/third | 40→66/69 | +37.7 | 31/80 (38.8%) | +0.0 (2.5) | 0 |
+| purifier/ult-2.5/old | 49→71/80 | +27.5 | 29/82 (35.4%) | -2.5 (3.2) | 0 |
+| purifier/ult-2.5/new | 35→54/57 | +33.3 | 30/80 (37.5%) | -1.8 (2.4) | 0 |
+| purifier/ult-2.5/third | 40→66/69 | +37.7 | 31/80 (38.8%) | +0.0 (2.5) | 0 |
+| purifier/burn-2/old | 45→73/80 | +35.0 | 30/82 (36.6%) | +0.0 (3.2) | 0 |
+| purifier/burn-2/new | 35→56/57 | +36.8 | 30/80 (37.5%) | +1.8 (2.4) | 0 |
+| purifier/burn-2/third | 39→65/69 | +37.7 | 30/80 (37.5%) | -1.4 (2.5) | 0 |
+| purifier/ult-3/old | 49→75/80 | +32.5 | 29/82 (35.4%) | +2.5 (3.2) | 0 |
+| purifier/ult-3/new | 35→55/57 | +35.1 | 30/80 (37.5%) | +0.0 (2.4) | 0 |
+| purifier/ult-3/third | 40→68/69 | +40.6 | 31/80 (38.8%) | +2.9 (2.5) | 0 |
+| censer/stock/old | 23→33/70 | +14.3 | 7/88 (8.0%) | +0.0 (6.0) | 0 |
+| censer/stock/new | 22→35/72 | +18.1 | 11/87 (12.6%) | +0.0 (5.9) | 0 |
+| censer/stock/third | 20→33/69 | +18.8 | 12/83 (14.5%) | +0.0 (6.0) | 0 |
+| censer/ult-1.1/old | 23→34/70 | +15.7 | 7/88 (8.0%) | +1.4 (6.0) | 0 |
+| censer/ult-1.1/new | 22→31/72 | +12.5 | 11/87 (12.6%) | -5.6 (5.9) | 0 |
+| censer/ult-1.1/third | 20→34/69 | +20.3 | 12/83 (14.5%) | +1.4 (6.0) | 0 |
+| censer/hp-1.4/old | 25→33/71 | +11.3 | 6/90 (6.7%) | +2.8 (5.9) | 20 |
+| censer/hp-1.4/new | 24→40/73 | +21.9 | 10/92 (10.9%) | +8.2 (5.8) | 18 |
+| censer/hp-1.4/third | 17→27/67 | +14.9 | 8/86 (9.3%) | +1.5 (6.0) | 18 |
+| mooncaller/stock/old | 45→47/72 | +2.8 | 2/72 (2.8%) | +0.0 (5.6) | 0 |
+| mooncaller/stock/new | 38→49/63 | +17.5 | 2/74 (2.7%) | +0.0 (5.2) | 0 |
+| mooncaller/stock/third | 24→35/51 | +21.6 | 4/74 (5.4%) | +0.0 (6.5) | 0 |
+| mooncaller/regen-1.4/old | 44→49/72 | +6.9 | 1/72 (1.4%) | +2.8 (5.6) | 0 |
+| mooncaller/regen-1.4/new | 39→47/63 | +12.7 | 3/74 (4.1%) | -3.2 (5.2) | 0 |
+| mooncaller/regen-1.4/third | 27→36/51 | +17.6 | 2/74 (2.7%) | +2.0 (6.5) | 0 |
+| rootkeeper/stock/old | 20→28/59 | +13.6 | 5/67 (7.5%) | +0.0 (6.5) | 0 |
+| rootkeeper/stock/new | 16→30/59 | +23.7 | 9/66 (13.6%) | +0.0 (6.5) | 0 |
+| rootkeeper/stock/third | 18→27/57 | +15.8 | 4/71 (5.6%) | +0.0 (6.6) | 0 |
+| rootkeeper/regen-0/old | 19→29/53 | +18.9 | 2/62 (3.2%) | -3.8 (6.8) | 57 |
+| rootkeeper/regen-0/new | 12→25/51 | +25.5 | 9/64 (14.1%) | -2.0 (7.0) | 33 |
+| rootkeeper/regen-0/third | 22→27/57 | +8.8 | 2/65 (3.1%) | -5.3 (6.6) | 46 |
+| rootkeeper/basic-1.95/old | 22→28/60 | +10.0 | 4/68 (5.9%) | +1.7 (6.4) | 12 |
+| rootkeeper/basic-1.95/new | 17→31/60 | +23.3 | 8/68 (11.8%) | +0.0 (6.5) | 9 |
+| rootkeeper/basic-1.95/third | 19→29/62 | +16.1 | 2/71 (2.8%) | +0.0 (6.3) | 9 |
+
+아르보렌 균형 진단: `{"runs": 160, "cast": 0, "alive3Melee": 0, "near3": 0, "lowHp": 160, "both": 0, "eligible": 0, "maxNear": 2}`. 숫자는 조건을 한 번이라도 만족한 판 수. 근접 적 세 명이 반경 40 안 + 자기 체력 ≤75% 필요.
+
+### B. 영입·3:3 갈림
+
+전투를 본 판정, 굴림을 참고. 표의 통과/합류는 켬과 끔을 따로 표기. 엔딩 당일 checkCaptains 전이만 제외하고 실제 최종 귀환·직접 합류 유지.
+
+#### battle
+
+| 대장/단 | 9001 끔→켬, 통과/합류 | 9101 끔→켬, 통과/합류 | 9801 끔→켬, 통과/합류 |
+|---|---|---|---|
+| hexer/1 | 31/27 → 27/20 (안→안) | 28/22 → 27/19 (안→↓) | 28/24 → 28/25 (안→안) |
+| liberator/1 | 24/23 → 22/19 (안→↓) | 24/22 → 27/26 (안→안) | 28/21 → 26/22 (안→안) |
+| pirateking/1 | 39/27 → 36/24 (안→안) | 40/25 → 40/27 (안→안) | 39/29 → 38/29 (안→안) |
+| saintknight/1 | 22/14 → 23/15 (↓→↓) | 23/17 → 22/15 (↓→↓) | 18/13 → 21/15 (↓→↓) |
+| shadowlord/1 | 48/48 → 48/48 (안→안) | 48/47 → 48/47 (안→안) | 48/47 → 48/47 (안→안) |
+| admiral/2 | 15/11 → 16/14 (안→안) | 14/8 → 15/12 (안→안) | 20/16 → 19/15 (안→안) |
+| bard/2 | 15/15 → 15/15 (안→안) | 9/9 → 9/9 (안→안) | 10/10 → 10/10 (안→안) |
+| censer/2 | 13/9 → 11/6 (안→↓) | 14/11 → 12/8 (안→안) | 9/6 → 11/7 (↓→↓) |
+| demonhunter/2 | 17/15 → 23/10 (안→안) | 19/12 → 18/14 (안→안) | 22/12 → 17/9 (안→안) |
+| frostjarl/2 | 10/7 → 10/8 (↓→안) | 13/10 → 13/10 (안→안) | 10/9 → 10/8 (안→안) |
+| inquisitorlord/2 | 15/9 → 15/10 (안→안) | 13/9 → 12/7 (안→↓) | 16/13 → 12/6 (안→↓) |
+| khan/2 | 9/7 → 9/7 (↓→↓) | 12/8 → 10/10 (안→안) | 13/8 → 10/8 (안→안) |
+| mooncaller/2 | 16/14 → 16/12 (안→안) | 9/8 → 19/12 (안→안) | 11/7 → 17/11 (↓→안) |
+| pilgrim/2 | 18/18 → 25/23 (안→↑) | 17/16 → 16/14 (안→안) | 24/23 → 23/22 (↑→↑) |
+| rootkeeper/2 | 15/14 → 18/15 (안→안) | 12/10 → 13/11 (안→안) | 14/10 → 18/16 (안→안) |
+| siegemaster/2 | 8/3 → 10/7 (↓→↓) | 8/7 → 9/8 (↓→안) | 5/3 → 6/5 (↓→↓) |
+| spellblade/2 | 22/14 → 24/14 (안→안) | 18/13 → 27/19 (안→안) | 23/15 → 21/13 (안→안) |
+| warlord/2 | 22/13 → 23/17 (안→안) | 19/13 → 21/14 (안→안) | 24/15 → 23/15 (안→안) |
+| windhunter/2 | 16/16 → 16/16 (안→안) | 11/11 → 11/11 (안→안) | 17/17 → 17/17 (안→안) |
+| archmagus/3 | 9/7 → 10/7 (안→안) | 8/5 → 14/13 (안→↑) | 14/8 → 11/9 (안→안) |
+| beastmaster/3 | 11/11 → 14/15 (↑→↑) | 7/7 → 5/5 (안→안) | 18/18 → 16/16 (↑→↑) |
+| elfwarden/3 | 11/10 → 9/7 (안→안) | 6/5 → 6/6 (안→안) | 14/10 → 11/10 (안→안) |
+| lightbearer/3 | 14/9 → 8/4 (안→안) | 7/6 → 8/6 (안→안) | 13/7 → 10/5 (안→안) |
+| purifier/3 | 6/4 → 10/6 (안→안) | 8/6 → 7/6 (안→안) | 7/7 → 8/5 (안→안) |
+| runesmith/3 | 12/12 → 12/12 (↑→↑) | 9/10 → 7/7 (안→안) | 12/12 → 10/10 (↑→안) |
+| dragonslayer/4 | 6/7 → 5/4 (↑→↑) | 1/0 → 0/0 (안→안) | 4/3 → 5/6 (안→↑) |
+| shadowqueen/4 | 1/1 → 1/1 (안→안) | 4/3 → 2/2 (안→안) | 5/3 → 2/0 (안→안) |
+| titan/4 | 7/6 → 5/4 (↑→↑) | 5/4 → 4/6 (↑→↑) | 8/4 → 4/3 (↑→안) |
+
+#### roll
+
+| 대장/단 | 9001 끔→켬, 통과/합류 | 9101 끔→켬, 통과/합류 | 9801 끔→켬, 통과/합류 |
+|---|---|---|---|
+| hexer/1 | 25/24 → 24/24 (안→안) | 28/28 → 28/28 (안→안) | 35/35 → 34/35 (안→안) |
+| liberator/1 | 16/17 → 18/18 (↓→↓) | 18/16 → 20/19 (↓→↓) | 21/20 → 20/18 (안→↓) |
+| pirateking/1 | 48/47 → 48/47 (안→안) | 48/46 → 48/47 (안→안) | 48/48 → 48/46 (안→안) |
+| saintknight/1 | 27/27 → 25/24 (안→안) | 22/20 → 25/23 (안→안) | 24/23 → 23/22 (안→안) |
+| shadowlord/1 | 48/48 → 48/48 (안→안) | 48/48 → 48/48 (안→안) | 48/48 → 48/48 (안→안) |
+| admiral/2 | 39/38 → 38/35 (↑→↑) | 41/37 → 40/39 (↑→↑) | 42/41 → 42/41 (↑→↑) |
+| bard/2 | 4/4 → 4/5 (↓→↓) | 8/8 → 8/11 (안→안) | 9/12 → 9/9 (안→안) |
+| censer/2 | 21/20 → 22/20 (안→안) | 21/18 → 22/18 (안→안) | 19/16 → 20/16 (안→안) |
+| demonhunter/2 | 38/32 → 37/25 (↑→↑) | 32/18 → 34/22 (안→↑) | 35/26 → 34/24 (↑→↑) |
+| frostjarl/2 | 16/15 → 12/11 (안→안) | 11/11 → 11/10 (안→안) | 19/19 → 19/18 (안→안) |
+| inquisitorlord/2 | 19/18 → 17/14 (안→안) | 19/19 → 18/17 (안→안) | 13/12 → 18/15 (안→안) |
+| khan/2 | 10/8 → 11/10 (안→안) | 15/12 → 15/11 (안→안) | 17/17 → 12/13 (안→안) |
+| mooncaller/2 | 20/18 → 20/18 (안→안) | 17/11 → 14/9 (안→안) | 22/17 → 22/17 (안→안) |
+| pilgrim/2 | 20/21 → 19/18 (↑→안) | 19/19 → 19/19 (안→안) | 20/22 → 19/18 (↑→안) |
+| rootkeeper/2 | 19/16 → 19/18 (안→안) | 17/11 → 14/10 (안→안) | 22/16 → 17/15 (안→안) |
+| siegemaster/2 | 23/21 → 20/18 (↑→안) | 21/14 → 21/15 (안→안) | 29/26 → 26/23 (↑→↑) |
+| spellblade/2 | 39/35 → 36/31 (↑→↑) | 33/26 → 37/28 (↑→↑) | 32/32 → 31/30 (↑→↑) |
+| warlord/2 | 48/46 → 48/47 (↑→↑) | 48/46 → 48/44 (↑→↑) | 48/47 → 48/44 (↑→↑) |
+| windhunter/2 | 15/15 → 15/15 (안→안) | 14/14 → 14/14 (안→안) | 14/14 → 14/15 (안→안) |
+| archmagus/3 | 36/29 → 31/27 (↑→↑) | 27/17 → 26/19 (↑→↑) | 29/23 → 32/23 (↑→↑) |
+| beastmaster/3 | 1/1 → 2/4 (↓→안) | 2/4 → 1/1 (안→↓) | 2/2 → 2/2 (↓→↓) |
+| elfwarden/3 | 19/19 → 17/17 (↑→↑) | 16/16 → 16/15 (↑→↑) | 22/22 → 16/15 (↑→↑) |
+| lightbearer/3 | 45/41 → 41/35 (↑→↑) | 43/33 → 38/34 (↑→↑) | 41/36 → 37/29 (↑→↑) |
+| purifier/3 | 19/16 → 17/17 (↑→↑) | 15/13 → 21/20 (↑→↑) | 13/13 → 15/13 (↑→↑) |
+| runesmith/3 | 47/47 → 47/47 (↑→↑) | 47/47 → 47/47 (↑→↑) | 48/48 → 48/48 (↑→↑) |
+| dragonslayer/4 | 14/8 → 11/8 (↑→↑) | 8/4 → 8/8 (↑→↑) | 12/12 → 12/10 (↑→↑) |
+| shadowqueen/4 | 5/4 → 7/8 (↑→↑) | 5/3 → 8/4 (안→↑) | 6/6 → 4/5 (↑→↑) |
+| titan/4 | 10/9 → 11/9 (↑→↑) | 14/12 → 14/9 (↑→↑) | 16/15 → 15/12 (↑→↑) |
+
+| 모드/시드/팔 | 교단 4 | 부족 3 | 엘프 3 | 교단의 부족 갈림 3 ↔ 부족 동시 | 교단의 엘프 갈림 3 ↔ 엘프 동시 | 목표 밖 |
+|---|---|---|---|---|---|---|
+| battle/9001/off | 15 | 23 | 15 | 0 | 0 | 8 |
+| battle/9001/on | 17 | 21 | 16 | 0 | 0 | 10 |
+| battle/9101/off | 18 | 23 | 13 | 0 | 0 | 3 |
+| battle/9101/on | 18 | 26 | 13 | 0 | 0 | 5 |
+| battle/9801/off | 16 | 21 | 13 | 0 | 0 | 8 |
+| battle/9801/on | 17 | 22 | 17 | 0 | 0 | 7 |
+| roll/9001/off | 30 | 18 | 20 | 0 | 0 | 17 |
+| roll/9001/on | 24 | 18 | 20 | 0 | 0 | 14 |
+| roll/9101/off | 22 | 16 | 17 | 0 | 0 | 11 |
+| roll/9101/on | 25 | 19 | 15 | 0 | 0 | 14 |
+| roll/9801/off | 25 | 20 | 23 | 0 | 0 | 15 |
+| roll/9801/on | 23 | 19 | 21 | 0 | 0 | 15 |
+
+끝 상태/떠난 이유. 막은 대장이 여럿이면 게임이 실제로 표시한 첫 대장으로만 귀속. 그 외 이탈에는 세력 소멸 등이 포함.
+
+| 모드/시드/팔/대장 | 부족 차단 | 엘프 차단 | 교단 차단 | 기한 | 과제 중 | 의뢰 중 | 합류 | 잠김/부장 | 기타 이탈/미분류 | 맞수별 차단 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| battle/9001/off/saintknight | 21 | 0 | 0 | 0 | 5 | 6 | 14 | 0/0 | 2/0/0 | liberator:20, khan:1 |
+| battle/9001/off/inquisitorlord | 0 | 15 | 0 | 0 | 17 | 6 | 9 | 1/0 | 0/0/0 | elfwarden:7, mooncaller:4, rootkeeper:4 |
+| battle/9001/off/purifier | 17 | 8 | 0 | 5 | 11 | 1 | 4 | 1/1 | 0/0/0 | liberator:17, elfwarden:4, mooncaller:2, rootkeeper:2 |
+| battle/9001/off/censer | 16 | 8 | 0 | 1 | 6 | 4 | 9 | 3/0 | 1/0/0 | liberator:16, elfwarden:4, mooncaller:2, rootkeeper:2 |
+| battle/9001/off/liberator | 0 | 0 | 14 | 0 | 9 | 1 | 23 | 0/1 | 0/0/0 | saintknight:12, censer:2 |
+| battle/9001/off/khan | 0 | 0 | 14 | 0 | 23 | 2 | 7 | 1/1 | 0/0/0 | saintknight:12, censer:2 |
+| battle/9001/off/titan | 0 | 0 | 14 | 6 | 16 | 1 | 6 | 3/1 | 1/0/0 | saintknight:13, censer:1 |
+| battle/9001/off/elfwarden | 0 | 0 | 8 | 18 | 7 | 1 | 10 | 0/3 | 1/0/0 | inquisitorlord:5, censer:3 |
+| battle/9001/off/mooncaller | 0 | 0 | 13 | 0 | 15 | 2 | 14 | 1/2 | 1/0/0 | inquisitorlord:6, censer:7 |
+| battle/9001/off/rootkeeper | 0 | 0 | 13 | 1 | 15 | 1 | 14 | 3/0 | 1/0/0 | inquisitorlord:6, censer:7 |
+| battle/9001/on/saintknight | 18 | 0 | 0 | 0 | 8 | 3 | 15 | 0/1 | 3/0/0 | liberator:15, khan:2, titan:1 |
+| battle/9001/on/inquisitorlord | 0 | 15 | 0 | 0 | 16 | 4 | 10 | 2/0 | 1/0/0 | elfwarden:5, mooncaller:3, rootkeeper:7 |
+| battle/9001/on/purifier | 16 | 5 | 0 | 3 | 12 | 2 | 6 | 2/2 | 0/0/0 | liberator:15, khan:1, elfwarden:3, mooncaller:2 |
+| battle/9001/on/censer | 15 | 6 | 0 | 2 | 10 | 5 | 6 | 3/0 | 1/0/0 | liberator:14, khan:1, elfwarden:3, mooncaller:2, rootkeeper:1 |
+| battle/9001/on/liberator | 0 | 0 | 15 | 0 | 11 | 2 | 19 | 0/0 | 1/0/0 | saintknight:14, purifier:1 |
+| battle/9001/on/khan | 0 | 0 | 15 | 0 | 21 | 2 | 7 | 2/0 | 1/0/0 | saintknight:14, purifier:1 |
+| battle/9001/on/titan | 0 | 0 | 15 | 7 | 18 | 1 | 4 | 3/0 | 0/0/0 | saintknight:14, purifier:1 |
+| battle/9001/on/elfwarden | 0 | 0 | 10 | 19 | 9 | 2 | 7 | 0/1 | 0/0/0 | inquisitorlord:7, purifier:3 |
+| battle/9001/on/mooncaller | 0 | 0 | 12 | 0 | 17 | 4 | 12 | 2/1 | 0/0/0 | inquisitorlord:8, purifier:3, censer:1 |
+| battle/9001/on/rootkeeper | 0 | 0 | 12 | 2 | 12 | 3 | 15 | 3/0 | 1/0/0 | inquisitorlord:8, purifier:3, censer:1 |
+| battle/9101/off/saintknight | 22 | 0 | 0 | 0 | 6 | 2 | 17 | 0/0 | 1/0/0 | liberator:20, khan:1, titan:1 |
+| battle/9101/off/inquisitorlord | 0 | 12 | 0 | 0 | 20 | 4 | 9 | 2/1 | 0/0/0 | elfwarden:5, mooncaller:2, rootkeeper:5 |
+| battle/9101/off/purifier | 19 | 3 | 0 | 5 | 9 | 2 | 6 | 2/2 | 0/0/0 | liberator:19, elfwarden:2, mooncaller:1 |
+| battle/9101/off/censer | 17 | 4 | 0 | 1 | 6 | 3 | 11 | 5/1 | 0/0/0 | liberator:17, elfwarden:2, mooncaller:1, rootkeeper:1 |
+| battle/9101/off/liberator | 0 | 0 | 16 | 0 | 4 | 2 | 22 | 0/3 | 1/0/0 | saintknight:15, censer:1 |
+| battle/9101/off/khan | 0 | 0 | 17 | 0 | 15 | 4 | 8 | 2/1 | 1/0/0 | saintknight:16, censer:1 |
+| battle/9101/off/titan | 0 | 0 | 15 | 3 | 16 | 1 | 4 | 5/3 | 1/0/0 | saintknight:14, censer:1 |
+| battle/9101/off/elfwarden | 0 | 0 | 7 | 26 | 8 | 1 | 5 | 0/1 | 0/0/0 | inquisitorlord:4, censer:3 |
+| battle/9101/off/mooncaller | 0 | 0 | 11 | 0 | 24 | 1 | 8 | 2/1 | 1/0/0 | inquisitorlord:4, censer:7 |
+| battle/9101/off/rootkeeper | 0 | 0 | 12 | 0 | 18 | 2 | 10 | 5/0 | 1/0/0 | inquisitorlord:6, censer:6 |
+| battle/9101/on/saintknight | 26 | 0 | 0 | 0 | 6 | 1 | 15 | 0/0 | 0/0/0 | liberator:23, khan:2, titan:1 |
+| battle/9101/on/inquisitorlord | 0 | 11 | 0 | 0 | 20 | 5 | 7 | 3/1 | 1/0/0 | elfwarden:5, mooncaller:5, rootkeeper:1 |
+| battle/9101/on/purifier | 22 | 6 | 0 | 3 | 7 | 1 | 6 | 3/0 | 0/0/0 | liberator:21, khan:1, elfwarden:3, mooncaller:2, rootkeeper:1 |
+| battle/9101/on/censer | 21 | 7 | 0 | 3 | 2 | 3 | 8 | 4/0 | 0/0/0 | liberator:20, khan:1, elfwarden:3, mooncaller:3, rootkeeper:1 |
+| battle/9101/on/liberator | 0 | 0 | 13 | 0 | 6 | 1 | 26 | 0/0 | 2/0/0 | saintknight:13 |
+| battle/9101/on/khan | 0 | 0 | 14 | 0 | 17 | 1 | 10 | 3/1 | 2/0/0 | saintknight:14 |
+| battle/9101/on/titan | 0 | 0 | 12 | 5 | 16 | 0 | 6 | 4/5 | 0/0/0 | saintknight:12 |
+| battle/9101/on/elfwarden | 0 | 0 | 7 | 24 | 9 | 0 | 6 | 0/1 | 1/0/0 | inquisitorlord:4, censer:3 |
+| battle/9101/on/mooncaller | 0 | 0 | 12 | 0 | 14 | 6 | 12 | 3/0 | 1/0/0 | inquisitorlord:5, purifier:3, censer:4 |
+| battle/9101/on/rootkeeper | 0 | 0 | 13 | 2 | 17 | 1 | 11 | 4/0 | 0/0/0 | inquisitorlord:6, purifier:3, censer:4 |
+| battle/9801/off/saintknight | 19 | 0 | 0 | 0 | 10 | 3 | 13 | 0/2 | 1/0/0 | liberator:17, khan:2 |
+| battle/9801/off/inquisitorlord | 0 | 12 | 0 | 0 | 18 | 3 | 13 | 1/0 | 1/0/0 | elfwarden:6, mooncaller:1, rootkeeper:5 |
+| battle/9801/off/purifier | 19 | 6 | 0 | 3 | 10 | 0 | 7 | 1/1 | 1/0/0 | liberator:17, khan:2, elfwarden:3, mooncaller:1, rootkeeper:2 |
+| battle/9801/off/censer | 17 | 7 | 0 | 1 | 9 | 3 | 6 | 4/1 | 0/0/0 | liberator:15, khan:2, elfwarden:4, mooncaller:1, rootkeeper:2 |
+| battle/9801/off/liberator | 0 | 0 | 13 | 0 | 7 | 6 | 21 | 0/0 | 1/0/0 | saintknight:12, purifier:1 |
+| battle/9801/off/khan | 0 | 0 | 14 | 0 | 19 | 4 | 8 | 1/2 | 0/0/0 | saintknight:13, purifier:1 |
+| battle/9801/off/titan | 0 | 0 | 13 | 4 | 18 | 4 | 4 | 4/0 | 1/0/0 | saintknight:12, purifier:1 |
+| battle/9801/off/elfwarden | 0 | 0 | 7 | 19 | 8 | 4 | 10 | 0/0 | 0/0/0 | inquisitorlord:4, purifier:1, censer:2 |
+| battle/9801/off/mooncaller | 0 | 0 | 13 | 0 | 23 | 3 | 7 | 1/1 | 0/0/0 | inquisitorlord:9, purifier:1, censer:3 |
+| battle/9801/off/rootkeeper | 0 | 0 | 13 | 3 | 15 | 3 | 10 | 4/0 | 0/0/0 | inquisitorlord:8, purifier:1, censer:4 |
+| battle/9801/on/saintknight | 19 | 0 | 0 | 0 | 6 | 5 | 15 | 0/1 | 2/0/0 | liberator:18, khan:1 |
+| battle/9801/on/inquisitorlord | 0 | 15 | 0 | 0 | 19 | 5 | 6 | 1/1 | 1/0/0 | elfwarden:5, mooncaller:3, rootkeeper:7 |
+| battle/9801/on/purifier | 20 | 10 | 0 | 4 | 5 | 2 | 5 | 1/1 | 0/0/0 | liberator:19, khan:1, elfwarden:6, mooncaller:2, rootkeeper:2 |
+| battle/9801/on/censer | 18 | 10 | 0 | 0 | 4 | 4 | 7 | 4/1 | 0/0/0 | liberator:17, khan:1, elfwarden:6, mooncaller:2, rootkeeper:2 |
+| battle/9801/on/liberator | 0 | 0 | 14 | 0 | 6 | 4 | 22 | 0/1 | 1/0/0 | saintknight:13, purifier:1 |
+| battle/9801/on/khan | 0 | 0 | 16 | 0 | 18 | 2 | 8 | 1/2 | 1/0/0 | saintknight:15, purifier:1 |
+| battle/9801/on/titan | 0 | 0 | 14 | 10 | 14 | 1 | 3 | 4/0 | 2/0/0 | saintknight:13, purifier:1 |
+| battle/9801/on/elfwarden | 0 | 0 | 6 | 19 | 9 | 2 | 10 | 0/1 | 1/0/0 | inquisitorlord:2, purifier:2, censer:2 |
+| battle/9801/on/mooncaller | 0 | 0 | 7 | 0 | 21 | 5 | 11 | 1/3 | 0/0/0 | inquisitorlord:3, purifier:2, censer:2 |
+| battle/9801/on/rootkeeper | 0 | 0 | 8 | 2 | 16 | 1 | 16 | 4/1 | 0/0/0 | inquisitorlord:3, purifier:2, censer:3 |
+| roll/9001/off/saintknight | 15 | 0 | 0 | 0 | 3 | 0 | 27 | 0/1 | 2/0/0 | liberator:14, khan:1 |
+| roll/9001/off/inquisitorlord | 0 | 20 | 0 | 0 | 9 | 1 | 18 | 0/0 | 0/0/0 | elfwarden:10, mooncaller:10 |
+| roll/9001/off/purifier | 12 | 10 | 0 | 1 | 2 | 3 | 16 | 0/0 | 4/0/0 | liberator:12, elfwarden:4, mooncaller:6 |
+| roll/9001/off/censer | 11 | 10 | 0 | 0 | 1 | 1 | 20 | 0/1 | 4/0/0 | liberator:11, elfwarden:3, mooncaller:7 |
+| roll/9001/off/liberator | 0 | 0 | 26 | 0 | 3 | 0 | 17 | 0/0 | 2/0/0 | saintknight:26 |
+| roll/9001/off/khan | 0 | 0 | 25 | 0 | 10 | 2 | 8 | 0/0 | 3/0/0 | saintknight:25 |
+| roll/9001/off/titan | 0 | 0 | 23 | 7 | 6 | 1 | 9 | 0/2 | 0/0/0 | saintknight:23 |
+| roll/9001/off/elfwarden | 0 | 0 | 18 | 5 | 3 | 0 | 19 | 0/2 | 1/0/0 | inquisitorlord:11, purifier:3, censer:4 |
+| roll/9001/off/mooncaller | 0 | 0 | 24 | 0 | 4 | 2 | 18 | 0/0 | 0/0/0 | inquisitorlord:16, purifier:4, censer:4 |
+| roll/9001/off/rootkeeper | 0 | 0 | 21 | 1 | 5 | 3 | 16 | 0/1 | 1/0/0 | inquisitorlord:13, purifier:3, censer:5 |
+| roll/9001/on/saintknight | 18 | 0 | 0 | 0 | 5 | 0 | 24 | 0/0 | 1/0/0 | liberator:18 |
+| roll/9001/on/inquisitorlord | 0 | 17 | 0 | 0 | 11 | 3 | 14 | 0/0 | 3/0/0 | elfwarden:11, mooncaller:6 |
+| roll/9001/on/purifier | 15 | 7 | 0 | 0 | 5 | 0 | 17 | 0/0 | 4/0/0 | liberator:15, elfwarden:5, mooncaller:2 |
+| roll/9001/on/censer | 13 | 10 | 0 | 0 | 0 | 2 | 20 | 0/0 | 3/0/0 | liberator:13, elfwarden:7, mooncaller:3 |
+| roll/9001/on/liberator | 0 | 0 | 23 | 0 | 6 | 0 | 18 | 0/0 | 1/0/0 | saintknight:21, purifier:2 |
+| roll/9001/on/khan | 0 | 0 | 21 | 0 | 12 | 1 | 10 | 0/1 | 3/0/0 | saintknight:19, purifier:1, censer:1 |
+| roll/9001/on/titan | 0 | 0 | 23 | 3 | 10 | 2 | 9 | 0/0 | 1/0/0 | saintknight:20, purifier:2, censer:1 |
+| roll/9001/on/elfwarden | 0 | 0 | 21 | 4 | 6 | 0 | 17 | 0/0 | 0/0/0 | inquisitorlord:9, purifier:7, censer:5 |
+| roll/9001/on/mooncaller | 0 | 0 | 20 | 0 | 7 | 2 | 18 | 0/0 | 1/0/0 | inquisitorlord:8, purifier:6, censer:6 |
+| roll/9001/on/rootkeeper | 0 | 0 | 19 | 0 | 7 | 2 | 18 | 0/1 | 1/0/0 | inquisitorlord:9, purifier:6, censer:4 |
+| roll/9101/off/saintknight | 15 | 0 | 0 | 0 | 11 | 1 | 20 | 0/0 | 1/0/0 | liberator:13, khan:2 |
+| roll/9101/off/inquisitorlord | 0 | 15 | 0 | 0 | 12 | 0 | 19 | 0/0 | 2/0/0 | elfwarden:10, mooncaller:5 |
+| roll/9101/off/purifier | 13 | 11 | 0 | 3 | 6 | 2 | 13 | 0/0 | 0/0/0 | liberator:12, khan:1, elfwarden:6, mooncaller:5 |
+| roll/9101/off/censer | 12 | 9 | 0 | 0 | 3 | 3 | 18 | 0/1 | 2/0/0 | liberator:11, khan:1, elfwarden:5, mooncaller:4 |
+| roll/9101/off/liberator | 0 | 0 | 20 | 0 | 10 | 2 | 16 | 0/0 | 0/0/0 | saintknight:20 |
+| roll/9101/off/khan | 0 | 0 | 19 | 0 | 11 | 3 | 12 | 0/1 | 2/0/0 | saintknight:19 |
+| roll/9101/off/titan | 0 | 0 | 19 | 2 | 10 | 2 | 12 | 0/2 | 1/0/0 | saintknight:19 |
+| roll/9101/off/elfwarden | 0 | 0 | 15 | 11 | 3 | 1 | 16 | 0/0 | 2/0/0 | inquisitorlord:10, purifier:3, censer:2 |
+| roll/9101/off/mooncaller | 0 | 0 | 20 | 0 | 9 | 5 | 11 | 0/0 | 3/0/0 | inquisitorlord:14, purifier:2, censer:4 |
+| roll/9101/off/rootkeeper | 0 | 0 | 21 | 2 | 8 | 6 | 11 | 0/0 | 0/0/0 | inquisitorlord:14, purifier:3, censer:4 |
+| roll/9101/on/saintknight | 18 | 0 | 0 | 0 | 4 | 2 | 23 | 0/0 | 1/0/0 | liberator:16, khan:2 |
+| roll/9101/on/inquisitorlord | 0 | 12 | 0 | 0 | 16 | 1 | 17 | 0/0 | 2/0/0 | elfwarden:10, mooncaller:2 |
+| roll/9101/on/purifier | 16 | 3 | 0 | 0 | 6 | 1 | 20 | 0/0 | 2/0/0 | liberator:15, khan:1, elfwarden:1, mooncaller:2 |
+| roll/9101/on/censer | 16 | 4 | 0 | 0 | 4 | 4 | 18 | 0/0 | 2/0/0 | liberator:15, khan:1, elfwarden:3, mooncaller:1 |
+| roll/9101/on/liberator | 0 | 0 | 23 | 0 | 6 | 0 | 19 | 0/0 | 0/0/0 | saintknight:21, purifier:2 |
+| roll/9101/on/khan | 0 | 0 | 22 | 0 | 9 | 4 | 11 | 0/0 | 2/0/0 | saintknight:20, purifier:2 |
+| roll/9101/on/titan | 0 | 0 | 21 | 2 | 10 | 4 | 9 | 0/1 | 1/0/0 | saintknight:19, purifier:2 |
+| roll/9101/on/elfwarden | 0 | 0 | 22 | 3 | 6 | 1 | 15 | 0/1 | 0/0/0 | inquisitorlord:10, purifier:4, censer:8 |
+| roll/9101/on/mooncaller | 0 | 0 | 22 | 0 | 14 | 3 | 9 | 0/0 | 0/0/0 | inquisitorlord:10, purifier:4, censer:8 |
+| roll/9101/on/rootkeeper | 0 | 0 | 22 | 0 | 12 | 4 | 10 | 0/0 | 0/0/0 | inquisitorlord:11, purifier:4, censer:7 |
+| roll/9801/off/saintknight | 19 | 0 | 0 | 0 | 5 | 0 | 23 | 0/0 | 1/0/0 | liberator:17, khan:2 |
+| roll/9801/off/inquisitorlord | 0 | 21 | 0 | 0 | 10 | 1 | 12 | 0/3 | 1/0/0 | elfwarden:17, mooncaller:3, rootkeeper:1 |
+| roll/9801/off/purifier | 15 | 9 | 0 | 1 | 8 | 0 | 13 | 0/0 | 2/0/0 | liberator:15, elfwarden:7, mooncaller:2 |
+| roll/9801/off/censer | 17 | 9 | 0 | 0 | 3 | 3 | 16 | 0/0 | 0/0/0 | liberator:17, elfwarden:7, mooncaller:2 |
+| roll/9801/off/liberator | 0 | 0 | 20 | 0 | 5 | 0 | 20 | 0/2 | 1/0/0 | saintknight:19, purifier:1 |
+| roll/9801/off/khan | 0 | 0 | 23 | 0 | 7 | 0 | 17 | 0/0 | 1/0/0 | saintknight:22, purifier:1 |
+| roll/9801/off/titan | 0 | 0 | 21 | 2 | 6 | 1 | 15 | 0/1 | 2/0/0 | saintknight:20, purifier:1 |
+| roll/9801/off/elfwarden | 0 | 0 | 16 | 7 | 3 | 0 | 22 | 0/0 | 0/0/0 | inquisitorlord:8, purifier:2, censer:6 |
+| roll/9801/off/mooncaller | 0 | 0 | 17 | 0 | 7 | 5 | 17 | 0/1 | 1/0/0 | inquisitorlord:7, purifier:3, censer:7 |
+| roll/9801/off/rootkeeper | 0 | 0 | 15 | 1 | 6 | 6 | 16 | 0/2 | 2/0/0 | inquisitorlord:7, purifier:2, censer:6 |
+| roll/9801/on/saintknight | 19 | 0 | 0 | 0 | 7 | 0 | 22 | 0/0 | 0/0/0 | liberator:17, khan:1, titan:1 |
+| roll/9801/on/inquisitorlord | 0 | 17 | 0 | 0 | 9 | 3 | 15 | 0/0 | 4/0/0 | elfwarden:9, mooncaller:6, rootkeeper:2 |
+| roll/9801/on/purifier | 15 | 7 | 0 | 3 | 8 | 2 | 13 | 0/0 | 0/0/0 | liberator:15, elfwarden:5, mooncaller:2 |
+| roll/9801/on/censer | 15 | 7 | 0 | 1 | 4 | 4 | 16 | 0/0 | 1/0/0 | liberator:15, elfwarden:5, mooncaller:2 |
+| roll/9801/on/liberator | 0 | 0 | 22 | 0 | 7 | 1 | 18 | 0/0 | 0/0/0 | saintknight:20, purifier:1, censer:1 |
+| roll/9801/on/khan | 0 | 0 | 20 | 0 | 11 | 1 | 13 | 0/1 | 2/0/0 | saintknight:18, purifier:1, censer:1 |
+| roll/9801/on/titan | 0 | 0 | 21 | 5 | 5 | 3 | 12 | 0/0 | 2/0/0 | saintknight:19, purifier:1, censer:1 |
+| roll/9801/on/elfwarden | 0 | 0 | 18 | 9 | 2 | 1 | 15 | 0/1 | 2/0/0 | inquisitorlord:8, purifier:5, censer:5 |
+| roll/9801/on/mooncaller | 0 | 0 | 20 | 0 | 3 | 4 | 17 | 0/1 | 3/0/0 | inquisitorlord:9, purifier:5, censer:6 |
+| roll/9801/on/rootkeeper | 0 | 0 | 22 | 3 | 4 | 3 | 15 | 0/0 | 1/0/0 | inquisitorlord:11, purifier:5, censer:6 |
+
+### C. 보상 안 A·아래 꼬리
+
+시드 1001/2001/3001/4001/5001부터 각 48개, 모드·팔당 240판, 최대 365일. D90/D120은 도달판 금고, 조기 종료 제외 수 표기. 금고 500 미만은 실제 도달판을 세며, 엔딩 당일은 마지막 금고 포함. 실패는 암흑·파산·길드 전멸. 피셔 검정은 켬 팔 사건율이 더 높다는 단측; 같은 시드 대비 쌍과 불일치 수는 별도 표시. 95% CI는 공통 도달 시드에서 2000회 짝 부트스트랩 중앙값 변화.
+
+| 모드/팔 | 패배 | >200일 | D60/90/120 조기 종료 | D90 금고 | D120 금고 | 종료일 | D90 p10 | 금고 <500 D60/90/120 | 엔딩 |
+|---|---|---|---|---|---|---|---|---|---|
+| battle/off | 0 | 25 | 1/37/110 | 6372 | 13497 | 123 | 2066.2 | 1/0/2 | salvation:240 |
+| battle/on | 1 | 23 | 2/29/99 | 6566 | 13121 | 123.5 | 1939 | 3/1/6 | darkness:1, salvation:239 |
+| battle/no2 | 0 | 27 | 1/28/105 | 6540 | 14837 | 124 | 2034.5 | 1/0/4 | salvation:240 |
+| battle/no3 | 0 | 25 | 1/29/104 | 6504 | 12793 | 125 | 2034 | 2/1/5 | salvation:240 |
+| battle/no4 | 1 | 23 | 2/29/99 | 6566 | 13121 | 123.5 | 1939 | 3/1/6 | darkness:1, salvation:239 |
+| roll/off | 0 | 28 | 1/26/107 | 13860.5 | 37816 | 123.5 | 9570.3 | 0/0/0 | salvation:240 |
+| roll/on | 0 | 22 | 1/25/104 | 15319 | 37854 | 124 | 10251.8 | 0/0/0 | salvation:240 |
+
+| 대조(끄기→대조 팔) | D90 금고 Δ% [95%] | D120 금고 Δ% [95%] | 종료일 Δ [95%] | 실패 단측 p; 끔만/켬만 | >200일 단측 p; 끔만/켬만 |
+|---|---|---|---|---|---|
+| battle/off→on | +2.52 [-4.02, +10.23] (n=192) | -16.15 [-35.67, +12.24] (n=100) | +0.50 [-6.00, +7.50] (n=240) | 0.5000; 0/1 | 0.6758; 19/17 |
+| battle/off→no2 | +2.64 [-1.55, +8.52] (n=200) | +6.21 [-9.99, +28.76] (n=119) | +1.00 [-4.51, +6.00] (n=240) | 1.0000; 0/0 | 0.4417; 12/14 |
+| battle/off→no3 | +1.54 [-3.09, +9.22] (n=195) | -0.06 [-27.26, +36.31] (n=105) | +2.00 [-6.00, +8.00] (n=240) | 1.0000; 0/0 | 0.5593; 19/19 |
+| battle/off→no4 | +2.52 [-4.02, +10.23] (n=192) | -16.15 [-35.67, +12.12] (n=100) | +0.50 [-6.00, +7.50] (n=240) | 0.5000; 0/1 | 0.6758; 19/17 |
+| roll/off→on | +10.95 [+3.35, +19.56] (n=198) | -2.56 [-16.60, +18.44] (n=99) | +0.50 [-6.00, +6.50] (n=240) | 1.0000; 0/0 | 0.8522; 18/12 |
+
+별도 adv 경계 고정 검사: 끔/켬 모두 실제 상급 12명 + 보상 상급 1명은 12/13 불충족, 실제 상급 13번째가 생기면 충족.
+
+전투 게이트: 실패 및 장기전 끔→켬 [(0, 1), (25, 23)]; 영입 범위 밖 끔→켬 [[8, 10], [3, 5], [8, 7]].
+단별 끄기는 2/3/4단을 하나씩 기본 ×1.3 및 추가 보상 없음(완전 끔과 동일한 그 단의 값)으로 교체. 1단은 이미 같은 값. 효과는 영입 경로와 함께 달라지므로 선형 인과 기여가 아님.
+
+| 전투 팔 | 완전 켬 대비 D90 Δ% [95%] | 완전 켬 대비 D120 Δ% [95%] | >200일 변화 | 패배 변화 |
+|---|---|---|---|---|
+| no2 | +0.15 [-5.27, +5.74] (n=200) | +21.74 [-4.22, +67.41] (n=104) | 4 | -1 |
+| no3 | -2.63 [-5.86, +3.54] (n=205) | +14.74 [-9.53, +41.71] (n=121) | 2 | -1 |
+| no4 | +0.00 [+0.00, +0.00] (n=211) | +0.00 [+0.00, +0.00] (n=141) | 0 | 0 |
+
+완전 켬과 단별 끄기 중 패배가 있던 시드: 같은 시드의 종료와 D90/D120 금고.
+
+| 시드 | off | on | no2 | no3 | no4 |
+|---|---|---|---|---|---|
+| 1044 | salvation D155, 4079/16358 | darkness D249, 440/176 | salvation D155, 4079/16358 | salvation D188, 336/199 | darkness D249, 440/176 |
+
+### D. 재현 명령과 결정성
+
+다음 명령은 고정 기준 커밋의 저장소 루트에서 실행. OUT·POOLS는 별도 디렉터리. 합류 보상은 게임에서 꺼진 그대로고, 오직 테스트 프로세스에서만 켬/끔 또는 단별 덮어쓰기를 적용했다.
+
+~~~bash
+mkdir -p "$OUT" "$POOLS"
+for p in old new third; do
+  tar -xJf "tools/sim/measure/pools/$p.tar.xz" -C "$POOLS"
+done
+(cd "$POOLS" && md5sum -c "$REPO/tools/sim/measure/pools/MD5SUMS")
+bash tools/sim/measure/d16-kits.sh "$OUT" "$POOLS"
+node tools/sim/measure/d16-root-trigger.cjs > "$OUT/root-trigger.json"
+node tools/sim/measure/d16-merit-fixture.cjs > "$OUT/merit-fixture.jsonl"
+bash tools/sim/measure/d16-run.sh "$OUT" main
+python3 tools/sim/measure/d16-report.py "$OUT" --status
+MODES=battle bash tools/sim/measure/d16-run.sh "$OUT" ablate
+bash tools/sim/measure/d16-run.sh "$OUT" gates
+# 위 판정 표를 OUT/decisions.md에 두고 보고서 표를 생성.
+python3 tools/sim/measure/d16-report.py "$OUT"
+~~~
+
+`REPO`는 저장소 루트 절대 경로. 기본 `JOBS`는 킷 2, 진행 8이며 완료한 파일은 건너뛴다. 기본 켬은 `SIM_MERIT_KNOBS='{"on":true}'`; 2단 제거 예시는 `{"on":true,"tiers":{"2":{"lv":0,"gear":false,"vet":0,"rep":0,"pay":1.3}}}`. 원시 파일은 모드·팔·6시드 단위 JSONL. 압도 발동률 등은 후보 식별자·시드와 함께 킷 JSON에 남는다.
+
+| 문 | 결과 |
+|---|---|
+| `node tools/sim/battle.js 100` | 승패 불일치 0/400(4결과 × 100); 편성 겹침 405개 통과 |
+| `SIM_JSON=1 node tools/sim/bot.js 6 200 \| md5sum` | `75707f3cba69274d4c281f26d458a6fb` |
+| `SIM_JSON=1 SIM_SHADOW=1 node tools/sim/bot.js 6 200 \| md5sum` | `75707f3cba69274d4c281f26d458a6fb` |
+| `SIM_JSON=1 SIM_MERIT_KNOBS='{"on":true}' node tools/sim/bot.js 6 200 \| md5sum` | 참고 `d9909d346f9bc34b5698cf8caa156fd0` |
+| `node tools/sim/shadow.js 6 200 --check` | 863전 전부 불일치·전역 난수 호출·상태 변화 0 |
+| `node tools/fxpreview/check.js`; `node tools/world/check.js` | 각각 전부 통과 |
+| `python3 tools/world/export_v2.py --check` | `js/worlds/v2.js`와 `js/worlds/v2_map.js` 불일치 없음 |
+| `node tools/sim/endings.js 8 365` | 전부 통과 |
