@@ -67,11 +67,14 @@ const Game = {
       pendingReports: [], over: null, won: false,
     };
     const s = this.state;
+    // 대원 자질·특성 규칙(js/unit_rules.js, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 (company5 와 같은 방식 — 옛 저장은 지금 규칙 그대로)
+    if (this.unitRulesOn()) s.unitRule = 1;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
     // 5인 용병대 P1: 의뢰 권장 인원이 +1(첫날 게시판 3~4명, 드물게 5명)이 되어 시작 인원도 3 → 4 (옛 규칙의 첫날처럼 거의 모든 의뢰를 인원 부족 없이 받는다)
-    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
+    // 자질 규칙 판: 시작 3명은 C·평범 고정 (판마다 시작이 들쭉날쭉하지 않게)
+    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1, Math.random, s.unitRule ? { apt: 'C' } : null); s.mercs.push(m); return m; });
     const co = this.createCompany(true);
     units.forEach((m) => { m.companyId = co.id; });
     co.cohesion = 30;
@@ -81,6 +84,7 @@ const Game = {
     this.refreshShop();
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
+    if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -176,12 +180,71 @@ const Game = {
       look: { cls, skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 },
     };
   },
-  // 용병 유닛: 같은 직업·레벨이면 능력치가 같다
+  // 용병 유닛: 같은 직업·레벨·자질이면 능력치가 같다 (자질 없이 만들면 C — 시작 대원·세력 정예·측정 도구의 「평균 대원」)
   // r: 이름·외형 굴림 난수열 (기본 세계 난수; 대장 합류 보상 숙련병은 합류 임무의 난수열 — Q35)
-  makeUnit(cls, level = 1, r = Math.random) {
+  // nat: { apt, trait, origin } — 자질 규칙 판의 모집(rollUnitNature)이 만들 때 한 번 정해 넘긴다. 레벨을 올리기 전에 적으므로
+  //      숙련병의 이미 올린 레벨에도 자질이 반영된다. Lv1 기초치 = floor(기초치 × 배율), 남는 소수는 성장 누적기(m.grow)로
+  makeUnit(cls, level = 1, r = Math.random, nat = null) {
     const m = this.baseMerc('unit', cls, CLASSES[cls].base, r);
+    if (nat) {
+      m.apt = nat.apt || 'C';
+      const mul = this.aptMul(m), base = CLASSES[cls].base;
+      if (mul !== 1) ['str', 'dex', 'int', 'hp'].forEach((k) => {
+        const key = k === 'hp' ? 'maxHp' : k, x = base[k] * mul;
+        m[key] = Math.floor(x + 1e-9);
+        m.grow[k] = Math.max(0, x - m[key]);
+      });
+      if (nat.trait && nat.trait !== 'none') m.trait = nat.trait;
+      if (nat.origin) m.origin = nat.origin;
+    }
     for (let i = 1; i < level; i++) this.levelUp(m, true);
     return m;
+  },
+  // ───────── 대원 자질·특성 (js/unit_rules.js UNIT_RULES, 꺼 둔 스위치) ─────────
+  unitRulesOn() { return typeof UNIT_RULES !== 'undefined' && !!UNIT_RULES.on; },
+  // 자질·특성이 붙는 「일반 대원」: 영웅·세력 정예·대장은 아니다
+  isOrdinaryUnit(m) { return !!m && m.role === 'unit' && !m.hero && !m.hcls && !m.elite; },
+  // 화면에 보일 자질 글자: 적힌 값, 자질 규칙 판의 일반 대원은 없으면 C (읽을 때만의 기본값 — 저장에 적지 않는다), 그 밖은 null
+  unitApt(m) {
+    if (m && m.apt) return m.apt;
+    return this.state && this.state.unitRule && this.isOrdinaryUnit(m) ? 'C' : null;
+  },
+  // 자질 배율 (없거나 C 면 1). 스위치와 무관하게 적힌 자질을 읽는다 — 기초치에 이미 곱해 둔 대원과 성장이 어긋나지 않게
+  aptMul(m) { return (m.apt && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.apt[m.apt]) ? UNIT_RULES.apt[m.apt].mul : 1; },
+  // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
+  // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
+  unitSaltSeed() {
+    const s = this.state;
+    if (s.salt) return Stats.mix(s.salt, 0x756e6974);
+    const str = JSON.stringify([s.mercs, s.contracts, s.recruits, s.captains || null]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
+    return Stats.mix(h, 0x756e6974);
+  },
+  // 모집 대원의 자질·특성 굴림 (순수: 세계 난수·nextId 를 건드리지 않는다). id = 새 대원의 id → 같은 판·같은 차례면 같은 결과
+  // (불러오기로 다시 굴릴 수 없다). 만들 때 한 번만 부르고, 그 뒤에는 대원에 적힌 값만 읽는다 — muster·Stats.sheet·그림자·capability 에서 부르지 않는다
+  rollUnitNature(id) {
+    const R = UNIT_RULES, r = Stats.rng(Stats.mix(this.state.unitSalt || 1, id, 0x617074));
+    const wpick = (entries) => {
+      const total = entries.reduce((a, [, w]) => a + w, 0);
+      let x = r() * total;
+      for (const [k, w] of entries) { if ((x -= w) < 0) return k; }
+      return entries[entries.length - 1][0];
+    };
+    const apt = wpick(Object.entries(R.apt).map(([g, v]) => [g, v.w]));
+    const trait = wpick(Object.entries(R.traits));
+    return { apt, trait, origin: null };
+  },
+  // 고용비 배율 (§2.3·§3): 자질 × 특성 무리 (거래형은 주급에서 이미 갈림). 일반 대원만
+  natureCostMul(m) {
+    if (typeof UNIT_RULES === 'undefined') return 1;
+    const a = UNIT_RULES.apt[m.apt || 'C'], grp = UNIT_RULES.traitGroup[m.trait];
+    return (a ? a.cost : 1) * (grp ? UNIT_RULES.traitCost[grp] : 1);
+  },
+  // 이 대원과 특성이 상극인 대장들 (카드 경고, 주인 답 4 — 상극 허용, 경고만)
+  captainClashes(m) {
+    if (!m || !m.trait || m.trait === 'none' || !this.state) return [];
+    return this.state.mercs.filter((c) => c.id !== m.id && this.isCaptain(c) && this.traitsClash(m, c));
   },
   makeMerc(cls, level) { return this.makeUnit(cls, level); },
   // 용병대장: 고유 직업, 높은 성장성
@@ -217,6 +280,9 @@ const Game = {
     const g = { ...CLASSES[m.cls].growth };
     [m.adv && ADV_CLASSES[m.adv], m.master && MASTER_CLASSES[m.master]].filter(Boolean)
       .forEach((c) => Object.entries(c.growth).forEach(([k, v]) => { g[k] = (g[k] || 0) + v; }));
+    // 자질 (js/unit_rules.js): 기본·상급·마스터 성장 합 전체에 곱한다. 자질이 없으면 C(×1) — 읽을 때만의 기본값
+    const am = this.aptMul(m);
+    if (am !== 1) Object.keys(g).forEach((k) => { g[k] *= am; });
     return g;
   },
 
@@ -481,7 +547,12 @@ const Game = {
     if (m.trait === 'diligent') w *= 0.8;
     return Math.round(w);
   },
-  hireCost(m) { return this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2); },
+  // 일반 대원에 자질·특성이 있으면 × 자질 배율 × 특성 무리 배율 (js/unit_rules.js, §2.3·§3). 없으면(C·평범) 지금 값 그대로
+  hireCost(m) {
+    const base = this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2);
+    if (!this.isOrdinaryUnit(m) || (!m.apt && (!m.trait || m.trait === 'none'))) return base;
+    return Math.round(base * this.natureCostMul(m));
+  },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
     // 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
@@ -495,9 +566,13 @@ const Game = {
     const cost = this.unitHireCost(cls, veteran);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
-    const m = this.makeUnit(cls, veteran ? this.veteranLevel() : 1);
+    // 자질 규칙 판: 만들 때 한 번 자질·특성을 굴린다 (소금 주사위 — 세계 난수를 더 쓰지 않는다). baseMerc 가 s.nextId 를 새 대원 id 로 쓴다
+    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
+    const nat = this.unitRulesOn() && s.unitRule ? this.rollUnitNature(s.nextId) : null;
+    const m = this.makeUnit(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
     s.mercs.push(m);
-    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
+    const natText = nat ? `, 자질 ${m.apt}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}` : '';
+    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
     this.saveManagement();
     return m;
   },

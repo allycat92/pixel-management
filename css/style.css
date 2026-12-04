@@ -156,7 +156,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .merc-card.injured { border-color: #8f2d3a; }
 .desc { margin: 0; }
 
-.cls, .qtype, .trait, .tag { display: inline-block; padding: 0 5px; font-size: 11px; border: 1px solid var(--shadow); }
+.cls, .qtype, .trait, .apt, .tag { display: inline-block; padding: 0 5px; font-size: 11px; border: 1px solid var(--shadow); }
 .cls-warrior { background: #9c3b2e; }
 .cls-archer { background: #3f7a3a; }
 .cls-mage { background: #3d4a9c; }
@@ -307,6 +307,15 @@ h3 { font-size: 14px; margin: 8px 0; }
 .hero-title { color: var(--gold); font-size: 12px; font-weight: bold; }
 .hero-desc { color: var(--gold); margin: 0; }
 .trait.unique { background: #8a6210; color: #fff4b0; }
+/* 대원 자질 배지 (js/unit_rules.js): E·D 낮음 · C 평균 · B·A·S 높음 */
+.apt { cursor: help; font-weight: bold; }
+.apt-E { background: #4a2a2e; color: #d9a0a0; }
+.apt-D { background: #3a3036; color: #c9b4b8; }
+.apt-C { background: #2c2a33; color: #d8d4c8; }
+.apt-B { background: #24452f; color: #a8e6b0; }
+.apt-A { background: #1f3f63; color: #a8d4ff; }
+.apt-S { background: #8a6210; color: #fff4b0; }
+.clash-line { margin: 2px 0; }
 .bar { display: flex; }
 .bar-bonus { background: #7ed3c8; }
 .stat-val.boosted { color: #7ed3c8; }

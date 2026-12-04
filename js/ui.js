@@ -215,6 +215,28 @@ const UI = (() => {
       text: `길드 기대 레벨 Lv.${Math.floor(Game.parLevel())}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}` });
   }
 
+  // 자질 배지 (js/unit_rules.js — 자질 규칙 판의 일반 대원, 자질이 적히지 않았으면 C로 읽는다)
+  function aptBadge(m) {
+    const g = Game.unitApt(m);
+    if (!g) return null;
+    const mul = Game.aptMul({ apt: g });
+    return el('span', { class: `apt apt-${g}`, title: `자질 ${g} — 기초 능력치·성장률 ×${mul}${mul === 1 ? ' (평균)' : ''}. 모집할 때 정해지고 바뀌지 않습니다`, text: `자질 ${g}` });
+  }
+  // 대장과 특성 상극 경고 (같은 임무에서 돌아오면 사이가 틀어진다). 일반 대원만
+  function clashLine(m) {
+    if (!Game.isOrdinaryUnit(m) || m.trait === 'none') return null;
+    const caps = Game.captainClashes(m);
+    if (!caps.length) return null;
+    const who = caps.map((c) => `${c.name}(${TRAITS[c.trait].name})`).join(', ');
+    return el('div', { class: 'small warn clash-line', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다',
+      text: `⚠ 대장 ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 (${TRAITS[m.trait].name})` });
+  }
+  // 자질·특성을 반영한 고용 시세 (지금 모집소는 단추 값으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3)
+  function natureCostText(m) {
+    if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.trait === 'none')) return '';
+    return ` · 시세 ${Game.hireCost(m)}`;
+  }
+
   // 단원 카드 (모집소 지원자, 단원 상세 창)
   function mercCard(m, opts = {}) {
     const co = m.companyId != null && Game.company(m.companyId);
@@ -226,12 +248,14 @@ const UI = (() => {
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
           el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
             m.trait !== 'none' ? el('span', { class: `trait ${TRAITS[m.trait].unique ? 'unique' : ''}`,
-              title: describeTrait(m.trait, Game.battleMode()), text: TRAITS[m.trait].name }) : null),
+              title: describeTrait(m.trait, Game.battleMode()), text: TRAITS[m.trait].name }) : null,
+            aptBadge(m) ? ' ' : null, aptBadge(m)),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
       heroLine(m),
       m.elite ? el('div', { class: 'hero-line' }, factionFlag(m.elite, 1), el('span', { class: 'hero-title', text: ` ${m.title}` })) : null,
       skillLine(m),
       leadBox(m),
+      clashLine(m),
       opts.recruit ? null : conditionLine(m),
       el('div', { class: 'stats' },
         statBar('힘', m.str, Game.equipBonus(m, 'str'), statMax, 'f-str'),
@@ -249,7 +273,7 @@ const UI = (() => {
       opts.recruit ? null : equipRow(m),
       opts.recruit ? null : relationLine(m),
       el('div', { class: 'card-foot' },
-        el('span', { class: 'muted', text: `주급 ${Game.wage(m)}` }),
+        el('span', { class: 'muted', text: `주급 ${Game.wage(m)}${natureCostText(m)}` }),
         el('div', { class: 'btns' }, opts.actions || [])));
   }
 
@@ -359,7 +383,8 @@ const UI = (() => {
         }))));
     openModal(el('div', {},
       el('h2', {}, mini(m.look), ` ${m.name}의 직업 계통 — 현재 ${Game.className(m)} 레벨 ${m.level}`),
-      el('p', { class: 'muted small', text: '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 상급 전직 때 전투 패시브 하나, 최상급 전직 때 하나를 더 받아 둘 다 씁니다 — ◆ 역할은 노리는 적·대신 맞기·은신처럼 전투에서 하는 일을 바꿉니다. 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
+      el('p', { class: 'muted small', text: (Game.state.unitRule ? `대원은 모집할 때 정해지는 자질(E~S, 기초 능력치·성장률 배율)과 성격 특성이 있습니다 — ${m.name}: 자질 ${Game.unitApt(m) || 'C'}. 같은 직업·레벨·자질이면 능력치가 같고, 승급할 때마다`
+        : '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다') + ' 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 상급 전직 때 전투 패시브 하나, 최상급 전직 때 하나를 더 받아 둘 다 씁니다 — ◆ 역할은 노리는 적·대신 맞기·은신처럼 전투에서 하는 일을 바꿉니다. 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
       tree,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '뒤로', onclick: () => openMerc(m.id) }))));
   }
