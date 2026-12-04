@@ -156,7 +156,7 @@ Object.assign(Game, {
     if (!l || (ms && !ms.includes(l))) return 0.85;
     const lead = this.leadOf(l), k = this.leadScale(l);
     const vsCal = lead.vsCalamity && contract && (this.isCalamity(contract.target) || contract.boss || contract.final) ? lead.vsCalamity : 0;
-    return 1 + Math.min(l.level, CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
+    return 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
   },
   // 대장의 직업별 지휘 보너스 (해당 기본 직업 대원에게)
   memberLeadMul(c, m, ms) {
@@ -269,7 +269,7 @@ Object.assign(Game, {
   makeExtCompany() {
     const s = this.state, r = this.rankIndex();
     const late = this.lateGame() ? 4 : 0; // 재앙 이후엔 노련한 용병단도 시장에 나온다
-    const level = clamp(rand(Math.max(1, Math.round(r * 1.6)) + late, Math.round(r * 1.6) + 3 + late), 1, 22);
+    const level = clamp(Math.max(this.lateFloor('ext'), rand(Math.max(1, Math.round(r * 1.6)) + late, Math.round(r * 1.6) + 3 + late)), 1, this.lateCap('ext'));   // 새 규칙 판: max(22, 기대 − 8)
     const size = rand(EXT_SIZE[0], EXT_SIZE[1]);
     const disposition = pick(['gold', 'gold', 'honor', 'faction', 'faction']);
     const sympathy = disposition === 'faction' ? pick(FACTION_KEYS) : null;

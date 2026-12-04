@@ -3,7 +3,7 @@ set -euo pipefail
 out="$(realpath -m "${1:?out}")";mkdir -p "$out"; export out
 kind="${2:?campaign|gates|value|clans}"
 cd "$(dirname "$0")/../../.."
-unset SIM_UNIT_KNOBS SIM_SHADOW SIM_MERIT_KNOBS SIM_LEVEL_KNOBS SIM_ULT_KNOBS
+unset SIM_UNIT_KNOBS SIM_SHADOW SIM_MERIT_KNOBS SIM_LEVEL_KNOBS SIM_ULT_KNOBS SIM_PACE_KNOBS
 run(){ local p="$out/$1";shift;if [[ ! -s "$p" ]]; then "$@" >"$p.partial" 2>"$p.stderr" && mv "$p.partial" "$p";fi; }
 seedone(){
  local mode="$1" arm="$2" seed="$3"

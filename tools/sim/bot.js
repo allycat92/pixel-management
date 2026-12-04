@@ -28,6 +28,9 @@
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
+//   SIM_PACE_KNOBS='{"on":true}' — 후반 성장 개편 켜기 (js/classes.js PACE_RULES, docs/plans/2026-12-04_late_growth_top_tier.md §3.2·§3.4). 게임 기본은 꺼짐.
+//                  켜면 새 게임에 s.paceRule = 1 이 붙고 그 판만 LEVEL_TUNING.pace 를 덮은 표를 읽는다 (새 표 값은 SIM_LEVEL_KNOBS='{"pace":{...}}' 로 덮는다)
+//                  새 규칙 판에서 옛 성장 값 전부: SIM_LEVEL_KNOBS="$(cat tools/sim/profiles/old_growth.json)" (측정 도구의 「옛 판」 팔, d1-leveling-catchup.js old)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
 const fs = require('fs');
@@ -44,13 +47,15 @@ const LEVEL_KNOBS = process.env.SIM_LEVEL_KNOBS ? JSON.parse(process.env.SIM_LEV
 const ULT_KNOBS = process.env.SIM_ULT_KNOBS ? JSON.parse(process.env.SIM_ULT_KNOBS) : null;
 const MERIT_KNOBS = process.env.SIM_MERIT_KNOBS ? JSON.parse(process.env.SIM_MERIT_KNOBS) : null;
 const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_KNOBS) : null;
+const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   if (ULT_KNOBS) prelude = `var ULT_KNOBS = ${JSON.stringify(ULT_KNOBS)};\n${prelude}`;
   if (MERIT_KNOBS) prelude = `var MERIT_KNOBS = ${JSON.stringify(MERIT_KNOBS)};\n${prelude}`;
   if (UNIT_KNOBS) prelude = `var UNIT_KNOBS = ${JSON.stringify(UNIT_KNOBS)};\n${prelude}`;
+  if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
-    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
+    + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
     + (extra.includes('battle.js') ? 'this.Battle=Battle;' : '');
   return new vm.Script(src, { filename: 'game-bundle.js' });
@@ -233,6 +238,11 @@ function run(seed, days, mode, opts = {}) {
     if (opts.onDay) opts.onDay(G, ctx);   // 시험 장치 (tools/sim/endings.js): 봇이 움직이기 전에 세계를 손본다
     sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
+    // 후반 성장 개편 판(s.paceRule)만 켜는 봇 고침 둘 (docs/plans/2026-12-04_late_growth_top_tier.md §5). 끈 판은 옛 규칙 그대로 (md5 불변)
+    //  1. 침상: 대장은 침상을 쓰지 않으니 G.bedsUsed() 로 센다 (옛 s.mercs.length 는 남는 대장까지 세어 5번째 용병단을 못 채웠다)
+    //  2. 승급비: 아래 전직 줄
+    const paceBot = !!(G.pace && G.pace());
+    const bedsFree = () => (paceBot ? G.bedsUsed() : s.mercs.length) < G.capacity();
     // 시설
     ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'].forEach((k) => {
       const c = G.facilityCost(k);
@@ -241,14 +251,14 @@ function run(seed, days, mode, opts = {}) {
     // 용병단 창설
     if (G.ownCompanies().length < G.maxCompanies() && s.gold > G.companyCost() + 300) G.createCompany();
     // 특별 용병·정예 영입
-    s.recruits.slice().forEach((r) => { if (s.mercs.length < G.capacity() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
+    s.recruits.slice().forEach((r) => { if (bedsFree() && s.gold > G.hireCost(r) + G.weeklyWageTotal() + 200) G.hire(r.id); });
     // 대원 모집: 빈 자리만큼(대원 칸 + 부관 칸), 직업을 돌아가며. 5인 용병대 전의 체크아웃(SIM_ROOT)은 부관 칸이 없다
     const ORDER = ['warrior', 'archer', 'cleric', 'mage', 'rogue', 'warrior', 'archer', 'mage'];
     const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
     const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
     G.ownCompanies().forEach((c) => {
       let guard = 0;
-      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && s.mercs.length < G.capacity()) {
+      while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && bedsFree()) {
         const cls = ORDER[crew(c) % ORDER.length];
         const vet = s.gold > G.unitHireCost(cls, true) + G.weeklyWageTotal() * 2 + 300;
         if (s.gold < G.unitHireCost(cls, vet) + G.weeklyWageTotal() + 150) break;
@@ -278,9 +288,11 @@ function run(seed, days, mode, opts = {}) {
     if (G.extCompanies().length < 2 && s.market.length && s.gold > 3000) G.contractCompany(s.market[0].id);
     G.extCompanies().forEach((c) => { if (c.contractEnd - s.day <= 3 && s.gold > G.renewCost(c) + 2000) G.renewCompany(c.id); });
     // 전직, 장비, 약초, 연회
+    // 후반 성장 개편 판(s.paceRule)만: 승급비 + 지출(상급 한 주 치 · 최상급 두 주 치, 시설 규칙과 같은 꼴) + 200 을 남긴다 (옛 gold > 650 / > 1400 은 지도로
+    // 여럿이 한꺼번에 L10·L20 에 닿는 날 승급비를 연달아 쓰고 바로 급료일에 파산했다 — 굴림 1004 일 71 최상급 3명, 굴림 18 일 57 상급 8명). 끈 판은 옛 규칙 그대로 (md5 불변)
     s.mercs.forEach((m) => {
-      if (G.canPromote(m) && m.status !== 'quest' && s.gold > ctx.PROMOTE_COST + 300) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && s.gold > 1400) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > ctx.PROMOTE_COST + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > ctx.MASTER_COST + pay() * 2 + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);

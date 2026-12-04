@@ -338,7 +338,7 @@ Object.assign(Game, {
         const g = this.unitHireCost(cls, true);
         s.gold += g; gains.push(`숙소가 가득해 숙련병 대신 금화 +${g}`);
       } else {
-        const u = this.makeUnit(cls, this.veteranLevel(), r);
+        const u = this.makeVeteran(cls, this.veteranLevel(), r);   // 새 규칙 판: 10 넘는 숙련병은 승급된 채로 (lateCaps.vet)
         u.meritVet = 1;   // 영입 과제 「상급 이상 대원」 셈에서 뺀다 (plan §20 안 A)
         s.mercs.push(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
       }
