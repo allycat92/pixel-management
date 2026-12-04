@@ -27,8 +27,88 @@ const UI = (() => {
     return e;
   }
 
-  const icon = (name, scale = 2) => Sprites.clone(Sprites.icon(name, scale), 'icon');
-  const itemIcon = (base, tier, scale = 2) => Sprites.clone(Sprites.itemIcon(base, tier, scale), 'icon');
+  // ───────── 128px 아틀라스 아이콘 도우미 (A5 UI 리뉴얼, 그림 없으면 기존 코드 도트·기호로 자동 대체) ─────────
+  const UI_ICON_KEYS = ['coin', 'star', 'skull', 'war', 'crown', 'aide', 'landmark', 'feather', 'branch', 'scroll', 'lock', 'warn', 'promo', 'injured'];
+  const ITEM_ICON_KEYS = ['sword', 'bow', 'staff', 'dagger', 'mace', 'plate', 'leather', 'robe', 'ring', 'amulet', 'herb', 'slot_weapon', 'slot_armor', 'slot_trinket'];
+  const FACILITY_ICON_KEYS = ['dorm', 'barracks', 'training', 'infirmary', 'tavern', 'board', 'forge'];
+  const TRAIT_ICON_KEYS = ['brave', 'sturdy', 'lucky', 'genius', 'greedy', 'diligent', 'coward', 'lazy'];
+  const CREST_KEYS = ['crown', 'north', 'cities', 'church', 'elves', 'clans', 'jarls', 'marsh', 'corsairs', 'khan', 'locals', 'beasts', 'demons', 'dead',
+    'blight', 'deep', 'scourge_sand', 'scourge_giant', 'scourge_star', 'cult_ember', 'cult_blackoath', 'cult_bonewake', 'cult_witherleaf', 'cult_choir', 'light'];
+  const ENEMY_KEYS_1 = ['고블린', '산적', '사막 도적', '해골 병사', '리자드맨', '고블린 왕', '데스 나이트', '들늑대', '지옥견', '거대 거미', '전갈 거인',
+    '거미 여왕', '모래 폭군', '숲 트롤', '오크', '서리 트롤', '설인', '서리 거인 왕', '늪 슬라임', '망령', '리치의 망령', '늪의 마녀', '와이번', '하피', '가고일',
+    '고룡 이그니스', '미믹', '마족 전사', '마왕 베르녹스'];
+  const ENEMY_KEYS_2 = ['임프', '마계 기사', '서리 망령', '구울', '얼음 리치', '뒤틀린 나무정령', '포자 괴물', '독 덩굴', '거미 여왕의 새끼', '익사자',
+    '바다뱀', '심해 어인', '크라켄 촉수', '세이렌', '모래 벌레', '서리 거인', '별똥 정령', '망자왕 할바르', '썩은 뿌리 모르그라스', '가라앉은 왕 탈라쿤',
+    '천 개의 침 여왕 사하르', '거인왕 고르무드', '이름 없는 별의 그림자'];
+  const CLASS_KEYS = ['warrior', 'archer', 'mage', 'cleric', 'rogue', 'paladin', 'guardian', 'crusader', 'swordmaster', 'swordsaint', 'berserker',
+    'ranger', 'pathfinder', 'beastcaller', 'sniper', 'skyarcher', 'arbalest', 'elementalist', 'archmage', 'stormmage', 'warder', 'sealmaster',
+    'chronomancer', 'highpriest', 'saint', 'oracle', 'battlepriest', 'inquisitor', 'templar', 'assassin', 'nightblade', 'poisoner', 'thief',
+    'phantom', 'smuggler'];
+
+  function atlasIcon(artId, idx, cols, rows, px, cls = '') {
+    if (idx < 0 || typeof Art === 'undefined' || !Art.has(artId)) return null;
+    const m = Art.meta(artId);
+    if (!m || !m.file) return null;
+    const c = idx % cols, r = Math.floor(idx / cols);
+    const xPct = cols > 1 ? (c / (cols - 1)) * 100 : 0;
+    const yPct = rows > 1 ? (r / (rows - 1)) * 100 : 0;
+    const s = document.createElement('span');
+    s.className = `atlas-ic ${cls}`.trim();
+    s.setAttribute('aria-hidden', 'true');
+    s.style.width = `${px}px`;
+    s.style.height = `${px}px`;
+    s.style.backgroundImage = `url("${m.file}")`;
+    s.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+    s.style.backgroundPosition = `${xPct}% ${yPct}%`;
+    return s;
+  }
+
+  const uiIcon = (name, px = 16, cls = '', fallbackText = '') => {
+    const idx = UI_ICON_KEYS.indexOf(name);
+    const a = atlasIcon('ui/ui_icons', idx, 7, 2, px, `ui-ic ${cls}`);
+    if (a) return a;
+    if (fallbackText) return el('span', { class: `ic-fallback ${cls}`, 'aria-hidden': 'true', text: fallbackText });
+    return null;
+  };
+  const icon = (name, scale = 2) => {
+    const px = scale >= 3 ? 28 : scale === 1 ? 14 : 18;
+    const mapped = name === 'cross' ? 'injured' : name;
+    const a = uiIcon(mapped, px, 'icon');
+    return a || Sprites.clone(Sprites.icon(name, scale), 'icon');
+  };
+  const itemIcon = (base, tier, scale = 2) => {
+    const px = scale >= 3 ? 32 : 20;
+    const idx = ITEM_ICON_KEYS.indexOf(base);
+    const a = atlasIcon('ui/item_icons', idx, 7, 2, px, `icon item-ic tier-ic-${tier || 0}`);
+    return a || Sprites.clone(Sprites.itemIcon(base, tier, scale), 'icon');
+  };
+  const emptySlotIcon = (slot, px = 18) => {
+    const idx = ITEM_ICON_KEYS.indexOf(`slot_${slot}`);
+    return atlasIcon('ui/item_icons', idx, 7, 2, px, 'slot-ic-empty') || el('span', { class: 'slot-empty', text: SLOT_NAMES[slot][0] });
+  };
+  const facilityIcon = (key, px = 38) => {
+    const idx = FACILITY_ICON_KEYS.indexOf(key);
+    return atlasIcon('ui/facility_icons', idx, 7, 1, px, 'facility-ic') || icon('house', 3);
+  };
+  const traitIcon = (key, px = 15) => {
+    const idx = TRAIT_ICON_KEYS.indexOf(key);
+    return atlasIcon('ui/trait_icons', idx, 7, 2, px, 'trait-ic');
+  };
+  const factionCrest = (f, px = 18, cls = 'crest-ic') => {
+    const idx = CREST_KEYS.indexOf(f);
+    return atlasIcon('ui/faction_crests', idx, 7, 4, px, cls);
+  };
+  const enemyEmblem = (name, px = 42, cls = 'enemy-ic') => {
+    let idx = ENEMY_KEYS_1.indexOf(name);
+    if (idx >= 0) return atlasIcon('ui/enemy_emblems', idx, 7, 5, px, cls);
+    idx = ENEMY_KEYS_2.indexOf(name);
+    if (idx >= 0) return atlasIcon('ui/enemy_emblems_erden', idx, 7, 4, px, cls);
+    return null;
+  };
+  const classEmblem = (clsKey, px = 44, cls = 'class-ic') => {
+    const idx = CLASS_KEYS.indexOf(clsKey);
+    return atlasIcon('ui/class_emblems', idx, 7, 5, px, cls);
+  };
   const portrait = (look, scale = 3) => Sprites.clone(Sprites.merc(look, scale, 0), 'portrait');
   // 일러스트가 있으면 일러스트, 없으면 도트 초상화
   const artPortrait = (artId, look, cls = 'portrait', scale = 3) => Art.img(artId, `${cls} art-portrait`) || Sprites.clone(Sprites.merc(look, scale, 0), cls);
@@ -47,9 +127,12 @@ const UI = (() => {
       onclick: () => { if (Game.refine(it.id) && after) after(); } }, icon('coin'), ` ${cost} 단련 +${(it.ref || 0) + 1}`);
   }
 
-  // 깃발
+  // 깃발 (세력은 등록된 128px 세력 문장 아틀라스 우선, 없으면 코드 깃발 폴백)
   const companyFlag = (c, scale = 2) => Sprites.clone(Sprites.flag(c.color, '#e8e4d8', scale, 2), 'flag');
-  const factionFlag = (f, scale = 2) => Sprites.clone(Sprites.flag(FACTIONS[f].color, FACTIONS[f].accent, scale, FACTION_MARK[f] || 0), 'flag');
+  const factionFlag = (f, scale = 2) => {
+    const px = scale >= 4 ? 36 : scale === 3 ? 28 : scale === 2 ? 22 : 16;
+    return factionCrest(f, px, 'flag crest-ic') || Sprites.clone(Sprites.flag(FACTIONS[f].color, FACTIONS[f].accent, scale, FACTION_MARK[f] || 0), 'flag');
+  };
   const factionTag = (f) => el('span', { class: 'ftag', style: `--fc:${FACTIONS[f].color}` }, factionFlag(f, 1), FACTIONS[f].short);
 
   const soldierLook = factionSoldierLook;   // js/world.js (출격 편성도 같은 규칙을 쓴다)
@@ -141,12 +224,12 @@ const UI = (() => {
   // 부관 칸 배지 (5인 용병대): 부관 키트를 쓰면 「부관」, 일반 대원이 선 자리면 「대리 부관」. 부관이 아니면 null
   function aideBadge(m) {
     if (!Game.isAide(m)) return null;
-    return Game.hasAideKit(m) ? el('span', { class: 'role-badge aide', title: '부관: 부관 키트(강화 기본기·특기)로 싸운다', text: '◈ 부관' })
-      : el('span', { class: 'role-badge aide stand-in', title: '대리 부관: 부관 칸에 섰지만 자기 키트로 싸운다 (부관 키트는 특별 용병·세력 정예만)', text: '◈ 대리 부관' });
+    return Game.hasAideKit(m) ? el('span', { class: 'role-badge aide', title: '부관: 부관 키트(강화 기본기·특기)로 싸운다' }, uiIcon('aide', 13, '', '◈'), ' 부관')
+      : el('span', { class: 'role-badge aide stand-in', title: '대리 부관: 부관 칸에 섰지만 자기 키트로 싸운다 (부관 키트는 특별 용병·세력 정예만)' }, uiIcon('aide', 13, '', '◈'), ' 대리 부관');
   }
   function roleBadge(m) {
-    if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: '용병대장: 고유 직업, 높은 성장률, 레벨 상한 40', text: '♛ 대장' });
-    if (m.hcls) return el('span', { class: 'role-badge hero', title: '특별 용병: 고유 직업을 가진 대원. 이야기를 진행할수록 강해진다', text: '★ 특별 용병' });
+    if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: '용병대장: 고유 직업, 높은 성장률, 레벨 상한 40' }, uiIcon('crown', 13, '', '♛'), ' 대장');
+    if (m.hcls) return el('span', { class: 'role-badge hero', title: '특별 용병: 고유 직업을 가진 대원. 이야기를 진행할수록 강해진다' }, uiIcon('star', 13, '', '★'), ' 특별 용병');
     return el('span', { class: 'role-badge unit', title: '용병 대원: 승급하면서 직업을 선택한다', text: `${UNIT_TIERS[Game.classTier(m)].name} 대원` });
   }
 
@@ -194,7 +277,7 @@ const UI = (() => {
     return el('div', { class: 'equip-row' }, ['weapon', 'armor', 'trinket'].map((slot) => {
       const it = m.equip && m.equip[slot];
       return el('div', { class: `slot ${it ? `tier-${it.tier}` : ''}`, title: it ? `${it.name} (${bonusText(it.bonus)})${refineTip(it)}` : `${SLOT_NAMES[slot]} 없음` },
-        it ? itemIcon(it.base, it.tier) : el('span', { class: 'slot-empty', text: SLOT_NAMES[slot][0] }));
+        it ? itemIcon(it.base, it.tier) : emptySlotIcon(slot, 18));
     }));
   }
 
@@ -232,8 +315,8 @@ const UI = (() => {
       const co = c.companyId != null && Game.company(c.companyId);
       return `${co ? `${co.name} ` : ''}대장 ${c.name}(${TRAITS[c.trait].name})`;
     }).join(', ');
-    return el('div', { class: 'small warn clash-line', title: `${TRAITS[m.trait].name} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다`,
-      text: `⚠ ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다` });
+    return el('div', { class: 'small warn clash-line', title: `${TRAITS[m.trait].name} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
+      uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
   }
   // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
@@ -254,7 +337,7 @@ const UI = (() => {
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
           el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
             m.trait !== 'none' ? el('span', { class: `trait ${TRAITS[m.trait].unique ? 'unique' : ''}`,
-              title: describeTrait(m.trait, Game.battleMode()), text: TRAITS[m.trait].name }) : null,
+              title: describeTrait(m.trait, Game.battleMode()) }, traitIcon(m.trait, 14), TRAITS[m.trait].name) : null,
             aptBadge(m) ? ' ' : null, aptBadge(m)),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
       heroLine(m),
@@ -868,8 +951,43 @@ const UI = (() => {
     $('#rank-bar').style.width = `${prog * 100}%`;
     $('#rank-next').textContent = next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
     const latest = shown.ticker;
-    $('#ticker').textContent = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '';
-    $('#ticker').className = `ticker ${latest ? latest.kind : ''}`;
+    $('#ticker').textContent = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';
+    $('#ticker').className = `ticker ${latest ? latest.kind : 'muted'}`;
+    // 상단 출격 가능 현황 + 우측 길드 요약 HUD (한눈에 운영 상태 파악, 클릭으로 바로 이동)
+    const ownAll = Game.ownCompanies();
+    const ownReady = ownAll.filter((c) => !c.missionId && Game.availableMembers(c).length > 0);
+    const injuredCnt = s.mercs.filter((m) => m.status === 'injured').length;
+    const readyPill = $('#ready-pill');
+    if (readyPill) {
+      readyPill.className = `ready-pill ${ownReady.length ? 'ok' : s.missions.length ? 'away' : 'warn'}`;
+      readyPill.replaceChildren(
+        uiIcon(ownReady.length ? 'war' : s.missions.length ? 'branch' : 'warn', 14, '', ''),
+        document.createTextNode(ownReady.length ? ` 출격 가능 ${ownReady.length}/${ownAll.length}`
+          : s.missions.length ? ` 출격 중 (${s.missions.length})` : ' 파견 불가'));
+    }
+    const hudGrid = $('#guild-hud-grid');
+    if (hudGrid) {
+      const hudCard = (label, val, sub, cls, targetTab, ic) => el('button', {
+        type: 'button', class: `hud-stat ${cls || ''}`, onclick: () => setTab(targetTab),
+      }, el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label })),
+        el('div', { class: 'hud-stat-val', text: val }),
+        el('div', { class: 'hud-stat-sub', text: sub }));
+      const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Math.max(0, m.returnDay - s.day))) : null;
+      const weeklyCost = Game.weeklyWageTotal() + Game.weeklyUpkeepTotal() + Game.backPayTotal();
+      hudGrid.replaceChildren(
+        hudCard('직속 용병단', `${ownReady.length}/${ownAll.length} 대기`,
+          injuredCnt ? `부상 ${injuredCnt}명 · 숙소 ${Game.bedsUsed()}/${Game.capacity()}` : `숙소 ${Game.bedsUsed()}/${Game.capacity()} · 약초 ${s.herbs}`,
+          ownReady.length ? 'ok' : 'warn', 'companies', uiIcon('crown', 15)),
+        hudCard('진행 의뢰', s.missions.length ? `${s.missions.length}건 출격` : `게시 ${s.contracts.length}건`,
+          nextRet != null ? `가장 빠른 귀환 ${nextRet}일 후` : '의뢰 탭에서 파견 가능',
+          s.missions.length ? 'info' : '', 'contracts', uiIcon('war', 15)),
+        hudCard('정산 예정', `${Game.daysToPayday()}일 남음`,
+          `주간 지출 ${weeklyCost}금`,
+          shown.gold < weeklyCost ? 'bad' : '', 'companies', uiIcon('coin', 15)),
+        hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
+          s.calamity ? '세력 탭에서 최종 결전 확인' : `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length}명`,
+          s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15)));
+    }
     document.querySelectorAll('.tab').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === tab);
       const badge = b.querySelector('.badge');
@@ -1068,6 +1186,8 @@ const UI = (() => {
     });
     $('#gold-icon').replaceWith(icon('coin'));
     $('#rep-icon').replaceWith(icon('star'));
+    const rp = $('#ready-pill');
+    if (rp) rp.addEventListener('click', () => setTab('companies'));
     Game.onChange(render);
   }
 
@@ -1113,7 +1233,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, itemIcon, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK },
+    h: { el, icon, uiIcon, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

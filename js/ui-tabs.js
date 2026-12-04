@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, itemIcon, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
+  const { el, icon, uiIcon, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -15,9 +15,9 @@
       'data-fkey': `merc-${m.id}`, 'aria-label': `${m.name} 상세`, onclick: () => UI.openMerc(m.id) },
       mini(m.look),
       el('span', { class: 'grow' },
-        el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장', text: '♛' }) : null,
-          aide ? el('span', { class: `aide-mark${Game.hasAideKit(m) ? '' : ' stand-in'}`, title: Game.hasAideKit(m) ? '부관 (부관 키트)' : '대리 부관 (자기 키트)', text: '◈' }) : null, m.name,
-          el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', text: ' ★' }) : null),
+        el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장' }, uiIcon('crown', 14, '', '♛')) : null,
+          aide ? el('span', { class: `aide-mark${Game.hasAideKit(m) ? '' : ' stand-in'}`, title: Game.hasAideKit(m) ? '부관 (부관 키트)' : '대리 부관 (자기 키트)' }, uiIcon('aide', 14, '', '◈')) : null, m.name,
+          el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
           : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`)),
@@ -273,14 +273,14 @@
       ? Game.availableMembers(co).length : !Game.extRefusal(co, c)));
     const manualOnly = free.length && free.every((co) => co.own && !defaultDispatchMembers(c, Game.availableMembers(co)).length);
     const visual = c.enemy
-      ? Sprites.clone(Sprites.monster(c.enemy, 3, 0), 'monster')
-      : Sprites.clone(Sprites.merc(UI.h.soldierLook(c.target || c.issuer, c.id), 3, 0, true), 'monster');
-    const banner = c.final ? el('div', { class: 'story-banner final-banner' }, `☠ 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}`)
-      : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, `⚔ 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
-      : story ? el('div', { class: 'story-banner' }, `★ ${story.name}의 이야기 ${c.story.ch + 1}장`)
-      : c.capStory ? el('div', { class: 'story-banner captain-banner' }, `♛ 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
-        : c.boss ? el('div', { class: 'story-banner boss-banner' }, `☠ 재앙 · ${BOSSES[c.boss].name}`)
-        : c.scourge ? el('div', { class: 'story-banner boss-banner' }, `☠ 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
+      ? (enemyEmblem(c.enemy, 44) || Sprites.clone(Sprites.monster(c.enemy, 3, 0), 'monster'))
+      : (factionCrest(c.target || c.issuer, 44) || Sprites.clone(Sprites.merc(UI.h.soldierLook(c.target || c.issuer, c.id), 3, 0, true), 'monster'));
+    const banner = c.final ? el('div', { class: 'story-banner final-banner' }, uiIcon('skull', 14, '', '☠'), ` 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}`)
+      : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, uiIcon('war', 14, '', '⚔'), ` 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
+      : story ? el('div', { class: 'story-banner' }, uiIcon('star', 14, '', '★'), ` ${story.name}의 이야기 ${c.story.ch + 1}장`)
+      : c.capStory ? el('div', { class: 'story-banner captain-banner' }, uiIcon('crown', 14, '', '♛'), ` 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
+        : c.boss ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재앙 · ${BOSSES[c.boss].name}`)
+        : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
       banner,
       el('div', { class: 'card-head' },
@@ -330,11 +330,11 @@
   function landmarkNote(c) {
     // 원군은 전투 모드의 전장에만 선다 (굴림 모드의 성공 확률은 원군을 보지 않는다). 아군 원군은 보낸 용병단이 지원 부대 자리를 다 채우면 서지 못한다 (js/muster.js)
     const rf = Game.battleMode() ? Game.lmReinforce(c) : null, out = [];
-    if (rf && rf.ally) out.push(el('div', { class: 'small good', text: `🏛 원군: ${Game.lmReinforceLabel(rf.ally.unit, rf.ally.count, rf.ally.name)} — 지원 부대 자리가 남으면` }));
-    if (rf && rf.foe) out.push(el('div', { class: 'small bad', text: `🏛 적 원군: ${rf.foe.mon || FACTIONS[rf.foe.f].unitName} (${rf.foe.name})` }));
+    if (rf && rf.ally) out.push(el('div', { class: 'small good ic-line' }, uiIcon('landmark', 14, '', '🏛'), ` 원군: ${Game.lmReinforceLabel(rf.ally.unit, rf.ally.count, rf.ally.name)} — 지원 부대 자리가 남으면`));
+    if (rf && rf.foe) out.push(el('div', { class: 'small bad ic-line' }, uiIcon('landmark', 14, '', '🏛'), ` 적 원군: ${rf.foe.mon || FACTIONS[rf.foe.f].unitName} (${rf.foe.name})`));
     // 봉인이 그새 바뀐 봉인 강화 (M7): 게시판에는 남지 않지만 (fillContracts·불러오기·dispatch 가 내린다) 남아 보이면 깃털 대신 까닭을 적는다
     const st = c.lmFeather && Game.lmStale(c);
-    if (c.lmFeather) out.push(st ? el('div', { class: 'small bad', text: `🪶 ${Game.lmStaleWhy(st)} — 깃털 없음` }) : el('div', { class: 'small good', text: `🪶 이기면 「${c.lmFeather}」` }));
+    if (c.lmFeather) out.push(st ? el('div', { class: 'small bad ic-line' }, uiIcon('feather', 14, '', '🪶'), ` ${Game.lmStaleWhy(st)} — 깃털 없음`) : el('div', { class: 'small good ic-line' }, uiIcon('feather', 14, '', '🪶'), ` 이기면 「${c.lmFeather}」`));
     return out.length ? el('div', { class: 'landmark-note' }, out) : null;
   }
 
@@ -533,7 +533,7 @@
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
-          }, mini(m.look), `${Game.isCaptain(m) ? '♛' : Game.isAide(m) ? '◈' : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
+          }, mini(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
       }));
       if (keep && document.activeElement !== active) focusKey(keep);
 
@@ -611,8 +611,7 @@
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '대륙 에르덴' }),
-      el('span', { class: 'muted small', text: '색은 지방을 다스리는 세력입니다. ⚔는 전쟁 중인 전선, ★는 수도입니다.'
-        + ' 지역을 누르면 두 배로 크게 봅니다 (바다를 누르거나 오른쪽 클릭: 전체 지도).' })));
+      el('span', { class: 'muted small ic-line' }, '색은 지방을 다스리는 세력입니다. ', uiIcon('war', 13, '', '⚔'), ' 전쟁 중인 전선, ', uiIcon('star', 13, '', '★'), ' 수도 · 지역을 누르면 두 배 확대 (바다/우클릭: 전체 지도).')));
     const info = el('div', { class: 'region-info' });
     // 지역 영향력 (세력마다 그 지역에 가진 지방의 장악도 합 ÷ 지역 지방 수, 저장하지 않고 그때 센다)과 명소·고개
     const regionLines = (p) => {
@@ -631,7 +630,7 @@
         // 명소 (M7): 이름과 지금 주인이 받는 효과, 길드 혜택 (✓ = 지금 받음), 원군, 재앙이 쥐면 (js/faction.js lmLines)
         ...(pr.landmarks || []).map((lk) => {
           const l = WORLD.landmarks[lk];
-          return el('div', { class: 'small landmark' }, el('b', { text: `🏛 ${l.name}` }), Game.landmarkSeen(p) ? null : el('span', { class: 'muted', text: ' · 아직 가 보지 않음' }),
+          return el('div', { class: 'small landmark' }, el('b', { class: 'ic-line' }, uiIcon('landmark', 14, '', '🏛'), ` ${l.name}`), Game.landmarkSeen(p) ? null : el('span', { class: 'muted', text: ' · 아직 가 보지 않음' }),
             ...Game.lmLines(l).map(([k, v]) => el('div', { class: k.startsWith('길드 ✓') ? 'good' : 'muted', text: `${k}: ${v}` })));
         }),
         pass ? el('div', { class: 'small muted', text: `▲ ${pass.name}: ${pass.desc}` }) : null,
@@ -653,15 +652,15 @@
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
         ...regionLines(p),
-        wars.length ? el('div', { class: 'small bad' }, '⚔ 전선: ', wars.map((f) => FACTIONS[f].name).join(', ')) : null,
+        wars.length ? el('div', { class: 'small bad ic-line' }, uiIcon('war', 14, '', '⚔'), ' 전선: ', wars.map((f) => FACTIONS[f].name).join(', ')) : null,
         el('div', { class: 'small muted', text: open ? `활동 가능 · 의뢰 난이도 ★${TIER_LEVELS[pr.tier][0]}~${TIER_LEVELS[pr.tier][1]}` : `잠김 — 길드 ${RANKS[pr.tier].name} 등급 필요` }),
         el('div', { class: 'enemy-list' }, TERRAIN[pr.terrain].enemies.map((e) => el('div', { class: 'enemy' },
-          Sprites.clone(Sprites.monster(e, 2, 0), 'mini'), el('span', { class: 'small', text: e })))),
-        s.branches[p] ? el('div', { class: 'good small', text: '⚑ 길드 지부 운영 중: 의뢰 증가, 이동 -1일, 보상 +10%' })
+          enemyEmblem(e, 28) || Sprites.clone(Sprites.monster(e, 2, 0), 'mini'), el('span', { class: 'small', text: e })))),
+        s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 의뢰 증가, 이동 -1일, 보상 +10%')
           : Game.canBranch(p) ? el('button', { class: 'btn small', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
-            '⚑ 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
+            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
-          Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
+          enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `재앙: ${boss.name}` }),
             el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : `이 지방 의뢰 ${Math.min(s.provClears[p] || 0, boss.clears)}/${boss.clears}회 성공 시 출현` }))) : null,
         open ? el('h3', { text: `이 지방의 의뢰 (${contracts.length})` }) : null,
@@ -816,7 +815,7 @@
     const provs = Game.provincesOf(cal);
     const fin = s.contracts.find((c) => c.final);
     return el('div', { class: 'calamity-panel', style: `--fc:${F.color}` },
-      el('div', { class: 'portrait-wrap' }, Art.img(Art.idOf.boss(cal), 'big-portrait art-portrait') || Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
+      el('div', { class: 'portrait-wrap' }, Art.img(Art.idOf.boss(cal), 'big-portrait art-portrait') || enemyEmblem(F.leader, 80, 'big-portrait enemy-ic') || Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
       el('div', { class: 'grow' },
         el('div', { class: 'cal-name' }, factionFlag(cal, 2), ` ${F.name} — ${F.leader}`),
         el('div', { class: 'small', text: F.desc }),
@@ -860,15 +859,14 @@
       const loans = FACTION_LOANS[f] || [];
       if (Game.isDestroyed(f)) {
         return el('div', { class: 'card faction-card destroyed', style: `--fc:${F.color}` },
-          el('div', { class: 'card-head' }, factionFlag(f, 4),
-            el('div', { class: 'card-title' }, el('div', { class: 'name', text: F.name }), el('div', { class: 'small bad', text: '☠ 멸망' }))),
+          el('div', { class: 'card-head' }, el('div', { class: 'crest-socket' }, factionFlag(f, 4)),
+            el('div', { class: 'card-title' }, el('div', { class: 'name', text: F.name }), el('div', { class: 'small bad ic-line' }, uiIcon('skull', 13, '', '☠'), ' 멸망'))),
           el('p', { class: 'small muted desc', text: `「${DOCTRINES[f].motto}」 — 그 외침은 이제 역사 속으로 사라졌습니다.` }));
       }
-      // 세력 문장 그림(ui/faction_crests)이 있으면 깃발 옆에
-      const crest = typeof BattleSym !== 'undefined' && BattleSym.crest ? BattleSym.crest(f, 32) : null;
-      if (crest) crest.className = 'faction-crest';
+      // 세력 문장 그림(ui/faction_crests)을 40px 소켓 하나로 통일 (중복 깃발 제거)
+      const crestEl = factionCrest(f, 40, 'faction-crest') || factionFlag(f, 4);
       return el('div', { class: `card faction-card ${F.hegemon ? 'hegemon' : ''}`, style: `--fc:${F.color}` },
-        el('div', { class: 'card-head' }, factionFlag(f, 4), crest,
+        el('div', { class: 'card-head' }, el('div', { class: 'crest-socket' }, crestEl),
           el('div', { class: 'card-title' },
             el('div', { class: 'name' }, F.name, F.hegemon ? el('span', { class: 'chip hegemon-chip', text: '패권국' }) : null),
             el('div', { class: 'small muted', text: `국력 ${Game.strength(f)} · 영토 ${provs.length}곳` }))),
@@ -900,7 +898,7 @@
         el('summary', { class: 'minor-row' }, el('b', { class: 'small', text: '작은 세력' }), minors.map((f) => {
           const ss = Game.standingState(Game.standing(f));
           return el('span', { class: `chip ${Game.isDestroyed(f) ? 'bad' : ''}`, title: FACTIONS[f].name }, factionFlag(f, 1),
-            Game.isDestroyed(f) ? ` ${FACTIONS[f].short} ☠` : ` ${FACTIONS[f].short} · 영토 ${Game.provincesOf(f).length} · `,
+            Game.isDestroyed(f) ? [` ${FACTIONS[f].short} `, uiIcon('skull', 13, '', '☠')] : ` ${FACTIONS[f].short} · 영토 ${Game.provincesOf(f).length} · `,
             Game.isDestroyed(f) ? null : el('span', { class: ss.cls, text: `${ss.label} ${Game.standing(f)}` }));
         })),
         el('div', { class: 'faction-grid' }, minors.map(factionCard))));
@@ -939,7 +937,7 @@
         el('div', { class: 'portrait-wrap' }, UI.h.artPortrait(Art.idOf.captain(key), lookOf)),
         el('div', { class: 'card-title' },
           el('div', { class: 'name' }, C.name, el('span', { class: 'muted small', text: ` ${C.title}` })),
-          el('div', { class: 'sub' }, el('span', { class: 'role-badge captain', text: '♛ 대장' }), ' ',
+          el('div', { class: 'sub' }, el('span', { class: 'role-badge captain' }, uiIcon('crown', 13, '', '♛'), ' 대장'), ' ',
             cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부장: 「<세력> 소속」 (주인 결정 2026-12-02 6)
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
@@ -1001,7 +999,7 @@
       const costN = Game.unitHireCost(cls, false), costV = Game.unitHireCost(cls, true);
       return el('div', { class: 'card unit-card' },
         el('div', { class: 'card-head' },
-          el('div', { class: 'portrait-wrap' }, UI.h.portrait({ cls, skin: '#f2c9a0', hair: '#5a3720' })),
+          el('div', { class: 'portrait-wrap emblem-wrap' }, classEmblem(cls, 44) || UI.h.portrait({ cls, skin: '#f2c9a0', hair: '#5a3720' })),
           el('div', { class: 'card-title' },
             el('div', { class: 'name', text: C.name }),
             el('div', { class: 'small muted', text: `힘 ${lv1.str} · 민첩 ${lv1.dex} · 지력 ${lv1.int} · 체력 ${lv1.maxHp}` }))),
@@ -1088,7 +1086,7 @@
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: '시설을 증축해 길드를 키우세요.' })));
     root.append(el('div', { class: 'list' }, Object.entries(FACILITIES).map(([key, f]) => {
       const lv = s.facilities[key], maxed = lv >= f.max, cost = Game.facilityCost(key);
-      return el('div', { class: 'row facility' }, icon('house', 3),
+      return el('div', { class: 'row facility' }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),
         el('div', { class: 'grow' },
           el('div', { class: 'name' }, `${f.name} `, el('span', { class: 'lv', text: `${lv}/${f.max}단계` })),
           el('div', { class: 'pips' }, Array.from({ length: f.max }, (_, i) => el('span', { class: i < lv ? 'pip on' : 'pip' }))),
@@ -1113,9 +1111,9 @@
       el('div', { class: 'era-head' }, el('b', { text: e.name }), el('span', { class: 'small muted', text: e.years })),
       el('p', { class: 'era-text', text: e.text }),
       ...e.truths.map((t) => (t.open
-        ? el('p', { class: 'truth open' }, el('span', { class: 'truth-mark', text: '📜 ' }), t.text,
+        ? el('p', { class: 'truth open' }, el('span', { class: 'truth-mark' }, uiIcon('scroll', 14, '', '📜'), ' '), t.text,
           t.day > 0 && s.day - t.day < 7 ? el('span', { class: 'tag tag-promo', text: '새 기록' }) : null)
-        : el('p', { class: 'truth locked small muted', text: `🔒 아직 밝혀지지 않은 이야기가 있다 (${t.hint})` })))))));
+        : el('p', { class: 'truth locked small muted ic-line' }, uiIcon('lock', 14, '', '🔒'), ` 아직 밝혀지지 않은 이야기가 있다 (${t.hint})`)))))));
   };
 
   // ───────── 일지 ─────────

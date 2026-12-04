@@ -203,3 +203,81 @@
 - 보고 위치: `agent/antigravity` `docs/agents/reports/antigravity.md` (`## A2-icon-symbol-review`).
 - 다음 작업: `A3-new-captain-portraits` 진행.
 
+---
+
+## A5-ui-renewal-draft — 2026-12-04
+
+> 기준 커밋: `origin/claude/dot-fantasy-management-game-saupju` `9fbdf9e` (브랜치 `agent/antigravity`에 머지 후 작업).
+> 방향 문서 전문: `docs/agents/reports/antigravity/a5/direction.md`
+> 전·후 스크린샷(1280×800, 같은 저장·같은 1일차 10화면 20장): `docs/agents/reports/antigravity/a5/01_starter_{before,after}.png` ~ `10_merc_modal_{before,after}.png`.
+> *(선행 A3 FIX `captain_purifier` v2 및 A4 상징물 11칸은 이미지 생성 모델 HTTP 429 쿼터 소진으로 리셋 대기 중이라, 의존성이 없고 초안 아틀라스가 허용된 A5를 먼저 납품한다.)*
+
+### 1. 방향 문서 요약 (`direction.md`)
+- **핵심 진단**: 기존 화면은 (1) 상단 360px 전체 폭 주점 배너가 첫 화면 절반을 차지해 핵심 경영 표(용병단·의뢰)가 아래로 밀리고, (2) 스크롤 시 상단바(금화·명성·다음 날)가 사라지며, (3) 128px 문장·상징물 아틀라스가 있는데도 시설 7종이 같은 8×8 집 아이콘을 반복하고 상점·의뢰·세력·연대기에 8×8 코드 도트와 OS 이모지(`⚔☠🏛🪶⚑📜🔒⚠`)가 뒤섞여 있었다.
+- **시각 방향**: **「따뜻한 흑요석 석판 + 낡은 황동 테두리」** — 기존 `#1b1420` 보라 단색 톤을 유지하면서 표면 위계를 4단(`--bg #141118` → `--inset #16121b` → `--panel #1f1a24` → `--panel-2 #28222f`)으로 정리하고, 황동 테두리(`--line-brass #7d6440`)를 상단바·아이콘 소켓·주요 강조에만 절제해 썼다. 보조 텍스트 `--muted`를 `#bbb0bf`로 높여 WCAG AA 대비를 확보하고, `.small`/`.exp`를 `12px`로 올리며 모든 수치 영역에 `tabular-nums`를 적용했다.
+- **레이아웃 개편**:
+  1. **고정 상단바(`.topbar`) + `#ready-pill` 출격 상태 알약**: 스크롤해도 금화·명성·등급·출격 가능 부대 수·`다음 날` 버튼이 항상 고정된다. 알약을 누르면 출격 가능 시 `의뢰` 탭, 전원 출격/정비 중이면 `용병단` 탭으로 바로 이동한다.
+  2. **2열 길드 배너(`.guild-hero`)**: 좌측 주점 캔버스(`512px`) + 우측 2×2 클릭형 길드 현황 요약(`#guild-hud-grid`: 직속 용병단 / 진행 의뢰 / 정산 예정 / 대륙 정세) + 최근 소식 줄(`#ticker`). 기존보다 세로 공간을 약 130px 아끼면서도 핵심 현황을 첫 시선에 올렸다.
+  3. **카드·행 깊이 절제**: 두꺼운 이중 픽셀 그림자는 최상위 프레임(`.topbar`, `.guild-hero`, `.tabs`, `.panel`, `.modal-body`)에만 남기고, 내부 `.card`/`.row`/`.company-panel`은 1px 선 + 미세 상단 하이라이트로 정리했다.
+- **아이콘 체계 통일 (128px 7열 아틀라스)**:
+  - 초안 아틀라스 4종 신규 제작(`assets/art/ui/facility_icons.png` 7×1, `item_icons.png` 7×2, `ui_icons.png` 7×2, `trait_icons.png` 7×2) 및 `manifest.json` 등록(총 137건).
+  - 기존 `faction_crests.png`·`enemy_emblems*.png`·`class_emblems.png`를 의뢰·지도·세력·모집소 카드 소켓에 직접 연결해 코드 도트/깃발/이모지 혼재를 제거했다.
+  - CSS `background-position` 슬라이스(`atlasIcon`)로 리렌더 깜빡임 없이 표시하며, `Art.has(...)`가 `false`이면 기존 코드 스프라이트(`Sprites.*`)·글자 기호로 안전하게 폴백한다.
+
+### 2. 바뀐 것 / 안 바꾼 것
+
+#### 바뀐 것 (`git diff --name-only HEAD` + 신규 파일 — 계획서 §4 허용 범위 엄수)
+- `index.html`: `.topbar`에 `#ready-pill` 버튼 추가, `#scene`과 `#ticker`를 2열 `.guild-hero`(`.scene-wrap` + `.guild-hud` + `#guild-hud-grid`)로 재배치. **기존 모든 DOM ID 유지.**
+- `css/style.css`: 색·간격·글꼴 크기 토큰 개편, `#app` 폭 `1120px`, 고정 `.topbar`, `.ready-pill`, 2열 `.guild-hero`/`.hud-grid`, `.atlas-ic`/`.crest-socket`/`.facility-icon` 규칙, `.small` 12px + `tabular-nums`, 카드 깊이 절제, `.ic-line`/`.mname` 정렬 보정, 모바일 브레이크포인트 유지.
+- `js/ui.js`: `atlasIcon`·`uiIcon`·`emptySlotIcon`·`facilityIcon`·`traitIcon`·`factionCrest`·`enemyEmblem`·`classEmblem` 헬퍼 추가 및 `UI.h` 내보내기; `icon`/`itemIcon`/`factionFlag`/`roleBadge`/`aideBadge`/`equipRow`/`clashLine`/`mercCard`(특성 칩 아이콘) 업그레이드; `renderTop`에서 `#ready-pill`과 `#guild-hud-grid` 4칸 갱신; `init`에 `#ready-pill` 클릭 동작 연결.
+- `js/ui-tabs.js`: 시설 7종 고유 아이콘 연결(`facilityIcon`), 의뢰 카드 적 상징물·세력 문장 연결(`enemyEmblem`/`factionCrest`), 지도 탭 지방 적 상징물 연결, 세력 카드 중복 깃발 제거(단일 40px 문장 소켓 `.crest-socket`), 모집소 기본 5직업 카드에 `classEmblem` 소켓 연결, OS 이모지(`⚔☠🏛🪶⚑📜🔒⚠♛◈`)를 `uiIcon(...)`으로 교체.
+- `assets/art/ui/{facility_icons,item_icons,ui_icons,trait_icons}.png` + `assets/art/manifest.json`: 128px 7열 초안 UI 아틀라스 4종 제작 및 등록.
+
+#### 안 바꾼 것 (의도적 유지)
+- **게임 규칙·시뮬·월드·전투 로직 일체 미수정**: `js/game.js`, `js/company.js`, `js/faction.js`, `js/contract.js`, `js/captains.js`, `js/stats.js`, `js/muster.js`, `js/battle.js`, `js/battle_symbols.js`, `js/content.js`, `js/classes.js`, `js/data.js`, `js/worlds/*`, `tools/sim/*` **변경 0줄**.
+- **전투 캔버스(`battle.js` / `battle_symbols.js`)·주점 캔버스(`scene.js`)·지도 캔버스(`worldmap.js`) 내부 그리기 규칙**: 계획서 §1 제외 항목 준수.
+- **기존 자질 배지(`.apt-E`~`.apt-S`)·스킬 기호(`◆`/`◇`)·난이도 별(`★`)·대화/직업 계통도 구조**: A2 검토 결론대로 글자 배지가 가장 선명한 영역은 유지했다.
+- **전투 보고서·대화 모달·직업 계통도 레이아웃 골격**: 새 색·테두리·아이콘 토큰만 자연스럽게 상속하고 정보 구조는 건드리지 않았다(A6에서 검수 의견에 따라 추가 손질 가능).
+
+### 3. 계획서 §3 6개 항목 자체 점검 결과
+
+| 항목 | 점검 내용 및 결과 | 판정 |
+|---|---|---|
+| **1. 읽기** | `--muted` `#bbb0bf`(대비 향상), `.small`/`.exp` 12px 상향, 모든 금화·전력·스탯·일차에 `tabular-nums`, 의뢰 카드 `원군:` 아이콘 인라인 줄바꿈·용병단 대장 왕관 간격 실화면 확인 후 보정 완료. | **통과** |
+| **2. 일하기** | 고정 `.topbar`로 스크롤 중에도 금화·명성·등급·`출격 가능 1/1`·`다음 날` 즉시 접근 가능. 2열 `.guild-hero`로 첫 화면에서 용병단·의뢰 카드가 바로 보이고, 4칸 HUD 클릭으로 용병단/의뢰/시설/세력 탭 즉시 이동. | **통과** |
+| **3. 정보 보존** | 기존 DOM ID·접근성 속성(`aria-label`, `data-fkey`, 모달 초점)·모든 안내/경고/툴팁(`deathWarning`, `tiebreakNote`, `landmarkNote`, `weightHint`, `forecast-help`) 보존 확인. | **통과** |
+| **4. 화풍 일관** | 4종 초안 아틀라스(128px 7열) + 기존 문장/적/직업 아틀라스 연결로 UI 내 8×8 코드 아이콘·OS 이모지 혼재 해소. `Art.has = () => false` 강제 폴백 테스트 시 9개 탭 모두 오류 0건으로 기존 코드 도트/기호로 정상 복귀. | **통과** |
+| **5. 안정** | Headless Chrome 1280×800 기준 **콘솔/런타임 오류 0건**, 첫 로딩 시간 **전 1.90s → 후 1.86~1.90s**(지연 없음). 리뉴얼 전 저장(`pixel-guild-save-v4`, 1일차 금화 1356·명성 120·단원 6명) 정상 복원 확인. 실제 의뢰 파견 → 다음 날 진행 → 전투 리플레이(`sym` 캔버스) → 결과 보고서(`.report`)까지 오류 0건 확인. 모바일 `390×844` 9개 탭 전부 `scrollWidth === 390`(가로 넘침 0건). | **통과** |
+| **6. 결정성** | 게임 규칙·시뮬 파일 **0건 수정**(`git diff --name-only HEAD` 확인: `assets/art/manifest.json`, `css/style.css`, `index.html`, `js/ui-tabs.js`, `js/ui.js`). 아래 `export_v2.py --check` 통과. **단, 현재 Windows 작업 PC에 `node` 미설치로 Node 결정성 6종(`bot.js`·`battle.js`·`shadow.js`·`endings.js`·`world/check.js`·`fxpreview/check.js`)은 로컬 실행 불가** — M7/Q57 검수 환경에서 재실행 확인 요청. | **부분 확인 (Node 미설치 명시)** |
+
+#### 실행 명령 원문 결과
+```text
+$ uv run --no-project --with pillow python tools/world/export_v2.py --check
+ok   js\worlds\v2.js
+ok   js\worlds\v2_map.js
+
+$ capture_a5.py before -> after (1280x800, 동일 fixture_save.json)
+[before] first load ready in 1.90s / console/runtime errors: 0
+[after]  first load ready in 1.86s ~ 1.90s / console/runtime errors: 0
+
+$ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 / 390px 모바일 / Art 폴백)
+1. OLD_SAVE: {"key": "pixel-guild-save-v4", "day": 1, "gold": 1356, "rep": 120, "companies": 1, "members": 6, "readyPill": " 출격 가능 1/1", "hudCards": 4}
+2. LIVE_BATTLE_REPORT: {"ok": true, "activeMissions": 1, "steps": 2, "day": 3, "modalSeen": true, "battleCanvasSeen": true, "reportSeen": true}
+3. MOBILE_390: 9개 탭 전부 scrollW: 390, clientW: 390
+4. FALLBACK_NO_ART: 9개 탭 전부 정상 렌더 (TOTAL_ERRORS: 0)
+```
+
+### 4. 검수 요청 질문 (M7 · Q57 판단 부탁)
+1. **2열 `.guild-hero` 배너 크기·비율**: 현재 `512px`(주점) + `1fr`(4칸 현황판+소식줄) 조합으로 세로를 줄여 용병단/의뢰가 바로 보이게 했습니다. 주점 캔버스를 더 넓히거나(예: 600px), 반대로 탭 전환 시 배너를 접을 수 있는 토글이 필요할까요?
+2. **의뢰 카드 「세력 분쟁」 대표 아이콘**: 현재 적 세력의 128px 문장(`factionCrest(c.target)`)을 쓰고 있습니다(예: 북부 상대 의뢰 → 겨울 헌장 두루마리 문장). 기존 병사 픽셀 도트 대비 일관성은 크게 올라갔지만, 북부 의뢰가 여러 건일 때 문장이 반복됩니다. 그대로 문장으로 확정할지, 의뢰 유형(`방첩`·`방어전`·`습격` 등) 아이콘을 섞을지 의견 부탁합니다.
+3. **고정 상단바와 탭 바 스크롤 관계**: 현재 `.topbar`만 `position: sticky`로 고정하고 `.tabs`는 함께 스크롤됩니다(모바일 2줄 래핑 시 겹침 방지). 데스크톱에서만 `.tabs`도 함께 고정하는 편이 탭 전환에 더 유리할까요, 아니면 화면 세로 여유를 위해 현재처럼 `.topbar`만 고정이 나을까요?
+4. **초안 아틀라스 4종 최종 다듬기(A6) 우선순위**: 현재 4종(`facility_icons`, `item_icons`, `ui_icons`, `trait_icons`)은 깔끔한 기하/벡터 기반 초안입니다. A6 확정 단계에서 기존 128px 상징물(`class_emblems`·`enemy_emblems`)의 회화적 질감에 맞춰 다시 그릴 우선순위를 `시설 7 → 장비 14 → 공통 UI 14 → 특성 8` 순으로 잡으면 될지 확인 부탁합니다.
+
+## A5 — REVIEW
+- 브랜치: `agent/antigravity`
+- 방향 문서: `docs/agents/reports/antigravity/a5/direction.md`
+- 전·후 스크린샷(10화면 20장, 1280×800): `docs/agents/reports/antigravity/a5/01_starter_{before,after}.png` ~ `10_merc_modal_{before,after}.png`
+- 자체 점검: 계획서 §3 1~5 통과(콘솔 0건, 로딩 1.86~1.90s, 구 저장·전투 리플레이·390px 모바일·폴백 통과), 6 결정성(`export_v2.py --check` 통과, 게임 규칙 파일 0건 수정; Node 미설치 환경으로 시뮬 6종은 M7/Q57 재실행 요청).
+- 상태: push 완료 후 **대기** (Claude M7 + GPT Q57 검수 결론 대기).
+
+
