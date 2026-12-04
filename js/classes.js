@@ -515,6 +515,8 @@ const HERO_PACE = {
   growth: [0.62, 0.80, 0.85, 0.85],
   joinLv: [3, 3, 6, 10, 14, 18],
   off: false,
+  rewards: true,   // false = 장 보상(전용 옵션·지휘 보조·개인 패시브·스킬 강화) 끔 — 측정의 「H1 만」 팔 (전용 칸 능력치는 남음)
+  pool: null,      // 영웅 키 배열이면 판마다 뽑지 않고 그 영웅들만 (측정의 「풀 고정」 팔 — 예: 지금 7명)
 };
 if (typeof HERO_KNOBS !== 'undefined' && HERO_KNOBS) Object.assign(HERO_PACE, JSON.parse(JSON.stringify(HERO_KNOBS)));
 // aideActs: 부관 칸에 설 때만 쓰는 부관 키트 [강화 기본기, 특기] (5인 용병대 P1, 설계안 §5.2 — 부관 목표 e 1.5~1.8, 치유 H1.3~1.4).

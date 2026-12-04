@@ -275,7 +275,7 @@
     const visual = c.enemy
       ? Sprites.clone(Sprites.monster(c.enemy, 3, 0), 'monster')
       : Sprites.clone(Sprites.merc(UI.h.soldierLook(c.target || c.issuer, c.id), 3, 0, true), 'monster');
-    const banner = c.final ? el('div', { class: 'story-banner final-banner' }, `☠ 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}`)
+    const banner = c.final ? el('div', { class: 'story-banner final-banner' }, `☠ 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}${c.kings ? ` · 남은 간부 ${Game.kingsOpen(c.target).map((i) => `[${KING_ROLES[i].name}] ${Game.kingOf(c.target, i).name}`).join(', ') || '없음 — 수장과 바로 토벌전'}` : ''}`)
       : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, `⚔ 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
       : story ? el('div', { class: 'story-banner' }, `★ ${story.name}의 이야기 ${c.story.ch + 1}장`)
       : c.capStory ? el('div', { class: 'story-banner captain-banner' }, `♛ 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
@@ -559,7 +559,7 @@
               : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           deathWarning(c),
-          us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${MAX_DISPATCH}개)` }) : null,
+          us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
         ].filter(Boolean));
         go.disabled = !us.length || missingHero;
@@ -577,7 +577,7 @@
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
           : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
-        us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${MAX_DISPATCH}개)` }) : null,
+        us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
         tired.length ? el('div', { class: 'bad small', text: `피로한 단원: ${tired.map((m) => m.name).join(', ')}` }) : null,

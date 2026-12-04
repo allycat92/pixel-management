@@ -200,7 +200,7 @@ const UI = (() => {
   }
 
   function equipRow(m) {
-    return el('div', { class: 'equip-row' }, ['weapon', 'armor', 'trinket'].map((slot) => {
+    return el('div', { class: 'equip-row' }, ['weapon', 'armor', 'trinket', ...(m.equip && m.equip.sig ? ['sig'] : [])].map((slot) => {
       const it = m.equip && m.equip[slot];
       return el('div', { class: `slot ${it ? `tier-${it.tier}` : ''}`, title: it ? `${it.name} (${bonusText(it.bonus)})${refineTip(it)}` : `${SLOT_NAMES[slot]} 없음` },
         it ? itemIcon(it.base, it.tier) : el('span', { class: 'slot-empty', text: SLOT_NAMES[slot][0] }));
@@ -412,6 +412,17 @@ const UI = (() => {
     const body = el('div', { class: 'merc-detail' },
       el('h2', {}, mini(m.look), ` ${m.name}의 장비`),
       el('p', { class: 'muted small', text: `힘 ${Game.eff(m, 'str')} · 민첩 ${Game.eff(m, 'dex')} · 지력 ${Game.eff(m, 'int')} · 체력 ${Game.eff(m, 'maxHp')} (장비 포함)` }));
+    // 영웅 전용 장비 (영웅 개편 판): 넷째 칸 — 해제·교체 없음, 단련만 (전용 옵션 한 줄)
+    if (m.equip.sig) {
+      const cur = m.equip.sig, R = Game.heroRewards(m);
+      body.append(el('h3', { text: SLOT_NAMES.sig }));
+      body.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
+        el('div', { class: 'grow' },
+          el('div', { class: `item-name tier-text-${cur.tier}`, text: cur.name }),
+          el('div', { class: 'small muted', text: bonusText(cur.bonus) }),
+          R && R.opt ? el('div', { class: 'small good', text: `전용 옵션 「${R.opt.name}」: ${R.opt.desc}` }) : null),
+        refineButton(cur, () => openEquip(m.id))));
+    }
     ['weapon', 'armor', 'trinket'].forEach((slot) => {
       const cur = m.equip[slot];
       body.append(el('h3', { text: SLOT_NAMES[slot] }));

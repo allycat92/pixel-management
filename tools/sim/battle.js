@@ -86,3 +86,20 @@ if (lastBattle && lastBattle.formation) {
   console.log(`formation overlap test: ${n} groups, ${bad ? `FAIL ${bad} close pairs / rows` : 'ok (all pairs >= 18, depth within ±10)'}`);
   if (bad) process.exitCode = 1;
 }
+// 최종 결전 사천왕의 토벌대 (paceRule 4): 아군 4개 부대(2×2 배치) — 부대 사이 겹침 시험. 서로 다른 부대의 두 유닛이 12 이상 떨어지는가 (진형 5칸 × 넷, 근접·원거리·치유 섞음)
+if (lastBattle && lastBattle.setup) {
+  const melee = { tgt: 'enemy', dmg: 1, cd: 1, range: 11 }, shot = { tgt: 'enemy', shot: 'arrow', dmg: 1, cd: 1, range: 90 }, heal = { tgt: 'hurt', shot: 'holy', heal: 1, cd: 1, range: 70 };
+  const kinds = [melee, shot, heal], st = { hp: 100, atk: 10, def: 5 };
+  let bad = 0, n = 0;
+  for (let code = 0; code < 3 ** 4; code++) {
+    const unit = (k) => ({ cls: 'warrior', st, sk: [k] });
+    const own = (gi) => ({ side: 0, kind: 'own', units: [unit(melee), ...[1, 2, 3, 4].map((k) => unit(kinds[(Math.floor(code / 3 ** (k - 1)) + gi) % 3]))] });
+    const groups = [own(0), own(1), own(2), own(3), { side: 1, kind: 'foe', units: [{ mon: '고블린', arch: 'grunt', st, boss: true, bigMon: true, scale: 3 }] }];
+    const S = lastBattle.setup(groups, 1, 1 + code, { groups });
+    const us = S.units.filter((u) => u.side === 0);
+    n++;
+    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) if (us[i].g !== us[j].g && Math.hypot(us[i].x - us[j].x, us[i].y - us[j].y) < 12) bad++;
+  }
+  console.log(`four-group raid layout test: ${n} line-ups, ${bad ? `FAIL ${bad} close pairs across groups` : 'ok (units of different groups >= 12 apart)'}`);
+  if (bad) process.exitCode = 1;
+}

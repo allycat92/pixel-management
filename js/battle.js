@@ -693,10 +693,10 @@ const Battle = (() => {
     bySide.forEach((list, side) => {
       list.forEach((g, i) => {
         // 부대는 한 줄로 위아래에 늘어선다 (진영당 최대 3개). 가운데 부대는 조금 뒤에 서서 겹쳐 보이지 않게 한다.
-        // 4개 부대(최종 결전 사천왕의 토벌대, paceRule 4)는 2×2: 앞 열 둘(cx 100) · 뒤 열 둘(cx 58) — 띠 넷은 겹친다 (조사 §3-②). 3개 이하는 지금 그대로
+        // 4개 부대(최종 결전 사천왕의 토벌대, paceRule 4)는 2×2: 앞 열 둘(cx 122) · 뒤 열 둘(cx 44) — 띠 넷은 겹친다 (조사 §3-②). 3개 이하는 지금 그대로
         const four = list.length === 4;
         const cy = four ? TOP + ((BOTTOM - TOP) * ((i % 2) + 0.5)) / 2 : TOP + ((BOTTOM - TOP) * (i + 0.5)) / list.length;
-        const back = four ? (i < 2 ? -42 : 0) : list.length === 3 && i === 1 ? 14 : 0;
+        const back = four ? (i < 2 ? -64 : 14) : list.length === 3 && i === 1 ? 14 : 0;
         const cx = side === 0 ? 58 - back : W - 58 + back;
         // 스킬: 직속 단원은 자기 스킬, 그 밖에는 직업 기본기 (+ 부대장은 범용 특기)
         const skillsOfUd = (ud, captain) => {
