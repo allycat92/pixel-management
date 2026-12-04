@@ -21,7 +21,7 @@ function sample(seed){
  const r=run(seed,365,'default',{
   resolve:mode,shadow:false,
   onStart(game,ctx){
-   g=game;const defs=vm.runInContext('CAPTAIN_CHALLENGES',ctx);keys=Object.keys(defs);assert.equal(keys.length,24);
+   g=game;const defs=vm.runInContext('CAPTAIN_CHALLENGES',ctx);keys=Object.keys(defs);assert.equal(keys.length,28); // 12-04 갈림길 3:3 새 대장 넷 (24→28)
    tiers=Object.fromEntries(keys.map(k=>[k,defs[k].tier]));event=Object.fromEntries(keys.map(k=>[k,[]]));
    const spec=vm.runInContext('CAPTAIN_MERIT',ctx);
    assert.equal(spec.on,arm!=='off');
@@ -36,6 +36,7 @@ function sample(seed){
     const reward=this.captainMerit(key),from=s.captains[key].status, p=this.captainPhase(key);
     const base=Math.max(p?p.level:2,this.rankIndex()*2+2);
     const val=join.call(this,key,...args);
+    if(s.mercs.length===old&&s.captains[key].status==='lost'){watch(this,'join');return val;} // apart: 맞수가 먼저 합류해 떠남 (97bb61a 뒤, 총괄 12-04)
     const [captain,...free]=s.mercs.slice(old);
     assert(captain&&this.isCaptain(captain));assert.equal(this.bedsUsed()-beds,free.length);
     assert.equal(s.rep-rep,reward.rep);

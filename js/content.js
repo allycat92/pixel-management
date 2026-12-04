@@ -383,8 +383,8 @@ const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
   { key: 'mid1', name: '중반', rank: 3, level: 9, list: ['spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden'] },
-  { key: 'mid2', name: '중반', rank: 4, level: 12, list: ['warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl'] },
-  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan'] },
+  { key: 'mid2', name: '중반', rank: 4, level: 12, list: ['warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'purifier', 'mooncaller'] },
+  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan', 'censer', 'rootkeeper'] },
 ];
 
 // ───────── 대장 영입 과제 ─────────
@@ -396,6 +396,7 @@ const CAPTAIN_PHASES = [
 // 조건 종류:
 //   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / window(d: 과제 공개 후 일수) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
 //   stat(k, min): gambles 출격 때 굳힌 길드 기준 ★ 이상 의뢰 성공 — 그 대장 과제 공개 후 누적 (js/captains.js trackMission·capStat), monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
+//   apart(f): f 세력 편 대장(과제에 f 평판 최소 조건이 있는 대장)과 동시 영입 불가 — 먼저 합류한 쪽만 남고 다른 쪽은 떠난다 (주인 12-03, js/captains.js apartRivals)
 //   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 재앙급 괴물 토벌 수 / calamity: 재앙이 대두한 적 있음
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
@@ -408,7 +409,7 @@ const CAPTAIN_CHALLENGES = {
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'standing', f: 'clans', max: -5 }] },
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19 3:3)
   hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
   liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
@@ -417,7 +418,7 @@ const CAPTAIN_CHALLENGES = {
   warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
-  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'standing', f: 'elves', max: 0 }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },
+  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 대심문관·정화의 불꽃·향로를 든 척후 ↔ 엘프 셋, §19 3:3)
   pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
   // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
   // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
@@ -431,6 +432,13 @@ const CAPTAIN_CHALLENGES = {
   lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 13 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
   titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
+  // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, docs/plans/2026-12-03_captain_bands_and_recruit_merit.md §19) ──
+  // 교단 편: 부족 연합 편·엘프 편 대장 모두와 동시 영입 불가
+  purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
+  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
+  // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(대심문관·정화의 불꽃·향로를 든 척후)과 동시 영입 불가 (challengeOf 가 자동으로 붙임)
+  mooncaller: { name: '달빛 샘의 서약', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 40 }, { t: 'stat', k: 'magic', min: 8 }, { t: 'alive', f: 'elves' }] },
+  rootkeeper: { name: '뿌리의 시험', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
 };
 
 // ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
@@ -452,6 +460,7 @@ const CAPTAIN_MERIT = {
     elfwarden: { base: 'bow', name: '세계수 가지 장궁', bonus: { dex: 10, int: 3 } },
     archmagus: { base: 'staff', name: '별을 떨구는 지팡이', bonus: { int: 23 } },
     lightbearer: { base: 'amulet', name: '새벽 성광의 부적', bonus: { hp: 26, int: 7 } },
+    purifier: { base: 'staff', name: '정화의 불꽃 지팡이', bonus: { int: 14, hp: 6 } },
   },
 };
 if (typeof MERIT_KNOBS !== 'undefined' && MERIT_KNOBS) {
@@ -778,5 +787,50 @@ const CAPTAINS = {
         before: [['우르그', '와이번들이 조상의 뼈를 노린다. 무덤을 지킨다.']], after: [['우르그', '조상들이 편히 잠든다. 이제 네 전쟁을 돕겠다.']] },
     ],
     join: [['우르그', '거인의 피 우르그, 네 용병단의 맨 앞에 선다. 전열은 내가 부순다.']],
+  },
+  // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, plan §19) — 그림 없음: 절차 외형(look·L()) 으로 그려진다 ──
+  purifier: {
+    name: '레오폴트', title: '정화의 불꽃', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#8c2f2f', longHair: false },
+    intro: [['레오폴트', '빛이 닿지 않는 곳은 불로 밝힌다. 교단의 오랜 말이지. 나는 그 말을 글자 그대로 믿는 사람이오.'], ['레오폴트', '마탑 폐허에서 불탄 자들의 혼이 일어난다는 보고가 왔소. 함께 가서 끝까지 잠재워 준다면, 내 불을 그대의 용병단에 걸겠소.']],
+    chapters: [
+      { province: 'towerruin', type: 'magic', enemy: '망령', title: '무너진 서고의 혼',
+        before: [['레오폴트', '무너진 서고의 책장 사이로 망령들이 떠돈다. 교단이 「정화」하겠다고 맡은 땅이니, 마무리도 교단의 불이 해야지.']], after: [['레오폴트', '혼들은 잠들었소. 다음은 묘지 언덕이오. 그쪽 망자들은 잠들 생각이 없다더군.']] },
+      { province: 'graveyard', type: 'defense', enemy: '해골 병사', title: '묘지 언덕의 화장터',
+        before: [['레오폴트', '묘지 언덕의 망자들이 원정대 진지로 내려온다. 화장 불이 꺼지기 전에 막아야 하오.']], after: [['레오폴트', '불은 꺼지지 않았소. 그대들도 물러서지 않았고. 이제 내가 그대의 불이 되겠소.']] },
+    ],
+    join: [['레오폴트', '성화 마도사 레오폴트, 그대의 용병단에 합류하오. 불길이 필요한 곳이면 어디든 부르시오.']],
+  },
+  censer: {
+    name: '아그네스', title: '향로를 든 척후', trait: 'lucky', look: { skin: '#e0ac7e', hair: '#5a3720', longHair: true },
+    intro: [['아그네스', '성전 기사단 앞에는 늘 척후가 가. 숲이든 모래든, 향로 연기 속에 숨어 먼저 들어가는 게 우리 일이지.'], ['아그네스', '이번엔 내 척후대가 돌아오지 못했어. 남은 애들을 데려오게 도와주면, 앞으로 네 용병단 앞에서 연기를 피워 줄게.']],
+    chapters: [
+      { province: 'bellpass', type: 'explore', enemy: '가고일', title: '종루 고개의 끊긴 신호',
+        before: [['아그네스', '마지막 신호는 종루 고개 너머에서 왔어. 가고일들이 고갯길을 차지했어. 소리 없이 지나가자.']], after: [['아그네스', '흔적을 찾았어. 애들은 고개를 넘어 남쪽 빛의 들판으로 돌아가려 했어.']] },
+      { province: 'lightfield', type: 'escort', enemy: '산적', title: '빛의 들판으로 돌아오는 길',
+        before: [['아그네스', '살아남은 애들이 빛의 들판 끝에 숨어 있어. 들판을 떠도는 산적들이 먼저 냄새를 맡았고. 원정대 야영지까지만 데려가면 돼.']], after: [['아그네스', '다 데려왔어. 한 명도 빠짐없이. …이번엔 내가 너한테 빚졌네.']] },
+    ],
+    join: [['아그네스', '척후 아그네스, 오늘부터 네 용병단 앞에서 길을 연다. 연기가 피어오르면 내가 거기 있는 거야.']],
+  },
+  mooncaller: {
+    name: '이슈린', title: '달빛 샘의 무녀', trait: 'genius', look: { skin: '#f5d6b8', hair: '#3a3f6b', longHair: true },
+    intro: [['이슈린', '달빛 샘이 흐려지고 있어요. 샘이 마르면 숲의 상처도 더는 아물지 않아요.'], ['이슈린', '샘을 더럽히는 것들을 함께 걷어 내 주세요. 그러면 달의 노래를 당신의 용병단을 위해 부를게요.']],
+    chapters: [
+      { province: 'moonwell', type: 'defense', enemy: '거대 거미', title: '달빛 샘의 밤',
+        before: [['이슈린', '거미 떼가 샘 둘레에 알을 슬고 있어요. 달이 뜨기 전에 막아야 해요.']], after: [['이슈린', '샘이 숨을 쉬어요. 하지만 흐린 물은 안개 해안에서 흘러들고 있어요.']] },
+      { province: 'mistshore', type: 'magic', enemy: '늪 슬라임', title: '안개 해안의 흐린 물',
+        before: [['이슈린', '해안 숲에 썩은 물웅덩이가 번져요. 그 안에서 무언가 자라고 있어요.']], after: [['이슈린', '물이 다시 맑아졌어요. 약속대로, 제 노래는 이제 당신 것이에요.']] },
+    ],
+    join: [['이슈린', '달의 무녀 이슈린, 당신의 용병단과 함께 걸을게요. 다친 사람은 제게 맡겨요.']],
+  },
+  rootkeeper: {
+    name: '아르보렌', title: '세계수의 뿌리지기', trait: 'sturdy', look: { skin: '#f2c9a0', hair: '#d8d0b8', longHair: true },
+    intro: [['아르보렌', '세계수 그루터기 아래에서 뿌리가 썩어 간다. 원로회는 숲의 침묵만 외고 있지.'], ['아르보렌', '천 년을 지켜 온 나도 혼자서는 힘에 부친다. 숲을 함께 지켜 준다면, 이 늙은 몸을 네 용병단의 맨 앞에 세우겠다.']],
+    chapters: [
+      { province: 'spidervale', type: 'explore', enemy: '거대 거미', title: '거미 골짜기의 옛 뿌리길',
+        before: [['아르보렌', '옛 엘프들이 뿌리를 살피던 길이 거미 골짜기 밑으로 나 있다. 거미들이 그 길에 둥지를 틀었다.']], after: [['아르보렌', '길은 찾았다. 썩은 냄새를 따라 트롤들이 숲 사원 쪽으로 몰려가고 있다.']] },
+      { province: 'elftemple', type: 'defense', enemy: '숲 트롤', title: '숲 사원의 불침번',
+        before: [['아르보렌', '원로회는 회당 문을 닫고 들어앉았다. 사원이 무너지면 숲의 노래도 끊긴다. 트롤을 한 발짝도 들이지 마라.']], after: [['아르보렌', '사원은 버텼다. 천 년 만에 처음으로, 남에게 등을 맡겨 보겠다.']] },
+    ],
+    join: [['아르보렌', '뿌리지기 아르보렌, 이제 네 용병단의 방패가 되마. 내가 뿌리내린 땅은 어떤 적도 넘지 못한다.']],
   },
 };

@@ -1,5 +1,7 @@
 # D15 — 단별 합류 보상(v2.3) 켬/끔 경제·진행 비교 (GPT 데이터 일감, D14 뒤)
 
+> **DONE (12-04):** 결정은 plan §20 — 합류 보상 끔 유지, 안 A(보상 숙련병 adv 셈 제외) 넣음, 켜는 문은 D16 §C.
+
 이 일감을 올린 커밋 기준(시안은 총괄, GPT 는 데이터만 — `GPT_QA_STANDING.md` DATA). **D14 가 끝나고 그 반영이 들어간 뒤에 한다** — 보상은 대장 영입 숫자·키트가 자리 잡은 다음에 켤 것이라서다.
 - **봇 md5 기준 `f8ad1ff1862445ed23631993da1a639a`** (D14 반영 뒤, plain·`SIM_SHADOW=1` 같음). 도박꾼 과제 셈은 `Game.capStat(k, key)` 로 읽는다(`s.track.gambles` 는 게임 시작부터 센 값). 영입 수는 D14 처럼 **엔딩 당일 `checkCaptains` 변화를 빼고** 센다(`d14-conversion.cjs`·`d14-report.py` 규칙), 블록은 9001–9048·9101–9148·9801–9848 세 개.
 - 합류 보상 엔진은 들어갔지만 게임에서는 **꺼져 있다**(`js/content.js` `CAPTAIN_MERIT.on = false`). 봇 md5 는 끔 상태 기준값 그대로다(`docs/agents/README.md`).
