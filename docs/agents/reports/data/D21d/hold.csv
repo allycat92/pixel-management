@@ -1,0 +1,481 @@
+mode,arm,seed,ending,day,hold_start,hold_end_excl,hold_days,held_count,held,release,log_count,news_count,factions_destroyed,rebels_deferred,held_D500
+battle,S0,1,salvation,267,,,0,0,{},[],0,0,{},{},0
+battle,S0,2,salvation,203,151,199,48,1,"{""root"": [151, ""elves""]}","[[199, [""root""]]]",21,8,"{""elves"": 171}",{},0
+battle,S0,3,salvation,219,135,215,80,2,"{""root"": [135, ""elves""], ""frosttomb"": [181, ""north""]}","[[215, [""root"", ""frosttomb""]]]",59,24,"{""elves"": 145}",{},0
+battle,S0,4,salvation,216,121,210,89,2,"{""frosttomb"": [121, ""north""], ""dragonpact"": [152, ""crown""]}","[[210, [""frosttomb"", ""dragonpact""]]]",66,25,"{""khan"": 180, ""crown"": 196}","{""dragonpact:crown"": 152}",0
+battle,S0,5,salvation,253,109,249,140,2,"{""frosttomb"": [109, ""north""], ""root"": [219, ""elves""]}","[[249, [""frosttomb"", ""root""]]]",87,33,"{""marsh"": 124, ""north"": 195}",{},0
+battle,S0,6,salvation,192,141,188,47,1,"{""root"": [141, ""elves""]}","[[188, [""root""]]]",27,9,"{""elves"": 152}",{},0
+battle,S0,7,salvation,192,119,188,69,2,"{""frosttomb"": [119, ""north""], ""root"": [140, ""elves""]}","[[188, [""frosttomb"", ""root""]]]",54,19,"{""elves"": 164, ""corsairs"": 187, ""north"": 188}",{},0
+battle,S0,8,salvation,227,95,222,127,2,"{""dragonpact"": [95, ""crown""], ""frosttomb"": [108, ""north""]}","[[222, [""dragonpact"", ""frosttomb""]]]",102,38,"{""corsairs"": 205}","{""dragonpact:crown"": 95}",0
+battle,S0,9,salvation,265,76,260,184,2,"{""frosttomb"": [76, ""north""], ""root"": [183, ""elves""]}","[[260, [""frosttomb"", ""root""]]]",126,54,"{""marsh"": 159, ""corsairs"": 201, ""north"": 222, ""elves"": 255}",{},0
+battle,S0,10,salvation,226,97,221,124,3,"{""dragonpact"": [97, ""crown""], ""frosttomb"": [151, ""north""], ""drownedbell"": [177, ""cities""]}","[[221, [""dragonpact"", ""frosttomb"", ""drownedbell""]]]",101,32,"{""marsh"": 134, ""crown"": 185, ""cities"": 207}","{""dragonpact:crown"": 97}",0
+battle,S0,11,salvation,215,148,211,63,2,"{""frosttomb"": [148, ""north""], ""dragonpact"": [200, ""clans""]}","[[211, [""frosttomb"", ""dragonpact""]]]",40,19,"{""khan"": 173, ""marsh"": 191}",{},0
+battle,S0,12,salvation,264,125,260,135,2,"{""root"": [125, ""elves""], ""frosttomb"": [144, ""north""]}","[[260, [""root"", ""frosttomb""]]]",108,29,"{""elves"": 129, ""marsh"": 152, ""north"": 191, ""jarls"": 205}",{},0
+battle,S0,13,salvation,265,,,0,0,{},[],0,0,{},{},0
+battle,S0,14,salvation,219,140,215,75,1,"{""dragonpact"": [140, ""clans""]}","[[215, [""dragonpact""]]]",78,13,"{""crown"": 203}","{""dragonpact:crown"": 173}",0
+battle,S0,15,salvation,230,92,226,134,2,"{""root"": [92, ""elves""], ""frosttomb"": [123, ""north""]}","[[226, [""root"", ""frosttomb""]]]",89,36,"{""corsairs"": 158, ""elves"": 194, ""north"": 215, ""marsh"": 225}",{},0
+battle,S0,16,salvation,219,191,215,24,1,"{""drownedbell"": [191, ""cities""]}","[[215, [""drownedbell""]]]",14,5,{},{},0
+battle,S0,17,salvation,229,123,221,98,3,"{""root"": [123, ""elves""], ""dragonpact"": [145, ""crown""], ""drownedbell"": [159, ""cities""]}","[[221, [""root"", ""dragonpact"", ""drownedbell""]]]",78,33,"{""elves"": 132, ""crown"": 178}","{""dragonpact:crown"": 145}",0
+battle,S0,18,salvation,225,126,221,95,1,"{""frosttomb"": [126, ""north""]}","[[221, [""frosttomb""]]]",59,16,"{""north"": 210}",{},0
+battle,S0,19,salvation,194,120,189,69,3,"{""root"": [120, ""elves""], ""dragonpact"": [131, ""clans""], ""frosttomb"": [150, ""north""]}","[[189, [""root"", ""dragonpact"", ""frosttomb""]]]",65,10,"{""north"": 169}",{},0
+battle,S0,20,salvation,291,,,0,0,{},[],0,0,{},{},0
+battle,S0,21,salvation,251,190,244,54,2,"{""frosttomb"": [190, ""north""], ""drownedbell"": [192, ""cities""]}","[[244, [""frosttomb"", ""drownedbell""]]]",60,12,"{""north"": 209, ""cities"": 218, ""jarls"": 231}",{},0
+battle,S0,22,salvation,223,92,218,126,1,"{""dragonpact"": [92, ""crown""]}","[[218, [""dragonpact""]]]",77,40,"{""crown"": 139}","{""dragonpact:crown"": 92}",0
+battle,S0,23,salvation,250,149,246,97,2,"{""root"": [149, ""elves""], ""frosttomb"": [184, ""north""]}","[[246, [""root"", ""frosttomb""]]]",43,22,"{""corsairs"": 153, ""elves"": 158, ""north"": 203}",{},0
+battle,S0,24,salvation,301,56,293,237,4,"{""drownedbell"": [56, ""cities""], ""dragonpact"": [111, ""crown""], ""root"": [126, ""elves""], ""holylight"": [228, ""church""]}","[[293, [""drownedbell"", ""dragonpact"", ""root"", ""holylight""]]]",180,53,"{""crown"": 162, ""cities"": 189, ""elves"": 193}","{""dragonpact:crown"": 111, ""holylight:church"": 228}",0
+battle,S0,25,hegemony,273,178,274,96,3,"{""frosttomb"": [178, ""north""], ""holylight"": [236, ""church""], ""dragonpact"": [249, ""clans""]}",[],100,25,"{""khan"": 218}","{""holylight:church"": 236}",0
+battle,S0,26,salvation,263,78,252,174,4,"{""frosttomb"": [78, ""north""], ""dragonpact"": [108, ""crown""], ""root"": [152, ""elves""], ""holylight"": [156, ""church""]}","[[252, [""frosttomb"", ""dragonpact"", ""root"", ""holylight""]]]",126,40,"{""crown"": 194}","{""dragonpact:crown"": 108, ""holylight:church"": 156}",0
+battle,S0,27,salvation,204,92,201,109,1,"{""frosttomb"": [92, ""north""]}","[[201, [""frosttomb""]]]",69,38,"{""corsairs"": 93, ""north"": 174}",{},0
+battle,S0,28,salvation,203,104,199,95,1,"{""frosttomb"": [104, ""north""]}","[[199, [""frosttomb""]]]",45,31,"{""north"": 159}",{},0
+battle,S0,29,salvation,217,114,213,99,1,"{""frosttomb"": [114, ""north""]}","[[213, [""frosttomb""]]]",54,32,"{""north"": 161, ""khan"": 192}",{},0
+battle,S0,30,salvation,207,147,204,57,1,"{""frosttomb"": [147, ""north""]}","[[204, [""frosttomb""]]]",34,15,{},{},0
+battle,S0,31,salvation,232,201,229,28,1,"{""drownedbell"": [201, ""cities""]}","[[229, [""drownedbell""]]]",15,8,"{""cities"": 212}",{},0
+battle,S0,32,salvation,219,194,215,21,1,"{""dragonpact"": [194, ""clans""]}","[[215, [""dragonpact""]]]",12,4,"{""corsairs"": 197}",{},0
+battle,S0,33,salvation,233,196,229,33,2,"{""drownedbell"": [196, ""cities""], ""frosttomb"": [203, ""north""]}","[[229, [""drownedbell"", ""frosttomb""]]]",14,4,{},{},0
+battle,S0,34,salvation,211,158,207,49,2,"{""dragonpact"": [158, ""crown""], ""frosttomb"": [190, ""north""]}","[[207, [""dragonpact"", ""frosttomb""]]]",57,11,"{""crown"": 192}","{""dragonpact:crown"": 158}",0
+battle,S0,35,salvation,291,103,288,185,3,"{""dragonpact"": [103, ""crown""], ""root"": [194, ""elves""], ""frosttomb"": [260, ""north""]}","[[288, [""dragonpact"", ""root"", ""frosttomb""]]]",152,51,"{""corsairs"": 161, ""elves"": 214, ""crown"": 273}","{""dragonpact:crown"": 103}",0
+battle,S0,36,salvation,208,57,198,141,2,"{""drownedbell"": [57, ""cities""], ""dragonpact"": [121, ""crown""]}","[[198, [""drownedbell"", ""dragonpact""]]]",83,31,"{""cities"": 101, ""crown"": 152}","{""dragonpact:crown"": 121}",0
+battle,S0,37,salvation,228,174,224,50,2,"{""frosttomb"": [174, ""north""], ""drownedbell"": [217, ""cities""]}","[[224, [""frosttomb"", ""drownedbell""]]]",28,7,"{""north"": 197}",{},0
+battle,S0,38,salvation,224,,,0,0,{},[],0,0,{},{},0
+battle,S0,39,salvation,258,103,253,150,4,"{""root"": [103, ""elves""], ""drownedbell"": [138, ""cities""], ""frosttomb"": [162, ""north""], ""dragonpact"": [251, ""clans""]}","[[253, [""root"", ""drownedbell"", ""frosttomb"", ""dragonpact""]]]",112,44,"{""marsh"": 155, ""elves"": 194, ""north"": 201, ""corsairs"": 220}",{},0
+battle,S0,40,salvation,220,84,217,133,3,"{""frosttomb"": [84, ""north""], ""root"": [137, ""elves""], ""drownedbell"": [148, ""cities""]}","[[217, [""frosttomb"", ""root"", ""drownedbell""]]]",100,37,"{""cities"": 167, ""marsh"": 168}",{},0
+battle,S0,41,salvation,211,98,207,109,2,"{""frosttomb"": [98, ""north""], ""root"": [113, ""elves""]}","[[207, [""frosttomb"", ""root""]]]",70,27,"{""elves"": 139, ""corsairs"": 166}",{},0
+battle,S0,42,salvation,190,103,186,83,2,"{""drownedbell"": [103, ""cities""], ""root"": [155, ""elves""]}","[[186, [""drownedbell"", ""root""]]]",42,29,"{""cities"": 145, ""marsh"": 179}",{},0
+battle,S0,43,salvation,209,163,206,43,2,"{""root"": [163, ""elves""], ""frosttomb"": [185, ""north""]}","[[206, [""root"", ""frosttomb""]]]",30,11,"{""khan"": 180, ""elves"": 184}",{},0
+battle,S0,44,salvation,210,112,207,95,2,"{""frosttomb"": [112, ""north""], ""root"": [140, ""elves""]}","[[207, [""frosttomb"", ""root""]]]",52,25,"{""marsh"": 135, ""elves"": 150, ""north"": 172}",{},0
+battle,S0,45,bankrupt,78,,,0,0,{},[],0,0,{},{},0
+battle,S0,46,salvation,194,140,191,51,2,"{""root"": [140, ""elves""], ""frosttomb"": [169, ""north""]}","[[191, [""root"", ""frosttomb""]]]",42,14,{},{},0
+battle,S0,47,salvation,204,124,199,75,1,"{""frosttomb"": [124, ""north""]}","[[199, [""frosttomb""]]]",38,17,"{""north"": 173}",{},0
+battle,S0,48,salvation,211,164,208,44,2,"{""holylight"": [164, ""church""], ""drownedbell"": [186, ""cities""]}","[[208, [""holylight"", ""drownedbell""]]]",38,9,"{""cities"": 190}","{""holylight:church"": 164}",0
+battle,S1,1,salvation,267,,,0,0,{},[],0,0,{},{},0
+battle,S1,2,salvation,215,151,212,61,1,"{""root"": [151, ""elves""]}","[[212, [""root""]]]",27,11,"{""elves"": 171}",{},0
+battle,S1,3,salvation,232,135,227,92,2,"{""root"": [135, ""elves""], ""frosttomb"": [181, ""north""]}","[[227, [""root"", ""frosttomb""]]]",72,26,"{""elves"": 145}",{},0
+battle,S1,4,salvation,222,121,214,93,2,"{""frosttomb"": [121, ""north""], ""dragonpact"": [152, ""crown""]}","[[214, [""frosttomb"", ""dragonpact""]]]",68,27,"{""khan"": 180, ""crown"": 196}","{""dragonpact:crown"": 152}",0
+battle,S1,5,salvation,261,109,256,147,2,"{""frosttomb"": [109, ""north""], ""root"": [219, ""elves""]}","[[256, [""frosttomb"", ""root""]]]",92,35,"{""marsh"": 124, ""north"": 195}",{},0
+battle,S1,6,salvation,199,141,196,55,2,"{""root"": [141, ""elves""], ""frosttomb"": [189, ""north""]}","[[196, [""root"", ""frosttomb""]]]",34,10,"{""elves"": 152}",{},0
+battle,S1,7,salvation,203,119,200,81,2,"{""frosttomb"": [119, ""north""], ""root"": [140, ""elves""]}","[[200, [""frosttomb"", ""root""]]]",56,20,"{""elves"": 164, ""corsairs"": 187, ""north"": 188}",{},0
+battle,S1,8,salvation,233,95,230,135,2,"{""dragonpact"": [95, ""crown""], ""frosttomb"": [108, ""north""]}","[[230, [""dragonpact"", ""frosttomb""]]]",112,44,"{""corsairs"": 205}","{""dragonpact:crown"": 95}",0
+battle,S1,9,salvation,272,76,267,191,2,"{""frosttomb"": [76, ""north""], ""root"": [183, ""elves""]}","[[267, [""frosttomb"", ""root""]]]",126,54,"{""marsh"": 159, ""corsairs"": 201, ""north"": 222, ""elves"": 255}",{},0
+battle,S1,10,salvation,234,97,230,133,3,"{""dragonpact"": [97, ""crown""], ""frosttomb"": [151, ""north""], ""drownedbell"": [177, ""cities""]}","[[230, [""dragonpact"", ""frosttomb"", ""drownedbell""]]]",102,34,"{""marsh"": 134, ""crown"": 185, ""cities"": 207}","{""dragonpact:crown"": 97}",0
+battle,S1,11,salvation,249,148,245,97,2,"{""frosttomb"": [148, ""north""], ""dragonpact"": [200, ""clans""]}","[[245, [""frosttomb"", ""dragonpact""]]]",54,23,"{""khan"": 173, ""marsh"": 191}",{},0
+battle,S1,12,salvation,273,125,269,144,2,"{""root"": [125, ""elves""], ""frosttomb"": [144, ""north""]}","[[269, [""root"", ""frosttomb""]]]",108,29,"{""elves"": 129, ""marsh"": 152, ""north"": 191, ""jarls"": 205}",{},0
+battle,S1,13,salvation,265,,,0,0,{},[],0,0,{},{},0
+battle,S1,14,salvation,231,140,226,86,1,"{""dragonpact"": [140, ""clans""]}","[[226, [""dragonpact""]]]",84,14,"{""crown"": 203}","{""dragonpact:crown"": 173}",0
+battle,S1,15,salvation,238,92,233,141,2,"{""root"": [92, ""elves""], ""frosttomb"": [123, ""north""]}","[[233, [""root"", ""frosttomb""]]]",90,36,"{""corsairs"": 158, ""elves"": 194, ""north"": 215, ""marsh"": 225}",{},0
+battle,S1,16,salvation,227,191,224,33,1,"{""drownedbell"": [191, ""cities""]}","[[224, [""drownedbell""]]]",17,5,{},{},0
+battle,S1,17,salvation,236,123,230,107,3,"{""root"": [123, ""elves""], ""dragonpact"": [145, ""crown""], ""drownedbell"": [159, ""cities""]}","[[230, [""root"", ""dragonpact"", ""drownedbell""]]]",82,36,"{""elves"": 132, ""crown"": 178}","{""dragonpact:crown"": 145}",0
+battle,S1,18,salvation,229,126,226,100,1,"{""frosttomb"": [126, ""north""]}","[[226, [""frosttomb""]]]",59,16,"{""north"": 210}",{},0
+battle,S1,19,salvation,200,120,195,75,3,"{""root"": [120, ""elves""], ""dragonpact"": [131, ""clans""], ""frosttomb"": [150, ""north""]}","[[195, [""root"", ""dragonpact"", ""frosttomb""]]]",71,12,"{""north"": 169}",{},0
+battle,S1,20,salvation,291,,,0,0,{},[],0,0,{},{},0
+battle,S1,21,salvation,251,190,245,55,3,"{""frosttomb"": [190, ""north""], ""drownedbell"": [192, ""cities""], ""holylight"": [244, ""church""]}","[[245, [""frosttomb"", ""drownedbell"", ""holylight""]]]",66,12,"{""north"": 209, ""cities"": 218, ""jarls"": 231}","{""holylight:church"": 244}",0
+battle,S1,22,salvation,231,92,227,135,1,"{""dragonpact"": [92, ""crown""]}","[[227, [""dragonpact""]]]",81,42,"{""crown"": 139}","{""dragonpact:crown"": 92}",0
+battle,S1,23,salvation,252,149,249,100,2,"{""root"": [149, ""elves""], ""frosttomb"": [184, ""north""]}","[[249, [""root"", ""frosttomb""]]]",44,22,"{""corsairs"": 153, ""elves"": 158, ""north"": 203}",{},0
+battle,S1,24,salvation,315,56,304,248,4,"{""drownedbell"": [56, ""cities""], ""dragonpact"": [111, ""crown""], ""root"": [126, ""elves""], ""holylight"": [228, ""church""]}","[[304, [""drownedbell"", ""dragonpact"", ""root"", ""holylight""]]]",201,57,"{""crown"": 162, ""cities"": 189, ""elves"": 193, ""church"": 296}","{""dragonpact:crown"": 111, ""holylight:church"": 228}",0
+battle,S1,25,hegemony,273,178,274,96,3,"{""frosttomb"": [178, ""north""], ""holylight"": [236, ""church""], ""dragonpact"": [249, ""clans""]}",[],100,25,"{""khan"": 218}","{""holylight:church"": 236}",0
+battle,S1,26,salvation,270,78,259,181,4,"{""frosttomb"": [78, ""north""], ""dragonpact"": [108, ""crown""], ""root"": [152, ""elves""], ""holylight"": [156, ""church""]}","[[259, [""frosttomb"", ""dragonpact"", ""root"", ""holylight""]]]",127,41,"{""crown"": 194}","{""dragonpact:crown"": 108, ""holylight:church"": 156}",0
+battle,S1,27,salvation,210,92,205,113,1,"{""frosttomb"": [92, ""north""]}","[[205, [""frosttomb""]]]",72,38,"{""corsairs"": 93, ""north"": 174}",{},0
+battle,S1,28,salvation,210,104,207,103,1,"{""frosttomb"": [104, ""north""]}","[[207, [""frosttomb""]]]",47,35,"{""north"": 159}",{},0
+battle,S1,29,salvation,226,114,222,108,1,"{""frosttomb"": [114, ""north""]}","[[222, [""frosttomb""]]]",55,34,"{""north"": 161, ""khan"": 192}",{},0
+battle,S1,30,salvation,222,147,218,71,1,"{""frosttomb"": [147, ""north""]}","[[218, [""frosttomb""]]]",46,17,{},{},0
+battle,S1,31,salvation,236,201,232,31,1,"{""drownedbell"": [201, ""cities""]}","[[232, [""drownedbell""]]]",17,8,"{""cities"": 212}",{},0
+battle,S1,32,salvation,221,194,217,23,1,"{""dragonpact"": [194, ""clans""]}","[[217, [""dragonpact""]]]",12,4,"{""corsairs"": 197}",{},0
+battle,S1,33,salvation,243,196,239,43,2,"{""drownedbell"": [196, ""cities""], ""frosttomb"": [203, ""north""]}","[[239, [""drownedbell"", ""frosttomb""]]]",20,4,{},{},0
+battle,S1,34,salvation,218,158,215,57,2,"{""dragonpact"": [158, ""crown""], ""frosttomb"": [190, ""north""]}","[[215, [""dragonpact"", ""frosttomb""]]]",58,12,"{""crown"": 192}","{""dragonpact:crown"": 158}",0
+battle,S1,35,salvation,300,103,296,193,3,"{""dragonpact"": [103, ""crown""], ""root"": [194, ""elves""], ""frosttomb"": [260, ""north""]}","[[296, [""dragonpact"", ""root"", ""frosttomb""]]]",160,53,"{""corsairs"": 161, ""elves"": 214, ""crown"": 273}","{""dragonpact:crown"": 103}",0
+battle,S1,36,salvation,208,57,202,145,2,"{""drownedbell"": [57, ""cities""], ""dragonpact"": [121, ""crown""]}","[[202, [""drownedbell"", ""dragonpact""]]]",83,31,"{""cities"": 101, ""crown"": 152}","{""dragonpact:crown"": 121}",0
+battle,S1,37,salvation,233,174,228,54,2,"{""frosttomb"": [174, ""north""], ""drownedbell"": [217, ""cities""]}","[[228, [""frosttomb"", ""drownedbell""]]]",28,7,"{""north"": 197}",{},0
+battle,S1,38,salvation,223,219,220,1,1,"{""frosttomb"": [219, ""north""]}","[[220, [""frosttomb""]]]",3,1,{},{},0
+battle,S1,39,salvation,261,103,257,154,4,"{""root"": [103, ""elves""], ""drownedbell"": [138, ""cities""], ""frosttomb"": [162, ""north""], ""dragonpact"": [251, ""clans""]}","[[257, [""root"", ""drownedbell"", ""frosttomb"", ""dragonpact""]]]",114,45,"{""marsh"": 155, ""elves"": 194, ""north"": 201, ""corsairs"": 220}",{},0
+battle,S1,40,salvation,227,84,223,139,3,"{""frosttomb"": [84, ""north""], ""root"": [137, ""elves""], ""drownedbell"": [148, ""cities""]}","[[223, [""frosttomb"", ""root"", ""drownedbell""]]]",102,37,"{""cities"": 167, ""marsh"": 168}",{},0
+battle,S1,41,salvation,216,98,211,113,3,"{""frosttomb"": [98, ""north""], ""root"": [113, ""elves""], ""dragonpact"": [209, ""clans""]}","[[211, [""frosttomb"", ""root"", ""dragonpact""]]]",73,28,"{""elves"": 139, ""corsairs"": 166}",{},0
+battle,S1,42,salvation,197,103,193,90,2,"{""drownedbell"": [103, ""cities""], ""root"": [155, ""elves""]}","[[193, [""drownedbell"", ""root""]]]",47,31,"{""cities"": 145, ""marsh"": 179}",{},0
+battle,S1,43,salvation,217,163,214,51,2,"{""root"": [163, ""elves""], ""frosttomb"": [185, ""north""]}","[[214, [""root"", ""frosttomb""]]]",35,12,"{""khan"": 180, ""elves"": 184}",{},0
+battle,S1,44,salvation,225,112,221,109,2,"{""frosttomb"": [112, ""north""], ""root"": [140, ""elves""]}","[[221, [""frosttomb"", ""root""]]]",54,27,"{""marsh"": 135, ""elves"": 150, ""north"": 172}",{},0
+battle,S1,45,bankrupt,78,,,0,0,{},[],0,0,{},{},0
+battle,S1,46,salvation,204,140,202,62,2,"{""root"": [140, ""elves""], ""frosttomb"": [169, ""north""]}","[[202, [""root"", ""frosttomb""]]]",54,15,{},{},0
+battle,S1,47,salvation,210,124,205,81,1,"{""frosttomb"": [124, ""north""]}","[[205, [""frosttomb""]]]",39,18,"{""north"": 173}",{},0
+battle,S1,48,salvation,219,164,216,52,2,"{""holylight"": [164, ""church""], ""drownedbell"": [186, ""cities""]}","[[216, [""holylight"", ""drownedbell""]]]",45,9,"{""cities"": 190}","{""holylight:church"": 164}",0
+battle,S2,1,salvation,267,,,0,0,{},[],0,0,{},{},0
+battle,S2,2,salvation,215,151,212,61,1,"{""root"": [151, ""elves""]}","[[212, [""root""]]]",27,11,"{""elves"": 171}",{},0
+battle,S2,3,salvation,235,135,231,96,2,"{""root"": [135, ""elves""], ""frosttomb"": [181, ""north""]}","[[231, [""root"", ""frosttomb""]]]",72,26,"{""elves"": 145, ""marsh"": 231}",{},0
+battle,S2,4,salvation,235,121,229,108,2,"{""frosttomb"": [121, ""north""], ""dragonpact"": [152, ""crown""]}","[[229, [""frosttomb"", ""dragonpact""]]]",77,29,"{""khan"": 180, ""crown"": 196}","{""dragonpact:crown"": 152}",0
+battle,S2,5,salvation,265,109,260,151,2,"{""frosttomb"": [109, ""north""], ""root"": [219, ""elves""]}","[[260, [""frosttomb"", ""root""]]]",92,35,"{""marsh"": 124, ""north"": 195}",{},0
+battle,S2,6,salvation,208,141,204,63,2,"{""root"": [141, ""elves""], ""frosttomb"": [189, ""north""]}","[[204, [""root"", ""frosttomb""]]]",40,13,"{""elves"": 152}",{},0
+battle,S2,7,salvation,203,119,200,81,2,"{""frosttomb"": [119, ""north""], ""root"": [140, ""elves""]}","[[200, [""frosttomb"", ""root""]]]",56,20,"{""elves"": 164, ""corsairs"": 187, ""north"": 188}",{},0
+battle,S2,8,salvation,235,95,232,137,2,"{""dragonpact"": [95, ""crown""], ""frosttomb"": [108, ""north""]}","[[232, [""dragonpact"", ""frosttomb""]]]",112,44,"{""corsairs"": 205, ""marsh"": 232}","{""dragonpact:crown"": 95}",0
+battle,S2,9,salvation,277,76,273,197,2,"{""frosttomb"": [76, ""north""], ""root"": [183, ""elves""]}","[[273, [""frosttomb"", ""root""]]]",126,54,"{""marsh"": 159, ""corsairs"": 201, ""north"": 222, ""elves"": 255}",{},0
+battle,S2,10,salvation,234,97,230,133,3,"{""dragonpact"": [97, ""crown""], ""frosttomb"": [151, ""north""], ""drownedbell"": [177, ""cities""]}","[[230, [""dragonpact"", ""frosttomb"", ""drownedbell""]]]",102,34,"{""marsh"": 134, ""crown"": 185, ""cities"": 207}","{""dragonpact:crown"": 97}",0
+battle,S2,11,salvation,249,148,245,97,2,"{""frosttomb"": [148, ""north""], ""dragonpact"": [200, ""clans""]}","[[245, [""frosttomb"", ""dragonpact""]]]",54,23,"{""khan"": 173, ""marsh"": 191}",{},0
+battle,S2,12,salvation,273,125,269,144,2,"{""root"": [125, ""elves""], ""frosttomb"": [144, ""north""]}","[[269, [""root"", ""frosttomb""]]]",108,29,"{""elves"": 129, ""marsh"": 152, ""north"": 191, ""jarls"": 205}",{},0
+battle,S2,13,salvation,265,,,0,0,{},[],0,0,{},{},0
+battle,S2,14,salvation,232,140,229,89,1,"{""dragonpact"": [140, ""clans""]}","[[229, [""dragonpact""]]]",86,14,"{""crown"": 203}","{""dragonpact:crown"": 173}",0
+battle,S2,15,salvation,248,92,243,151,2,"{""root"": [92, ""elves""], ""frosttomb"": [123, ""north""]}","[[243, [""root"", ""frosttomb""]]]",95,37,"{""corsairs"": 158, ""elves"": 194, ""north"": 215, ""marsh"": 225}",{},0
+battle,S2,16,salvation,230,191,225,34,1,"{""drownedbell"": [191, ""cities""]}","[[225, [""drownedbell""]]]",17,5,{},{},0
+battle,S2,17,salvation,240,123,234,111,3,"{""root"": [123, ""elves""], ""dragonpact"": [145, ""crown""], ""drownedbell"": [159, ""cities""]}","[[234, [""root"", ""dragonpact"", ""drownedbell""]]]",86,38,"{""elves"": 132, ""crown"": 178}","{""dragonpact:crown"": 145}",0
+battle,S2,18,salvation,229,126,226,100,1,"{""frosttomb"": [126, ""north""]}","[[226, [""frosttomb""]]]",59,16,"{""north"": 210}",{},0
+battle,S2,19,salvation,206,120,202,82,3,"{""root"": [120, ""elves""], ""dragonpact"": [131, ""clans""], ""frosttomb"": [150, ""north""]}","[[202, [""root"", ""dragonpact"", ""frosttomb""]]]",75,13,"{""north"": 169, ""corsairs"": 199}",{},0
+battle,S2,20,salvation,291,,,0,0,{},[],0,0,{},{},0
+battle,S2,21,salvation,251,190,245,55,3,"{""frosttomb"": [190, ""north""], ""drownedbell"": [192, ""cities""], ""holylight"": [244, ""church""]}","[[245, [""frosttomb"", ""drownedbell"", ""holylight""]]]",66,12,"{""north"": 209, ""cities"": 218, ""jarls"": 231}","{""holylight:church"": 244}",0
+battle,S2,22,salvation,233,92,228,136,1,"{""dragonpact"": [92, ""crown""]}","[[228, [""dragonpact""]]]",81,42,"{""crown"": 139}","{""dragonpact:crown"": 92}",0
+battle,S2,23,salvation,260,149,255,106,2,"{""root"": [149, ""elves""], ""frosttomb"": [184, ""north""]}","[[255, [""root"", ""frosttomb""]]]",44,22,"{""corsairs"": 153, ""elves"": 158, ""north"": 203}",{},0
+battle,S2,24,salvation,315,56,306,250,4,"{""drownedbell"": [56, ""cities""], ""dragonpact"": [111, ""crown""], ""root"": [126, ""elves""], ""holylight"": [228, ""church""]}","[[306, [""drownedbell"", ""dragonpact"", ""root"", ""holylight""]]]",201,57,"{""crown"": 162, ""cities"": 189, ""elves"": 193, ""church"": 296}","{""dragonpact:crown"": 111, ""holylight:church"": 228}",0
+battle,S2,25,hegemony,273,178,274,96,3,"{""frosttomb"": [178, ""north""], ""holylight"": [236, ""church""], ""dragonpact"": [249, ""clans""]}",[],100,25,"{""khan"": 218}","{""holylight:church"": 236}",0
+battle,S2,26,salvation,276,78,266,188,4,"{""frosttomb"": [78, ""north""], ""dragonpact"": [108, ""crown""], ""root"": [152, ""elves""], ""holylight"": [156, ""church""]}","[[266, [""frosttomb"", ""dragonpact"", ""root"", ""holylight""]]]",127,42,"{""crown"": 194}","{""dragonpact:crown"": 108, ""holylight:church"": 156}",0
+battle,S2,27,salvation,220,92,216,124,1,"{""frosttomb"": [92, ""north""]}","[[216, [""frosttomb""]]]",73,39,"{""corsairs"": 93, ""north"": 174}",{},0
+battle,S2,28,salvation,216,104,213,109,1,"{""frosttomb"": [104, ""north""]}","[[213, [""frosttomb""]]]",48,35,"{""north"": 159}",{},0
+battle,S2,29,salvation,228,114,224,110,1,"{""frosttomb"": [114, ""north""]}","[[224, [""frosttomb""]]]",55,34,"{""north"": 161, ""khan"": 192}",{},0
+battle,S2,30,salvation,226,147,222,75,1,"{""frosttomb"": [147, ""north""]}","[[222, [""frosttomb""]]]",51,17,{},{},0
+battle,S2,31,salvation,236,201,232,31,1,"{""drownedbell"": [201, ""cities""]}","[[232, [""drownedbell""]]]",17,8,"{""cities"": 212}",{},0
+battle,S2,32,salvation,227,194,223,29,1,"{""dragonpact"": [194, ""clans""]}","[[223, [""dragonpact""]]]",13,4,"{""corsairs"": 197, ""clans"": 223}",{},0
+battle,S2,33,salvation,243,196,239,43,2,"{""drownedbell"": [196, ""cities""], ""frosttomb"": [203, ""north""]}","[[239, [""drownedbell"", ""frosttomb""]]]",20,4,{},{},0
+battle,S2,34,salvation,222,158,217,59,2,"{""dragonpact"": [158, ""crown""], ""frosttomb"": [190, ""north""]}","[[217, [""dragonpact"", ""frosttomb""]]]",58,13,"{""crown"": 192}","{""dragonpact:crown"": 158}",0
+battle,S2,35,salvation,305,103,301,198,3,"{""dragonpact"": [103, ""crown""], ""root"": [194, ""elves""], ""frosttomb"": [260, ""north""]}","[[301, [""dragonpact"", ""root"", ""frosttomb""]]]",160,54,"{""corsairs"": 161, ""elves"": 214, ""crown"": 273}","{""dragonpact:crown"": 103}",0
+battle,S2,36,salvation,220,57,211,154,2,"{""drownedbell"": [57, ""cities""], ""dragonpact"": [121, ""crown""]}","[[211, [""drownedbell"", ""dragonpact""]]]",86,32,"{""cities"": 101, ""crown"": 152}","{""dragonpact:crown"": 121}",0
+battle,S2,37,salvation,242,174,237,63,2,"{""frosttomb"": [174, ""north""], ""drownedbell"": [217, ""cities""]}","[[237, [""frosttomb"", ""drownedbell""]]]",37,9,"{""north"": 197}",{},0
+battle,S2,38,salvation,225,219,222,3,1,"{""frosttomb"": [219, ""north""]}","[[222, [""frosttomb""]]]",3,1,{},{},0
+battle,S2,39,salvation,267,103,263,160,4,"{""root"": [103, ""elves""], ""drownedbell"": [138, ""cities""], ""frosttomb"": [162, ""north""], ""dragonpact"": [251, ""clans""]}","[[263, [""root"", ""drownedbell"", ""frosttomb"", ""dragonpact""]]]",115,46,"{""marsh"": 155, ""elves"": 194, ""north"": 201, ""corsairs"": 220}",{},0
+battle,S2,40,salvation,229,84,226,142,3,"{""frosttomb"": [84, ""north""], ""root"": [137, ""elves""], ""drownedbell"": [148, ""cities""]}","[[226, [""frosttomb"", ""root"", ""drownedbell""]]]",102,37,"{""cities"": 167, ""marsh"": 168}",{},0
+battle,S2,41,salvation,216,98,211,113,3,"{""frosttomb"": [98, ""north""], ""root"": [113, ""elves""], ""dragonpact"": [209, ""clans""]}","[[211, [""frosttomb"", ""root"", ""dragonpact""]]]",73,28,"{""elves"": 139, ""corsairs"": 166}",{},0
+battle,S2,42,salvation,201,103,198,95,2,"{""drownedbell"": [103, ""cities""], ""root"": [155, ""elves""]}","[[198, [""drownedbell"", ""root""]]]",49,32,"{""cities"": 145, ""marsh"": 179}",{},0
+battle,S2,43,salvation,221,163,218,55,2,"{""root"": [163, ""elves""], ""frosttomb"": [185, ""north""]}","[[218, [""root"", ""frosttomb""]]]",37,13,"{""khan"": 180, ""elves"": 184}",{},0
+battle,S2,44,salvation,225,112,221,109,2,"{""frosttomb"": [112, ""north""], ""root"": [140, ""elves""]}","[[221, [""frosttomb"", ""root""]]]",54,27,"{""marsh"": 135, ""elves"": 150, ""north"": 172}",{},0
+battle,S2,45,bankrupt,78,,,0,0,{},[],0,0,{},{},0
+battle,S2,46,salvation,204,140,202,62,2,"{""root"": [140, ""elves""], ""frosttomb"": [169, ""north""]}","[[202, [""root"", ""frosttomb""]]]",54,15,{},{},0
+battle,S2,47,salvation,215,124,212,88,1,"{""frosttomb"": [124, ""north""]}","[[212, [""frosttomb""]]]",43,20,"{""north"": 173}",{},0
+battle,S2,48,salvation,219,164,216,52,2,"{""holylight"": [164, ""church""], ""drownedbell"": [186, ""cities""]}","[[216, [""holylight"", ""drownedbell""]]]",45,9,"{""cities"": 190}","{""holylight:church"": 164}",0
+battle,S3,1,salvation,267,,,0,0,{},[],0,0,{},{},0
+battle,S3,2,,,151,501,350,3,"{""root"": [151, ""elves""], ""frosttomb"": [214, ""north""], ""drownedbell"": [411, ""cities""]}",[],91,40,"{""elves"": 171, ""north"": 219, ""corsairs"": 221, ""khan"": 237, ""marsh"": 273}",{},1
+battle,S3,3,salvation,243,135,239,104,2,"{""root"": [135, ""elves""], ""frosttomb"": [181, ""north""]}","[[239, [""root"", ""frosttomb""]]]",83,30,"{""elves"": 145, ""marsh"": 231}",{},0
+battle,S3,4,salvation,244,121,238,117,2,"{""frosttomb"": [121, ""north""], ""dragonpact"": [152, ""crown""]}","[[238, [""frosttomb"", ""dragonpact""]]]",78,29,"{""khan"": 180, ""crown"": 196}","{""dragonpact:crown"": 152}",0
+battle,S3,5,salvation,271,109,268,159,2,"{""frosttomb"": [109, ""north""], ""root"": [219, ""elves""]}","[[268, [""frosttomb"", ""root""]]]",96,38,"{""marsh"": 124, ""north"": 195}",{},0
+battle,S3,6,salvation,215,141,211,70,2,"{""root"": [141, ""elves""], ""frosttomb"": [189, ""north""]}","[[211, [""root"", ""frosttomb""]]]",44,15,"{""elves"": 152}",{},0
+battle,S3,7,salvation,216,119,212,93,2,"{""frosttomb"": [119, ""north""], ""root"": [140, ""elves""]}","[[212, [""frosttomb"", ""root""]]]",65,24,"{""elves"": 164, ""corsairs"": 187, ""north"": 188}",{},0
+battle,S3,8,salvation,246,95,243,148,2,"{""dragonpact"": [95, ""crown""], ""frosttomb"": [108, ""north""]}","[[243, [""dragonpact"", ""frosttomb""]]]",118,47,"{""corsairs"": 205, ""marsh"": 232}","{""dragonpact:crown"": 95}",0
+battle,S3,9,salvation,289,76,285,209,2,"{""frosttomb"": [76, ""north""], ""root"": [183, ""elves""]}","[[285, [""frosttomb"", ""root""]]]",127,54,"{""marsh"": 159, ""corsairs"": 201, ""north"": 222, ""elves"": 255}",{},0
+battle,S3,10,salvation,245,97,240,143,3,"{""dragonpact"": [97, ""crown""], ""frosttomb"": [151, ""north""], ""drownedbell"": [177, ""cities""]}","[[240, [""dragonpact"", ""frosttomb"", ""drownedbell""]]]",110,38,"{""marsh"": 134, ""crown"": 185, ""cities"": 207}","{""dragonpact:crown"": 97}",0
+battle,S3,11,salvation,267,148,264,116,2,"{""frosttomb"": [148, ""north""], ""dragonpact"": [200, ""clans""]}","[[264, [""frosttomb"", ""dragonpact""]]]",68,29,"{""khan"": 173, ""marsh"": 191, ""clans"": 255, ""north"": 264}",{},0
+battle,S3,12,,,125,501,376,2,"{""root"": [125, ""elves""], ""frosttomb"": [144, ""north""]}",[],168,37,"{""elves"": 129, ""marsh"": 152, ""north"": 191, ""jarls"": 205, ""khan"": 295}",{},1
+battle,S3,13,salvation,265,,,0,0,{},[],0,0,{},{},0
+battle,S3,14,salvation,244,140,241,101,1,"{""dragonpact"": [140, ""clans""]}","[[241, [""dragonpact""]]]",92,18,"{""crown"": 203}","{""dragonpact:crown"": 173}",0
+battle,S3,15,salvation,251,92,247,155,2,"{""root"": [92, ""elves""], ""frosttomb"": [123, ""north""]}","[[247, [""root"", ""frosttomb""]]]",95,37,"{""corsairs"": 158, ""elves"": 194, ""north"": 215, ""marsh"": 225}",{},0
+battle,S3,16,salvation,245,191,235,44,1,"{""drownedbell"": [191, ""cities""]}","[[235, [""drownedbell""]]]",22,6,"{""cities"": 234}",{},0
+battle,S3,17,salvation,248,123,242,119,3,"{""root"": [123, ""elves""], ""dragonpact"": [145, ""crown""], ""drownedbell"": [159, ""cities""]}","[[242, [""root"", ""dragonpact"", ""drownedbell""]]]",87,38,"{""elves"": 132, ""crown"": 178}","{""dragonpact:crown"": 145}",0
+battle,S3,18,salvation,234,126,230,104,1,"{""frosttomb"": [126, ""north""]}","[[230, [""frosttomb""]]]",61,16,"{""north"": 210}",{},0
+battle,S3,19,salvation,215,120,210,90,3,"{""root"": [120, ""elves""], ""dragonpact"": [131, ""clans""], ""frosttomb"": [150, ""north""]}","[[210, [""root"", ""dragonpact"", ""frosttomb""]]]",80,14,"{""north"": 169, ""corsairs"": 199}",{},0
+battle,S3,20,salvation,291,,,0,0,{},[],0,0,{},{},0
+battle,S3,21,salvation,265,190,258,68,3,"{""frosttomb"": [190, ""north""], ""drownedbell"": [192, ""cities""], ""holylight"": [244, ""church""]}","[[258, [""frosttomb"", ""drownedbell"", ""holylight""]]]",81,14,"{""north"": 209, ""cities"": 218, ""jarls"": 231, ""church"": 253}","{""holylight:church"": 244}",0
+battle,S3,22,salvation,245,92,240,148,1,"{""dragonpact"": [92, ""crown""]}","[[240, [""dragonpact""]]]",94,45,"{""crown"": 139}","{""dragonpact:crown"": 92}",0
+battle,S3,23,salvation,268,149,264,115,2,"{""root"": [149, ""elves""], ""frosttomb"": [184, ""north""]}","[[264, [""root"", ""frosttomb""]]]",45,23,"{""corsairs"": 153, ""elves"": 158, ""north"": 203}",{},0
+battle,S3,24,salvation,326,56,317,261,4,"{""drownedbell"": [56, ""cities""], ""dragonpact"": [111, ""crown""], ""root"": [126, ""elves""], ""holylight"": [228, ""church""]}","[[317, [""drownedbell"", ""dragonpact"", ""root"", ""holylight""]]]",204,58,"{""crown"": 162, ""cities"": 189, ""elves"": 193, ""church"": 296}","{""dragonpact:crown"": 111, ""holylight:church"": 228}",0
+battle,S3,25,hegemony,273,178,274,96,3,"{""frosttomb"": [178, ""north""], ""holylight"": [236, ""church""], ""dragonpact"": [249, ""clans""]}",[],100,25,"{""khan"": 218}","{""holylight:church"": 236}",0
+battle,S3,26,salvation,285,78,273,195,4,"{""frosttomb"": [78, ""north""], ""dragonpact"": [108, ""crown""], ""root"": [152, ""elves""], ""holylight"": [156, ""church""]}","[[273, [""frosttomb"", ""dragonpact"", ""root"", ""holylight""]]]",129,43,"{""crown"": 194}","{""dragonpact:crown"": 108, ""holylight:church"": 156}",0
+battle,S3,27,salvation,227,92,222,130,1,"{""frosttomb"": [92, ""north""]}","[[222, [""frosttomb""]]]",76,41,"{""corsairs"": 93, ""north"": 174}",{},0
+battle,S3,28,salvation,227,104,223,119,1,"{""frosttomb"": [104, ""north""]}","[[223, [""frosttomb""]]]",50,36,"{""north"": 159}",{},0
+battle,S3,29,salvation,237,114,232,118,1,"{""frosttomb"": [114, ""north""]}","[[232, [""frosttomb""]]]",59,37,"{""north"": 161, ""khan"": 192}",{},0
+battle,S3,30,salvation,229,147,225,78,1,"{""frosttomb"": [147, ""north""]}","[[225, [""frosttomb""]]]",51,17,{},{},0
+battle,S3,31,salvation,240,201,237,36,1,"{""drownedbell"": [201, ""cities""]}","[[237, [""drownedbell""]]]",17,9,"{""cities"": 212}",{},0
+battle,S3,32,salvation,239,194,235,41,1,"{""dragonpact"": [194, ""clans""]}","[[235, [""dragonpact""]]]",24,9,"{""corsairs"": 197, ""clans"": 223}",{},0
+battle,S3,33,salvation,252,196,248,52,2,"{""drownedbell"": [196, ""cities""], ""frosttomb"": [203, ""north""]}","[[248, [""drownedbell"", ""frosttomb""]]]",25,4,{},{},0
+battle,S3,34,salvation,233,158,229,71,2,"{""dragonpact"": [158, ""crown""], ""frosttomb"": [190, ""north""]}","[[229, [""dragonpact"", ""frosttomb""]]]",64,16,"{""crown"": 192}","{""dragonpact:crown"": 158}",0
+battle,S3,35,salvation,317,103,313,210,3,"{""dragonpact"": [103, ""crown""], ""root"": [194, ""elves""], ""frosttomb"": [260, ""north""]}","[[313, [""dragonpact"", ""root"", ""frosttomb""]]]",165,55,"{""corsairs"": 161, ""elves"": 214, ""crown"": 273}","{""dragonpact:crown"": 103}",0
+battle,S3,36,salvation,229,57,220,163,3,"{""drownedbell"": [57, ""cities""], ""dragonpact"": [121, ""crown""], ""holylight"": [213, ""church""]}","[[220, [""drownedbell"", ""dragonpact"", ""holylight""]]]",96,34,"{""cities"": 101, ""crown"": 152}","{""dragonpact:crown"": 121, ""holylight:church"": 213}",0
+battle,S3,37,salvation,249,174,245,71,3,"{""frosttomb"": [174, ""north""], ""drownedbell"": [217, ""cities""], ""root"": [239, ""elves""]}","[[245, [""frosttomb"", ""drownedbell"", ""root""]]]",46,10,"{""north"": 197}",{},0
+battle,S3,38,salvation,232,219,229,10,1,"{""frosttomb"": [219, ""north""]}","[[229, [""frosttomb""]]]",5,2,{},{},0
+battle,S3,39,salvation,277,103,272,169,4,"{""root"": [103, ""elves""], ""drownedbell"": [138, ""cities""], ""frosttomb"": [162, ""north""], ""dragonpact"": [251, ""clans""]}","[[272, [""root"", ""drownedbell"", ""frosttomb"", ""dragonpact""]]]",118,46,"{""marsh"": 155, ""elves"": 194, ""north"": 201, ""corsairs"": 220}",{},0
+battle,S3,40,salvation,235,84,232,148,3,"{""frosttomb"": [84, ""north""], ""root"": [137, ""elves""], ""drownedbell"": [148, ""cities""]}","[[232, [""frosttomb"", ""root"", ""drownedbell""]]]",104,38,"{""cities"": 167, ""marsh"": 168, ""elves"": 228}",{},0
+battle,S3,41,salvation,222,98,217,119,3,"{""frosttomb"": [98, ""north""], ""root"": [113, ""elves""], ""dragonpact"": [209, ""clans""]}","[[217, [""frosttomb"", ""root"", ""dragonpact""]]]",77,29,"{""elves"": 139, ""corsairs"": 166}",{},0
+battle,S3,42,salvation,213,103,209,106,2,"{""drownedbell"": [103, ""cities""], ""root"": [155, ""elves""]}","[[209, [""drownedbell"", ""root""]]]",56,34,"{""cities"": 145, ""marsh"": 179}",{},0
+battle,S3,43,salvation,230,163,226,63,2,"{""root"": [163, ""elves""], ""frosttomb"": [185, ""north""]}","[[226, [""root"", ""frosttomb""]]]",41,15,"{""khan"": 180, ""elves"": 184}",{},0
+battle,S3,44,salvation,232,112,228,116,2,"{""frosttomb"": [112, ""north""], ""root"": [140, ""elves""]}","[[228, [""frosttomb"", ""root""]]]",56,28,"{""marsh"": 135, ""elves"": 150, ""north"": 172}",{},0
+battle,S3,45,bankrupt,78,,,0,0,{},[],0,0,{},{},0
+battle,S3,46,salvation,215,140,212,72,2,"{""root"": [140, ""elves""], ""frosttomb"": [169, ""north""]}","[[212, [""root"", ""frosttomb""]]]",78,19,"{""jarls"": 203}",{},0
+battle,S3,47,salvation,222,124,219,95,1,"{""frosttomb"": [124, ""north""]}","[[219, [""frosttomb""]]]",44,23,"{""north"": 173}",{},0
+battle,S3,48,salvation,225,164,222,58,2,"{""holylight"": [164, ""church""], ""drownedbell"": [186, ""cities""]}","[[222, [""holylight"", ""drownedbell""]]]",48,9,"{""cities"": 190}","{""holylight:church"": 164}",0
+battle,S1h,1,salvation,267,,,0,0,{},[],0,0,{},{},0
+battle,S1h,2,salvation,203,151,199,48,1,"{""root"": [151, ""elves""]}","[[199, [""root""]]]",21,8,"{""elves"": 171}",{},0
+battle,S1h,3,salvation,230,135,226,91,2,"{""root"": [135, ""elves""], ""frosttomb"": [181, ""north""]}","[[226, [""root"", ""frosttomb""]]]",70,25,"{""elves"": 145}",{},0
+battle,S1h,4,salvation,219,121,212,91,2,"{""frosttomb"": [121, ""north""], ""dragonpact"": [152, ""crown""]}","[[212, [""frosttomb"", ""dragonpact""]]]",66,29,"{""khan"": 180, ""crown"": 196}","{""dragonpact:crown"": 152}",0
+battle,S1h,5,salvation,261,109,256,147,2,"{""frosttomb"": [109, ""north""], ""root"": [219, ""elves""]}","[[256, [""frosttomb"", ""root""]]]",92,35,"{""marsh"": 124, ""north"": 195}",{},0
+battle,S1h,6,salvation,199,141,196,55,2,"{""root"": [141, ""elves""], ""frosttomb"": [189, ""north""]}","[[196, [""root"", ""frosttomb""]]]",34,10,"{""elves"": 152}",{},0
+battle,S1h,7,salvation,196,119,192,73,2,"{""frosttomb"": [119, ""north""], ""root"": [140, ""elves""]}","[[192, [""frosttomb"", ""root""]]]",56,20,"{""elves"": 164, ""corsairs"": 187, ""north"": 188}",{},0
+battle,S1h,8,salvation,226,95,223,128,2,"{""dragonpact"": [95, ""crown""], ""frosttomb"": [108, ""north""]}","[[223, [""dragonpact"", ""frosttomb""]]]",103,38,"{""corsairs"": 205}","{""dragonpact:crown"": 95}",0
+battle,S1h,9,salvation,272,76,267,191,2,"{""frosttomb"": [76, ""north""], ""root"": [183, ""elves""]}","[[267, [""frosttomb"", ""root""]]]",126,54,"{""marsh"": 159, ""corsairs"": 201, ""north"": 222, ""elves"": 255}",{},0
+battle,S1h,10,salvation,232,97,228,131,3,"{""dragonpact"": [97, ""crown""], ""frosttomb"": [151, ""north""], ""drownedbell"": [177, ""cities""]}","[[228, [""dragonpact"", ""frosttomb"", ""drownedbell""]]]",102,34,"{""marsh"": 134, ""crown"": 185, ""cities"": 207}","{""dragonpact:crown"": 97}",0
+battle,S1h,11,salvation,249,148,245,97,2,"{""frosttomb"": [148, ""north""], ""dragonpact"": [200, ""clans""]}","[[245, [""frosttomb"", ""dragonpact""]]]",54,23,"{""khan"": 173, ""marsh"": 191}",{},0
+battle,S1h,12,salvation,263,125,259,134,3,"{""root"": [125, ""elves""], ""frosttomb"": [144, ""north""], ""drownedbell"": [243, ""cities""]}","[[259, [""root"", ""frosttomb"", ""drownedbell""]]]",109,28,"{""elves"": 129, ""marsh"": 152, ""north"": 191, ""jarls"": 205}",{},0
+battle,S1h,13,salvation,265,,,0,0,{},[],0,0,{},{},0
+battle,S1h,14,salvation,231,140,226,86,1,"{""dragonpact"": [140, ""clans""]}","[[226, [""dragonpact""]]]",84,14,"{""crown"": 203}","{""dragonpact:crown"": 173}",0
+battle,S1h,15,salvation,238,92,233,141,2,"{""root"": [92, ""elves""], ""frosttomb"": [123, ""north""]}","[[233, [""root"", ""frosttomb""]]]",90,36,"{""corsairs"": 158, ""elves"": 194, ""north"": 215, ""marsh"": 225}",{},0
+battle,S1h,16,salvation,224,191,220,29,1,"{""drownedbell"": [191, ""cities""]}","[[220, [""drownedbell""]]]",16,5,{},{},0
+battle,S1h,17,salvation,230,123,224,101,3,"{""root"": [123, ""elves""], ""dragonpact"": [145, ""crown""], ""drownedbell"": [159, ""cities""]}","[[224, [""root"", ""dragonpact"", ""drownedbell""]]]",78,33,"{""elves"": 132, ""crown"": 178}","{""dragonpact:crown"": 145}",0
+battle,S1h,18,salvation,225,126,221,95,1,"{""frosttomb"": [126, ""north""]}","[[221, [""frosttomb""]]]",59,16,"{""north"": 210}",{},0
+battle,S1h,19,salvation,200,120,195,75,3,"{""root"": [120, ""elves""], ""dragonpact"": [131, ""clans""], ""frosttomb"": [150, ""north""]}","[[195, [""root"", ""dragonpact"", ""frosttomb""]]]",71,12,"{""north"": 169}",{},0
+battle,S1h,20,salvation,291,,,0,0,{},[],0,0,{},{},0
+battle,S1h,21,salvation,251,190,245,55,3,"{""frosttomb"": [190, ""north""], ""drownedbell"": [192, ""cities""], ""holylight"": [244, ""church""]}","[[245, [""frosttomb"", ""drownedbell"", ""holylight""]]]",66,12,"{""north"": 209, ""cities"": 218, ""jarls"": 231}","{""holylight:church"": 244}",0
+battle,S1h,22,salvation,230,92,225,133,1,"{""dragonpact"": [92, ""crown""]}","[[225, [""dragonpact""]]]",79,41,"{""crown"": 139}","{""dragonpact:crown"": 92}",0
+battle,S1h,23,salvation,252,149,249,100,2,"{""root"": [149, ""elves""], ""frosttomb"": [184, ""north""]}","[[249, [""root"", ""frosttomb""]]]",44,22,"{""corsairs"": 153, ""elves"": 158, ""north"": 203}",{},0
+battle,S1h,24,salvation,315,56,303,247,4,"{""drownedbell"": [56, ""cities""], ""dragonpact"": [111, ""crown""], ""root"": [126, ""elves""], ""holylight"": [228, ""church""]}","[[303, [""drownedbell"", ""dragonpact"", ""root"", ""holylight""]]]",201,57,"{""crown"": 162, ""cities"": 189, ""elves"": 193, ""church"": 296}","{""dragonpact:crown"": 111, ""holylight:church"": 228}",0
+battle,S1h,25,hegemony,273,178,274,96,3,"{""frosttomb"": [178, ""north""], ""holylight"": [236, ""church""], ""dragonpact"": [249, ""clans""]}",[],100,25,"{""khan"": 218}","{""holylight:church"": 236}",0
+battle,S1h,26,salvation,263,78,255,177,4,"{""frosttomb"": [78, ""north""], ""dragonpact"": [108, ""crown""], ""root"": [152, ""elves""], ""holylight"": [156, ""church""]}","[[255, [""frosttomb"", ""dragonpact"", ""root"", ""holylight""]]]",127,41,"{""crown"": 194}","{""dragonpact:crown"": 108, ""holylight:church"": 156}",0
+battle,S1h,27,salvation,210,92,205,113,1,"{""frosttomb"": [92, ""north""]}","[[205, [""frosttomb""]]]",72,38,"{""corsairs"": 93, ""north"": 174}",{},0
+battle,S1h,28,salvation,209,104,204,100,1,"{""frosttomb"": [104, ""north""]}","[[204, [""frosttomb""]]]",47,34,"{""north"": 159}",{},0
+battle,S1h,29,salvation,221,114,216,102,1,"{""frosttomb"": [114, ""north""]}","[[216, [""frosttomb""]]]",54,32,"{""north"": 161, ""khan"": 192}",{},0
+battle,S1h,30,salvation,215,147,212,65,1,"{""frosttomb"": [147, ""north""]}","[[212, [""frosttomb""]]]",44,16,{},{},0
+battle,S1h,31,salvation,236,201,232,31,1,"{""drownedbell"": [201, ""cities""]}","[[232, [""drownedbell""]]]",17,8,"{""cities"": 212}",{},0
+battle,S1h,32,salvation,221,194,217,23,1,"{""dragonpact"": [194, ""clans""]}","[[217, [""dragonpact""]]]",12,4,"{""corsairs"": 197}",{},0
+battle,S1h,33,salvation,233,196,229,33,2,"{""drownedbell"": [196, ""cities""], ""frosttomb"": [203, ""north""]}","[[229, [""drownedbell"", ""frosttomb""]]]",14,4,{},{},0
+battle,S1h,34,salvation,214,158,210,52,2,"{""dragonpact"": [158, ""crown""], ""frosttomb"": [190, ""north""]}","[[210, [""dragonpact"", ""frosttomb""]]]",57,12,"{""crown"": 192}","{""dragonpact:crown"": 158}",0
+battle,S1h,35,salvation,299,103,295,192,3,"{""dragonpact"": [103, ""crown""], ""root"": [194, ""elves""], ""frosttomb"": [260, ""north""]}","[[295, [""dragonpact"", ""root"", ""frosttomb""]]]",156,51,"{""corsairs"": 161, ""elves"": 214, ""crown"": 273}","{""dragonpact:crown"": 103}",0
+battle,S1h,36,salvation,209,57,201,144,2,"{""drownedbell"": [57, ""cities""], ""dragonpact"": [121, ""crown""]}","[[201, [""drownedbell"", ""dragonpact""]]]",83,31,"{""cities"": 101, ""crown"": 152}","{""dragonpact:crown"": 121}",0
+battle,S1h,37,salvation,233,174,228,54,2,"{""frosttomb"": [174, ""north""], ""drownedbell"": [217, ""cities""]}","[[228, [""frosttomb"", ""drownedbell""]]]",28,7,"{""north"": 197}",{},0
+battle,S1h,38,salvation,224,,,0,0,{},[],0,0,{},{},0
+battle,S1h,39,salvation,261,103,257,154,4,"{""root"": [103, ""elves""], ""drownedbell"": [138, ""cities""], ""frosttomb"": [162, ""north""], ""dragonpact"": [251, ""clans""]}","[[257, [""root"", ""drownedbell"", ""frosttomb"", ""dragonpact""]]]",114,45,"{""marsh"": 155, ""elves"": 194, ""north"": 201, ""corsairs"": 220}",{},0
+battle,S1h,40,salvation,227,84,223,139,3,"{""frosttomb"": [84, ""north""], ""root"": [137, ""elves""], ""drownedbell"": [148, ""cities""]}","[[223, [""frosttomb"", ""root"", ""drownedbell""]]]",102,37,"{""cities"": 167, ""marsh"": 168}",{},0
+battle,S1h,41,salvation,216,98,211,113,3,"{""frosttomb"": [98, ""north""], ""root"": [113, ""elves""], ""dragonpact"": [209, ""clans""]}","[[211, [""frosttomb"", ""root"", ""dragonpact""]]]",73,28,"{""elves"": 139, ""corsairs"": 166}",{},0
+battle,S1h,42,salvation,197,103,193,90,2,"{""drownedbell"": [103, ""cities""], ""root"": [155, ""elves""]}","[[193, [""drownedbell"", ""root""]]]",47,31,"{""cities"": 145, ""marsh"": 179}",{},0
+battle,S1h,43,salvation,211,163,208,45,2,"{""root"": [163, ""elves""], ""frosttomb"": [185, ""north""]}","[[208, [""root"", ""frosttomb""]]]",30,11,"{""khan"": 180, ""elves"": 184}",{},0
+battle,S1h,44,salvation,222,112,218,106,2,"{""frosttomb"": [112, ""north""], ""root"": [140, ""elves""]}","[[218, [""frosttomb"", ""root""]]]",54,27,"{""marsh"": 135, ""elves"": 150, ""north"": 172}",{},0
+battle,S1h,45,bankrupt,78,,,0,0,{},[],0,0,{},{},0
+battle,S1h,46,salvation,198,140,196,56,2,"{""root"": [140, ""elves""], ""frosttomb"": [169, ""north""]}","[[196, [""root"", ""frosttomb""]]]",51,14,{},{},0
+battle,S1h,47,salvation,210,124,205,81,1,"{""frosttomb"": [124, ""north""]}","[[205, [""frosttomb""]]]",39,18,"{""north"": 173}",{},0
+battle,S1h,48,salvation,214,164,211,47,2,"{""holylight"": [164, ""church""], ""drownedbell"": [186, ""cities""]}","[[211, [""holylight"", ""drownedbell""]]]",41,9,"{""cities"": 190}","{""holylight:church"": 164}",0
+roll,S0,1,salvation,303,139,298,159,2,"{""drownedbell"": [139, ""cities""], ""frosttomb"": [208, ""north""]}","[[298, [""drownedbell"", ""frosttomb""]]]",100,24,"{""corsairs"": 177, ""north"": 211, ""cities"": 263, ""jarls"": 263}",{},0
+roll,S0,2,salvation,274,114,271,157,3,"{""root"": [114, ""elves""], ""frosttomb"": [165, ""north""], ""dragonpact"": [231, ""clans""]}","[[271, [""root"", ""frosttomb"", ""dragonpact""]]]",104,36,"{""marsh"": 166, ""elves"": 204, ""north"": 210, ""corsairs"": 224, ""khan"": 238}",{},0
+roll,S0,3,salvation,327,180,322,142,2,"{""dragonpact"": [180, ""clans""], ""frosttomb"": [190, ""north""]}","[[322, [""dragonpact"", ""frosttomb""]]]",69,24,"{""khan"": 208, ""north"": 269, ""clans"": 272}",{},0
+roll,S0,4,salvation,371,141,366,225,3,"{""dragonpact"": [141, ""crown""], ""root"": [198, ""elves""], ""holylight"": [264, ""church""]}","[[366, [""dragonpact"", ""root"", ""holylight""]]]",144,34,"{""marsh"": 149, ""crown"": 180, ""elves"": 203, ""jarls"": 353, ""khan"": 361}","{""dragonpact:crown"": 141, ""holylight:church"": 264}",0
+roll,S0,5,bankrupt,442,106,443,337,2,"{""root"": [106, ""elves""], ""holylight"": [156, ""church""]}",[],164,46,"{""elves"": 153, ""corsairs"": 154, ""jarls"": 250, ""marsh"": 308}","{""holylight:church"": 156}",0
+roll,S0,6,salvation,316,118,310,192,1,"{""root"": [118, ""elves""]}","[[310, [""root""]]]",95,29,"{""marsh"": 122, ""elves"": 217, ""khan"": 267}",{},0
+roll,S0,7,bankrupt,323,122,324,202,3,"{""frosttomb"": [122, ""north""], ""root"": [181, ""elves""], ""dragonpact"": [281, ""clans""]}",[],106,36,"{""corsairs"": 165, ""north"": 179, ""elves"": 237, ""marsh"": 292}",{},0
+roll,S0,8,bankrupt,316,93,317,224,3,"{""root"": [93, ""elves""], ""frosttomb"": [174, ""north""], ""dragonpact"": [201, ""clans""]}",[],128,47,"{""elves"": 138, ""marsh"": 171, ""north"": 224, ""corsairs"": 306}",{},0
+roll,S0,9,salvation,297,139,293,154,1,"{""frosttomb"": [139, ""north""]}","[[293, [""frosttomb""]]]",73,36,"{""north"": 184, ""corsairs"": 200, ""khan"": 290}",{},0
+roll,S0,10,bankrupt,393,130,394,264,3,"{""frosttomb"": [130, ""north""], ""root"": [142, ""elves""], ""holylight"": [283, ""church""]}",[],131,32,"{""elves"": 165, ""marsh"": 225, ""north"": 255, ""khan"": 279, ""corsairs"": 380}","{""holylight:church"": 283}",0
+roll,S0,11,salvation,263,123,258,135,1,"{""dragonpact"": [123, ""crown""]}","[[258, [""dragonpact""]]]",82,28,"{""crown"": 160}","{""dragonpact:crown"": 123}",0
+roll,S0,12,bankrupt,274,124,275,151,3,"{""root"": [124, ""elves""], ""frosttomb"": [125, ""north""], ""dragonpact"": [133, ""clans""]}",[],75,28,"{""elves"": 148, ""corsairs"": 170, ""north"": 237}",{},0
+roll,S0,13,bankrupt,316,76,317,241,2,"{""root"": [76, ""elves""], ""frosttomb"": [76, ""north""]}",[],117,42,"{""elves"": 97, ""marsh"": 130, ""north"": 176, ""corsairs"": 192}",{},0
+roll,S0,14,salvation,335,131,330,199,3,"{""frosttomb"": [131, ""north""], ""dragonpact"": [139, ""crown""], ""root"": [154, ""elves""]}","[[330, [""frosttomb"", ""dragonpact"", ""root""]]]",113,37,"{""elves"": 178, ""marsh"": 206, ""corsairs"": 267, ""north"": 320}","{""dragonpact:crown"": 139}",0
+roll,S0,15,salvation,325,183,320,137,1,"{""dragonpact"": [183, ""clans""]}","[[320, [""dragonpact""]]]",65,31,"{""khan"": 209}",{},0
+roll,S0,16,salvation,318,186,309,123,2,"{""frosttomb"": [186, ""north""], ""dragonpact"": [291, ""clans""]}","[[309, [""frosttomb"", ""dragonpact""]]]",64,18,{},{},0
+roll,S0,17,salvation,285,143,281,138,2,"{""frosttomb"": [143, ""north""], ""dragonpact"": [277, ""clans""]}","[[281, [""frosttomb"", ""dragonpact""]]]",60,13,"{""marsh"": 190, ""north"": 211}",{},0
+roll,S0,18,bankrupt,274,77,275,198,3,"{""frosttomb"": [77, ""north""], ""drownedbell"": [89, ""cities""], ""root"": [151, ""elves""]}",[],107,41,"{""cities"": 171, ""marsh"": 180, ""north"": 193, ""elves"": 200}",{},0
+roll,S0,19,salvation,269,170,262,92,2,"{""frosttomb"": [170, ""north""], ""dragonpact"": [207, ""crown""]}","[[262, [""frosttomb"", ""dragonpact""]]]",78,22,"{""north"": 206, ""corsairs"": 228}","{""dragonpact:crown"": 207}",0
+roll,S0,20,salvation,328,142,325,183,1,"{""frosttomb"": [142, ""north""]}","[[325, [""frosttomb""]]]",87,19,{},{},0
+roll,S0,21,salvation,333,151,328,177,1,"{""drownedbell"": [151, ""cities""]}","[[328, [""drownedbell""]]]",79,30,"{""cities"": 182, ""jarls"": 246}",{},0
+roll,S0,22,bankrupt,379,102,380,278,2,"{""frosttomb"": [102, ""north""], ""holylight"": [304, ""church""]}",[],108,53,"{""corsairs"": 105, ""north"": 210, ""church"": 343}",{},0
+roll,S0,23,salvation,334,98,329,231,3,"{""frosttomb"": [98, ""north""], ""dragonpact"": [259, ""clans""], ""root"": [325, ""elves""]}","[[329, [""frosttomb"", ""dragonpact"", ""root""]]]",143,53,"{""marsh"": 164, ""north"": 190, ""corsairs"": 212, ""khan"": 276}",{},0
+roll,S0,24,salvation,346,149,341,192,2,"{""root"": [149, ""elves""], ""dragonpact"": [158, ""clans""]}","[[341, [""root"", ""dragonpact""]]]",69,29,"{""elves"": 166, ""clans"": 311, ""jarls"": 337}",{},0
+roll,S0,25,bankrupt,281,84,282,198,2,"{""root"": [84, ""elves""], ""frosttomb"": [110, ""north""]}",[],100,42,"{""marsh"": 187, ""elves"": 205, ""corsairs"": 225, ""north"": 234}",{},0
+roll,S0,26,salvation,249,135,246,111,2,"{""frosttomb"": [135, ""north""], ""drownedbell"": [241, ""cities""]}","[[246, [""frosttomb"", ""drownedbell""]]]",71,30,"{""north"": 162}",{},0
+roll,S0,27,salvation,329,74,324,250,3,"{""frosttomb"": [74, ""north""], ""root"": [76, ""elves""], ""dragonpact"": [239, ""clans""]}","[[324, [""frosttomb"", ""root"", ""dragonpact""]]]",133,49,"{""corsairs"": 115, ""north"": 158, ""elves"": 172, ""clans"": 310, ""marsh"": 312}",{},0
+roll,S0,28,salvation,297,83,293,210,1,"{""frosttomb"": [83, ""north""]}","[[293, [""frosttomb""]]]",109,58,"{""north"": 239, ""jarls"": 285}",{},0
+roll,S0,29,salvation,318,90,315,225,2,"{""frosttomb"": [90, ""north""], ""root"": [202, ""elves""]}","[[315, [""frosttomb"", ""root""]]]",120,46,"{""marsh"": 94, ""north"": 174, ""elves"": 233}",{},0
+roll,S0,30,bankrupt,393,159,394,235,3,"{""dragonpact"": [159, ""clans""], ""frosttomb"": [244, ""north""], ""root"": [345, ""elves""]}",[],87,50,"{""corsairs"": 210, ""clans"": 212, ""north"": 289}",{},0
+roll,S0,31,bankrupt,330,106,331,225,4,"{""drownedbell"": [106, ""cities""], ""root"": [116, ""elves""], ""frosttomb"": [195, ""north""], ""dragonpact"": [256, ""clans""]}",[],130,51,"{""cities"": 111, ""marsh"": 219, ""elves"": 235, ""north"": 267}",{},0
+roll,S0,32,bankrupt,337,90,338,248,3,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [157, ""north""], ""root"": [183, ""elves""]}",[],121,38,"{""cities"": 117, ""marsh"": 170, ""north"": 247, ""elves"": 303}",{},0
+roll,S0,33,salvation,351,99,346,247,3,"{""drownedbell"": [99, ""cities""], ""root"": [246, ""elves""], ""dragonpact"": [291, ""clans""]}","[[346, [""drownedbell"", ""root"", ""dragonpact""]]]",159,62,"{""marsh"": 230, ""elves"": 255, ""cities"": 258, ""clans"": 341}",{},0
+roll,S0,34,,,122,501,379,3,"{""root"": [122, ""elves""], ""frosttomb"": [122, ""north""], ""dragonpact"": [168, ""clans""]}",[],101,27,"{""north"": 149, ""elves"": 174, ""corsairs"": 208, ""clans"": 291, ""khan"": 297}",{},1
+roll,S0,35,bankrupt,260,123,261,138,2,"{""frosttomb"": [123, ""north""], ""holylight"": [207, ""church""]}",[],59,25,"{""north"": 177}",{},0
+roll,S0,36,salvation,289,,,0,0,{},[],0,0,{},{},0
+roll,S0,37,salvation,342,246,337,91,2,"{""frosttomb"": [246, ""north""], ""dragonpact"": [266, ""clans""]}","[[337, [""frosttomb"", ""dragonpact""]]]",40,9,"{""corsairs"": 282}",{},0
+roll,S0,38,salvation,293,128,285,157,3,"{""dragonpact"": [128, ""clans""], ""frosttomb"": [144, ""north""], ""holylight"": [200, ""church""]}","[[285, [""dragonpact"", ""frosttomb"", ""holylight""]]]",135,19,"{""north"": 216, ""church"": 266}","{""holylight:church"": 200}",0
+roll,S0,39,salvation,266,62,262,200,1,"{""frosttomb"": [62, ""north""]}","[[262, [""frosttomb""]]]",123,46,"{""corsairs"": 162, ""khan"": 197, ""north"": 205, ""jarls"": 215}",{},0
+roll,S0,40,bankrupt,316,106,317,211,3,"{""root"": [106, ""elves""], ""frosttomb"": [154, ""north""], ""dragonpact"": [238, ""clans""]}",[],114,38,"{""marsh"": 132, ""khan"": 216, ""elves"": 247, ""clans"": 276, ""north"": 289}",{},0
+roll,S0,41,salvation,346,259,336,77,3,"{""frosttomb"": [259, ""north""], ""dragonpact"": [285, ""clans""], ""holylight"": [325, ""church""]}","[[336, [""frosttomb"", ""dragonpact"", ""holylight""]]]",56,15,"{""clans"": 308}","{""holylight:church"": 325}",0
+roll,S0,42,salvation,276,168,272,104,3,"{""frosttomb"": [168, ""north""], ""root"": [180, ""elves""], ""dragonpact"": [212, ""clans""]}","[[272, [""frosttomb"", ""root"", ""dragonpact""]]]",61,22,"{""north"": 201, ""elves"": 253}",{},0
+roll,S0,43,bankrupt,323,78,324,246,3,"{""root"": [78, ""elves""], ""dragonpact"": [190, ""crown""], ""frosttomb"": [202, ""north""]}",[],146,51,"{""marsh"": 84, ""elves"": 169, ""khan"": 215, ""crown"": 231, ""corsairs"": 273}","{""dragonpact:crown"": 190}",0
+roll,S0,44,salvation,320,143,312,169,2,"{""frosttomb"": [143, ""north""], ""holylight"": [157, ""church""]}","[[312, [""frosttomb"", ""holylight""]]]",122,25,"{""jarls"": 266}","{""holylight:church"": 157}",0
+roll,S0,45,salvation,316,141,312,171,1,"{""frosttomb"": [141, ""north""]}","[[312, [""frosttomb""]]]",73,20,"{""jarls"": 248}",{},0
+roll,S0,46,salvation,296,105,291,186,1,"{""frosttomb"": [105, ""north""]}","[[291, [""frosttomb""]]]",72,43,"{""corsairs"": 108, ""north"": 197}",{},0
+roll,S0,47,,,90,501,411,4,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [148, ""north""], ""holylight"": [203, ""church""], ""dragonpact"": [225, ""crown""]}",[],148,55,"{""cities"": 103, ""north"": 236, ""crown"": 261, ""church"": 332}","{""dragonpact:crown"": 225}",1
+roll,S0,48,bankrupt,274,169,275,106,2,"{""frosttomb"": [169, ""north""], ""holylight"": [196, ""church""]}",[],109,14,"{""church"": 247, ""north"": 265}","{""holylight:church"": 196}",0
+roll,S1,1,salvation,317,139,312,173,2,"{""drownedbell"": [139, ""cities""], ""frosttomb"": [208, ""north""]}","[[312, [""drownedbell"", ""frosttomb""]]]",106,26,"{""corsairs"": 177, ""north"": 211, ""cities"": 263, ""jarls"": 263}",{},0
+roll,S1,2,bankrupt,351,114,352,238,3,"{""root"": [114, ""elves""], ""frosttomb"": [165, ""north""], ""dragonpact"": [231, ""clans""]}",[],125,41,"{""marsh"": 166, ""elves"": 204, ""north"": 210, ""corsairs"": 224, ""khan"": 238, ""clans"": 326}",{},0
+roll,S1,3,salvation,327,180,322,142,2,"{""dragonpact"": [180, ""clans""], ""frosttomb"": [190, ""north""]}","[[322, [""dragonpact"", ""frosttomb""]]]",69,24,"{""khan"": 208, ""north"": 269, ""clans"": 272}",{},0
+roll,S1,4,bankrupt,393,141,394,253,3,"{""dragonpact"": [141, ""crown""], ""root"": [198, ""elves""], ""holylight"": [264, ""church""]}",[],147,34,"{""marsh"": 149, ""crown"": 180, ""elves"": 203, ""jarls"": 353, ""khan"": 361}","{""dragonpact:crown"": 141, ""holylight:church"": 264}",0
+roll,S1,5,bankrupt,442,106,443,337,2,"{""root"": [106, ""elves""], ""holylight"": [156, ""church""]}",[],164,46,"{""elves"": 153, ""corsairs"": 154, ""jarls"": 250, ""marsh"": 308}","{""holylight:church"": 156}",0
+roll,S1,6,salvation,327,118,325,207,1,"{""root"": [118, ""elves""]}","[[325, [""root""]]]",103,31,"{""marsh"": 122, ""elves"": 217, ""khan"": 267}",{},0
+roll,S1,7,bankrupt,323,122,324,202,3,"{""frosttomb"": [122, ""north""], ""root"": [181, ""elves""], ""dragonpact"": [281, ""clans""]}",[],106,36,"{""corsairs"": 165, ""north"": 179, ""elves"": 237, ""marsh"": 292}",{},0
+roll,S1,8,bankrupt,316,93,317,224,3,"{""root"": [93, ""elves""], ""frosttomb"": [174, ""north""], ""dragonpact"": [201, ""clans""]}",[],128,47,"{""elves"": 138, ""marsh"": 171, ""north"": 224, ""corsairs"": 306}",{},0
+roll,S1,9,salvation,311,139,307,168,1,"{""frosttomb"": [139, ""north""]}","[[307, [""frosttomb""]]]",76,37,"{""north"": 184, ""corsairs"": 200, ""khan"": 290}",{},0
+roll,S1,10,bankrupt,393,130,394,264,3,"{""frosttomb"": [130, ""north""], ""root"": [142, ""elves""], ""holylight"": [283, ""church""]}",[],131,32,"{""elves"": 165, ""marsh"": 225, ""north"": 255, ""khan"": 279, ""corsairs"": 380}","{""holylight:church"": 283}",0
+roll,S1,11,salvation,277,123,272,149,1,"{""dragonpact"": [123, ""crown""]}","[[272, [""dragonpact""]]]",93,29,"{""crown"": 160}","{""dragonpact:crown"": 123}",0
+roll,S1,12,bankrupt,274,124,275,151,3,"{""root"": [124, ""elves""], ""frosttomb"": [125, ""north""], ""dragonpact"": [133, ""clans""]}",[],75,28,"{""elves"": 148, ""corsairs"": 170, ""north"": 237}",{},0
+roll,S1,13,bankrupt,316,76,317,241,2,"{""root"": [76, ""elves""], ""frosttomb"": [76, ""north""]}",[],117,42,"{""elves"": 97, ""marsh"": 130, ""north"": 176, ""corsairs"": 192}",{},0
+roll,S1,14,salvation,345,131,340,209,3,"{""frosttomb"": [131, ""north""], ""dragonpact"": [139, ""crown""], ""root"": [154, ""elves""]}","[[340, [""frosttomb"", ""dragonpact"", ""root""]]]",117,39,"{""elves"": 178, ""marsh"": 206, ""corsairs"": 267, ""north"": 320}","{""dragonpact:crown"": 139}",0
+roll,S1,15,salvation,346,183,341,158,1,"{""dragonpact"": [183, ""clans""]}","[[341, [""dragonpact""]]]",72,36,"{""khan"": 209}",{},0
+roll,S1,16,salvation,332,186,328,142,2,"{""frosttomb"": [186, ""north""], ""dragonpact"": [291, ""clans""]}","[[328, [""frosttomb"", ""dragonpact""]]]",72,20,"{""jarls"": 322}",{},0
+roll,S1,17,salvation,321,143,317,174,2,"{""frosttomb"": [143, ""north""], ""dragonpact"": [277, ""clans""]}","[[317, [""frosttomb"", ""dragonpact""]]]",73,19,"{""marsh"": 190, ""north"": 211}",{},0
+roll,S1,18,bankrupt,274,77,275,198,3,"{""frosttomb"": [77, ""north""], ""drownedbell"": [89, ""cities""], ""root"": [151, ""elves""]}",[],107,41,"{""cities"": 171, ""marsh"": 180, ""north"": 193, ""elves"": 200}",{},0
+roll,S1,19,salvation,299,170,291,121,2,"{""frosttomb"": [170, ""north""], ""dragonpact"": [207, ""crown""]}","[[291, [""frosttomb"", ""dragonpact""]]]",84,29,"{""north"": 206, ""corsairs"": 228}","{""dragonpact:crown"": 207}",0
+roll,S1,20,salvation,328,142,325,183,1,"{""frosttomb"": [142, ""north""]}","[[325, [""frosttomb""]]]",87,19,{},{},0
+roll,S1,21,bankrupt,337,151,338,187,1,"{""drownedbell"": [151, ""cities""]}",[],79,30,"{""cities"": 182, ""jarls"": 246}",{},0
+roll,S1,22,bankrupt,379,102,380,278,2,"{""frosttomb"": [102, ""north""], ""holylight"": [304, ""church""]}",[],108,53,"{""corsairs"": 105, ""north"": 210, ""church"": 343}",{},0
+roll,S1,23,bankrupt,365,98,366,268,3,"{""frosttomb"": [98, ""north""], ""dragonpact"": [259, ""clans""], ""root"": [325, ""elves""]}",[],156,56,"{""marsh"": 164, ""north"": 190, ""corsairs"": 212, ""khan"": 276, ""clans"": 336}",{},0
+roll,S1,24,bankrupt,358,149,359,210,2,"{""root"": [149, ""elves""], ""dragonpact"": [158, ""clans""]}",[],71,29,"{""elves"": 166, ""clans"": 311, ""jarls"": 337}",{},0
+roll,S1,25,bankrupt,281,84,282,198,2,"{""root"": [84, ""elves""], ""frosttomb"": [110, ""north""]}",[],100,42,"{""marsh"": 187, ""elves"": 205, ""corsairs"": 225, ""north"": 234}",{},0
+roll,S1,26,salvation,262,135,259,124,2,"{""frosttomb"": [135, ""north""], ""drownedbell"": [241, ""cities""]}","[[259, [""frosttomb"", ""drownedbell""]]]",78,31,"{""north"": 162}",{},0
+roll,S1,27,salvation,355,74,350,276,3,"{""frosttomb"": [74, ""north""], ""root"": [76, ""elves""], ""dragonpact"": [239, ""clans""]}","[[350, [""frosttomb"", ""root"", ""dragonpact""]]]",134,49,"{""corsairs"": 115, ""north"": 158, ""elves"": 172, ""clans"": 310, ""marsh"": 312}",{},0
+roll,S1,28,salvation,302,83,297,214,1,"{""frosttomb"": [83, ""north""]}","[[297, [""frosttomb""]]]",112,58,"{""north"": 239, ""jarls"": 285}",{},0
+roll,S1,29,bankrupt,323,90,324,234,2,"{""frosttomb"": [90, ""north""], ""root"": [202, ""elves""]}",[],124,47,"{""marsh"": 94, ""north"": 174, ""elves"": 233}",{},0
+roll,S1,30,bankrupt,393,159,394,235,3,"{""dragonpact"": [159, ""clans""], ""frosttomb"": [244, ""north""], ""root"": [345, ""elves""]}",[],87,50,"{""corsairs"": 210, ""clans"": 212, ""north"": 289}",{},0
+roll,S1,31,bankrupt,330,106,331,225,4,"{""drownedbell"": [106, ""cities""], ""root"": [116, ""elves""], ""frosttomb"": [195, ""north""], ""dragonpact"": [256, ""clans""]}",[],130,51,"{""cities"": 111, ""marsh"": 219, ""elves"": 235, ""north"": 267}",{},0
+roll,S1,32,bankrupt,337,90,338,248,3,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [157, ""north""], ""root"": [183, ""elves""]}",[],121,38,"{""cities"": 117, ""marsh"": 170, ""north"": 247, ""elves"": 303}",{},0
+roll,S1,33,salvation,376,99,372,273,3,"{""drownedbell"": [99, ""cities""], ""root"": [246, ""elves""], ""dragonpact"": [291, ""clans""]}","[[372, [""drownedbell"", ""root"", ""dragonpact""]]]",167,64,"{""marsh"": 230, ""elves"": 255, ""cities"": 258, ""clans"": 341}",{},0
+roll,S1,34,,,122,501,379,3,"{""root"": [122, ""elves""], ""frosttomb"": [122, ""north""], ""dragonpact"": [168, ""clans""]}",[],101,27,"{""north"": 149, ""elves"": 174, ""corsairs"": 208, ""clans"": 291, ""khan"": 297}",{},1
+roll,S1,35,bankrupt,260,123,261,138,2,"{""frosttomb"": [123, ""north""], ""holylight"": [207, ""church""]}",[],59,25,"{""north"": 177}",{},0
+roll,S1,36,salvation,304,283,299,16,1,"{""dragonpact"": [283, ""crown""]}","[[299, [""dragonpact""]]]",12,3,{},"{""dragonpact:crown"": 283}",0
+roll,S1,37,salvation,353,246,349,103,2,"{""frosttomb"": [246, ""north""], ""dragonpact"": [266, ""clans""]}","[[349, [""frosttomb"", ""dragonpact""]]]",47,13,"{""corsairs"": 282}",{},0
+roll,S1,38,salvation,310,128,303,175,3,"{""dragonpact"": [128, ""clans""], ""frosttomb"": [144, ""north""], ""holylight"": [200, ""church""]}","[[303, [""dragonpact"", ""frosttomb"", ""holylight""]]]",141,23,"{""north"": 216, ""church"": 266}","{""holylight:church"": 200}",0
+roll,S1,39,bankrupt,281,62,282,220,1,"{""frosttomb"": [62, ""north""]}",[],125,48,"{""corsairs"": 162, ""khan"": 197, ""north"": 205, ""jarls"": 215}",{},0
+roll,S1,40,bankrupt,316,106,317,211,3,"{""root"": [106, ""elves""], ""frosttomb"": [154, ""north""], ""dragonpact"": [238, ""clans""]}",[],114,38,"{""marsh"": 132, ""khan"": 216, ""elves"": 247, ""clans"": 276, ""north"": 289}",{},0
+roll,S1,41,bankrupt,351,259,352,93,3,"{""frosttomb"": [259, ""north""], ""dragonpact"": [285, ""clans""], ""holylight"": [325, ""church""]}",[],64,16,"{""clans"": 308}","{""holylight:church"": 325}",0
+roll,S1,42,salvation,296,168,291,123,3,"{""frosttomb"": [168, ""north""], ""root"": [180, ""elves""], ""dragonpact"": [212, ""clans""]}","[[291, [""frosttomb"", ""root"", ""dragonpact""]]]",75,26,"{""north"": 201, ""elves"": 253, ""corsairs"": 277}",{},0
+roll,S1,43,bankrupt,323,78,324,246,3,"{""root"": [78, ""elves""], ""dragonpact"": [190, ""crown""], ""frosttomb"": [202, ""north""]}",[],146,51,"{""marsh"": 84, ""elves"": 169, ""khan"": 215, ""crown"": 231, ""corsairs"": 273}","{""dragonpact:crown"": 190}",0
+roll,S1,44,salvation,345,143,335,192,2,"{""frosttomb"": [143, ""north""], ""holylight"": [157, ""church""]}","[[335, [""frosttomb"", ""holylight""]]]",133,29,"{""jarls"": 266}","{""holylight:church"": 157}",0
+roll,S1,45,salvation,329,141,324,183,1,"{""frosttomb"": [141, ""north""]}","[[324, [""frosttomb""]]]",80,21,"{""jarls"": 248}",{},0
+roll,S1,46,salvation,320,105,316,211,1,"{""frosttomb"": [105, ""north""]}","[[316, [""frosttomb""]]]",80,48,"{""corsairs"": 108, ""north"": 197}",{},0
+roll,S1,47,,,90,501,411,4,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [148, ""north""], ""holylight"": [203, ""church""], ""dragonpact"": [225, ""crown""]}",[],148,55,"{""cities"": 103, ""north"": 236, ""crown"": 261, ""church"": 332}","{""dragonpact:crown"": 225}",1
+roll,S1,48,bankrupt,274,169,275,106,2,"{""frosttomb"": [169, ""north""], ""holylight"": [196, ""church""]}",[],109,14,"{""church"": 247, ""north"": 265}","{""holylight:church"": 196}",0
+roll,S2,1,salvation,328,139,323,184,2,"{""drownedbell"": [139, ""cities""], ""frosttomb"": [208, ""north""]}","[[323, [""drownedbell"", ""frosttomb""]]]",107,26,"{""corsairs"": 177, ""north"": 211, ""cities"": 263, ""jarls"": 263}",{},0
+roll,S2,2,bankrupt,351,114,352,238,3,"{""root"": [114, ""elves""], ""frosttomb"": [165, ""north""], ""dragonpact"": [231, ""clans""]}",[],125,41,"{""marsh"": 166, ""elves"": 204, ""north"": 210, ""corsairs"": 224, ""khan"": 238, ""clans"": 326}",{},0
+roll,S2,3,salvation,370,180,365,185,2,"{""dragonpact"": [180, ""clans""], ""frosttomb"": [190, ""north""]}","[[365, [""dragonpact"", ""frosttomb""]]]",77,28,"{""khan"": 208, ""north"": 269, ""clans"": 272}",{},0
+roll,S2,4,bankrupt,393,141,394,253,3,"{""dragonpact"": [141, ""crown""], ""root"": [198, ""elves""], ""holylight"": [264, ""church""]}",[],147,34,"{""marsh"": 149, ""crown"": 180, ""elves"": 203, ""jarls"": 353, ""khan"": 361}","{""dragonpact:crown"": 141, ""holylight:church"": 264}",0
+roll,S2,5,bankrupt,442,106,443,337,2,"{""root"": [106, ""elves""], ""holylight"": [156, ""church""]}",[],164,46,"{""elves"": 153, ""corsairs"": 154, ""jarls"": 250, ""marsh"": 308}","{""holylight:church"": 156}",0
+roll,S2,6,salvation,349,118,345,227,2,"{""root"": [118, ""elves""], ""dragonpact"": [335, ""clans""]}","[[345, [""root"", ""dragonpact""]]]",114,33,"{""marsh"": 122, ""elves"": 217, ""khan"": 267}",{},0
+roll,S2,7,bankrupt,323,122,324,202,3,"{""frosttomb"": [122, ""north""], ""root"": [181, ""elves""], ""dragonpact"": [281, ""clans""]}",[],106,36,"{""corsairs"": 165, ""north"": 179, ""elves"": 237, ""marsh"": 292}",{},0
+roll,S2,8,bankrupt,316,93,317,224,3,"{""root"": [93, ""elves""], ""frosttomb"": [174, ""north""], ""dragonpact"": [201, ""clans""]}",[],128,47,"{""elves"": 138, ""marsh"": 171, ""north"": 224, ""corsairs"": 306}",{},0
+roll,S2,9,salvation,329,139,324,185,1,"{""frosttomb"": [139, ""north""]}","[[324, [""frosttomb""]]]",80,40,"{""north"": 184, ""corsairs"": 200, ""khan"": 290}",{},0
+roll,S2,10,bankrupt,393,130,394,264,3,"{""frosttomb"": [130, ""north""], ""root"": [142, ""elves""], ""holylight"": [283, ""church""]}",[],131,32,"{""elves"": 165, ""marsh"": 225, ""north"": 255, ""khan"": 279, ""corsairs"": 380}","{""holylight:church"": 283}",0
+roll,S2,11,salvation,290,123,285,162,1,"{""dragonpact"": [123, ""crown""]}","[[285, [""dragonpact""]]]",103,29,"{""crown"": 160}","{""dragonpact:crown"": 123}",0
+roll,S2,12,bankrupt,274,124,275,151,3,"{""root"": [124, ""elves""], ""frosttomb"": [125, ""north""], ""dragonpact"": [133, ""clans""]}",[],75,28,"{""elves"": 148, ""corsairs"": 170, ""north"": 237}",{},0
+roll,S2,13,bankrupt,316,76,317,241,2,"{""root"": [76, ""elves""], ""frosttomb"": [76, ""north""]}",[],117,42,"{""elves"": 97, ""marsh"": 130, ""north"": 176, ""corsairs"": 192}",{},0
+roll,S2,14,salvation,373,131,368,237,3,"{""frosttomb"": [131, ""north""], ""dragonpact"": [139, ""crown""], ""root"": [154, ""elves""]}","[[368, [""frosttomb"", ""dragonpact"", ""root""]]]",123,42,"{""elves"": 178, ""marsh"": 206, ""corsairs"": 267, ""north"": 320, ""khan"": 351}","{""dragonpact:crown"": 139}",0
+roll,S2,15,salvation,363,183,358,175,1,"{""dragonpact"": [183, ""clans""]}","[[358, [""dragonpact""]]]",74,38,"{""khan"": 209}",{},0
+roll,S2,16,salvation,345,186,341,155,2,"{""frosttomb"": [186, ""north""], ""dragonpact"": [291, ""clans""]}","[[341, [""frosttomb"", ""dragonpact""]]]",76,22,"{""jarls"": 322, ""corsairs"": 341}",{},0
+roll,S2,17,salvation,321,143,317,174,2,"{""frosttomb"": [143, ""north""], ""dragonpact"": [277, ""clans""]}","[[317, [""frosttomb"", ""dragonpact""]]]",73,19,"{""marsh"": 190, ""north"": 211}",{},0
+roll,S2,18,bankrupt,274,77,275,198,3,"{""frosttomb"": [77, ""north""], ""drownedbell"": [89, ""cities""], ""root"": [151, ""elves""]}",[],107,41,"{""cities"": 171, ""marsh"": 180, ""north"": 193, ""elves"": 200}",{},0
+roll,S2,19,salvation,299,170,291,121,2,"{""frosttomb"": [170, ""north""], ""dragonpact"": [207, ""crown""]}","[[291, [""frosttomb"", ""dragonpact""]]]",84,29,"{""north"": 206, ""corsairs"": 228}","{""dragonpact:crown"": 207}",0
+roll,S2,20,salvation,370,142,367,225,1,"{""frosttomb"": [142, ""north""]}","[[367, [""frosttomb""]]]",102,23,"{""corsairs"": 361}",{},0
+roll,S2,21,bankrupt,337,151,338,187,1,"{""drownedbell"": [151, ""cities""]}",[],79,30,"{""cities"": 182, ""jarls"": 246}",{},0
+roll,S2,22,bankrupt,379,102,380,278,2,"{""frosttomb"": [102, ""north""], ""holylight"": [304, ""church""]}",[],108,53,"{""corsairs"": 105, ""north"": 210, ""church"": 343}",{},0
+roll,S2,23,bankrupt,365,98,366,268,3,"{""frosttomb"": [98, ""north""], ""dragonpact"": [259, ""clans""], ""root"": [325, ""elves""]}",[],156,56,"{""marsh"": 164, ""north"": 190, ""corsairs"": 212, ""khan"": 276, ""clans"": 336}",{},0
+roll,S2,24,bankrupt,358,149,359,210,2,"{""root"": [149, ""elves""], ""dragonpact"": [158, ""clans""]}",[],71,29,"{""elves"": 166, ""clans"": 311, ""jarls"": 337}",{},0
+roll,S2,25,bankrupt,281,84,282,198,2,"{""root"": [84, ""elves""], ""frosttomb"": [110, ""north""]}",[],100,42,"{""marsh"": 187, ""elves"": 205, ""corsairs"": 225, ""north"": 234}",{},0
+roll,S2,26,salvation,275,135,270,135,2,"{""frosttomb"": [135, ""north""], ""drownedbell"": [241, ""cities""]}","[[270, [""frosttomb"", ""drownedbell""]]]",87,34,"{""north"": 162}",{},0
+roll,S2,27,bankrupt,358,74,359,285,3,"{""frosttomb"": [74, ""north""], ""root"": [76, ""elves""], ""dragonpact"": [239, ""clans""]}",[],135,49,"{""corsairs"": 115, ""north"": 158, ""elves"": 172, ""clans"": 310, ""marsh"": 312}",{},0
+roll,S2,28,salvation,320,83,316,233,1,"{""frosttomb"": [83, ""north""]}","[[316, [""frosttomb""]]]",120,61,"{""north"": 239, ""jarls"": 285}",{},0
+roll,S2,29,bankrupt,323,90,324,234,2,"{""frosttomb"": [90, ""north""], ""root"": [202, ""elves""]}",[],124,47,"{""marsh"": 94, ""north"": 174, ""elves"": 233}",{},0
+roll,S2,30,bankrupt,393,159,394,235,3,"{""dragonpact"": [159, ""clans""], ""frosttomb"": [244, ""north""], ""root"": [345, ""elves""]}",[],87,50,"{""corsairs"": 210, ""clans"": 212, ""north"": 289}",{},0
+roll,S2,31,bankrupt,330,106,331,225,4,"{""drownedbell"": [106, ""cities""], ""root"": [116, ""elves""], ""frosttomb"": [195, ""north""], ""dragonpact"": [256, ""clans""]}",[],130,51,"{""cities"": 111, ""marsh"": 219, ""elves"": 235, ""north"": 267}",{},0
+roll,S2,32,bankrupt,337,90,338,248,3,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [157, ""north""], ""root"": [183, ""elves""]}",[],121,38,"{""cities"": 117, ""marsh"": 170, ""north"": 247, ""elves"": 303}",{},0
+roll,S2,33,bankrupt,386,99,382,283,3,"{""drownedbell"": [99, ""cities""], ""root"": [246, ""elves""], ""dragonpact"": [291, ""clans""]}","[[382, [""drownedbell"", ""root"", ""dragonpact""]]]",169,64,"{""marsh"": 230, ""elves"": 255, ""cities"": 258, ""clans"": 341}",{},0
+roll,S2,34,,,122,501,379,3,"{""root"": [122, ""elves""], ""frosttomb"": [122, ""north""], ""dragonpact"": [168, ""clans""]}",[],101,27,"{""north"": 149, ""elves"": 174, ""corsairs"": 208, ""clans"": 291, ""khan"": 297}",{},1
+roll,S2,35,bankrupt,260,123,261,138,2,"{""frosttomb"": [123, ""north""], ""holylight"": [207, ""church""]}",[],59,25,"{""north"": 177}",{},0
+roll,S2,36,salvation,304,283,299,16,1,"{""dragonpact"": [283, ""crown""]}","[[299, [""dragonpact""]]]",12,3,{},"{""dragonpact:crown"": 283}",0
+roll,S2,37,salvation,371,246,367,121,2,"{""frosttomb"": [246, ""north""], ""dragonpact"": [266, ""clans""]}","[[367, [""frosttomb"", ""dragonpact""]]]",53,13,"{""corsairs"": 282}",{},0
+roll,S2,38,salvation,310,128,303,175,3,"{""dragonpact"": [128, ""clans""], ""frosttomb"": [144, ""north""], ""holylight"": [200, ""church""]}","[[303, [""dragonpact"", ""frosttomb"", ""holylight""]]]",141,23,"{""north"": 216, ""church"": 266}","{""holylight:church"": 200}",0
+roll,S2,39,bankrupt,281,62,282,220,1,"{""frosttomb"": [62, ""north""]}",[],125,48,"{""corsairs"": 162, ""khan"": 197, ""north"": 205, ""jarls"": 215}",{},0
+roll,S2,40,bankrupt,316,106,317,211,3,"{""root"": [106, ""elves""], ""frosttomb"": [154, ""north""], ""dragonpact"": [238, ""clans""]}",[],114,38,"{""marsh"": 132, ""khan"": 216, ""elves"": 247, ""clans"": 276, ""north"": 289}",{},0
+roll,S2,41,bankrupt,351,259,352,93,3,"{""frosttomb"": [259, ""north""], ""dragonpact"": [285, ""clans""], ""holylight"": [325, ""church""]}",[],64,16,"{""clans"": 308}","{""holylight:church"": 325}",0
+roll,S2,42,salvation,313,168,309,141,3,"{""frosttomb"": [168, ""north""], ""root"": [180, ""elves""], ""dragonpact"": [212, ""clans""]}","[[309, [""frosttomb"", ""root"", ""dragonpact""]]]",78,27,"{""north"": 201, ""elves"": 253, ""corsairs"": 277}",{},0
+roll,S2,43,bankrupt,323,78,324,246,3,"{""root"": [78, ""elves""], ""dragonpact"": [190, ""crown""], ""frosttomb"": [202, ""north""]}",[],146,51,"{""marsh"": 84, ""elves"": 169, ""khan"": 215, ""crown"": 231, ""corsairs"": 273}","{""dragonpact:crown"": 190}",0
+roll,S2,44,salvation,346,143,336,193,2,"{""frosttomb"": [143, ""north""], ""holylight"": [157, ""church""]}","[[336, [""frosttomb"", ""holylight""]]]",136,29,"{""jarls"": 266}","{""holylight:church"": 157}",0
+roll,S2,45,salvation,346,141,342,201,1,"{""frosttomb"": [141, ""north""]}","[[342, [""frosttomb""]]]",82,23,"{""jarls"": 248}",{},0
+roll,S2,46,salvation,320,105,316,211,1,"{""frosttomb"": [105, ""north""]}","[[316, [""frosttomb""]]]",80,48,"{""corsairs"": 108, ""north"": 197}",{},0
+roll,S2,47,,,90,501,411,4,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [148, ""north""], ""holylight"": [203, ""church""], ""dragonpact"": [225, ""crown""]}",[],148,55,"{""cities"": 103, ""north"": 236, ""crown"": 261, ""church"": 332}","{""dragonpact:crown"": 225}",1
+roll,S2,48,bankrupt,274,169,275,106,2,"{""frosttomb"": [169, ""north""], ""holylight"": [196, ""church""]}",[],109,14,"{""church"": 247, ""north"": 265}","{""holylight:church"": 196}",0
+roll,S3,1,salvation,351,139,341,202,2,"{""drownedbell"": [139, ""cities""], ""frosttomb"": [208, ""north""]}","[[341, [""drownedbell"", ""frosttomb""]]]",116,28,"{""corsairs"": 177, ""north"": 211, ""cities"": 263, ""jarls"": 263, ""khan"": 331}",{},0
+roll,S3,2,bankrupt,351,114,352,238,3,"{""root"": [114, ""elves""], ""frosttomb"": [165, ""north""], ""dragonpact"": [231, ""clans""]}",[],125,41,"{""marsh"": 166, ""elves"": 204, ""north"": 210, ""corsairs"": 224, ""khan"": 238, ""clans"": 326}",{},0
+roll,S3,3,salvation,404,180,400,220,2,"{""dragonpact"": [180, ""clans""], ""frosttomb"": [190, ""north""]}","[[400, [""dragonpact"", ""frosttomb""]]]",80,30,"{""khan"": 208, ""north"": 269, ""clans"": 272}",{},0
+roll,S3,4,bankrupt,393,141,394,253,3,"{""dragonpact"": [141, ""crown""], ""root"": [198, ""elves""], ""holylight"": [264, ""church""]}",[],147,34,"{""marsh"": 149, ""crown"": 180, ""elves"": 203, ""jarls"": 353, ""khan"": 361}","{""dragonpact:crown"": 141, ""holylight:church"": 264}",0
+roll,S3,5,bankrupt,442,106,443,337,2,"{""root"": [106, ""elves""], ""holylight"": [156, ""church""]}",[],164,46,"{""elves"": 153, ""corsairs"": 154, ""jarls"": 250, ""marsh"": 308}","{""holylight:church"": 156}",0
+roll,S3,6,salvation,391,118,387,269,2,"{""root"": [118, ""elves""], ""dragonpact"": [335, ""clans""]}","[[387, [""root"", ""dragonpact""]]]",134,40,"{""marsh"": 122, ""elves"": 217, ""khan"": 267}",{},0
+roll,S3,7,bankrupt,323,122,324,202,3,"{""frosttomb"": [122, ""north""], ""root"": [181, ""elves""], ""dragonpact"": [281, ""clans""]}",[],106,36,"{""corsairs"": 165, ""north"": 179, ""elves"": 237, ""marsh"": 292}",{},0
+roll,S3,8,bankrupt,316,93,317,224,3,"{""root"": [93, ""elves""], ""frosttomb"": [174, ""north""], ""dragonpact"": [201, ""clans""]}",[],128,47,"{""elves"": 138, ""marsh"": 171, ""north"": 224, ""corsairs"": 306}",{},0
+roll,S3,9,salvation,359,139,355,216,2,"{""frosttomb"": [139, ""north""], ""dragonpact"": [328, ""clans""]}","[[355, [""frosttomb"", ""dragonpact""]]]",95,45,"{""north"": 184, ""corsairs"": 200, ""khan"": 290}",{},0
+roll,S3,10,bankrupt,393,130,394,264,3,"{""frosttomb"": [130, ""north""], ""root"": [142, ""elves""], ""holylight"": [283, ""church""]}",[],131,32,"{""elves"": 165, ""marsh"": 225, ""north"": 255, ""khan"": 279, ""corsairs"": 380}","{""holylight:church"": 283}",0
+roll,S3,11,salvation,304,123,298,175,2,"{""dragonpact"": [123, ""crown""], ""holylight"": [289, ""church""]}","[[298, [""dragonpact"", ""holylight""]]]",115,31,"{""crown"": 160}","{""dragonpact:crown"": 123}",0
+roll,S3,12,bankrupt,274,124,275,151,3,"{""root"": [124, ""elves""], ""frosttomb"": [125, ""north""], ""dragonpact"": [133, ""clans""]}",[],75,28,"{""elves"": 148, ""corsairs"": 170, ""north"": 237}",{},0
+roll,S3,13,bankrupt,316,76,317,241,2,"{""root"": [76, ""elves""], ""frosttomb"": [76, ""north""]}",[],117,42,"{""elves"": 97, ""marsh"": 130, ""north"": 176, ""corsairs"": 192}",{},0
+roll,S3,14,bankrupt,386,131,387,256,3,"{""frosttomb"": [131, ""north""], ""dragonpact"": [139, ""crown""], ""root"": [154, ""elves""]}",[],125,42,"{""elves"": 178, ""marsh"": 206, ""corsairs"": 267, ""north"": 320, ""khan"": 351}","{""dragonpact:crown"": 139}",0
+roll,S3,15,salvation,392,183,387,204,1,"{""dragonpact"": [183, ""clans""]}","[[387, [""dragonpact""]]]",86,43,"{""khan"": 209}",{},0
+roll,S3,16,bankrupt,358,186,359,173,2,"{""frosttomb"": [186, ""north""], ""dragonpact"": [291, ""clans""]}",[],83,25,"{""jarls"": 322, ""corsairs"": 341, ""clans"": 350}",{},0
+roll,S3,17,salvation,332,143,327,184,2,"{""frosttomb"": [143, ""north""], ""dragonpact"": [277, ""clans""]}","[[327, [""frosttomb"", ""dragonpact""]]]",80,21,"{""marsh"": 190, ""north"": 211}",{},0
+roll,S3,18,bankrupt,274,77,275,198,3,"{""frosttomb"": [77, ""north""], ""drownedbell"": [89, ""cities""], ""root"": [151, ""elves""]}",[],107,41,"{""cities"": 171, ""marsh"": 180, ""north"": 193, ""elves"": 200}",{},0
+roll,S3,19,salvation,312,170,306,136,2,"{""frosttomb"": [170, ""north""], ""dragonpact"": [207, ""crown""]}","[[306, [""frosttomb"", ""dragonpact""]]]",87,32,"{""north"": 206, ""corsairs"": 228}","{""dragonpact:crown"": 207}",0
+roll,S3,20,salvation,405,142,400,258,1,"{""frosttomb"": [142, ""north""]}","[[400, [""frosttomb""]]]",117,26,"{""corsairs"": 361}",{},0
+roll,S3,21,bankrupt,337,151,338,187,1,"{""drownedbell"": [151, ""cities""]}",[],79,30,"{""cities"": 182, ""jarls"": 246}",{},0
+roll,S3,22,bankrupt,379,102,380,278,2,"{""frosttomb"": [102, ""north""], ""holylight"": [304, ""church""]}",[],108,53,"{""corsairs"": 105, ""north"": 210, ""church"": 343}",{},0
+roll,S3,23,bankrupt,365,98,366,268,3,"{""frosttomb"": [98, ""north""], ""dragonpact"": [259, ""clans""], ""root"": [325, ""elves""]}",[],156,56,"{""marsh"": 164, ""north"": 190, ""corsairs"": 212, ""khan"": 276, ""clans"": 336}",{},0
+roll,S3,24,bankrupt,358,149,359,210,2,"{""root"": [149, ""elves""], ""dragonpact"": [158, ""clans""]}",[],71,29,"{""elves"": 166, ""clans"": 311, ""jarls"": 337}",{},0
+roll,S3,25,bankrupt,281,84,282,198,2,"{""root"": [84, ""elves""], ""frosttomb"": [110, ""north""]}",[],100,42,"{""marsh"": 187, ""elves"": 205, ""corsairs"": 225, ""north"": 234}",{},0
+roll,S3,26,salvation,294,135,291,156,2,"{""frosttomb"": [135, ""north""], ""drownedbell"": [241, ""cities""]}","[[291, [""frosttomb"", ""drownedbell""]]]",92,38,"{""north"": 162, ""corsairs"": 279}",{},0
+roll,S3,27,bankrupt,358,74,359,285,3,"{""frosttomb"": [74, ""north""], ""root"": [76, ""elves""], ""dragonpact"": [239, ""clans""]}",[],135,49,"{""corsairs"": 115, ""north"": 158, ""elves"": 172, ""clans"": 310, ""marsh"": 312}",{},0
+roll,S3,28,salvation,333,83,327,244,1,"{""frosttomb"": [83, ""north""]}","[[327, [""frosttomb""]]]",127,66,"{""north"": 239, ""jarls"": 285}",{},0
+roll,S3,29,bankrupt,323,90,324,234,2,"{""frosttomb"": [90, ""north""], ""root"": [202, ""elves""]}",[],124,47,"{""marsh"": 94, ""north"": 174, ""elves"": 233}",{},0
+roll,S3,30,bankrupt,393,159,394,235,3,"{""dragonpact"": [159, ""clans""], ""frosttomb"": [244, ""north""], ""root"": [345, ""elves""]}",[],87,50,"{""corsairs"": 210, ""clans"": 212, ""north"": 289}",{},0
+roll,S3,31,bankrupt,330,106,331,225,4,"{""drownedbell"": [106, ""cities""], ""root"": [116, ""elves""], ""frosttomb"": [195, ""north""], ""dragonpact"": [256, ""clans""]}",[],130,51,"{""cities"": 111, ""marsh"": 219, ""elves"": 235, ""north"": 267}",{},0
+roll,S3,32,bankrupt,337,90,338,248,3,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [157, ""north""], ""root"": [183, ""elves""]}",[],121,38,"{""cities"": 117, ""marsh"": 170, ""north"": 247, ""elves"": 303}",{},0
+roll,S3,33,bankrupt,386,99,387,288,3,"{""drownedbell"": [99, ""cities""], ""root"": [246, ""elves""], ""dragonpact"": [291, ""clans""]}",[],170,64,"{""marsh"": 230, ""elves"": 255, ""cities"": 258, ""clans"": 341}",{},0
+roll,S3,34,,,122,501,379,3,"{""root"": [122, ""elves""], ""frosttomb"": [122, ""north""], ""dragonpact"": [168, ""clans""]}",[],101,27,"{""north"": 149, ""elves"": 174, ""corsairs"": 208, ""clans"": 291, ""khan"": 297}",{},1
+roll,S3,35,bankrupt,260,123,261,138,2,"{""frosttomb"": [123, ""north""], ""holylight"": [207, ""church""]}",[],59,25,"{""north"": 177}",{},0
+roll,S3,36,salvation,308,283,303,20,1,"{""dragonpact"": [283, ""crown""]}","[[303, [""dragonpact""]]]",18,3,{},"{""dragonpact:crown"": 283}",0
+roll,S3,37,salvation,399,246,394,148,2,"{""frosttomb"": [246, ""north""], ""dragonpact"": [266, ""clans""]}","[[394, [""frosttomb"", ""dragonpact""]]]",58,13,"{""corsairs"": 282}",{},0
+roll,S3,38,salvation,340,128,332,204,3,"{""dragonpact"": [128, ""clans""], ""frosttomb"": [144, ""north""], ""holylight"": [200, ""church""]}","[[332, [""dragonpact"", ""frosttomb"", ""holylight""]]]",150,28,"{""north"": 216, ""church"": 266, ""khan"": 305}","{""holylight:church"": 200}",0
+roll,S3,39,bankrupt,281,62,282,220,1,"{""frosttomb"": [62, ""north""]}",[],125,48,"{""corsairs"": 162, ""khan"": 197, ""north"": 205, ""jarls"": 215}",{},0
+roll,S3,40,bankrupt,316,106,317,211,3,"{""root"": [106, ""elves""], ""frosttomb"": [154, ""north""], ""dragonpact"": [238, ""clans""]}",[],114,38,"{""marsh"": 132, ""khan"": 216, ""elves"": 247, ""clans"": 276, ""north"": 289}",{},0
+roll,S3,41,bankrupt,351,259,352,93,3,"{""frosttomb"": [259, ""north""], ""dragonpact"": [285, ""clans""], ""holylight"": [325, ""church""]}",[],64,16,"{""clans"": 308}","{""holylight:church"": 325}",0
+roll,S3,42,bankrupt,323,168,324,156,3,"{""frosttomb"": [168, ""north""], ""root"": [180, ""elves""], ""dragonpact"": [212, ""clans""]}",[],83,30,"{""north"": 201, ""elves"": 253, ""corsairs"": 277, ""clans"": 313}",{},0
+roll,S3,43,bankrupt,323,78,324,246,3,"{""root"": [78, ""elves""], ""dragonpact"": [190, ""crown""], ""frosttomb"": [202, ""north""]}",[],146,51,"{""marsh"": 84, ""elves"": 169, ""khan"": 215, ""crown"": 231, ""corsairs"": 273}","{""dragonpact:crown"": 190}",0
+roll,S3,44,salvation,384,143,372,229,2,"{""frosttomb"": [143, ""north""], ""holylight"": [157, ""church""]}","[[372, [""frosttomb"", ""holylight""]]]",155,34,"{""jarls"": 266, ""church"": 351}","{""holylight:church"": 157}",0
+roll,S3,45,salvation,369,141,364,223,1,"{""frosttomb"": [141, ""north""]}","[[364, [""frosttomb""]]]",104,27,"{""jarls"": 248, ""north"": 358}",{},0
+roll,S3,46,salvation,347,105,343,238,1,"{""frosttomb"": [105, ""north""]}","[[343, [""frosttomb""]]]",104,56,"{""corsairs"": 108, ""north"": 197}",{},0
+roll,S3,47,,,90,501,411,4,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [148, ""north""], ""holylight"": [203, ""church""], ""dragonpact"": [225, ""crown""]}",[],148,55,"{""cities"": 103, ""north"": 236, ""crown"": 261, ""church"": 332}","{""dragonpact:crown"": 225}",1
+roll,S3,48,bankrupt,274,169,275,106,2,"{""frosttomb"": [169, ""north""], ""holylight"": [196, ""church""]}",[],109,14,"{""church"": 247, ""north"": 265}","{""holylight:church"": 196}",0
+roll,S1h,1,salvation,317,139,312,173,2,"{""drownedbell"": [139, ""cities""], ""frosttomb"": [208, ""north""]}","[[312, [""drownedbell"", ""frosttomb""]]]",106,26,"{""corsairs"": 177, ""north"": 211, ""cities"": 263, ""jarls"": 263}",{},0
+roll,S1h,2,bankrupt,351,114,352,238,3,"{""root"": [114, ""elves""], ""frosttomb"": [165, ""north""], ""dragonpact"": [231, ""clans""]}",[],125,41,"{""marsh"": 166, ""elves"": 204, ""north"": 210, ""corsairs"": 224, ""khan"": 238, ""clans"": 326}",{},0
+roll,S1h,3,salvation,327,180,322,142,2,"{""dragonpact"": [180, ""clans""], ""frosttomb"": [190, ""north""]}","[[322, [""dragonpact"", ""frosttomb""]]]",69,24,"{""khan"": 208, ""north"": 269, ""clans"": 272}",{},0
+roll,S1h,4,bankrupt,400,141,401,260,3,"{""dragonpact"": [141, ""crown""], ""root"": [198, ""elves""], ""holylight"": [264, ""church""]}",[],150,36,"{""marsh"": 149, ""crown"": 180, ""elves"": 203, ""jarls"": 353, ""khan"": 359, ""corsairs"": 376}","{""dragonpact:crown"": 141, ""holylight:church"": 264}",0
+roll,S1h,5,bankrupt,442,106,443,337,2,"{""root"": [106, ""elves""], ""holylight"": [156, ""church""]}",[],164,46,"{""elves"": 153, ""corsairs"": 154, ""jarls"": 250, ""marsh"": 308}","{""holylight:church"": 156}",0
+roll,S1h,6,salvation,327,118,325,207,1,"{""root"": [118, ""elves""]}","[[325, [""root""]]]",103,31,"{""marsh"": 122, ""elves"": 217, ""khan"": 267}",{},0
+roll,S1h,7,bankrupt,323,122,324,202,3,"{""frosttomb"": [122, ""north""], ""root"": [181, ""elves""], ""dragonpact"": [281, ""clans""]}",[],106,36,"{""corsairs"": 165, ""north"": 179, ""elves"": 237, ""marsh"": 292}",{},0
+roll,S1h,8,bankrupt,316,93,317,224,3,"{""root"": [93, ""elves""], ""frosttomb"": [174, ""north""], ""dragonpact"": [201, ""clans""]}",[],128,47,"{""elves"": 138, ""marsh"": 171, ""north"": 224, ""corsairs"": 306}",{},0
+roll,S1h,9,salvation,311,139,307,168,1,"{""frosttomb"": [139, ""north""]}","[[307, [""frosttomb""]]]",76,37,"{""north"": 184, ""corsairs"": 200, ""khan"": 290}",{},0
+roll,S1h,10,bankrupt,393,130,394,264,3,"{""frosttomb"": [130, ""north""], ""root"": [142, ""elves""], ""holylight"": [283, ""church""]}",[],131,32,"{""elves"": 165, ""marsh"": 225, ""north"": 255, ""khan"": 279, ""corsairs"": 380}","{""holylight:church"": 283}",0
+roll,S1h,11,salvation,277,123,272,149,1,"{""dragonpact"": [123, ""crown""]}","[[272, [""dragonpact""]]]",93,29,"{""crown"": 160}","{""dragonpact:crown"": 123}",0
+roll,S1h,12,bankrupt,274,124,275,151,3,"{""root"": [124, ""elves""], ""frosttomb"": [125, ""north""], ""dragonpact"": [133, ""clans""]}",[],75,28,"{""elves"": 148, ""corsairs"": 170, ""north"": 237}",{},0
+roll,S1h,13,bankrupt,316,76,317,241,2,"{""root"": [76, ""elves""], ""frosttomb"": [76, ""north""]}",[],117,42,"{""elves"": 97, ""marsh"": 130, ""north"": 176, ""corsairs"": 192}",{},0
+roll,S1h,14,salvation,345,131,340,209,3,"{""frosttomb"": [131, ""north""], ""dragonpact"": [139, ""crown""], ""root"": [154, ""elves""]}","[[340, [""frosttomb"", ""dragonpact"", ""root""]]]",117,39,"{""elves"": 178, ""marsh"": 206, ""corsairs"": 267, ""north"": 320}","{""dragonpact:crown"": 139}",0
+roll,S1h,15,salvation,346,183,341,158,1,"{""dragonpact"": [183, ""clans""]}","[[341, [""dragonpact""]]]",72,36,"{""khan"": 209}",{},0
+roll,S1h,16,salvation,332,186,328,142,2,"{""frosttomb"": [186, ""north""], ""dragonpact"": [291, ""clans""]}","[[328, [""frosttomb"", ""dragonpact""]]]",72,20,"{""jarls"": 322}",{},0
+roll,S1h,17,salvation,321,143,317,174,2,"{""frosttomb"": [143, ""north""], ""dragonpact"": [277, ""clans""]}","[[317, [""frosttomb"", ""dragonpact""]]]",73,19,"{""marsh"": 190, ""north"": 211}",{},0
+roll,S1h,18,bankrupt,274,77,275,198,3,"{""frosttomb"": [77, ""north""], ""drownedbell"": [89, ""cities""], ""root"": [151, ""elves""]}",[],107,41,"{""cities"": 171, ""marsh"": 180, ""north"": 193, ""elves"": 200}",{},0
+roll,S1h,19,salvation,299,170,291,121,2,"{""frosttomb"": [170, ""north""], ""dragonpact"": [207, ""crown""]}","[[291, [""frosttomb"", ""dragonpact""]]]",84,29,"{""north"": 206, ""corsairs"": 228}","{""dragonpact:crown"": 207}",0
+roll,S1h,20,salvation,328,142,325,183,1,"{""frosttomb"": [142, ""north""]}","[[325, [""frosttomb""]]]",87,19,{},{},0
+roll,S1h,21,salvation,336,151,331,180,1,"{""drownedbell"": [151, ""cities""]}","[[331, [""drownedbell""]]]",84,31,"{""cities"": 182, ""jarls"": 246}",{},0
+roll,S1h,22,bankrupt,379,102,380,278,2,"{""frosttomb"": [102, ""north""], ""holylight"": [304, ""church""]}",[],108,53,"{""corsairs"": 105, ""north"": 210, ""church"": 343}",{},0
+roll,S1h,23,bankrupt,365,98,366,268,3,"{""frosttomb"": [98, ""north""], ""dragonpact"": [259, ""clans""], ""root"": [325, ""elves""]}",[],156,56,"{""marsh"": 164, ""north"": 190, ""corsairs"": 212, ""khan"": 276, ""clans"": 336}",{},0
+roll,S1h,24,bankrupt,358,149,359,210,2,"{""root"": [149, ""elves""], ""dragonpact"": [158, ""clans""]}",[],71,29,"{""elves"": 166, ""clans"": 311, ""jarls"": 337}",{},0
+roll,S1h,25,bankrupt,281,84,282,198,2,"{""root"": [84, ""elves""], ""frosttomb"": [110, ""north""]}",[],100,42,"{""marsh"": 187, ""elves"": 205, ""corsairs"": 225, ""north"": 234}",{},0
+roll,S1h,26,salvation,262,135,259,124,2,"{""frosttomb"": [135, ""north""], ""drownedbell"": [241, ""cities""]}","[[259, [""frosttomb"", ""drownedbell""]]]",78,31,"{""north"": 162}",{},0
+roll,S1h,27,salvation,355,74,350,276,3,"{""frosttomb"": [74, ""north""], ""root"": [76, ""elves""], ""dragonpact"": [239, ""clans""]}","[[350, [""frosttomb"", ""root"", ""dragonpact""]]]",134,49,"{""corsairs"": 115, ""north"": 158, ""elves"": 172, ""clans"": 310, ""marsh"": 312}",{},0
+roll,S1h,28,salvation,302,83,297,214,1,"{""frosttomb"": [83, ""north""]}","[[297, [""frosttomb""]]]",112,58,"{""north"": 239, ""jarls"": 285}",{},0
+roll,S1h,29,bankrupt,323,90,324,234,2,"{""frosttomb"": [90, ""north""], ""root"": [202, ""elves""]}",[],124,47,"{""marsh"": 94, ""north"": 174, ""elves"": 233}",{},0
+roll,S1h,30,bankrupt,393,159,394,235,3,"{""dragonpact"": [159, ""clans""], ""frosttomb"": [244, ""north""], ""root"": [345, ""elves""]}",[],87,50,"{""corsairs"": 210, ""clans"": 212, ""north"": 289}",{},0
+roll,S1h,31,bankrupt,330,106,331,225,4,"{""drownedbell"": [106, ""cities""], ""root"": [116, ""elves""], ""frosttomb"": [195, ""north""], ""dragonpact"": [256, ""clans""]}",[],130,51,"{""cities"": 111, ""marsh"": 219, ""elves"": 235, ""north"": 267}",{},0
+roll,S1h,32,bankrupt,337,90,338,248,3,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [157, ""north""], ""root"": [183, ""elves""]}",[],121,38,"{""cities"": 117, ""marsh"": 170, ""north"": 247, ""elves"": 303}",{},0
+roll,S1h,33,salvation,376,99,372,273,3,"{""drownedbell"": [99, ""cities""], ""root"": [246, ""elves""], ""dragonpact"": [291, ""clans""]}","[[372, [""drownedbell"", ""root"", ""dragonpact""]]]",167,64,"{""marsh"": 230, ""elves"": 255, ""cities"": 258, ""clans"": 341}",{},0
+roll,S1h,34,,,122,501,379,3,"{""root"": [122, ""elves""], ""frosttomb"": [122, ""north""], ""dragonpact"": [168, ""clans""]}",[],101,27,"{""north"": 149, ""elves"": 174, ""corsairs"": 208, ""clans"": 291, ""khan"": 297}",{},1
+roll,S1h,35,bankrupt,260,123,261,138,2,"{""frosttomb"": [123, ""north""], ""holylight"": [207, ""church""]}",[],59,25,"{""north"": 177}",{},0
+roll,S1h,36,salvation,304,283,299,16,1,"{""dragonpact"": [283, ""crown""]}","[[299, [""dragonpact""]]]",12,3,{},"{""dragonpact:crown"": 283}",0
+roll,S1h,37,salvation,353,246,349,103,2,"{""frosttomb"": [246, ""north""], ""dragonpact"": [266, ""clans""]}","[[349, [""frosttomb"", ""dragonpact""]]]",47,13,"{""corsairs"": 282}",{},0
+roll,S1h,38,salvation,310,128,303,175,3,"{""dragonpact"": [128, ""clans""], ""frosttomb"": [144, ""north""], ""holylight"": [200, ""church""]}","[[303, [""dragonpact"", ""frosttomb"", ""holylight""]]]",141,23,"{""north"": 216, ""church"": 266}","{""holylight:church"": 200}",0
+roll,S1h,39,bankrupt,281,62,282,220,1,"{""frosttomb"": [62, ""north""]}",[],125,48,"{""corsairs"": 162, ""khan"": 197, ""north"": 205, ""jarls"": 215}",{},0
+roll,S1h,40,bankrupt,316,106,317,211,3,"{""root"": [106, ""elves""], ""frosttomb"": [154, ""north""], ""dragonpact"": [238, ""clans""]}",[],114,38,"{""marsh"": 132, ""khan"": 216, ""elves"": 247, ""clans"": 276, ""north"": 289}",{},0
+roll,S1h,41,bankrupt,351,259,352,93,3,"{""frosttomb"": [259, ""north""], ""dragonpact"": [285, ""clans""], ""holylight"": [325, ""church""]}",[],64,16,"{""clans"": 308}","{""holylight:church"": 325}",0
+roll,S1h,42,salvation,296,168,291,123,3,"{""frosttomb"": [168, ""north""], ""root"": [180, ""elves""], ""dragonpact"": [212, ""clans""]}","[[291, [""frosttomb"", ""root"", ""dragonpact""]]]",75,26,"{""north"": 201, ""elves"": 253, ""corsairs"": 277}",{},0
+roll,S1h,43,bankrupt,323,78,324,246,3,"{""root"": [78, ""elves""], ""dragonpact"": [190, ""crown""], ""frosttomb"": [202, ""north""]}",[],146,51,"{""marsh"": 84, ""elves"": 169, ""khan"": 215, ""crown"": 231, ""corsairs"": 273}","{""dragonpact:crown"": 190}",0
+roll,S1h,44,salvation,345,143,335,192,2,"{""frosttomb"": [143, ""north""], ""holylight"": [157, ""church""]}","[[335, [""frosttomb"", ""holylight""]]]",133,29,"{""jarls"": 266}","{""holylight:church"": 157}",0
+roll,S1h,45,salvation,329,141,324,183,1,"{""frosttomb"": [141, ""north""]}","[[324, [""frosttomb""]]]",80,21,"{""jarls"": 248}",{},0
+roll,S1h,46,salvation,320,105,316,211,1,"{""frosttomb"": [105, ""north""]}","[[316, [""frosttomb""]]]",80,48,"{""corsairs"": 108, ""north"": 197}",{},0
+roll,S1h,47,,,90,501,411,4,"{""drownedbell"": [90, ""cities""], ""frosttomb"": [148, ""north""], ""holylight"": [203, ""church""], ""dragonpact"": [225, ""crown""]}",[],148,55,"{""cities"": 103, ""north"": 236, ""crown"": 261, ""church"": 332}","{""dragonpact:crown"": 225}",1
+roll,S1h,48,bankrupt,274,169,275,106,2,"{""frosttomb"": [169, ""north""], ""holylight"": [196, ""church""]}",[],109,14,"{""church"": 247, ""north"": 265}","{""holylight:church"": 196}",0
