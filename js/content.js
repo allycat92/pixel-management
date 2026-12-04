@@ -6,38 +6,39 @@ const MAGIC_ENEMIES = ['늪 슬라임', '망령', '해골 병사', '리치의 �
 
 // ───────── 몬스터 ─────────
 // tpl: 스프라이트 틀, pal: 색, big: 거대 몬스터(크게 그려짐)
+// arch: 능력치 틀 (js/stats.js ARCH: grunt 보통, beast 빠르고 아픔, brute 굼뜨고 질김, armored 단단함, caster 원거리, blob 물렁한 덩어리)
 const ENEMIES = {
-  '고블린':     { tpl: 'imp', pal: { M: '#6fa84a', D: '#4a7a30', A: '#7a5236', E: '#f2c94c' } },
-  '산적':       { tpl: 'imp', pal: { M: '#e0ac7e', D: '#a8764e', A: '#8f2d3a', E: '#1b1420' } },
-  '사막 도적':  { tpl: 'imp', pal: { M: '#c68a5c', D: '#8d5a3b', A: '#e8d5a3', E: '#1b1420' } },
-  '해골 병사':  { tpl: 'imp', pal: { M: '#e8e4d8', D: '#a8a49a', A: '#5c606a', E: '#d6455d' } },
-  '들늑대':     { tpl: 'beast', pal: { M: '#8a8f99', D: '#5c606a', E: '#f2c94c' } },
-  '거대 거미':  { tpl: 'bug', pal: { M: '#3b3346', D: '#241b29', L: '#5a4a66', E: '#d6455d' } },
-  '전갈 거인':  { tpl: 'bug', pal: { M: '#c58f1e', D: '#8a6210', L: '#f2c94c', E: '#1b1420' }, big: true },
-  '숲 트롤':    { tpl: 'brute', pal: { M: '#5a7a5a', D: '#3e5a3e', L: '#7a9a6a', A: '#6b4226', E: '#f2c94c' }, big: true },
-  '오크':       { tpl: 'brute', pal: { M: '#5f8a3a', D: '#456a28', L: '#7aa84a', A: '#5c606a', E: '#d6455d' } },
-  '서리 트롤':  { tpl: 'brute', pal: { M: '#9fc4dc', D: '#6f94ac', L: '#d0e8f4', A: '#3a4a6b', E: '#3d4a9c' }, big: true },
-  '설인':       { tpl: 'brute', pal: { M: '#e8eef2', D: '#b0bcc8', L: '#ffffff', A: '#8a9aa8', E: '#3d4a9c' }, big: true },
-  '늪 슬라임':  { tpl: 'slime', pal: { M: '#6fbf6f', D: '#3f8a3f', L: '#b8f0b8', E: '#1b1420' } },
-  '망령':       { tpl: 'ghost', pal: { M: '#b8c8e8', D: '#7a8ab0', L: '#e8f0ff', E: '#6ff0f0' } },
-  '리치의 망령': { tpl: 'ghost', pal: { M: '#9b6ad6', D: '#6b3d9c', L: '#d0b0f0', E: '#7ed37e' }, big: true },
-  '와이번':     { tpl: 'drake', pal: { M: '#9c3b2e', D: '#6b2418', L: '#e8a14f', A: '#c25a3a', E: '#f2c94c' }, big: true },
-  '리자드맨':   { tpl: 'imp', pal: { M: '#4f9a7a', D: '#2f6a50', A: '#8a6a3a', E: '#f2c94c' } },
-  '하피':       { tpl: 'drake', pal: { M: '#e0ac7e', D: '#a8764e', L: '#f5d6b8', A: '#8a6aa8', E: '#d6455d' } },
-  '가고일':     { tpl: 'drake', pal: { M: '#6b737c', D: '#44494f', L: '#9aa3ad', A: '#5c606a', E: '#d6455d' } },
-  '미믹':       { tpl: 'chest', pal: { M: '#8a5a2b', D: '#5a3a1a', A: '#d9a441', E: '#f2c94c' } },
+  '고블린':     { tpl: 'imp', arch: 'grunt', pal: { M: '#6fa84a', D: '#4a7a30', A: '#7a5236', E: '#f2c94c' } },
+  '산적':       { tpl: 'imp', arch: 'grunt', pal: { M: '#e0ac7e', D: '#a8764e', A: '#8f2d3a', E: '#1b1420' } },
+  '사막 도적':  { tpl: 'imp', arch: 'grunt', pal: { M: '#c68a5c', D: '#8d5a3b', A: '#e8d5a3', E: '#1b1420' } },
+  '해골 병사':  { tpl: 'imp', arch: 'armored', pal: { M: '#e8e4d8', D: '#a8a49a', A: '#5c606a', E: '#d6455d' } },
+  '들늑대':     { tpl: 'beast', arch: 'beast', pal: { M: '#8a8f99', D: '#5c606a', E: '#f2c94c' } },
+  '거대 거미':  { tpl: 'bug', arch: 'beast', pal: { M: '#3b3346', D: '#241b29', L: '#5a4a66', E: '#d6455d' } },
+  '전갈 거인':  { tpl: 'bug', arch: 'brute', pal: { M: '#c58f1e', D: '#8a6210', L: '#f2c94c', E: '#1b1420' }, big: true },
+  '숲 트롤':    { tpl: 'brute', arch: 'brute', pal: { M: '#5a7a5a', D: '#3e5a3e', L: '#7a9a6a', A: '#6b4226', E: '#f2c94c' }, big: true },
+  '오크':       { tpl: 'brute', arch: 'grunt', pal: { M: '#5f8a3a', D: '#456a28', L: '#7aa84a', A: '#5c606a', E: '#d6455d' } },
+  '서리 트롤':  { tpl: 'brute', arch: 'brute', pal: { M: '#9fc4dc', D: '#6f94ac', L: '#d0e8f4', A: '#3a4a6b', E: '#3d4a9c' }, big: true },
+  '설인':       { tpl: 'brute', arch: 'brute', pal: { M: '#e8eef2', D: '#b0bcc8', L: '#ffffff', A: '#8a9aa8', E: '#3d4a9c' }, big: true },
+  '늪 슬라임':  { tpl: 'slime', arch: 'blob', pal: { M: '#6fbf6f', D: '#3f8a3f', L: '#b8f0b8', E: '#1b1420' } },
+  '망령':       { tpl: 'ghost', arch: 'caster', pal: { M: '#b8c8e8', D: '#7a8ab0', L: '#e8f0ff', E: '#6ff0f0' } },
+  '리치의 망령': { tpl: 'ghost', arch: 'caster', pal: { M: '#9b6ad6', D: '#6b3d9c', L: '#d0b0f0', E: '#7ed37e' }, big: true },
+  '와이번':     { tpl: 'drake', arch: 'caster', pal: { M: '#9c3b2e', D: '#6b2418', L: '#e8a14f', A: '#c25a3a', E: '#f2c94c' }, big: true },
+  '리자드맨':   { tpl: 'imp', arch: 'grunt', pal: { M: '#4f9a7a', D: '#2f6a50', A: '#8a6a3a', E: '#f2c94c' } },
+  '하피':       { tpl: 'drake', arch: 'beast', pal: { M: '#e0ac7e', D: '#a8764e', L: '#f5d6b8', A: '#8a6aa8', E: '#d6455d' } },
+  '가고일':     { tpl: 'drake', arch: 'armored', pal: { M: '#6b737c', D: '#44494f', L: '#9aa3ad', A: '#5c606a', E: '#d6455d' } },
+  '미믹':       { tpl: 'chest', arch: 'armored', pal: { M: '#8a5a2b', D: '#5a3a1a', A: '#d9a441', E: '#f2c94c' } },
   // ── 지역 보스 ──
-  '고블린 왕':   { tpl: 'imp', pal: { M: '#5a9a3a', D: '#3a6a20', A: '#d9a441', E: '#d6455d' }, big: true, boss: true },
-  '거미 여왕':   { tpl: 'bug', pal: { M: '#5a2a6a', D: '#3a1a4a', L: '#9b6ad6', E: '#f2c94c' }, big: true, boss: true },
-  '늪의 마녀':   { tpl: 'ghost', pal: { M: '#5a8a4a', D: '#3a5a2a', L: '#a7d26a', E: '#f2c94c' }, big: true, boss: true },
-  '모래 폭군':   { tpl: 'bug', pal: { M: '#b0402a', D: '#7a2418', L: '#e8a14f', E: '#f2c94c' }, big: true, boss: true },
-  '서리 거인 왕': { tpl: 'brute', pal: { M: '#7fb4dc', D: '#4f84ac', L: '#e8f4ff', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
+  '고블린 왕':   { tpl: 'imp', arch: 'grunt', pal: { M: '#5a9a3a', D: '#3a6a20', A: '#d9a441', E: '#d6455d' }, big: true, boss: true },
+  '거미 여왕':   { tpl: 'bug', arch: 'beast', pal: { M: '#5a2a6a', D: '#3a1a4a', L: '#9b6ad6', E: '#f2c94c' }, big: true, boss: true },
+  '늪의 마녀':   { tpl: 'ghost', arch: 'caster', pal: { M: '#5a8a4a', D: '#3a5a2a', L: '#a7d26a', E: '#f2c94c' }, big: true, boss: true },
+  '모래 폭군':   { tpl: 'bug', arch: 'armored', pal: { M: '#b0402a', D: '#7a2418', L: '#e8a14f', E: '#f2c94c' }, big: true, boss: true },
+  '서리 거인 왕': { tpl: 'brute', arch: 'brute', pal: { M: '#7fb4dc', D: '#4f84ac', L: '#e8f4ff', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
   // ── 마왕군 ──
-  '마족 전사':   { tpl: 'demon', pal: { M: '#8a2430', D: '#5a1420', L: '#c25a5a', A: '#3a2a2a', E: '#f2c94c' } },
-  '지옥견':     { tpl: 'beast', pal: { M: '#7a2418', D: '#4a140c', E: '#f39c12' } },
-  '데스 나이트': { tpl: 'imp', pal: { M: '#4a4a5a', D: '#2a2a36', A: '#6b2a6b', E: '#7ed3c8' } },
-  '마왕 베르녹스': { tpl: 'demon', pal: { M: '#4a1a3a', D: '#22081a', L: '#8a3a6a', A: '#d6455d', E: '#f2c94c' }, big: true, boss: true },
-  '고룡 이그니스': { tpl: 'drake', pal: { M: '#2a2a3a', D: '#14141e', L: '#d6455d', A: '#7a2430', E: '#f39c12' }, big: true, boss: true },
+  '마족 전사':   { tpl: 'demon', arch: 'brute', pal: { M: '#8a2430', D: '#5a1420', L: '#c25a5a', A: '#3a2a2a', E: '#f2c94c' } },
+  '지옥견':     { tpl: 'beast', arch: 'beast', pal: { M: '#7a2418', D: '#4a140c', E: '#f39c12' } },
+  '데스 나이트': { tpl: 'imp', arch: 'armored', pal: { M: '#4a4a5a', D: '#2a2a36', A: '#6b2a6b', E: '#7ed3c8' } },
+  '마왕 베르녹스': { tpl: 'demon', arch: 'brute', pal: { M: '#4a1a3a', D: '#22081a', L: '#8a3a6a', A: '#d6455d', E: '#f2c94c' }, big: true, boss: true },
+  '고룡 이그니스': { tpl: 'drake', arch: 'brute', pal: { M: '#2a2a3a', D: '#14141e', L: '#d6455d', A: '#7a2430', E: '#f39c12' }, big: true, boss: true },
 };
 
 // ───────── 재앙급 괴물 (보스) ─────────
@@ -46,7 +47,7 @@ const BOSSES = {
   wheat: {
     enemy: '고블린 왕', name: '고블린 왕 그릭스', type: 'hunt', title: '고블린 왕의 요새 습격', clears: 4,
     intro: '밀밭 일대의 고블린들이 「왕」을 자처하는 거대한 고블린 아래 모여들고 있습니다. 왕국군은 국경 전쟁에 묶여 손을 쓰지 못합니다.',
-    outro: '고블린 왕이 쓰러지자 무리는 뿔뿔이 흩어졌습니다. 농민들이 은빛 늑대의 이름을 연호합니다.',
+    outro: '고블린 왕이 쓰러지자 무리는 뿔뿔이 흩어졌습니다. 농민들이 {guild}의 이름을 연호합니다.',
     reward: { base: 'mace', name: '그릭스의 황금 왕홀', bonus: { str: 8, int: 8 } },
   },
   silverwood: {
@@ -127,7 +128,7 @@ const HEROES = {
         before: [['카이', '왕국이 회담을 제안했다. 강경파는 함정이라며 전쟁을 원하고.'], ['카이', '회담장까지 사절을 지켜 다오. 결론은… 네 생각도 듣고 싶다, 단장.']],
         after: [['카이', '회담은 무사히 열렸다. 이제 정해야 해.']],
         choice: {
-          prompt: '회담에서 은빛 늑대 길드는 어느 안을 지지할까요?',
+          prompt: '회담에서 {guild}는 어느 안을 지지할까요?',
           options: [
             { label: '엘프의 주장 — 숲 경계 확정', effects: { standing: { elves: 25, crown: -15 }, relations: { 'crown|elves': -10 } },
               after: [['카이', '숲은 숲으로 남는다. 고맙다, 단장.']] },
@@ -139,8 +140,8 @@ const HEROES = {
       },
       {
         bond: 14, province: 'dragon', type: 'hunt', enemy: '와이번', title: '세계수의 씨앗',
-        before: [['카이', '전설로만 전하던 세계수의 씨앗이 용의 산맥에 있다고 한다.'], ['카이', '와이번들이 그 씨앗을 둥지에 품고 있다. 숲의 미래를 위해 되찾아야 해.']],
-        after: [['카이', '씨앗을 숲에 심었다. 백 년 뒤엔 은빛 숲이 다시 하늘을 가리겠지.'], ['카이', '그때도 엘프들은 은빛 늑대를 노래할 거다. 약속하지.']],
+        before: [['카이', '전설로만 전하던 세계수의 씨앗이 용의 등뼈 산맥에 있다고 한다.'], ['카이', '와이번들이 그 씨앗을 둥지에 품고 있다. 숲의 미래를 위해 되찾아야 해.']],
+        after: [['카이', '씨앗을 숲에 심었다. 백 년 뒤엔 은빛 숲이 다시 하늘을 가리겠지.'], ['카이', '그때도 엘프들은 {guild}를 노래할 거다. 약속하지.']],
         reward: { stats: { dex: 6 }, rep: 150, newTitle: '세계수의 수호자', awaken: true, standing: { elves: 20 } },
       },
     ],
@@ -151,7 +152,7 @@ const HEROES = {
     intro: [
       [null, '주점 구석, 낡은 수녀복 차림의 여인이 조용히 다가옵니다.'],
       ['세라핀', '교단은 저를 파문했어요. 진실을 말했다는 이유로요.'],
-      ['세라핀', '치유의 손이 필요하다면… 저를 써 주세요. 대신, 언젠가 제 싸움도 도와주세요.'],
+      ['세라핀', '치유의 손이 필요하다면… 저를 써 주세요. 대신 언젠가 제 싸움도 도와주세요.'],
     ],
     chapters: [
       {
@@ -164,10 +165,10 @@ const HEROES = {
         bond: 8, province: 'sanctum', type: 'rescue', target: 'church', title: '심문소의 수녀들',
         before: [['세라핀', '역병의 진실을 말한 수녀들이 이단 혐의로 심문소에 갇혔어요.'], ['세라핀', '교단과 척을 지게 되겠지만… 그들을 두고 볼 수는 없어요.']],
         after: [['세라핀', '모두 무사해요. 교단은 이제 저를 이단으로 공표하겠죠.'], ['세라핀', '괜찮아요. 제가 믿는 빛은 심문소 안에 있지 않으니까요.']],
-        reward: { stats: { int: 4, hp: 12 }, rep: 80, newTitle: '은빛 늑대의 성녀' },
+        reward: { stats: { int: 4, hp: 12 }, rep: 80, newTitle: '{guild}의 성녀' },
       },
       {
-        bond: 14, province: 'sanctum', type: 'sabotage', target: 'church', title: '타락한 대신관의 장부',
+        bond: 14, province: 'sanctum', type: 'sabotage', target: 'church', title: '타락한 사제의 장부',
         before: [['세라핀', '역병 성물도, 심문도, 모두 한 사람의 지시였어요. 대신관 직속의 사제 바르톨로.'], ['세라핀', '그가 숨긴 장부만 있으면… 교단을 바꿀 수 있어요.']],
         after: [['세라핀', '장부를 손에 넣었어요. 이걸 어떻게 쓸지는… 함께 정해요.']],
         choice: {
@@ -214,7 +215,7 @@ const HEROES = {
             { label: '국왕에게 — 왕국 안에서 정의를', effects: { standing: { crown: 20, north: -5 } },
               after: [['리라', '재상은 체포됐고 우리 가문 이름도 되찾았어. 왕도 썩 나쁜 사람은 아니더라.']] },
             { label: '북부 귀족 연합에 — 왕권의 부패를 알리기', effects: { standing: { north: 30, crown: -25 }, relations: { 'crown|north': -25 } },
-              after: [['리라', '북부가 들끓고 있어. 전쟁이 날지도 몰라… 그래도 진실은 알려졌어.']] },
+              after: [['리라', '북부가 들끓고 있어. 갈등이 더 심해질지도 몰라… 그래도 진실은 알려졌어.']] },
           ],
         },
         reward: { stats: { dex: 6, int: 3 }, rep: 150, newTitle: '돌아온 백작 영애', awaken: true },
@@ -271,13 +272,13 @@ const HEROES = {
       {
         bond: 3, province: 'mist', type: 'magic', enemy: '망령', title: '무너진 마탑의 서고',
         before: [['아스텔', '마탑 폐허 지하에 스승님의 서고가 남아 있을 거예요.'], ['아스텔', '폐허엔 그날 죽은 이들의 망령이 떠돈다더군요.']],
-        after: [['아스텔', '찾았다… 스승님의 마지막 연구 노트.'], ['아스텔', '이 지팡이도요. 스승님께서 쓰시던 겁니다.']],
+        after: [['아스텔', '찾았다… 스승님의 마지막 연구 노트.'], ['아스텔', '이 지팡이도요. 스승님께서 쓰시던 거예요.']],
         reward: { item: { base: 'staff', name: '대마도사의 지팡이', bonus: { int: 15, dex: 4 } } },
       },
       {
         bond: 8, province: 'sanctum', type: 'sabotage', target: 'church', title: '불탄 서고의 명령서',
         before: [['아스텔', '노트에 적혀 있었어요. 마탑을 불태운 건 사고가 아니라 교단 심문관들이었다고.'], ['아스텔', '심문소 기록 보관소에 그날의 명령서가 있을 거예요.']],
-        after: [['아스텔', '명령서를 찾았어요. 대신관의 인장이 찍혀 있네요.'], ['아스텔', '복수는 하지 않을 거예요. 하지만 잊지도 않을 겁니다.']],
+        after: [['아스텔', '명령서를 찾았어요. 대신관의 인장이 찍혀 있네요.'], ['아스텔', '복수는 하지 않을 거예요. 하지만 잊지도 않을 거예요.']],
         reward: { stats: { int: 6, dex: 2 }, rep: 100, newTitle: '진실을 쥔 마도사' },
       },
       {
@@ -302,7 +303,7 @@ const HEROES = {
     look: { skin: '#c68a5c', hair: '#2b1d14', longHair: true },
     intro: [
       [null, '짠내 나는 외투를 걸친 여인이 주점 문을 발로 차고 들어옵니다.'],
-      ['마리솔', '배는 가라앉았고 선원들은 노예 시장으로 팔려 갔지. 남은 건 이 활 한 자루뿐이야.'],
+      ['마리솔', '배는 가라앉았고 선원들은 오아시스 노예 시장으로 팔려 갔지. 남은 건 이 활 한 자루뿐이야.'],
       ['마리솔', '당분간 육지에서 일 좀 하자고. 보수만 확실하면 돼, 단장.'],
     ],
     chapters: [
@@ -322,10 +323,10 @@ const HEROES = {
             { label: '항구에 공개한다 — 의회를 망신 주기', effects: { standing: { cities: -25, crown: 10, north: 5 } },
               after: [['마리솔', '선원들이 의회 앞에서 들고일어났어. 속이 다 시원하네!']] },
             { label: '의회와 거래한다 — 침묵의 대가로 금화', effects: { standing: { cities: 15 }, gold: 800 },
-              after: [['마리솔', '복수보단 실리지. …그래도 새 배엔 은빛 늑대 깃발을 걸 거야.']] },
+              after: [['마리솔', '복수보단 실리지. …그래도 새 배엔 {guild}의 깃발을 걸 거야.']] },
           ],
         },
-        reward: { stats: { dex: 5, hp: 10 }, rep: 100, newTitle: '은빛 늑대호의 선장' },
+        reward: { stats: { dex: 5, hp: 10 }, rep: 100, newTitle: '{guild}호의 선장' },
       },
     ],
   },
@@ -346,18 +347,18 @@ const HEROES = {
       },
       {
         bond: 8, province: 'valen', type: 'siege', target: 'north', title: '배신의 성',
-        before: [['오스윈', '요새가 함락된 날, 성문을 연 건 발렌 공작의 기사였네. 공작은 북부의 자치를 위해 왕국을 팔았지.'], ['오스윈', '그 기사가 아직 발렌 성에 있네. 진실을 들어야겠어.']],
+        before: [['오스윈', '요새가 함락된 날, 성문을 연 건 발렌 공작의 기사였네. 공작은 북부의 자치를 위해 왕국을 팔았지.'], ['오스윈', '그 기사가 아직 발렌 성에 있네. 진실을 들어야겠네.']],
         after: [['오스윈', '배신자를 붙잡았네. …자네가 정해 주게.']],
         choice: {
           prompt: '배신한 기사를 어떻게 할까요?',
           options: [
             { label: '왕에게 압송한다 — 반역을 고발', effects: { standing: { crown: 25, north: -30 }, relations: { 'crown|north': -30 } },
-              after: [['오스윈', '반역의 증거가 왕궁에 닿았네. 이제 북부와의 전쟁은 피할 수 없겠지.']] },
+              after: [['오스윈', '반역의 증거가 왕궁에 닿았네. 이제 북부와 쉽게 화해하긴 어렵겠지.']] },
             { label: '용서하고 돌려보낸다 — 더 이상의 피는 없다', effects: { standing: { north: 20, crown: 5 }, relations: { 'crown|north': 20 } },
-              after: [['오스윈', '…자네 말이 맞네. 복수는 죽은 기사들을 돌려주지 않아.']] },
+              after: [['오스윈', '…자네 말이 맞네. 복수는 죽은 기사들을 돌려주지 못하네.']] },
           ],
         },
-        reward: { stats: { str: 4, hp: 20 }, rep: 120, newTitle: '은빛 늑대의 기사단장' },
+        reward: { stats: { str: 4, hp: 20 }, rep: 120, newTitle: '{guild}의 기사단장' },
       },
     ],
   },
@@ -369,52 +370,110 @@ const HEROES = {
 // - 이후 길드 등급에 따라 시기별 대장들의 '영입 과제'가 공개된다. 과제를 달성하면 그 대장의 영입 의뢰(2장)가 열리고,
 //   완수하면 합류한다. 과제끼리 서로 부딪혀서 한꺼번에 이루기 어렵지만, 효율적이거나 과감한 플레이로 여러 명을 얻을 수 있다.
 const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran'];
+// 창설 대장 난이도 3단계 (주인 12-03 「시작영웅들 편차 보고 3단계로」): 1 쉬움 · 2 보통 · 3 어려움. 첫 시안(옛)은 L20 팀 지표(D9, 궁극기 켬) 순 —
+// 쉬움 전술가 1.43·떠돌이 마법사 1.23·덫사냥꾼 1.17 / 보통 노병 1.10·창기병 1.07·바렌 1.00 / 어려움 야전 의무관 0.97·철벽 수호자 0.95·해결사 0.75(D10 하한 시안).
+// 자연 진행 자료(GPT D10 §E)로 다시 맞춘다. 표시만 하고 규칙에는 쓰지 않는다. STARTER_CAPTAINS 순서는 봇 md5 때문에 그대로 둔다(화면에서만 정렬).
+// D10 §E (12-03, 창설 고정 24판 — 216판 전부 구원, 차이는 진행 속도·부상·금고·L5/L10 지표): GPT 가 우선 다시 보라고 한 둘만 옮김 —
+// 야전 의무관 어려움→보통(D·C 도달 빠르고 부상 적음), 떠돌이 마법사 쉬움→보통(L20 은 세지만 L5/L10 0.75). 나머지 경계는 24판 잡음 안이라 D11 §C 재측정 뒤.
+// D11 §C (12-03, 같은 방법 재측정): 자료 단계 3·3·3 을 그대로 씀 — 바렌 보통→쉬움(D10·D11 두 번 쉬움), 창기병·떠돌이 마법사 보통→어려움(두 번 어려움),
+// 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
+const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
+const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
-  { key: 'mid1', name: '중반', rank: 3, level: 9, list: ['spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden'] },
-  { key: 'mid2', name: '중반', rank: 4, level: 12, list: ['warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl'] },
-  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan'] },
+  { key: 'mid1', name: '중반', rank: 3, level: 9, list: ['spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'crusader'] },
+  { key: 'mid2', name: '중반', rank: 4, level: 12, list: ['warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'purifier', 'mooncaller'] },
+  { key: 'late', name: '후반', rank: 5, level: 16, list: ['dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan', 'censer', 'rootkeeper', 'arbalest'] },
 ];
 
 // ───────── 대장 영입 과제 ─────────
 // 과제의 조건을 '한순간에 모두' 만족하면 그 대장이 길드를 찾아오고, 영입 의뢰(2장)가 시작된다.
-// 조건끼리 서로 부딪히도록 짰다: 연승·무사고 vs 도박, 교단 우호 vs 교단 적대, 소수 정예 vs 대군, 금화 비축 vs 투자.
-// 기한(dayMax)을 넘기거나 조건이 불가능해지면(세력 멸망 등) 그 대장은 떠난다.
+// 대장은 네 단계다 (주인 12-03): 1 일반 / 2 보상 붙은 일반 / 3 보상 + 뛰어난 성능 / 4 일인군단 (조건이 아주 까다롭다).
+//   tier 는 지금 엔진이 읽지 않는다 (합류 보상을 넣을 때 쓴다; docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2).
+// 운에 기대는 조건(연승)은 쓰지 않는다. 길드 기준 ★(등급+2) 이상 의뢰 성공 누적(gambles)은 도박꾼 대장에게만 작게 (주인 12-03; 기준은 답 10 으로 숨은 예상 → 보이는 ★, 셈은 과제 공개 후부터 — D13 총괄 결정).
+// 기한은 공개 후 N일(window)이다. 기한을 넘기거나 조건이 불가능해지면(세력 멸망 등) 그 대장은 떠난다.
 // 조건 종류:
-//   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / dayMax(기한) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
-//   stat(k, min): streak 연속 성공, hardStreak 성공률 80% 미만 의뢰의 연속 성공(실패하면 0), gambles 성공률 40% 미만 의뢰 성공, bigGambles 25% 미만 성공, monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공
+//   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / window(d: 과제 공개 후 일수) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
+//   stat(k, min): gambles 출격 때 굳힌 길드 기준 ★ 이상 의뢰 성공 — 그 대장 과제 공개 후 누적 (js/captains.js trackMission·capStat), monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
+//   apart(f): f 세력 편 대장(과제에 f 평판 최소 조건이 있는 대장)과 동시 영입 불가 — 먼저 합류한 쪽만 남고 다른 쪽은 떠난다 (주인 12-03, js/captains.js apartRivals)
 //   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 재앙급 괴물 토벌 수 / calamity: 재앙이 대두한 적 있음
+//   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
   // 초반 (등급 E부터)
-  windhunter: { name: '질풍 같은 성장', conds: [{ t: 'rank', min: 2 }, { t: 'dayMax', v: 22 }] },
-  shadowlord: { name: '도박꾼의 눈', conds: [{ t: 'stat', k: 'gambles', min: 3 }, { t: 'dayMax', v: 80 }] },
-  bard: { name: '작은 극단', conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 7 }] },
-  beastmaster: { name: '사냥 시즌', conds: [{ t: 'stat', k: 'monster', min: 22 }, { t: 'dayMax', v: 40 }] },
-  runesmith: { name: '장인의 금고', conds: [{ t: 'gold', min: 4000 }, { t: 'dayMax', v: 40 }] },
-  pilgrim: { name: '무사한 순례', conds: [{ t: 'stat', k: 'hardStreak', min: 6 }, { t: 'noDeath', days: 40 }, { t: 'dayMax', v: 70 }] },
+  windhunter: { name: '질풍 같은 성장', tier: 2, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },
+  shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
+  bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
+  beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 36 }] },
+  runesmith: { name: '장인의 금고', tier: 3, conds: [{ t: 'gold', min: 4500 }, { t: 'window', d: 45 }] },
+  pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
-  spellblade: { name: '금기 연구', conds: [{ t: 'stat', k: 'magic', min: 10 }, { t: 'adv', min: 6 }, { t: 'dayMax', v: 80 }] },
-  saintknight: { name: '빛의 증명', conds: [{ t: 'standing', f: 'church', min: 50 }, { t: 'noDeath', days: 60 }, { t: 'standing', f: 'clans', max: -10 }] },
-  hexer: { name: '이단의 거래', conds: [{ t: 'standing', f: 'church', max: -20 }, { t: 'standing', f: 'cities', min: 10 }] },
-  liberator: { name: '쇠사슬 끊기', conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }] },
-  admiral: { name: '의회의 신임', conds: [{ t: 'standing', f: 'cities', min: 50 }, { t: 'gold', min: 12000 }, { t: 'dayMax', v: 90 }] },
-  elfwarden: { name: '숲의 맹우', conds: [{ t: 'standing', f: 'elves', min: 50 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }] },
+  spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
+  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
+  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
+  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
+  admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
+  elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
-  warlord: { name: '군세의 증명', conds: [{ t: 'stat', k: 'campaign', min: 9 }, { t: 'companies', min: 4 }, { t: 'dayMax', v: 75 }] },
-  khan: { name: '초원의 약탈', conds: [{ t: 'stat', k: 'raid', min: 8 }, { t: 'standing', f: 'clans', min: 20 }, { t: 'alive', f: 'clans' }] },
-  siegemaster: { name: '무너진 성벽들', conds: [{ t: 'stat', k: 'siege', min: 8 }, { t: 'dayMax', v: 130 }] },
-  inquisitorlord: { name: '심문소의 신뢰', conds: [{ t: 'standing', f: 'church', min: 60 }, { t: 'standing', f: 'elves', max: -20 }, { t: 'stat', k: 'counterspy', min: 4 }, { t: 'alive', f: 'church' }] },
-  pirateking: { name: '해적왕의 판돈', conds: [{ t: 'gold', min: 10000 }, { t: 'stat', k: 'gambles', min: 5 }] },
-  frostjarl: { name: '겨울을 지킨 자', conds: [{ t: 'standing', f: 'north', min: 40 }, { t: 'standing', f: 'crown', max: 0 }, { t: 'alive', f: 'north' }] },
+  warlord: { name: '군세의 증명', tier: 2, conds: [{ t: 'stat', k: 'campaign', min: 12 }, { t: 'companies', min: 4 }, { t: 'window', d: 40 }] },
+  khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
+  siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
+  inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 성전 기사단장·대심문관·성녀의 샘 파수대장 ↔ 엘프 셋, 주인 12-04 §22)
+  pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
+  // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
+  // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
+  frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'alive', f: 'north' }] },
   // 후반 (등급 A부터)
-  dragonslayer: { name: '괴물 사냥의 끝', conds: [{ t: 'bosses', min: 6 }, { t: 'dayMax', v: 120 }] },
-  demonhunter: { name: '재앙과 싸운 자', conds: [{ t: 'calamity' }, { t: 'stat', k: 'calamity', min: 8 }, { t: 'noDeath', days: 30 }] },
-  archmagus: { name: '대가의 제자들', conds: [{ t: 'masters', min: 5 }, { t: 'dayMax', v: 140 }] },
-  lightbearer: { name: '새벽의 순례', conds: [{ t: 'stat', k: 'hardStreak', min: 12 }, { t: 'noDeath', days: 90 }] },
-  shadowqueen: { name: '밤의 대도박', conds: [{ t: 'stat', k: 'gambles', min: 8 }, { t: 'gold', min: 15000 }] },
-  titan: { name: '거인의 시험', conds: [{ t: 'stat', k: 'bigGambles', min: 1 }, { t: 'standing', f: 'clans', min: 20 }] },
+  dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
+  // 마귀 사냥꾼 (D11 §B 구조 문제 — 12-03): 옛 과제(재앙 대두 + 재앙 의뢰 1 + 무사 20일)는 재앙이 깨어난 뒤에만 채워져 봇 45/48 이 과제 통과 당일~5일 안에 엔딩.
+  // 소개 대사대로 「문틈으로 새어 나온 것들」(괴물·마법 의뢰)을 재앙 전에 사냥하는 과제로 바꿈 — 시안, 숫자는 D12 축.
+  demonhunter: { name: '문틈의 사냥', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
+  archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
+  lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 13 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
+  shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
+  titan: { name: '거인의 시험', tier: 4, conds: [{ t: 'standing', f: 'clans', min: 30 }, { t: 'stat', k: 'campaign', min: 20 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
+  // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, docs/plans/2026-12-03_captain_bands_and_recruit_merit.md §19) ──
+  // 교단 편 둘: 부족 연합 편 대장과 동시 영입 불가 (주인 12-04 「교단 대장을 늘리는걸로」: 교단 편 대장마다 apart 하나 — 엘프 쪽은 성전 기사단장·성녀의 샘 파수대장이 맡는다, §22)
+  purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (리드 예비 전투 48판 통과/합류 6/4 → 7/5). 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
+  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
+  // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(성전 기사단장·대심문관·성녀의 샘 파수대장)과 동시 영입 불가 (apartRivals 가 거꾸로도 붙임)
+  mooncaller: { name: '달빛 샘의 서약', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 40 }, { t: 'stat', k: 'magic', min: 8 }, { t: 'alive', f: 'elves' }] },
+  rootkeeper: { name: '뿌리의 시험', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
+  // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 교단 편 대장마다 apart 하나 ──
+  // 교단↔부족: 성광 기사(중반1)·정화의 불꽃(중반2)·향로를 든 척후(후반) ↔ 해방 검투사·초원의 칸·거인의 피
+  // 교단↔엘프: 성전 기사단장(중반1)·대심문관(중반2)·성녀의 샘 파수대장(후반) ↔ 엘프 숲지기·달빛 샘의 무녀·세계수의 뿌리지기
+  // 문턱은 교단 35 (교단 25 로 낮춘 다른 안은 교단 편 판이 붐벼 정화의 불꽃 합류 4/6 → 1/2 — 영입 의뢰 줄이 길어짐)
+  crusader: { name: '성전의 서약', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'monster', min: 25 }, { t: 'alive', f: 'church' }, { t: 'window', d: 55 }] },  // 엘프 숲지기(엘프 60·괴물 30·55일)의 거울. 봇 48판 중반1 55일 안 교단 최고 중앙 13·p75 38, 괴물 최고 중앙 32 — 교단 높은 판은 괴물 의뢰가 적어 「교단 30·괴물 30」은 3판뿐 → 괴물 25. 리드 예비 전투 48판 통과 13·합류 9 (교단 30 이면 14·10, 3단 위끝)
+  arbalest: { name: '샘의 파수꾼들', tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] },  // 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
 };
+
+// ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
+// 과제 카드에 미리 보이고(★ 단), 대장이 합류할 때(captainJoin) 준다. 영입 의뢰 금화 배율은 의뢰를 올릴 때(checkCaptains).
+//   lv: 합류 레벨 + (더해서 20 이상이 되면 19 에서 자른다 — 각성은 보상으로 주지 않는다), gear: 3단 이름 있는 장비(gifts),
+//   vet: 대장 계열 숙련병 수(고용비 없음, 숙소가 가득이면 그 고용비만큼 금화), rep: 명성, pay: 영입 의뢰 금화 배율
+// on: false — D12 측정(봇 md5 cade8256…) 동안 게임에서는 끈다. 도구는 스크립트 앞머리에 var MERIT_KNOBS = { on: true } (봇: SIM_MERIT_KNOBS).
+const CAPTAIN_MERIT = {
+  on: false,
+  tiers: {
+    1: { lv: 0, gear: false, vet: 0, rep: 0, pay: 1.3 },
+    2: { lv: 1, gear: false, vet: 1, rep: 40, pay: 1.3 },
+    3: { lv: 2, gear: true, vet: 1, rep: 80, pay: 1.5 },
+    4: { lv: 0, gear: false, vet: 0, rep: 80, pay: 1.5 },   // 4단은 대장 자체가 보상 — 날 능력치·장비를 더 얹지 않는다
+  },
+  gifts: {
+    beastmaster: { base: 'bow', name: '무리 어미의 뼈활', bonus: { dex: 10, str: 3 } },
+    runesmith: { base: 'mace', name: '브로크의 룬 망치', bonus: { str: 6, int: 5 } },
+    elfwarden: { base: 'bow', name: '세계수 가지 장궁', bonus: { dex: 10, int: 3 } },
+    archmagus: { base: 'staff', name: '별을 떨구는 지팡이', bonus: { int: 23 } },
+    lightbearer: { base: 'amulet', name: '새벽 성광의 부적', bonus: { hp: 26, int: 7 } },
+    purifier: { base: 'staff', name: '정화의 불꽃 지팡이', bonus: { int: 14, hp: 6 } },
+    crusader: { base: 'sword', name: '성전 기사단의 깃발검', bonus: { str: 10, hp: 8 } },
+  },
+};
+if (typeof MERIT_KNOBS !== 'undefined' && MERIT_KNOBS) {
+  if (MERIT_KNOBS.on != null) CAPTAIN_MERIT.on = !!MERIT_KNOBS.on;
+  Object.entries(MERIT_KNOBS.tiers || {}).forEach(([t, v]) => Object.assign(CAPTAIN_MERIT.tiers[t], v));
+}
 
 const CAPTAINS = {
   // ── 창설 후보 ──
@@ -464,7 +523,7 @@ const CAPTAINS = {
       { province: 'wheat', type: 'hunt', enemy: '들늑대', title: '늑대왕의 흔적',
         before: [['나린', '발자국이 밀밭을 가로질러 숲으로 이어져. 무리부터 흩어 놓자.']], after: [['나린', '무리는 흩어졌어. 이제 녀석 혼자야.']] },
       { province: 'silverwood', type: 'hunt', enemy: '숲 트롤', title: '숲 끝의 사냥',
-        before: [['나린', '늑대왕이 트롤 굴로 숨었어. 둘 다 한꺼번에 끝내자.']], after: [['나린', '끝났다. 약속은 약속이지.']] },
+        before: [['나린', '트롤이 늑대왕의 굴로 가는 길을 막고 있어. 트롤부터 쓰러뜨리고 늑대왕을 처리하자.']], after: [['나린', '끝났다. 약속은 약속이지.']] },
     ],
     join: [['나린', '사냥꾼은 빚을 지고 살지 않아. 오늘부터 네 용병단의 바람이 되어 주지.']],
   },
@@ -494,12 +553,12 @@ const CAPTAINS = {
   },
   saintknight: {
     name: '엘리노어', title: '성광의 기사', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#e3c565', longHair: true },
-    intro: [['엘리노어', '교단은 용병을 믿지 않아요. 하지만 저는 당신들이 지켜 낸 사람들을 봤습니다.'], ['엘리노어', '대성당령의 망자들을 잠재우는 일을 함께해 주세요. 교단이 허락한다면, 제 검은 당신 것입니다.']],
+    intro: [['엘리노어', '교단은 용병을 믿지 않아요. 하지만 저는 당신들이 지켜 낸 사람들을 봤어요.'], ['엘리노어', '대성당령의 망자들을 잠재우는 일을 함께해 주세요. 교단이 허락한다면, 제 검은 당신 것입니다.']],
     chapters: [
       { province: 'sanctum', type: 'defense', enemy: '망령', title: '성당 묘지의 밤',
-        before: [['엘리노어', '묘지의 망령들이 순례자를 해칩니다. 오늘 밤 지켜야 해요.']], after: [['엘리노어', '순례자들은 무사합니다. 다음은 늪이에요.']] },
+        before: [['엘리노어', '묘지의 망령들이 순례자를 해쳐요. 오늘 밤 지켜야 해요.']], after: [['엘리노어', '순례자들은 무사해요. 다음은 늪이에요.']] },
       { province: 'mist', type: 'escort', enemy: '해골 병사', title: '늪을 건너는 순례',
-        before: [['엘리노어', '늪 수도원까지 순례단을 호위합니다. 해골 병사들이 길을 막고 있어요.']], after: [['엘리노어', '순례는 끝났습니다. 이제 제 맹세를 지킬 차례군요.']] },
+        before: [['엘리노어', '가라앉은 수도원까지 순례단을 호위해요. 해골 병사들이 길을 막고 있어요.']], after: [['엘리노어', '순례는 끝났습니다. 이제 제 맹세를 지킬 차례군요.']] },
     ],
     join: [['엘리노어', '빛의 이름으로 맹세합니다. 당신의 용병단에서 누구도 버려지지 않게 하겠습니다.']],
   },
@@ -531,9 +590,9 @@ const CAPTAINS = {
   // ── 후반 영입 과제 대상 ──
   dragonslayer: {
     name: '지크린데', title: '용살자', trait: 'brave', look: { skin: '#f2c9a0', hair: '#e3c565', longHair: true },
-    intro: [['지크린데', '용의 등뼈에서 다시 날개 소리가 들린다. 고룡이 깨어나기 전에 새끼들부터 베어야 해.'], ['지크린데', '나와 함께 산을 오른다면, 남은 생은 네 용병단에서 용을 베며 보내겠다.']],
+    intro: [['지크린데', '용의 등뼈 산맥에서 다시 날개 소리가 들린다. 고룡이 깨어나기 전에 새끼들부터 베어야 해.'], ['지크린데', '나와 함께 산을 오른다면, 남은 생은 네 용병단에서 용을 베며 보내겠다.']],
     chapters: [
-      { province: 'dragon', type: 'hunt', enemy: '와이번', title: '등뼈 산맥의 날개',
+      { province: 'dragon', type: 'hunt', enemy: '와이번', title: '용의 등뼈 산맥의 날개',
         before: [['지크린데', '와이번 둥지가 산맥 남쪽 절벽에 있다. 알까지 전부 부순다.']], after: [['지크린데', '둥지는 끝났다. 하지만 더 큰 것이 깨어나려 하고 있어.']] },
       { province: 'dragon', type: 'explore', enemy: '가고일', title: '고룡의 잠자리',
         before: [['지크린데', '고룡이 잠든 동굴을 확인해야 한다. 돌의 파수꾼들이 지키고 있지.']], after: [['지크린데', '봤다. 놈은 아직 잔다. 깨어나면… 그땐 함께 베자.']] },
@@ -544,10 +603,10 @@ const CAPTAINS = {
     name: '모르데카이', title: '마귀 사냥꾼', trait: 'sturdy', look: { skin: '#e0ac7e', hair: '#c9c2b8', longHair: false },
     intro: [['모르데카이', '안개 늪 아래 문이 숨을 쉰다. 교단은 아직 모르는 척하고 있지.'], ['모르데카이', '문틈으로 새어 나온 것들을 같이 사냥한다면, 내 인장을 네 용병단에 걸어 주마.']],
     chapters: [
-      { province: 'mist', type: 'magic', enemy: '리치의 망령', title: '문틈의 리치',
-        before: [['모르데카이', '리치 하나가 문틈에서 망자를 부르고 있다. 의식이 끝나기 전에 끊는다.']], after: [['모르데카이', '의식은 끊었다. 그런데 문 너머에서 무언가 대답했어.']] },
-      { province: 'frost', type: 'defense', enemy: '데스 나이트', title: '협곡의 죽음 기사',
-        before: [['모르데카이', '문이 보낸 죽음의 기사가 서리 협곡을 넘는다. 여기서 막지 못하면 북부가 무덤이 된다.']], after: [['모르데카이', '막았다. 다음에 문이 열리면, 우리가 먼저 들어간다.']] },
+      { province: 'mist', type: 'magic', enemy: '리치의 망령', title: '문틈의 리치 망령',
+        before: [['모르데카이', '리치의 본체는 이미 쓰러졌지만 그 망령이 문틈에서 망자를 부르고 있다. 의식이 끝나기 전에 끊는다.']], after: [['모르데카이', '의식은 끊었다. 그런데 문 너머에서 무언가 대답했어.']] },
+      { province: 'frost', type: 'defense', enemy: '데스 나이트', title: '서리 협곡의 데스 나이트',
+        before: [['모르데카이', '서리 무덤에서 데스 나이트가 일어나 서리 협곡을 넘는다. 여기서 막지 못하면 북부가 무덤이 된다.']], after: [['모르데카이', '막았다. 다음에 문이 열리면, 우리가 먼저 들어간다.']] },
     ],
     join: [['모르데카이', '퇴마의 인장은 이제 네 용병단의 것이다. 마귀가 오면 나를 불러라.']],
   },
@@ -557,20 +616,20 @@ const CAPTAINS = {
     intro: [['리코', '내 노래는 공짜, 내 검은 비싸지. 그런데 요즘 왕도 극장에 협박장이 날아들어서 말이야.'], ['리코', '극장을 지켜 주면 내 노래와 검을 몽땅 네 용병단에 걸겠어.']],
     chapters: [
       { province: 'royal', type: 'defense', enemy: '산적', title: '극장의 밤',
-        before: [['리코', '공연 날 밤에 놈들이 쳐들어온대. 막이 내릴 때까지 버텨 줘.']], after: [['리코', '앵콜까지 무사히! 이제 협박장을 보낸 놈을 찾자.']] },
+        before: [['리코', '공연 날 밤에 놈들이 쳐들어온대. 막이 내릴 때까지 버텨 줘.']], after: [['리코', '앙코르까지 무사히! 이제 협박장을 보낸 놈을 찾자.']] },
       { province: 'wheat', type: 'hunt', enemy: '고블린', title: '협박꾼의 정체',
         before: [['리코', '협박꾼이 고블린 떼를 부리는 산적이었어. 밀밭 소굴로 가자.']], after: [['리코', '이 이야기, 노래로 만들어야겠어.']] },
     ],
-    join: [['리코', '은빛 늑대의 노래는 이제 내가 부른다. 행군할 때 박자는 맡겨 둬.']],
+    join: [['리코', '{guild}의 노래는 이제 내가 부른다. 행군할 때 박자는 맡겨 둬.']],
   },
   beastmaster: {
     name: '오르가', title: '늑대 무리의 어미', trait: 'brave', look: { skin: '#8d5a3b', hair: '#2b1d14', longHair: true },
     intro: [['오르가', '내 늑대들이 국경령 덫에 걸려 죽어 가고 있다. 덫을 놓은 건 밀렵꾼들이지.'], ['오르가', '내 새끼들을 구해 준다면, 무리째로 네 사냥에 따라가겠다.']],
     chapters: [
       { province: 'border', type: 'explore', enemy: '들늑대', title: '덫이 깔린 숲길',
-        before: [['오르가', '덫을 피해 늑대들을 찾아야 한다. 겁에 질린 녀석들이 사람을 물 수도 있어.']], after: [['오르가', '몇 마리는 구했다. 밀렵꾼 소굴이 남았어.']] },
+        before: [['오르가', '덫을 피해 무리를 찾아야 한다. 겁에 질려 날뛰는 들늑대부터 진정시키자.']], after: [['오르가', '몇 마리는 구했다. 밀렵꾼 소굴이 남았어.']] },
       { province: 'silverwood', type: 'hunt', enemy: '거대 거미', title: '밀렵꾼의 소굴',
-        before: [['오르가', '밀렵꾼들이 거미굴 옆에 숨어 있다. 둘 다 쓸어버리자.']], after: [['오르가', '무리는 무사하다. 이제 네가 우리 무리의 일부다.']] },
+        before: [['오르가', '거대 거미가 밀렵꾼 소굴로 가는 길을 막고 있다. 거미부터 치우고 밀렵꾼을 처리하자.']], after: [['오르가', '무리는 무사하다. 이제 네가 우리 무리의 일부다.']] },
     ],
     join: [['오르가', '나와 내 늑대들은 이제 네 용병단과 함께 달린다. 사냥감은 놓치지 않아.']],
   },
@@ -614,8 +673,8 @@ const CAPTAINS = {
     intro: [['카토', '노예 상인들이 아직도 황야에서 사람을 사고판다. 나도 그 쇠사슬에 묶여 있었지.'], ['카토', '갇힌 자들을 풀어 준다면, 이 주먹을 네 용병단을 위해 쓰겠다.']],
     chapters: [
       { province: 'oasis', type: 'escort', enemy: '사막 도적', title: '탈출한 노예들',
-        before: [['카토', '도망친 사람들이 오아시스로 향하고 있다. 추격대를 막아야 한다.']], after: [['카토', '모두 살았다. 이제 노예 시장을 부술 차례다.']] },
-      { province: 'redsand', type: 'hunt', enemy: '전갈 거인', title: '노예 시장 붕괴',
+        before: [['카토', '도망친 사람들이 오아시스로 향하고 있다. 추격대를 막아야 한다.']], after: [['카토', '모두 살았다. 이제 황야의 노예 시장을 부술 차례다.']] },
+      { province: 'redsand', type: 'hunt', enemy: '전갈 거인', title: '황야의 노예 시장 붕괴',
         before: [['카토', '노예 상인들이 전갈 거인을 경비로 쓴다. 놈부터 쓰러뜨린다.']], after: [['카토', '쇠사슬은 끊어졌다. 이제 내가 갚을 차례다.']] },
     ],
     join: [['카토', '나는 자유롭게 싸운다. 그리고 그 싸움을 네 용병단에 건다.']],
@@ -627,13 +686,13 @@ const CAPTAINS = {
       { province: 'port', type: 'defense', enemy: '리자드맨', title: '세렌 부두 방어',
         before: [['마렌', '도마뱀 해적들이 부두를 노리고 있소. 상륙 지점을 막아야 하오.']], after: [['마렌', '부두는 지켰소. 놈들의 기지가 오아시스 쪽에 있소.']] },
       { province: 'oasis', type: 'explore', enemy: '하피', title: '해적 기지 정찰',
-        before: [['마렌', '하피가 지키는 해안 절벽 뒤에 기지가 있소. 정찰을 부탁하오.']], after: [['마렌', '기지 위치를 의회에 넘겼소. 이제 그대의 제독이 되겠소.']] },
+        before: [['마렌', '하피가 지키는 교역로 바깥 절벽 뒤에 기지가 있소. 정찰을 부탁하오.']], after: [['마렌', '기지 위치를 의회에 넘겼소. 이제 그대의 제독이 되겠소.']] },
     ],
     join: [['마렌', '함대는 없어도 전술은 남았소. 그대의 용병단을 함대처럼 움직여 보이겠소.']],
   },
   elfwarden: {
     name: '세레니엘', title: '숲의 수호대장', trait: 'diligent', look: { skin: '#f5d6b8', hair: '#c9c2b8', longHair: true },
-    intro: [['세레니엘', '장로회는 인간을 믿지 않아요. 하지만 당신들이 숲을 위해 싸운 것을 봤습니다.'], ['세레니엘', '고대 숲 깊은 곳의 위협을 함께 걷어 낸다면, 순찰대를 이끌고 당신 곁에 서겠어요.']],
+    intro: [['세레니엘', '장로회는 인간을 믿지 않아요. 하지만 당신들이 숲을 위해 싸운 걸 봤어요.'], ['세레니엘', '고대 숲 깊은 곳의 위협을 함께 걷어 낸다면, 순찰대를 이끌고 당신 곁에 서겠어요.']],
     chapters: [
       { province: 'silverwood', type: 'defense', enemy: '거대 거미', title: '순찰로 사수',
         before: [['세레니엘', '거미 떼가 순찰로를 끊었어요. 길을 되찾아야 해요.']], after: [['세레니엘', '길은 열렸어요. 근원은 더 깊은 숲에 있어요.']] },
@@ -646,7 +705,7 @@ const CAPTAINS = {
   // ── 중반 영입 과제 대상 2 (추가) ──
   siegemaster: {
     name: '오토', title: '성벽 파괴자', trait: 'genius', look: { skin: '#e0ac7e', hair: '#5a3720', longHair: false },
-    intro: [['오토', '내가 설계한 투석기를 시험할 상대가 필요하오. 마침 발렌 외곽에 오크 요새가 있지.'], ['오토', '시험을 도와준다면 내 공성 기술을 전부 그대의 용병단에 바치겠소.']],
+    intro: [['오토', '내가 설계한 투석기를 시험할 상대가 필요하오. 마침 발렌 외곽에 오크 요새가 있소.'], ['오토', '시험을 도와준다면 내 공성 기술을 전부 그대의 용병단에 바치겠소.']],
     chapters: [
       { province: 'valen', type: 'hunt', enemy: '오크', title: '오크 요새 시험 포격',
         before: [['오토', '투석기를 지켜 주시오. 오크들이 성벽 밖으로 몰려나올 것이오.']], after: [['오토', '명중률 팔 할! 하지만 더 단단한 성벽이 필요하오.']] },
@@ -671,9 +730,9 @@ const CAPTAINS = {
     intro: [['크림슨', '내 보물섬 지도를 하피 놈들이 물고 갔다. 해적왕 체면이 말이 아니지.'], ['크림슨', '지도를 되찾아 주면, 내 선원들과 금고 열쇠를 네 용병단에 맡기지.']],
     chapters: [
       { province: 'oasis', type: 'hunt', enemy: '하피', title: '하피 둥지의 지도',
-        before: [['크림슨', '하피 둥지가 해안 절벽에 있다. 지도 조각을 전부 찾아야 해.']], after: [['크림슨', '반쪽은 찾았다. 나머지는 사막 도적 손에 있어.']] },
+        before: [['크림슨', '하피 둥지가 교역로 바깥 절벽에 있다. 지도 조각을 전부 찾아야 해.']], after: [['크림슨', '반쪽은 찾았다. 나머지는 사막 도적 손에 있어.']] },
       { province: 'redsand', type: 'escort', enemy: '사막 도적', title: '보물섬으로 가는 길',
-        before: [['크림슨', '도적들한테서 지도를 되찾고, 보물 운반을 지켜 줘.']], after: [['크림슨', '보물은 네 몫도 있다. 해적왕은 의리가 있지.']] },
+        before: [['크림슨', '황야에서 도적들이 뺏은 지도를 되찾으면 바다로 향할 거야. 항구까지 운반을 지켜 줘.']], after: [['크림슨', '보물은 네 몫도 있다. 해적왕은 의리가 있지.']] },
     ],
     join: [['크림슨', '붉은 돛은 이제 네 깃발 옆에서 펄럭인다. 약탈할 곳만 알려 줘.']],
   },
@@ -694,8 +753,8 @@ const CAPTAINS = {
     name: '에우리아', title: '마지막 대현자', trait: 'genius', look: { skin: '#f5d6b8', hair: '#ffffff', longHair: true },
     intro: [['에우리아', '마탑이 무너진 뒤로 대현자는 나 하나 남았어요. 그리고 재앙의 기척을 느끼는 것도 나뿐이죠.'], ['에우리아', '고대의 봉인 서고를 지켜 준다면, 내 모든 지식을 당신의 용병단에 쓰겠어요.']],
     chapters: [
-      { province: 'deepwood', type: 'magic', enemy: '리치의 망령', title: '봉인 서고의 리치',
-        before: [['에우리아', '리치가 서고의 금서를 노려요. 책 한 권이라도 넘어가면 안 돼요.']], after: [['에우리아', '서고는 지켰어요. 마지막 금서는 용의 산맥에 있어요.']] },
+      { province: 'deepwood', type: 'magic', enemy: '리치의 망령', title: '봉인 서고를 노리는 리치의 망령',
+        before: [['에우리아', '리치의 망령이 서고의 금서를 노려요. 책 한 권이라도 넘어가면 안 돼요.']], after: [['에우리아', '서고는 지켰어요. 마지막 금서는 용의 등뼈 산맥에 있어요.']] },
       { province: 'dragon', type: 'explore', enemy: '가고일', title: '산맥의 마지막 금서',
         before: [['에우리아', '가고일들이 지키는 고대 도서관이에요. 조심해서 들어가요.']], after: [['에우리아', '이제 별을 떨어뜨리는 주문을 쓸 수 있어요. 재앙에게요.']] },
     ],
@@ -706,7 +765,9 @@ const CAPTAINS = {
     intro: [['루치아', '예언에 따르면 어둠이 오기 전에 빛을 든 자가 용병들과 함께 선다고 해요. 그게 저래요.'], ['루치아', '어둠에 잠식된 땅을 함께 정화해 주세요. 그러면 예언대로 당신 곁에 서겠어요.']],
     chapters: [
       { province: 'mist', type: 'defense', enemy: '망령', title: '어둠에 잠긴 수도원',
-        before: [['루치아', '늪 수도원이 망령들에게 잠식됐어요. 빛을 되찾아야 해요.']], after: [['루치아', '수도원에 다시 빛이 들어요. 하지만 어둠은 북쪽에도 있어요.']] },
+        before: [['루치아', '가라앉은 수도원이 망령들에게 잠식됐어요. 빛을 되찾아야 해요.']], after: [['루치아', '수도원에 다시 빛이 들어요. 하지만 어둠은 북쪽에도 있어요.'],
+          // 예언의 뒷구절 (world_v2.json angels.prophecy): 소개(intro)가 아니라 1장을 마친 뒤 — 해금 키 story:lightbearer:0 (docs/world_v2/SPOILERS.md 12, M8)
+          ['루치아', '예언에는 뒷구절이 있어요. 「그가 빛을 지키면 날개는 깃털로 남고, 그가 어둠을 택하면 날개가 다시 내려와 그를 심판하리라.」']] },
       { province: 'frost', type: 'magic', enemy: '해골 병사', title: '협곡의 검은 제단',
         before: [['루치아', '협곡에 검은 제단이 세워졌어요. 해골 병사들이 지키고 있어요.']], after: [['루치아', '예언은 이루어졌어요. 이제 당신의 빛이 될게요.']] },
     ],
@@ -725,7 +786,7 @@ const CAPTAINS = {
   },
   titan: {
     name: '우르그', title: '거인의 피', trait: 'brave', look: { skin: '#c68a5c', hair: '#5a3720', longHair: true },
-    intro: [['우르그', '거인의 피를 이은 부족은 이제 나 하나다. 용의 산맥에 조상의 무덤이 있지.'], ['우르그', '무덤을 지키는 것을 도와주면, 거인의 힘을 네 용병단에 빌려주겠다.']],
+    intro: [['우르그', '거인의 피를 이은 부족은 이제 나 하나다. 용의 등뼈 산맥에 조상의 무덤이 있지.'], ['우르그', '무덤을 지키는 것을 도와주면, 거인의 힘을 네 용병단에 빌려주겠다.']],
     chapters: [
       { province: 'redsand', type: 'hunt', enemy: '전갈 거인', title: '조상의 길',
         before: [['우르그', '무덤으로 가는 길목을 전갈 거인이 막았다. 힘으로 연다.']], after: [['우르그', '길은 열렸다. 무덤은 와이번 소굴 옆이다.']] },
@@ -733,5 +794,73 @@ const CAPTAINS = {
         before: [['우르그', '와이번들이 조상의 뼈를 노린다. 무덤을 지킨다.']], after: [['우르그', '조상들이 편히 잠든다. 이제 네 전쟁을 돕겠다.']] },
     ],
     join: [['우르그', '거인의 피 우르그, 네 용병단의 맨 앞에 선다. 전열은 내가 부순다.']],
+  },
+  // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, plan §19) — 그림 없음: 절차 외형(look·L()) 으로 그려진다 ──
+  purifier: {
+    name: '레오폴트', title: '정화의 불꽃', trait: 'diligent', look: { skin: '#f2c9a0', hair: '#8c2f2f', longHair: false },
+    intro: [['레오폴트', '빛이 닿지 않는 곳은 불로 밝힌다. 교단의 오랜 말이지. 나는 그 말을 글자 그대로 믿는 사람이오.'], ['레오폴트', '마탑 폐허에서 불탄 자들의 혼이 일어난다는 보고가 왔소. 함께 가서 끝까지 잠재워 준다면, 내 불을 그대의 용병단에 걸겠소.']],
+    chapters: [
+      { province: 'towerruin', type: 'magic', enemy: '망령', title: '무너진 서고의 혼',
+        before: [['레오폴트', '무너진 서고의 책장 사이로 망령들이 떠돈다. 교단이 「정화」하겠다고 맡은 땅이니, 마무리도 교단의 불이 해야지.']], after: [['레오폴트', '혼들은 잠들었소. 다음은 묘지 언덕이오. 그쪽 망자들은 잠들 생각이 없다더군.']] },
+      { province: 'graveyard', type: 'defense', enemy: '해골 병사', title: '묘지 언덕의 화장터',
+        before: [['레오폴트', '묘지 언덕의 망자들이 원정대 진지로 내려온다. 화장 불이 꺼지기 전에 막아야 하오.']], after: [['레오폴트', '불은 꺼지지 않았소. 그대들도 물러서지 않았고. 이제 내가 그대의 불이 되겠소.']] },
+    ],
+    join: [['레오폴트', '성화 마도사 레오폴트, 그대의 용병단에 합류하오. 불길이 필요한 곳이면 어디든 부르시오.']],
+  },
+  censer: {
+    name: '아그네스', title: '향로를 든 척후', trait: 'lucky', look: { skin: '#e0ac7e', hair: '#5a3720', longHair: true },
+    intro: [['아그네스', '성전 기사단 앞에는 늘 척후가 가. 숲이든 모래든, 향로 연기 속에 숨어 먼저 들어가는 게 우리 일이지.'], ['아그네스', '이번엔 내 척후대가 돌아오지 못했어. 남은 애들을 데려오게 도와주면, 앞으로 네 용병단 앞에서 연기를 피워 줄게.']],
+    chapters: [
+      { province: 'bellpass', type: 'explore', enemy: '가고일', title: '종루 고개의 끊긴 신호',
+        before: [['아그네스', '마지막 신호는 종루 고개 너머에서 왔어. 가고일들이 고갯길을 차지했어. 소리 없이 지나가자.']], after: [['아그네스', '흔적을 찾았어. 애들은 고개를 넘어 남쪽 빛의 들판으로 돌아가려 했어.']] },
+      { province: 'lightfield', type: 'escort', enemy: '산적', title: '빛의 들판으로 돌아오는 길',
+        before: [['아그네스', '살아남은 애들이 빛의 들판 끝에 숨어 있어. 들판을 떠도는 산적들이 먼저 냄새를 맡았고. 원정대 야영지까지만 데려가면 돼.']], after: [['아그네스', '다 데려왔어. 한 명도 빠짐없이. …이번엔 내가 너한테 빚졌네.']] },
+    ],
+    join: [['아그네스', '척후 아그네스, 오늘부터 네 용병단 앞에서 길을 연다. 연기가 피어오르면 내가 거기 있는 거야.']],
+  },
+  mooncaller: {
+    name: '이슈린', title: '달빛 샘의 무녀', trait: 'genius', look: { skin: '#f5d6b8', hair: '#3a3f6b', longHair: true },
+    intro: [['이슈린', '달빛 샘이 흐려지고 있어요. 샘이 마르면 숲의 상처도 더는 아물지 않아요.'], ['이슈린', '샘을 더럽히는 것들을 함께 걷어 내 주세요. 그러면 달의 노래를 당신의 용병단을 위해 부를게요.']],
+    chapters: [
+      { province: 'moonwell', type: 'defense', enemy: '거대 거미', title: '달빛 샘의 밤',
+        before: [['이슈린', '거미 떼가 샘 둘레에 알을 슬고 있어요. 달이 뜨기 전에 막아야 해요.']], after: [['이슈린', '샘이 숨을 쉬어요. 하지만 흐린 물은 안개 해안에서 흘러들고 있어요.']] },
+      { province: 'mistshore', type: 'magic', enemy: '늪 슬라임', title: '안개 해안의 흐린 물',
+        before: [['이슈린', '해안 숲에 썩은 물웅덩이가 번져요. 그 안에서 무언가 자라고 있어요.']], after: [['이슈린', '물이 다시 맑아졌어요. 약속대로, 제 노래는 이제 당신 것이에요.']] },
+    ],
+    join: [['이슈린', '달의 무녀 이슈린, 당신의 용병단과 함께 걸을게요. 다친 사람은 제게 맡겨요.']],
+  },
+  rootkeeper: {
+    name: '아르보렌', title: '세계수의 뿌리지기', trait: 'sturdy', look: { skin: '#f2c9a0', hair: '#d8d0b8', longHair: true },
+    intro: [['아르보렌', '세계수 그루터기 아래에서 뿌리가 썩어 간다. 원로회는 숲의 침묵만 외고 있지.'], ['아르보렌', '천 년을 지켜 온 나도 혼자서는 힘에 부친다. 숲을 함께 지켜 준다면, 이 늙은 몸을 네 용병단의 맨 앞에 세우겠다.']],
+    chapters: [
+      { province: 'spidervale', type: 'explore', enemy: '거대 거미', title: '거미 골짜기의 옛 뿌리길',
+        before: [['아르보렌', '옛 엘프들이 뿌리를 살피던 길이 거미 골짜기 밑으로 나 있다. 거미들이 그 길에 둥지를 틀었다.']], after: [['아르보렌', '길은 찾았다. 썩은 냄새를 따라 트롤들이 숲 사원 쪽으로 몰려가고 있다.']] },
+      { province: 'elftemple', type: 'defense', enemy: '숲 트롤', title: '숲 사원의 불침번',
+        before: [['아르보렌', '원로회는 회당 문을 닫고 들어앉았다. 사원이 무너지면 숲의 노래도 끊긴다. 트롤을 한 발짝도 들이지 마라.']], after: [['아르보렌', '사원은 버텼다. 천 년 만에 처음으로, 남에게 등을 맡겨 보겠다.']] },
+    ],
+    join: [['아르보렌', '뿌리지기 아르보렌, 이제 네 용병단의 방패가 되마. 내가 뿌리내린 땅은 어떤 적도 넘지 못한다.']],
+  },
+  // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 그림 없음: 절차 외형(look·L()) 으로 그려진다 ──
+  crusader: {
+    name: '콘라트', title: '성전 기사단장', trait: 'brave', look: { skin: '#f2c9a0', hair: '#6a4a2a', longHair: false },
+    intro: [['콘라트', '기사단은 숲 어귀에서 멈춰 섰소. 원로회가 숲을 닫았으니 성전은 기다리라는 명이 내려왔지.'], ['콘라트', '기다리는 동안 칼을 녹슬게 둘 수는 없소. 순례길과 종루 고개를 함께 지켜 준다면, 성전 기사단의 깃발을 그대의 용병단 앞에 세우겠소.']],
+    chapters: [
+      { province: 'pilgrimroad', type: 'hunt', enemy: '들늑대', title: '순례길의 늑대 떼',
+        before: [['콘라트', '순례길에 늑대 떼가 내려왔소. 지팡이 하나 든 순례자들이 쓰러지고 있지. 길 위에 한 마리도 남기지 마시오.']], after: [['콘라트', '길은 깨끗해졌소. 다음은 종루 고개요. 고개 수도원 위 하늘이 시끄럽다더군.']] },
+      { province: 'bellpass', type: 'defense', enemy: '하피', title: '종루 고개의 깃발',
+        before: [['콘라트', '하피 떼가 고갯마루를 차지했소. 고개 수도원에 기사단 깃발이 걸려 있소. 순례자들이 다 넘을 때까지 깃발을 지키시오.']], after: [['콘라트', '깃발은 한 번도 기울지 않았소. 기사단 아닌 자들과 나란히 선 건 처음인데, 나쁘지 않았소.']] },
+    ],
+    join: [['콘라트', '성전 기사단장 콘라트, 그대의 용병단에 깃발을 맡기겠소. 이 깃발이 선 곳에서 물러서는 자는 없소.']],
+  },
+  arbalest: {
+    name: '힐데가르트', title: '성녀의 샘 파수대장', trait: 'diligent', look: { skin: '#e0ac7e', hair: '#4a2e1a', longHair: true },
+    intro: [['힐데가르트', '성녀의 샘 물 한 모금을 마시려고 순례자들이 대륙을 건너와. 그 샘을 지키는 게 우리 석궁대야.'], ['힐데가르트', '숲에서 온 활잡이들은 샘 근처에 얼씬도 못 하게 해 왔어. 그런데 요즘은 능선에서 내려오는 것들이 순례자보다 많아. 샘과 순례 행렬을 함께 지켜 주면, 내 석궁대가 네 용병단의 등을 맡을게.']],
+    chapters: [
+      { province: 'saintspring', type: 'defense', enemy: '와이번', title: '능선에서 내려오는 날개',
+        before: [['힐데가르트', '와이번들이 등뼈 능선에서 샘으로 내려와. 물을 뜨러 온 순례자들이 먼저 노려져. 샘 둘레를 지켜.']], after: [['힐데가르트', '샘은 지켰어. 그런데 순례 행렬이 아직 순례자의 길 위에 있어. 이번엔 사람이 문제야.']] },
+      { province: 'pilgrimroad', type: 'escort', enemy: '산적', title: '샘으로 가는 순례 행렬',
+        before: [['힐데가르트', '산적들이 순례 행렬 꼬리를 물고 늘어졌어. 마지막 한 사람까지 샘에 닿게 해 줘.']], after: [['힐데가르트', '모두 샘에 닿았어. 물 뜨는 걸 보고서야 숨이 쉬어지네. 약속대로, 내 석궁은 이제 네 거야.']] },
+    ],
+    join: [['힐데가르트', '파수대장 힐데가르트, 오늘부터 네 용병단의 등을 지킨다. 내 화살이 닿는 데까지는 아무도 너희 등에 칼을 못 대.']],
   },
 };

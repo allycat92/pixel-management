@@ -1,6 +1,6 @@
 # Notes for coding agents (Codex, Claude, ...)
 
-- Game: vanilla HTML/CSS/JS. Open `index.html` via any static server (`python3 -m http.server`).
+- Game: vanilla HTML/CSS/JS. Open `index.html` via a static server — recommended `python3 tools/serve.py [port]` (Cache-Control: no-cache, so overwritten sheet PNGs are refetched); `python3 -m http.server` also works. `js/art.js` adds `?v=<hash of the manifest entry>` to art URLs — that only covers entry changes (size, layout, anims); a same-size redraw keeps the same URL, so only serve.py's no-cache (or a hard reload) shows it.
 - Art workflow: see `art/README.md` (image agents draw and push PNGs to the `art-inbox` branch;
   `tools/art/process.py` converts portraits/events/backgrounds into `assets/art/`).
 - Battle character sheets: `python3 tools/art/sheets.py` turns `art/inbox/sheet_*.png` (1x4 key-pose strip,
@@ -20,12 +20,15 @@
 - NovelAI: `tools/art/novelai.py` may generate images **only when the user asks**, within the free tier
   (area <= 1024x1024, <= 28 steps, 1 image per call, `--max` 2 per run; no `--allow-paid` unless the user says so).
   The token is injected by the cloud proxy (or `NOVELAI_TOKEN` locally); never write it to files or logs.
-  **NovelAI is for design drafts ONLY (owner decision): final game art always goes through GPT or Antigravity (owner 2026-11-26: Antigravity, the pixel-animation head, may also make finals; the owner's PC session may refine in Aseprite — see docs/pc_cloud_protocol.md, docs/agents/README.md).** Never request or
+  **NovelAI is for design drafts ONLY (owner decision): final game art is made by Antigravity (owner 2026-11-26: Antigravity owns ALL art work - new sheets, motion frames, mannequins, Aseprite touch-ups via its aseprite-mcp; the GPT family (GPT, Codex) moved to tests, bug fixes and QA; art GPT drew until then — see docs/agents/README.md).** Never request or
   register a NovelAI "final": `novelai.py` writes only `art/concepts/<id>/drafts/nai_*.png` (git-ignored) or a scratch
   `--outdir` and refuses `art/inbox/`, `assets/`, `art/requests/`; `sheets.py` refuses NovelAI images
   (`--allow-draft` is a test flag that always implies `--dry-run`).
 - GPT handoff (battle sprites): `python3 tools/art/handoff.py` builds `art/requests/phase3/<id>/` (concept, posekit guides,
   `guide_strip.png` layout, README with the GPT prompt); rules in `art/requests/gpt_handoff_notes.md`; GPT works from `art/requests/GPT_STANDING.md` + `dot_queue.md` 「지금 차례」 (old per-item messages: `art/requests/archive/phase3_gpt_log.md`).
+- Sample-based 16-cell runs (owner 2026-11-30 pilot, `docs/plans/2026-11-30_video_sample_runs.md`): `python3 tools/mannequin3d/request.py <sheet> --cells 16`
+  (`tools/mannequin3d/retarget.py`: a finished video run's contact timing / foot path / bob from `art/requests/gait/samples/` drives the character's fitted
+  3D mannequin; `retarget` block per character in `specs/carry3d.json`; registered runStride kept; distinctness, robe and copy checks report facts only).
 - Procedural pixel characters: `tools/pixelart/` (`python3 tools/pixelart/baren.py OUT_DIR`).
 - Run skeleton draft: `python3 tools/pixelart/run8.py OUT_DIR --aseprite tools/art/ase_headless.sh` (8-frame mannequin, starting template only — the PC
   session makes the mannequin sequences, `check_skeleton.py` checks them; `art/requests/guides/SPEC.md`).

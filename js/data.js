@@ -62,6 +62,16 @@ const TRAITS = {
 };
 const TRAIT_POOL = ['brave', 'coward', 'sturdy', 'lucky', 'greedy', 'genius', 'lazy', 'diligent', 'none', 'none'];
 
+function describeTrait(key, battle) {
+  const desc = TRAITS[key].desc;
+  if (!battle) return desc;
+  if (key === 'lucky' || key === 'sylvan') return describePartyAttack(0.05);
+  if (key === 'hawkeye') return describePartyAttack(0.08);
+  if (key === 'arcane') return '전투 체력·공격 +10%, 마법 조사에서는 +35%';
+  if (key === 'commander') return '같은 용병단의 전투 체력·공격 +8%';
+  return desc.replace('전투력', '전투 체력·공격');
+}
+
 const NAMES = [
   '레온', '아리아', '카엘', '세릴', '브란', '미라', '토린', '엘리스', '가렌', '루나',
   '하른', '실비아', '드레이크', '이벨', '오스카', '리안', '페이', '볼드', '니아', '케인',
@@ -73,13 +83,14 @@ const SKIN_TONES = ['#f2c9a0', '#e0ac7e', '#c68a5c', '#8d5a3b', '#f5d6b8'];
 const HAIR_COLORS = ['#2b1d14', '#5a3720', '#a8642a', '#e3c565', '#c9c2b8', '#8c2f2f', '#3a3f6b'];
 
 // 의뢰 유형: 스탯 가중치가 다르다
+// rule: 능력치 전투(js/stats.js)에서 이긴 것으로 치는 조건 — 'hold' 는 끝까지 버텨도 승리, 없으면 'field'(시간 안에 적을 무너뜨려야 승리)
 const QUEST_TYPES = {
   hunt: {
     cat: 'monster', name: '토벌', icon: 'sword', weights: { str: 1.3, dex: 0.8, int: 0.6, hp: 0.12 },
     titles: ['{e} 토벌', '{e} 소굴 소탕', '{e} 무리 퇴치', '날뛰는 {e} 처치'],
   },
   escort: {
-    cat: 'monster', name: '호위', icon: 'shield', weights: { str: 1.0, dex: 0.9, int: 0.6, hp: 0.2 },
+    cat: 'monster', name: '호위', icon: 'shield', weights: { str: 1.0, dex: 0.9, int: 0.6, hp: 0.2 }, rule: 'hold',
     titles: ['{p}까지 상단 호위', '{p}행 순례자 호위', '귀족 마차 호위 ({p})', '{p} 보급품 수송 호위'],
   },
   explore: {
@@ -91,7 +102,7 @@ const QUEST_TYPES = {
     titles: ['{p}의 저주 해제', '{p} 마력 이상 조사', '{p} 봉인 강화', '{p}의 유령 퇴마'],
   },
   defense: {
-    cat: 'monster', name: '방어', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 },
+    cat: 'monster', name: '방어', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
     titles: ['{p} 방어전', '{e}의 습격 저지', '{p} 성벽 수비', '{p} 피난민 보호'],
   },
   // ── 세력 분쟁 의뢰: {t} 대상 세력, {i} 의뢰 세력, {p} 장소 ──
@@ -112,7 +123,7 @@ const QUEST_TYPES = {
     titles: ['{t}에 잡힌 포로 구출', '{p} 감옥 습격', '{t} 진영의 인질 구출'],
   },
   warDefense: {
-    cat: 'conflict', name: '방어전', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 },
+    cat: 'conflict', name: '방어전', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
     titles: ['{t}의 침공으로부터 {p} 방어', '{p} 성벽 수비 ({t} 공세)', '{p} 피난민 호송 ({t} 추격)'],
   },
   counterspy: {
@@ -120,8 +131,8 @@ const QUEST_TYPES = {
     titles: ['{p}에 잠입한 {t} 첩자 색출', '{t} 밀정 체포', '{p}의 {t} 선동꾼 추적'],
   },
   envoy: {
-    cat: 'diplomacy', name: '사절 호위', icon: 'star', weights: { str: 0.9, dex: 0.9, int: 1.0, hp: 0.15 },
-    titles: ['{t}와(과)의 강화 사절 호위', '{p} 회담장 경호', '{t}행 밀사 호위'],
+    cat: 'diplomacy', name: '사절 호위', icon: 'star', weights: { str: 0.9, dex: 0.9, int: 1.0, hp: 0.15 }, rule: 'hold',
+    titles: ['{t}{tWith}의 강화 사절 호위', '{p} 회담장 경호', '{t}행 밀사 호위'],
   },
   battle: {
     cat: 'campaign', name: '결전', icon: 'sword', weights: { str: 1.1, dex: 0.8, int: 0.8, hp: 0.2 },
@@ -131,11 +142,11 @@ const QUEST_TYPES = {
 
 const FACILITIES = {
   dorm:      { name: '숙소', max: 5, baseCost: 120, desc: (l) => `길드 소속 단원 최대 ${6 + l * 3}명` },
-  barracks:  { name: '병영', max: 4, baseCost: 220, desc: (l) => `직속 용병단 최대 ${1 + l}개, 용병단당 대장 1 + 대원 ${l >= 1 ? 3 : 2}명` },
+  barracks:  { name: '병영', max: 4, baseCost: 220, desc: (l) => `직속 용병단 최대 ${1 + l}개` },   // 용병단 인원(대장 1 + 부관 1 + 대원 3)은 병영과 상관없다 (5인 용병대)
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => l ? `대기 단원 매일 경험치 +${l * 5}` : '아직 없음 (대기 단원 성장 불가)' },
   infirmary: { name: '의무실', max: 5, baseCost: 130, desc: (l) => `부상 회복 속도 ${100 + l * 50}%` },
   tavern:    { name: '모집소', max: 5, baseCost: 140, desc: (l) => `숙련병 레벨 +${l}, 용병단 시장 ${2 + Math.floor(l / 2)}곳` },
-  board:     { name: '정보망', max: 5, baseCost: 160, desc: (l) => `게시 의뢰 최대 ${4 + l}개, 보상 +${l * 8}%` },
+  board:     { name: '정보망', max: 5, baseCost: 160, desc: (l) => `일반 의뢰 자리 +${l}개 · 보상 +${l * 8}%` },
   forge:     { name: '대장간', max: 5, baseCost: 200, desc: (l) => l ? `상점 물품 최대 등급 +${l >= 3 ? 1 : 0}, 진열 ${4 + l}개, 가격 -${l * 4}%` : '상점 진열 4개' },
 };
 
@@ -174,33 +185,30 @@ const RANDOM_EVENTS = [
     },
   },
   {
-    text: '단원들끼리 대련을 하며 실력을 갈고닦았습니다.',
     run: (g) => {
       const idle = g.state.mercs.filter((m) => m.status === 'idle');
-      if (!idle.length) return '하지만 대련할 단원이 없었습니다.';
+      if (!idle.length) return '대련할 단원이 없어 훈련이 열리지 않았습니다.';
       const m = idle[Math.floor(Math.random() * idle.length)];
       const lv = g.gainExp(m, 25);
-      return `${m.name} 경험치 +25${lv ? ' (레벨 업!)' : ''}`;
+      return `단원들끼리 대련을 하며 실력을 갈고닦았습니다. (${m.name} 경험치 +25${lv ? ' · 레벨 상승!' : ''})`;
     },
   },
   {
-    text: '단원 둘이 사소한 일로 크게 말다툼을 벌였습니다.',
     run: (g) => {
       const idle = g.state.mercs.filter((m) => m.status !== 'quest');
-      if (idle.length < 2) return '다행히 금방 화해했습니다.';
-      const [a, b] = idle.sort(() => Math.random() - 0.5);
+      if (idle.length < 2) return '길드에 남은 단원이 적어 말다툼은 없었습니다.';
+      const [a, b] = shuffle(idle);
       g.addRel(a, b, -15); g.changeMorale(a, -5); g.changeMorale(b, -5);
-      return `${a.name}·${b.name} 관계 악화`;
+      return `단원 둘이 사소한 일로 크게 말다툼을 벌였습니다. (${a.name}·${b.name} 관계 악화)`;
     },
   },
   {
-    text: '단원 둘이 밤새 술잔을 기울이며 속 얘기를 나눴습니다.',
     run: (g) => {
       const idle = g.state.mercs.filter((m) => m.status !== 'quest');
-      if (idle.length < 2) return '하지만 술친구가 없었습니다.';
-      const [a, b] = idle.sort(() => Math.random() - 0.5);
+      if (idle.length < 2) return '함께 술을 마실 단원이 없었습니다.';
+      const [a, b] = shuffle(idle);
       g.addRel(a, b, 12); g.changeMorale(a, 4); g.changeMorale(b, 4);
-      return `${a.name}·${b.name} 관계 개선`;
+      return `단원 둘이 밤새 술잔을 기울이며 속 얘기를 나눴습니다. (${a.name}·${b.name} 관계 개선)`;
     },
   },
 ];

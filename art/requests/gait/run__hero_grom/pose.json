@@ -1,0 +1,2073 @@
+{
+ "set": "run3d_light",
+ "gait": "run",
+ "movement_class": "light",
+ "head_px": 93.4,
+ "baseline": 870,
+ "scale": 0.1654,
+ "frames_per_cycle": 8,
+ "nominal_ms": 80,
+ "step_px": 275.0,
+ "run_stride_game_px": 45.5,
+ "stride_rule": "class game stride 45.48 px / sheet scale 0.1654 x leg factor 1.0 (fitted 1.0135; within 5% -> 1: the class stride)",
+ "speed_at_nominal_ms_game_px_s": 142.1,
+ "bob_px": 12.7,
+ "lean_deg": [
+  6.8,
+  19.5
+ ],
+ "bones_px": {
+  "thigh": 91.04,
+  "shin": 91.04,
+  "upper_arm": 67.69,
+  "forearm_hand": 70.96
+ },
+ "source": "tools/mannequin3d (request.py) 3D mannequin guide - a MANNEQUIN, never game art (add_gait refuses it)",
+ "character": "sheet/hero/grom",
+ "fit_source": "art/inbox/sheet_hero_grom.png",
+ "camera": {
+  "yaw_deg": 15.0,
+  "chest_open_deg": 30.0
+ },
+ "joint_x": "strip-wide x (slot offset added) like run_base",
+ "hip_height_px": "FLOOR 870 - hip joint y",
+ "proportions": {
+  "thigh": 91.04,
+  "shin": 91.04,
+  "ankle_h": 17.07,
+  "heel": 13.89,
+  "toe": 25.8,
+  "hip_w": 23.23,
+  "hip_drop": 6.95,
+  "spine": 52.83,
+  "chest": 70.45,
+  "neck": 15.88,
+  "head_r": [
+   41.69,
+   46.7,
+   38.36
+  ],
+  "head_c": 36.69,
+  "shoulder_w": 44.24,
+  "shoulder_drop": 13.89,
+  "upper_arm": 67.69,
+  "forearm": 55.58,
+  "hand": 15.38,
+  "r_thigh": [
+   25.62,
+   19.52
+  ],
+  "r_shin": [
+   19.52,
+   14.64
+  ],
+  "r_foot": 12.2,
+  "r_upper_arm": [
+   17.08,
+   14.64
+  ],
+  "r_forearm": [
+   14.64,
+   12.2
+  ],
+  "r_hand": 14.64,
+  "pelvis_r": [
+   33.18,
+   26.55,
+   35.4
+  ],
+  "chest_r": [
+   37.61,
+   46.46,
+   48.67
+  ],
+  "r_spine": 28.76,
+  "r_neck": 10.92,
+  "r_shoulder": 18.3
+ },
+ "fit_factors": {
+  "height": 0.9924,
+  "head": 0.8402,
+  "legs": 1.0232,
+  "trunk": 1.1091,
+  "limb_bulk": 1.2291,
+  "trunk_bulk": 1.1145,
+  "arms": 1.0
+ },
+ "flight_clearance_px": 31,
+ "frames": [
+  {
+   "frame": "R1",
+   "strip": "a",
+   "slot": 1,
+   "phase": "contact",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 178.4,
+   "top_px": 466,
+   "head_top_px": 466,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 753
+   },
+   "toe_x_px": 92.1,
+   "knee_flex_deg": {
+    "N": 38.5,
+    "F": 114.0
+   },
+   "elbow_flex_deg": {
+    "N": 83.9,
+    "F": 93.4
+   },
+   "lean_deg": 12.1,
+   "neck_x_px": 27.3,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 179.38,
+    "pelvis_pitch": 6.0,
+    "pelvis_yaw": -11.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 4.2,
+    "chest_pitch": 4.2,
+    "chest_yaw": 38.0,
+    "neck_pitch": -3.0,
+    "head_pitch": 4.0,
+    "thigh_N": 39.19,
+    "thigh_F": -6.0,
+    "knee_N": 38.53,
+    "knee_F": 114.0,
+    "ankle_N": 2.34,
+    "ankle_F": -25.0,
+    "abd_N": 0.0,
+    "abd_F": 2.0,
+    "shoulder_N": 5.21,
+    "shoulder_F": -34.1,
+    "elbow_N": 83.95,
+    "elbow_F": 93.36,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -36.69,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 54.23
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 68.2844,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 83.86,
+     "deg": 83.86,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 69.21,
+     "deg": 69.21,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     223.0,
+     684.0
+    ],
+    "fist": [
+     234.5,
+     654.3
+    ],
+    "tip": [
+     323.8,
+     422.0
+    ],
+    "chest": [
+     210.7,
+     598.6
+    ],
+    "hip": [
+     192.0,
+     691.6
+    ],
+    "fist2": [
+     245.9,
+     624.6
+    ],
+    "angle_deg": 68.96,
+    "length_px": 280.7,
+    "fist_tip_px": 248.9,
+    "fist_butt_px": 31.9,
+    "fist2_along_px": 31.9,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    195.3,
+    670.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     691.6
+    ],
+    "HN": [
+     190.4,
+     691.6
+    ],
+    "HF": [
+     193.6,
+     691.6
+    ],
+    "kneeN": [
+     245.9,
+     762.2
+    ],
+    "kneeF": [
+     185.3,
+     782.1
+    ],
+    "ankN": [
+     247.0,
+     853.2
+    ],
+    "ankF": [
+     108.8,
+     736.6
+    ],
+    "heelN": [
+     233.8,
+     858.8
+    ],
+    "heelF": [
+     117.1,
+     724.6
+    ],
+    "toetipN": [
+     284.1,
+     860.7
+    ],
+    "toetipF": [
+     73.4,
+     750.6
+    ],
+    "SN": [
+     184.1,
+     571.0
+    ],
+    "SF": [
+     241.9,
+     583.1
+    ],
+    "elbN": [
+     172.9,
+     637.5
+    ],
+    "elbF": [
+     198.5,
+     619.1
+    ],
+    "wriN": [
+     226.3,
+     652.1
+    ],
+    "wriF": [
+     239.6,
+     623.8
+    ],
+    "handN": [
+     234.5,
+     654.3
+    ],
+    "handF": [
+     245.9,
+     624.6
+    ],
+    "neck0": [
+     219.3,
+     564.4
+    ],
+    "head": [
+     227.4,
+     512.6
+    ],
+    "headtop": [
+     229.8,
+     466.0
+    ],
+    "nose": [
+     255.6,
+     520.9
+    ]
+   }
+  },
+  {
+   "frame": "R2",
+   "strip": "a",
+   "slot": 2,
+   "phase": "down",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 172.7,
+   "top_px": 470,
+   "head_top_px": 470,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 756
+   },
+   "toe_x_px": 23.3,
+   "knee_flex_deg": {
+    "N": 60.8,
+    "F": 130.0
+   },
+   "elbow_flex_deg": {
+    "N": 84.1,
+    "F": 89.6
+   },
+   "lean_deg": 7.4,
+   "neck_x_px": 16.8,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 173.71,
+    "pelvis_pitch": 3.7,
+    "pelvis_yaw": -7.78,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.59,
+    "chest_pitch": 2.59,
+    "chest_yaw": 35.66,
+    "neck_pitch": -0.7,
+    "head_pitch": 4.0,
+    "thigh_N": 26.45,
+    "thigh_F": 0.0,
+    "knee_N": 60.84,
+    "knee_F": 130.0,
+    "ankle_N": 34.39,
+    "ankle_F": 5.0,
+    "abd_N": 0.0,
+    "abd_F": 2.0,
+    "shoulder_N": 2.14,
+    "shoulder_F": -32.15,
+    "elbow_N": 84.15,
+    "elbow_F": 89.63,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -37.73,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 51.33
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 68.9468,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 81.69,
+     "deg": 81.69,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 70.1,
+     "deg": 70.1,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     600.0,
+     688.5
+    ],
+    "fist": [
+     611.1,
+     658.7
+    ],
+    "tip": [
+     697.9,
+     425.4
+    ],
+    "chest": [
+     587.5,
+     603.0
+    ],
+    "hip": [
+     576.0,
+     697.3
+    ],
+    "fist2": [
+     622.2,
+     628.8
+    ],
+    "angle_deg": 69.6,
+    "length_px": 280.8,
+    "fist_tip_px": 248.9,
+    "fist_butt_px": 31.9,
+    "fist2_along_px": 31.9,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    578.0,
+    675.8
+   ],
+   "joints": {
+    "hip": [
+     576.0,
+     697.3
+    ],
+    "HN": [
+     573.1,
+     697.3
+    ],
+    "HF": [
+     578.9,
+     697.3
+    ],
+    "kneeN": [
+     612.2,
+     778.8
+    ],
+    "kneeF": [
+     579.7,
+     788.3
+    ],
+    "ankN": [
+     562.6,
+     853.9
+    ],
+    "ankF": [
+     511.9,
+     729.8
+    ],
+    "heelN": [
+     549.2,
+     858.8
+    ],
+    "heelF": [
+     515.7,
+     715.6
+    ],
+    "toetipN": [
+     599.3,
+     863.4
+    ],
+    "toetipF": [
+     483.3,
+     755.5
+    ],
+    "SN": [
+     557.9,
+     577.9
+    ],
+    "SF": [
+     617.7,
+     585.0
+    ],
+    "elbN": [
+     549.2,
+     644.7
+    ],
+    "elbF": [
+     577.6,
+     625.4
+    ],
+    "wriN": [
+     603.0,
+     656.8
+    ],
+    "wriF": [
+     616.3,
+     628.3
+    ],
+    "handN": [
+     611.1,
+     658.7
+    ],
+    "handF": [
+     622.2,
+     628.8
+    ],
+    "neck0": [
+     592.8,
+     568.2
+    ],
+    "head": [
+     599.8,
+     516.2
+    ],
+    "headtop": [
+     602.2,
+     469.6
+    ],
+    "nose": [
+     627.6,
+     524.5
+    ]
+   }
+  },
+  {
+   "frame": "R3",
+   "strip": "a",
+   "slot": 3,
+   "phase": "push-off",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 181.6,
+   "top_px": 466,
+   "head_top_px": 466,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 821
+   },
+   "toe_x_px": -45.5,
+   "knee_flex_deg": {
+    "N": 33.4,
+    "F": 114.0
+   },
+   "elbow_flex_deg": {
+    "N": 81.7,
+    "F": 85.5
+   },
+   "lean_deg": 16.6,
+   "neck_x_px": 37.1,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 182.62,
+    "pelvis_pitch": 8.55,
+    "pelvis_yaw": -0.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 5.99,
+    "chest_pitch": 5.99,
+    "chest_yaw": 30.0,
+    "neck_pitch": -5.55,
+    "head_pitch": 4.0,
+    "thigh_N": -8.7,
+    "thigh_F": 66.0,
+    "knee_N": 33.41,
+    "knee_F": 114.0,
+    "ankle_N": 26.1,
+    "ankle_F": 3.0,
+    "abd_N": 0.0,
+    "abd_F": 2.0,
+    "shoulder_N": 13.33,
+    "shoulder_F": -8.36,
+    "elbow_N": 81.68,
+    "elbow_F": 85.47,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -39.83,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 51.03
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 67.55,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 83.02,
+     "deg": 83.02,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 65.45,
+     "deg": 65.45,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     997.3,
+     682.6
+    ],
+    "fist": [
+     1009.1,
+     653.1
+    ],
+    "tip": [
+     1101.3,
+     422.0
+    ],
+    "chest": [
+     985.5,
+     597.4
+    ],
+    "hip": [
+     960.0,
+     688.4
+    ],
+    "fist2": [
+     1020.9,
+     623.5
+    ],
+    "angle_deg": 68.24,
+    "length_px": 280.6,
+    "fist_tip_px": 248.8,
+    "fist_butt_px": 31.8,
+    "fist2_along_px": 31.8,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    964.5,
+    667.4
+   ],
+   "joints": {
+    "hip": [
+     960.0,
+     688.4
+    ],
+    "HN": [
+     954.0,
+     688.4
+    ],
+    "HF": [
+     966.0,
+     688.4
+    ],
+    "kneeN": [
+     940.7,
+     778.4
+    ],
+    "kneeF": [
+     1047.1,
+     725.4
+    ],
+    "ankN": [
+     881.7,
+     845.9
+    ],
+    "ankF": [
+     981.5,
+     786.3
+    ],
+    "heelN": [
+     867.5,
+     846.8
+    ],
+    "heelF": [
+     968.6,
+     779.9
+    ],
+    "toetipN": [
+     914.5,
+     865.5
+    ],
+    "toetipF": [
+     1000.9,
+     819.9
+    ],
+    "SN": [
+     959.7,
+     569.2
+    ],
+    "SF": [
+     1020.1,
+     583.0
+    ],
+    "elbN": [
+     949.7,
+     636.0
+    ],
+    "elbF": [
+     984.6,
+     628.5
+    ],
+    "wriN": [
+     1001.3,
+     650.8
+    ],
+    "wriF": [
+     1016.1,
+     624.2
+    ],
+    "handN": [
+     1009.1,
+     653.1
+    ],
+    "handF": [
+     1020.9,
+     623.5
+    ],
+    "neck0": [
+     997.1,
+     564.3
+    ],
+    "head": [
+     1006.0,
+     512.7
+    ],
+    "headtop": [
+     1008.3,
+     466.1
+    ],
+    "nose": [
+     1032.8,
+     521.0
+    ]
+   }
+  },
+  {
+   "frame": "R4",
+   "strip": "a",
+   "slot": 4,
+   "phase": "flight",
+   "feet_down": [],
+   "stance": null,
+   "hip_height_px": 185.4,
+   "top_px": 464,
+   "head_top_px": 464,
+   "lowest_px": 839,
+   "sole_px": {
+    "N": 807,
+    "F": 839
+   },
+   "toe_x_px": null,
+   "knee_flex_deg": {
+    "N": 72.0,
+    "F": 44.0
+   },
+   "elbow_flex_deg": {
+    "N": 79.1,
+    "F": 77.4
+   },
+   "lean_deg": 18.1,
+   "neck_x_px": 39.9,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 186.37,
+    "pelvis_pitch": 9.7,
+    "pelvis_yaw": 7.78,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 6.79,
+    "chest_pitch": 6.79,
+    "chest_yaw": 24.34,
+    "neck_pitch": -6.7,
+    "head_pitch": 4.0,
+    "thigh_N": -14.0,
+    "thigh_F": 59.0,
+    "knee_N": 72.0,
+    "knee_F": 44.0,
+    "ankle_N": -34.0,
+    "ankle_F": 0.0,
+    "abd_N": 2.0,
+    "abd_F": 2.0,
+    "shoulder_N": 19.49,
+    "shoulder_F": 9.35,
+    "elbow_N": 79.1,
+    "elbow_F": 77.36,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -42.11,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 44.57
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 67.2188,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 82.04,
+     "deg": 82.04,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 67.29,
+     "deg": 67.29,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     1383.0,
+     680.1
+    ],
+    "fist": [
+     1395.0,
+     650.6
+    ],
+    "tip": [
+     1488.5,
+     420.1
+    ],
+    "chest": [
+     1371.4,
+     594.7
+    ],
+    "hip": [
+     1344.0,
+     684.6
+    ],
+    "fist2": [
+     1407.0,
+     621.1
+    ],
+    "angle_deg": 67.92,
+    "length_px": 280.6,
+    "fist_tip_px": 248.7,
+    "fist_butt_px": 31.8,
+    "fist2_along_px": 31.8,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    1348.9,
+    663.8
+   ],
+   "joints": {
+    "hip": [
+     1344.0,
+     684.6
+    ],
+    "HN": [
+     1335.0,
+     684.6
+    ],
+    "HF": [
+     1353.0,
+     684.6
+    ],
+    "kneeN": [
+     1312.9,
+     772.9
+    ],
+    "kneeF": [
+     1429.1,
+     731.5
+    ],
+    "ankN": [
+     1225.0,
+     779.2
+    ],
+    "ankF": [
+     1452.5,
+     819.4
+    ],
+    "heelN": [
+     1227.6,
+     764.8
+    ],
+    "heelF": [
+     1440.7,
+     827.7
+    ],
+    "toetipN": [
+     1198.6,
+     807.4
+    ],
+    "toetipF": [
+     1490.3,
+     818.7
+    ],
+    "SN": [
+     1345.2,
+     567.3
+    ],
+    "SF": [
+     1407.9,
+     580.1
+    ],
+    "elbN": [
+     1338.4,
+     634.4
+    ],
+    "elbF": [
+     1379.2,
+     628.8
+    ],
+    "wriN": [
+     1387.5,
+     648.5
+    ],
+    "wriF": [
+     1403.3,
+     622.1
+    ],
+    "handN": [
+     1395.0,
+     650.6
+    ],
+    "handF": [
+     1407.0,
+     621.1
+    ],
+    "neck0": [
+     1383.9,
+     562.4
+    ],
+    "head": [
+     1392.9,
+     510.9
+    ],
+    "headtop": [
+     1395.1,
+     464.3
+    ],
+    "nose": [
+     1418.6,
+     519.1
+    ]
+   }
+  },
+  {
+   "frame": "R5",
+   "strip": "b",
+   "slot": 1,
+   "phase": "contact",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 178.4,
+   "top_px": 466,
+   "head_top_px": 466,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 753,
+    "F": 870
+   },
+   "toe_x_px": 103.9,
+   "knee_flex_deg": {
+    "N": 114.0,
+    "F": 38.5
+   },
+   "elbow_flex_deg": {
+    "N": 75.6,
+    "F": 69.6
+   },
+   "lean_deg": 10.9,
+   "neck_x_px": 24.4,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 179.38,
+    "pelvis_pitch": 6.0,
+    "pelvis_yaw": 11.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 4.2,
+    "chest_pitch": 4.2,
+    "chest_yaw": 22.0,
+    "neck_pitch": -3.0,
+    "head_pitch": 4.0,
+    "thigh_N": -6.0,
+    "thigh_F": 39.19,
+    "knee_N": 114.0,
+    "knee_F": 38.53,
+    "ankle_N": -25.0,
+    "ankle_F": 2.34,
+    "abd_N": 2.0,
+    "abd_F": 0.0,
+    "shoulder_N": 15.98,
+    "shoulder_F": 9.0,
+    "elbow_N": 75.65,
+    "elbow_F": 69.6,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -43.56,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 37.54
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 68.2844,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 81.35,
+     "deg": 81.35,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 72.02,
+     "deg": 72.02,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     220.8,
+     684.4
+    ],
+    "fist": [
+     232.3,
+     654.7
+    ],
+    "tip": [
+     321.6,
+     422.4
+    ],
+    "chest": [
+     208.7,
+     598.6
+    ],
+    "hip": [
+     192.0,
+     691.6
+    ],
+    "fist2": [
+     243.7,
+     625.0
+    ],
+    "angle_deg": 68.96,
+    "length_px": 280.7,
+    "fist_tip_px": 248.9,
+    "fist_butt_px": 31.9,
+    "fist2_along_px": 31.9,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    195.0,
+    670.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     691.6
+    ],
+    "HN": [
+     181.8,
+     691.6
+    ],
+    "HF": [
+     202.2,
+     691.6
+    ],
+    "kneeN": [
+     171.8,
+     782.1
+    ],
+    "kneeF": [
+     257.7,
+     762.2
+    ],
+    "ankN": [
+     96.0,
+     736.6
+    ],
+    "ankF": [
+     258.8,
+     853.2
+    ],
+    "heelN": [
+     104.3,
+     724.6
+    ],
+    "heelF": [
+     245.6,
+     858.8
+    ],
+    "toetipN": [
+     60.7,
+     750.6
+    ],
+    "toetipF": [
+     295.9,
+     860.7
+    ],
+    "SN": [
+     178.3,
+     573.3
+    ],
+    "SF": [
+     243.3,
+     580.6
+    ],
+    "elbN": [
+     176.9,
+     640.6
+    ],
+    "elbF": [
+     218.7,
+     629.5
+    ],
+    "wriN": [
+     225.0,
+     652.8
+    ],
+    "wriF": [
+     240.4,
+     625.6
+    ],
+    "handN": [
+     232.3,
+     654.7
+    ],
+    "handF": [
+     243.7,
+     625.0
+    ],
+    "neck0": [
+     216.4,
+     564.5
+    ],
+    "head": [
+     223.7,
+     512.6
+    ],
+    "headtop": [
+     225.9,
+     466.0
+    ],
+    "nose": [
+     249.1,
+     520.9
+    ]
+   }
+  },
+  {
+   "frame": "R6",
+   "strip": "b",
+   "slot": 2,
+   "phase": "down",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 172.7,
+   "top_px": 470,
+   "head_top_px": 470,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 756,
+    "F": 870
+   },
+   "toe_x_px": 35.2,
+   "knee_flex_deg": {
+    "N": 130.0,
+    "F": 60.8
+   },
+   "elbow_flex_deg": {
+    "N": 77.3,
+    "F": 72.6
+   },
+   "lean_deg": 6.8,
+   "neck_x_px": 15.5,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 173.71,
+    "pelvis_pitch": 3.7,
+    "pelvis_yaw": 7.78,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.59,
+    "chest_pitch": 2.59,
+    "chest_yaw": 24.34,
+    "neck_pitch": -0.7,
+    "head_pitch": 4.0,
+    "thigh_N": 0.0,
+    "thigh_F": 26.45,
+    "knee_N": 130.0,
+    "knee_F": 60.84,
+    "ankle_N": 5.0,
+    "ankle_F": 34.39,
+    "abd_N": 2.0,
+    "abd_F": 0.0,
+    "shoulder_N": 9.8,
+    "shoulder_F": -2.16,
+    "elbow_N": 77.27,
+    "elbow_F": 72.64,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -42.79,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 39.72
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 68.9468,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 80.87,
+     "deg": 80.87,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 72.01,
+     "deg": 72.01,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     599.0,
+     689.1
+    ],
+    "fist": [
+     610.1,
+     659.2
+    ],
+    "tip": [
+     696.9,
+     425.9
+    ],
+    "chest": [
+     586.6,
+     603.0
+    ],
+    "hip": [
+     576.0,
+     697.3
+    ],
+    "fist2": [
+     621.2,
+     629.4
+    ],
+    "angle_deg": 69.6,
+    "length_px": 280.8,
+    "fist_tip_px": 248.9,
+    "fist_butt_px": 31.9,
+    "fist2_along_px": 31.9,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    577.9,
+    675.8
+   ],
+   "joints": {
+    "hip": [
+     576.0,
+     697.3
+    ],
+    "HN": [
+     567.0,
+     697.3
+    ],
+    "HF": [
+     585.0,
+     697.3
+    ],
+    "kneeN": [
+     566.2,
+     788.3
+    ],
+    "kneeF": [
+     624.2,
+     778.8
+    ],
+    "ankN": [
+     499.4,
+     729.8
+    ],
+    "ankF": [
+     574.5,
+     853.9
+    ],
+    "heelN": [
+     503.2,
+     715.6
+    ],
+    "heelF": [
+     561.1,
+     858.8
+    ],
+    "toetipN": [
+     470.8,
+     755.5
+    ],
+    "toetipF": [
+     611.2,
+     863.4
+    ],
+    "SN": [
+     554.7,
+     578.9
+    ],
+    "SF": [
+     619.2,
+     583.9
+    ],
+    "elbN": [
+     552.9,
+     646.2
+    ],
+    "elbF": [
+     592.6,
+     632.6
+    ],
+    "wriN": [
+     602.6,
+     657.5
+    ],
+    "wriF": [
+     617.5,
+     629.8
+    ],
+    "handN": [
+     610.1,
+     659.2
+    ],
+    "handF": [
+     621.2,
+     629.4
+    ],
+    "neck0": [
+     591.5,
+     568.2
+    ],
+    "head": [
+     598.1,
+     516.2
+    ],
+    "headtop": [
+     600.3,
+     469.6
+    ],
+    "nose": [
+     623.8,
+     524.5
+    ]
+   }
+  },
+  {
+   "frame": "R7",
+   "strip": "b",
+   "slot": 3,
+   "phase": "push-off",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 181.6,
+   "top_px": 466,
+   "head_top_px": 466,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 821,
+    "F": 870
+   },
+   "toe_x_px": -33.5,
+   "knee_flex_deg": {
+    "N": 114.0,
+    "F": 33.4
+   },
+   "elbow_flex_deg": {
+    "N": 81.5,
+    "F": 85.4
+   },
+   "lean_deg": 16.6,
+   "neck_x_px": 37.1,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 182.62,
+    "pelvis_pitch": 8.55,
+    "pelvis_yaw": 0.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 5.99,
+    "chest_pitch": 5.99,
+    "chest_yaw": 30.0,
+    "neck_pitch": -5.55,
+    "head_pitch": 4.0,
+    "thigh_N": 66.0,
+    "thigh_F": -8.7,
+    "knee_N": 114.0,
+    "knee_F": 33.41,
+    "ankle_N": 3.0,
+    "ankle_F": 26.1,
+    "abd_N": 2.0,
+    "abd_F": 0.0,
+    "shoulder_N": 13.32,
+    "shoulder_F": -8.47,
+    "elbow_N": 81.54,
+    "elbow_F": 85.39,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -39.85,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 50.94
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 67.55,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 83.17,
+     "deg": 83.17,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 65.63,
+     "deg": 65.63,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     997.2,
+     682.8
+    ],
+    "fist": [
+     1009.0,
+     653.2
+    ],
+    "tip": [
+     1101.3,
+     422.2
+    ],
+    "chest": [
+     985.5,
+     597.4
+    ],
+    "hip": [
+     960.0,
+     688.4
+    ],
+    "fist2": [
+     1020.8,
+     623.7
+    ],
+    "angle_deg": 68.24,
+    "length_px": 280.6,
+    "fist_tip_px": 248.8,
+    "fist_butt_px": 31.8,
+    "fist2_along_px": 31.8,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    964.5,
+    667.4
+   ],
+   "joints": {
+    "hip": [
+     960.0,
+     688.4
+    ],
+    "HN": [
+     954.0,
+     688.4
+    ],
+    "HF": [
+     966.0,
+     688.4
+    ],
+    "kneeN": [
+     1033.4,
+     725.4
+    ],
+    "kneeF": [
+     952.7,
+     778.4
+    ],
+    "ankN": [
+     968.5,
+     786.3
+    ],
+    "ankF": [
+     893.8,
+     845.9
+    ],
+    "heelN": [
+     955.6,
+     779.9
+    ],
+    "heelF": [
+     879.6,
+     846.8
+    ],
+    "toetipN": [
+     987.9,
+     819.9
+    ],
+    "toetipF": [
+     926.5,
+     865.5
+    ],
+    "SN": [
+     959.7,
+     569.2
+    ],
+    "SF": [
+     1020.1,
+     583.0
+    ],
+    "elbN": [
+     949.7,
+     636.0
+    ],
+    "elbF": [
+     984.6,
+     628.5
+    ],
+    "wriN": [
+     1001.2,
+     651.0
+    ],
+    "wriF": [
+     1016.0,
+     624.3
+    ],
+    "handN": [
+     1009.0,
+     653.2
+    ],
+    "handF": [
+     1020.8,
+     623.7
+    ],
+    "neck0": [
+     997.1,
+     564.3
+    ],
+    "head": [
+     1006.0,
+     512.7
+    ],
+    "headtop": [
+     1008.3,
+     466.1
+    ],
+    "nose": [
+     1032.8,
+     521.0
+    ]
+   }
+  },
+  {
+   "frame": "R8",
+   "strip": "b",
+   "slot": 4,
+   "phase": "flight",
+   "feet_down": [],
+   "stance": null,
+   "hip_height_px": 185.4,
+   "top_px": 464,
+   "head_top_px": 464,
+   "lowest_px": 839,
+   "sole_px": {
+    "N": 839,
+    "F": 807
+   },
+   "toe_x_px": null,
+   "knee_flex_deg": {
+    "N": 44.0,
+    "F": 72.0
+   },
+   "elbow_flex_deg": {
+    "N": 83.2,
+    "F": 93.0
+   },
+   "lean_deg": 19.5,
+   "neck_x_px": 43.2,
+   "ik_reached": true,
+   "angles_deg": {
+    "hip_h": 186.37,
+    "pelvis_pitch": 9.7,
+    "pelvis_yaw": -7.78,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 6.79,
+    "chest_pitch": 6.79,
+    "chest_yaw": 35.66,
+    "neck_pitch": -6.7,
+    "head_pitch": 4.0,
+    "thigh_N": 59.0,
+    "thigh_F": -14.0,
+    "knee_N": 44.0,
+    "knee_F": 72.0,
+    "ankle_N": 0.0,
+    "ankle_F": -34.0,
+    "abd_N": 2.0,
+    "abd_F": 2.0,
+    "shoulder_N": 12.16,
+    "shoulder_F": -21.35,
+    "elbow_N": 83.18,
+    "elbow_F": 92.98,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": -37.51,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 56.53
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "sword",
+     "abs_angle": 67.2188,
+     "yaw": 0.0,
+     "length": 250.0,
+     "back": 32.0,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "hand2": "F",
+     "chest_locked": true
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "sword",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 85.31,
+     "deg": 85.31,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    },
+    {
+     "kind": "sword",
+     "hand": "F",
+     "role": "second",
+     "grip": "normal",
+     "raw_deg": 64.01,
+     "deg": 64.01,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false,
+     "outside": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "sword",
+    "hand": "N",
+    "two_hand": true,
+    "butt": [
+     1385.4,
+     679.9
+    ],
+    "fist": [
+     1397.3,
+     650.4
+    ],
+    "tip": [
+     1490.8,
+     419.9
+    ],
+    "chest": [
+     1373.6,
+     594.7
+    ],
+    "hip": [
+     1344.0,
+     684.6
+    ],
+    "fist2": [
+     1409.3,
+     620.9
+    ],
+    "angle_deg": 67.92,
+    "length_px": 280.6,
+    "fist_tip_px": 248.7,
+    "fist_butt_px": 31.8,
+    "fist2_along_px": 31.8,
+    "fist2_off_line_px": -0.0
+   },
+   "belt_px": [
+    1349.3,
+    663.8
+   ],
+   "joints": {
+    "hip": [
+     1344.0,
+     684.6
+    ],
+    "HN": [
+     1341.1,
+     684.6
+    ],
+    "HF": [
+     1346.9,
+     684.6
+    ],
+    "kneeN": [
+     1415.6,
+     731.5
+    ],
+    "kneeF": [
+     1326.5,
+     772.9
+    ],
+    "ankN": [
+     1437.7,
+     819.4
+    ],
+    "ankF": [
+     1239.0,
+     779.2
+    ],
+    "heelN": [
+     1426.0,
+     827.7
+    ],
+    "heelF": [
+     1241.7,
+     764.8
+    ],
+    "toetipN": [
+     1475.6,
+     818.7
+    ],
+    "toetipF": [
+     1212.7,
+     807.4
+    ],
+    "SN": [
+     1350.7,
+     564.7
+    ],
+    "SF": [
+     1407.6,
+     582.9
+    ],
+    "elbN": [
+     1337.0,
+     630.7
+    ],
+    "elbF": [
+     1365.0,
+     621.1
+    ],
+    "wriN": [
+     1389.3,
+     647.8
+    ],
+    "wriF": [
+     1403.4,
+     620.9
+    ],
+    "handN": [
+     1397.3,
+     650.4
+    ],
+    "handF": [
+     1409.3,
+     620.9
+    ],
+    "neck0": [
+     1387.2,
+     562.3
+    ],
+    "head": [
+     1396.8,
+     510.9
+    ],
+    "headtop": [
+     1399.2,
+     464.3
+    ],
+    "nose": [
+     1424.6,
+     519.2
+    ]
+   }
+  }
+ ],
+ "mannequin3d": {
+  "tool": "tools/mannequin3d/request.py",
+  "carry": "tools/mannequin3d/specs/carry3d.json",
+  "carry_key": "grom",
+  "carry_sha256": "4395a140dc3f42fa8902a729deb493a0a27db29f2028d043ca4e24df30593236",
+  "sheet_scale_from": "art/requests/phase3.json",
+  "painter": "GPT",
+  "weapon_limit": {
+   "min": 0.0,
+   "max": 120.0
+  },
+  "personality": {
+   "lean_add": -12.0,
+   "hip_drop": [
+    3.0,
+    7.0,
+    2.0,
+    0.0
+   ],
+   "neck_up": -3.0,
+   "pelvis_twist": 11.0,
+   "swing_add": {
+    "0.75": [
+     6.0,
+     4.0,
+     0.0
+    ],
+    "0.875": [
+     4.0,
+     0.0,
+     0.0
+    ]
+   },
+   "notes": [
+    "A massive arena champion's charge: clearly MORE UPRIGHT than the light mannequin (12 deg less lean: the upright greatsword stands clear in front of his face; chest proud, chin tucked so he glares ahead from under the brows), and the weight sinks HARD into the catch frames (hips 7 px lower in R2/R6, 2-3 px in contact/push, none in flight) - heavy landings, then he drives up again. The mannequin already has it - follow it.",
+    "Big rolling hips (pelvis twist 11 deg against the class's 7) under a steadier chest (counter-turn 4 against 6): the trunk swings around the legs, the greatsword stays put.",
+    "High knee drive like a stomping bull: the swinging knee comes up higher in the push-off and flight frames (R3/R7, R4/R8).",
+    "The greatsword is held UPRIGHT before him in BOTH hands - near fist low on the grip in front of the belly, far fist right under the gold guard - like a champion walking into the arena. The blade is LOCKED to the chest at about 69 deg on screen (the idle's ~60 stood up only ~9 deg, the least the slot band needs for the full blade), the same angle and full length in every frame - it rides the body, it does not bob or tip. Never swung, never laid on the shoulder (that is Baren's carry).",
+    "The short red shoulder cape, the fur-collar tufts, the ragged red hip panels and the long dreadlocked mane lag the body by one frame: they lift in the flight frames (R4/R8) and drop heavily in the catch frames (R2/R6). The gold champion belt stays fixed on the waist."
+   ],
+   "notes_ko": [
+    "거대한 투기장 챔피언의 돌진: 경량 마네킹보다 확실히 더 곧게 선다(12도 덜 기운다 — 곧추세운 대검이 얼굴 앞으로 떨어져 선다; 가슴을 펴고, 턱을 당겨 눈썹 아래로 앞을 노려본다). 대신 받는 프레임에서 무게가 확 가라앉는다(R2/R6 엉덩이 7px 낮게, 닿기·밀기 2~3px, 공중 0) — 무겁게 착지하고 다시 밀어 올린다. 3D 마네킹에 이미 들어 있다 — 따라 그린다.",
+    "엉덩이가 크게 돈다(골반 비틀림 11도, 부류 기본 7도). 가슴은 더 안정적이다(역회전 4도, 기본 6도): 몸통은 다리 위에서 흔들리지만 대검은 제자리.",
+    "밟아 대는 황소처럼 무릎을 높이 끌어올린다: 밀기·공중 프레임(R3/R7, R4/R8)에서 앞으로 나오는 무릎이 더 높다.",
+    "대검은 두 손으로 몸 앞에 곧추세운다 — 가까운 손은 손잡이 아래쪽(배 앞), 먼 손은 금색 코등이 바로 밑 — 투기장에 입장하는 챔피언처럼. 칼날은 가슴에 고정되어 화면에서 약 69도(대기 약 60도에서 칸에 제 길이로 들어갈 만큼만 약 9도 세운다)로 모든 프레임에서 같은 각도·제 길이 그대로 — 몸을 따라 움직일 뿐 까딱이거나 기울지 않는다. 휘두르지 않고 어깨에 메지도 않는다(그건 바렌의 자세).",
+    "짧은 붉은 어깨 망토, 털 깃 끝, 찢어진 붉은 허리천, 긴 드레드 갈기는 몸보다 한 프레임 늦다: 공중 프레임(R4/R8)에서 뜨고, 받는 프레임(R2/R6)에서 무겁게 떨어진다. 금색 챔피언 벨트는 허리에 고정."
+   ],
+   "summary_ko": "투기장 챔피언의 황소 돌진: 가슴을 펴고 받는 프레임에서 7px 무겁게 내려꽂혔다 밀어 올리며, 엉덩이가 크게 돈다(11도). 무릎은 높이, 대검은 두 손으로 몸 앞에 곧추세운다."
+  },
+  "guides": {
+   "guide_run_a.png": "2bce4e2ff87e584a13705bb7439b1e1c70326ef183e5b1fda7905e4f035ed2b3",
+   "guide_run_b.png": "a72892247ebf41e80730e66daea5a4b8592827adc0916ee762dd966e4a514fe0",
+   "guide_run_plain_a.png": "c201ae5bbef94f4b5b00eec670534ad1b16ccbd2145e772211037cdeb5b807c9",
+   "guide_run_plain_b.png": "d2c59d96e5c055c4eee240c8b4cff2690f52e7e218822167f00517f7c697da08"
+  },
+  "checks": [
+   "[OK] fit source: art/inbox/sheet_hero_grom.png",
+   "[OK] head top y 464..470 (spread 6 px), hip height 172.7..185.4, lean 6.8..19.5 deg",
+   "[OK] floor: lowest pixel per frame R1:870 R2:870 R3:870 R4:839 R5:870 R6:870 R7:870 R8:839",
+   "[OK] flight clearance (>= 18 px): R4 31 px, R8 31 px",
+   "[OK] planted near toe x [92.1, 23.3, -45.5] -> retreat per cell [68.8, 68.8] (target 68.8 +-1)",
+   "[OK] planted far toe x [103.9, 35.2, -33.5] -> retreat per cell [68.7, 68.7] (target 68.8 +-1)",
+   "[OK] IK: every stance foot reached",
+   "[OK] stance knee flex >= 10 deg: min 33.4",
+   "[OK] mirror halves: knee flex near(f) vs far(f+4) max diff 0.0 deg (<= 3), hip height max diff 0.0 px (<= 1)",
+   "[OK] x extent incl. props per frame (slot band 32..351): 72-325 96-315 87-335 43-338 59-323 83-314 99-335 57-340",
+   "[OK] band margin (>= 8 px to x 32..351, props included): min 11 px",
+   "[OK] feet not covered by the other leg (>= 0.75; a foot lifted >= 8 px past a planted one >= 0.45): R1:1.00/1.00 R2:1.00/1.00 R3:1.00/0.97 R4:1.00/1.00 R5:1.00/1.00 R6:1.00/1.00 R7:1.00/1.00 R8:1.00/1.00",
+   "[OK] far knee readable (visible or >= 14 px from the near knee)",
+   "[OK] hand travel over the cycle: near 20, far 21 px (both fists on the chest-locked two-handed weapon - they ride the trunk; the >= 12 px rule is for free hands)",
+   "[OK] weapon angle to the forearm (deg, 0 = straight, + = up; range 0..120) per frame R1:84 R2:82 R3:83 R4:82 R5:81 R6:81 R7:83 R8:85  -> 80.9..85.3",
+   "[OK] SECOND hand (F) wrist: weapon vs its own forearm (deg, range 0..120) per frame R1:69 R2:70 R3:65 R4:67 R5:72 R6:72 R7:66 R8:64  -> 64.0..72.0 (owner: the wrist rule holds for every hand on the weapon)",
+   "[OK] second fist on the weapon line (<= 1.5 px; a painter following the table must not bend the shaft): off by R1:-0.0 R2:-0.0 R3:-0.0 R4:-0.0 R5:-0.0 R6:-0.0 R7:-0.0 R8:-0.0",
+   "[OK] elbow flexion (3D, <= 145 deg = forearm-upper arm >= 35): max near 84, far 93; on screen the tightest elbow angle near 95, far 42 deg",
+   "[OK] weapon rigid: butt->tip 280.6..280.8 px on screen (spread 0.1% of the mean, <= +-2%), fist->tip 249..249, one straight sword (a rigid capsule: never bent, shortened or stretched)",
+   "[OK] weapon angle (two-handed, chest-locked): R1:69.0 R2:69.6 R3:68.2 R4:67.9 R5:69.0 R6:69.6 R7:68.2 R8:67.9  max step 1.36 deg (<= 1.5), range 1.68 deg (<= 4.0)",
+   "[OK] weapon tip path (relative to the chest): moves 3 6 2 4 3 6 1 4 px (<= 22), 1 reversals (<= 2) - one smooth path, no back-and-forth",
+   "[OK] two-handed grip fixed to the chest: deviation 0.4 px (<= 3); strip a vs b at the same leg phase (deg / px) 0.4 0.5 0.2 0.2 (<= 3); fist-to-fist on screen 32..32 px (spread <= 6: both fists keep their places on the grip)",
+   "[OK] weapon run angle 69 vs idle 60 deg (+9; > 15 -> WARN, the README states the change)",
+   "[OK] sword vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame R1:+30 R2:+33 R3:+29 R4:+30 R5:+35 R6:+36 R7:+29 R8:+26; closest 26 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)",
+   "[OK] blade over the head (px) per frame [0, 0, 0, 0, 0, 0, 0, 0] (info: overlap allowed, depth order decides)"
+  ],
+  "idle": {
+   "head_top_px": 477,
+   "belt_y_px": 684.3,
+   "head_top_to_belt_px": 207.3
+  },
+  "shading": "cel shading by depth: lighter = nearer the viewer, darker = farther (near limbs light, far limbs dark)"
+ }
+}

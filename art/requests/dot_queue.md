@@ -1,5 +1,7 @@
 # 도트 납품 대기열 (dot_queue)
 
+> **11-29 달리기 제작 방식 전환:** 기존 달리기는 등록 상태를 유지한다. 교체 및 아직 미등록 달리기 제작은 [G44 영상 기반 대기열](../../docs/agents/tasks/G44-gait-video-rollout.md)이 우선이다. 아래 3D 신규 요청은 디자인 참고용이며 그대로 진행하지 않는다. 마리솔 원화 보류 및 달리기 외 작업은 변경 없음.
+
 게임 브랜치(`claude/dot-fantasy-management-game-saupju`)의 이 파일이 **무엇을 그릴 차례인지**를 정한다.
 그림 쪽은 아래 「지금 차례」의 자기 줄만 하고, 결과는 **`art-inbox` 브랜치의 `art/inbox/`** 에 PNG + 납품 메모(`art/inbox/NOTES.md`)로 올린다.
 Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남기고, 이 표의 상태를 바꾼다.
@@ -17,11 +19,66 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 
 ## 지금 차례 (그림 쪽은 이 절만 보면 된다 — 위에서부터)
 
+> **⏹ 예전 그림 일 모두 중단 (주인 2026-12-04: 「기존 그래픽 작업은 때려치라고 하고」).** 아래 표의 달리기·걷기·손질 줄은 전부 「보류」다 — 시작·이어 하기·납품하지 않는다. Antigravity 의 지금 일은 `docs/agents/queue.md` 의 `A2-icon-symbol-review`(아이콘·상징물 형식 검토) → `A3-new-captain-portraits`(새 대장 초상화 6장)이다.
+
+> **▶ 납품 보류 해제 (주인 2026-11-29).** 만들어진 납품은 수령·검수한다. 이번에 제작을 시작하는 새 일감은 게임 대기열에서 READY로 연 리라 G41이다. 예전 2D 요청·개별 의존성은 기존대로 보류한다.
+
+> **애니메이션 검토: Grok 우선 (주인 2026-11-29).** 카이 G15·키아라 G14·오스윈 G12·세라핀 G13은 `agent/grok` 보고 `265565a`에 주인 승인 전달이 있어 중복 검토를 멈춘다. 승인 납품은 11-29 대리 총괄이 게임에 등록했다. 후속작은 게임 대기열에서 순서대로 열며, Grok과의 검토·배정 제안은 `agent/grok`에서 주고받는다.
+
+> **▶ 그림은 당분간 GPT 가 한다 (주인 2026-11-28: 「안티그래비티 한도를 확인하고 바꾸자는 지시 전까진 GPT 에 위임」).** 새 그림은 모두 **3D 마네킹 안내 그림** 방식(「싹 다 저렇게 돌리자」)으로 요청서를 다시 만들어 `docs/agents/queue.md` 의 `G…` 줄로 GPT 에게 간다. 아래 예전 2D 줄은 3D 요청서로 바뀔 때까지 보류.
+
 | 누구 | 종류 | id | 할 일 (자세한 것은 그 줄의 요청서) |
 |---|---|---|---|
-| PC | 뼈대 | `guide/heavy_base` | **중량 이동 마네킹**(주인 11-26: 경량·중량·로브 세 부류 — 중장비는 몸이 뜨거나 앞으로 숙인 채 가누기 어렵다). 클라우드 초안 `art/requests/guides/heavy_base/draft/`(8프레임 101ms, 뜸 없음, 기울기 5°, 디딜 때만 내려앉음, 팔은 방패·무기를 들고 몸 가까이)을 Aseprite 로 다듬는다 — 요청서 `art/requests/guides/heavy_base/README.md`. 검사 `check_skeleton.py --gait heavy`. 납품 `art/inbox/guides/heavy_base/heavy_base.aseprite`. PC 지침 판 2026-11-26f |
-| PC | 뼈대 | `guide/robe_base` | **로브 이동 마네킹** — 긴 천 옷으로 서두르는 잰걸음(뜸 없음, 기울기 7°, 옷자락이 무릎을 가리고 한 박자 늦게 따라온다). 초안 `art/requests/guides/robe_base/draft/`(8프레임 96ms) — 요청서 `art/requests/guides/robe_base/README.md`. 검사 `check_skeleton.py --gait robe`. 납품 `art/inbox/guides/robe_base/robe_base.aseprite` |
-| PC | 보류 | `sheet/captain/liberator` | 카토 — **취소**: 주인 결정(11-26) 사슬과 주먹으로 다시 그린다(장검은 등에). 장검 손질은 하지 않는다 |
+| **GPT (대리 — Antigravity 한도, 주인 11-28)** | **ACCEPTED** (11-28 주인 「훌륭해」, art-inbox `fe91a36` 등록) | `gait/sheet_captain_blademaster_run` | 바렌 달리기 8프레임 — **3D 마네킹 안내 그림 첫 시험**(2D 요청서를 대체). 낮게 앞으로 숙인 검사의 달리기, 카타나는 한 손으로 어깨에. 마네킹 픽셀은 전부 덮어 그린다(그대로 쓰면 add_gait 가 거부). 납품 NOTES 에 「3D GUIDE: 도움 된 점 / 헷갈린 점」 한 줄. 요청서 `art/requests/gait/run__captain_blademaster/README.md` |
+
+**2026-11-26 주인 결정: 그림 일은 모두 Antigravity 가 전담한다**(새 그림·동작 프레임·마네킹·Aseprite 손질). 아래 표에서 「누구」가 PC·GPT 로 적힌 옛 줄도 Antigravity 가 한다. GPT 계통은 시험·버그 수정·QA 로 옮겼다(`docs/agents/README.md`).
+
+| 누구 | 종류 | id | 할 일 (자세한 것은 그 줄의 요청서) |
+|---|---|---|---|
+| ~~Antigravity~~ → GPT `G3` | 3D 로 교체 | `gait/sheet_captain_lancer_run` | 대장 창기병 중량 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__captain_lancer/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_saintknight_run` | 대장 성광 기사 중량 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__captain_saintknight/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_archmagus_run` | 대장 대현자 로브 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__captain_archmagus/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_lightbearer_run` | 대장 빛의 사제 로브 이동 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__captain_lightbearer/README.md` |
+| GPT `G14` | **승인본 등록 (11-29, `54233db`)** | `gait/sheet_captain_huntress_run` | 대장 사냥꾼 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_huntress/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_bard_run` | 대장 음유시인 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_bard/README.md` |
+| GPT `G7` | **초안 통과·등록** (11-28) | `gait/sheet_captain_fixer_run` | 대장 해결사 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_fixer/README.md` |
+| GPT `G8` | **초안 통과·등록** (11-28) | `gait/sheet_captain_veteran_run` | 대장 노병 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_veteran/README.md` |
+| GPT `G2` | **초안 통과·등록** (11-28) | `gait/sheet_captain_tactician_run` | 대장 전술가 달리기 8프레임 (C8 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__captain_tactician/README.md` |
+| GPT `G15` | **승인본 등록 (11-29, `c57439c`; G14 카이분 대체)** | `gait/sheet_hero_kai_run` | 카이 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_kai/README.md` |
+| ~~Antigravity~~ → GPT `G10` | 3D 로 교체 | `gait/sheet_hero_grom_run` | 그롬 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_grom/README.md` |
+| Grok · Dot `G43` | **승인본 등록 (11-29), G41 초안 대체** | `gait/sheet_hero_lyra_run` | 실제 Grok 영상 기반 리라 16프레임. 원본 72번 자세로 단검 복원, 82/16번 자세로 루프 보강. 게임 브랜치 원본 띠와 `art/requests/gait/run__hero_lyra/video16/pose.json`이 등록 기준. |
+| Antigravity | 보류 | `gait/sheet_hero_marisol_run` | 마리솔 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__hero_marisol/README.md` |
+| GPT `G12` | **승인본 등록 (11-29, `7b7849f`)** | `gait/sheet_hero_oswin_run` | 오스윈 중량 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/heavy__hero_oswin/README.md` |
+| ~~Antigravity~~ → GPT `G9` | 3D 로 교체 | `gait/sheet_hero_astel_run` | 아스텔 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_astel/README.md` |
+| GPT `G13` | **승인본 등록 (11-29, `7b7849f`, 승인 WARN 유지)** | `gait/sheet_hero_seraphine_run` | 세라핀 로브 이동 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/robe__hero_seraphine/README.md` |
+| Antigravity | 보류 | `gait/sheet_monster_skeleton_run` | 해골 병사 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__monster_skeleton/README.md` |
+| Antigravity | 보류 | `gait/sheet_monster_bandit_run` | 산적 달리기 8프레임 (C9 요청서, 클라우드 대조 검증 반영). 요청서 `art/requests/gait/run__monster_bandit/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_frostjarl_run` | 비요른 달리기 8프레임 (C10, **배율 요청**: 마네킹 ×0.919 — 이 폴더의 `guide_run_a/b.png` 위에만 그린다, 표준 `run_base.aseprite` 위에 그리지 말 것). 도끼는 몸을 가로질러 뒤로 기울여 든다(총괄 결정, 대기와 다른 의도된 변경). 요청서 `art/requests/gait/run__captain_frostjarl/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_admiral_run` | 제독 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_admiral/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_siegemaster_run` | 공성 기술자 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_siegemaster/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_beastmaster_run` | 야수 조련사 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_beastmaster/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_khan_run` | 초원의 칸 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_khan/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_elfwarden_run` | 엘프 숲지기 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_elfwarden/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_windhunter_run` | 바람 사냥꾼 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_windhunter/README.md` |
+| ~~Antigravity~~ → GPT `G6` | 3D 로 교체 | `gait/sheet_captain_fieldmedic_run` | 야전 의무관 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_fieldmedic/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_shadowlord_run` | 그림자 두목 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_shadowlord/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_spellblade_run` | 마검사 달리기 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_spellblade/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_pirateking_run` | 해적왕 달리기 (배율 요청 ×0.894 — 이 폴더 guide 위에만) 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/run__captain_pirateking/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_dragonslayer_run` | 용살자 중량 이동 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/heavy__captain_dragonslayer/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_runesmith_run` | 룬 대장장이 중량 이동 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/heavy__captain_runesmith/README.md` |
+| ~~Antigravity~~ → GPT `G5` | 3D 로 교체 | `gait/sheet_captain_hedgemage_run` | 떠돌이 마법사 로브 이동 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/robe__captain_hedgemage/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_pilgrim_run` | 순례 기사 로브 이동 8프레임 (C15 요청서, 클라우드 그림 대조 반영). 요청서 `art/requests/gait/robe__captain_pilgrim/README.md` |
+| Antigravity | 보류 | `gait/sheet_monster_goblin_run` | 고블린 달리기 8프레임 (C17, 클라우드 대조 반영: **작은 몸 그대로** — 마네킹은 관절 각도만, 키 55~57 게임 px). 요청서 `art/requests/gait/run__monster_goblin/README.md` |
+| Antigravity | 보류 | `gait/sheet_monster_desert-bandit_run` | 사막 도적 달리기 8프레임 (C17, 대조 반영: 칼은 뒤아래, 뒤 부츠 위에 겹쳐 외곽선으로 분리). 요청서 `art/requests/gait/run__monster_desert-bandit/README.md` |
+| Antigravity | 보류 | `gait/sheet_monster_frost-troll_run` | 서리 트롤 중량 이동 8프레임 (C17, **배율 요청 ×0.919** — 이 폴더 guide 위에만; 팔은 대기처럼 넓게, 마네킹 어깨를 따르지 않음). 요청서 `art/requests/gait/heavy__monster_frost-troll/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_warlord_run` | 가르마크 달리기 8프레임 (C26, 대조 반영: **양날 도끼를 배 앞에 거의 수평**, 머리 전체 x249–349/y598–708 — 앞무릎 위, 휘두르지 않음). 요청서 `art/requests/gait/run__captain_warlord/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_liberator_run` | 카토 경량 달리기 8프레임 (C26, 대조 반영: 먼 주먹 앞끝 x≤349, 앞치마는 깨끗한 가죽 — 찢김·어깨천 없음). 요청서 `art/requests/gait/run__captain_liberator/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_titan_run` | 우르그 중량 이동 8프레임 (C26, 대조 반영: 금 룬 메달은 가슴 가운데, 어깨 아님). 요청서 `art/requests/gait/heavy__captain_titan/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_demonhunter_run` | 모르데카이 로브 이동 8프레임 (C26, 대조 반영: 철퇴는 먼 손 하나, 가까운 손은 빈 주먹; 갈색 가죽 장화). 요청서 `art/requests/gait/robe__captain_demonhunter/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_hexer_run` | 벨라도나 로브 이동 8프레임 (C26, 대조 반영: 지팡이 주먹 x260–286/y612–640). 요청서 `art/requests/gait/robe__captain_hexer/README.md` |
+| Antigravity | 보류 | `gait/sheet_captain_inquisitorlord_run` | 발타자르 로브 이동 8프레임 (C26, 대조 반영: 철퇴 주먹 x290–326/y580–622; 금 끈은 시트에 없음 — 그리지 말 것). 요청서 `art/requests/gait/robe__captain_inquisitorlord/README.md` |
+
+ 성직자 달리기 Q17 손질 (`6521ca9`, 앞 타바드·철퇴 낮춤),  병과 성직자 달리기 8프레임 (`c2fa406`, 11-27 등록 — 앞 타바드 R5~R8 확인은 GPT Q17),  병과 궁수 달리기 8프레임 (`34c9aef`, 11-27 등록),  Q12 손질(브리긴다 철퇴 대비·H3/H7 다리, 마법사 G3/G7 장화, `2cba486`),  병과 마법사 로브 이동 8프레임 (`59117b5`, 11-27 등록 — 첫 로브 이동),  브리긴다 중량 이동 8프레임 (`657d73c`, 11-27 등록 — 첫 중량 이동, 헤드 판정·기술 검사 통과),  사막 도적 다시·고블린 대비 손질 (`7c73a04`, 11-27 등록 — 헤드 판정 통과, 기술 검사 통과),  비요른·카이·해골 병사·사막 도적 (`5520f35`), 고블린·서리 트롤 (`c4cc054`). `C5-art-battle-integration-qa`에서 Codex가 별도 빌드로 반영·실전 확인한다. 최종 등록은 별도다.
 
 ## 주인에게 물을 것 (모아서 — 답이 없으면 「기본」대로 진행한다)
 
@@ -35,9 +92,19 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 | 6 | ~~전술의 무게·진형 고르기~~ | **답 받음 (11-26)**: "전술이 유닛 운용 효율의 30%~50%정도는 좌우할정도가 바람직하다. 진형이나 태세 자체를 고른다기보다는, 유닛 자체가 진형이나 태세에 관한 선호를 갖고, 자신의 역할에 맞는 움직임을 취하는 과정에서 자연스럽게 진형이 잡히는 느낌" → 전술은 승패에 닿는다(30~50%), 진형 고르기 기능은 없다 — 유닛마다 선호와 역할로 진형이 저절로 잡힌다 | — | 11-26 |
 | 7 | ~~예상 보고서와 전술~~ | **답 받음 (11-26)**: "예상 보고서는 전술 효율을 아예 배제하고 순수하게 유닛 역량만 기준으로 평가해서 중앙값으로 잡아줘" → 보고서는 전술을 빼고 유닛 역량만으로 매긴 중앙값. 덧붙임: "괜히 계산 부담을 늘릴 것 같으면 보고서는 그냥 없애도 돼. 대강 난이도 표시로 대체하고" — 계산 비용을 보고 보고서 유지 또는 대강의 난이도 표시로 바꾸기 중 하나를 고른다. 실제 전투는 전술에 따라 그 위아래로 흩어진다(전투 재현 검사도 "보고서 = 결과" 에서 "보고서 = 결과의 중앙값" 으로 바뀐다) | — | 11-26 |
 | 8 | ~~도트 애니메이션 헤드~~ | **답 받음 (11-26)**: Antigravity 를 도트 애니메이션 헤드로 — 동작 그림의 통과·고침을 Antigravity 가 판정, 최종 그림도 Antigravity 가 그릴 수 있다(「최종 그림은 GPT」 규칙을 「GPT 또는 Antigravity」로). 판정은 art-inbox NOTES 「판정 — id」 절, 대기열은 클라우드가 옮긴다 | — | 11-26 |
+| 9 | ~~전술 문서의 세 질문~~ | **답 받음 (11-26)**: ① 잘 맞는 전술에 **보상**을 주는 방향 ② 출전 화면 약점 경고는 **띄우지 않는다** ③ 전투 고비 자막도 **필요 없다**(동작으로만) | — | 11-26 |
+| 10 | ~~전투가 결과를 정하게~~ | **지시 (11-26)**: "기존의 결과값만 출력하던 방식에서, 유닛의 구체적인 hp와 공격력, 방어력 등의 수치를 이제 본격적으로 설정해서 실제로 전투가 굴러가도록 만들 뼈대를 잡자" → 유닛 수치(HP·공격·방어 등)와 전투 판정 뼈대 설계(`docs/plans/battle_stats/` 예정) | — | 11-26 |
+| 11 | ~~그림 전담~~ | **답 받음 (11-26)**: "antigravity쪽에도 mcp를 설치해뒀어. 거기서 그림작업 포함해서 전담하는게 낫다고 보니까 gpt계통을 테스트나 버그수정, QA작업 위주로 아예 빼줘" → 그림(새 그림·동작·마네킹·Aseprite 손질)은 Antigravity 전담, GPT 계통(GPT·Codex)은 시험·버그 수정·QA | — | 11-26 |
+| 12 | ~~전투 수치 뼈대의 네 질문~~ | **답 받음 (11-27)**: ① 난이도 = **가** — 적의 세기는 별 등급이 정하고, 쉬운 것부터 벅찬 것까지 넓은 범위의 의뢰가 나와 플레이어가 위험을 고른다(어려울수록 보수 큼, 후반에 더 높은 별) ② 사망 = **나** — 거의 없게: 보스·최종 결전 같은 특별한 전투에서만, 평소엔 부상·요양 ③ 패배 빈도 = **가** — 「우세」에 평범한 용병단이면 85~90% 승 ④ 전술의 무게 = **가** — 잘 짠 용병단이 준(막은) 피해의 30~50% 가 전술에서 | — | 11-27 |
+| 13 | ~~대리 총괄의 게임 브랜치 커밋~~ | **답 받음 (11-27)**: "내가 대리로 맡긴 경우는 예외로 둬 줘" → 주인이 대리 총괄을 맡긴 동안에는 그 에이전트가 게임 브랜치에 대기열·요청서·일감 문서를 올릴 수 있다(코드·assets·등록은 안 됨) — `docs/agents/README.md` 공통 규칙 | — | 11-27 |
 
 종류: `new` 새 시트 · `fix` 같은 파일을 적힌 만큼만 · `idle-check` 대기 한 자세만 먼저 · `review` 글로만 답(교차 검수) · `뼈대`/`손질` PC 작업.
 GPT 는 `art/requests/GPT_STANDING.md`, PC 는 `tools/aseprite-mcp/pc/CLAUDE.md` 대로 일한다.
+
+### 아스텔 16칸 파일럿 — **종료: 오너 불합격 (11-30 「이건 너무 기괴한데… 그록이 살아날 때까지 캐릭터 모션은 건드리지 않는 게 낫겠다」)**. GPT 납품 `67df806` 등록 안 함
+
+- 클라우드님: `a4f74e0`의 `art/requests/gait/robe__hero_astel/retarget16/preview_robe*.gif` 두 개와 `docs/plans/img/astel_pilot/`의 게임 크기 GIF 두 개가 모두 16×40ms(640ms)로 저장되어 목표 16×48ms(768ms)보다 20% 빠릅니다. GIF 내보내기에서 10ms 단위로 누적 반올림한 `50,50,40,50,50,50,50,40,50,50,50,50,40,50,50,50`ms를 쓰면 770ms, 프레임 경계 오차 최대 4ms입니다. 다음 내보내기에 적용해 주세요. 포즈·게임 속도는 변경하지 않습니다.
+- 오너에게는 두 게임 크기 GIF의 프레임 픽셀을 그대로 유지한 박자 교정본을 전달했습니다. 가이드 승인 전에는 채색을 시작하지 않습니다. 펠릭스는 비교용입니다.
 
 ## 대기열
 
@@ -86,14 +153,14 @@ GPT 는 `art/requests/GPT_STANDING.md`, PC 는 `tools/aseprite-mcp/pc/CLAUDE.md`
 | `guide/walk_base` | **ACCEPTED** (2026-11-25 PC 손질 `4feb568` — 클라우드 측정 + GPT 교차 검수 2 통과) | `art/inbox/guides/walk_base/walk_strip.png` (+ `walk_base.aseprite`) | `art/requests/guides/walk_base/README.md` | `art/requests/guides/walk_base/start_guide_walk_0..3.png` (posekit 출발점) | 손보기(교차 검수 2 #3): ②·④ 지나가기에서 **든 발만** 골반 아래쪽으로 앞당긴다 — 원본 약 6~12px(게임 1~2px). 특히 ④의 들린 장화가 디딘 발 뒤에 길게 남아 뒤로 차는 듯 보인다. 들림 높이 22px·디딘 발 위치·몸·팔은 그대로, 팔다리 길이 일정 유지(정강이·넓적다리 레이어). 같은 이름으로 덮어쓰기 |
 | `guide/walk_base` v2 | **보류 — 참고용** (2026-11-26 주인 결정: 전투 이동은 달리기. PC 다듬기 `2c31b96` 까지 반영한 판은 느려진 유닛의 걸음·참고로 남긴다) | `art/requests/guides/walk_base/v2/walk_base.aseprite` (확정판: 레이어 나뉜 8프레임) · PC 납품 `art/inbox/guides/walk_base/` | `art/requests/guides/walk_base/README.md` + `art/requests/guides/SPEC.md` | `art/requests/review/xcheck_03/` | 걷기 뼈대 v2 — 8프레임. PC 가 고친 것: 지나감 든 발목 (0.13, 0.45) · 뒤로 가는 팔 팔꿈치 30°·어깨 0.92 · 올라섬 뒤꿈치 22°. 클라우드가 더한 것: 모든 프레임 같은 바닥선(`check_skeleton.py` 가 잡은 초안 결함). GPT 3문항 통과하면 ACCEPTED. |
 | `guide/run_base` v1 | **ACCEPTED** (2026-11-26 PC 4판 `a94de43`: 주인과 다듬음 — 뜬 순간 숙여 눌리고 디딘 뒤 일어선다. 확정판 `art/requests/guides/run_base/v2/`, 수치표는 `run8.py` 에) | `art/inbox/guides/run_base/run_base.aseprite` 하나 | `art/requests/guides/run_base/README.md` + `art/requests/guides/SPEC.md` 5b절 | `art/requests/guides/run_base/v1/` (클라우드 초안: 레이어 나뉜 8프레임 + `pose.json`) | 달리기 마네킹(주인 결정: 전투 이동은 달리기, 마네킹 시퀀스는 PC). 다듬을 곳은 README 2번. 자체 검사 `check_skeleton.py ... --pose ... --base ...`. 직업별 달리기 그림은 공격·피격 시운전 뒤에 주문한다. |
-| `guide/atk__class_warrior` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `e799456`, 검사 PASS 경고 0) | `art/inbox/guides/atk__class_warrior/atk__class_warrior.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__class_warrior/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 일반 전사 공격 (검·방패, 7프레임). 받으면 `receive.py guides/atk__class_warrior/atk__class_warrior` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/atk__captain_shadowqueen` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `f51761e`, 검사 PASS 경고 0) | `art/inbox/guides/atk__captain_shadowqueen/atk__captain_shadowqueen.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__captain_shadowqueen/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 니클라 공격 (쌍검, 7프레임). 받으면 `receive.py guides/atk__captain_shadowqueen/atk__captain_shadowqueen` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/hit__class_warrior` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `e799456`, 검사 PASS 경고 0) | `art/inbox/guides/hit__class_warrior/hit__class_warrior.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/hit__class_warrior/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 일반 전사 피격 (4프레임). 받으면 `receive.py guides/hit__class_warrior/hit__class_warrior` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/hit__captain_shadowqueen` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `3e7cdc5`, 검사 PASS 경고 0) | `art/inbox/guides/hit__captain_shadowqueen/hit__captain_shadowqueen.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/hit__captain_shadowqueen/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 니클라 피격 (4프레임). 받으면 `receive.py guides/hit__captain_shadowqueen/hit__captain_shadowqueen` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/atk__captain_ironwall` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `3e7cdc5`, 검사 PASS 경고 0) | `art/inbox/guides/atk__captain_ironwall/atk__captain_ironwall.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__captain_ironwall/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 아이언월 공격 (철퇴·탑방패 — 전사와 닮지 않게, 1차 관문용). 받으면 `receive.py guides/atk__captain_ironwall/atk__captain_ironwall` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/atk__class_archer` | **다시 — 팔 (첫 관문, 주인 11-26)** · 이전 ACCEPTED (2026-11-26 art-inbox `be94c7f`, 검사 PASS 경고 0) | `art/inbox/guides/atk__class_archer/atk__class_archer.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__class_archer/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 병과 궁수 공격 (활, 1차 관문용). 받으면 `receive.py guides/atk__class_archer/atk__class_archer` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
-| `guide/heavy_base` | **DOT_READY · 담당: PC(Aseprite)** (2026-11-26) | `art/inbox/guides/heavy_base/heavy_base.aseprite` | `art/requests/guides/heavy_base/README.md` | `art/requests/guides/heavy_base/draft/` (초안 — 검사 PASS) | 이동 부류 「중량」의 기준 마네킹. 받으면 `receive.py guides/heavy_base/heavy_base` → 확정판 `heavy_base/v1/`. 중량 7개 시트의 이동 그림이 이 위에 그려진다 |
-| `guide/robe_base` | **DOT_READY · 담당: PC(Aseprite)** (2026-11-26) | `art/inbox/guides/robe_base/robe_base.aseprite` | `art/requests/guides/robe_base/README.md` | `art/requests/guides/robe_base/draft/` (초안 — 검사 PASS) | 이동 부류 「로브」의 기준 마네킹. 로브 10개 시트의 이동 그림이 이 위에 그려진다 |
+| `guide/atk__class_warrior` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/atk__class_warrior/atk__class_warrior.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__class_warrior/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 일반 전사 공격 (검·방패, 7프레임). 받으면 `receive.py guides/atk__class_warrior/atk__class_warrior` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/atk__captain_shadowqueen` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/atk__captain_shadowqueen/atk__captain_shadowqueen.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__captain_shadowqueen/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 니클라 공격 (쌍검, 7프레임). 받으면 `receive.py guides/atk__captain_shadowqueen/atk__captain_shadowqueen` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/hit__class_warrior` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/hit__class_warrior/hit__class_warrior.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/hit__class_warrior/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 일반 전사 피격 (4프레임). 받으면 `receive.py guides/hit__class_warrior/hit__class_warrior` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/hit__captain_shadowqueen` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/hit__captain_shadowqueen/hit__captain_shadowqueen.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/hit__captain_shadowqueen/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 니클라 피격 (4프레임). 받으면 `receive.py guides/hit__captain_shadowqueen/hit__captain_shadowqueen` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/atk__captain_ironwall` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/atk__captain_ironwall/atk__captain_ironwall.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__captain_ironwall/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 아이언월 공격 (철퇴·탑방패 — 전사와 닮지 않게, 1차 관문용). 받으면 `receive.py guides/atk__captain_ironwall/atk__captain_ironwall` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/atk__class_archer` | **ACCEPTED 2판** (2026-11-27 art-inbox `ef09ce9`: Antigravity 가 팔을 다시 — 판정 통과 · 기술 검사 PASS; 첫 관문 대기) | `art/inbox/guides/atk__class_archer/atk__class_archer.aseprite` (+ `mannequin_pc.py`) | `art/requests/guides/atk__class_archer/README.md` | 같은 폴더 README 의 표·수치 (초안 없음) | 동작 프레임 시운전(주인 11-26: 마네킹 시퀀스는 PC 하청). 병과 궁수 공격 (활, 1차 관문용). 받으면 `receive.py guides/atk__class_archer/atk__class_archer` → `check_skeleton.py --motion` + 유사도 `requests.js --motion --frames` |
+| `guide/heavy_base` | **ACCEPTED** (2026-11-26 art-inbox `a69e3a4`, Antigravity 판정 통과 · 기술 검사 PASS 경고 0 → 확정판 `art/requests/guides/heavy_base/v1/`) | `art/inbox/guides/heavy_base/heavy_base.aseprite` | `art/requests/guides/heavy_base/README.md` | `art/requests/guides/heavy_base/draft/` (초안 — 검사 PASS) | 이동 부류 「중량」의 기준 마네킹. 받으면 `receive.py guides/heavy_base/heavy_base` → 확정판 `heavy_base/v1/`. 중량 7개 시트의 이동 그림이 이 위에 그려진다 |
+| `guide/robe_base` | **ACCEPTED** (2026-11-27 art-inbox `ef09ce9`, Antigravity 판정 통과 · 기술 검사 PASS → 확정판 `art/requests/guides/robe_base/v1/`) | `art/inbox/guides/robe_base/robe_base.aseprite` | `art/requests/guides/robe_base/README.md` | `art/requests/guides/robe_base/draft/` (초안 — 검사 PASS) | 이동 부류 「로브」의 기준 마네킹. 로브 10개 시트의 이동 그림이 이 위에 그려진다 |
 | `gait/sheet_class_warrior_run` | **ACCEPTED** (2026-11-26 등록: A `5a6d506` + R5 손질 `40e5058`) | `art/inbox/gait/sheet_class_warrior_run_a.png` + `_b.png` | `art/requests/gait/run__class_warrior/README.md` | `guide_run_a/b.png` (마네킹 v2 그대로), `size_run_a/b.png` (대기 그림과 크기 맞춤) | 주인 11-26: 엔진이 대기 그림을 잘라 비트는 달리기는 찌그러져 보인다 → 마네킹 위 덧그리기. 받으면 `receive.py gait/sheet_class_warrior_run` → `add_gait.py sheet/class/warrior --gait run --pose art/requests/guides/run_base/v2/pose.json` |
 | `gait/sheet_captain_shadowqueen_run` | **ACCEPTED** (2026-11-26 등록, art-inbox `385e278`) | `art/inbox/gait/sheet_captain_shadowqueen_run_a.png` + `_b.png` | `art/requests/gait/run__captain_shadowqueen/README.md` | 위와 같음 | 니클라: 쌍검은 정수, 날은 손에서 뒤아래로, 먼 칼은 몸 뒤(대기 자세와 같은 예외) |
 | `review/xcheck_03` | **보류** (걷기 뼈대 질문 — 달리기 뼈대 초안이 나오면 그 3문항으로 바꿔 다시 올린다. 이미 답했다면 그대로 참고한다) | `art/inbox/NOTES.md` 「교차 검수 3」 (그림 없음) | `art/requests/review/xcheck_03/README.md` | `art/requests/review/xcheck_03/*.png` | 교차 검수 — 걷기 뼈대 v2 확정판 3문항에 OK/FIX 로 답한다. PC 세션은 손대지 않는다. |
@@ -127,14 +194,14 @@ GPT 는 `art/requests/GPT_STANDING.md`, PC 는 `tools/aseprite-mcp/pc/CLAUDE.md`
 - **건너뛰어진 항목**: 위 항목이 건너뛰어진 채 아래 항목이 두 번 납품되면 「지금 차례」에 이유를 묻는 줄을 넣는다(오르가는 다섯 번 건너뛰어진 뒤에야 물었다).
 - **뒤집힌 판정**: feedback.md 의 앞 절 제목에 "(뒤집힘 → 아래 ○○)" 를 덧붙인다.
 
-## 나중 손질 (PC) — 통과시켰지만 적어 둔 것 (PC 대기열이 비면 위에서부터 올린다)
+## 나중 손질 (이제 Antigravity) — 통과시켰지만 적어 둔 것 (PC 대기열이 비면 위에서부터 올린다)
 
 | 파일 | 손볼 것 | 상태 |
 |---|---|---|
 | `sheet_captain_bard.png` (리코) | 레이피어 날이 1px 짙은 회색이라 어두운 전장에서 흐리다 → 밝은 강철색(#c8ccd2 근처) 2px(원본 약 12px) | **끝 (`caebb20`)** |
-| `sheet_captain_frostjarl.png` (비요른) | 수염도끼 날이 작아 게임 크기에서 곡괭이처럼 보일 수 있다 → 날을 원본 약 30% 키우기(네 자세) | LATER |
-| `sheet_hero_kai.png` (카이) | 타격 자세에서 시위 당긴 손이 뒤로 빠지는 폭이 작아 준비·타격이 덜 구분된다 | LATER |
+| `sheet_captain_frostjarl.png` (비요른) | 수염도끼 날이 작아 게임 크기에서 곡괭이처럼 보일 수 있다 → 날을 원본 약 30% 키우기(네 자세) | **올림 (11-27, Antigravity)** |
+| `sheet_hero_kai.png` (카이) | 타격 자세에서 시위 당긴 손이 뒤로 빠지는 폭이 작아 준비·타격이 덜 구분된다 | **올림 (11-27, Antigravity)** |
 | `sheet_monster_giant-spider.png` | (다리를 시안처럼 더 검게 — 주인이 "이대로 좋다"고 해서 하지 않는다) | **안 함 (11-26)** |
-| `sheet_monster_skeleton.png` | 찌르기 자세가 칸 오른쪽 끝에 닿아 2px 밀려 들어간다 (자세를 약간 좁히기) | LATER |
-| `sheet_monster_desert-bandit.png` | 타격 칼끝과 피격 자세 사이가 32px 안(검사 FAIL, 원래부터 — 변환은 정상). 피격 자세를 오른쪽으로 원본 12px | LATER (알려진 FAIL) |
+| `sheet_monster_skeleton.png` | 찌르기 자세가 칸 오른쪽 끝에 닿아 2px 밀려 들어간다 (자세를 약간 좁히기) | **올림 (11-27, Antigravity)** |
+| `sheet_monster_desert-bandit.png` | 타격 칼끝과 피격 자세 사이가 32px 안(검사 FAIL, 원래부터 — 변환은 정상). 피격 자세를 오른쪽으로 원본 12px | **올림 (11-27, Antigravity)** |
 | 그 밖의 메모 | feedback.md 의 "급하지 않음·다음 손질 때" 줄들(세라핀·그롬·아스텔·오스윈·진·이사벨) — 올리기 전에 게임 화면에서 다시 확인 | 확인 필요 |

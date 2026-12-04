@@ -1,7 +1,10 @@
 // 실시간 집단 전투
-// 용병대장 1 + 대원 2~3으로 이루어진 부대가 양쪽 최대 3개씩(3vs3) 전장에서 스스로 판단해 싸운다.
+// 용병대장 1 + 부관 1 + 대원 3으로 이루어진 부대(5인 용병대, 2026-12-02)가 양쪽 최대 3개씩(3vs3) 전장에서 스스로 판단해 싸운다.
 // 의뢰의 결과(대성공/성공/실패/대실패)는 판정에서 정해지고, 전투는 시드를 바꿔 가며 실제로
 // 시뮬레이션해 그 결과가 나오는 판을 찾아 재생한다. 연출을 위해 짜 맞춘 각본은 없다.
+// 능력치 전투(run): 출격 때 굳힌 편성(spec, js/muster.js)의 체력·공격·방어로 한 판을 그대로 돌려 기록을 낸다.
+// 기본(Game.RESOLVE 'roll')에서는 그림자로만 쓴다 — 화면의 전투와 의뢰 결과는 위의 옛 방식 그대로다 (docs/plans/battle_stats/stage01_notes.md).
+// 전투 모드('battle')에서는 이 전투가 결과를 정하고, 화면은 같은 편성으로 같은 판을 재생한다 (stage3_notes.md).
 'use strict';
 
 const Battle = (() => {
@@ -36,6 +39,10 @@ const Battle = (() => {
   const MAX_TIME = 90;               // 시간 제한(초)
   const END_HOLD = 2.2;              // 결판 후 화면 유지(초)
   const ATK_SCALE = 0.55;            // 전투가 너무 빨리 끝나지 않게
+  // 능력치 전투(전투 판정 모드)의 숫자는 옛 연출의 1/10 쯤이라 피해 숫자가 거의 1·0 이다. 화면에만 ×SHOW_K 로 보여 준다
+  // (떠오르는 피해 숫자, 단원 카드의 전투 체력·공격·방어, 보고서의 공헌). 계산·기록·해시에는 쓰지 않는다.
+  const SHOW_K = 10;
+  const showNum = (v) => (v > 0 ? Math.max(1, Math.round(v * SHOW_K)) : 0);
 
   // 직업(싸움 방식)별 기본 능력치 (강도 1 기준). 공격 방식·사거리·재사용은 스킬이 정한다.
   const CLASS_STATS = {
@@ -73,6 +80,8 @@ const Battle = (() => {
 
 
   let raf = null;
+  let cancelSheetWait = null;
+  let lastSt = null;   // 마지막으로 재생한 전투 상태 (Battle.last)
 
   // ───────── 시드 난수 ─────────
   function rng(seed) {
@@ -527,9 +536,9 @@ const Battle = (() => {
   }
 
   // ───────── 부대 편성 ─────────
-  // 양쪽 최대 3개 부대, 부대마다 3~4명(대장 1 + 2~3). 큰 도트(약 32×16 논리 단위)로 그려도 읽히는 규모.
+  // 양쪽 최대 3개 부대, 부대마다 3~5명(대장 1 + 부관 1 + 대원 3, 적 무리는 우두머리 + 3~4). 큰 도트(약 32×16 논리 단위)로 그려도 읽히는 규모.
   const MAX_GROUPS = 3;              // 한 진영의 최대 부대 수
-  const GROUP_MIN = 3, GROUP_MAX = 4; // 부대 인원 (대장 포함)
+  const GROUP_MIN = 3, GROUP_MAX = 5; // 부대 인원 (대장 포함)
   // 적 부대 수: 낮은 난이도 2개, ★5 이상·결전·최종 결전·보스 3개
   const enemyGroupsFor = (q) => (q.campaign || q.final || q.boss || q.level >= 5 ? 3 : 2);
 
@@ -549,10 +558,10 @@ const Battle = (() => {
     (report.companies || []).forEach((c) => {
       if (groups.length >= MAX_GROUPS) return;
       if (c.own && c.members) {
-        // 대장 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
-        const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0)
+        // 대장 → 부관 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
+        const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || (b.aide ? 1 : 0) - (a.aide ? 1 : 0)
           || (deadIds.has(b.id) ? 1 : 0) - (deadIds.has(a.id) ? 1 : 0) || b.level - a.level);
-        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null }));
+        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, p: m.p, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null, aide: m.aide || undefined, ult: m.ult || undefined }));
         // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다
         looksFor(c.color, Math.max(0, GROUP_MIN - units.length)).forEach((lk) => units.push({ look: lk, cls: lk.cls, str: 0.7, recruit: true }));
         groups.push({ side: 0, name: c.name, color: c.color, player: true, units });
@@ -560,6 +569,8 @@ const Battle = (() => {
         const n = clamp(c.size || GROUP_MIN, GROUP_MIN, GROUP_MAX);
         const units = [{ look: c.look, cls: c.look.cls, str: 0.9 + c.level * 0.03 }];
         looksFor(c.color, n - 1).forEach((lk) => units.push({ look: lk, cls: lk.cls, str: 0.8 + c.level * 0.025 }));
+        // 외부 용병단의 직업 단계 패시브 (P2, js/muster.js 와 같은 규칙. 옛 보고서는 번호가 없어 0)
+        if (typeof extPassives !== 'undefined') units.forEach((u, j) => { const ps = extPassives(u.cls, c.level || 1, c.id || 0, j); if (ps) u.p = ps; });
         groups.push({ side: 0, name: c.name, color: c.color, player: true, ext: true, betray: c.betrayed, units });
       }
     });
@@ -581,7 +592,7 @@ const Battle = (() => {
     const ally = FACTIONS[issuer] && !FACTIONS[issuer].neutral ? issuer : null;
     for (let i = 0; i < allyFill; i++) {
       const f = ally || 'locals';
-      const n = rInt(r, GROUP_MIN, GROUP_MAX);
+      const n = rInt(r, GROUP_MIN + 1, GROUP_MAX);   // 지원 부대 4~5명 (js/muster.js 와 같다)
       const base = rInt(r, 0, 99); // 부대마다 한 번: 세력의 병과 순서대로 섞인다 (사제만 넷인 부대가 없게)
       const units = Array.from({ length: n }, (_, k) => {
         const lk = UI.h.soldierLook(f, base + k);
@@ -590,7 +601,7 @@ const Battle = (() => {
       groups.push({ side: 0, name: ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units });
     }
 
-    // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3
+    // 적군: 2~3개 부대, 부대마다 우두머리 + 3~4 (js/muster.js 와 같다)
     if (q.enemy) {
       const def = ENEMIES[q.enemy] || {};
       const cal = FACTIONS[q.target] && FACTIONS[q.target].calamity ? q.target : null;
@@ -601,7 +612,7 @@ const Battle = (() => {
         const lead = i === 0 ? q.enemy : (def.boss ? rPick(r, pool) : q.enemy);
         const ldef = ENEMIES[lead] || {};
         const units = [{ mon: lead, scale: ldef.boss ? 3 : 2, str: ldef.boss ? 1.4 : 1.1, boss: !!ldef.boss, bigMon: true }];
-        const n = ldef.boss ? rInt(r, 2, 3) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN - 1, GROUP_MAX - 1) + extra);
+        const n = ldef.boss ? rInt(r, 3, 4) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         for (let k = 0; k < n; k++) {
           const m = minion();
           units.push({ mon: m, scale: ENEMIES[m] && ENEMIES[m].big ? 2 : 1, str: 1, bigMon: !!(ENEMIES[m] && ENEMIES[m].big) });
@@ -611,7 +622,7 @@ const Battle = (() => {
     } else {
       const f = q.target || q.issuer;
       for (let i = 0; i < enemyN; i++) {
-        const n = Math.min(GROUP_MAX, rInt(r, GROUP_MIN, GROUP_MAX) + extra);
+        const n = 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         const base = rInt(r, 0, 99);
         const units = Array.from({ length: n }, (_, k) => {
           const lk = UI.h.soldierLook(f, base + k);
@@ -620,15 +631,64 @@ const Battle = (() => {
         groups.push({ side: 1, name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units });
       }
     }
+    tbHeroPlan(q, groups);
     return groups;
+  }
+  // 세계 2 봉인의 속삭임 (M6, js/muster.js 와 같은 자리): 굴림 모드의 재생에도 영웅을 세운다 — 적대(영웅 토벌·지휘)는 적 첫 부대의 우두머리,
+  // 편승(그 세력의 의뢰)은 아군 지원 부대의 우두머리 (지원 부대가 없으면 그 세력 병사 셋과 한 부대 — 진영당 3부대 안에서만). 출격 뒤 꺾였거나 흩어진 영웅이어도 그 전투에는 있었다.
+  // 난수를 쓰지 않는다
+  function tbHeroPlan(q, groups) {
+    const tb = typeof Game !== 'undefined' && Game.state && Game.state.tiebreak;
+    if (!tb || !tb.heroes) return;
+    const unitOf = (h, ally) => (h.kind === 'leader'
+      ? { mon: h.name, scale: ally ? 2 : 3, str: ally ? 1.2 : 1.4, boss: !ally, bigMon: true, named: ally ? h.name : undefined }
+      : { look: { cls: CAPTAIN_CLASSES[h.cap].style, cap: h.cap, ...CAPTAINS[h.cap].look }, cls: CAPTAIN_CLASSES[h.cap].style, named: h.name, unique: true,
+        capKey: h.cap, art: ally ? `portrait/captain/${h.cap}` : null,
+        // 대장 키트 (P3, Q7 — js/muster.js tbHeroUnit 과 같다): 그 대장의 기본기·특기, 지휘 패시브, 궁극기. 적이면 대신 강도 ×ULT_TUNE.tbK
+        sk: CAPTAIN_CLASSES[h.cap].acts, p: CAPTAIN_CLASSES[h.cap].lead.p ? [CAPTAIN_CLASSES[h.cap].lead.p] : undefined,
+        ult: CAPTAIN_CLASSES[h.cap].ult ? { key: h.cap, pow: 1 } : undefined, str: 1.25 * (CAPTAIN_CLASSES[h.cap].ult && !ally ? ULT_TUNE.tbK : 1) });
+    const fi = q.tbHero != null ? q.tbHero : q.tbLead;
+    const foe = fi != null && tb.heroes[fi], g1 = foe && groups.find((g) => g.side === 1);
+    if (g1) { g1.units[0] = unitOf(foe, false); g1.name = `${foe.name}의 부대 (${FACTIONS[tb.f].short})`; }
+    const ally = q.tbAlly != null && tb.heroes[q.tbAlly];
+    if (ally && FACTIONS[q.issuer]) {
+      const F = FACTIONS[q.issuer];
+      let g = groups.find((x) => x.side === 0 && !x.player);
+      if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
+        g = { side: 0, name: '', color: F.color, units: [null, ...[1, 2, 3].map((k) => { const lk = UI.h.soldierLook(q.issuer, q.id + k); return { look: lk, cls: lk.cls, str: 0.85 }; })] };
+        groups.push(g);
+      }
+      if (g) {   // 진영당 최대 MAX_GROUPS 부대: 보낸 용병단이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (js/muster.js 와 같다)
+        g.units[0] = unitOf(ally, true);
+        g.name = `${ally.name}의 부대 (${F.short})`;
+      }
+    }
+  }
+
+  // 대형 (5인 용병대 P1, 설계안 §7 「진형(5칸)」): 대장(부대의 첫 자리)은 뒤 가운데, 앞줄 셋(위·아래·맨 앞), 뒷줄 둘(위·아래).
+  // 근접은 앞줄부터, 원거리·치유는 뒷줄부터 서고, 그 줄이 차면 다른 줄로. [가로(앞쪽 +), 깊이]. 모든 쌍이 같은 편 최소 간격(SEP_X·SEP_Y 18) 이상이고
+  // 세로는 ±10 안 (3부대 띠의 세로 간격 30). 여섯째부터는 뒷줄 뒤로 늘어선다 (옛 큰 용병단의 재생용)
+  const FORM_CAP = [-8, 0];
+  const FORM_FRONT = [[10, -10], [10, 10], [28, 0]];
+  const FORM_BACK = [[-26, -9], [-26, 9]];
+  // kits: 부대 단원마다 스킬 목록 (첫 자리 = 대장). -> 단원마다 [가로, 깊이]
+  function formation(kits) {
+    const front = FORM_FRONT.slice(), back = FORM_BACK.slice();
+    return kits.map((sk, k) => {
+      if (k === 0) return FORM_CAP;
+      const b = sk && sk[0], melee = b && b.tgt !== 'hurt' && !b.shot;
+      const first = melee ? front : back, other = melee ? back : front;
+      return first.shift() || other.shift() || [-44 - 18 * (k - 5), k % 2 ? -9 : 9];
+    });
   }
 
   // ───────── 시뮬레이션 ─────────
   // groups: plan() 결과, bias: 적 강도 배율, seed: 전투 난수
-  function setup(groups, bias, seed) {
+  // real: 능력치 전투일 때의 편성(spec). 유닛마다 굳혀 둔 st { hp, atk, def } 를 그대로 쓰고 강도(str)·bias 는 쓰지 않는다.
+  function setup(groups, bias, seed, real) {
     const r = rng(seed);
     const units = [];
-    const gs = groups.map((g, gi) => ({ ...g, id: gi, side: g.side, units: [], routed: false, captain: null, flipped: false }));
+    const gs = groups.map((g, gi) => ({ ...g, id: gi, side: g.side, units: [], routed: false, captain: null, flipped: false, downs: 0, revives: 0, heir: null, routMul: 1 }));
     const bySide = [gs.filter((g) => g.side === 0), gs.filter((g) => g.side === 1)];
     bySide.forEach((list, side) => {
       list.forEach((g, i) => {
@@ -636,34 +696,40 @@ const Battle = (() => {
         const cy = TOP + ((BOTTOM - TOP) * (i + 0.5)) / list.length;
         const back = list.length === 3 && i === 1 ? 14 : 0;
         const cx = side === 0 ? 58 - back : W - 58 + back;
+        // 스킬: 직속 단원은 자기 스킬, 그 밖에는 직업 기본기 (+ 부대장은 범용 특기)
+        const skillsOfUd = (ud, captain) => {
+          if (ud.sk) return ud.sk;
+          if (ud.mon) return monsterSkills(ud);
+          const basic = (CLASS_SKILLS[ud.cls] || CLASS_SKILLS.warrior).b;
+          return captain ? [basic, GENERIC_SPECIAL[ud.cls] || GENERIC_SPECIAL.warrior] : [basic];
+        };
+        const kits = groups[g.id].units.map((ud, k) => skillsOfUd(ud, k === 0));
+        const slots = formation(kits);
         g.units = groups[g.id].units.map((ud, k) => {
           const captain = k === 0;
           const base = ud.mon ? { ...MONSTER_STATS } : { ...(CLASS_STATS[ud.cls] || CLASS_STATS.warrior) };
           if (ud.mon && ud.bigMon) { base.hp *= ud.boss ? 7 : 2.6; base.atk *= ud.boss ? 2.4 : 1.6; base.speed *= 0.85; }
-          // 스킬: 직속 단원은 자기 스킬, 그 밖에는 직업 기본기 (+ 부대장은 범용 특기)
-          let skills = ud.sk;
-          if (!skills) {
-            if (ud.mon) skills = monsterSkills(ud);
-            else {
-              const basic = (CLASS_SKILLS[ud.cls] || CLASS_SKILLS.warrior).b;
-              skills = captain ? [basic, GENERIC_SPECIAL[ud.cls] || GENERIC_SPECIAL.warrior] : [basic];
-            }
-          }
+          const skills = kits[k];
           let str = ud.str * (side === 1 ? bias : 1);
           if (captain) str *= 1.15;
           if (ud.doomed) str *= 0.6;
-          const hp = base.hp * str * (captain && !ud.mon ? 1.6 : 1) * (ud.unique ? 1.15 : 1);
-          // 대형: 대장이 뒤 가운데, 대원 둘이 앞 위아래, 셋째는 맨 앞 (큰 도트끼리 겹치지 않는 간격: SEP_X·SEP_Y 타원 밖)
+          const S = real ? ud.st : null;
+          if (S && ud.mon && Stats.ARCH[ud.arch]) base.speed = Stats.ARCH[ud.arch].speed;   // 괴물의 속도는 틀이 정한다
+          // 전투 패시브 (P2): 능력치 전투는 muster 가 self 곱을 st 에 이미 구웠다. 굴림 재생(강도 str)만 여기서 곱한다
+          const pv = typeof mergePassives !== 'undefined' ? mergePassives(ud.p) : null;
+          const hp = (S ? S.hp : base.hp * str * (captain && !ud.mon ? 1.6 : 1) * (ud.unique ? 1.15 : 1)) * (pv && !S ? pv.self.hp : 1);
           const fwd = side === 0 ? 1 : -1;
-          const SLOT = [[-8, 0], [10, -10], [10, 10], [28, 0]];
-          const [sx, sy] = SLOT[k] || [-8 - 18 * (k - 3), k % 2 ? -10 : 10];
+          const [sx, sy] = slots[k];
           const ox = fwd * sx, oy = sy;
           const unit = {
             g, side, captain, ...ud,
             x: cx + ox + (r() - 0.5) * 4, y: clamp(cy + oy + (r() - 0.5) * 4, TOP, BOTTOM),
-            hp, maxHp: hp, atk: base.atk * str * ATK_SCALE, healPow: HEAL_POWER * str * ATK_SCALE, speed: base.speed * (0.9 + r() * 0.2),
-            skills: skills.map((sk, i) => ({ ...sk, left: i === 0 ? r() * sk.cd : sk.cd * (0.3 + r() * 0.5) })),
+            hp, maxHp: hp, atk: S ? S.atk : base.atk * str * ATK_SCALE * (pv ? pv.self.atk : 1), def: S ? S.def : 0,
+            healPow: S ? S.atk * Stats.KN.HEAL_K : HEAL_POWER * str * ATK_SCALE, speed: base.speed * (0.9 + r() * 0.2),
+            dealt: 0, taken: 0, healed: 0, kills: 0,   // 전투 기록용 (계산에는 쓰지 않는다)
+            skills: skills.map((sk, i) => passiveSkill({ ...sk, left: i === 0 ? r() * sk.cd : sk.cd * (0.3 + r() * 0.5) }, i, pv)),
             buffs: [], stunUntil: 0, slowUntil: 0,
+            pv, pa: PA0, shield: 0, dots: null, silenceUntil: 0, stealthUntil: pv ? pv.stealth : 0, tauntBy: null, tauntUntil: 0,
             alive: true, fled: false, target: null, retarget: r() * 0.5, face: side === 0 ? 1 : -1,
             moving: false, lunge: 0, flash: 0, downAt: 0, walk: r() * 10,
           };
@@ -675,15 +741,20 @@ const Battle = (() => {
         g.captain = g.units[0];
       });
     });
-    return { r, units, groups: gs, shots: [], fx: [], t: 0, over: false, winner: null, endT: 0, events: [], cutins: [] };
+    const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
+      real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
+    passiveStart(st);
+    ultStart(st);
+    return st;
   }
 
   const groupAlive = (g) => g.units.filter((u) => u.alive && !u.fled);
   const sideActive = (st, side) => st.groups.some((g) => g.side === side && !g.routed && groupAlive(g).length);
   // Math.hypot 은 느려서 (전투 찾기가 한 판을 여러 번 시뮬레이션한다) 제곱근으로 직접 잰다
-  const dist = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); };
-  const len2 = (x, y) => Math.sqrt(x * x + y * y);
-  const meleeDist = (a, b) => { const dx = a.x - b.x, dy = (a.y - b.y) * DEPTH; return Math.sqrt(dx * dx + dy * dy); };
+  const { sqrt, max, min, abs } = Math;
+  const dist = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return sqrt(dx * dx + dy * dy); };
+  const len2 = (x, y) => sqrt(x * x + y * y);
+  const meleeDist = (a, b) => { const dx = a.x - b.x, dy = (a.y - b.y) * DEPTH; return sqrt(dx * dx + dy * dy); };
   const sizeOf = (u) => (u.scale > 1 ? u.scale * 4 : 0);
   const isMelee = (u) => !u.healer && !u.skills[0].shot;
 
@@ -693,7 +764,10 @@ const Battle = (() => {
   const slotFree = (t, i, u) => { const a = t.slots[i]; return !a || a === u || !holdsSlot(a, t, i); };
   const slotAt = (t, i, s) => {
     const [ox, oy] = MELEE_SLOTS[i];
-    return { x: t.x + (ox >= 0 ? s : -s) * (Math.abs(ox) + sizeOf(t)), y: clamp(t.y + oy, TOP, BOTTOM) };
+    const y = clamp(t.y + oy, TOP, BOTTOM), ny = (y - t.y) / (SEP_FOE_Y + sizeOf(t) * 0.5);
+    // 위·아래 경계에 눌려 자리가 목표에 가까워지면 그만큼 옆으로 물린다 (적과의 간격 타원 밖)
+    const ax = max(abs(ox) + sizeOf(t), (SEP_FOE_X + sizeOf(t) * 0.75) * sqrt(max(0, 1.08 - ny * ny)));
+    return { x: t.x + (ox >= 0 ? s : -s) * ax, y };
   };
   // 목표 곁에 이미 붙은 다른 근접 공격자 수 (다 찼으면 Infinity)
   function crowdOf(t, u) {
@@ -702,8 +776,19 @@ const Battle = (() => {
     for (let i = 0; i < slotCount(t); i++) if (!slotFree(t, i, u)) n++;
     return n >= meleeCap(t) ? Infinity : n;
   }
+  // 자리를 고를 때, 이미 다른 몸이 서 있는 자리는 건너뛴다 (가 봐야 비켜 달라고 밀 수밖에 없다)
+  function spotTaken(p, u, t, live) {
+    for (const o of live) {
+      if (o.x <= p.x - 29 || o.x >= p.x + 29 || o.y <= p.y - 24 || o.y >= p.y + 24 || o === u || o === t || !o.alive || o.moving) continue;
+      const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
+      const mx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, my = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const dx = (o.x - p.x) / mx, dy = (o.y - p.y) / my;
+      if (dx * dx + dy * dy < 0.64) return true;
+    }
+    return false;
+  }
   // u 가 t 를 칠 자리 (자리가 다 찼으면 null)
-  function slotPos(t, u) {
+  function slotPos(t, u, live) {
     if (!t.slots) t.slots = [];
     if (u.slotOf !== t || u.slot < 0 || t.slots[u.slot] !== u) {
       // 새로 자리를 잡는다: 빈자리 중 가장 가까운 곳. 다가오는 쪽(왼쪽/오른쪽)은 이때 정해 둔다.
@@ -713,7 +798,7 @@ const Battle = (() => {
       for (let i = 0; i < slotCount(t) && !full; i++) {
         if (!slotFree(t, i, u)) continue;
         const p = slotAt(t, i, s);
-        const d = len2(p.x - u.x, p.y - u.y);
+        const d = len2(p.x - u.x, p.y - u.y) + (spotTaken(p, u, t, live) ? 1000 : 0);
         if (d < bd) { bd = d; best = i; }
       }
       u.slotOf = t; u.slot = best; u.slotSide = s;
@@ -722,65 +807,1241 @@ const Battle = (() => {
     }
     return slotAt(t, u.slot, u.slotSide);
   }
+
+  // 길 비키기: 가는 길 앞에 서 있는 몸(아군·적, 내 목표는 빼고)이 있으면 그 옆을 겨눠 돌아간다 (밀고 지나가지 않게).
+  // 피할 쪽은 한 번 정하면 같은 몸을 지날 때까지 유지한다 (좌우로 떨지 않게). 위·아래 경계 밖으로는 돌지 않는다.
+  const STEER_LOOK = 2.2, STEER_CLR = 1.2;
+  function steer(u, live, mx, my, gx, gy, tg) {
+    const ml = len2(mx, my) || 1, dx = mx / ml, dy = my / ml;
+    let best = null, bA = Infinity, bLat = 0, bMX = 0, bMY = 0, bnx = 0, bny = 0;
+    const rxMax = STEER_LOOK * (SEP_X + (sizeOf(u) + 12) * 0.75);
+    const ryMax = STEER_LOOK * (SEP_Y + (sizeOf(u) + 12) * 0.5);
+    for (const o of live) {
+      if (o.x <= u.x - rxMax || o.x >= u.x + rxMax || o.y <= u.y - ryMax || o.y >= u.y + ryMax) continue;
+      if (o === u || o === tg || !o.alive || o.fled || (o.side === u.side && (u.g.routed || o.g.routed))) continue;
+      if (u.sq && o.side === u.side && !o.moving) continue;   // 비집고 지나가는 중 (SQUEEZE): 서 있는 아군은 돌아가지 않는다
+      if (o.moving && (o.vx || 0) * dx + (o.vy || 0) * dy > 0.7 * u.speed * DT) continue;  // 같은 쪽으로 비슷하게 가는 몸은 따라간다
+      const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
+      const MX = (same ? SEP_X : SEP_FOE_X) + big * 0.75, MY = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const rx = (o.x - u.x) / MX, ry = (o.y - u.y) / MY;
+      if (rx > STEER_LOOK || rx < -STEER_LOOK || ry > STEER_LOOK || ry < -STEER_LOOK) continue;
+      let nx = dx / MX, ny = dy / MY; const nl = len2(nx, ny) || 1; nx /= nl; ny /= nl;
+      const along = rx * nx + ry * ny;
+      if (along <= 0 || along > STEER_LOOK || along >= bA) continue;
+      const lat = -rx * ny + ry * nx;
+      if (lat >= 1 || lat <= -1) continue;
+      const gAlong = ((gx - u.x) / MX) * nx + ((gy - u.y) / MY) * ny;
+      if (gAlong < along - 0.6) continue;           // 목적지가 그 몸보다 앞이면 피할 것 없다
+      best = o; bA = along; bLat = lat; bMX = MX; bMY = MY; bnx = nx; bny = ny;
+    }
+    if (!best) { u.avoid = null; return null; }
+    let s = u.avoid && u.avoid.o === best ? u.avoid.s : (bLat > 0.08 ? -1 : bLat < -0.08 ? 1 : (u.y < (TOP + BOTTOM) / 2 ? 1 : -1) * (bny >= 0 ? 1 : -1) || 1);
+    const way = (k) => ({ x: best.x + k * -bny * STEER_CLR * bMX, y: best.y + k * bnx * STEER_CLR * bMY });
+    let w = way(s);
+    if (w.y < TOP || w.y > BOTTOM) { const w2 = way(-s); if (w2.y >= TOP && w2.y <= BOTTOM) { s = -s; w = w2; } else w.y = clamp(w.y, TOP, BOTTOM); }
+    u.avoid = { o: best, s };
+    let ax = w.x - u.x, ay = w.y - u.y; const al = len2(ax, ay) || 1; ax /= al; ay /= al;
+    if (ax * dx + ay * dy < 0) { ax = s * -dy; ay = s * dx; }   // 뒤로 돌지는 않는다: 옆으로 비킨다
+    return [ax, ay];
+  }
+  const GHOST_FAR = 20;
+  const SQUEEZE = 2;                 // 거듭 막힌 걸음이 서 있는 아군을 지나갈 수 있는 시간(초)
+  const GAIN = 2, STALL = 3;         // 닿지 못한 걸음이 목표와의 거리를 GAIN(px)도 못 줄인 채 STALL 초를 걸으면 막힌 것으로 친다
+  // 주인 지적(2026-11-28): 근접 적에게 붙은 원거리 유닛이 화면 끝까지 몸으로 밀려 가는 것처럼 보였다. 까닭은 겹침이 아니라 뒷걸음이었다 —
+  // 0.6배 빠르기로 쉬지 않고 물러나는 원거리를 더 빠른 근접이 사거리 끝(약 16px)에 붙어 따라와, 둘이 함께 평균 50px 을 미끄러져 가장자리에 박혔다.
+  // 주인 기준: 쫓고 쫓기는 것은 괜찮지만 몸으로 밀리는 것처럼 보이면 안 된다 (근접이 제자리에서 휘두르는 동안 원거리가 빠지는 것은 괜찮다).
+  const HOLD = 0.35;                 // 공격·치유를 쓴 몸은 그 동작(화면 0.28~0.5초) 동안 제자리에 선다 — 휘두르며·쏘며 미끄러지지 않게
+  const BACK_ROOM = 30, BACK_ROOM_Y = 12;   // 물러나는 원거리는 가장자리에서 이만큼 안쪽까지만 간다 (그 앞에서는 선 채로 싸우거나 옆으로 비킨다)
+  // 2판 (주인 검토 2026-11-28): 1판은 휘두르는 틱에 곧바로 물러나, 맞아 번쩍이는 몸이 휘두르는 그림과 겹친 채 6px 씩 뒤로 빠졌다 — 한 대씩 맞아 밀려나는 것처럼 보였고
+  // 물러날 때마다 두 번 돌아섰다 (마법사 11초에 30번). 이제 물러서기는 한 번의 「달리기」다:
+  //  · 맞는 반응(번쩍임·흔들림 0.18초)이 제자리에서 끝난 뒤(RUN_DELAY) 시작한다 — 나를 노리고 붙은 근접 적이 모두 회복 중일 때만
+  //    (마지막 공격에서 RUN_DELAY 가 지났고 다음 공격까지 RUN_SAFE 넘게 남았다, 또는 기절). 달리는 몸은 근접 공격 거리를 0.1초 안에 벗어난다.
+  //  · 한 번 달리면 RUN_MIN~RUN_MAX 초 동안 이어 달린다 (근접 공격 거리에서 RUN_GAP_OK 만큼 벌어졌거나, RUN_MIN 이 지나 쏠 준비가 됐으면 멈춘다).
+  //    달리는 동안은 쏘지 않는다: 다 달린 뒤 한 번 돌아서서 쏜다. 다음 달리기는 RUN_REST 초 뒤부터 (그 사이에는 선 채로 쏘고 맞는다).
+  //  · 달아나는 표적 곁(RUN_NEAR 안)의 근접 적은 그 달리기가 끝날 때까지 제자리에서 기다렸다가 쫓는다 — 함께 붙어 움직이지 않는다 (몸으로 미는 것처럼 보이지 않게).
+  // 빠르기는 그대로다 (달리기는 제 빠르기).
+  const RETARGET_KEEP = 12;          // 원거리 표적 바꾸기의 여유(px, 위 목표 재선정 점수)
+  const RUN_DELAY = 0.2, RUN_PAD = 4, RUN_SAFE = 0.3, RUN_MIN = 0.55, RUN_MAX = 0.8, RUN_GAP_OK = 16, RUN_REST = 2.5, RUN_NEAR = 30;
+  // 원거리 u 가 물러날 방향 (물러나지 않으면 null). dir 이 없으면 새로 달리기를 시작하는 것이다: 붙은 근접 적이 모두 회복 중인지 보고,
+  // 표적과 가까이 붙은 근접 적들 모두에게서 멀어지는 쪽을 고른 뒤 아군 쪽(아군 무리의 가운데)으로 반쯤 꺾는다 — 양쪽에서 붙었으면 달리지 않는다.
+  // dir(달리기를 시작할 때 고른 방향)이 있으면 그 방향을 그대로 쓴다 (달리는 도중에 돌아서지 않게).
+  // 가장자리로 가는 성분은 BACK_ROOM 앞에서 지운다. 적(표적) 쪽으로는 가지 않는다.
+  function backOff(st, u, live, dx, dy, d, dir) {
+    let ax, ay;
+    if (dir) { ax = dir[0]; ay = dir[1]; }
+    else {
+      if (st.t - (u.hitT == null ? -9 : u.hitT) < RUN_DELAY - 1e-6) return null;   // 맞은 반응(번쩍임)이 아직 끝나지 않았다 — 누구에게 맞았든
+      // 날아오는 화살·마법이 곧 닿으면 그것도 맞은 것으로 친다 (탄은 유닛 이동 뒤에 처리되므로 hitT 로는 이 틱의 명중을 못 본다)
+      for (const sh of st.shots) if (sh.to === u && !sh.heal && len2(sh.to.x - sh.x, sh.to.y - 9 - sh.y) <= sh.speed * RUN_DELAY) return null;
+      ax = -dx / d; ay = -dy / d;
+      for (const e of live) {
+        if (e.side === u.side || e.g.routed || !isMelee(e)) continue;
+        const md = meleeDist(e, u) - sizeOf(e), near = (e.skills[0].range + BODY) * 2, sp = e.skills[1];
+        // 곁의 근접 적의 특기가 곧 준비된다: 특기는 닿는 아무에게나 먼저 쓴다 (돌진은 60px 밖에서도)
+        if (sp && sp.tgt !== 'hurt' && e.stunUntil <= st.t && sp.left < RUN_SAFE && md < (sp.dash ? max(near, 60) : near)) return null;
+        if (md >= near) continue;
+        if (e.stunUntil <= st.t) {
+          if (e.target === u && (st.t < (e.hold || -9) - HOLD + RUN_DELAY || e.skills[0].left < RUN_SAFE)) return null;
+          // 다른 몸을 노리는 근접도 공격이 곧 준비되고 나에게 닿는 거리면 이번 틱 뒤쪽에서 나로 표적을 바꿔 칠 수 있다 (나보다 뒤에 움직이는 몸) — 그때도 달리지 않는다
+          if (e.target !== u && e.skills[0].left < RUN_SAFE && md + sizeOf(e) <= e.skills[0].range + sizeOf(u) + BODY + RUN_PAD) return null;
+        }
+        if (e === u.target) continue;
+        const ex = u.x - e.x, ey = u.y - e.y, el = len2(ex, ey) || 1;
+        ax += ex / el; ay += ey / el;
+      }
+      let cx = 0, cy = 0, n = 0;
+      for (const a of live) if (a.side === u.side && a !== u && !a.g.routed) { cx += a.x; cy += a.y; n++; }
+      if (n) { const bx = cx / n - u.x, by = cy / n - u.y, bl = len2(bx, by); if (bl > 1) { ax += (bx / bl) * 0.5; ay += (by / bl) * 0.5; } }
+    }
+    // 새로 달리기 시작할 때는 RUN_LOOK px 앞의 자리로 가장자리를 본다 — 한두 걸음 만에 BACK_ROOM 에 걸려 멈추면 돌아서기만 두 번 한다
+    const e = EDGE + sizeOf(u) * EDGE_BIG, l0 = dir ? 0 : RUN_LOOK / (len2(ax, ay) || 1), x = u.x + ax * l0, y = u.y + ay * l0;
+    if ((ax < 0 && x < e + BACK_ROOM) || (ax > 0 && x > W - e - BACK_ROOM)) ax = 0;
+    if ((ay < 0 && y < TOP + BACK_ROOM_Y) || (ay > 0 && y > BOTTOM - BACK_ROOM_Y)) ay = 0;
+    const l = len2(ax, ay);
+    if (l < 0.35 || ax * dx + ay * dy > 0) return null;
+    return [ax / l, ay / l];
+  }
+  // 달리기를 이어 갈지: 나를 노리는 가까운 근접 적과의 틈(그 적의 공격 거리 밖으로 벌어진 px)과 따라붙었는지.
+  // 앞이 막혀 지난 틱에 달린 쪽으로 걸음의 3할도 못 나아갔으면 (몸에 막혀 떠밀리면) 멈춘다 — 달리는 쪽과 반대로 미끄러지지 않게
+  function keepRunning(st, u, live, basic) {
+    const el = st.t - u.run;
+    if (el >= RUN_MAX || u.blocked > 0) return false;
+    if (el > DT * 1.5 && (u.vx || 0) * u.runDir[0] + (u.vy || 0) * u.runDir[1] < u.speed * DT * 0.3) return false;
+    let gap = Infinity;
+    for (const e of live) {
+      if (e.side === u.side || e.target !== u || e.g.routed || !isMelee(e)) continue;
+      const g = meleeDist(e, u) - (e.skills[0].range + sizeOf(u) + BODY);
+      if (g < gap) gap = g;
+      if (g < 3 && e.moving && st.t - u.run > 0.15) return false;   // 따라붙었다: 선다
+    }
+    return el < RUN_MIN || (gap < RUN_GAP_OK && basic.left > 0);
+  }
+  // 달릴 쪽 RUN_LOOK px 앞에 몸(아군·적)이 깊이 서 있으면 달리기를 시작하지 않는다 — 몇 걸음 만에 막혀 서면 돌아서기만 두 번 한다
+  const RUN_LOOK = 10;
+  function clearAhead(u, live, mx, my) {
+    const px = u.x + mx * RUN_LOOK, py = u.y + my * RUN_LOOK;
+    for (const o of live) {
+      if (o === u || o.x <= px - 36 || o.x >= px + 36 || o.y <= py - 30 || o.y >= py + 30) continue;
+      const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
+      const sx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, sy = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const ox = o.x - u.x, oy = o.y - u.y;
+      if (ox * mx + oy * my <= 0) continue;   // 뒤나 옆에 선 몸은 상관없다
+      const nx = (o.x - px) / sx, ny = (o.y - py) / sy;
+      if (nx * nx + ny * ny < 0.6) return false;
+    }
+    return true;
+  }
+  // 달리기 첫 걸음을 미리 걸어 본다: 달릴 때와 같은 비켜 가기(steer)로 꺾은 쪽으로 한 걸음 내딛고, 겹침 방지(아래)가 그 자리의 몸들에게서
+  // 물릴 만큼을 빼 본다. 남는 걸음이 달릴 쪽(bk)으로 한 걸음의 RUN_FREE 배도 안 되면 (막혀 제자리에 서거나 옆·뒤로 밀릴 걸음이면) 달리지 않는다 — 돌아서지도 않는다.
+  // 걸을 수 있으면 그 꺾은 방향을 돌려준다 (첫 틱에 그대로 쓴다)
+  const RUN_FREE = 0.5;
+  function runStep(u, live, bk, tg, SPD) {
+    let mx = bk[0], my = bk[1];
+    const sv = steer(u, live, mx, my, u.x + mx * 40, u.y + my * 40, tg);
+    if (sv) { mx = sv[0]; my = sv[1]; }
+    const step = SPD * DT, ee = EDGE + sizeOf(u) * EDGE_BIG;
+    let px = clamp(u.x + mx * step, ee, W - ee), py = clamp(u.y + my * step, TOP, BOTTOM);
+    for (const o of live) {
+      if (o === u || !o.alive || o.fled || o.x <= px - 36 || o.x >= px + 36 || o.y <= py - 30 || o.y >= py + 30) continue;
+      const same = o.side === u.side;
+      if (same && o.g.routed) continue;
+      const big = sizeOf(u) + sizeOf(o), sx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, sy = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const nx = (o.x - px) / sx, ny = (o.y - py) / sy, nd = sqrt(nx * nx + ny * ny);
+      if (nd >= 1 || nd < 1e-6) continue;
+      const om = o.x !== o.ox || o.y !== o.oy || o.moving;   // 이번 틱에 (또는 지난 틱에) 제 발로 움직인 몸은 반씩 비킨다
+      const p = om ? (1 - nd) * 0.5 : (same ? (u.far ? 0 : 0.85) : 1) - nd;
+      if (p <= 0) continue;
+      px -= (nx / nd) * p * sx; py -= (ny / nd) * p * sy * 0.8;
+    }
+    px = clamp(px, ee, W - ee); py = clamp(py, TOP, BOTTOM);
+    return (px - u.x) * bk[0] + (py - u.y) * bk[1] >= step * RUN_FREE ? [mx, my] : null;
+  }
+  const endRun = (st, u) => { if (u.run != null) { u.run = null; u.runNext = st.t + RUN_REST; } };
+  // 원거리·치유: 서 있는 아군과 몸이 깊이 겹친 채로는 멈추지 않는다 (조금 더 걸어 나가 선다)
+  function crowdedAt(u, live) {
+    for (const o of live) {
+      if (o.x <= u.x - 28 || o.x >= u.x + 28 || o.y <= u.y - 24 || o.y >= u.y + 24) continue;
+      if (o === u || !o.alive || o.moving || o.side !== u.side) continue;
+      const big = sizeOf(u) + sizeOf(o), mx = SEP_X + big * 0.75, my = SEP_Y + big * 0.5;
+      const dx = (o.x - u.x) / mx, dy = (o.y - u.y) / my;
+      if (dx * dx + dy * dy < 0.6) return true;
+    }
+    return false;
+  }
   const buffSum = (u, k, t) => u.buffs.reduce((a, b) => a + (b.until > t ? (b[k] || 0) : 0), 0);
+  // 지휘 오라의 중심: 대장, 대장이 쓰러졌으면 지휘를 이은 단원 (오스윈의 「기사단 전법」, 설계안 §5.2 — 없으면 null)
+  const auraCenter = (g) => (g.captain.alive ? g.captain : g.heir && g.heir.alive ? g.heir : null);
   const atkMul = (u, t) => {
-    const cap = u.g.captain;
-    const aura = cap.alive && cap !== u && len2(cap.x - u.x, cap.y - u.y) < 60 ? 1.1 : 1; // 대장 곁의 대원은 힘이 난다
-    return (1 + buffSum(u, 'atk', t)) * aura;
+    const cap = auraCenter(u.g);
+    const aura = cap && cap !== u && len2(cap.x - u.x, cap.y - u.y) < 60 ? 1.1 : 1; // 대장 곁의 대원은 힘이 난다
+    return max(0.2, 1 + buffSum(u, 'atk', t) + (u.pv || u.pa !== PA0 ? passiveAtk(u) : 0)) * aura;
   };
-  const defMul = (u, t) => 1 - Math.min(0.6, buffSum(u, 'def', t));
+  const defMul = (u, t, src) => 1 - min(0.6, buffSum(u, 'def', t) + (u.pv || u.pa !== PA0 ? passiveDr(u, src) : 0));
 
-  function addBuff(st, u, b) { if (b) u.buffs.push({ atk: b.atk || 0, def: b.def || 0, until: st.t + b.dur }); }
+  // 버프·약화 한 조각: atk 공격, def 받는 피해 −, spd 이동, stunRes 기절 저항, vuln 받는 피해 + (표식), heal 받는 치유 (−: 치유 감소), miss 기본기 빗나감.
+  // key 가 있으면 같은 key 의 앞 조각을 새것으로 바꾼다 (같은 이름은 쌓이지 않는다, 설계안 §2.2)
+  function addBuff(st, u, b, key) {
+    if (!b) return;
+    if (key) u.buffs = u.buffs.filter((x) => x.key !== key);
+    const o = { atk: b.atk || 0, def: b.def || 0, until: st.t + b.dur };
+    if (b.spd) o.spd = b.spd;
+    if (b.stunRes) o.stunRes = b.stunRes;
+    if (b.vuln) o.vuln = b.vuln;
+    if (b.heal) o.heal = b.heal;
+    if (b.miss) o.miss = b.miss;
+    if (b.imm) o.imm = 1;          // 기절 면역 (궁극기)
+    if (b.cdr) o.cdr = b.cdr;      // 기본기·특기 대기 감소 (궁극기 — 오라 cdr 와 합해 40% 상한)
+    if (key) o.key = key;
+    u.buffs.push(o);
+  }
 
-  function damage(st, target, dmg, crit, src) {
+  // ───────── 전투 패시브 (5인 용병대 P2, 설계안 §2.2) ─────────
+  // 결정적이다: 전투 난수(st.r)만 쓴다. 오라·약화·지속 피해·도발·포격은 PT 틱(0.25초)마다, 나머지는 사건(맞음·쓰러짐·처치·특기) 때.
+  // 패시브가 하나도 없는 전투(st.pp 거짓)는 VER 3 과 같은 계산을 한다 (곱 1·합 0 만 더한다)
+  const PT = 5;
+  const PA0 = Object.freeze({ atk: 0, dr: 0, spd: 0, cdr: 0, regen: 0, range: 0, stunRes: 0, healIn: 0, exec: 0, aoe: 1, bigDr: 0, miss: 0 });
+  const AURA_KEYS = ['atk', 'dr', 'spd', 'cdr', 'regen', 'range', 'stunRes', 'healIn', 'exec', 'aoe', 'bigDr'];
+  const PREF = 70;                  // 노림(prefer)에 맞는 적의 목표 점수 덤 (px)
+  const isBig = (e) => !!(e.boss || e.bigMon || e.captain);
+  // 궁극기 조건의 「큰 적」 (P3, 해석): 보스·큰 괴물(ENEMIES 의 big — 무리 우두머리로 커진 작은 괴물은 아니다)·이름 있는 적장(봉인의 속삭임 부장).
+  // 설계안 §4.1 이 「드문 조건」으로 본 것 — 패시브의 vsBig(isBig: 모든 무리 우두머리 포함)과 다르다
+  const isHuge = (e) => !!(e.boss || (e.mon && typeof ENEMIES !== 'undefined' && ENEMIES[e.mon] && ENEMIES[e.mon].big) || (e.unique && !e.g.player));
+  const isBack = (e) => !!(e.healer || (e.skills[0] && e.skills[0].shot));
+  const isCaster = (e) => !!(e.healer || (e.skills[0] && e.skills[0].shot && e.skills[0].shot !== 'arrow' && e.skills[0].shot !== 'dagger'));
+  const ratio = (u) => u.hp / u.maxHp;
+  // 스킬 사본에 자기 패시브를 굽는다 (사거리 +, 범위 ×, 흡혈 +, 방어 무시 +). range0·aoe0 은 오라(사거리·범위)가 더하는 기준
+  function passiveSkill(sk, i, pv) {
+    if (pv) {
+      const s = pv.self;
+      if (s.range && sk.shot && sk.tgt === 'enemy') sk.range += s.range;
+      if (s.aoe !== 1 && sk.aoe) sk.aoe *= s.aoe;
+      if (s.drain && i === 0 && sk.tgt === 'enemy') sk.drain = (sk.drain || 0) + s.drain;
+      if (s.pierce && sk.tgt === 'enemy') sk.pierce = min(0.8, (sk.pierce != null ? sk.pierce : (typeof Stats !== 'undefined' && Stats.KN.PIERCE[sk.shot]) || 0) + s.pierce);
+    }
+    sk.range0 = sk.range; sk.aoe0 = sk.aoe;
+    return sk;
+  }
+  function passiveAtk(u) {
+    let a = u.pa.atk;
+    const v = u.pv;
+    if (v) {
+      for (const l of v.lowHp) if (l.atk && ratio(u) <= l.at) a += l.atk;
+      if (u.killAtk) a += u.killAtk;
+    }
+    return a;
+  }
+  function passiveDr(u, src) {
+    let d = u.pa.dr;
+    if (src && isBig(src)) d += u.pa.bigDr;
+    if (u.pv) for (const l of u.pv.lowHp) if (l.dr && ratio(u) <= l.at) d += l.dr;
+    return d;
+  }
+  const healMul = (u, t) => max(0.1, 1 + u.pa.healIn + buffSum(u, 'heal', t));
+  function heal(st, u, amt) {
+    if (!u.alive || amt <= 0) return 0;
+    const before = u.hp;
+    u.hp = min(u.maxHp, u.hp + amt * healMul(u, st.t));
+    return u.hp - before;
+  }
+  function setShield(u, amt) { if (amt > u.shield) u.shield = amt; }   // 보호막은 하나 — 더 클 때만 덮어쓴다
+  // 기절: 보스 ×0.3·큰 적 ×0.6 (지금 규칙), 기절 저항 (오라 + 자기 + 버프, 합 80% 상한), 기절 면역
+  function stunFor(st, e, d) {
+    if (!d || !e.alive) return;
+    if (st.ultUnits && st.ultUnits.length) { e.stunTry = st.t; st.ultPoke = true; }   // 궁극기 「(자기·아군이) 기절당하면」 — 면역으로 막아도 센다
+    if (e.pv && e.pv.self.stunImm) return;
+    if (e.buffs.length && e.buffs.some((b) => b.imm && b.until > st.t)) return;
+    const res = e.pv || e.pa !== PA0 || e.buffs.length ? min(0.8, e.pa.stunRes + (e.pv ? e.pv.self.stunRes : 0) + buffSum(e, 'stunRes', st.t)) : 0;
+    e.stunUntil = max(e.stunUntil, st.t + d * (e.boss ? 0.3 : e.bigMon ? 0.6 : 1) * (1 - res));
+  }
+  // 지속 피해: [초당 배율, 초, 쌓임]. 시전자의 그때 공격력으로 초당 피해를 굳힌다 (능력치 전투는 저주처럼 방어 절반 관통)
+  function addDot(st, u, e, dot, key) {
+    if (!e.alive) return;
+    const A = u.atk * atkMul(u, st.t);
+    const per = A * dot[0] * (st.real ? Stats.KN.K * A / (A + e.def * 0.5) : 1);
+    const list = e.dots || (e.dots = []);
+    const mine = list.filter((d) => d.key === key);
+    const cap = dot[2] || 1;
+    if (mine.length >= cap) { mine.sort((a, b) => a.until - b.until); list.splice(list.indexOf(mine[0]), 1); }
+    list.push({ key, per, until: st.t + dot[1], src: u });
+  }
+  function onHitFx(st, u, e, list, primary) {
+    for (const h of list) {
+      if (!e.alive) return;
+      // 한 번에 한 명(one): 표식과 이동 − 를 함께 옮긴다 — 앞 대상에게서 둘 다 지운다
+      const id = h.one ? (u.markOnId = st.units.indexOf(u)) : '';
+      if (h.one && primary && u.markOn && u.markOn !== e) {
+        const km = `mark:${h.name}${id}`, kh = `hob:${h.name}${id}`;
+        u.markOn.buffs = u.markOn.buffs.filter((b) => b.key !== km && b.key !== kh);
+      }
+      if (h.mark && (!h.one || primary)) {
+        addBuff(st, e, { vuln: h.mark[0], dur: h.mark[1] }, `mark:${h.name}${id}`);
+        if (h.one) u.markOn = e;
+      }
+      if (h.hobble && (!h.one || primary)) addBuff(st, e, { spd: -h.hobble[0], dur: h.hobble[1] }, `hob:${h.name}${id}`);
+      if (h.one && primary) u.markOn = e;
+      if (h.slow) e.slowUntil = max(e.slowUntil || 0, st.t + h.slow * (e.boss ? 0.4 : e.bigMon ? 0.7 : 1));
+      if (h.dot) addDot(st, u, e, h.dot, `dot:${h.name}:${st.units.indexOf(u)}`);
+      if (h.antiheal) addBuff(st, e, { heal: -h.antiheal[0], dur: h.antiheal[1] }, `ah:${h.name}`);
+      if (h.silence) e.silenceUntil = max(e.silenceUntil, st.t + h.silence * (e.boss ? 0.5 : 1));
+      if (h.weaken) addBuff(st, e, { atk: -h.weaken[0], dur: h.weaken[1] }, `wk:${h.name}`);
+    }
+  }
+  // 전투 시작: 시작 효과(opening)·은신·소환·포격 시계. 패시브가 하나라도 있으면 st.pp
+  function passiveStart(st) {
+    st.pp = st.units.some((u) => u.pv || u.ult || u.skills.some((sk) => sk.dot));   // 궁극기(P3)가 있는 전투도 (빗나감·표식·보호막 규칙을 쓴다)
+    if (!st.pp) return;
+    st.provAura = st.units.filter((u) => u.pv && (u.pv.aura.length || u.pv.debuff.length || u.pv.allyDown.length));
+    st.provGuard = st.units.filter((u) => u.pv && u.pv.guard);
+    st.provTaunt = st.units.filter((u) => u.pv && u.pv.taunt);
+    st.provEvery = st.units.filter((u) => u.pv && u.pv.every);
+    st.provMisc = st.units.filter((u) => u.pv && (u.pv.succeed || u.pv.unstun));
+    st.groups.forEach((g) => { g.routMul = g.units.reduce((m, u) => (u.pv ? min(m, u.pv.routMul) : m), 1); });
+    for (const u of st.units.slice()) {
+      const v = u.pv;
+      if (!v) continue;
+      v.opening.forEach((o) => {
+        const who = o.scope === 'group' ? u.g.units.filter((q) => !o.ranged || (!q.healer && q.skills[0].shot)) : [u];
+        who.forEach((q) => {
+          if (o.atk || o.dr || o.spd) addBuff(st, q, { atk: o.atk, def: o.dr, spd: o.spd, dur: o.dur }, `op:${v.names.join('/')}:${o.atk || 0}:${o.spd || 0}`);
+          if (o.shield) setShield(q, q.maxHp * o.shield);
+        });
+      });
+      if (v.taunt) u.tauntNext = 0;
+      if (v.every) { u.everyNext = v.every.cd; u.everySk = { name: v.names[0], tgt: 'enemy', shot: 'fire', dmg: v.every.dmg, aoe: v.every.aoe, cd: v.every.cd, range: 200 }; }
+      if (v.summon) for (let i = 0; i < v.summon.n; i++) summonOf(st, u, v.summon, i);
+    }
+  }
+  // 소환수 (오르가의 늑대): 같은 용병단의 임시 단위 — 부대 명단(g.units)에 넣지 않아 패주·후퇴·기록·결판에서 빠진다
+  function summonOf(st, u, s, i) {
+    const fwd = u.side === 0 ? 1 : -1;
+    const w = {
+      g: u.g, side: u.side, captain: false, summon: true, owner: u, mon: '들늑대', scale: 1, named: undefined,
+      x: u.x + fwd * 14, y: clamp(u.y + (i % 2 ? -12 : 12), TOP, BOTTOM),
+      hp: u.maxHp * s.hp, maxHp: u.maxHp * s.hp, atk: u.atk * s.atk, def: u.def * 0.5, healPow: 0, speed: 34,
+      dealt: 0, taken: 0, healed: 0, kills: 0,
+      skills: [{ ...SK.melee('물어뜯기', 1, 1.0), left: 0.3 + 0.2 * i, range0: 11 }],
+      buffs: [], stunUntil: 0, slowUntil: 0, pv: null, pa: PA0, shield: 0, dots: null, silenceUntil: 0, stealthUntil: 0, tauntBy: null, tauntUntil: 0,
+      alive: true, fled: false, target: null, retarget: 0.2 + 0.1 * i, face: fwd, moving: false, lunge: 0, flash: 0, downAt: 0, walk: i * 3,
+    };
+    w.healer = false; w.reach = 11;
+    st.units.push(w);
+    return w;
+  }
+  // PT 틱마다: 오라·약화 다시 셈, 회복, 사거리·범위, 대신 맞기 보호자, 지휘 승계, 기절 풀림, 지속 피해, 도발, 포격
+  function passiveTick(st, live) {
+    const t = st.t;
+    for (const u of live) { if (u.buffs.length) u.buffs = u.buffs.filter((b) => b.until > t); u.acc = null; }
+    const put = (u, name, k, v) => {
+      const a = u.acc || (u.acc = {});
+      const m = a[k] || (a[k] = {});
+      if (!(name in m) || m[name] < v) m[name] = v;   // 같은 이름은 가장 큰 것 하나
+    };
+    for (const p of st.provAura) {
+      if (!p.alive || p.fled || p.g.routed) continue;
+      const v = p.pv;
+      for (const a of v.aura) {
+        for (const q of p.g.units) {
+          if (!q.alive || q.fled) continue;
+          if (a.r !== 'group' && dist(p, q) > a.r) continue;
+          if ((a.cls && q.cls !== a.cls) || (a.back && !isBack(q)) || (a.ranged && (q.healer || !q.skills[0].shot))) continue;
+          for (const k of AURA_KEYS) if (a[k]) put(q, a.name, k, k === 'aoe' ? a[k] - 1 : a[k]);
+        }
+      }
+      for (const d of v.debuff) {
+        for (const e of live) {
+          if (e.side === p.side || dist(p, e) > d.r) continue;
+          if (d.atk) put(e, d.name, 'datk', d.atk);
+          if (d.spd) put(e, d.name, 'dspd', d.spd);
+          if (d.heal) put(e, d.name, 'dheal', d.heal);
+          if (d.miss) put(e, d.name, 'miss', d.miss);
+        }
+      }
+      if (p.g.downs) for (const a of v.allyDown) {
+        const n = min(a.max || 99, p.g.downs);
+        for (const q of p.g.units) if (q.alive && !q.fled) { if (a.atk) put(q, a.name, 'atk', a.atk * n); if (a.dr) put(q, a.name, 'dr', a.dr * n); }
+      }
+    }
+    for (const u of live) {
+      let pa = PA0;
+      if (u.acc) {
+        const sum = (k) => { const m = u.acc[k]; if (!m) return 0; let x = 0; for (const n in m) x += m[n]; return x; };
+        pa = { atk: sum('atk') - sum('datk'), dr: sum('dr'), spd: sum('spd') - sum('dspd'), cdr: min(0.4, sum('cdr')), regen: min(0.03, sum('regen')), range: sum('range'),
+          stunRes: sum('stunRes'), healIn: sum('healIn') - sum('dheal'), exec: sum('exec'), aoe: 1 + sum('aoe'), bigDr: sum('bigDr'), miss: sum('miss') };
+        u.acc = null;
+      }
+      const changed = pa !== u.pa;
+      u.pa = pa;
+      if (pa.regen && u.hp < u.maxHp) heal(st, u, u.maxHp * pa.regen * PT * DT);
+      if (changed || pa !== PA0) {
+        for (const sk of u.skills) {
+          if (sk.shot && sk.tgt === 'enemy') sk.range = sk.range0 + pa.range;
+          if (sk.aoe0) sk.aoe = sk.aoe0 * pa.aoe;
+        }
+        u.reach = u.skills[0].range;
+      }
+    }
+    // 대신 맞기: 같은 용병단에서 반경 안의 가장 가까운 보호자 하나 (기절한 보호자는 못 막는다).
+    // 반경은 몸 사이 간격으로 잰다 (중심 거리 − 같은 편 최소 간격 SEP_X): 같은 편은 18 보다 가까이 서지 못하고
+    // 5칸 진형의 이웃 칸이 중심 20 안팎이라, 중심 거리로 재면 반경 20~24 가 바로 옆 아군도 거의 덮지 못한다.
+    if (st.provGuard.length) for (const u of live) {
+      let best = null, bd = Infinity;
+      for (const q of st.provGuard) {
+        if (q === u || q.g !== u.g || !q.alive || q.fled || q.stunUntil > t) continue;
+        const d = dist(q, u);
+        if (d - SEP_X <= q.pv.guard.r && d < bd) { bd = d; best = q; }
+      }
+      u.guardBy = best;
+    }
+    for (const q of st.provMisc) {
+      if (q.pv.succeed) q.g.heir = !q.g.captain.alive && q.alive && !q.fled ? q : q.g.heir && q.g.heir.alive ? q.g.heir : null;
+    }
+    // 기절에서 풀린 아군 (해방 검투사): 그 용병단에 살아 있는 보호자가 있으면 공격 +
+    for (const u of live) {
+      if (u.wasStun && u.stunUntil <= t) {
+        const q = st.provMisc.find((x) => x.pv.unstun && x.g === u.g && x.alive && !x.fled);
+        if (q) addBuff(st, u, { atk: q.pv.unstun.atk, dur: q.pv.unstun.dur }, 'unstun');
+      }
+      u.wasStun = u.stunUntil > t;
+    }
+    // 지속 피해
+    for (const u of live) {
+      if (!u.dots || !u.alive) continue;
+      u.dots = u.dots.filter((d) => d.until > t);
+      // 부활(tryRevive)이 독 목록을 비우면(null) 그 틱의 남은 독은 그친다 (GPT D3: 독 피해로 쓰러지다 부활하면 TypeError)
+      for (const d of u.dots) { if (!u.alive || !u.dots) break; damage(st, u, d.per * PT * DT, false, d.src, DOT_HIT); }
+      if (u.dots && !u.dots.length) u.dots = null;
+    }
+    // 도발: 반경 안의 적이 dur 초 동안 자기를 노린다 (보스는 절반), every 초에 한 번. at 이 있으면 HP 그 아래일 때만
+    for (const q of st.provTaunt) {
+      if (!q.alive || q.fled || q.g.routed || q.stunUntil > t || t < q.tauntNext) continue;
+      const T = q.pv.taunt;
+      if (T.at && ratio(q) > T.at) continue;
+      const foes = live.filter((e) => e.side !== q.side && e.alive && !e.g.routed && dist(e, q) <= T.r);
+      if (!foes.length) continue;
+      foes.forEach((e) => { e.tauntBy = q; e.tauntUntil = t + T.dur * (e.boss ? 0.5 : 1); e.retarget = 0; });
+      q.tauntNext = t + (T.every || 10); q.tauntShow = t + T.dur;
+      st.fx.push({ kind: 'ring', x: q.x, y: q.y - 6, r: T.r, t: 0, color: '#ff5a4a' });
+    }
+    // 포격 (함포 엄호): cd 초마다 사거리 안에서 가장 밀집한 적
+    for (const q of st.provEvery) {
+      if (!q.alive || q.fled || q.g.routed || q.stunUntil > t || t < q.everyNext) continue;
+      const sk = q.everySk;
+      let best = null, bn = 0;
+      for (const e of live) {
+        if (e.side === q.side || e.g.routed || dist(e, q) > sk.range) continue;
+        let n = 0;
+        for (const f of live) if (f.side === e.side && dist(f, e) <= sk.aoe) n++;
+        if (n > bn) { bn = n; best = e; }
+      }
+      if (!best) continue;
+      q.everyNext = t + sk.cd;
+      strike(st, q, best, sk);
+    }
+  }
+  // HP 가 기준 아래로 내려갈 때: 자기 보호막(lowHp.shield, 한 번), 빛의 가호(ward, 아군마다 한 번), 연막(smoke)
+  function lowHpEvents(st, u) {
+    const k = ratio(u);
+    if (u.pv) for (const l of u.pv.lowHp) if (l.shield && k <= l.at && !u.lowShield) { u.lowShield = true; setShield(u, u.maxHp * l.shield); st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 14, t: 0, color: '#7fd6e8' }); }
+    for (const q of u.g.units) {
+      if (!q.pv || !q.alive || q.fled) continue;
+      const w = q.pv.ward;
+      if (w && k <= w.at && !u.warded) { u.warded = true; setShield(u, u.maxHp * w.shield); st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 14, t: 0, color: '#fff2a8' }); }
+      const sm = q.pv.smoke;
+      if (sm && k <= sm.at && !(q.smokeNext > st.t) && dist(q, u) <= sm.r) {
+        q.smokeNext = st.t + sm.every;
+        st.units.forEach((e) => { if (e.alive && e.side !== u.side && dist(e, u) <= sm.r) addBuff(st, e, { miss: sm.miss, dur: sm.dur }, 'smoke'); });
+        st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: sm.r, t: 0, color: '#c9c2b8' });
+      }
+    }
+  }
+  // 쓰러지려는 아군을 부활 패시브가 일으킨다: 보호자마다 전투당 1번, 단위마다 1번, 용병단마다 2번
+  function tryRevive(st, u) {
+    if (u.summon || u.revived || u.g.revives >= 2) return false;
+    const q = u.g.units.find((x) => x !== u && x.alive && !x.fled && x.pv && x.pv.revive && !x.reviveUsed);
+    if (!q) return false;
+    q.reviveUsed = true; u.revived = true; u.g.revives++;
+    u.hp = u.maxHp * q.pv.revive.hp; u.dots = null;
+    st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 18, t: 0, color: '#f2c94c' });
+    st.fx.push({ kind: 'heal', x: u.x, y: u.y - 14, t: 0, named: !!u.named });
+    return true;
+  }
+  // 처치 시 (onKill)
+  function onKill(st, u, victim) {
+    const t = st.t, g = u.g;
+    u.pv.onKill.forEach((k, i) => {
+      if (k.atk) { const n = u.killN || (u.killN = []); n[i] = min(k.max || 99, (n[i] || 0) + 1); u.killAtk = u.pv.onKill.reduce((a, kk, j) => a + (kk.atk ? kk.atk * (n[j] || 0) : 0), 0); }
+      if (k.heal) heal(st, u, u.maxHp * k.heal);
+      const sp = u.skills[1];
+      if (k.cdCut && sp && sp.left > 0) sp.left *= 1 - k.cdCut;
+      if (k.cdReset && sp && sp.left > 0) sp.left = 0;
+      if (k.stealth) u.stealthUntil = max(u.stealthUntil, t + k.stealth);
+      if (k.rally) g.units.forEach((q) => { if (q.alive && !q.fled && dist(q, u) <= k.rally.r) addBuff(st, q, { atk: k.rally.atk, dur: k.rally.dur }, `rally:${st.units.indexOf(u)}`); });
+      if (k.groupCd) g.units.forEach((q) => { if (q.alive) for (let j = 1; j < q.skills.length; j++) q.skills[j].left -= k.groupCd; });
+      if (k.groupAtk) { const n = (u.gaN = (u.gaN || 0) + 1); g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: k.groupAtk.atk, dur: k.groupAtk.dur }, `ga:${st.units.indexOf(u)}:${n % k.groupAtk.max}`); }); }
+      if (k.healR) g.units.forEach((q) => { if (q.alive && !q.fled && dist(q, u) <= k.healR.r) heal(st, q, q.maxHp * k.healR.hp); });
+      if (k.fear && (u.fearN || 0) < k.fear.max) {
+        const n = (u.fearN = (u.fearN || 0) + 1);
+        st.units.forEach((e) => { if (e.alive && !e.fled && e.side !== u.side && dist(e, u) <= k.fear.r) addBuff(st, e, { atk: -k.fear.atk, dur: 999 }, `fear:${st.units.indexOf(u)}:${n}`); });
+      }
+      if (k.chain && u.alive) {
+        // 처형자: 반경 안의 빈사 적에게 곧장 뛰어들어 바로 벤다
+        let best = null, bd = Infinity;
+        for (const e of st.units) {
+          if (!e.alive || e.fled || e.side === u.side || e.g.routed || e.stealthUntil > t || ratio(e) >= 0.35) continue;
+          const d = dist(e, u);
+          if (d <= k.chain && d < bd) { bd = d; best = e; }
+        }
+        if (best) {
+          const stop = MELEE_SLOTS[0][0] + sizeOf(best), d = bd || 1;
+          if (d > stop) { u.x = best.x - ((best.x - u.x) / d) * stop; u.y = best.y - ((best.y - u.y) / d) * stop; u.dashed = true; }
+          u.target = best; u.retarget = 0.5; u.skills[0].left = min(u.skills[0].left, 0);
+          st.fx.push({ kind: 'dash', x: u.x, y: u.y - 6, t: 0 });
+        }
+      }
+    });
+  }
+  // 목표 점수의 노림 덤 (작을수록 먼저 노린다)
+  function preferBonus(st, u, e, live) {
+    const P = u.pv.prefer, list = Array.isArray(P) ? P : [P];
+    let b = 0;
+    for (const k of list) {
+      if (k === 'back' && isBack(e) && !e.boss) b = min(b, -PREF);
+      else if (k === 'caster' && isCaster(e)) b = min(b, -PREF);
+      else if (k === 'healer' && e.healer) b = min(b, -PREF);
+      else if (k === 'captain' && (e.captain || e.boss)) b = min(b, -PREF);
+      else if (k === 'big' && isBig(e)) b = min(b, -PREF);
+      else if (k === 'low') b = min(b, -PREF * (1 - ratio(e)));
+      else if (k === 'diver' && isDiver(e, live)) b = min(b, -PREF);
+      else if (k === 'cluster') { let n = 0; for (const f of live) if (f !== e && f.side === e.side && dist(f, e) <= 24) n++; b = min(b, -PREF * min(1, n / 3)); }
+    }
+    return b;
+  }
+  // 우리 후열(원거리·치유사)에 붙은 적
+  function isDiver(e, live) {
+    for (const a of live) if (a.side !== e.side && isBack(a) && !a.summon && dist(a, e) <= 30) return true;
+    return false;
+  }
+  // ───────── 대장 궁극기 (5인 용병대 P3, 설계안 §4) ─────────
+  // 단위의 u.ult = { key, pow } (편성이 굳힌 것). 수는 CAPTAIN_ULT[key] (js/classes.js) 에서 읽는다 — 전투당 한 번 (u.ultUsed). u.skills 밖에 둔다.
+  // 평가: step() 맨 앞(후퇴·패주 검사보다 먼저) PT 틱(0.25초)마다 + 쓰러짐·기절·적 특기·처치 같은 사건이 난 다음 틱(st.ultPoke) + 특기를 쓰기 직전.
+  // 기절·도주·쓰러진 대장은 못 쓴다 (「자기가 기절당하면」 조건만 기절을 깨고 쓴다). 조건이 맞아도 목표가 없으면 다음 평가로.
+  // 펄스(여러 번 치기)·지연(여진·끝날 때)은 st.pending 에 넣어 매 틱 처리 — 시전자가 쓰러져도 끝까지 (몸으로 하는 것 — 회전베기·성역·선회 사격 — 만 멈춘다),
+  // 결판 뒤(st.over)에는 하지 않는다 (투사체 규칙과 같다). 궁극기의 타격(ultHit)은 빗나가지 않고 치명타·흔들림이 없다 — 난수는 무작위 낙뢰만 st.r 을 쓴다.
+  // 사건 목록(st.events 'ult')·기록의 ults 는 해시에 들어가지 않는다 (해시는 지금처럼 승패·틱·끝·단위 행만)
+  const ULTS = () => (typeof CAPTAIN_ULT !== 'undefined' ? CAPTAIN_ULT : {});
+  const UT = () => (typeof ULT_TUNE !== 'undefined' ? ULT_TUNE : { fbHp: 0.35, outnumbered: [1.3, 2], castWindow: 0.5, stunWindow: 0.5 });
+  function later(st, dt, fn) {
+    const p = { at: st.t + dt - 1e-9, seq: (st.pseq = (st.pseq || 0) + 1), fn };
+    let i = st.pending.length;
+    while (i > 0 && st.pending[i - 1].at > p.at) i--;
+    st.pending.splice(i, 0, p);
+  }
+  // n 번, every 초 간격 (첫 번은 지금)
+  function pulses(st, n, every, fn) { for (let k = 0; k < n; k++) { if (k === 0) fn(0); else later(st, k * every, () => fn(k)); } }
+  function runPending(st) {
+    while (st.pending.length && st.pending[0].at <= st.t) st.pending.shift().fn();
+  }
+  function ultStart(st) {
+    const T = ULTS();
+    st.pending = [];
+    st.ultLog = [];
+    st.ultUnits = UT().on === false ? [] : st.units.filter((u) => u.ult && T[u.ult.key]);
+    st.ultUnits.forEach((u) => { u.ultD = T[u.ult.key]; u.ultPow = u.ult.pow || 1; u.ultUsed = false; });
+  }
+  const pdist = (e, x, y) => len2(e.x - x, e.y - y);
+  const foesIn = (st, u, x, y, r) => st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && pdist(e, x, y) <= r + sizeOf(e));
+  const alliesIn = (st, u, x, y, r) => st.units.filter((q) => q.alive && !q.fled && q.side === u.side && pdist(q, x, y) <= r);
+  function nearestFoe(st, u, pred) {
+    let best = null, bd = Infinity;
+    for (const e of st.units) {
+      if (!e.alive || e.fled || e.side === u.side || e.g.routed || (pred && !pred(e))) continue;
+      const d = dist(e, u);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  // 조건 하나 → 맞으면 { t: 목표 } 또는 true, 아니면 null
+  function trigOne(st, u, c, live) {
+    const t = st.t, k = c[0], foe = (e) => e.alive && e.side !== u.side && !e.g.routed;
+    switch (k) {
+      case 'and': {
+        let ctx = true;
+        for (const x of c.slice(1)) { const r = trigOne(st, u, x, live); if (!r) return null; if (ctx === true && r !== true) ctx = r; }   // 목표는 첫 조건의 것
+        return ctx;
+      }
+      case 'or': {
+        for (const x of c.slice(1)) { const r = trigOne(st, u, x, live); if (r) return r; }
+        return null;
+      }
+      case 'foesNear': {
+        let n = 0, best = null, bd = Infinity;
+        for (const e of live) {
+          if (!foe(e) || (c[3] && !isMelee(e))) continue;
+          const d = dist(e, u) - sizeOf(e);
+          if (d <= c[2]) { n++; if (d < bd) { bd = d; best = e; } }
+        }
+        return n >= c[1] ? { t: best } : null;
+      }
+      case 'cluster': {
+        const reach = max(u.reach || 0, 90) + 30;
+        let best = null, bn = 0;
+        for (const e of live) {
+          if (!foe(e)) continue;
+          const d = dist(e, u);
+          if (d > reach || (c[3] && d < c[3])) continue;
+          let n = 0;
+          for (const f of live) if (f.alive && f.side === e.side && !f.g.routed && dist(f, e) <= c[2]) n++;   // live 는 틱 앞에 만든 목록 — 그 틱에 쓰러진 단위는 빼고 센다
+          if (n > bn) { bn = n; best = e; }
+        }
+        return bn >= c[1] ? { t: best } : null;
+      }
+      case 'allyLow': {
+        let w = null;
+        for (const q of u.g.units) {
+          if (!q.alive || q.fled || (c[2] === 'melee' && !isMelee(q))) continue;
+          if (ratio(q) <= c[1] && (!w || ratio(q) < ratio(w))) w = q;
+        }
+        return w ? { t: w } : null;
+      }
+      case 'allyLowN': {
+        let n = 0;
+        for (const q of u.g.units) if (q.alive && !q.fled && ratio(q) <= c[2]) n++;
+        return n >= c[1] ? true : null;
+      }
+      case 'down': {
+        const dead = u.g.units.filter((q) => q !== u && !q.alive && !q.fled);
+        return dead.length ? { t: dead.find((q) => !q.revived) || dead[0] } : null;
+      }
+      case 'selfHp': return ratio(u) <= c[1] ? true : null;
+      case 'foeLow': {
+        let n = 0;
+        for (const e of live) if (foe(e) && ratio(e) <= c[2]) n++;
+        return n >= c[1] ? true : null;
+      }
+      case 'foesDown': {
+        let n = 0, d = 0;
+        for (const e of st.units) if (e.side !== u.side && !e.summon) { n++; if (!e.alive) d++; }
+        return n && (c[1] < 1 ? d / n >= c[1] : d >= c[1]) ? true : null;
+      }
+      case 'foeFlee': return st.groups.some((g) => g.side !== u.side && g.routed && groupAlive(g).length) ? true : null;
+      case 'leaderNear': case 'bigNear': case 'monBig': {
+        const ok = k === 'leaderNear' ? (e) => e.captain || e.boss : k === 'bigNear' ? isHuge : (e) => e.boss || (e.mon && isHuge(e));
+        let best = null, bd = Infinity;
+        for (const e of live) {
+          if (!foe(e) || !ok(e)) continue;
+          const d = dist(e, u) - sizeOf(e);
+          if (d <= c[1] && d < bd) { bd = d; best = e; }
+        }
+        return best ? { t: best } : null;
+      }
+      case 'bigLow': {
+        let w = null;
+        for (const e of live) if (foe(e) && isHuge(e) && ratio(e) <= c[1] && (!w || ratio(e) < ratio(w))) w = e;
+        return w ? { t: w } : null;
+      }
+      case 'leaderLow': {   // 「적 우두머리 HP x% 이하」 — 무리 우두머리(지휘 승계 포함)·보스
+        let w = null;
+        for (const e of live) if (foe(e) && (e.captain || e.boss) && ratio(e) <= c[1] && (!w || ratio(e) < ratio(w))) w = e;
+        return w ? { t: w } : null;
+      }
+      case 'leaderDown': return st.groups.some((g) => g.side !== u.side && !g.captain.alive) ? true : null;
+      case 'diver': {
+        for (const q of u.g.units) {
+          if (!q.alive || q.fled || !isBack(q)) continue;
+          for (const e of live) if (foe(e) && dist(e, q) <= 30) return { t: q };
+        }
+        return null;
+      }
+      case 'outnumbered': {
+        let a = 0, b = 0;
+        for (const e of live) { if (!e.alive || e.fled || e.summon || e.g.routed) continue; if (e.side === u.side) a++; else b++; }
+        const [k1, k2] = UT().outnumbered;
+        return b >= a * k1 && b - a >= k2 ? true : null;
+      }
+      case 'allyStunned': return u.g.units.some((q) => q.alive && !q.fled && q.stunUntil > t) ? true : null;
+      case 'selfStunned': return u.stunTry != null && t - u.stunTry <= UT().stunWindow ? true : null;
+      case 'enemyCast': {
+        for (const e of live) if (foe(e) && e.castT != null && t - e.castT <= UT().castWindow) return { t: e };
+        return null;
+      }
+      case 'ownSpecialHit': return (u.spHits || 0) >= c[1] ? true : null;
+      case 'kills': return u.kills >= c[1] ? true : null;
+      case 'marked': {
+        if (!u.pv) return null;
+        const keys = u.pv.names.map((n) => `mark:${n}`);
+        let n = 0;
+        for (const e of live) if (foe(e) && e.buffs.some((b) => b.until > t && b.key && keys.some((x) => b.key.startsWith(x)))) n++;
+        return n >= c[1] ? true : null;
+      }
+      case 'monsters': {
+        let n = 0;
+        for (const e of live) if (foe(e) && e.mon && !e.summon) n++;
+        return n >= c[1] ? true : null;
+      }
+      case 'inRange': {
+        let n = 0;
+        const R = u.skills[0].range;
+        for (const e of live) if (foe(e) && dist(e, u) - sizeOf(e) <= R) n++;
+        return n >= c[1] ? true : null;
+      }
+      default: return null;
+    }
+  }
+  const hasSelfStun = (c) => Array.isArray(c) && (c[0] === 'selfStunned' || c.slice(1).some(hasSelfStun));
+  function trigMet(st, u, live) {
+    for (const c of u.ultD.trig) { const r = trigOne(st, u, c, live); if (r) return r; }
+    if (u.ultD.fb && ratio(u) <= (u.ultD.fb < 1 ? u.ultD.fb : UT().fbHp)) return { fb: true };
+    return null;
+  }
+  // 한 대장의 궁극기를 볼 때 (조건 → 효과). 썼으면 true
+  function tryUlt(st, u, live) {
+    if (u.ultUsed || !u.alive || u.fled || u.g.routed || st.over) return false;
+    let ctx = null;
+    if (u.stunUntil > st.t) {
+      // 기절 중에는 「자기가 기절당하면」이 든 조건만 (기절을 깨고 쓴다 — 대지 분쇄)
+      for (const c of u.ultD.trig) if (hasSelfStun(c)) { const r = trigOne(st, u, c, live); if (r) { ctx = r; break; } }
+    } else ctx = trigMet(st, u, live);
+    if (!ctx) return false;
+    return fireUlt(st, u, ctx === true ? {} : ctx, live);
+  }
+  function ultCheck(st) {
+    st.ultPoke = false;
+    let live = null;
+    for (const u of st.ultUnits) {
+      if (u.ultUsed || !u.alive || u.fled || u.g.routed) continue;
+      live = live || st.units.filter((e) => e.alive && !e.fled);
+      tryUlt(st, u, live);
+    }
+  }
+  function fireUlt(st, u, c, live) {
+    const D = u.ultD, f = ULT_FX[D.fx];
+    if (!f) return false;
+    const x0 = u.x, y0 = u.y;
+    if (f(st, u, D, c, live, u.ultPow) === false) return false;
+    u.ultUsed = true; u.ultT = st.t;
+    st.ultLog.push({ u, key: u.ult.key, t: st.t });
+    const who = u.named || (u.side === 0 ? '아군 대장' : '적 대장');
+    st.events.push({ kind: 'ult', side: u.side, name: u.named, skill: D.name, t: st.t, good: u.side === 0, text: `${u.side === 0 ? '' : '적 '}궁극기 — ${who}의 「${D.name}」!` });
+    st.fx.push({ kind: 'ult', x: x0, y: y0, t: 0, side: u.side, name: D.name, by: u.named || '', unit: u });   // 기호 보기의 고리·이름표·띠 (그림 보기는 읽지 않는다)
+    st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: `${u.side === 0 ? '' : '적 '}궁극기 「${D.name}」`, t: 0, side: u.side });
+    st.fx.push({ kind: 'cast', x: x0, y: y0, t: 0, r: 40, color: '#f2c94c' });
+    // 컷인 (§4.3, 주인 11-28): 궁극기는 늘 — 아군 고유 인물은 초상, 적의 이름 있는 대장은 초상 없는 띠 「적 궁극기 — 이름」
+    if (u.unique) st.cutins.push({ t: st.t, name: u.named, skill: D.name, art: u.side === 0 ? u.art : null, look: u.look, ult: true, foe: u.side !== 0 });
+    return true;
+  }
+  // 궁극기 한 번의 타격: 시전자의 지금 공격력 × mul (빗나감·치명타·흔들림 없음). 능력치 전투는 비율 방어 (o.pierce 관통, 1 = 방어 무시).
+  // 빈사 추가(o.exec), 자기 패시브의 큰 적·괴물 피해 (vsBig·vsMon) 는 기본기처럼 센다. o.stun 기절
+  function ultHit(st, u, e, mul, o = {}) {
+    if (!e.alive || e.fled) return 0;
+    const A = u.atk * atkMul(u, st.t);
+    let d = A * mul;
+    if (st.real) {
+      const pierce = o.pierce != null ? o.pierce : (Stats.KN.PIERCE[o.shot] || 0);
+      d *= Stats.KN.K * A / (A + e.def * (1 - min(1, pierce)));
+    }
+    if (o.exec && ratio(e) < 0.35) d *= 1 + o.exec;
+    const v = u.pv;
+    if (v) { if (v.vsBig && isBig(e)) d *= 1 + v.vsBig; else if (v.vsMon && e.mon) d *= 1 + v.vsMon; }
+    const dealt = damage(st, e, d, true, u);
+    if (o.stun && e.alive) stunFor(st, e, o.stun);
+    st.fx.push({ kind: 'hit', x: e.x, y: e.y - 8, dir: e.x >= u.x ? 1 : -1, melee: !o.shot, big: true, special: true, t: 0, color: SHOT_COLOR[o.shot] || '#ffe8a8' });
+    return dealt;
+  }
+  function ultHeal(st, u, q, mul) {
+    const h = heal(st, q, u.healPow * mul);
+    u.healed += h;
+    if (h > 0) st.fx.push({ kind: 'heal', x: q.x, y: q.y - 14, t: 0, named: !!q.named });
+    return h;
+  }
+  // 쓰러진 아군을 일으킨다 (부활 상한: 단위마다 1번, 용병단마다 2번 — 패시브와 합, §2.2)
+  function reviveUnit(st, q, hp) {
+    if (q.alive || q.fled || q.summon || q.revived || q.g.revives >= 2) return false;
+    q.alive = true; q.revived = true; q.g.revives++;
+    q.hp = q.maxHp * min(1, hp); q.dots = null; q.stunUntil = 0; q.target = null; q.downAt = 0; q.retarget = 0;
+    st.fx.push({ kind: 'ring', x: q.x, y: q.y - 6, r: 18, t: 0, color: '#f2c94c' });
+    st.fx.push({ kind: 'heal', x: q.x, y: q.y - 14, t: 0, named: !!q.named });
+    return true;
+  }
+  // 그림 보기의 기존 연출을 빌린다 (궁극기 그림은 그림 작업 때 — 설계안 §7): 회오리·돌진 잔상·번개·화살비
+  function skillFx(st, u, o) {
+    st.fx.push({ kind: 'skill', type: 'atk', special: true, boss: false, side: u.side, look: u.look, mon: u.mon, scale: u.scale, shot: o.shot || null, aoe: o.aoe || 0,
+      hits: o.hits || 1, stun: !!o.stun, dash: !!o.dash, exec: !!o.exec, x: u.x, y: u.y, fx0: o.x0 != null ? o.x0 : u.x, fy0: o.y0 != null ? o.y0 : u.y, face: u.face,
+      targets: (o.targets || []).slice(0, 6).map((e) => [e.x, e.y]), t: 0 });
+  }
+  // 대상 곁으로 옮긴다 (순간 이동·도약·돌격)
+  function moveTo(u, t) {
+    const d = dist(u, t) || 1, stop = MELEE_SLOTS[0][0] + sizeOf(t);
+    if (d > stop) { u.x = t.x - ((t.x - u.x) / d) * stop; u.y = t.y - ((t.y - u.y) / d) * stop; u.dashed = true; }
+    u.face = t.x >= u.x ? 1 : -1; u.target = t; u.retarget = 0.5;
+  }
+  const BOOM = (st, x, y, r, color) => st.fx.push({ kind: 'boom', x, y: y - 8, r, t: 0, color });
+  // 궁극기 동작 (CAPTAIN_ULT[key].fx). (st, 시전자, 표의 수, 조건이 준 목표 { t }, 서 있는 단위, 각성 배율) → false 면 목표가 없어 다음 평가로
+  const ULT_FX = {
+    // 검귀난무: 제자리 회전베기 n번, 그동안 흡혈·기절 면역
+    spin(st, u, D, c, live, pw) {
+      if (!foesIn(st, u, u.x, u.y, D.aoe).length) return false;
+      addBuff(st, u, { imm: 1, dur: D.imm }, 'ult:imm');
+      pulses(st, D.n, D.every, () => {
+        if (!u.alive || u.fled) return;
+        const fs = foesIn(st, u, u.x, u.y, D.aoe);
+        let dealt = 0;
+        for (const e of fs) dealt += ultHit(st, u, e, D.dmg * pw);
+        if (dealt > 0 && D.drain) heal(st, u, dealt * D.drain);
+        skillFx(st, u, { aoe: D.aoe, targets: fs });
+      });
+    },
+    // 불락의 성채: 도발 + 자기 받는 피해 −, 끝날 때 주변 기절
+    bastion(st, u, D, c, live, pw) {
+      foesIn(st, u, u.x, u.y, D.r).forEach((e) => { e.tauntBy = u; e.tauntUntil = st.t + D.dur * (e.boss ? 0.5 : 1); e.retarget = 0; });
+      addBuff(st, u, { def: D.dr * pw, dur: D.dur }, 'ult:bastion');
+      u.tauntShow = st.t + D.dur;
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#ff5a4a' });
+      later(st, D.dur, () => {
+        if (!u.alive || u.fled) return;
+        foesIn(st, u, u.x, u.y, D.endR).forEach((e) => stunFor(st, e, D.endStun));
+        BOOM(st, u.x, u.y, D.endR, '#7fd6e8');
+      });
+    },
+    // 필승의 포진: 용병단 대기 감소 + 대장·부관 특기 즉시
+    formation(st, u, D, c, live, pw) {
+      for (const q of u.g.units) {
+        if (!q.alive || q.fled) continue;
+        addBuff(st, q, { cdr: D.cdr * pw, dur: D.dur }, 'ult:tact');
+        if ((q.captain || q.aide) && q.skills[1]) q.skills[1].left = 0;
+      }
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#f2c94c' });
+    },
+    // 창기병의 돌격: 대상까지 일직선 — 지나는 적 최대 n명, 그리고 대상
+    charge(st, u, D, c, live, pw) {
+      const t = c.t && c.t.alive && c.t.side !== u.side ? c.t : nearestFoe(st, u, isHuge) || nearestFoe(st, u, isBig) || nearestFoe(st, u);
+      if (!t) return false;
+      const x0 = u.x, y0 = u.y, dx = t.x - x0, dy = t.y - y0, L = len2(dx, dy) || 1;
+      const path = [];
+      for (const e of live) {
+        if (e === t || !e.alive || e.side === u.side) continue;
+        const s = ((e.x - x0) * dx + (e.y - y0) * dy) / L;
+        if (s < 0 || s > L) continue;
+        if (abs((e.x - x0) * dy - (e.y - y0) * dx) / L <= D.width + sizeOf(e)) path.push([s, e]);
+      }
+      path.sort((a, b) => a[0] - b[0]);
+      const hit = path.slice(0, D.path).map((p) => p[1]);
+      hit.forEach((e) => ultHit(st, u, e, D.pathDmg * pw, { stun: D.pathStun }));
+      moveTo(u, t);
+      ultHit(st, u, t, D.dmg * pw);
+      skillFx(st, u, { dash: true, stun: true, x0, y0, targets: [t, ...hit] });
+      st.fx.push({ kind: 'dash', x: u.x, y: u.y - 6, t: 0 });
+    },
+    // 사냥터 봉쇄: 그 자리에 덫밭 — 1초마다 기절·표식
+    trapfield(st, u, D, c, live, pw) {
+      const t = c.t || nearestFoe(st, u);
+      if (!t) return false;
+      const x = t.x, y = t.y;
+      pulses(st, D.n, D.every, () => {
+        foesIn(st, u, x, y, D.r).forEach((e) => { stunFor(st, e, D.stun); addBuff(st, e, { vuln: D.mark * pw, dur: D.every + 0.2 }, 'ult:trap'); });
+        st.fx.push({ kind: 'ring', x, y: y - 6, r: D.r, t: 0, color: '#c58f1e' });
+      });
+    },
+    // 뇌운 소환: 무작위 적 hits 명에게 낙뢰, n번
+    storm(st, u, D, c, live, pw) {
+      if (!nearestFoe(st, u)) return false;
+      pulses(st, D.n, D.every, () => {
+        const pool = st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && !e.g.routed);
+        const picked = [];
+        for (let i = 0; i < D.hits && pool.length; i++) picked.push(pool.splice(Math.floor(st.r() * pool.length), 1)[0]);
+        picked.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun, shot: 'bolt' }));
+        if (picked.length) skillFx(st, u, { shot: 'bolt', hits: picked.length, targets: picked });
+      });
+    },
+    // 야전 수술: 쓰러진 아군을 일으키고 가장 다친 아군 둘 치유
+    surgery(st, u, D, c, live, pw) {
+      const q = c.t;
+      if (!q || !reviveUnit(st, q, D.hp * pw)) {
+        if (!u.g.units.some((x) => x.alive && !x.fled && x.hp < x.maxHp)) return false;
+      }
+      u.g.units.filter((x) => x.alive && !x.fled && x.hp < x.maxHp).sort((a, b) => ratio(a) - ratio(b)).slice(0, D.heals).forEach((x) => ultHeal(st, u, x, D.heal * pw));
+    },
+    // 청부 완료: 대상에게 순간 이동해 일격, 이어 체력이 가장 낮은 적 n명
+    contract(st, u, D, c, live, pw) {
+      const t = c.t && c.t.alive && c.t.side !== u.side ? c.t : nearestFoe(st, u, isHuge) || nearestFoe(st, u, isBig) || nearestFoe(st, u);
+      if (!t) return false;
+      const x0 = u.x, y0 = u.y;
+      moveTo(u, t);
+      ultHit(st, u, t, D.dmg * pw, { exec: D.exec });
+      const rest = st.units.filter((e) => e !== t && e.alive && !e.fled && e.side !== u.side && !e.g.routed).sort((a, b) => ratio(a) - ratio(b)).slice(0, D.n);   // 이어 다른 적 n명
+      rest.forEach((e) => ultHit(st, u, e, D.dmg2 * pw));
+      skillFx(st, u, { dash: true, exec: true, x0, y0, targets: [t, ...rest] });
+    },
+    // 서른 번의 전쟁: 용병단 누구도 쓰러지지 않음, 끝날 때 주변 치유
+    undying(st, u, D, c, live, pw) {
+      u.g.units.forEach((q) => { if (q.alive && !q.fled) q.undyingUntil = st.t + D.dur; });
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#e8e4d8' });
+      later(st, D.dur, () => {
+        alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
+        st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#7ed37e' });
+      });
+    },
+    // 폭풍의 눈: 화살 n발 — 달아나는 적, 그다음 체력 낮은 적 먼저
+    volley(st, u, D, c, live, pw) {
+      if (!nearestFoe(st, u) && !st.units.some((e) => e.alive && !e.fled && e.side !== u.side)) return false;
+      pulses(st, D.n, D.every, () => {
+        let best = null, bs = Infinity;
+        for (const e of st.units) {
+          if (!e.alive || e.fled || e.side === u.side || e.stealthUntil > st.t) continue;
+          const s = (e.g.routed ? -1 : 0) + ratio(e);
+          if (s < bs) { bs = s; best = e; }
+        }
+        if (!best) return;
+        ultHit(st, u, best, D.dmg * pw, { shot: 'arrow' });
+        if (u.alive) skillFx(st, u, { shot: 'arrow', targets: [best] });
+      });
+    },
+    // 밤의 청산: 반경 안의 적 전원 독 + 받는 치유 −
+    nightpurge(st, u, D, c, live, pw) {
+      const fs = foesIn(st, u, u.x, u.y, D.r);
+      if (!fs.length) return false;
+      fs.forEach((e) => { addDot(st, u, e, [D.dot * pw, D.dur], 'ult:purge'); addBuff(st, e, { heal: -D.antiheal * pw, dur: D.dur }, 'ult:purgeAh'); });
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#7ed37e' });
+      skillFx(st, u, { shot: 'curse', aoe: D.r, targets: fs });
+    },
+    // 영웅의 발라드: 패주 안 함 + 공격·이동 (쓰러진 아군마다 공격 더)
+    ballad(st, u, D, c, live, pw) {
+      const g = u.g, downs = g.units.filter((q) => !q.alive).length;
+      g.noRoutUntil = st.t + D.dur;
+      g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: (D.atk + D.per * downs) * pw, spd: D.spd * pw, dur: D.dur }, 'ult:ballad'); });
+      st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: 60, def: false, t: 0 });
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#ef6a6a' });
+    },
+    // 늑대 왕의 사냥: 늑대를 더 풀기 (dur 초), 첫 덮침 기절
+    wolves(st, u, D, c, live, pw) {
+      for (let i = 0; i < D.n; i++) {
+        const w = summonOf(st, u, { hp: D.hp * pw, atk: D.atk * pw }, i + 1);
+        w.pounce = D.pounce;
+        later(st, D.dur, () => { w.fled = true; });   // 사라진다 (쓰러진 것이 아니다)
+      }
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 30, t: 0, color: '#d9a441' });
+    },
+    // 대룬 각인: 그 자리에 룬 진 — 안의 아군 받는 피해 −·기절 면역, 안의 적 공격 −
+    runecircle(st, u, D, c, live, pw) {
+      const q = c.t || u, x = q.x, y = q.y, n = Math.round(D.dur / (PT * DT));
+      pulses(st, n, PT * DT, (k) => {
+        alliesIn(st, u, x, y, D.r).forEach((a) => addBuff(st, a, { def: D.dr * pw, imm: 1, dur: PT * DT + 0.05 }, 'ult:rune'));
+        foesIn(st, u, x, y, D.r).forEach((e) => addBuff(st, e, { atk: -D.foeAtk * pw, dur: PT * DT + 0.05 }, 'ult:runeF'));
+        if (k % 8 === 0) st.fx.push({ kind: 'ring', x, y: y - 6, r: D.r, t: 0, color: '#7fd6e8' });
+      });
+    },
+    // 맨발의 행진: 걷는 성역 — 1초마다 적 피해, 아군 회복
+    sanctuary(st, u, D, c, live, pw) {
+      pulses(st, D.n, D.every, () => {
+        if (!u.alive || u.fled) return;
+        foesIn(st, u, u.x, u.y, D.r).forEach((e) => ultHit(st, u, e, D.dmg * pw, { shot: 'holy' }));
+        alliesIn(st, u, u.x, u.y, D.r).forEach((q) => { const h = heal(st, q, q.maxHp * D.regen * pw); u.healed += h; });
+        st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#fff2a8' });
+      });
+    },
+    // 마검 해방: dur 초 변신 — 기본기 ×mul, 검기 사거리·범위 (시작·끝에 healer·reach·근접 판정을 다시 센다, §4.2)
+    unleash(st, u, D, c, live, pw) {
+      const orig = u.skills[0];
+      const sk = { ...orig, name: `${orig.name} (해방)`, shot: 'bolt', range: D.range, aoe: D.aoe, dmg: orig.dmg * D.mul * pw, isBasic: true };
+      sk.range0 = sk.range; sk.aoe0 = sk.aoe;
+      u.skills[0] = sk; u.healer = false; u.reach = sk.range;
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 30, t: 0, color: '#7fd6ff' });
+      later(st, D.dur, () => {
+        orig.left = sk.left;
+        u.skills[0] = orig; u.healer = orig.tgt === 'hurt'; u.reach = orig.range;
+      });
+    },
+    // 성광 강림: 용병단 보호막 (dur 초) + 주변 치유
+    descent(st, u, D, c, live, pw) {
+      const tag = {};
+      u.g.units.forEach((q) => { if (q.alive && !q.fled) { setShield(q, q.maxHp * D.shield * pw); q.shieldTag = tag; } });
+      later(st, D.dur, () => u.g.units.forEach((q) => { if (q.shieldTag === tag) { q.shield = 0; q.shieldTag = null; } }));
+      alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
+      st.fx.push({ kind: 'skill', type: 'heal', special: true, aoe: D.r, x: u.x, y: u.y, targets: u.g.units.filter((q) => q.alive).map((q) => [q.x, q.y]), t: 0 });
+    },
+    // 대역병: 적 전원 받는 피해 +·받는 치유 −
+    plague(st, u, D, c, live, pw) {
+      const fs = st.units.filter((e) => e.alive && !e.fled && e.side !== u.side);
+      if (!fs.length) return false;
+      fs.forEach((e) => addBuff(st, e, { vuln: D.vuln * pw, heal: -D.antiheal * pw, dur: D.dur }, 'ult:plague'));
+      skillFx(st, u, { shot: 'curse', aoe: 20, targets: fs });
+    },
+    // 쇠사슬의 해방: 아군 전원 기절 해제 + 기절 면역, 주변 일격
+    unchain(st, u, D, c, live, pw) {
+      u.g.units.forEach((q) => { if (q.alive && !q.fled) { q.stunUntil = min(q.stunUntil, st.t); addBuff(st, q, { imm: 1, dur: D.imm }, 'ult:unchain'); } });
+      const fs = foesIn(st, u, u.x, u.y, D.aoe);
+      fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun }));
+      skillFx(st, u, { aoe: D.aoe, stun: true, targets: fs });
+    },
+    // 함대 일제 포격: n번, 그때마다 사거리 안에서 가장 밀집한 곳
+    barrage(st, u, D, c, live, pw) {
+      if (!c.t && !nearestFoe(st, u)) return false;
+      pulses(st, D.n, D.every, (k) => {
+        const reach = max(u.reach || 0, 90) + 30;
+        let best = k === 0 && c.t && c.t.alive ? c.t : null, bn = 0;
+        if (!best) for (const e of st.units) {
+          if (!e.alive || e.fled || e.side === u.side || e.g.routed || pdist(e, u.x, u.y) > reach) continue;
+          let n = 0;
+          for (const f of st.units) if (f.alive && !f.fled && f.side === e.side && dist(f, e) <= D.aoe) n++;
+          if (n > bn) { bn = n; best = e; }
+        }
+        if (!best) return;
+        const x = best.x, y = best.y;
+        foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun, shot: 'fire' }));
+        BOOM(st, x, y, D.aoe, '#ff9a3c');
+      });
+    },
+    // 세계수의 분노: 우리 후열 주변의 적 묶기 + 후열 결계
+    roots(st, u, D, c, live, pw) {
+      const back = u.g.units.filter((q) => q.alive && !q.fled && isBack(q));
+      const fs = st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && back.some((q) => dist(e, q) <= D.r + sizeOf(e)));
+      if (!fs.length) return false;
+      fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.root, shot: 'arrow' }));
+      back.forEach((q) => { addBuff(st, q, { def: D.dr * pw, dur: D.dur }, 'ult:grove'); st.fx.push({ kind: 'ring', x: q.x, y: q.y - 6, r: 16, t: 0, color: '#7ed37e' }); });
+      skillFx(st, u, { shot: 'arrow', hits: fs.length, stun: true, targets: fs });
+    },
+    // 정복자의 함성: 주변 적 공포 (행동 못 함) + 적 패주 기준 +
+    conquer(st, u, D, c, live, pw) {
+      foesIn(st, u, u.x, u.y, D.r).forEach((e) => stunFor(st, e, D.fear));
+      st.groups.forEach((g) => { if (g.side !== u.side) g.routBoost = { mul: 1 + (D.rout - 1) * pw, until: st.t + D.dur }; });
+      st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: D.r, def: false, t: 0 });
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#d6455d' });
+    },
+    // 천호의 선회 사격: 이동 + , 0.5초마다 가까운 적 둘에게 화살
+    circle(st, u, D, c, live, pw) {
+      addBuff(st, u, { spd: D.spd, dur: D.dur }, 'ult:ride');
+      pulses(st, D.n, D.every, () => {
+        if (!u.alive || u.fled) return;
+        const R = u.skills[0].range + 20;
+        const fs = st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && !e.g.routed && !(e.stealthUntil > st.t) && dist(e, u) - sizeOf(e) <= R)
+          .sort((a, b) => dist(a, u) - dist(b, u)).slice(0, D.shots);
+        fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { shot: 'arrow' }));
+        if (fs.length) skillFx(st, u, { shot: 'arrow', targets: fs });
+      });
+    },
+    // 대공성 포격: 사거리 안 큰 괴물 또는 밀집한 곳에 큰 한 방, 지연 뒤 같은 곳에 한 번 더
+    siege(st, u, D, c, live, pw) {
+      const t = c.t && c.t.alive && dist(c.t, u) <= D.range + sizeOf(c.t) ? c.t : null;
+      if (!t) return false;
+      const x = t.x, y = t.y;
+      foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg * pw, { pierce: 1, shot: 'fire' }));
+      BOOM(st, x, y, D.aoe, '#ff9a3c');
+      later(st, D.delay, () => {
+        foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg2 * pw, { pierce: 1, shot: 'fire' }));
+        BOOM(st, x, y, D.aoe, '#ffd84a');
+      });
+    },
+    // 화형 선고: 그 시전자에게 신성 일격 + 침묵, 주변 피해, 자기 주변 아군 치유
+    pyre(st, u, D, c, live, pw) {
+      const t = c.t && c.t.alive && c.t.side !== u.side ? c.t : nearestFoe(st, u, isCaster) || nearestFoe(st, u);
+      if (!t) return false;
+      ultHit(st, u, t, D.dmg * pw, { shot: 'holy' });
+      if (t.alive) t.silenceUntil = max(t.silenceUntil || 0, st.t + D.silence * (t.boss ? 0.5 : 1));
+      foesIn(st, u, t.x, t.y, D.aoe).forEach((e) => { if (e !== t) ultHit(st, u, e, D.dmg2 * pw, { shot: 'holy' }); });
+      BOOM(st, t.x, t.y, D.aoe, '#fff2a8');
+      alliesIn(st, u, u.x, u.y, D.r).forEach((q) => { if (q.hp < q.maxHp) ultHeal(st, u, q, D.heal * pw); });
+    },
+    // 약탈의 밤: 처치마다 그 아군 회복·특기 즉시 (damage 의 처치 자리), 용병단 공격 +
+    plunder(st, u, D, c, live, pw) {
+      u.g.lootUntil = st.t + D.dur; u.g.lootHeal = D.heal * pw;
+      u.g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: D.atk * pw, dur: D.dur }, 'ult:plunder'); });
+      st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: 60, def: false, t: 0 });
+    },
+    // 영원한 겨울: 주변 적 기절 + 둔화 + 피해
+    winter(st, u, D, c, live, pw) {
+      const fs = foesIn(st, u, u.x, u.y, D.r);
+      if (!fs.length) return false;
+      fs.forEach((e) => {
+        ultHit(st, u, e, D.dmg * pw, { stun: D.stun });
+        if (e.alive) e.slowUntil = max(e.slowUntil || 0, st.t + D.slow * (e.boss ? 0.4 : e.bigMon ? 0.7 : 1));
+      });
+      skillFx(st, u, { aoe: D.r, stun: true, targets: fs });
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#e8eef2' });
+    },
+    // 용살의 일격: 대상에게 도약해 큰 한 방 + 기절
+    leap(st, u, D, c, live, pw) {
+      const t = c.t && c.t.alive && c.t.side !== u.side ? c.t : nearestFoe(st, u, isHuge) || nearestFoe(st, u, isBig) || nearestFoe(st, u);
+      if (!t) return false;
+      const x0 = u.x, y0 = u.y;
+      moveTo(u, t);
+      ultHit(st, u, t, D.dmg * pw, { exec: D.exec, stun: D.stun });
+      skillFx(st, u, { dash: true, exec: true, stun: true, x0, y0, targets: [t] });
+    },
+    // 퇴마 결계: 주변 적 기절 + 받는 피해 + (괴물·큰 적 더), 결계 안 아군 기절 면역
+    exorcism(st, u, D, c, live, pw) {
+      const fs = foesIn(st, u, u.x, u.y, D.r);
+      if (!fs.length) return false;
+      fs.forEach((e) => { stunFor(st, e, D.stun); addBuff(st, e, { vuln: (e.mon || isBig(e) ? D.vulnMon : D.vuln) * pw, dur: D.dur }, 'ult:exo'); });
+      alliesIn(st, u, u.x, u.y, D.r).forEach((q) => addBuff(st, q, { imm: 1, dur: D.dur }, 'ult:exoImm'));
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#c9c2b8' });
+      skillFx(st, u, { aoe: D.r, stun: true, targets: fs });
+    },
+    // 별의 붕괴: 전장의 적 전원 피해 + 기절
+    collapse(st, u, D, c, live, pw) {
+      const fs = st.units.filter((e) => e.alive && !e.fled && e.side !== u.side);
+      if (!fs.length) return false;
+      fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun, shot: 'fire' }));
+      skillFx(st, u, { shot: 'fire', aoe: 30, targets: fs });
+      fs.slice(0, 6).forEach((e) => BOOM(st, e.x, e.y, 18, '#ff9a3c'));
+    },
+    // 새벽의 부활: 쓰러진 용병단 아군 전원 일으킴 (상한 안에서) + 주변 치유
+    dawn(st, u, D, c, live, pw) {
+      u.g.units.forEach((q) => reviveUnit(st, q, D.hp * pw));
+      alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
+      st.fx.push({ kind: 'skill', type: 'heal', special: true, aoe: D.r, x: u.x, y: u.y, targets: u.g.units.filter((q) => q.alive).map((q) => [q.x, q.y]), t: 0 });
+    },
+    // 영원한 밤: 은신 + 적 전원 빗나감 + 그동안 기본기 ×mul
+    eternalnight(st, u, D, c, live, pw) {
+      u.stealthUntil = max(u.stealthUntil || 0, st.t + D.dur);
+      st.units.forEach((e) => { if (e.alive && !e.fled && e.side !== u.side) { addBuff(st, e, { miss: D.miss, dur: D.dur }, 'ult:night'); if (e.target === u) e.retarget = 0; } });
+      u.basicMul = { mul: D.mul * pw, until: st.t + D.dur };
+      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 50, t: 0, color: '#b47aff' });
+    },
+    // 대지 분쇄: 기절을 깨고 범위 일격 + 기절, 지연 뒤 여진, 자기 기절 면역
+    quake(st, u, D, c, live, pw) {
+      u.stunUntil = min(u.stunUntil, st.t);
+      addBuff(st, u, { imm: 1, dur: D.imm }, 'ult:quakeImm');
+      const x = u.x, y = u.y, fs = foesIn(st, u, x, y, D.aoe);
+      fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun }));
+      skillFx(st, u, { aoe: D.aoe, stun: true, targets: fs.length ? fs : [u] });
+      later(st, D.delay, () => {
+        foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg2 * pw));
+        BOOM(st, x, y, D.aoe, '#b0987a');
+      });
+    },
+  };
+  const DOT_HIT = Object.freeze({ dot: true });
+  const NO_GUARD = Object.freeze({ noGuard: true });
+  const DOT_GUARD = Object.freeze({ dot: true, noGuard: true });
+
+  // o: DOT_HIT (지속 피해 — 숫자를 띄우지 않는다), NO_GUARD (대신 맞은 몫 — 다시 넘기지 않는다), DOT_GUARD (지속 피해의 대신 맞은 몫 — 둘 다)
+  function damage(st, target, dmg, crit, src, o) {
     if (!target.alive) return 0;
-    dmg *= defMul(target, st.t);
+    if (st.pp) {
+      // 표식(받는 피해 +) → 대신 맞기(가장 가까운 보호자가 share 만큼, 35% 상한) → 받는 피해 − → 보호막
+      const vu = target.buffs.length ? buffSum(target, 'vuln', st.t) : 0;
+      if (vu) dmg *= 1 + vu;
+      const gb = !(o && o.noGuard) && target.guardBy;
+      if (gb && gb.alive && !gb.fled && gb !== target) {
+        const part = dmg * min(0.35, gb.pv.guard.share);
+        dmg -= part;
+        damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
+        if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
+      }
+    }
+    dmg *= defMul(target, st.t, src);
+    if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; }
+    if (src) src.dealt += min(dmg, target.hp);
+    target.taken += dmg;
     target.hp -= dmg;
-    target.flash = 0.18;
-    st.fx.push({ kind: 'pop', x: target.x, y: target.y - 18, text: String(Math.round(dmg)), crit, ally: target.side === 0,
-      mine: !!(src && src.side === 0 && src.unique), named: !!target.named, t: 0 });
+    if (!(o && o.dot)) {
+      target.flash = 0.18; target.hitT = st.t;
+      st.fx.push({ kind: 'pop', x: target.x, y: target.y - 18, text: String(st.real ? showNum(dmg) : Math.round(dmg)), crit, ally: target.side === 0,
+        mine: !!(src && src.side === 0 && src.unique), named: !!target.named, t: 0 });
+    }
+    // 서른 번의 전쟁 (궁극기): 그동안 체력 1에서 버틴다
+    if (target.hp <= 0 && target.undyingUntil > st.t) target.hp = 1;
+    if (st.pp && target.hp > 0) lowHpEvents(st, target);
     if (target.hp <= 0) {
+      if (st.pp && tryRevive(st, target)) return dmg;
+      st.ultPoke = true;   // 「아군이 쓰러지면」류 궁극기는 다음 틱 맨 앞에서 본다 (후퇴·패주보다 먼저)
       target.alive = false;
       target.hp = 0;
       target.downAt = st.t;
+      if (!target.summon) target.g.downs++;
+      if (src) {
+        src.kills++;
+        if (st.pp && src.pv && src.alive && src.pv.onKill.length) onKill(st, src, target);
+        // 약탈의 밤 (궁극기): 그 용병단이 처치하면 처치한 아군 회복·특기 즉시
+        if (src.g.lootUntil > st.t && src.alive && !target.summon) { heal(st, src, src.maxHp * src.g.lootHeal); if (src.skills[1]) src.skills[1].left = 0; }
+      }
       if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side });
     }
     return dmg;
   }
 
   // 공격 스킬 한 번이 대상에 닿았을 때
-  function strike(st, u, t, sk) {
+  // mul: 특기 뒤 강화된 기본기 (afterSpecial)
+  function strike(st, u, t, sk, mul = 1) {
     if (!t.alive) return;
+    const basic = sk === u.skills[0] || !!sk.isBasic;   // isBasic: 변신한 기본기 (마검 해방) — 날아가는 중에 변신이 끝나도 기본기
+    if (st.pp && basic) {
+      // 빗나감 (연막·적 약화의 miss), 회피 (받는 기본기를 dodge 확률로 — 범위 기본기는 피하지 못한다)
+      const ms = u.pa.miss + (u.buffs.length ? buffSum(u, 'miss', st.t) : 0);
+      const dg = !sk.aoe && t.pv ? t.pv.dodge : 0;
+      const missed = ms > 0 && st.r() < ms;   // 빗나감이 먼저 굴리고, 빗나가지 않았을 때만 회피를 굴린다 (난수 소비는 전과 같다)
+      if (missed || (dg > 0 && st.r() < dg)) {
+        st.fx.push({ kind: 'pop', x: t.x, y: t.y - 18, text: missed ? '빗나감' : '회피', miss: true, ally: t.side === 0, named: !!t.named, t: 0 });
+        return;
+      }
+    }
     const crit = st.r() < 0.1;
-    const base = u.atk * atkMul(u, st.t) * sk.dmg * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
+    const A = u.atk * atkMul(u, st.t);
+    const base = A * sk.dmg * mul * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
     const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, t) <= sk.aoe + sizeOf(e)) : [t];
     if (!victims.includes(t)) victims.push(t);
     let dealt = 0;
     victims.forEach((e) => {
       let d = base * (e === t ? 1 : 0.7);
-      if (sk.exec && e.hp / e.maxHp < 0.35) d *= 1 + sk.exec;
+      // 능력치 전투: 비율 방어 — K · 공격 / (공격 + 방어 × (1 - 관통)). 방어가 높아도 피해가 0 이 되지는 않는다.
+      if (st.real) {
+        const pierce = sk.pierce != null ? sk.pierce : (Stats.KN.PIERCE[sk.shot] || 0);
+        d *= Stats.KN.K * A / (A + e.def * (1 - pierce));
+      }
+      const ex = (sk.exec || 0) + u.pa.exec;
+      if (ex && e.hp / e.maxHp < 0.35) d *= 1 + ex;
+      const v = u.pv;
+      if (v) {
+        if (v.vsBig && isBig(e)) d *= 1 + v.vsBig;
+        else if (v.vsMon && e.mon) d *= 1 + v.vsMon;
+        if (v.preferDmg && basic && isDiver(e, st.units.filter((a) => a.alive && !a.fled))) d *= 1 + v.preferDmg;
+      }
       dealt += damage(st, e, d, crit && e === t, u);
-      if (sk.stun && e.alive) e.stunUntil = Math.max(e.stunUntil, st.t + sk.stun * (e.boss ? 0.3 : e.bigMon ? 0.6 : 1));
-      if (sk.slow && e.alive) e.slowUntil = Math.max(e.slowUntil || 0, st.t + sk.slow * (e.boss ? 0.4 : e.bigMon ? 0.7 : 1));
+      if (sk === u.skills[1]) u.spHits = (u.spHits || 0) + 1;   // 궁극기 「(자기 특기)가 적 n명을 맞히면」 (특기를 쓸 때마다 0 부터)
+      if (u.pounce && e === t && e.alive) { stunFor(st, e, u.pounce); u.pounce = 0; }   // 늑대 왕의 사냥: 첫 덮침 기절
+      const stun = (sk.stun || 0) + (basic && v ? v.onHit.reduce((a, h) => a + (h.stun || 0), 0) : 0);
+      if (stun && e.alive) stunFor(st, e, stun);
+      if (sk.slow && e.alive) e.slowUntil = max(e.slowUntil || 0, st.t + sk.slow * (e.boss ? 0.4 : e.bigMon ? 0.7 : 1));
+      if (st.pp && e.alive) {
+        if (sk.dot) addDot(st, u, e, sk.dot, `dot:${sk.name}:${st.units.indexOf(u)}`);
+        if (v) onHitFx(st, u, e, basic ? v.onHit : v.onSpecial, e === t);
+      }
     });
-    const special = sk !== u.skills[0];
+    const special = !basic;
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
     if (sk.aoe) st.fx.push({ kind: 'boom', x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
     if (sk.drain && u.alive) {
-      u.hp = Math.min(u.maxHp, u.hp + dealt * sk.drain);
+      u.hp = min(u.maxHp, u.hp + dealt * sk.drain);
       if (dealt > 0) st.fx.push({ kind: 'drain', x: t.x, y: t.y, tx: u.x, ty: u.y, t: 0 });
     }
     if (sk.selfBuff) addBuff(st, u, sk.selfBuff);
+    const v = u.pv;
+    if (v && dealt > 0) {
+      // 전투 기도: 준 피해의 일부로 가장 다친 아군을 치유
+      if (v.lifelink) {
+        let w = null;
+        for (const q of u.g.units) if (q.alive && !q.fled && q.hp < q.maxHp && (!w || ratio(q) < ratio(w))) w = q;
+        if (w) { u.healed += heal(st, w, dealt * v.lifelink); st.fx.push({ kind: 'heal', x: w.x, y: w.y - 14, t: 0, named: !!w.named }); }
+      }
+      // 돌격 신호: 처음 적을 벨 때 용병단 공격 +
+      if (v.firstHit && !u.firstHitDone) {
+        u.firstHitDone = true;
+        u.g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: v.firstHit.atk, dur: v.firstHit.dur }, 'firstHit'); });
+        st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 40, t: 0, color: '#ef6a6a' });
+      }
+    }
   }
 
   function mend(st, u, t, sk) {
     const list = sk.aoe ? st.units.filter((a) => a.alive && !a.fled && a.side === u.side && dist(a, t) <= sk.aoe) : [t];
     list.forEach((a) => {
       if (!a.alive) return;
-      a.hp = Math.min(a.maxHp, a.hp + u.healPow * sk.heal * (0.9 + st.r() * 0.2));
+      const before = a.hp;
+      a.hp = min(a.maxHp, a.hp + u.healPow * sk.heal * (0.9 + st.r() * 0.2) * healMul(a, st.t));
+      u.healed += a.hp - before;
       st.fx.push({ kind: 'heal', x: a.x, y: a.y - 14, t: 0, named: !!a.named });
       if (sk.buff) addBuff(st, a, sk.buff);
+      if (u.pv && u.pv.healBuff) addBuff(st, a, { def: u.pv.healBuff.dr, dur: u.pv.healBuff.dur }, 'healBuff');
     });
     if (sk.aoe) st.fx.push({ kind: 'ring', x: t.x, y: t.y - 6, r: sk.aoe, t: 0, color: '#7ed37e' });
   }
@@ -797,10 +2058,10 @@ const Battle = (() => {
       }
       return best;
     }
-    const reach = (sk.dash ? Math.max(sk.range, 60) : sk.range + (sk.shot ? 0 : BODY));
+    const reach = (sk.dash ? max(sk.range, 60) : sk.range + (sk.shot ? 0 : BODY));
     let best = null, bd = Infinity;
     for (const e of live) {
-      if (e.side === u.side || e.g.routed) continue;
+      if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
       const d = (sk.shot ? dist(e, u) : meleeDist(e, u)) - sizeOf(e);
       if (d <= reach && d < bd) { bd = d; best = e; }
     }
@@ -809,10 +2070,22 @@ const Battle = (() => {
 
   function useSkill(st, u, sk, t, live) {
     sk.left = sk.cd * (0.9 + st.r() * 0.2);
+    u.hold = st.t + HOLD;
     if (sk !== u.skills[0] && (u.named || u.captain || u.boss)) st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
-    if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: Math.max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });
-    // 아군 대장·특별 용병의 특기는 컷인으로 보여 준다
-    if (sk !== u.skills[0] && u.unique && u.side === 0) st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look });
+    if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });
+    // 아군 대장·특별 용병의 특기는 컷인으로 보여 준다 — 주인 11-28: 인물마다 전투당 첫 사용만 (궁극기는 늘, fireUlt)
+    if (sk !== u.skills[0] && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
+    if (sk !== u.skills[0]) {
+      u.spHits = 0;
+      if (st.ultUnits && st.ultUnits.length && isCaster(u)) { u.castT = st.t; st.ultPoke = true; }   // 궁극기 「적 마법사·치유사가 특기를 쓰면」
+    }
+    // 마력 공명 (afterSpecial): 특기 뒤 기본기 n 번 강화
+    let mul = 1;
+    if (u.pv && u.pv.afterSpecial) {
+      if (sk !== u.skills[0]) u.empower = u.pv.afterSpecial.n;
+      else if (u.empower > 0) { u.empower--; mul = u.pv.afterSpecial.dmgMul; }
+    }
+    if (u.basicMul && sk === u.skills[0] && u.basicMul.until > st.t) mul *= u.basicMul.mul;   // 영원한 밤 (궁극기): 그동안 기본기 ×
     if (sk.tgt === 'self') {
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: sk.aoe, def: !!sk.buff.def, t: 0 });
       st.units.filter((a) => a.alive && !a.fled && a.side === u.side && dist(a, u) <= sk.aoe).forEach((a) => addBuff(st, a, sk.buff));
@@ -830,7 +2103,7 @@ const Battle = (() => {
     // 공격: 여러 대상이면 가까운 순으로
     let targets = [t];
     if (sk.hits > 1) {
-      targets = live.filter((e) => e.side !== u.side && !e.g.routed && dist(e, u) - sizeOf(e) <= Math.max(sk.range, 30) + 20)
+      targets = live.filter((e) => e.side !== u.side && !e.g.routed && !(e.stealthUntil > st.t) && dist(e, u) - sizeOf(e) <= max(sk.range, 30) + 20)
         .sort((a, b) => dist(a, u) - dist(b, u)).slice(0, sk.hits);
       if (!targets.length) targets = [t];
     }
@@ -840,6 +2113,7 @@ const Battle = (() => {
       const d = dist(u, t) || 1;
       const stop = MELEE_SLOTS[0][0] + sizeOf(t); // 정면 자리 거리에서 멈춘다
       if (d > stop) { u.x = t.x - ((t.x - u.x) / d) * stop; u.y = t.y - ((t.y - u.y) / d) * stop; }
+      u.dashed = u.x !== fromX || u.y !== fromY;
       st.fx.push({ kind: 'dash', x: u.x, y: u.y - 6, t: 0 });
     }
     u.face = t.x >= u.x ? 1 : -1;
@@ -848,52 +2122,90 @@ const Battle = (() => {
       shot: sk.shot || null, aoe: sk.aoe || 0, hits: sk.hits || 1, stun: !!sk.stun, dash: !!sk.dash, exec: !!sk.exec,
       x: u.x, y: u.y, fx0: fromX, fy0: fromY, face: u.face, targets: targets.slice(0, 6).map((e) => [e.x, e.y]), t: 0 });
     targets.forEach((e) => {
-      if (sk.shot) st.shots.push({ kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170,
+      if (sk.shot) st.shots.push({ kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170, mul,
         meteor: special && sk.shot === 'fire' && (sk.aoe || 0) >= 20 });
-      else { u.lunge = 0.15; strike(st, u, e, sk); }
+      else { u.lunge = 0.15; strike(st, u, e, sk, mul); }
     });
   }
 
   function step(st) {
     const { r, units } = st;
-    st.t += DT;
+    st.t += DT; st.tick++;
+    // 능력치 전투는 결판이 난 뒤로 아무것도 더 정하지 않는다 (배신·패주 판정도 멈춘다): 결판 순간의 기록이 화면 유지 시간 동안 바뀌지 않게
+    const done = st.real && st.over;
+    // 궁극기 (P3, §4.2): 펄스·지연 효과를 먼저, 그다음 조건 평가 — 후퇴·패주 검사보다 앞 (「아군이 쓰러지면」이 후퇴와 같은 틱에 지지 않게).
+    // 결판 뒤에는 둘 다 하지 않는다
+    if (st.ultUnits && !st.over) {
+      if (st.pending.length) runPending(st);
+      if (st.ultUnits.length && (st.tick % PT === 0 || st.ultPoke)) ultCheck(st);
+    }
     // 배신: 충성도가 바닥난 외부 용병단이 전투 도중 적으로 돌아선다
     st.groups.forEach((g) => {
-      if (g.betray && !g.flipped && st.t > 7) {
+      if (g.betray && !g.flipped && st.t > 7 && !done) {
         g.flipped = true; g.side = 1;
         g.units.forEach((u) => { u.side = 1; u.target = null; });
-        st.events.push({ t: st.t, text: `「${g.name}」이(가) 적에게 돌아섰다!`, side: 1 });
+        st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1 });
       }
     });
+    // 후퇴 (능력치 전투, 우리 쪽만): 우리 단원의 절반이 쓰러지고 남은 체력이 적의 절반에 못 미치면, 서 있는 아군이 모두 물러난다.
+    // 진 싸움에서 끝까지 버티다 다 쓰러지지 않게 하는 최소한의 규칙 — 패배로 끝난다 (end: 'retreat').
+    if (st.real && !st.over && !st.end && Stats.KN.RETREAT) {
+      let n = 0, dn = 0, hpA = 0, hpB = 0;
+      for (const u of units) {
+        if ((u.g.kind === 'own' || u.g.kind === 'ext') && !u.g.betray && !u.recruit && !u.summon) { n++; if (!u.alive) dn++; }
+        if (u.alive && !u.fled && !u.g.routed) { if (u.side === 0) hpA += u.hp; else hpB += u.hp; }
+      }
+      if (n && dn / n >= Stats.KN.RETREAT_DOWN && hpA < Stats.KN.RETREAT_RATIO * hpB) {
+        st.end = 'retreat';
+        st.groups.forEach((g) => { if (g.side === 0) g.routed = true; });
+      }
+    }
     // 사기: 병력 대부분을 잃거나 대장을 잃고 크게 꺾이면 패주
     st.groups.forEach((g) => {
-      if (g.routed) return;
+      if (g.routed || done) return;
       const alive = groupAlive(g).length, n = g.units.length;
       if (!alive) { g.routed = true; return; }
-      if (alive / n < 0.3 || (!g.captain.alive && alive / n < 0.55)) {
+      // 패주 기준 × routMul (노병·음유 검객), 대장을 잃은 55% 규칙은 지휘를 이은 단원(오스윈)이 서 있으면 쓰지 않는다.
+      // 대장이 쓰러진 그 틱에 바로 잇는다 (passiveTick 은 5틱마다·패주 판정 뒤라 기다리면 승계 전에 패주한다)
+      if (st.pp && !g.captain.alive && !(g.heir && g.heir.alive && !g.heir.fled)) {
+        g.heir = st.provMisc.find((q) => q.pv.succeed && q.g === g && q.alive && !q.fled) || null;
+      }
+      // 궁극기: 영웅의 발라드 — 그동안 패주 안 함 (다 쓰러지면 끝), 정복자의 함성 — 적 패주 기준 × (그동안)
+      if (g.noRoutUntil > st.t) return;
+      const rm = g.routMul * (g.routBoost && g.routBoost.until > st.t ? g.routBoost.mul : 1);
+      if (alive / n < 0.3 * rm || (!g.captain.alive && !(g.heir && g.heir.alive) && alive / n < 0.55 * rm)) {
         g.routed = true;
         st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side });
       }
     });
     const live = units.filter((u) => u.alive && !u.fled);
+    if (st.pp && !st.over && st.tick % PT === 0) passiveTick(st, live);
+    for (const u of live) { u.ox = u.x; u.oy = u.y; u.dashed = false; }
     for (const u of live) {
-      u.flash = Math.max(0, u.flash - DT); u.lunge = Math.max(0, u.lunge - DT);
-      u.skills.forEach((sk) => { sk.left -= DT; });
-      u.moving = false;
-      const SPD = u.speed * (u.slowUntil > st.t ? SLOW_MUL : 1);   // 거미줄에 걸리면 느리게
+      u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
+      // 대기 감소(cdr, 40% 상한)는 시계를 빨리 돌린다. 침묵이면 특기 시계가 멈추고 특기도 쓰지 못한다
+      const bcdr = u.buffs.length ? buffSum(u, 'cdr', st.t) : 0;   // 궁극기 필승의 포진 (버프)
+      const cdk = u.pa.cdr || bcdr ? 1 / (1 - min(0.4, u.pa.cdr + bcdr)) : 1, silent = u.silenceUntil > st.t;
+      u.skills.forEach((sk, i) => { if (!(i && silent)) sk.left -= DT * cdk; });
+      u.moving = false; u.wantStep = 0; u.far = false; u.short = false; u.sq = false;
+      const spdK = u.pa.spd || u.buffs.length ? max(0.3, 1 + u.pa.spd + buffSum(u, 'spd', st.t)) : 1;
+      const SPD = u.speed * (u.slowUntil > st.t ? SLOW_MUL : 1) * spdK;   // 거미줄에 걸리면 느리게
       if (u.g.routed) {
         // 자기 진영 쪽 가장자리로 도주
         const dir = u.g.side === 0 && !u.g.flipped ? -1 : 1;
-        u.x += dir * SPD * 1.25 * DT; u.face = dir; u.moving = true;
+        const sv = steer(u, live, dir, 0, dir * 1000, u.y, null);
+        u.x += (sv ? sv[0] : dir) * SPD * 1.25 * DT; u.y += (sv ? sv[1] : 0) * SPD * 1.25 * DT; u.face = dir; u.moving = true;
         if (u.x < -12 || u.x > W + 12) u.fled = true;
+        u.run = null;
         continue;
       }
-      if (st.over || u.stunUntil > st.t) continue;
-      // 특기: 준비되면 먼저 쓴다
+      if (st.over || u.stunUntil > st.t) { endRun(st, u); continue; }
+      // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];
-      if (special && special.left <= 0) {
+      if (special && special.left <= 0 && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
+      if (special && special.left <= 0 && !silent) {   // 침묵: 특기를 쓰지 못한다 (주인 12-03 「특기 봉쇄」 — 대기만 멈추는 게 아니라 발동도 막음)
         const t = pickTarget(st, u, special, live);
-        if (t) { useSkill(st, u, special, t, live); continue; }
+        if (t) { endRun(st, u); useSkill(st, u, special, t, live); continue; }
       }
       const basic = u.skills[0];
       // 치유형: 다친 아군이 있으면 치유, 없으면 전열 뒤를 따라간다
@@ -903,9 +2215,11 @@ const Battle = (() => {
         if (!t) {
           let foe = null, fd = Infinity;
           for (const e of live) { if (e.side !== u.side && !e.g.routed) { const d = dist(e, u); if (d < fd) { fd = d; foe = e; } } }
-          if (foe && fd > basic.range * 0.9) {
+          if (foe && fd > basic.range * 0.9 && !(u.hold > st.t)) {
             const dx = foe.x - u.x, dy = foe.y - u.y, d = len2(dx, dy) || 1;
-            u.x += (dx / d) * SPD * DT; u.y += (dy / d) * SPD * DT; u.moving = true; u.face = dx >= 0 ? 1 : -1;
+            const sv = steer(u, live, dx / d, dy / d, foe.x, foe.y, foe);
+            const hx = sv ? sv[0] : dx / d, hy = sv ? sv[1] : dy / d;
+            u.x += hx * SPD * DT; u.y += hy * SPD * DT; u.moving = true; u.face = dx >= 0 ? 1 : -1; u.wantStep = SPD * DT; u.far = true;
           }
         }
         continue;
@@ -913,15 +2227,23 @@ const Battle = (() => {
       // 목표 재선정: 가까운 적, 같은 높이(전열)를 조금 더 선호. 근접은 자리가 다 찬 적을 피한다 (한 명에게 우르르 몰리지 않게)
       u.retarget -= DT;
       const crowd = isMelee(u);
-      if (!u.target || !u.target.alive || u.target.fled || u.target.side === u.side || u.target.g.routed || u.retarget <= 0) {
+      if (!u.target || !u.target.alive || u.target.fled || u.target.side === u.side || u.target.g.routed || u.retarget <= 0 || u.target.stealthUntil > st.t) {
         u.retarget = 0.4 + r() * 0.3;
-        let best = null, bd = Infinity;
-        for (const e of live) {
-          if (e.side === u.side || e.g.routed) continue;
-          const d = Math.abs(e.x - u.x) + Math.abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? Math.min(48, crowdOf(e, u) * 16) : 0);
-          if (d < bd) { bd = d; best = e; }
+        const tb = u.tauntBy;
+        if (tb && u.tauntUntil > st.t && tb.alive && !tb.fled && tb.side !== u.side && !(tb.stealthUntil > st.t)) u.target = tb;   // 도발: 그 적만 노린다
+        else {
+          let best = null, bd = Infinity, cd = Infinity;
+          const cur = u.target && u.target.alive && !u.target.fled && u.target.side !== u.side && !u.target.g.routed && !(u.target.stealthUntil > st.t) ? u.target : null;
+          const pref = u.pv && u.pv.prefer;
+          for (const e of live) {
+            if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
+            const d = abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0);
+            if (e === cur) cd = d;
+            if (d < bd) { bd = d; best = e; }
+          }
+          // 원거리는 지금 표적이 RETARGET_KEEP 보다 더 멀어지지 않았으면 그대로 쏜다 — 양쪽의 적 사이에서 0.5초마다 표적을 바꿔 좌우로 돌아서지 않게 (2판)
+          u.target = cur && !crowd && u.skills[0].shot && cd < bd + RETARGET_KEEP ? cur : best;
         }
-        u.target = best;
       }
       const tg = u.target;
       if (!tg) continue;
@@ -933,11 +2255,33 @@ const Battle = (() => {
       const md = melee ? meleeDist(u, tg) : d;
       let gx = tg.x, gy = tg.y;
       if (melee) {
-        const p = slotPos(tg, u);
+        const p = slotPos(tg, u, live);
         if (p) { gx = p.x; gy = p.y; } else { gx = tg.x + u.slotSide * (reach + 14); gy = u.y; }
       }
       const ex = gx - u.x, ey = gy - u.y, ed = len2(ex, ey);
-      if (md > reach || (melee && ed > 3)) {
+      u.sq = u.squeeze > st.t; u.short = md > reach; u.md = md;
+      u.far = md > reach + GHOST_FAR || u.sq;   // 거듭 막혔던 걸음은 잠깐 서 있는 아군 사이를 비집고 지나간다 (아래 stuckN)
+      const hold = u.hold > st.t;   // 방금 쓴 공격 동작이 끝날 때까지 제자리 (HOLD)
+      // 달아나는 표적(원거리의 달리기) 곁의 근접은 그 달리기가 끝날 때까지 제자리에서 기다린다 (RUN_NEAR; 닿는 동안 공격 준비가 되면 그대로 휘두른다)
+      const waitRun = melee && tg.run != null && md <= reach + RUN_NEAR;
+      let bk = null, running = false, first = null;
+      if (u.run != null) {
+        // 달리는 중: 끝날 때까지 같은 쪽으로 (가장자리 BACK_ROOM 앞이면 멈춘다)
+        if (keepRunning(st, u, live, basic) && (bk = backOff(st, u, live, dx, dy, d, u.runDir))) running = true;
+        else endRun(st, u);
+      } else if (!hold && basic.shot && d < reach * 0.45 && basic.left > 0 && !(u.runNext > st.t) && !(special && special.left > 0 && special.left < RUN_MIN) && (bk = backOff(st, u, live, dx, dy, d, null)) && clearAhead(u, live, bk[0], bk[1]) && (first = runStep(u, live, bk, tg, SPD))) {
+        u.run = st.t; u.runDir = bk; running = true; u.runFace = u.face;
+      }
+      if (running) {
+        // 원거리 유닛은 너무 붙으면 물러난다 — 적이 휘두르고 난 틈에, 돌아서서 제 빠르기로 뛰어 (backOff). 서 있는 몸은 돌아간다 (steer)
+        let mx = bk[0], my = bk[1];
+        const sv = first || steer(u, live, mx, my, u.x + mx * 40, u.y + my * 40, tg);
+        if (sv) { mx = sv[0]; my = sv[1]; }
+        u.x += mx * SPD * DT; u.y += my * SPD * DT;
+        if (abs(mx) > 0.05) u.face = mx > 0 ? 1 : -1;
+        u.moving = true; u.wantStep = SPD * DT;
+      } else if (hold || waitRun) { /* 선 채로 */ }
+      else if (md > reach || (melee && ed > 3) || (!melee && crowdedAt(u, live))) {
         // 대장 근처로 모이려는 힘을 약간 섞는다 (부대 대형 유지) — 목표에 닿기 전까지만
         let mx = ex / (ed || 1), my = ey / (ed || 1);
         const cap = u.g.captain;
@@ -945,43 +2289,83 @@ const Battle = (() => {
           const cx = cap.x - u.x, cy = cap.y - u.y, cd = len2(cx, cy);
           if (cd > 32) { mx += (cx / cd) * 0.45; my += (cy / cd) * 0.45; }
         }
+        const sv = steer(u, live, mx, my, gx, gy, tg);
+        if (sv) { mx = sv[0]; my = sv[1]; }
         const ml = len2(mx, my) || 1;
         // 이미 닿은 채 자리를 고쳐 서는 중이면 천천히
         const v = SPD * DT * (md > reach ? 1 : 0.5);
-        const stepLen = Math.min(v, ed || v);
+        const stepLen = min(v, ed || v);
         u.x += (mx / ml) * stepLen; u.y += (my / ml) * stepLen;
-        u.moving = stepLen > 0.2;
-      } else if (basic.shot && d < reach * 0.45) {
-        // 원거리 유닛은 너무 붙으면 물러난다
-        u.x -= (dx / d) * SPD * 0.6 * DT; u.y -= (dy / d) * SPD * 0.3 * DT;
-        u.moving = true;
+        u.moving = stepLen > 0.2; u.wantStep = stepLen;
       }
-      if (md <= reach && basic.left <= 0) useSkill(st, u, basic, tg, live);
+      if (!running && md <= reach && basic.left <= 0) useSkill(st, u, basic, tg, live);
     }
     // 겹침 방지: 가로로 넓고 깊이(세로)로 얕은 타원 간격. 큰 도트가 한 덩어리로 뭉개지지 않게 한다.
-    // 맞붙은 적끼리는 근접 사거리 안에 들어올 만큼만 떨어진다.
+    // 이번 틱에 제 발로 움직인 쪽(걷기·물러서기·도주·돌진)이 비켜 선다: 서 있는 유닛은 지나가는 유닛에게 밀리지 않는다.
+    // 둘 다 움직였으면 반씩, 둘 다 서 있으면 깊이 겹친 만큼만 천천히 벌린다 (서서 싸우는 유닛이 질질 밀리지 않게).
+    for (const u of live) u.own = u.x !== u.ox || u.y !== u.oy;
     for (let i = 0; i < live.length; i++) {
       const a = live[i];
       if (!a.alive) continue;
       for (let j = i + 1; j < live.length; j++) {
         const b = live[j];
-        if (!b.alive) continue;
-        const big = sizeOf(a) + sizeOf(b);
+        if (b.x <= a.x - 36 || b.x >= a.x + 36 || b.y <= a.y - 30 || b.y >= a.y + 30) continue;
         const same = a.side === b.side;
+        if (!b.alive || a.fled || b.fled || (same && (a.g.routed || b.g.routed))) continue;
+        const big = sizeOf(a) + sizeOf(b);
         const mx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, my = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
         const ddx = (b.x - a.x) || (j % 2 ? 0.01 : -0.01), ddy = b.y - a.y;
-        if (Math.abs(ddx) >= mx || Math.abs(ddy) >= my) continue;
+        if (abs(ddx) >= mx || abs(ddy) >= my) continue;
         const nx = ddx / mx, ny = ddy / my;
         const nd2 = nx * nx + ny * ny;
         if (nd2 >= 1) continue;
-        const nd = Math.sqrt(nd2);
-        const push = (1 - nd) * 0.5;
+        const nd = sqrt(nd2);
         const ux = nx / nd, uy = ny / nd;
-        a.x -= ux * push * mx; a.y -= uy * push * my * 0.8;
-        b.x += ux * push * mx; b.y += uy * push * my * 0.8;
+        let pa, pb;
+        if (a.dashed !== b.dashed) {
+          pa = a.dashed ? 1 - nd : 0; pb = b.dashed ? 1 - nd : 0;
+        } else if (a.own !== b.own) {
+          // 서 있는 아군 곁은 걷는 쪽이 조금 겹쳐 지나가도 된다 (몸 사이를 빠져나가는 정도): 그보다 깊을 때만 걷는 쪽을 물린다
+          const lim = same ? ((a.own ? a : b).far || (a.own ? a : b).g.routed ? 0 : 0.85) : 1;
+          if (nd >= lim) continue;
+          const p = lim - nd; pa = a.own ? p : 0; pb = a.own ? 0 : p;
+        }
+        else if (a.own) pa = pb = (1 - nd) * 0.5;
+        else { if (nd >= 0.6) continue; pa = pb = min(0.6 - nd, DT * 0.9) * 0.5; }
+        a.x -= ux * pa * mx; a.y -= uy * pa * my * 0.8;
+        b.x += ux * pb * mx; b.y += uy * pb * my * 0.8;
       }
     }
     live.forEach((u) => { u.y = clamp(u.y, TOP, BOTTOM); if (!u.g.routed) { const e = EDGE + sizeOf(u) * EDGE_BIG; u.x = clamp(u.x, e, W - e); } });
+    // 앞이 막혀 한 걸음의 3할도 못 나아갔으면 그 자리에 선다 (서 있는 몸에 대고 제자리 달리기하지 않게: 비킬 때까지 기다린다)
+    for (const u of live) {
+      if (!u.moving || u.g.routed || !u.wantStep || u.dashed) { if (!u.blocked) { u.stuckN = 0; u.jit = 0; u.gt = null; } continue; }
+      const frozen = len2(u.x - u.ox, u.y - u.oy) < u.wantStep * 0.3;
+      // 첫 걸음부터 막힌 (달릴 쪽으로 한 걸음의 3할도 못 간) 달리기는 없던 일로 한다: 돌아섰던 몸을 되돌린다 (제자리에서 한 틱 돌아섰다 돌아오지 않게)
+      if (u.run === st.t && (frozen || (u.x - u.ox) * u.runDir[0] + (u.y - u.oy) * u.runDir[1] < u.wantStep * 0.3)) { u.face = u.runFace; endRun(st, u); }
+      if (frozen) { u.x = u.ox; u.y = u.oy; u.moving = false; u.blocked = (u.blocked || 0) + DT; }
+      else {
+        u.blocked = 0;
+        // 걸음마다 3할은 나아가도 두 아군 사이를 피할 쪽만 번갈아 바꾸며 제자리에서 떨 수 있다 (대치의 다른 꼴: 1~5px 왕복).
+        // 목표에 닿지 못한 채 같은 목표와의 거리를 GAIN 만큼도 줄이지 못하면 그 시간도 막힌 시간으로 센다. 줄여야 '걸었다'로 친다
+        if (u.short && u.gt === u.target && u.md > u.gd - GAIN) u.jit += DT;
+        else { u.gt = u.target; u.gd = u.md; u.jit = 0; u.stuckN = 0; }
+      }
+      // 1초 넘게 막혀 있거나 STALL 초 동안 목표에 다가가지 못했으면 자리를 내놓고 다시 고른다 (줄이 얼어붙지 않게).
+      // 다시 골라도 같은 자리·같은 길이라 한 걸음도 못 떼고 또 막히면 (stuckN ≥ 2): 서 있는 아군(치유사·수습)이 목표와의 사이를
+      // 벽처럼 막은 것이다 — 양쪽이 30px 거리에서 90초까지 멈춰 섰다 (4단계 미해결 '대치'). 그때는 SQUEEZE 초 동안 멀리서 걸어올 때처럼
+      // 서 있는 아군을 지나가게 하고 (u.far), 막은 것이 적이면 (적은 지나갈 수 없다) 지금 닿는 적을 목표로 삼는다
+      if (u.blocked > 1 || u.jit > STALL) {
+        u.blocked = 0; u.jit = 0;
+        if (u.slotOf && u.slotOf.slots && u.slotOf.slots[u.slot] === u) u.slotOf.slots[u.slot] = null; u.slotOf = null; u.slot = -1;
+        if ((u.stuckN = (u.stuckN || 0) + 1) >= 2) {
+          u.squeeze = st.t + SQUEEZE;
+          const near = u.healer ? null : pickTarget(st, u, u.skills[0], live);
+          if (near && near !== u.target) { u.target = near; u.retarget = SQUEEZE; }
+        }
+      }
+    }
+    for (const u of live) { u.vx = u.x - u.ox; u.vy = u.y - u.oy; }
     // 투사체
     for (let i = st.shots.length - 1; i >= 0; i--) {
       const s = st.shots[i];
@@ -989,8 +2373,9 @@ const Battle = (() => {
       const dd = len2(tx - s.x, ty - s.y);
       const stepLen = s.speed * DT;
       if (dd <= stepLen) {
-        if (s.heal) mend(st, s.from, s.to, s.sk);
-        else strike(st, s.from, s.to, s.sk);
+        if (st.real && st.over) { /* 능력치 전투: 결판이 난 뒤에 닿는 투사체는 아무 일도 하지 않는다 (기록이 바뀌지 않게) */ }
+        else if (s.heal) mend(st, s.from, s.to, s.sk);
+        else strike(st, s.from, s.to, s.sk, s.mul || 1);
         st.shots.splice(i, 1);
       } else {
         s.x += ((tx - s.x) / dd) * stepLen; s.y += ((ty - s.y) / dd) * stepLen;
@@ -999,10 +2384,13 @@ const Battle = (() => {
     // 결판
     if (!st.over) {
       const a = sideActive(st, 0), b = sideActive(st, 1);
-      if (!a || !b || st.t >= MAX_TIME) {
+      if (!a || !b || st.t >= st.limit) {
         st.over = true; st.endT = st.t;
-        if (a && b) {
-          const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled).reduce((sum, u) => sum + u.hp, 0);
+        if (a && b && st.real) {
+          // 능력치 전투의 시간 제한: 버티는 의뢰(hold)는 끝까지 서 있으면 승리, 그 밖(field)은 적을 못 무너뜨렸으면 패배
+          st.winner = st.rule === 'hold' ? 0 : 1; st.end = 'time';
+        } else if (a && b) {
+          const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled && !u.summon).reduce((sum, u) => sum + u.hp, 0);
           st.winner = hpOf(0) >= hpOf(1) ? 0 : 1;
         } else st.winner = a ? 0 : 1;
         st.groups.forEach((g) => { if (g.side !== st.winner) g.routed = true; });
@@ -1012,7 +2400,7 @@ const Battle = (() => {
 
   // 플레이어 용병단의 손실 비율
   function playerLoss(st) {
-    const us = st.units.filter((u) => u.g.player && !u.g.betray);
+    const us = st.units.filter((u) => u.g.player && !u.g.betray && !u.summon);
     if (!us.length) return 0;
     return us.filter((u) => !u.alive).length / us.length;
   }
@@ -1020,7 +2408,8 @@ const Battle = (() => {
   function simulate(groups, bias, seed) {
     const st = setup(groups, bias, seed);
     while (!st.over) step(st);
-    return { won: st.winner === 0, loss: playerLoss(st), t: st.t };
+    // ults: 이 판에서 터진 궁극기 (굴림 모드 재생의 보고서 줄 — js/ui.js missionReport)
+    return { won: st.winner === 0, loss: playerLoss(st), t: st.t, ults: (st.ultLog || []).map((x) => ({ k: x.key, t: +x.t.toFixed(2), s: x.u.side, n: x.u.named || '' })) };
   }
 
   // 판정 결과와 맞는 전투를 찾는다: 적의 강도를 조정하며 시뮬레이션
@@ -1047,9 +2436,66 @@ const Battle = (() => {
       const weaker = want ? (!res.won || (outcome === 'great' && res.loss > 0.25) || slow) : false;
       const stronger = !want ? (res.won || (outcome === 'disaster' && res.loss < 0.5) || slow) : (outcome === 'success' && res.loss <= 0.05);
       if (weaker) hi = bias; else if (stronger) lo = bias;
-      bias = Math.sqrt(lo * hi);
+      bias = sqrt(lo * hi);
     }
     return best;
+  }
+
+  // ───────── 능력치 전투 (그림자) ─────────
+  // spec(js/muster.js 가 출격 때 굳힌 편성) 하나로 한 판을 끝까지 돌린다. 같은 spec 이면 언제나 같은 기록이 나온다.
+  // 전투 계산을 바꾸면 VER 을 올린다. 편성 밖에서 읽는 표(스킬·속도·조정값)는 tab 요약값으로 따로 지킨다.
+  const VER = 6;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02).
+                   // 4: 5인 용병대 P2 — 전투 패시브(대원·부관·대장·외부 용병단), 특기의 독·이동·기절 저항 버프 (2026-12-02)
+                   // 5: 5인 용병대 P3 — 대장 궁극기(조건 평가·펄스 st.pending·부활·불사·변신·소환), 이름 있는 적 대장(부장)의 궁극기, 기절 면역·대기 감소 버프 (2026-12-02)
+                   // 6: 침묵 중 특기 사용 금지 (주인 12-03, GPT D3) (2026-12-03)
+  const fnv = (h, v) => { for (let i = 0; i < 4; i++) { h ^= (v >>> (i * 8)) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+  let fixedTables = null;
+  let tabSource = null, tabCache = null;
+  function tablesDigest() {
+    if (fixedTables === null) {
+      const monsterTable = Object.keys(ENEMIES).map((mon) => [mon, ENEMIES[mon].tpl,
+        monsterSkills({ mon }), monsterSkills({ mon, bigMon: true }), monsterSkills({ mon, boss: true, bigMon: true })]);
+      // 5인 용병대 P1: 진형 칸과 부관 키트 표도 (부관 키트는 편성(spec)의 sk 로 굳혀 들어가지만, 표가 바뀌었는지 tab 으로도 보이게 — 설계안 §4.2)
+      fixedTables = JSON.stringify([VER, DT, CLASS_STATS, MONSTER_STATS.speed, GENERIC_SPECIAL, SLOW_MUL,
+        Object.keys(CLASS_SKILLS).map((k) => CLASS_SKILLS[k].b), monsterTable, FORM_CAP, FORM_FRONT, FORM_BACK,
+        typeof ELITE_AIDE !== 'undefined' ? ELITE_AIDE : null, typeof HERO_CLASSES !== 'undefined' ? Object.keys(HERO_CLASSES).map((k) => HERO_CLASSES[k].aideActs) : null,
+        // P2: 전투 패시브 표 (편성의 p 로 굳혀 들어가지만 표가 바뀌었는지 tab 으로도 보이게) — 대원·특별 용병·대장 (정예는 위 ELITE_AIDE 의 p)
+        typeof MEMBER_P !== 'undefined' ? MEMBER_P : null, typeof HERO_P !== 'undefined' ? HERO_P : null, typeof CAPTAIN_P !== 'undefined' ? CAPTAIN_P : null, PT, PREF,
+        // P3: 궁극기 표 (편성에는 { key, pow } 만 굳혀 들어가므로 수가 바뀌면 tab 이 바뀐다)
+        typeof CAPTAIN_ULT !== 'undefined' ? CAPTAIN_ULT : null, typeof ULT_TUNE !== 'undefined' ? ULT_TUNE : null]);
+    }
+    const src = JSON.stringify([Stats.KN, Stats.ARCH, Stats.REF, Stats.RANK]);
+    if (src === tabSource) return tabCache;
+    tabSource = src;
+    let h = 0x811c9dc5;
+    for (const table of [fixedTables, src]) {
+      for (let i = 0; i < table.length; i++) { h ^= table.charCodeAt(i) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; h ^= table.charCodeAt(i) >>> 8; h = Math.imul(h, 0x01000193) >>> 0; }
+    }
+    return (tabCache = h);
+  }
+  const begin = (spec) => setup(spec.groups, 1, spec.seed, spec);
+  const END_CODE = { wipe: 1, rout: 2, retreat: 3, time: 4 };
+  // 결판이 난 상태 → 기록. units 는 편성 순서대로 한 줄씩 [결말, 체력%, 쓰러진 틱, 준 피해, 받은 피해, 처치, 치유] (모두 정수)
+  // 결말: 0 무사, 1 쓰러짐, 2 물러남(도주했거나 부대가 패주). hash 는 판정이 읽는 값을 모두 덮는다 (승패·끝난 틱·끝난 까닭·줄 전부).
+  function record(st) {
+    const rows = [];
+    st.groups.forEach((g) => g.units.forEach((u) => rows.push([
+      !u.alive ? 1 : (u.fled || g.routed) ? 2 : 0, Math.round(100 * max(0, u.hp) / u.maxHp), u.alive ? 0 : Math.round(u.downAt / DT),
+      Math.round(u.dealt), Math.round(u.taken), u.kills, Math.round(u.healed)])));
+    const ticks = Math.round(st.endT / DT);
+    const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');   // 소환 늑대는 결판에서 빠진다
+    let h = fnv(fnv(fnv(0x811c9dc5, st.winner), ticks), END_CODE[end]);
+    rows.forEach((row) => row.forEach((v) => { h = fnv(h, v); }));
+    // 궁극기 발동 (해시 밖 — 보고서·측정용): [{ i: 기록 줄 번호, k: 대장 키, t: 초, s: 편 }]
+    const idx = new Map();
+    st.groups.forEach((g) => g.units.forEach((u) => idx.set(u, idx.size)));
+    const ults = (st.ultLog || []).map((x) => ({ i: idx.has(x.u) ? idx.get(x.u) : -1, k: x.key, t: +x.t.toFixed(2), s: x.u.side }));
+    return { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
+  }
+  function run(spec) {
+    const st = begin(spec);
+    while (!st.over) step(st);
+    return record(st);
   }
 
   // ───────── 그리기 ─────────
@@ -1176,6 +2622,7 @@ const Battle = (() => {
   const RUN_FLY_MIN = 1 / 8;
   function runCells(u, r, dd, ds, slf) {
     if (r.rq == null) r.rq = (r.rp == null ? r.phase : r.rp) * 4;
+    const q0 = r.rq;
     // 뜸이 없는 부류(중량·로브): 모든 칸이 ds/4 — 다만 4배속은 걸음 수를 2배속 수준까지만(slf = 보폭×fast 가 더 크면 그만큼 칸을 넓힌다, 그때만 약간 미끄러짐).
     const C = gaitClassFor(u, r, useArt() && Art.sheetFor(u)), c = C.hop ? ds / 4 : Math.max(ds, slf) / 4;
     const f = C.hop ? (Math.max(slf, ds / 2 + 2 * ds * RUN_FLY_MIN) - ds / 2) / 2 : c;
@@ -1188,6 +2635,8 @@ const Battle = (() => {
         if (left < room) { r.rq += left / wj; left = 0; } else { r.rq = fl + 1; left -= room; }
       }
     }
+    // rqAdv: 이 움직임 한 번에 넘어간 칸 (pose 가 달리기 칸을 처음 보일 때 칸 안 위치를 이것의 절반에 둔다)
+    if (dd > 0) r.rqAdv = r.rq - q0;
     r.rq = ((r.rq % 8) + 8) % 8;
   }
   // 유닛이 화면에서 실제로 움직인 만큼 걸음을 나아가게 하고(시계가 아니라 거리), 걷는 정도(gait 0..1)를 부드럽게 올리고 내린다.
@@ -1489,7 +2938,8 @@ const Battle = (() => {
     const sh = useArt() && Art.sheetFor(u);
     if (sh) {
       const m = sh.meta;
-      let i, ga, walkFx = false, act = null; // walkFx: 지금 걸음에 쓸 동작 칸이 없는 시트가 움직이는 중 → 그릴 때 몸 높이(walkTf: 그림은 그대로)만 얹는다
+      let i, ga, walkFx = false, act = null, runOn = false; // runOn: 이번 그리기가 그려진 달리기 칸(r.rq)인가 (r.rqOn — 첫 칸을 처음부터)
+      // walkFx: 지금 걸음에 쓸 동작 칸이 없는 시트가 움직이는 중 → 그릴 때 몸 높이(walkTf: 그림은 그대로)만 얹는다
       // act: 공격·피격·준비 칸 — 걷던 몸이면 walkTf 가 몸 높이를 BODY_FADE 에 걸쳐 푼다
       if (force) { const a = force === 'walk' && m.anims.run ? m.anims.run : Art.anim(m, force); i = Math.min(a.to, a.from + 1); }   // 돌진 잔상('walk')은 달리기 칸이 있으면 그것으로
       else if (!u.alive) i = Art.anim(m, 'hit').to;
@@ -1503,7 +2953,17 @@ const Battle = (() => {
         if (ga === 'run') {
           // 달리기 칸: 시트 보폭(runStride)이 있으면 gaitUpdate 의 r.rq (runCells — 디딘 칸은 그려진 보폭대로 넘겨 발이 땅에 붙고, 뜨는 칸이 나머지 거리를 맡는다).
           // 시트 보폭이 없으면 r.rp (한 걸음 = 코드 달리기 보폭 strideOf, 4배속 규칙도 같다).
-          q = m.runStride > 0 && r.rq != null ? r.rq * n / 8 : (r.rp == null ? r.phase : r.rp) * n / 2;
+          // 달리기 칸이 (대기·걷기·공격 칸 뒤에) 처음 보이는 그리기에서는 r.rq 를 지금 칸의 처음 가까이로 옮긴다: 보이지 않는 동안에도
+          // 간 거리만큼 넘어가 있어(r.phase 에서 시작, 걸음이 켜지기 전 몇 틱) 첫 칸이 중간부터 보이면 그 칸의 남은 거리만큼만 몸이 나아가
+          // 다음 칸에서 디딘 발이 뒤로 미끄러졌다(Q15 궁수: 첫 R1→R2 −4~−6px). 칸 안 위치는 움직임 한 번(r.rqAdv)의 절반에 둔다 —
+          // 달리는 중에 칸이 바뀔 때 넘어선 만큼(0..rqAdv)의 가운데라 첫 걸음 잔차가 0 둘레로 달리는 중만큼 좁다(나머지(%)로 두면
+          // 한 번에 0.4~0.6칸 가는 2배속 30fps 에서 첫 칸이 너무 일러 앞으로 +3~4px). 앞으로 갈 때만(뒷걸음은 칸을 아래로 지나 바로 넘어간다).
+          // 칸 하나 안에서 박자만 옮길 뿐 빠르기·그림은 그대로.
+          if (m.runStride > 0 && r.rq != null) {
+            if (!r.rqOn && r.fwd > 0) r.rq = Math.floor(r.rq) + Math.min(1, r.rqAdv > 0 ? r.rqAdv : 0) / 2;
+            runOn = true; q = r.rq * n / 8;
+          }
+          else q = (r.rp == null ? r.phase : r.rp) * n / 2;
         } else {
           // 걷기 칸: 간 거리 ÷ (walkStride × 그리는 배율), 없으면 키에서 어림한다 (28.5%; r.sh 는 이미 배율을 곱한 키)
           const k = sheetK(u, sh), hh = r.sh || m.cell[1] * 0.7 * k;
@@ -1516,6 +2976,7 @@ const Battle = (() => {
         i = frameAt(Art.anim(m, 'idle'), ((view.idleClock != null ? view.idleClock : c) + r.phase) * 1000, false);
         walkFx = r.gait > 0.05;
       }
+      if (!force) r.rqOn = runOn;
       const f = m.frames[i] || m.frames[0];
       const rc = sheetRecolor(sh, u);
       return { img: rc ? rc.img : sh.img, sx: f[0], sy: f[1], sw: m.cell[0], sh: m.cell[1], ax: m.anchor[0], ay: m.anchor[1], face: m.facing,
@@ -1734,7 +3195,13 @@ const Battle = (() => {
     } catch (e) { return 128; }
   }
 
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  // 그리기 효과만 이 난수를 쓴다. 전투 판정은 기존 전투 시드를 그대로 쓴다.
+  let cosmeticSeed = 0x4241544c;
+  function cosmeticRandom() {
+    cosmeticSeed = (Math.imul(cosmeticSeed, 1664525) + 1013904223) >>> 0;
+    return cosmeticSeed / 4294967296;
+  }
+  const rnd = (a, b) => a + cosmeticRandom() * (b - a);
   function spawn(view, n, x, y, o) {
     for (let i = 0; i < n && view.parts.length < 500; i++) {
       const ang = o.ang != null ? o.ang + rnd(-o.spread, o.spread) : rnd(0, Math.PI * 2);
@@ -1850,7 +3317,7 @@ const Battle = (() => {
     if (!f.shot) {
       if (sp && f.aoe) view.vfx.push({ type: 'whirl', t: 0, max: 0.45, x: X, y: Y - 12 - LIFT, r: Math.max(24, f.aoe * Z), color: '#cfe8ff' });
       if (sp && f.stun) T.forEach(([x, y]) => {
-        view.vfx.push({ type: 'quake', t: 0, max: 0.6, x, y, r: 26 + (f.aoe || 0) * Z * 0.6, seed: Math.random() * 10 });
+        view.vfx.push({ type: 'quake', t: 0, max: 0.6, x, y, r: 26 + (f.aoe || 0) * Z * 0.6, seed: cosmeticRandom() * 10 });
         spawn(view, 12, x, y, { ang: -Math.PI / 2, spread: 1.2, sp: [40, 120], life: [0.3, 0.6], color: '#b0987a', size: 3, add: false, grav: 300 });
       });
       if (sp && f.exec) T.forEach(([x, y]) => view.vfx.push({ type: 'xslash', t: 0, max: 0.35, x, y: y - 14 - LIFT }));
@@ -1875,7 +3342,7 @@ const Battle = (() => {
       const ang = Math.atan2(ty - LIFT - by, tx - X);
       for (let i = 0; i < 40; i++) {
         view.parts.length < 500 && view.parts.push({ x: X, y: by, vx: Math.cos(ang + rnd(-0.35, 0.35)) * rnd(160, 320), vy: Math.sin(ang + rnd(-0.35, 0.35)) * rnd(160, 320),
-          life: -rnd(0, 0.3), max: rnd(0.4, 0.7), size: 4, color: f.shot === 'fire' ? (Math.random() < 0.5 ? '#ff7a2a' : '#ffd84a') : '#c07aff', add: true, grav: 0, rise: 0 });
+          life: -rnd(0, 0.3), max: rnd(0.4, 0.7), size: 4, color: f.shot === 'fire' ? (cosmeticRandom() < 0.5 ? '#ff7a2a' : '#ffd84a') : '#c07aff', add: true, grav: 0, rise: 0 });
       }
     }
   }
@@ -1893,7 +3360,7 @@ const Battle = (() => {
   };
   function updateAmbient(view, dt) {
     const A = AMBIENT[view.terrain] || AMBIENT.plains;
-    if (Math.random() < A.n * dt * 8 && view.amb.length < 80) {
+    if (cosmeticRandom() < A.n * dt * 8 && view.amb.length < 80) {
       view.amb.push({ x: rnd(-20, CW), y: rnd(0, CH), vx: rnd(A.drift[0], A.drift[1]), vy: rnd(A.fall[0], A.fall[1]), life: 0, max: A.life * rnd(0.7, 1.3), ph: rnd(0, 6) });
     }
     view.amb.forEach((p) => { p.life += dt; p.x += p.vx * dt + Math.sin(p.life * 2 + p.ph) * 6 * dt; p.y += p.vy * dt; });
@@ -2008,7 +3475,7 @@ const Battle = (() => {
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, v.color);
         ctx.fillStyle = g; ctx.fillRect(Math.round(v.x - v.w / 2), Math.round(v.y - 90), v.w, 90);
         ctx.drawImage(glow(v.color, 16), v.x - 16, v.y - 16);
-        if (Math.random() < 0.3) spawn(view, 1, v.x + rnd(-v.w, v.w), v.y, { ang: -Math.PI / 2, spread: 0.2, sp: [40, 80], life: [0.3, 0.6], color: '#e8ffe8', size: 2 });
+        if (cosmeticRandom() < 0.3) spawn(view, 1, v.x + rnd(-v.w, v.w), v.y, { ang: -Math.PI / 2, spread: 0.2, sp: [40, 80], life: [0.3, 0.6], color: '#e8ffe8', size: 2 });
       } else if (v.type === 'burst') {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = Math.max(0, 1 - k) * dim;
@@ -2200,7 +3667,7 @@ const Battle = (() => {
         }
       }
       // 거미줄에 걸림: 몸통에 들러붙은 거미줄 (남은 시간이 0.4초 아래면 옅어진다)
-      if (u.slowUntil > st.t) drawWebOn(ctx, X, Y - Math.round(S.h * 0.45), S.h, u.slowUntil - st.t, u.webSeed || (u.webSeed = 1 + Math.floor(Math.random() * 7)));
+      if (u.slowUntil > st.t) drawWebOn(ctx, X, Y - Math.round(S.h * 0.45), S.h, u.slowUntil - st.t, u.webSeed || (u.webSeed = 1 + Math.floor(cosmeticRandom() * 7)));
       if (u.g.routed && Math.floor(now / 250) % 2) text(ctx, '!', X, top - 2, 14, '#ffffff');
     }
     // 큰 괴물(1.5배 우두머리·거대 괴물·보스)의 몸이 먼저(뒤쪽에) 그린 아군 단원을 덮으면, 그 괴물 몸 자리 안에서만 단원을 반투명하게
@@ -2287,7 +3754,7 @@ const Battle = (() => {
         ctx.globalAlpha = 0.9; ctx.drawImage(glow(col, r), X - r, Y - r);
         ctx.globalAlpha = 0.5; ctx.drawImage(glow(col, r), X - dx * 10 - r, Y - dy * 10 - r);
         px(ctx, Math.round(X) - 2, Math.round(Y) - 2, 4, 4, '#ffffff');
-        if (Math.random() < 0.5) spawn(view, 1, X, Y, { sp: [5, 30], life: [0.15, 0.3], color: col, size: 2 });
+        if (cosmeticRandom() < 0.5) spawn(view, 1, X, Y, { sp: [5, 30], life: [0.15, 0.3], color: col, size: 2 });
       }
     });
     ctx.globalAlpha = 1;
@@ -2481,7 +3948,7 @@ const Battle = (() => {
           // 난전에서 숫자가 쌓이지 않게: 같은 유닛이 방금 맞아 아직 떠 있는 숫자가 있으면 그 숫자에 더하고(합친 피해),
           // 가까운 무리(가로 44px·세로 30px 안)에 이미 떠 있는 숫자 위로 한 줄씩 올려 놓는다. 세 줄이 차면 치명타만 네 번째 줄에.
           const fresh = st.fx.filter((o) => o !== f && o.kind === 'pop' && o.jx != null && !o.merged && o.t < 0.45);
-          const twin = f.who && fresh.find((o) => o.who === f.who && o.ally === f.ally);
+          const twin = f.who && !f.miss && fresh.find((o) => o.who === f.who && o.ally === f.ally && !o.miss);   // 회피·빗나감 글자는 숫자와 합치지 않는다
           if (twin) { twin.sum = (twin.sum != null ? twin.sum : +twin.text) + +f.text; twin.big = twin.big || f.crit; f.merged = true; return; }
           const near = fresh.filter((o) => Math.abs(o.x - f.x) * Z < 44 && Math.abs(o.y - f.y) * Z < 30);
           let lane = 0;
@@ -2538,14 +4005,15 @@ const Battle = (() => {
   }
 
   // 부대 현황판 (HTML)
-  function rosterRow(g) {
+  function rosterRow(g, name, trainees) {
     const row = document.createElement('div');
     row.className = 'troop';
     const sw = document.createElement('span'); sw.className = 'troop-sw'; sw.style.background = g.color;
-    const nm = document.createElement('span'); nm.className = 'troop-name'; nm.textContent = g.name;
+    const nm = document.createElement('span'); nm.className = 'troop-name'; nm.textContent = name;
     const bar = document.createElement('span'); bar.className = 'troop-bar';
     const fill = document.createElement('i'); bar.append(fill);
     const cnt = document.createElement('span'); cnt.className = 'troop-cnt';
+    if (trainees) nm.textContent += ` (${g.units.length - trainees} + 수습 ${trainees})`;
     row.append(sw, nm, bar, cnt);
     if (g.player) row.classList.add('mine');
     return { row, fill, cnt, nm };
@@ -2555,10 +4023,30 @@ const Battle = (() => {
     stop();
     const q = report.quest;
     const won = report.outcome === 'great' || report.outcome === 'success';
-    const groups = plan(report);
-    const seed = report.seed || q.id * 7919 + 17;
-    const found = findBattle(groups, report.outcome, seed);
-    const st = setup(groups, found.bias, found.seed);
+    // 전투 모드(3단계): 결과를 정한 바로 그 전투를 재생한다 — 굳힌 편성(report.battle.spec)으로 같은 setup·step. 찾기(findBattle)는 없다.
+    // 먼저 화면 없이 한 번 돌려 해시를 맞춰 본다: 엔진이 바뀌어 다른 판이 나오는 옛 보고서는 재생하지 않고 바로 보고서로 간다.
+    // 이 세션에서 방금 판정한 전투(Game.judgedHere)는 같은 엔진이 돌린 것이라 다시 돌리지 않는다 (휴대폰에서 전투 한 판 몫을 아낀다, 검증 6번)
+    const real = report.battle && report.battle.spec;
+    if (real) {
+      const fresh = typeof Game !== 'undefined' && Game.judgedHere && Game.judgedHere.has(report.battle);
+      const rec = fresh ? null : run(real);
+      if (rec && (rec.ver !== report.battle.ver || rec.hash !== report.battle.hash)) {
+        const skip = document.createElement('div');
+        setTimeout(onDone, 0);
+        return skip;
+      }
+    }
+    const groups = real ? real.groups : plan(report);
+    let st;
+    if (real) st = begin(real);
+    else {
+      const seed = report.seed || q.id * 7919 + 17;
+      const found = findBattle(groups, report.outcome, seed);
+      st = setup(groups, found.bias, found.seed);
+      // 굴림 모드: 결과는 굴림이 정했고 이 재생은 연출이다 — 재생에서 터진 궁극기를 보고서에 적는다 (같은 시드·강도라 화면의 판과 같다. 저장한다)
+      report.replayUlts = found.res.ults || [];
+    }
+    lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
 
     const cvs = document.createElement('canvas');
     cvs.width = CW; cvs.height = CH; cvs.className = 'battle-canvas';
@@ -2583,7 +4071,21 @@ const Battle = (() => {
     const t0 = document.createElement('div'); t0.className = 'troops-title'; t0.textContent = '아군';
     const t1 = document.createElement('div'); t1.className = 'troops-title'; t1.textContent = q.enemy ? '적 (괴물)' : `적 (${FACTIONS[q.target || q.issuer].name})`;
     cols[0].append(t0); cols[1].append(t1);
-    const rows = st.groups.map((g) => { const r = rosterRow(g); cols[g.side].append(r.row); return r; });
+    const enemyNames = new Map();
+    const names = [];   // 부대 표시 이름 (현황판과 기호 보기가 같이 쓴다)
+    const rows = st.groups.map((g) => {
+      let name = g.name;
+      if (g.side === 1 && st.groups.filter((other) => other.side === 1 && other.name === name).length > 1) {
+        const number = (enemyNames.get(name) || 0) + 1;
+        enemyNames.set(name, number);
+        name += ` ${number}`;
+      }
+      names[g.id] = name;
+      const trainees = groups[g.id].units.filter((u) => u.recruit).length;
+      const r = rosterRow(g, name, trainees);
+      cols[g.side].append(r.row);
+      return r;
+    });
     roster.append(...cols);
 
     const speedBtn = document.createElement('button');
@@ -2598,7 +4100,6 @@ const Battle = (() => {
     skip.textContent = '결과 보기 ▶▶';
     const foot = document.createElement('div');
     foot.className = 'modal-actions';
-    foot.append(speedBtn, skip);
     const ticker = document.createElement('div');
     ticker.className = 'battle-ticker';
     const stage = document.createElement('div');
@@ -2606,22 +4107,63 @@ const Battle = (() => {
     const cutin = document.createElement('div');
     cutin.className = 'cutin';
     stage.append(cvs, cutin);
-    wrap.append(head, stage, ticker, roster, foot);
+    // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
+    // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
+    let symOn = !!sym && BattleSym.load();
+    let symCvs = null, symBtn = null, legend = null;
+    const applyView = () => {
+      cvs.style.display = symOn ? 'none' : '';
+      symCvs.style.display = symOn ? '' : 'none';
+      legend.style.display = symOn ? '' : 'none';
+      stage.classList.toggle('sym', symOn);
+      symBtn.textContent = symOn ? '그림 보기' : '기호 보기';
+    };
+    if (sym) {
+      symCvs = document.createElement('canvas');
+      symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
+      stage.insertBefore(symCvs, cutin);
+      legend = BattleSym.legend();
+      symBtn = document.createElement('button');
+      symBtn.className = 'btn small';
+      symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
+      applyView();
+    }
+    foot.append(...[speedBtn, symBtn, skip].filter(Boolean));
+    wrap.append(...[head, stage, legend, ticker, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
-    const showCutin = (c) => {
-      const pic = (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
+    const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
+    // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
+    const showCutin = (c, long) => {
+      // 적의 이름 있는 대장 궁극기는 초상 없는 띠 「적 궁극기 — 이름」 (§4.3)
+      const pic = c.foe || c.merged ? null : (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
       const txt = document.createElement('div');
       txt.className = 'cutin-text';
       txt.innerHTML = '';
-      const n = document.createElement('div'); n.className = 'cutin-name'; n.textContent = c.name || '';
+      const n = document.createElement('div'); n.className = 'cutin-name'; n.textContent = c.ult ? `${c.foe ? '적 궁극기' : '궁극기'} — ${c.name || ''}` : c.name || '';
       const k = document.createElement('div'); k.className = 'cutin-skill'; k.textContent = c.skill;
       txt.append(n, k);
-      cutin.replaceChildren(pic, txt);
+      cutin.replaceChildren(...[pic, txt].filter(Boolean));
       cutin.classList.remove('play');
+      cutin.classList.toggle('ult', !!c.ult);
+      cutin.classList.toggle('foe', !!c.foe);
+      cutin.classList.toggle('merged', !!c.merged);   // 합친 띠는 한 줄 (좁은 화면에서 넘치면 말줄임)
+      cutin.classList.toggle('short', !long);
       void cutin.offsetWidth; // 애니메이션 다시 시작
       cutin.classList.add('play');
     };
-    let shownEvents = 0;
+    let shownEvents = 0, retreatShown = false;
+    // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
+    // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
+    // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
+    // 기호 보기는 컷인 띠를 숨기므로 (.battle-stage.sym .cutin) 기다리지 않고 예전처럼 바로 넘긴다
+    const CUT_TAIL_MS = 750, CUT_MIN_MS = 450;
+    let tail = null, tailEnd = 0, tailSet = false;   // tail: 합칠 궁극기 목록 (띠를 띄우기 전), tailEnd: 닫을 시각
+    const mergeUlts = (list) => {
+      if (list.length === 1) return list[0];
+      const allFoe = list.every((c) => c.foe);
+      return { ult: true, merged: true, foe: allFoe, name: list.map((c) => (c.foe && !allFoe ? `적 ${c.name || ''}` : c.name || '')).join(' · '), skill: list.map((c) => c.skill).join(' · ') };
+    };
 
     let finished = false;
     const finish = () => { if (finished) return; finished = true; stop(); onDone(); };
@@ -2633,26 +4175,37 @@ const Battle = (() => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       // 큰 타격 순간에는 잠깐 멈춘다 (타격감)
-      // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다
+      // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다. 기호 보기에는 멈춤이 없다 (빠르기만 다르다)
+      if (symOn) view.stop = 0;
       if (view.stop > 0) view.stop = Math.max(0, view.stop - dt);
       else { acc += dt * speeds[speedIdx] * 1.3; view.clock += dt * Math.min(2, speeds[speedIdx]) * 1.3; view.idleClock = (view.idleClock || 0) + dt; }
       view.speedK = speeds[speedIdx];
       while (acc >= DT) {
         acc -= DT;
         step(st);
+        if (sym) sym.tick(view.clock);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
         ingest(view, st);
       }
       updateView(view, dt);
-      // 컷인: 너무 잦지 않게 1.3초 간격
-      if (st.cutins.length > cutShown && now - lastCut > 1300) {
-        showCutin(st.cutins[st.cutins.length - 1]);
-        cutShown = st.cutins.length; lastCut = now;
-      } else if (st.cutins.length > cutShown && now - lastCut <= 1300) cutShown = st.cutins.length;
+      // 컷인 (주인 11-28): 인물마다 전투당 첫 특기 + 궁극기. 궁극기는 대기열 앞에 넣어 버리지 않는다 (§4.3), 보통 컷인은 앞에 기다리는 것이 있으면 버린다.
+      // 1배속은 1.3초 간격·길게, 2·4배속은 0.7초 간격·짧게
+      const longCut = speeds[speedIdx] === 1, cutGap = longCut ? 1300 : 700;
+      while (st.cutins.length > cutShown) {
+        const c = st.cutins[cutShown++];
+        if (c.ult) { const i = cutQ.findIndex((x) => !x.ult); cutQ.splice(i < 0 ? cutQ.length : i, 0, c); }
+        else if (!cutQ.length && now - lastCut > cutGap) cutQ.push(c);
+      }
+      const closing = st.over && st.t - st.endT > END_HOLD;
+      if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
-      draw(ctx, view, st, now, ended ? { text: labelText, good: won } : null);
-      if (now - rosterTick > 200) {
+      const endLabel = ended ? { text: labelText, good: won } : null;
+      if (symOn) sym.draw(symCvs, view.clock, endLabel);
+      else draw(ctx, view, st, now, endLabel);
+      // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
+      const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
+      if (now - rosterTick > 200 || announceRetreat) {
         rosterTick = now;
         rows.forEach((r, i) => {
           const g = st.groups[i];
@@ -2663,24 +4216,51 @@ const Battle = (() => {
           if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
         });
         timer.textContent = ` ${Math.floor(st.t)}초`;
-        if (st.events.length !== shownEvents) {
+        if (st.events.length !== shownEvents || announceRetreat) {
           shownEvents = st.events.length;
-          ticker.replaceChildren(...st.events.slice(-2).map((e) => {
+          const events = st.events.slice(announceRetreat ? -1 : -2);
+          if (announceRetreat) {
+            retreatShown = true;
+            events.push({ side: 0, text: '아군 후퇴' });
+          }
+          ticker.replaceChildren(...events.map((e) => {
             const d = document.createElement('div');
-            d.className = e.side === 0 ? 'bad' : 'good';
+            d.className = e.good != null ? (e.good ? 'good' : 'bad') : e.side === 0 ? 'bad' : 'good';   // 궁극기 사건은 쓴 쪽 기준 (good)
             d.textContent = e.text;
             return d;
           }));
         }
       }
-      if (st.over && st.t - st.endT > END_HOLD) return finish();
+      if (closing) {
+        if (symOn) return finish();
+        if (!tailSet) {
+          tailSet = true;
+          tail = cutQ.filter((c) => c.ult);
+          cutQ.length = 0;
+          if (!tail.length) { tail = null; tailEnd = lastCut + CUT_MIN_MS; }
+        }
+        // 띄운 컷인이 막 시작했으면 조금(짧은 띠의 절반 남짓) 보여 준 뒤에 바꾼다
+        if (tail && now - lastCut > Math.min(cutGap, CUT_MIN_MS)) { showCutin(mergeUlts(tail), false); lastCut = now; tail = null; tailEnd = now + CUT_TAIL_MS; }
+        if (!tail && now >= tailEnd) return finish();
+      }
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    const start = () => {
+      cancelSheetWait = null;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    };
+    if (typeof Art !== 'undefined' && Art.beforeBattle) cancelSheetWait = Art.beforeBattle(st.units, start);
+    else start();
     return wrap;
   }
 
-  function stop() { if (raf) cancelAnimationFrame(raf); raf = null; }
+  function stop() {
+    if (cancelSheetWait) cancelSheetWait();
+    cancelSheetWait = null;
+    if (raf) cancelAnimationFrame(raf);
+    raf = null;
+  }
 
-  return { play, stop, plan, simulate, findBattle };
+  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, last: () => lastSt };
 })();

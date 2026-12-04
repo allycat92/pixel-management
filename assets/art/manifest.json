@@ -598,7 +598,7 @@
   },
   "sheet/captain/blademaster": {
     "file": "assets/art/sheets/sheet_captain_blademaster.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -629,6 +629,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -664,8 +678,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_blademaster/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_blademaster_run_a.png",
+            "art/inbox/gait/sheet_captain_blademaster_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
@@ -890,7 +953,7 @@
   },
   "sheet/captain/fieldmedic": {
     "file": "assets/art/sheets/sheet_captain_fieldmedic.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -921,6 +984,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -956,14 +1033,63 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_fieldmedic/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_fieldmedic_run_a.png",
+            "art/inbox/gait/sheet_captain_fieldmedic_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
   "sheet/captain/fixer": {
     "file": "assets/art/sheets/sheet_captain_fixer.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -994,6 +1120,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -1029,8 +1169,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_fixer/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_fixer_run_a.png",
+            "art/inbox/gait/sheet_captain_fixer_run_b.png"
+          ],
+          "step_px": 298.31,
+          "stride": 49.3
+        }
+      },
+      "runStride": 49.3
     },
     "w": 384
   },
@@ -1109,7 +1298,7 @@
   },
   "sheet/captain/hedgemage": {
     "file": "assets/art/sheets/sheet_captain_hedgemage.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -1140,6 +1329,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -1175,8 +1378,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "robe",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "robe",
+          "floor": 870,
+          "ms": 96,
+          "pose": "art/requests/gait/robe__captain_hedgemage/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_hedgemage_run_a.png",
+            "art/inbox/gait/sheet_captain_hedgemage_run_b.png"
+          ],
+          "step_px": 146.97,
+          "stride": 24.3
+        }
+      },
+      "runStride": 24.3
     },
     "w": 384
   },
@@ -1255,7 +1507,7 @@
   },
   "sheet/captain/huntress": {
     "file": "assets/art/sheets/sheet_captain_huntress.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -1286,6 +1538,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -1321,8 +1587,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_huntress/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_huntress_run_a.png",
+            "art/inbox/gait/sheet_captain_huntress_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
@@ -1401,7 +1716,7 @@
   },
   "sheet/captain/ironwall": {
     "file": "assets/art/sheets/sheet_captain_ironwall.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -1432,6 +1747,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -1467,8 +1796,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "heavy",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "heavy",
+          "floor": 870,
+          "ms": 101,
+          "pose": "art/requests/guides/heavy_base/v1/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_ironwall_run_a.png",
+            "art/inbox/gait/sheet_captain_ironwall_run_b.png"
+          ],
+          "step_px": 142.5,
+          "stride": 23.6
+        }
+      },
+      "runStride": 23.6
     },
     "w": 384
   },
@@ -1547,7 +1925,7 @@
   },
   "sheet/captain/lancer": {
     "file": "assets/art/sheets/sheet_captain_lancer.png",
-    "h": 224,
+    "h": 448,
     "sheet": {
       "anchor": [
         56,
@@ -1578,6 +1956,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101,
+            101
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -1613,10 +2005,132 @@
         [
           224,
           112
+        ],
+        [
+          0,
+          224
+        ],
+        [
+          112,
+          224
+        ],
+        [
+          224,
+          224
+        ],
+        [
+          336,
+          224
+        ],
+        [
+          0,
+          336
+        ],
+        [
+          112,
+          336
+        ],
+        [
+          224,
+          336
+        ],
+        [
+          336,
+          336
+        ]
+      ],
+      "gait": "heavy",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "heavy",
+          "floor": 870,
+          "ms": 101,
+          "pose": "art/requests/gait/heavy__captain_lancer/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_lancer_run_a.png",
+            "art/inbox/gait/sheet_captain_lancer_run_b.png"
+          ],
+          "step_px": 160.05,
+          "stride": 26.5
+        }
+      },
+      "runStride": 26.5
+    },
+    "w": 448
+  },
+  "sheet/captain/liberator": {
+    "file": "assets/art/sheets/sheet_captain_liberator.png",
+    "h": 192,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ],
+        [
+          0,
+          96
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          192,
+          96
         ]
       ]
     },
-    "w": 448
+    "w": 384
   },
   "sheet/captain/lightbearer": {
     "file": "assets/art/sheets/sheet_captain_lightbearer.png",
@@ -2338,7 +2852,7 @@
   },
   "sheet/captain/tactician": {
     "file": "assets/art/sheets/sheet_captain_tactician.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2369,6 +2883,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -2404,8 +2932,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_tactician/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_tactician_run_a.png",
+            "art/inbox/gait/sheet_captain_tactician_run_b.png"
+          ],
+          "step_px": 293.12,
+          "stride": 48.5
+        }
+      },
+      "runStride": 48.5
     },
     "w": 384
   },
@@ -2484,7 +3061,7 @@
   },
   "sheet/captain/veteran": {
     "file": "assets/art/sheets/sheet_captain_veteran.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2515,6 +3092,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -2550,8 +3141,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__captain_veteran/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_captain_veteran_run_a.png",
+            "art/inbox/gait/sheet_captain_veteran_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
@@ -2703,7 +3343,7 @@
   },
   "sheet/class/archer": {
     "file": "assets/art/sheets/sheet_class_archer.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2734,6 +3374,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -2769,8 +3423,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
       ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/guides/run_base/v2/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_class_archer_run_a.png",
+            "art/inbox/gait/sheet_class_archer_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5,
       "tint": {
         "accent": [
           "#3f7a6c",
@@ -2789,7 +3492,7 @@
   },
   "sheet/class/cleric": {
     "file": "assets/art/sheets/sheet_class_cleric.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2820,6 +3523,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -2855,8 +3572,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
       ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/guides/run_base/v2/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_class_cleric_run_a.png",
+            "art/inbox/gait/sheet_class_cleric_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5,
       "tint": {
         "accent": [
           "#3f7a6c",
@@ -2875,7 +3641,7 @@
   },
   "sheet/class/mage": {
     "file": "assets/art/sheets/sheet_class_mage.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2906,6 +3672,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -2941,8 +3721,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
       ],
+      "gait": "robe",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "robe",
+          "floor": 870,
+          "ms": 96,
+          "pose": "art/requests/guides/robe_base/v1/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_class_mage_run_a.png",
+            "art/inbox/gait/sheet_class_mage_run_b.png"
+          ],
+          "step_px": 134.2,
+          "stride": 22.2
+        }
+      },
+      "runStride": 22.2,
       "tint": {
         "accent": [
           "#3f7a6c",
@@ -2961,7 +3790,7 @@
   },
   "sheet/class/rogue": {
     "file": "assets/art/sheets/sheet_class_rogue.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -2992,6 +3821,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -3027,8 +3870,57 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
       ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/guides/run_base/v2/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_class_rogue_run_a.png",
+            "art/inbox/gait/sheet_class_rogue_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5,
       "tint": {
         "accent": [
           "#3f7a6c",
@@ -3194,7 +4086,7 @@
   },
   "sheet/hero/astel": {
     "file": "assets/art/sheets/sheet_hero_astel.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -3225,6 +4117,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96,
+            96
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -3260,14 +4166,63 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "robe",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "robe",
+          "floor": 870,
+          "ms": 96,
+          "pose": "art/requests/gait/robe__hero_astel/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_astel_run_a.png",
+            "art/inbox/gait/sheet_hero_astel_run_b.png"
+          ],
+          "step_px": 144.51,
+          "stride": 23.9
+        }
+      },
+      "runStride": 23.9
     },
     "w": 384
   },
   "sheet/hero/grom": {
     "file": "assets/art/sheets/sheet_hero_grom.png",
-    "h": 192,
+    "h": 384,
     "sheet": {
       "anchor": [
         48,
@@ -3298,6 +4253,20 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80,
+            80
+          ],
+          "to": 14
         }
       },
       "cell": [
@@ -3333,14 +4302,63 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 80,
+          "pose": "art/requests/gait/run__hero_grom/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_grom_run_a.png",
+            "art/inbox/gait/sheet_hero_grom_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
   "sheet/hero/kai": {
     "file": "assets/art/sheets/sheet_hero_kai.png",
-    "h": 192,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -3371,6 +4389,28 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "to": 22
         }
       },
       "cell": [
@@ -3406,14 +4446,95 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 40,
+          "pose": "art/requests/gait/run__hero_kai/pose.json",
+          "src": [
+            "art/inbox/gait/video16/G46/sheet_hero_kai_run_a.png",
+            "art/inbox/gait/video16/G46/sheet_hero_kai_run_b.png"
+          ],
+          "step_px": 275.0,
+          "stride": 45.5
+        }
+      },
+      "runStride": 45.5
     },
     "w": 384
   },
   "sheet/hero/lyra": {
     "file": "assets/art/sheets/sheet_hero_lyra.png",
-    "h": 192,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -3444,6 +4565,28 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40,
+            40
+          ],
+          "to": 22
         }
       },
       "cell": [
@@ -3479,8 +4622,88 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
-      ]
+      ],
+      "gait": "light",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "light",
+          "floor": 870,
+          "ms": 40,
+          "pose": "art/requests/gait/run__hero_lyra/video16/pose.json",
+          "src": [
+            "art/inbox/gait/sheet_hero_lyra_run_a.png",
+            "art/inbox/gait/sheet_hero_lyra_run_b.png"
+          ],
+          "stride": 49.1
+        }
+      },
+      "runStride": 49.1
     },
     "w": 384
   },
@@ -3559,7 +4782,7 @@
   },
   "sheet/hero/oswin": {
     "file": "assets/art/sheets/sheet_hero_oswin.png",
-    "h": 192,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -3590,6 +4813,28 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50,
+            50
+          ],
+          "to": 22
         }
       },
       "cell": [
@@ -3625,14 +4870,95 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
-      ]
+      ],
+      "gait": "heavy",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "heavy",
+          "floor": 870,
+          "ms": 50,
+          "pose": "art/requests/gait/heavy__hero_oswin/pose.json",
+          "src": [
+            "art/inbox/gait/video16/G48/sheet_hero_oswin_run_a.png",
+            "art/inbox/gait/video16/G48/sheet_hero_oswin_run_b.png"
+          ],
+          "step_px": 142.5,
+          "stride": 23.6
+        }
+      },
+      "runStride": 23.6
     },
     "w": 384
   },
   "sheet/hero/seraphine": {
     "file": "assets/art/sheets/sheet_hero_seraphine.png",
-    "h": 192,
+    "h": 576,
     "sheet": {
       "anchor": [
         48,
@@ -3663,6 +4989,28 @@
             240
           ],
           "to": 3
+        },
+        "run": {
+          "from": 7,
+          "ms": [
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48,
+            48
+          ],
+          "to": 22
         }
       },
       "cell": [
@@ -3698,8 +5046,89 @@
         [
           192,
           96
+        ],
+        [
+          0,
+          192
+        ],
+        [
+          96,
+          192
+        ],
+        [
+          192,
+          192
+        ],
+        [
+          288,
+          192
+        ],
+        [
+          0,
+          288
+        ],
+        [
+          96,
+          288
+        ],
+        [
+          192,
+          288
+        ],
+        [
+          288,
+          288
+        ],
+        [
+          0,
+          384
+        ],
+        [
+          96,
+          384
+        ],
+        [
+          192,
+          384
+        ],
+        [
+          288,
+          384
+        ],
+        [
+          0,
+          480
+        ],
+        [
+          96,
+          480
+        ],
+        [
+          192,
+          480
+        ],
+        [
+          288,
+          480
         ]
-      ]
+      ],
+      "gait": "robe",
+      "gaits": {
+        "run": {
+          "center": 192,
+          "class": "robe",
+          "floor": 870,
+          "ms": 48,
+          "pose": "art/requests/gait/robe__hero_seraphine/pose.json",
+          "src": [
+            "art/inbox/gait/video16/G50/sheet_hero_seraphine_run_a.png",
+            "art/inbox/gait/video16/G50/sheet_hero_seraphine_run_b.png"
+          ],
+          "step_px": 134.2,
+          "stride": 22.2
+        }
+      },
+      "runStride": 22.2
     },
     "w": 384
   },
@@ -3848,6 +5277,79 @@
       ]
     },
     "w": 448
+  },
+  "sheet/monster/고블린": {
+    "file": "assets/art/sheets/sheet_monster_goblin.png",
+    "h": 192,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ],
+        [
+          0,
+          96
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          192,
+          96
+        ]
+      ]
+    },
+    "w": 384
   },
   "sheet/monster/들늑대": {
     "file": "assets/art/sheets/sheet_monster_wolf.png",
@@ -4141,6 +5643,79 @@
     },
     "w": 384
   },
+  "sheet/monster/서리 트롤": {
+    "file": "assets/art/sheets/sheet_monster_frost-troll.png",
+    "h": 192,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ],
+        [
+          0,
+          96
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          192,
+          96
+        ]
+      ]
+    },
+    "w": 384
+  },
   "sheet/monster/하피": {
     "file": "assets/art/sheets/sheet_monster_harpy.png",
     "h": 224,
@@ -4286,5 +5861,205 @@
       ]
     },
     "w": 384
+  },
+  "fx/sig/captain/blademaster/cutline": {
+    "file": "assets/fx/sig/captain/blademaster/pieces/cutline.png",
+    "w": 192,
+    "h": 3,
+    "sheet": {
+      "cell": [
+        64,
+        3
+      ],
+      "anchor": [
+        32,
+        1
+      ],
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          64,
+          0
+        ],
+        [
+          128,
+          0
+        ]
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "to": 2,
+          "ms": [
+            100,
+            100,
+            100
+          ]
+        }
+      },
+      "facing": 1
+    }
+  },
+  "fx/sig/captain/blademaster/split": {
+    "file": "assets/fx/sig/captain/blademaster/pieces/split.png",
+    "w": 96,
+    "h": 24,
+    "sheet": {
+      "cell": [
+        24,
+        24
+      ],
+      "anchor": [
+        12,
+        12
+      ],
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          24,
+          0
+        ],
+        [
+          48,
+          0
+        ],
+        [
+          72,
+          0
+        ]
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "to": 3,
+          "ms": [
+            100,
+            100,
+            100,
+            100
+          ]
+        }
+      },
+      "facing": 1
+    }
+  },
+  "fx/sig/captain/blademaster/band_tail": {
+    "file": "assets/fx/sig/captain/blademaster/pieces/band_tail.png",
+    "w": 30,
+    "h": 6,
+    "sheet": {
+      "cell": [
+        10,
+        6
+      ],
+      "anchor": [
+        5,
+        3
+      ],
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          20,
+          0
+        ]
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "to": 2,
+          "ms": [
+            100,
+            100,
+            100
+          ]
+        }
+      },
+      "facing": 1
+    }
+  },
+  "fx/sig/captain/blademaster/gleam": {
+    "file": "assets/fx/sig/captain/blademaster/pieces/gleam.png",
+    "w": 10,
+    "h": 5,
+    "sheet": {
+      "cell": [
+        5,
+        5
+      ],
+      "anchor": [
+        2,
+        2
+      ],
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "to": 1,
+          "ms": [
+            100,
+            100
+          ]
+        }
+      },
+      "facing": 1
+    }
+  },
+  "map/erden": {
+    "file": "assets/art/map/erden_base.png",
+    "h": 360,
+    "w": 640,
+    "coast": "B3"
+  },
+  "ui/class_emblems": {
+    "file": "assets/art/ui/class_emblems.png",
+    "h": 640,
+    "w": 896
+  },
+  "ui/enemy_emblems": {
+    "file": "assets/art/ui/enemy_emblems.png",
+    "h": 640,
+    "w": 896
+  },
+  "ui/enemy_emblems_erden": {
+    "file": "assets/art/ui/enemy_emblems_erden.png",
+    "h": 512,
+    "w": 896
+  },
+  "ui/unique_emblems": {
+    "file": "assets/art/ui/unique_emblems.png",
+    "h": 768,
+    "w": 896
+  },
+  "ui/faction_crests": {
+    "file": "assets/art/ui/faction_crests.png",
+    "h": 512,
+    "w": 896
+  },
+  "ui/landmark_icons": {
+    "file": "assets/art/ui/landmark_icons.png",
+    "h": 256,
+    "w": 896
   }
 }

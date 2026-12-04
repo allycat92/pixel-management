@@ -25,7 +25,7 @@
     "heavy": {
       "ko": "중량",
       "summary": "heavy armour / tower shield / very large weapon: cannot really run. Fastest natural gait for that body = a heavy, purposeful, FAST trudge (not a stroll): NO flight phase (one foot always on the ground), torso upright, short stride, the weight dropped onto each footfall, arms held close and high.",
-      "guide": "art/requests/guides/heavy_base/draft/pose.json (cloud draft until the PC delivers v1)",
+      "guide": "art/requests/guides/heavy_base/v1/pose.json",
       "flight_phase": "none - every cell has one foot planted; both feet down at contact (double support)",
       "torso": "upright: lean 5 deg (4-6) from the hip to the neck, the same in every cell (draft 4.8-5.6); head level",
       "hip": "the weight drops ONLY at down (contact -> down -7 px source), then comes back up slowly; the push is never above contact; bob 4-10 px source (draft 7)",
@@ -39,7 +39,7 @@
     "robe": {
       "ko": "로브",
       "summary": "loose long cloth: running in it looks unnatural. Fastest natural gait = a hurried, purposeful glide (not a stroll): NO flight phase, NO big knee lift, a small forward lean, short quick steps; the hem swings and hides the knees, only the feet flick out at the hem.",
-      "guide": "art/requests/guides/robe_base/draft/pose.json (cloud draft until the PC delivers v1)",
+      "guide": "art/requests/guides/robe_base/v1/pose.json",
       "flight_phase": "none - one foot always on the ground; both feet down at contact",
       "torso": "small hurrying lean: 7 deg (5-8) from the hip to the neck (draft 6.8-7.6)",
       "hip": "smooth, nearly level glide: bob 0-8 px source (draft 5)",
@@ -85,7 +85,7 @@
     },
     "sheet/captain/demonhunter": {
       "gait": "robe",
-      "why": "long hooded cloak to mid-shin with a front tabard panel hanging between the legs; knees and thighs hidden in idle/attack.",
+      "why": "long hooded cloak open at the front (front flaps to mid-thigh, rear hem to mid-shin) with a narrow cross tabard hanging between the legs; wide baggy trousers cover the knees and tuck into buckled boots, so from the waist to the boot tops the legs read as cloth.",
       "borderline": "the cloak is open at the front and wide trousers + boots show below it; a sturdy man with a one-handed mace could also take LIGHT with a swinging hem. Default robe: from mid-thigh to mid-shin the leg is cloth."
     },
     "sheet/captain/dragonslayer": {
@@ -99,8 +99,8 @@
     },
     "sheet/captain/fieldmedic": {
       "gait": "light",
-      "why": "long field coat open at the front (tails to the calf behind), knee-length red apron, dark trousers and boots; mace.",
-      "borderline": "the coat tails reach the calf; but the front is open and both legs read in every cell. Light with coat-tail swing."
+      "why": "long warm-beige field coat with the back tails at the calf, red front apron to the upper shin, dark trousers and boots; mace.",
+      "borderline": "the back tails reach the calf and the red apron hangs in front; the split leaves both legs readable. Light with rear coat-tail swing."
     },
     "sheet/captain/fixer": {
       "gait": "light",
@@ -108,12 +108,12 @@
     },
     "sheet/captain/frostjarl": {
       "gait": "light",
-      "why": "slate-blue 'armoured tunic' drawn as a padded/quilted tunic to mid-thigh, big fur mantle on the shoulders, trousers, fur-trimmed boots, long-hafted axe.",
+      "why": "slate-blue armoured tunic of layered silver-trimmed bands and skirt panels to the upper thigh (front flap to just above the knee), big white fur mantle on the shoulders, baggy dark trousers, brown boots with thick white fur cuffs, long-hafted axe.",
       "borderline": "tall broad man with a fur mantle and armoured tunic (hit weight 'heavy' in motion_chars.json); HEAVY is defensible. Default light: no plate, no shield, legs free from the thigh down; the axe is long-hafted but slim."
     },
     "sheet/captain/hedgemage": {
       "gait": "robe",
-      "why": "purple wizard robe to mid-shin with rope belt; thighs and knees hidden, only shins/boots show.",
+      "why": "purple wizard robe with rope belt and front hem below the knees; trousers and boots show under the split.",
       "borderline": "trousers and boots visible below the hem and a cheerful young body; LIGHT with hem swing is possible. Default robe: the robe covers the knees, so a knee-lift run would push through cloth."
     },
     "sheet/captain/hexer": {
@@ -127,12 +127,12 @@
     },
     "sheet/captain/inquisitorlord": {
       "gait": "robe",
-      "why": "deep-crimson hooded inquisitor robe to mid-shin with a gold cord; long-hafted mace.",
+      "why": "deep-crimson hooded inquisitor robe to mid-shin with a gold-edged shoulder capelet (no cord on the sheet; the cord is portrait only); long-hafted mace.",
       "borderline": "the robe is split at the front and brown trousers + boots show; LIGHT possible. Default robe: he is described and drawn in a robe; the robe hides thighs and knees."
     },
     "sheet/captain/ironwall": {
       "gait": "heavy",
-      "why": "slate-grey plate armour, open steel helmet, tower shield ~2 heads tall on the far arm, morning star."
+      "why": "slate-grey plate armour, open steel helmet, tall tower shield on the far arm (idle size), morning star."
     },
     "sheet/captain/khan": {
       "gait": "light",
@@ -143,9 +143,13 @@
       "gait": "heavy",
       "why": "polished blue plate armour, steel greaves and sabatons, ornate plumed helmet, surcoat, infantry lance."
     },
+    "sheet/captain/liberator": {
+      "gait": "light",
+      "why": "Registered chains-and-fists idle (90d7e0c): bare scarred torso, leather strap and kilt over free knees, no plate or shield; clenched hands with broken wrist chains, longsword secured on his back. The arms are free to run; a heavy hit weight is not a heavy gait."
+    },
     "sheet/captain/lightbearer": {
       "gait": "robe",
-      "why": "layered cream-white robes to the ankle with flame embroidery on the hem; only the shoes show."
+      "why": "layered cream-white robes to the lower shin with orange flame embroidery on the skirt panels and hem; short cream boots (shaft and foot) show below the hem, and the back cape hangs a little lower on the far side."
     },
     "sheet/captain/pilgrim": {
       "gait": "robe",
@@ -153,12 +157,12 @@
     },
     "sheet/captain/pirateking": {
       "gait": "light",
-      "why": "crimson long coat (tails behind), trousers and tall boots fully visible at the front; cutlass.",
+      "why": "crimson long coat with cream front lapels, open over trousers and tall boots; cutlass and rear coat tails.",
       "borderline": "the coat tails are long, but the front is open and the legs read in every cell. Light with coat-tail swing."
     },
     "sheet/captain/runesmith": {
       "gait": "heavy",
-      "why": "stocky dwarf in leather-and-steel armour with big rounded steel pauldrons and engraved plates, heavy two-handed rune warhammer."
+      "why": "stocky, barrel-chested man in leather-and-steel armour with big rounded steel pauldrons and engraved plates, heavy two-handed rune warhammer."
     },
     "sheet/captain/saintknight": {
       "gait": "heavy",
@@ -166,7 +170,7 @@
     },
     "sheet/captain/shadowlord": {
       "gait": "light",
-      "why": "hooded cloak to the thigh over a leather tunic, trousers, boots, dagger; wiry."
+      "why": "gold-edged hooded cloak with side and front panels past the thigh, split over visible trousers and boots; dagger, wiry build."
     },
     "sheet/captain/shadowqueen": {
       "gait": "light",
@@ -204,7 +208,7 @@
     },
     "sheet/captain/windhunter": {
       "gait": "light",
-      "why": "hooded cloak/mantle over a tunic, trousers, boots, longbow."
+      "why": "green head wrap and short shoulder mantle over a split tunic, with both trouser legs and boots visible; longbow."
     },
     "sheet/class/archer": {
       "gait": "light",
@@ -230,8 +234,8 @@
     },
     "sheet/hero/astel": {
       "gait": "robe",
-      "why": "purple scholar robes with gold embroidery, skirt panels to the shin with a front panel between the legs; staff.",
-      "borderline": "the robe is open and baggy trousers show in the wide idle stance; LIGHT possible. Default robe: described as robes, knees hidden."
+      "why": "purple scholar robe with gold embroidery, split shin-length panels and visible trousers between the panels; staff and an open book at the hip.",
+      "borderline": "a bent trousered knee shows through the opening in idle. Default robe: the long panels suit the short robe gait."
     },
     "sheet/hero/grom": {
       "gait": "light",
@@ -240,23 +244,23 @@
     },
     "sheet/hero/kai": {
       "gait": "light",
-      "why": "elf scout: hooded cloak over a tunic, trousers, boots, bow."
+      "why": "elf scout: green shoulder cloak and split tunic over trousers and boots, with a bow and quiver."
     },
     "sheet/hero/lyra": {
       "gait": "light",
-      "why": "hooded masked outlaw: cloak to the thigh, fitted outfit, boots, daggers."
+      "why": "hooded masked outlaw: short shoulder capelet over a knee-length coat open below the belt, full trousers and boots, one dagger in idle."
     },
     "sheet/hero/marisol": {
       "gait": "light",
-      "why": "pirate captain: navy coat, trousers, tall boots, bow and pistol."
+      "why": "pirate captain: split navy coat, trousers and tall boots, with a carried bow and holstered pistol."
     },
     "sheet/hero/oswin": {
       "gait": "heavy",
-      "why": "old knight commander in full rusted silver plate armour with greaves and sabatons; longsword; blue cloak."
+      "why": "old knight commander in weathered silver plate with greaves and sabatons, two-handed longsword, rear blue cape and front tabard."
     },
     "sheet/hero/seraphine": {
       "gait": "robe",
-      "why": "torn white saint robes to the shin with a red sash; only the boots show."
+      "why": "torn white saint robes with an uneven hem and red sash; brown wrapped boots show beneath the hem."
     },
     "sheet/monster/가고일": {
       "gait": "none",
@@ -265,6 +269,10 @@
     "sheet/monster/거대 거미": {
       "gait": "none",
       "why": "giant spider (tpl 'bug' -> quad/multi-leg gait, no jumping)."
+    },
+    "sheet/monster/고블린": {
+      "gait": "light",
+      "why": "small lean goblin with a knotted wooden club and leather scraps (enemy_tpl imp default light); registered 2026-11-27 (Antigravity c4cc054)."
     },
     "sheet/monster/들늑대": {
       "gait": "none",
@@ -283,6 +291,10 @@
       "gait": "light",
       "why": "humanoid bandit: leather jerkin, trousers, boots, hand axe, small buckler."
     },
+    "sheet/monster/서리 트롤": {
+      "gait": "heavy",
+      "why": "big bare-handed frost troll, massive shoulders and fists (enemy_tpl brute -> heavy by body size, same as the other brutes); registered 2026-11-27 (Antigravity c4cc054)."
+    },
     "sheet/monster/하피": {
       "gait": "none",
       "why": "harpy with wings and bird legs (HOVER_MON -> hover)."
@@ -292,12 +304,7 @@
       "why": "humanoid skeleton: bones, cloth scraps at the hips, open helmet, round wooden shield, sword."
     }
   },
-  "pending_packages": {
-    "sheet/captain/liberator": {
-      "gait": "light",
-      "why": "art/requests/phase3/captain_liberator exists but no sheet is registered yet; bare scarred torso, leather gladiator kilt/pants, shackles, one-handed longsword - light (hit weight 'heavy' is about how he takes a blow, not his gait)."
-    }
-  },
+  "pending_packages": {},
   "class_defaults": {
     "about": "Defaults for units WITHOUT their own sheet and for commissioning FUTURE sheets. The gait of a unit on screen must follow the sheet actually drawn (Art.sheetFor: art portrait -> monster -> captain -> hero -> class master -> adv -> base). Today every adv/master unit falls back to sheet/class/<base> and must use THAT sheet's gait (e.g. a paladin drawn with the warrior sheet runs light). Lookup when deciding a gait: sheets[<the sheet used>] > class_defaults.master[key] > adv[key] > base[cls]; sheet-less captains use captain_style; enemies use enemy_tpl.",
     "base": {
@@ -367,7 +374,7 @@
       "cleric": "light",
       "rogue": "light"
     },
-    "captain_style_why": "only for a captain without a sheet; every current captain except liberator has a sheet entry above (which wins)",
+    "captain_style_why": "only for a captain without a sheet; current registered captain sheets use their entry above (which wins)",
     "hero_class_to_sheet": {
       "silverscout": "sheet/hero/kai",
       "exsaint": "sheet/hero/seraphine",

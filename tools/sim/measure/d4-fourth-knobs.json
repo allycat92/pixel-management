@@ -1,0 +1,12 @@
+{
+  "ult": {
+    "admiral": {"trig":[["and",["cluster",3,28,70],["allyLowN",2,0.55]]],"dmg":1.1,"stun":0.3},
+    "titan": {"dmg":2.1,"dmg2":1,"stun":1.2},
+    "khan": {"dmg":0.76},
+    "shadowqueen": {"dur":5,"miss":0.22,"mul":1.85},
+    "warlord": {"trig":[["and",["foesDown",2],["allyLowN",2,0.60]]],"fear":1.3,"dur":5,"rout":1.12},
+    "siegemaster": {"trig":[["and",["monBig",200],["allyLow",0.60]],["and",["cluster",4,30],["allyLow",0.45]]],"dmg":2.1,"dmg2":0.9},
+    "liberator": {"trig":[["and",["allyStunned"],["allyLow",0.75]],["and",["foesNear",3,35,1],["allyLow",0.44]]]},
+    "demonhunter": {"trig":[["and",["monsters",2],["allyLow",0.65]],["and",["enemyCast"],["allyLowN",2,0.55]]],"fb":0.5}
+  }
+}

@@ -814,3 +814,835 @@ RISKS AT GAME SIZE: 실제 전투 재생에서 80ms R5→R6 접지가 덜 미끄
 - 재현: `4cfa751`의 실제 `docs/gate/gate1.html`을 별도 Chromium에서 열고 전사 공격 세트의 짝이 있는 가상 응답 5개를 붙여 채점. 3회는 정상·속임 모두 정답, 1회는 정상만, 1회는 속임만 정답. 화면은 각각 **4/5 · 4/5 → PASS**, README의 「80% 이상이 두 가지를 모두」 기준으로는 **3/5 → FAIL**. 생성기 `tools/art/gate_page.py`와 게시 HTML에 같은 열별 판정이 있다. 실제 투표·자세/아트 검수와는 무관한 채점기 테스트다.
 - 제안: 문서대로 간다면 같은 응답에서 정상과 속임을 모두 맞힌 수를 통과 기준(5쌍 이상, 그중 80% 이상)에 쓰고 화면에 이 수를 같이 표시. 두 열 별도 기준이 의도라면 README와 결과 화면을 그 말로 명시. 팔 수정판을 다시 열기 전에 생성기와 게시 HTML을 맞추면 재투표를 줄일 수 있다.
 - 통과 검사: 격리된 HTML 사본에서 교집합만 비교하니 위 3/5는 FAIL, 둘 다 맞힌 4/5는 PASS, 4쌍만 있으면 4/4라도 FAIL. 원본·게임·투표는 변경하지 않았다.
+
+## C1 독립 QA — 54ac32d (2026-11-26)
+
+- `94935e6` → `54ac32d`를 같은 조건으로 비교. 보고서 100×승패 4종: 두 빌드 모두 승패 불일치·소프트 미스 0/400. 비전투 봇(시드 6, 200일) JSON 해시 동일.
+- 새 테스트 세이브, 바렌 시작 → 「왕립 창고 성벽 수비」 파견 → 이틀 뒤 1× 자연 재생. 두 빌드 모두 성공 보고·JS 오류 0. **자력 이동이 없는 틱에 충돌 보정으로 움직인 수**가 전체 유닛·틱 기준 700/5096(13.74%) → 0/6081(0%); 한 전투 관측치라 Codex의 400판 집계와 분리. 재생 25.15→32.70초로 이 사례는 약 30% 길어졌다(400판의 결과 종류별 평균은 +4~10%).
+- 속도: 브라우저 종료 뒤 같은 기기에서 순서를 뒤집어 400판씩 두 쌍을 쟀다. 평균 51.37→51.01 / 55.18→51.68ms, 최댓값 387.10→422.43 / 398.50→408.96ms(+9.1% / +2.6%, 두 번 모두 +15% 이내). 상위 1% 경계는 각각 약 +5~6%. 이 표본(최대 24유닛)에는 통합을 막을 성능 재현이 없었다.
+- 제안: 전술이 더 들어올 때는 같은 고정 보고서를 남겨, **멈춘 유닛 밀림 감소와 1배속 교전 길이**를 따로 회귀 확인하면 좋다. 장시간 화면 정체·더 큰 편성은 이번 1× 검증 밖이다. 테스트 사본 외 코드·세이브·브랜치 변경 없음.
+
+
+## guide/heavy_base - 중량 이동 마네킹 다듬기 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py heavy_base.aseprite --gait heavy --pose art/requests/guides/heavy_base/draft/pose.json --base art/requests/guides/heavy_base/draft/heavy_base.aseprite`: RESULT: PASS (경고 0, posekit 경고 0)
+- 8 frames, 384x1024, durations [101] ms, layers: Background · arm_far · leg_far · leg_near · torso · head · arm_near · joints(숨김)
+- step 142 / 143 px (= 23.6 game px, step/4 = 35.5 / 35.8) · hip height 180.0 170.5 176.5 179.5 180.0 170.5 176.5 179.5 -> bob 9.5 px (1.6 game px), contact -> down +9.5 px, push - contact -0.5 px · lean 4.9-5.9 deg (range 1.0), neck x 10-12 px · lifted sole 4 9 5 6 11 5 px · elbows 61-111 deg, hand fore-aft near 21.0 / far 7.0 px, hand height near 175-204 / far 210-230 px · head drift 0.0 1.6 2.0 3.0 px, tilt +0.0..+1.8 deg · silhouette 37% 20% 26% 22% 35% 24% 26% 25%
+CHANGED: 클라우드 초안(`art/requests/guides/heavy_base/draft/heavy_base.aseprite`, `gait8.py --style heavy`)에서 요청서 약점 세 가지를 다듬음(보폭 141.9px·101ms·H1/H5 접촉·H4/H8 밀어냄 엉덩이 높이와 좌우 대칭 유지, 모든 관절 점 동시 이동):
+- **방패 팔(`arm_far`, H1~H8 전 프레임)**: 초안에서 앞으로 뻗은 막대처럼 보이던 먼 팔을 옆구리 쪽으로 당겨 접음 (`FAR_ST` 위팔 -2~+4°→-17~-12°·팔꿈치 98~104°→106~110°, `FAR_SW` +5~-2°→-11~-16°·106~110°). 먼 손 x가 가슴 쪽으로 약 20px(게임 3.3px) 가까워졌고, 가슴 높이(210~230px)와 작은 흔들림(7.0px) 유지.
+- **내려앉음 "쿵" 강화(H2·H6) 및 복원(H3·H7)**: H2·H6 엉덩이 높이를 173.0→170.5px(`HIP` 1.535→1.515, 가라앉음 7.0→9.5px = 게임 1.6px)로 내려 무게가 떨어지는 한 박자가 게임 크기에서도 읽히게 함(H3·H7 지나감 178.0→176.5px로 천천히 복원, H4·H8 밀어냄 179.5px 그대로 유지해 솟지 않음). 가까운 무기 팔도 H2·H6 팔꿈치 64°→61°(H3·H7 68°→67°)로 무게에 맞춰 살짝 가라앉힘. 상체 기울기 `LEAN` [0.05, 0.062, 0.052, 0.045], 머리 `TILT` [-0.02, -0.026, -0.02, -0.015].
+- **들린 뒷발 낮춤(H2·H6, H3·H7)**: H2·H6 들린 발 발목 높이 0.34→0.255머리·발끝 각도 34°→21°(들린 발바닥 7/10→4/6px), H3·H7 지나감 발목 높이 0.27→0.23머리·각도 12°→8°(11/13→9/11px)로 낮춰 무거운 장화가 바닥을 낮게 끌며 지나가게 다듬음.
+- 지침 판: 2026-11-26f
+
+## 판정 — guide/heavy_base
+결과: 통과
+본 방법: 게임 크기(0.1654x)·4배 확대 101ms 미리보기 GIF, 경량 달리기(`run_base/v2`)·초안·다듬기 3열 비교 GIF(고정 + 바닥 전진), H1~H8 전 프레임 비교 띠 확인
+남은 걱정: 맨손 마네킹이라 실제 중량 시트(큰 방패·무거운 무기)를 덧그릴 때 방패 아랫단(바닥 위 100px 이상) 아래로 두 정강이와 장화가 겹치지 않고 읽히는지 첫 중량 시트에서 교차 검수할 것
+
+
+## guide/atk__class_warrior - 팔 고침 2차 마무리 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py atk__class_warrior.aseprite --motion attack --set atk__class_warrior`: RESULT: PASS (경고 0, posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2): in N 82/+51/+0.00 F 38/+75/+0.02 · hold N 177/+1/-0.04 F 39/+74/+0.39 · swing N 148/+17/-0.00 F 80/+51/+0.60 · contact N 119/+31/+0.18 F 31/+79/+0.36 · follow N 59/+63/+0.03 F 30/+79/-0.01 · recover N 86/+48/-0.02 F 40/+74/+0.01 · settle N 91/+46/-0.01 F 47/+70/+0.01
+- contact at f03 contact (weapon_front crosses strike line + furthest tip 347, hold->follow 263 deg, follow-through 30 deg); warrior vs ironwall IoU hold 0.776 / contact 0.754 (<= 0.800)
+CHANGED: `round2_wip` 스크립트(`posekit natural-arms 2`) 기준으로 재빌드·검증 완료. hold 에서 칼 손은 엉덩이 뒤 낮게(`handN [-0.76, 1.07]`, `wa 122`) 두어 1차의 얼굴 가로지름·머리 위 치켜듦을 없앴고, swing 방패 밀치기 → contact 방패 밑 낮게 베기 → follow 가슴 앞 지나침까지 모든 팔이 자연 꺾임(+1~+79°)·얼굴 가림 0%. `contact`/`follow`의 `elbF` 강제 지정 제거.
+
+## 판정 — guide/atk__class_warrior
+결과: 통과
+본 방법: 원본 7프레임 시트, 게임 크기(0.1654x·4배) 전체 컷 비교 시트 및 70·160·50·70·90·90·70ms 미리보기 확인
+남은 걱정: 없음
+
+## guide/atk__captain_shadowqueen - 팔 고침 2차 마무리 (Aseprite)
+CHECK: RESULT: PASS (1 warning(s))
+- `check_skeleton.py atk__captain_shadowqueen.aseprite --motion attack --set atk__captain_shadowqueen`: RESULT: PASS (1 warning: `WARN: f03 contact: only 41% of weapon_back is clear of the body`, 이전 납품 10%·1차 30%에서 개선; posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2): in N 66/+59/+0.10 F 40/+74/+0.25 · hold N 153/+14/+0.22 F 148/+16/+0.34 · swing N 80/+51/+0.33 F 32/-79/-0.45 cocked · contact N 81/+52/+0.18 F 35/-77/-0.35 cocked · follow N 68/+58/+0.21 F 39/-73/-0.29 cocked · recover N 90/+46/-0.00 F 128/+26/-0.17 · settle N 105/+39/-0.01 F 140/+20/-0.15
+- contact at f03 contact (두 칼날 모두 타격선 통과 + 최대 도달 349/323, hold->follow 184 deg, follow-through 30/30 deg)
+CHANGED: `round2_wip` 스크립트(`posekit natural-arms 2`) 기준으로 재빌드·검증 완료. hold 머리 위 X 교차에서 `elbN` 강제 제거해 양팔 자연 꺾임 유지, swing~follow 낮게 돌진해 가위 닫힘, recover/settle 의 들린 먼 팔꿈치 제거(`handF [1.85, 1.05]` / `[1.75, 1.12]` 로 몸 옆 자연스럽게 내림).
+
+## 판정 — guide/atk__captain_shadowqueen
+결과: 통과
+본 방법: 원본 7프레임 시트, 게임 크기(0.1654x·4배) 전체 컷 비교 시트 및 60·110·50·60·80·80·60ms 미리보기 확인
+남은 걱정: contact 에서 먼 단검(`weapon_back`)이 몸통 바깥 41% 로 노출되어 가위 닫힘 자체는 게임 크기에서 읽히지만, 본 그림 덧그릴 때 먼 칼날 밝기를 높여 배경·어깨와 뚜렷이 분리할 것
+
+## guide/atk__captain_ironwall - 팔 고침 2차 마무리 및 contact/follow 철퇴 팔 손질 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py atk__captain_ironwall.aseprite --motion attack --set atk__captain_ironwall`: RESULT: PASS (경고 0, posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2): in N 37/+75/+0.07 F 39/+74/+0.06 · hold N 32/+80/+0.18 F 39/+75/+0.43 · swing N 37/+74/+0.12 F 38/+75/+0.42 · contact N 30/+80/+0.01 F 34/+77/+0.50 · follow N 30/+79/+0.01 F 26/+82/+0.09 · recover N 38/+74/+0.10 F 38/+74/+0.34 · settle N 41/+73/+0.05 F 39/+74/+0.06
+- contact at f03 contact (shield front x 348 최대 도달, follow hip +4px, weapon_back 12 deg carried along — not a cut); warrior vs ironwall IoU hold 0.776 / contact 0.754 (<= 0.800)
+CHANGED: `round2_wip` 에서 `contact`/`follow` 의 가까운 팔이 `elbN [-0.3, 1.0]` 때문에 등 뒤로 153° 뒤집혀 접히던 문제(`hinge +74° -> -79° -> +74°`, 팔꿈치 31° 급접힘)를 고침:
+- **contact**: `elbN` 제거, `handN [0.58, 1.98]`·`wa 128°` 로 전진하는 어깨를 따라 자연 꺾임(`+80°`, 얼굴 가림 0%) 유지하면서 철퇴 머리가 어깨 뒤 높이에서 60%+ 또렷이 보이게 함. 몸은 더 낮게 웅크리고(`hip [0.36, 1.05]`) 탑방패를 앞으로 8° 기울여 밀어붙임(`handF [1.34, 2.02]`, `shield_ang -8°`, 방패 앞면 x 348).
+- **follow**: `elbN` 제거, `handN [0.64, 2.04]`·`wa 128°`·`hip [0.40, 1.12]`·`handF [1.32, 1.84]`·`shield_ang -5°` 로 자연 반동·연속성 유지.
+
+## 판정 — guide/atk__captain_ironwall
+결과: 통과
+본 방법: 원본 7프레임 시트, 게임 크기(0.1654x·4배) 전체 컷 비교 시트, 70·170·50·80·80·90·70ms 미리보기, 전사 대비 hold/contact 실루엣 IoU 측정(0.776 / 0.754) 확인
+남은 걱정: 없음
+
+## guide/atk__class_archer - 팔 고침 2차 마무리 및 follow 시위 팔 완화 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py atk__class_archer.aseprite --motion attack --set atk__class_archer`: RESULT: PASS (경고 0, posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2; bow string arm N): nock N 84/+50/+0.23 F 132/+25/+0.29 · raise N 41/+73/+0.17 F 70/+57/+0.18 · hold N 46/-71/-0.38 draw F 152/+14/+0.62 · release N 44/-71/-0.61 draw F 170/+5/+0.62 · follow N 43/-72/-0.40 cocked F 170/+5/+0.62 · lower N 58/+64/-0.01 F 88/+48/+0.33 · settle N 97/+43/-0.03 F 103/+39/+0.24
+- draw length (bow hand - draw hand): 60 79 154 213 238 86 83 px (release 시위 손 -62px 후퇴)
+CHANGED: `round2_wip` 스크립트(`posekit natural-arms 2`, `_solve_sides` 비활성·`bow_draw` 적용) 기준으로 재빌드하고, `follow` 에서 시위 팔꿈치가 30.4° 로 지나치게 좁혀져 보이던 것을 `handN [-0.90, 2.58]`·`elbN [-1.0, 0.2]` 로 풀어 `inner 43°` 의 자연스러운 발사 후 반동으로 다듬음.
+
+## 판정 — guide/atk__class_archer
+결과: 통과
+본 방법: 원본 7프레임 띠, 게임 크기(0.1654x·4배) 80·80·200·60·110·100·70ms 미리보기 확인
+남은 걱정: 없음
+
+## guide/hit__class_warrior - 팔 고침 2차 마무리 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py hit__class_warrior.aseprite --motion hit --set hit__class_warrior`: RESULT: PASS (경고 0, posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2): K1 impact N 94/+44/-0.01 F 39/+74/+0.17 · K2 peak N 58/+64/-0.03 F 40/+74/+0.01 · K3 recover N 94/+44/-0.02 F 38/+75/-0.00 · K4 settle N 92/+45/-0.02 F 48/+69/-0.01
+- hit (hip drop / head away / lean back / front knee rise / back foot slide): K1 14/32/-2.2/0/+0 · K2 21/46/1.2/0/+0 · K3 10/19/-3.7/0/+0 · K4 2/4/-5.9/0/+0
+CHANGED: `round2_wip` 스크립트(`posekit natural-arms 2`) 기준으로 재빌드·검증 완료. K1~K4 전 프레임에서 검 팔의 닭 날개를 없애 자연 꺾임(`inner 58~94°`, `hinge +44~+64°`)으로 정리했고, 두 발 고정·무릎 들림 0·방패 전면 유지 그대로.
+
+## 판정 — guide/hit__class_warrior
+결과: 통과
+본 방법: 게임 크기(0.1654x·4배) 대기 유령 겹침 비교 시트 및 70·100·80·70ms 전후 맥락 GIF 확인
+남은 걱정: 없음
+
+## guide/hit__captain_shadowqueen - 팔 고침 2차 마무리 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py hit__captain_shadowqueen.aseprite --motion hit --set hit__captain_shadowqueen`: RESULT: PASS (경고 0, posekit warnings 0, face 0%)
+- arms (posekit natural-arms 2): K1 impact N 111/+35/+0.08 F 100/+41/-0.02 · K2 stagger N 94/+44/-0.03 F 88/+48/-0.03 · K3 recover N 105/+39/+0.01 F 113/+34/-0.01 · K4 settle N 113/+34/+0.07 F 111/+36/-0.03
+- hit (hip drop / head away / lean back / front knee rise / back foot slide): K1 18/50/1.2/-2.0/0 · K2 26/69/6.2/-1.0/-34 · K3 14/33/-0.2/-1.0/-16 · K4 3/6/-5.7/-1.0/-2
+CHANGED: `round2_wip` 스크립트(`posekit natural-arms 2`) 기준으로 재빌드·검증 완료. K1~K4 전 프레임에서 먼 팔의 닭 날개·팔꿈치 들림을 없애 양팔 자연 꺾임(`inner 88~113°`, `hinge +34~+48°`)으로 정리, 가벼움 뒷발 미끄럼(-34px)과 쌍검 각도 흐름 유지.
+
+## 판정 — guide/hit__captain_shadowqueen
+결과: 통과
+본 방법: 게임 크기(0.1654x·4배) 대기 유령 겹침 비교 시트 및 60·110·90·80ms 미리보기 확인
+남은 걱정: 없음
+
+## guide/robe_base - 로브 이동 마네킹 다듬기 (Aseprite)
+CHECK: RESULT: PASS
+- `check_skeleton.py robe_base.aseprite --gait robe --pose art/requests/guides/robe_base/draft/pose.json --base art/requests/guides/robe_base/draft/robe_base.aseprite`: RESULT: PASS (경고 0, posekit warnings 0)
+- 8 frames, 384x1024, durations [96] ms, layers: Background · arm_far · leg_far · leg_near · torso · cloth_front · head · arm_near · joints(숨김)
+- step 134 / 136 px (= 22.3 game px, step/4 = 33.5 / 34.0) · hip height 182.5 180.5 185.0 185.5 -> bob 5.0 px (0.8 game px) · lean 6.9-7.5 deg (range 0.6) · lifted sole 6 8 5 9 10 5 px · elbows 71-76 deg, hand fore-aft near 32.0 / far 36.0 px, hand height near 195-222 / far 181-204 px · hem 46 41 40 45 px (G1~G4/G5~G8), edges G1 74/-87 G2 71/-84 G3 58/-79 G4 71/-59 G5 79/-85 G6 76/-83 G7 60/-79 G8 67/-59 · cloth_front change 8% 7% 12% 8% 6% 7% 9% 8% · head drift 0.0 2.7 1.3 0.6 px, tilt -1.5..+0.4 deg · silhouette 13% 15% 17% 15% 12% 16% 15% 13%
+CHANGED: 클라우드 초안(`art/requests/guides/robe_base/draft/robe_base.aseprite`)에서 다리·몸통·팔·관절 점·96ms 박자·보폭(134.2px)은 그대로 두고 `cloth_front` 레이어만 G1~G8 전 프레임 손질:
+- **자락 외곽 곡선화(G1~G8)**: 딱딱한 10각 사다리꼴을 허리띠 아래는 깔끔히 붙고 앞 무릎에 밀리는 곳은 둥글게 감기며 뒤로는 부드럽게 끌리는 열린 Catmull-Rom 곡선으로 다듬음. 아랫단에도 걸음 위상에 맞는 미세한 물결을 주어 천의 흐름을 살리되 바닥 위 40~46px(기준 38~52px)·두 무릎 완전 가림 유지.
+- **내려앉음(G2·G6) 뻣뻣함 완화**: G1→G2(G5→G6)에서 자락이 완전히 얼어 보이지 않도록 앞·뒤 끝을 약 2~3px(허용 ±4px 안)만 미세하게 가라앉혀 한 박자 늦음은 유지하면서도 살아 있는 천 움직임(이웃 변화 6~12%)으로 정리.
+- 지침 판: 2026-11-26f
+
+## 판정 — guide/robe_base
+결과: 통과
+본 방법: 게임 크기(0.1654x)·4배 확대 96ms 미리보기 GIF, 경량 달리기(`run_base/v2`)·초안·다듬기 3열 비교 GIF(고정 + 바닥 전진), G1~G8 전 프레임 비교 띠 확인
+남은 걱정: 맨손 마네킹이라 실제 마법사·사제 시트 덧그릴 때 지팡이 끝(G1·G5 접지)과 로브 앞자락 끝이 겹치지 않는지 첫 로브 시트에서 교차 검수할 것
+
+## sheet/captain/frostjarl - 도끼 날 ~30% 확대 손질 (Aseprite)
+CHECK: RESULT: PASS (with warnings)
+- `check_delivery.py sheet_captain_frostjarl.png --aseprite aseprite/sheet_captain_frostjarl.aseprite --base <b476149>`: RESULT: PASS (with warnings)
+- background #FF00FF: 85.6%, figure colours: 39, closest to #FF00FF: 182.1
+- pose 1: x 32-367 (w 336), pose 2: x 378-703 (w 326), pose 3: x 736-1141 (w 406), pose 4: x 1174-1503 (w 330), lowest y=870
+- against the base: silhouette changed 6622 px, colour changed 5745 px (per pose silhouette/colour: 2170/1373, 1176/1296, 1746/1594, 1530/1482)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref (hidden), hidden layer original_ref == base PNG
+- WARN: pose 1 (idle) is 373 px tall (기존 베이스와 동일한 키 경고; 이번 손질 범위 밖)
+- `sheets.py --dry-run`: 384x192, 7칸, 40색, 완료 1, 실패 0 (idle 60x67, windup 59x84, strike 73x65, hit 59x69)
+CHANGED: 베이스(`b476149`)의 자세·체격·외곽·자루 위치는 그대로 두고 4자세의 수염도끼(bearded axe) 쇠날만 자루 소켓 기준 약 30~32% 확대:
+- P1(대기)·P2(예비): 날과 수염 갈고리 전체를 1.32배 확대(소켓 이음새 유지).
+- P3(타격)·P4(피격): 소켓 바깥쪽을 기준점으로 1.30배 확대해 P3~P4 사이 32px+ 여백(1141~1174)과 좌우 테두리 32px 규칙을 지키면서 날 볼륨을 키웠고, 자루 주변 미세 점(1px)을 정리.
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/captain/frostjarl
+결과: 통과
+본 방법: 원본 4자세 2배 확대 비교 시트 + `sheets.py --dry-run` 게임 크기(0.1800x)·4배 미리보기(`preview_x4.png`) 확인
+남은 걱정: 없음
+
+## sheet/hero/kai - 타격(3번) 시위 손 뒤로 26px 이동 손질 (Aseprite)
+CHECK: RESULT: PASS (with warnings)
+- `check_delivery.py sheet_hero_kai.png --aseprite aseprite/sheet_hero_kai.aseprite --base <09d981f>`: RESULT: PASS (with warnings)
+- background #FF00FF: 84.3%, figure colours: 111683 (기존 파일럿 베이스 유지), closest to #FF00FF: 150.0
+- pose 1: x 35-327 (w 293), pose 2: x 426-719 (w 294), pose 3: x 814-1114 (w 301), pose 4: x 1153-1503 (w 351), lowest y=870
+- against the base: silhouette changed 679 px, colour changed 4066 px (per pose silhouette/colour: 0/0, 0/0, 679/4066, 0/0)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref (hidden), hidden layer original_ref == base PNG
+- WARN: figure colours / 150-170 distance (기존 GPT 파일럿 베이스 `09d981f` 고유 경고; 색 추가 없음)
+- `sheets.py --dry-run`: 384x192, 7칸, 40색, 완료 1, 실패 0 (idle 48x65, windup 49x62, strike 50x61, hit 58x63)
+CHANGED: 베이스(`09d981f`)에서 1·2·4번 자세는 0px 변경, 3번(타격·시위 놓기) 자세의 오른팔(가죽 팔보호대+펼친 시위 손)만 왼쪽(뒤)으로 26px 이동해 2번(당김)과 3번(발사 반동)의 차이가 게임 크기에서 바로 읽히도록 조정. 드러난 턱 아래 목·금발 옆머리 가닥·크림색 칼라 테두리·초록 망토 어깨는 같은 시트 1번 자세의 가려지지 않은 동일 부위를 얼굴 기준으로 정확히 맞춰 복원.
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/hero/kai
+결과: 통과
+본 방법: P2·P3 원본 1:1 나란히 비교 + 게임 크기(0.1654x)·4배 비교 및 `sheets.py --dry-run` `preview_x4.png` 확인
+남은 걱정: 없음
+
+## sheet/monster/skeleton - 타격(3번) 검 각도 조정으로 96px 칸 맞춤 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_monster_skeleton.png --aseprite aseprite/sheet_monster_skeleton.aseprite --base <ea6fe20>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 83.7%, figure colours: 39, closest to #FF00FF: 210.4
+- pose 1: x 32-334 (w 303), pose 2: x 281-648 (w 368), pose 3: x 682-1113 (w 432), pose 4: x 1172-1503 (w 332), lowest y=870
+- spot #ff4a3a: 202 px exact, 202 px within 40, nearest other colour at distance 108.1
+- against the base: silhouette changed 5302 px, colour changed 1885 px (per pose silhouette/colour: 0/0, 0/0, 5302/1885, 0/0)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref (hidden), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 384x192, 7칸, 38색, 완료 1, 실패 0 — `strike: 71x62px` (`+2px 밀어 넣음` 경고 완전히 해소, 점 색 #ff4a3a 4자세 모두 유지)
+CHANGED: 베이스(`ea6fe20`)에서 1·2·4번 자세·눈 점색(`#ff4a3a`)·몸통·발 위치는 0px 변경, 3번(타격) 자세의 코등이+녹슨 검날만 손잡이 이음새(1004, 726) 기준으로 시계방향 +13° 아래로 꺾어 3번 폭을 456px→432px로 줄이고(x 끝 1137→1113) 손가락/코등이 사이 미세 틈은 기존 팔레트 외곽색(`#2e2a28`)으로 마감.
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/monster/skeleton
+결과: 통과
+본 방법: P3 전후 비교 시트 + 게임 크기 4배 비교 및 `sheets.py --dry-run` `preview_x4.png`(밀어 넣음 경고 0 확인) 확인
+남은 걱정: 없음
+
+## sheet/monster/desert-bandit - 3·4번 자세 겹침 해소 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_monster_desert-bandit.png --aseprite aseprite/sheet_monster_desert-bandit.aseprite --base <87744c1>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 84.4%, figure colours: 36, closest to #FF00FF: 216.8
+- pose 1: x 32-335 (w 304), pose 2: x 357-669 (w 313), pose 3: x 707-1158 (w 452), pose 4: x 1158-1503 (w 346), lowest y=870
+- against the base: silhouette changed 27322 px, colour changed 41335 px (per pose silhouette/colour: 0/0, 2849/1119, 24191/40197, 282/19)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref (hidden), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 384x192, 7칸, 40색, 완료 1, 실패 0 (idle 50x66, windup 52x74, strike 75x63, hit 57x68)
+CHANGED: 요청 메모는 4번(피격)을 오른쪽으로 미는 안을 적었으나 베이스(`87744c1`)에서 4번 오른쪽 끝이 이미 x=1503(우측 테두리 최소 여백 32px 한계선)이라 오른쪽 이동 시 테두리 검사에 걸림. 대신 여유가 59px 있던 2~3번 사이 공간을 활용해 **3번(타격) 자세 전체를 왼쪽으로 22px 이동**(x 729..1180 → 707..1158)하여 2~3번 간격 37px(≥32px)과 3~4번 칼끝-피격 간격(2D ≥44px)을 모두 확보하고 `check_delivery.py` 기존 FAIL을 0오류·0경고 PASS로 해소. 그림·색·자세 내용은 무변경.
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/monster/desert-bandit
+결과: 통과
+본 방법: `check_delivery.py` 0오류·0경고 PASS 및 `sheets.py --dry-run` `preview_x4.png` 4자세 정상 분리·변환 확인
+남은 걱정: 3번 자세 자체 폭(452px)은 원래 그대로라 `sheets.py` 변환 시 기존과 동일한 `+3px` 칸 맞춤 안내가 남음(이번 요청은 3·4번 분리 목적이라 자세 변형 없이 위치만 이동함; 필요 시 해골처럼 칼 각도만 살짝 줄일 수 있음)
+
+## sheet/monster/goblin - 고블린 전투 시트 신규 4자세
+CHECK: RESULT: PASS
+- `check_delivery.py art/inbox/sheet_monster_goblin.png --layout 1x4 --cell 96 --aseprite art/inbox/aseprite/sheet_monster_goblin.aseprite`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 88.4%, figure colours: 38, closest to #FF00FF: distance 197.6
+- pose 1: x 48-323 (w 276), top y=545, lowest pixel y=870 (대기 높이 326px, 요청 310-350px 안)
+- pose 2: x 380-705 (w 326), top y=446, lowest pixel y=870
+- pose 3: x 762-1165 (w 404), top y=547, lowest pixel y=870
+- pose 4: x 1222-1487 (w 266), top y=513, lowest pixel y=870
+- .aseprite export == PNG (pixel-identical), layers: Background
+- `sheets.py art/inbox/sheet_monster_goblin.png --id sheet/monster/goblin --grid 4x1 --scale 0.1654 --cell 96 --dry-run`: 완료 1, 실패 0 — 강제 위치 보정(밀어 넣음)·잘림 0 (idle 46x54px, windup 54x70px, strike 67x54px, hit 43x59px; 시트 384x192, 7칸, 40색)
+CHANGED: `ENEMIES['고블린']` / `MONSTER_TPL.imp` 설계와 `sheet_monster_skeleton`·`sheet_monster_desert-bandit` 화풍(어두운 외곽선·좌상단 광원·38색 경계 명암)에 맞춰 일반 고블린 4자세를 신규 제작.
+- **외형**: 작고 웅크린 탁한 이끼녹색 피부, 좌우로 길게 뻗어 실루엣에서 분리된 뾰족귀, 밝은 황금빛 눈(`#f2c94c` 보존), 닳은 흙갈색 누더기 옷·손발 붕대, 몸 바깥으로 분리된 짧은 옹이 나무 둔기(왕관·장식 없음).
+- **4자세**: P1 대기(무릎 굽힌 웅크림·둔기 옆 준비), P2 준비(뒷발로 무게 이동·둔기 어깨 뒤로 끌어올림), P3 타격(앞발 디디며 둔기 앞으로 휘두름), P4 피격(눈 질끈 감고 입 벌린 찡그림·귀와 상체 뒤로 젖힘·두 발 접지 유지·둔기 아래로 늘어뜨려 공격 오인 방지).
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/monster/goblin
+결과: 통과
+본 방법: `sheets.py --dry-run` `preview_x4.png` 및 어두운 전장 바닥 위 해골 병사(66px)·서리 트롤(74px)과 나란히 3배 비교(`battlefield_compare_x3.png`) 확인 — 54px 소형 체격·뾰족귀·황금 눈·나무 둔기와 4자세 구분이 뚜렷함
+남은 걱정: 없음
+
+## sheet/monster/frost-troll - 서리 트롤 전투 시트 신규 4자세
+CHECK: RESULT: PASS
+- `check_delivery.py art/inbox/sheet_monster_frost-troll.png --layout 2x2 --cell 96 --aseprite art/inbox/aseprite/sheet_monster_frost-troll.aseprite`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 78.9%, figure colours: 38, closest to #FF00FF: distance 213.1
+- pose 1 (TL): x 231-535 (w 305), top y=50, lowest pixel y=461 (y=461 in quadrant; 대기 높이 412px, 요청 400-425px 안)
+- pose 2 (TR): x 972-1331 (w 360), top y=40, lowest pixel y=461 (y=461 in quadrant)
+- pose 3 (BL): x 159-567 (w 409), top y=572, lowest pixel y=973 (y=461 in quadrant)
+- pose 4 (BR): x 958-1345 (w 388), top y=559, lowest pixel y=973 (y=461 in quadrant)
+- .aseprite export == PNG (pixel-identical), layers: Background
+- `sheets.py art/inbox/sheet_monster_frost-troll.png --id sheet/monster/frost-troll --grid 2x2 --scale 0.1800 --cell 96 --dry-run`: 완료 1, 실패 0 — 강제 위치 보정(밀어 넣음)·잘림 0 (idle 55x74px, windup 65x76px, strike 74x72px, hit 70x75px; 시트 384x192, 7칸, 40색)
+CHANGED: `ENEMIES['서리 트롤']` / `MONSTER_TPL.brute` (`big: true`) 설계와 기존 몬스터 시트 화풍에 맞춰 서리 트롤 2x2 4자세를 신규 제작.
+- **외형**: 인간형보다 크고 넓은 어깨·긴 맨팔과 거대한 맨주먹, 차가운 얼음빛 청회색 피부(38색·어두운 외곽선), 깊은 청색 눈과 드러난 상아색 아래 송곳니, 낡은 어두운 남청색 허리천(무기·갑옷·뿔·발광 없음).
+- **4자세**: TL 대기(어깨·팔을 낮춰 무게를 바닥에 둔 육중한 자세, 게임 74px), TR 준비(어깨를 틀고 치는 팔을 뒤·위로 끌어올려 힘 모음), BL 타격(거대한 맨주먹을 앞·아래 대각선으로 강하게 내리침 — 주먹이 몸 실루엣에서 완전히 분리되며 팔꿈치 각도를 가다듬어 96px 칸 안 강제 보정 0 달성), BR 피격(상체 뒤로 밀리고 눈 감고 송곳니 드러낸 찡그림·두 발 접지·양팔 비대칭 반동).
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/monster/frost-troll
+결과: 통과
+본 방법: `sheets.py --dry-run` `preview_x4.png`, 타격 팔꿈치 원본 확대 검수 및 어두운 전장 바닥 위 고블린(54px)·해골 병사(66px)·서리 트롤(74px) 3종 크기 비교 확인 — `big: true` 체격 차이와 4자세 실루엣이 선명함
+남은 걱정: 없음
+
+## sheet/captain/liberator/idle-redraw - 카토 새 디자인 대기 1컷 (쇠사슬과 주먹, 장검은 등에)
+CHECK: RESULT: PASS
+- `check_delivery.py art/inbox/check_sheet_captain_liberator_idle.png --layout 1x1 --cell 112 --aseprite art/inbox/aseprite/check_sheet_captain_liberator_idle.aseprite`: RESULT: PASS (오류 0, 경고 0)
+- canvas: 384x1024, background #FF00FF: 83.3%, figure colours: 38, closest to #FF00FF: distance 198.9
+- pose 1: x 51-332 (w 282, 좌우 여백 51px ≥ 32px), top y=451 (머리 꼭대기~발바닥 몸 높이 402px, 칼자루 끝 포함 420px), lowest pixel y=870
+- .aseprite export == PNG (pixel-identical), layers: Background
+REFERENCES LOADED:
+- `art/requests/phase3/captain_liberator/portrait_800.jpg` (디자인 기준: 민머리·두피/뺨 흉터·짧은 수염·근육질 맨상체·가슴 대각 가죽 띠와 사각 쇠버클·어깨 와인색 천·양손목 굵은 쇠 족쇄와 끊어진 사슬·등 뒤 장검 자루)
+- `assets/art/sheets/sheet_captain_blademaster.png` 및 `art/inbox/sheet_captain_blademaster.png` (화풍·외곽·4등신 기준)
+- `art/requests/phase3/captain_liberator/guide_1_idle.png` (4등신 체격·발 기준 y=870 참고; 마네킹의 든 검·방패는 제외)
+CHANGED: 주인 11-26 결정(쇠사슬과 주먹, 장검은 등에)에 따라 기존 `sheet_captain_liberator.png`는 건드리지 않고 새 대기 1컷 시안(`check_sheet_captain_liberator_idle.png` + `.aseprite`)을 신규 작성.
+- **빈 주먹 가드**: 방패·손에 든 무기 없이 두 맨주먹을 검투사 가드로 쥐고, 앞(오른쪽) 주먹을 마젠타 바깥으로 명확히 분리해 1×에서도 주먹 실루엣이 바로 읽히게 함.
+- **양손목 쇠 족쇄·끊어진 사슬**: 밝은 은회색 쇠 족쇄와 굵은 사슬 고리(앞손 4고리·뒷손 3고리)를 아래로 길게 늘어뜨려 주먹·갈색 몸통과 뭉치지 않고 따로 읽히도록 배치.
+- **등 뒤 장검**: 초상화와 같은 와인색 손잡이·둥근 쇠 폼멜·십자 코등이를 뒷어깨 위로, 칼집 끝을 반대편 허리 뒤로 대각선 배치해 등에 멘 고정 소품임이 한눈에 읽히게 함.
+- 지침 판: 2026-11-26c
+
+## 판정 — sheet/captain/liberator/idle-redraw
+결과: 통과
+본 방법: 원본 384×1024 검수 + `scale 0.18`·칸 112 기준 1×(51×76px) 및 4× 어두운 전장 바닥 위 바렌·비요른과 나란히 비교 확인 — 주먹·쇠사슬·등 뒤 장검 세 요소가 1×에서도 각각 또렷하게 분리되어 읽힘
+남은 걱정: ① `0.18` 배율에서는 몸 높이 402px가 약 72px(칼자루 포함 76px)로 바렌(64px)·비요른(67px)보다 머리 반 개가량 크게 서므로, 4자세 본 제작 때 덩치 큰 검투사 컨셉으로 0.18을 유지할지 일반 대장 키에 맞춰 0.1654를 쓸지 등록 배율만 확정하면 됨 ② 앞손목에서 늘어지는 사슬 고리가 1×에서 폭 2~3px 수준이므로, 본 공격·피격 프레임 제작 시에도 사슬이 1px 실선으로 얇아지지 않게 현재 굵기를 유지할 것
+
+## 막힘 - sheet/captain/liberator/chain-sheet
+- 원인: 신규 3자세(준비·접촉·피격) 원화 제작 중 `image-generator` 모델 할당량 초과(`HTTP 429 RESOURCE_EXHAUSTED`, 약 4시간 6분 뒤 초기화)가 발생함.
+- 자체 확인: 승인된 대기 1컷(`2391081`)을 파츠 분할·변형해 3자세를 임시 조립해 보았으나, 타격 팔·어깨 이음새와 사슬 질감이 대기 컷의 수작업 도트 품질에 크게 못 미쳐 애니메이션 헤드 기준으로 납품 보류(반려)함.
+- 다음 조치: ① 약 4시간 뒤 할당량 초기화 후 재개하거나, ② 그사이 이미지 생성이 필요 없는 Aseprite 손질·마네킹·기존 시트 교정 일감이 있으면 먼저 올려 주시면 바로 작업 가능함.
+
+## sheet/hero/oswin - 피격(4번) 들린 무릎 낮춤 손질 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_hero_oswin.png --aseprite aseprite/sheet_hero_oswin.aseprite --base <cd09ed7>`: RESULT: PASS (오류 0, 경고 0; RGB 저장으로 기존 P모드 경고도 해소)
+- background #FF00FF: 84.1%, figure colours: 39, closest to #FF00FF: 185.5
+- pose 1: x 32-329 (w 298), pose 2: x 362-694 (w 333), pose 3: x 727-1142 (w 416), pose 4: x 1175-1490 (w 316), lowest pixel y=870
+- against the base: silhouette changed 5542 px, colour changed 6980 px (per pose silhouette/colour: 0/0, 0/0, 0/0, 5542/6980)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 완료 1, 실패 0 (idle 49x70, windup 55x78, strike 69x62, hit 52x67, 시트 384x192, 40색)
+CHANGED: 바탕 `art-inbox` `cd09ed7`(RGB 변환 후 유지)에서 1~3번 자세는 0px 변경, 4번(피격) 자세의 높게 들려 있던 앞쪽(오른쪽) 다리만 손질:
+- 고관절 아래 허벅지·무릎갑을 시계 방향(+26°)으로 내려 튀어 보이던 무릎 높이를 약 18px 낮추고, 정강이·장화를 내려진 무릎에 자연스럽게 이어 앞발 바닥이 `y=822`(지상 48px 위) → `y=866`(지상 4px 위)으로 땅에 가깝게 닿도록 정리. 허리 갑주 치마(tasset)와 다리 사이 어두운 이음새 및 39색 팔레트 유지.
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/hero/oswin
+결과: 통과
+본 방법: P4 1:1 원본 전후 비교 및 0.1654×(4배) `preview_x4.png` 확인 — 들린 무릎이 차분하게 내려와 비틀거리는 피격 발디딤으로 읽힘
+남은 걱정: 없음
+
+## sheet/hero/seraphine - 준비(2번) 철퇴 낮춰 칸 75px 안 맞춤 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_hero_seraphine.png --aseprite aseprite/sheet_hero_seraphine.aseprite --base <6505e61>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 82.7%, figure colours: 39, closest to #FF00FF: 183.3
+- pose 1: x 32-304 (w 273), pose 2: x 377-657 (w 281, top y=408→429), pose 3: x 690-1147 (w 458), pose 4: x 1204-1486 (w 283), lowest pixel y=870
+- against the base: silhouette changed 2436 px, colour changed 2822 px (per pose silhouette/colour: 40/0, 2396/2822, 0/0, 0/0 — x<384 변화분 40px은 P2 철퇴 손잡이 끝 좌표)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 완료 1, 실패 0 — **`windup: 46x73px`** (77px → 73px, 칸 96 내 75px 이하 달성)
+CHANGED: 바탕 `art-inbox` `6505e61`에서 1·3·4번 자세는 그대로 두고 2번(준비) 자세의 오른손+플랜지 철퇴만 약 12px 아래로 내리고 시계 방향(+10°)으로 살짝 눕혀 베일과 부딪히지 않고 전체 높이를 463px → 442px(게임 73px ≤ 75px)로 낮춤. 내려온 손목과 흰 소매 자락 이음새를 자연스럽게 잇고, 기존 39색 팔레트 유지.
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/hero/seraphine
+결과: 통과
+본 방법: P2 1:1 원본 전후 비교 + `sheets.py --dry-run` `preview_x4.png` (windup 46×73px) 확인 — 준비 자세 느낌 그대로 칸 상단 여백 확보
+남은 걱정: 없음
+
+## sheet/hero/grom - 준비(2번) 대검 기울여 칸 75px 안 맞춤 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_hero_grom.png --aseprite aseprite/sheet_hero_grom.aseprite --base <7a86b4a>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 82.7%, figure colours: 40, closest to #FF00FF: 181.7
+- pose 1: x 32-327 (w 296), pose 2: x 363-713 (w 351, top y=407→438), pose 3: x 746-1175 (w 430), pose 4: x 1209-1503 (w 295), lowest pixel y=870
+- against the base: silhouette changed 7652 px, colour changed 7110 px (per pose silhouette/colour: 709/0, 6943/7110, 0/0, 0/0 — x<384 변화분 709px은 P2 검끝 이동분, P1 x≤327은 0px)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 완료 1, 실패 0 — **`windup: 58x72px`** (77px → 72px, 칸 96 내 75px 이하 달성)
+CHANGED: 바탕 `art-inbox` `7a86b4a`에서 1·3·4번 자세는 그대로 두고 2번(준비) 자세의 양손+양손 대검을 반시계 방향(-7.5°)으로 기울이고 P1과의 최소 여백(36px ≥ 32px) 유지를 위해 검 길이 폭만 5% 이내로 다듬어 높이를 464px → 433px(게임 72px ≤ 75px)로 낮춤. 머리 위로 검을 쥔 양팔 자세·레게머리·기존 40색 팔레트 그대로 유지.
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/hero/grom
+결과: 통과
+본 방법: P2 1:1 원본 전후 비교 + `sheets.py --dry-run` `preview_x4.png` (windup 58×72px) 확인 — 매끄러운 칼날과 머리 위 준비 실루엣 유지
+남은 걱정: 없음
+
+## sheet/hero/astel - 준비(2번) 지팡이 낮춰 칸 75px 안 맞춤 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_hero_astel.png --aseprite aseprite/sheet_hero_astel.aseprite --base <67fc9a4>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 81.6%, figure colours: 39, closest to #FF00FF: 179.6
+- pose 1: x 32-333 (w 302), pose 2: x 367-670 (w 304, top y=347→422), pose 3: x 718-1104 (w 387), pose 4: x 1137-1503 (w 367), lowest pixel y=870
+- against the base: silhouette changed 9822 px, colour changed 3040 px (per pose silhouette/colour: 597/0, 9225/3040, 0/0, 0/0 — x<384 변화분 597px은 P2 지팡이 고리 기울임분, P1 x≤333은 0px)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 완료 1, 실패 0 — **`windup: 50x74px`** (87px → 74px, 칸 96 내 75px 이하 달성)
+CHANGED: 바탕 `art-inbox` `67fc9a4`에서 1·3·4번 자세는 그대로 두고 2번(준비) 자세의 오른손과 지팡이만 손질:
+- 지나치게 높던 위쪽 나무 막대 구간을 약 42px 줄이고 손+지팡이 전체를 뒤(-17°)·아래(17px)로 기울여(P1과 여백 34px ≥ 32px 유지) 고리 보석 장식과 자세 느낌은 그대로 두면서도 최고점 `y=347` → `y=422`(게임 **74px ≤ 75px**)로 낮춤. 지팡이에 가려졌던 은발 뒷머리와 보라 로브 소매 자리는 주변 색으로 이어 39색 팔레트를 지킴.
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/hero/astel
+결과: 통과
+본 방법: P2 1:1 원본 전후 비교 + `sheets.py --dry-run` `preview_x4.png` (windup 50×74px) 확인 — 지팡이 고리 보석·안경·마도서와 시전 준비 자세가 96px 칸에 여유 있게 들어옴
+남은 걱정: 없음
+
+## sheet/monster/desert-bandit - C5 수정: 접촉(3번) 칼 각도·폭 + 피격(4번) 앞발 접지 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_monster_desert-bandit.png --layout 1x4 --cell 96 --aseprite aseprite/sheet_monster_desert-bandit.aseprite --base <5520f35>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 84.5%, figure colours: 36, closest to #FF00FF: 216.8
+- pose 1: x 32-335 (w 304), pose 2: x 357-669 (w 313), pose 3: x 707-1122 (w 416), pose 4: x 1158-1497 (w 340), lowest pixel y=870
+- against the base: silhouette changed 17228 px, colour changed 4667 px (per pose silhouette/colour: 0/0, 0/0, 6246/738, 10982/3929)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run`: 배치 4열 x 1행 → 자세 4개, idle: 50x66px, windup: 52x74px, strike: 69x63px, hit: 56x68px, 완료 1, 실패 0 (3자세 오인식·strike `+3px` 밀림·hit `-12px` 무게중심 대체 경고 모두 해소)
+CHANGED: 바탕 `5520f35`에서 1·2번 자세는 0px 무수정으로 보존하고 3·4번 자세만 Aseprite 2레이어 RGB로 수정:
+- 3번(접촉): 손잡이 중심 `(1002, 702)` 기준으로 코등이와 곡도 칼날 전체를 시계 방향 `+24.5°` 회전해 칼끝을 `x=1122, y=815`로 내려 P3-P4 간격을 `0px → 36px`으로 분리(4자세 정상 인식)하고, 앵커 대비 우측 돌출을 96px 칸 안으로 들여 `+3px` 밀어 넣기를 완전히 제거. 주먹·코등이·무릎 경계는 기존 36색 팔레트로 매끄럽게 정리.
+- 4번(피격): 뒤 발(`x=1249..1294`)과 상체·떨어뜨린 곡도는 그대로 두고 공중에 들렸던 앞다리·장화를 내려 2번 자세와 같은 규격의 통 넓은 바지·가죽 감개 장화를 `x=1400..1497`·바닥선 `y=870`에 정확히 접지시킴 (`bot6px` 폭 `249px` 확보로 `-12px` 무게중심 대체 제거).
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/monster/desert-bandit
+결과: 통과
+본 방법: P3·P4 1:1 전후 비교(`bandit_compare.png`) + `sheets.py --dry-run` `preview_x4.png` 확인 — 접촉 칼끝 돌출/겹침과 피격 공중 다리가 자연스럽게 해결됨
+남은 걱정: 없음
+
+## sheet/monster/goblin - C5 대비·실루엣 손질: 밝은 녹색/가죽 명암·안쪽 1px 밝은 테두리·귀/몽둥이 분리 (Aseprite)
+CHECK: RESULT: PASS
+- `check_delivery.py sheet_monster_goblin.png --layout 1x4 --cell 96 --aseprite aseprite/sheet_monster_goblin.aseprite --base <c4cc054>`: RESULT: PASS (오류 0, 경고 0)
+- background #FF00FF: 88.5%, figure colours: 25, closest to #FF00FF: 218.1
+- pose 1: x 48-341 (w 294), pose 2: x 380-705 (w 326, top y=446), pose 3: x 744-1147 (w 404), pose 4: x 1180-1503 (w 324), lowest pixel y=870
+- against the base: silhouette changed 48424 px, colour changed 157967 px (per pose silhouette/colour: 2121/42691, 1655/47750, 20038/33416, 24610/34110)
+- .aseprite export == PNG (pixel-identical), layers: Background / original_ref  (hidden: original_ref), hidden layer original_ref == base PNG
+- `sheets.py --dry-run --grid 4x1 --scale 0.1654 --cell 96`: 배치 4열 x 1행 → 자세 4개, idle: 49x54px, windup: 54x70px, strike: 67x54px, hit: 54x59px, 완료 1, 실패 0 (경고 0건)
+CHANGED: 바탕 `c4cc054` 기반으로 어두운 숲(`deepwood`) 배경에서 뭉개지던 색감과 겹친 실루엣을 전면 정리:
+- 팔레트·테두리: 칙칙하던 올리브 피부를 선명한 모스 그린(`#3a6026`~`#6fa84a`~`#b0e07b`)으로 끌어올리고, 가죽 튜닉·감개(`#5c3927`~`#a46e4c`~`#c79166`)와 밝은 떡갈 몽둥이(`#7a5735`~`#cfa36e`)로 재질별 명암을 분리함. 외곽 2px 어두운 윤곽선(`#241914`) 안쪽 상단·좌상단 광원 면에 게임 1px 폭(원본 5~6px) 밝은 안쪽 테두리(`#d5f2a2`·`#e2b68a`·`#edd09c`)를 둘러 총 25색으로 선명도 확보.
+- 실루엣 분리: 1번 뒤 허벅지를 가리던 몽둥이 밑동을 정리하고 몽둥이 머리 끝을 몸 밖 오른쪽(`x=341`)으로 더 뺐으며, 2번 뒷귀와 겹치던 몽둥이 자루를 떼어 귀 실루엣을 완전히 분리(높이 `70px` 유지). 3번은 `-18px` 이동해 P3-P4 여백 확보, 4번(`x=1222` 잡점 제거)은 `+16px` 이동 후 다리를 가리던 몽둥이를 주먹 뒤 왼쪽 빈 배경(`x=1180..1285, y<=858`)으로 돌려 세우고 다리·허리 천을 복원함.
+- 참고: 없음
+- 지침 판: 2026-11-26f
+
+## 판정 — sheet/monster/goblin
+결과: 통과
+본 방법: `goblin_strip_compare.png` 1:1 대조 + `sheets.py --dry-run` `preview_x4.png` + `deepwood` 실전 어두운 숲 바닥(`dark-after-3-contact.png` 패치) 위 1x/3x 전후 비교 확인
+남은 걱정: 없음
+
+## 참고 — 달리기 5건(gait/*) 및 카토 연쇄 시트 대기
+- `sheet/captain/liberator/chain-sheet` 및 새로 올라온 달리기 5건(`gait/sheet_captain_ironwall_run`, `sheet_class_mage_run`, `sheet_class_archer_run`, `sheet_class_cleric_run`, `sheet_class_rogue_run`)은 이미지 생성 할당량 초기화 시각(~12:09 KST)에 맞춰 자동 재개 예정이며, 대기열 모니터링은 계속 유지 중입니다.
+
+
+## gait/sheet_captain_ironwall_run - 브리긴다 이동 (중량)
+CHECK:
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_captain_ironwall_run_a.png` -> `RESULT: PASS` (`background #FF00FF: 84.2%`, `figure colours: 39`, `closest figure colour to #FF00FF: distance 209.3 (rule >= 150, recommended >= 170)`, `pose 1: x 89-331 (w 243), top y=440, lowest pixel y=870`, `pose 2: x 472-713 (w 242), top y=447, lowest pixel y=870`, `pose 3: x 856-1095 (w 240), top y=442, lowest pixel y=870`, `pose 4: x 1238-1477 (w 240), top y=441, lowest pixel y=870`, `magenta pixels enclosed by the figure: 985`)
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_captain_ironwall_run_b.png` -> `RESULT: PASS` (`background #FF00FF: 84.3%`, `figure colours: 39`, `closest figure colour to #FF00FF: distance 209.3 (rule >= 150, recommended >= 170)`, `pose 1: x 82-323 (w 242), top y=440, lowest pixel y=870`, `pose 2: x 472-709 (w 238), top y=447, lowest pixel y=870`, `pose 3: x 856-1095 (w 240), top y=442, lowest pixel y=870`, `pose 4: x 1238-1481 (w 244), top y=441, lowest pixel y=870`, `magenta pixels enclosed by the figure: 626`)
+- `python3 tools/art/add_gait.py sheet/captain/ironwall --gait run --src art/inbox/gait/sheet_captain_ironwall_run_a.png art/inbox/gait/sheet_captain_ironwall_run_b.png --pose art/requests/guides/heavy_base/v1/pose.json --dry-run` -> `8 프레임, 배율 0.1654, 칸 96x96, anchor 48,92, 팔레트 40색 (시트의 기본 칸에서)` / `프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0` / `sheet.gait = heavy (run 칸이 그려진 마네킹의 부류)` / `sheet/captain/ironwall: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 23.6`
+REFERENCES LOADED: guide_heavy_a/b, size_heavy_a/b, sheet_captain_ironwall.png, concept.png, portrait.png, pose.json -> ok
+CHANGED: `heavy_base/v1` 중량 마네킹(H1~H8)에 맞춰 `sheet_captain_ironwall.png` 대기 자세 기반 39색 팔레트·의상(앞 회색-금색 타바드, 민무늬 짙은 바지, 민무늬 갈색 접힌 장화, 등 뒤 땋은 붉은 갈색 머리, 턱 높이~y=775..782의 92x253 탑 방패, 방패 앞 45~50도 세운 철퇴)으로 8프레임 신규 제작:
+- 머리 높이(top_y): H1/H5 `440`, H2/H6 `447`(+7), H3/H7 `442`(+2), H4/H8 `441`(+1). 머리 폭 `90 px`(대기/가이드 비례 일치), 먼 다리 명도 감쇠 및 z-order·타바드 교차로 H1~H4(가까운 다리 디딤)와 H5~H8(먼 다리 디딤) 좌우 교대 구분. 땋은 머리는 1프레임 지연 진자 흔들림, 타바드는 ±2px 미세 흔들림, 철퇴 손잡이 ±3도 / 방패 ±4px 역위상 미세 이동 적용.
+- 측정된 바닥(y=870) 발끝 x: H1 `275`(뒷발 `137`), H2 `239`(든 뒷발 `148`, y=862), H3 `203`(스치는 먼 발 `168`, y=859), H4 `166`(앞 뻗는 먼 발 `254`, y=862), H5 `280`(뒷발 `133`), H6 `244`(든 뒷발 `144`, y=862), H7 `208`(앞으로 스치는 가까운 발 `234`, y=859), H8 `173`(앞 뻗는 가까운 발 `260`, y=861).
+DEVIATIONS:
+- (a) mannequin pose/position: none (`H3` 203 vs 204[-1px], `H4` 166 vs 169[-3px], `H7` 208 vs 209[-1px] — 모두 `pose.json` 허용 오차 ±3px 이내; 머리 높이와 뜨는 발 높이 준수).
+- (b) sheet design: none (`sheet_captain_ironwall.png` 동일 39색·투구·코 흉터·앞 타바드·민무늬 바지/부츠 유지).
+- (c) ARMS AND WEAPONS: none (먼 손은 방패 뒤에 완전히 가려짐, 방패 폭 ~92px·하단 y=775..782[규칙 760..790], 철퇴 머리 ~45-50도로 방패 앞 가독 유지, 전 픽셀 x=82..331 내 배치).
+RISKS AT GAME SIZE: 게임 64px(1x) 축소 시 H3/H7 교차 구간에서 두 부츠의 미세한 겹침 간격과 방패 위 철퇴 자루 명암 대비가 약하게 뭉개질 수 있음(4x 미리보기에서는 두 부츠·철퇴 머리 모두 분리되어 읽힘).
+
+## 판정 — gait/sheet_captain_ironwall_run
+결과: 통과
+본 방법: `size_heavy_a/b` 1:1 마네킹 오버레이(`ironwall_guide_overlay_a/b.png`), `add_gait.py --dry-run` `sheet_captain_ironwall_preview_x4.png`(대기·공격과 동시 4x 대조) 및 `sheet_captain_ironwall_run_x4.gif` 전 8프레임 연속 확인
+고칠 점: 없음
+남은 걱정: 없음 (QA 교차검사 시 게임 1x 크기에서 H3/H7 교차 프레임의 앞·뒷다리 톤 분리와 H1/H5 접촉 프레임 전환감만 확인 요망)
+캐릭터 메모: 중량 방패·철퇴 실루엣 유지 시 상체 흔들림을 과하게 주면 방패가 좌우로 튀므로, 후속 피격·이동기에서도 방패 수직축 고정 원칙 유지
+
+
+## gait/sheet_class_mage_run - 병과 마법사 이동 (로브)
+CHECK:
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_class_mage_run_a.png` -> `RESULT: PASS` (`background #FF00FF: 85.7%`, `figure colours: 30`, `closest figure colour to #FF00FF: distance 205.7 (rule >= 150, recommended >= 170)`, `pose 1: x 47-295 (w 249), top y=438, lowest pixel y=870`, `pose 2: x 422-682 (w 261), top y=440, lowest pixel y=870`, `pose 3: x 814-1051 (w 238), top y=436, lowest pixel y=870`, `pose 4: x 1194-1462 (w 269), top y=435, lowest pixel y=870`, `magenta pixels enclosed by the figure: 2977`)
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_class_mage_run_b.png` -> `RESULT: PASS` (`background #FF00FF: 86.8%`, `figure colours: 30`, `closest figure colour to #FF00FF: distance 205.7 (rule >= 150, recommended >= 170)`, `pose 1: x 43-287 (w 245), top y=438, lowest pixel y=870`, `pose 2: x 435-679 (w 245), top y=440, lowest pixel y=870`, `pose 3: x 832-1064 (w 233), top y=436, lowest pixel y=870`, `pose 4: x 1207-1468 (w 262), top y=435, lowest pixel y=870`, `magenta pixels enclosed by the figure: 3504`)
+- `python3 tools/art/add_gait.py sheet/class/mage --gait run --src art/inbox/gait/sheet_class_mage_run_a.png art/inbox/gait/sheet_class_mage_run_b.png --pose art/requests/guides/robe_base/v1/pose.json --dry-run` -> `8 프레임, 배율 0.1654, 칸 96x96, anchor 48,92, 팔레트 33색 (시트의 기본 칸에서), 열쇠 색 7` / `프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0` / `sheet.gait = robe (run 칸이 그려진 마네킹의 부류)` / `sheet/class/mage: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 22.2`
+REFERENCES LOADED: guide_robe_a/b, size_robe_a/b, sheet_class_mage.png, concept.png, pose.json -> ok
+CHANGED: `robe_base/v1` 마네킹(G1~G8)에 맞춰 `sheet_class_mage.png` 대기 1번 자세의 실루엣·로브 부피·30색 팔레트로 8프레임 신규 제작:
+- 세력 열쇠 색 7색(`outfit` `#263459 #394b78 #52679c #7489be`, `accent` `#3f7a6c #5ea590 #96d1bb`)은 로브·모자·케이프·소매 및 장식·앞 허리끈·밑단에만 분리 적용(`mage_tint_mask.png` 및 `boot_key_bleed=0` 전 8칸 확인; 장화·지팡이·허리주머니·손·수정·얼굴 그림자·외곽선 침범 0).
+- 얼굴은 고깔모자 챙과 높은 깃 사이 순흑 그림자(`#191413`)로 눈·피부 미노출 유지; 모자 끝 높이 `G1/G5=438`, `G2/G6=440`(+2), `G3/G7=436`(-2), `G4/G8=435`(-3). 치마 밑단(`hem_bot`) `y=841..846`(규칙 `840..850`)으로 전 8칸 무릎·허벅지 완전 차폐 및 G2/G6 밑단 지연(flare) 유지.
+- 동일 디딘 장화 복사·이동(`G1->G2->G3`, `G5->G6->G7`) 및 먼 장화 명도 감쇠·z-order 분리: 측정된 바닥(y=870) 발끝 x `G1 281`(뒷발 `149`), `G2 247`(든 뒷발 `158`, y=864), `G3 214`(스치는 먼 발 `222`, y=862), `G4 179`(앞 뻗는 먼 발 `260`, y=864), `G5 286`(뒷발 `146`), `G6 252`(든 뒷발 `154`, y=861), `G7 219`(앞으로 스치는 가까운 발 `228`, y=860), `G8 183`(앞 뻗는 가까운 발 `266`, y=864).
+DEVIATIONS:
+- (a) mannequin pose/position: none (측정 발끝 x 오차 모두 +0..+2px 이내 — `pose.json` 허용 오차 ±3px 준수; 모자 끝 높이 438/440/436/435 및 G1/G5 양발 접지 준수).
+- (b) sheet design: none (`sheet_class_mage.png` 동일 30색, 고깔모자·어깨 케이프·허리끈·좌측 가죽주머니·호박색 수정 지팡이 유지).
+- (c) ARMS AND WEAPONS: none (대기와 동일한 양손 대각 지팡이 파지 유지 — 열린 빈 손 미사용, 수정 위쪽·발광 없음, 지팡이 하단 밑단 위 유지).
+RISKS AT GAME SIZE: 게임 64px(1x) 축소 시 G3/G7 교차 순간의 앞·뒤 장화 겹침 간격과 얇은 청록 밑단 선명도 확인 필요(4x 미리보기에서는 앞·뒷발 및 치마 밑단 모두 뚜렷이 분리됨).
+
+## 판정 — gait/sheet_class_mage_run
+결과: 통과
+본 방법: `size_robe_a/b` 1:1 마네킹 오버레이(`mage_guide_overlay_a/b.png`), 세력 색 마스크 검증(`mage_tint_mask.png`), `add_gait.py --dry-run` `sheet_class_mage_preview_x4.png`(대기·공격과 동시 4x 대조) 및 `sheet_class_mage_run_x4.gif` 전 8프레임 확인
+고칠 점: 없음
+남은 걱정: 없음 (QA 교차검사 시 게임 1x 크기에서 G3/G7 발 겹침과 세력 색 재색칠 시 장화·지팡이 변색 없음 확인)
+캐릭터 메모: 로브 부류 후속 대장(archmagus, lightbearer, astel, seraphine) 역시 치마 밑단 y=840~850 유지 및 `outfit`/`accent` 열쇠 색 엄격 분리 패턴 그대로 적용 가능
+
+
+## gait/sheet_captain_ironwall_run - Q12 가독성 손질 (철퇴 대비·각도, H3/H7 다리 분리)
+CHECK:
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_captain_ironwall_run_a.png` -> `RESULT: PASS` (`background #FF00FF: 84.1%`, `figure colours: 39`, `closest figure colour to #FF00FF: distance 209.3 (rule >= 150, recommended >= 170)`, `pose 1: x 89-331 (w 243), top y=440, lowest pixel y=870`, `pose 2: x 472-713 (w 242), top y=447, lowest pixel y=870`, `pose 3: x 856-1095 (w 240), top y=442, lowest pixel y=870`, `pose 4: x 1238-1477 (w 240), top y=441, lowest pixel y=870`, `magenta pixels enclosed by the figure: 745`)
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_captain_ironwall_run_b.png` -> `RESULT: PASS` (`background #FF00FF: 84.2%`, `figure colours: 39`, `closest figure colour to #FF00FF: distance 209.3 (rule >= 150, recommended >= 170)`, `pose 1: x 82-323 (w 242), top y=440, lowest pixel y=870`, `pose 2: x 472-709 (w 238), top y=447, lowest pixel y=870`, `pose 3: x 856-1095 (w 240), top y=442, lowest pixel y=870`, `pose 4: x 1238-1481 (w 244), top y=441, lowest pixel y=870`, `magenta pixels enclosed by the figure: 419`)
+- `python3 tools/art/add_gait.py sheet/captain/ironwall --gait run --src art/inbox/gait/sheet_captain_ironwall_run_a.png art/inbox/gait/sheet_captain_ironwall_run_b.png --pose art/requests/guides/heavy_base/v1/pose.json --dry-run` -> `8 프레임, 배율 0.1654, 칸 96x96, anchor 48,92, 팔레트 40색 (시트의 기본 칸에서)` / `프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0` / `sheet.gait = heavy (run 칸이 그려진 마네킹의 부류)` / `sheet/captain/ironwall: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 23.6`
+CHANGED: Q12 실전 지적 2곳만 정밀 손질(방패 크기·잡은 손 위치·지지발 바닥 y=870 및 39색 팔레트 그대로 유지):
+- 철퇴 가독성(H1~H8): 손잡이 회전 중심(215, 628)을 유지한 채 `-12°~-17°` 더 세워 머리를 방패 좌상단 금 테두리 옆쪽으로 빼고(턱·얼굴 비접촉), 방패 위 철퇴 자루+머리 외곽에 6px(`~1 게임 px`) `#050113` 윤곽 테두리와 `#8d8890`/`#cba36d` 철·금 하이라이트를 보강해 1x에서도 자루와 이어진 무기로 또렷이 읽힘.
+- H3/H7 다리 분리: H3 지지발(`204`, y=870)·H7 지지발(`209`, y=870) 고정 유지, 먼 다리 명도 감쇠(`0.56배`, `#2e2533`/`#493a43`/`#6a3e36`)와 앞 정강이 하이라이트(`#976343`/`#b56b40`)로 +50~60 휘도 분리 및 겹침 경계에 6px `#090b1d` 윤곽선 삽입. 스쳐 가는 발은 H3(`158, y=858`), H7(`242, y=858`)로 분리해 1x에서 두 다리가 또렷이 구분됨.
+DEVIATIONS:
+- (a) mannequin pose/position: none (H1~H8 발끝 `275, 239, 203, 166, 280, 244, 208, 173`, ±3px 오차 이내, 바닥 0px).
+- (b) sheet design: none (39색 팔레트·방패 크기·의상 변경 없음).
+- (c) ARMS AND WEAPONS: none (철퇴 ~33~38도 세워 방패 위 가독 확보, 전 픽셀 x=82..331).
+
+## 판정 — gait/sheet_captain_ironwall_run
+결과: 통과
+본 방법: `ironwall_q12_compare.png` 어두운(`#2e2b26`)·밝은(`#58723d`) 배경 위 OLD vs NEW 1x/3x 동시 대조 + `sheet_captain_ironwall_preview_x4.png` 확인 (`H1, H3, H5, H7` 모두 1x에서 철퇴 머리와 H3/H7 두 장화 분리 확인)
+고칠 점: 없음
+남은 걱정: 없음
+
+## gait/sheet_class_mage_run - Q12 가독성 손질 (G3/G7 장화 분리)
+CHECK:
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_class_mage_run_a.png` -> `RESULT: PASS` (`background #FF00FF: 85.7%`, `figure colours: 30`, `closest figure colour to #FF00FF: distance 205.7 (rule >= 150, recommended >= 170)`, `pose 1: x 47-295 (w 249), top y=438, lowest pixel y=870`, `pose 2: x 422-682 (w 261), top y=440, lowest pixel y=870`, `pose 3: x 814-1051 (w 238), top y=436, lowest pixel y=870`, `pose 4: x 1194-1462 (w 269), top y=435, lowest pixel y=870`, `magenta pixels enclosed by the figure: 3076`)
+- `python3 tools/art/check_delivery.py art/inbox/gait/sheet_class_mage_run_b.png` -> `RESULT: PASS` (`background #FF00FF: 86.8%`, `figure colours: 30`, `closest figure colour to #FF00FF: distance 205.7 (rule >= 150, recommended >= 170)`, `pose 1: x 43-287 (w 245), top y=438, lowest pixel y=870`, `pose 2: x 435-679 (w 245), top y=440, lowest pixel y=870`, `pose 3: x 832-1064 (w 233), top y=436, lowest pixel y=870`, `pose 4: x 1207-1468 (w 262), top y=435, lowest pixel y=870`, `magenta pixels enclosed by the figure: 3632`)
+- `python3 tools/art/add_gait.py sheet/class/mage --gait run --src art/inbox/gait/sheet_class_mage_run_a.png art/inbox/gait/sheet_class_mage_run_b.png --pose art/requests/guides/robe_base/v1/pose.json --dry-run` -> `8 프레임, 배율 0.1654, 칸 96x96, anchor 48,92, 팔레트 33색 (시트의 기본 칸에서), 열쇠 색 7` / `프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0` / `sheet.gait = robe (run 칸이 그려진 마네킹의 부류)` / `sheet/class/mage: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 22.2`
+CHANGED: Q12 지적 G3/G7 장화 뭉침만 정밀 손질(밑단 `hem_bot=841..846` 유지·무릎 미노출·30색 및 세력 열쇠 색 7색 분리 100% 유지, `boot_key_bleed=0`):
+- G3(`214, y=870`)·G7(`219, y=870`) 지지발 고정, 먼 장화 `0.50배` 암부(`#3a2e2a`/`#4a3a2e`) 감쇠 + 가까운 앞 장화 발등·발목 상단에 5~6px `#bf8353` 밝은 황갈 테두리 및 겹침 경계 6px `#191413` 외곽 분리를 적용.
+- 스쳐 가는 발을 G3(`232, y=862`), G7(`238, y=860`)로 약 1.5~2 게임 px 더 내밀어 1x(400px) 화면에서도 두 장화가 명확히 분리됨.
+DEVIATIONS:
+- (a) mannequin pose/position: none (G1~G8 발끝 `281, 247, 214, 179, 286, 252, 219, 183`, ±2px 이내, 바닥 0px).
+- (b) sheet design: none (`mage_tint_mask.png`로 세력 열쇠 색 장화 침범 0 확인).
+- (c) ARMS AND WEAPONS: none.
+
+## 판정 — gait/sheet_class_mage_run
+결과: 통과
+본 방법: `mage_q12_compare.png` 어두운/밝은 배경 위 OLD vs NEW 1x/3x 동시 대조 + `sheet_class_mage_preview_x4.png` + `mage_tint_mask.png` 확인 (`G3/G7` 두 장화 분리 및 열쇠 색 비침범 100% 확인)
+고칠 점: 없음
+남은 걱정: 없음
+
+## gait/sheet_class_archer_run - 병과 궁수 달리기
+CHECK:
+  check_delivery.py sheet_class_archer_run_a.png --flight-slots 4 -> RESULT: PASS (29 colours, dist 205.7, pose 4 flight 24 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 846)
+  check_delivery.py sheet_class_archer_run_b.png --flight-slots 4 -> RESULT: PASS (30 colours, dist 205.7, pose 4 flight 25 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 845)
+  add_gait.py sheet/class/archer --gait run --dry-run -> 프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:4 5:0 6:0 7:0 8:4 / sheet.gait = light / sheet/class/archer: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+REFERENCES LOADED: guide_run_a/b, size_run_a/b, sheet_class_archer.png, concept.png, pose.json -> ok
+CHANGED: 8-frame LIGHT run (`R1-R8`, `30` unique fg colours, strict 7 key separation: `outfit_4` hood/lower-mask/tunic/sleeves, `accent_3` bottom tunic hem ONLY `y=700..780`, `non_key_25` eye cavity shadow/quiver/white fletchings/vest/straps/gloves/trousers/boots/bow/white bowstring with `boot_bleed=0`).
+  - R1: near contact (`top_y=453`, near sole `223..290` `y=870`, far kicked high behind `bot_y=797` `0.58x` darkened, near fist back, short upright bow low in far hand with single white string, no arrow).
+  - R2: near catch (`top_y=450`, near vertical sole `155..222` `y=870`, far bent behind `bot_y=799` `0.58x` darkened).
+  - R3: near push (`top_y=457`, near push sole `111..155` `y=870`, far knee driving high forward `bot_y=811` `0.58x` darkened + `6px` `#191413` overlap separator, near fist chest/fwd, bow low in far hand).
+  - R4 (FLIGHT): `top_y=459`, `bot_y=846 <= 852` (`24 px` / `4` game px airborne clear; near rear `bot_y=835` bright, far forward knee/boot `bot_y=846` darkened, lower bow tip safely above flight soles).
+  - R5: opp far contact (`top_y=453`, far sole `228..295` `y=870` `0.58x` darkened, near kicked behind `bot_y=795` bright + highlight rim).
+  - R6: opp far catch (`top_y=450`, far vertical sole `160..227` `y=870` `0.58x` darkened, near bent behind `bot_y=795` bright + highlight rim).
+  - R7: opp far push (`top_y=457`, far push sole `114..158` `y=870` `0.58x` darkened + `6px` separator, near knee driving forward `bot_y=809` bright).
+  - R8 (FLIGHT): `top_y=459`, `bot_y=845 <= 852` (`25 px` / `4` game px airborne clear; near forward knee/boot `bot_y=845` bright, far rear `bot_y=838` darkened, near fist back, short upright bow low forward in far hand `x<=338`).
+DEVIATIONS:
+- (a) mannequin pose/position: none (R1~R3 `290, 222, 155`, R5~R7 `295, 227, 158`, R4/R8 flight <= 852, `top_y` `[453, 450, 457, 459]` exact).
+- (b) sheet design: none (`archer_tint_mask.png`로 후드/얼굴/가죽조끼/화살깃/활/장화 키 침범 0 및 튜닉 밑단만 `accent_3` 확인).
+- (c) ARMS AND WEAPONS: none (빈 앞손 주먹 펌핑 + 먼 손 낮은 위치 세운 단궁·화살 미장전·흰 시위 1가닥, R4/R8 활 아랫끝 <= 852 및 `x <= 342`).
+RISKS AT GAME SIZE: 없음 (1x/3x 어두운·밝은 배경 대조 및 `add_gait` 4x GIF 전 프레임 검수 완료).
+## 판정 — gait/sheet_class_archer_run
+결과: 통과
+본 방법: `archer_1x3x_check.png`(1x 96x96 및 3x 어두운 `#2e2b26`/밝은 `#58723d` 배경), `archer_gif_frames.png`(`sheet_class_archer_run_x4.gif` 전 8프레임), `archer_guide_overlay_a/b.png`, `archer_tint_mask.png` 육안 대조.
+고칠 점: 없음
+남은 걱정: 없음
+
+## gait/sheet_class_cleric_run - 병과 성직자 달리기
+CHECK:
+  check_delivery.py sheet_class_cleric_run_a.png --flight-slots 4 -> RESULT: PASS (31 colours, dist 205.7, pose 4 flight 24 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 846)
+  check_delivery.py sheet_class_cleric_run_b.png --flight-slots 4 -> RESULT: PASS (30 colours, dist 205.7, pose 4 flight 25 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 845)
+  add_gait.py sheet/class/cleric --gait run --dry-run -> 프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:4 5:0 6:0 7:0 8:4 / sheet.gait = light / sheet/class/cleric: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+REFERENCES LOADED: art/inbox/sheet_class_cleric.png, art/requests/gait/run__class_cleric/size_run_a.png, art/requests/gait/run__class_cleric/size_run_b.png, art/requests/guides/run_base/v2/pose.json -> ok
+CHANGED: 8-frame LIGHT run (`R1-R8`, `31` unique fg colours, strict 7 key separation: `outfit_4` blue cowl/veil/tabard cloth only, `accent_3` teal brow/collar trim + tabard border + plain filled circle chest disc, `non_key_25` neutral grey chainmail sleeves/hauberk, steel mace, bare skin hands, brown belt book/bracers/boots, dark eye shadow cavity, `#191413` outline with `boot_bleed=0`).
+  - R1: near contact (`top_y=453`, near sole `217..290` `y=870`, far kicked leg behind `bot_y=788` `0.62x` darkened + lagged rear tabard corner, near hand at belt holding ~199px upright flanged mace at `24 deg`, empty calm bare far hand forward).
+  - R2: near catch (`top_y=450`, near vertical boot sole `154..222` `y=870`, far bent rear leg `bot_y=799` `0.62x` darkened, mace `24 deg`).
+  - R3: near push (`top_y=457`, near push sole `113..155` `y=870`, far knee driving forward `bot_y=811` `0.62x` darkened + `6px` `#191413` overlap separator, mace angled `17.5 deg`, intact bare far fist forward).
+  - R4 (FLIGHT): `top_y=459`, `bot_y=846 <= 852` (`24 px` / `4` game px airborne clear; near rear leg `bot_y=835` bright, far forward knee/boot `bot_y=846` darkened, mace angled `17.5 deg`, intact bare far fist).
+  - R5: opp far contact (`top_y=453`, far sole `222..295` `y=870` `0.62x` darkened, near kicked leg behind `bot_y=787` bright + rim + lagged trailing tabard corner, near mace `29.5 deg` clear of hood face cavity).
+  - R6: opp far catch (`top_y=450`, far vertical boot sole `159..227` `y=870` `0.62x` darkened, near bent leg `bot_y=796` bright + rim, mace `29.5 deg`).
+  - R7: opp far push (`top_y=457`, far push sole `116..158` `y=870` `0.62x` darkened + `6px` separator, near knee forward `bot_y=809` bright, mace `29.5 deg`).
+  - R8 (FLIGHT): `top_y=459`, `bot_y=845 <= 852` (`25 px` / `4` game px airborne clear; near forward knee/boot `bot_y=845` bright, far rear leg `bot_y=838` darkened, intact hood brow, mace `29.5 deg`).
+DEVIATIONS:
+- (a) mannequin pose/position: R1~R3 toe `290, 222, 155`, R5~R7 toe `295, 227, 158`, R4/R8 flight `846/845 <= 852`, `top_y` `[453, 450, 457, 459]` exact. R5~R8 keeps near mace hand at belt hip height (`~y=666`) with empty bare far hand pumping forward so the upright weapon silhouette avoids stabbing through torso/face across alternation.
+- (b) sheet design: none (`Pose 1` 파란 두건+베일, 틸 테두리·민무늬 원형 가슴 문양, 중립 회색 사슬 갑옷(팔뚝/몸통 파랑 오염 0 `cleric_tint_mask.png` 확인), 허리띠 책·가죽 토시·맨손·갈색 부츠 유지).
+- (c) ARMS AND WEAPONS: none (`Pose 1` 길이 ~199px 쇠 플랜지 메이스, R3/R4 17.5 deg · 나머지 24~29.5 deg <= 30 deg, 외곽 플랜지 `x <= 321 <= 351`, R5~R8도 어두운 안면 개구부 침범 없이 시인성 확보).
+RISKS AT GAME SIZE: 없음 (R7 허리띠 손잡이 인접부 극소 ~2px 마젠타 점 외 1x/3x 어두운·밝은 배경 대조 및 `add_gait` 4x GIF 전 프레임에서 결함 없음 확인).
+## 판정 — gait/sheet_class_cleric_run
+결과: 통과
+본 방법: `cleric_1x3x_check.png`(1x 96x96 및 3x `#2e2b26`/`#58723d` 배경), `cleric_gif_frames.png`(`sheet_class_cleric_run_x4.gif` 전 8프레임), `cleric_guide_overlay_a/b.png`, `cleric_tint_mask.png` 육안 대조
+고칠 점: 없음
+남은 걱정: 없음
+
+## gait/sheet_class_cleric_run - 병과 성직자 달리기 (Q17 손질)
+CHECK:
+  check_delivery.py sheet_class_cleric_run_a.png --flight-slots 4 -> RESULT: PASS (31 colours, dist 205.7, pose 4 flight 24 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 846)
+  check_delivery.py sheet_class_cleric_run_b.png --flight-slots 4 -> RESULT: PASS (30 colours, dist 205.7, pose 4 flight 25 px above guide >= 18; pose 1..4 top_y 453, 450, 457, 459, bot_y 870, 870, 870, 845)
+  add_gait.py sheet/class/cleric --gait run --dry-run -> 프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:4 5:0 6:0 7:0 8:4 / sheet.gait = light / sheet/class/cleric: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  Q17 96x96 셀 정면 앞판(x=44..59, y=58..81) 열쇠 픽셀(R1..R8): 139 / 124 / 75 / 105 / 123 / 117 / 44 / 79 (기존 R5~8 65/37/0/0 → 0 제거, 전 8칸 앞판 유지)
+CHANGED:
+  - ① R5~R8 앞 파란 타바드+틸 테두리 복구: R1~R4 정면 허리 아래 타바드 앞판(`u1->R5`, `u2->R6`, `u3->R7`, `u4->R8`)을 허리띠·손·허리 책 아래, 다리 위에 배치해 앞판이 8칸 모두 끊김 없이 읽힘. 엉덩이 뒤 펄럭이는 뒷자락은 따로 분리 유지.
+  - ② 철퇴 머리 높이·두건 분리(R1~R8): `Pose 1` 전체 철퇴 길이(~199px)와 손-팔뚝 연결은 그대로 유지한 채 손잡이 파지점을 위쪽으로 30px 옮겨 철퇴 머리를 두건 얼굴 아래(가슴~어깨 높이)로 낮추고, R1/R2 28 deg·R3/R4 20 deg·R5~R8 30 deg 각도로 어두운 안면 개구부·두건과의 여백을 확보. 크기·배율·디딘 발끝(290/222/155, 295/227/158)·체공(24/25px) 유지.
+## 판정 — gait/sheet_class_cleric_run
+결과: 통과
+본 방법: `cleric_1x3x_check.png`(1x 96x96 및 3x `#2e2b26`/`#58723d` 배경), `cleric_gif_frames.png`(`add_gait --dry-run` 4x GIF 전 8프레임), `cleric_guide_overlay_a/b.png`, `cleric_tint_mask.png`, 96x96 셀 앞판 열쇠 픽셀 계측 대조
+고칠 점: 없음
+남은 걱정: 없음
+
+
+## gait/sheet_class_rogue_run - 병과 도적 달리기
+CHECK:
+  check_delivery.py sheet_class_rogue_run_a.png --flight-slots 4 -> RESULT: PASS (32 colours, dist 205.7, pose 4 flight 24 px above guide >= 18; poses x=39..303 / 448..637 / 820..1037 / 1199..1462, top_y 453, 450, 457, 459, bot_y 870, 870, 870, 846)
+  check_delivery.py sheet_class_rogue_run_b.png --flight-slots 4 -> RESULT: PASS (32 colours, dist 205.7, pose 4 flight 25 px above guide >= 18; poses x=40..296 / 441..692 / 818..1076 / 1191..1464, top_y 453, 450, 457, 459, bot_y 870, 870, 870, 845)
+  add_gait.py sheet/class/rogue --gait run --dry-run -> 프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:4 5:0 6:0 7:0 8:4 / sheet.gait = light / sheet/class/rogue: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+REFERENCES LOADED: guide_run_a/b, size_run_a/b, sheet_class_rogue.png, concept.png, pose.json -> ok
+CHANGED: 8-frame LIGHT run (`R1-R8`, `32` unique fg colours, strict 7 key separation: `outfit_4` royal-blue hood / darker `#263459`/`#394b78`-clamped mouth scarf / short shoulder cape, `accent_3` thin teal waist sash `1173..1486 px`, `non_key_25` brown leather chest armour & strap / brass buckle / bare fists / reverse-grip steel dagger / strapped dark-brown trousers & boots / outline `#191413` with `boot_bleed=0`, two warm golden eye glints `#f4d583` `8..57 px` inside dark face cavity).
+  - R1: near contact (`top_y=453`, planted near sole `218..291` toe `290` `y=870`, far kicked leg behind `bot_y=796` `0.62x` darkened + smooth crotch arch, near rear fist at hip holding `36px` reverse-grip steel dagger angled `-26 deg` (`x=39`) cleanly onto magenta, empty bare far fist forward).
+  - R2: near catch (`top_y=450`, intact near vertical sole `151..223` toe `222` `y=870`, far bent rear leg `bot_y=800` `0.62x` darkened, near forearm forward with dagger trailing back-down along outer forearm).
+  - R3: near push (`top_y=457`, near push sole `117..156` toe `155` `y=870`, far bent knee driving forward `bot_y=811` `0.62x` darkened + `6px` `#191413` overlap separator, near forearm forward with trailing reverse-grip dagger).
+  - R4 (FLIGHT): `top_y=459`, `bot_y=846 <= 852` (`24 px` / `4` game px airborne clear; near rear leg `bot_y=835` bright, far forward leg `bot_y=846` darkened, beveled front hip seam, near reverse-grip dagger forward along outer forearm).
+  - R5: opp far contact (`top_y=453`, far stride sole `223..296` toe `295` `y=870` `0.62x` darkened + crotch arch, near kicked leg behind `bot_y=795` bright + rim highlight, leaned upper with lagged short blue cape and near reverse-grip dagger forward).
+  - R6: opp far catch (`top_y=450`, far vertical sole `156..228` toe `227` `y=870` `0.62x` darkened, near bent leg `bot_y=797` bright + rim, near arm swung back-down with `64px` silver reverse-grip dagger `-15 deg` onto magenta, empty bare far fist forward).
+  - R7: opp far push (`top_y=457`, far push sole `120..159` toe `158` `y=870` `0.62x` darkened + `6px` separator, near knee forward `bot_y=809` bright, near reverse-grip dagger `-12 deg` onto magenta, empty bare far fist forward).
+  - R8 (FLIGHT): `top_y=459`, `bot_y=845 <= 852` (`25 px` / `4` game px airborne clear; near forward leg `bot_y=845` bright, far rear leg `bot_y=838` darkened, unclipped pointed hood `r0c3`, near reverse-grip dagger `-28 deg` (`x=39`) cleanly onto magenta, empty bare far fist forward).
+DEVIATIONS:
+  - (a) from mannequin pose/position: none (toes `290, 222, 155` / `295, 227, 158`, `top_y=[453, 450, 457, 459]` x2, R4/R8 flight `846/845 <= 852`).
+  - (b) from sheet design: none (`Pose 1` royal-blue hood & clamped darker blue mouth scarf `#263459/#394b78`, not `concept.png` teal hood; short shoulder cape and single thin teal waist sash preserved).
+  - (c) from ARMS AND WEAPONS: none (`R1` rear dagger angled `-26 deg` with `36px` blade so tip clears `x=39 >= 32`; single reverse-grip dagger in near hand only, far fist bare empty in all 8 frames).
+RISKS AT GAME SIZE: R1의 짧은 뒤 단검 날(`36px`, `-26 deg`)과 R2 무릎 접힘 안쪽 작은 틈은 `1x/3x` 어두운/풀밭 배경 및 `4x` GIF에서 구분 가능하나, 실제 전투 화면(`1x`)에서 R1 칼끝 시인성은 교차 검수 시 한 번 더 확인 권장.
+## 판정 — gait/sheet_class_rogue_run
+결과: 통과
+본 방법: `rogue_1x3x_check.png`(1x 96x96 및 3x `#2e2b26`/`#58723d` 배경), `rogue_gif_frames.png`(`add_gait --dry-run` 4x GIF 전 8프레임), `work/sheet_class_rogue_preview_x4.png`, `rogue_guide_overlay_a/b.png`, `rogue_tint_mask.png` 육안 대조
+고칠 점: 없음
+남은 걱정: R1 뒤로 뺀 짧은 단검 날이 1x 전투 화면에서 충분히 읽히는지 교차 검수 확인
+
+## sheet/captain/liberator/chain-sheet - 카토 주먹·사슬 4자세 시트
+CHECK:
+  check_delivery.py sheet_captain_liberator_chain.png --layout 1x4 --cell 112 --aseprite aseprite/sheet_captain_liberator_chain.aseprite -> RESULT: PASS (figure colours: 38, dist 198.9, pose 1: x 51-332 top y=451 bot y=870, pose 2: x 428-714 top y=453 bot y=870, pose 3: x 798-1120 top y=483 bot y=870, pose 4: x 1190-1497 top y=481 bot y=870, .aseprite export == PNG (pixel-identical), layers: Background)
+  slot 1 == 2391081 `check_sheet_captain_liberator_idle.png` (0 px diff verified via `np.array_equal`)
+  sheets.py --id sheet/captain/liberator --grid 4x1 --cell 112 --scale 0.18 --dry-run -> 완료 1, 실패 0 (idle: 51x76px, windup: 52x75px, strike: 58x70px, hit: 55x70px; 시트 448x224, 7칸)
+  sheets.py --id sheet/captain/liberator --grid 4x1 --cell 96 --scale 0.1654 --dry-run -> 완료 1, 실패 0 (idle: 47x69px, windup: 47x69px, strike: 53x64px, hit: 51x65px; 시트 384x192, 7칸)
+REFERENCES LOADED: art/requests/phase3/captain_liberator/portrait_800.jpg, art-inbox `2391081` `art/inbox/check_sheet_captain_liberator_idle.png`, `assets/art/sheets/sheet_captain_blademaster.png`, `art/requests/phase3/captain_liberator/guide_strip.png` -> ok
+CHANGED:
+  - Pose 1 (대기): `2391081` 승인 컷을 0px 수정 없이 첫 칸(x 51..332, top y=451, y=870)에 그대로 배치.
+  - Pose 2 (준비): 4등신·38색 팔레트 일치, 앞(오른쪽) 손목 족쇄·굵은 사슬을 앞쪽에 세우고 뒤(왼쪽) 맨주먹·족쇄·4고리 사슬을 엉덩이 뒤 마젠타 위로 크게 빼 가슴과 가죽 띠가 열리도록 구성해 대기와 구분.
+  - Pose 3 (접촉): 앞무릎을 깊게 굽힌 전진 펀치 런지 — 앞쪽 팔 펀치 주먹을 몸 윤곽 밖 오른쪽 마젠타 위로 완전히 뻗고 팔뚝 아래로 굵은 3~4고리 쇠사슬이 휘어 늘어지며 포효. 가랑이 아래 불필요한 칼집 팁 흔적은 정리하고 등 뒤 장검 자루와 폼멜은 일관되게 유지.
+  - Pose 4 (피격): 2026-11-26 피격 규칙 준수 — 두 발 모두 바닥선 y=870에 디딘 채 비대칭 후방 경직(~14° 젖힘), 눈을 질끈 감고(`><`) 이를 악무는 고통 표정으로 변경, 뒤(왼) 팔은 엉덩이 뒤아래로·앞(오른) 팔은 가슴 바깥 앞으로 뻗으며 양손목 족쇄 사슬을 굵게 분리, 등 장검의 둥근 폼멜·칼집 끝 포함.
+## 판정 — sheet/captain/liberator/chain-sheet
+결과: 통과
+본 방법: `kato_chain_fullres_crop.png`(원본 1:1 4자세 크롭), `kato_chain_1x_compare.png`(0.18 셀112 및 0.1654 셀96 다크 `#2a2e26` / 풀 `#58723d` 배경 위 바렌과 나란히 1×·4× 비교), 양쪽 `sheets.py --dry-run` `preview_x4.png` 육안 대조
+고칠 점: 없음
+남은 걱정: `0.18`(대기 51×76px)에서는 바렌보다 덩치가 한 단 크게, `0.1654`(47×69px)에서는 일반 대장 키에 맞춰지는 차이가 있으므로, 전투 화면 실제 배치 크기는 후속 Codex 전투 QA에서 비교 후 확정 필요. 1× 크기에서 양손 사슬·등검·준비↔접촉 구분 모두 선명하게 읽힘.
+
+
+## gait/sheet_class_rogue_run - 병과 도적 달리기 (11-27 주인 지적 손질)
+CHECK:
+  check_delivery.py sheet_class_rogue_run_a.png --flight-slots 4 -> RESULT: PASS (figure colours: 31, dist 205.7, pose 1: x 68-305 top y=467 bot y=870, pose 2: x 421-676 top y=465 bot y=870, pose 3: x 823-1064 top y=471 bot y=870, pose 4: x 1216-1474 top y=475 bot y=848, pose 4 (flight): 22 px above the guide line (>= 18))
+  check_delivery.py sheet_class_rogue_run_b.png --flight-slots 4 -> RESULT: PASS (figure colours: 31, dist 205.7, pose 1: x 50-322 top y=467 bot y=870, pose 2: x 462-722 top y=464 bot y=870, pose 3: x 807-1092 top y=471 bot y=870, pose 4: x 1205-1468 top y=474 bot y=848, pose 4 (flight): 22 px above the guide line (>= 18))
+  add_gait.py sheet/class/rogue --gait run --dry-run -> 프레임별 맨 아래 픽셀 (바닥 줄 위 게임 px): 1:0 2:0 3:0 4:4 5:0 6:0 7:0 8:4 / sheet.gait = light / sheet/class/rogue: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+REFERENCES LOADED: guide_run_a/b, size_run_a/b, sheet_class_rogue.png, concept.png, pose.json -> ok
+CHANGED: 이전 판의 허리-허벅지 가로 절단·이식(`split_upper_below_sash` + `extract_clean_leg`)을 완전히 폐기하고, 8프레임 모두 **통몸(whole-body uncut)** 원화에서 재조립해 R4·R8 포함 R1–R8 전 프레임의 다리 이음매를 완전히 없앰(`seams: checked R1-R8`, `31`색, `boot_bleed=0`, 틸 허리띠 `412..1540 px`, 양쪽 금빛 눈광 `#f4d583` `44..257 px`, 먼 다리는 제자리 어둡기만 `0.72~0.85x` 적용).
+  - R1: 근접촉 (`top_y=467`, 디딘 발끝 `290` y=870, 제자리 먼 다리 `0.72x`). 뒤 가까운 손 역수 단검을 굵은 60px 밝은 은빛 칼날(`-18 deg`, `#e8e7df`/`#a6a49e` + `#191413` 외곽선, `dagger_hi=171 px`)로 키워 1× 게임 크기에서도 마젠타 위로 또렷이 읽히도록 수정.
+  - R2: 근착지 (`top_y=465`, 발끝 `222` y=870, 끊김 없는 통몸 + 자연스러운 뾰족 망토 + 앞 팔뚝 역수 단검 `dagger_hi=814 px`).
+  - R3: 근밀기 (`top_y=471`, 발끝 `154` [목표 155] y=870, 통몸 `-3.0 deg` 회전, 앞 먼 무릎 `0.74x` 어둡기 + 앞 역수 단검 `dagger_hi=705 px`).
+  - R4 (FLIGHT): `top_y=475`, `bot_y=848 <= 852` (`22 px` / `4` 게임px 체공, 100% 통몸 무절단으로 허리-허벅지-무릎-장화가 끊김 없이 이어짐, 앞 먼 다리 `0.78x`, 앞 역수 단검 `dagger_hi=615 px`, 금빛 두 눈 복구 `53 px`).
+  - R5: 원접촉 (`top_y=467`, 먼 디딘 발끝 `294` [목표 295] y=870, `b_v3 r0c0` `+13.0 deg` 기울기, 먼 앞다리 `0.76x` + 근 뒷다리 밝게 교차).
+  - R6: 원착지 (`top_y=464`, 먼 디딘 발끝 `227` y=870, `b_v3 r0c1` `+4.0 deg`, 팔·망토·허리띠 절단 없이 그대로 살리고 뒤 역수 은빛 단검 강조 `dagger_hi=616 px`, 먼 수직 다리 `0.85x`).
+  - R7: 원밀기 (`top_y=471`, 먼 디딘 발끝 `158` y=870, `b_v3 r0c2` `-4.5 deg`, 망토·팔 원형 유지 + 뒤 역수 은빛 단검 강조 `dagger_hi=596 px`, 먼 밀기 다리 `0.82x`).
+  - R8 (FLIGHT): `top_y=474`, `bot_y=848 <= 852` (`22 px` / `4` 게임px 체공, `b_v3 r0c3` 100% 통몸 무절단, 먼 뒷다리 `0.84x` vs 앞 근다리 밝음, 52px 뒤 역수 은빛 단검 `-18 deg` `dagger_hi=141 px`).
+DEVIATIONS:
+  - (a) from mannequin pose/position: none (발끝 `290, 222, 154` / `294, 227, 158`, `top_y` 464..475 [보브 7~11px], R4/R8 `bot_y=848 <= 852`).
+  - (b) from sheet design: none (`Pose 1` 파란 두건·어두운 마스크 `#263459/#394b78`·어깨 망토·갈색 가죽 흉갑·틸 허리띠·눈광 유지).
+  - (c) from ARMS AND WEAPONS: none (단검은 전 8칸 가까운 손 역수, 먼 손은 빈 주먹).
+RISKS AT GAME SIZE: 없음 (R1–R8 전 프레임 1:1 허벅지-장화 크롭, 1×/4× 개별 비교, preview_x4 및 4× GIF에서 이음매·잘림·미끄러짐 및 1× R1 단검 시인성 모두 확인).
+## 판정 — gait/sheet_class_rogue_run
+결과: 통과
+본 방법: seams: checked R1-R8; `rogue_seam_check_1x4x.png`(R1–R8 + 대기 1:1 허리-장화 크롭 및 1×/4× 개별 프레임 어두운/풀밭 배경 대조), `work_v2/sheet_class_rogue_preview_x4.png`, `rogue_gif_frames_v2.png`(`add_gait --dry-run` 4× GIF 전 8프레임), `rogue_tint_mask.png`, `rogue_guide_overlay_a/b.png` 육안 대조
+고칠 점: 없음
+남은 걱정: 없음
+
+## gait/sheet_captain_blademaster_run - 바렌 — 떠돌이 검귀 (검귀) 이동
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g1.g5VZ/preview/sheet_captain_blademaster.png · 등록될 항목 sheet_captain_blademaster.entry.json · 미리보기 sheet_captain_blademaster_preview_x4.png
+  sheet/captain/blademaster: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/blademaster --gait run --src art/inbox/gait/sheet_captain_blademaster_run_a.png art/inbox/gait/sheet_captain_blademaster_run_b.png --pose art/requests/gait/run__captain_blademaster/pose.json --ms 80
+```
+REFERENCES LOADED: guide_run_a.png → ok, guide_run_b.png → ok; guide_run_plain_a.png → ok, guide_run_plain_b.png → ok; size_run_a.png → ok, size_run_b.png → ok; preview_run.gif → ok, preview_run_game_x4.gif → ok; art-inbox 원본 sheet_captain_blademaster.png → ok, 등록 시트 → ok; concept.png → ok, portrait.png → ok; pose.json → ok.
+CHANGED: 3D 가이드 위에 새 그림으로 8장 제작. R1~R3/R5~R7 디딘 발끝 x=284,216,147 / 296,227,158, 바닥 y=870. R4/R8 공중 y=849. 승인 대기의 39색, 배경 #FF00FF. 양쪽 띠 가로 1536×1024. 공중에서 허리천이 들리고, 뒤쪽 다리는 명암으로 구분했다. 원격 art-inbox .aseprite 마네킹까지 호환 LibreSprite로 내보내 원본 검사기의 실루엣 비교를 통과했다.
+DEVIATIONS: (a) 발 접점과 높이·앵커 기준은 맞췄지만 팔꿈치·무릎 및 먼 손의 정확한 관절 좌표를 프레임별로 추적하지 않았다. (b) 승인 시트의 팔레트·의상은 유지, 얼굴·흉터 및 칼 곡률은 새로 그려 픽셀 단위로 같지 않다. (c) 가까운 어깨에 한 손으로 든 칼은 구현. 손목 0~120°의 프레임별 실측은 없고, 머리띠/허리천의 정확한 1프레임 지연은 재현 보증하지 않는다.
+RISKS AT GAME SIZE: 밝은 지형에서 칼 끝과 흰 끈이 각각 읽히는지, 1배에서 근/원 발이 바뀌는 순간이 명확한지 실제 전투에서 봐야 한다. 얼굴의 흉터는 축소하면 거의 읽히지 않는다.
+3D GUIDE: 명암과 무기 고스트가 앞뒤 순서·칼 방향을 잡는 데 도움이 됐다. 공중 프레임의 발 접점과 칼 길이는 관절표·승인 시트를 함께 봐야 했다.
+
+## 판정 — gait/sheet_captain_blademaster_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 두 띠, 1배·4배 등록 미리보기, 80ms × 8 GIF, 디딘 발 좌표와 공중 여유.
+고칠 점: 기술 검사에서 요구한 수정 없음. 게임 등록 전에 주인 시각 판정.
+남은 걱정: R2/R6과 R4/R8을 이어 볼 때 두 발 전환과 천·머리띠의 후행이 자연스러운지.
+
+## gait/sheet_captain_tactician_run - 이사벨 — 퇴역 참모 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g2.oecJ/preview/sheet_captain_tactician.png · 등록될 항목 sheet_captain_tactician.entry.json · 미리보기 sheet_captain_tactician_preview_x4.png
+  sheet/captain/tactician: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 48.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/tactician --gait run --src art/inbox/gait/sheet_captain_tactician_run_a.png art/inbox/gait/sheet_captain_tactician_run_b.png --pose art/requests/gait/run__captain_tactician/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: 접점 x 291/218/144, 302/228/155; 디딘 발 y=870, 공중 y=842. 39색. 80ms × 8, 경량 보폭 48.5.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 승인 시트의 장교모·크라바트·금테 코트와 머리/지팡이를 새로 그렸다. 세부 장식 픽셀은 일치하지 않는다. (c) 지팡이는 오른쪽 위로 유지. 길이와 프레임별 손목 각도는 실측하지 않았다.
+RISKS AT GAME SIZE: 실제 밝은 바닥에서 지팡이의 검은 자루가 계속 읽히는지와 두 발 교대 확인.
+3D GUIDE: 밝은 쪽으로 손과 다리의 앞뒤를 구분했다. 금손잡이와 얼굴의 간격은 승인 시트도 함께 확인했다.
+
+## 판정 — gait/sheet_captain_tactician_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 실제 밝은 바닥에서 지팡이의 검은 자루가 계속 읽히는지와 두 발 교대 확인.
+
+## gait/sheet_captain_lancer_run - 로드릭 — 말을 잃은 기사 중량 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g3.hG97/preview/sheet_captain_lancer.png · 등록될 항목 sheet_captain_lancer.entry.json · 미리보기 sheet_captain_lancer_preview_x4.png
+  sheet/captain/lancer: 시트 448x448, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 26.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/lancer --gait run --src art/inbox/gait/sheet_captain_lancer_run_a.png art/inbox/gait/sheet_captain_lancer_run_b.png --pose art/requests/gait/heavy__captain_lancer/pose.json --ms 101
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: 8장 모두 바닥 y=870. 기준 디딘 발끝 x=279/239/199/159, 292/252/212/172. 39색, 중량 보폭 26.5, 미리보기 명목 101ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 사자 문장의 흰 겉옷, 파란 판금·깃털, 짧은 붉은 망토와 두 손 랜스를 새로 그렸다. (c) 랜스 길이·손목 각도와 H1/H5의 뒷발 접점은 개별 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 낮은 뒷발과 철신 교대가 판금 무게감으로 읽히는지, 창 끝의 끄덕임이 충분한지 확인.
+3D GUIDE: 두 손으로 비껴 든 창 방향, 내려앉는 박자와 무게 이동을 잡는 데 도움이 됐다.
+
+## 판정 — gait/sheet_captain_lancer_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 낮은 뒷발과 철신 교대가 판금 무게감으로 읽히는지, 창 끝의 끄덕임이 충분한지 확인.
+
+## gait/sheet_captain_huntress_run - 키아라 — 숲의 덫꾼 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g4.89iu/preview/sheet_captain_huntress.png · 등록될 항목 sheet_captain_huntress.entry.json · 미리보기 sheet_captain_huntress_preview_x4.png
+  sheet/captain/huntress: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/huntress --gait run --src art/inbox/gait/sheet_captain_huntress_run_a.png art/inbox/gait/sheet_captain_huntress_run_b.png --pose art/requests/gait/run__captain_huntress/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: 접점 x 284/216/147, 296/227/158, y=870; 공중 y=836. 39색, 경량 보폭 45.5, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 승인 시트의 구리색 포니테일, 올리브 후드, 화살통·밧줄과 반곡궁을 새로 그렸다. (c) 활을 허리 앞에 낮게 유지하고 화살은 걸지 않았다. 활 길이·손목 각도는 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 어두운 지형의 가는 시위와 가까운 발 교대가 읽히는지 확인.
+3D GUIDE: 발 높은 정도, 활의 위치와 몸 기준 시위 방향을 잡는 데 도움이 됐다.
+
+## 판정 — gait/sheet_captain_huntress_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 어두운 지형의 가는 시위와 가까운 발 교대가 읽히는지 확인.
+
+## gait/sheet_captain_hedgemage_run - 펠릭스 — 떠돌이 마법사 로브 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g5.gExL/preview/sheet_captain_hedgemage.png · 등록될 항목 sheet_captain_hedgemage.entry.json · 미리보기 sheet_captain_hedgemage_preview_x4.png
+  sheet/captain/hedgemage: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 24.3
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/hedgemage --gait run --src art/inbox/gait/sheet_captain_hedgemage_run_a.png art/inbox/gait/sheet_captain_hedgemage_run_b.png --pose art/requests/gait/robe__captain_hedgemage/pose.json --ms 96
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: 8장 모두 y=870, 접점 x 280/244/207/170, 294/258/221/184. 43색, 로브 보폭 24.3, 미리보기 명목 96ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 남보라 로브·기운 모자·노란 테두리, 가죽 가방과 나무 지팡이를 새로 그렸다. 불꽃·구슬 없음. (c) 두 손으로 지팡이를 잡고 프레임별 손목 각도, 두 번째 발의 접점은 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 긴 로브 아래 발 교대와 나무 지팡이 끝 휨이 충분히 보이는지 확인.
+3D GUIDE: 로브 자락 아래 발 높이와 지팡이의 일관된 각도에 도움이 됐다.
+
+## 판정 — gait/sheet_captain_hedgemage_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 긴 로브 아래 발 교대와 나무 지팡이 끝 휨이 충분히 보이는지 확인.
+
+## gait/sheet_captain_fieldmedic_run - 마그다 — 야전 의무관 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g6.WUD3/preview/sheet_captain_fieldmedic.png · 등록될 항목 sheet_captain_fieldmedic.entry.json · 미리보기 sheet_captain_fieldmedic_preview_x4.png
+  sheet/captain/fieldmedic: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/fieldmedic --gait run --src art/inbox/gait/sheet_captain_fieldmedic_run_a.png art/inbox/gait/sheet_captain_fieldmedic_run_b.png --pose art/requests/gait/run__captain_fieldmedic/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: x 284/215/146, 296/228/159; 착지 y=870, 공중 y=843. 경량 45.5, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 황갈색 코트와 붉은 앞치마, 흰 머리 붕대, 두 손 철퇴. 십자가·효과 없음. (c) 코트·머리칼 지연과 손목 각도는 따로 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 어깨를 가로지르는 철퇴의 머리와 뒷자락이 구분되는지 확인.
+3D GUIDE: 철퇴의 앞뒤 방향 및 선명한 앞무릎 기준이 도움이 됐다.
+
+## 판정 — gait/sheet_captain_fieldmedic_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 어깨를 가로지르는 철퇴의 머리와 뒷자락이 구분되는지 확인.
+
+## gait/sheet_captain_fixer_run - 진 — 뒷골목 해결사 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g7.3apc/preview/sheet_captain_fixer.png · 등록될 항목 sheet_captain_fixer.entry.json · 미리보기 sheet_captain_fixer_preview_x4.png
+  sheet/captain/fixer: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 49.3
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/fixer --gait run --src art/inbox/gait/sheet_captain_fixer_run_a.png art/inbox/gait/sheet_captain_fixer_run_b.png --pose art/requests/gait/run__captain_fixer/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: x 292/217/143, 305/230/156; 착지 y=870, 공중 y=848. 경량 49.3, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 회청색 후드·마스크와 후방을 향한 역수 단검, 앞쪽 빈 손 가드. (c) 손목 범위·단검 길이는 따로 실측하지 않았다.
+RISKS AT GAME SIZE: 어두운 배경에서 역수 단검과 후드 속 눈이 계속 읽히는지 확인.
+3D GUIDE: 가까운 단검과 턱 앞 먼 손 위치가 도움이 됐다.
+
+## 판정 — gait/sheet_captain_fixer_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 어두운 배경에서 역수 단검과 후드 속 눈이 계속 읽히는지 확인.
+
+## gait/sheet_captain_veteran_run - 하랄드 — 노병 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g8.fjK0/preview/sheet_captain_veteran.png · 등록될 항목 sheet_captain_veteran.entry.json · 미리보기 sheet_captain_veteran_preview_x4.png
+  sheet/captain/veteran: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/captain/veteran --gait run --src art/inbox/gait/sheet_captain_veteran_run_a.png art/inbox/gait/sheet_captain_veteran_run_b.png --pose art/requests/gait/run__captain_veteran/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, concept and pose.json → ok.
+CHANGED: x 284/215/146, 296/228/159; 착지 y=870, 공중 y=845. 경량 45.5, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 흰 수염·누빈 갑옷·사슬치마, 둥근 나무 방패와 한손검을 새로 그렸다. (c) 검 끝과 방패의 가림은 그렸으나 손목과 방패 크기는 개별 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 방패가 수염과 몸을 가리지 않는 정도와 낮은 뒷발 확인.
+3D GUIDE: 방패 높이, 검과 방패 테두리의 겹침이 도움이 됐다.
+
+## 판정 — gait/sheet_captain_veteran_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 방패가 수염과 몸을 가리지 않는 정도와 낮은 뒷발 확인.
+
+## gait/sheet_hero_astel_run - 아스텔 — 마탑의 마지막 제자 로브 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g9.1wlp/preview/sheet_hero_astel.png · 등록될 항목 sheet_hero_astel.entry.json · 미리보기 sheet_hero_astel_preview_x4.png
+  sheet/hero/astel: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 23.9
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/hero/astel --gait run --src art/inbox/gait/sheet_hero_astel_run_a.png art/inbox/gait/sheet_hero_astel_run_b.png --pose art/requests/gait/robe__hero_astel/pose.json --ms 96
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, pose.json → ok (concept: not part of the requested hero reference set).
+CHANGED: 접점 x 279/243/207/171, 292/256/220/184; 착지 y=870 (공중 프레임 없음). robe 보폭 23.9, 명목 96ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 은회색 묶은 머리와 안경, 금 자수 로브, 허리의 펼친 책과 보라 보석 고리 지팡이. (c) 한 손 고리 지팡이와 책은 유지. 손목 각도, 두 번째 발의 접점을 따로 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 책·안경과 보석이 서로 섞이지 않고 읽히는지 확인.
+3D GUIDE: 긴 로브 아래 낮은 발과 가슴 앞 지팡이 자리를 잡는 데 도움이 됐다.
+
+## 판정 — gait/sheet_hero_astel_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 책·안경과 보석이 서로 섞이지 않고 읽히는지 확인.
+
+## gait/sheet_hero_grom_run - 그롬 — 투기장 챔피언 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g10.DaDm/preview/sheet_hero_grom.png · 등록될 항목 sheet_hero_grom.entry.json · 미리보기 sheet_hero_grom_preview_x4.png
+  sheet/hero/grom: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/hero/grom --gait run --src art/inbox/gait/sheet_hero_grom_run_a.png art/inbox/gait/sheet_hero_grom_run_b.png --pose art/requests/gait/run__hero_grom/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, pose.json → ok (concept: not part of the requested hero reference set).
+CHANGED: 접점 x 284/215/146, 296/227/158; 착지 y=870, 공중 y=839. run 보폭 45.5, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 올리브 피부, 밝은 털깃, 사자 허리띠와 붉은 앞자락, 양손 대검. (c) 프레임별 대검 길이·손목 각도는 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 높은 무릎과 무게가 내려앉는 동작, 곧추 든 대검이 분리되는지 확인.
+3D GUIDE: 칼의 각도와 낮아지는 몸 중심을 참고했다.
+
+## 판정 — gait/sheet_hero_grom_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 높은 무릎과 무게가 내려앉는 동작, 곧추 든 대검이 분리되는지 확인.
+
+## gait/sheet_hero_kai_run - 카이 — 은빛 정찰병 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g11.dTNS/preview/sheet_hero_kai.png · 등록될 항목 sheet_hero_kai.entry.json · 미리보기 sheet_hero_kai_preview_x4.png
+  sheet/hero/kai: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 45.5
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/hero/kai --gait run --src art/inbox/gait/sheet_hero_kai_run_a.png art/inbox/gait/sheet_hero_kai_run_b.png --pose art/requests/gait/run__hero_kai/pose.json --ms 80
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, pose.json → ok (concept: not part of the requested hero reference set).
+CHANGED: 접점 x 284/215/146, 296/227/159; 착지 y=870, 공중 y=845. run 보폭 45.5, 명목 80ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 금발, 녹색 망토와 엘프 귀, 흰 깃 화살통과 은회색 반곡궁. 원본 대기의 색 수가 많아 등록된 승인 대기 칸의 40색으로 정리했다. (c) 활에 화살 없음. 활대 길이와 손목 각도를 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 머리 흔들림이 과하지 않고, 은회색 활과 얇은 시위가 구분되는지 확인.
+3D GUIDE: 긴 걸음의 접점과 활의 앞쪽 기울기가 도움이 됐다.
+
+## 판정 — gait/sheet_hero_kai_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 머리 흔들림이 과하지 않고, 은회색 활과 얇은 시위가 구분되는지 확인.
+
+## gait/sheet_hero_oswin_run - 오스윈 — 몰락한 기사단장 중량 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g12.briM/preview/sheet_hero_oswin.png · 등록될 항목 sheet_hero_oswin.entry.json · 미리보기 sheet_hero_oswin_preview_x4.png
+  sheet/hero/oswin: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 23.6
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/hero/oswin --gait run --src art/inbox/gait/sheet_hero_oswin_run_a.png art/inbox/gait/sheet_hero_oswin_run_b.png --pose art/requests/gait/heavy__hero_oswin/pose.json --ms 101
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, pose.json → ok (concept: not part of the requested hero reference set).
+CHANGED: 접점 x 269/233/198/162, 281/245/210/174; 착지 y=870 (공중 프레임 없음). heavy 보폭 23.6, 명목 101ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 회색 머리·턱수염, 녹슨 은빛 판금, 찢어진 파란 앞자락·망토, 두 손 장검. (c) 장검 길이·손목 각도 및 뒤쪽 발의 접점을 따로 실측하지 않았다.
+RISKS AT GAME SIZE: 1배에서 몸을 낮춘 무거운 걸음과 검 기울기가 읽히는지 확인.
+3D GUIDE: 발이 뜨지 않는 접점과 각 프레임의 낮은 중심에 도움이 됐다.
+
+## 판정 — gait/sheet_hero_oswin_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 몸을 낮춘 무거운 걸음과 검 기울기가 읽히는지 확인.
+
+## gait/sheet_hero_seraphine_run - 세라핀 — 파문 성녀 로브 이동 8프레임
+CHECK: (a) RESULT: PASS; (b) RESULT: PASS
+```text
+  --dry-run: 시트·manifest 는 그대로. 새 시트 /tmp/pm-g13.nQiB/preview/sheet_hero_seraphine.png · 등록될 항목 sheet_hero_seraphine.entry.json · 미리보기 sheet_hero_seraphine_preview_x4.png
+  sheet/hero/seraphine: 시트 384x384, 15칸 — idle(4), attack(2), hit(1), run(8); runStride 22.2
+  다시 붙이는 명령: python3 tools/art/add_gait.py sheet/hero/seraphine --gait run --src art/inbox/gait/sheet_hero_seraphine_run_a.png art/inbox/gait/sheet_hero_seraphine_run_b.png --pose art/requests/gait/robe__hero_seraphine/pose.json --ms 96
+```
+REFERENCES LOADED: guide, plain underlay, size (a/b), two GIFs, approved source & installed sheet, portrait, pose.json → ok (concept: not part of the requested hero reference set).
+CHANGED: 접점 x 273/240/206/172, 285/251/218/184; 착지 y=870 (공중 프레임 없음). robe 보폭 22.2, 명목 96ms.
+DEVIATIONS: (a) 접점과 높이를 가이드 수치에 맞췄다. 팔꿈치·무릎 등 세부 관절 좌표는 실측하지 않았다. (b) 찢어진 크림 로브와 붉은 어깨띠, 작은 철퇴와 앞쪽 빈 손. 후광·마법 효과 없음. (c) 낮은 손과 철퇴 위치를 따랐으나 손목 각도와 뒤쪽 발의 접점을 따로 실측하지 않았다. 공통: 명목 GIF와 전투의 거리 기반 재생은 구분하고, 겹침은 최신 3D 깊이 규칙을 따랐다.
+RISKS AT GAME SIZE: 1배에서 빈 손이 철퇴와 겹쳐 보이지 않는지, 로브 자락에서 발이 읽히는지 확인.
+3D GUIDE: 발과 철퇴를 낮게 고정한 동작의 기준으로 썼다.
+
+## 판정 — gait/sheet_hero_seraphine_run
+결과: 기술 검사 통과 / 미감 주인 판정 대기.
+본 방법: 원본 띠, 등록용 1배·4배 미리보기, 접점과 바닥선, GIF 프레임 간격.
+고칠 점: 기술 검사 요구 없음. 게임 등록 전 주인 판정.
+남은 걱정: 1배에서 빈 손이 철퇴와 겹쳐 보이지 않는지, 로브 자락에서 발이 읽히는지 확인.

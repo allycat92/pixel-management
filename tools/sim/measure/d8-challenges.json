@@ -1,0 +1,195 @@
+{
+ "challenges": {
+  "windhunter": [
+   {
+    "t": "rank",
+    "min": 2
+   },
+   {
+    "t": "window",
+    "v": 13
+   }
+  ],
+  "shadowlord": [
+   {
+    "t": "stat",
+    "k": "gambles",
+    "min": 3
+   },
+   {
+    "t": "window",
+    "v": 71
+   }
+  ],
+  "beastmaster": [
+   {
+    "t": "stat",
+    "k": "monster",
+    "min": 22
+   },
+   {
+    "t": "window",
+    "v": 31
+   }
+  ],
+  "runesmith": [
+   {
+    "t": "gold",
+    "min": 4000
+   },
+   {
+    "t": "window",
+    "v": 31
+   }
+  ],
+  "pilgrim": [
+   {
+    "t": "stat",
+    "k": "hardStreak",
+    "min": 3
+   },
+   {
+    "t": "noDeath",
+    "days": 40
+   },
+   {
+    "t": "window",
+    "v": 61
+   }
+  ],
+  "spellblade": [
+   {
+    "t": "stat",
+    "k": "magic",
+    "min": 8
+   },
+   {
+    "t": "adv",
+    "min": 6
+   },
+   {
+    "t": "window",
+    "v": 60
+   }
+  ],
+  "admiral": [
+   {
+    "t": "standing",
+    "f": "cities",
+    "min": 50
+   },
+   {
+    "t": "gold",
+    "min": 12000
+   },
+   {
+    "t": "window",
+    "v": 60
+   }
+  ],
+  "warlord": [
+   {
+    "t": "stat",
+    "k": "campaign",
+    "min": 9
+   },
+   {
+    "t": "companies",
+    "min": 4
+   },
+   {
+    "t": "window",
+    "v": 35
+   }
+  ],
+  "siegemaster": [
+   {
+    "t": "stat",
+    "k": "siege",
+    "min": 6
+   },
+   {
+    "t": "window",
+    "v": 75
+   }
+  ],
+  "dragonslayer": [
+   {
+    "t": "bosses",
+    "min": 3
+   },
+   {
+    "t": "window",
+    "v": 60
+   }
+  ],
+  "demonhunter": [
+   {
+    "t": "calamity"
+   },
+   {
+    "t": "stat",
+    "k": "calamity",
+    "min": 5
+   },
+   {
+    "t": "noDeath",
+    "days": 30
+   }
+  ],
+  "archmagus": [
+   {
+    "t": "adv",
+    "min": 12
+   },
+   {
+    "t": "stat",
+    "k": "magic",
+    "min": 12
+   },
+   {
+    "t": "window",
+    "v": 60
+   }
+  ],
+  "lightbearer": [
+   {
+    "t": "stat",
+    "k": "gambles",
+    "min": 15
+   },
+   {
+    "t": "noDeath",
+    "days": 60
+   }
+  ]
+ },
+ "variants": {
+  "pilgrim_B": [
+   {
+    "t": "stat",
+    "k": "gambles",
+    "min": 4
+   },
+   {
+    "t": "noDeath",
+    "days": 40
+   },
+   {
+    "t": "window",
+    "v": 61
+   }
+  ],
+  "lightbearer_12": [
+   {
+    "t": "stat",
+    "k": "gambles",
+    "min": 12
+   },
+   {
+    "t": "noDeath",
+    "days": 60
+   }
+  ]
+ }
+}

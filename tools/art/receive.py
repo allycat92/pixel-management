@@ -33,9 +33,20 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
                                   frame at IoU > 0.85 after alignment - bottom-centre + a +-24 px search, mirrored too - against the cloud
                                   drafts, art/inbox/guides/ here AND the mannequins on origin/art-inbox - add_gait reads those itself with
                                   git, and receive also passes its extracted copy as --extra-guides; a refusal names the matched mannequin)
-                                  and its export compared with the PNGs, then add_gait.py --dry-run (stride from guides/<gait>_<sheet>,
+                                  and its export compared with the PNGs; a delivery painted over a 3D-mannequin request is compared
+                                  with its pose.json (tools/mannequin3d/delivery.py: REACH-frame feet FAIL, band lines / head-top
+                                  weapon pin / weapon line / V2 head top WARN), the body against the idle drawing
+                                  (tools/art/gait_body.py: H1 width pump, H2 same-phase mismatch, H3 squashed head, V1 sunk figure,
+                                  staff / spear length FAIL; paste seam WARN; ~15 s), then add_gait.py --dry-run (stride from guides/<gait>_<sheet>,
                                   else the class's base set above; walk: walk_base); the register command is printed only when everything
                                   passed
+  gait/retarget16/<sheet stem>_run_a.png + _b.png (+ .aseprite)
+                                  a 16-cell run painted over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/
+                                  retarget16/, plan docs/plans/2026-11-30_video_sample_runs.md): check_delivery.py on the pair (1x8
+                                  strips) with that pose.json and --copy-check (WARN at IoU >= 0.8 with a painted sample cell; with
+                                  the pose.json also the per-cell checks of tools/art/pose_cells.py: planted foot vs the guide toe,
+                                  staff over the face, staff length / bend, legs outside the robe), the
+                                  .aseprite checked for a mannequin, then add_gait.py --dry-run --pose <that pose.json>
   guides/<motion>__<stem>/<motion>__<stem>.aseprite   (motion = atk | hit | idle; stem = the sheet png stem without 'sheet_')
                                   a per-character motion mannequin from the PC (docs/plans/2026-11-26_motion_frames.md): the .aseprite
                                   is the whole delivery (plus mannequin_pc.py when the PC built it with a script: it is checked out with
@@ -54,11 +65,13 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
   python3 tools/art/receive.py guides/run_base/run_base
   python3 tools/art/receive.py guides/atk__class_warrior/atk__class_warrior
   python3 tools/art/receive.py gait/sheet_class_warrior_run
+  python3 tools/art/receive.py gait/retarget16/sheet_hero_astel_run
 """
 import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -94,8 +107,12 @@ def list_new():
         who = 'PC' if '(Aseprite)' in h else 'GPT'
         r = f[len('art/inbox/'):]
         m = GAIT_RE.match(r[:-4] if r.endswith('.png') else r)
+        m16 = GAIT16_RE.match(r[:-4] if r.endswith('.png') else r)
         kind = ''
-        if r.startswith('gait/'):
+        if m16:
+            kind = '  [16-cell gait frames (request.py --cells 16)]'
+            gaits.setdefault(f'retarget16/{m16.group(1)}_run', []).append(os.path.basename(f))
+        elif r.startswith('gait/'):
             kind = '  [gait frames: add_gait.py, NOT a base sheet]' if m else '  [gait/ but not named <sheet>_<run|walk>[_a|_b]]'
             if m:
                 gaits.setdefault(f'{m.group(1)}_{m.group(2)}', []).append(os.path.basename(f))
@@ -258,7 +275,8 @@ def latest_pose(set_name):
 
 def strip_check(strip, label, extra):
     """check_delivery.py on one 1x4 strip -> return code (prints the RESULT / FAIL / WARN lines)"""
-    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), strip, '--layout', '1x4', *extra], capture_output=True)
+    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), strip, '--layout', '1x4', *extra],
+                       capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     lines = [ln.strip() for ln in c.stdout.decode('utf-8', 'replace').splitlines()
              if ln.strip().startswith(('RESULT', 'FAIL', 'WARN', 'ERROR')) or '(flight)' in ln]
     print(f'- {label}: ' + (' | '.join(lines) or c.stdout.decode('utf-8', 'replace').strip()[-300:]))
@@ -300,7 +318,8 @@ def skeleton(rel, name, work, exe, tip):
     for s in 'ab':
         strip = os.path.join(out, f'{name}_{s}.png')
         if os.path.exists(strip):
-            rc = rc or strip_check(strip, f'strip {s}' + (' (check_delivery --flight-slots 4: R4 / R8 are in the air)' if flight else ''), flight)
+            rc = rc or strip_check(strip, f'strip {s}' + (' (check_delivery --flight-slots 4: R4 / R8 are in the air)' if flight else ''),
+                                   flight + ['--work', os.path.join(work, 'seams')])
     print(f'- work folder: {work} (strips, {name}_preview.gif and pose_measured.json under skeleton/)')
     print('- a skeleton is a pose guide for the request, never game frames: add_gait.py refuses it (guides/ path, joints layer)')
     print('- after judging: git checkout origin/art-inbox -- <the delivered paths> art/inbox/NOTES.md')
@@ -683,6 +702,9 @@ def motion_skeleton(rel, name, work, exe, tip):
 
 
 GAIT_RE = re.compile(r'^gait/(sheet_[^/]+?)_(run|walk)(?:_([ab]))?(?:\.aseprite)?$')
+# a 16-cell sample-based run (tools/mannequin3d/request.py --cells 16): its own folder, so a held 8-cell delivery of the
+# same sheet at gait/<stem>_run_a/b.png is never overwritten
+GAIT16_RE = re.compile(r'^gait/retarget16/(sheet_[^/]+?)_run(?:_([ab]))?(?:\.aseprite)?$')
 
 
 GAIT_CLASSES = os.path.join(ROOT, 'tools', 'art', 'specs', 'gait_classes.json')
@@ -692,7 +714,7 @@ CLASS_BASE = {'light': 'run_base', 'heavy': 'heavy_base', 'robe': 'robe_base'}  
 def gait_class(sheet):
     """the sheet's movement class from tools/art/specs/gait_classes.json (sheets.<sheet id>.gait: light / heavy / robe / none), or None"""
     body = sheet[len('sheet_'):]
-    sid = 'sheet/' + body.replace('_', '/', 1)
+    sid = sheet_id(body)
     try:
         with open(GAIT_CLASSES, encoding='utf-8') as f:
             return ((json.load(f).get('sheets') or {}).get(sid) or {}).get('gait')
@@ -701,11 +723,25 @@ def gait_class(sheet):
 
 
 def gait_pose(sheet, gait):
-    """the request whose stride (and, for run, whose movement class) the gait frames follow: guides/<gait>_<sheet without 'sheet_'>,
+    """the request whose stride (and, for run, whose movement class) the gait frames follow: the request folder's own pose.json
+    (art/requests/gait/<prefix>__<body>/ - scaled class mannequin or 3D mannequin), guides/<gait>_<sheet without 'sheet_'>,
     <gait>_<last name part>, else - run - the base set of the sheet's class in gait_classes.json (light run_base, heavy heavy_base,
     robe robe_base; newest v<n>/, else draft/) or - walk - walk_base"""
     body = sheet[len('sheet_'):]
-    base = CLASS_BASE.get(gait_class(sheet) or 'light', 'run_base') if gait == 'run' else f'{gait}_base'
+    cls = gait_class(sheet) or 'light'
+    base = CLASS_BASE.get(cls, 'run_base') if gait == 'run' else f'{gait}_base'
+    if gait == 'run' and cls in CLASS_BASE:
+        prefix = 'run' if cls == 'light' else cls
+        requested = os.path.join(ROOT, 'art', 'requests', 'gait', f'{prefix}__{body}', 'pose.json')
+        if os.path.isfile(requested):
+            with open(requested, encoding='utf-8') as f:
+                pose = json.load(f)
+            if not isinstance(pose, dict):
+                raise ValueError(f'{requested}: expected a JSON object')
+            # a request-local pose.json: the class mannequin scaled to the sheet, or a 3D mannequin fitted to the character
+            # (tools/mannequin3d/request.py - its own stride numbers and joints, at the sheet scale)
+            if pose.get('scaled_from') or (pose.get('mannequin3d') and 'mannequin3d' in str(pose.get('source', ''))):
+                return requested, pose
     for set_name in (f'{gait}_{body}', f'{gait}_{body.split("_")[-1]}', base):
         p, d = latest_pose(set_name)
         if p:
@@ -785,8 +821,16 @@ def gait_delivery(rel, work, exe, tip):
     if ('_a.png' in got) != ('_b.png' in got):
         print('  FAIL: only one strip delivered - a gait set is _a.png (frames 1-4) AND _b.png (frames 5-8)')
         rc = 1
+    sid = sheet_id(sheet[len('sheet_'):])
+    if not sid:
+        print(f'  FAIL: {sheet}.png is not registered in the manifest')
+        return 1
     cls = gait_class(sheet)
-    pose_path, pose = gait_pose(sheet, gait)
+    try:
+        pose_path, pose = gait_pose(sheet, gait)
+    except (OSError, ValueError) as e:
+        print(f'  FAIL: cannot read the gait pose for {sid}: {e}')
+        return 1
     # only the light run has a flight frame (slot 4 in the air); heavy / robe run frames stand on y=870 in every slot
     lifted = gait == 'run' and (pose.get('gait') == 'run' if pose_path else cls not in ('heavy', 'robe'))
     flight = ['--flight-slots', '4'] if lifted else []
@@ -834,10 +878,42 @@ def gait_delivery(rel, work, exe, tip):
             if not strips:
                 strips = exp
     for p in strips:
-        rc = strip_check(p, os.path.basename(p) + (' (--flight-slots 4)' if flight else ''), flight + cellarg) or rc
+        rc = strip_check(p, os.path.basename(p) + (' (--flight-slots 4)' if flight else ''),
+                         flight + cellarg + ['--work', os.path.join(work, 'seams')]) or rc
+    if pose_path and pose.get('mannequin3d') and len(strips) == 2:
+        # painted over a 3D mannequin: feet per frame (REACH frame ahead of the hip), band lines, the head-top pin of a
+        # weapon, the weapon along the table's line (tools/mannequin3d/delivery.py; owner verdict 2026-11-28)
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'mannequin3d'))
+        try:
+            import delivery as m3d_delivery
+        finally:
+            sys.path.pop(0)
+        res = m3d_delivery.compare(pose, strips)
+        print(f'- against the 3D request {os.path.relpath(pose_path, ROOT)} (tools/mannequin3d/delivery.py):')
+        for lv, msg in res:
+            if lv != 'OK':
+                print(f'  {lv}: {msg}')
+        n_ok = sum(1 for lv, _ in res if lv == 'OK')
+        print(f'  ({n_ok} frame lines OK)')
+        if any(lv == 'FAIL' for lv, _ in res):
+            rc = 1
+    if gait == 'run' and len(strips) == 2:
+        # the body against the idle drawing (tools/art/gait_body.py, owner verdict 2026-11-28 on five redraws): head-block
+        # width pump H1, same-phase mismatch H2, squashed head H3, sunk figure V1, staff / spear length, paste seam
+        try:
+            import gait_body
+            res = gait_body.check_set(sid, strips, pose if pose_path else None)
+        except ImportError as e:
+            res = [('WARN', f'gait_body checks not run: {e} (needs numpy)')]
+        print('- body against the idle drawing (tools/art/gait_body.py: H1 width pump, H2 same-phase, H3 head aspect, '
+              'V1 figure height, weapon length, seam):')
+        for lv, msg in res:
+            print(f'  {lv}: {msg}' if lv != 'OK' else f'    ok: {msg}')
+        if any(lv == 'FAIL' for lv, _ in res):
+            rc = 1
     src = [got['_a.png'], got['_b.png']] if '_a.png' in got and '_b.png' in got else ([got['.aseprite']] if '.aseprite' in got else [])
     if src:
-        cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'add_gait.py'), sheet, '--gait', gait, '--src', *src,
+        cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'add_gait.py'), sid, '--gait', gait, '--src', *src,
                '--dry-run', '--work', os.path.join(work, 'add_gait'), '--aseprite-bin', exe] + (['--extra-guides', extra] if extra else [])
         if pose_path:
             cmd += ['--pose', pose_path]
@@ -855,11 +931,80 @@ def gait_delivery(rel, work, exe, tip):
         if rc:
             print('- NOT ready to register: fix the FAIL lines above and deliver again')
         else:
-            print(f'- register after judging (copy the files in first): python3 tools/art/add_gait.py {sheet} --gait {gait} --src art/inbox/gait/'
+            print(f'- register after judging (copy the files in first): python3 tools/art/add_gait.py {shlex.quote(sid)} --gait {gait} --src art/inbox/gait/'
                   + (f'{stem}_a.png art/inbox/gait/{stem}_b.png' if len(src) == 2 else f'{stem}.aseprite')
                   + (f' --pose {os.path.relpath(pose_path, ROOT)}' if pose_path else ' --stride <game px>'))
     print(f'- work folder: {work}')
     print(f'- after judging (pass or fail): git checkout {tip[:7]} -- <the delivered paths>   (it then counts as reviewed)')
+    return rc
+
+
+def gait16_delivery(rel, work, exe, tip):
+    """a 16-cell run (art/inbox/gait/retarget16/<sheet stem>_run_a.png + _b.png, 3072x1024 each, 8 cells a strip) painted
+    over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/retarget16/): check_delivery.py on the pair
+    with that pose.json and --copy-check (the sample's painted cells), then add_gait.py --dry-run with it. Nothing is registered."""
+    m = GAIT16_RE.match(rel)
+    sheet = m.group(1)
+    stem = f'{sheet}_run'
+    out = os.path.join(work, 'gait16')
+    os.makedirs(out, exist_ok=True)
+    got = {}
+    for suffix in ('.aseprite', '_a.png', '_b.png'):
+        dst = os.path.join(out, stem + suffix)
+        if show('origin/art-inbox', f'art/inbox/gait/retarget16/{stem}{suffix}', dst):
+            got[suffix] = dst
+    print(f'# retarget16/{stem} (16-cell run for {sheet}) — tip {(tip or "?")[:7]}')
+    if '_a.png' not in got or '_b.png' not in got:
+        print(f'  FAIL: art/inbox/gait/retarget16/{stem}_a.png AND _b.png are needed (have: {sorted(got) or "none"})')
+        return 2 if not got else 1
+    sid = sheet_id(sheet[len('sheet_'):])
+    if not sid:
+        print(f'  FAIL: {sheet}.png is not registered in the manifest')
+        return 1
+    cls = gait_class(sheet) or 'light'
+    prefix = 'run' if cls == 'light' else cls
+    pose_path = os.path.join(ROOT, 'art', 'requests', 'gait', f'{prefix}__{sheet[len("sheet_"):]}', 'retarget16', 'pose.json')
+    if not os.path.isfile(pose_path):
+        print(f'  FAIL: no 16-cell request {os.path.relpath(pose_path, ROOT)} (python3 tools/mannequin3d/request.py {sid} --cells 16)')
+        return 1
+    rc = 0
+    extra = inbox_guides(work)
+    if '.aseprite' in got:
+        add_gait = _add_gait()
+        add_gait.EXTRA_GUIDES[:] = [extra] if extra else []
+        try:
+            why = add_gait.guide_reason(got['.aseprite'], exe)
+        except add_gait.Fail as e:
+            why = str(e)
+        print(f'  FAIL: {stem}.aseprite is a mannequin, not game frames: {why}' if why else
+              f'- {stem}.aseprite: no joints layer, no frame matches a skeleton')
+        rc = 1 if why else rc
+    strips = [got['_a.png'], got['_b.png']]
+    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), strips[0], '--gait-pair', strips[1],
+                        '--sheet', sid, '--pose', pose_path, '--copy-check', '--work', os.path.join(work, 'seams')],
+                       capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    print(f'- check_delivery.py (1x8 strips, --pose {os.path.relpath(pose_path, ROOT)}, --copy-check)'
+          + (' FAILED' if c.returncode else '') + ':')
+    for ln in c.stdout.decode('utf-8', 'replace').splitlines():
+        if ln.strip():
+            print('    ' + ln.strip()[:400])
+    rc = rc or c.returncode
+    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'add_gait.py'), sid, '--gait', 'run', '--src', *strips, '--pose', pose_path,
+           '--dry-run', '--work', os.path.join(work, 'add_gait'), '--aseprite-bin', exe] + (['--extra-guides', extra] if extra else [])
+    r = subprocess.run(cmd, capture_output=True)
+    print('- add_gait.py --dry-run' + (' FAILED' if r.returncode else '') + ':')
+    for ln in (r.stdout + r.stderr).decode('utf-8', 'replace').splitlines():
+        if ln.strip() and '원본 창' not in ln:
+            print('    ' + (ln.strip() if '거부' in ln or '마네킹' in ln else ln.strip()[:300]))
+    rc = rc or r.returncode
+    if rc:
+        print('- NOT ready to register: fix the FAIL lines above and deliver again')
+    else:
+        print(f'- register only after the owner approves (copy the files in first): python3 tools/art/add_gait.py {shlex.quote(sid)} '
+              f'--gait run --src art/inbox/gait/retarget16/{stem}_a.png art/inbox/gait/retarget16/{stem}_b.png '
+              f'--pose {os.path.relpath(pose_path, ROOT)}')
+    print(f'- work folder: {work}')
+    print(f'- after judging (pass or fail): git checkout {(tip or "?")[:7]} -- <the delivered paths>   (it then counts as reviewed)')
     return rc
 
 
@@ -891,6 +1036,8 @@ def main():
         if MOTION_SET_RE.match(stem):
             return motion_skeleton(rel, stem, work, a.aseprite_exe, tip)
         return skeleton(rel, stem, work, a.aseprite_exe, tip)
+    if GAIT16_RE.match(rel):
+        return gait16_delivery(rel, work, a.aseprite_exe, tip)
     if rel.startswith('gait/'):
         return gait_delivery(rel, work, a.aseprite_exe, tip)
     path = f'art/inbox/{rel}.png'
@@ -929,7 +1076,7 @@ def main():
     ase = os.path.join(work, 'new', stem + '.aseprite')
     # touch-ups keep the source under aseprite/, guides beside the PNG
     has_ase = show('origin/art-inbox', f'art/inbox/{rel}.aseprite', ase) or show('origin/art-inbox', f'art/inbox/aseprite/{stem}.aseprite', ase)
-    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), new]
+    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), new, '--work', os.path.join(work, 'seams')]
     extra, item = sheet_args(stem)
     spots = [] if (sub.startswith('guides') or stem.startswith('check_')) else notes_spots(stem, item)
     if spots:
@@ -942,7 +1089,7 @@ def main():
         cmd += ['--base', base]
     if has_ase:
         cmd += ['--aseprite', ase, '--aseprite-exe', a.aseprite_exe]
-    r = subprocess.run(cmd, capture_output=True)
+    r = subprocess.run(cmd, capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     print(r.stdout.decode('utf-8', 'replace').rstrip())
     if sub.startswith('guides') or stem.startswith('check_'):
         # pose guides and one-pose idle checks are not game sheets: checks only, then look at the PNG itself

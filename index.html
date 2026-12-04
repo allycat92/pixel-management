@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>은빛 늑대 길드</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="favicon.png" type="image/png">
 </head>
 <body>
   <div id="app">
@@ -12,6 +13,7 @@
       <div class="guild">
         <div id="guild-name" class="guild-name">길드</div>
         <div id="day" class="day"></div>
+        <span id="grace-chip" class="chip bad grace-chip" hidden></span>
       </div>
       <div class="resources">
         <div class="res" title="금화"><span id="gold-icon"></span><span id="gold">0</span></div>
@@ -26,6 +28,7 @@
       </div>
       <div class="top-actions">
         <button id="menu-btn" class="btn small">메뉴</button>
+        <button id="skip-day" class="btn small" hidden title="보낼 수 있는 용병단이 없을 때: 귀환·소식·정산·새 특별 의뢰가 있을 때까지 날짜를 넘깁니다">귀환까지 ▶▶</button>
         <button id="next-day" class="btn primary">다음 날 ▶</button>
       </div>
     </header>
@@ -43,8 +46,10 @@
       <button class="tab" data-tab="recruit">모집소 <span class="badge"></span></button>
       <button class="tab" data-tab="shop">상점</button>
       <button class="tab" data-tab="facilities">시설</button>
+      <button class="tab" data-tab="history">연대기</button>
       <button class="tab" data-tab="log">일지</button>
     </nav>
+    <p class="tabs-hint small muted">옆으로 밀어 더 보기 ↔</p>
 
     <main id="panel" class="panel"></main>
   </div>
@@ -54,8 +59,11 @@
 
   <script src="js/data.js"></script>
   <script src="js/classes.js"></script>
+  <script src="js/worlds/v2.js"></script>
+  <script src="js/worlds/v2_map.js"></script>
   <script src="js/world.js"></script>
   <script src="js/content.js"></script>
+  <script src="js/unit_rules.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/art.js"></script>
   <script src="js/game.js"></script>
@@ -63,9 +71,13 @@
   <script src="js/faction.js"></script>
   <script src="js/contract.js"></script>
   <script src="js/captains.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/muster.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/gait_classes.js"></script>
   <script src="js/battle.js"></script>
+  <script src="js/battle_symbols.js"></script>
+  <script src="js/map_relief.js"></script>
   <script src="js/map.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/ui-tabs.js"></script>

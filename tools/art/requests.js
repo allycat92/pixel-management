@@ -9,7 +9,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const ctx = { console };
 vm.createContext(ctx);
-['data', 'classes', 'world', 'content'].forEach((f) => {
+['data', 'classes', 'worlds/v2', 'world', 'content'].forEach((f) => {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', `${f}.js`), 'utf8').replace("'use strict';", ''), ctx, { filename: f });
 });
 const D = vm.runInContext('({ CAPTAINS, CAPTAIN_CLASSES, HEROES, HERO_CLASSES, FACTIONS, CLASSES, STARTER_CAPTAINS, ENEMIES })', ctx);
@@ -63,7 +63,13 @@ const FIGURE = {
   archmagus: 'ancient wise woman, very long white hair, star-embroidered robes, glowing staff',
   lightbearer: 'radiant young woman, long golden hair, white robes, soft light around her hands',
   shadowqueen: 'dangerous elegant woman in her thirties, long black hair, dark hood, twin daggers',
-  titan: 'giant man with giant-blood, long brown hair, enormous build, stone-like skin, huge maul',
+  titan: 'giant man with giant-blood, long brown hair, enormous build, stone-like skin, huge maul',  // 갈림길 3:3 새 대장 (12-03) — 그림은 아직 없음 (나중에 Antigravity 일감). 인물 설정만
+  purifier: 'zealous man in his forties, short dark-red hair, cream hooded fire-mage robes with orange flame trim, staff with a burning censer-like head',
+  censer: 'agile woman in her late twenties, long brown hair tied back, light hooded scout gear in pale cloth, swinging incense censer on a chain and a dagger',
+  mooncaller: 'serene elf woman, long dark indigo hair, pointed ears, teal ritual robes with pale moon-blue accents, slender staff with a crescent charm',
+  rootkeeper: 'ancient elf warrior man, long ash-silver hair, pointed ears, bark-like moss-green armor, gnarled wooden mace wrapped in roots',
+  crusader: 'stern man in his late thirties, short brown hair, cream crusader tabard with a crimson sun emblem over plate armor, open helm, longsword and a tall church banner on his back',  // 교단 대장 둘 더 (12-04) — 그림은 아직 없음 (나중에 Antigravity 일감). 인물 설정만
+  arbalest: 'composed woman in her thirties, long dark-brown braided hair, cream church surcoat with deep-blue trim over light mail, open-faced helm, heavy crossbow and a small holy-water flask at the belt',
 };
 const HERO_FIGURE = {
   kai: 'young elf man, pointed ears, long blond hair, green ranger cloak, silver longbow',
@@ -501,13 +507,19 @@ Object.entries(D.CAPTAINS).forEach(([key, C]) => {
 // 여기 적어 두면 sheets.py · check_delivery.py · receive.py 가 플래그 없이 같은 결과를 낸다.
 // 그림이 가이드보다 작게 그려진 시트의 변환 배율 (원본이 6배 크므로 다시 그리지 않고 변환에서 맞춘다; 몸 크기를 다른 대장과 같게).
 //   pirateking: 대기 실루엣 363px(모자 포함) — 다른 대장 400~435px 보다 12~15% 작게 그려졌다 (art-inbox 9124b86)
-const DRAWN_SMALL = { pirateking: 0.185, frostjarl: 0.18, liberator: 0.18 };   // frostjarl: 대기 370px (b476149), liberator: 368px (75063a9)
-const CELL_112 = new Set(['lancer', 'pilgrim', 'titan', 'pirateking', 'liberator']);   // 든 무기·덩치가 96칸(자세 높이 90px)을 넘는 대장
+const DRAWN_SMALL = { pirateking: 0.185, frostjarl: 0.18 };   // frostjarl: 대기 370px (b476149)
+const CELL_112 = new Set(['lancer', 'pilgrim', 'titan', 'pirateking']);   // 든 무기·덩치가 96칸(자세 높이 90px)을 넘는 대장
 phase3.forEach((it) => {
   const m = /^sheet\/(captain|hero)\/([a-z_]+)$/.exec(it.id);
   if (!m || m[2].endsWith('_mounted')) return;
   if (it.scale == null) it.scale = DRAWN_SMALL[m[2]] || GPT_SCALE;
   if (it.cell == null) it.cell = CELL_112.has(m[2]) ? 112 : 96;
+  // 카토의 채택본(90d7e0c)은 옛 손 장검 그림과 다른 이름이며, 0.1654 / 96 으로 등록됐다.
+  if (it.id === 'sheet/captain/liberator') it.gait_source = 'sheet_captain_liberator_chain.png';
+  // 우르그의 대기와 준비 자세는 x 투영만 겹친다. 등록과 같이 덩어리로 분리한다.
+  if (it.id === 'sheet/captain/titan') it.gait_split = 'components';
+  // 하랄드의 대기 방패와 준비 자세 검끝도 x 투영만 겹친다(서로 닿지 않음) — 같은 방법으로 분리한다.
+  if (it.id === 'sheet/captain/veteran') it.gait_split = 'components';
 });
 fs.writeFileSync(path.join(ROOT, 'art/requests/phase3.json'), JSON.stringify({ version: 1, phase: 3, inbox: 'art/inbox/', items: phase3 }, null, 2) + '\n');
 const md3 = [

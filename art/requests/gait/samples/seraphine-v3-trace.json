@@ -1,0 +1,1338 @@
+{
+  "video_sha256": "4bff091a2c6f4f77eb3afa500c6208f29caf09e2d9eff15fc18cf679ab5b7d63",
+  "indexing": "zero-based",
+  "raw_crop_xywh": [
+    340,
+    20,
+    600,
+    700
+  ],
+  "trace_size_wh": [
+    300,
+    350
+  ],
+  "raw_floor_y_approx": 689,
+  "coordinates": "Manual 2D pixel centers. A/B are tentative continuous tracks, with possible identity swaps behind the robe. Do not treat this as true left/right 3D tracking.",
+  "equipment": "One mace: head, grip and pommel. The far hand is not on the mace and is inferred where hidden.",
+  "records": [
+    {
+      "n": 215,
+      "joints": {
+        "head": [
+          190,
+          52
+        ],
+        "neck": [
+          182,
+          91
+        ],
+        "pelvis": [
+          152,
+          205
+        ],
+        "near_shoulder": [
+          158,
+          113
+        ],
+        "near_elbow": [
+          184,
+          148
+        ],
+        "grip": [
+          236,
+          147
+        ],
+        "far_shoulder": [
+          178,
+          109
+        ],
+        "far_elbow": [
+          185,
+          166
+        ],
+        "free_hand": [
+          202,
+          186
+        ],
+        "A_knee": [
+          135,
+          272
+        ],
+        "A_ankle": [
+          132,
+          322
+        ],
+        "A_toe": [
+          158,
+          332
+        ],
+        "B_knee": [
+          194,
+          246
+        ],
+        "B_ankle": [
+          163,
+          288
+        ],
+        "B_toe": [
+          155,
+          303
+        ],
+        "mace_head": [
+          244,
+          94
+        ],
+        "mace_pommel": [
+          231,
+          171
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 217,
+      "joints": {
+        "head": [
+          190,
+          52
+        ],
+        "neck": [
+          182,
+          91
+        ],
+        "pelvis": [
+          151,
+          206
+        ],
+        "near_shoulder": [
+          158,
+          113
+        ],
+        "near_elbow": [
+          184,
+          148
+        ],
+        "grip": [
+          236,
+          147
+        ],
+        "far_shoulder": [
+          178,
+          110
+        ],
+        "far_elbow": [
+          185,
+          166
+        ],
+        "free_hand": [
+          202,
+          187
+        ],
+        "A_knee": [
+          128,
+          264
+        ],
+        "A_ankle": [
+          113,
+          319
+        ],
+        "A_toe": [
+          139,
+          332
+        ],
+        "B_knee": [
+          194,
+          247
+        ],
+        "B_ankle": [
+          150,
+          292
+        ],
+        "B_toe": [
+          152,
+          309
+        ],
+        "mace_head": [
+          244,
+          94
+        ],
+        "mace_pommel": [
+          230,
+          171
+        ]
+      },
+      "raw_silhouette_bottom_y": 689,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 221,
+      "joints": {
+        "head": [
+          190,
+          52
+        ],
+        "neck": [
+          182,
+          91
+        ],
+        "pelvis": [
+          150,
+          206
+        ],
+        "near_shoulder": [
+          158,
+          112
+        ],
+        "near_elbow": [
+          184,
+          150
+        ],
+        "grip": [
+          236,
+          149
+        ],
+        "far_shoulder": [
+          178,
+          109
+        ],
+        "far_elbow": [
+          187,
+          166
+        ],
+        "free_hand": [
+          202,
+          192
+        ],
+        "A_knee": [
+          110,
+          263
+        ],
+        "A_ankle": [
+          78,
+          315
+        ],
+        "A_toe": [
+          99,
+          331
+        ],
+        "B_knee": [
+          201,
+          250
+        ],
+        "B_ankle": [
+          183,
+          301
+        ],
+        "B_toe": [
+          206,
+          313
+        ],
+        "mace_head": [
+          244,
+          95
+        ],
+        "mace_pommel": [
+          231,
+          172
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 223,
+      "joints": {
+        "head": [
+          191,
+          54
+        ],
+        "neck": [
+          183,
+          94
+        ],
+        "pelvis": [
+          147,
+          207
+        ],
+        "near_shoulder": [
+          158,
+          115
+        ],
+        "near_elbow": [
+          184,
+          152
+        ],
+        "grip": [
+          236,
+          152
+        ],
+        "far_shoulder": [
+          178,
+          111
+        ],
+        "far_elbow": [
+          198,
+          166
+        ],
+        "free_hand": [
+          221,
+          193
+        ],
+        "A_knee": [
+          106,
+          259
+        ],
+        "A_ankle": [
+          69,
+          304
+        ],
+        "A_toe": [
+          72,
+          327
+        ],
+        "B_knee": [
+          205,
+          252
+        ],
+        "B_ankle": [
+          210,
+          302
+        ],
+        "B_toe": [
+          237,
+          314
+        ],
+        "mace_head": [
+          244,
+          98
+        ],
+        "mace_pommel": [
+          231,
+          173
+        ]
+      },
+      "raw_silhouette_bottom_y": 683,
+      "raw_floor_proximity": "possible lift",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 227,
+      "joints": {
+        "head": [
+          190,
+          60
+        ],
+        "neck": [
+          181,
+          100
+        ],
+        "pelvis": [
+          147,
+          216
+        ],
+        "near_shoulder": [
+          157,
+          120
+        ],
+        "near_elbow": [
+          184,
+          159
+        ],
+        "grip": [
+          233,
+          159
+        ],
+        "far_shoulder": [
+          179,
+          117
+        ],
+        "far_elbow": [
+          197,
+          173
+        ],
+        "free_hand": [
+          228,
+          193
+        ],
+        "A_knee": [
+          105,
+          252
+        ],
+        "A_ankle": [
+          44,
+          286
+        ],
+        "A_toe": [
+          39,
+          307
+        ],
+        "B_knee": [
+          192,
+          263
+        ],
+        "B_ankle": [
+          228,
+          317
+        ],
+        "B_toe": [
+          262,
+          324
+        ],
+        "mace_head": [
+          241,
+          102
+        ],
+        "mace_pommel": [
+          226,
+          180
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 229,
+      "joints": {
+        "head": [
+          189,
+          61
+        ],
+        "neck": [
+          181,
+          101
+        ],
+        "pelvis": [
+          147,
+          219
+        ],
+        "near_shoulder": [
+          155,
+          120
+        ],
+        "near_elbow": [
+          182,
+          159
+        ],
+        "grip": [
+          233,
+          159
+        ],
+        "far_shoulder": [
+          178,
+          118
+        ],
+        "far_elbow": [
+          196,
+          176
+        ],
+        "free_hand": [
+          220,
+          198
+        ],
+        "A_knee": [
+          106,
+          254
+        ],
+        "A_ankle": [
+          55,
+          278
+        ],
+        "A_toe": [
+          48,
+          299
+        ],
+        "B_knee": [
+          190,
+          264
+        ],
+        "B_ankle": [
+          219,
+          319
+        ],
+        "B_toe": [
+          250,
+          331
+        ],
+        "mace_head": [
+          241,
+          103
+        ],
+        "mace_pommel": [
+          227,
+          180
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 233,
+      "joints": {
+        "head": [
+          192,
+          57
+        ],
+        "neck": [
+          183,
+          96
+        ],
+        "pelvis": [
+          150,
+          221
+        ],
+        "near_shoulder": [
+          158,
+          117
+        ],
+        "near_elbow": [
+          183,
+          155
+        ],
+        "grip": [
+          236,
+          154
+        ],
+        "far_shoulder": [
+          178,
+          114
+        ],
+        "far_elbow": [
+          193,
+          177
+        ],
+        "free_hand": [
+          209,
+          207
+        ],
+        "A_knee": [
+          112,
+          257
+        ],
+        "A_ankle": [
+          86,
+          276
+        ],
+        "A_toe": [
+          76,
+          293
+        ],
+        "B_knee": [
+          186,
+          266
+        ],
+        "B_ankle": [
+          174,
+          319
+        ],
+        "B_toe": [
+          202,
+          331
+        ],
+        "mace_head": [
+          243,
+          96
+        ],
+        "mace_pommel": [
+          230,
+          176
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 235,
+      "joints": {
+        "head": [
+          193,
+          55
+        ],
+        "neck": [
+          183,
+          94
+        ],
+        "pelvis": [
+          150,
+          217
+        ],
+        "near_shoulder": [
+          158,
+          115
+        ],
+        "near_elbow": [
+          185,
+          152
+        ],
+        "grip": [
+          236,
+          150
+        ],
+        "far_shoulder": [
+          179,
+          111
+        ],
+        "far_elbow": [
+          188,
+          173
+        ],
+        "free_hand": [
+          205,
+          199
+        ],
+        "A_knee": [
+          127,
+          257
+        ],
+        "A_ankle": [
+          111,
+          283
+        ],
+        "A_toe": [
+          108,
+          302
+        ],
+        "B_knee": [
+          177,
+          267
+        ],
+        "B_ankle": [
+          153,
+          319
+        ],
+        "B_toe": [
+          181,
+          332
+        ],
+        "mace_head": [
+          244,
+          96
+        ],
+        "mace_pommel": [
+          230,
+          174
+        ]
+      },
+      "raw_silhouette_bottom_y": 689,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 239,
+      "joints": {
+        "head": [
+          190,
+          52
+        ],
+        "neck": [
+          182,
+          91
+        ],
+        "pelvis": [
+          151,
+          207
+        ],
+        "near_shoulder": [
+          157,
+          111
+        ],
+        "near_elbow": [
+          184,
+          148
+        ],
+        "grip": [
+          237,
+          147
+        ],
+        "far_shoulder": [
+          179,
+          109
+        ],
+        "far_elbow": [
+          184,
+          164
+        ],
+        "free_hand": [
+          201,
+          186
+        ],
+        "A_knee": [
+          203,
+          246
+        ],
+        "A_ankle": [
+          156,
+          288
+        ],
+        "A_toe": [
+          154,
+          308
+        ],
+        "B_knee": [
+          127,
+          269
+        ],
+        "B_ankle": [
+          119,
+          319
+        ],
+        "B_toe": [
+          140,
+          331
+        ],
+        "mace_head": [
+          246,
+          93
+        ],
+        "mace_pommel": [
+          231,
+          171
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 241,
+      "joints": {
+        "head": [
+          190,
+          52
+        ],
+        "neck": [
+          182,
+          91
+        ],
+        "pelvis": [
+          151,
+          206
+        ],
+        "near_shoulder": [
+          159,
+          112
+        ],
+        "near_elbow": [
+          184,
+          147
+        ],
+        "grip": [
+          236,
+          147
+        ],
+        "far_shoulder": [
+          179,
+          109
+        ],
+        "far_elbow": [
+          185,
+          165
+        ],
+        "free_hand": [
+          200,
+          188
+        ],
+        "A_knee": [
+          197,
+          248
+        ],
+        "A_ankle": [
+          153,
+          294
+        ],
+        "A_toe": [
+          165,
+          312
+        ],
+        "B_knee": [
+          119,
+          267
+        ],
+        "B_ankle": [
+          94,
+          320
+        ],
+        "B_toe": [
+          119,
+          333
+        ],
+        "mace_head": [
+          245,
+          94
+        ],
+        "mace_pommel": [
+          231,
+          170
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 245,
+      "joints": {
+        "head": [
+          190,
+          53
+        ],
+        "neck": [
+          182,
+          92
+        ],
+        "pelvis": [
+          150,
+          207
+        ],
+        "near_shoulder": [
+          157,
+          112
+        ],
+        "near_elbow": [
+          185,
+          148
+        ],
+        "grip": [
+          236,
+          148
+        ],
+        "far_shoulder": [
+          179,
+          110
+        ],
+        "far_elbow": [
+          187,
+          166
+        ],
+        "free_hand": [
+          203,
+          191
+        ],
+        "A_knee": [
+          199,
+          252
+        ],
+        "A_ankle": [
+          211,
+          304
+        ],
+        "A_toe": [
+          240,
+          313
+        ],
+        "B_knee": [
+          104,
+          265
+        ],
+        "B_ankle": [
+          66,
+          310
+        ],
+        "B_toe": [
+          76,
+          329
+        ],
+        "mace_head": [
+          245,
+          95
+        ],
+        "mace_pommel": [
+          230,
+          171
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 247,
+      "joints": {
+        "head": [
+          191,
+          53
+        ],
+        "neck": [
+          183,
+          92
+        ],
+        "pelvis": [
+          148,
+          207
+        ],
+        "near_shoulder": [
+          158,
+          113
+        ],
+        "near_elbow": [
+          186,
+          148
+        ],
+        "grip": [
+          238,
+          148
+        ],
+        "far_shoulder": [
+          180,
+          110
+        ],
+        "far_elbow": [
+          194,
+          169
+        ],
+        "free_hand": [
+          216,
+          188
+        ],
+        "A_knee": [
+          202,
+          256
+        ],
+        "A_ankle": [
+          229,
+          309
+        ],
+        "A_toe": [
+          263,
+          312
+        ],
+        "B_knee": [
+          103,
+          261
+        ],
+        "B_ankle": [
+          48,
+          294
+        ],
+        "B_toe": [
+          47,
+          320
+        ],
+        "mace_head": [
+          246,
+          95
+        ],
+        "mace_pommel": [
+          231,
+          171
+        ]
+      },
+      "raw_silhouette_bottom_y": 671,
+      "raw_floor_proximity": "possible lift",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 251,
+      "joints": {
+        "head": [
+          190,
+          60
+        ],
+        "neck": [
+          181,
+          99
+        ],
+        "pelvis": [
+          147,
+          216
+        ],
+        "near_shoulder": [
+          157,
+          120
+        ],
+        "near_elbow": [
+          183,
+          156
+        ],
+        "grip": [
+          237,
+          156
+        ],
+        "far_shoulder": [
+          180,
+          118
+        ],
+        "far_elbow": [
+          194,
+          172
+        ],
+        "free_hand": [
+          214,
+          194
+        ],
+        "A_knee": [
+          194,
+          265
+        ],
+        "A_ankle": [
+          219,
+          313
+        ],
+        "A_toe": [
+          252,
+          327
+        ],
+        "B_knee": [
+          108,
+          252
+        ],
+        "B_ankle": [
+          44,
+          273
+        ],
+        "B_toe": [
+          37,
+          296
+        ],
+        "mace_head": [
+          244,
+          102
+        ],
+        "mace_pommel": [
+          229,
+          178
+        ]
+      },
+      "raw_silhouette_bottom_y": 687,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 253,
+      "joints": {
+        "head": [
+          190,
+          60
+        ],
+        "neck": [
+          182,
+          99
+        ],
+        "pelvis": [
+          147,
+          220
+        ],
+        "near_shoulder": [
+          158,
+          120
+        ],
+        "near_elbow": [
+          184,
+          158
+        ],
+        "grip": [
+          238,
+          156
+        ],
+        "far_shoulder": [
+          180,
+          118
+        ],
+        "far_elbow": [
+          195,
+          176
+        ],
+        "free_hand": [
+          213,
+          198
+        ],
+        "A_knee": [
+          192,
+          265
+        ],
+        "A_ankle": [
+          205,
+          318
+        ],
+        "A_toe": [
+          234,
+          331
+        ],
+        "B_knee": [
+          115,
+          253
+        ],
+        "B_ankle": [
+          66,
+          276
+        ],
+        "B_toe": [
+          57,
+          296
+        ],
+        "mace_head": [
+          247,
+          102
+        ],
+        "mace_pommel": [
+          229,
+          177
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe"
+      ]
+    },
+    {
+      "n": 257,
+      "joints": {
+        "head": [
+          191,
+          55
+        ],
+        "neck": [
+          182,
+          95
+        ],
+        "pelvis": [
+          149,
+          219
+        ],
+        "near_shoulder": [
+          158,
+          116
+        ],
+        "near_elbow": [
+          184,
+          154
+        ],
+        "grip": [
+          238,
+          151
+        ],
+        "far_shoulder": [
+          180,
+          114
+        ],
+        "far_elbow": [
+          191,
+          174
+        ],
+        "free_hand": [
+          208,
+          203
+        ],
+        "A_knee": [
+          177,
+          264
+        ],
+        "A_ankle": [
+          169,
+          319
+        ],
+        "A_toe": [
+          196,
+          331
+        ],
+        "B_knee": [
+          122,
+          258
+        ],
+        "B_ankle": [
+          106,
+          279
+        ],
+        "B_toe": [
+          98,
+          301
+        ],
+        "mace_head": [
+          247,
+          98
+        ],
+        "mace_pommel": [
+          232,
+          175
+        ]
+      },
+      "raw_silhouette_bottom_y": 689,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    },
+    {
+      "n": 259,
+      "joints": {
+        "head": [
+          191,
+          54
+        ],
+        "neck": [
+          183,
+          93
+        ],
+        "pelvis": [
+          151,
+          213
+        ],
+        "near_shoulder": [
+          159,
+          113
+        ],
+        "near_elbow": [
+          185,
+          151
+        ],
+        "grip": [
+          239,
+          151
+        ],
+        "far_shoulder": [
+          180,
+          111
+        ],
+        "far_elbow": [
+          187,
+          171
+        ],
+        "free_hand": [
+          206,
+          198
+        ],
+        "A_knee": [
+          163,
+          265
+        ],
+        "A_ankle": [
+          148,
+          320
+        ],
+        "A_toe": [
+          178,
+          332
+        ],
+        "B_knee": [
+          143,
+          257
+        ],
+        "B_ankle": [
+          122,
+          284
+        ],
+        "B_toe": [
+          117,
+          307
+        ],
+        "mace_head": [
+          248,
+          97
+        ],
+        "mace_pommel": [
+          232,
+          173
+        ]
+      },
+      "raw_silhouette_bottom_y": 688,
+      "raw_floor_proximity": "near-floor/contact-review",
+      "inferred": [
+        "far_shoulder",
+        "far_elbow",
+        "free_hand if hidden",
+        "pelvis",
+        "both knees behind robe",
+        "B_knee"
+      ]
+    }
+  ]
+}

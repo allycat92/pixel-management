@@ -1,0 +1,13 @@
+{
+ "pilot":{},
+ "outliers":{
+  "shadowqueen":{"acts":{"0":{"dmg":1.28},"1":{"dmg":1.48}},"p":{"stealth":3.5},"ult":{"dur":3.5,"mul":1.6,"miss":0.2,"trig":[["and",["kills",3],["allyLow",0.5]],["selfHp",0.35]]}},
+  "admiral":{"acts":{"0":{"dmg":1.6},"1":{"dmg":1.85,"cd":9}},"p":{"every":{"cd":7,"dmg":0.9}},"ult":{"dmg":1.3,"aoe":26,"stun":0.3,"trig":[["and",["cluster",3,28,70],["allyLow",0.35]]]}},
+  "titan":{"acts":{"0":{"dmg":1.2,"aoe":6,"stun":0.2},"1":{"dmg":1.55,"aoe":20,"stun":0.7}},"p":{},"ult":{"aoe":36,"dmg":2.3,"dmg2":1.0,"stun":1.1}},
+  "dragonslayer":{"acts":{"0":{"dmg":1.38},"1":{"dmg":2.0,"exec":0.8}},"p":{"vsBig":0.6},"ult":{"dmg":5.0,"exec":1.3}},
+  "khan":{"p":{},"ult":{"dmg":0.84,"trig":[["and",["foesNear",2,40,1],["allyLow",0.42]]]}},
+  "pirateking":{"acts":{"0":{"dmg":1.3},"1":{"dmg":1.5,"cd":7,"stun":0.8}},"p":{"onKill":{"atk":0.1,"healR":{"r":50,"hp":0.08}}},"ult":{"dur":7,"heal":0.12,"atk":0.15}},
+  "fixer":{"acts":{"0":{"dmg":1.21,"exec":0.35},"1":{"dmg":2.2,"cd":7.5}},"p":{"onKill":{"atk":0.1,"max":4}},"ult":{"dmg":3.9,"dmg2":2.55}},
+  "shadowlord":{"acts":{"0":{"dmg":1.15},"1":{"dmg":1.32,"cd":6.5}},"p":{"onHit":{"dot":[0.24,3]}},"ult":{"trig":[["and",["foeLow",2,0.5],["allyLow",0.4]]]}}
+ }
+}

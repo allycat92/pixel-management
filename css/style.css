@@ -97,6 +97,10 @@ button, input { font-family: inherit; font-size: inherit; }
   background: transparent; color: var(--muted); border: 0; border-right: 2px solid var(--line);
   padding: 8px 12px; cursor: pointer;
 }
+.tabs-hint { display: none; }
+@media (max-width: 520px) {
+  .tabs-hint { display: block; text-align: right; padding: 2px 6px; margin: 0; }
+}
 .tab:last-child { border-right: 0; }
 .tab:hover { color: var(--ink); background: var(--panel-2); }
 .tab.active { color: var(--bg); background: var(--accent); }
@@ -117,6 +121,9 @@ h3 { font-size: 14px; margin: 8px 0; }
 .empty { color: var(--muted); text-align: center; padding: 24px; }
 .grow { flex: 1; min-width: 0; }
 .row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+#skip-day[hidden], #grace-chip[hidden] { display: none; }   /* .btn·.chip 의 display 가 hidden 속성을 덮지 않게 (귀환까지 넘기기·유예 표시) */
+.grace-chip { margin-left: 6px; cursor: help; }
 
 /* 버튼 */
 .btn {
@@ -149,7 +156,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .merc-card.injured { border-color: #8f2d3a; }
 .desc { margin: 0; }
 
-.cls, .qtype, .trait, .tag { display: inline-block; padding: 0 5px; font-size: 11px; border: 1px solid var(--shadow); }
+.cls, .qtype, .trait, .apt, .tag { display: inline-block; padding: 0 5px; font-size: 11px; border: 1px solid var(--shadow); }
 .cls-warrior { background: #9c3b2e; }
 .cls-archer { background: #3f7a3a; }
 .cls-mage { background: #3d4a9c; }
@@ -195,6 +202,15 @@ h3 { font-size: 14px; margin: 8px 0; }
 .pip.on { background: var(--gold); }
 .facility .name { font-weight: bold; }
 
+/* 연대기 (M8) */
+.history .era { gap: 6px; max-width: 760px; }
+.era-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--gold); }
+.era-text, .truth { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.truth.open { padding: 6px 8px; border-left: 3px solid var(--gold); background: rgba(217, 164, 65, 0.08); }
+.truth.open .tag { margin-left: 6px; }
+.truth.locked { padding: 2px 8px; border-left: 3px dashed var(--line); }
+.province-desc { margin: 2px 0; line-height: 1.5; }
+
 /* 일지 */
 .log { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .log-line { padding: 4px 6px; border-bottom: 1px dashed var(--line); }
@@ -235,6 +251,18 @@ h3 { font-size: 14px; margin: 8px 0; }
 .c-mid { color: var(--gold); }
 .c-bad { color: #f0955a; }
 .c-worst { color: var(--bad); }
+/* 전투 모드의 예상 전황 도움말과 출정 창 단계 */
+.forecast-help { margin-bottom: 10px; }
+.forecast-help summary { width: fit-content; cursor: pointer; color: var(--gold); }
+.forecast-help summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.forecast-help p { margin: 6px 0 0; }
+.forecast-line b { font-size: 1.15em; }
+.forecast-word { white-space: nowrap; }
+.quest-info > div.forecast-cell { flex-direction: column; align-items: flex-start; gap: 0; }   /* 예상 단어 아래 줄에 「1개 부대 기준」 (Q48) */
+.forecast-cell > .small { white-space: nowrap; }
+.forecast-scale { display: flex; gap: 4px; margin: 4px 0 2px; }
+.forecast-scale span { flex: 1; text-align: center; font-size: 11px; padding: 2px 0; border: 1px solid rgba(255,255,255,0.12); border-radius: 3px; opacity: 0.45; }
+.forecast-scale span.on { opacity: 1; font-weight: bold; border-color: currentColor; }
 
 .report { text-align: center; }
 .report-banner {
@@ -250,6 +278,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .report-member .name { font-weight: bold; }
 .report-member.dead .portrait { filter: grayscale(1) brightness(0.6); }
 .report-member > div { display: flex; flex-direction: column; align-items: center; }
+.report-member > .contrib { display: block; text-align: center; } /* ★ 를 기여 글과 한 줄에 */
 .report-rewards { display: flex; justify-content: center; gap: 24px; font-size: 16px; font-weight: bold; }
 .report-rewards span, .report-member .bad { display: inline-flex; align-items: center; gap: 4px; }
 
@@ -278,6 +307,16 @@ h3 { font-size: 14px; margin: 8px 0; }
 .hero-title { color: var(--gold); font-size: 12px; font-weight: bold; }
 .hero-desc { color: var(--gold); margin: 0; }
 .trait.unique { background: #8a6210; color: #fff4b0; }
+/* 대원 자질 배지 (js/unit_rules.js): E·D 낮음 · C 평균 · B·A·S 높음 */
+.apt { cursor: help; font-weight: bold; }
+.apt-E { background: #4a2a2e; color: #d9a0a0; }
+.apt-D { background: #3a3036; color: #c9b4b8; }
+.apt-C { background: #2c2a33; color: #d8d4c8; }
+.apt-B { background: #24452f; color: #a8e6b0; }
+.apt-A { background: #1f3f63; color: #a8d4ff; }
+.apt-S { background: #5a2a78; color: #f3d6ff; border-color: #c9a0e8; } /* 특별 특성 칩(.trait.unique 금색)과 다르게 */
+.clash-line { margin: 2px 0; }
+.nowrap { white-space: nowrap; }
 .bar { display: flex; }
 .bar-bonus { background: #7ed3c8; }
 .stat-val.boosted { color: #7ed3c8; }
@@ -308,6 +347,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 
 .map-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 14px; align-items: start; }
 .map-wrap { border: 2px solid var(--line); box-shadow: 0 0 0 2px var(--shadow); line-height: 0; background: #24305e; }
+.map-region-control { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .world-map { width: 100%; height: auto; aspect-ratio: 320 / 180; cursor: pointer; display: block; }
 .region-info { background: var(--panel-2); border: 2px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .region-info p { margin: 0; }
@@ -317,8 +357,15 @@ h3 { font-size: 14px; margin: 8px 0; }
 
 .battle { display: flex; flex-direction: column; gap: 6px; }
 .battle-head { font-weight: bold; color: var(--gold); }
+.battle-region, .stat-token { white-space: nowrap; }
 /* 640x360 캔버스를 정수 배율(1배, 고해상도 화면에선 2배)로 보여 도트가 고르게 찍히게 한다. 좁은 화면에서만 줄어든다. */
 .battle-canvas { width: 100%; height: auto; aspect-ratio: auto 320 / 180; border: 2px solid var(--shadow); display: block; image-rendering: pixelated; box-sizing: border-box; }
+/* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
+.battle-canvas.sym { image-rendering: auto; }
+.battle-stage.sym .cutin { display: none; }
+.sym-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); }
+.sym-legend span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.sym-legend canvas { width: 22px; height: 22px; image-rendering: auto; }
 .battle-timer { float: right; color: var(--muted, #b8a98a); font-weight: normal; }
 .modal-body:has(.battle) { max-width: 760px; }
 .battle-roster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
@@ -327,7 +374,10 @@ h3 { font-size: 14px; margin: 8px 0; }
 .troops.side-enemy .troops-title { color: var(--bad); }
 .troop { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 30px; gap: 4px; align-items: center; }
 .troop-sw { width: 8px; height: 8px; border: 1px solid var(--shadow); }
-.troop-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.troop-name { word-break: keep-all; }
+@media (max-width: 520px) {
+  .troop { grid-template-columns: 8px minmax(0, 1fr) 22px 23px; }
+}
 .troop.mine .troop-name { color: var(--gold); }
 .troop-bar { height: 4px; background: #4a2a2a; position: relative; }
 .troop-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7ed37e; transition: width .2s; }
@@ -363,6 +413,11 @@ h3 { font-size: 14px; margin: 8px 0; }
 .skill.awake { background: #8a6210; color: #fff4b0; border-color: var(--gold); }
 .cond-line { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 6px; }
 .cond-bar { min-width: 40px; }
+.battle-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding-top: 3px; border-top: 1px solid var(--line); }
+.battle-line .bs { display: inline-flex; align-items: baseline; gap: 4px; }
+.battle-line .bs b { color: var(--ink); font-weight: normal; }
+.battle-line .bs-title { color: var(--gold); }
+.battle-line .cond-chip { margin-left: auto; cursor: help; }
 .cond { font-size: 11px; padding: 0 4px; border: 1px solid var(--shadow); background: #241b29; }
 .f-fresh { color: var(--good); } .bar-fill.f-fresh { background: #7ed37e; }
 .f-tired { color: var(--gold); } .bar-fill.f-tired { background: #f2c94c; }
@@ -389,6 +444,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; font-size: 11px; background: #241b29; border: 1px solid var(--line); }
 .chip.good { color: var(--good); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--gold); }
+.chip.bold-star { color: var(--gold); margin-left: 4px; }
 .warn { color: var(--gold); }
 .ftag { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px 0 2px; font-size: 11px; background: #241b29; border: 1px solid var(--fc); border-left-width: 3px; }
 .parties { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 2px 0; }
@@ -401,11 +457,17 @@ h3 { font-size: 14px; margin: 8px 0; }
 .company-head { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--cc) 30%, transparent), transparent); }
 .company-head .flag { margin-top: 2px; }
 .cname { font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 4px; }
-.company-status { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 120px; }
+.company-status { word-break: keep-all; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 120px; }
 .cohesion { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; margin-top: 3px; }
 .f-cohesion { background: #7ed3c8; } .f-loyal { background: #c8a8f0; }
 .members { display: flex; flex-direction: column; }
-.mrow { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.mrow {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px;
+  border: 0; border-top: 1px solid var(--line); background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.mrow .grow > span { display: block; }
+.mrow:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .mrow:hover { background: #3f3248; }
 .mrow.quest { opacity: 0.7; }
 .mname { font-size: 13px; }
@@ -452,6 +514,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 
 .faction-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .faction-card { border-top: 4px solid var(--fc); }
+.faction-crest { width: 32px; height: 32px; flex: none; image-rendering: auto; }
 .standing { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
 .stand-bar { position: relative; height: 10px; background: #1b1420; border: 1px solid var(--shadow); }
 .stand-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
@@ -461,6 +524,10 @@ h3 { font-size: 14px; margin: 8px 0; }
 .s-hostile { color: var(--bad); } .s-cold { color: #f0955a; } .s-neutral { color: var(--ink); }
 .s-friendly { color: #b8e0a0; } .s-trusted { color: var(--good); } .s-ally { color: #7ed3c8; }
 .rel-chips .chip { font-size: 10px; }
+.minor-fold { margin-top: 12px; }
+.minor-fold > .faction-grid { margin-top: 10px; }
+.minor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; padding: 6px 8px; border: 2px solid var(--line); }
+.minor-row .chip { font-size: 11px; }
 .r-war { color: #fff; background: #8f2d3a; } .r-hostile { color: var(--bad); } .r-tense { color: var(--gold); }
 .r-peace { color: var(--muted); } .r-ally { color: var(--good); }
 .war-row .grow { display: flex; flex-direction: column; gap: 3px; }
@@ -485,6 +552,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 /* ───────── 평판 혜택 / 전쟁 의뢰 ───────── */
 .chip.loan { margin-left: 6px; color: var(--gold); border-color: var(--accent); }
 .chip.war { margin-left: 4px; background: #8f2d3a; color: #fff; border-color: #5e1d26; }
+.chip.faction-chip { border-color: var(--fc); box-shadow: inset 3px 0 0 var(--fc); color: var(--ink); }   /* 봉인의 속삭임 부관의 「<세력> 소속」 배지 (세력 색) */
 .war-gold { color: var(--gold); font-weight: bold; }
 .perks { display: flex; flex-direction: column; gap: 1px; }
 
@@ -515,6 +583,13 @@ h3 { font-size: 14px; margin: 8px 0; }
 .role-badge { display: inline-block; padding: 0 4px; font-size: 10px; border: 1px solid var(--line); vertical-align: middle; }
 .role-badge.captain { color: #1b1420; background: var(--gold); border-color: #8a6210; }
 .role-badge.unit { color: var(--muted); }
+.role-badge.aide { color: #1b1420; background: #c3c7cf; border-color: #6a707a; box-shadow: inset 0 0 0 1px #f4f6f8; }
+.role-badge.aide.stand-in { color: var(--muted); background: transparent; border-style: dashed; box-shadow: none; }
+.mrow.aide-row .mname .aide-mark { color: #c3c7cf; margin-right: 2px; }
+.mrow.aide-row .mname .aide-mark.stand-in { color: var(--muted); }
+.sk-row.aide-kit .skill { color: #c3c7cf; }
+.company-slots { margin: 2px 0; }
+.company-slots .slot-empty { color: var(--muted); border: 1px dashed var(--line); padding: 2px 6px; display: inline-block; margin: 2px 0; }
 .merc-card.captain { border-color: var(--gold); box-shadow: inset 0 0 0 1px #8a6210; }
 .skill.lead { background: #3a2a10; border-color: var(--gold); color: var(--gold); }
 .skill.master { background: #3a1a3a; border-color: #d0b0f0; color: #f0e0ff; }
@@ -525,7 +600,7 @@ h3 { font-size: 14px; margin: 8px 0; }
 .unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .unit-card { display: flex; flex-direction: column; gap: 6px; }
 .unit-card .card-foot { margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap; }
-.class-tree { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 10px; }
+.class-tree { word-break: keep-all; display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 10px; }
 .tree-col { display: flex; flex-direction: column; gap: 8px; }
 .tree-col:nth-child(n+2) { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
 .tree-col:nth-child(n+2) .tree-title { grid-column: 1 / -1; }
@@ -556,7 +631,15 @@ h3 { font-size: 14px; margin: 8px 0; }
 .starter-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .starter-card .btn { margin-top: auto; }
 .starter-card .pitch { font-style: italic; color: var(--gold); }
+.starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
+.diff-badge.d1 { color: #1b1420; background: #8fd18a; border-color: #3f7a3a; }
+.diff-badge.d2 { color: #1b1420; background: #e8c86a; border-color: #8a6210; }
+.diff-badge.d3 { color: #f4f0e8; background: #a8433a; border-color: #5e1f1a; }
+body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .modal-body:has(.starter-choices) { max-width: 900px; }
+@media (min-width: 761px) {
+  .modal-body:has(.starter-choices) .event-art { max-height: 130px; }
+}
 @media (max-width: 760px) { .starter-choices { grid-template-columns: 1fr; } }
 .story-banner.captain-banner { background: #3a2a10; color: var(--gold); }
 
@@ -569,15 +652,37 @@ h3 { font-size: 14px; margin: 8px 0; }
 .skill.act.special { background: #3a2a10; border-color: var(--gold); color: var(--gold); }
 .skill.passive { background: #1a2a3a; border-color: #7fd6e8; color: #bfeaf4; }
 .skill-list.compact .sk-row { flex-direction: column; gap: 0; }
+/* 전투 패시브 (5인 용병대 P2): 역할 글자, ◆ = 하는 일을 바꾸는 패시브 */
+.skill.passive.battle-p { background: #1d2a22; border-color: #7ed37e; color: #cdeccd; }
+.skill.ult { background: #3a1420; border-color: #f2c94c; color: #ffe08a; }
+.ult-tag { color: #ffd84a; font-weight: bold; }
+.cutin.ult { border-top-color: #ff6a4a; border-bottom-color: #ff6a4a; }
+.cutin.ult .cutin-skill { color: #ffd84a; font-size: 22px; }
+.cutin.foe { background: linear-gradient(270deg, rgba(48, 12, 16, 0.92) 0%, rgba(48, 12, 16, 0.75) 60%, rgba(48, 12, 16, 0) 100%); justify-content: flex-end; }
+.cutin.foe .cutin-skill { color: #ff9a8a; }
+.cutin.play.short { animation-duration: 0.6s; }
+/* 끝맺음에 합친 궁극기 띠 (GPT D4 #1): 한 줄로 — 좁은 화면(390px)에서 두 줄로 넘쳐 띠 밖으로 나가지 않게 작게, 넘치면 말줄임 */
+.cutin.merged .cutin-text { min-width: 0; flex: 1 1 auto; }
+.cutin.merged .cutin-name, .cutin.merged .cutin-skill { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cutin.ult.merged .cutin-skill { font-size: clamp(12px, 3.4vw, 18px); }
+.cutin.foe.merged .cutin-text { text-align: right; }
+.p-role { color: #a7c7a7; font-size: 0.92em; }
+.p-role.act { color: #f2d29a; }
+.sk-sub { margin-top: 2px; }
+.promo-passive { border-top: 1px dashed #3a4a3a; margin-top: 3px; padding-top: 3px; line-height: 1.35; }
 .cap-card .pitch, .starter-card .pitch { font-style: italic; color: var(--gold); }
+.starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
+.diff-badge.d1 { color: #1b1420; background: #8fd18a; border-color: #3f7a3a; }
+.diff-badge.d2 { color: #1b1420; background: #e8c86a; border-color: #8a6210; }
+.diff-badge.d3 { color: #f4f0e8; background: #a8433a; border-color: #5e1f1a; }
 .tree-col.masters { grid-template-columns: 1fr 1fr 1fr 1fr !important; }
 .class-tree { grid-template-columns: 1fr 2fr 4fr; }
 .modal-body:has(.class-tree) { max-width: 1180px; }
-.starter-choices { grid-template-columns: repeat(3, 1fr); max-height: 70vh; overflow-y: auto; }
 @media (max-width: 980px) { .tree-col.masters { grid-template-columns: 1fr 1fr !important; } .class-tree { grid-template-columns: 1fr; } }
 .challenge { background: #241b29; border-left: 3px solid var(--gold); padding: 4px 6px; display: flex; flex-direction: column; gap: 1px; }
 .cap-card.st-challenge { border-color: #c58f1e; }
 .cap-status.s-challenge { color: var(--gold); }
+.cap-merit { color: var(--gold); margin: 2px 0 4px; }
 
 /* ───────── 일러스트 ───────── */
 img.art { image-rendering: pixelated; display: block; }
@@ -585,10 +690,19 @@ img.art { image-rendering: pixelated; display: block; }
 .portrait.art-portrait { width: 64px; height: 64px; }
 .big-portrait.art-portrait { width: 128px; height: 128px; }
 @media (max-width: 640px) { .big-portrait.art-portrait { width: 96px; height: 96px; } }
+
+@media (max-width: 640px) {
+  .top-actions .btn, .merc-detail .btn, .facility .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .merc-detail .merc-card .btns { gap: 8px; }
+  .merc-detail .merc-card .btns .danger { margin-inline-start: 8px; }
+}
 .event-art { width: 100%; height: auto; max-height: 240px; aspect-ratio: 16 / 9; object-fit: cover; border: 2px solid var(--shadow); margin: 6px 0; }
 
 /* 전투 컷인 */
-.battle-stage { position: relative; width: 100%; max-width: 644px; margin: 0 auto; }
+.battle-stage { overflow: hidden; position: relative; width: 100%; max-width: 644px; margin: 0 auto; }
 .cutin { position: absolute; left: 0; right: 0; top: 18%; height: 34%; display: flex; align-items: center; gap: 10px;
   padding: 0 4%; background: linear-gradient(90deg, rgba(27, 20, 32, 0.92) 0%, rgba(27, 20, 32, 0.75) 60%, rgba(27, 20, 32, 0) 100%);
   border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); opacity: 0; pointer-events: none; transform: translateX(-30%); }
