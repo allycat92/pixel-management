@@ -251,7 +251,7 @@ const RANKS = [
 //         특별 용병(영웅)은 레벨로 (≥20 최상급 · ≥10 상급, Game.examTier). 등급 = min(명성 등급, 심사 등급 s.gateRank) (Game.rankIndex)
 //   midRep: 전투 모드 중반 명성 덤 (옛 null = Stats.KN.BM_MID_REP 2.25 그대로, 새 표 1.0 — 가장 높을 때 ×2)
 //   sealGate: 큰 봉인 준비 { rank, clauses, backstopDay } (옛 null = 없음). 길드가 rank 등급 + clauses 를 갖추기 전에는 큰 재앙이 깨어날 봉인이
-//         버틴다 (s.sealWait, js/faction.js sealHold). backstopDay 일이 지나면 준비와 상관없이 깨진다. 봉인의 속삭임이 깨는 봉인(그 세력이 몬 봉인·
+//         버틴다 (s.sealWait, js/faction.js sealHold). backstopDay 일이 지나면 준비와 상관없이 깨진다 (null = 뒷문 없음, 준비될 때까지 버팀). 봉인의 속삭임이 깨는 봉인(그 세력이 몬 봉인·
 //         180일 붕괴)도 같은 길이라 준비를 기다린다. tbWait: 속삭임의 발동 판정(100~130일)까지 준비된 날부터 같은 길이의 창으로 미룬다.
 //         false(기본): 옛 창 그대로 — 봇 전투 16판에서 true 는 준비된 날 버티던 봉인이 없던 4판이 구원 305~352일로 밀렸다 (false 는 15판 197~262일 · 해방 1판)
 // 도구는 스크립트 앞머리에 var RANK_KNOBS = { pace: { exam: null } } 처럼 두어 덮어쓴다 (봇: SIM_RANK_KNOBS). 옛 표 전부: tools/sim/profiles/old_rank.json
@@ -262,7 +262,8 @@ const RANK_TUNING = {
   pace: {
     exam: { B: [[1, 1, 12, 10], [2, 0, 8, 0]], A: [[1, 2, 22, 20], [3, 1, 15, 0]], S: [[3, 2, 35, 30], [5, 1, 25, 0]] },
     midRep: 1.0,
-    sealGate: { rank: 'S', clauses: [[3, 2, 50, 45], [5, 2, 46, 0]], backstopDay: 300, tbWait: false },
+    // S1 (GPT D21d, 주인 12-05): 직속 5개 단 각각 최상급·평균 50 + 주력 3개 52·대장 45. 날짜 뒷문 없음 (null)
+    sealGate: { rank: 'S', clauses: [[3, 2, 52, 45], [5, 2, 50, 0]], backstopDay: null, tbWait: false },
   },
 };
 // 덮어쓰기: 시설 표와 같은 규칙 (mergeTune — 위)

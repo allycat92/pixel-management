@@ -549,7 +549,7 @@ const U = {
     //    저장 왕복 뒤 날짜 뒷문(300일 뒤)에 깨진다
     {
       const { G, ctx, s } = fresh(9301);
-      const backstop = V(ctx, 'RANK_PACE.sealGate.backstopDay');
+      let backstop = V(ctx, 'RANK_PACE.sealGate.backstopDay');
       s.day = 60; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
       corner(s, 'elves'); G.breakSeal(G.sealByKey('root'), 'elves');
       G.breakSeal(G.sealByKey('frosttomb'), 'north');   // 반란 길처럼 날마다 다시 불러도 겹치지 않는다
@@ -561,6 +561,11 @@ const U = {
       check(s.tiebreak && s.tiebreak.skip === 100 && s.sealWait && !s.sealReady, 'a held great seal blocks the whisper like a risen calamity (skip on day 100); the seal still holds', JSON.stringify({ tb: s.tiebreak, w: !!s.sealWait }));
       check(reload(G), 'seal wait round-trips through save/load');
       const S2 = G.state;
+      if (backstop == null) {   // 기본은 뒷문 없음 (주인 12-05): 아주 늦어도 준비 전에는 버틴다. 그 뒤 시험용 뒷문 300 으로 옛 길도 본다
+        S2.day = 900; G.sealWaitDaily();
+        check(!!S2.sealWait && !S2.calamity && !S2.sealReady, 'no backstop (null): still holds on day 900', JSON.stringify({ w: !!S2.sealWait, r: S2.sealReady }));
+        V(ctx, 'RANK_PACE.sealGate.backstopDay = 300'); backstop = 300;
+      }
       S2.day = backstop; G.sealWaitDaily();
       check(!!S2.sealWait && !S2.calamity, `holds on day ${backstop}`);
       S2.day = backstop + 1; G.sealWaitDaily();
@@ -576,10 +581,10 @@ const U = {
     {
       const { G, ctx, s } = fresh(9302);
       s.day = 80; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
-      s.rep = 100000; top(G, ctx, 5, 50, 46);
+      s.rep = 100000; top(G, ctx, 5, 55, 46);
       for (let d = 81; d <= 83; d++) { s.day = d; G.gateDaily(); }
       check(G.rankIndex() === 6 && !!s.sealWait, 'rank S after three exam days, the seal still held (checked once a day)', `${G.rankIndex()}`);
-      s.mercs.filter((m) => !G.isCaptain(m) && m.level === 50).slice(0, 1).forEach((m) => { m.level = 45; });   // 한 용병단만 평균 48.75 — 조항(3개 50 · 5개 46)은 그대로 찬다
+      s.mercs.filter((m) => !G.isCaptain(m) && m.level === 55).slice(0, 1).forEach((m) => { m.level = 50; });   // 한 용병단만 평균 53.3 — 조항(3개 52 · 5개 50)은 그대로 찬다
       s.day = 84; G.sealWaitDaily();
       check(s.calamity === 'dead' && s.sealReady && s.sealReady.by === 'guild' && s.sealReady.day === 84, 'guild ready: the held seal breaks that day', JSON.stringify({ c: s.calamity, r: s.sealReady }));
       s.mercs.filter((m) => !G.isCaptain(m)).forEach((m) => { m.companyId = null; });
@@ -594,7 +599,7 @@ const U = {
       V(ctx, 'RANK_PACE.sealGate.tbWait = true');
       for (let d = 100; d <= 140; d++) { s.day = d; G.sealWaitDaily(); G.tiebreakDaily(); }
       check(!s.tiebreak && !s.sealReady, 'tbWait: no whisper decision before readiness', JSON.stringify(s.tiebreak));
-      s.rep = 100000; top(G, ctx, 5, 50, 46);
+      s.rep = 100000; top(G, ctx, 5, 55, 46);
       for (let d = 150; d <= 152; d++) { s.day = d; G.gateDaily(); }
       s.day = 160; G.sealWaitDaily(); G.tiebreakDaily();
       const W = V(ctx, 'WORLD.tiebreaker.rules.window');
@@ -610,7 +615,7 @@ const U = {
         s.day = tb.day + CO.after; G.tiebreakUpkeep(tb);
         const N = V(ctx, 'WORLD.tiebreaker.news.collapse');
         check(!tb.collapsed && !s.sealWait && !s.calamity && !logs(s, new RegExp(N.title)) && !logs(s, /버팁니다/), 'not ready: no collapse news, no held seal', JSON.stringify({ c: tb.collapsed, w: s.sealWait, cal: s.calamity }));
-        s.rep = 100000; top(G, ctx, 5, 50, 46);
+        s.rep = 100000; top(G, ctx, 5, 55, 46);
         for (let d = 1; d <= 3; d++) { s.day = tb.day + CO.after + d; G.gateDaily(); }
         s.day++; G.sealWaitDaily(); G.tiebreakUpkeep(tb);
         check(tb.collapsed === s.day && !!s.calamity && logs(s, new RegExp(N.title)) === 1 && !logs(s, /버팁니다/), 'ready: the collapse breaks the seal that day', JSON.stringify({ c: tb.collapsed, cal: s.calamity, r: s.sealReady }));
