@@ -351,13 +351,13 @@ const CAPTAIN_CLASSES = {
     { name: '마력 공명', power: 0.04, cls: { mage: 0.15 }, types: { magic: 0.2 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 마력검 ×1.2
     [SK.melee('마력검', 1.5, 1.0, { aoe: 8 }), SK.shot('비검', 'bolt', 1.6, 80, 8, { hits: 2 })], { str: 1 }),
-  saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
+  saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그녀가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
     { name: '빛의 가호', power: 0.03, cls: { cleric: 0.1 }, party: { death: 0.3, injury: 0.75 } },
     [SK.heal('빛의 손길', 1.45, 70, 1.05), SK.melee('성광 일격', 1.6, 8, { aoe: 14, stun: 0.4 })], { str: 0.5, hp: 0.5 }),
   hexer: cap('저주술사', 'mage', '저주를 사고파는 상인 마녀. 그녀의 저주는 계약서보다 확실하다.', L('#3a1a3a', '#7ed37e', 'hat', 'staff'),
     { name: '저주 거래', power: 0.03, types: { sabotage: 0.2, counterspy: 0.2 }, cls: { mage: 0.1 } },
     [SK.shot('저주탄', 'curse', 1.3, 85, 0.82, { exec: 0.3 }), SK.shot('역병 저주', 'curse', 0.9, 90, 9, { aoe: 22, stun: 0.5 })]),
-  liberator: cap('해방 검투사', 'warrior', '투기장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
+  liberator: cap('해방 검투사', 'warrior', '황야 노예 시장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
     { name: '쇠사슬을 끊은 자', power: 0.07, types: { rescue: 0.2 }, cls: { warrior: 0.06 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 사슬 휘두르기 ×1.05 · 족쇄 부수기 ×1.7 재사용 8초
     // D9 시범 (2026-12-03, GPT-QA D9 측정점 0.917 — 바닥 위, 2단 띠 0.95 아래): was 사슬 휘두르기 ×1.18 · 족쇄 부수기 ×1.92
@@ -423,7 +423,7 @@ const CAPTAIN_CLASSES = {
 
   // ── 갈림길 3:3 새 대장 (4, 주인 12-03) ── 교단 편 둘(정화의 불꽃·향로를 든 척후) + 엘프 편 둘(달빛 샘의 무녀·세계수의 뿌리지기).
   // 그림·문장·걷기 부류 없음 (절차 외형 L() + CAPTAINS look, 문장 null, 걷기는 방식 기본값) — 그림은 나중에 Antigravity 일감
-  purifier: cap('성화 마도사', 'mage', '「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다.', L('#e8dcc0', '#e8622a', 'hood', 'staff'),
+  purifier: cap('성화 마도사', 'mage', '「빛이 닿지 않는 곳은 불로 밝힌다」를 글자 그대로 믿는 교단의 불꽃. 그가 지나간 자리는 오래 탄다.', L('#e8dcc0', '#e8622a', 'none', 'staff'),
     { name: '성화의 가르침', power: 0.04, cls: { mage: 0.12 }, types: { raid: 0.15, magic: 0.15 } },
     // 새 3단 (12-03 갈림길 3:3) — 떠돌이 마법사(1.233) 틀 + 화상: 특기 dot 은 흑수 정예 「늪의 독」 꼴 (js/battle.js 2005)
     [SK.shot('정화의 불씨', 'fire', 1.3, 85, 1.0, { aoe: 12 }), SK.shot('화형의 원', 'fire', 1.5, 90, 9, { aoe: 24, dot: [0.4, 5] })], { int: 1 }),
