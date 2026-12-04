@@ -280,4 +280,32 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 자체 점검: 계획서 §3 1~5 통과(콘솔 0건, 로딩 1.86~1.90s, 구 저장·전투 리플레이·390px 모바일·폴백 통과), 6 결정성(`export_v2.py --check` 통과, 게임 규칙 파일 0건 수정; Node 미설치 환경으로 시뮬 6종은 M7/Q57 재실행 요청).
 - 상태: push 완료 후 **대기** (Claude M7 + GPT Q57 검수 결론 대기).
 
+---
+
+## A7-lore-captains-heroes — 2026-12-04
+
+> 기준 커밋: `origin/claude/dot-fantasy-management-game-saupju` `a62f204`. 글만 작성 (`js/`·`docs/world_v2/` 미수정).
+> 전문: `docs/agents/reports/antigravity/a7/captains_lore.md` (1 어긋남 표 44건 → 2 46명 인물 설정표 → 3 새 대장 6명 분량 비교 및 보강 대사 초안).
+
+### 요약
+- **발견한 고칠 곳: 총 44건**
+  - 스포일러 누설 · 연표/세계 법칙 충돌 · 인물 내 모순: **14건**
+  - 정본 표기 불일치 · 호칭 · 시제 · 화기 표현: **10건**
+  - 옛 대륙(13지방) 영지 키 잔재 및 v2 전용 영지 미연결: **15건** (`js/world.js` `installWorld`가 스토리 영지를 재매핑하지 않아 그대로 노출됨)
+  - 새 대장 6명 갈림길(3:3) 맞수 언급 · 지리 동선 보강 권장: **5건**
+- **새 대장 6명 분량 집계**: 기존 영입 대장 24명과 **장 수(2장)·대사 줄 수(7줄)** 완전 동일(글자 수는 새 6명 평균 ~497자로 기존 ~373자보다 풍부). 다만 먼저 들어온 4명(`purifier`·`censer`·`mooncaller`·`rootkeeper`)은 3:3 갈림길 맞수 진영 언급이 비어 있어 `intro` 보강 및 `depart`(맞수 합류로 떠날 때 1줄) 초안을 함께 제안했다.
+
+### 가장 심한 5개
+1. **`js/content.js:789` 우르그(`titan`) `intro` — `SPOILERS.md` #6 직접 누설**: 1장(`story:titan:0`) 완료 전에 `거인의 피를 이은 부족은 이제 나 하나다`를 먼저 밝혀 버린다.
+2. **`js/content.js:280` 아스텔(`astel`) 2장 `before` — `SPOILERS.md` #9 조기 단정**: 2장 완료(`story:astel:1`) 전 금지인 「교단 심문관의 마탑 방화」를 2장 시작 전 대사에서 스승 노트에 적혀 있다고 확정한다.
+3. **`js/content.js:159-161` 세라핀(`seraphine`) 1장 — `AR 412` 수도원 침몰 연표 충돌**: 591년 전 이미 늪에 잠긴 `가라앉은 수도원`(`mist`)에 현재 역병이 돌고 살아 있는 `수도원장님`이 묵주를 준 것처럼 서술된다.
+4. **`js/content.js:771-772` 루치아(`lightbearer`) 2장 & `js/content.js:607,609` 모르데카이(`demonhunter`) 1·2장 — 봉인 연표 및 마족/언데드 분리 충돌**: 봉인의 해(AR -15)부터 있던 `검은 제단`을 새로 세워진 것처럼 말하고, 안개 늪 마계의 문(마왕군)과 서리 협곡 서리 무덤(망자 군단)이 세계 1처럼 섞여 있다.
+5. **`js/classes.js:354,360,500` & `js/content.js:536-537` — 인물 설정·성별·배경 직접 충돌**: 엘리노어(`saintknight`)를 남성 대명사(`그가`)로 표기, 카토(`liberator`) 직업 설명을 그롬과 겹치는 `투기장`으로 오기, 활 한 자루뿐이라던 마리솔(`marisol`)에게 `권총 사격`/`포격 지원` 부여, 세렌 부두 두목 모로(`shadowlord`)가 아스트라 왕국 `왕도 빈민가`를 「내 구역」이라 부름.
+
+## A7 — REVIEW
+- 납품 파일: `docs/agents/reports/antigravity/a7/captains_lore.md`, `docs/agents/reports/antigravity.md` (`## A7-lore-captains-heroes`).
+- 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
+- 다음 차례: `A6-ui-renewal-polish` (코드 고침 먼저 진행).
+
+
 
