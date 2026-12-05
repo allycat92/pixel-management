@@ -109,7 +109,7 @@ const BattleSym = (() => {
     embCache.set(key, out);
     return out;
   }
-  // 세력 문장 한 장 (새 캔버스, 그림이 없거나 아직 안 불러졌으면 null) — js/ui-tabs.js 세력 카드
+  // 세력 문장 한 장 (새 캔버스, 그림이 없거나 아직 안 불러졌으면 null) — 외부 캔버스 용도
   function crest(f, px) {
     const src = emblemCanvas('ui/faction_crests', CRESTS.indexOf(f), px);
     if (!src) return null;
@@ -815,5 +815,6 @@ const BattleSym = (() => {
     return box;
   }
 
-  return { create, legend, load, save, KEY, crest };
+  const KEYS = { EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS };
+  return { create, legend, load, save, KEY, crest, KEYS };
 })();

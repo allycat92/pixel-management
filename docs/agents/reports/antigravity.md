@@ -374,6 +374,41 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
 - 남은 일감(`A3 FIX` 레오폴트 초상화, `A4` 상징물 11칸, `A6` 시설 7종 회화풍 재작업)은 모두 `image-generator` HTTP 429 한도 해제 뒤 이어서 진행 예정.
 
+---
+
+## A6-ui-renewal-polish (2차: Q60 FIX + 회화풍 UI 아이콘 4종 완성) — 2026-12-05
+
+> 기준: `origin/claude/dot-fantasy-management-game-saupju` `ba63347` 병합 완료 + `docs/agents/tasks/A6-ui-renewal-polish.md` **THIS ROUND (GPT Q60 FIX)** + 계획서 **§5 #6·#9·#12**.
+> 변경 파일(계획서 §4 범위 엄수, 게임 규칙 파일 수정 0건): `js/ui.js`, `js/ui-tabs.js`, `assets/art/ui/{facility_icons,item_icons,ui_icons,trait_icons}.png`, `docs/agents/reports/antigravity/a6/*`, `docs/agents/reports/antigravity.md`.
+
+### 1. GPT Q60 FIX — 출격 알약·HUD 파견 가능 판정 통일
+- `js/ui.js`에 공용 helper **`contractReadyCompanies(c)`** 추가 및 `UI.h`로 내보내어, `js/ui-tabs.js` `contractCard(c)`의 `free`와 `js/ui.js` `renderTop()`의 출격 알약(`#ready-pill`)·HUD(`#guild-hud-grid`)가 **완전히 동일한 판정**(`!co.missionId && (co.own ? Game.availableMembers(co).length > 0 : !Game.extRefusal(co, c))`)을 공유하도록 통일했다.
+- 게시된 의뢰 중 수락 가능한 팀이 하나라도 있는 의뢰 수(`dispatchableContracts`)가 `0`이면 대기 중인 외부단이 있더라도 알약을 초록(`ok`)·「출격 가능」·`contracts` 이동으로 띄우지 않고, 비초록(`warn`) **`대기 중 · 맡을 의뢰 없음`**으로 표시하며 클릭 시 **`companies` 탭**으로 이동한다. HUD 의뢰 카드 보조 문구도 **`대기 중이나 맡을 수 있는 의뢰 없음`**으로 맞췄다.
+- 주점 캔버스는 Q60 확정(`512×192`, `object-fit: contain`, 비율 유지·잘림 없음) 그대로 유지했다.
+
+### 2. 회화풍 UI 아이콘 4종 전면 재제작 (반투명 가장자리 0px · 실크기 검수)
+기존 128px 상징물(`class_emblems.png`: 반투명 0px, 순검정 비율 0.0040)과 톤·알파 규격을 맞춘 회화풍 128px 아틀라스 4종을 모두 교체했다(필수 시설 7종 포함 4종 전체 완성, 굵은 검은 벡터 외곽선·반투명 가장자리 0px, 기존 캐릭터 상징물 재사용 0건):
+1. **`assets/art/ui/facility_icons.png`** (896×128, 7×1, `semi=0`, `near_black=0.0074`): 숙소(나무 침대+등불), 병영(교차 도끼창+투구), 훈련장(짚 허수아비+목검), 의무실(돌 절구+약병+약초), 모집소(맥주잔+주점 등불), 정보망(밀랍 봉인 의뢰판+깃펜), 대장간(타오르는 화덕+망치·집게).
+2. **`assets/art/ui/item_icons.png`** (896×256, 7×2, `semi=0`, `near_black=0.0099`): 검·활(시위 보존)·지팡이·곡날 단검(검과 실루엣 완전 분리)·철퇴·판금·가죽·로브·반지·아뮬렛·약초 11종 회화풍 + 빈 칸 3종(`slot_weapon`·`slot_armor`·`slot_trinket`) 고대비 단색 실루엣(`#9a90a6`/`#b0a6bc`, `#16121b` 대비 >5:1).
+3. **`assets/art/ui/ui_icons.png`** (896×256, 7×2, `semi=0`, `near_black=0.0032`): 금화·별·해골·교차검·왕관·부관 방패·명소 기둥·깃털·지부 깃발·두루마리·자물쇠·경고·승급 꺾쇠·부상 붕대/약병 14종.
+4. **`assets/art/ui/trait_icons.png`** (896×256, 7×2, `semi=0`, `near_black=0.0016`): 용맹(사자)·강골(둥근 방패)·행운(주사위)·천재(천체의 나침반 반지)·탐욕(금화 주머니)·성실(모래시계)·겁쟁이(날개 장화)·게으름(베개·수면모) 8종.
+- 실크기 축소 비교 시트: **`docs/agents/reports/antigravity/a6/a6_icons_at_size.png`** (38·32·20·14px 어두운 패널 위 `class_emblems`와 나란히 대조) + 갱신된 10화면 스크린샷 **`docs/agents/reports/antigravity/a6/01_starter_after.png` ~ `10_merc_modal_after.png`** 육안 검수 완료.
+
+### 3. 최종 검증 결과 (Chrome 1280×800 + 390px + `export_v2.py --check`)
+- **Q60 재현 (외부단 전원 거부 → 충성도 75 해제)**:
+  - D1 직속 전원 부상 + 외부단(`disposition:'faction', sympathy:'crown', loyalty:45`) + 왕국 대상 의뢰 1건만: `refusal45=true`, 활성 파견 버튼 **0건**, 알약 `ready-pill warn` **`대기 중 · 맡을 의뢰 없음`** → 클릭 시 **`companies`**, HUD 보조 문구 **`대기 중이나 맡을 수 있는 의뢰 없음`** — **통과**.
+  - 충성도만 **`75`**로 변경: `refusal75=false`, 활성 파견 버튼 **1건**, 알약 `ready-pill ok` **`외부 대기 1 (직속 0/1)`** → 클릭 시 **`contracts`**, HUD 보조 문구 **`수락 가능 1건 · 의뢰 탭에서 파견`** — **통과**.
+- **Q57 재현 3건 재확인**: ① 외부단 수락 가능 시 `ready-pill ok` + `contracts` 이동 **통과**, ② 의뢰 탭 깊은 스크롤 후 첫 파견 버튼 초점 `btnTop=359 >= topbarBottom=64` **통과**, ③ 긴 경고 소식줄 잘림 0 + `일지` 이동 **통과**.
+- **M7 재현 2건 재확인**: ① `Art.has=()=>false` 및 `assets/art/ui/*.png` 404 모두 `null` 텍스트 0·코드 도트 폴백 7/7 정상, ② 전투 연출 중 HUD 스포일러 0(`unchangedDuringBattle=true`) — **통과**.
+- **수치·안정·결정성**: 주점 `512×192`(`object-fit: contain`), 폰트 `12px`, `?v=` 캐시 주소, 첫 로딩 `0.57s`, 콘솔/런타임 오류 **0건**(404 테스트 포함), 모바일 390px 가로 넘침 **0px**, `tools/world/export_v2.py --check` 통과(`v2.js`·`v2_map.js` ok), 게임 규칙 파일 수정 **0건**. *(Node 미설치 PC — 결정성 시뮬 6종은 총괄이 돌림.)*
+
+## A6 — REVIEW
+- 브랜치: `agent/antigravity`
+- 내용: GPT Q60 FIX(출격 알약·HUD·의뢰 카드 파견 가능 판정 단일 helper 통일) + 회화풍 128px UI 아이콘 아틀라스 4종 전체 완성(시설 7·장비 14·공통 UI 14·특성 8, 반투명 가장자리 0px) + 실크기 검수 시트(`docs/agents/reports/antigravity/a6/a6_icons_at_size.png`) + 10화면 스크린샷 갱신.
+- 검증: Q60·Q57 3건·M7 2건·390px 모바일·`export_v2.py --check` 모두 통과, 콘솔 오류 0건, 게임 규칙 파일 수정 0건(결정성 시뮬 6종은 총괄이 돌림).
+- *(참고: 선행 아트 일감 `A3 FIX` 레오폴트 v2 초상화 및 `A4` 신규 문장 11종은 별도 `art-inbox` 브랜치 `afdb2a2`로 납품 완료.)*
+
+
 
 
 

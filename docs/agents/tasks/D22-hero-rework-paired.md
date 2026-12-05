@@ -5,12 +5,14 @@
 - 코드는 총괄이 넣었다(H1–H3, 새 판 표시 `s.paceRule = 4`). **게임 코드(`js/`)는 고치지 않는다.** 값은 환경 변수로만.
 - 기준: 이 일감을 올린 게임 브랜치 커밋.
 
+> md5 기준은 12-05 나린 4단 상향(`1a42880`) 뒤 값이다. 이 커밋보다 앞의 게임 브랜치로 재지 말 것. 측정 전에 표의 md5 부터 맞는지 확인.
+
 ## 스위치·md5
 | 판 | 환경 | md5 (`SIM_JSON=1 node tools/sim/bot.js 6 200 \| md5sum`) |
 |---|---|---|
-| 끔 | (없음) | `e0c584775c2830842607ee74244d8928` (그대로여야 함) |
-| paceRule 3 (12-05 이전 켬) | `SIM_PACE_KNOBS='{"on":true,"rule":3}'` | `5881352432e6d3f74604b419de77c30e` (그대로) |
-| paceRule 4 + 옛 영웅 | `SIM_PACE_KNOBS='{"on":true}' SIM_HERO_KNOBS="$(cat tools/sim/profiles/old_hero.json)"` | `5881352432e6d3f74604b419de77c30e` (최종 결전 사천왕은 굴림 판정 4슬롯이라 200일 안에선 같음) |
+| 끔 | (없음) | `c7fb61411d327a95518b439e6d805444` (그대로여야 함) |
+| paceRule 3 (12-05 이전 켬) | `SIM_PACE_KNOBS='{"on":true,"rule":3}'` | `eb4c31d5909f80ed90988b49ca6d3f03` (그대로) |
+| paceRule 4 + 옛 영웅 | `SIM_PACE_KNOBS='{"on":true}' SIM_HERO_KNOBS="$(cat tools/sim/profiles/old_hero.json)"` | `eb4c31d5909f80ed90988b49ca6d3f03` (최종 결전 사천왕은 굴림 판정 4슬롯이라 200일 안에선 같음) |
 | paceRule 4 (새 기본) | `SIM_PACE_KNOBS='{"on":true}'` | 총괄이 STATUS 에 적은 값 |
 
 - `SIM_HERO_KNOBS` 는 `js/classes.js` `HERO_PACE` 를 덮는다: `{"off":true}` 옛 영웅 규칙, `{"rewards":false}` 장 보상 끔(H1 만), `{"pool":["kai","seraphine","lyra","grom","astel","marisol","oswin"]}` 풀 고정, `gate`·`bond`·`caps`·`growth`·`mul`·`joinLv` 표.
