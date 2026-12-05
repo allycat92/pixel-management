@@ -11,11 +11,17 @@ const WorldMap = (() => {
   function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
+  // 전선 칼·자물쇠: ui_icons 'war'·'lock' 칸 (범례·UI 글과 같은 그림). 아직 안 불러졌으면 아래 코드 그림
+  const atlasIcon = (name, px) => (typeof Art !== 'undefined' && Art.uiIcon ? Art.uiIcon(name, px, true) : null);   // 어두운 1px 테두리 (지도 위에서 읽히게)
   function drawSwords(ctx, x, y) {
+    const ic = atlasIcon('war', 9);
+    if (ic) { ctx.drawImage(ic, x - 2 - (ic.width >> 1), y - (ic.height >> 1)); return; }   // 2px 왼쪽: 칸이 코드 칼보다 넓어 오른쪽 자물쇠와 붙지 않게
     for (let i = 0; i < 6; i++) { px(ctx, x - 3 + i, y - 3 + i, 1, 1, '#ffffff'); px(ctx, x + 2 - i, y - 3 + i, 1, 1, '#ffffff'); }
     px(ctx, x - 3, y + 1, 2, 1, '#d9a441'); px(ctx, x + 2, y + 1, 2, 1, '#d9a441');
   }
   function drawLock(ctx, x, y) {
+    const ic = atlasIcon('lock', 10);
+    if (ic) { ctx.drawImage(ic, x + 1 - (ic.width >> 1), y - 2 - (ic.height >> 1)); return; }
     px(ctx, x - 2, y - 6, 5, 1, '#c9c2b8'); px(ctx, x - 2, y - 5, 1, 2, '#c9c2b8'); px(ctx, x + 2, y - 5, 1, 2, '#c9c2b8');
     px(ctx, x - 3, y - 3, 7, 5, '#1b1420'); px(ctx, x - 2, y - 2, 5, 3, '#d9a441');
   }

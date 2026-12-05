@@ -3624,7 +3624,7 @@ const Battle = (() => {
           blit(ctx, fr, X, Y + Math.round(k * S.h * 0.5), flip);
           ctx.restore();
         }
-        if (u.doomed && dt > 0.4) ctx.drawImage(Sprites.icon('skull', 2), Math.round(X - 8), Y - 22);
+        if (u.doomed && dt > 0.4) { const sk = (typeof Art !== 'undefined' && Art.uiIcon && Art.uiIcon('skull', 16, true)) || Sprites.icon('skull', 2); ctx.drawImage(sk, Math.round(X) - (sk.width >> 1), Y - 14 - (sk.height >> 1)); }   // ui_icons 'skull', 없으면 코드 해골
         continue;
       }
       // 그림자

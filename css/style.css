@@ -834,6 +834,9 @@ img.art { image-rendering: pixelated; display: block; }
 .portrait.art-portrait { width: 64px; height: 64px; }
 .big-portrait.art-portrait { width: 128px; height: 128px; }
 @media (max-width: 640px) { .big-portrait.art-portrait { width: 96px; height: 96px; } }
+/* 지역 보스·재해 수장 큰 그림 (상징물·시트 대기 칸): 일러스트 초상과 같은 칸 크기 (js/ui.js monsterPicture 가 128px 을 인라인으로 준다) */
+.monster-standee { image-rendering: pixelated; }
+@media (max-width: 640px) { .big-portrait.monster-emblem, .big-portrait.monster-standee { width: 96px !important; height: 96px !important; } }
 
 @media (max-width: 640px) {
   .top-actions .btn, .merc-detail .btn, .facility .btn {

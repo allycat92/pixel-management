@@ -139,6 +139,19 @@ const Art = (() => {
     return null;
   }
   const sheetFor = (u) => matchSheet(u, sheet);
+  // 시트의 대기 자세 첫 칸 한 장 (UI 큰 그림용 캔버스, 칸 크기 그대로·캐시). 시트가 없거나 아직 안 불러졌으면 null
+  const idleCache = {};
+  function idleFrame(id) {
+    const s = sheet(id);
+    if (!s) return null;
+    if (idleCache[id] && idleCache[id].img === s.img) return idleCache[id].cv;
+    const f = s.meta.frames && s.meta.frames[anim(s.meta, 'idle').from], [w, h] = s.meta.cell || [];
+    if (!f || !(w > 0) || !(h > 0) || typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(s.img, f[0], f[1], w, h, 0, 0, w, h);
+    idleCache[id] = { img: s.img, cv };
+    return cv;
+  }
 
   // 준비 여부에는 가장 먼저 등록된 후보를 쓴다. 대장 시트가 아직 오는데
   // 일반 직업 시트만 준비됐다고 시작하지 않는다. 실패한 그림은 다음 후보로 넘긴다.
@@ -168,5 +181,54 @@ const Art = (() => {
 
   // manifest 항목 그대로 (없으면 null). 지도 그림(map/erden)의 coast 처럼 그림이 무엇에 맞춰 그려졌는지 볼 때
   const meta = (id) => (id && manifest[id]) || null;
-  return { load, has, img, image, meta, idOf, sheet, anim, sheetFor, beforeBattle, count: () => Object.keys(manifest).length };
+
+  // ───────── 아이콘·상징물 아틀라스 (ui/*: 128px 칸) ─────────
+  // 칸 수는 manifest 의 그림 크기(w/128 × h/128)에서 읽는다 — 아틀라스가 자라도(enemy_emblems_erden 7×4 → 7×8) 코드를 안 고친다.
+  // 크기가 없는 항목이면 null (부르는 쪽이 자기 기본값을 쓴다)
+  const ATLAS_CELL = 128;
+  function grid(id) {
+    const m = meta(id);
+    if (!m || !(m.w > 0) || !(m.h > 0)) return null;
+    return { cols: Math.max(1, Math.round(m.w / ATLAS_CELL)), rows: Math.max(1, Math.round(m.h / ATLAS_CELL)) };
+  }
+  // 아틀라스 i 번 칸을 px×px 캔버스로 (반씩 줄여 작은 크기에서도 덜 뭉개지게, 캐시). 그림이 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 그림
+  // edge: 지도·장면 위 작은 표시용 — 1px 어두운 테두리를 두르고 조금 밝힌다 (캔버스가 사방 1px 커져 (px+2)², 부르는 쪽이 1px 당겨 그린다)
+  const cellCache = new Map();
+  function cell(id, i, px, edge = false) {
+    if (!(i >= 0) || !(px > 0) || typeof document === 'undefined') return null;
+    const key = `${id}#${i}@${px}${edge ? 'e' : ''}`;
+    if (cellCache.has(key)) return cellCache.get(key);
+    const im = image(id), g = grid(id);
+    if (!im || !g || i >= g.cols * g.rows) return null;
+    let src = im, sx = (i % g.cols) * ATLAS_CELL, sy = Math.floor(i / g.cols) * ATLAS_CELL, size = ATLAS_CELL;
+    while (size / 2 >= px) {
+      const half = document.createElement('canvas'); half.width = half.height = size / 2;
+      const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
+      hc.drawImage(src, sx, sy, size, size, 0, 0, size / 2, size / 2);
+      src = half; sx = 0; sy = 0; size /= 2;
+    }
+    let out = document.createElement('canvas'); out.width = out.height = px;
+    const oc = out.getContext('2d'); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(src, sx, sy, size, size, 0, 0, px, px);
+    if (edge) {
+      // 테두리는 진한 픽셀(알파 > 160)만 두른다 — 줄이며 생긴 옅은 가장자리까지 두르면 칼 사이가 메워져 어두운 네모가 된다
+      const sil = document.createElement('canvas'); sil.width = sil.height = px;
+      const sc = sil.getContext('2d'), d = oc.getImageData(0, 0, px, px), sd = sc.createImageData(px, px);
+      for (let k = 0; k < d.data.length; k += 4) if (d.data[k + 3] > 160) { sd.data[k] = 0x1b; sd.data[k + 1] = 0x14; sd.data[k + 2] = 0x20; sd.data[k + 3] = 255; }
+      sc.putImageData(sd, 0, 0);
+      const box = document.createElement('canvas'); box.width = box.height = px + 2;
+      const bc = box.getContext('2d');
+      for (let dy = 0; dy <= 2; dy++) for (let dx = 0; dx <= 2; dx++) if (dx !== 1 || dy !== 1) bc.drawImage(sil, dx, dy);
+      bc.filter = 'brightness(1.35)';   // 필터를 모르는 브라우저는 그냥 그린다
+      bc.drawImage(out, 1, 1);
+      out = box;
+    }
+    cellCache.set(key, out);
+    return out;
+  }
+  // ui/ui_icons 칸 순서 (UI 글 아이콘·길드 홀·지도·전투가 함께 쓴다)
+  const UI_ICON_KEYS = ['coin', 'star', 'skull', 'war', 'crown', 'aide', 'landmark', 'feather', 'branch', 'scroll', 'lock', 'warn', 'promo', 'injured'];
+  // 캔버스용 UI 아이콘 한 칸 (없으면 null → 코드 그림). edge 는 cell 과 같다
+  const uiIcon = (name, px, edge = false) => cell('ui/ui_icons', UI_ICON_KEYS.indexOf(name), px, edge);
+  return { load, has, img, image, meta, idOf, sheet, anim, sheetFor, idleFrame, beforeBattle, grid, cell, uiIcon, UI_ICON_KEYS, count: () => Object.keys(manifest).length };
 })();

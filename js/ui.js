@@ -28,7 +28,7 @@ const UI = (() => {
   }
 
   // ───────── 128px 아틀라스 아이콘 도우미 (A5/A6 UI 리뉴얼, 그림 미로드·404 시 기존 코드 도트·기호로 자동 대체) ─────────
-  const UI_ICON_KEYS = ['coin', 'star', 'skull', 'war', 'crown', 'aide', 'landmark', 'feather', 'branch', 'scroll', 'lock', 'warn', 'promo', 'injured'];
+  const UI_ICON_KEYS = (typeof Art !== 'undefined' && Art.UI_ICON_KEYS) || [];   // ui/ui_icons 칸 순서 (js/art.js)
   const ITEM_ICON_KEYS = ['sword', 'bow', 'staff', 'dagger', 'mace', 'plate', 'leather', 'robe', 'ring', 'amulet', 'herb', 'slot_weapon', 'slot_armor', 'slot_trinket'];
   const FACILITY_ICON_KEYS = ['dorm', 'barracks', 'training', 'infirmary', 'tavern', 'board', 'forge'];
   const TRAIT_ICON_KEYS = ['brave', 'sturdy', 'lucky', 'genius', 'greedy', 'diligent', 'coward', 'lazy'];
@@ -85,8 +85,12 @@ const UI = (() => {
     return null;
   }
 
+  // cols·rows 는 manifest 에 크기가 없을 때의 기본값. 있으면 그림 크기(128px 칸)에서 읽는다 (Art.grid)
   function atlasIcon(artId, idx, cols, rows, px, cls = '') {
     if (idx < 0) return null;
+    const g = typeof Art !== 'undefined' && Art.grid ? Art.grid(artId) : null;
+    if (g) { cols = g.cols; rows = g.rows; }
+    if (idx >= cols * rows) return null;
     const url = atlasUrlReady(artId);
     if (!url) return null;
     const c = idx % cols, r = Math.floor(idx / cols);
@@ -156,6 +160,13 @@ const UI = (() => {
     idx = ENEMY_KEYS_2.indexOf(name);
     if (idx >= 0) return atlasIcon('ui/enemy_emblems_erden', idx, 7, 4, px, cls);
     return null;
+  };
+  // 괴물 큰 그림 (지역 보스 알림·전설의 길드 줄): 전신 도트 시트의 대기 칸(sheet/monster/<이름>, 계획 2026-12-05 §3.3 — 그림이 오면 이것부터)
+  // → 상징물(enemyEmblem) → 코드 괴물(마지막 대체). px: 그림 칸 한 변, cls: 붙일 class, codeScale: 코드 괴물 배율
+  const monsterPicture = (name, px, cls, codeScale) => {
+    const f = typeof Art !== 'undefined' && Art.idleFrame ? Art.idleFrame(Art.idOf.sheet.monster(name)) : null;
+    if (f) { const c = Sprites.clone(f, `${cls} monster-standee`); c.style.width = c.style.height = `${px}px`; return c; }
+    return enemyEmblem(name, px, `${cls} enemy-ic monster-emblem`) || Sprites.clone(Sprites.monster(name, codeScale, 0), cls);
   };
   const classEmblem = (clsKey, px = 44, cls = 'class-ic') => {
     const idx = CLASS_KEYS.indexOf(clsKey);
@@ -829,7 +840,9 @@ const UI = (() => {
     const portraitImg = h
       ? artPortrait(Art.idOf.hero(r.hero), { cls: HERO_CLASSES[h.hcls].style, hcls: h.hcls, ...h.look }, 'big-portrait', 5)
       : r.captain ? artPortrait(Art.idOf.captain(r.captain), { cls: CAPTAIN_CLASSES[r.captain].style, cap: r.captain, ...CAPTAINS[r.captain].look }, 'big-portrait', 5)
-      : (calKey && Art.img(Art.idOf.boss(calKey), 'big-portrait art-portrait')) || Sprites.clone(Sprites.monster(r.enemy, 5, 0), 'big-portrait');
+      : (calKey && Art.img(Art.idOf.boss(calKey), 'big-portrait art-portrait'))
+        // 지역 보스·재해 수장: 시트 대기 칸 → 상징물 → 코드 괴물. 적이 없는 공지(산의 문 징조)는 그림 칸을 비운다 (전에는 고블린이 떴다)
+        || (r.enemy ? monsterPicture(r.enemy, 128, 'big-portrait', 5) : null);
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
     let line = 0, timer = null, typing = false, choiceDone = !r.choice;
     // 이미 고른 선택지 (효과는 고를 때 한 번만 적용·저장됨): 그 결과 대사부터
@@ -843,6 +856,7 @@ const UI = (() => {
     const footer = el('div', { class: 'dialog-foot small' });
     const choiceBox = el('div', { class: 'choice-box' });
     const portrait = el('div', { class: `dialog-portrait ${h || r.captain ? '' : 'boss'}` }, portraitImg);
+    if (!portraitImg) portrait.hidden = true;
 
     function show() {
       const [who, raw] = lines[line];
@@ -1007,8 +1021,12 @@ const UI = (() => {
     if (r.special === 'legend') {
       return el('div', { class: 'report' },
         el('div', { class: 'report-banner good great', text: '전설의 길드' }),
-        el('div', { class: 'report-members' }, Object.values(BOSSES).map((b) => Sprites.clone(Sprites.monster(b.enemy, 2, 0), 'mini'))),
-        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 지방을 위협하던 재앙급 괴물 다섯을 모두 토벌했습니다.` }),
+        el('div', { class: 'report-members legend-bosses' }, Object.values(BOSSES).map((b) => {
+          const pic = monsterPicture(b.enemy, 48, 'mini', 2);
+          pic.title = b.name;
+          return pic;
+        })),
+        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 지방을 위협하던 재앙급 괴물 ${Object.keys(BOSSES).length}마리를 모두 토벌했습니다.` }),
         el('p', { text: `음유시인들은 앞으로 수백 년 동안 ${s.guildName}의 이야기를 노래할 것입니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
