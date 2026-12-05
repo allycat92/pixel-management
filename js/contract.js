@@ -1076,18 +1076,25 @@ Object.assign(Game, {
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },
-  // 사천왕 결전 보고서의 줄: 대진 결과 넷 + 토벌대 집결 + 토벌전 (시안 §7.2 — 화면의 대진표·이어 보기는 F3)
+  // 사천왕 결전 보고서의 줄: 대진 결과 넷 + 토벌대 집결 + 토벌전 (시안 §7.2 — 화면의 대진표·이어 보기는 F3).
+  // 한마디·집결 글은 A9 (js/content.js KINGS·KING_RAID_SAY·KING_STAGE). 고르는 것은 의뢰 번호·자리로만 — 난수를 쓰지 않는다
   kingsNotes(report) {
     const f = report.final, cal = f.cal, name = (id) => { const co = this.company(id); return co ? co.name : '용병단'; };
+    const qid = (report.quest && report.quest.id) | 0, q = (t) => (t ? ` 「${t}」` : '');
+    const who = (K) => `[${K.role.name}] ${K.title !== K.role.name ? `${K.title} ` : ''}${K.name}`;
     f.duels.forEach((d) => {
-      const K = this.kingOf(cal, d.slot);
-      report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 [${K.role.name}] ${K.name}: ${d.winner === 0 ? '승리, 간부를 쓰러뜨렸습니다' : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다`}`);
+      const K = this.kingOf(cal, d.slot), say = K.say || {};
+      const pre = say.before ? q(say.before[(qid + d.slot) % say.before.length]) : '';
+      report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 ${who(K)}${pre}: ${d.winner === 0 ? `승리, 간부를 쓰러뜨렸습니다.${q(say.down)}` : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다.${q(say.join)}`}`);
     });
     f.skipped.forEach((id) => report.notes.push(`「${name(id)}」: 맞설 간부가 없어 바로 토벌대에 들었습니다.`));
-    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`[${K.role.name}] ${K.name}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.`); });
+    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`${who(K)}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.${q(K.say && K.say.join)}`); });
+    const leader = FACTIONS[cal].leader, R = KING_RAID_SAY[cal] || {};
     if (f.raid) {
       const n = f.raid.spec.groups.filter((g) => g.side === 0).reduce((a, g) => a + g.units.length, 0);
-      report.notes.push(`토벌대 집결: ${n}명이 모여 숨을 고르고 모두 회복했습니다. 상대 — ${FACTIONS[cal].leader}${f.joined.length ? ` + 합류한 간부 ${f.joined.length}명` : ' 혼자'}.`);
+      const G = KING_STAGE.gather, gather = f.joined.length ? G[3] : G[qid % 3];
+      report.notes.push(`토벌대 집결: ${this.guildText(gather).replace('{name}', leader)} (${n}명) 상대 — ${leader}${f.joined.length ? ` + 합류한 간부 ${f.joined.length}명` : ' 혼자'}.${q(f.joined.length ? R.with : R.alone)}`);
+      if (f.raid.winner === 0 && R.down) report.notes.push(`${leader}:${q(R.down)}`);
     } else report.notes.push('토벌대 집결: 각개 전투에서 모두 쓰러져 토벌전을 치르지 못했습니다.');
     const left = this.kingsOpen(cal).length;
     if (left < 4) report.notes.push(`쓰러뜨린 간부는 다시 나오지 않습니다 — 남은 간부 ${left}명.`);

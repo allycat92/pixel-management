@@ -235,10 +235,10 @@ Object.assign(Game, {
   },
 
   // ───────── 최종 결전 사천왕 (paceRule >= 4, docs/plans/2026-12-05_final_battle_four_kings.md §3–§6) ─────────
-  // 재앙 cal 의 간부 자리 i 정보 { slot, name, mon, role }
+  // 재앙 cal 의 간부 자리 i 정보 { slot, name, title, mon, role, say } (say: A9 한마디 — 없으면 null)
   kingOf(cal, i) {
     const K = (KINGS[cal] || [])[i] || {}, R = KING_ROLES[i], F = FACTIONS[cal];
-    return { slot: i, name: K.name || `${F ? F.short : '재앙'}의 ${R.name}`, title: K.title || R.name, mon: K.mon || (F && F.monsters[0]), role: R };
+    return { slot: i, name: K.name || `${F ? F.short : '재앙'}의 ${R.name}`, title: K.title || R.name, mon: K.mon || (F && F.monsters[0]), role: R, say: K.say || null };
   },
   // 아직 쓰러지지 않은 간부 자리 (s.kingsDown[cal] — 각개 전투에서 꺾었거나 토벌전에서 쓰러뜨린 간부는 다시 나오지 않는다, 주인 12-05)
   kingsOpen(cal) {
