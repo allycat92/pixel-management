@@ -281,8 +281,9 @@ const Stats = (() => {
   function parts(m, ctx = {}) {
     const type = ctx.type || null, party = ctx.party || null, p = {};
     let t = 1;
-    if (m.trait === 'brave') t *= 1.1;
-    if (m.trait === 'coward') t *= 0.9;
+    if (Game.hasTrait(m, 'brave')) t *= 1.1;
+    if (Game.hasTrait(m, 'coward')) t *= 0.9;
+    if (m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])) t *= Game.traitFx(m, 'cat', type);
     if (m.trait === 'berserker') t *= 1.25;
     if (m.trait === 'arcane') t *= type === 'magic' ? 1.35 : 1.1;
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) t *= 1.2;
@@ -318,6 +319,10 @@ const Stats = (() => {
     const r = raw(m), p = parts(m, ctx);
     let mul = p.trait * p.morale * p.fatigue * p.bond * p.lead * p.apt;
     if (KN.COND_EXP !== 1) mul = Math.pow(mul, KN.COND_EXP);
+    // 범용 특성(유닛 개성화 v2)의 체력·공격·방어 배율 — 새 특성이 없는 대원은 모두 1
+    const fx = m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])
+      ? { hp: Game.traitFx(m, 'hp'), atk: Game.traitFx(m, 'atk'), def: Game.traitFx(m, 'def') } : null;
+    if (fx) return { hp: Math.round(r.hp * mul * fx.hp), atk: +(r.atk * mul * p.aid * fx.atk).toFixed(1), def: +(r.def * fx.def).toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
     return { hp: Math.round(r.hp * mul), atk: +(r.atk * mul * p.aid).toFixed(1), def: +r.def.toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
   }
 

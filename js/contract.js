@@ -770,7 +770,7 @@ Object.assign(Game, {
       // 전투 모드의 사망: 특별한 전투의 대참사에서 쓰러진 단원만, 용병단마다 한 명까지, 길드 인원이 GUILD_FLOOR 아래로는 안 된다 (설계 6장 + 주인 결정 2)
       if (f) deathChance = special && outcome === 'disaster' && f.fate === 1 && !dead.some((d) => d.company === m.companyId) && s.mercs.length > KB.GUILD_FLOOR ? KB.DEATH_P * mods.death : 0;
       if (this.isCaptain(m)) deathChance = 0; // 용병대장은 쓰러져도 죽지 않는다 (대신 크게 다친다)
-      if (m.trait === 'sturdy') deathChance *= 0.6;
+      if (this.hasTrait(m, 'sturdy')) deathChance *= 0.6;
       // 전투 모드의 사망 굴림은 임무·단원별 난수열 (부상과 같은 방식, Q35). 옛 판정은 확률이 0 이어도 판정 난수열에서 굴린다 (순서 유지)
       const deathRoll = f ? this.missionRng(mission, 0xdea7, m.id) : resultRoll;
       const dRoll = !f || deathChance > 0 ? deathRoll() : 1;
@@ -794,7 +794,8 @@ Object.assign(Game, {
         // 전투 모드의 부상 (설계 6장): 쓰러짐 — 이기면 0.6, 지면 0.9 (대참사 +2일), 서 있었지만 체력 25% 미만 — 0.3 (1~2일), 물러남 — 없음.
         let inj = f.fate === 1 ? (won ? KB.INJ_WIN : KB.INJ_LOSE) : f.fate === 0 && f.hp < 25 ? KB.INJ_LOW : 0;
         inj *= mods.injury;
-        if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
+        if (this.hasTrait(m, 'sturdy') || this.hasTrait(m, 'coward') || m.trait === 'northknight') inj *= 0.5;
+      if (m.trait2 || m.trait === 'cautious') inj *= this.traitFx(m, 'injury');
         // 의무실은 실제 부상 굴림(injuryRoll)에만 붙는다: 공용 난수 소비는 옛 확률 그대로 (세계 난수 흐름이 의무실 단계로 갈리지 않게)
         let injEff = inj * injCut;
         // 죽지 않은 단원: 대장이든, 특별하지 않은 전투든, 길드 인원 하한·용병단당 한 명 규칙에 막혔든 (설계 6장 규칙 5) 반드시 다친다
@@ -819,7 +820,8 @@ Object.assign(Game, {
         return;
       }
       let inj = injuryBase * mods.injury;
-      if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
+      if (this.hasTrait(m, 'sturdy') || this.hasTrait(m, 'coward') || m.trait === 'northknight') inj *= 0.5;
+      if (m.trait2 || m.trait === 'cautious') inj *= this.traitFx(m, 'injury');
       // 의무실 (새 규칙 판): 줄인 확률 injEff 는 같은 굴림(ir)과 견준다. 공용 난수 소비(부상 굴림 + 옛 확률로 다쳤을 때의 기간 굴림)는 옛 확률 inj 그대로 —
       // 전투 판정과 같이 세계 난수 흐름이 의무실 단계로 갈리지 않는다 (옛 표는 injEff === inj)
       let injEff = inj * injCut;

@@ -363,6 +363,16 @@ const UI = (() => {
 
   // 자질 배지 (js/unit_rules.js — 자질 규칙 판의 일반 대원, 자질이 적히지 않았으면 C로 읽는다)
   function aptBadge(m) {
+    // 유닛 개성화 v2 판: 성장률 값(0–120)의 등급 F~S. 대장·영웅은 고정 기준값
+    const gv = Game.state && Game.state.unitRule === 2 ? Game.unitGv(m) : null;
+    if (gv != null) {
+      const g = Game.gvGrade(gv)[0], fixed = m.gv == null;
+      const mul = Math.round(Game.gvMul(gv) * 100) / 100;
+      return el('span', { class: `apt apt-${g}`, title: fixed
+        ? `성장률 ${gv} (${g}) — 대장·영웅은 성능에 맞춘 값이 보장됩니다 (100 = 기준 대장). 일반 대원의 성장률과 같은 눈금입니다`
+        : `성장률 ${gv} (${g}) — 대원 성장 ×${mul} (60 = 보통 대원 ×1, 100 = 기준 대장 ×1.3, 120 = ×2.5). 성장률에 곱하고 기초 능력치에는 약하게 곱합니다. 모집할 때 정해지고 바뀌지 않습니다`,
+        text: `성장 ${g}·${gv}` });
+    }
     const g = Game.unitApt(m);
     if (!g) return null;
     const mul = Game.aptMul({ apt: g });
@@ -370,7 +380,7 @@ const UI = (() => {
   }
   // 대장과 특성 상극 경고 (같은 임무에서 돌아오면 사이가 틀어진다). 일반 대원만
   function clashLine(m) {
-    if (!Game.isOrdinaryUnit(m) || m.trait === 'none') return null;
+    if (!Game.isOrdinaryUnit(m) || !Game.traitsOf(m).length) return null;
     const caps = Game.captainClashes(m);
     if (!caps.length) return null;
     // 「○○ 용병단 대장 바렌(용맹)과 상극」 (§3) — 대장이 용병단에 없으면 이름만
@@ -378,13 +388,13 @@ const UI = (() => {
       const co = c.companyId != null && Game.company(c.companyId);
       return `${co ? `${co.name} ` : ''}대장 ${c.name}(${TRAITS[c.trait].name})`;
     }).join(', ');
-    return el('div', { class: 'small warn clash-line', title: `${TRAITS[m.trait].name} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
+    return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
       uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
   }
   // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
   function natureCostSpan(m) {
-    if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.trait === 'none')) return null;
+    if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.gv == null && m.trait === 'none')) return null;
     return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 모집소는 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
       text: ` · 몸값 ${Game.hireCost(m)}` });
   }
@@ -399,8 +409,8 @@ const UI = (() => {
         el('div', { class: 'card-title' },
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
           el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
-            m.trait !== 'none' ? el('span', { class: `trait ${TRAITS[m.trait].unique ? 'unique' : ''}`,
-              title: describeTrait(m.trait, Game.battleMode()) }, traitIcon(m.trait, 14), TRAITS[m.trait].name) : null,
+            ...[m.trait, m.trait2].filter((k) => k && k !== 'none' && TRAITS[k]).map((k, i) => [i ? ' ' : null, el('span', { class: `trait ${TRAITS[k].unique ? 'unique' : ''}`,
+              title: describeTrait(k, Game.battleMode()) }, traitIcon(k, 14), TRAITS[k].name)]).flat(),
             aptBadge(m) ? ' ' : null, aptBadge(m)),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
       heroLine(m),
@@ -536,7 +546,8 @@ const UI = (() => {
         }))));
     openModal(el('div', {},
       el('h2', {}, mini(m.look), ` ${m.name}의 직업 계통 — 현재 ${Game.className(m)} 레벨 ${m.level}`),
-      el('p', { class: 'muted small', text: (Game.unitApt(m) ? `대원은 모집할 때 정해지는 자질(E~S, 기초 능력치·성장률 배율)과 성격 특성이 있습니다 — ${m.name}: 자질 ${Game.unitApt(m)}. 같은 직업·레벨·자질이면 능력치가 같고, 승급할 때마다`
+      el('p', { class: 'muted small', text: (m.gv != null ? `대원은 모집할 때 정해지는 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 특성(한두 개)이 있습니다 — ${m.name}: 성장률 ${m.gv}(${Game.unitApt(m)}). 같은 직업·레벨·성장률이면 능력치가 같고, 승급할 때마다`
+        : Game.unitApt(m) ? `대원은 모집할 때 정해지는 자질(E~S, 기초 능력치·성장률 배율)과 성격 특성이 있습니다 — ${m.name}: 자질 ${Game.unitApt(m)}. 같은 직업·레벨·자질이면 능력치가 같고, 승급할 때마다`
         : '대원은 개인 능력치에 편차가 없습니다. 같은 직업·레벨이면 능력치가 같고, 승급할 때마다') + ' 두 갈래 중 하나를 골라 역할을 정합니다. 대원은 현재 직업의 액티브 스킬 하나를 씁니다(전투에서는 기본 공격/치유, 의뢰에서는 효과). 상급 전직 때 전투 패시브 하나, 최상급 전직 때 하나를 더 받아 둘 다 씁니다 — ◆ 역할은 노리는 적·대신 맞기·은신처럼 전투에서 하는 일을 바꿉니다. 레벨 상한에 닿으면 승급해야 더 성장하며, 승급은 되돌릴 수 없습니다.' }),
       tree,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '뒤로', onclick: () => openMerc(m.id) }))));
