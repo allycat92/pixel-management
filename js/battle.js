@@ -554,9 +554,10 @@ const Battle = (() => {
     const deadIds = new Set((report.members || []).filter((m) => m.dead).map((m) => m.id));
     const extra = q.level >= 6 ? 1 : 0; // 높은 난이도일수록 꽉 찬 부대가 나온다
 
-    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개)
+    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개 — 최종 결전 사천왕 판(q.kings)은 4개: 굴림 모드 결전도 보낸 4개 단을 한 번 전투로 보여 준다, 시안 §6)
+    const ownMax = q.kings && typeof KINGS_SLOTS !== 'undefined' ? KINGS_SLOTS : MAX_GROUPS;
     (report.companies || []).forEach((c) => {
-      if (groups.length >= MAX_GROUPS) return;
+      if (groups.length >= ownMax) return;
       if (c.own && c.members) {
         // 대장 → 부관 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
         const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || (b.aide ? 1 : 0) - (a.aide ? 1 : 0)
@@ -4069,7 +4070,7 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend();
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length });
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });

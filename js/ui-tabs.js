@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingsRow, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -266,6 +266,33 @@
     if (!c.kings || typeof KING_STAGE === 'undefined') return [];
     return [el('div', { class: 'small muted', text: KING_STAGE.bracket }),
       Game.kingsOpen(c.target).length < 4 ? el('div', { class: 'small muted', text: KING_STAGE.downGone }) : null];
+  }
+
+  // 사천왕 결전 대진표 (시안 §7.1, 전투 모드만 — 굴림 모드 결전은 한 번 전투): 보낸 순서대로 용병단 1–4 가 남은 간부를 자리 순으로 맡는다 (Game.kingsSpec).
+  // 줄: 용병단 대 간부 / 맞설 간부가 없는 용병단은 바로 토벌대 / 상대 없는 간부는 부전승 합류 / 이미 쓰러뜨린 간부. 아래 토벌전 두 줄.
+  // 예상 전황(압도~무모)은 붙이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」, 위 openDispatch 주석) — 시안 §7.1 의 띠 대신 상대·인원만 보인다.
+  // 그래서 「지금 예상대로 합류 시」 줄도 예상 띠로 세지 않고, 지금 대진에서 반드시 합류하는 부전승 간부로 센다
+  function kingsBracket(c, us) {
+    if (!c.kings || !Game.battleMode() || typeof KINGS === 'undefined') return null;
+    let spec = null;
+    try { spec = us.length ? Game.muster(c, us) : null; } catch (e) { spec = null; }
+    const cal = c.target, K = spec && spec.kings, open = Game.kingsOpen(cal), leader = FACTIONS[cal].leader;
+    const own = spec ? spec.groups.filter((g) => g.side === 0) : [];
+    const rows = [];
+    (K ? K.duels : []).forEach((d, n) => rows.push(kingsRow({ n: n + 1, group: d.spec.groups[0], cal, slot: d.slot })));
+    (K ? K.skipped : []).forEach((id) => { const g = own.find((x) => x.companyId === id); if (g) rows.push(kingsRow({ group: g, note: '맞설 간부 없음 — 바로 토벌대로', noteClass: 'muted' })); });
+    const free = K ? K.free : open;
+    free.forEach((slot) => rows.push(kingsRow({ cal, slot, note: '부전승 — 재앙 쪽 합류' })));
+    [0, 1, 2, 3].filter((i) => !open.includes(i)).forEach((slot) => rows.push(kingsRow({ cal, slot, down: true, note: '쓰러뜨림 — 이번 결전에 나오지 않음' })));
+    const heads = own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0);
+    const names = free.map((i) => Game.kingOf(cal, i).name).join(', ');
+    return el('div', { class: 'kings-bracket dispatch-bracket' },
+      el('div', { class: 'small kb-title' }, uiIcon('war', 14, '', '⚔'), ' 대진표 — 각개 전투 (용병단 하나 대 간부 + 정예 4)'),
+      rows,
+      el('div', { class: 'kb-raid small' },
+        el('div', { text: `토벌전 · 간부 0명 합류 시 (각개 전투 모두 승리): ${leader} 혼자 대 토벌대 최대 ${heads}명` }),
+        el('div', { text: free.length ? `토벌전 · 지금 대진대로 합류 시: ${leader} + 부전승 간부 ${free.length}명(${names}) — 각개 전투에서 진 간부도 더 합류`
+          : `토벌전 · 지금 대진대로 합류 시: 부전승 간부 없음 — 각개 전투에서 진 간부만 ${leader} 곁에 합류` })));
   }
 
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
@@ -570,6 +597,7 @@
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
           ...kingsStageLines(c),
+          kingsBracket(c, us),
         ].filter(Boolean));
         go.disabled = !us.length || missingHero;
         return;

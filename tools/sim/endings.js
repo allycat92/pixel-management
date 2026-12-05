@@ -4,7 +4,7 @@
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board, history, hero-ch3, annihilation, annih-reload (기본: 전부)
+//             landmark-stale, near-board, history, hero-ch3, annihilation, annih-reload, kings-final (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -23,6 +23,8 @@
 //     새 규칙 판에서 세계를 손보는 다른 시나리오는 「길드 준비됨」으로 시작한다 (sealFixture)
 //   annih-reload (GPT D24 C 선행 FIX) 고정 굴림: 섬멸전 도중 저장·불러오기 뒤에도 현재 기록(s.annih)과 이력(s.annihs)이 한 객체라 멸망이 이력에 남는지,
 //     이미 갈라진 채 저장된 판은 불러올 때 현재 기록으로 이력 칸을 잇는지 (tools/sim/measure/d24-annih-reload.cjs 를 옮김, 스위치와 상관없이 paceRule 5 판으로)
+//   kings-final (최종 결전 사천왕, 시안 2026-12-05 §9) 고정 굴림: 시험판 결전 직전 저장(playtest/near_final.json)을 전투 엔진과 함께 불러와 대진·부전승·합류·토벌전 HP 최대·
+//     단계별 재생 해시·저장 왕복·쓰러뜨린 간부의 다음 대진·토벌대 없음 대참사·옛 규칙 결전 재생을 본다 (저장의 규칙을 따르므로 스위치와 상관없이 같은 길)
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -33,7 +35,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -787,6 +789,126 @@ const U = {
     };
     const out = ['none', 'reload', 'split'].map((m) => `${m}=${trial(m)}`);
     return out[0].endsWith('null') ? 'skipped (HEGEMON_WAR off)' : out.join(' · ');
+  },
+  // 최종 결전 사천왕 (docs/plans/2026-12-05_final_battle_four_kings.md §9 F2·F3): 고정 굴림. 시험판 「결전 직전 저장」(playtest/near_final.json — 새 규칙 paceRule 4+·전투 모드,
+  // 사천왕 결전 의뢰가 걸린 날)을 전투 엔진과 함께 불러와 이틀 넘겨(다른 출격이 돌아와 직속 다섯 단이 대기) 본다. 저장의 규칙을 따르므로 스위치와 상관없이 같은 길이다.
+  //   1. 3개 단 출격: 대진(보낸 순서대로 남은 간부)·부전승 합류·진 간부 합류·쓰러뜨린 간부 기록·토벌전(수장 + 합류 간부, 따로 호위 없음, HP 최대)·보고서 줄,
+  //      단계마다 굳힌 편성으로 다시 돌린 기록이 같다(다시 보기 = 같은 전투) — 저장 왕복 뒤에도
+  //   2. 쓰러뜨린 간부가 있는 판: 남은 간부만 대진, 남는 용병단은 각개 전투 없이 5명 그대로 토벌대로. 넷 다 쓰러뜨렸으면 1단계 없이 토벌전만
+  //   3. 각개 전투에서 모두 쓰러지면 토벌전 없이 대참사 (보고서의 battle 은 마지막 각개 전투)
+  //   4. 옛 규칙 결전(c.kings 없음 — paceRule 3 이하 판에서 걸린 의뢰)은 report.final 없이 report.battle 하나로 그대로 재생
+  'kings-final'() {
+    const fs = require('fs'), path = require('path');
+    const raw = fs.readFileSync(path.join(__dirname, '../../playtest/near_final.json'), 'utf8');
+    const game = (seed) => {
+      const store = new Map(), M = Object.create(Math);
+      M.random = mulberry(seed);
+      const ctx = { localStorage: { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } }, console, Math: M };
+      vm.createContext(ctx);
+      makeScript(['battle.js']).runInContext(ctx);
+      const G = ctx.Game;
+      G.equipGuard = false; G.shadowBattle = false;
+      store.set(V(ctx, 'SAVE_KEY'), raw);
+      if (!G.load()) return null;
+      G.nextDay(); G.nextDay();
+      G.state.pendingReports = [];
+      return { G, B: ctx.Battle };
+    };
+    const finalOf = (G) => G.state.contracts.find((c) => c.final);
+    const unitsOf = (G, n) => G.ownCompanies().filter((co) => !co.missionId && G.availableMembers(co).length).slice(0, n)
+      .map((co) => ({ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }));
+    const sortedJ = (a) => JSON.stringify([...a].sort());
+    const go = (G, units, tweak) => {
+      const s = G.state, c = finalOf(G);
+      G.dispatch(c.id, units);
+      const mi = s.missions.find((m) => m.contract === c);
+      if (!mi) return {};
+      if (tweak) tweak(mi);
+      for (let i = 0; i < 10 && s.missions.includes(mi); i++) G.nextDay();
+      return { c, r: s.pendingReports.find((x) => x.quest === c) };
+    };
+    const out = [];
+    // 1. 3개 단: 셋째까지 각개 전투, 넷째 간부는 부전승
+    const g1 = game(4401);
+    if (!check(g1, 'kings-final: near_final fixture loads')) return 'none';
+    const { G, B } = g1, s = G.state, c0 = finalOf(G);
+    if (!check(c0 && c0.kings && G.kingsFinal() && G.dispatchSlots(c0) === 4, 'kings-final: fixture posts a 4-slot kings final battle (paceRule 4+)')) return 'none';
+    const cal = c0.target, open = G.kingsOpen(cal), units = unitsOf(G, 3);
+    const replays = (o) => { const rec = B.run(o.spec); return rec.ver === o.ver && rec.hash === o.hash && rec.winner === o.winner && rec.end === o.end; };
+    check(open.length === 4 && units.length === 3, 'kings-final: four open lieutenants, three idle companies', `${open} / ${units.length}`);
+    const K0 = G.muster(c0, units).kings;
+    check(sortedJ(K0.duels.map((d) => d.slot)) === sortedJ(open.slice(0, 3)) && K0.duels.map((d) => d.companyId).join() === units.map((u) => u.companyId).join()
+      && K0.free.join() === open.slice(3).join() && !K0.skipped.length, 'kings-final: bracket — companies take the open lieutenants in order, the last one joins unopposed',
+      JSON.stringify({ duels: K0.duels.map((d) => [d.slot, d.companyId]), free: K0.free }));
+    const { r } = go(G, units);
+    const f = r && r.final;
+    if (!check(f && f.v === 1 && f.cal === cal && f.duels.length === 3, 'kings-final: report.final with three duels', JSON.stringify(f && { duels: f.duels.length }))) return 'none';
+    const won = f.duels.filter((d) => d.winner === 0).map((d) => d.slot), lost = f.duels.filter((d) => d.winner !== 0).map((d) => d.slot);
+    check(f.free.join() === open.slice(3).join() && sortedJ(f.joined) === sortedJ([...f.free, ...lost]), 'kings-final: joined = unopposed + duels lost', JSON.stringify({ joined: f.joined, free: f.free, lost }));
+    check(won.every((i) => f.downNow.includes(i)) && f.downNow.every((i) => won.includes(i) || f.joined.includes(i)), 'kings-final: downed = duels won + joined lieutenants downed in the raid', JSON.stringify(f.downNow));
+    check(sortedJ(s.kingsDown[cal] || []) === sortedJ(f.downNow), 'kings-final: s.kingsDown records this attempt', JSON.stringify(s.kingsDown));
+    check(f.duels.every(replays) && (!f.raid || replays(f.raid)), 'kings-final: every stage replays from its stored spec to the same record');
+    check(r.notes.some((n) => /^각개 전투 — /.test(n)) && r.notes.some((n) => /싸우지 않고 재앙 쪽에 합류/.test(n)) && r.notes.some((n) => /^토벌대 집결/.test(n)), 'kings-final: report lines for duels, unopposed join and the gathering');
+    if (f.raid) {
+      const rs = f.raid.spec, foe = rs.groups.filter((g) => g.side === 1), own = rs.groups.filter((g) => g.side === 0);
+      check(foe[0].boss && foe[0].units.length === 1 && foe[0].units[0].boss && (f.joined.length ? foe.length === 2 && sortedJ(foe[1].units.map((u) => u.king)) === sortedJ(f.joined) : foe.length === 1),
+        'kings-final: raid foe = calamity leader alone + joined lieutenants (no escort)', foe.map((g) => `${g.name}:${g.units.length}`).join(' | '));
+      check(own.every((g) => f.duels.some((d) => d.companyId === g.companyId)) && own.every((g) => g.units.every((u) => f.duels.find((d) => d.companyId === g.companyId).spec.groups[0].units.some((v) => v.id === u.id))),
+        'kings-final: raid party = duel survivors, one group per company');
+      check(B.begin(rs).units.every((u) => u.hp === u.maxHp && u.hp > 0), 'kings-final: raid starts at full HP on both sides');
+      check((r.outcome === 'great' || r.outcome === 'success') === (f.raid.winner === 0) && r.battle && r.battle.hash === f.raid.hash, 'kings-final: outcome follows the raid, report.battle is the raid', `${r.outcome} ${f.raid.winner}`);
+    }
+    out.push(`3 sent: won ${won.join(',') || '-'} lost ${lost.join(',') || '-'} free ${f.free.join(',')} raid ${f.raid ? (f.raid.winner === 0 ? 'won' : 'lost') : '-'} ${r.outcome}`);
+    // 저장 왕복: 보고서(final)·쓰러뜨린 간부가 남고, 불러온 기록으로도 같은 전투가 재생된다
+    const down1 = sortedJ(s.kingsDown[cal]);
+    G.save(); G.state = null;
+    check(G.load(), 'kings-final: save loads');
+    const r2 = G.state.pendingReports.find((x) => x.final);
+    check(r2 && sortedJ(G.state.kingsDown[cal]) === down1 && r2.final.duels.every(replays) && (!r2.final.raid || replays(r2.final.raid)) && r2.battle && replays(r2.battle),
+      'kings-final: after save/load the report keeps every stage and replays the same');
+    // 2. 쓰러뜨린 간부가 있는 판: 0·2 를 쓰러뜨렸다 → 4개 단 중 둘만 각개 전투, 둘은 바로 토벌대로
+    const g2 = game(4402), G2 = g2.G, c2 = finalOf(G2), u2 = unitsOf(G2, 4);
+    G2.state.kingsDown = { [cal]: [0, 2] };
+    const K2 = G2.muster(c2, u2).kings;
+    check(K2.duels.map((d) => d.slot).join() === '1,3' && K2.duels.map((d) => d.companyId).join() === u2.slice(0, 2).map((u) => u.companyId).join()
+      && K2.skipped.join() === u2.slice(2).map((u) => u.companyId).join() && !K2.free.length, 'kings-final: downed lieutenants stay out, extra companies skip to the raid', JSON.stringify({ duels: K2.duels.map((d) => d.slot), skipped: K2.skipped }));
+    const { r: r3 } = go(G2, u2);
+    const f3 = r3 && r3.final;
+    if (check(f3 && f3.duels.length === 2 && f3.raid, 'kings-final: two duels then the raid')) {
+      const sk = f3.raid.spec.groups.filter((g) => g.side === 0 && f3.skipped.includes(g.companyId));
+      check(sk.length === 2 && sk.every((g) => g.units.length === u2.find((u) => u.companyId === g.companyId).memberIds.length), 'kings-final: skipped companies join the raid whole', sk.map((g) => g.units.length).join());
+      check(r3.notes.some((n) => /맞설 간부가 없어 바로 토벌대에/.test(n)) && [0, 2].every((i) => G2.state.kingsDown[cal].includes(i)), 'kings-final: skip line, earlier downs kept');
+      out.push(`down 0,2 + 4 sent: duels ${f3.duels.map((d) => `${d.slot}${d.winner === 0 ? 'W' : 'L'}`).join(',')} skipped ${f3.skipped.length} raid ${f3.raid.winner === 0 ? 'won' : 'lost'}`);
+    }
+    const g2b = game(4403), G2b = g2b.G;
+    G2b.state.kingsDown = { [cal]: [0, 1, 2, 3] };
+    const sp2b = G2b.muster(finalOf(G2b), unitsOf(G2b, 4));
+    check(!sp2b.kings.duels.length && sp2b.kings.skipped.length === 4 && sp2b.groups.filter((g) => g.side === 1).length === 1, 'kings-final: all four down — no duels, 20 against the leader alone');
+    // 3. 토벌대 없음: 각개 전투에서 우리 쪽이 모두 쓰러진 기록 → 토벌전 없이 대참사. 엔진의 후퇴 규칙(절반이 쓰러지면 물러남) 탓에 실제 전투로는 거의 오지 않는 갈래라
+    //    이 판의 Battle.run 만 바꿔 각개 전투 기록의 우리 쪽 결말을 「쓰러짐」으로 고친다 (판정 합치기·보고서 줄을 보는 것 — 재생 해시는 1 에서 봤다)
+    const g3 = game(4404), G3 = g3.G, u3 = unitsOf(G3, 2), run0 = g3.B.run;
+    g3.B.run = (spec) => {
+      const rec = run0(spec);
+      if (spec.raid || !spec.groups[0] || spec.groups[0].side !== 0) return rec;
+      rec.units.slice(0, spec.groups[0].units.length).forEach((row) => { row[0] = 1; row[1] = 0; });
+      rec.winner = 1; rec.end = 'wipe';
+      return rec;
+    };
+    const { r: r4 } = go(G3, u3);
+    const f4 = r4 && r4.final;
+    if (check(f4 && f4.duels.length === 2, 'kings-final: crippled run has two duels')) {
+      check(!f4.raid && r4.outcome === 'disaster' && f4.duels.every((d) => d.winner !== 0) && sortedJ(f4.joined) === sortedJ([0, 1, 2, 3]) && !f4.downNow.length && r4.members.every((m) => m.down || m.dead),
+        'kings-final: nobody left for the raid — disaster without a raid, every lieutenant joins', JSON.stringify({ raid: !!f4.raid, out: r4.outcome, joined: f4.joined }));
+      check(r4.battle && r4.battle.hash === f4.duels[1].hash && r4.notes.some((n) => /토벌전을 치르지 못했습니다/.test(n)), 'kings-final: report.battle is the last duel, the line says no raid');
+      out.push(`no raid party: ${r4.outcome}`);
+    }
+    // 4. 옛 규칙 결전 (c.kings 없음): 한 번 전투, report.battle 로 재생
+    const g4 = game(4405), G4 = g4.G, c4 = finalOf(G4);
+    delete c4.kings; c4.campaign.slots = 3;
+    const { r: r5 } = go(G4, unitsOf(G4, 3));
+    check(r5 && !r5.final && r5.battle && r5.battle.spec && !r5.battle.spec.kings && g4.B.run(r5.battle.spec).hash === r5.battle.hash, 'kings-final: old-rule final is one battle replayed from report.battle');
+    out.push(`old rule: ${r5 && r5.outcome}`);
+    return out.join(' · ');
   },
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동
   // Q58 (12-04): 출격 중에 맞수 합류로 떠난 대장의 영입 의뢰 — 패배 귀환 뒤 다시 걸리지 않고, 남은 카드는 게시판·불러오기에서 내리고 출격도 막는다.

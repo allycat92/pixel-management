@@ -888,3 +888,45 @@ h2 > .mini.standee { vertical-align: -12px; }
 .big-standee { width: 72px; height: 84px; image-rendering: pixelated; }
 .big-portrait.big-standee { width: 144px; height: 168px; }
 @media (max-width: 640px) { .big-portrait.big-standee { width: 72px; height: 84px; } }
+/* 최종 결전 사천왕 (docs/plans/2026-12-05_final_battle_four_kings.md §7): 파견 창 대진표 · 보고서 각개 전투 줄 · 토벌대 집결 카드 (js/ui.js kingsRow·kingsReport·gatherCard, js/ui-tabs.js kingsBracket) */
+.kings-bracket { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; text-align: left; }
+.kb-title { display: flex; align-items: center; gap: 4px; color: var(--gold); font-weight: bold; }
+.kb-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.kb-row.solo { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.kb-row.solo .kb-tail { grid-column: auto; }
+.kb-row.raid { border-color: var(--line-brass); }
+.kb-num { font-weight: bold; color: var(--gold); text-align: center; display: inline-flex; justify-content: center; }
+.kb-vs { color: var(--muted); font-size: 12px; }
+.kb-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kb-side .t { min-width: 0; }
+.kb-name { font-weight: bold; font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+.kb-side.king.down { opacity: 0.55; }
+.kb-side.king.down .king-face { filter: grayscale(1); }
+.kb-tail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.kb-tail .btn { margin-left: auto; }
+.kb-joined { display: flex; align-items: center; gap: 2px; }
+.kb-raid { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; color: var(--muted); border-left: 3px solid var(--line-brass); }
+.king-face { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.king-face.enemy-ic { image-rendering: auto; }
+.kb-joined .king-face { width: 22px; height: 22px; }
+.kings-report { margin: 10px 0 4px; }
+.kings-report-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gather-card { text-align: left; }
+.gather-title { text-align: center; color: var(--gold); }
+.gather-text { text-align: center; }
+.gather-cols { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin: 8px 0; }
+.gather-head { margin-bottom: 4px; }
+.gather-row { padding: 4px 6px; margin-bottom: 4px; background: var(--panel-2); border: 1px solid var(--line); }
+.gather-faces { display: flex; flex-wrap: wrap; gap: 2px; min-height: 42px; align-items: flex-end; }
+.gather-foes { display: flex; flex-direction: column; gap: 6px; }
+.gather-heal { text-align: center; font-weight: bold; margin: 6px 0; }
+.heal-mark { color: var(--good); }
+@media (max-width: 640px) {
+  .kb-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 6px; padding: 4px 6px; }
+  .kb-name { font-size: 12px; }
+  .gather-cols { grid-template-columns: 1fr; }
+}
+/* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
+.battle .modal-actions { flex-wrap: wrap; }
+.battle .modal-actions .btn { white-space: nowrap; }
+.battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; }

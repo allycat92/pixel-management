@@ -26,8 +26,10 @@ const BattleSym = (() => {
   const FONT = 'Galmuri11, monospace';
   // 부대 색: 아군은 파랑 계열, 적은 빨강·주황·갈색 계열. 색약(적록)으로 봐도 아군·적이 갈리게 고른 색이다
   // (청록·자홍은 적록 색약에선 둘 다 회색으로 보여 뺐다). 같은 진영 안에서는 밝기를 달리한다.
+  // 아군 넷째 부대 (최종 결전 사천왕의 토벌전 — 직속 용병단 4개, 시안 §7.1): 청록. 다른 아군 셋(파랑·하늘·보라)과 색상이 갈리고, 적록·청황 색약 모의에서도
+  // 적 셋(빨강·주황·갈색)과의 거리가 아군 셋끼리의 거리보다 크다 (CIELAB ΔE, Machado 2009: 아군 셋과 ≥19, 적과 ≥32). 기호의 흰 역할 표시가 보이는 밝기
   const SIDE = [
-    { main: '#4f9cf0', light: '#b4d8ff', shades: ['#2c5cc4', '#56c0f2', '#9a86f0'] },
+    { main: '#4f9cf0', light: '#b4d8ff', shades: ['#2c5cc4', '#56c0f2', '#9a86f0', '#2a8f8a'] },
     { main: '#ef5b4c', light: '#ffb8ad', shades: ['#d4473a', '#eaa82e', '#8a3422'] },
   ];
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
@@ -363,7 +365,7 @@ const BattleSym = (() => {
       const live = st.units.filter((u) => u.alive && !u.fled);
       const fighting = live.filter((u) => !u.g.routed);
       const shade = new Map();
-      [0, 1].forEach((side) => st.groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % 3])));
+      [0, 1].forEach((side) => st.groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % SIDE[side].shades.length])));
       const R = (u) => radiusOf(u) * (big > 1 ? 1.12 : 1);
 
       // 판
@@ -771,15 +773,18 @@ const BattleSym = (() => {
   }
 
   // 범례 (기호 보기 아래 한 줄): 판에 그리는 것과 같은 함수로 작은 그림을 그린다
-  function legend() {
+  // opts.ally: 아군 부대 수 — 둘 이상이면 「아군 부대」 색 칸을 그 수만큼 (최종 결전 토벌전은 넷)
+  function legend(opts = {}) {
     const box = document.createElement('div');
     box.className = 'sym-legend';
     const dpr = clamp(Math.ceil((typeof window !== 'undefined' && window.devicePixelRatio) || 1), 1, 3);
-    const item = (txt, paint) => {
+    const item = (txt, paint, w = 22) => {
       const cv = document.createElement('canvas');
-      cv.width = 22 * dpr; cv.height = 22 * dpr;
+      cv.width = w * dpr; cv.height = 22 * dpr;
+      if (w !== 22) cv.style.width = `${w}px`;
       const c = cv.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (w !== 22) c.translate((w - 22) / 2, 0);
       paint(c);
       const s = document.createElement('span');
       s.append(cv, txt);
@@ -787,6 +792,12 @@ const BattleSym = (() => {
     };
     const body = (c, shape, role, fill, r = 7) => { bodyPath(c, shape, 11, 11, r); c.fillStyle = fill; c.fill(); c.lineWidth = 1.2; c.strokeStyle = DARK; c.stroke(); if (role) glyph(c, role, 11, 11, r, 0); };
     item('아군', (c) => body(c, 'circle', 'melee', SIDE[0].shades[0]));
+    const nAlly = Math.min(SIDE[0].shades.length, opts.ally | 0);
+    if (nAlly >= 2) {
+      // 부대 덩어리·이름표 왼쪽 띠의 색 (1번 부대부터 순서대로)
+      const w = 6 * nAlly + 4;
+      item(`아군 부대 1–${nAlly}`, (c) => SIDE[0].shades.slice(0, nAlly).forEach((col, i) => { c.beginPath(); c.arc(11 - w / 2 + 5 + i * 6, 11, 3.6, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 1; c.strokeStyle = DARK; c.stroke(); }), w);
+    }
     item('적', (c) => body(c, 'circle', 'melee', SIDE[1].shades[0]));
     item('괴물', (c) => body(c, 'diamond', 'melee', SIDE[1].shades[1], 6.5));
     item('우두머리', (c) => body(c, 'hex', 'melee', SIDE[1].shades[0], 8));
@@ -823,6 +834,6 @@ const BattleSym = (() => {
     return box;
   }
 
-  const KEYS = { EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS };
+  const KEYS = { EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS, KING_EMBLEM_CALS, KING_EMBLEM_BASE };
   return { create, legend, load, save, KEY, crest, KEYS };
 })();

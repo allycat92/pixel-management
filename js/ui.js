@@ -186,6 +186,34 @@ const UI = (() => {
     if (a) whenAtlasReady(a.id, () => { if (!code.isConnected) return; const e = enemyEmblem(name, px, emblemCls); if (e) code.replaceWith(e); });
     return code;
   };
+  // 사천왕 간부 얼굴 (작은 칸, 시안 §7): A9 가 고른 그림(KINGS[].art, 없으면 mon)의 전신 도트 대기 칸이 있으면 그것 → 없으면 그 간부의 상징물
+  // (ui/enemy_emblems_erden 35–54 — 기호 보기와 같은 칸, js/battle_symbols.js emblemOf) → 그것도 없으면 그 괴물 그림(monsterPicture)
+  const kingFace = (cal, slot, px = 40) => {
+    const K = (typeof KINGS !== 'undefined' && KINGS[cal] && KINGS[cal][slot]) || {}, mon = K.art || K.mon;
+    const f = mon && typeof Art !== 'undefined' && Art.idleFrame ? Art.idleFrame(Art.idOf.sheet.monster(mon)) : null;
+    if (f) { const c = Sprites.clone(f, 'king-face monster-standee'); c.style.width = c.style.height = `${px}px`; return c; }
+    const cals = SYM_KEYS.KING_EMBLEM_CALS || [], base = SYM_KEYS.KING_EMBLEM_BASE;
+    const em = cals.includes(cal) && base != null ? atlasIcon('ui/enemy_emblems_erden', base + cals.indexOf(cal) * 4 + slot, 7, 8, px, 'king-face enemy-ic') : null;
+    return em || (mon ? monsterPicture(mon, px, 'king-face', 2) : null);
+  };
+  // 대진표·보고서의 한 줄: 번호 · 용병단(대장 전신 도트 + 이름 · 인원) 대 간부(얼굴 + [자리] 칭호 이름) · 꼬리(결과·다시 보기)
+  //   o = { n, group (편성의 아군 무리), cal, slot, note (오른쪽 대신 글), down (쓰러뜨린 간부), tail: [노드] }
+  function kingsRow(o) {
+    const g = o.group, co = g && Game.company(g.companyId);
+    const cap = g && (g.units.find((u) => u.leader) || g.units[0]);
+    const heads = g ? g.units.filter((u) => !u.recruit).length : 0;
+    const left = g ? el('div', { class: 'kb-side' },
+      cap && cap.look ? mini(cap.look) : companyFlag({ color: g.color || '#888' }),
+      el('div', { class: 't' }, el('div', { class: 'kb-name', text: co ? co.name : g.name }), el('div', { class: 'small muted', text: `${heads}명` }))) : null;
+    const K = o.slot != null ? Game.kingOf(o.cal, o.slot) : null;
+    const right = K ? el('div', { class: `kb-side king ${o.down ? 'down' : ''}` }, kingFace(o.cal, o.slot, 40),
+      el('div', { class: 't' }, el('div', { class: 'kb-name', text: `[${K.role.name}] ${K.name}` }), el('div', { class: 'small muted', text: K.title !== K.role.name ? K.title : '' }))) : null;
+    const note = o.note ? el('div', { class: `small kb-note ${o.down ? 'muted' : o.noteClass || 'warn'}`, text: o.note }) : null;
+    return el('div', { class: `kb-row ${left && right ? '' : 'solo'}` },
+      el('span', { class: 'kb-num', text: o.n != null ? String(o.n) : '·' }),
+      left || right, left && right ? el('span', { class: 'kb-vs', text: '대' }) : null, left && right ? right : null,
+      note || o.tail ? el('div', { class: 'kb-tail' }, note, ...(o.tail || [])) : null);
+  }
   const classEmblem = (clsKey, px = 44, cls = 'class-ic') => {
     const idx = CLASS_KEYS.indexOf(clsKey);
     return atlasIcon('ui/class_emblems', idx, 7, 5, px, cls);
@@ -676,6 +704,13 @@ const UI = (() => {
     if (r.special === 'starter') return openStarterChoice();
     if (r.special === 'dialog' || r.special === 'notice') return openDialog(r, slot);
     if (r.special) return openModal(specialReport(r), true);
+    if (slot.stage === 'battle' && r.final) {
+      // 사천왕 결전 (시안 §7.2): 각개 전투 → 토벌대 집결 → 토벌전을 이어서 본다. 본 단계는 칸에 적어 새로고침하면 그 단계부터
+      const parts = finalParts(r);
+      const toReport = () => { slot.stage = 'report'; delete slot.part; Game.save(); openModal(missionReport(r), true); renderTop(); };
+      return playFinal(r, parts, Math.min(slot.part | 0, parts.length - 1), toReport,
+        (i) => { if (slot.part !== i) { slot.part = i; Game.save(); } }, () => Game.state.reportSlot === slot);
+    }
     if (slot.stage === 'battle') {
       // 전투 연출 중에는 상단 막대·소식줄이 이 보고서 이전 값을 보여 준다 (결과를 미리 알리지 않도록)
       const battle = Battle.play(r, () => {
@@ -694,6 +729,125 @@ const UI = (() => {
       openModal(battle, true);
       renderTop();
     } else openModal(missionReport(r), true);
+  }
+
+  // ───────── 최종 결전 사천왕: 다시 보기·이어 보기·토벌대 집결 (docs/plans/2026-12-05_final_battle_four_kings.md §7.2) ─────────
+  // 단계: 각개 전투(report.final.duels) → 토벌대 집결 카드 → 토벌전(report.final.raid). 전투는 보고서에 굳힌 편성·기록(spec·ver·hash)을 그대로 재생한다 —
+  // Battle.play 가 먼저 해시를 맞춰 보고 엔진이 달라진 옛 기록은 그 단계를 건너뛴다 (보통 보고서와 같은 규칙). 보기 전용: 게임 상태·난수는 건드리지 않는다
+  function finalParts(r) {
+    const f = r.final, parts = f.duels.map((d, i) => ({ kind: 'duel', d, i }));
+    parts.push({ kind: 'gather' });
+    if (f.raid) parts.push({ kind: 'raid', d: f.raid });
+    return parts;
+  }
+  const finalLeader = (r) => FACTIONS[r.final.cal].leader;
+  function finalPartTitle(r, p) {
+    const f = r.final;
+    if (p.kind === 'raid') return `토벌전 — 토벌대 대 ${finalLeader(r)}${f.joined.length ? ` + 간부 ${f.joined.length}명` : ''}`;
+    const K = Game.kingOf(f.cal, p.d.slot), co = Game.company(p.d.companyId);
+    return `각개 전투 ${p.i + 1}/${f.duels.length} — ${co ? co.name : '용병단'} 대 [${K.role.name}] ${K.name}`;
+  }
+  function finalPartSay(r, p) {
+    const f = r.final, qid = (r.quest && r.quest.id) | 0;
+    if (p.kind === 'raid') { const R = (typeof KING_RAID_SAY !== 'undefined' && KING_RAID_SAY[f.cal]) || {}, t = f.joined.length ? R.with : R.alone; return t ? `${finalLeader(r)}: 「${t}」` : null; }
+    const K = Game.kingOf(f.cal, p.d.slot), b = K.say && K.say.before;
+    return b && b.length ? `${K.name}: 「${b[(qid + p.d.slot) % b.length]}」` : null;
+  }
+  // 집결 카드: 용병단마다 남은 대원(전신 도트), 재앙 쪽(수장 + 합류한 간부 얼굴), 「모두 회복했다」 한 줄. 글은 A9 (KING_STAGE.gather — 보고서 줄과 같은 글)
+  function gatherCard(r, next, skipAll) {
+    const f = r.final, cal = f.cal, leader = finalLeader(r), qid = (r.quest && r.quest.id) | 0;
+    const own = f.raid ? f.raid.spec.groups.filter((g) => g.side === 0) : [];
+    const sent = new Map();
+    f.duels.forEach((d) => sent.set(d.companyId, d.spec.groups[0]));
+    const companyIds = [...f.duels.map((d) => d.companyId), ...f.skipped];
+    const G = typeof KING_STAGE !== 'undefined' ? KING_STAGE.gather : null;
+    const text = !f.raid ? '각개 전투에서 모두 쓰러져 토벌대를 꾸리지 못했습니다.'
+      : G ? Game.guildText(f.joined.length ? G[3] : G[qid % 3]).replace('{name}', leader) : '살아남은 대원들이 토벌대로 모였습니다.';
+    const rows = companyIds.map((id) => {
+      const g = own.find((x) => x.companyId === id), was = sent.get(id) || g, co = Game.company(id);
+      const left = g ? g.units : [], total = was ? was.units.filter((u) => !u.recruit).length : left.length;
+      return el('div', { class: 'gather-row' },
+        el('div', { class: 'gather-name' }, el('b', { text: co ? co.name : (was && was.name) || '용병단' }),
+          el('span', { class: `small ${left.length < total ? 'warn' : 'muted'}`, text: ` 남은 대원 ${left.length}/${total}명` })),
+        el('div', { class: 'gather-faces' }, left.length ? left.map((u) => (u.look ? mini(u.look) : null)) : el('span', { class: 'small bad', text: '모두 쓰러짐' })));
+    });
+    const foes = el('div', { class: 'gather-foes' },
+      el('div', { class: 'kb-side' }, monsterPicture(leader, 40, 'king-face', 2), el('div', { class: 't' }, el('div', { class: 'kb-name', text: leader }), el('div', { class: 'small muted', text: '재앙 수장' }))),
+      ...f.joined.map((i) => { const K = Game.kingOf(cal, i); return el('div', { class: 'kb-side king' }, kingFace(cal, i, 40), el('div', { class: 't' }, el('div', { class: 'kb-name', text: `[${K.role.name}] ${K.name}` }), el('div', { class: 'small muted', text: f.free.includes(i) ? '부전승 합류' : '이겨서 합류' }))); }));
+    const n = own.reduce((a, g) => a + g.units.length, 0);
+    return el('div', { class: 'gather-card' },
+      el('h2', { class: 'gather-title', text: '토벌대 집결', tabindex: '-1', 'data-autofocus': '' }),
+      el('p', { class: 'small gather-text', text: text }),
+      el('div', { class: 'gather-cols' },
+        el('div', {}, el('div', { class: 'small muted gather-head', text: `토벌대 ${n}명` }), ...rows),
+        el('div', {}, el('div', { class: 'small muted gather-head', text: f.joined.length ? `재앙 쪽 — 수장 + 합류한 간부 ${f.joined.length}명` : '재앙 쪽 — 수장 혼자 (합류한 간부 없음)' }), foes)),
+      f.raid ? el('div', { class: 'good gather-heal' }, el('span', { class: 'heal-mark', 'aria-hidden': 'true', text: '✚' }),
+        ` 모두 회복했다 — 토벌대${f.joined.length ? '와 합류한 간부' : ''} 모두 체력을 최대로 하고 토벌전을 시작합니다.`) : null,
+      el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
+        el('button', { class: 'btn primary', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
+  }
+  // parts 의 i 번째부터 차례로 본다. onStep(i): 단계를 열 때, alive(): 아직 이 창의 것인지 (다른 보고서로 넘어갔으면 멈춘다)
+  function playFinal(r, parts, i, onEnd, onStep, alive = () => true) {
+    if (!alive()) return;
+    if (i >= parts.length) { onEnd(); return; }
+    if (onStep) onStep(i);
+    const p = parts[i], many = parts.length > 1;
+    const next = () => playFinal(r, parts, i + 1, onEnd, onStep, alive);
+    const skipAll = many ? () => { Battle.stop(); if (alive()) onEnd(); } : null;
+    if (p.kind === 'gather') { openModal(gatherCard(r, next, skipAll), true); return; }
+    const won = p.d.winner === 0;
+    const view = { quest: r.quest, battle: p.d, outcome: won ? 'success' : p.d.end === 'wipe' ? 'disaster' : 'fail', notes: [] };
+    const battle = Battle.play(view, () => { if (alive()) next(); });
+    const head = battle.querySelector('.battle-head');
+    if (!head) return;   // 엔진이 달라져 맞지 않는 옛 기록: Battle.play 가 곧바로 다음 단계로 넘긴다
+    head.firstChild.replaceWith(el('span', { class: 'battle-title', text: finalPartTitle(r, p) }), ' — ',
+      el('span', { class: 'battle-region', text: PROVINCES[r.quest.province].name }));
+    // 싸움 전 한마디 (A9 — 보고서 줄과 같은 글을 같은 규칙으로 고른다: 의뢰 번호·자리, 난수 없음)
+    const say = finalPartSay(r, p);
+    if (say) head.after(el('div', { class: 'small battle-say', text: say }));
+    const foot = battle.querySelector('.modal-actions');
+    if (foot && skipAll) foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: skipAll }));
+    openModal(battle, true);
+    renderTop();
+  }
+  // 보고서에서 다시 보기: only 면 그 단계 하나, 아니면 처음부터 끝까지. 끝나면 보고서로 돌아온다
+  function replayFinal(r, from, only) {
+    const parts = finalParts(r), slot = Game.state.reportSlot;
+    playFinal(r, only ? [parts[from]] : parts, 0, () => openModal(missionReport(r), true), null, () => Game.state.reportSlot === slot);
+  }
+  // 보고서 머리: 각개 전투 줄(용병단 대 간부 · 결과 · 남은 대원 · 다시 보기) + 맞설 간부가 없던 용병단 + 부전승 합류 간부 + 토벌전 줄 + 「전부 이어 보기」
+  function kingsReport(r) {
+    const f = r.final, cal = f.cal, leader = finalLeader(r), parts = finalParts(r);
+    const own = f.raid ? f.raid.spec.groups.filter((g) => g.side === 0) : [];
+    const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.length : 0; };
+    const again = (idx) => el('button', { class: 'btn small', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
+    const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
+    const rows = f.duels.map((d, i) => {
+      const K = Game.kingOf(cal, d.slot), won = d.winner === 0, g = d.spec.groups[0], total = g.units.filter((u) => !u.recruit).length;
+      return kingsRow({ n: i + 1, group: g, cal, slot: d.slot, tail: [
+        res(won, won ? '승리 — 간부 쓰러뜨림' : `패배 — ${K.name} 합류`),
+        el('span', { class: 'small muted', text: `남은 대원 ${leftOf(d.companyId)}/${total} · ${Math.round(d.t)}초` }), again(i)] });
+    });
+    f.skipped.forEach((id) => {
+      const g = own.find((x) => x.companyId === id);
+      if (g) rows.push(kingsRow({ group: g, note: '맞설 간부가 없어 바로 토벌대로', noteClass: 'muted' }));
+    });
+    f.free.forEach((i) => rows.push(kingsRow({ cal, slot: i, note: '부전승 — 맞선 용병단이 없어 재앙 쪽 합류' })));
+    const n = own.reduce((a, g) => a + g.units.length, 0);
+    const raidRow = el('div', { class: 'kb-row raid' },
+      el('span', { class: 'kb-num' }, uiIcon('war', 16, '', '⚔')),
+      el('div', { class: 'kb-side' }, el('div', { class: 't' }, el('div', { class: 'kb-name', text: '토벌전' }), el('div', { class: 'small muted', text: f.raid ? `토벌대 ${n}명` : '토벌대 없음' }))),
+      el('span', { class: 'kb-vs', text: '대' }),
+      el('div', { class: 'kb-side' }, monsterPicture(leader, 40, 'king-face', 2),
+        el('div', { class: 't' }, el('div', { class: 'kb-name', text: leader }),
+          f.joined.length ? el('div', { class: 'kb-joined' }, ...f.joined.map((i) => kingFace(cal, i, 22)), el('span', { class: 'small muted', text: ` +간부 ${f.joined.length}` })) : el('div', { class: 'small muted', text: '혼자' }))),
+      el('div', { class: 'kb-tail' }, f.raid
+        ? [res(f.raid.winner === 0, f.raid.winner === 0 ? '승리 — 재앙을 쓰러뜨림' : '패배'), el('span', { class: 'small muted', text: `${Math.round(f.raid.t)}초` }), again(parts.length - 1)]
+        : res(false, '각개 전투에서 모두 쓰러져 치르지 못함')));
+    return el('div', { class: 'kings-report' },
+      el('div', { class: 'kings-report-head' }, el('b', { text: '각개 전투 → 토벌전' }),
+        el('button', { class: 'btn small primary', text: '전부 이어 보기', onclick: () => replayFinal(r, 0, false) })),
+      el('div', { class: 'kings-bracket' }, rows, raidRow));
   }
 
   // ───────── 결과 미리 보기 방지 ─────────
@@ -822,6 +976,7 @@ const UI = (() => {
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
       r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `전투 ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
+      r.final && r.final.duels ? kingsReport(r) : null,
       members,
       el('div', { class: 'report-rewards' },
         el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
@@ -1514,7 +1669,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();
