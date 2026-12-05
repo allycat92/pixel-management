@@ -621,8 +621,8 @@ const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'hun
 // 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
 const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
-// 대장 영입 과제의 단 설명 (화면용 — 모집소 대장 카드의 영입 난이도, 주인 12-05). 단 뜻은 아래 CAPTAIN_CHALLENGES 머리글 (주인 12-03)
-const CAPTAIN_TIER_DESC = { 1: '일반', 2: '보상 붙은 일반', 3: '보상 + 뛰어난 성능', 4: '일인군단 — 조건이 아주 까다롭다' };
+// 대장 영입 과제의 단 = 영입 난이도 (화면용 — 모집소 대장 카드, 주인 12-05). 보상과는 묶지 않는다 (주인 12-05: 「단 보상은 정한 적 없다. 강한 대장은 유닛이 강할 뿐」)
+const CAPTAIN_TIER_DESC = { 1: '쉬움', 2: '보통', 3: '어려움', 4: '매우 어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
@@ -634,7 +634,8 @@ const CAPTAIN_PHASES = [
 // ───────── 대장 영입 과제 ─────────
 // 과제의 조건을 '한순간에 모두' 만족하면 그 대장이 길드를 찾아오고, 영입 의뢰(2장)가 시작된다.
 // 대장은 네 단계다 (주인 12-03): 1 일반 / 2 보상 붙은 일반 / 3 보상 + 뛰어난 성능 / 4 일인군단 (조건이 아주 까다롭다).
-//   tier 는 지금 엔진이 읽지 않는다 (합류 보상을 넣을 때 쓴다; docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2).
+//   주인 12-05 정정: tier 는 영입 난이도(1 쉬움 · 2 보통 · 3 어려움 · 4 매우 어려움)로만 보인다. 단 보상은 정한 적 없다 — 강한 대장은 유닛이 강할 뿐.
+//   tier 는 게임 규칙이 읽지 않는다. 꺼 둔 시안 스위치 CAPTAIN_MERIT(단별 합류 보상, 아래)만 읽는다 — 켜지 말 것 (주인 결정 전).
 // 운에 기대는 조건(연승)은 쓰지 않는다. 길드 기준 ★(등급+2) 이상 의뢰 성공 누적(gambles)은 도박꾼 대장에게만 작게 (주인 12-03; 기준은 답 10 으로 숨은 예상 → 보이는 ★, 셈은 과제 공개 후부터 — D13 총괄 결정).
 // 기한은 공개 후 N일(window)이다. 기한을 넘기거나 조건이 불가능해지면(세력 멸망 등) 그 대장은 떠난다.
 // 조건 종류:
@@ -645,7 +646,7 @@ const CAPTAIN_PHASES = [
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
   // 초반 (등급 E부터)
-  windhunter: { name: '질풍 같은 성장', tier: 4, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },  // 주인 12-05 시험판: 2단→4단 표기 (E→D 12일 경주가 「더럽게 어렵다」 — 봇 12판씩 옛·새 규칙 모두 4/12 성공, 과제는 그대로)
+  windhunter: { name: '질풍 같은 성장', tier: 4, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },  // 주인 12-05 시험판: 영입 난이도 2단→4단 (E→D 12일 경주가 「더럽게 어렵다」 — 봇 12판씩 옛·새 규칙 모두 4/12 성공, 과제는 그대로)
   shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
   bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
   beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 36 }] },
