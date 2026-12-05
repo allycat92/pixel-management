@@ -474,13 +474,43 @@
     "h": 128,
     "w": 128
   },
+  "portrait/hero/belok": {
+    "file": "assets/art/portraits/hero_belok.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/esben": {
+    "file": "assets/art/portraits/hero_esben.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/grom": {
     "file": "assets/art/portraits/hero_grom.png",
     "h": 128,
     "w": 128
   },
+  "portrait/hero/haida": {
+    "file": "assets/art/portraits/hero_haida.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/isaac": {
+    "file": "assets/art/portraits/hero_isaac.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/ivan": {
+    "file": "assets/art/portraits/hero_ivan.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/kai": {
     "file": "assets/art/portraits/hero_kai.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/kardin": {
+    "file": "assets/art/portraits/hero_kardin.png",
     "h": 128,
     "w": 128
   },
@@ -494,13 +524,33 @@
     "h": 128,
     "w": 128
   },
+  "portrait/hero/morga": {
+    "file": "assets/art/portraits/hero_morga.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/ophil": {
+    "file": "assets/art/portraits/hero_ophil.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/oswin": {
     "file": "assets/art/portraits/hero_oswin.png",
     "h": 128,
     "w": 128
   },
+  "portrait/hero/pio": {
+    "file": "assets/art/portraits/hero_pio.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/seraphine": {
     "file": "assets/art/portraits/hero_seraphine.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/torbi": {
+    "file": "assets/art/portraits/hero_torbi.png",
     "h": 128,
     "w": 128
   },
@@ -6109,7 +6159,7 @@
   },
   "ui/unique_emblems": {
     "file": "assets/art/ui/unique_emblems.png",
-    "h": 768,
+    "h": 1024,
     "w": 896
   }
 }
