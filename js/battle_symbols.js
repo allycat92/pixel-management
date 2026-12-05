@@ -239,7 +239,7 @@ const BattleSym = (() => {
       antiheal: B('heal') < 0,
       blind: B('miss') > 0,
       imm: !!(u.buffs && u.buffs.some((b) => b.imm && b.until > t)),
-      shield: u.shield > 0,
+      shield: false,   // 보호막은 칸이 아니라 체력 고리 위 얇은 호 (주인 12-05)
       atkUp: atk > 0, defUp: def > 0,
       spdUp: spd > 0 && !(u.slowUntil > t),
     };
@@ -760,7 +760,14 @@ const BattleSym = (() => {
           [hr + 3, hr + 5.4].forEach((rr) => { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke(); });
           c.setLineDash([]);
         }
-        // 상태(기절·도발·표식·버프 …)는 아래 「상태 칸」에서 모든 기호 위에 한 줄로 그린다 (12-05 기호 보기 다듬기)
+        // 상태(기절·표식·버프 …)는 아래 「상태 칸」에서 모든 기호 위에 한 줄로 그린다 (12-05 기호 보기 다듬기)
+        // 주인 12-05: 보호막은 칸 대신 체력 고리 위의 얇은 호, 도발은 칸과 함께 붉은 톱니 고리도 남긴다
+        if (u.shield > 0) { c.strokeStyle = 'rgba(159,208,255,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, hr + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+        if (u.tauntShow > t) {
+          c.strokeStyle = TAUNT; c.lineWidth = 2; c.beginPath();
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + clock * 2, rr = hr + (i % 2 ? 4 : 7); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+          c.closePath(); c.stroke();
+        }
         c.globalAlpha = 1;
       });
 
@@ -1061,6 +1068,8 @@ const BattleSym = (() => {
       for (let i = 0; i < 4; i++) { c.strokeStyle = rgba('#8fd8ff', 0.2 + i * 0.2); c.lineWidth = 2.5; c.beginPath(); c.moveTo(2 + i * 3.5, 15 - i * 1.5); c.lineTo(5.5 + i * 3.5, 13.5 - i * 1.5); c.stroke(); }
       c.fillStyle = '#8fd8ff'; c.beginPath(); c.arc(17, 9, 3.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(17, 9, 1.6, 0, Math.PI * 2); c.fill();
     });
+    item('보호막', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = 'rgba(159,208,255,0.95)'; c.lineWidth = 1.4; c.beginPath(); c.arc(11, 11, 8.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); });
+    item('도발 고리', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = TAUNT; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = i % 2 ? 7.5 : 9.8; c[i ? 'lineTo' : 'moveTo'](11 + Math.cos(a) * rr, 11 + Math.sin(a) * rr); } c.closePath(); c.stroke(); });
     item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
     item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
     item('패주', (c) => { c.globalAlpha = 0.55; bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[1].shades[0]; c.fill(); c.globalAlpha = 1; c.setLineDash([2.5, 2.5]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]); });
@@ -1069,7 +1078,7 @@ const BattleSym = (() => {
     // 4) 상태 칸 (유닛 머리 위): 테두리 하늘 = 이로움, 주황 = 해로움. ▲▼ = 오름·내림
     section('상태');
     // 오르내림이 있는 것은 한 칸에 둘 (▲ 이로움 / ▼ 해로움)
-    [['stun'], ['silence'], ['taunt'], ['mark'], ['dot'], ['antiheal'], ['blind'], ['imm'], ['shield'], ['atkUp', 'atkDown', '공격 ±'], ['defUp', 'defDown', '방어 ±'], ['spdUp', 'slow', '빠르기 ±']]
+    [['stun'], ['silence'], ['taunt'], ['mark'], ['dot'], ['antiheal'], ['blind'], ['imm'], ['atkUp', 'atkDown', '공격 ±'], ['defUp', 'defDown', '방어 ±'], ['spdUp', 'slow', '빠르기 ±']]
       .forEach(([a, b, txt]) => {
         if (!b) item(STATUS_BY[a].name.replace(/\s*\(.*\)$/, ''), (c) => chip(c, a, 11, 11, 14), 20, STATUS_BY[a].name);
         else item(txt, (c) => { chip(c, a, -1, 11, 14); chip(c, b, 23, 11, 14); }, 48, `${STATUS_BY[a].name} / ${STATUS_BY[b].name}`);
