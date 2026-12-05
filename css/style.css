@@ -864,3 +864,12 @@ img.art { image-rendering: pixelated; display: block; }
 /* 대장 카드: 영입 난이도 */
 .cap-diff { margin: 4px 0; }
 .cap-diff-tag { background: #3b2f55; color: #f0e2ff; white-space: nowrap; }
+/* 유닛 개성화 v2 범용 특성 칩: 긍정·특화·부정 (js/unit_rules.js NAT_TRAITS) */
+.trait.trait-pos { border-color: #4f8a5b; color: #b9e6c0; }
+.trait.trait-spec { border-color: #8a7a3f; color: #f0dc9a; }
+.trait.trait-neg { border-color: #8a4646; color: #e6b0b0; }
+/* 일반 단원 얼굴 — 바꿔 칠한 128px 초상 (G63) */
+.portrait.merc-art { width: 64px; height: 64px; }
+.mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
+.mchip .mini.merc-art { width: 24px; height: 24px; }
+.promo-portrait.merc-art { width: 64px; height: 64px; }

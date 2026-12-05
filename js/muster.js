@@ -248,7 +248,7 @@ Object.assign(Game, {
   // 간부 유닛 (raid: 토벌전에 합류한 간부 — 배율 RAID_KING_K 를 더 곱한다)
   kingUnit(cal, i, raid) {
     const K = this.kingOf(cal, i), KN = Stats.KN, lv = KN.KINGS_LV;
-    const u = { mon: K.mon, arch: K.role.arch, rank: 'big', scale: 2, bigMon: true, named: K.name, king: i,
+    const u = { mon: K.mon, arch: K.role.arch, rank: 'big', scale: 2, bigMon: true, named: K.name, king: i, kingCal: cal,
       st: Stats.enemy(K.role.arch, lv, 'big', (KN.KING_K[i] || 1) * (raid ? KN.RAID_KING_K : 1)) };
     u.sk = Stats.monsterSkills(u);
     u.p = [K.role.p]; passiveStats(u);
