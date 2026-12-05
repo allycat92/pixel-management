@@ -20,7 +20,7 @@
           el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
-          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`)),
+          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
       el('span', { class: 'mtags' },
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: `부상 ${Math.ceil(m.injury)}일` }) : null,
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
@@ -663,7 +663,10 @@
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `재앙: ${boss.name}` }),
-            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : `이 지방 의뢰 ${Math.min(s.provClears[p] || 0, boss.clears)}/${boss.clears}회 성공 시 출현` }))) : null,
+            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : (() => {
+              const g = Game.bossProgress(p), where = BOSS_RULES.on && BOSS_RULES.region ? `${((WORLD.regions || {})[pr.region] || {}).name || '이 지역'} 의뢰` : '이 지방 의뢰';
+              return `${where} ${Math.min(g.have, g.need)}/${g.need}회 성공 시 출현`;
+            })() }))) : null,
         open ? el('h3', { text: `이 지방의 의뢰 (${contracts.length})` }) : null,
         open ? el('div', { class: 'list' }, contracts.length ? contracts.map((c) => el('div', { class: 'row' },
           factionFlag(c.issuer, 2, true),
@@ -996,7 +999,9 @@
     const vl = Game.veteranLevel();
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '모집소 — 대원 모집' }),
-      el('span', { class: 'muted small', text: s.unitRule
+      el('span', { class: 'muted small', text: s.unitRule === 2
+        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 특성 한두 개가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
+        : s.unitRule
         ? `대원은 뽑을 때 자질(E~S — 기초 능력치·성장률 ×0.8~×1.25)과 성격 특성이 정해지는 용병입니다 (아래 능력치는 자질 C 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
         : `대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).` })));
     root.append(el('div', { class: 'unit-grid' }, Object.entries(CLASSES).map(([cls, C]) => {

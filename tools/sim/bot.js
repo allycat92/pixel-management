@@ -24,7 +24,7 @@
 //   SIM_ULT_KNOBS='{"tune":{"on":false}}' — 대장 궁극기 조정값 덮어쓰기 (js/classes.js ULT_KNOBS: tune = ULT_TUNE, ult = 대장 키별 CAPTAIN_ULT 수, press = 「압박」 체력 기준).
 //                  on:false 는 전투 엔진만 끈다 (굴림 대응·예상은 그대로 — 켬/끔 승률 비교용)
 //   SIM_MERIT_KNOBS='{"on":true}' — 단별 합류 보상 켜기 (js/content.js CAPTAIN_MERIT: on, tiers.<단> = { lv, gear, vet, rep, pay } 덮어쓰기). 게임 기본은 꺼짐.
-//   SIM_UNIT_KNOBS='{"on":true}' — 일반 대원 자질(E~S)·고유 특성 켜기 (js/unit_rules.js UNIT_RULES: on, apt.<글자> = { mul, w, cost }, traits, traitCost
+//   SIM_UNIT_KNOBS='{"on":true}' — 일반 대원 유닛 개성화 v2(성장률 값 0–120·특성 칸 2) 켜기, {"on":true,"v":1} = 옛 자질(E~S)·고유 특성 (js/unit_rules.js UNIT_RULES: on, apt.<글자> = { mul, w, cost }, traits, traitCost
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
@@ -59,9 +59,11 @@ const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_
 const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
 const FACILITY_KNOBS = process.env.SIM_FACILITY_KNOBS ? JSON.parse(process.env.SIM_FACILITY_KNOBS) : null;
 const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
+const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
+const FACTION_KEYS_OF = (G) => Object.keys(G.state.factions || {}).filter((f) => !G.isCalamity(f));
 function makeScript(extra = [], prelude = '') {
   if (LEVEL_KNOBS) prelude = `var LEVEL_KNOBS = ${JSON.stringify(LEVEL_KNOBS)};\n${prelude}`;
   if (ULT_KNOBS) prelude = `var ULT_KNOBS = ${JSON.stringify(ULT_KNOBS)};\n${prelude}`;
@@ -70,6 +72,7 @@ function makeScript(extra = [], prelude = '') {
   if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
   if (RANK_KNOBS) prelude = `var RANK_KNOBS = ${JSON.stringify(RANK_KNOBS)};\n${prelude}`;
   if (FACILITY_KNOBS) prelude = `var FACILITY_KNOBS = ${JSON.stringify(FACILITY_KNOBS)};\n${prelude}`;
+  if (BOSS_KNOBS) prelude = `var BOSS_KNOBS = ${JSON.stringify(BOSS_KNOBS)};\n${prelude}`;
   if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
@@ -509,6 +512,7 @@ function run(seed, days, mode, opts = {}) {
     avgChance: chances.length ? chances.reduce((a, b) => a + b, 0) / chances.length : 0,
     avgGroup: groupSizes.length ? groupSizes.reduce((a, b) => a + b, 0) / groupSizes.length : 0,
     campaigns, conflict, monster, bosses: Object.keys(s.bossDefeated).length,
+    ...(BOSS_KNOBS ? { bossSeen: s.bossSeen || {}, bossDead: s.bossDefeated, dead: FACTION_KEYS_OF(G).filter((f) => G.isDestroyed(f)).length } : {}),
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
     ...(bs ? { battle: bs } : {}),

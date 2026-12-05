@@ -46,6 +46,10 @@ const Stats = (() => {
     // KINGS_LV 간부·정예·수장의 레벨 (봉인 준비 = 5개 단 평균 50 근처 기준), KING_K 자리별 간부 배율(선봉·맹장·주술·사냥꾼), ELITE_K 휘하 정예,
     // RAID_BOSS_K 토벌전 재앙 수장 (RAID_BOSS_HP 는 그 체력에만 더 곱함), RAID_KING_K 토벌전에 합류한 간부 (각개 전투 값에 곱)
     KINGS_LV: 60, KING_K: [2.8, 1.5, 2.6, 3.0], ELITE_K: 1.5, RAID_BOSS_K: 4, RAID_BOSS_HP: 1, RAID_KING_K: 1.3,
+    // 결전 무게 (paceRule >= 5 판의 세력 결전, 주인 12-05 — 첫 시험값): 적 편 특수 유닛 배율 CHAMP_K [3단 대장급, 4단 대장급], CHAMP_KH 영웅급,
+    // CHAMP_ALLY 길드가 주도하지 못하는 결전(A 전·수도 결전은 S 전)에서 아군 쪽 같은 편성의 배율, CAP_K 수도 결전의 나머지 적·아군 병사 배율 (레벨은 KINGS_LV)
+    // CHAMP_LV 길드가 주도하는 보통 결전(A 이상)의 적 레벨 바닥 [A, S] — 의뢰 ★ 로 정해지는 레벨은 그 무렵 길드보다 한참 낮다
+    CHAMP_K: [1.6, 2.4], CHAMP_KH: 2.0, CHAMP_ALLY: 1.3, CAP_K: 1.5, CHAMP_LV: [30, 42],
     BM_FINAL_K: 0.5,    // 전투 모드: 최종 결전의 적 배율 (재앙이 오늘보다 이른 길드 단계에 일어난다 — 길드 성장이 느려서)
     INJ_WIN: 0.6,       // 이긴 전투에서 쓰러진 단원이 다칠 확률 (설계 6장)
     INJ_LOSE: 0.9,      // 진 전투에서 쓰러진 단원이 다칠 확률
@@ -277,8 +281,9 @@ const Stats = (() => {
   function parts(m, ctx = {}) {
     const type = ctx.type || null, party = ctx.party || null, p = {};
     let t = 1;
-    if (m.trait === 'brave') t *= 1.1;
-    if (m.trait === 'coward') t *= 0.9;
+    if (Game.hasTrait(m, 'brave')) t *= 1.1;
+    if (Game.hasTrait(m, 'coward')) t *= 0.9;
+    if (m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])) t *= Game.traitFx(m, 'cat', type);
     if (m.trait === 'berserker') t *= 1.25;
     if (m.trait === 'arcane') t *= type === 'magic' ? 1.35 : 1.1;
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) t *= 1.2;
@@ -314,6 +319,10 @@ const Stats = (() => {
     const r = raw(m), p = parts(m, ctx);
     let mul = p.trait * p.morale * p.fatigue * p.bond * p.lead * p.apt;
     if (KN.COND_EXP !== 1) mul = Math.pow(mul, KN.COND_EXP);
+    // 범용 특성(유닛 개성화 v2)의 체력·공격·방어 배율 — 새 특성이 없는 대원은 모두 1
+    const fx = m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])
+      ? { hp: Game.traitFx(m, 'hp'), atk: Game.traitFx(m, 'atk'), def: Game.traitFx(m, 'def') } : null;
+    if (fx) return { hp: Math.round(r.hp * mul * fx.hp), atk: +(r.atk * mul * p.aid * fx.atk).toFixed(1), def: +(r.def * fx.def).toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
     return { hp: Math.round(r.hp * mul), atk: +(r.atk * mul * p.aid).toFixed(1), def: +r.def.toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
   }
 

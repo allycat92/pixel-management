@@ -163,7 +163,7 @@ const LEVEL_PACE = (() => {
 // 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
 // rule: 켰을 때 새 판에 붙일 번호. 4 = 영웅 개편(HERO_PACE, Game.heroPace()) + 최종 결전 4부대·사천왕(Game.kingsFinal()) — 12-05 주인 승인,
 //   docs/plans/2026-12-05_hero_rework.md · 2026-12-05_final_battle_four_kings.md. PACE_KNOBS = { on: true, rule: 3 } 이면 그 전 판(켬 md5 58813524) 재현
-const PACE_RULES = { on: false, rule: 4 };
+const PACE_RULES = { on: false, rule: 5 };
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.rule != null) PACE_RULES.rule = PACE_KNOBS.rule;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;
@@ -394,16 +394,16 @@ const CAPTAIN_CLASSES = {
     [SK.melee('마력검', 1.5, 1.0, { aoe: 8 }), SK.shot('비검', 'bolt', 1.6, 80, 8, { hits: 2 })], { str: 1 }),
   saintknight: cap('성광 기사', 'cleric', '빛의 맹세를 지키는 기사. 그녀가 있는 한 아무도 버려지지 않는다.', L('#e8e4d8', '#f2c94c', 'helmet', 'mace'),
     { name: '빛의 가호', power: 0.03, cls: { cleric: 0.1 }, party: { death: 0.3, injury: 0.75 } },
-    [SK.heal('빛의 손길', 1.45, 70, 1.05), SK.melee('성광 일격', 1.6, 8, { aoe: 14, stun: 0.4 })], { str: 0.5, hp: 0.5 }),
+    [SK.heal('빛의 손길', 1.5, 70, 1.05), SK.melee('성광 일격', 1.8, 8, { aoe: 14, stun: 0.4 })], { str: 0.5, hp: 0.5 }),  // 주인 2단 상향 12-05: 손길 1.45→1.5·일격 1.6→1.8, 팀 지수 L20 켬 1.13→1.18 (d18-team-kit balanced 20 160 ÷ 0.9976)
   hexer: cap('저주술사', 'mage', '저주를 사고파는 상인 마녀. 그녀의 저주는 계약서보다 확실하다.', L('#3a1a3a', '#7ed37e', 'hat', 'staff'),
     { name: '저주 거래', power: 0.03, types: { sabotage: 0.2, counterspy: 0.2 }, cls: { mage: 0.1 } },
-    [SK.shot('저주탄', 'curse', 1.3, 85, 0.82, { exec: 0.3 }), SK.shot('역병 저주', 'curse', 0.9, 90, 9, { aoe: 22, stun: 0.5 })]),
+    [SK.shot('저주탄', 'curse', 2.0, 85, 0.82, { exec: 0.3 }), SK.shot('역병 저주', 'curse', 1.2, 90, 9, { aoe: 22, stun: 0.5 })]),  // 주인 2단 상향 12-05: 저주탄 1.3→2.0·역병 0.9→1.2, 0.94→1.14 (d18-team-kit balanced 20 160 ÷ 0.9976)
   liberator: cap('해방 검투사', 'warrior', '황야 노예 시장의 쇠사슬을 끊고 나온 검투사. 갇힌 자들을 그냥 두지 않는다.', L('#7a4a2a', '#c9c2b8', 'none', 'sword'),
     { name: '쇠사슬을 끊은 자', power: 0.07, types: { rescue: 0.2 }, cls: { warrior: 0.06 } },
     // D6 기본 키트 시범 (2026-12-03, GPT-QA D6-company5-outliers): was 사슬 휘두르기 ×1.05 · 족쇄 부수기 ×1.7 재사용 8초
     // D9 시범 (2026-12-03, GPT-QA D9 측정점 0.917 — 바닥 위, 2단 띠 0.95 아래): was 사슬 휘두르기 ×1.18 · 족쇄 부수기 ×1.92
     // D10 받음 (2026-12-03): was 사슬 휘두르기 ×1.75
-    [SK.melee('사슬 휘두르기', 2.0, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 2.2, 7.5, { stun: 0.8 })], { str: 1 }),
+    [SK.melee('사슬 휘두르기', 2.8, 0.95, { aoe: 8 }), SK.melee('족쇄 부수기', 2.6, 7.5, { stun: 0.8 })], { str: 1 }),  // 주인 2단 상향 12-05: 사슬 2.0→2.8·족쇄 2.2→2.6, 0.98→1.13 (d18-team-kit balanced 20 160 ÷ 0.9976)
   admiral: cap('퇴역 제독', 'archer', '자유 도시 함대를 이끌던 노제독. 바다 위의 전술을 땅에서도 쓴다.', L('#1a2a5a', '#f2c94c', 'hat', 'bow'),
     { name: '함대 지휘', power: 0.03, types: { escort: 0.15, battle: 0.1 }, party: { days: -1 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data, D7 재시험 안 + 기본기 ×1.75): was 석궁 사격 ×1.45 · 함포 지원 ×1.6 재사용 10초
@@ -432,7 +432,7 @@ const CAPTAIN_CLASSES = {
   pirateking: cap('해적왕', 'rogue', '붉은 돛 함대의 주인. 약탈할 것이 있는 곳이면 어디든 간다.', L('#7a1a1a', '#1b1420', 'hat', 'dagger'),
     { name: '붉은 돛', power: 0.03, types: { raid: 0.15 }, party: { gold: 0.2 } },
     // D10 측정점 적용 (2026-12-03, 총괄 결정 — GPT 권고는 「조정」, 띠 0.95 밑·바닥 0.90 위 0.933, GPT 는 체력 1.3 점 0.903 권고): was 커틀러스 ×1.1 · 갈고리 사슬 ×1.3·8초
-    [SK.melee('커틀러스', 1.65, 0.7), SK.shot('갈고리 사슬', 'dagger', 1.6, 70, 7, { hits: 2, stun: 0.6 })], { str: 0.5 }),
+    [SK.melee('커틀러스', 2.25, 0.7), SK.shot('갈고리 사슬', 'dagger', 1.9, 70, 7, { hits: 2, stun: 0.6 })], { str: 0.5 }),  // 주인 2단 상향 12-05: 커틀러스 1.65→2.25·갈고리 1.6→1.9, 1.00→1.16 (d18-team-kit balanced 20 160 ÷ 0.9976)
   frostjarl: cap('서리 영주', 'warrior', '서리 협곡의 영주. 북부의 겨울처럼 무너지지 않는다.', L('#4a6a8a', '#e8eef2', 'helmet', 'sword'),
     { name: '겨울의 방벽', power: 0.06, types: { defense: 0.2, warDefense: 0.2 }, cls: { warrior: 0.06 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 서리 도끼 ×1.4
@@ -447,7 +447,7 @@ const CAPTAIN_CLASSES = {
   demonhunter: cap('마귀 사냥꾼', 'cleric', '마계의 문 너머까지 다녀왔다는 퇴마사. 죽음의 냄새를 맡는다.', L('#2a2a3a', '#c9c2b8', 'hood', 'mace'),
     { name: '퇴마의 인장', power: 0.06, types: { counterspy: 0.2 }, vsCalamity: 0.2, party: { death: 0.4 } },
     // D8 하한 시범 (2026-12-03, GPT-QA D8-captain-recruit-merit-data): was 은탄 ×1.6
-    [SK.shot('은탄', 'bolt', 1.8, 80, 0.85), SK.heal('퇴마의 빛', 1.2, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),
+    [SK.shot('은탄', 'bolt', 3.2, 80, 0.85), SK.heal('퇴마의 빛', 1.4, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),  // 주인 3단 상향 12-05: 은탄 1.8→3.2·퇴마의 빛 1.2→1.4·자기 체력 +30%, 0.96→1.34 (d18-team-kit balanced 20 160 ÷ 0.9976)
   archmagus: cap('대현자', 'mage', '세상에 남은 마지막 대현자. 별을 떨어뜨리는 주문을 안다.', L('#1a1a4a', '#f2f2ff', 'hat', 'staff'),
     { name: '대현자의 가르침', power: 0.06, cls: { mage: 0.15 }, types: { magic: 0.2 }, vsCalamity: 0.15 },
     [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30 })], { int: 1.5 }),
@@ -471,7 +471,7 @@ const CAPTAIN_CLASSES = {
   censer: cap('성전 척후', 'rogue', '성전 기사단보다 먼저 숲과 모래에 들어가는 척후. 향로 연기 속에서 칼날이 먼저 닿는다.', L('#d8cfb0', '#b8862a', 'hood', 'dagger'),
     { name: '향로의 길잡이', power: 0.03, types: { raid: 0.15, rescue: 0.15, explore: 0.15 }, cls: { rogue: 0.08 }, party: { injury: 0.85 } },
     // 새 2단 (12-03 갈림길 3:3) — 해적왕(1.002) 틀: 커틀러스 ×1.65/0.7초 꼴 + 범위 8, 특기는 범위 기절 연막탄 (투사체 curse — 단검 그림 대신 연기 소용돌이, 관통 0.5)
-    [SK.melee('향로 사슬', 1.6, 0.7, { aoe: 8 }), SK.shot('성향 연막탄', 'curse', 1.2, 60, 8, { aoe: 18, stun: 0.6 })], { dex: 0.5, hp: 0.5 }),
+    [SK.melee('향로 사슬', 2.45, 0.7, { aoe: 8 }), SK.shot('성향 연막탄', 'curse', 1.6, 60, 8, { aoe: 18, stun: 0.6 })], { dex: 0.5, hp: 0.5 }),  // 주인 3단 상향 12-05: 향로 사슬 1.6→2.45·연막탄 1.2→1.6, 1.11→1.38 (d18-team-kit balanced 20 160 ÷ 0.9976)
   mooncaller: cap('달의 무녀', 'cleric', '달빛 샘의 의식을 지키는 엘프 무녀. 그녀의 노래가 닿는 곳에서는 상처가 달빛처럼 아문다.', L('#2f5a6a', '#c8d8f0', 'band', 'staff'),
     { name: '달빛 샘의 의식', power: 0.04, types: { magic: 0.15, explore: 0.1 }, party: { injury: 0.75, death: 0.6 } },
     // 새 2단 (12-03 갈림길 3:3) — 대심문관(0.987) 틀: 치유 ×1.6/1.05초·사거리 75, 특기는 「화형 선고」(×1.6 범위 16 기절 0.5) 자리의 저주 덩굴
@@ -480,7 +480,7 @@ const CAPTAIN_CLASSES = {
     { name: '뿌리의 맹세', power: 0.05, types: { hunt: 0.1, explore: 0.1, defense: 0.1 }, party: { injury: 0.85 } },
     // 새 2단 (12-03 갈림길 3:3) — 서리 영주(0.955) 틀: 기본기는 「서리 도끼」(×1.9/1초 기절 0.2) 꼴, 특기는 「빙결 강타」(×1.5 범위 18 기절 0.8) 꼴을 조금 넓게.
     // 검토 12-03: 기본기 범위 8·흡혈 10% 를 붙인 첫 안은 팀 지수 1.32 (2단 띠 0.95~1.20 넘음) — 범위·흡혈 뺌, 특기 범위 24 → 20 (d13-team-kit n160 1.158)
-    [SK.melee('옹이 곤봉', 1.85, 1.05, { stun: 0.2 }), SK.melee('뿌리 일으키기', 1.3, 9, { aoe: 20, stun: 0.8 })], { hp: 1.5 }),
+    [SK.melee('옹이 곤봉', 2.65, 1.05, { stun: 0.2 }), SK.melee('뿌리 일으키기', 1.3, 9, { aoe: 20, stun: 0.8 })], { hp: 1.5 }),  // 주인 3단 상향 12-05: 곤봉 1.85→2.65, 1.16→1.33 (d18-team-kit balanced 20 160 ÷ 0.9976)
 
   // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」) ── 교단 편 대장마다 apart 하나: 교단↔부족 3:3, 교단↔엘프 3:3 (plan §22).
   // 그림·문장·걷기 부류 없음 (절차 외형 L() + CAPTAINS look) — 그림은 나중에 Antigravity 일감
@@ -491,7 +491,7 @@ const CAPTAIN_CLASSES = {
   arbalest: cap('성광 석궁수', 'archer', '성녀의 샘을 지키는 석궁대의 대장. 능선 위에서 쏜 화살이 샘에 닿으려는 것들을 먼저 멈춰 세운다.', L('#d8cfb0', '#3d5a9c', 'helmet', 'bow'),
     { name: '샘의 파수', power: 0.03, types: { defense: 0.15, escort: 0.15 }, cls: { archer: 0.08 } },
     // 새 2단 (12-04) — 세계수의 뿌리지기(2단 1.158) 의 거울 자리. 퇴역 제독 꼴 석궁 기본기(×1.45) + 범위 기절 화살비 특기
-    [SK.shot('성광 석궁', 'bolt', 1.45, 105, 0.95), SK.shot('축성 볼트 연사', 'arrow', 1.0, 110, 9, { aoe: 22, stun: 0.4 })], { dex: 0.5, int: 0.5 }),
+    [SK.shot('성광 석궁', 'bolt', 2.1, 105, 0.95), SK.shot('축성 볼트 연사', 'arrow', 1.2, 110, 9, { aoe: 22, stun: 0.4 })], { dex: 0.5, int: 0.5 }),  // 주인 3단 상향 12-05: 석궁 1.45→2.1·볼트 연사 1.0→1.2, 1.12→1.34 (d18-team-kit balanced 20 160 ÷ 0.9976)
 };
 Object.values(CAPTAIN_CLASSES).forEach((c) => { c.lead.desc = describeLead(c.lead); });
 const CAPTAIN_KEYS = Object.keys(CAPTAIN_CLASSES);
@@ -932,7 +932,7 @@ const CAPTAIN_P = {
   pirateking: { name: '붉은 돛', role: '약탈 연쇄', desc: '처치 시 자기 공격 +8% (5번), 반경 50 아군 체력 8% 회복; 자기 체력 +70%', onKill: { atk: 0.08, max: 5, healR: { r: 50, hp: 0.08 } }, self: { hp: 1.7 } },  // D14 확정 12-03 (다섯 표본 모두 통과: 갭 ≤ 25.71·압도 ≤ 22%, n160 1.002). D13 검토 시범: ×1.6 은 셋째 묶음 압도 24.7%·옛 갭 +29.73 이 한 판 안쪽 — ×1.7 은 자기 빌드 판정으로 세 묶음 갭 ≤25.7·압도 ≤22%, 팀 0.973 (D14 정식 확인). was ×1.6 (D12); 자기 체력 +45% (D11 시범 12-03, 켬 0.933 → 띠 0.95); 반경 40·5% (D10 12-03)
   frostjarl: { name: '겨울의 방벽', role: '둔화 전열', desc: '자기 방어 +20%; 반경 30 적 이동 -20%·공격 -8%', self: { def: 1.2 }, debuff: { r: 30, spd: 0.2, atk: 0.08 } },
   dragonslayer: { name: '용의 목을 벤 자', role: '거대 적 사냥', desc: '큰 적 피해 +35%; 용병단이 큰 적에게 받는 피해 -20%', vsBig: 0.35, aura: [{ r: 'group', bigDr: 0.2 }] },
-  demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] } },
+  demonhunter: { name: '퇴마의 인장', role: '괴물 사냥', desc: '큰 적·괴물 피해 +20%; 맞힌 적은 3초 동안 받는 치유 -40%; 자기 체력 +30%', vsBig: 0.2, vsMon: 0.2, onHit: { antiheal: [0.4, 3] }, self: { hp: 1.3 } },
   archmagus: { name: '대현자의 가르침', role: '마법 지원', desc: '용병단 마법사 범위 ×1.25·공격 +10%; 자기 사거리 +20', aura: [{ r: 'group', aoe: 1.25, atk: 0.1, cls: 'mage' }], self: { range: 20 } },
   lightbearer: { name: '새벽의 약속', role: '지속 치유', desc: '반경 50 아군 초당 1.5% 회복, 받는 치유 +15%', aura: [{ r: 50, regen: 0.015, healIn: 0.15 }] },
   shadowqueen: { name: '밤의 지배', role: '은신 연쇄', act: 1, desc: '처치 시 특기 즉시 준비; 시작 4초 은신; 자기 체력 +35%', onKill: { cdReset: true }, stealth: 4, self: { hp: 1.35 } },  // D12 받음 12-03, D13 확정: 1.25 는 새 묶음 켬 하락, 1.35 는 자기 빌드 판정으로 세 묶음 통과·일인군단 L20 1.838/1.127/1.004 — 단독 켬 1.00 넘음은 주인 참고 표시(문 아님). D11 시범 12-03: 갭 +35.2/+36.9 는 켬 팔이 이미 98% 라 궁극기를 깎아서는 못 줄인다(켬 1 SE 넘게 깎임·4단 1.70 위협, 독립 검토) — 끔 팔(0.709)을 올림. was 체력 보정 없음

@@ -69,12 +69,15 @@ Object.assign(Game, {
   // 의뢰가 열릴 지방 고르기
   pickProvince() {
     const s = this.state, r = this.rankIndex();
-    const list = PROVINCE_KEYS.filter((p) => this.provinceOpen(p) && this.willHire(this.owner(p)));
+    // BOSS_RULES.fallen: 주인 잃은 땅(멸망·재앙·반군)도 주민 의뢰로 오른다 — 무게 × fallen
+    const fallenW = BOSS_RULES.on && BOSS_RULES.fallen > 0 ? BOSS_RULES.fallen : 0;
+    const list = PROVINCE_KEYS.filter((p) => this.provinceOpen(p) && (this.willHire(this.owner(p)) || (fallenW && this.fallenLand(p))));
     if (!list.length) return homeProvince(); // 열린 곳이 없으면 길드 본거지 (총력전 망명 중이면 옮겨 간 본거지 — 적지에 의뢰를 내지 않는다)
     const w = list.map((p) => {
       const [lo, hi] = TIER_LEVELS[PROVINCES[p].tier];
-      return 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
+      const base = 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
         + (this.warsOf(this.owner(p)).length ? 1 : 0);
+      return this.willHire(this.owner(p)) ? base : base * fallenW;
     });
     let x = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; i++) { x -= w[i]; if (x <= 0) return list[i]; }
@@ -222,9 +225,19 @@ Object.assign(Game, {
     return c;
   },
 
+  // 주인 잃은 땅: 영지 주인이 멸망·재앙·반군 (길드와 척진 세력의 땅은 아니다 — 적지에 의뢰를 내지 않는다)
+  fallenLand(p) {
+    const o = this.owner(p);
+    return !FACTIONS[o].neutral && (this.isCalamity(o) || this.isDestroyed(o) || !!FACTIONS[o].rebel);
+  },
+
   makeRandomContract() {
     const p = this.pickProvince();
     const owner = this.owner(p);
+    if (!this.willHire(owner) && this.fallenLand(p)) {
+      // BOSS_RULES.fallen: 주인 잃은 땅의 주민이 괴물 의뢰를 낸다
+      return this.makeContract({ province: p, type: pick(['hunt', 'hunt', 'escort', 'explore', 'magic', 'defense']), issuer: 'locals' });
+    }
     const conflictChance = (this.warsOf(owner).length ? 0.6 : 0.35) * (FACTIONS[owner].neutral ? 1 : this.doctrine(owner).activity);
     if (Math.random() < conflictChance) {
       // 이 지방 소유 세력, 또는 그와 싸우는 세력이 의뢰주
@@ -412,6 +425,13 @@ Object.assign(Game, {
     const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
     cp.slots = level >= 7 ? 3 : 2;
+    // 결전 무게 (paceRule 5, 주인 12-05): 적 편에 특수 유닛, 등급 A 전(수도 결전은 S 전)에는 부대 하나로 지원만 (아군 특수 유닛이 주도 — js/muster.js champApply)
+    if (this.warPace && this.warPace()) {
+      cp.champ = true;
+      cp.capital = p === CAPITALS[defender];
+      cp.lead = this.rankIndex() >= RANKS.findIndex((x) => x.name === (cp.capital ? 'S' : 'A'));
+      if (!cp.lead) cp.slots = 1;
+    }
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
@@ -422,7 +442,7 @@ Object.assign(Game, {
       this.latePay(c);
       c.rep = c.rep * 2;
       c.expires = s.day + 5;
-      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
+      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${cp.capital ? '수도 ' : ''}${side === 'attack' ? '공략전' : '방어전'}${cp.champ && !cp.lead ? ' (지원)' : ''}`;
       c.campaign = { ...cp, side };
       this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
       s.contracts.unshift(c);
@@ -750,7 +770,7 @@ Object.assign(Game, {
       // 전투 모드의 사망: 특별한 전투의 대참사에서 쓰러진 단원만, 용병단마다 한 명까지, 길드 인원이 GUILD_FLOOR 아래로는 안 된다 (설계 6장 + 주인 결정 2)
       if (f) deathChance = special && outcome === 'disaster' && f.fate === 1 && !dead.some((d) => d.company === m.companyId) && s.mercs.length > KB.GUILD_FLOOR ? KB.DEATH_P * mods.death : 0;
       if (this.isCaptain(m)) deathChance = 0; // 용병대장은 쓰러져도 죽지 않는다 (대신 크게 다친다)
-      if (m.trait === 'sturdy') deathChance *= 0.6;
+      if (this.hasTrait(m, 'sturdy')) deathChance *= 0.6;
       // 전투 모드의 사망 굴림은 임무·단원별 난수열 (부상과 같은 방식, Q35). 옛 판정은 확률이 0 이어도 판정 난수열에서 굴린다 (순서 유지)
       const deathRoll = f ? this.missionRng(mission, 0xdea7, m.id) : resultRoll;
       const dRoll = !f || deathChance > 0 ? deathRoll() : 1;
@@ -774,7 +794,8 @@ Object.assign(Game, {
         // 전투 모드의 부상 (설계 6장): 쓰러짐 — 이기면 0.6, 지면 0.9 (대참사 +2일), 서 있었지만 체력 25% 미만 — 0.3 (1~2일), 물러남 — 없음.
         let inj = f.fate === 1 ? (won ? KB.INJ_WIN : KB.INJ_LOSE) : f.fate === 0 && f.hp < 25 ? KB.INJ_LOW : 0;
         inj *= mods.injury;
-        if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
+        if (this.hasTrait(m, 'sturdy') || this.hasTrait(m, 'coward') || m.trait === 'northknight') inj *= 0.5;
+      if (m.trait2 || m.trait === 'cautious') inj *= this.traitFx(m, 'injury');
         // 의무실은 실제 부상 굴림(injuryRoll)에만 붙는다: 공용 난수 소비는 옛 확률 그대로 (세계 난수 흐름이 의무실 단계로 갈리지 않게)
         let injEff = inj * injCut;
         // 죽지 않은 단원: 대장이든, 특별하지 않은 전투든, 길드 인원 하한·용병단당 한 명 규칙에 막혔든 (설계 6장 규칙 5) 반드시 다친다
@@ -799,7 +820,8 @@ Object.assign(Game, {
         return;
       }
       let inj = injuryBase * mods.injury;
-      if (m.trait === 'sturdy' || m.trait === 'coward' || m.trait === 'northknight') inj *= 0.5;
+      if (this.hasTrait(m, 'sturdy') || this.hasTrait(m, 'coward') || m.trait === 'northknight') inj *= 0.5;
+      if (m.trait2 || m.trait === 'cautious') inj *= this.traitFx(m, 'injury');
       // 의무실 (새 규칙 판): 줄인 확률 injEff 는 같은 굴림(ir)과 견준다. 공용 난수 소비(부상 굴림 + 옛 확률로 다쳤을 때의 기간 굴림)는 옛 확률 inj 그대로 —
       // 전투 판정과 같이 세계 난수 흐름이 의무실 단계로 갈리지 않는다 (옛 표는 injEff === inj)
       let injEff = inj * injCut;
@@ -893,7 +915,11 @@ Object.assign(Game, {
       report.companies.push({ id: e.id, name: e.name, color: e.color, own: false, size: e.size + lost, level: e.level, look: e.captain.look, betrayed: !!e.betrayed });
     });
 
-    if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
+    if (won) {
+      s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
+      const rg = PROVINCES[c.province].region;   // 지역 보스 (BOSS_RULES.region): 지역 안 아무 영지의 승리
+      if (rg) { this.regionClears(); s.regionClears[rg] = (s.regionClears[rg] || 0) + 1; }
+    }
     // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
     this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
     this.trackMission(mission, won, dead.length);
@@ -1081,7 +1107,9 @@ Object.assign(Game, {
     m.hero = key; m.hcls = h.hcls;
     if (!this.state.heroes[key]) this.state.heroes[key] = { appeared: true, hired: false, ch: 0, dead: false };
     // 영웅 개편 판: 등급 띠별 합류 레벨 (HERO_PACE.joinLv — 늦게 오는 영웅이 주력보다 한참 낮지 않게). 상한은 이 레벨 밑으로 안 내려간다 (levelCap)
-    const joinLv = this.heroPace() ? Math.max(h.level, HERO_PACE.joinLv[Math.min(h.unlock, HERO_PACE.joinLv.length - 1)] || 0) : h.level;
+    //   주인 12-05: 등장 시점이 무작위라 영웅마다 정한 레벨(h.level)은 s.heroAt 이 있는 판에서 쓰지 않는다 — 오는 등급의 합류 레벨만
+    const band = HERO_PACE.joinLv[Math.min(this.heroAt(key), HERO_PACE.joinLv.length - 1)] || 0;
+    const joinLv = this.heroPace() ? (this.state.heroAt ? Math.max(1, band) : Math.max(h.level, band)) : h.level;
     if (this.heroPace()) m.joinLv = joinLv;
     for (let i = 1; i < joinLv; i++) this.levelUp(m, true);
     m.name = h.name; m.trait = h.trait; m.title = h.title;
@@ -1095,7 +1123,9 @@ Object.assign(Game, {
       const h = HEROES[key];
       if (!s.heroes[key]) s.heroes[key] = { appeared: false, hired: false, ch: 0, dead: false };
       const hs = s.heroes[key];
-      if (!hs.appeared && r >= h.unlock && (!h.faction || this.standing(h.faction) > -30)) {
+      // 영웅 개편 판(s.heroAt): 뽑힌 등장 등급만 본다 — 연고 세력 평판 조건 없음 (주인 12-05). 옛 판은 띠 + 연고 평판 -30 초과 그대로
+      const free = !!s.heroAt;
+      if (!hs.appeared && r >= this.heroAt(key) && (free || !h.faction || this.standing(h.faction) > -30)) {
         hs.appeared = true;
         s.recruits.unshift(this.makeHero(key));
         this.log(`모집소에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
@@ -1191,23 +1221,47 @@ Object.assign(Game, {
       this.changeRelation(a, b, d);
       notes.push(`${FACTIONS[a].short}↔${FACTIONS[b].short} 관계 ${d > 0 ? '+' : ''}${d}`);
     });
-    if (e.peace) { const [a, b] = e.peace.split('|'); if (this.atWar(a, b) && !this.tbNoPeace(this.war(a, b))) { this.endWar(a, b, '그롬의 중재로'); notes.push('휴전 성립'); } }
+    if (e.peace) { const [a, b] = e.peace.split('|'); if (this.atWar(a, b) && !this.tbNoPeace(this.war(a, b)) && !this.war(a, b).annih) { this.endWar(a, b, '그롬의 중재로'); notes.push('휴전 성립'); } }
     if (e.gold) { this.state.gold += e.gold; notes.push(`금화 +${e.gold}`); }
     return notes;
   },
 
   // ───────── 재앙급 괴물 ─────────
+  // 지역 승리 수 (옛 저장은 영지 승리 수를 지역별로 더해 처음 채운다)
+  regionClears() {
+    const s = this.state;
+    if (!s.regionClears) {
+      s.regionClears = {};
+      Object.entries(s.provClears || {}).forEach(([p, n]) => { const rg = PROVINCES[p] && PROVINCES[p].region; if (rg) s.regionClears[rg] = (s.regionClears[rg] || 0) + n; });
+    }
+    return s.regionClears;
+  },
+  // 보스가 나올 만큼 쌓였나: { have, need, rumor }
+  bossProgress(p) {
+    const s = this.state, b = BOSSES[p], R = BOSS_RULES;
+    if (!R.on) return { have: s.provClears[p] || 0, need: b.clears, rumor: false };
+    const rg = PROVINCES[p].region;
+    const have = R.region && rg ? this.regionClears()[rg] || 0 : s.provClears[p] || 0;
+    if (!s.bossOpen) s.bossOpen = {};
+    if (s.bossOpen[p] == null && this.provinceOpen(p)) s.bossOpen[p] = s.day;
+    const rumor = R.rumorDays > 0 && s.bossOpen[p] != null && s.day - s.bossOpen[p] >= R.rumorDays;
+    return { have, need: R.region && rg ? R.need || b.clears : b.clears, rumor };
+  },
+
   checkBosses() {
     const s = this.state;
     Object.entries(BOSSES).forEach(([p, b]) => {
+      if (!PROVINCES[p]) return;
       if (s.bossDefeated[p] || !this.provinceOpen(p)) return;
-      if ((s.provClears[p] || 0) < b.clears) return;
+      const pr = this.bossProgress(p);
+      if (pr.have < pr.need && !pr.rumor) return;
       if (s.contracts.some((c) => c.boss === p) || s.missions.some((mi) => mi.contract.boss === p)) return;
       const level = TIER_LEVELS[PROVINCES[p].tier][1];
       // 의뢰주는 그 지방의 주인. 재앙(또는 멸망한 세력)이 차지한 지방이면 주민이 낸다 — 재앙은 의뢰하지 않는다 (QA Q18 2번; js/captains.js 와 같은 규칙).
+      // BOSS_RULES 켬: 주인이 길드를 고용하지 않는 땅(반군·척진 세력)도 주민이 낸다.
       // 이미 나간 임무는 건드리지 않는다. level·enemy·title 이 정해져 있어 makeContract 의 난수 순서는 의뢰주와 무관하다
       const owner = this.owner(p);
-      const issuer = this.isCalamity(owner) || this.isDestroyed(owner) ? 'locals' : owner;
+      const issuer = this.isCalamity(owner) || this.isDestroyed(owner) || (BOSS_RULES.on && !this.willHire(owner)) ? 'locals' : owner;
       const c = this.makeContract({ province: p, issuer, type: b.type, enemy: b.enemy, title: b.title, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
       c.cat = 'monster';
       c.boss = p;
@@ -1216,8 +1270,12 @@ Object.assign(Game, {
       c.rep *= 3;
       c.expires = STORY_EXPIRES;
       s.contracts.unshift(c);
+      if (!s.bossSeen) s.bossSeen = {};
+      if (s.bossSeen[p] == null) s.bossSeen[p] = s.day;   // 처음 나온 날 (기록만)
       this.log(`재앙 출현! 「${PROVINCES[p].name}」에 「${b.name}」${josa(b.name, '이', '가')} 나타났습니다.`, 'event');
-      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `재앙 출현: ${b.name}`, lines: [[null, b.intro]], foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
+      const lines = [[null, b.intro]];
+      if (pr.have < pr.need) lines.push([null, '소문이 길드까지 흘러들었습니다.']);
+      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `재앙 출현: ${b.name}`, lines, foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
     });
   },
 
@@ -1228,7 +1286,7 @@ Object.assign(Game, {
     s.inventory.push(it);
     const o = this.owner(p);
     const notes = [`전설 장비 「${it.name}」`, `${PROVINCES[p].name} 의뢰 보상 +10%`];
-    if (!FACTIONS[o].neutral) { this.changeStanding(o, 20); notes.push(`${FACTIONS[o].short} 평판 +20`); }
+    if (!FACTIONS[o].neutral && !this.isCalamity(o) && !this.isDestroyed(o)) { this.changeStanding(o, 20); notes.push(`${FACTIONS[o].short} 평판 +20`); }
     this.log(`「${b.name}」 토벌! ${notes.join(', ')}`, 'good');
     s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `${b.name} 토벌!`, lines: [[null, b.outro]], foot: notes.join(' · ') });
     if (Object.keys(BOSSES).every((k) => s.bossDefeated[k])) s.pendingReports.push({ special: 'legend' });

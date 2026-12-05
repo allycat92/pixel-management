@@ -33,6 +33,14 @@ const ENEMIES = {
   '늪의 마녀':   { tpl: 'ghost', arch: 'caster', pal: { M: '#5a8a4a', D: '#3a5a2a', L: '#a7d26a', E: '#f2c94c' }, big: true, boss: true },
   '모래 폭군':   { tpl: 'bug', arch: 'armored', pal: { M: '#b0402a', D: '#7a2418', L: '#e8a14f', E: '#f2c94c' }, big: true, boss: true },
   '서리 거인 왕': { tpl: 'brute', arch: 'brute', pal: { M: '#7fb4dc', D: '#4f84ac', L: '#e8f4ff', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
+  // 에르덴 지역 보스 7 (12-05, docs/plans/2026-12-05_region_bosses.md §3.1 — 이름은 가칭, Antigravity A11 글이 오면 바꾼다)
+  '잿빛 늑대왕':   { tpl: 'beast', arch: 'beast', pal: { M: '#6a6f78', D: '#3c4048', E: '#d6455d' }, big: true, boss: true },
+  '무덤지기 기사': { tpl: 'imp', arch: 'armored', pal: { M: '#c8c0a8', D: '#8a8270', A: '#b8862a', E: '#7ed3c8' }, big: true, boss: true },
+  '운하 대점액':   { tpl: 'slime', arch: 'blob', pal: { M: '#4a8a8a', D: '#2a5a5a', L: '#9ad8d0', E: '#f2c94c' }, big: true, boss: true },
+  '폭풍 하피 여왕': { tpl: 'drake', arch: 'beast', pal: { M: '#8a8aa8', D: '#5a5a78', L: '#d0d0f0', A: '#3a5a9c', E: '#f2c94c' }, big: true, boss: true },
+  '고목 트롤':     { tpl: 'brute', arch: 'brute', pal: { M: '#4a6a3a', D: '#2e4a24', L: '#8aa85a', A: '#5a3a1e', E: '#d6455d' }, big: true, boss: true },
+  '붉은 와이번 어미': { tpl: 'drake', arch: 'caster', pal: { M: '#b0301e', D: '#701a10', L: '#f2a14f', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
+  '소금 벌레 군주': { tpl: 'bug', arch: 'brute', pal: { M: '#e8e4d8', D: '#a8a49a', L: '#ffffff', E: '#d6455d' }, big: true, boss: true },
   // ── 마왕군 ──
   '마족 전사':   { tpl: 'demon', arch: 'brute', pal: { M: '#8a2430', D: '#5a1420', L: '#c25a5a', A: '#3a2a2a', E: '#f2c94c' } },
   '지옥견':     { tpl: 'beast', arch: 'beast', pal: { M: '#7a2418', D: '#4a140c', E: '#f39c12' } },
@@ -42,39 +50,95 @@ const ENEMIES = {
 };
 
 // ───────── 재앙급 괴물 (보스) ─────────
-// 지방 의뢰를 clears번 성공하면 등장. 처치하면 그 지방 소유 세력의 평판이 크게 오르고 지방 보상 +10%.
+// 지방 의뢰를 clears번 성공하면 등장 (주인 12-05 시험판: 4–6 → 3 — 너무 드물었다, 봇 300일 6판 0–3마리). 처치하면 그 지방 소유 세력의 평판이 크게 오르고 지방 보상 +10%.
 const BOSSES = {
   wheat: {
-    enemy: '고블린 왕', name: '고블린 왕 그릭스', type: 'hunt', title: '고블린 왕의 요새 습격', clears: 4,
+    enemy: '고블린 왕', name: '고블린 왕 그릭스', type: 'hunt', title: '고블린 왕의 요새 습격', clears: 3,
     intro: '밀밭 일대의 고블린들이 「왕」을 자처하는 거대한 고블린 아래 모여들고 있습니다. 왕국군은 국경 전쟁에 묶여 손을 쓰지 못합니다.',
     outro: '고블린 왕이 쓰러지자 무리는 뿔뿔이 흩어졌습니다. 농민들이 {guild}의 이름을 연호합니다.',
     reward: { base: 'mace', name: '그릭스의 황금 왕홀', bonus: { str: 8, int: 8 } },
   },
   silverwood: {
-    enemy: '거미 여왕', name: '거미 여왕 아라크네아', type: 'hunt', title: '거미 여왕의 둥지', clears: 5,
+    enemy: '거미 여왕', name: '거미 여왕 아라크네아', type: 'hunt', title: '거미 여왕의 둥지', clears: 3,
     intro: '은빛 숲 깊은 곳, 수백 년을 산 거미 여왕이 깨어났습니다. 엘프 순찰대만으로는 감당하지 못합니다.',
     outro: '여왕의 둥지가 무너졌습니다. 숲에 다시 새소리가 들립니다.',
     reward: { base: 'leather', name: '여왕의 비단 갑옷', bonus: { hp: 20, dex: 10 } },
   },
   mist: {
-    enemy: '늪의 마녀', name: '늪의 마녀 모르가나', type: 'magic', title: '늪의 마녀를 봉인하라', clears: 5,
+    enemy: '늪의 마녀', name: '늪의 마녀 모르가나', type: 'magic', title: '늪의 마녀를 봉인하라', clears: 3,
     intro: '안개 늪지의 저주는 모두 한 마녀의 원한에서 비롯되었습니다. 어느 세력도 늪을 원하지 않기에, 주민들은 길드에 매달립니다.',
     outro: '마녀의 원한이 풀리며 늪의 안개가 옅어졌습니다.',
     reward: { base: 'robe', name: '마녀의 안개 로브', bonus: { hp: 12, int: 14 } },
   },
   oasis: {
-    enemy: '모래 폭군', name: '모래 폭군 사르칸', type: 'defense', title: '모래 폭군의 진격을 막아라', clears: 6,
+    enemy: '모래 폭군', name: '모래 폭군 사르칸', type: 'defense', title: '모래 폭군의 진격을 막아라', clears: 3,
     intro: '교역로를 집어삼키는 거대한 전갈 「모래 폭군」이 오아시스 도시로 향하고 있습니다.',
     outro: '폭군의 껍질이 모래 위에 쓰러졌습니다. 교역로가 다시 활기를 되찾습니다.',
     reward: { base: 'plate', name: '폭군의 갑각 갑옷', bonus: { hp: 32, str: 8 } },
   },
   frost: {
-    enemy: '서리 거인 왕', name: '서리 거인 왕 위르겔', type: 'defense', title: '북부 요새 최후의 방어전', clears: 6,
+    enemy: '서리 거인 왕', name: '서리 거인 왕 위르겔', type: 'defense', title: '북부 요새 최후의 방어전', clears: 3,
     intro: '서리 거인 왕이 거인 군단을 이끌고 북부 요새로 내려옵니다. 요새가 무너지면 북부 전체가 위험합니다.',
     outro: '거인 왕이 무릎을 꿇었습니다. 북부 요새의 종이 승리를 알립니다.',
     reward: { base: 'ring', name: '서리 왕관 반지', bonus: { str: 10, dex: 10, int: 10 } },
   },
+  // ── 에르덴 지역 보스 7 (12-05 가칭 — 지역마다 하나, 이름·글은 Antigravity A11 에서 바꾼다) ──
+  wolfwood: {
+    enemy: '잿빛 늑대왕', name: '잿빛 늑대왕', type: 'hunt', title: '잿빛 늑대왕 사냥', clears: 3,
+    intro: '늑대 숲의 늑대들이 잿빛 털의 거대한 우두머리 아래 한 무리가 되었습니다. 나루로 가는 짐마차가 사흘째 돌아오지 않습니다.',
+    outro: '우두머리가 쓰러지자 늑대 떼는 숲 깊이 흩어졌습니다. 나루의 짐꾼들이 {guild}에 술을 돌립니다.',
+    reward: { base: 'leather', name: '잿빛 늑대왕의 모피', bonus: { hp: 14, dex: 12 } },
+  },
+  graveyard: {
+    enemy: '무덤지기 기사', name: '무덤지기 기사', type: 'defense', title: '묘지 언덕의 밤을 지켜라', clears: 3,
+    intro: '성당 묘지 언덕에서 녹슨 갑옷의 기사가 밤마다 무덤 사이를 걷습니다. 원정대 보초가 둘이나 사라졌습니다.',
+    outro: '기사의 갑옷이 흙 위에 무너졌습니다. 묘지 언덕에 다시 조용한 밤이 옵니다.',
+    reward: { base: 'plate', name: '무덤지기의 녹슨 흉갑', bonus: { hp: 22, str: 6 } },
+  },
+  verna: {
+    enemy: '운하 대점액', name: '운하 대점액', type: 'magic', title: '운하 밑의 덩어리', clears: 3,
+    intro: '베르나 운하 밑에서 집채만 한 점액이 수문을 막고 배를 삼키기 시작했습니다. 운하가 멈추면 도시가 멈춥니다.',
+    outro: '점액이 녹아 흩어지고 수문이 다시 열렸습니다. 운하에 배들이 돌아옵니다.',
+    reward: { base: 'amulet', name: '맑은 물의 부적', bonus: { hp: 10, int: 12 } },
+  },
+  harpyrock: {
+    enemy: '폭풍 하피 여왕', name: '폭풍 하피 여왕', type: 'hunt', title: '하피 바위섬의 폭풍', clears: 3,
+    intro: '하피 바위섬 위로 폭풍이 걷히지 않습니다. 폭풍을 부르는 하피 여왕이 지나는 배의 돛을 찢어 갑니다.',
+    outro: '여왕이 바다로 떨어지자 폭풍이 걷혔습니다. 뱃사람들이 {guild}의 이름을 돛에 새깁니다.',
+    reward: { base: 'bow', name: '폭풍 깃 장궁', bonus: { dex: 16, str: 6 } },
+  },
+  mossruin: {
+    enemy: '고목 트롤', name: '고목 트롤', type: 'defense', title: '이끼 폐허의 거인 트롤', clears: 3,
+    intro: '이끼 낀 폐허에서 나무껍질 같은 살갗의 늙은 트롤이 신성한 나무를 뿌리째 뽑고 있습니다. 엘프 순찰대가 물러났습니다.',
+    outro: '늙은 트롤이 폐허 돌기둥 사이에 쓰러졌습니다. 남은 나무들에 새 잎이 돋습니다.',
+    reward: { base: 'mace', name: '고목 뿌리 철퇴', bonus: { str: 14, hp: 10 } },
+  },
+  wyverncliff: {
+    enemy: '붉은 와이번 어미', name: '붉은 와이번 어미', type: 'hunt', title: '와이번 절벽의 붉은 어미', clears: 3,
+    intro: '와이번 절벽의 붉은 어미 와이번이 새끼를 빼앗긴 뒤로 부족의 하늘 사냥꾼을 닥치는 대로 불태우고 있습니다.',
+    outro: '붉은 어미가 절벽 아래로 떨어졌습니다. 부족 사냥꾼들이 남은 둥지를 조용히 지킵니다.',
+    reward: { base: 'staff', name: '붉은 비늘 지팡이', bonus: { int: 18, dex: 8 } },
+  },
+  saltflat: {
+    enemy: '소금 벌레 군주', name: '소금 벌레 군주', type: 'defense', title: '소금 평원의 땅울림', clears: 3,
+    intro: '소금 평원 밑에서 땅울림이 그치지 않습니다. 하얀 껍질의 거대한 벌레가 대상을 통째로 삼키고 있습니다.',
+    outro: '벌레의 껍질이 소금 위에 드러누웠습니다. 대상의 방울 소리가 다시 평원을 건넙니다.',
+    reward: { base: 'plate', name: '소금 껍질 갑옷', bonus: { hp: 30, str: 10 } },
+  },
 };
+
+// 지역 보스 출현 규칙 (12-05, docs/plans/2026-12-05_region_bosses.md §3.2 — 주인: 「후반에는 세력 멸망이 진행되면서 의뢰가 꼬여서 볼 수가 없더라」)
+// on 이 꺼지면 옛 규칙 (그 영지 의뢰 clears 번). 켜면:
+//  region  — 보스가 사는 영지가 아니라 그 지역 안 아무 영지에서 이긴 의뢰를 need 번 센다 (전쟁·재앙 토벌·주민 의뢰 모두. 지역은 영지가 많아 clears 보다 크게)
+//  fallen  — 주인이 멸망·재앙·반군인 영지도 의뢰판에 오른다. 의뢰주는 주민(locals), 괴물 의뢰만, 영지 고르기 무게 × fallen
+//  rumorDays — 그 영지가 열린 지 이만큼 지나도 안 나왔으면 소문으로 출현 (운 안전판)
+const BOSS_RULES = { on: true, region: true, need: 10, fallen: 0.5, rumorDays: 90 };   // 봇 48판 400일: need 10·rumor 90 — 12마리 모두 출현, 출현날 10/50/90% 57/102/137일 (옛 규칙 12종은 평균 9.2마리, 200일 뒤 2.1마리)
+// 측정 도구: 스크립트 앞머리 var BOSS_KNOBS = { on, region, fallen, rumorDays, legacy } (봇: SIM_BOSS_KNOBS). legacy: true = 옛 다섯 마리만
+const BOSS_LEGACY = ['wheat', 'silverwood', 'mist', 'oasis', 'frost'];
+if (typeof BOSS_KNOBS !== 'undefined' && BOSS_KNOBS) {
+  ['on', 'region', 'need', 'fallen', 'rumorDays'].forEach((k) => { if (BOSS_KNOBS[k] != null) BOSS_RULES[k] = BOSS_KNOBS[k]; });
+  if (BOSS_KNOBS.legacy) Object.keys(BOSSES).forEach((k) => { if (!BOSS_LEGACY.includes(k)) delete BOSSES[k]; });
+}
 
 // ───────── 장비 ─────────
 const STAT_NAMES = { str: '힘', dex: '민첩', int: '지력', hp: '체력' };
@@ -654,9 +718,9 @@ const CAPTAIN_CHALLENGES = {
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
-  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
-  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
+  saintknight: { name: '빛의 증명', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'monster', min: 15 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] }, · 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
+  hexer: { name: '이단의 거래', tier: 2, conds: [{ t: 'standing', f: 'church', max: -15 }, { t: 'standing', f: 'cities', min: 15 }, { t: 'stat', k: 'magic', min: 4 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
+  liberator: { name: '쇠사슬 끊기', tier: 2, conds: [{ t: 'standing', f: 'clans', min: 10 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }, { t: 'window', d: 70 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
   elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
@@ -664,7 +728,7 @@ const CAPTAIN_CHALLENGES = {
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
   inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 성전 기사단장·대심문관·성녀의 샘 파수대장 ↔ 엘프 셋, 주인 12-04 §22)
-  pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
+  pirateking: { name: '해적왕의 판돈', tier: 2, conds: [{ t: 'gold', min: 20000 }, { t: 'stat', k: 'gambles', min: 5 }, { t: 'window', d: 40 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
   // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
   // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
   frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'alive', f: 'north' }] },
@@ -672,7 +736,7 @@ const CAPTAIN_CHALLENGES = {
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
   // 마귀 사냥꾼 (D11 §B 구조 문제 — 12-03): 옛 과제(재앙 대두 + 재앙 의뢰 1 + 무사 20일)는 재앙이 깨어난 뒤에만 채워져 봇 45/48 이 과제 통과 당일~5일 안에 엔딩.
   // 소개 대사대로 「문틈으로 새어 나온 것들」(괴물·마법 의뢰)을 재앙 전에 사냥하는 과제로 바꿈 — 시안, 숫자는 D12 축.
-  demonhunter: { name: '문틈의 사냥', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
+  demonhunter: { name: '문틈의 사냥', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 90 }, { t: 'stat', k: 'magic', min: 15 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
   archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
   lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 13 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
@@ -680,16 +744,16 @@ const CAPTAIN_CHALLENGES = {
   // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, docs/plans/2026-12-03_captain_bands_and_recruit_merit.md §19) ──
   // 교단 편 둘: 부족 연합 편 대장과 동시 영입 불가 (주인 12-04 「교단 대장을 늘리는걸로」: 교단 편 대장마다 apart 하나 — 엘프 쪽은 성전 기사단장·성녀의 샘 파수대장이 맡는다, §22)
   purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (리드 예비 전투 48판 통과/합류 6/4 → 7/5). 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
-  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
+  censer: { name: '연기 속의 귀환', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 4 }, { t: 'noDeath', days: 40 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] }, · 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
   // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(성전 기사단장·대심문관·성녀의 샘 파수대장)과 동시 영입 불가 (apartRivals 가 거꾸로도 붙임)
   mooncaller: { name: '달빛 샘의 서약', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 40 }, { t: 'stat', k: 'magic', min: 8 }, { t: 'alive', f: 'elves' }] },
-  rootkeeper: { name: '뿌리의 시험', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
+  rootkeeper: { name: '뿌리의 시험', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 55 }, { t: 'stat', k: 'monster', min: 50 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
   // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 교단 편 대장마다 apart 하나 ──
   // 교단↔부족: 성광 기사(중반1)·정화의 불꽃(중반2)·향로를 든 척후(후반) ↔ 해방 검투사·초원의 칸·거인의 피
   // 교단↔엘프: 성전 기사단장(중반1)·대심문관(중반2)·성녀의 샘 파수대장(후반) ↔ 엘프 숲지기·달빛 샘의 무녀·세계수의 뿌리지기
   // 문턱은 교단 35 (교단 25 로 낮춘 다른 안은 교단 편 판이 붐벼 정화의 불꽃 합류 4/6 → 1/2 — 영입 의뢰 줄이 길어짐)
   crusader: { name: '성전의 서약', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'monster', min: 25 }, { t: 'alive', f: 'church' }, { t: 'window', d: 55 }] },  // 엘프 숲지기(엘프 60·괴물 30·55일)의 거울. 봇 48판 중반1 55일 안 교단 최고 중앙 13·p75 38, 괴물 최고 중앙 32 — 교단 높은 판은 괴물 의뢰가 적어 「교단 30·괴물 30」은 3판뿐 → 괴물 25. 리드 예비 전투 48판 통과 13·합류 9 (교단 30 이면 14·10, 3단 위끝)
-  arbalest: { name: '샘의 파수꾼들', tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] },  // 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
+  arbalest: { name: '샘의 파수꾼들', tier: 3, conds: [{ t: 'standing', f: 'church', min: 45 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 12 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] }, · 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
 };
 
 // ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
