@@ -1126,6 +1126,16 @@ Object.assign(Game, {
     });
   },
 
+  // 특별 용병 영입 난이도 (화면용 — 상태를 바꾸지 않는다): 모집소에 오는 조건(checkHeroes: 길드 등급 h.unlock 이상 + 연고 세력 평판 -30 초과)과 합류 레벨.
+  // 난이도 글자는 오는 등급 그대로 (unlock 1..5 = E..A — 영웅 개편 시안의 등급 띠). 상태: wait 대기 · here 모집소 · hired 합류 · dead 전사 · gone 떠남
+  heroRecruitInfo(key) {
+    const s = this.state, h = HEROES[key], hs = s.heroes[key] || {};
+    const joinLv = this.heroPace() ? Math.max(h.level, HERO_PACE.joinLv[Math.min(h.unlock, HERO_PACE.joinLv.length - 1)] || 0) : h.level;
+    const rankOk = this.rankIndex() >= h.unlock, standOk = !h.faction || this.standing(h.faction) > -30;
+    const status = hs.dead ? 'dead' : hs.hired || s.mercs.some((m) => m.hero === key) ? 'hired'
+      : s.recruits.some((m) => m.hero === key) ? 'here' : hs.appeared ? 'gone' : 'wait';
+    return { key, rank: RANKS[h.unlock].name, faction: h.faction || null, joinLv, rankOk, standOk, status };
+  },
   // 장이 열리는 조건: 옛 판은 인연만, 영웅 개편 판은 레벨 관문(HERO_PACE.gate) + 가벼운 인연(HERO_PACE.bond)
   heroChapterReady(m, i, ch) {
     if (!this.heroPace()) return m.bond >= ch.bond;

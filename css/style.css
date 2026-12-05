@@ -859,3 +859,8 @@ img.art { image-rendering: pixelated; display: block; }
   75% { opacity: 1; transform: translateX(2%); }
   100% { opacity: 0; transform: translateX(6%); }
 }
+
+/* 특별 용병 명부 (모집소): 영입 난이도 */
+.hero-roster summary { cursor: pointer; padding: 6px 0; color: var(--gold); }
+.hero-roster-row { align-items: center; gap: 8px; }
+.hero-diff { background: #3b2f55; color: #f0e2ff; white-space: nowrap; }
