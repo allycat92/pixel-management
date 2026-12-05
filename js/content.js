@@ -33,6 +33,14 @@ const ENEMIES = {
   '늪의 마녀':   { tpl: 'ghost', arch: 'caster', pal: { M: '#5a8a4a', D: '#3a5a2a', L: '#a7d26a', E: '#f2c94c' }, big: true, boss: true },
   '모래 폭군':   { tpl: 'bug', arch: 'armored', pal: { M: '#b0402a', D: '#7a2418', L: '#e8a14f', E: '#f2c94c' }, big: true, boss: true },
   '서리 거인 왕': { tpl: 'brute', arch: 'brute', pal: { M: '#7fb4dc', D: '#4f84ac', L: '#e8f4ff', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
+  // 에르덴 지역 보스 7 (12-05, docs/plans/2026-12-05_region_bosses.md §3.1 — 이름은 가칭, Antigravity A11 글이 오면 바꾼다)
+  '잿빛 늑대왕':   { tpl: 'beast', arch: 'beast', pal: { M: '#6a6f78', D: '#3c4048', E: '#d6455d' }, big: true, boss: true },
+  '무덤지기 기사': { tpl: 'imp', arch: 'armored', pal: { M: '#c8c0a8', D: '#8a8270', A: '#b8862a', E: '#7ed3c8' }, big: true, boss: true },
+  '운하 대점액':   { tpl: 'slime', arch: 'blob', pal: { M: '#4a8a8a', D: '#2a5a5a', L: '#9ad8d0', E: '#f2c94c' }, big: true, boss: true },
+  '폭풍 하피 여왕': { tpl: 'drake', arch: 'beast', pal: { M: '#8a8aa8', D: '#5a5a78', L: '#d0d0f0', A: '#3a5a9c', E: '#f2c94c' }, big: true, boss: true },
+  '고목 트롤':     { tpl: 'brute', arch: 'brute', pal: { M: '#4a6a3a', D: '#2e4a24', L: '#8aa85a', A: '#5a3a1e', E: '#d6455d' }, big: true, boss: true },
+  '붉은 와이번 어미': { tpl: 'drake', arch: 'caster', pal: { M: '#b0301e', D: '#701a10', L: '#f2a14f', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
+  '소금 벌레 군주': { tpl: 'bug', arch: 'brute', pal: { M: '#e8e4d8', D: '#a8a49a', L: '#ffffff', E: '#d6455d' }, big: true, boss: true },
   // ── 마왕군 ──
   '마족 전사':   { tpl: 'demon', arch: 'brute', pal: { M: '#8a2430', D: '#5a1420', L: '#c25a5a', A: '#3a2a2a', E: '#f2c94c' } },
   '지옥견':     { tpl: 'beast', arch: 'beast', pal: { M: '#7a2418', D: '#4a140c', E: '#f39c12' } },
@@ -74,7 +82,63 @@ const BOSSES = {
     outro: '거인 왕이 무릎을 꿇었습니다. 북부 요새의 종이 승리를 알립니다.',
     reward: { base: 'ring', name: '서리 왕관 반지', bonus: { str: 10, dex: 10, int: 10 } },
   },
+  // ── 에르덴 지역 보스 7 (12-05 가칭 — 지역마다 하나, 이름·글은 Antigravity A11 에서 바꾼다) ──
+  wolfwood: {
+    enemy: '잿빛 늑대왕', name: '잿빛 늑대왕', type: 'hunt', title: '잿빛 늑대왕 사냥', clears: 3,
+    intro: '늑대 숲의 늑대들이 잿빛 털의 거대한 우두머리 아래 한 무리가 되었습니다. 나루로 가는 짐마차가 사흘째 돌아오지 않습니다.',
+    outro: '우두머리가 쓰러지자 늑대 떼는 숲 깊이 흩어졌습니다. 나루의 짐꾼들이 {guild}에 술을 돌립니다.',
+    reward: { base: 'leather', name: '잿빛 늑대왕의 모피', bonus: { hp: 14, dex: 12 } },
+  },
+  graveyard: {
+    enemy: '무덤지기 기사', name: '무덤지기 기사', type: 'defense', title: '묘지 언덕의 밤을 지켜라', clears: 3,
+    intro: '성당 묘지 언덕에서 녹슨 갑옷의 기사가 밤마다 무덤 사이를 걷습니다. 원정대 보초가 둘이나 사라졌습니다.',
+    outro: '기사의 갑옷이 흙 위에 무너졌습니다. 묘지 언덕에 다시 조용한 밤이 옵니다.',
+    reward: { base: 'plate', name: '무덤지기의 녹슨 흉갑', bonus: { hp: 22, str: 6 } },
+  },
+  verna: {
+    enemy: '운하 대점액', name: '운하 대점액', type: 'magic', title: '운하 밑의 덩어리', clears: 3,
+    intro: '베르나 운하 밑에서 집채만 한 점액이 수문을 막고 배를 삼키기 시작했습니다. 운하가 멈추면 도시가 멈춥니다.',
+    outro: '점액이 녹아 흩어지고 수문이 다시 열렸습니다. 운하에 배들이 돌아옵니다.',
+    reward: { base: 'amulet', name: '맑은 물의 부적', bonus: { hp: 10, int: 12 } },
+  },
+  harpyrock: {
+    enemy: '폭풍 하피 여왕', name: '폭풍 하피 여왕', type: 'hunt', title: '하피 바위섬의 폭풍', clears: 3,
+    intro: '하피 바위섬 위로 폭풍이 걷히지 않습니다. 폭풍을 부르는 하피 여왕이 지나는 배의 돛을 찢어 갑니다.',
+    outro: '여왕이 바다로 떨어지자 폭풍이 걷혔습니다. 뱃사람들이 {guild}의 이름을 돛에 새깁니다.',
+    reward: { base: 'bow', name: '폭풍 깃 장궁', bonus: { dex: 16, str: 6 } },
+  },
+  mossruin: {
+    enemy: '고목 트롤', name: '고목 트롤', type: 'defense', title: '이끼 폐허의 거인 트롤', clears: 3,
+    intro: '이끼 낀 폐허에서 나무껍질 같은 살갗의 늙은 트롤이 신성한 나무를 뿌리째 뽑고 있습니다. 엘프 순찰대가 물러났습니다.',
+    outro: '늙은 트롤이 폐허 돌기둥 사이에 쓰러졌습니다. 남은 나무들에 새 잎이 돋습니다.',
+    reward: { base: 'mace', name: '고목 뿌리 철퇴', bonus: { str: 14, hp: 10 } },
+  },
+  wyverncliff: {
+    enemy: '붉은 와이번 어미', name: '붉은 와이번 어미', type: 'hunt', title: '와이번 절벽의 붉은 어미', clears: 3,
+    intro: '와이번 절벽의 붉은 어미 와이번이 새끼를 빼앗긴 뒤로 부족의 하늘 사냥꾼을 닥치는 대로 불태우고 있습니다.',
+    outro: '붉은 어미가 절벽 아래로 떨어졌습니다. 부족 사냥꾼들이 남은 둥지를 조용히 지킵니다.',
+    reward: { base: 'staff', name: '붉은 비늘 지팡이', bonus: { int: 18, dex: 8 } },
+  },
+  saltflat: {
+    enemy: '소금 벌레 군주', name: '소금 벌레 군주', type: 'defense', title: '소금 평원의 땅울림', clears: 3,
+    intro: '소금 평원 밑에서 땅울림이 그치지 않습니다. 하얀 껍질의 거대한 벌레가 대상을 통째로 삼키고 있습니다.',
+    outro: '벌레의 껍질이 소금 위에 드러누웠습니다. 대상의 방울 소리가 다시 평원을 건넙니다.',
+    reward: { base: 'plate', name: '소금 껍질 갑옷', bonus: { hp: 30, str: 10 } },
+  },
 };
+
+// 지역 보스 출현 규칙 (12-05, docs/plans/2026-12-05_region_bosses.md §3.2 — 주인: 「후반에는 세력 멸망이 진행되면서 의뢰가 꼬여서 볼 수가 없더라」)
+// on 이 꺼지면 옛 규칙 (그 영지 의뢰 clears 번). 켜면:
+//  region  — 보스가 사는 영지가 아니라 그 지역 안 아무 영지에서 이긴 의뢰를 need 번 센다 (전쟁·재앙 토벌·주민 의뢰 모두. 지역은 영지가 많아 clears 보다 크게)
+//  fallen  — 주인이 멸망·재앙·반군인 영지도 의뢰판에 오른다. 의뢰주는 주민(locals), 괴물 의뢰만, 영지 고르기 무게 × fallen
+//  rumorDays — 그 영지가 열린 지 이만큼 지나도 안 나왔으면 소문으로 출현 (운 안전판)
+const BOSS_RULES = { on: true, region: true, need: 10, fallen: 0.5, rumorDays: 90 };   // 봇 48판 400일: need 10·rumor 90 — 12마리 모두 출현, 출현날 10/50/90% 57/102/137일 (옛 규칙 12종은 평균 9.2마리, 200일 뒤 2.1마리)
+// 측정 도구: 스크립트 앞머리 var BOSS_KNOBS = { on, region, fallen, rumorDays, legacy } (봇: SIM_BOSS_KNOBS). legacy: true = 옛 다섯 마리만
+const BOSS_LEGACY = ['wheat', 'silverwood', 'mist', 'oasis', 'frost'];
+if (typeof BOSS_KNOBS !== 'undefined' && BOSS_KNOBS) {
+  ['on', 'region', 'need', 'fallen', 'rumorDays'].forEach((k) => { if (BOSS_KNOBS[k] != null) BOSS_RULES[k] = BOSS_KNOBS[k]; });
+  if (BOSS_KNOBS.legacy) Object.keys(BOSSES).forEach((k) => { if (!BOSS_LEGACY.includes(k)) delete BOSSES[k]; });
+}
 
 // ───────── 장비 ─────────
 const STAT_NAMES = { str: '힘', dex: '민첩', int: '지력', hp: '체력' };

@@ -28,7 +28,7 @@
 - `WAR_KNOBS` 는 도구에서 `vm.runInContext('Object.assign(HEGEMON_WAR, {...})', ctx)` 로 덮는다 (`w1-annih-world.cjs` 의 `WK` 참고).
 
 ## 결정성 문
-- (12-05 섬멸전 합침 뒤 기준, `8070a27` 포함) 끔 `7f863da5…`, 자질 `4f4bb6a0…`, rule 3 `915b566f…`, rule 4 `43a03314…`, 새 기본(rule 5) `3536ef06…`. 위 「나린 4단 상향 뒤」 값은 낡음.
+- (12-05 지역 보스 `95b980d`·섬멸전 합침 뒤 기준) 끔 `9b598612…`, 자질 `e20edec3…`, rule 3 `f2f30476…`, rule 4 `29885835…`, 새 기본(rule 5) `27912ba1…`. 위 「나린 4단 상향 뒤」 값은 낡음.
 - `node tools/sim/battle.js 100`(부대 넷 배치 겹침 시험 포함), `node tools/sim/shadow.js 6 200 --check` all 0.
 
 ## 납품 (`agent/gpt-qa`)

@@ -663,7 +663,10 @@
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `재앙: ${boss.name}` }),
-            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : `이 지방 의뢰 ${Math.min(s.provClears[p] || 0, boss.clears)}/${boss.clears}회 성공 시 출현` }))) : null,
+            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : (() => {
+              const g = Game.bossProgress(p), where = BOSS_RULES.on && BOSS_RULES.region ? `${((WORLD.regions || {})[pr.region] || {}).name || '이 지역'} 의뢰` : '이 지방 의뢰';
+              return `${where} ${Math.min(g.have, g.need)}/${g.need}회 성공 시 출현`;
+            })() }))) : null,
         open ? el('h3', { text: `이 지방의 의뢰 (${contracts.length})` }) : null,
         open ? el('div', { class: 'list' }, contracts.length ? contracts.map((c) => el('div', { class: 'row' },
           factionFlag(c.issuer, 2, true),
