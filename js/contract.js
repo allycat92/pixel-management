@@ -1142,7 +1142,7 @@ Object.assign(Game, {
     });
     s.mercs.filter((m) => m.hero).forEach((m) => {
       const hs = s.heroes[m.hero], h = HEROES[m.hero];
-      const ch = h.chapters[hs.ch];
+      const ch = this.heroChapters(m.hero)[hs.ch];
       if (!ch || !this.heroChapterReady(m, hs.ch, ch) || !this.provinceOpen(ch.province)) return;
       const posted = s.contracts.some((c) => c.story && c.story.hero === m.hero)
         || s.missions.some((mi) => mi.contract.story && mi.contract.story.hero === m.hero);
@@ -1174,7 +1174,7 @@ Object.assign(Game, {
   completeStory(story) {
     const s = this.state;
     const h = HEROES[story.hero], hs = s.heroes[story.hero];
-    const ch = h.chapters[story.ch];
+    const ch = this.heroChapterAt(story.hero, story.ch);
     const m = s.mercs.find((x) => x.hero === story.hero);
     hs.ch = story.ch + 1;
     if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)
@@ -1195,7 +1195,7 @@ Object.assign(Game, {
     if (this.heroPace() && m) {
       const R = this.heroRewards(m), idx = this.heroIdx(m);
       if (R && story.ch === 1 && R.cmd) gains.push(`지휘 보조 「${R.cmd.name}」 · 개인 패시브 「${R.own.name}」`);
-      if (R && idx >= 3 && R.up) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
+      if (R && idx >= 3 && R.up && story.ch < h.chapters.length) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
     }
     if (rw.stats && m) {
       Object.entries(rw.stats).forEach(([k, v]) => { m[k === 'hp' ? 'maxHp' : k] += v; });
@@ -1212,7 +1212,7 @@ Object.assign(Game, {
 
   // 이야기 선택지 결과 적용 (UI에서 호출)
   applyChoice(heroKey, chIdx, optIdx) {
-    const ch = HEROES[heroKey].chapters[chIdx];
+    const ch = this.heroChapterAt(heroKey, chIdx);
     const opt = ch.choice.options[optIdx];
     const notes = this.applyEffects(opt.effects);
     this.log(`${HEROES[heroKey].name}의 선택 — ${opt.label}${notes.length ? ` (${notes.join(', ')})` : ''}`, 'event');

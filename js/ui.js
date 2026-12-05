@@ -214,13 +214,13 @@ const UI = (() => {
   function heroLine(m) {
     if (!m.hero) return null;
     const hs = Game.state.heroes[m.hero];
-    const next = HEROES[m.hero].chapters[hs ? hs.ch : 0];
+    const next = Game.heroChapters(m.hero)[hs ? hs.ch : 0];
     const ch = Game.heroCh(m);
     const total = Game.heroStoryLength(m);
     if (Game.heroPace()) {
       // 영웅 개편 판 (HERO_PACE): 장은 레벨 관문 + 가벼운 인연, 상한·성장률은 장 색인 표 (옛 HERO_CAPS 를 보이던 버그 고침)
       const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0;
-      const nextIdx = next ? (total === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch + 1, 2)] : ch + 1) : null;
+      const nextIdx = next ? (HEROES[m.hero].chapters.length === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch + 1, 2)] : ch + 1) : null;
       return el('div', { class: 'hero-line' },
         el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
         next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
@@ -833,7 +833,7 @@ const UI = (() => {
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
     let line = 0, timer = null, typing = false, choiceDone = !r.choice;
     // 이미 고른 선택지 (효과는 고를 때 한 번만 적용·저장됨): 그 결과 대사부터
-    const chosenOpt = r.choice && slot.chosen != null && HEROES[r.choice.hero].chapters[r.choice.ch].choice.options[slot.chosen];
+    const chosenOpt = r.choice && slot.chosen != null && Game.heroChapterAt(r.choice.hero, r.choice.ch).choice.options[slot.chosen];
     if (chosenOpt) { lines = chosenOpt.after.slice(); foot = (slot.notes || []).join(' · '); choiceDone = true; }
     line = Math.max(0, Math.min(lines.length - 1, slot.line | 0));
     const keep = (patch) => { Object.assign(slot, patch); if (Game.state.reportSlot === slot) Game.save(); };
@@ -869,7 +869,7 @@ const UI = (() => {
       footer.textContent = last && foot ? Game.guildText(foot) : '';
     }
     function showChoice() {
-      const ch = HEROES[r.choice.hero].chapters[r.choice.ch].choice;
+      const ch = Game.heroChapterAt(r.choice.hero, r.choice.ch).choice;
       next.style.display = 'none';
       keep({ atChoice: true });
       choiceBox.replaceChildren(el('div', { class: 'choice-prompt', text: Game.guildText(ch.prompt) }),

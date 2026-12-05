@@ -551,7 +551,15 @@ const Game = {
     (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
     return k === 1 ? e : Math.round(e * k);
   },
-  heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
+  // 영웅의 장 목록: 영웅 개편 판에서 HERO_PACE.ch3 이 켜져 있으면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 색인(heroIdx)·마지막 장 판정(specialBattle)은 원래 장 수를 본다
+  heroChapters(key) {
+    const h = HEROES[key];
+    if (!h.ch3 || !this.heroPace() || !HERO_PACE.ch3) return h.chapters;
+    return h.allChapters || (h.allChapters = h.chapters.concat([h.ch3]));
+  },
+  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 스위치와 무관하게 3장도 찾는다 (스위치를 끈 뒤에 남은 3장 의뢰가 깨지지 않게)
+  heroChapterAt(key, i) { const h = HEROES[key]; return h.chapters[i] || (i === h.chapters.length && h.ch3) || null; },
+  heroStoryLength(m) { return this.heroChapters(m.hero).length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
   // 영웅 개편 판의 장 색인: 완료 장 수, 2장짜리 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
   heroIdx(m) {

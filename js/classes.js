@@ -525,6 +525,8 @@ const HERO_PACE = {
   off: false,
   rewards: true,   // false = 장 보상(전용 옵션·지휘 보조·개인 패시브·스킬 강화) 끔 — 측정의 「H1 만」 팔 (전용 칸 능력치는 남음)
   pool: null,      // 영웅 키 배열이면 판마다 뽑지 않고 그 영웅들만 (측정의 「풀 고정」 팔 — 예: 지금 7명)
+  ch3: false,      // true = 2장짜리 영웅(마리솔·오스윈)의 3장 (HEROES[k].ch3, Antigravity A10) 을 잇는다 — Game.heroChapters. 끝 단계(장 색인 3)는 그대로 2장에서 닿고
+                   //   3장은 레벨 관문 gate[2] 뒤의 이야기·보상만 (저장 안전). 켜면 의뢰·보상·선택지 난수가 늘어 켬 판 md5 가 바뀐다 — 주인 결정 전까지 끔
 };
 if (typeof HERO_KNOBS !== 'undefined' && HERO_KNOBS) Object.assign(HERO_PACE, JSON.parse(JSON.stringify(HERO_KNOBS)));
 // aideActs: 부관 칸에 설 때만 쓰는 부관 키트 [강화 기본기, 특기] (5인 용병대 P1, 설계안 §5.2 — 부관 목표 e 1.5~1.8, 치유 H1.3~1.4).
@@ -678,7 +680,9 @@ const HERO_P = {
 };
 Object.entries(HERO_P).forEach(([k, p]) => { HERO_CLASSES[k].p = p; });
 
-// 영웅 개편 장 보상 (paceRule >= 4 판만, docs/plans/2026-12-05_hero_rework.md §3·§4 — 값은 첫 시험값, GPT D22 키트 훑기로 다시 맞춘다. 이름은 가칭 → Antigravity A10).
+// 영웅 개편 장 보상 (paceRule >= 4 판만, docs/plans/2026-12-05_hero_rework.md §3·§4 — 값은 첫 시험값, GPT D22 키트 훑기로 다시 맞춘다).
+// 이름: Antigravity A10 (docs/agents/reports/antigravity/a10/hero_pool.md) — 「·극」 대신 고유 이름. 이름은 전투 오라·표식 열쇠라 서로 겹치지 않게 둔다.
+// 마리솔은 기본 액티브(권총 사격·포격 지원)가 화약이라 A10 의 「화약 유지」 안(선장의 속사·쌍권총·갑판 포격)을 썼다.
 //   opt: 1장 전용 장비의 전용 옵션 (영웅마다 하나로 고정 — 주인 12-05; kind 'spec' 특화 | 'fill' 보완). 전투 패시브 어휘 그대로, 칸과 무관하게 켜진다
 //   cmd: 2장 지휘 보조 — 전투는 용병단 오라 패시브, 굴림은 Game.leaderMul 보조항(×1.03, 장기 의뢰면 +0.02, 대장 없는 출격 0.85 → noLead)
 //   own: 2장 개인 패시브 (그 영웅 자신, 칸 무관)
@@ -689,53 +693,53 @@ const HERO_REWARDS = {
     opt: { name: '천공의 시위', kind: 'spec', desc: '사거리 +15; 큰 적 피해 +20%', self: { range: 15 }, vsBig: 0.2 },
     cmd: { name: '숲길 안내', desc: '용병단 이동 +10%, 원거리 공격 +5%', aura: [{ r: 'group', spd: 0.1 }, { r: 'group', atk: 0.05, ranged: true }], types: ['hunt', 'explore', 'escort'] },
     own: { name: '사냥꾼의 눈', act: 1, desc: '체력 낮은 적을 노리고 그 적에게 +15%; 처치 시 특기 -1초', prefer: 'low', preferDmg: 0.15, onKill: { cdCut: 1 } },
-    up: { basic: { name: '은빛 화살·극', dmg: 1.15, cd: 0.95 }, special: { name: '숲의 비·극', hits: 6, stun: 0.3 }, aideBasic: { name: '은빛 화살·극', dmg: 1.1, cd: 0.6 } },
+    up: { basic: { name: '은빛 관통시', dmg: 1.15, cd: 0.95 }, special: { name: '은빛 화살폭풍', hits: 6, stun: 0.3 }, aideBasic: { name: '은빛 관통시', dmg: 1.1, cd: 0.6 } },
     roll: ['hunt', 'explore'],
   },
   exsaint: {
-    opt: { name: '파문장의 인장', kind: 'fill', desc: '6초마다 반경 16 성광 폭발(공격 ×0.8); 체력 +10%', every: { cd: 6, dmg: 0.8, aoe: 16 }, self: { hp: 1.1 } },
+    opt: { name: '파문장의 성광', kind: 'fill', desc: '6초마다 반경 16 성광 폭발(공격 ×0.8); 체력 +10%', every: { cd: 6, dmg: 0.8, aoe: 16 }, self: { hp: 1.1 } },
     cmd: { name: '들판의 행렬', desc: '용병단 초당 0.3% 회복, 기절 저항 20%', aura: [{ r: 'group', regen: 0.003, stunRes: 0.2 }], types: ['rescue', 'escort'] },
     own: { name: '끝나지 않은 기도', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
-    up: { basic: { name: '들판의 기도·극', heal: 1.35, cd: 1.3 }, special: { name: '성녀의 기적·극', aoe: 40, buff: { def: 0.2, dur: 4 } }, aideBasic: { name: '들판의 기도·극', heal: 1.5, cd: 0.9 } },
+    up: { basic: { name: '들판의 축성', heal: 1.35, cd: 1.3 }, special: { name: '성녀의 은총', aoe: 40, buff: { def: 0.2, dur: 4 } }, aideBasic: { name: '들판의 축성', heal: 1.5, cd: 0.9 } },
     roll: ['magic', 'rescue'],
   },
   outlaw: {
-    opt: { name: '피 맛 단검', kind: 'spec', act: 1, desc: '처치하면 반경 50 빈사 적에게 돌진, 처치마다 공격 +6% (3번)', onKill: { chain: 50, atk: 0.06, max: 3 } },
+    opt: { name: '연쇄 암습', kind: 'spec', act: 1, desc: '처치하면 반경 50 빈사 적에게 돌진, 처치마다 공격 +6% (3번)', onKill: { chain: 50, atk: 0.06, max: 3 } },
     cmd: { name: '의적의 연락망', desc: '용병단 이동 +8%, 빈사 추가 피해 +5%', aura: [{ r: 'group', spd: 0.08, exec: 0.05 }], types: ['rescue', 'sabotage'] },
     own: { name: '가면 바꿔 쓰기', desc: '처치마다 3초 은신, 체력 8% 회복', onKill: { stealth: 3, heal: 0.08 } },
-    up: { basic: { name: '가면의 칼날·극', exec: 0.5, cd: 0.6 }, special: { name: '연막과 단검·극', aoe: 20, stun: 1.2 } },
+    up: { basic: { name: '백작가의 비수', exec: 0.5, cd: 0.6 }, special: { name: '흑연 난무', aoe: 20, stun: 1.2 } },
     roll: ['rescue', 'sabotage'],
   },
   pitchampion: {
     opt: { name: '끊어진 족쇄', kind: 'fill', desc: '기절 저항 60%; 기절에서 풀리면 3초 공격 +20%', self: { stunRes: 0.6 }, unstun: { atk: 0.2, dur: 3 } },
     cmd: { name: '투기장의 환호', desc: '용병단 공격 +6%', aura: [{ r: 'group', atk: 0.06 }], types: ['hunt', 'raid', 'battle'] },
     own: { name: '끝까지 선다', desc: '아군이 쓰러질 때마다 공격 +8% (3번)', allyDown: { atk: 0.08, max: 3 } },
-    up: { basic: { name: '투기장 일격·극', dmg: 1.3, aoe: 8 }, special: { name: '피의 함성·극', aoe: 22, stun: 0.5, selfBuff: { atk: 0.5, dur: 5 } }, aideBasic: { name: '투기장 일격·극', dmg: 1.6, aoe: 8 } },
+    up: { basic: { name: '패왕의 휩쓸기', dmg: 1.3, aoe: 8 }, special: { name: '족장의 포효', aoe: 22, stun: 0.5, selfBuff: { atk: 0.5, dur: 5 } }, aideBasic: { name: '패왕의 휩쓸기', dmg: 1.6, aoe: 8 } },
     roll: ['hunt', 'raid'],
   },
   towerheir: {
     opt: { name: '마탑의 결계석', kind: 'fill', desc: '전투 시작 보호막 25%; 체력 40% 이하 보호막 20% 한 번', opening: { dur: 1, shield: 0.25 }, ward: { at: 0.4, shield: 0.2 } },
     cmd: { name: '공개 강의', desc: '용병단 대기 -6%', aura: [{ r: 'group', cdr: 0.06 }], types: ['magic'] },
-    own: { name: '마력 역류', desc: '특기 뒤 기본기 2번 피해 ×1.3', afterSpecial: { n: 2, dmgMul: 1.3 } },
-    up: { basic: { name: '비전 화살·극', cd: 1.4, aoe: 12 }, special: { name: '금지된 주문·극', dmg: 2.5, cd: 9, dot: [0.3, 4] }, aideBasic: { name: '비전 화살·극', cd: 1.05, aoe: 14 } },
+    own: { name: '비전 연쇄', desc: '특기 뒤 기본기 2번 피해 ×1.3', afterSpecial: { n: 2, dmgMul: 1.3 } },
+    up: { basic: { name: '별빛 비전탄', cd: 1.4, aoe: 12 }, special: { name: '재의 금서 주문', dmg: 2.5, cd: 9, dot: [0.3, 4] }, aideBasic: { name: '별빛 비전탄', cd: 1.05, aoe: 14 } },
     roll: ['magic', 'hunt'],
   },
   corsair: {
-    opt: { name: '선장의 권총집', kind: 'spec', desc: '사거리 +10; 첫 적중 뒤 5초 공격 +30%', self: { range: 10 }, firstHit: { atk: 0.3, dur: 5 } },
+    opt: { name: '선장의 속사', kind: 'spec', desc: '사거리 +10; 첫 적중 뒤 5초 공격 +30%', self: { range: 10 }, firstHit: { atk: 0.3, dur: 5 } },
     cmd: { name: '전원 승선', desc: '시작 6초 용병단 보호막 8%, 이동 +8%', opening: { dur: 6, shield: 0.08, spd: 0.08, scope: 'group' }, types: ['escort'] },
-    own: { name: '약탈 본능', desc: '처치마다 공격 +5% (4번), 특기 -0.5초', onKill: { atk: 0.05, max: 4, cdCut: 0.5 } },
-    up: { basic: { name: '쌍권총', dmg: 0.9, hits: 2 }, special: { name: '포격 지원·극', aoe: 24, stun: 0.8, cd: 9 }, aideBasic: { name: '쌍권총', dmg: 1.05, hits: 2 } },
+    own: { name: '순풍의 기세', desc: '처치마다 공격 +5% (4번), 특기 -0.5초', onKill: { atk: 0.05, max: 4, cdCut: 0.5 } },
+    up: { basic: { name: '쌍권총', dmg: 0.9, hits: 2 }, special: { name: '갑판 포격', aoe: 24, stun: 0.8, cd: 9 }, aideBasic: { name: '쌍권총', dmg: 1.05, hits: 2 } },
     roll: ['escort', 'raid'],
   },
   fallencommander: {
     opt: { name: '옛 군기', kind: 'fill', desc: '공격 +15%; 맞힌 적 3초 공격 -10%', self: { atk: 1.15 }, onHit: { weaken: [0.1, 3] } },
     cmd: { name: '재건된 기사단', desc: '용병단 받는 피해 -5%, 기절 저항 20%', aura: [{ r: 'group', dr: 0.05, stunRes: 0.2 }], types: ['defense', 'warDefense', 'battle'], noLead: 0.95 },
     own: { name: '마지막 기사', act: 1, desc: '체력 30% 이하 받는 피해 -30%, 반경 30 적 3초 도발', lowHp: { at: 0.3, dr: 0.3 }, taunt: { r: 30, dur: 3, at: 0.3 } },
-    up: { basic: { name: '기사의 검·극', dmg: 1.1, aoe: 10, stun: 0.3 }, special: { name: '방진 명령·극', cd: 9, buff: { def: 0.45, atk: 0.1, dur: 6 } }, aideBasic: { name: '기사의 검·극', dmg: 1.45, aoe: 10, stun: 0.3 } },
+    up: { basic: { name: '백은의 파검', dmg: 1.1, aoe: 10, stun: 0.3 }, special: { name: '철벽 진군령', cd: 9, buff: { def: 0.45, atk: 0.1, dur: 6 } }, aideBasic: { name: '백은의 파검', dmg: 1.45, aoe: 10, stun: 0.3 } },
     roll: ['defense', 'battle'],
   },
 };
-// 영웅 풀 확장 (H3, 시안 §5.2 — 새 10명, 이름·글은 가칭 → Antigravity A10). paceRule >= 4 판의 s.heroPool 에 뽑힐 때만 나온다 (옛 판은 지금 7명 그대로).
+// 영웅 풀 확장 (H3, 시안 §5.2 — 새 10명, 이름·글은 Antigravity A10). paceRule >= 4 판의 s.heroPool 에 뽑힐 때만 나온다 (옛 판은 지금 7명 그대로).
 // 그림은 주인 승인 뒤 — 그 전엔 절차 외형(outfit·accent·headgear·weapon)으로 돈다. 부관 키트·HERO_P·장 보상까지 같은 꼴.
 const HERO_POOL_CLASSES = {
   frostshield: { name: '얼음 방패 처녀', style: 'warrior', skill: '서리 방벽',
@@ -815,73 +819,73 @@ Object.entries(HERO_POOL_P).forEach(([k, p]) => { HERO_POOL_CLASSES[k].p = p; })
 Object.assign(HERO_CLASSES, HERO_POOL_CLASSES);
 Object.assign(HERO_REWARDS, {
   frostshield: {
-    opt: { name: '서리 둥근방패', kind: 'fill', desc: '공격 +15%; 맞힌 적 2초 둔화', self: { atk: 1.15 }, onHit: { slow: 2 } },
-    cmd: { name: '방패벽', desc: '용병단 받는 피해 -5%', aura: [{ r: 'group', dr: 0.05 }], types: ['defense', 'escort'] },
-    own: { name: '물러서지 않는 처녀', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
-    up: { basic: { name: '서리 방패 치기·극', dmg: 1.15, stun: 0.4 }, special: { name: '얼음 벽·극', aoe: 50, buff: { def: 0.4, dur: 6 } } },
+    opt: { name: '얼어붙는 반격', kind: 'fill', desc: '공격 +15%; 맞힌 적 2초 둔화', self: { atk: 1.15 }, onHit: { slow: 2 } },
+    cmd: { name: '긴배의 방패벽', desc: '용병단 받는 피해 -5%', aura: [{ r: 'group', dr: 0.05 }], types: ['defense', 'escort'] },
+    own: { name: '눈보라를 버티는 자', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
+    up: { basic: { name: '빙철 방패 강타', fx: 'slash', dmg: 1.15, stun: 0.4 }, special: { name: '만년설의 방벽', aoe: 50, buff: { def: 0.4, dur: 6 } } },
     roll: ['defense', 'escort'],
   },
   falconer: {
-    opt: { name: '매 깃 화살통', kind: 'spec', desc: '사거리 +12; 이동 +10%', self: { range: 12 }, opening: { dur: 90, spd: 0.1 } },
-    cmd: { name: '초원의 길잡이', desc: '용병단 이동 +10%', aura: [{ r: 'group', spd: 0.1 }], types: ['explore', 'escort'] },
-    own: { name: '사냥매', desc: '처치 시 특기 -1초; 체력 낮은 적을 노린다', prefer: 'low', onKill: { cdCut: 1 } },
-    up: { basic: { name: '매 화살·극', dmg: 1.12, cd: 0.9 }, special: { name: '매의 급강하·극', hits: 3, stun: 0.5 } },
+    opt: { name: '바람 타는 깃촉', kind: 'spec', desc: '사거리 +12; 이동 +10%', self: { range: 12 }, opening: { dur: 90, spd: 0.1 } },
+    cmd: { name: '초원의 선도', desc: '용병단 이동 +10%', aura: [{ r: 'group', spd: 0.1 }], types: ['explore', 'escort'] },
+    own: { name: '매의 추격', desc: '처치 시 특기 -1초; 체력 낮은 적을 노린다', prefer: 'low', onKill: { cdCut: 1 } },
+    up: { basic: { name: '순풍의 매화살', dmg: 1.12, cd: 0.9 }, special: { name: '창공의 삼연격', hits: 3, stun: 0.5 } },
     roll: ['hunt', 'explore'],
   },
   bogwitch: {
-    opt: { name: '뼈 피리', kind: 'spec', desc: '맞힌 적에게 독(초당 ×0.15, 4초, 2번 쌓임)', onHit: { dot: [0.15, 4, 2] } },
-    cmd: { name: '늪의 지혜', desc: '용병단 받는 치유 +8%', aura: [{ r: 'group', healIn: 0.08 }], types: ['magic', 'sabotage'] },
-    own: { name: '산파의 손', desc: '반경 40 아군 초당 0.4% 회복', aura: [{ r: 40, regen: 0.004 }] },
-    up: { basic: { name: '늪의 저주·극', dmg: 1.15, dot: [0.3, 4] }, special: { name: '역병 구름·극', aoe: 30, dot: [0.4, 5] } },
+    opt: { name: '스미는 독기', kind: 'spec', desc: '맞힌 적에게 독(초당 ×0.15, 4초, 2번 쌓임)', onHit: { dot: [0.15, 4, 2] } },
+    cmd: { name: '이끼차의 처방', desc: '용병단 받는 치유 +8%', aura: [{ r: 'group', healIn: 0.08 }], types: ['magic', 'sabotage'] },
+    own: { name: '산파의 손길', desc: '반경 40 아군 초당 0.4% 회복', aura: [{ r: 40, regen: 0.004 }] },
+    up: { basic: { name: '흑수의 맹독', dmg: 1.15, dot: [0.3, 4] }, special: { name: '짙은 안개 역병', aoe: 30, dot: [0.4, 5] } },
     roll: ['magic', 'sabotage'],
   },
   bountyhunter: {
-    opt: { name: '수배서 묶음', kind: 'fill', desc: '회피 15%; 체력 +10%', dodge: 0.15, self: { hp: 1.1 } },
-    cmd: { name: '현상금 장부', desc: '용병단 빈사 추가 피해 +6%', aura: [{ r: 'group', exec: 0.06 }], types: ['raid', 'rescue'] },
-    own: { name: '사냥감 표식', desc: '맞힌 적 3초 받는 피해 +10% (한 명)', onHit: { mark: [0.1, 3], one: true } },
-    up: { basic: { name: '현상금 칼날·극', exec: 0.4, cd: 0.7 }, special: { name: '올가미 투척·극', stun: 1.5, hits: 2 } },
+    opt: { name: '사냥꾼의 회피술', kind: 'fill', desc: '회피 15%; 체력 +10%', dodge: 0.15, self: { hp: 1.1 } },
+    cmd: { name: '현상금 분배', desc: '용병단 빈사 추가 피해 +6%', aura: [{ r: 'group', exec: 0.06 }], types: ['raid', 'rescue'] },
+    own: { name: '지명 수배', desc: '맞힌 적 3초 받는 피해 +10% (한 명)', onHit: { mark: [0.1, 3], one: true } },
+    up: { basic: { name: '급소 추격', exec: 0.4, cd: 0.7 }, special: { name: '이중 올가미', stun: 1.5, hits: 2 } },
     roll: ['raid', 'rescue'],
   },
   battlemonk: {
-    opt: { name: '쇠 염주', kind: 'spec', desc: '흡혈 +15%; 처치 시 반경 30 아군 체력 5% 회복', self: { drain: 0.15 }, onKill: { healR: { r: 30, hp: 0.05 } } },
-    cmd: { name: '수도원의 규율', desc: '용병단 기절 저항 20%, 초당 0.2% 회복', aura: [{ r: 'group', stunRes: 0.2, regen: 0.002 }], types: ['defense', 'rescue'] },
-    own: { name: '고행', desc: '체력 50% 이하 공격 +25%', lowHp: { at: 0.5, atk: 0.25 } },
-    up: { basic: { name: '쇠 염주 일격·극', dmg: 1.15, drain: 0.4 }, special: { name: '수도원의 찬가·극', heal: 1.5, aoe: 36 } },
+    opt: { name: '구원의 반향', kind: 'spec', desc: '흡혈 +15%; 처치 시 반경 30 아군 체력 5% 회복', self: { drain: 0.15 }, onKill: { healR: { r: 30, hp: 0.05 } } },
+    cmd: { name: '수도원의 절제', desc: '용병단 기절 저항 20%, 초당 0.2% 회복', aura: [{ r: 'group', stunRes: 0.2, regen: 0.002 }], types: ['defense', 'rescue'] },
+    own: { name: '꺾이지 않는 고행', desc: '체력 50% 이하 공격 +25%', lowHp: { at: 0.5, atk: 0.25 } },
+    up: { basic: { name: '쇠 염주 파쇄', dmg: 1.15, drain: 0.4 }, special: { name: '새벽의 성가', heal: 1.5, aoe: 36 } },
     roll: ['defense', 'rescue'],
   },
   harpooner: {
-    opt: { name: '고래 작살', kind: 'fill', desc: '체력 +15%; 큰 적에게 받는 피해 -10%', self: { hp: 1.15 }, aura: [{ r: 4, bigDr: 0.1 }] },
-    cmd: { name: '선원의 노래', desc: '용병단 공격 +5%', aura: [{ r: 'group', atk: 0.05 }], types: ['hunt', 'escort'] },
-    own: { name: '물러서면 진다', desc: '아군이 쓰러질 때마다 받는 피해 -6% (3번)', allyDown: { dr: 0.06, max: 3 } },
-    up: { basic: { name: '작살 찌르기·극', dmg: 1.25, aoe: 8 }, special: { name: '끌어당기는 작살·극', dmg: 1.7, stun: 0.9 } },
+    opt: { name: '거수를 버티는 팔힘', kind: 'fill', desc: '체력 +15%; 큰 적에게 받는 피해 -10%', self: { hp: 1.15 }, aura: [{ r: 4, bigDr: 0.1 }] },
+    cmd: { name: '갑판의 뱃노래', desc: '용병단 공격 +5%', aura: [{ r: 'group', atk: 0.05 }], types: ['hunt', 'escort'] },
+    own: { name: '닻을 내리듯', desc: '아군이 쓰러질 때마다 받는 피해 -6% (3번)', allyDown: { dr: 0.06, max: 3 } },
+    up: { basic: { name: '미늘 작살 베기', dmg: 1.25, aoe: 8 }, special: { name: '거수 포획', dmg: 1.7, stun: 0.9 } },
     roll: ['hunt', 'escort'],
   },
   runecarver: {
-    opt: { name: '룬 돌판', kind: 'fill', desc: '공격 +12%; 맞힌 적 3초 받는 피해 +8%', self: { atk: 1.12 }, onHit: { mark: [0.08, 3] } },
-    cmd: { name: '서리 룬', desc: '용병단 받는 피해 -4%, 기절 저항 15%', aura: [{ r: 'group', dr: 0.04, stunRes: 0.15 }], types: ['magic', 'defense'] },
-    own: { name: '새김의 집중', desc: '특기 뒤 기본기 2번 피해 ×1.25', afterSpecial: { n: 2, dmgMul: 1.25 } },
-    up: { basic: { name: '룬 화살·극', dmg: 1.25, cd: 1.25 }, special: { name: '룬 결계·극', buff: { def: 0.35, stunRes: 0.6, dur: 7 }, aoe: 56 } },
+    opt: { name: '균열의 각인', kind: 'fill', desc: '공격 +12%; 맞힌 적 3초 받는 피해 +8%', self: { atk: 1.12 }, onHit: { mark: [0.08, 3] } },
+    cmd: { name: '겨울 수호진', desc: '용병단 받는 피해 -4%, 기절 저항 15%', aura: [{ r: 'group', dr: 0.04, stunRes: 0.15 }], types: ['magic', 'defense'] },
+    own: { name: '끌끝의 집중', desc: '특기 뒤 기본기 2번 피해 ×1.25', afterSpecial: { n: 2, dmgMul: 1.25 } },
+    up: { basic: { name: '빙결 룬 탄환', dmg: 1.25, cd: 1.25 }, special: { name: '불멸의 룬 결계', buff: { def: 0.35, stunRes: 0.6, dur: 7 }, aoe: 56 } },
     roll: ['magic', 'defense'],
   },
   alchemist: {
-    opt: { name: '연금 가방', kind: 'spec', desc: '자기 범위 ×1.2; 6초마다 반경 14 폭발(공격 ×0.6)', self: { aoe: 1.2 }, every: { cd: 6, dmg: 0.6, aoe: 14 } },
-    cmd: { name: '궁정의 처방', desc: '용병단 받는 치유 +10%', aura: [{ r: 'group', healIn: 0.1 }], types: ['magic', 'siege'] },
-    own: { name: '비상 물약', desc: '체력 35% 이하 보호막 30% 한 번', ward: { at: 0.35, shield: 0.3 } },
-    up: { basic: { name: '치유 물약·극', heal: 1.3, aoe: 10 }, special: { name: '연금 폭탄·극', dmg: 1.9, aoe: 30, dot: [0.25, 4] } },
+    opt: { name: '연쇄 기화', kind: 'spec', desc: '자기 범위 ×1.2; 6초마다 반경 14 폭발(공격 ×0.6)', self: { aoe: 1.2 }, every: { cd: 6, dmg: 0.6, aoe: 14 } },
+    cmd: { name: '궁정 조제법', desc: '용병단 받는 치유 +10%', aura: [{ r: 'group', healIn: 0.1 }], types: ['magic', 'siege'] },
+    own: { name: '긴급 응고제', desc: '체력 35% 이하 보호막 30% 한 번', ward: { at: 0.35, shield: 0.3 } },
+    up: { basic: { name: '향기로운 치유 안개', heal: 1.3, aoe: 10 }, special: { name: '왕립 화염 플라스크', dmg: 1.9, aoe: 30, dot: [0.25, 4] } },
     roll: ['magic', 'siege'],
   },
   whiteblade: {
-    opt: { name: '이 빠진 명검', kind: 'fill', desc: '체력 +15%; 체력 40% 이하 받는 피해 -25%', self: { hp: 1.15 }, lowHp: { at: 0.4, dr: 0.25 } },
-    cmd: { name: '검객의 눈', desc: '용병단 공격 +5%, 빈사 추가 피해 +4%', aura: [{ r: 'group', atk: 0.05, exec: 0.04 }], types: ['battle', 'raid'] },
-    own: { name: '백 번의 결투', desc: '처치마다 공격 +6% (4번)', onKill: { atk: 0.06, max: 4 } },
-    up: { basic: { name: '백발의 일섬·극', dmg: 1.45, cd: 0.8 }, special: { name: '결투 선언·극', dmg: 2.4, exec: 0.7, stun: 0.5 } },
+    opt: { name: '부러지지 않는 자세', kind: 'fill', desc: '체력 +15%; 체력 40% 이하 받는 피해 -25%', self: { hp: 1.15 }, lowHp: { at: 0.4, dr: 0.25 } },
+    cmd: { name: '승부의 맥', desc: '용병단 공격 +5%, 빈사 추가 피해 +4%', aura: [{ r: 'group', atk: 0.05, exec: 0.04 }], types: ['battle', 'raid'] },
+    own: { name: '백 번의 검흔', desc: '처치마다 공격 +6% (4번)', onKill: { atk: 0.06, max: 4 } },
+    up: { basic: { name: '무영 백발섬', dmg: 1.45, cd: 0.8 }, special: { name: '일합필살', dmg: 2.4, exec: 0.7, stun: 0.5 } },
     roll: ['battle', 'raid'],
   },
   dragonhunter: {
-    opt: { name: '용뼈 쇠뇌', kind: 'spec', desc: '큰 적 피해 +20%; 방어 무시 +15%', vsBig: 0.2, self: { pierce: 0.15 } },
-    cmd: { name: '사냥 계획', desc: '용병단 큰 적에게 받는 피해 -8%', aura: [{ r: 'group', bigDr: 0.08 }], types: ['hunt'] },
-    own: { name: '첫 화살', desc: '첫 적중 뒤 5초 공격 +30%', firstHit: { atk: 0.3, dur: 5 } },
-    up: { basic: { name: '용뼈 볼트·극', dmg: 1.5, pierce: 0.4 }, special: { name: '관통 사격·극', dmg: 2.3, hits: 4 } },
+    opt: { name: '비늘 꿰뚫기', kind: 'spec', desc: '큰 적 피해 +20%; 방어 무시 +15%', vsBig: 0.2, self: { pierce: 0.15 } },
+    cmd: { name: '거수 토벌 진형', desc: '용병단 큰 적에게 받는 피해 -8%', aura: [{ r: 'group', bigDr: 0.08 }], types: ['hunt'] },
+    own: { name: '초탄 필중', desc: '첫 적중 뒤 5초 공격 +30%', firstHit: { atk: 0.3, dur: 5 } },
+    up: { basic: { name: '흑요석 용뼈 볼트', dmg: 1.5, pierce: 0.4 }, special: { name: '사연 관통사', dmg: 2.3, hits: 4 } },
     roll: ['hunt', 'battle'],
   },
 });
