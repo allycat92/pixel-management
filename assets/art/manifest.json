@@ -74,6 +74,21 @@
     "h": 270,
     "w": 480
   },
+  "event/rise_blight": {
+    "file": "assets/art/events/event_rise_blight.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/rise_dead": {
+    "file": "assets/art/events/event_rise_dead.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/rise_deep": {
+    "file": "assets/art/events/event_rise_deep.png",
+    "h": 270,
+    "w": 480
+  },
   "event/rise_demons": {
     "file": "assets/art/events/event_rise_demons.png",
     "h": 270,
@@ -269,8 +284,38 @@
     "h": 128,
     "w": 128
   },
+  "portrait/boss/blight": {
+    "file": "assets/art/portraits/boss_blight.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/dead": {
+    "file": "assets/art/portraits/boss_dead.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/deep": {
+    "file": "assets/art/portraits/boss_deep.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/boss/demons": {
     "file": "assets/art/portraits/boss_demons.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_giant": {
+    "file": "assets/art/portraits/boss_scourge_giant.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_sand": {
+    "file": "assets/art/portraits/boss_scourge_sand.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_star": {
+    "file": "assets/art/portraits/boss_scourge_star.png",
     "h": 128,
     "w": 128
   },
