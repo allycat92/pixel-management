@@ -66,7 +66,7 @@
 1. **`enemyEmblem` 의 erden 아틀라스 행 수**: `js/ui.js:157` 이 `ui/enemy_emblems_erden` 을 `7×4` 로 읽지만 등록된 그림은 896×1024 = **7×8 칸**(`919d50c`). UI 의 erden 적 상징물이 모두 세로로 눌리고, 28번 이후(새 지역 보스 7 — 잿빛 늑대왕 등)는 빈칸이 된다(의뢰 카드 `js/ui-tabs.js:282`, 지방 창 `:668`·`:673`, 보스 목록). `09_helpers.png`. 아틀라스 행 수는 manifest `h/128` 에서 읽게 고친다. CG13 의 임시안(상징물로 대체)이 이 버그에 걸린다.
 2. **산의 문 징조**(CG14): `enemy: null` 이면 고블린이 뜬다 — 그림 칸을 숨기거나 `event/` 그림을 쓴다.
 3. 「전설의 길드」 글 「다섯」 → 실제 지역 보스 수(지금 12)로.
-4. 문서 표류: `AGENTS.md` 는 시트 칸을 80×80 이라 적지만 manifest 는 **96×96(발 48,92)** · 큰 것 **112×112(56,108)** 이다. 이 문서는 실제 값을 따른다.
+4. 문서 표류: `AGENTS.md` 는 시트 칸을 80×80 이라 적지만 manifest 는 **96×96(발 48,92)** · 큰 것 **112×112(56,108)** 이다. 이 문서는 실제 값을 따른다. (12-05 저녁 `AGENTS.md` 고침)
 
 ---
 
@@ -86,12 +86,17 @@
 | 등록 | `tools/art/register_sheet.py` → manifest `sheet/<kind>/<key>` — 전투가 이미 읽는 키(`captain`·`hero`·`monster`, 새로 `npc`·`merc`). `anims` 는 `idle` 만. 나중에 모션 보류가 풀리면 같은 키에 ②③④ 를 더한 4자세 시트로 덮는다 — **이번 그림이 그때의 ① 이 된다** |
 | 작은 판 | 길드 홀(몸 약 26px)은 96칸 64px 몸을 실시간으로 줄이면 뭉개진다. `sheets.py` 에 **원본에서 바로 줄인 작은 판**(칸 32×32, 발 (16,30), 몸 약 26px, 팔레트 정리·1px 외곽선)을 함께 내는 옵션을 더해 `sheet.small` 로 같은 항목에 넣는다(코드 일). 첫걸음(§4 S1–S2)은 실시간 축소로 시작하고 화면을 보고 판단 |
 
+**구현 (12-05 저녁, 그림 길 준비):**
+- 작은 판: `tools/art/sheets.py` 가 시트를 만들 때 원본 대기 자세를 0.4배로 바로 줄인 대기 띠(칸 40 · 큰 칸 112 는 46, 발 (20,38)/(23,44), 면적 평균 축소 → 알파 문턱 → 시트 팔레트 → 숨쉬기 4칸 → 바깥 1px 외곽선 `#1b1420` α200)를 함께 내어 manifest 항목의 `small = {file, w, h, cell, anchor, frames}` 로 등록한다. 등록된 대장 33·영웅 7·직업 5 는 `--small-only` 로 원본(`art/inbox/`)에서 채웠다 — 시트 PNG 는 그대로, 다시 만든 대기 칸과 등록된 대기 칸의 실루엣 IoU ≥ 0.85 일 때만(같은 원본 0.876–0.942, 카토 옛 장검 그림 0.600 → 등록 원본 `sheet_captain_liberator_chain.png` 로). `Sprites.standee(look,'small')` 가 작은 판을 먼저 쓰고 없으면 실시간 축소. 길드 홀 낮·밤 512×192 화면 비교에서 작은 판이 또렷해(실시간 축소는 얼굴·지팡이가 뭉갬) 작은 판을 기본으로 둔다(`Sprites.setSmallPre(false)` 로 비교).
+- 정지 전신 도트 id: `sheet/npc/<key>`, `sheet/merc/<warrior|archer|mage|cleric|rogue>_<s|l>_<1|2>` — `register_sheet.py`·`sheets.py`·`check_delivery.py`(1×1 1024×1024)·`receive.py` 가 받는다. 요청서 `art/requests/standee.json`(`node tools/art/requests.js --standee`, G70 주점 주인 · G72 일반 단원 틀 20 · G73 지역 보스 12). 시험: `python3 -m pytest tools/art/test_standee.py`.
+
 ### 3.2 일반 단원: 열쇠 색 바꿔 칠하기 (`Sprites.mercArt` 와 같은 방식)
 
 - **틀 20장** = 기본 직업 5(warrior·archer·mage·cleric·rogue) × 머리 s/l(`look.longHair`) × 얼굴 2 — `portrait/merc/*` 와 같은 갈래(성별은 섞어도 됨). 키 `sheet/merc/<직업>_<s|l>_<1|2>`. 머리 장식·무기는 A14 표(투구·머리띠·챙 넓은 모자·없음·두건 / 검·활·지팡이·철퇴·단검)와 같게.
 - 머리·피부·옷·장식을 **A14 열쇠 색**(`docs/agents/tasks/A14-generic-merc-portraits.md` 표: 머리 `#400040…#ff40ff`, 피부 `#404000…#ffff40`, 옷 `#004040…#40ffff`, 장식 `#402000…#c06000`)만으로 칠한다. 게임이 `mercColors(look)`(`js/sprites.js` — 직업·전직·제복 색, `look.hair`·`look.skin`)로 바꿔 칠한다.
 - 1024 원본을 96칸으로 줄이면 열쇠 색이 섞인다. `sheets.py` 는 이미 요청서 `tint`(옷·장식 열쇠)로 축소 뒤 열쇠 색을 되돌린다 — **역할에 머리·피부를 더한다**(코드 일, `tools/art/sheets.py` tint 처리 + `requests.js` 항목). 바꿔 칠하는 함수는 `mercArt` 의 칠하기 부분을 떼어 `Sprites.recolorKeys(img, look)` 로 나눠 쓴다.
 - 일반 단원은 **대장·영웅보다 한 단계 수수하게**(망토 없음, 장식 적게) — 한 줄에 놓였을 때 이름 있는 인물이 더 눈에 띄게.
+- **구현 (12-05 저녁):** `sheets.py` tint 에 `hair`·`skin` 역할, 요청서 `key_tol: 16`(A14 의 피부 `#404000` 과 장식 `#402000` 이 32 떨어져 있어 직업 시트의 34 로는 어두운 갈색이 열쇠로 잡힌다 — 틀은 열쇠 색을 정확한 값으로 평평하게, 다른 색은 열쇠에서 40 이상). JS `Sprites.recolorKeys(canvas, look)`(mercArt 와 같은 표), `Sprites.mercTemplate(look)` = 직업 + `longHair` + (피부·머리·직업·전직 문자열 해시 % 2 + 1) — 초상과 같은 번호, 게임 난수 안 씀. `standeeSource` 는 대장 → 영웅 → `sheet/merc/<틀>` → 직업 시트 순. 틀이 등록되기 전에는 화면이 바뀌지 않는다. 틀의 납품 배경은 **`#00FF00`**(요청서 `bg`) — A14 머리 열쇠 `#ff40ff`·`#c000c0` 가 `#FF00FF` 에서 64·89 라 크로마 키에 지워진다. 열쇠 색 규칙 전문: `docs/agents/tasks/G72-merc-standee-templates.md`.
 
 ### 3.3 코드 연결 (어느 함수를 바꾸나, 없으면 코드 도트)
 

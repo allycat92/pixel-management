@@ -770,6 +770,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_admiral_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/archmagus": {
@@ -842,6 +856,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_archmagus_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -916,6 +944,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_bard_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/beastmaster": {
@@ -988,6 +1030,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_beastmaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1125,6 +1181,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_blademaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/demonhunter": {
@@ -1197,6 +1267,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_demonhunter_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1271,6 +1355,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_dragonslayer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/elfwarden": {
@@ -1343,6 +1441,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_elfwarden_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1480,6 +1592,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_fieldmedic_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/fixer": {
@@ -1616,6 +1742,20 @@
       },
       "runStride": 49.3
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_fixer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/frostjarl": {
@@ -1688,6 +1828,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_frostjarl_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1825,6 +1979,20 @@
       },
       "runStride": 24.3
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_hedgemage_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/hexer": {
@@ -1897,6 +2065,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_hexer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2034,6 +2216,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_huntress_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/inquisitorlord": {
@@ -2106,6 +2302,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_inquisitorlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2243,6 +2453,20 @@
       },
       "runStride": 23.6
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_ironwall_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/khan": {
@@ -2315,6 +2539,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_khan_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2452,6 +2690,20 @@
       },
       "runStride": 26.5
     },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_lancer_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
+    },
     "w": 448
   },
   "sheet/captain/liberator": {
@@ -2524,6 +2776,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_liberator_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2598,6 +2864,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_lightbearer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/pilgrim": {
@@ -2670,6 +2950,20 @@
           112
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_pilgrim_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
     },
     "w": 448
   },
@@ -2744,6 +3038,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_pirateking_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
+    },
     "w": 448
   },
   "sheet/captain/runesmith": {
@@ -2816,6 +3124,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_runesmith_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2890,6 +3212,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_saintknight_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/shadowlord": {
@@ -2962,6 +3298,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_shadowlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3097,6 +3447,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_shadowqueen_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/siegemaster": {
@@ -3170,6 +3534,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_siegemaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/spellblade": {
@@ -3242,6 +3620,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_spellblade_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3379,6 +3771,20 @@
       },
       "runStride": 48.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_tactician_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/titan": {
@@ -3451,6 +3857,20 @@
           112
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_titan_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
     },
     "w": 448
   },
@@ -3588,6 +4008,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_veteran_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/warlord": {
@@ -3661,6 +4095,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_warlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/windhunter": {
@@ -3733,6 +4181,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_windhunter_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3883,6 +4345,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_archer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/cleric": {
@@ -4031,6 +4507,20 @@
           "#7489be"
         ]
       }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_cleric_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -4181,6 +4671,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_mage_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/rogue": {
@@ -4330,6 +4834,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_rogue_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/warrior": {
@@ -4477,6 +4995,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_warrior_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/astel": {
@@ -4613,6 +5145,20 @@
       },
       "runStride": 23.9
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_astel_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/grom": {
@@ -4748,6 +5294,20 @@
         }
       },
       "runStride": 45.5
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_grom_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -4925,6 +5485,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_kai_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/lyra": {
@@ -5100,6 +5674,20 @@
       },
       "runStride": 49.1
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_lyra_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/marisol": {
@@ -5172,6 +5760,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_marisol_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -5349,6 +5951,20 @@
       },
       "runStride": 23.6
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_oswin_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/seraphine": {
@@ -5524,6 +6140,20 @@
         }
       },
       "runStride": 22.2
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_seraphine_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },

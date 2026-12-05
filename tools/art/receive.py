@@ -202,13 +202,16 @@ def show(rev, path, out):
 
 
 def sheet_args(stem):
-    """scale / cell for the dry run: phase3.json decides for classes and monsters; captains and heroes use the anchor
+    """scale / cell for the dry run: phase3.json (standee.json for sheet/npc, sheet/merc and the static region bosses) decides for
+    classes and monsters; captains and heroes use the anchor
     scale and the cell of the already registered sheet (96 unless it was registered bigger)."""
     name = stem + '.png'
-    try:
-        items = json.load(open(os.path.join(ROOT, 'art', 'requests', 'phase3.json'), encoding='utf-8')).get('items', [])
-    except (OSError, ValueError):
-        items = []
+    items = []
+    for req in ('phase3.json', 'standee.json'):   # standee.json: static one-pose standees (npc / merc templates / region bosses)
+        try:
+            items += json.load(open(os.path.join(ROOT, 'art', 'requests', req), encoding='utf-8')).get('items', [])
+        except (OSError, ValueError):
+            pass
     it = next((i for i in items if i.get('file') == name), {})
     if it.get('scale') or not name.startswith(('sheet_captain_', 'sheet_hero_')):
         return [], it          # phase3.json carries scale / cell / layout (captains and heroes too since 2026-11-26)

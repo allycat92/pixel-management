@@ -13,7 +13,12 @@ Aseprite 의 json-array 출력(--list-tags 포함)을 읽어 assets/art/manifest
 - 직업 시트(sheet/class/*)는 여러 진영이 함께 쓰므로, 제복·장식에 쓴 열쇠 색을 --tint-outfit / --tint-accent 로 적어 두면
   전투에서 진영 색으로 바꿔 칠한다. 적지 않으면 제복 색이 있는 병사(세력 병사·외부 용병단)는 코드 생성 도트로 그린다.
   다시 등록할 때 이 옵션을 빼면 이전 항목의 tint 를 그대로 둔다.
-- anchor: 칸(cell) 안에서 발바닥 가운데 위치. 기본은 80x80 칸 기준 40,76.
+- 정지 전신 도트(대기 자세 한 장): sheet/npc/<key> (예: sheet/npc/barkeep), sheet/merc/<warrior|archer|mage|cleric|rogue>_<s|l>_<1|2>
+  (일반 단원 틀 — --tint-hair/--tint-skin/--tint-outfit/--tint-accent 로 A14 열쇠 색을 적는다). 지역 보스는 sheet/monster/<이름>.
+- --small PNG --small-anchor X,Y: 작은 판(길드 홀용 0.4배 대기 띠, 가로로 정사각 칸 n 개)을 같은 항목의 small 로 넣는다
+  (sheets.py 가 만든다). --attach-small PNG: 등록된 항목에 작은 판만 붙인다 (--png/--json 없이, 시트·칸은 그대로).
+  작은 판 없이 다시 등록하면 이전 small 은 버린다 (새 그림과 맞지 않으므로).
+- anchor: 칸(cell) 안에서 발바닥 가운데 위치. 기본은 80x80 칸 기준 40,76, 그 밖의 칸은 (가운데, 아래 4px 위) — 96 칸 48,92 · 112 칸 56,108.
 - facing: 그림이 바라보는 방향 (1 = 오른쪽, -1 = 왼쪽).
 - 태그 이름(idle/walk/attack/hit/cast ...)이 그대로 애니메이션 이름이 된다. idle 은 꼭 있어야 한다.
 - 이전 항목에 tools/art/add_gait.py 가 붙인 달리기·걷기 칸(sheet.gaits 기록)이 있으면, 새 시트에는 그 칸이 없으므로 기록을 새 항목에
@@ -38,7 +43,12 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MANIFEST = os.path.join(ROOT, 'assets', 'art', 'manifest.json')
 SHEETS = os.path.join(ROOT, 'assets', 'art', 'sheets')
 ADD_GAIT = os.path.join(ROOT, 'tools', 'art', 'add_gait.py')
-ID_RE = re.compile(r'^sheet/(captain|hero|class|monster)/[^/]+$')  # 이름 안의 빈칸은 된다 (앞뒤 빈칸은 안 됨)
+ID_RE = re.compile(r'^sheet/(captain|hero|class|monster|npc|merc)/[^/]+$')  # 이름 안의 빈칸은 된다 (앞뒤 빈칸은 안 됨)
+# 정지 전신 도트 (계획 2026-12-05 §3.1): 길드 홀 NPC sheet/npc/<key>, 일반 단원 바꿔 칠하기 틀 sheet/merc/<기본 직업>_<s|l>_<1|2>
+# (js/sprites.js standeeSource 가 찾는 이름 — mercArt 의 portrait/merc/* 와 같은 갈래)
+NPC_RE = re.compile(r'^sheet/npc/[a-z0-9][a-z0-9_-]*$')
+MERC_RE = re.compile(r'^sheet/merc/(warrior|archer|mage|cleric|rogue)_[sl]_[12]$')
+TINT_ROLES = ('outfit', 'accent', 'hair', 'skin')   # hair·skin 은 sheet/merc/* 만 (A14 열쇠 색)
 FILE_RE = re.compile(r'^[A-Za-z0-9_.@-]+\.png$')
 HEX_RE = re.compile(r'^#?[0-9A-Fa-f]{6}$')
 
@@ -56,6 +66,64 @@ def pair(text, kind=int):
     return a, b
 
 
+def manifest_lock():
+    """manifest 읽기·고치기·쓰기를 한 번에 하나만 (sheets.py --small-only 를 여러 개 나란히 돌릴 때). 닫으면 풀린다."""
+    import hashlib
+    import tempfile
+    tag = hashlib.sha1(os.path.abspath(MANIFEST).encode('utf-8')).hexdigest()[:12]
+    f = open(os.path.join(tempfile.gettempdir(), f'register_sheet-{tag}.lock'), 'w')   # 저장소 밖 (git 에 안 들어감)
+    try:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        pass   # 잠글 수 없는 곳(Windows 등): 한 번에 하나씩 부를 것
+    return f
+
+
+def save_manifest(manifest):
+    tmp = MANIFEST + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.write('\n')
+    os.replace(tmp, MANIFEST)
+
+
+def small_entry(png, anchor, sheet_rel):
+    """작은 판 띠(가로로 정사각 칸 n 개) → manifest small 항목. 파일은 시트 이름 + _small.png."""
+    if not os.path.isfile(png):
+        fail(f'작은 판 {png} 이 없다')
+    im = Image.open(png)
+    W, H = im.size
+    if W % H:
+        fail(f'작은 판 {W}x{H}: 가로가 세로(칸 크기)의 배수여야 한다 (정사각 칸 띠)')
+    if not anchor:
+        fail('--small-anchor X,Y 가 필요하다')
+    ax, ay = pair(anchor)
+    if not (0 <= ax <= H and 0 <= ay <= H):
+        fail(f'작은 판 발 위치 {ax},{ay} 가 칸 {H}x{H} 밖이다')
+    return {'file': sheet_rel[:-4] + '_small.png', 'w': W, 'h': H, 'cell': [H, H], 'anchor': [ax, ay], 'frames': W // H}
+
+
+def attach_small(a):
+    """등록된 항목에 작은 판만 붙인다: 시트 PNG·칸·동작은 그대로, small 과 그 파일만 새로."""
+    lock = manifest_lock()
+    with open(MANIFEST, encoding='utf-8') as f:
+        manifest = json.load(f)
+    ent = manifest.get(a.id)
+    if not ent or 'sheet' not in ent:
+        fail(f'{a.id} 는 등록된 시트가 아니다')
+    small = small_entry(a.attach_small, a.small_anchor, ent['file'])
+    if a.dry_run:
+        print(json.dumps({a.id: {'small': small}}, ensure_ascii=False, indent=2))
+        return 0
+    shutil.copyfile(a.attach_small, os.path.join(ROOT, small['file']))
+    ent['small'] = small
+    save_manifest(manifest)
+    lock.close()
+    print(f'{a.id}: 작은 판 {small["frames"]} 칸 {small["cell"][0]}x{small["cell"][1]}, 발 {small["anchor"][0]},{small["anchor"][1]} -> {small["file"]}')
+    return 0
+
+
 def read_frames(data):
     frames = data.get('frames')
     if isinstance(frames, dict):  # json-hash 도 받아 준다 (순서는 파일 순서)
@@ -67,31 +135,47 @@ def read_frames(data):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--id', required=True, help='sheet/captain/<key> | sheet/hero/<key> | sheet/class/<key> | sheet/monster/<이름>')
-    ap.add_argument('--png', required=True, help='Aseprite 가 내보낸 시트 png')
-    ap.add_argument('--json', required=True, help='Aseprite json-array 데이터 (--list-tags)')
+    ap.add_argument('--id', required=True, help='sheet/captain/<key> | sheet/hero/<key> | sheet/class/<key> | sheet/monster/<이름> | '
+                    'sheet/npc/<key> | sheet/merc/<직업>_<s|l>_<1|2>')
+    ap.add_argument('--png', help='Aseprite 가 내보낸 시트 png')
+    ap.add_argument('--json', help='Aseprite json-array 데이터 (--list-tags)')
     ap.add_argument('--anchor', help='칸 안의 발 위치 X,Y (기본 40,76)')
     ap.add_argument('--facing', type=int, default=1, choices=[1, -1], help='그림이 보는 방향 (1 오른쪽)')
     ap.add_argument('--file', help='assets/art/sheets/ 에 둘 png 이름 (기본: id 에서 / → _, 빈칸 → -)')
     ap.add_argument('--tint-outfit', help='직업 시트: 제복 열쇠 색들 (#rrggbb,#rrggbb,...)')
     ap.add_argument('--tint-accent', help='직업 시트: 장식 열쇠 색들 (#rrggbb,...)')
+    ap.add_argument('--tint-hair', help='일반 단원 틀(sheet/merc/*): 머리 열쇠 색들')
+    ap.add_argument('--tint-skin', help='일반 단원 틀(sheet/merc/*): 피부 열쇠 색들')
+    ap.add_argument('--small', help='작은 판 대기 띠 png (sheets.py) — 항목의 small 로')
+    ap.add_argument('--small-anchor', help='작은 판 칸 안의 발 위치 X,Y')
+    ap.add_argument('--attach-small', metavar='PNG', help='등록된 항목에 작은 판만 붙인다 (--png/--json 없이)')
     ap.add_argument('--dry-run', action='store_true', help='manifest 를 쓰지 않고 결과만 출력')
     a = ap.parse_args()
 
     if not ID_RE.match(a.id) or a.id != a.id.strip() or a.id.split('/')[-1] != a.id.split('/')[-1].strip():
-        fail(f'id "{a.id}" 형식이 틀렸다 (예: sheet/captain/blademaster, sheet/monster/사막 도적)')
+        fail(f'id "{a.id}" 형식이 틀렸다 (예: sheet/captain/blademaster, sheet/monster/사막 도적, sheet/npc/barkeep, sheet/merc/warrior_s_1)')
+    if a.id.startswith('sheet/npc/') and not NPC_RE.match(a.id):
+        fail(f'id "{a.id}": NPC 키는 영문 소문자·숫자·_- 만 (예: sheet/npc/barkeep)')
+    if a.id.startswith('sheet/merc/') and not MERC_RE.match(a.id):
+        fail(f'id "{a.id}": 일반 단원 틀은 sheet/merc/<warrior|archer|mage|cleric|rogue>_<s|l>_<1|2> 만 (js Sprites.standee 가 찾는 이름)')
+    if a.attach_small:
+        return attach_small(a)
+    if not a.png or not a.json:
+        fail('--png 와 --json 이 필요하다 (작은 판만 붙이려면 --attach-small)')
     if a.file and not FILE_RE.match(a.file):
         fail(f'--file "{a.file}" 은 영문·숫자·_-.@ 로 된 .png 이름이어야 한다')
     tint = {}
-    for role, text in (('outfit', a.tint_outfit), ('accent', a.tint_accent)):
+    for role, text in (('outfit', a.tint_outfit), ('accent', a.tint_accent), ('hair', a.tint_hair), ('skin', a.tint_skin)):
         if not text:
             continue
         cols = [c.strip() for c in text.split(',') if c.strip()]
         if not cols or not all(HEX_RE.match(c) for c in cols):
             fail(f'--tint-{role} "{text}" 은 #rrggbb 목록이어야 한다')
         tint[role] = sorted({('#' + c.lstrip('#')).lower() for c in cols})
-    if tint and not a.id.startswith('sheet/class/'):
-        fail('--tint-* 는 직업 시트(sheet/class/*)에만 쓴다')
+    if tint and not a.id.startswith(('sheet/class/', 'sheet/merc/')):
+        fail('--tint-* 는 직업 시트(sheet/class/*)와 일반 단원 틀(sheet/merc/*)에만 쓴다')
+    if ('hair' in tint or 'skin' in tint) and not a.id.startswith('sheet/merc/'):
+        fail('--tint-hair / --tint-skin 은 일반 단원 틀(sheet/merc/*)에만 쓴다')
     with open(a.json, encoding='utf-8') as f:
         data = json.load(f)
     frames = read_frames(data)
@@ -138,6 +222,8 @@ def main():
         fail(f'anchor {anchor} 가 칸 {cw}x{ch} 밖이다')
 
     rel = 'assets/art/sheets/' + (a.file or re.sub(r'\s+', '-', a.id.replace('/', '_')) + '.png')
+    small = small_entry(a.small, a.small_anchor, rel) if a.small else None
+    lock = manifest_lock()
     manifest = {}
     if os.path.exists(MANIFEST):
         with open(MANIFEST, encoding='utf-8') as f:
@@ -148,6 +234,10 @@ def main():
              'sheet': {'cell': [cw, ch], 'anchor': anchor, 'facing': a.facing, 'frames': rects, 'anims': anims}}
     if tint:
         entry['sheet']['tint'] = tint
+    if small:
+        entry['small'] = small
+    elif (manifest.get(a.id) or {}).get('small'):
+        print('  주의: 이전 항목의 작은 판(small)은 새 시트와 맞지 않아 버린다 — sheets.py 로 다시 만들 것 (--small-only)')
     # add_gait.py 가 붙였던 달리기·걷기 칸: 새 png 에는 없다. 출처 기록만 옮겨 두고 (anims 에는 없다 = 아직 안 붙은 상태) 등록 뒤 다시 붙인다.
     prev = (manifest.get(a.id) or {}).get('sheet') or {}
     gaits = {g: rec for g, rec in (prev.get('gaits') or {}).items() if g not in anims}
@@ -165,11 +255,12 @@ def main():
     dst = os.path.join(ROOT, rel)
     if os.path.abspath(a.png) != os.path.abspath(dst):
         shutil.copyfile(a.png, dst)
+    if small:
+        shutil.copyfile(a.small, os.path.join(ROOT, small['file']))
     before = len(manifest)
     manifest[a.id] = entry
-    with open(MANIFEST, 'w', encoding='utf-8') as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2, sort_keys=True)
-        f.write('\n')
+    save_manifest(manifest)
+    lock.close()
     print(f'{a.id}: {len(frames)} 칸 {cw}x{ch}, anchor {anchor[0]},{anchor[1]}, '
           f'애니 {", ".join(f"{k}({v["to"] - v["from"] + 1})" for k, v in sorted(anims.items()))} -> {rel}'
           f' (manifest {before} -> {len(manifest)} 항목)')

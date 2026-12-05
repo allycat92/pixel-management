@@ -1,0 +1,1355 @@
+{
+  "version": 1,
+  "kind": "standee",
+  "inbox": "art/inbox/",
+  "items": [
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/npc/barkeep",
+      "file": "sheet_npc_barkeep.png",
+      "group": "G70 주점 주인",
+      "order": 1,
+      "cell": 96,
+      "name": "주점 주인 (길드 홀 NPC)",
+      "prompt": "Full-body sprite of the guild hall barkeep, a sturdy friendly innkeeper in his forties: short brown hair (#8a5a2b), warm tan skin (#e0ac7e), rolled-up linen shirt, long dark-brown leather apron over it, a cloth towel over one shoulder, holding a pewter tankard in one hand, relaxed standing pose (not a fighting stance, no weapon). Plain working clothes - NOT armour, NOT a ranger: nothing green, no bow. The whole figure is drawn even though the game shows him behind the counter (the counter hides his legs). FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/warrior_s_1",
+      "file": "sheet_merc_warrior_s_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 1,
+      "sample": true,
+      "cell": 96,
+      "name": "일반 단원 틀 — 전사 짧은 머리 1",
+      "portrait": "assets/art/portraits/merc_warrior_s_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#9c3b2e",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless warrior mercenary - the SAME person as the portrait assets/art/portraits/merc_warrior_s_1.png (face, age, build, short hair). Kit: open helmet (long hair falls out below it), mail shirt under a cloth tabard, short sword. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/warrior_s_2",
+      "file": "sheet_merc_warrior_s_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 전사 짧은 머리 2",
+      "portrait": "assets/art/portraits/merc_warrior_s_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#9c3b2e",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless warrior mercenary - the SAME person as the portrait assets/art/portraits/merc_warrior_s_2.png (face, age, build, short hair). Kit: open helmet (long hair falls out below it), mail shirt under a cloth tabard, short sword. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/warrior_l_1",
+      "file": "sheet_merc_warrior_l_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 전사 긴 머리 1",
+      "portrait": "assets/art/portraits/merc_warrior_l_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#9c3b2e",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless warrior mercenary - the SAME person as the portrait assets/art/portraits/merc_warrior_l_1.png (face, age, build, long hair). Kit: open helmet (long hair falls out below it), mail shirt under a cloth tabard, short sword. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/warrior_l_2",
+      "file": "sheet_merc_warrior_l_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 전사 긴 머리 2",
+      "portrait": "assets/art/portraits/merc_warrior_l_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#9c3b2e",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless warrior mercenary - the SAME person as the portrait assets/art/portraits/merc_warrior_l_2.png (face, age, build, long hair). Kit: open helmet (long hair falls out below it), mail shirt under a cloth tabard, short sword. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/archer_s_1",
+      "file": "sheet_merc_archer_s_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 궁수 짧은 머리 1",
+      "portrait": "assets/art/portraits/merc_archer_s_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3f7a3a",
+        "accent": "#a7d26a"
+      },
+      "prompt": "Full-body template sprite of a nameless archer mercenary - the SAME person as the portrait assets/art/portraits/merc_archer_s_1.png (face, age, build, short hair). Kit: headband, leather vest, short bow and a quiver. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/archer_s_2",
+      "file": "sheet_merc_archer_s_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 궁수 짧은 머리 2",
+      "portrait": "assets/art/portraits/merc_archer_s_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3f7a3a",
+        "accent": "#a7d26a"
+      },
+      "prompt": "Full-body template sprite of a nameless archer mercenary - the SAME person as the portrait assets/art/portraits/merc_archer_s_2.png (face, age, build, short hair). Kit: headband, leather vest, short bow and a quiver. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/archer_l_1",
+      "file": "sheet_merc_archer_l_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 궁수 긴 머리 1",
+      "portrait": "assets/art/portraits/merc_archer_l_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3f7a3a",
+        "accent": "#a7d26a"
+      },
+      "prompt": "Full-body template sprite of a nameless archer mercenary - the SAME person as the portrait assets/art/portraits/merc_archer_l_1.png (face, age, build, long hair). Kit: headband, leather vest, short bow and a quiver. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/archer_l_2",
+      "file": "sheet_merc_archer_l_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 궁수 긴 머리 2",
+      "portrait": "assets/art/portraits/merc_archer_l_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3f7a3a",
+        "accent": "#a7d26a"
+      },
+      "prompt": "Full-body template sprite of a nameless archer mercenary - the SAME person as the portrait assets/art/portraits/merc_archer_l_2.png (face, age, build, long hair). Kit: headband, leather vest, short bow and a quiver. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/mage_s_1",
+      "file": "sheet_merc_mage_s_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 마법사 짧은 머리 1",
+      "portrait": "assets/art/portraits/merc_mage_s_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3d4a9c",
+        "accent": "#f2d24b"
+      },
+      "prompt": "Full-body template sprite of a nameless mage mercenary - the SAME person as the portrait assets/art/portraits/merc_mage_s_1.png (face, age, build, short hair). Kit: wide-brimmed hat, plain robe, wooden staff. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/mage_s_2",
+      "file": "sheet_merc_mage_s_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 마법사 짧은 머리 2",
+      "portrait": "assets/art/portraits/merc_mage_s_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3d4a9c",
+        "accent": "#f2d24b"
+      },
+      "prompt": "Full-body template sprite of a nameless mage mercenary - the SAME person as the portrait assets/art/portraits/merc_mage_s_2.png (face, age, build, short hair). Kit: wide-brimmed hat, plain robe, wooden staff. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/mage_l_1",
+      "file": "sheet_merc_mage_l_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 2,
+      "sample": true,
+      "cell": 96,
+      "name": "일반 단원 틀 — 마법사 긴 머리 1",
+      "portrait": "assets/art/portraits/merc_mage_l_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3d4a9c",
+        "accent": "#f2d24b"
+      },
+      "prompt": "Full-body template sprite of a nameless mage mercenary - the SAME person as the portrait assets/art/portraits/merc_mage_l_1.png (face, age, build, long hair). Kit: wide-brimmed hat, plain robe, wooden staff. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/mage_l_2",
+      "file": "sheet_merc_mage_l_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 마법사 긴 머리 2",
+      "portrait": "assets/art/portraits/merc_mage_l_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3d4a9c",
+        "accent": "#f2d24b"
+      },
+      "prompt": "Full-body template sprite of a nameless mage mercenary - the SAME person as the portrait assets/art/portraits/merc_mage_l_2.png (face, age, build, long hair). Kit: wide-brimmed hat, plain robe, wooden staff. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/cleric_s_1",
+      "file": "sheet_merc_cleric_s_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 성직자 짧은 머리 1",
+      "portrait": "assets/art/portraits/merc_cleric_s_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#e8e4d8",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless cleric mercenary - the SAME person as the portrait assets/art/portraits/merc_cleric_s_1.png (face, age, build, short hair). Kit: bare head, simple habit, mace. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/cleric_s_2",
+      "file": "sheet_merc_cleric_s_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 성직자 짧은 머리 2",
+      "portrait": "assets/art/portraits/merc_cleric_s_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#e8e4d8",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless cleric mercenary - the SAME person as the portrait assets/art/portraits/merc_cleric_s_2.png (face, age, build, short hair). Kit: bare head, simple habit, mace. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/cleric_l_1",
+      "file": "sheet_merc_cleric_l_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 성직자 긴 머리 1",
+      "portrait": "assets/art/portraits/merc_cleric_l_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#e8e4d8",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless cleric mercenary - the SAME person as the portrait assets/art/portraits/merc_cleric_l_1.png (face, age, build, long hair). Kit: bare head, simple habit, mace. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/cleric_l_2",
+      "file": "sheet_merc_cleric_l_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 성직자 긴 머리 2",
+      "portrait": "assets/art/portraits/merc_cleric_l_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#e8e4d8",
+        "accent": "#d9a441"
+      },
+      "prompt": "Full-body template sprite of a nameless cleric mercenary - the SAME person as the portrait assets/art/portraits/merc_cleric_l_2.png (face, age, build, long hair). Kit: bare head, simple habit, mace. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/rogue_s_1",
+      "file": "sheet_merc_rogue_s_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 도적 짧은 머리 1",
+      "portrait": "assets/art/portraits/merc_rogue_s_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3b3346",
+        "accent": "#8f2d4a"
+      },
+      "prompt": "Full-body template sprite of a nameless rogue mercenary - the SAME person as the portrait assets/art/portraits/merc_rogue_s_1.png (face, age, build, short hair). Kit: hood, dark leather, a dagger. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/rogue_s_2",
+      "file": "sheet_merc_rogue_s_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 도적 짧은 머리 2",
+      "portrait": "assets/art/portraits/merc_rogue_s_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3b3346",
+        "accent": "#8f2d4a"
+      },
+      "prompt": "Full-body template sprite of a nameless rogue mercenary - the SAME person as the portrait assets/art/portraits/merc_rogue_s_2.png (face, age, build, short hair). Kit: hood, dark leather, a dagger. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/rogue_l_1",
+      "file": "sheet_merc_rogue_l_1.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 도적 긴 머리 1",
+      "portrait": "assets/art/portraits/merc_rogue_l_1.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3b3346",
+        "accent": "#8f2d4a"
+      },
+      "prompt": "Full-body template sprite of a nameless rogue mercenary - the SAME person as the portrait assets/art/portraits/merc_rogue_l_1.png (face, age, build, long hair). Kit: hood, dark leather, a dagger. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "96x96 cell, feet (48,92); small strip 40px (0.4x)",
+      "id": "sheet/merc/rogue_l_2",
+      "file": "sheet_merc_rogue_l_2.png",
+      "group": "G72 일반 단원 틀",
+      "order": 3,
+      "sample": false,
+      "cell": 96,
+      "name": "일반 단원 틀 — 도적 긴 머리 2",
+      "portrait": "assets/art/portraits/merc_rogue_l_2.png",
+      "tint": {
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ]
+      },
+      "key_tol": 16,
+      "bg": "#00ff00",
+      "test_colors": {
+        "hair": "#5a3720",
+        "skin": "#e0ac7e",
+        "outfit": "#3b3346",
+        "accent": "#8f2d4a"
+      },
+      "prompt": "Full-body template sprite of a nameless rogue mercenary - the SAME person as the portrait assets/art/portraits/merc_rogue_l_2.png (face, age, build, long hair). Kit: hood, dark leather, a dagger. One step plainer than the captains (no cape, little ornament). KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): hair #400040 #800080 #c000c0 #ff40ff, skin #404000 #808000 #c0c000 #ffff40, outfit (tabard / robe / vest / habit cloth) #004040 #008080 #00c0c0 #40ffff, trim #402000 #804000 #c06000 (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #00FF00 (see above), no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/잿빛 늑대왕",
+      "file": "sheet_monster_ash-wolf-king.png",
+      "group": "G73 지역 보스",
+      "order": 1,
+      "sample": true,
+      "cell": 112,
+      "name": "지역 보스 — 잿빛 늑대왕 그레이모",
+      "colors": {
+        "M": "#6a6f78",
+        "D": "#3c4048",
+        "E": "#d6455d"
+      },
+      "prompt": "Full-body sprite of a region boss (잿빛 늑대왕, \"잿빛 늑대왕 그레이모\"): an ash-grey wolf king, a wolf the size of a calf, shaggy mane and scars, red eyes, head lowered, four legs on the ground. Main colour #6a6f78, dark #3c4048, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/고블린 왕",
+      "file": "sheet_monster_goblin-king.png",
+      "group": "G73 지역 보스",
+      "order": 2,
+      "sample": true,
+      "cell": 112,
+      "name": "지역 보스 — 고블린 왕 그릭스",
+      "colors": {
+        "M": "#5a9a3a",
+        "D": "#3a6a20",
+        "A": "#d9a441",
+        "E": "#d6455d"
+      },
+      "prompt": "Full-body sprite of a region boss (고블린 왕, \"고블린 왕 그릭스\"): a huge goblin king, far bigger than a goblin, crude iron crown, patchwork armour of looted plates, a gold sceptre-mace, cunning grin. Main colour #5a9a3a, dark #3a6a20, accent #d9a441, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/거미 여왕",
+      "file": "sheet_monster_spider-queen.png",
+      "group": "G73 지역 보스",
+      "order": 3,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 거미 여왕 아라크네아",
+      "colors": {
+        "M": "#5a2a6a",
+        "D": "#3a1a4a",
+        "L": "#9b6ad6",
+        "E": "#f2c94c"
+      },
+      "prompt": "Full-body sprite of a region boss (거미 여왕, \"거미 여왕 아라크네아\"): a giant spider queen, dark purple carapace with violet markings, eight long legs, a cluster of yellow eyes, raised front legs. Main colour #5a2a6a, dark #3a1a4a, light #9b6ad6, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/늪의 마녀",
+      "file": "sheet_monster_swamp-witch.png",
+      "group": "G73 지역 보스",
+      "order": 4,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 늪의 마녀 모르가나",
+      "colors": {
+        "M": "#5a8a4a",
+        "D": "#3a5a2a",
+        "L": "#a7d26a",
+        "E": "#f2c94c"
+      },
+      "prompt": "Full-body sprite of a region boss (늪의 마녀, \"늪의 마녀 모르가나\"): a swamp witch, hunched in mossy green rags, long tangled hair with twigs, glowing yellow eyes, a crooked staff with hanging charms, floating hem. Main colour #5a8a4a, dark #3a5a2a, light #a7d26a, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/모래 폭군",
+      "file": "sheet_monster_sand-tyrant.png",
+      "group": "G73 지역 보스",
+      "order": 5,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 모래 폭군 사르칸",
+      "colors": {
+        "M": "#b0402a",
+        "D": "#7a2418",
+        "L": "#e8a14f",
+        "E": "#f2c94c"
+      },
+      "prompt": "Full-body sprite of a region boss (모래 폭군, \"모래 폭군 사르칸\"): a giant bull desert scorpion, red-brown armoured shell with sandy highlights, huge pincers, stinger tail raised over the back. Main colour #b0402a, dark #7a2418, light #e8a14f, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/서리 거인 왕",
+      "file": "sheet_monster_frost-giant-king.png",
+      "group": "G73 지역 보스",
+      "order": 6,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 서리 거인 왕 위르겔",
+      "colors": {
+        "M": "#7fb4dc",
+        "D": "#4f84ac",
+        "L": "#e8f4ff",
+        "A": "#d9a441",
+        "E": "#ffffff"
+      },
+      "prompt": "Full-body sprite of a region boss (서리 거인 왕, \"서리 거인 왕 위르겔\"): a frost giant warlord, pale ice-blue skin, white beard with icicles, gold-trimmed fur and iron armour, a massive ice-encrusted club. Main colour #7fb4dc, dark #4f84ac, light #e8f4ff, accent #d9a441, eyes #ffffff (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/무덤지기 기사",
+      "file": "sheet_monster_grave-knight.png",
+      "group": "G73 지역 보스",
+      "order": 7,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 무덤지기 기사 알드릭",
+      "colors": {
+        "M": "#c8c0a8",
+        "D": "#8a8270",
+        "A": "#b8862a",
+        "E": "#7ed3c8"
+      },
+      "prompt": "Full-body sprite of a region boss (무덤지기 기사, \"무덤지기 기사 알드릭\"): a huge undead grave knight in rusted pale plate armour with brass trim, a grave lantern hanging from the belt, teal ghost-light in the visor, a heavy sword. Main colour #c8c0a8, dark #8a8270, accent #b8862a, eyes #7ed3c8 (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/운하 대점액",
+      "file": "sheet_monster_canal-slime.png",
+      "group": "G73 지역 보스",
+      "order": 8,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 운하 대점액 보글라스",
+      "colors": {
+        "M": "#4a8a8a",
+        "D": "#2a5a5a",
+        "L": "#9ad8d0",
+        "E": "#f2c94c"
+      },
+      "prompt": "Full-body sprite of a region boss (운하 대점액, \"운하 대점액 보글라스\"): a house-sized murky teal slime blob with things half-sunk inside it (a broken oar, a barrel hoop), two yellow eye-lights, dripping edges. Main colour #4a8a8a, dark #2a5a5a, light #9ad8d0, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/폭풍 하피 여왕",
+      "file": "sheet_monster_storm-harpy-queen.png",
+      "group": "G73 지역 보스",
+      "order": 9,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 폭풍 하피 여왕 칼리나",
+      "colors": {
+        "M": "#8a8aa8",
+        "D": "#5a5a78",
+        "L": "#d0d0f0",
+        "A": "#3a5a9c",
+        "E": "#f2c94c"
+      },
+      "prompt": "Full-body sprite of a region boss (폭풍 하피 여왕, \"폭풍 하피 여왕 칼리나\"): a storm harpy queen, grey-lilac feathered wings for arms, black-blue crown feathers, bird talons, yellow eyes, wings half spread. Main colour #8a8aa8, dark #5a5a78, light #d0d0f0, accent #3a5a9c, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/고목 트롤",
+      "file": "sheet_monster_elder-troll.png",
+      "group": "G73 지역 보스",
+      "order": 10,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 고목 트롤 바르크룸",
+      "colors": {
+        "M": "#4a6a3a",
+        "D": "#2e4a24",
+        "L": "#8aa85a",
+        "A": "#5a3a1e",
+        "E": "#d6455d"
+      },
+      "prompt": "Full-body sprite of a region boss (고목 트롤, \"고목 트롤 바르크룸\"): an ancient troll with bark-like moss-green hide, long arms, a whole uprooted tree trunk as a club, roots trailing, red eyes. Main colour #4a6a3a, dark #2e4a24, light #8aa85a, accent #5a3a1e, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/붉은 와이번 어미",
+      "file": "sheet_monster_red-wyvern-mother.png",
+      "group": "G73 지역 보스",
+      "order": 11,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 붉은 와이번 어미 이그라",
+      "colors": {
+        "M": "#b0301e",
+        "D": "#701a10",
+        "L": "#f2a14f",
+        "A": "#d9a441",
+        "E": "#ffffff"
+      },
+      "prompt": "Full-body sprite of a region boss (붉은 와이번 어미, \"붉은 와이번 어미 이그라\"): a red mother wyvern, crimson scales with orange belly, two legs, wings half spread, long tail, embers at the jaws. Main colour #b0301e, dark #701a10, light #f2a14f, accent #d9a441, eyes #ffffff (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    },
+    {
+      "kind": "sheet",
+      "standee": true,
+      "layout": "1x1",
+      "size": "1024x1024",
+      "feet_y": 870,
+      "scale": 0.1654,
+      "style_anchor": "art/inbox/sheet_captain_blademaster.png",
+      "out": "112x112 cell, feet (56,108); small strip 46px (0.4x)",
+      "id": "sheet/monster/소금 벌레 군주",
+      "file": "sheet_monster_salt-worm-lord.png",
+      "group": "G73 지역 보스",
+      "order": 12,
+      "sample": false,
+      "cell": 112,
+      "name": "지역 보스 — 소금 벌레 군주 카르막",
+      "colors": {
+        "M": "#e8e4d8",
+        "D": "#a8a49a",
+        "L": "#ffffff",
+        "E": "#d6455d"
+      },
+      "prompt": "Full-body sprite of a region boss (소금 벌레 군주, \"소금 벌레 군주 카르막\"): a huge salt worm lord, chalk-white segmented body crusted with salt crystals, round maw of teeth, rearing up from the ground, red eye spots. Main colour #e8e4d8, dark #a8a49a, light #ffffff, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
+    }
+  ]
+}

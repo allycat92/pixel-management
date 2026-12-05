@@ -1,5 +1,6 @@
 // 그림 요청서 생성기: 게임 데이터(외형·직업·사연)에서 그림 요청서를 만든다.
 // 실행: node tools/art/requests.js  → art/requests/phase{1,2,3}.json / .md
+//       node tools/art/requests.js --standee  → art/requests/standee.json / .md (정지 전신 도트: 주점 주인·일반 단원 틀·지역 보스)
 //   1단계 초상화·이벤트, 2단계 배경, 3단계 전투 캐릭터 시트 (tools/art/sheets.py 가 처리)
 'use strict';
 const fs = require('fs');
@@ -27,6 +28,99 @@ const D = vm.runInContext('({ CAPTAINS, CAPTAIN_CLASSES, HEROES, HERO_CLASSES, F
 if (process.argv.includes('--motion') || process.argv.includes('--motion-iou')) {
   process.exitCode = motionMain(process.argv.slice(2));
   return;
+}
+// --standee: 정지 전신 도트 요청서만 (계획 docs/plans/2026-12-05_code_graphics_to_assets.md §3.1 — 대기 자세 한 장, 모션 그림 아님)
+//   → art/requests/standee.json / standee.md. sheets.py · check_delivery.py · receive.py 가 phase3.json 과 함께 읽는다.
+//   주점 주인 sheet/npc/barkeep (G70), 일반 단원 틀 sheet/merc/* 20 (G72, A14 열쇠 색), 지역 보스 12 (G73, 칸 112).
+if (process.argv.includes('--standee')) {
+  standeeMain();
+  return;
+}
+function standeeMain() {
+  const BOSSES = vm.runInContext('BOSSES', ctx);
+  const SCALE = 0.1654;   // 앵커 바렌과 같은 배율 (머리 110px → 게임 약 18px) — 아래 phase3 GPT_SCALE 과 같은 값
+  const ANCHOR_SRC = 'art/inbox/sheet_captain_blademaster.png';   // 화풍 기준 원본 (art-inbox 와 이 브랜치에 같이 있다)
+  const FORMAT = 'FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), '
+    + 'facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, '
+    + 'at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, '
+    + 'no effects outside the body. STYLE: the HD pixel art of the style anchor ' + ANCHOR_SRC + ' (assets/art/sheets/sheet_captain_blademaster.png at game size): '
+    + '4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur.';
+  const base = (o) => ({ kind: 'sheet', standee: true, layout: '1x1', size: '1024x1024', feet_y: 870, scale: SCALE, style_anchor: ANCHOR_SRC,
+    out: `${o.cell}x${o.cell} cell, feet (${o.cell / 2},${o.cell - 4}); small strip ${Math.ceil(o.cell * 0.4 / 2) * 2}px (0.4x)`, ...o });
+  const items = [];
+  // G70 주점 주인 (길드 홀 카운터 뒤, js/scene.js BARKEEP — 지금은 궁수 코드 도트)
+  items.push(base({
+    id: 'sheet/npc/barkeep', file: 'sheet_npc_barkeep.png', group: 'G70 주점 주인', order: 1, cell: 96,
+    name: '주점 주인 (길드 홀 NPC)',
+    prompt: 'Full-body sprite of the guild hall barkeep, a sturdy friendly innkeeper in his forties: short brown hair (#8a5a2b), warm tan skin (#e0ac7e), '
+      + 'rolled-up linen shirt, long dark-brown leather apron over it, a cloth towel over one shoulder, holding a pewter tankard in one hand, relaxed standing pose '
+      + '(not a fighting stance, no weapon). Plain working clothes - NOT armour, NOT a ranger: nothing green, no bow. The whole figure is drawn even though the game '
+      + 'shows him behind the counter (the counter hides his legs). ' + FORMAT,
+  }));
+  // G72 일반 단원 틀 20 (A14 열쇠 색, 초상 portrait/merc/* 와 같은 사람)
+  const MERC_KEYS = { hair: ['#400040', '#800080', '#c000c0', '#ff40ff'], skin: ['#404000', '#808000', '#c0c000', '#ffff40'],
+    outfit: ['#004040', '#008080', '#00c0c0', '#40ffff'], accent: ['#402000', '#804000', '#c06000'] };
+  const KIT = { warrior: 'open helmet (long hair falls out below it), mail shirt under a cloth tabard, short sword', archer: 'headband, leather vest, short bow and a quiver',
+    mage: 'wide-brimmed hat, plain robe, wooden staff', cleric: 'bare head, simple habit, mace', rogue: 'hood, dark leather, a dagger' };
+  const SAMPLES = ['warrior_s_1', 'mage_l_1'];
+  ['warrior', 'archer', 'mage', 'cleric', 'rogue'].forEach((cls) => ['s', 'l'].forEach((hl) => [1, 2].forEach((n) => {
+    const key = `${cls}_${hl}_${n}`, C = D.CLASSES[cls];
+    items.push(base({
+      id: `sheet/merc/${key}`, file: `sheet_merc_${key}.png`, group: 'G72 일반 단원 틀', order: SAMPLES.includes(key) ? SAMPLES.indexOf(key) + 1 : 3, sample: SAMPLES.includes(key),
+      cell: 96, name: `일반 단원 틀 — ${C.name} ${hl === 's' ? '짧은' : '긴'} 머리 ${n}`, portrait: `assets/art/portraits/merc_${key}.png`,
+      tint: MERC_KEYS, key_tol: 16, bg: '#00ff00',   // 머리 열쇠 #ff40ff·#c000c0 가 #FF00FF 에서 64·89 — 크로마 키가 머리를 지운다. 이 틀만 초록 배경
+      test_colors: { hair: '#5a3720', skin: '#e0ac7e', outfit: C.outfit, accent: C.accent },
+      prompt: `Full-body template sprite of a nameless ${cls} mercenary - the SAME person as the portrait assets/art/portraits/merc_${key}.png (face, age, build, ${hl === 's' ? 'short' : 'long'} hair). `
+        + `Kit: ${KIT[cls]}. One step plainer than the captains (no cape, little ornament). `
+        + 'KEY COLOURS (the game recolours them per mercenary - paint them EXACTLY these values, flat, no blending between them, and use them nowhere else): '
+        + `hair ${MERC_KEYS.hair.join(' ')}, skin ${MERC_KEYS.skin.join(' ')}, outfit (tabard / robe / vest / habit cloth) ${MERC_KEYS.outfit.join(' ')}, `
+        + `trim ${MERC_KEYS.accent.join(' ')} (dark -> light). Metal, leather, wood, eyes and outline are ordinary colours at least 40 RGB away from every key. `
+        + 'BACKGROUND FOR THIS TEMPLATE: perfectly flat GREEN #00FF00 instead of magenta (the hair keys are magenta); no figure colour within 150 RGB of #00FF00. '
+        + FORMAT.replace('BACKGROUND perfectly flat #FF00FF', 'BACKGROUND perfectly flat #00FF00 (see above)'),
+    }));
+  })));
+  // G73 지역 보스 12 (견본 둘 먼저: 잿빛 늑대왕 · 고블린 왕 — 계획 S5)
+  const BOSS_KEY = { '고블린 왕': 'goblin-king', '거미 여왕': 'spider-queen', '늪의 마녀': 'swamp-witch', '모래 폭군': 'sand-tyrant', '서리 거인 왕': 'frost-giant-king',
+    '잿빛 늑대왕': 'ash-wolf-king', '무덤지기 기사': 'grave-knight', '운하 대점액': 'canal-slime', '폭풍 하피 여왕': 'storm-harpy-queen', '고목 트롤': 'elder-troll',
+    '붉은 와이번 어미': 'red-wyvern-mother', '소금 벌레 군주': 'salt-worm-lord' };
+  const BOSS_LOOK = {
+    '고블린 왕': 'a huge goblin king, far bigger than a goblin, crude iron crown, patchwork armour of looted plates, a gold sceptre-mace, cunning grin',
+    '거미 여왕': 'a giant spider queen, dark purple carapace with violet markings, eight long legs, a cluster of yellow eyes, raised front legs',
+    '늪의 마녀': 'a swamp witch, hunched in mossy green rags, long tangled hair with twigs, glowing yellow eyes, a crooked staff with hanging charms, floating hem',
+    '모래 폭군': 'a giant bull desert scorpion, red-brown armoured shell with sandy highlights, huge pincers, stinger tail raised over the back',
+    '서리 거인 왕': 'a frost giant warlord, pale ice-blue skin, white beard with icicles, gold-trimmed fur and iron armour, a massive ice-encrusted club',
+    '잿빛 늑대왕': 'an ash-grey wolf king, a wolf the size of a calf, shaggy mane and scars, red eyes, head lowered, four legs on the ground',
+    '무덤지기 기사': 'a huge undead grave knight in rusted pale plate armour with brass trim, a grave lantern hanging from the belt, teal ghost-light in the visor, a heavy sword',
+    '운하 대점액': 'a house-sized murky teal slime blob with things half-sunk inside it (a broken oar, a barrel hoop), two yellow eye-lights, dripping edges',
+    '폭풍 하피 여왕': 'a storm harpy queen, grey-lilac feathered wings for arms, black-blue crown feathers, bird talons, yellow eyes, wings half spread',
+    '고목 트롤': 'an ancient troll with bark-like moss-green hide, long arms, a whole uprooted tree trunk as a club, roots trailing, red eyes',
+    '붉은 와이번 어미': 'a red mother wyvern, crimson scales with orange belly, two legs, wings half spread, long tail, embers at the jaws',
+    '소금 벌레 군주': 'a huge salt worm lord, chalk-white segmented body crusted with salt crystals, round maw of teeth, rearing up from the ground, red eye spots',
+  };
+  const ORDER = ['잿빛 늑대왕', '고블린 왕', '거미 여왕', '늪의 마녀', '모래 폭군', '서리 거인 왕', '무덤지기 기사', '운하 대점액', '폭풍 하피 여왕', '고목 트롤', '붉은 와이번 어미', '소금 벌레 군주'];
+  const enemies = Object.values(BOSSES).map((b) => b.enemy);
+  if (ORDER.length !== enemies.length || !enemies.every((e) => ORDER.includes(e))) throw new Error(`standee: BOSSES (${enemies.join(', ')}) != G73 order list`);
+  ORDER.forEach((enemy, i) => {
+    const E = D.ENEMIES[enemy], b = Object.values(BOSSES).find((x) => x.enemy === enemy);
+    if (!E || !E.boss) throw new Error(`standee: ${enemy} is not a boss enemy`);
+    const pal = E.pal;
+    items.push(base({
+      id: `sheet/monster/${enemy}`, file: `sheet_monster_${BOSS_KEY[enemy]}.png`, group: 'G73 지역 보스', order: i + 1, sample: i < 2, cell: 112,
+      name: `지역 보스 — ${b.name}`, colors: pal,
+      prompt: `Full-body sprite of a region boss (${enemy}, "${b.name}"): ${BOSS_LOOK[enemy]}. Main colour ${pal.M}, dark ${pal.D}${pal.L ? `, light ${pal.L}` : ''}${pal.A ? `, accent ${pal.A}` : ''}, eyes ${pal.E} (eyes at least 2 px at game size). `
+        + 'Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. '
+        + 'Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. ' + FORMAT,
+    }));
+  });
+  fs.writeFileSync(path.join(ROOT, 'art/requests/standee.json'), JSON.stringify({ version: 1, kind: 'standee', inbox: 'art/inbox/', items }, null, 2) + '\n');
+  const md = ['# 그림 요청서 — 정지 전신 도트 (대기 자세 한 장)', '',
+    '> `node tools/art/requests.js --standee` 가 만든다. 계획 `docs/plans/2026-12-05_code_graphics_to_assets.md` §3.1. 일감 G70–G73 (`docs/agents/tasks/`).',
+    '> **모션 그림이 아니다**: 1024×1024 에 대기 자세 하나. 숨쉬기 칸·작은 판(길드 홀 0.4배)은 `tools/art/sheets.py` 가 만든다. ②③④·달리기·걷기는 그리지 않는다.',
+    '', `총 ${items.length}장`, '', '| 일감 | id | 파일 (`art/inbox/`) | 칸 | 견본 | 이름 |', '|---|---|---|---|---|---|',
+    ...items.map((it) => `| ${it.group.split(' ')[0]} | \`${it.id}\` | \`${it.file}\` | ${it.cell} | ${it.sample ? '먼저' : ''} | ${it.name} |`), '',
+    '받기·등록: `python3 tools/art/receive.py <파일 이름>` → 통과하면 `python3 tools/art/sheets.py art/inbox/<파일 이름>` (설정은 이 요청서에서, 플래그 없음).', ''];
+  fs.writeFileSync(path.join(ROOT, 'art/requests/standee.md'), md.join('\n'));
+  console.log(`standee requests: ${items.length} items -> art/requests/standee.json, standee.md`);
 }
 
 // 인물의 체형·나이대 설정 (그림 일관성을 위한 아트 설정)
@@ -780,7 +874,9 @@ function motionMain(argv) {
     known.forEach((u) => checkAttack(u.id, arch, CHARS[u.id] && CHARS[u.id].arch === arch ? CHARS[u.id] : null, false));
   });
   Object.entries(inArch).forEach(([id, a]) => { if (a.length > 1) warn(`${id} is in ${a.length} archetypes (${a.join(', ')})`); });
-  const reg = Object.keys(manifest).filter((k) => manifest[k] && manifest[k].sheet && /^sheet\/(class|captain|hero|monster)\//.test(k) && !k.endsWith('_mounted'));
+  // 정지 전신 도트(대기 자세만 — standee.json, 지역 보스 등)는 동작 계통에 들지 않는다
+  const reg = Object.keys(manifest).filter((k) => manifest[k] && manifest[k].sheet && /^sheet\/(class|captain|hero|monster)\//.test(k) && !k.endsWith('_mounted')
+    && Object.keys(manifest[k].sheet.anims || {}).some((a) => a !== 'idle'));
   const unmapped = reg.filter((k) => !inArch[k]);
   say('');
   if (unmapped.length) unmapped.forEach((k) => warn(`registered ${k} is in no archetype`));

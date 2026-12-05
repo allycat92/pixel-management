@@ -49,6 +49,12 @@ const Art = (() => {
           im.addEventListener('error', () => retrySheet(id, url, im), { once: true });
         }
         im.src = url;
+        // 작은 판 (길드 홀용 0.4배 대기 띠, tools/art/sheets.py — 계획 12-05 §3.1): images['<id>#small']
+        if (a?.small && typeof a.small.file === 'string') {
+          const sm = new Image();
+          images[`${id}#small`] = sm;
+          sm.src = urlOf(a.small);
+        }
       });
     } finally { manifestPending = false; }
   }
@@ -80,6 +86,7 @@ const Art = (() => {
       class: (key) => `sheet/class/${key}`,
       monster: (name) => `sheet/monster/${name}`,
       npc: (key) => `sheet/npc/${key}`, // 길드 홀 NPC (주점 주인 sheet/npc/barkeep) — 대기 자세 한 장
+      merc: (tpl) => `sheet/merc/${tpl}`, // 일반 단원 전신 틀 (Sprites.mercTemplate: <직업>_<s|l>_<1|2>, A14 열쇠 색) — 대기 자세 한 장
       // 'portrait/captain/x' → 'sheet/captain/x'
       fromArt: (art) => (art && art.startsWith('portrait/') ? `sheet/${art.slice(9)}` : null),
     },
@@ -109,6 +116,13 @@ const Art = (() => {
       s = sheetCache[id] = { id, img: im, meta: { ...meta, facing: meta.facing || 1, anims } };
     }
     return s;
+  }
+  // 작은 판: { img, meta: { cell:[w,h], anchor:[x,y], frames:n } } (불러오기가 끝난 것만, 없으면 null → 부르는 쪽이 실시간 축소)
+  function small(id) {
+    const m = id && manifest[id] && manifest[id].small;
+    if (!m || !(m.frames > 0) || !m.cell || !m.anchor) return null;
+    const im = image(`${id}#small`);
+    return im ? { img: im, meta: m } : null;
   }
   // 애니메이션 고르기: 없는 동작은 비슷한 것으로 (walk/attack/hit → idle, cast → attack)
   const ANIM_FALLBACK = { cast: 'attack', walk: 'idle', attack: 'idle', hit: 'idle', die: 'hit' };
@@ -304,5 +318,5 @@ const Art = (() => {
   const UI_ICON_KEYS = ['coin', 'star', 'skull', 'war', 'crown', 'aide', 'landmark', 'feather', 'branch', 'scroll', 'lock', 'warn', 'promo', 'injured'];
   // 캔버스용 UI 아이콘 한 칸 (없으면 null → 코드 그림). edge 는 cell 과 같다
   const uiIcon = (name, px, edge = false) => cell('ui/ui_icons', UI_ICON_KEYS.indexOf(name), px, edge);
-  return { load, has, img, image, meta, idOf, sheet, anim, sheetFor, idleFrame, recolorSheet, recolorCanvas, beforeBattle, grid, cell, uiIcon, UI_ICON_KEYS, count: () => Object.keys(manifest).length };
+  return { load, has, img, image, meta, idOf, sheet, small, anim, sheetFor, idleFrame, recolorSheet, recolorCanvas, beforeBattle, grid, cell, uiIcon, UI_ICON_KEYS, count: () => Object.keys(manifest).length };
 })();
