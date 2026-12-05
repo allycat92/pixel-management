@@ -136,11 +136,9 @@ const LEVEL_TUNING = {
   leadCap: null,
   wage: null,
   lateCaps: { vet: { min: 10, gap: null }, elite: { min: 26, gap: null }, ext: { min: 22, gap: null } },
-  // 중후반 등급 정체 풀기 (paceRule >= 6 판만 — Game.curvePace(). 주인 12-05 시험판 「C~B·B~A 정체, A 를 건너뛰고 S」):
-  //   parTable: 기대 레벨 표를 승급 심사 선에 맞춘다 (심사를 기다리는 길드의 기대 레벨 = 다음 등급 값 ≥ 그 심사 평균 레벨 + 1, 대장 지도 −2 도 대장 레벨 조항 이상)
-  //   entryBase: 심사에 막혀 있다 오른 등급은 등급 안 기대 레벨 진행도를 「그 등급에 오른 뒤 쌓은 명성」으로 센다 (s.rankIn = { i, rep }) — A 에 오르자마자 기대 레벨이 S 값으로 뛰지 않게
-  //   bank: 상한(최상급 승급 벽 L20 등)에서 저장하는 경험치 레벨 수 (pace 1 → 3: 승급비를 모으는 동안 쌓인 경험치가 승급 뒤 바로 반영된다)
-  rankCurve: { off: false, parTable: [2, 4, 6, 8, 13, 24, 36], entryBase: true, bank: 3 },
+  // 중후반 등급 정체 풀기 (paceRule >= 6 판만 — Game.curvePace(). 주인 12-05 시험판 「C~B·B~A 정체, A 를 건너뛰고 S」 → 「그냥 레벨이 그만큼 빨리 올라야」):
+  //   expMul: [[레벨, 배율], ...] 다음 레벨 경험치에 곱한다 (그 레벨 이상에서 마지막으로 맞는 줄). 심사·기대 레벨·저장은 그대로
+  rankCurve: { off: false, expMul: [[10, 0.5], [20, 0.4], [35, 1.4]] },   // L35+ ×1.4 = 끝(구원) 날짜를 지금과 같게 (봇 전투 8판 중앙 230일)
   pace: {
     missionXp: { late: { from: 4, k: 40 } },
     catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },
@@ -168,7 +166,7 @@ const LEVEL_PACE = (() => {
 // 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
 // rule: 켰을 때 새 판에 붙일 번호. 4 = 영웅 개편(HERO_PACE, Game.heroPace()) + 최종 결전 4부대·사천왕(Game.kingsFinal()) — 12-05 주인 승인,
 //   docs/plans/2026-12-05_hero_rework.md · 2026-12-05_final_battle_four_kings.md. PACE_KNOBS = { on: true, rule: 3 } 이면 그 전 판(켬 md5 58813524) 재현
-const PACE_RULES = { on: false, rule: 5 };
+const PACE_RULES = { on: false, rule: 6 };   // 6 = + 중후반 레벨 속도 (LEVEL_TUNING.rankCurve, 12-05). rule 5 로 5 판 재현
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.rule != null) PACE_RULES.rule = PACE_KNOBS.rule;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;

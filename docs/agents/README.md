@@ -95,6 +95,8 @@
 
 
 ## 봇 md5 기준값 (roll 모드)
+
+- **2026-12-05 중후반 레벨 속도 (paceRule 6, 새 기본 켬)**: `SIM_PACE_KNOBS='{"on":true}'` = `ca22556c6e5ad40dce56522558066cf3`. 끔 `9b598612…`·자질 `e20edec3…`·rule 3 `f2f30476…`·rule 4 `29885835…`·rule 5 `27912ba1…`(`"rule":5`) 그대로. `LEVEL_TUNING.rankCurve.expMul` (L10–19 ×0.5, L20–34 ×0.4, L35+ ×1.4), `docs/plans/2026-12-05_rank_stall.md`.
 - **2026-12-05 영웅 개편 H1–H3 + 최종 결전 사천왕 F1·F2 (같은 스위치, 새 판 `paceRule` 4)**: 끔 `e0c58477…`·자질 켬 `dde2db71…` 그대로. **새 규칙 켬 `SIM_PACE_KNOBS='{"on":true}'` = `eef18cd1e740aa3ae5001075b2c56941`** (영웅 개편 + 사천왕, 새 기준). 12-05 이전 켬 판 재현: `SIM_PACE_KNOBS='{"on":true,"rule":3}'` = `5881352432e6d3f74604b419de77c30e`, 또는 켬 + `SIM_HERO_KNOBS="$(cat tools/sim/profiles/old_hero.json)"` = 같은 값(사천왕은 200일 안 굴림 판정에서 차이 없음). 관문: `node tools/sim/battle.js 100` 에 「four-group raid layout test」(토벌대 4부대 2×2 배치 겹침)가 붙었다.
 - **2026-12-04 후반 개편 P1 (꺼 둔 스위치 `PACE_RULES`)**: 끔 md5 는 위 `e0c58477…` 그대로. 새 규칙 켬 `SIM_PACE_KNOBS='{"on":true}'` = `5881352432e6d3f74604b419de77c30e`(P2 시설까지, 새 판 `paceRule` 3). 시설 옛 값(`SIM_FACILITY_KNOBS="$(cat tools/sim/profiles/old_facility.json)"`) = `2247067ac19376f44b3819c542bb12a1`(성장 쪽 + 승급 심사·중반 덤 1.0·봉인 준비 대기·300일 뒷문). 성장 쪽만(P1, `old_rank.json` + `old_facility.json`) = `aad1711a1734fc9bae0797256b417d2e`. 옛 판 재현 = 켬 + `SIM_LEVEL_KNOBS=old_growth.json` + `SIM_RANK_KNOBS=old_rank.json` + `SIM_FACILITY_KNOBS=old_facility.json` + `SIM_PACE_BOT=0` → `e0c58477…`.
 - **2026-12-05 패권 섬멸전(paceRule 5) 뒤**: 끔·자질·rule 3 그대로, rule 4 `SIM_PACE_KNOBS='{"on":true,"rule":4}'` = `29885835…`, **새 규칙 켬(paceRule 5) `27912ba1…`**. 관문: `node tools/sim/endings.js` 에 `annihilation` 시나리오.

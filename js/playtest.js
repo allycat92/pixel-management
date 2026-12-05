@@ -19,7 +19,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const s = Game.state;
     if (!s) return '불러온 판 없음';
     const r = s.paceRule || 0;
-    return r >= 5 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전 있음)` : r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음, 섬멸전 없음 — 새 게임을 시작해야 보입니다)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`;
+    return r >= 6 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전·중후반 레벨 속도 있음)` : r === 5 ? `새 규칙 판 (paceRule 5: 영웅 개편·사천왕 결전·패권 섬멸전 있음, 중후반 레벨 속도 없음 — 새 게임을 시작해야 보입니다)` : r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음, 섬멸전 없음 — 새 게임을 시작해야 보입니다)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`;
   };
   const restart = (raw) => {
     try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
