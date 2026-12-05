@@ -1054,7 +1054,10 @@ const UI = (() => {
     const s = Game.state;
     const shown = shownTop();
     // 등급 = min(명성 등급, 심사 등급) (Game.rankIndex 와 같은 규칙 — 새 규칙 판). 명성만 보고 적으면 심사에 막힌 길드가 S 로 보인다 (주인 12-05 시험판)
-    const repRi = rankAt(shown.rep), ri = Math.min(repRi, Game.rankIndex());
+    // 명성 등급은 보여 주는 명성(shown.rep, 미확인 보고서 몫을 뺀 값)으로, 심사 상한은 gateIndex 로 따로 잡는다 —
+    // Game.rankIndex() 는 지금 명성(s.rep)을 읽어 미확인 보고서의 명성 손실을 미리 드러내고 옛 판에서도 등급을 깎는다 (검토 12-05)
+    const gateCap = Game.rankPace() && Game.rkT().exam ? Game.gateIndex() : RANKS.length - 1;
+    const repRi = rankAt(shown.rep), ri = Math.min(repRi, gateCap);
     const rank = RANKS[ri], next = RANKS[ri + 1] || null;
     const exam = repRi > ri ? Game.examStatus() : null;
     const unseenQuest = (s.reportSlot && s.reportSlot.item && s.reportSlot.item.quest) || s.pendingReports.some((x) => !x.special && x.quest);

@@ -1088,7 +1088,8 @@ Object.assign(Game, {
       report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 ${who(K)}${pre}: ${d.winner === 0 ? `승리, 간부를 쓰러뜨렸습니다.${q(say.down)}` : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다.${q(say.join)}`}`);
     });
     f.skipped.forEach((id) => report.notes.push(`「${name(id)}」: 맞설 간부가 없어 바로 토벌대에 들었습니다.`));
-    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`${who(K)}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.${q(K.say && K.say.join)}`); });
+    // 싸우지 않고 합류한 간부에게는 join 한마디(「이겨서 재앙 쪽에 합류할 때」, A9)를 붙이지 않는다 — 「…를 꺾었으니」가 바로 앞 글과 어긋난다 (검토 12-05)
+    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`${who(K)}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.`); });
     const leader = FACTIONS[cal].leader, R = KING_RAID_SAY[cal] || {};
     if (f.raid) {
       const n = f.raid.spec.groups.filter((g) => g.side === 0).reduce((a, g) => a + g.units.length, 0);
