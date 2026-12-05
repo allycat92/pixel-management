@@ -98,5 +98,5 @@
 - 화면: 배지 「성장 S·108」, 툴팁에 「성능에 맞춘 보장 값」. 능력치는 바꾸지 않는다 — 그 성능이 이미 지금 수치이므로. 실제로 성장표를 키우려면 `UNIT_RULES.capMul`(측정용, 기본 1).
 
 **구현 (U1):** `js/unit_rules.js` v2 (`v`·`curve`·`ref`·`baseK`·`roll`·`grades`·`slot2`·`traits2`·`fx`·`capPerf`·`capMul`), `Game.gvMul`·`gvOfMul`·`gvGrade`·`unitGv`·`hasTrait`·`traitsOf`·`traitFx`·`mentorMul`, 특성 판정이 두 칸을 본다(옛 판은 둘째 칸이 없어 그대로). 새 판 표시 `s.unitRule = 2` (paceRule 과 따로). 스위치 끔. 시험판은 켬.
-- md5: 끔 `9b598612…` · 옛 자질 `{"on":true,"v":1}` `e20edec3…` · 새 규칙 켬 `27912ba1…` 모두 그대로. v2 켬 `09c86aa3…`, v2 + 새 규칙 `57518ae7…`. endings 8×365 (끔·v1·v2·새 규칙·v2+새 규칙), battle 100, shadow 6×200 all 0, fxpreview·world check 통과.
+- md5: 끔 `9b598612…` · 옛 자질 `{"on":true,"v":1}` `e20edec3…` · 새 규칙 켬 `24758acf…` 모두 그대로. v2 켬 `09c86aa3…`, v2 + 새 규칙 `ecceb910…`. endings 8×365 (끔·v1·v2·새 규칙·v2+새 규칙), battle 100, shadow 6×200 all 0, fxpreview·world check 통과.
 - 측정: GPT D25 (`docs/agents/tasks/D25-unit-individuality.md`).

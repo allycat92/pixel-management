@@ -425,6 +425,13 @@ Object.assign(Game, {
     const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
     cp.slots = level >= 7 ? 3 : 2;
+    // 결전 무게 (paceRule 5, 주인 12-05): 적 편에 특수 유닛, 등급 A 전(수도 결전은 S 전)에는 부대 하나로 지원만 (아군 특수 유닛이 주도 — js/muster.js champApply)
+    if (this.warPace && this.warPace()) {
+      cp.champ = true;
+      cp.capital = p === CAPITALS[defender];
+      cp.lead = this.rankIndex() >= RANKS.findIndex((x) => x.name === (cp.capital ? 'S' : 'A'));
+      if (!cp.lead) cp.slots = 1;
+    }
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
@@ -435,7 +442,7 @@ Object.assign(Game, {
       this.latePay(c);
       c.rep = c.rep * 2;
       c.expires = s.day + 5;
-      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${side === 'attack' ? '공략전' : '방어전'}`;
+      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${cp.capital ? '수도 ' : ''}${side === 'attack' ? '공략전' : '방어전'}${cp.champ && !cp.lead ? ' (지원)' : ''}`;
       c.campaign = { ...cp, side };
       this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
       s.contracts.unshift(c);

@@ -10,8 +10,8 @@
 | 끔 | (없음) | `9b598612fa3c8be452be96a65c69576d` |
 | 옛 자질 v1 | `SIM_UNIT_KNOBS='{"on":true,"v":1}'` | `e20edec3fd6c79683a3df6084127fc88` |
 | v2 | `SIM_UNIT_KNOBS='{"on":true}'` | `09c86aa3509c899f0502e528145a2834` |
-| 새 규칙 켬 | `SIM_PACE_KNOBS='{"on":true}'` | `27912ba1cd76e39f805b2e2df912446c` |
-| v2 + 새 규칙 | 둘 다 | `57518ae7d3b8731fc97c548263b743be` |
+| 새 규칙 켬 | `SIM_PACE_KNOBS='{"on":true}'` | `24758acf25b8f70ac9d3d5beb563f9f7` |
+| v2 + 새 규칙 | 둘 다 | `ecceb9108536fb97a2bbf1ed3b559530` |
 게임 브랜치가 그 뒤 움직였으면 STATUS·HANDOFF 의 최신 값을 따른다.
 
 ## 팔 (새 규칙 켬 `SIM_PACE_KNOBS='{"on":true}'` 위에서, 전투 시드 1–48, 400일; 굴림 1–48 참고)
