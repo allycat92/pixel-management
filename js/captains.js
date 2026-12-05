@@ -351,7 +351,7 @@ Object.assign(Game, {
     if (M.lv) out.push(`Lv+${M.lv}`);
     if (M.gear) out.push(`「${M.gear.name}」`);
     if (M.vet) out.push(`숙련 ${CLASSES[CAPTAIN_CLASSES[key].style].name} ${M.vet}명`);
-    if (M.rep) out.push(`명성 +${M.rep}`);
+    if (M.rep) out.push(`명성 +${Math.round(M.rep * this.repMul())}`);   // rule 8 판: 받는 값(addRep)과 같게
     return out.join(', ');
   },
 
@@ -396,7 +396,7 @@ Object.assign(Game, {
         s.mercs.push(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
       }
     }
-    if (M.rep) { s.rep += M.rep; gains.push(`명성 +${M.rep}`); }
+    if (M.rep) gains.push(`명성 +${this.addRep(M.rep)}`);
     this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}`, 'good');
     s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],
       foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.${gains.length ? ` 합류 보상 — ${gains.join(', ')}.` : ''}` });

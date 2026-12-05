@@ -138,7 +138,12 @@ const LEVEL_TUNING = {
   lateCaps: { vet: { min: 10, gap: null }, elite: { min: 26, gap: null }, ext: { min: 22, gap: null } },
   // 중후반 등급 정체 풀기 (paceRule >= 6 판만 — Game.curvePace(). 주인 12-05 시험판 「C~B·B~A 정체, A 를 건너뛰고 S」 → 「그냥 레벨이 그만큼 빨리 올라야」):
   //   expMul: [[레벨, 배율], ...] 다음 레벨 경험치에 곱한다 (그 레벨 이상에서 마지막으로 맞는 줄). 심사·기대 레벨·저장은 그대로
-  rankCurve: { off: false, expMul: [[10, 0.5], [20, 0.4], [35, 1.4]] },   // L35+ ×1.4 = 끝(구원) 날짜를 지금과 같게 (봇 전투 8판 중앙 230일)
+  rankCurve: { off: false, expMul: [[10, 0.5], [20, 0.4], [35, 1.4]] },
+  // paceRule >= 8 판 (주인 12-05 두 번째 시험: 「여전히 레벨링이 느려 · 명성 수급 반토막 · B 에서 S 직행은 안 됨」, 명성 절반은 지시로 확인) — rankCurve 위에 덮는다 (Game.rankCurve()):
+  //   expMul 더 빠르게, repMul: 의뢰·대장 합류·이야기 보상·무작위 사건의 명성 × 이 값 (최종 결전 600·잃는 명성은 그대로),
+  //   dwell: 심사가 있는 등급(B·A·S)은 실제 등급이 바로 아래 등급에 오른 뒤 이만큼 날이 지나야 심사를 본다 (Game.rankMark)
+  //   L35+ ×5.0 = 구원 약 300일 (주인 §9.1). 봇 전투 16판 500일 SIM_MASTER_WEEKS=1 중앙 287.5일 (×4.0 261 · ×5.5 291 · ×1.0 197.5), docs/plans/2026-12-05_rank_stall.md §6
+  rankCurve8: { expMul: [[1, 0.8], [10, 0.35], [20, 0.3], [35, 5.0]], repMul: 0.5, dwell: 20 },
   pace: {
     missionXp: { late: { from: 4, k: 40 } },
     catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },
@@ -166,7 +171,7 @@ const LEVEL_PACE = (() => {
 // 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
 // rule: 켰을 때 새 판에 붙일 번호. 4 = 영웅 개편(HERO_PACE, Game.heroPace()) + 최종 결전 4부대·사천왕(Game.kingsFinal()) — 12-05 주인 승인,
 //   docs/plans/2026-12-05_hero_rework.md · 2026-12-05_final_battle_four_kings.md. PACE_KNOBS = { on: true, rule: 3 } 이면 그 전 판(켬 md5 58813524) 재현
-const PACE_RULES = { on: false, rule: 6 };   // 6 = + 중후반 레벨 속도 (LEVEL_TUNING.rankCurve, 12-05). rule 5 로 5 판 재현
+const PACE_RULES = { on: false, rule: 8 };   // 6 = + 중후반 레벨 속도 (LEVEL_TUNING.rankCurve, 12-05), 8 = + rankCurve8 (레벨 더 빠르게·명성 ×0.5·등급 체류, 12-05 주인 두 번째 시험). 7 은 비워 둠(개성화는 unitRule). rule 5·6 으로 그 판 재현
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.rule != null) PACE_RULES.rule = PACE_KNOBS.rule;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;

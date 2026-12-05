@@ -250,6 +250,15 @@ const Game = {
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
   // 중후반 등급 정체 풀기 판: s.paceRule >= 6 (js/classes.js LEVEL_TUNING.rankCurve — 5 로 만든 판은 옛 기대 레벨 그대로)
   curvePace() { const C = this.lvT().rankCurve; return this.pace() && this.state.paceRule >= 6 && !!C && !C.off; },
+  // 판의 레벨 속도 표: rule 8 판은 rankCurve 위에 rankCurve8 을 덮은 것 (명성 배율·등급 체류)
+  rankCurve() {
+    const T = this.lvT(), C = T.rankCurve;
+    return this.state.paceRule >= 8 && T.rankCurve8 ? { ...C, ...T.rankCurve8 } : C;
+  },
+  // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
+  repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
+  // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)
+  addRep(v) { const g = v > 0 ? Math.round(v * this.repMul()) : v; this.state.rep += g; return g; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
     const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
@@ -334,8 +343,23 @@ const Game = {
     const g = this.gateIndex(), nx = RANKS[g + 1];
     if (!nx) return null;
     const cls = E[nx.name];
-    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls),
+    const dl = this.dwellLeft();
+    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls), dwell: dl === Infinity ? 0 : dl,
       clauses: cls.map((cl) => ({ need: cl[0], have: this.examCount(cl), text: this.examText([cl]) })) };
+  },
+  // rule 8 판 등급 체류: 실제 등급(rankIndex)이 처음 오른 날 (s.rankUpIdx 최고 등급 색인, s.rankUpDay 그날). 이야기 보상처럼 하루 진행 밖에서
+  // 명성이 올라도 다음 심사 전에 적힌다 (gateDaily 앞·뒤에서 부른다). 등급이 내려갔다 다시 올라도 처음 오른 날 그대로
+  // rule 8 판: 다음 심사까지 남은 체류 날 (실제 등급이 심사 바로 아래보다 낮으면 Infinity — 명성이 먼저 닿아야 한다). 다른 판은 0
+  dwellLeft() {
+    const dw = this.curvePace() ? this.rankCurve().dwell : 0;
+    if (!dw) return 0;
+    const s = this.state;
+    if (this.rankIndex() < this.gateIndex()) return Infinity;
+    return s.rankUpDay == null ? 0 : Math.max(0, dw - (s.day - s.rankUpDay));
+  },
+  rankMark() {
+    const s = this.state, ri = this.rankIndex();
+    if (ri > (s.rankUpIdx || 0)) { s.rankUpIdx = ri; s.rankUpDay = s.day; }
   },
   // 하루 한 번 (nextDay 의 등급 확인 바로 앞): 다음 심사를 통과하면 심사 등급이 한 칸 오른다 (하루 한 칸, 내려가지 않음 — 대원이 죽거나 떠나도).
   // 명성은 닿았는데 심사에 막히면 그 등급마다 한 번 일지에 적는다 (s.gateNote = 적은 등급 색인)
@@ -344,7 +368,11 @@ const Game = {
     if (!this.rankPace() || !E) return;
     const g = this.gateIndex(), nx = RANKS[g + 1];
     if (!nx) return;
-    if (this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
+    // rule 8 판: 실제 등급이 심사 바로 아래 등급에 올라 dwell 일이 지나야 다음 심사를 본다 (B → S 직행 막기).
+    // 명성이 늦어 실제 등급이 그 아래면 심사도 미룬다 — 심사를 먼저 통과해 두었다가 명성이 차는 날 두 칸 연달아 오르지 않게
+    // 막힌 동안에도 「명성은 닿았지만 심사를 기다립니다」 일지는 그대로 적는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();
+    if (!this.dwellLeft() && this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
     if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
       s.gateNote = g + 1;
       this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
@@ -513,7 +541,7 @@ const Game = {
     if (!this.curvePace()) return e;
     // 새 판(rankCurve.expMul): 상급~최상급 구간 레벨 경험치 배율
     let k = 1;
-    (this.lvT().rankCurve.expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
+    (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
     return k === 1 ? e : Math.round(e * k);
   },
   heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
@@ -1272,6 +1300,7 @@ const Game = {
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
       this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');

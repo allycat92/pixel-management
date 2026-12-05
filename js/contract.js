@@ -139,11 +139,12 @@ Object.assign(Game, {
       // 외교 의뢰는 인원을 줄이지 않았으므로 예전처럼 없고, 괴물 의뢰(옛 2~4명 중 1/3만 받던 것)는 뺀다:
       // 3~4인 편제로 이미 등급이 빨리 오르므로(봇 S등급 79일 → 73일), 괴물 의뢰에 다시 주면 68일로 더 빨라진다.
       rep: Math.round((4 + level * 3 + (reqSize >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2)
-        * (mid ? 1 + this.midRep() * mid : 1)),
+        * (mid ? 1 + this.midRep() * mid : 1) * this.repMul()),   // rule 8 판: 명성 × 0.5 (카드 값이 곧 받는 값)
       expires: s.day + rand(3, 6),
     };
-    // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다
-    if (mid) c.repMul = 1 + this.midRep() * mid;
+    // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다.
+    // rule 8 판의 명성 배율(Game.repMul)도 받는 쪽만 — 잃는 값은 배율 전 값으로 센다 (c.repMul 로 나눠 되돌린다)
+    if (mid || this.repMul() !== 1) c.repMul = (mid ? 1 + this.midRep() * mid : 1) * this.repMul();
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
@@ -1071,7 +1072,7 @@ Object.assign(Game, {
     if (this.kingsFinal()) { c.kings = 1; c.campaign.slots = KINGS_SLOTS; c.size = KINGS_SIZE; }
     c.req = this.finalReq();
     c.reward = Math.round(c.reward * 4);
-    c.rep = 600;
+    c.rep = 600; delete c.repMul;   // 최종 결전 명성은 rule 8 판에서도 600 그대로 (잃는 값도 배율 없이)
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },
@@ -1193,7 +1194,7 @@ Object.assign(Game, {
       Object.entries(rw.stats).forEach(([k, v]) => { m[k === 'hp' ? 'maxHp' : k] += v; });
       gains.push(`${m.name} ${Object.entries(rw.stats).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ')}`);
     }
-    if (rw.rep) { s.rep += rw.rep; gains.push(`명성 +${rw.rep}`); }
+    if (rw.rep) gains.push(`명성 +${this.addRep(rw.rep)}`);
     if (rw.standing) Object.entries(rw.standing).forEach(([f, d]) => { this.changeStanding(f, d); gains.push(`${FACTIONS[f].short} 평판 ${d > 0 ? '+' : ''}${d}`); });
     if (rw.newTitle && m) { m.title = rw.newTitle; gains.push(`칭호 「${rw.newTitle}」`); }
     if (rw.awaken && m && !this.heroPace()) { m.awakened = true; gains.push(`${m.name} 각성 (전투력 +15%)`); }

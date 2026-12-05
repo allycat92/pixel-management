@@ -287,7 +287,7 @@ const RANDOM_EVENTS = [
   },
   {
     text: '음유시인이 길드 용병단들의 무용담을 노래로 퍼뜨렸습니다.',
-    run: (g) => { const v = 5 + g.rankIndex() * 4; g.state.rep += v; return `명성 +${v}`; },
+    run: (g) => `명성 +${g.addRep(5 + g.rankIndex() * 4)}`,
   },
   {
     text: '주점에서 난투극이 벌어졌습니다!',

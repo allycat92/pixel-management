@@ -1071,9 +1071,9 @@ const UI = (() => {
     const prog = next ? Math.min(1, (shown.rep - rank.rep) / (next.rep - rank.rep)) : 1;
     $('#rank-bar').style.width = `${prog * 100}%`;
     const rn = $('#rank-next');
-    rn.textContent = exam ? `명성 충분 — ${exam.rank} 승급 심사 대기 (${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length})`
+    rn.textContent = exam ? `명성 충분 — ${exam.rank} 승급 심사 대기 (${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length})${exam.dwell ? ` · 등급 체류 ${exam.dwell}일 남음` : ''}`
       : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
-    rn.title = exam ? `${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}` : '';
+    rn.title = exam ? `${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';
