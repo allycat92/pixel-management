@@ -4089,7 +4089,7 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length });
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length });
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });

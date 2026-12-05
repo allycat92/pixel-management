@@ -494,9 +494,22 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
 .battle-canvas.sym { image-rendering: auto; }
 .battle-stage.sym .cutin { display: none; }
-.sym-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); }
-.sym-legend span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.sym-legend canvas { width: 22px; height: 22px; image-rendering: auto; }
+/* 범례: 접을 수 있는 네 줄 (편 / 유닛 / 전장 / 상태). 좁은 화면은 처음에 접혀 있다 */
+.sym-legend { font-size: 11px; color: var(--muted); border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); padding: 2px 6px; }
+.sym-legend summary { cursor: pointer; color: var(--ink); font-size: 11px; padding: 2px 0; user-select: none; }
+.sym-legend[open] summary { margin-bottom: 2px; }
+.sym-legend-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; padding: 1px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.sym-legend-row b { color: var(--gold); font-weight: bold; line-height: 20px; }
+.sym-legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.sym-legend-items span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; line-height: 20px; }
+.sym-legend-items canvas { height: 20px; image-rendering: auto; }
+.sym-legend-note { opacity: 0.8; }
+@media (max-width: 520px) {
+  /* 관전 창은 좁은 화면에서 가장자리 여백을 줄여 판을 넓힌다 */
+  .modal:has(.battle) { padding: 4px; }
+  .modal-body:has(.battle) { padding: 8px 6px; max-height: calc(100vh - 8px); }
+  .sym-legend-items { gap: 0 6px; }
+}
 .battle-timer { float: right; color: var(--muted, #b8a98a); font-weight: normal; }
 .modal-body:has(.battle) { max-width: 760px; }
 .battle-roster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
