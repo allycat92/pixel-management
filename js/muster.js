@@ -215,6 +215,8 @@ Object.assign(Game, {
         groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
       }
     }
+    // 결전 무게 (paceRule 5 판의 세력 결전, c.campaign.champ): 적 편 특수 유닛, 길드가 주도하지 못하면 아군 편에도 같은 편성 (champApply)
+    if (bm && c.campaign && c.campaign.champ) this.champApply(c, groups, sc, foeSeed, GROUP_MAX);
     // 세계 2 봉인의 속삭임 (M6, js/faction.js tbHeroOf): 아직 꺾이지 않은 영웅이 적 첫 부대의 우두머리 자리에 선다 (난수를 쓰지 않는다).
     // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부장은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
     const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
@@ -381,6 +383,49 @@ Object.assign(Game, {
       if (ally) u.art = `portrait/captain/${hero.cap}`;
     }
     return u;
+  },
+
+  // ───────── 결전 무게 (paceRule 5, 주인 12-05) ─────────
+  // 보통 결전: 적 편에 3단 대장급 1 + 영웅급 1. 수도 결전: 4단 대장급 1 + 영웅급 2–3 + 3단 대장급 1, 나머지 병사도 KINGS_LV·CAP_K (재앙 결전 급).
+  // 길드가 주도하지 못하는 결전(c.campaign.lead 거짓 — 등급 A 전, 수도 결전은 S 전)에는 의뢰주 쪽 지원 부대에도 같은 편성이 CHAMP_ALLY 배율로 선다.
+  // 대장급은 그 단의 대장 키트(기본기·지휘 패시브·궁극기)를 세력 병사 외형으로 쓴다. 의뢰에만 달린 난수 (보낸 용병단과 무관)
+  champRoster(cp, r) { return cp.capital ? [4, 'h', 'h', ...(r() < 0.5 ? ['h'] : []), 3] : [3, 'h']; },
+  champUnit(f, kind, lv, k, r, ally) {
+    const KN = Stats.KN, F = FACTIONS[f] || FACTIONS.locals, idx = Math.floor(r() * 100);
+    if (kind === 'h') {
+      const lk = factionSoldierLook(f, idx);
+      return { look: lk, cls: lk.cls, named: `${F.short} 용사`, unique: true, rank: 'big', st: Stats.generic(lk.cls, lv, 'big', KN.CHAMP_KH * k) };
+    }
+    const keys = Object.keys(CAPTAIN_CHALLENGES).filter((x) => CAPTAIN_CHALLENGES[x].tier === kind && CAPTAIN_CLASSES[x]).sort();
+    const key = keys[Math.floor(r() * keys.length)], CC = CAPTAIN_CLASSES[key];
+    const lk = { ...factionSoldierLook(f, idx), cls: CC.style };
+    const u = { look: lk, cls: CC.style, named: `${F.short} ${kind === 4 ? '대장군' : '장수'}`, unique: true, rank: 'big', champ: kind,
+      st: Stats.generic(CC.style, lv, 'big', KN.CHAMP_K[kind === 4 ? 1 : 0] * k * (CC.ult && !ally ? ULT_TUNE.tbK : 1)), sk: CC.acts };
+    if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
+    if (CC.ult) u.ult = { key, pow: 1 };
+    return u;
+  },
+  champApply(c, groups, sc, seed, GROUP_MAX) {
+    const cp = c.campaign, KN = Stats.KN, r = Stats.rng(Stats.mix(seed, 0xc4a));
+    const roster = this.champRoster(cp, r);
+    const S = RANKS.findIndex((x) => x.name === 'S');
+    const lv = cp.capital ? Math.max(sc.lv, KN.KINGS_LV) : cp.lead ? Math.max(sc.lv, KN.CHAMP_LV[this.rankIndex() >= S ? 1 : 0]) : sc.lv;
+    const place = (gs, units) => units.forEach((u, i) => {
+      const g = gs[i % gs.length];
+      if (i < gs.length) g.units[0] = u;
+      else if (g.units.length < GROUP_MAX) g.units.push(u);
+      else g.units[g.units.length - 1] = u;
+    });
+    const side = (s0, f, k, ally) => {
+      const gs = groups.filter((g) => g.side === s0 && (s0 === 1 || g.kind === 'support'));
+      if (!gs.length) return;
+      // 수도 결전은 병사도 재앙 결전 급 (KINGS_LV·CAP_K), 길드가 주도하는 보통 결전은 적 병사 레벨만 바닥까지 (CHAMP_LV)
+      if (cp.capital || (cp.lead && lv > sc.lv && s0 === 1)) gs.forEach((g) => g.units.forEach((u) => { if (!u.unique && u.cls) u.st = Stats.generic(u.cls, lv, u.rank === 'leader' ? 'leader' : 'minion', cp.capital ? KN.CAP_K : 1); }));
+      place(gs, roster.map((kind) => this.champUnit(f, kind, lv, k, r, ally)));
+      gs.forEach((g) => { g.champ = true; });
+    };
+    side(1, c.target, 1, false);
+    if (!cp.lead && FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral) side(0, c.issuer, KN.CHAMP_ALLY, true);
   },
 
   // 굳힌 편성의 예상 전력비 { R, band } — 능력치와 스킬 빈도만 읽는다 (위치·시드·배신 없음)
