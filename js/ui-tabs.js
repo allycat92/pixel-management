@@ -20,7 +20,7 @@
           el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
-          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`)),
+          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
       el('span', { class: 'mtags' },
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: `부상 ${Math.ceil(m.injury)}일` }) : null,
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
