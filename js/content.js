@@ -645,7 +645,7 @@ const CAPTAIN_PHASES = [
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
   // 초반 (등급 E부터)
-  windhunter: { name: '질풍 같은 성장', tier: 2, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },
+  windhunter: { name: '질풍 같은 성장', tier: 4, conds: [{ t: 'rank', min: 2 }, { t: 'window', d: 12 }] },  // 주인 12-05 시험판: 2단→4단 표기 (E→D 12일 경주가 「더럽게 어렵다」 — 봇 12판씩 옛·새 규칙 모두 4/12 성공, 과제는 그대로)
   shadowlord: { name: '도박꾼의 눈', tier: 1, conds: [{ t: 'stat', k: 'gambles', min: 2 }, { t: 'gold', min: 2000 }] },
   bard: { name: '작은 극단', tier: 2, conds: [{ t: 'rep', min: 300 }, { t: 'mercsMax', v: 10 }, { t: 'window', d: 50 }] },
   beastmaster: { name: '사냥 시즌', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 20 }, { t: 'window', d: 36 }] },
