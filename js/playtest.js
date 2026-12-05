@@ -1,0 +1,47 @@
+// 시험판 전용 (테스트플레이 창구 — tools/playtest/build.sh 가 만든 시험판 index.html 만 이 파일을 읽는다. 저장소의 index.html 은 읽지 않는다)
+//  1. 새 규칙(PACE_RULES, paceRule 4 — 영웅 개편·사천왕 결전·큰 봉인 준비)을 켠다: 이 창에서 만드는 새 게임부터. 이어 하는 저장은 그 판의 규칙 그대로
+//  2. 위 막대에 「시험」 단추: 지금 판의 규칙 표시, 결전 직전 저장 불러오기(봇이 새 규칙으로 키워 사천왕 결전 의뢰가 걸린 날), 새 규칙으로 새 게임
+'use strict';
+if (typeof PACE_RULES !== 'undefined') PACE_RULES.on = true;
+
+window.addEventListener('DOMContentLoaded', () => {
+  const SAVE = 'pixel-guild-save-v4';   // js/game.js SAVE_KEY
+  const bar = document.getElementById('menu-btn');
+  if (!bar) return;
+  const btn = document.createElement('button');
+  btn.className = 'btn small';
+  btn.type = 'button';
+  btn.textContent = '시험';
+  btn.title = '테스트플레이 도구';
+  bar.parentNode.insertBefore(btn, bar);
+
+  const ruleText = () => {
+    const s = Game.state;
+    if (!s) return '불러온 판 없음';
+    const r = s.paceRule || 0;
+    return r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`;
+  };
+  const restart = (raw) => {
+    try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
+    if (raw) { localStorage.setItem(SAVE, raw); if (!Game.load()) { UI.toast('저장을 불러오지 못했습니다.'); return; } }
+    else { Game.clearSave(); Game.newGame('battle'); Game.save(); }
+    Game.emit(); UI.closeModal();   // 새 게임의 첫 대장 고르기 창 등 열려 있던 창을 닫고 다시 그린다 (새 판이면 render 가 다시 연다)
+  };
+  const loadNearFinal = () => {
+    fetch('playtest/near_final.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+      .then((raw) => { restart(raw); UI.toast('결전 직전 저장을 불러왔습니다. 의뢰 게시판의 「최종 결전」을 확인하세요.'); })
+      .catch(() => UI.toast('결전 직전 저장 파일을 받지 못했습니다.'));
+  };
+  const { el } = UI.h;
+  btn.addEventListener('click', () => {
+    const s = Game.state;
+    UI.openModal(el('div', {},
+      el('h2', { text: '테스트플레이 도구' }),
+      el('p', { class: 'small', text: `지금 판: ${ruleText()}${s ? ` · ${s.day}일째` : ''}` }),
+      el('p', { class: 'small muted', text: '이 시험판은 새 게임을 늘 새 규칙으로 만듭니다. 아래 두 단추는 지금 저장을 지웁니다.' }),
+      el('div', { class: 'modal-actions' },
+        el('button', { class: 'btn', text: '새 규칙으로 새 게임', onclick: () => UI.confirmBox('지금 저장을 지우고 새 규칙으로 새 게임을 시작할까요?', () => restart(null)) }),
+        el('button', { class: 'btn', text: '결전 직전 저장 불러오기', onclick: () => UI.confirmBox('지금 저장을 지우고, 사천왕 결전 의뢰가 막 걸린 시험 저장을 불러올까요?', loadNearFinal) }),
+        el('button', { class: 'btn primary', text: '닫기', onclick: UI.closeModal }))));
+  });
+});
