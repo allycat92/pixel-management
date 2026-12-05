@@ -792,16 +792,22 @@
       const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'
         : ready.by === 'backstop' ? `${ready.day}일차가 지나 큰 봉인이 더는 버티지 못합니다. 수호 세력이 몰리면 큰 봉인이 깨집니다.`
         : `길드가 큰 재앙에 맞설 채비를 갖췄습니다 (${ready.day}일차). 이제 수호 세력이 몰리면 큰 봉인이 깨집니다.`;
-      return el('div', { class: 'seal-gate small' }, el('span', { class: `chip ${ready.by === 'guild' ? 'good' : 'warn'}`, text: '큰 봉인: 채비 끝' }), heldChip ? ' ' : null, heldChip, ' ', text);
+      return el('div', { class: 'seal-gate small' }, el('div', { class: 'chips' }, el('span', { class: `chip ${ready.by === 'guild' ? 'good' : 'warn'}`, text: '큰 봉인: 채비 끝' }), heldChip),
+        el('div', { text }));
     }
     const ri = RANKS.findIndex((r) => r.name === SG.rank), rankOk = Game.rankIndex() >= ri;
     const cls = (SG.clauses || []).map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
     const done = (rankOk ? 1 : 0) + cls.filter((c) => c.have >= c.need).length, all = 1 + cls.length;
+    // 조건 하나에 한 줄, 표시 ✓(갖춤) / □(아직). 조건 안의 「·」(최상급·평균 Lv52)와 갈리게 (12-05 검토). 머리 칩의 수는 조건 수, 줄 끝의 수는 용병단 수
+    const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '✓' : '□' }), ` ${text}`,
+      extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
     return el('div', { class: 'seal-gate small' },
-      el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인: 길드 채비 ${done}/${all}`), heldChip ? ' ' : null, heldChip,
-      ` 길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다 — `,
-      el('span', { class: rankOk ? 'good' : 'muted', text: `${rankOk ? '✓' : '·'} 길드 등급 ${SG.rank}` }),
-      cls.flatMap((c) => [' ', el('span', { class: c.have >= c.need ? 'good' : 'muted', text: `${c.have >= c.need ? '✓' : '·'} ${c.text} (${Math.min(c.have, c.need)}/${c.need})` })]));
+      el('div', { class: 'chips' },
+        el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인 채비: 조건 ${done}/${all}`), heldChip),
+      el('div', { text: '길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다.' }),
+      el('ul', { class: 'seal-checklist' },
+        line(rankOk, `길드 등급 ${SG.rank} 이상`),
+        cls.map((c) => line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`))));
   }
   function sealRows() {
     const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
@@ -895,7 +901,8 @@
     const F = FACTIONS[cal];
     const provs = Game.provincesOf(cal);
     const fin = s.contracts.find((c) => c.final);
-    return el('div', { class: 'calamity-panel', style: `--fc:${F.color}` },
+    // 봉인 상태는 재앙 그림 옆 좁은 칸이 아니라 그 아래 전체 폭에 (12-05 검토: 휴대폰에서 180px 칸에 갇혀 낱말마다 줄이 바뀌었다)
+    return el('div', {}, el('div', { class: 'calamity-panel', style: `--fc:${F.color}` },
       el('div', { class: 'portrait-wrap' }, Art.img(Art.idOf.boss(cal), 'big-portrait art-portrait') || enemyEmblem(F.leader, 80, 'big-portrait enemy-ic') || Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
       el('div', { class: 'grow' },
         el('div', { class: 'cal-name' }, factionFlag(cal, 2), ` ${F.name} — ${F.leader}`),
@@ -908,8 +915,8 @@
           Game.battleMode() ? el('span', { class: 'small', text: `최종 결전 난이도 ★${fin.level}` })
             : el('span', { class: 'small', text: `최종 결전 요구 전투력 ${fin.req} — 재앙의 영토를 빼앗을수록 낮아집니다.` }),
           el('button', { class: 'btn small primary', text: '최종 결전', onclick: () => openDispatch(fin) })) : null,
-        fin ? deathWarning(fin) : null,
-        sealPanelV2()));
+        fin ? deathWarning(fin) : null)),
+    sealPanelV2());
   }
 
   let minorFoldOpen = false;   // 세력 탭: 작은 세력 줄을 펼쳐 두었는지 (다시 그려도 유지)

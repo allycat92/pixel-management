@@ -149,6 +149,7 @@ def main():
     ap.add_argument('--small', help='작은 판 대기 띠 png (sheets.py) — 항목의 small 로')
     ap.add_argument('--small-anchor', help='작은 판 칸 안의 발 위치 X,Y')
     ap.add_argument('--attach-small', metavar='PNG', help='등록된 항목에 작은 판만 붙인다 (--png/--json 없이)')
+    ap.add_argument('--drop-anims', action='store_true', help='등록된 전투 시트의 attack·hit 칸이 없는 시트로 일부러 덮는다')
     ap.add_argument('--dry-run', action='store_true', help='manifest 를 쓰지 않고 결과만 출력')
     a = ap.parse_args()
 
@@ -228,6 +229,12 @@ def main():
     if os.path.exists(MANIFEST):
         with open(MANIFEST, encoding='utf-8') as f:
             manifest = json.load(f)
+    # 네 자세 전투 시트(attack·hit)를 대기 자세 한 장(정지 전신 standee.json — G73 지역 보스는 G65 보스 시트와 id·게임 파일이 같다)으로
+    # 덮으면 보스가 전투에서 공격·피격 칸을 잃는다. 일부러 줄일 때만 --drop-anims
+    lost = sorted(k for k in ('attack', 'hit') if k in (((manifest.get(a.id) or {}).get('sheet') or {}).get('anims') or {}) and k not in anims)
+    if lost and not a.drop_anims:
+        fail(f'{a.id} 는 {", ".join(lost)} 칸이 있는 전투 시트로 등록되어 있다 — 이 시트({len(frames)}칸)로 덮으면 그 칸을 잃는다. '
+             '정지 전신(대기 자세 한 장)은 전투 시트를 대신하지 않는다; 일부러 줄일 때만 --drop-anims')
     if not tint:  # 다시 등록할 때 열쇠 색을 주지 않으면 이전 것을 둔다
         tint = ((manifest.get(a.id) or {}).get('sheet') or {}).get('tint') or {}
     entry = {'file': rel, 'w': W, 'h': H,

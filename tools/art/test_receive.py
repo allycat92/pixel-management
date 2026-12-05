@@ -83,6 +83,17 @@ class NotesSpots(unittest.TestCase):
         self.assertEqual(receive.spots_from_notes(text, 'sheet_monster_wolf', {'name': '몬스터 — 들늑대'}), (['#abcdef'], []))
         self.assertEqual(receive.spots_from_notes(text, 'sheet_monster_goblin', {'name': '몬스터 — 고블린'}), ([], []))
 
+    def test_shared_name_words_do_not_leak(self):
+        # 「여왕」 names three bosses and 「거인」 is inside 거인왕: the colour goes only to the file the words single out
+        text = ('## X\n\n`sheet_monster_거미 여왕.png` `sheet_monster_폭풍 하피 여왕.png` `sheet_monster_서리 거인 왕.png`'
+                ' `sheet_monster_거인왕 고르무드.png`\nSPOT: #aabbcc (거미 여왕 눈)\nSPOT: #ddeeff (거인왕 고르무드 눈)\n'
+                'SPOT: #010203 (여왕 눈)\n')
+        f = lambda stem: receive.spots_from_notes(text, stem, {})  # noqa: E731
+        self.assertEqual(f('sheet_monster_거미 여왕'), (['#aabbcc'], ['#010203']))
+        self.assertEqual(f('sheet_monster_폭풍 하피 여왕'), ([], ['#010203']))
+        self.assertEqual(f('sheet_monster_거인왕 고르무드'), (['#ddeeff'], ['#010203']))
+        self.assertEqual(f('sheet_monster_서리 거인 왕'), ([], ['#010203']))
+
 
 class KoreanPaths(unittest.TestCase):
     def test_git_paths_are_not_quoted(self):
@@ -129,6 +140,21 @@ class BossRequests(unittest.TestCase):
         # receive.py / check_delivery.py find the request by the Korean inbox name
         _, it = receive.sheet_args('sheet_monster_늪의 마녀')
         self.assertEqual(it.get('id'), 'sheet/monster/늪의 마녀')
+
+
+
+class StandeeDoesNotReplaceBattleSheet(unittest.TestCase):
+    def test_g73_standees_of_registered_bosses_are_stopped(self):
+        # G73 정지 전신(1x1)은 G65·A16 보스 시트와 id·게임 파일이 같다: 등록하면 네 자세 시트를 덮는다
+        with open(os.path.join(REPO, 'art', 'requests', 'standee.json'), encoding='utf-8') as f:
+            items = json.load(f)['items']
+        with open(os.path.join(REPO, 'assets', 'art', 'manifest.json'), encoding='utf-8') as f:
+            man = json.load(f)
+        bosses = [i for i in items if i['id'].startswith('sheet/monster/')]
+        self.assertTrue(bosses)
+        for it in bosses:
+            battle = 'attack' in (((man.get(it['id']) or {}).get('sheet') or {}).get('anims') or {})
+            self.assertEqual(bool(it.get('superseded_by')), battle, it['id'])
 
 
 if __name__ == '__main__':

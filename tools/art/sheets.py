@@ -1420,6 +1420,11 @@ def main():
             log(f'{p}: id 를 알 수 없다 (요청서에 없는 파일 이름) — --id 로 지정할 것')
             bad += 1
             continue
+        sup = (reqs.get(re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', os.path.basename(p))) or {}).get('superseded_by')
+        if sup and not a.id:
+            log(f'{p}: 이 요청({sid})은 멈췄다 — {sup}. 등록하면 같은 id 의 전투 시트를 덮는다 (꼭 해야 하면 --id 와 다른 이름으로)')
+            bad += 1
+            continue
         if process(os.path.abspath(p), sid, a, reqs):
             ok += 1
         else:

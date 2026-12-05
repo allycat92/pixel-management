@@ -1081,6 +1081,7 @@
         "D": "#3c4048",
         "E": "#d6455d"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (잿빛 늑대왕, \"잿빛 늑대왕 그레이모\"): an ash-grey wolf king, a wolf the size of a calf, shaggy mane and scars, red eyes, head lowered, four legs on the ground. Main colour #6a6f78, dark #3c4048, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1105,6 +1106,7 @@
         "A": "#d9a441",
         "E": "#d6455d"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (고블린 왕, \"고블린 왕 그릭스\"): a huge goblin king, far bigger than a goblin, crude iron crown, patchwork armour of looted plates, a gold sceptre-mace, cunning grin. Main colour #5a9a3a, dark #3a6a20, accent #d9a441, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1129,6 +1131,7 @@
         "L": "#9b6ad6",
         "E": "#f2c94c"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (거미 여왕, \"거미 여왕 아라크네아\"): a giant spider queen, dark purple carapace with violet markings, eight long legs, a cluster of yellow eyes, raised front legs. Main colour #5a2a6a, dark #3a1a4a, light #9b6ad6, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1153,6 +1156,7 @@
         "L": "#a7d26a",
         "E": "#f2c94c"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (늪의 마녀, \"늪의 마녀 모르가나\"): a swamp witch, hunched in mossy green rags, long tangled hair with twigs, glowing yellow eyes, a crooked staff with hanging charms, floating hem. Main colour #5a8a4a, dark #3a5a2a, light #a7d26a, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1177,6 +1181,7 @@
         "L": "#e8a14f",
         "E": "#f2c94c"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (모래 폭군, \"모래 폭군 사르칸\"): a giant bull desert scorpion, red-brown armoured shell with sandy highlights, huge pincers, stinger tail raised over the back. Main colour #b0402a, dark #7a2418, light #e8a14f, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1202,6 +1207,7 @@
         "A": "#d9a441",
         "E": "#ffffff"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (서리 거인 왕, \"서리 거인 왕 위르겔\"): a frost giant warlord, pale ice-blue skin, white beard with icicles, gold-trimmed fur and iron armour, a massive ice-encrusted club. Main colour #7fb4dc, dark #4f84ac, light #e8f4ff, accent #d9a441, eyes #ffffff (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1226,6 +1232,7 @@
         "A": "#b8862a",
         "E": "#7ed3c8"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (무덤지기 기사, \"무덤지기 기사 알드릭\"): a huge undead grave knight in rusted pale plate armour with brass trim, a grave lantern hanging from the belt, teal ghost-light in the visor, a heavy sword. Main colour #c8c0a8, dark #8a8270, accent #b8862a, eyes #7ed3c8 (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1250,6 +1257,7 @@
         "L": "#9ad8d0",
         "E": "#f2c94c"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (운하 대점액, \"운하 대점액 보글라스\"): a house-sized murky teal slime blob with things half-sunk inside it (a broken oar, a barrel hoop), two yellow eye-lights, dripping edges. Main colour #4a8a8a, dark #2a5a5a, light #9ad8d0, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1275,6 +1283,7 @@
         "A": "#3a5a9c",
         "E": "#f2c94c"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (폭풍 하피 여왕, \"폭풍 하피 여왕 칼리나\"): a storm harpy queen, grey-lilac feathered wings for arms, black-blue crown feathers, bird talons, yellow eyes, wings half spread. Main colour #8a8aa8, dark #5a5a78, light #d0d0f0, accent #3a5a9c, eyes #f2c94c (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1300,6 +1309,7 @@
         "A": "#5a3a1e",
         "E": "#d6455d"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (고목 트롤, \"고목 트롤 바르크룸\"): an ancient troll with bark-like moss-green hide, long arms, a whole uprooted tree trunk as a club, roots trailing, red eyes. Main colour #4a6a3a, dark #2e4a24, light #8aa85a, accent #5a3a1e, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1325,6 +1335,7 @@
         "A": "#d9a441",
         "E": "#ffffff"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (붉은 와이번 어미, \"붉은 와이번 어미 이그라\"): a red mother wyvern, crimson scales with orange belly, two legs, wings half spread, long tail, embers at the jaws. Main colour #b0301e, dark #701a10, light #f2a14f, accent #d9a441, eyes #ffffff (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     },
     {
@@ -1349,6 +1360,7 @@
         "L": "#ffffff",
         "E": "#d6455d"
       },
+      "superseded_by": "G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단",
       "prompt": "Full-body sprite of a region boss (소금 벌레 군주, \"소금 벌레 군주 카르막\"): a huge salt worm lord, chalk-white segmented body crusted with salt crystals, round maw of teeth, rearing up from the ground, red eye spots. Main colour #e8e4d8, dark #a8a49a, light #ffffff, eyes #d6455d (eyes at least 2 px at game size). Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. FORMAT: one PNG 1024x1024, ONE full-body figure only (a single idle pose - no wind-up, strike, hit or walk frames), facing RIGHT in a front three-quarter view, the lowest pixel of the feet on y=870, head about 110 px tall, figure centred, at least 32 px of empty magenta to every border. BACKGROUND perfectly flat #FF00FF, no floor, no shadow, no scenery, no text, no effects outside the body. STYLE: the HD pixel art of the style anchor art/inbox/sheet_captain_blademaster.png (assets/art/sheets/sheet_captain_blademaster.png at game size): 4 heads tall, light from the upper left, hue-shifted shading, selective dark (not black) outline, about 32-40 colours, crisp pixel clusters, no anti-aliasing blur."
     }
   ]

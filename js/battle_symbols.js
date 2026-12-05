@@ -252,8 +252,10 @@ const BattleSym = (() => {
     c.lineTo(x + rr, y + h); c.quadraticCurveTo(x, y + h, x, y + h - rr);
     c.lineTo(x, y + rr); c.quadraticCurveTo(x, y, x + rr, y); c.closePath();
   }
-  function chipBase(c, x, y, s, edge) {
-    roundRect(c, x - s / 2, y - s / 2, s, s, Math.max(1.5, s * 0.2));
+  // 오르내리는 능력치 칸은 옆으로 넓다: 왼쪽 기호 + 오른쪽 큰 ▲▼ (12-05 검토: 모서리 ▲▼ 는 1x 에서 2px 점이라 오름·내림이 테두리 색으로만 갈렸다)
+  function chipW(key, s) { const S = STATUS_BY[key]; return S && S.dir ? Math.round(s * 1.6) : s; }
+  function chipBase(c, x, y, s, edge, w = s) {
+    roundRect(c, x - w / 2, y - s / 2, w, s, Math.max(1.5, s * 0.2));
     c.fillStyle = 'rgba(12,16,20,0.92)'; c.fill();
     c.lineWidth = Math.max(1, s * 0.1); c.strokeStyle = edge; c.stroke();
   }
@@ -261,11 +263,12 @@ const BattleSym = (() => {
   function chip(c, key, x, y, s) {
     const S = STATUS_BY[key];
     if (!S) return;
-    chipBase(c, x, y, s, S.bad ? BAD : GOOD);
+    const w = chipW(key, s);
+    chipBase(c, x, y, s, S.bad ? BAD : GOOD, w);
     const h = s * 0.32, lw = Math.max(1.1, s * 0.12), col = S.color;
     c.save();
     c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
-    const ix = S.dir ? x - s * 0.08 : x, iy = S.dir ? y + s * 0.04 : y;   // ▲▼ 자리를 비켜 기호를 조금 왼쪽 아래로
+    const ix = S.dir ? x - w / 2 + s * 0.52 : x, iy = y;   // 넓은 칸: 기호는 왼쪽 네모 자리, ▲▼ 는 오른쪽
     switch (S.icon) {
       case 'stun': case 'imm': {
         // 어지러운 소용돌이 (면역은 그 위에 빗금)
@@ -331,12 +334,12 @@ const BattleSym = (() => {
         break;
     }
     if (S.dir) {
-      // ▲ 오름 / ▼ 내림: 오른쪽 위 모서리, 테두리 색
-      const ax = x + s * 0.27, ay = y - s * 0.2, k = s * 0.17;
-      c.fillStyle = S.bad ? BAD : GOOD; c.strokeStyle = DARK; c.lineWidth = 0.8;
+      // ▲ 오름 / ▼ 내림: 칸 오른쪽에 칸 높이의 절반이 넘는 굵은 삼각형, 테두리 색 (모양과 색 둘 다로 갈린다)
+      const ax = x + w / 2 - s * 0.33, k = s * 0.24, ay = y + (S.dir > 0 ? s * 0.03 : -s * 0.03);
+      c.fillStyle = S.bad ? BAD : GOOD; c.strokeStyle = DARK; c.lineWidth = Math.max(0.8, s * 0.05);
       c.beginPath();
-      if (S.dir > 0) { c.moveTo(ax, ay - k); c.lineTo(ax + k, ay + k * 0.7); c.lineTo(ax - k, ay + k * 0.7); }
-      else { c.moveTo(ax, ay + k); c.lineTo(ax + k, ay - k * 0.7); c.lineTo(ax - k, ay - k * 0.7); }
+      if (S.dir > 0) { c.moveTo(ax, ay - k * 1.15); c.lineTo(ax + k, ay + k * 0.85); c.lineTo(ax - k, ay + k * 0.85); }
+      else { c.moveTo(ax, ay + k * 1.15); c.lineTo(ax + k, ay - k * 0.85); c.lineTo(ax - k, ay - k * 0.85); }
       c.closePath(); c.fill(); c.stroke();
     }
     c.restore();
@@ -762,9 +765,10 @@ const BattleSym = (() => {
       });
 
       // 상태 칸: 유닛 머리 위(체력 고리·부관 고리 바깥) 작은 칸 한 줄. 이웃 기호에 가리지 않게 모든 몸을 그린 뒤에 얹는다
-      // 좁은 화면은 칸을 키우고 셋까지 (넘치면 마지막 칸이 「+n」)
+      // 좁은 화면은 칸을 키우고 셋까지 (넘치면 마지막 칸이 「+n」). 좁은 화면 판은 640 → 약 360px 로 줄어 보이므로 칸 19 ≈ 화면 11px
+      // (12-05 검토: 16 은 화면 9px 라 기절·표식·지속 피해가 갈리지 않았다). 오르내리는 능력치 칸은 옆으로 넓다 (chipW)
       // 이웃 유닛의 칸 줄과 겹치면 그 유닛 아래로 내린다 (아래도 겹치면 위 그대로)
-      const chipS = big > 1 ? 16 : 11, chipMax = big > 1 ? 3 : 4, chipGap = big > 1 ? 2 : 1.5;
+      const chipS = big > 1 ? 19 : 12, chipMax = big > 1 ? 3 : 4, chipGap = big > 1 ? 2 : 1.5;
       const chipBoxes = [];
       live.forEach((u) => {
         const list = statusList(u, t, buffSum);
@@ -772,19 +776,22 @@ const BattleSym = (() => {
         const r = R(u), shape = shapeOf(u), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
         const outer = u.aide ? hr + 6.2 : shape === 'hex' ? r + 7.5 : hr + 1.8;
         const n = Math.min(list.length, chipMax), more = list.length - n + (list.length > chipMax ? 1 : 0);
-        const w = n * chipS + (n - 1) * chipGap, x0 = sx(u.x) - w / 2 + chipS / 2;
+        const slots = list.slice(0, n).map((k, i) => (more && i === n - 1 ? null : k));
+        const ws = slots.map((k) => (k ? chipW(k, chipS) : chipS));
+        const w = ws.reduce((a, b) => a + b, 0) + (n - 1) * chipGap, left = sx(u.x) - w / 2;
         const cyk = (v) => clamp(v, PITCH.y + chipS / 2 + 1, PITCH.y + PITCH.h - chipS / 2 - 1);
-        const hits = (yy) => chipBoxes.some((o) => x0 - chipS / 2 < o.x + o.w && x0 - chipS / 2 + w > o.x && yy - chipS / 2 < o.y + o.h && yy + chipS / 2 > o.y);
+        const hits = (yy) => chipBoxes.some((o) => left < o.x + o.w && left + w > o.x && yy - chipS / 2 < o.y + o.h && yy + chipS / 2 > o.y);
         let cy = cyk(sy(u.y) - outer - chipS / 2 - 1);
         if (hits(cy)) { const dn = cyk(sy(u.y) + outer + chipS / 2 + 1); if (!hits(dn)) cy = dn; }
         c.globalAlpha = u.g.routed ? 0.6 : u.stealthUntil > t ? 0.65 : 1;
-        for (let i = 0; i < n; i++) {
-          const k = more && i === n - 1 ? null : list[i];
-          if (k) chip(c, k, x0 + i * (chipS + chipGap), cy, chipS);
-          else moreChip(c, more, x0 + i * (chipS + chipGap), cy, chipS);
-        }
+        let px = left;
+        slots.forEach((k, i) => {
+          if (k) chip(c, k, px + ws[i] / 2, cy, chipS);
+          else moreChip(c, more, px + ws[i] / 2, cy, chipS);
+          px += ws[i] + chipGap;
+        });
         c.globalAlpha = 1;
-        chipBoxes.push({ x: x0 - chipS / 2, y: cy - chipS / 2, w, h: chipS });
+        chipBoxes.push({ x: left, y: cy - chipS / 2, w, h: chipS });
       });
 
       // 투사체: 점 + 꼬리
@@ -853,9 +860,21 @@ const BattleSym = (() => {
       const unitBoxes = live.map((u) => { const r = R(u) + 1; return { x: sx(u.x) - r, y: sy(u.y) - r, w: r * 2, h: r * 2 }; }).concat(chipBoxes);
       const hitArea = (b, list) => list.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
       const nAlly = groupInfo.filter((A) => A.g.side === 0).length;
+      const fullName = (g) => (names && names[g.id]) || g.name;
+      // 좁은 화면: 같은 편 부대 이름이 앞 두 낱말 이상 같으면(「북부 공작가 기사단 1대·2대·3대」) 같은 앞부분은 마지막 낱말만 남긴다
+      // (「기사단 1대」) — 세력 문장이 이름표 왼쪽에 있고 현황판에 온 이름이 있다. 긴 이름표 셋이 판 위 가장자리에 쌓여 기호를 덮었다 (12-05 검토)
+      const shortName = new Map();
+      if (big > 1) [0, 1].forEach((side) => {
+        const gs = groupInfo.map((A) => A.g).filter((g) => g.side === side);
+        if (gs.length < 2) return;
+        const words = gs.map((g) => fullName(g).split(/\s+/));
+        let k = 0;
+        while (words.every((w) => w.length > k + 1 && w[k] === words[0][k])) k++;
+        if (k >= 2) gs.forEach((g, i) => shortName.set(g.id, words[i].slice(k - 1).join(' ')));
+      });
       groupInfo.forEach((A) => {
         const g = A.g;
-        let nm = (names && names[g.id]) || g.name;
+        let nm = shortName.get(g.id) || fullName(g);
         // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
         if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
@@ -891,7 +910,10 @@ const BattleSym = (() => {
 
       // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색
       tags = tags.filter((L) => clock - L.t0 < L.dur);
+      // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
+      const keep = big > 1 ? new Set([...tags.filter((L) => L.major).slice(-3), ...tags.filter((L) => !L.major).reverse()].slice(0, 3)) : null;
       tags.forEach((L) => {
+        if (keep && !keep.has(L)) return;
         const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
@@ -904,16 +926,18 @@ const BattleSym = (() => {
         for (let i = 0; i < 4; i++) cands.push([cx, up - i * (h + 2)]);
         for (let i = 0; i < 3; i++) cands.push([cx, down + i * (h + 2)]);
         cands.push([x + side, y0], [x - side, y0]);
+        for (let i = 1; i <= 2; i++) cands.push([x + side, y0 - i * (h + 2)], [x - side, y0 - i * (h + 2)], [x + side, y0 + i * (h + 2)], [x - side, y0 + i * (h + 2)]);
         let px = cx, y = clamp(up, top, bot), best = Infinity;
         // 한 번 자리 잡은 이름표는 시전자를 따라가되 그 쪽(위·아래·옆) 자리를 지킨다 — 새 이름표가 생겼다고 한 프레임에 크게 튀지 않게 (Q38 재확인)
         if (L.off) {
-          const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+          const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), ob = { x: bx - w / 2, y: by - h / 2, w, h };
+          const area = overlapArea(ob) + hitArea(ob, unitBoxes);
           if (area <= w * h * 0.25) { best = area; px = bx; y = by; }
         }
         if (best === Infinity) {
           for (const [qx, qy] of cands) {
             const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), bb = { x: bx - w / 2, y: by - h / 2, w, h };
-            const area = overlapArea(bb) + hitArea(bb, chipBoxes) * 0.5;   // 상태 칸도 되도록 비킨다
+            const area = overlapArea(bb) + hitArea(bb, unitBoxes);   // 유닛 기호·상태 칸(unitBoxes 에 같이 있다)도 되도록 비킨다
             if (area < best) { best = area; px = bx; y = by; if (!area) break; }
           }
           L.off = [px - x, y - y0];
@@ -1048,7 +1072,7 @@ const BattleSym = (() => {
     [['stun'], ['silence'], ['taunt'], ['mark'], ['dot'], ['antiheal'], ['blind'], ['imm'], ['shield'], ['atkUp', 'atkDown', '공격 ±'], ['defUp', 'defDown', '방어 ±'], ['spdUp', 'slow', '빠르기 ±']]
       .forEach(([a, b, txt]) => {
         if (!b) item(STATUS_BY[a].name.replace(/\s*\(.*\)$/, ''), (c) => chip(c, a, 11, 11, 14), 20, STATUS_BY[a].name);
-        else item(txt, (c) => { chip(c, a, 4, 11, 14); chip(c, b, 19, 11, 14); }, 30, `${STATUS_BY[a].name} / ${STATUS_BY[b].name}`);
+        else item(txt, (c) => { chip(c, a, -1, 11, 14); chip(c, b, 23, 11, 14); }, 48, `${STATUS_BY[a].name} / ${STATUS_BY[b].name}`);
       });
     const note = document.createElement('span');
     note.className = 'sym-legend-note';

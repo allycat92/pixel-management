@@ -726,6 +726,10 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .seal-panel { background: #241b29; border: 2px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .seal-panel.omen { border-color: #8f2d3a; background: #2a1418; }
 .seal-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--gold); }
+.seal-gate { display: flex; flex-direction: column; gap: 3px; }
+.seal-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.seal-checklist li { padding-left: 1.4em; text-indent: -1.4em; }
+.seal-checklist .seal-mark { display: inline-block; width: 1.4em; text-indent: 0; }
 .calamity-panel { display: flex; gap: 12px; align-items: flex-start; padding: 10px; margin-bottom: 8px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 70%, #000), #1b1420); border: 2px solid #b84a58;
   box-shadow: 0 0 0 2px var(--shadow), 4px 4px 0 2px var(--shadow); animation: dread 1.6s steps(2) infinite alternate; }

@@ -100,13 +100,17 @@ function standeeMain() {
   const ORDER = ['잿빛 늑대왕', '고블린 왕', '거미 여왕', '늪의 마녀', '모래 폭군', '서리 거인 왕', '무덤지기 기사', '운하 대점액', '폭풍 하피 여왕', '고목 트롤', '붉은 와이번 어미', '소금 벌레 군주'];
   const enemies = Object.values(BOSSES).map((b) => b.enemy);
   if (ORDER.length !== enemies.length || !enemies.every((e) => ORDER.includes(e))) throw new Error(`standee: BOSSES (${enemies.join(', ')}) != G73 order list`);
+  // G65·A16 네 자세 보스 전투 시트가 이미 같은 id(같은 게임 파일 sheet_monster_<키>.png)로 등록된 보스: 이 정지 전신을 등록하면 그 시트를 덮는다
+  const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/art/manifest.json'), 'utf8'));
   ORDER.forEach((enemy, i) => {
     const E = D.ENEMIES[enemy], b = Object.values(BOSSES).find((x) => x.enemy === enemy);
+    const battle = ((MAN[`sheet/monster/${enemy}`] || {}).sheet || {}).anims || {};
     if (!E || !E.boss) throw new Error(`standee: ${enemy} is not a boss enemy`);
     const pal = E.pal;
     items.push(base({
       id: `sheet/monster/${enemy}`, file: `sheet_monster_${BOSS_KEY[enemy]}.png`, group: 'G73 지역 보스', order: i + 1, sample: i < 2, cell: 112,
       name: `지역 보스 — ${b.name}`, colors: pal,
+      ...(battle.attack ? { superseded_by: 'G65·A16 보스 전투 시트(네 자세)가 같은 id·게임 파일로 등록됨 — G73 중단' } : {}),
       prompt: `Full-body sprite of a region boss (${enemy}, "${b.name}"): ${BOSS_LOOK[enemy]}. Main colour ${pal.M}, dark ${pal.D}${pal.L ? `, light ${pal.L}` : ''}${pal.A ? `, accent ${pal.A}` : ''}, eyes ${pal.E} (eyes at least 2 px at game size). `
         + 'Same pixel scale as the 4-head humans (head 110 px) but clearly a boss: about 1.3-1.6x a human in height or bulk, and bigger than the ordinary monster of its kind. '
         + 'Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. ' + FORMAT,
@@ -614,7 +618,9 @@ MONSTERS.forEach(([enemy, key, look, height, cell]) => {
 //      손 플래그 없이 같은 설정을 쓰게 적어 둔다. art-inbox 의 파일 이름은 한글(sheet_monster_<이름>.png)이고, 게임에는 영문 이름
 //      (game_file, assets/art/sheets/ — manifest 와 같아야 한다)으로 등록한다. 칸 112 · 배율 .1654.
 //      layout: 원본 1536x1024 의 배치 (1x4 띠 = 발 y≈870, 2x2 격자 = 칸마다 발 y≈461). grid: sheets.py 가 띠를 짐작하지 못한 그림 (늪의 마녀: 낫이 떨어진 덩어리).
-//      spots: NOTES 에 적힌 눈 점 색 (A16·G65). standee.json 의 지역 보스 정지 전신(G73, 영문 이름 1x1)과는 다른 파일이다.
+//      spots: NOTES 에 적힌 눈 점 색 (A16·G65). standee.json 의 지역 보스 정지 전신(G73, 1x1)은 art-inbox 이름만 다르고(영문)
+//      게임 id·게임 파일은 이 시트와 같다 — 그래서 G73 항목에는 superseded_by 를 달아 sheets.py 가 등록하지 않고,
+//      register_sheet.py 도 attack·hit 칸이 있는 항목을 대기 한 장으로 덮지 않는다.
 //      [게임 이름, 영문 파일 키, 배치, 점 색, grid]
 const BOSS_SHEETS = [
   ['잿빛 늑대왕', 'ash-wolf-king', '2x2', ['#d6455d']],
@@ -643,8 +649,10 @@ const BOSS_SHEETS = [
   BOSS_SHEETS.forEach(([enemy, key, layout, spots, grid], i) => {
     const id = `sheet/monster/${enemy}`, gameFile = `sheet_monster_${key}.png`, ent = MAN[id];
     // 등록과 어긋나면(파일 이름·칸) 다시 납품이 다른 파일로 등록된다 — 여기서 멈춘다
-    if (!ent || ent.file !== `assets/art/sheets/${gameFile}` || !ent.sheet || ent.sheet.cell[0] !== 112) {
-      throw new Error(`BOSS_SHEETS: ${id} is not registered as assets/art/sheets/${gameFile} with 112 cells (manifest: ${ent ? ent.file : 'none'})`);
+    // 대기 한 장(1x1 정지 전신)으로 덮인 항목도 여기서 잡는다: 네 자세 전투 시트에는 attack·hit 칸이 있다
+    if (!ent || ent.file !== `assets/art/sheets/${gameFile}` || !ent.sheet || ent.sheet.cell[0] !== 112
+        || !(ent.sheet.anims && ent.sheet.anims.attack && ent.sheet.anims.hit)) {
+      throw new Error(`BOSS_SHEETS: ${id} is not registered as the 4-pose battle sheet assets/art/sheets/${gameFile} with 112 cells and attack/hit (manifest: ${ent ? ent.file : 'none'})`);
     }
     const E = D.ENEMIES[enemy];
     phase3.push(sheetItem({

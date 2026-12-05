@@ -247,6 +247,12 @@ def _name_tokens(*names):
     return out
 
 
+def _distinct_tokens(toks, other_sets):
+    """the words of `toks` that no other file's word contains (「여왕」 is in 거미 여왕 and 폭풍 하피 여왕, 「거인」 inside 거인왕)"""
+    rest = [o for s in other_sets for o in s]
+    return {t for t in toks if not any(t in o for o in rest)}
+
+
 def spots_from_notes(text, stem, item):
     """(spot colours declared for THIS file in its newest NOTES section, colours of that section that name no file).
     A section can cover several files (A16: three sheets, two `SPOT:` lines). A colour belongs to this file when the section
@@ -266,6 +272,10 @@ def spots_from_notes(text, stem, item):
             reqs = {i.get('file'): i for i in request_items()}
         other_tokens = {f: _name_tokens(f, (reqs.get(f) or {}).get('id'), *str((reqs.get(f) or {}).get('name') or '').split(' — '))
                         for f in others}
+        # only words that name ONE file of the section count: 「여왕」 (거미 여왕 / 폭풍 하피 여왕) and 「거인」 (서리 거인 왕, inside
+        # 거인왕 고르무드) name several, so 「거미 여왕 눈」 must not reach the harpy queen nor 「거인왕 고르무드 눈」 the frost giant
+        mine_u = _distinct_tokens(mine, other_tokens.values())
+        other_u = {f: _distinct_tokens(toks, [mine, *(o for g, o in other_tokens.items() if g != f)]) for f, toks in other_tokens.items()}
         got, amb = [], []
         for line in sec.split('\n'):
             ms = list(SPOT_RE.finditer(line))
@@ -282,9 +292,9 @@ def spots_from_notes(text, stem, item):
                         got += cols                   # a per-file line of this file
                 else:
                     words = re.sub(r'#[0-9a-fA-F]{6}', ' ', seg).lower()
-                    if any(t in words for t in mine):
+                    if any(t in words for t in mine_u):
                         got += cols
-                    elif not any(t in words for toks in other_tokens.values() for t in toks):
+                    elif not any(t in words for toks in other_u.values() for t in toks):
                         amb += cols                   # names no file: someone has to decide
         if got or amb:
             found, loose = got, amb
