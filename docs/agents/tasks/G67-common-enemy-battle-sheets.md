@@ -1,5 +1,7 @@
 # G67 — 그림 없는 일반 적 전투 그림 (GPT-Dots, A16 견본 바탕)
 
+> **⏸ 보류 (주인 2026-12-05): 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」.** 게임 완성 뒤 다시 연다.
+
 **시작 조건: G65 를 낸 뒤**(보스가 먼저). 규격은 `A16-battle-sheet-samples.md`, 화풍은 A16 견본·화풍 메모와 이미 있는 일반 적 시트 10장(`assets/art/sheets/sheet_monster_*.png` — 고블린·산적·들늑대·해골 병사 등)과 한 손으로 보이게. 파일 `art/inbox/sheet_monster_<이름>.png`. 모습 기준은 그 적의 상징물 칸(`ui/enemy_emblems`·`enemy_emblems_erden`, 키 목록 `js/battle_symbols.js` ENEMY_EMBLEMS·ENEMY_EMBLEMS_ERDEN)과 ENEMIES 색(`js/content.js`, `js/worlds/v2.js` addEnemies).
 
 순서(전투에 자주 나오는 것부터, 한 번에 8장씩 push):

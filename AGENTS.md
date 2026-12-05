@@ -1,6 +1,7 @@
 # Notes for coding agents (Codex, Claude, ...)
 
 - Game: vanilla HTML/CSS/JS. Open `index.html` via a static server — recommended `python3 tools/serve.py [port]` (Cache-Control: no-cache, so overwritten sheet PNGs are refetched); `python3 -m http.server` also works. `js/art.js` adds `?v=<hash of the manifest entry>` to art URLs — that only covers entry changes (size, layout, anims); a same-size redraw keeps the same URL, so only serve.py's no-cache (or a hard reload) shows it.
+- **Owner priority (2026-12-05): motion graphics are shelved — finish the game on the icon (symbol-view) battle simulation first** (「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」). Symbol view is the default battle view; battle sheets, run/walk/gait and other motion art requests stay on hold until the game is complete. Portraits, event art, icons and emblems continue.
 - Art workflow: see `art/README.md` (image agents draw and push PNGs to the `art-inbox` branch;
   `tools/art/process.py` converts portraits/events/backgrounds into `assets/art/`).
 - Battle character sheets: `python3 tools/art/sheets.py` turns `art/inbox/sheet_*.png` (1x4 key-pose strip,

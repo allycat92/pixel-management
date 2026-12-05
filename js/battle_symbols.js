@@ -11,7 +11,8 @@
 
 const BattleSym = (() => {
   const KEY = 'pixel-guild-battle-view';   // 보는 사람마다 기억하는 보기 방식 ('sym' | 'art')
-  const load = () => { try { return localStorage.getItem(KEY) === 'sym'; } catch (e) { return false; } };
+  // 기본은 상징(아이콘) 보기 — 주인 12-05 「모션 그래픽은 버려두고 아이콘 시뮬레이션 위주로 게임 완성」. 그림 보기는 단추로 고른 사람만('art' 저장)
+  const load = () => { try { return localStorage.getItem(KEY) !== 'art'; } catch (e) { return true; } };
   const save = (on) => { try { localStorage.setItem(KEY, on ? 'sym' : 'art'); } catch (e) { /* 저장 못 해도 보기는 바뀐다 */ } };
 
   // ───────── 판 (640×360 논리 좌표) ─────────

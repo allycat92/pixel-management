@@ -7,6 +7,8 @@
 
 ## 지금 차례
 
+> **⏸ 모션 그래픽은 버려 둔다 — 아이콘 시뮬레이션으로 게임 완성이 먼저 (주인 2026-12-05: 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」).** 전투는 상징(아이콘) 보기가 기본이다(`js/battle_symbols.js`). 전투 시트·달리기·걷기·동작 그림 일감(A16·G65·G66·G67, G69 의 전투 시트, G44 등)은 게임 완성 뒤까지 **보류** — 시작·이어 하기·납품하지 않는다. 초상·이벤트 그림·아이콘·상징물(아이콘 시뮬레이션에 쓰이는 것)은 계속한다.
+
 > **캐릭터 모션 작업 멈춤 (주인 2026-11-30):** 「그록이 살아날 때까지 캐릭터 모션은 건드리지 않는 게 낫겠다.」 달리기·걷기 등 동작 그림 일감은 올리지 않는다. Grok 이 돌아오면 G44 영상 방식으로 다시 시작한다.
 
 > **대리 총괄: dot (주인 2026-11-29, 별도 지시까지).** 저장소 대기열과 납품을 확인해 검토·재작업을 조율한다. 애니메이션은 Grok의 판단을 우선하고, 기술 오류는 재현 근거를 붙여 따로 전달한다. 그림 제작 배정·등록과 게임 코드 합치기 권한은 이 공지로 바꾸지 않는다.
@@ -29,11 +31,11 @@
 | GPT | `G63-merc-portraits-bulk` | **DONE** | (12-05 art-inbox `37f72e9` 검수 통과·등록: `portrait/merc/*` 20장 + `Sprites.mercArt`(열쇠 색 → look 머리·피부·직업/전직/제복 색) — 단원 카드·모집소·승급·파견·외부단 대장 얼굴, 그림 전엔 코드 도트. md5 그대로) (12-05, Antigravity 429 → 주인 「나머진 GPT 시키거나」) 일반 단원 초상 **20장 전부**(견본 포함), 열쇠 색 규칙대로 — 화풍 기준은 A12 영웅 견본 초상 (`tasks/G63-merc-portraits-bulk.md`) |
 | GPT | `G64-calamity-portraits-events-bulk` | **DONE** | (12-05 art-inbox `2579cdd` + A15 `boss_dead` 검수 통과·등록: `portrait/boss/` dead·blight·deep·scourge_sand·scourge_giant·scourge_star, `event/rise_` dead·blight·deep) (12-05, 같은 지시) 재앙 수장 초상 5장(boss_dead 는 끝남) + 대두 이벤트 3장 — 화풍 기준 A15 `boss_dead`·기존 event_rise_beasts/demons (`tasks/G64-calamity-portraits-events-bulk.md`) |
 | Antigravity | `A16-battle-sheet-samples` | **GPT 로 넘김** | (12-05 주인 「A16은 그냥 GPT로 넘겨서 진행해줘」 → 견본 3장은 GPT 가 G65 1차로 그림, 아래 G65 줄) (12-05, 주인 순서 「초상·이벤트부터」 다음 = 전투 그림, 「시안을 요청하듯 발주하고 GPT 쪽에서 견본 바탕으로」) **견본 3장**: 토르비(영웅 1×4) · 잿빛 늑대왕(지역 보스 2×2) · 망자왕 할바르(재앙 수장) + 화풍 메모. 429 면 남은 견본 GPT (`tasks/A16-battle-sheet-samples.md`) |
-| GPT | `G65-boss-battle-sheets` | READY | (12-05 주인 「A16은 GPT로」: **1차 = A16 견본 3장**(토르비·잿빛 늑대왕·망자왕 할바르) + 화풍 메모를 `tasks/A16-battle-sheet-samples.md` 규격·납품대로 먼저 올리고 `## A16 — REVIEW (견본, GPT)` → 총괄 검수 통과 뒤 2차 = 나머지 보스 17장. G66·G67 은 견본 통과 뒤 열림) 보스 전투 그림 18장(지역 보스 11 + 재앙 수장 7) (`tasks/G65-boss-battle-sheets.md`) |
-| GPT | `G66-hero-captain-battle-sheets` | 보류 — A16 견본 승인 뒤 READY | 새 영웅 9 + 새 대장 6 전투 그림(자세 넷, 달리기 없음) (`tasks/G66-hero-captain-battle-sheets.md`) |
-| GPT | `G67-common-enemy-battle-sheets` | 보류 — G65 뒤 READY | 그림 없는 일반 적 29종 전투 그림, 8장씩 네 번 (`tasks/G67-common-enemy-battle-sheets.md`) |
+| GPT | `G65-boss-battle-sheets` | **보류 — 게임 완성 뒤** | (12-05 주인 「모션 그래픽은 버려두고 아이콘 시뮬레이션 위주로」 → 전투 시트 보류) (12-05 주인 「A16은 GPT로」: **1차 = A16 견본 3장**(토르비·잿빛 늑대왕·망자왕 할바르) + 화풍 메모를 `tasks/A16-battle-sheet-samples.md` 규격·납품대로 먼저 올리고 `## A16 — REVIEW (견본, GPT)` → 총괄 검수 통과 뒤 2차 = 나머지 보스 17장. G66·G67 은 견본 통과 뒤 열림) 보스 전투 그림 18장(지역 보스 11 + 재앙 수장 7) (`tasks/G65-boss-battle-sheets.md`) |
+| GPT | `G66-hero-captain-battle-sheets` | **보류 — 게임 완성 뒤** | (12-05 같은 지시) 새 영웅 9 + 새 대장 6 전투 그림(자세 넷, 달리기 없음) (`tasks/G66-hero-captain-battle-sheets.md`) |
+| GPT | `G67-common-enemy-battle-sheets` | **보류 — 게임 완성 뒤** | (12-05 같은 지시) 그림 없는 일반 적 29종 전투 그림, 8장씩 네 번 (`tasks/G67-common-enemy-battle-sheets.md`) |
 | GPT | `G68-boss-portrait-redraw` | READY | (12-05 주인 「뽑아야지」 — 얼굴 없는 덩어리로 보이는 재앙 수장 초상 2장 다시 그리기. G65 1차 견본을 올리고 검수를 기다리는 동안 해도 됨) 썩은 뿌리 모르그라스·이름 없는 별의 그림자, 128px 에서 눈·얼굴이 읽히게 (`tasks/G68-boss-portrait-redraw.md`) |
-| GPT | `G69-marisol-gunpowder-redraw` | READY | (12-05 주인 「당연히 화약무기」 — 글·스킬은 `f4f88aa` 에서 권총으로 맞춤, G68 다음) 마리솔 전투 시트를 권총으로 다시 그리기(요청서 `art/requests/phase3/hero_marisol/README.md`) + 초상에서 등의 활·화살통 지우고 권총 보이게 (`tasks/G69-marisol-gunpowder-redraw.md`) |
+| GPT | `G69-marisol-gunpowder-redraw` | READY (초상만) | (12-05 「모션 그래픽은 버려두고」 → **전투 시트 부분은 보류, 초상만** 한다) (12-05 주인 「당연히 화약무기」 — 글·스킬은 `f4f88aa` 에서 권총으로 맞춤, G68 다음) 마리솔 전투 시트를 권총으로 다시 그리기(요청서 `art/requests/phase3/hero_marisol/README.md`) + 초상에서 등의 활·화살통 지우고 권총 보이게 (`tasks/G69-marisol-gunpowder-redraw.md`) |
 | Antigravity | `A8-lore-whisper-heroes` | **DONE** | (12-04 `4b99dd8` 반영 — 속삭임 소식 4줄 고침(성별·말씨·조사); 영웅 5명·수장 6명 새 글은 보여 줄 자리가 없어 보관, `reports/claude-lore-review.md`) (12-04, A7 다음) 봉인의 속삭임 영웅 5명 인물 글·대사, 속삭임 소식 문장 점검, 재앙 수장 6명 한마디. 글만 (`tasks/A8-lore-whisper-heroes.md`) |
 | Antigravity | `A3-new-captain-portraits` | **DONE** | (12-05 `afdb2a2` 레오폴트 v2 등록) (**막힘 12-04: 그림 생성 모델 429 한도 — 리셋 뒤 바로**; 12-04, 주인 「레오폴트는 좀 새로 뽑자. 너무 닮았어.」) `captain_purifier.png` 한 장만 다시 — 대심문관과 후드·왼쪽 불꽃 지팡이 구도가 겹침. 후드 없이, 오른손바닥 위 불꽃, 횃불·화로 머리 없음. 요청서 고침. 나머지 5장은 등록 끝 (`tasks/A3-new-captain-portraits.md` THIS ROUND) |
 | Antigravity | `A4-new-emblems-captains-heroes` | **DONE** | (12-05 unique 40–45·erden 23–27 등록) (**막힘 12-04: 429 한도 — A3 다음**; 12-04, A2 「먼저 그릴 것」 1·2) 새 대장 6명 고유 상징물(unique_emblems 7×7 로, 칸 40–45) + 봉인의 속삭임 영웅 5명 적 상징물(enemy_emblems_erden 칸 23–27). 기존 칸 그대로 두고 덧붙이기 (`tasks/A4-new-emblems-captains-heroes.md`) |
