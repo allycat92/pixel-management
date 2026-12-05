@@ -806,7 +806,7 @@ const UI = (() => {
         el('div', {}, el('div', { class: 'small muted gather-head', text: `토벌대 ${n}명` }), ...rows),
         el('div', {}, el('div', { class: 'small muted gather-head', text: f.joined.length ? `재앙 쪽 — 수장 + 합류한 간부 ${f.joined.length}명` : '재앙 쪽 — 수장 혼자 (합류한 간부 없음)' }), foes)),
       f.raid ? el('div', { class: 'good gather-heal' }, el('span', { class: 'heal-mark', 'aria-hidden': 'true', text: '✚' }),
-        ` 모두 회복했다 — 토벌대${f.joined.length ? '와 합류한 간부' : ''} 모두 체력을 최대로 하고 토벌전을 시작합니다.`) : null,
+        ` 체력 최대로 토벌전 시작 (토벌대${f.joined.length ? '·합류한 간부' : ''})`) : null,
       el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
         el('button', { class: 'btn primary', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
   }
@@ -999,7 +999,7 @@ const UI = (() => {
       el('h3', { text: c.title }),
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
-      r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `전투 ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
+      r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `${r.final && r.final.raid ? '토벌전' : '전투'} ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       members,
       el('div', { class: 'report-rewards' },

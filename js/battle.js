@@ -53,6 +53,7 @@ const Battle = (() => {
     cleric:  { hp: 90,  atk: 9,  speed: 24 },
   };
   const MONSTER_STATS = { hp: 110, atk: 12, speed: 27 };
+  let speedMemo = 0;   // 화면 배속 기억 (play 의 속도 단추 — 시뮬과 무관)
   const RANGED_TPL = { ghost: 'curse', drake: 'fire', demon: 'curse' };
   const HEAL_POWER = 16;
   const SLOW_MUL = 0.5;   // 느려짐(거미줄): 이동 속도 배율
@@ -4038,10 +4039,10 @@ const Battle = (() => {
     const speedBtn = document.createElement('button');
     speedBtn.className = 'btn small';
     const speeds = [1, 2, 4];
-    let speedIdx = 0;
+    let speedIdx = speedMemo;   // 고른 배속은 다음 전투·이어 보기에도 그대로 (화면만)
     const setSpeed = () => { speedBtn.textContent = `속도 ×${speeds[speedIdx]}`; };
     setSpeed();
-    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; setSpeed(); });
+    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; speedMemo = speedIdx; setSpeed(); });
     const skip = document.createElement('button');
     skip.className = 'btn small';
     skip.textContent = '결과 보기 ▶▶';
