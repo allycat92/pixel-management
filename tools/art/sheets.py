@@ -69,7 +69,10 @@ ANCHOR = (40, 76)            # 칸 안의 발바닥 가운데 = (CELL/2, CELL-4)
 OUTLINE = np.array([18, 16, 26], dtype=np.float32)
 POSES = {1: ['idle'], 2: ['idle', 'strike'], 3: ['idle', 'strike', 'hit'], 4: ['idle', 'windup', 'strike', 'hit']}
 DUR = {'idle': 240, 'windup': 150, 'strike': 260, 'hit': 220}
-FILE_RE = re.compile(r'^sheet_(captain|hero|class|monster|npc|merc)_([A-Za-z0-9_-]+?)(?:@[A-Za-z0-9-]+)?\.png$')
+FILE_RE = re.compile(r'^sheet_(captain|hero|class|monster)_([A-Za-z0-9-]+?)(?:@[A-Za-z0-9-]+)?\.png$')
+# '_' 는 npc·merc 키에만 허용한다 — 다른 종류에서 받으면 sheet_captain_lancer_mounted.png(미리보기)·sheet_captain_liberator_chain.png 같은
+# 파일이 sheet/captain/lancer_mounted 처럼 엉뚱한 id 로 등록된다 (AGENTS.md: *_mounted 미리보기는 변환하지 않는다).
+STANDEE_FILE_RE = re.compile(r'^sheet_(npc|merc)_([A-Za-z0-9_-]+?)(?:@[A-Za-z0-9-]+)?\.png$')
 # 정지 전신 도트(계획 2026-12-05 §3.1): sheet/npc/<key> (길드 홀 주점 주인 등), sheet/merc/<직업>_<s|l>_<1|2> (일반 단원 바꿔 칠하기 틀).
 # 요청서 art/requests/standee.json (node tools/art/requests.js --standee) 이 layout 1x1 · cell · scale · tint 를 준다.
 MERC_KEY_RE = re.compile(r'^(warrior|archer|mage|cleric|rogue)_[sl]_[12]$')
@@ -1050,7 +1053,7 @@ def id_for(path, reqs):
     base = re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', name)  # sheet_x_y@nai1.png → 같은 요청
     if base in reqs:
         return reqs[base]['id']
-    m = FILE_RE.match(name)
+    m = FILE_RE.match(name) or STANDEE_FILE_RE.match(name)
     if m and m.group(1) == 'merc' and not MERC_KEY_RE.match(m.group(2)):
         return None   # 일반 단원 틀은 <기본 직업>_<s|l>_<1|2> 만 (js Sprites.standee 가 찾는 이름)
     if m and m.group(1) != 'monster':

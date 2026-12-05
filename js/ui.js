@@ -175,9 +175,32 @@ const UI = (() => {
   };
   // 괴물 큰 그림 (지역 보스 알림·전설의 길드 줄): 전신 도트 시트의 대기 칸(sheet/monster/<이름>, 계획 2026-12-05 §3.3 — 그림이 오면 이것부터)
   // → 상징물(enemyEmblem) → 코드 괴물(마지막 대체). px: 그림 칸 한 변, cls: 붙일 class, codeScale: 코드 괴물 배율
+  // 전신 도트 대기 칸을 작은 칸에 넣을 때: 칸(괴물은 112px 등)의 빈 여백을 잘라 그림이 칸을 채우게 한다 (발은 아래 가운데).
+  // 여백째 40px 로 줄이면 거미 같은 낮은 괴물이 14px 남짓으로 바닥에 깔려 안 보인다. 픽셀을 못 읽으면(오염된 캔버스) 칸 그대로
+  const trimCache = new WeakMap();
+  const fitFrame = (f, cls, px) => {
+    let t = trimCache.get(f);
+    if (!t) {
+      t = f;
+      try {
+        const d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data;
+        let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) {
+          if (d[(y * f.width + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 >= 0) {
+          const w = x1 - x0 + 1, h = y1 - y0 + 1, side = Math.max(w, h) + 2;
+          t = document.createElement('canvas'); t.width = t.height = side;
+          t.getContext('2d').drawImage(f, x0, y0, w, h, Math.floor((side - w) / 2), side - 1 - h, w, h);
+        }
+      } catch (e) { t = f; }
+      trimCache.set(f, t);
+    }
+    const c = Sprites.clone(t, cls); c.style.width = c.style.height = `${px}px`; return c;
+  };
   const monsterPicture = (name, px, cls, codeScale) => {
     const f = typeof Art !== 'undefined' && Art.idleFrame ? Art.idleFrame(Art.idOf.sheet.monster(name)) : null;
-    if (f) { const c = Sprites.clone(f, `${cls} monster-standee`); c.style.width = c.style.height = `${px}px`; return c; }
+    if (f) return fitFrame(f, `${cls} monster-standee`, px);
     const emblemCls = `${cls} enemy-ic monster-emblem`, em = enemyEmblem(name, px, emblemCls);
     if (em) return em;
     const code = Sprites.clone(Sprites.monster(name, codeScale, 0), cls);
@@ -186,12 +209,11 @@ const UI = (() => {
     if (a) whenAtlasReady(a.id, () => { if (!code.isConnected) return; const e = enemyEmblem(name, px, emblemCls); if (e) code.replaceWith(e); });
     return code;
   };
-  // 사천왕 간부 얼굴 (작은 칸, 시안 §7): A9 가 고른 그림(KINGS[].art, 없으면 mon)의 전신 도트 대기 칸이 있으면 그것 → 없으면 그 간부의 상징물
-  // (ui/enemy_emblems_erden 35–54 — 기호 보기와 같은 칸, js/battle_symbols.js emblemOf) → 그것도 없으면 그 괴물 그림(monsterPicture)
+  // 사천왕 간부 얼굴 (작은 칸, 시안 §7): 그 간부의 상징물 (ui/enemy_emblems_erden 35–54 — 기호 보기와 같은 칸, js/battle_symbols.js emblemOf)
+  // → 없으면 그 괴물 그림(monsterPicture: 전신 도트 대기 칸을 여백 잘라 → 상징물 → 코드 괴물). 상징물을 먼저 쓰는 까닭: 네 간부 가운데
+  // 일부만 전신 도트 시트가 있을 때 한 대진표에 상징물과 전신 도트가 섞여 보였다 (검토 12-05). 상징물은 네 자리 모두 있고 전투 기호와도 같다
   const kingFace = (cal, slot, px = 40) => {
     const K = (typeof KINGS !== 'undefined' && KINGS[cal] && KINGS[cal][slot]) || {}, mon = K.art || K.mon;
-    const f = mon && typeof Art !== 'undefined' && Art.idleFrame ? Art.idleFrame(Art.idOf.sheet.monster(mon)) : null;
-    if (f) { const c = Sprites.clone(f, 'king-face monster-standee'); c.style.width = c.style.height = `${px}px`; return c; }
     const cals = SYM_KEYS.KING_EMBLEM_CALS || [], base = SYM_KEYS.KING_EMBLEM_BASE;
     const em = cals.includes(cal) && base != null ? atlasIcon('ui/enemy_emblems_erden', base + cals.indexOf(cal) * 4 + slot, 7, 8, px, 'king-face enemy-ic') : null;
     return em || (mon ? monsterPicture(mon, px, 'king-face', 2) : null);
@@ -765,10 +787,12 @@ const UI = (() => {
       : G ? Game.guildText(f.joined.length ? G[3] : G[qid % 3]).replace('{name}', leader) : '살아남은 대원들이 토벌대로 모였습니다.';
     const rows = companyIds.map((id) => {
       const g = own.find((x) => x.companyId === id), was = sent.get(id) || g, co = Game.company(id);
-      const left = g ? g.units : [], total = was ? was.units.filter((u) => !u.recruit).length : left.length;
+      // 남은 대원 수·전체 수 모두 견습(u.recruit — muster 가 GROUP_MIN 까지 채운 빈자리)을 뺀 대원만 센다. 견습은 따로 적는다
+      const left = g ? g.units : [], real = left.filter((u) => !u.recruit).length, trainees = left.length - real;
+      const total = was ? was.units.filter((u) => !u.recruit).length : real;
       return el('div', { class: 'gather-row' },
         el('div', { class: 'gather-name' }, el('b', { text: co ? co.name : (was && was.name) || '용병단' }),
-          el('span', { class: `small ${left.length < total ? 'warn' : 'muted'}`, text: ` 남은 대원 ${left.length}/${total}명` })),
+          el('span', { class: `small ${real < total ? 'warn' : 'muted'}`, text: ` 남은 대원 ${real}/${total}명${trainees ? ` · 견습 ${trainees}명` : ''}` })),
         el('div', { class: 'gather-faces' }, left.length ? left.map((u) => (u.look ? mini(u.look) : null)) : el('span', { class: 'small bad', text: '모두 쓰러짐' })));
     });
     const foes = el('div', { class: 'gather-foes' },
@@ -819,7 +843,7 @@ const UI = (() => {
   function kingsReport(r) {
     const f = r.final, cal = f.cal, leader = finalLeader(r), parts = finalParts(r);
     const own = f.raid ? f.raid.spec.groups.filter((g) => g.side === 0) : [];
-    const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.length : 0; };
+    const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 견습 빼고 (전체 수와 같은 기준)
     const again = (idx) => el('button', { class: 'btn small', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
     const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
     const rows = f.duels.map((d, i) => {

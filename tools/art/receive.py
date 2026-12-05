@@ -249,7 +249,8 @@ def dry_run(png, work, extra):
         return None, [], notes + ['sheets.py failed: ' + out.strip().splitlines()[-1][:200] if out.strip() else 'sheets.py failed']
     for d, _, files in os.walk(work):
         for f in files:
-            if f.startswith('sheet_') and f.endswith('.png') and 'pose_' not in f and 'preview' not in f:
+            # <tag>_small.png (길드 홀 작은 판 띠) 는 게임 시트가 아니다 — 고르면 40px 칸으로 잘려 검사가 엉뚱해진다
+            if f.startswith('sheet_') and f.endswith('.png') and not f.endswith('_small.png') and 'pose_' not in f and 'preview' not in f:
                 sheet = os.path.join(d, f)
     prev = [os.path.join(d, f) for d, _, files in os.walk(work) for f in files if f.startswith('preview')]
     return sheet, sorted(prev), notes

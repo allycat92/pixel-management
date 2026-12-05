@@ -3963,7 +3963,7 @@ const Battle = (() => {
     if (trainees) nm.textContent += ` (${g.units.length - trainees} + 수습 ${trainees})`;
     row.append(sw, nm, bar, cnt);
     if (g.player) row.classList.add('mine');
-    return { row, fill, cnt, nm };
+    return { row, fill, cnt, nm, sw };
   }
 
   function play(report, onDone) {
@@ -4059,7 +4059,10 @@ const Battle = (() => {
     const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
+    // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
+    const symShade = sym && BattleSym.groupShades ? BattleSym.groupShades(st.groups) : null;
     const applyView = () => {
+      rows.forEach((r, i) => { const g = st.groups[i]; r.sw.style.background = (symOn && symShade && symShade.get(g)) || g.color; });
       cvs.style.display = symOn ? 'none' : '';
       symCvs.style.display = symOn ? '' : 'none';
       legend.style.display = symOn ? '' : 'none';

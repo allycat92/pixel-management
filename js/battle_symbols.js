@@ -218,6 +218,15 @@ const BattleSym = (() => {
     c.lineWidth = Math.max(3, size / 4); c.strokeStyle = DARK; c.lineJoin = 'round';
     c.strokeText(str, x, y); c.fillStyle = color; c.fillText(str, x, y);
   }
+  // 부대 덩어리 칠하기: 껍질을 lineWidth 굵기로 둥글게 넓혀 채운다 (점 하나·선분 하나도)
+  const HULL_PAD = 14;
+  function hullPath(c, hp, color, lw) {
+    c.fillStyle = color; c.strokeStyle = color; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.beginPath(); hp.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    if (hp.length > 2) c.closePath();
+    if (hp.length === 1) c.lineTo(hp[0][0] + 0.01, hp[0][1]);
+    c.stroke(); c.fill();
+  }
   // 볼록 껍질 (부대 덩어리)
   function hull(pts) {
     if (pts.length < 3) return pts.slice();
@@ -253,7 +262,7 @@ const BattleSym = (() => {
     const downSeen = new Set();
     let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
-    let lastClock = null, scale = 0, layer = null;
+    let lastClock = null, scale = 0, layer = null, ring = null;
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
@@ -347,7 +356,7 @@ const BattleSym = (() => {
       const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3);
       if (want !== scale || cvs.width !== CW * want) {
         scale = want; cvs.width = CW * want; cvs.height = CH * want;
-        layer = null;
+        layer = null; ring = null;
       }
       return css;
     }
@@ -364,8 +373,7 @@ const BattleSym = (() => {
 
       const live = st.units.filter((u) => u.alive && !u.fled);
       const fighting = live.filter((u) => !u.g.routed);
-      const shade = new Map();
-      [0, 1].forEach((side) => st.groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % SIDE[side].shades.length])));
+      const shade = groupShades(st.groups);
       const R = (u) => radiusOf(u) * (big > 1 ? 1.12 : 1);
 
       // 판
@@ -418,17 +426,26 @@ const BattleSym = (() => {
         const pts = us.map((u) => [sx(u.x), sy(u.y)]);
         const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
         const minX = Math.min(...us.map((u) => sx(u.x) - R(u))), maxX = Math.max(...us.map((u) => sx(u.x) + R(u)));
-        const top = Math.min(...us.map((u) => sy(u.y) - R(u)));
-        groupInfo.push({ g, us, cx, cy, minX, maxX, top });
+        const top = Math.min(...us.map((u) => sy(u.y) - R(u))), bottom = Math.max(...us.map((u) => sy(u.y) + R(u)));
+        const hp = hull(pts);
+        groupInfo.push({ g, us, cx, cy, minX, maxX, top, bottom, hp });
         if (g.routed) return;
-        const hp = hull(pts), pad = 14;
-        lc.fillStyle = shade.get(g); lc.strokeStyle = shade.get(g); lc.lineWidth = pad * 2; lc.lineJoin = 'round'; lc.lineCap = 'round';
-        lc.beginPath(); hp.forEach((p, i) => (i ? lc.lineTo(p[0], p[1]) : lc.moveTo(p[0], p[1])));
-        if (hp.length > 2) lc.closePath();
-        if (hp.length === 1) lc.lineTo(hp[0][0] + 0.01, hp[0][1]);
-        lc.stroke(); lc.fill();
+        hullPath(lc, hp, shade.get(g), HULL_PAD * 2);
       });
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.17; c.drawImage(layer, 0, 0); c.restore();
+      // 덩어리 테두리: 옅은 껍질끼리 겹치거나 비슷한 색(하늘·청록)이 숲 배경에 묻혀도 부대 경계가 보이게, 부대 색 가는 선을 두른다
+      // (넓힌 껍질 − 덜 넓힌 껍질 = 고리. 한 부대씩 고리 판에 그려 얹는다)
+      if (groupInfo.some((A) => !A.g.routed)) {
+        if (!ring) { ring = document.createElement('canvas'); ring.width = cvs.width; ring.height = cvs.height; }
+        const rc = ring.getContext('2d');
+        groupInfo.forEach((A) => {
+          if (A.g.routed) return;
+          rc.setTransform(1, 0, 0, 1, 0, 0); rc.globalCompositeOperation = 'source-over'; rc.clearRect(0, 0, ring.width, ring.height); rc.setTransform(scale, 0, 0, scale, 0, 0);
+          hullPath(rc, A.hp, shade.get(A.g), HULL_PAD * 2 + 3);
+          rc.globalCompositeOperation = 'destination-out'; hullPath(rc, A.hp, '#000', HULL_PAD * 2); rc.globalCompositeOperation = 'source-over';
+          c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.7; c.drawImage(ring, 0, 0); c.restore();
+        });
+      }
 
       // 누가 누구와 맞붙었나: 부대가 가장 많이 노리는 적 부대 쪽으로 굵은 화살표 (굵기 = 노리는 수)
       groupInfo.forEach((A) => {
@@ -683,8 +700,15 @@ const BattleSym = (() => {
         placed.push({ x: CW / 2 - bw / 2 - 4, y: banY - bh / 2 - 2, w: bw + 8, h: bh + 4 });
       }
 
+      // 이름표가 기호를 덮지 않게: 자리 후보마다 다른 이름표·기호와 겹친 넓이를 재어 가장 덜 겹치는 자리 (첫 후보 = 덩어리 뒤쪽)
+      const unitBoxes = live.map((u) => { const r = R(u) + 1; return { x: sx(u.x) - r, y: sy(u.y) - r, w: r * 2, h: r * 2 }; });
+      const hitArea = (b, list) => list.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
+      const nAlly = groupInfo.filter((A) => A.g.side === 0).length;
       groupInfo.forEach((A) => {
-        const g = A.g, nm = (names && names[g.id]) || g.name;
+        const g = A.g;
+        let nm = (names && names[g.id]) || g.name;
+        // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
+        if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
         const size = Math.round(12 * big);
         c.font = `bold ${size}px ${FONT}`;
@@ -693,12 +717,19 @@ const BattleSym = (() => {
         const w = c.measureText(str).width + 10 + cw, h = size + 6;
         const back = g.routed ? 0 : dirs[g.side];
         const want = back > 0 ? A.minX - 9 - w / 2 : back < 0 ? A.maxX + 9 + w / 2 : A.cx;
-        let x = clamp(want, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2);
-        let y = A.cy;
-        // 뒤가 좁으면 덩어리 위. 패주한 부대도 덩어리 위에 (흩어져 달아나는 기호를 가리지 않게)
-        if (g.routed || Math.abs(x - want) > 6) { x = clamp(A.cx, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2); y = A.top - h / 2 - 8; }
-        y = clamp(y, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
-        for (let i = 0; i < 4 && overlaps({ x: x - w / 2, y: y - h / 2, w, h }); i++) y += i % 2 ? -(h + 2) * (i + 1) : (h + 2) * (i + 1);
+        const cxk = (v) => clamp(v, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2), cyk = (v) => clamp(v, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
+        // 후보: 뒤쪽(뒤가 넉넉할 때) → 덩어리 위 → 아래 → 뒤쪽 위·아래로 비킨 자리. 패주한 부대는 위부터 (흩어져 달아나는 기호를 가리지 않게)
+        const cands = [];
+        if (!g.routed && Math.abs(cxk(want) - want) <= 6) cands.push([want, A.cy]);
+        cands.push([A.cx, A.top - h / 2 - 8], [A.cx, A.bottom + h / 2 + 8]);
+        if (!g.routed) for (let i = 1; i <= 3; i++) cands.push([want, A.cy - (h + 2) * i], [want, A.cy + (h + 2) * i]);
+        let x = cxk(cands[0][0]), y = cyk(cands[0][1]), best = Infinity;
+        for (const [qx, qy] of cands) {
+          const bx = cxk(qx), by = cyk(qy), b = { x: bx - w / 2, y: by - h / 2, w, h };   // w 는 문장 자리(cw)까지 넣은 폭
+          const cost = (overlaps(b) ? hitArea(b, placed) * 4 + w * h : 0) + hitArea(b, unitBoxes) + Math.abs(bx - qx) * 2;
+          if (cost < best - 0.5) { best = cost; x = bx; y = by; }
+          if (cost === 0) break;
+        }
         const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), g.routed ? 0.8 : 0.92);
         if (cCv) {
           const bx = box.x - cs - 2;
@@ -834,6 +865,13 @@ const BattleSym = (() => {
     return box;
   }
 
+  // 무리마다 기호 보기 색 (편 안에서 나온 순서대로 SIDE[편].shades). 판 위 무리 띠·이름표, 범례 「아군 부대 1–4」, 현황판 색 칸이 같이 쓴다
+  function groupShades(groups) {
+    const shade = new Map();
+    [0, 1].forEach((side) => groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % SIDE[side].shades.length])));
+    return shade;
+  }
+
   const KEYS = { EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS, KING_EMBLEM_CALS, KING_EMBLEM_BASE };
-  return { create, legend, load, save, KEY, crest, KEYS };
+  return { create, legend, load, save, KEY, crest, KEYS, groupShades };
 })();

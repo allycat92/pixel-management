@@ -353,7 +353,7 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .pick.on { border-color: var(--gold); background: #4a3a2a; }
 .pick.locked { opacity: 0.4; cursor: not-allowed; }
 .pick .power { position: relative; color: var(--gold); min-width: 36px; text-align: right; }
-.dispatch-summary { background: #241b29; padding: 8px 10px; border: 2px solid var(--line); }
+.dispatch-summary { background: #241b29; padding: 8px 10px; border: 2px solid var(--line); word-break: keep-all; overflow-wrap: anywhere; }
 .c-great { color: #7ed3c8; }
 .c-good { color: var(--good); }
 .c-mid { color: var(--gold); }
@@ -902,10 +902,10 @@ h2 > .mini.standee { vertical-align: -12px; }
 .kb-name { font-weight: bold; font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
 .kb-side.king.down { opacity: 0.55; }
 .kb-side.king.down .king-face { filter: grayscale(1); }
-.kb-tail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.kb-tail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; word-break: keep-all; }
 .kb-tail .btn { margin-left: auto; }
 .kb-joined { display: flex; align-items: center; gap: 2px; }
-.kb-raid { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; color: var(--muted); border-left: 3px solid var(--line-brass); }
+.kb-raid { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; color: var(--muted); border-left: 3px solid var(--line-brass); word-break: keep-all; overflow-wrap: anywhere; }
 .king-face { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
 .king-face.enemy-ic { image-rendering: auto; }
 .kb-joined .king-face { width: 22px; height: 22px; }
@@ -913,13 +913,13 @@ h2 > .mini.standee { vertical-align: -12px; }
 .kings-report-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gather-card { text-align: left; }
 .gather-title { text-align: center; color: var(--gold); }
-.gather-text { text-align: center; }
+.gather-text { text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 .gather-cols { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin: 8px 0; }
 .gather-head { margin-bottom: 4px; }
 .gather-row { padding: 4px 6px; margin-bottom: 4px; background: var(--panel-2); border: 1px solid var(--line); }
 .gather-faces { display: flex; flex-wrap: wrap; gap: 2px; min-height: 42px; align-items: flex-end; }
 .gather-foes { display: flex; flex-direction: column; gap: 6px; }
-.gather-heal { text-align: center; font-weight: bold; margin: 6px 0; }
+.gather-heal { text-align: center; font-weight: bold; margin: 6px 0; word-break: keep-all; }
 .heal-mark { color: var(--good); }
 @media (max-width: 640px) {
   .kb-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 6px; padding: 4px 6px; }
@@ -929,4 +929,4 @@ h2 > .mini.standee { vertical-align: -12px; }
 /* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
 .battle .modal-actions { flex-wrap: wrap; }
 .battle .modal-actions .btn { white-space: nowrap; }
-.battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; }
+.battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }

@@ -246,8 +246,22 @@ const Scene = (() => {
     ctx.fillRect(220, 70, 100, 50);
   }
 
-  function syncActors(mercs) {
+  // 홀에 한 번에 서 있는 단원 수 한도: 작은 판(몸 약 26px)이 앞쪽 띠(폭 약 226px)에 이보다 많으면 겹쳐 벽처럼 보인다 (검토 12-05, 31명 전원 귀환).
+  // 넘치면 부상자 → 용병대장 → 나머지는 날마다 바뀌는 순서로 고르고, 남은 수는 왼쪽 위에 「숙소에서 쉬는 중」으로 적는다
+  const HALL_MAX = 12;
+  let offstage = 0;
+  function hallPick(mercs) {
     const present = mercs.filter((m) => m.status !== 'quest');
+    offstage = Math.max(0, present.length - HALL_MAX);
+    if (!offstage) return present;
+    const day = (Game.state && Game.state.day) | 0;
+    const cap = (m) => (typeof Game.isCaptain === 'function' && Game.isCaptain(m) ? 1 : 0);
+    const mix = (m) => Math.imul((m.id | 0) + day * 7919, 2654435761) >>> 0;
+    return present.slice().sort((p, q) => (q.status === 'injured') - (p.status === 'injured') || cap(q) - cap(p) || mix(p) - mix(q)).slice(0, HALL_MAX);
+  }
+
+  function syncActors(mercs) {
+    const present = hallPick(mercs);
     const ids = new Set(present.map((m) => m.id));
     for (const id of [...actors.keys()]) if (!ids.has(id)) actors.delete(id);
     present.forEach((m) => {
@@ -325,13 +339,14 @@ const Scene = (() => {
     });
     // 의뢰 중 인원 표시
     const away = Game.state.mercs.filter((m) => m.status === 'quest').length;
-    if (away) {
-      px(ctx, 4, 4, 78, 10, '#1b1420');
-      ctx.fillStyle = '#f2c94c';
+    const lines = [away ? `의뢰 수행 중: ${away}명` : null, offstage ? `숙소에서 쉬는 중: ${offstage}명` : null].filter(Boolean);
+    lines.forEach((t, i) => {
       ctx.font = '8px Galmuri11, monospace';
+      px(ctx, 4, 4 + i * 11, Math.ceil(ctx.measureText(t).width) + 7, 10, '#1b1420');
+      ctx.fillStyle = '#f2c94c';
       ctx.textBaseline = 'top';
-      ctx.fillText(`의뢰 수행 중: ${away}명`, 7, 5);
-    }
+      ctx.fillText(t, 7, 5 + i * 11);
+    });
   }
 
   return { init };

@@ -281,18 +281,22 @@
     const rows = [];
     (K ? K.duels : []).forEach((d, n) => rows.push(kingsRow({ n: n + 1, group: d.spec.groups[0], cal, slot: d.slot })));
     (K ? K.skipped : []).forEach((id) => { const g = own.find((x) => x.companyId === id); if (g) rows.push(kingsRow({ group: g, note: '맞설 간부 없음 — 바로 토벌대로', noteClass: 'muted' })); });
-    const free = K ? K.free : open;
+    const free = K ? K.free : [];
     free.forEach((slot) => rows.push(kingsRow({ cal, slot, note: '부전승 — 재앙 쪽 합류' })));
+    // 아직 아무것도 고르지 않았으면 「부전승」으로 겁주지 않는다: 남은 간부를 맞설 용병단을 기다리는 줄로 보인다
+    if (!K) open.forEach((slot) => rows.push(kingsRow({ cal, slot, note: '맞설 용병단을 고르세요', noteClass: 'muted' })));
     [0, 1, 2, 3].filter((i) => !open.includes(i)).forEach((slot) => rows.push(kingsRow({ cal, slot, down: true, note: '쓰러뜨림 — 이번 결전에 나오지 않음' })));
     const heads = own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0);
     const names = free.map((i) => Game.kingOf(cal, i).name).join(', ');
     return el('div', { class: 'kings-bracket dispatch-bracket' },
       el('div', { class: 'small kb-title' }, uiIcon('war', 14, '', '⚔'), ' 대진표 — 각개 전투 (용병단 하나 대 간부 + 정예 4)'),
       rows,
-      el('div', { class: 'kb-raid small' },
-        el('div', { text: `토벌전 · 간부 0명 합류 시 (각개 전투 모두 승리): ${leader} 혼자 대 토벌대 최대 ${heads}명` }),
-        el('div', { text: free.length ? `토벌전 · 지금 대진대로 합류 시: ${leader} + 부전승 간부 ${free.length}명(${names}) — 각개 전투에서 진 간부도 더 합류`
-          : `토벌전 · 지금 대진대로 합류 시: 부전승 간부 없음 — 각개 전투에서 진 간부만 ${leader} 곁에 합류` })));
+      // 각개 전투를 모두 이겨도 부전승 간부는 합류하므로, 「가장 좋은 경우」는 부전승 간부 수로 센다 (0명일 때만 수장 혼자)
+      el('div', { class: 'kb-raid small' }, !K
+        ? el('div', { class: 'muted', text: `토벌전 · 용병단을 고르면 대진과 ${leader} 곁에 합류할 간부가 나옵니다.` })
+        : [el('div', { text: free.length ? `토벌전 · 각개 전투 모두 승리 시: ${leader} + 부전승 간부 ${free.length}명(${names}) 대 토벌대 최대 ${heads}명`
+            : `토벌전 · 각개 전투 모두 승리 시: ${leader} 혼자 대 토벌대 최대 ${heads}명` }),
+          el('div', { text: `토벌전 · 각개 전투에서 진 간부는 ${leader} 곁에 더 합류` })]));
   }
 
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
@@ -508,7 +512,10 @@
     const single = slots === 1;
     listBox.setAttribute('role', single ? 'radiogroup' : 'group');
     listBox.setAttribute('aria-label', single ? '보낼 용병단 (하나)' : `보낼 용병단 (최대 ${slots}개)`);
-    const lockedOf = (co) => !!((!co.own && Game.extRefusal(co, c)) || (co.own && !Game.availableMembers(co).length));
+    // 사천왕 결전은 직속 용병단만 (Game.dispatch 가 외부를 받지 않는다 — 시안 §4.1): 외부는 고를 수 없게 잠근다
+    const KINGS_EXT = '최종 결전에는 직속 용병단만 보낼 수 있습니다.';
+    const extRefusalOf = (co) => (c.kings ? KINGS_EXT : Game.extRefusal(co, c));
+    const lockedOf = (co) => !!((!co.own && extRefusalOf(co)) || (co.own && !Game.availableMembers(co).length));
     const focusKey = (key) => { const t = document.querySelector(`.dispatch [data-fkey="${key}"]`); if (t) t.focus(); };
     function pickKey(e, co) {
       // 라디오는 키보드로 해제되지 않는다 (이미 고른 것은 그대로). 체크박스는 켜고 끈다. 마우스 클릭은 그대로 토글.
@@ -530,7 +537,7 @@
       // 라디오 묶음은 Tab 정지점이 하나: 고른 것, 없으면 첫 번째로 고를 수 있는 것
       const tabStop = single ? (comps.find((co) => sel.has(co.id) && !lockedOf(co)) || comps.find((co) => !lockedOf(co))) : null;
       listBox.replaceChildren(...comps.map((co) => {
-        const refusal = !co.own && Game.extRefusal(co, c);
+        const refusal = !co.own && extRefusalOf(co);
         const avail = co.own ? Game.availableMembers(co) : null;
         const disabled = refusal || (co.own && !avail.length);
         const on = sel.has(co.id);
@@ -591,7 +598,7 @@
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
-              : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
+              : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
@@ -613,7 +620,7 @@
         el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` })),
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
-          : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
+          : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
