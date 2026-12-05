@@ -806,6 +806,15 @@ Object.assign(Game, {
     const n0 = (a.n0 || {})[o];
     return (o === a.f || o === a.r) && !!w && !!w.annih && (!n0 || this.provincesOf(o).length <= n0 * HEGEMON_WAR.capShare);
   },
+  // 저장은 JSON 이라 s.annih 와 s.annihs 의 같은 기록이 불러온 뒤 두 객체로 갈라진다 — 그러면 전쟁이 끝나도 현재 기록만 바뀌고
+  // 이력(s.annihs)의 종결·날·패자는 비어 남는다 (GPT D24 C 선행 FIX). 불러올 때 현재 기록을 이력의 같은 칸(같은 패권·같은 시작일)에 다시 잇는다.
+  // 이미 갈라진 채 저장된 판은 현재 기록이 최신이므로 그것으로 이력 칸을 바꾼다 (이력에 없으면 덧붙임). js/game.js load
+  annihRelink() {
+    const s = this.state, a = s.annih;
+    if (!a || !Array.isArray(s.annihs)) return;
+    const i = s.annihs.findIndex((x) => x === a || (x && x.f === a.f && x.day === a.day));
+    if (i >= 0) s.annihs[i] = a; else s.annihs.push(a);
+  },
   // 섬멸전에 든 패권이 몰리면 그 큰 봉인은 길드 준비를 기다리지 않는다 (HEGEMON_WAR.sealNow)
   annihSeal(by) { return this.warPace() && !!HEGEMON_WAR.sealNow && (this.state.annihs || []).some((a) => a.f === by || a.r === by); },
   annihDaily() {

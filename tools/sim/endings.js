@@ -4,7 +4,7 @@
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board, history, annihilation (기본: 전부)
+//             landmark-stale, near-board, history, annihilation, annih-reload (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -21,6 +21,8 @@
 //   seal-wait (후반 성장 개편 §3.3, 스위치와 상관없이 새 규칙 판으로) 고정 굴림: 승급 심사(하루 한 칸·내려가지 않음·대기 일지 한 번)와 큰 봉인 준비
 //     (준비 전 몰림은 버팀 s.sealWait · 같은 날 둘째 봉인 · 저장 왕복 · 봉인의 속삭임 판정 미룸 · 준비되면 그날 깨짐 · 날짜 뒷문 · 두 번 깨지지 않음).
 //     새 규칙 판에서 세계를 손보는 다른 시나리오는 「길드 준비됨」으로 시작한다 (sealFixture)
+//   annih-reload (GPT D24 C 선행 FIX) 고정 굴림: 섬멸전 도중 저장·불러오기 뒤에도 현재 기록(s.annih)과 이력(s.annihs)이 한 객체라 멸망이 이력에 남는지,
+//     이미 갈라진 채 저장된 판은 불러올 때 현재 기록으로 이력 칸을 잇는지 (tools/sim/measure/d24-annih-reload.cjs 를 옮김, 스위치와 상관없이 paceRule 5 판으로)
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -31,7 +33,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'annihilation'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'annihilation', 'annih-reload'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -679,6 +681,36 @@ const U = {
     check(reload(G) && G.state.paceRule === 2 && look() === n2, 'paceRule 2 keeps the old table after save/load');
     out.push(`rule 2: ${n2}`);
     return out.join(' · ');
+  },
+  // 섬멸전 저장 왕복 (GPT D24 C 선행 FIX, js/faction.js annihRelink): 시드 12, 100일 왕국 섬멸전 → 저장·불러오기 → 108일 영지를 줄여 수도 보호를 풀고
+  // 교단이 수도를 쥐면 annihDaily 가 왕국을 무너뜨린다. 이력(s.annihs[0])의 종결·날·패자가 현재 기록과 같아야 한다. 저장하지 않은 대조군도 같은 결과
+  'annih-reload'() {
+    const rec = (a) => a && [a.end, a.endDay, a.loser].join('/');
+    const trial = (mode) => {
+      const { G, ctx } = freshGame(mulberry(12), { pace: true });
+      const s = G.state;
+      s.paceRule = 5;
+      if (!G.warPace()) return null;
+      s.day = 100; G.annihStart('crown');
+      if (mode === 'split') { s.annih = JSON.parse(JSON.stringify(s.annih)); s.annih.mark = 1; }   // 옛 코드로 한 번 불러와 갈라진 채 저장된 판
+      if (mode !== 'none') { G.save(); G.state = null; check(G.load(), `annih-reload ${mode}: save loads`); }
+      const t = G.state, CAP = V(ctx, 'CAPITALS');
+      check(t.annih === t.annihs[0] && t.annihs.length === 1, `annih-reload ${mode}: current record is the history entry`);
+      if (mode === 'split') check(t.annihs[0].mark === 1, 'annih-reload split: the newer current record wins');
+      t.day = 108;
+      check(!G.annihOpen(CAP.crown, 'church'), `annih-reload ${mode}: capital protected at start`);
+      G.provincesOf('crown').filter((p) => p !== CAP.crown).slice(2).forEach((p) => G.setOwner(p, 'church'));
+      check(G.annihOpen(CAP.crown, 'church'), `annih-reload ${mode}: capital opens once reduced`);
+      G.setOwner(CAP.crown, 'church'); G.annihDaily();
+      check(G.isDestroyed('crown') && !G.annihActive(), `annih-reload ${mode}: crown fell, war over`);
+      check(rec(t.annihs[0]) === 'fell/108/crown' && rec(t.annih) === rec(t.annihs[0]), `annih-reload ${mode}: history records the fall`, `${rec(t.annih)} vs ${rec(t.annihs[0])}`);
+      // 끝난 뒤 한 번 더 저장 왕복해도 한 객체
+      G.save(); G.state = null; G.load();
+      check(G.state.annih === G.state.annihs[0] && rec(G.state.annihs[0]) === 'fell/108/crown', `annih-reload ${mode}: ended war survives another reload`);
+      return rec(G.state.annihs[0]);
+    };
+    const out = ['none', 'reload', 'split'].map((m) => `${m}=${trial(m)}`);
+    return out[0].endsWith('null') ? 'skipped (HEGEMON_WAR off)' : out.join(' · ');
   },
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동
   // Q58 (12-04): 출격 중에 맞수 합류로 떠난 대장의 영입 의뢰 — 패배 귀환 뒤 다시 걸리지 않고, 남은 카드는 게시판·불러오기에서 내리고 출격도 막는다.
