@@ -2552,3 +2552,25 @@ CHECK: 6장 모두 1024×1024 투명 RGBA PNG, `tools/art/process.py` 동일 절
 - `art/inbox/review/g64_preview.png`: 승인 초상과 기존 초상을 128px 및 4배로, 대두 장면 5종을 480×270으로 대조. 등록·manifest·게임 코드 변경 없음.
 
 ## G64 — REVIEW
+
+
+## A16 - battle sheet samples
+
+GPT 가 그림. 12-05 재배정 G65 1차, 견본 3장만. 정본 `53aa937`; 본 작업은 게임 등록 및 후속 대량 제작이 아니다.
+
+| 시트 | CHECK | DEVIATIONS | RISKS AT GAME SIZE |
+|---|---|---|---|
+| `sheet_hero_torbi.png` | RESULT: PASS | (a) 마네킹의 칼 대신 초상·요청의 한손 도끼; 3자세가 가로로 깊어 열 경계를 조금 넘지만 인접 실루엣 사이 34px 이상 유지. (b) 초상에 없는 하의는 북방 가죽·털옷으로 해석. (c) none. | 갑옷 장식보다 방패 가장자리와 도끼날이 먼저 읽히는지, hit 얼굴·땋은 머리 대비를 전투 배경 위 확인. |
+| `sheet_monster_잿빛 늑대왕.png` | RESULT: PASS | (a) 아래 두 자세에서 변환기가 발 정렬을 무게중심 기준으로 +3px 조정. (b) 상징 얼굴에 없는 전신은 어두운 다리·짧게 굽힌 꼬리로 해석. (c) none. | 게임 변환 idle 88×65, 들늑대 69×41: 폭 1.28배·높이 1.59배. strike 폭 102/112로 여유가 적고, 붉은 눈은 타격에서 변환 1px. |
+| `sheet_monster_망자왕 할바르.png` | RESULT: PASS | (a) 사람이 아니라 키 큰 수장 기준, 세로 대검·내려치기로 폭을 억제. (b) 초상 밖 하반신은 검푸른 장갑판과 찢어진 망토 해석. (c) none. | 게임 변환 idle 34×86, 해골 병사 50×67. 키 약 1.28배지만 폭이 좁다. 수장 렌더 배율 적용에선 대검 끝·얼음 왕관과 이웃 칸 겹침을 실제 전투에서 확인. |
+
+REFERENCES LOADED: Torbi portrait, Halvar portrait, erden emblem cell 28, blademaster anchor, ironwall/skeleton guide strips, wolf layout/scale, registered wild wolf/skeleton/blademaster — ok.
+SPOT: #d6455d (늑대왕 붉은 눈): 가장 가까운 다른 색과 거리 105.6. SPOT: #7ef0ff (할바르 눈): 73.8.
+화풍 메모: 실루엣 외곽은 가장 짙은 청회색/먹색으로 얇게, 위왼쪽 한 방향의 밝은 모서리만 쓴다. 재질마다 큰 덩어리 3–4단 명암, 테두리에 이중 밝은 선 대신 안쪽 하이라이트 한 단계, 투명 경계에 색 번짐 없음. 40색 범위(점 색 포함), 발·무기 여백 우선. 토르비 체형은 기존 대장에 맞추고, 늑대왕은 네발 들늑대보다 높고 무거운 체형, 할바르는 사람형보다 약 1.3배 높게. 같은 캐릭터의 네 자세만 그리며 텍스트·잔상·바닥·먼지·광원 효과 없음. 원화는 GPT 생성 후 고정 마젠타 키·한 팔레트·발 기준으로 조립.
+PROPOSALS: `review/a16_compare.png`는 배율 .1654에서 변환한 게임 픽셀 크기의 비교. Torbi 96칸, 늑대왕·할바르 112칸. 세 `preview_x4.png` 육안 검토. 로컬은 sprite-gen이 없어 대기 들썩임이 임시 변환이며, 등록 뒤 실제 전투·배속에서 별도 확인 필요.
+
+## 판정 — A16
+
+기술 검사 3/3 PASS. 총괄의 시각 검수 전에는 G65 2차·G66·G67을 시작하지 않는다.
+
+## A16 — REVIEW (견본, GPT)
