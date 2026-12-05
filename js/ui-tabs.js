@@ -786,7 +786,7 @@
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();
     const ready = st.ready || (st.now ? { day: s.day, by: st.now } : null);
-    const heldChip = held.length ? el('span', { class: 'chip bad', title: '수호 세력이 몰렸지만, 길드가 큰 재앙에 맞설 채비를 갖출 때까지 큰 봉인이 버팁니다. 채비를 갖추는 날 깨집니다.' },
+    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 길드가 큰 재앙에 맞설 채비를 갖출 때까지 큰 봉인이 버팁니다. 채비를 갖추는 날 깨집니다.' },
       `버티는 큰 봉인: ${held.map((x) => `${sealHeldName(x)} (${s.day - x.day + 1}일째)`).join(' · ')}`) : null;
     if (ready) {
       const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'

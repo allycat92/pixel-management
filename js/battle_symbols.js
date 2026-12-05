@@ -1076,7 +1076,7 @@ const BattleSym = (() => {
       });
     const note = document.createElement('span');
     note.className = 'sym-legend-note';
-    note.textContent = '하늘 테두리 이로움 · 주황 해로움';
+    note.textContent = '하늘색 테두리 = 이로움 · 주황 테두리 = 해로움';
     row.append(note);
     return box;
   }

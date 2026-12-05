@@ -496,9 +496,9 @@ const UI = (() => {
   // 고용하면 바뀌는 길드 주급 (모집소 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
   function wageDelta(w, parts, note) {
     const W = Game.weeklyWageTotal();
-    const text = parts ? parts.map(([n, x]) => `${n} ${W + x} (+${x})`).join(' · ') : `${W + w} (+${w})`;
+    const text = parts ? parts.map(([n, x]) => `${n}: ${W} → ${W + x} (+${x})`).join(' · ') : `${W} → ${W + w} (+${w})`;
     return el('div', { class: 'small muted wage-delta', title: `지금 단원 주급 합계 ${W} — 주간 정산(7일마다)에 냅니다${note ? ` · ${note}` : ''}` },
-      `고용하면 주급 합계 ${W} → ${text}`);
+      `고용하면 주급 합계 ${text}`);
   }
   function mercCard(m, opts = {}) {
     const co = m.companyId != null && Game.company(m.companyId);
@@ -1313,7 +1313,7 @@ const UI = (() => {
     $('#rank-bar').style.width = `${prog * 100}%`;
     const rn = $('#rank-next');
     // 「심사 대기」 (Game.examStatus — 새 규칙 판만): 칸이 좁아(168px) 짧게 적고, 조항·체류는 title 에 모두
-    rn.textContent = exam ? `${exam.rank} 심사 대기 ${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length}${exam.dwell ? ` · 체류 ${exam.dwell}일` : ''}`
+    rn.textContent = exam ? `${exam.rank} 심사 대기 ${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length}${exam.dwell ? ` · ${exam.dwell}일 뒤` : ''}`
       : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
     rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
     const latest = shown.ticker;

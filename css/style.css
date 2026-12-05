@@ -947,3 +947,4 @@ h2 > .mini.standee { vertical-align: -12px; }
 .battle .modal-actions { flex-wrap: wrap; }
 .battle .modal-actions .btn { white-space: nowrap; }
 .battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.wage-delta { word-break: keep-all; }
