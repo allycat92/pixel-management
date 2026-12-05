@@ -1100,7 +1100,9 @@ Object.assign(Game, {
     m.hero = key; m.hcls = h.hcls;
     if (!this.state.heroes[key]) this.state.heroes[key] = { appeared: true, hired: false, ch: 0, dead: false };
     // 영웅 개편 판: 등급 띠별 합류 레벨 (HERO_PACE.joinLv — 늦게 오는 영웅이 주력보다 한참 낮지 않게). 상한은 이 레벨 밑으로 안 내려간다 (levelCap)
-    const joinLv = this.heroPace() ? Math.max(h.level, HERO_PACE.joinLv[Math.min(h.unlock, HERO_PACE.joinLv.length - 1)] || 0) : h.level;
+    //   주인 12-05: 등장 시점이 무작위라 영웅마다 정한 레벨(h.level)은 s.heroAt 이 있는 판에서 쓰지 않는다 — 오는 등급의 합류 레벨만
+    const band = HERO_PACE.joinLv[Math.min(this.heroAt(key), HERO_PACE.joinLv.length - 1)] || 0;
+    const joinLv = this.heroPace() ? (this.state.heroAt ? Math.max(1, band) : Math.max(h.level, band)) : h.level;
     if (this.heroPace()) m.joinLv = joinLv;
     for (let i = 1; i < joinLv; i++) this.levelUp(m, true);
     m.name = h.name; m.trait = h.trait; m.title = h.title;
@@ -1114,7 +1116,9 @@ Object.assign(Game, {
       const h = HEROES[key];
       if (!s.heroes[key]) s.heroes[key] = { appeared: false, hired: false, ch: 0, dead: false };
       const hs = s.heroes[key];
-      if (!hs.appeared && r >= h.unlock && (!h.faction || this.standing(h.faction) > -30)) {
+      // 영웅 개편 판(s.heroAt): 뽑힌 등장 등급만 본다 — 연고 세력 평판 조건 없음 (주인 12-05). 옛 판은 띠 + 연고 평판 -30 초과 그대로
+      const free = !!s.heroAt;
+      if (!hs.appeared && r >= this.heroAt(key) && (free || !h.faction || this.standing(h.faction) > -30)) {
         hs.appeared = true;
         s.recruits.unshift(this.makeHero(key));
         this.log(`모집소에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
