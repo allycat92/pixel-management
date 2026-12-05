@@ -1142,6 +1142,7 @@ const Game = {
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
+    this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
