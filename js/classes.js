@@ -685,7 +685,7 @@ const HERO_REWARDS = {
     roll: ['hunt', 'explore'],
   },
   exsaint: {
-    opt: { name: '파문장의 인장', kind: 'fill', desc: '6초마다 반경 16 성광 폭발(공격 ×0.8); 체력 +10%', every: { cd: 6, dmg: 0.8, aoe: 16 }, self: { hp: 0.1 } },
+    opt: { name: '파문장의 인장', kind: 'fill', desc: '6초마다 반경 16 성광 폭발(공격 ×0.8); 체력 +10%', every: { cd: 6, dmg: 0.8, aoe: 16 }, self: { hp: 1.1 } },
     cmd: { name: '들판의 행렬', desc: '용병단 초당 0.3% 회복, 기절 저항 20%', aura: [{ r: 'group', regen: 0.003, stunRes: 0.2 }], types: ['rescue', 'escort'] },
     own: { name: '끝나지 않은 기도', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
     up: { basic: { name: '들판의 기도·극', heal: 1.35, cd: 1.3 }, special: { name: '성녀의 기적·극', aoe: 40, buff: { def: 0.2, dur: 4 } }, aideBasic: { name: '들판의 기도·극', heal: 1.5, cd: 0.9 } },
@@ -720,7 +720,7 @@ const HERO_REWARDS = {
     roll: ['escort', 'raid'],
   },
   fallencommander: {
-    opt: { name: '옛 군기', kind: 'fill', desc: '공격 +15%; 맞힌 적 3초 공격 -10%', self: { atk: 0.15 }, onHit: { weaken: [0.1, 3] } },
+    opt: { name: '옛 군기', kind: 'fill', desc: '공격 +15%; 맞힌 적 3초 공격 -10%', self: { atk: 1.15 }, onHit: { weaken: [0.1, 3] } },
     cmd: { name: '재건된 기사단', desc: '용병단 받는 피해 -5%, 기절 저항 20%', aura: [{ r: 'group', dr: 0.05, stunRes: 0.2 }], types: ['defense', 'warDefense', 'battle'], noLead: 0.95 },
     own: { name: '마지막 기사', act: 1, desc: '체력 30% 이하 받는 피해 -30%, 반경 30 적 3초 도발', lowHp: { at: 0.3, dr: 0.3 }, taunt: { r: 30, dur: 3, at: 0.3 } },
     up: { basic: { name: '기사의 검·극', dmg: 1.1, aoe: 10, stun: 0.3 }, special: { name: '방진 명령·극', cd: 9, buff: { def: 0.45, atk: 0.1, dur: 6 } }, aideBasic: { name: '기사의 검·극', dmg: 1.45, aoe: 10, stun: 0.3 } },
@@ -807,7 +807,7 @@ Object.entries(HERO_POOL_P).forEach(([k, p]) => { HERO_POOL_CLASSES[k].p = p; })
 Object.assign(HERO_CLASSES, HERO_POOL_CLASSES);
 Object.assign(HERO_REWARDS, {
   frostshield: {
-    opt: { name: '서리 둥근방패', kind: 'fill', desc: '공격 +15%; 맞힌 적 2초 둔화', self: { atk: 0.15 }, onHit: { slow: 2 } },
+    opt: { name: '서리 둥근방패', kind: 'fill', desc: '공격 +15%; 맞힌 적 2초 둔화', self: { atk: 1.15 }, onHit: { slow: 2 } },
     cmd: { name: '방패벽', desc: '용병단 받는 피해 -5%', aura: [{ r: 'group', dr: 0.05 }], types: ['defense', 'escort'] },
     own: { name: '물러서지 않는 처녀', desc: '체력 40% 이하 보호막 25% 한 번; 기절 저항 40%', lowHp: { at: 0.4, shield: 0.25 }, self: { stunRes: 0.4 } },
     up: { basic: { name: '서리 방패 치기·극', dmg: 1.15, stun: 0.4 }, special: { name: '얼음 벽·극', aoe: 50, buff: { def: 0.4, dur: 6 } } },
@@ -828,7 +828,7 @@ Object.assign(HERO_REWARDS, {
     roll: ['magic', 'sabotage'],
   },
   bountyhunter: {
-    opt: { name: '수배서 묶음', kind: 'fill', desc: '회피 15%; 체력 +10%', dodge: 0.15, self: { hp: 0.1 } },
+    opt: { name: '수배서 묶음', kind: 'fill', desc: '회피 15%; 체력 +10%', dodge: 0.15, self: { hp: 1.1 } },
     cmd: { name: '현상금 장부', desc: '용병단 빈사 추가 피해 +6%', aura: [{ r: 'group', exec: 0.06 }], types: ['raid', 'rescue'] },
     own: { name: '사냥감 표식', desc: '맞힌 적 3초 받는 피해 +10% (한 명)', onHit: { mark: [0.1, 3], one: true } },
     up: { basic: { name: '현상금 칼날·극', exec: 0.4, cd: 0.7 }, special: { name: '올가미 투척·극', stun: 1.5, hits: 2 } },
@@ -842,14 +842,14 @@ Object.assign(HERO_REWARDS, {
     roll: ['defense', 'rescue'],
   },
   harpooner: {
-    opt: { name: '고래 작살', kind: 'fill', desc: '체력 +15%; 큰 적에게 받는 피해 -10%', self: { hp: 0.15 }, aura: [{ r: 4, bigDr: 0.1 }] },
+    opt: { name: '고래 작살', kind: 'fill', desc: '체력 +15%; 큰 적에게 받는 피해 -10%', self: { hp: 1.15 }, aura: [{ r: 4, bigDr: 0.1 }] },
     cmd: { name: '선원의 노래', desc: '용병단 공격 +5%', aura: [{ r: 'group', atk: 0.05 }], types: ['hunt', 'escort'] },
     own: { name: '물러서면 진다', desc: '아군이 쓰러질 때마다 받는 피해 -6% (3번)', allyDown: { dr: 0.06, max: 3 } },
     up: { basic: { name: '작살 찌르기·극', dmg: 1.25, aoe: 8 }, special: { name: '끌어당기는 작살·극', dmg: 1.7, stun: 0.9 } },
     roll: ['hunt', 'escort'],
   },
   runecarver: {
-    opt: { name: '룬 돌판', kind: 'fill', desc: '공격 +12%; 맞힌 적 3초 받는 피해 +8%', self: { atk: 0.12 }, onHit: { mark: [0.08, 3] } },
+    opt: { name: '룬 돌판', kind: 'fill', desc: '공격 +12%; 맞힌 적 3초 받는 피해 +8%', self: { atk: 1.12 }, onHit: { mark: [0.08, 3] } },
     cmd: { name: '서리 룬', desc: '용병단 받는 피해 -4%, 기절 저항 15%', aura: [{ r: 'group', dr: 0.04, stunRes: 0.15 }], types: ['magic', 'defense'] },
     own: { name: '새김의 집중', desc: '특기 뒤 기본기 2번 피해 ×1.25', afterSpecial: { n: 2, dmgMul: 1.25 } },
     up: { basic: { name: '룬 화살·극', dmg: 1.25, cd: 1.25 }, special: { name: '룬 결계·극', buff: { def: 0.35, stunRes: 0.6, dur: 7 }, aoe: 56 } },
@@ -863,7 +863,7 @@ Object.assign(HERO_REWARDS, {
     roll: ['magic', 'siege'],
   },
   whiteblade: {
-    opt: { name: '이 빠진 명검', kind: 'fill', desc: '체력 +15%; 체력 40% 이하 받는 피해 -25%', self: { hp: 0.15 }, lowHp: { at: 0.4, dr: 0.25 } },
+    opt: { name: '이 빠진 명검', kind: 'fill', desc: '체력 +15%; 체력 40% 이하 받는 피해 -25%', self: { hp: 1.15 }, lowHp: { at: 0.4, dr: 0.25 } },
     cmd: { name: '검객의 눈', desc: '용병단 공격 +5%, 빈사 추가 피해 +4%', aura: [{ r: 'group', atk: 0.05, exec: 0.04 }], types: ['battle', 'raid'] },
     own: { name: '백 번의 결투', desc: '처치마다 공격 +6% (4번)', onKill: { atk: 0.06, max: 4 } },
     up: { basic: { name: '백발의 일섬·극', dmg: 1.45, cd: 0.8 }, special: { name: '결투 선언·극', dmg: 2.4, exec: 0.7, stun: 0.5 } },
