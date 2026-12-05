@@ -2692,3 +2692,42 @@ SPOT: #f2c94c (운하 대점액 금색 눈).
 
 자체 기술 통과. 견본 2장만 납품. 나머지 10장은 승인 대기.
 ## G73 — REVIEW (견본)
+
+## G72 — 일반 단원 정지 전신 틀: 승인 뒤 본편 18장 (2차)
+
+기준: 총괄 승인 기록 `abb31ca`, 등록 견본 `e49ebe4`. 승인된 warrior_s_1·mage_l_1 원본은 수정하지 않음.
+정지 대기 1자세만. 공격·피격·걷기·달리기 원본이나 게임 코드·등록·변환물은 올리지 않음.
+REFERENCES LOADED: 바렌 원본·게임 시트, 승인된 전사와 마법사 견본, 5직업 기본 시트, 아래 18장과 이름이 같은 등록 128px 초상 → 모두 ok (정본 abb31ca SHA 대조, 눈으로 확인).
+CHECK: 정본 도구 `check_delivery.py` 및 `sheets.py --dry-run` 모두 통과. 배경 #00FF00, 1024×1024, y870 한 자세, 열쇠 15/15. 변환 PNG의 첫칸과 40칸, 피부 3×머리 3 미리보기를 확인.
+
+| 파일(stem) | CHECK(원문) | 비열쇠 ↔ 열쇠 최소 거리 | 게임 크기 96 / 40 실루엣 |
+|---|---|---:|---|
+| `sheet_merc_warrior_s_2` | `RESULT: PASS` | 42.72 | 35×68 / 16×29 |
+| `sheet_merc_warrior_l_1` | `RESULT: PASS` | 43.20 | 36×68 / 16×29 |
+| `sheet_merc_warrior_l_2` | `RESULT: PASS` | 43.20 | 35×68 / 16×29 |
+| `sheet_merc_archer_s_1` | `RESULT: PASS` | 43.59 | 31×66 / 15×28 |
+| `sheet_merc_archer_s_2` | `RESULT: PASS` | 41.53 | 33×66 / 15×28 |
+| `sheet_merc_archer_l_1` | `RESULT: PASS` | 42.83 | 31×66 / 14×28 |
+| `sheet_merc_archer_l_2` | `RESULT: PASS` | 42.59 | 32×66 / 15×28 |
+| `sheet_merc_cleric_s_1` | `RESULT: PASS` | 43.10 | 34×66 / 16×28 |
+| `sheet_merc_cleric_s_2` | `RESULT: PASS` | 42.40 | 35×66 / 16×28 |
+| `sheet_merc_cleric_l_1` | `RESULT: PASS` | 42.95 | 33×66 / 15×28 |
+| `sheet_merc_cleric_l_2` | `RESULT: PASS` | 42.47 | 35×66 / 16×28 |
+| `sheet_merc_rogue_s_1` | `RESULT: PASS` | 44.74 | 32×66 / 15×28 |
+| `sheet_merc_rogue_s_2` | `RESULT: PASS` | 44.02 | 35×66 / 16×28 |
+| `sheet_merc_rogue_l_1` | `RESULT: PASS` | 43.14 | 30×66 / 14×28 |
+| `sheet_merc_rogue_l_2` | `RESULT: PASS` | 43.19 | 30×66 / 14×28 |
+| `sheet_merc_mage_s_1` | `RESULT: PASS` | 42.56 | 31×71 / 15×31 |
+| `sheet_merc_mage_s_2` | `RESULT: PASS` | 41.30 | 29×71 / 14×31 |
+| `sheet_merc_mage_l_2` | `RESULT: PASS` | 41.48 | 33×71 / 15×31 |
+
+DEVIATIONS: (a) 가이드의 우측 3/4·대기 한 자세·발 y870: none. (b) 같은 번호 초상에서 머리·나이·장비를 따르되 작은 직업 장비의 끈·버클·주름은 단순화. (c) CONFIRMED/MUST SURVIVE: none. 궁수 활과 지팡이 나무, 몇몇 회색 수염은 고정색.
+RISKS AT GAME SIZE: 40칸에서 눈썹·주근깨·세부 수염이나 활시위·단검 끝은 눌릴 수 있음. 도적 어두운 머리와 두건, 궁수 어두운 활은 길드 홀 밤 배경에서 분리해서 보이는지 확인 권장. 실제 게임 등록 전이라 낮·밤 화면은 미확인. 로컬 dry-run 숨쉬기 생성기는 대체 1px 들썩임을 사용; 확인 기준은 첫 정지 칸.
+PROPOSALS: 등록 후 같은 번호 초상과 용병단 행·의뢰 보고서·길드 홀 주야를 나란히 확인. 기본 아이콘 전투와 전투 모션 보류는 그대로.
+
+## 판정 — G72 (2차)
+- 18/18 규격 PASS, 18/18 건식 변환 성공; 비열쇠 색 최소 거리 41.30, 18장 모두 열쇠 15값.
+- 전체 미리보기 `review/g72_bulk.png`, 초상과 팔레트별 검수표 `review/g72_{warrior,archer,cleric,rogue,mage}.png`.
+
+## G72 — REVIEW (나머지 18장)
+- 견본 2장 포함 총 20종. 나머지 18장과 미리보기만 전달. 게임 등록은 총괄.
