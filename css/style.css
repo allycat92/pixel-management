@@ -864,3 +864,7 @@ img.art { image-rendering: pixelated; display: block; }
 /* 대장 카드: 영입 난이도 */
 .cap-diff { margin: 4px 0; }
 .cap-diff-tag { background: #3b2f55; color: #f0e2ff; white-space: nowrap; }
+/* 유닛 개성화 v2 범용 특성 칩: 긍정·특화·부정 (js/unit_rules.js NAT_TRAITS) */
+.trait.trait-pos { border-color: #4f8a5b; color: #b9e6c0; }
+.trait.trait-spec { border-color: #8a7a3f; color: #f0dc9a; }
+.trait.trait-neg { border-color: #8a4646; color: #e6b0b0; }
