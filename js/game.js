@@ -593,16 +593,19 @@ const Game = {
     return this.heroTwo(key) && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
   },
   heroIdx(m) { return this.heroIdxOf(m.hero, this.heroCh(m)); },
-  // 다음 장을 마치면 오를 레벨 상한 — 다음 장이 없거나 상한이 더 오르지 않으면 null. 「상한 — 이야기 필요」·「이야기를 진행해야 성장합니다」·
-  // 「(다음 장: 상한 N)」 안내는 모두 이것을 본다 (3장 덤 이야기가 남은 Lv60 영웅에게 이야기가 필요하다고 하지 않게)
-  heroNextCap(m) {
+  // 남은 장을 마치면 오를 레벨 상한 — 지금 상한보다 높아지는 가장 가까운 장의 상한, 남은 장 어디서도 오르지 않으면 null.
+  // 「상한 — 이야기 필요」·「이야기를 진행해야 성장합니다」 안내는 이것을 본다 (3장 덤 이야기가 남은 Lv60 영웅에게 이야기가 필요하다고 하지 않게).
+  // 다음 장만 보면 안 된다: 합류 Lv18 영웅(band 5)은 0장 상한 max(10,18)=18 · 1장 뒤 max(15,18)=18 이라 2·3장(20·60)을 놓친다.
+  // onlyNext — 「(다음 장: 상한 N)」 줄은 바로 다음 장이 상한을 올릴 때만 적는다
+  heroNextCap(m, onlyNext) {
     if (!m.hcls || !m.hero || !HEROES[m.hero]) return null;
-    const ch = this.heroCh(m);
-    if (ch >= this.heroStoryLength(m)) return null;
-    let cap;
-    if (this.heroPace()) cap = Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, ch + 1)], m.joinLv || 0);
-    else { const C = this.lvT().caps; cap = (C ? C.hero : HERO_CAPS)[ch + 1]; }
-    return cap != null && cap > this.levelCap(m) ? cap : null;
+    const ch = this.heroCh(m), len = this.heroStoryLength(m), now = this.levelCap(m);
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS);
+    for (let j = ch + 1; j <= (onlyNext ? Math.min(ch + 1, len) : len); j++) {
+      const cap = C ? C[j] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && cap > now) return cap;
+    }
+    return null;
   },
   // 굴림 판정의 영웅 배율: 새 판은 장 색인의 힘 예산, 옛 판은 각성 ×1.15
   heroMul(m) {

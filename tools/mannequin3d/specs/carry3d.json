@@ -1245,6 +1245,7 @@
     },
     "marisol": {
       "sheet": "sheet/hero/marisol",
+      "hold": "주인 12-05 「당연히 화약무기」: 권총(쌍권총)·대포만, 활 없음. 아래 props(활)·notes·summary_ko 는 옛 활 시트(art/inbox/sheet_hero_marisol.png)에서 잰 것이라 쓰지 않는다 - 권총 시트를 다시 그려 등록한 뒤 손에 든 권총을 다시 재어 props·notes 를 고치고 이 줄을 지운다 (request.py 는 hold 가 있으면 가이드를 만들지 않는다)",
       "gait": "run_light",
       "fit_override": {
         "top": 460

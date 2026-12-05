@@ -219,8 +219,8 @@ const UI = (() => {
     const total = Game.heroStoryLength(m);
     if (Game.heroPace()) {
       // 영웅 개편 판 (HERO_PACE): 장은 레벨 관문 + 가벼운 인연, 상한·성장률은 장 색인 표 (옛 HERO_CAPS 를 보이던 버그 고침)
-      // 다음 장 상한은 Game.heroNextCap (장 색인 표·idx2·3장 판을 한곳에서) — 상한이 더 오르지 않는 장(옛 2장 체계 영웅의 3장 덤)은 적지 않는다
-      const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0, nextCap = Game.heroNextCap(m);
+      // 다음 장 상한은 Game.heroNextCap(m, true) (장 색인 표·idx2·3장 판을 한곳에서) — 바로 다음 장이 상한을 올리지 않으면(옛 2장 체계 영웅의 3장 덤, 합류 Lv18 영웅의 1장) 적지 않는다
+      const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0, nextCap = Game.heroNextCap(m, true);
       return el('div', { class: 'hero-line' },
         el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
         next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
