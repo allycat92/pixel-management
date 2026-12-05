@@ -5,7 +5,7 @@
 > 그림 쪽은 **핵심 자세 4개를 한 줄로** 크게 그리기만 한다. 칸 자르기·축소·팔레트·숨쉬기 루프·시트 조립·게임 등록은
 > 코드 쪽이 `python3 tools/art/sheets.py`로 한다. 걷기·돌진·피격 번쩍임·스킬 효과는 게임 엔진이 그린다.
 
-총 74장 · 결과물은 `art/inbox/<file>`에 PNG로 넣는다.
+총 104장 · 결과물은 `art/inbox/<file>`에 PNG로 넣는다.
 
 ## 진행 순서 (주인과 합의한 것)
 
@@ -495,6 +495,186 @@ Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, mult
 
 </details>
 
+### 토르비 — 얼음 방패 처녀 (얼음 방패 처녀)
+- 파일: `sheet_hero_torbi.png` · id: `sheet/hero/torbi` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_torbi.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_torbi.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 토르비: young northern shieldmaiden, long pale blonde hair, frost-rimmed round shield, fur-trimmed northern leathers, one-handed axe. Class: 얼음 방패 처녀 (warrior). Colors: skin #f5d6b8, hair #e8e4d8 (long), outfit main color #9fc4dc, accent color #e8eef2. Weapon: sword. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, young northern shieldmaiden, long pale blonde hair, frost-rimmed round shield, fur-trimmed northern leathers, one-handed axe, silver outfit, white trim, helmet, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 하이다 — 초원 매사냥꾼 (초원 매사냥꾼)
+- 파일: `sheet_hero_haida.png` · id: `sheet/hero/haida` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_haida.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_haida.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 하이다: steppe woman in her twenties, long black hair, a grey hawk on her shoulder, hawk-feather quiver, short bow. Class: 초원 매사냥꾼 (archer). Colors: skin #c68a5c, hair #2b1d14 (long), outfit main color #a8764e, accent color #e8d5a3. Weapon: bow. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1girl, solo, steppe woman in her twenties, long black hair, a grey hawk on her shoulder, hawk-feather quiver, short bow, tan outfit, grey trim, headband, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 마르바 — 늪의 산파 마녀 (늪의 산파 마녀)
+- 파일: `sheet_hero_morga.png` · id: `sheet/hero/morga` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_morga.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_morga.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 마르바: old swamp midwife witch, long dark hair streaked with grey, damp moss-green cloak, a bone flute and bundles of herbs. Class: 늪의 산파 마녀 (mage). Colors: skin #b8c8a0, hair #3b3346 (long), outfit main color #3f5a3a, accent color #b8f0b8. Weapon: staff. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, old swamp midwife witch, long dark hair streaked with grey, damp moss-green cloak, a bone flute and bundles of herbs, olive outfit, silver trim, hood, holding staff, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 피오 — 현상금 사냥꾼 (현상금 사냥꾼)
+- 파일: `sheet_hero_pio.png` · id: `sheet/hero/pio` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_pio.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_pio.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 피오: lean bounty hunter man in his thirties, short brown hair, worn travel coat, a bundle of wanted posters, dagger. Class: 현상금 사냥꾼 (rogue). Colors: skin #e0ac7e, hair #8c5a2b, outfit main color #4a3a2a, accent color #d9a441. Weapon: dagger. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, lean bounty hunter man in his thirties, short brown hair, worn travel coat, a bundle of wanted posters, dagger, brown outfit, gold trim, hat, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 이삭 — 전투 수도사 (전투 수도사)
+- 파일: `sheet_hero_isaac.png` · id: `sheet/hero/isaac` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_isaac.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_isaac.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 이삭: battle monk man in his thirties, short black hair, simple monk habit with gauntlets, heavy iron prayer beads wrapped around his fists. Class: 전투 수도사 (cleric). Colors: skin #c68a5c, hair #2b1d14, outfit main color #6b4226, accent color #f2ecd8. Weapon: mace. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, battle monk man in his thirties, short black hair, simple monk habit with gauntlets, heavy iron prayer beads wrapped around his fists, brown outfit, white trim, holding mace, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 벨로크 — 작살 사냥꾼 (작살 사냥꾼)
+- 파일: `sheet_hero_belok.png` · id: `sheet/hero/belok` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_belok.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_belok.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 벨로크: huge whaler man, dark skin, short black hair, salt-stained sea leathers, a long whaling harpoon. Class: 작살 사냥꾼 (warrior). Colors: skin #8d5a3b, hair #1b1420, outfit main color #1a2a4a, accent color #c9ced6. Weapon: sword. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, huge whaler man, dark skin, short black hair, salt-stained sea leathers, a long whaling harpoon, navy outfit, silver trim, headband, holding sword, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 에스벤 — 설원 룬 새김꾼 (설원 룬 새김꾼)
+- 파일: `sheet_hero_esben.png` · id: `sheet/hero/esben` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_esben.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_esben.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 에스벤: young northern rune carver man, long ash-grey hair, fur-lined robe, a stone rune tablet glowing with blue lines and a small chisel. Class: 설원 룬 새김꾼 (mage). Colors: skin #f5d6b8, hair #c9c2b8 (long), outfit main color #3a4a6b, accent color #7fd6e8. Weapon: staff. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, young northern rune carver man, long ash-grey hair, fur-lined robe, a stone rune tablet glowing with blue lines and a small chisel, dark blue outfit, silver trim, hood, holding staff, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 오필 — 궁정 연금술사 (궁정 연금술사)
+- 파일: `sheet_hero_ophil.png` · id: `sheet/hero/ophil` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_ophil.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_ophil.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 오필: court alchemist man in his thirties, short dark-red hair, scorched pince-nez, leather satchel full of clinking potion bottles. Class: 궁정 연금술사 (cleric). Colors: skin #f2c9a0, hair #8c2f2f, outfit main color #5a2430, accent color #f39c12. Weapon: mace. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, court alchemist man in his thirties, short dark-red hair, scorched pince-nez, leather satchel full of clinking potion bottles, brown outfit, orange trim, hat, holding mace, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 이반 — 백발 검객 (백발 검객)
+- 파일: `sheet_hero_ivan.png` · id: `sheet/hero/ivan` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_ivan.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_ivan.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 이반: white-haired swordsman in his fifties, long white hair tied back, plain duelist clothes, a single notched longsword. Class: 백발 검객 (warrior). Colors: skin #e0ac7e, hair #e8e4d8 (long), outfit main color #e8e4d8, accent color #5c606a. Weapon: sword. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, white-haired swordsman in his fifties, long white hair tied back, plain duelist clothes, a single notched longsword, white outfit, slate grey trim, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
+### 카르딘 — 잿빛 용 사냥꾼 (잿빛 용 사냥꾼)
+- 파일: `sheet_hero_kardin.png` · id: `sheet/hero/kardin` · 생성: 1536x1024 1x4 띠 · 게임: 80x80 cells, body ~64px · 참고: `art/inbox/hero_kardin.png`
+- 후처리: `python3 tools/art/sheets.py art/inbox/sheet_hero_kardin.png` (요청서의 scale 0.1654 · cell 96를 그대로 쓴다)
+
+```
+Battle sprite of 카르딘: grim dragon hunter man in his forties, short grey hair, ash-grey coat smelling of volcanic ash, heavy dragon-bone crossbow. Class: 잿빛 용 사냥꾼 (archer). Colors: skin #a8764e, hair #5c606a, outfit main color #5c606a, accent color #d6455d. Weapon: bow. Keep the face, hair and outfit of the reference portrait. Match the approved style anchor art/inbox/sheet_captain_blademaster.png on the art-inbox branch: its rendering, outline, palette treatment, lighting and character scale. FORMAT: one PNG, 1536x1024 (landscape). The SAME character drawn FOUR times in ONE horizontal row, evenly spaced, left to right: (1) idle battle-ready stance, (2) attack wind-up (weapon drawn back / spell gathering), (3) attack strike at full extension, (4) hit reaction (recoiling backwards, wincing). Every copy: full body head to toe, SAME size and SAME scale, all four pairs of feet standing on ONE common horizontal baseline at about 85% of the image height, each figure about 40% of the image height (the same character scale as the style anchor), generous empty space around each figure; figures and weapons never touch or overlap each other or the image border. All four face RIGHT in a front three-quarter view. STYLE: high-quality HD pixel art for a modern 2D fantasy tactics game; humanoids are 4 heads tall (head = 1/4 of the standing height; NOT chibi), creatures keep natural proportions at the same pixel scale; wide dynamic stance with bent knees, light from the upper left, readable silhouette, muted hue-shifted palette (shadows shift toward purple/blue, highlights toward warm yellow), dark desaturated (NOT pure black) outline used selectively, soft rim light on one side, flat cel shading with 2-3 tones, crisp pixel clusters, no anti-aliasing blur. BACKGROUND: perfectly flat solid magenta #FF00FF everywhere (chroma key), no gradient, no floor, no cast shadow, no scenery. NO text, labels, numbers, frames, grid lines, watermark, and NO effects outside the body (no slash trails, sparks, dust, glow, motion lines).
+```
+
+<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
+
+```
+1boy, solo, grim dragon hunter man in his forties, short grey hair, ash-grey coat smelling of volcanic ash, heavy dragon-bone crossbow, slate grey outfit, tan trim, helmet, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+
+Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
+```
+
+</details>
+
 ## 4. 지역 몬스터 1차 (창설 후보 9명 다음)
 
 ### 1. 몬스터 — 해골 병사
@@ -904,6 +1084,168 @@ Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, mult
 ```
 
 </details>
+
+## 4. 보스 전투 시트 (G65·A16, 등록됨 — 다시 납품할 때만)
+
+### 1. 보스 — 잿빛 늑대왕
+- 파일: `sheet_monster_잿빛 늑대왕.png` · id: `sheet/monster/잿빛 늑대왕` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_ash-wolf-king.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_잿빛 늑대왕.png'` (요청서의 scale 0.1654 · cell 112 · 2x2 · 점 색 #d6455d를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (잿빛 늑대왕): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_잿빛 늑대왕.png (the game file is assets/art/sheets/sheet_monster_ash-wolf-king.png). Spot colours (eyes) that must stay exactly: #d6455d.
+```
+
+### 2. 보스 — 망자왕 할바르
+- 파일: `sheet_monster_망자왕 할바르.png` · id: `sheet/monster/망자왕 할바르` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_halvar.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_망자왕 할바르.png'` (요청서의 scale 0.1654 · cell 112 · 점 색 #7ef0ff를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (망자왕 할바르): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_망자왕 할바르.png (the game file is assets/art/sheets/sheet_monster_halvar.png). Spot colours (eyes) that must stay exactly: #7ef0ff.
+```
+
+### 3. 보스 — 무덤지기 기사
+- 파일: `sheet_monster_무덤지기 기사.png` · id: `sheet/monster/무덤지기 기사` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_grave-knight.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_무덤지기 기사.png'` (요청서의 scale 0.1654 · cell 112 · 점 색 #7ed3c8를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (무덤지기 기사): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_무덤지기 기사.png (the game file is assets/art/sheets/sheet_monster_grave-knight.png). Spot colours (eyes) that must stay exactly: #7ed3c8.
+```
+
+### 4. 보스 — 운하 대점액
+- 파일: `sheet_monster_운하 대점액.png` · id: `sheet/monster/운하 대점액` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_canal-slime.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_운하 대점액.png'` (요청서의 scale 0.1654 · cell 112 · 2x2 · 점 색 #f2c94c를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (운하 대점액): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_운하 대점액.png (the game file is assets/art/sheets/sheet_monster_canal-slime.png). Spot colours (eyes) that must stay exactly: #f2c94c.
+```
+
+### 5. 보스 — 폭풍 하피 여왕
+- 파일: `sheet_monster_폭풍 하피 여왕.png` · id: `sheet/monster/폭풍 하피 여왕` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_storm-harpy-queen.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_폭풍 하피 여왕.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (폭풍 하피 여왕): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_폭풍 하피 여왕.png (the game file is assets/art/sheets/sheet_monster_storm-harpy-queen.png).
+```
+
+### 6. 보스 — 고목 트롤
+- 파일: `sheet_monster_고목 트롤.png` · id: `sheet/monster/고목 트롤` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_elder-troll.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_고목 트롤.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (고목 트롤): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_고목 트롤.png (the game file is assets/art/sheets/sheet_monster_elder-troll.png).
+```
+
+### 7. 보스 — 붉은 와이번 어미
+- 파일: `sheet_monster_붉은 와이번 어미.png` · id: `sheet/monster/붉은 와이번 어미` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_red-wyvern-mother.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_붉은 와이번 어미.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (붉은 와이번 어미): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_붉은 와이번 어미.png (the game file is assets/art/sheets/sheet_monster_red-wyvern-mother.png).
+```
+
+### 8. 보스 — 소금 벌레 군주
+- 파일: `sheet_monster_소금 벌레 군주.png` · id: `sheet/monster/소금 벌레 군주` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_salt-worm-lord.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_소금 벌레 군주.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (소금 벌레 군주): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_소금 벌레 군주.png (the game file is assets/art/sheets/sheet_monster_salt-worm-lord.png).
+```
+
+### 9. 보스 — 고블린 왕
+- 파일: `sheet_monster_고블린 왕.png` · id: `sheet/monster/고블린 왕` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_goblin-king.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_고블린 왕.png'` (요청서의 scale 0.1654 · cell 112를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (고블린 왕): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_고블린 왕.png (the game file is assets/art/sheets/sheet_monster_goblin-king.png).
+```
+
+### 10. 보스 — 거미 여왕
+- 파일: `sheet_monster_거미 여왕.png` · id: `sheet/monster/거미 여왕` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_spider-queen.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_거미 여왕.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (거미 여왕): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_거미 여왕.png (the game file is assets/art/sheets/sheet_monster_spider-queen.png).
+```
+
+### 11. 보스 — 늪의 마녀
+- 파일: `sheet_monster_늪의 마녀.png` · id: `sheet/monster/늪의 마녀` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_swamp-witch.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_늪의 마녀.png'` (요청서의 scale 0.1654 · cell 112 · 배치 4x1를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (늪의 마녀): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_늪의 마녀.png (the game file is assets/art/sheets/sheet_monster_swamp-witch.png).
+```
+
+### 12. 보스 — 모래 폭군
+- 파일: `sheet_monster_모래 폭군.png` · id: `sheet/monster/모래 폭군` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_sand-tyrant.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_모래 폭군.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (모래 폭군): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_모래 폭군.png (the game file is assets/art/sheets/sheet_monster_sand-tyrant.png).
+```
+
+### 13. 보스 — 서리 거인 왕
+- 파일: `sheet_monster_서리 거인 왕.png` · id: `sheet/monster/서리 거인 왕` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_frost-giant-king.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_서리 거인 왕.png'` (요청서의 scale 0.1654 · cell 112를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (서리 거인 왕): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_서리 거인 왕.png (the game file is assets/art/sheets/sheet_monster_frost-giant-king.png).
+```
+
+### 14. 보스 — 고룡 이그니스
+- 파일: `sheet_monster_고룡 이그니스.png` · id: `sheet/monster/고룡 이그니스` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_ignis.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_고룡 이그니스.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (고룡 이그니스): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_고룡 이그니스.png (the game file is assets/art/sheets/sheet_monster_ignis.png).
+```
+
+### 15. 보스 — 마왕 베르녹스
+- 파일: `sheet_monster_마왕 베르녹스.png` · id: `sheet/monster/마왕 베르녹스` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_vernox.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_마왕 베르녹스.png'` (요청서의 scale 0.1654 · cell 112를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (마왕 베르녹스): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_마왕 베르녹스.png (the game file is assets/art/sheets/sheet_monster_vernox.png).
+```
+
+### 16. 보스 — 썩은 뿌리 모르그라스
+- 파일: `sheet_monster_썩은 뿌리 모르그라스.png` · id: `sheet/monster/썩은 뿌리 모르그라스` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_morgras.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_썩은 뿌리 모르그라스.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (썩은 뿌리 모르그라스): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_썩은 뿌리 모르그라스.png (the game file is assets/art/sheets/sheet_monster_morgras.png).
+```
+
+### 17. 보스 — 가라앉은 왕 탈라쿤
+- 파일: `sheet_monster_가라앉은 왕 탈라쿤.png` · id: `sheet/monster/가라앉은 왕 탈라쿤` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_talakun.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_가라앉은 왕 탈라쿤.png'` (요청서의 scale 0.1654 · cell 112를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (가라앉은 왕 탈라쿤): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_가라앉은 왕 탈라쿤.png (the game file is assets/art/sheets/sheet_monster_talakun.png).
+```
+
+### 18. 보스 — 천 개의 침 여왕 사하르
+- 파일: `sheet_monster_천 개의 침 여왕 사하르.png` · id: `sheet/monster/천 개의 침 여왕 사하르` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_sahar.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_천 개의 침 여왕 사하르.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (천 개의 침 여왕 사하르): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_천 개의 침 여왕 사하르.png (the game file is assets/art/sheets/sheet_monster_sahar.png).
+```
+
+### 19. 보스 — 거인왕 고르무드
+- 파일: `sheet_monster_거인왕 고르무드.png` · id: `sheet/monster/거인왕 고르무드` · 생성: 1536x1024 1x4 띠 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_gormud.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_거인왕 고르무드.png'` (요청서의 scale 0.1654 · cell 112를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (거인왕 고르무드): keep the delivered design, the four poses and the 1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_거인왕 고르무드.png (the game file is assets/art/sheets/sheet_monster_gormud.png).
+```
+
+### 20. 보스 — 이름 없는 별의 그림자
+- 파일: `sheet_monster_이름 없는 별의 그림자.png` · id: `sheet/monster/이름 없는 별의 그림자` · 생성: 1536x1024 2x2 격자 · 게임: 112x112 cells, body ~64px · 게임 파일: `assets/art/sheets/sheet_monster_nameless-star.png`
+- 후처리: `python3 tools/art/sheets.py 'art/inbox/sheet_monster_이름 없는 별의 그림자.png'` (요청서의 scale 0.1654 · cell 112 · 2x2를 그대로 쓴다)
+
+```
+Touch-up / redelivery of the registered boss battle sheet (이름 없는 별의 그림자): keep the delivered design, the four poses and the 2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). Deliver as art/inbox/sheet_monster_이름 없는 별의 그림자.png (the game file is assets/art/sheets/sheet_monster_nameless-star.png).
+```
 
 ## 5. 나머지 대장 (창설 후보 9명 다음)
 
@@ -1350,7 +1692,7 @@ Battle sprite of 레오폴트, a mercenary captain: zealous man in his forties, 
 <details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>
 
 ```
-1boy, solo, zealous man in his forties, BARE HEAD (no hood, no cowl), short swept-back dark-red hair, faint burn scar along the jaw, cream and gold high-collared fire-mage vestments with orange flame trim, raised open right palm with a small living flame hovering above it, a plain staff with a small sun-disc head resting against his left shoulder (no torch, no brazier, no burning staff head), white outfit, orange trim, hood, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
+1boy, solo, zealous man in his forties, BARE HEAD (no hood, no cowl), short swept-back dark-red hair, faint burn scar along the jaw, cream and gold high-collared fire-mage vestments with orange flame trim, raised open right palm with a small living flame hovering above it, a plain staff with a small sun-disc head resting against his left shoulder (no torch, no brazier, no burning staff head), white outfit, orange trim, four heads tall, full body, three-quarter view, facing right, wide stance, bent knees, fighting stance, muted colors, desaturated, dark fantasy, game sprite, pixel art, simple background, flat magenta background, no shadow
 
 Negative: lowres, bad anatomy, bad hands, text, watermark, signature, logo, multiple views, reference sheet, cropped, out of frame, blurry, background scenery, floor, ground shadow, drop shadow, extra arms, extra legs, gradient background
 ```

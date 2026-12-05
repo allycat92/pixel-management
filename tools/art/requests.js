@@ -1,5 +1,5 @@
 // 그림 요청서 생성기: 게임 데이터(외형·직업·사연)에서 그림 요청서를 만든다.
-// 실행: node tools/art/requests.js  → art/requests/phase{1,2,3}.json / .md
+// 실행: node tools/art/requests.js  → art/requests/phase{1,2,3}.json / .md (phase1 은 끝난 요청서 — 내용이 달라지면 --phase1 일 때만 다시 쓴다)
 //       node tools/art/requests.js --standee  → art/requests/standee.json / .md (정지 전신 도트: 주점 주인·일반 단원 틀·지역 보스)
 //   1단계 초상화·이벤트, 2단계 배경, 3단계 전투 캐릭터 시트 (tools/art/sheets.py 가 처리)
 'use strict';
@@ -173,6 +173,17 @@ const HERO_FIGURE = {
   astel: 'young man scholar-mage, glasses, purple robes with gold embroidery, floating spellbook',
   marisol: 'woman pirate captain in her thirties, tricorn hat, navy coat, a flintlock pistol in hand and a second one at the hip, powder horn and cannon-fuse cord on the belt',   // 화약 무기만 (주인 12-05 「당연히 화약무기」 — 11-26 의 「활은 등에 멘 소품」 철회)
   oswin: 'old knight commander, grey hair, rusted silver plate armor with a faded royal crest',
+  // 새 영웅 10명 (2026-12-05 hero rework §5.2): js/content.js HEROES 의 소개 글·docs/agents/tasks/A12 표 (초상 G61) 에서 옮긴 최소 설정
+  torbi: 'young northern shieldmaiden, long pale blonde hair, frost-rimmed round shield, fur-trimmed northern leathers, one-handed axe',
+  haida: 'steppe woman in her twenties, long black hair, a grey hawk on her shoulder, hawk-feather quiver, short bow',
+  morga: 'old swamp midwife witch, long dark hair streaked with grey, damp moss-green cloak, a bone flute and bundles of herbs',
+  pio: 'lean bounty hunter man in his thirties, short brown hair, worn travel coat, a bundle of wanted posters, dagger',
+  isaac: 'battle monk man in his thirties, short black hair, simple monk habit with gauntlets, heavy iron prayer beads wrapped around his fists',
+  belok: 'huge whaler man, dark skin, short black hair, salt-stained sea leathers, a long whaling harpoon',
+  esben: 'young northern rune carver man, long ash-grey hair, fur-lined robe, a stone rune tablet glowing with blue lines and a small chisel',
+  ophil: 'court alchemist man in his thirties, short dark-red hair, scorched pince-nez, leather satchel full of clinking potion bottles',
+  ivan: 'white-haired swordsman in his fifties, long white hair tied back, plain duelist clothes, a single notched longsword',
+  kardin: 'grim dragon hunter man in his forties, short grey hair, ash-grey coat smelling of volcanic ash, heavy dragon-bone crossbow',
 };
 
 const STYLE_TAIL = 'Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).';
@@ -257,7 +268,18 @@ phase2.push({
 });
 
 const out = { version: 1, phase: 1, inbox: 'art/inbox/', items };
-fs.writeFileSync(path.join(ROOT, 'art/requests/phase1.json'), JSON.stringify(out, null, 2) + '\n');
+// 1단계(초상화·이벤트)는 끝난 요청서다: 그 뒤의 초상(새 영웅 G61·일반 단원 G63 …)은 docs/agents/tasks/ 일감으로 따로 나갔고,
+// 게임 데이터(대장 소개 글 등)가 바뀌어도 이미 그린 그림의 요청 글을 다시 쓰지 않는다. 내용이 달라지면 `--phase1` 을 줄 때만 쓴다.
+const PHASE1_REWRITE = process.argv.includes('--phase1');
+const phase1Kept = [];
+function writePhase1(rel, text) {
+  const f = path.join(ROOT, rel);
+  let old = null;
+  try { old = fs.readFileSync(f, 'utf8'); } catch (e) { /* 처음 만들 때 */ }
+  if (old !== null && old !== text && !PHASE1_REWRITE) { phase1Kept.push(rel); return; }
+  fs.writeFileSync(f, text);
+}
+writePhase1('art/requests/phase1.json', JSON.stringify(out, null, 2) + '\n');
 
 const md = [
   '# 그림 요청서 — 1단계 (초상화 + 이벤트 그림)',
@@ -275,8 +297,9 @@ items.forEach((it) => {
   if (sec !== cur) { md.push(sec, ''); cur = sec; }
   md.push(`### ${it.name}`, `- 파일: \`${it.file}\` · 생성 크기: ${it.size} · 게임 내 크기: ${it.out}`, '', '```', it.prompt, '```', '');
 });
-fs.writeFileSync(path.join(ROOT, 'art/requests/phase1.md'), md.join('\n'));
-console.log(`requests: ${items.length} items`);
+writePhase1('art/requests/phase1.md', md.join('\n'));
+console.log(phase1Kept.length ? `phase1 kept as committed: ${phase1Kept.join(', ')} (today's data would give different text, ${items.length} items; --phase1 rewrites)`
+  : `requests: ${items.length} items`);
 
 fs.writeFileSync(path.join(ROOT, 'art/requests/phase2.json'), JSON.stringify({ version: 1, phase: 2, inbox: 'art/inbox/', items: phase2 }, null, 2) + '\n');
 const md2 = [
@@ -587,6 +610,55 @@ MONSTERS.forEach(([enemy, key, look, height, cell]) => {
     nai: nai(`no humans, solo, monster, ${look}`, NAI_MONSTER_TAIL),
   }));
 });
+// 4-3) 보스 전투 시트 (G65 18장 + A16 견본 2장, 12-05 등록됨): 다시 납품(손질)할 때 receive.py · check_delivery.py · sheets.py 가
+//      손 플래그 없이 같은 설정을 쓰게 적어 둔다. art-inbox 의 파일 이름은 한글(sheet_monster_<이름>.png)이고, 게임에는 영문 이름
+//      (game_file, assets/art/sheets/ — manifest 와 같아야 한다)으로 등록한다. 칸 112 · 배율 .1654.
+//      layout: 원본 1536x1024 의 배치 (1x4 띠 = 발 y≈870, 2x2 격자 = 칸마다 발 y≈461). grid: sheets.py 가 띠를 짐작하지 못한 그림 (늪의 마녀: 낫이 떨어진 덩어리).
+//      spots: NOTES 에 적힌 눈 점 색 (A16·G65). standee.json 의 지역 보스 정지 전신(G73, 영문 이름 1x1)과는 다른 파일이다.
+//      [게임 이름, 영문 파일 키, 배치, 점 색, grid]
+const BOSS_SHEETS = [
+  ['잿빛 늑대왕', 'ash-wolf-king', '2x2', ['#d6455d']],
+  ['망자왕 할바르', 'halvar', '1x4', ['#7ef0ff']],
+  ['무덤지기 기사', 'grave-knight', '1x4', ['#7ed3c8']],
+  ['운하 대점액', 'canal-slime', '2x2', ['#f2c94c']],
+  ['폭풍 하피 여왕', 'storm-harpy-queen', '2x2'],
+  ['고목 트롤', 'elder-troll', '2x2'],
+  ['붉은 와이번 어미', 'red-wyvern-mother', '2x2'],
+  ['소금 벌레 군주', 'salt-worm-lord', '2x2'],
+  ['고블린 왕', 'goblin-king', '1x4'],
+  ['거미 여왕', 'spider-queen', '2x2'],
+  ['늪의 마녀', 'swamp-witch', '1x4', null, '4x1'],
+  ['모래 폭군', 'sand-tyrant', '2x2'],
+  ['서리 거인 왕', 'frost-giant-king', '1x4'],
+  ['고룡 이그니스', 'ignis', '2x2'],
+  ['마왕 베르녹스', 'vernox', '1x4'],
+  ['썩은 뿌리 모르그라스', 'morgras', '2x2'],
+  ['가라앉은 왕 탈라쿤', 'talakun', '1x4'],
+  ['천 개의 침 여왕 사하르', 'sahar', '2x2'],
+  ['거인왕 고르무드', 'gormud', '1x4'],
+  ['이름 없는 별의 그림자', 'nameless-star', '2x2'],
+];
+{
+  const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/art/manifest.json'), 'utf8'));
+  BOSS_SHEETS.forEach(([enemy, key, layout, spots, grid], i) => {
+    const id = `sheet/monster/${enemy}`, gameFile = `sheet_monster_${key}.png`, ent = MAN[id];
+    // 등록과 어긋나면(파일 이름·칸) 다시 납품이 다른 파일로 등록된다 — 여기서 멈춘다
+    if (!ent || ent.file !== `assets/art/sheets/${gameFile}` || !ent.sheet || ent.sheet.cell[0] !== 112) {
+      throw new Error(`BOSS_SHEETS: ${id} is not registered as assets/art/sheets/${gameFile} with 112 cells (manifest: ${ent ? ent.file : 'none'})`);
+    }
+    const E = D.ENEMIES[enemy];
+    phase3.push(sheetItem({
+      id, file: `sheet_monster_${enemy}.png`, game_file: gameFile, priority: 4, group: '보스 전투 시트 (G65·A16, 등록됨 — 다시 납품할 때만)', order: i + 1,
+      name: `보스 — ${enemy}`, layout, ...(grid ? { grid } : {}), cell: 112, scale: GPT_SCALE, ...(spots ? { spots } : {}), registered: true, small: false,   // 길드 홀에 서지 않는다: 등록 때도 작은 판 없음
+      ...(E && E.pal ? { colors: E.pal } : {}),
+      prompt: `Touch-up / redelivery of the registered boss battle sheet (${enemy}): keep the delivered design, the four poses and the `
+        + `${layout === '2x2' ? '2x2 grid of equal 768x512 quadrants (top: idle, wind-up; bottom: strike, hit), lowest pixel of each pose on y=461 of its quadrant'
+          : '1x4 strip (idle, wind-up, strike, hit), lowest pixel of every pose on y=870'}, flat #FF00FF background, same pixel scale as the 4-head humans (head 110 px). `
+        + `Deliver as art/inbox/sheet_monster_${enemy}.png (the game file is assets/art/sheets/${gameFile}).`
+        + (spots ? ` Spot colours (eyes) that must stay exactly: ${spots.join(' ')}.` : ''),
+    }));
+  });
+}
 // 5) 나머지 대장 (나중 묶음)
 Object.entries(D.CAPTAINS).forEach(([key, C]) => {
   if (D.STARTER_CAPTAINS.includes(key)) return;
@@ -671,13 +743,13 @@ phase3.forEach((it) => {
   const sec = `## ${it.priority}. ${it.group}${it.after ? ' (창설 후보 9명 다음)' : ''}`;
   if (sec !== cur3) { md3.push(sec, ''); cur3 = sec; }
   md3.push(`### ${it.order ? `${it.order}. ` : ''}${it.name}`,
-    `- 파일: \`${it.file}\` · id: \`${it.id}\` · 생성: ${it.size} ${it.layout || '1x4'} ${it.layout === '2x2' ? '격자' : '띠'} · 게임: ${it.out}${it.ref ? ` · 참고: \`${it.ref}\`` : ''}`,
+    `- 파일: \`${it.file}\` · id: \`${it.id}\` · 생성: ${it.size} ${it.layout || '1x4'} ${it.layout === '2x2' ? '격자' : '띠'} · 게임: ${it.out}${it.game_file ? ` · 게임 파일: \`assets/art/sheets/${it.game_file}\`` : ''}${it.ref ? ` · 참고: \`${it.ref}\`` : ''}`,
     ...(it.package ? [`- 꾸러미: \`${it.package}/\` (README · concept · ${it.guide_layout ? 'guide_layout · guide_scale' : 'guide_strip'})${it.style_anchor ? ` · 화풍 기준: \`${it.style_anchor}\`` : ' · **화풍 기준(앵커): 먼저 그리고 승인 대기**'}`] : []),
     ...(it.tint ? [`- 열쇠 색: 제복 ${it.tint.outfit.join(' ')} · 장식 ${it.tint.accent.join(' ')} (전투에서 진영 색으로 바꿔 칠함)`] : []),
-    ...(it.scale ? [`- 후처리: \`python3 tools/art/sheets.py art/inbox/${it.file}\` (요청서의 scale ${it.scale} · cell ${it.cell}${it.layout === '2x2' ? ' · 2x2' : ''}를 그대로 쓴다)`] : []),
+    ...(it.scale ? [`- 후처리: \`python3 tools/art/sheets.py ${/\s/.test(it.file) ? `'art/inbox/${it.file}'` : `art/inbox/${it.file}`}\` (요청서의 scale ${it.scale} · cell ${it.cell}${it.layout === '2x2' ? ' · 2x2' : ''}${it.grid ? ` · 배치 ${it.grid}` : ''}${it.spots && it.registered ? ` · 점 색 ${it.spots.join(' ')}` : ''}를 그대로 쓴다)`] : []),
     '', '```', it.prompt, '```', '',
-    '<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>', '', '```', it.nai.prompt, '', `Negative: ${it.nai.negative}`,
-    ...(it.nai.seed ? ['', `Seed: ${it.nai.seed}${it.nai.size ? ` · size ${it.nai.size.join('x')}` : ''}`] : []), '```', '', '</details>', '');
+    ...(it.nai ? ['<details><summary>NovelAI 디자인 초안 (한 자세, 게임 그림 아님)</summary>', '', '```', it.nai.prompt, '', `Negative: ${it.nai.negative}`,
+      ...(it.nai.seed ? ['', `Seed: ${it.nai.seed}${it.nai.size ? ` · size ${it.nai.size.join('x')}` : ''}`] : []), '```', '', '</details>', ''] : []));
 });
 fs.writeFileSync(path.join(ROOT, 'art/requests/phase3.md'), md3.join('\n'));
 console.log(`phase3 requests: ${phase3.length} items`);

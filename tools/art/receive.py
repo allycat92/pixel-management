@@ -186,7 +186,9 @@ def review_sheet(sheet, stem, work):
 
 
 def git(*args, binary=False):
-    r = subprocess.run(['git', '-C', ROOT, *args], capture_output=True)
+    # core.quotepath=off: git would print a Korean path as "art/inbox/sheet_monster_\\354..." (quoted, octal), which then
+    # matched neither the art/inbox/ prefix nor the delivered name (G65: 18 boss sheets reported as OUTSIDE art/inbox/)
+    r = subprocess.run(['git', '-c', 'core.quotepath=off', '-C', ROOT, *args], capture_output=True)
     if r.returncode != 0:
         return None
     return r.stdout if binary else r.stdout.decode('utf-8', 'replace').strip()
@@ -201,38 +203,101 @@ def show(rev, path, out):
     return True
 
 
+def request_items():
+    """the sheet requests: art/requests/phase3.json, then standee.json (static one-pose standees: npc / merc templates / region bosses)"""
+    items = []
+    for req in ('phase3.json', 'standee.json'):
+        try:
+            with open(os.path.join(ROOT, 'art', 'requests', req), encoding='utf-8') as f:
+                items += json.load(f).get('items', [])
+        except (OSError, ValueError):
+            pass
+    return items
+
+
 def sheet_args(stem):
     """scale / cell for the dry run: phase3.json (standee.json for sheet/npc, sheet/merc and the static region bosses) decides for
     classes and monsters; captains and heroes use the anchor
     scale and the cell of the already registered sheet (96 unless it was registered bigger)."""
     name = stem + '.png'
-    items = []
-    for req in ('phase3.json', 'standee.json'):   # standee.json: static one-pose standees (npc / merc templates / region bosses)
-        try:
-            items += json.load(open(os.path.join(ROOT, 'art', 'requests', req), encoding='utf-8')).get('items', [])
-        except (OSError, ValueError):
-            pass
-    it = next((i for i in items if i.get('file') == name), {})
+    it = next((i for i in request_items() if i.get('file') == name), {})
     if it.get('scale') or not name.startswith(('sheet_captain_', 'sheet_hero_')):
         return [], it          # phase3.json carries scale / cell / layout (captains and heroes too since 2026-11-26)
     return ['--scale', '0.1654', '--cell', '96'], it
 
 
-def notes_spots(stem, item):
-    """spot colours the artist declared in the newest NOTES section of this file (`SPOT: #rrggbb` / `- 점 색: #rrggbb`)
-    that the request does not carry yet. Without this a declared eye colour is checked by nobody until requests.js is edited."""
-    import re
-    text = git('show', 'origin/art-inbox:art/inbox/NOTES.md') or ''
-    keys = [k for k in (item.get('id'), stem, stem + '.png') if k]
-    found = []
+SPOT_RE = re.compile(r'(?:SPOT|점 색)\s*:\s*', re.I)
+NOTES_FILE_RE = re.compile(r'`([^`/]+?\.png)`')
+NOTES_NOT_A_DELIVERY = ('preview', 'review', 'guide', 'concept', 'compare')
+NAME_PREFIX_RE = re.compile(r'^(?:sheet_)?(?:monster|hero|captain|class|merc|npc|boss|portrait|event)_')
+NAME_STOP = {'몬스터', '보스', 'sheet', 'png'}
+
+
+def _name_tokens(*names):
+    """words that name a file in free NOTES text: '잿빛 늑대왕' -> 잿빛 늑대왕 / 잿빛 / 늑대왕 (the artist writes 「늑대왕 붉은 눈」)"""
+    out = set()
+    for n in names:
+        if not n:
+            continue
+        n = NAME_PREFIX_RE.sub('', re.sub(r'\.png$', '', n.split('/')[-1])).split('(')[0].strip()
+        for w in [n] + re.split(r'[\s_\-—]+', n):
+            w = w.strip()
+            if len(w) >= 2 and w.lower() not in NAME_STOP:
+                out.add(w.lower())
+    return out
+
+
+def spots_from_notes(text, stem, item):
+    """(spot colours declared for THIS file in its newest NOTES section, colours of that section that name no file).
+    A section can cover several files (A16: three sheets, two `SPOT:` lines). A colour belongs to this file when the section
+    names only this file, when its line names this file (「- `boss_blight.png`: ... SPOT: #b5d43a」), or when the words after it
+    name this file (`SPOT: #d6455d (늑대왕 붉은 눈)`). A colour of a multi-file section that names no file is returned as
+    unattributed: it is NOT applied (it used to be applied to every file of the section)."""
+    name = stem + '.png'
+    keys = [k for k in (item.get('id'), stem, name) if k]
+    mine = _name_tokens(stem, item.get('id'), *(str(item.get('name') or '').split(' — ')))
+    found, loose = [], []
+    reqs = None   # the other files' requests (their names), read only for a multi-file section
     for sec in re.split(r'(?m)^## ', text)[1:]:
-        if any(k in sec.split('\n', 1)[0] or k in sec for k in keys):
-            found = re.findall(r'(?im)^\s*(?:-\s*)?(?:SPOT|점 색)\s*:\s*(.+)$', sec) or found
-    cols = []
-    for line in found:
-        cols += [c.lower() for c in re.findall(r'#[0-9a-fA-F]{6}', line)]
+        if not any(k in sec for k in keys):
+            continue
+        others = {f for f in NOTES_FILE_RE.findall(sec) if f != name and not f.startswith(NOTES_NOT_A_DELIVERY)}
+        if others and reqs is None:
+            reqs = {i.get('file'): i for i in request_items()}
+        other_tokens = {f: _name_tokens(f, (reqs.get(f) or {}).get('id'), *str((reqs.get(f) or {}).get('name') or '').split(' — '))
+                        for f in others}
+        got, amb = [], []
+        for line in sec.split('\n'):
+            ms = list(SPOT_RE.finditer(line))
+            line_files = {f for f in NOTES_FILE_RE.findall(line) if not f.startswith(NOTES_NOT_A_DELIVERY)}
+            for i, m in enumerate(ms):
+                seg = line[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(line)]
+                cols = [c.lower() for c in re.findall(r'#[0-9a-fA-F]{6}', seg)]
+                if not cols:
+                    continue
+                if not others:
+                    got += cols                       # the section is about this file only
+                elif line_files:
+                    if name in line_files:
+                        got += cols                   # a per-file line of this file
+                else:
+                    words = re.sub(r'#[0-9a-fA-F]{6}', ' ', seg).lower()
+                    if any(t in words for t in mine):
+                        got += cols
+                    elif not any(t in words for toks in other_tokens.values() for t in toks):
+                        amb += cols                   # names no file: someone has to decide
+        if got or amb:
+            found, loose = got, amb
     known = {str(c).lower() for c in (item.get('spots') or [])}
-    return [c for c in dict.fromkeys(cols) if c not in known]
+    return ([c for c in dict.fromkeys(found) if c not in known],
+            [c for c in dict.fromkeys(loose) if c not in known and c not in found])
+
+
+def notes_spots(stem, item):
+    """spot colours the artist declared for this file in its newest NOTES section (`SPOT: #rrggbb` / `- 점 색: #rrggbb`)
+    that the request does not carry yet. Without this a declared eye colour is checked by nobody until requests.js is edited.
+    Returns (colours, unattributed colours of a multi-file section)."""
+    return spots_from_notes(git('show', 'origin/art-inbox:art/inbox/NOTES.md') or '', stem, item)
 
 
 def dry_run(png, work, extra):
@@ -1082,13 +1147,16 @@ def main():
     has_ase = show('origin/art-inbox', f'art/inbox/{rel}.aseprite', ase) or show('origin/art-inbox', f'art/inbox/aseprite/{stem}.aseprite', ase)
     cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), new, '--work', os.path.join(work, 'seams')]
     extra, item = sheet_args(stem)
-    spots = [] if (sub.startswith('guides') or stem.startswith('check_')) else notes_spots(stem, item)
+    spots, loose = ([], []) if (sub.startswith('guides') or stem.startswith('check_')) else notes_spots(stem, item)
     if spots:
         both = ','.join([str(c) for c in (item.get('spots') or [])] + spots)
         cmd += ['--spot', both]
         extra = extra + ['--spot', both]
         print(f'- spot colour(s) from NOTES, not in the request yet: {" ".join(spots)} - used for this check; '
-              'add them to MON_SPOTS in tools/art/requests.js before registering')
+              'add them to MON_SPOTS / BOSS_SHEETS in tools/art/requests.js before registering')
+    if loose:
+        print(f'- NOTES spot colour(s) {" ".join(loose)} sit in a section about several files and name none of them - NOT used here; '
+              'if one belongs to this file, rerun the dry run with --spot by hand')
     if base:
         cmd += ['--base', base]
     if has_ase:

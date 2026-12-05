@@ -30,7 +30,7 @@
   python3 tools/art/sheets.py --small-only art/inbox/sheet_captain_bard.png   # 등록된 시트에 작은 판(길드 홀용 0.4배 대기 띠)만 붙이기
   옵션: --id ID  --grid CxR  --flip  --height 64 | --scale 0.1654  --cell 96  --colors 40  --work DIR
         --dry-run (manifest 를 건드리지 않음)  --no-register  --aseprite OUT.aseprite  --no-tint
-  요청서 항목의 scale · cell · height · layout(2x2) · tint · spots(눈처럼 작아도 남길 점 색) 를 기본값으로 쓴다 (명령줄 옵션이 우선).
+  요청서 항목의 scale · cell · height · layout(2x2) · grid · tint · spots(눈처럼 작아도 남길 점 색) · game_file(등록 이름) 를 기본값으로 쓴다 (명령줄 옵션이 우선).
 NovelAI 그림은 거부한다 (주인 결정: NovelAI 는 디자인 초안 전용, 게임 그림은 언제나 GPT 를 거친다):
   PNG 메타데이터의 NovelAI 표시, art/concepts/·art/requests/·drafts/ 안의 파일, nai_*.png 이름.
   --allow-draft = 파이프라인 시험용, 언제나 --dry-run 이라 manifest 에 등록할 수 없다.
@@ -1080,6 +1080,9 @@ def process(path, sid, a, reqs):
     elif not grid and not a.poses and req.get('layout') == '1x1':
         grid = (1, 1)   # 정지 전신 도트 (요청서 standee.json): 대기 자세 한 장 — 무기 끝이 떨어져 보여도 자세 하나로
         log('  배치: 요청서의 1x1 (대기 자세 한 장)')
+    elif not grid and not a.poses and req.get('grid'):
+        grid = tuple(int(v) for v in str(req['grid']).lower().split('x'))   # 띠를 짐작하지 못한 그림 (늪의 마녀: 떨어진 낫) — --grid 와 같다
+        log(f'  배치: 요청서의 grid {req["grid"]}')
     CELL = a.cell or req.get('cell') or 80
     ANCHOR = (CELL // 2, CELL - 4)
     height = a.height or req.get('height') or 64
@@ -1251,7 +1254,8 @@ def process(path, sid, a, reqs):
         + ', '.join(f'{t}({b - a_ + 1})' for t, a_, b in tags))
     log(f'  작업 폴더: {wdir}  (미리보기 {prev})')
 
-    small_out = None if a.no_small else make_small(crops[0], klabs[0], keys, roles, spots, idle_scale, pal, a, wdir, tag_name)
+    # 요청서 small: false — 길드 홀에 서지 않는 시트(보스 전투 시트)는 등록 때처럼 작은 판 없이
+    small_out = None if (a.no_small or req.get('small') is False) else make_small(crops[0], klabs[0], keys, roles, spots, idle_scale, pal, a, wdir, tag_name)
 
     if a.aseprite:
         out = a.aseprite
@@ -1264,7 +1268,9 @@ def process(path, sid, a, reqs):
     cmd = [sys.executable, REGISTER, '--id', sid, '--png', png, '--json', js,
            '--anchor', f'{ANCHOR[0]},{ANCHOR[1]}', '--facing', '1']
     if req.get('file') and req.get('id') == sid:
-        cmd += ['--file', req['file']]  # 요청서의 파일 이름 (괴물 id 에는 한글·빈칸이 있어 그대로 파일 이름으로 쓰지 않는다)
+        # 요청서의 파일 이름 (괴물 id 에는 한글·빈칸이 있어 그대로 파일 이름으로 쓰지 않는다). 보스 시트는 art-inbox 이름이 한글이라
+        # 게임 파일 이름(영문)을 game_file 로 따로 적는다
+        cmd += ['--file', req.get('game_file') or req['file']]
     if tint and sid.startswith(('sheet/class/', 'sheet/merc/')):
         for role in (TINT_ROLES if sid.startswith('sheet/merc/') else ('outfit', 'accent')):
             if tint.get(role):
