@@ -3,6 +3,8 @@
 //  2. 위 막대에 「시험」 단추: 지금 판의 규칙 표시, 결전 직전 저장 불러오기(봇이 새 규칙으로 키워 사천왕 결전 의뢰가 걸린 날), 새 규칙으로 새 게임
 'use strict';
 if (typeof PACE_RULES !== 'undefined') PACE_RULES.on = true;
+// 유닛 개성화 v2 (성장률 값 0–120·F~S·특성 칸 2, 12-05) 도 새 게임부터 켠다
+if (typeof UNIT_RULES !== 'undefined') UNIT_RULES.on = true;
 
 window.addEventListener('DOMContentLoaded', () => {
   const SAVE = 'pixel-guild-save-v4';   // js/game.js SAVE_KEY
@@ -18,8 +20,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const ruleText = () => {
     const s = Game.state;
     if (!s) return '불러온 판 없음';
-    const r = s.paceRule || 0;
-    return r >= 5 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전 있음)` : r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음, 섬멸전 없음 — 새 게임을 시작해야 보입니다)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`;
+    const r = s.paceRule || 0, u = s.unitRule === 2 ? ' · 유닛 개성화 있음' : ' · 유닛 개성화 없음';
+    return (r >= 5 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전 있음)` : r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음, 섬멸전 없음 — 새 게임을 시작해야 보입니다)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`) + u;
   };
   const restart = (raw) => {
     try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }

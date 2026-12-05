@@ -417,6 +417,7 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .trait.unique { background: #8a6210; color: #fff4b0; }
 /* 대원 자질 배지 (js/unit_rules.js): E·D 낮음 · C 평균 · B·A·S 높음 */
 .apt { cursor: help; font-weight: bold; }
+.apt-F { background: #3a1a1c; color: #c08080; }
 .apt-E { background: #4a2a2e; color: #d9a0a0; }
 .apt-D { background: #3a3036; color: #c9b4b8; }
 .apt-C { background: #2c2a33; color: #d8d4c8; }
