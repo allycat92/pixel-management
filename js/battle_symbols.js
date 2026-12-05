@@ -63,7 +63,9 @@ const BattleSym = (() => {
   const UNIQUE_EMBLEMS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter',
     'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord',
     'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen', 'titan',
-    'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander'];
+    'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander',
+    'purifier', 'censer', 'mooncaller', 'rootkeeper', 'crusader', 'arbalest', // 40–45 새 대장 6 (A4)
+    'frostshield', 'falconer', 'bogwitch', 'bountyhunter', 'battlemonk', 'harpooner', 'runecarver', 'alchemist', 'whiteblade', 'dragonhunter']; // 46–55 새 영웅 10 (A12·G61)
   // ui/faction_crests: 세력 문장 25 (새 대륙 세력 순서). 지금 게임 세력 키는 같은 이름을 쓴다
   const CRESTS = ['crown', 'north', 'cities', 'church', 'elves', 'clans', 'jarls', 'marsh', 'corsairs', 'khan', 'locals', 'beasts', 'demons', 'dead',
     'blight', 'deep', 'scourge_sand', 'scourge_giant', 'scourge_star', 'cult_ember', 'cult_blackoath', 'cult_bonewake', 'cult_witherleaf', 'cult_choir', 'light'];
