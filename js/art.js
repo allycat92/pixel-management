@@ -79,6 +79,7 @@ const Art = (() => {
       hero: (key) => `sheet/hero/${key}`,
       class: (key) => `sheet/class/${key}`,
       monster: (name) => `sheet/monster/${name}`,
+      npc: (key) => `sheet/npc/${key}`, // 길드 홀 NPC (주점 주인 sheet/npc/barkeep) — 대기 자세 한 장
       // 'portrait/captain/x' → 'sheet/captain/x'
       fromArt: (art) => (art && art.startsWith('portrait/') ? `sheet/${art.slice(9)}` : null),
     },

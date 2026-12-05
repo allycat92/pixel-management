@@ -24,6 +24,8 @@ const Scene = (() => {
     art: { board: [147, 36, 14, 13], fire: [288, 76, 297, 84], counter: [0, 68, 56, 22], keep: [24, 53],
       walk: [[56, 282, 110, 118], [152, 182, 92, 118], [52, 66, 96, 118]], rest: [276, 98] },
   };
+  // 주점 주인 (코드 도트일 때는 궁수 틀 — 그림 sheet/npc/barkeep 가 등록되면 그것)
+  const BARKEEP = { npc: 'barkeep', cls: 'archer', skin: '#e0ac7e', hair: '#8a5a2b', longHair: false };
   let layoutName = 'code';
   let night = false; // 지금 밤 그림인가 (일러스트 벽난로: 낮에는 꺼져 있고 밤에는 그림 속 불이 타고 있다)
   // 길드 홀 그림: 한 주(7일)의 마지막 이틀(급료일 전야)은 밤 그림. 그림이 없으면 다른 쪽, 그것도 없으면 코드로 그린 방.
@@ -124,14 +126,65 @@ const Scene = (() => {
     return b;
   }
 
+  // 게시판 쪽지: 그림 ui/board_note 가 있으면 그것을 (가로가 세로의 2배면 두 칸 = 쪽지 두 가지, 번갈아), 없으면 코드 쪽지.
+  //  쪽지 크기는 판 간격보다 2px 작게 (코드 쪽지는 9×9)
+  const NOTE_ID = 'ui/board_note';
   function drawBoard(quests, L) {
     const n = Math.min(quests, 6), [bx, by, dx, dy] = L.board;
+    const note = typeof Art !== 'undefined' && Art.image ? Art.image(NOTE_ID) : null;
+    const two = note && note.naturalWidth >= note.naturalHeight * 2, nw = note ? (two ? note.naturalWidth / 2 : note.naturalWidth) : 0;
     for (let i = 0; i < n; i++) {
       const x = bx + (i % 3) * dx, y = by + Math.floor(i / 3) * dy;
+      if (note) {
+        const sz = Math.max(9, Math.min(dx, dy) - 2);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(note, two && i % 2 ? nw : 0, 0, nw, note.naturalHeight, x, y, sz, sz);
+        ctx.imageSmoothingEnabled = false;
+        continue;
+      }
       px(ctx, x, y, 9, 9, i % 2 ? '#efe2c0' : '#e8d5a3');
       px(ctx, x + 4, y, 1, 1, '#c0392b');
       px(ctx, x + 2, y + 3, 5, 1, '#8a7a5a'); px(ctx, x + 2, y + 5, 4, 1, '#8a7a5a');
     }
+  }
+
+  // 사람 하나를 발 위치 (fx, fy) 에 그린다 (계획 12-05 §3.3 S2). 머리 꼭대기 y 를 돌려준다 (부상 십자 자리).
+  //  시트가 있으면 전신 도트 작은 판 Sprites.standee(look, 'small') — 전투 시트 대기 칸을 줄인 것(몸 약 26px). 없으면 코드 도트 16×17.
+  //  걷기 그림은 그리지 않는다(모션 보류): 미끄러지며 한 걸음마다 1px 튀고, 가는 쪽으로 뒤집는다.
+  //  숨쉬기: 시트 대기 칸이 2장 이상이면 그 칸을 시트 시간(ms)대로 돌리고, 한 장뿐이면 1px 오르내림.
+  //  t: 이 사람의 시계(ms, 사람마다 엇갈리게 phase 를 더함)
+  //  BREATHE_FRAMES = false 면 시트가 있어도 첫 칸 + 1px 오르내림 (0.4배로 줄인 숨쉬기 칸은 몸 속 음영이 조금씩 바뀌어 보인다 — 화면 보고 고를 것)
+  const BREATHE_FRAMES = true;
+  function drawPerson(look, fx, fy, flip, moving, t, shadow = true) {
+    const idle = Sprites.standeeIdle && Sprites.standeeIdle(look);
+    let frame = 0, bob = 0;
+    if (idle) {
+      const cnt = idle.to - idle.from + 1;
+      if (moving) bob = Math.floor(t / 110) % 2;
+      else if (BREATHE_FRAMES && cnt > 1 && idle.total > 0) {
+        let r = t % idle.total;
+        for (frame = 0; frame < cnt - 1 && r >= idle.ms[frame]; frame++) r -= idle.ms[frame];
+      } else bob = Math.floor(t / 880) % 2;
+    }
+    const img = idle && Sprites.standee(look, 'small', frame);
+    if (!img) {
+      // 코드 도트: 프레임 0/1 숨쉬기, 2 걷기. 왼쪽 위 = 발 - (8, 16)
+      const f = moving ? (Math.floor(t / 110) % 2 ? 2 : 0) : (t % 880 < 440 ? 0 : 1);
+      if (shadow) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(fx - 5, fy - 1, 10, 2); }
+      ctx.drawImage(Sprites.merc(look, 1, f, flip), fx - 8, fy - 16);
+      return fy - 15;
+    }
+    const [ox, oy] = img.foot, w = img.width;
+    if (shadow) {
+      // 그림자: 몸 폭에 맞춘 납작한 타원 (가운데 12px, 위아래 줄 8px)
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(fx - 6, fy - 1, 12, 1); ctx.fillRect(fx - 4, fy - 2, 8, 1); ctx.fillRect(fx - 4, fy, 8, 1);
+    }
+    const x = Math.round(flip ? fx - (w - ox) : fx - ox), y = Math.round(fy - oy) - bob;
+    if (flip) {
+      ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0); ctx.restore();
+    } else ctx.drawImage(img, x, y);
+    return y + img.top;
   }
 
   // 일러스트 벽난로: 낮 그림은 불이 꺼져 있으므로 아무것도 덧그리지 않고, 밤 그림은 그림 속 불 위에
@@ -229,9 +282,8 @@ const Scene = (() => {
     if (!Game.state) return;
     drawBoard(Game.state.contracts.length, L);
     if (layoutName === 'art') drawHearthGlow(L); else drawFire(L);
-    // 주점 주인 NPC
-    const barkeep = { cls: 'archer', skin: '#e0ac7e', hair: '#8a5a2b', longHair: false };
-    ctx.drawImage(Sprites.merc(barkeep, 1, tick % 8 < 4 ? 0 : 1), L.keep[0], L.keep[1]);
+    // 주점 주인 NPC: 그림 sheet/npc/barkeep 가 오면 그것(전신 도트 작은 판), 그 전에는 코드 도트(궁수 틀). 발 = keep + (8, 16)
+    drawPerson(BARKEEP, L.keep[0] + 8, L.keep[1] + 16, false, false, tick * 110, false);
     const [cx, cy, cw, ch] = L.counter;
     ctx.drawImage(room, cx * room.width / W, cy * room.height / H, cw * room.width / W, ch * room.height / H, cx, cy, cw, ch); // 카운터를 앞에 다시 그림
 
@@ -240,17 +292,13 @@ const Scene = (() => {
       .filter((o) => o.a)
       .sort((p, q) => p.a.y - q.a.y);
     list.forEach(({ m, a }) => {
-      const moving = Math.abs(a.tx - a.x) >= 1 || Math.abs(a.ty - a.y) >= 1;
-      let frame = 0;
-      if (moving && m.status !== 'injured') frame = tick % 2 ? 2 : 0;
-      else frame = (tick + a.phase) % 8 < 4 ? 0 : 1;
-      // 그림자
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(Math.round(a.x) + 3, Math.round(a.y) + 15, 10, 2);
-      ctx.drawImage(Sprites.merc(m.look, 1, frame, a.flip), Math.round(a.x), Math.round(a.y));
+      const moving = (Math.abs(a.tx - a.x) >= 1 || Math.abs(a.ty - a.y) >= 1) && m.status !== 'injured';
+      // 발 위치 = 자리 왼쪽 위 + (8, 16) (예전 16×17 코드 도트의 발 — 바닥 띠·쉬는 자리 값이 이 기준)
+      const fx = Math.round(a.x) + 8, fy = Math.round(a.y) + 16;
+      const top = drawPerson(m.look, fx, fy, a.flip, moving, (tick + a.phase) * 110);
       if (m.status === 'injured') {
         const bob = tick % 6 < 3 ? 0 : 1;
-        ctx.drawImage(Sprites.icon('cross', 1), Math.round(a.x) + 4, Math.round(a.y) - 9 + bob);
+        ctx.drawImage(Sprites.icon('cross', 1), fx - 4, top - 10 + bob);
       }
     });
     // 의뢰 중 인원 표시

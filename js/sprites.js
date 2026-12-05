@@ -266,6 +266,8 @@ const Sprites = (() => {
   let heroByCls = null;
   function standeeSource(look) {
     if (!look || typeof Art === 'undefined' || !Art.sheet) return null;
+    // NPC(주점 주인 등)는 자기 시트만 — 없으면 직업 시트로 가지 않고 코드 도트 (sheet/npc/<key>)
+    if (look.npc) { const s = Art.idOf.sheet.npc && Art.sheet(Art.idOf.sheet.npc(look.npc)); return s ? { s } : null; }
     if (look.cap) { const s = Art.sheet(Art.idOf.sheet.captain(look.cap)); if (s) return { s }; }
     if (look.hcls) {
       if (!heroByCls && typeof HEROES !== 'undefined') { heroByCls = {}; Object.entries(HEROES).forEach(([k, h]) => { if (h.hcls) heroByCls[h.hcls] = k; }); }
@@ -278,13 +280,27 @@ const Sprites = (() => {
     }
     return null;
   }
-  function standee(look, h = 40) {
+  // 길드 홀 작은 판 (h = 'small'): 창 80px → SMALL_H 32 (0.4배, 몸 약 64px → 약 26px).
+  // 줄인 뒤 반투명 가장자리를 끊고(알파 문턱) 1px 어두운 반투명 외곽선을 두른다 — 그림 배경(식탁·융단) 위에서 몸이 번지지 않고
+  // 도트 실루엣으로 읽히게 (12-05 화면 비교: 그냥 줄이기·문턱만·최근접 줄이기·28/36/40px 중 이것이 가장 또렷했다).
+  // 아직 원본에서 바로 줄인 작은 판(계획 §3.1 sheet.small)이 아니라 실시간 축소라 얼굴 속은 뭉개진다.
+  const SMALL_H = 32, SMALL_ALPHA = 96, SMALL_LINE = [0x1b, 0x14, 0x20, 200];
+  // 대기 자세 애니메이션 { from, to, ms[], total } (길드 홀이 숨쉬기 칸을 돌릴지·얼마나 빨리 돌릴지 정한다). 시트가 없으면 null.
+  function standeeIdle(look) {
+    const src = standeeSource(look);
+    return src ? Art.anim(src.s.meta, 'idle') : null;
+  }
+  // frame: 대기 자세 몇 번째 칸 (칸 수로 나눈 나머지). 돌려주는 캔버스에 foot = [x, y](발 위치, 출력 px)·top(첫 불투명 줄)을 붙인다.
+  function standee(look, h = 40, frame = 0) {
+    const small = h === 'small';
+    if (small) h = SMALL_H;
     const src = standeeSource(look);
     if (!src || typeof document === 'undefined') return null;
-    const { s, tint } = src, m = s.meta;
-    const f = m.frames && m.frames[Art.anim(m, 'idle').from], [cw, ch] = m.cell || [], [ax, ay] = m.anchor || [];
+    const { s, tint } = src, m = s.meta, idle = Art.anim(m, 'idle');
+    const n = idle ? idle.to - idle.from + 1 : 1, fi = (idle ? idle.from : 0) + (((frame | 0) % n) + n) % n;
+    const f = m.frames && m.frames[fi], [cw, ch] = m.cell || [], [ax, ay] = m.anchor || [];
     if (!f || !(cw > 0) || !(ch > 0) || ax == null || ay == null) return null;
-    const key = `standee|${s.id}|${tint ? `${tint.outfit}|${tint.accent}` : ''}|${h}`;
+    const key = `standee|${s.id}|${tint ? `${tint.outfit}|${tint.accent}` : ''}|${h}|${fi}`;
     const hit = cache.get(key);
     if (hit && hit.img === s.img) return hit.cv;
     // 창을 칸 안으로 자른다 (칸 밖은 이웃 칸이라 그리지 않는다)
@@ -307,6 +323,25 @@ const Sprites = (() => {
       g.drawImage(c, 0, 0, w, hh, 0, 0, out.width, out.height);
       c = out;
     }
+    let top = 0;
+    if (small) {
+      try {
+        const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), px = d.data, W = c.width;
+        for (let i = 3; i < px.length; i += 4) px[i] = px[i] >= SMALL_ALPHA ? 255 : 0;
+        const solid = new Uint8Array(px.length / 4), H = c.height;
+        for (let i = 0; i < solid.length; i++) solid[i] = px[i * 4 + 3] ? 1 : 0;
+        for (let i = 0; i < solid.length; i++) {
+          if (solid[i]) continue;
+          const x = i % W, y = (i / W) | 0;
+          if ((x > 0 && solid[i - 1]) || (x < W - 1 && solid[i + 1]) || (y > 0 && solid[i - W]) || (y < H - 1 && solid[i + W])) px.set(SMALL_LINE, i * 4);
+        }
+        g.putImageData(d, 0, 0);
+        top = c.height;
+        for (let i = 3; i < px.length; i += 4) if (px[i]) { top = ((i >> 2) / W) | 0; break; }
+      } catch (e) { /* 픽셀을 못 읽으면 줄인 그대로 */ }
+    }
+    c.foot = [STANDEE.left * c.width / STANDEE.w, (STANDEE.up + 1) * h / STANDEE.h];
+    c.top = top;
     cache.set(key, { img: s.img, cv: c });
     return c;
   }
@@ -577,5 +612,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { merc, mercArt, standee, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
+  return { merc, mercArt, standee, standeeIdle, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
 })();
