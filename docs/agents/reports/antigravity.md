@@ -429,6 +429,31 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
 - 다음 차례: `A10-lore-hero-pool`.
 
+---
+
+## A10-lore-hero-pool — 2026-12-05
+
+> 기준 커밋: `origin/claude/dot-fantasy-management-game-saupju` `27801ae`. 글만 작성 (`js/`·`docs/world_v2/` 미수정).
+> 전문: `docs/agents/reports/antigravity/a10/hero_pool.md`.
+
+### 요약
+1. **새 영웅 10명 (`torbi`·`haida`·`morga`·`pio`·`isaac`·`belok`·`esben`·`ophil`·`ivan`·`kardin`)**:
+   - 전원 `NAMES`(`js/data.js`)·기존 대장/영웅/보스·A9 사천왕과 이름 겹침 0건. 단 `morga`는 인근 `witchwood` 보스 `늪의 마녀 모르가나`와 혼동을 피하려 **`마르바`**로 개명 제안(코드 key `morga`·A12 파일명 `hero_morga.png` 유지). `이삭`은 `name: '이삭'`, 대사 화자 `'이삭 수사'`로 통일.
+   - 10명 모두 겉모습 한 줄(`A12`·`HERO_POOL_CLASSES` 색과 정합), 모집 첫 대사 3줄, 3장 이야기(30장 전부 `v2.js` 정본 영지·유형 검증 통과, 모든 장 `before` 2줄·`after` 1~2줄, 기존 누락됐던 `esben`·`ivan`·`kardin` 포함 10명 전원 2장 또는 3장 2갈래 선택지 구비), 장비명과 분리된 전용 옵션명·지휘 보조명·개인 패시브명·`·극` 없는 고유 3장 강화 스킬명 작성.
+2. **기존 영웅 7명 보상 이름 35개 전수 다듬기**:
+   - 전용 옵션·지휘 보조·개인 패시브 21개 중 어색하거나 설정과 충돌하는 항목(`파문장의 인장 → 파문장의 성광`, `피 맛 단검 → 연쇄 암습`, `마력 역류 → 비전 연쇄`, `선장의 권총집 → 선장의 시선`, `약탈 본능 → 순풍의 기세`)만 `지금 → 고칠 글`로 제안하고 나머지는 유지.
+   - 3장 강화 스킬 14개의 기계적 `·극` 접미사를 모두 고유 이름으로 교체(마리솔은 `intro` 「활 한 자루」 정합안 `쌍발 속사`/`불화살 일제사`와 화약 유지 대안 병기).
+3. **마리솔·오스윈 3장 신설**:
+   - `marisol` 3장 `새 배의 용골`(`wreckisles`, `hunt`, `바다뱀` — 2장 선택지 양쪽 모두와 자연스럽게 이어지며 붉은 돛/세렌 항로 2갈래 선택지 포함).
+   - `oswin` 3장 `마지막 겨울 파수`(`frost`, `defense`, `데스 나이트` — 2장 진실 확인 이후 서리 협곡에서 옛 기사단 군기의 거취를 정하는 2갈래 선택지 포함).
+   - `SPOILERS.md` 해금 전 숨은 진실 노출 0건.
+
+## A10 — REVIEW
+- 납품 파일: `docs/agents/reports/antigravity/a10/hero_pool.md`, `docs/agents/reports/antigravity.md` (`## A10-lore-hero-pool`).
+- 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
+- 다음 차례: `A11-lore-calamity-monsters`.
+
+
 
 
 
