@@ -31,3 +31,8 @@ node tools/sim/measure/d22-structure.cjs > /tmp/d22-structure.json
 - `node tools/sim/measure/d22-kit.cjs inspect`: 능력치에 굳힌 L10 7개 정본/1.0/후보 출력.
 - `D22_KIT_STAGE_ONLY=1 D22_KIT_SEEDS=128 node tools/sim/measure/d22-kit.cjs seraphine`: 같은 편성으로 1장만 재측정. 영웅 키를 바꾸면 각각 재현.
 - 1장 64시드에서 `D22_KIT_OMIT=option`은 해당 옵션의 전투 패시브만 제외, `D22_KIT_OMIT=slot`은 전용 장비 능력치를 제외. `D22_KIT_FIX_MULT=1`은 7개 옵션의 배율만 테스트 프로세스 메모리에서 후보값으로 대체한다. 공유 게임 파일은 바뀌지 않는다.
+
+## 나린 상향 뒤 기준판 재검증 (12-05)
+- 핀 `c1b49990e96833d94880290a74afff8be86d7934` (나린 반영 `1a42880` 이후). 본문 위쪽은 첫 보고의 옛 핀을 재현하는 방법이고, 이 절의 기준을 우선한다.
+- `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`: OFF `c7fb61411d327a95518b439e6d805444`, rule3 및 rule4+old_hero `eb4c31d5909f80ed90988b49ca6d3f03`, 새 기본 `d359008fb38525015df9cd8efbb2152d`. `SIM_SHADOW=1` OFF/rule3도 각각 같은 해시. 측정은 전부 이 후속 핀의 게임 파일로 다시 실행.
+- 시드 설정, 팔, 측정 시점 및 추정량은 본문과 동일. `d22-kit.cjs inspect`와 구조 검사를 다시 실행하고, 단원 상세는 1280×820/390×820에서 동일 재현. 게임 코드·권한·구동 정책 변경 없음.
