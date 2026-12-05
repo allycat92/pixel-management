@@ -248,6 +248,8 @@ const Game = {
   // 패권 섬멸전 판: s.paceRule >= 5 (js/data.js HEGEMON_WAR — 4 로 만든 판은 섬멸전 없음)
   warPace() { return this.pace() && this.state.paceRule >= 5 && typeof HEGEMON_WAR !== 'undefined' && !HEGEMON_WAR.off; },
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
+  // 중후반 등급 정체 풀기 판: s.paceRule >= 6 (js/classes.js LEVEL_TUNING.rankCurve — 5 로 만든 판은 옛 기대 레벨 그대로)
+  curvePace() { const C = this.lvT().rankCurve; return this.pace() && this.state.paceRule >= 6 && !!C && !C.off; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
     const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
@@ -507,8 +509,12 @@ const Game = {
   // 새 규칙 판(curve): L > from 이면 e(from) + slope × (L − from) — L20 위가 평평하다
   expToNext(m) {
     const C = this.lvT().curve;
-    if (C && m.level > C.from) return C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from);
-    return m.level * 60 + m.level * m.level * 6;
+    const e = C && m.level > C.from ? C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from) : m.level * 60 + m.level * m.level * 6;
+    if (!this.curvePace()) return e;
+    // 새 판(rankCurve.expMul): 상급~최상급 구간 레벨 경험치 배율
+    let k = 1;
+    (this.lvT().rankCurve.expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
+    return k === 1 ? e : Math.round(e * k);
   },
   heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
