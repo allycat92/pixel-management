@@ -236,6 +236,8 @@ const Game = {
   // 패권 섬멸전 판: s.paceRule >= 5 (js/data.js HEGEMON_WAR — 4 로 만든 판은 섬멸전 없음)
   warPace() { return this.pace() && this.state.paceRule >= 5 && typeof HEGEMON_WAR !== 'undefined' && !HEGEMON_WAR.off; },
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
+  // 중후반 등급 정체 풀기 판: s.paceRule >= 6 (js/classes.js LEVEL_TUNING.rankCurve — 5 로 만든 판은 옛 기대 레벨 그대로)
+  curvePace() { const C = this.lvT().rankCurve; return this.pace() && this.state.paceRule >= 6 && !!C && !C.off; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
     const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
@@ -711,13 +713,16 @@ const Game = {
   // 길드 기대 레벨 (「선배들의 지도」, js/classes.js LEVEL_TUNING.catchUp): 등급과 등급 안 명성 진행도로 오르고, S 이후엔 날짜로 오른다
   // 새 규칙 판은 등급별 표(catchUp.parTable: F2 E4 D6 C8 B11 A20 S36)를 등급 안 명성 진행도로 보간한다
   parLevel() {
-    const s = this.state, T = this.lvT().catchUp, i = this.rankIndex(), nx = RANKS[i + 1], tab = T.parTable;
+    const s = this.state, T = this.lvT().catchUp, i = this.rankIndex(), nx = RANKS[i + 1], C = this.curvePace() ? this.lvT().rankCurve : null;
+    const tab = C && C.parTable ? C.parTable : T.parTable;
     const at = (k) => tab[Math.min(k, tab.length - 1)];
     if (!nx) {
       const since = s.sDay == null ? 0 : Math.max(0, s.day - s.sDay);
       return Math.min(T.parMax, (tab ? at(i) : T.parBase + T.parPerRank * i) + (T.postSDays > 0 ? since / T.postSDays : 0));
     }
-    const frac = clamp((s.rep - RANKS[i].rep) / (nx.rep - RANKS[i].rep), 0, 1);
+    // 새 판(rankCurve.entryBase): 심사에 막혀 있다 오른 등급(오른 날 명성이 이미 다음 등급 문턱 위)은 그날 명성부터 센다
+    const base = C && C.entryBase && s.rankIn && s.rankIn.i === i && s.rankIn.rep >= nx.rep ? s.rankIn.rep : RANKS[i].rep;
+    const frac = clamp((s.rep - base) / (nx.rep - RANKS[i].rep), 0, 1);
     if (tab) return Math.min(T.parMax, at(i) + (at(i + 1) - at(i)) * frac);
     return Math.min(T.parMax, T.parBase + T.parPerRank * (i + frac));
   },
@@ -741,7 +746,7 @@ const Game = {
     let leveled = false;
     while (m.exp >= this.expToNext(m)) {
       if (this.atCap(m)) { // 레벨 상한: 전직해야 더 자란다
-        const bank = this.lvT().bank;
+        const C = this.curvePace() ? this.lvT().rankCurve : null, bank = C && C.bank != null ? C.bank : this.lvT().bank;   // 새 판(rankCurve.bank): 승급 벽에서 묵는 경험치를 더 저장
         if (bank > 0) m.xpBank = Math.min(Math.round(bank * this.expToNext(m)), (m.xpBank || 0) + m.exp - (this.expToNext(m) - 1));
         m.exp = this.expToNext(m) - 1; break;
       }
@@ -1156,6 +1161,7 @@ const Game = {
         if (PROVINCES[k].tier > prevRank && PROVINCES[k].tier <= newRank) this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event');
       });
       this.refreshShop();
+      if (this.curvePace()) s.rankIn = { i: newRank, rep: s.rep };   // 새 판: 등급에 오른 날의 명성 (parLevel entryBase)
       if (RANKS[newRank].name === 'S' && !s.won) { s.won = true; s.pendingReports.push({ special: 'win' }); }
     }
     // 처음 S 에 닿은 날 (길드 기대 레벨, parLevel). sDay 가 없는 옛 저장은 불러온 뒤 첫날에 적힌다 (불러오기는 저장을 바꾸지 않는다 — 그때까지 parLevel 은 S 진입 그대로)

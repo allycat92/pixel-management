@@ -1040,8 +1040,10 @@ const UI = (() => {
   function renderTop() {
     const s = Game.state;
     const shown = shownTop();
-    const ri = rankAt(shown.rep);
+    // 등급 = min(명성 등급, 심사 등급) (Game.rankIndex 와 같은 규칙 — 새 규칙 판). 명성만 보고 적으면 심사에 막힌 길드가 S 로 보인다 (주인 12-05 시험판)
+    const repRi = rankAt(shown.rep), ri = Math.min(repRi, Game.rankIndex());
     const rank = RANKS[ri], next = RANKS[ri + 1] || null;
+    const exam = repRi > ri ? Game.examStatus() : null;
     const unseenQuest = (s.reportSlot && s.reportSlot.item && s.reportSlot.item.quest) || s.pendingReports.some((x) => !x.special && x.quest);
     const gi = $('#gold-icon'), rpi = $('#rep-icon');
     if (gi) gi.replaceChildren(icon('coin'));
@@ -1053,9 +1055,12 @@ const UI = (() => {
     $('#rep').textContent = shown.rep;
     $('#rank').textContent = rank.name;
     $('#rank').className = `rank rank-${rank.name}`;
-    const prog = next ? (shown.rep - rank.rep) / (next.rep - rank.rep) : 1;
+    const prog = next ? Math.min(1, (shown.rep - rank.rep) / (next.rep - rank.rep)) : 1;
     $('#rank-bar').style.width = `${prog * 100}%`;
-    $('#rank-next').textContent = next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
+    const rn = $('#rank-next');
+    rn.textContent = exam ? `명성 충분 — ${exam.rank} 승급 심사 대기 (${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length})`
+      : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
+    rn.title = exam ? `${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';

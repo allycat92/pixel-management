@@ -136,6 +136,11 @@ const LEVEL_TUNING = {
   leadCap: null,
   wage: null,
   lateCaps: { vet: { min: 10, gap: null }, elite: { min: 26, gap: null }, ext: { min: 22, gap: null } },
+  // 중후반 등급 정체 풀기 (paceRule >= 6 판만 — Game.curvePace(). 주인 12-05 시험판 「C~B·B~A 정체, A 를 건너뛰고 S」):
+  //   parTable: 기대 레벨 표를 승급 심사 선에 맞춘다 (심사를 기다리는 길드의 기대 레벨 = 다음 등급 값 ≥ 그 심사 평균 레벨 + 1, 대장 지도 −2 도 대장 레벨 조항 이상)
+  //   entryBase: 심사에 막혀 있다 오른 등급은 등급 안 기대 레벨 진행도를 「그 등급에 오른 뒤 쌓은 명성」으로 센다 (s.rankIn = { i, rep }) — A 에 오르자마자 기대 레벨이 S 값으로 뛰지 않게
+  //   bank: 상한(최상급 승급 벽 L20 등)에서 저장하는 경험치 레벨 수 (pace 1 → 3: 승급비를 모으는 동안 쌓인 경험치가 승급 뒤 바로 반영된다)
+  rankCurve: { off: false, parTable: [2, 4, 6, 8, 13, 24, 36], entryBase: true, bank: 3 },
   pace: {
     missionXp: { late: { from: 4, k: 40 } },
     catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },
