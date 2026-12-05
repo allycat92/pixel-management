@@ -42,34 +42,34 @@ const ENEMIES = {
 };
 
 // ───────── 재앙급 괴물 (보스) ─────────
-// 지방 의뢰를 clears번 성공하면 등장. 처치하면 그 지방 소유 세력의 평판이 크게 오르고 지방 보상 +10%.
+// 지방 의뢰를 clears번 성공하면 등장 (주인 12-05 시험판: 4–6 → 3 — 너무 드물었다, 봇 300일 6판 0–3마리). 처치하면 그 지방 소유 세력의 평판이 크게 오르고 지방 보상 +10%.
 const BOSSES = {
   wheat: {
-    enemy: '고블린 왕', name: '고블린 왕 그릭스', type: 'hunt', title: '고블린 왕의 요새 습격', clears: 4,
+    enemy: '고블린 왕', name: '고블린 왕 그릭스', type: 'hunt', title: '고블린 왕의 요새 습격', clears: 3,
     intro: '밀밭 일대의 고블린들이 「왕」을 자처하는 거대한 고블린 아래 모여들고 있습니다. 왕국군은 국경 전쟁에 묶여 손을 쓰지 못합니다.',
     outro: '고블린 왕이 쓰러지자 무리는 뿔뿔이 흩어졌습니다. 농민들이 {guild}의 이름을 연호합니다.',
     reward: { base: 'mace', name: '그릭스의 황금 왕홀', bonus: { str: 8, int: 8 } },
   },
   silverwood: {
-    enemy: '거미 여왕', name: '거미 여왕 아라크네아', type: 'hunt', title: '거미 여왕의 둥지', clears: 5,
+    enemy: '거미 여왕', name: '거미 여왕 아라크네아', type: 'hunt', title: '거미 여왕의 둥지', clears: 3,
     intro: '은빛 숲 깊은 곳, 수백 년을 산 거미 여왕이 깨어났습니다. 엘프 순찰대만으로는 감당하지 못합니다.',
     outro: '여왕의 둥지가 무너졌습니다. 숲에 다시 새소리가 들립니다.',
     reward: { base: 'leather', name: '여왕의 비단 갑옷', bonus: { hp: 20, dex: 10 } },
   },
   mist: {
-    enemy: '늪의 마녀', name: '늪의 마녀 모르가나', type: 'magic', title: '늪의 마녀를 봉인하라', clears: 5,
+    enemy: '늪의 마녀', name: '늪의 마녀 모르가나', type: 'magic', title: '늪의 마녀를 봉인하라', clears: 3,
     intro: '안개 늪지의 저주는 모두 한 마녀의 원한에서 비롯되었습니다. 어느 세력도 늪을 원하지 않기에, 주민들은 길드에 매달립니다.',
     outro: '마녀의 원한이 풀리며 늪의 안개가 옅어졌습니다.',
     reward: { base: 'robe', name: '마녀의 안개 로브', bonus: { hp: 12, int: 14 } },
   },
   oasis: {
-    enemy: '모래 폭군', name: '모래 폭군 사르칸', type: 'defense', title: '모래 폭군의 진격을 막아라', clears: 6,
+    enemy: '모래 폭군', name: '모래 폭군 사르칸', type: 'defense', title: '모래 폭군의 진격을 막아라', clears: 3,
     intro: '교역로를 집어삼키는 거대한 전갈 「모래 폭군」이 오아시스 도시로 향하고 있습니다.',
     outro: '폭군의 껍질이 모래 위에 쓰러졌습니다. 교역로가 다시 활기를 되찾습니다.',
     reward: { base: 'plate', name: '폭군의 갑각 갑옷', bonus: { hp: 32, str: 8 } },
   },
   frost: {
-    enemy: '서리 거인 왕', name: '서리 거인 왕 위르겔', type: 'defense', title: '북부 요새 최후의 방어전', clears: 6,
+    enemy: '서리 거인 왕', name: '서리 거인 왕 위르겔', type: 'defense', title: '북부 요새 최후의 방어전', clears: 3,
     intro: '서리 거인 왕이 거인 군단을 이끌고 북부 요새로 내려옵니다. 요새가 무너지면 북부 전체가 위험합니다.',
     outro: '거인 왕이 무릎을 꿇었습니다. 북부 요새의 종이 승리를 알립니다.',
     reward: { base: 'ring', name: '서리 왕관 반지', bonus: { str: 10, dex: 10, int: 10 } },

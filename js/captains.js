@@ -11,7 +11,60 @@ const STAT_NAMES_CAP = {
 // 옛 셈(숨은 예상 단어 / 성공률 40%·25% 미만)은 refStar 가 없는 옛 저장의 이미 떠난 출격에만 남는다.
 const GAMBLE_KEYS = ['hardStreak', 'gambles', 'bigGambles'];
 
+// 대장 과제의 특정 임무 보장 (주인 12-05 시험판 「방첩 같은 특정 임무 횟수는 운을 탄다」): 공개된 과제가 아직 못 채운 횟수 조건의 임무가
+// 게시판에 없으면 CAP_PITY.every 일마다 그 종류 의뢰 한 장을 더 올린다 (게시판 칸 밖, c.capPity). 횟수는 그대로 — 운만 걷어 낸다.
+// 괴물·결전은 늘 넉넉해서 뺀다 (봇 300일 6판: 60일에 괴물 30–70·결전 13–38, 방첩 2–6·공성 1–5·습격 3–10·마법 4–21)
+const CAP_PITY = { every: 5, types: ['counterspy', 'siege', 'raid', 'magic'] };
+
 Object.assign(Game, {
+  // 대장 과제 임무 보장 (위 CAP_PITY): 하루 한 번 게시판을 채운 뒤 (js/game.js nextDay)
+  capPityCheck() {
+    const s = this.state;
+    const want = new Set();
+    Object.entries(s.captains || {}).forEach(([key, cs]) => {
+      const ch = cs.status === 'challenge' && CAPTAIN_CHALLENGES[key];
+      if (ch) ch.conds.forEach((cd) => { if (cd.t === 'stat' && CAP_PITY.types.includes(cd.k) && this.capStat(cd.k, key) < cd.min) want.add(cd.k); });
+    });
+    if (!want.size) return;
+    const last = (s.capPity = s.capPity || {});
+    CAP_PITY.types.filter((k) => want.has(k)).forEach((k) => {
+      if (s.contracts.some((c) => c.type === k && !c.story && !c.capStory)) return;
+      if (last[k] != null && s.day - last[k] < CAP_PITY.every) return;
+      const c = this.capPityContract(k);
+      if (!c) return;
+      c.capPity = k;
+      last[k] = s.day;
+      s.contracts.push(this.latePay(c));
+    });
+  },
+  // 그 종류의 의뢰 한 장. 마법 조사는 아무 열린 영지, 습격·공성은 전쟁 중인 두 세력, 방첩은 적대(전쟁 또는 관계 -15 이하) 두 세력 — 없으면 null (다음 날 다시)
+  capPityContract(type) {
+    if (type === 'magic') {
+      const p = this.pickProvince();
+      return this.makeContract({ province: p, type, issuer: this.owner(p) });
+    }
+    const hire = this.aliveFactions().filter((f) => !FACTIONS[f].neutral && this.willHire(f) && this.provincesOf(f).length);
+    const pairs = [];
+    hire.forEach((a) => {
+      const foes = type === 'counterspy'
+        ? this.aliveFactions().filter((b) => b !== a && this.provincesOf(b).length && (this.warsOf(a).includes(b) || this.relation(a, b) <= -15))
+        : this.warsOf(a).filter((b) => this.provincesOf(b).length);
+      foes.forEach((b) => pairs.push([a, b]));
+    });
+    if (!pairs.length) return null;
+    const [issuer, target] = pick(pairs);
+    let cand;
+    if (type === 'counterspy') cand = this.provincesOf(issuer).filter((q) => this.provinceOpen(q));
+    else {
+      cand = this.reachable(issuer, target).filter((q) => this.provinceOpen(q));
+      if (!cand.length) cand = this.provincesOf(target).filter((q) => this.provinceOpen(q));
+    }
+    if (!cand.length) return null;
+    const c = this.makeContract({ province: pick(cand), issuer, target, type });
+    if (FACTIONS[target].rebel) c.title = `반란 진압: ${c.title}`;
+    if (this.totalWarFoe(target)) c.title = `${WORLD.totalWar.prefix}${c.title}`;
+    return c;
+  },
   // 길드 기준 ★: 길드 등급 + 2 (도박꾼 계열 과제의 기준, 출격 때 mission.refStar 로 굳힘)
   boldStar() { return this.rankIndex() + 2; },
   // 지금 공개된 대장 과제 중 아직 못 채운 도박꾼 계열 조건이 있는가 (의뢰 카드 표시용)
