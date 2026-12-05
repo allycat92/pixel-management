@@ -868,3 +868,8 @@ img.art { image-rendering: pixelated; display: block; }
 .trait.trait-pos { border-color: #4f8a5b; color: #b9e6c0; }
 .trait.trait-spec { border-color: #8a7a3f; color: #f0dc9a; }
 .trait.trait-neg { border-color: #8a4646; color: #e6b0b0; }
+/* 일반 단원 얼굴 — 바꿔 칠한 128px 초상 (G63) */
+.portrait.merc-art { width: 64px; height: 64px; }
+.mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
+.mchip .mini.merc-art { width: 24px; height: 24px; }
+.promo-portrait.merc-art { width: 64px; height: 64px; }

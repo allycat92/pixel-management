@@ -154,7 +154,7 @@
     const battle = Game.battleMode();
     return el('div', { class: `company-panel ext ${market ? 'market' : ''}`, style: `--cc:${c.color}` },
       el('div', { class: 'company-head' },
-        el('div', { class: 'portrait-wrap' }, Sprites.clone(Sprites.merc(c.captain.look, 3, 0), 'portrait')),
+        el('div', { class: 'portrait-wrap' }, UI.h.portrait(c.captain.look, 3)),
         el('div', { class: 'grow' },
           el('div', { class: 'cname' }, companyFlag(c, 1), ` ${c.name}`),
           el('div', { class: 'small muted', text: `단장 ${c.captain.name}${c.captain.cap ? `(${CAPTAIN_CLASSES[c.captain.cap].name})` : ""} · Lv. ${c.level} · ${c.size}/${c.maxSize}명${battle ? '' : ` · 기본 전투력 ${Game.extPower(c, null)}`}` }),
@@ -509,7 +509,7 @@
           'data-fkey': `co-${co.id}`, 'data-autofocus': co === tabStop || (!single && !disabled && co === comps.find((x) => !lockedOf(x))) ? '' : null,
           onkeydown: (e) => pickKey(e, co),
           onclick: () => { if (!disabled) toggle(co); } },
-          co.own ? companyFlag(co) : Sprites.clone(Sprites.merc(co.captain.look, 2, 0), 'mini'),
+          co.own ? companyFlag(co) : mini(co.captain.look),
           el('div', { class: 'grow' },
             el('div', {}, co.name, co.own ? null : el('span', { class: 'chip small', text: '외부' })),
             el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || (co.own

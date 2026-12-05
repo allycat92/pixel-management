@@ -193,6 +193,59 @@ const Sprites = (() => {
     return c;
   }
 
+
+  // ───────── 일반 단원 초상 (그림 틀 + 바꿔 칠하기, G63) ─────────
+  // assets/art/portraits/merc_<기본 직업>_<s|l>_<1|2>.png 는 머리·피부·옷·장식을 정해진 열쇠 색으로 그렸다
+  // (docs/agents/tasks/A14-generic-merc-portraits.md). 단원의 look 색으로 그 열쇠 색만 바꿔 칠한다.
+  // 대장·영웅(고유 초상이 따로 있음)은 null. 그림이 아직 안 왔으면 null → 부르는 쪽이 코드 도트로 대신한다.
+  const MERC_KEYS = {
+    hair: [[0x40, 0x00, 0x40, -70], [0x80, 0x00, 0x80, -35], [0xc0, 0x00, 0xc0, 0], [0xff, 0x40, 0xff, 40]],
+    skin: [[0x40, 0x40, 0x00, -75], [0x80, 0x80, 0x00, -40], [0xc0, 0xc0, 0x00, 0], [0xff, 0xff, 0x40, 22]],
+    outfit: [[0x00, 0x40, 0x40, -60], [0x00, 0x80, 0x80, -30], [0x00, 0xc0, 0xc0, 0], [0x40, 0xff, 0xff, 35]],
+    accent: [[0x40, 0x20, 0x00, -55], [0x80, 0x40, 0x00, -25], [0xc0, 0x60, 0x00, 0]],
+  };
+  const MERC_BASE = ['warrior', 'archer', 'mage', 'cleric', 'rogue'];
+  function mercColors(look) {
+    let cls = CLASSES[look.cls] || CLASSES.warrior, outfit = cls.outfit, accent = cls.accent;
+    const adv = look.adv && ADV_CLASSES[look.adv], master = look.master && MASTER_CLASSES[look.master];
+    if (adv) { outfit = adv.outfit; accent = adv.accent; }
+    if (master) { outfit = master.outfit; accent = master.accent; }
+    if (look.tint) { outfit = look.tint.outfit; accent = look.tint.accent; }
+    return { hair: look.hair, skin: look.skin, outfit, accent };
+  }
+  function mercArt(look) {
+    if (!look || look.cap || look.hcls || typeof Art === 'undefined') return null;
+    const base = MERC_BASE.includes(look.cls) ? look.cls : 'warrior';
+    const str = `${look.skin}${look.hair}${look.cls}${look.adv || ''}`;
+    let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    const id = `portrait/merc/${base}_${look.longHair ? 'l' : 's'}_${(h % 2) + 1}`;
+    const im = Art.image(id);
+    if (!im) return null;
+    const col = mercColors(look);
+    const key = `mercart|${id}|${col.hair}|${col.skin}|${col.outfit}|${col.accent}`;
+    if (cache.has(key)) return cache.get(key);
+    const c = canvas(im.naturalWidth, im.naturalHeight), g = c.getContext('2d');
+    g.drawImage(im, 0, 0);
+    let data;
+    try { data = g.getImageData(0, 0, c.width, c.height); } catch (e) { return null; } // file:// 등에서 막히면 코드 도트로
+    const map = new Map();
+    for (const part of Object.keys(MERC_KEYS)) {
+      for (const [r, gg, b, amt] of MERC_KEYS[part]) {
+        const n = parseInt(shade(col[part], amt).slice(1), 16);
+        map.set((r << 16) | (gg << 8) | b, [n >> 16, (n >> 8) & 255, n & 255]);
+      }
+    }
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
+    }
+    g.putImageData(data, 0, 0);
+    cache.set(key, c);
+    return c;
+  }
+
   // DOM에 넣기 위한 복제본 (캔버스는 한 곳에만 붙일 수 있으므로)
   function clone(src, cls) {
     const c = canvas(src.width, src.height);
@@ -440,5 +493,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { merc, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
+  return { merc, mercArt, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
 })();

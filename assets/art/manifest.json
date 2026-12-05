@@ -554,6 +554,106 @@
     "h": 128,
     "w": 128
   },
+  "portrait/merc/archer_l_1": {
+    "file": "assets/art/portraits/merc_archer_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_l_2": {
+    "file": "assets/art/portraits/merc_archer_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_s_1": {
+    "file": "assets/art/portraits/merc_archer_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_s_2": {
+    "file": "assets/art/portraits/merc_archer_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_l_1": {
+    "file": "assets/art/portraits/merc_cleric_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_l_2": {
+    "file": "assets/art/portraits/merc_cleric_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_s_1": {
+    "file": "assets/art/portraits/merc_cleric_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_s_2": {
+    "file": "assets/art/portraits/merc_cleric_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_l_1": {
+    "file": "assets/art/portraits/merc_mage_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_l_2": {
+    "file": "assets/art/portraits/merc_mage_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_s_1": {
+    "file": "assets/art/portraits/merc_mage_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_s_2": {
+    "file": "assets/art/portraits/merc_mage_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_l_1": {
+    "file": "assets/art/portraits/merc_rogue_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_l_2": {
+    "file": "assets/art/portraits/merc_rogue_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_s_1": {
+    "file": "assets/art/portraits/merc_rogue_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_s_2": {
+    "file": "assets/art/portraits/merc_rogue_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_l_1": {
+    "file": "assets/art/portraits/merc_warrior_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_l_2": {
+    "file": "assets/art/portraits/merc_warrior_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_s_1": {
+    "file": "assets/art/portraits/merc_warrior_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_s_2": {
+    "file": "assets/art/portraits/merc_warrior_s_2.png",
+    "h": 128,
+    "w": 128
+  },
   "sheet/captain/admiral": {
     "file": "assets/art/sheets/sheet_captain_admiral.png",
     "h": 192,

@@ -161,12 +161,14 @@ const UI = (() => {
     const idx = CLASS_KEYS.indexOf(clsKey);
     return atlasIcon('ui/class_emblems', idx, 7, 5, px, cls);
   };
-  const portrait = (look, scale = 3) => Sprites.clone(Sprites.merc(look, scale, 0), 'portrait');
+  // 단원 얼굴: 일반 단원은 그림 틀을 바꿔 칠한 초상(G63), 없으면(대장·영웅·그림 전) 코드 도트
+  const mercFace = (look, cls, scale) => { const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
+  const portrait = (look, scale = 3) => mercFace(look, 'portrait', scale);
   // 일러스트가 있으면 일러스트, 없으면 도트 초상화
-  const artPortrait = (artId, look, cls = 'portrait', scale = 3) => Art.img(artId, `${cls} art-portrait`) || Sprites.clone(Sprites.merc(look, scale, 0), cls);
+  const artPortrait = (artId, look, cls = 'portrait', scale = 3) => Art.img(artId, `${cls} art-portrait`) || mercFace(look, cls, scale);
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
-  const mini = (look) => Sprites.clone(Sprites.merc(look, 2, 0), 'mini');
+  const mini = (look) => mercFace(look, 'mini', 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
   // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다. 설명 한 줄은 마우스를 올렸을 때만
@@ -501,7 +503,7 @@ const UI = (() => {
     if (!m || Game.isCaptain(m) || m.hcls) return;
     const statName = { str: '힘', dex: '민첩', int: '지력', maxHp: '체력' };
     const card = (look, name, skill, desc, bonus, foot, current, pas) => el('div', { class: `promo-card ${current ? 'current' : ''}` },
-      el('div', { class: 'portrait-wrap' }, Sprites.clone(Sprites.merc(look, 4, 0), 'promo-portrait')),
+      el('div', { class: 'portrait-wrap' }, mercFace(look, 'promo-portrait', 4)),
       el('div', { class: 'name', text: name }),
       el('div', { class: 'skill act', text: `◆ ${skill}` }),
       el('div', { class: 'small', text: desc }),
@@ -750,7 +752,7 @@ const UI = (() => {
     };
     r.members.forEach((m) => {
       members.append(el('div', { class: `report-member ${m.dead ? 'dead' : ''}` },
-        Sprites.clone(Sprites.merc(m.look, 3, 0), 'portrait'),
+        mercFace(m.look, 'portrait', 3),
         el('div', { class: 'name', text: m.name }),
         contribLine(m),
         m.dead ? el('div', { class: 'bad' }, icon('skull'), ' 전사')
@@ -766,7 +768,7 @@ const UI = (() => {
     });
     r.ext.forEach((e) => {
       members.append(el('div', { class: `report-member ext ${e.betrayed ? 'dead' : ''}` },
-        Sprites.clone(Sprites.merc(e.look, 3, 0), 'portrait'),
+        mercFace(e.look, 'portrait', 3),
         el('div', { class: 'name small', text: e.name }),
         e.betrayed ? el('div', { class: 'bad small', text: '배신' }) : el('div', {},
           el('div', { class: `small ${e.loyalty >= 0 ? 'good' : 'bad'}`, text: `충성도 ${signed(e.loyalty)}` }),
