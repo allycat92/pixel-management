@@ -145,6 +145,12 @@ Object.assign(Game, {
     // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다.
     // rule 8 판의 명성 배율(Game.repMul)도 받는 쪽만 — 잃는 값은 배율 전 값으로 센다 (c.repMul 로 나눠 되돌린다)
     if (mid || this.repMul() !== 1) c.repMul = (mid ? 1 + this.midRep() * mid : 1) * this.repMul();
+    // rule 8 판: 줄어든 카드 값을 c.repMul 로 나눠 되돌리면 반올림 때문에 원래 홀수를 잃는다(GPT D26 FIX 1, 7→4→8).
+    // 배율 전 손실 기준(덤·배율 없는 옛 카드 값)과 그때의 카드 값을 따로 둔다 — 뒤에 붙는 ×2·×3 은 c.rep / repCard 로 따라간다
+    if (this.repMul() !== 1) {
+      c.repBase = Math.round((4 + level * 3 + (reqSize >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2));
+      c.repCard = c.rep;
+    }
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
@@ -723,7 +729,7 @@ Object.assign(Game, {
       // 질서 있게 물러난 판(end 'retreat')은 우리 단원이 모두 쓰러졌어도(수습만 물러남) 기본 몫을 받는다 (검증 7번)
       const orderly = fought.rec.end === 'retreat';
       report.gold = Math.round(c.reward * ((outcome === 'fail' || orderly ? KB.LOSS_PAY : 0) + KB.LOSS_PAY_SHARE * fought.share));
-      report.rep = -Math.round((c.repMul ? c.rep / c.repMul : c.rep) * (outcome === 'disaster' ? 0.6 : 0.3));
+      report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       // 패배 보수는 늘 나눠 적는다 (주인 결정 7, Q16 P3): 기본 몫(실패·질서 있는 후퇴)과 꺾은 적 전력의 몫. 전멸(대참사, 후퇴 아님)은 꺾은 몫만
       const pct = Math.round(fought.share * 100);
       if (outcome === 'fail' || orderly) {
@@ -739,7 +745,7 @@ Object.assign(Game, {
       s.stats.failed++;
     } else {
       report.gold = outcome === 'fail' ? Math.round(c.reward * 0.1) : 0;
-      report.rep = -Math.round((c.repMul ? c.rep / c.repMul : c.rep) * (outcome === 'disaster' ? 0.6 : 0.3));
+      report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       s.stats.failed++;
     }
     s.gold += report.gold;
@@ -1072,7 +1078,7 @@ Object.assign(Game, {
     if (this.kingsFinal()) { c.kings = 1; c.campaign.slots = KINGS_SLOTS; c.size = KINGS_SIZE; }
     c.req = this.finalReq();
     c.reward = Math.round(c.reward * 4);
-    c.rep = 600; delete c.repMul;   // 최종 결전 명성은 rule 8 판에서도 600 그대로 (잃는 값도 배율 없이)
+    c.rep = 600; delete c.repMul; delete c.repBase; delete c.repCard;   // 최종 결전 명성은 rule 8 판에서도 600 그대로 (잃는 값도 배율 없이)
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },

@@ -143,7 +143,7 @@ const LEVEL_TUNING = {
   //   expMul 더 빠르게, repMul: 의뢰·대장 합류·이야기 보상·무작위 사건의 명성 × 이 값 (최종 결전 600·잃는 명성은 그대로),
   //   dwell: 심사가 있는 등급(B·A·S)은 실제 등급이 바로 아래 등급에 오른 뒤 이만큼 날이 지나야 심사를 본다 (Game.rankMark)
   //   L35+ ×5.0 = 구원 약 300일 (주인 §9.1). 봇 전투 16판 500일 SIM_MASTER_WEEKS=1 중앙 287.5일 (×4.0 261 · ×5.5 291 · ×1.0 197.5), docs/plans/2026-12-05_rank_stall.md §6
-  rankCurve8: { expMul: [[1, 0.8], [10, 0.35], [20, 0.3], [35, 5.0]], repMul: 0.5, dwell: 20 },
+  rankCurve8: { expMul: [[1, 0.8], [10, 0.35], [20, 0.3], [35, 5.5]], repMul: 0.5, dwell: 20 },   // L35+ ×5.5: GPT D26 48판 구원 중앙 285.5일(48/48), ×5.0 은 275
   pace: {
     missionXp: { late: { from: 4, k: 40 } },
     catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },

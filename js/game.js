@@ -258,6 +258,11 @@ const Game = {
   // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
   repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
   // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)
+  // 의뢰 실패로 잃는 명성의 기준: rule 8 판은 배율 전 기준 × (지금 카드 값 / 처음 카드 값 — 이야기·보스 ×2·×3), 그 밖은 덤을 뺀 카드 값 (옛 저장 그대로)
+  repLossBase(c) {
+    if (c.repBase != null && c.repCard) return c.repBase * (c.rep / c.repCard);
+    return c.repMul ? c.rep / c.repMul : c.rep;
+  },
   addRep(v) { const g = v > 0 ? Math.round(v * this.repMul()) : v; this.state.rep += g; return g; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
