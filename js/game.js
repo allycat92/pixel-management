@@ -416,13 +416,20 @@ const Game = {
   hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k); },
   traitsOf(m) { return [m.trait, m.trait2, m.trait3].filter((k) => k && k !== 'none' && TRAITS[k]); },
   // 범용 특성 효과(UNIT_RULES.fx)가 붙은 대원인가 — 옛 판·대장·영웅·정예는 false (그 판 계산이 한 글자도 안 바뀌게)
-  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || UNIT_RULES.fx[m.trait]); },
+  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || this.fxOf(m.trait, m)); },
+  // 특성 하나의 효과표 — 옛 특성의 개성화 덤(v2only)은 v2 판의 일반 대원에게만 (옛 판·대장·영웅·정예는 null)
+  fxOf(k, m) {
+    const f = k && UNIT_RULES.fx[k];
+    if (!f) return null;
+    if (f.v2only && !(this.state && this.state.unitRule === 2 && this.isOrdinaryUnit(m))) return null;
+    return f;
+  },
   // 범용 특성 효과를 곱해 모은다. power: 굴림 판정 (fx.power, 없으면 hp·atk·def 에서) + 의뢰 유형·계통 · cat: 전투 쪽 유형·계통 덤만
   traitFx(m, key, type) {
     if (typeof UNIT_RULES === 'undefined') return 1;
     let x = 1;
     [m.trait, m.trait2, m.trait3].forEach((k) => {
-      const f = k && UNIT_RULES.fx[k];
+      const f = this.fxOf(k, m);
       if (!f) return;
       if (key === 'power' || key === 'cat') {
         if (key === 'power') x *= f.power != null ? f.power : 1 + ((f.hp || 1) - 1 + (f.atk || 1) - 1 + (f.def || 1) - 1) / 2;
@@ -435,7 +442,7 @@ const Game = {
   // 더하는 효과 (파티 gold·success)
   traitAdd(m, key) {
     if (!this.hasFx(m)) return 0;
-    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = k && UNIT_RULES.fx[k]; return a + (f && f[key] || 0); }, 0);
+    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = this.fxOf(k, m); return a + (f && f[key] || 0); }, 0);
   },
   // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
   // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
