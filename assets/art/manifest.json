@@ -6157,8 +6157,338 @@
     },
     "w": 384
   },
+  "sheet/hero/torbi": {
+    "file": "assets/art/sheets/sheet_hero_torbi.png",
+    "h": 192,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ],
+        [
+          0,
+          96
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          192,
+          96
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_torbi_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_l_1": {
+    "file": "assets/art/sheets/sheet_merc_mage_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_s_1": {
+    "file": "assets/art/sheets/sheet_merc_warrior_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
   "sheet/monster/가고일": {
     "file": "assets/art/sheets/sheet_monster_gargoyle.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/가라앉은 왕 탈라쿤": {
+    "file": "assets/art/sheets/sheet_monster_talakun.png",
     "h": 224,
     "sheet": {
       "anchor": [
@@ -6303,6 +6633,298 @@
     },
     "w": 448
   },
+  "sheet/monster/거미 여왕": {
+    "file": "assets/art/sheets/sheet_monster_spider-queen.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/거인왕 고르무드": {
+    "file": "assets/art/sheets/sheet_monster_gormud.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/고룡 이그니스": {
+    "file": "assets/art/sheets/sheet_monster_ignis.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/고목 트롤": {
+    "file": "assets/art/sheets/sheet_monster_elder-troll.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/고블린": {
     "file": "assets/art/sheets/sheet_monster_goblin.png",
     "h": 192,
@@ -6376,8 +6998,227 @@
     },
     "w": 384
   },
+  "sheet/monster/고블린 왕": {
+    "file": "assets/art/sheets/sheet_monster_goblin-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/늪의 마녀": {
+    "file": "assets/art/sheets/sheet_monster_swamp-witch.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/들늑대": {
     "file": "assets/art/sheets/sheet_monster_wolf.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/마왕 베르녹스": {
+    "file": "assets/art/sheets/sheet_monster_vernox.png",
     "h": 224,
     "sheet": {
       "anchor": [
@@ -6521,6 +7362,298 @@
       ]
     },
     "w": 384
+  },
+  "sheet/monster/망자왕 할바르": {
+    "file": "assets/art/sheets/sheet_monster_halvar.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/모래 폭군": {
+    "file": "assets/art/sheets/sheet_monster_sand-tyrant.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/무덤지기 기사": {
+    "file": "assets/art/sheets/sheet_monster_grave-knight.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/붉은 와이번 어미": {
+    "file": "assets/art/sheets/sheet_monster_red-wyvern-mother.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
   },
   "sheet/monster/사막 도적": {
     "file": "assets/art/sheets/sheet_monster_desert-bandit.png",
@@ -6668,6 +7801,79 @@
     },
     "w": 384
   },
+  "sheet/monster/서리 거인 왕": {
+    "file": "assets/art/sheets/sheet_monster_frost-giant-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/서리 트롤": {
     "file": "assets/art/sheets/sheet_monster_frost-troll.png",
     "h": 192,
@@ -6740,6 +7946,517 @@
       ]
     },
     "w": 384
+  },
+  "sheet/monster/소금 벌레 군주": {
+    "file": "assets/art/sheets/sheet_monster_salt-worm-lord.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/썩은 뿌리 모르그라스": {
+    "file": "assets/art/sheets/sheet_monster_morgras.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/운하 대점액": {
+    "file": "assets/art/sheets/sheet_monster_canal-slime.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/이름 없는 별의 그림자": {
+    "file": "assets/art/sheets/sheet_monster_nameless-star.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/잿빛 늑대왕": {
+    "file": "assets/art/sheets/sheet_monster_ash-wolf-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/천 개의 침 여왕 사하르": {
+    "file": "assets/art/sheets/sheet_monster_sahar.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/폭풍 하피 여왕": {
+    "file": "assets/art/sheets/sheet_monster_storm-harpy-queen.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
   },
   "sheet/monster/하피": {
     "file": "assets/art/sheets/sheet_monster_harpy.png",
@@ -6886,6 +8603,71 @@
       ]
     },
     "w": 384
+  },
+  "sheet/npc/barkeep": {
+    "file": "assets/art/sheets/sheet_npc_barkeep.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_npc_barkeep_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "ui/board_note": {
+    "file": "assets/art/ui/board_note.png",
+    "h": 11,
+    "w": 22
   },
   "ui/class_emblems": {
     "file": "assets/art/ui/class_emblems.png",
