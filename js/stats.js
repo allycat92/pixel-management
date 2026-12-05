@@ -42,10 +42,10 @@ const Stats = (() => {
     GRACE_DAYS: 7,      // 패배 뒤 이 날수 동안은 주급 탈주·불만 탈주가 없고, 못 준 급료는 빚이 되지 않는다 (유예 주간)
     GRACE_EVERY: 14,    // 유예 주간은 이 날수에 한 번만 새로 열린다
     DEBT_WEEKS: 1,      // 전투 모드의 파산선: 빚이 주급 이만큼(주)을 넘을 때 (최소 300, 오늘의 선). 출격 중인 단원의 주급 한 번으로 파산하지 않게
-    // 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5·§8 — 첫 시험값, GPT D24 로 맞춘다):
+    // 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5·§8 — GPT D24 K7 후보 채택, 12-05 대장·영웅 개편 뒤 재측정):
     // KINGS_LV 간부·정예·수장의 레벨 (봉인 준비 = 5개 단 평균 50 근처 기준), KING_K 자리별 간부 배율(선봉·맹장·주술·사냥꾼), ELITE_K 휘하 정예,
     // RAID_BOSS_K 토벌전 재앙 수장 (RAID_BOSS_HP 는 그 체력에만 더 곱함), RAID_KING_K 토벌전에 합류한 간부 (각개 전투 값에 곱)
-    KINGS_LV: 60, KING_K: [2.8, 1.5, 2.6, 3.0], ELITE_K: 1.5, RAID_BOSS_K: 4, RAID_BOSS_HP: 1, RAID_KING_K: 1.3,
+    KINGS_LV: 60, KING_K: [2.72, 1.85, 1.38, 2.50], ELITE_K: 1.13, RAID_BOSS_K: 3.45, RAID_BOSS_HP: 1, RAID_KING_K: 1.04,
     // 결전 무게 (paceRule >= 5 판의 세력 결전, 주인 12-05 — 첫 시험값): 적 편 특수 유닛 배율 CHAMP_K [3단 대장급, 4단 대장급], CHAMP_KH 영웅급,
     // CHAMP_ALLY 길드가 주도하지 못하는 결전(A 전·수도 결전은 S 전)에서 아군 쪽 같은 편성의 배율, CAP_K 수도 결전의 나머지 적·아군 병사 배율 (레벨은 KINGS_LV)
     // CHAMP_LV 길드가 주도하는 보통 결전(A 이상)의 적 레벨 바닥 [A, S] — 의뢰 ★ 로 정해지는 레벨은 그 무렵 길드보다 한참 낮다

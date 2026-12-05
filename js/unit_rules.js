@@ -38,6 +38,9 @@ const UNIT_RULES = {
   //   injury·death: 부상·사망 확률 배율 · heal: 부상 회복 속도 · rest: 피로 회복 · xp: 얻는 경험치 · train: 훈련장 경험치 · wage: 주급
   //   moraleLoss·moraleGain: 사기 변화 배율 · gold·success: 파티 보상 금화·성공률 덤(더하기) · early/late: 성장률 (Lv20 미만/이상) · mentor: 같은 용병단 훈련 덤
   fx: {},
+  // fxScale: 표의 효과 크기 배율 (주인 12-05 「특성 영향력이 기대보다 낮다」 → 2: 표의 +10% 가 +20%). 곱하기 효과는 1 에서 벗어난 몫을, 더하기 효과는 그 값을 곱한다 (바닥 0.1)
+  fxScale: 2,
+  fxText: {},   // 특성별 효과 글 (표에서 만든다 — 화면 툴팁)
   apt: {
     E: { mul: 0.80, w: 5, cost: 0.7 },
     D: { mul: 0.90, w: 20, cost: 0.85 },
@@ -52,7 +55,7 @@ const UNIT_RULES = {
 };
 if (typeof UNIT_KNOBS !== 'undefined' && UNIT_KNOBS) {
   if (UNIT_KNOBS.on != null) UNIT_RULES.on = !!UNIT_KNOBS.on;
-  ['v', 'curve', 'baseK', 'ref', 'capPerf', 'capMul', 'roll', 'grades', 'count', 'catW', 'catCost'].forEach((k) => { if (UNIT_KNOBS[k] != null) UNIT_RULES[k] = UNIT_KNOBS[k]; });
+  ['v', 'curve', 'baseK', 'ref', 'capPerf', 'capMul', 'roll', 'grades', 'count', 'catW', 'catCost', 'fxScale'].forEach((k) => { if (UNIT_KNOBS[k] != null) UNIT_RULES[k] = UNIT_KNOBS[k]; });
   // 모르는 자질 글자는 새로 만들지 않고 건너뛴다 (도구 오타로 죽지 않게)
   Object.entries(UNIT_KNOBS.apt || {}).forEach(([g, v]) => { if (UNIT_RULES.apt[g]) Object.assign(UNIT_RULES.apt[g], v); });
   if (UNIT_KNOBS.traits) Object.assign(UNIT_RULES.traits, UNIT_KNOBS.traits);
@@ -62,10 +65,12 @@ if (typeof UNIT_KNOBS !== 'undefined' && UNIT_KNOBS) {
 
 // ───────── 범용 특성 60종 (v2 판의 일반 대원만 굴린다) ─────────
 // [키, 이름, 무리, 효과(UNIT_RULES.fx 키), 설명]. 옛 특성 8개(용맹·강골·행운아·천재·성실 / 탐욕 / 겁쟁이·게으름)는 효과가 게임 코드에 따로 있어 fx 가 비어 있다.
-// 크기: 긍정은 한 갈래 +5–15%, 부정은 같은 크기로 −, 특화는 큰 장점 + 작은 단점.
+// 크기(표 값, 화면 값은 × fxScale 2): 긍정은 한 갈래 +5–15%, 부정은 같은 크기로 −, 특화는 큰 장점 + 작은 단점. 끝의 설명 글은 쓰지 않는다 — 화면 글은 효과에서 만든다 (natText)
 const NAT_TRAITS = [
   // 긍정 24
-  ['brave', null, 'pos', {}], ['sturdy', null, 'pos', {}], ['lucky', null, 'pos', {}], ['genius', null, 'pos', {}], ['diligent', null, 'pos', {}],
+  // 옛 특성은 게임 코드의 옛 효과(용맹 전투력 +10% 등)에 더해, 개성화 판의 일반 대원에게만 이 덤이 붙는다 (v2only — 옛 판·대장·영웅은 그대로)
+  ['brave', null, 'pos', { atk: 1.05, hp: 1.03, v2only: 1 }], ['sturdy', null, 'pos', { hp: 1.05, death: 0.85, v2only: 1 }], ['lucky', null, 'pos', { success: 0.02, gold: 0.03, v2only: 1 }],
+  ['genius', null, 'pos', { train: 1.1, v2only: 1 }], ['diligent', null, 'pos', { train: 1.1, rest: 1.1, v2only: 1 }],
   ['tough', '철벽', 'pos', { def: 1.1 }, '방어 +10%'],
   ['mighty', '괴력', 'pos', { atk: 1.08 }, '공격 +8%'],
   ['hale', '강건', 'pos', { hp: 1.12 }, '체력 +12%'],
@@ -77,16 +82,16 @@ const NAT_TRAITS = [
   ['guardian', '호위 전문', 'pos', { types: { escort: 1.12, defense: 1.12 } }, '호위·방어 의뢰에서 전투력 +12%'],
   ['scout', '척후', 'pos', { types: { explore: 1.15 }, success: 0.02 }, '탐사 의뢰에서 전투력 +15%, 파티 성공률 +2%'],
   ['attuned', '마력 감응', 'pos', { types: { magic: 1.15 } }, '마법 조사에서 전투력 +15%'],
-  ['loyal', '의리', 'pos', { moraleLoss: 0.5 }, '사기 하락 절반'],
+  ['loyal', '의리', 'pos', { moraleLoss: 0.7 }],
   ['cheerful', '쾌활', 'pos', { moraleGain: 1.5 }, '사기 오름 1.5배'],
   ['mentor', '교관', 'pos', { mentor: 0.1 }, '같은 용병단 다른 대원의 훈련장 경험치 +10% (교관 여럿이어도 한 번)'],
   ['learner', '배움이 빠름', 'pos', { xp: 1.2 }, '얻는 경험치 +20%'],
   ['frugal', '검소', 'pos', { wage: 0.85 }, '주급 -15%'],
-  ['survivor', '생존 본능', 'pos', { death: 0.5 }, '사망 확률 절반'],
+  ['survivor', '생존 본능', 'pos', { death: 0.7 }],
   ['vigor', '활력', 'pos', { rest: 1.4, heal: 1.25 }, '피로 회복 1.4배, 부상 회복 1.25배'],
   ['nimble', '손재주', 'pos', { gold: 0.05 }, '파티 보상 금화 +5%'],
   // 특화 12 (장단점)
-  ['greedy', null, 'spec', {}],
+  ['greedy', null, 'spec', { gold: 0.03, moraleLoss: 1.1, v2only: 1 }],
   ['hothead', '다혈질', 'spec', { atk: 1.12, def: 0.92 }, '공격 +12%, 방어 -8%'],
   ['cautious', '신중', 'spec', { injury: 0.7, atk: 0.95 }, '부상 확률 -30%, 공격 -5%'],
   ['bloomer', '대기만성', 'spec', { early: 0.8, late: 1.25 }, '성장률 Lv20 까지 -20%, 그 뒤 +25%'],
@@ -99,7 +104,7 @@ const NAT_TRAITS = [
   ['zealot', '광신', 'spec', { types: { magic: 1.15, raid: 0.9, siege: 0.9, warDefense: 0.9 } }, '마법 조사 +15%, 분쟁 의뢰 일부 -10%'],
   ['brawler', '싸움꾼', 'spec', { types: { hunt: 1.1, raid: 1.1, magic: 0.9, explore: 0.9 } }, '토벌·습격 +10%, 마법 조사·탐사 -10%'],
   // 부정 24
-  ['coward', null, 'neg', {}], ['lazy', null, 'neg', {}],
+  ['coward', null, 'neg', { atk: 0.96, moraleLoss: 1.1, v2only: 1 }], ['lazy', null, 'neg', { xp: 0.95, rest: 1.1, v2only: 1 }],
   ['frail', '허약', 'neg', { hp: 0.9 }, '체력 -10%'],
   ['clumsy', '서툰 손', 'neg', { atk: 0.93 }, '공격 -7%'],
   ['brittle', '무른 몸', 'neg', { def: 0.9 }, '방어 -10%'],
@@ -124,10 +129,47 @@ const NAT_TRAITS = [
   ['troublemaker', '말썽꾼', 'neg', { gold: -0.05 }, '파티 보상 금화 -5%'],
 ];
 UNIT_RULES.traitCat = {};
-NAT_TRAITS.forEach(([k, name, cat, fx, desc]) => {
+// 효과 크기 배율을 건 효과와 그 글
+const NAT_ADD = { gold: 1, success: 1, mentor: 1 };
+function natScale(fx, k) {
+  const out = {}, m = (v) => Math.max(0.1, +(1 + (v - 1) * k).toFixed(3));
+  Object.entries(fx).forEach(([key, v]) => {
+    if (key === 'cat' || key === 'v2only') out[key] = v;
+    else if (key === 'types') { out.types = {}; Object.entries(v).forEach(([t, x]) => { out.types[t] = m(x); }); }
+    else if (NAT_ADD[key]) out[key] = +(v * k).toFixed(3);
+    else out[key] = m(v);
+  });
+  return out;
+}
+const NAT_LABEL = { hp: '체력', atk: '공격', def: '방어', injury: '부상 확률', death: '사망 확률', heal: '부상 회복', rest: '피로 회복', xp: '얻는 경험치',
+  train: '훈련장 경험치', wage: '주급', moraleLoss: '사기 하락', moraleGain: '사기 오름', gold: '파티 보상 금화', success: '파티 성공률',
+  early: '성장률 Lv20 까지', late: '성장률 Lv20 뒤', mentor: '같은 용병단 다른 대원 훈련장 경험치' };
+function natText(fx) {
+  // 곱하기 2배 이상은 「2배」, 나머지는 ±% · 더하기(금화·성공률)는 그 값의 %
+  const pct = (v, add) => {
+    if (!add && v >= 2) return `${+v.toFixed(2)}배`;
+    const n = Math.round((add ? v : v - 1) * 100); return `${n > 0 ? '+' : ''}${n}%`;
+  };
+  const parts = [];
+  // 의뢰 쪽 전투력: 같은 값끼리 묶는다 (호위·방어 의뢰 전투력 +24%)
+  const byVal = [];
+  const addQ = (name, v) => { const g = byVal.find((x) => x.v === v); if (g) g.names.push(name); else byVal.push({ v, names: [name] }); };
+  Object.entries(fx).forEach(([key, v]) => {
+    if (key === 'v2only' || key === 'cat' || key === 'late') return;
+    if (key === 'all') addQ(fx.cat === 'monster' ? '괴물' : '세력 분쟁', v);
+    else if (key === 'types') Object.entries(v).forEach(([t, x]) => addQ(typeof QUEST_TYPES !== 'undefined' && QUEST_TYPES[t] ? QUEST_TYPES[t].name : t, x));
+    else if (key === 'early') parts.push(`성장률 Lv20 까지 ${pct(v)}${fx.late != null ? `, 그 뒤 ${pct(fx.late)}` : ''}`);
+    else parts.push(`${NAT_LABEL[key] || key} ${pct(v, NAT_ADD[key])}`);
+  });
+  return byVal.map((g) => `${g.names.join('·')} 의뢰 전투력 ${pct(g.v)}`).concat(parts).join(', ');
+}
+NAT_TRAITS.forEach(([k, name, cat, fx0]) => {
   UNIT_RULES.traitCat[k] = cat;
-  if (Object.keys(fx).length) UNIT_RULES.fx[k] = fx;
-  if (name && typeof TRAITS !== 'undefined' && !TRAITS[k]) TRAITS[k] = { name, desc };
+  if (!Object.keys(fx0).length) return;
+  const fx = natScale(fx0, UNIT_RULES.fxScale);
+  UNIT_RULES.fx[k] = fx;
+  UNIT_RULES.fxText[k] = natText(fx) + (k === 'mentor' ? ' (교관 여럿이어도 한 번)' : '');
+  if (name && typeof TRAITS !== 'undefined' && !TRAITS[k]) TRAITS[k] = { name, desc: UNIT_RULES.fxText[k] };
 });
 if (typeof UNIT_KNOBS !== 'undefined' && UNIT_KNOBS && UNIT_KNOBS.fx) Object.entries(UNIT_KNOBS.fx).forEach(([k, v]) => { UNIT_RULES.fx[k] = { ...(UNIT_RULES.fx[k] || {}), ...v }; });
 // 상극 쌍 (같은 대원에 같이 굴리지 않고, 대원끼리는 같은 임무 뒤 사이가 나빠진다) — js/game.js TRAIT_CLASH 에 더한다

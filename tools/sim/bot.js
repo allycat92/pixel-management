@@ -62,6 +62,7 @@ const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/comp
 const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
+const MASTER_WEEKS = +(process.env.SIM_MASTER_WEEKS || 2);   // 새 규칙 판의 봇: 최상급 승급 금고 = 승급비 + 주 지출 × 이 값 + 200 (기본 2. 사람처럼 1 — 등급 정체 측정, docs/plans/2026-12-05_rank_stall.md)
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
 const FACTION_KEYS_OF = (G) => Object.keys(G.state.factions || {}).filter((f) => !G.isCalamity(f));
 function makeScript(extra = [], prelude = '') {
@@ -326,7 +327,7 @@ function run(seed, days, mode, opts = {}) {
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
       if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(1) + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * 2 + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);

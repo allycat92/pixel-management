@@ -139,11 +139,12 @@ Object.assign(Game, {
       // 외교 의뢰는 인원을 줄이지 않았으므로 예전처럼 없고, 괴물 의뢰(옛 2~4명 중 1/3만 받던 것)는 뺀다:
       // 3~4인 편제로 이미 등급이 빨리 오르므로(봇 S등급 79일 → 73일), 괴물 의뢰에 다시 주면 68일로 더 빨라진다.
       rep: Math.round((4 + level * 3 + (reqSize >= 3 && t.cat !== 'diplomacy' && t.cat !== 'monster' ? 2 : 0)) * (t.cat === 'monster' ? 1 : 1.2)
-        * (mid ? 1 + this.midRep() * mid : 1)),
+        * (mid ? 1 + this.midRep() * mid : 1) * this.repMul()),   // rule 8 판: 명성 × 0.5 (카드 값이 곧 받는 값)
       expires: s.day + rand(3, 6),
     };
-    // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다
-    if (mid) c.repMul = 1 + this.midRep() * mid;
+    // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다.
+    // rule 8 판의 명성 배율(Game.repMul)도 받는 쪽만 — 잃는 값은 배율 전 값으로 센다 (c.repMul 로 나눠 되돌린다)
+    if (mid || this.repMul() !== 1) c.repMul = (mid ? 1 + this.midRep() * mid : 1) * this.repMul();
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
@@ -1071,22 +1072,29 @@ Object.assign(Game, {
     if (this.kingsFinal()) { c.kings = 1; c.campaign.slots = KINGS_SLOTS; c.size = KINGS_SIZE; }
     c.req = this.finalReq();
     c.reward = Math.round(c.reward * 4);
-    c.rep = 600;
+    c.rep = 600; delete c.repMul;   // 최종 결전 명성은 rule 8 판에서도 600 그대로 (잃는 값도 배율 없이)
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },
-  // 사천왕 결전 보고서의 줄: 대진 결과 넷 + 토벌대 집결 + 토벌전 (시안 §7.2 — 화면의 대진표·이어 보기는 F3)
+  // 사천왕 결전 보고서의 줄: 대진 결과 넷 + 토벌대 집결 + 토벌전 (시안 §7.2 — 화면의 대진표·이어 보기는 F3).
+  // 한마디·집결 글은 A9 (js/content.js KINGS·KING_RAID_SAY·KING_STAGE). 고르는 것은 의뢰 번호·자리로만 — 난수를 쓰지 않는다
   kingsNotes(report) {
     const f = report.final, cal = f.cal, name = (id) => { const co = this.company(id); return co ? co.name : '용병단'; };
+    const qid = (report.quest && report.quest.id) | 0, q = (t) => (t ? ` 「${t}」` : '');
+    const who = (K) => `[${K.role.name}] ${K.title !== K.role.name ? `${K.title} ` : ''}${K.name}`;
     f.duels.forEach((d) => {
-      const K = this.kingOf(cal, d.slot);
-      report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 [${K.role.name}] ${K.name}: ${d.winner === 0 ? '승리, 간부를 쓰러뜨렸습니다' : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다`}`);
+      const K = this.kingOf(cal, d.slot), say = K.say || {};
+      const pre = say.before ? q(say.before[(qid + d.slot) % say.before.length]) : '';
+      report.notes.push(`각개 전투 — 「${name(d.companyId)}」 대 ${who(K)}${pre}: ${d.winner === 0 ? `승리, 간부를 쓰러뜨렸습니다.${q(say.down)}` : `패배 — ${K.name}${josa(K.name, '이', '가')} 재앙 쪽에 합류했습니다.${q(say.join)}`}`);
     });
     f.skipped.forEach((id) => report.notes.push(`「${name(id)}」: 맞설 간부가 없어 바로 토벌대에 들었습니다.`));
-    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`[${K.role.name}] ${K.name}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.`); });
+    f.free.forEach((i) => { const K = this.kingOf(cal, i); report.notes.push(`${who(K)}: 맞선 용병단이 없어 싸우지 않고 재앙 쪽에 합류했습니다.${q(K.say && K.say.join)}`); });
+    const leader = FACTIONS[cal].leader, R = KING_RAID_SAY[cal] || {};
     if (f.raid) {
       const n = f.raid.spec.groups.filter((g) => g.side === 0).reduce((a, g) => a + g.units.length, 0);
-      report.notes.push(`토벌대 집결: ${n}명이 모여 숨을 고르고 모두 회복했습니다. 상대 — ${FACTIONS[cal].leader}${f.joined.length ? ` + 합류한 간부 ${f.joined.length}명` : ' 혼자'}.`);
+      const G = KING_STAGE.gather, gather = f.joined.length ? G[3] : G[qid % 3];
+      report.notes.push(`토벌대 집결: ${this.guildText(gather).replace('{name}', leader)} (${n}명) 상대 — ${leader}${f.joined.length ? ` + 합류한 간부 ${f.joined.length}명` : ' 혼자'}.${q(f.joined.length ? R.with : R.alone)}`);
+      if (f.raid.winner === 0 && R.down) report.notes.push(`${leader}:${q(R.down)}`);
     } else report.notes.push('토벌대 집결: 각개 전투에서 모두 쓰러져 토벌전을 치르지 못했습니다.');
     const left = this.kingsOpen(cal).length;
     if (left < 4) report.notes.push(`쓰러뜨린 간부는 다시 나오지 않습니다 — 남은 간부 ${left}명.`);
@@ -1134,7 +1142,7 @@ Object.assign(Game, {
     });
     s.mercs.filter((m) => m.hero).forEach((m) => {
       const hs = s.heroes[m.hero], h = HEROES[m.hero];
-      const ch = h.chapters[hs.ch];
+      const ch = this.heroChapters(m.hero)[hs.ch];
       if (!ch || !this.heroChapterReady(m, hs.ch, ch) || !this.provinceOpen(ch.province)) return;
       const posted = s.contracts.some((c) => c.story && c.story.hero === m.hero)
         || s.missions.some((mi) => mi.contract.story && mi.contract.story.hero === m.hero);
@@ -1166,7 +1174,7 @@ Object.assign(Game, {
   completeStory(story) {
     const s = this.state;
     const h = HEROES[story.hero], hs = s.heroes[story.hero];
-    const ch = h.chapters[story.ch];
+    const ch = this.heroChapterAt(story.hero, story.ch);
     const m = s.mercs.find((x) => x.hero === story.hero);
     hs.ch = story.ch + 1;
     if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)
@@ -1187,13 +1195,13 @@ Object.assign(Game, {
     if (this.heroPace() && m) {
       const R = this.heroRewards(m), idx = this.heroIdx(m);
       if (R && story.ch === 1 && R.cmd) gains.push(`지휘 보조 「${R.cmd.name}」 · 개인 패시브 「${R.own.name}」`);
-      if (R && idx >= 3 && R.up) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
+      if (R && idx >= 3 && R.up && story.ch < h.chapters.length) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
     }
     if (rw.stats && m) {
       Object.entries(rw.stats).forEach(([k, v]) => { m[k === 'hp' ? 'maxHp' : k] += v; });
       gains.push(`${m.name} ${Object.entries(rw.stats).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ')}`);
     }
-    if (rw.rep) { s.rep += rw.rep; gains.push(`명성 +${rw.rep}`); }
+    if (rw.rep) gains.push(`명성 +${this.addRep(rw.rep)}`);
     if (rw.standing) Object.entries(rw.standing).forEach(([f, d]) => { this.changeStanding(f, d); gains.push(`${FACTIONS[f].short} 평판 ${d > 0 ? '+' : ''}${d}`); });
     if (rw.newTitle && m) { m.title = rw.newTitle; gains.push(`칭호 「${rw.newTitle}」`); }
     if (rw.awaken && m && !this.heroPace()) { m.awakened = true; gains.push(`${m.name} 각성 (전투력 +15%)`); }
@@ -1204,7 +1212,7 @@ Object.assign(Game, {
 
   // 이야기 선택지 결과 적용 (UI에서 호출)
   applyChoice(heroKey, chIdx, optIdx) {
-    const ch = HEROES[heroKey].chapters[chIdx];
+    const ch = this.heroChapterAt(heroKey, chIdx);
     const opt = ch.choice.options[optIdx];
     const notes = this.applyEffects(opt.effects);
     this.log(`${HEROES[heroKey].name}의 선택 — ${opt.label}${notes.length ? ` (${notes.join(', ')})` : ''}`, 'event');

@@ -214,13 +214,13 @@ const UI = (() => {
   function heroLine(m) {
     if (!m.hero) return null;
     const hs = Game.state.heroes[m.hero];
-    const next = HEROES[m.hero].chapters[hs ? hs.ch : 0];
+    const next = Game.heroChapters(m.hero)[hs ? hs.ch : 0];
     const ch = Game.heroCh(m);
     const total = Game.heroStoryLength(m);
     if (Game.heroPace()) {
       // 영웅 개편 판 (HERO_PACE): 장은 레벨 관문 + 가벼운 인연, 상한·성장률은 장 색인 표 (옛 HERO_CAPS 를 보이던 버그 고침)
       const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0;
-      const nextIdx = next ? (total === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch + 1, 2)] : ch + 1) : null;
+      const nextIdx = next ? (HEROES[m.hero].chapters.length === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch + 1, 2)] : ch + 1) : null;
       return el('div', { class: 'hero-line' },
         el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
         next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
@@ -412,7 +412,7 @@ const UI = (() => {
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
           el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
             ...Game.traitsOf(m).map((k, i) => [i ? ' ' : null, el('span', { class: `trait ${TRAITS[k].unique ? 'unique' : ''} ${typeof UNIT_RULES !== 'undefined' && UNIT_RULES.traitCat[k] && Game.state.unitRule === 2 ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`,
-              title: describeTrait(k, Game.battleMode()) }, traitIcon(k, 14), TRAITS[k].name)]).flat(),
+              title: describeTrait(k, Game.battleMode()) + (Game.state.unitRule === 2 && Game.isOrdinaryUnit(m) && UNIT_RULES.fxText[k] && TRAITS[k].desc !== UNIT_RULES.fxText[k] ? ` · 개성화 덤: ${UNIT_RULES.fxText[k]}` : '') }, traitIcon(k, 14), TRAITS[k].name)]).flat(),
             aptBadge(m) ? ' ' : null, aptBadge(m)),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
       heroLine(m),
@@ -833,7 +833,7 @@ const UI = (() => {
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
     let line = 0, timer = null, typing = false, choiceDone = !r.choice;
     // 이미 고른 선택지 (효과는 고를 때 한 번만 적용·저장됨): 그 결과 대사부터
-    const chosenOpt = r.choice && slot.chosen != null && HEROES[r.choice.hero].chapters[r.choice.ch].choice.options[slot.chosen];
+    const chosenOpt = r.choice && slot.chosen != null && Game.heroChapterAt(r.choice.hero, r.choice.ch).choice.options[slot.chosen];
     if (chosenOpt) { lines = chosenOpt.after.slice(); foot = (slot.notes || []).join(' · '); choiceDone = true; }
     line = Math.max(0, Math.min(lines.length - 1, slot.line | 0));
     const keep = (patch) => { Object.assign(slot, patch); if (Game.state.reportSlot === slot) Game.save(); };
@@ -869,7 +869,7 @@ const UI = (() => {
       footer.textContent = last && foot ? Game.guildText(foot) : '';
     }
     function showChoice() {
-      const ch = HEROES[r.choice.hero].chapters[r.choice.ch].choice;
+      const ch = Game.heroChapterAt(r.choice.hero, r.choice.ch).choice;
       next.style.display = 'none';
       keep({ atChoice: true });
       choiceBox.replaceChildren(el('div', { class: 'choice-prompt', text: Game.guildText(ch.prompt) }),
@@ -1053,8 +1053,10 @@ const UI = (() => {
   function renderTop() {
     const s = Game.state;
     const shown = shownTop();
-    const ri = rankAt(shown.rep);
+    // 등급 = min(명성 등급, 심사 등급) (Game.rankIndex 와 같은 규칙 — 새 규칙 판). 명성만 보고 적으면 심사에 막힌 길드가 S 로 보인다 (주인 12-05 시험판)
+    const repRi = rankAt(shown.rep), ri = Math.min(repRi, Game.rankIndex());
     const rank = RANKS[ri], next = RANKS[ri + 1] || null;
+    const exam = repRi > ri ? Game.examStatus() : null;
     const unseenQuest = (s.reportSlot && s.reportSlot.item && s.reportSlot.item.quest) || s.pendingReports.some((x) => !x.special && x.quest);
     const gi = $('#gold-icon'), rpi = $('#rep-icon');
     if (gi) gi.replaceChildren(icon('coin'));
@@ -1066,9 +1068,12 @@ const UI = (() => {
     $('#rep').textContent = shown.rep;
     $('#rank').textContent = rank.name;
     $('#rank').className = `rank rank-${rank.name}`;
-    const prog = next ? (shown.rep - rank.rep) / (next.rep - rank.rep) : 1;
+    const prog = next ? Math.min(1, (shown.rep - rank.rep) / (next.rep - rank.rep)) : 1;
     $('#rank-bar').style.width = `${prog * 100}%`;
-    $('#rank-next').textContent = next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
+    const rn = $('#rank-next');
+    rn.textContent = exam ? `명성 충분 — ${exam.rank} 승급 심사 대기 (${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length})${exam.dwell ? ` · 등급 체류 ${exam.dwell}일 남음` : ''}`
+      : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
+    rn.title = exam ? `${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';

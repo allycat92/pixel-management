@@ -127,6 +127,7 @@ const Game = {
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
       this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
+      this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
       if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
@@ -247,6 +248,17 @@ const Game = {
   // 패권 섬멸전 판: s.paceRule >= 5 (js/data.js HEGEMON_WAR — 4 로 만든 판은 섬멸전 없음)
   warPace() { return this.pace() && this.state.paceRule >= 5 && typeof HEGEMON_WAR !== 'undefined' && !HEGEMON_WAR.off; },
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
+  // 중후반 등급 정체 풀기 판: s.paceRule >= 6 (js/classes.js LEVEL_TUNING.rankCurve — 5 로 만든 판은 옛 기대 레벨 그대로)
+  curvePace() { const C = this.lvT().rankCurve; return this.pace() && this.state.paceRule >= 6 && !!C && !C.off; },
+  // 판의 레벨 속도 표: rule 8 판은 rankCurve 위에 rankCurve8 을 덮은 것 (명성 배율·등급 체류)
+  rankCurve() {
+    const T = this.lvT(), C = T.rankCurve;
+    return this.state.paceRule >= 8 && T.rankCurve8 ? { ...C, ...T.rankCurve8 } : C;
+  },
+  // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
+  repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
+  // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)
+  addRep(v) { const g = v > 0 ? Math.round(v * this.repMul()) : v; this.state.rep += g; return g; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
     const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
@@ -331,8 +343,23 @@ const Game = {
     const g = this.gateIndex(), nx = RANKS[g + 1];
     if (!nx) return null;
     const cls = E[nx.name];
-    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls),
+    const dl = this.dwellLeft();
+    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls), dwell: dl === Infinity ? 0 : dl,
       clauses: cls.map((cl) => ({ need: cl[0], have: this.examCount(cl), text: this.examText([cl]) })) };
+  },
+  // rule 8 판 등급 체류: 실제 등급(rankIndex)이 처음 오른 날 (s.rankUpIdx 최고 등급 색인, s.rankUpDay 그날). 이야기 보상처럼 하루 진행 밖에서
+  // 명성이 올라도 다음 심사 전에 적힌다 (gateDaily 앞·뒤에서 부른다). 등급이 내려갔다 다시 올라도 처음 오른 날 그대로
+  // rule 8 판: 다음 심사까지 남은 체류 날 (실제 등급이 심사 바로 아래보다 낮으면 Infinity — 명성이 먼저 닿아야 한다). 다른 판은 0
+  dwellLeft() {
+    const dw = this.curvePace() ? this.rankCurve().dwell : 0;
+    if (!dw) return 0;
+    const s = this.state;
+    if (this.rankIndex() < this.gateIndex()) return Infinity;
+    return s.rankUpDay == null ? 0 : Math.max(0, dw - (s.day - s.rankUpDay));
+  },
+  rankMark() {
+    const s = this.state, ri = this.rankIndex();
+    if (ri > (s.rankUpIdx || 0)) { s.rankUpIdx = ri; s.rankUpDay = s.day; }
   },
   // 하루 한 번 (nextDay 의 등급 확인 바로 앞): 다음 심사를 통과하면 심사 등급이 한 칸 오른다 (하루 한 칸, 내려가지 않음 — 대원이 죽거나 떠나도).
   // 명성은 닿았는데 심사에 막히면 그 등급마다 한 번 일지에 적는다 (s.gateNote = 적은 등급 색인)
@@ -341,7 +368,11 @@ const Game = {
     if (!this.rankPace() || !E) return;
     const g = this.gateIndex(), nx = RANKS[g + 1];
     if (!nx) return;
-    if (this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
+    // rule 8 판: 실제 등급이 심사 바로 아래 등급에 올라 dwell 일이 지나야 다음 심사를 본다 (B → S 직행 막기).
+    // 명성이 늦어 실제 등급이 그 아래면 심사도 미룬다 — 심사를 먼저 통과해 두었다가 명성이 차는 날 두 칸 연달아 오르지 않게
+    // 막힌 동안에도 「명성은 닿았지만 심사를 기다립니다」 일지는 그대로 적는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();
+    if (!this.dwellLeft() && this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
     if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
       s.gateNote = g + 1;
       this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
@@ -416,13 +447,20 @@ const Game = {
   hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k); },
   traitsOf(m) { return [m.trait, m.trait2, m.trait3].filter((k) => k && k !== 'none' && TRAITS[k]); },
   // 범용 특성 효과(UNIT_RULES.fx)가 붙은 대원인가 — 옛 판·대장·영웅·정예는 false (그 판 계산이 한 글자도 안 바뀌게)
-  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || UNIT_RULES.fx[m.trait]); },
+  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || this.fxOf(m.trait, m)); },
+  // 특성 하나의 효과표 — 옛 특성의 개성화 덤(v2only)은 v2 판의 일반 대원에게만 (옛 판·대장·영웅·정예는 null)
+  fxOf(k, m) {
+    const f = k && UNIT_RULES.fx[k];
+    if (!f) return null;
+    if (f.v2only && !(this.state && this.state.unitRule === 2 && this.isOrdinaryUnit(m))) return null;
+    return f;
+  },
   // 범용 특성 효과를 곱해 모은다. power: 굴림 판정 (fx.power, 없으면 hp·atk·def 에서) + 의뢰 유형·계통 · cat: 전투 쪽 유형·계통 덤만
   traitFx(m, key, type) {
     if (typeof UNIT_RULES === 'undefined') return 1;
     let x = 1;
     [m.trait, m.trait2, m.trait3].forEach((k) => {
-      const f = k && UNIT_RULES.fx[k];
+      const f = this.fxOf(k, m);
       if (!f) return;
       if (key === 'power' || key === 'cat') {
         if (key === 'power') x *= f.power != null ? f.power : 1 + ((f.hp || 1) - 1 + (f.atk || 1) - 1 + (f.def || 1) - 1) / 2;
@@ -435,7 +473,7 @@ const Game = {
   // 더하는 효과 (파티 gold·success)
   traitAdd(m, key) {
     if (!this.hasFx(m)) return 0;
-    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = k && UNIT_RULES.fx[k]; return a + (f && f[key] || 0); }, 0);
+    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = this.fxOf(k, m); return a + (f && f[key] || 0); }, 0);
   },
   // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
   // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
@@ -506,10 +544,22 @@ const Game = {
   // 새 규칙 판(curve): L > from 이면 e(from) + slope × (L − from) — L20 위가 평평하다
   expToNext(m) {
     const C = this.lvT().curve;
-    if (C && m.level > C.from) return C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from);
-    return m.level * 60 + m.level * m.level * 6;
+    const e = C && m.level > C.from ? C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from) : m.level * 60 + m.level * m.level * 6;
+    if (!this.curvePace()) return e;
+    // 새 판(rankCurve.expMul): 상급~최상급 구간 레벨 경험치 배율
+    let k = 1;
+    (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
+    return k === 1 ? e : Math.round(e * k);
   },
-  heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
+  // 영웅의 장 목록: 영웅 개편 판에서 HERO_PACE.ch3 이 켜져 있으면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 색인(heroIdx)·마지막 장 판정(specialBattle)은 원래 장 수를 본다
+  heroChapters(key) {
+    const h = HEROES[key];
+    if (!h.ch3 || !this.heroPace() || !HERO_PACE.ch3) return h.chapters;
+    return h.allChapters || (h.allChapters = h.chapters.concat([h.ch3]));
+  },
+  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 스위치와 무관하게 3장도 찾는다 (스위치를 끈 뒤에 남은 3장 의뢰가 깨지지 않게)
+  heroChapterAt(key, i) { const h = HEROES[key]; return h.chapters[i] || (i === h.chapters.length && h.ch3) || null; },
+  heroStoryLength(m) { return this.heroChapters(m.hero).length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
   // 영웅 개편 판의 장 색인: 완료 장 수, 2장짜리 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
   heroIdx(m) {
@@ -1265,6 +1315,7 @@ const Game = {
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
       this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');

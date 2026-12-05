@@ -261,6 +261,13 @@
       : null;
   }
 
+  // 사천왕 결전 파견 창의 안내 (A9 연출 글 — js/content.js KING_STAGE): 대진표 머리 + 쓰러뜨린 간부가 있으면 그 안내
+  function kingsStageLines(c) {
+    if (!c.kings || typeof KING_STAGE === 'undefined') return [];
+    return [el('div', { class: 'small muted', text: KING_STAGE.bracket }),
+      Game.kingsOpen(c.target).length < 4 ? el('div', { class: 'small muted', text: KING_STAGE.downGone }) : null];
+  }
+
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
   const defaultDispatchMembers = (c, avail) => avail.filter((m) => m.fatigue < 80
     || Game.battleMode() && m.hero && m.hero === c.story?.hero);
@@ -562,6 +569,7 @@
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
+          ...kingsStageLines(c),
         ].filter(Boolean));
         go.disabled = !us.length || missingHero;
         return;
@@ -584,6 +592,7 @@
         tired.length ? el('div', { class: 'bad small', text: `피로한 단원: ${tired.map((m) => m.name).join(', ')}` }) : null,
         missingHero ? el('div', { class: 'bad small', text: `${HEROES[c.story.hero].name}${josa(HEROES[c.story.hero].name, '이', '가')} 출격 단원에 있어야 합니다.` }) : null,
         c.campaign ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
+        ...kingsStageLines(c),
       ].filter(Boolean));
       go.disabled = !us.length || missingHero;
     }
