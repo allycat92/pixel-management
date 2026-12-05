@@ -393,9 +393,10 @@
       "ghost": "none",
       "drake": "none",
       "slime": "none",
-      "chest": "none"
+      "chest": "none",
+      "serpent": "none"
     },
-    "enemy_tpl_why": "imp = man-sized humanoids (goblin, bandit, lizardman, skeleton); brute = trolls/orcs/yeti/frost giant king, big heavy bodies (borderline for plain 오크 - a light run is possible); demon = 마족 전사 (light unless drawn armoured).",
+    "enemy_tpl_why": "imp = man-sized humanoids (goblin, bandit, lizardman, skeleton); brute = trolls/orcs/yeti/frost giant king, big heavy bodies (borderline for plain 오크 - a light run is possible); demon = 마족 전사 (light unless drawn armoured); serpent = 바다뱀 (no legs - slithers, never runs).",
     "enemy_override": {
       "데스 나이트": "heavy"
     },

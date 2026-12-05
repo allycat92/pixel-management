@@ -71,7 +71,7 @@ const Battle = (() => {
     const tpl = ENEMIES[ud.mon] && ENEMIES[ud.mon].tpl;
     const basic = RANGED_TPL[tpl] && !ud.boss ? SK.shot('공격', RANGED_TPL[tpl], 1, 70, 1.4) : SK.melee('공격', 1, 1.0, { range: ud.bigMon ? 16 : 11 });
     if (ud.boss) return [basic, (tpl === 'drake' || tpl === 'demon') ? SK.shot('파멸의 숨결', tpl === 'demon' ? 'curse' : 'fire', 1.6, 70, 7, { aoe: 26, stun: 0.6 })
-      : SK.melee('대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
+      : SK.melee(tpl === 'serpent' ? '해일 휘감기' : '대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
     if (ud.bigMon) return [basic, SK.melee('포효', 1.1, 9, { aoe: 20, stun: 0.4, range: 16 })];
     // 거대 거미: 꽁무니에서 거미줄을 뿜어 표적을 잠시 느리게 한다 (주인 요청 2026-11-25)
     if (ud.mon === '거대 거미') return [basic, SK.shot('거미줄 뿜기', 'web', 0.4, 70, 8, { slow: 2.5 })];
@@ -2573,8 +2573,8 @@ const Battle = (() => {
     const w = fr.sheet && fr.sheet.meta.walk;
     if (w && w.gait) return w.gait;
     if (!u.mon) return 'biped';
-    if (HOVER_MON[u.mon]) return 'hover';
     const e = ENEMIES[u.mon];
+    if (HOVER_MON[u.mon] || (e && e.tpl === 'serpent')) return 'hover';   // 바다뱀(serpent): 다리가 없어 발을 디디지도 뛰어오르지도 않는다
     return e && QUAD_TPL[e.tpl] ? 'quad' : 'biped';
   }
   const RESEAT_NEAR = 1.5;                                        // 느리게 몰리는 근접 유닛을 reseat 로 치는 거리 (사거리 배수, + BODY)

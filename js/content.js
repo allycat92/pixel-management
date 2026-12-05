@@ -41,6 +41,9 @@ const ENEMIES = {
   '고목 트롤':     { tpl: 'brute', arch: 'brute', pal: { M: '#4a6a3a', D: '#2e4a24', L: '#8aa85a', A: '#5a3a1e', E: '#d6455d' }, big: true, boss: true },
   '붉은 와이번 어미': { tpl: 'drake', arch: 'caster', pal: { M: '#b0301e', D: '#701a10', L: '#f2a14f', A: '#d9a441', E: '#ffffff' }, big: true, boss: true },
   '소금 벌레 군주': { tpl: 'bug', arch: 'brute', pal: { M: '#e8e4d8', D: '#a8a49a', L: '#ffffff', E: '#d6455d' }, big: true, boss: true },
+  // 이야기 전용 우두머리 (12-05): 마리솔 3장 「새 배의 용골」(HEROES.marisol.ch3) 의 거대 바다뱀. 새 그림 틀 serpent (js/sprites.js), 문장 ui/enemy_emblems_erden 10번.
+  // boss: true 라 괴물 무리(지형 enemies·재앙 monsters — 심연의 무리 목록에도 「바다뱀」이 있다)에는 들지 않는다 (js/world.js worldMonsters·js/muster.js 의 !boss 거름) — 넣기 전 판들과 같은 무리
+  '바다뱀':      { tpl: 'serpent', arch: 'beast', pal: { M: '#2f7a8a', D: '#1a4a5a', L: '#a8e0d0', A: '#3fd0c0', E: '#f2c94c' }, big: true, boss: true },
   // ── 마왕군 ──
   '마족 전사':   { tpl: 'demon', arch: 'brute', pal: { M: '#8a2430', D: '#5a1420', L: '#c25a5a', A: '#3a2a2a', E: '#f2c94c' } },
   '지옥견':     { tpl: 'beast', arch: 'beast', pal: { M: '#7a2418', D: '#4a140c', E: '#f39c12' } },

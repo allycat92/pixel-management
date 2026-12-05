@@ -40,6 +40,7 @@ const GAIT_CLASSES = {
   "drake": "none",
   "ghost": "none",
   "imp": "light",
+  "serpent": "none",
   "slime": "none"
  },
  "hero_class_to_sheet": {

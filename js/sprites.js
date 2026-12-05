@@ -424,6 +424,25 @@ const Sprites = (() => {
       '................',
       '................',
     ],
+    // 바다뱀 (마리솔 3장): 다리 없이 똬리에서 머리를 쳐든 뱀 — 이동 부류 none (tools/art/specs/gait_classes.json enemy_tpl)
+    serpent: [
+      '................',
+      '...OOOO.........',
+      '..OMMMMOO.......',
+      '.OMEMMMAAO......',
+      'OMMMMMMMAO......',
+      'OTTTOMMMMO......',
+      '.OOOOMMMLO......',
+      '....OMMMLO......',
+      '....OMMMLO...O..',
+      '....OMMMLO..OAO.',
+      '...OMMMLLO.OMAO.',
+      '..OMMMLLO..OMO..',
+      '.OMMMLLMMOOMMO..',
+      '.OMDDOOMMMMMDO..',
+      '.ODDO..ODDDDO...',
+      '..OO....OOOO....',
+    ],
   };
 
   function monster(name, scale = 2, frame = 0, flash = false) {
