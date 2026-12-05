@@ -4,7 +4,7 @@
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board, history (기본: 전부)
+//             landmark-stale, near-board, history, annihilation (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -31,7 +31,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'annihilation'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -104,6 +104,34 @@ const textsOf = (G) => G.state.pendingReports.map((r) => [r.text, ...(r.lines ||
 
 // 시나리오: { policy, onDay(G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
 const S = {
+  // 패권 섬멸전 (paceRule 5 판만, js/data.js HEGEMON_WAR): 61일째 왕국을 30곳으로 → 과팽창 days 일 뒤 섬멸전, 이어지는 동안 강화 없음,
+  // 끝나면 진 패권이 멸망. 섬멸전에 든 패권이 몰리면 큰 봉인은 길드 준비를 기다리지 않는다 (sealNow). 판이 paceRule 5 가 아니면 skip
+  annihilation: {
+    war: true, noFixture: true,   // 길드 준비 없이: 섬멸전 밖의 몰림은 봉인이 버티고, 섬멸전에 든 패권의 봉인만 바로 깨지는지 본다
+    onDay(G, ctx, st) {
+      const s = G.state;
+      if (!G.warPace || !G.warPace()) { st.skip = true; return; }
+      if (!st.done && s.day >= 61 && !s.calamity && !G.isDestroyed('crown')) { st.done = s.day; forceProvinces(G, ctx, 'crown', 30); }
+      if (st.done && !s.annih && s.calamity && !st.calBefore) st.calBefore = `${s.calamity}@${s.day}`;
+      const a = s.annih;
+      if (a && !a.end && !s.calamity) {
+        st.seen = st.seen || a.day;
+        a.side.forEach((g) => { if (!G.isDestroyed(g) && G.provincesOf(g).length && G.reachable(g, a.f).length && !G.atWar(g, a.f)) st.peace = `${g}@${s.day}`; });
+      }
+    },
+    after(G, ctx, st) {
+      if (st.skip) return 'skipped (not paceRule 5)';
+      const s = G.state, a = (s.annihs || [])[0];
+      if (!check(st.done, 'forced')) return;
+      if (!a && st.calBefore) return `skipped (calamity before the war: ${st.calBefore})`;
+      if (!check(a && a.f === 'crown' && a.day - st.done <= V(ctx, 'HEGEMON_WAR.days') + 1, 'annihilation war declared on the overextended hegemon', JSON.stringify(a && { f: a.f, day: a.day }))) return 'none';
+      check(!st.peace, 'no peace while the war runs', st.peace);
+      if (a.end === 'fell' || a.end === 'rival') check(G.isDestroyed(a.loser), 'loser destroyed', a.loser);
+      const cl = (s.calamityLog || [])[0];
+      if (cl && a.loser && cl.by === a.loser) check(!s.sealReady || s.sealReady.day >= cl.day, 'seal broke without waiting for the guild');
+      return `crown start@${a.day} r=${a.r} side=${a.side.length} end=${a.end || 'running'}${a.endDay ? `@${a.endDay}` : ''} loser=${a.loser || '-'} cal=${cl ? `${cl.key}@${cl.day} by ${cl.by}` : '-'} ending=${s.ending ? s.ending.key : 'running'}`;
+    },
+  },
   // FORCE_DAY 뒤 재앙이 없는 첫날: 가장 큰 세력을 45곳으로, 평판 90 → 제패 엔딩 (ally)
   'conquest-ally': {
     onDay(G, ctx, st) {
@@ -1887,7 +1915,11 @@ SCEN.forEach((name) => {
       : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
     const r = run(1000 + i, DAYS, 'all', { policy: sc.policy,
-      onStart(G, ctx) { G0 = G; ctx0 = ctx; if (sc.onDay || sc.fixture) sealFixture(G); },   // 세계를 손보는 시나리오·darkness 만 (salvation 은 보통 판 그대로)
+      onStart(G, ctx) {
+        G0 = G; ctx0 = ctx; if ((sc.onDay || sc.fixture) && !sc.noFixture) sealFixture(G);
+        // 패권 섬멸전 (paceRule 5): 세계를 손보는 옛 시나리오는 섬멸전 없이 그 갈래만 본다 (억지로 불린 세력이 과팽창으로 잡히지 않게). 섬멸전은 annihilation 시나리오가 본다
+        if ((sc.onDay || sc.fixture) && !sc.war) V(ctx, 'if (typeof HEGEMON_WAR !== "undefined") HEGEMON_WAR.off = true');
+      },   // 세계를 손보는 시나리오·darkness 만 (salvation 은 보통 판 그대로)
       onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); } });
     const line = sc.after ? sc.after(G0, ctx0, st, r) : '';
     endingTextOk(G0);
