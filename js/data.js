@@ -69,7 +69,7 @@ function describeTrait(key, battle) {
   if (key === 'hawkeye') return describePartyAttack(0.08);
   if (key === 'arcane') return '전투 체력·공격 +10%, 마법 조사에서는 +35%';
   if (key === 'commander') return '같은 용병단의 전투 체력·공격 +8%';
-  return desc.replace('전투력', '전투 체력·공격');
+  return desc.replace(/전투력/g, '전투 체력·공격');
 }
 
 const NAMES = [
