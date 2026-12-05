@@ -1200,9 +1200,10 @@ Object.assign(Game, {
       gains.push(`전설 장비 「${it.name}」`);
     }
     if (this.heroPace() && m) {
-      const R = this.heroRewards(m), idx = this.heroIdx(m);
+      // 스킬 강화는 이 장으로 끝 단계(장 색인 3)에 닿을 때 한 번: 보통 3장, 옛 2장 체계(idx2) 영웅은 2장 — 그 영웅의 3장 덤 이야기에선 다시 적지 않는다
+      const R = this.heroRewards(m), idx = this.heroIdx(m), was = this.heroIdxOf(story.hero, story.ch);
       if (R && story.ch === 1 && R.cmd) gains.push(`지휘 보조 「${R.cmd.name}」 · 개인 패시브 「${R.own.name}」`);
-      if (R && idx >= 3 && R.up && story.ch < h.chapters.length) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
+      if (R && idx >= 3 && was < 3 && R.up) gains.push(`스킬 강화 「${R.up.basic.name}」·「${R.up.special.name}」`);
     }
     if (rw.stats && m) {
       Object.entries(rw.stats).forEach(([k, v]) => { m[k === 'hp' ? 'maxHp' : k] += v; });

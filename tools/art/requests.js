@@ -77,13 +77,15 @@ const HERO_FIGURE = {
   lyra: 'young woman in a white half-mask, dark violet outfit, hood, quick daggers, mischievous smile',
   grom: 'massive clan warrior man, brown skin, scarred, arena champion belt, greatsword',
   astel: 'young man scholar-mage, glasses, purple robes with gold embroidery, floating spellbook',
-  marisol: 'woman pirate captain in her thirties, tricorn hat, navy coat, flintlock pistol and bow',
+  marisol: 'woman pirate captain in her thirties, tricorn hat, navy coat, a flintlock pistol in hand and a second one at the hip, powder horn and cannon-fuse cord on the belt',   // 화약 무기만 (주인 12-05 「당연히 화약무기」 — 11-26 의 「활은 등에 멘 소품」 철회)
   oswin: 'old knight commander, grey hair, rusted silver plate armor with a faded royal crest',
 };
 
 const STYLE_TAIL = 'Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).';
 
 const hex = (h) => h;
+// 그림 요청의 병과 낱말: 활을 쓰지 않는 원거리 병과(마리솔 권총, style archer)는 「archer」 대신 「ranged」 — 활을 그려 오지 않게
+const styleWord = (c) => (c.style === 'archer' && c.weapon !== 'bow' ? 'ranged' : c.style);
 function lookText(look, cls) {
   return `skin ${hex(look.skin)}, hair ${hex(look.hair)}${look.longHair ? ' (long)' : ''}, outfit main color ${cls.outfit}, accent color ${cls.accent}`;
 }
@@ -104,7 +106,7 @@ Object.entries(D.HEROES).forEach(([key, h]) => {
   items.push({
     id: `portrait/hero/${key}`, file: `hero_${key}.png`, kind: 'portrait', size: '1024x1024', out: '128x128',
     name: `${h.name} — ${h.title} (${H.name})`,
-    prompt: `${HERO_FIGURE[key]}. Class: ${H.name} (${H.style}-type). Colors: ${lookText(h.look, H)}. Weapon: ${H.weapon}. ${STYLE_TAIL}`,
+    prompt: `${HERO_FIGURE[key]}. Class: ${H.name} (${styleWord(H)}-type). Colors: ${lookText(h.look, H)}. Weapon: ${H.weapon}. ${STYLE_TAIL}`,
   });
 });
 // 재앙 수장 2
@@ -236,14 +238,14 @@ function colorName(hexv) {
   return best;
 }
 const HEADGEAR_TAG = { band: 'headband', helmet: 'helmet', hat: 'hat', hood: 'hood', none: '' };
-const WEAPON_TAG = { sword: 'holding sword', bow: 'holding bow, quiver', staff: 'holding staff', mace: 'holding mace', dagger: 'holding dagger' };
+const WEAPON_TAG = { sword: 'holding sword', bow: 'holding bow, quiver', staff: 'holding staff', mace: 'holding mace', dagger: 'holding dagger', pistol: 'holding flintlock pistol' };
 const genderTag = (text) => (/\b(woman|girl)\b/i.test(text) ? '1girl' : '1boy');
 
 // 손으로 쓴 인물 묘사(figure)가 머리·무기를 이미 말하면 게임 데이터에서 만든 태그를 덧붙이지 않는다
 // (예: 'war axe' 뒤에 'holding sword', 'shaved head' 뒤에 'dark brown hair' 가 붙어 NovelAI 가 섞어 그리던 문제)
 const FIG_HAIR_RE = /hair|bald|shaved/i;
 const FIG_HAIR_LEN_RE = /long|short|bald|shaved|ponytail|braid|bun\b/i;
-const FIG_WEAPON_RE = /sword|blade|axe|bow|crossbow|staff|wand|mace|dagger|rapier|cutlass|lance|spear|halberd|maul|hammer|chain|knife|flail|scythe|whip|claw/i;
+const FIG_WEAPON_RE = /sword|blade|axe|bow|crossbow|pistol|staff|wand|mace|dagger|rapier|cutlass|lance|spear|halberd|maul|hammer|chain|knife|flail|scythe|whip|claw/i;
 function naiFromFigure(figure, look, cls) {
   const len = look.longHair ? 'long hair' : 'short hair';
   const hair = !FIG_HAIR_RE.test(figure) ? `${colorName(look.hair)} hair, ${len}`
@@ -394,7 +396,7 @@ Object.entries(D.HEROES).forEach(([key, h]) => {
   phase3.push(sheetItem({
     id: `sheet/hero/${key}`, file: `sheet_hero_${key}.png`, priority: 3, group: '특별 용병', heads: 4, after: 'the 9 starter captains (priority 1)', style_anchor: ANCHOR_REF,
     name: `${h.name} — ${h.title} (${H.name})`, ref: `art/inbox/hero_${key}.png`,
-    prompt: `Battle sprite of ${h.name}: ${HERO_FIGURE[key]}. Class: ${H.name} (${H.style}). Colors: ${lookText(h.look, H)}. Weapon: ${H.weapon}. Keep the face, hair and outfit of the reference portrait. ${ANCHOR_NOTE} ${SHEET_TAIL}`,
+    prompt: `Battle sprite of ${h.name}: ${HERO_FIGURE[key]}. Class: ${H.name} (${styleWord(H)}). Colors: ${lookText(h.look, H)}. Weapon: ${H.weapon}. Keep the face, hair and outfit of the reference portrait. ${ANCHOR_NOTE} ${SHEET_TAIL}`,
     nai: nai(naiFromFigure(HERO_FIGURE[key], h.look, H)),
   }));
 });

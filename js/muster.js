@@ -53,7 +53,7 @@ Object.assign(Game, {
   // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 전투 모드에서 사망은 여기서만 생긴다 (주인 결정 2)
   specialBattle(c) {
     if (c.boss || c.final) return true;
-    if (c.story && HEROES[c.story.hero]) return c.story.ch >= HEROES[c.story.hero].chapters.length - 1;
+    if (c.story && HEROES[c.story.hero]) return c.story.ch >= this.heroChapters(c.story.hero).length - 1;   // 3장 판의 마리솔·오스윈은 3장이 마지막 장
     if (c.capStory && CAPTAINS[c.capStory.key]) return c.capStory.ch >= CAPTAINS[c.capStory.key].chapters.length - 1;
     return false;
   },

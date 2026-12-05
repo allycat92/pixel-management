@@ -97,6 +97,12 @@ const Sprites = (() => {
     } else if (kind === 'dagger') {
       set(14, 8, steel); set(14, 9, steel); set(14, 10, '#5a3a20');
       set(13, 10, OUTLINE); set(15, 10, OUTLINE);
+    } else if (kind === 'pistol') {
+      // 화약 권총 (마리솔 — 주인 12-05 「당연히 화약무기」): 앞으로 뻗은 총열 + 나무 손잡이 + 놋쇠 공이
+      const iron = '#4a4f57';
+      set(13, 8, iron); set(14, 8, iron); set(15, 8, iron);
+      set(13, 9, wood); set(13, 10, wood); set(12, 8, cls.accent);
+      set(15, 7, OUTLINE);
     }
   }
 

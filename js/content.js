@@ -368,7 +368,7 @@ const HEROES = {
     look: { skin: '#c68a5c', hair: '#2b1d14', longHair: true },
     intro: [
       [null, '짠내 나는 외투를 걸친 여인이 주점 문을 발로 차고 들어옵니다.'],
-      ['마리솔', '배는 가라앉았고 선원들은 오아시스 노예 시장으로 팔려 갔지. 남은 건 이 활 한 자루뿐이야.'],
+      ['마리솔', '배는 가라앉았고 선원들은 오아시스 노예 시장으로 팔려 갔지. 남은 건 이 권총 한 자루와 화약 한 줌뿐이야.'],   // 화약 무기 영웅 (주인 12-05 「당연히 화약무기」)
       ['마리솔', '당분간 육지에서 일 좀 하자고. 보수만 확실하면 돼, 단장.'],
     ],
     chapters: [
@@ -394,7 +394,7 @@ const HEROES = {
         reward: { stats: { dex: 5, hp: 10 }, rep: 100, newTitle: '{guild}호의 선장' },
       },
     ],
-    // 3장 (Antigravity A10): 영웅 개편 판에서 HERO_PACE.ch3 을 켰을 때만 이어진다 (Game.heroChapters — 기본은 꺼 둠, 옛 판·지금 판 그대로)
+    // 3장 (Antigravity A10, 주인 12-05 「켜」): 3장 판(rule 8 이상 영웅 개편 판, s.heroCh3 — Game.heroChapters)에서 이어진다. 보상 틀은 다른 영웅 3장과 같음 (스킬 강화 · 상한 60)
     ch3: {
       bond: 14, province: 'wreckisles', type: 'hunt', enemy: '바다뱀', title: '새 배의 용골',
       before: [['마리솔', '의회와 사략 계약서 결판을 낸 뒤로, 살아 돌아온 옛 선원들이 난파선 군도에서 쓸 만한 선체를 하나 찾아냈대.'], ['마리솔', '거대한 바다뱀이 암초 둘레를 휘감고 있다는데… 저놈만 치우면 진짜 {guild}호의 닻을 올릴 수 있어.']],
@@ -442,7 +442,7 @@ const HEROES = {
         reward: { stats: { str: 4, hp: 20 }, rep: 120, newTitle: '{guild}의 기사단장' },
       },
     ],
-    // 3장 (Antigravity A10): 마리솔과 같이 HERO_PACE.ch3 을 켰을 때만
+    // 3장 (Antigravity A10, 주인 12-05 「켜」): 마리솔과 같이 3장 판에서
     ch3: {
       bond: 14, province: 'frost', type: 'defense', enemy: '데스 나이트', title: '마지막 겨울 파수',
       before: [['오스윈', '발렌 성의 진실을 마주한 뒤로, 오히려 마음이 가벼워졌네. 과거를 묻었으니 이제 앞을 지켜야지.'], ['오스윈', '서리 협곡 초소에 망자 기사 무리가 몰려든다는 소식이 왔네. 옛 기사단이 끝내지 못한 파수를, 이번엔 {guild}의 이름으로 완수하세.']],

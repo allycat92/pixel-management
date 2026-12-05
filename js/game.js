@@ -101,6 +101,7 @@ const Game = {
     });
     // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
+    this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -128,6 +129,7 @@ const Game = {
       this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
+      this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
       if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
@@ -556,21 +558,51 @@ const Game = {
     (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
     return k === 1 ? e : Math.round(e * k);
   },
-  // 영웅의 장 목록: 영웅 개편 판에서 HERO_PACE.ch3 이 켜져 있으면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 색인(heroIdx)·마지막 장 판정(specialBattle)은 원래 장 수를 본다
+  // 마리솔·오스윈 3장 판 (주인 12-05 「켜」, HERO_PACE.ch3): 판 표시 s.heroCh3 가 있는 영웅 개편 판만 2장짜리 영웅의 3장을 잇는다
+  heroCh3On() { return this.heroPace() && !!this.state.heroCh3; },
+  // 판 표시 붙이기 — 새 게임(newGame)과 불러오기(load) 둘 다 여기로. paceRule >= HERO_PACE.ch3Rule 인 영웅 개편 판만 (rule 4–7 재현 판은 2장 그대로).
+  // 표시 전에 만든 판(3장 끔 시절의 rule 8 저장): 이미 2장을 마친 영웅은 옛 2장 체계 그대로 둔다 (hs.two — 장 색인 3·상한 60·스킬 강화 유지,
+  // 3장은 관문 L20 뒤 이야기·능력치·명성·칭호·선택지 덤). 아직 2장 전인 영웅은 다른 영웅과 같은 세 장으로 이어 간다 (1장까지는 색인이 같다)
+  heroCh3Mark() {
+    const s = this.state;
+    if (!s || s.heroCh3 || !this.heroPace() || !HERO_PACE.ch3 || s.paceRule < (HERO_PACE.ch3Rule || 0)) return;
+    Object.keys(HEROES).forEach((k) => { const hs = s.heroes && s.heroes[k]; if (HEROES[k].ch3 && hs && hs.ch >= 2) hs.two = true; });
+    s.heroCh3 = 1;
+  },
+  // 영웅의 장 목록: 3장 판(heroCh3On)이면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 수·마지막 장(specialBattle)·상한 안내는 모두 이 목록을 본다
   heroChapters(key) {
     const h = HEROES[key];
-    if (!h.ch3 || !this.heroPace() || !HERO_PACE.ch3) return h.chapters;
+    if (!h.ch3 || !this.heroCh3On()) return h.chapters;
     return h.allChapters || (h.allChapters = h.chapters.concat([h.ch3]));
   },
-  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 스위치와 무관하게 3장도 찾는다 (스위치를 끈 뒤에 남은 3장 의뢰가 깨지지 않게)
+  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 판 표시와 무관하게 3장도 찾는다 (남은 3장 의뢰가 깨지지 않게)
   heroChapterAt(key, i) { const h = HEROES[key]; return h.chapters[i] || (i === h.chapters.length && h.ch3) || null; },
   heroStoryLength(m) { return this.heroChapters(m.hero).length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
-  // 영웅 개편 판의 장 색인: 완료 장 수, 2장짜리 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
-  heroIdx(m) {
+  // 2장 체계로 도는 영웅: 원래 2장짜리인데 3장 판이 아니거나, 3장 판 표시 전에 2장을 마친 옛 저장의 영웅 (hs.two)
+  heroTwo(key) {
+    const h = HEROES[key];
+    if (!h || h.chapters.length !== 2) return false;
+    if (!h.ch3 || !this.heroCh3On()) return true;
+    const hs = this.state.heroes[key];
+    return !!(hs && hs.two);
+  },
+  // 영웅 개편 판의 장 색인: 완료 장 수 ch 에서. 2장 체계 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
+  heroIdxOf(key, ch) {
+    if (!this.heroPace() || !key || !HEROES[key]) return ch;
+    return this.heroTwo(key) && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+  },
+  heroIdx(m) { return this.heroIdxOf(m.hero, this.heroCh(m)); },
+  // 다음 장을 마치면 오를 레벨 상한 — 다음 장이 없거나 상한이 더 오르지 않으면 null. 「상한 — 이야기 필요」·「이야기를 진행해야 성장합니다」·
+  // 「(다음 장: 상한 N)」 안내는 모두 이것을 본다 (3장 덤 이야기가 남은 Lv60 영웅에게 이야기가 필요하다고 하지 않게)
+  heroNextCap(m) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return null;
     const ch = this.heroCh(m);
-    if (!this.heroPace() || !m.hero || !HEROES[m.hero]) return ch;
-    return HEROES[m.hero].chapters.length === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+    if (ch >= this.heroStoryLength(m)) return null;
+    let cap;
+    if (this.heroPace()) cap = Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, ch + 1)], m.joinLv || 0);
+    else { const C = this.lvT().caps; cap = (C ? C.hero : HERO_CAPS)[ch + 1]; }
+    return cap != null && cap > this.levelCap(m) ? cap : null;
   },
   // 굴림 판정의 영웅 배율: 새 판은 장 색인의 힘 예산, 옛 판은 각성 ×1.15
   heroMul(m) {

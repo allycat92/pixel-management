@@ -4,7 +4,7 @@
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
 //   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board, history, annihilation, annih-reload (기본: 전부)
+//             landmark-stale, near-board, history, hero-ch3, annihilation, annih-reload (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -33,7 +33,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'annihilation', 'annih-reload'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -542,6 +542,69 @@ function smugglersDefence(G) {
   return s.contracts.find((c) => c.campaign && c.province === 'smugglers' && c.campaign.side === 'defend');
 }
 const U = {
+  // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —
+  // 다른 영웅과 같은 장 색인 0·1·2·3 (상한 10/15/20/60, 3장에서 스킬 강화), 3장이 마지막 장(특별한 전투). rule 5 판은 2장 그대로 (idx2).
+  // 3장 끔 시절의 rule 8 저장: 불러올 때 이미 2장을 마친 영웅만 옛 2장 체계(hs.two — 색인 3·상한 60·강화 유지, 3장은 덤 이야기), 2장 전 영웅은 세 장으로.
+  // 상한 안내(heroNextCap)는 덤 3장이 남은 Lv60 영웅에게 「이야기 필요」라고 하지 않는다. 저장 왕복 뒤에도 그대로
+  'hero-ch3'() {
+    const { G, ctx } = freshGame(mulberry(9500), { pace: true, gate: true });
+    const s = G.state, HP = V(ctx, 'HERO_PACE');
+    s.paceRule = Math.max(s.paceRule, 8);
+    if (!G.heroPace()) return 'skipped (HERO_KNOBS turned the hero rework off)';
+    if (!HP.ch3) return 'skipped (HERO_KNOBS turned chapter 3 off)';
+    const hire = (key, ch, level) => {
+      const m = G.makeHero(key), gs = G.state;
+      gs.mercs.push(m); m.joinLv = 0;   // 예비 인원 (용병단 정원은 이 시험과 무관 — 불러오기의 normalizeCompanies 가 옮기지 않게)
+      gs.heroes[key].hired = true; gs.heroes[key].ch = ch;
+      while (m.level < level) G.levelUp(m, true);
+      return m;
+    };
+    const row = (m) => { const ch = G.heroCh(m); return `${ch}:${G.heroIdx(m)}/${G.levelCap(m)}/${G.heroNextCap(m) || '-'}/${G.heroActs(m)[0].name}`; };
+    const out = [];
+    // 1. 새 판 (표시 있음)
+    delete s.heroCh3; G.heroCh3Mark();
+    check(s.heroCh3 === 1 && G.heroChapters('marisol').length === 3 && G.heroChapters('oswin').length === 3, 'hero-ch3: rule 8 game is marked, Marisol/Oswin have 3 chapters');
+    const ma = hire('marisol', 0, 1), seen = [];
+    for (let ch = 0; ch <= 3; ch++) { s.heroes.marisol.ch = ch; seen.push(row(ma)); }
+    check(seen.join(' ') === `0:0/${HP.caps[0]}/${HP.caps[1]}/권총 사격 1:1/${HP.caps[1]}/${HP.caps[2]}/권총 사격 2:2/${HP.caps[2]}/${HP.caps[3]}/권총 사격 3:3/${HP.caps[3]}/-/쌍권총`,
+      'hero-ch3: Marisol index/cap/next cap/basic skill per chapter like the 3-chapter heroes', seen.join(' '));
+    out.push(`new ${seen.join(' ')}`);
+    const st = (ch) => G.specialBattle({ story: { hero: 'marisol', ch } });
+    check(!st(1) && st(2), 'hero-ch3: chapter 3 (index 2) is the last-chapter special battle, chapter 2 no longer');
+    s.heroes.marisol.ch = 2; while (ma.level < 60) G.levelUp(ma, true);
+    check(G.levelCap(ma) === HP.caps[2] && G.atCap(ma) && G.heroNextCap(ma) === HP.caps[3], 'hero-ch3: at the chapter-2 cap the card asks for the story');
+    G.completeStory({ hero: 'marisol', ch: 2 });
+    const done = s.log[0].text;
+    check(s.heroes.marisol.ch === 3 && /스킬 강화/.test(done) && ma.title === '바다를 되찾은 선장' && G.heroNextCap(ma) === null, 'hero-ch3: chapter 3 completes with the skill upgrade and the new title', done);
+    const chosen = G.applyChoice('marisol', 2, 1);
+    check(chosen && chosen.lines.length >= 1, 'hero-ch3: chapter 3 choice applies');
+    check(reload(G) && G.state.heroCh3 === 1 && G.heroChapters('marisol').length === 3, 'hero-ch3: mark survives save/load');
+    // 2. 3장 끔 시절의 rule 8 저장 (표시 없음): 2장을 마친 마리솔은 옛 체계, 1장만 마친 오스윈은 세 장으로
+    const t = G.state;
+    t.heroes.marisol.ch = 2; delete t.heroCh3;
+    hire('oswin', 1, 15);
+    G.save(); G.state = null;
+    check(G.load(), 'hero-ch3: unmarked rule 8 save loads');
+    const u = G.state, m2 = u.mercs.find((m) => m.hero === 'marisol'), o2 = u.mercs.find((m) => m.hero === 'oswin');
+    check(u.heroCh3 === 1 && u.heroes.marisol.two === true && !u.heroes.oswin.two, 'hero-ch3: load marks the game and keeps finished 2-chapter heroes on the old track');
+    check(G.heroIdx(m2) === 3 && G.levelCap(m2) === HP.caps[3] && G.heroActs(m2)[0].name === '쌍권총' && G.heroStoryLength(m2) === 3 && G.heroNextCap(m2) === null,
+      'hero-ch3: old-track Marisol keeps end stage, cap 60 and the upgrade; her bonus chapter 3 does not hold the cap', row(m2));
+    check(G.heroChapterReady(m2, 2, G.heroChapters('marisol')[2]), 'hero-ch3: old-track Marisol can still take the bonus chapter 3');
+    G.completeStory({ hero: 'marisol', ch: 2 });
+    check(!/스킬 강화/.test(u.log[0].text) && G.heroIdx(m2) === 3, 'hero-ch3: bonus chapter 3 does not announce the upgrade again', u.log[0].text);
+    check(G.heroIdx(o2) === 1, 'hero-ch3: Oswin before chapter 2 keeps index 1');
+    G.completeStory({ hero: 'oswin', ch: 1 });
+    check(G.heroIdx(o2) === 2 && G.levelCap(o2) === Math.max(HP.caps[2], o2.joinLv || 0) && !/스킬 강화/.test(u.log[0].text), 'hero-ch3: Oswin on the 3-chapter track reaches index 2 after chapter 2', row(o2));
+    out.push(`old save: marisol ${row(m2)} oswin ${row(o2)}`);
+    // 3. rule 5 판: 표시 없음 — 2장 그대로 (idx2)
+    const { G: G5 } = freshGame(mulberry(9501), { pace: true, gate: true });
+    G5.state.paceRule = 5; delete G5.state.heroCh3; G5.heroCh3Mark();
+    const s5 = G5.state, m5 = G5.makeHero('marisol');
+    s5.mercs.push(m5); m5.joinLv = 0; s5.heroes.marisol.ch = 2;
+    check(!s5.heroCh3 && G5.heroChapters('marisol').length === 2 && G5.heroIdx(m5) === 3 && G5.heroNextCap(m5) === null, 'hero-ch3: rule 5 game keeps 2 chapters (idx2)');
+    out.push(`rule 5: ${G5.heroChapters('marisol').length} chapters, idx ${G5.heroIdx(m5)}`);
+    return out.join(' · ');
+  },
   // 승급 심사·큰 봉인 준비 (docs/plans/2026-12-04_late_growth_top_tier.md §3.3, js/game.js gateDaily · js/faction.js sealHold/sealWaitDaily)
   'seal-wait'() {
     // RANK_KNOBS 가 등급 쪽을 끈 판 (old_rank.json 등 — 심사나 봉인 준비가 없다): 볼 규칙이 없다

@@ -17,7 +17,7 @@
 TASK: draw the battle sprite strip of Marisol (마리솔), a special mercenary of the guild, as ONE new PNG:
 art/inbox/sheet_hero_marisol.png on the art-inbox branch.
 
-CHARACTER: 마리솔: woman pirate captain in her thirties, tricorn hat, navy coat, flintlock pistol and bow. Class: 해적 선장 (archer). Colors: skin #c68a5c, hair #2b1d14 (long), outfit main color #1a2a4a, accent color #d6455d. Weapon: bow.
+CHARACTER: 마리솔: woman pirate captain in her thirties, tricorn hat, navy coat, a flintlock pistol in hand and a second one at the hip, powder horn and cannon-fuse cord on the belt. Class: 해적 선장 (ranged). Colors: skin #c68a5c, hair #2b1d14 (long), outfit main color #1a2a4a, accent color #d6455d. Weapon: pistol.
 Take the face, hair and outfit design from portrait.png (design only; not its painting style).
 NOTES: main weapon is the bow; the flintlock pistol stays holstered at the belt (never fired, no smoke) / tricorn hat stays on in every pose.
 
