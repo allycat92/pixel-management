@@ -73,6 +73,7 @@ const Game = {
     // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
     // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
     // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
+    // 5 = 거기에 패권 섬멸전(warPace(), js/data.js HEGEMON_WAR) — 12-05 주인 「섬멸전 + 바로 깨짐」. rule 4 로 4 판을 다시 만들 수 있다
     if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
     installWorld();
     this.initWorld();

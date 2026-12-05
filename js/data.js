@@ -336,7 +336,7 @@ const RANDOM_EVENTS = [
 //   press: 날마다 과팽창 세력이 연합 하나를 한 번 더 누를 확률 (전면전의 0.85 와 같은 틀). rivalPress·allyPress: 경쟁 패권·연합 세력이 과팽창 세력을 한 번 더 누를 확률
 //   overMul: 섬멸전 동안 과팽창 패권의 국력 배율 (사방이 전선)
 //   capitalFall: 수도를 잃은 패권은 그날 무너진다 (남은 영지는 맞닿은 상대 세력에게 — 멸망)
-//   sealNow: 섬멸전에 든 패권이 몰리면 그 큰 봉인은 길드 준비(sealGate)를 기다리지 않고 깨진다
+//   sealNow: 섬멸전에 든 패권이 몰리면 그 큰 봉인은 길드 준비(sealGate)를 기다리지 않고 깨진다 (주인 12-05 「섬멸전 + 바로 깨짐」)
 // 도구: var WAR_KNOBS = { ... } 로 덮음
-const HEGEMON_WAR = { off: false, at: 24, days: 10, after: 60, press: 0.6, rivalPress: 0.85, allyPress: 0.3, capitalFall: true, overMul: 0.75, sealNow: false };
+const HEGEMON_WAR = { off: false, at: 24, days: 10, after: 60, press: 0.6, rivalPress: 0.85, allyPress: 0.3, capitalFall: true, overMul: 0.6, sealNow: true };
 if (typeof WAR_KNOBS !== 'undefined' && WAR_KNOBS) Object.assign(HEGEMON_WAR, WAR_KNOBS);
