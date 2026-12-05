@@ -28,7 +28,7 @@ function josa(word, withBatchim, withoutBatchim) {
 }
 const FRIEND_REL = 30, RIVAL_REL = -20;
 // 함께 다니면 사이가 틀어지는 특성 조합
-const TRAIT_CLASH = [['brave', 'coward'], ['greedy', 'diligent'], ['genius', 'lazy'], ['hothead', 'cautious'], ['bloomer', 'prodigy']];
+const TRAIT_CLASH = [['brave', 'coward'], ['greedy', 'diligent'], ['genius', 'lazy'], ...(typeof NAT_CLASH !== 'undefined' ? NAT_CLASH : [])];
 
 const Game = {
   state: null,
@@ -92,6 +92,13 @@ const Game = {
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
+    // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
+    if (s.unitRule === 2) units.forEach((m) => {
+      const n = this.rollUnitNature(m.id);
+      if (n.trait && n.trait !== 'none') m.trait = n.trait;
+      if (n.trait2) m.trait2 = n.trait2;
+      if (n.trait3) m.trait3 = n.trait3;
+    });
     // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
@@ -213,6 +220,7 @@ const Game = {
       });
       if (nat.trait && nat.trait !== 'none') m.trait = nat.trait;
       if (nat.trait2) m.trait2 = nat.trait2;
+      if (nat.trait3) m.trait3 = nat.trait3;
       if (nat.origin) m.origin = nat.origin;
     }
     for (let i = 1; i < level; i++) this.levelUp(m, true);
@@ -269,7 +277,7 @@ const Game = {
     const lv = this.state.facilities.training, T = this.facT().training;
     let xp = lv * this.lvT().trainXp;
     if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
-    return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m));
+    return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m) * (this.hasFx(m) ? this.traitFx(m, 'train') : 1));
   },
   // 범용 특성 「교관」: 같은 용병단에 교관(자기 말고)이 있으면 훈련장 경험치 +mentor (여럿이어도 한 번). 교관이 없는 판은 1
   mentorMul(m) {
@@ -404,20 +412,30 @@ const Game = {
     G.forEach((x) => { if (v >= x[1]) g = x; });
     return g;
   },
-  // 특성 두 칸 (첫 칸 m.trait, 둘째 칸 m.trait2 — v2 판 일반 대원만)
-  hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k); },
-  traitsOf(m) { return [m.trait, m.trait2].filter((k) => k && k !== 'none' && TRAITS[k]); },
-  // 범용 특성 효과 (UNIT_RULES.fx) 중 key 값을 곱해 모은다 (power 는 의뢰 계통 덤 포함, cat 은 계통 덤만 — 전투 능력치 쪽) — 둘째 칸이 없는 옛 판·대장·영웅은 첫 칸만(새 특성이 없으니 1)
+  // 특성 세 칸 (첫 칸 m.trait, m.trait2·m.trait3 — v2 판 일반 대원만)
+  hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k); },
+  traitsOf(m) { return [m.trait, m.trait2, m.trait3].filter((k) => k && k !== 'none' && TRAITS[k]); },
+  // 범용 특성 효과(UNIT_RULES.fx)가 붙은 대원인가 — 옛 판·대장·영웅·정예는 false (그 판 계산이 한 글자도 안 바뀌게)
+  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || UNIT_RULES.fx[m.trait]); },
+  // 범용 특성 효과를 곱해 모은다. power: 굴림 판정 (fx.power, 없으면 hp·atk·def 에서) + 의뢰 유형·계통 · cat: 전투 쪽 유형·계통 덤만
   traitFx(m, key, type) {
     if (typeof UNIT_RULES === 'undefined') return 1;
     let x = 1;
-    [m.trait, m.trait2].forEach((k) => {
+    [m.trait, m.trait2, m.trait3].forEach((k) => {
       const f = k && UNIT_RULES.fx[k];
       if (!f) return;
-      if (f[key] != null) x *= f[key];
-      if ((key === 'power' || key === 'cat') && f.cat && type && QUEST_TYPES[type] && QUEST_TYPES[type].cat === f.cat) x *= f.all;
+      if (key === 'power' || key === 'cat') {
+        if (key === 'power') x *= f.power != null ? f.power : 1 + ((f.hp || 1) - 1 + (f.atk || 1) - 1 + (f.def || 1) - 1) / 2;
+        if (type && f.cat && QUEST_TYPES[type] && QUEST_TYPES[type].cat === f.cat) x *= f.all;
+        if (type && f.types && f.types[type]) x *= f.types[type];
+      } else if (f[key] != null) x *= f[key];
     });
     return x;
+  },
+  // 더하는 효과 (파티 gold·success)
+  traitAdd(m, key) {
+    if (!this.hasFx(m)) return 0;
+    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = k && UNIT_RULES.fx[k]; return a + (f && f[key] || 0); }, 0);
   },
   // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
   // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
@@ -445,15 +463,15 @@ const Game = {
       let sum = 0;
       for (let i = 0; i < Q.n; i++) sum += r() * Q.die;
       const gv = clamp(Math.floor(sum + Q.center - Q.die * Q.n / 2), 0, 120);
-      const pool = Object.entries(R.traits2), pw = pool.reduce((a, [, w]) => a + w, 0);
-      const rest = Object.entries(R.traits).reduce((a, [k, w]) => a + (k === 'none' ? 0 : w), 0);
-      const trait = wpick([['none', R.traits.none || 0], ...pool.map(([k, w]) => [k, w * rest / pw])]);
-      let trait2 = null;
-      if (trait !== 'none' && r() < R.slot2) {
-        const ok = pool.filter(([k]) => k !== trait && !TRAIT_CLASH.some(([a, b]) => (a === k && b === trait) || (b === k && a === trait)));
-        trait2 = wpick(ok);
+      // 범용 특성 1~3개 (count 가중치): 칸마다 무리(catW)를 고르고 그 무리에서 고르게 — 이미 가진 것·상극 쌍은 빼고
+      const n = Number(wpick(R.count.map((w, i) => [String(i + 1), w]))), got = [];
+      const clash = (k) => got.some((t) => t === k || TRAIT_CLASH.some(([a, b]) => (a === k && b === t) || (b === k && a === t)));
+      for (let i = 0; i < n; i++) {
+        const cat = wpick(Object.entries(R.catW));
+        const ok = Object.keys(R.traitCat).filter((k) => R.traitCat[k] === cat && !clash(k));
+        if (ok.length) got.push(ok[Math.floor(r() * ok.length)]);
       }
-      return { gv, trait, trait2, origin: null };
+      return { gv, trait: got[0] || 'none', trait2: got[1] || null, trait3: got[2] || null, origin: null };
     }
     const apt = wpick(Object.entries(R.apt).map(([g, v]) => [g, v.w]));
     const trait = wpick(Object.entries(R.traits));
@@ -464,7 +482,8 @@ const Game = {
     if (typeof UNIT_RULES === 'undefined') return 1;
     const R = UNIT_RULES, a = m.gv != null ? null : R.apt[m.apt || 'C'];
     const grpMul = (k) => { const grp = R.traitGroup[k]; return grp ? R.traitCost[grp] : 1; };
-    return (m.gv != null ? this.gvGrade(m.gv)[2] : a ? a.cost : 1) * grpMul(m.trait) * (m.trait2 ? grpMul(m.trait2) : 1);
+    if (m.gv != null) return this.gvGrade(m.gv)[2] * this.traitsOf(m).reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
+    return (a ? a.cost : 1) * grpMul(m.trait);
   },
   // 이 대원과 특성이 상극인 대장들 (카드 경고, 주인 답 4 — 상극 허용, 경고만)
   captainClashes(m) {
@@ -534,7 +553,7 @@ const Game = {
     // 자질 (js/unit_rules.js): 기본·상급·마스터 성장 합 전체에 곱한다. 자질이 없으면 C(×1) — 읽을 때만의 기본값
     // v2 범용 특성 대기만성·조숙: Lv20 미만 early, 이상 late (오르기 전 레벨 기준)
     let am = this.aptMul(m);
-    if (typeof UNIT_RULES !== 'undefined' && (m.trait2 || UNIT_RULES.fx[m.trait])) am *= this.traitFx(m, m.level < 20 ? 'early' : 'late');
+    if (this.hasFx(m)) am *= this.traitFx(m, m.level < 20 ? 'early' : 'late');
     if (am !== 1) Object.keys(g).forEach((k) => { g[k] *= am; });
     return g;
   },
@@ -759,7 +778,7 @@ const Game = {
 
   // ───────── 컨디션: 피로 / 사기 / 관계 ─────────
   changeMorale(m, d) {
-    if (d < 0 && this.hasTrait(m, 'loyal')) d *= UNIT_RULES.fx.loyal.moraleLoss;
+    if (d && this.hasFx(m)) d *= this.traitFx(m, d < 0 ? 'moraleLoss' : 'moraleGain');
     m.morale = clamp(Math.round((m.morale ?? 65) + d), 0, 100);
   },
   moraleState(m) {
@@ -828,6 +847,7 @@ const Game = {
     const cu = this.catchUpMul(m, src);
     if (cu > 1) amount = Math.round(amount * cu);
     if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
+    if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
     m.exp += amount;
     if (m.xpBank && !this.atCap(m)) { m.exp += m.xpBank; m.xpBank = 0; }
     let leveled = false;
@@ -858,6 +878,7 @@ const Game = {
     w *= (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
     if (this.hasTrait(m, 'greedy')) w *= 1.3;
     if (this.hasTrait(m, 'diligent')) w *= 0.8;
+    if (this.hasFx(m)) w *= this.traitFx(m, 'wage');
     return Math.round(w);
   },
   // 일반 대원에 자질·특성이 있으면 (§2.3 「고용비는 주급과 따로」) 특성을 뺀 주급 × 신병 2 / 숙련병 3 을 기본값으로
@@ -865,7 +886,7 @@ const Game = {
   hireCost(m) {
     const mul = m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2;
     if (!this.isOrdinaryUnit(m) || (!m.apt && m.gv == null && (!m.trait || m.trait === 'none'))) return this.wage(m) * mul;
-    return Math.round(this.wage({ ...m, trait: 'none', trait2: null }) * mul * this.natureCostMul(m));
+    return Math.round(this.wage({ ...m, trait: 'none', trait2: null, trait3: null }) * mul * this.natureCostMul(m));
   },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
@@ -910,7 +931,7 @@ const Game = {
       + this.eff(m, 'maxHp') * w.hp + m.level * 3;
     if (this.hasTrait(m, 'brave')) p *= 1.1;
     if (this.hasTrait(m, 'coward')) p *= 0.9;
-    if (m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])) p *= this.traitFx(m, 'power', type);
+    if (this.hasFx(m)) p *= this.traitFx(m, 'power', type);
     if (m.trait === 'berserker') p *= 1.25;
     if (m.trait === 'arcane') p *= type === 'magic' ? 1.35 : 1.1;
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) p *= 1.2;
@@ -968,6 +989,8 @@ const Game = {
     });
     mods.days = Math.max(-2, mods.days);
     if (has((m) => this.hasTrait(m, 'lucky'))) mods.success += 0.05;
+    // 범용 특성의 파티 덤 (v2 판 대원만 — 옛 판은 0)
+    party.forEach((m) => { mods.success += this.traitAdd(m, 'success'); mods.gold += this.traitAdd(m, 'gold'); });
     if (has((m) => m.trait === 'hawkeye')) mods.success += 0.08;
     if (has((m) => m.trait === 'saint')) { mods.death = 0; mods.injury *= 0.7; }
     if (has((m) => this.hasTrait(m, 'greedy'))) mods.gold += 0.1;
@@ -1210,13 +1233,13 @@ const Game = {
     const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
-      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * FD.rest) - homeRest);
+      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - ((m.status === 'injured' ? 10 : 15 + s.facilities.dorm * FD.rest) + homeRest) * (this.hasFx(m) ? this.traitFx(m, 'rest') : 1));
       if (m.status !== 'quest' && idleDays > 7 && !calm && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
       else if (m.morale > 80) this.changeMorale(m, -2);
       else if (m.morale > 70) this.changeMorale(m, -1);
       else if (m.morale < 55) this.changeMorale(m, 1);
       if (m.status === 'injured') {
-        m.injury -= heal * (this.hasTrait(m, 'sturdy') ? 1.5 : 1);
+        m.injury -= heal * (this.hasTrait(m, 'sturdy') ? 1.5 : 1) * (this.hasFx(m) ? this.traitFx(m, 'heal') : 1);
         if (m.injury <= 0) { m.injury = 0; m.status = 'idle'; this.log(`${m.name}${josa(m.name, '이', '가')} 부상에서 회복했습니다.`); }
         // 재활 (그날 다쳐 있던 단원). 대장의 레벨업 굴림은 날·단원별 난수열 — 세계 난수(Math.random)가 의무실 단계로 갈리지 않게
         if (rehab) this.gainExp(m, this.trainXpOf(m, ceil), Stats.rng(Stats.mix(s.day, 0x726568, m.id)), 'training');

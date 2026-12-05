@@ -154,7 +154,7 @@
     const battle = Game.battleMode();
     return el('div', { class: `company-panel ext ${market ? 'market' : ''}`, style: `--cc:${c.color}` },
       el('div', { class: 'company-head' },
-        el('div', { class: 'portrait-wrap' }, Sprites.clone(Sprites.merc(c.captain.look, 3, 0), 'portrait')),
+        el('div', { class: 'portrait-wrap' }, UI.h.portrait(c.captain.look, 3)),
         el('div', { class: 'grow' },
           el('div', { class: 'cname' }, companyFlag(c, 1), ` ${c.name}`),
           el('div', { class: 'small muted', text: `단장 ${c.captain.name}${c.captain.cap ? `(${CAPTAIN_CLASSES[c.captain.cap].name})` : ""} · Lv. ${c.level} · ${c.size}/${c.maxSize}명${battle ? '' : ` · 기본 전투력 ${Game.extPower(c, null)}`}` }),
@@ -509,7 +509,7 @@
           'data-fkey': `co-${co.id}`, 'data-autofocus': co === tabStop || (!single && !disabled && co === comps.find((x) => !lockedOf(x))) ? '' : null,
           onkeydown: (e) => pickKey(e, co),
           onclick: () => { if (!disabled) toggle(co); } },
-          co.own ? companyFlag(co) : Sprites.clone(Sprites.merc(co.captain.look, 2, 0), 'mini'),
+          co.own ? companyFlag(co) : mini(co.captain.look),
           el('div', { class: 'grow' },
             el('div', {}, co.name, co.own ? null : el('span', { class: 'chip small', text: '외부' })),
             el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || (co.own
@@ -1000,7 +1000,7 @@
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '모집소 — 대원 모집' }),
       el('span', { class: 'muted small', text: s.unitRule === 2
-        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 특성 한두 개가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
+        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 범용 특성 1~3개(긍정 24·특화 12·부정 24종 — 마우스를 올리면 효과)가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
         : s.unitRule
         ? `대원은 뽑을 때 자질(E~S — 기초 능력치·성장률 ×0.8~×1.25)과 성격 특성이 정해지는 용병입니다 (아래 능력치는 자질 C 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
         : `대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).` })));

@@ -55,10 +55,11 @@ function tbEndedEarly(G, st) {
   return `skipped (calamity before day 100 — game over (${s.over}) on day ${s.day})`;
 }
 // (deferred-break·church-rebels 도 같은 규칙: 60일 뒤 재앙이 없는 날에 손보므로, 60일 전에 깨어난 재앙이 끝까지 살아 있으면 skipped — 마지막 인자 60)
+// (12-05 유닛 개성화: 손보는 첫날(from)에 막 깨어난 재앙도 그날 손보기를 막는다 — seed 1000 v2+새 규칙: 60일 대두 → 78일 구원 / 113일 파산)
 function notForced(G, st, name, done = st.done, from = FORCE_DAY) {
   if (done) return null;
   const s = G.state, cl = (s.calamityLog || [])[0];
-  if (!(cl && cl.day < from && (s.over || cl.endDay == null || cl.endDay >= s.day))) return null;
+  if (!(cl && cl.day <= from && (s.over || cl.endDay == null || cl.endDay >= s.day))) return null;
   forceSkipped[name] = (forceSkipped[name] || 0) + 1;
   return `skipped (calamity awake from day ${cl.day} to the end — no calamity-free day from ${from})`;
 }
@@ -140,7 +141,8 @@ const S = {
       st.done = true; st.f = largest(G);
       // 90: 손본 다음 날 그 세력을 친 의뢰가 돌아오면 하루에 -22 까지 떨어진다 (D12 반영·도박꾼 기준 ★ 뒤 seed 1005: 60 → 38, allyAt 45 밑)
       setStanding(G, st.f, 90);
-      st.n = forceProvinces(G, ctx, st.f, 45);
+      // 46: 45 딱 맞추면 이웃이 한 곳 되찾을 때 제패가 늦어지고 그동안 평판이 ally 밑으로 떨어진다 (12-05 유닛 개성화 v2 seed 1000: 71일 → 82일 neutral)
+      st.n = forceProvinces(G, ctx, st.f, 46);
     },
     after(G, ctx, st) {
       const e = G.state.ending, sk = notForced(G, st, 'conquest-ally');
