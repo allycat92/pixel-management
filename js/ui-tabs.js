@@ -771,9 +771,40 @@
   // slain·driven: 재해가 끝나 다시 닫힌 작은 봉인, calmed: 깨어난 재앙이 토벌된 큰 봉인
   const SEAL_STATE = { omen: ['징조', 'warn'], warn: ['흔들림', 'bad'], rise: ['깨짐', 'bad'], resonance: ['깨짐 · 공명', 'bad'], scourge: ['깨짐 · 재해', 'bad'],
     resonanceHeld: ['공명 · 아직 버팀', 'bad'], slain: ['재해 토벌 · 다시 닫힘', 'good'], driven: ['재해 물러감 · 다시 닫힘', 'good'], calmed: ['깨짐 · 재앙 토벌', 'warn'],
-    cracked: ['금이 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
+    cracked: ['금이 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'], held: ['몰림 · 아직 버팀', 'warn'] };
+  // 큰 봉인 준비 (새 규칙 판 — Game.sealStatus(), 상태를 바꾸지 않는다. sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다). 옛 판은 null
+  function sealHeldList() {
+    const st = Game.sealStatus ? Game.sealStatus() : null, w = st && st.wait;
+    return w ? [w, ...(w.more || [])] : [];
+  }
+  function sealHeldName(x) {
+    const z = Game.sealByKey(x.key);
+    return !z ? x.key : z.gate && z.keepers.indexOf(x.by) > 0 ? z.gate.name : z.name;   // 부족 연합 쪽은 「산의 문」으로만 (SPOILERS.md 4, sealHold 와 같게)
+  }
+  function sealGateBox() {
+    const s = Game.state, st = Game.sealStatus ? Game.sealStatus() : null;
+    if (!st) return null;
+    const SG = Game.rkT().sealGate, held = sealHeldList();
+    const ready = st.ready || (st.now ? { day: s.day, by: st.now } : null);
+    const heldChip = held.length ? el('span', { class: 'chip bad', title: '수호 세력이 몰렸지만, 길드가 큰 재앙에 맞설 채비를 갖출 때까지 큰 봉인이 버팁니다. 채비를 갖추는 날 깨집니다.' },
+      `버티는 큰 봉인: ${held.map((x) => `${sealHeldName(x)} (${s.day - x.day + 1}일째)`).join(' · ')}`) : null;
+    if (ready) {
+      const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'
+        : ready.by === 'backstop' ? `${ready.day}일차가 지나 큰 봉인이 더는 버티지 못합니다. 수호 세력이 몰리면 큰 봉인이 깨집니다.`
+        : `길드가 큰 재앙에 맞설 채비를 갖췄습니다 (${ready.day}일차). 이제 수호 세력이 몰리면 큰 봉인이 깨집니다.`;
+      return el('div', { class: 'seal-gate small' }, el('span', { class: `chip ${ready.by === 'guild' ? 'good' : 'warn'}`, text: '큰 봉인: 채비 끝' }), heldChip ? ' ' : null, heldChip, ' ', text);
+    }
+    const ri = RANKS.findIndex((r) => r.name === SG.rank), rankOk = Game.rankIndex() >= ri;
+    const cls = (SG.clauses || []).map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
+    const done = (rankOk ? 1 : 0) + cls.filter((c) => c.have >= c.need).length, all = 1 + cls.length;
+    return el('div', { class: 'seal-gate small' },
+      el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인: 길드 채비 ${done}/${all}`), heldChip ? ' ' : null, heldChip,
+      ` 길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다 — `,
+      el('span', { class: rankOk ? 'good' : 'muted', text: `${rankOk ? '✓' : '·'} 길드 등급 ${SG.rank}` }),
+      cls.flatMap((c) => [' ', el('span', { class: c.have >= c.need ? 'good' : 'muted', text: `${c.have >= c.need ? '✓' : '·'} ${c.text} (${Math.min(c.have, c.need)}/${c.need})` })]));
+  }
   function sealRows() {
-    const s = Game.state, rows = [], gates = [];
+    const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
     WORLD.seals.forEach((seal) => seal.keepers.forEach((f) => {
       // 산의 문 줄(용의 맹약의 둘째 수호 세력)은 부족 연합 자신의 상태만 적고, 맹약 줄 곁에 두지 않는다 (맨 뒤, 큰·작은 봉인 표시 없이)
       const gate = !!seal.gate && seal.keepers.indexOf(f) > 0;
@@ -789,6 +820,7 @@
         if (lg) state = lg.end === 'slain' ? 'slain' : 'driven';
       }
       if (st && st.result === 'rise' && s.calamity !== seal.holds && (s.calamityLog || []).some((x) => x.key === seal.holds && x.end)) state = 'calmed';
+      if (!st && state === 'fallen' && heldNow.some((x) => x.key === seal.key && x.by === f)) state = 'held';   // 큰 봉인 준비 (새 규칙 판): 몰렸지만 버티는 중
       (gate ? gates : rows).push({ f, name: gate ? seal.gate.name : seal.name, state, grade: gate ? 'gate' : seal.grade });
     }));
     return rows.concat(gates);
@@ -841,6 +873,7 @@
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
       el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      sealGateBox(),
       el('details', { class: 'small muted seal-help' }, el('summary', { text: '몰림이란?' }),
         el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 봉인은 깨지지 않고 그 재앙의 기세만 더할 수 있습니다.` })),
       el('div', { class: 'chips' }, rows.map((r) => {
@@ -1038,7 +1071,7 @@
   T.recruit = (root) => {
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
-    const lodgingHint = () => el('span', { class: 'small warn', text: '숙소가 가득 찼습니다. 숙소를 증축하세요.' });
+    const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「숙소나 병영」
     // 대원 모집: 직업을 골라 뽑는다
     const vl = Game.veteranLevel();
     root.append(el('div', { class: 'panel-head mt' },
@@ -1051,6 +1084,8 @@
     root.append(el('div', { class: 'unit-grid' }, Object.entries(CLASSES).map(([cls, C]) => {
       const lv1 = { ...C.base, maxHp: C.base.hp };
       const costN = Game.unitHireCost(cls, false), costV = Game.unitHireCost(cls, true);
+      // 고용하면 바뀌는 주급 (모집소 단추 값과 같은 기준 — 특성 없음). 자질·특성 판은 뽑힌 특성(탐욕·성실 등)에 따라 달라진다
+      const wN = Game.wage({ role: 'unit', cls, level: 1, trait: 'none' }), wV = Game.wage({ role: 'unit', cls, level: vl, trait: 'none' });
       return el('div', { class: 'card unit-card' },
         el('div', { class: 'card-head' },
           el('div', { class: 'portrait-wrap emblem-wrap' }, classEmblem(cls, 44) || UI.h.portrait({ cls, skin: '#f2c9a0', hair: '#5a3720' })),
@@ -1060,6 +1095,7 @@
         el('p', { class: 'small', text: C.desc }),
         UI.h.skillList({ actives: [{ name: CLASS_SKILLS[cls].name, battle: describeBattle(CLASS_SKILLS[cls].b), mission: describeFx(CLASS_SKILLS[cls].fx, Game.battleMode()) }] }, { compact: true }),
         el('div', { class: 'small muted', text: `승급: ${PROMOTIONS[cls].map((p) => `${p.name}(${p.p.role}) → ${MASTERS[p.key].map((x) => `${x.name}(${x.p.role})`).join('/')}`).join(' · ')}` }),
+        UI.h.wageDelta(0, [['신병', wN], ['숙련병', wV]], s.unitRule ? '뽑힌 특성(탐욕·성실 등)에 따라 주급이 달라질 수 있습니다' : ''),
         el('div', { class: 'card-foot' },
           el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => Game.hireUnit(cls, false) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
           el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => Game.hireUnit(cls, true) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),

@@ -111,7 +111,7 @@ button, input { font-family: inherit; font-size: inherit; }
 .rank-A { background: #9c3b6b; }
 .rank-S { background: #c58f1e; color: #141118; }
 .rank-prog { display: flex; flex-direction: column; width: 168px; font-weight: normal; }
-.rank-prog .small { font-size: 12px; white-space: nowrap; }
+.rank-prog .small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ready-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer;

@@ -319,7 +319,8 @@ const UI = (() => {
     return el('div', { class: 'hero-line' },
       el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
       next ? el('span', { class: 'muted small', text: ` 인연 ${m.bond}/${next.bond}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
-      el('div', { class: 'small muted', text: `이야기 ${ch}/${total}장 · 레벨 상한 ${HERO_CAPS[ch]} · 성장률 ×${HERO_GROWTH[ch]} · 고유 스킬 ×${1 + ch * 0.25}${next ? ` (다음 장: 상한 ${HERO_CAPS[ch + 1]})` : ''}` }));
+      // 상한은 Game.levelCap·heroNextCap (판의 표 — 새 규칙 판 lvT().caps.hero, 옛 판 HERO_CAPS). 옛 HERO_CAPS 를 바로 읽으면 새 규칙 판에서 틀린 상한이 보인다
+      el('div', { class: 'small muted', text: `이야기 ${ch}/${total}장 · 레벨 상한 ${Game.levelCap(m)} · 성장률 ×${HERO_GROWTH[ch]} · 고유 스킬 ×${1 + ch * 0.25}${next && Game.heroNextCap(m, true) ? ` (다음 장: 상한 ${Game.heroNextCap(m, true)})` : ''}` }));
   }
 
   // 스킬 목록: 액티브(◆, 전투 + 의뢰 효과)와 패시브(◇)
@@ -383,7 +384,7 @@ const UI = (() => {
       : el('span', { class: 'role-badge aide stand-in', title: '대리 부관: 부관 칸에 섰지만 자기 키트로 싸운다 (부관 키트는 특별 용병·세력 정예만)' }, uiIcon('aide', 13, '', '◈'), ' 대리 부관');
   }
   function roleBadge(m) {
-    if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: '용병대장: 고유 직업, 높은 성장률, 레벨 상한 40' }, uiIcon('crown', 13, '', '♛'), ' 대장');
+    if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: `용병대장: 고유 직업, 높은 성장률, 레벨 상한 ${Game.levelCap(m)}` }, uiIcon('crown', 13, '', '♛'), ' 대장');
     if (m.hcls) return el('span', { class: 'role-badge hero', title: '특별 용병: 고유 직업을 가진 대원. 이야기를 진행할수록 강해진다' }, uiIcon('star', 13, '', '★'), ' 특별 용병');
     return el('span', { class: 'role-badge unit', title: '용병 대원: 승급하면서 직업을 선택한다', text: `${UNIT_TIERS[Game.classTier(m)].name} 대원` });
   }
@@ -492,6 +493,13 @@ const UI = (() => {
   }
 
   // 단원 카드 (모집소 지원자, 단원 상세 창)
+  // 고용하면 바뀌는 길드 주급 (모집소 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
+  function wageDelta(w, parts, note) {
+    const W = Game.weeklyWageTotal();
+    const text = parts ? parts.map(([n, x]) => `${n} ${W + x} (+${x})`).join(' · ') : `${W + w} (+${w})`;
+    return el('div', { class: 'small muted wage-delta', title: `지금 단원 주급 합계 ${W} — 주간 정산(7일마다)에 냅니다${note ? ` · ${note}` : ''}` },
+      `고용하면 주급 합계 ${W} → ${text}`);
+  }
   function mercCard(m, opts = {}) {
     const co = m.companyId != null && Game.company(m.companyId);
     const statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
@@ -526,6 +534,7 @@ const UI = (() => {
         parLine(m, opts)),
       opts.recruit ? null : equipRow(m),
       opts.recruit ? null : relationLine(m),
+      opts.recruit ? wageDelta(Game.wage(m)) : null,
       el('div', { class: 'card-foot' },
         natureCostSpan(m) ? el('span', { class: 'muted' }, el('span', { class: 'nowrap', text: `주급 ${Game.wage(m)}` }), natureCostSpan(m))
           : el('span', { class: 'muted', text: `주급 ${Game.wage(m)}` }),
@@ -607,31 +616,34 @@ const UI = (() => {
     const baseLook = { ...m.look, adv: undefined, master: undefined };
     const skillText = (c) => `전투: ${describeBattle(c.b)} / 의뢰: ${describeFx(c.fx, Game.battleMode())}`;
     // 계통도: 기본 직업 → 두 갈래 상급 → 각각의 최상급
+    // 승급비·상한은 판의 표 (Game.promoteCost — 새 규칙 판은 훈련장 「승급 교육」 할인, Game.tierCap — 새 규칙 판 10·20·60). 옛 판은 PROMOTE_COST·MASTER_COST·UNIT_TIERS 그대로
+    const costA = Game.promoteCost(1), costM = Game.promoteCost(2);
+    const cut = (c, base) => (c < base ? el('span', { class: 'muted', title: `훈련장 승급 교육 할인 (원래 ${base})` }, ` (원래 ${base})`) : null);
     const tree = el('div', { class: 'class-tree' },
-      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title', text: `기본 (레벨 상한 ${UNIT_TIERS[0].cap})` }),
+      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title', text: `기본 (레벨 상한 ${Game.tierCap(0)})` }),
         card(baseLook, CLASSES[m.cls].name, CLASS_SKILLS[m.cls].name, skillText(CLASS_SKILLS[m.cls]), null, null, !m.adv)),
-      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title', text: `상급 · 레벨 ${PROMOTE_LEVEL} · ${PROMOTE_COST} 금화 (상한 ${UNIT_TIERS[1].cap})` }),
+      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title' }, `상급 · 레벨 ${PROMOTE_LEVEL} · ${costA} 금화`, cut(costA, PROMOTE_COST), ` (상한 ${Game.tierCap(1)})`),
         PROMOTIONS[m.cls].map((p) => {
           const can = Game.canPromote(m);
           const locked = m.adv && m.adv !== p.key;
           const foot = m.adv === p.key ? el('div', { class: 'small good', text: '현재 직업 계통' })
             : locked ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
-            : el('button', { class: 'btn primary small', disabled: !can || s.gold < PROMOTE_COST ? 'disabled' : null,
+            : el('button', { class: 'btn primary small', disabled: !can || s.gold < costA ? 'disabled' : null,
               title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promote(m.id, p.key); openPromote(m.id); } },
-            icon('coin'), ` ${PROMOTE_COST} 승급`);
+            icon('coin'), ` ${costA} 승급`);
           const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
           if (locked) c.classList.add('locked');
           return c;
         })),
-      el('div', { class: 'tree-col masters' }, el('div', { class: 'tree-title', text: `최상급 · 레벨 ${MASTER_LEVEL} · ${MASTER_COST} 금화 (상한 ${UNIT_TIERS[2].cap})` }),
+      el('div', { class: 'tree-col masters' }, el('div', { class: 'tree-title' }, `최상급 · 레벨 ${MASTER_LEVEL} · ${costM} 금화`, cut(costM, MASTER_COST), ` (상한 ${Game.tierCap(2)})`),
         PROMOTIONS[m.cls].flatMap((p) => MASTERS[p.key].map((mc) => {
           const mine = m.adv === p.key;
           const foot = m.master === mc.key ? el('div', { class: 'small good', text: '현재 직업' })
             : m.master ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
             : !mine ? el('div', { class: 'small muted', text: `${p.name}에서 승급` })
-            : el('button', { class: 'btn primary small', disabled: !Game.canMaster(m) || s.gold < MASTER_COST ? 'disabled' : null,
+            : el('button', { class: 'btn primary small', disabled: !Game.canMaster(m) || s.gold < costM ? 'disabled' : null,
               title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); } },
-            icon('coin'), ` ${MASTER_COST} 승급`);
+            icon('coin'), ` ${costM} 승급`);
           const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
           if ((m.adv && !mine) || (m.master && m.master !== mc.key)) c.classList.add('locked');
           return c;
@@ -1300,9 +1312,10 @@ const UI = (() => {
     const prog = next ? Math.min(1, (shown.rep - rank.rep) / (next.rep - rank.rep)) : 1;
     $('#rank-bar').style.width = `${prog * 100}%`;
     const rn = $('#rank-next');
-    rn.textContent = exam ? `명성 충분 — ${exam.rank} 승급 심사 대기 (${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length})${exam.dwell ? ` · 등급 체류 ${exam.dwell}일 남음` : ''}`
+    // 「심사 대기」 (Game.examStatus — 새 규칙 판만): 칸이 좁아(168px) 짧게 적고, 조항·체류는 title 에 모두
+    rn.textContent = exam ? `${exam.rank} 심사 대기 ${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length}${exam.dwell ? ` · 체류 ${exam.dwell}일` : ''}`
       : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
-    rn.title = exam ? `${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
+    rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';
@@ -1693,7 +1706,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

@@ -165,6 +165,8 @@ const Game = {
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
   // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
   capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
+  // 숙소가 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 병영(직속 용병단 수)도 침상을 늘린다
+  bedsFullText() { return `숙소가 가득 찼습니다. ${this.facT().dorm.bedsCo ? '숙소나 병영을' : '숙소를'} 증축하세요.`; },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -623,6 +625,17 @@ const Game = {
     return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
   },
   heroCaps() { if (this.heroPace()) return HERO_PACE.caps; const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
+  // 이 영웅이 장을 마치며 거칠 레벨 상한 (화면 글: 영입 안내 「레벨 상한(10→15→20→60)」) — 장 수(2장 체계·3장 판)·idx2·합류 레벨을 heroNextCap 과 같은 식으로.
+  // 오르지 않는 장은 건너뛴다 (합류 Lv18 영웅: 18→20→60)
+  heroCapsOf(m) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return this.heroCaps();
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS), out = [];
+    for (let j = 0; j <= this.heroStoryLength(m); j++) {
+      const cap = C ? C[Math.min(j, C.length - 1)] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && (!out.length || cap > out[out.length - 1])) out.push(cap);
+    }
+    return out;
+  },
   // 직업 단계 t(0 기본 · 1 상급 · 2 최상급)의 레벨 상한 — 이 판의 표 (새 규칙 판 [10,20,60], 옛 판 UNIT_TIERS 10·20·30). 화면의 직업 나무 제목도 이것을 읽는다
   tierCap(t) { const C = this.lvT().caps; return C ? C.unit[t] : UNIT_TIERS[t].cap; },
   classTier(m) { return m.master ? 2 : m.adv ? 1 : 0; },
@@ -998,7 +1011,7 @@ const Game = {
   hireUnit(cls, veteran) {
     const s = this.state;
     if (!CLASSES[cls]) return;
-    if (this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.unitHireCost(cls, veteran);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
@@ -1097,7 +1110,7 @@ const Game = {
     const m = s.recruits.find((r) => r.id === id);
     if (!m) return;
     if (m.elite && this.totalWarFoe && this.totalWarFoe(m.elite)) return this.toast(`${FACTIONS[m.elite].name}${josa(FACTIONS[m.elite].name, '과', '와')} 전면전 중이라 그 정예는 영입할 수 없습니다.`);
-    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.hireCost(m);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
@@ -1109,7 +1122,7 @@ const Game = {
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${cost} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,
-        foot: `이야기를 진행할수록 레벨 상한(${this.heroCaps().join('→')})과 성장률, 고유 스킬이 강해집니다.` });
+        foot: `이야기를 진행할수록 레벨 상한(${this.heroCapsOf(m).join('→')})과 성장률, 고유 스킬이 강해집니다.` });
     } else if (this.isCaptain(m)) {
       this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${cost} 금화)`, 'good');
     } else {
