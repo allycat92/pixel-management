@@ -24,7 +24,7 @@ function see(){
    const r=rec(k),h=H[k],hs=S.heroes[k];
    const m=S.mercs.find(y=>y.hero===k),q=m||S.recruits.find(y=>y.hero===k);
    if(hs?.appeared)r.appearance??=[d,q?.level??null,rr];
-   else if(G.rankIndex()>=h.unlock&&h.faction&&G.standing(h.faction)<=-30)r.limitFaction++;
+   else if(!S.heroAt&&G.rankIndex()>=G.heroAt(k)&&h.faction&&G.standing(h.faction)<=-30)r.limitFaction++;
    if(!m)continue;
    r.hire??=[d,m.level,rr];const ch=G.heroCh(m);
    if(G.atCap(m)&&ch<h.chapters.length)r.capDays[ch]++;
@@ -40,11 +40,11 @@ function see(){
 }
 const ret=run(seed,400,'default',{resolve:mode,shadow:false,onStart(g,ctx){
  G=g;S=G.state;H=vm.runInContext('HEROES',ctx);
- assert.equal(S.paceRule,arm==='P3'?3:4);
+ assert.equal(S.paceRule,arm==='P3'?3:5);
  out.pool=Array.from(G.heroKeys());
  if(arm!=='H123')assert.deepEqual(out.pool,pool0);
  out.heal=out.pool.filter(k=>H[k].cls==='cleric');
- out.bands=Object.fromEntries(out.pool.map(k=>[k,H[k].unlock]));
+ out.bands=Object.fromEntries(out.pool.map(k=>[k,G.heroAt(k)]));
  const w=(n,fn)=>{const old=G[n];G[n]=function(...a){return fn(old,a);};};
  w('completeStory',(f,a)=>{
    const {hero,ch}=a[0], m=S.mercs.find(x=>x.hero===hero), before=m?.level??null;

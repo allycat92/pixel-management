@@ -7,7 +7,7 @@ const ctx=vm.createContext({console,Math:M,localStorage:{setItem:(k,v)=>ls.set(k
 makeScript(['battle.js']).runInContext(ctx);
 const {G,H,W,R,P}=vm.runInContext('({G:Game,H:HEROES,W:WORLD,R:HERO_REWARDS,P:HERO_PACE})',ctx);
 G.newGame();G.chooseStarter('baren'); const S=G.state;
-assert.equal(S.paceRule,4);
+assert.equal(S.paceRule,5);
 const truths=Array.from(W.eras||[]).flatMap(e=>Array.from(e.truths||[])).filter(t=>{
  const [kind,key]=t.unlock.split(':');return kind==='story'&&H[key];
 });
@@ -17,7 +17,7 @@ const result={pool:{size:{},badHealer:[],badFaction:[],badClass:[],truthRecordsB
 const tally=(o,k)=>{o[k]=(o[k]||0)+1;};
 for(const t of truths)tally(result.pool.truthRecordsByKey,t.unlock);
 for(let seed=1;seed<=4096;seed++){
- const p=Array.from(G.pickHeroPool(seed));tally(result.pool.size,p.length);
+ const plan=Array.from(G.heroPlan(seed));const p=plan.map(x=>x.k);assert(plan.every(x=>x.at>=1&&x.at<=5));assert(plan.some(x=>x.at===1)&&plan.some(x=>x.at===5));tally(result.pool.size,p.length);
  assert.equal(new Set(p).size,p.length);assert.deepEqual(p,Array.from(G.pickHeroPool(seed)));
  if(!p.some(k=>H[k].cls==='cleric'))result.pool.badHealer.push(seed);
  const f=p.map(k=>H[k].faction).filter(Boolean),cl=new Map();
@@ -29,8 +29,8 @@ for(let seed=1;seed<=4096;seed++){
 }
 for(const [k,h] of Object.entries(H)){
  const m=G.makeHero(k); S.mercs.push(m);const hs=S.heroes[k];
- const row=result.hero[k]={band:h.unlock,length:h.chapters.length,join:m.level,firstCap:G.levelCap(m),phases:[],opt:R[h.hcls]?.opt?.kind};
- assert.equal(m.level,Math.max(h.level,P.joinLv[h.unlock]));
+ const row=result.hero[k]={band:G.heroAt(k),length:h.chapters.length,join:m.level,firstCap:G.levelCap(m),phases:[],opt:R[h.hcls]?.opt?.kind};
+ assert.equal(m.level,Math.max(1,P.joinLv[G.heroAt(k)]||0));
  for(let i=0;i<h.chapters.length;i++){
   m.bond=P.bond[i];m.level=P.gate[i]-1;assert(!G.heroChapterReady(m,i,h.chapters[i]));
   m.level=P.gate[i];assert(G.heroChapterReady(m,i,h.chapters[i]));
