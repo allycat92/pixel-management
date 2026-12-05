@@ -942,10 +942,14 @@
             cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부장: 「<세력> 소속」 (주인 결정 2026-12-02 6)
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
+      // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
+      challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
+        `영입 난이도 ${'★'.repeat(challenge.tier)}${'☆'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
+        : STARTER_DIFFICULTY[key] ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', text: `창설 난이도 ${STARTER_DIFF_NAMES[STARTER_DIFFICULTY[key]]}` })) : null,
       // 단별 합류 보상 (CAPTAIN_MERIT, plan v2.3 — 꺼져 있으면 안 보임): 과제를 쫓기 전에 보이게
       CAPTAIN_MERIT.on && challenge && cs.status !== 'joined' && cs.status !== 'lost' ? (() => {
         const txt = Game.captainMeritText(key), pay = Game.captainMerit(key).pay;
-        return el('div', { class: 'small cap-merit', text: `${'★'.repeat(challenge.tier)} ${challenge.tier}단 — 합류 때 ${txt || '보상 없음'}${pay !== 1.3 ? ` · 영입 의뢰 금화 ×${pay}` : ''}` });
+        return el('div', { class: 'small cap-merit', text: `${challenge.tier}단 — 합류 때 ${txt || '보상 없음'}${pay !== 1.3 ? ` · 영입 의뢰 금화 ×${pay}` : ''}` });
       })() : null,
       ch ? el('div', { class: 'challenge small' },
         el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
@@ -1033,14 +1037,13 @@
       const desc = m.elite
         ? el('p', { class: 'small desc hero-desc' }, factionFlag(m.elite, 1), ` ${FACTIONS[m.elite].name} 정예 대원 · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())} · 평판이 0 아래로 떨어지면 소환됨`)
         : h
-        ? el('p', { class: 'small desc hero-desc' }, `특별 용병 · 영입 난이도 ${Game.heroRecruitInfo(m.hero).rank} · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())}`, h.faction ? el('span', { class: 'muted' }, ` · 연고: ${FACTIONS[h.faction].name}`) : null)
+        ? el('p', { class: 'small desc hero-desc' }, `특별 용병 · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())}`, h.faction ? el('span', { class: 'muted' }, ` · 연고: ${FACTIONS[h.faction].name}`) : null)
         : null;
       if (desc) card.insertBefore(desc, card.querySelector('.stats'));
       grid.append(card);
     });
     if (!s.recruits.length) root.append(el('p', { class: 'empty', text: '지금은 찾아온 특별 용병이 없습니다. 길드 등급이 오르면 사연 있는 용병들이 찾아옵니다.' }));
     root.append(grid);
-    root.append(heroRoster());
 
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
     root.append(el('div', { class: 'panel-head' },
@@ -1048,29 +1051,6 @@
       el('span', { class: 'muted small', text: '대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.' })));
     root.append(captainRoster());
   };
-
-  // 특별 용병 명부: 이 판에 올 수 있는 특별 용병과 영입 난이도 (주인 12-05 「책정된 영웅 영입 난이도를 표기」 — 무엇을 노릴지 계산하게).
-  // 난이도 = 모집소에 오는 길드 등급 (E..A). 조건 둘(등급 · 연고 세력 평판 -30 초과)을 맞추면 다음 날 모집소에 온다 (js/contract.js checkHeroes)
-  function heroRoster() {
-    const keys = Game.heroKeys().slice().sort((a, b) => HEROES[a].unlock - HEROES[b].unlock);
-    const ST = { wait: ['', '대기'], here: ['good', '모집소에 있음'], hired: ['good', '합류'], dead: ['bad', '전사'], gone: ['', '떠남'] };
-    const ok = (v, text) => el('span', { class: v ? 'good' : 'muted', text: `${v ? '✓' : '·'} ${text}` });
-    const box = el('details', { class: 'hero-roster mt' },
-      el('summary', { class: 'small', text: `특별 용병 명부 — 이 판에 올 수 있는 ${keys.length}명과 영입 난이도` }),
-      el('p', { class: 'small muted', text: '영입 난이도는 모집소에 찾아오는 길드 등급입니다. 등급과 연고 세력 평판(−30 초과) 조건을 모두 맞추면 찾아옵니다. 합류 레벨은 영입할 때의 레벨입니다.' }),
-      el('div', { class: 'list' }, keys.map((key) => {
-        const h = HEROES[key], i = Game.heroRecruitInfo(key), [cl, label] = ST[i.status];
-        return el('div', { class: 'row hero-roster-row' },
-          el('span', { class: 'tag hero-diff', text: `난이도 ${i.rank}` }),
-          el('div', { class: 'grow' },
-            el('div', {}, el('b', { text: h.name }), el('span', { class: 'muted small', text: ` 「${h.title}」${HERO_CLASSES[h.hcls].name !== h.title ? ` ${HERO_CLASSES[h.hcls].name}` : ''} · 합류 Lv. ${i.joinLv}` })),
-            i.status === 'wait' ? el('div', { class: 'small' }, ok(i.rankOk, `길드 등급 ${i.rank} 이상`),
-              i.faction ? el('span', {}, '  ', ok(i.standOk, `${FACTIONS[i.faction].name} 평판 −30 초과`)) : null) : null),
-          el('span', { class: `chip ${cl}`, text: label }));
-      })));
-    box.open = true;   // el() 은 'on…' 이름을 이벤트로 읽으므로 open 은 여기서
-    return box;
-  }
 
   // ───────── 상점 ─────────
   // extra: 판매 버튼 앞에 둘 요소 (창고의 단련 버튼)

@@ -621,6 +621,8 @@ const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'hun
 // 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
 const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
+// 대장 영입 과제의 단 설명 (화면용 — 모집소 대장 카드의 영입 난이도, 주인 12-05). 단 뜻은 아래 CAPTAIN_CHALLENGES 머리글 (주인 12-03)
+const CAPTAIN_TIER_DESC = { 1: '일반', 2: '보상 붙은 일반', 3: '보상 + 뛰어난 성능', 4: '일인군단 — 조건이 아주 까다롭다' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
   { key: 'early', name: '초반', rank: 1, level: 5, list: ['windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim'] },
