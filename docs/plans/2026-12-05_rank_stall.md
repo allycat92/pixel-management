@@ -34,10 +34,11 @@
 - 남는 A 대기의 대부분은 최상급 승급비(900g × 대원)와 L20 주급이다. 레벨만으로는 이 이상 줄지 않는다.
 - 주력 평균 레벨(중앙): 100일 20.8 → 25.8, 150일 31.5 → 39.5, 200일 46.0 → 51.0.
 
-## 4. 결정성 (`SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`)
-- 끔 `9b598612…`, 옛 자질 v1 `e20edec3…`, rule 3 `f2f30476…`, rule 4 `29885835…`, **rule 5 `24758acf…`(이제 `SIM_PACE_KNOBS='{"on":true,"rule":5}'`)** 그대로.
-- **새 기본 켬 (rule 6) `e9c7b5fe775b6ac4a1d6a9cde1724642`** (두 번 같음; 게임 브랜치 27801ae — 결전 무게·유닛 개성화 v2 — 합친 뒤). 유닛 개성화 v2 + 켬 `4157acd74ee8258b0955146451717e57`, v2 `09c86aa3…` 그대로.
-- `battle.js 100`, fxpreview, world check, export_v2 --check, endings 8×365 끔·자질·켬 모두 통과.
+## 4. 결정성 (`SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`, 게임 브랜치 a6d1455 — 대장 단 올림·영웅 무작위 — 합친 뒤)
+- 끔 `c2d43f76…`, 옛 자질 `36ac147c…`, v2 `bb87af8d…`, rule 3 `0aa89a3f…`, rule 4 `44f8201d…`, **rule 5 `a1afdbb7…`(이제 `SIM_PACE_KNOBS='{"on":true,"rule":5}'`)** 그대로.
+- **새 기본 켬 (rule 6) `595e3e4f93dec0b423e19aa83e0392ab`** (두 번 같음), v2 + 켬 `6ddea51584f5b4d2f8bf7dfe360c0083`.
+- `battle.js 100`, fxpreview, world check, export_v2 --check, endings 8×365 끔·자질·켬 통과.
+- 위 3절 측정은 대장 단 올림 전 판에서 잰 것. GPT D26 이 지금 판으로 다시 잰다.
 
 ## 5. 다음
 - GPT D26: 전투 48판 + 굴림 48판 rule 5 대 rule 6, 배율 후보 훑기 (`docs/agents/tasks/D26-rank-curve.md`).

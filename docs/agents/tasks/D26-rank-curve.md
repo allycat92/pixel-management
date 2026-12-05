@@ -5,7 +5,7 @@
 - 도구: `tools/sim/measure/r1-rankstall.cjs` (판별 명성 문턱일·실제 등급일·10일 스냅숏), 봇 `SIM_MASTER_WEEKS=1`(최상급 승급 금고를 사람처럼, 기본 2).
 
 ## THIS ROUND
-1. md5 먼저: 끔 `9b598612…`, rule 5 `24758acf…`(`SIM_PACE_KNOBS='{"on":true,"rule":5}'`), 새 기본 rule 6 `e9c7b5fe…`.
+1. md5 먼저: 끔 `c2d43f76…`, rule 5 `a1afdbb7…`(`SIM_PACE_KNOBS='{"on":true,"rule":5}'`), 새 기본 rule 6 `595e3e4f…`.
 2. 짝: rule 5 / rule 6 — 전투 48판 400일 + 굴림 48판 400일, `SIM_MASTER_WEEKS` 1 과 2 둘 다.
 3. 잴 것: 명성 문턱일과 실제 등급일의 차이(B·A·S, p10–p90), A 체류 일수, 주력 평균 레벨(100·150·200일), **구원 날(목표 약 300일)**, 파산, 결전 시도.
 4. 후보 훑기 (`SIM_LEVEL_KNOBS='{"rankCurve":{"expMul":[[10,a],[20,b],[35,c]]}}'`): a 0.5/0.6, b 0.4/0.5, c 1.2/1.4/1.8. 목표 띠: A 심사 대기 중앙 ≤ 14일, A 체류 ≥ 21일, 구원 중앙 rule 5 이상.

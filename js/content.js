@@ -718,9 +718,9 @@ const CAPTAIN_CHALLENGES = {
   pilgrim: { name: '무사한 순례', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 26 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] },
   // 중반 1 (등급 C부터)
   spellblade: { name: '금기 연구', tier: 2, conds: [{ t: 'stat', k: 'magic', min: 6 }, { t: 'adv', min: 6 }, { t: 'window', d: 60 }] },
-  saintknight: { name: '빛의 증명', tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] },  // 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
-  hexer: { name: '이단의 거래', tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
-  liberator: { name: '쇠사슬 끊기', tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
+  saintknight: { name: '빛의 증명', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'monster', min: 15 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'church', min: 15 }, { t: 'noDeath', days: 45 }, { t: 'apart', f: 'clans' }] }, · 주인 12-03: 씨족 −5 이하 → 씨족 편 대장과 동시 영입 불가 (교단 편 셋: 성광 기사·정화의 불꽃·향로를 든 척후 ↔ 부족 셋, §19·§22 3:3)
+  hexer: { name: '이단의 거래', tier: 2, conds: [{ t: 'standing', f: 'church', max: -15 }, { t: 'standing', f: 'cities', min: 15 }, { t: 'stat', k: 'magic', min: 4 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'church', max: -5 }, { t: 'standing', f: 'cities', min: 5 }] },
+  liberator: { name: '쇠사슬 끊기', tier: 2, conds: [{ t: 'standing', f: 'clans', min: 10 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'clans' }, { t: 'window', d: 70 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'standing', f: 'clans', min: 5 }, { t: 'standing', f: 'church', max: 5 }, { t: 'alive', f: 'clans' }] },
   admiral: { name: '의회의 신임', tier: 2, conds: [{ t: 'standing', f: 'cities', min: 40 }, { t: 'gold', min: 10000 }, { t: 'window', d: 60 }] },  // D14 12-03: 도시 50→40·금화 12000→10000 (전투 합류 8/6/12 → 11/13/15)
   elfwarden: { name: '숲의 맹우', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 60 }, { t: 'standing', f: 'church', max: 0 }, { t: 'alive', f: 'elves' }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 55 }] },
   // 중반 2 (등급 B부터)
@@ -728,7 +728,7 @@ const CAPTAIN_CHALLENGES = {
   khan: { name: '초원의 약탈', tier: 2, conds: [{ t: 'stat', k: 'raid', min: 5 }, { t: 'standing', f: 'clans', min: 15 }, { t: 'alive', f: 'clans' }] },
   siegemaster: { name: '무너진 성벽들', tier: 2, conds: [{ t: 'stat', k: 'siege', min: 4 }, { t: 'window', d: 75 }] },
   inquisitorlord: { name: '심문소의 신뢰', tier: 2, conds: [{ t: 'standing', f: 'church', min: 40 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'counterspy', min: 3 }, { t: 'alive', f: 'church' }] },  // 주인 12-03: 엘프 0 이하 → 엘프 편 대장과 동시 영입 불가 (교단 편 셋: 성전 기사단장·대심문관·성녀의 샘 파수대장 ↔ 엘프 셋, 주인 12-04 §22)
-  pirateking: { name: '해적왕의 판돈', tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
+  pirateking: { name: '해적왕의 판돈', tier: 2, conds: [{ t: 'gold', min: 20000 }, { t: 'stat', k: 'gambles', min: 5 }, { t: 'window', d: 40 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 1, conds: [{ t: 'gold', min: 8000 }, { t: 'stat', k: 'gambles', min: 3 }] },
   // 서리 영주 (D11 독립 검토 12-03): 문턱을 네 번 낮춰도 3→6→5→6. 길드 본거지가 왕국이라 왕국 평판은 끝까지 +33~+100, 북부는 대개 음수 — 「왕국 ≤ X」는 구조적으로 거의 못 채움.
   // 왕국 조건을 빼고 북부 평판만 남김(시안). D12 에서 북부·왕국 평판 궤적을 같이 본다.
   frostjarl: { name: '겨울을 지킨 자', tier: 2, conds: [{ t: 'standing', f: 'north', min: 10 }, { t: 'alive', f: 'north' }] },
@@ -736,7 +736,7 @@ const CAPTAIN_CHALLENGES = {
   dragonslayer: { name: '괴물 사냥의 끝', tier: 4, conds: [{ t: 'bosses', min: 3 }, { t: 'noDeath', days: 30 }, { t: 'window', d: 60 }] },
   // 마귀 사냥꾼 (D11 §B 구조 문제 — 12-03): 옛 과제(재앙 대두 + 재앙 의뢰 1 + 무사 20일)는 재앙이 깨어난 뒤에만 채워져 봇 45/48 이 과제 통과 당일~5일 안에 엔딩.
   // 소개 대사대로 「문틈으로 새어 나온 것들」(괴물·마법 의뢰)을 재앙 전에 사냥하는 과제로 바꿈 — 시안, 숫자는 D12 축.
-  demonhunter: { name: '문틈의 사냥', tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
+  demonhunter: { name: '문틈의 사냥', tier: 3, conds: [{ t: 'stat', k: 'monster', min: 90 }, { t: 'stat', k: 'magic', min: 15 }, { t: 'noDeath', days: 60 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'stat', k: 'monster', min: 40 }, { t: 'stat', k: 'magic', min: 6 }, { t: 'noDeath', days: 20 }, { t: 'window', d: 60 }] },
   archmagus: { name: '대가의 제자들', tier: 3, conds: [{ t: 'adv', min: 10 }, { t: 'stat', k: 'magic', min: 10 }, { t: 'window', d: 60 }] },
   lightbearer: { name: '새벽의 순례', tier: 3, conds: [{ t: 'adv', min: 13 }, { t: 'noDeath', days: 70 }, { t: 'stat', k: 'monster', min: 30 }, { t: 'window', d: 60 }] },
   shadowqueen: { name: '밤의 대도박', tier: 4, conds: [{ t: 'gold', min: 25000 }, { t: 'stat', k: 'counterspy', min: 6 }, { t: 'stat', k: 'gambles', min: 3 }, { t: 'window', d: 60 }] },
@@ -744,16 +744,16 @@ const CAPTAIN_CHALLENGES = {
   // ── 갈림길 3:3 새 대장 (주인 12-03 「양쪽 모두 3:3」, docs/plans/2026-12-03_captain_bands_and_recruit_merit.md §19) ──
   // 교단 편 둘: 부족 연합 편 대장과 동시 영입 불가 (주인 12-04 「교단 대장을 늘리는걸로」: 교단 편 대장마다 apart 하나 — 엘프 쪽은 성전 기사단장·성녀의 샘 파수대장이 맡는다, §22)
   purifier: { name: '정화의 불길', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 2 }, { t: 'stat', k: 'magic', min: 5 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (리드 예비 전투 48판 통과/합류 6/4 → 7/5). 검토 12-03: 습격 4·마법 6·55일은 교단 70 판(9005)에서도 기한 넘김 — 봇 48판 공개 때 습격 0~6·마법 0~8 (plan §19)
-  censer: { name: '연기 속의 귀환', tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] },  // 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
+  censer: { name: '연기 속의 귀환', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 4 }, { t: 'noDeath', days: 40 }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'church', min: 25 }, { t: 'apart', f: 'clans' }, { t: 'stat', k: 'raid', min: 3 }, { t: 'noDeath', days: 25 }, { t: 'window', d: 60 }] }, · 주인 12-04: apart 엘프 뺌 (13/9 → 12/8). 검토 12-03: 습격 8 은 봇 48판 끝까지 아무도 못 채움 (최대 7-8, 공개 때 0~6; 초원의 칸이 8 → 5 로 내린 까닭과 같음) → 3
   // 엘프 편: 엘프 평판 최소 조건 → 교단 편 대장(성전 기사단장·대심문관·성녀의 샘 파수대장)과 동시 영입 불가 (apartRivals 가 거꾸로도 붙임)
   mooncaller: { name: '달빛 샘의 서약', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 40 }, { t: 'stat', k: 'magic', min: 8 }, { t: 'alive', f: 'elves' }] },
-  rootkeeper: { name: '뿌리의 시험', tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
+  rootkeeper: { name: '뿌리의 시험', tier: 3, conds: [{ t: 'standing', f: 'elves', min: 55 }, { t: 'stat', k: 'monster', min: 50 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'elves', min: 45 }, { t: 'stat', k: 'monster', min: 40 }, { t: 'alive', f: 'elves' }, { t: 'window', d: 60 }] },
   // ── 교단 대장 둘 더 (주인 12-04 「교단 대장을 늘리는걸로」, plan §22) — 교단 편 대장마다 apart 하나 ──
   // 교단↔부족: 성광 기사(중반1)·정화의 불꽃(중반2)·향로를 든 척후(후반) ↔ 해방 검투사·초원의 칸·거인의 피
   // 교단↔엘프: 성전 기사단장(중반1)·대심문관(중반2)·성녀의 샘 파수대장(후반) ↔ 엘프 숲지기·달빛 샘의 무녀·세계수의 뿌리지기
   // 문턱은 교단 35 (교단 25 로 낮춘 다른 안은 교단 편 판이 붐벼 정화의 불꽃 합류 4/6 → 1/2 — 영입 의뢰 줄이 길어짐)
   crusader: { name: '성전의 서약', tier: 3, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'stat', k: 'monster', min: 25 }, { t: 'alive', f: 'church' }, { t: 'window', d: 55 }] },  // 엘프 숲지기(엘프 60·괴물 30·55일)의 거울. 봇 48판 중반1 55일 안 교단 최고 중앙 13·p75 38, 괴물 최고 중앙 32 — 교단 높은 판은 괴물 의뢰가 적어 「교단 30·괴물 30」은 3판뿐 → 괴물 25. 리드 예비 전투 48판 통과 13·합류 9 (교단 30 이면 14·10, 3단 위끝)
-  arbalest: { name: '샘의 파수꾼들', tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] },  // 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
+  arbalest: { name: '샘의 파수꾼들', tier: 3, conds: [{ t: 'standing', f: 'church', min: 45 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 12 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] }, // 주인 12-05 「중반 대장 최소 2단·후반 최소 3단, 영입 조건·성능 상향」: was tier: 2, conds: [{ t: 'standing', f: 'church', min: 35 }, { t: 'apart', f: 'elves' }, { t: 'adv', min: 8 }, { t: 'alive', f: 'church' }, { t: 'window', d: 60 }] }, · 세계수의 뿌리지기(엘프 45·괴물 40·60일)의 거울. 「교단 35 + 괴물 40」은 봇 48판 중 4판 — 괴물 대신 상급 이상 대원 8 (후반 공개 때 중앙 8). 리드 예비 통과 13·합류 10
 };
 
 // ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────

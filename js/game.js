@@ -93,7 +93,7 @@ const Game = {
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
-    if (this.heroPace()) s.heroPool = this.pickHeroPool(Math.floor(Math.random() * 4294967296));
+    if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -621,26 +621,24 @@ const Game = {
     if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
     return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
   },
-  // 영웅 풀 고르기 (시안 §5.1): 등급 띠 E·D·C·B·A 에서 하나씩(5명), 4명이면 D 나 B 하나를 빼고, 6명이면 C 나 B 에서 하나 더 (4/5/6 = 25/50/25%).
-  // 같은 기본 직업 셋 이상 금지, 같은 연고 세력 둘 이상 금지, 치유 계통(성직자) 하나 이상 — 어긋나면 다시 뽑는다 (난수열이 같으면 늘 같은 결과)
-  pickHeroPool(seed) {
-    if (Array.isArray(HERO_PACE.pool)) return HERO_PACE.pool.filter((k) => HEROES[k]);
+  // 영웅 풀 고르기 (주인 12-05 「이상한 등장조건 붙이지 말고 등장 타이밍에 완전히 랜덤」): 등장 시점은 등급 E·D·C·B·A 하나씩(5번),
+  // 4명이면 D 나 B 시점 하나를 빼고, 6명이면 C 나 B 에 한 번 더 (4/5/6 = 25/50/25%). 시점마다 17명 가운데 아무나 하나 (겹치지 않게만) —
+  // 영웅마다 정해 둔 등급 띠(HEROES.unlock)·직업 겹침·세력 겹침·치유 필수 조건은 쓰지 않는다. 결과 [{ k, at }] (at = 등장 등급 1..5)
+  heroPlan(seed) {
+    if (Array.isArray(HERO_PACE.pool)) return HERO_PACE.pool.filter((k) => HEROES[k]).map((k) => ({ k, at: HEROES[k].unlock }));
     let a = seed >>> 0;
     const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const keys = Object.keys(HEROES), band = (b) => keys.filter((k) => HEROES[k].unlock === b);
-    const pk = (list) => list[Math.floor(r() * list.length)];
+    const left = Object.keys(HEROES);
     const u = r(), n = u < 0.25 ? 4 : u < 0.75 ? 5 : 6;
-    for (let tries = 0; tries < 200; tries++) {
-      const pool = [1, 2, 3, 4, 5].map((b) => pk(band(b)));
-      if (n === 4) pool.splice(r() < 0.5 ? 1 : 3, 1);
-      if (n === 6) { const b = r() < 0.5 ? 3 : 4; const rest = band(b).filter((k) => !pool.includes(k)); if (rest.length) pool.push(pk(rest)); }
-      const cls = {}, fac = {};
-      pool.forEach((k) => { cls[HEROES[k].cls] = (cls[HEROES[k].cls] || 0) + 1; if (HEROES[k].faction) fac[HEROES[k].faction] = (fac[HEROES[k].faction] || 0) + 1; });
-      if (Object.values(cls).some((v) => v >= 3) || Object.values(fac).some((v) => v >= 2) || !cls.cleric) continue;
-      return pool;
-    }
-    return HERO_BASE_KEYS.slice();
+    const at = [1, 2, 3, 4, 5];
+    if (n === 4) at.splice(r() < 0.5 ? 1 : 3, 1);
+    if (n === 6) at.push(r() < 0.5 ? 3 : 4);
+    at.sort((x, y) => x - y);
+    return at.map((b) => ({ k: left.splice(Math.floor(r() * left.length), 1)[0], at: b }));
   },
+  pickHeroPool(seed) { return this.heroPlan(seed).map((x) => x.k); },
+  // 영웅이 오는 등급: 영웅 개편 판은 뽑을 때 정한 시점(s.heroAt), 옛 판·옛 저장은 영웅마다 정한 띠(HEROES.unlock)
+  heroAt(key) { const at = this.state && this.state.heroAt; return at && at[key] != null ? at[key] : HEROES[key].unlock; },
   // 이 판에 나올 수 있는 영웅 (옛 판·풀 없는 판은 지금 7명)
   heroKeys() { return (this.state && this.state.heroPool) || HERO_BASE_KEYS; },
   // 영웅 개편 판의 장 보상 (js/classes.js HERO_REWARDS): 1장 전용 옵션 · 2장 지휘 보조(용병단 오라)·개인 패시브. 칸과 무관하게 켜진다. 옛 판은 없음
