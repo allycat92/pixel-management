@@ -366,7 +366,7 @@ const CAPTAIN_CLASSES = {
   // ── 초반 영입 과제 대상 (6) ──
   windhunter: cap('바람 사냥꾼', 'archer', '바람을 읽고 사냥감을 쫓는 명사수. 궁수들을 이끄는 데 능하다.', L('#2a4a3a', '#a7d26a', 'band', 'bow'),
     { name: '사냥 신호', power: 0.03, cls: { archer: 0.15 }, party: { success: 0.04, days: -1 } },
-    [SK.shot('바람 화살', 'arrow', 1.0, 100, 0.7), SK.shot('질풍 연사', 'arrow', 0.8, 100, 7, { hits: 4 })], { dex: 0.5 }),
+    [SK.shot('바람 화살', 'arrow', 1.7, 100, 0.7), SK.shot('질풍 연사', 'arrow', 1.3, 100, 7, { hits: 5 })], { dex: 0.5 }),
   shadowlord: cap('그림자 두목', 'rogue', '뒷골목을 주름잡던 두목. 돈 냄새를 맡고, 어둠 속 일을 처리한다.', L('#1a1420', '#d9a441', 'hood', 'dagger'),
     { name: '밤의 계약', power: 0.03, cls: { rogue: 0.12 }, types: { sabotage: 0.2, rescue: 0.2, counterspy: 0.2 }, party: { gold: 0.18 } },
     // D10 측정점 적용 (2026-12-03, 총괄 결정 — GPT 권고는 「조정」, 띠 0.95 밑·바닥 0.90 위 0.926): was 뒷골목 칼질 ×1.05 · 독 묻은 투척 ×1.2·7초
@@ -913,7 +913,7 @@ const CAPTAIN_P = {
   fieldmedic: { name: '야전 의술', role: '지속 치유', desc: '반경 56 아군 초당 최대 체력 1.9% 회복', aura: [{ r: 56, regen: 0.019 }] },  // was 반경 50 초당 1.5% (D5 시범 A 12-03)
   fixer: { name: '뒷거래', role: '마무리', act: 1, desc: '체력 낮은 적을 노린다; 처치 시 특기 남은 시간 -50%, 공격 +10% (4번); 자기 체력 +30%', prefer: 'low', onKill: { cdCut: 0.5, atk: 0.1, max: 4 }, self: { hp: 1.3 } },  // 체력 ×1.45 는 D10 에서 켬 0.916 으로 평평(끔만 오름) — D11 시범은 궁극기 쪽. was 공격 +8% (3번), 체력 보정 없음 (D10 12-03)
   veteran: { name: '노병의 관록', role: '버티기', desc: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%, 패주 기준 ×0.8', allyDown: { dr: 0.08, max: 3 }, aura: [{ r: 'group', stunRes: 0.3 }], routMul: 0.8 },
-  windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15; 시작 6초 용병단 공격 +15%', aura: [{ r: 'group', range: 15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },
+  windhunter: { name: '사냥 신호', role: '원거리 지휘', desc: '용병단 원거리 사거리 +15, 공격 +15%; 시작 6초 용병단 공격 +15% 더; 자기 체력 +30%', self: { hp: 1.3 }, aura: [{ r: 'group', range: 15, atk: 0.15 }], opening: { dur: 6, atk: 0.15, scope: 'group' } },  // 주인 12-05 4단 상향 (영입 난이도 4단에 맞춤): 상시 공격 +15%·자기 체력 +30% 더함, 기술 1.0→1.7·0.8×4→1.3×5. 팀 지수 L20 1.10→1.75 (용살자 1.76·거인 1.72), L5 0.97→1.41, L10 1.04→1.49
   shadowlord: { name: '밤의 계약', role: '후열 침투', act: 1, desc: '적 후열을 노린다; 용병단 전원 빈사 추가 피해 +35%; 맞힌 적에게 독(초당 ×0.2, 3초); 자기 체력 +60%', prefer: 'back', aura: [{ r: 'group', exec: 0.35 }], onHit: { dot: [0.2, 3] }, self: { hp: 1.6 } },  // was 자기 체력 +45% (D11 시범 12-03, 켬 0.926 → 띠 0.95); was 용병단 도적 +25% (D10 12-03)
   bard: { name: '행군가', role: '사기', desc: '용병단 공격 +17%·이동 +10%; 패주 기준 ×0.8; 자기 체력 +15%', aura: [{ r: 'group', atk: 0.17, spd: 0.1 }], routMul: 0.8, self: { hp: 1.15 } },  // 체력 +15% (D10 받음 12-03); was 공격 +10% (D5 시범 B 12-03)
   beastmaster: { name: '무리의 우두머리', role: '소환', act: 1, desc: '늑대 한 마리가 늘 함께 싸운다 (오르가 체력 20%·공격 ×0.4); 큰 적 피해 +20%', summon: { n: 1, hp: 0.2, atk: 0.4 }, vsBig: 0.2 },
