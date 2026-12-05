@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -541,7 +541,7 @@
             title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `부관 ${m.name}` : m.name,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
-          }, mini(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
+          }, chipFace(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
       }));
       if (keep && document.activeElement !== active) focusKey(keep);
 

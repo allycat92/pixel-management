@@ -174,12 +174,22 @@ const UI = (() => {
   };
   // 단원 얼굴: 일반 단원은 그림 틀을 바꿔 칠한 초상(G63), 없으면(대장·영웅·그림 전) 코드 도트
   const mercFace = (look, cls, scale) => { const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
-  const portrait = (look, scale = 3) => mercFace(look, 'portrait', scale);
+  // 전신 도트 얼굴 (계획 2026-12-05 S1, 주인 「상반신 포트레잇 말고」): 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee).
+  // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
+  // px: 그림 높이(80 = 시트 원래 크기, 40 = 절반)
+  const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
+  // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
+  // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.
+  const BIG_STANDEE = false;
+  const bigFace = (look, cls, scale) => (BIG_STANDEE ? standeeFace(look, `${cls} big-standee`, 80, scale) : mercFace(look, cls, scale));
+  const portrait = (look, scale = 3) => bigFace(look, 'portrait', scale);
   // 일러스트가 있으면 일러스트, 없으면 도트 초상화
-  const artPortrait = (artId, look, cls = 'portrait', scale = 3) => Art.img(artId, `${cls} art-portrait`) || mercFace(look, cls, scale);
+  const artPortrait = (artId, look, cls = 'portrait', scale = 3) => (BIG_STANDEE ? null : Art.img(artId, `${cls} art-portrait`)) || bigFace(look, cls, scale);
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
-  const mini = (look) => mercFace(look, 'mini', 2);
+  const mini = (look) => standeeFace(look, 'mini', 48, 2);
+  // 파견 창 출격 단원 칩: 한 줄에 여럿이 놓여 조금 작게 (절반 크기)
+  const chipFace = (look) => standeeFace(look, 'mini chip-face', 40, 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
   // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다. 설명 한 줄은 마우스를 올렸을 때만
@@ -514,7 +524,7 @@ const UI = (() => {
     if (!m || Game.isCaptain(m) || m.hcls) return;
     const statName = { str: '힘', dex: '민첩', int: '지력', maxHp: '체력' };
     const card = (look, name, skill, desc, bonus, foot, current, pas) => el('div', { class: `promo-card ${current ? 'current' : ''}` },
-      el('div', { class: 'portrait-wrap' }, mercFace(look, 'promo-portrait', 4)),
+      el('div', { class: 'portrait-wrap' }, bigFace(look, 'promo-portrait', 4)),
       el('div', { class: 'name', text: name }),
       el('div', { class: 'skill act', text: `◆ ${skill}` }),
       el('div', { class: 'small', text: desc }),
@@ -763,7 +773,7 @@ const UI = (() => {
     };
     r.members.forEach((m) => {
       members.append(el('div', { class: `report-member ${m.dead ? 'dead' : ''}` },
-        mercFace(m.look, 'portrait', 3),
+        standeeFace(m.look, 'portrait', 80, 3),
         el('div', { class: 'name', text: m.name }),
         contribLine(m),
         m.dead ? el('div', { class: 'bad' }, icon('skull'), ' 전사')
@@ -779,7 +789,7 @@ const UI = (() => {
     });
     r.ext.forEach((e) => {
       members.append(el('div', { class: `report-member ext ${e.betrayed ? 'dead' : ''}` },
-        mercFace(e.look, 'portrait', 3),
+        standeeFace(e.look, 'portrait', 80, 3),
         el('div', { class: 'name small', text: e.name }),
         e.betrayed ? el('div', { class: 'bad small', text: '배신' }) : el('div', {},
           el('div', { class: `small ${e.loyalty >= 0 ? 'good' : 'bad'}`, text: `충성도 ${signed(e.loyalty)}` }),
@@ -1485,7 +1495,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

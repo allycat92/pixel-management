@@ -692,7 +692,7 @@ LUM_W = np.array([0.299, 0.587, 0.114], np.float32)
 
 
 def tone_ramp(keys, target, role):
-    """js/battle.js toneRamp 와 같은 규칙: 진영 색의 밝기를 역할별 기준(무릎 위는 완만하게, 아주 어두우면 바닥까지)으로 누르고
+    """js/art.js toneRamp (전투 sheetRecolor 가 Art.recolorSheet 로 부름) 와 같은 규칙: 진영 색의 밝기를 역할별 기준(무릎 위는 완만하게, 아주 어두우면 바닥까지)으로 누르고
     열쇠 색끼리의 밝기 비를 곱한다. TONE_HI 위의 밝은 단계는 TONE_MAX 로 부드럽게 누르고, 255 를 넘는 채널은 자르지 않고
     같은 밝기의 회색 쪽으로 채도를 줄인다 (채도 한도 TONE_CHROMA)."""
     t = TONE.get(role, TONE['outfit'])
@@ -716,7 +716,7 @@ def tone_ramp(keys, target, role):
 
 
 def recolor_preview(sheet, keys, roles, test=TINT_TEST):
-    """js/battle.js sheetRecolor 와 같은 규칙 (tone_ramp): 열쇠 색 → 시험 색의 명암 단계."""
+    """js/art.js recolorSheet (전투 sheetRecolor) 와 같은 규칙 (tone_ramp): 열쇠 색 → 시험 색의 명암 단계."""
     out = sheet.copy()
     for role in set(roles):
         idx = [i for i in range(len(roles)) if roles[i] == role]

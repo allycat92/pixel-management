@@ -2844,11 +2844,8 @@ const Battle = (() => {
     return u.scale > (d.boss ? 3 : d.big ? 2 : 1) ? 1.5 : 1;
   }
 
-  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본. 시트의 열쇠 색(meta.tint.outfit/accent)을
-  // look.tint 색으로 옮기되, 열쇠 색끼리의 밝기 비(명암 단계)는 그대로 둔다 (toneRamp). (시트·색 조합마다 한 번만 만든다)
-  const recolorCache = new Map();
+  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본 — 칠하기 규칙(toneRamp)은 UI 전신 도트와 함께 쓰려고 js/art.js Art.recolorSheet 로 옮겼다.
   const hexRgb = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const lumOf = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
   // 병사가 입을 제복 색: 세력 병사는 look.tint, 제복 색이 없는 병사(우리 길드의 일반 단원 등)는 소속 용병단 색을 입힌다.
   // 장식 색은 놋쇠색 — 용병단 색이 이미 금빛·주황이면 묻히지 않게 은색. 용병단 색도 없으면 무난한 회갈색 제복.
   const NEUTRAL_OUTFIT = '#5f5a52', BRASS = '#d9a441', SILVER = '#c3c7cf';
@@ -2868,62 +2865,9 @@ const Battle = (() => {
     }
     return t;
   }
-  // 열쇠 색 단계(명암) → 진영 색 단계. 진영 색의 밝기를 역할별 기준 밝기로 누르고(무릎 knee 위는 slope 만큼만 밝아진다, 아주 어두운 색은
-  // floor 까지 올린다) 그 밝기에 열쇠 색끼리의 밝기 비(명암 대비)를 곱한다. 밝은 단계는 TONE_HI 위에서 TONE_MAX 로 부드럽게 눌러
-  // (순서·간격은 남기고) 255 를 넘는 채널은 자르지 않고 같은 밝기의 회색 쪽으로 채도를 줄여 넣는다 — 예전처럼 곱한 뒤 자르면 밝은 두 단계가
-  // 같은 노랑으로 뭉개졌다 (금빛 용병단 #c58f1e, 자유도시 장식 #f2c94c). 채도도 TONE_CHROMA 까지.
-  // 장식(accent)은 얼굴 가리개(궁수 복면·도적 두건)에도 쓰이므로 무릎을 더 낮게: 밝은 장식 색이 얼굴을 노란 덩어리로 만들지 않게.
-  // tools/art/sheets.py tone_ramp 와 같은 규칙.
-  const TONE = { outfit: { floor: 50, knee: 130, slope: 0.5 }, accent: { floor: 64, knee: 100, slope: 0.4 } };
-  const TONE_HI = 170, TONE_MAX = 240, TONE_CHROMA = 150;
-  function toneRamp(list, target, role) {
-    const t = TONE[role] || TONE.outfit;
-    const lt = lumOf(target);
-    const base = lt > t.knee ? t.knee + (lt - t.knee) * t.slope : Math.max(lt, t.floor);
-    const mean = list.reduce((a, k) => a + lumOf(k), 0) / list.length || 1;
-    return list.map((k) => {
-      let want = base * lumOf(k) / mean;
-      if (want > TONE_HI) want = TONE_MAX - (TONE_MAX - TONE_HI) * Math.exp(-(want - TONE_HI) / (TONE_MAX - TONE_HI));
-      let c = lt > 1 ? target.map((v) => v * want / lt) : [want, want, want];
-      const mx = Math.max(...c), mn = Math.min(...c);
-      let f = mx - mn > TONE_CHROMA ? TONE_CHROMA / (mx - mn) : 1;          // 채도 한도
-      if (mx > 255) f = Math.min(f, (255 - want) / Math.max(1e-6, mx - want)); // 색 영역 안으로 (밝기 유지)
-      if (f < 1) c = c.map((v) => want + (v - want) * Math.max(0, f));
-      return c.map((v) => Math.max(0, Math.min(255, Math.round(v))));
-    });
-  }
   function sheetRecolor(sh, u) {
-    const keys = sh.meta.tint;
-    if (!keys || !sh.id.startsWith('sheet/class/')) return null;
-    const lt = tintOf(u);
-    const ck = `${sh.id}|${lt.outfit || ''}|${lt.accent || ''}`;
-    if (recolorCache.has(ck)) return recolorCache.get(ck);
-    let out = null;
-    try {
-      const W0 = sh.img.naturalWidth || sh.img.width, H0 = sh.img.naturalHeight || sh.img.height;
-      const c = document.createElement('canvas');
-      c.width = W0; c.height = H0;
-      const x = c.getContext('2d');
-      x.drawImage(sh.img, 0, 0);
-      const id = x.getImageData(0, 0, W0, H0), d = id.data;
-      const map = new Map();
-      ['outfit', 'accent'].forEach((role) => {
-        const list = (keys[role] || []).map(hexRgb);
-        if (!list.length || !lt[role]) return;
-        const ramp = toneRamp(list, hexRgb(lt[role]), role);
-        list.forEach((k, j) => map.set((k[0] << 16) | (k[1] << 8) | k[2], ramp[j]));
-      });
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
-      }
-      x.putImageData(id, 0, 0);
-      out = { img: c, key: ck };
-    } catch (e) { out = null; /* 픽셀을 읽을 수 없으면 원본 그대로 */ }
-    if (recolorCache.size > 64) recolorCache.clear();
-    recolorCache.set(ck, out);
-    return out;
+    if (!sh.meta.tint || !sh.id.startsWith('sheet/class/') || typeof Art === 'undefined' || !Art.recolorSheet) return null;
+    return Art.recolorSheet(sh, tintOf(u));
   }
 
   // 지금 걸음에 쓸 그려진 동작: 달리는 걸음(run·charge·flee)은 시트의 run, 걷는 걸음(trudge·back·step)은 walk.

@@ -216,6 +216,10 @@ const Sprites = (() => {
     const adv = look.adv && ADV_CLASSES[look.adv], master = look.master && MASTER_CLASSES[look.master];
     if (adv) { outfit = adv.outfit; accent = adv.accent; }
     if (master) { outfit = master.outfit; accent = master.accent; }
+    // 대장·영웅 고유 복장 색 (mercPixels 와 같은 순서 — 시트 없는 대장·영웅의 전신 도트 임시 칠하기에 쓴다. mercArt 는 대장·영웅을 받지 않는다)
+    const cap = look.cap && CAPTAIN_CLASSES[look.cap], hc = look.hcls && HERO_CLASSES[look.hcls];
+    if (cap) { outfit = cap.outfit; accent = cap.accent; }
+    if (hc) { outfit = hc.outfit; accent = hc.accent; }
     if (look.tint) { outfit = look.tint.outfit; accent = look.tint.accent; }
     return { hair: look.hair, skin: look.skin, outfit, accent };
   }
@@ -249,6 +253,61 @@ const Sprites = (() => {
     }
     g.putImageData(data, 0, 0);
     cache.set(key, c);
+    return c;
+  }
+
+  // ───────── 전신 도트 서 있는 그림 (목록·보고서 작은 칸, 계획 2026-12-05 §3.3 S1) ─────────
+  // 등록된 전투 시트의 대기 자세 첫 칸(frames[anims.idle.from])을 발 기준으로 잘라 h px 높이로 줄인 캔버스 (캐시).
+  //   대장 sheet/captain/<cap> → 영웅 sheet/hero/<영웅 키> → 직업 시트 sheet/class/<master|adv|cls> 를 단원 색(mercColors)으로 칠한 칸
+  //   (일반 단원, 시트 없는 대장·영웅 — 전투 그림 보기와 같은 칠하기 규칙 Art.recolorCanvas). 시트가 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 도트.
+  // 자르는 창은 모든 시트에서 같다(발 위치 anchor 기준 왼쪽 26·오른쪽 38·위 79px) — 키 큰 대장은 크게, 작은 단원은 작게 그대로 보인다.
+  // 96칸 몸은 약 64–78px 라 창 높이 80 이 몸 전체를 담는다. h=80 은 원래 크기, 40 은 정확히 절반.
+  const STANDEE = { left: 26, w: 64, up: 79, h: 80 };
+  let heroByCls = null;
+  function standeeSource(look) {
+    if (!look || typeof Art === 'undefined' || !Art.sheet) return null;
+    if (look.cap) { const s = Art.sheet(Art.idOf.sheet.captain(look.cap)); if (s) return { s }; }
+    if (look.hcls) {
+      if (!heroByCls && typeof HEROES !== 'undefined') { heroByCls = {}; Object.entries(HEROES).forEach(([k, h]) => { if (h.hcls) heroByCls[h.hcls] = k; }); }
+      const k = heroByCls && heroByCls[look.hcls], s = k && Art.sheet(Art.idOf.sheet.hero(k));
+      if (s) return { s };
+    }
+    for (const k of [look.master, look.adv, look.cls]) {
+      const s = k && Art.sheet(Art.idOf.sheet.class(k));
+      if (s) return { s, tint: s.meta.tint ? mercColors(look) : null };
+    }
+    return null;
+  }
+  function standee(look, h = 40) {
+    const src = standeeSource(look);
+    if (!src || typeof document === 'undefined') return null;
+    const { s, tint } = src, m = s.meta;
+    const f = m.frames && m.frames[Art.anim(m, 'idle').from], [cw, ch] = m.cell || [], [ax, ay] = m.anchor || [];
+    if (!f || !(cw > 0) || !(ch > 0) || ax == null || ay == null) return null;
+    const key = `standee|${s.id}|${tint ? `${tint.outfit}|${tint.accent}` : ''}|${h}`;
+    const hit = cache.get(key);
+    if (hit && hit.img === s.img) return hit.cv;
+    // 창을 칸 안으로 자른다 (칸 밖은 이웃 칸이라 그리지 않는다)
+    const x0 = Math.max(0, ax - STANDEE.left), y0 = Math.max(0, ay - STANDEE.up);
+    const x1 = Math.min(cw, ax - STANDEE.left + STANDEE.w), y1 = Math.min(ch, ay - STANDEE.up + STANDEE.h);
+    let c = canvas(STANDEE.w, STANDEE.h);
+    c.getContext('2d').drawImage(s.img, f[0] + x0, f[1] + y0, x1 - x0, y1 - y0, x0 - (ax - STANDEE.left), y0 - (ay - STANDEE.up), x1 - x0, y1 - y0);
+    if (tint) { try { Art.recolorCanvas(c, m.tint, tint); } catch (e) { return null; } } // 픽셀을 못 읽으면(file:// 등) 열쇠 색 그대로 두지 않고 코드 도트로
+    // 줄이기: 반씩(2×2 평균) 줄인 뒤 마지막 한 번 — 40px(절반)은 정확히 한 번 반
+    let w = STANDEE.w, hh = STANDEE.h;
+    while (hh / 2 >= h) {
+      const half = canvas(w / 2, hh / 2), g = half.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, w, hh, 0, 0, w / 2, hh / 2);
+      c = half; w /= 2; hh /= 2;
+    }
+    if (hh !== h) {
+      const out = canvas(Math.round(w * h / hh), h), g = out.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, w, hh, 0, 0, out.width, out.height);
+      c = out;
+    }
+    cache.set(key, { img: s.img, cv: c });
     return c;
   }
 
@@ -518,5 +577,5 @@ const Sprites = (() => {
     return c;
   }
 
-  return { merc, mercArt, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
+  return { merc, mercArt, standee, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
 })();

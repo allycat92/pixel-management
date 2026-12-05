@@ -876,3 +876,13 @@ img.art { image-rendering: pixelated; display: block; }
 .mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
 .mchip .mini.merc-art { width: 24px; height: 24px; }
 .promo-portrait.merc-art { width: 64px; height: 64px; }
+/* 전신 도트 얼굴 — 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee, 계획 12-05 S1).
+   캔버스가 이미 보일 크기(창 64×80 을 목록 38×48, 파견 칩 32×40(절반), 보고서는 원래 크기 64×80)라 늘리지 않는다 */
+.mini.standee { width: 38px; height: 48px; flex: none; image-rendering: auto; }
+.mchip .mini.standee { width: 32px; height: 40px; margin: -4px -5px -2px 0; } /* 오른쪽 5px 는 무기 자리 — 칩에서는 이름을 붙인다 */
+.portrait.standee { width: 64px; height: 80px; image-rendering: pixelated; }
+h2 > .mini.standee { vertical-align: -14px; }
+/* 큰 칸 전신 도트 (js/ui.js BIG_STANDEE 를 켰을 때만): 80px 칸을 그대로, 큰 그림 자리는 2배(정수 배라 픽셀이 고르다) */
+.big-standee { width: 64px; height: 80px; image-rendering: pixelated; }
+.big-portrait.big-standee { width: 128px; height: 160px; }
+@media (max-width: 640px) { .big-portrait.big-standee { width: 64px; height: 80px; } }
