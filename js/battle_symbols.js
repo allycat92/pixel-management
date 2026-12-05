@@ -58,7 +58,11 @@ const BattleSym = (() => {
     '고룡 이그니스', '미믹', '마족 전사', '마왕 베르녹스'];
   const ENEMY_EMBLEMS_ERDEN = ['임프', '마계 기사', '서리 망령', '구울', '얼음 리치', '뒤틀린 나무정령', '포자 괴물', '독 덩굴', '거미 여왕의 새끼', '익사자',
     '바다뱀', '심해 어인', '크라켄 촉수', '세이렌', '모래 벌레', '서리 거인', '별똥 정령', '망자왕 할바르', '썩은 뿌리 모르그라스', '가라앉은 왕 탈라쿤',
-    '천 개의 침 여왕 사하르', '거인왕 고르무드', '이름 없는 별의 그림자'];
+    '천 개의 침 여왕 사하르', '거인왕 고르무드', '이름 없는 별의 그림자',
+    '잿불의 기사 브란트', '검은 서약의 성기사 오르텐', '서리 망령 기사 에이리크', '시든 궁수 리샤엘', '익사한 제독 볼크', // 23–27 속삭임 영웅 (A4)
+    '잿빛 늑대왕', '무덤지기 기사', '운하 대점액', '폭풍 하피 여왕', '고목 트롤', '붉은 와이번 어미', '소금 벌레 군주']; // 28–34 지역 보스 새 7 (A13·G62, 가칭 — A11 이름으로 바꾸면 여기도)
+  // 35–54 사천왕 간부: 재앙 순서 × 자리 0–3 (A13·G62). 이름이 아니라 kingUnit 의 kingCal·king 으로 찾는다
+  const KING_EMBLEM_CALS = ['beasts', 'demons', 'dead', 'blight', 'deep'], KING_EMBLEM_BASE = 35;
   // ui/unique_emblems: 대장 33 (CAPTAIN_CLASSES 키) + 특별 용병 7 (HERO_CLASSES 키)
   const UNIQUE_EMBLEMS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter',
     'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade', 'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord',
@@ -72,6 +76,7 @@ const BattleSym = (() => {
   const EMB_CELL = 128, EMB_COLS = 7;
   const emblemOf = (u) => {
     const lk = u.look || {};
+    if (u.kingCal && u.king != null && KING_EMBLEM_CALS.includes(u.kingCal)) return { id: 'ui/enemy_emblems_erden', i: KING_EMBLEM_BASE + KING_EMBLEM_CALS.indexOf(u.kingCal) * 4 + u.king, tier: 0 };
     if (u.mon) {
       let i = ENEMY_EMBLEMS.indexOf(u.mon);
       if (i >= 0) return { id: 'ui/enemy_emblems', i, tier: 0 };

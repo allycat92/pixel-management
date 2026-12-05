@@ -6124,7 +6124,7 @@
   },
   "ui/enemy_emblems_erden": {
     "file": "assets/art/ui/enemy_emblems_erden.png",
-    "h": 512,
+    "h": 1024,
     "w": 896
   },
   "ui/facility_icons": {
