@@ -453,6 +453,31 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
 - 다음 차례: `A11-lore-calamity-monsters`.
 
+---
+
+## A11-lore-calamity-monsters — 2026-12-05
+
+> 기준 커밋: `origin/claude/dot-fantasy-management-game-saupju` `27801ae`. 글만 작성 (`js/`·`docs/world_v2/` 미수정).
+> 전문: `docs/agents/reports/antigravity/a11/calamity_monsters.md`.
+
+### 요약
+1. **에르덴 새 지역 보스 7종** (`wolfwood`·`graveyard`·`verna`·`harpyrock`·`mossruin`·`wyverncliff`·`saltflat`):
+   - 고유 개체 이름·보상 장비명 부여: `잿빛 늑대왕 그레이모`(leather), `무덤지기 기사 알드릭`(plate), `운하 대점액 보글라스`(amulet), `폭풍 하피 여왕 칼리나`(bow), `고목 트롤 바르크룸`(mace), `붉은 와이번 어미 이그라`(staff), `소금 벌레 군주 카르막`(plate).
+   - 의뢰 제목 7종 전부 16자 이내, 기존 코드·A9·A10과 이름 겹침 0건.
+   - 7종 모두 주인 세력 멸망·재앙 점령 뒤에도 자연스럽도록 나루 짐꾼·묘지기·운하 뱃사람·어부·약초꾼·산길 길잡이·소금 대상 시점으로 `intro`/`outro` 작성.
+2. **옛 재앙급 괴물 5종 정리** (`wheat`·`silverwood`·`mist`·`oasis`·`frost`):
+   - `wheat`(`고블린 왕 그릭스`): 「왕국군은 국경 전쟁에 묶여」 제거 → 농민·나루터 일꾼 시점.
+   - `silverwood`(`거미 여왕 아라크네아`) & `mist`(`늪의 마녀 모르가나`): 지도 실제 지명(`거미 골짜기`·`마녀의 가시덤불`) 반영 + 주민·나그네 시점으로 세력 멸망 대응.
+   - `oasis`(`모래 폭군 사르칸`): 재해 「천 개의 침 여왕 사하르」가 잠든 동안 오아시스 교역로를 쥔 수컷 전갈로 관계 정리.
+   - `frost`(`서리 거인 왕 위르겔`): 재해 「얼음 옥좌의 거인왕 고르무드」의 옛 선봉 장수로 관계 정리 + 의뢰 제목 `서리 협곡의 거인 선봉`(세력 멸망 뒤에도 성립).
+   - `SPOILERS.md` 숨은 진실 노출 0건.
+
+## A11 — REVIEW
+- 납품 파일: `docs/agents/reports/antigravity/a11/calamity_monsters.md`, `docs/agents/reports/antigravity.md` (`## A11-lore-calamity-monsters`).
+- 코드·정본 수정 없음(`js/`·`docs/world_v2/` 미수정).
+- 다음 차례: `A12-new-hero-portraits-emblems` (견본만 — 초상 3장 + 상징물 3칸 + 화풍 메모).
+
+
 
 
 
