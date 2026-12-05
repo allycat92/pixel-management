@@ -232,6 +232,8 @@ const Game = {
   // 영웅 개편·최종 결전 4부대 판: s.paceRule >= 4 (12-05 — 3 으로 만든 판은 옛 영웅·옛 최종 결전 그대로)
   heroPace() { return this.pace() && this.state.paceRule >= 4 && typeof HERO_PACE !== 'undefined' && !HERO_PACE.off; },
   kingsFinal() { return this.pace() && this.state.paceRule >= 4 && typeof KINGS !== 'undefined'; },
+  // 패권 섬멸전 판: s.paceRule >= 5 (js/data.js HEGEMON_WAR — 4 로 만든 판은 섬멸전 없음)
+  warPace() { return this.pace() && this.state.paceRule >= 5 && typeof HEGEMON_WAR !== 'undefined' && !HEGEMON_WAR.off; },
   facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
