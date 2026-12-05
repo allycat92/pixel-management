@@ -2607,7 +2607,7 @@ const Battle = (() => {
   // 측정(1배속 화면): 전사 62px/초·키 66px → 달리기 초당 약 3걸음.
   const runSf = (r) => RUN_KIND[r.kind] ? Math.max(0.55, Math.min(1, r.vr == null ? 1 : r.vr)) : 1;
   const strideOf = (u, r, H) => Math.max(5, r.gp.sl * H * Math.max(0.85, Math.min(1.4, Math.pow((u.speed || 25) / 25, 0.75))) * runSf(r));
-  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배). 없으면 0.
+  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배, 보스 1.5~2배). 없으면 0.
   function drawnStrideOf(u, name) {
     const sh = useArt() && Art.sheetFor(u);
     if (!sh || !sh.meta.anims[name]) return 0;
@@ -2839,11 +2839,26 @@ const Battle = (() => {
 
   // 괴물 시트: 우두머리(같은 종의 부하보다 큰 scale)는 시트 칸을 1.5배로 키워 그린다 (코드 생성 도트의 5배 대 3배와 같은 구별).
   // 칸 크기(80·96·112)와 상관없이 같은 배율 — 부하는 같은 시트를 1배로 그리므로 우두머리가 늘 1.5배 크다.
+  // 보스(scale 3 — 지역 보스·재앙 수장·사냥·토벌 보스)는 코드 생성 도트에서 7배(부하의 2.3배)로 판에서 가장 컸다. 보스 시트는 보통 배율(.1654)로
+  // 그려져 몸이 부하만 하므로(고블린 왕 56px·고블린 55px) 1배로 두면 다른 무리의 우두머리(1.5배)보다 작다 → 그린 키가 BOSS_H 가 되게
+  // 1.5~2배 (고블린 왕 2배 112px, 서리 거인 왕 92px 은 1.5배 138px — 어느 쪽도 우두머리(산적 100px·서리 트롤 112px)보다 크다).
+  // 보스 종이 scale 2 로 서면(재앙 간부·아군이 된 수장) 다른 우두머리와 같은 1.5배 — 보스 종은 부하로 나오지 않는다.
   // (직업·대장 시트는 괴물이 아니라 해당 없음)
+  const BOSS_H = 128, bossKCache = new Map();
+  function bossK(sh) {
+    let k = bossKCache.get(sh.id);
+    if (k != null) return k;
+    const m = sh.meta, i = Art.anim(m, 'idle').from, f = m.frames[i] || m.frames[0];
+    const b = opaqueBox({ img: sh.img, sx: f[0], sy: f[1], sw: m.cell[0], sh: m.cell[1], key: `${sh.id}#${i}` });
+    k = Math.max(1.5, Math.min(2, BOSS_H / Math.max(1, m.anchor[1] - b.top)));
+    bossKCache.set(sh.id, k);
+    return k;
+  }
   function sheetK(u, sh) {
     if (!u.mon || !(u.scale > 1) || !sh.id.startsWith('sheet/monster/')) return 1;
+    if (u.scale >= 3) return bossK(sh);
     const d = (typeof ENEMIES !== 'undefined' && ENEMIES[u.mon]) || {};
-    return u.scale > (d.boss ? 3 : d.big ? 2 : 1) ? 1.5 : 1;
+    return u.scale > (d.big && !d.boss ? 2 : 1) ? 1.5 : 1;
   }
 
   // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본 — 칠하기 규칙(toneRamp)은 UI 전신 도트와 함께 쓰려고 js/art.js Art.recolorSheet 로 옮겼다.
