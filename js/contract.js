@@ -69,12 +69,15 @@ Object.assign(Game, {
   // 의뢰가 열릴 지방 고르기
   pickProvince() {
     const s = this.state, r = this.rankIndex();
-    const list = PROVINCE_KEYS.filter((p) => this.provinceOpen(p) && this.willHire(this.owner(p)));
+    // BOSS_RULES.fallen: 주인 잃은 땅(멸망·재앙·반군)도 주민 의뢰로 오른다 — 무게 × fallen
+    const fallenW = BOSS_RULES.on && BOSS_RULES.fallen > 0 ? BOSS_RULES.fallen : 0;
+    const list = PROVINCE_KEYS.filter((p) => this.provinceOpen(p) && (this.willHire(this.owner(p)) || (fallenW && this.fallenLand(p))));
     if (!list.length) return homeProvince(); // 열린 곳이 없으면 길드 본거지 (총력전 망명 중이면 옮겨 간 본거지 — 적지에 의뢰를 내지 않는다)
     const w = list.map((p) => {
       const [lo, hi] = TIER_LEVELS[PROVINCES[p].tier];
-      return 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
+      const base = 1 + (p === homeProvince() ? 1 : 0) + (s.branches[p] ? 2 : 0) + (r + 1 >= lo && r + 1 <= hi ? 1.5 : 0)
         + (this.warsOf(this.owner(p)).length ? 1 : 0);
+      return this.willHire(this.owner(p)) ? base : base * fallenW;
     });
     let x = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; i++) { x -= w[i]; if (x <= 0) return list[i]; }
@@ -222,9 +225,19 @@ Object.assign(Game, {
     return c;
   },
 
+  // 주인 잃은 땅: 영지 주인이 멸망·재앙·반군 (길드와 척진 세력의 땅은 아니다 — 적지에 의뢰를 내지 않는다)
+  fallenLand(p) {
+    const o = this.owner(p);
+    return !FACTIONS[o].neutral && (this.isCalamity(o) || this.isDestroyed(o) || !!FACTIONS[o].rebel);
+  },
+
   makeRandomContract() {
     const p = this.pickProvince();
     const owner = this.owner(p);
+    if (!this.willHire(owner) && this.fallenLand(p)) {
+      // BOSS_RULES.fallen: 주인 잃은 땅의 주민이 괴물 의뢰를 낸다
+      return this.makeContract({ province: p, type: pick(['hunt', 'hunt', 'escort', 'explore', 'magic', 'defense']), issuer: 'locals' });
+    }
     const conflictChance = (this.warsOf(owner).length ? 0.6 : 0.35) * (FACTIONS[owner].neutral ? 1 : this.doctrine(owner).activity);
     if (Math.random() < conflictChance) {
       // 이 지방 소유 세력, 또는 그와 싸우는 세력이 의뢰주
@@ -893,7 +906,11 @@ Object.assign(Game, {
       report.companies.push({ id: e.id, name: e.name, color: e.color, own: false, size: e.size + lost, level: e.level, look: e.captain.look, betrayed: !!e.betrayed });
     });
 
-    if (won) s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
+    if (won) {
+      s.provClears[c.province] = (s.provClears[c.province] || 0) + 1;
+      const rg = PROVINCES[c.province].region;   // 지역 보스 (BOSS_RULES.region): 지역 안 아무 영지의 승리
+      if (rg) { this.regionClears(); s.regionClears[rg] = (s.regionClears[rg] || 0) + 1; }
+    }
     // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
     this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
     this.trackMission(mission, won, dead.length);
@@ -1197,17 +1214,41 @@ Object.assign(Game, {
   },
 
   // ───────── 재앙급 괴물 ─────────
+  // 지역 승리 수 (옛 저장은 영지 승리 수를 지역별로 더해 처음 채운다)
+  regionClears() {
+    const s = this.state;
+    if (!s.regionClears) {
+      s.regionClears = {};
+      Object.entries(s.provClears || {}).forEach(([p, n]) => { const rg = PROVINCES[p] && PROVINCES[p].region; if (rg) s.regionClears[rg] = (s.regionClears[rg] || 0) + n; });
+    }
+    return s.regionClears;
+  },
+  // 보스가 나올 만큼 쌓였나: { have, need, rumor }
+  bossProgress(p) {
+    const s = this.state, b = BOSSES[p], R = BOSS_RULES;
+    if (!R.on) return { have: s.provClears[p] || 0, need: b.clears, rumor: false };
+    const rg = PROVINCES[p].region;
+    const have = R.region && rg ? this.regionClears()[rg] || 0 : s.provClears[p] || 0;
+    if (!s.bossOpen) s.bossOpen = {};
+    if (s.bossOpen[p] == null && this.provinceOpen(p)) s.bossOpen[p] = s.day;
+    const rumor = R.rumorDays > 0 && s.bossOpen[p] != null && s.day - s.bossOpen[p] >= R.rumorDays;
+    return { have, need: R.region && rg ? R.need || b.clears : b.clears, rumor };
+  },
+
   checkBosses() {
     const s = this.state;
     Object.entries(BOSSES).forEach(([p, b]) => {
+      if (!PROVINCES[p]) return;
       if (s.bossDefeated[p] || !this.provinceOpen(p)) return;
-      if ((s.provClears[p] || 0) < b.clears) return;
+      const pr = this.bossProgress(p);
+      if (pr.have < pr.need && !pr.rumor) return;
       if (s.contracts.some((c) => c.boss === p) || s.missions.some((mi) => mi.contract.boss === p)) return;
       const level = TIER_LEVELS[PROVINCES[p].tier][1];
       // 의뢰주는 그 지방의 주인. 재앙(또는 멸망한 세력)이 차지한 지방이면 주민이 낸다 — 재앙은 의뢰하지 않는다 (QA Q18 2번; js/captains.js 와 같은 규칙).
+      // BOSS_RULES 켬: 주인이 길드를 고용하지 않는 땅(반군·척진 세력)도 주민이 낸다.
       // 이미 나간 임무는 건드리지 않는다. level·enemy·title 이 정해져 있어 makeContract 의 난수 순서는 의뢰주와 무관하다
       const owner = this.owner(p);
-      const issuer = this.isCalamity(owner) || this.isDestroyed(owner) ? 'locals' : owner;
+      const issuer = this.isCalamity(owner) || this.isDestroyed(owner) || (BOSS_RULES.on && !this.willHire(owner)) ? 'locals' : owner;
       const c = this.makeContract({ province: p, issuer, type: b.type, enemy: b.enemy, title: b.title, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
       c.cat = 'monster';
       c.boss = p;
@@ -1216,8 +1257,12 @@ Object.assign(Game, {
       c.rep *= 3;
       c.expires = STORY_EXPIRES;
       s.contracts.unshift(c);
+      if (!s.bossSeen) s.bossSeen = {};
+      if (s.bossSeen[p] == null) s.bossSeen[p] = s.day;   // 처음 나온 날 (기록만)
       this.log(`재앙 출현! 「${PROVINCES[p].name}」에 「${b.name}」${josa(b.name, '이', '가')} 나타났습니다.`, 'event');
-      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `재앙 출현: ${b.name}`, lines: [[null, b.intro]], foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
+      const lines = [[null, b.intro]];
+      if (pr.have < pr.need) lines.push([null, '소문이 길드까지 흘러들었습니다.']);
+      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `재앙 출현: ${b.name}`, lines, foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
     });
   },
 
@@ -1228,7 +1273,7 @@ Object.assign(Game, {
     s.inventory.push(it);
     const o = this.owner(p);
     const notes = [`전설 장비 「${it.name}」`, `${PROVINCES[p].name} 의뢰 보상 +10%`];
-    if (!FACTIONS[o].neutral) { this.changeStanding(o, 20); notes.push(`${FACTIONS[o].short} 평판 +20`); }
+    if (!FACTIONS[o].neutral && !this.isCalamity(o) && !this.isDestroyed(o)) { this.changeStanding(o, 20); notes.push(`${FACTIONS[o].short} 평판 +20`); }
     this.log(`「${b.name}」 토벌! ${notes.join(', ')}`, 'good');
     s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `${b.name} 토벌!`, lines: [[null, b.outro]], foot: notes.join(' · ') });
     if (Object.keys(BOSSES).every((k) => s.bossDefeated[k])) s.pendingReports.push({ special: 'legend' });
