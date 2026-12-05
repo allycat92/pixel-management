@@ -44,6 +44,19 @@ const TRAITS = {
   lazy:     { name: '게으름', desc: '훈련장 경험치 절반' },
   diligent: { name: '성실', desc: '주급 -20%' },
   none:     { name: '평범', desc: '특별한 점은 없다' },
+  // 범용 특성 (유닛 개성화 v2 — 새 게임 s.unitRule 2 의 일반 대원만 굴린다. 효과 수치는 js/unit_rules.js UNIT_RULES.fx)
+  bloomer:  { name: '대기만성', desc: '성장률 Lv20 까지 -20%, 그 뒤 +25%' },
+  prodigy:  { name: '조숙', desc: '성장률 Lv20 까지 +25%, 그 뒤 -15%' },
+  tough:    { name: '철벽', desc: '방어 +10% (의뢰 판정 +5%)' },
+  mighty:   { name: '괴력', desc: '공격 +8% (의뢰 판정 +8%)' },
+  hale:     { name: '강건', desc: '체력 +12% (의뢰 판정 +5%)' },
+  hothead:  { name: '다혈질', desc: '공격 +12%, 방어 -8% (의뢰 판정 +4%)' },
+  cautious: { name: '신중', desc: '부상 확률 -30%, 공격 -5% (의뢰 판정 -5%)' },
+  slayer:   { name: '괴물 사냥꾼', desc: '괴물 의뢰에서 전투력 +10%' },
+  soldier:  { name: '전쟁꾼', desc: '세력 분쟁 의뢰에서 전투력 +10%' },
+  loyal:    { name: '의리', desc: '사기 하락 절반' },
+  mentor:   { name: '교관', desc: '같은 용병단 다른 대원의 훈련장 경험치 +10% (교관 여럿이어도 한 번)' },
+  frail:    { name: '허약', desc: '체력 -10% (의뢰 판정 -5%)' },
   // 특별 용병 전용 특성
   hawkeye:   { name: '매의 눈', desc: '파티 성공률 +8%', unique: true },
   saint:     { name: '성녀의 가호', desc: '파티 사망 위험 없음, 부상 확률 -30%', unique: true },
@@ -335,8 +348,9 @@ const RANDOM_EVENTS = [
 // 섬멸전은 강화가 없고 (상한 무시), 두 패권의 수도 보호가 서로와 연합에게 풀리며, 어느 한 패권이 멸망해야 끝난다 (패권마다 게임당 한 번, 한 번에 하나).
 //   press: 날마다 과팽창 세력이 연합 하나를 한 번 더 누를 확률 (전면전의 0.85 와 같은 틀). rivalPress·allyPress: 경쟁 패권·연합 세력이 과팽창 세력을 한 번 더 누를 확률
 //   overMul: 섬멸전 동안 과팽창 패권의 국력 배율 (사방이 전선)
-//   capitalFall: 수도를 잃은 패권은 그날 무너진다 (남은 영지는 맞닿은 상대 세력에게 — 멸망)
+//   capShare: 수도 보호는 그 패권이 섬멸전 시작 때 영지의 이 몫 이하로 줄어야 풀린다
+//   capitalFall: 수도를 잃은 패권은 (영지가 capShare 이하면) 그날 무너진다 (남은 영지는 맞닿은 상대 세력에게 — 멸망)
 //   sealNow: 섬멸전에 든 패권이 몰리면 그 큰 봉인은 길드 준비(sealGate)를 기다리지 않고 깨진다 (주인 12-05 「섬멸전 + 바로 깨짐」)
 // 도구: var WAR_KNOBS = { ... } 로 덮음
-const HEGEMON_WAR = { off: false, at: 24, days: 10, after: 60, press: 0.6, rivalPress: 0.85, allyPress: 0.3, capitalFall: true, overMul: 0.6, sealNow: true };
+const HEGEMON_WAR = { off: false, at: 24, days: 10, after: 60, press: 0.6, rivalPress: 0.85, allyPress: 0.3, capitalFall: true, capShare: 0.6, overMul: 0.6, sealNow: true };
 if (typeof WAR_KNOBS !== 'undefined' && WAR_KNOBS) Object.assign(HEGEMON_WAR, WAR_KNOBS);

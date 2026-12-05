@@ -35,8 +35,8 @@
 - 주력 평균 레벨(중앙): 100일 20.8 → 25.8, 150일 31.5 → 39.5, 200일 46.0 → 51.0.
 
 ## 4. 결정성 (`SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum`)
-- 끔 `9b598612…`, 자질 `e20edec3…`, rule 3 `f2f30476…`, rule 4 `29885835…`, **rule 5 `27912ba1…`(이제 `SIM_PACE_KNOBS='{"on":true,"rule":5}'`)** 그대로.
-- **새 기본 켬 (rule 6) `ca22556c6e5ad40dce56522558066cf3`** (두 번 같음).
+- 끔 `9b598612…`, 옛 자질 v1 `e20edec3…`, rule 3 `f2f30476…`, rule 4 `29885835…`, **rule 5 `24758acf…`(이제 `SIM_PACE_KNOBS='{"on":true,"rule":5}'`)** 그대로.
+- **새 기본 켬 (rule 6) `e9c7b5fe775b6ac4a1d6a9cde1724642`** (두 번 같음; 게임 브랜치 27801ae — 결전 무게·유닛 개성화 v2 — 합친 뒤). 유닛 개성화 v2 + 켬 `4157acd74ee8258b0955146451717e57`, v2 `09c86aa3…` 그대로.
 - `battle.js 100`, fxpreview, world check, export_v2 --check, endings 8×365 끔·자질·켬 모두 통과.
 
 ## 5. 다음

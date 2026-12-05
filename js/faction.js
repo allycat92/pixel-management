@@ -802,7 +802,9 @@ Object.assign(Game, {
     const a = this.state.annih;
     if (!a || a.end || !attacker) return false;
     const o = this.owner(p), w = this.war(attacker, o);
-    return (o === a.f || o === a.r) && !!w && !!w.annih;
+    // 수도는 그 패권이 섬멸전을 시작할 때 영지의 capShare 이하로 줄어든 뒤에야 열린다 (바로 수도 결전 한 번으로 끝나지 않게)
+    const n0 = (a.n0 || {})[o];
+    return (o === a.f || o === a.r) && !!w && !!w.annih && (!n0 || this.provincesOf(o).length <= n0 * HEGEMON_WAR.capShare);
   },
   // 섬멸전에 든 패권이 몰리면 그 큰 봉인은 길드 준비를 기다리지 않는다 (HEGEMON_WAR.sealNow)
   annihSeal(by) { return this.warPace() && !!HEGEMON_WAR.sealNow && (this.state.annihs || []).some((a) => a.f === by || a.r === by); },
@@ -812,7 +814,7 @@ Object.assign(Game, {
     const a = s.annih;
     if (a && !a.end) {
       // 수도를 잃은 패권은 무너진다: 남은 영지는 맞닿은 연합 세력(가장 작은 쪽)에게, 없으면 수도를 쥔 세력에게 넘어가고 멸망 (HEGEMON_WAR.capitalFall)
-      if (H.capitalFall) [a.f, a.r].forEach((g) => { if (g && !this.isDestroyed(g) && this.owner(CAPITALS[g]) !== g) this.annihCollapse(a, g); });
+      if (H.capitalFall) [a.f, a.r].forEach((g) => { if (g && !this.isDestroyed(g) && this.owner(CAPITALS[g]) !== g && this.provincesOf(g).length <= ((a.n0 || {})[g] || Infinity) * H.capShare) this.annihCollapse(a, g); });
       const dead = [a.f, a.r].find((g) => g && this.isDestroyed(g));
       if (dead) return this.annihEnd(a, dead);
       if (!a.side.some((g) => !this.isDestroyed(g) && this.provincesOf(g).length)) return this.annihEnd(a, null);
@@ -847,7 +849,7 @@ Object.assign(Game, {
     // 연합: 경쟁 패권 + 과팽창 세력과 서로 닿는 큰·작은 세력 (반군·재해·재앙 빼고)
     const side = this.aliveFactions().filter((g) => g !== f && FACTION_KEYS.includes(g) && !FACTIONS[g].rebel && this.provincesOf(g).length
       && (g === r || this.reachable(g, f).length || this.reachable(f, g).length));
-    const a = { f, r, side, day: s.day, n: this.provincesOf(f).length, paused: null, end: null };
+    const a = { f, r, side, day: s.day, n: this.provincesOf(f).length, n0: { [f]: this.provincesOf(f).length, ...(r ? { [r]: this.provincesOf(r).length } : {}) }, paused: null, end: null };
     s.annih = a;
     (s.annihs = s.annihs || []).push(a);
     // 연합 안의 싸움은 멈춘다 (반란·재해와의 싸움은 그대로)

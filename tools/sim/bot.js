@@ -24,7 +24,7 @@
 //   SIM_ULT_KNOBS='{"tune":{"on":false}}' — 대장 궁극기 조정값 덮어쓰기 (js/classes.js ULT_KNOBS: tune = ULT_TUNE, ult = 대장 키별 CAPTAIN_ULT 수, press = 「압박」 체력 기준).
 //                  on:false 는 전투 엔진만 끈다 (굴림 대응·예상은 그대로 — 켬/끔 승률 비교용)
 //   SIM_MERIT_KNOBS='{"on":true}' — 단별 합류 보상 켜기 (js/content.js CAPTAIN_MERIT: on, tiers.<단> = { lv, gear, vet, rep, pay } 덮어쓰기). 게임 기본은 꺼짐.
-//   SIM_UNIT_KNOBS='{"on":true}' — 일반 대원 자질(E~S)·고유 특성 켜기 (js/unit_rules.js UNIT_RULES: on, apt.<글자> = { mul, w, cost }, traits, traitCost
+//   SIM_UNIT_KNOBS='{"on":true}' — 일반 대원 유닛 개성화 v2(성장률 값 0–120·특성 칸 2) 켜기, {"on":true,"v":1} = 옛 자질(E~S)·고유 특성 (js/unit_rules.js UNIT_RULES: on, apt.<글자> = { mul, w, cost }, traits, traitCost
 //                  덮어쓰기). 게임 기본은 꺼짐. 켜면 새 게임부터 모집소 대원이 만들 때 자질·특성을 굴린다 (소금 주사위 — 세계 난수는 그대로)
 //   SIM_LEVEL_KNOBS='{"catchUp":{"perLevel":0}}' — 레벨 속도 조정값 덮어쓰기 (js/classes.js LEVEL_TUNING, 일부만 적으면 나머지는 그대로).
 //                  옛 값: '{"missionXp":{"base":15,"perStar":18},"trainXp":5,"catchUp":{"perLevel":0}}' (12-02 레벨 속도 전의 규칙)
