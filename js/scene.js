@@ -18,11 +18,14 @@ const Scene = (() => {
   //  board: 의뢰 쪽지 [x, y, 가로 간격, 세로 간격], fire: 불꽃 [왼쪽 x, 바닥 y, 빛 중심 x, y], counter: 바텐더 앞에 다시 그릴 카운터 [x, y, w, h],
   //  keep: 바텐더 위치, walk: 돌아다닐 바닥 [x0, x1, 발 y0, 발 y1] 중 하나 (일러스트는 식탁·의자를 피한 앞쪽 띠와 융단 길),
   //  rest: 부상자가 쉬는 벽난로 앞 [x, 발 y]
+  //  walk 의 다섯째 값은 고를 무게(넓은 띠일수록 크게 — 같은 무게면 좁은 융단 길에 셋 중 둘이 몰린다), band: 이 발 y 보다 위(식탁 사이)에서는
+  //  옆으로 걷지 않는다 — 앞쪽 띠로 내려와 옆으로 간 뒤 올라간다 (식탁·의자를 가로질러 걷지 않게). 0 이면 아무 데로나 곧장.
   const LAYOUT = {
     code: { board: [121, 21, 11, 11], fire: [280, 70, 290, 78], counter: [6, 50, 52, 28], keep: [24, 36],
-      walk: [[64, 266, FLOOR + 18, H - 4]], rest: [240, FLOOR + 30] },
+      walk: [[64, 266, FLOOR + 18, H - 4, 1]], rest: [240, FLOOR + 30], band: 0 },
+    // 일러스트(320×120): 왼쪽 식탁 x 83–153·오른쪽 식탁 x 200–272 와 의자는 발 y 110 위, 그 사이 융단 x 160–198, 카운터 앞 햇빛 바닥 x 56–82
     art: { board: [147, 36, 14, 13], fire: [288, 76, 297, 84], counter: [0, 68, 56, 22], keep: [24, 53],
-      walk: [[56, 282, 110, 118], [152, 182, 92, 118], [52, 66, 96, 118]], rest: [276, 98] },
+      walk: [[56, 282, 110, 118, 7], [162, 194, 92, 109, 2], [56, 80, 96, 109, 1]], rest: [276, 98], band: 110 },
   };
   // 주점 주인 (코드 도트일 때는 궁수 틀 — 그림 sheet/npc/barkeep 가 등록되면 그것)
   const BARKEEP = { npc: 'barkeep', cls: 'archer', skin: '#e0ac7e', hair: '#8a5a2b', longHair: false };
@@ -37,9 +40,25 @@ const Scene = (() => {
     night = !!pic && pic === b;
     return pic;
   }
-  function spot(L) {
-    const z = L.walk[cosmeticInt(0, L.walk.length - 1)];
-    return { x: cosmeticInt(z[0], z[1] - 16), y: cosmeticInt(z[2], z[3]) - 16 };
+  // 갈 자리 (왼쪽 위 = 발 - (8, 16)). 후보 몇 곳 중 다른 사람의 자리·목표에서 가장 먼 곳 — 26px 전신 도트는 옛 코드 도트보다 넓어
+  // 몇 명만 겹쳐도 한 덩어리로 보인다 (검토 12-05). 모두 장식 난수(cosmeticRandom)라 판정에는 닿지 않는다.
+  function spot(L, self) {
+    const total = L.walk.reduce((n, z) => n + (z[4] || 1), 0);
+    let best = null, bestD = -Infinity;
+    for (let k = 0; k < 10; k++) {
+      let r = cosmeticRandom() * total, z = L.walk[0];
+      for (const w of L.walk) { r -= w[4] || 1; if (r < 0) { z = w; break; } }
+      const p = { x: cosmeticInt(z[0], Math.max(z[0], z[1] - 16)), y: cosmeticInt(z[2], z[3]) - 16 };
+      let d = Infinity;
+      for (const a of actors.values()) {
+        if (a === self) continue;
+        for (const [ox, oy] of [[a.x, a.y], [a.tx, a.ty]]) d = Math.min(d, Math.hypot(p.x - ox, (p.y - oy) * 2.5));
+      }
+      // 36px 넘게 떨어지면 충분 — 그 다음은 가까운 곳: 방을 가로지르는 긴 걸음이 줄어 앞쪽 띠에서 서로 지나치며 겹치는 일이 적다
+      const score = Math.min(d, 36) - (self ? Math.abs(p.x - self.x) * 0.08 : 0);
+      if (score > bestD) { best = p; bestD = score; }
+    }
+    return best;
   }
 
   function init(canvasEl) {
@@ -233,7 +252,7 @@ const Scene = (() => {
     for (const id of [...actors.keys()]) if (!ids.has(id)) actors.delete(id);
     present.forEach((m) => {
       if (!actors.has(m.id)) {
-        const p = spot(LAYOUT[layoutName]);
+        const p = spot(LAYOUT[layoutName], null);
         actors.set(m.id, {
           x: p.x, y: p.y, tx: 0, ty: 0, flip: cosmeticRandom() < 0.5,
           wait: cosmeticInt(5, 30), phase: cosmeticInt(0, 3),
@@ -260,14 +279,17 @@ const Scene = (() => {
       const dx = a.tx - a.x, dy = a.ty - a.y;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
         if (m.status !== 'injured') {
-          const p = spot(L);
+          const p = spot(L, a);
           a.tx = p.x; a.ty = p.y;
-          a.wait = cosmeticInt(8, 40);
+          a.wait = cosmeticInt(15, 60);
         }
         return;
       }
-      a.x += Math.sign(dx) * Math.min(Math.abs(dx), 2);
-      a.y += Math.sign(dy) * Math.min(Math.abs(dy), 1);
+      // 식탁 사이(발 y < band)에서는 옆으로 가지 않는다: 옆으로 갈 일이 남았으면 먼저 앞쪽 띠로 내려온다
+      let ddy = dy;
+      if (L.band && Math.abs(dx) >= 1) ddy = Math.max(a.ty, L.band - 16) - a.y;
+      if (!L.band || Math.abs(dx) < 1 || a.y + 16 >= L.band) a.x += Math.sign(dx) * Math.min(Math.abs(dx), 2);
+      a.y += Math.sign(ddy) * Math.min(Math.abs(ddy), 1);
       if (dx !== 0) a.flip = dx < 0;
       a.moving = true;
     });

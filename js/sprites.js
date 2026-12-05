@@ -259,10 +259,15 @@ const Sprites = (() => {
   // ───────── 전신 도트 서 있는 그림 (목록·보고서 작은 칸, 계획 2026-12-05 §3.3 S1) ─────────
   // 등록된 전투 시트의 대기 자세 첫 칸(frames[anims.idle.from])을 발 기준으로 잘라 h px 높이로 줄인 캔버스 (캐시).
   //   대장 sheet/captain/<cap> → 영웅 sheet/hero/<영웅 키> → 직업 시트 sheet/class/<master|adv|cls> 를 단원 색(mercColors)으로 칠한 칸
-  //   (일반 단원, 시트 없는 대장·영웅 — 전투 그림 보기와 같은 칠하기 규칙 Art.recolorCanvas). 시트가 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 도트.
-  // 자르는 창은 모든 시트에서 같다(발 위치 anchor 기준 왼쪽 26·오른쪽 38·위 79px) — 키 큰 대장은 크게, 작은 단원은 작게 그대로 보인다.
-  // 96칸 몸은 약 64–78px 라 창 높이 80 이 몸 전체를 담는다. h=80 은 원래 크기, 40 은 정확히 절반.
-  const STANDEE = { left: 26, w: 64, up: 79, h: 80 };
+  //   (일반 단원, 시트 없는 대장·영웅). 칠하기 규칙(Art.recolorCanvas)은 전투 그림 보기와 같지만 넣는 색은 다르다: 전투는 편을 가르려고
+  //   용병단 제복 색(battle.js tintOf — 용병단 색)을 입히고, 목록·보고서·길드 홀은 코드 도트·G63 초상과 같은 개인 복장 색(직업·전직·대장 색,
+  //   mercColors)을 입힌다 — 한 용병단 줄 안에서 직업이 갈려 보이게. 그래서 용병단 색을 바꿔도 목록 그림은 그대로다(의도).
+  //   시트가 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 도트.
+  // 자르는 창은 모든 시트에서 같다(발 위치 anchor 기준 왼쪽 30·오른쪽 41·위 83px, 72×84) — 키 큰 대장은 크게, 작은 단원은 작게 그대로 보인다.
+  // 창은 등록된 시트 55장의 대기 칸 전부(숨쉬기 칸 포함)의 불투명 픽셀을 담는다: 12-05 측정 최대 왼쪽 28(lightbearer·shadowlord)·
+  // 오른쪽 40(elfwarden 활)·위 80(pilgrim 지팡이 십자)·발 아래 0 (검토 12-05: 옛 창 64×80 은 활 끝·뒤꿈치·지팡이 끝을 잘랐다).
+  // h 는 그림 배율의 기준 높이다: 출력 배율 = h / 80 (h=80 은 원래 크기, 40 은 정확히 절반). 캔버스는 창 × 배율이라 h 보다 조금 크다.
+  const STANDEE = { left: 30, w: 72, up: 83, h: 84, base: 80 };
   let heroByCls = null;
   function standeeSource(look) {
     if (!look || typeof Art === 'undefined' || !Art.sheet) return null;
@@ -280,7 +285,7 @@ const Sprites = (() => {
     }
     return null;
   }
-  // 길드 홀 작은 판 (h = 'small'): 창 80px → SMALL_H 32 (0.4배, 몸 약 64px → 약 26px).
+  // 길드 홀 작은 판 (h = 'small'): 배율 기준 80 → SMALL_H 32 (0.4배, 몸 약 64px → 약 26px, 캔버스 29×34).
   // 줄인 뒤 반투명 가장자리를 끊고(알파 문턱) 1px 어두운 반투명 외곽선을 두른다 — 그림 배경(식탁·융단) 위에서 몸이 번지지 않고
   // 도트 실루엣으로 읽히게 (12-05 화면 비교: 그냥 줄이기·문턱만·최근접 줄이기·28/36/40px 중 이것이 가장 또렷했다).
   // 아직 원본에서 바로 줄인 작은 판(계획 §3.1 sheet.small)이 아니라 실시간 축소라 얼굴 속은 뭉개진다.
@@ -308,19 +313,23 @@ const Sprites = (() => {
     const x1 = Math.min(cw, ax - STANDEE.left + STANDEE.w), y1 = Math.min(ch, ay - STANDEE.up + STANDEE.h);
     let c = canvas(STANDEE.w, STANDEE.h);
     c.getContext('2d').drawImage(s.img, f[0] + x0, f[1] + y0, x1 - x0, y1 - y0, x0 - (ax - STANDEE.left), y0 - (ay - STANDEE.up), x1 - x0, y1 - y0);
-    if (tint) { try { Art.recolorCanvas(c, m.tint, tint); } catch (e) { return null; } } // 픽셀을 못 읽으면(file:// 등) 열쇠 색 그대로 두지 않고 코드 도트로
-    // 줄이기: 반씩(2×2 평균) 줄인 뒤 마지막 한 번 — 40px(절반)은 정확히 한 번 반
+    if (tint) {
+      // 픽셀을 못 읽으면(file://·다른 출처 그림) 열쇠 색 그대로 두지 않고 코드 도트로 — 실패도 캐시한다 (길드 홀이 110ms 마다 다시 부르므로)
+      try { Art.recolorCanvas(c, m.tint, tint); } catch (e) { cache.set(key, { img: s.img, cv: null }); return null; }
+    }
+    // 줄이기: 반씩(2×2 평균) 줄인 뒤 마지막 한 번 — 40(절반)은 정확히 한 번 반
+    const tw = Math.round(STANDEE.w * h / STANDEE.base), th = Math.round(STANDEE.h * h / STANDEE.base);
     let w = STANDEE.w, hh = STANDEE.h;
-    while (hh / 2 >= h) {
+    while (w / 2 >= tw && hh / 2 >= th) {
       const half = canvas(w / 2, hh / 2), g = half.getContext('2d');
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(c, 0, 0, w, hh, 0, 0, w / 2, hh / 2);
       c = half; w /= 2; hh /= 2;
     }
-    if (hh !== h) {
-      const out = canvas(Math.round(w * h / hh), h), g = out.getContext('2d');
+    if (w !== tw || hh !== th) {
+      const out = canvas(tw, th), g = out.getContext('2d');
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(c, 0, 0, w, hh, 0, 0, out.width, out.height);
+      g.drawImage(c, 0, 0, w, hh, 0, 0, tw, th);
       c = out;
     }
     let top = 0;
@@ -340,7 +349,7 @@ const Sprites = (() => {
         for (let i = 3; i < px.length; i += 4) if (px[i]) { top = ((i >> 2) / W) | 0; break; }
       } catch (e) { /* 픽셀을 못 읽으면 줄인 그대로 */ }
     }
-    c.foot = [STANDEE.left * c.width / STANDEE.w, (STANDEE.up + 1) * h / STANDEE.h];
+    c.foot = [STANDEE.left * c.width / STANDEE.w, (STANDEE.up + 1) * c.height / STANDEE.h];
     c.top = top;
     cache.set(key, { img: s.img, cv: c });
     return c;

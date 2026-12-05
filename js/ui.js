@@ -76,13 +76,21 @@ const UI = (() => {
         entry.state = 'ok';
         entry.url = im.src;
         scheduleAtlasRedraw();
+        (entry.waiters || []).forEach((fn) => fn());
       } else {
         entry.state = 'fail';
       }
+      entry.waiters = null;
     }, { once: true });
-    im.addEventListener('error', () => { entry.state = 'fail'; }, { once: true });
+    im.addEventListener('error', () => { entry.state = 'fail'; entry.waiters = null; }, { once: true });
     im.src = url;
     return null;
+  }
+  // 아틀라스가 아직 불러지는 중이면 다 불러진 뒤 fn 을 한 번 부른다 (실패하면 안 부름). 창(modal)이 열려 있으면 render 가 다시 그리지 않으므로
+  // 창 안의 그림은 이것으로 제자리에서 바꾼다 (보스 알림·전설의 길드 — 저장된 보고서가 새로고침 직후 뜰 때)
+  function whenAtlasReady(artId, fn) {
+    const probe = atlasProbes[artId];
+    if (probe && probe.state === 'loading') (probe.waiters || (probe.waiters = [])).push(fn);
   }
 
   // cols·rows 는 manifest 에 크기가 없을 때의 기본값. 있으면 그림 크기(128px 칸)에서 읽는다 (Art.grid)
@@ -154,19 +162,29 @@ const UI = (() => {
     const idx = CREST_KEYS.indexOf(f);
     return atlasIcon('ui/faction_crests', idx, 7, 4, px, cls);
   };
-  const enemyEmblem = (name, px = 42, cls = 'enemy-ic') => {
+  const enemyAtlas = (name) => {
     let idx = ENEMY_KEYS_1.indexOf(name);
-    if (idx >= 0) return atlasIcon('ui/enemy_emblems', idx, 7, 5, px, cls);
+    if (idx >= 0) return { id: 'ui/enemy_emblems', idx, rows: 5 };
     idx = ENEMY_KEYS_2.indexOf(name);
-    if (idx >= 0) return atlasIcon('ui/enemy_emblems_erden', idx, 7, 4, px, cls);
+    if (idx >= 0) return { id: 'ui/enemy_emblems_erden', idx, rows: 4 };
     return null;
+  };
+  const enemyEmblem = (name, px = 42, cls = 'enemy-ic') => {
+    const a = enemyAtlas(name);
+    return a ? atlasIcon(a.id, a.idx, 7, a.rows, px, cls) : null;
   };
   // 괴물 큰 그림 (지역 보스 알림·전설의 길드 줄): 전신 도트 시트의 대기 칸(sheet/monster/<이름>, 계획 2026-12-05 §3.3 — 그림이 오면 이것부터)
   // → 상징물(enemyEmblem) → 코드 괴물(마지막 대체). px: 그림 칸 한 변, cls: 붙일 class, codeScale: 코드 괴물 배율
   const monsterPicture = (name, px, cls, codeScale) => {
     const f = typeof Art !== 'undefined' && Art.idleFrame ? Art.idleFrame(Art.idOf.sheet.monster(name)) : null;
     if (f) { const c = Sprites.clone(f, `${cls} monster-standee`); c.style.width = c.style.height = `${px}px`; return c; }
-    return enemyEmblem(name, px, `${cls} enemy-ic monster-emblem`) || Sprites.clone(Sprites.monster(name, codeScale, 0), cls);
+    const emblemCls = `${cls} enemy-ic monster-emblem`, em = enemyEmblem(name, px, emblemCls);
+    if (em) return em;
+    const code = Sprites.clone(Sprites.monster(name, codeScale, 0), cls);
+    // 상징물 아틀라스가 아직 불러지는 중이면(새로고침 직후 뜬 알림) 다 불러진 뒤 코드 괴물을 상징물로 바꾼다
+    const a = enemyAtlas(name);
+    if (a) whenAtlasReady(a.id, () => { if (!code.isConnected) return; const e = enemyEmblem(name, px, emblemCls); if (e) code.replaceWith(e); });
+    return code;
   };
   const classEmblem = (clsKey, px = 44, cls = 'class-ic') => {
     const idx = CLASS_KEYS.indexOf(clsKey);
@@ -176,7 +194,7 @@ const UI = (() => {
   const mercFace = (look, cls, scale) => { const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
   // 전신 도트 얼굴 (계획 2026-12-05 S1, 주인 「상반신 포트레잇 말고」): 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee).
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
-  // px: 그림 높이(80 = 시트 원래 크기, 40 = 절반)
+  // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×84, 40 = 정확히 절반 — 36×42)
   const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
   // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
   // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.
@@ -187,8 +205,9 @@ const UI = (() => {
   const artPortrait = (artId, look, cls = 'portrait', scale = 3) => (BIG_STANDEE ? null : Art.img(artId, `${cls} art-portrait`)) || bigFace(look, cls, scale);
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
-  const mini = (look) => standeeFace(look, 'mini', 48, 2);
-  // 파견 창 출격 단원 칩: 한 줄에 여럿이 놓여 조금 작게 (절반 크기)
+  // 목록 줄·창 머리: 정확히 절반(40) — 0.6배(48)는 2×2 평균 뒤 한 번 더 부드럽게 줄여 얼굴·외곽선이 뭉개졌다 (검토 12-05)
+  const mini = (look) => standeeFace(look, 'mini', 40, 2);
+  // 파견 창 출격 단원 칩: 목록과 같은 절반 크기 (칸 여백만 CSS 로 줄인다)
   const chipFace = (look) => standeeFace(look, 'mini chip-face', 40, 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;

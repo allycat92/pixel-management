@@ -282,8 +282,12 @@ const Art = (() => {
     oc.drawImage(src, sx, sy, size, size, 0, 0, px, px);
     if (edge) {
       // 테두리는 진한 픽셀(알파 > 160)만 두른다 — 줄이며 생긴 옅은 가장자리까지 두르면 칼 사이가 메워져 어두운 네모가 된다
+      // 픽셀을 못 읽으면(다른 출처 그림 등) 예외가 매 프레임 그리기를 멈추지 않게 null 을 캐시한다 → 부르는 쪽이 코드 그림
       const sil = document.createElement('canvas'); sil.width = sil.height = px;
-      const sc = sil.getContext('2d'), d = oc.getImageData(0, 0, px, px), sd = sc.createImageData(px, px);
+      const sc = sil.getContext('2d');
+      let d;
+      try { d = oc.getImageData(0, 0, px, px); } catch (e) { cellCache.set(key, null); return null; }
+      const sd = sc.createImageData(px, px);
       for (let k = 0; k < d.data.length; k += 4) if (d.data[k + 3] > 160) { sd.data[k] = 0x1b; sd.data[k + 1] = 0x14; sd.data[k + 2] = 0x20; sd.data[k + 3] = 255; }
       sc.putImageData(sd, 0, 0);
       const box = document.createElement('canvas'); box.width = box.height = px + 2;
