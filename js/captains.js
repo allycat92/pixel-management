@@ -190,11 +190,13 @@ Object.assign(Game, {
       }
       case 'alive': return { ok: !this.isDestroyed(cd.f), dead: this.isDestroyed(cd.f), text: `${FACTIONS[cd.f].name} 존속` };
       // 공개 후 N일 안에 (주인 12-03). 공개 전(카드 미리 보기)에는 기한이 아직 흐르지 않는다
+      // dRep: 명성 절반 판(repMul ≠ 1, rule 8)의 기한 (주인 12-06 나린 12→16). 옛 판은 d 그대로
       case 'window': {
+        const D = cd.dRep != null && this.repMul && this.repMul() !== 1 ? cd.dRep : cd.d;
         const cs = key && s.captains && s.captains[key], open = cs && cs.open;
-        if (open == null) return { ok: true, text: `공개 후 ${cd.d}일 안에` };
-        const end = open + cd.d, left = end - s.day;   // 공개일 + N일차까지 된다 (그날 남은 0일 = 오늘까지)
-        return { ok: left >= 0, dead: left < 0, text: `공개 후 ${cd.d}일 안에 (${left > 0 ? `남은 ${left}일` : left === 0 ? '오늘까지' : `${end}일차에 끝남`})` };
+        if (open == null) return { ok: true, text: `공개 후 ${D}일 안에` };
+        const end = open + D, left = end - s.day;   // 공개일 + N일차까지 된다 (그날 남은 0일 = 오늘까지)
+        return { ok: left >= 0, dead: left < 0, text: `공개 후 ${D}일 안에 (${left > 0 ? `남은 ${left}일` : left === 0 ? '오늘까지' : `${end}일차에 끝남`})` };
       }
       // 옛 절대 기한 (쓰는 과제 없음, 저장·도구 호환으로 남김)
       case 'dayMax': return { ok: s.day <= cd.v, dead: s.day > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` };
