@@ -259,6 +259,13 @@ const Game = {
     const T = this.lvT(), C = T.rankCurve;
     return this.state.paceRule >= 8 && T.rankCurve8 ? { ...C, ...T.rankCurve8 } : C;
   },
+  // 밸런스 1차 (paceRule >= 8 판만, docs/plans/2026-12-06_balance_pass1.md): 전투 모드 일반 의뢰의 별 → 적 레벨 표 (Stats.ELV_BM8, 옛 판 null = ELV_BM)
+  starTab() { return this.pace() && this.state.paceRule >= 8 && typeof Stats !== 'undefined' && Stats.ELV_BM8 ? Stats.ELV_BM8 : null; },
+  // 사천왕 결전 값: rule 8 판은 Stats.KN 위에 KINGS8 을 덮은 것 (옛 판 rule 4–7 은 Stats.KN 그대로)
+  kingsKN() {
+    const KN = Stats.KN;
+    return this.pace() && this.state.paceRule >= 8 && KN.KINGS8 ? { ...KN, ...KN.KINGS8 } : KN;
+  },
   // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
   repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
   // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)

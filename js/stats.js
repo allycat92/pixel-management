@@ -46,6 +46,13 @@ const Stats = (() => {
     // KINGS_LV 간부·정예·수장의 레벨 (봉인 준비 = 5개 단 평균 50 근처 기준), KING_K 자리별 간부 배율(선봉·맹장·주술·사냥꾼), ELITE_K 휘하 정예,
     // RAID_BOSS_K 토벌전 재앙 수장 (RAID_BOSS_HP 는 그 체력에만 더 곱함), RAID_KING_K 토벌전에 합류한 간부 (각개 전투 값에 곱)
     KINGS_LV: 60, KING_K: [2.72, 1.85, 1.38, 2.50], ELITE_K: 1.13, RAID_BOSS_K: 3.45, RAID_BOSS_HP: 1, RAID_KING_K: 1.04,
+    // 밸런스 1차 (paceRule >= 8 판만 — Game.kingsKN(), docs/plans/2026-12-06_balance_pass1.md §4): 위 사천왕 값 가운데 덮어쓸 것.
+    // rule 8 판은 ★ 재기준(BM_ELV8) 으로 같은 레벨에서도 금화·장비가 얇아, 봉인 준비(네 단 평균 L49+) 결전 편성 25벌 × 12시드에서 위 값은
+    // 첫 결전 74% · 각개 전투 선봉 76 · 맹장 71 · 주술 88 · 사냥꾼 87% · 토벌전 합류 2명 17%. 자리를 고르게 (KING_K) 하고 합류 간부를 낮춰 (RAID_KING_K 1.04 → 0.7)
+    // 첫 결전 91% · 각개 전투 84/81/93/90 · 토벌전 합류 0명 100 · 1명 88 · 2명 46% (시안 §8.1 띠). 옛 판(rule 4–7)은 위 값 그대로.
+    // RAID_CAL: 토벌전 예상(겉 예상 = 봇이 읽는 값, 보고서의 R)의 R 에 곱하는 보정 (raidSpec 의 spec.calK, Stats.forecast). 겉 예상은 수장 + 예상 합류만 보고
+    // 각개 전투 위험을 모르므로 없으면 겉 「우세」(R 1.06+) 편성의 실제 첫 결전이 약 70%. 0.45 = 겉 R 약 2.4 를 우세로 — 봇 48판 첫 결전 89%
+    KINGS8: { KING_K: [3.9, 2.0, 1.65, 2.5], RAID_BOSS_K: 3.0, RAID_KING_K: 0.7, RAID_CAL: 0.45 },
     // 결전 무게 (paceRule >= 5 판의 세력 결전, 주인 12-05 — 첫 시험값): 적 편 특수 유닛 배율 CHAMP_K [3단 대장급, 4단 대장급], CHAMP_KH 영웅급,
     // CHAMP_ALLY 길드가 주도하지 못하는 결전(A 전·수도 결전은 S 전)에서 아군 쪽 같은 편성의 배율, CAP_K 수도 결전의 나머지 적·아군 병사 배율 (레벨은 KINGS_LV)
     // CHAMP_LV 길드가 주도하는 보통 결전(A 이상)의 적 레벨 바닥 [A, S] — 의뢰 ★ 로 정해지는 레벨은 그 무렵 길드보다 한참 낮다
@@ -190,6 +197,11 @@ const Stats = (() => {
     BM_TIME_HEAL: 0.6,  // killTime: 적의 치유를 이만큼 빼고 센다 (margin 의 rho 와 같은 0.6)
     BM_TOP_STEP: 3.5,   // 전투 모드(일반 의뢰) ★11~14 의 별 하나에 오르는 적 레벨 (BM_LATE_STEP 과 같으면 3단계 그대로)
     BM_LATE_OPEN: [150, 30],   // 재앙 없이 높은 별 열기 (S 등급일 때): [★11 이 열리는 날, 별 하나 더 열리는 간격(일)] — 150·180·210·240일에 ★11~14. 간격 0 = 끔 (3단계: ★10 에서 멈춤)
+    // 밸런스 1차 적 ★ 재기준 (paceRule >= 8 판의 전투 모드 일반 의뢰만 — Game.starTab(), plan 2026-12-04 §4 「★10+ = 최상급 5인 파티 기준선」):
+    // ★8..14 의 적 레벨 (옛 15·18·22·25·29·32·36). ★10 = 40 은 최상급이 다 찬 5인 파티(L20–30)에게 백중–우세, ★14 = 64 는 L35 단에 우세·L45 단에 압도.
+    // 봇 rule 8 판 가장 센 용병단의 실측 백중(R 1.0) 레벨은 L15 → 27 · L25 → 56 · L35 → 67 · L45 → 82. 더 세게(★10 46–55, ★14 72–74) 하면
+    // 손실·부상으로 금화가 D250 에 1/3 로 줄고 48판 중 파산·미종료·멸망이 6–9판 (옛 표 1판) 이라 이 값 (48판 중 다른 세력 제패 3). 옛 판은 ELV_BM 그대로 (null = 옛 표)
+    BM_ELV8: [22, 30, 40, 46, 52, 58, 64],
     BM_CAP_AHEAD: 4,    // 전투 모드의 별 상한: 길드 등급 + 이 값 (오늘은 +2. 재앙 뒤에는 LATE_MAX_LEVEL 까지) — 상한 안에 벅찬 의뢰가 들게 (검증 3번)
   };
   // 능력치 공식의 계수
@@ -231,6 +243,8 @@ const Stats = (() => {
   const ELV = ELV0.map((v, i) => (i <= 7 ? v : ELV0[7] + (i - 7) * KN.LATE_STEP) + (i ? KN.ELV_SHIFT : 0));
   // 전투 모드의 별 → 적 레벨: ★8~10 은 BM_LATE_STEP, ★11~14 는 BM_TOP_STEP 씩 (둘이 같으면 3단계의 표 그대로)
   const ELV_BM = ELV0.map((v, i) => (i <= 7 ? v : ELV0[7] + Math.round(Math.min(i - 7, 3) * KN.BM_LATE_STEP + Math.max(0, i - 10) * KN.BM_TOP_STEP)) + (i ? KN.ELV_SHIFT : 0));
+  // 밸런스 1차 (paceRule >= 8 판, BM_ELV8): ★1~7 은 ELV_BM 그대로, ★8~14 는 표 값 (null 이면 없음 — 옛 표)
+  const ELV_BM8 = KN.BM_ELV8 ? ELV_BM.map((v, i) => (i <= 7 ? v : (KN.BM_ELV8[i - 8] || v) + KN.ELV_SHIFT)) : null;
 
   // ───────── 시드 난수 (전투와 같은 mulberry32) ─────────
   function rng(seed) {
@@ -368,13 +382,14 @@ const Stats = (() => {
   const nominalReq = (q) => 24 * Math.pow(1.4, q.level - 1) * 1.175 * (q.boss ? 1.3 : 1);
   // 의뢰 → 적 레벨과 배율: ★ 이 레벨을 정하고, 요구 전투력의 나머지(±10% 굴림, 규모, 적대 영토 ×1.2, 결전 ×1.05)가 k 로 간다.
   // bm: 전투 모드 (일반 의뢰만: ★8+ 의 레벨 간격 BM_LATE_STEP, ★1~3 배율 BM_LOW_K)
-  function scale(q, effReq, bm) {
+  // tab: 전투 모드 일반 의뢰의 별 → 적 레벨 표 (없으면 ELV_BM — rule 8 판은 Game.starTab() 이 ELV_BM8 을 준다)
+  function scale(q, effReq, bm, tab) {
     const req = effReq || q.req;
     const base = clampN(q.final ? req / KN.FINAL_REQ : req / nominalReq(q), 0.7, 1.6);
     const star = q.final ? 14 : clampN(q.level, 1, 14);
     // 전투 모드의 별 표는 일반 의뢰에만: 특별한 의뢰(이야기·보스·결전·최종)의 별은 등급·지방이 정하므로 옛 표 그대로 둔다
     const normal = bm && kindOf(q) === 'normal';
-    const lv = Math.max(1, (normal ? ELV_BM : ELV)[star]);
+    const lv = Math.max(1, (normal ? tab || ELV_BM : ELV)[star]);
     const low = normal ? (KN.BM_LOW_K[star] || 1) : bm && q.final ? KN.BM_FINAL_K : 1;
     return { lv, k: base * KN.ENEMY_K * (KN.KIND_K[kindOf(q)] || 1) * low, kraw: base };
   }
@@ -564,6 +579,7 @@ const Stats = (() => {
       const boss = spec.kind === 'boss', B = KN.BM_CAL_BOSS;
       cal *= Math.pow(KN.BM_CAL_ARCH[(lead && lead.arch) || 'soldier'] || 1, boss ? B.arch : 1);
       cal *= KN.BM_CAL_SPECIAL[spec.kind] || 1;
+      if (spec.calK) cal *= spec.calK;   // 편성이 들고 오는 보정 (rule 8 토벌전 — Game.kingsKN().RAID_CAL)
       const n = spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0);
       cal *= KN.BM_CAL_HEADS[Math.min(n, KN.BM_CAL_HEADS.length - 1)] || 1;
       const lvs = spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').flatMap((g) => g.units.filter((u) => !u.recruit).map((u) => u.level || g.level || 1));
@@ -630,6 +646,6 @@ const Stats = (() => {
     return tot ? clampN(gone / tot, 0, 1) : 0;
   }
 
-  return { KN, KNOBS, REF, ARCH, RANK, ELV, ELV_BM, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
+  return { KN, KNOBS, REF, ARCH, RANK, ELV, ELV_BM, ELV_BM8, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
     kindOf, nominalReq, scale, ruleOf, margin, strength, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, ultValue, ultCal, oursOf, judge, monsterSkills, foeShare };
 })();
