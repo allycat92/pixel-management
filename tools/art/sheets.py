@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""전투 캐릭터 시트 파이프라인: art/inbox/sheet_*.png → 80x80 칸 스프라이트 시트 → manifest 등록.
+"""전투 캐릭터 시트 파이프라인: art/inbox/sheet_*.png → 96x96 칸(큰 것 112) 스프라이트 시트 → manifest 등록 (요청서 없이 부르면 80).
 
 입력 (그림 모델이 그린 것, 배경은 단색 크로마 #FF00FF 권장 / 투명도 가능):
   - 한 장에 한 자세 (전신 1명)            → idle (숨쉬기 루프는 여기서 만든다)
@@ -15,17 +15,22 @@
   → 80x80 칸에 발바닥 가운데를 (40,76)에 맞춰 배치 (발이 다 닿지 않은 공격·피격 자세와 네발짐승은 몸 무게중심을 idle 의 자리에: pose_feet_x)
   → idle 은 sprite-gen breathe --mode pixel 로 4칸 숨쉬기 루프 (없으면 간단한 1px 들썩임)
   → 시트 png + Aseprite json-array(태그 idle/attack/hit) → tools/art/register_sheet.py 로 등록.
+  작은 판: 같은 원본의 대기 자세를 0.4배(몸 약 26px)로 바로 줄인 대기 띠(칸 40, 큰 칸 112 는 46; 팔레트는 시트와 같게, 바깥 1px 외곽선)
+  → manifest 항목의 small (js Sprites.standee(look, 'small') — 길드 홀). --no-small 로 끈다.
+  정지 전신 도트(대기 자세 한 장, 요청서 art/requests/standee.json layout 1x1): sheet/npc/<key>, sheet/merc/<직업>_<s|l>_<1|2>
+  (일반 단원 틀 — 머리·피부·옷·장식을 A14 열쇠 색으로, tint 에 hair·skin 역할), 지역 보스 sheet/monster/<이름> (칸 112).
   직업 시트(요청서 항목에 tint 가 있으면): 제복·장식 열쇠 색에 가까운 픽셀(RGB 거리 <= KEY_TOL)을 원본 해상도에서 찾아
   축소 뒤에도 열쇠 색 그대로 남기고(다른 색은 열쇠 색이 되지 않는다), 열쇠 색을 register_sheet.py --tint-* 로 넘긴다.
   작업 폴더의 preview_tint_x4.png = 전투처럼 시험 색(빨강 제복·노랑 장식)으로 바꿔 칠한 미리보기.
 
 실행:
-  python3 tools/art/sheets.py                          # art/inbox/sheet_*.png 전부
+  python3 tools/art/sheets.py                          # art/inbox/sheet_*.png 전부 (미리보기 전용 요청 — preview_only·*_mounted — 은 건너뛴다)
   python3 tools/art/sheets.py art/inbox/sheet_captain_blademaster.png
   python3 tools/art/sheets.py --realign [--dry-run] [sheet/monster/들늑대 ...]   # 등록된 시트의 공격·피격 칸 발 맞추기만 다시
+  python3 tools/art/sheets.py --small-only art/inbox/sheet_captain_bard.png   # 등록된 시트에 작은 판(길드 홀용 0.4배 대기 띠)만 붙이기
   옵션: --id ID  --grid CxR  --flip  --height 64 | --scale 0.1654  --cell 96  --colors 40  --work DIR
         --dry-run (manifest 를 건드리지 않음)  --no-register  --aseprite OUT.aseprite  --no-tint
-  요청서 항목의 scale · cell · height · layout(2x2) · tint · spots(눈처럼 작아도 남길 점 색) 를 기본값으로 쓴다 (명령줄 옵션이 우선).
+  요청서 항목의 scale · cell · height · layout(2x2) · grid · tint · spots(눈처럼 작아도 남길 점 색) · game_file(등록 이름) 를 기본값으로 쓴다 (명령줄 옵션이 우선).
 NovelAI 그림은 거부한다 (주인 결정: NovelAI 는 디자인 초안 전용, 게임 그림은 언제나 GPT 를 거친다):
   PNG 메타데이터의 NovelAI 표시, art/concepts/·art/requests/·drafts/ 안의 파일, nai_*.png 이름.
   --allow-draft = 파이프라인 시험용, 언제나 --dry-run 이라 manifest 에 등록할 수 없다.
@@ -65,6 +70,12 @@ OUTLINE = np.array([18, 16, 26], dtype=np.float32)
 POSES = {1: ['idle'], 2: ['idle', 'strike'], 3: ['idle', 'strike', 'hit'], 4: ['idle', 'windup', 'strike', 'hit']}
 DUR = {'idle': 240, 'windup': 150, 'strike': 260, 'hit': 220}
 FILE_RE = re.compile(r'^sheet_(captain|hero|class|monster)_([A-Za-z0-9-]+?)(?:@[A-Za-z0-9-]+)?\.png$')
+# '_' 는 npc·merc 키에만 허용한다 — 다른 종류에서 받으면 sheet_captain_lancer_mounted.png(미리보기)·sheet_captain_liberator_chain.png 같은
+# 파일이 sheet/captain/lancer_mounted 처럼 엉뚱한 id 로 등록된다 (AGENTS.md: *_mounted 미리보기는 변환하지 않는다).
+STANDEE_FILE_RE = re.compile(r'^sheet_(npc|merc)_([A-Za-z0-9_-]+?)(?:@[A-Za-z0-9-]+)?\.png$')
+# 정지 전신 도트(계획 2026-12-05 §3.1): sheet/npc/<key> (길드 홀 주점 주인 등), sheet/merc/<직업>_<s|l>_<1|2> (일반 단원 바꿔 칠하기 틀).
+# 요청서 art/requests/standee.json (node tools/art/requests.js --standee) 이 layout 1x1 · cell · scale · tint 를 준다.
+MERC_KEY_RE = re.compile(r'^(warrior|archer|mage|cleric|rogue)_[sl]_[12]$')
 KEY_TOL = 34.0               # 열쇠 색으로 볼 RGB 거리 (열쇠 색끼리는 43 이상, 다른 재질과는 그보다 멀게 고른다: art/requests/archive/phase3_gpt_log.md 메시지 D)
 SPOT_TOL = 40.0              # 점 색(눈 등)으로 볼 RGB 거리 — spot_layer
 SPOT_MIN = 0.3               # 게임 px 하나에서 점 색이 이만큼 덮으면 그 px 를 점 색으로
@@ -73,7 +84,12 @@ KEY_SPECK_R = 0.33           # 열쇠 색 점 지우기: 몸통으로 볼 최소
 KEY_SPECK_REACH = 0.66       # 몸통에서 이만큼(게임 px) 안의 가는 열쇠 선은 남긴다
 LONE_KEY_N8 = 1              # 게임 해상도: 8 이웃 중 열쇠 픽셀이 이 수 이하인 열쇠 픽셀은 뺀다 (외톨이·두 점짜리 부스러기)
 KEY_MIN_SHARE = 0.04         # 대기 자세에서 제복 열쇠 색이 이 비율보다 적으면 경고 (열쇠 색으로 칠하지 않은 그림)
-TINT_TEST = {'outfit': '#b03a2e', 'accent': '#e0b040'}   # preview_tint_x4.png 의 시험 색
+TINT_TEST = {'outfit': '#b03a2e', 'accent': '#e0b040', 'hair': '#5a3720', 'skin': '#e0ac7e'}   # preview_tint_x4.png 의 시험 색
+TINT_ROLES = ('outfit', 'accent', 'hair', 'skin')   # hair·skin 은 일반 단원 틀(sheet/merc/*)만 — A14 열쇠 색 (js/sprites.js MERC_KEYS)
+# 작은 판 (계획 §3.1 「작은 판」): 길드 홀은 몸 약 26px(게임 시트의 0.4배)로 그린다. 64px 칸을 실시간으로 줄이면 얼굴 속이 뭉개지므로
+# 원본에서 바로 0.4배로 줄인 대기 띠를 같이 낸다 → manifest 항목의 small = {file, w, h, cell, anchor, frames}. js Sprites.standee(look, 'small') 가 먼저 쓴다.
+SMALL_K = 0.4
+SMALL_LINE = (0x1b, 0x14, 0x20, 200)   # 바깥 1px 외곽선 — js/sprites.js SMALL_LINE 과 같은 색 (실시간 축소 판과 나란히 비교되게)
 
 
 def log(*a):
@@ -581,20 +597,22 @@ def hex_rgb(h):
 
 
 def tint_keys(tint):
-    """{'outfit': [...], 'accent': [...]} → (열쇠 색 배열 Kx3, 역할 이름 목록 K)."""
+    """{'outfit': [...], 'accent': [...] (, 'hair': [...], 'skin': [...])} → (열쇠 색 배열 Kx3, 역할 이름 목록 K)."""
     cols, roles = [], []
-    for role in ('outfit', 'accent'):
+    for role in TINT_ROLES:
         for h in (tint or {}).get(role, []):
             cols.append(hex_rgb(h))
             roles.append(role)
     return (np.array(cols, np.float32).reshape(-1, 3), roles)
 
 
-def key_label(rgb, a, keys):
-    """원본 해상도: 열쇠 색 번호(가장 가까운 열쇠 색이 KEY_TOL 안이고 불투명할 때), 아니면 -1."""
+def key_label(rgb, a, keys, tol=None):
+    """원본 해상도: 열쇠 색 번호(가장 가까운 열쇠 색이 tol(기본 KEY_TOL) 안이고 불투명할 때), 아니면 -1.
+    일반 단원 틀(A14 열쇠 색)은 요청서 key_tol 이 더 좁다: 피부 어두운 #404000 과 장식 어두운 #402000 이 32 떨어져 있고
+    어두운 가죽 갈색이 #402000 에 34 안으로 들어오기 때문 (틀은 열쇠 색을 정확한 값으로 평평하게 칠한다)."""
     d = np.sqrt(((rgb[..., None, :] - keys[None, None]) ** 2).sum(-1))
     lab = d.argmin(-1)
-    lab[(d.min(-1) > KEY_TOL) | (a < 0.5)] = -1
+    lab[(d.min(-1) > (KEY_TOL if tol is None else tol)) | (a < 0.5)] = -1
     return lab
 
 
@@ -692,7 +710,7 @@ LUM_W = np.array([0.299, 0.587, 0.114], np.float32)
 
 
 def tone_ramp(keys, target, role):
-    """js/battle.js toneRamp 와 같은 규칙: 진영 색의 밝기를 역할별 기준(무릎 위는 완만하게, 아주 어두우면 바닥까지)으로 누르고
+    """js/art.js toneRamp (전투 sheetRecolor 가 Art.recolorSheet 로 부름) 와 같은 규칙: 진영 색의 밝기를 역할별 기준(무릎 위는 완만하게, 아주 어두우면 바닥까지)으로 누르고
     열쇠 색끼리의 밝기 비를 곱한다. TONE_HI 위의 밝은 단계는 TONE_MAX 로 부드럽게 누르고, 255 를 넘는 채널은 자르지 않고
     같은 밝기의 회색 쪽으로 채도를 줄인다 (채도 한도 TONE_CHROMA)."""
     t = TONE.get(role, TONE['outfit'])
@@ -715,9 +733,34 @@ def tone_ramp(keys, target, role):
     return out
 
 
+# 일반 단원 틀의 열쇠 색 → 단원 색에서 더하고 빼는 밝기 (js/sprites.js MERC_KEYS 와 같은 표 — 초상 portrait/merc/* 와 같은 규칙)
+MERC_KEYS = {
+    'hair': [('#400040', -70), ('#800080', -35), ('#c000c0', 0), ('#ff40ff', 40)],
+    'skin': [('#404000', -75), ('#808000', -40), ('#c0c000', 0), ('#ffff40', 22)],
+    'outfit': [('#004040', -60), ('#008080', -30), ('#00c0c0', 0), ('#40ffff', 35)],
+    'accent': [('#402000', -55), ('#804000', -25), ('#c06000', 0)],
+}
+
+
+def merc_tint():
+    """sheet/merc/* 요청서의 tint (A14 열쇠 색 전부)."""
+    return {r: [h for h, _ in MERC_KEYS[r]] for r in TINT_ROLES}
+
+
 def recolor_preview(sheet, keys, roles, test=TINT_TEST):
-    """js/battle.js sheetRecolor 와 같은 규칙 (tone_ramp): 열쇠 색 → 시험 색의 명암 단계."""
+    """js/art.js recolorSheet (전투 sheetRecolor) 와 같은 규칙 (tone_ramp): 열쇠 색 → 시험 색의 명암 단계.
+    머리·피부 열쇠가 있는 일반 단원 틀은 js Sprites.recolorKeys 와 같은 규칙 (열쇠 색마다 단원 색 ± 정해진 밝기)."""
     out = sheet.copy()
+    if 'hair' in roles or 'skin' in roles:
+        amt = {hex_rgb(h).astype(np.uint8).tobytes(): (r, v) for r, lst in MERC_KEYS.items() for h, v in lst}
+        for k in keys:
+            r, v = amt.get(k.astype(np.uint8).tobytes(), (None, 0))
+            if r is None:
+                continue
+            to = np.clip(hex_rgb(test[r]) + v, 0, 255).astype(np.uint8)
+            m = (out[..., 3] > 0) & np.all(out[..., :3] == k.astype(np.uint8), -1)
+            out[m, :3] = to
+        return out
     for role in set(roles):
         idx = [i for i in range(len(roles)) if roles[i] == role]
         ramp = tone_ramp([keys[i] for i in idx], hex_rgb(test[role]), role)
@@ -773,6 +816,90 @@ def paint_pose(s_rgb, mask, klab, sp, pal, keys, roles, spots):
         q[sp >= 0] = spots[sp[sp >= 0]]
     q[~mask] = 0
     return q
+
+
+# ───────── 작은 판 (길드 홀, 계획 2026-12-05 §3.1) ─────────
+
+def small_cell(cell):
+    """게임 칸 → 작은 판 칸 (짝수, 0.4배 올림): 96 → 40, 112 → 46. 발 = (가운데, 아래 2px 위) — 96 칸의 (48, 92) 를 0.4배 한 자리 근처."""
+    sc = int(np.ceil(cell * SMALL_K / 2.0)) * 2
+    return sc, (sc // 2, sc - 2)
+
+
+def small_outline(cell):
+    """작은 판: 실루엣 바깥 4-이웃 1px 에 SMALL_LINE (js/sprites.js 의 실시간 축소 판과 같은 외곽선)."""
+    m = cell[..., 3] > 0
+    _, n4 = neighbours(m)
+    ring = (~m) & (n4 > 0)
+    out = cell.copy()
+    out[ring] = SMALL_LINE
+    return out
+
+
+def make_small(crop, klab, keys, roles, spots, scale, pal, a, wdir, tag_name):
+    """원본 해상도의 대기 자세(crop = (rgb, 알파))에서 바로 SMALL_K 배 줄인 작은 판 대기 띠를 만든다 (64px 칸을 다시 줄이지 않는다).
+    면적 평균(BOX) 축소 → 알파 문턱(--alpha)·외톨이 정리 → 시트와 같은 팔레트로 맞춤(열쇠 색·점 색은 제 색) → 칸에 발 맞춤
+    → 숨쉬기(sprite-gen breathe, 게임 시트와 같은 칸 수) → 칸마다 바깥 1px 외곽선. → (png, anchor, 칸 수, 칸) 또는 None"""
+    global CELL, ANCHOR
+    c_rgb, c_a = crop
+    ss = scale * SMALL_K
+    nw, nh = max(1, int(round(c_a.shape[1] * ss))), max(1, int(round(c_a.shape[0] * ss)))
+    s_rgb, mask, s_k, s_sp, _, _ = shrink_pose(c_rgb, c_a, klab, len(keys), spots, ss, nw, nh, a.alpha, a.keep_key_specks)
+    bb = bbox(mask.astype(np.float32), 0.5)
+    if bb is None:
+        log('  작은 판: 축소 후 비었다 — 만들지 않는다')
+        return None
+    x0, y0, x1, y1 = bb
+    s_rgb, mask, s_k, sp = s_rgb[y0:y1, x0:x1], mask[y0:y1, x0:x1], s_k[y0:y1, x0:x1], s_sp[y0:y1, x0:x1].copy()
+    q = paint_pose(s_rgb, mask, s_k, sp, pal, keys, roles, spots)
+    big = (CELL, ANCHOR)
+    CELL, ANCHOR = small_cell(big[0])
+    try:
+        cell = place(q, mask, '작은 판', None, spot=sp if len(spots) else None)
+        if cell is None:
+            return None
+        sdir = os.path.join(wdir, 'small')
+        os.makedirs(sdir, exist_ok=True)
+        frames = [small_outline(f) for f in breathe(cell, sdir)]
+        sc, anc = CELL, ANCHOR
+    finally:
+        CELL, ANCHOR = big
+    strip = np.concatenate(frames, 1)
+    png = os.path.join(wdir, f'{tag_name}_small.png')
+    Image.fromarray(strip).save(png, optimize=True)
+    pz = os.path.join(wdir, 'preview_small_x8.png')
+    bg = np.zeros(strip.shape[:2] + (4,), np.uint8)
+    bg[..., :3], bg[..., 3] = (44, 40, 48), 255
+    im = Image.fromarray(bg)
+    im.alpha_composite(Image.fromarray(strip))
+    im.resize((strip.shape[1] * 8, strip.shape[0] * 8), Image.Resampling.NEAREST).save(pz)
+    if len(keys):
+        tz = os.path.join(wdir, 'preview_small_tint_x8.png')
+        im = Image.fromarray(bg.copy())
+        im.alpha_composite(Image.fromarray(recolor_preview(strip, keys, roles)))
+        im.resize((strip.shape[1] * 8, strip.shape[0] * 8), Image.Resampling.NEAREST).save(tz)
+    ys = np.nonzero(cell[..., 3].any(1))[0]
+    log(f'  작은 판: 칸 {sc}x{sc}, 발 {anc[0]},{anc[1]}, 몸 {ys.max() - ys.min() + 1}px, {len(frames)}칸 → {png} (미리보기 {pz})')
+    return png, anc, len(frames), cell
+
+
+def registered_idle(sid):
+    """manifest 에 등록된 시트의 대기 첫 칸 (RGBA) 과 칸 크기, 없으면 (None, None)."""
+    try:
+        with open(os.path.join(ROOT, 'assets', 'art', 'manifest.json'), encoding='utf-8') as f:
+            ent = json.load(f).get(sid) or {}
+    except (OSError, ValueError):
+        return None, None
+    m = ent.get('sheet')
+    if not m:
+        return None, None
+    cw, ch = m['cell']
+    fx, fy = m['frames'][m['anims']['idle']['from']]
+    im = np.asarray(Image.open(os.path.join(ROOT, ent['file'])).convert('RGBA'))
+    return im[fy:fy + ch, fx:fx + cw], (cw, ch)
+
+
+SMALL_MATCH_IOU = 0.85  # 12-05 측정: 같은 원본 44장 0.876–0.942 (등록 뒤 sheets.py 정리 규칙이 바뀌어 1px 차이), 다른 원본(카토 옛 장검 그림) 0.600 — --small-only: 원본에서 다시 만든 대기 칸과 등록된 대기 칸의 실루엣이 이만큼 겹쳐야 같은 원본으로 본다
 
 
 # ───────── 숨쉬기 ─────────
@@ -909,9 +1036,11 @@ spr:saveAs(out)
 # ───────── 요청서 → id ─────────
 
 def request_map():
-    """phase*.json 의 sheet 항목: 파일 이름 → {id, flip, grid}."""
+    """phase*.json · standee.json 의 sheet 항목: 파일 이름 → {id, flip, grid}."""
     out = {}
-    for p in sorted(glob.glob(os.path.join(REQ_DIR, 'phase*.json'))):
+    for p in sorted(glob.glob(os.path.join(REQ_DIR, 'phase*.json'))) + [os.path.join(REQ_DIR, 'standee.json')]:
+        if not os.path.exists(p):
+            continue
         with open(p, encoding='utf-8') as f:
             for it in json.load(f).get('items', []):
                 if it.get('kind') == 'sheet':
@@ -919,12 +1048,19 @@ def request_map():
     return out
 
 
+def preview_only(sid, req):
+    """게임에 넣지 않는 미리보기 요청인가: 요청서의 preview_only, 또는 id 가 *_mounted (로드릭 기마 — AGENTS.md)."""
+    return bool(req.get('preview_only')) or bool(sid and sid.endswith('_mounted'))
+
+
 def id_for(path, reqs):
     name = os.path.basename(path)
     base = re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', name)  # sheet_x_y@nai1.png → 같은 요청
     if base in reqs:
         return reqs[base]['id']
-    m = FILE_RE.match(name)
+    m = FILE_RE.match(name) or STANDEE_FILE_RE.match(name)
+    if m and m.group(1) == 'merc' and not MERC_KEY_RE.match(m.group(2)):
+        return None   # 일반 단원 틀은 <기본 직업>_<s|l>_<1|2> 만 (js Sprites.standee 가 찾는 이름)
     if m and m.group(1) != 'monster':
         return f'sheet/{m.group(1)}/{m.group(2)}'
     return None
@@ -946,12 +1082,19 @@ def process(path, sid, a, reqs):
     if not grid and not a.poses and req.get('layout') == '2x2':
         grid = (2, 2)   # 요청서가 2x2 격자 (넓은 몬스터·기마): 가로로 긴 그림이라도 1x4 띠로 짐작하지 않는다
         log('  배치: 요청서의 2x2 격자')
+    elif not grid and not a.poses and req.get('layout') == '1x1':
+        grid = (1, 1)   # 정지 전신 도트 (요청서 standee.json): 대기 자세 한 장 — 무기 끝이 떨어져 보여도 자세 하나로
+        log('  배치: 요청서의 1x1 (대기 자세 한 장)')
+    elif not grid and not a.poses and req.get('grid'):
+        grid = tuple(int(v) for v in str(req['grid']).lower().split('x'))   # 띠를 짐작하지 못한 그림 (늪의 마녀: 떨어진 낫) — --grid 와 같다
+        log(f'  배치: 요청서의 grid {req["grid"]}')
     CELL = a.cell or req.get('cell') or 80
     ANCHOR = (CELL // 2, CELL - 4)
     height = a.height or req.get('height') or 64
     req_scale = None if (a.scale or a.height) else req.get('scale')
     tint = None if a.no_tint else req.get('tint')
     keys, roles = tint_keys(tint)
+    key_tol = float(req.get('key_tol') or KEY_TOL)
     spot_hex = [h.strip() for h in (a.spot.split(',') if a.spot is not None else (req.get('spots') or []))]
     spot_hex = [h for h in spot_hex if h]          # --spot '' = 점 색 끄기 (요청서의 spots 도 쓰지 않음)
     bad = [h for h in spot_hex if not re.fullmatch(r'#?[0-9A-Fa-f]{6}', h)]
@@ -962,7 +1105,9 @@ def process(path, sid, a, reqs):
     if len(spots):
         log(f'  점 색 (축소 뒤에도 남김): {", ".join(spot_hex)} (거리 {SPOT_TOL:g} 안)')
     if tint:
-        log(f'  열쇠 색: 제복 {", ".join(tint.get("outfit", []))} / 장식 {", ".join(tint.get("accent", []))} (거리 {KEY_TOL:g} 안)')
+        log(f'  열쇠 색: 제복 {", ".join(tint.get("outfit", []))} / 장식 {", ".join(tint.get("accent", []))}'
+            + (f' / 머리 {", ".join(tint["hair"])}' if tint.get('hair') else '') + (f' / 피부 {", ".join(tint["skin"])}' if tint.get('skin') else '')
+            + f' (거리 {key_tol:g} 안)')
     expect = a.poses
     guess = False
     if not grid and not expect and im.width >= 1.3 * im.height:
@@ -981,7 +1126,7 @@ def process(path, sid, a, reqs):
         aa = alpha * m
         x0, y0, x1, y1 = bbox(aa)
         crops.append((rgb[y0:y1, x0:x1], aa[y0:y1, x0:x1]))
-    klabs = [key_label(c_rgb, c_a, keys) if len(keys) else None for c_rgb, c_a in crops]
+    klabs = [key_label(c_rgb, c_a, keys, key_tol) if len(keys) else None for c_rgb, c_a in crops]
     # 모든 자세에 같은 배율: idle 의 몸 높이 → height
     body = body_height(crops[0][1])
     if a.scale or req_scale:
@@ -1060,6 +1205,32 @@ def process(path, sid, a, reqs):
     os.makedirs(wdir, exist_ok=True)
     for nm, c in cells.items():
         Image.fromarray(c).save(os.path.join(wdir, f'pose_{nm}.png'))
+    idle_scale = scale * pose_scale.get('idle', 1.0)
+
+    if a.small_only:
+        # 등록된 시트 PNG 는 건드리지 않는다: 이 원본·설정에서 다시 만든 대기 칸이 등록된 대기 칸과 같은 그림일 때만 작은 판을 붙인다
+        reg, rcell = registered_idle(sid)
+        if reg is None:
+            log(f'  실패: {sid} 는 manifest 에 등록된 시트가 아니다 (--small-only 는 등록된 시트에 작은 판만 붙인다)')
+            return False
+        if rcell != (CELL, CELL):
+            log(f'  실패: 등록된 칸 {rcell[0]}x{rcell[1]} 와 요청서 칸 {CELL} 이 다르다 — 원본·설정이 등록 때와 다르다')
+            return False
+        mine, theirs = cells['idle'][..., 3] > 0, reg[..., 3] > 0
+        iou = float((mine & theirs).sum()) / max(1, int((mine | theirs).sum()))
+        log(f'  등록된 대기 칸과 실루엣 IoU {iou:.3f} (기준 {SMALL_MATCH_IOU})')
+        if iou < SMALL_MATCH_IOU:
+            log(f'  실패: 이 원본({os.path.basename(path)})은 등록된 시트의 원본이 아닌 듯하다 — 작은 판을 만들지 않는다 (지어내지 않는다)')
+            return False
+        out = make_small(crops[0], klabs[0], keys, roles, spots, idle_scale, pal, a, wdir, tag_name)
+        if not out:
+            return False
+        if a.dry_run or a.no_register:
+            return True
+        cmd = [sys.executable, REGISTER, '--id', sid, '--attach-small', out[0], '--small-anchor', f'{out[1][0]},{out[1][1]}']
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        log('  ' + (r.stdout + r.stderr).strip().replace('\n', '\n  '))
+        return r.returncode == 0
 
     frames, tags = [], []
     idle = breathe(cells['idle'], wdir)
@@ -1088,6 +1259,9 @@ def process(path, sid, a, reqs):
         + ', '.join(f'{t}({b - a_ + 1})' for t, a_, b in tags))
     log(f'  작업 폴더: {wdir}  (미리보기 {prev})')
 
+    # 요청서 small: false — 길드 홀에 서지 않는 시트(보스 전투 시트)는 등록 때처럼 작은 판 없이
+    small_out = None if (a.no_small or req.get('small') is False) else make_small(crops[0], klabs[0], keys, roles, spots, idle_scale, pal, a, wdir, tag_name)
+
     if a.aseprite:
         out = a.aseprite
         if len(a.inputs) != 1 or os.path.isdir(out) or out.endswith('/'):
@@ -1099,16 +1273,20 @@ def process(path, sid, a, reqs):
     cmd = [sys.executable, REGISTER, '--id', sid, '--png', png, '--json', js,
            '--anchor', f'{ANCHOR[0]},{ANCHOR[1]}', '--facing', '1']
     if req.get('file') and req.get('id') == sid:
-        cmd += ['--file', req['file']]  # 요청서의 파일 이름 (괴물 id 에는 한글·빈칸이 있어 그대로 파일 이름으로 쓰지 않는다)
-    if tint and sid.startswith('sheet/class/'):
-        for role in ('outfit', 'accent'):
+        # 요청서의 파일 이름 (괴물 id 에는 한글·빈칸이 있어 그대로 파일 이름으로 쓰지 않는다). 보스 시트는 art-inbox 이름이 한글이라
+        # 게임 파일 이름(영문)을 game_file 로 따로 적는다
+        cmd += ['--file', req.get('game_file') or req['file']]
+    if tint and sid.startswith(('sheet/class/', 'sheet/merc/')):
+        for role in (TINT_ROLES if sid.startswith('sheet/merc/') else ('outfit', 'accent')):
             if tint.get(role):
                 cmd += [f'--tint-{role}', ','.join(tint[role])]
+    if small_out:
+        cmd += ['--small', small_out[0], '--small-anchor', f'{small_out[1][0]},{small_out[1][1]}']
     if a.dry_run:
         cmd.append('--dry-run')
     r = subprocess.run(cmd, capture_output=True, text=True)
     out = (r.stdout + r.stderr).strip()
-    if a.dry_run:
+    if a.dry_run and not a.verbose:
         out = '\n'.join(out.splitlines()[:3] + ['  ...'])
     log('  ' + out.replace('\n', '\n  '))
     return r.returncode == 0
@@ -1193,6 +1371,11 @@ def main():
                     help='열쇠 색 점 지우기(clean_key_specks · drop_lone_keys)를 끈다 — 비교용')
     ap.add_argument('--work', help='중간 결과·미리보기를 둘 폴더 (기본: 임시 폴더)')
     ap.add_argument('--dry-run', action='store_true', help='시트는 만들되 manifest 는 바꾸지 않는다')
+    ap.add_argument('--verbose', action='store_true', help='--dry-run 에서 register_sheet.py 가 보여 주는 등록될 항목을 자르지 않고 다 찍는다')
+    ap.add_argument('--no-small', action='store_true', help='작은 판(길드 홀용 0.4배 대기 띠, manifest small)을 만들지 않는다')
+    ap.add_argument('--small-only', action='store_true',
+                    help='이미 등록된 시트에 작은 판만 붙인다 (시트 PNG·칸은 그대로). 원본에서 다시 만든 대기 칸이 등록된 대기 칸과 '
+                    f'실루엣 IoU {SMALL_MATCH_IOU} 이상일 때만 — 아니면 실패(다른 원본). --dry-run 이면 작업 폴더에만')
     ap.add_argument('--no-register', action='store_true', help='register_sheet.py 를 부르지 않는다')
     ap.add_argument('--aseprite', metavar='PATH', help='태그가 붙은 .aseprite 도 저장 (Aseprite 가 있을 때만)')
     ap.add_argument('--aseprite-bin', help='Aseprite 실행 파일 경로 (기본: $ASEPRITE, PATH)')
@@ -1210,6 +1393,7 @@ def main():
     if not os.path.exists(REGISTER) and not a.no_register:
         sys.exit('tools/art/register_sheet.py 가 없다 (--no-register 로 시트만 만들 수 있다)')
     # 기본: art/inbox/sheet_*.png. 이름에 @ 가 붙은 후보(sheet_x_y@123.png)는 직접 지정할 때만.
+    a.inputs_given = bool(a.inputs)
     inputs = a.inputs or sorted(p for p in glob.glob(os.path.join(INBOX, 'sheet_*.png')) if '@' not in os.path.basename(p))
     a.inputs = inputs
     if not inputs:
@@ -1218,8 +1402,21 @@ def main():
     if a.id and len(inputs) != 1:
         sys.exit('--id 는 입력이 하나일 때만 쓸 수 있다')
     reqs = request_map()
-    ok = bad = 0
+    ok = bad = skipped = 0
     for p in inputs:
+        req = reqs.get(re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', os.path.basename(p))) or {}
+        # 미리보기 전용 요청(preview_only, *_mounted — AGENTS.md 「*_mounted 미리보기는 변환하지 않는다」): 기본 일괄 처리에서는 건너뛰고,
+        # 파일을 직접 지정해도 --dry-run 으로만 (등록하지 않는다). 등록된 본 시트(sheet/captain/lancer)는 건드리지 않는다
+        pid = a.id or id_for(p, reqs)
+        if preview_only(pid, req):
+            if not a.inputs_given:
+                log(f'{p}: 미리보기 전용 요청({pid}) — 일괄 처리에서 건너뛴다 (보려면 파일을 직접 지정하고 --dry-run)')
+                skipped += 1
+                continue
+            if not a.dry_run:
+                log(f'{p}: 미리보기 전용 요청({pid}) — 변환·등록하지 않는다. 미리보기만이라면 --dry-run')
+                bad += 1
+                continue
         why = novelai_draft_reason(p)
         if why:
             if not a.allow_draft:
@@ -1228,7 +1425,8 @@ def main():
                 bad += 1
                 continue
             log(f'{p}: NovelAI 초안 ({why}) — --allow-draft 시험 처리, manifest 는 바꾸지 않는다')
-        why = mannequin_reason(p, a.aseprite_bin)
+        # --small-only: 이미 등록(검수)된 시트의 원본 — 등록된 대기 칸과 같은 그림인지는 process 가 IoU 로 확인한다
+        why = None if a.small_only else mannequin_reason(p, a.aseprite_bin)
         if why:
             if not a.allow_draft:
                 log(f'{p}: 뼈대(마네킹) 그림이라 거부 ({why}). 마네킹은 PC 가 만드는 자세 가이드이고 게임 그림이 아니다 — 게임 그림은 GPT 를 거쳐 '
@@ -1241,11 +1439,16 @@ def main():
             log(f'{p}: id 를 알 수 없다 (요청서에 없는 파일 이름) — --id 로 지정할 것')
             bad += 1
             continue
+        sup = req.get('superseded_by')
+        if sup and not a.id:
+            log(f'{p}: 이 요청({sid})은 멈췄다 — {sup}. 등록하면 같은 id 의 전투 시트를 덮는다 (꼭 해야 하면 --id 와 다른 이름으로)')
+            bad += 1
+            continue
         if process(os.path.abspath(p), sid, a, reqs):
             ok += 1
         else:
             bad += 1
-    log(f'완료 {ok}, 실패 {bad}')
+    log(f'완료 {ok}, 실패 {bad}' + (f', 건너뜀 {skipped} (미리보기 전용)' if skipped else ''))
     return 1 if bad else 0
 
 

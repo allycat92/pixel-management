@@ -1,5 +1,7 @@
 # G66 — 새 영웅 9 + 새 대장 6 전투 그림 (GPT-Dots, A16 견본 바탕)
 
+> **⏸ 보류 (주인 2026-12-05): 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」.** 게임 완성 뒤 다시 연다.
+
 **시작 조건: A16 견본 승인 뒤.** 규격은 `A16-battle-sheet-samples.md`, 화풍은 A16 의 `sheet_hero_torbi` 견본과 화풍 메모. 모두 1×4 사람, 자는 아래 꾸러미의 `guide_strip.png`. 모습은 등록된 초상(`assets/art/portraits/`)과 게임 색(`js/classes.js` HERO_CLASSES·CAPTAIN_CLASSES 의 outfit·accent). 파일 `art/inbox/sheet_hero_<key>.png` / `sheet_captain_<key>.png`.
 
 | 파일 key | 누구 | 무기 (초상·글에서) | 자로 쓸 꾸러미 |

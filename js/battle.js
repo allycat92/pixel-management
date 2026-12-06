@@ -53,6 +53,7 @@ const Battle = (() => {
     cleric:  { hp: 90,  atk: 9,  speed: 24 },
   };
   const MONSTER_STATS = { hp: 110, atk: 12, speed: 27 };
+  let speedMemo = 0;   // 화면 배속 기억 (play 의 속도 단추 — 시뮬과 무관)
   const RANGED_TPL = { ghost: 'curse', drake: 'fire', demon: 'curse' };
   const HEAL_POWER = 16;
   const SLOW_MUL = 0.5;   // 느려짐(거미줄): 이동 속도 배율
@@ -71,7 +72,7 @@ const Battle = (() => {
     const tpl = ENEMIES[ud.mon] && ENEMIES[ud.mon].tpl;
     const basic = RANGED_TPL[tpl] && !ud.boss ? SK.shot('공격', RANGED_TPL[tpl], 1, 70, 1.4) : SK.melee('공격', 1, 1.0, { range: ud.bigMon ? 16 : 11 });
     if (ud.boss) return [basic, (tpl === 'drake' || tpl === 'demon') ? SK.shot('파멸의 숨결', tpl === 'demon' ? 'curse' : 'fire', 1.6, 70, 7, { aoe: 26, stun: 0.6 })
-      : SK.melee('대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
+      : SK.melee(tpl === 'serpent' ? '해일 휘감기' : '대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
     if (ud.bigMon) return [basic, SK.melee('포효', 1.1, 9, { aoe: 20, stun: 0.4, range: 16 })];
     // 거대 거미: 꽁무니에서 거미줄을 뿜어 표적을 잠시 느리게 한다 (주인 요청 2026-11-25)
     if (ud.mon === '거대 거미') return [basic, SK.shot('거미줄 뿜기', 'web', 0.4, 70, 8, { slow: 2.5 })];
@@ -554,9 +555,10 @@ const Battle = (() => {
     const deadIds = new Set((report.members || []).filter((m) => m.dead).map((m) => m.id));
     const extra = q.level >= 6 ? 1 : 0; // 높은 난이도일수록 꽉 찬 부대가 나온다
 
-    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개)
+    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개 — 최종 결전 사천왕 판(q.kings)은 4개: 굴림 모드 결전도 보낸 4개 단을 한 번 전투로 보여 준다, 시안 §6)
+    const ownMax = q.kings && typeof KINGS_SLOTS !== 'undefined' ? KINGS_SLOTS : MAX_GROUPS;
     (report.companies || []).forEach((c) => {
-      if (groups.length >= MAX_GROUPS) return;
+      if (groups.length >= ownMax) return;
       if (c.own && c.members) {
         // 대장 → 부관 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
         const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || (b.aide ? 1 : 0) - (a.aide ? 1 : 0)
@@ -2573,8 +2575,8 @@ const Battle = (() => {
     const w = fr.sheet && fr.sheet.meta.walk;
     if (w && w.gait) return w.gait;
     if (!u.mon) return 'biped';
-    if (HOVER_MON[u.mon]) return 'hover';
     const e = ENEMIES[u.mon];
+    if (HOVER_MON[u.mon] || (e && e.tpl === 'serpent')) return 'hover';   // 바다뱀(serpent): 다리가 없어 발을 디디지도 뛰어오르지도 않는다
     return e && QUAD_TPL[e.tpl] ? 'quad' : 'biped';
   }
   const RESEAT_NEAR = 1.5;                                        // 느리게 몰리는 근접 유닛을 reseat 로 치는 거리 (사거리 배수, + BODY)
@@ -2605,7 +2607,7 @@ const Battle = (() => {
   // 측정(1배속 화면): 전사 62px/초·키 66px → 달리기 초당 약 3걸음.
   const runSf = (r) => RUN_KIND[r.kind] ? Math.max(0.55, Math.min(1, r.vr == null ? 1 : r.vr)) : 1;
   const strideOf = (u, r, H) => Math.max(5, r.gp.sl * H * Math.max(0.85, Math.min(1.4, Math.pow((u.speed || 25) / 25, 0.75))) * runSf(r));
-  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배). 없으면 0.
+  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배, 보스 1.5~2배). 없으면 0.
   function drawnStrideOf(u, name) {
     const sh = useArt() && Art.sheetFor(u);
     if (!sh || !sh.meta.anims[name]) return 0;
@@ -2837,18 +2839,30 @@ const Battle = (() => {
 
   // 괴물 시트: 우두머리(같은 종의 부하보다 큰 scale)는 시트 칸을 1.5배로 키워 그린다 (코드 생성 도트의 5배 대 3배와 같은 구별).
   // 칸 크기(80·96·112)와 상관없이 같은 배율 — 부하는 같은 시트를 1배로 그리므로 우두머리가 늘 1.5배 크다.
+  // 보스(scale 3 — 지역 보스·재앙 수장·사냥·토벌 보스)는 코드 생성 도트에서 7배(부하의 2.3배)로 판에서 가장 컸다. 보스 시트는 보통 배율(.1654)로
+  // 그려져 몸이 부하만 하므로(고블린 왕 56px·고블린 55px) 1배로 두면 다른 무리의 우두머리(1.5배)보다 작다 → 그린 키가 BOSS_H 가 되게
+  // 1.5~2배 (고블린 왕 2배 112px, 서리 거인 왕 92px 은 1.5배 138px — 어느 쪽도 우두머리(산적 100px·서리 트롤 112px)보다 크다).
+  // 보스 종이 scale 2 로 서면(재앙 간부·아군이 된 수장) 다른 우두머리와 같은 1.5배 — 보스 종은 부하로 나오지 않는다.
   // (직업·대장 시트는 괴물이 아니라 해당 없음)
+  const BOSS_H = 128, bossKCache = new Map();
+  function bossK(sh) {
+    let k = bossKCache.get(sh.id);
+    if (k != null) return k;
+    const m = sh.meta, i = Art.anim(m, 'idle').from, f = m.frames[i] || m.frames[0];
+    const b = opaqueBox({ img: sh.img, sx: f[0], sy: f[1], sw: m.cell[0], sh: m.cell[1], key: `${sh.id}#${i}` });
+    k = Math.max(1.5, Math.min(2, BOSS_H / Math.max(1, m.anchor[1] - b.top)));
+    bossKCache.set(sh.id, k);
+    return k;
+  }
   function sheetK(u, sh) {
     if (!u.mon || !(u.scale > 1) || !sh.id.startsWith('sheet/monster/')) return 1;
+    if (u.scale >= 3) return bossK(sh);
     const d = (typeof ENEMIES !== 'undefined' && ENEMIES[u.mon]) || {};
-    return u.scale > (d.boss ? 3 : d.big ? 2 : 1) ? 1.5 : 1;
+    return u.scale > (d.big && !d.boss ? 2 : 1) ? 1.5 : 1;
   }
 
-  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본. 시트의 열쇠 색(meta.tint.outfit/accent)을
-  // look.tint 색으로 옮기되, 열쇠 색끼리의 밝기 비(명암 단계)는 그대로 둔다 (toneRamp). (시트·색 조합마다 한 번만 만든다)
-  const recolorCache = new Map();
+  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본 — 칠하기 규칙(toneRamp)은 UI 전신 도트와 함께 쓰려고 js/art.js Art.recolorSheet 로 옮겼다.
   const hexRgb = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const lumOf = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
   // 병사가 입을 제복 색: 세력 병사는 look.tint, 제복 색이 없는 병사(우리 길드의 일반 단원 등)는 소속 용병단 색을 입힌다.
   // 장식 색은 놋쇠색 — 용병단 색이 이미 금빛·주황이면 묻히지 않게 은색. 용병단 색도 없으면 무난한 회갈색 제복.
   const NEUTRAL_OUTFIT = '#5f5a52', BRASS = '#d9a441', SILVER = '#c3c7cf';
@@ -2868,62 +2882,9 @@ const Battle = (() => {
     }
     return t;
   }
-  // 열쇠 색 단계(명암) → 진영 색 단계. 진영 색의 밝기를 역할별 기준 밝기로 누르고(무릎 knee 위는 slope 만큼만 밝아진다, 아주 어두운 색은
-  // floor 까지 올린다) 그 밝기에 열쇠 색끼리의 밝기 비(명암 대비)를 곱한다. 밝은 단계는 TONE_HI 위에서 TONE_MAX 로 부드럽게 눌러
-  // (순서·간격은 남기고) 255 를 넘는 채널은 자르지 않고 같은 밝기의 회색 쪽으로 채도를 줄여 넣는다 — 예전처럼 곱한 뒤 자르면 밝은 두 단계가
-  // 같은 노랑으로 뭉개졌다 (금빛 용병단 #c58f1e, 자유도시 장식 #f2c94c). 채도도 TONE_CHROMA 까지.
-  // 장식(accent)은 얼굴 가리개(궁수 복면·도적 두건)에도 쓰이므로 무릎을 더 낮게: 밝은 장식 색이 얼굴을 노란 덩어리로 만들지 않게.
-  // tools/art/sheets.py tone_ramp 와 같은 규칙.
-  const TONE = { outfit: { floor: 50, knee: 130, slope: 0.5 }, accent: { floor: 64, knee: 100, slope: 0.4 } };
-  const TONE_HI = 170, TONE_MAX = 240, TONE_CHROMA = 150;
-  function toneRamp(list, target, role) {
-    const t = TONE[role] || TONE.outfit;
-    const lt = lumOf(target);
-    const base = lt > t.knee ? t.knee + (lt - t.knee) * t.slope : Math.max(lt, t.floor);
-    const mean = list.reduce((a, k) => a + lumOf(k), 0) / list.length || 1;
-    return list.map((k) => {
-      let want = base * lumOf(k) / mean;
-      if (want > TONE_HI) want = TONE_MAX - (TONE_MAX - TONE_HI) * Math.exp(-(want - TONE_HI) / (TONE_MAX - TONE_HI));
-      let c = lt > 1 ? target.map((v) => v * want / lt) : [want, want, want];
-      const mx = Math.max(...c), mn = Math.min(...c);
-      let f = mx - mn > TONE_CHROMA ? TONE_CHROMA / (mx - mn) : 1;          // 채도 한도
-      if (mx > 255) f = Math.min(f, (255 - want) / Math.max(1e-6, mx - want)); // 색 영역 안으로 (밝기 유지)
-      if (f < 1) c = c.map((v) => want + (v - want) * Math.max(0, f));
-      return c.map((v) => Math.max(0, Math.min(255, Math.round(v))));
-    });
-  }
   function sheetRecolor(sh, u) {
-    const keys = sh.meta.tint;
-    if (!keys || !sh.id.startsWith('sheet/class/')) return null;
-    const lt = tintOf(u);
-    const ck = `${sh.id}|${lt.outfit || ''}|${lt.accent || ''}`;
-    if (recolorCache.has(ck)) return recolorCache.get(ck);
-    let out = null;
-    try {
-      const W0 = sh.img.naturalWidth || sh.img.width, H0 = sh.img.naturalHeight || sh.img.height;
-      const c = document.createElement('canvas');
-      c.width = W0; c.height = H0;
-      const x = c.getContext('2d');
-      x.drawImage(sh.img, 0, 0);
-      const id = x.getImageData(0, 0, W0, H0), d = id.data;
-      const map = new Map();
-      ['outfit', 'accent'].forEach((role) => {
-        const list = (keys[role] || []).map(hexRgb);
-        if (!list.length || !lt[role]) return;
-        const ramp = toneRamp(list, hexRgb(lt[role]), role);
-        list.forEach((k, j) => map.set((k[0] << 16) | (k[1] << 8) | k[2], ramp[j]));
-      });
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
-      }
-      x.putImageData(id, 0, 0);
-      out = { img: c, key: ck };
-    } catch (e) { out = null; /* 픽셀을 읽을 수 없으면 원본 그대로 */ }
-    if (recolorCache.size > 64) recolorCache.clear();
-    recolorCache.set(ck, out);
-    return out;
+    if (!sh.meta.tint || !sh.id.startsWith('sheet/class/') || typeof Art === 'undefined' || !Art.recolorSheet) return null;
+    return Art.recolorSheet(sh, tintOf(u));
   }
 
   // 지금 걸음에 쓸 그려진 동작: 달리는 걸음(run·charge·flee)은 시트의 run, 걷는 걸음(trudge·back·step)은 walk.
@@ -3624,7 +3585,7 @@ const Battle = (() => {
           blit(ctx, fr, X, Y + Math.round(k * S.h * 0.5), flip);
           ctx.restore();
         }
-        if (u.doomed && dt > 0.4) ctx.drawImage(Sprites.icon('skull', 2), Math.round(X - 8), Y - 22);
+        if (u.doomed && dt > 0.4) { const sk = (typeof Art !== 'undefined' && Art.uiIcon && Art.uiIcon('skull', 16, true)) || Sprites.icon('skull', 2); ctx.drawImage(sk, Math.round(X) - (sk.width >> 1), Y - 14 - (sk.height >> 1)); }   // ui_icons 'skull', 없으면 코드 해골
         continue;
       }
       // 그림자
@@ -4018,7 +3979,7 @@ const Battle = (() => {
     if (trainees) nm.textContent += ` (${g.units.length - trainees} + 수습 ${trainees})`;
     row.append(sw, nm, bar, cnt);
     if (g.player) row.classList.add('mine');
-    return { row, fill, cnt, nm };
+    return { row, fill, cnt, nm, sw };
   }
 
   function play(report, onDone) {
@@ -4093,10 +4054,10 @@ const Battle = (() => {
     const speedBtn = document.createElement('button');
     speedBtn.className = 'btn small';
     const speeds = [1, 2, 4];
-    let speedIdx = 0;
+    let speedIdx = speedMemo;   // 고른 배속은 다음 전투·이어 보기에도 그대로 (화면만)
     const setSpeed = () => { speedBtn.textContent = `속도 ×${speeds[speedIdx]}`; };
     setSpeed();
-    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; setSpeed(); });
+    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; speedMemo = speedIdx; setSpeed(); });
     const skip = document.createElement('button');
     skip.className = 'btn small';
     skip.textContent = '결과 보기 ▶▶';
@@ -4114,7 +4075,10 @@ const Battle = (() => {
     const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
+    // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
+    const symShade = sym && BattleSym.groupShades ? BattleSym.groupShades(st.groups) : null;
     const applyView = () => {
+      rows.forEach((r, i) => { const g = st.groups[i]; r.sw.style.background = (symOn && symShade && symShade.get(g)) || g.color; });
       cvs.style.display = symOn ? 'none' : '';
       symCvs.style.display = symOn ? '' : 'none';
       legend.style.display = symOn ? '' : 'none';
@@ -4125,14 +4089,16 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend();
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length });
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
       applyView();
     }
-    foot.append(...[speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, legend, ticker, roster, foot].filter(Boolean));
+    // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
+    // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
+    foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
+    wrap.append(...[head, stage, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)

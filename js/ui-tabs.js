@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, mini, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingsRow, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -25,7 +25,7 @@
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: `부상 ${Math.ceil(m.injury)}일` }) : null,
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
         (Game.canPromote(m) || Game.canMaster(m)) && m.status !== 'quest' ? el('span', { class: 'tag tag-promo', text: Game.canMaster(m) ? '최상급 승급 가능' : '승급 가능' })
-          : !cap && Game.atCap(m) && (m.hcls ? Game.heroCh(m) < Game.heroStoryLength(m) : Game.classTier(m) < 2) ? el('span', { class: 'tag tag-promo', text: m.hcls ? '상한 — 이야기 필요' : '상한 도달' }) : null,
+          : !cap && Game.atCap(m) && (m.hcls ? !!Game.heroNextCap(m) : Game.classTier(m) < 2) ? el('span', { class: 'tag tag-promo', text: m.hcls ? '상한 — 이야기 필요' : '상한 도달' }) : null,
         ...condTags(m)));
   }
 
@@ -268,6 +268,37 @@
       Game.kingsOpen(c.target).length < 4 ? el('div', { class: 'small muted', text: KING_STAGE.downGone }) : null];
   }
 
+  // 사천왕 결전 대진표 (시안 §7.1, 전투 모드만 — 굴림 모드 결전은 한 번 전투): 보낸 순서대로 용병단 1–4 가 남은 간부를 자리 순으로 맡는다 (Game.kingsSpec).
+  // 줄: 용병단 대 간부 / 맞설 간부가 없는 용병단은 바로 토벌대 / 상대 없는 간부는 부전승 합류 / 이미 쓰러뜨린 간부. 아래 토벌전 두 줄.
+  // 예상 전황(압도~무모)은 붙이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」, 위 openDispatch 주석) — 시안 §7.1 의 띠 대신 상대·인원만 보인다.
+  // 그래서 「지금 예상대로 합류 시」 줄도 예상 띠로 세지 않고, 지금 대진에서 반드시 합류하는 부전승 간부로 센다
+  function kingsBracket(c, us) {
+    if (!c.kings || !Game.battleMode() || typeof KINGS === 'undefined') return null;
+    let spec = null;
+    try { spec = us.length ? Game.muster(c, us) : null; } catch (e) { spec = null; }
+    const cal = c.target, K = spec && spec.kings, open = Game.kingsOpen(cal), leader = FACTIONS[cal].leader;
+    const own = spec ? spec.groups.filter((g) => g.side === 0) : [];
+    const rows = [];
+    (K ? K.duels : []).forEach((d, n) => rows.push(kingsRow({ n: n + 1, group: d.spec.groups[0], cal, slot: d.slot })));
+    (K ? K.skipped : []).forEach((id) => { const g = own.find((x) => x.companyId === id); if (g) rows.push(kingsRow({ group: g, note: '맞설 간부 없음 — 바로 토벌대로', noteClass: 'muted' })); });
+    const free = K ? K.free : [];
+    free.forEach((slot) => rows.push(kingsRow({ cal, slot, note: '부전승 — 재앙 쪽 합류' })));
+    // 아직 아무것도 고르지 않았으면 「부전승」으로 겁주지 않는다: 남은 간부를 맞설 용병단을 기다리는 줄로 보인다
+    if (!K) open.forEach((slot) => rows.push(kingsRow({ cal, slot, note: '맞설 용병단을 고르세요', noteClass: 'muted' })));
+    [0, 1, 2, 3].filter((i) => !open.includes(i)).forEach((slot) => rows.push(kingsRow({ cal, slot, down: true, note: '쓰러뜨림 — 이번 결전에 나오지 않음' })));
+    const heads = own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0);
+    const names = free.map((i) => Game.kingOf(cal, i).name).join(', ');
+    return el('div', { class: 'kings-bracket dispatch-bracket' },
+      el('div', { class: 'small kb-title' }, uiIcon('war', 14, '', '⚔'), ' 대진표 — 각개 전투 (용병단 하나 대 간부 + 정예 4)'),
+      rows,
+      // 각개 전투를 모두 이겨도 부전승 간부는 합류하므로, 「가장 좋은 경우」는 부전승 간부 수로 센다 (0명일 때만 수장 혼자)
+      el('div', { class: 'kb-raid small' }, !K
+        ? el('div', { class: 'muted', text: `토벌전 · 용병단을 고르면 대진과 ${leader} 곁에 합류할 간부가 나옵니다.` })
+        : [el('div', { text: free.length ? `토벌전 · 각개 전투 모두 승리 시: ${leader} + 부전승 간부 ${free.length}명(${names}) 대 토벌대 최대 ${heads}명`
+            : `토벌전 · 각개 전투 모두 승리 시: ${leader} 혼자 대 토벌대 최대 ${heads}명` }),
+          el('div', { text: `토벌전 · 각개 전투에서 진 간부는 ${leader} 곁에 더 합류` })]));
+  }
+
   const EXHAUSTED_DISPATCH = '모두 탈진 · 단원 직접 선택 시 파견 가능';
   const defaultDispatchMembers = (c, avail) => avail.filter((m) => m.fatigue < 80
     || Game.battleMode() && m.hero && m.hero === c.story?.hero);
@@ -481,7 +512,10 @@
     const single = slots === 1;
     listBox.setAttribute('role', single ? 'radiogroup' : 'group');
     listBox.setAttribute('aria-label', single ? '보낼 용병단 (하나)' : `보낼 용병단 (최대 ${slots}개)`);
-    const lockedOf = (co) => !!((!co.own && Game.extRefusal(co, c)) || (co.own && !Game.availableMembers(co).length));
+    // 사천왕 결전은 직속 용병단만 (Game.dispatch 가 외부를 받지 않는다 — 시안 §4.1): 외부는 고를 수 없게 잠근다
+    const KINGS_EXT = '최종 결전에는 직속 용병단만 보낼 수 있습니다.';
+    const extRefusalOf = (co) => (c.kings ? KINGS_EXT : Game.extRefusal(co, c));
+    const lockedOf = (co) => !!((!co.own && extRefusalOf(co)) || (co.own && !Game.availableMembers(co).length));
     const focusKey = (key) => { const t = document.querySelector(`.dispatch [data-fkey="${key}"]`); if (t) t.focus(); };
     function pickKey(e, co) {
       // 라디오는 키보드로 해제되지 않는다 (이미 고른 것은 그대로). 체크박스는 켜고 끈다. 마우스 클릭은 그대로 토글.
@@ -503,7 +537,7 @@
       // 라디오 묶음은 Tab 정지점이 하나: 고른 것, 없으면 첫 번째로 고를 수 있는 것
       const tabStop = single ? (comps.find((co) => sel.has(co.id) && !lockedOf(co)) || comps.find((co) => !lockedOf(co))) : null;
       listBox.replaceChildren(...comps.map((co) => {
-        const refusal = !co.own && Game.extRefusal(co, c);
+        const refusal = !co.own && extRefusalOf(co);
         const avail = co.own ? Game.availableMembers(co) : null;
         const disabled = refusal || (co.own && !avail.length);
         const on = sel.has(co.id);
@@ -541,7 +575,7 @@
             title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `부관 ${m.name}` : m.name,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
-          }, mini(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
+          }, chipFace(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
       }));
       if (keep && document.activeElement !== active) focusKey(keep);
 
@@ -564,12 +598,13 @@
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
-              : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
+              : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
           ...kingsStageLines(c),
+          kingsBracket(c, us),
         ].filter(Boolean));
         go.disabled = !us.length || missingHero;
         return;
@@ -585,7 +620,7 @@
         el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` })),
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
-          : el('div', { class: 'muted', text: c.campaign ? `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)` : '용병단을 하나 고르세요.' }),
+          : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
@@ -736,9 +771,46 @@
   // slain·driven: 재해가 끝나 다시 닫힌 작은 봉인, calmed: 깨어난 재앙이 토벌된 큰 봉인
   const SEAL_STATE = { omen: ['징조', 'warn'], warn: ['흔들림', 'bad'], rise: ['깨짐', 'bad'], resonance: ['깨짐 · 공명', 'bad'], scourge: ['깨짐 · 재해', 'bad'],
     resonanceHeld: ['공명 · 아직 버팀', 'bad'], slain: ['재해 토벌 · 다시 닫힘', 'good'], driven: ['재해 물러감 · 다시 닫힘', 'good'], calmed: ['깨짐 · 재앙 토벌', 'warn'],
-    cracked: ['금이 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'] };
+    cracked: ['금이 감', 'warn'], intact: ['온전', 'good'], fallen: ['몰림', 'bad'], held: ['몰림 · 아직 버팀', 'warn'] };
+  // 큰 봉인 준비 (새 규칙 판 — Game.sealStatus(), 상태를 바꾸지 않는다. sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다). 옛 판은 null
+  function sealHeldList() {
+    const st = Game.sealStatus ? Game.sealStatus() : null, w = st && st.wait;
+    return w ? [w, ...(w.more || [])] : [];
+  }
+  function sealHeldName(x) {
+    const z = Game.sealByKey(x.key);
+    return !z ? x.key : z.gate && z.keepers.indexOf(x.by) > 0 ? z.gate.name : z.name;   // 부족 연합 쪽은 「산의 문」으로만 (SPOILERS.md 4, sealHold 와 같게)
+  }
+  function sealGateBox() {
+    const s = Game.state, st = Game.sealStatus ? Game.sealStatus() : null;
+    if (!st) return null;
+    const SG = Game.rkT().sealGate, held = sealHeldList();
+    const ready = st.ready || (st.now ? { day: s.day, by: st.now } : null);
+    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 길드가 큰 재앙에 맞설 채비를 갖출 때까지 큰 봉인이 버팁니다. 채비를 갖추는 날 깨집니다.' },
+      `버티는 큰 봉인: ${held.map((x) => `${sealHeldName(x)} (${s.day - x.day + 1}일째)`).join(' · ')}`) : null;
+    if (ready) {
+      const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'
+        : ready.by === 'backstop' ? `${ready.day}일차가 지나 큰 봉인이 더는 버티지 못합니다. 수호 세력이 몰리면 큰 봉인이 깨집니다.`
+        : `길드가 큰 재앙에 맞설 채비를 갖췄습니다 (${ready.day}일차). 이제 수호 세력이 몰리면 큰 봉인이 깨집니다.`;
+      return el('div', { class: 'seal-gate small' }, el('div', { class: 'chips' }, el('span', { class: `chip ${ready.by === 'guild' ? 'good' : 'warn'}`, text: '큰 봉인: 채비 끝' }), heldChip),
+        el('div', { text }));
+    }
+    const ri = RANKS.findIndex((r) => r.name === SG.rank), rankOk = Game.rankIndex() >= ri;
+    const cls = (SG.clauses || []).map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
+    const done = (rankOk ? 1 : 0) + cls.filter((c) => c.have >= c.need).length, all = 1 + cls.length;
+    // 조건 하나에 한 줄, 표시 ✓(갖춤) / □(아직). 조건 안의 「·」(최상급·평균 Lv52)와 갈리게 (12-05 검토). 머리 칩의 수는 조건 수, 줄 끝의 수는 용병단 수
+    const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '✓' : '□' }), ` ${text}`,
+      extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
+    return el('div', { class: 'seal-gate small' },
+      el('div', { class: 'chips' },
+        el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인 채비: 조건 ${done}/${all}`), heldChip),
+      el('div', { text: '길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다.' }),
+      el('ul', { class: 'seal-checklist' },
+        line(rankOk, `길드 등급 ${SG.rank} 이상`),
+        cls.map((c) => line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`))));
+  }
   function sealRows() {
-    const s = Game.state, rows = [], gates = [];
+    const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
     WORLD.seals.forEach((seal) => seal.keepers.forEach((f) => {
       // 산의 문 줄(용의 맹약의 둘째 수호 세력)은 부족 연합 자신의 상태만 적고, 맹약 줄 곁에 두지 않는다 (맨 뒤, 큰·작은 봉인 표시 없이)
       const gate = !!seal.gate && seal.keepers.indexOf(f) > 0;
@@ -754,6 +826,7 @@
         if (lg) state = lg.end === 'slain' ? 'slain' : 'driven';
       }
       if (st && st.result === 'rise' && s.calamity !== seal.holds && (s.calamityLog || []).some((x) => x.key === seal.holds && x.end)) state = 'calmed';
+      if (!st && state === 'fallen' && heldNow.some((x) => x.key === seal.key && x.by === f)) state = 'held';   // 큰 봉인 준비 (새 규칙 판): 몰렸지만 버티는 중
       (gate ? gates : rows).push({ f, name: gate ? seal.gate.name : seal.name, state, grade: gate ? 'gate' : seal.grade });
     }));
     return rows.concat(gates);
@@ -806,6 +879,7 @@
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
       el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      sealGateBox(),
       el('details', { class: 'small muted seal-help' }, el('summary', { text: '몰림이란?' }),
         el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 봉인은 깨지지 않고 그 재앙의 기세만 더할 수 있습니다.` })),
       el('div', { class: 'chips' }, rows.map((r) => {
@@ -827,7 +901,8 @@
     const F = FACTIONS[cal];
     const provs = Game.provincesOf(cal);
     const fin = s.contracts.find((c) => c.final);
-    return el('div', { class: 'calamity-panel', style: `--fc:${F.color}` },
+    // 봉인 상태는 재앙 그림 옆 좁은 칸이 아니라 그 아래 전체 폭에 (12-05 검토: 휴대폰에서 180px 칸에 갇혀 낱말마다 줄이 바뀌었다)
+    return el('div', {}, el('div', { class: 'calamity-panel', style: `--fc:${F.color}` },
       el('div', { class: 'portrait-wrap' }, Art.img(Art.idOf.boss(cal), 'big-portrait art-portrait') || enemyEmblem(F.leader, 80, 'big-portrait enemy-ic') || Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
       el('div', { class: 'grow' },
         el('div', { class: 'cal-name' }, factionFlag(cal, 2), ` ${F.name} — ${F.leader}`),
@@ -840,8 +915,8 @@
           Game.battleMode() ? el('span', { class: 'small', text: `최종 결전 난이도 ★${fin.level}` })
             : el('span', { class: 'small', text: `최종 결전 요구 전투력 ${fin.req} — 재앙의 영토를 빼앗을수록 낮아집니다.` }),
           el('button', { class: 'btn small primary', text: '최종 결전', onclick: () => openDispatch(fin) })) : null,
-        fin ? deathWarning(fin) : null,
-        sealPanelV2()));
+        fin ? deathWarning(fin) : null)),
+    sealPanelV2());
   }
 
   let minorFoldOpen = false;   // 세력 탭: 작은 세력 줄을 펼쳐 두었는지 (다시 그려도 유지)
@@ -1003,7 +1078,7 @@
   T.recruit = (root) => {
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
-    const lodgingHint = () => el('span', { class: 'small warn', text: '숙소가 가득 찼습니다. 숙소를 증축하세요.' });
+    const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「숙소나 병영」
     // 대원 모집: 직업을 골라 뽑는다
     const vl = Game.veteranLevel();
     root.append(el('div', { class: 'panel-head mt' },
@@ -1016,6 +1091,8 @@
     root.append(el('div', { class: 'unit-grid' }, Object.entries(CLASSES).map(([cls, C]) => {
       const lv1 = { ...C.base, maxHp: C.base.hp };
       const costN = Game.unitHireCost(cls, false), costV = Game.unitHireCost(cls, true);
+      // 고용하면 바뀌는 주급 (모집소 단추 값과 같은 기준 — 특성 없음). 자질·특성 판은 뽑힌 특성(탐욕·성실 등)에 따라 달라진다
+      const wN = Game.wage({ role: 'unit', cls, level: 1, trait: 'none' }), wV = Game.wage({ role: 'unit', cls, level: vl, trait: 'none' });
       return el('div', { class: 'card unit-card' },
         el('div', { class: 'card-head' },
           el('div', { class: 'portrait-wrap emblem-wrap' }, classEmblem(cls, 44) || UI.h.portrait({ cls, skin: '#f2c9a0', hair: '#5a3720' })),
@@ -1025,6 +1102,7 @@
         el('p', { class: 'small', text: C.desc }),
         UI.h.skillList({ actives: [{ name: CLASS_SKILLS[cls].name, battle: describeBattle(CLASS_SKILLS[cls].b), mission: describeFx(CLASS_SKILLS[cls].fx, Game.battleMode()) }] }, { compact: true }),
         el('div', { class: 'small muted', text: `승급: ${PROMOTIONS[cls].map((p) => `${p.name}(${p.p.role}) → ${MASTERS[p.key].map((x) => `${x.name}(${x.p.role})`).join('/')}`).join(' · ')}` }),
+        UI.h.wageDelta(0, [['신병', wN], ['숙련병', wV]], s.unitRule ? '뽑힌 특성(탐욕·성실 등)에 따라 주급이 달라질 수 있습니다' : ''),
         el('div', { class: 'card-foot' },
           el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => Game.hireUnit(cls, false) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
           el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => Game.hireUnit(cls, true) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),

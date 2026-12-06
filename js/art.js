@@ -49,6 +49,12 @@ const Art = (() => {
           im.addEventListener('error', () => retrySheet(id, url, im), { once: true });
         }
         im.src = url;
+        // 작은 판 (길드 홀용 0.4배 대기 띠, tools/art/sheets.py — 계획 12-05 §3.1): images['<id>#small']
+        if (a?.small && typeof a.small.file === 'string') {
+          const sm = new Image();
+          images[`${id}#small`] = sm;
+          sm.src = urlOf(a.small);
+        }
       });
     } finally { manifestPending = false; }
   }
@@ -79,6 +85,8 @@ const Art = (() => {
       hero: (key) => `sheet/hero/${key}`,
       class: (key) => `sheet/class/${key}`,
       monster: (name) => `sheet/monster/${name}`,
+      npc: (key) => `sheet/npc/${key}`, // 길드 홀 NPC (주점 주인 sheet/npc/barkeep) — 대기 자세 한 장
+      merc: (tpl) => `sheet/merc/${tpl}`, // 일반 단원 전신 틀 (Sprites.mercTemplate: <직업>_<s|l>_<1|2>, A14 열쇠 색) — 대기 자세 한 장
       // 'portrait/captain/x' → 'sheet/captain/x'
       fromArt: (art) => (art && art.startsWith('portrait/') ? `sheet/${art.slice(9)}` : null),
     },
@@ -108,6 +116,13 @@ const Art = (() => {
       s = sheetCache[id] = { id, img: im, meta: { ...meta, facing: meta.facing || 1, anims } };
     }
     return s;
+  }
+  // 작은 판: { img, meta: { cell:[w,h], anchor:[x,y], frames:n } } (불러오기가 끝난 것만, 없으면 null → 부르는 쪽이 실시간 축소)
+  function small(id) {
+    const m = id && manifest[id] && manifest[id].small;
+    if (!m || !(m.frames > 0) || !m.cell || !m.anchor) return null;
+    const im = image(`${id}#small`);
+    return im ? { img: im, meta: m } : null;
   }
   // 애니메이션 고르기: 없는 동작은 비슷한 것으로 (walk/attack/hit → idle, cast → attack)
   const ANIM_FALLBACK = { cast: 'attack', walk: 'idle', attack: 'idle', hit: 'idle', die: 'hit' };
@@ -139,6 +154,88 @@ const Art = (() => {
     return null;
   }
   const sheetFor = (u) => matchSheet(u, sheet);
+  // 시트의 대기 자세 첫 칸 한 장 (UI 큰 그림용 캔버스, 칸 크기 그대로·캐시). 시트가 없거나 아직 안 불러졌으면 null
+  const idleCache = {};
+  function idleFrame(id) {
+    const s = sheet(id);
+    if (!s) return null;
+    if (idleCache[id] && idleCache[id].img === s.img) return idleCache[id].cv;
+    const f = s.meta.frames && s.meta.frames[anim(s.meta, 'idle').from], [w, h] = s.meta.cell || [];
+    if (!f || !(w > 0) || !(h > 0) || typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(s.img, f[0], f[1], w, h, 0, 0, w, h);
+    idleCache[id] = { img: s.img, cv };
+    return cv;
+  }
+
+  // ───────── 직업 시트 바꿔 칠하기 (전투·UI 공용, 계획 2026-12-05 §3.3 — js/battle.js 에서 옮김, 결과 같음) ─────────
+  // 직업 시트(sheet/class/*)의 열쇠 색(meta.tint.outfit/accent)을 tint 색으로 옮기되, 열쇠 색끼리의 밝기 비(명암 단계)는 그대로 둔다 (toneRamp).
+  const hexRgb = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const lumOf = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  // 열쇠 색 단계(명암) → 진영 색 단계. 진영 색의 밝기를 역할별 기준 밝기로 누르고(무릎 knee 위는 slope 만큼만 밝아진다, 아주 어두운 색은
+  // floor 까지 올린다) 그 밝기에 열쇠 색끼리의 밝기 비(명암 대비)를 곱한다. 밝은 단계는 TONE_HI 위에서 TONE_MAX 로 부드럽게 눌러
+  // (순서·간격은 남기고) 255 를 넘는 채널은 자르지 않고 같은 밝기의 회색 쪽으로 채도를 줄여 넣는다 — 예전처럼 곱한 뒤 자르면 밝은 두 단계가
+  // 같은 노랑으로 뭉개졌다 (금빛 용병단 #c58f1e, 자유도시 장식 #f2c94c). 채도도 TONE_CHROMA 까지.
+  // 장식(accent)은 얼굴 가리개(궁수 복면·도적 두건)에도 쓰이므로 무릎을 더 낮게: 밝은 장식 색이 얼굴을 노란 덩어리로 만들지 않게.
+  // tools/art/sheets.py tone_ramp 와 같은 규칙.
+  const TONE = { outfit: { floor: 50, knee: 130, slope: 0.5 }, accent: { floor: 64, knee: 100, slope: 0.4 } };
+  const TONE_HI = 170, TONE_MAX = 240, TONE_CHROMA = 150;
+  function toneRamp(list, target, role) {
+    const t = TONE[role] || TONE.outfit;
+    const lt = lumOf(target);
+    const base = lt > t.knee ? t.knee + (lt - t.knee) * t.slope : Math.max(lt, t.floor);
+    const mean = list.reduce((a, k) => a + lumOf(k), 0) / list.length || 1;
+    return list.map((k) => {
+      let want = base * lumOf(k) / mean;
+      if (want > TONE_HI) want = TONE_MAX - (TONE_MAX - TONE_HI) * Math.exp(-(want - TONE_HI) / (TONE_MAX - TONE_HI));
+      let c = lt > 1 ? target.map((v) => v * want / lt) : [want, want, want];
+      const mx = Math.max(...c), mn = Math.min(...c);
+      let f = mx - mn > TONE_CHROMA ? TONE_CHROMA / (mx - mn) : 1;          // 채도 한도
+      if (mx > 255) f = Math.min(f, (255 - want) / Math.max(1e-6, mx - want)); // 색 영역 안으로 (밝기 유지)
+      if (f < 1) c = c.map((v) => want + (v - want) * Math.max(0, f));
+      return c.map((v) => Math.max(0, Math.min(255, Math.round(v))));
+    });
+  }
+  // 캔버스 c 의 열쇠 색(keys = meta.tint)을 tint({outfit, accent}) 색 단계로 바꿔 칠한다 (제자리). 픽셀을 읽을 수 없으면 예외 — 부르는 쪽이 잡는다
+  function recolorCanvas(c, keys, tint) {
+    const x = c.getContext('2d');
+    const id = x.getImageData(0, 0, c.width, c.height), d = id.data;
+    const map = new Map();
+    ['outfit', 'accent'].forEach((role) => {
+      const list = (keys[role] || []).map(hexRgb);
+      if (!list.length || !tint[role]) return;
+      const ramp = toneRamp(list, hexRgb(tint[role]), role);
+      list.forEach((k, j) => map.set((k[0] << 16) | (k[1] << 8) | k[2], ramp[j]));
+    });
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
+    }
+    x.putImageData(id, 0, 0);
+  }
+  // 직업 시트 전체를 tint 색으로 칠한 사본 { img, key } (시트·색 조합마다 한 번만 만든다). 직업 시트가 아니거나 열쇠 색이 없으면 null,
+  // 픽셀을 읽을 수 없으면 null(원본 그대로)
+  const recolorCache = new Map();
+  function recolorSheet(sh, tint) {
+    const keys = sh.meta.tint;
+    if (!keys || !sh.id.startsWith('sheet/class/')) return null;
+    const lt = tint || {};
+    const ck = `${sh.id}|${lt.outfit || ''}|${lt.accent || ''}`;
+    if (recolorCache.has(ck)) return recolorCache.get(ck);
+    let out = null;
+    try {
+      const W0 = sh.img.naturalWidth || sh.img.width, H0 = sh.img.naturalHeight || sh.img.height;
+      const c = document.createElement('canvas');
+      c.width = W0; c.height = H0;
+      c.getContext('2d').drawImage(sh.img, 0, 0);
+      recolorCanvas(c, keys, lt);
+      out = { img: c, key: ck };
+    } catch (e) { out = null; /* 픽셀을 읽을 수 없으면 원본 그대로 */ }
+    if (recolorCache.size > 64) recolorCache.clear();
+    recolorCache.set(ck, out);
+    return out;
+  }
 
   // 준비 여부에는 가장 먼저 등록된 후보를 쓴다. 대장 시트가 아직 오는데
   // 일반 직업 시트만 준비됐다고 시작하지 않는다. 실패한 그림은 다음 후보로 넘긴다.
@@ -168,5 +265,58 @@ const Art = (() => {
 
   // manifest 항목 그대로 (없으면 null). 지도 그림(map/erden)의 coast 처럼 그림이 무엇에 맞춰 그려졌는지 볼 때
   const meta = (id) => (id && manifest[id]) || null;
-  return { load, has, img, image, meta, idOf, sheet, anim, sheetFor, beforeBattle, count: () => Object.keys(manifest).length };
+
+  // ───────── 아이콘·상징물 아틀라스 (ui/*: 128px 칸) ─────────
+  // 칸 수는 manifest 의 그림 크기(w/128 × h/128)에서 읽는다 — 아틀라스가 자라도(enemy_emblems_erden 7×4 → 7×8) 코드를 안 고친다.
+  // 크기가 없는 항목이면 null (부르는 쪽이 자기 기본값을 쓴다)
+  const ATLAS_CELL = 128;
+  function grid(id) {
+    const m = meta(id);
+    if (!m || !(m.w > 0) || !(m.h > 0)) return null;
+    return { cols: Math.max(1, Math.round(m.w / ATLAS_CELL)), rows: Math.max(1, Math.round(m.h / ATLAS_CELL)) };
+  }
+  // 아틀라스 i 번 칸을 px×px 캔버스로 (반씩 줄여 작은 크기에서도 덜 뭉개지게, 캐시). 그림이 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 그림
+  // edge: 지도·장면 위 작은 표시용 — 1px 어두운 테두리를 두르고 조금 밝힌다 (캔버스가 사방 1px 커져 (px+2)², 부르는 쪽이 1px 당겨 그린다)
+  const cellCache = new Map();
+  function cell(id, i, px, edge = false) {
+    if (!(i >= 0) || !(px > 0) || typeof document === 'undefined') return null;
+    const key = `${id}#${i}@${px}${edge ? 'e' : ''}`;
+    if (cellCache.has(key)) return cellCache.get(key);
+    const im = image(id), g = grid(id);
+    if (!im || !g || i >= g.cols * g.rows) return null;
+    let src = im, sx = (i % g.cols) * ATLAS_CELL, sy = Math.floor(i / g.cols) * ATLAS_CELL, size = ATLAS_CELL;
+    while (size / 2 >= px) {
+      const half = document.createElement('canvas'); half.width = half.height = size / 2;
+      const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
+      hc.drawImage(src, sx, sy, size, size, 0, 0, size / 2, size / 2);
+      src = half; sx = 0; sy = 0; size /= 2;
+    }
+    let out = document.createElement('canvas'); out.width = out.height = px;
+    const oc = out.getContext('2d'); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    oc.drawImage(src, sx, sy, size, size, 0, 0, px, px);
+    if (edge) {
+      // 테두리는 진한 픽셀(알파 > 160)만 두른다 — 줄이며 생긴 옅은 가장자리까지 두르면 칼 사이가 메워져 어두운 네모가 된다
+      // 픽셀을 못 읽으면(다른 출처 그림 등) 예외가 매 프레임 그리기를 멈추지 않게 null 을 캐시한다 → 부르는 쪽이 코드 그림
+      const sil = document.createElement('canvas'); sil.width = sil.height = px;
+      const sc = sil.getContext('2d');
+      let d;
+      try { d = oc.getImageData(0, 0, px, px); } catch (e) { cellCache.set(key, null); return null; }
+      const sd = sc.createImageData(px, px);
+      for (let k = 0; k < d.data.length; k += 4) if (d.data[k + 3] > 160) { sd.data[k] = 0x1b; sd.data[k + 1] = 0x14; sd.data[k + 2] = 0x20; sd.data[k + 3] = 255; }
+      sc.putImageData(sd, 0, 0);
+      const box = document.createElement('canvas'); box.width = box.height = px + 2;
+      const bc = box.getContext('2d');
+      for (let dy = 0; dy <= 2; dy++) for (let dx = 0; dx <= 2; dx++) if (dx !== 1 || dy !== 1) bc.drawImage(sil, dx, dy);
+      bc.filter = 'brightness(1.35)';   // 필터를 모르는 브라우저는 그냥 그린다
+      bc.drawImage(out, 1, 1);
+      out = box;
+    }
+    cellCache.set(key, out);
+    return out;
+  }
+  // ui/ui_icons 칸 순서 (UI 글 아이콘·길드 홀·지도·전투가 함께 쓴다)
+  const UI_ICON_KEYS = ['coin', 'star', 'skull', 'war', 'crown', 'aide', 'landmark', 'feather', 'branch', 'scroll', 'lock', 'warn', 'promo', 'injured'];
+  // 캔버스용 UI 아이콘 한 칸 (없으면 null → 코드 그림). edge 는 cell 과 같다
+  const uiIcon = (name, px, edge = false) => cell('ui/ui_icons', UI_ICON_KEYS.indexOf(name), px, edge);
+  return { load, has, img, image, meta, idOf, sheet, small, anim, sheetFor, idleFrame, recolorSheet, recolorCanvas, beforeBattle, grid, cell, uiIcon, UI_ICON_KEYS, count: () => Object.keys(manifest).length };
 })();

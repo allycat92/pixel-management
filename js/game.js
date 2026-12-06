@@ -101,6 +101,7 @@ const Game = {
     });
     // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
+    this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -128,6 +129,7 @@ const Game = {
       this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
+      this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
       if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
@@ -163,6 +165,8 @@ const Game = {
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
   // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
   capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
+  // 숙소가 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 병영(직속 용병단 수)도 침상을 늘린다
+  bedsFullText() { return `숙소가 가득 찼습니다. ${this.facT().dorm.bedsCo ? '숙소나 병영을' : '숙소를'} 증축하세요.`; },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -255,9 +259,21 @@ const Game = {
     const T = this.lvT(), C = T.rankCurve;
     return this.state.paceRule >= 8 && T.rankCurve8 ? { ...C, ...T.rankCurve8 } : C;
   },
+  // 밸런스 1차 (paceRule >= 8 판만, docs/plans/2026-12-06_balance_pass1.md): 전투 모드 일반 의뢰의 별 → 적 레벨 표 (Stats.ELV_BM8, 옛 판 null = ELV_BM)
+  starTab() { return this.pace() && this.state.paceRule >= 8 && typeof Stats !== 'undefined' && Stats.ELV_BM8 ? Stats.ELV_BM8 : null; },
+  // 사천왕 결전 값: rule 8 판은 Stats.KN 위에 KINGS8 을 덮은 것 (옛 판 rule 4–7 은 Stats.KN 그대로)
+  kingsKN() {
+    const KN = Stats.KN;
+    return this.pace() && this.state.paceRule >= 8 && KN.KINGS8 ? { ...KN, ...KN.KINGS8 } : KN;
+  },
   // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
   repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
   // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)
+  // 의뢰 실패로 잃는 명성의 기준: rule 8 판은 배율 전 기준 × (지금 카드 값 / 처음 카드 값 — 이야기·보스 ×2·×3), 그 밖은 덤을 뺀 카드 값 (옛 저장 그대로)
+  repLossBase(c) {
+    if (c.repBase != null && c.repCard) return c.repBase * (c.rep / c.repCard);
+    return c.repMul ? c.rep / c.repMul : c.rep;
+  },
   addRep(v) { const g = v > 0 ? Math.round(v * this.repMul()) : v; this.state.rep += g; return g; },
   // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
   promoteCost(tier) {
@@ -551,21 +567,54 @@ const Game = {
     (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
     return k === 1 ? e : Math.round(e * k);
   },
-  // 영웅의 장 목록: 영웅 개편 판에서 HERO_PACE.ch3 이 켜져 있으면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 색인(heroIdx)·마지막 장 판정(specialBattle)은 원래 장 수를 본다
+  // 마리솔·오스윈 3장 판 (주인 12-05 「켜」, HERO_PACE.ch3): 판 표시 s.heroCh3 가 있는 영웅 개편 판만 2장짜리 영웅의 3장을 잇는다
+  heroCh3On() { return this.heroPace() && !!this.state.heroCh3; },
+  // 판 표시 붙이기 — 새 게임(newGame)과 불러오기(load) 둘 다 여기로. paceRule >= HERO_PACE.ch3Rule 인 영웅 개편 판만 (rule 4–7 재현 판은 2장 그대로).
+  // 표시 전에 만든 판(3장 끔 시절의 rule 8 저장): 이미 2장을 마친 영웅은 옛 2장 체계 그대로 둔다 (hs.two — 장 색인 3·상한 60·스킬 강화 유지,
+  // 3장은 관문 L20 뒤 이야기·능력치·명성·칭호·선택지 덤). 아직 2장 전인 영웅은 다른 영웅과 같은 세 장으로 이어 간다 (1장까지는 색인이 같다)
+  heroCh3Mark() {
+    const s = this.state;
+    if (!s || s.heroCh3 || !this.heroPace() || !HERO_PACE.ch3 || s.paceRule < (HERO_PACE.ch3Rule || 0)) return;
+    Object.keys(HEROES).forEach((k) => { const hs = s.heroes && s.heroes[k]; if (HEROES[k].ch3 && hs && hs.ch >= 2) hs.two = true; });
+    s.heroCh3 = 1;
+  },
+  // 영웅의 장 목록: 3장 판(heroCh3On)이면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 수·마지막 장(specialBattle)·상한 안내는 모두 이 목록을 본다
   heroChapters(key) {
     const h = HEROES[key];
-    if (!h.ch3 || !this.heroPace() || !HERO_PACE.ch3) return h.chapters;
+    if (!h.ch3 || !this.heroCh3On()) return h.chapters;
     return h.allChapters || (h.allChapters = h.chapters.concat([h.ch3]));
   },
-  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 스위치와 무관하게 3장도 찾는다 (스위치를 끈 뒤에 남은 3장 의뢰가 깨지지 않게)
+  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 판 표시와 무관하게 3장도 찾는다 (남은 3장 의뢰가 깨지지 않게)
   heroChapterAt(key, i) { const h = HEROES[key]; return h.chapters[i] || (i === h.chapters.length && h.ch3) || null; },
   heroStoryLength(m) { return this.heroChapters(m.hero).length; },
   heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
-  // 영웅 개편 판의 장 색인: 완료 장 수, 2장짜리 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
-  heroIdx(m) {
-    const ch = this.heroCh(m);
-    if (!this.heroPace() || !m.hero || !HEROES[m.hero]) return ch;
-    return HEROES[m.hero].chapters.length === 2 && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+  // 2장 체계로 도는 영웅: 원래 2장짜리인데 3장 판이 아니거나, 3장 판 표시 전에 2장을 마친 옛 저장의 영웅 (hs.two)
+  heroTwo(key) {
+    const h = HEROES[key];
+    if (!h || h.chapters.length !== 2) return false;
+    if (!h.ch3 || !this.heroCh3On()) return true;
+    const hs = this.state.heroes[key];
+    return !!(hs && hs.two);
+  },
+  // 영웅 개편 판의 장 색인: 완료 장 수 ch 에서. 2장 체계 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
+  heroIdxOf(key, ch) {
+    if (!this.heroPace() || !key || !HEROES[key]) return ch;
+    return this.heroTwo(key) && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+  },
+  heroIdx(m) { return this.heroIdxOf(m.hero, this.heroCh(m)); },
+  // 남은 장을 마치면 오를 레벨 상한 — 지금 상한보다 높아지는 가장 가까운 장의 상한, 남은 장 어디서도 오르지 않으면 null.
+  // 「상한 — 이야기 필요」·「이야기를 진행해야 성장합니다」 안내는 이것을 본다 (3장 덤 이야기가 남은 Lv60 영웅에게 이야기가 필요하다고 하지 않게).
+  // 다음 장만 보면 안 된다: 합류 Lv18 영웅(band 5)은 0장 상한 max(10,18)=18 · 1장 뒤 max(15,18)=18 이라 2·3장(20·60)을 놓친다.
+  // onlyNext — 「(다음 장: 상한 N)」 줄은 바로 다음 장이 상한을 올릴 때만 적는다
+  heroNextCap(m, onlyNext) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return null;
+    const ch = this.heroCh(m), len = this.heroStoryLength(m), now = this.levelCap(m);
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS);
+    for (let j = ch + 1; j <= (onlyNext ? Math.min(ch + 1, len) : len); j++) {
+      const cap = C ? C[j] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && cap > now) return cap;
+    }
+    return null;
   },
   // 굴림 판정의 영웅 배율: 새 판은 장 색인의 힘 예산, 옛 판은 각성 ×1.15
   heroMul(m) {
@@ -583,6 +632,17 @@ const Game = {
     return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
   },
   heroCaps() { if (this.heroPace()) return HERO_PACE.caps; const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
+  // 이 영웅이 장을 마치며 거칠 레벨 상한 (화면 글: 영입 안내 「레벨 상한(10→15→20→60)」) — 장 수(2장 체계·3장 판)·idx2·합류 레벨을 heroNextCap 과 같은 식으로.
+  // 오르지 않는 장은 건너뛴다 (합류 Lv18 영웅: 18→20→60)
+  heroCapsOf(m) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return this.heroCaps();
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS), out = [];
+    for (let j = 0; j <= this.heroStoryLength(m); j++) {
+      const cap = C ? C[Math.min(j, C.length - 1)] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && (!out.length || cap > out[out.length - 1])) out.push(cap);
+    }
+    return out;
+  },
   // 직업 단계 t(0 기본 · 1 상급 · 2 최상급)의 레벨 상한 — 이 판의 표 (새 규칙 판 [10,20,60], 옛 판 UNIT_TIERS 10·20·30). 화면의 직업 나무 제목도 이것을 읽는다
   tierCap(t) { const C = this.lvT().caps; return C ? C.unit[t] : UNIT_TIERS[t].cap; },
   classTier(m) { return m.master ? 2 : m.adv ? 1 : 0; },
@@ -958,7 +1018,7 @@ const Game = {
   hireUnit(cls, veteran) {
     const s = this.state;
     if (!CLASSES[cls]) return;
-    if (this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.unitHireCost(cls, veteran);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
@@ -1057,7 +1117,7 @@ const Game = {
     const m = s.recruits.find((r) => r.id === id);
     if (!m) return;
     if (m.elite && this.totalWarFoe && this.totalWarFoe(m.elite)) return this.toast(`${FACTIONS[m.elite].name}${josa(FACTIONS[m.elite].name, '과', '와')} 전면전 중이라 그 정예는 영입할 수 없습니다.`);
-    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.hireCost(m);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
@@ -1069,7 +1129,7 @@ const Game = {
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${cost} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,
-        foot: `이야기를 진행할수록 레벨 상한(${this.heroCaps().join('→')})과 성장률, 고유 스킬이 강해집니다.` });
+        foot: `이야기를 진행할수록 레벨 상한(${this.heroCapsOf(m).join('→')})과 성장률, 고유 스킬이 강해집니다.` });
     } else if (this.isCaptain(m)) {
       this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${cost} 금화)`, 'good');
     } else {

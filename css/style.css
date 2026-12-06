@@ -111,7 +111,7 @@ button, input { font-family: inherit; font-size: inherit; }
 .rank-A { background: #9c3b6b; }
 .rank-S { background: #c58f1e; color: #141118; }
 .rank-prog { display: flex; flex-direction: column; width: 168px; font-weight: normal; }
-.rank-prog .small { font-size: 12px; white-space: nowrap; }
+.rank-prog .small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ready-pill {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer;
@@ -353,7 +353,7 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .pick.on { border-color: var(--gold); background: #4a3a2a; }
 .pick.locked { opacity: 0.4; cursor: not-allowed; }
 .pick .power { position: relative; color: var(--gold); min-width: 36px; text-align: right; }
-.dispatch-summary { background: #241b29; padding: 8px 10px; border: 2px solid var(--line); }
+.dispatch-summary { background: #241b29; padding: 8px 10px; border: 2px solid var(--line); word-break: keep-all; overflow-wrap: anywhere; }
 .c-great { color: #7ed3c8; }
 .c-good { color: var(--good); }
 .c-mid { color: var(--gold); }
@@ -494,9 +494,22 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
 .battle-canvas.sym { image-rendering: auto; }
 .battle-stage.sym .cutin { display: none; }
-.sym-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); }
-.sym-legend span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.sym-legend canvas { width: 22px; height: 22px; image-rendering: auto; }
+/* 범례: 접을 수 있는 네 줄 (편 / 유닛 / 전장 / 상태). 좁은 화면은 처음에 접혀 있다 */
+.sym-legend { font-size: 11px; color: var(--muted); border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); padding: 2px 6px; }
+.sym-legend summary { cursor: pointer; color: var(--ink); font-size: 11px; padding: 2px 0; user-select: none; }
+.sym-legend[open] summary { margin-bottom: 2px; }
+.sym-legend-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: start; padding: 1px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.sym-legend-row b { color: var(--gold); font-weight: bold; line-height: 20px; }
+.sym-legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.sym-legend-items span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; line-height: 20px; }
+.sym-legend-items canvas { height: 20px; image-rendering: auto; }
+.sym-legend-note { opacity: 0.8; }
+@media (max-width: 520px) {
+  /* 관전 창은 좁은 화면에서 가장자리 여백을 줄여 판을 넓힌다 */
+  .modal:has(.battle) { padding: 4px; }
+  .modal-body:has(.battle) { padding: 8px 6px; max-height: calc(100vh - 8px); }
+  .sym-legend-items { gap: 0 6px; }
+}
 .battle-timer { float: right; color: var(--muted, #b8a98a); font-weight: normal; }
 .modal-body:has(.battle) { max-width: 760px; }
 .battle-roster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11px; }
@@ -514,7 +527,13 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .troop-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7ed37e; transition: width .2s; }
 .troops.side-enemy .troop-bar i { background: #ef6a6a; }
 .troop-cnt { text-align: right; }
-.battle-ticker { min-height: 30px; font-size: 11px; display: flex; flex-direction: column; justify-content: flex-end; }
+.battle-ticker { flex: 1 1 0; min-width: 0; align-self: center; max-height: 26px; overflow: hidden; font-size: 11px; line-height: 13px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; }
+.battle-ticker div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 좁은 화면: 단추 옆 자리가 좁아 가장 새 소식 하나를 두 줄까지 */
+@media (max-width: 520px) {
+  .battle-ticker div:not(:last-child) { display: none; }
+  .battle-ticker div { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+}
 .battle-ticker .good { color: var(--gold); }
 .battle-ticker .bad { color: var(--bad); }
 .troop.broken { opacity: .5; }
@@ -713,6 +732,10 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .seal-panel { background: #241b29; border: 2px solid var(--line); padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .seal-panel.omen { border-color: #8f2d3a; background: #2a1418; }
 .seal-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--gold); }
+.seal-gate { display: flex; flex-direction: column; gap: 3px; }
+.seal-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.seal-checklist li { padding-left: 1.4em; text-indent: -1.4em; }
+.seal-checklist .seal-mark { display: inline-block; width: 1.4em; text-indent: 0; }
 .calamity-panel { display: flex; gap: 12px; align-items: flex-start; padding: 10px; margin-bottom: 8px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--fc) 70%, #000), #1b1420); border: 2px solid #b84a58;
   box-shadow: 0 0 0 2px var(--shadow), 4px 4px 0 2px var(--shadow); animation: dread 1.6s steps(2) infinite alternate; }
@@ -834,6 +857,9 @@ img.art { image-rendering: pixelated; display: block; }
 .portrait.art-portrait { width: 64px; height: 64px; }
 .big-portrait.art-portrait { width: 128px; height: 128px; }
 @media (max-width: 640px) { .big-portrait.art-portrait { width: 96px; height: 96px; } }
+/* 지역 보스·재해 수장 큰 그림 (상징물·시트 대기 칸): 일러스트 초상과 같은 칸 크기 (js/ui.js monsterPicture 가 128px 을 인라인으로 준다) */
+.monster-standee { image-rendering: pixelated; }
+@media (max-width: 640px) { .big-portrait.monster-emblem, .big-portrait.monster-standee { width: 96px !important; height: 96px !important; } }
 
 @media (max-width: 640px) {
   .top-actions .btn, .merc-detail .btn, .facility .btn {
@@ -873,3 +899,58 @@ img.art { image-rendering: pixelated; display: block; }
 .mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
 .mchip .mini.merc-art { width: 24px; height: 24px; }
 .promo-portrait.merc-art { width: 64px; height: 64px; }
+/* 전신 도트 얼굴 — 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee, 계획 12-05 S1).
+   캔버스가 이미 보일 크기라 늘리지 않는다: 창 72×84 를 목록 줄·파견 칩은 정확히 절반(36×42, 2×2 평균 — 0.6배 같은 어중간한 배율은 뭉개진다),
+   보고서는 원래 크기 72×84. 목록 줄은 어두운 바탕에서 어두운 옷(검정·남색 궁수)이 묻히지 않게 밝은 1px 테두리를 그림자로 두른다 */
+.mini.standee { width: 36px; height: 42px; flex: none; image-rendering: pixelated;
+  filter: drop-shadow(1px 0 0 rgba(255, 236, 200, .28)) drop-shadow(-1px 0 0 rgba(255, 236, 200, .28)) drop-shadow(0 -1px 0 rgba(255, 236, 200, .2)); }
+.mchip .mini.standee { width: 36px; height: 42px; margin: -6px -7px -2px -2px; } /* 위 6·왼쪽 2·오른쪽 7px 는 빈 창(무기·모자 자리) — 칩에서는 이름을 붙인다 */
+.portrait.standee { width: 72px; height: 84px; image-rendering: pixelated; }
+h2 > .mini.standee { vertical-align: -12px; }
+/* 큰 칸 전신 도트 (js/ui.js BIG_STANDEE 를 켰을 때만): 80px 배율 칸을 그대로, 큰 그림 자리는 2배(정수 배라 픽셀이 고르다) */
+.big-standee { width: 72px; height: 84px; image-rendering: pixelated; }
+.big-portrait.big-standee { width: 144px; height: 168px; }
+@media (max-width: 640px) { .big-portrait.big-standee { width: 72px; height: 84px; } }
+/* 최종 결전 사천왕 (docs/plans/2026-12-05_final_battle_four_kings.md §7): 파견 창 대진표 · 보고서 각개 전투 줄 · 토벌대 집결 카드 (js/ui.js kingsRow·kingsReport·gatherCard, js/ui-tabs.js kingsBracket) */
+.kings-bracket { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; text-align: left; }
+.kb-title { display: flex; align-items: center; gap: 4px; color: var(--gold); font-weight: bold; }
+.kb-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 8px; padding: 4px 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.kb-row.solo { grid-template-columns: 20px minmax(0, 1fr) auto; }
+.kb-row.solo .kb-tail { grid-column: auto; }
+.kb-row.raid { border-color: var(--line-brass); }
+.kb-num { font-weight: bold; color: var(--gold); text-align: center; display: inline-flex; justify-content: center; }
+.kb-vs { color: var(--muted); font-size: 12px; }
+.kb-side { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kb-side .t { min-width: 0; }
+.kb-name { font-weight: bold; font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+.kb-side.king.down { opacity: 0.55; }
+.kb-side.king.down .king-face { filter: grayscale(1); }
+.kb-tail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; word-break: keep-all; }
+.kb-tail .btn { margin-left: auto; }
+.kb-joined { display: flex; align-items: center; gap: 2px; }
+.kb-raid { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; color: var(--muted); border-left: 3px solid var(--line-brass); word-break: keep-all; overflow-wrap: anywhere; }
+.king-face { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.king-face.enemy-ic { image-rendering: auto; }
+.kb-joined .king-face { width: 22px; height: 22px; }
+.kings-report { margin: 10px 0 4px; }
+.kings-report-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gather-card { text-align: left; }
+.gather-title { text-align: center; color: var(--gold); }
+.gather-text { text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.gather-cols { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin: 8px 0; }
+.gather-head { margin-bottom: 4px; }
+.gather-row { padding: 4px 6px; margin-bottom: 4px; background: var(--panel-2); border: 1px solid var(--line); }
+.gather-faces { display: flex; flex-wrap: wrap; gap: 2px; min-height: 42px; align-items: flex-end; }
+.gather-foes { display: flex; flex-direction: column; gap: 6px; }
+.gather-heal { text-align: center; font-weight: bold; margin: 6px 0; word-break: keep-all; }
+.heal-mark { color: var(--good); }
+@media (max-width: 640px) {
+  .kb-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 6px; padding: 4px 6px; }
+  .kb-name { font-size: 12px; }
+  .gather-cols { grid-template-columns: 1fr; }
+}
+/* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
+.battle .modal-actions { flex-wrap: wrap; }
+.battle .modal-actions .btn { white-space: nowrap; }
+.battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
+.wage-delta { word-break: keep-all; }

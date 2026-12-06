@@ -143,7 +143,7 @@ const LEVEL_TUNING = {
   //   expMul 더 빠르게, repMul: 의뢰·대장 합류·이야기 보상·무작위 사건의 명성 × 이 값 (최종 결전 600·잃는 명성은 그대로),
   //   dwell: 심사가 있는 등급(B·A·S)은 실제 등급이 바로 아래 등급에 오른 뒤 이만큼 날이 지나야 심사를 본다 (Game.rankMark)
   //   L35+ ×5.0 = 구원 약 300일 (주인 §9.1). 봇 전투 16판 500일 SIM_MASTER_WEEKS=1 중앙 287.5일 (×4.0 261 · ×5.5 291 · ×1.0 197.5), docs/plans/2026-12-05_rank_stall.md §6
-  rankCurve8: { expMul: [[1, 0.8], [10, 0.35], [20, 0.3], [35, 5.0]], repMul: 0.5, dwell: 20 },
+  rankCurve8: { expMul: [[1, 0.8], [10, 0.35], [20, 0.3], [35, 5.5]], repMul: 0.5, dwell: 20 },   // L35+ ×5.5: GPT D26 48판 구원 중앙 285.5일(48/48), ×5.0 은 275
   pace: {
     missionXp: { late: { from: 4, k: 40 } },
     catchUp: { parTable: [2, 4, 6, 8, 11, 20, 36], postSDays: 3, parMax: 60, captain: 2 },
@@ -525,8 +525,9 @@ const HERO_PACE = {
   off: false,
   rewards: true,   // false = 장 보상(전용 옵션·지휘 보조·개인 패시브·스킬 강화) 끔 — 측정의 「H1 만」 팔 (전용 칸 능력치는 남음)
   pool: null,      // 영웅 키 배열이면 판마다 뽑지 않고 그 영웅들만 (측정의 「풀 고정」 팔 — 예: 지금 7명)
-  ch3: false,      // true = 2장짜리 영웅(마리솔·오스윈)의 3장 (HEROES[k].ch3, Antigravity A10) 을 잇는다 — Game.heroChapters. 끝 단계(장 색인 3)는 그대로 2장에서 닿고
-                   //   3장은 레벨 관문 gate[2] 뒤의 이야기·보상만 (저장 안전). 켜면 의뢰·보상·선택지 난수가 늘어 켬 판 md5 가 바뀐다 — 주인 결정 전까지 끔
+  ch3: true,       // 2장짜리 영웅(마리솔·오스윈)의 3장 (HEROES[k].ch3, Antigravity A10) — 주인 12-05 「켜」. ch3Rule 이상 새 판에만 판 표시 s.heroCh3 가 붙고
+  ch3Rule: 8,      //   (Game.heroCh3Mark) 그 판은 idx2 없이 다른 영웅과 같은 세 장: 1장 전용 장비 · 2장 지휘 보조+개인 패시브 · 3장 스킬 강화 (상한 10/15/20/60, 시안 §2 「3장 이야기를 쓰면 idx2 를 지운다」).
+                   //   rule 4–7 (재현용 판)은 2장 그대로. false 면 새 판에 표시를 붙이지 않는다 (측정 팔)
 };
 if (typeof HERO_KNOBS !== 'undefined' && HERO_KNOBS) Object.assign(HERO_PACE, JSON.parse(JSON.stringify(HERO_KNOBS)));
 // aideActs: 부관 칸에 설 때만 쓰는 부관 키트 [강화 기본기, 특기] (5인 용병대 P1, 설계안 §5.2 — 부관 목표 e 1.5~1.8, 치유 H1.3~1.4).
@@ -564,7 +565,7 @@ const HERO_CLASSES = {
     aideActs: [SK.shot('비전 화살', 'fire', 1.3, 90, 1.25, { aoe: 12 }), SK.shot('금지된 주문', 'fire', 2.2, 95, 10, { aoe: 26 })] },
   corsair: { name: '해적 선장', style: 'archer', skill: '갑판의 호령',
     base: { str: 8, dex: 11, int: 6, hp: 38 }, growth: { str: 2.0, dex: 3.2, int: 1.2, hp: 8 },
-    outfit: '#1a2a4a', accent: '#d6455d', headgear: 'hat', weapon: 'bow',
+    outfit: '#1a2a4a', accent: '#d6455d', headgear: 'hat', weapon: 'pistol',   // 화약 무기 (주인 12-05 「당연히 화약무기」 — 활 없음)
     fx: { self: { types: { escort: 0.2 } }, party: { gold: 0.1, days: -1 } },
     acts: [SK.shot('권총 사격', 'bolt', 1.1, 85, 1.2), SK.shot('포격 지원', 'fire', 1.5, 110, 10, { aoe: 20, stun: 0.5 })],
     aideActs: [SK.shot('권총 사격', 'bolt', 1.3, 85, 0.8), SK.shot('포격 지원', 'fire', 1.5, 110, 10, { aoe: 20, stun: 0.5 })] },
@@ -682,7 +683,7 @@ Object.entries(HERO_P).forEach(([k, p]) => { HERO_CLASSES[k].p = p; });
 
 // 영웅 개편 장 보상 (paceRule >= 4 판만, docs/plans/2026-12-05_hero_rework.md §3·§4 — 값은 첫 시험값, GPT D22 키트 훑기로 다시 맞춘다).
 // 이름: Antigravity A10 (docs/agents/reports/antigravity/a10/hero_pool.md) — 「·극」 대신 고유 이름. 이름은 전투 오라·표식 열쇠라 서로 겹치지 않게 둔다.
-// 마리솔은 기본 액티브(권총 사격·포격 지원)가 화약이라 A10 의 「화약 유지」 안(선장의 속사·쌍권총·갑판 포격)을 썼다.
+// 마리솔은 화약 무기(권총·대포) 영웅이라 (주인 12-05 「당연히 화약무기」) A10 의 「화약 유지」 안(선장의 속사·쌍권총·갑판 포격)을 썼다.
 //   opt: 1장 전용 장비의 전용 옵션 (영웅마다 하나로 고정 — 주인 12-05; kind 'spec' 특화 | 'fill' 보완). 전투 패시브 어휘 그대로, 칸과 무관하게 켜진다
 //   cmd: 2장 지휘 보조 — 전투는 용병단 오라 패시브, 굴림은 Game.leaderMul 보조항(×1.03, 장기 의뢰면 +0.02, 대장 없는 출격 0.85 → noLead)
 //   own: 2장 개인 패시브 (그 영웅 자신, 칸 무관)

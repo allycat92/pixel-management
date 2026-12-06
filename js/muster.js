@@ -53,7 +53,7 @@ Object.assign(Game, {
   // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 전투 모드에서 사망은 여기서만 생긴다 (주인 결정 2)
   specialBattle(c) {
     if (c.boss || c.final) return true;
-    if (c.story && HEROES[c.story.hero]) return c.story.ch >= HEROES[c.story.hero].chapters.length - 1;
+    if (c.story && HEROES[c.story.hero]) return c.story.ch >= this.heroChapters(c.story.hero).length - 1;   // 3장 판의 마리솔·오스윈은 3장이 마지막 장
     if (c.capStory && CAPTAINS[c.capStory.key]) return c.capStory.ch >= CAPTAINS[c.capStory.key].chapters.length - 1;
     return false;
   },
@@ -69,7 +69,7 @@ Object.assign(Game, {
     const { own, ext, allMembers } = this.unitParts(units);
     // 전투 모드: 적 편성과 전투 시드가 저장의 소금에서 나온다 (의뢰 번호만으로는 예측할 수 없고, 날짜를 섞지 않아 하루가 지나도 같다)
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
-    const sc = Stats.scale(c, this.effectiveReq(c), bm);
+    const sc = Stats.scale(c, this.effectiveReq(c), bm, this.starTab());
     const foeSeed = bm ? Stats.mix(salt, 0xf0e) : c.foe || c.id * 7919 + 17;   // 의뢰마다 하나
     const rInt = (r, a, b) => a + Math.floor(r() * (b - a + 1));
     const rPick = (r, arr) => arr[Math.floor(r() * arr.length)];
@@ -247,7 +247,7 @@ Object.assign(Game, {
   },
   // 간부 유닛 (raid: 토벌전에 합류한 간부 — 배율 RAID_KING_K 를 더 곱한다)
   kingUnit(cal, i, raid) {
-    const K = this.kingOf(cal, i), KN = Stats.KN, lv = KN.KINGS_LV;
+    const K = this.kingOf(cal, i), KN = this.kingsKN(), lv = KN.KINGS_LV;
     const u = { mon: K.mon, arch: K.role.arch, rank: 'big', scale: 2, bigMon: true, named: K.name, king: i, kingCal: cal,
       st: Stats.enemy(K.role.arch, lv, 'big', (KN.KING_K[i] || 1) * (raid ? KN.RAID_KING_K : 1)) };
     u.sk = Stats.monsterSkills(u);
@@ -256,7 +256,7 @@ Object.assign(Game, {
   },
   // 각개 전투의 적 무리: 간부 + 휘하 정예 4 (자리 규칙대로 재앙 괴물 목록에서, 자리마다 따로 난수열)
   kingGroup(cal, i, seed) {
-    const F = FACTIONS[cal], K = this.kingOf(cal, i), KN = Stats.KN, lv = KN.KINGS_LV, r = Stats.rng(seed);
+    const F = FACTIONS[cal], K = this.kingOf(cal, i), KN = this.kingsKN(), lv = KN.KINGS_LV, r = Stats.rng(seed);
     const pool = (F.monsters || []).filter((n) => ENEMIES[n] && !ENEMIES[n].boss), arch = (n) => ENEMIES[n].arch || 'grunt';
     const of = { melee: pool.filter((n) => arch(n) !== 'caster' && !ENEMIES[n].big), caster: pool.filter((n) => arch(n) === 'caster'),
       big: pool.filter((n) => ENEMIES[n].big), fast: pool.filter((n) => arch(n) === 'beast'), any: pool };
@@ -272,7 +272,7 @@ Object.assign(Game, {
   },
   // 토벌전 편성: 토벌대(무리마다 용병단 하나, 남은 대원만 — HP 는 새 전투라 최대) 대 재앙 수장 + 합류한 간부 (따로 호위 없음 — 주인 12-05)
   raidSpec(c, ownGroups, joined, base, salt) {
-    const cal = c.target, F = FACTIONS[cal], KN = Stats.KN;
+    const cal = c.target, F = FACTIONS[cal], KN = this.kingsKN();
     const d = ENEMIES[F.leader] || {}, arch = d.arch || 'brute';
     const bst = Stats.enemy(arch, KN.KINGS_LV, 'boss', KN.RAID_BOSS_K);
     bst.hp = Math.round(bst.hp * KN.RAID_BOSS_HP);   // 호위 없이 20명을 혼자 받으므로 체력은 따로 (근접 자리 한도·90초 안에 쓰러지게 — 시안 §8.2)
@@ -281,13 +281,13 @@ Object.assign(Game, {
     const groups = ownGroups.filter((g) => g.units.length).map((g) => ({ ...g }));
     groups.push({ side: 1, kind: 'foe', name: F.leader, color: F.color, boss: 1, units: [boss] });
     if (joined.length) groups.push({ side: 1, kind: 'foe', name: '재앙에 합류한 간부', color: F.color, kings: joined.slice(), units: joined.map((i) => this.kingUnit(cal, i, true)) });
-    return { ...base, seed: Stats.mix(salt, 0xf1a2), raid: 1, groups };
+    return { ...base, seed: Stats.mix(salt, 0xf1a2), raid: 1, groups, ...(KN.RAID_CAL ? { calK: KN.RAID_CAL } : {}) };   // rule 8: 예상 보정 (KINGS8.RAID_CAL)
   },
   // 출격 때 굳히는 사천왕 편성: 겉(spec.groups)은 「예상대로 합류했을 때」의 토벌전(예상·전력 점수·봇이 읽는다),
   // spec.kings = { cal, duels: [{ slot, companyId, spec }], skipped: [용병단 번호 — 짝인 간부가 이미 쓰러져 바로 토벌대로], free: [상대 없는 간부 — 부전승으로 합류] }.
   // 대진: 보낸 순서대로 용병단 1–4 가 남은 간부를 자리 순으로 맡는다
   kingsSpec(c, own, sc, salt, missionId) {
-    const cal = c.target, open = this.kingsOpen(cal), KN = Stats.KN;
+    const cal = c.target, open = this.kingsOpen(cal), KN = this.kingsKN();
     const base = { v: 1, rule: 'field', limit: KN.LIMIT, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
     const duels = [], skipped = [];
     own.forEach((g, n) => {

@@ -11,7 +11,8 @@
 
 const BattleSym = (() => {
   const KEY = 'pixel-guild-battle-view';   // 보는 사람마다 기억하는 보기 방식 ('sym' | 'art')
-  const load = () => { try { return localStorage.getItem(KEY) === 'sym'; } catch (e) { return false; } };
+  // 기본은 상징(아이콘) 보기 — 주인 12-05 「모션 그래픽은 버려두고 아이콘 시뮬레이션 위주로 게임 완성」. 그림 보기는 단추로 고른 사람만('art' 저장)
+  const load = () => { try { return localStorage.getItem(KEY) !== 'art'; } catch (e) { return true; } };
   const save = (on) => { try { localStorage.setItem(KEY, on ? 'sym' : 'art'); } catch (e) { /* 저장 못 해도 보기는 바뀐다 */ } };
 
   // ───────── 판 (640×360 논리 좌표) ─────────
@@ -20,13 +21,18 @@ const BattleSym = (() => {
   const PX0 = 16, PSX = 1.9, PY0 = 62, PSY = 3;
   const PITCH = { x: 6, y: 44, w: 628, h: 306 };
   const HEAD_H = 40;
+  // 좁은 화면(휴대폰)은 판 아래에 기술 이름 줄을 둔다 (12-06): 판이 약 360px 로 줄어 시전자 곁 이름표가 몰린 부대의 기호를 덮었다.
+  // 줄 높이는 늘 같다 (기술을 쓸 때마다 화면이 들썩이지 않게). 시전자는 판 위의 시전 파동·고리로 보인다
+  const STRIP_H = 30;
   const TRAIL_N = 13;                // 자취: 최근 13틱 (0.65초)
   const NB = 10;                     // 전선을 잴 세로 칸 수
   const FONT = 'Galmuri11, monospace';
   // 부대 색: 아군은 파랑 계열, 적은 빨강·주황·갈색 계열. 색약(적록)으로 봐도 아군·적이 갈리게 고른 색이다
   // (청록·자홍은 적록 색약에선 둘 다 회색으로 보여 뺐다). 같은 진영 안에서는 밝기를 달리한다.
+  // 아군 넷째 부대 (최종 결전 사천왕의 토벌전 — 직속 용병단 4개, 시안 §7.1): 청록. 다른 아군 셋(파랑·하늘·보라)과 색상이 갈리고, 적록·청황 색약 모의에서도
+  // 적 셋(빨강·주황·갈색)과의 거리가 아군 셋끼리의 거리보다 크다 (CIELAB ΔE, Machado 2009: 아군 셋과 ≥19, 적과 ≥32). 기호의 흰 역할 표시가 보이는 밝기
   const SIDE = [
-    { main: '#4f9cf0', light: '#b4d8ff', shades: ['#2c5cc4', '#56c0f2', '#9a86f0'] },
+    { main: '#4f9cf0', light: '#b4d8ff', shades: ['#2c5cc4', '#56c0f2', '#9a86f0', '#2a8f8a'] },
     { main: '#ef5b4c', light: '#ffb8ad', shades: ['#d4473a', '#eaa82e', '#8a3422'] },
   ];
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
@@ -198,6 +204,157 @@ const BattleSym = (() => {
     c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round';
     c.beginPath(); c.moveTo(x - s, y - s); c.lineTo(x + s, y + s); c.moveTo(x + s, y - s); c.lineTo(x - s, y + s); c.stroke();
   }
+  // ───────── 상태 칸 (12-05 기호 보기 다듬기) ─────────
+  // 걸린 상태마다 작은 네모 칸 하나: 어두운 바탕 + 테두리 색(이로움 하늘 / 해로움 주황 — 적록 색약에서도 갈리는 짝) + 칸 안 기호(무엇인지).
+  // 오르내리는 능력치(공격·방어·빠르기)는 같은 기호에 ▲▼ 를 붙인다. 등록된 그림(ui/ui_icons 등)에 상태 아이콘이 없어 코드로 그린다 — 칸이 들어오면 chip() 안만 바꾸면 된다.
+  // 순서 = 먼저 보일 것 (칸이 모자라면 뒤가 「+n」으로 접힌다)
+  const GOOD = '#7fc8ff', BAD = '#ff8a4a';
+  const STATUS = [
+    ['stun', '기절', 1, '#ffe14a'],
+    ['silence', '침묵 (특기 못 씀)', 1, '#d0a8ff'],
+    ['taunt', '도발 (적이 이 유닛만 노림)', 0, TAUNT],
+    ['mark', '표식 (받는 피해 +)', 1, MARK],
+    ['dot', '지속 피해', 1, '#a8e05a'],
+    ['slow', '느려짐', 1, '#ffe08a', 'spd', -1],
+    ['atkDown', '공격 −', 1, '#ff8a7a', 'atk', -1],
+    ['defDown', '방어 −', 1, '#8fd8ea', 'def', -1],
+    ['antiheal', '치유 감소', 1, HEAL],
+    ['blind', '빗나감', 1, '#d8d8d8'],
+    ['imm', '기절 면역', 0, '#ffe14a'],
+    ['shield', '보호막', 0, GUARD],
+    ['atkUp', '공격 +', 0, '#ff8a7a', 'atk', 1],
+    ['defUp', '방어 +', 0, '#8fd8ea', 'def', 1],
+    ['spdUp', '빠르기 +', 0, '#ffe08a', 'spd', 1],
+  ].map(([key, name, bad, color, icon, dir]) => ({ key, name, bad: !!bad, color, icon: icon || key, dir: dir || 0 }));
+  const STATUS_BY = Object.fromEntries(STATUS.map((s) => [s.key, s]));
+  // 유닛 u 에 지금(t) 걸린 상태 (STATUS 순서). 전투 상태는 읽기만 한다
+  function statusList(u, t, buffSum) {
+    const B = (k) => (u.buffs && u.buffs.length ? buffSum(u, k, t) : 0);
+    const spd = B('spd'), atk = B('atk'), def = B('def');
+    const on = {
+      stun: u.stunUntil > t,
+      silence: u.silenceUntil > t,
+      taunt: u.tauntShow > t,
+      mark: B('vuln') > 0,
+      dot: !!(u.dots && u.dots.some((d) => d.until > t)),
+      slow: u.slowUntil > t || spd < 0,
+      atkDown: atk < 0, defDown: def < 0,
+      antiheal: B('heal') < 0,
+      blind: B('miss') > 0,
+      imm: !!(u.buffs && u.buffs.some((b) => b.imm && b.until > t)),
+      shield: false,   // 보호막은 칸이 아니라 체력 고리 위 얇은 호 (주인 12-05)
+      atkUp: atk > 0, defUp: def > 0,
+      spdUp: spd > 0 && !(u.slowUntil > t),
+    };
+    return STATUS.filter((s) => on[s.key]).map((s) => s.key);
+  }
+  function roundRect(c, x, y, w, h, rr) {
+    c.beginPath();
+    c.moveTo(x + rr, y); c.lineTo(x + w - rr, y); c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr); c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h); c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr); c.quadraticCurveTo(x, y, x + rr, y); c.closePath();
+  }
+  // 오르내리는 능력치 칸은 옆으로 넓다: 왼쪽 기호 + 오른쪽 큰 ▲▼ (12-05 검토: 모서리 ▲▼ 는 1x 에서 2px 점이라 오름·내림이 테두리 색으로만 갈렸다)
+  function chipW(key, s) { const S = STATUS_BY[key]; return S && S.dir ? Math.round(s * 1.6) : s; }
+  function chipBase(c, x, y, s, edge, w = s) {
+    roundRect(c, x - w / 2, y - s / 2, w, s, Math.max(1.5, s * 0.2));
+    c.fillStyle = 'rgba(12,16,20,0.92)'; c.fill();
+    c.lineWidth = Math.max(1, s * 0.1); c.strokeStyle = edge; c.stroke();
+  }
+  // 칸 하나: key 는 STATUS 의 key, (x, y) 가운데, s 한 변
+  function chip(c, key, x, y, s) {
+    const S = STATUS_BY[key];
+    if (!S) return;
+    const w = chipW(key, s);
+    chipBase(c, x, y, s, S.bad ? BAD : GOOD, w);
+    const h = s * 0.32, lw = Math.max(1.1, s * 0.12), col = S.color;
+    c.save();
+    c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
+    const ix = S.dir ? x - w / 2 + s * 0.52 : x, iy = y;   // 넓은 칸: 기호는 왼쪽 네모 자리, ▲▼ 는 오른쪽
+    switch (S.icon) {
+      case 'stun': case 'imm': {
+        // 어지러운 소용돌이 (면역은 그 위에 빗금)
+        c.beginPath();
+        for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI * 3.4, rr = h * (0.12 + 0.88 * (i / 24)); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        c.stroke();
+        if (S.icon === 'imm') { c.strokeStyle = INK; c.beginPath(); c.moveTo(x - h * 1.05, y + h * 1.05); c.lineTo(x + h * 1.05, y - h * 1.05); c.stroke(); }
+        break;
+      }
+      case 'silence':
+        // 말풍선 + 빗금
+        c.beginPath(); c.ellipse(x, y - h * 0.1, h * 1.05, h * 0.75, 0, 0, Math.PI * 2); c.moveTo(x - h * 0.5, y + h * 0.5); c.lineTo(x - h * 0.8, y + h * 1.05); c.lineTo(x - h * 0.05, y + h * 0.6); c.stroke();
+        c.strokeStyle = BAD; c.beginPath(); c.moveTo(x - h, y + h * 0.85); c.lineTo(x + h, y - h * 0.95); c.stroke();
+        break;
+      case 'taunt':
+        // 톱니 (도발 고리를 칸 하나로)
+        c.beginPath();
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, rr = i % 2 ? h * 0.55 : h * 1.1; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        c.closePath(); c.fill();
+        break;
+      case 'mark':
+        c.beginPath(); c.arc(x, y, h * 0.6, 0, Math.PI * 2);
+        c.moveTo(x - h * 1.1, y); c.lineTo(x + h * 1.1, y); c.moveTo(x, y - h * 1.1); c.lineTo(x, y + h * 1.1); c.stroke();
+        break;
+      case 'dot':
+        // 물방울 (독·출혈·불)
+        c.beginPath(); c.moveTo(x, y - h * 1.15);
+        c.quadraticCurveTo(x + h * 0.95, y + h * 0.05, x + h * 0.75, y + h * 0.5); c.arc(x, y + h * 0.4, h * 0.75, 0.1, Math.PI - 0.1);
+        c.quadraticCurveTo(x - h * 0.95, y + h * 0.05, x, y - h * 1.15); c.fill();
+        break;
+      case 'antiheal':
+        c.lineWidth = lw * 1.3; c.lineCap = 'butt';
+        c.beginPath(); c.moveTo(x - h, y); c.lineTo(x + h, y); c.moveTo(x, y - h); c.lineTo(x, y + h); c.stroke();
+        c.strokeStyle = BAD; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - h, y + h); c.lineTo(x + h, y - h); c.stroke();
+        break;
+      case 'blind':
+        // 눈 + 빗금 (기본기가 빗나간다)
+        c.beginPath(); c.moveTo(x - h * 1.1, y); c.quadraticCurveTo(x, y - h * 1.2, x + h * 1.1, y); c.quadraticCurveTo(x, y + h * 1.2, x - h * 1.1, y); c.stroke();
+        c.beginPath(); c.arc(x, y, h * 0.32, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = BAD; c.beginPath(); c.moveTo(x - h, y + h); c.lineTo(x + h, y - h); c.stroke();
+        break;
+      case 'shield':
+        // 보호막: 방울
+        c.globalAlpha *= 0.35; c.beginPath(); c.arc(x, y, h * 1.05, 0, Math.PI * 2); c.fill(); c.globalAlpha /= 0.35;
+        c.beginPath(); c.arc(x, y, h * 1.05, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = INK; c.lineWidth = lw * 0.8; c.beginPath(); c.arc(x, y, h * 0.6, Math.PI * 1.1, Math.PI * 1.55); c.stroke();
+        break;
+      case 'atk':
+        // 칼: 날 + 코등이
+        c.beginPath(); c.moveTo(ix - h * 0.8, iy + h * 0.8); c.lineTo(ix + h * 0.9, iy - h * 0.9);
+        c.moveTo(ix - h * 0.85, iy + h * 0.05); c.lineTo(ix - h * 0.05, iy + h * 0.85); c.stroke();
+        break;
+      case 'def':
+        // 방패
+        c.beginPath(); c.moveTo(ix - h * 0.85, iy - h * 0.85); c.lineTo(ix + h * 0.85, iy - h * 0.85); c.lineTo(ix + h * 0.85, iy - h * 0.05);
+        c.quadraticCurveTo(ix + h * 0.7, iy + h * 0.75, ix, iy + h * 1.05); c.quadraticCurveTo(ix - h * 0.7, iy + h * 0.75, ix - h * 0.85, iy - h * 0.05); c.closePath(); c.fill();
+        break;
+      case 'spd':
+        // 겹 꺾쇠 ≫
+        c.beginPath();
+        [-0.45, 0.35].forEach((d) => { c.moveTo(ix + (d - 0.4) * h, iy - h * 0.8); c.lineTo(ix + (d + 0.35) * h, iy); c.lineTo(ix + (d - 0.4) * h, iy + h * 0.8); });
+        c.stroke();
+        break;
+    }
+    if (S.dir) {
+      // ▲ 오름 / ▼ 내림: 칸 오른쪽에 칸 높이의 절반이 넘는 굵은 삼각형, 테두리 색 (모양과 색 둘 다로 갈린다)
+      const ax = x + w / 2 - s * 0.33, k = s * 0.24, ay = y + (S.dir > 0 ? s * 0.03 : -s * 0.03);
+      c.fillStyle = S.bad ? BAD : GOOD; c.strokeStyle = DARK; c.lineWidth = Math.max(0.8, s * 0.05);
+      c.beginPath();
+      if (S.dir > 0) { c.moveTo(ax, ay - k * 1.15); c.lineTo(ax + k, ay + k * 0.85); c.lineTo(ax - k, ay + k * 0.85); }
+      else { c.moveTo(ax, ay + k * 1.15); c.lineTo(ax + k, ay - k * 0.85); c.lineTo(ax - k, ay - k * 0.85); }
+      c.closePath(); c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+  // 칸이 모자랄 때 마지막 칸: 「+n」
+  function moreChip(c, n, x, y, s) {
+    chipBase(c, x, y, s, '#9aa3ad');
+    c.font = `bold ${Math.round(s * 0.62)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = INK; c.fillText(`+${n}`, x, y + 0.5);
+    c.textBaseline = 'alphabetic';
+  }
+
   // 글자 + 어두운 바탕 상자 (휴대폰에서도 읽히게)
   function pill(c, str, x, y, size, color, edge, alpha = 1) {
     c.font = `bold ${size}px ${FONT}`;
@@ -214,6 +371,15 @@ const BattleSym = (() => {
     c.font = `bold ${size}px ${FONT}`; c.textAlign = align;
     c.lineWidth = Math.max(3, size / 4); c.strokeStyle = DARK; c.lineJoin = 'round';
     c.strokeText(str, x, y); c.fillStyle = color; c.fillText(str, x, y);
+  }
+  // 부대 덩어리 칠하기: 껍질을 lineWidth 굵기로 둥글게 넓혀 채운다 (점 하나·선분 하나도)
+  const HULL_PAD = 14;
+  function hullPath(c, hp, color, lw) {
+    c.fillStyle = color; c.strokeStyle = color; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round';
+    c.beginPath(); hp.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    if (hp.length > 2) c.closePath();
+    if (hp.length === 1) c.lineTo(hp[0][0] + 0.01, hp[0][1]);
+    c.stroke(); c.fill();
   }
   // 볼록 껍질 (부대 덩어리)
   function hull(pts) {
@@ -250,7 +416,7 @@ const BattleSym = (() => {
     const downSeen = new Set();
     let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
-    let lastClock = null, scale = 0, layer = null;
+    let lastClock = null, scale = 0, layer = null, ring = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
@@ -284,11 +450,14 @@ const BattleSym = (() => {
         else if (f.kind === 'hit') fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
         else if (f.kind === 'ult') {
-          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 이름표 「궁극기 — 이름」 + 판 위쪽 띠 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
+          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
+          // 시전자 이름표는 짧게(기술 이름만), 그리고 자기 띠가 떠 있는 동안은 숨긴다 — 같은 궁극기가 띠와 이름표로 두 번 보였다 (12-06).
+          // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
+          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 };
           fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
-          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.name}`, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: 3 });
-          banners.push({ text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 });
+          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
+          banners.push(ban);
         }
       }
       const flying = new Set(st.shots);
@@ -341,10 +510,10 @@ const BattleSym = (() => {
     function fitCanvas(cvs) {
       const css = cvs.clientWidth || CW;
       const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3);
-      if (want !== scale || cvs.width !== CW * want) {
-        scale = want; cvs.width = CW * want; cvs.height = CH * want;
-        layer = null;
+      const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3), sp = css < 480 ? STRIP_H : 0;
+      if (want !== scale || sp !== strip || cvs.width !== CW * want) {
+        scale = want; strip = sp; cvs.width = CW * want; cvs.height = (CH + strip) * want;   // 캔버스 높이가 바뀌면 화면 높이도 비율대로 (CSS aspect-ratio auto)
+        layer = null; ring = null;
       }
       return css;
     }
@@ -361,8 +530,7 @@ const BattleSym = (() => {
 
       const live = st.units.filter((u) => u.alive && !u.fled);
       const fighting = live.filter((u) => !u.g.routed);
-      const shade = new Map();
-      [0, 1].forEach((side) => st.groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % 3])));
+      const shade = groupShades(st.groups);
       const R = (u) => radiusOf(u) * (big > 1 ? 1.12 : 1);
 
       // 판
@@ -415,17 +583,26 @@ const BattleSym = (() => {
         const pts = us.map((u) => [sx(u.x), sy(u.y)]);
         const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
         const minX = Math.min(...us.map((u) => sx(u.x) - R(u))), maxX = Math.max(...us.map((u) => sx(u.x) + R(u)));
-        const top = Math.min(...us.map((u) => sy(u.y) - R(u)));
-        groupInfo.push({ g, us, cx, cy, minX, maxX, top });
+        const top = Math.min(...us.map((u) => sy(u.y) - R(u))), bottom = Math.max(...us.map((u) => sy(u.y) + R(u)));
+        const hp = hull(pts);
+        groupInfo.push({ g, us, cx, cy, minX, maxX, top, bottom, hp });
         if (g.routed) return;
-        const hp = hull(pts), pad = 14;
-        lc.fillStyle = shade.get(g); lc.strokeStyle = shade.get(g); lc.lineWidth = pad * 2; lc.lineJoin = 'round'; lc.lineCap = 'round';
-        lc.beginPath(); hp.forEach((p, i) => (i ? lc.lineTo(p[0], p[1]) : lc.moveTo(p[0], p[1])));
-        if (hp.length > 2) lc.closePath();
-        if (hp.length === 1) lc.lineTo(hp[0][0] + 0.01, hp[0][1]);
-        lc.stroke(); lc.fill();
+        hullPath(lc, hp, shade.get(g), HULL_PAD * 2);
       });
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.17; c.drawImage(layer, 0, 0); c.restore();
+      // 덩어리 테두리: 옅은 껍질끼리 겹치거나 비슷한 색(하늘·청록)이 숲 배경에 묻혀도 부대 경계가 보이게, 부대 색 가는 선을 두른다
+      // (넓힌 껍질 − 덜 넓힌 껍질 = 고리. 한 부대씩 고리 판에 그려 얹는다)
+      if (groupInfo.some((A) => !A.g.routed)) {
+        if (!ring) { ring = document.createElement('canvas'); ring.width = cvs.width; ring.height = cvs.height; }
+        const rc = ring.getContext('2d');
+        groupInfo.forEach((A) => {
+          if (A.g.routed) return;
+          rc.setTransform(1, 0, 0, 1, 0, 0); rc.globalCompositeOperation = 'source-over'; rc.clearRect(0, 0, ring.width, ring.height); rc.setTransform(scale, 0, 0, scale, 0, 0);
+          hullPath(rc, A.hp, shade.get(A.g), HULL_PAD * 2 + 3);
+          rc.globalCompositeOperation = 'destination-out'; hullPath(rc, A.hp, '#000', HULL_PAD * 2); rc.globalCompositeOperation = 'source-over';
+          c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.7; c.drawImage(ring, 0, 0); c.restore();
+        });
+      }
 
       // 누가 누구와 맞붙었나: 부대가 가장 많이 노리는 적 부대 쪽으로 굵은 화살표 (굵기 = 노리는 수)
       groupInfo.forEach((A) => {
@@ -589,33 +766,45 @@ const BattleSym = (() => {
           [hr + 3, hr + 5.4].forEach((rr) => { c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.stroke(); });
           c.setLineDash([]);
         }
-        // 상태: 기절(돌아가는 노란 점), 느려짐(점선 고리), 버프(공격 ▲ 빨강, 방어 ▲ 하늘)
-        if (u.stunUntil > t) {
-          for (let i = 0; i < 3; i++) {
-            const a = clock * 6 + (i * Math.PI * 2) / 3;
-            c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(x + Math.cos(a) * (r + 2), y - r - 6 + Math.sin(a) * 3, 2.2, 0, Math.PI * 2); c.fill();
-          }
-        }
-        if (u.slowUntil > t) { c.strokeStyle = 'rgba(230,230,240,0.85)'; c.lineWidth = 1.5; c.setLineDash([2, 3]); c.beginPath(); c.arc(x, y, hr + 4, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
-        // 전투 패시브 (P2): 도발 중인 단원은 붉은 톱니 고리, 표식(받는 피해 +)이 걸린 적은 주황 조준선 — 둘 다 걸려 있는 동안만
+        // 상태(기절·표식·버프 …)는 아래 「상태 칸」에서 모든 기호 위에 한 줄로 그린다 (12-05 기호 보기 다듬기)
+        // 주인 12-05: 보호막은 칸 대신 체력 고리 위의 얇은 호, 도발은 칸과 함께 붉은 톱니 고리도 남긴다
+        if (u.shield > 0) { c.strokeStyle = 'rgba(159,208,255,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, hr + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
         if (u.tauntShow > t) {
           c.strokeStyle = TAUNT; c.lineWidth = 2; c.beginPath();
           for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + clock * 2, rr = hr + (i % 2 ? 4 : 7); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
           c.closePath(); c.stroke();
         }
-        if (buffSum(u, 'vuln', t) > 0) {
-          const mx = x + r * 0.9, my = y + r * 0.6;
-          c.strokeStyle = MARK; c.lineWidth = 1.5; c.beginPath(); c.arc(mx, my, 3.2, 0, Math.PI * 2);
-          c.moveTo(mx - 5, my); c.lineTo(mx + 5, my); c.moveTo(mx, my - 5); c.lineTo(mx, my + 5); c.stroke();
-        }
-        if (u.shield > 0) { c.strokeStyle = 'rgba(159,208,255,0.9)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, hr + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
-        const ba = buffSum(u, 'atk', t) > 0, bd = buffSum(u, 'def', t) > 0;
-        [[ba, '#ff7a6a'], [bd, '#7fd6e8']].filter((b) => b[0]).forEach((b, i) => {
-          const bx = x - r * 0.85 - i * 7, by = y - r * 0.7;
-          c.fillStyle = b[1]; c.strokeStyle = DARK; c.lineWidth = 1;
-          c.beginPath(); c.moveTo(bx, by - 4); c.lineTo(bx + 3.5, by + 2.5); c.lineTo(bx - 3.5, by + 2.5); c.closePath(); c.fill(); c.stroke();
+        c.globalAlpha = 1;
+      });
+
+      // 상태 칸: 유닛 머리 위(체력 고리·부관 고리 바깥) 작은 칸 한 줄. 이웃 기호에 가리지 않게 모든 몸을 그린 뒤에 얹는다
+      // 좁은 화면은 칸을 키우고 셋까지 (넘치면 마지막 칸이 「+n」). 좁은 화면 판은 640 → 약 360px 로 줄어 보이므로 칸 19 ≈ 화면 11px
+      // (12-05 검토: 16 은 화면 9px 라 기절·표식·지속 피해가 갈리지 않았다). 오르내리는 능력치 칸은 옆으로 넓다 (chipW)
+      // 이웃 유닛의 칸 줄과 겹치면 그 유닛 아래로 내린다 (아래도 겹치면 위 그대로)
+      const chipS = big > 1 ? 19 : 12, chipMax = big > 1 ? 3 : 4, chipGap = big > 1 ? 2 : 1.5;
+      const chipBoxes = [];
+      live.forEach((u) => {
+        const list = statusList(u, t, buffSum);
+        if (!list.length) return;
+        const r = R(u), shape = shapeOf(u), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
+        const outer = u.aide ? hr + 6.2 : shape === 'hex' ? r + 7.5 : hr + 1.8;
+        const n = Math.min(list.length, chipMax), more = list.length - n + (list.length > chipMax ? 1 : 0);
+        const slots = list.slice(0, n).map((k, i) => (more && i === n - 1 ? null : k));
+        const ws = slots.map((k) => (k ? chipW(k, chipS) : chipS));
+        const w = ws.reduce((a, b) => a + b, 0) + (n - 1) * chipGap, left = sx(u.x) - w / 2;
+        const cyk = (v) => clamp(v, PITCH.y + chipS / 2 + 1, PITCH.y + PITCH.h - chipS / 2 - 1);
+        const hits = (yy) => chipBoxes.some((o) => left < o.x + o.w && left + w > o.x && yy - chipS / 2 < o.y + o.h && yy + chipS / 2 > o.y);
+        let cy = cyk(sy(u.y) - outer - chipS / 2 - 1);
+        if (hits(cy)) { const dn = cyk(sy(u.y) + outer + chipS / 2 + 1); if (!hits(dn)) cy = dn; }
+        c.globalAlpha = u.g.routed ? 0.6 : u.stealthUntil > t ? 0.65 : 1;
+        let px = left;
+        slots.forEach((k, i) => {
+          if (k) chip(c, k, px + ws[i] / 2, cy, chipS);
+          else moreChip(c, more, px + ws[i] / 2, cy, chipS);
+          px += ws[i] + chipGap;
         });
         c.globalAlpha = 1;
+        chipBoxes.push({ x: left, y: cy - chipS / 2, w, h: chipS });
       });
 
       // 투사체: 점 + 꼬리
@@ -680,8 +869,27 @@ const BattleSym = (() => {
         placed.push({ x: CW / 2 - bw / 2 - 4, y: banY - bh / 2 - 2, w: bw + 8, h: bh + 4 });
       }
 
+      // 이름표가 기호를 덮지 않게: 자리 후보마다 다른 이름표·기호와 겹친 넓이를 재어 가장 덜 겹치는 자리 (첫 후보 = 덩어리 뒤쪽)
+      const unitBoxes = live.map((u) => { const r = R(u) + 1; return { x: sx(u.x) - r, y: sy(u.y) - r, w: r * 2, h: r * 2 }; }).concat(chipBoxes);
+      const hitArea = (b, list) => list.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
+      const nAlly = groupInfo.filter((A) => A.g.side === 0).length;
+      const fullName = (g) => (names && names[g.id]) || g.name;
+      // 좁은 화면: 같은 편 부대 이름이 앞 두 낱말 이상 같으면(「북부 공작가 기사단 1대·2대·3대」) 같은 앞부분은 마지막 낱말만 남긴다
+      // (「기사단 1대」) — 세력 문장이 이름표 왼쪽에 있고 현황판에 온 이름이 있다. 긴 이름표 셋이 판 위 가장자리에 쌓여 기호를 덮었다 (12-05 검토)
+      const shortName = new Map();
+      if (big > 1) [0, 1].forEach((side) => {
+        const gs = groupInfo.map((A) => A.g).filter((g) => g.side === side);
+        if (gs.length < 2) return;
+        const words = gs.map((g) => fullName(g).split(/\s+/));
+        let k = 0;
+        while (words.every((w) => w.length > k + 1 && w[k] === words[0][k])) k++;
+        if (k >= 2) gs.forEach((g, i) => shortName.set(g.id, words[i].slice(k - 1).join(' ')));
+      });
       groupInfo.forEach((A) => {
-        const g = A.g, nm = (names && names[g.id]) || g.name;
+        const g = A.g;
+        let nm = shortName.get(g.id) || fullName(g);
+        // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
+        if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
         const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
         const size = Math.round(12 * big);
         c.font = `bold ${size}px ${FONT}`;
@@ -690,17 +898,28 @@ const BattleSym = (() => {
         const w = c.measureText(str).width + 10 + cw, h = size + 6;
         const back = g.routed ? 0 : dirs[g.side];
         const want = back > 0 ? A.minX - 9 - w / 2 : back < 0 ? A.maxX + 9 + w / 2 : A.cx;
-        let x = clamp(want, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2);
-        let y = A.cy;
-        // 뒤가 좁으면 덩어리 위. 패주한 부대도 덩어리 위에 (흩어져 달아나는 기호를 가리지 않게)
-        if (g.routed || Math.abs(x - want) > 6) { x = clamp(A.cx, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2); y = A.top - h / 2 - 8; }
-        y = clamp(y, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
-        for (let i = 0; i < 4 && overlaps({ x: x - w / 2, y: y - h / 2, w, h }); i++) y += i % 2 ? -(h + 2) * (i + 1) : (h + 2) * (i + 1);
-        const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), g.routed ? 0.8 : 0.92);
+        const cxk = (v) => clamp(v, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2), cyk = (v) => clamp(v, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
+        // 후보: 뒤쪽(뒤가 넉넉할 때) → 덩어리 위 → 아래 → 뒤쪽 위·아래로 비킨 자리. 패주한 부대는 위부터 (흩어져 달아나는 기호를 가리지 않게)
+        const cands = [];
+        if (!g.routed && Math.abs(cxk(want) - want) <= 6) cands.push([want, A.cy]);
+        cands.push([A.cx, A.top - h / 2 - 8], [A.cx, A.bottom + h / 2 + 8]);
+        if (!g.routed) for (let i = 1; i <= 3; i++) cands.push([want, A.cy - (h + 2) * i], [want, A.cy + (h + 2) * i]);
+        // 좁은 화면: 덩어리 위·아래로 한두 칸 더 (몰린 판에서 기호를 덜 덮는 자리)
+        if (big > 1) for (let i = 1; i <= 2; i++) cands.push([A.cx, A.top - h / 2 - 8 - (h + 2) * i], [A.cx, A.bottom + h / 2 + 8 + (h + 2) * i]);
+        let x = cxk(cands[0][0]), y = cyk(cands[0][1]), best = Infinity;
+        for (const [qx, qy] of cands) {
+          const bx = cxk(qx), by = cyk(qy), b = { x: bx - w / 2, y: by - h / 2, w, h };   // w 는 문장 자리(cw)까지 넣은 폭
+          const cost = (overlaps(b) ? hitArea(b, placed) * 4 + w * h : 0) + hitArea(b, unitBoxes) + Math.abs(bx - qx) * 2;
+          if (cost < best - 0.5) { best = cost; x = bx; y = by; }
+          if (cost === 0) break;
+        }
+        // 좁은 화면에서 어느 자리도 기호를 비키지 못하면 이름표를 옅게 (밑의 기호가 비친다)
+        const fade = big > 1 && hitArea({ x: x - w / 2, y: y - h / 2, w, h }, unitBoxes) > 0 ? 0.62 : 1;
+        const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), (g.routed ? 0.8 : 0.92) * fade);
         if (cCv) {
           const bx = box.x - cs - 2;
-          c.globalAlpha = g.routed ? 0.6 : 0.92; c.fillStyle = DARK; c.fillRect(Math.round(bx), Math.round(y - h / 2), cs + 2, h);
-          c.globalAlpha = g.routed ? 0.6 : 1; c.imageSmoothingEnabled = true; c.drawImage(cCv, bx + 1, y - cs / 2, cs, cs); c.globalAlpha = 1;
+          c.globalAlpha = (g.routed ? 0.6 : 0.92) * fade; c.fillStyle = DARK; c.fillRect(Math.round(bx), Math.round(y - h / 2), cs + 2, h);
+          c.globalAlpha = (g.routed ? 0.6 : 1) * fade; c.imageSmoothingEnabled = true; c.drawImage(cCv, bx + 1, y - cs / 2, cs, cs); c.globalAlpha = 1;
           placed.push({ x: bx, y: box.y, w: box.w + cs + 2, h: box.h });
         } else placed.push(box);
       });
@@ -708,7 +927,13 @@ const BattleSym = (() => {
 
       // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색
       tags = tags.filter((L) => clock - L.t0 < L.dur);
-      tags.forEach((L) => {
+      // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
+      const shown = tags.filter((L) => !(L.ban && L.ban === ban));
+      // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
+      const keep = big > 1 ? new Set([...shown.filter((L) => L.major).slice(-3), ...shown.filter((L) => !L.major).reverse()].slice(0, 3)) : null;
+      // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
+      if (!strip) shown.forEach((L) => {
+        if (keep && !keep.has(L)) return;
         const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
@@ -721,15 +946,18 @@ const BattleSym = (() => {
         for (let i = 0; i < 4; i++) cands.push([cx, up - i * (h + 2)]);
         for (let i = 0; i < 3; i++) cands.push([cx, down + i * (h + 2)]);
         cands.push([x + side, y0], [x - side, y0]);
+        for (let i = 1; i <= 2; i++) cands.push([x + side, y0 - i * (h + 2)], [x - side, y0 - i * (h + 2)], [x + side, y0 + i * (h + 2)], [x - side, y0 + i * (h + 2)]);
         let px = cx, y = clamp(up, top, bot), best = Infinity;
         // 한 번 자리 잡은 이름표는 시전자를 따라가되 그 쪽(위·아래·옆) 자리를 지킨다 — 새 이름표가 생겼다고 한 프레임에 크게 튀지 않게 (Q38 재확인)
         if (L.off) {
-          const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+          const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), ob = { x: bx - w / 2, y: by - h / 2, w, h };
+          const area = overlapArea(ob) + hitArea(ob, unitBoxes);
           if (area <= w * h * 0.25) { best = area; px = bx; y = by; }
         }
         if (best === Infinity) {
           for (const [qx, qy] of cands) {
-            const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), area = overlapArea({ x: bx - w / 2, y: by - h / 2, w, h });
+            const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), bb = { x: bx - w / 2, y: by - h / 2, w, h };
+            const area = overlapArea(bb) + hitArea(bb, unitBoxes);   // 유닛 기호·상태 칸(unitBoxes 에 같이 있다)도 되도록 비킨다
             if (area < best) { best = area; px = bx; y = by; if (!area) break; }
           }
           L.off = [px - x, y - y0];
@@ -758,6 +986,30 @@ const BattleSym = (() => {
         pill(c, ban.text, CW / 2, banY, banSize, ban.side === 0 ? GOLD : '#ff9a8a', ban.side === 0 ? GOLD : SIDE[1].main, clamp(a, 0, 1));
       }
 
+      // 기술 이름 줄 (좁은 화면, 12-06): 판 아래 한 줄에 오래된 것부터 왼쪽으로. 왼쪽 띠 색 = 시전자 부대 색 (판의 덩어리·현황판 색 칸과 같다).
+      // 이름 있는 인물은 「누구 기술」, 자리가 모자라면 기술 이름만, 그래도 모자라면 오래된 것부터 뺀다
+      if (strip) {
+        c.fillStyle = '#0d1216'; c.fillRect(0, CH, CW, strip);
+        c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(PITCH.x, CH, PITCH.w, 1);
+        label(c, '기술', 10, CH + strip / 2 + 5, 14, 'rgba(244,241,234,0.4)', 'left');
+        const size = 18, x0 = 52, room = CW - x0 - 6, gap = 6;
+        c.font = `bold ${size}px ${FONT}`;
+        let list = shown.filter((L) => !keep || keep.has(L)).sort((p, q) => p.t0 - q.t0);
+        const txt = (L, who) => (who && L.u.named ? `${L.u.named} ${L.text}` : L.text);
+        const width = (ls, who) => ls.reduce((s, L) => s + c.measureText(txt(L, who)).width + 10 + gap, -gap);
+        const who = width(list, true) <= room;
+        while (list.length > 1 && width(list, who) > room) list = list.slice(1);
+        let px = x0;
+        list.forEach((L) => {
+          const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
+          const t1 = txt(L, who), w = c.measureText(t1).width + 10;
+          const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
+          pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(L.u.g) || L.color, clamp(a, 0, 1));
+          px += w + gap;
+        });
+        c.globalAlpha = 1;
+      }
+
       if (endLabel) {
         c.fillStyle = 'rgba(8,10,14,0.6)'; c.fillRect(0, 160, CW, 64);
         c.textAlign = 'center';
@@ -769,59 +1021,119 @@ const BattleSym = (() => {
     return { tick, draw };
   }
 
-  // 범례 (기호 보기 아래 한 줄): 판에 그리는 것과 같은 함수로 작은 그림을 그린다
-  function legend() {
-    const box = document.createElement('div');
+  // 범례 (기호 보기 아래, 접을 수 있음): 판에 그리는 것과 같은 함수로 작은 그림을 그린다. 네 줄 — 편·부대 색 / 유닛 / 전장 / 상태
+  // opts.ally·opts.foe: 아군·적 부대 수 — 둘 이상이면 그 수만큼 부대 색 칸 (최종 결전 토벌전은 아군 넷)
+  // 펼침 여부는 보는 사람마다 기억한다 (좁은 화면·넓은 화면 따로). 기억이 없으면 넓은 화면만 펼친다
+  const LEGEND_KEY = 'pixel-guild-sym-legend';
+  function legend(opts = {}) {
+    const box = document.createElement('details');
     box.className = 'sym-legend';
+    const narrow = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 520px)').matches : false;
+    const key = LEGEND_KEY + (narrow ? ':m' : '');
+    // 아군 부대가 셋 이상(최종 결전 토벌전)이면 현황판이 길어 창이 넘치니 접어서 시작한다
+    let open = !narrow && (opts.ally | 0) < 3;
+    try { const v = localStorage.getItem(key); if (v === '1' || v === '0') open = v === '1'; } catch (e) { /* 기억 못 해도 기본값 */ }
+    box.open = open;
+    // 기억은 사람이 눌렀을 때만 (위에서 open 을 정할 때도 toggle 이 한 번 오므로 그것은 적지 않는다)
+    let byHand = false;
+    box.addEventListener('toggle', () => { if (!byHand) return; byHand = false; try { localStorage.setItem(key, box.open ? '1' : '0'); } catch (e) { /* 그대로 */ } });
+    const sum = document.createElement('summary');
+    sum.textContent = '기호 설명';
+    sum.addEventListener('click', () => { byHand = true; });
+    box.append(sum);
     const dpr = clamp(Math.ceil((typeof window !== 'undefined' && window.devicePixelRatio) || 1), 1, 3);
-    const item = (txt, paint) => {
+    let row = null;
+    const section = (title) => {
+      const line = document.createElement('div');
+      line.className = 'sym-legend-row';
+      const b = document.createElement('b');
+      b.textContent = title;
+      row = document.createElement('div');
+      row.className = 'sym-legend-items';
+      line.append(b, row);
+      box.append(line);
+    };
+    const item = (txt, paint, w = 20, tip = '') => {
       const cv = document.createElement('canvas');
-      cv.width = 22 * dpr; cv.height = 22 * dpr;
+      cv.width = w * dpr; cv.height = 20 * dpr;
+      cv.style.width = `${w}px`;
       const c = cv.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.translate(w / 2 - 11, -1);   // 아래 그림은 22px 칸 가운데(11, 11) 기준
       paint(c);
       const s = document.createElement('span');
       s.append(cv, txt);
-      box.append(s);
+      if (tip) s.title = tip;
+      row.append(s);
     };
     const body = (c, shape, role, fill, r = 7) => { bodyPath(c, shape, 11, 11, r); c.fillStyle = fill; c.fill(); c.lineWidth = 1.2; c.strokeStyle = DARK; c.stroke(); if (role) glyph(c, role, 11, 11, r, 0); };
-    item('아군', (c) => body(c, 'circle', 'melee', SIDE[0].shades[0]));
-    item('적', (c) => body(c, 'circle', 'melee', SIDE[1].shades[0]));
-    item('괴물', (c) => body(c, 'diamond', 'melee', SIDE[1].shades[1], 6.5));
-    item('우두머리', (c) => body(c, 'hex', 'melee', SIDE[1].shades[0], 8));
+    const swatches = (cols) => (c) => cols.forEach((col, i) => { c.beginPath(); c.arc(11 - (cols.length - 1) * 3 + i * 6, 11, 3.6, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 1; c.strokeStyle = DARK; c.stroke(); });
+
+    // 1) 편·부대 색 (덩어리·이름표 왼쪽 띠·현황판 색 칸이 같은 색)
+    section('편');
+    item('아군', (c) => body(c, 'circle', null, SIDE[0].main));
+    item('적', (c) => body(c, 'circle', null, SIDE[1].main));
+    const nAlly = Math.min(SIDE[0].shades.length, opts.ally | 0), nFoe = Math.min(SIDE[1].shades.length, opts.foe | 0);
+    if (nAlly >= 2) item(`아군 부대 1–${nAlly}`, swatches(SIDE[0].shades.slice(0, nAlly)), 6 * nAlly + 6);
+    if (nFoe >= 2) item(`적 부대 1–${nFoe}`, swatches(SIDE[1].shades.slice(0, nFoe)), 6 * nFoe + 6);
+    item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });
+
+    // 2) 유닛: 모양·표시·역할 (역할 기호는 상징물 그림이 없을 때)
+    section('유닛');
+    item('사람', (c) => body(c, 'circle', null, '#8a96a3'));
+    item('괴물', (c) => body(c, 'diamond', null, '#8a96a3', 6.5));
+    item('우두머리', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     item('대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); });
+    item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
     item('부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); });
     item('대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); });
-    // 전투 패시브 (P2)
-    item('도발', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = TAUNT; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = i % 2 ? 7.5 : 9.8; c[i ? 'lineTo' : 'moveTo'](11 + Math.cos(a) * rr, 11 + Math.sin(a) * rr); } c.closePath(); c.stroke(); });
-    item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
-    item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
-    item('표식', (c) => { c.strokeStyle = MARK; c.lineWidth = 1.5; c.beginPath(); c.arc(11, 11, 4, 0, Math.PI * 2); c.moveTo(4, 11); c.lineTo(18, 11); c.moveTo(11, 4); c.lineTo(11, 18); c.stroke(); });
-    item('궁극기', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5); c.strokeStyle = GOLD; c.lineWidth = 1.5; [7.5, 10].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); star(c, 17, 5, 3.5, GOLD); });
-    item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
-    // 직업 상징물: 어두운 원 + 세력 색 테두리, 아래 금점 = 상급 1개·최종 2개 (그림이 아직 없으면 아래 역할 기호로 그린다)
-    item('세력 색 테두리', (c) => { bodyPath(c, 'circle', 11, 11, 7.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#7a3b86'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = '#d9d0b0'; c.beginPath(); c.moveTo(8, 14); c.lineTo(14, 8); c.stroke(); });
     item('상급·최종', (c) => { bodyPath(c, 'circle', 11, 9, 6.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#4f9cf0'; c.stroke(); [8.5, 13.5].forEach((px) => { c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, 16.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }); });
-    item('원거리', (c) => body(c, 'circle', 'ranged', SIDE[0].shades[0]));
-    item('마법', (c) => body(c, 'circle', 'magic', SIDE[0].shades[0]));
-    item('치유', (c) => body(c, 'circle', 'heal', SIDE[0].shades[0]));
     item('체력', (c) => { c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.arc(11, 11, 8, 0, 7); c.stroke(); c.strokeStyle = '#5fd068'; c.beginPath(); c.arc(11, 11, 8, -Math.PI / 2, Math.PI * 0.9); c.stroke(); });
+    // 역할 기호 (상징물 그림이 없을 때 몸 안에 그린다)
+    [['근접', 'melee'], ['원거리', 'ranged'], ['마법', 'magic'], ['치유', 'heal']].forEach(([txt, role]) => item(txt, (c) => body(c, 'circle', role, SIDE[0].shades[0])));
+
+    // 3) 전장: 움직임·스킬 (주인이 강조한 것: 진형·스킬·이동 방향)
+    section('전장');
     item('이동', (c) => arrow(c, 3, 15, 19, 7, 2.5, SIDE[0].light, 7));
-    item('전선', (c) => { c.strokeStyle = SIDE[0].main; c.lineWidth = 2.5; c.setLineDash([5, 3]); c.beginPath(); c.moveTo(11, 2); c.lineTo(11, 20); c.stroke(); });
-    // 스킬 사용 (주인이 강조한 것): 시전 파동, 범위 원, 투사체 꼬리
+    item('전선', (c) => { c.strokeStyle = SIDE[0].main; c.lineWidth = 2.5; c.setLineDash([5, 3]); c.beginPath(); c.moveTo(11, 2); c.lineTo(11, 20); c.stroke(); c.setLineDash([]); });
     item('스킬', (c) => { body(c, 'circle', 'magic', SIDE[0].shades[0], 5.5); c.strokeStyle = GOLD; c.lineWidth = 2; c.beginPath(); c.arc(11, 11, 9.5, 0, Math.PI * 2); c.stroke(); });
+    item('궁극기', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5); c.strokeStyle = GOLD; c.lineWidth = 1.5; [7.5, 10].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); });
     item('범위', (c) => { c.beginPath(); c.ellipse(11, 11, 10, 7, 0, 0, Math.PI * 2); c.fillStyle = rgba('#ff9a3c', 0.25); c.fill(); c.strokeStyle = '#ff9a3c'; c.lineWidth = 2; c.stroke(); });
     item('투사체', (c) => {
       c.lineCap = 'round';
       for (let i = 0; i < 4; i++) { c.strokeStyle = rgba('#8fd8ff', 0.2 + i * 0.2); c.lineWidth = 2.5; c.beginPath(); c.moveTo(2 + i * 3.5, 15 - i * 1.5); c.lineTo(5.5 + i * 3.5, 13.5 - i * 1.5); c.stroke(); }
       c.fillStyle = '#8fd8ff'; c.beginPath(); c.arc(17, 9, 3.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(17, 9, 1.6, 0, Math.PI * 2); c.fill();
     });
+    item('보호막', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = 'rgba(159,208,255,0.95)'; c.lineWidth = 1.4; c.beginPath(); c.arc(11, 11, 8.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); });
+    item('도발 고리', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); c.strokeStyle = TAUNT; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, rr = i % 2 ? 7.5 : 9.8; c[i ? 'lineTo' : 'moveTo'](11 + Math.cos(a) * rr, 11 + Math.sin(a) * rr); } c.closePath(); c.stroke(); });
+    item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
+    item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
     item('패주', (c) => { c.globalAlpha = 0.55; bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[1].shades[0]; c.fill(); c.globalAlpha = 1; c.setLineDash([2.5, 2.5]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]); });
     item('쓰러짐', (c) => { cross(c, 11, 11, 5, SIDE[0].light, 2.5); });
+
+    // 4) 상태 칸 (유닛 머리 위): 테두리 하늘 = 이로움, 주황 = 해로움. ▲▼ = 오름·내림
+    section('상태');
+    // 오르내림이 있는 것은 한 칸에 둘 (▲ 이로움 / ▼ 해로움)
+    [['stun'], ['silence'], ['taunt'], ['mark'], ['dot'], ['antiheal'], ['blind'], ['imm'], ['atkUp', 'atkDown', '공격 ±'], ['defUp', 'defDown', '방어 ±'], ['spdUp', 'slow', '빠르기 ±']]
+      .forEach(([a, b, txt]) => {
+        if (!b) item(STATUS_BY[a].name.replace(/\s*\(.*\)$/, ''), (c) => chip(c, a, 11, 11, 14), 20, STATUS_BY[a].name);
+        else item(txt, (c) => { chip(c, a, -1, 11, 14); chip(c, b, 23, 11, 14); }, 48, `${STATUS_BY[a].name} / ${STATUS_BY[b].name}`);
+      });
+    const note = document.createElement('span');
+    note.className = 'sym-legend-note';
+    note.textContent = '하늘색 테두리 = 이로움 · 주황 테두리 = 해로움';
+    row.append(note);
     return box;
   }
 
-  const KEYS = { EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS };
-  return { create, legend, load, save, KEY, crest, KEYS };
+  // 무리마다 기호 보기 색 (편 안에서 나온 순서대로 SIDE[편].shades). 판 위 무리 띠·이름표, 범례 「아군 부대 1–4」, 현황판 색 칸이 같이 쓴다
+  function groupShades(groups) {
+    const shade = new Map();
+    [0, 1].forEach((side) => groups.filter((g) => g.side === side).forEach((g, i) => shade.set(g, SIDE[side].shades[i % SIDE[side].shades.length])));
+    return shade;
+  }
+
+  const KEYS = { STATUS: STATUS.map((x) => x.key), EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS, KING_EMBLEM_CALS, KING_EMBLEM_BASE };
+  return { create, legend, load, save, KEY, crest, KEYS, groupShades };
 })();
