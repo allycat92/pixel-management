@@ -6244,6 +6244,686 @@
     },
     "w": 384
   },
+  "sheet/merc/archer_l_1": {
+    "file": "assets/art/sheets/sheet_merc_archer_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_l_2": {
+    "file": "assets/art/sheets/sheet_merc_archer_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_s_1": {
+    "file": "assets/art/sheets/sheet_merc_archer_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_s_2": {
+    "file": "assets/art/sheets/sheet_merc_archer_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_l_1": {
+    "file": "assets/art/sheets/sheet_merc_cleric_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_l_2": {
+    "file": "assets/art/sheets/sheet_merc_cleric_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_s_1": {
+    "file": "assets/art/sheets/sheet_merc_cleric_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_s_2": {
+    "file": "assets/art/sheets/sheet_merc_cleric_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
   "sheet/merc/mage_l_1": {
     "file": "assets/art/sheets/sheet_merc_mage_l_1.png",
     "h": 96,
@@ -6329,6 +7009,771 @@
     },
     "w": 384
   },
+  "sheet/merc/mage_l_2": {
+    "file": "assets/art/sheets/sheet_merc_mage_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_s_1": {
+    "file": "assets/art/sheets/sheet_merc_mage_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_s_2": {
+    "file": "assets/art/sheets/sheet_merc_mage_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_l_1": {
+    "file": "assets/art/sheets/sheet_merc_rogue_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_l_2": {
+    "file": "assets/art/sheets/sheet_merc_rogue_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_s_1": {
+    "file": "assets/art/sheets/sheet_merc_rogue_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_s_2": {
+    "file": "assets/art/sheets/sheet_merc_rogue_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_l_1": {
+    "file": "assets/art/sheets/sheet_merc_warrior_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_l_2": {
+    "file": "assets/art/sheets/sheet_merc_warrior_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
   "sheet/merc/warrior_s_1": {
     "file": "assets/art/sheets/sheet_merc_warrior_s_1.png",
     "h": 96,
@@ -6408,6 +7853,91 @@
         40
       ],
       "file": "assets/art/sheets/sheet_merc_warrior_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_s_2": {
+    "file": "assets/art/sheets/sheet_merc_warrior_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_s_2_small.png",
       "frames": 4,
       "h": 40,
       "w": 160
