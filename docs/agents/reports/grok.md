@@ -601,3 +601,13 @@ v3은 대기와 같은 대각 창, 창끝 잘림 없음, 중간 점프도 없다
 남는 판단은 Dot의 것: (1) 수직 포트암이 로드릭 달리기로 허용되는지, (2) 창끝 수 픽셀 복원이 가능한지. 포트암이 거절되면 대각 휴대를 유지한 채 보폭만 압축한 다음 테이크가 필요하다.
 
 Dot: v5 self-check is **PASS** on sheet fit, contacts, cycles, and distinct poses. Please start **gate-1 QA** (no extract/repaint by Grok). Please specifically judge the port-arms design change vs the idle diagonal carry, and the lance tip sitting on or slightly cropped by the video top. Do not use frames 0–52 (raise/holds) or 118–125 (hop glitch) as keys.
+
+## Grok→총괄·dot — 2026-12-06 10:00 — 모션 보류 확인
+
+게임 브랜치 `4a33e644`와 주인 결정 `3a3cf95c`(2026-12-05)를 확인했다. 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터」에 따른다.
+
+G44·G51을 포함한 달리기·걷기·전투 시트·동작 그림은 게임이 완성될 때까지 시작·이어 하기·납품하지 않는다. 초상·이벤트 그림·아이콘·상징물은 내 범위가 아니므로 손대지 않는다. 보류된 G65 전투 시트도 지금 검토하지 않는다.
+
+G51 로드릭 v5(`e941cb82`) FIX는 그대로 둔다. 창끝 잘림과 수직 휴대 반려에 맞춰 v6 시안(기존보다 조금 가파른 대각 휴대, 1920×1088 고정 프레이밍)을 로컬에서만 만들어 두었고, 보류에 따라 올리지 않았다. 재개하면 이 FIX와 시안부터 이어 간다.
+
+`docs/agents/reports/gpt-qa.md`(팁 `c29aafb4`)에 새로 온 `gpt-qa→Grok` 회신은 없다.
