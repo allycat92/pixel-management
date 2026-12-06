@@ -522,17 +522,19 @@ function run(seed, days, mode, opts = {}) {
   };
 }
 
-// --set KEY=VALUE (js/stats.js KN, REF, ARCH, RANK — 점으로 깊이: BM_CAL_SPECIAL.boss=0.9, 배열은 JSON: BOARD_W=[0.05,0.15,0.2,0.3,0.3]).
+// --set KEY=VALUE (js/stats.js KN, REF, ARCH, RANK — 점으로 깊이: BM_CAL_SPECIAL.boss=0.9, 배열은 JSON: BOARD_W=[0.05,0.15,0.2,0.3,0.3],
+// 표·묶음 손잡이는 null 로 끈다: BM_ELV8=null, KINGS8=null).
 // 없는 이름은 거부한다 (오타로 기본값을 재는 일이 없게). 자세한 형식 검사는 tools/sim/shadow.js --set 과 같다
 function setKnob(knobs, input) {
   const i = input ? input.indexOf('=') : -1;
   if (i <= 0) throw new Error(`expected KEY=VALUE: ${input}`);
   const key = input.slice(0, i), raw = input.slice(i + 1).trim();
-  const val = /^[\[{]/.test(raw) ? JSON.parse(raw) : !isNaN(+raw) && raw ? +raw : raw;
+  const val = raw === 'null' ? null : /^[\[{]/.test(raw) ? JSON.parse(raw) : !isNaN(+raw) && raw ? +raw : raw;
   const c = {}; makeScript().runInNewContext(c);
   let o = { ...c.Stats.KN, REF: c.Stats.REF, ARCH: c.Stats.ARCH, RANK: c.Stats.RANK };
   key.split('.').forEach((k) => { if (o == null || typeof o !== 'object' || !Object.hasOwn(o, k)) throw new Error(`unknown knob: ${key}`); o = o[k]; });
-  if (typeof o !== typeof val || Array.isArray(o) !== Array.isArray(val) || (Array.isArray(o) && o.length !== val.length)) throw new Error(`invalid knob ${key}: expected ${Array.isArray(o) ? `array of ${o.length}` : typeof o}`);
+  // null 은 표·묶음 손잡이를 끈다 (BM_ELV8=null, KINGS8=null → 옛 값). 숫자·글자 손잡이에는 안 된다
+  if (val === null ? (o == null || typeof o !== 'object') : typeof o !== typeof val || Array.isArray(o) !== Array.isArray(val) || (Array.isArray(o) && o.length !== val.length)) throw new Error(`invalid knob ${key}: expected ${Array.isArray(o) ? `array of ${o.length}` : typeof o}`);
   const ks = key.split('.');
   let d = knobs;
   ks.slice(0, -1).forEach((k) => { d = d[k] = d[k] || {}; });

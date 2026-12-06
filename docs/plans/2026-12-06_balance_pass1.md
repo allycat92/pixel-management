@@ -16,7 +16,9 @@
 | 사천왕 값 | `Stats.KN.KINGS8` → `Game.kingsKN()` = `{...KN, ...KINGS8}` (`kingUnit`·`kingGroup`·`raidSpec`·`kingsSpec`) | 덮은 값 | `Stats.KN` 그대로 |
 | 토벌전 예상 보정 | `KINGS8.RAID_CAL` → `raidSpec` 의 `spec.calK` → `Stats.forecast` 에서 `cal *= spec.calK` | 0.45 | 없음 (`calK` 안 붙음) |
 
-- `BM_ELV8: null` 또는 `KINGS8: null`(`--set`/`STAT_KNOBS`)이면 그 부분만 옛 값이 된다. GPT의 훑기 손잡이로 쓴다.
+- `BM_ELV8: null` 또는 `KINGS8: null`이면 그 부분만 옛 값이 된다. GPT의 훑기 손잡이로 쓴다. 넣는 길은 `STAT_KNOBS`/`STATK` JSON, `bot.run(..., { knobs })`, 봇·그림자의 `--set BM_ELV8=null`·`--set KINGS8=null`(검증 반영 뒤 — 그 전에는 `--set`이 `null`을 글자로 읽어 `invalid knob` 으로 멈췄다, §10).
+- `KINGS8`은 `STAT_KNOBS` 의 `merge`가 깊이 합친다. 그래서 `{"KINGS8":{"RAID_CAL":0.6}}` 또는 `--set KINGS8.RAID_CAL=0.6`처럼 **한 키만 넣어도 나머지 세 키는 기본값으로 남는다**(네 키를 다 적어도 결과는 같다, §10).
+- **판 중간 전환**: 게이트가 `paceRule >= 8`이고 rule 8 은 이 커밋 전에도 있었다. 그래서 `075afb2` 전에 시작한 rule 8 저장 판은 다음 불러오기부터 새 ★ 표와 사천왕 값을 쓴다(rule 4–7 과 끔 판은 그대로). 업데이트를 넘겨 진행 중이던 사천왕 파견은 얼어 있는 각개 전투 사양(옛 `KING_K`)을 그대로 쓰고, 토벌전은 `kingsResolve`가 새 `kingsKN`으로 다시 만든다 — 업데이트를 넘는 그 한 번만 섞인다. `f063a87`(나린 기한)도 같은 방식으로 rule 8 을 고쳤으므로 의도한 것으로 둔다. rule 8 은 아직 다듬는 중인 새 규칙이라 새 paceRule 번호를 따로 두지 않는다.
 - 특별한 의뢰(이야기·보스·결전·최종)는 여전히 옛 `ELV` 표다. 지역 결전과 수도 결전(CHAMP_*)도 `Stats.KN` 그대로다.
 - 주인 12-05 결정에 따라 결전 파견 창에는 예상 띠가 없다. 그래서 `RAID_CAL`은 화면에 보이지 않는다. 바뀌는 것은 봇(사람 판단의 대리)이 「준비됐다」고 보는 시점과 보고서의 토벌전 R이다.
 
@@ -127,3 +129,11 @@
 ## 9. 주인께 여쭐 것
 - ★ 재기준으로 뒤판 금화가 절반 아래로 준다(D250 103k → 46k, D300 160k → 68k). 받은 의뢰도 열에 하나는 진다. 「★10+는 최상급 5인 파티가 가야 한다」를 이 정도 무게로 볼지, 보상을 올려 메울지 여쭙니다.
 - 제패(다른 세력 45곳) 엔딩이 48판 중 1판에서 3판으로 늘었다. 레벨이 조금 느려져 봉인 준비 전에 세계가 끝나는 판이다. 받아들일지, 제패 문턱을 손볼지 여쭙니다.
+
+## 10. 검증 반영 (12-06)
+독립 검증은 「코드는 맞다」고 봤다. 게이트, 옛 판 보호, md5, 뜨거운 길의 값이 모두 맞다. 고친 것은 도구와 문서다.
+- **`--set …=null`** (도구): `tools/sim/bot.js` setKnob 과 `tools/sim/shadow.js` knobValue·validateValue 가 글자 `null`을 받는다. 표나 묶음 손잡이(배열·객체)에만 받고, 숫자 손잡이(`--set ENEMY_K=null`)는 여전히 거부한다. `SIM_RESOLVE=battle SIM_PACE_KNOBS='{"on":true}' SIM_JSON=1 node tools/sim/bot.js 6 200 --set BM_ELV8=null --set KINGS8=null | md5sum` = `d51901503715977fb4f30ad93b682a09`. 이 작업 전 전투 rule 8 지문과 같다. 그림자 `shadow.js 2 60 --check --set KINGS8=null --set BM_ELV8=null` 도 all 0.
+- **`KINGS8` 일부 덮기** (문서): 같은 전투 rule 8 지문에서 `--set 'KINGS8={"RAID_CAL":0.45}'` = 기본 `a113fa70…`. 그리고 `RAID_CAL 0.6`을 세 방식(한 키 JSON, 네 키 JSON, `KINGS8.RAID_CAL=0.6`)으로 넣으면 모두 `b0bdddf70681463e9ff98a159209ce61`로 같다. 한 키만 넣어도 된다. D27 손잡이 줄도 고쳤다.
+- **`ELV_BM8` 빈 칸** (`js/stats.js`): 표 칸이 비거나 0이면 `ELV_SHIFT`가 두 번 붙던 대체 값을 `BM_ELV8[i-8] != null ? 값 + ELV_SHIFT : ELV_BM[i]`로 고쳤다. 지금은 `ELV_SHIFT` 0 이고 빈 칸이 없어 지문이 바뀌지 않는다(§7 여섯 지문 모두 같음).
+- **판 중간 전환**: §1 에 적었다. 따로 고치지 않는다.
+

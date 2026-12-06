@@ -244,7 +244,7 @@ const Stats = (() => {
   // 전투 모드의 별 → 적 레벨: ★8~10 은 BM_LATE_STEP, ★11~14 는 BM_TOP_STEP 씩 (둘이 같으면 3단계의 표 그대로)
   const ELV_BM = ELV0.map((v, i) => (i <= 7 ? v : ELV0[7] + Math.round(Math.min(i - 7, 3) * KN.BM_LATE_STEP + Math.max(0, i - 10) * KN.BM_TOP_STEP)) + (i ? KN.ELV_SHIFT : 0));
   // 밸런스 1차 (paceRule >= 8 판, BM_ELV8): ★1~7 은 ELV_BM 그대로, ★8~14 는 표 값 (null 이면 없음 — 옛 표)
-  const ELV_BM8 = KN.BM_ELV8 ? ELV_BM.map((v, i) => (i <= 7 ? v : (KN.BM_ELV8[i - 8] || v) + KN.ELV_SHIFT)) : null;
+  const ELV_BM8 = KN.BM_ELV8 ? ELV_BM.map((v, i) => (i <= 7 ? v : (KN.BM_ELV8[i - 8] != null ? KN.BM_ELV8[i - 8] + KN.ELV_SHIFT : v))) : null;
 
   // ───────── 시드 난수 (전투와 같은 mulberry32) ─────────
   function rng(seed) {

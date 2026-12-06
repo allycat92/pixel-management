@@ -17,9 +17,9 @@
 
 게임 브랜치가 그 뒤 움직였으면 STATUS·HANDOFF 의 최신 값을 따른다. 굴림 지문이 그대로인 까닭은 이 작업이 전투 모드에만 닿기 때문이다.
 
-- 손잡이 (`STAT_KNOBS` — 봇 `--set KEY=VALUE`, `bot.run(..., { knobs })`, b1 도구는 `STATK='{…}'`):
+- 손잡이 (`STAT_KNOBS` — 봇·그림자 `--set KEY=VALUE`, `bot.run(..., { knobs })`, b1 도구는 `STATK='{…}'`). `null` 은 세 길 모두 된다(`--set BM_ELV8=null` — 게임 브랜치 「밸런스 1차 검증 반영」 커밋부터. 그 전 커밋이면 `STATK`/`bot.run` 으로만):
   - `BM_ELV8` ★8–14 적 레벨 (지금 `[22,30,40,46,52,58,64]`, `null` 이면 옛 표 15·18·22·25·29·32·36).
-  - `KINGS8` 사천왕 덮기 (지금 `{"KING_K":[3.9,2.0,1.65,2.5],"RAID_BOSS_K":3.0,"RAID_KING_K":0.7,"RAID_CAL":0.45}`, `null` 이면 옛 값). 통째로 바뀌므로 넣을 때는 네 키를 다 적는다.
+  - `KINGS8` 사천왕 덮기 (지금 `{"KING_K":[3.9,2.0,1.65,2.5],"RAID_BOSS_K":3.0,"RAID_KING_K":0.7,"RAID_CAL":0.45}`, `null` 이면 옛 값). `STAT_KNOBS` 는 깊이 합치므로 한 키만 넣어도 된다 — `STATK='{"KINGS8":{"RAID_CAL":0.6}}'` 또는 `--set KINGS8.RAID_CAL=0.6` 은 나머지 세 키를 기본값으로 둔다(A3 의 RAID_CAL 훑기에 쓴다). `KINGS8: null` 과 한 키 덮기를 같은 줄에 섞지 않는다.
 
 ## A. 밸런스 1차 독립 확인 (전투 시드 1–48, 500일, rule 8)
 팔:
