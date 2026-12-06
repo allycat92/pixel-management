@@ -236,7 +236,7 @@ Seed: 12075 · size 832x1216
 </details>
 
 ### 10. 로드릭 — 기마 (추가 선택, 게임 미사용)
-- 파일: `sheet_captain_lancer_mounted.png` · id: `sheet/captain/lancer_mounted` · 생성: 1536x1024 2x2 격자 · 게임: 160x160 cells, body ~96px · 참고: `art/inbox/captain_lancer.png`
+- 파일: `sheet_captain_lancer_mounted.png` · id: `sheet/captain/lancer_mounted` · 생성: 1536x1024 2x2 격자 · 게임: 160x160 cells, body ~96px · 참고: `art/inbox/captain_lancer.png` · **미리보기 전용 — 변환·등록하지 않는다** (sheets.py 일괄 처리에서 건너뜀, 직접 지정해도 --dry-run 만)
 - 꾸러미: `art/requests/phase3/captain_lancer/` (README · concept · guide_strip) · 화풍 기준: `art/inbox/sheet_captain_blademaster.png on the art-inbox branch`
 
 ```

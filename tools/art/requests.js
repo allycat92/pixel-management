@@ -432,14 +432,16 @@ D.STARTER_CAPTAINS.forEach((key, i) => {
     nai: { prompt: sel.prompt, negative: sel.negative, seed: sel.seed, size: sel.size, source: `art/concepts/selections.json (#${sel.n})` },
   }));
 });
-// 1+) 로드릭 기마 (추가 선택, 게임은 아직 쓰지 않는다): 넓은 칸, 2x2 격자, 9명 다음 맨 마지막
+// 1+) 로드릭 기마 (추가 선택, 게임은 아직 쓰지 않는다): 넓은 칸, 2x2 격자, 9명 다음 맨 마지막.
+//     preview_only: 변환하지 않는 미리보기 (AGENTS.md) — sheets.py 는 일괄 처리에서 건너뛰고, 직접 지정해도 --dry-run 으로만 만든다 (등록 없음).
+//     등록된 본 시트 sheet/captain/lancer 와는 별개다
 {
   const C = D.CAPTAINS.lancer, CC = D.CAPTAIN_CLASSES.lancer;
   const m = SEL.captain_lancer.variants.find((v) => v.job === '04a_lancer_mounted');
   phase3.push(sheetItem({
     id: 'sheet/captain/lancer_mounted', file: 'sheet_captain_lancer_mounted.png', priority: 1, group: '창설 후보 대장',
     name: `${C.name} — 기마 (추가 선택, 게임 미사용)`, ref: 'art/inbox/captain_lancer.png',
-    order: 10, heads: 4, optional: true, unused: true, layout: '2x2', cell: 160, height: 96, style_anchor: ANCHOR_REF,
+    order: 10, heads: 4, optional: true, unused: true, preview_only: true, layout: '2x2', cell: 160, height: 96, style_anchor: ANCHOR_REF,
     package: PKG('lancer'), readme: `${PKG('lancer')}/README.md`, concept: `${PKG('lancer')}/concept_mounted.png`,
     concept_source: `art/concepts/captain_lancer/${m.file}`, guide_strip: `${PKG('lancer')}/guide_mounted_layout.png`,
     colors: colorsOf(C.look, CC),
@@ -751,7 +753,7 @@ phase3.forEach((it) => {
   const sec = `## ${it.priority}. ${it.group}${it.after ? ' (창설 후보 9명 다음)' : ''}`;
   if (sec !== cur3) { md3.push(sec, ''); cur3 = sec; }
   md3.push(`### ${it.order ? `${it.order}. ` : ''}${it.name}`,
-    `- 파일: \`${it.file}\` · id: \`${it.id}\` · 생성: ${it.size} ${it.layout || '1x4'} ${it.layout === '2x2' ? '격자' : '띠'} · 게임: ${it.out}${it.game_file ? ` · 게임 파일: \`assets/art/sheets/${it.game_file}\`` : ''}${it.ref ? ` · 참고: \`${it.ref}\`` : ''}`,
+    `- 파일: \`${it.file}\` · id: \`${it.id}\` · 생성: ${it.size} ${it.layout || '1x4'} ${it.layout === '2x2' ? '격자' : '띠'} · 게임: ${it.out}${it.game_file ? ` · 게임 파일: \`assets/art/sheets/${it.game_file}\`` : ''}${it.ref ? ` · 참고: \`${it.ref}\`` : ''}${it.preview_only ? ' · **미리보기 전용 — 변환·등록하지 않는다** (sheets.py 일괄 처리에서 건너뜀, 직접 지정해도 --dry-run 만)' : ''}`,
     ...(it.package ? [`- 꾸러미: \`${it.package}/\` (README · concept · ${it.guide_layout ? 'guide_layout · guide_scale' : 'guide_strip'})${it.style_anchor ? ` · 화풍 기준: \`${it.style_anchor}\`` : ' · **화풍 기준(앵커): 먼저 그리고 승인 대기**'}`] : []),
     ...(it.tint ? [`- 열쇠 색: 제복 ${it.tint.outfit.join(' ')} · 장식 ${it.tint.accent.join(' ')} (전투에서 진영 색으로 바꿔 칠함)`] : []),
     ...(it.scale ? [`- 후처리: \`python3 tools/art/sheets.py ${/\s/.test(it.file) ? `'art/inbox/${it.file}'` : `art/inbox/${it.file}`}\` (요청서의 scale ${it.scale} · cell ${it.cell}${it.layout === '2x2' ? ' · 2x2' : ''}${it.grid ? ` · 배치 ${it.grid}` : ''}${it.spots && it.registered ? ` · 점 색 ${it.spots.join(' ')}` : ''}를 그대로 쓴다)`] : []),

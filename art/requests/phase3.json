@@ -415,6 +415,7 @@
       "heads": 4,
       "optional": true,
       "unused": true,
+      "preview_only": true,
       "layout": "2x2",
       "cell": 160,
       "height": 96,

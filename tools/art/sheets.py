@@ -24,7 +24,7 @@
   작업 폴더의 preview_tint_x4.png = 전투처럼 시험 색(빨강 제복·노랑 장식)으로 바꿔 칠한 미리보기.
 
 실행:
-  python3 tools/art/sheets.py                          # art/inbox/sheet_*.png 전부
+  python3 tools/art/sheets.py                          # art/inbox/sheet_*.png 전부 (미리보기 전용 요청 — preview_only·*_mounted — 은 건너뛴다)
   python3 tools/art/sheets.py art/inbox/sheet_captain_blademaster.png
   python3 tools/art/sheets.py --realign [--dry-run] [sheet/monster/들늑대 ...]   # 등록된 시트의 공격·피격 칸 발 맞추기만 다시
   python3 tools/art/sheets.py --small-only art/inbox/sheet_captain_bard.png   # 등록된 시트에 작은 판(길드 홀용 0.4배 대기 띠)만 붙이기
@@ -1048,6 +1048,11 @@ def request_map():
     return out
 
 
+def preview_only(sid, req):
+    """게임에 넣지 않는 미리보기 요청인가: 요청서의 preview_only, 또는 id 가 *_mounted (로드릭 기마 — AGENTS.md)."""
+    return bool(req.get('preview_only')) or bool(sid and sid.endswith('_mounted'))
+
+
 def id_for(path, reqs):
     name = os.path.basename(path)
     base = re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', name)  # sheet_x_y@nai1.png → 같은 요청
@@ -1388,6 +1393,7 @@ def main():
     if not os.path.exists(REGISTER) and not a.no_register:
         sys.exit('tools/art/register_sheet.py 가 없다 (--no-register 로 시트만 만들 수 있다)')
     # 기본: art/inbox/sheet_*.png. 이름에 @ 가 붙은 후보(sheet_x_y@123.png)는 직접 지정할 때만.
+    a.inputs_given = bool(a.inputs)
     inputs = a.inputs or sorted(p for p in glob.glob(os.path.join(INBOX, 'sheet_*.png')) if '@' not in os.path.basename(p))
     a.inputs = inputs
     if not inputs:
@@ -1396,8 +1402,21 @@ def main():
     if a.id and len(inputs) != 1:
         sys.exit('--id 는 입력이 하나일 때만 쓸 수 있다')
     reqs = request_map()
-    ok = bad = 0
+    ok = bad = skipped = 0
     for p in inputs:
+        req = reqs.get(re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', os.path.basename(p))) or {}
+        # 미리보기 전용 요청(preview_only, *_mounted — AGENTS.md 「*_mounted 미리보기는 변환하지 않는다」): 기본 일괄 처리에서는 건너뛰고,
+        # 파일을 직접 지정해도 --dry-run 으로만 (등록하지 않는다). 등록된 본 시트(sheet/captain/lancer)는 건드리지 않는다
+        pid = a.id or id_for(p, reqs)
+        if preview_only(pid, req):
+            if not a.inputs_given:
+                log(f'{p}: 미리보기 전용 요청({pid}) — 일괄 처리에서 건너뛴다 (보려면 파일을 직접 지정하고 --dry-run)')
+                skipped += 1
+                continue
+            if not a.dry_run:
+                log(f'{p}: 미리보기 전용 요청({pid}) — 변환·등록하지 않는다. 미리보기만이라면 --dry-run')
+                bad += 1
+                continue
         why = novelai_draft_reason(p)
         if why:
             if not a.allow_draft:
@@ -1420,7 +1439,7 @@ def main():
             log(f'{p}: id 를 알 수 없다 (요청서에 없는 파일 이름) — --id 로 지정할 것')
             bad += 1
             continue
-        sup = (reqs.get(re.sub(r'@[A-Za-z0-9-]+(?=\.png$)', '', os.path.basename(p))) or {}).get('superseded_by')
+        sup = req.get('superseded_by')
         if sup and not a.id:
             log(f'{p}: 이 요청({sid})은 멈췄다 — {sup}. 등록하면 같은 id 의 전투 시트를 덮는다 (꼭 해야 하면 --id 와 다른 이름으로)')
             bad += 1
@@ -1429,7 +1448,7 @@ def main():
             ok += 1
         else:
             bad += 1
-    log(f'완료 {ok}, 실패 {bad}')
+    log(f'완료 {ok}, 실패 {bad}' + (f', 건너뜀 {skipped} (미리보기 전용)' if skipped else ''))
     return 1 if bad else 0
 
 

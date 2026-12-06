@@ -21,6 +21,9 @@ const BattleSym = (() => {
   const PX0 = 16, PSX = 1.9, PY0 = 62, PSY = 3;
   const PITCH = { x: 6, y: 44, w: 628, h: 306 };
   const HEAD_H = 40;
+  // 좁은 화면(휴대폰)은 판 아래에 기술 이름 줄을 둔다 (12-06): 판이 약 360px 로 줄어 시전자 곁 이름표가 몰린 부대의 기호를 덮었다.
+  // 줄 높이는 늘 같다 (기술을 쓸 때마다 화면이 들썩이지 않게). 시전자는 판 위의 시전 파동·고리로 보인다
+  const STRIP_H = 30;
   const TRAIL_N = 13;                // 자취: 최근 13틱 (0.65초)
   const NB = 10;                     // 전선을 잴 세로 칸 수
   const FONT = 'Galmuri11, monospace';
@@ -413,7 +416,7 @@ const BattleSym = (() => {
     const downSeen = new Set();
     let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
-    let lastClock = null, scale = 0, layer = null, ring = null;
+    let lastClock = null, scale = 0, layer = null, ring = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
@@ -447,11 +450,14 @@ const BattleSym = (() => {
         else if (f.kind === 'hit') fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
         else if (f.kind === 'ult') {
-          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 이름표 「궁극기 — 이름」 + 판 위쪽 띠 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
+          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
+          // 시전자 이름표는 짧게(기술 이름만), 그리고 자기 띠가 떠 있는 동안은 숨긴다 — 같은 궁극기가 띠와 이름표로 두 번 보였다 (12-06).
+          // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
+          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 };
           fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
-          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.name}`, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: 3 });
-          banners.push({ text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 });
+          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
+          banners.push(ban);
         }
       }
       const flying = new Set(st.shots);
@@ -504,9 +510,9 @@ const BattleSym = (() => {
     function fitCanvas(cvs) {
       const css = cvs.clientWidth || CW;
       const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-      const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3);
-      if (want !== scale || cvs.width !== CW * want) {
-        scale = want; cvs.width = CW * want; cvs.height = CH * want;
+      const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3), sp = css < 480 ? STRIP_H : 0;
+      if (want !== scale || sp !== strip || cvs.width !== CW * want) {
+        scale = want; strip = sp; cvs.width = CW * want; cvs.height = (CH + strip) * want;   // 캔버스 높이가 바뀌면 화면 높이도 비율대로 (CSS aspect-ratio auto)
         layer = null; ring = null;
       }
       return css;
@@ -898,6 +904,8 @@ const BattleSym = (() => {
         if (!g.routed && Math.abs(cxk(want) - want) <= 6) cands.push([want, A.cy]);
         cands.push([A.cx, A.top - h / 2 - 8], [A.cx, A.bottom + h / 2 + 8]);
         if (!g.routed) for (let i = 1; i <= 3; i++) cands.push([want, A.cy - (h + 2) * i], [want, A.cy + (h + 2) * i]);
+        // 좁은 화면: 덩어리 위·아래로 한두 칸 더 (몰린 판에서 기호를 덜 덮는 자리)
+        if (big > 1) for (let i = 1; i <= 2; i++) cands.push([A.cx, A.top - h / 2 - 8 - (h + 2) * i], [A.cx, A.bottom + h / 2 + 8 + (h + 2) * i]);
         let x = cxk(cands[0][0]), y = cyk(cands[0][1]), best = Infinity;
         for (const [qx, qy] of cands) {
           const bx = cxk(qx), by = cyk(qy), b = { x: bx - w / 2, y: by - h / 2, w, h };   // w 는 문장 자리(cw)까지 넣은 폭
@@ -905,11 +913,13 @@ const BattleSym = (() => {
           if (cost < best - 0.5) { best = cost; x = bx; y = by; }
           if (cost === 0) break;
         }
-        const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), g.routed ? 0.8 : 0.92);
+        // 좁은 화면에서 어느 자리도 기호를 비키지 못하면 이름표를 옅게 (밑의 기호가 비친다)
+        const fade = big > 1 && hitArea({ x: x - w / 2, y: y - h / 2, w, h }, unitBoxes) > 0 ? 0.62 : 1;
+        const box = pill(c, str, x + cw / 2, y, size, g.routed ? '#c8c8c8' : SIDE[g.side].light, shade.get(g), (g.routed ? 0.8 : 0.92) * fade);
         if (cCv) {
           const bx = box.x - cs - 2;
-          c.globalAlpha = g.routed ? 0.6 : 0.92; c.fillStyle = DARK; c.fillRect(Math.round(bx), Math.round(y - h / 2), cs + 2, h);
-          c.globalAlpha = g.routed ? 0.6 : 1; c.imageSmoothingEnabled = true; c.drawImage(cCv, bx + 1, y - cs / 2, cs, cs); c.globalAlpha = 1;
+          c.globalAlpha = (g.routed ? 0.6 : 0.92) * fade; c.fillStyle = DARK; c.fillRect(Math.round(bx), Math.round(y - h / 2), cs + 2, h);
+          c.globalAlpha = (g.routed ? 0.6 : 1) * fade; c.imageSmoothingEnabled = true; c.drawImage(cCv, bx + 1, y - cs / 2, cs, cs); c.globalAlpha = 1;
           placed.push({ x: bx, y: box.y, w: box.w + cs + 2, h: box.h });
         } else placed.push(box);
       });
@@ -917,9 +927,12 @@ const BattleSym = (() => {
 
       // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색
       tags = tags.filter((L) => clock - L.t0 < L.dur);
+      // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
+      const shown = tags.filter((L) => !(L.ban && L.ban === ban));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
-      const keep = big > 1 ? new Set([...tags.filter((L) => L.major).slice(-3), ...tags.filter((L) => !L.major).reverse()].slice(0, 3)) : null;
-      tags.forEach((L) => {
+      const keep = big > 1 ? new Set([...shown.filter((L) => L.major).slice(-3), ...shown.filter((L) => !L.major).reverse()].slice(0, 3)) : null;
+      // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
+      if (!strip) shown.forEach((L) => {
         if (keep && !keep.has(L)) return;
         const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
@@ -971,6 +984,30 @@ const BattleSym = (() => {
       if (ban) {
         const age = clock - ban.t0, a = age < ban.dur * 0.75 ? 1 : 1 - (age - ban.dur * 0.75) / (ban.dur * 0.25);
         pill(c, ban.text, CW / 2, banY, banSize, ban.side === 0 ? GOLD : '#ff9a8a', ban.side === 0 ? GOLD : SIDE[1].main, clamp(a, 0, 1));
+      }
+
+      // 기술 이름 줄 (좁은 화면, 12-06): 판 아래 한 줄에 오래된 것부터 왼쪽으로. 왼쪽 띠 색 = 시전자 부대 색 (판의 덩어리·현황판 색 칸과 같다).
+      // 이름 있는 인물은 「누구 기술」, 자리가 모자라면 기술 이름만, 그래도 모자라면 오래된 것부터 뺀다
+      if (strip) {
+        c.fillStyle = '#0d1216'; c.fillRect(0, CH, CW, strip);
+        c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(PITCH.x, CH, PITCH.w, 1);
+        label(c, '기술', 10, CH + strip / 2 + 5, 14, 'rgba(244,241,234,0.4)', 'left');
+        const size = 18, x0 = 52, room = CW - x0 - 6, gap = 6;
+        c.font = `bold ${size}px ${FONT}`;
+        let list = shown.filter((L) => !keep || keep.has(L)).sort((p, q) => p.t0 - q.t0);
+        const txt = (L, who) => (who && L.u.named ? `${L.u.named} ${L.text}` : L.text);
+        const width = (ls, who) => ls.reduce((s, L) => s + c.measureText(txt(L, who)).width + 10 + gap, -gap);
+        const who = width(list, true) <= room;
+        while (list.length > 1 && width(list, who) > room) list = list.slice(1);
+        let px = x0;
+        list.forEach((L) => {
+          const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
+          const t1 = txt(L, who), w = c.measureText(t1).width + 10;
+          const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
+          pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(L.u.g) || L.color, clamp(a, 0, 1));
+          px += w + gap;
+        });
+        c.globalAlpha = 1;
       }
 
       if (endLabel) {

@@ -527,7 +527,13 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .troop-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7ed37e; transition: width .2s; }
 .troops.side-enemy .troop-bar i { background: #ef6a6a; }
 .troop-cnt { text-align: right; }
-.battle-ticker { min-height: 30px; font-size: 11px; display: flex; flex-direction: column; justify-content: flex-end; }
+.battle-ticker { flex: 1 1 0; min-width: 0; align-self: center; max-height: 26px; overflow: hidden; font-size: 11px; line-height: 13px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; }
+.battle-ticker div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 좁은 화면: 단추 옆 자리가 좁아 가장 새 소식 하나를 두 줄까지 */
+@media (max-width: 520px) {
+  .battle-ticker div:not(:last-child) { display: none; }
+  .battle-ticker div { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+}
 .battle-ticker .good { color: var(--gold); }
 .battle-ticker .bad { color: var(--bad); }
 .troop.broken { opacity: .5; }

@@ -4095,8 +4095,10 @@ const Battle = (() => {
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
       applyView();
     }
-    foot.append(...[speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, legend, ticker, roster, foot].filter(Boolean));
+    // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
+    // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
+    foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
+    wrap.append(...[head, stage, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
