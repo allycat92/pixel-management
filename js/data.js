@@ -196,14 +196,14 @@ const FACILITIES = {
 // ───────── 길드 스태프 (스카우팅 판만 — docs/plans/2026-12-07_scouting_recruit.md §5, v3 짝) ─────────
 // 시설마다 한 자리(fac 이 1단계 이상이면 열림). 효과는 그 시설 효과 위에 붙는 작은 독립 항 — 시설 단계·설명·표는 그대로.
 // fx[항목] = [견습, 숙련, 명인]. 상한(출정 피로 합 0.5 · 훈련 ×1.3 · 스카우트 5명)은 SCOUT_RULES.staff.limits. 주급·계약금·찾는 길은 SCOUT_RULES.staff (js/unit_rules.js)
-//   keeper    관리인   길드 여관  정산 사기 +1/+2/+3 · 집 피로 회복 +2/+4/+6/일 · 숙련부터 calm                   (P2 — 아직 효과 없음)
+//   keeper    관리인   길드 여관  주급을 다 받은 정산 날 집 단원 사기 +1/+2/+3 (morale) · 집 피로 회복 +2/+4/+6/일 (rest, 다친 단원도) · 숙련부터 calm
 //   secretary 비서     사무실     새 얼굴 응집력 −6 → −4/−2/0 (coh) · 창설 응집력 20 → 25/30/35 (found) · 카드 남은 날 +1/+2/+3 (hold)
 //   trainer   사범     훈련장     천장 아래·대장 아닌 대원 훈련 경험치 ×1.1/×1.2/×1.3 (xp)
 //   medic     의무관   의무실     부상 회복 의무실 항 +0.15/+0.30/+0.45 (heal) · 출정 피로 −4/−8/−12% (march, 의무실과 합쳐 상한 50%)
 //   clerk     접수원   길드 접수대 본거지 주간 지원자 +1/+1/+2 (home) · 숙련부터 띠 한 칸 좁게 (narrow, 최소 2글자) · 명인 숙련병 스카우트 +1명 (send)
-//   informant 정보상   의뢰 게시판 일반 의뢰 자리 +1/+2/+3 · 숙련부터 영웅 소문 ×1.25                               (P2 — 아직 효과 없음)
-//   merchant  전속상인 유통망     상점 진열 +2/+3/+4 · 명인 상점 최대 등급 +1 (전리품에는 안 붙음)                  (P2 — 아직 효과 없음)
-// text(fx, a, b): 등급 a~b 띠의 효과 글 (a === b 면 한 등급) — 숫자는 fx 표에서만 읽는다 (Game.staffText). P1.5 는 SCOUT_RULES.staff.live 의 4역만 카드로 나오고 효과가 붙는다
+//   informant 정보상   의뢰 게시판 일반 의뢰 자리 +1/+2/+3 (slots) · 숙련부터 영웅 소문 ×1.25 (hero — Game.scoutInformantMul)
+//   merchant  전속상인 유통망     상점 진열 +2/+3/+4 (shelf) · 명인 상점 최대 등급 +1 (tier — Game.shopTierShown, 전리품에는 안 붙음)
+// text(fx, a, b): 등급 a~b 띠의 효과 글 (a === b 면 한 등급) — 숫자는 fx 표에서만 읽는다 (Game.staffText). SCOUT_RULES.staff.live 의 역할만 카드로 나오고 효과가 붙는다 (P2 부터 7역)
 const STAFF_GRADES = ['견습', '숙련', '명인'];
 // 띠 글: 배열 arr 의 a~b 칸 (같으면 한 값). f 로 글자를 만든다
 const staffRange = (arr, a, b, f = String) => (f(arr[a]) === f(arr[b]) ? f(arr[a]) : `${f(arr[a])}~${f(arr[b])}`);

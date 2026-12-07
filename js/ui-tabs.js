@@ -1170,12 +1170,12 @@
     const s = Game.state, sc = Game.scoutState(), wk = Game.scoutWeek() + 1;
     const list = sc.list.slice();
     // 경쟁 → 스카우트(숙련) → 본거지·수소문 순, 같은 무리 안에서는 기한이 짧은 순 (목록 순서는 유지)
-    const rank = (p) => (p.rival ? 0 : p.src === 'send' ? 1 : 2);
+    const rank = (p) => (p.rival ? 0 : p.src === 'send' || p.src === 'hunt' ? 1 : 2);
     list.sort((a, b) => rank(a) - rank(b) || a.until - b.until);
     const dp = Game.daysToPayday();
     root.append(el('div', { class: 'panel-head mt scout-head' },
       el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
-      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
     // (P1.5) 길드 스태프 카드 (s.staff 판만): 경쟁 지원자 다음, 다른 지원자 앞 (§4.6 ⑩). 기한이 짧은 순
     const staff = Game.staffOn() ? Game.staffCards().slice().sort((a, b) => a.until - b.until) : [];
@@ -1190,31 +1190,42 @@
         onclick: () => { const r = Game.scoutRefresh(); if (r) { UI.toast(`신병 지원자 ${r.length}명을 더 찾았습니다.`); Game.emit(); } } },
         icon('coin'), ` ${rc} 다시 수소문`),
       el('span', { class: 'small muted', text: rl > 0 ? `신병 ${SCOUT_RULES.refresh.n}명 · 이번 주 ${rl}번 남음` : '이번 주 수소문을 다 썼습니다' })));
-    // 숙련병 스카우트 (P1: 본거지 하나)
-    const lv = Game.scoutLevel(), n = Game.scoutSendCount(), fee = Game.scoutSendCost(), days = SCOUT_RULES.send.days;
+    // 숙련병 스카우트 (P2: 본거지 + 지부 지역 거점 — 한 주에 랭크 표의 거점 수까지, §7.7 한 줄씩) · 대륙 수배 (랭크 B 부터)
+    const lv = Game.scoutLevel(), cap = Game.scoutSiteCap(), used = Game.scoutSitesUsed(), allSites = Game.scoutSites();
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '숙련병 스카우트' }),
-      el('span', { class: 'muted small', text: `거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착한 날 포함 ${SCOUT_RULES.keep + 1}일 머묾` })));
-    const sites = Game.scoutSites().map((site) => {
-      const job = Game.scoutPending(site), sent = Game.scoutSentThisWeek(site);
-      const reg = Game.scoutRegionName(Game.scoutSiteRegion(site));
-      const here = list.filter((p) => p.src === 'send' && p.site === site);
+      el('span', { class: 'muted small', text: `거점 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (랭크 S에 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}곳)` : ''} · 거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착한 날 포함 ${Game.scoutKeep() + 1}일 머묾` })));
+    const sendRow = (site) => {
+      const job = Game.scoutPending(site), sent = site === 'hunt' ? Game.scoutHuntedThisWeek() : Game.scoutSentThisWeek(site);
+      const hunt = site === 'hunt', I = Game.scoutSiteInfo(site), stop = !hunt && I.door === 'stop';
+      const fee = hunt ? Game.scoutHuntCost() : Game.scoutSendCost(site), n = hunt ? SCOUT_RULES.hunt.n : Game.scoutSendCount(site), days = I.days;
+      const block = hunt ? Game.scoutHuntBlock() : Game.scoutSendBlock(site);
+      const here = list.filter((p) => (hunt ? p.src === 'hunt' : p.src === 'send' && p.site === site));
       let state;
       if (job) state = el('span', { class: 'chip warn scout-state', text: `돌아오는 중 · ${Math.max(1, job.at - s.day)}일 뒤 ${job.n}명` });
-      else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: '이번 주 보냄' });
-      else state = el('button', { class: 'btn primary small', disabled: s.gold < fee ? 'disabled' : null,
-        onclick: () => { const r = Game.scoutSend(site); if (r) { UI.toast(`숙련병 스카우트 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
-        icon('coin'), ` ${fee} 보내기`);
-      return el('div', { class: 'card scout-send' },
+      else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: hunt ? '이번 주 수배함' : '이번 주 보냄' });
+      else if (stop) state = el('span', { class: 'chip scout-state muted', text: '멈춤' });
+      else state = el('button', { class: 'btn primary small', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
+        onclick: () => { const r = hunt ? Game.scoutHunt() : Game.scoutSend(site); if (r) { UI.toast(`${hunt ? '대륙 수배' : '숙련병 스카우트'} 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
+        icon('coin'), ` ${fee.toLocaleString()} ${hunt ? '수배' : '보내기'}`);
+      const head = hunt ? el('b', { text: '대륙 수배' }) : el('span', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), el('span', { class: 'muted', text: ` · ${Game.scoutRegionName(I.region)}` }));
+      const line = hunt ? '' : Game.scoutSiteLine(site, true);
+      const daysText = days === 2 ? '이틀' : days === 3 ? '사흘' : `${days}일`;
+      const sub = job ? `숙련 Lv ${job.lv} 기준 · ${job.n}명이 오는 중`
+        : sent ? `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`
+        : hunt ? `숙련 Lv ${lv} · ${n}명 · 뒷조사까지 · 스태프 1장 · ${daysText} 뒤`
+        : stop ? Game.scoutSiteLine(site)
+        : `숙련 Lv ${lv} 기준 · ${n}명 · ${daysText} 뒤 도착${line ? ` — ${line}` : ''}${block ? ` · ${block}` : ''}`;
+      return el('div', { class: `card scout-send${stop ? ' muted' : ''}` },
         el('div', { class: 'scout-send-top' },
-          el('div', { class: 'grow' },
-            el('div', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), reg ? el('span', { class: 'muted', text: ` · ${reg}` }) : null),
-            el('div', { class: 'small muted', text: job ? `숙련 Lv ${job.lv} 기준 · ${job.n}명이 오는 중`
-              : sent ? `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다` : `숙련 Lv ${lv} 기준 · ${n}명 · ${days === 2 ? '이틀' : `${days}일`} 뒤 도착` })),
+          el('div', { class: 'grow' }, el('div', {}, head), el('div', { class: 'small muted', text: sub })),
           state),
         here.length ? el('div', { class: 'small scout-arrived' }, el('span', { class: 'good', text: `도착 ${here.length}명: ` }),
           here.map((p) => `${CLASSES[p.cls].name} ${p.name}(${Game.prospectDaysLeft(p)}일)`).join(', '), el('span', { class: 'muted', text: ' — 위 목록 맨 위' })) : null);
-    });
+    };
+    const sites = allSites.map(sendRow);
+    if (Game.scoutHuntOpen()) sites.push(sendRow('hunt'));
+    Game.scoutLockedLines().forEach((t) => sites.push(el('p', { class: 'small muted scout-locked', text: t })));
     root.append(el('div', { class: 'scout-sites' }, sites));
   }
 
@@ -1234,7 +1245,7 @@
   T.shop = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
-      el('span', { class: 'muted small', text: `매주 새 물건 · 최대 ${TIERS[Game.shopMaxTier()].name} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
+      el('span', { class: 'muted small', text: `매주 새 물건 · 최대 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상 3일 즉시 회복 · 보유 ${s.herbs}개` })),

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 스카우팅 영입 P1 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8)
+// 스카우팅 영입 P1·P1.5·P2 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8·§5·§7)
 //   node tools/sim/scout_test.js            — 고정 굴림 검사 (실패가 있으면 종료 코드 1)
 //   node tools/sim/scout_test.js --bot      — 덧붙여 스카우팅 판 봇 한 판(120일, 봇 scoutBot base)이 죽지 않고 영입하는지 (봇 판 위의 불변식은 node tools/sim/endings.js 1 100 scout)
 // 보는 것: 1주차 지원자(직업 5개 보장·신병·이번 주 기한), 띠가 늘 진짜 등급을 품고 폭이 그대로인가, 보이는/숨은 특성, 호가·뒷조사·수소문·스카우트 값,
@@ -318,10 +318,10 @@ s.pendingReports = [];
   check(R.on === true && R.send.k === 1.3 && eq(R.send.n, [2, 3, 4]) && R.send.days === 2 && R.home.n === 5, 'SCOUT_KNOBS 는 깊이 합친다');
 }
 
-// ───── 13. 길드 스태프 (P1.5, §5) — 상태·카드·뒷조사·고용·교체·해고·정산·효과 4역·시장 → 사무실 ─────
+// ───── 13. 길드 스태프 (P1.5, §5) — 상태·카드·뒷조사·고용·교체·해고·정산·효과·시장 → 사무실. (P2) 효과는 7역 모두 ─────
 {
-  const LIVE = ['secretary', 'trainer', 'medic', 'clerk'];
-  const FAC = { secretary: 'barracks', trainer: 'training', medic: 'infirmary', clerk: 'tavern' };
+  const LIVE = ['keeper', 'secretary', 'trainer', 'medic', 'clerk', 'informant', 'merchant'];
+  const FAC = { keeper: 'dorm', secretary: 'barracks', trainer: 'training', medic: 'infirmary', clerk: 'tavern', informant: 'board', merchant: 'forge' };
   // 상태: 새 스카우팅 판만 s.staff = {}. 끈 판·시험판 조합·(c0) 짝·옛 저장에는 없다
   {
     const Bo = boot({});
@@ -344,7 +344,7 @@ s.pendingReports = [];
   check(eq(Object.values(ROLES).map((r) => r.fac), ['dorm', 'barracks', 'training', 'infirmary', 'tavern', 'board', 'forge']), '시설마다 한 자리');
   check(eq(Object.values(ROLES).map((r) => r.name), ['관리인', '비서', '사범', '의무관', '접수원', '정보상', '전속상인']), '역할 이름 (v3)');
   check(eq(GR, ['견습', '숙련', '명인']) && eq(V(B, 'SCOUT_RULES.staff.wage'), [50, 200, 550]) && [0, 1, 2].map((g) => G.staffFeeOf(g)).join() === '200,800,2200', '등급·주급 50/200/550·계약금 ×4');
-  check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), 'P1.5 효과 4역');
+  check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), '(P2) 효과 7역 모두');
   const tx = [G.staffText('trainer', 1), G.staffText('trainer', 0, 1), G.staffText('medic', 2), G.staffText('secretary', 0), G.staffText('clerk', 0, 1), G.staffText('clerk', 2)];
   check(eq(tx, ['천장 아래 훈련 경험치 +20%', '천장 아래 훈련 경험치 +10~20%', '부상 회복 +45% · 출정 피로 −12% (의무실과 합쳐 최대 50%)',
     '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 카드 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
@@ -391,7 +391,7 @@ s.pendingReports = [];
   ss.facilities.dorm = 3; ss.facilities.board = 3; ss.facilities.forge = 3;
   Gs.scoutWeekly();
   check(ss.scout.staffCards.length === 0, '랭크 F: 카드 없음');
-  // 많이 만들어 본다: 역할은 효과 4역만, 4역 모두 나옴, 띠는 진짜 등급을 품음, 이름이 대원·지원자와 겹치지 않음
+  // 많이 만들어 본다: 역할은 효과 역할만, 7역 모두 나옴, 띠는 진짜 등급을 품음, 이름이 대원·지원자와 겹치지 않음
   {
     const seen = {}; let bad = 0;
     for (let i = 0; i < 400; i++) {
@@ -402,14 +402,15 @@ s.pendingReports = [];
       const b = Gs.staffBand(c);
       if (!c.known && (b.lo !== lo || b.hi !== hi || b.text !== `${GR[lo]}~${GR[hi]}`)) bad++;
     }
-    check(bad === 0 && LIVE.every((k) => seen[k] > 40), `카드 역할 = 4역만 · 띠 맞음 ${JSON.stringify(seen)} (${bad} 어긋남)`);
+    // (P2) 본거지(왕관령) 특기 접수원 × regionMul 3: 접수원 9 · 나머지 3 → 접수원 약 1/3
+    check(bad === 0 && LIVE.every((k) => seen[k] > 20) && seen.clerk > 100 && seen.clerk < 170, `카드 역할 = 7역 · 띠 맞음 · 본거지 특기 접수원 ×3 ${JSON.stringify(seen)} (${bad} 어긋남)`);
   }
-  // 빈 자리·높일 자리 ×3: 사범만 명인으로 차 있고 띠가 견습이면 사범 몫은 1/(1+3×3)
+  // 빈 자리·높일 자리 ×3: 사범만 명인으로 차 있고 띠가 견습이면 사범 몫은 1/(1 + 3×5 + 9) (P2: 7역, 본거지 특기 접수원 ×3 더)
   {
     ss.staff.trainer = { name: '시험', look: {}, g: 2, wage: 550, origin: 'crownlands', day: 1, from: 'home' };
     let tr = 0;
     for (let i = 0; i < 1000; i++) if (Gs.makeStaffCard(V(Bs, `Stats.mix(56, ${i})`), 'home', 'home', 0, 0).role === 'trainer') tr++;
-    check(tr > 60 && tr < 150, `찬 자리(높일 수 없음)는 뽑기 ×1, 나머지 ×3 (사범 ${tr}/1000, 기대 100)`);
+    check(tr > 20 && tr < 65, `찬 자리(높일 수 없음)는 뽑기 ×1, 나머지 ×3 (사범 ${tr}/1000, 기대 40)`);
     // 화면: 띠 끝이 지금 등급 이하인 카드는 「나아지지 않음」 — 배지 수(staffCardCount)에서 빠진다
     const up = Gs.makeStaffCard(V(Bs, 'Stats.mix(56, 9001)'), 'home', 'home', 0, 0);
     up.role = 'trainer'; up.until = ss.day + 3; ss.scout.staffCards = [up];
@@ -469,10 +470,10 @@ s.pendingReports = [];
   // 효과: 자리 사람 g 로 바로 넣어 본다
   const put = (role, g) => { ss.staff[role] = { name: `${role}${g}`, look: {}, g, wage: [50, 200, 550][g], origin: 'crownlands', day: ss.day, from: 'home' }; };
   {
-    // 효과 없는 역할 (P2): 넣어도 0
+    // (P2) 관리인·정보상·전속상인도 효과와 시설 줄이 있다 (자세한 값은 14절)
     put('keeper', 2); put('informant', 2); put('merchant', 2);
-    check(Gs.staffFx('keeper', 'rest') === 0 && Gs.staffFx('informant', 'slots') === 0 && Gs.staffFx('merchant', 'shelf') === 0, '관리인·정보상·전속상인은 P1.5 에서 효과 0');
-    check(Gs.staffSeatLine('dorm') === null && Gs.staffSeatLine('forge') === null, '효과 없는 역할은 시설 줄 없음');
+    check(Gs.staffFx('keeper', 'rest') === 6 && Gs.staffFx('informant', 'slots') === 3 && Gs.staffFx('merchant', 'shelf') === 4, '(P2) 관리인·정보상·전속상인 명인 효과');
+    check(Gs.staffSeatLine('dorm').kind === 'on' && Gs.staffSeatLine('forge').kind === 'on' && /한스|merchant2\(merchant2 상단\)/.test(Gs.staffSeatLine('forge').text), `(P2) 7역 모두 시설 줄 (${Gs.staffSeatLine('forge').text})`);
     delete ss.staff.keeper; delete ss.staff.informant; delete ss.staff.merchant;
     // 의무관: 출정 피로 (의무실과 합쳐 상한 0.5)
     ss.facilities.infirmary = 5;
@@ -545,7 +546,7 @@ s.pendingReports = [];
     ss.facilities.training = 1; ss.facilities.tavern = 1; ss.facilities.infirmary = 1;
     check(Gs.staffWageTotal() === 800 && Gs.paydayTotal() === Gs.weeklyWageTotal() + Gs.weeklyUpkeepTotal() + Gs.backPayTotal() + 800, 'paydayTotal 에 스태프 주급');
     check(Gs.memberPaydayTotal() === Gs.paydayTotal() - 800, 'memberPaydayTotal = 단원 몫 (유예 안내가 견주는 값)');
-    check(eq(Gs.staffSummary(), { n: 3, max: 4, wage: 800 }), `staffSummary ${JSON.stringify(Gs.staffSummary())}`);
+    check(eq(Gs.staffSummary(), { n: 3, max: 7, wage: 800 }), `staffSummary ${JSON.stringify(Gs.staffSummary())}`);
     const need = 1000;
     ss.gold = need + 300;
     const paid = noRandom(Bs, () => Gs.staffPayday(need), '스태프 정산');
@@ -598,8 +599,276 @@ s.pendingReports = [];
     }
     check(seenCards >= 10 && hired >= 3 && maxCards <= V(B5, 'SCOUT_RULES.staff.listMax'), `120일: 카드 ${seenCards}장 · 고용 ${hired} · 최대 ${maxCards}장`);
     check(s5.log.some((l) => /스태프 주급 \d+ 지급/.test(l.text)), '120일: 스태프 정산 일지');
-    check(Object.keys(s5.staff).every((k) => LIVE.includes(k)), '고용한 역할은 4역뿐');
+    check(Object.keys(s5.staff).every((k) => LIVE.includes(k)), '고용한 역할은 효과 역할뿐');
   }
+}
+
+// ───── 14. (P2 엔진 A) K1 랭크 · K2 지부 거점 · K3 세력 문 · 대륙 수배 · 경쟁 · 관리인·정보상·전속상인 · 고리 (§5.2·§7.1–7.4·§7.7) ─────
+{
+  const B7 = boot({ unit: true, pace: true, scout: true }, 77);
+  const G7 = B7.G;
+  G7.newGame('battle');
+  G7.chooseStarter(V(B7, 'STARTER_CAPTAINS')[0]);
+  const s7 = G7.state;
+  s7.pendingReports = [];
+  const RG = V(B7, 'SCOUT_RULES.region'), REGS = V(B7, 'SCOUT_REGIONS'), PROV = V(B7, 'PROVINCES'), PK = V(B7, 'PROVINCE_KEYS');
+  // 지역 표: 12곳 · 직업 키 · 스태프 특기 7역 모두 · 날 = 2 + max(0, 지역 최저 등급 − 1)
+  {
+    const minTier = (r) => Math.min(...PK.filter((p) => PROV[p].region === r).map((p) => PROV[p].tier));
+    const cls = Object.keys(V(B7, 'CLASSES'));
+    check(eq(Object.keys(RG).sort(), REGS.slice().sort()) && REGS.length === 12 && REGS.every((r) => V(B7, `!!WORLD.regions[${JSON.stringify(r)}]`)), 'K2 지역 표 12곳 = 세계 지역');
+    check(REGS.every((r) => !RG[r].cls || RG[r].cls.every((c) => cls.includes(c))), 'K2 지역 직업 키');
+    check(eq([...new Set(REGS.map((r) => RG[r].staff))].sort(), ['clerk', 'informant', 'keeper', 'medic', 'merchant', 'secretary', 'trainer']), 'K2 스태프 특기: 7역 모두 한 곳 이상');
+    const bad = REGS.filter((r) => r !== 'crownlands' && RG[r].days !== 2 + Math.max(0, minTier(r) - 1));
+    check(!bad.length, `K2 날 = 2 + max(0, 최저 등급 − 1) ${bad.join()}`);
+    check(eq(REGS.filter((r) => RG[r].cls && RG[r].cls.length === 2).length, 10) && eq(RG.spine.cls, ['warrior']), 'K2 직업 2개 (용의 등뼈만 전사 하나, 왕관령은 5직업)');
+  }
+  const rk = G7.rankIndex;
+  const setRank = (i) => { G7.rankIndex = () => i; };
+  // K1: rankHi = 지금까지 가장 높은 랭크 (scoutDaily 가 적음), 표
+  {
+    setRank(3);
+    G7.nextDay(); s7.pendingReports = [];
+    check(s7.scout.rankHi === 3 && G7.scoutRankHi() === 3, 'K1 rankHi 를 적는다');
+    setRank(1);
+    G7.nextDay(); s7.pendingReports = [];
+    check(s7.scout.rankHi === 3 && G7.scoutRankHi() === 3 && G7.scoutSiteCap() === 2, 'K1 랭크가 내려가도 rankHi 그대로 (거점 2곳)');
+    const caps = [0, 1, 2, 3, 4, 5, 6].map((i) => { s7.scout.rankHi = i; setRank(i); return [G7.scoutSiteCap(), G7.scoutHomeShown(), G7.scoutHuntOpen(), G7.scoutRankRow('poach')]; });
+    check(eq(caps.map((c) => c[0]), [1, 1, 2, 2, 3, 3, 4]) && eq(caps.map((c) => c[1]), [1, 1, 1, 2, 2, 2, 2]) && eq(caps.map((c) => c[2]), [false, false, false, false, true, true, true])
+      && eq(caps.map((c) => c[3]), [1, 1, 1, 1, 0.9, 0.8, 0.7]), `K1 표 (거점 수·보이는 특성·대륙 수배·경쟁 배율) ${JSON.stringify(caps)}`);
+    s7.scout.rankHi = 3; setRank(3);
+    noRandom(B7, () => G7.scoutWeekly(), '주간 목록 (랭크 C)');
+    const home = s7.scout.list.filter((p) => p.src === 'home');
+    check(home.every((p) => p.shown === Math.min(2, p.traits.length)), 'K1 랭크 C: 본거지 지원자 보이는 특성 +1');
+    check(G7.scoutRankLine().startsWith('랭크 C · 거점 2곳 · 스태프 숙련까지'), `K1 머리 줄: ${G7.scoutRankLine()}`);
+    check(eq(G7.scoutLockedLines(), ['대륙 수배 — 랭크 B부터', '명인 스태프 — 랭크 B 대륙 수배부터', '거점 3곳 — 랭크 B부터']), `K1 잠긴 줄 ${JSON.stringify(G7.scoutLockedLines())}`);
+  }
+  // K2: 지부가 있는 지역이 거점 (본거지 지역 지부는 본거지에 묶임). 날·값·직업 2개·같은 지역 지부 2곳 +1
+  const provIn = (r) => PK.filter((p) => PROV[p].region === r && p !== V(B7, 'homeProvince()'));
+  const sv = provIn('silverwood'), sp = provIn('spine'), cw = provIn('crownlands');
+  s7.branches = {};
+  s7.branches[sv[0]] = true; s7.branches[sp[0]] = true; s7.branches[cw[0]] = true;
+  {
+    check(eq(G7.scoutSites(), ['home', 'silverwood', 'spine']), `K2 거점 = 본거지 + 지부 지역 ${JSON.stringify(G7.scoutSites())}`);
+    const I1 = G7.scoutSiteInfo('silverwood'), I2 = G7.scoutSiteInfo('spine'), Ih = G7.scoutSiteInfo('home');
+    check(I1.days === 2 && I1.feeMul === 1 && eq(I1.cls, ['archer', 'mage']) && I1.staffRole === 'medic' && I1.branches === 1, `K2 은빛 숲 ${JSON.stringify(I1)}`);
+    check(I2.days === 4 && Math.abs(I2.feeMul - 1.2) < 1e-9 && G7.scoutSendCost('spine') === Math.round(G7.scoutBase() * 1.2) && G7.scoutSendCost('home') === Math.round(G7.scoutBase()), `K2 용의 등뼈: 4일 · 값 ×1.2 (${G7.scoutSendCost('spine')})`);
+    check(Ih.days === 2 && Ih.feeMul === 1 && Ih.staffRole === 'clerk' && Ih.branches === 1 && Ih.extra === (Ih.door === 'perk' ? 1 : 0), `K2 본거지 (왕관령 지부는 본거지에 묶임) ${JSON.stringify(Ih)}`);
+    const n1 = G7.scoutSendCount('silverwood');
+    s7.branches[sv[1]] = true;
+    check(G7.scoutSendCount('silverwood') === n1 + 1 && /지부 2곳 \+1명/.test(G7.scoutSiteLine('silverwood')), `K2 같은 지역 지부 2곳 +1명 (${n1} → ${G7.scoutSendCount('silverwood')}) · ${G7.scoutSiteLine('silverwood')}`);
+    delete s7.branches[sv[1]];
+    check(/^궁수·마법사 · 의무관 잦음 · 2일$/.test(G7.scoutSiteLine('silverwood')), `K2 거점 줄: ${G7.scoutSiteLine('silverwood')}`);
+  }
+  // K3: 거점 주인 평판 — 45+ 덤 +1명, 0 미만·적대 멈춤 (본거지는 멈추지 않음)
+  const svOwner = G7.owner(sv[0]);
+  {
+    const st0 = s7.factions[svOwner] ? s7.factions[svOwner].standing : null;
+    if (st0 != null) {
+      s7.factions[svOwner].standing = 50;
+      const I = G7.scoutSiteInfo('silverwood');
+      check(I.door === 'perk' && I.extra === 1 && G7.scoutSendCount('silverwood') === G7.scoutSendCount('home') - G7.scoutSiteInfo('home').extra + 1 && / \+1명/.test(G7.scoutSiteLine('silverwood')), `K3 우호 45+: 거점 +1명 (${G7.scoutSiteLine('silverwood')})`);
+      s7.factions[svOwner].standing = -5;
+      check(G7.scoutSiteInfo('silverwood').door === 'stop' && /^멈춤: /.test(G7.scoutSiteLine('silverwood')) && /멈춤/.test(G7.scoutSendBlock('silverwood')), `K3 평판 0 미만: 멈춤 (${G7.scoutSiteLine('silverwood')})`);
+      s7.gold = 99999;
+      check(G7.scoutSend('silverwood') === undefined && !G7.scoutPending('silverwood'), 'K3 멈춘 거점으로 보낼 수 없다');
+      s7.factions[svOwner].standing = st0;
+    } else check(false, `은빛 숲 지부 주인 ${svOwner} 평판 칸 없음`);
+    const ho = G7.owner(V(B7, 'homeProvince()'));
+    const h0 = s7.factions[ho].standing;
+    s7.factions[ho].standing = -80;
+    check(G7.scoutSiteInfo('home').door === 'normal' && G7.scoutSendBlock('home') === '', 'K3 본거지는 주인이 적대여도 멈추지 않는다');
+    s7.factions[ho].standing = 50;
+    check(G7.scoutSiteInfo('home').extra === 1, 'K3 본거지 주인 우호 45+ 도 +1명');
+    s7.factions[ho].standing = h0;
+  }
+  // K1 거점 수 상한 + K2 도착 (세계 난수 없음) + 경쟁
+  {
+    s7.gold = 99999;
+    s7.scout.sent = {}; s7.scout.pending = [];
+    s7.scout.rankHi = 1; setRank(1);
+    const j0 = noRandom(B7, () => G7.scoutSend('home'), '본거지 보내기');
+    check(j0 && G7.scoutSend('silverwood') === undefined && /거점 1곳/.test(G7.scoutSendBlock('silverwood')), 'K1 랭크 E: 한 주 거점 1곳');
+    s7.scout.rankHi = 2; setRank(2);
+    const j1 = noRandom(B7, () => G7.scoutSend('silverwood'), '지부 보내기');
+    check(j1 && j1.at === s7.day + 2 && j1.n === G7.scoutSendCount('silverwood') && G7.scoutSend('spine') === undefined, `K1 랭크 D: 거점 2곳 (은빛 숲 ${j1 && j1.n}명, 용의 등뼈 막힘)`);
+    s7.day = j1.at; noRandom(B7, () => G7.scoutDaily(), '지부 도착');
+    const got = s7.scout.list.filter((p) => p.src === 'send' && p.site === 'silverwood');
+    check(got.length === j1.n && got.every((p) => ['archer', 'mage'].includes(p.cls) && p.level === j1.lv && p.origin === 'silverwood'), `K2 지부 지원자: 궁수·마법사만 · Ls · 출신 ${JSON.stringify(got.map((p) => [p.cls, p.level, p.origin]))}`);
+    check(s7.log.slice(0, 5).some((l) => /숙련병 스카우트가 돌아왔습니다 \(은빛 숲\)/.test(l.text)), 'K2 도착 일지에 지역');
+  }
+  // 경쟁: 많이 굴려 확률 ≈ (base + perGrade × g) × 랭크 배율, 이름은 시장, 기한 도착 + 3, 웃돈 ×1.25, 기한이 지나면 데려감
+  {
+    const Rv = V(B7, 'SCOUT_RULES.rival');
+    s7.scout.rankHi = 5; setRank(5);
+    let n = 0, exp = 0, badName = 0;
+    const names = new Set((s7.market || []).map((c) => c.name));
+    for (let i = 0; i < 2000; i++) {
+      const p = G7.makeProspect(V(B7, `Stats.mix(91, ${i})`), 'send', 'home', null, 20, 1, 99);
+      p.until = s7.day + 7;
+      exp += (Rv.base + Rv.perGrade * G7.gvIndex(p.gv)) * 0.8;
+      if (G7.scoutRivalRoll(p, null)) { n++; if (!(names.size ? names.has(p.rival.name) : p.rival.name === '다른 길드') || p.rival.until !== s7.day + 3 || p.until !== s7.day + 3) badName++; }
+    }
+    check(Math.abs(n - exp) < 4 * Math.sqrt(exp) && !badName, `경쟁 확률 (랭크 A ×0.8): ${n} / 기대 ${exp.toFixed(0)} · 이름·기한 (${badName} 어긋남)`);
+    const p = G7.makeProspect(V(B7, 'Stats.mix(92, 1)'), 'send', 'home', null, 20, 1, 99);
+    const a0 = G7.prospectAsk(p);
+    p.rival = { name: '시험 용병단', until: s7.day }; p.until = s7.day;
+    check(Math.abs(G7.prospectAsk(p) - a0 * 1.25) <= 1, `경쟁 웃돈 ×1.25 (${a0} → ${G7.prospectAsk(p)})`);
+    s7.scout.list.push(p);
+    const pc = s7.scout.st.poached;
+    s7.day++; G7.scoutDaily();
+    check(s7.scout.st.poached === pc + 1 && !G7.scoutFind(p.key) && s7.log.some((l) => /시험 용병단이 .*데려갔습니다/.test(l.text)), '경쟁 기한이 지나면 데려감 (일지·poached)');
+  }
+  // 대륙 수배: 랭크 B 부터, 주 1번, 3V, 사흘 뒤 4명, 다 공개(한 글자 띠), best-of-2, 스태프 카드 1장 (B 숙련~명인 · A 명인, 다 공개)
+  {
+    s7.scout.rankHi = 3; setRank(3);
+    s7.scout.hunt = -1;
+    check(G7.scoutHunt() === undefined && /랭크 B부터/.test(G7.scoutHuntBlock()), '대륙 수배: 랭크 C 에서는 막힘');
+    s7.scout.rankHi = 4; setRank(4);
+    s7.gold = 99999;
+    const g0 = s7.gold, fee = G7.scoutHuntCost();
+    check(fee === Math.round(3 * G7.scoutBase()), `대륙 수배 값 3V (${fee})`);
+    const job = noRandom(B7, () => G7.scoutHunt(), '대륙 수배');
+    check(job && job.n === 4 && job.at === s7.day + 3 && s7.gold === g0 - fee && G7.scoutHunt() === undefined, '대륙 수배: 4명 · 사흘 뒤 · 주 1번');
+    s7.scout.staffCards = [];
+    s7.facilities.dorm = s7.facilities.dorm || 1;
+    Object.keys(s7.facilities).forEach((k) => { if (!s7.facilities[k]) s7.facilities[k] = 1; });
+    s7.day = job.at;
+    noRandom(B7, () => G7.scoutDaily(), '대륙 수배 도착');
+    const got = s7.scout.list.filter((p) => p.src === 'hunt');
+    check(got.length === 4 && got.every((p) => p.known && p.shown === p.traits.length && G7.prospectBand(p).lo === G7.prospectBand(p).hi && p.level === job.lv && REGS.includes(p.origin)), `대륙 수배 지원자: 다 공개 · 한 글자 · 출신 ${JSON.stringify(got.map((p) => [G7.prospectBand(p).text, p.origin]))}`);
+    const hc = (s7.scout.staffCards || []).filter((c) => c.from === 'hunt');
+    check(hc.length === 1 && hc[0].known && hc[0].lo === 1 && hc[0].hi === 2 && hc[0].g >= 1, `대륙 수배 스태프 카드 1장 (랭크 B 숙련~명인, 다 공개) ${JSON.stringify(hc.map((c) => [c.role, c.g, c.lo, c.hi]))}`);
+    // best-of-2: 평균 등급이 오른다
+    let g1 = 0, g2 = 0;
+    for (let i = 0; i < 600; i++) {
+      g1 += G7.gvIndex(G7.makeProspect(V(B7, `Stats.mix(93, ${i})`), 'send', 'home', null, 20, 0, 99).gv);
+      g2 += G7.gvIndex(G7.makeProspect(V(B7, `Stats.mix(93, ${i})`), 'hunt', 'hunt', null, 20, 0, 99, 2).gv);
+    }
+    check(g2 > g1 * 1.08, `best-of-2: 평균 등급 ${(g1 / 600).toFixed(2)} → ${(g2 / 600).toFixed(2)}`);
+    s7.scout.rankHi = 5; setRank(5);
+    s7.scout.staffCards = [];
+    const c5 = G7.staffScoutHunt({ site: 'hunt', wk: 99 });
+    check(c5 && c5.g === 2 && c5.known, '대륙 수배 스태프 카드 랭크 A: 명인');
+    s7.scout.staffCards = [];
+  }
+  // 지부가 닫히면 그 거점의 돌아오는 스카우트·지원자·스태프 카드를 지운다 (일지)
+  {
+    s7.scout.sent = {}; s7.scout.rankHi = 6; setRank(6);
+    const j = G7.scoutSend('spine');
+    s7.scout.list.push({ ...s7.scout.list[0], key: 'pX', src: 'send', site: 'spine', until: s7.day + 5, rival: null });
+    check(j && G7.scoutPending('spine'), '용의 등뼈로 보냄');
+    delete s7.branches[sp[0]];
+    noRandom(B7, () => G7.scoutDaily(), '닫힌 거점');
+    check(!G7.scoutPending('spine') && !G7.scoutFind('pX') && !G7.scoutSites().includes('spine') && s7.log.some((l) => /용의 등뼈 지부가 닫혀/.test(l.text)), '지부가 닫히면 거점의 스카우트·지원자를 잃는다');
+  }
+  // 스태프 카드: 거점 특기 역할 × regionMul (은빛 숲 = 의무관)
+  {
+    Object.keys(s7.facilities).forEach((k) => { s7.facilities[k] = 2; });
+    s7.staff = {};
+    const cnt = (site) => { let n = 0; for (let i = 0; i < 1400; i++) if (G7.makeStaffCard(V(B7, `Stats.mix(94, ${i})`), 'send', site, 0, 1).role === 'medic') n++; return n; };
+    const a = cnt('silverwood'), b = cnt('hunt');
+    check(a > 390 && a < 545 && b > 130 && b < 280, `거점 특기 ×3: 은빛 숲 의무관 ${a}/1400 (기대 467 = 9/27) · 대륙 수배 ${b}/1400 (기대 200)`);
+  }
+  // 엔진 B 고리: scoutSpecials(src, site, wk, job) · 영웅 문 배율 · 정보상
+  {
+    const calls = [];
+    G7.scoutSpecials = (src, site, wk) => calls.push([src, site, wk]);
+    s7.scout.sent = {}; s7.scout.hunt = -1; s7.scout.pending = [];
+    G7.scoutWeekly();
+    const j = G7.scoutSend('silverwood'), h = G7.scoutHunt();
+    s7.day = Math.max(j.at, h.at); G7.scoutDaily();
+    delete G7.scoutSpecials;
+    const wk = G7.scoutWeek();
+    check(calls.length === 3 && calls.some((c) => c[0] === 'home' && c[1] === 'home') && calls.some((c) => c[0] === 'send' && c[1] === 'silverwood') && calls.some((c) => c[0] === 'hunt' && c[1] === 'hunt'), `고리 scoutSpecials ${JSON.stringify(calls)}`);
+    const f = 'elves', st0 = s7.factions[f].standing;
+    s7.factions[f].standing = 10;
+    const m10 = G7.scoutHeroDoorMul(f, 'silverwood');
+    s7.factions[f].standing = 60;
+    const m60 = G7.scoutHeroDoorMul(f, 'silverwood');
+    s7.factions[f].standing = -90;
+    const mh = G7.scoutHeroDoorMul(f, 'silverwood'), mo = G7.scoutHeroDoorMul(f, 'home');
+    s7.factions[f].standing = st0;
+    check(m10 === 1 && m60 === 1.5 && mh === 0 && mo === 1 && G7.scoutHeroDoorMul(null, 'home') === 1, `영웅 문 배율: 보통 ${m10} · 우호 45+ ${m60} · 적대 homeland ${mh} · 다른 거점 ${mo}`);
+    s7.staff = {};
+    const i0 = G7.scoutInformantMul();
+    s7.staff.informant = { name: 'x', look: {}, g: 0, wage: 50, origin: null, day: 1, from: 'home' };
+    const i1 = G7.scoutInformantMul();
+    s7.staff.informant.g = 1;
+    const i2 = G7.scoutInformantMul();
+    s7.staff = {};
+    check(i0 === 1 && i1 === 1 && i2 === 1.25, `정보상 영웅 소문 배율 없음/견습/숙련 ${i0}/${i1}/${i2}`);
+  }
+  // 관리인 · 정보상 · 전속상인 (P2)
+  const put = (role, g) => { s7.staff[role] = { name: `${role}${g}`, look: {}, g, wage: [50, 200, 550][g], origin: 'crownlands', day: s7.day, from: 'home' }; };
+  {
+    // 관리인: 같은 시드 두 판의 하루 — 집 피로 회복 +4 (숙련), 다친 단원도, 「7일 넘게 쉬어도 사기 −2」 없음
+    const day = (g) => {
+      const Bk = boot({ unit: true, pace: true, scout: true }, 35);
+      Bk.G.newGame('battle'); Bk.G.chooseStarter(V(Bk, 'STARTER_CAPTAINS')[0]);
+      const sk = Bk.G.state, ms = sk.mercs.filter((x) => !Bk.G.isCaptain(x));
+      sk.facilities.dorm = 1;
+      if (g != null) sk.staff.keeper = { name: 'x', look: {}, g, wage: 200, origin: 'crownlands', day: 1, from: 'home' };
+      ms[0].fatigue = 90; ms[1].status = 'injured'; ms[1].injury = 50; ms[1].fatigue = 90;
+      ms[2].fatigue = 0; ms[2].morale = 60; ms[2].lastQuest = -20; ms[2].status = 'idle';
+      Bk.G.nextDay();
+      return [90 - ms[0].fatigue, 90 - ms[1].fatigue, ms[2].morale];
+    };
+    const k0 = day(null), k1 = day(1), k0b = day(0);
+    check(k1[0] - k0[0] === 4 && k1[1] - k0[1] === 4 && k0b[0] - k0[0] === 2, `관리인 집 피로 회복 (없음/견습/숙련): ${k0[0]}/${k0b[0]}/${k1[0]} · 다친 단원 ${k0[1]}/${k1[1]}`);
+    check(k0[2] === 58 && k0b[2] === 58 && k1[2] === 60, `관리인 숙련부터 오래 쉬어도 사기 그대로 (없음 ${k0[2]} · 견습 ${k0b[2]} · 숙련 ${k1[2]})`);
+    // 정산 사기: 주급을 다 받은 날 집 단원 +2 (숙련), 출격 중은 그대로
+    s7.staff = {};
+    s7.facilities.dorm = 2;
+    put('keeper', 1);
+    const ms = s7.mercs.filter((m) => !G7.isCaptain(m));
+    ms.forEach((m) => { m.morale = 50; });
+    const away = ms[0]; away.status = 'quest';
+    s7.gold = 999999;
+    G7.weeklyPayday();
+    check(ms.slice(1).every((m) => m.morale === 55) && away.morale === 53, `관리인 숙련 정산 사기: 집 +3 +2 = ${ms[1].morale} · 출격 중 +3 = ${away.morale}`);
+    away.status = 'idle';
+    ms.forEach((m) => { m.morale = 50; });
+    s7.gold = 10;
+    G7.weeklyPayday();
+    check(!ms.some((m) => m.morale > 50), '주급을 다 못 받은 정산 날에는 관리인 사기 없음');
+    s7.gold = 99999;
+    delete s7.staff.keeper;
+    s7.staff = {};
+    // 정보상: 일반 의뢰 자리 +1/+2/+3 (보수 곱 그대로)
+    const normal = () => s7.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;
+    s7.facilities.board = 2;
+    s7.contracts = []; G7.fillContracts(true);
+    const n0 = normal();
+    s7.contracts = []; put('informant', 2); G7.fillContracts(true);
+    const n3 = normal();
+    s7.facilities.board = 0;
+    s7.contracts = []; G7.fillContracts(true);
+    const nz = normal();
+    s7.facilities.board = 2;
+    delete s7.staff.informant;
+    check(n3 === n0 + 3 && nz === n0 - 2 * G7.facT().board.slots, `정보상 명인 의뢰 자리 ${n0} → ${n3} · 게시판 0단계면 자리 닫힘 (${nz})`);
+    // 전속상인: 진열 +2/+3/+4, 명인 상점 최대 등급 +1 (상한 5) — shopMaxTier(의뢰 전리품 등급)는 그대로
+    s7.facilities.forge = 1;
+    const t0 = G7.shopMaxTier();
+    G7.refreshShop(); const c0 = s7.shop.length;
+    put('merchant', 1); G7.refreshShop(); const c1 = s7.shop.length;
+    put('merchant', 2); G7.refreshShop(); const c2 = s7.shop.length, top2 = Math.max(...s7.shop.map((x) => x.tier));
+    check(c1 === c0 + 3 && c2 === c0 + 4, `전속상인 진열 ${c0} → 숙련 ${c1} · 명인 ${c2}`);
+    check(G7.shopMaxTier() === t0 && G7.shopTierShown() === Math.min(5, t0 + 1) && top2 <= Math.min(5, t0 + 1), `전속상인 명인: 상점 등급 ${t0} → ${G7.shopTierShown()} · shopMaxTier(전리품) 그대로 ${G7.shopMaxTier()}`);
+    s7.staff = {};
+    check(G7.shopTierShown() === t0, '전속상인이 없으면 상점 등급 = shopMaxTier');
+  }
+  // 저장 왕복 (rankHi · hunt · 지부 거점 pending · 경쟁)
+  {
+    s7.scout.sent = {}; s7.scout.hunt = -1; s7.scout.pending = []; s7.gold = 99999;
+    G7.scoutSend('silverwood'); G7.scoutHunt();
+    s7.scout.list[0].rival = { name: '시험 용병단', until: s7.day + 2 };
+    G7.save();
+    const raw = JSON.parse(B7.store['pixel-guild-save-v4']);
+    check(G7.load() === true && eq(G7.state.scout, raw.scout) && G7.state.scout.rankHi === raw.scout.rankHi && G7.scoutPending('silverwood') && G7.scoutPending('hunt') && G7.state.scout.list[0].rival, '저장 왕복: rankHi · hunt · 지부 거점 · 경쟁');
+  }
+  G7.rankIndex = rk;
 }
 
 // ───── 12. 봇 한 판 (선택) ─────

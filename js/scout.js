@@ -14,15 +14,26 @@
 //   (P1.5 길드 스태프, §5 — s.staff 가 있는 판만: 새 스카우팅 판이고 SCOUT_RULES.staff.on)
 //   s.staff = { <역할 키>: { name, look, g, wage, origin, day, from } } — 역할마다 한 명 (js/data.js STAFF_ROLES). 침상·사기·레벨·특성 없음 (s.mercs 밖)
 //   s.scout.staffCards = [스태프 카드], s.scout.sid: 카드 일련번호
-//     카드: { key: 't<n>', seed, role, g(진짜 등급), lo, hi(띠), from: 'home'|'send', wk, site, name, look, origin, until, known }
-//     본거지 주간 카드 1장 (랭크 E+) · 숙련병 스카우트가 돌아올 때 send.p 확률로 1장. 띠·뒷조사·남은 날은 지원자와 같은 꼴
+//     카드: { key: 't<n>', seed, role, g(진짜 등급), lo, hi(띠), from: 'home'|'send'|'hunt', wk, site, name, look, origin, until, known }
+//     본거지 주간 카드 1장 (랭크 E+) · 숙련병 스카우트가 돌아올 때 send.p 확률로 1장 · (P2) 대륙 수배는 늘 1장. 띠·뒷조사·남은 날은 지원자와 같은 꼴
+//
+//   (P2, §7 — 랭크·지부·세력의 영향, 모두 스카우팅 판만)
+//   s.scout.rankHi: 지금까지 오른 가장 높은 랭크 (scoutDaily 가 적음 — K1 표는 이 값으로 연다, 명성이 줄어도 깜빡이지 않게)
+//   s.scout.hunt: 대륙 수배를 보낸 주 · 거점 site = 'home' | 지부 지역 키(SCOUT_RULES.region, 본거지 지역 빼고) | 'hunt'(대륙 수배, 거점 아님)
+//   지원자 src 'hunt' (대륙 수배: 처음부터 뒷조사 끝남), rival: { name, until } (경쟁 — 숙련병 스카우트·대륙 수배 지원자만)
+//   엔진 B 고리: scoutSpecials(src, site, wk, job) 가 있으면 보고서마다 부른다 (본거지 주간 목록 'home' · 돌아온 숙련병 스카우트 'send' · 대륙 수배 'hunt').
+//   영웅·소문 대장 굴림이 읽는 값: scoutSiteInfo(site), scoutHeroDoorMul(연고 세력, site) (K3 ×1.5 · 적대·멸망 homeland 0), scoutInformantMul() (정보상 숙련부터 ×1.25)
 //
 // 난수: 모두 소금 주사위 Stats.rng(Stats.mix(s.unitSalt, 꼬리표, 주·회차, 거점, 칸)) — 세계 난수(Math.random)와 s.nextId 를 쓰지 않는다
 // (영입한 대원의 baseMerc id 만 s.nextId). 같은 주에 다시 만들어도 같은 목록이라 불러오기·해고로 다시 굴릴 수 없다.
 'use strict';
 
-const SCOUT_TAG = { order: 0x736f7264, home: 0x73686f6d, refresh: 0x73726566, send: 0x7373656e, staffHome: 0x737466, staffSend: 0x737473 };
-const SCOUT_SITE_ID = { home: 0 };   // P1 은 본거지뿐 (지부 거점은 P2)
+const SCOUT_TAG = { order: 0x736f7264, home: 0x73686f6d, refresh: 0x73726566, send: 0x7373656e, staffHome: 0x737466, staffSend: 0x737473,
+  hunt: 0x7368756e, staffHunt: 0x737468, rival: 0x72766c, origin: 0x6f7267 };
+// 거점 지역 (SCOUT_RULES.region 과 같은 12곳 — 소금 번호가 손잡이 순서에 따라 흔들리지 않게 여기 고정). 번호: 본거지 0, 지역 1..12, 대륙 수배 13
+const SCOUT_REGIONS = ['duchies', 'frostmarch', 'elderwood', 'silverwood', 'holylands', 'fogswamp', 'spine', 'redsand', 'serencoast', 'oasisroad', 'isles', 'crownlands'];
+const SCOUT_SITE_ID = { home: 0, hunt: 13 };
+SCOUT_REGIONS.forEach((r, i) => { SCOUT_SITE_ID[r] = i + 1; });
 
 Object.assign(Game, {
   // 스위치 (새 게임을 만들 때만 본다)
@@ -32,7 +43,7 @@ Object.assign(Game, {
   // 상태 칸 (없으면 기본값으로 만든다 — 스카우팅 판만)
   scoutState() {
     const s = this.state;
-    if (!s.scout) s.scout = { wk: -1, n: 0, list: [], sent: {}, refresh: 0, pending: [], st: { fee: 0, inspect: 0, hire: 0, hireGold: 0, swap: 0, poached: 0, expired: 0, lastSwap: 0 } };
+    if (!s.scout) s.scout = { wk: -1, n: 0, list: [], sent: {}, refresh: 0, pending: [], rankHi: 0, st: { fee: 0, inspect: 0, hire: 0, hireGold: 0, swap: 0, poached: 0, expired: 0, lastSwap: 0 } };
     return s.scout;
   },
   scoutWeek() { return Math.floor((this.state.day - 1) / 7); },
@@ -60,21 +71,150 @@ Object.assign(Game, {
     return this.state.staff && this.staffFx('clerk', 'narrow') ? Math.max(Math.min(w, 1), w - 1) : w;
   },
   // 숙련병 스카우트 인원: n[i] 중 접수대 단계 ≥ at[i] 인 가장 뒤 칸. (P1.5) 접수원 명인 +1명 (상한 staff.limits.send)
-  scoutSendCount() {
+  // (P2) 거점 덤 (scoutSiteInfo().extra: K2 같은 지역 지부 2곳 +1 · K3 거점 주인 우호 45+ +1) — 한 거점 최대 send.max
+  scoutSendCount(site = 'home') {
     const S = SCOUT_RULES.send, lv = this.state.facilities.tavern;
     let n = S.n[0];
     S.at.forEach((a, i) => { if (lv >= a && S.n[i] != null) n = S.n[i]; });
-    return this.state.staff ? Math.max(n, Math.min(SCOUT_RULES.staff.limits.send, n + this.staffFx('clerk', 'send'))) : n;
+    if (this.state.staff) n = Math.max(n, Math.min(SCOUT_RULES.staff.limits.send, n + this.staffFx('clerk', 'send')));
+    const extra = this.scoutSiteInfo(site).extra;
+    return extra ? Math.max(n, Math.min(S.max || n + extra, n + extra)) : n;
   },
   // 숙련 지원자·스태프 카드가 도착 뒤 남는 날: keep. (P1.5) 비서 +1/+2/+3일
   scoutKeep() { return SCOUT_RULES.keep + (this.state.staff ? this.staffFx('secretary', 'hold') : 0); },
-  scoutSendCost() { return Math.round(SCOUT_RULES.send.k * this.scoutBase()); },
+  // (P2) 지부 거점은 먼 지역일수록 비싸다: × (1 + feeStep × max(0, 지역 최저 영지 등급 − 1)) — 본거지 × 1 (P1 값 그대로)
+  scoutSendCost(site = 'home') {
+    const f = this.scoutSiteInfo(site).feeMul, v = SCOUT_RULES.send.k * this.scoutBase();
+    return Math.round(f === 1 ? v : v * f);
+  },
+  scoutSendDays(site = 'home') { return this.scoutSiteInfo(site).days; },
   scoutRefreshCost() { const F = SCOUT_RULES.refresh; return Math.max(F.min, Math.round(F.k * this.scoutBase())); },
   scoutRefreshLeft() { return Math.max(0, SCOUT_RULES.refresh.max - (this.scoutState().refresh || 0)); },
-  // 거점 (P1: 본거지 하나). P2 에서 지부 지역이 더해진다
-  scoutSites() { return ['home']; },
-  scoutSiteRegion(site) { return site === 'home' ? PROVINCES[homeProvince()].region : (PROVINCES[site] && PROVINCES[site].region) || null; },
+  // ───────── (P2) K1 랭크 — 범위·등급 (§7.2) ─────────
+  // 지금까지 오른 가장 높은 랭크 (rankIndex 는 명성이 줄면 내려갈 수 있다 — 한 번 열린 것이 깜빡이지 않게). scoutDaily 가 적고, 읽을 때는 오늘 값과 큰 쪽
+  scoutRankHi() { const sc = this.state.scout; return Math.max((sc && sc.rankHi) || 0, this.rankIndex()); },
+  // K1 표의 이 랭크 칸 (SCOUT_RULES.rank[key][rankHi])
+  scoutRankRow(key) { const v = SCOUT_RULES.rank[key]; return v[Math.min(v.length - 1, this.scoutRankHi())]; },
+  // 한 주에 숙련병 스카우트를 보낼 수 있는 거점 수 (F·E 1 · D·C 2 · B·A 3 · S 4)
+  scoutSiteCap() { return this.scoutRankRow('sites'); },
+  // 이번 주에 보낸 거점 수 (대륙 수배는 따로)
+  scoutSitesUsed() { const sc = this.scoutState(), wk = this.scoutWeek(); return Object.keys(sc.sent).filter((k) => sc.sent[k] === wk).length; },
+  // 본거지·수소문 지원자의 보이는 특성 수 (랭크 C 부터 +1)
+  scoutHomeShown() { return SCOUT_RULES.home.shown + (this.scoutRankHi() >= SCOUT_RULES.rank.shownAt ? 1 : 0); },
+  scoutHuntOpen() { return this.scoutRankHi() >= SCOUT_RULES.rank.huntAt; },
+  // 머리 한 줄 (§7.7): 「랭크 C · 거점 2곳 · 스태프 숙련까지」
+  scoutRankLine() {
+    const hi = this.scoutRankHi(), S = SCOUT_RULES.staff, top = [S.grade.home, S.grade.send, S.grade.hunt].reduce((a, t) => {
+      const b = t && t[hi]; return b && (!this.scoutHuntOpen() ? t !== S.grade.hunt : true) ? Math.max(a, b[1]) : a;
+    }, -1);
+    return [`랭크 ${RANKS[hi].name}`, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]}까지` : '스태프 — 랭크 E부터') : null].filter(Boolean).join(' · ');
+  },
+  // 잠긴 것 (회색 줄, §7.2 표시): 다음에 열리는 거점 수·대륙 수배·명인 스태프
+  scoutLockedLines() {
+    const hi = this.scoutRankHi(), R = SCOUT_RULES.rank, out = [];
+    if (!this.scoutHuntOpen()) out.push(`대륙 수배 — 랭크 ${RANKS[R.huntAt].name}부터`);
+    if (this.state.staff && !this.scoutHuntOpen()) out.push(`명인 스태프 — 랭크 ${RANKS[R.huntAt].name} 대륙 수배부터`);
+    const next = R.sites.findIndex((n, i) => i > hi && n > R.sites[hi]);
+    if (next > 0) out.push(`거점 ${R.sites[next]}곳 — 랭크 ${RANKS[next].name}부터`);
+    return out;
+  },
+
+  // ───────── (P2) K2 지부 거점 · K3 세력 문 (§7.3·§7.4) ─────────
+  scoutHomeRegion() { return PROVINCES[homeProvince()].region; },
+  // 그 지역의 열린 지부 영지 (본거지 영지 빼고)
+  scoutBranchesIn(region) {
+    const B = this.state.branches || {}, home = homeProvince();
+    return Object.keys(B).filter((p) => B[p] && p !== home && PROVINCES[p] && PROVINCES[p].region === region);
+  },
+  // 거점: 본거지 + 지부가 있는 지역 (본거지 지역의 지부는 본거지 거점에 묶임). 순서는 SCOUT_REGIONS
+  scoutSites() {
+    const home = this.scoutHomeRegion(), out = ['home'];
+    SCOUT_REGIONS.forEach((r) => { if (r !== home && this.scoutBranchesIn(r).length) out.push(r); });
+    return out;
+  },
+  scoutSiteRegion(site) {
+    if (site === 'home') return this.scoutHomeRegion();
+    if (site === 'hunt') return null;
+    if (SCOUT_RULES.region[site] || SCOUT_SITE_ID[site] != null) return site;
+    return (PROVINCES[site] && PROVINCES[site].region) || null;
+  },
   scoutRegionName(r) { return (r && WORLD.regions && WORLD.regions[r] && WORLD.regions[r].name) || ''; },
+  scoutSiteName(site) { return site === 'home' ? '본거지' : site === 'hunt' ? '대륙 수배' : this.scoutRegionName(this.scoutSiteRegion(site)); },
+  // 세력 문: { door: 'perk'|'normal'|'stop', why } — 재앙·반군 손·멸망·전면전 상대·적대·평판 stopBelow 미만이면 멈춤, perkAt 이상이면 덤. 중립(지역 주민)은 보통
+  scoutFactionDoor(f) {
+    const D = SCOUT_RULES.door, F = f && FACTIONS[f];
+    if (!F) return { door: 'normal', why: '' };
+    const nm = F.short || F.name;
+    if (this.isCalamity(f) || F.rebel) return { door: 'stop', why: `${nm} 손` };
+    if (this.isDestroyed(f)) return { door: 'stop', why: `${nm} 멸망` };
+    if (F.neutral) return { door: 'normal', why: '' };
+    if (this.totalWarFoe(f)) return { door: 'stop', why: `${nm} 전면전` };
+    const v = this.standing(f);
+    if (this.guildHostile(f) || v < D.stopBelow) return { door: 'stop', why: `${nm} ${this.standingState(v).label}` };
+    if (v >= D.perkAt) return { door: 'perk', why: `${nm} ${this.standingState(v).label}` };
+    return { door: 'normal', why: '' };
+  },
+  // 거점 정보 (화면과 scoutSend·도착이 같이 읽음): { site, id, region, name, home, cls, staffRole, days, tier, feeMul, branches, owner, door, why, extra }
+  //   owner: 거점 주인 (본거지 = 본거지 영지 주인, 지부 = 그 지역 열린 지부 영지 주인 중 문이 가장 좋은 쪽 — 같으면 평판 높은 쪽)
+  //   door: 본거지는 멈추지 않는다 (stop 이면 normal 로). extra: 인원 덤 = (지부 branchN 곳 이상 +1) + (perk +perkN)
+  scoutSiteInfo(site = 'home') {
+    const R = SCOUT_RULES, home = site === 'home', hunt = site === 'hunt', region = this.scoutSiteRegion(site), T = (region && R.region[region]) || {};
+    let tier = 0;
+    if (region && !home) PROVINCE_KEYS.forEach((p) => { if (PROVINCES[p].region === region) tier = tier ? Math.min(tier, PROVINCES[p].tier) : PROVINCES[p].tier; });
+    const provs = region && !hunt ? this.scoutBranchesIn(region) : [];
+    let owner = null, d = { door: 'normal', why: '' };
+    if (home) {
+      owner = this.owner(homeProvince());
+      d = this.scoutFactionDoor(owner);
+      if (d.door === 'stop') d = { door: 'normal', why: '' };
+    } else if (!hunt) {
+      const rk = { perk: 2, normal: 1, stop: 0 };
+      provs.forEach((p) => {
+        const o = this.owner(p), x = this.scoutFactionDoor(o);
+        if (owner == null || rk[x.door] > rk[d.door] || (rk[x.door] === rk[d.door] && this.standing(o) > this.standing(owner))) { owner = o; d = x; }
+      });
+    }
+    const extra = hunt ? 0 : (provs.length >= R.regionFee.branchN ? 1 : 0) + (d.door === 'perk' ? R.door.perkN : 0);
+    const days = home ? R.send.days : hunt ? R.hunt.days : T.days != null ? T.days : R.send.days + Math.max(0, tier - 1);
+    return { site, id: SCOUT_SITE_ID[site] != null ? SCOUT_SITE_ID[site] : 0, region, name: this.scoutSiteName(site), home, cls: home || hunt ? null : T.cls || null,
+      staffRole: hunt ? null : T.staff || null, days, tier, feeMul: home || hunt ? 1 : 1 + R.regionFee.feeStep * Math.max(0, tier - 1),
+      branches: provs.length, owner, door: d.door, why: d.why, extra };
+  },
+  // 거점 줄 한 줄 (§7.7): 「궁수·마법사 · 의무관 잦음 · 엘프 신뢰 +1명 · 2일」, 멈춘 거점은 「멈춤: 교단 냉담」
+  // noDays: 날 수를 빼고 (화면 줄이 「n일 뒤 도착」을 따로 보일 때)
+  scoutSiteLine(site, noDays) {
+    const I = this.scoutSiteInfo(site), out = [];
+    if (I.door === 'stop') return `멈춤: ${I.why}`;
+    if (I.cls) out.push(I.cls.map((c) => CLASSES[c].name).join('·'));
+    if (I.staffRole && this.state.staff) out.push(`${STAFF_ROLES[I.staffRole].name} 잦음`);
+    if (I.door === 'perk') out.push(`${I.why} +${SCOUT_RULES.door.perkN}명`);
+    if (I.branches >= SCOUT_RULES.regionFee.branchN && !I.home) out.push(`지부 ${I.branches}곳 +1명`);
+    if (I.feeMul !== 1) out.push(`값 ×${+I.feeMul.toFixed(2)} (먼 지역)`);
+    if (!noDays) out.push(`${I.days}일`);
+    return out.join(' · ');
+  },
+  // 지금 이 거점으로 보낼 수 없는 까닭 ('' = 보낼 수 있음 — 금화는 따로)
+  scoutSendBlock(site = 'home') {
+    if (!this.scoutSites().includes(site)) return '보낼 수 없는 곳입니다.';
+    if (this.scoutSentThisWeek(site)) return '이번 주에는 이미 스카우트를 보냈습니다.';
+    if (this.scoutPending(site)) return '스카우트가 아직 돌아오는 중입니다.';
+    const I = this.scoutSiteInfo(site);
+    if (I.door === 'stop') return `멈춤: ${I.why}`;
+    const cap = this.scoutSiteCap();
+    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (랭크가 오르면 늘어남).`;
+    return '';
+  },
+  // 영웅 굴림 배율 (엔진 B 고리, §6.2·§7.4): 연고 세력 f 가 적대·멸망이면 그 세력 homeland 거점에서 0, 길드 평판 door.perkAt 이상이면 × door.heroMul, 아니면 1
+  scoutHeroDoorMul(f, site) {
+    if (!f || !FACTIONS[f]) return 1;
+    const reg = this.scoutSiteRegion(site), info = WORLD.factionInfo && WORLD.factionInfo[f], land = (info && info.homeland) || [];
+    if (reg && land.includes(reg) && (this.isDestroyed(f) || this.guildHostile(f))) return 0;
+    return !this.isDestroyed(f) && this.standing(f) >= SCOUT_RULES.door.perkAt ? SCOUT_RULES.door.heroMul : 1;
+  },
+  // 정보상 숙련부터 영웅 소문 × 1.25 (엔진 B 고리 — 없으면 1. 상한 0.8 은 부르는 쪽)
+  scoutInformantMul() { return (this.state.staff && this.staffFx('informant', 'hero')) || 1; },
+  // 보고서마다 엔진 B 의 영웅·소문 대장 굴림 (scoutSpecials 가 있을 때만)
+  scoutReportHook(src, site, wk, job) { if (typeof this.scoutSpecials === 'function') this.scoutSpecials(src, site, wk, job); },
   // 이번 주에 이 거점으로 스카우트를 보냈는가 (보낸 주가 지금 주)
   scoutSentThisWeek(site) { return this.scoutState().sent[site] === this.scoutWeek(); },
   // 이 거점에서 돌아오는 중인 스카우트 (없으면 null)
@@ -85,11 +225,14 @@ Object.assign(Game, {
   // 성장률 값의 등급 색인 (F..S = 0..6)
   gvIndex(gv) { const G = UNIT_RULES.grades; let i = 0; G.forEach((x, j) => { if (gv >= x[1]) i = j; }); return i; },
   // r: 지원자 씨앗의 난수열. 직업·레벨은 부르는 쪽이 정한다 (cls 가 null 이면 r 로 고름). 굴림 순서: 직업 → 성장률·특성 → 띠 → 이름 → 사기 → 외형 → 승급 갈래
-  makeProspect(seed, src, site, cls, level, w, shown) {
+  // (P2) cls 가 배열이면 그 안에서 r 로 고름 (지부 거점 직업 2개) · best > 1 이면 성장률·특성을 best 번 굴려 gv 큰 쪽 (대륙 수배, 같으면 앞)
+  makeProspect(seed, src, site, cls, level, w, shown, best) {
     const s = this.state, sc = this.scoutState(), r = Stats.rng(seed), G = UNIT_RULES.grades, top = G.length - 1;
     const classes = Object.keys(CLASSES);
     if (!cls) cls = classes[Math.floor(r() * classes.length)];
-    const nat = this.rollNatureWith(r);
+    else if (Array.isArray(cls)) cls = cls[Math.floor(r() * cls.length)];
+    let nat = this.rollNatureWith(r);
+    for (let i = 1; i < (best || 1); i++) { const x = this.rollNatureWith(r); if (x.gv > nat.gv) nat = x; }
     const traits = [nat.trait, nat.trait2, nat.trait3].filter((k) => k && k !== 'none');
     // 띠 [lo, lo + w]: 진짜 등급 g 를 늘 품고 0..6 안에서 폭을 자르지 않는다 (끝 등급에서 좁아지면 진짜가 공짜로 샌다)
     const g = this.gvIndex(nat.gv), ww = Math.min(w, top), a = Math.max(0, g - ww), b = Math.min(g, top - ww);
@@ -115,7 +258,7 @@ Object.assign(Game, {
   // 주간 갱신 (newGame 의 1주차 first, 그 뒤 정산 weeklyPayday): 지난 본거지·수소문 지원자는 떠나고 새 본거지 지원자. 수소문 횟수 0. → 새 지원자 수
   // 직업 5개가 하나씩 보장된다 (앞 다섯 칸이 직업 5개를 섞은 순서, 남는 칸은 아무 직업)
   scoutWeekly(first) {
-    const s = this.state, sc = this.scoutState(), wk = this.scoutWeek(), H = SCOUT_RULES.home;
+    const s = this.state, sc = this.scoutState(), wk = this.scoutWeek();
     sc.list = sc.list.filter((p) => p.src !== 'home' && p.src !== 'refresh');
     sc.wk = wk;
     sc.refresh = 0;
@@ -124,19 +267,20 @@ Object.assign(Game, {
     for (let i = classes.length - 1; i > 0; i--) { const j = Math.floor(ro() * (i + 1)); const t = classes[i]; classes[i] = classes[j]; classes[j] = t; }
     const out = [];
     for (let i = 0; i < n; i++) {
-      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.home, wk, site, i), 'home', 'home', classes[i] || null, 1, w, H.shown);
+      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.home, wk, site, i), 'home', 'home', classes[i] || null, 1, w, this.scoutHomeShown());
       p.until = end;
       out.push(p);
       this.scoutAdd([p]);   // 하나씩 넣어 다음 지원자의 이름 굴림이 앞 이름을 피하게
     }
     if (s.staff) this.staffScoutHome();   // (P1.5) 본거지 주간 스태프 카드 (랭크 E+)
+    this.scoutReportHook('home', 'home', wk, null);   // (P2) 엔진 B: 영웅·소문 대장 (본거지 주간 목록)
     return out.length;
   },
   // 다시 수소문: 이번 주에 신병 refresh.n 명 더 (주 refresh.max 번). → 새 지원자 목록 또는 undefined
   scoutRefresh() {
     const s = this.state;
     if (!this.scoutOn()) return;
-    const sc = this.scoutState(), F = SCOUT_RULES.refresh, H = SCOUT_RULES.home;
+    const sc = this.scoutState(), F = SCOUT_RULES.refresh;
     if (this.scoutRefreshLeft() <= 0) return this.toast('이번 주에는 더 수소문할 수 없습니다.');
     const cost = this.scoutRefreshCost();
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
@@ -145,7 +289,7 @@ Object.assign(Game, {
     sc.st.fee += cost;
     const wk = this.scoutWeek(), w = this.scoutHomeWidth(), end = this.scoutWeekEnd(), out = [];
     for (let i = 0; i < F.n; i++) {
-      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.refresh, wk, sc.refresh, i), 'refresh', 'home', null, 1, w, H.shown);
+      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.refresh, wk, sc.refresh, i), 'refresh', 'home', null, 1, w, this.scoutHomeShown());
       p.until = end;
       out.push(p);
       this.scoutAdd([p]);
@@ -154,52 +298,137 @@ Object.assign(Game, {
     this.saveManagement();
     return out;
   },
-  // 숙련병 스카우트 보내기 (거점마다 주 1번): 값 send.k × V, days 일 뒤 숙련 지원자 scoutSendCount() 명 (레벨 = 보낸 날의 Ls). → 돌아오는 스카우트 또는 undefined
+  // 숙련병 스카우트 보내기 (거점마다 주 1번, (P2) 한 주에 랭크 표의 거점 수까지): 값 send.k × V × 먼 지역 배율, 거점 날 수 뒤 숙련 지원자 scoutSendCount(site) 명
+  // (레벨 = 보낸 날의 Ls). 세력 문이 멈춘 지부 거점은 보낼 수 없다. → 돌아오는 스카우트 또는 undefined
   scoutSend(site = 'home') {
     const s = this.state;
     if (!this.scoutOn()) return;
-    if (!this.scoutSites().includes(site)) return this.toast('보낼 수 없는 곳입니다.');
-    const sc = this.scoutState(), S = SCOUT_RULES.send;
-    if (this.scoutSentThisWeek(site)) return this.toast('이번 주에는 이미 스카우트를 보냈습니다.');
-    const fee = this.scoutSendCost();
+    const why = this.scoutSendBlock(site);
+    if (why) return this.toast(why);
+    const sc = this.scoutState();
+    const fee = this.scoutSendCost(site);
     if (s.gold < fee) return this.toast('금화가 부족합니다.');
     s.gold -= fee;
     sc.st.fee += fee;
-    const wk = this.scoutWeek(), job = { site, at: s.day + S.days, wk, lv: this.scoutLevel(), n: this.scoutSendCount(), fee };
+    const days = this.scoutSendDays(site), wk = this.scoutWeek(), job = { site, at: s.day + days, wk, lv: this.scoutLevel(), n: this.scoutSendCount(site), fee };
     sc.sent[site] = wk;
     sc.pending.push(job);
     const where = site === 'home' ? '본거지' : this.scoutRegionName(this.scoutSiteRegion(site));
-    this.log(`숙련병 스카우트를 ${where}${josa(where, '으로', '로')} 보냈습니다. ${S.days}일 뒤 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${fee} 금화)`);
+    this.log(`숙련병 스카우트를 ${where}${josa(where, '으로', '로')} 보냈습니다. ${days}일 뒤 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${fee} 금화)`);
     this.saveManagement();
     return job;
   },
-  // 하루 (nextDay, 날이 오른 뒤): 돌아온 스카우트의 지원자, 기한이 지난 지원자 정리. 난수 없음 (지원자는 소금 주사위)
+  // ───────── (P2) 대륙 수배 (랭크 B 부터, 주 1번) ─────────
+  scoutHuntCost() { return Math.round(SCOUT_RULES.hunt.k * this.scoutBase()); },
+  scoutHuntedThisWeek() { return this.scoutState().hunt === this.scoutWeek(); },
+  scoutHuntBlock() {
+    if (!this.scoutHuntOpen()) return `대륙 수배는 랭크 ${RANKS[SCOUT_RULES.rank.huntAt].name}부터입니다.`;
+    if (this.scoutHuntedThisWeek()) return '이번 주에는 이미 대륙 수배를 걸었습니다.';
+    if (this.scoutPending('hunt')) return '대륙 수배가 아직 돌아오는 중입니다.';
+    return '';
+  },
+  // 값 hunt.k × V, hunt.days 일 뒤 숙련 지원자 hunt.n 명 (성장률 best-of-hunt.best, 처음부터 뒷조사 끝남) + 스태프 카드 1장 (grade.hunt). → 돌아오는 수배 또는 undefined
+  scoutHunt() {
+    const s = this.state;
+    if (!this.scoutOn()) return;
+    const why = this.scoutHuntBlock();
+    if (why) return this.toast(why);
+    const sc = this.scoutState(), H = SCOUT_RULES.hunt, fee = this.scoutHuntCost();
+    if (s.gold < fee) return this.toast('금화가 부족합니다.');
+    s.gold -= fee;
+    sc.st.fee += fee;
+    sc.st.hunt = (sc.st.hunt || 0) + 1;
+    const wk = this.scoutWeek(), job = { site: 'hunt', at: s.day + H.days, wk, lv: this.scoutLevel(), n: H.n, fee };
+    sc.hunt = wk;
+    sc.pending.push(job);
+    this.log(`대륙 수배를 걸었습니다. ${H.days}일 뒤 뒷조사까지 마친 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${fee} 금화)`);
+    this.saveManagement();
+    return job;
+  },
+  // 경쟁 「○○ 용병단도 노림」 (숙련병 스카우트·대륙 수배 지원자, 도착 때 한 번): 확률 (base + perGrade × 진짜 등급) × 랭크 배율.
+  // 이름은 용병단 시장에서 거점 주인에게 동조하는 단 먼저, 없으면 아무 단, 시장이 비면 「다른 길드」. 기한 도착 + days, 웃돈 × mul (prospectAsk). 지원자 씨앗의 소금 주사위만
+  scoutRivalRoll(p, owner) {
+    const s = this.state, Rv = SCOUT_RULES.rival, r = Stats.rng(Stats.mix(p.seed, SCOUT_TAG.rival));
+    if (r() >= (Rv.base + Rv.perGrade * this.gvIndex(p.gv)) * this.scoutRankRow('poach')) return null;
+    const mk = s.market || [], fav = owner ? mk.filter((c) => c.sympathy === owner) : [], pool = fav.length ? fav : mk;
+    p.rival = { name: pool.length ? pool[Math.floor(r() * pool.length)].name : '다른 길드', until: s.day + Rv.days };
+    p.until = Math.min(p.until, p.rival.until);
+    return p.rival;
+  },
+  // 지부가 닫힌 거점 (scoutSites 에서 빠짐): 돌아오는 스카우트·그 거점 지원자·스태프 카드를 지운다 (수수료는 돌려주지 않음, 일지 한 줄). 본거지·대륙 수배는 그대로
+  scoutDropClosed() {
+    const s = this.state, sc = this.scoutState(), live = new Set(this.scoutSites());
+    const dead = (site) => site !== 'home' && site !== 'hunt' && !live.has(site);
+    const gone = new Set();
+    sc.pending.forEach((x) => { if (dead(x.site)) gone.add(x.site); });
+    sc.list.forEach((p) => { if (p.src === 'send' && dead(p.site)) gone.add(p.site); });
+    if (!gone.size) return;
+    sc.pending = sc.pending.filter((x) => !gone.has(x.site));
+    sc.list = sc.list.filter((p) => !(p.src === 'send' && gone.has(p.site)));
+    if (sc.staffCards) sc.staffCards = sc.staffCards.filter((c) => !(c.from === 'send' && gone.has(c.site)));
+    gone.forEach((site) => {
+      const nm = this.scoutRegionName(site);
+      sc.st.closed = (sc.st.closed || 0) + 1;
+      this.log(`${nm} 지부가 닫혀 그 거점의 스카우트와 지원자를 잃었습니다.`, 'bad');
+    });
+  },
+  // 하루 (nextDay, 날이 오른 뒤): 랭크 최고값, 닫힌 거점, 돌아온 스카우트·수배의 지원자, 기한이 지난 지원자 정리. 난수 없음 (지원자는 소금 주사위)
   scoutDaily() {
     const s = this.state, sc = this.scoutState(), S = SCOUT_RULES.send;
+    sc.rankHi = this.scoutRankHi();   // (P2) K1
+    this.scoutDropClosed();
     if (s.staff && sc.staffCards) sc.staffCards = sc.staffCards.filter((c) => c.until >= s.day);   // (P1.5) 기한이 지난 스태프 카드 (조용히)
     const gone = sc.list.filter((p) => p.until < s.day);
     if (gone.length) {
       sc.list = sc.list.filter((p) => p.until >= s.day);
-      gone.filter((p) => p.src === 'send').forEach((p) => {
-        sc.st.expired++;
-        this.log(`숙련 지원자 ${p.name}${josa(p.name, '이', '가')} 다른 일자리를 찾아 떠났습니다.`);
+      gone.forEach((p) => {
+        if (p.rival && p.rival.until < s.day) {   // (P2) 경쟁 기한이 지나 다른 단이 데려감
+          sc.st.poached++;
+          this.log(`${p.rival.name}${josa(p.rival.name, '이', '가')} ${p.name}${josa(p.name, '을', '를')} 데려갔습니다.`);
+        } else if (p.src === 'send' || p.src === 'hunt') {
+          sc.st.expired++;
+          this.log(`숙련 지원자 ${p.name}${josa(p.name, '이', '가')} 다른 일자리를 찾아 떠났습니다.`);
+        }
       });
     }
     const due = sc.pending.filter((x) => x.at <= s.day);
     if (!due.length) return;
     sc.pending = sc.pending.filter((x) => x.at > s.day);
     due.forEach((job) => {
-      const site = SCOUT_SITE_ID[job.site] != null ? SCOUT_SITE_ID[job.site] : 0, out = [];
+      if (job.site === 'hunt') return this.scoutHuntArrive(job);
+      const site = SCOUT_SITE_ID[job.site] != null ? SCOUT_SITE_ID[job.site] : 0, out = [], I = this.scoutSiteInfo(job.site);
+      const pool = job.site === 'home' ? null : (SCOUT_RULES.region[job.site] && SCOUT_RULES.region[job.site].cls) || null;
       for (let i = 0; i < job.n; i++) {
-        const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.send, job.wk, site, i), 'send', job.site, null, job.lv, S.w, 99);
+        const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.send, job.wk, site, i), 'send', job.site, pool, job.lv, S.w, 99);
         p.shown = Math.max(0, p.traits.length - S.hide);
         p.until = s.day + this.scoutKeep();
+        this.scoutRivalRoll(p, I.owner);
         out.push(p);
         this.scoutAdd([p]);
       }
-      this.log(`숙련병 스카우트가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
+      const where = job.site === 'home' ? '' : ` (${this.scoutRegionName(job.site)})`;
+      this.log(`숙련병 스카우트가 돌아왔습니다${where}: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}${p.rival ? `(${p.rival.name}도 노림)` : ''}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
       if (s.staff) this.staffScoutSend(job);   // (P1.5) send.p 확률로 스태프 카드 1장
+      this.scoutReportHook('send', job.site, job.wk, job);   // (P2) 엔진 B
     });
+  },
+  // 대륙 수배 도착: hunt.n 명 (best-of, 뒷조사 끝남, 출신 = 소금으로 고른 지역) + 경쟁 + 스태프 카드 (grade.hunt, staff.hunt.p) + 엔진 B 고리
+  scoutHuntArrive(job) {
+    const s = this.state, H = SCOUT_RULES.hunt, site = SCOUT_SITE_ID.hunt, out = [];
+    for (let i = 0; i < job.n; i++) {
+      const seed = Stats.mix(s.unitSalt || 1, SCOUT_TAG.hunt, job.wk, site, i);
+      const p = this.makeProspect(seed, 'hunt', 'hunt', null, job.lv, 0, 99, H.best);
+      p.known = true;
+      p.shown = p.traits.length;
+      p.origin = SCOUT_REGIONS[Math.floor(Stats.rng(Stats.mix(seed, SCOUT_TAG.origin))() * SCOUT_REGIONS.length)];
+      p.until = s.day + this.scoutKeep();
+      this.scoutRivalRoll(p, null);
+      out.push(p);
+      this.scoutAdd([p]);
+    }
+    this.log(`대륙 수배가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}(${UNIT_RULES.grades[this.gvIndex(p.gv)][0]})${p.rival ? ` — ${p.rival.name}도 노림` : ''}`).join(', ')} (Lv.${job.lv}, 뒷조사 끝남, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
+    if (s.staff) this.staffScoutHunt(job);
+    this.scoutReportHook('hunt', 'hunt', job.wk, job);
   },
 
   // ───────── 보이는 정보 (화면·봇은 이것만 읽는다) ─────────
@@ -311,7 +540,7 @@ Object.assign(Game, {
   },
   // ───────── 길드 스태프 (P1.5, §5 — s.staff 가 있는 판만. 효과는 SCOUT_RULES.staff.live 의 역할만) ─────────
   staffOn() { return !!(this.state && this.state.staff); },
-  // 카드로 나오고 효과가 붙는 역할 (P1.5: 비서·사범·의무관·접수원). 나머지 셋(관리인·정보상·전속상인)은 데이터만 있고 P2 에서 붙는다
+  // 카드로 나오고 효과가 붙는 역할 (SCOUT_RULES.staff.live — P1.5 는 비서·사범·의무관·접수원 4역, P2 부터 관리인·정보상·전속상인까지 7역)
   staffLive(role) { return SCOUT_RULES.staff.live.includes(role); },
   staffRoles() { return Object.keys(STAFF_ROLES).filter((k) => this.staffLive(k)); },
   // 시설 → 역할 키 (자리 없음 null)
@@ -373,12 +602,13 @@ Object.assign(Game, {
   // 교체 비교: 지금 그 자리 사람 (없으면 null)
   staffCurrent(role) { return (this.state.staff && this.state.staff[role]) || null; },
   // 카드 만들기. r: 카드 씨앗의 난수열. 띠 [lo, hi] 는 부르는 쪽 (랭크 표). 굴림 순서: 역할 → 등급 → 이름 → 외형. 뽑을 역할이 없으면 null
+  // (P2) 거점 지역 특기 역할 (SCOUT_RULES.region[].staff — 본거지는 본거지 지역, 대륙 수배는 없음) 은 × staff.regionMul (필요 배율과 곱함)
   makeStaffCard(seed, from, site, lo, hi) {
-    const s = this.state, sc = this.scoutState(), r = Stats.rng(seed), S = SCOUT_RULES.staff;
+    const s = this.state, sc = this.scoutState(), r = Stats.rng(seed), S = SCOUT_RULES.staff, spec = this.scoutSiteInfo(site).staffRole;
     const roles = this.staffRoles(), w = roles.map((k) => {
       if (!this.staffSeatOpen(k)) return 0;
       const cur = s.staff[k];
-      return !cur || hi > cur.g ? S.needMul : 1;
+      return (!cur || hi > cur.g ? S.needMul : 1) * (k === spec ? S.regionMul || 1 : 1);
     });
     const tot = w.reduce((a, x) => a + x, 0);
     if (!tot) return null;
@@ -400,7 +630,7 @@ Object.assign(Game, {
   },
   // 본거지 주간 카드 (scoutWeekly 에서): 랭크 표 grade.home 의 띠. 같은 주에 다시 불러도 같은 카드 (그 주 본거지 카드를 먼저 지움)
   staffScoutHome() {
-    const s = this.state, sc = this.scoutState(), wk = this.scoutWeek(), band = SCOUT_RULES.staff.grade.home[this.rankIndex()];
+    const s = this.state, sc = this.scoutState(), wk = this.scoutWeek(), band = SCOUT_RULES.staff.grade.home[this.scoutRankHi()];
     if (sc.staffCards) sc.staffCards = sc.staffCards.filter((c) => !(c.from === 'home' && c.wk === wk));
     if (!band) return null;
     const c = this.makeStaffCard(Stats.mix(s.unitSalt || 1, SCOUT_TAG.staffHome, wk, SCOUT_SITE_ID.home, 0), 'home', 'home', band[0], band[1]);
@@ -413,7 +643,7 @@ Object.assign(Game, {
   },
   // 숙련병 스카우트가 돌아올 때 (scoutDaily): send.p 확률로 grade.send 띠의 카드 1장. 남은 날 = 도착 + scoutKeep()
   staffScoutSend(job) {
-    const s = this.state, S = SCOUT_RULES.staff, band = S.grade.send[this.rankIndex()];
+    const s = this.state, S = SCOUT_RULES.staff, band = S.grade.send[this.scoutRankHi()];
     if (!band) return null;
     const site = SCOUT_SITE_ID[job.site] != null ? SCOUT_SITE_ID[job.site] : 0, seed = Stats.mix(s.unitSalt || 1, SCOUT_TAG.staffSend, job.wk, site, 0);
     if (Stats.rng(Stats.mix(seed, 1))() >= S.send.p) return null;
@@ -423,6 +653,21 @@ Object.assign(Game, {
     this.staffAddCard(c);
     const R = STAFF_ROLES[c.role];
     this.log(`숙련병 스카우트가 ${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 데려왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`, 'event');
+    return c;
+  },
+  // (P2) 대륙 수배가 돌아올 때: staff.hunt.p 확률 (기본 1 = 늘)로 grade.hunt 띠의 카드 1장 (랭크 B 숙련~명인 · A·S 명인)
+  staffScoutHunt(job) {
+    const s = this.state, S = SCOUT_RULES.staff, band = S.grade.hunt && S.grade.hunt[this.scoutRankHi()];
+    if (!band) return null;
+    const seed = Stats.mix(s.unitSalt || 1, SCOUT_TAG.staffHunt, job.wk, SCOUT_SITE_ID.hunt, 0);
+    if (Stats.rng(Stats.mix(seed, 1))() >= ((S.hunt && S.hunt.p) != null ? S.hunt.p : 1)) return null;
+    const c = this.makeStaffCard(seed, 'hunt', 'hunt', band[0], band[1]);
+    if (!c) return null;
+    c.known = true;   // 대륙 수배는 다 공개 (띠는 굴림 범위일 뿐)
+    c.until = s.day + this.scoutKeep();
+    this.staffAddCard(c);
+    const R = STAFF_ROLES[c.role];
+    this.log(`대륙 수배로 ${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 찾았습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`, 'event');
     return c;
   },
 
@@ -475,6 +720,18 @@ Object.assign(Game, {
     this.log(`${FACILITIES[R.fac].name} ${R.name} ${this.staffName(role, p.name)}(${gn})${josa(gn, '을', '를')} 내보냈습니다.`);
     this.saveManagement();
     return p;
+  },
+  // (P2) 관리인: 주급을 다 받은 정산 날 (weeklyPayday 첫 갈래, 단원 +3 뒤) 집에 있는 단원 사기 +1/+2/+3. 난수 없음
+  staffWeekly() {
+    const s = this.state, v = s.staff ? this.staffFx('keeper', 'morale') : 0;
+    if (!v) return 0;
+    s.mercs.forEach((m) => { if (m.status !== 'quest') this.changeMorale(m, v); });
+    return v;
+  },
+  // (P2) 상점 최대 등급 (refreshShop·상점 머리 글): shopMaxTier + 전속상인 명인 +1 (상한 5). shopMaxTier 자체(의뢰 전리품 등급)는 그대로 — 보상 인상 금지
+  shopTierShown() {
+    const t = this.shopMaxTier();
+    return this.state.staff ? Math.min(5, t + this.staffFx('merchant', 'tier')) : t;
   },
   // 주간 정산 (weeklyPayday — 대원 정산 앞): need = 단원 주급 + 유지비 + 미룬 급료. 금화 − need 로 주급 큰 순서(같으면 역할 표 순서)대로 주고,
   // 못 받은 스태프는 빚 없이 그날 떠난다 — 대원 쪽 분기는 그대로 (가난한 판의 파산 경로가 같다). 난수 없음. → 낸 금화
