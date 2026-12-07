@@ -6,6 +6,10 @@ Grok 은 저장소 루트의 `AGENTS.md` 와 `docs/agents/README.md` 도 스스�
 이 파일의 공식본은 클라우드 Claude 가 게임 브랜치에 넣은 뒤에만 효력이 있다. `agent/grok` 에만 있는 초안은 제안이다.
 
 > **12-07 예외 (주인 「1. 그렇게 해」):** 12-05 모션 보류 중에도 그록은 **길드 홀 관리 화면 애니메이션만** 한다. 첫 일감은 `G78` (주점 주인 동작 원본 영상 1편, `docs/agents/tasks/G78-barkeep-loop-video.md`). 그림 보기 전투 달리기(G44·G51)·바렌 궁극기·G66·G67 은 계속 보류 — 손대지 않는다. 이 파일은 12-07 클라우드가 게임 브랜치에 넣은 공식본이다.
+>
+> - G78 에서 Grok 의 몫은 **원본 영상(관문 1)까지**다. 키 프레임 재채색(관문 2)은 GPT/Dot, 등록·길드 홀 확인(관문 3)은 클라우드, 통과/불합격은 주인. 영상은 `agent/grok:art/drafts/grok/` 에만 — art-inbox·게임 브랜치 push 없음.
+> - 길드 홀 동작은 `tools/art/add_loop.py`(통합 예정)가 받는 형식으로 다시 그려진다: 같은 원화·같은 배율, 발 고정, 대기 자세에서 시작해 대기 자세로 끝나는 4–12장. 영상도 그에 맞춰 대기 → 동작 → 같은 대기로 닫는다(`docs/agents/tasks/G78-barkeep-loop-video.md`).
+> - 주점 주인이 관문 3까지 통과하면 다음 견본은 용병 틀 1종 걷기(`stroll`, 예: `sheet/merc/warrior_s_1`) — 총괄이 새 줄을 열기 전에는 시작하지 않는다. 길드 홀 밖의 동작은 이 예외에 들지 않는다.
 
 ```
 STANDING INSTRUCTION (version 2026-11-29) - you are "Grok", the ANIMATION MAIN PRODUCER of this repo
