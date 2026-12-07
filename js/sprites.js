@@ -97,6 +97,12 @@ const Sprites = (() => {
     } else if (kind === 'dagger') {
       set(14, 8, steel); set(14, 9, steel); set(14, 10, '#5a3a20');
       set(13, 10, OUTLINE); set(15, 10, OUTLINE);
+    } else if (kind === 'pistol') {
+      // 화약 권총 (마리솔 — 주인 12-05 「당연히 화약무기」): 앞으로 뻗은 총열 + 나무 손잡이 + 놋쇠 공이
+      const iron = '#4a4f57';
+      set(13, 8, iron); set(14, 8, iron); set(15, 8, iron);
+      set(13, 9, wood); set(13, 10, wood); set(12, 8, cls.accent);
+      set(15, 7, OUTLINE);
     }
   }
 
@@ -190,6 +196,212 @@ const Sprites = (() => {
       ctx.fillStyle = def.p[ch]; ctx.fillRect(x * scale, y * scale, scale, scale);
     }));
     cache.set(key, c);
+    return c;
+  }
+
+
+  // ───────── 일반 단원 초상 (그림 틀 + 바꿔 칠하기, G63) ─────────
+  // assets/art/portraits/merc_<기본 직업>_<s|l>_<1|2>.png 는 머리·피부·옷·장식을 정해진 열쇠 색으로 그렸다
+  // (docs/agents/tasks/A14-generic-merc-portraits.md). 단원의 look 색으로 그 열쇠 색만 바꿔 칠한다.
+  // 대장·영웅(고유 초상이 따로 있음)은 null. 그림이 아직 안 왔으면 null → 부르는 쪽이 코드 도트로 대신한다.
+  const MERC_KEYS = {
+    hair: [[0x40, 0x00, 0x40, -70], [0x80, 0x00, 0x80, -35], [0xc0, 0x00, 0xc0, 0], [0xff, 0x40, 0xff, 40]],
+    skin: [[0x40, 0x40, 0x00, -75], [0x80, 0x80, 0x00, -40], [0xc0, 0xc0, 0x00, 0], [0xff, 0xff, 0x40, 22]],
+    outfit: [[0x00, 0x40, 0x40, -60], [0x00, 0x80, 0x80, -30], [0x00, 0xc0, 0xc0, 0], [0x40, 0xff, 0xff, 35]],
+    accent: [[0x40, 0x20, 0x00, -55], [0x80, 0x40, 0x00, -25], [0xc0, 0x60, 0x00, 0]],
+  };
+  const MERC_BASE = ['warrior', 'archer', 'mage', 'cleric', 'rogue'];
+  function mercColors(look) {
+    let cls = CLASSES[look.cls] || CLASSES.warrior, outfit = cls.outfit, accent = cls.accent;
+    const adv = look.adv && ADV_CLASSES[look.adv], master = look.master && MASTER_CLASSES[look.master];
+    if (adv) { outfit = adv.outfit; accent = adv.accent; }
+    if (master) { outfit = master.outfit; accent = master.accent; }
+    // 대장·영웅 고유 복장 색 (mercPixels 와 같은 순서 — 시트 없는 대장·영웅의 전신 도트 임시 칠하기에 쓴다. mercArt 는 대장·영웅을 받지 않는다)
+    const cap = look.cap && CAPTAIN_CLASSES[look.cap], hc = look.hcls && HERO_CLASSES[look.hcls];
+    if (cap) { outfit = cap.outfit; accent = cap.accent; }
+    if (hc) { outfit = hc.outfit; accent = hc.accent; }
+    if (look.tint) { outfit = look.tint.outfit; accent = look.tint.accent; }
+    return { hair: look.hair, skin: look.skin, outfit, accent };
+  }
+  // 일반 단원 그림 틀 이름 <기본 직업>_<s|l>_<1|2> — 초상(portrait/merc/*)과 전신 틀(sheet/merc/*)이 같은 규칙이라 같은 단원은 같은 얼굴 번호.
+  // look 필드(피부·머리·직업·전직)만으로 정한다 — 게임 난수(시뮬 RNG)를 쓰지 않는다. 대장·영웅(고유 그림이 따로 있음)은 null.
+  function mercTemplate(look) {
+    if (!look || look.cap || look.hcls || look.npc) return null;
+    const base = MERC_BASE.includes(look.cls) ? look.cls : 'warrior';
+    const str = `${look.skin}${look.hair}${look.cls}${look.adv || ''}`;
+    let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    return `${base}_${look.longHair ? 'l' : 's'}_${(h % 2) + 1}`;
+  }
+  // 캔버스 c 의 A14 열쇠 색(머리·피부·옷·장식, MERC_KEYS)을 단원 색(mercColors(look) 또는 그 결과 col)으로 바꿔 칠한다 (제자리).
+  // 초상 틀(mercArt)과 전신 틀(sheet/merc/*, standee) 이 함께 쓴다. 픽셀을 읽을 수 없으면 예외 — 부르는 쪽이 잡는다.
+  function recolorKeys(c, look, col = mercColors(look)) {
+    const g = c.getContext('2d'), data = g.getImageData(0, 0, c.width, c.height);
+    const map = new Map();
+    for (const part of Object.keys(MERC_KEYS)) {
+      if (!col[part]) continue;
+      for (const [r, gg, b, amt] of MERC_KEYS[part]) {
+        const n = parseInt(shade(col[part], amt).slice(1), 16);
+        map.set((r << 16) | (gg << 8) | b, [n >> 16, (n >> 8) & 255, n & 255]);
+      }
+    }
+    const d = data.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+      if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
+    }
+    g.putImageData(data, 0, 0);
+    return c;
+  }
+  function mercArt(look) {
+    const t = typeof Art === 'undefined' ? null : mercTemplate(look);
+    if (!t) return null;
+    const id = `portrait/merc/${t}`;
+    const im = Art.image(id);
+    if (!im) return null;
+    const col = mercColors(look);
+    const key = `mercart|${id}|${col.hair}|${col.skin}|${col.outfit}|${col.accent}`;
+    if (cache.has(key)) return cache.get(key);
+    const c = canvas(im.naturalWidth, im.naturalHeight);
+    c.getContext('2d').drawImage(im, 0, 0);
+    try { recolorKeys(c, look, col); } catch (e) { return null; } // file:// 등에서 막히면 코드 도트로
+    cache.set(key, c);
+    return c;
+  }
+
+  // ───────── 전신 도트 서 있는 그림 (목록·보고서 작은 칸, 계획 2026-12-05 §3.3 S1) ─────────
+  // 등록된 전투 시트의 대기 자세 첫 칸(frames[anims.idle.from])을 발 기준으로 잘라 h px 높이로 줄인 캔버스 (캐시).
+  //   대장 sheet/captain/<cap> → 영웅 sheet/hero/<영웅 키> → 직업 시트 sheet/class/<master|adv|cls> 를 단원 색(mercColors)으로 칠한 칸
+  //   (일반 단원, 시트 없는 대장·영웅). 칠하기 규칙(Art.recolorCanvas)은 전투 그림 보기와 같지만 넣는 색은 다르다: 전투는 편을 가르려고
+  //   용병단 제복 색(battle.js tintOf — 용병단 색)을 입히고, 목록·보고서·길드 홀은 코드 도트·G63 초상과 같은 개인 복장 색(직업·전직·대장 색,
+  //   mercColors)을 입힌다 — 한 용병단 줄 안에서 직업이 갈려 보이게. 그래서 용병단 색을 바꿔도 목록 그림은 그대로다(의도).
+  //   시트가 없거나 아직 안 불러졌으면 null → 부르는 쪽이 코드 도트.
+  // 자르는 창은 모든 시트에서 같다(발 위치 anchor 기준 왼쪽 30·오른쪽 41·위 89px, 72×90) — 키 큰 대장은 크게, 작은 단원은 작게 그대로 보인다.
+  // 창은 등록된 시트 55장의 대기 칸 전부(숨쉬기 칸 포함)의 불투명 픽셀을 담는다: 12-05 측정 최대 왼쪽 28(lightbearer·shadowlord)·
+  // 오른쪽 40(elfwarden 활)·위 80(pilgrim 지팡이 십자)·발 아래 0 (검토 12-05: 옛 창 64×80 은 활 끝·뒤꿈치·지팡이 끝을 잘랐다).
+  // h 는 그림 배율의 기준 높이다: 출력 배율 = h / 80 (h=80 은 원래 크기, 40 은 정확히 절반). 캔버스는 창 × 배율이라 h 보다 조금 크다.
+  // 12-07 G74: 위 83 → 89. 정지 전신 요청서(standee.json)의 크기 상자는 발 위 540px(0.1654배 → 89px)인데 창이 83 이라
+  //   레오폴트 지팡이 해 원반·벨로크 작살 촉 위 5px 가 잘렸다(둘 다 대기 칸 위 88). 칸 96 의 발 92 위로는 더 없다.
+  const STANDEE = { left: 30, w: 72, up: 89, h: 90, base: 80 };
+  let heroByCls = null;
+  function standeeSource(look) {
+    if (!look || typeof Art === 'undefined' || !Art.sheet) return null;
+    // NPC(주점 주인 등)는 자기 시트만 — 없으면 직업 시트로 가지 않고 코드 도트 (sheet/npc/<key>)
+    if (look.npc) { const s = Art.idOf.sheet.npc && Art.sheet(Art.idOf.sheet.npc(look.npc)); return s ? { s } : null; }
+    if (look.cap) { const s = Art.sheet(Art.idOf.sheet.captain(look.cap)); if (s) return { s }; }
+    if (look.hcls) {
+      if (!heroByCls && typeof HEROES !== 'undefined') { heroByCls = {}; Object.entries(HEROES).forEach(([k, h]) => { if (h.hcls) heroByCls[h.hcls] = k; }); }
+      const k = heroByCls && heroByCls[look.hcls], s = k && Art.sheet(Art.idOf.sheet.hero(k));
+      if (s) return { s };
+    }
+    // 일반 단원 전신 틀 sheet/merc/<직업>_<s|l>_<1|2> (계획 §3.2 S3): 머리·피부·옷·장식 열쇠 색을 단원 색으로 — 틀이 등록돼 있을 때만.
+    //   (틀이 없으면 아래 직업 시트 — 틀이 하나도 등록되지 않은 지금은 화면이 바뀌지 않는다)
+    const t = mercTemplate(look), ms = t && Art.idOf.sheet.merc && Art.sheet(Art.idOf.sheet.merc(t));
+    if (ms) return { s: ms, keys: mercColors(look) };
+    for (const k of [look.master, look.adv, look.cls]) {
+      const s = k && Art.sheet(Art.idOf.sheet.class(k));
+      if (s) return { s, tint: s.meta.tint ? mercColors(look) : null };
+    }
+    return null;
+  }
+  // 길드 홀 작은 판 (h = 'small'): 배율 기준 80 → SMALL_H 32 (0.4배, 몸 약 64px → 약 26px, 캔버스 29×34).
+  // 줄인 뒤 반투명 가장자리를 끊고(알파 문턱) 1px 어두운 반투명 외곽선을 두른다 — 그림 배경(식탁·융단) 위에서 몸이 번지지 않고
+  // 도트 실루엣으로 읽히게 (12-05 화면 비교: 그냥 줄이기·문턱만·최근접 줄이기·28/36/40px 중 이것이 가장 또렷했다).
+  // 원본에서 바로 줄인 작은 판(계획 §3.1, manifest 항목의 small — tools/art/sheets.py 가 같은 0.4배·같은 외곽선으로 만든다)이 있으면
+  // 그것을 먼저 쓴다(SMALL_PRE). 없으면 아래 실시간 축소 — 얼굴 속이 뭉개진다.
+  const SMALL_H = 32, SMALL_ALPHA = 96, SMALL_LINE = [0x1b, 0x14, 0x20, 200];
+  let SMALL_PRE = true;   // 12-05 화면 비교(길드 홀 낮·밤 512×192)로 정함 — 비교할 때는 Sprites.setSmallPre(false)
+  // 대기 자세 애니메이션 { from, to, ms[], total } (길드 홀이 숨쉬기 칸을 돌릴지·얼마나 빨리 돌릴지 정한다). 시트가 없으면 null.
+  function standeeIdle(look) {
+    const src = standeeSource(look);
+    return src ? Art.anim(src.s.meta, 'idle') : null;
+  }
+  // frame: 대기 자세 몇 번째 칸 (칸 수로 나눈 나머지). 돌려주는 캔버스에 foot = [x, y](발 위치, 출력 px)·top(첫 불투명 줄)을 붙인다.
+  function standee(look, h = 40, frame = 0) {
+    const small = h === 'small';
+    if (small) h = SMALL_H;
+    const src = standeeSource(look);
+    if (!src || typeof document === 'undefined') return null;
+    const { s, tint, keys } = src, m = s.meta, idle = Art.anim(m, 'idle');
+    const n = idle ? idle.to - idle.from + 1 : 1, fi = (idle ? idle.from : 0) + (((frame | 0) % n) + n) % n;
+    const f = m.frames && m.frames[fi], [cw, ch] = m.cell || [], [ax, ay] = m.anchor || [];
+    if (!f || !(cw > 0) || !(ch > 0) || ax == null || ay == null) return null;
+    const colKey = `${tint ? `${tint.outfit}|${tint.accent}` : ''}|${keys ? `${keys.hair}|${keys.skin}|${keys.outfit}|${keys.accent}` : ''}`;
+    // 칠하기: 직업 시트는 진영 열쇠(tint), 일반 단원 틀은 A14 열쇠(keys). 픽셀을 못 읽으면 false
+    const paint = (cv) => {
+      try {
+        if (tint) Art.recolorCanvas(cv, m.tint, tint);
+        if (keys) recolorKeys(cv, null, keys);
+        return true;
+      } catch (e) { return false; }
+    };
+    if (small && SMALL_PRE && Art.small) {
+      const sm = Art.small(s.id);
+      if (sm) {
+        const [sw, sh] = sm.meta.cell, [sx, sy] = sm.meta.anchor, k = (((frame | 0) % sm.meta.frames) + sm.meta.frames) % sm.meta.frames;
+        const pkey = `standee-pre|${s.id}|${colKey}|${k}`;
+        const ph = cache.get(pkey);
+        if (ph && ph.img === sm.img) return ph.cv;
+        const pc = canvas(sw, sh);
+        pc.getContext('2d').drawImage(sm.img, k * sw, 0, sw, sh, 0, 0, sw, sh);
+        if ((tint || keys) && !paint(pc)) { cache.set(pkey, { img: sm.img, cv: null }); return null; }
+        pc.foot = [sx, sy];
+        pc.top = sh;
+        try {
+          const px = pc.getContext('2d').getImageData(0, 0, sw, sh).data;
+          for (let i = 3; i < px.length; i += 4) if (px[i]) { pc.top = ((i >> 2) / sw) | 0; break; }
+        } catch (e) { pc.top = 0; }
+        cache.set(pkey, { img: sm.img, cv: pc });
+        return pc;
+      }
+    }
+    const key = `standee|${s.id}|${colKey}|${h}|${fi}`;
+    const hit = cache.get(key);
+    if (hit && hit.img === s.img) return hit.cv;
+    // 창을 칸 안으로 자른다 (칸 밖은 이웃 칸이라 그리지 않는다)
+    const x0 = Math.max(0, ax - STANDEE.left), y0 = Math.max(0, ay - STANDEE.up);
+    const x1 = Math.min(cw, ax - STANDEE.left + STANDEE.w), y1 = Math.min(ch, ay - STANDEE.up + STANDEE.h);
+    let c = canvas(STANDEE.w, STANDEE.h);
+    c.getContext('2d').drawImage(s.img, f[0] + x0, f[1] + y0, x1 - x0, y1 - y0, x0 - (ax - STANDEE.left), y0 - (ay - STANDEE.up), x1 - x0, y1 - y0);
+    if ((tint || keys) && !paint(c)) {
+      // 픽셀을 못 읽으면(file://·다른 출처 그림) 열쇠 색 그대로 두지 않고 코드 도트로 — 실패도 캐시한다 (길드 홀이 110ms 마다 다시 부르므로)
+      cache.set(key, { img: s.img, cv: null }); return null;
+    }
+    // 줄이기: 반씩(2×2 평균) 줄인 뒤 마지막 한 번 — 40(절반)은 정확히 한 번 반
+    const tw = Math.round(STANDEE.w * h / STANDEE.base), th = Math.round(STANDEE.h * h / STANDEE.base);
+    let w = STANDEE.w, hh = STANDEE.h;
+    while (w / 2 >= tw && hh / 2 >= th) {
+      const half = canvas(w / 2, hh / 2), g = half.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, w, hh, 0, 0, w / 2, hh / 2);
+      c = half; w /= 2; hh /= 2;
+    }
+    if (w !== tw || hh !== th) {
+      const out = canvas(tw, th), g = out.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, w, hh, 0, 0, tw, th);
+      c = out;
+    }
+    let top = 0;
+    if (small) {
+      try {
+        const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), px = d.data, W = c.width;
+        for (let i = 3; i < px.length; i += 4) px[i] = px[i] >= SMALL_ALPHA ? 255 : 0;
+        const solid = new Uint8Array(px.length / 4), H = c.height;
+        for (let i = 0; i < solid.length; i++) solid[i] = px[i * 4 + 3] ? 1 : 0;
+        for (let i = 0; i < solid.length; i++) {
+          if (solid[i]) continue;
+          const x = i % W, y = (i / W) | 0;
+          if ((x > 0 && solid[i - 1]) || (x < W - 1 && solid[i + 1]) || (y > 0 && solid[i - W]) || (y < H - 1 && solid[i + W])) px.set(SMALL_LINE, i * 4);
+        }
+        g.putImageData(d, 0, 0);
+        top = c.height;
+        for (let i = 3; i < px.length; i += 4) if (px[i]) { top = ((i >> 2) / W) | 0; break; }
+      } catch (e) { /* 픽셀을 못 읽으면 줄인 그대로 */ }
+    }
+    c.foot = [STANDEE.left * c.width / STANDEE.w, (STANDEE.up + 1) * c.height / STANDEE.h];
+    c.top = top;
+    cache.set(key, { img: s.img, cv: c });
     return c;
   }
 
@@ -365,6 +577,25 @@ const Sprites = (() => {
       '................',
       '................',
     ],
+    // 바다뱀 (마리솔 3장): 다리 없이 똬리에서 머리를 쳐든 뱀 — 이동 부류 none (tools/art/specs/gait_classes.json enemy_tpl)
+    serpent: [
+      '................',
+      '...OOOO.........',
+      '..OMMMMOO.......',
+      '.OMEMMMAAO......',
+      'OMMMMMMMAO......',
+      'OTTTOMMMMO......',
+      '.OOOOMMMLO......',
+      '....OMMMLO......',
+      '....OMMMLO...O..',
+      '....OMMMLO..OAO.',
+      '...OMMMLLO.OMAO.',
+      '..OMMMLLO..OMO..',
+      '.OMMMLLMMOOMMO..',
+      '.OMDDOOMMMMMDO..',
+      '.ODDO..ODDDDO...',
+      '..OO....OOOO....',
+    ],
   };
 
   function monster(name, scale = 2, frame = 0, flash = false) {
@@ -440,5 +671,55 @@ const Sprites = (() => {
     return c;
   }
 
-  return { merc, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
+  // ───────── 작은 표시 아틀라스 ui/map_marks (G75, 계획 12-05 CG7·CG8·CG9·CG12) ─────────
+  // 80×20 그림, 칸 = 그림 높이(20px) 4개: 깃발 틀 큰(16×20)·작은(8×10) — A14 옷·장식 열쇠 색, 수도 별, 보스 표식. 게임 픽셀 1:1 도트.
+  // Art.cell·Art.grid(128px 칸 전용)로 읽지 않는다. 그림이 없거나 아직 안 불러졌거나 픽셀을 못 읽으면 null → 부르는 쪽이 코드 그림.
+  const MARK_ID = 'ui/map_marks', MARK_KEYS = ['flag', 'flag_small', 'capital', 'boss'];
+  // 칸 name 을 불투명 bbox 로 자른 캔버스 (캐시)
+  function markArt(name) {
+    const i = MARK_KEYS.indexOf(name);
+    const im = i >= 0 && typeof Art !== 'undefined' && Art.image ? Art.image(MARK_ID) : null;
+    if (!im) return null;
+    const key = `mark|${name}`;
+    if (cache.has(key)) return cache.get(key);
+    const cell = im.naturalHeight;
+    if (!cell || im.naturalWidth < (i + 1) * cell) return null;
+    const t = canvas(cell, cell), tg = t.getContext('2d');
+    tg.drawImage(im, i * cell, 0, cell, cell, 0, 0, cell, cell);
+    let d;
+    try { d = tg.getImageData(0, 0, cell, cell).data; } catch (e) { cache.set(key, null); return null; } // file:// 등: 코드 그림으로
+    let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
+    for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+      if (!d[(y * cell + x) * 4 + 3]) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) { cache.set(key, null); return null; }
+    const c = canvas(x1 - x0 + 1, y1 - y0 + 1);
+    c.getContext('2d').drawImage(t, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    cache.set(key, c);
+    return c;
+  }
+  // 깃발 틀(칸 0 큰 16×20 / 칸 1 작은 8×10)을 천 color·표식 accent 로 칠해 scale 배(정수, 최근접) 키운 캔버스 (캐시). 장대는 왼쪽 끝 열.
+  function flagArt(color, accent = '#e8e4d8', scale = 1, small = false) {
+    const key = `flagart|${color}|${accent}|${scale}|${small ? 1 : 0}`;
+    if (cache.has(key)) return cache.get(key);
+    const src = markArt(small ? 'flag_small' : 'flag');
+    if (!src) return null;
+    const c = canvas(src.width, src.height);
+    c.getContext('2d').drawImage(src, 0, 0);
+    try { recolorKeys(c, null, { outfit: color, accent }); } catch (e) { return null; }
+    const s = Math.max(1, Math.round(scale));
+    let out = c;
+    if (s > 1) {
+      out = canvas(c.width * s, c.height * s);
+      const g = out.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(c, 0, 0, out.width, out.height);
+    }
+    cache.set(key, out);
+    return out;
+  }
+
+  const setSmallPre = (v) => { SMALL_PRE = !!v; };
+  return { merc, mercArt, mercTemplate, recolorKeys, setSmallPre, standee, standeeIdle, monster, icon, itemIcon, flag, markArt, flagArt, clone, shade, OUTLINE };
 })();

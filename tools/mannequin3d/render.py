@@ -8,7 +8,10 @@ Primitives (from rig.fk): capsules with a radius that changes along the bone (sw
 ellipsoids (exact ray hit). Per pixel we keep the depth, the material, the part and the normal; shading is 4-band
 cel shading so the result reads like a flat pixel mannequin. Near-side limbs are light/warm, far-side limbs dark/cool,
 the trunk mid grey, the head lighter with a nose that shows where the face points. Joint markers use the
-art/requests/guides/SPEC.md joint colours (near / far). Props and robes are 'ghosts': drawn see-through over the body.
+art/requests/guides/SPEC.md joint colours (near / far). Props and robes are 'ghosts' with their own depth test against
+the body: the ROBE is see-through over the body (the legs under it stay readable); a held PROP is drawn SOLID wherever it
+is nearer than the body part at that pixel (owner 2026-11-30: a staff in the near hand covers the face where they overlap,
+never the face over the staff) and as a dashed light outline where a body part is in front of it.
 """
 import numpy as np
 from PIL import Image, ImageDraw
@@ -39,6 +42,8 @@ JOINT_COL = {
     'S': ((255, 128, 0), (200, 100, 0)), 'elb': ((255, 0, 0), (170, 0, 0)), 'hand': ((0, 0, 255), (0, 0, 170)),
 }
 NECK_COL = (255, 255, 255)
+# render_info['layer']: what a pixel of the composite shows
+LAYER_BG, LAYER_BODY, LAYER_THROUGH, LAYER_GHOST = 0, 1, 2, 3   # background / body / body seen through a ghost / ghost
 GHOST_LINE = (20, 90, 110)        # prop / robe outline where it is in front
 GHOST_HIDDEN = (120, 190, 205)    # prop / robe outline where a body part is in front of it (dashed)
 
@@ -397,8 +402,9 @@ def render(body, P, cam, bg=MAGENTA, joints=True, ground=True, ghosts=True, mark
     out = np.zeros((h, w, 3), np.uint8)
     out[:] = bg
     out[mask] = np.clip(rgb[mask], 0, 255).astype(np.uint8)
+    layer = np.where(mask, LAYER_BODY, LAYER_BG)
     if ghosts and body.ghosts:
-        gb, gm, _ = rasterize(body.ghosts, cam, w, h)
+        gb, gm, gp = rasterize(body.ghosts, cam, w, h)
         gmask = gb.depth > -np.inf
         gs = shade(gb, gm)
         gsil, gocc = edges(gb, gmask)
@@ -406,14 +412,25 @@ def render(body, P, cam, bg=MAGENTA, joints=True, ground=True, ghosts=True, mark
         # depth test against the body: where a body part is nearer than the ghost, the ghost is BEHIND it
         behind = gmask & mask & (gb.depth < buf.depth - 1.0)
         fill = gmask & ~gsil & ~behind
-        over_body = fill & mask
+        is_prop = gb.mat == (gm.index('prop') if 'prop' in gm else -2)
+        solid = fill & mask & is_prop   # a prop nearer than the body: SOLID (the staff in front of the face hides it)
+        over_body = fill & mask & ~is_prop
         out[over_body] = (out[over_body] * 0.55 + gs[over_body] * 0.45).astype(np.uint8)
         over_bg = fill & ~mask          # on the background: the prop colour itself (no magenta tint)
         out[over_bg] = np.clip(gs[over_bg] * 0.9 + 25, 0, 255).astype(np.uint8)
+        out[solid] = np.clip(gs[solid] * 0.9 + 25, 0, 255).astype(np.uint8)
         yy, xx = np.mgrid[0:h, 0:w]
         dash = ((xx + yy) // 4) % 2 == 0
         out[gsil & ~behind] = GHOST_LINE
         out[gsil & behind & dash] = GHOST_HIDDEN        # hidden outline: dashed and lighter, never solid over a nearer limb
+        # what each pixel shows (checks.prop_face_order): the ghost (solid fill or its front outline) or the body
+        layer[solid | (gsil & ~behind)] = LAYER_GHOST
+        layer[over_body] = LAYER_THROUGH
+        layer[over_bg] = LAYER_GHOST
+        ghost_part = np.where(gmask, gb.part, -1)
+        ghost_parts = gp
+    else:
+        ghost_part, ghost_parts = np.full((h, w), -1), []
     img = Image.fromarray(out)
     if ground:
         d = ImageDraw.Draw(img)
@@ -424,6 +441,7 @@ def render(body, P, cam, bg=MAGENTA, joints=True, ground=True, ghosts=True, mark
     # when an arm or the weapon hides the band too (the visible part's mean is 0-4 px off, depending on what covers it)
     bc, _ = cam.to_screen(belt_centre(body, P)[0])
     body.render_info = {'buf': buf, 'parts': parts,    # per-pixel part ids for the checks (checks.py)
+                        'layer': layer, 'ghost_part': ghost_part, 'ghost_parts': ghost_parts,
                         'belt_px': (float(bc[0]), float(bc[1]))}
     return img, mask
 

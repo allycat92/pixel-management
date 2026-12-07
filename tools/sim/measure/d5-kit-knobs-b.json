@@ -1,0 +1,7 @@
+{
+  "bard":{"acts":{"0":{"dmg":1.4,"cd":0.69},"1":{"cd":9,"buff":{"atk":0.42,"dur":7}}},"p":{"aura":[{"r":"group","atk":0.17,"spd":0.1}]}},
+  "pilgrim":{"acts":{"0":{"heal":1.65,"cd":0.95},"1":{"dmg":1.75,"aoe":19,"cd":6.5}},"p":{"aura":[{"r":56,"regen":0.018,"stunRes":0.4}]}},
+  "shadowqueen":{"acts":{"0":{"dmg":1.02,"cd":0.69},"1":{"dmg":1.55,"cd":8}},"p":{"stealth":3}},
+  "titan":{"acts":{"0":{"dmg":1.22,"stun":0.22},"1":{"dmg":1.28,"aoe":21,"stun":0.65}},"p":{"lowHp":{"dr":0.14},"debuff":{"atk":0.05}}},
+  "dragonslayer":{"acts":{"0":{"dmg":1.35,"exec":0.23},"1":{"dmg":1.9,"exec":0.72}},"p":{"vsBig":0.28}}
+}

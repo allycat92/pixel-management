@@ -1,0 +1,937 @@
+=== off (exit=0) ===
+off c2d43f76834964b83580680c55fde775 c2d43f76834964b83580680c55fde775
+
+=== off-shadow (exit=0) ===
+off-shadow c2d43f76834964b83580680c55fde775 c2d43f76834964b83580680c55fde775
+
+=== p5 (exit=0) ===
+p5 a1afdbb7688a91281095e1c988919996 a1afdbb7688a91281095e1c988919996
+
+=== p6 (exit=0) ===
+p6 595e3e4f93dec0b423e19aa83e0392ab 595e3e4f93dec0b423e19aa83e0392ab
+
+=== p8 (exit=0) ===
+p8 443bab0b6a8f12562092a21c8b07729d 443bab0b6a8f12562092a21c8b07729d
+
+=== shadow (exit=0) ===
+command: node tools/sim/shadow.js 6 200 --check
+knobs {} (others: js/stats.js defaults)
+
+DISPATCHED: n 863 | shadow win 61.5% vs rolled 95.8% (mean chance 95.3%) | tiers g/s/f/d shadow 29%/33%/38%/0%, rolled 29%/67%/4%/0%
+  battle seconds: p10 8.3 median 12.9 p90 21.5 max 90.0 | >=60 s 0.6% | time limit 0.2%
+  defeats 332 (38.5%): by retreat 97% | all of ours down 0% | half or more of ours on their feet 53% | mean share down 55%
+  wins: mean share of ours down 6% | nobody down 76%
+  shadow battle 88.0 ms each (muster is extra, at dispatch)
+
+-- dispatched, by successChance decile
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+0.5-0.6           3     57%     33%      0%   -57  0%/0%/100%/0%          52%     8   0.39
+0.6-0.7          24     64%     67%      8%   -56  0%/8%/92%/0%           53%    13   0.75
+0.7-0.8          16     75%     69%      0%   -75  0%/0%/100%/0%          54%    10   0.57
+0.8-0.9          14     84%    100%     21%   -62  0%/21%/79%/0%          50%    12   0.68
+0.90-0.97        13     93%     92%      0%   -93  0%/0%/100%/0%          55%    11   0.65
+0.97 (cap)      793     97%     97%     66%   -31  32%/35%/34%/0%         23%    13   1.13
+
+-- dispatched, by day band (day of dispatch)
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+001-030         103     95%     92%     68%   -27  50%/18%/32%/0%         19%    13   1.39
+031-060         193     95%     97%     46%   -49  16%/30%/54%/0%         34%    13   0.88
+061-120         383     95%     96%     59%   -36  23%/36%/41%/0%         28%    14   1.00
+121-240         184     96%     96%     80%   -16  45%/35%/20%/0%         14%    12   1.57
+
+-- dispatched, by forecast R
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+0 <0.60          76     89%     88%      0%   -89  0%/0%/100%/0%          56%    10   0.54
+1 0.60-0.70      63     94%     95%      3%   -90  0%/3%/95%/2%           56%    11   0.64
+2 0.70-0.80      82     95%     96%     10%   -85  0%/10%/90%/0%          52%    13   0.74
+3 0.80-0.90      84     95%     95%     29%   -66  5%/24%/71%/0%          45%    16   0.84
+4 0.90-1.00      75     96%     96%     59%   -37  13%/45%/41%/0%         30%    17   0.95
+5 1.00-1.15      97     96%     98%     77%   -19  22%/56%/23%/0%         23%    16   1.07
+6 1.15-1.50     162     97%     97%     95%    -2  30%/65%/5%/0%           9%    14   1.29
+7 >=1.50        224     97%     97%    100%     3  74%/26%/0%/0%           0%    11   1.86
+
+-- dispatched, by forecast band (js/stats.js BANDS)
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+0 무모            234     92%     94%      5%   -87  0%/5%/94%/0%           54%    12   0.67
+1 열세             95     95%     94%     39%   -56  7%/32%/61%/0%          39%    16   0.86
+2 백중             93     96%     97%     62%   -33  14%/48%/38%/0%         31%    17   0.99
+3 우세            174     97%     98%     90%    -6  26%/64%/10%/0%         13%    15   1.21
+4 압도            267     97%     97%    100%     3  69%/31%/0%/0%           1%    11   1.77
+
+-- dispatched, by enemy kind
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+monster         368     95%     96%     69%   -26  36%/32%/31%/0%         21%    14   1.14
+soldier         495     96%     96%     56%   -40  23%/33%/44%/0%         29%    13   1.02
+
+-- dispatched, by enemy archetype
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+armored          68     96%     99%     65%   -31  32%/32%/35%/0%         25%    17   0.95
+beast            60     96%     97%     65%   -31  40%/25%/35%/0%         21%    11   1.18
+blob             20     96%    100%     75%   -21  55%/20%/25%/0%         14%    17   1.26
+brute            53     93%     96%     74%   -19  38%/36%/26%/0%         19%    13   1.04
+caster           63     95%    100%     68%   -27  19%/49%/32%/0%         24%    12   1.23
+grunt           104     93%     91%     70%   -23  43%/27%/30%/0%         17%    14   1.11
+soldier         495     96%     96%     56%   -40  23%/33%/44%/0%         29%    13   1.02
+
+-- dispatched, by contract kind
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+boss             49     95%     94%     73%   -21  27%/47%/27%/0%         18%    12   1.29
+campaign        210     95%     95%     58%   -37  11%/47%/42%/0%         28%    13   0.97
+capStory        170     94%     96%     66%   -28  31%/35%/34%/0%         23%    15   1.00
+final             5     81%    100%    100%    19  20%/80%/0%/0%          14%    14   1.34
+normal          375     96%     96%     59%   -37  39%/21%/40%/0%         25%    13   1.18
+story            54     97%     98%     61%   -36  30%/31%/39%/0%         29%    16   0.96
+
+-- dispatched, by star
+bin               n  chance  rolled  shadow   gap  shadow tiers g/s/f/d  down   sec  R med
+01               28     97%     96%    100%     3  86%/14%/0%/0%           0%    12   1.92
+02               33     97%     97%     82%   -15  64%/18%/18%/0%         11%    13   1.59
+03               47     95%     94%     72%   -23  34%/38%/28%/0%         19%    13   1.17
+04               51     97%     98%     57%   -40  33%/24%/41%/2%         30%    13   1.23
+05              134     96%     96%     49%   -47  21%/28%/51%/0%         31%    13   1.00
+06              129     96%     96%     43%   -53  19%/25%/57%/0%         35%    13   0.85
+07               86     95%     95%     43%   -52  29%/14%/57%/0%         33%    13   0.86
+08              191     95%     95%     68%   -27  24%/45%/32%/0%         23%    12   1.13
+09               67     93%     97%     69%   -24  22%/46%/31%/0%         23%    13   1.16
+10               91     94%     96%     80%   -14  38%/42%/20%/0%         16%    16   1.08
+11                6     89%    100%     83%    -6  0%/83%/17%/0%          15%    12   1.14
+
+-- games: s1 day 157 OVER:salvation S gold 155645 mercs 32 done 167/10 fallen 0 | s2 day 64 OVER:salvation S gold 22277 mercs 26 done 68/2 fallen 0 | s3 day 154 OVER:salvation S gold 142309 mercs 35 done 151/3 fallen 0 | s4 day 201 S gold 93342 mercs 37 done 218/7 fallen 0 | s5 day 113 OVER:salvation S gold 22544 mercs 31 done 102/8 fallen 0 | s6 day 114 OVER:salvation S gold 48487 mercs 35 done 121/6 fallen 0
+
+CHECK over 863 battles: rerun mismatch 0 | JSON round trip mismatch 0 | stepped mismatch 0 | changed after over (+2.2 s) 0
+  enemy roster changed with the party 0 (of 2432 alternative parties) | spec changed between dispatch and return 0
+  Math.random calls inside muster/shadow 0 | game state changed by muster/shadow 0
+  all 0
+
+run time 310.0 s
+
+=== battle (exit=0) ===
+reports 100 × 4 outcomes = 400 findBattle calls (game seeds 1..4)
+win/lose mismatches: 0
+soft misses (great with >25% loss / disaster with <50% loss): 0
+slow battles (>=60 s): 0, time-limit (90 s) battles: 0
+findBattle avg 142.7 ms, max 1005 ms
+units on field avg 25.7, max 30
+  great    n=100 miss=0 soft=0 avg 76.7 ms, battle 16.7 s
+  success  n=100 miss=0 soft=0 avg 268.3 ms, battle 26.1 s
+  fail     n=100 miss=0 soft=0 avg 126.1 ms, battle 19.4 s
+  disaster n=100 miss=0 soft=0 avg 99.7 ms, battle 21.1 s
+groups per side (ally v enemy): {"2v2":88,"3v3":312}
+group sizes: {"3":80,"4":672,"5":1472}
+formation overlap test: 405 groups, ok (all pairs >= 18, depth within ±10)
+four-group raid layout test: 81 line-ups, ok (units of different groups >= 12 apart)
+
+=== endings-off (exit=0) ===
+== conquest-ally
+  seed 1000: day 71 conquest crown ally @71
+  seed 1001: day 71 conquest crown ally @71
+  seed 1002: day 71 conquest crown ally @71
+  seed 1003: day 71 conquest crown ally @71
+  seed 1004: day 71 conquest crown ally @71
+  seed 1005: day 71 conquest crown ally @71
+  seed 1006: day 71 conquest crown ally @71
+  seed 1007: day 71 conquest crown ally @71
+  endings: {"conquest":8}
+== conquest-neutral
+  seed 1000: day 71 conquest crown neutral @71
+  seed 1001: day 71 conquest crown neutral @71
+  seed 1002: day 71 conquest crown neutral @71
+  seed 1003: day 71 conquest crown neutral @71
+  seed 1004: day 71 conquest crown neutral @71
+  seed 1005: day 71 conquest crown neutral @71
+  seed 1006: day 71 conquest crown neutral @71
+  seed 1007: day 71 conquest crown neutral @71
+  endings: {"conquest":8}
+== totalwar
+  seed 1000: day 128 crown start@71 exile royal->silverwood end=running ending=salvation n=46
+  seed 1001: day 95 crown start@71 exile royal->port end=liberation@95 ending=liberation n=42
+  seed 1002: day 122 crown start@71 exile royal->sanctum end=running ending=salvation n=41
+  seed 1003: day 125 crown start@71 exile royal->port end=liberation@125 ending=liberation n=42
+  seed 1004: day 100 crown start@71 exile royal->port end=liberation@100 ending=liberation n=42
+  seed 1005: day 180 crown start@71 exile royal->port end=running ending=salvation n=47
+  seed 1006: day 163 crown start@71 exile royal->redsand end=liberation@163 ending=liberation n=37
+  seed 1007: day 119 crown start@71 exile royal->silverwood end=liberation@119 ending=liberation n=37
+  endings: {"salvation":3,"liberation":5}
+== totalwar-other
+  seed 1000: day 126 clans start@71 end=running ending=salvation n=45
+  seed 1001: day 74 cities start@71 end=running ending=salvation n=46
+  seed 1002: day 72 clans start@71 end=liberation@72 ending=liberation n=46
+  seed 1003: day 86 clans start@71 end=running ending=salvation n=46
+  seed 1004: day 83 clans start@71 end=running ending=salvation n=46
+  seed 1005: day 109 clans start@71 end=running ending=salvation n=47
+  seed 1006: day 303 clans start@71 end=liberation@303 ending=liberation n=25
+  seed 1007: day 110 clans start@71 end=liberation@110 ending=liberation n=41
+  endings: {"salvation":5,"liberation":3}
+== totalwar-calamity
+  seed 1000: day 87 crown start@71 raised=demons@81 calEnd=87 tw.end=running ending=salvation
+  seed 1001: day 104 crown start@71 raised=demons@81 calEnd=104 tw.end=running ending=salvation
+  seed 1002: day 88 crown start@71 raised=demons@81 calEnd=88 tw.end=running ending=salvation
+  seed 1003: day 85 crown start@71 raised=demons@81 calEnd=85 tw.end=running ending=salvation
+  seed 1004: day 85 crown start@71 raised=demons@81 calEnd=85 tw.end=running ending=salvation
+  seed 1005: day 93 crown start@71 raised=demons@81 calEnd=93 tw.end=running ending=salvation
+  seed 1006: day 95 crown start@71 raised=demons@81 calEnd=95 tw.end=running ending=salvation
+  seed 1007: day 86 crown start@71 raised=demons@81 calEnd=86 tw.end=running ending=salvation
+  endings: {"salvation":8}
+== darkness
+  seed 1000: day 295 darkness dead @295
+  seed 1001: day 239 none
+  seed 1002: day 162 none
+  seed 1003: day 197 none
+  seed 1004: day 211 none
+  seed 1005: day 225 none
+  seed 1006: day 232 none
+  seed 1007: day 183 none
+  endings: {"darkness":1,"running":7}
+== deferred-break
+  seed 1000: day 183 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1001: day 197 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1002: day 176 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1003: day 222 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1004: day 173 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1005: day 190 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1006: day 281 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1007: day 197 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  endings: {"darkness":5,"running":3}
+== church-rebels
+  seed 1000: day 80 church 9 -> 5/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1001: day 75 church 11 -> 8/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1002: day 73 church 12 -> 8/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1003: day 76 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1004: day 65 church 9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1005: day 93 church 8->9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1006: day 81 church 10 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1007: day 88 church 7->9 -> 5/9 provinces, cornered rebels -> demons, rebellion joined
+  endings: {"salvation":8}
+== clans-gate
+  seed 1000: day 124 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1001: day 64 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1002: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1003: day 71 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1004: day 64 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1005: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1006: day 78 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1007: day 92 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  endings: {"darkness":1,"running":5,"salvation":2}
+== salvation
+  seed 1000: day 150 salvation @150 calamities dead
+  seed 1001: day 145 salvation @145 calamities dead
+  seed 1002: day 80 salvation @80 calamities blight
+  seed 1003: day 108 salvation @108 calamities blight
+  seed 1004: day 137 salvation @137 calamities dead
+  seed 1005: day 180 salvation @180 calamities dead
+  seed 1006: day 168 salvation @168 calamities dead
+  seed 1007: day 125 salvation @125 calamities dead
+  endings: {"salvation":8}
+== tiebreak
+  seed 1000: day 119 crown @100 x2.01 -> other@+13 heroes leader:gone lt:beaten/ransom lt:beaten/kill ending=salvation
+  seed 1001: day 116 north @100 x1.98 -> seal@+13 heroes leader:beaten/ransom lt:beaten/recruit lt:gone ending=salvation
+  seed 1002: day 80 skipped (calamity before day 100 — game over (salvation) on day 80)
+  seed 1003: day 108 skipped (calamity before day 100)
+  seed 1004: day 127 elves @100 x2.03 -> seal@+24 heroes leader:beaten/ransom lt:beaten/ransom lt:beaten/ransom ending=salvation
+  seed 1005: day 115 clans @100 x1.99 -> open at ending passed elsewhere:frosttomb heroes leader:beaten/ransom lt:beaten/recruit lt:beaten/kill ending=salvation
+  seed 1006: day 202 crown @100 x1.99 -> other@+95 heroes leader:beaten/kill lt:beaten/recruit+joined lt:beaten/kill ending=salvation
+  seed 1007: day 115 north @100 x2.00 -> seal@+11 heroes leader:beaten/kill lt:gone lt:beaten/kill ending=salvation
+  endings: {"salvation":8}
+== tiebreak-conquest
+  seed 1000: day 123 clans n=45 traitor=true -> tb.end=other@101 ending=salvation totalWar=clans:running
+  seed 1001: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1002: day 80 skipped (calamity before day 100 — game over (salvation) on day 80)
+  seed 1003: day 108 skipped (calamity before day 100)
+  seed 1004: day 141 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1005: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1006: day 225 clans n=45 traitor=true -> tb.end=totalwar@101 ending=liberation totalWar=clans:liberation
+  seed 1007: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  endings: {"salvation":4,"conquest":3,"liberation":1}
+== tiebreak-rules
+  crown: church elsewhere -> open, alliance quiet, salvation with the whisper open · later: cities elsewhere, church other · same day: cities elsewhere, church other · crown+clans: seal · clans+crown: seal · church rebels: rebels/rebels -> open · church capital: capital/rebels -> open · church war: capital/war -> other · north by jarls: capital/war took jarls -> open · crown fell to rebels (church awake): deferred crown:dragonpact -> seal · cities collapse @+181: seal drownedbell
+== tiebreak-paths
+  bandwagon 잿불의 기사 브란트: crown 10->16, north 0->-5 · bandwagon slot: 겨울 파수기사 (겨울문 요새) kept, 잿불의 기사 브란트의 부대 (왕국); 3 companies -> 3 groups · oppose 잿불의 기사 브란트 (leader): crown -70, traitor · stand by: heroes gone/gone/gone (conquest) · apart lieutenant: kill,ransom -> left (카토와 동시 영입 불가)
+== tiebreak-trigger
+  minors+scourge: drawn 124, fired cities@124 · calamity day 101 -> cancelled 101 · calamity day 90 -> skip 100
+== tiebreak-reload
+  skip:100 @104 -> re 105, at 130, fired elves@130 · at110/cancelled107 @108 -> fired crown@110 · at110/cancelled109 @109 -> fired clans@110 · at110/cancelled107 @115 -> fired cities@115 · kept closed: calamity log day 99, calamity log day 100, calamity awake, game over, no candidates, total war (ended) · re-cancel stays closed · fired/resolved/after-window/late unchanged · old-continent saves refused
+== scourge-cap
+  expiry smugglers=cities/15 n=4 · 4@85->held/50 · 4@86->held/51 · 3@85->taken/35 · 3@86->held/51 · 4@30->held/1 · defence fail 50->10
+== slain-news
+  4172 crown slain>omen>rise beasts -> salvation · 4442 crown slain>omen>rise>join beasts -> salvation · 4172 church slain>omen>rise demons -> salvation
+== landmarks
+  crown 4->2, north 4->6, dead +2, foe group 「망자 군단 원군 (겨울문 요새)」 · feather 성광 깃털
+== landmark-stale
+  load: stale card dropped (calamity blight via elves) · open dialog: refused (서리 무덤의 봉인이 그사이 공명했습니다) · dispatched then resonated: gold 414, rep 42, note 「서리 무덤의 봉인이 그사이 공명했습니다. 봉인 강화는 이룰 수 없어 「서리 깃털」은 받지 못했습니다.」 · control: feather 서리 깃털 day 102 · lost: fail
+== near-board
+  roll kingswood/★1/1d · battle border/★1/2d
+== history
+  open 8/16, news 6
+== captain-apart-repost
+  rival+loss: repost 0 · rival+win: lost ch 0 · control loss: repost 1 · stale card: refused, dropped at load
+== seal-wait
+  exam C->4>5>6>6, log 1 · hold 60 (+root) -> backstop 301 dead · hold 80 -> guild ready 84 dead · ready 160 -> whisper at 161 · whisper clans collapse waits -> 284 beasts
+== pace-facilities
+  rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true
+== annihilation
+  seed 1000: day 150 skipped (not paceRule 5)
+  seed 1001: day 145 skipped (not paceRule 5)
+  seed 1002: day 80 skipped (not paceRule 5)
+  seed 1003: day 108 skipped (not paceRule 5)
+  seed 1004: day 137 skipped (not paceRule 5)
+  seed 1005: day 180 skipped (not paceRule 5)
+  seed 1006: day 168 skipped (not paceRule 5)
+  seed 1007: day 125 skipped (not paceRule 5)
+  endings: {"salvation":8}
+== annih-reload
+  none=fell/108/crown · reload=fell/108/crown · split=fell/108/crown
+
+all checks passed
+
+=== endings-unit (exit=0) ===
+== conquest-ally
+  seed 1000: day 71 conquest crown ally @71
+  seed 1001: day 77 skipped (calamity awake from day 64 to the end — no calamity-free day from 70)
+  seed 1002: day 71 conquest crown ally @71
+  seed 1003: day 71 conquest crown ally @71
+  seed 1004: day 71 conquest crown ally @71
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 70)
+  seed 1006: day 71 conquest crown ally @71
+  seed 1007: day 71 conquest crown ally @71
+  endings: {"conquest":6,"salvation":2}
+== conquest-neutral
+  seed 1000: day 71 conquest crown neutral @71
+  seed 1001: day 77 skipped (calamity awake from day 64 to the end — no calamity-free day from 70)
+  seed 1002: day 71 conquest crown neutral @71
+  seed 1003: day 71 conquest crown neutral @71
+  seed 1004: day 71 conquest crown neutral @71
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 70)
+  seed 1006: day 71 conquest crown neutral @71
+  seed 1007: day 71 conquest crown neutral @71
+  endings: {"conquest":6,"salvation":2}
+== totalwar
+  seed 1000: day 128 crown start@71 exile royal->silverwood end=liberation@128 ending=liberation n=45
+  seed 1001: day 77 skipped (calamity awake from day 64 to the end — no calamity-free day from 70)
+  seed 1002: day 86 crown start@71 exile royal->redsand end=running ending=salvation n=46
+  seed 1003: day 168 crown start@71 exile royal->silverwood end=liberation@168 ending=liberation n=42
+  seed 1004: day 317 crown start@71 exile royal->port end=liberation@317 ending=liberation n=30
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 70)
+  seed 1006: day 290 crown start@71 exile royal->sanctum end=running ending=salvation n=25
+  seed 1007: day 161 crown start@71 exile royal->silverwood end=liberation@161 ending=liberation n=42
+  endings: {"liberation":4,"salvation":4}
+== totalwar-other
+  seed 1000: day 164 clans start@71 end=running ending=salvation n=44
+  seed 1001: day 77 skipped (calamity awake from day 64 to the end — no calamity-free day from 70)
+  seed 1002: day 194 clans start@71 end=liberation@194 ending=liberation n=47
+  seed 1003: day 209 clans start@71 end=running ending=salvation n=43
+  seed 1004: day 309 clans start@71 end=running ending=salvation n=11
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 70)
+  seed 1006: day 86 clans start@71 end=running ending=salvation n=46
+  seed 1007: day 224 clans start@71 end=liberation@224 ending=liberation n=37
+  endings: {"salvation":6,"liberation":2}
+== totalwar-calamity
+  seed 1000: day 93 crown start@71 raised=demons@81 calEnd=93 tw.end=running ending=salvation
+  seed 1001: day 77 skipped (calamity awake from day 64 to the end — no calamity-free day from 70)
+  seed 1002: day 86 crown start@71 raised=-@- calEnd=- tw.end=running ending=salvation
+  seed 1003: day 96 crown start@71 raised=demons@81 calEnd=96 tw.end=running ending=salvation
+  seed 1004: day 92 crown start@71 raised=demons@81 calEnd=92 tw.end=running ending=salvation
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 70)
+  seed 1006: day 85 crown start@71 raised=demons@81 calEnd=85 tw.end=running ending=salvation
+  seed 1007: day 95 crown start@71 raised=demons@81 calEnd=95 tw.end=running ending=salvation
+  endings: {"salvation":8}
+== darkness
+  seed 1000: day 197 none
+  seed 1001: day 207 darkness blight @207
+  seed 1002: day 183 none
+  seed 1003: day 254 darkness deep @254
+  seed 1004: day 337 none
+  seed 1005: day 146 darkness deep @146
+  seed 1006: day 218 none
+  seed 1007: day 287 darkness dead @287
+  endings: {"running":4,"darkness":4}
+== deferred-break
+  seed 1000: day 169 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1001: day 162 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1002: day 202 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1003: day 205 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1004: day 310 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1005: day 146 skipped (calamity awake from day 40 to the end — no calamity-free day from 60)
+  seed 1006: day 211 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1007: day 197 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  endings: {"running":4,"darkness":4}
+== church-rebels
+  seed 1000: day 94 church 9 -> 5/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1001: day 72 church 17 -> 13/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1002: day 64 church 13 -> 10/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1003: day 86 church 9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1004: day 83 church 9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1005: day 62 skipped (calamity awake from day 40 to the end — no calamity-free day from 60)
+  seed 1006: day 69 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1007: day 78 church 9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  endings: {"salvation":8}
+== clans-gate
+  seed 1000: day 162 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1001: day 57 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1002: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1003: day 78 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1004: day 165 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1005: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1006: day 137 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1007: day 78 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  endings: {"darkness":3,"running":3,"salvation":2}
+== salvation
+  seed 1000: day 100 salvation @100 calamities dead
+  seed 1001: day 77 salvation @77 calamities blight
+  seed 1002: day 122 salvation @122 calamities beasts*
+  seed 1003: day 82 salvation @82 calamities deep
+  seed 1004: day 236 salvation @236 calamities dead
+  seed 1005: day 62 salvation @62 calamities deep
+  seed 1006: day 148 salvation @148 calamities dead
+  seed 1007: day 137 salvation @137 calamities dead
+  endings: {"salvation":8}
+== tiebreak
+  seed 1000: day 100 skipped (calamity before day 100 — game over (salvation) on day 100)
+  seed 1001: day 77 skipped (calamity before day 100 — game over (salvation) on day 77)
+  seed 1002: day 139 cities @100 x2.00 -> seal@+36 heroes leader:beaten/ransom lt:beaten/ransom lt:beaten/kill ending=salvation
+  seed 1003: day 82 skipped (calamity before day 100 — game over (salvation) on day 82)
+  seed 1004: day 155 elves @100 x2.00 -> open at ending passed elsewhere:frosttomb heroes leader:beaten/ransom lt:beaten/recruit+joined lt:beaten/kill ending=salvation
+  seed 1005: day 62 skipped (calamity before day 100 — game over (salvation) on day 62)
+  seed 1006: day 133 crown @100 x2.00 -> other@+29 heroes leader:beaten/kill lt:beaten/ransom lt:beaten/kill ending=salvation
+  seed 1007: day 132 north @100 x2.00 -> seal@+28 heroes leader:beaten/ransom lt:beaten/ransom lt:beaten/ransom ending=salvation
+  endings: {"salvation":8}
+== tiebreak-conquest
+  seed 1000: day 100 skipped (calamity before day 100 — game over (salvation) on day 100)
+  seed 1001: day 77 skipped (calamity before day 100 — game over (salvation) on day 77)
+  seed 1002: day 209 crown n=45 traitor=true -> tb.end=totalwar@101 ending=hegemony totalWar=crown:hegemony
+  seed 1003: day 82 skipped (calamity before day 100 — game over (salvation) on day 82)
+  seed 1004: day 280 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1005: day 62 skipped (calamity before day 100 — game over (salvation) on day 62)
+  seed 1006: day 110 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1007: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  endings: {"salvation":6,"hegemony":1,"conquest":1}
+== tiebreak-rules
+  crown: church elsewhere -> open, alliance quiet, salvation with the whisper open · later: cities elsewhere, church other · same day: cities elsewhere, church other · crown+clans: seal · clans+crown: seal · church rebels: rebels/rebels -> open · church capital: capital/rebels -> open · church war: capital/war -> other · north by jarls: capital/war took jarls -> open · crown fell to rebels (church awake): deferred crown:dragonpact -> seal · cities collapse @+181: seal drownedbell
+== tiebreak-paths
+  bandwagon 잿불의 기사 브란트: crown 10->18, north 0->-5 · bandwagon slot: 겨울 파수기사 (겨울문 요새) kept, 잿불의 기사 브란트의 부대 (왕국); 3 companies -> 3 groups · oppose 잿불의 기사 브란트 (leader): crown -70, traitor · stand by: heroes gone/gone/gone (conquest) · apart lieutenant: kill,ransom -> left (카토와 동시 영입 불가)
+== tiebreak-trigger
+  minors+scourge: drawn 124, fired cities@124 · calamity day 101 -> cancelled 101 · calamity day 90 -> skip 100
+== tiebreak-reload
+  skip:100 @104 -> re 105, at 130, fired elves@130 · at110/cancelled107 @108 -> fired crown@110 · at110/cancelled109 @109 -> fired clans@110 · at110/cancelled107 @115 -> fired cities@115 · kept closed: calamity log day 99, calamity log day 100, calamity awake, game over, no candidates, total war (ended) · re-cancel stays closed · fired/resolved/after-window/late unchanged · old-continent saves refused
+== scourge-cap
+  expiry smugglers=cities/15 n=4 · 4@85->held/50 · 4@86->held/51 · 3@85->taken/35 · 3@86->held/51 · 4@30->held/1 · defence fail 50->10
+== slain-news
+  4172 crown slain>omen>rise beasts -> salvation · 4442 crown slain>omen>rise>join beasts -> salvation · 4172 church slain>omen>rise demons -> salvation
+== landmarks
+  crown 4->2, north 4->6, dead +2, foe group 「망자 군단 원군 (겨울문 요새)」 · feather 성광 깃털
+== landmark-stale
+  load: stale card dropped (calamity blight via elves) · open dialog: refused (서리 무덤의 봉인이 그사이 공명했습니다) · dispatched then resonated: gold 414, rep 42, note 「서리 무덤의 봉인이 그사이 공명했습니다. 봉인 강화는 이룰 수 없어 「서리 깃털」은 받지 못했습니다.」 · control: feather 서리 깃털 day 102 · lost: fail
+== near-board
+  roll kingswood/★1/1d · battle border/★1/2d
+== history
+  open 8/16, news 6
+== captain-apart-repost
+  rival+loss: repost 0 · rival+win: lost ch 0 · control loss: repost 1 · stale card: refused, dropped at load
+== seal-wait
+  exam C->4>5>6>6, log 1 · hold 60 (+root) -> backstop 301 dead · hold 80 -> guild ready 84 dead · ready 160 -> whisper at 161 · whisper clans collapse waits -> 284 beasts
+== pace-facilities
+  rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true
+== annihilation
+  seed 1000: day 100 skipped (not paceRule 5)
+  seed 1001: day 77 skipped (not paceRule 5)
+  seed 1002: day 122 skipped (not paceRule 5)
+  seed 1003: day 82 skipped (not paceRule 5)
+  seed 1004: day 236 skipped (not paceRule 5)
+  seed 1005: day 62 skipped (not paceRule 5)
+  seed 1006: day 148 skipped (not paceRule 5)
+  seed 1007: day 137 skipped (not paceRule 5)
+  endings: {"salvation":8}
+== annih-reload
+  none=fell/108/crown · reload=fell/108/crown · split=fell/108/crown
+
+all checks passed
+
+=== endings-both (exit=0) ===
+== conquest-ally
+  seed 1000: day 71 conquest crown ally @71
+  seed 1001: day 71 conquest crown ally @71
+  seed 1002: day 71 conquest crown ally @71
+  seed 1003: day 71 conquest crown ally @71
+  seed 1004: day 71 conquest crown ally @71
+  seed 1005: day 71 conquest crown ally @71
+  seed 1006: day 71 conquest crown ally @71
+  seed 1007: day 71 conquest crown ally @71
+  endings: {"conquest":8}
+== conquest-neutral
+  seed 1000: day 71 conquest crown neutral @71
+  seed 1001: day 71 conquest crown neutral @71
+  seed 1002: day 71 conquest crown neutral @71
+  seed 1003: day 71 conquest crown neutral @71
+  seed 1004: day 71 conquest crown neutral @71
+  seed 1005: day 71 conquest crown neutral @71
+  seed 1006: day 71 conquest crown neutral @71
+  seed 1007: day 71 conquest crown neutral @71
+  endings: {"conquest":8}
+== totalwar
+  seed 1000: day 133 crown start@71 exile royal->blackwater end=liberation@133 ending=liberation n=42
+  seed 1001: day 112 crown start@71 exile royal->sanctum end=liberation@112 ending=liberation n=43
+  seed 1002: day 112 crown start@71 exile royal->sanctum end=liberation@112 ending=liberation n=40
+  seed 1003: day 100 crown start@71 exile royal->port end=running ending=salvation n=45
+  seed 1004: day 124 crown start@71 exile royal->port end=liberation@124 ending=liberation n=45
+  seed 1005: day 129 crown start@71 exile royal->port end=liberation@129 ending=liberation n=34
+  seed 1006: day 124 crown start@71 exile royal->sanctum end=liberation@124 ending=liberation n=39
+  seed 1007: day 131 crown start@71 exile royal->sanctum end=liberation@131 ending=liberation n=40
+  endings: {"liberation":7,"salvation":1}
+== totalwar-other
+  seed 1000: day 77 clans start@71 end=running ending=salvation n=46
+  seed 1001: day 207 clans start@71 end=liberation@207 ending=liberation n=43
+  seed 1002: day 228 clans start@71 end=liberation@228 ending=liberation n=23
+  seed 1003: day 79 church start@71 end=running ending=salvation n=46
+  seed 1004: day 92 clans start@71 end=running ending=salvation n=46
+  seed 1005: day 141 clans start@71 end=liberation@141 ending=liberation n=38
+  seed 1006: day 117 clans start@71 end=liberation@117 ending=liberation n=38
+  seed 1007: day 194 clans start@71 end=liberation@194 ending=liberation n=22
+  endings: {"salvation":3,"liberation":5}
+== totalwar-calamity
+  seed 1000: day 105 crown start@71 raised=demons@81 calEnd=105 tw.end=running ending=salvation
+  seed 1001: day 105 crown start@71 raised=demons@81 calEnd=105 tw.end=running ending=salvation
+  seed 1002: day 85 crown start@71 raised=demons@81 calEnd=85 tw.end=running ending=salvation
+  seed 1003: day 100 crown start@71 raised=-@- calEnd=- tw.end=running ending=salvation
+  seed 1004: day 86 crown start@71 raised=demons@81 calEnd=86 tw.end=running ending=salvation
+  seed 1005: day 87 crown start@71 raised=demons@81 calEnd=87 tw.end=running ending=salvation
+  seed 1006: day 94 crown start@71 raised=demons@81 calEnd=94 tw.end=running ending=salvation
+  seed 1007: day 86 crown start@71 raised=demons@81 calEnd=86 tw.end=running ending=salvation
+  endings: {"salvation":8}
+== darkness
+  seed 1000: day 155 none
+  seed 1001: day 246 none
+  seed 1002: day 366 none
+  seed 1003: day 113 none
+  seed 1004: day 301 darkness dead @301
+  seed 1005: day 190 none
+  seed 1006: day 162 none
+  seed 1007: day 204 none
+  endings: {"running":7,"darkness":1}
+== deferred-break
+  seed 1000: day 113 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1001: day 106 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1002: day 191 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1003: day 192 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1004: day 99 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1005: day 85 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1006: day 197 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1007: day 92 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  endings: {"running":6,"darkness":2}
+== church-rebels
+  seed 1000: day 79 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1001: day 79 church 14 -> 10/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1002: day 74 church 12 -> 8/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1003: day 71 church 13 -> 9/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1004: day 73 church 10 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1005: day 85 church 12 -> 8/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1006: day 73 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1007: day 73 church 14 -> 10/9 provinces, cornered rebels -> demons, rebellion joined
+  endings: {"salvation":8}
+== clans-gate
+  seed 1000: day 149 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1001: day 155 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1002: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1003: day 50 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1004: day 195 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1005: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1006: day 180 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1007: day 164 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  endings: {"darkness":4,"running":2,"salvation":2}
+== salvation
+  seed 1000: day 354 salvation @354 calamities demons
+  seed 1001: day 362 salvation @362 calamities demons
+  seed 1002: day 366 running (calamities 0)
+  seed 1003: day 339 salvation @339 calamities beasts
+  seed 1004: day 196 salvation @196 calamities demons*
+  seed 1005: day 343 salvation @343 calamities beasts
+  seed 1006: day 366 salvation @366 calamities demons
+  seed 1007: day 366 running (calamities 0)
+  endings: {"salvation":6,"running":2}
+== tiebreak
+  seed 1000: day 115 crown @100 x2.00 -> other@+10 heroes leader:gone lt:gone lt:gone ending=salvation
+  seed 1001: day 141 north @100 x2.00 -> seal@+30 heroes leader:gone lt:beaten/kill lt:beaten/ransom ending=salvation
+  seed 1002: day 165 cities @100 x2.00 -> open at ending passed elsewhere:root heroes leader:beaten/ransom lt:beaten/kill lt:beaten/recruit+joined ending=salvation
+  seed 1003: day 83 skipped (calamity before day 100 — game over (salvation) on day 83)
+  seed 1004: day 115 elves @100 x2.00 -> open at ending passed elsewhere:frosttomb heroes leader:active lt:beaten/ransom lt:active ending=salvation
+  seed 1005: day 122 clans @100 x2.00 -> open at ending passed elsewhere:frosttomb heroes leader:beaten/ransom lt:beaten/ransom lt:active ending=salvation
+  seed 1006: day 112 crown @100 x2.00 -> other@+7 heroes leader:gone lt:gone lt:gone ending=salvation
+  seed 1007: day 143 north @100 x1.98 -> seal@+39 heroes leader:beaten/kill lt:beaten/ransom lt:beaten/recruit+joined ending=salvation
+  endings: {"salvation":8}
+== tiebreak-conquest
+  seed 1000: day 109 crown n=45 traitor=true -> tb.end=other@101 ending=salvation totalWar=crown:running
+  seed 1001: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1002: day 192 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1003: day 83 skipped (calamity before day 100 — game over (salvation) on day 83)
+  seed 1004: day 318 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1005: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1006: day 136 crown n=45 traitor=true -> tb.end=totalwar@101 ending=liberation totalWar=crown:liberation
+  seed 1007: day 101 church n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  endings: {"salvation":4,"conquest":3,"liberation":1}
+== tiebreak-rules
+  crown: church elsewhere -> open, alliance quiet, salvation with the whisper open · later: cities elsewhere, church other · same day: cities elsewhere, church other · crown+clans: seal · clans+crown: seal · church rebels: rebels/rebels -> open · church capital: capital/rebels -> open · church war: capital/war -> other · north by jarls: capital/war took jarls -> open · crown fell to rebels (church awake): deferred crown:dragonpact -> seal · cities collapse @+181: seal drownedbell
+== tiebreak-paths
+  bandwagon 잿불의 기사 브란트: crown 10->18, north 0->-5 · bandwagon slot: 겨울 파수기사 (겨울문 요새) kept, 잿불의 기사 브란트의 부대 (왕국); 3 companies -> 3 groups · oppose 잿불의 기사 브란트 (leader): crown -70, traitor · stand by: heroes gone/gone/gone (conquest) · apart lieutenant: kill,ransom -> left (카토와 동시 영입 불가)
+== tiebreak-trigger
+  minors+scourge: drawn 111, fired clans@111 · calamity day 101 -> cancelled 101 · calamity day 90 -> skip 100
+== tiebreak-reload
+  skip:100 @104 -> re 105, at 125, fired north@125 · at110/cancelled107 @108 -> fired north@110 · at110/cancelled109 @109 -> fired crown@110 · at110/cancelled107 @115 -> fired north@115 · kept closed: calamity log day 99, calamity log day 100, calamity awake, game over, no candidates, total war (ended) · re-cancel stays closed · fired/resolved/after-window/late unchanged · old-continent saves refused
+== scourge-cap
+  expiry smugglers=cities/15 n=4 · 4@85->held/50 · 4@86->held/51 · 3@85->taken/35 · 3@86->held/51 · 4@30->held/1 · defence fail 50->10
+== slain-news
+  4172 crown slain>omen>rise beasts -> salvation · 4442 crown slain>omen>rise>join beasts -> salvation · 4172 church slain>omen>rise demons -> salvation
+== landmarks
+  crown 4->2, north 4->6, dead +2, foe group 「망자 군단 원군 (겨울문 요새)」 · feather 성광 깃털
+== landmark-stale
+  load: stale card dropped (calamity blight via elves) · open dialog: refused (서리 무덤의 봉인이 그사이 공명했습니다) · dispatched then resonated: gold 347, rep 14, note 「서리 무덤의 봉인이 그사이 공명했습니다. 봉인 강화는 이룰 수 없어 「서리 깃털」은 받지 못했습니다.」 · control: feather 서리 깃털 day 102 · lost: fail
+== near-board
+  roll border/★1/2d · battle riverford/★2/1d
+== history
+  open 8/16, news 6
+== captain-apart-repost
+  rival+loss: repost 0 · rival+win: lost ch 0 · control loss: repost 1 · stale card: refused, dropped at load
+== seal-wait
+  exam C->60>80>100 (days, dwell 20), log 3 · hold 60 (+root) -> backstop 301 dead · hold 80 -> guild ready 84 dead · ready 160 -> whisper at 166 · whisper church collapse waits -> 284 demons
+== pace-facilities
+  rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true
+== annihilation
+  seed 1000: day 185 crown start@71 r=church side=9 end=running loser=- cal=demons@181 by church ending=salvation
+  seed 1001: day 221 crown start@71 r=church side=9 end=rival@213 loser=church cal=demons@213 by church ending=salvation
+  seed 1002: day 215 crown start@71 r=church side=8 end=rival@207 loser=church cal=demons@207 by church ending=salvation
+  seed 1003: day 137 crown start@71 r=church side=9 end=running loser=- cal=beasts@132 by crown ending=salvation
+  seed 1004: day 261 crown start@71 r=church side=8 end=rival@257 loser=church cal=demons@256 by church ending=salvation
+  seed 1005: day 235 crown start@71 r=church side=9 end=rival@231 loser=church cal=demons@231 by church ending=salvation
+  seed 1006: day 260 crown start@71 r=church side=8 end=running loser=- cal=demons@250 by church ending=salvation
+  seed 1007: day 189 crown start@71 r=church side=8 end=rival@185 loser=church cal=demons@185 by church ending=salvation
+  endings: {"salvation":8}
+== annih-reload
+  none=fell/108/crown · reload=fell/108/crown · split=fell/108/crown
+
+all checks passed
+
+=== endings-pace (exit=0) ===
+== conquest-ally
+  seed 1000: day 71 conquest crown ally @71
+  seed 1001: day 71 conquest crown ally @71
+  seed 1002: day 71 conquest crown ally @71
+  seed 1003: day 71 conquest crown ally @71
+  seed 1004: day 71 conquest clans ally @71
+  seed 1005: day 71 conquest crown ally @71
+  seed 1006: day 71 conquest crown ally @71
+  seed 1007: day 71 conquest crown ally @71
+  endings: {"conquest":8}
+== conquest-neutral
+  seed 1000: day 71 conquest crown neutral @71
+  seed 1001: day 71 conquest crown neutral @71
+  seed 1002: day 71 conquest crown neutral @71
+  seed 1003: day 71 conquest crown neutral @71
+  seed 1004: day 71 conquest clans neutral @71
+  seed 1005: day 71 conquest crown neutral @71
+  seed 1006: day 71 conquest crown neutral @71
+  seed 1007: day 71 conquest crown neutral @71
+  endings: {"conquest":8}
+== totalwar
+  seed 1000: day 148 crown start@71 exile royal->blackwater end=liberation@148 ending=liberation n=38
+  seed 1001: day 127 crown start@71 exile royal->sanctum end=liberation@127 ending=liberation n=39
+  seed 1002: day 87 crown start@71 exile royal->sanctum end=running ending=salvation n=46
+  seed 1003: day 129 crown start@71 exile royal->silverwood end=liberation@129 ending=liberation n=34
+  seed 1004: day 192 clans start@71 end=liberation@192 ending=liberation n=30
+  seed 1005: day 366 crown start@71 exile royal->port end=running ending=- n=33
+  seed 1006: day 88 crown start@71 exile royal->blackwater end=liberation@88 ending=liberation n=43
+  seed 1007: day 186 crown start@71 exile royal->sanctum end=running ending=salvation n=43
+  endings: {"liberation":5,"salvation":2,"running":1}
+== totalwar-other
+  seed 1000: day 77 clans start@71 end=running ending=salvation n=46
+  seed 1001: day 118 church start@71 end=liberation@118 ending=liberation n=39
+  seed 1002: day 79 church start@71 end=running ending=salvation n=46
+  seed 1003: day 128 clans start@71 end=liberation@128 ending=liberation n=38
+  seed 1004: day 192 clans start@71 end=liberation@192 ending=liberation n=30
+  seed 1005: day 241 clans start@71 end=liberation@241 ending=liberation n=26
+  seed 1006: day 262 clans start@71 end=liberation@262 ending=liberation n=13
+  seed 1007: day 161 church start@71 end=liberation@161 ending=liberation n=38
+  endings: {"salvation":2,"liberation":6}
+== totalwar-calamity
+  seed 1000: day 86 crown start@71 raised=demons@81 calEnd=86 tw.end=running ending=salvation
+  seed 1001: day 93 crown start@71 raised=demons@81 calEnd=93 tw.end=running ending=salvation
+  seed 1002: day 85 crown start@71 raised=demons@81 calEnd=85 tw.end=running ending=salvation
+  seed 1003: day 84 crown start@71 raised=demons@81 calEnd=84 tw.end=running ending=salvation
+  seed 1004: day 87 clans start@71 raised=demons@81 calEnd=87 tw.end=running ending=salvation
+  seed 1005: day 86 crown start@71 raised=demons@81 calEnd=86 tw.end=running ending=salvation
+  seed 1006: day 96 crown start@71 raised=demons@81 calEnd=96 tw.end=running ending=salvation
+  seed 1007: day 96 crown start@71 raised=demons@81 calEnd=96 tw.end=running ending=salvation
+  endings: {"salvation":8}
+== darkness
+  seed 1000: day 197 none
+  seed 1001: day 190 none
+  seed 1002: day 204 none
+  seed 1003: day 148 none
+  seed 1004: day 197 none
+  seed 1005: day 197 none
+  seed 1006: day 176 none
+  seed 1007: day 267 darkness blight @267
+  endings: {"running":7,"darkness":1}
+== deferred-break
+  seed 1000: day 204 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1001: day 92 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1002: day 204 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1003: day 187 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=darkness
+  seed 1004: day 106 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1005: day 106 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1006: day 85 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  seed 1007: day 106 dead -> crown destroyed (won) -> resonance -> slain [slain>omen>rise] -> beasts (rise, rebel) ending=-
+  endings: {"running":6,"darkness":2}
+== church-rebels
+  seed 1000: day 76 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1001: day 77 church 15 -> 12/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1002: day 69 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1003: day 72 church 11 -> 7/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1004: day 76 church 13 -> 10/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1005: day 85 church 12 -> 8/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1006: day 68 church 9 -> 6/9 provinces, cornered rebels -> demons, rebellion joined
+  seed 1007: day 94 church 13 -> 10/9 provinces, cornered rebels -> demons, rebellion joined
+  endings: {"salvation":8}
+== clans-gate
+  seed 1000: day 137 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1001: day 141 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1002: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1003: day 136 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1004: day 117 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  seed 1005: day 30 crack: 산의 문에 금이 갔지만 아직 버티고 있습니다. 용의 등뼈에서 땅울림이 열흘째 그치지 않습니다. 흑요석 광산의 광부들이 곡괭이를 내려놓았습니다.…
+  seed 1006: day 141 rise: 용의 등뼈 산맥이 밤새 울었습니다. 잿불 요람이 불을 뿜고, 고룡 이그니스가 하늘을 가르며 깨어났습니다. 모든 세력이 마물 군단과 전쟁에 들어갑니다. 마물 군단이…
+  seed 1007: day 178 resonance: 산의 문이 흔들리자 망자 군단의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 …
+  endings: {"darkness":6,"salvation":2}
+== salvation
+  seed 1000: day 253 salvation @253 calamities demons
+  seed 1001: day 145 salvation @145 calamities beasts*
+  seed 1002: day 230 salvation @230 calamities demons*>beasts*
+  seed 1003: day 366 running (calamities 0)
+  seed 1004: day 281 running (calamities 0)
+  seed 1005: day 366 running (calamities 0)
+  seed 1006: day 335 salvation @335 calamities demons*
+  seed 1007: day 235 salvation @235 calamities beasts
+  endings: {"salvation":5,"running":3}
+== tiebreak
+  seed 1000: day 110 crown @100 x2.01 -> open at ending passed elsewhere:root heroes leader:active lt:active lt:active ending=salvation
+  seed 1001: day 110 north @100 x1.98 -> open at ending passed elsewhere:root heroes leader:active lt:active lt:active ending=salvation
+  seed 1002: day 109 cities @100 x2.00 -> open at ending passed elsewhere:root heroes leader:active lt:active lt:active ending=salvation
+  seed 1003: day 135 church @100 x2.01 -> open at ending passed rebel:dragonpact heroes leader:beaten/kill lt:beaten/recruit+joined lt:beaten/ransom ending=salvation
+  seed 1004: day 136 elves @100 x2.03 -> seal@+31 heroes leader:beaten/kill lt:beaten/ransom lt:beaten/recruit+joined ending=salvation
+  seed 1005: day 221 clans @100 x2.00 -> other@+117 heroes leader:beaten/kill lt:beaten/ransom lt:beaten/ransom ending=salvation
+  seed 1006: day 128 crown @100 x2.00 -> other@+23 heroes leader:beaten/ransom lt:beaten/ransom lt:beaten/recruit ending=salvation
+  seed 1007: day 123 north @100 x1.98 -> open at ending passed elsewhere:root heroes leader:beaten/kill lt:active lt:active ending=salvation
+  endings: {"salvation":8}
+== tiebreak-conquest
+  seed 1000: day 110 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1001: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1002: day 119 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1003: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1004: day 222 crown n=45 traitor=true -> tb.end=totalwar@101 ending=liberation totalWar=crown:liberation
+  seed 1005: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  seed 1006: day 121 crown n=45 traitor=true -> tb.end=totalwar@101 ending=salvation totalWar=crown:running
+  seed 1007: day 101 crown n=45 traitor=false -> tb.end=conquest@101 ending=conquest totalWar=-
+  endings: {"salvation":3,"conquest":4,"liberation":1}
+== tiebreak-rules
+  crown: church elsewhere -> open, alliance quiet, salvation with the whisper open · later: cities elsewhere, church other · same day: cities elsewhere, church other · crown+clans: seal · clans+crown: seal · church rebels: rebels/rebels -> open · church capital: capital/rebels -> open · church war: capital/war -> other · north by jarls: capital/war took jarls -> open · crown fell to rebels (church awake): deferred crown:dragonpact -> seal · cities collapse @+181: seal drownedbell
+== tiebreak-paths
+  bandwagon 잿불의 기사 브란트: crown 10->16, north 0->-5 · bandwagon slot: 겨울 파수기사 (겨울문 요새) kept, 잿불의 기사 브란트의 부대 (왕국); 3 companies -> 3 groups · oppose 잿불의 기사 브란트 (leader): crown -70, traitor · stand by: heroes gone/gone/gone (conquest) · apart lieutenant: kill,ransom -> left (카토와 동시 영입 불가)
+== tiebreak-trigger
+  minors+scourge: drawn 111, fired clans@111 · calamity day 101 -> cancelled 101 · calamity day 90 -> skip 100
+== tiebreak-reload
+  skip:100 @104 -> re 105, at 125, fired north@125 · at110/cancelled107 @108 -> fired north@110 · at110/cancelled109 @109 -> fired crown@110 · at110/cancelled107 @115 -> fired north@115 · kept closed: calamity log day 99, calamity log day 100, calamity awake, game over, no candidates, total war (ended) · re-cancel stays closed · fired/resolved/after-window/late unchanged · old-continent saves refused
+== scourge-cap
+  expiry smugglers=cities/15 n=4 · 4@85->held/50 · 4@86->held/51 · 3@85->taken/35 · 3@86->held/51 · 4@30->held/1 · defence fail 50->10
+== slain-news
+  4172 crown slain>omen>rise beasts -> salvation · 4442 crown slain>omen>rise>join beasts -> salvation · 4172 church slain>omen>rise demons -> salvation
+== landmarks
+  crown 4->2, north 4->6, dead +2, foe group 「망자 군단 원군 (겨울문 요새)」 · feather 성광 깃털
+== landmark-stale
+  load: stale card dropped (calamity blight via elves) · open dialog: refused (서리 무덤의 봉인이 그사이 공명했습니다) · dispatched then resonated: gold 289, rep 14, note 「서리 무덤의 봉인이 그사이 공명했습니다. 봉인 강화는 이룰 수 없어 「서리 깃털」은 받지 못했습니다.」 · control: feather 서리 깃털 day 102 · lost: fail
+== near-board
+  roll border/★1/2d · battle riverford/★2/1d
+== history
+  open 8/16, news 6
+== captain-apart-repost
+  rival+loss: repost 0 · rival+win: lost ch 0 · control loss: repost 1 · stale card: refused, dropped at load
+== seal-wait
+  exam C->60>80>100 (days, dwell 20), log 3 · hold 60 (+root) -> backstop 301 dead · hold 80 -> guild ready 84 dead · ready 160 -> whisper at 166 · whisper church collapse waits -> 284 demons
+== pace-facilities
+  rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true
+== annihilation
+  seed 1000: day 171 crown start@71 r=church side=9 end=rival@168 loser=church cal=demons@168 by church ending=salvation
+  seed 1001: day 131 crown start@71 r=church side=8 end=running loser=- cal=beasts@125 by crown ending=salvation
+  seed 1002: day 234 crown start@71 r=church side=8 end=rival@228 loser=church cal=demons@228 by church ending=salvation
+  seed 1003: day 180 crown start@71 r=church side=8 end=rival@175 loser=church cal=demons@175 by church ending=salvation
+  seed 1004: day 125 crown start@71 r=church side=9 end=running loser=- cal=beasts@115 by crown ending=salvation
+  seed 1005: day 203 crown start@71 r=church side=9 end=rival@199 loser=church cal=demons@199 by church ending=salvation
+  seed 1006: day 229 crown start@71 r=church side=9 end=running loser=- cal=demons@224 by church ending=salvation
+  seed 1007: day 238 crown start@71 r=church side=8 end=rival@234 loser=church cal=demons@234 by church ending=salvation
+  endings: {"salvation":8}
+== annih-reload
+  none=fell/108/crown · reload=fell/108/crown · split=fell/108/crown
+
+all checks passed
+
+=== fx (exit=0) ===
+ok   skel.js: no colour / art-path literals, no Math.random
+ok   js/scene.js: no direct gameplay RNG calls
+ok   js/battle.js: no direct gameplay RNG calls
+ok   js/battle_symbols.js: no direct gameplay RNG calls
+ok   assets/fx/sig/captain/blademaster/hoejeon-begi.json: every style param written out
+ok   screen beats within kit vocabulary (ultimate-pilot)
+ok   pieces and colour names resolve in the kit
+ok   same seed → same marks/timing/shake
+ok   different seed → different variation
+ok   each victim cut at a different body height
+ok   tight layout (aoe 36px), 6 seeds: overlapping lines >= 5px apart (min 5)
+ok   cut lines clamped to 1.2 x body width
+
+all checks passed
+
+=== world (exit=0) ===
+ok   province count 89 === 89
+ok   province count = rules.provinceCount (89)
+ok   province ids unique, lowercase ASCII
+ok   province names unique 
+ok   province short labels unique 
+ok   every province key in js/content.js exists (66 keys)
+ok   terrains are the 8 existing ones
+ok   tiers 0..5
+ok   pos inside 640x360
+ok   every province has places
+ok   no place name equals another province's name 
+ok   one home province 'royal'
+ok   every province has a region
+ok   region province lists match
+ok   adjacency covers every province
+ok   all neighbours exist
+ok   no self or duplicate neighbours
+ok   adjacency symmetric 
+ok   connected from royal (reached 89/89, max hops 8)
+ok   adjacency = world_v2.json neighbours (frozen)
+ok   ridge cuts are not adjacencies
+ok   sea lanes are adjacencies
+ok   every pass edge is an adjacency
+ok   10 living factions (6 majors + 4 minors)
+ok   minors jarls/marsh/corsairs/khan
+ok   province owners are living factions or locals (jarls,north,elves,locals,crown,church,marsh,clans,cities,khan,corsairs)
+ok   every living faction owns land
+ok   capital crown -> royal owned by crown
+ok   capital north -> valen owned by north
+ok   capital cities -> port owned by cities
+ok   capital church -> sanctum owned by church
+ok   capital elves -> silverwood owned by elves
+ok   capital clans -> redsand owned by clans
+ok   capital jarls -> skad owned by jarls
+ok   capital marsh -> blackwater owned by marsh
+ok   capital corsairs -> redsail owned by corsairs
+ok   capital khan -> khanate owned by khan
+ok   one capital per living faction
+ok   all 45 living-faction pairs have a starting relation
+ok   starting war crown-north shares a border
+ok   starting war cities-clans shares a border
+ok   starting war cities-corsairs shares a border
+ok   doctrine target crown->north reachable (dist 1 <= reach 1)
+ok   doctrine target crown->clans reachable (dist 1 <= reach 1)
+ok   doctrine target north->crown reachable (dist 1 <= reach 1)
+ok   doctrine target cities->clans reachable (dist 1 <= reach 1)
+ok   doctrine target cities->corsairs reachable (dist 1 <= reach 1)
+ok   doctrine target cities->khan reachable (dist 1 <= reach 1)
+ok   doctrine target church->elves reachable (dist 1 <= reach 2)
+ok   doctrine target church->clans reachable (dist 1 <= reach 2)
+ok   doctrine target church->marsh reachable (dist 1 <= reach 2)
+ok   doctrine target clans->cities reachable (dist 1 <= reach 1)
+ok   doctrine target clans->crown reachable (dist 1 <= reach 1)
+ok   doctrine target clans->church reachable (dist 1 <= reach 1)
+ok   doctrine target jarls->north reachable (dist 1 <= reach 1)
+ok   doctrine target jarls->elves reachable (dist 1 <= reach 1)
+ok   doctrine target marsh->church reachable (dist 1 <= reach 1)
+ok   doctrine target marsh->crown reachable (dist 1 <= reach 1)
+ok   doctrine target corsairs->cities reachable (dist 1 <= reach 2)
+ok   doctrine target corsairs->crown reachable (dist 1 <= reach 2)
+ok   doctrine target khan->cities reachable (dist 1 <= reach 2)
+ok   minor factions have FACTIONS/DOCTRINES entries, soldier source and trait source
+ok   calamity keys: 2 old + dead/blight/deep
+ok   new calamities have FACTIONS/DOCTRINES entries and an existing lair
+ok   added doctrines have the game shape (bias as weights)
+ok   majors take world_v2.json colours/accents
+ok   majors take world_v2.json doctrine targets/defense
+ok   minor factions have two loans (45/75) on existing item bases
+ok   tuning has every key the game reads, none off ()
+ok   war cap 5/2 (rules.warCap)
+ok   province weight 1.7528 = 156/89
+ok   seal dragonpact site dragon exists
+ok   seal dragonpact keepers crown,clans (site owner clans)
+ok   seal dragonpact marked on its site
+ok   seal holylight site mist exists
+ok   seal holylight keepers church (site owner church)
+ok   seal holylight marked on its site
+ok   seal frosttomb site frost exists
+ok   seal frosttomb keepers north (site owner north)
+ok   seal frosttomb marked on its site
+ok   seal root site deepwood exists
+ok   seal root keepers elves (site owner elves)
+ok   seal root marked on its site
+ok   seal drownedbell site bellreef exists
+ok   seal drownedbell keepers cities (site owner cities)
+ok   seal drownedbell marked on its site
+ok   seal sandtemple site sandtemple exists
+ok   seal sandtemple keepers khan (site owner khan)
+ok   seal sandtemple marked on its site
+ok   seal icethrone site icethrone exists
+ok   seal icethrone keepers jarls (site owner jarls)
+ok   seal icethrone marked on its site
+ok   seal starvault site starvault exists
+ok   seal starvault has no keeper -> documented exception
+ok   seal starvault marked on its site
+ok   every great seal holds a calamity
+ok   every major faction keeps a great seal
+ok   no seal falls back to demons (answer 5)
+ok   demons only from the Fog Swamp
+ok   rules: darkness 45, cornered 25%/5 days or capital lost at <=50%, omen 40%
+ok   rules.calamity: rise site + 2 at 80, resonance +15%, spread per N
+ok   every seal has three precursor lines (lore/final/seals.md)
+ok   every lesser seal holds a scourge faction (lair = seal site, leader, doctrine)
+ok   rules.scourge: boss + 1-2 provinces
+ok   rules.rebellion: 20% for 20 days after day 60, 0-15 day delay, 2-3 provinces at 60, back at 40, disperse after 90 days, power 75%, press 25% (tuned 2026-12-02)
+ok   rules.rebellion.sealBreak: a hegemon cornered by its rebellion breaks its great seal even after an earlier calamity (the one exception to onePerGame)
+ok   rebel cults: crown <- cult_ember, church <- cult_blackoath, each follows its hegemon's seal calamity
+ok   rules.cornered.rebelCapital: rebels holding a hegemon capital = cornered (owner decision 12-01)
+ok   rules.conquest: 45 provinces, hostile at -30, total war lost at 60%, alliance +30
+ok   endings: good-path screens for salvation, darkness, conquest, liberation, hegemony
+ok   endings: salvation and conquest branch for every living faction
+ok   endings: standing tiers (salvation ally/neutral/hostile, conquest ally/neutral)
+ok   endings: hegemony (60% / home taken) and liberation (guild / other) causes
+ok   totalWar.news: start, exile, pause, resume, cease
+ok   dragon pact gate lines (산의 문) and the beasts desc never say 맹약 (SPOILERS.md 4)
+ok   jarls are the aggressor (targets north/elves, aggression >= 1.2, relations drift worse)
+ok   all 42 landmarks sit on a province and have a shared icon type
+ok   province landmark lists match
+ok   rehome: new tier <= old tier for all 72 rows
+ok   rehome targets exist with their stated tier
+ok   label raster 640x360
+ok   label keys = province order
+ok   every row RLE covers the width with valid labels
+ok   every province centre lies in its own label
+ok   every province appears in the raster
+ok   every land adjacency touches in the raster ()
+ok   installWorld: 89 provinces, 10 factions, 640x360
+ok   installWorld: minors and new calamities in FACTIONS/DOCTRINES
+ok   installWorld: minor soldier def reused, perk present
+ok   installWorld: new calamities have known monsters
+ok   installWorld: demons lair = mist
+ok   installWorld: every calamity/scourge leader has a boss enemy ()
+ok   installWorld: calamities and scourges field >= 3 known monsters
+ok   installWorld: the undead moved from the demons to the dead (ownerDecisions undead)
+ok   installWorld: rebels reuse their hegemon's soldier def (cult colour tint)
+ok   installWorld: faction colours unique (battle crests find the faction by colour)
+ok   installWorld: crown purple, north navy (soldier def kept)
+ok   installWorld: major doctrines patched (targets from JSON, motto/bias kept)
+ok   installWorld: minor loans in FACTION_LOANS
+ok   installWorld: HOPS from royal
+ok   installWorld: provinceAt reads the label raster
+ok   installWorld twice: tables identical (ENEMIES, FACTIONS, DOCTRINES, loans, traits, provinces, distances)
+
+all checks passed
+
+=== export (exit=0) ===
+ok   js/worlds/v2.js
+ok   js/worlds/v2_map.js
+

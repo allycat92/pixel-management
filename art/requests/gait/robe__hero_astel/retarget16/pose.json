@@ -1,0 +1,4443 @@
+{
+ "set": "robe16__astel",
+ "gait": "robe",
+ "movement_class": "robe",
+ "head_px": 111.6,
+ "baseline": 870,
+ "scale": 0.1654,
+ "frames_per_cycle": 16,
+ "nominal_ms": 48,
+ "step_px": 144.51,
+ "run_stride_game_px": 23.9,
+ "stride_rule": "the REGISTERED runStride of sheet/hero/astel (23.9 game px = 144.51 src px) x stride knob 1; a planted toe moves step / 8 a cell",
+ "speed_at_nominal_ms_game_px_s": 62.2,
+ "bob_px": 10.2,
+ "lean_deg": [
+  5.2,
+  6.3
+ ],
+ "bones_px": {
+  "thigh": 96.54,
+  "shin": 96.54,
+  "upper_arm": 73.44,
+  "forearm_hand": 76.99
+ },
+ "source": "tools/mannequin3d (request.py --cells 16, retarget.py) 3D mannequin guide - a MANNEQUIN, never game art (add_gait refuses it)",
+ "character": "sheet/hero/astel",
+ "fit_source": "art/inbox/sheet_hero_astel.png",
+ "camera": {
+  "yaw_deg": 15.0,
+  "chest_open_deg": 30.0
+ },
+ "joint_x": "x inside each 384-px slot like heavy_base/robe_base",
+ "hip_height_px": "FLOOR 870 - hip joint y",
+ "proportions": {
+  "thigh": 96.54,
+  "shin": 96.54,
+  "ankle_h": 18.52,
+  "heel": 15.08,
+  "toe": 28.0,
+  "hip_w": 24.35,
+  "hip_drop": 7.54,
+  "spine": 48.83,
+  "chest": 65.11,
+  "neck": 17.23,
+  "head_r": [
+   49.82,
+   55.8,
+   45.83
+  ],
+  "head_c": 43.84,
+  "shoulder_w": 46.38,
+  "shoulder_drop": 15.08,
+  "upper_arm": 73.44,
+  "forearm": 60.3,
+  "hand": 16.69,
+  "r_thigh": [
+   26.08,
+   19.87
+  ],
+  "r_shin": [
+   19.87,
+   14.91
+  ],
+  "r_foot": 12.42,
+  "r_upper_arm": [
+   17.39,
+   14.91
+  ],
+  "r_forearm": [
+   14.91,
+   12.42
+  ],
+  "r_hand": 14.91,
+  "pelvis_r": [
+   34.78,
+   27.83,
+   37.1
+  ],
+  "chest_r": [
+   39.42,
+   48.7,
+   51.02
+  ],
+  "r_spine": 30.15,
+  "r_neck": 11.84,
+  "r_shoulder": 18.63
+ },
+ "fit_factors": {
+  "height": 1.0768,
+  "head": 0.9253,
+  "legs": 1.0,
+  "trunk": 0.9448,
+  "limb_bulk": 1.1535,
+  "trunk_bulk": 1.0768,
+  "arms": 1.0
+ },
+ "frames": [
+  {
+   "frame": "G1",
+   "strip": "a",
+   "slot": 1,
+   "phase": "contact",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 194.6,
+   "top_px": 438,
+   "head_top_px": 438,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 868
+   },
+   "toe_x_px": {
+    "stance": 89.0,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 35.7,
+    "F": 46.2
+   },
+   "elbow_flex_deg": {
+    "N": 90.1,
+    "F": 48.1
+   },
+   "lean_deg": 6.3,
+   "neck_x_px": 13.4,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -93.4,
+    "push_front_px": 0.0,
+    "push_back_px": 31.0
+   },
+   "angles_deg": {
+    "hip_h": 195.62,
+    "pelvis_pitch": 3.15,
+    "pelvis_yaw": -21.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.2,
+    "chest_pitch": 2.2,
+    "chest_yaw": 51.0,
+    "neck_pitch": 1.85,
+    "head_pitch": 2.0,
+    "thigh_N": 33.34,
+    "thigh_F": -3.11,
+    "knee_N": 35.72,
+    "knee_F": 46.18,
+    "ankle_N": 2.38,
+    "ankle_F": 18.15,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 21.06,
+    "shoulder_F": 12.72,
+    "elbow_N": 90.07,
+    "elbow_F": 48.1,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 79.03693497821459,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 66.17,
+     "deg": 66.17,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     233.7,
+     722.8
+    ],
+    "fist": [
+     253.0,
+     619.7
+    ],
+    "tip": [
+     291.6,
+     413.5
+    ],
+    "chest": [
+     201.2,
+     587.0
+    ],
+    "hip": [
+     192.0,
+     675.4
+    ],
+    "angle_deg": 79.4,
+    "length_px": 314.6,
+    "fist_tip_px": 209.7,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.8,
+    652.6
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     675.4
+    ],
+    "HN": [
+     194.5,
+     675.4
+    ],
+    "HF": [
+     189.5,
+     675.4
+    ],
+    "kneeN": [
+     245.8,
+     756.0
+    ],
+    "kneeF": [
+     184.4,
+     771.8
+    ],
+    "ankN": [
+     241.9,
+     852.5
+    ],
+    "ankF": [
+     113.7,
+     834.7
+    ],
+    "heelN": [
+     227.4,
+     858.6
+    ],
+    "heelF": [
+     98.2,
+     832.2
+    ],
+    "toetipN": [
+     281.0,
+     863.3
+    ],
+    "toetipF": [
+     141.7,
+     864.9
+    ],
+    "SN": [
+     168.1,
+     565.0
+    ],
+    "SF": [
+     233.2,
+     573.5
+    ],
+    "elbN": [
+     185.9,
+     636.0
+    ],
+    "elbF": [
+     238.9,
+     646.3
+    ],
+    "wriN": [
+     244.2,
+     621.8
+    ],
+    "wriF": [
+     286.5,
+     682.1
+    ],
+    "handN": [
+     253.0,
+     619.7
+    ],
+    "handF": [
+     293.8,
+     687.6
+    ],
+    "neck0": [
+     205.4,
+     554.7
+    ],
+    "head": [
+     211.9,
+     494.0
+    ],
+    "headtop": [
+     213.3,
+     438.2
+    ],
+    "nose": [
+     244.1,
+     502.3
+    ]
+   },
+   "toetip_scr": {
+    "N": 89.0,
+    "F": -50.3
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.0
+  },
+  {
+   "frame": "G2",
+   "strip": "a",
+   "slot": 2,
+   "phase": "down",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 191.9,
+   "top_px": 441,
+   "head_top_px": 441,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 867
+   },
+   "toe_x_px": {
+    "stance": 70.9,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 47.1,
+    "F": 55.6
+   },
+   "elbow_flex_deg": {
+    "N": 90.2,
+    "F": 46.4
+   },
+   "lean_deg": 6.0,
+   "neck_x_px": 12.6,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -90.8,
+    "push_front_px": 0.0,
+    "push_back_px": 28.3
+   },
+   "angles_deg": {
+    "hip_h": 192.88,
+    "pelvis_pitch": 2.97,
+    "pelvis_yaw": -20.54,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.08,
+    "chest_pitch": 2.08,
+    "chest_yaw": 50.54,
+    "neck_pitch": 2.03,
+    "head_pitch": 2.0,
+    "thigh_N": 33.47,
+    "thigh_F": 1.8,
+    "knee_N": 47.07,
+    "knee_F": 55.64,
+    "ankle_N": 13.6,
+    "ankle_F": 16.33,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 21.14,
+    "shoulder_F": 12.76,
+    "elbow_N": 90.17,
+    "elbow_F": 46.41,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 79.08289023880697,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 65.58,
+     "deg": 65.58,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     233.6,
+     724.9
+    ],
+    "fist": [
+     252.8,
+     621.8
+    ],
+    "tip": [
+     291.2,
+     415.6
+    ],
+    "chest": [
+     200.6,
+     589.6
+    ],
+    "hip": [
+     192.0,
+     678.1
+    ],
+    "angle_deg": 79.45,
+    "length_px": 314.6,
+    "fist_tip_px": 209.7,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.7,
+    655.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     678.1
+    ],
+    "HN": [
+     194.4,
+     678.1
+    ],
+    "HF": [
+     189.6,
+     678.1
+    ],
+    "kneeN": [
+     245.8,
+     758.6
+    ],
+    "kneeF": [
+     192.6,
+     774.6
+    ],
+    "ankN": [
+     223.9,
+     852.5
+    ],
+    "ankF": [
+     117.3,
+     831.6
+    ],
+    "heelN": [
+     209.3,
+     858.6
+    ],
+    "heelF": [
+     102.1,
+     827.2
+    ],
+    "toetipN": [
+     262.9,
+     863.3
+    ],
+    "toetipF": [
+     141.9,
+     864.8
+    ],
+    "SN": [
+     167.4,
+     568.0
+    ],
+    "SF": [
+     232.5,
+     575.9
+    ],
+    "elbN": [
+     185.8,
+     638.8
+    ],
+    "elbF": [
+     238.9,
+     648.6
+    ],
+    "wriN": [
+     243.9,
+     624.0
+    ],
+    "wriF": [
+     285.8,
+     685.5
+    ],
+    "handN": [
+     252.8,
+     621.8
+    ],
+    "handF": [
+     293.0,
+     691.1
+    ],
+    "neck0": [
+     204.6,
+     557.3
+    ],
+    "head": [
+     211.1,
+     496.6
+    ],
+    "headtop": [
+     212.4,
+     440.9
+    ],
+    "nose": [
+     243.3,
+     504.9
+    ]
+   },
+   "toetip_scr": {
+    "N": 70.9,
+    "F": -50.1
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.0625
+  },
+  {
+   "frame": "G3",
+   "strip": "a",
+   "slot": 3,
+   "phase": "passing",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 193.6,
+   "top_px": 439,
+   "head_top_px": 439,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 866
+   },
+   "toe_x_px": {
+    "stance": 52.8,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 47.8,
+    "F": 74.9
+   },
+   "elbow_flex_deg": {
+    "N": 91.1,
+    "F": 46.6
+   },
+   "lean_deg": 5.5,
+   "neck_x_px": 11.7,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -83.5,
+    "push_front_px": 0.0,
+    "push_back_px": 21.1
+   },
+   "angles_deg": {
+    "hip_h": 194.59,
+    "pelvis_pitch": 2.74,
+    "pelvis_yaw": -19.24,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.92,
+    "chest_pitch": 1.92,
+    "chest_yaw": 49.24,
+    "neck_pitch": 2.26,
+    "head_pitch": 2.0,
+    "thigh_N": 27.94,
+    "thigh_F": 23.8,
+    "knee_N": 47.81,
+    "knee_F": 74.92,
+    "ankle_N": 19.87,
+    "ankle_F": -27.03,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 21.95,
+    "shoulder_F": 11.06,
+    "elbow_N": 91.15,
+    "elbow_F": 46.64,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 79.57294901687516,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 63.62,
+     "deg": 63.62,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     234.5,
+     720.5
+    ],
+    "fist": [
+     252.9,
+     617.2
+    ],
+    "tip": [
+     289.6,
+     410.7
+    ],
+    "chest": [
+     200.0,
+     587.9
+    ],
+    "hip": [
+     192.0,
+     676.4
+    ],
+    "angle_deg": 79.92,
+    "length_px": 314.7,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.6,
+    653.6
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     676.4
+    ],
+    "HN": [
+     193.8,
+     676.4
+    ],
+    "HF": [
+     190.2,
+     676.4
+    ],
+    "kneeN": [
+     237.5,
+     761.7
+    ],
+    "kneeF": [
+     227.8,
+     764.7
+    ],
+    "ankN": [
+     205.8,
+     852.5
+    ],
+    "ankF": [
+     155.2,
+     825.3
+    ],
+    "heelN": [
+     191.2,
+     858.6
+    ],
+    "heelF": [
+     146.5,
+     811.8
+    ],
+    "toetipN": [
+     244.8,
+     863.3
+    ],
+    "toetipF": [
+     153.0,
+     867.1
+    ],
+    "SN": [
+     166.5,
+     566.6
+    ],
+    "SF": [
+     231.8,
+     573.8
+    ],
+    "elbN": [
+     186.4,
+     637.0
+    ],
+    "elbF": [
+     236.9,
+     646.6
+    ],
+    "wriN": [
+     244.1,
+     619.8
+    ],
+    "wriF": [
+     283.4,
+     684.2
+    ],
+    "handN": [
+     252.9,
+     617.2
+    ],
+    "handF": [
+     290.4,
+     689.9
+    ],
+    "neck0": [
+     203.7,
+     555.5
+    ],
+    "head": [
+     210.0,
+     494.8
+    ],
+    "headtop": [
+     211.4,
+     439.0
+    ],
+    "nose": [
+     242.2,
+     503.1
+    ]
+   },
+   "toetip_scr": {
+    "N": 52.8,
+    "F": -39.0
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.125
+  },
+  {
+   "frame": "G4",
+   "strip": "a",
+   "slot": 4,
+   "phase": "passing",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 197.7,
+   "top_px": 435,
+   "head_top_px": 435,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 861
+   },
+   "toe_x_px": {
+    "stance": 34.8,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 42.0,
+    "F": 78.0
+   },
+   "elbow_flex_deg": {
+    "N": 92.9,
+    "F": 48.0
+   },
+   "lean_deg": 5.2,
+   "neck_x_px": 11.1,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -76.3,
+    "push_front_px": 0.0,
+    "push_back_px": 13.8
+   },
+   "angles_deg": {
+    "hip_h": 198.67,
+    "pelvis_pitch": 2.61,
+    "pelvis_yaw": -17.3,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.83,
+    "chest_pitch": 1.83,
+    "chest_yaw": 47.3,
+    "neck_pitch": 2.39,
+    "head_pitch": 2.0,
+    "thigh_N": 19.29,
+    "thigh_F": 36.76,
+    "knee_N": 42.03,
+    "knee_F": 77.97,
+    "ankle_N": 22.74,
+    "ankle_F": -54.38,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 23.39,
+    "shoulder_F": 8.73,
+    "elbow_N": 92.87,
+    "elbow_F": 48.0,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 80.43250430585215,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 60.88,
+     "deg": 60.88,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     236.2,
+     712.3
+    ],
+    "fist": [
+     253.1,
+     608.8
+    ],
+    "tip": [
+     286.8,
+     401.7
+    ],
+    "chest": [
+     199.6,
+     583.8
+    ],
+    "hip": [
+     192.0,
+     672.3
+    ],
+    "angle_deg": 80.75,
+    "length_px": 314.7,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.5,
+    649.5
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     672.3
+    ],
+    "HN": [
+     193.0,
+     672.3
+    ],
+    "HF": [
+     191.0,
+     672.3
+    ],
+    "kneeN": [
+     223.8,
+     763.4
+    ],
+    "kneeF": [
+     246.8,
+     749.7
+    ],
+    "ankN": [
+     187.7,
+     852.5
+    ],
+    "ankF": [
+     185.4,
+     822.3
+    ],
+    "heelN": [
+     173.2,
+     858.6
+    ],
+    "heelF": [
+     181.0,
+     806.7
+    ],
+    "toetipN": [
+     226.8,
+     863.3
+    ],
+    "toetipF": [
+     171.2,
+     861.5
+    ],
+    "SN": [
+     166.1,
+     562.7
+    ],
+    "SF": [
+     231.3,
+     569.4
+    ],
+    "elbN": [
+     187.9,
+     632.5
+    ],
+    "elbF": [
+     234.2,
+     642.4
+    ],
+    "wriN": [
+     244.5,
+     611.9
+    ],
+    "wriF": [
+     280.4,
+     680.5
+    ],
+    "handN": [
+     253.1,
+     608.8
+    ],
+    "handF": [
+     287.5,
+     686.3
+    ],
+    "neck0": [
+     203.1,
+     551.4
+    ],
+    "head": [
+     209.4,
+     490.7
+    ],
+    "headtop": [
+     210.8,
+     434.9
+    ],
+    "nose": [
+     241.6,
+     498.9
+    ]
+   },
+   "toetip_scr": {
+    "N": 34.8,
+    "F": -20.8
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.1875
+  },
+  {
+   "frame": "G5",
+   "strip": "a",
+   "slot": 5,
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 200.7,
+   "top_px": 432,
+   "head_top_px": 432,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 853
+   },
+   "toe_x_px": {
+    "stance": 16.7,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 34.4,
+    "F": 81.9
+   },
+   "elbow_flex_deg": {
+    "N": 95.1,
+    "F": 48.6
+   },
+   "lean_deg": 5.2,
+   "neck_x_px": 11.0,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -69.0,
+    "push_front_px": 0.0,
+    "push_back_px": 6.6
+   },
+   "angles_deg": {
+    "hip_h": 201.73,
+    "pelvis_pitch": 2.58,
+    "pelvis_yaw": -15.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.8,
+    "chest_pitch": 1.8,
+    "chest_yaw": 45.0,
+    "neck_pitch": 2.42,
+    "head_pitch": 2.0,
+    "thigh_N": 10.04,
+    "thigh_F": 49.59,
+    "knee_N": 34.44,
+    "knee_F": 81.94,
+    "ankle_N": 23.98,
+    "ankle_F": -56.19,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 25.22,
+    "shoulder_F": 7.27,
+    "elbow_N": 95.06,
+    "elbow_F": 48.6,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 81.53069660487931,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 57.75,
+     "deg": 57.75,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     238.3,
+     704.4
+    ],
+    "fist": [
+     253.2,
+     600.5
+    ],
+    "tip": [
+     283.1,
+     392.8
+    ],
+    "chest": [
+     199.5,
+     580.7
+    ],
+    "hip": [
+     192.0,
+     669.3
+    ],
+    "angle_deg": 81.82,
+    "length_px": 314.8,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.5,
+    646.5
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     669.3
+    ],
+    "HN": [
+     192.0,
+     669.3
+    ],
+    "HF": [
+     192.0,
+     669.3
+    ],
+    "kneeN": [
+     208.3,
+     764.3
+    ],
+    "kneeF": [
+     263.0,
+     731.9
+    ],
+    "ankN": [
+     169.7,
+     852.2
+    ],
+    "ankF": [
+     213.1,
+     813.4
+    ],
+    "heelN": [
+     155.1,
+     858.2
+    ],
+    "heelF": [
+     206.8,
+     798.5
+    ],
+    "toetipN": [
+     208.7,
+     863.4
+    ],
+    "toetipF": [
+     203.6,
+     854.1
+    ],
+    "SN": [
+     165.9,
+     559.8
+    ],
+    "SF": [
+     231.2,
+     566.1
+    ],
+    "elbN": [
+     189.8,
+     628.9
+    ],
+    "elbF": [
+     232.6,
+     639.2
+    ],
+    "wriN": [
+     244.8,
+     604.3
+    ],
+    "wriF": [
+     278.6,
+     678.0
+    ],
+    "handN": [
+     253.2,
+     600.5
+    ],
+    "handF": [
+     285.6,
+     683.9
+    ],
+    "neck0": [
+     203.0,
+     548.3
+    ],
+    "head": [
+     209.2,
+     487.6
+    ],
+    "headtop": [
+     210.6,
+     431.8
+    ],
+    "nose": [
+     241.5,
+     495.9
+    ]
+   },
+   "toetip_scr": {
+    "N": 16.7,
+    "F": 11.6
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.25
+  },
+  {
+   "frame": "G6",
+   "strip": "a",
+   "slot": 6,
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 202.1,
+   "top_px": 430,
+   "head_top_px": 430,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 848
+   },
+   "toe_x_px": {
+    "stance": -1.4,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 32.3,
+    "F": 86.0
+   },
+   "elbow_flex_deg": {
+    "N": 97.4,
+    "F": 47.8
+   },
+   "lean_deg": 5.3,
+   "neck_x_px": 11.2,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 96.4,
+    "back_x_px": -71.7,
+    "push_front_px": 1.9,
+    "push_back_px": 9.2
+   },
+   "angles_deg": {
+    "hip_h": 203.06,
+    "pelvis_pitch": 2.64,
+    "pelvis_yaw": -12.7,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.85,
+    "chest_pitch": 1.85,
+    "chest_yaw": 42.7,
+    "neck_pitch": 2.36,
+    "head_pitch": 2.0,
+    "thigh_N": 3.88,
+    "thigh_F": 52.83,
+    "knee_N": 32.33,
+    "knee_F": 86.04,
+    "ankle_N": 22.47,
+    "ankle_F": -35.36,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 27.17,
+    "shoulder_F": 7.86,
+    "elbow_N": 97.4,
+    "elbow_F": 47.84,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 82.70033609156772,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 54.7,
+     "deg": 54.7,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     240.1,
+     698.1
+    ],
+    "fist": [
+     253.0,
+     594.0
+    ],
+    "tip": [
+     278.8,
+     385.7
+    ],
+    "chest": [
+     199.7,
+     579.4
+    ],
+    "hip": [
+     192.0,
+     667.9
+    ],
+    "angle_deg": 82.95,
+    "length_px": 314.8,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.5,
+    645.1
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     667.9
+    ],
+    "HN": [
+     191.0,
+     667.9
+    ],
+    "HF": [
+     193.0,
+     667.9
+    ],
+    "kneeN": [
+     197.3,
+     764.3
+    ],
+    "kneeF": [
+     267.3,
+     726.3
+    ],
+    "ankN": [
+     152.9,
+     849.1
+    ],
+    "ankF": [
+     216.2,
+     807.0
+    ],
+    "heelN": [
+     137.8,
+     853.6
+    ],
+    "heelF": [
+     205.4,
+     795.2
+    ],
+    "toetipN": [
+     190.6,
+     864.1
+    ],
+    "toetipF": [
+     220.7,
+     848.6
+    ],
+    "SN": [
+     166.2,
+     558.5
+    ],
+    "SF": [
+     231.4,
+     564.8
+    ],
+    "elbN": [
+     191.8,
+     626.8
+    ],
+    "elbF": [
+     233.7,
+     637.8
+    ],
+    "wriN": [
+     244.9,
+     598.3
+    ],
+    "wriF": [
+     279.6,
+     676.8
+    ],
+    "handN": [
+     253.0,
+     594.0
+    ],
+    "handF": [
+     286.5,
+     682.8
+    ],
+    "neck0": [
+     203.2,
+     547.0
+    ],
+    "head": [
+     209.5,
+     486.3
+    ],
+    "headtop": [
+     210.9,
+     430.5
+    ],
+    "nose": [
+     241.7,
+     494.6
+    ]
+   },
+   "toetip_scr": {
+    "N": -1.4,
+    "F": 28.7
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.3125
+  },
+  {
+   "frame": "G7",
+   "strip": "a",
+   "slot": 7,
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "stance": "near",
+   "hip_height_px": 201.9,
+   "top_px": 431,
+   "head_top_px": 431,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 870,
+    "F": 849
+   },
+   "toe_x_px": {
+    "stance": -19.4,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 43.1,
+    "F": 80.0
+   },
+   "elbow_flex_deg": {
+    "N": 99.5,
+    "F": 47.0
+   },
+   "lean_deg": 5.7,
+   "neck_x_px": 12.1,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -78.9,
+    "push_front_px": 0.0,
+    "push_back_px": 16.5
+   },
+   "angles_deg": {
+    "hip_h": 202.89,
+    "pelvis_pitch": 2.85,
+    "pelvis_yaw": -10.76,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.0,
+    "chest_pitch": 2.0,
+    "chest_yaw": 40.76,
+    "neck_pitch": 2.15,
+    "head_pitch": 2.0,
+    "thigh_N": 5.08,
+    "thigh_F": 49.8,
+    "knee_N": 43.14,
+    "knee_F": 80.04,
+    "ankle_N": 14.45,
+    "ankle_F": -7.09,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 28.94,
+    "shoulder_F": 10.54,
+    "elbow_N": 99.53,
+    "elbow_F": 46.99,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 83.76335575687742,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 52.3,
+     "deg": 52.3,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     241.8,
+     694.3
+    ],
+    "fist": [
+     252.8,
+     589.9
+    ],
+    "tip": [
+     274.9,
+     381.2
+    ],
+    "chest": [
+     200.3,
+     579.6
+    ],
+    "hip": [
+     192.0,
+     668.1
+    ],
+    "angle_deg": 83.97,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.7,
+    645.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     668.1
+    ],
+    "HN": [
+     190.2,
+     668.1
+    ],
+    "HF": [
+     193.8,
+     668.1
+    ],
+    "kneeN": [
+     198.5,
+     764.3
+    ],
+    "kneeF": [
+     265.0,
+     730.4
+    ],
+    "ankN": [
+     141.0,
+     840.3
+    ],
+    "ankF": [
+     218.1,
+     813.8
+    ],
+    "heelN": [
+     125.3,
+     839.8
+    ],
+    "heelF": [
+     202.9,
+     809.5
+    ],
+    "toetipN": [
+     172.6,
+     866.4
+    ],
+    "toetipF": [
+     242.8,
+     846.9
+    ],
+    "SN": [
+     166.9,
+     558.6
+    ],
+    "SF": [
+     232.1,
+     565.1
+    ],
+    "elbN": [
+     193.7,
+     626.3
+    ],
+    "elbF": [
+     237.4,
+     638.0
+    ],
+    "wriN": [
+     245.0,
+     594.7
+    ],
+    "wriF": [
+     284.2,
+     676.0
+    ],
+    "handN": [
+     252.8,
+     589.9
+    ],
+    "handF": [
+     291.4,
+     681.7
+    ],
+    "neck0": [
+     204.1,
+     547.3
+    ],
+    "head": [
+     210.5,
+     486.6
+    ],
+    "headtop": [
+     211.8,
+     430.8
+    ],
+    "nose": [
+     242.7,
+     494.9
+    ]
+   },
+   "toetip_scr": {
+    "N": -19.4,
+    "F": 50.8
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.375
+  },
+  {
+   "frame": "G8",
+   "strip": "a",
+   "slot": 8,
+   "phase": "float",
+   "feet_down": [],
+   "stance": null,
+   "hip_height_px": 199.2,
+   "top_px": 434,
+   "head_top_px": 434,
+   "lowest_px": 869,
+   "sole_px": {
+    "N": 870,
+    "F": 851
+   },
+   "toe_x_px": {
+    "stance": null,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 52.3,
+    "F": 68.2
+   },
+   "elbow_flex_deg": {
+    "N": 101.1,
+    "F": 47.4
+   },
+   "lean_deg": 6.2,
+   "neck_x_px": 13.1,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -86.2,
+    "push_front_px": 0.0,
+    "push_back_px": 23.7
+   },
+   "angles_deg": {
+    "hip_h": 200.21,
+    "pelvis_pitch": 3.09,
+    "pelvis_yaw": -9.46,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.16,
+    "chest_pitch": 2.16,
+    "chest_yaw": 39.46,
+    "neck_pitch": 1.91,
+    "head_pitch": 2.0,
+    "thigh_N": 5.88,
+    "thigh_F": 48.6,
+    "knee_N": 52.33,
+    "knee_F": 68.15,
+    "ankle_N": 5.94,
+    "ankle_F": 5.65,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 30.26,
+    "shoulder_F": 13.75,
+    "elbow_N": 101.12,
+    "elbow_F": 47.38,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 84.55792049306228,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 50.73,
+     "deg": 50.73,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     243.2,
+     694.3
+    ],
+    "fist": [
+     252.8,
+     589.8
+    ],
+    "tip": [
+     272.0,
+     380.7
+    ],
+    "chest": [
+     201.0,
+     582.3
+    ],
+    "hip": [
+     192.0,
+     670.8
+    ],
+    "angle_deg": 84.74,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.8,
+    648.0
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     670.8
+    ],
+    "HN": [
+     189.6,
+     670.8
+    ],
+    "HF": [
+     194.4,
+     670.8
+    ],
+    "kneeN": [
+     199.2,
+     766.8
+    ],
+    "kneeF": [
+     264.3,
+     734.6
+    ],
+    "ankN": [
+     131.6,
+     833.3
+    ],
+    "ankF": [
+     233.1,
+     825.6
+    ],
+    "heelN": [
+     116.7,
+     828.2
+    ],
+    "heelF": [
+     217.5,
+     827.9
+    ],
+    "toetipN": [
+     154.5,
+     867.8
+    ],
+    "toetipF": [
+     268.5,
+     845.8
+    ],
+    "SN": [
+     167.8,
+     561.2
+    ],
+    "SF": [
+     233.0,
+     568.0
+    ],
+    "elbN": [
+     195.3,
+     628.5
+    ],
+    "elbF": [
+     241.7,
+     640.6
+    ],
+    "wriN": [
+     245.2,
+     594.9
+    ],
+    "wriF": [
+     290.5,
+     676.0
+    ],
+    "handN": [
+     252.8,
+     589.8
+    ],
+    "handF": [
+     297.9,
+     681.4
+    ],
+    "neck0": [
+     205.1,
+     550.1
+    ],
+    "head": [
+     211.6,
+     489.4
+    ],
+    "headtop": [
+     212.9,
+     433.6
+    ],
+    "nose": [
+     243.8,
+     497.7
+    ]
+   },
+   "toetip_scr": {
+    "N": -37.5,
+    "F": 76.5
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.4375
+  },
+  {
+   "frame": "G9",
+   "strip": "b",
+   "slot": 1,
+   "phase": "contact",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 194.6,
+   "top_px": 438,
+   "head_top_px": 438,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 868,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": 89.0,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 46.2,
+    "F": 35.7
+   },
+   "elbow_flex_deg": {
+    "N": 101.9,
+    "F": 48.5
+   },
+   "lean_deg": 6.3,
+   "neck_x_px": 13.3,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -93.4,
+    "push_front_px": 0.0,
+    "push_back_px": 31.0
+   },
+   "angles_deg": {
+    "hip_h": 195.62,
+    "pelvis_pitch": 3.15,
+    "pelvis_yaw": -9.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.2,
+    "chest_pitch": 2.2,
+    "chest_yaw": 39.0,
+    "neck_pitch": 1.85,
+    "head_pitch": 2.0,
+    "thigh_N": -3.11,
+    "thigh_F": 33.34,
+    "knee_N": 46.18,
+    "knee_F": 35.72,
+    "ankle_N": 18.15,
+    "ankle_F": 2.38,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 30.94,
+    "shoulder_F": 15.36,
+    "elbow_N": 101.93,
+    "elbow_F": 48.54,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 84.96306502178541,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 49.78,
+     "deg": 49.78,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     243.7,
+     697.3
+    ],
+    "fist": [
+     252.6,
+     592.7
+    ],
+    "tip": [
+     270.4,
+     383.5
+    ],
+    "chest": [
+     201.1,
+     587.0
+    ],
+    "hip": [
+     192.0,
+     675.4
+    ],
+    "angle_deg": 85.13,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.8,
+    652.6
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     675.4
+    ],
+    "HN": [
+     189.5,
+     675.4
+    ],
+    "HF": [
+     194.5,
+     675.4
+    ],
+    "kneeN": [
+     184.4,
+     771.8
+    ],
+    "kneeF": [
+     245.8,
+     756.0
+    ],
+    "ankN": [
+     113.7,
+     834.7
+    ],
+    "ankF": [
+     241.9,
+     852.5
+    ],
+    "heelN": [
+     98.2,
+     832.2
+    ],
+    "heelF": [
+     227.4,
+     858.6
+    ],
+    "toetipN": [
+     141.7,
+     864.9
+    ],
+    "toetipF": [
+     281.0,
+     863.3
+    ],
+    "SN": [
+     168.0,
+     565.8
+    ],
+    "SF": [
+     233.1,
+     572.6
+    ],
+    "elbN": [
+     196.0,
+     632.8
+    ],
+    "elbF": [
+     243.8,
+     645.0
+    ],
+    "wriN": [
+     245.1,
+     598.0
+    ],
+    "wriF": [
+     294.1,
+     678.2
+    ],
+    "handN": [
+     252.6,
+     592.7
+    ],
+    "handF": [
+     301.8,
+     683.2
+    ],
+    "neck0": [
+     205.3,
+     554.7
+    ],
+    "head": [
+     211.8,
+     494.0
+    ],
+    "headtop": [
+     213.2,
+     438.2
+    ],
+    "nose": [
+     244.0,
+     502.3
+    ]
+   },
+   "toetip_scr": {
+    "N": -50.3,
+    "F": 89.0
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.5
+  },
+  {
+   "frame": "G10",
+   "strip": "b",
+   "slot": 2,
+   "phase": "down",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 191.9,
+   "top_px": 441,
+   "head_top_px": 441,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 867,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": 70.9,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 55.6,
+    "F": 47.1
+   },
+   "elbow_flex_deg": {
+    "N": 101.8,
+    "F": 48.7
+   },
+   "lean_deg": 5.9,
+   "neck_x_px": 12.5,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -90.8,
+    "push_front_px": 0.0,
+    "push_back_px": 28.3
+   },
+   "angles_deg": {
+    "hip_h": 192.88,
+    "pelvis_pitch": 2.97,
+    "pelvis_yaw": -9.46,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.08,
+    "chest_pitch": 2.08,
+    "chest_yaw": 39.46,
+    "neck_pitch": 2.03,
+    "head_pitch": 2.0,
+    "thigh_N": 1.8,
+    "thigh_F": 33.47,
+    "knee_N": 55.64,
+    "knee_F": 47.07,
+    "ankle_N": 16.33,
+    "ankle_F": 13.6,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 30.86,
+    "shoulder_F": 14.46,
+    "elbow_N": 101.83,
+    "elbow_F": 48.71,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 84.91710976119303,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 49.47,
+     "deg": 49.47,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     243.3,
+     699.7
+    ],
+    "fist": [
+     252.3,
+     595.1
+    ],
+    "tip": [
+     270.2,
+     386.0
+    ],
+    "chest": [
+     200.6,
+     589.6
+    ],
+    "hip": [
+     192.0,
+     678.1
+    ],
+    "angle_deg": 85.09,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.7,
+    655.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     678.1
+    ],
+    "HN": [
+     189.6,
+     678.1
+    ],
+    "HF": [
+     194.4,
+     678.1
+    ],
+    "kneeN": [
+     192.6,
+     774.6
+    ],
+    "kneeF": [
+     245.8,
+     758.6
+    ],
+    "ankN": [
+     117.3,
+     831.6
+    ],
+    "ankF": [
+     223.9,
+     852.5
+    ],
+    "heelN": [
+     102.1,
+     827.2
+    ],
+    "heelF": [
+     209.3,
+     858.6
+    ],
+    "toetipN": [
+     141.9,
+     864.8
+    ],
+    "toetipF": [
+     262.9,
+     863.3
+    ],
+    "SN": [
+     167.3,
+     568.6
+    ],
+    "SF": [
+     232.5,
+     575.2
+    ],
+    "elbN": [
+     195.8,
+     635.5
+    ],
+    "elbF": [
+     242.6,
+     647.6
+    ],
+    "wriN": [
+     244.8,
+     600.5
+    ],
+    "wriF": [
+     292.7,
+     681.0
+    ],
+    "handN": [
+     252.3,
+     595.1
+    ],
+    "handF": [
+     300.4,
+     686.1
+    ],
+    "neck0": [
+     204.5,
+     557.3
+    ],
+    "head": [
+     211.0,
+     496.6
+    ],
+    "headtop": [
+     212.3,
+     440.9
+    ],
+    "nose": [
+     243.2,
+     504.9
+    ]
+   },
+   "toetip_scr": {
+    "N": -50.1,
+    "F": 70.9
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.5625
+  },
+  {
+   "frame": "G11",
+   "strip": "b",
+   "slot": 3,
+   "phase": "passing",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 193.6,
+   "top_px": 439,
+   "head_top_px": 439,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 866,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": 52.8,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 74.9,
+    "F": 47.8
+   },
+   "elbow_flex_deg": {
+    "N": 100.9,
+    "F": 47.2
+   },
+   "lean_deg": 5.5,
+   "neck_x_px": 11.6,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -83.5,
+    "push_front_px": 0.0,
+    "push_back_px": 21.1
+   },
+   "angles_deg": {
+    "hip_h": 194.59,
+    "pelvis_pitch": 2.74,
+    "pelvis_yaw": -10.76,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.92,
+    "chest_pitch": 1.92,
+    "chest_yaw": 40.76,
+    "neck_pitch": 2.26,
+    "head_pitch": 2.0,
+    "thigh_N": 23.8,
+    "thigh_F": 27.94,
+    "knee_N": 74.92,
+    "knee_F": 47.81,
+    "ankle_N": -27.03,
+    "ankle_F": 19.87,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 30.05,
+    "shoulder_F": 11.86,
+    "elbow_N": 100.85,
+    "elbow_F": 47.22,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 84.42705098312484,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 50.25,
+     "deg": 50.25,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     242.4,
+     699.4
+    ],
+    "fist": [
+     252.3,
+     594.9
+    ],
+    "tip": [
+     272.0,
+     385.9
+    ],
+    "chest": [
+     200.0,
+     587.9
+    ],
+    "hip": [
+     192.0,
+     676.4
+    ],
+    "angle_deg": 84.62,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.6,
+    653.6
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     676.4
+    ],
+    "HN": [
+     190.2,
+     676.4
+    ],
+    "HF": [
+     193.8,
+     676.4
+    ],
+    "kneeN": [
+     227.8,
+     764.7
+    ],
+    "kneeF": [
+     237.5,
+     761.7
+    ],
+    "ankN": [
+     155.2,
+     825.3
+    ],
+    "ankF": [
+     205.8,
+     852.5
+    ],
+    "heelN": [
+     146.5,
+     811.8
+    ],
+    "heelF": [
+     191.2,
+     858.6
+    ],
+    "toetipN": [
+     153.0,
+     867.1
+    ],
+    "toetipF": [
+     244.8,
+     863.3
+    ],
+    "SN": [
+     166.5,
+     567.0
+    ],
+    "SF": [
+     231.7,
+     573.2
+    ],
+    "elbN": [
+     194.9,
+     634.0
+    ],
+    "elbF": [
+     239.0,
+     645.9
+    ],
+    "wriN": [
+     244.7,
+     600.1
+    ],
+    "wriF": [
+     287.0,
+     682.4
+    ],
+    "handN": [
+     252.3,
+     594.9
+    ],
+    "handF": [
+     294.3,
+     688.0
+    ],
+    "neck0": [
+     203.6,
+     555.5
+    ],
+    "head": [
+     209.9,
+     494.8
+    ],
+    "headtop": [
+     211.3,
+     439.0
+    ],
+    "nose": [
+     242.1,
+     503.1
+    ]
+   },
+   "toetip_scr": {
+    "N": -39.0,
+    "F": 52.8
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.625
+  },
+  {
+   "frame": "G12",
+   "strip": "b",
+   "slot": 4,
+   "phase": "passing",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 197.7,
+   "top_px": 435,
+   "head_top_px": 435,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 861,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": 34.8,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 78.0,
+    "F": 42.0
+   },
+   "elbow_flex_deg": {
+    "N": 99.1,
+    "F": 45.6
+   },
+   "lean_deg": 5.2,
+   "neck_x_px": 11.1,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -76.3,
+    "push_front_px": 0.0,
+    "push_back_px": 13.8
+   },
+   "angles_deg": {
+    "hip_h": 198.67,
+    "pelvis_pitch": 2.61,
+    "pelvis_yaw": -12.7,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.83,
+    "chest_pitch": 1.83,
+    "chest_yaw": 42.7,
+    "neck_pitch": 2.39,
+    "head_pitch": 2.0,
+    "thigh_N": 36.76,
+    "thigh_F": 19.29,
+    "knee_N": 77.97,
+    "knee_F": 42.03,
+    "ankle_N": -54.38,
+    "ankle_F": 22.74,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 28.61,
+    "shoulder_F": 9.04,
+    "elbow_N": 99.13,
+    "elbow_F": 45.59,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 83.56749569414785,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 52.29,
+     "deg": 52.29,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     241.4,
+     698.6
+    ],
+    "fist": [
+     252.7,
+     594.3
+    ],
+    "tip": [
+     275.5,
+     385.6
+    ],
+    "chest": [
+     199.6,
+     583.8
+    ],
+    "hip": [
+     192.0,
+     672.3
+    ],
+    "angle_deg": 83.78,
+    "length_px": 314.9,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 105.0
+   },
+   "belt_px": [
+    193.5,
+    649.5
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     672.3
+    ],
+    "HN": [
+     191.0,
+     672.3
+    ],
+    "HF": [
+     193.0,
+     672.3
+    ],
+    "kneeN": [
+     246.8,
+     749.7
+    ],
+    "kneeF": [
+     223.8,
+     763.4
+    ],
+    "ankN": [
+     185.4,
+     822.3
+    ],
+    "ankF": [
+     187.7,
+     852.5
+    ],
+    "heelN": [
+     181.0,
+     806.7
+    ],
+    "heelF": [
+     173.2,
+     858.6
+    ],
+    "toetipN": [
+     171.2,
+     861.5
+    ],
+    "toetipF": [
+     226.8,
+     863.3
+    ],
+    "SN": [
+     166.0,
+     563.0
+    ],
+    "SF": [
+     231.3,
+     569.1
+    ],
+    "elbN": [
+     193.5,
+     630.5
+    ],
+    "elbF": [
+     235.2,
+     642.1
+    ],
+    "wriN": [
+     244.9,
+     599.1
+    ],
+    "wriF": [
+     280.3,
+     681.9
+    ],
+    "handN": [
+     252.7,
+     594.3
+    ],
+    "handF": [
+     287.2,
+     688.0
+    ],
+    "neck0": [
+     203.1,
+     551.4
+    ],
+    "head": [
+     209.4,
+     490.7
+    ],
+    "headtop": [
+     210.7,
+     434.9
+    ],
+    "nose": [
+     241.6,
+     499.0
+    ]
+   },
+   "toetip_scr": {
+    "N": -20.8,
+    "F": 34.8
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.6875
+  },
+  {
+   "frame": "G13",
+   "strip": "b",
+   "slot": 5,
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 200.7,
+   "top_px": 432,
+   "head_top_px": 432,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 853,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": 16.7,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 81.9,
+    "F": 34.4
+   },
+   "elbow_flex_deg": {
+    "N": 96.9,
+    "F": 45.9
+   },
+   "lean_deg": 5.2,
+   "neck_x_px": 11.0,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -69.0,
+    "push_front_px": 0.0,
+    "push_back_px": 6.6
+   },
+   "angles_deg": {
+    "hip_h": 201.73,
+    "pelvis_pitch": 2.58,
+    "pelvis_yaw": -15.0,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.8,
+    "chest_pitch": 1.8,
+    "chest_yaw": 45.0,
+    "neck_pitch": 2.42,
+    "head_pitch": 2.0,
+    "thigh_N": 49.59,
+    "thigh_F": 10.04,
+    "knee_N": 81.94,
+    "knee_F": 34.44,
+    "ankle_N": -56.19,
+    "ankle_F": 23.98,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 26.78,
+    "shoulder_F": 7.13,
+    "elbow_N": 96.94,
+    "elbow_F": 45.86,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 82.46930339512069,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 55.23,
+     "deg": 55.23,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     240.0,
+     700.2
+    ],
+    "fist": [
+     253.3,
+     596.1
+    ],
+    "tip": [
+     279.8,
+     387.9
+    ],
+    "chest": [
+     199.5,
+     580.7
+    ],
+    "hip": [
+     192.0,
+     669.3
+    ],
+    "angle_deg": 82.72,
+    "length_px": 314.8,
+    "fist_tip_px": 209.9,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.5,
+    646.5
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     669.3
+    ],
+    "HN": [
+     192.0,
+     669.3
+    ],
+    "HF": [
+     192.0,
+     669.3
+    ],
+    "kneeN": [
+     263.0,
+     731.9
+    ],
+    "kneeF": [
+     208.3,
+     764.3
+    ],
+    "ankN": [
+     213.1,
+     813.4
+    ],
+    "ankF": [
+     169.7,
+     852.2
+    ],
+    "heelN": [
+     206.8,
+     798.5
+    ],
+    "heelF": [
+     155.1,
+     858.2
+    ],
+    "toetipN": [
+     203.6,
+     854.1
+    ],
+    "toetipF": [
+     208.7,
+     863.4
+    ],
+    "SN": [
+     165.9,
+     559.8
+    ],
+    "SF": [
+     231.2,
+     566.1
+    ],
+    "elbN": [
+     191.6,
+     628.2
+    ],
+    "elbF": [
+     232.4,
+     639.2
+    ],
+    "wriN": [
+     245.1,
+     600.3
+    ],
+    "wriF": [
+     276.4,
+     680.2
+    ],
+    "handN": [
+     253.3,
+     596.1
+    ],
+    "handF": [
+     283.1,
+     686.5
+    ],
+    "neck0": [
+     203.0,
+     548.3
+    ],
+    "head": [
+     209.2,
+     487.6
+    ],
+    "headtop": [
+     210.6,
+     431.8
+    ],
+    "nose": [
+     241.5,
+     495.9
+    ]
+   },
+   "toetip_scr": {
+    "N": 11.6,
+    "F": 16.7
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.75
+  },
+  {
+   "frame": "G14",
+   "strip": "b",
+   "slot": 6,
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 202.1,
+   "top_px": 430,
+   "head_top_px": 430,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 848,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": -1.4,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 86.0,
+    "F": 32.3
+   },
+   "elbow_flex_deg": {
+    "N": 94.6,
+    "F": 48.1
+   },
+   "lean_deg": 5.3,
+   "neck_x_px": 11.3,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 96.4,
+    "back_x_px": -71.7,
+    "push_front_px": 1.9,
+    "push_back_px": 9.2
+   },
+   "angles_deg": {
+    "hip_h": 203.06,
+    "pelvis_pitch": 2.64,
+    "pelvis_yaw": -17.3,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 1.85,
+    "chest_pitch": 1.85,
+    "chest_yaw": 47.3,
+    "neck_pitch": 2.36,
+    "head_pitch": 2.0,
+    "thigh_N": 52.83,
+    "thigh_F": 3.88,
+    "knee_N": 86.04,
+    "knee_F": 32.33,
+    "ankle_N": -35.36,
+    "ankle_F": 22.47,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 24.83,
+    "shoulder_F": 6.85,
+    "elbow_N": 94.6,
+    "elbow_F": 48.14,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 81.29966390843228,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 58.63,
+     "deg": 58.63,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     238.2,
+     704.1
+    ],
+    "fist": [
+     253.5,
+     600.3
+    ],
+    "tip": [
+     284.2,
+     392.8
+    ],
+    "chest": [
+     199.7,
+     579.4
+    ],
+    "hip": [
+     192.0,
+     667.9
+    ],
+    "angle_deg": 81.59,
+    "length_px": 314.8,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.5,
+    645.1
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     667.9
+    ],
+    "HN": [
+     193.0,
+     667.9
+    ],
+    "HF": [
+     191.0,
+     667.9
+    ],
+    "kneeN": [
+     267.3,
+     726.3
+    ],
+    "kneeF": [
+     197.3,
+     764.3
+    ],
+    "ankN": [
+     216.2,
+     807.0
+    ],
+    "ankF": [
+     152.9,
+     849.1
+    ],
+    "heelN": [
+     205.4,
+     795.2
+    ],
+    "heelF": [
+     137.8,
+     853.6
+    ],
+    "toetipN": [
+     220.7,
+     848.6
+    ],
+    "toetipF": [
+     190.6,
+     864.1
+    ],
+    "SN": [
+     166.2,
+     558.3
+    ],
+    "SF": [
+     231.4,
+     565.0
+    ],
+    "elbN": [
+     189.6,
+     627.6
+    ],
+    "elbF": [
+     231.8,
+     638.1
+    ],
+    "wriN": [
+     245.1,
+     603.9
+    ],
+    "wriF": [
+     276.8,
+     677.7
+    ],
+    "handN": [
+     253.5,
+     600.3
+    ],
+    "handF": [
+     283.7,
+     683.7
+    ],
+    "neck0": [
+     203.3,
+     547.0
+    ],
+    "head": [
+     209.6,
+     486.3
+    ],
+    "headtop": [
+     210.9,
+     430.5
+    ],
+    "nose": [
+     241.8,
+     494.6
+    ]
+   },
+   "toetip_scr": {
+    "N": 28.7,
+    "F": -1.4
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.8125
+  },
+  {
+   "frame": "G15",
+   "strip": "b",
+   "slot": 7,
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "stance": "far",
+   "hip_height_px": 201.9,
+   "top_px": 431,
+   "head_top_px": 431,
+   "lowest_px": 870,
+   "sole_px": {
+    "N": 849,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": -19.4,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 80.0,
+    "F": 43.1
+   },
+   "elbow_flex_deg": {
+    "N": 92.5,
+    "F": 50.3
+   },
+   "lean_deg": 5.8,
+   "neck_x_px": 12.2,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -78.9,
+    "push_front_px": 0.0,
+    "push_back_px": 16.5
+   },
+   "angles_deg": {
+    "hip_h": 202.89,
+    "pelvis_pitch": 2.85,
+    "pelvis_yaw": -19.24,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.0,
+    "chest_pitch": 2.0,
+    "chest_yaw": 49.24,
+    "neck_pitch": 2.15,
+    "head_pitch": 2.0,
+    "thigh_N": 49.8,
+    "thigh_F": 5.08,
+    "knee_N": 80.04,
+    "knee_F": 43.14,
+    "ankle_N": -7.09,
+    "ankle_F": 14.45,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 23.06,
+    "shoulder_F": 8.37,
+    "elbow_N": 92.47,
+    "elbow_F": 50.25,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 80.23664424312258,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 62.1,
+     "deg": 62.1,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     236.3,
+     709.5
+    ],
+    "fist": [
+     253.5,
+     606.0
+    ],
+    "tip": [
+     287.9,
+     399.1
+    ],
+    "chest": [
+     200.3,
+     579.6
+    ],
+    "hip": [
+     192.0,
+     668.1
+    ],
+    "angle_deg": 80.56,
+    "length_px": 314.7,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.7,
+    645.3
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     668.1
+    ],
+    "HN": [
+     193.8,
+     668.1
+    ],
+    "HF": [
+     190.2,
+     668.1
+    ],
+    "kneeN": [
+     265.0,
+     730.4
+    ],
+    "kneeF": [
+     198.5,
+     764.3
+    ],
+    "ankN": [
+     218.1,
+     813.8
+    ],
+    "ankF": [
+     141.0,
+     840.3
+    ],
+    "heelN": [
+     202.9,
+     809.5
+    ],
+    "heelF": [
+     125.3,
+     839.8
+    ],
+    "toetipN": [
+     242.8,
+     846.9
+    ],
+    "toetipF": [
+     172.6,
+     866.4
+    ],
+    "SN": [
+     167.0,
+     558.1
+    ],
+    "SF": [
+     232.2,
+     565.7
+    ],
+    "elbN": [
+     187.9,
+     628.3
+    ],
+    "elbF": [
+     233.5,
+     638.7
+    ],
+    "wriN": [
+     244.8,
+     609.0
+    ],
+    "wriF": [
+     280.5,
+     675.8
+    ],
+    "handN": [
+     253.5,
+     606.0
+    ],
+    "handF": [
+     287.6,
+     681.4
+    ],
+    "neck0": [
+     204.2,
+     547.3
+    ],
+    "head": [
+     210.5,
+     486.6
+    ],
+    "headtop": [
+     211.9,
+     430.8
+    ],
+    "nose": [
+     242.8,
+     494.8
+    ]
+   },
+   "toetip_scr": {
+    "N": 50.8,
+    "F": -19.4
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.875
+  },
+  {
+   "frame": "G16",
+   "strip": "b",
+   "slot": 8,
+   "phase": "float",
+   "feet_down": [],
+   "stance": null,
+   "hip_height_px": 199.2,
+   "top_px": 434,
+   "head_top_px": 434,
+   "lowest_px": 869,
+   "sole_px": {
+    "N": 851,
+    "F": 870
+   },
+   "toe_x_px": {
+    "stance": null,
+    "rear": null
+   },
+   "knee_flex_deg": {
+    "N": 68.2,
+    "F": 52.3
+   },
+   "elbow_flex_deg": {
+    "N": 90.9,
+    "F": 50.1
+   },
+   "lean_deg": 6.2,
+   "neck_x_px": 13.2,
+   "ik_reached": true,
+   "hem": {
+    "bottom_above_floor_px": 42.0,
+    "front_x_px": 94.5,
+    "back_x_px": -86.2,
+    "push_front_px": 0.0,
+    "push_back_px": 23.7
+   },
+   "angles_deg": {
+    "hip_h": 200.21,
+    "pelvis_pitch": 3.09,
+    "pelvis_yaw": -20.54,
+    "pelvis_roll": 0.0,
+    "spine_pitch": 2.16,
+    "chest_pitch": 2.16,
+    "chest_yaw": 50.54,
+    "neck_pitch": 1.91,
+    "head_pitch": 2.0,
+    "thigh_N": 48.6,
+    "thigh_F": 5.88,
+    "knee_N": 68.15,
+    "knee_F": 52.33,
+    "ankle_N": 5.65,
+    "ankle_F": 5.94,
+    "abd_N": 0.0,
+    "abd_F": 0.0,
+    "shoulder_N": 21.74,
+    "shoulder_F": 10.86,
+    "elbow_N": 90.88,
+    "elbow_F": 50.13,
+    "wrist_N": 0.0,
+    "wrist_F": 0.0,
+    "arm_abd_N": 6.0,
+    "arm_abd_F": 6.0,
+    "arm_twist_N": 0.0,
+    "arm_twist_F": 0.0
+   },
+   "props": [
+    {
+     "hand": "N",
+     "kind": "staff",
+     "abs_angle": 79.44207950693772,
+     "length": 210.0,
+     "back": 105.0,
+     "limit": [
+      0.0,
+      120.0
+     ]
+    }
+   ],
+   "weapon_angle": [
+    {
+     "kind": "staff",
+     "hand": "N",
+     "grip": "normal",
+     "raw_deg": 64.91,
+     "deg": 64.91,
+     "limit": [
+      0.0,
+      120.0
+     ],
+     "clamped": false
+    }
+   ],
+   "weapon_px": {
+    "kind": "staff",
+    "hand": "N",
+    "two_hand": false,
+    "butt": [
+     234.7,
+     716.3
+    ],
+    "fist": [
+     253.3,
+     613.0
+    ],
+    "tip": [
+     290.5,
+     406.6
+    ],
+    "chest": [
+     201.0,
+     582.3
+    ],
+    "hip": [
+     192.0,
+     670.8
+    ],
+    "angle_deg": 79.79,
+    "length_px": 314.6,
+    "fist_tip_px": 209.8,
+    "fist_butt_px": 104.9
+   },
+   "belt_px": [
+    193.8,
+    648.0
+   ],
+   "joints": {
+    "hip": [
+     192.0,
+     670.8
+    ],
+    "HN": [
+     194.4,
+     670.8
+    ],
+    "HF": [
+     189.6,
+     670.8
+    ],
+    "kneeN": [
+     264.3,
+     734.6
+    ],
+    "kneeF": [
+     199.2,
+     766.8
+    ],
+    "ankN": [
+     233.1,
+     825.6
+    ],
+    "ankF": [
+     131.6,
+     833.3
+    ],
+    "heelN": [
+     217.5,
+     827.9
+    ],
+    "heelF": [
+     116.7,
+     828.2
+    ],
+    "toetipN": [
+     268.5,
+     845.8
+    ],
+    "toetipF": [
+     154.5,
+     867.8
+    ],
+    "SN": [
+     167.9,
+     560.5
+    ],
+    "SF": [
+     233.0,
+     568.8
+    ],
+    "elbN": [
+     186.6,
+     631.3
+    ],
+    "elbF": [
+     236.6,
+     641.7
+    ],
+    "wriN": [
+     244.5,
+     615.4
+    ],
+    "wriF": [
+     284.5,
+     677.3
+    ],
+    "handN": [
+     253.3,
+     613.0
+    ],
+    "handF": [
+     291.8,
+     682.7
+    ],
+    "neck0": [
+     205.2,
+     550.1
+    ],
+    "head": [
+     211.7,
+     489.4
+    ],
+    "headtop": [
+     213.0,
+     433.6
+    ],
+    "nose": [
+     243.9,
+     497.6
+    ]
+   },
+   "toetip_scr": {
+    "N": 76.5,
+    "F": -37.5
+   },
+   "hip_lowered_px": 0.0,
+   "phi": 0.9375
+  }
+ ],
+ "contact_table": [
+  {
+   "frame": "G1",
+   "phase": "contact",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": 89.0,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 2
+   },
+   "hip_height_px": 194.6,
+   "lean_deg": 6.3,
+   "toe_off": []
+  },
+  {
+   "frame": "G2",
+   "phase": "down",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": 70.9,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 3
+   },
+   "hip_height_px": 191.9,
+   "lean_deg": 6.0,
+   "toe_off": []
+  },
+  {
+   "frame": "G3",
+   "phase": "passing",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": 52.8,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 4
+   },
+   "hip_height_px": 193.6,
+   "lean_deg": 5.5,
+   "toe_off": []
+  },
+  {
+   "frame": "G4",
+   "phase": "passing",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": 34.8,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 9
+   },
+   "hip_height_px": 197.7,
+   "lean_deg": 5.2,
+   "toe_off": []
+  },
+  {
+   "frame": "G5",
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": 16.7,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 17
+   },
+   "hip_height_px": 200.7,
+   "lean_deg": 5.2,
+   "toe_off": []
+  },
+  {
+   "frame": "G6",
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": -1.4,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 22
+   },
+   "hip_height_px": 202.1,
+   "lean_deg": 5.3,
+   "toe_off": []
+  },
+  {
+   "frame": "G7",
+   "phase": "reach",
+   "feet_down": [
+    "near"
+   ],
+   "lead": "N",
+   "planted_toe_x_px": {
+    "N": -19.4,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 21
+   },
+   "hip_height_px": 201.9,
+   "lean_deg": 5.7,
+   "toe_off": []
+  },
+  {
+   "frame": "G8",
+   "phase": "float",
+   "feet_down": [],
+   "lead": null,
+   "planted_toe_x_px": {
+    "N": null,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 0,
+    "F": 19
+   },
+   "hip_height_px": 199.2,
+   "lean_deg": 6.2,
+   "toe_off": [
+    "N"
+   ]
+  },
+  {
+   "frame": "G9",
+   "phase": "contact",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": 89.0
+   },
+   "sole_up_px": {
+    "N": 2,
+    "F": 0
+   },
+   "hip_height_px": 194.6,
+   "lean_deg": 6.3,
+   "toe_off": []
+  },
+  {
+   "frame": "G10",
+   "phase": "down",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": 70.9
+   },
+   "sole_up_px": {
+    "N": 3,
+    "F": 0
+   },
+   "hip_height_px": 191.9,
+   "lean_deg": 5.9,
+   "toe_off": []
+  },
+  {
+   "frame": "G11",
+   "phase": "passing",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": 52.8
+   },
+   "sole_up_px": {
+    "N": 4,
+    "F": 0
+   },
+   "hip_height_px": 193.6,
+   "lean_deg": 5.5,
+   "toe_off": []
+  },
+  {
+   "frame": "G12",
+   "phase": "passing",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": 34.8
+   },
+   "sole_up_px": {
+    "N": 9,
+    "F": 0
+   },
+   "hip_height_px": 197.7,
+   "lean_deg": 5.2,
+   "toe_off": []
+  },
+  {
+   "frame": "G13",
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": 16.7
+   },
+   "sole_up_px": {
+    "N": 17,
+    "F": 0
+   },
+   "hip_height_px": 200.7,
+   "lean_deg": 5.2,
+   "toe_off": []
+  },
+  {
+   "frame": "G14",
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": -1.4
+   },
+   "sole_up_px": {
+    "N": 22,
+    "F": 0
+   },
+   "hip_height_px": 202.1,
+   "lean_deg": 5.3,
+   "toe_off": []
+  },
+  {
+   "frame": "G15",
+   "phase": "reach",
+   "feet_down": [
+    "far"
+   ],
+   "lead": "F",
+   "planted_toe_x_px": {
+    "N": null,
+    "F": -19.4
+   },
+   "sole_up_px": {
+    "N": 21,
+    "F": 0
+   },
+   "hip_height_px": 201.9,
+   "lean_deg": 5.8,
+   "toe_off": []
+  },
+  {
+   "frame": "G16",
+   "phase": "float",
+   "feet_down": [],
+   "lead": null,
+   "planted_toe_x_px": {
+    "N": null,
+    "F": null
+   },
+   "sole_up_px": {
+    "N": 19,
+    "F": 0
+   },
+   "hip_height_px": 199.2,
+   "lean_deg": 6.2,
+   "toe_off": [
+    "F"
+   ]
+  }
+ ],
+ "contact_seq": "NNNNNNN.FFFFFFF.",
+ "retarget": {
+  "tool": "tools/mannequin3d/retarget.py",
+  "carry_key": "astel",
+  "motion": {
+   "sample": "seraphine",
+   "samples": [
+    "seraphine",
+    "oswin"
+   ],
+   "weights": {
+    "legs": [
+     0.65,
+     0.35
+    ],
+    "body": [
+     1.0,
+     0.0
+    ],
+    "arms": [
+     1.0,
+     0.0
+    ]
+   },
+   "blend": {
+    "legs": {
+     "oswin": 0.35
+    }
+   },
+   "knobs": {
+    "lean_add": -10.5,
+    "lean_osc": 0.6,
+    "bob": 0.8,
+    "hip_add": 2.0,
+    "stride": 1.0,
+    "knee_lift": 0.6,
+    "heel_kick": 4.0,
+    "arm_swing": 0.55,
+    "arm_offset": -8.0,
+    "elbow_add": 20.0,
+    "twist_add": 0.0,
+    "neck_add": -3.0
+   }
+  },
+  "sample": {
+   "sample": "seraphine",
+   "class": "robe",
+   "cycle_frames": 46,
+   "L_trace_px": 123.38,
+   "duty": 0.4347826086956522,
+   "airborne": 0.1304,
+   "step_L": 1.7415094042494776,
+   "toe_td_L": 0.8925126338570558,
+   "toe_lo_L": -0.6218433698381424,
+   "contact_seq_traced": "AAA.BBBBBBB.AAAA",
+   "A_touchdown_phase": 0.7391,
+   "B_after_A": 0.4783,
+   "lean_mean_deg": 16.18434782964206
+  },
+  "sample_painted": [
+   "art/inbox/gait/video16/G50/sheet_hero_seraphine_run_a.png",
+   "art/inbox/gait/video16/G50/sheet_hero_seraphine_run_b.png"
+  ],
+  "cell_to_sample": [
+   {
+    "sample_cell": 12,
+    "phase_gap_video_frames": 2.0,
+    "cell": 1
+   },
+   {
+    "sample_cell": 13,
+    "phase_gap_video_frames": 0.87,
+    "cell": 2
+   },
+   {
+    "sample_cell": 14,
+    "phase_gap_video_frames": 1.75,
+    "cell": 3
+   },
+   {
+    "sample_cell": 15,
+    "phase_gap_video_frames": 0.63,
+    "cell": 4
+   },
+   {
+    "sample_cell": 1,
+    "phase_gap_video_frames": 0.5,
+    "cell": 5
+   },
+   {
+    "sample_cell": 2,
+    "phase_gap_video_frames": 0.37,
+    "cell": 6
+   },
+   {
+    "sample_cell": 3,
+    "phase_gap_video_frames": 0.75,
+    "cell": 7
+   },
+   {
+    "sample_cell": 4,
+    "phase_gap_video_frames": 0.12,
+    "cell": 8
+   },
+   {
+    "sample_cell": 5,
+    "phase_gap_video_frames": 1.0,
+    "cell": 9
+   },
+   {
+    "sample_cell": 6,
+    "phase_gap_video_frames": 0.13,
+    "cell": 10
+   },
+   {
+    "sample_cell": 7,
+    "phase_gap_video_frames": 1.25,
+    "cell": 11
+   },
+   {
+    "sample_cell": 8,
+    "phase_gap_video_frames": 0.37,
+    "cell": 12
+   },
+   {
+    "sample_cell": 9,
+    "phase_gap_video_frames": 1.5,
+    "cell": 13
+   },
+   {
+    "sample_cell": 10,
+    "phase_gap_video_frames": 0.63,
+    "cell": 14
+   },
+   {
+    "sample_cell": 11,
+    "phase_gap_video_frames": 1.75,
+    "cell": 15
+   },
+   {
+    "sample_cell": 12,
+    "phase_gap_video_frames": 0.88,
+    "cell": 16
+   }
+  ],
+  "lean_screen_deg": {
+   "target": 5.68,
+   "got": 5.68,
+   "rig_gain": 0.9951
+  },
+  "pelvis_twist_deg": 6.0,
+  "neck_up_deg": -5.0,
+  "heel_kick_cut": {
+   "0.0000 F": -0.6,
+   "0.0625 F": -0.6,
+   "0.1250 F": -0.2,
+   "0.1875 F": 0.2,
+   "0.2500 F": 0.6,
+   "0.4375 N": -0.2,
+   "0.5000 N": -0.6,
+   "0.5625 N": -0.6,
+   "0.6250 N": -0.2,
+   "0.6875 N": 0.2,
+   "0.7500 N": 0.6,
+   "0.9375 F": -0.2
+  },
+  "checks": [
+   "[OK] fit source: art/inbox/sheet_hero_astel.png",
+   "[OK] head top y 430..441 (spread 11 px), hip height 191.9..202.1, lean 5.2..6.3 deg",
+   "[OK] floor: lowest pixel per frame G1:870 G2:870 G3:870 G4:870 G5:870 G6:870 G7:870 G8:869 G9:870 G10:870 G11:870 G12:870 G13:870 G14:870 G15:870 G16:869",
+   "[OK] planted near toe x (G1..G7) [89.0, 70.9, 52.8, 34.8, 16.7, -1.4, -19.4] -> retreat per cell [18.1, 18.1, 18.0, 18.1, 18.1, 18.0] (target 18.1 +-1)",
+   "[OK] planted far toe x (G9..G15) [89.0, 70.9, 52.8, 34.8, 16.7, -1.4, -19.4] -> retreat per cell [18.1, 18.1, 18.0, 18.1, 18.1, 18.0] (target 18.1 +-1)",
+   "[OK] IK: every stance foot reached",
+   "[OK] near swing foot G8..G16 over the ground per cell (toe step + body travel 18.1): [-0.0, 5.3, 18.3, 29.2, 36.3, 50.5, 35.2, 40.2, 43.8, 30.6] px - forward every cell (no step back > 1 px)",
+   "[OK] near toe-off G8: sole 0 px up (<= 11) - no snap up",
+   "[OK] near last swing cell G16: sole 19 px up (>= 1) - still in the air before the touchdown",
+   "[OK] far swing foot G16..G8 over the ground per cell (toe step + body travel 18.1): [-0.0, 5.3, 18.3, 29.2, 36.3, 50.5, 35.2, 40.2, 43.8, 30.6] px - forward every cell (no step back > 1 px)",
+   "[OK] far toe-off G16: sole 0 px up (<= 11) - no snap up",
+   "[OK] far last swing cell G8: sole 19 px up (>= 1) - still in the air before the touchdown",
+   "[OK] stance knee flex >= 10 deg: min 32.3",
+   "[OK] mirror halves: knee flex near(f) vs far(f+8) max diff 0.0 deg (<= 3), hip height max diff 0.0 px (<= 1)",
+   "[OK] x extent incl. props per frame (slot band 32..351): 86-307 90-306 109-303 115-300 122-298 120-299 113-304 104-311 86-315 90-313 109-307 116-300 122-296 120-296 113-300 104-305",
+   "[OK] band margin (>= 8 px to x 32..351, props included): min 36 px",
+   "[OK] feet not covered by the other leg (>= 0.75; a foot lifted >= 8 px past a planted one >= 0.45): G1:1.00/1.00 G2:1.00/1.00 G3:1.00/1.00 G4:1.00/0.49 G5:1.00/0.67 G6:1.00/0.90 G7:1.00/1.00 G8:1.00/1.00 G9:1.00/1.00 G10:1.00/1.00 G11:1.00/1.00 G12:1.00/0.83 G13:1.00/1.00 G14:1.00/1.00 G15:1.00/1.00 G16:1.00/1.00",
+   "[OK] far knee readable (visible or >= 14 px from the near knee)",
+   "[OK] hand travel over the cycle (>= 12 px): near 27, far 21",
+   "[OK] weapon angle to the forearm (deg, 0 = straight, + = up; range 0..120) per frame G1:66 G2:66 G3:64 G4:61 G5:58 G6:55 G7:52 G8:51 G9:50 G10:49 G11:50 G12:52 G13:55 G14:59 G15:62 G16:65  -> 49.5..66.2",
+   "[OK] elbow flexion (3D, <= 145 deg = forearm-upper arm >= 35): max near 102, far 50; on screen the tightest elbow angle near 77, far 129 deg",
+   "[OK] weapon rigid: butt->tip 314.6..314.9 px on screen (spread 0.1% of the mean, <= +-2%), fist->tip 210..210, one straight staff (a rigid capsule: never bent, shortened or stretched)",
+   "[OK] weapon angle (one-handed): G1:79.4 G2:79.5 G3:79.9 G4:80.8 G5:81.8 G6:83.0 G7:84.0 G8:84.7 G9:85.1 G10:85.1 G11:84.6 G12:83.8 G13:82.7 G14:81.6 G15:80.6 G16:79.8  max step 1.13 deg (<= 3.5), range 5.73 deg (<= 8.5)",
+   "[OK] weapon tip path (relative to its fist): moves 0 2 3 4 4 4 3 1 0 2 3 4 4 4 3 1 px (<= 25), 0 reversals (<= 2) - one smooth path, no back-and-forth",
+   "[OK] weapon run angle 82 vs idle 78 deg (+4; > 15 -> WARN, the README states the change)",
+   "[OK] staff vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame G1:+31 G2:+31 G3:+31 G4:+29 G5:+27 G6:+24 G7:+20 G8:+17 G9:+16 G10:+17 G11:+19 G12:+22 G13:+25 G14:+27 G15:+29 G16:+30; closest 16 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)  CLOSE: ['G6 +24', 'G7 +20', 'G8 +17', 'G9 +16', 'G10 +17', 'G11 +19', 'G12 +22', 'G13 +25'] - close is fine: the near-hand weapon is drawn IN FRONT of the face where they overlap (owner 2026-11-30)",
+   "[OK] near-hand prop vs face depth order: overlap px per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:2 G8:75 G9:133 G10:109 G11:37 G12:0 G13:0 G14:0 G15:0 G16:0; the prop is in front and drawn over the head / face in every overlapping pixel (owner 2026-11-30: near hand -> the staff hides the face, never the face over the staff; close is fine)",
+   "[OK] robe hem bottom above the floor (38-52, robe_base): [42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]",
+   "[OK] robe hem width per frame [185, 182, 176, 169, 163, 168, 173, 179, 185, 182, 176, 169, 163, 168, 173, 179] px, max change 4% (<= 15%)",
+   "[OK] robe widest row within 14 px of the hem (A-line, no bulge): [7, 7, 7, 7, 8, 11, 10, 9, 7, 7, 8, 8, 8, 11, 10, 10]",
+   "[OK] robe hem back edge x (cloth path) [-62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5]: moves [-0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag",
+   "[OK] robe hem back edge pushed out by the legs (px) [31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7, 31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7]: change per cell max 7.3 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)",
+   "[OK] robe hem front edge x (cloth path) [94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5]: moves [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag",
+   "[OK] robe hem front edge pushed out by the legs (px) [0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0]: change per cell max 1.9 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)",
+   "[OK] leg outside robe (thigh / shin outside the robe above the hem; feet below the hem allowed): max excursion 0 px, per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:0 G8:0 G9:0 G10:0 G11:0 G12:0 G13:0 G14:0 G15:0 G16:0",
+   "[OK] planted toe slip vs step/8 (18.06 src px a cell): worst 0.01 game px (<= 0.5) over 12 planted pairs",
+   "[OK] hip lowered to reach / keep the stance knee: max 0 px (<= 2)",
+   "[OK] neighbour cells silhouette change: 14 25 20 16 15 12 16 25 14 26 20 15 15 12 15 25 % (max 26.1 <= 35)",
+   "[OK] loop seam (last -> first cell) change 25.3% (<= the largest change inside the cycle 26.1% + 1)",
+   "[OK] every cell differs from the next (> 1%)",
+   "[OK] robe rule: no foot shows more than 8 px above the hem outside the robe (rows above the hem per pierced foot); heel kick cut (x) {'G1 F': -0.6, 'G2 F': -0.6, 'G3 F': -0.2, 'G4 F': 0.2, 'G5 F': 0.6, 'G8 N': -0.2, 'G9 N': -0.6, 'G10 N': -0.6, 'G11 N': -0.2, 'G12 N': 0.2, 'G13 N': 0.6, 'G16 F': -0.2}",
+   "[OK] stride 144.51 src px = 23.90 game px (registered 144.51 src x stride knob 1)",
+   "[OK] distinct vs the sample alone (seraphine, no blend, no personality) on astel's body: silhouette 27.7% (max 29.7), joints 2.48 game px mean (silhouette >= 10%)",
+   "[OK] distinct personality on vs off (same blend, knobs neutral): silhouette 26.8% (max 30.3), joints 2.24 game px mean (silhouette >= 10%)",
+   "[OK] distinct vs felix's motion on astel's body (same class): silhouette 17.9% (max 23.4), joints 1.37 game px mean (silhouette >= 12% and joints >= 1 game px)"
+  ],
+  "distinct": {
+   "sample": {
+    "silhouette_pct_per_cell": [
+     27.6,
+     27.2,
+     27.2,
+     27.1,
+     27.1,
+     27.5,
+     28.0,
+     29.7,
+     28.8,
+     28.1,
+     28.0,
+     27.6,
+     27.1,
+     27.1,
+     27.4,
+     28.4
+    ],
+    "silhouette_pct": 27.7,
+    "silhouette_pct_max": 29.7,
+    "joints": {
+     "mean_src": 15.02,
+     "max_src": 32.54,
+     "mean_game": 2.48,
+     "max_game": 5.38
+    },
+    "label": "vs the sample alone (seraphine, no blend, no personality) on astel's body",
+    "level": "OK"
+   },
+   "personality": {
+    "silhouette_pct_per_cell": [
+     25.7,
+     25.5,
+     25.4,
+     25.5,
+     25.9,
+     27.1,
+     28.7,
+     30.3,
+     27.3,
+     26.8,
+     26.3,
+     26.1,
+     25.9,
+     26.5,
+     27.7,
+     28.7
+    ],
+    "silhouette_pct": 26.8,
+    "silhouette_pct_max": 30.3,
+    "joints": {
+     "mean_src": 13.56,
+     "max_src": 32.54,
+     "mean_game": 2.24,
+     "max_game": 5.38
+    },
+    "label": "personality on vs off (same blend, knobs neutral)",
+    "level": "OK"
+   },
+   "class:felix": {
+    "silhouette_pct_per_cell": [
+     23.3,
+     23.4,
+     17.4,
+     11.3,
+     12.5,
+     15.6,
+     18.6,
+     22.1,
+     22.4,
+     22.4,
+     16.9,
+     11.7,
+     12.5,
+     15.3,
+     18.1,
+     22.2
+    ],
+    "silhouette_pct": 17.9,
+    "silhouette_pct_max": 23.4,
+    "joints": {
+     "mean_src": 8.31,
+     "max_src": 30.34,
+     "mean_game": 1.37,
+     "max_game": 5.02
+    },
+    "label": "vs felix's motion on astel's body (same class)",
+    "level": "OK"
+   },
+   "thresholds": {
+    "sample": 10.0,
+    "personality": 10.0,
+    "class": 12.0,
+    "class_joint": 1.0
+   }
+  }
+ },
+ "mannequin3d": {
+  "tool": "tools/mannequin3d/request.py --cells 16 (retarget.py)",
+  "cells": 16,
+  "carry": "tools/mannequin3d/specs/carry3d.json",
+  "carry_key": "astel",
+  "carry_sha256_full": "ccd1aa2849678812a7f19048578efaa05952da96400e22ecbf0cf394b16f8aeb",
+  "sheet_scale_from": "art/requests/phase3.json",
+  "painter": "GPT",
+  "weapon_limit": {
+   "min": 0.0,
+   "max": 120.0
+  },
+  "guides": {
+   "guide_robe_a.png": "f354c25f3c6db292c0ac0209a110f7aef6bfaf713d0c47c44815ff94e2b5cf74",
+   "guide_robe_b.png": "b3df315e823408a036e36fe383d98f7806865c4e4ee438f715d54fe40598c5fe",
+   "guide_robe_plain_a.png": "87581fbcd70647820c7c11d0f071db9e25ed8714e45d0954381d792ff38d2a5a",
+   "guide_robe_plain_b.png": "8156db870af67969840d1c977634a96edcff081b7d7ac63e44989ec182b94929"
+  },
+  "checks": [
+   "[OK] fit source: art/inbox/sheet_hero_astel.png",
+   "[OK] head top y 430..441 (spread 11 px), hip height 191.9..202.1, lean 5.2..6.3 deg",
+   "[OK] floor: lowest pixel per frame G1:870 G2:870 G3:870 G4:870 G5:870 G6:870 G7:870 G8:869 G9:870 G10:870 G11:870 G12:870 G13:870 G14:870 G15:870 G16:869",
+   "[OK] planted near toe x (G1..G7) [89.0, 70.9, 52.8, 34.8, 16.7, -1.4, -19.4] -> retreat per cell [18.1, 18.1, 18.0, 18.1, 18.1, 18.0] (target 18.1 +-1)",
+   "[OK] planted far toe x (G9..G15) [89.0, 70.9, 52.8, 34.8, 16.7, -1.4, -19.4] -> retreat per cell [18.1, 18.1, 18.0, 18.1, 18.1, 18.0] (target 18.1 +-1)",
+   "[OK] IK: every stance foot reached",
+   "[OK] near swing foot G8..G16 over the ground per cell (toe step + body travel 18.1): [-0.0, 5.3, 18.3, 29.2, 36.3, 50.5, 35.2, 40.2, 43.8, 30.6] px - forward every cell (no step back > 1 px)",
+   "[OK] near toe-off G8: sole 0 px up (<= 11) - no snap up",
+   "[OK] near last swing cell G16: sole 19 px up (>= 1) - still in the air before the touchdown",
+   "[OK] far swing foot G16..G8 over the ground per cell (toe step + body travel 18.1): [-0.0, 5.3, 18.3, 29.2, 36.3, 50.5, 35.2, 40.2, 43.8, 30.6] px - forward every cell (no step back > 1 px)",
+   "[OK] far toe-off G16: sole 0 px up (<= 11) - no snap up",
+   "[OK] far last swing cell G8: sole 19 px up (>= 1) - still in the air before the touchdown",
+   "[OK] stance knee flex >= 10 deg: min 32.3",
+   "[OK] mirror halves: knee flex near(f) vs far(f+8) max diff 0.0 deg (<= 3), hip height max diff 0.0 px (<= 1)",
+   "[OK] x extent incl. props per frame (slot band 32..351): 86-307 90-306 109-303 115-300 122-298 120-299 113-304 104-311 86-315 90-313 109-307 116-300 122-296 120-296 113-300 104-305",
+   "[OK] band margin (>= 8 px to x 32..351, props included): min 36 px",
+   "[OK] feet not covered by the other leg (>= 0.75; a foot lifted >= 8 px past a planted one >= 0.45): G1:1.00/1.00 G2:1.00/1.00 G3:1.00/1.00 G4:1.00/0.49 G5:1.00/0.67 G6:1.00/0.90 G7:1.00/1.00 G8:1.00/1.00 G9:1.00/1.00 G10:1.00/1.00 G11:1.00/1.00 G12:1.00/0.83 G13:1.00/1.00 G14:1.00/1.00 G15:1.00/1.00 G16:1.00/1.00",
+   "[OK] far knee readable (visible or >= 14 px from the near knee)",
+   "[OK] hand travel over the cycle (>= 12 px): near 27, far 21",
+   "[OK] weapon angle to the forearm (deg, 0 = straight, + = up; range 0..120) per frame G1:66 G2:66 G3:64 G4:61 G5:58 G6:55 G7:52 G8:51 G9:50 G10:49 G11:50 G12:52 G13:55 G14:59 G15:62 G16:65  -> 49.5..66.2",
+   "[OK] elbow flexion (3D, <= 145 deg = forearm-upper arm >= 35): max near 102, far 50; on screen the tightest elbow angle near 77, far 129 deg",
+   "[OK] weapon rigid: butt->tip 314.6..314.9 px on screen (spread 0.1% of the mean, <= +-2%), fist->tip 210..210, one straight staff (a rigid capsule: never bent, shortened or stretched)",
+   "[OK] weapon angle (one-handed): G1:79.4 G2:79.5 G3:79.9 G4:80.8 G5:81.8 G6:83.0 G7:84.0 G8:84.7 G9:85.1 G10:85.1 G11:84.6 G12:83.8 G13:82.7 G14:81.6 G15:80.6 G16:79.8  max step 1.13 deg (<= 3.5), range 5.73 deg (<= 8.5)",
+   "[OK] weapon tip path (relative to its fist): moves 0 2 3 4 4 4 3 1 0 2 3 4 4 4 3 1 px (<= 25), 0 reversals (<= 2) - one smooth path, no back-and-forth",
+   "[OK] weapon run angle 82 vs idle 78 deg (+4; > 15 -> WARN, the README states the change)",
+   "[OK] staff vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame G1:+31 G2:+31 G3:+31 G4:+29 G5:+27 G6:+24 G7:+20 G8:+17 G9:+16 G10:+17 G11:+19 G12:+22 G13:+25 G14:+27 G15:+29 G16:+30; closest 16 (FAIL < 8, WARN < 25: the painter needs room for the idle's face beside the weapon)  CLOSE: ['G6 +24', 'G7 +20', 'G8 +17', 'G9 +16', 'G10 +17', 'G11 +19', 'G12 +22', 'G13 +25'] - close is fine: the near-hand weapon is drawn IN FRONT of the face where they overlap (owner 2026-11-30)",
+   "[OK] near-hand prop vs face depth order: overlap px per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:2 G8:75 G9:133 G10:109 G11:37 G12:0 G13:0 G14:0 G15:0 G16:0; the prop is in front and drawn over the head / face in every overlapping pixel (owner 2026-11-30: near hand -> the staff hides the face, never the face over the staff; close is fine)",
+   "[OK] robe hem bottom above the floor (38-52, robe_base): [42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]",
+   "[OK] robe hem width per frame [185, 182, 176, 169, 163, 168, 173, 179, 185, 182, 176, 169, 163, 168, 173, 179] px, max change 4% (<= 15%)",
+   "[OK] robe widest row within 14 px of the hem (A-line, no bulge): [7, 7, 7, 7, 8, 11, 10, 9, 7, 7, 8, 8, 8, 11, 10, 10]",
+   "[OK] robe hem back edge x (cloth path) [-62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5, -62.4, -62.5]: moves [-0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1, -0.1, 0.1], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag",
+   "[OK] robe hem back edge pushed out by the legs (px) [31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7, 31.0, 28.3, 21.1, 13.8, 6.6, 9.2, 16.5, 23.7]: change per cell max 7.3 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)",
+   "[OK] robe hem front edge x (cloth path) [94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5, 94.5]: moves [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0 reversals (<= 2 counting moves >= 2 px) - one smooth lagged path, no zig-zag",
+   "[OK] robe hem front edge pushed out by the legs (px) [0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 0.0, 0.0]: change per cell max 1.9 (<= 7.5 + 0.5: the cloth gives way and falls back gradually, no jump)",
+   "[OK] leg outside robe (thigh / shin outside the robe above the hem; feet below the hem allowed): max excursion 0 px, per frame G1:0 G2:0 G3:0 G4:0 G5:0 G6:0 G7:0 G8:0 G9:0 G10:0 G11:0 G12:0 G13:0 G14:0 G15:0 G16:0",
+   "[OK] planted toe slip vs step/8 (18.06 src px a cell): worst 0.01 game px (<= 0.5) over 12 planted pairs",
+   "[OK] hip lowered to reach / keep the stance knee: max 0 px (<= 2)",
+   "[OK] neighbour cells silhouette change: 14 25 20 16 15 12 16 25 14 26 20 15 15 12 15 25 % (max 26.1 <= 35)",
+   "[OK] loop seam (last -> first cell) change 25.3% (<= the largest change inside the cycle 26.1% + 1)",
+   "[OK] every cell differs from the next (> 1%)",
+   "[OK] robe rule: no foot shows more than 8 px above the hem outside the robe (rows above the hem per pierced foot); heel kick cut (x) {'G1 F': -0.6, 'G2 F': -0.6, 'G3 F': -0.2, 'G4 F': 0.2, 'G5 F': 0.6, 'G8 N': -0.2, 'G9 N': -0.6, 'G10 N': -0.6, 'G11 N': -0.2, 'G12 N': 0.2, 'G13 N': 0.6, 'G16 F': -0.2}",
+   "[OK] stride 144.51 src px = 23.90 game px (registered 144.51 src x stride knob 1)",
+   "[OK] distinct vs the sample alone (seraphine, no blend, no personality) on astel's body: silhouette 27.7% (max 29.7), joints 2.48 game px mean (silhouette >= 10%)",
+   "[OK] distinct personality on vs off (same blend, knobs neutral): silhouette 26.8% (max 30.3), joints 2.24 game px mean (silhouette >= 10%)",
+   "[OK] distinct vs felix's motion on astel's body (same class): silhouette 17.9% (max 23.4), joints 1.37 game px mean (silhouette >= 12% and joints >= 1 game px)"
+  ]
+ }
+}

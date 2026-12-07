@@ -40,6 +40,13 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
                                   staff / spear length FAIL; paste seam WARN; ~15 s), then add_gait.py --dry-run (stride from guides/<gait>_<sheet>,
                                   else the class's base set above; walk: walk_base); the register command is printed only when everything
                                   passed
+  gait/retarget16/<sheet stem>_run_a.png + _b.png (+ .aseprite)
+                                  a 16-cell run painted over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/
+                                  retarget16/, plan docs/plans/2026-11-30_video_sample_runs.md): check_delivery.py on the pair (1x8
+                                  strips) with that pose.json and --copy-check (WARN at IoU >= 0.8 with a painted sample cell; with
+                                  the pose.json also the per-cell checks of tools/art/pose_cells.py: planted foot vs the guide toe,
+                                  staff over the face, staff length / bend, legs outside the robe), the
+                                  .aseprite checked for a mannequin, then add_gait.py --dry-run --pose <that pose.json>
   guides/<motion>__<stem>/<motion>__<stem>.aseprite   (motion = atk | hit | idle; stem = the sheet png stem without 'sheet_')
                                   a per-character motion mannequin from the PC (docs/plans/2026-11-26_motion_frames.md): the .aseprite
                                   is the whole delivery (plus mannequin_pc.py when the PC built it with a script: it is checked out with
@@ -58,6 +65,7 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
   python3 tools/art/receive.py guides/run_base/run_base
   python3 tools/art/receive.py guides/atk__class_warrior/atk__class_warrior
   python3 tools/art/receive.py gait/sheet_class_warrior_run
+  python3 tools/art/receive.py gait/retarget16/sheet_hero_astel_run
 """
 import argparse
 import json
@@ -99,8 +107,12 @@ def list_new():
         who = 'PC' if '(Aseprite)' in h else 'GPT'
         r = f[len('art/inbox/'):]
         m = GAIT_RE.match(r[:-4] if r.endswith('.png') else r)
+        m16 = GAIT16_RE.match(r[:-4] if r.endswith('.png') else r)
         kind = ''
-        if r.startswith('gait/'):
+        if m16:
+            kind = '  [16-cell gait frames (request.py --cells 16)]'
+            gaits.setdefault(f'retarget16/{m16.group(1)}_run', []).append(os.path.basename(f))
+        elif r.startswith('gait/'):
             kind = '  [gait frames: add_gait.py, NOT a base sheet]' if m else '  [gait/ but not named <sheet>_<run|walk>[_a|_b]]'
             if m:
                 gaits.setdefault(f'{m.group(1)}_{m.group(2)}', []).append(os.path.basename(f))
@@ -174,7 +186,9 @@ def review_sheet(sheet, stem, work):
 
 
 def git(*args, binary=False):
-    r = subprocess.run(['git', '-C', ROOT, *args], capture_output=True)
+    # core.quotepath=off: git would print a Korean path as "art/inbox/sheet_monster_\\354..." (quoted, octal), which then
+    # matched neither the art/inbox/ prefix nor the delivered name (G65: 18 boss sheets reported as OUTSIDE art/inbox/)
+    r = subprocess.run(['git', '-c', 'core.quotepath=off', '-C', ROOT, *args], capture_output=True)
     if r.returncode != 0:
         return None
     return r.stdout if binary else r.stdout.decode('utf-8', 'replace').strip()
@@ -189,35 +203,118 @@ def show(rev, path, out):
     return True
 
 
+def request_items():
+    """the sheet requests: art/requests/phase3.json, then standee.json (static one-pose standees: npc / merc templates / region bosses)"""
+    items = []
+    for req in ('phase3.json', 'standee.json'):
+        try:
+            with open(os.path.join(ROOT, 'art', 'requests', req), encoding='utf-8') as f:
+                items += json.load(f).get('items', [])
+        except (OSError, ValueError):
+            pass
+    return items
+
+
 def sheet_args(stem):
-    """scale / cell for the dry run: phase3.json decides for classes and monsters; captains and heroes use the anchor
+    """scale / cell for the dry run: phase3.json (standee.json for sheet/npc, sheet/merc and the static region bosses) decides for
+    classes and monsters; captains and heroes use the anchor
     scale and the cell of the already registered sheet (96 unless it was registered bigger)."""
     name = stem + '.png'
-    try:
-        items = json.load(open(os.path.join(ROOT, 'art', 'requests', 'phase3.json'), encoding='utf-8')).get('items', [])
-    except (OSError, ValueError):
-        items = []
-    it = next((i for i in items if i.get('file') == name), {})
+    it = next((i for i in request_items() if i.get('file') == name), {})
     if it.get('scale') or not name.startswith(('sheet_captain_', 'sheet_hero_')):
         return [], it          # phase3.json carries scale / cell / layout (captains and heroes too since 2026-11-26)
     return ['--scale', '0.1654', '--cell', '96'], it
 
 
-def notes_spots(stem, item):
-    """spot colours the artist declared in the newest NOTES section of this file (`SPOT: #rrggbb` / `- 점 색: #rrggbb`)
-    that the request does not carry yet. Without this a declared eye colour is checked by nobody until requests.js is edited."""
-    import re
-    text = git('show', 'origin/art-inbox:art/inbox/NOTES.md') or ''
-    keys = [k for k in (item.get('id'), stem, stem + '.png') if k]
-    found = []
+SPOT_RE = re.compile(r'(?:SPOT|점 색)\s*:\s*', re.I)
+NOTES_FILE_RE = re.compile(r'`([^`/]+?\.png)`')
+NOTES_NOT_A_DELIVERY = ('preview', 'review', 'guide', 'concept', 'compare')
+NAME_PREFIX_RE = re.compile(r'^(?:sheet_)?(?:monster|hero|captain|class|merc|npc|boss|portrait|event)_')
+NAME_STOP = {'몬스터', '보스', 'sheet', 'png'}
+
+
+def _name_tokens(*names):
+    """words that name a file in free NOTES text: '잿빛 늑대왕' -> 잿빛 늑대왕 / 잿빛 / 늑대왕 (the artist writes 「늑대왕 붉은 눈」)"""
+    out = set()
+    for n in names:
+        if not n:
+            continue
+        n = NAME_PREFIX_RE.sub('', re.sub(r'\.png$', '', n.split('/')[-1])).split('(')[0].strip()
+        for w in [n] + re.split(r'[\s_\-—]+', n):
+            w = w.strip()
+            if len(w) >= 2 and w.lower() not in NAME_STOP:
+                out.add(w.lower())
+    return out
+
+
+def _distinct_tokens(toks, other_sets):
+    """the words of `toks` that no other file's word contains (「여왕」 is in 거미 여왕 and 폭풍 하피 여왕, 「거인」 inside 거인왕)"""
+    rest = [o for s in other_sets for o in s]
+    return {t for t in toks if not any(t in o for o in rest)}
+
+
+def spots_from_notes(text, stem, item):
+    """(spot colours declared for THIS file in its newest NOTES section, colours of that section that name no file).
+    A section can cover several files (A16: three sheets, two `SPOT:` lines). A colour belongs to this file when the section
+    names only this file, when its line names this file (「- `boss_blight.png`: ... SPOT: #b5d43a」), or when the words after it
+    name this file (`SPOT: #d6455d (늑대왕 붉은 눈)`). A colour of a multi-file section that names no file is returned as
+    unattributed: it is NOT applied (it used to be applied to every file of the section)."""
+    name = stem + '.png'
+    keys = [k for k in (item.get('id'), stem, name) if k]
+    mine = _name_tokens(stem, item.get('id'), *(str(item.get('name') or '').split(' — ')))
+    found, loose = [], []
+    reqs = None   # the other files' requests (their names), read only for a multi-file section
     for sec in re.split(r'(?m)^## ', text)[1:]:
-        if any(k in sec.split('\n', 1)[0] or k in sec for k in keys):
-            found = re.findall(r'(?im)^\s*(?:-\s*)?(?:SPOT|점 색)\s*:\s*(.+)$', sec) or found
-    cols = []
-    for line in found:
-        cols += [c.lower() for c in re.findall(r'#[0-9a-fA-F]{6}', line)]
+        if not any(k in sec for k in keys):
+            continue
+        # 「### 레오폴트 — sheet_captain_purifier-standee.png」 subsections (G74): a subsection whose heading names other files and
+        # not this one belongs to them - its SPOT line must not reach this file (bare file names, no backticks)
+        subs = re.split(r'(?m)^### ', sec)
+        if len(subs) > 1:
+            def _sub_files(s):
+                return set(re.findall(r'[\w.\-]+\.png', s.split('\n', 1)[0]))
+            sec = subs[0] + ''.join('### ' + s for s in subs[1:] if not _sub_files(s) or name in _sub_files(s))
+        others ={f for f in NOTES_FILE_RE.findall(sec) if f != name and not f.startswith(NOTES_NOT_A_DELIVERY)}
+        if others and reqs is None:
+            reqs = {i.get('file'): i for i in request_items()}
+        other_tokens = {f: _name_tokens(f, (reqs.get(f) or {}).get('id'), *str((reqs.get(f) or {}).get('name') or '').split(' — '))
+                        for f in others}
+        # only words that name ONE file of the section count: 「여왕」 (거미 여왕 / 폭풍 하피 여왕) and 「거인」 (서리 거인 왕, inside
+        # 거인왕 고르무드) name several, so 「거미 여왕 눈」 must not reach the harpy queen nor 「거인왕 고르무드 눈」 the frost giant
+        mine_u = _distinct_tokens(mine, other_tokens.values())
+        other_u = {f: _distinct_tokens(toks, [mine, *(o for g, o in other_tokens.items() if g != f)]) for f, toks in other_tokens.items()}
+        got, amb = [], []
+        for line in sec.split('\n'):
+            ms = list(SPOT_RE.finditer(line))
+            line_files = {f for f in NOTES_FILE_RE.findall(line) if not f.startswith(NOTES_NOT_A_DELIVERY)}
+            for i, m in enumerate(ms):
+                seg = line[m.end():ms[i + 1].start() if i + 1 < len(ms) else len(line)]
+                cols = [c.lower() for c in re.findall(r'#[0-9a-fA-F]{6}', seg)]
+                if not cols:
+                    continue
+                if not others:
+                    got += cols                       # the section is about this file only
+                elif line_files:
+                    if name in line_files:
+                        got += cols                   # a per-file line of this file
+                else:
+                    words = re.sub(r'#[0-9a-fA-F]{6}', ' ', seg).lower()
+                    if any(t in words for t in mine_u):
+                        got += cols
+                    elif not any(t in words for toks in other_u.values() for t in toks):
+                        amb += cols                   # names no file: someone has to decide
+        if got or amb:
+            found, loose = got, amb
     known = {str(c).lower() for c in (item.get('spots') or [])}
-    return [c for c in dict.fromkeys(cols) if c not in known]
+    return ([c for c in dict.fromkeys(found) if c not in known],
+            [c for c in dict.fromkeys(loose) if c not in known and c not in found])
+
+
+def notes_spots(stem, item):
+    """spot colours the artist declared for this file in its newest NOTES section (`SPOT: #rrggbb` / `- 점 색: #rrggbb`)
+    that the request does not carry yet. Without this a declared eye colour is checked by nobody until requests.js is edited.
+    Returns (colours, unattributed colours of a multi-file section)."""
+    return spots_from_notes(git('show', 'origin/art-inbox:art/inbox/NOTES.md') or '', stem, item)
 
 
 def dry_run(png, work, extra):
@@ -234,7 +331,8 @@ def dry_run(png, work, extra):
         return None, [], notes + ['sheets.py failed: ' + out.strip().splitlines()[-1][:200] if out.strip() else 'sheets.py failed']
     for d, _, files in os.walk(work):
         for f in files:
-            if f.startswith('sheet_') and f.endswith('.png') and 'pose_' not in f and 'preview' not in f:
+            # <tag>_small.png (길드 홀 작은 판 띠) 는 게임 시트가 아니다 — 고르면 40px 칸으로 잘려 검사가 엉뚱해진다
+            if f.startswith('sheet_') and f.endswith('.png') and not f.endswith('_small.png') and 'pose_' not in f and 'preview' not in f:
                 sheet = os.path.join(d, f)
     prev = [os.path.join(d, f) for d, _, files in os.walk(work) for f in files if f.startswith('preview')]
     return sheet, sorted(prev), notes
@@ -690,6 +788,9 @@ def motion_skeleton(rel, name, work, exe, tip):
 
 
 GAIT_RE = re.compile(r'^gait/(sheet_[^/]+?)_(run|walk)(?:_([ab]))?(?:\.aseprite)?$')
+# a 16-cell sample-based run (tools/mannequin3d/request.py --cells 16): its own folder, so a held 8-cell delivery of the
+# same sheet at gait/<stem>_run_a/b.png is never overwritten
+GAIT16_RE = re.compile(r'^gait/retarget16/(sheet_[^/]+?)_run(?:_([ab]))?(?:\.aseprite)?$')
 
 
 GAIT_CLASSES = os.path.join(ROOT, 'tools', 'art', 'specs', 'gait_classes.json')
@@ -924,6 +1025,75 @@ def gait_delivery(rel, work, exe, tip):
     return rc
 
 
+def gait16_delivery(rel, work, exe, tip):
+    """a 16-cell run (art/inbox/gait/retarget16/<sheet stem>_run_a.png + _b.png, 3072x1024 each, 8 cells a strip) painted
+    over a request.py --cells 16 guide (art/requests/gait/<prefix>__<body>/retarget16/): check_delivery.py on the pair
+    with that pose.json and --copy-check (the sample's painted cells), then add_gait.py --dry-run with it. Nothing is registered."""
+    m = GAIT16_RE.match(rel)
+    sheet = m.group(1)
+    stem = f'{sheet}_run'
+    out = os.path.join(work, 'gait16')
+    os.makedirs(out, exist_ok=True)
+    got = {}
+    for suffix in ('.aseprite', '_a.png', '_b.png'):
+        dst = os.path.join(out, stem + suffix)
+        if show('origin/art-inbox', f'art/inbox/gait/retarget16/{stem}{suffix}', dst):
+            got[suffix] = dst
+    print(f'# retarget16/{stem} (16-cell run for {sheet}) — tip {(tip or "?")[:7]}')
+    if '_a.png' not in got or '_b.png' not in got:
+        print(f'  FAIL: art/inbox/gait/retarget16/{stem}_a.png AND _b.png are needed (have: {sorted(got) or "none"})')
+        return 2 if not got else 1
+    sid = sheet_id(sheet[len('sheet_'):])
+    if not sid:
+        print(f'  FAIL: {sheet}.png is not registered in the manifest')
+        return 1
+    cls = gait_class(sheet) or 'light'
+    prefix = 'run' if cls == 'light' else cls
+    pose_path = os.path.join(ROOT, 'art', 'requests', 'gait', f'{prefix}__{sheet[len("sheet_"):]}', 'retarget16', 'pose.json')
+    if not os.path.isfile(pose_path):
+        print(f'  FAIL: no 16-cell request {os.path.relpath(pose_path, ROOT)} (python3 tools/mannequin3d/request.py {sid} --cells 16)')
+        return 1
+    rc = 0
+    extra = inbox_guides(work)
+    if '.aseprite' in got:
+        add_gait = _add_gait()
+        add_gait.EXTRA_GUIDES[:] = [extra] if extra else []
+        try:
+            why = add_gait.guide_reason(got['.aseprite'], exe)
+        except add_gait.Fail as e:
+            why = str(e)
+        print(f'  FAIL: {stem}.aseprite is a mannequin, not game frames: {why}' if why else
+              f'- {stem}.aseprite: no joints layer, no frame matches a skeleton')
+        rc = 1 if why else rc
+    strips = [got['_a.png'], got['_b.png']]
+    c = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), strips[0], '--gait-pair', strips[1],
+                        '--sheet', sid, '--pose', pose_path, '--copy-check', '--work', os.path.join(work, 'seams')],
+                       capture_output=True, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    print(f'- check_delivery.py (1x8 strips, --pose {os.path.relpath(pose_path, ROOT)}, --copy-check)'
+          + (' FAILED' if c.returncode else '') + ':')
+    for ln in c.stdout.decode('utf-8', 'replace').splitlines():
+        if ln.strip():
+            print('    ' + ln.strip()[:400])
+    rc = rc or c.returncode
+    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'add_gait.py'), sid, '--gait', 'run', '--src', *strips, '--pose', pose_path,
+           '--dry-run', '--work', os.path.join(work, 'add_gait'), '--aseprite-bin', exe] + (['--extra-guides', extra] if extra else [])
+    r = subprocess.run(cmd, capture_output=True)
+    print('- add_gait.py --dry-run' + (' FAILED' if r.returncode else '') + ':')
+    for ln in (r.stdout + r.stderr).decode('utf-8', 'replace').splitlines():
+        if ln.strip() and '원본 창' not in ln:
+            print('    ' + (ln.strip() if '거부' in ln or '마네킹' in ln else ln.strip()[:300]))
+    rc = rc or r.returncode
+    if rc:
+        print('- NOT ready to register: fix the FAIL lines above and deliver again')
+    else:
+        print(f'- register only after the owner approves (copy the files in first): python3 tools/art/add_gait.py {shlex.quote(sid)} '
+              f'--gait run --src art/inbox/gait/retarget16/{stem}_a.png art/inbox/gait/retarget16/{stem}_b.png '
+              f'--pose {os.path.relpath(pose_path, ROOT)}')
+    print(f'- work folder: {work}')
+    print(f'- after judging (pass or fail): git checkout {(tip or "?")[:7]} -- <the delivered paths>   (it then counts as reviewed)')
+    return rc
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('stem', nargs='?')
@@ -952,6 +1122,8 @@ def main():
         if MOTION_SET_RE.match(stem):
             return motion_skeleton(rel, stem, work, a.aseprite_exe, tip)
         return skeleton(rel, stem, work, a.aseprite_exe, tip)
+    if GAIT16_RE.match(rel):
+        return gait16_delivery(rel, work, a.aseprite_exe, tip)
     if rel.startswith('gait/'):
         return gait_delivery(rel, work, a.aseprite_exe, tip)
     path = f'art/inbox/{rel}.png'
@@ -992,13 +1164,16 @@ def main():
     has_ase = show('origin/art-inbox', f'art/inbox/{rel}.aseprite', ase) or show('origin/art-inbox', f'art/inbox/aseprite/{stem}.aseprite', ase)
     cmd = [sys.executable, os.path.join(ROOT, 'tools', 'art', 'check_delivery.py'), new, '--work', os.path.join(work, 'seams')]
     extra, item = sheet_args(stem)
-    spots = [] if (sub.startswith('guides') or stem.startswith('check_')) else notes_spots(stem, item)
+    spots, loose = ([], []) if (sub.startswith('guides') or stem.startswith('check_')) else notes_spots(stem, item)
     if spots:
         both = ','.join([str(c) for c in (item.get('spots') or [])] + spots)
         cmd += ['--spot', both]
         extra = extra + ['--spot', both]
         print(f'- spot colour(s) from NOTES, not in the request yet: {" ".join(spots)} - used for this check; '
-              'add them to MON_SPOTS in tools/art/requests.js before registering')
+              'add them to MON_SPOTS / BOSS_SHEETS in tools/art/requests.js before registering')
+    if loose:
+        print(f'- NOTES spot colour(s) {" ".join(loose)} sit in a section about several files and name none of them - NOT used here; '
+              'if one belongs to this file, rerun the dry run with --spot by hand')
     if base:
         cmd += ['--base', base]
     if has_ase:

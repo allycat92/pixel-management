@@ -36,13 +36,23 @@ Run (gait) checks - gait_checks():
               painter squeezed the face 20-35% narrower to fit it between the mane and the blade; accepted guides keep
               36..86 px or put the blade behind the head). A bow is left out: its butt -> tip is the string, which may
               cross the face, the stave stands a brace in front of it                                              FAIL
+  face order  (owner 2026-11-30) a prop in the NEAR (viewer-side) hand that overlaps the head / face on screen is in
+              front of it in 3D AND the composite shows the prop there (render.py draws a prop nearer than the body
+              SOLID) - any overlapping pixel that shows the face (drawn over the prop, or seen through a see-through
+              prop) FAILs; close is fine (then the blade/face WARN band is an OK)                                  FAIL
   robe        hem bottom 38-52 px above the floor (robe_base); hem width change <= 15% between frames; the robe is
-              widest within 14 px of its hem (cloth flares to the hem, no gourd); each hem edge (pose.json hem
-              front / back x) follows one smooth path: <= HEM_REVERSALS (2) direction reversals a cycle between moves
-              >= HEM_MOVE_PX (2 px) (review 2026-11-28: the back edge rode the 15 px clamp, 4 reversals)          FAIL
+              widest within 14 px of its hem (cloth flares to the hem, no gourd); each hem edge's lagged CLOTH path
+              (pose.json hem front / back x minus the legs' push) follows one smooth path: <= HEM_REVERSALS (2)
+              direction reversals a cycle between moves >= HEM_MOVE_PX (2 px) (review 2026-11-28: the back edge rode
+              the 15 px clamp, 4 reversals); the legs' push on each hem edge (hem push_front / push_back px) changes
+              <= HEM_PUSH_STEP (15 px an 8-cell frame) a cell - cloth gives way and settles, no jump               FAIL
+  legs/robe   (owner 2026-11-30) no thigh / shin pixel outside the robe silhouette above its hem (feet below the hem
+              may show; the feet themselves: the robe rule of retarget.py) - the robe proxy wraps the legs
+              (rig.wrap_rings). carry `robe_split` (an explicit per-character split-robe exception) -> WARN       FAIL
 Action checks - action_checks():
   weapon      hand range as above, every action frame (READY and in-betweens included)                            FAIL
   blade/face  as above, every action frame                                                                         FAIL
+  face order  as above (near-hand prop in front of the face), every action frame                                    FAIL
   blade/head, blade/trunk  overlap pixels, reported only (owner 11-28: overlaps fine, depth order decides)        INFO
   blade dir   screen direction of the blade, reported only (owner 11-28: up or down does not matter as long as
               the wrist range relative to the forearm holds - that is the 'weapon' check)                          INFO
@@ -129,6 +139,7 @@ FIST2_LINE_TOL = 1.5        # px: the second fist of a two-handed grip on the dr
 ELBOW_FLEX_MAX = 145.0      # deg of elbow flexion (forearm-to-upper-arm angle >= 35)
 HEM_REVERSALS = 2           # direction reversals of a hem edge per cycle ...
 HEM_MOVE_PX = 2.0           # ... counted between moves of at least this many px
+HEM_PUSH_STEP = 15.0        # px an 8-cell frame: the legs' push on a hem edge changes at most this much (motions max_edge_px)
 
 
 def path_reversals(xs, small):
@@ -314,9 +325,9 @@ def weapon_stability(recs, carry=None):
         G = np.array([rel(w, 'fist') for w in W])
         dev = float(np.max(np.hypot(*(G - G.mean(0)).T)))
         ab = []
-        if n == 8:
-            for i in range(4):
-                j = i + 4
+        if n % 2 == 0:
+            for i in range(n // 2):
+                j = i + n // 2
                 ab.append(max(abs(_wrapd(A[i] - A[j])),
                               *(float(np.hypot(*(rel(W[i], k) - rel(W[j], k))))
                                 for k in ('fist', 'tip'))))
@@ -355,8 +366,10 @@ def face_gap(butt, tip, nose):
     return float(bx + (tx - bx) * (ny - by) / (ty - by) - nx)
 
 
-def face_check(label, names, gaps, kind):
-    """(level, message) of the blade/face clearance from per-frame gaps (None = the line misses the nose row)"""
+def face_check(label, names, gaps, kind, in_front=False):
+    """(level, message) of the blade/face clearance from per-frame gaps (None = the line misses the nose row).
+    in_front: the weapon is in the near hand and drawn over the face wherever they overlap (prop_face_check OK) - then
+    'close' is no longer a WARN (owner 2026-11-30: staff close to the face is fine; FAIL < FACE_FAIL stays)"""
     hit = [(n, d) for n, d in zip(names, gaps) if d is not None]
     txt = ' '.join(f'{n}:{"-" if d is None else f"{d:+.0f}"}' for n, d in zip(names, gaps))
     if not hit:
@@ -364,18 +377,22 @@ def face_check(label, names, gaps, kind):
     worst = min(abs(d) for _, d in hit)
     lv = FAIL if worst < FACE_FAIL else (WARN if worst < FACE_WARN else OK)
     bad = [f'{n} {d:+.0f}' for n, d in hit if abs(d) < (FACE_FAIL if lv == FAIL else FACE_WARN)]
-    return (lv, f'{label}{kind} vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame {txt}; '
-                f'closest {worst:.0f} (FAIL < {FACE_FAIL:g}, WARN < {FACE_WARN:g}: the painter needs room for the idle\'s face '
-                'beside the weapon)' + (f'  TOO CLOSE: {bad}' if bad else ''))
+    close_ok = lv == WARN and in_front
+    return (OK if close_ok else lv,
+            f'{label}{kind} vs face: weapon x - nose x at the nose row (px, + = ahead of the face) per frame {txt}; '
+            f'closest {worst:.0f} (FAIL < {FACE_FAIL:g}, WARN < {FACE_WARN:g}: the painter needs room for the idle\'s face '
+            'beside the weapon)' + (f'  {"CLOSE" if close_ok else "TOO CLOSE"}: {bad}' if bad else '')
+            + (' - close is fine: the near-hand weapon is drawn IN FRONT of the face where they overlap (owner 2026-11-30)'
+               if close_ok else ''))
 
 
-def face_checks_gait(recs):
+def face_checks_gait(recs, in_front=False):
     """blade/face clearance of a run from pose.json records (weapon_px butt / tip and the nose joint, both strip px)"""
     W = [r.get('weapon_px') for r in recs]
     if not all(W) or W[0]['kind'] not in FACE_KINDS:
         return []
     gaps = [face_gap(w['butt'], w['tip'], r['joints']['nose']) for w, r in zip(W, recs)]
-    return [face_check('', [r['frame'] for r in recs], gaps, W[0]['kind'])]
+    return [face_check('', [r['frame'] for r in recs], gaps, W[0]['kind'], in_front and W[0].get('hand') == 'N')]
 
 
 def run_angle(W):
@@ -384,9 +401,68 @@ def run_angle(W):
     return float(math.degrees(math.atan2(np.sin(a).mean(), np.cos(a).mean())))
 
 
+def planted_runs(recs, leg):
+    """the cyclic runs of consecutive cells in which `leg` ('N' / 'F') is down -> [[cell index, ...], ...]"""
+    n = len(recs)
+    down = [any(s[0].upper() == leg for s in r['feet_down']) for r in recs]
+    if all(down):
+        return [list(range(n))]
+    starts = [i for i in range(n) if down[i] and not down[i - 1]]
+    runs = []
+    for s0 in starts:
+        run, i = [], s0
+        while down[i % n] and len(run) < n:
+            run.append(i % n)
+            i += 1
+        runs.append(run)
+    return runs
+
+
+SWING_BACK_TOL = 1.0        # px: an n-cell swing foot never moves backward over the ground by more than this a cell
+
+
+def swing_path_checks(spec, recs):
+    """n-cell runs (retarget.py, 16 cells): per leg and swing window (lift-off .. touchdown) the swing foot moves FORWARD
+    over the ground every cell (its toe x step + the body's travel step/(n/2) a cell), the first swing cell does not
+    snap up, and the last one is still in the air (a reach, not a second contact)"""
+    n = len(recs)
+    per = spec['step_px'] / (n / 2)
+    kh = spec.get('leg_k', 1.0)
+    org = lambda r: ((r['slot'] - 1) * SLOT_W if spec['gait'] == 'run' else 0) + HIP_X
+    out = []
+    for leg in 'NF':
+        name = 'near' if leg == 'N' else 'far'
+        sw = [i for i in range(n) if not any(s[0].upper() == leg for s in recs[i]['feet_down'])]
+        if not sw or len(sw) == n:
+            continue
+        for s0 in [i for i in sw if (i - 1) % n not in sw]:
+            seq, i = [], s0
+            while i % n in sw and len(seq) < n:
+                seq.append(i % n)
+                i += 1
+            cells = [(seq[0] - 1) % n] + seq + [(seq[-1] + 1) % n]
+            xs = [recs[k]['joints']['toetip' + leg][0] - org(recs[k]) for k in cells]
+            ground = [round(xs[k + 1] - xs[k] + per, 1) for k in range(len(xs) - 1)]
+            back = [g for g in ground if g < -SWING_BACK_TOL]
+            out.append((FAIL if back else OK, f"{name} swing foot {recs[seq[0]]['frame']}..{recs[seq[-1]]['frame']} over the "
+                        f"ground per cell (toe step + body travel {per:.1f}): {ground} px - forward every cell (no step back "
+                        f"> {SWING_BACK_TOL:g} px)"))
+            first, last = recs[seq[0]], recs[seq[-1]]
+            up_first, up_last = FLOOR - first['sole_px'][leg], FLOOR - last['sole_px'][leg]
+            okt = up_first <= TOE_OFF_SOLE_MAX * kh
+            out.append((OK if okt else FAIL, f"{name} toe-off {first['frame']}: sole {up_first} px up (<= "
+                        f"{TOE_OFF_SOLE_MAX * kh:.0f}) - no snap up"))
+            okr = up_last >= 1 or len(seq) == 1
+            out.append((OK if okr else FAIL, f"{name} last swing cell {last['frame']}: sole {up_last} px up (>= 1) - still "
+                        'in the air before the touchdown'))
+    return out
+
+
 def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     out = []
-    step4 = spec['step_px'] / 4
+    n = len(recs)            # 8 (class gaits) or 16 (retarget.py)
+    half = n // 2
+    step4 = spec['step_px'] / half
     tops = [r['top_px'] for r in recs]
     out.append((OK, f"head top y {min(tops)}..{max(tops)} (spread {max(tops) - min(tops)} px), hip height "
                     f"{min(r['hip_height_px'] for r in recs)}..{max(r['hip_height_px'] for r in recs)}, lean "
@@ -402,7 +478,7 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
         out.append((FAIL if low else OK, f'flight clearance (>= {need} px): '
                     + ', '.join(f"{r['frame']} {FLOOR - r['lowest_px']} px" for r in fl)))
     # planted toes
-    for start, leg in ((0, 'N'), (4, 'F')):
+    for start, leg in (((0, 'N'), (4, 'F')) if n == 8 else ()):
         xs = []
         for k in range(len(spec['stance'])):
             r = recs[(start + k) % 8]
@@ -412,9 +488,19 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
         okr = all(abs(v - step4) <= 1.0 for v in ret)
         out.append((OK if okr else FAIL, f"planted {'near' if leg == 'N' else 'far'} toe x {xs} -> retreat per cell {ret} "
                                          f"(target {step4:.1f} +-1)"))
+    if n != 8:
+        for leg in 'NF':
+            for run in planted_runs(recs, leg):
+                xs = [round(recs[i]['joints']['toetip' + leg][0] - ((recs[i]['slot'] - 1) * SLOT_W if spec['gait'] == 'run'
+                                                                      else 0) - HIP_X, 1) for i in run]
+                ret = [round(xs[i] - xs[i + 1], 1) for i in range(len(xs) - 1)]
+                okr = all(abs(v - step4) <= 1.0 for v in ret)
+                out.append((OK if okr else FAIL, f"planted {'near' if leg == 'N' else 'far'} toe x "
+                            f"({recs[run[0]]['frame']}..{recs[run[-1]]['frame']}) {xs} -> retreat per cell {ret} "
+                            f"(target {step4:.1f} +-1)"))
     bad = [r['frame'] for r in recs if not r['ik_reached']]
     out.append((FAIL if bad else OK, 'IK: every stance foot reached' if not bad else f'IK could not reach: {bad}'))
-    out += foot_path_checks(spec, recs)
+    out += foot_path_checks(spec, recs) if n == 8 else swing_path_checks(spec, recs)
     lowered = [(r['frame'], r['hip_lowered_px']) for r in recs if r.get('hip_lowered_px')]
     if lowered:
         out.append((WARN, 'hip lowered to reach the planted foot: ' + ', '.join(f'{f} {v} px' for f, v in lowered)))
@@ -427,10 +513,10 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     out.append((FAIL if low else OK, f'stance knee flex >= 10 deg: min {min(v for _, _, v in kn):.1f}'
                 + (f'  too straight: {low}' if low else '')))
     # mirror halves
-    dk = [abs(recs[f]['knee_flex_deg']['N'] - recs[(f + 4) % 8]['knee_flex_deg']['F']) for f in range(8)]
-    dh = [abs(recs[f]['hip_height_px'] - recs[(f + 4) % 8]['hip_height_px']) for f in range(8)]
+    dk = [abs(recs[f]['knee_flex_deg']['N'] - recs[(f + half) % n]['knee_flex_deg']['F']) for f in range(n)]
+    dh = [abs(recs[f]['hip_height_px'] - recs[(f + half) % n]['hip_height_px']) for f in range(n)]
     okm = max(dk) <= 3.0 and max(dh) <= 1.0
-    out.append((OK if okm else FAIL, f'mirror halves: knee flex near(f) vs far(f+4) max diff {max(dk):.1f} deg (<= 3), '
+    out.append((OK if okm else FAIL, f'mirror halves: knee flex near(f) vs far(f+{half}) max diff {max(dk):.1f} deg (<= 3), '
                                      f'hip height max diff {max(dh):.1f} px (<= 1)'))
     # band
     ext = [extent_x(im) for im in plains]
@@ -473,7 +559,7 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     for s in 'NF':
         pts = np.array([[r['joints']['hand' + s][0] - r['joints']['hip'][0], r['joints']['hand' + s][1] - r['joints']['hip'][1]]
                         for r in recs])
-        trav[s] = float(max(np.hypot(*(pts[i] - pts[j])) for i in range(8) for j in range(8)))
+        trav[s] = float(max(np.hypot(*(pts[i] - pts[j])) for i in range(n) for j in range(n)))
     locked = bool((carry or {}).get('two_hand'))
     lowh = [s for s in 'NF' if trav[s] < 12.0]
     if locked:      # both fists on a chest-locked weapon: they ride the trunk (bob, lean, twist) by design
@@ -501,7 +587,13 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     out += second_hand_checks(recs)
     out += elbow_checks(recs, bodies, cam)
     out += weapon_stability(recs, carry)
-    out += face_checks_gait(recs)
+    orders = []
+    for b in bodies:
+        cam.fit(b)
+        orders.append(prop_face_order(b, cam))
+    pf = prop_face_check('', [r['frame'] for r in recs], orders)
+    out += face_checks_gait(recs, in_front=bool(pf) and pf[0][0] == OK)
+    out += pf
     if any(g['part'] == 'blade' for g in bodies[0].ghosts):
         hd = []
         for b in bodies:
@@ -511,6 +603,7 @@ def gait_checks(spec, recs, bodies, plains, cam, carry=None):
     # robe
     if any(g['part'] == 'robe' for g in bodies[0].ghosts):
         out += robe_checks(recs, bodies, cam)
+        out += leg_robe_check([r['frame'] for r in recs], bodies, cam, bool((carry or {}).get('robe_split')))
     return out
 
 
@@ -531,15 +624,119 @@ def robe_checks(recs, bodies, cam):
     ch = [abs(widths[i] - widths[i - 1]) / max(widths[i - 1], 1) for i in range(len(widths))]
     out.append((OK if max(ch) <= 0.16 else FAIL, f'robe hem width per frame {widths} px, max change {max(ch) * 100:.0f}% (<= 15%)'))
     out.append((OK if max(widest) <= 14 else FAIL, f'robe widest row within 14 px of the hem (A-line, no bulge): {widest}'))
+    n = len(recs)
     for edge in ('back', 'front'):
-        xs = [r['hem'][edge + '_x_px'] for r in recs if r.get('hem')]
-        if len(xs) == len(recs):
+        sg = 1.0 if edge == 'front' else -1.0
+        # the cloth path = the drawn edge minus the legs' push (hem push_*_px, owner 2026-11-30)
+        xs = [round(float(r['hem'][edge + '_x_px'] - sg * r['hem'].get('push_' + edge + '_px', 0.0)), 1)
+              for r in recs if r.get('hem')]
+        if len(xs) == n:
             rev = path_reversals(xs, HEM_MOVE_PX)
             mv = [round(xs[(i + 1) % len(xs)] - xs[i], 1) for i in range(len(xs))]
             out.append((OK if rev <= HEM_REVERSALS else FAIL,
-                        f'robe hem {edge} edge x {[round(x, 1) for x in xs]}: moves {mv}, {rev} reversals (<= {HEM_REVERSALS} '
-                        f'counting moves >= {HEM_MOVE_PX:g} px) - one smooth lagged path, no zig-zag'))
+                        f'robe hem {edge} edge x (cloth path) {[round(x, 1) for x in xs]}: moves {mv}, {rev} reversals (<= '
+                        f'{HEM_REVERSALS} counting moves >= {HEM_MOVE_PX:g} px) - one smooth lagged path, no zig-zag'))
+        pu = [r['hem'].get('push_' + edge + '_px') for r in recs if r.get('hem')]
+        if len(pu) == n and any(v is not None for v in pu):
+            pu = [round(float(v or 0.0), 1) for v in pu]
+            lim = HEM_PUSH_STEP * 8.0 / n
+            jumps = [round(pu[(i + 1) % n] - pu[i], 1) for i in range(n)]
+            big = max(abs(v) for v in jumps)
+            out.append((OK if big <= lim + 0.5 else FAIL,
+                        f'robe hem {edge} edge pushed out by the legs (px) {pu}: change per cell max {big:.1f} (<= '
+                        f'{lim:g} + 0.5: the cloth gives way and falls back gradually, no jump)'))
     return out
+
+
+FACE_PARTS = ('head', 'nose')      # the mannequin's head and face
+
+
+def prop_face_order(body, cam):
+    """depth order of the NEAR-hand prop against the head / face in one rendered frame (body.render_info of the last
+    render(), the frame's own camera) -> dict: overlap = pixels where the prop and the head / face overlap on screen,
+    depth = of those, where the head is nearer in 3D (the prop passes behind the face), shown = where the composite does
+    not show the prop on top (the face drawn over the prop, or seen through it). Owner 2026-11-30: the staff is held by the
+    near (viewer-side) hand, so where the staff and the face overlap the staff is in front and hides the face."""
+    near = [g for g in body.ghosts if g.get('mat') == 'prop' and g.get('hand') == 'N']
+    if not near:
+        return None
+    pm, _, _ = rasterize(near, cam, *cam.size)
+    hm, _, _ = rasterize([p for p in body.prims if p['part'] in FACE_PARTS], cam, *cam.size)
+    ov = (pm.depth > -np.inf) & (hm.depth > -np.inf)
+    out = {'overlap': int(ov.sum()), 'depth': int((ov & (hm.depth > pm.depth + 1.0)).sum()), 'shown': 0}
+    info = getattr(body, 'render_info', None)
+    if info is not None and ov.any():
+        from render import LAYER_GHOST
+        names = np.array(info['ghost_parts'] + [''], dtype=object)
+        gp = info['ghost_part']
+        top_prop = (info['layer'] == LAYER_GHOST) & np.isin(names[gp], [g['part'] for g in near])
+        bp = info['buf'].part
+        bnames = np.array(list(info['parts']) + [''], dtype=object)
+        face_vis = (info['layer'] != LAYER_GHOST) & np.isin(bnames[bp], FACE_PARTS)   # the face is what this pixel shows
+        out['shown'] = int((ov & ~top_prop & face_vis).sum())     # (a nearer hand / arm or another prop is not the face)
+    return out
+
+
+def prop_face_check(label, names, orders):
+    """(level, message): FAIL when any frame shows the face over the near-hand prop (depth or composite)"""
+    if not any(orders):
+        return []
+    bad = [f'{n} depth {o["depth"]} / shown {o["shown"]} px' for n, o in zip(names, orders) if o and (o['depth'] or o['shown'])]
+    txt = ' '.join(f'{n}:{o["overlap"]}' for n, o in zip(names, orders) if o)
+    return [(FAIL if bad else OK,
+             f'{label}near-hand prop vs face depth order: overlap px per frame {txt}; the prop is in front and drawn over '
+             'the head / face in every overlapping pixel (owner 2026-11-30: near hand -> the staff hides the face, never '
+             'the face over the staff; close is fine)' + (f'  FACE ON TOP: {bad}' if bad else ''))]
+
+
+ROBE_LEG_PARTS = ('thighN', 'thighF', 'shinN', 'shinF')
+
+
+def leg_robe_excursion(body, cam):
+    """thigh / shin pixels outside the robe silhouette ABOVE its hem (per column: the robe's lowest row there, beyond
+    its sides the bottom of the nearest edge column; feet and anything below the hem are not counted) -> (pixels, max
+    excursion px: in a row the robe covers, the distance to the nearest robe pixel; elsewhere the rows above the hem)"""
+    rb = part_mask(body, cam, {'robe'}, ghosts=True)
+    if not rb.any():
+        return 0, 0
+    cols = np.flatnonzero(rb.any(0))
+    bottom = np.full(rb.shape[1], -1)
+    for x in cols:
+        bottom[x] = int(np.flatnonzero(rb[:, x]).max())
+    for x in range(rb.shape[1]):
+        if bottom[x] < 0:
+            bottom[x] = bottom[cols[np.argmin(np.abs(cols - x))]]
+    lm = part_mask(body, cam, set(ROBE_LEG_PARTS))
+    ys, xs = np.nonzero(lm & ~rb)
+    sel = ys < bottom[xs]
+    ys, xs = ys[sel], xs[sel]
+    if not len(ys):
+        return 0, 0
+    worst = 0
+    for y in np.unique(ys):
+        rx = np.flatnonzero(rb[y])
+        px = xs[ys == y]
+        if len(rx):
+            d = np.min(np.abs(px[:, None] - rx[None, :]), 1)
+        else:
+            d = bottom[px] - y
+        worst = max(worst, int(d.max()))
+    return int(len(ys)), worst
+
+
+def leg_robe_check(names, bodies, cam, split=False):
+    """owner 2026-11-30: the legs never pierce the robe - FAIL when a thigh / shin shows outside the robe proxy above
+    the hem (feet below the hem may show); a split-robe costume (carry `robe_split`, explicit per character) -> WARN"""
+    rows = []
+    for b in bodies:
+        cam.fit(b)
+        rows.append(leg_robe_excursion(b, cam))
+    bad = [f'{n} {px} px (max {mx})' for n, (px, mx) in zip(names, rows) if px]
+    lv = OK if not bad else (WARN if split else FAIL)
+    return [(lv, 'leg outside robe (thigh / shin outside the robe above the hem; feet below the hem allowed): max excursion '
+                 f'{max(mx for _, mx in rows)} px, per frame ' + ' '.join(f'{n}:{mx}' for n, (_, mx) in zip(names, rows))
+             + (f'  OUTSIDE: {bad}' if bad else '')
+             + (' (carry robe_split: a split-robe costume - legs may show in the split)' if split else ''))]
 
 
 def blade_overlap(body, cam, parts):
@@ -562,6 +759,7 @@ def action_checks(act, names, bodies, plains, recs, cam_of):
         gaps.append(face_gap(*(c.to_screen(b.joints[k])[0] for k in ('prop_base', 'prop_tip', 'nose'))))
     if kind:
         out.append(face_check(f'{act}: ', names, gaps, kind))
+    out += prop_face_check(f'{act}: ', names, [prop_face_order(b, cam_of(i)) for i, b in enumerate(bodies)])
     head = []
     for i, b in enumerate(bodies):
         head.append(blade_overlap(b, cam_of(i), {'head', 'nose'}))

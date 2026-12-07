@@ -1,0 +1,19 @@
+{
+ "pilot":{
+  "fieldmedic":{"acts":{"1":{"heal":1.22,"aoe":43}},"p":{"aura":[{"r":60,"regen":0.022}]}},
+  "pilgrim":{"acts":{"1":{"dmg":1.93,"aoe":20}},"p":{"aura":[{"r":60,"regen":0.02,"stunRes":0.4}]}},
+  "bard":{"acts":{"0":{"dmg":1.48},"1":{"cd":8.5,"buff":{"atk":0.45}}},"p":{"aura":[{"r":"group","atk":0.20,"spd":0.10}]}}
+ },
+ "outliers":{
+  "khan":{"acts":{"0":{"dmg":1.23},"1":{"stun":0.75}},"p":{"opening":{"dur":6,"spd":0.28}},"ult":{"dur":3.5,"n":7,"dmg":0.78}},
+  "shadowqueen":{"acts":{"1":{"dmg":1.48,"cd":8}},"p":{"stealth":3.5},"ult":{"dur":4.5,"mul":1.82,"miss":0.22}},
+  "titan":{"acts":{"0":{"dmg":1.25},"1":{"dmg":1.42,"aoe":22,"stun":0.72}},"p":{"self":{"hp":1.12},"lowHp":{"dr":0.22},"debuff":{"atk":0.08}},"ult":{"aoe":40,"dmg":2.20,"dmg2":1.05,"stun":1.2,"imm":6}},
+  "dragonslayer":{"acts":{"0":{"dmg":1.42,"exec":0.24},"1":{"dmg":2.02,"exec":0.73}},"p":{"vsBig":0.40,"aura":[{"r":"group","bigDr":0.20}]},"ult":{"dmg":5.0,"exec":1.15,"stun":1.35,"fb":0.7}},
+  "admiral":{"acts":{"0":{"dmg":1.52},"1":{"dmg":1.72}},"p":{"every":{"cd":8,"dmg":0.85,"aoe":20}},"ult":{"dmg":1.17,"aoe":25,"stun":0.25,"trig":[["and",["cluster",3,28,70],["allyLow",0.4]]]}},
+  "liberator":{"acts":{"0":{"dmg":1.18},"1":{"dmg":1.92,"cd":7.5}},"p":{"unstun":{"atk":0.35,"dur":3.2}},"ult":{"aoe":22,"dmg":2.05}},
+  "warlord":{"acts":{"0":{"dmg":1.36},"1":{"cd":10,"buff":{"atk":0.34}}},"p":{"opening":{"atk":0.18}},"ult":{"fear":1.25,"rout":1.10}},
+  "pirateking":{"acts":{"0":{"dmg":1.25},"1":{"dmg":1.43,"cd":7.5}},"p":{"onKill":{"atk":0.09,"healR":{"hp":0.06}}},"ult":{"heal":0.18,"atk":0.22}},
+  "shadowlord":{"acts":{"0":{"dmg":1.15},"1":{"dmg":1.30,"cd":6.7}},"p":{"onHit":{"dot":[0.23,3]}},"ult":{"dot":0.45,"trig":[["and",["foeLow",2,0.55],["allyLow",0.42]]]}},
+  "fixer":{"acts":{"0":{"dmg":1.21},"1":{"dmg":2.15,"cd":7.5}},"p":{"onKill":{"atk":0.10,"cdCut":0.46}},"ult":{"dmg":3.9,"dmg2":2.55}}
+ }
+}

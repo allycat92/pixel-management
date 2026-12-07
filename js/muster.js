@@ -14,6 +14,19 @@ Object.defineProperty(Game, 'RESOLVE', {
   set(v) { this.setResolve(v); },
 });
 
+// 세계 2 명소 원군 부대의 능력치 배율 (주인 세력 병사보다 조금 강하다)
+const LM_REINF_K = 1.15;
+// 세계 2 봉인의 속삭임 편승: 길드 편에서 싸우는 영웅의 능력치 배율 (적일 때의 의뢰 배율 대신. 등급은 같다 — 우두머리 보스, 부장 큰 괴물)
+const TB_ALLY_K = 0.75;
+
+// 전투 패시브의 자기 능력치 곱 (self.atk / def / hp, 설계안 §2.2 「정적」)을 굳힌 능력치에 굽는다 — 예상(forecast)도 이 값을 본다. 전투(js/battle.js)는 다시 곱하지 않는다
+function passiveStats(u) {
+  const v = mergePassives(u.p);
+  if (!v || !u.st) return;
+  const s = v.self;
+  if (s.hp !== 1 || s.atk !== 1 || s.def !== 1) u.st = { hp: Math.round(u.st.hp * s.hp), atk: +(u.st.atk * s.atk).toFixed(1), def: +(u.st.def * s.def).toFixed(1) };
+}
+
 Object.assign(Game, {
   // 귀환 때 능력치 전투를 그림자로 돌릴지 (저장하지 않는다). 브라우저에서는 끈다 — 아무도 보지 않는 기록 때문에 하루 넘기기가 휴대폰에서
   // 0.5초까지 늘었다(0~1단계 검증). 측정 도구(tools/sim/shadow.js, bot.js 의 SIM_SHADOW=1)만 켠다. 편성 굳히기(muster)는 늘 한다.
@@ -40,22 +53,23 @@ Object.assign(Game, {
   // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 전투 모드에서 사망은 여기서만 생긴다 (주인 결정 2)
   specialBattle(c) {
     if (c.boss || c.final) return true;
-    if (c.story && HEROES[c.story.hero]) return c.story.ch >= HEROES[c.story.hero].chapters.length - 1;
+    if (c.story && HEROES[c.story.hero]) return c.story.ch >= this.heroChapters(c.story.hero).length - 1;   // 3장 판의 마리솔·오스윈은 3장이 마지막 장
     if (c.capStory && CAPTAINS[c.capStory.key]) return c.capStory.ch >= CAPTAINS[c.capStory.key].chapters.length - 1;
     return false;
   },
 
-  // 편성 규칙은 옛 전투의 plan() (js/battle.js) 과 같다: 양쪽 최대 3부대, 부대마다 3~4명.
+  // 편성 규칙은 옛 전투의 plan() (js/battle.js) 과 같다: 양쪽 최대 3부대, 부대마다 3~5명 (5인 용병대 P1: 적 무리·지원·외부 용병단은 4~5명).
   // 다른 점: 적·지원 부대·아군 외형이 저마다 따로 난수를 쓴다 — 누구를 보내든 적 편성은 같다 (다시 굴릴 수 없다).
   // day: 전투 시드에 섞는 날 (기본 오늘. 옛 저장의 출격은 출발한 날)
   // missionId: 실제 출격에서만 주는 번호. 의뢰판 예상에는 배신을 아직 드러내지 않는다.
   muster(c, units, day, missionId) {
     const s = this.state;
-    const MAX_GROUPS = 3, GROUP_MIN = 3, GROUP_MAX = 4;
+    const MAX_GROUPS = 3, GROUP_MIN = 3, GROUP_MAX = 5;
+    const OWN_MAX = c.kings ? KINGS_SLOTS : MAX_GROUPS;   // 최종 결전 4부대 (paceRule 4, c.kings): 아군만 4 — 적은 3 그대로
     const { own, ext, allMembers } = this.unitParts(units);
     // 전투 모드: 적 편성과 전투 시드가 저장의 소금에서 나온다 (의뢰 번호만으로는 예측할 수 없고, 날짜를 섞지 않아 하루가 지나도 같다)
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
-    const sc = Stats.scale(c, this.effectiveReq(c), bm);
+    const sc = Stats.scale(c, this.effectiveReq(c), bm, this.starTab());
     const foeSeed = bm ? Stats.mix(salt, 0xf0e) : c.foe || c.id * 7919 + 17;   // 의뢰마다 하나
     const rInt = (r, a, b) => a + Math.floor(r() * (b - a + 1));
     const rPick = (r, arr) => arr[Math.floor(r() * arr.length)];
@@ -68,14 +82,21 @@ Object.assign(Game, {
     // 아군: 파견된 용병단 (직속 → 외부, 최대 3개). 능력치는 지금(출격 피로가 붙기 전)의 값으로 굳힌다.
     const aid = allMembers.length ? Stats.aidOf(this.partyMods(allMembers).success) : 1;
     own.forEach((o) => {
-      if (groups.length >= MAX_GROUPS || !o.ms.length) return;
-      const ms = [...o.ms].sort((a, b) => (this.isCaptain(b) ? 1 : 0) - (this.isCaptain(a) ? 1 : 0) || b.level - a.level);
+      if (groups.length >= OWN_MAX || !o.ms.length) return;
+      // 대장 → 부관 → 레벨 순 (진형의 첫 자리는 대장, js/battle.js setup)
+      const rank = (m) => (this.isCaptain(m) ? 2 : this.isAide(m, o.c) ? 1 : 0);
+      const ms = [...o.ms].sort((a, b) => rank(b) - rank(a) || b.level - a.level);
       const us = ms.slice(0, GROUP_MAX).map((m) => {
         const sh = Stats.sheet(m, { type: c.type, party: o.ms, company: o.c, members: o.ms, contract: c, aid });
-        return { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
-          leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: this.battleSkillsOf(m),
+        const kit = this.kitOf(m, o.c);
+        const u = { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
+          leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: kit.sk,
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
+        if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
+        if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다
+        if (kit.ult) u.ult = kit.ult;   // 궁극기 (P3): { key, pow } — 엔진이 CAPTAIN_ULT[key] 를 읽는다
+        return u;
       });
       // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다: 그 용병단에서 가장 낮은 단원의 레벨 (집에 두고 온 단원 포함)
       // 전투 모드: 대장은 빼고 실제 대원의 레벨만 본다 — 대장 혼자인 용병단에 대장 레벨의 수습이 붙지 않게 (대원이 없으면 1레벨)
@@ -86,33 +107,65 @@ Object.assign(Game, {
       groups.push({ side: 0, kind: 'own', companyId: o.c.id, name: o.c.name, color: o.c.color, player: true, cohesion: o.c.cohesion, units: us });
     });
     ext.forEach((e) => {
-      if (groups.length >= MAX_GROUPS) return;
+      if (groups.length >= OWN_MAX) return;
       const k = ((e.specialty === c.type || (e.specialty === 'defense' && c.type === 'warDefense')) ? 1.2 : 1) * (0.9 + e.loyalty * 0.002) * Stats.KN.EXT_K;
       const n = clamp(e.size || GROUP_MIN, GROUP_MIN, GROUP_MAX);
       const r = Stats.rng(Stats.mix(foeSeed, 0xa11, e.id));
       const cap = e.captain.look;
       const us = [{ look: cap, cls: cap.cls, leader: true, st: Stats.generic(cap.cls, e.level, 'leader', k) }];
       looksFor(r, e.color, n - 1).forEach((lk) => us.push({ look: lk, cls: lk.cls, st: Stats.generic(lk.cls, e.level, 'minion', k) }));
+      // 외부 용병단도 같은 직업 단계 패시브 (P2, 설계안 §7 「적 쪽」 — 값어치 = 가격). 갈래는 용병단 번호와 자리로 (난수 없음)
+      us.forEach((u, j) => { const ps = extPassives(u.cls, e.level, e.id, j); if (ps) { u.p = ps; passiveStats(u); } });
       groups.push({ side: 0, kind: 'ext', companyId: e.id, name: e.name, color: e.color, player: true, ext: true, level: e.level, units: us });
     });
+
+    // 최종 결전 사천왕 (전투 모드): 지원 부대·속삭임 편승 없이 각개 전투 넷 + 토벌전 (kingsSpec)
+    if (bm && c.kings && typeof KINGS !== 'undefined') return this.kingsSpec(c, groups, sc, salt, missionId);
 
     // 아군 지원 부대: 의뢰주 세력의 병사들 (진영 부대 수를 적과 맞춘다). 부대마다 제 시드를 쓴다.
     const groupsN = Math.min(MAX_GROUPS, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2);
     const ally = FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral ? c.issuer : null;
     const fill = Math.max(0, groupsN - groups.length);
+    // 세계 2 명소의 원군 (답 30, js/faction.js lmReinforce): 의뢰주가 같은 지역에 쥔 명소의 부대가 첫 지원 부대 자리에 선다 —
+    // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배
+    const rf = this.lmReinforce ? this.lmReinforce(c) : null;
     for (let i = 0; i < fill; i++) {
       const f = ally || 'locals';
       const r = Stats.rng(Stats.mix(foeSeed, 0x5a9, i));
-      const n = rInt(r, GROUP_MIN, GROUP_MAX), base = rInt(r, 0, 99);
-      const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K);
+      const n = rInt(r, GROUP_MIN + 1, GROUP_MAX), base = rInt(r, 0, 99);   // 지원 부대 4~5명
+      const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
+      const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
         const lk = factionSoldierLook(f, base + j);
-        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 ? 'leader' : 'minion', k) };
+        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
       });
-      groups.push({ side: 0, kind: 'support', name: ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us });
+      const g = { side: 0, kind: 'support', name: lr ? `${lr.unit} (${lr.name})` : ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us };
+      if (lr) g.landmark = lr.lm;
+      groups.push(g);
+    }
+    // 세계 2 봉인의 속삭임 편승 (M6, 주인 결정 2026-12-02 6, js/faction.js tbAllyOf): 강화된 세력이 낸 전쟁·결전 의뢰에는 그 세력의 영웅이
+    // 아군 지원 부대(명소의 원군이 아닌 것)의 우두머리 자리에 선다. 그런 부대가 없으면 영웅이 그 세력 병사 셋과 따로 한 부대를 이루되 (5인 용병대 P1: 둘 → 셋), 진영당 최대
+    // MAX_GROUPS 부대를 넘지 않는다 — 보낸 용병단·명소의 원군이 자리를 다 채웠으면 이번 전투에는 나서지 않는다 (카드: 「지원 부대 자리가 남으면」).
+    // 명소의 원군(답 30)은 그대로 둔다. 난수를 쓰지 않는다. 굴림 모드의 재생(js/battle.js tbHeroPlan)도 같은 규칙
+    const allyHero = this.tbAllyOf ? this.tbAllyOf(c) : null;
+    if (allyHero && FACTIONS[c.issuer]) {
+      const F = FACTIONS[c.issuer];
+      let g = groups.find((x) => x.kind === 'support' && !x.landmark);
+      if (!g && groups.filter((x) => x.side === 0).length < MAX_GROUPS) {
+        g = { side: 0, kind: 'support', name: '', color: F.color, units: [null, ...[1, 2, 3].map((j) => {
+          const lk = factionSoldierLook(c.issuer, c.id + j);
+          return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, 'minion', Stats.KN.SUPPORT_K) };
+        })] };
+        groups.push(g);
+      }
+      if (g) {
+        g.units[0] = this.tbHeroUnit(allyHero, sc, bm, true);
+        g.name = `${allyHero.name}의 부대 (${F.short})`;
+        g.tbHero = 'ally';
+      }
     }
 
-    // 적군: 2~3개 부대, 부대마다 우두머리 + 2~3. 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
+    // 적군: 2~3개 부대, 부대마다 우두머리 + 3~4 (보스는 + 3~4, ★6 이상 꽉 찬 부대가 더 잦다). 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
     const r = Stats.rng(foeSeed);
     const extra = c.level >= 6 ? 1 : 0;   // 높은 난이도일수록 꽉 찬 부대가 나온다
     if (c.enemy) {
@@ -132,14 +185,28 @@ Object.assign(Game, {
         const lead = i === 0 ? c.enemy : (def.boss ? rPick(r, pool) : c.enemy);
         const ldef = ENEMIES[lead] || {};
         const us = [mon(lead, true)];
-        const n = ldef.boss ? rInt(r, 2, 3) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN - 1, GROUP_MAX - 1) + extra);
+        const n = ldef.boss ? rInt(r, 3, 4) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         for (let j = 0; j < n; j++) us.push(mon(minion(), false));
         groups.push({ side: 1, kind: 'foe', name: ldef.boss ? lead : `${lead} 무리`, color: cal ? FACTIONS[cal].color : '#7a2430', units: us });
+      }
+      // 세계 2: 재앙이 쥔 명소의 원군 자리는 재앙의 괴물이 된다 (답 31). 적 부대가 꽉 찼으면 마지막 부대를 그 원군으로 바꾼다. 따로 난수열을 쓴다
+      const rfo = cal && rf && rf.foe && rf.foe.f === cal ? rf.foe : null;
+      if (rfo) {
+        const fr = Stats.rng(Stats.mix(foeSeed, 0x1a4d));
+        const bigs = pool.filter((n) => ENEMIES[n].big);
+        const lead = rfo.mon || rPick(fr, bigs.length ? bigs : pool);
+        const us = [mon(lead, true)];
+        const n = clamp(rfo.count + 3, GROUP_MIN + 1, GROUP_MAX);
+        while (us.length < n) us.push(mon(rPick(fr, small.length ? small : pool), false));
+        const g = { side: 1, kind: 'foe', name: `${FACTIONS[cal].unitName} 원군 (${rfo.name})`, color: FACTIONS[cal].color, units: us, landmark: rfo.lm };
+        const foes = groups.filter((x) => x.side === 1);
+        if (foes.length < MAX_GROUPS) groups.push(g);
+        else groups[groups.lastIndexOf(foes[foes.length - 1])] = g;
       }
     } else {
       const f = c.target || c.issuer;
       for (let i = 0; i < groupsN; i++) {
-        const n = Math.min(GROUP_MAX, rInt(r, GROUP_MIN, GROUP_MAX) + extra);
+        const n = 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);   // 부대장 + 3~4
         const base = rInt(r, 0, 99);
         const us = Array.from({ length: n }, (_, j) => {
           const lk = factionSoldierLook(f, base + j), rank = j === 0 ? 'leader' : 'minion';
@@ -148,12 +215,217 @@ Object.assign(Game, {
         groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
       }
     }
+    // 결전 무게 (paceRule 5 판의 세력 결전, c.campaign.champ): 적 편 특수 유닛, 길드가 주도하지 못하면 아군 편에도 같은 편성 (champApply)
+    if (bm && c.campaign && c.campaign.champ) this.champApply(c, groups, sc, foeSeed, GROUP_MAX);
+    // 세계 2 봉인의 속삭임 (M6, js/faction.js tbHeroOf): 아직 꺾이지 않은 영웅이 적 첫 부대의 우두머리 자리에 선다 (난수를 쓰지 않는다).
+    // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부장은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
+    const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
+    const g0 = hero && groups.find((g) => g.side === 1);
+    if (g0) {
+      g0.units[0] = this.tbHeroUnit(hero, sc, bm, false);
+      g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
+      g0.tbHero = 'foe';
+    }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
     return bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec;
+  },
+
+  // ───────── 최종 결전 사천왕 (paceRule >= 4, docs/plans/2026-12-05_final_battle_four_kings.md §3–§6) ─────────
+  // 재앙 cal 의 간부 자리 i 정보 { slot, name, title, mon, role, say } (say: A9 한마디 — 없으면 null)
+  kingOf(cal, i) {
+    const K = (KINGS[cal] || [])[i] || {}, R = KING_ROLES[i], F = FACTIONS[cal];
+    return { slot: i, name: K.name || `${F ? F.short : '재앙'}의 ${R.name}`, title: K.title || R.name, mon: K.mon || (F && F.monsters[0]), role: R, say: K.say || null };
+  },
+  // 아직 쓰러지지 않은 간부 자리 (s.kingsDown[cal] — 각개 전투에서 꺾었거나 토벌전에서 쓰러뜨린 간부는 다시 나오지 않는다, 주인 12-05)
+  kingsOpen(cal) {
+    const down = new Set(((this.state.kingsDown || {})[cal]) || []);
+    return [0, 1, 2, 3].filter((i) => !down.has(i));
+  },
+  // 간부 유닛 (raid: 토벌전에 합류한 간부 — 배율 RAID_KING_K 를 더 곱한다)
+  kingUnit(cal, i, raid) {
+    const K = this.kingOf(cal, i), KN = this.kingsKN(), lv = KN.KINGS_LV;
+    const u = { mon: K.mon, arch: K.role.arch, rank: 'big', scale: 2, bigMon: true, named: K.name, king: i, kingCal: cal,
+      st: Stats.enemy(K.role.arch, lv, 'big', (KN.KING_K[i] || 1) * (raid ? KN.RAID_KING_K : 1)) };
+    u.sk = Stats.monsterSkills(u);
+    u.p = [K.role.p]; passiveStats(u);
+    return u;
+  },
+  // 각개 전투의 적 무리: 간부 + 휘하 정예 4 (자리 규칙대로 재앙 괴물 목록에서, 자리마다 따로 난수열)
+  kingGroup(cal, i, seed) {
+    const F = FACTIONS[cal], K = this.kingOf(cal, i), KN = this.kingsKN(), lv = KN.KINGS_LV, r = Stats.rng(seed);
+    const pool = (F.monsters || []).filter((n) => ENEMIES[n] && !ENEMIES[n].boss), arch = (n) => ENEMIES[n].arch || 'grunt';
+    const of = { melee: pool.filter((n) => arch(n) !== 'caster' && !ENEMIES[n].big), caster: pool.filter((n) => arch(n) === 'caster'),
+      big: pool.filter((n) => ENEMIES[n].big), fast: pool.filter((n) => arch(n) === 'beast'), any: pool };
+    const pickOf = (k) => { const l = of[k].length ? of[k] : of.melee.length ? of.melee : pool; return l[Math.floor(r() * l.length)]; };
+    const us = [this.kingUnit(cal, i, false)];
+    K.role.elite.forEach((k) => {
+      const name = pickOf(k), big = !!ENEMIES[name].big;
+      const u = { mon: name, arch: arch(name), rank: 'minion', scale: big ? 2 : 1, bigMon: big, st: Stats.enemy(arch(name), lv, 'minion', KN.ELITE_K * (big ? 1.6 : 1)) };
+      u.sk = Stats.monsterSkills(u);
+      us.push(u);
+    });
+    return { side: 1, kind: 'foe', name: `[${K.role.name}] ${K.name}`, color: F.color, king: i, units: us };
+  },
+  // 토벌전 편성: 토벌대(무리마다 용병단 하나, 남은 대원만 — HP 는 새 전투라 최대) 대 재앙 수장 + 합류한 간부 (따로 호위 없음 — 주인 12-05)
+  raidSpec(c, ownGroups, joined, base, salt) {
+    const cal = c.target, F = FACTIONS[cal], KN = this.kingsKN();
+    const d = ENEMIES[F.leader] || {}, arch = d.arch || 'brute';
+    const bst = Stats.enemy(arch, KN.KINGS_LV, 'boss', KN.RAID_BOSS_K);
+    bst.hp = Math.round(bst.hp * KN.RAID_BOSS_HP);   // 호위 없이 20명을 혼자 받으므로 체력은 따로 (근접 자리 한도·90초 안에 쓰러지게 — 시안 §8.2)
+    const boss = { mon: F.leader, arch, rank: 'boss', scale: 3, boss: true, bigMon: true, st: bst };
+    boss.sk = Stats.monsterSkills(boss);
+    const groups = ownGroups.filter((g) => g.units.length).map((g) => ({ ...g }));
+    groups.push({ side: 1, kind: 'foe', name: F.leader, color: F.color, boss: 1, units: [boss] });
+    if (joined.length) groups.push({ side: 1, kind: 'foe', name: '재앙에 합류한 간부', color: F.color, kings: joined.slice(), units: joined.map((i) => this.kingUnit(cal, i, true)) });
+    return { ...base, seed: Stats.mix(salt, 0xf1a2), raid: 1, groups, ...(KN.RAID_CAL ? { calK: KN.RAID_CAL } : {}) };   // rule 8: 예상 보정 (KINGS8.RAID_CAL)
+  },
+  // 출격 때 굳히는 사천왕 편성: 겉(spec.groups)은 「예상대로 합류했을 때」의 토벌전(예상·전력 점수·봇이 읽는다),
+  // spec.kings = { cal, duels: [{ slot, companyId, spec }], skipped: [용병단 번호 — 짝인 간부가 이미 쓰러져 바로 토벌대로], free: [상대 없는 간부 — 부전승으로 합류] }.
+  // 대진: 보낸 순서대로 용병단 1–4 가 남은 간부를 자리 순으로 맡는다
+  kingsSpec(c, own, sc, salt, missionId) {
+    const cal = c.target, open = this.kingsOpen(cal), KN = this.kingsKN();
+    const base = { v: 1, rule: 'field', limit: KN.LIMIT, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
+    const duels = [], skipped = [];
+    own.forEach((g, n) => {
+      const slot = open[n];
+      if (slot == null) { skipped.push(g.companyId); return; }
+      const foe = this.kingGroup(cal, slot, Stats.mix(salt, 0x4c0, slot));
+      duels.push({ slot, companyId: g.companyId, spec: { ...base, seed: Stats.mix(salt, 0xf1a1, slot), need: (g.units || []).length, heads: (g.units || []).length, groups: [g, foe] } });
+    });
+    const free = open.slice(own.length);
+    // 예상 합류: 상대 없는 간부 + 각개 전투 예상이 우세 아래인 간부 (시안 §7.1)
+    const expJoin = free.concat(duels.filter((d) => Stats.forecast(d.spec).band < 3).map((d) => d.slot)).sort();
+    const raid = this.raidSpec(c, own, expJoin, base, salt);
+    return { ...raid, need: c.size, heads: own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0), kings: { v: 1, cal, duels, skipped, free } };
+  },
+  // 귀환: 각개 전투 → (남은 대원·HP 최대) 토벌전. -> battleResolve 와 같은 꼴 + fates·contrib·kingsDown (resolveMission 이 읽는다)
+  kingsResolve(mission, report, mods) {
+    const spec = mission.spec, K = spec.kings, c = mission.contract, salt = this.contractSalt(c);
+    const fates = new Map(), contrib = new Map(), joined = K.free.slice(), downNow = [];
+    const addC = (sp, rec) => this.contribOf(sp, rec).forEach((v, id) => {
+      const o = contrib.get(id) || { dealt: 0, taken: 0, kills: 0, healed: 0 };
+      contrib.set(id, { dealt: o.dealt + v.dealt, taken: o.taken + v.taken, kills: o.kills + v.kills, healed: o.healed + v.healed });
+    });
+    const survivors = new Map();   // 용병단 번호 → 남은 유닛
+    let allWon = true, anyDown = false;
+    const duels = K.duels.map((d) => {
+      const rec = Battle.run(d.spec), est = Stats.forecast(d.spec), won = rec.winner === 0;
+      let i = 0;
+      const g = d.spec.groups[0], left = [];
+      g.units.forEach((u) => {
+        const row = rec.units[i++];
+        if (u.id) fates.set(u.id, { fate: row[0] === 1 ? 1 : 0, hp: row[1] });
+        if (row[0] === 1) anyDown = anyDown || !u.recruit; else left.push(u);
+      });
+      survivors.set(d.companyId, left);
+      addC(d.spec, rec);
+      if (won) downNow.push(d.slot); else { joined.push(d.slot); allWon = false; }
+      const out = { slot: d.slot, companyId: d.companyId, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, spec: d.spec };
+      this.judgedHere.add(out);
+      return out;
+    });
+    joined.sort();
+    // 토벌대: 각개 전투에서 쓰러지지 않은 대원 (진 용병단 포함 — 주인 12-05) + 건너뛴 용병단 전원. 무리는 용병단마다 그대로, 수습 채우기 없음
+    const ownGroups = spec.groups.filter((g) => g.side === 0).map((g) => (survivors.has(g.companyId) ? { ...g, units: survivors.get(g.companyId) } : g));
+    const base = { v: 1, rule: 'field', limit: spec.limit, lv: spec.lv, k: 1, terrain: spec.terrain, bm: 1, kind: spec.kind };
+    const anyLeft = ownGroups.some((g) => g.units.some((u) => !u.recruit));
+    let raid = null, rec = null, verdict, est = { R: 0, band: 0 }, share = 0;
+    if (anyLeft) {
+      raid = this.raidSpec(c, ownGroups, joined, base, salt);
+      raid.need = spec.need; raid.heads = spec.heads;
+      rec = Battle.run(raid); est = Stats.forecast(raid);
+      verdict = Stats.judge(raid, rec, mods);
+      share = Stats.foeShare(raid, rec);
+      let i = 0;
+      raid.groups.forEach((g) => g.units.forEach((u) => {
+        const row = rec.units[i++];
+        if (g.side === 0 && u.id) { const f = fates.get(u.id); fates.set(u.id, { fate: f && f.fate === 1 ? 1 : row[0], hp: row[1] }); }
+        if (g.side === 1 && u.king != null && row[0] === 1) downNow.push(u.king);   // 토벌전에서 쓰러뜨린 간부도 다시 나오지 않는다 (주인 12-05)
+      }));
+      addC(raid, rec);
+      // 대성공: 토벌전 대성공 + 각개 전투 모두 승리 + 두 단계 통틀어 쓰러진 대원 없음 (시안 §4.4)
+      if (verdict.outcome === 'great' && (!allWon || anyDown)) verdict = { ...verdict, outcome: 'success' };
+    } else {
+      // 토벌대가 없다: 토벌전 없이 대참사
+      const last = duels[duels.length - 1];
+      rec = { units: [], winner: 1, end: 'wipe', t: last ? last.t : 0, ver: last && last.ver, tab: last && last.tab, hash: last && last.hash };
+      verdict = { outcome: 'disaster', won: false, ours: 0, down: 0, standing: 0, fled: 0, low: 0, mvp: 0 };
+    }
+    const raidOut = raid ? { ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, foeShare: +share.toFixed(3), spec: raid } : null;
+    report.final = { v: 1, cal: K.cal, duels, skipped: K.skipped.slice(), free: K.free.slice(), joined, downNow: [...new Set(downNow)].sort(), raid: raidOut };
+    report.battle = raidOut || (duels.length ? duels[duels.length - 1] : null);
+    if (report.battle) this.judgedHere.add(report.battle);
+    return { spec: raid || (K.duels.length ? K.duels[K.duels.length - 1].spec : spec), rec, verdict, est, share, fates, contrib, kingsDown: report.final.downNow };
+  },
+
+  // 봉인의 속삭임 영웅 한 명의 전투 유닛. 적(ally=false): 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY),
+  // 부장은 그 대장의 외형·직업 (큰 괴물 등급, 적 배율). 아군(편승): 같은 등급에 배율 TB_ALLY_K (적 배율 대신 — 지원 부대의 우두머리, 보스 표시는 없다)
+  tbHeroUnit(hero, sc, bm, ally) {
+    let u;
+    const k = ally ? TB_ALLY_K : sc.k;
+    if (hero.kind === 'leader') {
+      const arch = (ENEMIES[hero.name] || {}).arch || 'armored';
+      u = { mon: hero.name, arch, rank: 'boss', scale: ally ? 2 : 3, boss: !ally, bigMon: true, st: Stats.enemy(arch, sc.lv, 'boss', k) };
+      if (ally) u.named = hero.name;
+      if (bm) u.sk = Stats.monsterSkills(u);
+    } else {
+      // 이름 있는 대장(부장)은 대장 키트를 쓴다 (P3, Q7: 적이든 편승이든 — 설계안 §2.1 「muster·plan·tbHeroUnit 모두 같은 키트」):
+      // 그 대장의 기본기·특기(acts), 지휘 패시브(lead.p — 표식·노림 등), 궁극기. 적이면 대신 능력치 배율 ×ULT_TUNE.tbK (Q7 「그쪽 능력치 배율을 낮춰」 — 편승 영웅은 TB_ALLY_K 그대로)
+      const CC = CAPTAIN_CLASSES[hero.cap], lk = { cls: CC.style, cap: hero.cap, ...CAPTAINS[hero.cap].look };
+      const uk = CC.ult && !ally ? ULT_TUNE.tbK : 1;
+      u = { look: lk, cls: CC.style, capKey: hero.cap, named: hero.name, unique: true, rank: 'big', st: Stats.generic(CC.style, sc.lv, 'big', k * uk), sk: CC.acts };
+      if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
+      if (CC.ult) u.ult = { key: hero.cap, pow: 1 };
+      if (ally) u.art = `portrait/captain/${hero.cap}`;
+    }
+    return u;
+  },
+
+  // ───────── 결전 무게 (paceRule 5, 주인 12-05) ─────────
+  // 보통 결전: 적 편에 3단 대장급 1 + 영웅급 1. 수도 결전: 4단 대장급 1 + 영웅급 2–3 + 3단 대장급 1, 나머지 병사도 KINGS_LV·CAP_K (재앙 결전 급).
+  // 길드가 주도하지 못하는 결전(c.campaign.lead 거짓 — 등급 A 전, 수도 결전은 S 전)에는 의뢰주 쪽 지원 부대에도 같은 편성이 CHAMP_ALLY 배율로 선다.
+  // 대장급은 그 단의 대장 키트(기본기·지휘 패시브·궁극기)를 세력 병사 외형으로 쓴다. 의뢰에만 달린 난수 (보낸 용병단과 무관)
+  champRoster(cp, r) { return cp.capital ? [4, 'h', 'h', ...(r() < 0.5 ? ['h'] : []), 3] : [3, 'h']; },
+  champUnit(f, kind, lv, k, r, ally) {
+    const KN = Stats.KN, F = FACTIONS[f] || FACTIONS.locals, idx = Math.floor(r() * 100);
+    if (kind === 'h') {
+      const lk = factionSoldierLook(f, idx);
+      return { look: lk, cls: lk.cls, named: `${F.short} 용사`, unique: true, rank: 'big', st: Stats.generic(lk.cls, lv, 'big', KN.CHAMP_KH * k) };
+    }
+    const keys = Object.keys(CAPTAIN_CHALLENGES).filter((x) => CAPTAIN_CHALLENGES[x].tier === kind && CAPTAIN_CLASSES[x]).sort();
+    const key = keys[Math.floor(r() * keys.length)], CC = CAPTAIN_CLASSES[key];
+    const lk = { ...factionSoldierLook(f, idx), cls: CC.style };
+    const u = { look: lk, cls: CC.style, named: `${F.short} ${kind === 4 ? '대장군' : '장수'}`, unique: true, rank: 'big', champ: kind,
+      st: Stats.generic(CC.style, lv, 'big', KN.CHAMP_K[kind === 4 ? 1 : 0] * k * (CC.ult && !ally ? ULT_TUNE.tbK : 1)), sk: CC.acts };
+    if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
+    if (CC.ult) u.ult = { key, pow: 1 };
+    return u;
+  },
+  champApply(c, groups, sc, seed, GROUP_MAX) {
+    const cp = c.campaign, KN = Stats.KN, r = Stats.rng(Stats.mix(seed, 0xc4a));
+    const roster = this.champRoster(cp, r);
+    const S = RANKS.findIndex((x) => x.name === 'S');
+    const lv = cp.capital ? Math.max(sc.lv, KN.KINGS_LV) : cp.lead ? Math.max(sc.lv, KN.CHAMP_LV[this.rankIndex() >= S ? 1 : 0]) : sc.lv;
+    const place = (gs, units) => units.forEach((u, i) => {
+      const g = gs[i % gs.length];
+      if (i < gs.length) g.units[0] = u;
+      else if (g.units.length < GROUP_MAX) g.units.push(u);
+      else g.units[g.units.length - 1] = u;
+    });
+    const side = (s0, f, k, ally) => {
+      const gs = groups.filter((g) => g.side === s0 && (s0 === 1 || g.kind === 'support'));
+      if (!gs.length) return;
+      // 수도 결전은 병사도 재앙 결전 급 (KINGS_LV·CAP_K), 길드가 주도하는 보통 결전은 적 병사 레벨만 바닥까지 (CHAMP_LV)
+      if (cp.capital || (cp.lead && lv > sc.lv && s0 === 1)) gs.forEach((g) => g.units.forEach((u) => { if (!u.unique && u.cls) u.st = Stats.generic(u.cls, lv, u.rank === 'leader' ? 'leader' : 'minion', cp.capital ? KN.CAP_K : 1); }));
+      place(gs, roster.map((kind) => this.champUnit(f, kind, lv, k, r, ally)));
+      gs.forEach((g) => { g.champ = true; });
+    };
+    side(1, c.target, 1, false);
+    if (!cp.lead && FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral) side(0, c.issuer, KN.CHAMP_ALLY, true);
   },
 
   // 굳힌 편성의 예상 전력비 { R, band } — 능력치와 스킬 빈도만 읽는다 (위치·시드·배신 없음)
@@ -211,13 +483,17 @@ Object.assign(Game, {
   battleResolve(mission, report, mods) {
     if (typeof Battle === 'undefined' || !Battle.run) return null;
     try {
+      if (mission.spec && mission.spec.kings) return this.kingsResolve(mission, report, mods);   // 최종 결전 사천왕: 단계마다 따로 (각개 전투 → 토벌전)
       const spec = mission.spec || this.muster(mission.contract, mission.units, mission.startDay);
       const est = mission.est || this.forecast(spec);
       const rec = Battle.run(spec);
       const verdict = this.judge(spec, rec, mods);
       const share = Stats.foeShare(spec, rec);
+      // 궁극기 발동 (P3, 기록의 ults — 해시 밖): 보고서 한 줄·측정용 { s: 편, k: 대장 키, n: 이름, t: 초 }
+      const flat = spec.groups.flatMap((g) => g.units);
+      const ults = (rec.ults || []).map((x) => ({ s: x.s, k: x.k, n: (flat[x.i] && flat[x.i].named) || null, t: x.t }));
       report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
-        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec };
+        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}) };
       this.judgedHere.add(report.battle);   // 이 화면에서 방금 판정한 전투: 재생 전에 다시 돌려 보지 않는다 (Battle.play, 검증 6번)
       return { spec, rec, verdict, est, share };
     } catch (e) {
@@ -250,6 +526,15 @@ Object.assign(Game, {
     return out;
   },
 
+  // 용병단 전력 점수 (용병단 칸): 본거지의 기준 사냥 의뢰에 단원 전부를 보낸다고 치고 굳힌 편성의 Stats.strength. 출격 창은 실제 의뢰로 잰다
+  companyStrength(co, ids) {
+    const memberIds = ids || this.members(co).map((m) => m.id);
+    if (!memberIds.length) return 0;
+    const home = homeProvince() || PROVINCE_KEYS[0];
+    const ref = { id: 0, bseed: 0x5eed, foe: 0x5eed, type: 'hunt', cat: 'monster', level: 1, size: 3, days: 2, req: Math.round(Stats.nominalReq({ level: 1 })),
+      province: home, issuer: this.owner(home), target: null, enemy: '고블린' };
+    return Stats.strength(this.muster(ref, [{ companyId: co.id, memberIds }]));
+  },
   // 길드 전력 눈금: 전력이 높은 직속 용병단 (최대 BOARD_TOP 개, 단원 전부)이 별 등급마다 받을 예상 전력비 R. 기준 의뢰는 본거지의 고블린 토벌.
   // 하루에 한 번 잰다 (단원 수가 바뀌면 다시). -> { companyId(가장 강한 용병단), tabs: [{ companyId, R: [, R1 … R14] }] (강한 순) }
   capability() {
@@ -257,7 +542,7 @@ Object.assign(Game, {
     const c0 = this._cap;
     if (c0 && c0.st === s && c0.day === s.day && c0.n === s.mercs.length) return c0;
     const out = { st: s, day: s.day, n: s.mercs.length, companyId: 0, tabs: [] };
-    const home = PROVINCE_KEYS.find((k) => PROVINCES[k].home) || PROVINCE_KEYS[0];
+    const home = homeProvince() || PROVINCE_KEYS[0];
     const cos = this.ownCompanies().filter((co) => this.members(co).length)
       .map((co) => ({ co, p: this.ownCompanyPower(co, this.members(co), 'hunt') })).sort((a, b) => b.p - a.p).slice(0, Stats.KN.BOARD_TOP);
     cos.forEach(({ co }) => {
@@ -329,7 +614,7 @@ Object.assign(Game, {
     const cap = this.battleCap();
     let level = 1;
     for (let L = 1; L <= cap; L++) if (tab.R[L] >= Stats.KN.BANDS[3]) level = L;
-    const home = PROVINCE_KEYS.find((k) => PROVINCES[k].home) || PROVINCE_KEYS[0];
+    const home = homeProvince() || PROVINCE_KEYS[0];
     const c = this.makeContract({ province: home, type: 'hunt', issuer: this.owner(home), level, size: 2 });
     c.relief = true;
     c.reward = Math.round(c.reward * 1.5);

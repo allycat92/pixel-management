@@ -7,6 +7,12 @@ const SAVE_VERSION = 4;
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+// 같은 규칙을 주어진 난수열(r)로: 귀환 결과처럼 임무 시드에서 뽑아야 하는 곳 (Q35)
+const randBy = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const pickBy = (r, arr) => arr[Math.floor(r() * arr.length)];
+// 섞기: 늘 (길이-1)번만 난수를 쓴다. `sort(() => Math.random() - 0.5)` 는 JS 엔진마다 비교 횟수가 달라
+// 같은 시드라도 Node 와 브라우저의 난수 흐름이 갈린다(Q33).
+const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STORY_EXPIRES = 99999;
 
@@ -22,7 +28,7 @@ function josa(word, withBatchim, withoutBatchim) {
 }
 const FRIEND_REL = 30, RIVAL_REL = -20;
 // 함께 다니면 사이가 틀어지는 특성 조합
-const TRAIT_CLASH = [['brave', 'coward'], ['greedy', 'diligent'], ['genius', 'lazy']];
+const TRAIT_CLASH = [['brave', 'coward'], ['greedy', 'diligent'], ['genius', 'lazy'], ...(typeof NAT_CLASH !== 'undefined' ? NAT_CLASH : [])];
 
 const Game = {
   state: null,
@@ -46,7 +52,9 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
+      world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
+      company5: 1,  // 5인 용병대(대장 1 + 부관 1 + 대원 3) 규칙으로 만든 저장 (normalizeCompanies 참고)
       guildName: '은빛 늑대 길드',
       day: 1, gold: 450, rep: 0, nextId: 1,
       mercs: [], recruits: [], companies: [], market: [],
@@ -59,9 +67,21 @@ const Game = {
       pendingReports: [], over: null, won: false,
     };
     const s = this.state;
+    // 대원 자질·특성 규칙(js/unit_rules.js, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 (company5 와 같은 방식 — 옛 저장은 지금 규칙 그대로)
+    // 1 = 옛 자질(E~S) 판, 2 = 유닛 개성화(성장률 값 0–120·특성 칸 2, UNIT_RULES.v 2 — 12-05)
+    if (this.unitRulesOn()) s.unitRule = UNIT_RULES.v === 1 ? 1 : 2;
+    // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
+    // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
+    // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
+    // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
+    // 5 = 거기에 패권 섬멸전(warPace(), js/data.js HEGEMON_WAR) — 12-05 주인 「섬멸전 + 바로 깨짐」. rule 4 로 4 판을 다시 만들 수 있다
+    if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
+    installWorld();
     this.initWorld();
-    // 시작 용병단: 대원 2명 (용병대장과 합쳐 3명). 첫 용병대장은 후보 셋 중에서 고른다.
-    const units = ['warrior', 'cleric'].map((cls) => { const m = this.makeUnit(cls, 1); s.mercs.push(m); return m; });
+    // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
+    // 5인 용병대 P1: 의뢰 권장 인원이 +1(첫날 게시판 3~4명, 드물게 5명)이 되어 시작 인원도 3 → 4 (옛 규칙의 첫날처럼 거의 모든 의뢰를 인원 부족 없이 받는다)
+    // 자질 규칙 판: 시작 3명은 C·평범 고정 (판마다 시작이 들쭉날쭉하지 않게)
+    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1, Math.random, s.unitRule === 1 ? { apt: 'C' } : s.unitRule ? { gv: 60 } : null); s.mercs.push(m); return m; });
     const co = this.createCompany(true);
     units.forEach((m) => { m.companyId = co.id; });
     co.cohesion = 30;
@@ -71,6 +91,17 @@ const Game = {
     this.refreshShop();
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
+    if (s.unitRule) s.unitSalt = this.unitSaltSeed();
+    // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
+    if (s.unitRule === 2) units.forEach((m) => {
+      const n = this.rollUnitNature(m.id);
+      if (n.trait && n.trait !== 'none') m.trait = n.trait;
+      if (n.trait2) m.trait2 = n.trait2;
+      if (n.trait3) m.trait3 = n.trait3;
+    });
+    // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
+    if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
+    this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
@@ -81,15 +112,25 @@ const Game = {
     this.save();
     this.emit();
   },
+  // 불러오지 못하면 false (새 게임). 옛 대륙(세계 1, 13 지방)의 저장 — s.world 가 1 이거나 세계 칸이 없던 때의 저장 — 은
+  // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
   load() {
+    this.oldWorldSave = false;
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const st = JSON.parse(raw);
       if (st.version !== SAVE_VERSION) return false;
+      if (st.world !== 2) { this.oldWorldSave = true; return false; }
       this.state = st;
+      installWorld();
+      if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
+      this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
+      this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
+      this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
+      if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
         if (mission.spec?.bm || mission.rseed != null) continue;
@@ -108,7 +149,13 @@ const Game = {
   },
 
   // ───────── 길드 등급 / 시설 ─────────
+  // 길드 등급: 명성 등급. 새 규칙 판(rkT().exam)은 min(명성 등급, 심사 등급 gateIndex()) — 명성은 심사 동안에도 쌓인다
   rankIndex() {
+    const i = this.repRankIndex();
+    return this.rankPace() && this.rkT().exam ? Math.min(i, this.gateIndex()) : i;
+  },
+  // 명성만으로 본 등급 (옛 규칙의 rankIndex)
+  repRankIndex() {
     let idx = 0;
     RANKS.forEach((r, i) => { if (this.state.rep >= r.rep) idx = i; });
     return idx;
@@ -116,7 +163,10 @@ const Game = {
   rank() { return RANKS[this.rankIndex()]; },
   nextRank() { return RANKS[this.rankIndex() + 1] || null; },
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
-  capacity() { return 6 + this.state.facilities.dorm * 3; },
+  // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
+  capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
+  // 숙소가 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 병영(직속 용병단 수)도 침상을 늘린다
+  bedsFullText() { return `숙소가 가득 찼습니다. ${this.facT().dorm.bedsCo ? '숙소나 병영을' : '숙소를'} 증축하세요.`; },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -135,70 +185,491 @@ const Game = {
   },
 
   // ───────── 용병: 대장과 대원 ─────────
-  uniqueMercName() {
+  uniqueMercName(r = Math.random) {
     const usedNames = new Set(this.state ? [...this.state.mercs, ...this.state.recruits].map((m) => m.name) : []);
     Object.values(HEROES).forEach((h) => usedNames.add(h.name));
     Object.values(CAPTAINS).forEach((c) => usedNames.add(c.name));
-    let name = pick(NAMES), tries = 0;
-    while (usedNames.has(name) && tries++ < 40) name = pick(NAMES);
+    let name = pickBy(r, NAMES), tries = 0;
+    while (usedNames.has(name) && tries++ < 40) name = pickBy(r, NAMES);
     return name;
   },
-  baseMerc(role, cls, stats) {
+  // r: 난수열 (기본은 세계 난수). 임무 결과로 생기는 단원(영입 의뢰를 끝낸 대장)은 임무 시드의 난수열을 받는다 (Q35).
+  // 이름 고르기는 다시 뽑는 횟수가 지금 명단에 달려 있으므로, 그때는 한 번 뽑은 값으로 갈라 낸 난수열을 따로 쓴다 (뒤의 굴림이 밀리지 않게)
+  baseMerc(role, cls, stats, r = Math.random) {
+    const nameRng = r === Math.random ? r : Stats.rng(Math.floor(r() * 4294967296) || 1);
     return {
       id: this.state ? this.state.nextId++ : 0,
-      name: this.uniqueMercName(), role, cls, level: 1, exp: 0,
+      name: this.uniqueMercName(nameRng), role, cls, level: 1, exp: 0,
       str: stats.str, dex: stats.dex, int: stats.int, maxHp: stats.hp,
       trait: 'none', grow: { str: 0, dex: 0, int: 0, hp: 0 },
       status: 'idle', injury: 0, missionId: null, quests: 0, bond: 0, companyId: null,
-      fatigue: 0, morale: rand(60, 75), rel: {}, lastQuest: this.state ? this.state.day : 1,
+      fatigue: 0, morale: randBy(r, 60, 75), rel: {}, lastQuest: this.state ? this.state.day : 1,
       equip: { weapon: null, armor: null, trinket: null },
-      look: { cls, skin: pick(SKIN_TONES), hair: pick(HAIR_COLORS), longHair: Math.random() < 0.4 },
+      look: { cls, skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 },
     };
   },
-  // 용병 유닛: 같은 직업·레벨이면 능력치가 같다
-  makeUnit(cls, level = 1) {
-    const m = this.baseMerc('unit', cls, CLASSES[cls].base);
+  // 용병 유닛: 같은 직업·레벨·자질이면 능력치가 같다 (자질 없이 만들면 C — 시작 대원·세력 정예·측정 도구의 「평균 대원」)
+  // r: 이름·외형 굴림 난수열 (기본 세계 난수; 대장 합류 보상 숙련병은 합류 임무의 난수열 — Q35)
+  // nat: { apt, trait, origin } — 자질 규칙 판의 모집(rollUnitNature)이 만들 때 한 번 정해 넘긴다. 레벨을 올리기 전에 적으므로
+  //      숙련병의 이미 올린 레벨에도 자질이 반영된다. Lv1 기초치 = floor(기초치 × 배율), 남는 소수는 성장 누적기(m.grow)로
+  makeUnit(cls, level = 1, r = Math.random, nat = null) {
+    const m = this.baseMerc('unit', cls, CLASSES[cls].base, r);
+    if (nat) {
+      // v2 판(nat.gv): 성장률 값을 적고 기초치는 약한 배율(aptBaseMul). v1 판: 자질 글자, 기초치·성장 같은 배율
+      if (nat.gv != null) m.gv = nat.gv; else m.apt = nat.apt || 'C';
+      const mul = this.aptBaseMul(m), base = CLASSES[cls].base;
+      if (mul !== 1) ['str', 'dex', 'int', 'hp'].forEach((k) => {
+        const key = k === 'hp' ? 'maxHp' : k, x = base[k] * mul;
+        m[key] = Math.floor(x + 1e-9);
+        m.grow[k] = Math.max(0, x - m[key]);
+      });
+      if (nat.trait && nat.trait !== 'none') m.trait = nat.trait;
+      if (nat.trait2) m.trait2 = nat.trait2;
+      if (nat.trait3) m.trait3 = nat.trait3;
+      if (nat.origin) m.origin = nat.origin;
+    }
     for (let i = 1; i < level; i++) this.levelUp(m, true);
     return m;
   },
+  // ───────── 대원 자질·특성 (js/unit_rules.js UNIT_RULES, 꺼 둔 스위치) ─────────
+  unitRulesOn() { return typeof UNIT_RULES !== 'undefined' && !!UNIT_RULES.on; },
+  // ───────── 후반 성장 개편 (js/classes.js PACE_RULES · LEVEL_TUNING.pace, 꺼 둔 스위치) ─────────
+  // 스위치는 새 게임을 만들 때만 본다. 판의 규칙은 판의 표시(s.paceRule)만 본다 (unitRule 과 같은 방식 — 켠 판 저장을 끈 빌드에서 불러와도 그 판 규칙 그대로)
+  paceRulesOn() { return typeof PACE_RULES !== 'undefined' && !!PACE_RULES.on; },
+  pace() { return !!(this.state && this.state.paceRule); },
+  // 이 판의 레벨 표: 새 규칙 판은 LEVEL_PACE (옛 표 위에 pace 를 덮은 것), 아니면 LEVEL_TUNING (옛 표)
+  lvT() { return this.pace() && typeof LEVEL_PACE !== 'undefined' ? LEVEL_PACE : LEVEL_TUNING; },
+  // 이 판의 명성·등급 표 (js/data.js RANK_TUNING): 새 규칙 판은 RANK_PACE (승급 심사·중반 덤 1.0·봉인 준비), 아니면 옛 표 (심사·준비 없음)
+  rkT() { return this.rankPace() ? RANK_PACE : RANK_TUNING; },
+  // 등급·봉인 쪽 새 규칙 판: s.paceRule >= 2 (P1 성장 쪽만 있던 판 1 은 옛 등급 규칙 그대로)
+  rankPace() { return this.pace() && this.state.paceRule >= 2 && typeof RANK_PACE !== 'undefined'; },
+  // 시설 쪽 새 규칙 판: s.paceRule >= 3 (§7 — 1·2 로 만든 판은 시설 옛 효과 그대로)
+  facPace() { return this.pace() && this.state.paceRule >= 3 && typeof FACILITY_PACE !== 'undefined'; },
+  // 이 판의 시설 표 (js/data.js FACILITY_TUNING): 새 규칙 판은 FACILITY_PACE, 아니면 옛 표 (지금 효과 그대로)
+  // 영웅 개편·최종 결전 4부대 판: s.paceRule >= 4 (12-05 — 3 으로 만든 판은 옛 영웅·옛 최종 결전 그대로)
+  heroPace() { return this.pace() && this.state.paceRule >= 4 && typeof HERO_PACE !== 'undefined' && !HERO_PACE.off; },
+  kingsFinal() { return this.pace() && this.state.paceRule >= 4 && typeof KINGS !== 'undefined'; },
+  // 패권 섬멸전 판: s.paceRule >= 5 (js/data.js HEGEMON_WAR — 4 로 만든 판은 섬멸전 없음)
+  warPace() { return this.pace() && this.state.paceRule >= 5 && typeof HEGEMON_WAR !== 'undefined' && !HEGEMON_WAR.off; },
+  facT() { return this.facPace() ? FACILITY_PACE : FACILITY_TUNING; },
+  // 중후반 등급 정체 풀기 판: s.paceRule >= 6 (js/classes.js LEVEL_TUNING.rankCurve — 5 로 만든 판은 옛 기대 레벨 그대로)
+  curvePace() { const C = this.lvT().rankCurve; return this.pace() && this.state.paceRule >= 6 && !!C && !C.off; },
+  // 판의 레벨 속도 표: rule 8 판은 rankCurve 위에 rankCurve8 을 덮은 것 (명성 배율·등급 체류)
+  rankCurve() {
+    const T = this.lvT(), C = T.rankCurve;
+    return this.state.paceRule >= 8 && T.rankCurve8 ? { ...C, ...T.rankCurve8 } : C;
+  },
+  // 밸런스 1차 (paceRule >= 8 판만, docs/plans/2026-12-06_balance_pass1.md): 전투 모드 일반 의뢰의 별 → 적 레벨 표 (Stats.ELV_BM8, 옛 판 null = ELV_BM)
+  starTab() { return this.pace() && this.state.paceRule >= 8 && typeof Stats !== 'undefined' && Stats.ELV_BM8 ? Stats.ELV_BM8 : null; },
+  // 사천왕 결전 값: rule 8 판은 Stats.KN 위에 KINGS8 을 덮은 것 (옛 판 rule 4–7 은 Stats.KN 그대로)
+  kingsKN() {
+    const KN = Stats.KN;
+    return this.pace() && this.state.paceRule >= 8 && KN.KINGS8 ? { ...KN, ...KN.KINGS8 } : KN;
+  },
+  // 명성 받는 배율 (rule 8 판 repMul, 아니면 1)
+  repMul() { return this.curvePace() ? (this.rankCurve().repMul ?? 1) : 1; },
+  // 명성 더하기 (배율, 반올림). 양수만 줄인다 — 잃는 명성은 배율 전 값 그대로 (의뢰 패배는 c.repMul 로 되돌려 센다, js/contract.js)
+  // 의뢰 실패로 잃는 명성의 기준: rule 8 판은 배율 전 기준 × (지금 카드 값 / 처음 카드 값 — 이야기·보스 ×2·×3), 그 밖은 덤을 뺀 카드 값 (옛 저장 그대로)
+  repLossBase(c) {
+    if (c.repBase != null && c.repCard) return c.repBase * (c.rep / c.repCard);
+    return c.repMul ? c.rep / c.repMul : c.rep;
+  },
+  addRep(v) { const g = v > 0 ? Math.round(v * this.repMul()) : v; this.state.rep += g; return g; },
+  // 승급비 (tier 1 상급 · 2 최상급): 훈련장 「승급 교육」 −promoCut×단계 (옛 표 0 — PROMOTE_COST·MASTER_COST 그대로)
+  promoteCost(tier) {
+    const base = tier === 2 ? MASTER_COST : PROMOTE_COST, cut = this.facT().training.promoCut * this.state.facilities.training;
+    return cut ? Math.round(base * (1 - cut)) : base;
+  },
+  // 훈련 천장: 가장 센 직속 용병단(대장 아닌 대원이 있는)의 대장 아닌 평균 레벨 − ceilGap. 직속 용병단에 대원이 없으면 null
+  trainCeiling() {
+    let top = null;
+    this.ownCompanies().forEach((c) => {
+      const crew = this.members(c).filter((m) => !this.isCaptain(m));
+      if (!crew.length) return;
+      const a = crew.reduce((x, m) => x + m.level, 0) / crew.length;
+      if (top == null || a > top) top = a;
+    });
+    return top == null ? null : top - this.facT().training.ceilGap;
+  },
+  // 「선배 지도 넓힘」 (새 규칙 판, facT().training.mentorGap): 대장 아닌 대원의 기대 레벨 = max(등급 기대 레벨, 천장 − mentorGap[훈련장 단계]).
+  // 옛 표(null)·훈련장 없음은 parLevel() 그대로. 천장은 부를 때마다 지금 용병단으로 잰다 (같은 날·같은 임무 안에서도 앞서 오른 레벨이 반영된다 — 결정적)
+  mentorPar() {
+    const par = this.parLevel(), G = this.facT().training.mentorGap, lv = this.state.facilities.training;
+    const g = G && lv > 0 ? G[Math.min(lv, G.length - 1)] : null;
+    if (g == null) return par;
+    const ceil = this.trainCeiling();
+    return ceil == null ? par : Math.max(par, ceil - g);
+  },
+  // 하루 훈련 경험치 (지도 배율 전): 단계 × trainXp. 새 규칙 판 「레벨 몫 훈련」: 대장 아닌 대원이 천장(ceil) 아래면 max(그것, share × 단계 × 다음 레벨 경험치)
+  trainXpOf(m, ceil) {
+    const lv = this.state.facilities.training, T = this.facT().training;
+    let xp = lv * this.lvT().trainXp;
+    if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
+    return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m) * (this.hasFx(m) ? this.traitFx(m, 'train') : 1));
+  },
+  // 범용 특성 「교관」: 같은 용병단에 교관(자기 말고)이 있으면 훈련장 경험치 +mentor (여럿이어도 한 번). 교관이 없는 판은 1
+  mentorMul(m) {
+    if (!this.state.unitRule || m.companyId == null || typeof UNIT_RULES === 'undefined') return 1;
+    const t = this.state.mercs.find((x) => x.id !== m.id && x.companyId === m.companyId && this.hasTrait(x, 'mentor'));
+    return t ? 1 + UNIT_RULES.fx.mentor.mentor : 1;
+  },
+  // 의무실 부상·사망 확률 배율 (key 'injury' | 'death'): 1 − 값 × 단계 (옛 표 0 → 1)
+  infirmaryCut(key) { return 1 - this.facT().infirmary[key] * this.state.facilities.infirmary; },
+  // 출정 피로 10 + 7×일, 새 규칙 판은 의무실 −march×단계 (옛 표 그대로)
+  marchFatigue(days) {
+    const f = 10 + days * 7, k = this.facT().infirmary.march * this.state.facilities.infirmary;
+    return k ? Math.round(f * (1 - k)) : f;
+  },
+  // 전투 모드 중반 명성 덤 (contract.js makeContract): 판의 표 값, 옛 표는 Stats.KN.BM_MID_REP (2.25) 그대로
+  midRep() { const v = this.rkT().midRep; return v == null ? Stats.KN.BM_MID_REP : v; },
+  // ───────── 승급 심사 (새 규칙 판, rkT().exam — §3.3) ─────────
+  // 심사에서 보는 단계: 특별 용병(영웅)은 직업 단계가 없으니 레벨로 (≥20 최상급 · ≥10 상급), 일반 대원·세력 정예는 직업 단계
+  examTier(m) { return m.hero || m.hcls ? (m.level >= 20 ? 2 : m.level >= 10 ? 1 : 0) : this.classTier(m); },
+  // 조항 [n, tier, avg, cap] 을 채우는 직속 용병단 수: 대장 포함 4명 이상, 대장 아닌 대원 모두 단계 ≥ tier, 그 평균 레벨 ≥ avg, 대장 레벨 ≥ cap
+  // (조항마다 따로 센다 — 주력이 「용병단 3개」에도 들어간다)
+  examCount(cl) {
+    const [, tier, avg, cap] = cl;
+    return this.ownCompanies().filter((c) => {
+      const ms = this.members(c);
+      if (ms.length < 4) return false;
+      const crew = ms.filter((m) => !this.isCaptain(m)), lead = ms.find((m) => this.isCaptain(m));
+      if (!crew.length || (lead ? lead.level : 0) < cap) return false;
+      if (crew.some((m) => this.examTier(m) < tier)) return false;
+      return crew.reduce((a, m) => a + m.level, 0) / crew.length >= avg;
+    }).length;
+  },
+  examPass(clauses) { return !clauses || clauses.every((cl) => this.examCount(cl) >= cl[0]); },
+  // 심사 등급: s.gateRank (마지막으로 통과한 심사 등급, 내려가지 않는다) 위로 심사가 없는 등급은 그대로 열려 있다 (F~C)
+  gateIndex() {
+    const E = this.rkT().exam;
+    if (!E) return RANKS.length - 1;
+    let g = this.state.gateRank || 0;
+    while (g + 1 < RANKS.length && !E[RANKS[g + 1].name]) g++;
+    return g;
+  },
+  // 심사 글 (일지·화면): 「주력 용병단(4명 이상) 대원 전원 최상급·평균 Lv22·대장 Lv20, 용병단 3개(각 4명 이상) 대원 전원 상급·평균 Lv15」
+  examText(clauses) {
+    return (clauses || []).map(([n, tier, avg, cap]) => [n === 1 ? '주력 용병단(4명 이상)' : `용병단 ${n}개(각 4명 이상)`,
+      [tier ? `대원 전원 ${tier === 2 ? '최상급' : '상급'}` : '대원', `평균 Lv${avg}`, cap ? `대장 Lv${cap}` : null].filter(Boolean).join('·')].join(' ')).join(', ');
+  },
+  // 다음 심사의 형편 (화면용, 상태를 바꾸지 않는다): { rank: 다음 심사 등급 이름, clauses: [{ need, have, text }], waiting: 명성은 닿았는데 심사에 막혔나 } 또는 null
+  examStatus() {
+    const E = this.rkT().exam;
+    if (!this.rankPace() || !E) return null;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return null;
+    const cls = E[nx.name];
+    const dl = this.dwellLeft();
+    return { rank: nx.name, waiting: this.repRankIndex() > g, text: this.examText(cls), dwell: dl === Infinity ? 0 : dl,
+      clauses: cls.map((cl) => ({ need: cl[0], have: this.examCount(cl), text: this.examText([cl]) })) };
+  },
+  // rule 8 판 등급 체류: 실제 등급(rankIndex)이 처음 오른 날 (s.rankUpIdx 최고 등급 색인, s.rankUpDay 그날). 이야기 보상처럼 하루 진행 밖에서
+  // 명성이 올라도 다음 심사 전에 적힌다 (gateDaily 앞·뒤에서 부른다). 등급이 내려갔다 다시 올라도 처음 오른 날 그대로
+  // rule 8 판: 다음 심사까지 남은 체류 날 (실제 등급이 심사 바로 아래보다 낮으면 Infinity — 명성이 먼저 닿아야 한다). 다른 판은 0
+  dwellLeft() {
+    const dw = this.curvePace() ? this.rankCurve().dwell : 0;
+    if (!dw) return 0;
+    const s = this.state;
+    if (this.rankIndex() < this.gateIndex()) return Infinity;
+    return s.rankUpDay == null ? 0 : Math.max(0, dw - (s.day - s.rankUpDay));
+  },
+  rankMark() {
+    const s = this.state, ri = this.rankIndex();
+    if (ri > (s.rankUpIdx || 0)) { s.rankUpIdx = ri; s.rankUpDay = s.day; }
+  },
+  // 하루 한 번 (nextDay 의 등급 확인 바로 앞): 다음 심사를 통과하면 심사 등급이 한 칸 오른다 (하루 한 칸, 내려가지 않음 — 대원이 죽거나 떠나도).
+  // 명성은 닿았는데 심사에 막히면 그 등급마다 한 번 일지에 적는다 (s.gateNote = 적은 등급 색인)
+  gateDaily() {
+    const s = this.state, E = this.rkT().exam;
+    if (!this.rankPace() || !E) return;
+    const g = this.gateIndex(), nx = RANKS[g + 1];
+    if (!nx) return;
+    // rule 8 판: 실제 등급이 심사 바로 아래 등급에 올라 dwell 일이 지나야 다음 심사를 본다 (B → S 직행 막기).
+    // 명성이 늦어 실제 등급이 그 아래면 심사도 미룬다 — 심사를 먼저 통과해 두었다가 명성이 차는 날 두 칸 연달아 오르지 않게
+    // 막힌 동안에도 「명성은 닿았지만 심사를 기다립니다」 일지는 그대로 적는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();
+    if (!this.dwellLeft() && this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
+    if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
+      s.gateNote = g + 1;
+      this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
+    }
+  },
+  // 늦은 판 상한 (lateCaps.vet·elite·ext): max(min, 기대 레벨 − gap). gap 이 없으면(옛 표) min 그대로
+  lateCap(key) {
+    const c = this.lvT().lateCaps[key];
+    return c.gap == null ? c.min : Math.max(c.min, Math.floor(this.parLevel() - c.gap));
+  },
+  // 늦은 판 바닥: 새 규칙 판에서 후반 모집(숙련병·세력 정예·외부 용병단)이 기대 레벨 − gap 아래로 오지 않게 (난수 없음). 옛 표는 0 (바닥 없음)
+  lateFloor(key) {
+    const c = this.lvT().lateCaps[key];
+    return c.gap == null ? 0 : Math.floor(this.parLevel() - c.gap);
+  },
+  // 자질·특성이 붙는 「일반 대원」: 영웅·세력 정예·대장은 아니다
+  isOrdinaryUnit(m) { return !!m && m.role === 'unit' && !m.hero && !m.hcls && !m.elite; },
+  // 화면에 보일 자질 글자: 적힌 값, 자질 규칙 판의 일반 대원은 없으면 C (읽을 때만의 기본값 — 저장에 적지 않는다), 그 밖은 null
+  // 성장률 값: 일반 대원은 적힌 gv, v2 판의 대장·영웅은 성능(대장 단·영웅 장)에 맞춘 보장 값 (표시용 — 능력치는 지금 그대로), 그 밖 null
+  unitGv(m) {
+    if (!m) return null;
+    if (m.gv != null) return m.gv;
+    const v2 = this.state && this.state.unitRule === 2 && typeof UNIT_RULES !== 'undefined';
+    if (!v2 || !(this.isCaptain(m) || m.hcls)) return null;
+    const ch = this.isCaptain(m) && typeof CAPTAIN_CHALLENGES !== 'undefined' && CAPTAIN_CHALLENGES[m.cap];
+    const perf = m.hcls ? this.heroMul(m) : UNIT_RULES.capPerf[(ch && ch.tier) || 0] || 1;
+    return this.gvOfMul(this.gvMul(100) * perf);
+  },
+  // 곡선의 역: 배율 x 가 되는 값 (곡선 끝 너머는 마지막 기울기로 늘린다 — 대장·영웅 표시용, 정수)
+  gvOfMul(x) {
+    const C = UNIT_RULES.curve;
+    for (let i = 1; i < C.length; i++) {
+      const [x1, y1] = C[i], [x0, y0] = C[i - 1];
+      if (x <= y1 || i === C.length - 1) return Math.max(0, Math.round(x0 + (x1 - x0) * (x - y0) / (y1 - y0)));
+    }
+    return C[C.length - 1][0];
+  },
+  unitApt(m) {
+    if (m && m.gv != null) return this.gvGrade(m.gv)[0];
+    if (m && m.apt) return m.apt;
+    return this.state && this.state.unitRule && this.isOrdinaryUnit(m) ? 'C' : null;
+  },
+  // 자질 배율 (없거나 C 면 1). 스위치와 무관하게 적힌 자질을 읽는다 — 기초치에 이미 곱해 둔 대원과 성장이 어긋나지 않게
+  aptMul(m) {
+    if (m.gv != null && typeof UNIT_RULES !== 'undefined') return this.gvMul(m.gv) / this.gvMul(UNIT_RULES.ref);
+    return (m.apt && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.apt[m.apt]) ? UNIT_RULES.apt[m.apt].mul : 1;
+  },
+  // Lv1 기초치 배율: v1 자질은 성장과 같은 배율, v2 성장률 값은 1 + (성장 배율 − 1) × baseK (×0.9–1.3 — 신병이 첫날부터 너무 튀지 않게)
+  aptBaseMul(m) {
+    const mul = this.aptMul(m);
+    return m.gv != null ? 1 + (mul - 1) * UNIT_RULES.baseK : mul;
+  },
+  // ───────── 유닛 개성화 v2 (UNIT_RULES.curve·grades) ─────────
+  // 성장률 값 → 배율 (꺾은 직선, 60 = ×1.0)
+  gvMul(v) {
+    const C = UNIT_RULES.curve;
+    if (v <= C[0][0]) return C[0][1];
+    for (let i = 1; i < C.length; i++) {
+      const [x1, y1] = C[i], [x0, y0] = C[i - 1];
+      if (v <= x1) return y0 + (y1 - y0) * (v - x0) / (x1 - x0);
+    }
+    return C[C.length - 1][1];
+  },
+  // 성장률 값의 등급 [글자, 아래 끝, 고용비 배율]
+  gvGrade(v) {
+    const G = UNIT_RULES.grades;
+    let g = G[0];
+    G.forEach((x) => { if (v >= x[1]) g = x; });
+    return g;
+  },
+  // 특성 세 칸 (첫 칸 m.trait, m.trait2·m.trait3 — v2 판 일반 대원만)
+  hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k); },
+  traitsOf(m) { return [m.trait, m.trait2, m.trait3].filter((k) => k && k !== 'none' && TRAITS[k]); },
+  // 범용 특성 효과(UNIT_RULES.fx)가 붙은 대원인가 — 옛 판·대장·영웅·정예는 false (그 판 계산이 한 글자도 안 바뀌게)
+  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || this.fxOf(m.trait, m)); },
+  // 특성 하나의 효과표 — 옛 특성의 개성화 덤(v2only)은 v2 판의 일반 대원에게만 (옛 판·대장·영웅·정예는 null)
+  fxOf(k, m) {
+    const f = k && UNIT_RULES.fx[k];
+    if (!f) return null;
+    if (f.v2only && !(this.state && this.state.unitRule === 2 && this.isOrdinaryUnit(m))) return null;
+    return f;
+  },
+  // 범용 특성 효과를 곱해 모은다. power: 굴림 판정 (fx.power, 없으면 hp·atk·def 에서) + 의뢰 유형·계통 · cat: 전투 쪽 유형·계통 덤만
+  traitFx(m, key, type) {
+    if (typeof UNIT_RULES === 'undefined') return 1;
+    let x = 1;
+    [m.trait, m.trait2, m.trait3].forEach((k) => {
+      const f = this.fxOf(k, m);
+      if (!f) return;
+      if (key === 'power' || key === 'cat') {
+        if (key === 'power') x *= f.power != null ? f.power : 1 + ((f.hp || 1) - 1 + (f.atk || 1) - 1 + (f.def || 1) - 1) / 2;
+        if (type && f.cat && QUEST_TYPES[type] && QUEST_TYPES[type].cat === f.cat) x *= f.all;
+        if (type && f.types && f.types[type]) x *= f.types[type];
+      } else if (f[key] != null) x *= f[key];
+    });
+    return x;
+  },
+  // 더하는 효과 (파티 gold·success)
+  traitAdd(m, key) {
+    if (!this.hasFx(m)) return 0;
+    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = this.fxOf(k, m); return a + (f && f[key] || 0); }, 0);
+  },
+  // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
+  // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
+  unitSaltSeed() {
+    const s = this.state;
+    if (s.salt) return Stats.mix(s.salt, 0x756e6974);
+    const str = JSON.stringify([s.mercs, s.contracts, s.recruits, s.captains || null]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
+    return Stats.mix(h, 0x756e6974);
+  },
+  // 모집 대원의 자질·특성 굴림 (순수: 세계 난수·nextId 를 건드리지 않는다). id = 새 대원의 id → 같은 판·같은 차례면 같은 결과
+  // (불러오기로 다시 굴릴 수 없다). 만들 때 한 번만 부르고, 그 뒤에는 대원에 적힌 값만 읽는다 — muster·Stats.sheet·그림자·capability 에서 부르지 않는다
+  rollUnitNature(id) {
+    const R = UNIT_RULES, r = Stats.rng(Stats.mix(this.state.unitSalt || 1, id, 0x617074));
+    const wpick = (entries) => {
+      const total = entries.reduce((a, [, w]) => a + w, 0);
+      let x = r() * total;
+      for (const [k, w] of entries) { if ((x -= w) < 0) return k; }
+      return entries[entries.length - 1][0];
+    };
+    if (this.state.unitRule === 2) {
+      // v2: 성장률 값 (n 개 고른 수의 합 — 가운데 center) · 첫 칸 (평범 + 범용 특성 전체를 옛 「평범 아닌 몫」 비율로) · 둘째 칸 slot2 확률
+      const Q = R.roll;
+      let sum = 0;
+      for (let i = 0; i < Q.n; i++) sum += r() * Q.die;
+      const gv = clamp(Math.floor(sum + Q.center - Q.die * Q.n / 2), 0, 120);
+      // 범용 특성 1~3개 (count 가중치): 칸마다 무리(catW)를 고르고 그 무리에서 고르게 — 이미 가진 것·상극 쌍은 빼고
+      const n = Number(wpick(R.count.map((w, i) => [String(i + 1), w]))), got = [];
+      const clash = (k) => got.some((t) => t === k || TRAIT_CLASH.some(([a, b]) => (a === k && b === t) || (b === k && a === t)));
+      for (let i = 0; i < n; i++) {
+        const cat = wpick(Object.entries(R.catW));
+        const ok = Object.keys(R.traitCat).filter((k) => R.traitCat[k] === cat && !clash(k));
+        if (ok.length) got.push(ok[Math.floor(r() * ok.length)]);
+      }
+      return { gv, trait: got[0] || 'none', trait2: got[1] || null, trait3: got[2] || null, origin: null };
+    }
+    const apt = wpick(Object.entries(R.apt).map(([g, v]) => [g, v.w]));
+    const trait = wpick(Object.entries(R.traits));
+    return { apt, trait, origin: null };
+  },
+  // 고용비 배율 (§2.3·§3): 자질 × 특성 무리 (거래형은 주급에서 이미 갈림). 일반 대원만
+  natureCostMul(m) {
+    if (typeof UNIT_RULES === 'undefined') return 1;
+    const R = UNIT_RULES, a = m.gv != null ? null : R.apt[m.apt || 'C'];
+    const grpMul = (k) => { const grp = R.traitGroup[k]; return grp ? R.traitCost[grp] : 1; };
+    if (m.gv != null) return this.gvGrade(m.gv)[2] * this.traitsOf(m).reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
+    return (a ? a.cost : 1) * grpMul(m.trait);
+  },
+  // 이 대원과 특성이 상극인 대장들 (카드 경고, 주인 답 4 — 상극 허용, 경고만)
+  captainClashes(m) {
+    if (!m || !this.traitsOf(m).length || !this.state) return [];
+    return this.state.mercs.filter((c) => c.id !== m.id && this.isCaptain(c) && this.traitsClash(m, c));
+  },
   makeMerc(cls, level) { return this.makeUnit(cls, level); },
   // 용병대장: 고유 직업, 높은 성장성
-  makeCaptain(cap, level = 1) {
+  makeCaptain(cap, level = 1, r = Math.random) {
     const cc = CAPTAIN_CLASSES[cap];
-    const m = this.baseMerc('captain', cc.style, cc.base);
+    const m = this.baseMerc('captain', cc.style, cc.base, r);
     m.cap = cap;
-    m.trait = pick(TRAIT_POOL);
+    m.trait = pickBy(r, TRAIT_POOL);
     m.look.cap = cap;
-    for (let i = 1; i < level; i++) this.levelUp(m, true);
+    for (let i = 1; i < level; i++) this.levelUp(m, true, r);
     return m;
   },
   isCaptain(m) { return m && m.role === 'captain'; },
 
-  expToNext(m) { return m.level * 60 + m.level * m.level * 6; },
-  heroStoryLength(m) { return HEROES[m.hero].chapters.length; },
-  heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
-  levelCap(m) {
-    if (this.isCaptain(m)) return CAPTAIN_CAP;
-    if (m.hcls) return HERO_CAPS[this.heroCh(m)];
-    return UNIT_TIERS[this.classTier(m)].cap;
+  // 새 규칙 판(curve): L > from 이면 e(from) + slope × (L − from) — L20 위가 평평하다
+  expToNext(m) {
+    const C = this.lvT().curve;
+    const e = C && m.level > C.from ? C.from * 60 + C.from * C.from * 6 + (C.slope || 0) * (m.level - C.from) : m.level * 60 + m.level * m.level * 6;
+    if (!this.curvePace()) return e;
+    // 새 판(rankCurve.expMul): 상급~최상급 구간 레벨 경험치 배율
+    let k = 1;
+    (this.rankCurve().expMul || []).forEach(([lv, mul]) => { if (m.level >= lv) k = mul; });
+    return k === 1 ? e : Math.round(e * k);
   },
+  // 마리솔·오스윈 3장 판 (주인 12-05 「켜」, HERO_PACE.ch3): 판 표시 s.heroCh3 가 있는 영웅 개편 판만 2장짜리 영웅의 3장을 잇는다
+  heroCh3On() { return this.heroPace() && !!this.state.heroCh3; },
+  // 판 표시 붙이기 — 새 게임(newGame)과 불러오기(load) 둘 다 여기로. paceRule >= HERO_PACE.ch3Rule 인 영웅 개편 판만 (rule 4–7 재현 판은 2장 그대로).
+  // 표시 전에 만든 판(3장 끔 시절의 rule 8 저장): 이미 2장을 마친 영웅은 옛 2장 체계 그대로 둔다 (hs.two — 장 색인 3·상한 60·스킬 강화 유지,
+  // 3장은 관문 L20 뒤 이야기·능력치·명성·칭호·선택지 덤). 아직 2장 전인 영웅은 다른 영웅과 같은 세 장으로 이어 간다 (1장까지는 색인이 같다)
+  heroCh3Mark() {
+    const s = this.state;
+    if (!s || s.heroCh3 || !this.heroPace() || !HERO_PACE.ch3 || s.paceRule < (HERO_PACE.ch3Rule || 0)) return;
+    Object.keys(HEROES).forEach((k) => { const hs = s.heroes && s.heroes[k]; if (HEROES[k].ch3 && hs && hs.ch >= 2) hs.two = true; });
+    s.heroCh3 = 1;
+  },
+  // 영웅의 장 목록: 3장 판(heroCh3On)이면 2장짜리 영웅의 3장(HEROES[k].ch3)을 뒤에 잇는다. 장 수·마지막 장(specialBattle)·상한 안내는 모두 이 목록을 본다
+  heroChapters(key) {
+    const h = HEROES[key];
+    if (!h.ch3 || !this.heroCh3On()) return h.chapters;
+    return h.allChapters || (h.allChapters = h.chapters.concat([h.ch3]));
+  },
+  // 이미 올라온·끝난 장을 읽을 때 (완료·선택지): 판 표시와 무관하게 3장도 찾는다 (남은 3장 의뢰가 깨지지 않게)
+  heroChapterAt(key, i) { const h = HEROES[key]; return h.chapters[i] || (i === h.chapters.length && h.ch3) || null; },
+  heroStoryLength(m) { return this.heroChapters(m.hero).length; },
+  heroCh(m) { const hs = m.hero && this.state && this.state.heroes[m.hero]; return hs ? Math.min(hs.ch, 3) : 0; },
+  // 2장 체계로 도는 영웅: 원래 2장짜리인데 3장 판이 아니거나, 3장 판 표시 전에 2장을 마친 옛 저장의 영웅 (hs.two)
+  heroTwo(key) {
+    const h = HEROES[key];
+    if (!h || h.chapters.length !== 2) return false;
+    if (!h.ch3 || !this.heroCh3On()) return true;
+    const hs = this.state.heroes[key];
+    return !!(hs && hs.two);
+  },
+  // 영웅 개편 판의 장 색인: 완료 장 수 ch 에서. 2장 체계 영웅은 HERO_PACE.idx2 로 마지막 장을 끝 단계(3)에 잇는다
+  heroIdxOf(key, ch) {
+    if (!this.heroPace() || !key || !HEROES[key]) return ch;
+    return this.heroTwo(key) && HERO_PACE.idx2 ? HERO_PACE.idx2[Math.min(ch, 2)] : ch;
+  },
+  heroIdx(m) { return this.heroIdxOf(m.hero, this.heroCh(m)); },
+  // 남은 장을 마치면 오를 레벨 상한 — 지금 상한보다 높아지는 가장 가까운 장의 상한, 남은 장 어디서도 오르지 않으면 null.
+  // 「상한 — 이야기 필요」·「이야기를 진행해야 성장합니다」 안내는 이것을 본다 (3장 덤 이야기가 남은 Lv60 영웅에게 이야기가 필요하다고 하지 않게).
+  // 다음 장만 보면 안 된다: 합류 Lv18 영웅(band 5)은 0장 상한 max(10,18)=18 · 1장 뒤 max(15,18)=18 이라 2·3장(20·60)을 놓친다.
+  // onlyNext — 「(다음 장: 상한 N)」 줄은 바로 다음 장이 상한을 올릴 때만 적는다
+  heroNextCap(m, onlyNext) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return null;
+    const ch = this.heroCh(m), len = this.heroStoryLength(m), now = this.levelCap(m);
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS);
+    for (let j = ch + 1; j <= (onlyNext ? Math.min(ch + 1, len) : len); j++) {
+      const cap = C ? C[j] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && cap > now) return cap;
+    }
+    return null;
+  },
+  // 굴림 판정의 영웅 배율: 새 판은 장 색인의 힘 예산, 옛 판은 각성 ×1.15
+  heroMul(m) {
+    if (this.heroPace()) return m.hcls ? HERO_PACE.mul[this.heroIdx(m)] : 1;
+    return m.awakened ? 1.15 : 1;
+  },
+  // 전투 능력치의 각성 배율: 새 판은 없음 (장 보상 — 전용 장비·패시브·스킬 강화가 대신한다)
+  heroBattleMul(m) { return !this.heroPace() && m.awakened ? 1.15 : 1; },
+  // 레벨 상한은 모두 여기서 (새 규칙 판은 lvT().caps — 최상급·대장 60, 영웅 15→25→40→60)
+  levelCap(m) {
+    const C = this.lvT().caps;
+    if (this.isCaptain(m)) return C ? C.captain : CAPTAIN_CAP;
+    if (m.hcls && this.heroPace()) return Math.max(HERO_PACE.caps[this.heroIdx(m)], m.joinLv || 0);
+    if (m.hcls) return (C ? C.hero : HERO_CAPS)[this.heroCh(m)];
+    return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
+  },
+  heroCaps() { if (this.heroPace()) return HERO_PACE.caps; const C = this.lvT().caps; return C ? C.hero : HERO_CAPS; },
+  // 이 영웅이 장을 마치며 거칠 레벨 상한 (화면 글: 영입 안내 「레벨 상한(10→15→20→60)」) — 장 수(2장 체계·3장 판)·idx2·합류 레벨을 heroNextCap 과 같은 식으로.
+  // 오르지 않는 장은 건너뛴다 (합류 Lv18 영웅: 18→20→60)
+  heroCapsOf(m) {
+    if (!m.hcls || !m.hero || !HEROES[m.hero]) return this.heroCaps();
+    const C = this.heroPace() ? null : (this.lvT().caps ? this.lvT().caps.hero : HERO_CAPS), out = [];
+    for (let j = 0; j <= this.heroStoryLength(m); j++) {
+      const cap = C ? C[Math.min(j, C.length - 1)] : Math.max(HERO_PACE.caps[this.heroIdxOf(m.hero, j)], m.joinLv || 0);
+      if (cap != null && (!out.length || cap > out[out.length - 1])) out.push(cap);
+    }
+    return out;
+  },
+  // 직업 단계 t(0 기본 · 1 상급 · 2 최상급)의 레벨 상한 — 이 판의 표 (새 규칙 판 [10,20,60], 옛 판 UNIT_TIERS 10·20·30). 화면의 직업 나무 제목도 이것을 읽는다
+  tierCap(t) { const C = this.lvT().caps; return C ? C.unit[t] : UNIT_TIERS[t].cap; },
   classTier(m) { return m.master ? 2 : m.adv ? 1 : 0; },
   atCap(m) { return m.level >= this.levelCap(m); },
   growthOf(m) {
-    if (this.isCaptain(m)) return { ...CAPTAIN_CLASSES[m.cap].growth };
+    // v2 판: 대장·영웅은 굴리지 않는다 (unitGv — 성능에 맞춘 보장 값). capMul 은 측정용 손잡이 (기본 1 = 지금 수치 그대로)
+    const cm = this.state && this.state.unitRule === 2 && typeof UNIT_RULES !== 'undefined' ? UNIT_RULES.capMul : 1;
+    if (this.isCaptain(m)) { const g = { ...CAPTAIN_CLASSES[m.cap].growth }; if (cm !== 1) Object.keys(g).forEach((k) => { g[k] *= cm; }); return g; }
     if (m.hcls) {
       // 특별 용병: 이야기를 진행할수록 성장률이 대장 수준으로 오른다
-      const k = HERO_GROWTH[this.heroCh(m)], g = {};
-      Object.entries(HERO_CLASSES[m.hcls].growth).forEach(([key, v]) => { g[key] = v * k; });
+      const k = this.heroPace() ? HERO_PACE.growth[this.heroIdx(m)] : HERO_GROWTH[this.heroCh(m)], g = {};
+      Object.entries(HERO_CLASSES[m.hcls].growth).forEach(([key, v]) => { g[key] = v * k * cm; });
       return g;
     }
     const g = { ...CLASSES[m.cls].growth };
     [m.adv && ADV_CLASSES[m.adv], m.master && MASTER_CLASSES[m.master]].filter(Boolean)
       .forEach((c) => Object.entries(c.growth).forEach(([k, v]) => { g[k] = (g[k] || 0) + v; }));
+    // 자질 (js/unit_rules.js): 기본·상급·마스터 성장 합 전체에 곱한다. 자질이 없으면 C(×1) — 읽을 때만의 기본값
+    // v2 범용 특성 대기만성·조숙: Lv20 미만 early, 이상 late (오르기 전 레벨 기준)
+    let am = this.aptMul(m);
+    if (this.hasFx(m)) am *= this.traitFx(m, m.level < 20 ? 'early' : 'late');
+    if (am !== 1) Object.keys(g).forEach((k) => { g[k] *= am; });
     return g;
   },
 
-  levelUp(m, silent) {
+  // r: 대장 성장 굴림의 난수열. 임무에서 돌아와 오르는 레벨은 임무·단원별 난수열을 받는다 (Q35, js/contract.js missionRng)
+  levelUp(m, silent, r = Math.random) {
     const g = this.growthOf(m);
     m.level++;
     m.grow = m.grow || { str: 0, dex: 0, int: 0, hp: 0 };
@@ -207,7 +678,7 @@ const Game = {
       let gain;
       if (this.isCaptain(m)) {
         // 대장: 성장률이 보장되고, 운이 좋으면 더 오른다
-        gain = Math.floor(g[k]) + (Math.random() < g[k] % 1 ? 1 : 0) + (Math.random() < 0.15 ? 1 : 0);
+        gain = Math.floor(g[k]) + (r() < g[k] % 1 ? 1 : 0) + (r() < 0.15 ? 1 : 0);
       } else {
         // 대원: 직업 성장률대로 정확히 오른다
         m.grow[k] += g[k] || 0;
@@ -245,33 +716,129 @@ const Game = {
     if (this.isCaptain(m)) return [];
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls];
-      return [{ key: `hero:${m.hcls}`, name: H.name, skill: H.skill, fx: H.fx, scale: 1 + this.heroCh(m) * 0.25 }];
+      const out = [{ key: `hero:${m.hcls}`, name: H.name, skill: H.skill, fx: H.fx, scale: 1 + this.heroCh(m) * 0.25 }];
+      // 영웅 개편 판: 1장 전용 옵션이 굴림에서 거드는 의뢰 종류 +10% (HERO_REWARDS.roll)
+      const R = this.heroRewards(m);
+      if (R && R.roll && this.heroCh(m) >= 1) out.push({ key: `gear:${m.hcls}`, name: R.opt.name, skill: R.opt.name, fx: { self: { types: Object.fromEntries(R.roll.map((t) => [t, 0.1])) } } });
+      return out;
     }
     const c = this.currentClass(m);
     return [{ key: c.key, name: c.name, skill: c.skill, fx: c.fx }];
   },
-  // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브
+  // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 특기?], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
+  // c: 그 단원이 서는 용병단 (없으면 지금 소속). 부관 키트는 특별 용병(aideActs)·세력 정예(eliteAideBasic + ELITE_AIDE 특기)가 부관 칸에 설 때만.
+  // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)는 대장만 (P3).
+  // p (P2, 설계안 §2.1·§5): 전투 패시브 목록 — 대장 lead.p, 부관 키트(특별 용병 HERO_P·정예 ELITE_AIDE_P) + 정예의 대원 패시브,
+  // 대원(정예·대리 부관 포함) 상급 p + 최상급 p (누적, Q8). 대원 칸의 특별 용병은 패시브 없음 (지금 acts·fx 만)
+  kitOf(m, c) {
+    // 궁극기 (P3, §3): 대장만 — { key: 대장 키, pow: Lv20 각성 ×ULT_TUNE.awaken (Q6) }. 엔진은 CAPTAIN_ULT[key] 의 수를 읽는다
+    if (this.isCaptain(m)) {
+      const C = CAPTAIN_CLASSES[m.cap];
+      return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [], ult: C.ult ? { key: m.cap, pow: m.level >= CAPTAIN_AWAKEN ? ULT_TUNE.awaken : 1 } : null };
+    }
+    const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
+    if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: this.heroActs(m, kit), aide, kit, p: [...(kit && H.p ? [H.p] : []), ...this.heroPassives(m)] }; }
+    const b = this.currentClass(m).b;
+    const p = this.memberPassives(m);
+    // 정예의 부관 패시브는 앞에 둔다: 노림(prefer)은 뒤의 것이 이기므로, 대원이 전직으로 고른 노림(예: 천공 사수 큰 적)이 세력 기본 노림을 대신한다
+    if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
+    return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
+  },
+  // 영웅 풀 고르기 (주인 12-05 「이상한 등장조건 붙이지 말고 등장 타이밍에 완전히 랜덤」): 등장 시점은 등급 E·D·C·B·A 하나씩(5번),
+  // 4명이면 D 나 B 시점 하나를 빼고, 6명이면 C 나 B 에 한 번 더 (4/5/6 = 25/50/25%). 시점마다 17명 가운데 아무나 하나 (겹치지 않게만) —
+  // 영웅마다 정해 둔 등급 띠(HEROES.unlock)·직업 겹침·세력 겹침·치유 필수 조건은 쓰지 않는다. 결과 [{ k, at }] (at = 등장 등급 1..5)
+  heroPlan(seed) {
+    if (Array.isArray(HERO_PACE.pool)) return HERO_PACE.pool.filter((k) => HEROES[k]).map((k) => ({ k, at: HEROES[k].unlock }));
+    let a = seed >>> 0;
+    const r = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const left = Object.keys(HEROES);
+    const u = r(), n = u < 0.25 ? 4 : u < 0.75 ? 5 : 6;
+    const at = [1, 2, 3, 4, 5];
+    if (n === 4) at.splice(r() < 0.5 ? 1 : 3, 1);
+    if (n === 6) at.push(r() < 0.5 ? 3 : 4);
+    at.sort((x, y) => x - y);
+    return at.map((b) => ({ k: left.splice(Math.floor(r() * left.length), 1)[0], at: b }));
+  },
+  pickHeroPool(seed) { return this.heroPlan(seed).map((x) => x.k); },
+  // 영웅이 오는 등급: 영웅 개편 판은 뽑을 때 정한 시점(s.heroAt), 옛 판·옛 저장은 영웅마다 정한 띠(HEROES.unlock)
+  heroAt(key) { const at = this.state && this.state.heroAt; return at && at[key] != null ? at[key] : HEROES[key].unlock; },
+  // 이 판에 나올 수 있는 영웅 (옛 판·풀 없는 판은 지금 7명)
+  heroKeys() { return (this.state && this.state.heroPool) || HERO_BASE_KEYS; },
+  // 영웅 개편 판의 장 보상 (js/classes.js HERO_REWARDS): 1장 전용 옵션 · 2장 지휘 보조(용병단 오라)·개인 패시브. 칸과 무관하게 켜진다. 옛 판은 없음
+  heroRewards(m) { return this.heroPace() && HERO_PACE.rewards !== false && m.hcls && typeof HERO_REWARDS !== 'undefined' ? HERO_REWARDS[m.hcls] || null : null; },
+  heroPassives(m) {
+    const R = this.heroRewards(m);
+    if (!R) return [];
+    const ch = this.heroCh(m), done = Math.max(ch, this.heroIdx(m) >= 3 ? 3 : 0), out = [];
+    if (done >= 1 && R.opt) out.push(R.opt);
+    if (done >= 2) { if (R.cmd) out.push(R.cmd); if (R.own) out.push(R.own); }
+    return out;
+  },
+  // 영웅의 액티브 [기본기, 특기]: 3장(장 색인 3)을 마치면 HERO_REWARDS.up 덮어쓰기 사본. aideKit — 부관 키트(aideActs) 쪽
+  heroActs(m, aideKit) {
+    const H = HERO_CLASSES[m.hcls], base = aideKit ? H.aideActs : H.acts, R = this.heroRewards(m);
+    if (!R || !R.up || this.heroIdx(m) < 3) return base;
+    return base.map((b, i) => (i === 0 ? { ...b, ...((aideKit && R.up.aideBasic) || R.up.basic) } : { ...b, ...R.up.special }));
+  },
+  // 대원의 전직 패시브: [상급, 최상급] (기본 직업은 없음)
+  memberPassives(m) {
+    const out = [];
+    if (m.adv && ADV_CLASSES[m.adv] && ADV_CLASSES[m.adv].p) out.push(ADV_CLASSES[m.adv].p);
+    if (m.master && MASTER_CLASSES[m.master] && MASTER_CLASSES[m.master].p) out.push(MASTER_CLASSES[m.master].p);
+    return out;
+  },
+  // 부관 키트를 미리 본다 (모집 창·단원 카드): 이 단원이 부관 칸에 서면 쓸 [기본기, 특기]. 부관 키트가 없으면 null
+  aideKitOf(m) {
+    if (!this.hasAideKit(m)) return null;
+    if (m.hcls) return this.heroActs(m, true);
+    return [eliteAideBasic(this.currentClass(m).b), ELITE_AIDE[m.elite].special];
+  },
+  // 부관 칸에 서면 더해지는 전투 패시브 (미리 보기). 없으면 null
+  aidePassiveOf(m) {
+    if (!this.hasAideKit(m)) return null;
+    return (m.hcls ? HERO_CLASSES[m.hcls].p : ELITE_AIDE[m.elite].p) || null;
+  },
+  // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브. 부관 칸이면 부관 키트(aide: true), 아니면 부관 키트 미리 보기(aideKit)를 덧붙인다
   skillsOf(m) {
+    const out = this.skillsBase(m);
+    const kit = this.kitOf(m);
+    if (kit.kit) {
+      out.actives = kit.sk.map((b, i) => ({ name: b.name, battle: describeBattle(b), mission: i === 0 && !m.hcls ? out.actives[0].mission : undefined }));
+      out.aide = true;
+    } else {
+      const ak = this.aideKitOf(m);
+      if (ak) out.aideKit = ak.map((b) => ({ name: b.name, battle: describeBattle(b) }));
+      const ap = this.aidePassiveOf(m);
+      if (ap) out.aidePassive = passiveLine(ap);
+      if (kit.aide) out.standIn = true;
+    }
+    // 전투 패시브 (P2): 대장 lead.p · 대원 전직 패시브 · 부관 키트 패시브 — 화면에 「◇ 이름: 효과 [역할]」
+    const ep = m.elite && kit.kit ? ELITE_AIDE[m.elite].p : null, ownPrefer = (kit.p || []).some((p) => p !== ep && p.prefer);
+    out.passives = (kit.p || []).map((p) => {
+      const line = { ...passiveLine(p), aide: (m.hcls && kit.kit) || p === ep };
+      if (p === ep && p.prefer && ownPrefer) line.desc += ' (노리는 적은 전직 패시브를 따른다)';
+      return line;
+    });
+    return out;
+  },
+  skillsBase(m) {
     const battle = this.battleMode();
     if (this.isCaptain(m)) {
       const C = CAPTAIN_CLASSES[m.cap], k = this.leadScale(m);
       return { actives: C.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-        passive: { name: C.lead.name, desc: `지휘: ${describeLead(C.lead, battle)}${k > 1 ? ' (×1.5)' : ` — Lv.${CAPTAIN_AWAKEN}부터 ×1.5`}`, lead: true } };
+        passive: { name: C.lead.name, desc: `지휘: ${describeLead(C.lead, battle)}${k > 1 ? ' (×1.5)' : ` — Lv.${CAPTAIN_AWAKEN}부터 ×1.5`}`, lead: true },
+        ult: ultLine(m.cap, m.level) };
     }
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls], sc = 1 + this.heroCh(m) * 0.25;
-      return { actives: H.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
+      return { actives: this.heroActs(m, false).map((b) => ({ name: b.name, battle: describeBattle(b) })),
         passive: { name: H.skill, desc: `${describeFx(H.fx, battle)}${sc > 1 ? ` (효과 ×${sc})` : ''}` } };
     }
     const c = this.currentClass(m);
     return { actives: [{ name: c.skill, battle: describeBattle(c.b), mission: describeFx(c.fx, battle) }], passive: null };
   },
-  // 전투에서 쓰는 액티브 스킬 [기본기, 특기?]
-  battleSkillsOf(m) {
-    if (this.isCaptain(m)) return CAPTAIN_CLASSES[m.cap].acts;
-    if (m.hcls) return HERO_CLASSES[m.hcls].acts;
-    return [this.currentClass(m).b];
-  },
+  // 전투에서 쓰는 액티브 스킬 [기본기, 특기?] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
+  battleSkillsOf(m, c) { return this.kitOf(m, c).sk; },
   canPromote(m) { return !this.isCaptain(m) && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
   canMaster(m) { return !this.isCaptain(m) && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
   promote(mercId, key) {
@@ -279,11 +846,13 @@ const Game = {
     const m = s.mercs.find((x) => x.id === mercId);
     const opt = m && !this.isCaptain(m) && PROMOTIONS[m.cls].find((p) => p.key === key);
     if (!m || !opt || !this.canPromote(m) || m.status === 'quest') return;
-    if (s.gold < PROMOTE_COST) return this.toast('금화가 부족합니다.');
-    s.gold -= PROMOTE_COST;
+    const cost = this.promoteCost(1);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
     this.applyPromotion(m, key);
+    if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영 (lvT().bank)
     this.changeMorale(m, 10);
-    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${PROMOTE_COST} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
   promoteMaster(mercId, key) {
@@ -291,11 +860,13 @@ const Game = {
     const m = s.mercs.find((x) => x.id === mercId);
     const mc = m && m.adv && MASTERS[m.adv].find((x) => x.key === key);
     if (!m || !mc || !this.canMaster(m) || m.status === 'quest') return;
-    if (s.gold < MASTER_COST) return this.toast('금화가 부족합니다.');
-    s.gold -= MASTER_COST;
+    const cost = this.promoteCost(2);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
     this.applyMaster(m, key);
+    if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영
     this.changeMorale(m, 15);
-    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${MASTER_COST} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
   applyPromotion(m, key) {
@@ -316,7 +887,10 @@ const Game = {
   leadScale(m) { return m.level >= CAPTAIN_AWAKEN ? 1.5 : 1; },
 
   // ───────── 컨디션: 피로 / 사기 / 관계 ─────────
-  changeMorale(m, d) { m.morale = clamp(Math.round((m.morale ?? 65) + d), 0, 100); },
+  changeMorale(m, d) {
+    if (d && this.hasFx(m)) d *= this.traitFx(m, d < 0 ? 'moraleLoss' : 'moraleGain');
+    m.morale = clamp(Math.round((m.morale ?? 65) + d), 0, 100);
+  },
   moraleState(m) {
     if (m.morale >= 80) return { label: '의욕적', cls: 'm-high', mul: 1.1 };
     if (m.morale >= 45) return { label: '보통', cls: 'm-mid', mul: 1 };
@@ -336,7 +910,7 @@ const Game = {
   },
   friendsOf(m) { return this.state.mercs.filter((x) => x.id !== m.id && this.rel(m, x) >= FRIEND_REL); },
   rivalsOf(m) { return this.state.mercs.filter((x) => x.id !== m.id && this.rel(m, x) <= RIVAL_REL); },
-  traitsClash(a, b) { return TRAIT_CLASH.some(([x, y]) => (a.trait === x && b.trait === y) || (a.trait === y && b.trait === x)); },
+  traitsClash(a, b) { return TRAIT_CLASH.some(([x, y]) => (this.hasTrait(a, x) && this.hasTrait(b, y)) || (this.hasTrait(a, y) && this.hasTrait(b, x))); },
 
   feastCost() { return 20 + 15 * this.state.mercs.filter((m) => m.status !== 'quest').length; },
   feastReady() { return this.state.day - (this.state.lastFeast ?? -99) >= 7; },
@@ -355,15 +929,46 @@ const Game = {
     this.saveManagement();
   },
 
-  // 레벨업 했으면 true
-  gainExp(m, amount) {
-    if (m.trait === 'genius') amount = Math.round(amount * 1.5);
+  // 길드 기대 레벨 (「선배들의 지도」, js/classes.js LEVEL_TUNING.catchUp): 등급과 등급 안 명성 진행도로 오르고, S 이후엔 날짜로 오른다
+  // 새 규칙 판은 등급별 표(catchUp.parTable: F2 E4 D6 C8 B11 A20 S36)를 등급 안 명성 진행도로 보간한다
+  parLevel() {
+    const s = this.state, T = this.lvT().catchUp, i = this.rankIndex(), nx = RANKS[i + 1], tab = T.parTable;
+    const at = (k) => tab[Math.min(k, tab.length - 1)];
+    if (!nx) {
+      const since = s.sDay == null ? 0 : Math.max(0, s.day - s.sDay);
+      return Math.min(T.parMax, (tab ? at(i) : T.parBase + T.parPerRank * i) + (T.postSDays > 0 ? since / T.postSDays : 0));
+    }
+    const frac = clamp((s.rep - RANKS[i].rep) / (nx.rep - RANKS[i].rep), 0, 1);
+    if (tab) return Math.min(T.parMax, at(i) + (at(i + 1) - at(i)) * frac);
+    return Math.min(T.parMax, T.parBase + T.parPerRank * (i + frac));
+  },
+  // 경험치 배율 (1 = 없음). src: 'mission' | 'training' | 'event' — 대장은 받지 않는다
+  // 새 규칙 판(catchUp.captain): 대장도 기대 레벨 − captain 까지 받는다
+  // 새 규칙 판(facT().training.mentorGap): 대장 아닌 대원은 훈련장이 넓힌 기대 레벨(mentorPar)을 쓴다 — 예비·4·5번째 용병단이 주력을 따라간다
+  catchUpMul(m, src) {
+    const T = this.lvT().catchUp, cap = this.isCaptain(m);
+    if (!(T.perLevel > 0) || !src || !T.src[src] || (cap && T.captain == null)) return 1;
+    const gap = (cap ? this.parLevel() - T.captain : this.mentorPar()) - m.level;
+    return gap > 0 ? Math.min(T.max, 1 + T.perLevel * gap) : 1;
+  },
+  // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp). src: 경험치 출처 (catchUpMul)
+  // 새 규칙 판(lvT().bank): 상한에서 넘친 경험치를 bank 레벨치까지 m.xpBank 에 모아 두고, 상한이 풀리면(승급 등) 다음 gainExp 에서 더한다
+  gainExp(m, amount, r, src) {
+    const cu = this.catchUpMul(m, src);
+    if (cu > 1) amount = Math.round(amount * cu);
+    if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
+    if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
     m.exp += amount;
+    if (m.xpBank && !this.atCap(m)) { m.exp += m.xpBank; m.xpBank = 0; }
     let leveled = false;
     while (m.exp >= this.expToNext(m)) {
-      if (this.atCap(m)) { m.exp = this.expToNext(m) - 1; break; } // 레벨 상한: 전직해야 더 자란다
+      if (this.atCap(m)) { // 레벨 상한: 전직해야 더 자란다
+        const bank = this.lvT().bank;
+        if (bank > 0) m.xpBank = Math.min(Math.round(bank * this.expToNext(m)), (m.xpBank || 0) + m.exp - (this.expToNext(m) - 1));
+        m.exp = this.expToNext(m) - 1; break;
+      }
       m.exp -= this.expToNext(m);
-      this.levelUp(m);
+      this.levelUp(m, false, r);
       leveled = true;
     }
     return leveled;
@@ -376,29 +981,55 @@ const Game = {
   },
   eff(m, stat) { return m[stat] + this.equipBonus(m, stat); },
 
+  // 새 규칙 판(lvT().wage): L > from 이면 w(from) + 레벨당 unit/captain — L20 위는 기울기만 (제곱식이 L50 에서 주급을 3배로 부풀리지 않게)
   wage(m) {
-    const L = m.level;
-    let w = (this.isCaptain(m) ? 20 + L * 12 + L * L * 0.45 : 8 + L * 7 + L * L * 0.3) * (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
-    if (m.trait === 'greedy') w *= 1.3;
-    if (m.trait === 'diligent') w *= 0.8;
+    const W = this.lvT().wage, cap = this.isCaptain(m), L = W && m.level > W.from ? W.from : m.level;
+    let w = (cap ? 20 + L * 12 + L * L * 0.45 : 8 + L * 7 + L * L * 0.3) + (L < m.level ? (cap ? W.captain : W.unit) * (m.level - L) : 0);
+    w *= (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
+    if (this.hasTrait(m, 'greedy')) w *= 1.3;
+    if (this.hasTrait(m, 'diligent')) w *= 0.8;
+    if (this.hasFx(m)) w *= this.traitFx(m, 'wage');
     return Math.round(w);
   },
-  hireCost(m) { return this.wage(m) * (m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2); },
+  // 일반 대원에 자질·특성이 있으면 (§2.3 「고용비는 주급과 따로」) 특성을 뺀 주급 × 신병 2 / 숙련병 3 을 기본값으로
+  // × 자질 배율 × 특성 무리 배율 (js/unit_rules.js, §3). 탐욕·성실은 주급에서 이미 갈리므로 기본값에는 넣지 않는다. 없으면(C·평범) 지금 값 그대로
+  hireCost(m) {
+    const mul = m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2;
+    if (!this.isOrdinaryUnit(m) || (!m.apt && m.gv == null && (!m.trait || m.trait === 'none'))) return this.wage(m) * mul;
+    return Math.round(this.wage({ ...m, trait: 'none', trait2: null, trait3: null }) * mul * this.natureCostMul(m));
+  },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
-    return clamp(2 + this.state.facilities.tavern + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0), 2, UNIT_TIERS[0].cap);
+    // 명소 (기사 훈련장: 그 지역에 본거지·지부가 있고 우호 45+ 면 +1)
+    return clamp(Math.max(this.lateFloor('vet'), 2 + this.state.facilities.tavern * this.facT().tavern.vet + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + this.lmRecruitLevel()), 2, this.lateCap('vet'));
+  },
+  // 숙련병 만들기: 기본 상한(10)을 넘는 레벨(새 규칙 판의 lateCaps.vet)은 세력 정예처럼 승급된 채로 온다. 10 이하는 makeUnit 그대로
+  makeVeteran(cls, level, r = Math.random, nat) {
+    const c0 = this.tierCap(0), c1 = this.tierCap(1);
+    if (level <= c0) return this.makeUnit(cls, level, r, nat);
+    const pk = (a) => a[Math.floor(r() * a.length)];
+    const m = this.makeUnit(cls, c0, r, nat);
+    this.applyPromotion(m, pk(PROMOTIONS[cls]).key);
+    while (m.level < Math.min(level, c1)) this.levelUp(m, true, r);
+    if (level > c1) { this.applyMaster(m, pk(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true, r); }
+    return m;
   },
   unitHireCost(cls, veteran) { return this.hireCost({ role: 'unit', cls, level: veteran ? this.veteranLevel() : 1, trait: 'none' }); },
   hireUnit(cls, veteran) {
     const s = this.state;
     if (!CLASSES[cls]) return;
-    if (this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.unitHireCost(cls, veteran);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
-    const m = this.makeUnit(cls, veteran ? this.veteranLevel() : 1);
+    // 자질 규칙 판: 만들 때 한 번 자질·특성을 굴린다 (소금 주사위 — 세계 난수를 더 쓰지 않는다). baseMerc 가 s.nextId 를 새 대원 id 로 쓴다
+    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
+    // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
+    const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
+    const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
     s.mercs.push(m);
-    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
+    const natText = nat ? `, ${m.gv != null ? `성장률 ${this.unitApt(m)}(${m.gv})` : `자질 ${m.apt}`}${this.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}` : '';
+    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
     this.saveManagement();
     return m;
   },
@@ -408,14 +1039,15 @@ const Game = {
     const w = type ? QUEST_TYPES[type].weights : { str: 1, dex: 1, int: 1, hp: 0.1 };
     let p = this.eff(m, 'str') * w.str + this.eff(m, 'dex') * w.dex + this.eff(m, 'int') * w.int
       + this.eff(m, 'maxHp') * w.hp + m.level * 3;
-    if (m.trait === 'brave') p *= 1.1;
-    if (m.trait === 'coward') p *= 0.9;
+    if (this.hasTrait(m, 'brave')) p *= 1.1;
+    if (this.hasTrait(m, 'coward')) p *= 0.9;
+    if (this.hasFx(m)) p *= this.traitFx(m, 'power', type);
     if (m.trait === 'berserker') p *= 1.25;
     if (m.trait === 'arcane') p *= type === 'magic' ? 1.35 : 1.1;
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) p *= 1.2;
     if (m.trait === 'northknight') p *= 1.05;
     if (m.trait === 'warcry') p *= 1.15;
-    if (m.awakened) p *= 1.15;
+    p *= this.heroMul(m);
     // 직업 계통 스킬
     let bonus = 0;
     this.classChain(m).forEach((c) => {
@@ -466,10 +1098,12 @@ const Game = {
       if (lead && lead.party) applyFx(lead.party, this.leadScale(m));
     });
     mods.days = Math.max(-2, mods.days);
-    if (has((m) => m.trait === 'lucky')) mods.success += 0.05;
+    if (has((m) => this.hasTrait(m, 'lucky'))) mods.success += 0.05;
+    // 범용 특성의 파티 덤 (v2 판 대원만 — 옛 판은 0)
+    party.forEach((m) => { mods.success += this.traitAdd(m, 'success'); mods.gold += this.traitAdd(m, 'gold'); });
     if (has((m) => m.trait === 'hawkeye')) mods.success += 0.08;
     if (has((m) => m.trait === 'saint')) { mods.death = 0; mods.injury *= 0.7; }
-    if (has((m) => m.trait === 'greedy')) mods.gold += 0.1;
+    if (has((m) => this.hasTrait(m, 'greedy'))) mods.gold += 0.1;
     if (has((m) => m.trait === 'shadow')) mods.gold += 0.25;
     if (has((m) => m.trait === 'captain')) { mods.gold += 0.15; mods.noMoraleLoss = true; }
     if (has((m) => m.trait === 'broker')) mods.gold += 0.1;
@@ -482,7 +1116,8 @@ const Game = {
     const s = this.state;
     const m = s.recruits.find((r) => r.id === id);
     if (!m) return;
-    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast('숙소가 가득 찼습니다. 숙소를 증축하세요.');
+    if (m.elite && this.totalWarFoe && this.totalWarFoe(m.elite)) return this.toast(`${FACTIONS[m.elite].name}${josa(FACTIONS[m.elite].name, '과', '와')} 전면전 중이라 그 정예는 영입할 수 없습니다.`);
+    if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.hireCost(m);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
@@ -494,7 +1129,7 @@ const Game = {
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${cost} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,
-        foot: `이야기를 진행할수록 레벨 상한(${HERO_CAPS.join('→')})과 성장률, 고유 스킬이 강해집니다.` });
+        foot: `이야기를 진행할수록 레벨 상한(${this.heroCapsOf(m).join('→')})과 성장률, 고유 스킬이 강해집니다.` });
     } else if (this.isCaptain(m)) {
       this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${cost} 금화)`, 'good');
     } else {
@@ -520,6 +1155,7 @@ const Game = {
 
   returnEquipment(m) {
     Object.keys(m.equip).forEach((slot) => {
+      if (slot === 'sig') return;   // 영웅 전용 장비는 그 영웅과 함께 남는다 (영웅 개편 판)
       if (m.equip[slot]) { this.state.inventory.push(m.equip[slot]); m.equip[slot] = null; }
     });
   },
@@ -539,16 +1175,17 @@ const Game = {
   },
 
   // ───────── 장비 / 상점 ─────────
-  makeItem(base, tier) {
+  // r: 난수열 (상점은 세계 난수, 임무 전리품은 임무 시드의 난수열 — Q35)
+  makeItem(base, tier, r = Math.random) {
     const b = ITEM_BASES[base], t = TIERS[tier];
     const bonus = {};
     let anyStat = null;
     Object.entries(b.bonus).forEach(([k, v]) => {
-      const stat = k === 'any' ? (anyStat = pick(['str', 'dex', 'int'])) : k;
-      bonus[stat] = (bonus[stat] || 0) + Math.max(1, Math.round(v * t.mul * (0.9 + Math.random() * 0.2)));
+      const stat = k === 'any' ? (anyStat = pickBy(r, ['str', 'dex', 'int'])) : k;
+      bonus[stat] = (bonus[stat] || 0) + Math.max(1, Math.round(v * t.mul * (0.9 + r() * 0.2)));
     });
     const name = base === 'ring' ? `${t.name} ${STAT_NAMES[anyStat]}의 반지` : `${t.name} ${b.name}`;
-    return { id: this.state.nextId++, base, slot: b.slot, tier, name, bonus, price: Math.round(t.price * (0.9 + Math.random() * 0.2)) };
+    return { id: this.state.nextId++, base, slot: b.slot, tier, name, bonus, price: Math.round(t.price * (0.9 + r() * 0.2)) };
   },
 
   makeUniqueItem(def) {
@@ -556,15 +1193,15 @@ const Game = {
   },
 
   shopMaxTier() {
-    return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= 3 ? 1 : 0), 1, 5);
+    return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= this.facT().forge.tierAt ? 1 : 0), 1, 5);
   },
-  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * 0.04 - (this.perk('cities') ? 0.15 : 0))); },
-  sellPrice(item) { return Math.round(item.price * 0.4); },
+  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * this.facT().forge.cut - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
+  sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * this.lmSellMul()); }, // 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
 
   refreshShop() {
     const s = this.state;
     const maxTier = this.shopMaxTier();
-    const count = 4 + s.facilities.forge;
+    const count = this.facT().forge.shelf[0] + this.facT().forge.shelf[1] * s.facilities.forge;
     s.shop = [];
     // 단원 직업에 맞는 무기를 하나는 꼭 진열
     const classes = s.mercs.map((m) => m.cls);
@@ -597,6 +1234,46 @@ const Game = {
     s.inventory = s.inventory.filter((x) => x.id !== itemId);
     this.log(`${it.name}${josa(it.name, '을', '를')} 팔았습니다. (+${price} 금화)`);
     this.saveManagement();
+  },
+
+  // ───────── 장비 단련 (후반 금화 소모처, docs/plans/2026-11-30_late_gold_sinks.md ①) ─────────
+  // 전설(5등급) 장비만, 최대 REFINE_MAX 단계. k 단계: 처음 능력치 × (1 + 0.05k). 처음 능력치는 첫 단련 때 it.base0 에 남긴다.
+  // 값: 등급 정가 × 0.5 × 1.5^k (전설 1,600 → 800 · 1,200 · 1,800 · 2,700 · 4,050). 팔 때 값(item.price)은 그대로.
+  // 세력에서 빌린 장비, 출격 중인 단원의 장비(장착 잠금과 같은 규칙)는 단련할 수 없다. 난수를 쓰지 않는다.
+  // 저장 호환: it.ref · it.base0 · stats.refines 는 없어도 된다 (옛 저장 그대로).
+  REFINE_MAX: 5,
+  refineCost(it) { return Math.round(TIERS[it.tier].price * 0.5 * Math.pow(1.5, it.ref || 0) * this.lmRefineMul()); },   // 명소 (왕립 룬석 광산 -15%)
+  // 길드가 가진 장비(창고 또는 단원이 착용) 와 그 착용자
+  ownedItem(itemId) {
+    const s = this.state;
+    const it = s.inventory.find((x) => x.id === itemId);
+    if (it) return { item: it, merc: null };
+    for (const m of s.mercs) for (const slot of Object.keys(m.equip || {})) if (m.equip[slot] && m.equip[slot].id === itemId) return { item: m.equip[slot], merc: m };
+    return null;
+  },
+  // 단련할 수 있는 장비인가 (금화는 따로 본다)
+  canRefine(itemId) {
+    const o = this.ownedItem(itemId);
+    if (!o) return false;
+    const it = o.item;
+    if (it.tier !== 5 || it.loan || (it.ref || 0) >= this.REFINE_MAX) return false;
+    return !(o.merc && o.merc.status === 'quest' && this.equipGuard !== false);
+  },
+  refine(itemId) {
+    const s = this.state;
+    if (!this.canRefine(itemId)) return false;
+    const it = this.ownedItem(itemId).item;
+    const cost = this.refineCost(it);
+    if (s.gold < cost) { this.toast('금화가 부족합니다.'); return false; }
+    s.gold -= cost;
+    it.base0 = it.base0 || { ...it.bonus };
+    it.ref = (it.ref || 0) + 1;
+    Object.keys(it.base0).forEach((k) => { it.bonus[k] = Math.round(it.base0[k] * (1 + 0.05 * it.ref)); });
+    it.name = `${it.name.replace(/ \+\d+$/, '')} +${it.ref}`;
+    s.stats.refines = (s.stats.refines || 0) + 1;
+    this.log(`${it.name}${josa(it.name, '으로', '로')} 단련했습니다. (-${cost} 금화)`);
+    this.saveManagement();
+    return true;
   },
 
   buyHerb() {
@@ -656,19 +1333,28 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    const heal = (1 + s.facilities.infirmary * 0.5) * (this.perk('church') ? 1.5 : 1);
+    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (숙소 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
+    const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
+    const heal = (1 + s.facilities.infirmary * FI.heal) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
+    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (숙소와 더함, 다친 단원도)
+    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 숙소 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
+    // 새 규칙 판: 레벨 몫 훈련의 천장 (그날 아침 기준 — 레벨 몫 훈련만. 선배 지도의 mentorPar 는 경험치를 받을 때마다 그때의 천장을 다시 잰다)
+    const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
-      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - (m.status === 'injured' ? 10 : 15 + s.facilities.dorm * 2));
-      if (m.status !== 'quest' && idleDays > 7 && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
+      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - ((m.status === 'injured' ? 10 : 15 + s.facilities.dorm * FD.rest) + homeRest) * (this.hasFx(m) ? this.traitFx(m, 'rest') : 1));
+      if (m.status !== 'quest' && idleDays > 7 && !calm && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
       else if (m.morale > 80) this.changeMorale(m, -2);
       else if (m.morale > 70) this.changeMorale(m, -1);
       else if (m.morale < 55) this.changeMorale(m, 1);
       if (m.status === 'injured') {
-        m.injury -= heal * (m.trait === 'sturdy' ? 1.5 : 1);
+        m.injury -= heal * (this.hasTrait(m, 'sturdy') ? 1.5 : 1) * (this.hasFx(m) ? this.traitFx(m, 'heal') : 1);
         if (m.injury <= 0) { m.injury = 0; m.status = 'idle'; this.log(`${m.name}${josa(m.name, '이', '가')} 부상에서 회복했습니다.`); }
-      } else if (m.status === 'idle' && s.facilities.training > 0) {
-        this.gainExp(m, Math.round(s.facilities.training * 5 * (m.trait === 'lazy' ? 0.5 : 1)));
+        // 재활 (그날 다쳐 있던 단원). 대장의 레벨업 굴림은 날·단원별 난수열 — 세계 난수(Math.random)가 의무실 단계로 갈리지 않게
+        if (rehab) this.gainExp(m, this.trainXpOf(m, ceil), Stats.rng(Stats.mix(s.day, 0x726568, m.id)), 'training');
+      } else if (m.status === 'idle' && trainLv > 0) {
+        this.gainExp(m, this.trainXpOf(m, ceil), undefined, 'training');
       }
     });
 
@@ -683,8 +1369,13 @@ const Game = {
     }
 
     this.fillContracts(false);
-    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign)) this.fillContracts(true);
+    // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
+    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
+    this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
+    this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
 
+    this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
+    if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
       this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');
@@ -694,13 +1385,16 @@ const Game = {
       this.refreshShop();
       if (RANKS[newRank].name === 'S' && !s.won) { s.won = true; s.pendingReports.push({ special: 'win' }); }
     }
+    // 처음 S 에 닿은 날 (길드 기대 레벨, parLevel). sDay 가 없는 옛 저장은 불러온 뒤 첫날에 적힌다 (불러오기는 저장을 바꾸지 않는다 — 그때까지 parLevel 은 S 진입 그대로)
+    if (newRank === RANKS.length - 1 && s.sDay == null) s.sDay = s.day;
     this.checkHeroes();
     this.checkCaptains();
     this.checkBosses();
 
     // 파산 판정
     // 전투 모드는 빚이 한 주 급료(DEBT_WEEKS)까지는 버틴다 (예전 'roll' 은 -300)
-    if (s.gold < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
+    // 같은 날 엔딩으로 끝났으면 (s.ending) 파산·빈 길드로 덮어쓰지 않는다
+    if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
       s.over = 'bankrupt';
       s.pendingReports.push({ special: 'bankrupt' });
     } else if (s.mercs.length === 0 && !s.companies.some((c) => !c.own) && s.gold < 60) {

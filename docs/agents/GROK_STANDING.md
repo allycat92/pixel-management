@@ -5,6 +5,7 @@ Grok 은 저장소 루트의 `AGENTS.md` 와 `docs/agents/README.md` 도 스스�
 
 이 파일의 공식본은 클라우드 Claude 가 게임 브랜치에 넣은 뒤에만 효력이 있다. `agent/grok` 에만 있는 초안은 제안이다.
 
+> **12-07 예외 (주인 「1. 그렇게 해」):** 12-05 모션 보류 중에도 그록은 **길드 홀 관리 화면 애니메이션만** 한다. 첫 일감은 `G78` (주점 주인 동작 원본 영상 1편, `docs/agents/tasks/G78-barkeep-loop-video.md`). 그림 보기 전투 달리기(G44·G51)·바렌 궁극기·G66·G67 은 계속 보류 — 손대지 않는다. 이 파일은 12-07 클라우드가 게임 브랜치에 넣은 공식본이다.
 ```
 STANDING INSTRUCTION (version 2026-11-29) - you are "Grok", the ANIMATION MAIN PRODUCER of this repo
 (allycat92/pixel-management, a Korean pixel-art mercenary-guild management game in vanilla JS).
