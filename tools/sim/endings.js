@@ -27,7 +27,9 @@
 //     단계별 재생 해시·저장 왕복·쓰러뜨린 간부의 다음 대진·토벌대 없음 대참사·옛 규칙 결전 재생을 본다 (저장의 규칙을 따르므로 스위치와 상관없이 같은 길)
 //   scout (스카우팅 영입 P1, docs/plans/2026-12-07_scouting_recruit.md §4.8·§4.10) 고정 굴림: 스위치와 상관없이 SCOUT_KNOBS on 묶음(개성화 v2 + rule 8)으로 봇 판
 //     (base·fill 120일)을 돌려 같은 주 scoutWeekly 를 다시 해도 같은 지원자, 저장 왕복, 영입한 대원 gv·특성·승급 갈래·이름 = 지원자, 지원자 만들기·뒷조사·
-//     수소문·스카우트·영입·카드 펼침이 Math.random 을 부르지 않음(호출 수 감시), 같은 시드 두 번 같은 결과, 끈 판(시험판 조합)에는 s.scout·JSON scout 가 없음
+//     수소문·스카우트·영입·카드 펼침이 Math.random 을 부르지 않음(호출 수 감시), 같은 시드 두 번 같은 결과, 끈 판(시험판 조합)에는 s.scout·JSON scout 가 없음.
+//     (P1.5 길드 스태프) base 봇 판에 s.staff·JSON scout.staff, 스태프 카드·뒷조사·고용·정산 함수도 Math.random 없음, 고용 수 = JSON hires, 봇 상한·효과 있는 역할·열린 자리만,
+//     저장 왕복에 s.staff 그대로, 스태프만 끈 짝 (c0, {"on":true,"staff":{"on":false}}) 은 스카우팅 판이지만 s.staff·scout.staff 가 없음
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -551,11 +553,13 @@ const U = {
   scout() {
     const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
     const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre);
+    const C0 = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true,"staff":{"on":false}};\n`);   // (P1.5) 스태프만 끈 짝
     const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
-    const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand'];
+    const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
+      'staffScoutHome', 'staffScoutSend', 'makeStaffCard', 'staffInspect', 'scoutHireStaff', 'staffPayday', 'staffAsk', 'staffBand'];   // (P1.5) 길드 스태프
     const game = (script, scoutBot, days, watch) => {
       let G = null, ctx = null, calls = 0;
-      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0 };
+      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0, staffHires: 0 };
       const r = run(1000, days, 'all', { script, scoutBot, resolve: 'roll',
         onStart(g, c) {
           G = g; ctx = c;
@@ -568,6 +572,7 @@ const U = {
               const c0 = calls, p = name === 'scoutHire' ? JSON.parse(JSON.stringify(this.scoutFind(a[0]) || null)) : null;
               const out = f.apply(this, a);
               st.fnCalls++;
+              if (name === 'scoutHireStaff' && out) st.staffHires++;
               if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0;
               if (p && out) {
                 st.hires++;
@@ -610,7 +615,16 @@ const U = {
       A.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
       check(reload(A.G) && A.G.state.scoutRule === 1 && A.G.state.scout && A.G.state.scout.list.length === s.scout.list.length, 'scout: save / load round trip keeps s.scout');
     }
-    out.push(`base: hire ${J.hire} (fill ${J.n.fill}, swap ${J.swap}) · send ${J.n.send} · inspect ${J.n.inspect} · refresh ${J.n.refresh} · lastFill D${J.lastFill} · gold ${A.r.gold}`);
+    // (P1.5) 길드 스태프: s.staff 판이고 JSON 에 scout.staff, 봇 고용 = 게임 기록, 상한·효과 있는 역할·열린 자리만 (저장 왕복은 위 reload 가 s 전체를 견줌)
+    {
+      const S = J && J.staff, cap = V(A.ctx, 'SCOUT_RULES.staff.botCap'), live = V(A.ctx, 'SCOUT_RULES.staff.live');
+      check(!!s.staff && !!S && S.hires === A.st.staffHires && S.n === Object.keys(s.staff).length, 'scout: staff game has s.staff and a scout.staff JSON block (hires = scoutHireStaff calls)', JSON.stringify(S));
+      check(S && S.maxN <= cap && Object.keys(s.staff).every((k) => live.includes(k) && A.G.staffSeatOpen(k)) && s.scout.staffCards.every((c) => live.includes(c.role)),
+        'scout: staff bot stays under botCap, staff only in live roles with an open seat, cards only for live roles', `${S && S.maxN}/${cap} ${Object.keys(s.staff).join(',')}`);
+      check(S && S.wageSum >= 0 && A.G.paydayTotal() === A.G.weeklyWageTotal() + A.G.weeklyUpkeepTotal() + A.G.backPayTotal() + A.G.staffWageTotal(), 'scout: paydayTotal includes the staff wage');
+    }
+    out.push(`base: hire ${J.hire} (fill ${J.n.fill}, swap ${J.swap}) · send ${J.n.send} · inspect ${J.n.inspect} · refresh ${J.n.refresh} · lastFill D${J.lastFill} · gold ${A.r.gold}`
+      + (J.staff ? ` · staff ${J.staff.hires} hired (max ${J.staff.maxN}, first D${J.staff.first}, inspect ${J.staff.nInspect}, wage ${J.staff.wageSum}, left ${J.staff.left})` : ''));
     // 2. 같은 시드 두 번: 같은 결과 (지원자는 소금 주사위, 봇은 난수 없음)
     const B = game(SCOUT, 'base', 120, false);
     check(JSON.stringify(B.r) === JSON.stringify(A.r), 'scout: the same seed twice gives the same game');
@@ -621,6 +635,11 @@ const U = {
     // 4. 끈 판 (시험판 조합): s.scout·s.scoutRule 도, JSON 의 scout 도 없다
     const O = game(OFF, 'base', 60, false);
     check(!O.G.state.scout && !O.G.state.scoutRule && !('scout' in O.r), 'scout: the switch-off game has no s.scout, no s.scoutRule and no scout JSON');
+    check(!O.G.state.staff && !('staff' in O.G.state), 'scout: the switch-off game has no s.staff');
+    // 5. (P1.5) 스태프만 끈 짝 (c0): 스카우팅 판이지만 s.staff·scout.staff 가 없다
+    const Z = game(C0, 'base', 60, false);
+    check(Z.G.state.scoutRule === 1 && !('staff' in Z.G.state) && Z.r.scout && !('staff' in Z.r.scout) && Z.G.paydayTotal() === Z.G.weeklyWageTotal() + Z.G.weeklyUpkeepTotal() + Z.G.backPayTotal(),
+      'scout: the staff-off pair (c0) is a scouting game without s.staff or scout.staff');
     return out.join(' · ');
   },
   // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —
