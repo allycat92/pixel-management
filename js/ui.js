@@ -244,7 +244,7 @@ const UI = (() => {
   const mercFace = (look, cls, scale) => { const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
   // 전신 도트 얼굴 (계획 2026-12-05 S1, 주인 「상반신 포트레잇 말고」): 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee).
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
-  // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×84, 40 = 정확히 절반 — 36×42)
+  // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×90, 40 = 정확히 절반 — 36×45)
   const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
   // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
   // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.

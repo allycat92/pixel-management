@@ -94,6 +94,14 @@ class NotesSpots(unittest.TestCase):
         self.assertEqual(f('sheet_monster_거인왕 고르무드'), (['#ddeeff'], ['#010203']))
         self.assertEqual(f('sheet_monster_서리 거인 왕'), ([], ['#010203']))
 
+    def test_file_subsection_spot_stays_with_its_file(self):
+        # G74: 「### 이름 — <file>.png」 subsections; the SPOT line under Leopold must not reach Belok
+        text = ('## G74 — REVIEW (견본)\n\n### 레오폴트 — sheet_captain_purifier-standee.png\nCHECK: RESULT: PASS\n'
+                'SPOT: #ffe14a (palm flame)\n\n### 벨로크 — sheet_hero_belok-standee.png\nCHECK: RESULT: PASS\n')
+        f = lambda stem: receive.spots_from_notes(text, stem, {})  # noqa: E731
+        self.assertEqual(f('sheet_captain_purifier-standee'), (['#ffe14a'], []))
+        self.assertEqual(f('sheet_hero_belok-standee'), ([], []))
+
 
 class KoreanPaths(unittest.TestCase):
     def test_git_paths_are_not_quoted(self):

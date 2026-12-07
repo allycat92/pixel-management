@@ -267,7 +267,14 @@ def spots_from_notes(text, stem, item):
     for sec in re.split(r'(?m)^## ', text)[1:]:
         if not any(k in sec for k in keys):
             continue
-        others = {f for f in NOTES_FILE_RE.findall(sec) if f != name and not f.startswith(NOTES_NOT_A_DELIVERY)}
+        # 「### 레오폴트 — sheet_captain_purifier-standee.png」 subsections (G74): a subsection whose heading names other files and
+        # not this one belongs to them - its SPOT line must not reach this file (bare file names, no backticks)
+        subs = re.split(r'(?m)^### ', sec)
+        if len(subs) > 1:
+            def _sub_files(s):
+                return set(re.findall(r'[\w.\-]+\.png', s.split('\n', 1)[0]))
+            sec = subs[0] + ''.join('### ' + s for s in subs[1:] if not _sub_files(s) or name in _sub_files(s))
+        others ={f for f in NOTES_FILE_RE.findall(sec) if f != name and not f.startswith(NOTES_NOT_A_DELIVERY)}
         if others and reqs is None:
             reqs = {i.get('file'): i for i in request_items()}
         other_tokens = {f: _name_tokens(f, (reqs.get(f) or {}).get('id'), *str((reqs.get(f) or {}).get('name') or '').split(' — '))

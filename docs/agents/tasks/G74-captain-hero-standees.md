@@ -7,6 +7,10 @@
 > 보류 중인 G66(같은 15명의 네 자세 전투 시트)과 다르다: 보류가 풀리면 G66 이 같은 게임 키에 네 자세 시트를 등록해 이 대기 그림을 덮는다. 지금은 ①만.
 > **이번 차례는 견본 2장뿐: `sheet_captain_purifier-standee.png`(레오폴트) · `sheet_hero_belok-standee.png`(벨로크).** 총괄·주인이 승인하면 이 줄에 「나머지 13」이 열린다 — 견본이 나머지 13장의 화풍·크기 기준이 된다.
 
+> **12-07 승인 — 나머지 13장 열림 (총괄 승인).** 견본 2장(art-inbox `fa822c6`)은 `sheet/captain/purifier`·`sheet/hero/belok` 로 등록됐다(작은 판 포함, 그대로 기준). 초상과 닮음·26px 에서 읽힘 통과. 순서: 대장 5 — 아그네스 `censer` · 이슈린 `mooncaller` · 아르보렌 `rootkeeper` · 콘라트 `crusader` · 힐데가르트 `arbalest` → 영웅 8 — 하이다 `haida` · 마르바 `morga` · 피오 `pio` · 이삭 `isaac` · 에스벤 `esben` · 오필 `ophil` · 이반 `ivan` · 카르딘 `kardin`. 한 번에 또는 4–5장씩 push(NOTES 에 몇 번째 묶음인지). 견본과 같은 규격: 1024×1024 `#FF00FF`·y=870·한 자세·약 40색·바꿔 칠하지 않음.
+> - **NOTES 쓰기:** 장마다 `### <이름> — <파일>.png` 소절, 점 색이 있는 사람만 그 소절 안에 `SPOT:` 줄(에스벤 `#3cdcff`). (`receive.py` 가 견본 때 레오폴트 소절의 SPOT 을 벨로크에도 붙였다 — 12-07 고침: 소절 제목에 파일 이름이 있으면 그 파일 것만.)
+> - **크기 상자 그대로(발 위 540px):** 견본 둘 다 맨 위 y=349(게임 크기 발 위 88px). 목록·보고서의 자르는 창이 위 83px 라 지팡이 원반·작살 촉이 잘려서 창을 위 89px(72×90)로 넓혔다(`js/sprites.js` STANDEE · `css/style.css`). 상자 안이면 잘리지 않는다 — 깃발 장대·석궁·모자도 상자 안에.
+
 ## 누구 — manifest 에서 센 15명 (12-07)
 계획 S4 는 「대장 6 · 영웅 10 = 16」이었지만 **토르비는 A16 견본으로 네 자세 시트(`sheet/hero/torbi`)가 이미 등록**돼 빠진다. 대상은 `node tools/art/requests.js --standee` 가 manifest 에서 직접 센다(네 자세 `attack` 칸이 있는 시트가 없는 대장·영웅) — 아래 표와 `art/requests/standee.json` 의 `G74` 항목이 같다.
 

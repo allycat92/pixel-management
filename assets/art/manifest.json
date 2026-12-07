@@ -3054,6 +3054,66 @@
     },
     "w": 448
   },
+  "sheet/captain/purifier": {
+    "file": "assets/art/sheets/sheet_captain_purifier.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_purifier_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
   "sheet/captain/runesmith": {
     "file": "assets/art/sheets/sheet_captain_runesmith.png",
     "h": 192,
@@ -5155,6 +5215,66 @@
         40
       ],
       "file": "assets/art/sheets/sheet_hero_astel_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/belok": {
+    "file": "assets/art/sheets/sheet_hero_belok.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_belok_small.png",
       "frames": 4,
       "h": 40,
       "w": 160
