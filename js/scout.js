@@ -756,3 +756,158 @@ Object.assign(Game, {
     return paid;
   },
 });
+
+// ───────── (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 (docs/plans/2026-12-07_scouting_recruit.md §6.2·§6.3·§6.5) ─────────
+// 스카우팅 판만. 보고서(본거지 주간 목록 'home' · 돌아온 숙련병 스카우트 'send' · 대륙 수배 'hunt')마다 scoutReportHook → scoutSpecials.
+//   영웅: checkHeroes 가 자격 날 hs.eligible 만 적는다 → 보고서마다 아직 못 찾은 자격 영웅을 굴린다 (보고서 한 장에 영웅 카드 최대 1장, 같으면 자격이 이른 쪽).
+//     확률 = 거점 값(home 0.15 · 연고가 아닌 거점 0.2 · 연고 거점 0.5 · 대륙 수배 0.6) × 세력 문(scoutHeroDoorMul — 45+ ×1.5, 적대·멸망 homeland 0)
+//     × 정보상(숙련부터 ×1.25), 상한 hero.cap. 보장: 자격 뒤 hero.pityWk 번째 주간 목록 맨 위 (그 칸은 최대 1장과 무관 — 늦어도 21일).
+//     찾으면 makeHero(key, 소금 0x686d6b·영웅 번호)를 s.recruits 맨 앞에, hs.appeared·hs.found(날)·hs.pity(보장으로 나옴), 일지는 끈 판과 같은 글.
+//   소문 대장 넷 (capScout.keys): checkCaptains 가 조건 충족 날 cs.ready 를 적고 'challenge' 에 머문다 → 그 1장 지역 거점 숙련병 스카우트 0.5 ·
+//     대륙 수배 0.6 · 본거지 주간 목록 0.15 (연고 세력 적대·멸망이면 그 지역 거점 0), 보장 capScout.pityWk 번째 주간 목록. 찾으면 cs.found = 날 →
+//     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 이야기 (js/captains.js capEventStep).
+//   상태: s.scout.wait = { heroes: { key: 본 주간 목록 수 }, caps: { key: 본 주간 목록 수 } } · s.scout.news = [{ t: 'hero'|'cap', key, src, site, day, text, pity }] (보고서 금테 줄, 최근 newsMax)
+// 난수: 모두 소금 주사위 — 영웅 굴림 0x68726f, 대장 굴림 0x636170 (Stats.mix(unitSalt, 꼬리표, 보고서 종류, 주, 거점, 번호)). 세계 난수·s.nextId 는 makeHero 의 id 말고 안 씀
+const SCOUT_SPECIAL = { hero: 0x68726f, heroMake: 0x686d6b, cap: 0x636170, src: { home: 0, send: 1, hunt: 2 }, newsMax: 8 };
+
+Object.assign(Game, {
+  scoutWait() {
+    const sc = this.scoutState();
+    if (!sc.wait) sc.wait = { heroes: {}, caps: {} };
+    return sc.wait;
+  },
+  // 영웅의 연고 지역 (1장 지방의 지역 ∪ 연고 세력 homeland, §6.2)
+  heroFavRegions(key) {
+    const h = HEROES[key], out = [], p = h && h.chapters && h.chapters[0] && h.chapters[0].province;
+    if (p && PROVINCES[p] && PROVINCES[p].region) out.push(PROVINCES[p].region);
+    const info = h && h.faction && WORLD.factionInfo && WORLD.factionInfo[h.faction];
+    ((info && info.homeland) || []).forEach((r) => { if (!out.includes(r)) out.push(r); });
+    return out;
+  },
+  // 아직 찾지 못한 자격 영웅 (자격 날 순, 같으면 풀 순서)
+  heroWaiting() {
+    const s = this.state, keys = this.heroKeys();
+    return keys.filter((k) => { const hs = s.heroes && s.heroes[k]; return hs && hs.eligible != null && !hs.appeared; })
+      .sort((a, b) => s.heroes[a].eligible - s.heroes[b].eligible || keys.indexOf(a) - keys.indexOf(b));
+  },
+  // 이 보고서에서 그 영웅이 나올 확률 (§6.2 표)
+  heroScoutP(key, src, site) {
+    const H = SCOUT_RULES.hero, h = HEROES[key];
+    let p;
+    if (src === 'home') p = H.home;
+    else if (src === 'hunt') p = H.hunt;
+    else p = this.heroFavRegions(key).includes(this.scoutSiteRegion(site)) ? H.fav : H.other;
+    p *= this.scoutHeroDoorMul(h.faction, src === 'home' ? 'home' : site);
+    p *= this.scoutInformantMul();
+    return Math.min(H.cap, p);
+  },
+  // 소문 대장의 1장 지역 · 존속 세력 (alive 조건)
+  capScoutRegion(key) { const ch = CAPTAINS[key].chapters[0], P = ch && PROVINCES[ch.province]; return (P && P.region) || null; },
+  capScoutFaction(key) { const cd = CAPTAIN_CHALLENGES[key] && CAPTAIN_CHALLENGES[key].conds.find((c) => c.t === 'alive'); return (cd && cd.f) || null; },
+  // 발견을 기다리는 소문 대장 (조건 충족·아직 못 찾음, 'challenge')
+  capScoutWaiting() {
+    const caps = this.state.captains || {};
+    return SCOUT_RULES.capScout.keys.filter((k) => caps[k] && caps[k].status === 'challenge' && caps[k].ready != null && !caps[k].found);
+  },
+  capScoutP(key, src, site) {
+    const K = SCOUT_RULES.capScout, reg = this.capScoutRegion(key), f = this.capScoutFaction(key);
+    if (src === 'home') return K.home;
+    if (src === 'hunt') return K.hunt;
+    if (!reg || this.scoutSiteRegion(site) !== reg) return 0;
+    if (f && FACTIONS[f] && (this.isDestroyed(f) || this.guildHostile(f))) return 0;
+    return K.send;
+  },
+  // 금테 줄 앞머리 (어느 보고서에서 왔나)
+  scoutNewsFrom(src, site) {
+    if (src === 'hunt') return '대륙 수배';
+    if (src === 'home') return '길드 접수대';
+    return site === 'home' ? '본거지 스카우트' : `${this.scoutRegionName(this.scoutSiteRegion(site))} 지부 스카우트`;
+  },
+  scoutNews(item) {
+    const sc = this.scoutState();
+    if (!sc.news) sc.news = [];
+    sc.news.push(item);
+    while (sc.news.length > SCOUT_SPECIAL.newsMax) sc.news.shift();
+  },
+  // 이번 주 금테 줄 (최근 7일)
+  scoutNewsShown() { const s = this.state, sc = this.state.scout; return ((sc && sc.news) || []).filter((x) => x.day > s.day - 7); },
+  // 엔진 B 고리 (scoutReportHook 이 부름): 보고서 한 장의 영웅·소문 대장 굴림
+  scoutSpecials(src, site, wk, job) {
+    const s = this.state;
+    if (!s.scoutRule) return;
+    this.scoutHeroRoll(src, site, wk);
+    this.capScoutRoll(src, site, wk);
+  },
+  scoutHeroRoll(src, site, wk) {
+    const s = this.state, wait = this.scoutWait(), list = this.heroWaiting();
+    if (!list.length) return [];
+    const sid = SCOUT_SITE_ID[site] != null ? SCOUT_SITE_ID[site] : 0, code = SCOUT_SPECIAL.src[src] || 0, all = Object.keys(HEROES);
+    const forced = [];
+    if (src === 'home') list.forEach((k) => {
+      wait.heroes[k] = (wait.heroes[k] || 0) + 1;
+      if (wait.heroes[k] >= SCOUT_RULES.hero.pityWk) forced.push(k);
+    });
+    // 굴림 (영웅마다 따로 — 다른 영웅이 있든 없든 같은 값). 맞은 영웅 가운데 자격이 이른 한 명 + 보장 칸 영웅 (맨 위)
+    const hit = list.filter((k) => Stats.rng(Stats.mix(s.unitSalt || 1, SCOUT_SPECIAL.hero, code, wk, sid, all.indexOf(k)))() < this.heroScoutP(k, src, site));
+    const found = forced.slice();
+    if (hit.length && !found.includes(hit[0]) && !forced.length) found.push(hit[0]);
+    found.forEach((k) => this.scoutHeroFound(k, src, site, !hit.includes(k)));
+    return found;
+  },
+  // 찾음: makeHero(key, 소금) 를 s.recruits 맨 앞에 (일지는 끈 판의 등장 글 그대로) + 금테 줄
+  scoutHeroFound(key, src, site, pity) {
+    const s = this.state, h = HEROES[key], hs = s.heroes[key], wait = this.scoutWait();
+    if (!hs || hs.appeared) return null;
+    const r = Stats.rng(Stats.mix(s.unitSalt || 1, SCOUT_SPECIAL.heroMake, Object.keys(HEROES).indexOf(key)));
+    const m = this.makeHero(key, r);
+    hs.appeared = true;
+    hs.found = s.day;
+    if (pity) hs.pity = 1;
+    delete wait.heroes[key];
+    s.recruits.unshift(m);
+    const from = pity ? '길드 접수대' : this.scoutNewsFrom(src, site);
+    const verb = from === '길드 접수대' || from === '대륙 수배' ? `${from}에 소문이 들어왔습니다` : `${from}가 소문을 들고 왔습니다`;
+    this.scoutNews({ t: 'hero', key, src, site, day: s.day, pity: pity ? 1 : 0, text: `${verb} — 「${h.title}」 ${h.name}${josa(h.name, '이', '가')} 길드를 찾고 있습니다.` });
+    const st = this.scoutState().st;
+    st.heroFound = (st.heroFound || 0) + 1;
+    if (pity) st.heroPity = (st.heroPity || 0) + 1;
+    this.log(`길드 접수대에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
+    return m;
+  },
+  capScoutRoll(src, site, wk) {
+    const s = this.state, wait = this.scoutWait(), list = this.capScoutWaiting(), out = [];
+    if (!list.length) return out;
+    const sid = SCOUT_SITE_ID[site] != null ? SCOUT_SITE_ID[site] : 0, code = SCOUT_SPECIAL.src[src] || 0, all = Object.keys(CAPTAINS);
+    list.forEach((k) => {
+      let due = false;
+      if (src === 'home') { wait.caps[k] = (wait.caps[k] || 0) + 1; due = wait.caps[k] >= SCOUT_RULES.capScout.pityWk; }
+      const p = this.capScoutP(k, src, site), hit = p > 0 && Stats.rng(Stats.mix(s.unitSalt || 1, SCOUT_SPECIAL.cap, code, wk, sid, all.indexOf(k)))() < p;
+      if (hit || due) out.push(this.capScoutFound(k, src, site, !hit));
+    });
+    return out;
+  },
+  // 소문 대장 찾음 (단추 없음 — 다음 checkCaptains 가 'pursuing'·소개 대화로 넘김)
+  capScoutFound(key, src, site, pity) {
+    const s = this.state, cs = s.captains[key], C = CAPTAINS[key], wait = this.scoutWait();
+    cs.found = s.day;
+    if (pity) cs.pity = 1;
+    delete wait.caps[key];
+    const why = { frostjarl: '길드의 겨울 수호 이야기를 들었다는', khan: '부족들 사이에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
+      mooncaller: '숲까지 들려온 길드의 이야기를 듣고 길을 나섰다는', inquisitorlord: '길드의 방첩 솜씨를 눈여겨보고 있다는' }[key] || '길드의 이야기를 들었다는';
+    const from = pity ? '길드 접수대' : src === 'send' ? `${this.scoutRegionName(this.scoutSiteRegion(site))} 스카우트` : this.scoutNewsFrom(src, site);
+    const text = `${from} — 「${C.title}」 ${C.name}${josa(C.name, '이', '가')} ${why} 소문입니다.`;
+    this.scoutNews({ t: 'cap', key, src, site, day: s.day, pity: pity ? 1 : 0, text });
+    const st = this.scoutState().st;
+    st.capFound = (st.capFound || 0) + 1;
+    this.log(text, 'event');
+    return key;
+  },
+  // 대장 현황판 한 줄 (조건 충족·발견 대기): 「조건 충족 — 서리 변경 스카우트에서 소문을 찾는 중 (늦어도 n일 뒤)」
+  capScoutLine(key) {
+    const cs = this.state.captains[key];
+    if (!this.scoutOn() || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';
+    const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((this.scoutWait().caps[key]) || 0));
+    const days = this.daysToPayday() + 7 * (left - 1);
+    return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 스카우트에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;
+  },
+});

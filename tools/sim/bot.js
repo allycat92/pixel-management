@@ -43,6 +43,7 @@
 //   SIM_SCOUT_BOT=fill|base — 스카우팅 판의 봇 정책 (기본 base, opts.scoutBot): fill = 빈 칸 채우기·다시 수소문만, base = + 본거지 숙련병 스카우트·뒷조사·교체 (아래 scoutBot).
 //                  스카우팅 판의 JSON 에만 scout: { bot, fee, inspect, hire, hireGold, poached, expired, swap, lastFill, lastSwap, n, gold, left } 가 붙는다.
 //                  (P1.5) s.staff 가 있는 판(SCOUT_RULES.staff.on, 기본 켬)은 scout.staff { hires, fee, inspect, wageSum, left, swap, dismiss, maxN, first, last, nInspect, skip, n, wage, roles } 도.
+//                  (P2 엔진 B) scout.hero { found, pity, delay, wait } · scout.cap { 소문 대장: [ready, found, 상태] } · scout.capEvent { held, pursued, joined, days(pursuing → 합류) } · n.capPick (갈림길 맞이하기).
 //                  스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 //                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
 //   SIM_FAC_RESERVE=4 — 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비가 이만큼이면 특별 용병·정예를 더 영입하지 않는다 (기본 4). 적어 두면 옛 시설 판에도 건다 (짝 측정용)
@@ -205,11 +206,15 @@ function staffBot(G, st, R, cap) {
     T.maxN = Math.max(T.maxN, count());
   });
 }
+const SCOUT_CAP_KEYS = (G) => G.capScoutKeys ? G.capScoutKeys() : [];
 const pkNum = (p) => +String(p.key).slice(1) || 0;
 // 지원자 순서: 띠 아래 끝 높은 순 → 호가 싼 순 → 먼저 온 순
 const scoutOrder = (G) => (a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo || G.prospectAsk(a) - G.prospectAsk(b) || pkNum(a) - pkNum(b);
 function scoutBot(G, st, mode, k) {
   const s = G.state, order = scoutOrder(G);
+  // (P2 엔진 B) 대장 영입 이벤트의 갈림길: 맞수가 함께 멈추면 먼저 pursuing 이 된 쪽을 맞이한다 (같으면 키 순서, 난수 없음 — §6.4.1)
+  const capPick = G.capEventBotPick();
+  if (capPick && G.capEventJoin(capPick)) st.n.capPick = (st.n.capPick || 0) + 1;
   // 1. 채우기
   G.ownCompanies().forEach((c) => {
     let guard = 0;
@@ -676,7 +681,14 @@ function run(seed, days, mode, opts = {}) {
       ...(s.staff ? { staff: { ...(({ staffHire = 0, staffFee = 0, staffInspect = 0, staffPay = 0, staffLeft = 0, staffSwap = 0, staffDismiss = 0 }) => ({ hires: staffHire, fee: staffFee, inspect: staffInspect,
         wageSum: staffPay, left: staffLeft, swap: staffSwap, dismiss: staffDismiss }))(G.scoutState().st),
         maxN: scoutSt.staff.maxN, first: scoutSt.staff.first, last: scoutSt.staff.last, nInspect: scoutSt.staff.inspect, skip: scoutSt.staff.skip,
-        n: Object.keys(s.staff).length, wage: G.staffWageTotal(), roles: Object.fromEntries(Object.entries(s.staff).map(([k, p]) => [k, p.g])) } } : {}) } } : {}),
+        n: Object.keys(s.staff).length, wage: G.staffWageTotal(), roles: Object.fromEntries(Object.entries(s.staff).map(([k, p]) => [k, p.g])) } } : {}),
+      // (P2 엔진 B) 영웅 스카우트 등장: found 찾은 수 · pity 보장으로 나온 수 · delay [자격 → 발견 날 수] · wait 아직 못 찾은 자격 영웅 /
+      // 소문 대장 넷: { key: [ready, found, 지금 상태] } / 대장 영입 이벤트: held 지금 멈춘 대장 · join { key: 합류까지 pursuing 뒤 날 수 } (s.captains 의 pAt 이 있는 대장)
+      hero: (() => { const H = Object.values(s.heroes || {}).filter((h) => h.eligible != null);
+        return { found: H.filter((h) => h.found).length, pity: H.filter((h) => h.pity).length, delay: H.filter((h) => h.found).map((h) => h.found - h.eligible), wait: H.filter((h) => !h.appeared).length }; })(),
+      cap: Object.fromEntries(SCOUT_CAP_KEYS(G).filter((k2) => s.captains[k2]).map((k2) => [k2, [s.captains[k2].ready || 0, s.captains[k2].found || 0, s.captains[k2].status]])),
+      capEvent: { held: G.capEventHeld().length, pursued: Object.values(s.captains || {}).filter((c) => c.pAt != null).length,
+        joined: Object.values(s.captains || {}).filter((c) => c.jAt != null).length, days: Object.values(s.captains || {}).filter((c) => c.jAt != null).map((c) => c.jAt - c.pAt) } } } : {}),
   };
 }
 

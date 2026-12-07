@@ -1023,6 +1023,10 @@ h2 > .mini.standee { vertical-align: -12px; }
 .scout-send-top { display: flex; align-items: center; gap: 8px; }
 .scout-send .btn, .scout-state { white-space: nowrap; flex: none; }
 .scout-arrived { word-break: keep-all; }
+.scout-news { display: grid; gap: 6px; margin: 0 0 8px; }
+.scout-news-line { border: 1px solid var(--gold); border-radius: 6px; padding: 6px 8px; color: var(--gold); background: rgba(138, 98, 16, 0.18); word-break: keep-all; gap: 8px; align-items: center; }
+.scout-news-line .btn { flex: none; white-space: nowrap; }
+.cap-event-hold { display: grid; gap: 6px; margin-top: 6px; }
 /* 길드 스태프 (P1.5, s.staff 판 — §5.6): 접수대 탭 카드는 지원자 압축 카드 꼴, 시설 탭은 행마다 한 줄 */
 .staff-card { border-style: dashed; border-color: var(--line-brass); }
 .staff-card .prospect-face { width: 40px; height: 46px; }

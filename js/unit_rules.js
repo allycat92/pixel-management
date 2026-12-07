@@ -234,6 +234,11 @@ const SCOUT_RULES = {
   },
   regionFee: { feeStep: 0.1, branchN: 2 },
   door: { perkAt: 45, perkN: 1, heroMul: 1.5, stopBelow: 0 },
+  // (P2 엔진 B, §6.2·§6.5·§6.4.1) 영웅 스카우트 등장 확률(보고서 한 장마다 — 본거지 주간 목록 home · 연고가 아닌 거점 숙련병 스카우트 other ·
+  // 연고 거점 fav · 대륙 수배 hunt, 상한 cap)·보장 pityWk 번째 주간 목록 / 소문 대장 넷(keys)의 발견 확률·보장 / 대장 영입 이벤트(과제 달성 first 일 뒤 1장, gap 일마다 다음 장)
+  hero: { home: 0.15, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 3 },
+  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 2 },
+  capEvent: { on: true, first: 3, gap: 4 },
   staff: {
     on: true,
     wage: [50, 200, 550],

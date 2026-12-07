@@ -284,7 +284,21 @@ Object.assign(Game, {
       if (cs.chName !== chName && (cs.chName || key === 'demonhunter') && cs.open !== s.day) cs.open = s.day;
       cs.chName = chName;
       const ch = this.challengeOf(key);
-      if (ch.ok) {
+      // 스카우팅 판의 소문 대장 넷 (§6.5): 과제를 이뤄도 스카우트가 소문을 찾을(cs.found) 때까지 'challenge' 에 머문다 — cs.ready = 처음 충족한 날,
+      // 찾기 전에 조건이 깨지면 지운다 (보장 셈도). 멸망·맞수 합류(dead)는 아래 그대로 'lost'
+      if (s.scoutRule && this.capScoutKey(key) && !cs.found) {
+        if (ch.ok) { if (cs.ready == null) cs.ready = s.day; return; }
+        if (cs.ready != null) this.capScoutUnready(key, cs);
+      }
+      if (ch.ok && s.scoutRule && SCOUT_RULES.capEvent.on) {
+        // 스카우팅 판 (§6.4.1): 영입 의뢰 전투 대신 영입 이야기 — first 일 뒤 1장, gap 일마다 다음 장, 마지막 장 뒤 합류 (capEventStep)
+        cs.status = 'pursuing';
+        cs.pAt = s.day;
+        cs.evAt = s.day + SCOUT_RULES.capEvent.first;
+        this.log(`영입 과제 「${ch.name}」 달성! ${CAPTAINS[key].title} ${CAPTAINS[key].name}${josa(CAPTAINS[key].name, '이', '가')} 길드를 찾아왔습니다. 며칠 뒤 이야기가 이어지고, ${this.capEventNth(key)} 이야기 뒤 합류합니다.`, 'good');
+        s.pendingReports.push({ special: 'dialog', captain: key, title: `${CAPTAINS[key].title} ${CAPTAINS[key].name}`, lines: CAPTAINS[key].intro,
+          foot: `영입 과제 「${ch.name}」 달성 — ${SCOUT_RULES.capEvent.first}일 뒤 첫 영입 이야기가 이어지고, ${this.capEventNth(key)} 이야기 뒤 합류합니다 (출격 없음).` });
+      } else if (ch.ok) {
         cs.status = 'pursuing';
         this.log(`영입 과제 「${ch.name}」 달성! ${CAPTAINS[key].title} ${CAPTAINS[key].name}${josa(CAPTAINS[key].name, '이', '가')} 길드를 찾아왔습니다. 영입 의뢰를 완수하면 합류합니다.`, 'good');
         s.pendingReports.push({ special: 'dialog', captain: key, title: `${CAPTAINS[key].title} ${CAPTAINS[key].name}`, lines: CAPTAINS[key].intro,
@@ -301,9 +315,10 @@ Object.assign(Game, {
       const by = this.apartBlocker(key);
       if (by) this.apartLeave(key, by);
     });
-    // 택한 대장의 영입 의뢰를 올린다
+    // 택한 대장의 영입 의뢰를 올린다 (스카우팅 판은 영입 이야기 — capEventStep, §6.4.1)
     Object.entries(s.captains).forEach(([key, cs]) => {
       if (cs.status !== 'pursuing') return;
+      if (s.scoutRule && SCOUT_RULES.capEvent.on) { this.capEventStep(key, cs); return; }
       const C = CAPTAINS[key];
       const ch = C.chapters[cs.ch];
       if (!ch || !this.provinceOpen(ch.province)) return;
@@ -402,5 +417,123 @@ Object.assign(Game, {
     this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}`, 'good');
     s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],
       foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.${gains.length ? ` 합류 보상 — ${gains.join(', ')}.` : ''}` });
+  },
+  // ───────── 스카우팅 판 대장 영입 이벤트 (docs/plans/2026-12-07_scouting_recruit.md §6.4.1, 주인 12-07 답 3) ─────────
+  // 과제 달성(pursuing) → capEvent.first 일 뒤 1장 이야기 → gap 일마다 다음 장 → 마지막 장 + 합류. 출격·보수·명성 없음.
+  // 상태 (s.captains[key], 스카우팅 판만): pAt = pursuing 이 된 날, evAt = 다음 이야기 날, hold = 맞수 대기로 멈춘 날 (「이 대장을 맞이하기」), jAt = 합류한 날
+  // 「속삭임 끊기」('foe' 대장·c.tbRecruit 의뢰)는 대상이 아니다 — 보통 의뢰 전투 그대로 (주인 덧붙임 답 4). 세계 난수 0번 (합류 굴림은 소금 0x6a6f69)
+  capEventOn() { return !!(this.state && this.state.scoutRule && SCOUT_RULES.capEvent.on); },
+  // 「두 번째」처럼 마지막 장 서수 (장 수를 코드에 박지 않음)
+  capEventNth(key) {
+    const n = ((CAPTAINS[key] && CAPTAINS[key].chapters) || []).length;
+    return n <= 1 ? '첫' : n <= 4 ? `${['', '첫', '두', '세', '네'][n]} 번째` : `${n}번째`;
+  },
+  // 이 대장의 capStory 영입 의뢰가 게시판에 있거나 출격 중 (옛 스카우팅 저장 — 그 장은 의뢰로 끝낸다)
+  capStoryOut(key) {
+    const s = this.state;
+    return s.contracts.some((c) => c.capStory && c.capStory.key === key) || s.missions.some((mi) => mi.contract.capStory && mi.contract.capStory.key === key);
+  },
+  // 다리 줄 (§6.4.1 ④): 장에 bridge 칸이 있으면 그것 (P3 로어 일감), 없으면 장 종류에 맞춘 공통 줄 한 줄 — 출격 없이 길드가 사람과 물자를 보태 그 일을 끝낸 이야기
+  capBridgeLine(key, i) {
+    const C = CAPTAINS[key], ch = C.chapters[i];
+    if (ch.bridge) return Array.isArray(ch.bridge) ? ch.bridge : [null, ch.bridge];
+    const t = `「${ch.title}」`, tj = `${t}${josa(ch.title, '을', '를')}`, nm = C.name, ni = `${nm}${josa(nm, '이', '가')}`, e = ch.enemy;
+    const eo = e ? `${e}${josa(e, '을', '를')}` : '';
+    const text = {
+      hunt: `${t} — 길드가 몰이꾼과 길잡이, 보급을 대 주었고, ${ni} 앞장서서 ${e ? `${eo} 몰아냈습니다` : '사냥을 끝냈습니다'}.`,
+      escort: `${t} — 길드가 호위 인원과 짐수레를 보태 주었고, ${ni} ${e ? `${e}의 습격을 물리치며 ` : ''}일행을 무사히 이끌었습니다.`,
+      defense: `${t} — 길드가 사람과 물자를 보내 방비를 거들었고, ${ni} ${e ? `${e}의 공세를 ` : ''}끝까지 버텨 냈습니다.`,
+      magic: `${t} — 길드가 조사 인원과 촉매, 옛 문헌을 구해 보태 주었고, ${ni} ${e ? `${eo} 물리치고 ` : ''}뒤틀린 마력을 바로잡았습니다.`,
+      explore: `${t} — 길드가 길잡이와 밧줄, 등불을 챙겨 보내 주었고, ${ni} ${e ? `${eo} 따돌리며 ` : ''}깊은 곳까지 들어갔다 무사히 돌아왔습니다.`,
+    }[ch.type];
+    return [null, text || `길드가 사람과 물자를 보태 ${tj} 매듭지었습니다.`];
+  },
+  // 하루 한 번 (checkCaptains 의 영입 의뢰 고리 자리, 'pursuing' 대장마다)
+  capEventStep(key, cs) {
+    const s = this.state, C = CAPTAINS[key], E = SCOUT_RULES.capEvent, n = (C.chapters || []).length;
+    if (this.capStoryOut(key)) return;   // 옛 스카우팅 저장: 올라와 있던 영입 의뢰는 그 장만 의뢰로 (completeCaptainChapter), 다음 장부터 이벤트
+    if (cs.evAt == null) cs.evAt = s.day + E.first;
+    if (s.day < cs.evAt) return;
+    if (cs.ch < n - 1) {
+      const ch = C.chapters[cs.ch];
+      s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, lines: [...ch.before, this.capBridgeLine(key, cs.ch), ...ch.after],
+        foot: `${C.name} 영입 이야기 ${cs.ch + 1}/${n} — ${E.gap}일 뒤 다음 이야기` });
+      this.log(`${C.name}의 영입 이야기 「${ch.title}」 (${cs.ch + 1}/${n})`, 'event');
+      cs.ch++;
+      cs.evAt = s.day + E.gap;
+      return;
+    }
+    // 마지막 장: 맞수(갈림길) 가운데 영입 이야기 중인 대장이 있으면 둘 다 멈추고 플레이어가 한 명을 맞이한다
+    const wait = this.capEventRivals(key);
+    if (wait.length) {
+      if (!cs.hold) {
+        cs.hold = s.day;
+        const names = this.apartText(wait);
+        this.log(`갈림길: ${C.title} ${C.name}${josa(C.name, '과', '와')} ${names} 가운데 한 명만 맞이할 수 있습니다. 접수대 탭에서 「이 대장을 맞이하기」를 누르세요.`, 'event');
+        s.pendingReports.push({ special: 'dialog', captain: key, title: `갈림길 — ${C.name} · ${names}`,
+          lines: [[null, `${C.name}${josa(C.name, '은', '는')} 마지막 이야기를 앞두고 있지만, ${names}${josa(names, '과', '와')} 한 길드에 설 생각은 없다고 합니다.`],
+            [null, '길드가 누구를 맞이할지 정해야 합니다. 맞이하지 않은 쪽은 떠납니다.']],
+          foot: '접수대 탭 → 용병대장에서 「이 대장을 맞이하기」 (금화 없음). 정할 때까지 둘 다 기다립니다.' });
+      }
+      return;
+    }
+    this.capEventJoin(key, true);
+  },
+  // 영입 이야기 중인 맞수 (갈림길 apartRivals 가운데 'pursuing')
+  capEventRivals(key) {
+    const caps = this.state.captains || {};
+    return this.apartRivals(key).filter((k) => caps[k] && caps[k].status === 'pursuing');
+  },
+  // 맞수 대기로 멈춘 대장 (「이 대장을 맞이하기」 단추가 뜨는 대장)
+  capEventHeld() {
+    const caps = this.state.captains || {};
+    return Object.keys(caps).filter((k) => caps[k].status === 'pursuing' && caps[k].hold);
+  },
+  // 다음 이야기까지 남은 날 (영입 이야기 중이 아니거나 멈췄으면 null)
+  capEventLeft(key) {
+    const cs = this.state.captains[key];
+    if (!this.capEventOn() || !cs || cs.status !== 'pursuing' || cs.hold || cs.evAt == null) return null;
+    return Math.max(0, cs.evAt - this.state.day);
+  },
+  // 합류 (마지막 장 + 합류 대화). auto: capEventStep 이 부름 / 아니면 「이 대장을 맞이하기」 단추 — 멈춘(hold) 대장만.
+  // 합류 굴림 r = 소금 (0x6a6f69, 대장 번호) — 같은 저장·같은 날이면 화면·순서와 무관하게 같은 대장. 맞수는 다음 checkCaptains 의 떠남 고리가 보낸다
+  capEventJoin(key, auto) {
+    const s = this.state, cs = s.captains && s.captains[key], C = CAPTAINS[key];
+    if (!this.capEventOn() || !cs || cs.status !== 'pursuing') return false;
+    if (!auto && !cs.hold) return false;
+    const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i];
+    delete cs.hold;
+    delete cs.evAt;
+    cs.ch = C.chapters.length;
+    const r = Stats.rng(Stats.mix(s.unitSalt || 1, 0x6a6f69, Object.keys(CAPTAINS).indexOf(key)));
+    this.captainJoin(key, ch ? [...ch.before, this.capBridgeLine(key, i), ...ch.after] : [], r);
+    if (cs.status === 'joined') cs.jAt = s.day;   // 합류한 날 (측정용 — 전사하면 status 는 'lost' 가 된다)
+    if (!auto) {
+      // 단추로 맞이함: 맞수를 바로 떠나보낸다 (다음 날 checkCaptains 를 기다리지 않게 — 같은 떠남 고리)
+      Object.entries(s.captains).forEach(([k, c]) => { if (c.status === 'pursuing') { const by = this.apartBlocker(k); if (by) this.apartLeave(k, by); } });
+      this.saveManagement();
+    }
+    return s.captains[key].status === 'joined';
+  },
+  // 봇 (난수 없음, §6.4.1): 멈춘 대장 가운데 맞수 무리에서 먼저 pursuing 이 된 쪽 (같으면 키 순서). 그쪽이 아직 멈추지 않았으면 기다림 → null
+  capEventBotPick() {
+    const caps = this.state.captains || {};
+    const first = (ks) => ks.slice().sort((a, b) => ((caps[a].pAt || 0) - (caps[b].pAt || 0)) || (a < b ? -1 : a > b ? 1 : 0))[0];
+    for (const k of this.capEventHeld().sort()) {
+      const best = first([k, ...this.capEventRivals(k)]);
+      if (best === k) return k;
+      if (caps[best] && caps[best].hold) return best;
+    }
+    return null;
+  },
+
+  // ───────── 스카우팅 판 소문 대장 넷 (§6.5) ─────────
+  capScoutKey(key) { return SCOUT_RULES.capScout.keys.includes(key); },
+  capScoutKeys() { return SCOUT_RULES.capScout.keys.slice(); },
+  // 찾기 전에 조건이 깨짐: 충족한 날과 보장 셈을 지운다
+  capScoutUnready(key, cs) {
+    delete cs.ready;
+    const w = this.state.scout && this.state.scout.wait;
+    if (w && w.caps) delete w.caps[key];
   },
 });

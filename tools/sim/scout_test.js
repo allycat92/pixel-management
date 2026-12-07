@@ -871,6 +871,294 @@ s.pendingReports = [];
   G7.rankIndex = rk;
 }
 
+// ───── 15. (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 · 대장 영입 이벤트 (§6.2·§6.4.1·§6.5) ─────
+{
+  const B8 = boot({ unit: true, pace: true, scout: true }, 88);
+  const G8 = B8.G;
+  G8.newGame('battle');
+  G8.chooseStarter(V(B8, 'STARTER_CAPTAINS')[0]);
+  const s8 = G8.state;
+  s8.pendingReports = [];
+  const HK = Object.keys(V(B8, 'HEROES')), CK = Object.keys(V(B8, 'CAPTAINS'));
+  const rk = G8.rankIndex;
+  G8.rankIndex = () => 1;
+  // 자격: checkHeroes 는 hs.eligible 만 적고 s.recruits 에 넣지 않는다
+  s8.heroPool = ['kai', 'torbi', 'oswin'];
+  s8.heroAt = { kai: 1, torbi: 1, oswin: 2 };
+  noRandom(B8, () => G8.checkHeroes(), 'checkHeroes (스카우팅 판)');
+  check(s8.heroes.kai.eligible === s8.day && s8.heroes.torbi.eligible === s8.day && s8.heroes.oswin.eligible == null, `영웅 자격 날만 적는다 (kai ${s8.heroes.kai.eligible}, oswin ${s8.heroes.oswin.eligible})`);
+  check(!s8.recruits.some((m) => m.hero) && !s8.heroes.kai.appeared, '자격만으로는 특별 용병 칸에 오지 않는다');
+  // 확률 표 (§6.2): 본거지 목록 0.15 · 연고가 아닌 거점 0.2 · 연고 거점 0.5 · 대륙 수배 0.6 · 우호 45+ ×1.5 · 정보상 숙련 ×1.25 · 상한 0.8 · 적대 homeland 0
+  {
+    const el = s8.factions.elves, e0 = el.standing;
+    el.standing = 10;
+    const P = (src, site) => +G8.heroScoutP('kai', src, site).toFixed(4);
+    const base = [P('home', 'home'), P('send', 'spine'), P('send', 'silverwood'), P('send', 'elderwood'), P('hunt', 'hunt')];
+    check(eq(base, [0.15, 0.2, 0.5, 0.5, 0.6]), `영웅 확률 표 ${JSON.stringify(base)}`);
+    check(eq(G8.heroFavRegions('kai'), ['silverwood', 'elderwood']) && eq(G8.heroFavRegions('lyra'), ['crownlands', 'duchies', 'frostmarch']) && eq(G8.heroFavRegions('ivan'), ['spine']), '연고 지역 = 1장 지방 지역 ∪ homeland');
+    el.standing = 50;
+    const perk = [P('home', 'home'), P('send', 'silverwood'), P('hunt', 'hunt')];
+    check(eq(perk, [0.225, 0.75, 0.8]), `우호 45+ ×1.5 · 상한 0.8 ${JSON.stringify(perk)}`);
+    s8.staff.informant = { name: '시험', g: 1, wage: 200, look: {}, origin: 'crownlands', day: s8.day, from: 'home' };
+    const fb = s8.facilities.board; s8.facilities.board = Math.max(1, fb);
+    const inf = [P('home', 'home'), P('send', 'spine'), P('send', 'silverwood')];
+    check(eq(inf, [0.2813, 0.375, 0.8]), `정보상 숙련 ×1.25 (곱해도 상한 0.8) ${JSON.stringify(inf)}`);
+    delete s8.staff.informant; s8.facilities.board = fb;
+    el.standing = -80;
+    const hostile = [P('send', 'silverwood'), P('send', 'spine'), P('hunt', 'hunt')];
+    check(hostile[0] === 0 && hostile[1] === 0.2 && hostile[2] === 0.6, `연고 세력 적대: homeland 거점만 0 ${JSON.stringify(hostile)}`);
+    el.standing = e0;
+  }
+  // 보장: 자격 뒤 세 번째 주간 목록 맨 위 — 굴림을 다 빗나가게 해 본다
+  {
+    const P0 = G8.heroScoutP;
+    G8.heroScoutP = () => 0;
+    const el = s8.heroes.kai.eligible, seen = [];
+    for (let i = 0; i < 3; i++) {
+      s8.day = 7 * (G8.scoutWeek() + 1) + 1;
+      noRandom(B8, () => G8.scoutWeekly(), `주간 목록 ${i + 1} (영웅 보장 셈)`);
+      seen.push(!!s8.heroes.kai.appeared);
+    }
+    G8.heroScoutP = P0;
+    const k = s8.recruits.findIndex((m) => m.hero === 'kai');
+    check(eq(seen, [false, false, true]) && s8.heroes.kai.pity === 1 && s8.heroes.kai.found - el <= 21, `세 번째 주간 목록에서 보장 (${JSON.stringify(seen)}, ${s8.heroes.kai.found - el}일)`);
+    check(k >= 0 && s8.recruits.filter((m) => m.hero === 'kai').length === 1 && s8.recruits.filter((m) => m.hero === 'torbi').length === 1, '보장 영웅이 특별 용병 칸에 한 번씩');
+    check(s8.scout.news.some((x) => x.t === 'hero' && x.key === 'kai' && x.pity && /카이가 길드를 찾고 있습니다/.test(x.text)) && G8.scoutNewsShown().length >= 1, `금테 줄 ${JSON.stringify(s8.scout.news.map((x) => x.text))}`);
+    check(!s8.scout.wait.heroes.kai && !s8.scout.wait.heroes.torbi, '찾은 영웅의 보장 셈을 지운다');
+    s8.recruits = s8.recruits.filter((m) => m.hero !== 'torbi');
+    s8.heroes.torbi.appeared = true;
+    // 다시 굴려도 두 번 오지 않는다
+    s8.day = 7 * (G8.scoutWeek() + 1) + 1;
+    G8.heroScoutP = () => 1;
+    G8.scoutWeekly();
+    G8.heroScoutP = P0;
+    check(s8.recruits.filter((m) => m.hero === 'kai').length === 1 && s8.recruits.filter((m) => m.hero === 'torbi').length === 0, '찾은 영웅은 다시 굴리지 않는다 (중복 없음)');
+  }
+  // makeHero(key, r): 소금 난수열 — 세계 난수 0번, 같은 r 이면 같은 대원 (id 말고)
+  {
+    const mk = () => G8.makeHero('oswin', V(B8, `Stats.rng(Stats.mix(${s8.unitSalt}, 0x686d6b, ${HK.indexOf('oswin')}))`));
+    const a = noRandom(B8, mk, 'makeHero(key, r)'), b = noRandom(B8, mk, 'makeHero(key, r) 다시');
+    delete a.id; delete b.id;
+    check(eq(a, b), 'makeHero(key, r) 는 같은 r 이면 같은 대원');
+    delete s8.heroes.oswin;
+  }
+  // 굴림: 맞으면 보고서마다 최대 1장 (자격이 이른 쪽), 세계 난수 0번
+  {
+    s8.heroPool = ['kai', 'grom', 'pio', 'isaac'];
+    s8.heroAt = { kai: 1, grom: 1, pio: 1, isaac: 1 };
+    ['grom', 'pio', 'isaac'].forEach((k, i) => { s8.heroes[k] = { appeared: false, hired: false, ch: 0, dead: false, eligible: s8.day - 3 + i }; });
+    const P0 = G8.heroScoutP;
+    G8.heroScoutP = () => 1;
+    const got = noRandom(B8, () => G8.scoutHeroRoll('send', 'home', G8.scoutWeek()), '영웅 굴림 (숙련병 스카우트)');
+    check(eq(got, ['grom']) && s8.heroes.grom.appeared && !s8.heroes.pio.appeared && !s8.heroes.grom.pity, `보고서 한 장에 영웅 1장, 자격이 이른 쪽 ${JSON.stringify(got)}`);
+    G8.heroScoutP = () => 0;
+    check(eq(G8.scoutHeroRoll('hunt', 'hunt', G8.scoutWeek()), []), '확률 0 이면 나오지 않는다');
+    G8.heroScoutP = P0;
+    // 같은 보고서를 다시 굴려도 같은 결과 (소금)
+    const snap = JSON.stringify(s8);
+    const r1 = G8.scoutHeroRoll('send', 'silverwood', 9);
+    G8.state = JSON.parse(snap);
+    const r2 = G8.scoutHeroRoll('send', 'silverwood', 9);
+    check(eq(r1, r2), `같은 보고서는 같은 굴림 ${JSON.stringify(r1)}`);
+  }
+  const s8b = G8.state;
+  // 저장 왕복 (hs.eligible · found · wait · news)
+  {
+    s8b.heroes.isaac.eligible = s8b.day; s8b.scout.wait.heroes.isaac = 2;
+    G8.save();
+    const raw = JSON.parse(B8.store['pixel-guild-save-v4']);
+    check(G8.load() === true && eq(G8.state.heroes, raw.heroes) && eq(G8.state.scout.wait, raw.scout.wait) && eq(G8.state.scout.news, raw.scout.news), '저장 왕복: 영웅 자격·보장 셈·금테 줄');
+  }
+  const S = () => G8.state;
+  // 여러 판: 자격 뒤 21일 안에 모두 나오고 겹치지 않는다
+  {
+    let late = 0, dup = 0, miss = 0, maxD = 0, pity = 0, n = 0;
+    for (let seed = 300; seed < 316; seed++) {
+      const Bx = boot({ unit: true, pace: true, scout: true }, seed);
+      Bx.G.newGame('battle');
+      Bx.G.chooseStarter(V(Bx, 'STARTER_CAPTAINS')[seed % 9]);
+      const sx = Bx.G.state;
+      sx.heroPool = HK.slice(); sx.heroAt = Object.fromEntries(HK.map((k) => [k, 1]));
+      Bx.G.rankIndex = () => 1;
+      const start = sx.day;
+      for (let d = 0; d < 26; d++) { Bx.G.nextDay(); sx.pendingReports = []; if (sx.over) break; }
+      HK.forEach((k) => {
+        const hs = sx.heroes[k];
+        n++;
+        if (!hs || !hs.appeared) { miss++; return; }
+        const dl = hs.found - hs.eligible;
+        maxD = Math.max(maxD, dl);
+        if (dl > 21) late++;
+        if (hs.pity) pity++;
+        const c = sx.recruits.filter((m) => m.hero === k).length + sx.mercs.filter((m) => m.hero === k).length;
+        if (c !== 1) dup++;
+      });
+      if (start !== 1) miss++;
+    }
+    check(!late && !dup && !miss && maxD <= 21, `16판 × 영웅 17명: 21일 넘김 ${late} · 중복 ${dup} · 못 나옴 ${miss} · 가장 긴 기다림 ${maxD}일 · 보장 ${pity}/${n}`);
+  }
+  // ── 소문 대장 넷 (§6.5) ──
+  {
+    const s = S(), cs = s.captains.frostjarl, north = s.factions.north;
+    s.phases.mid2 = 'open';
+    cs.status = 'challenge'; cs.open = s.day; delete cs.found; delete cs.ready;
+    north.standing = 20;
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (소문 대장)');
+    check(cs.status === 'challenge' && cs.ready === s.day && !cs.found, `조건 충족 → challenge 에 머물고 ready (${cs.status}, ${cs.ready})`);
+    check(/조건 충족 — 서리 변경 스카우트에서 소문을 찾는 중/.test(G8.capScoutLine('frostjarl')), `현황판 줄: ${G8.capScoutLine('frostjarl')}`);
+    north.standing = 5;
+    G8.checkCaptains();
+    check(cs.status === 'challenge' && cs.ready == null, '찾기 전에 조건이 깨지면 ready 를 지운다');
+    north.standing = 20;
+    G8.checkCaptains();
+    const ready = cs.ready;
+    const P = (src, site) => G8.capScoutP('frostjarl', src, site);
+    check(eq([P('home', 'home'), P('send', 'frostmarch'), P('send', 'silverwood'), P('send', 'home'), P('hunt', 'hunt')], [0.15, 0.5, 0, 0, 0.6]), '소문 대장 확률: 본거지 0.15 · 1장 지역 거점 0.5 · 다른 거점 0 · 대륙 수배 0.6');
+    const n0 = north.standing; north.standing = -80;
+    check(P('send', 'frostmarch') === 0 && P('home', 'home') === 0.15, '연고 세력 적대: 그 지역 거점 0 (본거지 목록은 그대로)');
+    north.standing = n0;
+    // 보장: ready 뒤 두 번째 주간 목록
+    const P0 = G8.capScoutP;
+    G8.capScoutP = () => 0;
+    const seen = [];
+    for (let i = 0; i < 2; i++) { s.day = 7 * (G8.scoutWeek() + 1) + 1; noRandom(B8, () => G8.scoutWeekly(), `주간 목록 (대장 보장 ${i + 1})`); seen.push(!!cs.found); }
+    G8.capScoutP = P0;
+    check(eq(seen, [false, true]) && cs.found - ready <= 14 && cs.pity === 1, `두 번째 주간 목록에서 보장 (${JSON.stringify(seen)}, ${cs.found - ready}일)`);
+    check(s.scout.news.some((x) => x.t === 'cap' && x.key === 'frostjarl' && /비요른이 길드의 겨울 수호 이야기를 들었다는 소문입니다/.test(x.text)), '소문 대장 금테 줄');
+    s.pendingReports = [];
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (소문 대장 찾음)');
+    check(cs.status === 'pursuing' && cs.pAt === s.day && cs.evAt === s.day + 3 && s.pendingReports.some((r) => r.captain === 'frostjarl' && r.lines === V(B8, 'CAPTAINS.frostjarl.intro')), '찾은 다음 checkCaptains 가 pursuing·소개 대화 (영입 이야기 3일 뒤)');
+    // 굴림으로 찾기 (보장 없이)
+    const cs2 = s.captains.khan;
+    cs2.status = 'challenge'; cs2.ready = s.day; delete cs2.found;
+    G8.capScoutP = () => 1;
+    check(eq(noRandom(B8, () => G8.capScoutRoll('send', 'oasisroad', G8.scoutWeek()), '소문 대장 굴림'), ['khan']) && cs2.found === s.day && !cs2.pity, '굴림이 맞으면 찾음 (보장 표시 없음)');
+    G8.capScoutP = P0;
+    cs2.status = 'locked'; delete cs2.ready; delete cs2.found;
+  }
+  // ── 대장 영입 이벤트 (§6.4.1) ──
+  const forceOk = (keys) => { const f = G8.challengeOf; G8.challengeOf = function (k) { return keys.includes(k) ? { name: '시험 과제', conds: [], ok: true, dead: false } : f.call(this, k); }; return () => { G8.challengeOf = f; }; };
+  {
+    const s = S(), C = V(B8, 'CAPTAINS.warlord'), cs = s.captains.warlord;
+    s.phases.mid2 = 'open';
+    cs.status = 'challenge'; cs.open = s.day;
+    const undo = forceOk(['warlord']);
+    s.pendingReports = [];
+    const d0 = s.day;
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (과제 달성)');
+    check(cs.status === 'pursuing' && cs.evAt === d0 + 3 && cs.pAt === d0 && cs.ch === 0, `과제 달성 → pursuing · 3일 뒤 이야기 (evAt ${cs.evAt})`);
+    check(s.pendingReports.some((r) => r.captain === 'warlord' && /3일 뒤 첫 영입 이야기/.test(r.foot)), '소개 대화 foot (스카우팅 판 글)');
+    check(!s.contracts.some((c) => c.capStory) && !s.missions.some((m) => m.contract.capStory), '스카우팅 판은 capStory 영입 의뢰가 없다');
+    const steps = [];
+    for (let d = 1; d <= 8; d++) {
+      s.day = d0 + d; s.pendingReports = [];
+      noRandom(B8, () => G8.checkCaptains(), `영입 이야기 날 +${d}`);
+      steps.push(`${cs.status}:${cs.ch}`);
+      if (d === 3) {
+        const r = s.pendingReports.find((x) => x.captain === 'warlord');
+        const ch = C.chapters[0];
+        check(!!r && r.title === ch.title && eq(r.lines[0], ch.before[0]) && r.lines[r.lines.length - 1] === ch.after[ch.after.length - 1] && r.lines.length === ch.before.length + ch.after.length + 1 && r.lines[ch.before.length][0] === null
+          && /「변경의 오크 군단」 — 길드가 몰이꾼과 길잡이, 보급을 대 주었고, 가르마크가 앞장서서 오크를 몰아냈습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `1장 대화: ${r && JSON.stringify(r.lines[ch.before.length])} · ${r && r.foot}`);
+        check(G8.capEventLeft('warlord') === 4, '다음 이야기까지 4일');
+      }
+      if (d === 7) {
+        const r = s.pendingReports.find((x) => x.captain === 'warlord' && /합류/.test(x.title));
+        check(!!r && r.lines.length === C.chapters[1].before.length + C.chapters[1].after.length + 1 + C.join.length, '합류 대화 = 2장 앞·다리·뒤 + 합류 대사');
+      }
+      if (s.contracts.some((c) => c.capStory)) steps.push('capStory!');
+    }
+    check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'joined:2', 'joined:2']), `이벤트 흐름 (과제 + 3일 1장, + 7일 합류) ${JSON.stringify(steps)}`);
+    check(s.mercs.filter((m) => m.cap === 'warlord').length === 1, '합류한 대장이 한 명');
+    undo();
+  }
+  // 합류 굴림은 소금 — 같은 저장·같은 날이면 같은 대장, 저장·불러오기 가운데에 끼워도 같음
+  {
+    const s = S(), cs = s.captains.purifier;
+    cs.status = 'pursuing'; cs.ch = 1; cs.pAt = s.day; cs.evAt = s.day + 2;
+    s.pendingReports = [];
+    const snap = JSON.stringify(s);
+    const run = (reload) => {
+      G8.state = JSON.parse(snap);
+      for (let d = 1; d <= 2; d++) {
+        if (reload) { G8.save(); G8.load(); }
+        G8.state.day++;
+        G8.checkCaptains();
+      }
+      const m = G8.state.mercs.find((x) => x.cap === 'purifier');
+      return m ? JSON.stringify(m) : null;
+    };
+    const a = run(false), b = run(true);
+    check(!!a && a === b, '합류 대장이 저장·불러오기와 무관하게 같다 (소금 0x6a6f69)');
+  }
+  // 갈림길: 마지막 장 날에 맞수가 영입 이야기 중이면 둘 다 멈춤 → 「이 대장을 맞이하기」
+  {
+    const s = S();
+    const a = s.captains.saintknight, b = s.captains.titan;
+    s.captains.purifier.status = 'lost';   // 위 시험에서 합류한 정화의 불꽃(교단 편)은 거인의 피의 맞수 — 비켜 둔다
+    check(G8.apartRivals('saintknight').includes('titan'), '성광의 기사 ↔ 거인의 피 갈림길');
+    Object.assign(a, { status: 'pursuing', ch: 1, pAt: s.day - 9, evAt: s.day });
+    Object.assign(b, { status: 'pursuing', ch: 1, pAt: s.day - 8, evAt: s.day });
+    s.pendingReports = [];
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (갈림길 대기)');
+    check(a.status === 'pursuing' && b.status === 'pursuing' && a.hold === s.day && b.hold === s.day && eq(G8.capEventHeld().sort(), ['saintknight', 'titan']), '둘 다 자동 합류를 멈춘다');
+    check(s.pendingReports.filter((r) => /갈림길/.test(r.title)).length === 2, '갈림길 대화');
+    s.day++; G8.checkCaptains();
+    check(a.status === 'pursuing' && b.status === 'pursuing', '고를 때까지 기다린다');
+    check(G8.capEventBotPick() === 'saintknight', `봇: 먼저 pursuing 이 된 쪽 (${G8.capEventBotPick()})`);
+    const snap = JSON.stringify(s);
+    check(G8.capEventJoin('titan') === true && b.status === 'joined' && a.status === 'lost' && !G8.capEventHeld().length, '「이 대장을 맞이하기」: 고른 쪽 합류 · 맞수 떠남');
+    G8.state = JSON.parse(snap);
+    const s2 = S();
+    s2.captains.titan.status = 'lost';
+    G8.checkCaptains();
+    check(s2.captains.saintknight.status === 'joined', '맞수가 사라지면 다음 날 그대로 합류');
+    check(G8.capEventJoin('warlord') === false, '멈추지 않은 대장은 단추로 맞이할 수 없다');
+  }
+  // 옛 스카우팅 저장: 올라와 있던 영입 의뢰는 그 장만 의뢰로
+  {
+    const s = S(), cs = s.captains.siegemaster;
+    Object.assign(cs, { status: 'pursuing', ch: 0, pAt: s.day - 5, evAt: s.day - 1 });
+    s.contracts.push({ id: 'old', capStory: { key: 'siegemaster', ch: 0 }, title: '옛 영입 의뢰' });
+    G8.checkCaptains();
+    check(cs.ch === 0 && cs.status === 'pursuing', '게시된 capStory 가 있으면 그 장은 이벤트로 넘기지 않는다');
+    s.contracts = s.contracts.filter((c) => c.id !== 'old');
+    G8.checkCaptains();
+    check(cs.ch === 1, '의뢰가 없어지면 이벤트로 잇는다');
+  }
+  // 「속삭임 끊기」는 대상이 아니다: 'foe' 대장·c.tbRecruit 의뢰는 그대로
+  {
+    const s = S(), cs = s.captains.archmagus;
+    Object.assign(cs, { status: 'foe', was: 'challenge', ch: 0 });
+    const c = { id: 'tb', tbRecruit: 'archmagus', title: '속삭임 끊기' };
+    s.contracts.push(c);
+    G8.checkCaptains();
+    check(cs.status === 'foe' && cs.evAt == null && s.contracts.includes(c), '「속삭임 끊기」 의뢰·부장 대장은 건드리지 않는다');
+    s.contracts = s.contracts.filter((x) => x !== c);
+  }
+  G8.rankIndex = rk;
+}
+// 끈 판(시험판 조합)은 그대로: 영웅은 랭크가 되면 바로 오고, 과제 달성은 capStory 영입 의뢰
+{
+  const Bo = boot({ unit: true, pace: true }, 89);
+  const Go = Bo.G;
+  Go.newGame('battle');
+  Go.chooseStarter(V(Bo, 'STARTER_CAPTAINS')[0]);
+  const so = Go.state;
+  Go.rankIndex = () => 4;
+  so.heroPool = ['kai']; so.heroAt = { kai: 1 };
+  Go.checkHeroes();
+  check(so.heroes.kai.appeared && so.heroes.kai.eligible === undefined && so.recruits.some((m) => m.hero === 'kai') && !so.scout, '끈 판: 영웅이 바로 오고 eligible·s.scout 없음');
+  const f = Go.challengeOf;
+  Go.challengeOf = function (k) { return k === 'warlord' ? { name: '시험', conds: [], ok: true, dead: false } : f.call(this, k); };
+  so.phases.mid2 = 'open'; so.captains.warlord.status = 'challenge';
+  Go.checkCaptains();
+  const cs = so.captains.warlord;
+  check(cs.status === 'pursuing' && cs.evAt === undefined && cs.pAt === undefined && so.contracts.some((c) => c.capStory && c.capStory.key === 'warlord'), '끈 판: 과제 달성 → capStory 영입 의뢰 (evAt 없음)');
+  so.captains.frostjarl.status = 'challenge'; so.factions.north.standing = 30;
+  Go.checkCaptains();
+  check(so.captains.frostjarl.status === 'pursuing' && so.captains.frostjarl.ready === undefined, '끈 판: 소문 대장도 바로 찾아온다');
+}
+
 // ───── 12. 봇 한 판 (선택) ─────
 if (process.argv.includes('--bot')) {
   const { execFileSync } = require('child_process');

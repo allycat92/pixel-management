@@ -1010,7 +1010,8 @@
   function captainCard(key) {
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중', pursuing: `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중',
+      pursuing: Game.capEventOn() && !Game.capStoryOut(key) ? `영입 이야기 진행 중 (${cs.ch}/${(C.chapters || []).length})` : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
       foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)',
@@ -1051,7 +1052,21 @@
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
         passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(key) }, { compact: true }),
-      cs.status === 'pursuing' && C.chapters[cs.ch] ? el('div', { class: 'small warn', text: `다음: 「${C.chapters[cs.ch].title}」 — ${PROVINCES[C.chapters[cs.ch].province].name}` }) : null);
+      Game.scoutOn() && Game.capScoutLine(key) ? el('div', { class: 'small warn', text: Game.capScoutLine(key) }) : null,   // (P2) 소문 대장 발견 대기
+      cs.status === 'pursuing' && Game.capEventOn() && !Game.capStoryOut(key) ? capEventFoot(key)   // (P2) 스카우팅 판 영입 이야기 (§6.4.1)
+        : cs.status === 'pursuing' && C.chapters[cs.ch] ? el('div', { class: 'small warn', text: `다음: 「${C.chapters[cs.ch].title}」 — ${PROVINCES[C.chapters[cs.ch].province].name}` }) : null);
+  }
+  // (P2) 영입 이야기 한 줄 — 「영입 이야기 2/2 「…」 — 3일 뒤」, 맞수 대기면 「이 대장을 맞이하기」
+  function capEventFoot(key) {
+    const s = Game.state, C = CAPTAINS[key], cs = s.captains[key], n = C.chapters.length;
+    if (cs.hold) {
+      const names = Game.apartText(Game.capEventRivals(key));
+      return el('div', { class: 'cap-event-hold' },
+        el('div', { class: 'small warn', text: `갈림길 — ${names}${josa(names, '과', '와')} 한 명만 맞이할 수 있습니다. 맞이하지 않은 쪽은 떠납니다.` }),
+        el('button', { class: 'btn primary small', onclick: () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); } }, '이 대장을 맞이하기'));
+    }
+    const ch = C.chapters[Math.min(cs.ch, n - 1)], left = Game.capEventLeft(key);
+    return el('div', { class: 'small warn', text: `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} 「${ch.title}」 — ${left ? `${left}일 뒤` : '오늘'}${cs.ch >= n - 1 ? ' · 그 뒤 합류' : ''}` });
   }
 
   // 용병대장 영입 현황: 창설 + 시기별 영입 과제
@@ -1131,7 +1146,9 @@
     // 특별 용병과 세력 정예
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '접수대 — 특별 용병 · 세력 정예' }),
-      el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 침상 ${Game.bedsUsed()}/${Game.capacity()}` })));
+      el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 침상 ${Game.bedsUsed()}/${Game.capacity()}` }),
+      // (P2) 스카우팅 판: 자격을 얻었지만 아직 소문을 못 찾은 영웅 수 (이름은 숨김 — 보고서가 찾으면 금테 줄)
+      s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 스카우트 보고서마다 나타날 수 있고, 늦어도 ${SCOUT_RULES.hero.pityWk}주 안에 찾아옵니다.` }) : null));
     const grid = el('div', { class: 'grid' });
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
@@ -1153,7 +1170,7 @@
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
     const capHead = el('div', { class: 'panel-head' },
       el('h2', { text: `용병대장 (합류 ${joined}명)` }),
-      el('span', { class: 'muted small', text: '대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.' }));
+      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'}` }));
     if (!s.scoutRule) { root.append(capHead); root.append(captainRoster()); return; }
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
     const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || c.status === 'challenge').length;
@@ -1177,6 +1194,13 @@
       el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
       el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
+    // (P2) 금테 줄: 이번 주 영웅·소문 대장 소식 (단추 없음 — 영웅은 아래 특별 용병 칸, 대장은 대장 현황판) · 갈림길 맞이하기
+    const news = Game.scoutNewsShown().slice().reverse(), held = Game.capEventHeld();
+    if (news.length || held.length) root.append(el('div', { class: 'scout-news' },
+      held.map((k) => el('div', { class: 'scout-news-line row-inline' },
+        el('span', { class: 'grow small', text: `갈림길 — ${CAPTAINS[k].title} ${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '과', '와')} ${Game.apartText(Game.capEventRivals(k))} 가운데 한 명만 맞이할 수 있습니다.` }),
+        el('button', { class: 'btn primary small', onclick: () => { if (Game.capEventJoin(k)) UI.toast(`${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '이', '가')} 합류했습니다.`); Game.emit(); } }, `${CAPTAINS[k].name} 맞이하기`))),
+      news.map((x) => el('div', { class: 'scout-news-line small', text: `★ ${x.text}` }))));
     // (P1.5) 길드 스태프 카드 (s.staff 판만): 경쟁 지원자 다음, 다른 지원자 앞 (§4.6 ⑩). 기한이 짧은 순
     const staff = Game.staffOn() ? Game.staffCards().slice().sort((a, b) => a.until - b.until) : [];
     const rivals = list.filter((p) => p.rival), rest = list.filter((p) => !p.rival);
