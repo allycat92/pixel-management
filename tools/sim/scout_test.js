@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 스카우팅 영입 P1 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8)
 //   node tools/sim/scout_test.js            — 고정 굴림 검사 (실패가 있으면 종료 코드 1)
-//   node tools/sim/scout_test.js --bot      — 덧붙여 스카우팅 판 봇 한 판(120일)이 죽지 않고 도는지 (봇의 스카우팅 정책은 아직 없음 — hireUnit 이 막혀 대원 모집 없이 돈다)
+//   node tools/sim/scout_test.js --bot      — 덧붙여 스카우팅 판 봇 한 판(120일, 봇 scoutBot base)이 죽지 않고 영입하는지 (봇 판 위의 불변식은 node tools/sim/endings.js 1 100 scout)
 // 보는 것: 1주차 지원자(직업 5개 보장·신병·이번 주 기한), 띠가 늘 진짜 등급을 품고 폭이 그대로인가, 보이는/숨은 특성, 호가·뒷조사·수소문·스카우트 값,
 // 숙련병 스카우트(이틀 뒤·인원·Ls·승급 갈래·기한), 주간 갱신과 일지, 영입(침상·금화·대원 = 지원자), hireUnit 막힘, 같은 주 다시 만들어도 같은 목록,
 // Math.random 을 부르지 않음(호출 수 감시), 저장 왕복, 끈 판·옛 판에는 s.scout·s.scoutRule 이 없음, SCOUT_KNOBS 깊은 합치기
@@ -325,6 +325,8 @@ if (process.argv.includes('--bot')) {
   let ok = true, out = '';
   try { out = execFileSync('node', [path.join(__dirname, 'bot.js'), '1', '120'], { env, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (e) { ok = false; out = String(e.stderr || e); }
   check(ok && out.trim().length > 0, `스카우팅 판 봇 120일이 돈다${ok ? '' : `: ${out.slice(0, 400)}`}`);
+  const J = ok ? JSON.parse(out)[0].scout : null;
+  check(!!J && J.hire > 0 && J.lastFill > 0, `봇이 지원자 목록에서 영입한다 (${J ? `영입 ${J.hire}, 마지막 채우기 D${J.lastFill}` : '-'})`);
 }
 
 console.log(`scout_test: ${checks - fails}/${checks} ok${fails ? `, ${fails} FAIL` : ''}`);
