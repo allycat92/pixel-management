@@ -38,6 +38,8 @@
    - 배경 제거(단색 배경일 때), 여백 자르기, 축소, 팔레트 정리.
    - `assets/art/`에 저장하고 `assets/art/manifest.json`을 갱신한다.
    - 전투 캐릭터(`sheet_*.png`)는 `python3 tools/art/sheets.py`로 처리한다 (아래 「전투 캐릭터 시트」).
+   - 파일 이름 → manifest id 는 `art/requests/phase*.json` 의 `file`·`id` 로 정한다 (요청서에 없는 파일은 등록되지 않는다). `phase4.json` 은 손으로 쓰는 요청서:
+     G76 엔딩 그림 `event_end_<conquest|liberation|hegemony>.png` → `event/end_<key>`, G77 지역 보스 초상 `boss_<BOSSES 키>.png` → `portrait/boss/<키>` (코드는 이미 붙어 있다 — 등록만 하면 화면에 나온다).
 3. 게임은 `manifest.json`에 있는 그림을 쓰고, 없는 그림은 기존 코드 생성 도트로 대신한다. 그래서 일부만 들어와도 게임이 깨지지 않는다.
 4. 화면에서 확인한 뒤 고칠 점과 다음 묶음을 `art/requests/feedback.md`에 적어 푸시한다.
 

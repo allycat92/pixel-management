@@ -255,6 +255,8 @@ const UI = (() => {
   const artPortrait = (artId, look, cls = 'portrait', scale = 3) => (BIG_STANDEE ? null : Art.img(artId, `${cls} art-portrait`)) || bigFace(look, cls, scale);
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
+  // 그림이 따로 오는 세계 2 엔딩 (G76): event/end_<key>. 구원·암흑시대는 옛 그림 event/savior·darkness 를 쓴다
+  const ENDING_ART = ['conquest', 'liberation', 'hegemony'];
   // 목록 줄·창 머리: 정확히 절반(40) — 0.6배(48)는 2×2 평균 뒤 한 번 더 부드럽게 줄여 얼굴·외곽선이 뭉개졌다 (검토 12-05)
   const mini = (look) => standeeFace(look, 'mini', 40, 2);
   // 파견 창 출격 단원 칩: 목록과 같은 절반 크기 (칸 여백만 CSS 로 줄인다)
@@ -820,6 +822,8 @@ const UI = (() => {
     const n = own.reduce((a, g) => a + g.units.length, 0);
     return el('div', { class: 'gather-card' },
       el('h2', { class: 'gather-title', text: '토벌대 집결', tabindex: '-1', 'data-autofocus': '' }),
+      // 최종 결전 그림 (event/final — 등록돼 있었지만 쓰이지 않던 것): 각개 전투와 토벌전 사이 쉬는 카드라 큰 그림이 가장 잘 읽힌다. 토벌대가 없으면(모두 쓰러짐) 싣지 않는다
+      f.raid ? eventArt('final') : null,
       el('p', { class: 'small gather-text', text: text }),
       el('div', { class: 'gather-cols' },
         el('div', {}, el('div', { class: 'small muted gather-head', text: `토벌대 ${n}명` }), ...rows),
@@ -1020,6 +1024,8 @@ const UI = (() => {
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
       r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `${r.final && r.final.raid ? '토벌전' : '전투'} ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
+      // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
+      c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
       members,
       el('div', { class: 'report-rewards' },
         el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
@@ -1062,12 +1068,15 @@ const UI = (() => {
   function openDialog(r, slot = {}) {
     const h = r.hero && HEROES[r.hero];
     const calKey = r.enemy && Object.keys(FACTIONS).find((f) => FACTIONS[f].calamity && FACTIONS[f].leader === r.enemy);
+    const regionBossKey = r.enemy && !calKey && typeof BOSSES !== 'undefined' ? Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy) : null;
     // 재앙 대두는 하나의 공지다. 옛 저장도 사건 설명과 목표를 한 화면에 띄운다.
     const riseNotice = r.special === 'notice' && calKey && r.art === `rise_${calKey}`;
     const portraitImg = h
       ? artPortrait(Art.idOf.hero(r.hero), { cls: HERO_CLASSES[h.hcls].style, hcls: h.hcls, ...h.look }, 'big-portrait', 5)
       : r.captain ? artPortrait(Art.idOf.captain(r.captain), { cls: CAPTAIN_CLASSES[r.captain].style, cap: r.captain, ...CAPTAINS[r.captain].look }, 'big-portrait', 5)
       : (calKey && Art.img(Art.idOf.boss(calKey), 'big-portrait art-portrait'))
+        // 지역 보스 출현·토벌 공지 (G77): 초상 portrait/boss/<BOSSES 키 = 영지 id> (art/inbox/boss_<키>.png → process.py, art/requests/phase4.json) 이 있으면 그것
+        || (regionBossKey && Art.img(Art.idOf.boss(regionBossKey), 'big-portrait art-portrait'))
         // 지역 보스·재해 수장: 시트 대기 칸 → 상징물 → 코드 괴물. 적이 없는 공지(산의 문 징조)는 그림 칸을 비운다 (전에는 고블린이 떴다)
         || (r.enemy ? monsterPicture(r.enemy, 128, 'big-portrait', 5) : null);
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
@@ -1225,6 +1234,8 @@ const UI = (() => {
       const F = r.cal ? FACTIONS[r.cal] : null;
       const pic = r.key === 'salvation' ? eventArt('savior') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait dead-boss')))
         : r.key === 'darkness' ? eventArt('darkness') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')))
+        // 제패·해방·패권의 시대: 엔딩 그림 event/end_<key> (G76 — art/inbox/event_end_<key>.png → process.py, art/requests/phase4.json) 이 있으면 그 그림 + 그 세력 깃발 한 줄, 없으면 깃발만
+        : ENDING_ART.includes(r.key) && Art.has(Art.idOf.event(`end_${r.key}`)) ? [eventArt(`end_${r.key}`), r.f ? el('div', { class: 'news-flags' }, factionFlag(r.f, 2, true)) : null]
         : r.f ? el('div', { class: 'news-flags' }, factionFlag(r.f, 4, true)) : null;
       return el('div', { class: 'report' },
         el('div', { class: `report-banner ${v.good ? 'good great' : 'bad disaster'}`, text: v.banner }),

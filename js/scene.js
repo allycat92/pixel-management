@@ -334,8 +334,10 @@ const Scene = (() => {
       const fx = Math.round(a.x) + 8, fy = Math.round(a.y) + 16;
       const top = drawPerson(m.look, fx, fy, a.flip, moving, (tick + a.phase) * 110);
       if (m.status === 'injured') {
+        // 부상 표시 (CG5): ui_icons 'injured' 칸 (붕대·물약, 1px 테두리 12+2px — UI 글·전투와 같은 그림). 아틀라스가 없거나 아직 안 불러졌으면 코드 십자 8px
         const bob = tick % 6 < 3 ? 0 : 1;
-        ctx.drawImage(Sprites.icon('cross', 1), fx - 4, top - 10 + bob);
+        const ic = (typeof Art !== 'undefined' && Art.uiIcon && Art.uiIcon('injured', 12, true)) || Sprites.icon('cross', 1);
+        ctx.drawImage(ic, fx - (ic.width >> 1), top - 2 - ic.height + bob);
       }
     });
     // 의뢰 중 인원 표시

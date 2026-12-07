@@ -943,11 +943,13 @@ h2 > .mini.standee { vertical-align: -12px; }
 .gather-faces { display: flex; flex-wrap: wrap; gap: 2px; min-height: 42px; align-items: flex-end; }
 .gather-foes { display: flex; flex-direction: column; gap: 6px; }
 .gather-heal { text-align: center; font-weight: bold; margin: 6px 0; word-break: keep-all; }
+.gather-card .event-art { max-height: 200px; }   /* 최종 결전 그림 (event/final): 아래 대원 줄·단추가 너무 밀리지 않게 낮게 (cover 로 위아래를 자른다) */
 .heal-mark { color: var(--good); }
 @media (max-width: 640px) {
   .kb-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 6px; padding: 4px 6px; }
   .kb-name { font-size: 12px; }
   .gather-cols { grid-template-columns: 1fr; }
+  .gather-card .event-art { max-height: 150px; }
 }
 /* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
 .battle .modal-actions { flex-wrap: wrap; }
