@@ -267,14 +267,14 @@ def main():
         print(f'  주의: 새 시트에 자체 {g} 태그가 있다 — add_gait.py 가 붙였던 {g} 칸의 기록은 버린다')
     if gaits:
         entry['sheet']['gaits'] = gaits
+        print(f'  주의: 이전 항목의 이동 칸({", ".join(sorted(gaits))})은 새 시트에 없다 — '
+              + ('등록하면 기록된 원본에서 다시 붙인다 (add_gait.py --reattach)' if a.dry_run else '등록 뒤 기록된 원본에서 다시 붙인다'))
     # add_loop.py 가 붙였던 동작 칸 (길드 홀 act 등): 새 png·새 작은 판에는 없다. 기록만 옮기고 등록 뒤 다시 붙인다
     loops = {g: rec for g, rec in (prev.get('loops') or {}).items() if g not in anims}
     if loops:
         entry['sheet']['loops'] = loops
         print(f'  주의: 이전 항목의 동작 칸({", ".join(sorted(loops))})은 새 시트에 없다 — '
               + ('등록하면 기록된 원본에서 다시 붙인다 (add_loop.py --reattach)' if a.dry_run else '등록 뒤 기록된 원본에서 다시 붙인다'))
-        print(f'  주의: 이전 항목의 이동 칸({", ".join(sorted(gaits))})은 새 시트에 없다 — '
-              + ('등록하면 기록된 원본에서 다시 붙인다 (add_gait.py --reattach)' if a.dry_run else '등록 뒤 기록된 원본에서 다시 붙인다'))
     if a.dry_run:
         print(json.dumps({a.id: entry}, ensure_ascii=False, indent=2))
         return 0

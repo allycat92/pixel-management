@@ -44,9 +44,9 @@ const Scene = (() => {
     const an = Sprites.standeeAnim && Sprites.standeeAnim(BARKEEP, BARKEEP_ACT);
     if (!an || !(an.total > 0)) return null;
     const day = (Game.state && Game.state.day) | 0;
-    if (bark.day !== day) {
-      bark.day = day; bark.seed = Math.imul(day + 1, 2654435761) >>> 0; bark.start = -1;
-      bark.next = t + barkGap();
+    if (bark.day !== day) { // 날이 바뀌면 씨만 새로 — 재생 중인 동작은 끝까지 두고 (중간에 숨쉬기로 튀지 않게), 끝난 뒤 새 씨로 간격을 정한다
+      bark.day = day; bark.seed = Math.imul(day + 1, 2654435761) >>> 0;
+      if (bark.start < 0) bark.next = t + barkGap();
     }
     if (bark.start < 0 && t >= bark.next) bark.start = t;
     if (bark.start >= 0) {
