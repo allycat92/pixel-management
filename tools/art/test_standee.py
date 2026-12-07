@@ -123,6 +123,28 @@ class StandeeFixture(unittest.TestCase):
             got_s = {tuple(int(v) for v in p[:3]) for p in small[:, :40].reshape(-1, 4) if p[3] == 255}
             self.assertTrue(want & got_s, f'{role} key colours survive the small strip')
 
+    def test_g74_hero(self):
+        # G74 대장·영웅 정지 전신: art-inbox 이름 <...>-standee.png → 게임 id sheet/hero/belok, 게임 파일은 네 자세 시트와 같은 이름, 바꿔 칠하지 않음
+        out, wdir = self.convert('sheet_hero_belok-standee', 'sheet/hero/belok', keyed=False)
+        _, _, entry = self.check_common(out, wdir, 'sheet/hero/belok', 'sheet_hero_belok')
+        self.assertNotIn('tint', entry['sheet'])
+        self.assertEqual(entry['file'], 'assets/art/sheets/sheet_hero_belok.png')
+
+    def test_g74_requests_do_not_shadow_phase3(self):
+        # check_delivery·receive 는 phase3.json 을 먼저 읽는다: G74 의 art-inbox 이름이 phase3 의 네 자세 요청(G66)과 겹치면 안 된다
+        with open(os.path.join(REPO, 'art', 'requests', 'standee.json'), encoding='utf-8') as f:
+            g74 = [it for it in json.load(f)['items'] if it['group'].startswith('G74')]
+        with open(os.path.join(REPO, 'art', 'requests', 'phase3.json'), encoding='utf-8') as f:
+            p3 = {it['id']: it for it in json.load(f)['items']}
+        with open(MANIFEST, encoding='utf-8') as f:
+            man = json.load(f)
+        self.assertTrue(g74)
+        for it in g74:
+            self.assertNotIn(it['file'], {x['file'] for x in p3.values()}, it['id'])
+            self.assertEqual(it['game_file'], p3[it['id']]['file'], it['id'])
+            self.assertNotIn('attack', ((man.get(it['id']) or {}).get('sheet') or {}).get('anims') or {}, it['id'])
+            self.assertEqual((it['layout'], it['cell'], it['scale']), ('1x1', 96, 0.1654), it['id'])
+
     def test_bad_ids(self):
         for bad in ('sheet/merc/knight_s_1', 'sheet/merc/warrior_x_1', 'sheet/merc/warrior_s_3', 'sheet/npc/Barkeep', 'sheet/elf/x'):
             code, out = run(REGISTER, '--id', bad, '--png', 'x.png', '--json', 'x.json', '--dry-run')

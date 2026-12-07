@@ -31,11 +31,9 @@ if (process.argv.includes('--motion') || process.argv.includes('--motion-iou')) 
 }
 // --standee: 정지 전신 도트 요청서만 (계획 docs/plans/2026-12-05_code_graphics_to_assets.md §3.1 — 대기 자세 한 장, 모션 그림 아님)
 //   → art/requests/standee.json / standee.md. sheets.py · check_delivery.py · receive.py 가 phase3.json 과 함께 읽는다.
-//   주점 주인 sheet/npc/barkeep (G70), 일반 단원 틀 sheet/merc/* 20 (G72, A14 열쇠 색), 지역 보스 12 (G73, 칸 112).
-if (process.argv.includes('--standee')) {
-  standeeMain();
-  return;
-}
+//   주점 주인 sheet/npc/barkeep (G70), 일반 단원 틀 sheet/merc/* 20 (G72, A14 열쇠 색), 지역 보스 12 (G73, 칸 112),
+//   시트 없는 대장·영웅 (G74, manifest 에서 셈 — 12-07 대장 6 + 영웅 9).
+//   (호출은 아래 FIGURE·HERO_FIGURE 정의 뒤 — G74 대장·영웅 전신이 인물 설정을 읽는다. const 라 그 전에 부르면 ReferenceError)
 function standeeMain() {
   const BOSSES = vm.runInContext('BOSSES', ctx);
   const SCALE = 0.1654;   // 앵커 바렌과 같은 배율 (머리 110px → 게임 약 18px) — 아래 phase3 GPT_SCALE 과 같은 값
@@ -116,9 +114,68 @@ function standeeMain() {
         + 'Keep it inside 640 px tall and 600 px wide so it fits the 112 cell. ' + FORMAT,
     }));
   });
+  // G74 시트 없는 대장·영웅 정지 전신 (계획 S4 — 목록·보고서·길드 홀·그림 보기 전투의 대기 칸). 대상은 manifest 에서 센다:
+  //   sheet/captain|hero/<키> 가 등록되지 않은 사람만 (토르비는 A16 네 자세 시트가 있어 빠진다 — 계획의 「16」은 15).
+  //   art-inbox 이름은 <...>-standee.png: phase3.json 의 같은 사람 네 자세 요청(G66, 보류)과 파일 이름이 겹치면 check_delivery·receive 가
+  //   phase3 항목(1536x1024 1x4)을 먼저 읽는다. 게임 id·게임 파일(game_file)은 네 자세 시트와 같다 — G66 이 나중에 같은 키를 덮는다.
+  //   이름 있는 인물이라 바꿔 칠하지 않는다(tint 없음, 등록된 대장·영웅 시트 40장과 같음). colors 는 게임 색(참고), spots 는 축소 뒤에도
+  //   꼭 남길 작은 빛(손바닥 불꽃·룬 선) — 그 색은 그림의 다른 모든 색에서 60 이상.
+  // 초상(portrait/captain|hero/<키>)에서 본 것: FIGURE/HERO_FIGURE 와 다르거나 거기 없는 것만 (12-07 초상 128px 확인)
+  const G74_LOOK = {
+    purifier: 'Portrait check: cream vestments with an orange flame pattern rising from the hem and cuffs, gold trim, short swept-back dark-red hair, small flame hovering over the raised right palm.',
+    censer: 'Portrait check: long brown hair in a high ponytail, cream hooded scout cloak with the hood DOWN, brown leather straps and bracers; the brass censer hangs on a short chain from her left hand, dagger in the right.',
+    mooncaller: 'Portrait check: very long dark indigo hair down to the waist, teal ritual robe with pale silver-blue trim and a high collar, slender staff topped by a silver crescent.',
+    rootkeeper: 'Portrait check: long ash-silver hair, old elf face, moss-green bark-plated armour, the mace head wrapped in living roots and vines.',
+    crusader: 'Portrait check: open-faced steel helm, steel plate, cream tabard with a crimson sun emblem on the chest, longsword in hand; a tall crimson church banner on a pole strapped to his back (keep the pole top inside the size box below).',
+    arbalest: 'Portrait check: open-faced steel helm, one long dark-brown braid over the shoulder, mail under a cream surcoat with deep-blue trim, the heavy crossbow carried on the shoulder.',
+    haida: 'Portrait check: long dark-brown hair, brown leather and fur clothing, a grey hawk perched on her shoulder (the hawk stays a clear separate shape), quiver of hawk-feather arrows, short bow in hand.',
+    morga: 'Portrait check: an old woman with pale green-tinged skin, long dark hair streaked with grey under a moss-green hood, ragged damp cloak, bone flute and herb bundles at the belt, a gnarled wooden staff.',
+    pio: 'Portrait check: a battered wide-brimmed brown leather hat (keep it), short brown hair, worn brown travel coat, dark red scarf, a roll of wanted posters under one arm, dagger in the other hand.',
+    isaac: 'Portrait check: short black hair, brown monk habit over a cream undershirt, both fists wrapped and gauntleted with heavy iron prayer beads - he fights with his fists (no mace).',
+    belok: 'Portrait check: a huge man with dark skin, a cream headband, salt-stained navy sea coat, a coil of rope over one shoulder, the long whaling harpoon held upright beside him (butt on the ground, barbed head up - inside the size box below).',
+    esben: 'Portrait check: blue hood lined with white fur, long ash-grey hair, holds a grey stone rune tablet carved with glowing blue lines in front of him, small chisel in the other hand.',
+    ophil: 'Portrait check: short dark-red hair, scorched pince-nez, dark-red coat with gold buttons and trim, a leather satchel full of potion bottles (green and amber glass) at the hip.',
+    ivan: 'Portrait check: an old face, long white hair tied back, plain cream-white duelist clothes with a dark sash, a single notched longsword held low.',
+    kardin: 'Portrait check: short grey hair, tanned weathered skin, ash-grey and black long coat with a red leather strap across the chest, the heavy dragon-bone crossbow held across the body.',
+  };
+  const G74_SPOTS = { purifier: ['#ffe14a'], esben: ['#3cdcff'] };   // 손바닥 불꽃 속 · 룬 선 빛
+  const G74_SPOT_WHAT = { purifier: 'the core of the small palm flame', esben: 'the glowing lines of the rune tablet' };
+  const G74_SAMPLES = ['purifier', 'belok'];   // 견본: 대장 하나(작은 빛 점 색) + 영웅 하나(거구·긴 작살이 96칸에 드는지)
+  const G74_CELL = 96;   // 96칸: 발 (48,92), 0.1654배 → 원본 위로 540px·좌우 270px 안. 112칸(CELL_112) 대장은 이 15명에 없다
+  const g74 = [];
+  // 네 자세 전투 시트(attack 칸)가 없는 사람: 아직 시트가 없거나, 이 G74 정지 전신(대기 칸만)으로 등록된 사람 — 등록 뒤 다시 만들어도 항목이 남는다
+  const noBattleSheet = (id) => !(((MAN[id] || {}).sheet || {}).anims || {}).attack;
+  Object.keys(D.CAPTAINS).forEach((k) => { if (noBattleSheet(`sheet/captain/${k}`)) g74.push(['captain', k]); });
+  Object.keys(D.HEROES).forEach((k) => { if (noBattleSheet(`sheet/hero/${k}`)) g74.push(['hero', k]); });
+  const unknown = g74.filter(([, k]) => !G74_LOOK[k]).map(([, k]) => k);
+  if (unknown.length) throw new Error(`standee G74: no G74_LOOK portrait note for ${unknown.join(', ')} (a captain/hero without a sheet)`);
+  g74.sort((a, b) => (G74_SAMPLES.includes(a[1]) ? G74_SAMPLES.indexOf(a[1]) : 9) - (G74_SAMPLES.includes(b[1]) ? G74_SAMPLES.indexOf(b[1]) : 9));
+  g74.forEach(([kind, k], i) => {
+    const P = kind === 'captain' ? D.CAPTAINS[k] : D.HEROES[k];
+    const K = kind === 'captain' ? D.CAPTAIN_CLASSES[k] : D.HERO_CLASSES[P.hcls];
+    const fig = kind === 'captain' ? FIGURE[k] : HERO_FIGURE[k];
+    const portrait = (MAN[`portrait/${kind}/${k}`] || {}).file || `assets/art/portraits/${kind}_${k}.png`;
+    const spots = G74_SPOTS[k];
+    const sample = G74_SAMPLES.includes(k);
+    items.push(base({
+      id: `sheet/${kind}/${k}`, file: `sheet_${kind}_${k}-standee.png`, game_file: `sheet_${kind}_${k}.png`,
+      group: 'G74 대장·영웅 정지 전신', order: sample ? G74_SAMPLES.indexOf(k) + 1 : i + 1, sample, cell: G74_CELL,
+      name: `${kind === 'captain' ? '대장' : '영웅'} — ${P.name} (${P.title === K.name ? P.title : `${P.title}, ${K.name}`})`, portrait,
+      colors: { skin: P.look.skin, hair: P.look.hair, outfit: K.outfit, accent: K.accent },
+      ...(spots ? { spots } : {}),
+      prompt: `Full-body sprite of ${P.name}, a named ${kind === 'captain' ? 'mercenary captain' : 'hero mercenary'} (${K.name}): ${fig}. `
+        + `The SAME person as the portrait ${portrait} (face, age, build, hair, outfit, props) - the portrait wins over these words. ${G74_LOOK[k]} `
+        + `Game colours (paint them directly - this sprite is NOT recoloured): skin ${P.look.skin}, hair ${P.look.hair}${P.look.longHair ? ' (long)' : ''}, outfit main ${K.outfit}, accent ${K.accent}. `
+        + 'A calm ready idle stance holding the signature weapon or prop (no attack, no swing, no spell effect beyond a tiny glow). As detailed as the registered captain sheets - a named character, NOT the plainer nameless-mercenary templates. '
+        + (spots ? `SPOT COLOUR: paint ${G74_SPOT_WHAT[k]} with exactly ${spots.join(' ')} (a few flat pixels, about 12-24 px across in the 1024 image) and use that colour nowhere else; every other colour at least 60 RGB away from it. ` : '')
+        + 'SIZE BOX for the 96 game cell: every pixel (weapon, banner, hawk, hat) no higher than 540 px above the soles (top >= y=330) and within 270 px left and right of the centre between the feet. '
+        + FORMAT,
+    }));
+  });
   fs.writeFileSync(path.join(ROOT, 'art/requests/standee.json'), JSON.stringify({ version: 1, kind: 'standee', inbox: 'art/inbox/', items }, null, 2) + '\n');
   const md = ['# 그림 요청서 — 정지 전신 도트 (대기 자세 한 장)', '',
-    '> `node tools/art/requests.js --standee` 가 만든다. 계획 `docs/plans/2026-12-05_code_graphics_to_assets.md` §3.1. 일감 G70–G73 (`docs/agents/tasks/`).',
+    '> `node tools/art/requests.js --standee` 가 만든다. 계획 `docs/plans/2026-12-05_code_graphics_to_assets.md` §3.1. 일감 G70–G74 (`docs/agents/tasks/`).',
+    '> G74 대장·영웅: art-inbox 이름은 `sheet_<captain|hero>_<키>-standee.png`(보류 중인 G66 네 자세 요청과 이름이 겹치지 않게), 게임 파일은 `assets/art/sheets/sheet_<captain|hero>_<키>.png`.',
     '> **모션 그림이 아니다**: 1024×1024 에 대기 자세 하나. 숨쉬기 칸·작은 판(길드 홀 0.4배)은 `tools/art/sheets.py` 가 만든다. ②③④·달리기·걷기는 그리지 않는다.',
     '', `총 ${items.length}장`, '', '| 일감 | id | 파일 (`art/inbox/`) | 칸 | 견본 | 이름 |', '|---|---|---|---|---|---|',
     ...items.map((it) => `| ${it.group.split(' ')[0]} | \`${it.id}\` | \`${it.file}\` | ${it.cell} | ${it.sample ? '먼저' : ''} | ${it.name} |`), '',
@@ -189,6 +246,17 @@ const HERO_FIGURE = {
   ivan: 'white-haired swordsman in his fifties, long white hair tied back, plain duelist clothes, a single notched longsword',
   kardin: 'grim dragon hunter man in his forties, short grey hair, ash-grey coat smelling of volcanic ash, heavy dragon-bone crossbow',
 };
+
+// 인물 설정이 빠진 대장·영웅이 있으면 요청서(초상·시트·정지 전신)에 "undefined" 가 들어간다 — 두 모드 모두 여기서 멈춘다
+{
+  const miss = [...Object.keys(D.CAPTAINS).filter((k) => !FIGURE[k]).map((k) => `captain ${k}`),
+    ...Object.keys(D.HEROES).filter((k) => !HERO_FIGURE[k]).map((k) => `hero ${k}`)];
+  if (miss.length) throw new Error(`requests.js: no FIGURE / HERO_FIGURE entry for ${miss.join(', ')} — add the look notes (from the portrait) first`);
+}
+if (process.argv.includes('--standee')) {
+  standeeMain();
+  return;
+}
 
 const STYLE_TAIL = 'Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background).';
 
