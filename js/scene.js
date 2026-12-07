@@ -30,6 +30,32 @@ const Scene = (() => {
   // 주점 주인 (코드 도트일 때는 궁수 틀 — 그림 sheet/npc/barkeep 가 등록되면 그것). 일러스트의 keep 발 y 77 = 카운터 윗면(y 68)보다 9px 아래:
   //  전신 도트(몸 약 27px)의 장화·정강이가 카운터에 가리고 허리 위만 보인다 (12-05 G70 화면 확인 — 발 69 이면 장화가 카운터 위에 올라서 보였다)
   const BARKEEP = { npc: 'barkeep', cls: 'archer', skin: '#e0ac7e', hair: '#8a5a2b', longHair: false };
+  // 주점 주인 동작 (G78, 주인 12-07 모션 보류 예외): 시트에 'act' 동작(잔 닦기·술 따르기 — tools/art/add_loop.py 가 붙인 anims.act +
+  //  작은 판 small.anims.act)이 있으면 8~15 초마다 한 번 재생하고, 그 사이에는 숨쉬기. 없으면(지금) 숨쉬기만 — 화면이 바뀌지 않는다.
+  //  간격은 그날(day)로 씨를 정한 자체 난수 — cosmeticRandom 을 쓰지 않는다 (단원 자리·불꽃 순서가 바뀌지 않게).
+  const BARKEEP_ACT = 'act', ACT_GAP = [8000, 15000];
+  const bark = { day: null, seed: 0, next: 0, start: -1 };
+  function barkGap() {
+    bark.seed = (Math.imul(bark.seed, 1664525) + 1013904223) >>> 0;
+    return ACT_GAP[0] + (bark.seed >>> 8) % (ACT_GAP[1] - ACT_GAP[0] + 1);
+  }
+  // t: 장면 시계(ms). → 지금 재생할 동작 { name, anim, t: 동작 안에서 지난 ms } 또는 null (숨쉬기)
+  function barkeepAct(t) {
+    const an = Sprites.standeeAnim && Sprites.standeeAnim(BARKEEP, BARKEEP_ACT);
+    if (!an || !(an.total > 0)) return null;
+    const day = (Game.state && Game.state.day) | 0;
+    if (bark.day !== day) {
+      bark.day = day; bark.seed = Math.imul(day + 1, 2654435761) >>> 0; bark.start = -1;
+      bark.next = t + barkGap();
+    }
+    if (bark.start < 0 && t >= bark.next) bark.start = t;
+    if (bark.start >= 0) {
+      const e = t - bark.start;
+      if (e < an.total) return { name: BARKEEP_ACT, anim: an, t: e };
+      bark.start = -1; bark.next = t + barkGap();
+    }
+    return null;
+  }
   let layoutName = 'code';
   let night = false; // 지금 밤 그림인가 (일러스트 벽난로: 낮에는 꺼져 있고 밤에는 그림 속 불이 타고 있다)
   // 길드 홀 그림: 한 주(7일)의 마지막 이틀(급료일 전야)은 밤 그림. 그림이 없으면 다른 쪽, 그것도 없으면 코드로 그린 방.
@@ -174,11 +200,17 @@ const Scene = (() => {
   //  숨쉬기: 시트 대기 칸이 2장 이상이면 그 칸을 시트 시간(ms)대로 돌리고, 한 장뿐이면 1px 오르내림.
   //  t: 이 사람의 시계(ms, 사람마다 엇갈리게 phase 를 더함)
   //  BREATHE_FRAMES = false 면 시트가 있어도 첫 칸 + 1px 오르내림 (0.4배로 줄인 숨쉬기 칸은 몸 속 음영이 조금씩 바뀌어 보인다 — 화면 보고 고를 것)
+  //  act: 숨쉬기 대신 재생할 동작 { name, anim, t } (barkeepAct) — 그 동작의 칸을 시트 시간(ms)대로
   const BREATHE_FRAMES = true;
-  function drawPerson(look, fx, fy, flip, moving, t, shadow = true) {
+  function drawPerson(look, fx, fy, flip, moving, t, shadow = true, act = null) {
     const idle = Sprites.standeeIdle && Sprites.standeeIdle(look);
-    let frame = 0, bob = 0;
-    if (idle) {
+    let frame = 0, bob = 0, name = 'idle';
+    if (idle && act && !moving) {
+      const cnt = act.anim.to - act.anim.from + 1;
+      let r = act.t;
+      for (frame = 0; frame < cnt - 1 && r >= act.anim.ms[frame]; frame++) r -= act.anim.ms[frame];
+      name = act.name;
+    } else if (idle) {
       const cnt = idle.to - idle.from + 1;
       if (moving) bob = Math.floor(t / 110) % 2;
       else if (BREATHE_FRAMES && cnt > 1 && idle.total > 0) {
@@ -186,7 +218,7 @@ const Scene = (() => {
         for (frame = 0; frame < cnt - 1 && r >= idle.ms[frame]; frame++) r -= idle.ms[frame];
       } else bob = Math.floor(t / 880) % 2;
     }
-    const img = idle && Sprites.standee(look, 'small', frame);
+    const img = idle && Sprites.standee(look, 'small', frame, name);
     if (!img) {
       // 코드 도트: 프레임 0/1 숨쉬기, 2 걷기. 왼쪽 위 = 발 - (8, 16)
       const f = moving ? (Math.floor(t / 110) % 2 ? 2 : 0) : (t % 880 < 440 ? 0 : 1);
@@ -320,7 +352,7 @@ const Scene = (() => {
     drawBoard(Game.state.contracts.length, L);
     if (layoutName === 'art') drawHearthGlow(L); else drawFire(L);
     // 주점 주인 NPC: 그림 sheet/npc/barkeep 가 오면 그것(전신 도트 작은 판), 그 전에는 코드 도트(궁수 틀). 발 = keep + (8, 16)
-    drawPerson(BARKEEP, L.keep[0] + 8, L.keep[1] + 16, false, false, tick * 110, false);
+    drawPerson(BARKEEP, L.keep[0] + 8, L.keep[1] + 16, false, false, tick * 110, false, barkeepAct(tick * 110));
     const [cx, cy, cw, ch] = L.counter;
     ctx.drawImage(room, cx * room.width / W, cy * room.height / H, cw * room.width / W, ch * room.height / H, cx, cy, cw, ch); // 카운터를 앞에 다시 그림
 

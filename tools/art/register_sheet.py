@@ -23,6 +23,8 @@ Aseprite 의 json-array 출력(--list-tags 포함)을 읽어 assets/art/manifest
 - 태그 이름(idle/walk/attack/hit/cast ...)이 그대로 애니메이션 이름이 된다. idle 은 꼭 있어야 한다.
 - 이전 항목에 tools/art/add_gait.py 가 붙인 달리기·걷기 칸(sheet.gaits 기록)이 있으면, 새 시트에는 그 칸이 없으므로 기록을 새 항목에
   옮겨 두고 등록 뒤 `add_gait.py <id> --reattach` 를 불러 기록된 원본에서 다시 붙인다 (원본이 없으면 크게 경고한다 — 조용히 잃지 않는다).
+- tools/art/add_loop.py 가 붙인 동작 칸(길드 홀 주점 주인의 act 등, sheet.loops 기록)도 같다: 새 시트·새 작은 판에는 그 칸이 없으므로
+  기록을 옮기고 등록 뒤(--attach-small 뒤에도) `add_loop.py <id> --reattach` 로 기록된 원본에서 다시 붙인다.
 Aseprite 내보내기 예:
   aseprite -b in.aseprite --sheet out.png --data out.json --format json-array \\
       --list-tags --sheet-type rows --sheet-columns 8
@@ -43,6 +45,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MANIFEST = os.path.join(ROOT, 'assets', 'art', 'manifest.json')
 SHEETS = os.path.join(ROOT, 'assets', 'art', 'sheets')
 ADD_GAIT = os.path.join(ROOT, 'tools', 'art', 'add_gait.py')
+ADD_LOOP = os.path.join(ROOT, 'tools', 'art', 'add_loop.py')
 ID_RE = re.compile(r'^sheet/(captain|hero|class|monster|npc|merc)/[^/]+$')  # 이름 안의 빈칸은 된다 (앞뒤 빈칸은 안 됨)
 # 정지 전신 도트 (계획 2026-12-05 §3.1): 길드 홀 NPC sheet/npc/<key>, 일반 단원 바꿔 칠하기 틀 sheet/merc/<기본 직업>_<s|l>_<1|2>
 # (js/sprites.js standeeSource 가 찾는 이름 — mercArt 의 portrait/merc/* 와 같은 갈래)
@@ -121,7 +124,19 @@ def attach_small(a):
     save_manifest(manifest)
     lock.close()
     print(f'{a.id}: 작은 판 {small["frames"]} 칸 {small["cell"][0]}x{small["cell"][1]}, 발 {small["anchor"][0]},{small["anchor"][1]} -> {small["file"]}')
+    loops = sorted(ent['sheet'].get('loops') or {})
+    if loops:
+        # 새 작은 판에는 add_loop.py 가 붙였던 동작 칸이 없다: 기록된 원본에서 다시 붙인다
+        reattach_loops(a.id, loops)
     return 0
+
+
+def reattach_loops(sid, loops):
+    sys.stdout.flush()
+    r = subprocess.run([sys.executable, ADD_LOOP, sid, '--reattach']) if os.path.exists(ADD_LOOP) else None
+    if r is None or r.returncode:
+        print('!!! 경고: ' + sid + ' 의 동작 칸(' + ', '.join(loops) + ') 가운데 다시 붙지 않은 것이 있다 (위의 경고) — 원본을 되돌린 뒤 '
+              f'python3 tools/art/add_loop.py "{sid}" --reattach', flush=True)
 
 
 def read_frames(data):
@@ -252,6 +267,12 @@ def main():
         print(f'  주의: 새 시트에 자체 {g} 태그가 있다 — add_gait.py 가 붙였던 {g} 칸의 기록은 버린다')
     if gaits:
         entry['sheet']['gaits'] = gaits
+    # add_loop.py 가 붙였던 동작 칸 (길드 홀 act 등): 새 png·새 작은 판에는 없다. 기록만 옮기고 등록 뒤 다시 붙인다
+    loops = {g: rec for g, rec in (prev.get('loops') or {}).items() if g not in anims}
+    if loops:
+        entry['sheet']['loops'] = loops
+        print(f'  주의: 이전 항목의 동작 칸({", ".join(sorted(loops))})은 새 시트에 없다 — '
+              + ('등록하면 기록된 원본에서 다시 붙인다 (add_loop.py --reattach)' if a.dry_run else '등록 뒤 기록된 원본에서 다시 붙인다'))
         print(f'  주의: 이전 항목의 이동 칸({", ".join(sorted(gaits))})은 새 시트에 없다 — '
               + ('등록하면 기록된 원본에서 다시 붙인다 (add_gait.py --reattach)' if a.dry_run else '등록 뒤 기록된 원본에서 다시 붙인다'))
     if a.dry_run:
@@ -277,6 +298,8 @@ def main():
         if r is None or r.returncode:
             print('!!! 경고: ' + a.id + ' 의 이동 칸(' + ', '.join(sorted(gaits)) + ') 가운데 다시 붙지 않은 것이 있다 (위의 경고) — 원본을 되돌린 뒤 '
                   f'python3 tools/art/add_gait.py "{a.id}" --reattach, 또는 --gait <run|walk> --src ... 로 새로 붙일 것', flush=True)
+    if loops:
+        reattach_loops(a.id, sorted(loops))
     return 0
 
 

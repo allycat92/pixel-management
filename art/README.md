@@ -139,6 +139,58 @@ python3 tools/art/add_gait.py sheet/class/warrior --gait run --remove           
   `.aseprite` 가 있으면 마네킹 검사(위의 joints 레이어·초안 실루엣)와 PNG = `.aseprite` 내보내기 비교, 그다음 `add_gait.py --dry-run`.
   등록 명령(`register after judging: …`)은 **모든 검사가 통과했을 때만** 찍힌다.
 
+### 길드 홀 동작 루프 붙이기 (`tools/art/add_loop.py`, G78 — 주인 12-07 모션 보류 예외: 길드 홀 관리 화면만)
+
+등록된 정지 전신(standee) 시트에 손으로 다시 칠한 짧은 동작(주점 주인 잔 닦기·술 따르기)을 이름 붙은 애니메이션 `anims.<동작>` 으로 붙이고,
+길드 홀용 작은 판(0.4배 띠)에도 같은 칸을 붙인다. 길드 홀(`js/scene.js`)은 주점 주인의 `act` 를 8~15 초마다(그날 씨로 정한 간격) 한 번 재생하고 그 사이는 숨쉬기.
+`act` 가 없으면 지금처럼 숨쉬기만 한다.
+
+흐름: 그록이 MP4 한 편(원본 영상) → GPT(또는 PC 도트)가 프레임을 골라 등록된 대기 그림 위에 같은 팔레트·얼굴·배율로 다시 칠함 → art-inbox → 클라우드가 검사·등록.
+
+**배달 형식 (GPT / PC 가 넘기는 것)**
+- 자리: `art/inbox/loop/<시트 png 이름>_<동작>/f01.png … fNN.png` — 주점 주인은 `art/inbox/loop/sheet_npc_barkeep_act/`. 번호는 f01 부터 빠짐없이, **4~12 장**.
+  동작 이름은 영문 소문자(밑줄 없이 권장), 전투 이름(idle·attack·hit·cast·die·windup·strike·run·walk)은 안 된다. 길드 홀이 재생하는 이름은 `act`.
+- 원본 판 (권장): **1024x1024**, 배경 **단색 #FF00FF**(일반 단원 틀은 요청서대로 #00FF00), 그림자·바닥·글자·효과 없음,
+  **발바닥 맨 아래 픽셀 y=870** (모든 프레임 같은 줄 — 서서 하는 동작이라 발이 움직이지 않는다), **배율·자리는 등록된 대기 그림 그대로**
+  (`art/inbox/sheet_npc_barkeep.png` 를 바탕으로 깔고 다시 칠한다: 머리 약 110px, 오른쪽을 보는 3/4 정면, 몸 위치·크기를 옮기지 않는다).
+- **f01 과 마지막 프레임은 대기 자세 그대로** (동작은 숨쉬기 자세에서 시작해 숨쉬기 자세로 돌아온다 — 이음매 검사).
+- **팔레트: 대기 그림에 있는 색만** — 옷 색·피부·머리·앞치마·잔 색과 조명(왼쪽 위 빛)을 바꾸지 않는다. 새 물건(행주·술병)이 필요하면 대기 그림에 이미 있는 색 계열로.
+  도구가 등록된 대기 칸의 색에 맞추고, 팔레트에서 RGB 48 넘게 먼 픽셀이 12% 넘으면 받지 않는다.
+- 게임 판 (PC 도트용 대안): 칸 크기 그대로 **96x96, 투명 배경, 발 = (48, 92)** (맨 아래 줄 y=91), 대기 칸의 색만. 작은 판은 그 칸을 0.4배로 줄여 만든다(원본 판보다 덜 또렷하다).
+- 프레임 시간은 기본 120ms (길드 홀 장면은 110ms 마다 그린다). 다르게 하려면 NOTES 에 적고 등록 때 `--ms 120,120,200,…`.
+
+**등록 (클라우드)**
+```bash
+python3 tools/art/add_loop.py sheet/npc/barkeep --anim act --src art/inbox/loop/sheet_npc_barkeep_act/ --dry-run --work /tmp/act   # 검사 + 미리보기만
+python3 tools/art/add_loop.py sheet/npc/barkeep --anim act --src art/inbox/loop/sheet_npc_barkeep_act/                              # 등록
+python3 tools/art/add_loop.py sheet/npc/barkeep --anim act --remove                                                                 # 다시 뺀다
+```
+- 하는 일: 1번 프레임의 그림 상자를 `sheets.py` 가 대기 그림을 줄인 것과 같은 격자(같은 배율·같은 상자)로 줄여 모든 프레임에 같은 격자를 쓴다 → f01 이 대기 그림이면
+  대기 칸과 같은 칸이 나온다. 발바닥 가운데 → anchor x, 맨 아래 줄 → anchor y - 1 (모든 프레임 같은 자리). 작은 판도 원본에서 바로 0.4배 (`make_small` 과 같은 방식).
+  시트 png 아래 새 줄에 칸을 붙이고(기본 칸 그대로; add_gait 의 이동 칸 다음), manifest `sheet.anims.act` · `sheet.loops.act`(원본·ms·이음매·맞춤 기록),
+  작은 판 띠 뒤에 칸을 붙이고 `small.anims.act` (띠 안 칸 번호; `small.frames` 는 그대로 대기 칸 수).
+- 검사 (FAIL 이면 아무것도 쓰지 않는다): 프레임 수 4~12·같은 크기 / 발 줄(대기 칸보다 내려가면 FAIL, 1px 넘게 뜨면 WARN; 원본 y=870 에서 6px 넘게 벗어나면 WARN) /
+  칸 밖으로 나가는 그림 FAIL / 팔레트 표류 12% FAIL·5% WARN, 색 쓰임 분포 차이 0.35 WARN / 이음매: f01·끝 프레임 ↔ 가장 잘 겹치는 대기 칸 실루엣 IoU 0.75 미만 FAIL,
+  0.88 미만 WARN (`--seam loop` 은 끝 → f01) / 이웃 프레임 IoU 0.70 미만 WARN / 초안 자리(`art/requests/`·`art/concepts/`·`drafts/`·`nai_*`·`guides/`) 거부.
+  12-07 잰 값: 등록된 주점 주인 대기 원본을 그대로 넣으면 이음매 0.956 (등록 뒤 sheets.py 정리 규칙이 바뀌어 머리 위 1줄 차이).
+- `--dry-run --work DIR`: 새 시트·작은 판·항목(`*.entry.json`), 대기 → 동작 → 대기 미리보기 `*_act_x4.gif` · `*_act_small_x8.gif` · 띠 png.
+- **기본 시트를 다시 등록해도 잃지 않는다**: `register_sheet.py` 가 `loops` 기록을 옮기고 등록 뒤(`--attach-small` 뒤에도) `add_loop.py <id> --reattach` 로 다시 붙인다
+  (원본이 없으면 `!!! 경고`). 그래서 원본 프레임은 `art/inbox/loop/` 에 그대로 둔다. `sheets.py --realign` 은 동작 칸을 밀지 않는다.
+- `receive.py --list` 는 `loop/…` 를 `[action loop frames: add_loop.py]` 로 묶어 위의 `--dry-run` 명령을 찍는다.
+
+**그록 원본 영상이 갖출 것 (G78)**: MP4 1280x720 24fps, **3~5 초**, 카메라·배율·방향 고정(줌·팬·컷 없음), **단색 평평한 배경**(가능하면 #FF00FF 에 가깝게; 바닥·그림자·소품 배경 없음),
+인물 하나가 화면 가운데에 **전신**(발끝까지 프레임 안, 머리 위 여백), 오른쪽을 보는 3/4 정면 — 등록된 대기 그림 `sheet/npc/barkeep`(`art/inbox/sheet_npc_barkeep.png`)과
+요청서(`art/requests/standee.json` 의 `sheet/npc/barkeep`; 주점 주인 초상은 아직 없다)의 얼굴·머리(갈색 짧은 머리)·옷(걷은 리넨 셔츠, 긴 갈색 가죽 앞치마, 어깨의 행주)·백랍 잔 그대로,
+4등신, 첫 프레임은 원화 대기 자세와 맞춘다 (자세한 규격 `docs/agents/tasks/G78-barkeep-loop-video.md`).
+**대기 자세로 시작해 같은 대기 자세로 끝난다**(고리), 발은 제자리(걷지 않는다), 동작은 **허리 위**(카운터가 정강이 아래를 가린다)·손·팔·잔(잔 닦기 또는 따르기)으로 크게 읽히게,
+머리 위·몸 옆 여백(잔·팔이 화면 밖으로 나가지 않음), 한 주기에 서로 다른 자세 6개 이상 — GPT 는 그중 4~12 장을 골라 다시 칠한다.
+영상은 그대로 게임에 들어가지 않는다 — 다시 칠할 프레임을 고르는 참고(타이밍·자세)일 뿐이다.
+
+**일반 단원 걷기로 넓힐 때 (메모, 아직 하지 않는다)**: `sheet/merc/<직업>_<s|l>_<1|2>` 에 같은 도구로 `--anim stroll --seam loop` (8 프레임 고리, 1024 원본 판, 요청서 bg #00FF00,
+A14 열쇠 색 그대로 — 도구가 요청서 tint·key_tol 로 열쇠 색을 지킨다) → `anims.stroll` + `small.anims.stroll`. 이름은 전투의 `walk`(add_gait 이동 칸, `Art.anim` 의 walk→idle 대체)와
+섞이지 않게 `stroll`. `js/scene.js` drawPerson 은 `moving` 일 때 `Sprites.standeeAnim(look, 'stroll')` 이 있으면 걸음 시계(이동 px 또는 t)로 그 칸을 돌리고(지금의 1px 튐 대신),
+없으면 지금 그대로. 바꿔 칠하기(keys)는 `standee()` 의 같은 캐시 경로를 탄다 (칸 번호가 키에 들어 있다). 단원 틀 20장이 같은 걸음을 쓰려면 틀마다 따로 칠한다 (실루엣이 다르다).
+
 ### NovelAI (사용자가 원할 때만, 디자인 초안 전용)
 `python3 tools/art/novelai.py --only sheet/class/warrior` → `art/concepts/class_warrior/drafts/nai_class_warrior_s21149.png` (한 자세, 마젠타 배경; `drafts/`는 git 에 올리지 않는다).
 **NovelAI 그림은 게임 그림이 되지 않는다** (주인 결정: 최종 그림은 Antigravity). `novelai.py`는 `art/inbox/`·`assets/`·`art/requests/`에 쓰지 못하고
