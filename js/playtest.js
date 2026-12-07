@@ -1,10 +1,14 @@
 // 시험판 전용 (테스트플레이 창구 — tools/playtest/build.sh 가 만든 시험판 index.html 만 이 파일을 읽는다. 저장소의 index.html 은 읽지 않는다)
 //  1. 새 규칙(PACE_RULES, paceRule 8 — 영웅 개편·사천왕 결전·큰 봉인 준비·패권 섬멸전·중후반 레벨 속도(명성 절반·등급 체류))을 켠다: 이 창에서 만드는 새 게임부터. 이어 하는 저장은 그 판의 규칙 그대로
 //  2. 위 막대에 「시험」 단추: 지금 판의 규칙 표시, 결전 직전 저장 불러오기(봇이 새 규칙으로 키워 사천왕 결전 의뢰가 걸린 날), 새 규칙으로 새 게임
+//  3. 스카우팅 영입 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md P1 — 아직 기본 끔): 주소 끝에 ?scout=1 을 붙여 열거나 「시험」 창의
+//     「스카우트 영입으로 새 게임」 단추로 켠다. 켠 뒤 만드는 새 게임부터 (그 판 저장에 s.scoutRule 이 남아 다음에 열어도 스카우팅 판). 이어 하는 다른 판은 그대로
 'use strict';
 if (typeof PACE_RULES !== 'undefined') PACE_RULES.on = true;
 // 유닛 개성화 v2 (성장률 값 0–120·F~S·특성 칸 2, 12-05) 도 새 게임부터 켠다
 if (typeof UNIT_RULES !== 'undefined') UNIT_RULES.on = true;
+// 스카우팅 영입 (P1): ?scout=1 일 때만 새 게임부터 켠다 (기본은 끔 — P2 측정 전)
+if (typeof SCOUT_RULES !== 'undefined' && /[?&]scout=1(?:&|$)/.test(location.search)) SCOUT_RULES.on = true;
 
 window.addEventListener('DOMContentLoaded', () => {
   const SAVE = 'pixel-guild-save-v4';   // js/game.js SAVE_KEY
@@ -20,7 +24,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const ruleText = () => {
     const s = Game.state;
     if (!s) return '불러온 판 없음';
-    const r = s.paceRule || 0, u = s.unitRule === 2 ? ' · 유닛 개성화 있음' : ' · 유닛 개성화 없음';
+    const r = s.paceRule || 0, u = (s.unitRule === 2 ? ' · 유닛 개성화 있음' : ' · 유닛 개성화 없음') + (s.scoutRule ? ' · 스카우트 영입 있음' : ' · 스카우트 영입 없음');
     return (r >= 8 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전·중후반 레벨 속도 2차(명성 절반·등급 체류) 있음)` : r >= 6 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전·패권 섬멸전·중후반 레벨 속도 1차 있음, 2차(명성 절반·등급 체류) 없음 — 새 게임을 시작해야 보입니다)` : r === 5 ? `새 규칙 판 (paceRule 5: 영웅 개편·사천왕 결전·패권 섬멸전 있음, 중후반 레벨 속도 없음 — 새 게임을 시작해야 보입니다)` : r >= 4 ? `새 규칙 판 (paceRule ${r}: 영웅 개편·사천왕 결전 있음, 섬멸전 없음 — 새 게임을 시작해야 보입니다)` : `옛 규칙 판 (paceRule ${r || '없음'}: 영웅 개편·사천왕 결전 없음 — 새 게임을 시작해야 보입니다)`) + u;
   };
   const restart = (raw) => {
@@ -40,9 +44,10 @@ window.addEventListener('DOMContentLoaded', () => {
     UI.openModal(el('div', {},
       el('h2', { text: '테스트플레이 도구' }),
       el('p', { class: 'small', text: `지금 판: ${ruleText()}${s ? ` · ${s.day}일째` : ''}` }),
-      el('p', { class: 'small muted', text: '이 시험판은 새 게임을 늘 새 규칙으로 만듭니다. 아래 두 단추는 지금 저장을 지웁니다.' }),
+      el('p', { class: 'small muted', text: '이 시험판은 새 게임을 늘 새 규칙으로 만듭니다. 「닫기」 말고 아래 단추는 모두 지금 저장을 지웁니다.' }),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '새 규칙으로 새 게임', onclick: () => UI.confirmBox('지금 저장을 지우고 새 규칙으로 새 게임을 시작할까요?', () => restart(null)) }),
+        typeof SCOUT_RULES !== 'undefined' ? el('button', { class: 'btn', text: '스카우트 영입으로 새 게임', onclick: () => UI.confirmBox('지금 저장을 지우고 스카우트 영입(시험 중)을 켠 새 규칙으로 새 게임을 시작할까요?', () => { SCOUT_RULES.on = true; restart(null); }) }) : null,
         el('button', { class: 'btn', text: '결전 직전 저장 불러오기', onclick: () => UI.confirmBox('지금 저장을 지우고, 사천왕 결전 의뢰가 막 걸린 시험 저장을 불러올까요?', loadNearFinal) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: UI.closeModal }))));
   });

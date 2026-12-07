@@ -173,6 +173,15 @@ const FACILITIES = {
   } },
   tavern:    { name: '모집소', max: 5, baseCost: 140, desc: (l) => {
     const V = facTab().tavern, C = facVetCapT();
+    // 스카우팅 판 (s.scoutRule, js/scout.js): 주간 지원자·띠·숙련병 스카우트 인원. 숙련병 레벨 +단계는 숙련 지원자 기준 레벨(Ls) 윗 묶음 안에만 남아
+    // 기대 레벨 20 전에만 뜻이 있다 (그 뒤는 lateFloor = lateCap 이 지운다). 시장 줄은 그대로 (사무실로 옮기기는 주인 답 뒤)
+    if (facScout()) {
+      const H = SCOUT_RULES.home, S = SCOUT_RULES.send;
+      let n = S.n[0];
+      S.at.forEach((a, i) => { if (l >= a && S.n[i] != null) n = S.n[i]; });
+      return [`주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
+        Game.parLevel() < 20 && l ? `숙련 지원자 기준 레벨 +${V.vet * l}` : null, `용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`].filter(Boolean).join(' · ');
+    }
     return `숙련병 레벨 +${V.vet * l} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
   } },
   board:     { name: '정보망', max: 5, baseCost: 160, desc: (l) => { const B = facTab().board; return `일반 의뢰 자리 +${B.slots * l}개 · 보상 +${facPct(B.pay * l)}%`; } },
@@ -226,6 +235,7 @@ const FACILITY_PACE = (() => {
 // 설명 글 도우미: 게임 상태가 있으면 그 판의 표 (Game.facT — 새 규칙 판은 FACILITY_PACE), 없으면 옛 표
 const facLive = () => typeof Game !== 'undefined' && !!Game.state && typeof Game.facT === 'function';
 const facTab = () => (facLive() ? Game.facT() : FACILITY_TUNING);
+const facScout = () => facLive() && !!Game.state.scoutRule && typeof SCOUT_RULES !== 'undefined';   // 스카우팅 판의 설명 글 (js/scout.js)
 const facNCo = () => (facLive() ? Game.maxCompanies() : 1);
 const facDorm = () => (facLive() ? Game.state.facilities.dorm : 0);
 const facTrainXp = () => (facLive() ? Game.lvT().trainXp : LEVEL_TUNING.trainXp);

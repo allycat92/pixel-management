@@ -177,3 +177,31 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
   ['learner', 'slowlearner'], ['frugal', 'spendthrift'], ['lucky', 'unlucky'], ['cheerful', 'gloomy'], ['cheerful', 'fickle'], ['loyal', 'gloomy'],
   ['survivor', 'reckless'], ['sturdy', 'sickly'], ['slayer', 'monsterfear'], ['soldier', 'warhate'], ['attuned', 'skeptic'], ['tracker', 'squeamish'],
   ['scout', 'lost'], ['guardian', 'impatient'], ['frenzy', 'bulwark'], ['moneybug', 'frugal'], ['diligent', 'drowsy'], ['vigor', 'glutton'], ['brave', 'monsterfear']];
+
+// ───────── 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4, P1 — 주인 12-07 「1. 예」) ─────────
+// 꺼 둔 스위치 (UNIT_RULES·PACE_RULES 와 같은 방식). 켜져 있을 때 만든 새 게임 중 유닛 개성화 v2(s.unitRule 2)·paceRule 8 이상 판에만 s.scoutRule = 1 이 붙는다.
+// 그 판은 직업 단추 즉시 고용(hireUnit) 대신 「주간 지원자 목록」과 「숙련병 스카우트」로 대원을 들인다 (js/scout.js). 옛 판·끈 판은 지금 모집 흐름 그대로.
+//   home: 본거지 주간 지원자 n + perTavern2 × ⌊모집소 단계 / 2⌋명 (직업 5개 하나씩 보장), 성장률 띠 폭 w(+1 글자), narrowAt 단계부터 한 칸 좁게, 보이는 특성 shown 개
+//   refresh: 「다시 수소문」 신병 n명, 주 max 번, 값 max(min, k × V)
+//   inspect: 「뒷조사」 값 max(min, k × 그 지원자의 C 기준값(C·평범 주급 × 신병 2 / 숙련 3))
+//   send: 숙련병 스카우트 (거점마다 주 1번) 값 k × V, days 일 뒤 도착, 인원 n[i] (모집소 단계 ≥ at[i]), 띠 폭 w, 숨은 특성 hide 개
+//   hunt·rival: 대륙 수배·경쟁 (P2 — 아직 쓰지 않음, 값만)
+//   keep: 스카우트 지원자가 도착 뒤 남는 날 · lvGap: 숙련 지원자 레벨 Ls = min(veteranLevel, ⌊훈련 천장⌋ − lvGap) (= 가장 센 직속 단 평균 −4)
+//   gradeCost: 띠 호가·실제 몸값의 등급 배율 (null = UNIT_RULES.grades 의 배율 그대로) · listMax: 목록 최대 길이
+// 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: true } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
+const SCOUT_RULES = {
+  on: false,
+  home: { n: 5, perTavern2: 1, w: 2, narrowAt: 4, shown: 1 },
+  refresh: { n: 3, max: 2, k: 0.25, min: 30 },
+  inspect: { k: 0.35, min: 15 },
+  send: { k: 1.0, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1 },
+  hunt: { k: 3, n: 4, days: 3, rank: 'B', best: 2 },
+  keep: 7,
+  lvGap: 2,
+  rival: { base: 0.12, perGrade: 0.06, days: 3, mul: 1.25 },
+  gradeCost: null,
+  listMax: 24,
+};
+if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
+  if (typeof mergeTune === 'function') mergeTune(SCOUT_RULES, SCOUT_KNOBS); else Object.assign(SCOUT_RULES, SCOUT_KNOBS);
+}
