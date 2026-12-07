@@ -25,8 +25,26 @@ const WorldMap = (() => {
     px(ctx, x - 2, y - 6, 5, 1, '#c9c2b8'); px(ctx, x - 2, y - 5, 1, 2, '#c9c2b8'); px(ctx, x + 2, y - 5, 1, 2, '#c9c2b8');
     px(ctx, x - 3, y - 3, 7, 5, '#1b1420'); px(ctx, x - 2, y - 2, 5, 3, '#d9a441');
   }
+  // 본거지·지부 깃발: 그림 ui/map_marks 작은 깃발 틀(G75, 8×10, 천 = col)을 장대 발이 (x, y-1) 에 오게. 없으면 코드 깃발
   function drawFlag(ctx, x, y, col) {
+    const fl = Sprites.flagArt && Sprites.flagArt(col, '#e8e4d8', 1, true);
+    if (fl) { ctx.drawImage(fl, x, y - fl.height); return; }
     px(ctx, x, y - 8, 1, 8, '#1b1420'); px(ctx, x + 1, y - 8, 4, 3, col); px(ctx, x + 2, y - 7, 1, 1, '#ffffff');
+  }
+  // 수도 별·보스 표식: 그림 ui/map_marks 칸 (G75, 1:1 도트), z 배 최근접 (캐시). 없으면 null → 코드 그림
+  const markCache = new Map();
+  function markOf(name, z = 1) {
+    const key = name + z;
+    if (markCache.has(key)) return markCache.get(key);
+    const src = Sprites.markArt && Sprites.markArt(name);
+    if (!src) return null;
+    let cv = src;
+    if (z > 1) {
+      cv = document.createElement('canvas'); cv.width = src.width * z; cv.height = src.height * z;
+      const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(src, 0, 0, cv.width, cv.height);
+    }
+    markCache.set(key, cv);
+    return cv;
   }
 
 
@@ -305,6 +323,8 @@ const WorldMap = (() => {
     return ms.map((m) => {
       const ic = m !== 'star' ? iconOf(m, size) : null;
       if (ic) return { cv: ic, w: size, h: size };
+      const cap = m === 'star' ? markOf('capital', z) : null; // 수도 별 그림 (G75)
+      if (cap) return { cv: cap, w: cap.width, h: cap.height };
       const st = stampOf(m, z);
       return { cv: st, w: st.width, h: st.height };
     });
@@ -470,7 +490,11 @@ const WorldMap = (() => {
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
       else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
-      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
+      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) {
+        const bm = markOf('boss');   // 보스 표식 그림 (G75): 아래 끝을 코드 점의 아래 끝(Y - top - 2)에 맞춰 그림 줄을 덮지 않게
+        if (bm) ctx.drawImage(bm, X - (bm.width >> 1), Math.max(1, Math.round(Y - top - 1) - bm.height));
+        else px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
+      }
     });
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
     const home = homeProvince();
@@ -482,7 +506,7 @@ const WorldMap = (() => {
       if (mi.contract.province === home) p = 0.5;
       const x = sx(hx + (tx - hx) * p) + (i % 3) * 4 - 4, y = sy(hy + (ty - hy) * p) - 4 - (i % 2) * 3;
       const co = Game.company(mi.units[0].companyId);
-      if (co) ctx.drawImage(Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
+      if (co) ctx.drawImage((Sprites.flagArt && Sprites.flagArt(co.color, '#e8e4d8', 1, true)) || Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
     });
     // 지역 이름 (전체 보기), 지방 이름 (확대했을 때 모두, 아니면 마우스를 올린 곳·선택한 곳만)
     ctx.textAlign = 'center';

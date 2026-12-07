@@ -10234,6 +10234,12 @@
     "h": 256,
     "w": 896
   },
+  "ui/map_marks": {
+    "cell": 20,
+    "file": "assets/art/ui/map_marks.png",
+    "h": 20,
+    "w": 80
+  },
   "ui/trait_icons": {
     "file": "assets/art/ui/trait_icons.png",
     "h": 256,

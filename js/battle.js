@@ -3618,7 +3618,8 @@ const Battle = (() => {
       const top = Y - S.h;
       // 부대 깃발: 대장 등 뒤
       if (u.captain) {
-        const fl = Sprites.flag(u.g.color, u.g.side === 0 ? '#f2c94c' : '#1b1420', 2);
+        const acc = u.g.side === 0 ? '#f2c94c' : '#1b1420';
+        const fl = (Sprites.flagArt && Sprites.flagArt(u.g.color, acc, 1, false)) || Sprites.flag(u.g.color, acc, 2); // 깃발 틀 그림 (G75) 16×20
         const fx = face > 0 ? X - Math.round(S.w * 0.5) - 10 : X + Math.round(S.w * 0.5) - 4;
         ctx.drawImage(fl, fx, Math.max(2, top - 4));
       }

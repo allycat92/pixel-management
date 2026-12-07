@@ -669,6 +669,55 @@ const Sprites = (() => {
     return c;
   }
 
+  // ───────── 작은 표시 아틀라스 ui/map_marks (G75, 계획 12-05 CG7·CG8·CG9·CG12) ─────────
+  // 80×20 그림, 칸 = 그림 높이(20px) 4개: 깃발 틀 큰(16×20)·작은(8×10) — A14 옷·장식 열쇠 색, 수도 별, 보스 표식. 게임 픽셀 1:1 도트.
+  // Art.cell·Art.grid(128px 칸 전용)로 읽지 않는다. 그림이 없거나 아직 안 불러졌거나 픽셀을 못 읽으면 null → 부르는 쪽이 코드 그림.
+  const MARK_ID = 'ui/map_marks', MARK_KEYS = ['flag', 'flag_small', 'capital', 'boss'];
+  // 칸 name 을 불투명 bbox 로 자른 캔버스 (캐시)
+  function markArt(name) {
+    const i = MARK_KEYS.indexOf(name);
+    const im = i >= 0 && typeof Art !== 'undefined' && Art.image ? Art.image(MARK_ID) : null;
+    if (!im) return null;
+    const key = `mark|${name}`;
+    if (cache.has(key)) return cache.get(key);
+    const cell = im.naturalHeight;
+    if (!cell || im.naturalWidth < (i + 1) * cell) return null;
+    const t = canvas(cell, cell), tg = t.getContext('2d');
+    tg.drawImage(im, i * cell, 0, cell, cell, 0, 0, cell, cell);
+    let d;
+    try { d = tg.getImageData(0, 0, cell, cell).data; } catch (e) { cache.set(key, null); return null; } // file:// 등: 코드 그림으로
+    let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
+    for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+      if (!d[(y * cell + x) * 4 + 3]) continue;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) { cache.set(key, null); return null; }
+    const c = canvas(x1 - x0 + 1, y1 - y0 + 1);
+    c.getContext('2d').drawImage(t, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+    cache.set(key, c);
+    return c;
+  }
+  // 깃발 틀(칸 0 큰 16×20 / 칸 1 작은 8×10)을 천 color·표식 accent 로 칠해 scale 배(정수, 최근접) 키운 캔버스 (캐시). 장대는 왼쪽 끝 열.
+  function flagArt(color, accent = '#e8e4d8', scale = 1, small = false) {
+    const key = `flagart|${color}|${accent}|${scale}|${small ? 1 : 0}`;
+    if (cache.has(key)) return cache.get(key);
+    const src = markArt(small ? 'flag_small' : 'flag');
+    if (!src) return null;
+    const c = canvas(src.width, src.height);
+    c.getContext('2d').drawImage(src, 0, 0);
+    try { recolorKeys(c, null, { outfit: color, accent }); } catch (e) { return null; }
+    const s = Math.max(1, Math.round(scale));
+    let out = c;
+    if (s > 1) {
+      out = canvas(c.width * s, c.height * s);
+      const g = out.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.drawImage(c, 0, 0, out.width, out.height);
+    }
+    cache.set(key, out);
+    return out;
+  }
+
   const setSmallPre = (v) => { SMALL_PRE = !!v; };
-  return { merc, mercArt, mercTemplate, recolorKeys, setSmallPre, standee, standeeIdle, monster, icon, itemIcon, flag, clone, shade, OUTLINE };
+  return { merc, mercArt, mercTemplate, recolorKeys, setSmallPre, standee, standeeIdle, monster, icon, itemIcon, flag, markArt, flagArt, clone, shade, OUTLINE };
 })();

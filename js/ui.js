@@ -272,7 +272,14 @@ const UI = (() => {
   }
 
   // 깃발 (세력은 등록된 128px 세력 문장 아틀라스 우선, 없으면 코드 깃발 폴백)
-  const companyFlag = (c, scale = 2) => Sprites.clone(Sprites.flag(c.color, '#e8e4d8', scale, 2), 'flag');
+  // 용병단 깃발: 그림 ui/map_marks 깃발 틀(G75, 열쇠 색을 용병단 색으로) — scale 1 은 작은 틀 8×10, 2 는 큰 틀 16×20,
+  //  3(용병단 탭 카드 머리)은 큰 틀 2배 32×40 — 정수배 최근접만(큰 틀 1.5배는 픽셀이 뭉개진다). 작은 틀 3배(24×30, 코드 깃발과 같은 크기)는
+  //  늑대 표식이 점 덩어리가 되어 화면 비교(12-07)에서 큰 틀 2배를 골랐다. 그림이 없거나 아직 안 불러졌으면 코드 깃발.
+  const FLAG_ART = { 1: [1, true], 2: [1, false], 3: [2, false] };
+  const companyFlag = (c, scale = 2) => {
+    const a = FLAG_ART[scale], art = a && Sprites.flagArt && Sprites.flagArt(c.color, '#e8e4d8', a[0], a[1]);
+    return Sprites.clone(art || Sprites.flag(c.color, '#e8e4d8', scale, 2), 'flag');
+  };
   const factionFlag = (f, scale = 2, withTitle = false) => {
     const px = scale >= 4 ? 36 : scale === 3 ? 28 : scale === 2 ? 22 : 18;
     const node = factionCrest(f, px, 'flag crest-ic') || Sprites.clone(Sprites.flag(FACTIONS[f].color, FACTIONS[f].accent, scale, FACTION_MARK[f] || 0), 'flag');
