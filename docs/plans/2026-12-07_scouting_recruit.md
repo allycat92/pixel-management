@@ -59,7 +59,7 @@
 - 해고는 공짜이고 환불이 없다(`dismiss` `js/game.js:1163-1169`). 그래서 신병 28–30금으로 「고용 → 해고 → 다시」 S(약 2.2%) 낚시가 된다.
 - `refreshRecruits`는 영웅·정예가 아닌 것을 지우기만 한다(`js/game.js:1172-1175`). 그런데 매주 일지는 「모집소에 새 지원자가…」라고 찍는다(`js/game.js:1472`). 지금은 거짓 문구다.
 - 모집소 시설(tavern)은 숙련병 레벨 +1/단계와 시장 칸 수뿐이다(`js/data.js:174-177`, `203`). 지원자 수·질과는 상관이 없다.
-- 숙련병이 오는 다섯째 길: 대장 합류 보상(공적 `M.vet`)이 `makeVeteran(style, veteranLevel(), 임무 r)`로 숙련병을 주고, 침상이 없으면 `unitHireCost(cls, true)`만큼 금화를 준다(`captainJoin` `js/captains.js:390-400`). nat을 넘기지 않아 gv·특성이 없다(C·평범으로 읽힘).
+- 숙련병이 오는 다섯째 길: 대장 합류 보상(공적 `M.vet`)이 `makeVeteran(style, veteranLevel(), 임무 r)`로 숙련병을 주고, 침상이 없으면 `unitHireCost(cls, true)`만큼 금화를 준다(`captainJoin` `js/captains.js:390-400`). nat을 넘기지 않아 gv·특성이 없다(C·평범으로 읽힘). **(v2 검증)** 다만 `CAPTAIN_MERIT.on = false`(`js/content.js:869-870`, 시험판도 켜지 않음)라 `captainMerit`가 `vet: 0`을 돌려주어(`js/captains.js:344-349`) **지금 판에서는 이 길로 숙련병이 오지 않는다.** 주인이 단별 합류 보상을 켤 때만 생기는 길이다.
 
 ### 1.2 「확정 영입」으로 느껴지는 다섯 지점
 
@@ -268,7 +268,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 | 〃 | `makeVeteran` (`:1007-1016`) | 다섯째 인자 `pick`({adv, master}). 있으면 `pk()` 대신 그 키. 없으면 지금 그대로. |
 | 〃 | `uniqueMercName` (`:188-195`) | `s.scout`가 있을 때만 `s.scout.list` 이름도 쓴 이름에 넣는다. 끈 판은 집합이 같다(재시도 수 불변). |
 | 〃 | `hireUnit` (`:1018`) | 맨 앞 `if (this.state.scoutRule) return this.toast('지원자 목록에서 영입하세요.');` (부르는 곳: UI 단추 `js/ui-tabs.js:1107-1108`, 봇 `tools/sim/bot.js:294` — 둘 다 scout 판에서 다른 길로 바뀜. `tools/sim/collect-calibration.js:122-123`·`tools/sim/measure/d*.cjs`는 scout 판을 돌리지 않으므로 그대로) |
-| `js/captains.js` | `captainJoin` (`:390-400`) | **P1에서는 고치지 않는다**: 대장 합류 보상 숙련병은 돈으로 사는 길이 아니라 의뢰 보상이므로 `veteranLevel()`(기대 −10, D180 뒤 주력보다 높을 수 있음)·gv 없음 그대로 둔다. 4.1의 「숙련병은 스카우트로만」의 유일한 예외다. scout 판에서 레벨을 Ls로 맞출지는 P2 측정(구원 날) 뒤 주인께 묻는다. 침상이 없을 때 주는 금화(`unitHireCost(cls, true)`)도 보상이라 그대로(보상 인상 없음). |
+| `js/captains.js` | `captainJoin` (`:390-400`) | **P1에서는 고치지 않는다**: 대장 합류 보상 숙련병은 돈으로 사는 길이 아니라 의뢰 보상이므로 `veteranLevel()`(기대 −10, D180 뒤 주력보다 높을 수 있음)·gv 없음 그대로 둔다. 4.1의 「숙련병은 스카우트로만」의 유일한 예외다. scout 판에서 레벨을 Ls로 맞출지는 P2 측정(구원 날) 뒤 주인께 묻는다. 침상이 없을 때 주는 금화(`unitHireCost(cls, true)`)도 보상이라 그대로(보상 인상 없음). (v2 검증: `CAPTAIN_MERIT`가 꺼져 있어 지금은 `M.vet = 0` — 켜기 전까지는 예외가 실제로 생기지 않는다, §1.1) |
 | 〃 | `nextDay` (`:1319`~) | 날이 오른 뒤 `if (s.scoutRule) this.scoutDaily();` (난수 없음). |
 | 〃 | `weeklyPayday` (`:1468-1472`) | `refreshRecruits` 뒤 `if (s.scoutRule) this.scoutWeekly();`. 끝 일지는 scout 판만 「모집소에 지원자 n명이, 상점에 새 물건이 들어왔습니다.」. 끈 판 문구는 그대로. |
 | `js/ui-tabs.js` | `T.recruit` (`:1078-1110`) | `if (s.scoutRule) scoutPanel(root); else` 지금 직업 격자. `scoutPanel`은 4.6의 ①–④. |
@@ -362,7 +362,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 - 스태프 효과는 같은 소비처에 붙는 **작은 독립 항**(더하기·곱하기)이다. 「시설 단계 +1로 쳐 주기」는 쓰지 않는다. 설명·max와 어긋나고 `mentorGap[L]` 같은 단계 인덱스가 넘치기 때문이다(`mentorPar` `js/game.js:296-302`).
 - **시설마다 한 자리.** 그 시설이 1단계 이상이면 자리가 열린다(7종 = 최대 7명). 「시설 = 자리」 한 줄로 설명이 끝난다.
 - 시설 효과를 **대신하지 않고 더한다**. 그래야 시설이 다 차는 D120 뒤(`gold_surplus.md:40`)에도 쓸 곳이 남는다. 대신 숫자를 시설 5단계 효과의 약 10–30%로 작게 두고, 겹치는 곳에는 합 상한을 둔다. 부상·사망 확률, 의뢰 보수, 상점가·단련비, 평판은 건드리지 않는다(시안 심사 §0.2).
-- 상태는 `s.mercs`가 아니라 **`s.staff = { <역할>: { name, look, g, wage, origin, day } }`** 에 둔다. `s.mercs`는 침상(`bedsUsed` `js/game.js:165`), 주급 합(`weeklyWageTotal` `:1475`), 사기·피로 일일 루프(`:1344-1358`), 연회비(`:913-927`), 홀 12명 한도(`HALL_MAX` `js/scene.js:252`)를 모두 지나므로 피한다. 스태프는 침상·사기·레벨·특성이 없다.
+- 상태는 `s.mercs`가 아니라 **`s.staff = { <역할>: { name, look, g, wage, origin, day } }`** 에 둔다. `s.mercs`는 침상(`bedsUsed` `js/game.js:165`), 주급 합(`weeklyWageTotal` `:1475`), 사기·피로 일일 루프(`:1344-1358`), 연회비(`:915-930`), 홀 12명 한도(`HALL_MAX` `js/scene.js:252`)를 모두 지나므로 피한다. 스태프는 침상·사기·레벨·특성이 없다.
 
 ### 5.2 역할 표 (7역, 시설마다 한 자리)
 
@@ -370,13 +370,13 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 | 키 | 이름 | 시설 | 견습 / 숙련 / 명인 | 꽂는 곳 | 상한·안 붙이는 것 |
 |---|---|---|---|---|---|
-| `keeper` | 살림꾼 | 숙소 | 주급을 다 받은 정산 날 집에 있는 단원 사기 +1 / +2 / +3(지금 +3에 더함). 숙련부터 「7일 넘게 쉬어도 사기 −2」 없음 | 정산 사기 `js/game.js:1418` 뒤, calm `:1340` | 침상 수는 건물 몫(`capacity` `:167`) |
+| `keeper` | 살림꾼 | 숙소 | 주급을 다 받은 정산 날 집에 있는 단원 사기 +1 / +2 / +3(지금 +3에 더함). 숙련부터 「7일 넘게 쉬어도 사기 −2」 없음 | 정산 사기 `js/game.js:1418` 뒤, calm `:1340` | 침상 수는 건물 몫(`capacity` `:167`). **(검증)** 「사기 −2 없음」은 숙소 3단계(`calmAt` 3, `js/data.js:207`)가 이미 주는 효과라 숙소 1–2단계에서만 뜻이 있고, 숙소가 다 찬 D120 뒤 살림꾼은 정산 사기 +1~3뿐이다 — 7역 중 가장 약함. P2에서 고용률이 낮으면 이 줄의 fx만 바꾼다 |
 | `quartermaster` | 병참관 | 병영 | 새 얼굴이 들어올 때 응집력 −6 → −4 / −2 / 0. 출정 피로 −4 / −8 / −12% | `assign` 응집력 `js/company.js:117`, `marchFatigue` `js/game.js:319-322`(→ `js/contract.js:613`) | 출정 피로 감소는 의무실 몫(새 표 L5 40%)과 합쳐 **최대 50%**. 용병단 수는 건물 몫(`maxCompanies` `js/company.js:23`) |
 | `trainer` | 사범 | 훈련장 | **천장 아래·대장 아닌 대원만** 훈련 경험치 ×1.1 / ×1.2 / ×1.3 | `trainXpOf` `js/game.js:304-310`(레벨 몫 훈련과 같은 조건 `!isCaptain(m) && m.level < ceil`) | ×1.3 상한. 레벨을 주지 않고 따라잡기 배율만(돈으로 레벨 사기 거절선, `late_gold_sinks.md:93-97`) |
 | `medic` | 의무관 | 의무실 | 부상 회복의 의무실 항에 +0.15 / +0.30 / +0.45(곱이 아니라 1+0.5L 안에 더함: L5 ×3.5 → ×3.95). 집 피로 회복 +2 / +4 / +6 /일 | `heal` `js/game.js:1338`, `homeRest` `:1339` | 부상·사망 확률 컷(`infirmaryCut` `:317` → `js/contract.js:766`)에는 붙이지 않음(이미 −50%) |
 | `recruiter` | 모집관 | 모집소 | 본거지 주간 지원자 +1 / +1 / +2. 숙련부터 본거지 띠 한 칸 좁게(모집소 4단계와 겹쳐도 최소 2글자). 명인이면 숙련병 스카우트 인원 +1 | `scoutWeekly`·`makeProspect`·`scoutSend`(`SCOUT_RULES.home.n`·`w`, `send.n`) | 값 할인 없음. 외부 용병단 시장 수는 건물 몫(`js/company.js:314`) |
 | `broker` | 정보상 | 정보망 | 일반 의뢰 자리 +1 / +2 / +3 | `fillContracts` `max` `js/contract.js:262` | 의뢰 보수 곱(`js/contract.js:127`)에는 붙이지 않음(보상 인상 금지) |
-| `smith` | 대장장이 | 대장간 | 상점 진열 +2 / +3 / +4. 명인이면 상점 최대 등급 +1 | `refreshShop` 진열 수 `js/game.js:1204`, `shopMaxTier` `:1196` | 최대 등급 상한 5 그대로. 가격(`shopPrice` `:1198`)·단련비(`refineCost` `:1245`) 할인 없음(후반 반복 소모처를 지킴) |
+| `smith` | 대장장이 | 대장간 | 상점 진열 +2 / +3 / +4. 명인이면 상점 최대 등급 +1 | `refreshShop` 진열 수 `js/game.js:1204`, `shopMaxTier` `:1196` | 최대 등급 상한 5 그대로(**검증**: 대장간 3단계면 랭크 A부터 이미 1+⌊5×0.6⌋+1 = 5라, 명인의 +1은 랭크 B에서만 뜻이 있음). 가격(`shopPrice` `:1198`)·단련비(`refineCost` `:1245`) 할인 없음(후반 반복 소모처를 지킴) |
 
 크기 감각(시설 5단계 위에 명인): 의무실 회복 ×3.5 → ×3.95, 정보망 의뢰 자리 8 → 11(전투 모드 +3 별도), 대장간 진열 9 → 13, 훈련 배율 천장 아래만 ×1.3, 출정 피로 −40% → −50%.
 
@@ -409,7 +409,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 - 역할마다 1명. 같은 역할 카드를 고용하면 카드 위에 「지금: 사범 도린(견습) → 숙련」이 보이고, 누르면 옛 사람은 떠난다(환불 없음).
 - 해고는 시설 줄의 [내보내기] — 공짜, 환불 없음(대원 `dismiss` `js/game.js:1163-1169`와 같음), 확인 한 번.
-- **정산(대원이 먼저)**: `weeklyPayday`(`js/game.js:1409`) 맨 앞에서 `staffPayday(need)`를 부른다. need = 단원 주급 + 유지비 + 미룬 급료(지금 `total`과 같은 수). 금화 − need로 스태프 주급을 주급 큰 순서대로 주고, 못 받은 스태프는 **빚 없이 그날 떠난다**(일지 한 줄). 그다음은 지금 줄 그대로다. 대원 쪽 분기(계약단 해지 → 대기 대원 이탈 → 유예 미룸, `:1424-1440`)는 한 글자도 고치지 않으므로 **가난한 판의 파산 경로는 지금과 같다**. 유예 주간에도 스태프 급료는 미루지 않는다. 시안 B 시설 유지비가 가난한 판을 먼저 무너뜨린 전례(`gold_surplus.md:96`, `:125-131`)를 피한다.
+- **정산(대원이 먼저)**: `weeklyPayday`(`js/game.js:1409`)에서 `total`을 셈한 뒤(`:1415`) 대원 갈래(`:1416`) 앞에서 `staffPayday(need)`를 부른다. need = 단원 주급 + 유지비 + 미룬 급료(지금 `total`과 같은 수). 금화 − need로 스태프 주급을 주급 큰 순서대로 주고, 못 받은 스태프는 **빚 없이 그날 떠난다**(일지 한 줄). 그다음은 지금 줄 그대로다. 대원 쪽 분기(계약단 해지 → 대기 대원 이탈 → 유예 미룸, `:1424-1440`)는 한 글자도 고치지 않으므로 **가난한 판의 파산 경로는 지금과 같다**. 유예 주간에도 스태프 급료는 미루지 않는다. 시안 B 시설 유지비가 가난한 판을 먼저 무너뜨린 전례(`gold_surplus.md:96`, `:125-131`)를 피한다.
 - 시설 단계는 내려가지 않으므로 고용한 사람이 자리를 잃는 일은 없다.
 - **세금이 아닌 까닭**: 고용·교체·해고를 모두 플레이어가 누른다. 자리를 비워 두면 0이다. 대가(효과 한 줄)와 값이 시설 줄과 카드에 같이 보인다.
 
@@ -428,6 +428,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 - 모집소 **시설** = 수: 주간 지원자 +⌊L/2⌋, 4단계 띠 좁게, 숙련병 스카우트 인원 3단계 3명·5단계 4명, 외부 용병단 시장 2+⌊L/2⌋곳(v1 §4.8 `tavern.desc`, `js/company.js:314`).
 - **모집관** = 그 위 덤: 주간 +1/+1/+2, 숙련부터 띠 한 칸(최소 2글자), 명인 스카우트 +1. 같은 손잡이에 더하기만 하고 상한(띠 최소 2글자, 스카우트 최대 5명)이 있어 이중 셈이 없다.
+- **(검증 고침)** 「최대 5명」은 모집소 시설 + 모집관까지의 상한이다. §7의 거점 덤 둘(K2 같은 지역 지부 2곳 이상 +1, K3 거점 주인 우호 45+ +1)이 그 위에 따로 붙으므로 한 거점 숙련병 스카우트는 **최대 7명**이다. `SCOUT_RULES.send.max = 7`로 묶어 둔다(값은 P2에서).
 
 ### 5.8 길드 홀 NPC 그림 — 자리만, 주문은 나중
 
@@ -440,7 +441,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 ### 6.1 나눔
 
 - **S = 「조건 충족 뒤 스카우트에 무작위 등장」**, **F = 「고정 이벤트」**(지금 흐름 그대로). scout 판에서만 갈린다. 끈 판·옛 판은 지금 그대로다.
-- 결론: **영웅 17명 모두 S. 대장 39명 중 35명 F, 기한 없는 세력 대장 4명만 S(소문).** 대장 과제는 대개 「증명」(괴물 수·결전·상급 수·금화)이고 소개 대사가 그 증명을 전제로 쓰였으며 기한(window)이 있어서 고정 이벤트가 맞다. S 4명은 과제가 세력 평판·존속뿐이고 기한이 없어, 발견을 기다려도 기한 때문에 잃지 않는다.
+- 결론: **영웅 17명 모두 S. 대장 39명 중 35명 F, 기한 없는 세력 대장 4명만 S(소문).** 대장 과제는 대개 「증명」(괴물 수·결전·상급 수·금화)이고 소개 대사가 그 증명을 전제로 쓰였으며 기한(window)이 있어서 고정 이벤트가 맞다. S 4명은 과제의 중심이 세력 평판·존속이고(덤 셈: 테무르 습격 5·발타자르 방첩 3·이슈린 마법 8, 비요른은 평판·존속뿐) 기한이 없어, 발견을 기다려도 기한 때문에 잃지 않는다. **(검증)** 기한이 없는 대장은 다섯이다 — 모로(`shadowlord`, 도박 2 + 금화 2,000)도 window가 없지만 세력 대장이 아니고 연고 지역이 없어 F 그대로 둔다(`js/content.js:819`).
 
 ### 6.2 영웅 공통 규칙 (scout 판)
 
@@ -460,7 +461,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 - **보장**: 자격을 얻은 뒤 **세 번째 주간 목록**까지 안 나오면 그 목록 맨 위에 반드시 나온다. 그래서 늦어도 21일이다. 시점만 흔들리므로 「등장 타이밍 랜덤」을 지킨다.
 - **찾으면**: 보고서 맨 위 금테 줄 「은빛 숲 지부 스카우트가 소문을 들고 왔습니다 — 「숲을 떠난 엘프 정찰병」 카이가 길드를 찾고 있습니다.」 그 순간 `makeHero(key, r)`를 `s.recruits` 맨 앞에 넣고 `hs.appeared = true`, 지금과 같은 일지 문구를 남긴다. 그 뒤는 지금 그대로다: 「특별 용병」 칸에 기한 없이 남고, `hire` = 주급 × 4, 소개 대화, `hs.hired`(`js/game.js:1115-1139`). 해고하면 `s.recruits`로 돌아오고, 죽으면 영영 빠진다(`removeMerc` `:1142-1155`). 장·인연·3장(`heroChapterReady` `js/contract.js:1176-1180`)은 바꾸지 않는다.
 - **놓침**: 없다. 찾기 전에는 「아직 소문 없음」이고 보장이 21일 상한이다. 찾은 뒤에는 기한이 없다. 한 판 4–6명뿐인 영웅을 영영 잃는 길은 지금처럼 전사뿐이다.
-- **결정성**: `makeHero(key, r)`에 둘째 인자를 더해 **`baseMerc(..., r)`(`js/contract.js:1121`)와 `levelUp(m, true, r)`(`:1130`) 둘 다** 넘긴다. 둘 다 기본값이 `Math.random`이다(`js/game.js:198`, `:672`). scout 판은 `r = Stats.rng(Stats.mix(s.unitSalt, 0x686d6b, 영웅 번호))`. 끈 판은 인자가 없어 호출 순서까지 지금 그대로다. (지금 끈 판에서는 영웅이 오는 날 세계 난수가 밀린다. scout 판은 밀지 않는다 — 그 차이는 7번째 관문에만 들어간다.)
+- **결정성**: `makeHero(key, r)`에 둘째 인자를 더해 **`baseMerc(..., r)`(`js/contract.js:1122`)와 `levelUp(m, true, r)`(`:1130`) 둘 다** 넘긴다. 둘 다 기본값이 `Math.random`이다(`js/game.js:198`, `:672`). scout 판은 `r = Stats.rng(Stats.mix(s.unitSalt, 0x686d6b, 영웅 번호))`. 끈 판은 인자가 없어 호출 순서까지 지금 그대로다. (지금 끈 판에서는 영웅이 오는 날 세계 난수가 밀린다. scout 판은 밀지 않는다 — 그 차이는 7번째 관문에만 들어간다.)
 - **연고 거점** = 1장 지방의 지역 ∪ 연고 세력의 homeland(`WORLD.factionInfo[f].homeland`, `js/worlds/v2.js:91-100` — 지금 읽는 코드가 없는 데이터). 본거지(왕관령) 숙련병 스카우트도 거점 하나라 왕관령 연고 영웅에게는 연고 거점이다.
 
 ### 6.3 영웅 17명
@@ -491,7 +492,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 ### 6.4 대장 39명
 
-조건은 `CAPTAIN_CHALLENGES`(`js/content.js:816-862`), 흐름은 `checkCaptains`(`js/captains.js:257-327`) → `captainJoin`(`:377-404`) 그대로다. 「놓쳤을 때」는 모두 **지금 규칙 그대로**(기한 넘김·존속 세력 멸망 → 'lost', 갈림길 맞수가 먼저 합류 → 떠남 `:301-312`·`:368-375`). 「떠났던 대장 재등장」은 기본 끔(§6.7).
+조건은 `CAPTAIN_CHALLENGES`(`js/content.js:816-862`), 흐름은 `checkCaptains`(`js/captains.js:257-327`) → `captainJoin`(`:377-404`) 그대로다. 「놓쳤을 때」는 모두 **지금 규칙 그대로**(기한 넘김·존속 세력 멸망 → 'lost', 갈림길 맞수가 먼저 합류 → 과제 중이면 `apart` 조건 dead로 'lost'(`:215-221`·`:292-295`), 영입 의뢰 중이면 `apartLeave`(`:298-303`·`:368-375`)). 「떠났던 대장 재등장」은 기본 끔(§6.7).
 
 | 시기 | 대장 | 과제 조건 | 길 | 놓쳤을 때 |
 |---|---|---|---|---|
@@ -555,7 +556,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 ### 7.1 원칙
 
-- **축마다 몫 하나**: 모집소 시설·모집관 = 수, **랭크 = 범위·등급·희귀 출처**, **지부 = 지역 결**, **세력 = 문(열림·멈춤)과 덤**, 지도 지배 = 섞임. 같은 손잡이를 두 축이 겹쳐 올리지 않아 상위 호환·이중 셈이 없다.
+- **축마다 몫 하나**: 모집소 시설·모집관 = 수, **랭크 = 범위·등급·희귀 출처**, **지부 = 지역 결**, **세력 = 문(열림·멈춤)과 덤**, 지도 지배 = 섞임. 같은 손잡이를 두 축이 겹쳐 올리지 않아 상위 호환·이중 셈이 없다. **(검증)** 예외 하나: 숙련병 스카우트 **인원**은 모집소·모집관(수) 위에 K2 지부 2곳 +1·K3 우호 +1 덤이 더 붙는다 — 거점당 최대 7명(§5.7).
 - 입력은 모두 읽기 전용(`rankIndex`·`rankHi`, `s.branches`, `owner(p)`, `standing`, `guildHostile`, `totalWarFoe`, `lmGuild`, `s.market` 이름)이고 굴림은 소금 r뿐이다. 끈 판에는 새 호출이 없다.
 - 모든 손잡이는 **모집소 화면 한 줄**로 보인다(§7.7). 대원 성장률 가운데값(gv center)은 어느 축으로도 올리지 않는다(힘 부풀기, §4.13). P3 지역 쏠림만 지역마다 ±(강점·약점 짝).
 
@@ -598,7 +599,7 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 | 오아시스 교역로 | C (600) | 궁수·전사(투기장) | 모집관 | 4 | 그롬·마리솔·하이다·피오 | 테무르 | 민첩, 멀다 |
 | 붉은 돛 군도 | E (320) | 도적·전사 | 병참관 | 2 | 벨로크 | — | 용맹, 수 적음 |
 
-(첫 지부 등급은 provinces tier 최솟값, 연고 영웅은 §6.3, 소문 대장 지역은 §6.5. 직업·특기는 시안 — 강점과 약점을 같이 두어 어느 줄도 다른 줄의 상위 호환이 아니다(12-03 §0.1).)
+(첫 지부 등급은 provinces tier 최솟값, 연고 영웅은 §6.3, 소문 대장 지역은 §6.5. **(검증)** 직업 줄은 12-03 §4.2 표와 세 곳이 다르다: 서리 변경 「전사」→ 전사·성직자, 성광령 「성직자」→ 성직자·전사, 세렌 해안 「도적·마법사·궁수」→ 도적·마법사 — 답 8 「지부는 대개 직업 2개」에 맞춘 시안이고, 12-03이 적은 약점(서리 변경 마법사 없음, 성광령 도적 없음)은 지켰다. 직업·특기는 시안 — 강점과 약점을 같이 두어 어느 줄도 다른 줄의 상위 호환이 아니다(12-03 §0.1).)
 
 ### 7.4 K3 세력 문 — 거점 주인과 길드의 평판
 
@@ -613,12 +614,12 @@ scoutRule 판에서 `T.recruit`(`js/ui-tabs.js:1078`)의 위 칸(지금 직업 �
 
 - 지금 지부가 주인이 바뀌어도 남는 빈틈(`js/faction.js:2025-2041`)을 모집에서만 막는다. faction.js는 고치지 않고 읽기만 한다.
 - 정예(평판 60, `weeklyElites`)는 지금처럼 따로 온다.
-- 경쟁 「○○ 용병단도 노림」의 이름은 `s.market`에서 `sympathy` = 거점 주인인 단을 먼저 고른다(`js/company.js:291`, 없으면 v1 규칙).
+- 경쟁 「○○ 용병단도 노림」의 이름은 `s.market`에서 `sympathy` = 거점 주인인 단을 먼저 고른다(`js/company.js:291-292`, 없으면 v1 규칙).
 
 ### 7.5 K4 지도 지배 — 섞임 (P3)
 
 - 거점 직업 풀 = 지역 표 직업(무게 2) ∪ 그 지역 영지를 쥔 세력들의 `soldier.classes`(쥔 영지 비율만큼, `js/world.js:11-41`). 예: 왕국이 발렌 공작령 7곳 중 4곳을 쥐면 「+마법사(왕국 4/7)」. 전쟁으로 지도가 바뀌면 다음 보고서부터 바뀐다.
-- 지원자·스태프 외모(`skins`·`hairs`)는 거점 주인 세력 팔레트에서 고른다. 종족 칸은 없으므로 문화는 이 팔레트·직업으로만 드러난다. 작은 세력은 `soldierFrom`을 빌려 쓰므로(`js/worlds/v2.js:44`) 지역 표가 앞선다.
+- 지원자·스태프 외모(`skins`·`hairs`)는 거점 주인 세력 팔레트에서 고른다. 종족 칸은 없으므로 문화는 이 팔레트·직업으로만 드러난다. 작은 세력(야를·흑수·붉은 돛·칸국)은 병사 정의를 `soldierFrom`으로 큰 세력에게서 빌려 쓰므로(`js/worlds/v2.js:17-20`, `js/world.js:293` — `:44`의 `traitsFrom`은 특성 쪽) 지역 표가 앞선다.
 - `s.provinces` 주인을 읽기만 하고 난수를 새로 쓰지 않는다(직업 고르기 굴림 안에서 무게만 바뀜).
 
 ### 7.6 명소 (P3, 데이터만 있고 코드가 없는 것을 읽기만)
@@ -680,18 +681,18 @@ D300 잔고 중앙 68.4k · p90 174.2k, 잔고 증가 봇 중앙 약 9.9k/30일 
 
 | 파일 | 어디 | 무엇 |
 |---|---|---|
-| `js/unit_rules.js` | v1 `SCOUT_RULES` | 더함: `staff: { on: true, wage: [50, 200, 550], fee: 4, home: { from: 1 }, send: { p: 0.35 }, hunt: { p: 1 }, needMul: 3, regionMul: 3, inspect: { k: 0.35, min: 15 }, limits: { march: 0.5, train: 1.3 }, botCap: 4 }`, `rank: { sites: [1,1,2,2,3,3,4], grade: {home, send, hunt 표 §5.4}, shownAt: 3, huntAt: 4, poach: [1,1,1,1,0.9,0.8,0.7] }`, `region: { <12지역>: { cls, staff, days, (P3) dGv, traits } }`, `door: { perkAt: 45, perkN: 1, heroMul: 1.5, letterAt: 60, stopBelow: 0 }`, `hero: { home: 0.15, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 3 }`, `capScout: { keys: ['frostjarl','khan','mooncaller','inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 2 }`, `capBack: { on: false, p: 0.25, hunt: 0.15, after: 28 }`. `SCOUT_KNOBS`로 덮어쓰기. |
+| `js/unit_rules.js` | v1 `SCOUT_RULES` | 더함: `staff: { on: true, wage: [50, 200, 550], fee: 4, home: { from: 1 }, send: { p: 0.35 }, hunt: { p: 1 }, needMul: 3, regionMul: 3, inspect: { k: 0.35, min: 15 }, limits: { march: 0.5, train: 1.3 }, botCap: 4 }`, `rank: { sites: [1,1,2,2,3,3,4], grade: {home, send, hunt 표 §5.4}, shownAt: 3, huntAt: 4, poach: [1,1,1,1,0.9,0.8,0.7] }`, `region: { <12지역>: { cls, staff, days, (P3) dGv, traits } }`, `door: { perkAt: 45, perkN: 1, heroMul: 1.5, letterAt: 60, stopBelow: 0 }`, `hero: { home: 0.15, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 3 }`, `capScout: { keys: ['frostjarl','khan','mooncaller','inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 2 }`, `capBack: { on: false, p: 0.25, hunt: 0.15, after: 28 }`. `SCOUT_KNOBS`로 덮어쓰기 — **(검증) 깊은 합치기**(`mergeTune` `js/data.js:213-218`). UNIT_KNOBS처럼 키 단위로 통째 바꾸면(`js/unit_rules.js:56-63`) `{"staff":{"on":false}}`가 `staff.wage` 등을 지운다. |
 | `js/data.js` | `FACILITIES` 뒤(`:183`) | `STAFF_ROLES` 7종 `{ key, name, fac, fx: { … [견습, 숙련, 명인] }, text(g) }`(§5.2 숫자 그대로, 대장장이 이름은 「대장장이」), `STAFF_GRADES = ['견습','숙련','명인']`. `FACILITIES`·`FACILITY_TUNING`·`FACILITY_PACE`는 그대로. |
 | `js/scout.js` | v1 새 파일 | 스태프: `staffOn()`, `staffFx(role, key)`(사람 없음·시설 0단계·끈 판이면 0), `staffWageTotal()`, `makeStaffProspect(r, src, site)`, `scoutHireStaff(key)`(계약금·교체·일지), `staffDismiss(role)`, `staffPayday(need)`(난수 없음), `staffWeekly(paid)`(살림꾼 사기). 영향: `scoutRankHi()`, `scoutSites()`(지역 묶음·K1 상한·같은 지역 지부 2곳 +1), `siteInfo(site)` = `{ region, cls, staffRole, days, feeMul, door, why, mix }`(화면과 `scoutSend`가 같이 읽음), (P3) `siteClassPool(site)`. 특별: `heroScoutRoll(r, src, site)`, `capScoutRoll(r, src, site)`, `scoutPity()`(`scoutWeekly`에서). 모든 굴림 `Stats.rng(Stats.mix(s.unitSalt, 꼬리표, 주·회차, 거점, 칸))`, 세계 `Math.random`·`s.nextId` 안 씀(영웅·지원자 영입의 `baseMerc` id 말고). |
-| `js/game.js` | `newGame` | `if (s.scoutRule) s.staff = {};` |
+| `js/game.js` | `newGame` | `if (s.scoutRule && SCOUT_RULES.staff.on) s.staff = {};` — **(검증)** `staff.on`을 같이 봐야 (c0) 짝(§12)에서 `s.staff`가 없어 모든 `if (s.staff)` 갈래가 꺼진다. |
 | 〃 | 일일 루프 `:1338-1340` | `heal`·`homeRest`·`calm`에 의무관·살림꾼 항. **`if (s.staff)` 갈래로만** 붙여 끈 판 식은 글자 그대로. |
 | 〃 | `trainXpOf` `:304-310` | `if (this.state.staff && ceil != null && !this.isCaptain(m) && m.level < ceil) xp *= Math.min(limits.train, 1 + staffFx('trainer','xp'))`(반올림 전). 끈 판 갈래 없음. |
 | 〃 | `marchFatigue` `:319-322` | `if (this.state.staff) k = Math.min(limits.march, k + staffFx('quartermaster','march'))`. |
-| 〃 | `weeklyPayday` `:1409` | 맨 앞 `if (s.staff) this.staffPayday(wages + upkeep + back)`, 끝 `if (s.staff) this.staffWeekly(paid)`. 대원 분기와 끈 판 일지 문구는 그대로. |
+| 〃 | `weeklyPayday` `:1409` | `total` 계산(`:1411-1415`) 바로 뒤·`if (s.gold >= total)`(`:1416`) 앞에 `if (s.staff) this.staffPayday(total)`, 끝 `if (s.staff) this.staffWeekly(paid)`(paid = `:1416` 첫 갈래로 다 받았는가 — 지금 코드에 없는 지역 변수라 새로 둠). 대원 분기와 끈 판 일지 문구는 그대로. |
 | 〃 | `paydayTotal` `:1477` | `+ (this.state.staff ? this.staffWageTotal() : 0)`. `weeklyWageTotal`(`:1475`)과 빚 문턱(`:1397`)은 그대로(봇 JSON `'wage'` `tools/sim/bot.js:512`). |
 | 〃 | `shopMaxTier` `:1196`, `refreshShop` `:1204` | 대장장이 항(`s.staff` 갈래, 등급 상한 5). |
 | 〃 | `uniqueMercName` `:188-195` | `s.staff`가 있을 때만 스태프 이름도 쓴 이름에 넣음. |
-| `js/contract.js` | `makeHero` `:1117-1134` | `makeHero(key, r)`: `baseMerc('unit', H.style, H.base, r)`(`:1121`), `levelUp(m, true, r)`(`:1130`). r이 없으면 지금 그대로. |
+| `js/contract.js` | `makeHero` `:1117-1134` | `makeHero(key, r)`: `baseMerc('unit', H.style, H.base, r)`(`:1122`), `levelUp(m, true, r)`(`:1130`). r이 없으면 지금 그대로. |
 | 〃 | `checkHeroes` `:1136-1148` | `if (s.scoutRule) { 조건이 되면 hs.eligible = hs.eligible || s.day; }` else 지금 줄. 발견은 scout.js가 `s.recruits.unshift(makeHero(key, r))` + 같은 일지 + `hs.appeared = true`. |
 | 〃 | `fillContracts` `:262` | `max`에 정보상 자리(`s.staff` 갈래). 보수 `:127`은 그대로. |
 | `js/company.js` | `assign` `:117` | `s.staff`면 `c.cohesion − Math.max(0, 6 − staffFx('quartermaster','coh'))`, 아니면 지금 `− 6` 그대로. |
@@ -711,6 +712,8 @@ D300 잔고 중앙 68.4k · p90 174.2k, 잔고 증가 봇 중앙 약 9.9k/30일 
 
 ### 10.1 관문 6개는 바이트 그대로
 
+(검증 12-07: 코드가 `7cdd18d`와 같은 HEAD `2af90c7`에서 여섯 모두 다시 재어 아래 값과 일치 — P0의 전투 관문 둘 다시 재기는 끝남.)
+
 off `c2d43f76834964b83580680c55fde775` · unit `343e3c10902361dab33cf220baab5b66` · pace `54ed40ed8dd978f5706878b135899558` · both `22c8c681bbc8f3e5a2393a0f45d71a7e` · battle `79555ddd8ba0a3862729bf4d82afbd5b` · battle+pace `a113fa709f3fd434812613348ff748d2`.
 
 끈 판이 지나는 공용 줄과 까닭:
@@ -721,7 +724,7 @@ off `c2d43f76834964b83580680c55fde775` · unit `343e3c10902361dab33cf220baab5b66
 5. `checkHeroes`·`checkCaptains`의 scout 갈래: `s.scoutRule`이 거짓이면 지금 줄.
 6. 봇 JSON 새 키(`scout.staff {hires, wageSum, left, maxN}`, `scout.hero {found, pity, delay}`, `scout.cap {ready, found}`)는 scout 판 JSON의 `scout` 블록 안에만.
 
-고치지 않는 것: `weeklyElites`/`makeElite`(세계 난수), 속삭임 부장 `Math.random`(`js/faction.js:1175`), `changeStanding`(`:86-95`), 의뢰 보수(`js/contract.js:127`), `shopPrice`·`refineCost`, `infirmaryCut`.
+고치지 않는 것: `weeklyElites`/`makeElite`(세계 난수), 속삭임 부장 `Math.random`(`js/faction.js:1175`), `changeStanding`(`:83-100`), 의뢰 보수(`js/contract.js:127`), `shopPrice`·`refineCost`, `infirmaryCut`.
 
 ### 10.2 봇 (scout 판만, 난수 없음)
 
@@ -759,7 +762,7 @@ v1 명령 그대로(§4.10): `SIM_UNIT_KNOBS='{"on":true}' SIM_PACE_KNOBS='{"on"
 
 ## 12. (v2) 받아들일 선 — §4.11에 더함
 
-짝(rule 8 + unitRule 2 + 전투 48판 400일, 굴림 24판 참고, 같은 시드): (a) scout 끔 · (b) fill · (c) base(+스태프·지부) · **(c0) base에서 스태프만 끔**(`SIM_SCOUT_KNOBS='{"staff":{"on":false}}'`) · (d) rich. 사람형 `SIM_SHOP=need`로 한 번 더.
+짝(rule 8 + unitRule 2 + 전투 48판 400일, 굴림 24판 참고, 같은 시드): (a) scout 끔 · (b) fill · (c) base(+스태프·지부) · **(c0) base에서 스태프만 끔**(`SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'` — `on`을 빼면 스카우트 자체가 꺼진다) · (d) rich. 사람형 `SIM_SHOP=need`로 한 번 더.
 
 | 항목 | 기준 | 선 |
 |---|---|---|
