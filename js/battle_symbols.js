@@ -425,6 +425,8 @@ const BattleSym = (() => {
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
     // ── 타격감 (12-07) — 모두 보기 쪽 기록이다 (전투 상태·난수·틱은 건드리지 않는다) ──
     const showNum = K.showNum || ((v) => Math.round(v));
+    // 보여 주는 수: 피해 'pop' 글자(battle.js)와 같은 눈금 — 능력치 전투(st.real)만 ×SHOW_K, 굴림 재생은 그대로
+    const disp = (v) => (st.real ? showNum(v) : Math.round(v));
     const calm = reducedMotion();
     let nums = [];                   // 떠오르는 숫자 { u, x, y, val, text, crit, heal, miss, score, t0, ox }
     let narrow = false, numSeq = 0;  // narrow: 지난 그림이 좁은 화면이었나 (숫자 상한)
@@ -469,7 +471,7 @@ const BattleSym = (() => {
     }
     function numScore(u, val, crit, heal, miss) {
       if (miss) return -30;
-      const rel = u && u.maxHp ? clamp((100 * val) / Math.max(1, showNum(u.maxHp)), 0, 30) : 5;
+      const rel = u && u.maxHp ? clamp((100 * val) / Math.max(1, disp(u.maxHp)), 0, 30) : 5;
       return (crit ? 50 : 0) + (heal ? 12 : 0) + (u && (u.captain || u.unique || u.boss || u.named) ? 18 : 0) + rel;
     }
 
@@ -559,7 +561,7 @@ const BattleSym = (() => {
         const w = healWin.get(u);
         if (w && st.t - w.t >= 0.3) {
           healWin.delete(u);
-          const v = showNum(w.amt);
+          const v = disp(w.amt);
           if (w.fx && v >= 1) addNum({ u, x: u.x, y: u.y, val: v, text: '', crit: false, heal: true, miss: false, ally: u.side === 0, score: numScore(u, v, false, true, false) }, clock);
         }
       }
