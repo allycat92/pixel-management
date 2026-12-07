@@ -551,7 +551,8 @@ const UI = (() => {
   }
 
   // ───────── 스카우팅 지원자 카드 (s.scoutRule 판만, docs/plans/2026-12-07_scouting_recruit.md §4.6 ②) ─────────
-  // 한 장 약 110px: 얼굴·이름·Lv·출신 / 성장률 띠·보이는 특성·「?」 / 호가·주급(약)·남은 날 / 뒷조사·영입 단추. 눌러 펼치면 능력치·스킬·주급 합계.
+  // 한 장 약 110px: 얼굴·이름·Lv·출신 / 성장률 띠·보이는 특성·「?」 / 호가·주급(약)·남은 날 / 뒷조사·영입 단추. 눌러 펼치면 띠·「?」·뒷조사 설명 한 줄과 능력치·스킬·주급 합계.
+  // 폰(≤480px)은 「호가 N ·」와 작은 단추의 금화 그림을 빼 바닥 줄을 한 줄에 둔다 (영입 단추가 값을 보임 — 390·360에서 한 장 124px, css .prospect-ask)
   // 화면은 Game.prospect* (보이는 값)만 읽는다 — 진짜 gv·숨은 특성은 뒷조사 전에는 이 함수 어디에도 나오지 않는다.
   // 펼친 카드는 다시 그려도 펼친 채로 (Game.emit 마다 탭을 다시 그린다)
   const prospectOpen = new Set();
@@ -591,6 +592,8 @@ const UI = (() => {
     if (open) {
       const m = Game.prospectPreview(p), statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
       more = el('div', { class: 'prospect-body' },
+        // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
+        p.known ? null : el('div', { class: 'small muted prospect-note', text: `성장률 범위(띠) ${band.text} 안에 진짜 등급이 있습니다. 「?」는 숨은 특성입니다. 뒷조사(${insCost}): 성장률을 한 글자로 좁히고 숨은 특성을 열며, 호가를 실제 몸값으로 바꿉니다(오르거나 내림).` }),
         el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
         el('div', { class: 'stats' },
           statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
@@ -611,8 +614,8 @@ const UI = (() => {
       clash, rival,
       el('div', { class: 'prospect-foot' },
         el('div', { class: 'prospect-price small' },
-          el('span', { class: 'nowrap' }, '호가 ', el('b', { class: 'gold', text: String(ask) })),
-          el('span', { class: 'muted nowrap', title: p.known ? '실제 주급' : '보이는 특성만으로 셈한 주급 — 영입하면 실제 주급이 됩니다', text: ` · 주급 ${p.known ? '' : '약 '}${wage}` }),
+          el('span', { class: 'nowrap prospect-ask' }, '호가 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'muted nowrap', title: p.known ? '실제 주급' : '보이는 특성만으로 셈한 주급 — 영입하면 실제 주급이 됩니다', text: `주급 ${p.known ? '' : '약 '}${wage}` }),
           ' ', leftChip),
         el('div', { class: 'btns' }, btnIns, btnHire)),
       more);

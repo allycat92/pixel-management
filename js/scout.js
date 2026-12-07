@@ -180,7 +180,7 @@ Object.assign(Game, {
         out.push(p);
         this.scoutAdd([p]);
       }
-      this.log(`숙련병 스카우트가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}`).join(', ')} (Lv.${job.lv}, ${SCOUT_RULES.keep}일 동안 머묾).`, 'event');
+      this.log(`숙련병 스카우트가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${SCOUT_RULES.keep + 1}일 머묾).`, 'event');
     });
   },
 

@@ -340,6 +340,9 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 }
 @keyframes pop { from { transform: scale(0.9); } to { transform: scale(1); } }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* 단추가 많은 창(시험판 도구 등): 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 (.battle .modal-actions 와 같은 방식) */
+.modal-actions.wrap { flex-wrap: wrap; }
+.modal-actions.wrap .btn { white-space: nowrap; }
 .input { background: #1b1420; color: var(--ink); border: 2px solid var(--line); padding: 4px 8px; flex: 1; min-width: 0; }
 .help ul { padding-left: 18px; margin: 0; }
 .help li { margin-bottom: 4px; font-size: 12px; }
@@ -1005,6 +1008,13 @@ h2 > .mini.standee { vertical-align: -12px; }
 .prospect-price .gold { color: var(--gold); }
 .prospect-foot .btns { margin-left: auto; flex-wrap: nowrap; }
 .prospect-foot .btn { white-space: nowrap; }
+.prospect-note { word-break: keep-all; }
+/* 폰: 바닥 줄을 한 줄에 (영입 단추가 이미 값을 보이므로 「호가 N ·」와 작은 단추의 금화 그림을 뺀다 — §4.6 ② 한 장 약 110px) */
+@media (max-width: 480px) {
+  .prospect-ask { display: none; }
+  .prospect-foot .btn .icon { display: none; }
+  .prospect-foot .btn { padding: 4px 6px; }
+}
 .prospect-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
 .scout-full { margin: -4px 0 8px; }
 .scout-refresh { margin-top: 8px; }

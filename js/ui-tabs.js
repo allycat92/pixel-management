@@ -1165,7 +1165,7 @@
     const dp = Game.daysToPayday();
     root.append(el('div', { class: 'panel-head mt scout-head' },
       el('h2', { text: `${FACILITIES.tavern.name} — 스카우트 보고서 (${wk}주차)` }),
-      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `숙소 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 띠로 보입니다` })));
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `숙소 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
     if (list.length) root.append(el('div', { class: 'prospect-grid' }, list.map((p) => UI.h.prospectRow(p))));
     else root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
@@ -1181,7 +1181,7 @@
     const lv = Game.scoutLevel(), n = Game.scoutSendCount(), fee = Game.scoutSendCost(), days = SCOUT_RULES.send.days;
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '숙련병 스카우트' }),
-      el('span', { class: 'muted small', text: `거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착 뒤 ${SCOUT_RULES.keep}일 머묾` })));
+      el('span', { class: 'muted small', text: `거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착한 날 포함 ${SCOUT_RULES.keep + 1}일 머묾` })));
     const sites = Game.scoutSites().map((site) => {
       const job = Game.scoutPending(site), sent = Game.scoutSentThisWeek(site);
       const reg = Game.scoutRegionName(Game.scoutSiteRegion(site));
