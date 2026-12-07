@@ -2760,3 +2760,88 @@ RISKS AT GAME SIZE: 26px에서 미늘이 은빛 한두 픽셀로 뭉쳐 형태 �
 
 ## 판정 — G75
 정지 아틀라스 1장. 12색 모두 두 깃발에서 열쇠 픽셀(큰 139·작은 24)이 바뀌고 알파는 그대로. 표시 그림·확인본만 제출. 게임 코드·에셋 등록 없음. 검토 요청.
+
+## G74 — REVIEW (나머지 13장, 전량 한 묶음)
+
+### 아그네스 — sheet_captain_censer-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_censer.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상 하단을 가죽 끈·장화로 연장; 향로와 단검을 몸 양옆에 둠. (c) 없음.
+RISKS AT GAME SIZE: 향로 사슬은 26px에서 점으로 이어져 보임.
+
+### 이슈린 — sheet_captain_mooncaller-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_mooncaller.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상과 같은 청록 로브·은빛 지팡이; 로브 테의 작은 문양을 단순화. (c) 없음.
+RISKS AT GAME SIZE: 초승달 형태는 26px에서 지팡이 끝의 은청 점으로 읽힘.
+
+### 아르보렌 — sheet_captain_rootkeeper-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_rootkeeper.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 나무껍질 갑옷과 덩굴 철퇴를 살리고 갑옷 결을 단순화. (c) 없음.
+RISKS AT GAME SIZE: 철퇴 덩굴과 판갑의 세부를 26px에서 구분하기 어려움.
+
+### 콘라트 — sheet_captain_crusader-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_crusader.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 전신에 진홍 깃발·장검을 각각 세움; 깃발 수직선과 가슴 문장을 단순화. (c) 없음.
+RISKS AT GAME SIZE: 깃발·장검은 분리되지만 가슴의 해 문장은 26px에서 붉은 점에 가까움.
+
+### 힐데가르트 — sheet_captain_arbalest-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_arbalest.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상대로 석궁을 어깨에 걸고 강철 투구·땋은 머리·파랑 테 유지. (c) 없음.
+RISKS AT GAME SIZE: 26px에서 석궁 시위와 손잡이 구분 어려움.
+
+### 하이다 — sheet_hero_haida-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_haida.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 매 색은 초상의 따뜻한 갈회색을 따름. 활과 매 깃 화살통 유지. (c) 회색 매는 초상에 맞춰 갈회색.
+RISKS AT GAME SIZE: 26px에서 매가 털 어깨 장식과 섞일 수 있어 길드 홀 밤에 확인 권장.
+
+### 마르바 — sheet_hero_morga-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_morga.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상 이끼 두건·옅은 초록 얼굴·뼈 장식 유지, 지팡이와 약초를 전신에서 보강. (c) 없음.
+RISKS AT GAME SIZE: 26px에서는 뼈 피리·약초와 망토 장식 세부가 따로 읽히지 않음.
+
+### 피오 — sheet_hero_pio-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_pio.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 넓은 챙·수배서·단검 유지; 외투 전신 추가. (c) 없음.
+RISKS AT GAME SIZE: 26px에서 두루마리 장수나 목도리 경계는 구분 어려움.
+
+### 이삭 — sheet_hero_isaac-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_isaac.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 맨주먹 자세, 감은 쇠 염주와 크림색 속옷·갈색 수도복 유지. (c) 없음.
+RISKS AT GAME SIZE: 염주 구슬은 26px에서 개별 판독 불가.
+
+### 에스벤 — sheet_hero_esben-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_esben.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 파란 털 두건·돌판 유지, 끌을 쥐고 룬 한 획의 점 색을 분리. (c) 없음.
+RISKS AT GAME SIZE: 96칸 점 색 2px, 40칸 1px. 26px에서 룬 문양 자체는 구분 어려움.
+SPOT: #3cdcff (돌판 룬 한 획)
+
+### 오필 — sheet_hero_ophil-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_ophil.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 금테 검붉은 외투·병 가방 유지, 병 하나를 손에 든 자세. (c) 없음.
+RISKS AT GAME SIZE: 코안경과 작은 병 뚜껑은 26px에서 판독 불가.
+
+### 이반 — sheet_hero_ivan-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_ivan.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 백발·크림 결투복 유지; 요청대로 장검 위치만 아래로 내림. (c) 없음.
+RISKS AT GAME SIZE: 26px에서 장검의 이 빠진 부분은 구분 어려움.
+
+### 카르딘 — sheet_hero_kardin-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_kardin.png -> ok; 레오폴트·벨로크 등록 견본, 바렌 원본·등록, 토르비·순례 기사·성광 기사 시트 -> ok
+DEVIATIONS: (a) 별도 자세 가이드 없음, 정지 대기 한 자세. (b) 초상의 잿빛 외투·붉은 끈·용뼈 쇠뇌를 전신에서 몸 앞으로 배치. (c) 없음.
+RISKS AT GAME SIZE: 26px에서 붉은 끈과 용뼈 활의 재질보다 쇠뇌 실루엣이 먼저 읽힘.
+
+## 판정 — G74 (나머지 13장)
+- 13/13 `check_delivery.py` PASS, 13/13 `sheets.py --dry-run` 성공. 전부 1024×1024, 평면 #FF00FF, 발끝 y=870, 인물 40색. 콘라트 깃대 포함 맨 위 y=349 이상. 에스벤 점 색 원본 59px, 가장 가까운 다른 색 거리 74.2, 96칸 2px·40칸 1px.
+- `review/g74_bulk.png`: 실제 변환의 첫 정지 칸으로 초상·96칸·26px 축소·길드 홀 40칸을 나란히 봄. 로컬 sprite-gen 미설치로 도구가 단순 들썩임을 대체 생성했으나 납품은 원본 정지 자세뿐. 게임 등록·실제 UI·밤 배경 확인은 총괄 검수에서. 새 모션 없음.
