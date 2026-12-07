@@ -975,3 +975,51 @@ h2 > .mini.standee { vertical-align: -12px; }
 .battle .modal-actions .btn { white-space: nowrap; }
 .battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
 .wage-delta { word-break: keep-all; }
+
+/* ───────── 스카우팅 지원자 (s.scoutRule 판 모집소, docs/plans/2026-12-07_scouting_recruit.md §4.6) ───────── */
+.prospect-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 761px) { .prospect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.prospect-grid { align-items: start; }
+.prospect { padding: 8px 10px; gap: 5px; }
+.prospect.send { border-color: var(--line-brass); }
+.prospect.rival { border-color: #a8433a; }
+.prospect-head { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.prospect-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.prospect-face { position: relative; width: 46px; height: 54px; }
+.prospect-emblem { position: absolute; right: -6px; bottom: -6px; line-height: 0; }
+.prospect-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 14px; }
+.prospect-name b { color: var(--ink); }
+.prospect-more { color: var(--muted); font-size: 11px; margin-left: auto; }
+.prospect-sub { margin-top: 2px; word-break: keep-all; }
+.prospect-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip.band { padding: 1px 6px; gap: 2px; border-color: var(--line-brass); }
+.chip.band.known { border-color: var(--gold); }
+.band-k { color: var(--muted); margin-right: 3px; }
+.gtxt { font-weight: bold; }
+.gtxt.g-F { color: #c08080; } .gtxt.g-E { color: #d9a0a0; } .gtxt.g-D { color: #c9b4b8; } .gtxt.g-C { color: #d8d4c8; }
+.gtxt.g-B { color: #a8e6b0; } .gtxt.g-A { color: #a8d4ff; } .gtxt.g-S { color: #f3d6ff; text-shadow: 0 0 3px #a060d0; }
+.trait.trait-hidden { color: var(--muted); border-style: dashed; min-width: 22px; justify-content: center; }
+.prospect-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.prospect-price { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.prospect-price .gold { color: var(--gold); }
+.prospect-foot .btns { margin-left: auto; flex-wrap: nowrap; }
+.prospect-foot .btn { white-space: nowrap; }
+.prospect-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.scout-full { margin: -4px 0 8px; }
+.scout-refresh { margin-top: 8px; }
+.scout-sites { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.scout-send { padding: 8px 10px; gap: 4px; }
+.scout-send-top { display: flex; align-items: center; gap: 8px; }
+.scout-send .btn, .scout-state { white-space: nowrap; flex: none; }
+.scout-arrived { word-break: keep-all; }
+.cap-fold { border: 2px solid var(--line); background: var(--panel-2); }
+.cap-fold > summary { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.cap-fold > summary::-webkit-details-marker { display: none; }
+.cap-fold > summary::before { content: '▸'; color: var(--gold); }
+.cap-fold[open] > summary::before { content: '▾'; }
+.cap-fold-title { color: var(--gold); font-weight: bold; font-size: 15px; }
+.cap-fold-hint { margin-left: auto; }
+.cap-fold[open] { padding-bottom: 8px; }
+.cap-fold[open] > :not(summary) { margin-left: 10px; margin-right: 10px; }
+.cap-fold > .muted.small { display: block; margin-bottom: 8px; }
