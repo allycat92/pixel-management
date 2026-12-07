@@ -77,7 +77,8 @@ Object.assign(Game, {
     }
     const used = new Set(s.companies.map((c) => c.color));
     const color = COMPANY_COLORS.find((c) => !used.has(c)) || pick(COMPANY_COLORS);
-    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: 20, wins: 0, losses: 0, missionId: null };
+    // (P1.5) 비서: 창설 응집력 20 → 25/30/35 (s.staff 판만)
+    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: s.staff ? 20 + this.staffFx('secretary', 'found') : 20, wins: 0, losses: 0, missionId: null };
     s.companies.push(co);
     if (!free) { this.log(`길드 직속 「${co.name}」${josa(co.name, '을', '를')} 창설했습니다.`, 'good'); this.saveManagement(); }
     return co;
@@ -114,7 +115,8 @@ Object.assign(Game, {
     m.companyId = companyId;
     if (companyId != null) {
       const c = this.company(companyId);
-      if (c.wins + c.losses > 0) c.cohesion = Math.max(0, c.cohesion - 6); // 손발을 맞춰 온 용병단에 새 얼굴이 들어오면 흔들린다
+      // 손발을 맞춰 온 용병단에 새 얼굴이 들어오면 흔들린다. (P1.5) 비서: −6 → −4/−2/0 (s.staff 판만)
+      if (c.wins + c.losses > 0) c.cohesion = Math.max(0, c.cohesion - (this.state.staff ? Math.max(0, 6 - this.staffFx('secretary', 'coh')) : 6));
       if (this.isCaptain(m)) c.leaderId = m.id; // 용병대장이 단장을 맡는다
       else if (slot === 'aide') c.aideId = m.id;
     }
@@ -309,9 +311,13 @@ Object.assign(Game, {
     return { signFee: Math.round(base * 1.4), upkeep: Math.round(base * 0.55) };
   },
 
+  // 외부 용병단 시장을 맡는 시설: 스카우팅 판 사무실(barracks), 아니면 길드 접수대(tavern). 사무실을 증축해도 시장을 바로 다시 뽑지 않는다 (2주 주기 그대로)
+  marketFac() { return this.state.scoutRule ? 'barracks' : 'tavern'; },
+  // 시장 곳 수: 2 + ⌊맡은 시설 단계 / 2⌋ (스카우팅 판은 사무실 — 주인 12-07 답 3, 같은 식이라 최대 4곳 그대로). 끈 판은 같은 count (세계 난수 소비 같음)
+  marketCount() { const M = this.facT().tavern.market; return M[0] + Math.floor(this.state.facilities[this.marketFac()] / M[1]); },
   refreshMarket() {
     const s = this.state;
-    const M = this.facT().tavern.market, count = M[0] + Math.floor(s.facilities.tavern / M[1]);   // 2 + ⌊접수대 단계 / 2⌋
+    const count = this.marketCount();
     s.market = [];
     for (let i = 0; i < count; i++) s.market.push(this.makeExtCompany());
   },

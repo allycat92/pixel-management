@@ -188,6 +188,12 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
 //   hunt·rival: 대륙 수배·경쟁 (P2 — 아직 쓰지 않음, 값만)
 //   keep: 스카우트 지원자가 도착 뒤 남는 날 · lvGap: 숙련 지원자 레벨 Ls = min(veteranLevel, ⌊훈련 천장⌋ − lvGap) (= 가장 센 직속 단 평균 −4)
 //   gradeCost: 띠 호가·실제 몸값의 등급 배율 (null = UNIT_RULES.grades 의 배율 그대로) · listMax: 목록 최대 길이
+//   staff (P1.5, §5 — 길드 스태프, 역할·효과 표는 js/data.js STAFF_ROLES): on 이 꺼져 있으면 새 판에 s.staff 가 없다 ((c0) 짝: {"on":true,"staff":{"on":false}}).
+//     wage[견습, 숙련, 명인] 주급 · fee 계약금 = 주급 × fee · live: 카드로 나오고 효과가 붙는 역할 (P1.5 는 4역 — 관리인·정보상·전속상인은 P2)
+//     grade.home / grade.send [랭크 F..S]: 본거지 주간 스태프 카드 · 숙련병 스카우트가 돌아올 때(send.p 확률) 카드의 등급 띠 [lo, hi] (null = 없음)
+//     needMul: 시설이 1단계 이상이고 자리가 비었거나 띠 위 끝이 지금 사람보다 높은 역할의 뽑기 배율 (나머지 1, 시설 0단계 0)
+//     inspect: 뒷조사 값 max(min, k × 띠 계약금 평균) · limits: march 출정 피로 합(의무실 + 의무관) · train 훈련 배율 · send 숙련병 스카우트 인원 상한
+//     listMax: 스태프 카드 최대 장 수 · botCap: 봇 스태프 상한 (P2 봇 규칙)
 // 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: true } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
 const SCOUT_RULES = {
   on: false,
@@ -201,6 +207,22 @@ const SCOUT_RULES = {
   rival: { base: 0.12, perGrade: 0.06, days: 3, mul: 1.25 },
   gradeCost: null,
   listMax: 24,
+  staff: {
+    on: true,
+    wage: [50, 200, 550],
+    fee: 4,
+    live: ['secretary', 'trainer', 'medic', 'clerk'],
+    grade: {
+      home: [null, [0, 0], [0, 0], [0, 1], [0, 1], [1, 1], [1, 1]],
+      send: [null, [0, 1], [0, 1], [1, 1], [1, 1], [1, 2], [1, 2]],
+    },
+    send: { p: 0.35 },
+    needMul: 3,
+    inspect: { k: 0.35, min: 15 },
+    limits: { march: 0.5, train: 1.3, send: 5 },
+    listMax: 6,
+    botCap: 4,
+  },
 };
 if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
   if (typeof mergeTune === 'function') mergeTune(SCOUT_RULES, SCOUT_KNOBS); else Object.assign(SCOUT_RULES, SCOUT_KNOBS);

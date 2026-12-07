@@ -151,8 +151,9 @@ const FACILITIES = {
   } },
   barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
-    const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l;
-    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}`;
+    // 스카우팅 판 (주인 12-07 답 3): 외부 용병단 시장 2 + ⌊단계 / 2⌋곳을 길드 접수대 대신 사무실이 맡는다 (최대 4곳 그대로 — js/company.js refreshMarket)
+    const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l, M = T.tavern.market;
+    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}${facScout() ? ` · 외부 용병단 시장 ${M[0] + Math.floor(l / M[1])}곳` : ''}`;
   } },
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
     if (!l) return '아직 없음 (대기 단원 성장 불가)';
@@ -174,13 +175,13 @@ const FACILITIES = {
   tavern:    { name: '길드 접수대', max: 5, baseCost: 140, desc: (l) => {
     const V = facTab().tavern, C = facVetCapT();
     // 스카우팅 판 (s.scoutRule, js/scout.js): 주간 지원자·띠·숙련병 스카우트 인원. 숙련병 레벨 +단계는 숙련 지원자 기준 레벨(Ls) 윗 묶음 안에만 남아
-    // 기대 레벨 20 전에만 뜻이 있다 (그 뒤는 lateFloor = lateCap 이 지운다). 시장 줄은 그대로 (사무실로 옮기기는 주인 답 뒤)
+    // 기대 레벨 20 전에만 뜻이 있다 (그 뒤는 lateFloor = lateCap 이 지운다). 시장 줄은 사무실로 옮겼다 (주인 12-07 답 3 — barracks.desc)
     if (facScout()) {
       const H = SCOUT_RULES.home, S = SCOUT_RULES.send;
       let n = S.n[0];
       S.at.forEach((a, i) => { if (l >= a && S.n[i] != null) n = S.n[i]; });
       return [`주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
-        Game.parLevel() < 20 && l ? `숙련 지원자 기준 레벨 +${V.vet * l}` : null, `용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`].filter(Boolean).join(' · ');
+        Game.parLevel() < 20 && l ? `숙련 지원자 기준 레벨 +${V.vet * l}` : null].filter(Boolean).join(' · ');
     }
     return `숙련병 레벨 +${V.vet * l} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
   } },
@@ -191,6 +192,43 @@ const FACILITIES = {
     const tier = l >= F.tierAt ? '상점·의뢰 전리품 최대 등급 +1' : `${F.tierAt}단계부터 상점·의뢰 전리품 최대 등급 +1`;
     return l ? `${tier} · 진열 ${F.shelf[0] + F.shelf[1] * l}개 · 가격 −${facPct(F.cut * l)}%` : `상점 진열 ${F.shelf[0]}개 · ${tier}`;
   } },
+};
+// ───────── 길드 스태프 (스카우팅 판만 — docs/plans/2026-12-07_scouting_recruit.md §5, v3 짝) ─────────
+// 시설마다 한 자리(fac 이 1단계 이상이면 열림). 효과는 그 시설 효과 위에 붙는 작은 독립 항 — 시설 단계·설명·표는 그대로.
+// fx[항목] = [견습, 숙련, 명인]. 상한(출정 피로 합 0.5 · 훈련 ×1.3 · 스카우트 5명)은 SCOUT_RULES.staff.limits. 주급·계약금·찾는 길은 SCOUT_RULES.staff (js/unit_rules.js)
+//   keeper    관리인   길드 여관  정산 사기 +1/+2/+3 · 집 피로 회복 +2/+4/+6/일 · 숙련부터 calm                   (P2 — 아직 효과 없음)
+//   secretary 비서     사무실     새 얼굴 응집력 −6 → −4/−2/0 (coh) · 창설 응집력 20 → 25/30/35 (found) · 카드 남은 날 +1/+2/+3 (hold)
+//   trainer   사범     훈련장     천장 아래·대장 아닌 대원 훈련 경험치 ×1.1/×1.2/×1.3 (xp)
+//   medic     의무관   의무실     부상 회복 의무실 항 +0.15/+0.30/+0.45 (heal) · 출정 피로 −4/−8/−12% (march, 의무실과 합쳐 상한 50%)
+//   clerk     접수원   길드 접수대 본거지 주간 지원자 +1/+1/+2 (home) · 숙련부터 띠 한 칸 좁게 (narrow, 최소 2글자) · 명인 숙련병 스카우트 +1명 (send)
+//   informant 정보상   의뢰 게시판 일반 의뢰 자리 +1/+2/+3 · 숙련부터 영웅 소문 ×1.25                               (P2 — 아직 효과 없음)
+//   merchant  전속상인 유통망     상점 진열 +2/+3/+4 · 명인 상점 최대 등급 +1 (전리품에는 안 붙음)                  (P2 — 아직 효과 없음)
+// text(fx, a, b): 등급 a~b 띠의 효과 글 (a === b 면 한 등급) — 숫자는 fx 표에서만 읽는다 (Game.staffText). P1.5 는 SCOUT_RULES.staff.live 의 4역만 카드로 나오고 효과가 붙는다
+const STAFF_GRADES = ['견습', '숙련', '명인'];
+// 띠 글: 배열 arr 의 a~b 칸 (같으면 한 값). f 로 글자를 만든다
+const staffRange = (arr, a, b, f = String) => (f(arr[a]) === f(arr[b]) ? f(arr[a]) : `${f(arr[a])}~${f(arr[b])}`);
+const staffPct = (x) => Math.round(x * 100);
+// 「from 등급부터」 붙는 항: 띠 [a, b] 가 그 등급에 다 들어가면 그냥, 걸치면 「숙련부터」/「명인이면」을 붙인다. 띠 끝이 못 미치면 null
+const staffFrom = (arr, a, b, text) => {
+  const from = arr.findIndex((v) => v);
+  if (from < 0 || b < from) return null;
+  return a >= from ? text : `${from === 1 ? '숙련부터' : '명인이면'} ${text}`;
+};
+const STAFF_ROLES = {
+  keeper:    { name: '관리인', fac: 'dorm', fx: { morale: [1, 2, 3], rest: [2, 4, 6], calm: [0, 1, 1] },
+    text: (X, a, b = a) => [`정산 사기 +${staffRange(X.morale, a, b)}`, `집 피로 회복 +${staffRange(X.rest, a, b)}/일`, staffFrom(X.calm, a, b, '오래 쉬어도 사기 그대로')].filter(Boolean).join(' · ') },
+  secretary: { name: '비서', fac: 'barracks', fx: { coh: [2, 4, 6], found: [5, 10, 15], hold: [1, 2, 3] },
+    text: (X, a, b = a) => `새 얼굴 응집력 ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 응집력 ${staffRange(X.found.map((v) => 20 + v), a, b)} · 카드 남은 날 +${staffRange(X.hold, a, b)}일` },
+  trainer:   { name: '사범', fac: 'training', fx: { xp: [0.1, 0.2, 0.3] },
+    text: (X, a, b = a) => `천장 아래 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
+  medic:     { name: '의무관', fac: 'infirmary', fx: { heal: [0.15, 0.3, 0.45], march: [0.04, 0.08, 0.12] },
+    text: (X, a, b = a) => `부상 회복 +${staffRange(X.heal, a, b, staffPct)}% · 출정 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
+  clerk:     { name: '접수원', fac: 'tavern', fx: { home: [1, 1, 2], narrow: [0, 1, 1], send: [0, 0, 1] },
+    text: (X, a, b = a) => [`주간 지원자 +${staffRange(X.home, a, b)}명`, staffFrom(X.narrow, a, b, '띠 한 칸 좁게'), staffFrom(X.send, a, b, '숙련병 스카우트 +1명')].filter(Boolean).join(' · ') },
+  informant: { name: '정보상', fac: 'board', fx: { slots: [1, 2, 3], hero: [0, 1.25, 1.25] },
+    text: (X, a, b = a) => [`일반 의뢰 자리 +${staffRange(X.slots, a, b)}개`, staffFrom(X.hero, a, b, '영웅 소문 ×1.25')].filter(Boolean).join(' · ') },
+  merchant:  { name: '전속상인', fac: 'forge', fx: { shelf: [2, 3, 4], tier: [0, 0, 1] },
+    text: (X, a, b = a) => [`상점 진열 +${staffRange(X.shelf, a, b)}개`, staffFrom(X.tier, a, b, '상점 최대 등급 +1')].filter(Boolean).join(' · ') },
 };
 // 시설 조정값 (후반 성장 개편 §7, docs/plans/2026-12-04_late_growth_top_tier.md). 윗단이 「옛 표」(옛 저장과 PACE_RULES 를 끈 새 게임 — 지금 효과 그대로).
 // pace 는 s.paceRule >= 3 인 판(Game.facPace() — P1 성장 쪽 판 1 · 등급 쪽 판 2 는 옛 표)만 읽는 「새 표」 덮어쓰기 (FACILITY_PACE, Game.facT()).
