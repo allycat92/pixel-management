@@ -19,6 +19,8 @@ Claude Code 가 받아서 확인한 결과는 `art/requests/feedback.md`에 남�
 
 ## 지금 차례 (그림 쪽은 이 절만 보면 된다 — 위에서부터)
 
+> **▶ 12-07 지금 GPT 그림 차례 = `G76-ending-illustrations` (주인 12-07 「2. 그렇게 해. 상태칩은 기호 그대로」).** 엔딩 그림 3장 중 **견본 제패 `art/inbox/event_end_conquest.png` 1장**(1536×864 → 480×270, 약 48색, 화풍 기준 `event_savior`·`event_darkness`) + `art/inbox/review/g76_compare.png`, NOTES `## G76`, `## G76 — REVIEW (견본)` 후 멈춤 → 통과하면 해방·패권 2장 → 그다음 `G77-region-boss-alert-portraits` 지역 보스 초상 12장(견본 2 → 10, 총괄이 열 때까지 대기). 일감 문서 `docs/agents/tasks/G76-ending-illustrations.md`·`G77-region-boss-alert-portraits.md`, 줄은 `docs/agents/queue.md`. 기호 보기 상태 칩 아이콘은 그리지 않는다(코드 기호 그대로). 주점 주인 동작 루프 `G78` 은 Grok 원본 영상이 관문 1을 통과한 뒤에만 재채색 줄이 열린다(`art/inbox/loop/sheet_npc_barkeep_act/`) — 그 밖의 모션은 아래 보류 그대로.
+
 > **⏸ 모션 그래픽 보류 (주인 2026-12-05): 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」.** 전투 시트·달리기·걷기·동작 그림은 게임 완성 뒤까지 시작하지 않는다. 초상·이벤트·아이콘·상징물은 `docs/agents/queue.md` 대로 계속.
 
 > **⏹ 예전 그림 일 모두 중단 (주인 2026-12-04: 「기존 그래픽 작업은 때려치라고 하고」).** 아래 표의 달리기·걷기·손질 줄은 전부 「보류」다 — 시작·이어 하기·납품하지 않는다. Antigravity 의 지금 일은 `docs/agents/queue.md` 의 `A2-icon-symbol-review`(아이콘·상징물 형식 검토) → `A3-new-captain-portraits`(새 대장 초상화 6장)이다.
