@@ -143,16 +143,16 @@ const QUEST_TYPES = {
 // 시설 설명은 FACILITY_TUNING(아래) 표에서 만든다 — 글이 코드와 다시 어긋나지 않게 (모든 판: 판의 표 Game.facT() 를 읽는다. 글만이라 md5 는 그대로).
 // 비용(baseCost × 1.8^단계)과 단계 수(max)는 그대로
 const FACILITIES = {
-  dorm:      { name: '숙소', max: 5, baseCost: 120, desc: (l) => {
+  dorm:      { name: '길드 여관', max: 5, baseCost: 120, desc: (l) => {
     const D = facTab().dorm, nCo = facNCo();
-    return [`단원 침상 ${facBeds(D, l, nCo)}개 (대장은 침상을 쓰지 않음${D.bedsCo ? ` · 직속 용병단 ${nCo}개 기준` : ''})`,
+    return [`여관 침상 ${facBeds(D, l, nCo)}개 (대장은 침상을 쓰지 않음${D.bedsCo ? ` · 용병단 ${nCo}개 기준` : ''})`,
       l ? `쉬는 단원 피로 회복 +${D.rest * l}/일` : null,
       D.calmAt != null && l >= D.calmAt ? '오래 쉬어도 사기가 떨어지지 않음' : null].filter(Boolean).join(' · ');
   } },
-  barracks:  { name: '병영', max: 4, baseCost: 220, desc: (l) => {   // 용병단 인원(대장 1 + 부관 1 + 대원 3)은 병영과 상관없다 (5인 용병대)
-    // 새 규칙 판: 침상은 max(옛 식, 숙소·용병단 식)이라 병영 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
+  barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
+    // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
     const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l;
-    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 단원 침상 ${facBeds(T.dorm, facDorm(), nCo)}개 (지금 숙소 기준)` : ''}`;
+    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}`;
   } },
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
     if (!l) return '아직 없음 (대기 단원 성장 불가)';
@@ -171,7 +171,7 @@ const FACILITIES = {
       l && I.death ? `사망 확률 −${facPct(I.death * l)}%` : null,
       I.rehabAt != null && l >= I.rehabAt ? '재활: 다친 단원도 훈련장 경험치' : null].filter(Boolean).join(' · ');
   } },
-  tavern:    { name: '모집소', max: 5, baseCost: 140, desc: (l) => {
+  tavern:    { name: '길드 접수대', max: 5, baseCost: 140, desc: (l) => {
     const V = facTab().tavern, C = facVetCapT();
     // 스카우팅 판 (s.scoutRule, js/scout.js): 주간 지원자·띠·숙련병 스카우트 인원. 숙련병 레벨 +단계는 숙련 지원자 기준 레벨(Ls) 윗 묶음 안에만 남아
     // 기대 레벨 20 전에만 뜻이 있다 (그 뒤는 lateFloor = lateCap 이 지운다). 시장 줄은 그대로 (사무실로 옮기기는 주인 답 뒤)
@@ -184,22 +184,24 @@ const FACILITIES = {
     }
     return `숙련병 레벨 +${V.vet * l} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
   } },
-  board:     { name: '정보망', max: 5, baseCost: 160, desc: (l) => { const B = facTab().board; return `일반 의뢰 자리 +${B.slots * l}개 · 보상 +${facPct(B.pay * l)}%`; } },
-  forge:     { name: '대장간', max: 5, baseCost: 200, desc: (l) => {
+  board:     { name: '의뢰 게시판', max: 5, baseCost: 160, desc: (l) => { const B = facTab().board; return `일반 의뢰 자리 +${B.slots * l}개 · 게시판 평판: 의뢰 보수 +${facPct(B.pay * l)}%`; } },
+  forge:     { name: '유통망', max: 5, baseCost: 200, desc: (l) => {
     const F = facTab().forge;
-    return l ? `상점 물품 최대 등급 +${l >= F.tierAt ? 1 : 0}, 진열 ${F.shelf[0] + F.shelf[1] * l}개, 가격 -${facPct(F.cut * l)}%` : `상점 진열 ${F.shelf[0]}개`;
+    // 최대 등급 +1 은 상점(shopMaxTier)과 의뢰 전리품 등급(js/contract.js 출격 때 정함) 둘 다에 붙는다 — 주인 12-07 「예」로 그대로 두고 드러낸다 (scouting_recruit.md §14.2 질문 2)
+    const tier = l >= F.tierAt ? '상점·의뢰 전리품 최대 등급 +1' : `${F.tierAt}단계부터 상점·의뢰 전리품 최대 등급 +1`;
+    return l ? `${tier} · 진열 ${F.shelf[0] + F.shelf[1] * l}개 · 가격 −${facPct(F.cut * l)}%` : `상점 진열 ${F.shelf[0]}개 · ${tier}`;
   } },
 };
 // 시설 조정값 (후반 성장 개편 §7, docs/plans/2026-12-04_late_growth_top_tier.md). 윗단이 「옛 표」(옛 저장과 PACE_RULES 를 끈 새 게임 — 지금 효과 그대로).
 // pace 는 s.paceRule >= 3 인 판(Game.facPace() — P1 성장 쪽 판 1 · 등급 쪽 판 2 는 옛 표)만 읽는 「새 표」 덮어쓰기 (FACILITY_PACE, Game.facT()).
 //   dorm: beds [기본, 단계당] 침상 (옛 6 + 3×단계). bedsCo [기본, 단계당, 최대 용병단당] 이 있으면 둘 중 큰 쪽 (옛 null — 새 표 2 + 2×단계 + 4×최대 용병단:
-//         병영 4·숙소 5 면 32). rest: 쉬는 단원 피로 회복 +rest×단계/일 (옛에도 있던 숨은 효과 2). calmAt: 이 단계부터 「7일 넘게 쉬면 사기 −2」 없음 (옛 null)
+//         사무실 4·여관 5 면 32). rest: 쉬는 단원 피로 회복 +rest×단계/일 (옛에도 있던 숨은 효과 2). calmAt: 이 단계부터 「7일 넘게 쉬면 사기 −2」 없음 (옛 null)
 //   barracks.co: 직속 용병단 최대 co[0] + co[1]×단계
 //   training: 쉬는 단원 경험치 단계 × LEVEL_TUNING.trainXp (7, 레벨 표 쪽 값 — 지도 배율 받음) 에 더해
 //         share: 「레벨 몫 훈련」 대장 아닌 쉬는 대원이 훈련 천장(가장 센 직속 용병단의 대장 아닌 평균 레벨 − ceilGap) 아래면 하루 max(trainXp×단계, share×단계×자기 다음 레벨 경험치) (옛 0)
 //         mentorGap[단계]: 「선배 지도 넓힘」 대장 아닌 대원의 기대 레벨 = max(등급 기대 레벨, 천장 − mentorGap[단계]) (옛 null)
 //         promoCut: 상급·최상급 승급비 −promoCut×단계 (옛 0, Game.promoteCost)
-//   infirmary: heal 부상 회복 ×(1 + heal×단계). rest 쉬는 단원 피로 회복 +rest×단계/일 (숙소와 더함). march 출정 피로 −march×단계.
+//   infirmary: heal 부상 회복 ×(1 + heal×단계). rest 쉬는 단원 피로 회복 +rest×단계/일 (여관과 더함). march 출정 피로 −march×단계.
 //         injury·death 부상·사망 확률 −×단계 (전투·굴림 판정 모두). rehabAt 이 단계부터 다친 단원도 훈련장 경험치 (옛 모두 0·null)
 //   tavern: 숙련병 레벨 +vet×단계 (상한은 LEVEL_TUNING.lateCaps.vet — 새 규칙 판은 기대 레벨 − 10), 용병단 시장 market[0] + ⌊단계 / market[1]⌋곳
 //   board: 일반 의뢰 자리 +slots×단계, 보상 +pay×단계. forge: tierAt 단계부터 상점 등급 +1, 진열 shelf[0] + shelf[1]×단계, 가격 −cut×단계
@@ -242,7 +244,7 @@ const facTrainXp = () => (facLive() ? Game.lvT().trainXp : LEVEL_TUNING.trainXp)
 const facVetCapT = () => (facLive() ? Game.lvT() : LEVEL_TUNING).lateCaps.vet;   // 숙련병 상한 표 (레벨 표 쪽 lateCaps.vet)
 const facVetCap = () => (facLive() ? Game.lateCap('vet') : LEVEL_TUNING.lateCaps.vet.min);
 const facPct = (x) => Math.round(x * 1000) / 10;   // 0.012 × 5 → 6, 0.08 × 3 → 24
-// 숙소 침상 (Game.capacity 와 설명이 같이 쓴다): 옛 식 beds, bedsCo 가 있으면 둘 중 큰 쪽 — 옛 식보다 줄어드는 경우는 없다
+// 여관 침상 (Game.capacity 와 설명이 같이 쓴다): 옛 식 beds, bedsCo 가 있으면 둘 중 큰 쪽 — 옛 식보다 줄어드는 경우는 없다
 const facBeds = (D, lv, nCo) => { const n = D.beds[0] + D.beds[1] * lv; return D.bedsCo ? Math.max(n, D.bedsCo[0] + D.bedsCo[1] * lv + D.bedsCo[2] * nCo) : n; };
 
 const RANKS = [

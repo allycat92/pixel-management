@@ -42,11 +42,11 @@ Object.assign(Game, {
   },
   // 기준값 V = Ls 의 C·평범 숙련병 값 (주급 × 3). 금고 잔고는 어느 값에도 들어가지 않는다
   scoutBase() { return this.hireCost({ role: 'unit', cls: 'warrior', level: this.scoutLevel(), trait: 'none' }); },
-  // 본거지 주간 지원자 수: home.n + perTavern2 × ⌊모집소 단계 / 2⌋
+  // 본거지 주간 지원자 수: home.n + perTavern2 × ⌊접수대 단계 / 2⌋
   scoutHomeCount() { const H = SCOUT_RULES.home; return H.n + H.perTavern2 * Math.floor(this.state.facilities.tavern / 2); },
   // 본거지 띠 폭: narrowAt 단계부터 한 칸 좁게
   scoutHomeWidth() { const H = SCOUT_RULES.home; return Math.max(0, H.w - (this.state.facilities.tavern >= H.narrowAt ? 1 : 0)); },
-  // 숙련병 스카우트 인원: n[i] 중 모집소 단계 ≥ at[i] 인 가장 뒤 칸
+  // 숙련병 스카우트 인원: n[i] 중 접수대 단계 ≥ at[i] 인 가장 뒤 칸
   scoutSendCount() {
     const S = SCOUT_RULES.send, lv = this.state.facilities.tavern;
     let n = S.n[0];

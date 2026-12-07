@@ -2,7 +2,7 @@
 'use strict';
 
 // 용병단은 소수 정예다: 용병대장 1 + 부관 1 + 대원 3명 = 5명 (주인 2026-12-02 「추천대로」, docs/plans/2026-12-02_company5_captain_lieutenant.md §1)
-// 병영 단계와 상관없이 처음부터 다섯 자리가 열린다 (병영은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
+// 사무실(옛 병영) 단계와 상관없이 처음부터 다섯 자리가 열린다 (사무실은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
 const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
 const KINGS_SLOTS = 4;       // 최종 결전 사천왕 (paceRule 4 판의 c.kings) 만: 직속 용병단 4개까지 (docs/plans/2026-12-05_final_battle_four_kings.md §4.1)
@@ -20,8 +20,8 @@ Object.assign(Game, {
   members(c) { return this.state.mercs.filter((m) => m.companyId === c.id); },
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
-  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 병영 단계 (js/data.js FACILITY_TUNING)
-  // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (병영 단계와 상관없다, Q1)
+  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 사무실 단계 (js/data.js FACILITY_TUNING)
+  // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (사무실 단계와 상관없다, Q1)
   unitSlots() { return 3; },
   companySize() { return 1 + 1 + this.unitSlots(); },
   captainOf(c) { return this.members(c).find((m) => this.isCaptain(m)) || null; },
@@ -70,7 +70,7 @@ Object.assign(Game, {
   createCompany(free) {
     const s = this.state;
     if (!free) {
-      if (this.ownCompanies().length >= this.maxCompanies()) return this.toast('병영을 증축해야 용병단을 더 만들 수 있습니다.');
+      if (this.ownCompanies().length >= this.maxCompanies()) return this.toast('사무실을 증축해야 용병단을 더 둘 수 있습니다.');
       const cost = this.companyCost();
       if (s.gold < cost) return this.toast('금화가 부족합니다.');
       s.gold -= cost;
@@ -311,7 +311,7 @@ Object.assign(Game, {
 
   refreshMarket() {
     const s = this.state;
-    const M = this.facT().tavern.market, count = M[0] + Math.floor(s.facilities.tavern / M[1]);   // 2 + ⌊모집소 단계 / 2⌋
+    const M = this.facT().tavern.market, count = M[0] + Math.floor(s.facilities.tavern / M[1]);   // 2 + ⌊접수대 단계 / 2⌋
     s.market = [];
     for (let i = 0; i < count; i++) s.market.push(this.makeExtCompany());
   },

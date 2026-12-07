@@ -280,7 +280,7 @@ const Scene = (() => {
   }
 
   // 홀에 한 번에 서 있는 단원 수 한도: 작은 판(몸 약 26px)이 앞쪽 띠(폭 약 226px)에 이보다 많으면 겹쳐 벽처럼 보인다 (검토 12-05, 31명 전원 귀환).
-  // 넘치면 부상자 → 용병대장 → 나머지는 날마다 바뀌는 순서로 고르고, 남은 수는 왼쪽 위에 「숙소에서 쉬는 중」으로 적는다
+  // 넘치면 부상자 → 용병대장 → 나머지는 날마다 바뀌는 순서로 고르고, 남은 수는 왼쪽 위에 「여관에서 쉬는 중」으로 적는다
   const HALL_MAX = 12;
   let offstage = 0;
   function hallPick(mercs) {
@@ -374,7 +374,7 @@ const Scene = (() => {
     });
     // 의뢰 중 인원 표시
     const away = Game.state.mercs.filter((m) => m.status === 'quest').length;
-    const lines = [away ? `의뢰 수행 중: ${away}명` : null, offstage ? `숙소에서 쉬는 중: ${offstage}명` : null].filter(Boolean);
+    const lines = [away ? `의뢰 수행 중: ${away}명` : null, offstage ? `여관에서 쉬는 중: ${offstage}명` : null].filter(Boolean);
     lines.forEach((t, i) => {
       ctx.font = '8px Galmuri11, monospace';
       px(ctx, 4, 4 + i * 11, Math.ceil(ctx.measureText(t).width) + 7, 10, '#1b1420');

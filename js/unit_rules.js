@@ -1,6 +1,6 @@
 // ───────── 일반 대원 자질(E~S)·고유 특성 (docs/plans/2026-12-03_unit_grades_and_branch_recruit.md P1) ─────────
 // 꺼 둔 스위치 (대장 합류 보상 CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임(s.unitRule = 1)에서만
-// 모집소 대원(hireUnit)이 만들 때 한 번 자질 한 글자와 특성 하나를 굴려 대원에 적는다 — 그 뒤로는 읽기만 한다.
+// 접수대 대원(hireUnit)이 만들 때 한 번 자질 한 글자와 특성 하나를 굴려 대원에 적는다 — 그 뒤로는 읽기만 한다.
 //   apt[g]: mul — Lv1 기초치(힘·민첩·지력·체력)와 성장률(growthOf 전체: 기본 + 상급·마스터) 둘 다에 곱한다 (주인 답 1가·2나).
 //           승급 보너스는 자질과 무관. w — 나올 비율(가중치). cost — 고용비 배율 (§2.3)
 //   traits: 특성 가중치 (평범 55 · 좋은 25 · 거래형 12 · 나쁜 8, §3). traitGroup·traitCost: 무리별 고용비 배율
@@ -181,10 +181,10 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
 // ───────── 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4, P1 — 주인 12-07 「1. 예」) ─────────
 // 꺼 둔 스위치 (UNIT_RULES·PACE_RULES 와 같은 방식). 켜져 있을 때 만든 새 게임 중 유닛 개성화 v2(s.unitRule 2)·paceRule 8 이상 판에만 s.scoutRule = 1 이 붙는다.
 // 그 판은 직업 단추 즉시 고용(hireUnit) 대신 「주간 지원자 목록」과 「숙련병 스카우트」로 대원을 들인다 (js/scout.js). 옛 판·끈 판은 지금 모집 흐름 그대로.
-//   home: 본거지 주간 지원자 n + perTavern2 × ⌊모집소 단계 / 2⌋명 (직업 5개 하나씩 보장), 성장률 띠 폭 w(+1 글자), narrowAt 단계부터 한 칸 좁게, 보이는 특성 shown 개
+//   home: 본거지 주간 지원자 n + perTavern2 × ⌊접수대 단계 / 2⌋명 (직업 5개 하나씩 보장), 성장률 띠 폭 w(+1 글자), narrowAt 단계부터 한 칸 좁게, 보이는 특성 shown 개
 //   refresh: 「다시 수소문」 신병 n명, 주 max 번, 값 max(min, k × V)
 //   inspect: 「뒷조사」 값 max(min, k × 그 지원자의 C 기준값(C·평범 주급 × 신병 2 / 숙련 3))
-//   send: 숙련병 스카우트 (거점마다 주 1번) 값 k × V, days 일 뒤 도착, 인원 n[i] (모집소 단계 ≥ at[i]), 띠 폭 w, 숨은 특성 hide 개
+//   send: 숙련병 스카우트 (거점마다 주 1번) 값 k × V, days 일 뒤 도착, 인원 n[i] (접수대 단계 ≥ at[i]), 띠 폭 w, 숨은 특성 hide 개
 //   hunt·rival: 대륙 수배·경쟁 (P2 — 아직 쓰지 않음, 값만)
 //   keep: 스카우트 지원자가 도착 뒤 남는 날 · lvGap: 숙련 지원자 레벨 Ls = min(veteranLevel, ⌊훈련 천장⌋ − lvGap) (= 가장 센 직속 단 평균 −4)
 //   gradeCost: 띠 호가·실제 몸값의 등급 배율 (null = UNIT_RULES.grades 의 배율 그대로) · listMax: 목록 최대 길이

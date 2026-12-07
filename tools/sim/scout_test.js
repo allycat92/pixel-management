@@ -240,7 +240,7 @@ s.pendingReports = [];
   s.day = day0;
 }
 
-// ───── 8. Ls 묶음 · 모집소 단계 ─────
+// ───── 8. Ls 묶음 · 접수대 단계 ─────
 {
   const co = G.ownCompanies()[0], crew = G.members(co).filter((m) => !G.isCaptain(m));
   const old = crew.map((m) => m.level), oldRep = s.rep, oldDay = s.day;
@@ -255,9 +255,9 @@ s.pendingReports = [];
   const tv = s.facilities.tavern;
   const tab = [0, 1, 2, 3, 4, 5].map((l) => { s.facilities.tavern = l; return [G.scoutHomeCount(), G.scoutHomeWidth(), G.scoutSendCount()]; });
   s.facilities.tavern = tv;
-  check(eq(tab, [[5, 2, 2], [5, 2, 2], [6, 2, 2], [6, 2, 3], [7, 1, 3], [7, 1, 4]]), `모집소 단계별 (지원자·띠 폭·스카우트 인원) ${JSON.stringify(tab)}`);
+  check(eq(tab, [[5, 2, 2], [5, 2, 2], [6, 2, 2], [6, 2, 3], [7, 1, 3], [7, 1, 4]]), `접수대 단계별 (지원자·띠 폭·스카우트 인원) ${JSON.stringify(tab)}`);
   const desc = V(B, 'FACILITIES.tavern.desc(4)');
-  check(/주간 지원자 7명/.test(desc) && /띠 한 칸 좁게/.test(desc) && /숙련병 스카우트 3명/.test(desc), `모집소 설명 (스카우팅 판): ${desc}`);
+  check(/주간 지원자 7명/.test(desc) && /띠 한 칸 좁게/.test(desc) && /숙련병 스카우트 3명/.test(desc), `접수대 설명 (스카우팅 판): ${desc}`);
 }
 
 // ───── 9. 저장 왕복 ─────
@@ -298,8 +298,8 @@ s.pendingReports = [];
   check(arrived === 3, `1일에 보낸 스카우트는 3일에 온다 (${arrived})`);
   check(!s2.scout.list.some((p) => first.includes(p.key)), '8일 정산에 지난주 본거지·수소문 지원자는 떠난다');
   check(s2.scout.list.filter((p) => p.src === 'home').length === G2.scoutHomeCount() && s2.scout.refresh === 0 && s2.scout.wk === 1, '2주차 본거지 지원자 · 수소문 횟수 0');
-  check(s2.log.some((l) => l.day === 8 && /모집소에 지원자 \d+명이, 상점에 새 물건이 들어왔습니다/.test(l.text)), '정산 일지가 사실 (지원자 n명)');
-  check(!s2.log.some((l) => l.day === 8 && l.text === '모집소에 새 지원자가, 상점에 새 물건이 들어왔습니다.'), '스카우팅 판에는 옛 문구가 없다');
+  check(s2.log.some((l) => l.day === 8 && /길드 접수대에 지원자 \d+명이, 상점에 새 물건이 들어왔습니다/.test(l.text)), '정산 일지가 사실 (지원자 n명)');
+  check(!s2.log.some((l) => l.day === 8 && l.text === '길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.'), '스카우팅 판에는 옛 문구가 없다');
   check(s2.scout.list.filter((p) => p.src === 'send').length === 2, '스카우트 지원자는 정산에 떠나지 않는다');
   check(!G2.scoutSentThisWeek('home') && G2.scoutSend('home'), '새 주에는 다시 보낼 수 있다');
   while (s2.day < 11) { G2.nextDay(); s2.pendingReports = []; }

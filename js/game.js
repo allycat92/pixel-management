@@ -72,7 +72,7 @@ const Game = {
     if (this.unitRulesOn()) s.unitRule = UNIT_RULES.v === 1 ? 1 : 2;
     // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
     // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
-    // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
+    // 3 = 거기에 시설 쪽(§7 여관·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
     // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
     // 5 = 거기에 패권 섬멸전(warPace(), js/data.js HEGEMON_WAR) — 12-05 주인 「섬멸전 + 바로 깨짐」. rule 4 로 4 판을 다시 만들 수 있다
     if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
@@ -167,10 +167,10 @@ const Game = {
   rank() { return RANKS[this.rankIndex()]; },
   nextRank() { return RANKS[this.rankIndex() + 1] || null; },
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
-  // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
+  // 여관 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
   capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
-  // 숙소가 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 병영(직속 용병단 수)도 침상을 늘린다
-  bedsFullText() { return `숙소가 가득 찼습니다. ${this.facT().dorm.bedsCo ? '숙소나 병영을' : '숙소를'} 증축하세요.`; },
+  // 여관이 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 사무실(직속 용병단 수)도 침상을 늘린다
+  bedsFullText() { return `길드 여관이 가득 찼습니다. ${this.facT().dorm.bedsCo ? '여관을 증축하거나 사무실을 늘리세요.' : '여관을 증축하세요.'}`; },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -1032,7 +1032,7 @@ const Game = {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     // 자질 규칙 판: 만들 때 한 번 자질·특성을 굴린다 (소금 주사위 — 세계 난수를 더 쓰지 않는다). baseMerc 가 s.nextId 를 새 대원 id 로 쓴다
-    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
+    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 접수대 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
     // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
     const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
     const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
@@ -1147,7 +1147,7 @@ const Game = {
     this.saveManagement();
   },
 
-  // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 모집소로)
+  // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
   removeMerc(m, reason, kind = '') {
     const s = this.state;
     this.returnEquipment(m);
@@ -1177,7 +1177,7 @@ const Game = {
     this.saveManagement();
   },
 
-  // 모집소의 개인 지원자: 특별 용병과 세력 정예만 남는다 (대장은 서사로, 대원은 직업을 골라 모집)
+  // 접수대의 개인 지원자: 특별 용병과 세력 정예만 남는다 (대장은 서사로, 대원은 직업을 골라 모집)
   refreshRecruits() {
     const s = this.state;
     s.recruits = s.recruits.filter((r) => r.hero || r.elite);
@@ -1343,11 +1343,11 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (숙소 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
+    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (여관 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
     const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
     const heal = (1 + s.facilities.infirmary * FI.heal) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
-    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (숙소와 더함, 다친 단원도)
-    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 숙소 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (여관과 더함, 다친 단원도)
+    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 여관 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
     const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
     // 새 규칙 판: 레벨 몫 훈련의 천장 (그날 아침 기준 — 레벨 몫 훈련만. 선배 지도의 mentorPar 는 경험치를 받을 때마다 그때의 천장을 다시 잰다)
     const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
@@ -1481,7 +1481,7 @@ const Game = {
     this.refreshShop();
     if (Math.floor(s.day / 7) % 2 === 0) this.refreshMarket();
     if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이, 상점에 새 물건이 들어왔습니다.`);
-    else this.log('모집소에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
+    else this.log('길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },

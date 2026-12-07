@@ -246,7 +246,7 @@ const UI = (() => {
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
   // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×90, 40 = 정확히 절반 — 36×45)
   const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
-  // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
+  // 큰 칸(단원 상세 카드·접수대 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
   // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.
   const BIG_STANDEE = false;
   const bigFace = (look, cls, scale) => (BIG_STANDEE ? standeeFace(look, `${cls} big-standee`, 80, scale) : mercFace(look, cls, scale));
@@ -454,7 +454,7 @@ const UI = (() => {
       r.length ? el('span', { class: 'bad', text: `불화: ${r.map((x) => x.name).join(', ')}` }) : null);
   }
 
-  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·모집소 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
+  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·접수대 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
   // 레벨 상한에 막힌 단원은 배율을 적지 않는다 (승급 전에는 레벨이 오르지 않는다)
   function parLine(m, opts) {
     if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
@@ -493,16 +493,16 @@ const UI = (() => {
     return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
       uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
   }
-  // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
+  // 자질·특성을 반영한 몸값 (지금 접수대 탭은 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
   function natureCostSpan(m) {
     if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.gv == null && m.trait === 'none')) return null;
-    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 모집소는 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
+    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 접수대 탭은 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
       text: ` · 몸값 ${Game.hireCost(m)}` });
   }
 
-  // 단원 카드 (모집소 지원자, 단원 상세 창)
-  // 고용하면 바뀌는 길드 주급 (모집소 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
+  // 단원 카드 (접수대 지원자, 단원 상세 창)
+  // 고용하면 바뀌는 길드 주급 (접수대 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
   function wageDelta(w, parts, note) {
     const W = Game.weeklyWageTotal();
     const text = parts ? parts.map(([n, x]) => `${n}: ${W} → ${W + x} (+${x})`).join(' · ') : `${W} → ${W + w} (+${w})`;
@@ -1514,7 +1514,7 @@ const UI = (() => {
           ? `외부 ${snap.extReady} 대기`
           : snap.extReady > 0 ? `직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
-        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 숙소 ${snap.bedsUsed}/${snap.capacity}` : `숙소 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
+        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
@@ -1781,7 +1781,7 @@ const UI = (() => {
         el('h3', { text: '플레이 방법' }),
         el('ul', {},
           el('li', { text: '당신은 길드 운영자입니다. 단원을 고용해 직속 용병단에 배속하고, 부족한 전력은 외부 용병단과 계약해 채우세요.' }),
-          el('li', { text: '용병단은 소수 정예입니다: 용병대장 1명 + 대원 2명(병영 1단계부터 3명). 병영을 증축하면 용병단을 더 만들 수 있습니다.' }),
+          el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
           el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력에서 길드 평판이 오르고, 상대 세력에서는 떨어질 수 있습니다.' }),
           el('li', { text: '의뢰 결과에 따라 지방의 장악도가 바뀌고, 전쟁 중이면 지방이 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
           el('li', { text: '대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.' }),

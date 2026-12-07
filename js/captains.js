@@ -118,7 +118,7 @@ Object.assign(Game, {
     s.track = { streak: 0, hardStreak: 0, gambles: 0, bigGambles: 0, monster: 0, magic: 0, raid: 0, siege: 0, counterspy: 0, campaign: 0, calamity: 0, lastDeath: 0 };
     s.pendingReports.unshift({ special: 'starter' });
   },
-  // 저장 뒤에 추가된 시기 대장 (갈림길 새 대장: 12-03 넷, 12-04 교단 둘): 옛 저장에는 s.captains 키가 없어 checkCaptains·모집소가 s.captains[k].status 를 읽다 멈춘다.
+  // 저장 뒤에 추가된 시기 대장 (갈림길 새 대장: 12-03 넷, 12-04 교단 둘): 옛 저장에는 s.captains 키가 없어 checkCaptains·접수대 탭이 s.captains[k].status 를 읽다 멈춘다.
   // 빠진 키를 채운다 — 시기가 이미 열렸으면 오늘 공개된 과제(공개일·도박꾼 기준을 오늘로: 기한·셈이 지금부터), 아니면 잠김. 옛 저장을 벌하지 않는다.
   // load() 와 checkCaptains 첫머리에서 부른다 (새 게임은 initCaptains 가 이미 다 만든다 — 아무 일도 안 함)
   fillNewCaptains() {
@@ -138,7 +138,7 @@ Object.assign(Game, {
       });
     });
     // 이미 열린 시기에 들어온 대장: 시기가 열릴 때처럼 소문 한 줄 (새 게임은 여기 오지 않는다 — 봇 md5 그대로)
-    if (heard.length) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (모집소)`, 'event');
+    if (heard.length) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (접수대 탭)`, 'event');
   },
 
   captainState(key) { return this.state.captains[key]; },
@@ -267,11 +267,11 @@ Object.assign(Game, {
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다
       ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') { cs.was = 'challenge'; cs.gb = null; } });
       const heard = ph.list.filter((k) => s.captains[k].status !== 'foe');
-      this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (모집소)`, 'event');
+      this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (접수대 탭)`, 'event');
       s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,
         lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
           [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 저마다 길드가 증명해야 할 것이 있습니다.']],
-        foot: '모집소에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 공개 후 기한을 넘기거나 불가능해지면 떠납니다.' });
+        foot: '접수대 탭에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 공개 후 기한을 넘기거나 불가능해지면 떠납니다.' });
     });
     // 과제 판정: 달성 → 대장이 찾아오고 영입 의뢰 시작 / 불가능 → 떠남
     Object.entries(s.captains).forEach(([key, cs]) => {
@@ -391,7 +391,7 @@ Object.assign(Game, {
       const cls = CAPTAIN_CLASSES[key].style;
       if (this.bedsUsed() >= this.capacity()) {
         const g = this.unitHireCost(cls, true);
-        s.gold += g; gains.push(`숙소가 가득해 숙련병 대신 금화 +${g}`);
+        s.gold += g; gains.push(`여관이 가득해 숙련병 대신 금화 +${g}`);
       } else {
         const u = this.makeVeteran(cls, this.veteranLevel(), r);   // 새 규칙 판: 10 넘는 숙련병은 승급된 채로 (lateCaps.vet)
         u.meritVet = 1;   // 영입 과제 「상급 이상 대원」 셈에서 뺀다 (plan §20 안 A)
