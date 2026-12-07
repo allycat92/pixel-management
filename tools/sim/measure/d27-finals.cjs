@@ -22,7 +22,8 @@ for (const dir of args) for (const f of fs.readdirSync(dir).filter((x) => x.ends
   if (seen.has(key) || fx.groups.length !== 4) continue; seen.add(key);
   const lv = fx.groups.map(lvOf);
   let w = 0, dw = 0, outer = null, dR = null;
-  const slots=[0,0,0,0], forced=[0,0,0,0,0];
+  const slots=[0,0,0,0], forced=[0,0,0,0,0], forcedN=[0,0,0,0,0];
+  const natural=Array.from({length:5},()=>({cases:0,raids:0,wins:0,noRaid:0}));
   for (let i = 1; i <= n; i++) {
     const c = { ...fx.contract, bseed: (fx.contract.bseed ^ (i * 0x9e3779b1)) >>> 0 };
     const spec = G.kingsSpec(c, fx.groups, null, G.contractSalt(c), null);
@@ -30,11 +31,20 @@ for (const dir of args) for (const f of fs.readdirSync(dir).filter((x) => x.ends
     const report = {}, out = G.kingsResolve({ contract: c, spec }, report, {});
     w += +out.verdict.won; dw += report.final.duels.filter((d) => d.winner === 0).length;
     for(const d of report.final.duels)slots[d.slot]+=+(d.winner===0);
-    if(FORCED)for(let k=0;k<=4;k++){
+    const {raid,joined} = report.final;
+    const bucket = natural[joined.length];
+    bucket.cases++;
+    if (raid) { bucket.raids++; bucket.wins += +(raid.winner === 0); }
+    else bucket.noRaid++;
+    // Use exactly the allied units that made it through the actual duels.
+    // With no actual allied raid, the survivors-only forced round is undefined.
+    const allies = survivorsOnly ? raid?.spec.groups.filter(g => g.side === 0) : fx.groups;
+    if(FORCED && allies)for(let k=0;k<=4;k++){
       const join=[0,1,2,3].map((x)=>(i+x)%4).slice(0,k);
-      const rs=G.raidSpec(c, fx.groups, join, {v:1,rule:'field',limit:spec.limit,lv:spec.lv,k:1,terrain:spec.terrain,bm:1,kind:spec.kind},G.contractSalt(c));
+      const rs=G.raidSpec(c, allies, join, {v:1,rule:'field',limit:spec.limit,lv:spec.lv,k:1,terrain:spec.terrain,bm:1,kind:spec.kind},G.contractSalt(c));
+      forcedN[k]++;
       forced[k]+=+(B.run(rs).winner===0);
     }
   }
-  console.log(JSON.stringify({ f: label, lv: +(lv.reduce((a, b) => a + b) / 4).toFixed(1), minLv: +Math.min(...lv).toFixed(1), outer, dR, n, wins:w, slots, forced:FORCED?forced:null, win: w / n, duel: dw / (4 * n) }));
+  console.log(JSON.stringify({ f: label, lv: +(lv.reduce((a, b) => a + b) / 4).toFixed(1), minLv: +Math.min(...lv).toFixed(1), outer, dR, n, wins:w, slots, natural, forced:FORCED?forced:null, forcedN:FORCED?forcedN:null, win: w / n, duel: dw / (4 * n) }));
 }

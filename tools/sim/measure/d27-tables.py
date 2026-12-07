@@ -98,4 +98,12 @@ for file in sorted(root.glob('replay/*.jsonl')):
           forced=[sum(r['forced'][i] for r in part if r['forced']) for i in range(5)],
           fixtures_out=[[r['f'],r['lv'],r['outer'],r['wins'],r['n']] for r in part])
 
+        if part and all('natural' in r for r in part):
+            result['replay'][file.stem][name]['natural'] = [
+                {k: sum(r['natural'][j][k] for r in part) for k in ('cases','raids','wins','noRaid')}
+                for j in range(5)]
+        if part and any(r.get('forcedN') for r in part):
+            result['replay'][file.stem][name]['forcedN'] = [
+                sum(r['forcedN'][j] for r in part if r.get('forcedN')) for j in range(5)]
+
 print(json.dumps(result,ensure_ascii=False,indent=2))
