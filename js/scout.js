@@ -902,6 +902,44 @@ Object.assign(Game, {
     this.log(text, 'event');
     return key;
   },
+  // ───────── 화면 전용 읽기 (P2 화면, 상태를 바꾸지 않음) ─────────
+  // 접수대 탭 배지·HUD 「모집 n명」 (한 곳에서 셈): 특별 용병·정예 + 지원자 + 올라갈 수 있는 스태프 카드 + 갈림길에서 맞이하길 기다리는 대장. 끈 판은 s.recruits 만
+  recruitBoardCount() {
+    const s = this.state;
+    return s.recruits.length + this.scoutCount() + this.staffCardCount() + (this.capEventOn() ? this.capEventHeld().length : 0);
+  },
+  // 소문을 쫓는 영웅의 보장 날 (가장 이른 영웅 — 그 주 본거지 주간 목록에 맨 위로 나옴). 없으면 null
+  heroPityDays() {
+    const list = this.heroWaiting();
+    if (!this.scoutOn() || !list.length) return null;
+    const w = this.scoutWait().heroes, left = Math.min(...list.map((k) => Math.max(1, SCOUT_RULES.hero.pityWk - (w[k] || 0))));
+    return this.daysToPayday() + 7 * (left - 1);
+  },
+  // 금테 줄 항목이 연고 거점(§6.2 — 1장 지역 ∪ 연고 세력 homeland)의 숙련병 스카우트에서 나왔나 (「연고 거점에서 찾음」 칩)
+  scoutNewsFav(x) {
+    return !!(x && x.t === 'hero' && x.src === 'send' && !x.pity && this.heroFavRegions(x.key).includes(this.scoutSiteRegion(x.site)));
+  },
+  // 갈림길 무리 (「이 대장을 맞이하기」 — 멈춘 대장과 그 맞수 가운데 영입 이야기 중인 대장, 한 무리씩)
+  capEventForks() {
+    const seen = new Set(), out = [];
+    this.capEventHeld().forEach((k) => {
+      if (seen.has(k)) return;
+      const g = [k, ...this.capEventRivals(k)].filter((x, i, a) => a.indexOf(x) === i);
+      g.forEach((x) => seen.add(x));
+      out.push(g);
+    });
+    return out;
+  },
+  // 지도 지방 칸 한 줄 (화면 전용): 이 지방의 지역이 숙련병 스카우트 거점인지·지부를 열면 거점이 되는지. 본거지 지역·끈 판 ''
+  scoutProvinceLine(p) {
+    if (!this.scoutOn() || !PROVINCES[p]) return '';
+    const reg = PROVINCES[p].region, T = SCOUT_RULES.region[reg];
+    if (!reg || !T || reg === this.scoutHomeRegion()) return '';
+    const name = this.scoutRegionName(reg), site = this.scoutSites().includes(reg);
+    const what = [T.cls ? T.cls.map((c) => CLASSES[c].name).join('·') : null, T.staff && this.state.staff ? `${STAFF_ROLES[T.staff].name} 잦음` : null].filter(Boolean).join(' · ');
+    if (site) return `숙련병 스카우트 거점 「${name}」 — ${this.scoutSiteLine(reg)}`;
+    return `지부를 열면 「${name}」${josa(name, '이', '가')} 숙련병 스카우트 거점이 됩니다${what ? ` — ${what}` : ''}`;
+  },
   // 대장 현황판 한 줄 (조건 충족·발견 대기): 「조건 충족 — 서리 변경 스카우트에서 소문을 찾는 중 (늦어도 n일 뒤)」
   capScoutLine(key) {
     const cs = this.state.captains[key];

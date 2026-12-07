@@ -1059,3 +1059,29 @@ h2 > .mini.standee { vertical-align: -12px; }
 .bgm-ctl { gap: 8px; align-items: center; }
 .bgm-ctl input[type=range] { flex: 1; min-width: 0; max-width: 220px; accent-color: var(--gold, #d8b04a); }
 .bgm-now { display: block; margin-top: 4px; }
+
+/* 스카우트 보고서 ★ 특별 카드 (P2 — 영웅·소문 대장 소식, 갈림길 맞이하기, 소문을 쫓는 중) */
+.scout-special { border: 1px solid var(--gold); background: rgba(138, 98, 16, 0.16); padding: 8px 10px; gap: 6px; }
+.scout-special-top { display: flex; gap: 8px; align-items: flex-start; }
+.scout-special-face { width: 48px; height: 56px; flex: none; overflow: hidden; }
+.scout-special-face .portrait, .scout-special-face canvas, .scout-special-face img { max-width: 48px; max-height: 56px; }
+.scout-special-tag { color: var(--gold); font-size: 12px; font-weight: bold; }
+.scout-special-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.scout-special-text { word-break: keep-all; color: var(--ink); }
+.scout-special-acts { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.scout-special-acts .btn { white-space: nowrap; }
+.scout-fork-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+@media (min-width: 761px) { .scout-fork-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.scout-fork-cap { display: flex; align-items: center; gap: 8px; border-top: 1px dashed var(--line-brass); padding-top: 6px; }
+.scout-fork-cap .btn, .scout-fork-cap .chip { flex: none; white-space: nowrap; }
+.scout-fork-cap .grow { min-width: 0; word-break: keep-all; }
+.scout-wait { word-break: keep-all; padding: 2px 2px 0; }
+.tag.src-tag { padding: 0 5px; margin-right: 4px; font-size: 10px; background: #3a3220; color: #f0dca0; border-color: var(--line-brass); vertical-align: 1px; }
+.tag.src-tag.hunt { background: #3b2a52; color: #e6d6ff; }
+.tag.src-tag.spec { background: #24452d; color: #d6f5dc; }
+.scout-prov { word-break: keep-all; color: var(--ink); }
+.dialog-kicker { color: var(--muted); margin-bottom: 2px; letter-spacing: 0.02em; }
+@media (min-width: 761px) {
+  .scout-news { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .scout-news > .scout-fork, .scout-news > .scout-wait { grid-column: 1 / -1; }
+}

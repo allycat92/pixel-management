@@ -609,7 +609,11 @@ const UI = (() => {
           el('div', { class: 'prospect-name' },
             el('span', { class: `cls cls-${p.cls}`, text: cname }), ' ', el('b', { text: p.name }),
             el('span', { class: 'prospect-more', text: open ? ' ▴' : ' ▾' })),
-          el('div', { class: 'small muted prospect-sub', text: `Lv ${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}` }),
+          el('div', { class: 'small muted prospect-sub' },
+            // (P2) 출처 꼬리표: 대륙 수배(다 공개) · 지부 거점 숙련병 스카우트 (본거지·신병은 없음)
+            p.src === 'hunt' ? el('span', { class: 'tag src-tag hunt', title: '대륙 수배 — 성장률 best-of-2 · 처음부터 다 공개', text: '대륙 수배' })
+              : p.src === 'send' && p.site && p.site !== 'home' ? el('span', { class: 'tag src-tag', title: `${Game.scoutRegionName(Game.scoutSiteRegion(p.site))} 지부 숙련병 스카우트`, text: '지부' }) : null,
+            `Lv ${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}`),
           el('div', { class: 'prospect-chips' }, bandChip, ...traitChips))),
       clash, rival,
       el('div', { class: 'prospect-foot' },
@@ -651,8 +655,11 @@ const UI = (() => {
         el('div', { class: 'portrait-wrap prospect-face' }, mini(c.look), el('span', { class: 'prospect-emblem' }, facilityIcon(R.fac, 22))),
         el('div', { class: 'grow' },
           el('div', { class: 'prospect-name' }, el('span', { class: 'staff-role', text: R.name }), ' ', el('b', { text: c.name }),
-            el('span', { class: 'small muted', text: ` · ${fac}${origin ? ` · ${origin} 출신` : ''}` })),
-          el('div', { class: 'prospect-chips' }, bandChip, leftChip))),
+            el('span', { class: 'small muted', text: ` · ${c.role === 'merchant' ? `${c.name} 상단 · ` : ''}${fac}${origin ? ` · ${origin} 출신` : ''}` })),
+          el('div', { class: 'prospect-chips' }, bandChip, leftChip,
+            // (P2) 거점 지역 특기 역할 (§7.3, 무게 ×3) · 대륙 수배 카드 · 명인만의 덤 (접수원 스카우트 +1 · 전속상인 상점 등급 +1)
+            c.from === 'hunt' ? el('span', { class: 'tag src-tag hunt', text: '대륙 수배' }) : null,
+            c.site && c.site !== 'hunt' && Game.scoutSiteInfo(c.site).staffRole === c.role ? el('span', { class: 'tag src-tag spec', title: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 거점은 ${R.name} 후보가 잦습니다`, text: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 특기` }) : null))),
       // 효과 글은 얼굴 칸 아래까지 전체 폭 (360px 에서도 한두 줄)
       el('div', { class: 'small staff-fx-text', text: Game.staffCardText(c) }),
       open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있음` }),
@@ -1230,6 +1237,25 @@ const UI = (() => {
       const last = line === lines.length - 1;
       next.textContent = last ? (choiceDone ? '확인' : '선택하기') : '다음 ▶';
       footer.textContent = last && foot ? Game.guildText(foot) : '';
+      if (last && r.fork) showFork();
+    }
+    // (P2) 스카우팅 판 갈림길 대화 (r.fork = 멈춘 대장과 맞수): 마지막 줄에서 「○○ 맞이하기」 — 두 번 눌러 확정 (되돌릴 수 없음). 「확인」은 나중에 접수대 탭에서 정하기
+    function showFork() {
+      if (choiceBox.childElementCount) return;
+      const caps = Game.state.captains || {}, ks = r.fork.filter((k) => caps[k] && caps[k].status === 'pursuing' && caps[k].hold);
+      if (!ks.length) return;
+      next.textContent = '나중에 정하기';
+      choiceBox.append(el('div', { class: 'choice-prompt', text: '누구를 맞이할까요? 맞이하지 않은 쪽은 떠납니다.' }),
+        ...ks.map((k) => {
+          const C = CAPTAINS[k];
+          let armed = false;
+          const b = el('button', { class: 'btn choice', onclick: () => {
+            if (!armed) { armed = true; b.textContent = `${C.name} 맞이하기 — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
+            if (Game.capEventJoin(k)) toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`);
+            finishSlot(); Game.emit();
+          } }, `${C.name} 맞이하기`);
+          return b;
+        }));
     }
     function showChoice() {
       const ch = Game.heroChapterAt(r.choice.hero, r.choice.ch).choice;
@@ -1260,6 +1286,7 @@ const UI = (() => {
     };
     next.addEventListener('click', advance);
     openModal(el('div', { class: 'dialog' },
+      r.kicker ? el('div', { class: 'dialog-kicker small', text: r.kicker }) : null,   // (P2) 「영입 이야기 1/2」 — 스카우팅 판 대장 영입 이야기
       el('div', { class: 'dialog-title', text: Game.guildText(r.title) }),
       r.art ? eventArt(r.art) : null,
       el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
@@ -1492,7 +1519,7 @@ const UI = (() => {
         calamity: s.calamity,
         wars: s.wars.length,
         branches: Object.keys(s.branches).length,
-        recruits: s.recruits.length + Game.scoutCount() + Game.staffCardCount(),   // 스카우팅 판은 지원자 목록(·스태프 카드, P1.5)도 센다 (끈 판은 0)
+        recruits: Game.recruitBoardCount(),   // 스카우팅 판은 지원자 목록·스태프 카드(P1.5)·갈림길 대장(P2)도 센다 (끈 판은 s.recruits 만)
         staffWage: Game.staffOn() ? Game.staffWageTotal() : 0,   // (P1.5) 정산 예정 풀이 (paydayCost 에 이미 들어 있음)
       };
     }
@@ -1550,7 +1577,7 @@ const UI = (() => {
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
-            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length + Game.scoutCount() + Game.staffCardCount()}명`,
+            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${Game.recruitBoardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
@@ -1584,13 +1611,13 @@ const UI = (() => {
       if (!badge) return;
       const n = {
         contracts: s.contracts.length,
-        recruit: s.recruits.length + Game.scoutCount() + Game.staffCardCount(),
+        recruit: Game.recruitBoardCount(),
         factions: s.wars.length,
       }[b.dataset.tab];
       badge.textContent = n || '';
       badge.classList.toggle('star',
         (b.dataset.tab === 'contracts' && s.contracts.some((c) => c.story || c.campaign || c.boss))
-        || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && Game.scoutState().list.some((p) => p.rival)))));
+        || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && (Game.scoutState().list.some((p) => p.rival) || Game.capEventHeld().length)))));
     });
     $('#next-day').disabled = !!s.over;
     // 외부단만 대기 중이면 직속의 귀환을 기다리는 동작임을 명시한다.

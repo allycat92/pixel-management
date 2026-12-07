@@ -1101,7 +1101,7 @@ s.pendingReports = [];
     s.pendingReports = [];
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (갈림길 대기)');
     check(a.status === 'pursuing' && b.status === 'pursuing' && a.hold === s.day && b.hold === s.day && eq(G8.capEventHeld().sort(), ['saintknight', 'titan']), '둘 다 자동 합류를 멈춘다');
-    check(s.pendingReports.filter((r) => /갈림길/.test(r.title)).length === 2, '갈림길 대화');
+    check(s.pendingReports.filter((r) => /갈림길/.test(r.title)).length === 1 && eq(s.pendingReports.find((r) => /갈림길/.test(r.title)).fork.slice().sort(), ['saintknight', 'titan']), '갈림길 대화 한 번 (맞수 둘 — 대화 안에서 맞이하기)');
     s.day++; G8.checkCaptains();
     check(a.status === 'pursuing' && b.status === 'pursuing', '고를 때까지 기다린다');
     check(G8.capEventBotPick() === 'saintknight', `봇: 먼저 pursuing 이 된 쪽 (${G8.capEventBotPick()})`);

@@ -456,7 +456,7 @@ Object.assign(Game, {
     if (s.day < cs.evAt) return;
     if (cs.ch < n - 1) {
       const ch = C.chapters[cs.ch];
-      s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, lines: [...ch.before, this.capBridgeLine(key, cs.ch), ...ch.after],
+      s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, kicker: `${C.title} ${C.name} — 영입 이야기 ${cs.ch + 1}/${n}`, lines: [...ch.before, this.capBridgeLine(key, cs.ch), ...ch.after],
         foot: `${C.name} 영입 이야기 ${cs.ch + 1}/${n} — ${E.gap}일 뒤 다음 이야기` });
       this.log(`${C.name}의 영입 이야기 「${ch.title}」 (${cs.ch + 1}/${n})`, 'event');
       cs.ch++;
@@ -466,14 +466,16 @@ Object.assign(Game, {
     // 마지막 장: 맞수(갈림길) 가운데 영입 이야기 중인 대장이 있으면 둘 다 멈추고 플레이어가 한 명을 맞이한다
     const wait = this.capEventRivals(key);
     if (wait.length) {
+      // 한 갈림길에 알림 한 번: 맞수가 먼저 멈춰 알렸으면 이 대장은 조용히 멈춘다 (같은 날 둘이 마지막 장에 닿을 때 대화가 두 번 뜨던 것)
+      if (!cs.hold && wait.some((k) => s.captains[k].hold)) cs.hold = s.day;
       if (!cs.hold) {
         cs.hold = s.day;
         const names = this.apartText(wait);
         this.log(`갈림길: ${C.title} ${C.name}${josa(C.name, '과', '와')} ${names} 가운데 한 명만 맞이할 수 있습니다. 접수대 탭에서 「이 대장을 맞이하기」를 누르세요.`, 'event');
-        s.pendingReports.push({ special: 'dialog', captain: key, title: `갈림길 — ${C.name} · ${names}`,
+        s.pendingReports.push({ special: 'dialog', captain: key, title: `갈림길 — ${C.name} · ${names}`, fork: [key, ...wait],
           lines: [[null, `${C.name}${josa(C.name, '은', '는')} 마지막 이야기를 앞두고 있지만, ${names}${josa(names, '과', '와')} 한 길드에 설 생각은 없다고 합니다.`],
             [null, '길드가 누구를 맞이할지 정해야 합니다. 맞이하지 않은 쪽은 떠납니다.']],
-          foot: '접수대 탭 → 용병대장에서 「이 대장을 맞이하기」 (금화 없음). 정할 때까지 둘 다 기다립니다.' });
+          foot: '여기서 고르거나, 나중에 접수대 탭 맨 위에서 「이 대장을 맞이하기」 (금화 없음). 정할 때까지 둘 다 기다립니다.' });
       }
       return;
     }
