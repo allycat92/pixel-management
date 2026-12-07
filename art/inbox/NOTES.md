@@ -2731,3 +2731,21 @@ PROPOSALS: 등록 후 같은 번호 초상과 용병단 행·의뢰 보고서·�
 
 ## G72 — REVIEW (나머지 18장)
 - 견본 2장 포함 총 20종. 나머지 18장과 미리보기만 전달. 게임 등록은 총괄.
+
+## G74 — REVIEW (견본)
+
+### 레오폴트 — sheet_captain_purifier-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: captain_purifier.png -> ok; 바렌 원본·등록 시트 -> ok; 토르비·순례 기사·성광 기사 등록 시트 -> ok
+DEVIATIONS: (a) 애니메이션 기준 자세 없음. 세워 든 지팡이와 발 간격을 좁힌 정지 자세. (b) 턱 흉터는 초상보다 약하게 보임. (c) 없음. 맨머리, 오른손 위 불꽃, 왼어깨 곁 해 원반 지팡이.
+RISKS AT GAME SIZE: 26px에서 턱 흉터와 불꽃 안의 작은 색차는 판정 불가. 흰 법의·주황 불꽃과 원반은 분리되어 읽힌다.
+SPOT: #ffe14a (palm flame)
+
+### 벨로크 — sheet_hero_belok-standee.png
+CHECK: RESULT: PASS
+REFERENCES LOADED: hero_belok.png -> ok; 바렌 원본·등록 시트 -> ok; 토르비·순례 기사·성광 기사 등록 시트 -> ok
+DEVIATIONS: (a) 초상의 어깨 뒤 대각선 작살 대신 요청대로 곁에 수직으로 세움. (b) 전신에서 초상의 외투를 무릎까지 연장, 청회색 단추/안감 표현을 단순화. (c) 없음. 머리띠·밧줄·남색 외투와 작살 전체 유지.
+RISKS AT GAME SIZE: 26px에서 미늘이 은빛 한두 픽셀로 뭉쳐 형태 판정 불가. 작살 자루·코트·밧줄은 구별된다.
+
+## 판정 — G74
+견본 2장만. 두 장 모두 1024×1024, #FF00FF, y=870, 40색. 레오폴트 점 색은 원본 279px(다른 색 거리 63.6), 96칸 축소 뒤 9px. sheets.py dry-run 두 장 통과. `review/g74_preview.png`: 초상, 96칸 바렌·토르비 비교, 26px 체구 비교, 도구의 40칸 작은 판. 견본은 똑바로 서고 비교 전투 자세는 무릎을 굽혀, 같은 96칸에서 견본이 더 높게 보인다. 두 장 모두 y=349..870으로 규격 안. dry-run은 로컬 sprite-gen 미설치로 단순 들썩임 사용; 리뷰는 단일 정지 프레임. 게임 등록·새 모션 제작 없음. 나머지 13장은 승인 뒤 진행.
