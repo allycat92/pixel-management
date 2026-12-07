@@ -38,6 +38,11 @@
 //                  옛 판 전부 재현: SIM_PACE_KNOBS on + old_growth.json + old_rank.json + old_facility.json + SIM_PACE_BOT=0 → 끈 판 md5
 //   SIM_FACILITY_KNOBS='{"pace":{"training":{"share":0.01}}}' — 시설 조정값 덮어쓰기 (js/data.js FACILITY_TUNING: 숙소 침상·훈련장 레벨 몫 훈련·선배 지도 넓힘·승급 교육·
 //                  의무실 피로·부상·사망·재활 — 새 규칙 판 s.paceRule >= 3 만). 새 규칙 판에서 옛 시설 효과 전부: SIM_FACILITY_KNOBS="$(cat tools/sim/profiles/old_facility.json)"
+//   SIM_SCOUT_KNOBS='{"on":true}' — 스카우팅 영입 켜기 (js/unit_rules.js SCOUT_RULES, 깊이 합침 — {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음). 게임 기본은 꺼짐.
+//                  켜면 SIM_UNIT_KNOBS on(v2)·SIM_PACE_KNOBS on(rule 8) 판의 새 게임에 s.scoutRule 이 붙는다 (js/scout.js). 끈 판 md5 는 그대로
+//   SIM_SCOUT_BOT=fill|base — 스카우팅 판의 봇 정책 (기본 base, opts.scoutBot): fill = 빈 칸 채우기·다시 수소문만, base = + 본거지 숙련병 스카우트·뒷조사·교체 (아래 scoutBot).
+//                  스카우팅 판의 JSON 에만 scout: { bot, fee, inspect, hire, hireGold, poached, expired, swap, lastFill, lastSwap, n, gold, left } 가 붙는다.
+//                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
 //   SIM_FAC_RESERVE=4 — 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비가 이만큼이면 특별 용병·정예를 더 영입하지 않는다 (기본 4). 적어 두면 옛 시설 판에도 건다 (짝 측정용)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
@@ -47,7 +52,7 @@ const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
 // worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
-const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'stats.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'scout.js', 'stats.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
@@ -58,6 +63,7 @@ const UNIT_KNOBS = process.env.SIM_UNIT_KNOBS ? JSON.parse(process.env.SIM_UNIT_
 const PACE_KNOBS = process.env.SIM_PACE_KNOBS ? JSON.parse(process.env.SIM_PACE_KNOBS) : null;
 const RANK_KNOBS = process.env.SIM_RANK_KNOBS ? JSON.parse(process.env.SIM_RANK_KNOBS) : null;
 const FACILITY_KNOBS = process.env.SIM_FACILITY_KNOBS ? JSON.parse(process.env.SIM_FACILITY_KNOBS) : null;
+const SCOUT_KNOBS = process.env.SIM_SCOUT_KNOBS ? JSON.parse(process.env.SIM_SCOUT_KNOBS) : null;   // 스카우팅 영입 (js/unit_rules.js SCOUT_RULES) 켜기·깊이 덮어쓰기
 const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
 const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
@@ -73,6 +79,7 @@ function makeScript(extra = [], prelude = '') {
   if (PACE_KNOBS) prelude = `var PACE_KNOBS = ${JSON.stringify(PACE_KNOBS)};\n${prelude}`;
   if (RANK_KNOBS) prelude = `var RANK_KNOBS = ${JSON.stringify(RANK_KNOBS)};\n${prelude}`;
   if (FACILITY_KNOBS) prelude = `var FACILITY_KNOBS = ${JSON.stringify(FACILITY_KNOBS)};\n${prelude}`;
+  if (SCOUT_KNOBS) prelude = `var SCOUT_KNOBS = ${JSON.stringify(SCOUT_KNOBS)};\n${prelude}`;
   if (BOSS_KNOBS) prelude = `var BOSS_KNOBS = ${JSON.stringify(BOSS_KNOBS)};\n${prelude}`;
   if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
@@ -138,6 +145,93 @@ const sinkList = (names) => {
 };
 const SINKS = (process.env.SIM_SINKS || '').split(',').map((x) => x.trim()).filter(Boolean);
 sinkList(SINKS);
+
+// ───────── 스카우팅 판 봇 scoutBot (docs/plans/2026-12-07_scouting_recruit.md §4.9·§10.2 — s.scoutRule 판만. 끈 판은 아래 옛 모집 고리 그대로) ─────────
+// SIM_SCOUT_BOT=fill|base (기본 base, opts.scoutBot). 난수를 쓰지 않고 화면에 보이는 값만 읽는다: 띠 G.prospectBand · 호가 G.prospectAsk · 뒷조사 값 ·
+// 스카우트·수소문 값 · 이미 고용한 대원의 성장률. 지원자의 진짜 gv·숨은 특성은 읽지 않는다 (뒷조사한 지원자는 띠가 정확 등급 한 글자).
+//   fill (늘): 빈 대원 칸마다 (옛 고리와 같은 꼴) 필요한 직업 ORDER 를 「띠 아래 끝 높은 순 → 호가 싼 순」으로, 호가 ≤ 금화 − 주급합 − 150 인 첫 지원자를 영입해 배속.
+//         그 직업에 살 만한 지원자가 없으면 아무 직업에서 같은 순서. 살 만한 지원자가 없고 칸이 남으면 다시 수소문 (주 2번, 금화 > 수수료 + 주급합 + 150).
+//         신병은 뒷조사하지 않는다. 급구는 없다
+//   base: fill + 별도 금고 R = (주급 + 유지비) × 2 + 2V 위에서만 (sinkReserve 는 D180 잔고를 거의 다 막아 쓰지 않는다)
+//         · 본거지 숙련병 스카우트: 이번 주 안 보냈고 돌아오는 중이 아니며 금화 ≥ R + 스카우트 값 (= V)
+//         · 뒷조사: 도착한 숙련 지원자 중 띠 윗끝이 A 이상, 금화 ≥ R + 뒷조사 값
+//         (봇이 읽는 지원자 칸: 출처(본거지·스카우트)·직업·Lv·뒷조사 여부 — 모두 카드에 보인다)
+//         · 교체: 정확 등급 ≥ A, ≥ 가장 약한 직속 대원 등급 + 2, Lv ≥ 그 대원 − 5, 금화 ≥ R + 호가 → 영입해 그 대원 자리에. 약한 대원은 예비(대장 아닌)가
+//           FAC_BOT_RESERVE 아래면 예비로, 아니면 해고 (침상이 가득하면 영입 전에 해고). 임무 중인 용병단 대원은 건드리지 않는다 (다음 날). 대상은 gv 가 있는 일반 대원뿐 (대장·영웅·정예 제외)
+//   rich (거점 모두·대륙 수배) 와 스태프·지부는 P2 — 아직 없다
+const SCOUT_BOTS = ['fill', 'base'];
+const SCOUT_BOT = process.env.SIM_SCOUT_BOT || 'base';
+if (!SCOUT_BOTS.includes(SCOUT_BOT)) throw new Error(`unknown SIM_SCOUT_BOT: ${SCOUT_BOT} (${SCOUT_BOTS.join(', ')})`);
+const scoutBotStats = () => ({ lastFill: 0, lastSwap: 0, n: { fill: 0, fillVet: 0, refresh: 0, empty: 0, poor: 0, send: 0, inspect: 0, swap: 0, benched: 0, dismissed: 0 }, gold: { fill: 0, refresh: 0, send: 0, inspect: 0, swap: 0 } });
+const pkNum = (p) => +String(p.key).slice(1) || 0;
+// 지원자 순서: 띠 아래 끝 높은 순 → 호가 싼 순 → 먼저 온 순
+const scoutOrder = (G) => (a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo || G.prospectAsk(a) - G.prospectAsk(b) || pkNum(a) - pkNum(b);
+function scoutBot(G, st, mode, k) {
+  const s = G.state, order = scoutOrder(G);
+  // 1. 채우기
+  G.ownCompanies().forEach((c) => {
+    let guard = 0;
+    while (guard++ < 10 && !c.missionId && k.crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < k.crewSlots() && k.bedsFree()) {
+      const budget = s.gold - G.weeklyWageTotal() - 150, list = G.scoutState().list;
+      const ok = (p) => G.prospectAsk(p) <= budget;
+      const cls = k.ORDER[k.crew(c) % k.ORDER.length];
+      const p = list.filter((x) => x.cls === cls && ok(x)).sort(order)[0] || list.filter(ok).sort(order)[0];
+      if (!p) {
+        const fee = G.scoutRefreshCost();
+        if (G.scoutRefreshLeft() > 0 && s.gold > fee + G.weeklyWageTotal() + 150) {
+          const g0 = s.gold;
+          if (G.scoutRefresh()) { st.n.refresh++; st.gold.refresh += g0 - s.gold; continue; }
+        }
+        if (list.length) st.n.poor++; else st.n.empty++;   // 빈 칸이 남은 채 멈춘 횟수: 지원자는 있지만 호가가 금고 밖 / 지원자가 없음
+        break;
+      }
+      const g0 = s.gold, m = G.scoutHire(p.key);
+      if (!m) break;
+      st.n.fill++; if (p.level > 1) st.n.fillVet++;
+      st.gold.fill += g0 - s.gold;
+      st.lastFill = s.day;
+      G.assign(m.id, c.id);
+    }
+  });
+  if (mode === 'fill') return;
+  // 2. 기본 소모 (별도 금고 R)
+  const V = G.scoutBase(), R = k.pay() * 2 + 2 * V, A = k.gradeA;
+  // 뒷조사: 도착한 숙련 지원자 중 띠 윗끝 A 이상
+  G.scoutState().list.filter((p) => p.src === 'send' && !p.known && G.prospectBand(p).hi >= A).sort(order).forEach((p) => {
+    const fee = G.prospectInspectCost(p);
+    if (s.gold < R + fee) return;
+    const g0 = s.gold;
+    if (G.scoutInspect(p.key)) { st.n.inspect++; st.gold.inspect += g0 - s.gold; }
+  });
+  // 교체: 정확 등급(뒷조사로 보이는 한 글자)이 A 이상인 지원자를 가장 약한 직속 대원 자리에
+  const gradeOf = (m) => G.gvIndex(m.gv);
+  for (let guard = 0; guard < 5; guard++) {
+    const weak = [];
+    G.ownCompanies().forEach((co) => { if (!co.missionId) G.members(co).forEach((m) => { if (G.isOrdinaryUnit(m) && m.gv != null && m.status !== 'quest') weak.push(m); }); });
+    if (!weak.length) break;
+    weak.sort((a, b) => gradeOf(a) - gradeOf(b) || a.gv - b.gv || a.level - b.level || a.id - b.id);
+    const w = weak[0], wg = gradeOf(w);
+    const cand = G.scoutState().list.filter((p) => p.known && G.prospectBand(p).lo >= A && G.prospectBand(p).lo >= wg + 2 && p.level >= w.level - 5 && s.gold >= R + G.prospectAsk(p))
+      .sort((a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo || b.level - a.level || G.prospectAsk(a) - G.prospectAsk(b) || pkNum(a) - pkNum(b));
+    const p = cand[0];
+    if (!p) break;
+    const coId = w.companyId, g0 = s.gold;
+    const bench = G.reserve().filter((m) => !G.isCaptain(m)).length < FAC_BOT_RESERVE;
+    if (G.bedsUsed() >= G.capacity()) { G.dismiss(w.id); st.n.dismissed++; }   // 침상이 없으면 먼저 내보낸다 (금화는 위에서 확인 — 영입이 실패하지 않는다)
+    const m = G.scoutHire(p.key);
+    if (!m) break;
+    if (s.mercs.includes(w)) {
+      if (bench) { G.assign(w.id, null); st.n.benched++; } else { G.dismiss(w.id); st.n.dismissed++; }
+    }
+    G.assign(m.id, coId);
+    st.n.swap++; st.gold.swap += g0 - s.gold; st.lastSwap = s.day;
+  }
+  // 본거지 숙련병 스카우트: 이번 주 안 보냈고 돌아오는 중이 아니면
+  if (!G.scoutSentThisWeek('home') && !G.scoutPending('home') && s.gold >= R + G.scoutSendCost()) {
+    const g0 = s.gold;
+    if (G.scoutSend('home')) { st.n.send++; st.gold.send += g0 - s.gold; }
+  }
+}
 
 const CHECK_DAYS = [30, 60, 120, 180, 240, 300, 365];
 // 봇 정책 (SIM_POLICY=이름, 기본 끔): 의뢰를 받기 전에 거른다 (false 면 받지 않는다). 난수를 쓰지 않는다
@@ -231,6 +325,11 @@ function run(seed, days, mode, opts = {}) {
   G.state.pendingReports = [];
   G.chooseStarter(ctx.STARTER_CAPTAINS[Math.floor(rnd() * 3)]);
   const s = G.state;
+  // 스카우팅 판 봇 (s.scoutRule 판만 쓰고, JSON 의 scout 도 그 판에만)
+  const scoutMode = opts.scoutBot || SCOUT_BOT;
+  if (!SCOUT_BOTS.includes(scoutMode)) throw new Error(`unknown scoutBot: ${scoutMode} (${SCOUT_BOTS.join(', ')})`);
+  const scoutSt = scoutBotStats();
+  const gradeA = s.scoutRule ? vm.runInContext("UNIT_RULES.grades.findIndex((g) => g[0] === 'A')", ctx) : -1;
   const rankAt = {};
   const goldAt = {};
   const chances = [];
@@ -285,7 +384,9 @@ function run(seed, days, mode, opts = {}) {
     const ORDER = ['warrior', 'archer', 'cleric', 'mage', 'rogue', 'warrior', 'archer', 'mage'];
     const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
     const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
-    G.ownCompanies().forEach((c) => {
+    // 스카우팅 판 (s.scoutRule): 직업 단추 hireUnit 이 막혀 있다 — 지원자 목록에서 (위 scoutBot). 끈 판은 아래 옛 고리 그대로
+    if (s.scoutRule) scoutBot(G, scoutSt, scoutMode, { ORDER, crew, crewSlots, bedsFree, pay, gradeA });
+    else G.ownCompanies().forEach((c) => {
       let guard = 0;
       while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && bedsFree()) {
         const cls = ORDER[crew(c) % ORDER.length];
@@ -519,6 +620,10 @@ function run(seed, days, mode, opts = {}) {
     ...(bs ? { battle: bs } : {}),
     w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
+    // 스카우팅 판만 (끈 판 JSON 에 키가 생기면 관문 md5 가 바뀐다). fee = 수소문 + 스카우트 값, inspect = 뒷조사 값, hire·hireGold = 영입 수·값 (게임 기록 s.scout.st),
+    // lastFill·lastSwap = 마지막 채우기·교체 날, n·gold = 봇 행동별 횟수·값
+    ...(s.scoutRule ? { scout: { bot: scoutMode, ...(({ fee, inspect, hire, hireGold, poached, expired }) => ({ fee, inspect, hire, hireGold, poached, expired }))(G.scoutState().st),
+      swap: scoutSt.n.swap, lastFill: scoutSt.lastFill, lastSwap: scoutSt.lastSwap, n: scoutSt.n, gold: scoutSt.gold, left: G.scoutState().list.length } } : {}),
   };
 }
 

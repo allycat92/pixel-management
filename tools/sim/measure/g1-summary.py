@@ -34,7 +34,7 @@ GROUPS = [
     ('패배보수', lambda c: c.startswith('lossPay.')), ('기타수입', lambda c: c in ('eventGift', 'tiebreak', 'storyChoice', 'captainJoin', 'sell')),
     ('주급', lambda c: c in ('wage', 'backPay')), ('외부단', lambda c: c in ('upkeep', 'extSign', 'extRenew')),
     ('시설', lambda c: c.startswith('facility.')), ('창설', lambda c: c == 'company'),
-    ('영입', lambda c: c in ('hireSpecial', 'hireUnit', 'hireVet')), ('승급', lambda c: c in ('promote', 'master')),
+    ('영입', lambda c: c in ('hireSpecial', 'hireUnit', 'hireVet', 'scoutHire')), ('스카우트', lambda c: c in ('scoutInfo', 'scoutSend')), ('승급', lambda c: c in ('promote', 'master')),
     ('장비개선', lambda c: c == 'shopUp'), ('장비여분', lambda c: c == 'shopSpare'),
     ('기타지출', lambda c: c in ('feast', 'herb', 'theft', 'eventFine', 'refine', 'sponsor', 'branch')),
 ]
@@ -93,8 +93,8 @@ for d in DAYS:
     none = sum(1 for x in xs if x[3] is None); allc = sum(1 for x in xs if x[4] <= x[1])
     print(f"  D{d:<4}{len(xs):>3}  {med(a)!s:>9} {q(a,.9) and round(q(a,.9),1)!s:>8}  {med(b)!s:>12}  {med(c)!s:>12} {q(c,.9) and round(q(c,.9),1)!s:>8}  {none:>3}/{len(xs):<3} {allc:>3}/{len(xs)}")
 print("\n[6] 30일 창별: 살 것이 없는 날 · 살 것 전부를 사고도 남는 날 · 살 것 종류가 장비뿐인 날 (판-날 몫)")
-print("  창       판-날   없음  전부살수있음  장비·승급만  종류별 있는 날 몫 (fac co hire crew promo master gear)")
-KS = ['fac', 'co', 'hire', 'crew', 'promo', 'master', 'gear']
+print("  창       판-날   없음  전부살수있음  장비·승급만  종류별 있는 날 몫 (fac co hire crew promo master gear scout)")
+KS = ['fac', 'co', 'hire', 'crew', 'promo', 'master', 'gear', 'scout']
 for w in range(nw):
     xs = [x for r in rows for x in r['days'] if w * 30 < x[0] <= w * 30 + 30]
     if not xs: continue

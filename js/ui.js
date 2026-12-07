@@ -550,6 +550,77 @@ const UI = (() => {
         el('div', { class: 'btns' }, opts.actions || [])));
   }
 
+  // ───────── 스카우팅 지원자 카드 (s.scoutRule 판만, docs/plans/2026-12-07_scouting_recruit.md §4.6 ②) ─────────
+  // 한 장 약 110px: 얼굴·이름·Lv·출신 / 성장률 띠·보이는 특성·「?」 / 호가·주급(약)·남은 날 / 뒷조사·영입 단추. 눌러 펼치면 띠·「?」·뒷조사 설명 한 줄과 능력치·스킬·주급 합계.
+  // 폰(≤480px)은 「호가 N ·」와 작은 단추의 금화 그림을 빼 바닥 줄을 한 줄에 둔다 (영입 단추가 값을 보임 — 390·360에서 한 장 124px, css .prospect-ask)
+  // 화면은 Game.prospect* (보이는 값)만 읽는다 — 진짜 gv·숨은 특성은 뒷조사 전에는 이 함수 어디에도 나오지 않는다.
+  // 펼친 카드는 다시 그려도 펼친 채로 (Game.emit 마다 탭을 다시 그린다)
+  const prospectOpen = new Set();
+  function gradeText(i) { const g = UNIT_RULES.grades[i][0]; return el('b', { class: `gtxt g-${g}`, text: g }); }
+  function prospectRow(p, opts = {}) {
+    const s = Game.state, G = UNIT_RULES.grades, bm = Game.battleMode();
+    const band = Game.prospectBand(p), tr = Game.prospectTraits(p);
+    const ask = Game.prospectAsk(p), wage = Game.prospectWage(p), left = Game.prospectDaysLeft(p);
+    const insCost = Game.prospectInspectCost(p), full = Game.bedsUsed() >= Game.capacity();
+    const vet = p.level > 1, open = prospectOpen.has(p.key);
+    const cname = CLASSES[p.cls].name;
+    const branch = p.mst ? `${PROMOTIONS[p.cls].find((x) => x.key === p.adv).name} → ${MASTERS[p.adv].find((x) => x.key === p.mst).name}`
+      : p.adv ? PROMOTIONS[p.cls].find((x) => x.key === p.adv).name : '';
+    const origin = Game.scoutRegionName(p.origin);
+    const bandTitle = p.known
+      ? `성장률 ${G[band.lo][0]} (${p.gv}) — 뒷조사로 확인한 값`
+      : `성장률 띠 ${band.text} — 진짜 등급은 이 안 어딘가에 있습니다 (늘 품음). 뒷조사하면 한 글자로 좁혀집니다`;
+    const bandChip = el('span', { class: `chip band ${p.known ? 'known' : ''}`, title: bandTitle },
+      el('span', { class: 'band-k', text: '성장' }), gradeText(band.lo), band.hi !== band.lo ? '~' : null, band.hi !== band.lo ? gradeText(band.hi) : null,
+      p.known ? el('span', { class: 'muted', text: `·${p.gv}` }) : null);
+    const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: describeTrait(k, bm) }, traitIcon(k, 14), TRAITS[k].name));
+    for (let i = 0; i < tr.hidden; i++) traitChips.push(el('span', { class: 'trait trait-hidden', title: '숨은 특성 — 뒷조사하면 보입니다', text: '?' }));
+    const caps = Game.prospectClashes(p);
+    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셈)' },
+      uiIcon('warn', 13, '', '⚠'), ` ${caps.map((c) => c.name).join('·')}${josa(caps[caps.length - 1].name, '과', '와')} 상극`) : null;
+    const rival = p.rival ? el('div', { class: 'small bad prospect-rival' }, uiIcon('war', 13, '', '⚔'), ` ${p.rival.name}도 노림 · ${Math.max(0, p.rival.until - s.day + 1)}일`) : null;
+    const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${p.until}일째까지 영입할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
+    const toggle = () => { if (prospectOpen.has(p.key)) prospectOpen.delete(p.key); else prospectOpen.add(p.key); Game.emit(); };
+    const btnIns = p.known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+      title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내리고 좋으면 오름)',
+      onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
+      icon('coin'), ` ${insCost} 뒷조사`);
+    const btnHire = el('button', { class: 'btn primary small', disabled: full || s.gold < ask ? 'disabled' : null,
+      onclick: (e) => { e.stopPropagation(); if (Game.scoutHire(p.key)) { prospectOpen.delete(p.key); Game.emit(); } } },
+      icon('coin'), ` ${ask} 영입`);
+    let more = null;
+    if (open) {
+      const m = Game.prospectPreview(p), statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
+      more = el('div', { class: 'prospect-body' },
+        // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
+        p.known ? null : el('div', { class: 'small muted prospect-note', text: `성장률 범위(띠) ${band.text} 안에 진짜 등급이 있습니다. 「?」는 숨은 특성입니다. 뒷조사(${insCost}): 성장률을 한 글자로 좁히고 숨은 특성을 열며, 호가를 실제 몸값으로 바꿉니다(오르거나 내림).` }),
+        el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
+        el('div', { class: 'stats' },
+          statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
+          statBar('지력', m.int, 0, statMax, 'f-int'), statBar('체력', m.maxHp, 0, hpMax, 'f-hp')),
+        skillList(Game.skillsOf(m), { compact: true }),
+        wageDelta(wage, null, p.known ? '' : '보이는 특성만 넣은 값 — 숨은 특성(탐욕·성실 등)에 따라 달라질 수 있습니다'));
+    }
+    return el('div', { class: `card prospect ${p.src} ${p.rival ? 'rival' : ''} ${p.known ? 'known' : ''} ${open ? 'open' : ''}` },
+      el('div', { class: 'prospect-head', role: 'button', tabindex: '0', title: open ? '접기' : '눌러서 능력치·스킬 보기', onclick: toggle,
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
+        el('div', { class: 'portrait-wrap prospect-face' }, mini(p.look), el('span', { class: 'prospect-emblem' }, classEmblem(p.cls, 18))),
+        el('div', { class: 'grow' },
+          el('div', { class: 'prospect-name' },
+            el('span', { class: `cls cls-${p.cls}`, text: cname }), ' ', el('b', { text: p.name }),
+            el('span', { class: 'prospect-more', text: open ? ' ▴' : ' ▾' })),
+          el('div', { class: 'small muted prospect-sub', text: `Lv ${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}` }),
+          el('div', { class: 'prospect-chips' }, bandChip, ...traitChips))),
+      clash, rival,
+      el('div', { class: 'prospect-foot' },
+        el('div', { class: 'prospect-price small' },
+          el('span', { class: 'nowrap prospect-ask' }, '호가 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'muted nowrap', title: p.known ? '실제 주급' : '보이는 특성만으로 셈한 주급 — 영입하면 실제 주급이 됩니다', text: `주급 ${p.known ? '' : '약 '}${wage}` }),
+          ' ', leftChip),
+        el('div', { class: 'btns' }, btnIns, btnHire)),
+      more);
+  }
+
   // ───────── 단원 상세 ─────────
   function openMerc(mercId) {
     const s = Game.state;
@@ -1379,7 +1450,7 @@ const UI = (() => {
         calamity: s.calamity,
         wars: s.wars.length,
         branches: Object.keys(s.branches).length,
-        recruits: s.recruits.length,
+        recruits: s.recruits.length + Game.scoutCount(),   // 스카우팅 판은 지원자 목록도 센다 (끈 판은 0)
       };
     }
 
@@ -1436,7 +1507,7 @@ const UI = (() => {
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
-            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length}명`,
+            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length + Game.scoutCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
@@ -1469,13 +1540,13 @@ const UI = (() => {
       if (!badge) return;
       const n = {
         contracts: s.contracts.length,
-        recruit: s.recruits.length,
+        recruit: s.recruits.length + Game.scoutCount(),
         factions: s.wars.length,
       }[b.dataset.tab];
       badge.textContent = n || '';
       badge.classList.toggle('star',
         (b.dataset.tab === 'contracts' && s.contracts.some((c) => c.story || c.campaign || c.boss))
-        || (b.dataset.tab === 'recruit' && s.recruits.some((r) => r.hero)));
+        || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && Game.scoutState().list.some((p) => p.rival)))));
     });
     $('#next-day').disabled = !!s.over;
     // 외부단만 대기 중이면 직속의 귀환을 기다리는 동작임을 명시한다.
@@ -1724,7 +1795,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

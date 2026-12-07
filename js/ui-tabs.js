@@ -1079,8 +1079,10 @@
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
     const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「숙소나 병영」
-    // 대원 모집: 직업을 골라 뽑는다
+    // 대원 모집: 직업을 골라 뽑는다 (스카우팅 판은 지원자 목록 — scoutPanel)
     const vl = Game.veteranLevel();
+    if (s.scoutRule) scoutPanel(root, full);
+    else {
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '모집소 — 대원 모집' }),
       el('span', { class: 'muted small', text: s.unitRule === 2
@@ -1108,6 +1110,7 @@
           el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => Game.hireUnit(cls, true) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
           full ? lodgingHint() : null));
     })));
+    }
 
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '용병단 시장' }),
@@ -1138,11 +1141,69 @@
     root.append(grid);
 
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
-    root.append(el('div', { class: 'panel-head' },
+    const capHead = el('div', { class: 'panel-head' },
       el('h2', { text: `용병대장 (합류 ${joined}명)` }),
-      el('span', { class: 'muted small', text: '대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.' })));
-    root.append(captainRoster());
+      el('span', { class: 'muted small', text: '대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.' }));
+    if (!s.scoutRule) { root.append(capHead); root.append(captainRoster()); return; }
+    // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
+    const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || c.status === 'challenge').length;
+    const det = el('details', { class: 'cap-fold mt', ...(capFoldOpen ? { open: '' } : {}) },
+      el('summary', {}, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
+      capHead.lastChild, capFoldOpen ? captainRoster() : null);
+    det.addEventListener('toggle', () => { if (det.open !== capFoldOpen) { capFoldOpen = det.open; Game.emit(); } });
+    root.append(det);
   };
+  let capFoldOpen = false;
+
+  // ───────── 스카우팅 판 모집소 위 칸 (docs/plans/2026-12-07_scouting_recruit.md §4.6 ①–④, P1: 본거지만) ─────────
+  function scoutPanel(root, full) {
+    const s = Game.state, sc = Game.scoutState(), wk = Game.scoutWeek() + 1;
+    const list = sc.list.slice();
+    // 경쟁 → 스카우트(숙련) → 본거지·수소문 순, 같은 무리 안에서는 기한이 짧은 순 (목록 순서는 유지)
+    const rank = (p) => (p.rival ? 0 : p.src === 'send' ? 1 : 2);
+    list.sort((a, b) => rank(a) - rank(b) || a.until - b.until);
+    const dp = Game.daysToPayday();
+    root.append(el('div', { class: 'panel-head mt scout-head' },
+      el('h2', { text: `${FACILITIES.tavern.name} — 스카우트 보고서 (${wk}주차)` }),
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `숙소 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
+    if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
+    if (list.length) root.append(el('div', { class: 'prospect-grid' }, list.map((p) => UI.h.prospectRow(p))));
+    else root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
+    // 다시 수소문 (주 refresh.max 번)
+    const rc = Game.scoutRefreshCost(), rl = Game.scoutRefreshLeft();
+    root.append(el('div', { class: 'row-inline scout-refresh' },
+      el('button', { class: 'btn small', disabled: rl <= 0 || s.gold < rc ? 'disabled' : null,
+        title: `이번 주 안에 신병 지원자 ${SCOUT_RULES.refresh.n}명을 더 부릅니다 (주 ${SCOUT_RULES.refresh.max}번)`,
+        onclick: () => { const r = Game.scoutRefresh(); if (r) { UI.toast(`신병 지원자 ${r.length}명을 더 찾았습니다.`); Game.emit(); } } },
+        icon('coin'), ` ${rc} 다시 수소문`),
+      el('span', { class: 'small muted', text: rl > 0 ? `신병 ${SCOUT_RULES.refresh.n}명 · 이번 주 ${rl}번 남음` : '이번 주 수소문을 다 썼습니다' })));
+    // 숙련병 스카우트 (P1: 본거지 하나)
+    const lv = Game.scoutLevel(), n = Game.scoutSendCount(), fee = Game.scoutSendCost(), days = SCOUT_RULES.send.days;
+    root.append(el('div', { class: 'panel-head mt' },
+      el('h2', { text: '숙련병 스카우트' }),
+      el('span', { class: 'muted small', text: `거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착한 날 포함 ${SCOUT_RULES.keep + 1}일 머묾` })));
+    const sites = Game.scoutSites().map((site) => {
+      const job = Game.scoutPending(site), sent = Game.scoutSentThisWeek(site);
+      const reg = Game.scoutRegionName(Game.scoutSiteRegion(site));
+      const here = list.filter((p) => p.src === 'send' && p.site === site);
+      let state;
+      if (job) state = el('span', { class: 'chip warn scout-state', text: `돌아오는 중 · ${Math.max(1, job.at - s.day)}일 뒤 ${job.n}명` });
+      else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: '이번 주 보냄' });
+      else state = el('button', { class: 'btn primary small', disabled: s.gold < fee ? 'disabled' : null,
+        onclick: () => { const r = Game.scoutSend(site); if (r) { UI.toast(`숙련병 스카우트 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
+        icon('coin'), ` ${fee} 보내기`);
+      return el('div', { class: 'card scout-send' },
+        el('div', { class: 'scout-send-top' },
+          el('div', { class: 'grow' },
+            el('div', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), reg ? el('span', { class: 'muted', text: ` · ${reg}` }) : null),
+            el('div', { class: 'small muted', text: job ? `숙련 Lv ${job.lv} 기준 · ${job.n}명이 오는 중`
+              : sent ? `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다` : `숙련 Lv ${lv} 기준 · ${n}명 · ${days === 2 ? '이틀' : `${days}일`} 뒤 도착` })),
+          state),
+        here.length ? el('div', { class: 'small scout-arrived' }, el('span', { class: 'good', text: `도착 ${here.length}명: ` }),
+          here.map((p) => `${CLASSES[p.cls].name} ${p.name}(${Game.prospectDaysLeft(p)}일)`).join(', '), el('span', { class: 'muted', text: ' — 위 목록 맨 위' })) : null);
+    });
+    root.append(el('div', { class: 'scout-sites' }, sites));
+  }
 
   // ───────── 상점 ─────────
   // extra: 판매 버튼 앞에 둘 요소 (창고의 단련 버튼)

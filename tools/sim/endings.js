@@ -25,6 +25,9 @@
 //     이미 갈라진 채 저장된 판은 불러올 때 현재 기록으로 이력 칸을 잇는지 (tools/sim/measure/d24-annih-reload.cjs 를 옮김, 스위치와 상관없이 paceRule 5 판으로)
 //   kings-final (최종 결전 사천왕, 시안 2026-12-05 §9) 고정 굴림: 시험판 결전 직전 저장(playtest/near_final.json)을 전투 엔진과 함께 불러와 대진·부전승·합류·토벌전 HP 최대·
 //     단계별 재생 해시·저장 왕복·쓰러뜨린 간부의 다음 대진·토벌대 없음 대참사·옛 규칙 결전 재생을 본다 (저장의 규칙을 따르므로 스위치와 상관없이 같은 길)
+//   scout (스카우팅 영입 P1, docs/plans/2026-12-07_scouting_recruit.md §4.8·§4.10) 고정 굴림: 스위치와 상관없이 SCOUT_KNOBS on 묶음(개성화 v2 + rule 8)으로 봇 판
+//     (base·fill 120일)을 돌려 같은 주 scoutWeekly 를 다시 해도 같은 지원자, 저장 왕복, 영입한 대원 gv·특성·승급 갈래·이름 = 지원자, 지원자 만들기·뒷조사·
+//     수소문·스카우트·영입·카드 펼침이 Math.random 을 부르지 않음(호출 수 감시), 같은 시드 두 번 같은 결과, 끈 판(시험판 조합)에는 s.scout·JSON scout 가 없음
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -35,7 +38,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -544,6 +547,82 @@ function smugglersDefence(G) {
   return s.contracts.find((c) => c.campaign && c.province === 'smugglers' && c.campaign.side === 'defend');
 }
 const U = {
+  // 스카우팅 영입 P1 (js/scout.js): 봇 판 위의 불변식. 엔진 단위 검사는 tools/sim/scout_test.js
+  scout() {
+    const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
+    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre);
+    const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
+    const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand'];
+    const game = (script, scoutBot, days, watch) => {
+      let G = null, ctx = null, calls = 0;
+      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0 };
+      const r = run(1000, days, 'all', { script, scoutBot, resolve: 'roll',
+        onStart(g, c) {
+          G = g; ctx = c;
+          if (!watch) return;
+          const r0 = c.Math.random;
+          c.Math.random = () => { calls++; return r0(); };
+          FN.forEach((name) => {
+            const f = g[name];
+            g[name] = function (...a) {
+              const c0 = calls, p = name === 'scoutHire' ? JSON.parse(JSON.stringify(this.scoutFind(a[0]) || null)) : null;
+              const out = f.apply(this, a);
+              st.fnCalls++;
+              if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0;
+              if (p && out) {
+                st.hires++;
+                const t = this.traitsOf(out);
+                if (out.gv !== p.gv || JSON.stringify(t) !== JSON.stringify(p.traits) || out.name !== p.name || out.level !== p.level || out.cls !== p.cls
+                  || (out.adv || null) !== p.adv || (out.master || null) !== p.mst || out.morale !== p.morale || out.origin !== p.origin) st.bad.push(`${p.key}:${p.name}`);
+              }
+              return out;
+            };
+          });
+        } });
+      return { G, ctx, r, st };
+    };
+    const out = [];
+    // 1. base 봇 120일: 영입·스카우트·뒷조사가 실제로 일어나고, 그동안 스카우트 함수가 세계 난수를 부르지 않는다
+    const A = game(SCOUT, 'base', 120, true), s = A.G.state, J = A.r.scout;
+    check(s.scoutRule === 1 && !!J && J.bot === 'base', 'scout: SCOUT_KNOBS on bundle makes a scouting game with a scout JSON block');
+    check(J && J.hire >= 5 && J.n.fill >= 5 && J.n.send >= 5 && J.n.inspect >= 1 && J.lastFill > 0, 'scout: base bot hires, sends scouts and inspects', JSON.stringify(J && J.n));
+    check(!Object.keys(A.st.rnd).length, 'scout: no Math.random in scout functions during the bot game', JSON.stringify(A.st.rnd));
+    check(A.st.hires === J.hire && !A.st.bad.length, 'scout: hired mercs = prospects (gv, traits, promotion branch, name, level, morale, origin)', `${A.st.hires} hires, bad ${A.st.bad.join(',')}`);
+    check(!s.mercs.some((m) => m.role === 'unit' && !m.hero && !m.elite && !m.hcls && m.gv == null), 'scout: every ordinary unit has a growth value');
+    // 카드 펼침 (화면 전용): 세계 난수·nextId·명단을 건드리지 않는다
+    {
+      let calls = 0; const r0 = A.ctx.Math.random; A.ctx.Math.random = () => { calls++; return r0(); };
+      const id = s.nextId, n = s.mercs.length;
+      s.scout.list.forEach((p) => A.G.prospectPreview(p));
+      A.ctx.Math.random = r0;
+      check(calls === 0 && s.nextId === id && s.mercs.length === n, 'scout: card preview uses no Math.random and keeps nextId / roster', `${calls} calls`);
+    }
+    // 같은 주 다시 만들어도 같은 지원자 (이번 주 본거지 지원자의 진실이 그대로 — 영입된 칸은 다시 생긴다)
+    {
+      const home = s.scout.list.filter((p) => p.src === 'home');
+      A.G.scoutWeekly();
+      const again = new Map(s.scout.list.filter((p) => p.src === 'home').map((p) => [p.seed, truth(p)]));
+      check(home.length > 0 && home.every((p) => again.get(p.seed) === truth(p)), 'scout: re-running scoutWeekly in the same week gives the same applicants', `${home.length} home applicants`);
+    }
+    // 저장 왕복 (봇 판의 localStorage 는 버리는 대역 — 끝에서만 진짜 저장소로 바꾼다)
+    {
+      const store = new Map();
+      A.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+      check(reload(A.G) && A.G.state.scoutRule === 1 && A.G.state.scout && A.G.state.scout.list.length === s.scout.list.length, 'scout: save / load round trip keeps s.scout');
+    }
+    out.push(`base: hire ${J.hire} (fill ${J.n.fill}, swap ${J.swap}) · send ${J.n.send} · inspect ${J.n.inspect} · refresh ${J.n.refresh} · lastFill D${J.lastFill} · gold ${A.r.gold}`);
+    // 2. 같은 시드 두 번: 같은 결과 (지원자는 소금 주사위, 봇은 난수 없음)
+    const B = game(SCOUT, 'base', 120, false);
+    check(JSON.stringify(B.r) === JSON.stringify(A.r), 'scout: the same seed twice gives the same game');
+    // 3. fill 봇: 스카우트·뒷조사 없이 채우기만
+    const F = game(SCOUT, 'fill', 120, false), JF = F.r.scout;
+    check(JF && JF.bot === 'fill' && JF.n.send === 0 && JF.n.inspect === 0 && JF.swap === 0 && JF.n.fill >= 5, 'scout: fill bot only fills (no scouts, inspections or swaps)', JSON.stringify(JF && JF.n));
+    out.push(`fill: hire ${JF.hire} · refresh ${JF.n.refresh} · lastFill D${JF.lastFill} · gold ${F.r.gold}`);
+    // 4. 끈 판 (시험판 조합): s.scout·s.scoutRule 도, JSON 의 scout 도 없다
+    const O = game(OFF, 'base', 60, false);
+    check(!O.G.state.scout && !O.G.state.scoutRule && !('scout' in O.r), 'scout: the switch-off game has no s.scout, no s.scoutRule and no scout JSON');
+    return out.join(' · ');
+  },
   // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —
   // 다른 영웅과 같은 장 색인 0·1·2·3 (상한 10/15/20/60, 3장에서 스킬 강화), 3장이 마지막 장(특별한 전투). rule 5 판은 2장 그대로 (idx2).
   // 3장 끔 시절의 rule 8 저장: 불러올 때 이미 2장을 마친 영웅만 옛 2장 체계(hs.two — 색인 3·상한 60·강화 유지, 3장은 덤 이야기), 2장 전 영웅은 세 장으로.

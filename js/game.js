@@ -76,6 +76,8 @@ const Game = {
     // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
     // 5 = 거기에 패권 섬멸전(warPace(), js/data.js HEGEMON_WAR) — 12-05 주인 「섬멸전 + 바로 깨짐」. rule 4 로 4 판을 다시 만들 수 있다
     if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
+    // 스카우팅 영입 (js/unit_rules.js SCOUT_RULES, 꺼 둔 스위치 — js/scout.js): 켜져 있을 때 만든 새 게임 중 개성화 v2·paceRule 8 이상 판만
+    if (this.scoutRulesOn && this.scoutRulesOn() && s.unitRule === 2 && s.paceRule >= 8) s.scoutRule = 1;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -99,6 +101,8 @@ const Game = {
       if (n.trait2) m.trait2 = n.trait2;
       if (n.trait3) m.trait3 = n.trait3;
     });
+    // 스카우팅 판: 1주차 본거지 지원자 (소금 주사위만 — 세계 난수·unitSaltSeed 그대로)
+    if (s.scoutRule) this.scoutWeekly(true);
     // 영웅 개편 판: 이 판에 나올 영웅 4–6명 (풀 17명, 시안 §5.1). 세계 난수는 씨앗 한 번만 — 나머지는 그 씨앗의 난수열
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
     this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
@@ -187,6 +191,7 @@ const Game = {
   // ───────── 용병: 대장과 대원 ─────────
   uniqueMercName(r = Math.random) {
     const usedNames = new Set(this.state ? [...this.state.mercs, ...this.state.recruits].map((m) => m.name) : []);
+    if (this.state && this.state.scout) this.state.scout.list.forEach((p) => usedNames.add(p.name));   // 스카우팅 판의 지원자 이름 (끈 판은 s.scout 가 없어 집합 그대로)
     Object.values(HEROES).forEach((h) => usedNames.add(h.name));
     Object.values(CAPTAINS).forEach((c) => usedNames.add(c.name));
     let name = pickBy(r, NAMES), tries = 0;
@@ -503,8 +508,10 @@ const Game = {
   },
   // 모집 대원의 자질·특성 굴림 (순수: 세계 난수·nextId 를 건드리지 않는다). id = 새 대원의 id → 같은 판·같은 차례면 같은 결과
   // (불러오기로 다시 굴릴 수 없다). 만들 때 한 번만 부르고, 그 뒤에는 대원에 적힌 값만 읽는다 — muster·Stats.sheet·그림자·capability 에서 부르지 않는다
-  rollUnitNature(id) {
-    const R = UNIT_RULES, r = Stats.rng(Stats.mix(this.state.unitSalt || 1, id, 0x617074));
+  rollUnitNature(id) { return this.rollNatureWith(Stats.rng(Stats.mix(this.state.unitSalt || 1, id, 0x617074))); },
+  // 같은 굴림을 주어진 난수열로 (스카우팅 지원자는 지원자 씨앗의 난수열 — js/scout.js makeProspect)
+  rollNatureWith(r) {
+    const R = UNIT_RULES;
     const wpick = (entries) => {
       const total = entries.reduce((a, [, w]) => a + w, 0);
       let x = r() * total;
@@ -1004,19 +1011,21 @@ const Game = {
     return clamp(Math.max(this.lateFloor('vet'), 2 + this.state.facilities.tavern * this.facT().tavern.vet + Math.floor(this.rankIndex() * 1.2) + (this.perk('north') ? 2 : 0) + this.lmRecruitLevel()), 2, this.lateCap('vet'));
   },
   // 숙련병 만들기: 기본 상한(10)을 넘는 레벨(새 규칙 판의 lateCaps.vet)은 세력 정예처럼 승급된 채로 온다. 10 이하는 makeUnit 그대로
-  makeVeteran(cls, level, r = Math.random, nat) {
+  // pick: { adv, master } — 승급 갈래를 미리 정해 둔 숙련병 (스카우팅 지원자, 카드에 보인 갈래). 없으면 r 로 고른다 (지금 그대로)
+  makeVeteran(cls, level, r = Math.random, nat, pick) {
     const c0 = this.tierCap(0), c1 = this.tierCap(1);
     if (level <= c0) return this.makeUnit(cls, level, r, nat);
     const pk = (a) => a[Math.floor(r() * a.length)];
     const m = this.makeUnit(cls, c0, r, nat);
-    this.applyPromotion(m, pk(PROMOTIONS[cls]).key);
+    this.applyPromotion(m, pick && pick.adv ? pick.adv : pk(PROMOTIONS[cls]).key);
     while (m.level < Math.min(level, c1)) this.levelUp(m, true, r);
-    if (level > c1) { this.applyMaster(m, pk(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true, r); }
+    if (level > c1) { this.applyMaster(m, pick && pick.master ? pick.master : pk(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true, r); }
     return m;
   },
   unitHireCost(cls, veteran) { return this.hireCost({ role: 'unit', cls, level: veteran ? this.veteranLevel() : 1, trait: 'none' }); },
   hireUnit(cls, veteran) {
     const s = this.state;
+    if (s.scoutRule) return this.toast('지원자 목록에서 영입하세요.');   // 스카우팅 판: 직업 단추 즉시 고용 없음 (js/scout.js scoutHire)
     if (!CLASSES[cls]) return;
     if (this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.unitHireCost(cls, veteran);
@@ -1321,6 +1330,7 @@ const Game = {
     if (s.over) return;
     const prevRank = this.rankIndex();
     s.day++;
+    if (s.scoutRule) this.scoutDaily();   // 스카우팅 판: 돌아온 스카우트·지원자 기한 (난수 없음)
 
     // 의뢰 귀환
     const due = s.missions.filter((mi) => mi.returnDay <= s.day);
@@ -1466,10 +1476,12 @@ const Game = {
     });
     this.weeklyCompanies();
     this.refreshRecruits();
+    const applicants = s.scoutRule ? this.scoutWeekly() : 0;   // 스카우팅 판: 이번 주 본거지 지원자
     this.weeklyElites();
     this.refreshShop();
     if (Math.floor(s.day / 7) % 2 === 0) this.refreshMarket();
-    this.log('모집소에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
+    if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이, 상점에 새 물건이 들어왔습니다.`);
+    else this.log('모집소에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },
