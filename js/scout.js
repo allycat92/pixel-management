@@ -405,7 +405,7 @@ Object.assign(Game, {
     c.until = this.scoutWeekEnd() + this.staffFx('secretary', 'hold');
     this.staffAddCard(c);
     const R = STAFF_ROLES[c.role], f = FACILITIES.tavern.name;
-    this.log(`${f}에 ${FACILITIES[R.fac].name} ${R.name} 후보 ${c.name}${josa(c.name, '이', '가')} 찾아왔습니다 (${this.staffBand(c).text}).`);
+    this.log(`${f}에 ${R.name} 후보 ${c.name}${josa(c.name, '이', '가')} 찾아왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`);
     return c;
   },
   // 숙련병 스카우트가 돌아올 때 (scoutDaily): send.p 확률로 grade.send 띠의 카드 1장. 남은 날 = 도착 + scoutKeep()
@@ -419,7 +419,7 @@ Object.assign(Game, {
     c.until = s.day + this.scoutKeep();
     this.staffAddCard(c);
     const R = STAFF_ROLES[c.role];
-    this.log(`숙련병 스카우트가 ${FACILITIES[R.fac].name} ${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 데려왔습니다 (${this.staffBand(c).text}).`, 'event');
+    this.log(`숙련병 스카우트가 ${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 데려왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`, 'event');
     return c;
   },
 

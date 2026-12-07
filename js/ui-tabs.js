@@ -196,7 +196,7 @@
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
-        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.backPayTotal() ? ` (+미룬 급료 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
+        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 급료 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
         feast, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
@@ -214,7 +214,7 @@
 
     root.append(el('h2', { class: 'mt', text: `외부 계약 용병단 (${ext.length})` }));
     root.append(ext.length ? el('div', { class: 'company-grid' }, ext.map((c) => extCompanyPanel(c))) :
-      el('p', { class: 'muted small', text: '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
+      el('p', { class: 'muted small', text: Game.marketFac() === 'barracks' ? '시설 탭 사무실의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' : '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
   };
 
   function quickAssign(m) {
@@ -1075,6 +1075,16 @@
     return box;
   }
 
+  // 외부 용병단 시장 (끈 판: 접수대 탭, 스카우팅 판: 시설 탭 사무실 아래 — Game.marketFac())
+  function marketSection(root) {
+    const s = Game.state, at = Game.marketFac() === 'barracks';
+    root.append(el('div', { class: 'panel-head mt', id: at ? 'market' : null },
+      el('h2', { text: at ? `사무실 — 용병단 시장 (${s.market.length}곳)` : '용병단 시장' }),
+      el('span', { class: 'muted small', text: `2주마다 새 용병단이 찾아옵니다${at ? ` (사무실 ${s.facilities.barracks}단계: ${Game.marketCount()}곳 — 증축하면 다음 차례부터)` : ''}. 외부 용병단은 보상 몫을 떼어 가고, 성향에 따라 의뢰를 거부하기도 합니다.` })));
+    root.append(s.market.length ? el('div', { class: 'company-grid' }, s.market.map((c) => extCompanyPanel(c, true)))
+      : el('p', { class: 'empty', text: '지금은 계약할 수 있는 용병단이 없습니다.' }));
+  }
+
   T.recruit = (root) => {
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
@@ -1112,11 +1122,11 @@
     })));
     }
 
-    root.append(el('div', { class: 'panel-head mt' },
-      el('h2', { text: '용병단 시장' }),
-      el('span', { class: 'muted small', text: '2주마다 새 용병단이 찾아옵니다. 외부 용병단은 보상 몫을 떼어 가고, 성향에 따라 의뢰를 거부하기도 합니다.' })));
-    root.append(s.market.length ? el('div', { class: 'company-grid' }, s.market.map((c) => extCompanyPanel(c, true)))
-      : el('p', { class: 'empty', text: '지금은 계약할 수 있는 용병단이 없습니다.' }));
+    // 외부 용병단 시장: 스카우팅 판은 사무실(시설 탭)로 옮겼다 (주인 12-07 답 3) — 여기에는 한 줄 길잡이만
+    if (Game.marketFac() === 'tavern') marketSection(root);
+    else root.append(el('div', { class: 'row-inline market-moved mt' },
+      el('span', { class: 'small muted', text: `용병단 시장(${s.market.length}곳)은 사무실이 맡습니다.` }),
+      el('button', { class: 'btn small', onclick: () => UI.setTab('facilities') }, '시설 탭 사무실 ▸')));
 
     // 특별 용병과 세력 정예
     root.append(el('div', { class: 'panel-head mt' },
@@ -1167,8 +1177,11 @@
       el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
       el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
-    if (list.length) root.append(el('div', { class: 'prospect-grid' }, list.map((p) => UI.h.prospectRow(p))));
-    else root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
+    // (P1.5) 길드 스태프 카드 (s.staff 판만): 경쟁 지원자 다음, 다른 지원자 앞 (§4.6 ⑩). 기한이 짧은 순
+    const staff = Game.staffOn() ? Game.staffCards().slice().sort((a, b) => a.until - b.until) : [];
+    const rivals = list.filter((p) => p.rival), rest = list.filter((p) => !p.rival);
+    if (list.length || staff.length) root.append(el('div', { class: 'prospect-grid' }, rivals.map((p) => UI.h.prospectRow(p)), staff.map((c) => UI.h.staffRow(c)), rest.map((p) => UI.h.prospectRow(p))));
+    if (!list.length) root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
     // 다시 수소문 (주 refresh.max 번)
     const rc = Game.scoutRefreshCost(), rl = Game.scoutRefreshLeft();
     root.append(el('div', { class: 'row-inline scout-refresh' },
@@ -1239,9 +1252,26 @@
   };
 
   // ───────── 시설 ─────────
+  // (P1.5) 시설 행의 길드 스태프 한 줄 (s.staff 판·효과가 붙는 역할만 — Game.staffSeatLine). 찬 자리 [내보내기], 빈 자리 접수대 탭 길잡이, 0단계 회색
+  function staffSeat(key) {
+    const L = Game.staffSeatLine(key);
+    if (!L) return null;
+    if (L.kind === 'closed') return el('div', { class: 'small muted staff-seat seat-closed', text: L.text });
+    if (L.kind === 'empty') return el('div', { class: 'small muted staff-seat seat-empty' }, `${L.text} — `,
+      el('button', { type: 'button', class: 'linkish', onclick: () => UI.setTab('recruit') }, '접수대 보고서에서 찾기 ▸'));
+    const R = STAFF_ROLES[L.role], p = Game.staffCurrent(L.role), nm = Game.staffName(L.role, p.name), gn = STAFF_GRADES[p.g];
+    return el('div', { class: 'small staff-seat seat-on' },
+      el('span', { class: 'grow', text: L.text }),
+      el('button', { class: 'btn small staff-dismiss', title: '공짜 · 계약금은 돌려받지 못합니다',
+        onclick: () => UI.confirmBox(`${FACILITIES[key].name} ${R.name} ${nm}(${gn})${josa(gn, '을', '를')} 내보낼까요? 계약금은 돌려받지 못하고, 다시 두려면 접수대 보고서에서 새로 찾아야 합니다.`,
+          () => { if (Game.staffDismiss(L.role)) { UI.toast(`${R.name} ${p.name} 내보냄`); Game.emit(); } }) }, '내보내기'));
+  }
+
   T.facilities = (root) => {
-    const s = Game.state;
-    root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: '시설을 증축해 길드를 키우세요.' })));
+    const s = Game.state, staffOn = Game.staffOn();
+    const sum = staffOn ? Game.staffSummary() : null;
+    root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
+      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${sum.wage}` : '시설을 증축해 길드를 키우세요.' })));
     root.append(el('div', { class: 'list' }, Object.entries(FACILITIES).map(([key, f]) => {
       const lv = s.facilities[key], maxed = lv >= f.max, cost = Game.facilityCost(key);
       return el('div', { class: 'row facility' }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),
@@ -1251,8 +1281,14 @@
           el('div', { class: 'muted small', text: `현재: ${f.desc(lv)}` }),
           maxed ? null : el('div', { class: 'good small', text: `다음: ${f.desc(lv + 1)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
-          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`));
+          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
+        // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)
+        staffOn ? staffSeat(key) : null,
+        key === Game.marketFac() && key !== 'tavern' ? el('div', { class: 'small fac-foot' },
+          el('button', { type: 'button', class: 'linkish', onclick: () => { const m = document.getElementById('market'); if (m) m.scrollIntoView({ block: 'center' }); } }, `용병단 시장 ${s.market.length}곳 — 아래에서 계약 ▾`)) : null);
     })));
+    // 스카우팅 판: 외부 용병단 시장은 사무실 몫 (주인 12-07 답 3)
+    if (Game.marketFac() === 'barracks') marketSection(root);
     const st = s.stats;
     root.append(el('h3', { class: 'group-title', text: '길드 기록' }),
       el('div', { class: 'row' }, `완수 ${st.completed} · 실패 ${st.failed} · 전사 ${st.fallen} · 지부 ${Object.keys(s.branches).length}곳`));
