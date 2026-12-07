@@ -3,6 +3,9 @@
 // 판 하나당 JSON 한 줄. 게임 코드(js/)는 고치지 않는다 — G.state.gold 를 접근자로 바꿔, 금화가 바뀔 때마다 호출 스택(game-bundle.js 의 함수 이름)으로
 // 출처·소모처를 붙인다. 몇 개 함수(resolveMission·weeklyPayday·upgrade·hireUnit)만 감싸 인자를 본다 (난수·상태는 건드리지 않는다).
 // 기본 rule 8 켬 (SIM_PACE_KNOBS='{"on":true}'), 봇은 tools/sim/bot.js 그대로. G1_PROBE=0 이면 장부 없이 날마다 금화만 적는다 (결정성 짝 확인용).
+// 스카우팅 판: SIM_UNIT_KNOBS='{"on":true}' SIM_SCOUT_KNOBS='{"on":true}' (+ SIM_SCOUT_BOT=fill|base) — 칸 scoutHire·scoutInfo·scoutSend, 살 것 종류 'scout'
+//   (P1.5) 길드 스태프 판 (s.staff): 칸 staffHire·staffInfo·staffWage, 살 것 종류 'staff' (§8.3 — 자리가 열렸고 비었거나 띠 위 끝이 지금 사람보다 높은 카드).
+//   스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 process.env.SIM_PACE_KNOBS = process.env.SIM_PACE_KNOBS || '{"on":true}';
 const path = require('path');
 const bot = require(path.resolve(process.env.BOT_DIR || path.resolve(__dirname, '..'), 'bot.js'));
@@ -19,6 +22,10 @@ const SITES = {
   sponsorOperation: 'sponsor', applyEffects: 'storyChoice', tiebreakReward: 'tiebreak', captainJoin: 'captainJoin', retaliate: 'theft', buildBranch: 'branch',
   promote: 'promote', promoteMaster: 'master', feast: 'feast', hireUnit: 'hireUnit', hire: 'hireSpecial', buy: 'shop', sell: 'sell', refine: 'refine',
   buyHerb: 'herb', nextDay: 'event',
+  // 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4.8, s.scoutRule 판만 불림): 영입 / 정보 (뒷조사·다시 수소문) / 숙련병 스카우트 (P2 대륙 수배 scoutHunt 도)
+  scoutHire: 'scoutHire', scoutInspect: 'scoutInfo', scoutRefresh: 'scoutInfo', scoutSend: 'scoutSend', scoutHunt: 'scoutSend',
+  // (P1.5) 길드 스태프 (s.staff 판만 불림): 계약금 / 뒷조사 / 주급. staffPayday 는 weeklyPayday 안에서 불리지만 스택 안쪽 이름이 먼저라 'pay' 비율 나눔에 섞이지 않는다
+  scoutHireStaff: 'staffHire', staffInspect: 'staffInfo', staffPayday: 'staffWage',
 };
 const kindOf = (q) => (q.final ? 'final' : q.kings ? 'kings' : q.sponsored ? 'sponsored' : q.relief ? 'relief' : q.story ? 'story' : q.capStory ? 'capStory'
   : q.boss ? 'boss' : q.campaign ? 'campaign' : `normal`);
@@ -107,7 +114,7 @@ for (const seed of seeds) {
     });
     return worst;
   }
-  // 날마다 (봇이 움직이기 전): 살 만한 것 목록 — 봇이 실제로 사는 종류만 (시설·용병단 창설·특별 용병·빈 대원 자리·승급·장비 개선)
+  // 날마다 (봇이 움직이기 전): 살 만한 것 목록 — 봇이 실제로 사는 종류만 (시설·용병단 창설·특별 용병·빈 대원 자리·승급·장비 개선, 스카우팅 판은 숙련병 스카우트도)
   function useful(g) {
     const s = g.state, out = [];
     FAC_KEYS.forEach((k) => { if (s.facilities[k] < CTX.FACILITIES[k].max) out.push(['fac', g.facilityCost(k)]); });
@@ -118,7 +125,15 @@ for (const seed of seeds) {
     // 특별 용병·정예: 침상이 있고, 빈 자리가 있거나 예비(대장 아닌)가 봇의 상한(SIM_FAC_RESERVE, 기본 4)보다 적을 때만 — 자리 없이 예비에 쌓이는 영입은 「살 것」이 아니다
     const resv = g.reserve().filter((m) => !g.isCaptain(m)).length;
     if (beds && s.recruits.length && (open || resv < +(process.env.SIM_FAC_RESERVE || 4))) out.push(['hire', Math.min(...s.recruits.map((r) => g.hireCost(r)))]);
-    if (beds && open) out.push(['crew', g.unitHireCost('warrior', false)]);
+    // 빈 대원 자리: 끈 판은 신병 값, 스카우팅 판은 가장 싼 지원자 호가 (직업 단추가 막혀 unitHireCost 로는 살 수 없다 — 목록이 비면 살 것 아님)
+    if (beds && open) {
+      if (!s.scoutRule) out.push(['crew', g.unitHireCost('warrior', false)]);
+      else if (s.scout && s.scout.list.length) out.push(['crew', Math.min(...s.scout.list.map((p) => g.prospectAsk(p)))]);
+    }
+    // 스카우팅 판: 이번 주 아직 보내지 않은 거점의 숙련병 스카우트 (P1 은 본거지 하나, §4.5 「살 것 없는 날」)
+    if (s.scoutRule) g.scoutSites().forEach((site) => { if (!g.scoutSentThisWeek(site) && !g.scoutPending(site)) out.push(['scout', g.scoutSendCost()]); });
+    // (P1.5) 길드 스태프 카드: 자리가 열렸고 비었거나, 띠 위 끝이 지금 사람보다 높을 때 (값 = 보이는 계약금)
+    if (s.staff) g.staffCards().forEach((c) => { const p = g.staffCurrent(c.role); if (g.staffSeatOpen(c.role) && (!p || g.staffBand(c).hi > p.g)) out.push(['staff', g.staffAsk(c)]); });
     s.mercs.forEach((m) => {
       if (g.canPromote(m)) out.push(['promo', g.promoteCost(1)]);
       if (g.canMaster(m)) out.push(['master', g.promoteCost(2)]);

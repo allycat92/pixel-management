@@ -1315,7 +1315,8 @@ def realign(ids, a):
         ref = align_ref(cell(idle['from'])[..., 3] > 0)
         names = {i: n for n, an in m['anims'].items() for i in range(an['from'], an['to'] + 1)}
         # 달리기·걷기 칸(tools/art/add_gait.py)은 발바닥이 아니라 고정된 바닥 줄·프레임 가운데 열에 맞춰 놓은 것이다 — 밀지 않는다
-        gait = {i for i, n in names.items() if n in set(m.get('gaits') or {}) | {'run', 'walk'}}
+        # add_loop.py 가 붙인 동작 칸(sheet.loops)도 원본에서 대기 칸에 맞춰 놓은 것이다 — 밀지 않는다
+        gait = {i for i, n in names.items() if n in set(m.get('gaits') or {}) | set(m.get('loops') or {}) | {'run', 'walk'}}
         moves = []
         for i in range(len(m['frames'])):
             if idle['from'] <= i <= idle['to'] or i in gait:

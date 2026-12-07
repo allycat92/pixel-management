@@ -19,6 +19,9 @@
   registered sheet (floor y=870 -> anchor y, x=192 -> anchor x; `anims.run` + `runStride`); never convert gait strips with `sheets.py`.
   Deliveries: `art/inbox/gait/<sheet png stem>_<run|walk>` (.aseprite and/or `_a.png` + `_b.png`), checked by `receive.py gait/<stem>_<gait>`.
   Mannequins are refused (guides/ path, joints layer, frames matching a cloud skeleton draft). Rules: `art/README.md`.
+- Guild-hall action loops (G78, owner 12-07 exception to the motion hold — guild hall only): `python3 tools/art/add_loop.py <sheet> --anim act --src art/inbox/loop/<sheet png stem>_act/ [--dry-run --work DIR]`
+  attaches 4-12 repainted frames (`fNN.png`, 1024x1024 flat bg feet y=870 like the standee, or 96x96 game cells) to a registered sheet as `anims.act` + `small.anims.act`
+  (checks: feet line, palette drift, seam to idle, cell overflow; `sheet.loops` record, re-attached by `register_sheet.py`). `js/scene.js` plays the barkeep's `act` every 8-15 s. Rules: `art/README.md`.
 - Sprite post-processing: `.claude/skills/sprite-gen/SKILL.md` — vendored `tools/sprite-gen`,
   **offline commands only**; no sprite-gen generation / server / rife / face-bake commands, no API keys there.
 - NovelAI: `tools/art/novelai.py` may generate images **only when the user asks**, within the free tier

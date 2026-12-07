@@ -172,7 +172,7 @@ const CLASS_WEAPON = { warrior: 'sword', archer: 'bow', mage: 'staff', cleric: '
 const HERB_PRICE = 35;
 
 // ───────── 특별 용병 ─────────
-// 길드 등급이 오르면 모집소에 나타난다. faction: 연고 세력(평판이 -30 이하면 찾아오지 않음).
+// 길드 등급이 오르면 길드 접수대에 나타난다. faction: 연고 세력(평판이 -30 이하면 찾아오지 않음).
 // 장(chapter): province 지방, type 의뢰 유형, target 대상 세력(분쟁 의뢰), enemy 괴물(괴물 의뢰)
 // choice: 완료 후 선택지. effects = { standing: {세력: 변화}, relations: {'a|b': 변화}, peace: 'a|b', gold }
 const HEROES = {
@@ -465,7 +465,7 @@ const HEROES = {
 };
 
 // 영웅 풀 확장 (H3, docs/plans/2026-12-05_hero_rework.md §5.2 — 새 10명. 글·이름: Antigravity A10 docs/agents/reports/antigravity/a10/hero_pool.md).
-// 영웅 개편 판(paceRule >= 4)에서 새 게임마다 뽑는 s.heroPool 에 들 때만 모집소에 온다. 옛 판은 HERO_BASE_KEYS(지금 7명)만 돈다 (checkHeroes).
+// 영웅 개편 판(paceRule >= 4)에서 새 게임마다 뽑는 s.heroPool 에 들 때만 길드 접수대에 온다. 옛 판은 HERO_BASE_KEYS(지금 7명)만 돈다 (checkHeroes).
 // 이름은 NAMES 밖 — 일반 대원 이름 예약(uniqueMercName)이 바뀌지 않게. 코드 키·그림 파일 이름은 그대로 (morga 키 = 마르바, hero_morga.png).
 // A10 이 제안한 새 선택지(에스벤·이반·카르딘 3장)는 수치(평판·금화·난수)를 바꾸므로 넣지 않았다 — 글만 반영.
 const HERO_BASE_KEYS = Object.keys(HEROES);
@@ -790,7 +790,7 @@ const STARTER_CAPTAINS = ['blademaster', 'ironwall', 'tactician', 'lancer', 'hun
 // 해결사 어려움→보통(D10 체력 받은 뒤 L5/L10 0.59→0.74, C 도달 46→43일). D12 에서 해결사 궁극기를 또 만지므로 D12 §C 에서 다시 본다.
 const STARTER_DIFFICULTY = { tactician: 1, huntress: 1, blademaster: 1, veteran: 2, fieldmedic: 2, fixer: 2, ironwall: 3, lancer: 3, hedgemage: 3 };
 const STARTER_DIFF_NAMES = { 1: '쉬움', 2: '보통', 3: '어려움' };
-// 대장 영입 과제의 단 = 영입 난이도 (화면용 — 모집소 대장 카드, 주인 12-05). 보상과는 묶지 않는다 (주인 12-05: 「단 보상은 정한 적 없다. 강한 대장은 유닛이 강할 뿐」)
+// 대장 영입 과제의 단 = 영입 난이도 (화면용 — 접수대 탭 대장 카드, 주인 12-05). 보상과는 묶지 않는다 (주인 12-05: 「단 보상은 정한 적 없다. 강한 대장은 유닛이 강할 뿐」)
 const CAPTAIN_TIER_DESC = { 1: '쉬움', 2: '보통', 3: '어려움', 4: '매우 어려움' };
 // 시기별 대장 묶음: 등급(rank)에 이르면 그 시기 대장들의 '영입 과제'가 공개된다.
 const CAPTAIN_PHASES = [
@@ -864,7 +864,7 @@ const CAPTAIN_CHALLENGES = {
 // ───────── 단별 합류 보상 (docs/plans/2026-12-03_captain_bands_and_recruit_merit.md v2.3) ─────────
 // 과제 카드에 미리 보이고(★ 단), 대장이 합류할 때(captainJoin) 준다. 영입 의뢰 금화 배율은 의뢰를 올릴 때(checkCaptains).
 //   lv: 합류 레벨 + (더해서 20 이상이 되면 19 에서 자른다 — 각성은 보상으로 주지 않는다), gear: 3단 이름 있는 장비(gifts),
-//   vet: 대장 계열 숙련병 수(고용비 없음, 숙소가 가득이면 그 고용비만큼 금화), rep: 명성, pay: 영입 의뢰 금화 배율
+//   vet: 대장 계열 숙련병 수(고용비 없음, 여관이 가득이면 그 고용비만큼 금화), rep: 명성, pay: 영입 의뢰 금화 배율
 // on: false — D12 측정(봇 md5 cade8256…) 동안 게임에서는 끈다. 도구는 스크립트 앞머리에 var MERIT_KNOBS = { on: true } (봇: SIM_MERIT_KNOBS).
 const CAPTAIN_MERIT = {
   on: false,

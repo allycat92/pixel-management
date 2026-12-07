@@ -1,6 +1,6 @@
 // ───────── 일반 대원 자질(E~S)·고유 특성 (docs/plans/2026-12-03_unit_grades_and_branch_recruit.md P1) ─────────
 // 꺼 둔 스위치 (대장 합류 보상 CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임(s.unitRule = 1)에서만
-// 모집소 대원(hireUnit)이 만들 때 한 번 자질 한 글자와 특성 하나를 굴려 대원에 적는다 — 그 뒤로는 읽기만 한다.
+// 접수대 대원(hireUnit)이 만들 때 한 번 자질 한 글자와 특성 하나를 굴려 대원에 적는다 — 그 뒤로는 읽기만 한다.
 //   apt[g]: mul — Lv1 기초치(힘·민첩·지력·체력)와 성장률(growthOf 전체: 기본 + 상급·마스터) 둘 다에 곱한다 (주인 답 1가·2나).
 //           승급 보너스는 자질과 무관. w — 나올 비율(가중치). cost — 고용비 배율 (§2.3)
 //   traits: 특성 가중치 (평범 55 · 좋은 25 · 거래형 12 · 나쁜 8, §3). traitGroup·traitCost: 무리별 고용비 배율
@@ -177,3 +177,53 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
   ['learner', 'slowlearner'], ['frugal', 'spendthrift'], ['lucky', 'unlucky'], ['cheerful', 'gloomy'], ['cheerful', 'fickle'], ['loyal', 'gloomy'],
   ['survivor', 'reckless'], ['sturdy', 'sickly'], ['slayer', 'monsterfear'], ['soldier', 'warhate'], ['attuned', 'skeptic'], ['tracker', 'squeamish'],
   ['scout', 'lost'], ['guardian', 'impatient'], ['frenzy', 'bulwark'], ['moneybug', 'frugal'], ['diligent', 'drowsy'], ['vigor', 'glutton'], ['brave', 'monsterfear']];
+
+// ───────── 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4, P1 — 주인 12-07 「1. 예」) ─────────
+// 꺼 둔 스위치 (UNIT_RULES·PACE_RULES 와 같은 방식). 켜져 있을 때 만든 새 게임 중 유닛 개성화 v2(s.unitRule 2)·paceRule 8 이상 판에만 s.scoutRule = 1 이 붙는다.
+// 그 판은 직업 단추 즉시 고용(hireUnit) 대신 「주간 지원자 목록」과 「숙련병 스카우트」로 대원을 들인다 (js/scout.js). 옛 판·끈 판은 지금 모집 흐름 그대로.
+//   home: 본거지 주간 지원자 n + perTavern2 × ⌊접수대 단계 / 2⌋명 (직업 5개 하나씩 보장), 성장률 띠 폭 w(+1 글자), narrowAt 단계부터 한 칸 좁게, 보이는 특성 shown 개
+//   refresh: 「다시 수소문」 신병 n명, 주 max 번, 값 max(min, k × V)
+//   inspect: 「뒷조사」 값 max(min, k × 그 지원자의 C 기준값(C·평범 주급 × 신병 2 / 숙련 3))
+//   send: 숙련병 스카우트 (거점마다 주 1번) 값 k × V, days 일 뒤 도착, 인원 n[i] (접수대 단계 ≥ at[i]), 띠 폭 w, 숨은 특성 hide 개
+//   hunt·rival: 대륙 수배·경쟁 (P2 — 아직 쓰지 않음, 값만)
+//   keep: 스카우트 지원자가 도착 뒤 남는 날 · lvGap: 숙련 지원자 레벨 Ls = min(veteranLevel, ⌊훈련 천장⌋ − lvGap) (= 가장 센 직속 단 평균 −4)
+//   gradeCost: 띠 호가·실제 몸값의 등급 배율 (null = UNIT_RULES.grades 의 배율 그대로) · listMax: 목록 최대 길이
+//   staff (P1.5, §5 — 길드 스태프, 역할·효과 표는 js/data.js STAFF_ROLES): on 이 꺼져 있으면 새 판에 s.staff 가 없다 ((c0) 짝: {"on":true,"staff":{"on":false}}).
+//     wage[견습, 숙련, 명인] 주급 · fee 계약금 = 주급 × fee · live: 카드로 나오고 효과가 붙는 역할 (P1.5 는 4역 — 관리인·정보상·전속상인은 P2)
+//     grade.home / grade.send [랭크 F..S]: 본거지 주간 스태프 카드 · 숙련병 스카우트가 돌아올 때(send.p 확률) 카드의 등급 띠 [lo, hi] (null = 없음)
+//     needMul: 시설이 1단계 이상이고 자리가 비었거나 띠 위 끝이 지금 사람보다 높은 역할의 뽑기 배율 (나머지 1, 시설 0단계 0)
+//     inspect: 뒷조사 값 max(min, k × 띠 계약금 평균) · limits: march 출정 피로 합(의무실 + 의무관) · train 훈련 배율 · send 숙련병 스카우트 인원 상한
+//     listMax: 스태프 카드 최대 장 수 · botCap: 봇 스태프 상한 (P2 봇 규칙)
+// 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: true } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
+const SCOUT_RULES = {
+  on: false,
+  home: { n: 5, perTavern2: 1, w: 2, narrowAt: 4, shown: 1 },
+  refresh: { n: 3, max: 2, k: 0.25, min: 30 },
+  inspect: { k: 0.35, min: 15 },
+  send: { k: 1.0, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1 },
+  hunt: { k: 3, n: 4, days: 3, rank: 'B', best: 2 },
+  keep: 7,
+  lvGap: 2,
+  rival: { base: 0.12, perGrade: 0.06, days: 3, mul: 1.25 },
+  gradeCost: null,
+  listMax: 24,
+  staff: {
+    on: true,
+    wage: [50, 200, 550],
+    fee: 4,
+    live: ['secretary', 'trainer', 'medic', 'clerk'],
+    grade: {
+      home: [null, [0, 0], [0, 0], [0, 1], [0, 1], [1, 1], [1, 1]],
+      send: [null, [0, 1], [0, 1], [1, 1], [1, 1], [1, 2], [1, 2]],
+    },
+    send: { p: 0.35 },
+    needMul: 3,
+    inspect: { k: 0.35, min: 15 },
+    limits: { march: 0.5, train: 1.3, send: 5 },
+    listMax: 6,
+    botCap: 4,
+  },
+};
+if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
+  if (typeof mergeTune === 'function') mergeTune(SCOUT_RULES, SCOUT_KNOBS); else Object.assign(SCOUT_RULES, SCOUT_KNOBS);
+}

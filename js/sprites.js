@@ -316,14 +316,32 @@ const Sprites = (() => {
     const src = standeeSource(look);
     return src ? Art.anim(src.s.meta, 'idle') : null;
   }
-  // frame: 대기 자세 몇 번째 칸 (칸 수로 나눈 나머지). 돌려주는 캔버스에 foot = [x, y](발 위치, 출력 px)·top(첫 불투명 줄)을 붙인다.
-  function standee(look, h = 40, frame = 0) {
+  // 이름 붙은 동작 (tools/art/add_loop.py 가 붙인 길드 홀 동작 — 주점 주인 'act' 등) { from, to, ms[], total } — 길드 홀 작은 판으로
+  //  그릴 수 있을 때만: 작은 판(SMALL_PRE)을 쓰는 시트는 작은 판에도 그 동작 칸(small.anims.<name>)이 같은 수로 있어야 한다
+  //  (작은 판 대기 칸 → 실시간 축소 동작 칸으로 바뀌면 그림 결이 튄다). 없으면 null → 부르는 쪽은 숨쉬기만.
+  function standeeAnim(look, name) {
+    if (!name || name === 'idle') return standeeIdle(look);
+    const src = standeeSource(look), an = src && src.s.meta.anims[name];
+    if (!an) return null;
+    if (SMALL_PRE && Art.small) {
+      const sm = Art.small(src.s.id);
+      if (sm) {
+        const sa = sm.meta.anims && sm.meta.anims[name];
+        if (!sa || sa.to - sa.from !== an.to - an.from) return null;
+      }
+    }
+    return an;
+  }
+  // frame: 대기 자세(또는 name 동작) 몇 번째 칸 (칸 수로 나눈 나머지). 돌려주는 캔버스에 foot = [x, y](발 위치, 출력 px)·top(첫 불투명 줄)을 붙인다.
+  // name: 'idle'(기본) 말고 시트에 붙은 동작 이름 (add_loop.py — anims.<name>, 작은 판은 small.anims.<name>). 없는 동작이면 대기 칸.
+  function standee(look, h = 40, frame = 0, name = 'idle') {
     const small = h === 'small';
     if (small) h = SMALL_H;
     const src = standeeSource(look);
     if (!src || typeof document === 'undefined') return null;
     const { s, tint, keys } = src, m = s.meta, idle = Art.anim(m, 'idle');
-    const n = idle ? idle.to - idle.from + 1 : 1, fi = (idle ? idle.from : 0) + (((frame | 0) % n) + n) % n;
+    const an = (name && name !== 'idle' && m.anims[name]) || idle;
+    const n = an ? an.to - an.from + 1 : 1, fk = (((frame | 0) % n) + n) % n, fi = (an ? an.from : 0) + fk;
     const f = m.frames && m.frames[fi], [cw, ch] = m.cell || [], [ax, ay] = m.anchor || [];
     if (!f || !(cw > 0) || !(ch > 0) || ax == null || ay == null) return null;
     const colKey = `${tint ? `${tint.outfit}|${tint.accent}` : ''}|${keys ? `${keys.hair}|${keys.skin}|${keys.outfit}|${keys.accent}` : ''}`;
@@ -337,8 +355,12 @@ const Sprites = (() => {
     };
     if (small && SMALL_PRE && Art.small) {
       const sm = Art.small(s.id);
+      // 작은 판 띠: 앞 frames 칸이 대기, 그 뒤에 동작 칸 (small.anims.<name> = 띠 안의 칸 번호). 작은 판에 그 동작이 없으면 대기 첫 칸
+      const sa = an !== idle && sm && sm.meta.anims && sm.meta.anims[name];
+      if (sm && an !== idle && !sa) return standee(look, 'small', 0);
       if (sm) {
-        const [sw, sh] = sm.meta.cell, [sx, sy] = sm.meta.anchor, k = (((frame | 0) % sm.meta.frames) + sm.meta.frames) % sm.meta.frames;
+        const [sw, sh] = sm.meta.cell, [sx, sy] = sm.meta.anchor;
+        const k = sa ? sa.from + fk % (sa.to - sa.from + 1) : (((frame | 0) % sm.meta.frames) + sm.meta.frames) % sm.meta.frames;
         const pkey = `standee-pre|${s.id}|${colKey}|${k}`;
         const ph = cache.get(pkey);
         if (ph && ph.img === sm.img) return ph.cv;
@@ -721,5 +743,5 @@ const Sprites = (() => {
   }
 
   const setSmallPre = (v) => { SMALL_PRE = !!v; };
-  return { merc, mercArt, mercTemplate, recolorKeys, setSmallPre, standee, standeeIdle, monster, icon, itemIcon, flag, markArt, flagArt, clone, shade, OUTLINE };
+  return { merc, mercArt, mercTemplate, recolorKeys, setSmallPre, standee, standeeIdle, standeeAnim, monster, icon, itemIcon, flag, markArt, flagArt, clone, shade, OUTLINE };
 })();

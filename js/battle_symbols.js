@@ -3,6 +3,8 @@
 //   1) 진형과 대치: 진영마다 전선(가장 앞선 유닛을 잇는 선)과 그 뒤 영역, 부대 덩어리, 부대가 노리는 부대 화살표
 //   2) 스킬 사용: 시전 파동 + 스킬 이름, 범위 원(실제 반경), 투사체 점과 꼬리, 치유 +, 돌진 선
 //   3) 이동 방향: 속도에서 뽑은 진행 화살표와 짧게 사라지는 자취
+// 타격감 (12-07, 그림 없이 코드로): 작은 피해 숫자(치명은 크고 따뜻한 색 「치명」)·초록 치유 숫자, 맞은 기호가 때린 쪽 반대로 2–3px 밀렸다 돌아옴,
+// 큰 타격·궁극기의 굵은 고리 섬광, 쓰러질 때 기호가 옅어지며 작아짐 (그 뒤 ✕). 궁극기 초상 컷인은 js/battle.js·css 가 띄운다 (.battle-stage.sym .cutin.ult)
 // 보기 전용이다. 전투 상태(st)는 읽기만 하고, 기호 쪽 기록은 모두 이 모듈의 Map/WeakSet 에 둔다 (유닛·투사체·효과 객체에 키를 붙이지 않는다).
 // 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 그림 파일은 두 가지만 읽는다: 지형 바닥(bg/battle/*)과 직업 상징물(ui/class_emblems).
 // 그림이 없거나 아직 안 불러졌으면 도형·역할 기호로 그린다.
@@ -40,6 +42,9 @@ const BattleSym = (() => {
   const AIDE_SILVER = '#d4d9e2';   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // 움직임 줄이기 (OS 설정): 밀림·떠오름·축소·판 섬광을 끄고 옅어짐만 남긴다
+  const reducedMotion = () => { try { return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+  const CRIT = '#ffb340', HURT_ALLY = '#ff8a9a';   // 치명 숫자(따뜻한 주황 금색), 아군이 받은 피해 숫자
   const hexOk = (h) => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h);
   const sx = (x) => PX0 + x * PSX;
   function rgba(hex, a) {
@@ -418,15 +423,68 @@ const BattleSym = (() => {
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
     let lastClock = null, scale = 0, layer = null, ring = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
+    // ── 타격감 (12-07) — 모두 보기 쪽 기록이다 (전투 상태·난수·틱은 건드리지 않는다) ──
+    const showNum = K.showNum || ((v) => Math.round(v));
+    // 보여 주는 수: 피해 'pop' 글자(battle.js)와 같은 눈금 — 능력치 전투(st.real)만 ×SHOW_K, 굴림 재생은 그대로
+    const disp = (v) => (st.real ? showNum(v) : Math.round(v));
+    const calm = reducedMotion();
+    let nums = [];                   // 떠오르는 숫자 { u, x, y, val, text, crit, heal, miss, score, t0, ox }
+    let narrow = false, numSeq = 0;  // narrow: 지난 그림이 좁은 화면이었나 (숫자 상한)
+    const kick = new Map();          // 맞은 유닛 → { dx, dy, k, t0 } 밀림 (화면 단위 방향)
+    const dieAt = new Map();         // 쓰러진 유닛 → 쓰러진 연출 시각 (옅어지며 작아짐)
+    const hpSeen = new Map();        // 유닛 → [hp, taken] 지난 틱 (치유량 = 체력 변화 + 받은 피해)
+    const healWin = new Map();       // 유닛 → { amt, t, fx } 0.3초 동안 모은 치유 (지속 회복은 치유 효과(heal fx)가 없으면 숫자를 띄우지 않는다)
+    let flashT = -9;                 // 궁극기 판 섬광 시각
+    const NUM_DUR = 0.8, MERGE = 0.35, DIE = 0.5, KICK = 0.24;
+    // 효과 자리(시뮬레이션 좌표)에 있는 유닛: 같은 틱에 밀었으면 바로 그 자리다. 없으면 가까운 유닛 (side 가 있으면 그 편만)
+    function unitAt(x, y, side) {
+      let best = null, bd = 36;
+      for (const u of st.units) {
+        if (side != null && u.side !== side) continue;
+        const d = (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y);
+        if (d < bd) { bd = d; best = u; if (d < 0.01) break; }
+      }
+      return best;
+    }
+    // 숫자 하나 더하기: 같은 유닛의 같은 종류 숫자가 막 떠 있으면 거기에 더한다 (연타·범위 연속 피해가 한 숫자로).
+    // 한꺼번에 떠 있는 수는 상한(넓은 화면 10, 좁은 화면 7) — 넘치면 가장 덜 중요한 것(빗나감 → 작은 피해 → 오래된 것)을 뺀다
+    function addNum(o, clock) {
+      nums = nums.filter((n) => clock - n.t0 < NUM_DUR);
+      if (!o.miss && o.u) {
+        const ex = nums.find((n) => n.u === o.u && n.heal === o.heal && !n.miss && clock - n.t0 < MERGE);
+        if (ex) {
+          ex.val += o.val; ex.crit = ex.crit || o.crit; ex.t0 = Math.max(ex.t0, clock - 0.12);
+          ex.score = Math.max(ex.score, o.score) + 2;
+          return;
+        }
+      }
+      const cap = narrow ? 7 : 10;
+      if (nums.length >= cap) {
+        let mi = 0;
+        nums.forEach((n, i) => { if (n.score < nums[mi].score || (n.score === nums[mi].score && n.t0 < nums[mi].t0)) mi = i; });
+        if (nums[mi].score > o.score) return;
+        nums.splice(mi, 1);
+      }
+      // 가로는 순서대로 −·0·+ 로 조금 비킨다 (난수 없이). 겹침은 그릴 때 줄을 바꿔 피한다
+      o.ox = ((numSeq++ % 3) - 1) * 5; o.t0 = clock;
+      nums.push(o);
+    }
+    function numScore(u, val, crit, heal, miss) {
+      if (miss) return -30;
+      const rel = u && u.maxHp ? clamp((100 * val) / Math.max(1, disp(u.maxHp)), 0, 30) : 5;
+      return (crit ? 50 : 0) + (heal ? 12 : 0) + (u && (u.captain || u.unique || u.boss || u.named) ? 18 : 0) + rel;
+    }
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
     function tick(clock) {
       for (const u of st.units) {
         if (!u.alive || u.fled) {
           trail.delete(u); vel.delete(u);
-          if (!u.alive && !downSeen.has(u)) { downSeen.add(u); fxs.push({ kind: 'down', x: u.x, y: u.y, r: radiusOf(u), t0: clock, dur: 0.6 }); }
+          if (!u.alive && !downSeen.has(u)) { downSeen.add(u); dieAt.set(u, clock); kick.delete(u); fxs.push({ kind: 'down', x: u.x, y: u.y, r: radiusOf(u), t0: clock, dur: 0.6 }); }
+          hpSeen.delete(u); healWin.delete(u);
           continue;
         }
+        if (downSeen.has(u)) { downSeen.delete(u); dieAt.delete(u); }   // 되살아남 (부활) — 다시 쓰러지면 다시 연출
         let tr = trail.get(u);
         if (!tr) trail.set(u, (tr = []));
         tr.push(u.x, u.y);
@@ -444,10 +502,30 @@ const BattleSym = (() => {
         const t0 = clock;
         if (f.kind === 'boom') fxs.push({ kind: 'area', x: f.x, y: f.y + 8, r: f.r, color: f.color, t0, dur: 0.8 });
         else if (f.kind === 'ring') fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: f.r, color: f.color, t0, dur: 1, soft: true });
-        else if (f.kind === 'heal') fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
+        else if (f.kind === 'heal') {
+          fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
+          const hu = unitAt(f.x, f.y + 14);
+          if (hu) { const w = healWin.get(hu); if (w) w.fx = true; else healWin.set(hu, { amt: 0, t: st.t, fx: true }); }
+        } else if (f.kind === 'pop') {
+          // 피해 숫자 (빗나감·회피 글자 포함). f.text 는 그림 보기와 같은 보여 주는 수 (st.real 이면 showNum)
+          const pu = unitAt(f.x, f.y + 18, f.ally ? 0 : 1), val = +f.text, miss = !!f.miss || !(val >= 0);
+          addNum({ u: pu, x: pu ? pu.x : f.x, y: pu ? pu.y : f.y + 18, val: miss ? 0 : val, text: miss ? f.text : '', crit: !!f.crit, heal: false, miss, ally: !!f.ally,
+            score: numScore(pu, val, !!f.crit, false, miss) }, clock);
+        }
         else if (f.kind === 'drain') fxs.push({ kind: 'drain', x: f.x, y: f.y, tx: f.tx, ty: f.ty, t0, dur: 0.5 });
         else if (f.kind === 'guard') fxs.push({ kind: 'guard', x: f.x, y: f.y, tx: f.tx, ty: f.ty, t0, dur: 0.45 });
-        else if (f.kind === 'hit') fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
+        else if (f.kind === 'hit') {
+          fxs.push({ kind: 'hit', x: f.x, y: f.y + 8, big: f.big, color: f.color, t0, dur: f.big ? 0.4 : 0.25 });
+          // 밀림: 맞은 기호를 때린 쪽(그 유닛을 노리는 가장 가까운 적, 없으면 때린 쪽이 바라본 방향)의 반대로
+          const v = unitAt(f.x, f.y + 8);
+          if (v && v.alive && !calm) {
+            let a = null, ad = Infinity;
+            for (const o of st.units) if (o.alive && o.side !== v.side && o.target === v) { const d = (o.x - v.x) * (o.x - v.x) + (o.y - v.y) * (o.y - v.y); if (d < ad) { ad = d; a = o; } }
+            const dx = a ? (v.x - a.x) * PSX : (f.dir || 1), dy = a ? (v.y - a.y) * PSY : 0, L = Math.hypot(dx, dy) || 1;
+            kick.set(v, { dx: dx / L, dy: dy / L, k: f.big ? 1.4 : 1, t0 });
+          }
+          if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: 0.32, r: v ? radiusOf(v) : 8 });
+        }
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
         else if (f.kind === 'ult') {
           // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
@@ -455,6 +533,8 @@ const BattleSym = (() => {
           // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
           const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 };
           fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
+          fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
+          flashT = t0;
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
           if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
           banners.push(ban);
@@ -469,6 +549,22 @@ const BattleSym = (() => {
       }
       for (const s of shotTrail.keys()) if (!flying.has(s)) shotTrail.delete(s);
       if (fxs.length > 400) fxs = fxs.slice(-300);
+      // 치유 숫자: 이번 틱에 오른 체력 + 받은 피해 = 치유량. 0.3초씩 모아 치유 효과가 있던 것만 「+n」
+      for (const u of st.units) {
+        if (!u.alive || u.fled) continue;
+        const prev = hpSeen.get(u), taken = u.taken || 0;
+        if (prev) {
+          const d = u.hp - prev[0] + (taken - prev[1]);
+          if (d > 1e-3) { const w = healWin.get(u); if (w) w.amt += d; else healWin.set(u, { amt: d, t: st.t, fx: false }); }
+          prev[0] = u.hp; prev[1] = taken;
+        } else hpSeen.set(u, [u.hp, taken]);
+        const w = healWin.get(u);
+        if (w && st.t - w.t >= 0.3) {
+          healWin.delete(u);
+          const v = disp(w.amt);
+          if (w.fx && v >= 1) addNum({ u, x: u.x, y: u.y, val: v, text: '', crit: false, heal: true, miss: false, ally: u.side === 0, score: numScore(u, v, false, true, false) }, clock);
+        }
+      }
     }
     // 스킬을 썼다: 기본기 근접은 짧은 타격선, 특기는 파동 + 이름표
     function used(u, i, clock) {
@@ -532,6 +628,17 @@ const BattleSym = (() => {
       const fighting = live.filter((u) => !u.g.routed);
       const shade = groupShades(st.groups);
       const R = (u) => radiusOf(u) * (big > 1 ? 1.12 : 1);
+      narrow = big > 1;
+      // 밀림 (맞은 기호): 0.05초에 밀려 나갔다가 빠르게, 끝은 천천히 제자리로. 휴대폰 판은 약 0.58배로 줄어 보이니 논리 4.5px ≈ 화면 2.6px
+      const kickMag = big > 1 ? 4.5 : 3;
+      const kickOf = (u) => {
+        const k = kick.get(u);
+        if (!k) return null;
+        const a = clock - k.t0;
+        if (a < 0 || a >= KICK) { if (a >= KICK) kick.delete(u); return null; }
+        const m = kickMag * k.k * (a < 0.05 ? a / 0.05 : ((KICK - a) / (KICK - 0.05)) ** 2);
+        return [k.dx * m, k.dy * m];
+      };
 
       // 판
       c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
@@ -620,10 +727,23 @@ const BattleSym = (() => {
         arrow(c, x0, y0, x1, y1, Math.min(7, 1.5 + bn * 1.3), rgba(SIDE[A.g.side].main, 0.5), 10 + bn);
       });
 
-      // 쓰러진 자리: ✕ (곧 옅어지지만 남는다 — 어디서 무너졌는지)
+      // 쓰러진 자리: ✕ (곧 옅어지지만 남는다 — 어디서 무너졌는지). 막 쓰러진 기호는 0.5초 동안 옅어지며 작아지고, ✕ 가 그 사이에 떠오른다 (12-07)
       st.units.forEach((u) => {
         if (u.alive) return;
-        const age = t - u.downAt, a = clamp(0.9 - age * 0.4, 0.3, 0.9), x = sx(u.x), y = sy(u.y), s = R(u) * 0.6;
+        const age = t - u.downAt, x = sx(u.x), y = sy(u.y), s = R(u) * 0.6;
+        const d0 = dieAt.get(u), dp = d0 == null ? 1 : clamp((clock - d0) / DIE, 0, 1);
+        if (dp < 1) {
+          const e = 1 - (1 - dp) * (1 - dp), shape = shapeOf(u), rr = R(u) * (calm ? 1 : 1 - 0.6 * e);
+          c.globalAlpha = 1 - e;
+          bodyPath(c, shape, x, y, rr);
+          c.fillStyle = dp < 0.18 ? '#ffffff' : shade.get(u.g) || SIDE[u.side].main; c.fill();
+          c.lineWidth = 1.5; c.strokeStyle = DARK; c.stroke();
+          const em = emblemOf(u), eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
+          const eCv = em && dp >= 0.18 ? emblemCanvas(em.id, em.i, Math.round(R(u) * eK * scale)) : null;
+          if (eCv) { const es = rr * eK; c.save(); bodyPath(c, shape, x, y, rr - 0.5); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(eCv, x - es / 2, y - es / 2, es, es); c.restore(); }
+        }
+        const a = clamp(0.9 - age * 0.4, 0.3, 0.9) * clamp((dp - 0.35) / 0.5, 0, 1);
+        if (a <= 0) { c.globalAlpha = 1; return; }
         c.globalAlpha = a;
         cross(c, x, y, s + 1, DARK, 5);
         cross(c, x, y, s, u.boss ? GOLD : SIDE[u.side].light, 2.5);
@@ -725,7 +845,7 @@ const BattleSym = (() => {
 
       // 유닛 기호: 모양(사람 ● / 괴물 ◆ / 우두머리 ⬢), 부대 색, 역할 기호, 체력 고리, 대장 별, 부관 은색 이중 테두리, 상태
       live.slice().sort((a, b) => a.y - b.y).forEach((u) => {
-        const x = sx(u.x), y = sy(u.y), r = R(u), shape = shapeOf(u), routed = u.g.routed;
+        const kk = kickOf(u), x = sx(u.x) + (kk ? kk[0] : 0), y = sy(u.y) + (kk ? kk[1] : 0), r = R(u), shape = shapeOf(u), routed = u.g.routed;
         const hidden = u.stealthUntil > t;   // 은신: 반투명 (적이 노리지 못한다)
         c.globalAlpha = routed ? 0.55 : hidden ? 0.38 : 1;
         // 체력 고리
@@ -833,6 +953,18 @@ const BattleSym = (() => {
           c.beginPath();
           for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); }
           c.stroke();
+        } else if (f.kind === 'flash') {
+          // 큰 타격·궁극기의 고리 섬광: 흰 원판이 번쩍 → 굵은 고리가 빠르게 퍼지며 가늘어진다 (궁극기는 금색 두 겹)
+          const u = f.u, on = u && u.alive && !u.fled, x = sx(on ? u.x : f.x), y = sy(on ? u.y : f.y), r = (u ? R(u) : f.r) + 2;
+          const reach = f.ult ? 46 : 16;
+          if (p < 0.2) { c.fillStyle = rgba('#ffffff', (f.ult ? 0.55 : 0.45) * (1 - p / 0.2)); c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill(); }
+          (f.ult ? [0, 0.18] : [0]).forEach((d) => {
+            const q = (p - d) / (1 - d);
+            if (q <= 0) return;
+            const eq = 1 - (1 - q) * (1 - q);
+            c.strokeStyle = rgba(q < 0.25 ? '#ffffff' : f.color, 0.95 * (1 - q)); c.lineWidth = (f.ult ? 6 : 4) * (1 - q) + 1;
+            c.beginPath(); c.arc(x, y, r + eq * reach, 0, Math.PI * 2); c.stroke();
+          });
         } else if (f.kind === 'heal') {
           const x = sx(f.x) + 8, y = sy(f.y) - 10 - p * 12, s = 5;
           c.globalAlpha = 1 - p;
@@ -923,6 +1055,42 @@ const BattleSym = (() => {
           placed.push({ x: bx, y: box.y, w: box.w + cs + 2, h: box.h });
         } else placed.push(box);
       });
+      // 궁극기 판 섬광: 판 전체가 0.3초 옅은 금빛으로 번쩍 (움직임 줄이기에서는 없음)
+      const fa = clock - flashT;
+      if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.16 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
+
+      // 피해·치유 숫자 (12-07): 맞은 기호 머리 위에서 톡 튀어 올라 천천히 뜨다가 옅어진다. 이름표·기호 위에 얹는다
+      // 보통 피해 흰색(아군이 받은 피해는 분홍), 치명은 크고 주황 금색 + 작은 「치명」, 치유 초록 「+n」, 빗나감·회피는 작은 회색 글자
+      nums = nums.filter((n) => clock - n.t0 < NUM_DUR);
+      if (nums.length) {
+        const base = big > 1 ? 17 : 12;
+        c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        // 숫자끼리 겹치면 (몰린 난전) 먼저 뜬 숫자는 제자리, 나중 숫자가 한두 줄 위(또는 아래)로 비킨다
+        const boxes = [];
+        const hit = (b) => boxes.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
+        nums.forEach((n) => {
+          const age = clock - n.t0, u = n.u, on = u && u.alive && !u.fled;
+          const kk = on ? kickOf(u) : null;
+          const x0 = sx(on ? u.x : n.x) + (kk ? kk[0] : 0) + n.ox, r = u ? R(u) : 8;
+          const rise = calm ? 4 : (age < 0.12 ? age / 0.12 : 1) * 9 + Math.max(0, age - 0.12) * 12;
+          const size = Math.round(base * (n.crit ? 1.35 : n.miss ? 0.8 : 1) * (n.crit && !calm && age < 0.12 ? 1.35 - (age / 0.12) * 0.35 : 1));
+          const str = n.miss ? n.text : n.heal ? `+${Math.round(n.val)}` : String(Math.round(n.val));
+          c.font = `bold ${size}px ${FONT}`;
+          const w = c.measureText(str).width + 4, h = size + (n.crit ? size * 0.55 : 0) + 2, topY = PITCH.y + h;
+          const y0 = Math.max(topY, sy(on ? u.y : n.y) - r - 3 - rise);
+          let y = y0, best = Infinity;
+          for (const dy of [0, -(size + 1), -2 * (size + 1), size + 1]) {
+            const yy = Math.max(topY, y0 + dy), area = hit({ x: x0 - w / 2, y: yy - h, w, h });
+            if (area < best) { best = area; y = yy; if (!area) break; }
+          }
+          boxes.push({ x: x0 - w / 2, y: y - h, w, h });
+          const col = n.miss ? '#c3c8cf' : n.heal ? HEAL : n.crit ? CRIT : n.ally ? HURT_ALLY : INK;
+          c.globalAlpha = age < NUM_DUR * 0.6 ? 1 : clamp(1 - (age - NUM_DUR * 0.6) / (NUM_DUR * 0.4), 0, 1);
+          label(c, str, x0, y, size, col, 'center');
+          if (n.crit) label(c, '치명', x0, y - size * 0.95, Math.round(size * 0.55), CRIT, 'center');
+        });
+        c.globalAlpha = 1;
+      }
       c.restore();   // 판 자르기 끝
 
       // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색

@@ -1,0 +1,617 @@
+#!/usr/bin/env node
+// 스카우팅 영입 P1 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8)
+//   node tools/sim/scout_test.js            — 고정 굴림 검사 (실패가 있으면 종료 코드 1)
+//   node tools/sim/scout_test.js --bot      — 덧붙여 스카우팅 판 봇 한 판(120일, 봇 scoutBot base)이 죽지 않고 영입하는지 (봇 판 위의 불변식은 node tools/sim/endings.js 1 100 scout)
+// 보는 것: 1주차 지원자(직업 5개 보장·신병·이번 주 기한), 띠가 늘 진짜 등급을 품고 폭이 그대로인가, 보이는/숨은 특성, 호가·뒷조사·수소문·스카우트 값,
+// 숙련병 스카우트(이틀 뒤·인원·Ls·승급 갈래·기한), 주간 갱신과 일지, 영입(침상·금화·대원 = 지원자), hireUnit 막힘, 같은 주 다시 만들어도 같은 목록,
+// Math.random 을 부르지 않음(호출 수 감시), 저장 왕복, 끈 판·옛 판에는 s.scout·s.scoutRule 이 없음, SCOUT_KNOBS 깊은 합치기
+'use strict';
+const vm = require('vm');
+const path = require('path');
+const { makeScript, mulberry } = require('./bot.js');
+
+let fails = 0, checks = 0;
+const check = (ok, msg) => { checks++; if (!ok) { fails++; console.log(`  FAIL ${msg}`); } return ok; };
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 판 하나: knobs = { unit, pace, scout } (켜진 스위치), seed
+function boot(knobs, seed = 7, extraPrelude = '') {
+  const store = {};
+  const rnd = mulberry(seed);
+  const M = Object.create(Math);
+  let calls = 0;
+  M.random = () => { calls++; return rnd(); };
+  const ctx = { localStorage: { setItem(k, v) { store[k] = v; }, getItem(k) { return store[k] == null ? null : store[k]; }, removeItem(k) { delete store[k]; } }, console, Math: M };
+  vm.createContext(ctx);
+  let pre = extraPrelude;
+  if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
+  if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
+  if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
+  makeScript([], pre).runInContext(ctx);
+  const G = ctx.Game;
+  G.devWorld = 2;
+  G.shadowBattle = false;
+  return { G, ctx, store, calls: () => calls };
+}
+// 세계 난수 호출 수를 세며 fn 을 돌린다
+const noRandom = (B, fn, msg) => { const c0 = B.calls(); const out = fn(); check(B.calls() === c0, `${msg}: Math.random ${B.calls() - c0}번`); return out; };
+const V = (B, expr) => vm.runInContext(expr, B.ctx);
+
+// ───── 1. 끈 판·옛 판 ─────
+{
+  const B = boot({});
+  B.G.newGame('battle');
+  B.G.chooseStarter(V(B, 'STARTER_CAPTAINS')[0]);
+  for (let i = 0; i < 20; i++) B.G.nextDay();
+  check(B.G.state.scoutRule === undefined && B.G.state.scout === undefined, '끈 판에 s.scoutRule·s.scout 가 없다');
+  check(B.G.hireUnit('warrior', false) != null, '끈 판 hireUnit 은 그대로 고용한다');
+}
+{
+  // 스위치는 켰지만 개성화 v2·rule 8 판이 아니면 스카우팅 판이 아니다
+  const B = boot({ scout: true });
+  B.G.newGame('battle');
+  check(!B.G.state.scoutRule && !B.G.state.scout, 'SCOUT_RULES.on 이라도 unitRule·paceRule 없는 판은 스카우팅 판이 아니다');
+  const B2 = boot({ unit: true, scout: true });
+  B2.G.newGame('battle');
+  check(!B2.G.state.scoutRule, 'paceRule 없는 개성화 판도 스카우팅 판이 아니다');
+  const B3 = boot({ unit: true, pace: true });
+  B3.G.newGame('battle');
+  check(!B3.G.state.scoutRule && !B3.G.state.scout, '시험판 조합(스카우트 끔)은 스카우팅 판이 아니다');
+}
+
+// ───── 2. 스카우팅 판 1주차 ─────
+const B = boot({ unit: true, pace: true, scout: true });
+const G = B.G;
+noRandom(B, () => 0, 'warm');
+{
+  // 새 게임에서 세계 난수를 몇 번 쓰는지: 스카우팅 판과 시험판 조합(끈 판)이 같아야 한다 (1주차 지원자는 소금 주사위)
+  const Boff = boot({ unit: true, pace: true });
+  Boff.G.newGame('battle');
+  G.newGame('battle');
+  check(Boff.calls() === B.calls(), `새 게임의 세계 난수 호출 수가 끈 판과 같다 (${B.calls()} / ${Boff.calls()})`);
+  check(eq(Boff.G.state.unitSalt, G.state.unitSalt), 'unitSalt 가 끈 판과 같다');
+}
+const s = G.state;
+check(s.scoutRule === 1, 's.scoutRule = 1');
+check(s.scout && Array.isArray(s.scout.list), 's.scout 가 있다');
+G.chooseStarter(V(B, 'STARTER_CAPTAINS')[1]);
+s.pendingReports = [];
+{
+  const L = s.scout.list;
+  check(L.length === 5, `1주차 본거지 지원자 5명 (${L.length})`);
+  check(eq(L.map((p) => p.cls).sort(), Object.keys(V(B, 'CLASSES')).sort()), '직업 5개가 하나씩');
+  check(L.every((p) => p.level === 1 && p.src === 'home' && p.until === 7 && !p.known && p.w === 2), '모두 Lv1 신병 · 7일까지 · 띠 폭 2');
+  check(L.every((p) => p.shown === Math.min(1, p.traits.length)), '보이는 특성 = 첫 칸 하나');
+  check(L.every((p) => p.origin === 'crownlands'), '출신 = 본거지 지역');
+  check(new Set(L.map((p) => p.name)).size === L.length, '지원자 이름이 겹치지 않는다');
+  check(G.scoutLevel() === 2 && G.scoutBase() === 69, `D1 Ls 2 · V 69 (${G.scoutLevel()} · ${G.scoutBase()})`);
+  check(G.scoutRefreshCost() === 30 && G.scoutSendCost() === 69, 'D1 다시 수소문 30 · 숙련병 스카우트 69');
+  check(L.every((p) => G.prospectInspectCost(p) === 15), 'D1 신병 뒷조사 15');
+  check(G.scoutCount() === 5, 'scoutCount = 목록 길이');
+}
+
+{
+  // 여러 판: 1주차 지원자 이름이 서로·대원과 겹치지 않고, 직업 5개가 늘 하나씩
+  let dup = 0, cls = 0;
+  for (let seed = 100; seed < 130; seed++) {
+    const Bn = boot({ unit: true, pace: true, scout: true }, seed);
+    Bn.G.newGame('battle');
+    const sn = Bn.G.state;
+    sn.gold = 999; Bn.G.scoutRefresh(); Bn.G.scoutRefresh();
+    const names = sn.scout.list.map((p) => p.name).concat(sn.mercs.map((m) => m.name));
+    if (new Set(names).size !== names.length) dup++;
+    if (new Set(sn.scout.list.filter((p) => p.src === 'home').map((p) => p.cls)).size !== 5) cls++;
+  }
+  check(dup === 0 && cls === 0, `30판: 이름 겹침 ${dup}판 · 직업 5개 아닌 판 ${cls}판`);
+}
+
+// ───── 3. 띠 불변식 (많이 만들어 본다) ─────
+{
+  const top = V(B, 'UNIT_RULES.grades.length') - 1;
+  let bad = 0, n = 0;
+  const pos = {};
+  for (const w of [0, 1, 2]) for (const lv of [1, 15, 35]) for (let i = 0; i < 400; i++) {
+    const p = G.makeProspect(V(B, `Stats.mix(91, ${w}, ${lv}, ${i})`), 'home', 'home', null, lv, w, 1);
+    const g = G.gvIndex(p.gv);
+    n++;
+    if (!(p.w === w && p.lo >= 0 && p.lo + p.w <= top && p.lo <= g && g <= p.lo + p.w)) bad++;
+    const b = G.prospectBand(p);
+    if (b.hi - b.lo !== w) bad++;
+    if (w) pos[`${w}:${g - p.lo}`] = (pos[`${w}:${g - p.lo}`] || 0) + 1;
+    if (lv > 10 && !p.adv) bad++;
+    if (lv > 20 && !p.mst) bad++;
+    if (lv <= 10 && (p.adv || p.mst)) bad++;
+    if (p.adv && !V(B, 'PROMOTIONS')[p.cls].some((o) => o.key === p.adv)) bad++;
+    if (p.mst && !V(B, 'MASTERS')[p.adv].some((o) => o.key === p.mst)) bad++;
+  }
+  check(bad === 0, `띠는 늘 진짜 등급을 품고 폭 그대로 · 승급 갈래 맞음 (${bad}/${n} 어긋남)`);
+  check([0, 1, 2].every((k) => pos[`2:${k}`] > 0) && [0, 1].every((k) => pos[`1:${k}`] > 0), `진짜 등급이 띠의 여러 자리에 온다 ${JSON.stringify(pos)}`);
+  s.scout.list = s.scout.list.filter((p) => p.src === 'home' && p.until === 7);   // 시험으로 만든 것 버림
+}
+
+// ───── 4. 보이는 값: 호가·주급·특성 ─────
+{
+  const R = V(B, 'UNIT_RULES');
+  const cat = (ks) => ks.reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
+  let bad = 0;
+  for (let i = 0; i < 300; i++) {
+    const lv = i % 3 === 0 ? 1 : 12 + (i % 30);
+    const p = G.makeProspect(V(B, `Stats.mix(77, ${i})`), 'home', 'home', null, lv, 2, i % 2 ? 1 : 99);
+    const vis = G.prospectTraits(p);
+    if (vis.shown.length + vis.hidden !== p.traits.length) bad++;
+    // 뒷조사 전 호가 = C 기준값 × 띠 안 등급 배율 평균 × 보이는 특성 catCost
+    let gm = 0; for (let g = p.lo; g <= p.lo + p.w; g++) gm += R.grades[g][2]; gm /= p.w + 1;
+    const base = G.wage({ role: 'unit', cls: p.cls, level: lv, trait: 'none' }) * (lv > 1 ? 3 : 2);
+    if (G.prospectAsk(p) !== Math.round(base * gm * cat(vis.shown))) bad++;
+    // 표시 주급은 보이는 특성만: 숨은 특성을 바꿔도 같다
+    const w0 = G.prospectWage(p);
+    const hid = p.traits.slice();
+    for (let k = vis.shown.length; k < p.traits.length; k++) p.traits[k] = 'spendthrift';
+    if (G.prospectWage(p) !== w0 || G.prospectAsk(p) !== Math.round(base * gm * cat(vis.shown))) bad++;
+    p.traits = hid;
+    // 뒷조사 뒤 = 실제 몸값 hireCost (영입한 대원의 hireCost 와 같다)
+    p.known = true; p.shown = p.traits.length;
+    const m = G.prospectUnit(p, true);
+    if (G.prospectAsk(p) !== G.hireCost(m)) bad++;
+    if (G.prospectWage(p) !== G.wage(m)) bad++;
+  }
+  // 상위 호환 없는 비교: 숨은 쪽이 나쁘면 띠 값이 더 비싸다는 것은 값이 아니라 식으로 본다 (위)
+  check(bad === 0, `호가·주급·특성 계산 (${bad} 어긋남)`);
+  s.scout.list = s.scout.list.filter((p) => p.src === 'home' && p.until === 7);
+}
+
+// ───── 5. 뒷조사·영입·다시 수소문 (세계 난수 없음) ─────
+{
+  s.gold = 5000;
+  const id0 = s.nextId, n0 = s.mercs.length;
+  const p = s.scout.list[0];
+  const ask0 = G.prospectAsk(p);
+  const prev = noRandom(B, () => G.prospectPreview(p), '카드 펼침');
+  check(s.nextId === id0 && s.mercs.length === n0, '카드 펼침은 nextId·명단을 바꾸지 않는다');
+  check(prev.name === p.name && prev.cls === p.cls && prev.gv === 60, '뒷조사 전 펼침 = 이름·직업 그대로, 성장률 기준값');
+  const g0 = s.gold;
+  noRandom(B, () => G.scoutInspect(p.key), '뒷조사');
+  check(s.gold === g0 - 15 && p.known && p.shown === p.traits.length, '뒷조사: 15 금화 · 다 보임');
+  check(G.prospectBand(p).lo === G.gvIndex(p.gv) && G.prospectBand(p).text.length === 1, '뒷조사 뒤 띠 = 한 글자');
+  check(G.scoutInspect(p.key) === undefined && s.gold === g0 - 15, '두 번 뒷조사하지 않는다');
+  const ask1 = G.prospectAsk(p);
+  const g1 = s.gold;
+  const m = noRandom(B, () => G.scoutHire(p.key), '영입');
+  check(!!m && s.gold === g1 - ask1, `영입: 호가만큼 (${ask0} → 뒷조사 뒤 ${ask1})`);
+  check(m.id === id0 && s.nextId === id0 + 1, '영입은 nextId 하나만 쓴다');
+  check(m.gv === p.gv && eq(G.traitsOf(m), p.traits) && m.name === p.name && m.morale === p.morale && m.look.skin === p.look.skin && m.origin === 'crownlands' && m.level === 1, '영입한 대원 = 지원자 (성장률·특성·이름·사기·외형·출신)');
+  check(!s.scout.list.some((x) => x.key === p.key), '영입한 지원자는 목록에서 빠진다');
+  check(s.scout.st.hire === 1 && s.scout.st.hireGold === ask1 && s.scout.st.inspect === 15, 'st 기록');
+  // 금화 부족 · 침상 가득
+  const q = s.scout.list[0];
+  s.gold = G.prospectAsk(q) - 1;
+  check(G.scoutHire(q.key) === undefined && s.scout.list.includes(q), '금화가 모자라면 영입하지 않는다');
+  s.gold = 5000;
+  const cap = G.capacity;
+  G.capacity = () => G.bedsUsed();
+  check(G.scoutHire(q.key) === undefined && s.scout.list.includes(q), '침상이 가득하면 영입하지 않는다');
+  G.capacity = cap;
+  // hireUnit 막힘
+  const n1 = s.mercs.length;
+  check(G.hireUnit('warrior', false) === undefined && G.hireUnit('mage', true) === undefined && s.mercs.length === n1, '스카우팅 판 hireUnit 은 막힌다');
+  // 다시 수소문
+  const g2 = s.gold, len = s.scout.list.length;
+  const add = noRandom(B, () => G.scoutRefresh(), '다시 수소문');
+  check(add && add.length === 3 && s.gold === g2 - 30 && s.scout.list.length === len + 3 && add.every((x) => x.level === 1 && x.src === 'refresh' && x.until === 7), '다시 수소문: 30 · 신병 3명 · 이번 주 기한');
+  noRandom(B, () => G.scoutRefresh(), '다시 수소문 2');
+  check(G.scoutRefresh() === undefined && s.scout.refresh === 2 && G.scoutRefreshLeft() === 0, '다시 수소문은 주 2번');
+  check(s.scout.st.fee === 60, `st.fee = 수소문 값 (${s.scout.st.fee})`);
+}
+
+// ───── 6. 같은 주 다시 만들어도 같은 목록 ─────
+{
+  const Bd = boot({ unit: true, pace: true, scout: true }, 5);
+  Bd.G.newGame('battle');
+  const sd = Bd.G.state, snap = JSON.stringify(sd.scout.list);
+  sd.scout.list = []; sd.scout.n = 0;
+  noRandom(Bd, () => Bd.G.scoutWeekly(true), '주간 목록 다시 만들기');
+  check(JSON.stringify(sd.scout.list) === snap, '같은 판·같은 주면 같은 목록 (다시 굴릴 수 없음)');
+  // 이름이 겹쳐 다시 뽑혀도 진실(직업·성장률·특성·띠·사기·외형)은 그대로
+  const truth = (L) => L.map((p) => JSON.stringify([p.cls, p.gv, p.traits, p.lo, p.morale, p.look]));
+  const t0 = truth(sd.scout.list);
+  sd.mercs.push(...sd.scout.list.map((p) => ({ name: p.name })));
+  sd.scout.list = []; sd.scout.n = 0;
+  Bd.G.scoutWeekly(true);
+  sd.mercs = sd.mercs.filter((m) => m.id != null);
+  check(eq(truth(sd.scout.list), t0), '이름이 다시 뽑혀도 진실은 같다');
+}
+
+// ───── 7. 숙련병 스카우트 ─────
+{
+  s.gold = 5000;
+  const fee = G.scoutSendCost(), lv = G.scoutLevel();
+  const job = noRandom(B, () => G.scoutSend('home'), '스카우트 보내기');
+  check(job && job.at === s.day + 2 && job.n === 2 && job.lv === lv && s.gold === 5000 - fee, `스카우트: 값 V(${fee}) · 이틀 뒤 · 2명 · Lv${lv}`);
+  check(G.scoutSend('home') === undefined && s.gold === 5000 - fee, '같은 주에 두 번 보내지 않는다');
+  check(G.scoutSentThisWeek('home') && G.scoutPending('home') === job, '보낸 표시·돌아오는 중');
+  const day0 = s.day;
+  noRandom(B, () => { s.day++; G.scoutDaily(); }, '하루 (도착 전)');
+  check(!s.scout.list.some((p) => p.src === 'send'), '하루 뒤에는 아직 오지 않는다');
+  noRandom(B, () => { s.day++; G.scoutDaily(); }, '도착');
+  const vets = s.scout.list.filter((p) => p.src === 'send');
+  check(vets.length === 2 && vets.every((p) => p.level === lv && p.w === 1 && p.until === day0 + 2 + 7 && p.shown === Math.max(0, p.traits.length - 1)), '이틀 뒤 숙련 지원자 2명 · 띠 폭 1 · 숨은 특성 하나 · 도착 + 7일');
+  check(!G.scoutPending('home') && s.scout.pending.length === 0, '도착하면 돌아오는 중이 끝난다');
+  check(vets.every((p) => G.prospectInspectCost(p) === Math.max(15, Math.round(0.35 * G.wage({ role: 'unit', cls: p.cls, level: p.level, trait: 'none' }) * 3))), '숙련 뒷조사 = max(15, 0.35 × C 기준값)');
+  s.day = day0;
+}
+
+// ───── 8. Ls 묶음 · 접수대 단계 ─────
+{
+  const co = G.ownCompanies()[0], crew = G.members(co).filter((m) => !G.isCaptain(m));
+  const old = crew.map((m) => m.level), oldRep = s.rep, oldDay = s.day;
+  crew.forEach((m) => { m.level = 30; });
+  const ceil = G.trainCeiling();
+  check(G.scoutLevel() === Math.max(2, Math.min(G.veteranLevel(), Math.floor(ceil) - 2, G.lateCap('vet'))), `Ls = min(veteranLevel, ⌊천장⌋ − 2) (${G.scoutLevel()}, 천장 ${ceil})`);
+  s.rep = 99999; s.day = 300;
+  const L2 = G.scoutLevel();
+  check(L2 <= Math.floor(ceil) - 2 && L2 >= 2, `후반에도 Ls ≤ 주력 평균 −4 (${L2})`);
+  check(G.scoutBase() === G.wage({ role: 'unit', level: L2, trait: 'none' }) * 3, 'V = Ls 주급 × 3');
+  crew.forEach((m, i) => { m.level = old[i]; }); s.rep = oldRep; s.day = oldDay;
+  const tv = s.facilities.tavern;
+  const tab = [0, 1, 2, 3, 4, 5].map((l) => { s.facilities.tavern = l; return [G.scoutHomeCount(), G.scoutHomeWidth(), G.scoutSendCount()]; });
+  s.facilities.tavern = tv;
+  check(eq(tab, [[5, 2, 2], [5, 2, 2], [6, 2, 2], [6, 2, 3], [7, 1, 3], [7, 1, 4]]), `접수대 단계별 (지원자·띠 폭·스카우트 인원) ${JSON.stringify(tab)}`);
+  const desc = V(B, 'FACILITIES.tavern.desc(4)');
+  check(/주간 지원자 7명/.test(desc) && /띠 한 칸 좁게/.test(desc) && /숙련병 스카우트 3명/.test(desc), `접수대 설명 (스카우팅 판): ${desc}`);
+}
+
+// ───── 9. 저장 왕복 ─────
+{
+  G.save();
+  const raw = B.store['pixel-guild-save-v4'];
+  const before = JSON.parse(raw);
+  check(G.load() === true, '불러오기');
+  check(eq(G.state.scout, before.scout) && G.state.scoutRule === 1, '저장 왕복: s.scout·s.scoutRule 그대로');
+  // 불러온 뒤 같은 지원자를 영입하면 불러오기 전과 같은 대원 (씨앗이 지원자에 적혀 있음)
+  const p = G.state.scout.list.find((x) => x.src === 'send') || G.state.scout.list[0];
+  const preview = JSON.stringify(G.prospectUnit(p, true), (k, v) => (k === 'id' ? undefined : v));
+  G.state.nextId -= 1;   // prospectUnit 이 쓴 번호 되돌림
+  G.state.gold = 99999;
+  const m = G.scoutHire(p.key);
+  check(JSON.stringify(m, (k, v) => (k === 'id' ? undefined : v)) === preview, '불러온 뒤 영입한 대원 = 같은 지원자로 만든 대원');
+  // 옛 저장(스카우트 없음)은 그대로 열린다
+  const Bo = boot({ unit: true, pace: true, scout: true });
+  const old = { ...before }; delete old.scout; delete old.scoutRule;
+  Bo.store['pixel-guild-save-v4'] = JSON.stringify(old);
+  check(Bo.G.load() === true && !Bo.G.state.scout && !Bo.G.state.scoutRule, '옛 저장은 스카우트 없이 그대로 열린다');
+  for (let i = 0; i < 10; i++) Bo.G.nextDay();
+  check(!Bo.G.state.scout, '옛 저장은 날을 넘겨도 s.scout 가 생기지 않는다');
+}
+
+// ───── 10. 주간 갱신과 일지 · 기한 ─────
+{
+  const B2 = boot({ unit: true, pace: true, scout: true }, 11);
+  const G2 = B2.G, s2 = (G2.newGame('battle'), G2.state);
+  G2.chooseStarter(V(B2, 'STARTER_CAPTAINS')[0]);
+  s2.pendingReports = [];
+  s2.gold = 3000;
+  G2.scoutRefresh();
+  const first = s2.scout.list.map((p) => p.key);
+  G2.scoutSend('home');
+  let arrived = null;
+  while (s2.day < 8) { G2.nextDay(); s2.pendingReports = []; if (!arrived && s2.scout.list.some((p) => p.src === 'send')) arrived = s2.day; }
+  check(arrived === 3, `1일에 보낸 스카우트는 3일에 온다 (${arrived})`);
+  check(!s2.scout.list.some((p) => first.includes(p.key)), '8일 정산에 지난주 본거지·수소문 지원자는 떠난다');
+  check(s2.scout.list.filter((p) => p.src === 'home').length === G2.scoutHomeCount() && s2.scout.refresh === 0 && s2.scout.wk === 1, '2주차 본거지 지원자 · 수소문 횟수 0');
+  check(s2.log.some((l) => l.day === 8 && /길드 접수대에 지원자 \d+명이, 상점에 새 물건이 들어왔습니다/.test(l.text)), '정산 일지가 사실 (지원자 n명)');
+  check(!s2.log.some((l) => l.day === 8 && l.text === '길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.'), '스카우팅 판에는 옛 문구가 없다');
+  check(s2.scout.list.filter((p) => p.src === 'send').length === 2, '스카우트 지원자는 정산에 떠나지 않는다');
+  check(!G2.scoutSentThisWeek('home') && G2.scoutSend('home'), '새 주에는 다시 보낼 수 있다');
+  while (s2.day < 11) { G2.nextDay(); s2.pendingReports = []; }
+  check(!s2.scout.list.some((p) => p.src === 'send' && p.until < s2.day) && s2.scout.st.expired === 2, `도착 + 7일이 지나면 떠난다 (expired ${s2.scout.st.expired})`);
+  check(s2.log.some((l) => /다른 일자리를 찾아 떠났습니다/.test(l.text)), '떠난 숙련 지원자 일지');
+  // 120일 동안 목록 상한
+  let maxLen = 0;
+  while (s2.day < 120 && !s2.over) { if (s2.day % 7 === 2) { s2.gold = Math.max(s2.gold, 5000); G2.scoutSend('home'); G2.scoutRefresh(); G2.scoutRefresh(); } G2.nextDay(); s2.pendingReports = []; maxLen = Math.max(maxLen, s2.scout.list.length); }
+  check(maxLen <= V(B2, 'SCOUT_RULES.listMax'), `목록은 ${V(B2, 'SCOUT_RULES.listMax')}명을 넘지 않는다 (최대 ${maxLen})`);
+}
+
+// ───── 11. SCOUT_KNOBS 깊은 합치기 ─────
+{
+  const Bk = boot({ scout: { on: true, send: { k: 1.3 } } });
+  const R = V(Bk, 'SCOUT_RULES');
+  check(R.on === true && R.send.k === 1.3 && eq(R.send.n, [2, 3, 4]) && R.send.days === 2 && R.home.n === 5, 'SCOUT_KNOBS 는 깊이 합친다');
+}
+
+// ───── 13. 길드 스태프 (P1.5, §5) — 상태·카드·뒷조사·고용·교체·해고·정산·효과 4역·시장 → 사무실 ─────
+{
+  const LIVE = ['secretary', 'trainer', 'medic', 'clerk'];
+  const FAC = { secretary: 'barracks', trainer: 'training', medic: 'infirmary', clerk: 'tavern' };
+  // 상태: 새 스카우팅 판만 s.staff = {}. 끈 판·시험판 조합·(c0) 짝·옛 저장에는 없다
+  {
+    const Bo = boot({});
+    Bo.G.newGame('battle'); Bo.G.chooseStarter(V(Bo, 'STARTER_CAPTAINS')[0]);
+    for (let i = 0; i < 15; i++) Bo.G.nextDay();
+    const so = Bo.G.state;
+    check(so.staff === undefined && Bo.G.staffFx('medic', 'march') === 0 && Bo.G.staffWageTotal() === 0, '끈 판: s.staff 없음 · staffFx 0 · 주급 0');
+    check(Bo.G.paydayTotal() === Bo.G.weeklyWageTotal() + Bo.G.weeklyUpkeepTotal() + Bo.G.backPayTotal(), '끈 판 paydayTotal 그대로');
+    check(Bo.G.marketFac() === 'tavern' && !/시장/.test(V(Bo, 'FACILITIES.barracks.desc(2)')), '끈 판: 시장은 길드 접수대 · 사무실 설명에 시장 없음');
+    const Bp = boot({ unit: true, pace: true });
+    Bp.G.newGame('battle');
+    check(Bp.G.state.staff === undefined, '시험판 조합(스카우트 끔)에 s.staff 없음');
+    const B0 = boot({ unit: true, pace: true, scout: { on: true, staff: { on: false } } });
+    B0.G.newGame('battle');
+    check(B0.G.state.scoutRule === 1 && B0.G.state.staff === undefined && V(B0, 'SCOUT_RULES.staff.wage[2]') === 550, '(c0) 짝: 스카우팅 판이지만 s.staff 없음 (깊은 합치기로 다른 값 그대로)');
+  }
+  // 데이터
+  const ROLES = V(B, 'STAFF_ROLES'), GR = V(B, 'STAFF_GRADES');
+  check(eq(Object.keys(ROLES), ['keeper', 'secretary', 'trainer', 'medic', 'clerk', 'informant', 'merchant']), 'STAFF_ROLES 7역 (v3 키)');
+  check(eq(Object.values(ROLES).map((r) => r.fac), ['dorm', 'barracks', 'training', 'infirmary', 'tavern', 'board', 'forge']), '시설마다 한 자리');
+  check(eq(Object.values(ROLES).map((r) => r.name), ['관리인', '비서', '사범', '의무관', '접수원', '정보상', '전속상인']), '역할 이름 (v3)');
+  check(eq(GR, ['견습', '숙련', '명인']) && eq(V(B, 'SCOUT_RULES.staff.wage'), [50, 200, 550]) && [0, 1, 2].map((g) => G.staffFeeOf(g)).join() === '200,800,2200', '등급·주급 50/200/550·계약금 ×4');
+  check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), 'P1.5 효과 4역');
+  const tx = [G.staffText('trainer', 1), G.staffText('trainer', 0, 1), G.staffText('medic', 2), G.staffText('secretary', 0), G.staffText('clerk', 0, 1), G.staffText('clerk', 2)];
+  check(eq(tx, ['천장 아래 훈련 경험치 +20%', '천장 아래 훈련 경험치 +10~20%', '부상 회복 +45% · 출정 피로 −12% (의무실과 합쳐 최대 50%)',
+    '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 카드 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
+  check(G.staffText('secretary', 0, 1) === '새 얼굴 결속도 −6 → −4~−2 · 창설 결속도 20 → 25~30 · 카드 남은 날 +1~2일' && G.staffText('secretary', 2).startsWith('새 얼굴 결속도 −6 → 0 · 창설 결속도 20 → 35'),
+    `비서 글: 화면 이름 「결속도」·기준값 (${G.staffText('secretary', 0, 1)})`);
+
+  const Bs = boot({ unit: true, pace: true, scout: true }, 21);
+  const Gs = Bs.G;
+  Gs.newGame('battle');
+  Gs.chooseStarter(V(Bs, 'STARTER_CAPTAINS')[0]);
+  const ss = Gs.state;
+  ss.pendingReports = [];
+  check(eq(ss.staff, {}) && !(ss.scout.staffCards || []).length, '새 스카우팅 판: s.staff = {} · 1주차(랭크 F) 스태프 카드 없음');
+  check(Gs.marketFac() === 'barracks', '스카우팅 판: 시장은 사무실');
+  // 시장 → 사무실: 2 + ⌊사무실 / 2⌋ (최대 4곳), 접수대 단계와 무관
+  {
+    const f0 = { ...ss.facilities };
+    const tab = [0, 1, 2, 3, 4].map((l) => { ss.facilities.barracks = l; ss.facilities.tavern = 5; return Gs.marketCount(); });
+    check(eq(tab, [2, 2, 3, 3, 4]), `시장 곳 수 = 2 + ⌊사무실/2⌋ ${JSON.stringify(tab)}`);
+    ss.facilities.barracks = 4;
+    noRandom(Bs, () => 0, 'warm');
+    Gs.refreshMarket();
+    check(ss.market.length === 4, '사무실 4단계 → 시장 4곳');
+    check(/외부 용병단 시장 4곳/.test(V(Bs, 'FACILITIES.barracks.desc(4)')) && !/시장/.test(V(Bs, 'FACILITIES.tavern.desc(5)')), '스카우팅 판: 시장 줄은 사무실 설명에만');
+    Object.assign(ss.facilities, f0);
+  }
+  // 카드: 랭크 E+ 본거지 주간 1장, 시설 0단계 역할은 안 나옴, 같은 주 다시 불러도 같은 카드
+  const rk = Gs.rankIndex;
+  const setRank = (i) => { Gs.rankIndex = () => i; };
+  setRank(1);
+  ss.facilities.training = 1;
+  noRandom(Bs, () => Gs.scoutWeekly(), '주간 목록 (스태프 카드)');
+  let cards = ss.scout.staffCards;
+  check(cards.length === 1 && cards[0].role === 'trainer' && cards[0].from === 'home' && cards[0].g === 0 && cards[0].known && cards[0].until === Gs.scoutWeekEnd(), `랭크 E: 견습 카드 1장, 열린 자리(훈련장)만 ${JSON.stringify(cards.map((c) => [c.role, c.g, c.until]))}`);
+  const snap = JSON.stringify(cards);
+  Gs.scoutWeekly();
+  check(JSON.stringify(ss.scout.staffCards.map((c) => ({ ...c, key: 0 }))) === JSON.stringify(JSON.parse(snap).map((c) => ({ ...c, key: 0 }))), '같은 주 다시 불러도 같은 카드 1장');
+  ss.facilities.training = 0;
+  ss.scout.staffCards = [];
+  Gs.scoutWeekly();
+  check(ss.scout.staffCards.length === 0, '열린 자리가 없으면 카드 없음');
+  setRank(0);
+  Object.values(FAC).forEach((f) => { ss.facilities[f] = 1; });
+  ss.facilities.dorm = 3; ss.facilities.board = 3; ss.facilities.forge = 3;
+  Gs.scoutWeekly();
+  check(ss.scout.staffCards.length === 0, '랭크 F: 카드 없음');
+  // 많이 만들어 본다: 역할은 효과 4역만, 4역 모두 나옴, 띠는 진짜 등급을 품음, 이름이 대원·지원자와 겹치지 않음
+  {
+    const seen = {}; let bad = 0;
+    for (let i = 0; i < 400; i++) {
+      const lo = i % 3 === 2 ? 1 : 0, hi = Math.min(2, lo + (i % 2));
+      const c = Gs.makeStaffCard(V(Bs, `Stats.mix(55, ${i})`), 'home', 'home', lo, hi);
+      seen[c.role] = (seen[c.role] || 0) + 1;
+      if (!LIVE.includes(c.role) || c.g < lo || c.g > hi || c.known !== (lo === hi)) bad++;
+      const b = Gs.staffBand(c);
+      if (!c.known && (b.lo !== lo || b.hi !== hi || b.text !== `${GR[lo]}~${GR[hi]}`)) bad++;
+    }
+    check(bad === 0 && LIVE.every((k) => seen[k] > 40), `카드 역할 = 4역만 · 띠 맞음 ${JSON.stringify(seen)} (${bad} 어긋남)`);
+  }
+  // 빈 자리·높일 자리 ×3: 사범만 명인으로 차 있고 띠가 견습이면 사범 몫은 1/(1+3×3)
+  {
+    ss.staff.trainer = { name: '시험', look: {}, g: 2, wage: 550, origin: 'crownlands', day: 1, from: 'home' };
+    let tr = 0;
+    for (let i = 0; i < 1000; i++) if (Gs.makeStaffCard(V(Bs, `Stats.mix(56, ${i})`), 'home', 'home', 0, 0).role === 'trainer') tr++;
+    check(tr > 60 && tr < 150, `찬 자리(높일 수 없음)는 뽑기 ×1, 나머지 ×3 (사범 ${tr}/1000, 기대 100)`);
+    // 화면: 띠 끝이 지금 등급 이하인 카드는 「나아지지 않음」 — 배지 수(staffCardCount)에서 빠진다
+    const up = Gs.makeStaffCard(V(Bs, 'Stats.mix(56, 9001)'), 'home', 'home', 0, 0);
+    up.role = 'trainer'; up.until = ss.day + 3; ss.scout.staffCards = [up];
+    check(!Gs.staffCardUp(up) && Gs.staffCardCount() === 0, '사범 명인 자리에 견습 카드: 나아지지 않음 · 배지 0');
+    ss.staff.trainer.g = 0;
+    check(!Gs.staffCardUp(up) && Gs.staffCardCount() === 0, '같은 등급(견습 → 견습)도 배지 0');
+    up.hi = 1; up.known = false;
+    check(Gs.staffCardUp(up) && Gs.staffCardCount() === 1, '띠 끝이 높으면(견습~숙련) 배지 1');
+    delete ss.staff.trainer;
+    up.hi = 0;
+    check(Gs.staffCardUp(up) && Gs.staffCardCount() === 1, '빈 자리면 배지 1');
+    ss.scout.staffCards = [];
+  }
+  // 숙련병 스카우트 카드 35%
+  {
+    let n = 0;
+    setRank(3);
+    for (let wk = 0; wk < 400; wk++) { const c = Gs.staffScoutSend({ site: 'home', wk }); if (c) { n++; if (c.g !== 1 || c.until !== ss.day + Gs.scoutKeep()) n = -9999; } }
+    check(n > 110 && n < 170, `돌아온 스카우트의 스태프 카드 ≈ 35% (${n}/400, 랭크 C = 숙련)`);
+    ss.scout.staffCards = [];
+  }
+  // 뒷조사·고용·교체·해고 (세계 난수 없음)
+  setRank(2);
+  ss.gold = 20000;
+  const card = (lo, hi, i) => { const c = Gs.makeStaffCard(V(Bs, `Stats.mix(57, ${i})`), 'home', 'home', lo, hi); c.until = ss.day + 3; Gs.staffAddCard(c); return c; };
+  {
+    let c = card(0, 1, 1);
+    check(Gs.staffAsk(c) === 500 && Gs.staffInspectCost(c) === 175 && eq(Gs.staffWageRange(c), { lo: 50, hi: 200 }) && Gs.staffDaysLeft(c) === 4, '견습~숙련: 계약 500 · 뒷조사 175 · 주급 50–200 · 남은 날');
+    const g0 = ss.gold;
+    noRandom(Bs, () => Gs.staffInspect(c.key), '스태프 뒷조사');
+    check(c.known && ss.gold === g0 - 175 && Gs.staffAsk(c) === Gs.staffFeeOf(c.g) && Gs.staffBand(c).text === GR[c.g], '뒷조사: 175 · 정확한 등급·계약금');
+    check(Gs.staffInspect(c.key) === undefined && ss.gold === g0 - 175, '두 번 뒷조사하지 않는다');
+    const c2 = card(1, 2, 2);
+    check(Gs.staffAsk(c2) === 1500 && Gs.staffInspectCost(c2) === 525, '숙련~명인: 계약 1,500 · 뒷조사 525');
+    // 시설 0단계면 고용 못 함
+    const fac = ROLES[c.role].fac, lv = ss.facilities[fac];
+    ss.facilities[fac] = 0;
+    check(Gs.scoutHireStaff(c.key) === undefined && Gs.staffFind(c.key), '시설 0단계: 고용 못 함');
+    ss.facilities[fac] = lv;
+    const gold1 = ss.gold; ss.gold = Gs.staffAsk(c) - 1;
+    check(Gs.scoutHireStaff(c.key) === undefined, '금화가 모자라면 고용 못 함');
+    ss.gold = gold1;
+    const p = noRandom(Bs, () => Gs.scoutHireStaff(c.key), '스태프 고용');
+    check(p && ss.staff[c.role] === p && p.g === c.g && p.wage === [50, 200, 550][c.g] && p.name === c.name && ss.gold === gold1 - Gs.staffFeeOf(c.g) && !Gs.staffFind(c.key), '고용: 계약금 · 자리 · 카드 빠짐');
+    check(ss.log[0].text.includes(`${ROLES[c.role].name} ${c.name}(${GR[c.g]})`) && ss.log[0].text.includes('고용했습니다'), `고용 일지: ${ss.log[0].text}`);
+    // 교체: 같은 역할 카드 (띠 평균 값으로 — 뒷조사 없이)
+    let c3 = null;
+    for (let i = 10; i < 200 && !c3; i++) { const x = Gs.makeStaffCard(V(Bs, `Stats.mix(58, ${i})`), 'home', 'home', 2, 2); if (x.role === c.role) { x.until = ss.day + 3; Gs.staffAddCard(x); c3 = x; } }
+    const gold2 = ss.gold;
+    const p3 = Gs.scoutHireStaff(c3.key);
+    check(p3 && ss.staff[c.role] === p3 && p3.g === 2 && ss.gold === gold2 - 2200 && ss.log.some((l) => /자리를 내주고 떠났습니다/.test(l.text)) && ss.scout.st.staffSwap === 1, '교체: 옛 사람 떠남 · 명인 2,200');
+    // 해고
+    check(Gs.staffDismiss(c.role) && !ss.staff[c.role] && /내보냈습니다/.test(ss.log[0].text) && ss.gold === gold2 - 2200, '내보내기: 공짜 · 자리 빔');
+    check(Gs.staffDismiss(c.role) === undefined, '빈 자리는 내보낼 수 없다');
+    ss.scout.staffCards = [];
+  }
+  // 효과: 자리 사람 g 로 바로 넣어 본다
+  const put = (role, g) => { ss.staff[role] = { name: `${role}${g}`, look: {}, g, wage: [50, 200, 550][g], origin: 'crownlands', day: ss.day, from: 'home' }; };
+  {
+    // 효과 없는 역할 (P2): 넣어도 0
+    put('keeper', 2); put('informant', 2); put('merchant', 2);
+    check(Gs.staffFx('keeper', 'rest') === 0 && Gs.staffFx('informant', 'slots') === 0 && Gs.staffFx('merchant', 'shelf') === 0, '관리인·정보상·전속상인은 P1.5 에서 효과 0');
+    check(Gs.staffSeatLine('dorm') === null && Gs.staffSeatLine('forge') === null, '효과 없는 역할은 시설 줄 없음');
+    delete ss.staff.keeper; delete ss.staff.informant; delete ss.staff.merchant;
+    // 의무관: 출정 피로 (의무실과 합쳐 상한 0.5)
+    ss.facilities.infirmary = 5;
+    const m0 = Gs.marchFatigue(5);
+    put('medic', 2);
+    const m2 = Gs.marchFatigue(5);
+    ss.facilities.infirmary = 1; put('medic', 0);
+    const m1 = Gs.marchFatigue(5);
+    ss.facilities.infirmary = 0;
+    const mz = Gs.marchFatigue(5);
+    check(m0 === 27 && m2 === 23 && m1 === 40 && mz === 45, `출정 피로 45: 의무실5 ${m0} → +명인 ${m2} (상한 50%) · 의무실1+견습 ${m1} · 의무실 0 ${mz} (자리 닫힘)`);
+    check(Gs.staffSeatLine('infirmary').kind === 'closed', '의무실 0단계: 자리 닫힘 줄');
+    ss.facilities.infirmary = 1;
+    check(Gs.staffSeatLine('infirmary').kind === 'on' && /상주: 의무관/.test(Gs.staffSeatLine('infirmary').text), `상주 줄: ${Gs.staffSeatLine('infirmary').text}`);
+    delete ss.staff.medic;
+    check(Gs.staffSeatLine('infirmary').kind === 'empty', '빈 자리 줄');
+    // 사범: 천장 아래·대장 아닌 대원만
+    ss.facilities.training = 3;
+    const crew = ss.mercs.find((m) => !Gs.isCaptain(m)), capt = ss.mercs.find((m) => Gs.isCaptain(m));
+    const ceil = crew.level + 5;
+    const x0 = Gs.trainXpOf(crew, ceil), c0 = Gs.trainXpOf(capt, capt.level + 5), above0 = Gs.trainXpOf(crew, crew.level);
+    put('trainer', 1);
+    const x1 = Gs.trainXpOf(crew, ceil), c1 = Gs.trainXpOf(capt, capt.level + 5), above1 = Gs.trainXpOf(crew, crew.level);
+    check(Math.abs(x1 - x0 * 1.2) <= 1 && c1 === c0 && above1 === above0, `사범 숙련: 천장 아래 ×1.2 (${x0} → ${x1}) · 대장·천장 위 그대로`);
+    delete ss.staff.trainer;
+    // 비서: 창설 응집력 · 새 얼굴 응집력 · 카드 남은 날
+    put('secretary', 1);
+    ss.facilities.barracks = 4;
+    const co = Gs.createCompany();
+    check(co && co.cohesion === 30, `비서 숙련: 창설 응집력 30 (${co && co.cohesion})`);
+    co.wins = 1; co.cohesion = 50;
+    const spare = ss.mercs.find((m) => !Gs.isCaptain(m) && m.companyId != null && m.status !== 'quest');
+    Gs.assign(spare.id, co.id, 'member');
+    check(spare.companyId === co.id && co.cohesion === 48, `비서 숙련: 새 얼굴 응집력 −2 (${co.cohesion})`);
+    check(Gs.scoutKeep() === 9, '비서 숙련: 카드 남은 날 +2');
+    put('secretary', 2);
+    Gs.assign(spare.id, null); co.cohesion = 50; Gs.assign(spare.id, co.id, 'member');
+    check(co.cohesion === 50, `비서 명인: 새 얼굴 응집력 그대로 (${co.cohesion})`);
+    delete ss.staff.secretary;
+    Gs.assign(spare.id, null); co.cohesion = 50; Gs.assign(spare.id, co.id, 'member');
+    check(co.cohesion === 44, `비서 없음: −6 그대로 (${co.cohesion})`);
+    // 접수원
+    ss.facilities.tavern = 1;
+    const base = [Gs.scoutHomeCount(), Gs.scoutHomeWidth(), Gs.scoutSendCount()];
+    const ck = [0, 1, 2].map((g) => { put('clerk', g); return [Gs.scoutHomeCount(), Gs.scoutHomeWidth(), Gs.scoutSendCount()]; });
+    ss.facilities.tavern = 5;
+    const top = [Gs.scoutHomeCount(), Gs.scoutHomeWidth(), Gs.scoutSendCount()];
+    delete ss.staff.clerk;
+    check(eq(base, [5, 2, 2]) && eq(ck, [[6, 2, 2], [6, 1, 2], [7, 1, 3]]) && eq(top, [7 + 2, 1, 5]), `접수원 (지원자·띠 폭·스카우트) 없음 ${JSON.stringify(base)} · 견습/숙련/명인 ${JSON.stringify(ck)} · 접수대 5+명인 ${JSON.stringify(top)}`);
+  }
+  // 의무관 회복: 같은 시드 두 판에서 하루 회복량 비 = (1 + 0.5L + 0.3) / (1 + 0.5L)
+  {
+    const heal = (withMedic) => {
+      const Bh = boot({ unit: true, pace: true, scout: true }, 33);
+      Bh.G.newGame('battle'); Bh.G.chooseStarter(V(Bh, 'STARTER_CAPTAINS')[0]);
+      const sh = Bh.G.state, m = sh.mercs.find((x) => !Bh.G.isCaptain(x));
+      sh.facilities.infirmary = 2;
+      if (withMedic) sh.staff.medic = { name: 'x', look: {}, g: 1, wage: 200, origin: 'crownlands', day: 1, from: 'home' };
+      m.status = 'injured'; m.injury = 500;
+      Bh.G.nextDay();
+      return 500 - m.injury;
+    };
+    const h0 = heal(false), h1 = heal(true);
+    check(h0 > 0 && Math.abs(h1 / h0 - 2.3 / 2) < 1e-9, `의무관 숙련 회복: ${h0} → ${h1} (×${(h1 / h0).toFixed(3)}, 기대 1.15)`);
+  }
+  // 정산: 스태프 먼저 (주급 큰 순서), 못 받으면 빚 없이 떠남
+  {
+    ss.staff = {};
+    put('medic', 2); put('trainer', 1); put('clerk', 0);
+    ss.facilities.training = 1; ss.facilities.tavern = 1; ss.facilities.infirmary = 1;
+    check(Gs.staffWageTotal() === 800 && Gs.paydayTotal() === Gs.weeklyWageTotal() + Gs.weeklyUpkeepTotal() + Gs.backPayTotal() + 800, 'paydayTotal 에 스태프 주급');
+    check(Gs.memberPaydayTotal() === Gs.paydayTotal() - 800, 'memberPaydayTotal = 단원 몫 (유예 안내가 견주는 값)');
+    check(eq(Gs.staffSummary(), { n: 3, max: 4, wage: 800 }), `staffSummary ${JSON.stringify(Gs.staffSummary())}`);
+    const need = 1000;
+    ss.gold = need + 300;
+    const paid = noRandom(Bs, () => Gs.staffPayday(need), '스태프 정산');
+    check(paid === 250 && ss.gold === need + 50 && !ss.staff.medic && ss.staff.trainer && ss.staff.clerk && ss.scout.st.staffLeft === 1, `금화 − need = 300: 의무관(550) 떠남 · 사범·접수원 지급 (paid ${paid})`);
+    check(ss.log.some((l) => /의무관 medic2(이|가) 급료를 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250 지급/.test(ss.log[0].text), '정산 일지');
+    ss.gold = need - 10;
+    const paid2 = Gs.staffPayday(need);
+    check(paid2 === 0 && ss.gold === need - 10 && eq(ss.staff, {}), '금화 < need: 모두 떠나고 금화 그대로 (빚 없음)');
+    // 정산 날 통째로: 스태프가 떠나도 대원 쪽은 그대로 돈다
+    put('trainer', 1);
+    ss.gold = Gs.paydayTotal() - 100;
+    const nm = ss.mercs.length;
+    Gs.weeklyPayday();
+    check(!ss.staff.trainer && ss.mercs.length === nm && ss.gold >= 0, `정산 날: 스태프만 떠나고 대원은 다 받음 (금화 ${ss.gold})`);
+    put('trainer', 1);
+    ss.gold = 99999;
+    const g3 = ss.gold, tot = Gs.paydayTotal();
+    Gs.weeklyPayday();
+    check(ss.staff.trainer && ss.gold === g3 - tot, `넉넉한 정산: 대원 + 스태프 = paydayTotal (${tot})`);
+  }
+  // 저장 왕복 · 옛 저장
+  {
+    const c = card(0, 1, 9);
+    Gs.save();
+    const raw = JSON.parse(Bs.store['pixel-guild-save-v4']);
+    check(Gs.load() === true && eq(Gs.state.staff, raw.staff) && eq(Gs.state.scout.staffCards, raw.scout.staffCards) && Gs.staffFind(c.key), '저장 왕복: s.staff · 스태프 카드');
+    const Bo = boot({ unit: true, pace: true, scout: true });
+    const old = { ...raw }; delete old.staff; delete old.scout.staffCards; delete old.scout.sid;
+    Bo.store['pixel-guild-save-v4'] = JSON.stringify(old);
+    check(Bo.G.load() === true && Bo.G.state.scoutRule === 1 && !Bo.G.state.staff, 'P1 스카우팅 저장(스태프 없음)은 그대로 열린다');
+    for (let i = 0; i < 15; i++) { Bo.G.nextDay(); Bo.G.state.pendingReports = []; }
+    check(!Bo.G.state.staff && !Bo.G.state.scout.staffCards, 'P1 저장은 날을 넘겨도 스태프가 생기지 않는다');
+  }
+  Gs.rankIndex = rk;
+  // 120일 판: 스태프 카드가 나오고(랭크 E+), 고용·정산이 돌고, 세계 난수 수는 카드·고용·정산에 쓰이지 않는다 (위 noRandom) — 상한 listMax
+  {
+    const B5 = boot({ unit: true, pace: true, scout: true }, 41);
+    const G5 = B5.G, s5 = (G5.newGame('battle'), G5.state);
+    G5.chooseStarter(V(B5, 'STARTER_CAPTAINS')[0]);
+    s5.pendingReports = [];
+    Object.keys(s5.facilities).forEach((k) => { s5.facilities[k] = 2; });
+    let seenCards = 0, maxCards = 0, hired = 0;
+    while (s5.day < 120 && !s5.over) {
+      s5.rep = Math.max(s5.rep, 300);
+      if (s5.day % 7 === 3) { s5.gold = Math.max(s5.gold, 8000); G5.scoutSend('home'); }
+      const cs = s5.scout.staffCards || [];
+      seenCards = Math.max(seenCards, s5.scout.sid || 0); maxCards = Math.max(maxCards, cs.length);
+      if (cs.length && s5.gold > 3000) { const c = cs[0]; if (G5.scoutHireStaff(c.key)) hired++; }
+      G5.nextDay(); s5.pendingReports = [];
+    }
+    check(seenCards >= 10 && hired >= 3 && maxCards <= V(B5, 'SCOUT_RULES.staff.listMax'), `120일: 카드 ${seenCards}장 · 고용 ${hired} · 최대 ${maxCards}장`);
+    check(s5.log.some((l) => /스태프 주급 \d+ 지급/.test(l.text)), '120일: 스태프 정산 일지');
+    check(Object.keys(s5.staff).every((k) => LIVE.includes(k)), '고용한 역할은 4역뿐');
+  }
+}
+
+// ───── 12. 봇 한 판 (선택) ─────
+if (process.argv.includes('--bot')) {
+  const { execFileSync } = require('child_process');
+  const env = { ...process.env, SIM_UNIT_KNOBS: '{"on":true}', SIM_PACE_KNOBS: '{"on":true}', SIM_SCOUT_KNOBS: '{"on":true}', SIM_JSON: '1' };
+  let ok = true, out = '';
+  try { out = execFileSync('node', [path.join(__dirname, 'bot.js'), '1', '120'], { env, encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (e) { ok = false; out = String(e.stderr || e); }
+  check(ok && out.trim().length > 0, `스카우팅 판 봇 120일이 돈다${ok ? '' : `: ${out.slice(0, 400)}`}`);
+  const J = ok ? JSON.parse(out)[0].scout : null;
+  check(!!J && J.hire > 0 && J.lastFill > 0, `봇이 지원자 목록에서 영입한다 (${J ? `영입 ${J.hire}, 마지막 채우기 D${J.lastFill}` : '-'})`);
+}
+
+console.log(`scout_test: ${checks - fails}/${checks} ok${fails ? `, ${fails} FAIL` : ''}`);
+process.exit(fails ? 1 : 0);

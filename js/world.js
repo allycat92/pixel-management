@@ -13,7 +13,7 @@ const FACTIONS = {
   north: {
     name: '북부 귀족 연합', short: '북부', color: '#6b3d7a', accent: '#c9c2b8', strength: 70, unitName: '공작가 기사단',
     desc: '발렌 공작가를 중심으로 뭉친 북부 귀족들. 왕권 강화에 반발하며 자치를 요구한다.',
-    perk: { key: 'recruit', desc: '모집소 지원자 레벨 +2' },
+    perk: { key: 'recruit', desc: '숙련 지원자 레벨 +2' },
     soldier: { skins: ['#f5d6b8', '#f2c9a0'], hairs: ['#c9c2b8', '#e3c565', '#2b1d14'], classes: ['warrior', 'warrior', 'archer', 'cleric'] },
   },
   cities: {
@@ -150,7 +150,7 @@ const FACTION_LOANS = {
     { at: 75, base: 'leather', name: '붉은 모래 전사 갑옷', bonus: { hp: 24, dex: 8 } },
   ],
 };
-// 평판 60 이상이면 매주 세력 정예 용병이 모집소에 온다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
+// 평판 60 이상이면 매주 세력 정예 용병이 길드 접수대에 온다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
 const ELITE_AT = 60;
 const ELITE_LEVEL_BONUS = { elves: 4 }; // 엘프 정예는 수백 년을 산 숙련자다
 const FACTION_TRAITS = { crown: 'royalguard', north: 'northknight', cities: 'broker', church: 'blessed', elves: 'sylvan', clans: 'warcry' };

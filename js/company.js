@@ -2,7 +2,7 @@
 'use strict';
 
 // 용병단은 소수 정예다: 용병대장 1 + 부관 1 + 대원 3명 = 5명 (주인 2026-12-02 「추천대로」, docs/plans/2026-12-02_company5_captain_lieutenant.md §1)
-// 병영 단계와 상관없이 처음부터 다섯 자리가 열린다 (병영은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
+// 사무실(옛 병영) 단계와 상관없이 처음부터 다섯 자리가 열린다 (사무실은 용병단 수만 늘린다). 부관 칸: 특별 용병·세력 정예는 부관 키트, 일반 대원은 「대리 부관」(자기 키트)
 const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
 const KINGS_SLOTS = 4;       // 최종 결전 사천왕 (paceRule 4 판의 c.kings) 만: 직속 용병단 4개까지 (docs/plans/2026-12-05_final_battle_four_kings.md §4.1)
@@ -20,8 +20,8 @@ Object.assign(Game, {
   members(c) { return this.state.mercs.filter((m) => m.companyId === c.id); },
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
-  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 병영 단계 (js/data.js FACILITY_TUNING)
-  // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (병영 단계와 상관없다, Q1)
+  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 사무실 단계 (js/data.js FACILITY_TUNING)
+  // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (사무실 단계와 상관없다, Q1)
   unitSlots() { return 3; },
   companySize() { return 1 + 1 + this.unitSlots(); },
   captainOf(c) { return this.members(c).find((m) => this.isCaptain(m)) || null; },
@@ -70,14 +70,15 @@ Object.assign(Game, {
   createCompany(free) {
     const s = this.state;
     if (!free) {
-      if (this.ownCompanies().length >= this.maxCompanies()) return this.toast('병영을 증축해야 용병단을 더 만들 수 있습니다.');
+      if (this.ownCompanies().length >= this.maxCompanies()) return this.toast('사무실을 증축해야 용병단을 더 둘 수 있습니다.');
       const cost = this.companyCost();
       if (s.gold < cost) return this.toast('금화가 부족합니다.');
       s.gold -= cost;
     }
     const used = new Set(s.companies.map((c) => c.color));
     const color = COMPANY_COLORS.find((c) => !used.has(c)) || pick(COMPANY_COLORS);
-    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: 20, wins: 0, losses: 0, missionId: null };
+    // (P1.5) 비서: 창설 응집력 20 → 25/30/35 (s.staff 판만)
+    const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: s.staff ? 20 + this.staffFx('secretary', 'found') : 20, wins: 0, losses: 0, missionId: null };
     s.companies.push(co);
     if (!free) { this.log(`길드 직속 「${co.name}」${josa(co.name, '을', '를')} 창설했습니다.`, 'good'); this.saveManagement(); }
     return co;
@@ -114,7 +115,8 @@ Object.assign(Game, {
     m.companyId = companyId;
     if (companyId != null) {
       const c = this.company(companyId);
-      if (c.wins + c.losses > 0) c.cohesion = Math.max(0, c.cohesion - 6); // 손발을 맞춰 온 용병단에 새 얼굴이 들어오면 흔들린다
+      // 손발을 맞춰 온 용병단에 새 얼굴이 들어오면 흔들린다. (P1.5) 비서: −6 → −4/−2/0 (s.staff 판만)
+      if (c.wins + c.losses > 0) c.cohesion = Math.max(0, c.cohesion - (this.state.staff ? Math.max(0, 6 - this.staffFx('secretary', 'coh')) : 6));
       if (this.isCaptain(m)) c.leaderId = m.id; // 용병대장이 단장을 맡는다
       else if (slot === 'aide') c.aideId = m.id;
     }
@@ -309,9 +311,13 @@ Object.assign(Game, {
     return { signFee: Math.round(base * 1.4), upkeep: Math.round(base * 0.55) };
   },
 
+  // 외부 용병단 시장을 맡는 시설: 스카우팅 판 사무실(barracks), 아니면 길드 접수대(tavern). 사무실을 증축해도 시장을 바로 다시 뽑지 않는다 (2주 주기 그대로)
+  marketFac() { return this.state.scoutRule ? 'barracks' : 'tavern'; },
+  // 시장 곳 수: 2 + ⌊맡은 시설 단계 / 2⌋ (스카우팅 판은 사무실 — 주인 12-07 답 3, 같은 식이라 최대 4곳 그대로). 끈 판은 같은 count (세계 난수 소비 같음)
+  marketCount() { const M = this.facT().tavern.market; return M[0] + Math.floor(this.state.facilities[this.marketFac()] / M[1]); },
   refreshMarket() {
     const s = this.state;
-    const M = this.facT().tavern.market, count = M[0] + Math.floor(s.facilities.tavern / M[1]);   // 2 + ⌊모집소 단계 / 2⌋
+    const count = this.marketCount();
     s.market = [];
     for (let i = 0; i < count; i++) s.market.push(this.makeExtCompany());
   },
