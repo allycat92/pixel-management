@@ -740,7 +740,7 @@ Object.assign(Game, {
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
         s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
         // 다음 정산에 낼 돈이 모자라 보이면 보고서에서 바로 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16)
-        if (s.gold + report.gold < this.paydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
+        if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
       }
       s.stats.failed++;
     } else {

@@ -348,7 +348,10 @@ Object.assign(Game, {
   // ───────── 스태프 카드 (지원자처럼 — 띠·뒷조사·남은 날) ─────────
   staffCards() { const sc = this.state.scout; return (sc && sc.staffCards) || []; },
   staffFind(key) { return this.staffOn() ? this.staffCards().find((c) => c.key === key) || null : null; },
-  staffCardCount() { return this.staffOn() ? this.staffCards().length : 0; },
+  // 배지·HUD 모집 수: 올라갈 수 있는 카드만 센다 (빈 자리거나 띠 끝이 지금 사람보다 높음 — staffCardUp). 같은·낮은 등급 교체 카드는 보고서에만
+  staffCardCount() { return this.staffOn() ? this.staffCards().filter((c) => this.staffCardUp(c)).length : 0; },
+  // 이 카드로 나아질 수 있나 (화면 전용): 자리가 비었거나 띠 끝 > 지금 등급. 역할 무게(§5.4 「나머지 ×1」)는 그대로라 랭크 E·D 본거지 견습 카드는 자주 아니다
+  staffCardUp(c) { const cur = this.staffCurrent(c.role); return !cur || this.staffBand(c).hi > cur.g; },
   // 띠: { lo, hi, text } — 뒷조사 뒤나 한 등급 카드는 진짜 등급
   staffBand(c) {
     if (c.known || c.lo === c.hi) return { lo: c.g, hi: c.g, text: STAFF_GRADES[c.g] };

@@ -638,12 +638,15 @@ const UI = (() => {
       onclick: () => { const r = Game.staffInspect(c.key); if (r) { UI.toast(`${R.name} ${r.name}: ${STAFF_GRADES[r.g]} · 계약금 ${Game.staffAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
     const hire = () => { if (Game.scoutHireStaff(c.key)) Game.emit(); };
-    const btnHire = el('button', { class: 'btn primary small', disabled: !open || s.gold < ask ? 'disabled' : null,
+    // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
+    const flat = cur && !Game.staffCardUp(c);
+    const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small`, disabled: !open || s.gold < ask ? 'disabled' : null,
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (환불 없음)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
       icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
-      cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text })) : null,
+      cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text }),
+        flat ? el('span', { class: 'muted', text: band.hi === cur.g ? ' · 지금과 같은 등급 — 바꿔도 효과 그대로' : ' · 지금보다 낮은 등급' }) : null) : null,
       el('div', { class: 'prospect-head staff-head' },
         el('div', { class: 'portrait-wrap prospect-face' }, mini(c.look), el('span', { class: 'prospect-emblem' }, facilityIcon(R.fac, 22))),
         el('div', { class: 'grow' },
@@ -1564,7 +1567,8 @@ const UI = (() => {
               : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족)` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
+        // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
+        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프 ${snap.staffWage} 먼저 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),

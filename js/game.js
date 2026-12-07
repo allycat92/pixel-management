@@ -1501,14 +1501,16 @@ const Game = {
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },
   backPayTotal() { return this.state.mercs.reduce((sum, m) => sum + (m.owed || 0), 0); },   // 유예 주간에 미룬 급료 (전투 모드)
   // 다음 정산에 낼 돈 (주급 + 유지비 + 미룬 급료, (P1.5) + 스태프 주급 — s.staff 판만). 빚 문턱(weeklyWageTotal)은 그대로
-  paydayTotal() { return this.weeklyWageTotal() + this.weeklyUpkeepTotal() + this.backPayTotal() + (this.state.staff ? this.staffWageTotal() : 0); },
+  paydayTotal() { return this.memberPaydayTotal() + (this.state.staff ? this.staffWageTotal() : 0); },
+  // 그중 단원 몫 (주급 + 유지비 + 미룬 급료). 유예 주간 안내는 이것과 견준다 — 스태프 주급만 모자라면 단원은 다 받고 스태프가 떠난다 (staffPayday)
+  memberPaydayTotal() { return this.weeklyWageTotal() + this.weeklyUpkeepTotal() + this.backPayTotal(); },
   nextPaydayDay() { return this.state.day + this.daysToPayday(); },
   // 다음 정산이 전투 모드의 유예 주간 안에 있고 그게 지금 뜻이 있을 때(미룬 급료가 있거나 다음 정산에 돈이 모자람) 유예 주간의 마지막 날, 아니면 0 (상단 막대 표시).
   // 유예는 정산 날에만 작용한다 — 유예 안의 마지막 정산이 지나면 보호는 끝났으므로 보이지 않는다 (그때 남은 미룬 급료는 backPayShown)
   graceShown() {
     const s = this.state;
     if (s.resolve !== 'battle' || this.nextPaydayDay() > (s.graceUntil || 0)) return 0;
-    return this.backPayTotal() > 0 || s.gold < this.paydayTotal() ? s.graceUntil : 0;
+    return this.backPayTotal() > 0 || s.gold < this.memberPaydayTotal() ? s.graceUntil : 0;
   },
   // 미룬 급료가 남았는데 다음 정산이 유예 주간 밖일 때 그 금액 (상단 막대: 그 정산에 못 내면 단원이 떠난다), 아니면 0
   backPayShown() {

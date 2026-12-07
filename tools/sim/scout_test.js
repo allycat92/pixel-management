@@ -347,7 +347,9 @@ s.pendingReports = [];
   check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), 'P1.5 효과 4역');
   const tx = [G.staffText('trainer', 1), G.staffText('trainer', 0, 1), G.staffText('medic', 2), G.staffText('secretary', 0), G.staffText('clerk', 0, 1), G.staffText('clerk', 2)];
   check(eq(tx, ['천장 아래 훈련 경험치 +20%', '천장 아래 훈련 경험치 +10~20%', '부상 회복 +45% · 출정 피로 −12% (의무실과 합쳐 최대 50%)',
-    '새 얼굴 응집력 −4 · 창설 응집력 25 · 카드 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
+    '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 카드 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
+  check(G.staffText('secretary', 0, 1) === '새 얼굴 결속도 −6 → −4~−2 · 창설 결속도 20 → 25~30 · 카드 남은 날 +1~2일' && G.staffText('secretary', 2).startsWith('새 얼굴 결속도 −6 → 0 · 창설 결속도 20 → 35'),
+    `비서 글: 화면 이름 「결속도」·기준값 (${G.staffText('secretary', 0, 1)})`);
 
   const Bs = boot({ unit: true, pace: true, scout: true }, 21);
   const Gs = Bs.G;
@@ -408,7 +410,18 @@ s.pendingReports = [];
     let tr = 0;
     for (let i = 0; i < 1000; i++) if (Gs.makeStaffCard(V(Bs, `Stats.mix(56, ${i})`), 'home', 'home', 0, 0).role === 'trainer') tr++;
     check(tr > 60 && tr < 150, `찬 자리(높일 수 없음)는 뽑기 ×1, 나머지 ×3 (사범 ${tr}/1000, 기대 100)`);
+    // 화면: 띠 끝이 지금 등급 이하인 카드는 「나아지지 않음」 — 배지 수(staffCardCount)에서 빠진다
+    const up = Gs.makeStaffCard(V(Bs, 'Stats.mix(56, 9001)'), 'home', 'home', 0, 0);
+    up.role = 'trainer'; up.until = ss.day + 3; ss.scout.staffCards = [up];
+    check(!Gs.staffCardUp(up) && Gs.staffCardCount() === 0, '사범 명인 자리에 견습 카드: 나아지지 않음 · 배지 0');
+    ss.staff.trainer.g = 0;
+    check(!Gs.staffCardUp(up) && Gs.staffCardCount() === 0, '같은 등급(견습 → 견습)도 배지 0');
+    up.hi = 1; up.known = false;
+    check(Gs.staffCardUp(up) && Gs.staffCardCount() === 1, '띠 끝이 높으면(견습~숙련) 배지 1');
     delete ss.staff.trainer;
+    up.hi = 0;
+    check(Gs.staffCardUp(up) && Gs.staffCardCount() === 1, '빈 자리면 배지 1');
+    ss.scout.staffCards = [];
   }
   // 숙련병 스카우트 카드 35%
   {
@@ -531,6 +544,7 @@ s.pendingReports = [];
     put('medic', 2); put('trainer', 1); put('clerk', 0);
     ss.facilities.training = 1; ss.facilities.tavern = 1; ss.facilities.infirmary = 1;
     check(Gs.staffWageTotal() === 800 && Gs.paydayTotal() === Gs.weeklyWageTotal() + Gs.weeklyUpkeepTotal() + Gs.backPayTotal() + 800, 'paydayTotal 에 스태프 주급');
+    check(Gs.memberPaydayTotal() === Gs.paydayTotal() - 800, 'memberPaydayTotal = 단원 몫 (유예 안내가 견주는 값)');
     check(eq(Gs.staffSummary(), { n: 3, max: 4, wage: 800 }), `staffSummary ${JSON.stringify(Gs.staffSummary())}`);
     const need = 1000;
     ss.gold = need + 300;

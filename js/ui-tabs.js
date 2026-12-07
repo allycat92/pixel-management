@@ -1126,7 +1126,7 @@
     if (Game.marketFac() === 'tavern') marketSection(root);
     else root.append(el('div', { class: 'row-inline market-moved mt' },
       el('span', { class: 'small muted', text: `용병단 시장(${s.market.length}곳)은 사무실이 맡습니다.` }),
-      el('button', { class: 'btn small', onclick: () => UI.setTab('facilities') }, '시설 탭 사무실 ▸')));
+      el('button', { class: 'btn small', onclick: () => jumpTab('facilities', ['#market']) }, '시설 탭 사무실 ▸')));
 
     // 특별 용병과 세력 정예
     root.append(el('div', { class: 'panel-head mt' },
@@ -1251,6 +1251,14 @@
     root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다.' }));
   };
 
+  // 다른 탭의 한 곳으로 건너뛰기 (P1.5 길잡이 단추): 폰은 창 전체가 굴러 setTab 의 #panel.scrollTop = 0 만으로는 중간에 떨어진다.
+  // sels 중 처음 찾은 것을 맨 위로, 없으면 창 맨 위로 (setTab 자체는 그대로)
+  function jumpTab(t, sels) {
+    UI.setTab(t);
+    const to = sels.map((q) => document.querySelector(q)).find(Boolean);
+    if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+  }
+
   // ───────── 시설 ─────────
   // (P1.5) 시설 행의 길드 스태프 한 줄 (s.staff 판·효과가 붙는 역할만 — Game.staffSeatLine). 찬 자리 [내보내기], 빈 자리 접수대 탭 길잡이, 0단계 회색
   function staffSeat(key) {
@@ -1258,7 +1266,7 @@
     if (!L) return null;
     if (L.kind === 'closed') return el('div', { class: 'small muted staff-seat seat-closed', text: L.text });
     if (L.kind === 'empty') return el('div', { class: 'small muted staff-seat seat-empty' }, `${L.text} — `,
-      el('button', { type: 'button', class: 'linkish', onclick: () => UI.setTab('recruit') }, '접수대 보고서에서 찾기 ▸'));
+      el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('recruit', ['.staff-card', '.scout-head']) }, '접수대 보고서에서 찾기 ▸'));
     const R = STAFF_ROLES[L.role], p = Game.staffCurrent(L.role), nm = Game.staffName(L.role, p.name), gn = STAFF_GRADES[p.g];
     return el('div', { class: 'small staff-seat seat-on' },
       el('span', { class: 'grow', text: L.text }),
@@ -1285,7 +1293,7 @@
         // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)
         staffOn ? staffSeat(key) : null,
         key === Game.marketFac() && key !== 'tavern' ? el('div', { class: 'small fac-foot' },
-          el('button', { type: 'button', class: 'linkish', onclick: () => { const m = document.getElementById('market'); if (m) m.scrollIntoView({ block: 'center' }); } }, `용병단 시장 ${s.market.length}곳 — 아래에서 계약 ▾`)) : null);
+          el('button', { type: 'button', class: 'linkish', onclick: () => { const m = document.getElementById('market'); if (m) m.scrollIntoView({ block: 'center' }); } }, `지금 계약할 수 있는 용병단 ${s.market.length}곳 — 아래에서 계약 ▾`)) : null);
     })));
     // 스카우팅 판: 외부 용병단 시장은 사무실 몫 (주인 12-07 답 3)
     if (Game.marketFac() === 'barracks') marketSection(root);

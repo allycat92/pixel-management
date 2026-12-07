@@ -218,7 +218,8 @@ const STAFF_ROLES = {
   keeper:    { name: '관리인', fac: 'dorm', fx: { morale: [1, 2, 3], rest: [2, 4, 6], calm: [0, 1, 1] },
     text: (X, a, b = a) => [`정산 사기 +${staffRange(X.morale, a, b)}`, `집 피로 회복 +${staffRange(X.rest, a, b)}/일`, staffFrom(X.calm, a, b, '오래 쉬어도 사기 그대로')].filter(Boolean).join(' · ') },
   secretary: { name: '비서', fac: 'barracks', fx: { coh: [2, 4, 6], found: [5, 10, 15], hold: [1, 2, 3] },
-    text: (X, a, b = a) => `새 얼굴 응집력 ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 응집력 ${staffRange(X.found.map((v) => 20 + v), a, b)} · 카드 남은 날 +${staffRange(X.hold, a, b)}일` },
+    // 화면 이름은 「결속도」(용병단 탭·HUD 와 같게 — 코드·계획의 「응집력」). 기준값(새 얼굴 −6 · 창설 20)을 앞에 붙여 손해로 읽히지 않게
+    text: (X, a, b = a) => `새 얼굴 결속도 −6 → ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 결속도 20 → ${staffRange(X.found.map((v) => 20 + v), a, b)} · 카드 남은 날 +${staffRange(X.hold, a, b)}일` },
   trainer:   { name: '사범', fac: 'training', fx: { xp: [0.1, 0.2, 0.3] },
     text: (X, a, b = a) => `천장 아래 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
   medic:     { name: '의무관', fac: 'infirmary', fx: { heal: [0.15, 0.3, 0.45], march: [0.04, 0.08, 0.12] },
