@@ -1821,6 +1821,7 @@ const UI = (() => {
           () => { Game.setResolve('battle'); Game.save(); toast('이제 의뢰 결과를 전투로 정합니다.'); }) })),
       el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '의뢰 결과 전투 연출 보기'),
       battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
+      typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       el('div', { class: 'help' },
         el('h3', { text: '플레이 방법' }),
         el('ul', {},

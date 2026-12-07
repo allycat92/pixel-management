@@ -1048,3 +1048,10 @@ h2 > .mini.standee { vertical-align: -12px; }
 .cap-fold[open] { padding-bottom: 8px; }
 .cap-fold[open] > :not(summary) { margin-left: 10px; margin-right: 10px; }
 .cap-fold > .muted.small { display: block; margin-bottom: 8px; }
+
+/* 배경음악 메뉴 줄 (js/bgm.js) */
+.bgm-row { margin: 10px 0; }
+.bgm-row .option { margin: 0 0 6px; }
+.bgm-ctl { gap: 8px; align-items: center; }
+.bgm-ctl input[type=range] { flex: 1; min-width: 0; max-width: 220px; accent-color: var(--gold, #d8b04a); }
+.bgm-now { display: block; margin-top: 4px; }
