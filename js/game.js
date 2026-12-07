@@ -72,12 +72,14 @@ const Game = {
     if (this.unitRulesOn()) s.unitRule = UNIT_RULES.v === 1 ? 1 : 2;
     // 후반 성장 개편(js/classes.js PACE_RULES, 꺼 둔 스위치)이 켜져 있을 때 만든 새 게임만 — 그 판은 LEVEL_PACE 표를 읽는다 (pace(), lvT()).
     // 2 = 성장 쪽(P1, 1) + 등급·봉인 쪽(§3.3 승급 심사·큰 봉인 준비, rankPace()). P1 때 만든 판(1)은 등급 쪽 없이 그대로 (불러와도 등급이 내려가지 않게)
-    // 3 = 거기에 시설 쪽(§7 숙소·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
+    // 3 = 거기에 시설 쪽(§7 여관·훈련장·의무실, facPace() — js/data.js FACILITY_TUNING.pace). 2 로 만든 판은 시설 옛 효과 그대로
     // 4 = 거기에 영웅 개편(heroPace())과 최종 결전 4부대·사천왕(kingsFinal()) — 12-05. PACE_RULES.rule 로 3 판을 다시 만들 수 있다
     // 5 = 거기에 패권 섬멸전(warPace(), js/data.js HEGEMON_WAR) — 12-05 주인 「섬멸전 + 바로 깨짐」. rule 4 로 4 판을 다시 만들 수 있다
     if (this.paceRulesOn()) s.paceRule = PACE_RULES.rule || 3;
     // 스카우팅 영입 (js/unit_rules.js SCOUT_RULES, 꺼 둔 스위치 — js/scout.js): 켜져 있을 때 만든 새 게임 중 개성화 v2·paceRule 8 이상 판만
     if (this.scoutRulesOn && this.scoutRulesOn() && s.unitRule === 2 && s.paceRule >= 8) s.scoutRule = 1;
+    // 길드 스태프 (P1.5, js/scout.js): 스카우팅 판이고 SCOUT_RULES.staff.on 일 때만 — s.staff 가 없는 판(끈 판·옛 저장·(c0) 짝)은 스태프 갈래가 모두 꺼진다
+    if (s.scoutRule && SCOUT_RULES.staff && SCOUT_RULES.staff.on) s.staff = {};
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -167,10 +169,10 @@ const Game = {
   rank() { return RANKS[this.rankIndex()]; },
   nextRank() { return RANKS[this.rankIndex() + 1] || null; },
   bedsUsed() { return this.state.mercs.filter((m) => !this.isCaptain(m)).length; },
-  // 숙소 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
+  // 여관 침상 (js/data.js FACILITY_TUNING.dorm): 옛 표 6 + 3×단계, 새 규칙 판은 max(그것, 2 + 2×단계 + 4×최대 용병단 수)
   capacity() { return facBeds(this.facT().dorm, this.state.facilities.dorm, this.maxCompanies()); },
-  // 숙소가 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 병영(직속 용병단 수)도 침상을 늘린다
-  bedsFullText() { return `숙소가 가득 찼습니다. ${this.facT().dorm.bedsCo ? '숙소나 병영을' : '숙소를'} 증축하세요.`; },
+  // 여관이 가득할 때의 안내 (화면·알림 글만): 새 규칙 판(facT().dorm.bedsCo)은 사무실(직속 용병단 수)도 침상을 늘린다
+  bedsFullText() { return `길드 여관이 가득 찼습니다. ${this.facT().dorm.bedsCo ? '여관을 증축하거나 사무실을 늘리세요.' : '여관을 증축하세요.'}`; },
   facilityCost(key) {
     const lv = this.state.facilities[key];
     return Math.round(FACILITIES[key].baseCost * Math.pow(1.8, lv));
@@ -192,6 +194,10 @@ const Game = {
   uniqueMercName(r = Math.random) {
     const usedNames = new Set(this.state ? [...this.state.mercs, ...this.state.recruits].map((m) => m.name) : []);
     if (this.state && this.state.scout) this.state.scout.list.forEach((p) => usedNames.add(p.name));   // 스카우팅 판의 지원자 이름 (끈 판은 s.scout 가 없어 집합 그대로)
+    if (this.state && this.state.staff) {   // (P1.5) 스태프와 스태프 카드 이름 (s.staff 가 있는 판만)
+      Object.values(this.state.staff).forEach((p) => usedNames.add(p.name));
+      (this.state.scout && this.state.scout.staffCards || []).forEach((c) => usedNames.add(c.name));
+    }
     Object.values(HEROES).forEach((h) => usedNames.add(h.name));
     Object.values(CAPTAINS).forEach((c) => usedNames.add(c.name));
     let name = pickBy(r, NAMES), tries = 0;
@@ -310,6 +316,8 @@ const Game = {
     const lv = this.state.facilities.training, T = this.facT().training;
     let xp = lv * this.lvT().trainXp;
     if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
+    // (P1.5) 사범: 천장 아래·대장 아닌 대원만 ×1.1/×1.2/×1.3 (상한 staff.limits.train). s.staff 가 있는 판만 — 끈 판 식은 그대로
+    if (this.state.staff && ceil != null && !this.isCaptain(m) && m.level < ceil) xp *= Math.min(SCOUT_RULES.staff.limits.train, 1 + this.staffFx('trainer', 'xp'));
     return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m) * (this.hasFx(m) ? this.traitFx(m, 'train') : 1));
   },
   // 범용 특성 「교관」: 같은 용병단에 교관(자기 말고)이 있으면 훈련장 경험치 +mentor (여럿이어도 한 번). 교관이 없는 판은 1
@@ -321,8 +329,11 @@ const Game = {
   // 의무실 부상·사망 확률 배율 (key 'injury' | 'death'): 1 − 값 × 단계 (옛 표 0 → 1)
   infirmaryCut(key) { return 1 - this.facT().infirmary[key] * this.state.facilities.infirmary; },
   // 출정 피로 10 + 7×일, 새 규칙 판은 의무실 −march×단계 (옛 표 그대로)
+  // (P1.5) 의무관 −4/−8/−12% 를 의무실 몫에 더한다 — 합 상한 staff.limits.march (0.5). s.staff 가 있는 판만
   marchFatigue(days) {
-    const f = 10 + days * 7, k = this.facT().infirmary.march * this.state.facilities.infirmary;
+    const f = 10 + days * 7;
+    let k = this.facT().infirmary.march * this.state.facilities.infirmary;
+    if (this.state.staff) k = Math.min(SCOUT_RULES.staff.limits.march, k + this.staffFx('medic', 'march'));
     return k ? Math.round(f * (1 - k)) : f;
   },
   // 전투 모드 중반 명성 덤 (contract.js makeContract): 판의 표 값, 옛 표는 Stats.KN.BM_MID_REP (2.25) 그대로
@@ -1032,7 +1043,7 @@ const Game = {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     // 자질 규칙 판: 만들 때 한 번 자질·특성을 굴린다 (소금 주사위 — 세계 난수를 더 쓰지 않는다). baseMerc 가 s.nextId 를 새 대원 id 로 쓴다
-    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 모집소 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
+    // P1: 지원자 목록이 아직 없어 뽑기 전에는 자질이 안 보이므로 값은 접수대 단추 값(C 기준) 그대로 받는다. 자질·특성 값은 hireCost(m) (P2 지원자 목록)
     // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
     const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
     const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
@@ -1147,7 +1158,7 @@ const Game = {
     this.saveManagement();
   },
 
-  // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 모집소로)
+  // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
   removeMerc(m, reason, kind = '') {
     const s = this.state;
     this.returnEquipment(m);
@@ -1177,7 +1188,7 @@ const Game = {
     this.saveManagement();
   },
 
-  // 모집소의 개인 지원자: 특별 용병과 세력 정예만 남는다 (대장은 서사로, 대원은 직업을 골라 모집)
+  // 접수대의 개인 지원자: 특별 용병과 세력 정예만 남는다 (대장은 서사로, 대원은 직업을 골라 모집)
   refreshRecruits() {
     const s = this.state;
     s.recruits = s.recruits.filter((r) => r.hero || r.elite);
@@ -1343,11 +1354,12 @@ const Game = {
     this.checkFinalBattle();
 
     // 단원 회복 / 훈련 / 사기
-    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (숙소 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
+    // 시설 효과는 판의 표 (facT — js/data.js FACILITY_TUNING): 옛 표는 지금 효과 그대로 (여관 피로 +2×단계, 의무실 회복 ×(1 + 0.5×단계), 훈련 7×단계)
     const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
-    const heal = (1 + s.facilities.infirmary * FI.heal) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
-    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (숙소와 더함, 다친 단원도)
-    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 숙소 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    const medic = s.staff ? this.staffFx('medic', 'heal') : 0;   // (P1.5) 의무관: 의무실 항 안에 +0.15/+0.30/+0.45 (곱하지 않음, s.staff 판만)
+    const heal = (1 + s.facilities.infirmary * FI.heal + medic) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
+    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (여관과 더함, 다친 단원도)
+    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 여관 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
     const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
     // 새 규칙 판: 레벨 몫 훈련의 천장 (그날 아침 기준 — 레벨 몫 훈련만. 선배 지도의 mentorPar 는 경험치를 받을 때마다 그때의 천장을 다시 잰다)
     const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
@@ -1423,6 +1435,8 @@ const Game = {
     // 전투 모드의 유예 주간에 미룬 급료(m.owed)는 다음 정산에 함께 갚는다 (검증 2번: 미루는 것이지 탕감이 아니다). 'roll' 에는 m.owed 가 없다 (0)
     const back = this.backPayTotal();
     const total = wages + upkeep + back;
+    // (P1.5) 스태프 주급이 먼저: 금화 − total 로 주고 못 받은 스태프는 빚 없이 떠난다 (js/scout.js staffPayday). 대원 분기는 그대로
+    if (s.staff) this.staffPayday(total);
     if (s.gold >= total) {
       s.gold -= total;
       s.mercs.forEach((m) => { this.changeMorale(m, 3); delete m.owed; });
@@ -1481,19 +1495,22 @@ const Game = {
     this.refreshShop();
     if (Math.floor(s.day / 7) % 2 === 0) this.refreshMarket();
     if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이, 상점에 새 물건이 들어왔습니다.`);
-    else this.log('모집소에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
+    else this.log('길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },
   backPayTotal() { return this.state.mercs.reduce((sum, m) => sum + (m.owed || 0), 0); },   // 유예 주간에 미룬 급료 (전투 모드)
-  paydayTotal() { return this.weeklyWageTotal() + this.weeklyUpkeepTotal() + this.backPayTotal(); },   // 다음 정산에 낼 돈 (주급 + 유지비 + 미룬 급료)
+  // 다음 정산에 낼 돈 (주급 + 유지비 + 미룬 급료, (P1.5) + 스태프 주급 — s.staff 판만). 빚 문턱(weeklyWageTotal)은 그대로
+  paydayTotal() { return this.memberPaydayTotal() + (this.state.staff ? this.staffWageTotal() : 0); },
+  // 그중 단원 몫 (주급 + 유지비 + 미룬 급료). 유예 주간 안내는 이것과 견준다 — 스태프 주급만 모자라면 단원은 다 받고 스태프가 떠난다 (staffPayday)
+  memberPaydayTotal() { return this.weeklyWageTotal() + this.weeklyUpkeepTotal() + this.backPayTotal(); },
   nextPaydayDay() { return this.state.day + this.daysToPayday(); },
   // 다음 정산이 전투 모드의 유예 주간 안에 있고 그게 지금 뜻이 있을 때(미룬 급료가 있거나 다음 정산에 돈이 모자람) 유예 주간의 마지막 날, 아니면 0 (상단 막대 표시).
   // 유예는 정산 날에만 작용한다 — 유예 안의 마지막 정산이 지나면 보호는 끝났으므로 보이지 않는다 (그때 남은 미룬 급료는 backPayShown)
   graceShown() {
     const s = this.state;
     if (s.resolve !== 'battle' || this.nextPaydayDay() > (s.graceUntil || 0)) return 0;
-    return this.backPayTotal() > 0 || s.gold < this.paydayTotal() ? s.graceUntil : 0;
+    return this.backPayTotal() > 0 || s.gold < this.memberPaydayTotal() ? s.graceUntil : 0;
   },
   // 미룬 급료가 남았는데 다음 정산이 유예 주간 밖일 때 그 금액 (상단 막대: 그 정산에 못 내면 단원이 떠난다), 아니면 0
   backPayShown() {

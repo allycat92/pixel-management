@@ -175,7 +175,7 @@ Object.assign(Game, {
     this.aliveFactions().forEach((f) => {
       if (this.standing(f) >= ELITE_AT && !this.totalWarFoe(f) && !s.recruits.some((r) => r.elite === f)) {
         s.recruits.unshift(this.makeElite(f));
-        this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 정예 용병을 모집소로 보냈습니다.`, 'good');
+        this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 정예 용병을 길드 접수대로 보냈습니다.`, 'good');
       }
     });
     // 관계가 틀어지면 정예 용병은 본국으로 소환된다
@@ -1519,13 +1519,13 @@ Object.assign(Game, {
       }
     });
   },
-  // 모집소의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부장 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중
+  // 접수대 탭의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부장 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중
   tbFoeText(key) {
     const tb = this.state.tiebreak, h = tb && (tb.heroes || []).find((x) => x.cap === key);
     if (h && h.recruit) return `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 합류`;
     return tb && tb.f ? `봉인의 속삭임 — ${FACTIONS[tb.f].name}의 영웅 (부장)` : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)';
   },
-  // 모집소 배지: 그 대장이 소속된 세력 (봉인의 속삭임의 부장). 없으면 null
+  // 접수대 탭 배지: 그 대장이 소속된 세력 (봉인의 속삭임의 부장). 없으면 null
   tbFoeFaction(key) {
     const tb = this.state.tiebreak;
     return tb && tb.f && (tb.heroes || []).some((x) => x.cap === key) ? tb.f : null;
@@ -2001,7 +2001,7 @@ Object.assign(Game, {
     const tw = { f, day: s.day, start: this.provincesOf(f).length, home: homeProvince(), exile: null, paused: null, end: null };
     s.totalWar = tw;
     (s.totalWars = s.totalWars || []).push(tw);
-    s.recruits = s.recruits.filter((r) => r.elite !== f);   // 모집소에 와 있던 그 세력 정예도 돌아간다 (Q44)
+    s.recruits = s.recruits.filter((r) => r.elite !== f);   // 접수대에 와 있던 그 세력 정예도 돌아간다 (Q44)
     const allies = this.aliveFactions().filter((g) => g !== f && this.provincesOf(g).length);
     // 반패권 연합: 연합 안의 전쟁은 멈추고 (재앙 대동맹과 같은 틀) 서로 관계 +30. 반란·재해와의 싸움은 그대로
     s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));

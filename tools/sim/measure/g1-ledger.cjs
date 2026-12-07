@@ -4,6 +4,8 @@
 // 출처·소모처를 붙인다. 몇 개 함수(resolveMission·weeklyPayday·upgrade·hireUnit)만 감싸 인자를 본다 (난수·상태는 건드리지 않는다).
 // 기본 rule 8 켬 (SIM_PACE_KNOBS='{"on":true}'), 봇은 tools/sim/bot.js 그대로. G1_PROBE=0 이면 장부 없이 날마다 금화만 적는다 (결정성 짝 확인용).
 // 스카우팅 판: SIM_UNIT_KNOBS='{"on":true}' SIM_SCOUT_KNOBS='{"on":true}' (+ SIM_SCOUT_BOT=fill|base) — 칸 scoutHire·scoutInfo·scoutSend, 살 것 종류 'scout'
+//   (P1.5) 길드 스태프 판 (s.staff): 칸 staffHire·staffInfo·staffWage, 살 것 종류 'staff' (§8.3 — 자리가 열렸고 비었거나 띠 위 끝이 지금 사람보다 높은 카드).
+//   스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 process.env.SIM_PACE_KNOBS = process.env.SIM_PACE_KNOBS || '{"on":true}';
 const path = require('path');
 const bot = require(path.resolve(process.env.BOT_DIR || path.resolve(__dirname, '..'), 'bot.js'));
@@ -22,6 +24,8 @@ const SITES = {
   buyHerb: 'herb', nextDay: 'event',
   // 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4.8, s.scoutRule 판만 불림): 영입 / 정보 (뒷조사·다시 수소문) / 숙련병 스카우트 (P2 대륙 수배 scoutHunt 도)
   scoutHire: 'scoutHire', scoutInspect: 'scoutInfo', scoutRefresh: 'scoutInfo', scoutSend: 'scoutSend', scoutHunt: 'scoutSend',
+  // (P1.5) 길드 스태프 (s.staff 판만 불림): 계약금 / 뒷조사 / 주급. staffPayday 는 weeklyPayday 안에서 불리지만 스택 안쪽 이름이 먼저라 'pay' 비율 나눔에 섞이지 않는다
+  scoutHireStaff: 'staffHire', staffInspect: 'staffInfo', staffPayday: 'staffWage',
 };
 const kindOf = (q) => (q.final ? 'final' : q.kings ? 'kings' : q.sponsored ? 'sponsored' : q.relief ? 'relief' : q.story ? 'story' : q.capStory ? 'capStory'
   : q.boss ? 'boss' : q.campaign ? 'campaign' : `normal`);
@@ -128,6 +132,8 @@ for (const seed of seeds) {
     }
     // 스카우팅 판: 이번 주 아직 보내지 않은 거점의 숙련병 스카우트 (P1 은 본거지 하나, §4.5 「살 것 없는 날」)
     if (s.scoutRule) g.scoutSites().forEach((site) => { if (!g.scoutSentThisWeek(site) && !g.scoutPending(site)) out.push(['scout', g.scoutSendCost()]); });
+    // (P1.5) 길드 스태프 카드: 자리가 열렸고 비었거나, 띠 위 끝이 지금 사람보다 높을 때 (값 = 보이는 계약금)
+    if (s.staff) g.staffCards().forEach((c) => { const p = g.staffCurrent(c.role); if (g.staffSeatOpen(c.role) && (!p || g.staffBand(c).hi > p.g)) out.push(['staff', g.staffAsk(c)]); });
     s.mercs.forEach((m) => {
       if (g.canPromote(m)) out.push(['promo', g.promoteCost(1)]);
       if (g.canMaster(m)) out.push(['master', g.promoteCost(2)]);

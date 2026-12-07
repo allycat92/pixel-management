@@ -599,7 +599,7 @@ Object.assign(Game, {
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
-    // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·대장간이 바뀌어도 이 출격의 보상 등급은 같다.
+    // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·유통망(옛 대장간)이 바뀌어도 이 출격의 보상 등급은 같다.
     mission.lootTier = this.shopMaxTier();
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
@@ -740,7 +740,7 @@ Object.assign(Game, {
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
         s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
         // 다음 정산에 낼 돈이 모자라 보이면 보고서에서 바로 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16)
-        if (s.gold + report.gold < this.paydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
+        if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
       }
       s.stats.failed++;
     } else {
@@ -1144,7 +1144,7 @@ Object.assign(Game, {
       if (!hs.appeared && r >= this.heroAt(key) && (free || !h.faction || this.standing(h.faction) > -30)) {
         hs.appeared = true;
         s.recruits.unshift(this.makeHero(key));
-        this.log(`모집소에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
+        this.log(`길드 접수대에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
       }
     });
     s.mercs.filter((m) => m.hero).forEach((m) => {

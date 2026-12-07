@@ -11,11 +11,17 @@
 //     진실(gv·traits·승급 갈래)은 만들 때 한 번 정해 적고, 화면은 보이는 부분(띠 lo..lo+w, 앞 shown 개 특성)만 읽는다.
 //     until: 영입할 수 있는 마지막 날 (본거지·수소문 = 이번 주 마지막 날, 스카우트 = 도착 + keep)
 //
+//   (P1.5 길드 스태프, §5 — s.staff 가 있는 판만: 새 스카우팅 판이고 SCOUT_RULES.staff.on)
+//   s.staff = { <역할 키>: { name, look, g, wage, origin, day, from } } — 역할마다 한 명 (js/data.js STAFF_ROLES). 침상·사기·레벨·특성 없음 (s.mercs 밖)
+//   s.scout.staffCards = [스태프 카드], s.scout.sid: 카드 일련번호
+//     카드: { key: 't<n>', seed, role, g(진짜 등급), lo, hi(띠), from: 'home'|'send', wk, site, name, look, origin, until, known }
+//     본거지 주간 카드 1장 (랭크 E+) · 숙련병 스카우트가 돌아올 때 send.p 확률로 1장. 띠·뒷조사·남은 날은 지원자와 같은 꼴
+//
 // 난수: 모두 소금 주사위 Stats.rng(Stats.mix(s.unitSalt, 꼬리표, 주·회차, 거점, 칸)) — 세계 난수(Math.random)와 s.nextId 를 쓰지 않는다
 // (영입한 대원의 baseMerc id 만 s.nextId). 같은 주에 다시 만들어도 같은 목록이라 불러오기·해고로 다시 굴릴 수 없다.
 'use strict';
 
-const SCOUT_TAG = { order: 0x736f7264, home: 0x73686f6d, refresh: 0x73726566, send: 0x7373656e };
+const SCOUT_TAG = { order: 0x736f7264, home: 0x73686f6d, refresh: 0x73726566, send: 0x7373656e, staffHome: 0x737466, staffSend: 0x737473 };
 const SCOUT_SITE_ID = { home: 0 };   // P1 은 본거지뿐 (지부 거점은 P2)
 
 Object.assign(Game, {
@@ -42,17 +48,26 @@ Object.assign(Game, {
   },
   // 기준값 V = Ls 의 C·평범 숙련병 값 (주급 × 3). 금고 잔고는 어느 값에도 들어가지 않는다
   scoutBase() { return this.hireCost({ role: 'unit', cls: 'warrior', level: this.scoutLevel(), trait: 'none' }); },
-  // 본거지 주간 지원자 수: home.n + perTavern2 × ⌊모집소 단계 / 2⌋
-  scoutHomeCount() { const H = SCOUT_RULES.home; return H.n + H.perTavern2 * Math.floor(this.state.facilities.tavern / 2); },
-  // 본거지 띠 폭: narrowAt 단계부터 한 칸 좁게
-  scoutHomeWidth() { const H = SCOUT_RULES.home; return Math.max(0, H.w - (this.state.facilities.tavern >= H.narrowAt ? 1 : 0)); },
-  // 숙련병 스카우트 인원: n[i] 중 모집소 단계 ≥ at[i] 인 가장 뒤 칸
+  // 본거지 주간 지원자 수: home.n + perTavern2 × ⌊접수대 단계 / 2⌋
+  // (P1.5) 접수원: +1/+1/+2명
+  scoutHomeCount() {
+    const H = SCOUT_RULES.home, n = H.n + H.perTavern2 * Math.floor(this.state.facilities.tavern / 2);
+    return this.state.staff ? n + this.staffFx('clerk', 'home') : n;
+  },
+  // 본거지 띠 폭: narrowAt 단계부터 한 칸 좁게. (P1.5) 접수원 숙련부터 한 칸 더 좁게 — 최소 2글자(폭 1)
+  scoutHomeWidth() {
+    const H = SCOUT_RULES.home, w = Math.max(0, H.w - (this.state.facilities.tavern >= H.narrowAt ? 1 : 0));
+    return this.state.staff && this.staffFx('clerk', 'narrow') ? Math.max(Math.min(w, 1), w - 1) : w;
+  },
+  // 숙련병 스카우트 인원: n[i] 중 접수대 단계 ≥ at[i] 인 가장 뒤 칸. (P1.5) 접수원 명인 +1명 (상한 staff.limits.send)
   scoutSendCount() {
     const S = SCOUT_RULES.send, lv = this.state.facilities.tavern;
     let n = S.n[0];
     S.at.forEach((a, i) => { if (lv >= a && S.n[i] != null) n = S.n[i]; });
-    return n;
+    return this.state.staff ? Math.max(n, Math.min(SCOUT_RULES.staff.limits.send, n + this.staffFx('clerk', 'send'))) : n;
   },
+  // 숙련 지원자·스태프 카드가 도착 뒤 남는 날: keep. (P1.5) 비서 +1/+2/+3일
+  scoutKeep() { return SCOUT_RULES.keep + (this.state.staff ? this.staffFx('secretary', 'hold') : 0); },
   scoutSendCost() { return Math.round(SCOUT_RULES.send.k * this.scoutBase()); },
   scoutRefreshCost() { const F = SCOUT_RULES.refresh; return Math.max(F.min, Math.round(F.k * this.scoutBase())); },
   scoutRefreshLeft() { return Math.max(0, SCOUT_RULES.refresh.max - (this.scoutState().refresh || 0)); },
@@ -114,6 +129,7 @@ Object.assign(Game, {
       out.push(p);
       this.scoutAdd([p]);   // 하나씩 넣어 다음 지원자의 이름 굴림이 앞 이름을 피하게
     }
+    if (s.staff) this.staffScoutHome();   // (P1.5) 본거지 주간 스태프 카드 (랭크 E+)
     return out.length;
   },
   // 다시 수소문: 이번 주에 신병 refresh.n 명 더 (주 refresh.max 번). → 새 지원자 목록 또는 undefined
@@ -160,6 +176,7 @@ Object.assign(Game, {
   // 하루 (nextDay, 날이 오른 뒤): 돌아온 스카우트의 지원자, 기한이 지난 지원자 정리. 난수 없음 (지원자는 소금 주사위)
   scoutDaily() {
     const s = this.state, sc = this.scoutState(), S = SCOUT_RULES.send;
+    if (s.staff && sc.staffCards) sc.staffCards = sc.staffCards.filter((c) => c.until >= s.day);   // (P1.5) 기한이 지난 스태프 카드 (조용히)
     const gone = sc.list.filter((p) => p.until < s.day);
     if (gone.length) {
       sc.list = sc.list.filter((p) => p.until >= s.day);
@@ -176,11 +193,12 @@ Object.assign(Game, {
       for (let i = 0; i < job.n; i++) {
         const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.send, job.wk, site, i), 'send', job.site, null, job.lv, S.w, 99);
         p.shown = Math.max(0, p.traits.length - S.hide);
-        p.until = s.day + SCOUT_RULES.keep;
+        p.until = s.day + this.scoutKeep();
         out.push(p);
         this.scoutAdd([p]);
       }
-      this.log(`숙련병 스카우트가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${SCOUT_RULES.keep + 1}일 머묾).`, 'event');
+      this.log(`숙련병 스카우트가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
+      if (s.staff) this.staffScoutSend(job);   // (P1.5) send.p 확률로 스태프 카드 1장
     });
   },
 
@@ -290,5 +308,194 @@ Object.assign(Game, {
     this.toast(`${m.name} 영입 — 예비 인원`);
     this.saveManagement();
     return m;
+  },
+  // ───────── 길드 스태프 (P1.5, §5 — s.staff 가 있는 판만. 효과는 SCOUT_RULES.staff.live 의 역할만) ─────────
+  staffOn() { return !!(this.state && this.state.staff); },
+  // 카드로 나오고 효과가 붙는 역할 (P1.5: 비서·사범·의무관·접수원). 나머지 셋(관리인·정보상·전속상인)은 데이터만 있고 P2 에서 붙는다
+  staffLive(role) { return SCOUT_RULES.staff.live.includes(role); },
+  staffRoles() { return Object.keys(STAFF_ROLES).filter((k) => this.staffLive(k)); },
+  // 시설 → 역할 키 (자리 없음 null)
+  staffRoleOf(fac) { return Object.keys(STAFF_ROLES).find((k) => STAFF_ROLES[k].fac === fac) || null; },
+  // 자리가 열렸는가: 그 시설이 1단계 이상
+  staffSeatOpen(role) { return this.state.facilities[STAFF_ROLES[role].fac] > 0; },
+  // 효과 값: 사람 없음·시설 0단계·끈 판·아직 효과 없는 역할이면 0
+  staffFx(role, key) {
+    const s = this.state, p = s && s.staff && s.staff[role];
+    if (!p || !this.staffLive(role) || !this.staffSeatOpen(role)) return 0;
+    const v = STAFF_ROLES[role].fx[key];
+    return (v && v[p.g]) || 0;
+  },
+  staffWage(g) { return SCOUT_RULES.staff.wage[g]; },
+  staffFeeOf(g) { return this.staffWage(g) * SCOUT_RULES.staff.fee; },
+  // 주급 합 (정산·다음 정산 예고·머리줄)
+  staffWageTotal() { const S = this.state.staff; return S ? Object.values(S).reduce((a, p) => a + p.wage, 0) : 0; },
+  // 머리줄·시설 탭: { n: 고용한 수, max: 효과가 붙는 자리 수, wage: 주급 합 }
+  staffSummary() { const S = this.state.staff || {}; return { n: Object.keys(S).length, max: this.staffRoles().length, wage: this.staffWageTotal() }; },
+  // 이름 (전속상인은 「한스(한스 상단)」 꼴)
+  staffName(role, name) { return role === 'merchant' ? `${name}(${name} 상단)` : name; },
+  // 효과 글: 등급 a~b (b 없으면 a 한 등급)
+  staffText(role, a, b = a) { const R = STAFF_ROLES[role]; return R.text(R.fx, a, b); },
+  // 시설 탭 한 줄 (화면 전용): { role, kind: 'on'|'empty'|'closed', text } · 효과 없는 역할·끈 판 null
+  staffSeatLine(fac) {
+    const role = this.staffRoleOf(fac);
+    if (!this.staffOn() || !role || !this.staffLive(role)) return null;
+    const R = STAFF_ROLES[role], p = this.state.staff[role], f = FACILITIES[fac].name;
+    if (!this.staffSeatOpen(role)) return { role, kind: 'closed', text: `${f}${josa(f, '을', '를')} 지으면 ${R.name}${josa(R.name, '을', '를')} 둘 수 있음` };
+    if (!p) return { role, kind: 'empty', text: `${R.name} 자리 비어 있음` };
+    return { role, kind: 'on', text: `상주: ${R.name} ${this.staffName(role, p.name)} · ${STAFF_GRADES[p.g]} · 주급 ${p.wage} · ${this.staffText(role, p.g)}` };
+  },
+
+  // ───────── 스태프 카드 (지원자처럼 — 띠·뒷조사·남은 날) ─────────
+  staffCards() { const sc = this.state.scout; return (sc && sc.staffCards) || []; },
+  staffFind(key) { return this.staffOn() ? this.staffCards().find((c) => c.key === key) || null : null; },
+  // 배지·HUD 모집 수: 올라갈 수 있는 카드만 센다 (빈 자리거나 띠 끝이 지금 사람보다 높음 — staffCardUp). 같은·낮은 등급 교체 카드는 보고서에만
+  staffCardCount() { return this.staffOn() ? this.staffCards().filter((c) => this.staffCardUp(c)).length : 0; },
+  // 이 카드로 나아질 수 있나 (화면 전용): 자리가 비었거나 띠 끝 > 지금 등급. 역할 무게(§5.4 「나머지 ×1」)는 그대로라 랭크 E·D 본거지 견습 카드는 자주 아니다
+  staffCardUp(c) { const cur = this.staffCurrent(c.role); return !cur || this.staffBand(c).hi > cur.g; },
+  // 띠: { lo, hi, text } — 뒷조사 뒤나 한 등급 카드는 진짜 등급
+  staffBand(c) {
+    if (c.known || c.lo === c.hi) return { lo: c.g, hi: c.g, text: STAFF_GRADES[c.g] };
+    return { lo: c.lo, hi: c.hi, text: `${STAFF_GRADES[c.lo]}~${STAFF_GRADES[c.hi]}` };
+  },
+  // 계약금: 뒷조사 전은 띠 안 등급 계약금의 평균 (견습~숙련 500 · 숙련~명인 1,500), 뒤는 정확한 값
+  staffAsk(c) {
+    const b = this.staffBand(c);
+    let a = 0;
+    for (let g = b.lo; g <= b.hi; g++) a += this.staffFeeOf(g);
+    return Math.round(a / (b.hi - b.lo + 1));
+  },
+  // 주급 범위 { lo, hi } (뒷조사 뒤 같은 값)
+  staffWageRange(c) { const b = this.staffBand(c); return { lo: this.staffWage(b.lo), hi: this.staffWage(b.hi) }; },
+  staffInspectCost(c) { const I = SCOUT_RULES.staff.inspect; return Math.max(I.min, Math.round(I.k * this.staffAsk(c))); },
+  staffDaysLeft(c) { return Math.max(0, c.until - this.state.day + 1); },
+  // 카드 효과 글 (띠 범위)
+  staffCardText(c) { const b = this.staffBand(c); return this.staffText(c.role, b.lo, b.hi); },
+  // 교체 비교: 지금 그 자리 사람 (없으면 null)
+  staffCurrent(role) { return (this.state.staff && this.state.staff[role]) || null; },
+  // 카드 만들기. r: 카드 씨앗의 난수열. 띠 [lo, hi] 는 부르는 쪽 (랭크 표). 굴림 순서: 역할 → 등급 → 이름 → 외형. 뽑을 역할이 없으면 null
+  makeStaffCard(seed, from, site, lo, hi) {
+    const s = this.state, sc = this.scoutState(), r = Stats.rng(seed), S = SCOUT_RULES.staff;
+    const roles = this.staffRoles(), w = roles.map((k) => {
+      if (!this.staffSeatOpen(k)) return 0;
+      const cur = s.staff[k];
+      return !cur || hi > cur.g ? S.needMul : 1;
+    });
+    const tot = w.reduce((a, x) => a + x, 0);
+    if (!tot) return null;
+    let x = r() * tot, i = 0;
+    while (i < roles.length - 1 && (x -= w[i]) >= 0) i++;
+    while (!w[i]) i--;   // 부동소수 끝 칸 보호 (무게 0 칸에 서지 않게)
+    const role = roles[i], g = lo + Math.floor(r() * (hi - lo + 1));
+    const name = this.uniqueMercName(Stats.rng(Math.floor(r() * 4294967296) || 1));
+    const classes = Object.keys(CLASSES);
+    const look = { cls: classes[Math.floor(r() * classes.length)], skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 };
+    sc.sid = (sc.sid || 0) + 1;
+    return { key: `t${sc.sid}`, seed, role, g, lo, hi, from, wk: this.scoutWeek(), site, name, look, origin: this.scoutSiteRegion(site), until: s.day, known: lo === hi };
+  },
+  staffAddCard(c) {
+    const sc = this.scoutState();
+    if (!sc.staffCards) sc.staffCards = [];
+    sc.staffCards.push(c);
+    while (sc.staffCards.length > SCOUT_RULES.staff.listMax) sc.staffCards.shift();
+  },
+  // 본거지 주간 카드 (scoutWeekly 에서): 랭크 표 grade.home 의 띠. 같은 주에 다시 불러도 같은 카드 (그 주 본거지 카드를 먼저 지움)
+  staffScoutHome() {
+    const s = this.state, sc = this.scoutState(), wk = this.scoutWeek(), band = SCOUT_RULES.staff.grade.home[this.rankIndex()];
+    if (sc.staffCards) sc.staffCards = sc.staffCards.filter((c) => !(c.from === 'home' && c.wk === wk));
+    if (!band) return null;
+    const c = this.makeStaffCard(Stats.mix(s.unitSalt || 1, SCOUT_TAG.staffHome, wk, SCOUT_SITE_ID.home, 0), 'home', 'home', band[0], band[1]);
+    if (!c) return null;
+    c.until = this.scoutWeekEnd() + this.staffFx('secretary', 'hold');
+    this.staffAddCard(c);
+    const R = STAFF_ROLES[c.role], f = FACILITIES.tavern.name;
+    this.log(`${f}에 ${R.name} 후보 ${c.name}${josa(c.name, '이', '가')} 찾아왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`);
+    return c;
+  },
+  // 숙련병 스카우트가 돌아올 때 (scoutDaily): send.p 확률로 grade.send 띠의 카드 1장. 남은 날 = 도착 + scoutKeep()
+  staffScoutSend(job) {
+    const s = this.state, S = SCOUT_RULES.staff, band = S.grade.send[this.rankIndex()];
+    if (!band) return null;
+    const site = SCOUT_SITE_ID[job.site] != null ? SCOUT_SITE_ID[job.site] : 0, seed = Stats.mix(s.unitSalt || 1, SCOUT_TAG.staffSend, job.wk, site, 0);
+    if (Stats.rng(Stats.mix(seed, 1))() >= S.send.p) return null;
+    const c = this.makeStaffCard(seed, 'send', job.site, band[0], band[1]);
+    if (!c) return null;
+    c.until = s.day + this.scoutKeep();
+    this.staffAddCard(c);
+    const R = STAFF_ROLES[c.role];
+    this.log(`숙련병 스카우트가 ${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 데려왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`, 'event');
+    return c;
+  },
+
+  // ───────── 뒷조사 · 고용 · 해고 · 정산 ─────────
+  staffInspect(key) {
+    const s = this.state, c = this.staffFind(key);
+    if (!c) return;
+    if (c.known) return this.toast('이미 뒷조사를 마쳤습니다.');
+    const cost = this.staffInspectCost(c);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
+    c.known = true;
+    const st = this.scoutState().st;
+    st.staffInspect = (st.staffInspect || 0) + cost;
+    const R = STAFF_ROLES[c.role];
+    this.log(`${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 뒷조사했습니다: ${STAFF_GRADES[c.g]}. 계약금 ${this.staffAsk(c)} · 주급 ${this.staffWage(c.g)}. (-${cost} 금화)`);
+    this.saveManagement();
+    return c;
+  },
+  // 고용 (교체면 옛 사람은 떠난다 — 환불 없음). 값 = staffAsk (뒷조사 전은 띠 평균)
+  scoutHireStaff(key) {
+    const s = this.state, c = this.staffFind(key);
+    if (!c) return;
+    const R = STAFF_ROLES[c.role], f = FACILITIES[R.fac].name;
+    if (!this.staffSeatOpen(c.role)) return this.toast(`${f}${josa(f, '을', '를')} 지으면 고용할 수 있습니다.`);
+    const cost = this.staffAsk(c);
+    if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    s.gold -= cost;
+    const sc = this.scoutState(), st = sc.st, old = s.staff[c.role];
+    if (old) this.log(`${f} ${R.name} ${this.staffName(c.role, old.name)}(${STAFF_GRADES[old.g]})${josa(STAFF_GRADES[old.g], '이', '가')} 자리를 내주고 떠났습니다.`);
+    const p = { name: c.name, look: c.look, g: c.g, wage: this.staffWage(c.g), origin: c.origin, day: s.day, from: c.from };
+    s.staff[c.role] = p;
+    sc.staffCards = sc.staffCards.filter((x) => x.key !== key);
+    st.staffHire = (st.staffHire || 0) + 1;
+    st.staffFee = (st.staffFee || 0) + cost;
+    if (old) st.staffSwap = (st.staffSwap || 0) + 1;
+    const gn = STAFF_GRADES[p.g];
+    this.log(`${f} ${R.name} ${this.staffName(c.role, p.name)}(${gn})${josa(gn, '을', '를')} 고용했습니다. 주급 ${p.wage}. (-${cost} 금화)`, 'good');
+    this.toast(`${R.name} ${p.name} 고용`);
+    this.saveManagement();
+    return p;
+  },
+  // 내보내기 (공짜, 환불 없음)
+  staffDismiss(role) {
+    const s = this.state, p = s.staff && s.staff[role];
+    if (!p) return;
+    delete s.staff[role];
+    const st = this.scoutState().st, R = STAFF_ROLES[role], gn = STAFF_GRADES[p.g];
+    st.staffDismiss = (st.staffDismiss || 0) + 1;
+    this.log(`${FACILITIES[R.fac].name} ${R.name} ${this.staffName(role, p.name)}(${gn})${josa(gn, '을', '를')} 내보냈습니다.`);
+    this.saveManagement();
+    return p;
+  },
+  // 주간 정산 (weeklyPayday — 대원 정산 앞): need = 단원 주급 + 유지비 + 미룬 급료. 금화 − need 로 주급 큰 순서(같으면 역할 표 순서)대로 주고,
+  // 못 받은 스태프는 빚 없이 그날 떠난다 — 대원 쪽 분기는 그대로 (가난한 판의 파산 경로가 같다). 난수 없음. → 낸 금화
+  staffPayday(need) {
+    const s = this.state;
+    if (!s.staff) return 0;
+    const order = Object.keys(STAFF_ROLES), list = Object.keys(s.staff).sort((a, b) => s.staff[b].wage - s.staff[a].wage || order.indexOf(a) - order.indexOf(b));
+    if (!list.length) return 0;
+    const st = this.scoutState().st;
+    let avail = s.gold - need, paid = 0;
+    list.forEach((k) => {
+      const p = s.staff[k];
+      if (avail >= p.wage) { avail -= p.wage; paid += p.wage; return; }
+      delete s.staff[k];
+      st.staffLeft = (st.staffLeft || 0) + 1;
+      const R = STAFF_ROLES[k], nm = this.staffName(k, p.name);
+      this.log(`${FACILITIES[R.fac].name} ${R.name} ${nm}${josa(nm, '이', '가')} 급료를 받지 못해 떠났습니다.`, 'bad');
+    });
+    s.gold -= paid;
+    st.staffPay = (st.staffPay || 0) + paid;
+    if (paid) this.log(`스태프 주급 ${paid} 지급.`);
+    return paid;
   },
 });

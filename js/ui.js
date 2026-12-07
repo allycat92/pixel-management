@@ -246,7 +246,7 @@ const UI = (() => {
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
   // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×90, 40 = 정확히 절반 — 36×45)
   const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
-  // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
+  // 큰 칸(단원 상세 카드·접수대 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
   // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.
   const BIG_STANDEE = false;
   const bigFace = (look, cls, scale) => (BIG_STANDEE ? standeeFace(look, `${cls} big-standee`, 80, scale) : mercFace(look, cls, scale));
@@ -454,7 +454,7 @@ const UI = (() => {
       r.length ? el('span', { class: 'bad', text: `불화: ${r.map((x) => x.name).join(', ')}` }) : null);
   }
 
-  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·모집소 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
+  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·접수대 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
   // 레벨 상한에 막힌 단원은 배율을 적지 않는다 (승급 전에는 레벨이 오르지 않는다)
   function parLine(m, opts) {
     if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
@@ -493,16 +493,16 @@ const UI = (() => {
     return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
       uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
   }
-  // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
+  // 자질·특성을 반영한 몸값 (지금 접수대 탭은 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
   function natureCostSpan(m) {
     if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.gv == null && m.trait === 'none')) return null;
-    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 모집소는 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
+    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 접수대 탭은 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
       text: ` · 몸값 ${Game.hireCost(m)}` });
   }
 
-  // 단원 카드 (모집소 지원자, 단원 상세 창)
-  // 고용하면 바뀌는 길드 주급 (모집소 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
+  // 단원 카드 (접수대 지원자, 단원 상세 창)
+  // 고용하면 바뀌는 길드 주급 (접수대 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
   function wageDelta(w, parts, note) {
     const W = Game.weeklyWageTotal();
     const text = parts ? parts.map(([n, x]) => `${n}: ${W} → ${W + x} (+${x})`).join(' · ') : `${W} → ${W + w} (+${w})`;
@@ -619,6 +619,48 @@ const UI = (() => {
           ' ', leftChip),
         el('div', { class: 'btns' }, btnIns, btnHire)),
       more);
+  }
+
+  // ───────── 길드 스태프 카드 (s.staff 판만, docs/plans/2026-12-07_scouting_recruit.md §5.6 ②, P1.5) ─────────
+  // 지원자 압축 카드 꼴, 약 90px: [얼굴 + 시설 그림] 「사범 도린 · 훈련장 · 발렌 출신」 / 등급 띠 + 효과 / 「계약 500 · 주급 50–200 · 5일 남음」 [뒷조사] [훈련장에 고용].
+  // 교체면 맨 위 「지금: 사범 보라(견습) → 견습~숙련」. 시설 0단계면 고용이 꺼지고 「훈련장을 지으면 고용할 수 있음」. 화면은 Game.staff* (보이는 값)만 읽는다 — 진짜 등급은 뒷조사 전에는 띠뿐
+  function staffRow(c) {
+    const s = Game.state, R = STAFF_ROLES[c.role], fac = FACILITIES[R.fac].name;
+    const band = Game.staffBand(c), ask = Game.staffAsk(c), wr = Game.staffWageRange(c), left = Game.staffDaysLeft(c);
+    const insCost = Game.staffInspectCost(c), cur = Game.staffCurrent(c.role), open = Game.staffSeatOpen(c.role);
+    const origin = Game.scoutRegionName(c.origin);
+    const known = c.known || c.lo === c.hi;
+    const bandChip = el('span', { class: `chip band staff-band ${known ? 'known' : ''}`,
+      title: known ? `${band.text} — 정확한 등급` : `등급 띠 ${band.text} — 진짜 등급은 이 안에 있습니다. 뒷조사하면 하나로 좁혀지고 계약금·주급이 정확해집니다` }, band.text);
+    const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${c.until}일째까지 고용할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
+    const btnIns = known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+      title: '등급을 하나로 좁혀 계약금·주급을 정확한 값으로 바꿉니다',
+      onclick: () => { const r = Game.staffInspect(c.key); if (r) { UI.toast(`${R.name} ${r.name}: ${STAFF_GRADES[r.g]} · 계약금 ${Game.staffAsk(r)}`); Game.emit(); } } },
+      icon('coin'), ` ${insCost} 뒷조사`);
+    const hire = () => { if (Game.scoutHireStaff(c.key)) Game.emit(); };
+    // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
+    const flat = cur && !Game.staffCardUp(c);
+    const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small`, disabled: !open || s.gold < ask ? 'disabled' : null,
+      title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (환불 없음)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
+      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
+      icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
+    return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
+      cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text }),
+        flat ? el('span', { class: 'muted', text: band.hi === cur.g ? ' · 지금과 같은 등급 — 바꿔도 효과 그대로' : ' · 지금보다 낮은 등급' }) : null) : null,
+      el('div', { class: 'prospect-head staff-head' },
+        el('div', { class: 'portrait-wrap prospect-face' }, mini(c.look), el('span', { class: 'prospect-emblem' }, facilityIcon(R.fac, 22))),
+        el('div', { class: 'grow' },
+          el('div', { class: 'prospect-name' }, el('span', { class: 'staff-role', text: R.name }), ' ', el('b', { text: c.name }),
+            el('span', { class: 'small muted', text: ` · ${fac}${origin ? ` · ${origin} 출신` : ''}` })),
+          el('div', { class: 'prospect-chips' }, bandChip, leftChip))),
+      // 효과 글은 얼굴 칸 아래까지 전체 폭 (360px 에서도 한두 줄)
+      el('div', { class: 'small staff-fx-text', text: Game.staffCardText(c) }),
+      open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있음` }),
+      el('div', { class: 'prospect-foot' },
+        el('div', { class: 'prospect-price small' },
+          el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'muted nowrap', title: '주 1번 정산에서 단원 급료보다 먼저 냅니다. 못 받으면 빚 없이 떠납니다', text: `주급 ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}` })),
+        el('div', { class: 'btns' }, btnIns, btnHire)));
   }
 
   // ───────── 단원 상세 ─────────
@@ -1450,7 +1492,8 @@ const UI = (() => {
         calamity: s.calamity,
         wars: s.wars.length,
         branches: Object.keys(s.branches).length,
-        recruits: s.recruits.length + Game.scoutCount(),   // 스카우팅 판은 지원자 목록도 센다 (끈 판은 0)
+        recruits: s.recruits.length + Game.scoutCount() + Game.staffCardCount(),   // 스카우팅 판은 지원자 목록(·스태프 카드, P1.5)도 센다 (끈 판은 0)
+        staffWage: Game.staffOn() ? Game.staffWageTotal() : 0,   // (P1.5) 정산 예정 풀이 (paydayCost 에 이미 들어 있음)
       };
     }
 
@@ -1507,14 +1550,14 @@ const UI = (() => {
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
-            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length + Game.scoutCount()}명`,
+            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length + Game.scoutCount() + Game.staffCardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
           ? `외부 ${snap.extReady} 대기`
           : snap.extReady > 0 ? `직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
-        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 숙소 ${snap.bedsUsed}/${snap.capacity}` : `숙소 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
+        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
@@ -1524,7 +1567,8 @@ const UI = (() => {
               : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족)` : `예정 지출 ${snap.paydayCost}금`;
+        // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
+        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프 ${snap.staffWage} 먼저 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
@@ -1540,7 +1584,7 @@ const UI = (() => {
       if (!badge) return;
       const n = {
         contracts: s.contracts.length,
-        recruit: s.recruits.length + Game.scoutCount(),
+        recruit: s.recruits.length + Game.scoutCount() + Game.staffCardCount(),
         factions: s.wars.length,
       }[b.dataset.tab];
       badge.textContent = n || '';
@@ -1781,7 +1825,7 @@ const UI = (() => {
         el('h3', { text: '플레이 방법' }),
         el('ul', {},
           el('li', { text: '당신은 길드 운영자입니다. 단원을 고용해 직속 용병단에 배속하고, 부족한 전력은 외부 용병단과 계약해 채우세요.' }),
-          el('li', { text: '용병단은 소수 정예입니다: 용병대장 1명 + 대원 2명(병영 1단계부터 3명). 병영을 증축하면 용병단을 더 만들 수 있습니다.' }),
+          el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
           el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력에서 길드 평판이 오르고, 상대 세력에서는 떨어질 수 있습니다.' }),
           el('li', { text: '의뢰 결과에 따라 지방의 장악도가 바뀌고, 전쟁 중이면 지방이 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
           el('li', { text: '대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.' }),
@@ -1795,7 +1839,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();

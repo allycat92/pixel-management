@@ -1,4 +1,4 @@
-// 탭 화면: 용병단, 의뢰(+파견 창), 지도, 세력, 모집소, 상점, 시설, 연대기, 일지
+// 탭 화면: 용병단, 의뢰(+파견 창), 지도, 세력, 접수대, 상점, 시설, 연대기, 일지
 'use strict';
 
 (() => {
@@ -115,7 +115,7 @@
         ? '용병단을 옮기면 양쪽 용병단의 결속도가 떨어집니다.'
         : '용병단을 옮기면 기존 용병단의 결속도가 떨어집니다.' }),
       rows.length ? el('div', { class: 'list' }, rows)
-        : el('p', { class: 'muted small', text: fromReserve ? '예비 단원이 없습니다. 모집소에서 대원을 고용할 수 있습니다.' : '다른 부대에 배속된 단원이 없습니다.' }),
+        : el('p', { class: 'muted small', text: fromReserve ? '예비 단원이 없습니다. 접수대 탭에서 대원을 고용할 수 있습니다.' : '다른 부대에 배속된 단원이 없습니다.' }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
   }
 
@@ -190,13 +190,13 @@
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
     const create = el('button', { class: 'btn small primary', disabled: !hasRoom || s.gold < cost ? 'disabled' : null,
-      title: hasRoom ? '' : '병영을 증축하면 더 만들 수 있습니다',
+      title: hasRoom ? '' : '사무실을 증축하면 더 만들 수 있습니다',
       'data-fkey': 'create-company', 'aria-describedby': hasRoom ? 'company-budget' : null, onclick: openCompanyCreation },
     `용병단 창설 (${cost})`);
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
-        el('span', { class: 'muted small', text: `숙소 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.backPayTotal() ? ` (+미룬 급료 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
+        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 급료 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
         feast, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
@@ -210,11 +210,11 @@
       ? el('div', { class: 'members reserve' }, reserve.map((m) => el('div', { class: 'reserve-item' }, memberRow(m, null),
         el('button', { class: 'btn small', text: '배속', disabled: m.status === 'quest' ? 'disabled' : null,
           onclick: (e) => { e.stopPropagation(); quickAssign(m); } }))))
-      : el('p', { class: 'muted small', text: '모집소에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
+      : el('p', { class: 'muted small', text: '접수대 탭에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
 
     root.append(el('h2', { class: 'mt', text: `외부 계약 용병단 (${ext.length})` }));
     root.append(ext.length ? el('div', { class: 'company-grid' }, ext.map((c) => extCompanyPanel(c))) :
-      el('p', { class: 'muted small', text: '모집소의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
+      el('p', { class: 'muted small', text: Game.marketFac() === 'barracks' ? '시설 탭 사무실의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' : '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
   };
 
   function quickAssign(m) {
@@ -381,7 +381,7 @@
     return `${names[Object.keys(names).sort((a, b) => w[b] - w[a])[0]]} 중시`;
   }
 
-  // 귀환을 기다릴 때의 안내: 넘기기 단추, 그리고 용병단이 하나뿐이면 둘째 용병단 (병영·금화가 허락하면)
+  // 귀환을 기다릴 때의 안내: 넘기기 단추, 그리고 용병단이 하나뿐이면 둘째 용병단 (사무실·금화가 허락하면)
   function waitHint() {
     const s = Game.state, own = Game.ownCompanies();
     // 모두 나가 있을 때와, 집에 있는 용병단이 있지만 보낼 단원이 없을 때(모두 부상·빈 용병단)를 가른다 (넘기기는 둘 다 귀환·회복에서 멈춘다)
@@ -390,7 +390,7 @@
       : '지금 보낼 수 있는 용병단이 없습니다 (의뢰에 나갔거나, 남은 용병단에 나갈 수 있는 단원이 없습니다). 위의 「귀환까지 ▶▶」로 귀환하거나 단원이 회복하는 날까지 넘길 수 있습니다.'];
     if (own.length === 1) {
       if (own.length < Game.maxCompanies()) lines.push(SECOND_COMPANY_HINT, '용병단 탭의 창설 버튼 옆에서 남는 금화와 다음 정산 급료를 확인할 수 있습니다.');
-      else if (s.facilities.barracks < FACILITIES.barracks.max) lines.push('둘째 용병단을 만들려면 시설 탭에서 병영을 증축하세요.', SECOND_COMPANY_HINT);
+      else if (s.facilities.barracks < FACILITIES.barracks.max) lines.push('둘째 용병단을 만들려면 시설 탭에서 사무실을 증축하세요.', SECOND_COMPANY_HINT);
     }
     return lines.join(' ');
   }
@@ -998,7 +998,7 @@
     }
   };
 
-  // ───────── 모집소 ─────────
+  // ───────── 접수대 (옛 모집소, 탭 키 recruit) ─────────
   // 봉인의 속삭임 부장의 소속 배지: 세력 색 칩 「<세력> 소속」 (예전 빨간 「⚔ 적」 — 영웅은 적이 아니라 그 세력 소속이다)
   function tbFactionChip(key) {
     const f = Game.tbFoeFaction ? Game.tbFoeFaction(key) : null;
@@ -1075,25 +1075,35 @@
     return box;
   }
 
+  // 외부 용병단 시장 (끈 판: 접수대 탭, 스카우팅 판: 시설 탭 사무실 아래 — Game.marketFac())
+  function marketSection(root) {
+    const s = Game.state, at = Game.marketFac() === 'barracks';
+    root.append(el('div', { class: 'panel-head mt', id: at ? 'market' : null },
+      el('h2', { text: at ? `사무실 — 용병단 시장 (${s.market.length}곳)` : '용병단 시장' }),
+      el('span', { class: 'muted small', text: `2주마다 새 용병단이 찾아옵니다${at ? ` (사무실 ${s.facilities.barracks}단계: ${Game.marketCount()}곳 — 증축하면 다음 차례부터)` : ''}. 외부 용병단은 보상 몫을 떼어 가고, 성향에 따라 의뢰를 거부하기도 합니다.` })));
+    root.append(s.market.length ? el('div', { class: 'company-grid' }, s.market.map((c) => extCompanyPanel(c, true)))
+      : el('p', { class: 'empty', text: '지금은 계약할 수 있는 용병단이 없습니다.' }));
+  }
+
   T.recruit = (root) => {
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
-    const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「숙소나 병영」
+    const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「여관을 증축하거나 사무실을 늘리세요」
     // 대원 모집: 직업을 골라 뽑는다 (스카우팅 판은 지원자 목록 — scoutPanel)
     const vl = Game.veteranLevel();
     if (s.scoutRule) scoutPanel(root, full);
     else {
     root.append(el('div', { class: 'panel-head mt' },
-      el('h2', { text: '모집소 — 대원 모집' }),
+      el('h2', { text: '접수대 — 대원 모집' }),
       el('span', { class: 'muted small', text: s.unitRule === 2
-        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 범용 특성 1~3개(긍정 24·특화 12·부정 24종 — 마우스를 올리면 효과)가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
+        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 범용 특성 1~3개(긍정 24·특화 12·부정 24종 — 마우스를 올리면 효과)가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
         : s.unitRule
-        ? `대원은 뽑을 때 자질(E~S — 기초 능력치·성장률 ×0.8~×1.25)과 성격 특성이 정해지는 용병입니다 (아래 능력치는 자질 C 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
-        : `대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 모집소 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).` })));
+        ? `대원은 뽑을 때 자질(E~S — 기초 능력치·성장률 ×0.8~×1.25)과 성격 특성이 정해지는 용병입니다 (아래 능력치는 자질 C 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
+        : `대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).` })));
     root.append(el('div', { class: 'unit-grid' }, Object.entries(CLASSES).map(([cls, C]) => {
       const lv1 = { ...C.base, maxHp: C.base.hp };
       const costN = Game.unitHireCost(cls, false), costV = Game.unitHireCost(cls, true);
-      // 고용하면 바뀌는 주급 (모집소 단추 값과 같은 기준 — 특성 없음). 자질·특성 판은 뽑힌 특성(탐욕·성실 등)에 따라 달라진다
+      // 고용하면 바뀌는 주급 (접수대 단추 값과 같은 기준 — 특성 없음). 자질·특성 판은 뽑힌 특성(탐욕·성실 등)에 따라 달라진다
       const wN = Game.wage({ role: 'unit', cls, level: 1, trait: 'none' }), wV = Game.wage({ role: 'unit', cls, level: vl, trait: 'none' });
       return el('div', { class: 'card unit-card' },
         el('div', { class: 'card-head' },
@@ -1112,16 +1122,16 @@
     })));
     }
 
-    root.append(el('div', { class: 'panel-head mt' },
-      el('h2', { text: '용병단 시장' }),
-      el('span', { class: 'muted small', text: '2주마다 새 용병단이 찾아옵니다. 외부 용병단은 보상 몫을 떼어 가고, 성향에 따라 의뢰를 거부하기도 합니다.' })));
-    root.append(s.market.length ? el('div', { class: 'company-grid' }, s.market.map((c) => extCompanyPanel(c, true)))
-      : el('p', { class: 'empty', text: '지금은 계약할 수 있는 용병단이 없습니다.' }));
+    // 외부 용병단 시장: 스카우팅 판은 사무실(시설 탭)로 옮겼다 (주인 12-07 답 3) — 여기에는 한 줄 길잡이만
+    if (Game.marketFac() === 'tavern') marketSection(root);
+    else root.append(el('div', { class: 'row-inline market-moved mt' },
+      el('span', { class: 'small muted', text: `용병단 시장(${s.market.length}곳)은 사무실이 맡습니다.` }),
+      el('button', { class: 'btn small', onclick: () => jumpTab('facilities', ['#market']) }, '시설 탭 사무실 ▸')));
 
     // 특별 용병과 세력 정예
     root.append(el('div', { class: 'panel-head mt' },
-      el('h2', { text: '모집소 — 특별 용병 · 세력 정예' }),
-      el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 숙소 ${Game.bedsUsed()}/${Game.capacity()}` })));
+      el('h2', { text: '접수대 — 특별 용병 · 세력 정예' }),
+      el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 침상 ${Game.bedsUsed()}/${Game.capacity()}` })));
     const grid = el('div', { class: 'grid' });
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
@@ -1155,7 +1165,7 @@
   };
   let capFoldOpen = false;
 
-  // ───────── 스카우팅 판 모집소 위 칸 (docs/plans/2026-12-07_scouting_recruit.md §4.6 ①–④, P1: 본거지만) ─────────
+  // ───────── 스카우팅 판 접수대 탭 위 칸 (docs/plans/2026-12-07_scouting_recruit.md §4.6 ①–④, P1: 본거지만) ─────────
   function scoutPanel(root, full) {
     const s = Game.state, sc = Game.scoutState(), wk = Game.scoutWeek() + 1;
     const list = sc.list.slice();
@@ -1164,11 +1174,14 @@
     list.sort((a, b) => rank(a) - rank(b) || a.until - b.until);
     const dp = Game.daysToPayday();
     root.append(el('div', { class: 'panel-head mt scout-head' },
-      el('h2', { text: `${FACILITIES.tavern.name} — 스카우트 보고서 (${wk}주차)` }),
-      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `숙소 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
+      el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
-    if (list.length) root.append(el('div', { class: 'prospect-grid' }, list.map((p) => UI.h.prospectRow(p))));
-    else root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
+    // (P1.5) 길드 스태프 카드 (s.staff 판만): 경쟁 지원자 다음, 다른 지원자 앞 (§4.6 ⑩). 기한이 짧은 순
+    const staff = Game.staffOn() ? Game.staffCards().slice().sort((a, b) => a.until - b.until) : [];
+    const rivals = list.filter((p) => p.rival), rest = list.filter((p) => !p.rival);
+    if (list.length || staff.length) root.append(el('div', { class: 'prospect-grid' }, rivals.map((p) => UI.h.prospectRow(p)), staff.map((c) => UI.h.staffRow(c)), rest.map((p) => UI.h.prospectRow(p))));
+    if (!list.length) root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
     // 다시 수소문 (주 refresh.max 번)
     const rc = Game.scoutRefreshCost(), rl = Game.scoutRefreshLeft();
     root.append(el('div', { class: 'row-inline scout-refresh' },
@@ -1238,10 +1251,35 @@
     root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다.' }));
   };
 
+  // 다른 탭의 한 곳으로 건너뛰기 (P1.5 길잡이 단추): 폰은 창 전체가 굴러 setTab 의 #panel.scrollTop = 0 만으로는 중간에 떨어진다.
+  // sels 중 처음 찾은 것을 맨 위로, 없으면 창 맨 위로 (setTab 자체는 그대로)
+  function jumpTab(t, sels) {
+    UI.setTab(t);
+    const to = sels.map((q) => document.querySelector(q)).find(Boolean);
+    if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+  }
+
   // ───────── 시설 ─────────
+  // (P1.5) 시설 행의 길드 스태프 한 줄 (s.staff 판·효과가 붙는 역할만 — Game.staffSeatLine). 찬 자리 [내보내기], 빈 자리 접수대 탭 길잡이, 0단계 회색
+  function staffSeat(key) {
+    const L = Game.staffSeatLine(key);
+    if (!L) return null;
+    if (L.kind === 'closed') return el('div', { class: 'small muted staff-seat seat-closed', text: L.text });
+    if (L.kind === 'empty') return el('div', { class: 'small muted staff-seat seat-empty' }, `${L.text} — `,
+      el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('recruit', ['.staff-card', '.scout-head']) }, '접수대 보고서에서 찾기 ▸'));
+    const R = STAFF_ROLES[L.role], p = Game.staffCurrent(L.role), nm = Game.staffName(L.role, p.name), gn = STAFF_GRADES[p.g];
+    return el('div', { class: 'small staff-seat seat-on' },
+      el('span', { class: 'grow', text: L.text }),
+      el('button', { class: 'btn small staff-dismiss', title: '공짜 · 계약금은 돌려받지 못합니다',
+        onclick: () => UI.confirmBox(`${FACILITIES[key].name} ${R.name} ${nm}(${gn})${josa(gn, '을', '를')} 내보낼까요? 계약금은 돌려받지 못하고, 다시 두려면 접수대 보고서에서 새로 찾아야 합니다.`,
+          () => { if (Game.staffDismiss(L.role)) { UI.toast(`${R.name} ${p.name} 내보냄`); Game.emit(); } }) }, '내보내기'));
+  }
+
   T.facilities = (root) => {
-    const s = Game.state;
-    root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: '시설을 증축해 길드를 키우세요.' })));
+    const s = Game.state, staffOn = Game.staffOn();
+    const sum = staffOn ? Game.staffSummary() : null;
+    root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
+      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${sum.wage}` : '시설을 증축해 길드를 키우세요.' })));
     root.append(el('div', { class: 'list' }, Object.entries(FACILITIES).map(([key, f]) => {
       const lv = s.facilities[key], maxed = lv >= f.max, cost = Game.facilityCost(key);
       return el('div', { class: 'row facility' }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),
@@ -1251,8 +1289,14 @@
           el('div', { class: 'muted small', text: `현재: ${f.desc(lv)}` }),
           maxed ? null : el('div', { class: 'good small', text: `다음: ${f.desc(lv + 1)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
-          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`));
+          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
+        // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)
+        staffOn ? staffSeat(key) : null,
+        key === Game.marketFac() && key !== 'tavern' ? el('div', { class: 'small fac-foot' },
+          el('button', { type: 'button', class: 'linkish', onclick: () => { const m = document.getElementById('market'); if (m) m.scrollIntoView({ block: 'center' }); } }, `지금 계약할 수 있는 용병단 ${s.market.length}곳 — 아래에서 계약 ▾`)) : null);
     })));
+    // 스카우팅 판: 외부 용병단 시장은 사무실 몫 (주인 12-07 답 3)
+    if (Game.marketFac() === 'barracks') marketSection(root);
     const st = s.stats;
     root.append(el('h3', { class: 'group-title', text: '길드 기록' }),
       el('div', { class: 'row' }, `완수 ${st.completed} · 실패 ${st.failed} · 전사 ${st.fallen} · 지부 ${Object.keys(s.branches).length}곳`));
