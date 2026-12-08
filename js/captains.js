@@ -613,7 +613,7 @@ Object.assign(Game, {
         cs.tf = (cs.tf || 0) + 1;
         if (won) cs.tfD = (cs.tfD || 0) + 1;
         const why = won ? `이겼지만 ${downs}명이 쓰러짐` : '패배';
-        this.log(`${C.name}${josa(C.name, '이', '가')} 고개를 저었습니다 — 마지막 시험 「${sp.ch.title}」${josa(sp.ch.title, '은', '는')} 그대로입니다 (${why} · 실패 ${cs.tf}번, 다음 출격에서 다시).`, 'bad');
+        this.log(`${C.name}${josa(C.name, '이', '가')} 고개를 저었습니다 — 마지막 시험 「${sp.ch.title}」${josa(sp.ch.title, '은', '는')} 그대로입니다 (${why} · 실패 ${cs.tf}번, 다음 출격에서 다시).${C.trialFail ? ` ${C.name}: 「${C.trialFail}」` : ''}`, 'bad');
         return;
       }
       if (!won) return;   // 시험 1 은 진 출격을 무시한다
@@ -683,8 +683,14 @@ Object.assign(Game, {
   // 결과 줄: 장에 trialLine 이 있으면 그것, 없으면 마지막으로 센 의뢰(tRes)로 만든 공통 한 줄
   capTrialLine(key, i) {
     const cs = this.state.captains[key], C = CAPTAINS[key], ch = C.chapters[i != null ? i : Math.min(cs.ch || 0, C.chapters.length - 1)];
-    if (ch && ch.trialLine) return Array.isArray(ch.trialLine) ? ch.trialLine : [null, ch.trialLine];
     const r = cs.tRes || {}, pv = PROVINCES[r.province], nm = C.name;
+    // 대장별 통과 첫 줄 (L1, 주인 통과 12-08): 자리표 {의뢰} 이긴 의뢰 제목 · {지방} 그 의뢰 지방 · {guild} 길드 이름 (뒤에 조사를 붙이지 않게 썼다)
+    if (ch && ch.trialLine) {
+      const fill = (t) => t.replace(/\{의뢰\}/g, r.title || ch.title || '').replace(/\{지방\}/g, (pv || PROVINCES[ch.province] || {}).name || '')
+        .replace(/\{guild\}/g, this.state.guildName || '');
+      const [who, t] = Array.isArray(ch.trialLine) ? ch.trialLine : [null, ch.trialLine];
+      return [who, fill(t)];
+    }
     return [null, `「${r.title || (ch && ch.title) || ''}」${pv ? `(${pv.name})` : ''}에서 돌아온 용병단을 ${nm}${josa(nm, '이', '가')} 말없이 훑어보고는 고개를 끄덕였습니다.`];
   },
   // 방문 (checkCaptains — 과제 달성): pAt = tAt = 오늘, 시험 1 을 낸다
@@ -735,9 +741,9 @@ Object.assign(Game, {
         if (cs.tDone == null && E.relax != null && E.match !== 'any' && s.day - cs.tAt >= E.relax && cs.tRn !== cs.ch) {
           const sp = this.capTrialSpec(key);
           cs.tRn = cs.ch;
-          // 서술만 (대장마다 말투가 달라 따옴표 대사를 넣지 않는다)
+          // 서술 + 대장 한마디 (L1 trialRelax — 대장 말투 그대로, 주인 통과 12-08)
           const rule = sp.last ? `기준 ★ 이상으로${sp.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
-          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 이제 어느 의뢰든 ${rule} 셉니다.`, 'event');
+          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 이제 어느 의뢰든 ${rule} 셉니다.${CAPTAINS[key].trialRelax ? ` ${nm}: 「${CAPTAINS[key].trialRelax}」` : ''}`, 'event');
         }
         return;
       }

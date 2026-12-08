@@ -1103,7 +1103,7 @@ s.pendingReports = [];
     check(cs.tp === 1, '4 단계를 채운 뒤 같은 날 승리는 더 세지 않는다');
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (시험 1 통과)');
     const p = repOf('windhunter');
-    check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '「국경 호송」(동부 국경령)에서 돌아온 용병단을 나린이 말없이 훑어보고는 고개를 끄덕였습니다.'])
+    check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], C.chapters[0].trialLine)
       && eq(p.lines.slice(1), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
     check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
     check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
@@ -1140,7 +1140,7 @@ s.pendingReports = [];
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (합류)');
     const j = repOf('windhunter', /합류/);
     check(cs.status === 'joined' && cs.jAt === d0 + 5 && cs.tClr === d0 + 5, `6 같은 날 합류 jAt = tClr = 오늘 (${cs.status}, ${cs.jAt}, ${cs.tClr})`);
-    check(!!j && j.title === '바람을 쫓는 사냥꾼 나린 합류' && eq(j.lines, [[null, '「숲 끝의 트롤 사냥」(늑대 숲)에서 돌아온 용병단을 나린이 말없이 훑어보고는 고개를 끄덕였습니다.'], ...C.chapters[1].after, ...C.join]),
+    check(!!j && j.title === '바람을 쫓는 사냥꾼 나린 합류' && eq(j.lines, [[null, '「숲 끝의 트롤 사냥」에서 돌아온 용병단 앞에서 나린이 시위에 걸었던 화살을 천천히 내렸습니다.'], ...C.chapters[1].after, ...C.join]),
       `6 합류 대화 = 결과 줄 + 장 2 뒤 + 합류 대사 ${j && JSON.stringify(j.lines[0])}`);
     check(none(/출격 없이/), '6 어느 대화·일지에도 「출격 없이」가 없다');
     check(logHas(/나린\(.*\)이 길드에 합류했습니다! .*\(마지막 시험 통과 — 그날 합류\)$/, d0 + 5), '6 합류 일지 끝 「(마지막 시험 통과 — 그날 합류)」');
@@ -1160,7 +1160,7 @@ s.pendingReports = [];
     check((cs.tp || 0) === 0 && !logHas(/넓혔습니다/), '8 relax 전날: 맞지 않는 승리 셈 0, 넓힘 알림 없음');
     day(d1 + 8);
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (넓힘)');
-    check(logHas(/^모로가 시험 「밀수선 호위」를 넓혔습니다 — 이제 어느 의뢰든 이기면 셉니다\.$/, d1 + 8) && cs.tRn === 0, '8 넓힘 일지 (서술 — 따옴표 대사 없음)');
+    check(logHas(/^모로가 시험 「밀수선 호위」를 넓혔습니다 — 이제 어느 의뢰든 이기면 셉니다\. 모로: 「[^」]+」$/, d1 + 8) && cs.tRn === 0, '8 넓힘 일지 (서술 — 따옴표 대사 없음)');
     check(eq(G8.capTrialHit(K('wheat', 'escort', bold, '밀밭 상단 호위')), [{ key: 'shadowlord', last: false, relaxOnly: true }]), '8 넓힌 시험 1: 「맞음」 카드도 칩 없음 (모든 카드가 셈)');
     check(G8.capTrialText('shadowlord') === '어느 의뢰든 · 시험을 낸 날부터 보낸 출격만' && eq(G8.capTrialHit(off), [{ key: 'shadowlord', last: false, relaxOnly: true }]), `8 넓힌 시험 1: 모든 보통 카드 (relaxOnly — 칩 없음) ${G8.capTrialText('shadowlord')}`);
     day(d1 + 9);
@@ -1172,7 +1172,7 @@ s.pendingReports = [];
     check(cs.ch === 1 && cs.tAt === d1 + 9 && cs.tRn === undefined, '8 다음 단계 (넓힘 시계 다시)');
     day(d1 + 17);
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (마지막 시험 넓힘)');
-    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 2 && logHas(/이제 어느 의뢰든 기준 ★ 이상으로 이기면 셉니다\.$/, d1 + 17), '8 마지막 시험 넓힘 일지 (장마다 한 번)');
+    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 2 && logHas(/이제 어느 의뢰든 기준 ★ 이상으로 이기면 셉니다\. 모로: 「[^」]+」$/, d1 + 17), '8 마지막 시험 넓힘 일지 (장마다 한 번)');
     const far = K('redsail', 'explore', bold - 1, '붉은 돛 탐사');
     win(far, d1 + 10, bold);
     check((cs.tp || 0) === 0 && !cs.tf, '8 넓힌 마지막 시험도 ★ 미달은 셈 0');
