@@ -905,6 +905,18 @@ const UI = (() => {
       const rest = Game.state.pendingReports.filter((x) => x !== r && bossRiseKey(x));
       if (rest.length) return openBossRiseSummary([r, ...rest]);
     }
+    if (resonanceKey(r)) {
+      // 같은 날 봉인 공명 소식이 2건 이상 (QA Q65 — D255 4건, 뒤 두 문장이 똑같다): 한 공지에 봉인마다 첫 부분을 적고 같은 뒷말은 한 번만.
+      // 지역 보스 요약과 같은 방식 — 나머지는 확인할 때까지 대기열에 (새로고침하면 다시 모인다)
+      const rest = Game.state.pendingReports.filter((x) => x !== r && resonanceKey(x) === resonanceKey(r));
+      if (rest.length) return openResonanceSummary([r, ...rest]);
+    }
+    if (r.special === 'dialog') {
+      // 대장 방문(또는 영입 의뢰 장 완료)과 같은 대장의 다음 영입 의뢰 게시가 함께 쌓였다 (QA Q65 — D198 대장 5명 × 2창):
+      // 게시 대화를 방문 대화의 마지막 줄 아래에 붙여 한 창으로. 게시 보고서는 대기열에 남았다가 확인할 때 칸과 함께 비운다
+      const post = capPostingFor(r);
+      if (post) return openDialog(r, slot, capPostingAttach(r, post));
+    }
     if (r.special === 'dialog' || r.special === 'notice') return openDialog(r, slot);
     if (r.special) return openModal(specialReport(r), true);
     if (slot.stage === 'battle' && r.final) {
@@ -1257,8 +1269,75 @@ const UI = (() => {
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
   }
 
+  // 봉인 공명 소식 (Game.resonate, js/faction.js — 제목 「봉인 공명」, factions [지금 재앙])이면 그 재앙 키, 아니면 null. 같은 재앙끼리만 모은다
+  function resonanceKey(r) {
+    if (!r || r.special !== 'news' || r.title !== '봉인 공명' || typeof r.text !== 'string') return null;
+    const f = r.factions && r.factions[0];
+    return f && FACTIONS[f] ? f : null;
+  }
+  // 문장 단위로 자른다 (마침표·물음표·느낌표 + 공백). 줄바꿈이 든 글은 자르지 않는다 (null — 전문을 그대로 늘어놓는다)
+  const sentencesOf = (t) => (/\n/.test(t) ? null : t.trim().split(/(?<=[.!?])\s+/));
+  // 봉인 공명 요약 (2건 이상): 글들을 비교해 문장 경계에서 가장 긴 같은 뒷말을 찾는다 (문구가 바뀌어도 그대로 — 고정 문장을 박지 않음).
+  // 봉인마다 앞부분 한 줄, 같은 뒷말은 한 번, 「<재앙>의 국력이 N번 더 거세졌습니다」 (N = 모은 소식 수 — 공명 한 번이 소식 한 건). 같은 뒷말이 없으면 전문을 늘어놓는다
+  function openResonanceSummary(items) {
+    const cal = resonanceKey(items[0]), F = FACTIONS[cal];
+    const parts = items.map((r) => sentencesOf(r.text));
+    let k = 0;
+    if (parts.every(Boolean)) {
+      const min = Math.min(...parts.map((p) => p.length));
+      while (k < min - 1 && parts.every((p) => p[p.length - 1 - k] === parts[0][parts[0].length - 1 - k])) k++;
+    }
+    const own = items.map((r, i) => (k ? parts[i].slice(0, parts[i].length - k).join(' ') : r.text));
+    const tail = k ? parts[0].slice(-k).join(' ') : '';
+    const done = () => {
+      const q = Game.state.pendingReports;
+      items.slice(1).forEach((x) => { const i = q.indexOf(x); if (i >= 0) q.splice(i, 1); });
+      finishSlot();
+    };
+    return openModal(el('div', { class: 'report news resonance-sum' },
+      el('div', { class: 'report-banner news-banner', text: `봉인 공명 ${items.length}건`, tabindex: '-1', 'data-autofocus': '' }),
+      el('div', { class: 'news-flags' }, factionFlag(cal, 4, true)),
+      el('div', { class: 'res-list' }, own.map((t) => el('p', { class: 'res-row', text: t }))),
+      tail ? el('p', { text: tail }) : null,
+      el('p', { class: 'res-count', text: `${F.name}의 국력이 ${items.length}번 더 거세졌습니다.` }),
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
+  }
+
+  // 대장 영입 의뢰 게시 대화 (Game.checkCaptains, js/captains.js — 제목 「영입 의뢰: <장 제목>」)를 r 에 붙일 수 있으면 그 보고서, 아니면 null.
+  // r 은 같은 대장의 방문 대화(제목 「<칭호> <이름>」) 또는 영입 의뢰 장 완료 대화(「<장 제목> — 완료」)여야 한다.
+  // 스카우팅 판 대화(kicker — 영입 이야기·영입 시험)·갈림길(fork)·선택지(choice)·영웅 대화는 어느 쪽이든 건드리지 않는다
+  function capPostingFor(r) {
+    const plain = (x) => x && x.special === 'dialog' && !x.kicker && !x.fork && !x.capFork && !x.choice && !x.hero && Array.isArray(x.lines) && x.lines.length;
+    const C = r && typeof CAPTAINS !== 'undefined' && CAPTAINS[r.captain];
+    if (!C || !plain(r) || typeof r.title !== 'string') return null;
+    const chapters = C.chapters || [];
+    const visit = r.title === `${C.title} ${C.name}`;
+    const doneAt = chapters.findIndex((ch) => r.title === `${ch.title} — 완료`);
+    if (!visit && doneAt < 0) return null;
+    return Game.state.pendingReports.find((x) => x !== r && plain(x) && x.captain === r.captain && typeof x.title === 'string' && x.title.startsWith('영입 의뢰: ')
+      // 장 완료 뒤에는 바로 다음 장의 게시만 (다른 장이면 따로 본다)
+      && (doneAt < 0 || x.title === `영입 의뢰: ${chapters[doneAt + 1] ? chapters[doneAt + 1].title : ''}`)) || null;
+  }
+  // openDialog 의 붙임 (attach): 마지막 줄에서 보이는 게시 대화 카드 (대사 한 줄도 빼지 않는다), 합친 아래 줄, 확인할 때 대기열에서 뺄 보고서
+  function capPostingAttach(r, post) {
+    const t = post.title.slice('영입 의뢰: '.length);
+    const head = r.foot && r.foot.includes(' — ') ? r.foot.split(' — ')[0] : r.foot || '';
+    const posted = `영입 의뢰 「${t}」${josa(t, '이', '가')} 의뢰 목록에 올라왔습니다.`;
+    const card = el('div', { class: 'cap-post' },
+      el('div', { class: 'cap-post-head' }, el('b', { text: Game.guildText(post.title) }), el('span', { class: 'chip', text: '의뢰 목록' })),
+      ...post.lines.map(([who, raw]) => el('div', { class: `cap-post-line ${who ? '' : 'narration'}` },
+        who ? el('span', { class: 'cap-post-who', text: who }) : null,
+        el('span', { class: 'cap-post-text', text: Game.guildText(raw) }))));
+    return {
+      node: card,
+      foot: `${head ? `${head} — ` : ''}${posted}${post.foot ? ` ${post.foot}` : ''}`,
+      consume: [post],
+    };
+  }
+
   // slot: 저장되는 진행 칸 (지금 줄, 선택지 화면인지, 고른 선택지). 새로고침하면 그 자리에서 다시 연다.
-  function openDialog(r, slot = {}) {
+  // attach (붙임 — capPostingAttach): { node: 마지막 줄에서 보일 카드, foot: 바꿀 아래 줄, consume: 확인할 때 대기열에서 함께 뺄 보고서 }
+  function openDialog(r, slot = {}, attach = null) {
     const h = r.hero && HEROES[r.hero];
     const calKey = r.enemy && Object.keys(FACTIONS).find((f) => FACTIONS[f].calamity && FACTIONS[f].leader === r.enemy);
     const regionBossKey = r.enemy && !calKey && typeof BOSSES !== 'undefined' ? Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy) : null;
@@ -1272,7 +1351,7 @@ const UI = (() => {
         || (regionBossKey && Art.img(Art.idOf.boss(regionBossKey), 'big-portrait art-portrait'))
         // 지역 보스·재해 수장: 시트 대기 칸 → 상징물 → 코드 괴물. 적이 없는 공지(산의 문 징조)는 그림 칸을 비운다 (전에는 고블린이 떴다)
         || (r.enemy ? monsterPicture(r.enemy, 128, 'big-portrait', 5) : null);
-    let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
+    let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = attach ? attach.foot : r.foot;
     // 영입 시험 갈림길: 저장된 대화도 지금 멈춘 대장·맞수를 기준으로 안내한다. 이야기 판 대사는 그대로.
     const trialFork = !!(r.capFork && Game.capTrialOn());
     const trialChoices = () => Game.capEventForks().find((g) => g.some((k) => r.fork.includes(k))) || [];
@@ -1315,6 +1394,7 @@ const UI = (() => {
       const last = line === lines.length - 1;
       next.textContent = last ? (choiceDone ? '확인' : '선택하기') : '다음 ▶';
       footer.textContent = last && foot ? Game.guildText(foot) : '';
+      if (attach) attach.node.hidden = !last;
       if (last && r.fork) showFork();
     }
     // (P2) 스카우팅 판 갈림길 대화 (r.fork = 멈춘 대장과 맞수): 마지막 줄에서 「○○ 맞이하기」 — 두 번 눌러 확정 (되돌릴 수 없음). 「확인」은 나중에 접수대 탭에서 정하기
@@ -1361,7 +1441,10 @@ const UI = (() => {
       if (typing) { clearInterval(timer); typing = false; text.textContent = Game.guildText(lines[line][1]); return; }
       if (line < lines.length - 1) { line++; keep({ line }); show(); return; }
       if (!choiceDone) { showChoice(); return; }
-      clearInterval(timer); finishSlot();
+      clearInterval(timer);
+      // 붙인 게시 보고서는 칸을 비우는 같은 저장에서 대기열에서 뺀다 (새로고침해도 두 번 나오거나 사라지지 않는다)
+      if (attach) { const q = Game.state.pendingReports; attach.consume.forEach((x) => { const i = q.indexOf(x); if (i >= 0) q.splice(i, 1); }); }
+      finishSlot();
     };
     next.addEventListener('click', advance);
     openModal(el('div', { class: 'dialog' },
@@ -1371,7 +1454,7 @@ const UI = (() => {
       el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
         portrait,
         el('div', { class: 'dialog-box' }, speaker, text)),
-      footer, choiceBox,
+      attach ? attach.node : null, footer, choiceBox,
       el('div', { class: 'modal-actions' }, next)), true);
     show();
     // 선택지 화면에서 새로고침했다: 마지막 줄을 다 보여 주고 바로 선택지로
