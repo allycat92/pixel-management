@@ -642,6 +642,24 @@ Object.assign(Game, {
       return { key: k, last: sp.last, relaxOnly: !sp.last && sp.relaxed };
     }).filter(Boolean);
   },
+  // 화면 글만 (Q66, 읽기만 — 시뮬·봇은 부르지 않음): 오늘 보내 days 일 뒤(귀환일 ret) 돌아오면 넓힘으로 새로 셀 대장 [{ key, last, at 넓히는 날, ret }].
+  // capTrialWin 과 같은 capTrialFits 를 귀환일로 묻는다 — 지금은 안 맞고(넓힘 전) 넓히는 날이 오늘 뒤 ~ 귀환일인 시험만 (이미 넓힌 시험 1 의 relaxOnly 소음은 넣지 않음).
+  // 그사이 그 시험이 다른 출격으로 넘어가면 (tAt 이 바뀜) 셈에서 빠지므로 「예정」
+  capTrialHitAtReturn(c, days) {
+    const s = this.state, E = SCOUT_RULES.capEvent;
+    if (!this.capTrialOn() || !this.capTrialPlain(c) || E.relax == null || !(days > 0)) return [];
+    const ref = this.boldStar(), ret = s.day + days;
+    return this.capTrialKeys().map((k) => {
+      const cs = s.captains[k];
+      if (this.capTrialFits(k, cs, c, ref, s.day, s.day) || this.capTrialFits(k, cs, c, ref, s.day, ret) !== 2) return null;
+      return { key: k, last: this.capTrialSpec(k).last, at: cs.tAt + E.relax, ret };
+    }).filter(Boolean);
+  },
+  // 화면 글만 (Q66, 읽기만): 마지막 시험을 통과하면 — 'join' 그날 합류 · 'fee' 입단 준비금을 내면 합류 · 'fork' 맞수가 영입 시험 중이라 갈림길 (capTrialClear) · 'feeFork' 둘 다
+  capTrialPassWay(key) {
+    const cs = this.state.captains[key], fee = this.capTrialFee(key) > 0 && !(cs && cs.feePaid), fork = this.capEventRivals(key).length > 0;
+    return fee ? (fork ? 'feeFork' : 'fee') : fork ? 'fork' : 'join';
+  },
   capTrialFee(key) {
     const E = SCOUT_RULES.capEvent, ph = this.captainPhase(key);
     return (E.fee && (E.fee[ph ? ph.key : 'mid1'] ?? E.fee.mid1)) || 0;
@@ -664,7 +682,14 @@ Object.assign(Game, {
     const what = this.capTrialWhat(sp), relaxed = what === '어느 의뢰든';
     if (!sp.last) return `${this.capTrialName(sp)} 「${sp.ch.title}」: ${what} ${sp.need}건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다).`;
     const nd = sp.noDown ? ', 한 명도 쓰러지지 않고' : '';
-    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`;
+    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). ${this.capTrialPassAsk(key)}`;
+  },
+  // 마지막 시험 통과 뒤 한 문장 (capTrialPassWay — 맞수가 시험 중이면 그날 합류가 아니라 갈림길)
+  capTrialPassAsk(key) {
+    const way = this.capTrialPassWay(key), fee = way === 'fee' || way === 'feeFork';
+    if (way === 'join') return '통과하는 날 바로 합류합니다.';
+    if (way === 'fee') return '통과한 뒤 입단 준비금을 내면 바로 합류합니다.';
+    return `${fee ? '통과한 뒤 입단 준비금을 내면' : '통과하면'} 갈림길에서 맞이할 대장을 고릅니다 — ${this.capTrialDepartureText(key)}`;
   },
   // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 /
   // 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류」
@@ -677,7 +702,9 @@ Object.assign(Game, {
       out.push(`기준 ★${sp.star} 이상`);
       if (sp.noDown) out.push('한 명도 쓰러지지 않고');
       out.push('시험을 낸 날부터 보낸 출격만');
-      if (!sp.relaxed) out.push('통과하는 날 합류');
+      const way = this.capTrialPassWay(key);
+      if (way !== 'join') out.push(way === 'fee' ? '통과 뒤 입단 준비금을 내면 합류' : way === 'fork' ? '통과하면 갈림길에서 고름' : '통과 뒤 입단 준비금을 내면 갈림길에서 고름');
+      else if (!sp.relaxed) out.push('통과하는 날 합류');
     } else {
       out.push(this.capTrialWhat(sp, '또는'));
       out.push('시험을 낸 날부터 보낸 출격만');
@@ -718,7 +745,7 @@ Object.assign(Game, {
     const sp = this.capTrialSpec(key), ch0 = C.chapters[0];
     this.log(`영입 과제 「${chName}」 달성! ${C.title} ${nm}${josa(nm, '이', '가')} 길드를 찾아와 영입 시험을 냈습니다 — 「${ch0.title}」 (1/${n}).`, 'good');
     s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${nm}`, kicker: `영입 ${this.capTrialName(sp)} — ${ch0.title}`, lines: [...C.intro, ...(ch0.before || [])],
-      foot: `영입 과제 「${chName}」 달성 — ${nm}${josa(nm, '이', '가')} 시험을 냅니다. ${this.capTrialAsk(key)}${sp.last ? '' : ' 마지막 시험을 통과한 날 바로 합류합니다.'}` });
+      foot: `영입 과제 「${chName}」 달성 — ${nm}${josa(nm, '이', '가')} 시험을 냅니다. ${this.capTrialAsk(key)}${sp.last ? '' : this.capTrialPassWay(key) === 'join' ? ' 마지막 시험을 통과한 날 바로 합류합니다.' : ` 마지막 시험을 ${this.capTrialPassAsk(key)}`}` });
   },
   // 하루 한 번 (checkCaptains 의 'pursuing' 고리 — 스카우팅 판 trial). 옛 저장 이전 → 통과한 시험 넘김 → 마지막 시험 통과면 그날 합류 (맞수가 시험 중이면 멈춤·갈림길) → 넓힘 알림
   capTrialDaily(key, cs) {
