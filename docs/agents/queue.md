@@ -21,7 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `L1-captain-trial-lines` | **READY (12-08 주인 지시 — 글 일감)** | 스카우팅 판 대장 영입 시험의 대장별 대사: 장 60개의 통과 첫 줄 `trial`, 대장 30명의 넓힘 `relax`·실패 `fail` 한 줄씩 → `agent/grok` 의 `docs/agents/reports/data/L1-trial-lines.json` + `reports/grok.md` `## L1`. 정본·스포일러 규칙, 자리표 `{의뢰}`·`{지방}` 뒤 조사 금지, `js/` 는 손대지 않음 (`tasks/L1-captain-trial-lines.md`) |
+| Grok | `L1-captain-trial-lines` | **REVIEW (12-08)** — 30명·60줄 납품, 검사 PASS. 파일 커밋 `c9485dfc` (`agent/grok`) | 스카우팅 판 대장 영입 시험의 대장별 대사: 장 60개의 통과 첫 줄 `trial`, 대장 30명의 넓힘 `relax`·실패 `fail` 한 줄씩 → `agent/grok` 의 `docs/agents/reports/data/L1-trial-lines.json` + `reports/grok.md` `## L1` (망설인 줄·시험으로 어색한 `before` 목록 포함). 검사 `docs/agents/reports/data/L1-validate.py` RESULT: PASS. 총괄이 글을 검토한 뒤 `js/` 에 넣음 (`tasks/L1-captain-trial-lines.md`) |
 | GPT | `D28-cap-trial-verify` | **대기 — 대장 영입 시험 합친 뒤 READY** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
 | GPT | `Q62-cap-trial-playtest` | **대기 — 대장 영입 시험 합친 뒤 READY** | 시험판 `?scout=1` 실제 플레이: 찾아옴 대화·「시험 · 이름」 칩·그날 통과·8일 넓힘·마지막 시험 실패/그날 합류·갈림길·저장 왕복·옛 저장, 「출격 없이」 없음 (`tasks/Q62-cap-trial-playtest.md`) |
 | GPT | `D29-scout-fail-lines` | **대기 — D28 뒤** | 스카우팅 판 남은 FAIL 선(4단 다 찬 날·rich 제패·fill 승률) 원인 나누기 + 손잡이 후보 3개까지 48판 짝 — 보상 올리는 안 없음, **구원 날·후반 지출은 기록만(주인 12-08: 구원 시점은 억지로 잡지 않음, 후반 소모처는 새 소모품으로)** (`tasks/D29-scout-fail-lines.md`) |
