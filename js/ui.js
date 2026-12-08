@@ -994,12 +994,13 @@ const UI = (() => {
       : G ? Game.guildText(f.joined.length ? G[3] : G[qid % 3]).replace('{name}', leader) : '살아남은 대원들이 토벌대로 모였습니다.';
     const rows = companyIds.map((id) => {
       const g = own.find((x) => x.companyId === id), was = sent.get(id) || g, co = Game.company(id);
-      // 남은 대원 수·전체 수 모두 견습(u.recruit — muster 가 GROUP_MIN 까지 채운 빈자리)을 뺀 대원만 센다. 견습은 따로 적는다
+      // 남은 대원 수·전체 수 모두 수습(u.recruit — muster 가 GROUP_MIN 까지 채운 빈자리)을 뺀 대원만 센다. 수습은 따로 적는다
+      // Q70: 전투 현황판(battle.js rosterRow)·스탯 규칙과 같은 말 「수습」 (「견습」은 시설 사범·직원 등급 STAFF_GRADES 의 말)
       const left = g ? g.units : [], real = left.filter((u) => !u.recruit).length, trainees = left.length - real;
       const total = was ? was.units.filter((u) => !u.recruit).length : real;
       return el('div', { class: 'gather-row' },
         el('div', { class: 'gather-name' }, el('b', { text: co ? co.name : (was && was.name) || '용병단' }),
-          el('span', { class: `small ${real < total ? 'warn' : 'muted'}`, text: ` 남은 대원 ${real}/${total}명${trainees ? ` · 견습 ${trainees}명` : ''}` })),
+          el('span', { class: `small ${real < total ? 'warn' : 'muted'}`, text: ` 남은 대원 ${real}/${total}명${trainees ? ` · 수습 ${trainees}명` : ''}` })),
         el('div', { class: 'gather-faces' }, left.length ? left.map((u) => (u.look ? mini(u.look) : null)) : el('span', { class: 'small bad', text: '모두 쓰러짐' })));
     });
     const foes = el('div', { class: 'gather-foes' },
@@ -1052,7 +1053,7 @@ const UI = (() => {
   function kingsReport(r) {
     const f = r.final, cal = f.cal, leader = finalLeader(r), parts = finalParts(r);
     const own = f.raid ? f.raid.spec.groups.filter((g) => g.side === 0) : [];
-    const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 견습 빼고 (전체 수와 같은 기준)
+    const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 수습 빼고 (전체 수와 같은 기준)
     const again = (idx) => el('button', { class: 'btn small', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
     const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
     const rows = f.duels.map((d, i) => {
@@ -1151,6 +1152,20 @@ const UI = (() => {
     return lines;
   }
 
+  // 보고서 머리 한 줄: 「전투 n초 · 쓰러진 단원 n명」. Q70: 최종 결전 사천왕 판은 각개 전투와 토벌전을 통틀어 센 수라 「결전 전체」로 적고
+  // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
+  function battleHeadLine(r, timedOut) {
+    const downs = r.members.filter((m) => m.down), t = Math.round(r.battle.t), f = r.final;
+    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t}초)` : `${f && f.raid ? '토벌전' : '전투'} ${t}초`} · 쓰러진 단원 ${downs.length}명`;
+    const inRaid = new Set(), inDuel = new Set();
+    if (f.raid) f.raid.spec.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { if (u.id) inRaid.add(u.id); }); });
+    f.duels.forEach((d) => (d.spec.groups[0].units || []).forEach((u) => { if (u.id && !inRaid.has(u.id)) inDuel.add(u.id); }));
+    const nDuel = downs.filter((m) => inDuel.has(m.id)).length, nRaid = downs.length - nDuel;
+    const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t}초)` : `토벌전 ${t}초`}` : `각개 전투 ${t}초`;
+    const split = f.raid ? (f.duels.length ? ` (각개 ${nDuel} · 토벌전 ${nRaid})` : '') : '';
+    return `${stage} · 결전 전체 쓰러짐 ${downs.length}명${split}`;
+  }
+
   function missionReport(r) {
     const titles = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
     const good = r.outcome === 'great' || r.outcome === 'success';
@@ -1208,7 +1223,7 @@ const UI = (() => {
       el('h3', { text: c.title }),
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
-      r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `${r.final && r.final.raid ? '토벌전' : '전투'} ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
+      r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut) }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,

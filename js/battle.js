@@ -4035,18 +4035,22 @@ const Battle = (() => {
     const t0 = document.createElement('div'); t0.className = 'troops-title'; t0.textContent = '아군';
     const t1 = document.createElement('div'); t1.className = 'troops-title'; t1.textContent = q.enemy ? '적 (괴물)' : `적 (${FACTIONS[q.target || q.issuer].name})`;
     cols[0].append(t0); cols[1].append(t1);
-    const enemyNames = new Map();
+    const dupNames = new Map();
     const names = [];   // 부대 표시 이름 (현황판과 기호 보기가 같이 쓴다)
     const rows = st.groups.map((g) => {
       let name = g.name;
-      if (g.side === 1 && st.groups.filter((other) => other.side === 1 && other.name === name).length > 1) {
-        const number = (enemyNames.get(name) || 0) + 1;
-        enemyNames.set(name, number);
+      // 같은 편에 같은 이름 부대가 둘 이상이면 나온 순서대로 「이름 1」「이름 2」 (Q70: 적만이 아니라 아군도 — 「자유 도시 도시 경비대」 둘). 표시만
+      if (st.groups.filter((other) => other.side === g.side && other.name === name).length > 1) {
+        const key = `${g.side}|${name}`, number = (dupNames.get(key) || 0) + 1;
+        dupNames.set(key, number);
         name += ` ${number}`;
       }
       names[g.id] = name;
       const trainees = groups[g.id].units.filter((u) => u.recruit).length;
       const r = rosterRow(g, name, trainees);
+      // Q70: 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전의 「재앙에 합류한 간부」)는 현황판 줄에 이름을 붙인다 — 무리 구조는 그대로
+      const kingNames = g.units.filter((u) => u.kingCal && u.king != null && u.named && !g.name.includes(u.named)).map((u) => u.named);
+      if (kingNames.length) r.nm.textContent += ` (${kingNames.join('·')})`;
       cols[g.side].append(r.row);
       return r;
     });
@@ -4177,16 +4181,20 @@ const Battle = (() => {
       else draw(ctx, view, st, now, endLabel);
       // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
       const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
+      // 현황판 숫자 (Q70): 판 위 머리띠(기호 보기 「아군 n/m」)와 같은 프레임의 같은 상태에서 읽는다 — 수가 바뀐 프레임에 바로 고친다
+      // (예전엔 200ms 마다라 큰 기술 직후 위·아래 수가 잠깐 엇갈렸다). 바뀐 줄만 DOM 을 건드린다. 읽기만 — 전투 상태는 그대로
+      rows.forEach((r, i) => {
+        const g = st.groups[i];
+        const alive = groupAlive(g).length, key = `${alive}|${g.routed ? 1 : 0}|${g.flipped ? 1 : 0}`;
+        if (r.key === key) return;
+        r.key = key;
+        r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
+        r.cnt.textContent = g.routed && alive ? '패주' : `${alive}/${g.units.length}`;
+        r.row.classList.toggle('broken', g.routed);
+        if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
+      });
       if (now - rosterTick > 200 || announceRetreat) {
         rosterTick = now;
-        rows.forEach((r, i) => {
-          const g = st.groups[i];
-          const alive = groupAlive(g).length;
-          r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
-          r.cnt.textContent = g.routed && alive ? '패주' : `${alive}/${g.units.length}`;
-          r.row.classList.toggle('broken', g.routed);
-          if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
-        });
         timer.textContent = ` ${Math.floor(st.t)}초`;
         if (st.events.length !== shownEvents || announceRetreat) {
           shownEvents = st.events.length;

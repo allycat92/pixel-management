@@ -443,6 +443,7 @@ const BattleSym = (() => {
     const calm = reducedMotion();
     let nums = [];                   // 떠오르는 숫자 { u, x, y, val, text, crit, heal, miss, score, t0, ox }
     let narrow = false, numSeq = 0;  // narrow: 지난 그림이 좁은 화면이었나 (숫자 상한)
+    let tagBoxes = [];               // Q70: 지난 그림의 판 위 스킬 이름표 자리 — 피해 숫자가 이 자리를 비킨다 (숫자를 이름표보다 먼저 그리므로 한 그림 전 자리)
     const kick = new Map();          // 맞은 유닛 → { dx, dy, k, t0 } 밀림 (화면 단위 방향)
     const dieAt = new Map();         // 쓰러진 유닛 → 쓰러진 연출 시각 (옅어지며 작아짐)
     const hpSeen = new Map();        // 유닛 → [hp, taken] 지난 틱 (치유량 = 체력 변화 + 받은 피해)
@@ -1013,7 +1014,9 @@ const BattleSym = (() => {
       }
 
       // 이름표가 기호를 덮지 않게: 자리 후보마다 다른 이름표·기호와 겹친 넓이를 재어 가장 덜 겹치는 자리 (첫 후보 = 덩어리 뒤쪽)
-      const unitBoxes = live.map((u) => { const r = R(u) + 1; return { x: sx(u.x) - r, y: sy(u.y) - r, w: r * 2, h: r * 2 }; }).concat(chipBoxes);
+      // Q70: 상자는 체력 고리(우두머리는 금 테두리)까지 — 이름표가 고리 위에 얹혀 피해 숫자·고리·이름이 한자리에 몰리지 않게
+      const ringOf = (u) => { const sh = shapeOf(u); return R(u) + (sh === 'circle' ? 4.5 : sh === 'diamond' ? 6.5 : 8); };
+      const unitBoxes = live.map((u) => { const r = ringOf(u); return { x: sx(u.x) - r, y: sy(u.y) - r, w: r * 2, h: r * 2 }; }).concat(chipBoxes);
       const hitArea = (b, list) => list.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
       const nAlly = groupInfo.filter((A) => A.g.side === 0).length;
       const fullName = (g) => (names && names[g.id]) || g.name;
@@ -1066,6 +1069,24 @@ const BattleSym = (() => {
           placed.push({ x: bx, y: box.y, w: box.w + cs + 2, h: box.h });
         } else placed.push(box);
       });
+      // 간부 이름 (Q70): 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전 「재앙에 합류한 간부」 — 셋이 한 무리)는 기호마다 이름을 작게 단다.
+      // 기호 아래 → 위 → 옆 가운데 덜 겹치는 자리. 무리 구조·전투는 그대로 (그리기만)
+      live.forEach((u) => {
+        if (!(u.kingCal && u.king != null && u.named) || u.g.name.includes(u.named)) return;
+        const size = Math.round(11 * big), r = ringOf(u), x = sx(u.x), y = sy(u.y);
+        c.font = `bold ${size}px ${FONT}`;
+        const w = c.measureText(u.named).width + 10, h = size + 6;
+        const cxk = (v) => clamp(v, PITCH.x + w / 2 + 2, PITCH.x + PITCH.w - w / 2 - 2), cyk = (v) => clamp(v, PITCH.y + h / 2 + 2, PITCH.y + PITCH.h - h / 2 - 2);
+        const cands = [[x, y + r + h / 2 + 1], [x, y - r - h / 2 - 1], [x + r + w / 2 + 2, y], [x - r - w / 2 - 2, y], [x, y + r + h * 1.5 + 3]];
+        let bx = cxk(cands[0][0]), by = cyk(cands[0][1]), best = Infinity;
+        for (const [qx, qy] of cands) {
+          const ax = cxk(qx), ay = cyk(qy), b = { x: ax - w / 2, y: ay - h / 2, w, h };
+          const cost = hitArea(b, placed) * 4 + hitArea(b, unitBoxes);
+          if (cost < best - 0.5) { best = cost; bx = ax; by = ay; }
+          if (!cost) break;
+        }
+        placed.push(pill(c, u.named, bx, by, size, u.g.routed ? '#c8c8c8' : SIDE[u.side].light, shade.get(u.g), u.g.routed ? 0.6 : 0.9));
+      });
       // 궁극기 판 섬광: 판 전체가 0.3초 옅은 금빛으로 번쩍 (움직임 줄이기에서는 없음)
       const fa = clock - flashT;
       if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.16 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
@@ -1073,12 +1094,15 @@ const BattleSym = (() => {
       // 피해·치유 숫자 (12-07): 맞은 기호 머리 위에서 톡 튀어 올라 천천히 뜨다가 옅어진다. 이름표·기호 위에 얹는다
       // 보통 피해 흰색(아군이 받은 피해는 분홍), 치명은 크고 주황 금색 + 작은 「치명」, 치유 초록 「+n」, 빗나감·회피는 작은 회색 글자
       nums = nums.filter((n) => clock - n.t0 < NUM_DUR);
+      const numBoxes = [];   // Q70: 이번 프레임 숫자 자리 — 아래 스킬 이름표가 비킨다
       if (nums.length) {
         const base = big > 1 ? 17 : 12;
         c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
         // 숫자끼리 겹치면 (몰린 난전) 먼저 뜬 숫자는 제자리, 나중 숫자가 한두 줄 위(또는 아래)로 비킨다
-        const boxes = [];
-        const hit = (b) => boxes.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
+        const boxes = numBoxes;
+        // Q70: 부대·간부 이름표(placed)도 피한다 (절반 무게 — 숫자끼리 겹침이 먼저). 스킬 이름표(지난 그림 자리)는 숫자와 같은 무게로 피한다
+        // — 지역 보스 판(D15)에서 판 위쪽 끝에 붙은 「철벽 방진」 위에 피해 숫자가 얹혔다 (검토)
+        const hit = (b) => hitArea(b, boxes) + hitArea(b, tagBoxes) + hitArea(b, placed) * 0.5;
         nums.forEach((n) => {
           const age = clock - n.t0, u = n.u, on = u && u.alive && !u.fled;
           const kk = on ? kickOf(u) : null;
@@ -1090,7 +1114,8 @@ const BattleSym = (() => {
           const w = c.measureText(str).width + 4, h = size + (n.crit ? size * 0.55 : 0) + 2, topY = PITCH.y + h;
           const y0 = Math.max(topY, sy(on ? u.y : n.y) - r - 3 - rise);
           let y = y0, best = Infinity;
-          for (const dy of [0, -(size + 1), -2 * (size + 1), size + 1]) {
+          // Q70: 판 위쪽 끝에서는 위 후보가 모두 같은 자리(topY)로 눌리므로 아래 두 칸까지 본다
+          for (const dy of [0, -(size + 1), -2 * (size + 1), size + 1, 2 * (size + 1)]) {
             const yy = Math.max(topY, y0 + dy), area = hit({ x: x0 - w / 2, y: yy - h, w, h });
             if (area < best) { best = area; y = yy; if (!area) break; }
           }
@@ -1109,11 +1134,18 @@ const BattleSym = (() => {
       // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
       const shown = tags.filter((L) => !(L.ban && L.ban === ban));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
-      const keep = big > 1 ? new Set([...shown.filter((L) => L.major).slice(-3), ...shown.filter((L) => !L.major).reverse()].slice(0, 3)) : null;
+      // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (2초 → 1.3초) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
+      // 넓은 화면에는 판 아래 기술 이름 줄이 없다: 다섯째부터는 가장 먼저 뜬 이름표가 일찍 지는 것이다 (이미 떠 있던 것 — 새 기술 이름은 늘 보인다)
+      const tagCap = big > 1 ? 3 : 4;
+      const keep = new Set([...shown.filter((L) => L.major).slice(-tagCap), ...shown.filter((L) => !L.major).reverse()].slice(0, tagCap));
+      const crowd = [...keep].filter((L) => !L.ban).sort((p, q) => q.t0 - p.t0).slice(2);   // 가장 최근 둘을 뺀 나머지
       // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
+      tagBoxes = [];
       if (!strip) shown.forEach((L) => {
-        if (keep && !keep.has(L)) return;
-        const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
+        if (!keep.has(L)) return;
+        const dur = crowd.length && crowd.includes(L) ? Math.min(L.dur, 1.3) : L.dur;
+        const age = clock - L.t0, a = age < dur * 0.7 ? 1 : 1 - (age - dur * 0.7) / (dur * 0.3);
+        if (a <= 0) return;
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
         c.font = `bold ${size}px ${FONT}`;
@@ -1130,19 +1162,21 @@ const BattleSym = (() => {
         // 한 번 자리 잡은 이름표는 시전자를 따라가되 그 쪽(위·아래·옆) 자리를 지킨다 — 새 이름표가 생겼다고 한 프레임에 크게 튀지 않게 (Q38 재확인)
         if (L.off) {
           const bx = clamp(x + L.off[0], w / 2 + 4, CW - w / 2 - 4), by = clamp(y0 + L.off[1], top, bot), ob = { x: bx - w / 2, y: by - h / 2, w, h };
-          const area = overlapArea(ob) + hitArea(ob, unitBoxes);
-          if (area <= w * h * 0.25) { best = area; px = bx; y = by; }
+          // Q70: 피해 숫자가 이름표를 덮으면(넓이 10% 넘게) 자리를 다시 찾는다 — 숫자는 0.8초 떠 있다가 사라지므로 오래 붙잡힌 이름표가 숫자 밑에 깔리지 않게
+          const numHit = hitArea(ob, numBoxes), area = overlapArea(ob) + hitArea(ob, unitBoxes) + numHit;
+          if (area <= w * h * 0.25 && numHit <= w * h * 0.1) { best = area; px = bx; y = by; }
         }
         if (best === Infinity) {
           for (const [qx, qy] of cands) {
             const bx = clamp(qx, w / 2 + 4, CW - w / 2 - 4), by = clamp(qy, top, bot), bb = { x: bx - w / 2, y: by - h / 2, w, h };
-            const area = overlapArea(bb) + hitArea(bb, unitBoxes);   // 유닛 기호·상태 칸(unitBoxes 에 같이 있다)도 되도록 비킨다
+            const area = overlapArea(bb) + hitArea(bb, unitBoxes) + hitArea(bb, numBoxes);   // 유닛 기호·상태 칸(unitBoxes 에 같이 있다)·피해 숫자(Q70)도 되도록 비킨다
             if (area < best) { best = area; px = bx; y = by; if (!area) break; }
           }
           L.off = [px - x, y - y0];
         }
         const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
-        placed.push(pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1)));
+        const tb = pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1));
+        placed.push(tb); tagBoxes.push(tb);
       });
       c.globalAlpha = 1;
 
@@ -1263,11 +1297,13 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', null, '#8a96a3', 6.5));
     item('우두머리', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     item('대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); });
-    item('고유', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
+    // Q70: 금 테두리는 u.unique — 용병대장·고유 직업 영웅(muster: isCaptain || hcls)과 적의 이름 있는 장수·용사. 「고유」만으로는 대상이 안 읽혀 대상을 적는다
+    item('고유 인물(대장·영웅·적 장수)', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
     item('부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); });
     item('대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); });
-    item('상급·최종', (c) => { bodyPath(c, 'circle', 11, 9, 6.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#4f9cf0'; c.stroke(); [8.5, 13.5].forEach((px) => { c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, 16.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }); });
+    // Q70: 상징물 아래 금 점 — 직업 단계(UNIT_TIERS 기본·상급·최상급): 상급 직업 1개, 최상급 직업 2개 (emblemOf 의 tier)
+    item('상급·최상급 직업(점 1·2)', (c) => { bodyPath(c, 'circle', 11, 9, 6.5); c.fillStyle = '#141a21'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#4f9cf0'; c.stroke(); [8.5, 13.5].forEach((px) => { c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, 16.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }); });
     item('체력', (c) => { c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); c.arc(11, 11, 8, 0, 7); c.stroke(); c.strokeStyle = '#5fd068'; c.beginPath(); c.arc(11, 11, 8, -Math.PI / 2, Math.PI * 0.9); c.stroke(); });
     // 역할 기호 (상징물 그림이 없을 때 몸 안에 그린다)
     [['근접', 'melee'], ['원거리', 'ranged'], ['마법', 'magic'], ['치유', 'heal']].forEach(([txt, role]) => item(txt, (c) => body(c, 'circle', role, SIDE[0].shades[0])));
@@ -1303,6 +1339,11 @@ const BattleSym = (() => {
     note.className = 'sym-legend-note';
     note.textContent = '하늘색 테두리 = 이로움 · 주황 테두리 = 해로움';
     row.append(note);
+    // Q70: 패주와 후퇴는 다르다 (battle.js step: 무리마다 사기 판정 → g.routed / 아군 절반이 쓰러지고 전력이 크게 밀리면 st.end 'retreat' — 아군 무리 모두 물러나 전투가 끝난다)
+    const diff = document.createElement('div');
+    diff.className = 'sym-legend-note sym-legend-diff';
+    diff.textContent = '패주 = 한 부대가 무너져 달아남 (나머지는 계속 싸움) · 후퇴 = 아군 전체가 물러나 전투가 끝남';
+    box.append(diff);
     return box;
   }
 
