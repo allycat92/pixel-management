@@ -149,12 +149,13 @@ const UI = (() => {
   const LEADING_EMOJI_MAP = {
     '⚔': 'war', '☠': 'skull', '⚑': 'branch', '🏛': 'landmark',
     '📜': 'scroll', '🪶': 'feather', '🕊': 'feather', '⚠': 'warn', '🔒': 'lock', '★': 'star',
+    // Galmuri 에 없는 일지 머리 기호 (C37): ☾ 봉인의 속삭임 소식 → 경고, ☀ 재해 토벌·봉인·구원 → 별, ✦ 엔딩 → 왕관
+    '☾': 'warn', '☀': 'star', '✦': 'crown',
   };
-  const LOG_MARK_WORDS = { '☾': '밤', '☀': '아침', '✦': '결말' };
   function renderRichText(text, px = 14) {
-    // 저장된 소식도 같은 표기로 읽힌다. 로그 원문과 시뮬 상태는 바꾸지 않는다.
-    const str = String(text || '').replace(/^(\s*)([☾☀✦])\s*/, (_, space, mark) => `${space}[${LOG_MARK_WORDS[mark]}] `);
-    const m = str.match(/^(\s*)(⚔|☠|⚑|🏛|📜|🪶|🕊|⚠|🔒|★)\s*(.*)$/);
+    // 저장된 소식도 같은 아이콘으로 읽힌다 (로그 원문·시뮬 상태는 그대로)
+    const str = String(text || '');
+    const m = str.match(/^(\s*)(⚔|☠|⚑|🏛|📜|🪶|🕊|⚠|🔒|★|☾|☀|✦)\s*(.*)$/);
     if (!m) return [document.createTextNode(str)];
     const ic = uiIcon(LEADING_EMOJI_MAP[m[2]], px, '', m[2]);
     return [m[1] ? document.createTextNode(m[1]) : null, ic, document.createTextNode(ic ? ` ${m[3]}` : `${m[2]} ${m[3]}`)].filter(Boolean);
