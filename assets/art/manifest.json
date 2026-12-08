@@ -64,6 +64,21 @@
     "h": 270,
     "w": 480
   },
+  "event/end_conquest": {
+    "file": "assets/art/events/event_end_conquest.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/end_hegemony": {
+    "file": "assets/art/events/event_end_hegemony.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/end_liberation": {
+    "file": "assets/art/events/event_end_liberation.png",
+    "h": 270,
+    "w": 480
+  },
   "event/final": {
     "file": "assets/art/events/event_final.png",
     "h": 270,
