@@ -115,8 +115,32 @@ const Game = {
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
   },
 
+  // Q69 두 탭 되감김 막기: tabGuard 는 브라우저(js/main.js)만 켠다 — 시뮬레이터·봇(tools/sim)의 Game.save 는 예전 그대로 (켜지 않으면 아래 검사를 하나도 안 한다).
+  // 켠 창은 마지막으로 읽거나 쓴 저장 원문(seenRaw)을 기억하고, 쓰기 직전 저장소의 원문이 그것과 다르면(다른 탭이 그사이 진행·새 게임) 덮지 않고
+  // 이 탭을 낡은 탭(tabStale)으로 표시한다. 낡은 탭은 다시 불러오기(새로고침) 전까지 저장하지 않는다. 표시는 onTabStale (js/ui.js 창)
   save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); return true; } catch (e) { return false; }
+    if (this.tabGuard) {
+      if (this.tabStale) return false;
+      if (this.tabChanged()) { this.markTabStale(); return false; }
+    }
+    try {
+      const raw = JSON.stringify(this.state);
+      localStorage.setItem(SAVE_KEY, raw);
+      if (this.tabGuard) this.seenRaw = raw;
+      return true;
+    } catch (e) { return false; }
+  },
+  // Q69: 이 탭이 마지막으로 본 원문과 저장소의 원문이 다른가 (못 읽으면 다르지 않은 것으로 — 저장 공간을 못 쓰는 창은 예전처럼)
+  tabChanged() {
+    if (this.seenRaw === undefined) return false;   // 아직 읽은 적 없음
+    let now;
+    try { now = localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+    return now !== this.seenRaw;
+  },
+  markTabStale() {
+    if (this.tabStale) return;
+    this.tabStale = true;
+    if (typeof this.onTabStale === 'function') { try { this.onTabStale(); } catch (e) { /* 알림을 못 띄워도 저장은 막혀 있다 */ } }
   },
   saveManagement() {
     this.save();
@@ -131,6 +155,7 @@ const Game = {
     let raw = null;
     try {
       raw = localStorage.getItem(SAVE_KEY);
+      if (this.tabGuard) { this.seenRaw = raw; this.tabStale = false; }   // Q69: 지금 읽은 원문이 이 탭의 기준 (못 불러와 새 게임을 열어도 이 원문 위에 쓴다)
       if (!raw) return false;
       let st;
       try { st = JSON.parse(raw); } catch (e) { return this.rejectLoad(raw, 'corrupt'); }
@@ -201,7 +226,11 @@ const Game = {
     if (!SAVE_BACKUP_KEYS.includes(key)) return false;
     try { localStorage.removeItem(key); return true; } catch (e) { return false; }
   },
-  clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 무시 */ } },
+  // Q69: 지우는 것도 이 탭의 쓰기 — 다른 탭이 그사이 진행했으면(낡은 탭) 지우지 않는다. 지운 뒤 기준은 「저장 없음」
+  clearSave() {
+    if (this.tabGuard && (this.tabStale || this.tabChanged())) { this.markTabStale(); return; }
+    try { localStorage.removeItem(SAVE_KEY); if (this.tabGuard) this.seenRaw = null; } catch (e) { /* 무시 */ }
+  },
 
   log(text, kind = '') {
     this.state.log.unshift({ day: this.state.day, text, kind });

@@ -1,6 +1,16 @@
 // 진입점
 'use strict';
 
+// Q69 두 탭 되감김: 브라우저에서만 저장 지킴이를 켠다 (js/game.js save — 시뮬레이터·봇은 켜지 않는다).
+// 같은 저장을 연 다른 탭이 저장하면 이 탭을 낡은 탭으로 표시하고 더는 저장하지 않는다 (알림 창은 js/ui.js).
+// storage 이벤트는 쓴 탭에는 오지 않는다. 보관 칸(Q68)·배경음악·기호 범례 같은 다른 키는 무시하고, 저장 원문이 이 탭이 본 것과 같으면(같은 값을 다시 쓴 경우) 그대로 둔다
+Game.tabGuard = true;
+window.addEventListener('storage', (e) => {
+  try { if (e.storageArea && e.storageArea !== localStorage) return; } catch (err) { return; }
+  if (e.key !== null && e.key !== SAVE_KEY) return;   // key null = 다른 탭이 저장소를 통째로 비움
+  if (Game.tabChanged()) Game.markTabStale();
+});
+
 window.addEventListener('DOMContentLoaded', () => {
   const start = () => {
     // 주소 스위치: ?resolve=battle 이면 전투가 결과를 정하는 모드, ?resolve=roll 이면 예전 확률 판정 (저장에 남는다)
