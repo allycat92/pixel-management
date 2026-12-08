@@ -85,7 +85,7 @@ s.pendingReports = [];
   check(L.every((p) => p.origin === 'crownlands'), '출신 = 본거지 지역');
   check(new Set(L.map((p) => p.name)).size === L.length, '지원자 이름이 겹치지 않는다');
   check(G.scoutLevel() === 2 && G.scoutBase() === 69, `D1 Ls 2 · V 69 (${G.scoutLevel()} · ${G.scoutBase()})`);
-  check(G.scoutRefreshCost() === 30 && G.scoutSendCost() === 69, 'D1 다시 수소문 30 · 숙련병 스카우트 69');
+  check(G.scoutRefreshCost() === 30 && G.scoutSendCost() === Math.round(V(B, 'SCOUT_RULES.send.k') * 69), `D1 다시 수소문 30 · 숙련병 스카우트 send.k × 69 = ${G.scoutSendCost()}`);
   check(L.every((p) => G.prospectInspectCost(p) === 15), 'D1 신병 뒷조사 15');
   check(G.scoutCount() === 5, 'scoutCount = 목록 길이');
 }
@@ -652,7 +652,7 @@ s.pendingReports = [];
     check(eq(G7.scoutSites(), ['home', 'silverwood', 'spine']), `K2 거점 = 본거지 + 지부 지역 ${JSON.stringify(G7.scoutSites())}`);
     const I1 = G7.scoutSiteInfo('silverwood'), I2 = G7.scoutSiteInfo('spine'), Ih = G7.scoutSiteInfo('home');
     check(I1.days === 2 && I1.feeMul === 1 && eq(I1.cls, ['archer', 'mage']) && I1.staffRole === 'medic' && I1.branches === 1, `K2 은빛 숲 ${JSON.stringify(I1)}`);
-    check(I2.days === 4 && Math.abs(I2.feeMul - 1.2) < 1e-9 && G7.scoutSendCost('spine') === Math.round(G7.scoutBase() * 1.2) && G7.scoutSendCost('home') === Math.round(G7.scoutBase()), `K2 용의 등뼈: 4일 · 값 ×1.2 (${G7.scoutSendCost('spine')})`);
+    check(I2.days === 4 && Math.abs(I2.feeMul - 1.2) < 1e-9 && G7.scoutSendCost('spine') === Math.round(V(B7, 'SCOUT_RULES.send.k') * G7.scoutBase() * 1.2) && G7.scoutSendCost('home') === Math.round(V(B7, 'SCOUT_RULES.send.k') * G7.scoutBase()), `K2 용의 등뼈: 4일 · 값 ×1.2 (${G7.scoutSendCost('spine')})`);
     check(Ih.days === 2 && Ih.feeMul === 1 && Ih.staffRole === 'clerk' && Ih.branches === 1 && Ih.extra === (Ih.door === 'perk' ? 1 : 0), `K2 본거지 (왕관령 지부는 본거지에 묶임) ${JSON.stringify(Ih)}`);
     const n1 = G7.scoutSendCount('silverwood');
     s7.branches[sv[1]] = true;
@@ -873,7 +873,13 @@ s.pendingReports = [];
 
 // ───── 15. (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 · 대장 영입 이벤트 (§6.2·§6.4.1·§6.5) ─────
 {
-  const B8 = boot({ unit: true, pace: true, scout: true }, 88);
+  // 확률·보장 표 검사는 손잡이 짝을 측정 전 값(hero.home 0.15 · pityWk 3 · capScout.pityWk 2)으로 고정해 식만 본다 — 기본값은 아래 한 줄에서 (P2 측정 12-08)
+  {
+    const R0 = V(boot({ scout: true }), 'SCOUT_RULES');
+    check(R0.hero.home === 0.35 && R0.hero.pityWk === 2 && R0.capScout.pityWk === 1 && R0.send.k === 1.3 && R0.staff.botCap === 5,
+      `P2 측정 손잡이 기본값 (hero.home 0.35 · pityWk 2 · capScout.pityWk 1 · send.k 1.3 · staff.botCap 5) ${JSON.stringify([R0.hero.home, R0.hero.pityWk, R0.capScout.pityWk, R0.send.k, R0.staff.botCap])}`);
+  }
+  const B8 = boot({ unit: true, pace: true, scout: { on: true, hero: { home: 0.15, pityWk: 3 }, capScout: { pityWk: 2 } } }, 88);
   const G8 = B8.G;
   G8.newGame('battle');
   G8.chooseStarter(V(B8, 'STARTER_CAPTAINS')[0]);

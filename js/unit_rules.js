@@ -210,7 +210,7 @@ const SCOUT_RULES = {
   home: { n: 5, perTavern2: 1, w: 2, narrowAt: 4, shown: 1 },
   refresh: { n: 3, max: 2, k: 0.25, min: 30 },
   inspect: { k: 0.35, min: 15 },
-  send: { k: 1.0, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1, max: 7 },
+  send: { k: 1.3, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1, max: 7 },   // (P2 측정 12-08) k 1.0 → 1.3
   hunt: { k: 3, n: 4, days: 3, best: 2 },
   keep: 7,
   lvGap: 2,
@@ -236,8 +236,10 @@ const SCOUT_RULES = {
   door: { perkAt: 45, perkN: 1, heroMul: 1.5, stopBelow: 0 },
   // (P2 엔진 B, §6.2·§6.5·§6.4.1) 영웅 스카우트 등장 확률(보고서 한 장마다 — 본거지 주간 목록 home · 연고가 아닌 거점 숙련병 스카우트 other ·
   // 연고 거점 fav · 대륙 수배 hunt, 상한 cap)·보장 pityWk 번째 주간 목록 / 소문 대장 넷(keys)의 발견 확률·보장 / 대장 영입 이벤트(과제 달성 first 일 뒤 1장, gap 일마다 다음 장)
-  hero: { home: 0.15, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 3 },
-  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 2 },
+  // (P2 측정 12-08, 48판 짝 — docs/plans/2026-12-07_scouting_recruit.md §11 P2) hero.home 0.15 → 0.35 · pityWk 3 → 2 (영웅 발견 지연 중앙 15일 → 9일, 최대 21 → 14일, 보장 몫 40% → 32%),
+  // capScout.pityWk 2 → 1 (갈림길 교단 편 비율 62–65% → 53–56%, (a) 47–51%), send.k 1.0 → 1.3, staff.botCap 4 → 5 (D181–300 스태프 주급 4.5k → 5.7k/30일)
+  hero: { home: 0.35, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 2 },
+  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 1 },
   capEvent: { on: true, first: 3, gap: 4 },
   staff: {
     on: true,
@@ -256,7 +258,7 @@ const SCOUT_RULES = {
     inspect: { k: 0.35, min: 15 },
     limits: { march: 0.5, train: 1.3, send: 5 },
     listMax: 6,
-    botCap: 4,
+    botCap: 5,
   },
 };
 if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {

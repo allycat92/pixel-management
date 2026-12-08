@@ -760,11 +760,11 @@ Object.assign(Game, {
 // ───────── (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 (docs/plans/2026-12-07_scouting_recruit.md §6.2·§6.3·§6.5) ─────────
 // 스카우팅 판만. 보고서(본거지 주간 목록 'home' · 돌아온 숙련병 스카우트 'send' · 대륙 수배 'hunt')마다 scoutReportHook → scoutSpecials.
 //   영웅: checkHeroes 가 자격 날 hs.eligible 만 적는다 → 보고서마다 아직 못 찾은 자격 영웅을 굴린다 (보고서 한 장에 영웅 카드 최대 1장, 같으면 자격이 이른 쪽).
-//     확률 = 거점 값(home 0.15 · 연고가 아닌 거점 0.2 · 연고 거점 0.5 · 대륙 수배 0.6) × 세력 문(scoutHeroDoorMul — 45+ ×1.5, 적대·멸망 homeland 0)
-//     × 정보상(숙련부터 ×1.25), 상한 hero.cap. 보장: 자격 뒤 hero.pityWk 번째 주간 목록 맨 위 (그 칸은 최대 1장과 무관 — 늦어도 21일).
+//     확률 = 거점 값(home 0.35 (P2 측정 12-08, 0.15 → 0.35) · 연고가 아닌 거점 0.2 · 연고 거점 0.5 · 대륙 수배 0.6) × 세력 문(scoutHeroDoorMul — 45+ ×1.5, 적대·멸망 homeland 0)
+//     × 정보상(숙련부터 ×1.25), 상한 hero.cap. 보장: 자격 뒤 hero.pityWk 번째 주간 목록 맨 위 (그 칸은 최대 1장과 무관 — 기본 2 (P2 측정 12-08, 3 → 2) 이면 늦어도 14일).
 //     찾으면 makeHero(key, 소금 0x686d6b·영웅 번호)를 s.recruits 맨 앞에, hs.appeared·hs.found(날)·hs.pity(보장으로 나옴), 일지는 끈 판과 같은 글.
 //   소문 대장 넷 (capScout.keys): checkCaptains 가 조건 충족 날 cs.ready 를 적고 'challenge' 에 머문다 → 그 1장 지역 거점 숙련병 스카우트 0.5 ·
-//     대륙 수배 0.6 · 본거지 주간 목록 0.15 (연고 세력 적대·멸망이면 그 지역 거점 0), 보장 capScout.pityWk 번째 주간 목록. 찾으면 cs.found = 날 →
+//     대륙 수배 0.6 · 본거지 주간 목록 0.15 (연고 세력 적대·멸망이면 그 지역 거점 0), 보장 capScout.pityWk 번째 주간 목록 (기본 1 — P2 측정 12-08, 2 → 1). 찾으면 cs.found = 날 →
 //     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 이야기 (js/captains.js capEventStep).
 //   상태: s.scout.wait = { heroes: { key: 본 주간 목록 수 }, caps: { key: 본 주간 목록 수 } } · s.scout.news = [{ t: 'hero'|'cap', key, src, site, day, text, pity }] (보고서 금테 줄, 최근 newsMax)
 // 난수: 모두 소금 주사위 — 영웅 굴림 0x68726f, 대장 굴림 0x636170 (Stats.mix(unitSalt, 꼬리표, 보고서 종류, 주, 거점, 번호)). 세계 난수·s.nextId 는 makeHero 의 id 말고 안 씀
