@@ -91,7 +91,7 @@ async function check(b,id,choice){
  };
  const dispatch=async()=>{
   await tab('contracts');
-  const x=p.locator('.quest-card').filter({hasText:meta.contract}).first();await click(btn('파견',x));
+  const x=p.locator('.quest-card').filter({hasText:meta.contract}).first();await click(btn('출격 준비',x));
   const radio=body.locator('[data-fkey^=co-]:not([aria-disabled=true])').first();
   await click(radio);const t=await body.innerText();checks.push({what:'dispatch',text:t});
   await click(btn('출격!',body));
@@ -182,7 +182,7 @@ async function check(b,id,choice){
    eq(init.p,['shadowlord','bard']);
    const st=await next();eq(st.p,['shadowlord','bard']);eq(st.q,['windhunter']);
    eq(st.reports.filter(r=>r.captain==='windhunter').length,0);await talk();
-   await showCaps();has((await card('windhunter','queue')).text,/대기 — 모로의 영입이 끝나면/);
+   await showCaps();has((await card('windhunter','queue')).text,/대기 — 진행 중인 대장의 영입이 모두 끝나면 찾아옵니다/);
    await reload();const rr=await step('legacy-reload');eq(rr.q,st.q);eq(rr.p,st.p);
    const sent=await dispatch(),ret=sent.missions.find(x=>x[0]===meta.contract)[1];
    let end;while((await state()).day<ret){end=await next();if(end.day<ret)await talk();}

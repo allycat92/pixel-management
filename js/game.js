@@ -1530,7 +1530,7 @@ const Game = {
       s.gold -= total;
       s.mercs.forEach((m) => { this.changeMorale(m, 3); delete m.owed; });
       if (s.staff) this.staffWeekly();   // (P2) 관리인: 집에 있는 단원 사기 +1/+2/+3 (주급을 다 받은 정산만)
-      this.log(`주간 정산: 단원 주급 ${wages}, 계약 용병단 유지비 ${upkeep} 지급.${back ? ` 미뤄 둔 급료 ${back}도 갚았습니다.` : ''}`);
+      this.log(`주간 정산: 단원 주급 ${wages}, 계약 용병단 유지비 ${upkeep} 지급.${back ? ` 미룬 주급 ${back}도 갚았습니다.` : ''}`);
     } else {
       // 돈이 모자라면 계약 용병단부터 떠나고, 대기 중인 단원도 떠난다. 남은 금액은 빚.
       let owed = total;
@@ -1549,7 +1549,7 @@ const Game = {
         const m = sorted.shift();
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
-        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 급료(금화 ${w})를 받지 못했지만, 패배 직후라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
+        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
         else this.removeMerc(m, '주급을 받지 못해 길드를 떠났습니다!', 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다
@@ -1558,13 +1558,13 @@ const Game = {
         const m = caps.shift();
         owed -= this.wage(m);
         this.changeMorale(m, -25);
-        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 급료를 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. (사기 -25)`, 'bad');
+        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. (사기 -25)`, 'bad');
       }
       // 전투 모드의 유예 주간: 출격 중인 단원 몫도 빚 대신 미룬다 (주급이 큰 단원부터)
       if (grace && owed > Math.max(0, s.gold)) {
         const away = s.mercs.filter((m) => m.status === 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
         while (owed > Math.max(0, s.gold) && away.length) { const m = away.shift(), w = this.wage(m) + (m.owed || 0); owed -= w; defer(m, w); }
-        if (deferred.size) this.log(`유예 주간: 급료(금화 ${[...deferred].reduce((a, m) => a + m.owed, 0)})를 다음 정산으로 미뤘습니다.`, 'bad');
+        if (deferred.size) this.log(`유예 주간: 주급(금화 ${[...deferred].reduce((a, m) => a + m.owed, 0)})을 다음 정산으로 미뤘습니다.`, 'bad');
       }
       // 급료를 미룬 정산은 알림 창으로도 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16). 전투 모드에서만 생긴다 (유예 주간이 전투 모드뿐)
       // next: 다음 정산 날, nextGrace: 그 정산도 유예 주간 안인가 (패배한 날이 정산 날이면 유예 한 주가 정산 두 번을 덮는다)
@@ -1584,8 +1584,9 @@ const Game = {
     this.weeklyElites();
     this.refreshShop();
     if (Math.floor(s.day / 7) % 2 === 0) this.refreshMarket();
-    if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이, 상점에 새 물건이 들어왔습니다.`);
-    else this.log('길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.');
+    // Q71: 두 사실을 한 문장에 접지 않고 나눈다 (「지원자 n명이, 상점에 … 들어왔습니다」)
+    if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이 찾아왔습니다. 상점에 새 물건이 들어왔습니다.`);
+    else this.log('길드 접수대에 새 지원자가 찾아왔습니다. 상점에 새 물건이 들어왔습니다.');
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },

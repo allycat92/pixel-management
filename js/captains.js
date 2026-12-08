@@ -401,10 +401,12 @@ Object.assign(Game, {
   capFreed() { this.state.capFreeDay = this.state.day; },
   // 기다리는 대장의 한 줄 (일지 끝·카드): 앞 대장의 영입이 끝나면 / 앞서 기다리는 대장 다음 / 다음 날
   capWaitTail(key) { return `${this.capWaitWhen(key)} 길드를 찾아옵니다`; },
-  // 언제 차례가 오는가: 「앞서 기다리는 대장 1명 다음으로」 / 「나린의 영입이 끝나면」 (영입 중인 대장 — 「속삭임 끊기」 중인 부장 포함) / 「다음 날」
+  // 언제 차례가 오는가: 「앞서 기다리는 대장 1명 다음으로」 / 「나린의 영입이 끝나면」 (영입 중인 대장 — 「속삭임 끊기」 중인 부장 포함 · 옛 저장에서 둘 이상이면 「진행 중인 대장의 영입이 모두 끝나면」) / 「다음 날」
   capWaitWhen(key) {
     const busy = this.capBusy(), pos = this.capQueue().indexOf(key);
     if (pos > 0) return `앞서 기다리는 대장 ${pos}명 다음으로`;
+    // Q73: 옛 저장에서 둘 이상 영입 중이면 자리는 모두 끝나야 빈다 (capSlotFree) — 한 명 이름만 대면 그 대장이 끝난 뒤에도 오지 않는 것처럼 읽힌다
+    if (busy.length > 1) return '진행 중인 대장의 영입이 모두 끝나면';
     if (busy.length) return `${CAPTAINS[busy[0]].name}의 영입이 끝나면`;
     return '다음 날';
   },
@@ -978,7 +980,7 @@ Object.assign(Game, {
     s.gold -= fee;
     cs.feePaid = 1;
     const C = CAPTAINS[key];
-    this.log(`${C.name}에게 입단 준비금 금화 ${fee}을 건넸습니다.`, 'event');
+    this.log(`${C.name}에게 입단 준비금 금화 ${fee}${josa(fee, '을', '를')} 건넸습니다.`, 'event');
     if (cs.tDone != null && cs.tClr == null && !cs.hold && this.capTrialSpec(key).last) {
       cs.tClr = s.day;
       this.capTrialClear(key, cs);
