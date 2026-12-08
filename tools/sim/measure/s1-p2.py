@@ -5,11 +5,13 @@
 #   없는 arm 은 그 줄을 건너뛴다. 30일 창: g1 win[6..9] = D181–210 … D271–300 (판이 끝난 창은 산 날 수로 나눔)
 import json, os, sys, statistics as st
 
+#   (§6.4.2 대장 영입 시험) 다른 폴더의 짝은 name=path 로: story=M/base.jsonl (SIM_SCOUT_KNOBS capEvent.mode 'story' — 옛 7일 진단 짝) ·
+#   prio0=M/base.jsonl (SIM_CAPTRIAL_PRIO=0 — 봇이 시험 카드를 고르지 않는 무시 짝). §13 새 선은 [대장 영입 시험] 묶음
 OUT = sys.argv[1]
 ARMS = sys.argv[2:] or ['off', 'fill', 'fillr', 'base', 'c0', 'rich', 'sec', 'sec0']
 D = {}
 for a in ARMS:
-    p = os.path.join(OUT, f'{a}.jsonl')
+    a, p = a.split('=', 1) if '=' in a else (a, os.path.join(OUT, f'{a}.jsonl'))
     if os.path.exists(p):
         D[a] = {r['seed']: r for r in (json.loads(l) for l in open(p) if l.strip())}
 seeds = sorted(set.intersection(*[set(v) for v in D.values()]))
@@ -48,7 +50,7 @@ def has(a): return a in D
 
 END = lambda r: r['end'][1]
 SALV = lambda r: r['end'][1] if r['end'][0] == 'salvation' else None
-RECRUIT = ('scoutSend', 'scoutInfo', 'scoutHire', 'hireUnit', 'hireVet', 'hireSpecial')
+RECRUIT = ('scoutSend', 'scoutInfo', 'scoutHire', 'hireUnit', 'hireVet', 'hireSpecial', 'capTrialFee')   # capTrialFee: (§6.4.2) 입단 준비금 (기본 0)
 SCOUT = ('scoutSend', 'scoutInfo', 'scoutHire')
 STAFF = ('staffHire', 'staffInfo', 'staffWage')
 RUMOUR = ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord']
@@ -292,16 +294,6 @@ for b in ('base', 'fill', 'rich'):
     ja, jb = col(A, lambda r: len(joins(r))), col(b, lambda r: len(joins(r)))
     line(f'대장 합류 수 판당 중앙 ({b})', f'{med(ja)} ({100 * med(ja) / 30:.0f}%)', f'{med(jb)} ({100 * med(jb) / 30:.0f}%)', ok(100 * (med(jb) - med(ja)) / 30 >= -10))
     print(f"    합류 날 중앙 (a) D{med([j[0] for s in seeds for j in joins(D[A][s])])} → D{med([j[0] for s in seeds for j in joins(D[b][s])])} · 첫 합류 (a) D{med([min([j[0] for j in joins(D[A][s])] or [None]) for s in seeds])} → D{med([min([j[0] for j in joins(D[b][s])] or [None]) for s in seeds])}")
-# 과제 달성 → 합류
-for b in ('base', 'fill', 'rich'):
-    if not has(b): continue
-    dd = [x for s in seeds for x in D[b][s]['scout']['capEvent']['days']]
-    da = []
-    for s in seeds:
-        cs = D[A][s]['g1']['x']['capSt']
-        for kk, v in cs.items():
-            if 'pursuing' in v and 'joined' in v: da.append(v['joined'] - v['pursuing'])
-    line(f'과제 달성 → 합류 ({b})', f'중앙 {med(da)}일 (p90 {q(da, .9)})', f'중앙 {med(dd)}일 (p90 {q(dd, .9)}, 7일 {sum(1 for x in dd if x == 7)}/{len(dd)})', ok(med(dd) == 7))
 # 외부 단
 for b in ('base',):
     ea = col(A, lambda r: -sum(r['g1']['tot'].get(c, 0) for c in ('extSign', 'extRenew', 'upkeep'))); eb = col(b, lambda r: -sum(r['g1']['tot'].get(c, 0) for c in ('extSign', 'extRenew', 'upkeep')))
@@ -332,11 +324,102 @@ for b in ('base', 'rich'):
     n = sum(dr(s_, 'n') for s_ in seeds); stp = sum(dr(s_, 'stop') for s_ in seeds); pk = sum(dr(s_, 'perk') for s_ in seeds)
     line(f'멈춘 거점 일수 ({b})', '-', f'지부 거점-날 {n} 중 멈춤 {stp} ({100 * stp / n if n else 0:.1f}%) · 우호 덤 {pk} ({100 * pk / n if n else 0:.0f}%) · 멈춤 있는 판 {sum(1 for s_ in seeds if dr(s_, "stop"))}', '기록')
 
-# 대장 합류 속도와 중반 수입 (기록 — 검토 12-08: 대장 영입 이벤트의 7일 합류가 D60 잔고·중반 금화를 끌어올리는지)
-print('\n[대장 합류 속도 · 의뢰 수입] (기록)')
+# ───────── (§6.4.2 §13) 대장 영입 시험: 방문 → 시험 → 마지막 시험 → 통과한 날 합류 (「과제 → 합류 7일」 선을 바꿈) ─────────
+print('\n[대장 영입 시험 §6.4.2 §13] — (a) = off (방문 = 영입 과제 달성, (a) 는 capStory 영입 의뢰 흐름)')
+def phaseMap():
+    """대장 → 시기 (early·mid1·mid2·late) — 게임 데이터 CAPTAIN_PHASES 를 node 로 읽음"""
+    import subprocess
+    js = ("const vm=require('vm');const b=require(process.argv[1]);const c=vm.createContext({});b.makeScript().runInContext(c);"
+          "console.log(vm.runInContext('JSON.stringify(Object.fromEntries(CAPTAIN_PHASES.flatMap((p)=>p.list.map((k)=>[k,p.key]))))',c))")
+    bot = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bot.js')
+    return json.loads(subprocess.run(['node', '-e', js, bot], capture_output=True, text=True, check=True).stdout)
+PH = phaseMap(); PHN = (('early', 'E'), ('mid1', 'C'), ('mid2', 'B'), ('late', 'A'))
+da = []
+daPh = {p: [] for p, _ in PHN}
+for s in seeds:
+    for kk, v in D[A][s]['g1']['x']['capSt'].items():
+        if 'pursuing' in v and 'joined' in v:
+            da.append(v['joined'] - v['pursuing']); daPh.setdefault(PH.get(kk, 'mid1'), []).append(v['joined'] - v['pursuing'])
+TRIAL = [b for b in ('base', 'fill', 'fillr', 'rich', 'story', 'prio0') if has(b)]
+def ce(b, s): return D[b][s]['scout']['capEvent']
+def vj(b):   # 방문 → 합류 날 수 (모든 합류)
+    return [x for s in seeds for x in ce(b, s)['days']]
+def vjPh(b):
+    out = {p: [] for p, _ in PHN}
+    for s in seeds:
+        for kk, (pa, ja) in ce(b, s).get('phase', {}).items():
+            if ja is not None: out.setdefault(PH.get(kk, 'mid1'), []).append(ja - pa)
+    return out
+# 1. 방문 → 합류 중앙 (a)±3 · p90 ≤ 30
+for b in TRIAL:
+    dd = vj(b)
+    if b in ('base', 'fill', 'rich'): vd = ok(abs(med(dd) - med(da)) <= 3 and q(dd, .9) <= 30) + f' (중앙 {med(da) - 3}–{med(da) + 3} · p90 ≤ 30)'
+    elif b == 'prio0': vd = ok(med(dd) <= 18 and q(dd, .9) <= 32) + ' (무시 짝: 중앙 ≤ 18 · p90 ≤ 32)'
+    else: vd = '기록'
+    line(f'대장 방문 → 합류 중앙/p90 ({b})', f'{med(da)} / {q(da, .9)} (n={len(da)})', f'{med(dd)} / {q(dd, .9)} (n={len(dd)}, p10 {q(dd, .1)} · max {max(dd) if dd else None})', vd)
+# 2. 마지막 시험 통과 → 그날 합류 (멈춤 없는 합류의 jAt === tClr)
+for b in TRIAL:
+    if b == 'story': continue
+    J = sum(ce(b, s)['joined'] for s in seeds); same = sum(ce(b, s)['same'] for s in seeds); hj = [x for s in seeds for x in ce(b, s)['heldJoin']]
+    line(f'마지막 시험 통과 → 같은 날 합류 ({b})', '-', f'멈춤 없는 합류 {same}/{J - len(hj)} · 갈림길(hold) 합류 {len(hj)}건 [통과 → 합류 {sorted(hj)[:8]}]',
+         ok(J - len(hj) == same) + ' (100%)' if b in ('base', 'fill', 'rich') else '기록')
+# 3. 시기 순서 (E·C·B·A 중앙, A 중앙 ≥ E 중앙 · A p90 ≤ 30)
+for b in TRIAL:
+    P = vjPh(b)
+    txt = ' · '.join(f"{n} {med(P[p])} (p90 {q(P[p], .9)}, n={len(P[p])})" for p, n in PHN)
+    vd = ok(med(P['late']) >= med(P['early']) and q(P['late'], .9) <= 30) + ' (A 중앙 ≥ E 중앙 · A p90 ≤ 30)' if b in ('base', 'fill', 'rich') else '기록'
+    line(f'시기별 방문 → 합류 ({b})', ' · '.join(f"{n} {med(daPh[p])}" for p, n in PHN), txt, vd)
+# 5. D61–120 의뢰 수입 평균 (PASS 선 — 기존 기록 줄을 선으로: base ≤ (a) +10%)
 def inc(r, a_, b_):
     w = r['g1']['win']
     return sum(x for i in range(a_, min(b_, len(w))) for kk, x in w[i].items() if kk.startswith(('reward.', 'lossPay.')))
+a1 = col(A, lambda r: inc(r, 2, 4))
+for b in ('base', 'fill', 'fillr', 'rich', 'story', 'prio0'):
+    if not has(b): continue
+    i1 = col(b, lambda r: inc(r, 2, 4))
+    line(f'의뢰 수입 D61–120 평균 ({b})', k(st.mean(a1)), f'{k(st.mean(i1))} ({100 * (st.mean(i1) / st.mean(a1) - 1):+.1f}%, 중앙 차 {k(round(med(i1) - med(a1)))})',
+         ok(st.mean(i1) <= 1.1 * st.mean(a1)) + f' (≤ {k(1.1 * st.mean(a1))})' if b == 'base' else '기록')
+# 6. D120까지 대장 합류 중앙 (a)±2
+j120a = med(col(A, lambda r: sum(1 for j in joins(r) if j[0] <= 120)))
+for b in ('base', 'fill', 'rich', 'story', 'prio0'):
+    if not has(b): continue
+    v = med(col(b, lambda r: sum(1 for j in joins(r) if j[0] <= 120)))
+    line(f'D120까지 대장 합류 중앙 ({b})', j120a, v, ok(abs(v - j120a) <= 2) + ' (±2)' if b == 'base' else '기록')
+# 8. 새 금화 출처 0 · capTrialFee 음수만 (capStory 0 은 위 줄)
+keysA = {kk for s in seeds for kk, v in D[A][s]['g1']['tot'].items() if v > 0}
+keysS = {kk for s in seeds for kk, v in D['story'][s]['g1']['tot'].items() if v > 0} if has('story') else set()   # 스카우팅 판 고유 칸 (판매 등)은 story 짝에도 있음
+for b in ('base', 'fill', 'fillr', 'rich'):
+    if not has(b): continue
+    pos = sorted({kk for s in seeds for kk, v in D[b][s]['g1']['tot'].items() if v > 0 and ('capTrial' in kk or (kk not in keysA and kk not in keysS))})
+    fee = [D[b][s]['g1']['tot'].get('capTrialFee', 0) for s in seeds]
+    line(f'새 금화 출처 · 입단 준비금 ({b})', '-', f"(a)·story 에 없는 양수 칸 {pos or '없음'} · capTrialFee 합 {sum(fee)} (판 {sum(1 for x in fee if x)})", ok(not pos and all(x <= 0 for x in fee)))
+# 9. 넓힌 시험 비율 (넓힘으로 센 승리 / 센 승리 ≤ 50%), 넓힘으로 끝난 단계 비율 (기록)
+for b in TRIAL:
+    if b == 'story': continue
+    w = sum(ce(b, s)['wins'] for s in seeds); rx = sum(ce(b, s)['rx'] for s in seeds); stp = sum(ce(b, s)['steps'] for s in seeds); rs = sum(ce(b, s)['rxStep'] for s in seeds)
+    line(f'넓힌 시험 비율 ({b})', '-', f'넓힘 승리 {rx}/{w} ({100 * rx / w if w else 0:.0f}%) · 넓힘으로 끝난 단계 {rs}/{stp} ({100 * rs / stp if stp else 0:.0f}%)',
+         ok(w and rx / w <= 0.5) + ' (≤50%)' if b in ('base', 'fill', 'rich') else '기록')
+# 10. 멈춘 시험 (판 끝 60일 넘게 열린 단계 ≤ 2%)
+for b in TRIAL:
+    if b == 'story': continue
+    stk = sum(ce(b, s)['stuck'] for s in seeds); pu = sum(ce(b, s)['pursued'] for s in seeds); op = sum(ce(b, s)['pursued'] - ce(b, s)['joined'] for s in seeds)
+    line(f'멈춘 시험 ({b})', '-', f'{stk}/{pu} ({100 * stk / pu if pu else 0:.1f}%) · 판 끝 미합류 방문 {op}', ok(pu and stk / pu <= 0.02) + ' (≤2%)' if b in ('base', 'fill', 'rich') else '기록')
+# 11. 시험 실패 (기록): 합류당 실패 수, 이유 (짐 / 전사)
+for b in TRIAL:
+    if b == 'story': continue
+    f = sum(ce(b, s)['fails'] for s in seeds); fd = sum(ce(b, s).get('failD', 0) for s in seeds); J = sum(ce(b, s)['joined'] for s in seeds)
+    pg = col(b, lambda r: r['scout']['capEvent']['fails'] / r['scout']['capEvent']['joined'] if r['scout']['capEvent']['joined'] else None)
+    line(f'마지막 시험 실패 ({b})', '-', f'합 {f} (짐 {f - fd} · 이겼지만 전사 {fd}) · 합류당 {f / J if J else 0:.2f} (판 중앙 {med(pg)})', '기록')
+# 진단 짝: 옛 7일 (story) — D60 잔고 (기록)
+if has('story'):
+    g = med(col('story', lambda r: r['gold'].get('60')))
+    line('D60 잔고 중앙 (story 진단 짝 — 옛 7일 합류)', k(g60a), f'{k(g)} ({100 * (g / g60a - 1):+.1f}%)', '기록')
+if has('prio0'):
+    g = med(col('prio0', lambda r: r['gold'].get('60')))
+    line('D60 잔고 중앙 (prio0 무시 짝)', k(g60a), f'{k(g)} ({100 * (g / g60a - 1):+.1f}%)', '기록')
+
+# 대장 합류 속도와 중반 수입 (기록 — 검토 12-08: 대장 영입 이벤트의 7일 합류가 D60 잔고·중반 금화를 끌어올리는지)
+print('\n[대장 합류 속도 · 의뢰 수입] (기록 — D61–120 base 는 위 §13 선)')
 for b in D:
     i1, i2 = col(b, lambda r: inc(r, 2, 4)), col(b, lambda r: inc(r, 4, 6))
     a1, a2 = col(A, lambda r: inc(r, 2, 4)), col(A, lambda r: inc(r, 4, 6))
