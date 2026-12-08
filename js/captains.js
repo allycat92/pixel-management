@@ -281,7 +281,8 @@ Object.assign(Game, {
     this.capQueuePrune();
     if (this.capSlotFree()) {
       const k = this.capQueue()[0];
-      if (k) { const cs = s.captains[k]; delete cs.wait; this.capVisit(k, cs, this.challengeOf(k).name); }
+      // 차례가 된 쪽이 봉인의 속삭임 부장('foe' — 영입 갈래를 골라 기다리던 부장)이면 「속삭임 끊기」 의뢰가 올라온다 (js/faction.js tbRecruitStart)
+      if (k) { const cs = s.captains[k]; if (cs.status === 'foe') this.tbRecruitStart(k); else { delete cs.wait; this.capVisit(k, cs, this.challengeOf(k).name); } }
     }
     if (s.capNext && !this.capQueue().includes(s.capNext)) delete s.capNext;
     // 과제 판정: 달성 → 대장이 찾아오고 영입 의뢰 시작 (자리가 차 있으면 차례를 기다림) / 불가능 → 떠남
@@ -373,13 +374,18 @@ Object.assign(Game, {
   // 자리가 비면 cs.wait 이 가장 이른 대장 (같으면 s.captains 키 순서 = 시기 목록 순서) 한 명이 오늘 그대로의 길(capVisit)로 찾아온다. 영입이 끝난 날
   // (합류·떠남 — s.capFreeDay) 은 그 대장의 합류 대화와 겹치지 않게 다음 날. s.capNext = 갈림길에서 「…의 시험 받기」로 고른 대장 (차례 맨 앞).
   // 옛 저장에서 이미 둘 이상 'pursuing' 이면 그대로 둔다 (벌하지 않음) — 모두 끝날 때까지 새로 찾아오는 대장이 없을 뿐
+  // 봉인의 속삭임 「속삭임 끊기」(세계 2 영입 갈래, js/faction.js)도 같은 자리를 쓴다: 진행 중인 부장(tbRecruitActive)은 자리를 차지하고,
+  // 자리가 차 있을 때 영입 갈래를 고른 부장은 h.wait = 고른 날로 같은 차례에 선다 (tbRecruitWaits — 상태는 'foe' 그대로)
   capPursuing() { const caps = this.state.captains || {}; return Object.keys(caps).filter((k) => caps[k].status === 'pursuing'); },
-  capSlotFree() { const s = this.state; return !this.capPursuing().length && s.capFreeDay !== s.day; },
-  // 차례를 기다리는 대장 (먼저 올 순서)
+  // 영입 자리를 차지한 대장: 'pursuing' + 「속삭임 끊기」 중인 부장
+  capBusy() { return [...this.capPursuing(), ...(this.tbRecruitActive ? this.tbRecruitActive() : [])]; },
+  capSlotFree() { const s = this.state; return !this.capBusy().length && s.capFreeDay !== s.day; },
+  // 차례를 기다리는 대장 (먼저 올 순서) — 과제를 이룬 대장 (cs.wait) + 「속삭임 끊기」를 기다리는 부장 (h.wait)
   capQueue() {
-    const s = this.state, caps = s.captains || {}, keys = Object.keys(caps);
-    return keys.filter((k) => caps[k].status === 'challenge' && caps[k].wait != null)
-      .sort((a, b) => (b === s.capNext) - (a === s.capNext) || caps[a].wait - caps[b].wait || keys.indexOf(a) - keys.indexOf(b));
+    const s = this.state, caps = s.captains || {}, keys = Object.keys(caps), w = {};
+    keys.forEach((k) => { if (caps[k].status === 'challenge' && caps[k].wait != null) w[k] = caps[k].wait; });
+    if (this.tbRecruitWaits) this.tbRecruitWaits().forEach((h) => { if (caps[h.cap]) w[h.cap] = h.wait; });
+    return Object.keys(w).sort((a, b) => (b === s.capNext) - (a === s.capNext) || w[a] - w[b] || keys.indexOf(a) - keys.indexOf(b));
   },
   // 기다리던 대장 가운데 과제를 더는 이룰 수 없게 된 대장을 떠나보낸다 (맞수 합류·세력 멸망 — 기한은 멈춰 있어 떠날 까닭이 아니다)
   capQueuePrune() {
@@ -394,25 +400,31 @@ Object.assign(Game, {
   // 영입 자리가 끝난 날 (합류·떠남): 기다리던 대장은 다음 날 찾아온다
   capFreed() { this.state.capFreeDay = this.state.day; },
   // 기다리는 대장의 한 줄 (일지 끝·카드): 앞 대장의 영입이 끝나면 / 앞서 기다리는 대장 다음 / 다음 날
-  capWaitTail(key) {
-    const busy = this.capPursuing(), pos = this.capQueue().indexOf(key);
-    if (pos > 0) return `앞서 기다리는 대장 ${pos}명 다음으로 길드를 찾아옵니다`;
-    if (busy.length) { const n = CAPTAINS[busy[0]].name; return `${n}의 영입이 끝나면 길드를 찾아옵니다`; }
-    return '다음 날 길드를 찾아옵니다';
+  capWaitTail(key) { return `${this.capWaitWhen(key)} 길드를 찾아옵니다`; },
+  // 언제 차례가 오는가: 「앞서 기다리는 대장 1명 다음으로」 / 「나린의 영입이 끝나면」 (영입 중인 대장 — 「속삭임 끊기」 중인 부장 포함) / 「다음 날」
+  capWaitWhen(key) {
+    const busy = this.capBusy(), pos = this.capQueue().indexOf(key);
+    if (pos > 0) return `앞서 기다리는 대장 ${pos}명 다음으로`;
+    if (busy.length) return `${CAPTAINS[busy[0]].name}의 영입이 끝나면`;
+    return '다음 날';
   },
   // 기다리는 대장의 맞수가 영입 중이거나 먼저 차례를 기다리면, 그 맞수의 영입 끝은 이 대장의 방문이 아니라 떠남·갈림길이다 (리뷰 D1):
   // 영입 시험 판은 마지막 시험 뒤 갈림길 (capTrialClear), 영입 이야기·영입 의뢰 판은 맞수가 합류하면 떠남 (apart). 해당 없으면 ''
+  // 갈림길은 과제를 이룬 대장('challenge')끼리만 — 「속삭임 끊기」를 기다리는 부장('foe')이 끼면 갈림길 없이 맞수가 합류하면 떠난다 (capQueuedRivals)
   capWaitRivalTail(key) {
     const riv = this.apartRivals(key), q = this.capQueue(), pos = q.indexOf(key), caps = this.state.captains || {};
-    const busy = this.capPursuing().find((k) => riv.includes(k));
+    const lt = (k) => caps[k] && caps[k].status === 'foe';
+    const busy = this.capBusy().find((k) => riv.includes(k));
     if (!busy) {
       const ahead = q.slice(0, pos < 0 ? q.length : pos).find((k) => riv.includes(k));
       if (!ahead) return '';
-      const R = CAPTAINS[ahead].name;
+      const R = CAPTAINS[ahead].name, leave = `${R}${josa(R, '이', '가')} 합류하면 떠납니다`;
+      if (lt(ahead)) return `앞서 기다리는 맞수 ${R}의 「${WORLD.tiebreaker.news.recruit.title}」 의뢰가 먼저 올라오고, ${leave}`;
+      if (lt(key)) return `앞서 기다리는 맞수 ${R}${josa(R, '이', '가')} 먼저 찾아오고, ${leave}`;
       return `앞서 기다리는 맞수 ${R}${josa(R, '이', '가')} 먼저 찾아옵니다`;
     }
     const A = CAPTAINS[busy].name;
-    if (!this.capTrialOn() || this.capStoryOut(busy)) return `맞수 ${A}${josa(A, '이', '가')} 합류하면 떠납니다`;
+    if (!this.capTrialOn() || lt(key) || caps[busy].status !== 'pursuing' || this.capStoryOut(busy)) return `맞수 ${A}${josa(A, '이', '가')} 합류하면 떠납니다`;   // 「속삭임 끊기」 중인 부장('foe')은 시험도 갈림길도 없다
     if (caps[busy].hold) return `갈림길 — 마지막 시험을 통과한 맞수 ${A}${josa(A, '과', '와')} 둘 중 한 명만 맞이합니다`;
     return `맞수 ${A}${josa(A, '이', '가')} 마지막 시험을 통과하면 갈림길에서 한 명을 고릅니다`;
   },
@@ -937,7 +949,7 @@ Object.assign(Game, {
     s.contracts = s.contracts.filter((c) => !(c.capStory && c.capStory.key === key));
     this.capFreed();
     s.capNext = to;
-    const soon = !this.capPursuing().length;
+    const soon = !this.capBusy().length;
     this.log(`${A.title} ${A.name}${josa(A.name, '은', '는')} 길드가 ${B.name}의 시험을 받기로 하자 길을 떠났습니다. ${B.name}${josa(B.name, '이', '가')} ${soon ? '다음 날' : '차례가 오면'} 길드를 찾아옵니다.`, 'event');
     this.capTrialFreed();
     this.saveManagement();
