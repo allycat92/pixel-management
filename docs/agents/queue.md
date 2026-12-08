@@ -7,6 +7,8 @@
 
 ## 지금 차례
 
+> **🤝 12-08 주인 「너무 혼자 작업하지 말고 gpt랑 그록에 하청도 좀 줘」:** 대장 영입 시험(§6.4.2) 둘레 일을 나눈다. **Grok — 글 일감 `L1`**(모션 보류와 무관한 글만, 그림·영상 없음) 지금 READY. **GPT — `D28` 독립 재측정 · `Q62` 플레이 확인 · `D29` 남은 FAIL 선 원인 나누기** 는 시험이 게임 브랜치에 합쳐지면 총괄이 READY 로 바꾼다(그때 G76 보다 먼저). GPT 가 그사이 할 일은 G76 그대로.
+
 > **🎬 12-07 주인 결정 (「1. 그렇게 해 2. 그렇게 해. 상태칩은 기호 그대로」):** ① **Grok 은 아래 모션 보류의 예외로 길드 홀 관리 화면 애니메이션만** 시험한다 — `G78` 주점 주인 동작 원본 영상 1편 → GPT/Dot 재채색 → 총괄 등록·주인 승인, 통과하면 용병 틀 1종 걷기 견본(아직 열지 않음). **그림 보기 전투 모션(달리기 G44·G51, 바렌 궁극기, G66·G67 전투 시트)은 그대로 보류.** 상시 지시 `docs/agents/GROK_STANDING.md`. ② **GPT 정지 그림**: `G76` 엔딩 그림 3장(견본 제패 1장 → 나머지 2) → `G77` 지역 보스 출현 초상 12장(견본 2 → 10). ③ 기호 보기 상태 칩은 코드 기호 그대로 — 아이콘 아틀라스를 그리지 않는다.
 
 > **⏸ 모션 그래픽은 버려 둔다 — 아이콘 시뮬레이션으로 게임 완성이 먼저 (주인 2026-12-05: 「모션 그래픽쪽은 일단 버려두고, 아이콘 시뮬레이션 위주로 게임이 완성되고부터 나머지를 건드려도 건드리는걸로」).** 전투는 상징(아이콘) 보기가 기본이다(`js/battle_symbols.js`). 전투 시트·달리기·걷기·동작 그림 일감(A16·G65·G66·G67, G69 의 전투 시트, G44 등)은 게임 완성 뒤까지 **보류** — 시작·이어 하기·납품하지 않는다. 초상·이벤트 그림·아이콘·상징물(아이콘 시뮬레이션에 쓰이는 것)은 계속한다.
@@ -19,6 +21,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Grok | `L1-captain-trial-lines` | **READY (12-08 주인 지시 — 글 일감)** | 스카우팅 판 대장 영입 시험의 대장별 대사: 장 60개의 통과 첫 줄 `trial`, 대장 30명의 넓힘 `relax`·실패 `fail` 한 줄씩 → `agent/grok` 의 `docs/agents/reports/data/L1-trial-lines.json` + `reports/grok.md` `## L1`. 정본·스포일러 규칙, 자리표 `{의뢰}`·`{지방}` 뒤 조사 금지, `js/` 는 손대지 않음 (`tasks/L1-captain-trial-lines.md`) |
+| GPT | `D28-cap-trial-verify` | **대기 — 대장 영입 시험 합친 뒤 READY** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
+| GPT | `Q62-cap-trial-playtest` | **대기 — 대장 영입 시험 합친 뒤 READY** | 시험판 `?scout=1` 실제 플레이: 찾아옴 대화·「시험 · 이름」 칩·그날 통과·8일 넓힘·마지막 시험 실패/그날 합류·갈림길·저장 왕복·옛 저장, 「출격 없이」 없음 (`tasks/Q62-cap-trial-playtest.md`) |
+| GPT | `D29-scout-fail-lines` | **대기 — D28 뒤** | 스카우팅 판 남은 FAIL 선(구원 날 fill·후반 스카우트 지출·영입 몫·rich 제패·fill 승률) 원인 나누기 + 손잡이 후보 3개까지 48판 짝 — 보상 올리는 안 없음 (`tasks/D29-scout-fail-lines.md`) |
 | Grok | `G78-barkeep-loop-video` | **보류 — 현 실험 종료 (12-08 주인 결정)** | v4 잔 따르기 원본 2편 `2c6e92a` 모두 미통과, Dot 독립 검수 `a89ddd3`. 길드 홀 주점 주인은 기존 숨쉬기 유지. 추가 영상 생성·추적·재채색·등록 없음. 후속 용병 걷기 견본도 열지 않는다. 별도 승인으로만 재개 (`tasks/G78-barkeep-loop-video.md`) |
 | GPT | `G76-ending-illustrations` | **READY — 견본 제패 1장 (12-07 주인 승인)** | 그림 없는 엔딩 3장 중 **견본 `event_end_conquest.png` 1장만**(1536×864 → 480×270, 약 48색, 화풍 기준 `event_savior`·`event_darkness`) + `art/inbox/review/g76_compare.png` → `art-inbox` 의 `art/inbox/`, NOTES `## G76`, `## G76 — REVIEW (견본)` 후 멈춤. 통과하면 해방·패권의 시대 2장. 코드 고리 통합 예정 — 등록만 하면 엔딩 보고에 나옴 (`tasks/G76-ending-illustrations.md`) |
 | GPT | `G77-region-boss-alert-portraits` | **대기 — G76 끝난 뒤** | 지역 보스 출현·토벌 알림 초상 12장 `boss_<BOSSES 키>.png` → `portrait/boss/<키>` (1024 → 128, 약 32색, 화풍 기준 `boss_beasts`·`boss_demons`·`boss_dead`). 견본 2장(`boss_wheat` 고블린 왕·`boss_wolfwood` 잿빛 늑대왕) → 나머지 10. 시작하지 않는다 — 총괄이 READY 로 연다 (`tasks/G77-region-boss-alert-portraits.md`) |
