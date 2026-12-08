@@ -109,7 +109,7 @@ for b in ('fill', 'fillr', 'base', 'rich'):
     line(f'D60 잔고 중앙 ({b})', k(g60a), f'{k(g)} ({100 * (g / g60a - 1):+.1f}% [90% 구간 {100 * lo / g60a:+.0f}…{100 * hi / g60a:+.0f}%])', ok(abs(g / g60a - 1) <= 0.15) if b in ('fill', 'fillr', 'base') else '기록')
 # 4. 구원 날
 sa = col(A, SALV)
-for b in ('fill', 'base', 'c0', 'rich', 'sec'):
+for b in ('fill', 'base', 'c0', 'rich', 'sec', 'prio0'):   # prio0: 시험 무시 짝 (기록 — 검토 12-08: 금화 선을 base 옆에)
     if not has(b): continue
     sb = col(b, SALV)
     dd = [y - x for x, y in zip(sa, sb) if x and y]
@@ -163,7 +163,7 @@ for b in ('base', 'rich'):
     line(f'D181–300 지출 중 영입 몫 · 영입+스태프 몫 중앙 ({b})', f"{med(col(A, lambda r: share(r, RECRUIT))):.1f}%", f'{v:.1f}% · {w:.1f}%',
          (ok(v >= 12) + ' (≥12%) · ' + ok(w >= 18) + ' (≥18%)') if b == 'base' else '기록')
 # 10. D300 잔고
-for b in ('base', 'c0', 'fill', 'rich', 'sec'):
+for b in ('base', 'c0', 'fill', 'rich', 'sec', 'prio0'):
     if not has(b): continue
     g = col(b, lambda r: r['gold'].get('300')); n = sum(1 for x in g if x is not None)
     ga = col(A, lambda r: r['gold'].get('300'))
@@ -407,12 +407,12 @@ for b in TRIAL:
     if b == 'story': continue
     stk = sum(ce(b, s)['stuck'] for s in seeds); pu = sum(ce(b, s)['pursued'] for s in seeds); op = sum(ce(b, s)['pursued'] - ce(b, s)['joined'] for s in seeds)
     line(f'멈춘 시험 ({b})', '-', f'{stk}/{pu} ({100 * stk / pu if pu else 0:.1f}%) · 판 끝 미합류 방문 {op}', ok(pu and stk / pu <= 0.02) + ' (≤2%)' if b in ('base', 'fill', 'rich') else '기록')
-# 11. 시험 실패 (기록): 합류당 실패 수, 이유 (짐 / 전사)
+# 11. 시험 실패 (기록): 합류당 실패 수, 이유 (짐 / 이겼지만 쓰러진 단원 — test.noDown, 검토 12-08. failD 는 그 칸)
 for b in TRIAL:
     if b == 'story': continue
     f = sum(ce(b, s)['fails'] for s in seeds); fd = sum(ce(b, s).get('failD', 0) for s in seeds); J = sum(ce(b, s)['joined'] for s in seeds)
     pg = col(b, lambda r: r['scout']['capEvent']['fails'] / r['scout']['capEvent']['joined'] if r['scout']['capEvent']['joined'] else None)
-    line(f'마지막 시험 실패 ({b})', '-', f'합 {f} (짐 {f - fd} · 이겼지만 전사 {fd}) · 합류당 {f / J if J else 0:.2f} (판 중앙 {med(pg) or 0:.2f})', '기록')
+    line(f'마지막 시험 실패 ({b})', '-', f'합 {f} (짐 {f - fd} · 이겼지만 쓰러짐 {fd}) · 합류당 {f / J if J else 0:.2f} (판 중앙 {med(pg) or 0:.2f})', '기록')
 # 진단 짝: 옛 7일 (story) — D60 잔고 (기록)
 if has('story'):
     g = med(col('story', lambda r: r['gold'].get('60')))
