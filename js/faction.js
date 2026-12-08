@@ -435,7 +435,7 @@ Object.assign(Game, {
     // 용의 맹약이 산의 문(둘째 수호 세력) 쪽에서 깨졌으면 대두 글에 맹약을 적지 않는다 (SPOILERS.md 4 — gate.rise)
     const gate = opt.seal.gate && opt.seal.keepers.indexOf(opt.by) > 0;
     s.pendingReports.push({ special: 'notice', enemy: F.leader, art: F.release === 'B' ? null : `rise_${key}`, title: `${F.name} 대두`, lines: [[null, gate ? opt.seal.gate.rise : F.rise]],
-      foot: `모든 세력이 ${F.name}${josa(F.name, '과', '와')} 전쟁에 들어갑니다. ${F.name}${josa(F.name, '이', '가')} 지방 ${this.darknessAt()}곳을 차지하면 대륙은 암흑시대에 빠집니다. 최종 결전으로 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리세요.` });
+      foot: `모든 세력이 ${F.name}${josa(F.name, '과', '와')} 전쟁에 들어갑니다. ${F.name}${josa(F.name, '이', '가')} 영지 ${this.darknessAt()}곳을 차지하면 대륙은 암흑시대에 빠집니다. 최종 결전으로 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리세요.` });
     // 이 재앙을 따르는 추종 세력의 반란은 재앙에 합류한다 (반군의 중심 영지와 쥐고 있던 수도가 재앙의 것이 된다 — endRebellion). 대두 소식 다음에
     Object.values(s.rebellions || {}).forEach((rb) => { if (!rb.end && FACTIONS[rb.cult].follows === key) this.endRebellion(rb, 'joined'); });
     // foes: 그날 by 와 싸우던 세력, cause: by 가 몰린 원인 (cornerDaily — 'rebels' | 'war'), fell: by 를 멸망시킨 쪽 (봉인의 속삭임 결판, tbJudge)
@@ -2344,12 +2344,12 @@ Object.assign(Game, {
   },
   buildBranch(p) {
     const s = this.state;
-    if (!this.canBranch(p)) return this.toast('이 지방에는 지부를 세울 수 없습니다. (소유 세력 평판 0 이상 필요)');
+    if (!this.canBranch(p)) return this.toast('이 영지에는 지부를 세울 수 없습니다. (소유 세력 평판 0 이상 필요)');
     const cost = this.branchCost(p);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     s.branches[p] = true;
-    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 지방 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)`, 'good');
+    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
 });

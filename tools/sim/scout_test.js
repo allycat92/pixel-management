@@ -298,8 +298,8 @@ s.pendingReports = [];
   check(arrived === 3, `1일에 보낸 스카우트는 3일에 온다 (${arrived})`);
   check(!s2.scout.list.some((p) => first.includes(p.key)), '8일 정산에 지난주 본거지·수소문 지원자는 떠난다');
   check(s2.scout.list.filter((p) => p.src === 'home').length === G2.scoutHomeCount() && s2.scout.refresh === 0 && s2.scout.wk === 1, '2주차 본거지 지원자 · 수소문 횟수 0');
-  check(s2.log.some((l) => l.day === 8 && /길드 접수대에 지원자 \d+명이, 상점에 새 물건이 들어왔습니다/.test(l.text)), '정산 일지가 사실 (지원자 n명)');
-  check(!s2.log.some((l) => l.day === 8 && l.text === '길드 접수대에 새 지원자가, 상점에 새 물건이 들어왔습니다.'), '스카우팅 판에는 옛 문구가 없다');
+  check(s2.log.some((l) => l.day === 8 && /길드 접수대에 지원자 \d+명이 찾아왔습니다\. 상점에 새 물건이 들어왔습니다/.test(l.text)), '정산 일지가 사실 (지원자 n명)');
+  check(!s2.log.some((l) => l.day === 8 && l.text === '길드 접수대에 새 지원자가 찾아왔습니다. 상점에 새 물건이 들어왔습니다.'), '스카우팅 판에는 옛 문구가 없다');
   check(s2.scout.list.filter((p) => p.src === 'send').length === 2, '스카우트 지원자는 정산에 떠나지 않는다');
   check(!G2.scoutSentThisWeek('home') && G2.scoutSend('home'), '새 주에는 다시 보낼 수 있다');
   while (s2.day < 11) { G2.nextDay(); s2.pendingReports = []; }
@@ -346,7 +346,7 @@ s.pendingReports = [];
   check(eq(GR, ['견습', '숙련', '명인']) && eq(V(B, 'SCOUT_RULES.staff.wage'), [50, 200, 550]) && [0, 1, 2].map((g) => G.staffFeeOf(g)).join() === '200,800,2200', '등급·주급 50/200/550·계약금 ×4');
   check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), '(P2) 효과 7역 모두');
   const tx = [G.staffText('trainer', 1), G.staffText('trainer', 0, 1), G.staffText('medic', 2), G.staffText('secretary', 0), G.staffText('clerk', 0, 1), G.staffText('clerk', 2)];
-  check(eq(tx, ['천장 아래 훈련 경험치 +20%', '천장 아래 훈련 경험치 +10~20%', '부상 회복 +45% · 출정 피로 −12% (의무실과 합쳐 최대 50%)',
+  check(eq(tx, ['천장 아래 훈련 경험치 +20%', '천장 아래 훈련 경험치 +10~20%', '부상 회복 +45% · 출격 피로 −12% (의무실과 합쳐 최대 50%)',
     '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 카드 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
   check(G.staffText('secretary', 0, 1) === '새 얼굴 결속도 −6 → −4~−2 · 창설 결속도 20 → 25~30 · 카드 남은 날 +1~2일' && G.staffText('secretary', 2).startsWith('새 얼굴 결속도 −6 → 0 · 창설 결속도 20 → 35'),
     `비서 글: 화면 이름 「결속도」·기준값 (${G.staffText('secretary', 0, 1)})`);
@@ -551,7 +551,7 @@ s.pendingReports = [];
     ss.gold = need + 300;
     const paid = noRandom(Bs, () => Gs.staffPayday(need), '스태프 정산');
     check(paid === 250 && ss.gold === need + 50 && !ss.staff.medic && ss.staff.trainer && ss.staff.clerk && ss.scout.st.staffLeft === 1, `금화 − need = 300: 의무관(550) 떠남 · 사범·접수원 지급 (paid ${paid})`);
-    check(ss.log.some((l) => /의무관 medic2(이|가) 급료를 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250금화를 지급했습니다/.test(ss.log[0].text), '정산 일지');
+    check(ss.log.some((l) => /의무관 medic2(이|가) 주급을 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250금화를 지급했습니다/.test(ss.log[0].text), '정산 일지');
     ss.gold = need - 10;
     const paid2 = Gs.staffPayday(need);
     check(paid2 === 0 && ss.gold === need - 10 && eq(ss.staff, {}), '금화 < need: 모두 떠나고 금화 그대로 (빚 없음)');
