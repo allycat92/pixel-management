@@ -544,7 +544,7 @@ Object.assign(Game, {
   },
 
   // ───────── 스카우팅 판 대장 영입 시험 (docs/plans/2026-12-07_scouting_recruit.md §6.4.2, 주인 12-08 「과제, 혹은 시험 느낌으로. 클리어 즉시 영입.」) ─────────
-  // 과제 달성 → 방문 (pursuing, 시험 1) → 장마다 보통 의뢰 승리로 시험 통과 → 마지막 시험(길드 기준 ★ 이상 · 전원 무사)을 통과한 날 합류.
+  // 과제 달성 → 방문 (pursuing, 시험 1) → 장마다 보통 의뢰 승리로 시험 통과 → 마지막 시험(길드 기준 ★ 이상 승리 — test.noDown 을 켜면 한 명도 쓰러지지 않고)을 통과한 날 합류.
   // 셈은 resolveMission (capTrialWin — 세기만), 대화·단계 넘김·합류는 같은 날 checkCaptains (capTrialDaily). 기한·떠남 없음, 새 보상·새 의뢰 없음, 세계 난수 0번.
   // 상태 (s.captains[key], 스카우팅 판만): tAt 단계 시작일 · tp 이 단계 셈 · tDone need 채운 날 · tClr 마지막 시험 통과일 · tRes {title, province} 마지막으로 센 의뢰 ·
   //   tRn 넓힘 알림 낸 장 · tf 마지막 시험 실패 수 (tfD 그 가운데 전사) · tW/tRx/tRxS 측정 (센 승리·넓힘으로 센 승리·넓힘으로 끝난 단계) · tH 갈림길에서 멈춘 날 (측정) · feePaid 입단 준비금
