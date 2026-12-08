@@ -1064,7 +1064,7 @@ s.pendingReports = [];
         const r = s.pendingReports.find((x) => x.captain === 'warlord');
         const ch = C.chapters[0];
         check(!!r && r.title === ch.title && eq(r.lines[0], ch.before[0]) && r.lines[r.lines.length - 1] === ch.after[ch.after.length - 1] && r.lines.length === ch.before.length + ch.after.length + 1 && r.lines[ch.before.length][0] === null
-          && /「변경의 오크 군단」 — 길드가 몰이꾼과 길잡이, 보급을 대 주었고, 가르마크가 앞장서서 오크를 몰아냈습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `1장 대화: ${r && JSON.stringify(r.lines[ch.before.length])} · ${r && r.foot}`);
+          && /「변경의 오크 군단」 — 길드가 길잡이와 일손, 보급을 대 주었고, 가르마크가 앞장서서 오크를 쓰러뜨렸습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `1장 대화: ${r && JSON.stringify(r.lines[ch.before.length])} · ${r && r.foot}`);
         check(G8.capEventLeft('warlord') === 4, '다음 이야기까지 4일');
       }
       if (d === 7) {

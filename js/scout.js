@@ -145,7 +145,7 @@ Object.assign(Game, {
     const D = SCOUT_RULES.door, F = f && FACTIONS[f];
     if (!F) return { door: 'normal', why: '' };
     const nm = F.short || F.name;
-    if (this.isCalamity(f) || F.rebel) return { door: 'stop', why: `${nm} 손` };
+    if (this.isCalamity(f) || F.rebel) return { door: 'stop', why: `${nm} 손에 넘어감` };
     if (this.isDestroyed(f)) return { door: 'stop', why: `${nm} 멸망` };
     if (F.neutral) return { door: 'normal', why: '' };
     if (this.totalWarFoe(f)) return { door: 'stop', why: `${nm} 전면전` };
@@ -188,7 +188,7 @@ Object.assign(Game, {
     if (I.cls) out.push(I.cls.map((c) => CLASSES[c].name).join('·'));
     if (I.staffRole && this.state.staff) out.push(`${STAFF_ROLES[I.staffRole].name} 잦음`);
     if (I.door === 'perk') out.push(`${I.why} +${SCOUT_RULES.door.perkN}명`);
-    if (I.branches >= SCOUT_RULES.regionFee.branchN && !I.home) out.push(`지부 ${I.branches}곳 +1명`);
+    if (I.branches >= SCOUT_RULES.regionFee.branchN) out.push(`지부 ${I.branches}곳 +1명`);   // 본거지 줄도 (본거지 지역의 지부는 본거지 거점에 묶임 — scoutSiteInfo)
     if (I.feeMul !== 1) out.push(`값 ×${+I.feeMul.toFixed(2)} (먼 지역)`);
     if (!noDays) out.push(`${I.days}일`);
     return out.join(' · ');
@@ -894,7 +894,7 @@ Object.assign(Game, {
     delete wait.caps[key];
     const why = { frostjarl: '길드의 겨울 수호 이야기를 들었다는', khan: '부족들 사이에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
       mooncaller: '숲까지 들려온 길드의 이야기를 듣고 길을 나섰다는', inquisitorlord: '길드의 방첩 솜씨를 눈여겨보고 있다는' }[key] || '길드의 이야기를 들었다는';
-    const from = pity ? '길드 접수대' : src === 'send' ? `${this.scoutRegionName(this.scoutSiteRegion(site))} 스카우트` : this.scoutNewsFrom(src, site);
+    const from = pity ? '길드 접수대' : this.scoutNewsFrom(src, site);   // 영웅 소식과 같은 이름 (본거지 스카우트 · ○○ 지부 스카우트)
     const text = `${from} — 「${C.title}」 ${C.name}${josa(C.name, '이', '가')} ${why} 소문입니다.`;
     this.scoutNews({ t: 'cap', key, src, site, day: s.day, pity: pity ? 1 : 0, text });
     const st = this.scoutState().st;

@@ -1014,7 +1014,7 @@
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
     const statusText = {
       candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중',
-      pursuing: Game.capEventOn() && !Game.capStoryOut(key) ? `영입 이야기 진행 중 (${cs.ch}/${(C.chapters || []).length})` : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
+      pursuing: Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
       foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)',
@@ -1063,9 +1063,11 @@
   function capEventFoot(key) {
     const s = Game.state, C = CAPTAINS[key], cs = s.captains[key], n = C.chapters.length;
     if (cs.hold) {
-      const names = Game.apartText(Game.capEventRivals(key));
+      const riv = Game.capEventRivals(key), names = Game.apartText(riv), cn = `${C.name}${josa(C.name, '과', '와')}`;
+      // 맞수가 하나면 「둘 가운데 한 명」, 여럿이면(엘프 편 대장 대 교단 편 셋) 이 대장을 맞이할 때 떠나는 쪽을 그대로 적음
       return el('div', { class: 'cap-event-hold' },
-        el('div', { class: 'small warn', text: `갈림길 — ${names}${josa(names, '과', '와')} 한 명만 맞이할 수 있습니다. 맞이하지 않은 쪽은 떠납니다.` }),
+        el('div', { class: 'small warn', text: riv.length === 1 ? `갈림길 — ${cn} ${names} 가운데 한 명만 맞이할 수 있습니다. 맞이하지 않은 쪽은 떠납니다.`
+          : `갈림길 — ${cn} ${names}${josa(names, '은', '는')} 함께 맞이할 수 없습니다. ${C.name}${josa(C.name, '을', '를')} 맞이하면 ${names}${josa(names, '은', '는')} 떠납니다.` }),
         el('button', { class: 'btn primary small', onclick: () => UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요? ${names}${josa(names, '은', '는')} 떠납니다.`,
           () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, '이 대장을 맞이하기'));
     }
@@ -1200,15 +1202,17 @@
       const m = s.recruits.find((x) => x.hero === k) || s.mercs.find((x) => x.hero === k);
       return m ? UI.h.artPortrait(Art.idOf.merc(m), m.look) : UI.h.artPortrait(Art.idOf.hero(k), { cls: 'warrior' });
     };
-    const capJump = (k) => { capFoldOpen = true; Game.emit(); const c = document.querySelector(`.cap-card[data-cap="${k}"]`); if (c) c.scrollIntoView({ block: 'center' }); };
+    const capJump = (k) => { capFoldOpen = true; Game.emit(); const c = document.querySelector(`.cap-card[data-cap="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); };   // 'start' — 카드가 sticky 윗막대 아래에 (html scroll-padding-top)
+    // 무리가 셋 이상일 수 있다 (엘프 편 대장 하나 대 교단 편 셋 — 교단 편끼리는 맞수가 아님): 「한 명만」은 둘일 때만, 확인 글은 실제로 떠나는 맞수만
     const forkCard = (g) => el('div', { class: 'card scout-special scout-fork' },
-      el('div', { class: 'scout-special-tag', text: '★ 갈림길 — 한 명만 맞이할 수 있습니다' }),
-      el('div', { class: 'small muted', text: '맞이하지 않은 쪽은 떠납니다. 정할 때까지 둘 다 기다립니다 (금화 없음).' }),
+      el('div', { class: 'scout-special-tag', text: g.length === 2 ? '★ 갈림길 — 한 명만 맞이할 수 있습니다' : '★ 갈림길 — 맞수끼리는 함께 맞이할 수 없습니다' }),
+      el('div', { class: 'small muted', text: '맞이하지 않은 쪽은 떠납니다. 마지막 이야기를 앞둔 대장은 정할 때까지 기다립니다 (금화 없음).' }),
       el('div', { class: 'scout-fork-row' }, g.map((k) => {
-        const C = CAPTAINS[k], cs = s.captains[k], n = C.chapters.length, others = g.filter((x) => x !== k);
-        const btn = cs.hold ? el('button', { class: 'btn primary small', onclick: () => UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요? ${Game.apartText(others)}${josa(Game.apartText(others), '은', '는')} 떠납니다.`,
+        const C = CAPTAINS[k], cs = s.captains[k], n = C.chapters.length, gone = Game.apartRivals(k).filter((x) => g.includes(x)), gt = Game.apartText(gone);
+        const left = Game.capEventLeft(k);
+        const btn = cs.hold ? el('button', { class: 'btn primary small', onclick: () => UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요? ${gt}${josa(gt, '은', '는')} 떠납니다.`,
           () => { if (Game.capEventJoin(k)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, '이 대장을 맞이하기')
-          : el('span', { class: 'chip', text: `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} 진행 중` });
+          : el('span', { class: 'chip', text: `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} — ${left ? `${left}일 뒤` : '오늘'}` });
         return el('div', { class: 'scout-fork-cap' },
           el('div', { class: 'portrait-wrap scout-special-face' }, face(k, true)),
           el('div', { class: 'grow' }, el('b', { text: C.name }), el('div', { class: 'small muted', text: C.title }),
@@ -1230,7 +1234,7 @@
           const cost = Game.hireCost(m), full = Game.bedsUsed() >= Game.capacity();
           const hc = HERO_CLASSES[HEROES[k].hcls].name;
           tail = `${hc !== HEROES[k].title ? `${hc} · ` : ''}Lv ${m.level} · 기한 없이 기다림`;
-          acts.push(el('button', { class: 'btn small', onclick: () => { const c = document.querySelector(`.hero-recruit[data-hero="${k}"]`); if (c) c.scrollIntoView({ block: 'center' }); } }, '자세히 ▸'));
+          acts.push(el('button', { class: 'btn small', onclick: () => { const c = document.querySelector(`.hero-recruit[data-hero="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); } }, '자세히 ▸'));
           acts.push(el('button', { class: 'btn primary small', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => Game.hire(m.id) }, icon('coin'), ` ${cost.toLocaleString()} 영입`));
         } else tail = hs && hs.hired && s.mercs.some((r) => r.hero === k) ? '영입함' : '';
       }
@@ -1243,7 +1247,8 @@
             el('div', {}, el('b', { text: T.name }), el('span', { class: 'small muted', text: ` 「${T.title}」` })),
             el('div', { class: 'scout-special-chips' },
               Game.scoutNewsFav(x) ? el('span', { class: 'chip good', title: '이 영웅의 연고 지역 거점 — 소문이 잘 들어옵니다', text: '연고 거점에서 찾음' }) : null,
-              x.pity ? el('span', { class: 'chip', title: `보고서마다 굴림에서 나오지 않아 ${cap ? SCOUT_RULES.capScout.pityWk : SCOUT_RULES.hero.pityWk}번째 주간 목록에 반드시 왔습니다`, text: '기다린 끝에 찾아옴' }) : null,
+              x.pity ? (() => { const w = cap ? SCOUT_RULES.capScout.pityWk : SCOUT_RULES.hero.pityWk;
+                return el('span', { class: 'chip', title: `다른 보고서에서 소문이 잡히지 않아, 약속대로 ${w <= 1 ? '첫' : `${w}번째`} 주간 목록에 찾아왔습니다`, text: '기다린 끝에 찾아옴' }); })() : null,
               tail ? el('span', { class: `chip ${tail === '합류함' || tail === '영입함' ? 'good' : ''}`, text: tail }) : null))),
         // 영웅은 이름·별칭이 바로 위에 있으므로 어디서 왔는지만 (「은빛 숲 지부 스카우트가 소문을 들고 왔습니다.」), 소문 대장은 사연 글까지
         el('div', { class: 'small scout-special-text', text: cap ? x.text : `${x.text.split(' — ')[0]}.` }),
