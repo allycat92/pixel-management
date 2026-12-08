@@ -1459,7 +1459,18 @@ const UI = (() => {
           } }, `${C.name} 맞이하기`);
           const departure = trialFork && Game.capTrialDepartureText(k);
           return departure ? el('div', {}, b, el('div', { class: 'small warn', text: departure })) : b;
-        }));
+        }),
+        // 영입 자리 (주인 12-08): 차례를 기다리는 맞수가 있으면 「○○을 보내고 △△의 시험 받기」 (두 번 눌러 확정)
+        ...(trialFork ? ks.flatMap((k) => Game.capQueuedRivals(k).map((q) => {
+          const A = CAPTAINS[k].name, Q = CAPTAINS[q].name, label = `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`;
+          let armed = false;
+          const b = el('button', { class: 'btn choice', onclick: () => {
+            if (!armed) { armed = true; b.textContent = `${label} — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
+            if (Game.capTrialPass(k, q)) toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`);
+            finishSlot(); Game.emit();
+          } }, label);
+          return b;
+        })) : []));
     }
     function showChoice() {
       const ch = Game.heroChapterAt(r.choice.hero, r.choice.ch).choice;
@@ -2165,8 +2176,8 @@ const UI = (() => {
   function scoutHelpText() {
     const recruit = '스카우팅 판: 지원자는 정산(7일)마다 접수대에 찾아오고, 「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다. 성장률은 범위(띠)로, 숨은 특성은 「?」로 보이며 뒷조사하면 드러납니다. 지원자는 정해진 날까지만 머뭅니다.';
     const cap = Game.capTrialOn()
-      ? '용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 의뢰 게시판에서 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 맞수 대장이 함께 시험 중이면 접수대의 갈림길에서 한 명만 맞이합니다.'
-      : Game.capEventOn() ? '용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.' : '';
+      ? '용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 의뢰 게시판에서 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 맞수 대장이 함께 시험 중이거나 차례를 기다리고 있으면 접수대의 갈림길에서 한 명만 맞이합니다. 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다.'
+      : Game.capEventOn() ? '용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다. 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다.' : '';
     return cap ? [recruit, cap] : [recruit];
   }
 

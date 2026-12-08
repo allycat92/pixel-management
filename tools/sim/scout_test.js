@@ -1392,7 +1392,8 @@ s.pendingReports = [];
   Go.checkHeroes();
   check(so.heroes.kai.appeared && so.heroes.kai.eligible === undefined && so.recruits.some((m) => m.hero === 'kai') && !so.scout, '끈 판: 영웅이 바로 오고 eligible·s.scout 없음');
   const f = Go.challengeOf;
-  Go.challengeOf = function (k) { return k === 'warlord' ? { name: '시험', conds: [], ok: true, dead: false } : f.call(this, k); };
+  // 다른 대장은 과제를 못 이룬 채로 (영입 자리 — 먼저 찾아온 대장이 있으면 warlord 가 차례를 기다린다)
+  Go.challengeOf = function (k) { return k === 'warlord' ? { name: '시험', conds: [], ok: true, dead: false } : k === 'frostjarl' ? f.call(this, k) : { name: '-', conds: [], ok: false, dead: false }; };
   so.phases.mid2 = 'open'; so.captains.warlord.status = 'challenge';
   Go.checkCaptains();
   const cs = so.captains.warlord;
@@ -1400,7 +1401,11 @@ s.pendingReports = [];
   check(!Go.capTrialOn() && !Go.capTrialHit({ province: 'wheat', type: 'hunt', level: 9 }).length, '끈 판: 영입 시험 꺼짐');
   so.captains.frostjarl.status = 'challenge'; so.factions.north.standing = 30;
   Go.checkCaptains();
-  check(so.captains.frostjarl.status === 'pursuing' && so.captains.frostjarl.ready === undefined, '끈 판: 소문 대장도 바로 찾아온다');
+  check(so.captains.frostjarl.status === 'challenge' && so.captains.frostjarl.wait === so.day && so.captains.frostjarl.ready === undefined, '끈 판: 소문 대장도 스카우트 없이 — 영입 중인 대장이 있으면 차례를 기다린다');
+  so.captains.warlord.status = 'joined';
+  so.day++;
+  Go.checkCaptains();
+  check(so.captains.frostjarl.status === 'pursuing' && so.captains.frostjarl.wait === undefined && so.captains.frostjarl.ready === undefined, '끈 판: 자리가 비면 소문 대장이 바로 찾아온다');
 }
 
 // 15. mode 'story' (진단 짝 — 옛 영입 이야기 first 3 · gap 4, +7일 합류) 가 그대로 돈다
@@ -1440,6 +1445,195 @@ s.pendingReports = [];
   }
   check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'joined:2', 'joined:2']), `story 흐름 (과제 + 3일 1장, + 7일 합류) ${JSON.stringify(steps)}`);
   check(!s.contracts.some((c) => c.capStory) && !G9.capTrialHit({ province: 'wheat', type: 'hunt', level: 9 }).length, 'story: capStory 의뢰 없음 · 시험 표시 없음');
+}
+
+// ───── 16. 영입 자리 (주인 12-08 「대장 영입이 진행중일 때 다른 대장이 등장할 일 없게」 — 한 번에 한 대장만 'pursuing') ─────
+// 차례를 기다리는 대장 cs.wait · 기한 멈춤 · 영입이 끝난 다음 날 방문 · 순서 · 기다리다 이룰 수 없게 됨 · 소문 대장 · 맞수 갈림길 「…의 시험 받기」 · 옛 저장 둘 이상 pursuing · 끈 판
+{
+  const Bq = boot({ unit: true, pace: true, scout: true }, 93);
+  const Gq = Bq.G;
+  Gq.newGame('battle');
+  Gq.chooseStarter(V(Bq, 'STARTER_CAPTAINS')[0]);
+  Gq.rankIndex = () => 4;
+  const s = Gq.state, starters = V(Bq, 'STARTER_CAPTAINS');
+  Object.keys(s.phases).forEach((k) => { s.phases[k] = 'open'; });
+  const cap = (k, o) => { const cs = s.captains[k]; Object.keys(cs).forEach((f) => { if (f !== 'phase') delete cs[f]; }); Object.assign(cs, { ch: 0 }, o); return cs; };
+  Object.keys(s.captains).forEach((k) => { if (!starters.includes(k)) cap(k, { status: 'locked' }); });
+  // want[k]: 'ok' | 'no' | 'dead' (없으면 진짜 과제 판정)
+  const want = {}, f0 = Gq.challengeOf;
+  Gq.challengeOf = function (k) {
+    const w = want[k];
+    if (!w) return f0.call(this, k);
+    return { name: `과제 ${k}`, conds: w === 'dead' ? [{ ok: false, dead: true, text: '세력 멸망' }] : [], ok: w === 'ok', dead: w === 'dead' };
+  };
+  const day = (d) => { s.day = d; s.pendingReports = []; };
+  const capReps = () => s.pendingReports.filter((r) => r.captain && r.special === 'dialog');
+  const logHas = (re, d) => s.log.some((l) => (d == null || l.day === d) && re.test(l.text));
+  const run = (msg) => noRandom(Bq, () => Gq.checkCaptains(), `checkCaptains (${msg})`);
+  const C = (k) => V(Bq, `CAPTAINS.${k}`);
+  // a. 같은 판정에서 둘이 과제를 이룸 → 먼저(키 순서) 한 명만 찾아오고 다른 한 명은 기다림 — 대장 대화 하나
+  const d0 = s.day + 1;
+  day(d0);
+  cap('windhunter', { status: 'challenge', open: d0 }); cap('shadowlord', { status: 'challenge', open: d0 });
+  want.windhunter = 'ok'; want.shadowlord = 'ok';
+  run('둘이 함께 달성');
+  const W = s.captains.windhunter, SL = s.captains.shadowlord;
+  check(W.status === 'pursuing' && SL.status === 'challenge' && SL.wait === d0 && capReps().length === 1 && capReps()[0].captain === 'windhunter', `a 한 명만 찾아옴 · 다른 한 명은 wait ${JSON.stringify(SL)} · 대화 ${capReps().length}`);
+  check(logHas(/^영입 과제 「과제 shadowlord」 달성 — .* 모로는 나린의 영입이 끝나면 길드를 찾아옵니다\.$/, d0) && s.log.filter((l) => /과제 shadowlord/.test(l.text)).length === 1, `a 기다림 일지 한 줄 ${(s.log.find((l) => /과제 shadowlord/.test(l.text)) || {}).text}`);
+  check(Gq.capWaitText('shadowlord') === '대기 — 나린의 영입이 끝나면 찾아옵니다' && eq(Gq.capQueue(), ['shadowlord']), `a 카드 글 ${Gq.capWaitText('shadowlord')}`);
+  // b. 다음 날 또 한 명 → 줄 뒤에 / 기다리는 대장은 조건이 깨져도 그대로
+  day(d0 + 1);
+  cap('bard', { status: 'challenge', open: d0 }); want.bard = 'ok'; want.shadowlord = 'no';
+  run('셋째 달성');
+  check(s.captains.bard.wait === d0 + 1 && SL.wait === d0 && SL.status === 'challenge' && capReps().length === 0 && eq(Gq.capQueue(), ['shadowlord', 'bard']), `b 순서 = 처음 이룬 날 ${JSON.stringify(Gq.capQueue())}`);
+  check(Gq.capWaitText('bard') === '대기 — 앞서 기다리는 대장 1명 다음으로 찾아옵니다' && logHas(/앞서 기다리는 대장 1명 다음으로 길드를 찾아옵니다\.$/, d0 + 1), `b 둘째 차례 글 ${Gq.capWaitText('bard')}`);
+  // c. 기한 멈춤 (나린 「질풍 같은 성장」 window): 공개 후 기한이 지나도 기다리는 대장은 dead 가 아니다
+  {
+    const D = V(Bq, "CAPTAIN_CHALLENGES.windhunter.conds.find((c) => c.t === 'window')"), Dd = Gq.repMul && Gq.repMul() !== 1 && D.dRep != null ? D.dRep : D.d;
+    const snapW = JSON.stringify(W);
+    Object.assign(W, { status: 'challenge', open: d0 - Dd - 10, wait: d0 - Dd - 5 });
+    const ev = Gq.evalCond(D, 'windhunter');
+    check(ev.ok && !ev.dead && /기한 멈춤/.test(ev.text), `c window 는 이룬 날에 멈춤 ${JSON.stringify(ev)}`);
+    delete W.wait;
+    const ev2 = Gq.evalCond(D, 'windhunter');
+    check(!ev2.ok && ev2.dead, 'c 기다리지 않는 대장은 기한이 지나면 dead (그대로)');
+    Object.keys(W).forEach((f) => delete W[f]); Object.assign(W, JSON.parse(snapW));
+    // 진짜 판정으로 기다리는 대장 (모로 「도박꾼의 눈」 — 지금 못 채움): checkCaptains 가 떠나보내지 않는다
+    delete want.shadowlord;
+    run('기다림 — 진짜 판정');
+    check(!f0.call(Gq, 'shadowlord').ok && SL.status === 'challenge' && SL.wait === d0, 'c 진짜 판정이 ok 가 아니어도 기다리는 대장은 그대로');
+    want.shadowlord = 'no';
+  }
+  // d. 영입이 끝난 날은 아무도 찾아오지 않고, 다음 날 가장 먼저 기다린 대장 한 명
+  day(d0 + 2);
+  Gq.captainJoin('windhunter');
+  check(W.status === 'joined' && s.capFreeDay === d0 + 2, 'd 합류 → capFreeDay 오늘');
+  run('합류한 날');
+  check(SL.status === 'challenge' && SL.wait === d0 && capReps().length === 1 && /합류/.test(capReps()[0].title), `d 합류한 날은 합류 대화만 (${capReps().map((r) => r.title)})`);
+  day(d0 + 3);
+  run('다음 날 방문');
+  const fr = capReps();
+  check(SL.status === 'pursuing' && SL.wait === undefined && SL.pAt === d0 + 3 && fr.length === 1 && fr[0].captain === 'shadowlord' && eq(fr[0].lines, [...C('shadowlord').intro, ...C('shadowlord').chapters[0].before]),
+    `d 다음 날 기다린 대장이 같은 길로 (소개 + 시험 1) ${JSON.stringify(SL)}`);
+  check(logHas(/^영입 과제 「과제 shadowlord」 달성! .*모로가 길드를 찾아와 영입 시험을 냈습니다/, d0 + 3) && s.captains.bard.status === 'challenge' && s.captains.bard.wait === d0 + 1, 'd 방문 일지 · 나머지는 그대로 기다림');
+  // e. 기다리다 이룰 수 없게 됨 → 떠남 (wait 지움)
+  day(d0 + 4);
+  want.bard = 'dead';
+  run('기다리다 dead');
+  check(s.captains.bard.status === 'lost' && s.captains.bard.wait === undefined && s.captains.bard.why === '세력 멸망' && logHas(/영입 과제를 이룰 수 없게 되었습니다\. \(세력 멸망\)/, d0 + 4), 'e 기다리던 대장이 이룰 수 없게 되면 떠남');
+  // f. 소문 대장: 찾은 뒤에만 기다림 · 기다리는 동안 조건이 깨져도 ready·found 그대로 (capScoutUnready 를 타지 않음)
+  {
+    const fj = cap('frostjarl', { status: 'challenge', open: d0 + 4 });
+    want.frostjarl = 'ok';
+    day(d0 + 5);
+    run('소문 대장 찾기 전');
+    check(fj.status === 'challenge' && fj.ready === d0 + 5 && fj.wait === undefined, 'f 찾기 전에는 ready 만 (기다림 아님)');
+    fj.found = d0 + 6;
+    day(d0 + 6);
+    run('소문 대장 찾음 — 자리 참');
+    check(fj.status === 'challenge' && fj.wait === d0 + 6 && fj.ready === d0 + 5 && capReps().length === 0, `f 찾았지만 모로가 영입 중 → 기다림 ${JSON.stringify(fj)}`);
+    want.frostjarl = 'no';
+    day(d0 + 7);
+    run('소문 대장 기다리다 조건 깨짐');
+    check(fj.status === 'challenge' && fj.wait === d0 + 6 && fj.ready === d0 + 5 && fj.found === d0 + 6, 'f 기다리는 소문 대장은 조건이 깨져도 ready·found·wait 그대로');
+    check(Gq.scoutOn() && Gq.capScoutLine('frostjarl') === '' && Gq.capWaitText('frostjarl') === '대기 — 모로의 영입이 끝나면 찾아옵니다', `f 현황판 줄 ${Gq.capWaitText('frostjarl')}`);
+    cap('frostjarl', { status: 'locked' }); delete want.frostjarl;
+  }
+  // g. 맞수 갈림길 (성광의 기사 saintknight ↔ 거인의 피 titan): 마지막 시험을 통과했는데 맞수가 차례를 기다림 → 멈춤 · 갈림길
+  cap('shadowlord', { status: 'locked' });
+  Object.keys(want).forEach((k) => delete want[k]);
+  const dg = d0 + 10;
+  day(dg);
+  const nK = C('saintknight').chapters.length;
+  cap('saintknight', { status: 'pursuing', ch: nK - 1, pAt: dg - 9, tAt: dg - 1, tp: 1, tDone: dg });
+  cap('titan', { status: 'challenge', open: dg - 3, wait: dg - 2, gb: Gq.gambleBase() });
+  check(Gq.capTrialPassWay('saintknight') === 'fork', 'g 통과 전 안내: 기다리는 맞수가 있으면 갈림길');
+  check(/^대기 — 맞수 .+[이가] 마지막 시험을 통과하면 갈림길에서 한 명을 고릅니다$/.test(Gq.capWaitText('titan')), `g 맞수가 시험 중일 때 기다리는 맞수 카드 글 (D1) ${Gq.capWaitText('titan')}`);
+  run('마지막 시험 통과 · 맞수 대기');
+  const A = s.captains.saintknight, Bt = s.captains.titan, forks = s.pendingReports.filter((r) => r.fork);
+  check(A.status === 'pursuing' && A.hold === dg && A.tClr === dg && Bt.status === 'challenge' && Bt.wait === dg - 2, `g 통과한 대장이 멈춤, 맞수는 그대로 기다림 ${JSON.stringify(A)}`);
+  check(forks.length === 1 && eq(forks[0].fork, ['saintknight']) && forks[0].capFork === 1 && /영입 차례를 기다리는/.test(forks[0].lines[0][1]) && /의 시험을 받을 수도/.test(forks[0].lines[1][1]), `g 갈림길 대화 ${forks.length && JSON.stringify(forks[0].lines)}`);
+  check(eq(Gq.capEventForks(), [['saintknight']]) && eq(Gq.capQueuedRivals('saintknight'), ['titan']) && /떠납니다/.test(Gq.capTrialDepartureText('saintknight')) && Gq.capEventBotPick() === 'saintknight', 'g 접수대 무리 · 맞수 · 봇은 맞이하기 (옛 기본)');
+  check(/^대기 — 갈림길 — 마지막 시험을 통과한 맞수 .+[과와] 둘 중 한 명만 맞이합니다$/.test(Gq.capWaitText('titan')), `g 멈춘 뒤 기다리는 맞수 카드 글 (D1) ${Gq.capWaitText('titan')}`);
+  run('멈춘 다음 날 같은 판정');
+  check(A.hold === dg && A.status === 'pursuing' && !s.pendingReports.filter((r) => r.fork).slice(1).length, 'g 정할 때까지 멈춘 채 (자동 합류 없음)');
+  const snap = JSON.stringify(s);
+  // g1. 맞이하기: 합류 · 기다리던 맞수는 그 순간 떠남
+  check(Gq.capEventJoin('saintknight') === true && A.status === 'joined' && Bt.status === 'lost' && Bt.wait === undefined && /동시 영입 불가/.test(Bt.why), `g1 맞이하기 → 맞수 떠남 (${Bt.status} ${Bt.why})`);
+  // g2. 「성광의 기사를 보내고 거인의 피의 시험 받기」: 앞 대장은 떠나고 맞수가 다음 날 (먼저 기다린 대장보다 먼저) 찾아온다
+  Gq.state = JSON.parse(snap);
+  const S2 = () => Gq.state;
+  Object.assign(S2().captains.pilgrim, { status: 'challenge', open: dg - 20, wait: dg - 10 });
+  want.pilgrim = 'ok';
+  check(Gq.capTrialPass('titan', 'saintknight') === false && Gq.capTrialPass('saintknight', 'pilgrim') === false, 'g2 멈춘 대장·기다리는 맞수만');
+  check(noRandom(Bq, () => Gq.capTrialPass('saintknight', 'titan'), 'capTrialPass') === true, 'g2 시험 받기');
+  const A2 = S2().captains.saintknight, B2 = S2().captains.titan;
+  check(A2.status === 'lost' && A2.hold === undefined && A2.why === `${C('titan').name}의 시험을 받기로 함` && B2.status === 'challenge' && S2().capNext === 'titan' && S2().capFreeDay === dg, `g2 앞 대장 떠남 · capNext ${JSON.stringify(A2)}`);
+  check(S2().log.some((l) => /길드가 .*의 시험을 받기로 하자 길을 떠났습니다\. .*다음 날 길드를 찾아옵니다\.$/.test(l.text)), 'g2 일지');
+  check(eq(Gq.capQueue(), ['titan', 'pilgrim']), `g2 차례: 고른 맞수가 맨 앞 ${JSON.stringify(Gq.capQueue())}`);
+  S2().pendingReports = [];
+  noRandom(Bq, () => Gq.checkCaptains(), 'checkCaptains (고른 날)');
+  check(B2.status === 'challenge' && !S2().pendingReports.some((r) => r.captain), 'g2 고른 날은 아무도 찾아오지 않음');
+  S2().day = dg + 1; S2().pendingReports = [];
+  noRandom(Bq, () => Gq.checkCaptains(), 'checkCaptains (다음 날)');
+  check(B2.status === 'pursuing' && B2.wait === undefined && S2().capNext === undefined && S2().captains.pilgrim.status === 'challenge' && S2().captains.pilgrim.wait === dg - 10
+    && S2().pendingReports.filter((r) => r.captain).length === 1, `g2 다음 날 고른 맞수가 찾아옴 · 먼저 기다린 대장은 그 뒤 ${JSON.stringify(B2)}`);
+  delete want.pilgrim;
+  // h. 옛 저장 — 이미 둘이 pursuing: 둘 다 그대로 (벌 없음), 둘 다 끝날 때까지 새 대장은 기다림
+  Gq.state = JSON.parse(snap);
+  const s3 = Gq.state;
+  Object.keys(s3.captains).forEach((k) => { if (!starters.includes(k) && s3.captains[k].status !== 'locked') s3.captains[k] = { status: 'locked', ch: 0, phase: s3.captains[k].phase }; });
+  const dh = dg + 20;
+  s3.day = dh;
+  Object.assign(s3.captains.warlord, { status: 'pursuing', ch: 0, pAt: dh - 3, tAt: dh - 3, tp: 0 });
+  Object.assign(s3.captains.siegemaster, { status: 'pursuing', ch: 0, pAt: dh - 2, tAt: dh - 2, tp: 0 });
+  Object.assign(s3.captains.bard, { status: 'challenge', open: dh - 1 });
+  want.bard = 'ok';
+  s3.pendingReports = [];
+  noRandom(Bq, () => Gq.checkCaptains(), 'checkCaptains (옛 저장 둘)');
+  check(s3.captains.warlord.status === 'pursuing' && s3.captains.siegemaster.status === 'pursuing' && s3.captains.bard.wait === dh, 'h 옛 저장 둘 다 그대로 · 새 대장은 기다림');
+  s3.captains.warlord.status = 'joined';
+  s3.day = dh + 2;
+  noRandom(Bq, () => Gq.checkCaptains(), 'checkCaptains (하나 끝남)');
+  check(s3.captains.bard.status === 'challenge', 'h 하나가 남아 있으면 아직 기다림');
+  s3.captains.siegemaster.status = 'joined';
+  s3.day = dh + 3;
+  noRandom(Bq, () => Gq.checkCaptains(), 'checkCaptains (둘 다 끝남)');
+  check(s3.captains.bard.status === 'pursuing', 'h 둘 다 끝나면 찾아옴');
+  // i. 저장 왕복: cs.wait·capNext·capFreeDay 가 그대로
+  Object.assign(s3.captains.pilgrim, { status: 'challenge', open: dh, wait: dh + 3 });
+  s3.capNext = 'pilgrim'; s3.capFreeDay = dh + 3;
+  Gq.save(); Gq.load();
+  check(Gq.state.captains.pilgrim.wait === dh + 3 && Gq.state.capNext === 'pilgrim' && Gq.state.capFreeDay === dh + 3, 'i 저장 왕복');
+  Gq.challengeOf = f0;
+}
+// 영입 자리 — 끈 판(영입 의뢰)도 한 번에 한 명. 기다리던 맞수는 앞 대장이 합류하면 떠난다 (옛 apart 규칙 그대로)
+{
+  const Bo = boot({ unit: true, pace: true }, 94);
+  const Go = Bo.G;
+  Go.newGame('battle');
+  Go.chooseStarter(V(Bo, 'STARTER_CAPTAINS')[0]);
+  Go.rankIndex = () => 4;
+  const so = Go.state, starters = V(Bo, 'STARTER_CAPTAINS');
+  Object.keys(so.phases).forEach((k) => { so.phases[k] = 'open'; });
+  Object.keys(so.captains).forEach((k) => { if (!starters.includes(k)) so.captains[k] = { status: 'locked', ch: 0, phase: so.captains[k].phase }; });
+  Object.assign(so.captains.saintknight, { status: 'pursuing', ch: 0 });
+  Object.assign(so.captains.titan, { status: 'challenge', open: so.day, gb: Go.gambleBase() });
+  const f = Go.challengeOf;
+  Go.challengeOf = function (k) { return k === 'titan' && so.captains.titan.wait == null ? { name: '시험', conds: [], ok: true, dead: false } : f.call(this, k); };
+  Go.checkCaptains();
+  check(so.captains.titan.status === 'challenge' && so.captains.titan.wait === so.day && so.contracts.filter((c) => c.capStory).length === 1, '끈 판: 맞수가 영입 의뢰 중이면 기다림 (영입 의뢰는 앞 대장 것만)');
+  {
+    const ln = (so.log.find((l) => /달성 — .*우르그/.test(l.text)) || so.log.find((l) => /^영입 과제 「시험」 달성 — /.test(l.text)) || {}).text || '';
+    const SK = V(Bo, 'CAPTAINS.saintknight.name');
+    check(new RegExp(`^영입 과제 「시험」 달성 — .+[은는] 차례를 기다립니다\\. 맞수 ${SK}[이가] 합류하면 떠납니다\\.$`).test(ln) && !/영입이 끝나면/.test(ln), `끈 판: 맞수가 영입 중이면 「찾아옵니다」가 아니라 떠난다고 알림 (D1) ${ln}`);
+    check(Go.capWaitText('titan') === `대기 — 맞수 ${SK}${V(Bo, `josa(${JSON.stringify(SK)}, '이', '가')`)} 합류하면 떠납니다`, `끈 판 카드 글 (D1) ${Go.capWaitText('titan')}`);
+  }
+  Go.captainJoin('saintknight');
+  so.day++;
+  Go.checkCaptains();
+  check(so.captains.titan.status === 'lost' && /동시 영입 불가/.test(so.captains.titan.why), `끈 판: 앞 대장이 합류하면 기다리던 맞수는 떠남 (${so.captains.titan.why})`);
+  Go.challengeOf = f;
 }
 
 // ───── 12. 봇 한 판 (선택) ─────
