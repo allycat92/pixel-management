@@ -390,9 +390,12 @@ keysA = {kk for s in seeds for kk, v in D[A][s]['g1']['tot'].items() if v > 0}
 keysS = {kk for s in seeds for kk, v in D['story'][s]['g1']['tot'].items() if v > 0} if has('story') else set()   # 스카우팅 판 고유 칸 (판매 등)은 story 짝에도 있음
 for b in ('base', 'fill', 'fillr', 'rich'):
     if not has(b): continue
-    pos = sorted({kk for s in seeds for kk, v in D[b][s]['g1']['tot'].items() if v > 0 and ('capTrial' in kk or (kk not in keysA and kk not in keysS))})
+    # 선: 시험 쪽 칸(capTrial·trial)에 양수 0 · capTrialFee 음수만. (a)·story 에 없는 양수 칸은 참고로 적는다 (구호 의뢰 reward.relief 처럼 스카우팅 판의 다른 갈래가 드물게 낼 수 있음)
+    pos = sorted({kk for s in seeds for kk, v in D[b][s]['g1']['tot'].items() if v > 0 and 'trial' in kk.lower()})
+    other = sorted({kk for s in seeds for kk, v in D[b][s]['g1']['tot'].items() if v > 0 and kk not in keysA and kk not in keysS} - set(pos))
     fee = [D[b][s]['g1']['tot'].get('capTrialFee', 0) for s in seeds]
-    line(f'새 금화 출처 · 입단 준비금 ({b})', '-', f"(a)·story 에 없는 양수 칸 {pos or '없음'} · capTrialFee 합 {sum(fee)} (판 {sum(1 for x in fee if x)})", ok(not pos and all(x <= 0 for x in fee)))
+    line(f'새 금화 출처 · 입단 준비금 ({b})', '-', f"시험 칸 양수 {pos or '없음'} · capTrialFee 합 {sum(fee)} (판 {sum(1 for x in fee if x)}) · 참고: (a){'·story' if keysS else ''} 에 없는 양수 칸 {other or '없음'}",
+         ok(not pos and all(x <= 0 for x in fee)))
 # 9. 넓힌 시험 비율 (넓힘으로 센 승리 / 센 승리 ≤ 50%), 넓힘으로 끝난 단계 비율 (기록)
 for b in TRIAL:
     if b == 'story': continue
@@ -409,7 +412,7 @@ for b in TRIAL:
     if b == 'story': continue
     f = sum(ce(b, s)['fails'] for s in seeds); fd = sum(ce(b, s).get('failD', 0) for s in seeds); J = sum(ce(b, s)['joined'] for s in seeds)
     pg = col(b, lambda r: r['scout']['capEvent']['fails'] / r['scout']['capEvent']['joined'] if r['scout']['capEvent']['joined'] else None)
-    line(f'마지막 시험 실패 ({b})', '-', f'합 {f} (짐 {f - fd} · 이겼지만 전사 {fd}) · 합류당 {f / J if J else 0:.2f} (판 중앙 {med(pg)})', '기록')
+    line(f'마지막 시험 실패 ({b})', '-', f'합 {f} (짐 {f - fd} · 이겼지만 전사 {fd}) · 합류당 {f / J if J else 0:.2f} (판 중앙 {med(pg) or 0:.2f})', '기록')
 # 진단 짝: 옛 7일 (story) — D60 잔고 (기록)
 if has('story'):
     g = med(col('story', lambda r: r['gold'].get('60')))
