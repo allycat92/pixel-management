@@ -1237,7 +1237,7 @@ const UI = (() => {
     // 영입 시험 갈림길: 저장된 대화도 지금 멈춘 대장·맞수를 기준으로 안내한다. 이야기 판 대사는 그대로.
     const trialFork = !!(r.capFork && Game.capTrialOn());
     const trialChoices = () => Game.capEventForks().find((g) => g.some((k) => r.fork.includes(k))) || [];
-    if (trialFork) lines = [[null, '마지막 시험을 통과한 대장이 갈림길에서 기다립니다. 맞이하기 전에 누가 떠나는지 확인하세요.']];
+    if (trialFork) lines = [[null, trialChoices().length ? '마지막 시험을 통과한 대장이 갈림길에서 기다립니다. 맞이하기 전에 누가 떠나는지 확인하세요.' : '이 갈림길은 이미 정해졌습니다.']];
 
     let line = 0, timer = null, typing = false, choiceDone = !r.choice;
     // 이미 고른 선택지 (효과는 고를 때 한 번만 적용·저장됨): 그 결과 대사부터

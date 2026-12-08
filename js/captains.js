@@ -514,7 +514,7 @@ Object.assign(Game, {
     if (!auto && !cs.hold) return false;
     const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i], trial = this.capTrialOn();
     // 영입 시험 (§6.4.2): 마지막으로 센 의뢰의 결과 줄 + 마지막 장 뒤 대사. 「출격 없이」 다리 줄(capBridgeLine)은 쓰지 않는다
-    const lines = !ch ? [] : trial ? [...(cs.tRes ? [this.capTrialLine(key, i)] : []), ...ch.after] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
+    const lines = !ch ? [] : trial ? [...(cs.tRes ? this.capTrialLines(key, i) : []), ...ch.after] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
     const note = !trial ? '' : !auto ? '(마지막 시험 통과 — 맞이함)' : cs.hold ? '(마지막 시험 통과 — 맞수가 떠나 합류)' : cs.tClr === s.day ? '(마지막 시험 통과 — 그날 합류)' : '(마지막 시험 통과)';
     delete cs.hold;
     delete cs.evAt;
@@ -698,6 +698,16 @@ Object.assign(Game, {
     }
     return [null, `「${r.title || (ch && ch.title) || ''}」${pv ? `(${pv.name})` : ''}에서 돌아온 용병단을 ${nm}${josa(nm, '이', '가')} 말없이 훑어보고는 고개를 끄덕였습니다.`];
   },
+  // 통과 대화 첫머리 (Q62 12-08): 대장 줄(trialLine)이 이긴 의뢰를 부르지 않으면({의뢰}·{지방} 없음) 그 앞에 실제 의뢰·지방을 짚는 서술 한 줄
+  capTrialLines(key, i) {
+    const cs = this.state.captains[key], C = CAPTAINS[key], ch = C.chapters[i != null ? i : Math.min(cs.ch || 0, C.chapters.length - 1)];
+    const line = this.capTrialLine(key, i), r = cs.tRes || {};
+    if (!ch || !ch.trialLine || !r.title) return [line];
+    const raw = Array.isArray(ch.trialLine) ? ch.trialLine[1] : ch.trialLine;
+    if (/\{(의뢰|지방)\}/.test(raw)) return [line];
+    const pv = PROVINCES[r.province];
+    return [[null, `용병단이 「${r.title}」${pv ? `(${pv.name})` : ''}에서 돌아왔습니다.`], line];
+  },
   // 방문 (checkCaptains — 과제 달성): pAt = tAt = 오늘, 시험 1 을 낸다
   capTrialVisit(key, cs, chName) {
     const s = this.state, C = CAPTAINS[key], nm = C.name, n = (C.chapters || []).length;
@@ -728,13 +738,13 @@ Object.assign(Game, {
         const sp = this.capTrialSpec(key), ch = sp.ch;
         if (!sp.last) {
           // 시험 통과 → 다음 시험 (단계는 하루에 하나만: 새 단계 tAt = 오늘)
-          const line = this.capTrialLine(key, sp.i);
+          const head = this.capTrialLines(key, sp.i);
           cs.ch = sp.i + 1; cs.tp = 0; cs.tAt = s.day;
           delete cs.tDone; delete cs.tRn;
           const next = C.chapters[cs.ch];
           this.log(`${nm}의 영입 시험 「${ch.title}」 통과 (${sp.i + 1}/${n}).`, 'good');
           s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, kicker: `${C.title} ${nm} — ${this.capTrialName(sp)} 통과`,
-            lines: [line, ...(ch.after || []), ...(next.before || [])], foot: this.capTrialAsk(key) });
+            lines: [...head, ...(ch.after || []), ...(next.before || [])], foot: this.capTrialAsk(key) });
           return;
         }
         // 마지막 시험 통과: 입단 준비금이 없거나 냈으면 통과한 날

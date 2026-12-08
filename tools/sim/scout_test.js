@@ -1103,8 +1103,8 @@ s.pendingReports = [];
     check(cs.tp === 1, '4 단계를 채운 뒤 같은 날 승리는 더 세지 않는다');
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (시험 1 통과)');
     const p = repOf('windhunter');
-    check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], C.chapters[0].trialLine)
-      && eq(p.lines.slice(1), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
+    check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '용병단이 「국경 호송」(동부 국경령)에서 돌아왔습니다.']) && eq(p.lines[1], C.chapters[0].trialLine)
+      && eq(p.lines.slice(2), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 의뢰 서술 + 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
     check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
     check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
     check(logHas(/나린의 영입 시험 「늑대왕의 흔적」 통과 \(1\/2\)/, d0 + 3), '4 통과 일지');
