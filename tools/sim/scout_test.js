@@ -551,7 +551,7 @@ s.pendingReports = [];
     ss.gold = need + 300;
     const paid = noRandom(Bs, () => Gs.staffPayday(need), '스태프 정산');
     check(paid === 250 && ss.gold === need + 50 && !ss.staff.medic && ss.staff.trainer && ss.staff.clerk && ss.scout.st.staffLeft === 1, `금화 − need = 300: 의무관(550) 떠남 · 사범·접수원 지급 (paid ${paid})`);
-    check(ss.log.some((l) => /의무관 medic2(이|가) 급료를 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250 지급/.test(ss.log[0].text), '정산 일지');
+    check(ss.log.some((l) => /의무관 medic2(이|가) 급료를 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250금화를 지급했습니다/.test(ss.log[0].text), '정산 일지');
     ss.gold = need - 10;
     const paid2 = Gs.staffPayday(need);
     check(paid2 === 0 && ss.gold === need - 10 && eq(ss.staff, {}), '금화 < need: 모두 떠나고 금화 그대로 (빚 없음)');
@@ -598,7 +598,7 @@ s.pendingReports = [];
       G5.nextDay(); s5.pendingReports = [];
     }
     check(seenCards >= 10 && hired >= 3 && maxCards <= V(B5, 'SCOUT_RULES.staff.listMax'), `120일: 카드 ${seenCards}장 · 고용 ${hired} · 최대 ${maxCards}장`);
-    check(s5.log.some((l) => /스태프 주급 \d+ 지급/.test(l.text)), '120일: 스태프 정산 일지');
+    check(s5.log.some((l) => /스태프 주급 \d+금화를 지급했습니다/.test(l.text)), '120일: 스태프 정산 일지');
     check(Object.keys(s5.staff).every((k) => LIVE.includes(k)), '고용한 역할은 효과 역할뿐');
   }
 }
@@ -640,8 +640,8 @@ s.pendingReports = [];
     noRandom(B7, () => G7.scoutWeekly(), '주간 목록 (랭크 C)');
     const home = s7.scout.list.filter((p) => p.src === 'home');
     check(home.every((p) => p.shown === Math.min(2, p.traits.length)), 'K1 랭크 C: 본거지 지원자 보이는 특성 +1');
-    check(G7.scoutRankLine().startsWith('랭크 C · 거점 2곳 · 스태프 숙련까지'), `K1 머리 줄: ${G7.scoutRankLine()}`);
-    check(eq(G7.scoutLockedLines(), ['대륙 수배 — 랭크 B부터', '명인 스태프 — 랭크 B 대륙 수배부터', '거점 3곳 — 랭크 B부터']), `K1 잠긴 줄 ${JSON.stringify(G7.scoutLockedLines())}`);
+    check(G7.scoutRankLine().startsWith('랭크 C · 거점 2곳 · 스태프 숙련 등급까지'), `K1 머리 줄: ${G7.scoutRankLine()}`);
+    check(eq(G7.scoutLockedLines(), ['대륙 수배 — 랭크 B부터', '명인 스태프 — 대륙 수배(랭크 B)부터', '거점 3곳 — 랭크 B부터']), `K1 잠긴 줄 ${JSON.stringify(G7.scoutLockedLines())}`);
   }
   // K2: 지부가 있는 지역이 거점 (본거지 지역 지부는 본거지에 묶임). 날·값·직업 2개·같은 지역 지부 2곳 +1
   const provIn = (r) => PK.filter((p) => PROV[p].region === r && p !== V(B7, 'homeProvince()'));
@@ -669,7 +669,7 @@ s.pendingReports = [];
       const I = G7.scoutSiteInfo('silverwood');
       check(I.door === 'perk' && I.extra === 1 && G7.scoutSendCount('silverwood') === G7.scoutSendCount('home') - G7.scoutSiteInfo('home').extra + 1 && / \+1명/.test(G7.scoutSiteLine('silverwood')), `K3 우호 45+: 거점 +1명 (${G7.scoutSiteLine('silverwood')})`);
       s7.factions[svOwner].standing = -5;
-      check(G7.scoutSiteInfo('silverwood').door === 'stop' && /^멈춤: /.test(G7.scoutSiteLine('silverwood')) && /멈춤/.test(G7.scoutSendBlock('silverwood')), `K3 평판 0 미만: 멈춤 (${G7.scoutSiteLine('silverwood')})`);
+      check(G7.scoutSiteInfo('silverwood').door === 'stop' && /^닫힘: /.test(G7.scoutSiteLine('silverwood')) && /닫힘/.test(G7.scoutSendBlock('silverwood')), `K3 평판 0 미만: 닫힘 (${G7.scoutSiteLine('silverwood')})`);
       s7.gold = 99999;
       check(G7.scoutSend('silverwood') === undefined && !G7.scoutPending('silverwood'), 'K3 멈춘 거점으로 보낼 수 없다');
       s7.factions[svOwner].standing = st0;
@@ -1011,7 +1011,7 @@ s.pendingReports = [];
     north.standing = 20;
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (소문 대장)');
     check(cs.status === 'challenge' && cs.ready === s.day && !cs.found, `조건 충족 → challenge 에 머물고 ready (${cs.status}, ${cs.ready})`);
-    check(/조건 충족 — 서리 변경 스카우트에서 소문을 찾는 중/.test(G8.capScoutLine('frostjarl')), `현황판 줄: ${G8.capScoutLine('frostjarl')}`);
+    check(/조건 충족 — 서리 변경 거점·대륙 수배에서 소문을 찾는 중/.test(G8.capScoutLine('frostjarl')), `현황판 줄: ${G8.capScoutLine('frostjarl')}`);
     north.standing = 5;
     G8.checkCaptains();
     check(cs.status === 'challenge' && cs.ready == null, '찾기 전에 조건이 깨지면 ready 를 지운다');
@@ -1030,7 +1030,7 @@ s.pendingReports = [];
     for (let i = 0; i < 2; i++) { s.day = 7 * (G8.scoutWeek() + 1) + 1; noRandom(B8, () => G8.scoutWeekly(), `주간 목록 (대장 보장 ${i + 1})`); seen.push(!!cs.found); }
     G8.capScoutP = P0;
     check(eq(seen, [false, true]) && cs.found - ready <= 14 && cs.pity === 1, `두 번째 주간 목록에서 보장 (${JSON.stringify(seen)}, ${cs.found - ready}일)`);
-    check(s.scout.news.some((x) => x.t === 'cap' && x.key === 'frostjarl' && /비요른이 길드의 겨울 수호 이야기를 들었다는 소문입니다/.test(x.text)), '소문 대장 금테 줄');
+    check(s.scout.news.some((x) => x.t === 'cap' && x.key === 'frostjarl' && /비요른이 길드의 겨울 파수 이야기를 들었다는 소문입니다/.test(x.text)), '소문 대장 금테 줄');
     s.pendingReports = [];
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (소문 대장 찾음)');
     const fr = s.pendingReports.find((r) => r.captain === 'frostjarl'), FJ = V(B8, 'CAPTAINS.frostjarl');

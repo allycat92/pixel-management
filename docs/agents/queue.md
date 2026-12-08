@@ -22,7 +22,7 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Grok | `L3-trial-before-lines` | **주인 검수 중 (12-08)** | `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
-| Grok | `L2-scout-text-polish` | **총괄 채택 (12-08) — 반영은 대장 영입 시험 합친 뒤** | `agent/grok` `959ba46` 46건(표 40 + 6). 확신 높은 줄은 그대로, ⚠ 15줄은 넣을 때 총괄이 고름. 시험 글로 바뀌는 자리(「출격 없음」·「영입 이야기 n/n」)는 시험 합침에서 같이 (`tasks/L2-scout-text-polish.md`) |
+| Grok | `L2-scout-text-polish` | **DONE — 게임에 넣음 (12-08)** | `959ba46` 46건 중 표 40줄: 넣음 34 · 이미 고쳐짐 1(「(출격 없음)」 이야기 판만) · 건너뜀 1(scoutRankLine 거점 곳) · 버림 3(영입 일지 줄임·소식 틀 하나로·한스(한스 상단)) · 사범 후보 괄호는 접수원일 때만 뺌; 덤 2건(josa·빈 지부 이름). 「약 4레벨」은 규칙 값에서 읽음, HUD 「접수대 n명」은 스카우팅 판만. 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
 | Grok | `L1-captain-trial-lines` | **DONE — 게임에 넣음 (12-08)** | 주인 통과본(`reports/data/L1-trial-lines-final.json`) → `CAPTAINS[k].chapters[i].trialLine` 60줄(자리표 {의뢰}·{지방}·{guild} 는 `capTrialLine` 이 채움) · `trialRelax`·`trialFail`(넓힘·마지막 시험 실패 일지 끝 대장 한마디) · 기존 장 글 21곳(이야기 판과 공유). 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
 | GPT | `D28-cap-trial-verify` | **READY (12-08 — 대장 영입 시험 합침 `933a431`·L1 대사 넣음)** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
 | GPT | `Q62-cap-trial-playtest` | **READY (12-08 — 대장 영입 시험 합침 `933a431`·L1 대사 넣음)** | 시험판 `?scout=1` 실제 플레이: 찾아옴 대화·「시험 · 이름」 칩·그날 통과·8일 넓힘·마지막 시험 실패/그날 합류·갈림길·저장 왕복·옛 저장, 「출격 없이」 없음 (`tasks/Q62-cap-trial-playtest.md`) |
