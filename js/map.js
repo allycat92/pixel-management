@@ -189,7 +189,7 @@ const WorldMap = (() => {
     if (im) {
       try {
         const c = document.createElement('canvas'); c.width = W; c.height = H;
-        const g = c.getContext('2d');
+        const g = c.getContext('2d', { willReadFrequently: true });   // D33: 읽기만 하는 캔버스 — GPU 쪽이면 읽을 때 GPU 일을 다 기다린다
         g.drawImage(im, 0, 0, W, H);
         under = g.getImageData(0, 0, W, H).data; underArt = true;
         return;
