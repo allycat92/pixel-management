@@ -37,6 +37,13 @@ def boot(xa, xb, n=2000):
         if a and b: out.append(st.median(b) - st.median(a))
     out.sort()
     return out[int(.05 * len(out))], out[int(.95 * len(out))]
+def boot1(xs, n=2000):
+    """한 묶음 중앙의 부트스트랩 90% 구간 (None 뺌, 난수 고정 시드)"""
+    import random
+    rr = random.Random(7); xs = [x for x in xs if x is not None]
+    if not xs: return None, None
+    out = sorted(st.median([xs[rr.randrange(len(xs))] for _ in xs]) for _ in range(n))
+    return out[int(.05 * n)], out[int(.95 * n)]
 def has(a): return a in D
 
 END = lambda r: r['end'][1]
@@ -162,8 +169,10 @@ for b in ('base', 'c0', 'fill', 'rich', 'sec'):
         rt = [r['gold'].get('300') / fixed30(r) for r in (D[b][s] for s in seeds) if r['gold'].get('300') is not None and fixed30(r)]
         line('D300 잔고 p90 ÷ 30일 고정 (rich)', f"p90 {k(q(ga, .9))}", f'p90 {k(q(g, .9))} · 비 p90 {q(rt, .9):.2f} (n={n})', ok(q(rt, .9) <= 2.0) + ' (≤2.0)')
     else:
-        m = med(g)
-        line(f'D300 잔고 중앙 ({b}, 그날 산 판 n={n})', f'{k(med(ga))} (n={sum(1 for x in ga if x is not None)})', k(m), ok(30000 <= m <= 45000) + ' (30–45k)' if b == 'base' else '기록')
+        # 그날까지 산 판만 (구원이 늦은 판일수록 남음 — (a) 와 판 구성이 다르다), 중앙의 부트스트랩 90% 구간을 함께: 구간이 선을 넘으면 「경계」 (검토 12-08)
+        m = med(g); lo, hi = boot1(g)
+        vd = ('PASS' if 30000 <= lo and hi <= 45000 else '경계' if 30000 <= m <= 45000 else 'FAIL') + f' (30–45k, 90% 구간 {k(lo)}–{k(hi)})'
+        line(f'D300 잔고 중앙 ({b}, 그날 산 판 n={n})', f'{k(med(ga))} (n={sum(1 for x in ga if x is not None)})', k(m), vd if b == 'base' else f'기록 (90% 구간 {k(lo)}–{k(hi)})')
 # 11. 살 것 없는 날
 pa, na = nobuy(A)
 for b in ('base', 'rich', 'fill'):
@@ -224,6 +233,17 @@ for b in ('base', 'fill', 'rich'):
         ja = [next((j[0] for j in joins(D[A][s]) if j[1] == key), None) for s in seeds]
         jb = [next((j[0] for j in joins(D[b][s]) if j[1] == key), None) for s in seeds]
         print(f'    {key}: (a) {sum(1 for x in ja if x)}판 D{med(ja)} → {sum(1 for x in jb if x)}판 D{med(jb)}')
+# 소문 대장 발견 지연 (ready → found) — 스카우팅이 발견을 당기는가 (검토 12-08: capScout.pityWk 1 이면 모든 판이 첫 주간 목록에서 보장으로 나와 스카우트가 하는 일이 없음)
+cdl = {}
+for b in ('fill', 'base', 'rich'):
+    if not has(b): continue
+    xs = [v[1] - v[0] for s in seeds for kk, v in (D[b][s]['scout'].get('cap') or {}).items() if v[0] and v[1]]
+
+    cdl[b] = xs
+    if xs: line(f'소문 대장 발견 지연 ({b})', '0 (즉시)', f'중앙 {med(xs)} · 평균 {st.mean(xs):.1f} · 최대 {max(xs)} (n={len(xs)})', '기록')
+if cdl.get('fill') and cdl.get('rich'):
+    hd = lambda b: [x for s in seeds for x in D[b][s]['scout']['hero']['delay']]
+    print(f"    스카우팅 효과 (fill − rich 평균): 소문 대장 {st.mean(cdl['fill']) - st.mean(cdl['rich']):+.1f}일 · 영웅 {st.mean(hd('fill')) - st.mean(hd('rich')):+.1f}일")
 # 갈림길 비율
 for b in ('base', 'rich'):
     if not has(b): continue
@@ -312,6 +332,18 @@ for b in ('base', 'rich'):
     n = sum(dr(s_, 'n') for s_ in seeds); stp = sum(dr(s_, 'stop') for s_ in seeds); pk = sum(dr(s_, 'perk') for s_ in seeds)
     line(f'멈춘 거점 일수 ({b})', '-', f'지부 거점-날 {n} 중 멈춤 {stp} ({100 * stp / n if n else 0:.1f}%) · 우호 덤 {pk} ({100 * pk / n if n else 0:.0f}%) · 멈춤 있는 판 {sum(1 for s_ in seeds if dr(s_, "stop"))}', '기록')
 
+# 대장 합류 속도와 중반 수입 (기록 — 검토 12-08: 대장 영입 이벤트의 7일 합류가 D60 잔고·중반 금화를 끌어올리는지)
+print('\n[대장 합류 속도 · 의뢰 수입] (기록)')
+def inc(r, a_, b_):
+    w = r['g1']['win']
+    return sum(x for i in range(a_, min(b_, len(w))) for kk, x in w[i].items() if kk.startswith(('reward.', 'lossPay.')))
+for b in D:
+    i1, i2 = col(b, lambda r: inc(r, 2, 4)), col(b, lambda r: inc(r, 4, 6))
+    a1, a2 = col(A, lambda r: inc(r, 2, 4)), col(A, lambda r: inc(r, 4, 6))
+    j120 = col(b, lambda r: sum(1 for j in joins(r) if j[0] <= 120))
+    print(f"  {b}: 의뢰 수입 D61–120 평균 {k(st.mean(i1))} (a 대비 {k(round(st.mean(i1) - st.mean(a1)))} · 중앙 {k(round(med(i1) - med(a1)))}) · D121–180 평균 {k(st.mean(i2))} ({k(round(st.mean(i2) - st.mean(a2)))})"
+          f" · D120까지 대장 합류 중앙 {med(j120)} · 4단/5단 다 참 중앙 D{med(col(b, lambda r: r['full4'] or 999))}/D{med(col(b, lambda r: r['full5'] or 999))}")
+
 # 비서 창설 결속도 (P1.5 메모 ⑤)
 if has('sec') and has('sec0'):
     print('\n[P1.5 메모 ⑤] 비서 창설 결속도 — sec 대 sec0 (같은 봇, sec0 은 창설 결속도 20)')
@@ -330,6 +362,6 @@ for b in ('fill', 'fillr', 'base'):
     n = col(b, lambda r: r['scout']['n']['refresh']); g = col(b, lambda r: r['scout']['gold']['refresh'])
     print(f'다시 수소문 ({b}): 판당 중앙 {med(n)}번 · 합 {sum(n)}번 · 금화 합 {sum(g)} · 쓴 판 {sum(1 for x in n if x)}/{len(n)}')
 
-print(f'\nPASS {sum(1 for r in rows if r[3].startswith("PASS"))} · FAIL {sum(1 for r in rows if r[3].startswith("FAIL"))} · 기록 {sum(1 for r in rows if not r[3].startswith(("PASS", "FAIL")))}')
+print(f'\nPASS {sum(1 for r in rows if r[3].startswith("PASS"))} · FAIL {sum(1 for r in rows if r[3].startswith("FAIL"))} · 경계 {sum(1 for r in rows if r[3].startswith("경계"))} · 기록 {sum(1 for r in rows if not r[3].startswith(("PASS", "FAIL", "경계")))}')
 for r in rows:
-    if 'FAIL' in r[3]: print('  FAIL:', r[0], '→', r[2])
+    if 'FAIL' in r[3] or r[3].startswith('경계'): print(f"  {'경계' if r[3].startswith('경계') else 'FAIL'}:", r[0], '→', r[2], f'[{r[3]}]')
