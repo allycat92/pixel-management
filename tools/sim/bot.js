@@ -237,8 +237,21 @@ const scoutOrder = (G) => (a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo 
 function scoutBot(G, st, mode, k) {
   const s = G.state, order = scoutOrder(G);
   // (P2 엔진 B) 대장 영입 이벤트의 갈림길: 맞수가 함께 멈추면 먼저 pursuing 이 된 쪽을 맞이한다 (같으면 키 순서, 난수 없음 — §6.4.1)
-  const capPick = G.capEventBotPick();
-  if (capPick && G.capEventJoin(capPick)) st.n.capPick = (st.n.capPick || 0) + 1;
+  // 영입 시험 (§6.4.2): 서로 다른 갈림길에서 멈춘 대장을 하루에 모두 맞이한다 (갈림길마다 하루씩 밀리지 않게 — 검토 12-08)
+  let capPick;
+  do {
+    capPick = G.capEventBotPick();
+    if (capPick && G.capEventJoin(capPick)) st.n.capPick = (st.n.capPick || 0) + 1; else capPick = null;
+  } while (capPick && G.capTrialOn && G.capTrialOn());
+  // (§6.4.2) 입단 준비금 (기본 0 = 꺼짐): 금고가 feeBotK × 준비금 이상이면 키 순서로 낸다 (난수 없음)
+  if (G.capTrialOn && G.capTrialOn()) {
+    Object.keys(s.captains || {}).forEach((key) => {
+      const cs = s.captains[key], fee = G.capTrialFee(key);
+      if (cs.status !== 'pursuing' || cs.feePaid || !fee || s.gold < k.feeBotK * fee) return;
+      const g0 = s.gold;
+      if (G.capTrialPay(key)) { st.n.capFee = (st.n.capFee || 0) + 1; st.gold.capFee = (st.gold.capFee || 0) + g0 - s.gold; }
+    });
+  }
   // 1. 채우기
   G.ownCompanies().forEach((c) => {
     let guard = 0;
@@ -455,6 +468,7 @@ function run(seed, days, mode, opts = {}) {
   const gradeA = s.scoutRule ? vm.runInContext("UNIT_RULES.grades.findIndex((g) => g[0] === 'A')", ctx) : -1;
   const staffCap = s.staff ? vm.runInContext('SCOUT_RULES.staff.botCap', ctx) : 0;   // (P1.5) 봇 스태프 상한 (교체는 상한과 무관)
   const scoutProv = s.scoutRule ? vm.runInContext('PROVINCES', ctx) : null;   // (P2) 봇 지부: 영지의 지역 (읽기만)
+  const feeBotK = s.scoutRule ? vm.runInContext('SCOUT_RULES.capEvent.feeBotK', ctx) || 1 : 1;   // (§6.4.2) 입단 준비금을 낼 금고 배수
   const rankAt = {};
   const goldAt = {};
   const chances = [];
@@ -512,7 +526,7 @@ function run(seed, days, mode, opts = {}) {
     const crew = (c) => G.members(c).filter((m) => !G.isCaptain(m)).length;
     const crewSlots = () => (G.aideOf ? G.companySize() - 1 : G.unitSlots());
     // 스카우팅 판 (s.scoutRule): 직업 단추 hireUnit 이 막혀 있다 — 지원자 목록에서 (위 scoutBot). 끈 판은 아래 옛 고리 그대로
-    if (s.scoutRule) scoutBot(G, scoutSt, scoutMode, { ORDER, crew, crewSlots, bedsFree, pay, gradeA, staffCap, PROVINCES: scoutProv });
+    if (s.scoutRule) scoutBot(G, scoutSt, scoutMode, { ORDER, crew, crewSlots, bedsFree, pay, gradeA, staffCap, PROVINCES: scoutProv, feeBotK });
     else G.ownCompanies().forEach((c) => {
       let guard = 0;
       while (guard++ < 10 && !c.missionId && crew(c) + G.reserve().filter((m) => !G.isCaptain(m)).length < crewSlots() && bedsFree()) {
@@ -586,7 +600,10 @@ function run(seed, days, mode, opts = {}) {
       });
     }
     // 의뢰: 이야기·보스·결전 우선 (후원 작전도: 보상이 0 이라 보상순으로는 맨 뒤), 그다음 보상순
-    const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : 0);
+    // (§6.4.2) 스카우팅 판 영입 시험: 이기면 시험에 셀 보통 의뢰를 그다음으로 (SIM_CAPTRIAL_PRIO=0 이면 끔 — 무시 짝). 끈 판은 +0 → 정렬 그대로
+    const trialPrio = !!(G.capTrialOn && G.capTrialOn()) && process.env.SIM_CAPTRIAL_PRIO !== '0', trialHit = new Map();
+    const trialOf = (c) => { if (!trialHit.has(c)) trialHit.set(c, G.capTrialHit(c).length ? 5e5 : 0); return trialHit.get(c); };
+    const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : trialPrio ? trialOf(c) : 0);
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
     const cs = s.contracts.slice().sort((a, b) => special(b) + b.reward - special(a) - a.reward);
     // 최종 결전 사천왕 (paceRule 4, 전투 모드): 직속 용병단 넷이 다 함께 나서면 우세 이상이면, 다른 의뢰는 멈추고 쉬며 넷을 모은다 (옛 판에는 c.kings 가 없다)
@@ -767,7 +784,15 @@ function run(seed, days, mode, opts = {}) {
         return { found: H.filter((h) => h.found).length, pity: H.filter((h) => h.pity).length, delay: H.filter((h) => h.found).map((h) => h.found - h.eligible), wait: H.filter((h) => !h.appeared).length }; })(),
       cap: Object.fromEntries(SCOUT_CAP_KEYS(G).filter((k2) => s.captains[k2]).map((k2) => [k2, [s.captains[k2].ready || 0, s.captains[k2].found || 0, s.captains[k2].status]])),
       capEvent: { held: G.capEventHeld().length, pursued: Object.values(s.captains || {}).filter((c) => c.pAt != null).length,
-        joined: Object.values(s.captains || {}).filter((c) => c.jAt != null).length, days: Object.values(s.captains || {}).filter((c) => c.jAt != null).map((c) => c.jAt - c.pAt) } } } : {}),
+        joined: Object.values(s.captains || {}).filter((c) => c.jAt != null).length, days: Object.values(s.captains || {}).filter((c) => c.jAt != null).map((c) => c.jAt - c.pAt),
+        // (§6.4.2 영입 시험) mode · same 멈춤 없이 통과한 날 합류 · heldJoin [합류 − 통과] (갈림길에서 멈췄던 대장) · steps 통과 단계 · wins 센 승리 · rx 넓힘으로 센 승리 ·
+        // rxStep 넓힘 승리로 끝난 단계 · fails 마지막 시험 실패 (failD 그 가운데 이겼지만 쓰러진 단원 — test.noDown) · stuck 판 끝 60일 넘게 열린 단계 · fee 낸 준비금 · phase { key: [pAt, jAt] }
+        ...(() => { const T = Object.entries(s.captains || {}).filter(([, c]) => c.tAt != null), sum = (f) => T.reduce((a, [, c]) => a + (c[f] || 0), 0);
+          return { mode: G.capTrialOn() ? 'trial' : 'story', same: T.filter(([, c]) => c.jAt != null && c.jAt === c.tClr && c.tH == null).length,
+            heldJoin: T.filter(([, c]) => c.jAt != null && c.tH != null).map(([, c]) => c.jAt - c.tClr),
+            steps: T.reduce((a, [, c]) => a + (c.ch || 0) + (c.status === 'pursuing' && c.tClr != null ? 1 : 0), 0), wins: sum('tW'), rx: sum('tRx'), rxStep: sum('tRxS'),
+            fails: sum('tf'), failD: sum('tfD'), stuck: T.filter(([, c]) => c.status === 'pursuing' && s.day - c.tAt > 60).length, fee: scoutSt.gold.capFee || 0,
+            phase: Object.fromEntries(Object.entries(s.captains || {}).filter(([, c]) => c.pAt != null).map(([k2, c]) => [k2, [c.pAt, c.jAt == null ? null : c.jAt]])) }; })() } } } : {}),
   };
 }
 

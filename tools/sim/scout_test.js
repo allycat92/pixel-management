@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 스카우팅 영입 P1·P1.5·P2 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8·§5·§7)
+// 스카우팅 영입 P1·P1.5·P2 엔진 시험 (js/scout.js, docs/plans/2026-12-07_scouting_recruit.md §4.3·§4.4·§4.7·§4.8·§5·§7 · 대장 영입 시험 §6.4.2)
 //   node tools/sim/scout_test.js            — 고정 굴림 검사 (실패가 있으면 종료 코드 1)
 //   node tools/sim/scout_test.js --bot      — 덧붙여 스카우팅 판 봇 한 판(120일, 봇 scoutBot base)이 죽지 않고 영입하는지 (봇 판 위의 불변식은 node tools/sim/endings.js 1 100 scout)
 // 보는 것: 1주차 지원자(직업 5개 보장·신병·이번 주 기한), 띠가 늘 진짜 등급을 품고 폭이 그대로인가, 보이는/숨은 특성, 호가·뒷조사·수소문·스카우트 값,
@@ -871,7 +871,7 @@ s.pendingReports = [];
   G7.rankIndex = rk;
 }
 
-// ───── 15. (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 · 대장 영입 이벤트 (§6.2·§6.4.1·§6.5) ─────
+// ───── 15. (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 · 대장 영입 시험 (§6.2·§6.4.2·§6.5 — 옛 영입 이야기 §6.4.1 은 mode 'story') ─────
 {
   // 확률·보장 표 검사는 손잡이 짝을 측정 전 값(hero.home 0.15 · pityWk 3 · capScout home 0.15 · send 0.5 · hunt 0.6 · pityWk 2)으로 고정해 식만 본다 — 기본값은 아래 한 줄에서 (P2 측정 12-08)
   {
@@ -1033,7 +1033,8 @@ s.pendingReports = [];
     check(s.scout.news.some((x) => x.t === 'cap' && x.key === 'frostjarl' && /비요른이 길드의 겨울 수호 이야기를 들었다는 소문입니다/.test(x.text)), '소문 대장 금테 줄');
     s.pendingReports = [];
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (소문 대장 찾음)');
-    check(cs.status === 'pursuing' && cs.pAt === s.day && cs.evAt === s.day + 3 && s.pendingReports.some((r) => r.captain === 'frostjarl' && r.lines === V(B8, 'CAPTAINS.frostjarl.intro')), '찾은 다음 checkCaptains 가 pursuing·소개 대화 (영입 이야기 3일 뒤)');
+    const fr = s.pendingReports.find((r) => r.captain === 'frostjarl'), FJ = V(B8, 'CAPTAINS.frostjarl');
+    check(cs.status === 'pursuing' && cs.pAt === s.day && cs.tAt === s.day && cs.evAt === undefined && !!fr && eq(fr.lines, [...FJ.intro, ...FJ.chapters[0].before]) && /영입 시험 1\/2/.test(fr.kicker), '찾은 다음 checkCaptains 가 pursuing·소개 대화 (영입 시험 1 — §6.4.2)');
     // 굴림으로 찾기 (보장 없이)
     const cs2 = s.captains.khan;
     cs2.status = 'challenge'; cs2.ready = s.day; delete cs2.found;
@@ -1042,45 +1043,313 @@ s.pendingReports = [];
     G8.capScoutP = P0;
     cs2.status = 'locked'; delete cs2.ready; delete cs2.found;
   }
-  // ── 대장 영입 이벤트 (§6.4.1) ──
+  // ── 대장 영입 시험 (§6.4.2 — 스카우팅 판 기본 mode 'trial') ──
+  // 달력으로 몰지 않고 승리를 주입한다: resolveMission 대신 capTrialWin 에 가짜 출격 { contract, startDay, refStar } 을 넣고 같은 날 checkCaptains
   const forceOk = (keys) => { const f = G8.challengeOf; G8.challengeOf = function (k) { return keys.includes(k) ? { name: '시험 과제', conds: [], ok: true, dead: false } : f.call(this, k); }; return () => { G8.challengeOf = f; }; };
+  let cid = 0;
+  const K = (province, type, level, title) => ({ id: `t${++cid}`, province, type, level, title: title || `${province} ${type} 의뢰`, issuer: 'locals' });
+  const win = (c, startDay, refStar, won = true, deaths = 0) => noRandom(B8, () => G8.capTrialWin({ contract: c, startDay, refStar }, won, deaths), `capTrialWin ${c.title}`);
+  const day = (d) => { S().day = d; S().pendingReports = []; };
+  const cap = (k, o) => { const cs = S().captains[k]; Object.keys(cs).forEach((f) => delete cs[f]); Object.assign(cs, { ch: 0 }, o); return cs; };
+  const repOf = (k, re) => S().pendingReports.find((r) => r.captain === k && (!re || re.test(r.title)));
+  const logHas = (re, d) => S().log.some((l) => (d == null || l.day === d) && re.test(l.text));
+  const none = (re) => !S().pendingReports.some((r) => [r.title, r.kicker, r.foot, ...(r.lines || []).map((l) => l && l[1])].some((t) => t && re.test(t))) && !S().log.some((l) => re.test(l.text));
+  const RULES = V(B8, 'SCOUT_RULES');
+  check(RULES.capEvent.mode === 'trial' && eq(RULES.capEvent.need, { early: [1, 1], mid1: [1, 1], mid2: [1, 1], late: [1, 2] }) && RULES.capEvent.relax === 8 && RULES.capEvent.share === true
+    && RULES.capEvent.match === 'regionOrType' && eq(RULES.capEvent.test, { star: 0, noDown: false }) && eq(RULES.capEvent.fee, { early: 0, mid1: 0, mid2: 0, late: 0 }) && G8.capTrialOn(), `영입 시험 기본 손잡이 ${JSON.stringify(RULES.capEvent)}`);
+  Object.values(S().captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'locked'; });   // 앞 시험에서 쫓던 대장은 비켜 둔다
+  S().phases.early = 'open'; S().phases.mid1 = 'open'; S().phases.mid2 = 'open'; S().phases.late = 'open';
+  const bold = G8.boldStar();
+  // 1–7. 나린 (windhunter, 초반): 장 1 금빛 밀밭(왕관령)/토벌 「늑대왕의 흔적」, 장 2 늑대 숲(발렌 공작령)/토벌 「숲 끝의 사냥」
   {
-    const s = S(), C = V(B8, 'CAPTAINS.warlord'), cs = s.captains.warlord;
-    s.phases.mid2 = 'open';
-    cs.status = 'challenge'; cs.open = s.day;
-    const undo = forceOk(['warlord']);
-    s.pendingReports = [];
-    const d0 = s.day;
-    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (과제 달성)');
-    check(cs.status === 'pursuing' && cs.evAt === d0 + 3 && cs.pAt === d0 && cs.ch === 0, `과제 달성 → pursuing · 3일 뒤 이야기 (evAt ${cs.evAt})`);
-    check(s.pendingReports.some((r) => r.captain === 'warlord' && /3일 뒤 첫 영입 이야기/.test(r.foot)), '소개 대화 foot (스카우팅 판 글)');
-    check(!s.contracts.some((c) => c.capStory) && !s.missions.some((m) => m.contract.capStory), '스카우팅 판은 capStory 영입 의뢰가 없다');
+    const C = V(B8, 'CAPTAINS.windhunter'), cs = cap('windhunter', { status: 'challenge', open: S().day });
+    const undo = forceOk(['windhunter']);
+    const d0 = S().day + 1;
+    day(d0);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (방문)');
+    const r = repOf('windhunter');
+    check(cs.status === 'pursuing' && cs.tAt === d0 && cs.pAt === d0 && cs.evAt === undefined && cs.ch === 0 && cs.tp === 0, `1 방문: tAt = pAt = 오늘, evAt 없음 ${JSON.stringify(cs)}`);
+    check(!!r && eq(r.lines, [...C.intro, ...C.chapters[0].before]) && r.kicker === '영입 시험 1/2 — 늑대왕의 흔적', `1 방문 대화 = 소개 + 장 1 앞 (시험 내용) · kicker ${r && r.kicker}`);
+    check(!!r && /시험 1\/2/.test(r.foot) && /오늘부터 보낸 출격만/.test(r.foot)
+      && r.foot === '영입 과제 「시험 과제」 달성 — 나린이 시험을 냅니다. 시험 1/2 「늑대왕의 흔적」: 왕관령 의뢰나 토벌 의뢰 1건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다). 마지막 시험을 통과한 날 바로 합류합니다.', `1 foot: ${r && r.foot}`);
+    check(logHas(/바람을 쫓는 사냥꾼 나린이 길드를 찾아와 영입 시험을 냈습니다 — 「늑대왕의 흔적」 \(1\/2\)/, d0), '1 일지: 영입 시험을 냈습니다');
+    check(!S().contracts.some((c) => c.capStory) && !S().missions.some((m) => m.contract.capStory), '1 capStory 영입 의뢰 없음');
+    check(G8.capTrialText('windhunter') === '왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 어느 의뢰든', `카드 줄: ${G8.capTrialText('windhunter')}`);
+    check(G8.capEventLeft('windhunter') === null, 'capEventLeft 는 영입 시험에서 null');
     const steps = [];
-    for (let d = 1; d <= 8; d++) {
-      s.day = d0 + d; s.pendingReports = [];
-      noRandom(B8, () => G8.checkCaptains(), `영입 이야기 날 +${d}`);
-      steps.push(`${cs.status}:${cs.ch}`);
-      if (d === 3) {
-        const r = s.pendingReports.find((x) => x.captain === 'warlord');
-        const ch = C.chapters[0];
-        check(!!r && r.title === ch.title && eq(r.lines[0], ch.before[0]) && r.lines[r.lines.length - 1] === ch.after[ch.after.length - 1] && r.lines.length === ch.before.length + ch.after.length + 1 && r.lines[ch.before.length][0] === null
-          && /「변경의 오크 군단」 — 길드가 길잡이와 일손, 보급을 대 주었고, 가르마크가 앞장서서 오크를 쓰러뜨렸습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `1장 대화: ${r && JSON.stringify(r.lines[ch.before.length])} · ${r && r.foot}`);
-        check(G8.capEventLeft('warlord') === 4, '다음 이야기까지 4일');
-      }
-      if (d === 7) {
-        const r = s.pendingReports.find((x) => x.captain === 'warlord' && /합류/.test(x.title));
-        check(!!r && r.lines.length === C.chapters[1].before.length + C.chapters[1].after.length + 1 + C.join.length, '합류 대화 = 2장 앞·다리·뒤 + 합류 대사');
-      }
-      if (s.contracts.some((c) => c.capStory)) steps.push('capStory!');
-    }
-    check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'joined:2', 'joined:2']), `이벤트 흐름 (과제 + 3일 1장, + 7일 합류) ${JSON.stringify(steps)}`);
-    check(s.mercs.filter((m) => m.cap === 'warlord').length === 1, '합류한 대장이 한 명');
+    // 2. 승리 없는 날
+    day(d0 + 1);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (승리 없음)');
+    check(!repOf('windhunter'), '2 승리 없는 날은 대화 없음');
+    steps.push(`${cs.status}:${cs.ch}`);
+    // 3·4. 방문 전에 떠난 출격 · 맞지 않는 승리는 셈 0 · 게시판 표시
+    day(d0 + 2);
+    const okC = K('wheat', 'hunt', 1, '금빛 밀밭 늑대 토벌'), badC = K('port', 'escort', 1, '항구 호위'), regC = K('border', 'escort', 1, '국경 호송');
+    check(eq(G8.capTrialHit(okC).map((h) => h.key), ['windhunter']) && eq(G8.capTrialHit(regC).map((h) => h.key), ['windhunter']) && !G8.capTrialHit(badC).length
+      && !G8.capTrialHit({ ...okC, story: { hero: 'kai', ch: 0 } }).length && !G8.capTrialHit({ ...okC, sponsored: 1 }).length && G8.capTrialHit(okC)[0].relaxOnly === false, '게시판: 맞는 카드만 (보통 의뢰만)');
+    win(okC, d0 - 1, bold);
+    check((cs.tp || 0) === 0 && cs.tDone == null, '3 방문 전에 떠난 출격의 맞는 승리는 세지 않는다');
+    win(badC, d0 + 1, bold);
+    check((cs.tp || 0) === 0, '4 맞지 않는 지역·유형 승리 (넓힘 전) 는 세지 않는다');
+    win({ ...okC, boss: 'x' }, d0 + 1, bold);
+    check((cs.tp || 0) === 0, '4 보스 의뢰는 보통 의뢰가 아니다');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (셈 없음)');
+    steps.push(`${cs.status}:${cs.ch}`);
+    // 4. 맞는 지역 승리 → 통과 대화
+    day(d0 + 3);
+    win(regC, d0 + 2, bold);
+    check(cs.tp === 1 && cs.tDone === d0 + 3 && eq(cs.tRes, { title: '국경 호송', province: 'border' }), `4 맞는 지역 승리 → tDone ${JSON.stringify(cs)}`);
+    win(okC, d0 + 2, bold);
+    check(cs.tp === 1, '4 단계를 채운 뒤 같은 날 승리는 더 세지 않는다');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (시험 1 통과)');
+    const p = repOf('windhunter');
+    check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '「국경 호송」(동부 국경령)에서 돌아온 용병단을 나린이 말없이 훑어보고는 고개를 끄덕였습니다.'])
+      && eq(p.lines.slice(1), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
+    check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
+    check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
+    check(logHas(/나린의 영입 시험 「늑대왕의 흔적」 통과 \(1\/2\)/, d0 + 3), '4 통과 일지');
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류`, `마지막 시험 카드 줄: ${G8.capTrialText('windhunter')}`);
+    // test.noDown 손잡이 (기본 끔 — 검토 12-08): 켜면 글에 「한 명도 쓰러지지 않고」
+    RULES.capEvent.test.noDown = true;
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류`
+      && G8.capTrialAsk('windhunter') === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로, 한 명도 쓰러지지 않고 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`,
+      `noDown 켬: 카드 줄·요구 ${G8.capTrialText('windhunter')}`);
+    RULES.capEvent.test.noDown = false;
+    steps.push(`${cs.status}:${cs.ch}`);
+    // 5. 마지막 시험: ★ 미달 → 셈 0 · 실패 아님 / (noDown 켬) 쓰러진 단원 → 실패 / 짐 → 실패 (일지에 까닭)
+    day(d0 + 4);
+    const fin = (lv, t) => K('wolfwood', 'hunt', lv, t || '늑대 숲 트롤 토벌');
+    check(!G8.capTrialHit(fin(bold - 1)).length && G8.capTrialHit(fin(bold)).length === 1 && G8.capTrialHit(fin(bold))[0].last, '게시판: 마지막 시험은 기준 ★ 이상 카드만');
+    win(fin(bold - 1), d0 + 3, bold);
+    check((cs.tp || 0) === 0 && !cs.tf, '5 기준 ★ 미달 승리는 셈 0 · 실패 아님');
+    RULES.capEvent.test.noDown = true;
+    win(fin(bold), d0 + 3, bold, true, 1);
+    RULES.capEvent.test.noDown = false;
+    check((cs.tp || 0) === 0 && cs.tf === 1 && cs.tfD === 1 && logHas(/나린이 고개를 저었습니다 — 마지막 시험 「숲 끝의 사냥」은 그대로입니다 \(이겼지만 1명이 쓰러짐 · 실패 1번, 다음 출격에서 다시\)/, d0 + 4), '5 (noDown 켬) 쓰러진 단원이 있는 승리 → 실패 1번 (까닭)');
+    win(fin(bold), d0 + 3, bold, false, 0);
+    check((cs.tp || 0) === 0 && cs.tf === 2 && cs.tfD === 1 && cs.tAt === d0 + 3 && logHas(/\(패배 · 실패 2번, 다음 출격에서 다시\)/, d0 + 4), '5 진 출격 → 실패 2번 (진척·넓힘 시계 그대로, 까닭 패배)');
+    win(fin(bold), d0 + 2, bold, false, 0);
+    check(cs.tf === 2, '5 단계가 열리기 전에 떠난 출격은 실패도 아니다');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (실패한 날)');
+    check(!repOf('windhunter'), '5 실패는 대화 없이 일지만');
+    steps.push(`${cs.status}:${cs.ch}`);
+    // 6. 통과한 날 합류
+    day(d0 + 5);
+    win(fin(bold, '숲 끝의 트롤 사냥'), d0 + 4, undefined);   // refStar 없는 옛 출격은 지금 기준 ★
+    check(cs.tDone === d0 + 5, '6 마지막 시험 통과 (refStar 없는 출격은 지금 기준 ★)');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (합류)');
+    const j = repOf('windhunter', /합류/);
+    check(cs.status === 'joined' && cs.jAt === d0 + 5 && cs.tClr === d0 + 5, `6 같은 날 합류 jAt = tClr = 오늘 (${cs.status}, ${cs.jAt}, ${cs.tClr})`);
+    check(!!j && j.title === '바람을 쫓는 사냥꾼 나린 합류' && eq(j.lines, [[null, '「숲 끝의 트롤 사냥」(늑대 숲)에서 돌아온 용병단을 나린이 말없이 훑어보고는 고개를 끄덕였습니다.'], ...C.chapters[1].after, ...C.join]),
+      `6 합류 대화 = 결과 줄 + 장 2 뒤 + 합류 대사 ${j && JSON.stringify(j.lines[0])}`);
+    check(none(/출격 없이/), '6 어느 대화·일지에도 「출격 없이」가 없다');
+    check(logHas(/나린\(.*\)이 길드에 합류했습니다! .*\(마지막 시험 통과 — 그날 합류\)$/, d0 + 5), '6 합류 일지 끝 「(마지막 시험 통과 — 그날 합류)」');
+    check(S().mercs.filter((m) => m.cap === 'windhunter').length === 1, '6 합류한 대장 한 명');
+    steps.push(`${cs.status}:${cs.ch}`);
+    check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'joined:2']), `7 걸음 자취 ${JSON.stringify(steps)}`);
     undo();
   }
-  // 합류 굴림은 소금 — 같은 저장·같은 날이면 같은 대장, 저장·불러오기 가운데에 끼워도 같음
+  // 8. 넓힘: 모로 (shadowlord, 초반) 장 1 항구(세렌 해안)/호위, 장 2 왕도(왕관령)/방어
   {
-    const s = S(), cs = s.captains.purifier;
-    cs.status = 'pursuing'; cs.ch = 1; cs.pAt = s.day; cs.evAt = s.day + 2;
+    const d1 = S().day + 1, cs = cap('shadowlord', { status: 'pursuing', ch: 0, pAt: d1, tAt: d1, tp: 0 });
+    const off = K('wheat', 'hunt', bold, '밀밭 늑대 토벌');
+    day(d1 + 7);
+    check(!G8.capTrialHit(off).length, '8 넓힘 전: 맞지 않는 카드는 표시 없음');
+    win(off, d1 + 1, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (넓힘 전날)');
+    check((cs.tp || 0) === 0 && !logHas(/넓혔습니다/), '8 relax 전날: 맞지 않는 승리 셈 0, 넓힘 알림 없음');
+    day(d1 + 8);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (넓힘)');
+    check(logHas(/^모로가 시험 「밀수선 호위」를 넓혔습니다 — 이제 어느 의뢰든 이기면 셉니다\.$/, d1 + 8) && cs.tRn === 0, '8 넓힘 일지 (서술 — 따옴표 대사 없음)');
+    check(eq(G8.capTrialHit(K('wheat', 'escort', bold, '밀밭 상단 호위')), [{ key: 'shadowlord', last: false, relaxOnly: true }]), '8 넓힌 시험 1: 「맞음」 카드도 칩 없음 (모든 카드가 셈)');
+    check(G8.capTrialText('shadowlord') === '어느 의뢰든 · 시험을 낸 날부터 보낸 출격만' && eq(G8.capTrialHit(off), [{ key: 'shadowlord', last: false, relaxOnly: true }]), `8 넓힌 시험 1: 모든 보통 카드 (relaxOnly — 칩 없음) ${G8.capTrialText('shadowlord')}`);
+    day(d1 + 9);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (넓힘 다음 날)');
+    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 1, '8 넓힘 일지는 한 번');
+    win(off, d1 + 1, bold);
+    check(cs.tp === 1 && cs.tRx === 1 && cs.tRxS === 1 && cs.tDone === d1 + 9, '8 넓힌 시험 1: 맞지 않는 승리도 셈 (tRx · tRxS)');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (넓힌 시험 통과)');
+    check(cs.ch === 1 && cs.tAt === d1 + 9 && cs.tRn === undefined, '8 다음 단계 (넓힘 시계 다시)');
+    day(d1 + 17);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (마지막 시험 넓힘)');
+    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 2 && logHas(/이제 어느 의뢰든 기준 ★ 이상으로 이기면 셉니다\.$/, d1 + 17), '8 마지막 시험 넓힘 일지 (장마다 한 번)');
+    const far = K('redsail', 'explore', bold - 1, '붉은 돛 탐사');
+    win(far, d1 + 10, bold);
+    check((cs.tp || 0) === 0 && !cs.tf, '8 넓힌 마지막 시험도 ★ 미달은 셈 0');
+    win({ ...far, level: bold }, d1 + 10, bold, true, 1);
+    check(cs.tDone === d1 + 17 && cs.tRx === 2 && !cs.tf, '8 넓힌 마지막 시험: 어느 의뢰든 ★ 이상 승리면 셈 (noDown 기본 끔 — 쓰러진 단원이 있어도)');
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (모로 합류)');
+    check(cs.status === 'joined' && cs.jAt === d1 + 17, '8 모로 합류');
+  }
+  // 9. 후반(A) 대장: 마지막 시험 need 2 · 10. share
+  {
+    const d2 = S().day + 1;
+    const cs = cap('dragonslayer', { status: 'pursuing', ch: 1, pAt: d2 - 5, tAt: d2, tp: 0 });
+    day(d2 + 1);
+    const sp = G8.capTrialSpec('dragonslayer');
+    check(sp.last && sp.need === 2 && sp.n === 2, `9 A 시기 마지막 시험 need 2 (${sp.need})`);
+    const dc = K('dragon', 'explore', bold, '고룡 둥지 탐사');
+    win(dc, d2, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (A 1/2)');
+    check(cs.tp === 1 && cs.tDone == null && cs.status === 'pursuing', '9 한 건으로는 통과 아님');
+    day(d2 + 2);
+    win(dc, d2 + 1, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (A 2/2)');
+    check(cs.status === 'joined' && cs.tp === 2, '9 두 건째 승리로 합류');
+    // share: 가르마크(warlord 장 1 회색 호수/발렌 공작령/토벌)와 공성 대가(siegemaster 장 1 발렌/토벌)
+    const d3 = d2 + 3;
+    const a = cap('warlord', { status: 'pursuing', ch: 0, pAt: d3 - 1, tAt: d3, tp: 0 }), b = cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d3, tAt: d3, tp: 0 });
+    day(d3 + 1);
+    const hc = K('ashhill', 'hunt', 1, '잿빛 언덕 토벌');
+    check(eq(G8.capTrialHit(hc).map((h) => h.key).sort(), ['siegemaster', 'warlord']), '10 게시판: 한 카드에 두 대장');
+    win(hc, d3, bold);
+    check(a.tp === 1 && b.tp === 1 && a.tDone === d3 + 1 && b.tDone === d3 + 1, '10 share: 승리 하나가 두 대장에 셈');
+    cap('warlord', { status: 'pursuing', ch: 0, pAt: d3 - 1, tAt: d3, tp: 0 }); cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d3, tAt: d3, tp: 0 });
+    RULES.capEvent.share = false;
+    win(hc, d3, bold);
+    RULES.capEvent.share = true;
+    check(S().captains.warlord.tp === 1 && !S().captains.siegemaster.tp, '10 share false: pAt 가 이른 대장 하나만');
+    cap('warlord', { status: 'locked' }); cap('siegemaster', { status: 'locked' });
+  }
+  // 11. 맞수: 성광의 기사(saintknight 장 2 안개 늪/호위) ↔ 거인의 피(titan 장 2 거인 무덤/척추 산맥/방어)
+  {
+    const d4 = S().day + 1;
+    check(G8.apartRivals('saintknight').includes('titan'), '성광의 기사 ↔ 거인의 피 갈림길');
+    Object.values(S().captains).forEach((c) => { if (c.status === 'joined' && c !== S().captains.windhunter) c.status = 'lost'; });   // 앞에서 합류한 맞수를 비켜 둔다
+    const setup = () => { cap('saintknight', { status: 'pursuing', ch: 1, pAt: d4 - 9, tAt: d4, tp: 0 }); cap('titan', { status: 'pursuing', ch: 1, pAt: d4 - 8, tAt: d4, tp: 0 }); };
+    setup();
+    day(d4 + 1);
+    const sk = K('mist', 'escort', bold, '안개 늪 순례 호위'), both = K('mist', 'defense', bold, '안개 늪 방어');
+    win(sk, d4, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (한쪽 통과)');
+    const A = S().captains.saintknight, Bt = S().captains.titan;
+    const forks = S().pendingReports.filter((r) => r.fork);
+    check(A.status === 'pursuing' && A.hold === d4 + 1 && A.tClr === d4 + 1 && Bt.status === 'pursuing' && !Bt.hold, '11 통과한 쪽만 멈춤 (맞수는 시험 중)');
+    check(forks.length === 1 && eq(forks[0].fork, ['saintknight']) && /마지막 시험을 통과했지만/.test(forks[0].lines[0][1]) && /맞이하는 순간 합류/.test(forks[0].foot), `11 갈림길 대화 fork = 멈춘 대장만 ${forks.length && JSON.stringify(forks[0].fork)}`);
+    check(eq(G8.capEventForks(), [['saintknight']]), `11 접수대 갈림길 무리 = 멈춘 대장만 ${JSON.stringify(G8.capEventForks())}`);
+    check(G8.capEventBotPick() === 'saintknight', '11 봇: 멈춘 대장 바로 맞이');
+    check(!G8.capTrialHit(sk).some((h) => h.key === 'saintknight'), '11 멈춘 대장은 더 세지 않는다');
+    const snap = JSON.stringify(S());
+    check(G8.capEventJoin('saintknight') === true && A.status === 'joined' && Bt.status === 'lost' && !G8.capEventHeld().length, '11 수동 맞이: 합류 · 맞수 같은 호출에서 떠남');
+    check(logHas(/\(마지막 시험 통과 — 맞이함\)$/), '11 맞이한 합류 일지');
+    // 다음 날 맞수도 통과 → 둘 다 멈춤, 갈림길 둘
+    G8.state = JSON.parse(snap);
+    day(d4 + 2);
+    const gb = K('giantbarrow', 'defense', bold, '거인 무덤 방어');
+    win(gb, d4 + 1, bold);
+    check(S().captains.titan.tp === 1 && S().captains.titan.tDone == null, '11 거인의 피(후반)는 마지막 시험 2건');
+    win(gb, d4 + 1, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (맞수도 통과)');
+    const f2 = S().pendingReports.filter((r) => r.fork);
+    check(S().captains.titan.hold === d4 + 2 && f2.length === 1 && eq(f2[0].fork.slice().sort(), ['saintknight', 'titan']) && eq(G8.capEventForks().map((g) => g.slice().sort()), [['saintknight', 'titan']]), `11 둘 다 통과 → fork 둘 ${f2.length && JSON.stringify(f2[0].fork)}`);
+    check(G8.capEventBotPick() === 'saintknight', '11 봇: 먼저 통과한 쪽');
+    check(G8.capEventJoin('warlord') === false, '11 멈추지 않은 대장은 단추로 맞이할 수 없다');
+    // 같은 날 둘 다 통과 → 갈림길 대화 한 번, fork 둘
+    G8.state = JSON.parse(snap);
+    setup();
+    day(d4 + 1);
+    win(both, d4, bold); win(both, d4, bold);   // 한 건이 둘 다에 셈 (거인의 피는 2건)
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (같은 날 둘 다 통과)');
+    const f3 = S().pendingReports.filter((r) => r.fork);
+    check(f3.length === 1 && eq(f3[0].fork.slice().sort(), ['saintknight', 'titan']) && /모두 마지막 시험을 통과했지만/.test(f3[0].lines[0][1]), `11 같은 날 둘 다: 대화 한 번 · fork 둘 ${JSON.stringify(f3.map((r) => r.fork))}`);
+    check(G8.capEventBotPick() === 'saintknight', '11 봇: 통과 같은 날이면 먼저 pursuing 이 된 쪽');
+    // 맞수가 (맞이하기 밖에서) 사라지면 다음 날 그대로 합류
+    S().captains.titan.status = 'lost';
+    day(d4 + 2);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (맞수 사라짐)');
+    check(S().captains.saintknight.status === 'joined' && S().captains.saintknight.jAt === d4 + 2 && logHas(/\(마지막 시험 통과 — 맞수가 떠나 합류\)$/, d4 + 2), '11 맞수가 사라지면 다음 날 그대로 합류');
+    // 같은 편 둘이 멈춤 (성광의 기사 · 정화의 불꽃 ↔ 거인의 피 시험 중): 한 명을 맞이해 맞수가 떠나면 다른 한 명도 그 순간 합류 (하루 기다림 없음 — 검토 12-08)
+    G8.state = JSON.parse(snap);
+    const same = G8.apartRivals('titan').filter((k) => k !== 'saintknight' && !G8.apartRivals(k).includes('saintknight'))[0];
+    check(!!same, `11 같은 편 대장 (${same})`);
+    if (same) {
+      Object.values(S().captains).forEach((c) => { if (c.status === 'joined' && c !== S().captains.windhunter) c.status = 'lost'; });
+      const nS = V(B8, `CAPTAINS.${same}.chapters.length`), nK = V(B8, 'CAPTAINS.saintknight.chapters.length');
+      day(d4 + 1);
+      cap('saintknight', { status: 'pursuing', ch: nK - 1, pAt: d4 - 9, tAt: d4, tp: 1, tDone: d4 + 1 });
+      cap(same, { status: 'pursuing', ch: nS - 1, pAt: d4 - 7, tAt: d4, tp: 1, tDone: d4 + 1 });
+      cap('titan', { status: 'pursuing', ch: 0, pAt: d4 - 2, tAt: d4 - 2, tp: 0 });
+      noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (같은 편 둘 통과)');
+      const X = S().captains.saintknight, Y = S().captains[same];
+      check(X.hold === d4 + 1 && Y.hold === d4 + 1 && S().captains.titan.status === 'pursuing', '11 같은 편 둘 다 멈춤 (맞수 시험 중)');
+      check(noRandom(B8, () => G8.capEventJoin(same), '맞이하기 (같은 편)') === true, '11 한 명 맞이');
+      check(Y.status === 'joined' && S().captains.titan.status === 'lost' && X.status === 'joined' && X.jAt === d4 + 1 && X.jAt === X.tClr && !G8.capEventHeld().length && !G8.capEventForks().length,
+        `11 같은 편 다른 한 명도 같은 날 합류 (jAt = tClr) ${X.status} ${X.jAt} ${X.tClr}`);
+      check(logHas(/\(마지막 시험 통과 — 맞수가 떠나 합류\)$/, d4 + 1), '11 같은 편 합류 일지');
+    }
+    G8.state = JSON.parse(snap);
+    cap('saintknight', { status: 'locked' }); cap('titan', { status: 'locked' });
+  }
+  // 12. 입단 준비금 (손잡이 fee late 500)
+  {
+    RULES.capEvent.fee.late = 500;
+    const d5 = S().day + 1;
+    const cs = cap('archmagus', { status: 'pursuing', ch: 1, pAt: d5 - 3, tAt: d5, tp: 0 });
+    const ac = V(B8, 'CAPTAINS.archmagus.chapters[1]');
+    const c = K(ac.province, ac.type, bold, '마지막 시험 의뢰');
+    day(d5 + 1);
+    win(c, d5, bold); win(c, d5, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (준비금 미납)');
+    check(cs.status === 'pursuing' && cs.tDone === d5 + 1 && cs.tClr == null && G8.capTrialFee('archmagus') === 500, '12 통과했어도 준비금 미납이면 합류하지 않음');
+    S().gold = 300;
+    check(G8.capTrialPay('archmagus') === false && S().gold === 300 && !G8.capTrialFeeDue().length, '12 금화 부족이면 거절');
+    S().gold = 1000;
+    const n0 = G8.recruitBoardCount();
+    check(eq(G8.capTrialFeeDue(), ['archmagus']), '12 배지: 준비금만 남은 대장');
+    day(d5 + 3);
+    check(noRandom(B8, () => G8.capTrialPay('archmagus'), 'capTrialPay') === true && cs.status === 'joined' && cs.tClr === d5 + 3 && cs.jAt === d5 + 3 && S().gold === 500, `12 내는 순간 합류, 금화 정확히 −500 (${S().gold})`);
+    check(G8.recruitBoardCount() === n0 - 1, '12 배지 줄어듦');
+    // 미리 낸 준비금: 통과한 날 합류
+    const cs2 = cap('censer', { status: 'pursuing', ch: 1, pAt: d5, tAt: d5 + 3, tp: 1 });
+    S().gold = 600;
+    check(G8.capTrialPay('censer') === true && cs2.feePaid === 1 && cs2.status === 'pursuing' && S().gold === 100, '12 시험 중 미리 낼 수 있다');
+    const cc = V(B8, 'CAPTAINS.censer.chapters[1]');
+    day(d5 + 4);
+    win(K(cc.province, cc.type, bold, '향로 시험'), d5 + 3, bold);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (미리 낸 준비금)');
+    check(cs2.status === 'joined' && cs2.jAt === d5 + 4, '12 미리 냈으면 통과한 날 합류');
+    RULES.capEvent.fee.late = 0;
+    cap('archmagus', { status: 'locked' }); cap('censer', { status: 'locked' });   // 아래 「속삭임 끊기」 시험이 대현자를 다시 쓴다
+  }
+  // 13. 옛 저장 (영입 이야기 중) — 게으른 이전
+  {
+    const d6 = S().day + 1;
+    day(d6);
+    const cs = cap('purifier', { status: 'pursuing', ch: 1, pAt: d6 - 5, evAt: d6 + 2 });
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (옛 저장 이전)');
+    check(cs.tAt === d6 && cs.tp === 0 && cs.evAt === undefined && cs.ch === 1 && cs.status === 'pursuing' && G8.capTrialSpec('purifier').last, '13 evAt·ch 1 옛 저장 → 마지막 시험부터 (evAt 지움)');
+    check(logHas(/정화의 불꽃|의 영입 이야기가 영입 시험으로 바뀌었습니다 — 「묘지 언덕의 화장터」부터/, d6), '13 이전 일지');
+    cs.status = 'locked';
+    // 옛 갈림길 hold
+    Object.values(S().captains).forEach((c) => { if (c.status === 'joined' && c !== S().captains.windhunter && c !== S().captains.archmagus) c.status = 'lost'; });   // 향로 척후(censer)는 거인의 피의 맞수
+    const A = cap('saintknight', { status: 'pursuing', ch: 1, pAt: d6 - 9, evAt: d6 - 1, hold: d6 - 1 }), Bt = cap('titan', { status: 'pursuing', ch: 1, pAt: d6 - 8, evAt: d6 + 3 });
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (옛 hold 저장)');
+    check(A.tClr === d6 - 1 && A.hold === d6 - 1 && A.status === 'pursuing' && Bt.tAt === d6 && Bt.evAt === undefined, '13 옛 hold → tClr = hold (기다림), 맞수는 시험으로');
+    S().pendingReports = [];
+    check(G8.capEventJoin('saintknight') === true && A.status === 'joined' && Bt.status === 'lost', '13 옛 hold 단추로 합류');
+    const j = repOf('saintknight', /합류/);
+    check(!!j && eq(j.lines, [...V(B8, 'CAPTAINS.saintknight.chapters[1].after'), ...V(B8, 'CAPTAINS.saintknight.join')]) && none(/출격 없이/), '13 결과 줄 없는 합류 = 마지막 장 뒤 + 합류 대사');
+    // capStory 의뢰가 남은 옛 저장: 그 장은 의뢰로 끝낸 뒤 시험
+    const cs3 = cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d6 - 5, evAt: d6 - 1 });
+    S().contracts.push({ id: 'old', capStory: { key: 'siegemaster', ch: 0 }, title: '옛 영입 의뢰', province: 'valen', type: 'hunt', level: 9 });
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (capStory 남은 옛 저장)');
+    win(K('valen', 'hunt', bold, '발렌 토벌'), d6, bold);
+    check(cs3.ch === 0 && cs3.tAt === undefined && !cs3.tp, '13 게시된 capStory 가 있으면 시험을 시작하지 않고 세지도 않는다');
+    S().contracts = S().contracts.filter((c) => c.id !== 'old');
+    cs3.ch = 1;   // completeCaptainChapter 가 장을 넘김
+    day(d6 + 1);
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (capStory 끝난 다음 날)');
+    check(cs3.ch === 1 && cs3.tAt === d6 + 1 && G8.capTrialSpec('siegemaster').last, '13 의뢰가 끝난 다음 날 마지막 시험 시작');
+    cs3.status = 'locked';
+    // 장을 다 들은 pursuing (비정상) → 합류
+    const cs4 = cap('pirateking', { status: 'pursuing', ch: 2, pAt: d6 - 3, evAt: d6 });
+    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (ch ≥ n)');
+    check(cs4.status === 'joined', '13 ch ≥ n pursuing → 합류');
+  }
+  // 14. 합류 굴림은 소금 — 같은 저장·같은 날이면 같은 대장, 저장·불러오기 가운데에 끼워도 같음
+  {
+    const s = S(), cs = cap('purifier', { status: 'pursuing', ch: 1, pAt: s.day, tAt: s.day, tp: 0 });
+    const pc = V(B8, 'CAPTAINS.purifier.chapters[1]');
     s.pendingReports = [];
     const snap = JSON.stringify(s);
     const run = (reload) => {
@@ -1088,48 +1357,15 @@ s.pendingReports = [];
       for (let d = 1; d <= 2; d++) {
         if (reload) { G8.save(); G8.load(); }
         G8.state.day++;
-        G8.checkCaptains();
+        if (d === 2) win(K(pc.province, pc.type, bold, '화장터 방어'), G8.state.day - 1, bold);
+        noRandom(B8, () => G8.checkCaptains(), `checkCaptains (소금 ${reload ? '불러오기' : '그대로'})`);
       }
       const m = G8.state.mercs.find((x) => x.cap === 'purifier');
       return m ? JSON.stringify(m) : null;
     };
     const a = run(false), b = run(true);
-    check(!!a && a === b, '합류 대장이 저장·불러오기와 무관하게 같다 (소금 0x6a6f69)');
-  }
-  // 갈림길: 마지막 장 날에 맞수가 영입 이야기 중이면 둘 다 멈춤 → 「이 대장을 맞이하기」
-  {
-    const s = S();
-    const a = s.captains.saintknight, b = s.captains.titan;
-    s.captains.purifier.status = 'lost';   // 위 시험에서 합류한 정화의 불꽃(교단 편)은 거인의 피의 맞수 — 비켜 둔다
-    check(G8.apartRivals('saintknight').includes('titan'), '성광의 기사 ↔ 거인의 피 갈림길');
-    Object.assign(a, { status: 'pursuing', ch: 1, pAt: s.day - 9, evAt: s.day });
-    Object.assign(b, { status: 'pursuing', ch: 1, pAt: s.day - 8, evAt: s.day });
-    s.pendingReports = [];
-    noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (갈림길 대기)');
-    check(a.status === 'pursuing' && b.status === 'pursuing' && a.hold === s.day && b.hold === s.day && eq(G8.capEventHeld().sort(), ['saintknight', 'titan']), '둘 다 자동 합류를 멈춘다');
-    check(s.pendingReports.filter((r) => /갈림길/.test(r.title)).length === 1 && eq(s.pendingReports.find((r) => /갈림길/.test(r.title)).fork.slice().sort(), ['saintknight', 'titan']), '갈림길 대화 한 번 (맞수 둘 — 대화 안에서 맞이하기)');
-    s.day++; G8.checkCaptains();
-    check(a.status === 'pursuing' && b.status === 'pursuing', '고를 때까지 기다린다');
-    check(G8.capEventBotPick() === 'saintknight', `봇: 먼저 pursuing 이 된 쪽 (${G8.capEventBotPick()})`);
-    const snap = JSON.stringify(s);
-    check(G8.capEventJoin('titan') === true && b.status === 'joined' && a.status === 'lost' && !G8.capEventHeld().length, '「이 대장을 맞이하기」: 고른 쪽 합류 · 맞수 떠남');
-    G8.state = JSON.parse(snap);
-    const s2 = S();
-    s2.captains.titan.status = 'lost';
-    G8.checkCaptains();
-    check(s2.captains.saintknight.status === 'joined', '맞수가 사라지면 다음 날 그대로 합류');
-    check(G8.capEventJoin('warlord') === false, '멈추지 않은 대장은 단추로 맞이할 수 없다');
-  }
-  // 옛 스카우팅 저장: 올라와 있던 영입 의뢰는 그 장만 의뢰로
-  {
-    const s = S(), cs = s.captains.siegemaster;
-    Object.assign(cs, { status: 'pursuing', ch: 0, pAt: s.day - 5, evAt: s.day - 1 });
-    s.contracts.push({ id: 'old', capStory: { key: 'siegemaster', ch: 0 }, title: '옛 영입 의뢰' });
-    G8.checkCaptains();
-    check(cs.ch === 0 && cs.status === 'pursuing', '게시된 capStory 가 있으면 그 장은 이벤트로 넘기지 않는다');
-    s.contracts = s.contracts.filter((c) => c.id !== 'old');
-    G8.checkCaptains();
-    check(cs.ch === 1, '의뢰가 없어지면 이벤트로 잇는다');
+    check(!!a && a === b, '14 합류 대장이 저장·불러오기와 무관하게 같다 (소금 0x6a6f69)');
+    void cs;
   }
   // 「속삭임 끊기」는 대상이 아니다: 'foe' 대장·c.tbRecruit 의뢰는 그대로
   {
@@ -1138,7 +1374,8 @@ s.pendingReports = [];
     const c = { id: 'tb', tbRecruit: 'archmagus', title: '속삭임 끊기' };
     s.contracts.push(c);
     G8.checkCaptains();
-    check(cs.status === 'foe' && cs.evAt == null && s.contracts.includes(c), '「속삭임 끊기」 의뢰·부장 대장은 건드리지 않는다');
+    check(cs.status === 'foe' && cs.evAt == null && cs.tAt == null && s.contracts.includes(c), '「속삭임 끊기」 의뢰·부장 대장은 건드리지 않는다');
+    check(!G8.capTrialPlain({ ...c, province: 'wheat', type: 'hunt' }) && !G8.capTrialPlain({ tbHero: 0 }) && !G8.capTrialPlain({ tbLead: 1 }) && G8.capTrialPlain({ relief: 1 }) && G8.capTrialPlain({ capPity: 1 }), '「속삭임 끊기」·영웅 갈래는 시험에 세지 않는다 (구호·보장 카드는 셈)');
     s.contracts = s.contracts.filter((x) => x !== c);
   }
   G8.rankIndex = rk;
@@ -1159,10 +1396,50 @@ s.pendingReports = [];
   so.phases.mid2 = 'open'; so.captains.warlord.status = 'challenge';
   Go.checkCaptains();
   const cs = so.captains.warlord;
-  check(cs.status === 'pursuing' && cs.evAt === undefined && cs.pAt === undefined && so.contracts.some((c) => c.capStory && c.capStory.key === 'warlord'), '끈 판: 과제 달성 → capStory 영입 의뢰 (evAt 없음)');
+  check(cs.status === 'pursuing' && cs.evAt === undefined && cs.pAt === undefined && cs.tAt === undefined && so.contracts.some((c) => c.capStory && c.capStory.key === 'warlord'), '끈 판: 과제 달성 → capStory 영입 의뢰 (evAt·tAt 없음)');
+  check(!Go.capTrialOn() && !Go.capTrialHit({ province: 'wheat', type: 'hunt', level: 9 }).length, '끈 판: 영입 시험 꺼짐');
   so.captains.frostjarl.status = 'challenge'; so.factions.north.standing = 30;
   Go.checkCaptains();
   check(so.captains.frostjarl.status === 'pursuing' && so.captains.frostjarl.ready === undefined, '끈 판: 소문 대장도 바로 찾아온다');
+}
+
+// 15. mode 'story' (진단 짝 — 옛 영입 이야기 first 3 · gap 4, +7일 합류) 가 그대로 돈다
+{
+  const B9 = boot({ unit: true, pace: true, scout: { on: true, capEvent: { mode: 'story' } } }, 90);
+  const G9 = B9.G;
+  G9.newGame('battle');
+  G9.chooseStarter(V(B9, 'STARTER_CAPTAINS')[0]);
+  G9.rankIndex = () => 1;
+  const s = G9.state, C = V(B9, 'CAPTAINS.warlord'), cs = s.captains.warlord;
+  check(G9.capEventOn() && !G9.capTrialOn(), "mode 'story': 영입 시험 꺼짐");
+  s.phases.mid2 = 'open';
+  cs.status = 'challenge'; cs.open = s.day;
+  const f = G9.challengeOf;
+  G9.challengeOf = function (k) { return k === 'warlord' ? { name: '시험 과제', conds: [], ok: true, dead: false } : f.call(this, k); };
+  s.pendingReports = [];
+  const d0 = s.day;
+  noRandom(B9, () => G9.checkCaptains(), "checkCaptains (story 과제 달성)");
+  check(cs.status === 'pursuing' && cs.evAt === d0 + 3 && cs.pAt === d0 && cs.tAt === undefined, `story: 과제 달성 → 3일 뒤 이야기 (evAt ${cs.evAt})`);
+  check(s.pendingReports.some((r) => r.captain === 'warlord' && /3일 뒤 첫 영입 이야기/.test(r.foot)), 'story: 소개 대화 foot');
+  const steps = [];
+  for (let d = 1; d <= 8; d++) {
+    s.day = d0 + d; s.pendingReports = [];
+    noRandom(B9, () => G9.checkCaptains(), `story 날 +${d}`);
+    steps.push(`${cs.status}:${cs.ch}`);
+    if (d === 3) {
+      const r = s.pendingReports.find((x) => x.captain === 'warlord');
+      const ch = C.chapters[0];
+      check(!!r && r.title === ch.title && r.lines.length === ch.before.length + ch.after.length + 1
+        && /「변경의 오크 군단」 — 길드가 길잡이와 일손, 보급을 대 주었고, 가르마크가 앞장서서 오크를 쓰러뜨렸습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `story 1장 대화 · ${r && r.foot}`);
+      check(G9.capEventLeft('warlord') === 4, 'story: 다음 이야기까지 4일');
+    }
+    if (d === 7) {
+      const r = s.pendingReports.find((x) => x.captain === 'warlord' && /합류/.test(x.title));
+      check(!!r && r.lines.length === C.chapters[1].before.length + C.chapters[1].after.length + 1 + C.join.length, 'story: 합류 대화 = 2장 앞·다리·뒤 + 합류 대사');
+    }
+  }
+  check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'joined:2', 'joined:2']), `story 흐름 (과제 + 3일 1장, + 7일 합류) ${JSON.stringify(steps)}`);
+  check(!s.contracts.some((c) => c.capStory) && !G9.capTrialHit({ province: 'wheat', type: 'hunt', level: 9 }).length, 'story: capStory 의뢰 없음 · 시험 표시 없음');
 }
 
 // ───── 12. 봇 한 판 (선택) ─────

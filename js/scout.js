@@ -766,7 +766,7 @@ Object.assign(Game, {
 //   소문 대장 넷 (capScout.keys): checkCaptains 가 조건 충족 날 cs.ready 를 적고 'challenge' 에 머문다 → 그 1장 지역 거점 숙련병 스카우트 0.5 ·
 //     대륙 수배 0.6 · 본거지 주간 목록 0.15 (연고 세력 적대·멸망이면 그 지역 거점 0), 보장 capScout.pityWk 번째 주간 목록 (기본 2). 찾으면 cs.found = 날 →
 //     (P2 측정 12-08 기본값: 지역 거점 0.8 · 대륙 수배 0.8 · 주간 목록 0.2 — SCOUT_RULES.capScout)
-//     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 이야기 (js/captains.js capEventStep).
+//     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 시험 (js/captains.js capTrialDaily, §6.4.2 — mode 'story' 면 옛 영입 이야기 capEventStep).
 //   상태: s.scout.wait = { heroes: { key: 본 주간 목록 수 }, caps: { key: 본 주간 목록 수 } } · s.scout.news = [{ t: 'hero'|'cap', key, src, site, day, text, pity }] (보고서 금테 줄, 최근 newsMax)
 // 난수: 모두 소금 주사위 — 영웅 굴림 0x68726f, 대장 굴림 0x636170 (Stats.mix(unitSalt, 꼬리표, 보고서 종류, 주, 거점, 번호)). 세계 난수·s.nextId 는 makeHero 의 id 말고 안 씀
 const SCOUT_SPECIAL = { hero: 0x68726f, heroMake: 0x686d6b, cap: 0x636170, src: { home: 0, send: 1, hunt: 2 }, newsMax: 8 };
@@ -904,10 +904,11 @@ Object.assign(Game, {
     return key;
   },
   // ───────── 화면 전용 읽기 (P2 화면, 상태를 바꾸지 않음) ─────────
-  // 접수대 탭 배지·HUD 「모집 n명」 (한 곳에서 셈): 특별 용병·정예 + 지원자 + 올라갈 수 있는 스태프 카드 + 갈림길에서 맞이하길 기다리는 대장. 끈 판은 s.recruits 만
+  // 접수대 탭 배지·HUD 「모집 n명」 (한 곳에서 셈): 특별 용병·정예 + 지원자 + 올라갈 수 있는 스태프 카드 + 갈림길에서 맞이하길 기다리는 대장
+  // + (영입 시험, §6.4.2) 마지막 시험을 통과했고 입단 준비금만 남은 대장 (금화 충분할 때 — 준비금 기본 0 이면 늘 0). 끈 판은 s.recruits 만
   recruitBoardCount() {
     const s = this.state;
-    return s.recruits.length + this.scoutCount() + this.staffCardCount() + (this.capEventOn() ? this.capEventHeld().length : 0);
+    return s.recruits.length + this.scoutCount() + this.staffCardCount() + (this.capEventOn() ? this.capEventHeld().length + this.capTrialFeeDue().length : 0);
   },
   // 소문을 쫓는 영웅의 보장 날 (가장 이른 영웅 — 그 주 본거지 주간 목록에 맨 위로 나옴). 없으면 null
   heroPityDays() {
@@ -920,14 +921,15 @@ Object.assign(Game, {
   scoutNewsFav(x) {
     return !!(x && x.t === 'hero' && x.src === 'send' && !x.pity && this.heroFavRegions(x.key).includes(this.scoutSiteRegion(x.site)));
   },
-  // 갈림길 무리 (「이 대장을 맞이하기」 — 멈춘 대장과 그 맞수 가운데 영입 이야기 중인 대장, 한 무리씩)
+  // 갈림길 무리 (「이 대장을 맞이하기」 — 멈춘 대장과 그 맞수 가운데 영입 이야기 중인 대장, 한 무리씩).
+  // 영입 시험 (§6.4.2): 멈춘(마지막 시험을 통과한) 대장만 — 시험이 안 끝난 맞수는 고를 수 없다
   capEventForks() {
-    const seen = new Set(), out = [];
+    const seen = new Set(), out = [], caps = this.state.captains || {}, trial = this.capTrialOn();
     this.capEventHeld().forEach((k) => {
       if (seen.has(k)) return;
       const g = [k, ...this.capEventRivals(k)].filter((x, i, a) => a.indexOf(x) === i);
       g.forEach((x) => seen.add(x));
-      out.push(g);
+      out.push(trial ? g.filter((x) => caps[x].hold) : g);
     });
     return out;
   },
