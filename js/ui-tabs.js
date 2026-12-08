@@ -672,11 +672,11 @@
           el('div', { class: 'bar thin' }, inf.map(([f, v]) => el('div', { class: 'bar-fill', title: `${FACTIONS[f].name} ${Math.round(v)}`, style: `width:${v}%;background:${FACTIONS[f].color}` }))),
           el('span', { class: 'small', text: inf.length ? Math.round(inf[0][1]) : 0 })),
         el('div', { class: 'chips' }, inf.map(([f, v]) => el('span', { class: 'chip', title: `${FACTIONS[f].name}의 지역 영향력` }, factionFlag(f, 1), ` ${FACTIONS[f].short} ${Math.round(v)}`))),
-        // 명소 (M7): 이름과 지금 주인이 받는 효과, 길드 혜택 (✓ = 지금 받음), 원군, 재앙이 쥐면 (js/faction.js lmLines)
+        // 명소 (M7): 이름과 지금 주인이 받는 효과, 길드 혜택 (◆ = 지금 받음), 원군, 재앙이 쥐면 (js/faction.js lmLines)
         ...(pr.landmarks || []).map((lk) => {
           const l = WORLD.landmarks[lk];
           return el('div', { class: 'small landmark' }, el('b', { class: 'ic-line' }, uiIcon('landmark', 14, '', '🏛'), ` ${l.name}`), Game.landmarkSeen(p) ? null : el('span', { class: 'muted', text: ' · 아직 가 보지 않음' }),
-            ...Game.lmLines(l).map(([k, v]) => el('div', { class: k.startsWith('길드 ✓') ? 'good' : 'muted', text: `${k}: ${v}` })));
+            ...Game.lmLines(l).map(([k, v]) => el('div', { class: k.startsWith('길드 ✓') ? 'good' : 'muted', text: `${k.replace(' ✓', ' ◆')}: ${v}` })));
         }),
         pass ? el('div', { class: 'small muted', text: `▲ ${pass.name}: ${pass.desc}` }) : null,
       ];
@@ -739,7 +739,7 @@
   };
 
   // ───────── 세력 ─────────
-  const perkLine = (on, text) => el('div', { class: `small ${on ? 'good' : 'muted'}`, text: `${on ? '✓' : '○'} ${text}` });
+  const perkLine = (on, text) => el('div', { class: `small ${on ? 'good' : 'muted'}`, text: `${on ? '◆' : '○'} ${text}` });
   function standingWeightLine(f) {
     const w = Game.standingWeights(f);
     const parts = [];
@@ -801,8 +801,8 @@
     const ri = RANKS.findIndex((r) => r.name === SG.rank), rankOk = Game.rankIndex() >= ri;
     const cls = (SG.clauses || []).map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
     const done = (rankOk ? 1 : 0) + cls.filter((c) => c.have >= c.need).length, all = 1 + cls.length;
-    // 조건 하나에 한 줄, 표시 ✓(갖춤) / □(아직). 조건 안의 「·」(최상급·평균 Lv52)와 갈리게 (12-05 검토). 머리 칩의 수는 조건 수, 줄 끝의 수는 용병단 수
-    const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '✓' : '□' }), ` ${text}`,
+    // 조건 하나에 한 줄, 표시 ◆(갖춤) / □(아직). 조건 안의 「·」(최상급·평균 Lv52)와 갈리게 (12-05 검토). 머리 칩의 수는 조건 수, 줄 끝의 수는 용병단 수
+    const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '◆' : '□' }), ` ${text}`,
       extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
     return el('div', { class: 'seal-gate small' },
       el('div', { class: 'chips' },
@@ -1035,7 +1035,7 @@
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
       // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
       challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
-        `영입 난이도 ${'★'.repeat(challenge.tier)}${'☆'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
+        `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
         : STARTER_DIFFICULTY[key] ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', text: `창설 난이도 ${STARTER_DIFF_NAMES[STARTER_DIFFICULTY[key]]}` })) : null,
       // 단별 합류 보상 (CAPTAIN_MERIT, plan v2.3 — 꺼져 있으면 안 보임): 과제를 쫓기 전에 보이게
       CAPTAIN_MERIT.on && challenge && cs.status !== 'joined' && cs.status !== 'lost' ? (() => {
@@ -1050,7 +1050,7 @@
           // 최대형(적대 요구) 조건은 세력이 멸망해도 충족으로 남는다 (captains.js evalCond)
           const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : cd.min != null ? '세력이 멸망하면 영입 불가' : '세력이 멸망해도 충족'}` : c.text;
           return el('div', { class: unavailable ? 'bad' : c.ok ? 'good' : c.dead ? 'bad' : 'muted',
-            text: `${unavailable ? '×' : c.ok ? '✓' : c.dead ? '×' : '·'} ${text}` });
+            text: `${unavailable ? '×' : c.ok ? '◆' : c.dead ? '×' : '·'} ${text}` });
         })) : null,
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),

@@ -127,6 +127,19 @@ const BattleSym = (() => {
     embCache.set(key, out);
     return out;
   }
+  // 작은 회화풍 상징물의 어두운 선을 살린다. 안쪽만 밝히고 팀색 테두리는 가리지 않는다.
+  function drawBodyEmblem(c, cv, shape, x, y, radius, ratio, plate = true) {
+    const size = radius * ratio;
+    c.save();
+    bodyPath(c, shape, x, y, radius - (plate ? 1.5 : 0.5)); c.clip();
+    if (plate) {
+      c.fillStyle = 'rgba(244,219,174,0.40)';
+      c.fill();
+    }
+    c.imageSmoothingEnabled = true;
+    c.drawImage(cv, x - size / 2, y - size / 2, size, size);
+    c.restore();
+  }
   // 세력 문장 한 장 (새 캔버스, 그림이 없거나 아직 안 불러졌으면 null) — 외부 캔버스 용도
   function crest(f, px) {
     const src = emblemCanvas('ui/faction_crests', CRESTS.indexOf(f), px);
@@ -740,7 +753,7 @@ const BattleSym = (() => {
           c.lineWidth = 1.5; c.strokeStyle = DARK; c.stroke();
           const em = emblemOf(u), eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
           const eCv = em && dp >= 0.18 ? emblemCanvas(em.id, em.i, Math.round(R(u) * eK * scale)) : null;
-          if (eCv) { const es = rr * eK; c.save(); bodyPath(c, shape, x, y, rr - 0.5); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(eCv, x - es / 2, y - es / 2, es, es); c.restore(); }
+          if (eCv) drawBodyEmblem(c, eCv, shape, x, y, rr, eK, false);
         }
         const a = clamp(0.9 - age * 0.4, 0.3, 0.9) * clamp((dp - 0.35) / 0.5, 0, 1);
         if (a <= 0) { c.globalAlpha = 1; return; }
@@ -873,9 +886,7 @@ const BattleSym = (() => {
         if (shape === 'hex') { bodyPath(c, shape, x, y, r + 6.5); c.lineWidth = 1.5; c.strokeStyle = rgba(GOLD, 0.9); c.stroke(); }
         if (u.flash > 0) { bodyPath(c, shape, x, y, r); c.fillStyle = `rgba(255,255,255,${(0.75 * u.flash) / 0.18})`; c.fill(); }
         if (eCv) {
-          const es = r * eK;
-          c.save(); bodyPath(c, shape, x, y, r - 0.5); c.clip();
-          c.imageSmoothingEnabled = true; c.drawImage(eCv, x - es / 2, y - es / 2, es, es); c.restore();
+          drawBodyEmblem(c, eCv, shape, x, y, r, eK);
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
         if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);

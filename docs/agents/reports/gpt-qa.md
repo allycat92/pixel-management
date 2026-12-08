@@ -11432,3 +11432,29 @@ A 최대 실제 카드 별:  battle/R0 10 [9–12.6] (43); battle/R1 10 [10–13
 
 - 동일 24시드·크기 2: `attuned` 13→18승, `lost` 18→3, `skeptic` 13→3. 추가로 `impatient` −39.3%·14→6, `squeamish` −37.8%·14→4, `warhate` −36.1%·12→7. `guardian`은 호위 +22.5%·14→21, `brave`는 사냥 +30.2%·14→20.
 - 60종×2의 피해·회복·팀 피해·승수와 8,192명 분포는 [집계 JSON](../../../tools/sim/measure/d27-results.json). 한 명 Lv40 전사, 고정 파티와 맞는 의뢰 조건에서의 결과다. 상태·경제·역할 특성을 전투 피해 감소 또는 0만으로 나쁜/무효 특성이라고 분류하지 않는다. 굴림에서 양쪽 구원한 21짝만 보면 차이 중앙 −43일이지만, 다른 27짝의 엔딩까지 설명하는 수치는 아니다.
+
+## G76 — REVIEW (견본)
+
+- 제패 엔딩 견본 1장 납품: `art-inbox` `0d6f35c03b1dd932143138a7aaebb85e84094dc3`, [구원·어둠·제패 480×270 비교](https://github.com/allycat92/pixel-management/blob/0d6f35c03b1dd932143138a7aaebb85e84094dc3/art/inbox/review/g76_compare.png).
+- 원본 1536×864·불투명·48색. `process.py` 개별 게임 변환으로 480×270·48색 확인. 수도 계단 위의 큰 민무늬 깃발과 깃발 내려놓는 사절이 분리돼 보인다. 원화·등록본의 화풍을 참고하되 인물이나 장면은 옮겨 붙이지 않았다.
+- 영지·세력에 공통으로 쓰는 장면이라 큰 깃발에 문장 없음. 게임 코드·assets 변경 없음. 해방·패권의 시대는 견본 판정 전 대기.
+
+## 정찰 P2 — 영입 갈림길 선택 전 이탈 안내 (2026-12-08, Claude 검토 제안)
+
+- 기준 `470b9e1`, 스카우팅 켠 시험판. **기본으로 켜기 전에 수정 권고.** 격리한 D100 저장에서 엘리노어(`saintknight`), 레오폴트(`purifier`), 테무르(`khan`), 우르그(`titan`)를 이 순서로 `pursuing`, `ch:1`, `pAt:93`, `evAt:100`에 놓고 각 대장에게 실제 `capEventStep`을 실행한다.
+- 실제 접수대 카드 콜백을 DOM 대역으로 실행: 우르그가 두 카드에 나오고, 하나는 엘리노어만, 다른 하나는 레오폴트만 떠난다고 한다. 어느 카드에서 확정해도 두 명 모두 즉시 떠나며, 맞수가 아닌 테무르는 영입 가능 상태로 남는다. 이야기 대화도 첫 갈림길만 보여 다른 선택을 누락하고 이름 없이 이탈을 안내한다. 브라우저 실화면·자연 플레이 빈도는 미확인.
+- 수정 제안: 접수대와 이야기 대화가 선택 시 실제로 이탈할 **활성 직계 맞수 전원**을 같은 기준으로 계산해 확정 전에 이름을 보인다. 겹치는 갈림길에서도 가능한 대장마다 선택 경로를 하나씩 제공하되, 같은 카드에 있다는 이유로 호환 대장을 이탈시키지 않는다. 위 네 명으로 실제 합류 결과/확정 글 일치를 회귀 시험하고 390px에서 두 진입로를 확인한다.
+- 근거: [갈림길 묶기](https://github.com/allycat92/pixel-management/blob/470b9e154048046e7eed77adbbd65aa757535cc1/js/scout.js#L923-L932) · [접수대](https://github.com/allycat92/pixel-management/blob/470b9e154048046e7eed77adbbd65aa757535cc1/js/ui-tabs.js#L1207-L1222) · [대화](https://github.com/allycat92/pixel-management/blob/470b9e154048046e7eed77adbbd65aa757535cc1/js/ui.js#L1242-L1260) · [합류](https://github.com/allycat92/pixel-management/blob/470b9e154048046e7eed77adbbd65aa757535cc1/js/captains.js#L502-L518). 합류 7일/10일은 별개 밸런스 결정으로 이 제안에서 변경하지 않는다.
+
+## G76 — REVIEW (나머지)
+
+- `art-inbox 285efd9f723ce16f2ed95a978d61d1fd1ab08295`: 해방·패권 엔딩 삽화 2장과 [다섯 엔딩 비교](https://github.com/allycat92/pixel-management/blob/285efd9f723ce16f2ed95a978d61d1fd1ab08295/art/inbox/review/g76_compare2.png) 납품. 제패 견본 원본은 그대로.
+- 두 원본 모두 불투명 1536×864·48색. 공식 `process.py` 이벤트 처리로 480×270·48색 확인. 해방의 성문과 앞줄 늑대기, 패권의 문 앞 찢긴 늑대기와 골목을 떠나는 단원을 게임 크기로 확인했다.
+- 비교의 위는 구원·어둠·제패, 아래는 해방·패권. 변환 검수만 했으며 게임 코드·자산 등록은 하지 않았다. 세 장 등록과 최종 판정은 총괄에 넘긴다.
+
+## C37 — 기호 보기 작은 크기 가독성 (2026-12-08)
+
+- **전투:** 회화풍 상징물 뒤에 밝은 판을 깔고 팀색 테두리 안쪽으로만 잘랐다. 기존 역할 기호 폴백, 단계 점, 상태 칩은 그대로. **HUD·단추:** 기존 128px 아틀라스에서 칸별 64→32px 판을 런타임에 미리 만들고 화면 픽셀 수에 맞춰 재사용한다. 큰 표시·로드/캔버스 실패는 기존 경로. 게임 이미지 파일은 추가하지 않았다.
+- 소식·일지의 ☾/☀/✦는 화면에서 [밤]/[아침]/[결말], 충족 표시는 ◆, 영입 난이도의 빈 별은 □. 저장된 소식 원문이나 영입·전투 규칙은 안 바뀐다. 폰 상단바와 상태 칩 아틀라스는 범위 밖.
+- 1280×900, DPR 1, 새 브라우저 프로필로 전후 확인. 시드 37058 「고블린 무리 퇴치」: 같은 전투 관전 UI에 상징물 12종(아군 6·적 6) 검수용 편성을 넣어 비교, 전투 해시 3397936599 동일. 실제 HUD 15px 4개, 15/38px 캐시판·65px 원본 경로 확인. 일지 입력 3줄, D58 접수대 조건·별 표기 확인. 전후 캡처 8장(각 55KB 이하): [전투 전](shots/C37/before-battle.jpg)·[후](shots/C37/after-battle.jpg), [HUD 전](shots/C37/before-hud.jpg)·[후](shots/C37/after-hud.jpg), [일지 전](shots/C37/before-log.jpg)·[후](shots/C37/after-log.jpg), [접수대 전](shots/C37/before-recruit.jpg)·[후](shots/C37/after-recruit.jpg). 콘솔 오류 0.
+- `node --check` 변경 3파일·`git diff --check` 통과, `node tools/sim/battle.js 100` 불일치 0/400, 진형 405+81 통과, `node tools/fxpreview/check.js` 통과. `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` 여섯 관문 모두 기준과 같음(끔 `c2d43f76`, 자질 `343e3c10`, 굴림 pace `54ed40ed`, 둘 다 `22c8c681`, 전투 `79555ddd`, 전투 pace `a113fa70`).
