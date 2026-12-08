@@ -11458,3 +11458,9 @@ A 최대 실제 카드 별:  battle/R0 10 [9–12.6] (43); battle/R1 10 [10–13
 - 소식·일지의 ☾/☀/✦는 화면에서 [밤]/[아침]/[결말], 충족 표시는 ◆, 영입 난이도의 빈 별은 □. 저장된 소식 원문이나 영입·전투 규칙은 안 바뀐다. 폰 상단바와 상태 칩 아틀라스는 범위 밖.
 - 1280×900, DPR 1, 새 브라우저 프로필로 전후 확인. 시드 37058 「고블린 무리 퇴치」: 같은 전투 관전 UI에 상징물 12종(아군 6·적 6) 검수용 편성을 넣어 비교, 전투 해시 3397936599 동일. 실제 HUD 15px 4개, 15/38px 캐시판·65px 원본 경로 확인. 일지 입력 3줄, D58 접수대 조건·별 표기 확인. 전후 캡처 8장(각 55KB 이하): [전투 전](shots/C37/before-battle.jpg)·[후](shots/C37/after-battle.jpg), [HUD 전](shots/C37/before-hud.jpg)·[후](shots/C37/after-hud.jpg), [일지 전](shots/C37/before-log.jpg)·[후](shots/C37/after-log.jpg), [접수대 전](shots/C37/before-recruit.jpg)·[후](shots/C37/after-recruit.jpg). 콘솔 오류 0.
 - `node --check` 변경 3파일·`git diff --check` 통과, `node tools/sim/battle.js 100` 불일치 0/400, 진형 405+81 통과, `node tools/fxpreview/check.js` 통과. `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` 여섯 관문 모두 기준과 같음(끔 `c2d43f76`, 자질 `343e3c10`, 굴림 pace `54ed40ed`, 둘 다 `22c8c681`, 전투 `79555ddd`, 전투 pace `a113fa70`).
+
+## G77 — REVIEW (견본)
+
+- `art-inbox 452e0cc28fc41084747cac92a4ac1e0ac5a3e312`: 고블린 왕 그릭스(`boss_wheat.png`)와 잿빛 늑대왕 그레이모(`boss_wolfwood.png`). [기존 초상·전투 시트 비교](https://github.com/allycat92/pixel-management/blob/452e0cc28fc41084747cac92a4ac1e0ac5a3e312/art/inbox/review/g77_compare.png). 위 128px, 가운데 4배, 아래 초상 96px와 전투 시트 대기 칸 112px.
+- 두 원본 1024×1024 하드 알파. 공식 초상 후처리 128×128에서 그릭스 27색, 그레이모 30색. 붉은 눈 `#d6455d` 연속 픽셀은 각각 2·7, 3·12로 확인했다. 그릭스 금관·망토, 그레이모 갈기·흉터·송곳니는 게임 크기에서도 식별 가능. 그릭스 먼 쪽 눈은 96px에서 더 작아 알림 실화면 확인 권장.
+- 변환본 검수이며 게임 등록·전투 시트 변경 없음. 견본 판정 전에 나머지 10장은 그리지 않는다.
