@@ -11,7 +11,7 @@
 | Codex | GPT CLI (`codex`) | `docs/agents/CODEX_STANDING.md` | `agent/codex` | 코드(엔진·도구) 수정, 시험, 측정 |
 | Antigravity | Antigravity CLI + aseprite-mcp | `docs/agents/ANTIGRAVITY_STANDING.md` | `art-inbox` 의 `art/inbox/` (그림·판정) · `agent/antigravity` (그 밖의 보고) | **그림 전담 + 도트 애니메이션 헤드**(주인 2026-11-26) |
 | GPT (QA) | GPT (저장소를 읽고 쓰는 세션) | `docs/agents/GPT_QA_STANDING.md` | `agent/gpt-qa` | 플레이테스트·화면 QA·그림 교차 검수 |
-| Grok | Grok (저장소를 읽고 쓰는 세션, 영상 생성) | `docs/agents/GROK_STANDING.md` | `agent/grok` (영상은 `art/drafts/grok/`) | **애니메이션 메인 프로듀서**(주인 2026-11-29): 원본 영상·동작 검토·애니메이션 일감 배정 초안. 12-05 모션 보류 중에는 **12-07 예외로 길드 홀 관리 화면 애니메이션만**(`G78` 주점 주인 먼저) |
+| Grok | Grok (저장소를 읽고 쓰는 세션, 영상 생성) | `docs/agents/GROK_STANDING.md` | `agent/grok` (영상은 `art/drafts/grok/`) | **애니메이션 메인 프로듀서**(주인 2026-11-29), **12-08부터 글 일감 `L` 줄도**: 원본 영상·동작 검토·애니메이션 일감 배정 초안. 12-05 모션 보류 중에는 **12-07 예외로 길드 홀 관리 화면 애니메이션만**(`G78` 주점 주인 먼저) |
 
 ## 공통 규칙 (두 에이전트 모두)
 - **게임 브랜치 `claude/dot-fantasy-management-game-saupju` 에는 절대 푸시하지 않는다.**
