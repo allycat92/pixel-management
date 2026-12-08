@@ -157,6 +157,10 @@ button, input { font-family: inherit; font-size: inherit; }
 .hud-stat-label { font-size: 12px; color: var(--muted); }
 .hud-stat-val { font-size: 14px; font-weight: bold; color: var(--ink); font-variant-numeric: tabular-nums; }
 .hud-stat-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 좁은 화면 (QA Q64): 「수락 가능 6건 · 의뢰 탭에서 파견」처럼 뒤에 행동 안내가 붙는 줄이 잘리지 않게 두 줄까지 어절 단위로 접는다 */
+@media (max-width: 520px) {
+  .hud-stat-sub { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 .hud-ticker-wrap {
   display: flex; align-items: flex-start; gap: 8px;
   padding: 6px 9px; background: var(--inset); border: 1px solid var(--line); min-width: 0;
@@ -608,6 +612,14 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .boss-banner { background: #8f2d3a; color: #ffe0e0; }
 .dialog-portrait.boss { border-color: #b84a58; background: #2a1418; }
 .boss-row { padding: 4px 8px; }
+.boss-rise-list { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 2px; }   /* 같은 날 지역 보스 출현 요약 (QA Q64, js/ui.js openBossRiseSummary) */
+.boss-rise-row { display: flex; gap: 10px; align-items: center; padding: 6px 8px; background: var(--inset); border: 1px solid var(--line); border-left: 3px solid #b84a58; }
+.boss-rise-pic { flex: none; width: 56px; height: 56px; display: grid; place-items: center; background: #2a1418; border: 1px solid #b84a58; line-height: 0; overflow: hidden; }
+.boss-rise-face { width: 56px; height: 56px; object-fit: cover; image-rendering: pixelated; }
+.boss-rise-face.enemy-ic, .boss-rise-face.art-portrait { image-rendering: auto; }
+.boss-rise-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.boss-rise-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.boss-rise-name b { color: var(--gold); }
 .boss-row.done { border-color: var(--accent); }
 .q-defense { background: #5a6a7a; }
 
