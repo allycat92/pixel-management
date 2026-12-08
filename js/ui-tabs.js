@@ -352,14 +352,14 @@
   }
 
   // 영입 시험 칩 (§6.4.2 §10-2): 이 의뢰를 지금 보내 이기면 셀 대장만 (Game.capTrialHit — ★ 는 지금 기준). 넓힌 시험 1 처럼 모든 보통 카드가 맞는 대장은 빼고 (게시판 소음),
-  // 마지막 시험은 전원 무사 조건을 title 에 적는다 (칩은 전사 여부를 모름)
+  // 마지막 시험은 「쓰러지지 않고」 조건을 title 에 적는다 (칩은 쓰러질지 모름)
   function trialChip(c) {
     const hits = Game.capTrialOn() ? Game.capTrialHit(c).filter((h) => !h.relaxOnly) : [];
     if (!hits.length) return null;
     const nm = (k) => CAPTAINS[k].name;
     const why = hits.map((h) => {
       const sp = Game.capTrialSpec(h.key), cs = Game.state.captains[h.key], n = nm(h.key);
-      return h.last ? `이기고 전원 무사히 돌아오면 ${n}의 마지막 시험 「${sp.ch.title}」 통과 — ${sp.fee > 0 && !cs.feePaid ? '입단 준비금을 내면 합류' : '그날 합류'}`
+      return h.last ? `이기고 한 명도 쓰러지지 않으면 ${n}의 마지막 시험 「${sp.ch.title}」 통과 — ${sp.fee > 0 && !cs.feePaid ? '입단 준비금을 내면 합류' : '그날 합류'}`
         : `이기면 ${n}의 시험 「${sp.ch.title}」에 셉니다`;
     }).join('\n');
     return el('span', { class: 'chip small', title: why, text: `시험 · ${nm(hits[0].key)}${hits.length > 1 ? ` 외 ${hits.length - 1}` : ''}` });

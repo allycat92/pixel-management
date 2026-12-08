@@ -510,7 +510,7 @@ Object.assign(Game, {
     const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i], trial = this.capTrialOn();
     // 영입 시험 (§6.4.2): 마지막으로 센 의뢰의 결과 줄 + 마지막 장 뒤 대사. 「출격 없이」 다리 줄(capBridgeLine)은 쓰지 않는다
     const lines = !ch ? [] : trial ? [...(cs.tRes ? [this.capTrialLine(key, i)] : []), ...ch.after] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
-    const note = !trial ? '' : !auto ? '(마지막 시험 통과 — 맞이함)' : cs.tClr === s.day ? '(마지막 시험 통과 — 그날 합류)' : '(마지막 시험 통과)';
+    const note = !trial ? '' : !auto ? '(마지막 시험 통과 — 맞이함)' : cs.hold ? '(마지막 시험 통과 — 맞수가 떠나 합류)' : cs.tClr === s.day ? '(마지막 시험 통과 — 그날 합류)' : '(마지막 시험 통과)';
     delete cs.hold;
     delete cs.evAt;
     cs.ch = C.chapters.length;
@@ -520,6 +520,8 @@ Object.assign(Game, {
     if (!auto) {
       // 단추로 맞이함: 맞수를 바로 떠나보낸다 (다음 날 checkCaptains 를 기다리지 않게 — 같은 떠남 고리)
       Object.entries(s.captains).forEach(([k, c]) => { if (c.status === 'pursuing') { const by = this.apartBlocker(k); if (by) this.apartLeave(k, by); } });
+      // 영입 시험: 맞수가 모두 떠나 기다릴 것이 없어진 멈춘 대장은 그 순간 합류 (「클리어 즉시 영입」 — 다음 날 checkCaptains 를 기다리지 않음)
+      if (trial) this.capTrialFreed();
       this.saveManagement();
     }
     return s.captains[key].status === 'joined';
@@ -576,7 +578,7 @@ Object.assign(Game, {
     if (m === 'regionTypeOwner') return reg || typ || (!!sp.province && c.issuer === this.owner(sp.province));
     return reg || typ;
   },
-  // 이 출격이 지금 단계 시험에 맞는가: 0 아님 · 1 맞음 · 2 넓힘으로 맞음. 마지막 시험은 ★ (출격 때 굳힌 기준 + test.star) 도 본다 (전원 무사는 capTrialWin)
+  // 이 출격이 지금 단계 시험에 맞는가: 0 아님 · 1 맞음 · 2 넓힘으로 맞음. 마지막 시험은 ★ (출격 때 굳힌 기준 + test.star) 도 본다 (쓰러진 단원은 capTrialWin)
   capTrialFits(key, cs, c, refStar, startDay, day) {
     const E = SCOUT_RULES.capEvent;
     if (!cs || cs.status !== 'pursuing' || cs.hold || cs.tAt == null || cs.tDone != null || cs.tClr != null) return 0;
@@ -594,7 +596,8 @@ Object.assign(Game, {
       && ((CAPTAINS[k] && CAPTAINS[k].chapters) || []).length > (cs.ch || 0) && !this.capStoryOut(k); });
   },
   // resolveMission 이 trackMission 바로 뒤에 부른다 — 세기만 한다 (대화·단계 넘김·합류는 같은 날 checkCaptains 의 capTrialDaily)
-  capTrialWin(mission, won, deaths) {
+  // downs: 그 출격에서 쓰러진 직속 단원 수 (전투 모드 fate 1 · 굴림 판정은 다치거나 전사한 단원 — 전사도 포함)
+  capTrialWin(mission, won, downs) {
     const s = this.state, E = SCOUT_RULES.capEvent, c = mission.contract;
     if (!this.capTrialOn() || !this.capTrialPlain(c)) return;
     const refStar = mission.refStar != null ? mission.refStar : this.boldStar();
@@ -605,11 +608,12 @@ Object.assign(Game, {
     }
     hits.forEach(([k, f]) => {
       const cs = s.captains[k], sp = this.capTrialSpec(k), C = CAPTAINS[k];
-      if (sp.last && (!won || (E.test && E.test.noDeath && deaths > 0))) {
-        // 마지막 시험 실패: 진척·넓힘 시계 그대로, 다음 출격에서 다시
+      if (sp.last && (!won || (E.test && E.test.noDown && downs > 0))) {
+        // 마지막 시험 실패: 진척·넓힘 시계 그대로, 다음 출격에서 다시. 까닭 (패배 / 이겼지만 쓰러진 단원) 을 적는다
         cs.tf = (cs.tf || 0) + 1;
         if (won) cs.tfD = (cs.tfD || 0) + 1;
-        this.log(`${C.name}${josa(C.name, '이', '가')} 고개를 저었습니다 — 마지막 시험 「${sp.ch.title}」${josa(sp.ch.title, '은', '는')} 그대로입니다 (실패 ${cs.tf}번, 다음 출격에서 다시).`, 'bad');
+        const why = won ? `이겼지만 ${downs}명이 쓰러짐` : '패배';
+        this.log(`${C.name}${josa(C.name, '이', '가')} 고개를 저었습니다 — 마지막 시험 「${sp.ch.title}」${josa(sp.ch.title, '은', '는')} 그대로입니다 (${why} · 실패 ${cs.tf}번, 다음 출격에서 다시).`, 'bad');
         return;
       }
       if (!won) return;   // 시험 1 은 진 출격을 무시한다
@@ -620,7 +624,8 @@ Object.assign(Game, {
       if (cs.tp >= sp.need) { cs.tDone = s.day; if (f === 2) cs.tRxS = (cs.tRxS || 0) + 1; }
     });
   },
-  // 게시판·봇: 지금 이 의뢰를 보내 이기면 셀 대장들 [{ key, last, relaxOnly }] (★ 는 지금 길드 기준 — 출격 때 굳히는 값과 같음). relaxOnly: 넓힌 시험 1 (모든 보통 카드가 맞음 — 칩 없음)
+  // 게시판·봇: 지금 이 의뢰를 보내 이기면 셀 대장들 [{ key, last, relaxOnly }] (★ 는 지금 길드 기준 — 출격 때 굳히는 값과 같음). relaxOnly: 넓힌 시험 1 (모든 보통 카드가 맞음 — 칩 없음,
+  // 「맞음」 카드도: 넓힌 뒤 몇 장에만 칩이 붙으면 그 카드만 센다고 읽힌다)
   capTrialHit(c) {
     const s = this.state;
     if (!this.capTrialOn() || !this.capTrialPlain(c)) return [];
@@ -628,8 +633,8 @@ Object.assign(Game, {
     return this.capTrialKeys().map((k) => {
       const f = this.capTrialFits(k, s.captains[k], c, ref, s.day, s.day);
       if (!f) return null;
-      const last = this.capTrialSpec(k).last;
-      return { key: k, last, relaxOnly: f === 2 && !last };
+      const sp = this.capTrialSpec(k);
+      return { key: k, last: sp.last, relaxOnly: !sp.last && sp.relaxed };
     }).filter(Boolean);
   },
   capTrialFee(key) {
@@ -653,9 +658,11 @@ Object.assign(Game, {
     if (!sp) return '';
     const what = this.capTrialWhat(sp), relaxed = what === '어느 의뢰든';
     if (!sp.last) return `${this.capTrialName(sp)} 「${sp.ch.title}」: ${what} ${sp.need}건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다).`;
-    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로, 한 명도 잃지 않고 ${sp.need}건 이기세요. 통과하는 날 바로 합류합니다.`;
+    const nd = SCOUT_RULES.capEvent.test && SCOUT_RULES.capEvent.test.noDown ? ' 한 명도 쓰러지지 않고' : '';
+    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로,${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`;
   },
-  // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 / 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 전원 무사 귀환 · 통과하는 날 합류」
+  // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 /
+  // 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류」
   capTrialText(key) {
     const sp = this.capTrialSpec(key);
     if (!sp) return '';
@@ -663,7 +670,8 @@ Object.assign(Game, {
     if (sp.last) {
       out.push(sp.relaxed ? '어느 의뢰든' : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
       out.push(`기준 ★${sp.star} 이상`);
-      if (E.test && E.test.noDeath) out.push('전원 무사 귀환');
+      if (E.test && E.test.noDown) out.push('한 명도 쓰러지지 않고');
+      out.push('시험을 낸 날부터 보낸 출격만');
       if (!sp.relaxed) out.push('통과하는 날 합류');
     } else {
       out.push(this.capTrialWhat(sp, '또는'));
@@ -727,7 +735,9 @@ Object.assign(Game, {
         if (cs.tDone == null && E.relax != null && E.match !== 'any' && s.day - cs.tAt >= E.relax && cs.tRn !== cs.ch) {
           const sp = this.capTrialSpec(key);
           cs.tRn = cs.ch;
-          this.log(`${nm}: 어디서 싸우든 좋아, 실력만 보여 줘 — 시험 「${sp.ch.title}」${josa(sp.ch.title, '이', '가')} 넓어졌습니다 (이제 어느 의뢰든${sp.last ? `, 기준 ★ 이상${E.test && E.test.noDeath ? ' · 전원 무사 귀환' : ''}이면` : ' 이기면'} 셉니다).`, 'event');
+          // 서술만 (대장마다 말투가 달라 따옴표 대사를 넣지 않는다)
+          const rule = sp.last ? `기준 ★ 이상으로${E.test && E.test.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
+          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 이제 어느 의뢰든 ${rule} 셉니다.`, 'event');
         }
         return;
       }
@@ -749,6 +759,11 @@ Object.assign(Game, {
     if (pend) Object.assign(pend, rep); else s.pendingReports.push(rep);
     return false;
   },
+  // 떠남 고리 뒤 (수동 맞이하기·준비금): 시험 중인 맞수가 남지 않은 멈춘 대장을 바로 합류시킨다 (영입 시험만)
+  capTrialFreed() {
+    if (!this.capTrialOn()) return;
+    this.capEventHeld().forEach((k) => { if (this.state.captains[k].status === 'pursuing' && !this.capEventRivals(k).length) this.capEventJoin(k, true); });
+  },
   // 갈림길 대화: fork = 멈춘(마지막 시험을 통과한) 대장만
   capTrialForkReport(key, held, rest) {
     const nmOf = (ks) => this.apartText(ks), hn = nmOf(held), lines = [];
@@ -761,7 +776,7 @@ Object.assign(Game, {
       lines.push([null, `한 명을 맞이하면 나머지${rest.length ? `(${nmOf(rest)} 포함)` : ''}는 떠납니다.`]);
     }
     return { special: 'dialog', captain: held[0] || key, capFork: 1, title: `갈림길 — ${nmOf([...held, ...rest])}`, fork: held.slice(), lines,
-      foot: '여기서 맞이하거나, 나중에 접수대 탭 맨 위 「이 대장을 맞이하기」 (금화 없음). 맞이하는 순간 합류합니다.' };
+      foot: '여기서 맞이하거나, 나중에 접수대 탭 맨 위에서 「이 대장을 맞이하기」를 누르세요 (금화 없음). 맞이하는 순간 합류합니다.' };
   },
   // 입단 준비금 (T3, 기본 0 = 꺼짐): 시험 중 언제든 미리 낼 수 있다. 마지막 시험을 이미 통과했으면 내는 순간 합류 (맞수가 시험 중이면 갈림길)
   capTrialPay(key) {
@@ -777,6 +792,7 @@ Object.assign(Game, {
       cs.tClr = s.day;
       this.capTrialClear(key, cs);
       Object.entries(s.captains).forEach(([k, c]) => { if (c.status === 'pursuing') { const by = this.apartBlocker(k); if (by) this.apartLeave(k, by); } });
+      this.capTrialFreed();
     }
     this.saveManagement();
     return true;

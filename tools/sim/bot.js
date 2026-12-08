@@ -237,8 +237,12 @@ const scoutOrder = (G) => (a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo 
 function scoutBot(G, st, mode, k) {
   const s = G.state, order = scoutOrder(G);
   // (P2 엔진 B) 대장 영입 이벤트의 갈림길: 맞수가 함께 멈추면 먼저 pursuing 이 된 쪽을 맞이한다 (같으면 키 순서, 난수 없음 — §6.4.1)
-  const capPick = G.capEventBotPick();
-  if (capPick && G.capEventJoin(capPick)) st.n.capPick = (st.n.capPick || 0) + 1;
+  // 영입 시험 (§6.4.2): 서로 다른 갈림길에서 멈춘 대장을 하루에 모두 맞이한다 (갈림길마다 하루씩 밀리지 않게 — 검토 12-08)
+  let capPick;
+  do {
+    capPick = G.capEventBotPick();
+    if (capPick && G.capEventJoin(capPick)) st.n.capPick = (st.n.capPick || 0) + 1; else capPick = null;
+  } while (capPick && G.capTrialOn && G.capTrialOn());
   // (§6.4.2) 입단 준비금 (기본 0 = 꺼짐): 금고가 feeBotK × 준비금 이상이면 키 순서로 낸다 (난수 없음)
   if (G.capTrialOn && G.capTrialOn()) {
     Object.keys(s.captains || {}).forEach((key) => {
