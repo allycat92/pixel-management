@@ -12274,3 +12274,234 @@ D300+ 최댓값: 스카우팅 1 D329 UTF-8 199,934 B. 2바이트/JS 코드 단�
 보충의 D300+ 최고 보수 크기도 350,902 B로, 정상판 최고(352,300 B)보다 작았다. 재현은 `node tools/sim/measure/d32_node.cjs off 8 1 /tmp/d32-extension 400 measure past-salvation` (스카우팅 3과 반복 1–5, 각 무계측 0회차는 `control`; `d32_summary.py /tmp/d32-extension --subset off:8 scout:3`).
 
 **일치 확인:** 기본 16개 시나리오의 80회와 무계측 16회에서 봇 결과 및 순서 있는 귀환·전투 기록 MD5 불일치 0. CPU 프로파일 두 판과 D400 보충 두 판의 계측/무계측 비교도 불일치 0.
+
+## D33 — 브라우저 긴 작업 원인
+
+**측정 커밋: `90ca4199a3525afa71d48e13c2990e43d1466d53`.** Chromium 158, 1280×900, 같은 클라우드에서 각 판을 새 컨텍스트에 차례로 열었다. D329는 저장된 토벌전만 재생했다(해시 `2796951644` 유지), D300부터는 실제 「다음 날」을 열 번 누르고 필요한 보고를 닫았다. CDP V8 Profiler(1ms 요청)와 DevTools Timeline의 Long Task, 렌더러 스레드 CPU 시간(`tdur`)을 성능 표시를 기준으로 맞췄다. 50ms 이상만 집계. 일반 동작을 재현했고 게임 코드·판정·저장 규칙은 바꾸지 않았다.
+
+표의 **샘플 ms**는 해당 호출 스택에 관측이 머문 자기/포함 벽시계 추정치다. 네이티브 호출에서 기다리는 동안도 같은 JS 호출이 보이므로 **함수가 CPU를 그만큼 썼다는 뜻이 아니다**. 실제 스레드 CPU는 별도 열의 Trace `RunTask.tdur`. 재생 표는 첫 판정 틱을 0으로, 「다음 날」 표는 열 번 클릭 묶음 시작을 0으로 했다. 음수는 전투가 움직이기 전, `—`는 매칭되는 표본이나 Trace 시간 없음.
+
+### 원인
+
+**수 초 멈춤의 주원인은 전투 계산이 아니라 연출·보고에 쓰는 캔버스의 동기 픽셀 읽기(`getImageData`) 대기였다.** D329 기호 ×1의 9,810ms 태스크에서 렌더러 CPU는 102.7ms였고, CDP 스택은 보고용 색칠의 `recolorKeys`에 약 9.67초 머물렀다. 그보다 앞서 재생 중 8,077ms(스레드 CPU 46.5ms)는 `opaqueBox`에 걸렸다. 9.8초 태스크는 재생 종료와 보고서 생성이 같은 프레임 콜백 안에서 이어진 경우이고, 8.1초 태스크는 재생 도중이었다. 시작에서도 배경 밝기(`groundLum`)를 읽었다. 따라서 첫 전투 준비 한 번만의 비용도, 기호 보기에서만 생기는 비용도 아니다.
+
+같은 경기를 ×4로 한 번 더 돌려 Canvas API 호출을 직접 잰 결과, `getImageData` 98회에 총 **14,432.9ms**가 걸렸다. 그중 단일 호출은 보고 초상 `recolorKeys`(`js/sprites.js:238`) 5,433.4ms, 캐릭터 경계 `opaqueBox`(`js/battle.js:3053`) 2,521.0/1,837.9/1,777.2ms, 배경 밝기 `groundLum`(`js/battle.js:3154`) 1,188.4ms, 길드 홀 전신 `standee`(`js/sprites.js:373`) 695.0ms였다. 반면 같은 회차의 `drawImage` 4,901회 합 138.4ms, `putImageData` 37회 합 0.7ms. 호출 시간을 직접 감쌌을 뿐 원본 호출은 그대로 실행했고 같은 전투 해시로 끝났다. 빈 페이지 45초에는 긴 작업이 없었다. **읽기 호출을 기다렸다는 것까지 확인했으며**, GPU·래스터·호스트 스케줄링 중 하부 원인과 일반 실기기에서의 빈도는 이 실험으로 단정하지 않는다. 그림 ×1이 기호 ×1보다 짧았던 것은 각각 한 번의 표본으로, 그림 보기가 일반적으로 더 빠르다는 뜻은 아니다.
+
+**다음 날과 보고 창은 분리해서 봐야 한다.** D300→310에서 28개 중 12개가 「다음 날」 클릭 구간(합 1,858ms), 16개가 보고 닫기·클릭 사이(합 2,887ms)였다. 클릭 구간의 가장 긴 489ms는 스레드 CPU 14.7ms였고 `recolorKeys`·`standee`에 샘플 대부분이 걸렸다. 반면 D304→305의 215ms 작업은 CPU 182.6ms였으며 `Battle.run` 포함 122.9ms와 UI 약 78ms가 관측됐다. 클릭 구간 전체에서 겹치지 않도록 먼저 분류한 샘플 벽시계 비중은 캔버스·그림 59.8%, UI·보고 17.2%, 전투 14.9%, 저장 0.3%, 기타 7.8%였다. 호출 중 대기를 포함한 비중이지 CPU 비율은 아니다.
+
+**큰 전투에서도 반복됐다.** 정확히 30명·6부대인 기본 시드 1 D95 「교단의 달빛 샘 거점 탈환」(공성, 해시 `1500297787`)은 재생 중 최장 10,072ms, 스레드 CPU 135.7ms였다. 최상위는 기호 보기에서도 제복색을 준비하는 `Art.recolorCanvas`(`js/art.js:200`)였다. 29명·6부대 섬멸 지원 D45에서도 보고서가 열릴 때 `recolorKeys`로 9,394ms(스레드 CPU 96.8ms)가 재현됐다. 즉 D329 전용 문제도 아니다.
+
+### 비교
+
+| 판 | 시간 | 긴 작업 수/최장(ms) | 최장 태스크 스레드 CPU(ms) | RAF 최대(ms) |
+|---|---:|---:|---:|---:|
+| D329 기호 ×1 | 62.52초 | 20 / 9810.0 | 102.7 | 9799.7 |
+| D329 기호 ×4 | 17.95초 | 14 / 5227.0 | 83.8 | 5216.5 |
+| D329 그림 ×1 | 32.63초 | 43 / 4919.0 | 108.2 | 4916.6 |
+| D300 다음 날 ×10 | 6.32초 | 28 / 489.0 | 14.7 | 500.0 |
+| D95 거점 탈환 기호 ×1 (30명/6부대) | 50.44초 | 17 / 10072.0 | 135.7 | 10066.3 |
+| D45 섬멸 지원 기호 ×1 (29명/6부대) | 48.43초 | 17 / 9394.0 | 96.8 | 9399.5 |
+| 빈 페이지 | 45.01초 | 0 / — | — | 66.6 |
+| D329 기호 ×4 · 캔버스 직접 계측 | 18.83초 | 13 / 5538.0 | 85.1 | 5533.1 |
+
+### D329 기호 ×1
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -4.288 | 시작 전 | 54.0/25.1 | `requestAnimationFrame (native/unknown)` 0.1/0.1 |
+| -4.189 | 시작 전 | 1521.0/312.9 | `groundLum js/battle.js:3151` 1148.8/1148.8; `render js/ui.js:1880` 46.9/1432.4; `background js/battle.js:410` 37.3/53.1 |
+| -2.543 | 시작 전 | 844.0/38.0 | `standee js/sprites.js:337` 818.6/818.6; `(anonymous) js/scene.js:360` 1.1/1.1; `draw js/scene.js:345` 1.1/822.9 |
+| -1.335 | 시작 전 | 114.0/11.8 | `standee js/sprites.js:337` 96.8/106.7; `recolorKeys js/sprites.js:237` 9.8/9.8; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| -1.203 | 시작 전 | 107.0/82.1 | `emblemCanvas js/battle_symbols.js:111` 60.7/60.7; `standee js/sprites.js:337` 17.1/24.8; `recolorKeys js/sprites.js:237` 7.7/7.7 |
+| -1.095 | 시작 전 | 1093.0/20.6 | `standee js/sprites.js:337` 1038.9/1050.8; `recolorKeys js/sprites.js:237` 11.9/11.9; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| -0.000 | 첫 틱 | 181.0/11.3 | `standee js/sprites.js:337` 169.0/173.5; `recolorKeys js/sprites.js:237` 4.4/4.4; `requestAnimationFrame (native/unknown)` 1.3/1.3 |
+| +0.182 | 재생 중 | 91.0/5.8 | `standee js/sprites.js:337` 85.2/87.4; `recolorKeys js/sprites.js:237` 2.2/2.2; `drawPerson js/scene.js:205` 1.1/88.5 |
+| +0.297 | 재생 중 | 364.0/10.3 | `standee js/sprites.js:337` 351.6/354.5; `spot js/scene.js:72` 3.0/3.0; `recolorKeys js/sprites.js:237` 2.9/2.9 |
+| +0.662 | 재생 중 | 116.0/9.9 | `standee js/sprites.js:337` 102.0/104.2; `recolorKeys js/sprites.js:237` 2.2/2.2; `(anonymous) js/battle_symbols.js:860` 2.2/4.3 |
+| +1.564 | 재생 중 | 3524.0/32.9 | `opaqueBox js/battle.js:3044` 3460.9/3460.9; `(anonymous) js/battle_symbols.js:860` 3.2/3.3; `draw js/battle_symbols.js:631` 1.0/4.3 |
+| +5.330 | 재생 중 | 1223.0/18.3 | `opaqueBox js/battle.js:3044` 1203.8/1203.8; `statusList js/battle_symbols.js:249` 3.7/3.7; `strike js/battle.js:1968` 0.7/0.7 |
+| +6.554 | 재생 중 | 150.0/10.2 | `opaqueBox js/battle.js:3044` 143.3/143.3; `(anonymous) js/battle.js:4182` 2.0/2.0; `nearestUnit js/battle.js:3133` 0.8/0.8 |
+| +8.614 | 재생 중 | 8077.0/46.5 | `opaqueBox js/battle.js:3044` 8027.3/8027.3; `requestAnimationFrame (native/unknown)` 3.1/3.1; `sheet js/art.js:103` 1.2/1.2 |
+| +18.216 | 재생 중 | 126.0/126.0 | `hitArea js/battle_symbols.js:1017` 2.1/2.1; `requestAnimationFrame (native/unknown)` 1.4/1.4; `(anonymous) js/battle_symbols.js:860` 1.3/1.3 |
+| +18.446 | 재생 중 | 6058.0/47.0 | `standee js/sprites.js:337` 5993.4/5993.4; `requestAnimationFrame (native/unknown)` 3.3/3.3; `drawBoard js/scene.js:178` 0.4/0.4 |
+| +25.230 | 재생 중 | 2826.0/21.3 | `opaqueBox js/battle.js:3044` 2789.8/2789.8; `replaceChildren (native/unknown)` 2.9/2.9; `pill js/battle_symbols.js:377` 2.5/2.5 |
+| +29.530 | 재생 중 | 6886.0/44.4 | `opaqueBox js/battle.js:3044` 6790.0/6790.0; `requestAnimationFrame (native/unknown)` 3.1/3.1; `tick js/battle_symbols.js:492` 0.6/0.6 |
+| +36.547 | 재생 중 | 606.0/8.2 | `opaqueBox js/battle.js:3044` 591.4/591.4; `tick js/battle_symbols.js:492` 0.4/0.4; `requestAnimationFrame (native/unknown)` 0.0/0.0 |
+| +48.379 | 결과 창 | 9810.0/102.7 | `recolorKeys js/sprites.js:237` 9668.9/9668.9; `smallAtlasUrl js/ui.js:101` 18.2/18.2; `clone js/sprites.js:431` 6.9/6.9 |
+
+### D329 기호 ×4
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.506 | 시작 전 | 1249.0/255.4 | `groundLum js/battle.js:3151` 928.3/928.3; `render js/ui.js:1880` 45.0/1171.0; `step js/battle.js:2135` 25.8/69.7 |
+| -2.160 | 시작 전 | 784.0/26.6 | `standee js/sprites.js:337` 766.9/766.9; `(anonymous) js/scene.js:378` 1.5/1.5; `requestAnimationFrame (native/unknown)` 1.5/1.5 |
+| -1.030 | 시작 전 | 88.0/11.7 | `standee js/sprites.js:337` 77.3/83.8; `recolorKeys js/sprites.js:237` 6.6/6.6; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| -0.922 | 시작 전 | 92.0/70.0 | `emblemCanvas js/battle_symbols.js:111` 48.6/48.6; `standee js/sprites.js:337` 17.8/21.1; `(anonymous) js/battle_symbols.js:718` 4.3/4.3 |
+| -0.829 | 시작 전 | 827.0/23.7 | `standee js/sprites.js:337` 801.0/803.5; `loop js/battle.js:4143` 3.2/9.3; `recolorKeys js/sprites.js:237` 2.6/2.6 |
+| +0.000 | 재생 중 | 179.0/12.7 | `standee js/sprites.js:337` 163.0/166.0; `recolorKeys js/sprites.js:237` 3.0/3.0; `steer js/battle.js:818` 2.3/2.3 |
+| +0.182 | 재생 중 | 183.0/9.1 | `standee js/sprites.js:337` 173.4/175.6; `recolorKeys js/sprites.js:237` 2.2/2.2; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +0.366 | 재생 중 | 131.0/16.3 | `standee js/sprites.js:337` 102.5/114.5; `recolorKeys js/sprites.js:237` 12.0/12.0; `opaqueBox js/battle.js:3044` 3.4/3.4 |
+| +0.499 | 재생 중 | 100.0/14.4 | `standee js/sprites.js:337` 82.9/85.1; `opaqueBox js/battle.js:3044` 5.7/5.7; `requestAnimationFrame (native/unknown)` 2.3/2.3 |
+| +0.968 | 재생 중 | 1951.0/21.4 | `opaqueBox js/battle.js:3044` 1927.0/1927.0; `draw js/battle_symbols.js:631` 1.4/2.5; `loop js/battle.js:4143` 1.1/1932.2 |
+| +3.502 | 재생 중 | 2482.0/31.3 | `opaqueBox js/battle.js:3044` 2448.6/2448.6; `step js/battle.js:2135` 1.7/1.7; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +6.251 | 재생 중 | 1421.0/18.7 | `opaqueBox js/battle.js:3044` 1408.2/1408.2; `drawBodyEmblem js/battle_symbols.js:131` 1.1/1.1; `(anonymous) js/battle_symbols.js:1114` 1.1/1.1 |
+| +7.673 | 재생 중 | 166.0/20.9 | `opaqueBox js/battle.js:3044` 150.1/150.1; `fitCanvas js/battle_symbols.js:619` 3.2/3.2; `hit js/battle_symbols.js:1081` 1.2/1.2 |
+| +9.085 | 결과 창 | 5227.0/83.8 | `recolorKeys js/sprites.js:237` 5149.4/5149.4; `smallAtlasUrl js/ui.js:101` 16.4/16.4; `openModal js/ui.js:1901` 3.8/8.7 |
+
+### D329 그림 ×1
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.373 | 시작 전 | 1338.0/207.1 | `groundLum js/battle.js:3151` 1070.7/1070.7; `render js/ui.js:1880` 41.9/1260.3; `step js/battle.js:2135` 18.7/39.9 |
+| -1.947 | 시작 전 | 904.0/37.0 | `standee js/sprites.js:337` 881.7/881.7; `(anonymous) js/scene.js:378` 2.8/2.8; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| -0.730 | 시작 전 | 94.0/13.5 | `standee js/sprites.js:337` 78.4/88.6; `recolorKeys js/sprites.js:237` 9.2/9.2; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| -0.618 | 시작 전 | 438.0/94.9 | `opaqueBox js/battle.js:3044` 300.9/300.9; `recolorCanvas js/art.js:200` 59.6/60.7; `standee js/sprites.js:337` 16.3/19.7 |
+| -0.176 | 시작 전 | 175.0/20.3 | `standee js/sprites.js:337` 142.6/144.8; `opaqueBox js/battle.js:3044` 8.8/8.8; `loop js/battle.js:4143` 3.4/22.5 |
+| -0.000 | 첫 틱 | 72.0/10.1 | `standee js/sprites.js:337` 48.6/53.3; `opaqueBox js/battle.js:3044` 13.1/13.1; `recolorKeys js/sprites.js:237` 4.7/4.7 |
+| +0.078 | 재생 중 | 77.0/14.2 | `opaqueBox js/battle.js:3044` 58.8/58.8; `tinted js/battle.js:2981` 4.5/4.5; `(anonymous) js/battle.js:3640` 3.0/3.0 |
+| +0.157 | 재생 중 | 57.0/6.1 | `standee js/sprites.js:337` 40.3/42.8; `opaqueBox js/battle.js:3044` 5.5/5.5; `recolorKeys js/sprites.js:237` 2.5/2.5 |
+| +0.214 | 재생 중 | 55.0/7.8 | `opaqueBox js/battle.js:3044` 50.8/50.8; `(anonymous) js/battle.js:3008` 2.2/2.2; `tinted js/battle.js:2981` 1.1/1.1 |
+| +0.404 | 재생 중 | 51.0/6.3 | `standee js/sprites.js:337` 34.1/36.3; `opaqueBox js/battle.js:3044` 8.8/8.8; `requestAnimationFrame (native/unknown)` 3.0/3.0 |
+| +0.515 | 재생 중 | 80.0/14.2 | `opaqueBox js/battle.js:3044` 68.3/68.3; `(anonymous) js/battle.js:4182` 1.5/1.5; `blit js/battle.js:2967` 1.3/1.3 |
+| +0.595 | 재생 중 | 53.0/7.9 | `opaqueBox js/battle.js:3044` 41.8/41.8; `(anonymous) js/battle.js:3008` 4.4/4.4; `tinted js/battle.js:2981` 3.2/3.2 |
+| +0.710 | 재생 중 | 61.0/5.1 | `opaqueBox js/battle.js:3044` 51.1/51.1; `(anonymous) js/battle.js:3840` 3.8/3.8; `drawTag js/battle.js:3813` 2.1/2.1 |
+| +0.882 | 재생 중 | 165.0/5.3 | `opaqueBox js/battle.js:3044` 161.2/161.2; `edgeOf js/battle.js:3000` 1.1/2.2; `tinted js/battle.js:2981` 1.1/1.1 |
+| +1.237 | 재생 중 | 136.0/5.3 | `opaqueBox js/battle.js:3044` 127.1/127.1; `(anonymous) js/battle.js:4182` 1.9/1.9; `requestAnimationFrame (native/unknown)` 0.3/0.3 |
+| +1.487 | 재생 중 | 139.0/3.5 | `opaqueBox js/battle.js:3044` 137.0/137.0; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| +1.687 | 재생 중 | 69.0/4.6 | `opaqueBox js/battle.js:3044` 65.5/65.5; `loop js/battle.js:4143` 1.1/67.4; `(anonymous) js/battle.js:3253` 0.8/0.8 |
+| +1.970 | 재생 중 | 392.0/4.4 | `opaqueBox js/battle.js:3044` 376.5/376.5; `(anonymous) js/battle.js:3335` 1.0/1.0; `requestAnimationFrame (native/unknown)` 0.4/0.4 |
+| +2.520 | 재생 중 | 238.0/4.8 | `opaqueBox js/battle.js:3044` 233.5/233.5; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +2.804 | 재생 중 | 95.0/5.7 | `opaqueBox js/battle.js:3044` 90.4/90.4; `requestAnimationFrame (native/unknown)` 2.3/2.3; `tinted js/battle.js:2981` 1.1/1.1 |
+| +2.970 | 재생 중 | 106.0/5.4 | `opaqueBox js/battle.js:3044` 100.8/100.8; `(anonymous) js/battle.js:4182` 1.2/1.2; `blit js/battle.js:2967` 1.0/1.0 |
+| +3.137 | 재생 중 | 133.0/3.7 | `opaqueBox js/battle.js:3044` 126.2/126.2; `requestAnimationFrame (native/unknown)` 0.1/0.1 |
+| +3.554 | 재생 중 | 424.0/6.3 | `opaqueBox js/battle.js:3044` 404.3/404.3; `gaitKind js/battle.js:2583` 0.9/0.9; `requestAnimationFrame (native/unknown)` 0.5/0.5 |
+| +3.988 | 재생 중 | 50.0/3.6 | `opaqueBox js/battle.js:3044` 47.0/47.0; `requestAnimationFrame (native/unknown)` 1.3/1.3; `(anonymous) js/battle.js:3008` 1.1/1.1 |
+| +4.187 | 재생 중 | 238.0/8.4 | `opaqueBox js/battle.js:3044` 227.7/227.7; `(anonymous) js/battle.js:4182` 1.8/1.8; `blit js/battle.js:2967` 0.5/0.5 |
+| +4.437 | 재생 중 | 64.0/3.4 | `opaqueBox js/battle.js:3044` 61.8/61.8; `draw js/battle.js:3507` 1.1/62.9; `requestAnimationFrame (native/unknown)` 0.8/0.8 |
+| +4.520 | 재생 중 | 88.0/2.8 | `opaqueBox js/battle.js:3044` 85.3/85.3; `(anonymous) js/battle.js:3640` 1.1/1.1; `requestAnimationFrame (native/unknown)` 0.5/0.5 |
+| +4.754 | 재생 중 | 291.0/7.1 | `opaqueBox js/battle.js:3044` 272.0/272.0; `requestAnimationFrame (native/unknown)` 2.5/2.5; `tinted js/battle.js:2981` 1.1/1.1 |
+| +5.337 | 재생 중 | 534.0/8.5 | `opaqueBox js/battle.js:3044` 503.5/503.5; `tinted js/battle.js:2981` 1.1/1.1; `tagOf js/battle.js:3795` 0.7/0.7 |
+| +5.987 | 재생 중 | 273.0/8.2 | `opaqueBox js/battle.js:3044` 264.7/264.7; `px js/battle.js:104` 1.1/1.1; `image js/art.js:96` 1.1/1.1 |
+| +6.297 | 재생 중 | 69.0/5.2 | `opaqueBox js/battle.js:3044` 63.8/63.8; `blit js/battle.js:2967` 2.3/2.3; `requestAnimationFrame (native/unknown)` 1.5/1.5 |
+| +6.420 | 재생 중 | 248.0/4.9 | `opaqueBox js/battle.js:3044` 242.7/242.7; `edgeOf js/battle.js:3000` 1.2/1.2; `(anonymous) js/battle.js:3727` 1.1/1.1 |
+| +6.770 | 재생 중 | 198.0/8.0 | `opaqueBox js/battle.js:3044` 192.5/192.5; `requestAnimationFrame (native/unknown)` 2.2/2.2; `blit js/battle.js:2967` 1.0/1.0 |
+| +7.120 | 재생 중 | 90.0/3.6 | `opaqueBox js/battle.js:3044` 86.9/86.9; `blit js/battle.js:2967` 1.1/1.1; `(anonymous) js/battle.js:3008` 1.1/1.1 |
+| +7.237 | 재생 중 | 87.0/3.2 | `opaqueBox js/battle.js:3044` 85.5/85.5; `requestAnimationFrame (native/unknown)` 1.2/1.2 |
+| +7.553 | 재생 중 | 406.0/8.5 | `opaqueBox js/battle.js:3044` 390.7/390.7; `requestAnimationFrame (native/unknown)` 1.6/1.6; `step js/battle.js:2135` 0.5/0.5 |
+| +8.170 | 재생 중 | 453.0/8.0 | `opaqueBox js/battle.js:3044` 439.8/439.8; `requestAnimationFrame (native/unknown)` 1.2/1.2 |
+| +8.653 | 재생 중 | 89.0/3.3 | `opaqueBox js/battle.js:3044` 86.5/86.5; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +8.970 | 재생 중 | 349.0/5.2 | `standee js/sprites.js:337` 335.8/335.8; `requestAnimationFrame (native/unknown)` 1.4/1.4; `updateView js/battle.js:3459` 0.0/0.0 |
+| +9.903 | 재생 중 | 1028.0/18.3 | `opaqueBox js/battle.js:3044` 976.4/976.4; `requestAnimationFrame (native/unknown)` 1.8/1.8; `gaitUpdate js/battle.js:2648` 1.1/1.1 |
+| +14.171 | 재생 중 | 4536.0/35.1 | `opaqueBox js/battle.js:3044` 4347.8/4347.8; `draw js/battle.js:3507` 1.9/4351.3; `arc js/battle.js:370` 1.1/1.1 |
+| +24.070 | 재생 중 | 56.0/50.4 | `loop js/battle.js:4143` 7.1/35.1; `draw js/battle.js:3507` 5.4/14.5; `(anonymous) js/battle.js:2343` 4.8/4.8 |
+| +24.220 | 결과 창 | 4919.0/108.2 | `recolorKeys js/sprites.js:237` 4654.1/4654.1; `smallAtlasUrl js/ui.js:101` 25.0/25.0; `setItem (native/unknown)` 8.2/8.2 |
+
+### D300 다음 날 ×10
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| +0.041 | D300 | 191.0/113.1 | `groundLum js/battle.js:3151` 67.1/67.1; `step js/battle.js:2135` 28.2/47.2; `run js/battle.js:2499` 15.9/64.1 |
+| +0.250 | D300 | 489.0/14.7 | `recolorKeys js/sprites.js:237` 304.8/304.8; `standee js/sprites.js:337` 158.8/463.6; `cell js/art.js:281` 20.9/20.9 |
+| +0.741 | D300 | 97.0/6.4 | `recolorKeys js/sprites.js:237` 89.7/89.7; `requestAnimationFrame (native/unknown)` 1.2/1.2; `draw js/battle_symbols.js:631` 1.1/1.3 |
+| +0.852 | 보고 닫기/날 사이 | 185.0/6.8 | `recolorKeys js/sprites.js:237` 177.1/177.1; `standee js/sprites.js:337` 3.3/180.4; `(anonymous) js/battle_symbols.js:1031` 1.1/1.1 |
+| +1.039 | 보고 닫기/날 사이 | 81.0/6.9 | `recolorKeys js/sprites.js:237` 72.6/72.6; `standee js/sprites.js:337` 2.2/74.8; `steer js/battle.js:818` 2.1/2.1 |
+| +1.149 | 보고 닫기/날 사이 | 254.0/6.3 | `recolorKeys js/sprites.js:237` 240.7/240.7; `standee js/sprites.js:337` 7.9/248.6; `requestAnimationFrame (native/unknown)` 2.4/2.4 |
+| +1.404 | 보고 닫기/날 사이 | 101.0/7.4 | `recolorKeys js/sprites.js:237` 90.6/90.6; `standee js/sprites.js:337` 4.0/94.6; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +1.516 | 보고 닫기/날 사이 | 211.0/5.7 | `recolorKeys js/sprites.js:237` 198.4/198.4; `standee js/sprites.js:337` 8.7/207.2; `requestAnimationFrame (native/unknown)` 3.5/3.5 |
+| +1.727 | 보고 닫기/날 사이 | 122.0/15.1 | `recolorKeys js/sprites.js:237` 106.8/106.8; `getBoundingClientRect (native/unknown)` 4.8/4.8; `focus (native/unknown)` 2.0/2.0 |
+| +1.972 | D301 | 207.0/149.1 | `run js/battle.js:2499` 30.2/90.3; `step js/battle.js:2135` 26.0/59.1; `groundLum js/battle.js:3151` 21.3/21.3 |
+| +2.192 | D301 | 185.0/7.1 | `recolorKeys js/sprites.js:237` 112.7/112.7; `standee js/sprites.js:337` 68.0/180.7; `requestAnimationFrame (native/unknown)` 3.6/3.6 |
+| +2.458 | 보고 닫기/날 사이 | 470.0/22.4 | `recolorKeys js/sprites.js:237` 445.0/445.0; `setItem (native/unknown)` 3.9/3.9; `clone js/sprites.js:431` 3.3/3.3 |
+| +3.039 | 보고 닫기/날 사이 | 53.0/2.1 | `standee js/sprites.js:337` 42.6/50.6; `recolorKeys js/sprites.js:237` 7.9/7.9; `requestAnimationFrame (native/unknown)` 1.7/1.7 |
+| +3.289 | D302 | 71.0/2.2 | `standee js/sprites.js:337` 61.1/68.9; `recolorKeys js/sprites.js:237` 7.7/7.7; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +3.520 | D304 | 215.0/182.6 | `step js/battle.js:2135` 51.9/92.7; `run js/battle.js:2499` 30.2/122.9; `groundLum js/battle.js:3151` 29.5/29.5 |
+| +3.746 | D304 | 146.0/6.3 | `standee js/sprites.js:337` 127.1/142.1; `recolorKeys js/sprites.js:237` 14.9/14.9; `requestAnimationFrame (native/unknown)` 3.2/3.2 |
+| +3.894 | D304 | 74.0/7.3 | `recolorKeys js/sprites.js:237` 60.6/60.6; `standee js/sprites.js:337` 9.0/69.9; `(anonymous) js/battle.js:4182` 1.1/1.1 |
+| +3.999 | 보고 닫기/날 사이 | 192.0/5.5 | `standee js/sprites.js:337` 188.3/189.4; `requestAnimationFrame (native/unknown)` 2.5/2.5; `recolorKeys js/sprites.js:237` 1.1/1.1 |
+| +4.192 | 보고 닫기/날 사이 | 74.0/6.5 | `recolorKeys js/sprites.js:237` 62.9/62.9; `standee js/sprites.js:337` 5.8/68.7; `(anonymous) js/battle.js:4182` 1.4/1.4 |
+| +4.274 | 보고 닫기/날 사이 | 168.0/15.3 | `recolorKeys js/sprites.js:237` 155.0/155.0; `getBoundingClientRect (native/unknown)` 3.7/3.7; `openModal js/ui.js:1901` 2.7/5.0 |
+| +4.485 | 보고 닫기/날 사이 | 98.0/68.1 | `groundLum js/battle.js:3151` 32.8/32.8; `getBoundingClientRect (native/unknown)` 23.7/23.7; `render js/ui.js:1880` 7.0/90.2 |
+| +4.602 | 보고 닫기/날 사이 | 147.0/5.2 | `standee js/sprites.js:337` 85.0/139.8; `recolorKeys js/sprites.js:237` 53.7/53.7; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +4.751 | 보고 닫기/날 사이 | 95.0/6.9 | `recolorKeys js/sprites.js:237` 77.1/77.1; `standee js/sprites.js:337` 11.7/88.7; `(anonymous) js/battle.js:4182` 1.4/1.4 |
+| +4.865 | 보고 닫기/날 사이 | 244.0/6.9 | `standee js/sprites.js:337` 235.7/237.9; `requestAnimationFrame (native/unknown)` 3.8/3.8; `recolorKeys js/sprites.js:237` 2.2/2.2 |
+| +5.122 | 보고 닫기/날 사이 | 392.0/17.2 | `recolorKeys js/sprites.js:237` 374.1/374.1; `standee js/sprites.js:337` 3.7/377.8; `getBoundingClientRect (native/unknown)` 3.2/3.2 |
+| +5.720 | D306 | 55.0/53.8 | `render js/ui.js:1880` 10.6/38.3; `atlasIcon js/ui.js:128` 8.8/8.8; `replaceChildren (native/unknown)` 4.6/4.6 |
+| +5.781 | D306 | 73.0/4.8 | `standee js/sprites.js:337` 53.5/71.1; `recolorKeys js/sprites.js:237` 17.6/17.6; `requestAnimationFrame (native/unknown)` 1.8/1.8 |
+| +5.986 | D308 | 55.0/55.4 | `render js/ui.js:1880` 9.9/35.5; `atlasIcon js/ui.js:128` 5.7/5.7; `clone js/sprites.js:431` 4.3/4.3 |
+
+### D95 거점 탈환 기호 ×1 (30명/6부대)
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -2.975 | 시작 전 | 1370.0/282.3 | `groundLum js/battle.js:3151` 1022.9/1022.9; `step js/battle.js:2135` 41.9/82.9; `render js/ui.js:1880` 38.3/1272.1 |
+| -1.495 | 시작 전 | 820.0/29.0 | `standee js/sprites.js:337` 801.8/801.8; `(anonymous) js/scene.js:378` 2.4/2.4; `draw js/scene.js:345` 1.1/805.3 |
+| -0.339 | 시작 전 | 238.0/21.4 | `standee js/sprites.js:337` 154.5/161.1; `cell js/art.js:281` 70.6/70.6; `recolorKeys js/sprites.js:237` 5.5/5.5 |
+| -0.084 | 시작 전 | 74.0/60.0 | `emblemCanvas js/battle_symbols.js:111` 33.5/33.5; `standee js/sprites.js:337` 15.1/17.2; `(anonymous) js/battle_symbols.js:718` 8.7/8.7 |
+| -0.000 | 첫 틱 | 851.0/16.1 | `standee js/sprites.js:337` 814.1/820.7; `recolorKeys js/sprites.js:237` 6.6/6.6; `emblemCanvas js/battle_symbols.js:111` 2.3/2.3 |
+| +0.853 | 재생 중 | 128.0/9.9 | `standee js/sprites.js:337` 113.7/114.8; `requestAnimationFrame (native/unknown)` 2.2/2.2; `(anonymous) js/battle.js:4182` 1.9/1.9 |
+| +0.983 | 재생 중 | 137.0/7.8 | `standee js/sprites.js:337` 80.6/130.7; `recolorKeys js/sprites.js:237` 50.1/50.1; `requestAnimationFrame (native/unknown)` 3.8/3.8 |
+| +1.121 | 재생 중 | 102.0/11.4 | `standee js/sprites.js:337` 88.9/89.9; `requestAnimationFrame (native/unknown)` 2.2/2.2; `draw js/battle_symbols.js:631` 1.1/2.2 |
+| +1.233 | 재생 중 | 208.0/6.0 | `standee js/sprites.js:337` 200.1/204.6; `requestAnimationFrame (native/unknown)` 3.5/3.5; `recolorKeys js/sprites.js:237` 3.3/4.4 |
+| +2.650 | 재생 중 | 6152.0/54.1 | `opaqueBox js/battle.js:3044` 6035.6/6035.6; `(anonymous) js/battle_symbols.js:860` 3.2/3.2; `tick js/battle_symbols.js:492` 1.1/1.1 |
+| +8.803 | 재생 중 | 167.0/12.0 | `opaqueBox js/battle.js:3044` 159.2/159.2; `hpColor js/battle_symbols.js:54` 1.6/1.6; `loop js/battle.js:4143` 1.1/163.6 |
+| +9.150 | 재생 중 | 1064.0/15.9 | `opaqueBox js/battle.js:3044` 1047.5/1047.5; `requestAnimationFrame (native/unknown)` 3.1/3.1; `step js/battle.js:2135` 0.5/0.5 |
+| +10.249 | 재생 중 | 357.0/8.0 | `opaqueBox js/battle.js:3044` 353.2/353.2; `requestAnimationFrame (native/unknown)` 3.6/3.6; `nearestUnit js/battle.js:3133` 0.2/0.2 |
+| +13.884 | 재생 중 | 10072.0/135.7 | `recolorCanvas js/art.js:200` 9800.6/9800.6; `recolorSheet js/art.js:220` 2.4/9802.9; `(anonymous) js/battle_symbols.js:718` 1.0/1.0 |
+| +24.066 | 재생 중 | 605.0/13.5 | `opaqueBox js/battle.js:3044` 594.5/594.5; `requestAnimationFrame (native/unknown)` 1.4/1.4; `draw js/battle_symbols.js:631` 1.1/3.2 |
+| +25.016 | 재생 중 | 1286.0/24.0 | `standee js/sprites.js:337` 1272.9/1272.9; `requestAnimationFrame (native/unknown)` 3.7/3.7; `fitCanvas js/battle_symbols.js:619` 1.7/1.7 |
+| +38.551 | 결과 창 | 8785.0/91.4 | `recolorKeys js/sprites.js:237` 8715.8/8715.8; `smallAtlasUrl js/ui.js:101` 14.4/14.4; `replaceChildren (native/unknown)` 3.3/3.3 |
+
+### D45 섬멸 지원 기호 ×1 (29명/6부대)
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -2.753 | 시작 전 | 1433.0/265.9 | `groundLum js/battle.js:3151` 1094.6/1094.6; `render js/ui.js:1880` 37.9/1327.5; `step js/battle.js:2135` 35.1/68.3 |
+| -1.220 | 시작 전 | 742.0/32.3 | `standee js/sprites.js:337` 728.5/728.5; `(anonymous) js/scene.js:378` 1.4/1.4; `requestAnimationFrame (native/unknown)` 1.0/1.0 |
+| -0.183 | 시작 전 | 89.0/11.2 | `standee js/sprites.js:337` 66.7/84.3; `recolorKeys js/sprites.js:237` 16.5/16.5; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| -0.075 | 시작 전 | 63.0/45.6 | `emblemCanvas js/battle_symbols.js:111` 26.2/26.2; `standee js/sprites.js:337` 14.6/20.1; `recolorKeys js/sprites.js:237` 5.4/5.4 |
+| +0.094 | 재생 중 | 876.0/19.1 | `recolorKeys js/sprites.js:237` 750.7/750.7; `standee js/sprites.js:337` 7.9/758.6; `requestAnimationFrame (native/unknown)` 3.0/3.0 |
+| +0.971 | 재생 중 | 105.0/9.9 | `standee js/sprites.js:337` 94.3/98.7; `recolorKeys js/sprites.js:237` 4.3/4.3; `(anonymous) js/battle.js:4182` 1.7/1.7 |
+| +1.081 | 재생 중 | 228.0/7.4 | `recolorKeys js/sprites.js:237` 215.5/215.5; `standee js/sprites.js:337` 5.8/221.4; `requestAnimationFrame (native/unknown)` 2.0/2.0 |
+| +1.310 | 재생 중 | 166.0/12.8 | `standee js/sprites.js:337` 148.4/157.4; `recolorKeys js/sprites.js:237` 7.9/7.9; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| +1.477 | 재생 중 | 131.0/7.4 | `recolorKeys js/sprites.js:237` 101.2/101.2; `standee js/sprites.js:337` 25.0/126.2; `requestAnimationFrame (native/unknown)` 2.8/2.8 |
+| +2.398 | 재생 중 | 3865.0/39.0 | `opaqueBox js/battle.js:3044` 3819.5/3819.5; `draw js/battle_symbols.js:631` 1.1/3.4; `rgba js/battle_symbols.js:50` 1.1/1.1 |
+| +6.264 | 재생 중 | 144.0/9.9 | `opaqueBox js/battle.js:3044` 137.9/137.9; `loop js/battle.js:4143` 1.2/141.1; `hpColor js/battle_symbols.js:54` 1.0/1.0 |
+| +6.648 | 재생 중 | 1415.0/23.0 | `opaqueBox js/battle.js:3044` 1396.4/1396.4; `requestAnimationFrame (native/unknown)` 1.2/1.2; `(anonymous) js/battle_symbols.js:744` 1.1/1.1 |
+| +8.331 | 재생 중 | 1456.0/16.8 | `opaqueBox js/battle.js:3044` 1442.9/1442.9; `requestAnimationFrame (native/unknown)` 1.9/1.9; `image js/art.js:96` 1.1/1.1 |
+| +10.114 | 재생 중 | 1585.0/18.3 | `opaqueBox js/battle.js:3044` 1574.5/1574.5; `requestAnimationFrame (native/unknown)` 1.5/1.5; `(anonymous) js/battle_symbols.js:780` 1.1/1.1 |
+| +12.631 | 재생 중 | 4230.0/42.3 | `recolorCanvas js/art.js:200` 4210.1/4210.1; `fitCanvas js/battle_symbols.js:619` 2.0/2.0; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +18.864 | 재생 중 | 6652.0/40.6 | `recolorKeys js/sprites.js:237` 6539.3/6539.3; `standee js/sprites.js:337` 48.4/6587.7; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| +36.139 | 결과 창 | 9394.0/96.8 | `recolorKeys js/sprites.js:237` 9314.6/9314.6; `smallAtlasUrl js/ui.js:101` 18.5/18.5; `getBoundingClientRect (native/unknown)` 4.6/4.6 |
+
+### D329 기호 ×4 · 캔버스 직접 계측
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.692 | 시작 전 | 1508.0/264.2 | `getImageData (native/unknown)` 1160.2/1160.2; `fillRect (native/unknown)` 50.7/50.7; `render js/ui.js:1880` 43.5/1396.6 |
+| -0.854 | 시작 전 | 130.0/79.1 | `drawImage (native/unknown)` 54.9/54.9; `getImageData (native/unknown)` 46.7/46.7; `(anonymous) js/battle_symbols.js:917` 3.5/3.5 |
+| -0.720 | 시작 전 | 718.0/20.2 | `getImageData (native/unknown)` 704.4/704.4; `drawImage (native/unknown)` 2.2/2.2; `loop js/battle.js:4143` 2.2/6.2 |
+| -0.000 | 첫 틱 | 160.0/9.9 | `getImageData (native/unknown)` 150.1/150.1; `loop js/battle.js:4143` 2.2/4.8; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +0.162 | 재생 중 | 172.0/9.7 | `getImageData (native/unknown)` 161.2/161.2; `requestAnimationFrame (native/unknown)` 3.5/3.5; `standee js/sprites.js:337` 2.2/164.5 |
+| +0.335 | 재생 중 | 160.0/14.8 | `getImageData (native/unknown)` 144.2/144.2; `requestAnimationFrame (native/unknown)` 2.0/2.0; `drawImage (native/unknown)` 1.6/1.6 |
+| +0.497 | 재생 중 | 133.0/17.2 | `getImageData (native/unknown)` 116.9/116.9; `requestAnimationFrame (native/unknown)` 2.6/2.6; `step js/battle.js:2135` 2.2/3.4 |
+| +0.632 | 재생 중 | 142.0/17.0 | `getImageData (native/unknown)` 128.7/128.7; `requestAnimationFrame (native/unknown)` 1.5/1.5; `(anonymous) js/battle.js:4182` 1.3/1.3 |
+| +1.097 | 재생 중 | 1797.0/22.3 | `getImageData (native/unknown)` 1784.1/1784.1; `requestAnimationFrame (native/unknown)` 3.3/3.3; `now (native/unknown)` 1.3/1.3 |
+| +3.447 | 재생 중 | 2530.0/29.5 | `getImageData (native/unknown)` 2499.9/2499.9; `requestAnimationFrame (native/unknown)` 1.6/1.6; `replaceChildren (native/unknown)` 1.6/1.6 |
+| +6.263 | 재생 중 | 1848.0/22.1 | `getImageData (native/unknown)` 1831.8/1831.8; `fitCanvas js/battle_symbols.js:619` 2.2/2.2; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| +8.114 | 재생 중 | 121.0/14.1 | `getImageData (native/unknown)` 106.5/106.5; `fitCanvas js/battle_symbols.js:619` 3.3/3.3; `trigOne js/battle.js:1368` 2.0/2.0 |
+| +9.480 | 결과 창 | 5538.0/85.1 | `getImageData (native/unknown)` 5414.0/5414.0; `smallAtlasUrl js/ui.js:101` 14.5/15.5; `drawImage (native/unknown)` 7.0/7.0 |
+
+### 고칠 후보 · 이름과 예상 효과
+
+1. **프레임 불투명 경계·밝기 사전 계산:** `opaqueBox`의 첫 사용 픽셀 읽기를 재생 루프 밖으로 옮긴다.
+2. **초상·전신 색상 캐시 사전 생성:** `recolorKeys`·`standee`의 첫 색칠과 읽기를 보고서가 열리는 한 프레임에 몰지 않는다.
+3. **픽셀 읽기 전용 소프트웨어 캔버스:** 화면 출력용 캔버스와 분리해 `getImageData`가 동기식으로 그리기 결과를 기다리는 구간을 줄이는 후보. 성능 개선은 실제 환경에서 다시 확인해야 한다.
+
+셋 다 화면 준비만 바꾸는 후보로, 판정·난수·결과 MD5는 그대로여야 한다. 이번에는 구현하지 않았다.
+
+### 재현
+
+1. `sh tools/playtest/build.sh /tmp/d33-preview` 후 동일 origin에 시험판과 빈 `d33-blank.html`을 둔다.
+2. D329: `node tools/sim/measure/d33_fixture.cjs scout 1 329 1714 /tmp/final.json`. D95 큰 공성은 `off 1 95 430 /tmp/siege.json`. D300은 D32 `scout-1-D300.json`.
+3. `node tools/sim/measure/d33_capture.cjs http://127.0.0.1:8726/ /tmp/final.json /tmp/d33x4 raid sym 4`; 그림 보기는 `raid art 1`, 다음 날은 `day sym 1`, 공성은 `large sym 1`, 빈 페이지는 저장 파일 자리에 `-`를 넣고 `blank sym 1`. 직접 읽기 검사만 `D33_CANVAS_PROBE=1`을 붙인다.
+4. `python3 tools/sim/measure/d33_summary.py /tmp/d33x4`. 결과의 `traceNested`는 렌더러에서 겹쳐 호출된 구간이라 서로 더하지 않는다.
