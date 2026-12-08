@@ -62,6 +62,10 @@ Two kinds of delivery are not base sheets and never go to sheets.py:
                                   keeps the frames at <git common dir>/art-received/<set>/ ($ART_RECEIVED_DIR) where requests.js --motion
                                   reads them without --frames, writes review_<set>.png (frames at source size reduced + at game size on
                                   the dark floor, frame name and ms under each) and prints the next step
+  loop/<sheet stem>_<anim>/f01.png .. fNN.png   (G78: a guild-hall action loop, e.g. loop/sheet_npc_barkeep_act/)
+                                  hand-repainted frames of a registered standee; --list labels them and prints the
+                                  tools/art/add_loop.py --dry-run command (its checks: 4-12 frames, one size, feet line, palette drift,
+                                  seam to the idle cell, cell overflow); this script does not fetch or convert them
   python3 tools/art/receive.py guides/run_base/run_base
   python3 tools/art/receive.py guides/atk__class_warrior/atk__class_warrior
   python3 tools/art/receive.py gait/sheet_class_warrior_run
@@ -101,7 +105,7 @@ def list_new():
         print('nothing new: art/inbox on origin/art-inbox matches this branch')
         return 0
     print(f'{len(files)} path(s) differ from this branch (unreviewed):')
-    gaits = {}
+    gaits, loops = {}, {}
     for f in files:
         h = git('log', '-1', '--format=%h %ci %s', 'origin/art-inbox', '--', f) or '?'
         who = 'PC' if '(Aseprite)' in h else 'GPT'
@@ -112,6 +116,12 @@ def list_new():
         if m16:
             kind = '  [16-cell gait frames (request.py --cells 16)]'
             gaits.setdefault(f'retarget16/{m16.group(1)}_run', []).append(os.path.basename(f))
+        elif r.startswith('loop/'):
+            # G78 guild-hall action loop: loop/<sheet stem>_<anim>/fNN.png (tools/art/add_loop.py, art/README.md)
+            lm = LOOP_RE.match(r)
+            kind = '  [action loop frames: add_loop.py, NOT a base sheet]' if lm else '  [loop/ but not <sheet stem>_<anim>/fNN.png]'
+            if lm:
+                loops.setdefault(lm.group(1), []).append(os.path.basename(f))
         elif r.startswith('gait/'):
             kind = '  [gait frames: add_gait.py, NOT a base sheet]' if m else '  [gait/ but not named <sheet>_<run|walk>[_a|_b]]'
             if m:
@@ -123,6 +133,10 @@ def list_new():
         print(f'  [{who}] {f}  ←  {h}{kind}')
     for k, names in gaits.items():
         print(f'  gait set {k}: {", ".join(sorted(names))}  →  python3 tools/art/receive.py gait/{k}')
+    for k, names in loops.items():
+        stem, anim = k.rsplit('_', 1)
+        print(f'  action loop {k}: {len(names)} frame(s)  →  python3 tools/art/add_loop.py {stem} --anim {anim} '
+              f'--src art/inbox/loop/{k}/ --dry-run --work /tmp/loop_{k}  (after git checkout origin/art-inbox -- art/inbox/loop/{k})')
     if 'art/inbox/NOTES.md' in files:
         diff = git('diff', 'HEAD', 'origin/art-inbox', '--', 'art/inbox/NOTES.md') or ''
         heads = [ln[1:].strip() for ln in diff.split('\n') if ln.startswith('+## ')]
@@ -791,6 +805,8 @@ GAIT_RE = re.compile(r'^gait/(sheet_[^/]+?)_(run|walk)(?:_([ab]))?(?:\.aseprite)
 # a 16-cell sample-based run (tools/mannequin3d/request.py --cells 16): its own folder, so a held 8-cell delivery of the
 # same sheet at gait/<stem>_run_a/b.png is never overwritten
 GAIT16_RE = re.compile(r'^gait/retarget16/(sheet_[^/]+?)_run(?:_([ab]))?(?:\.aseprite)?$')
+# G78 guild-hall action loop frames: loop/<sheet png stem>_<anim>/fNN.png (tools/art/add_loop.py; anim without "_" so the stem splits)
+LOOP_RE = re.compile(r'^loop/(sheet_[A-Za-z0-9_-]+_[a-z][a-z0-9_]{1,15})/f\d{2}\.png$')
 
 
 GAIT_CLASSES = os.path.join(ROOT, 'tools', 'art', 'specs', 'gait_classes.json')

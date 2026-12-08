@@ -259,7 +259,8 @@ Object.assign(Game, {
   fillContracts(force) {
     const s = this.state;
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
-    const max = 3 + s.facilities.board * this.facT().board.slots + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
+    let max = 3 + s.facilities.board * this.facT().board.slots + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
+    if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c)); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
     const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
@@ -599,7 +600,7 @@ Object.assign(Game, {
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
-    // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·대장간이 바뀌어도 이 출격의 보상 등급은 같다.
+    // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·유통망(옛 대장간)이 바뀌어도 이 출격의 보상 등급은 같다.
     mission.lootTier = this.shopMaxTier();
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
@@ -740,7 +741,7 @@ Object.assign(Game, {
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
         s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
         // 다음 정산에 낼 돈이 모자라 보이면 보고서에서 바로 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16)
-        if (s.gold + report.gold < this.paydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
+        if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료는 다음 정산에 함께 냅니다.`);
       }
       s.stats.failed++;
     } else {
@@ -1114,12 +1115,13 @@ Object.assign(Game, {
   },
 
   // ───────── 특별 용병 ─────────
-  makeHero(key) {
+  // r: 난수열 (기본 세계 난수 — 끈 판은 인자 없이 지금 호출 그대로). 스카우팅 판의 발견(js/scout.js scoutHeroFound)은 영웅 번호의 소금 난수열 (§6.2)
+  makeHero(key, r) {
     const h = HEROES[key];
     // 특별 용병은 이야기와 고유 직업을 가진 용병대장이다
     // 특별 용병은 고유 직업을 가진 대원이다. 이야기가 성장의 열쇠.
     const H = HERO_CLASSES[h.hcls];
-    const m = this.baseMerc('unit', H.style, H.base);
+    const m = this.baseMerc('unit', H.style, H.base, r);
     m.hero = key; m.hcls = h.hcls;
     if (!this.state.heroes[key]) this.state.heroes[key] = { appeared: true, hired: false, ch: 0, dead: false };
     // 영웅 개편 판: 등급 띠별 합류 레벨 (HERO_PACE.joinLv — 늦게 오는 영웅이 주력보다 한참 낮지 않게). 상한은 이 레벨 밑으로 안 내려간다 (levelCap)
@@ -1127,7 +1129,7 @@ Object.assign(Game, {
     const band = HERO_PACE.joinLv[Math.min(this.heroAt(key), HERO_PACE.joinLv.length - 1)] || 0;
     const joinLv = this.heroPace() ? (this.state.heroAt ? Math.max(1, band) : Math.max(h.level, band)) : h.level;
     if (this.heroPace()) m.joinLv = joinLv;
-    for (let i = 1; i < joinLv; i++) this.levelUp(m, true);
+    for (let i = 1; i < joinLv; i++) this.levelUp(m, true, r);
     m.name = h.name; m.trait = h.trait; m.title = h.title;
     m.look = { cls: H.style, hcls: h.hcls, ...h.look };
     return m;
@@ -1142,9 +1144,11 @@ Object.assign(Game, {
       // 영웅 개편 판(s.heroAt): 뽑힌 등장 등급만 본다 — 연고 세력 평판 조건 없음 (주인 12-05). 옛 판은 띠 + 연고 평판 -30 초과 그대로
       const free = !!s.heroAt;
       if (!hs.appeared && r >= this.heroAt(key) && (free || !h.faction || this.standing(h.faction) > -30)) {
+        // 스카우팅 판 (§6.2): 자격 날만 적는다 — 보고서의 소문 굴림·3주 보장이 찾아 s.recruits 에 넣는다 (js/scout.js scoutSpecials)
+        if (s.scoutRule) { if (hs.eligible == null) hs.eligible = s.day; return; }
         hs.appeared = true;
         s.recruits.unshift(this.makeHero(key));
-        this.log(`모집소에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
+        this.log(`길드 접수대에 특별 용병이 찾아왔습니다: 「${h.title}」 ${h.name} (${HERO_CLASSES[h.hcls].name}). 영입하면 그 용병의 이야기가 시작됩니다.`, 'event');
       }
     });
     s.mercs.filter((m) => m.hero).forEach((m) => {

@@ -4073,7 +4073,7 @@ const Battle = (() => {
     stage.append(cvs, cutin);
     // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
     // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
-    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, showNum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
     // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
@@ -4125,7 +4125,7 @@ const Battle = (() => {
     // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
     // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
     // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
-    // 기호 보기는 컷인 띠를 숨기므로 (.battle-stage.sym .cutin) 기다리지 않고 예전처럼 바로 넘긴다
+    // 기호 보기는 끝맺음 띠를 기다리지 않고 예전처럼 바로 넘긴다 (기호 보기의 컷인은 아군 궁극기 초상만 — 아래 loop)
     const CUT_TAIL_MS = 750, CUT_MIN_MS = 450;
     let tail = null, tailEnd = 0, tailSet = false;   // tail: 합칠 궁극기 목록 (띠를 띄우기 전), tailEnd: 닫을 시각
     const mergeUlts = (list) => {
@@ -4163,6 +4163,9 @@ const Battle = (() => {
       const longCut = speeds[speedIdx] === 1, cutGap = longCut ? 1300 : 700;
       while (st.cutins.length > cutShown) {
         const c = st.cutins[cutShown++];
+        // 기호 보기 (12-07): 아군 궁극기만 초상이 판 왼쪽 위로 잠깐 미끄러져 들어온다 (.battle-stage.sym .cutin.ult). 첫 특기 컷인·적 궁극기(초상 없음)는
+        // 판 위 이름표·궁극기 띠가 이미 말하므로 대기열에 넣지 않는다 — 안 보이는 컷인이 간격(cutGap)을 차지해 궁극기 초상이 늦지 않게
+        if (symOn && (!c.ult || c.foe)) continue;
         if (c.ult) { const i = cutQ.findIndex((x) => !x.ult); cutQ.splice(i < 0 ? cutQ.length : i, 0, c); }
         else if (!cutQ.length && now - lastCut > cutGap) cutQ.push(c);
       }

@@ -141,7 +141,7 @@ button, input { font-family: inherit; font-size: inherit; }
   padding: 10px 12px; gap: 8px; min-width: 0;
   background: linear-gradient(180deg, #231d2a 0%, var(--panel) 100%);
 }
-.hud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hud-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }   /* minmax(0) — 긴 nowrap 줄(「예정 지출 … (스태프 …)」)이 칸을 밀지 않고 말줄임 */
 .hud-stat {
   display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer;
   padding: 7px 10px; background: var(--inset); border: 1px solid var(--line);
@@ -340,6 +340,9 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 }
 @keyframes pop { from { transform: scale(0.9); } to { transform: scale(1); } }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* 단추가 많은 창(시험판 도구 등): 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 (.battle .modal-actions 와 같은 방식) */
+.modal-actions.wrap { flex-wrap: wrap; }
+.modal-actions.wrap .btn { white-space: nowrap; }
 .input { background: #1b1420; color: var(--ink); border: 2px solid var(--line); padding: 4px 8px; flex: 1; min-width: 0; }
 .help ul { padding-left: 18px; margin: 0; }
 .help li { margin-bottom: 4px; font-size: 12px; }
@@ -494,6 +497,25 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
 .battle-canvas.sym { image-rendering: auto; }
 .battle-stage.sym .cutin { display: none; }
+/* 기호 보기의 궁극기 컷인 (12-07): 아군 궁극기만, 초상 한 장이 판 왼쪽 위(머리띠 바로 아래)로 미끄러져 들어와 잠깐 머물고 사라진다.
+   글자는 판 위 궁극기 띠가 말하므로 숨긴다. 판을 오래 가리지 않게 작게(판 높이의 약 1/4)·짧게 (1배속 1.0초, 2·4배속 0.6초) */
+.battle-stage.sym .cutin.ult:not(.foe):not(.merged) { display: flex; right: auto; top: 11.5%; height: 25%; padding: 0 14px 0 3px; gap: 0;
+  background: linear-gradient(90deg, rgba(27, 20, 32, 0.9) 0%, rgba(27, 20, 32, 0.78) 70%, rgba(27, 20, 32, 0) 100%);
+  border-top-width: 2px; border-bottom-width: 2px; border-left: 3px solid var(--gold); }
+.battle-stage.sym .cutin .cutin-text { display: none; }
+.battle-stage.sym .cutin .cutin-pic { height: 94%; }
+.battle-stage.sym .cutin.play { animation: symcut 1s ease-out forwards; }
+.battle-stage.sym .cutin.play.short { animation-duration: 0.6s; }
+@keyframes symcut {
+  0% { opacity: 0; transform: translateX(-100%); }
+  16% { opacity: 1; transform: translateX(0); }
+  78% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(-12%); }
+}
+@keyframes symcut-fade { 0% { opacity: 0; } 15% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-stage.sym .cutin.play { animation-name: symcut-fade; transform: none; }
+}
 /* 범례: 접을 수 있는 네 줄 (편 / 유닛 / 전장 / 상태). 좁은 화면은 처음에 접혀 있다 */
 .sym-legend { font-size: 11px; color: var(--muted); border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); padding: 2px 6px; }
 .sym-legend summary { cursor: pointer; color: var(--ink); font-size: 11px; padding: 2px 0; user-select: none; }
@@ -943,14 +965,123 @@ h2 > .mini.standee { vertical-align: -12px; }
 .gather-faces { display: flex; flex-wrap: wrap; gap: 2px; min-height: 42px; align-items: flex-end; }
 .gather-foes { display: flex; flex-direction: column; gap: 6px; }
 .gather-heal { text-align: center; font-weight: bold; margin: 6px 0; word-break: keep-all; }
+.gather-card .event-art { max-height: 200px; }   /* 최종 결전 그림 (event/final): 아래 대원 줄·단추가 너무 밀리지 않게 낮게 (cover 로 위아래를 자른다) */
 .heal-mark { color: var(--good); }
 @media (max-width: 640px) {
   .kb-row { grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr); gap: 3px 6px; padding: 4px 6px; }
   .kb-name { font-size: 12px; }
   .gather-cols { grid-template-columns: 1fr; }
+  .gather-card .event-art { max-height: 150px; }
 }
 /* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
 .battle .modal-actions { flex-wrap: wrap; }
 .battle .modal-actions .btn { white-space: nowrap; }
 .battle-say { color: var(--muted); font-style: italic; margin: -2px 0 4px; word-break: keep-all; overflow-wrap: anywhere; }
 .wage-delta { word-break: keep-all; }
+
+/* ───────── 스카우팅 지원자 (s.scoutRule 판 접수대 탭, docs/plans/2026-12-07_scouting_recruit.md §4.6) ───────── */
+.prospect-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 761px) { .prospect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.prospect-grid { align-items: start; }
+.prospect { padding: 8px 10px; gap: 5px; }
+.prospect.send { border-color: var(--line-brass); }
+.prospect.rival { border-color: #a8433a; }
+.prospect-head { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.prospect-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.prospect-face { position: relative; width: 46px; height: 54px; }
+.prospect-emblem { position: absolute; right: -6px; bottom: -6px; line-height: 0; }
+.prospect-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 14px; }
+.prospect-name b { color: var(--ink); }
+.prospect-more { color: var(--muted); font-size: 11px; margin-left: auto; }
+.prospect-sub { margin-top: 2px; word-break: keep-all; }
+.prospect-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip.band { padding: 1px 6px; gap: 2px; border-color: var(--line-brass); }
+.chip.band.known { border-color: var(--gold); }
+.band-k { color: var(--muted); margin-right: 3px; }
+.gtxt { font-weight: bold; }
+.gtxt.g-F { color: #c08080; } .gtxt.g-E { color: #d9a0a0; } .gtxt.g-D { color: #c9b4b8; } .gtxt.g-C { color: #d8d4c8; }
+.gtxt.g-B { color: #a8e6b0; } .gtxt.g-A { color: #a8d4ff; } .gtxt.g-S { color: #f3d6ff; text-shadow: 0 0 3px #a060d0; }
+.trait.trait-hidden { color: var(--muted); border-style: dashed; min-width: 22px; justify-content: center; }
+.prospect-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.prospect-price { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.prospect-price .gold { color: var(--gold); }
+.prospect-foot .btns { margin-left: auto; flex-wrap: nowrap; }
+.prospect-foot .btn { white-space: nowrap; }
+.prospect-note { word-break: keep-all; }
+/* 폰: 바닥 줄을 한 줄에 (영입 단추가 이미 값을 보이므로 「호가 N ·」와 작은 단추의 금화 그림을 뺀다 — §4.6 ② 한 장 약 110px) */
+@media (max-width: 480px) {
+  .prospect-ask { display: none; }
+  .prospect-foot .btn .icon { display: none; }
+  .prospect-foot .btn { padding: 4px 6px; }
+}
+.prospect-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.scout-full { margin: -4px 0 8px; }
+.scout-refresh { margin-top: 8px; }
+.scout-sites { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.scout-send { padding: 8px 10px; gap: 4px; }
+.scout-send-top { display: flex; align-items: center; gap: 8px; }
+.scout-send .btn, .scout-state { white-space: nowrap; flex: none; }
+.scout-arrived { word-break: keep-all; }
+.scout-news { display: grid; gap: 6px; margin: 0 0 8px; }
+.scout-news-line { border: 1px solid var(--gold); border-radius: 6px; padding: 6px 8px; color: var(--gold); background: rgba(138, 98, 16, 0.18); word-break: keep-all; gap: 8px; align-items: center; }
+.scout-news-line .btn { flex: none; white-space: nowrap; }
+.cap-event-hold { display: grid; gap: 6px; margin-top: 6px; }
+/* 길드 스태프 (P1.5, s.staff 판 — §5.6): 접수대 탭 카드는 지원자 압축 카드 꼴, 시설 탭은 행마다 한 줄 */
+.staff-card { border-style: dashed; border-color: var(--line-brass); }
+.staff-card .prospect-face { width: 40px; height: 46px; }
+.staff-role { color: var(--gold); font-weight: bold; }
+.staff-band { color: var(--ink); font-weight: bold; }
+.staff-fx-text { word-break: keep-all; line-height: 1.35; }
+.staff-swap { word-break: keep-all; padding-bottom: 3px; border-bottom: 1px dashed var(--line); }
+@media (max-width: 480px) { .staff-hire-at { display: none; } }
+.staff-seat, .fac-foot { flex: 1 1 100%; word-break: keep-all; padding-top: 6px; border-top: 1px dashed var(--line); }
+.fac-foot { border-top: 0; padding-top: 0; }
+.staff-seat.seat-on { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.staff-seat.seat-on .btn { flex: none; }
+.linkish { background: none; border: 0; padding: 0; color: var(--gold); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.linkish:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.market-moved { margin-top: 12px; }
+.cap-fold { border: 2px solid var(--line); background: var(--panel-2); }
+.cap-fold > summary { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.cap-fold > summary::-webkit-details-marker { display: none; }
+.cap-fold > summary::before { content: '▸'; color: var(--gold); }
+.cap-fold[open] > summary::before { content: '▾'; }
+.cap-fold-title { color: var(--gold); font-weight: bold; font-size: 15px; }
+.cap-fold-hint { margin-left: auto; }
+.cap-fold[open] { padding-bottom: 8px; }
+.cap-fold[open] > :not(summary) { margin-left: 10px; margin-right: 10px; }
+.cap-fold > .muted.small { display: block; margin-bottom: 8px; }
+
+/* 배경음악 메뉴 줄 (js/bgm.js) */
+.bgm-row { margin: 10px 0; }
+.bgm-row .option { margin: 0 0 6px; }
+.bgm-ctl { gap: 8px; align-items: center; }
+.bgm-ctl input[type=range] { flex: 1; min-width: 0; max-width: 220px; accent-color: var(--gold, #d8b04a); }
+.bgm-now { display: block; margin-top: 4px; }
+
+/* 스카우트 보고서 ★ 특별 카드 (P2 — 영웅·소문 대장 소식, 갈림길 맞이하기, 소문을 쫓는 중) */
+.scout-special { border: 1px solid var(--gold); background: rgba(138, 98, 16, 0.16); padding: 8px 10px; gap: 6px; }
+.scout-special-top { display: flex; gap: 8px; align-items: flex-start; }
+.scout-special-face { width: 48px; height: 56px; flex: none; overflow: hidden; }
+.scout-special-face .portrait, .scout-special-face canvas, .scout-special-face img { max-width: 48px; max-height: 56px; }
+.scout-special-tag { color: var(--gold); font-size: 12px; font-weight: bold; }
+.scout-special-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.scout-special-text { word-break: keep-all; color: var(--ink); }
+.scout-special-acts { justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.scout-special-acts .btn { white-space: nowrap; }
+.scout-fork-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
+@media (min-width: 761px) { .scout-fork-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.scout-fork-cap { display: flex; align-items: center; gap: 8px; border-top: 1px dashed var(--line-brass); padding-top: 6px; }
+.scout-fork-cap .btn, .scout-fork-cap .chip { flex: none; white-space: nowrap; }
+.scout-fork-cap .grow { min-width: 0; word-break: keep-all; }
+.scout-wait { word-break: keep-all; padding: 2px 2px 0; }
+.tag.src-tag { padding: 0 5px; margin-right: 4px; font-size: 10px; background: #3a3220; color: #f0dca0; border-color: var(--line-brass); vertical-align: 1px; }
+.tag.src-tag.hunt { background: #3b2a52; color: #e6d6ff; }
+.tag.src-tag.spec { background: #24452d; color: #d6f5dc; }
+.scout-prov { word-break: keep-all; color: var(--ink); }
+.dialog-kicker { color: var(--muted); margin-bottom: 2px; letter-spacing: 0.02em; }
+@media (min-width: 761px) {
+  .scout-news { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .scout-news > .scout-fork, .scout-news > .scout-wait { grid-column: 1 / -1; }
+}

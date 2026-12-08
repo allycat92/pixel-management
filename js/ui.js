@@ -246,7 +246,7 @@ const UI = (() => {
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
   // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×90, 40 = 정확히 절반 — 36×45)
   const standeeFace = (look, cls, px, scale) => { const a = Sprites.standee(look, px); return a ? Sprites.clone(a, `${cls} standee`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
-  // 큰 칸(단원 상세 카드·모집소 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
+  // 큰 칸(단원 상세 카드·접수대 지원자·첫 대장 고르기·대장/영웅 상세·직업 계통 카드)도 전신 도트로 바꾸려면 이 한 줄을 true 로 (주인 확인 대기 — 계획 §4 「주인 확인」).
   // false 면 큰 칸은 지금처럼 초상 그림(대장·영웅 portrait/*, 일반 단원 G63 상반신)이다.
   const BIG_STANDEE = false;
   const bigFace = (look, cls, scale) => (BIG_STANDEE ? standeeFace(look, `${cls} big-standee`, 80, scale) : mercFace(look, cls, scale));
@@ -255,6 +255,8 @@ const UI = (() => {
   const artPortrait = (artId, look, cls = 'portrait', scale = 3) => (BIG_STANDEE ? null : Art.img(artId, `${cls} art-portrait`)) || bigFace(look, cls, scale);
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
+  // 그림이 따로 오는 세계 2 엔딩 (G76): event/end_<key>. 구원·암흑시대는 옛 그림 event/savior·darkness 를 쓴다
+  const ENDING_ART = ['conquest', 'liberation', 'hegemony'];
   // 목록 줄·창 머리: 정확히 절반(40) — 0.6배(48)는 2×2 평균 뒤 한 번 더 부드럽게 줄여 얼굴·외곽선이 뭉개졌다 (검토 12-05)
   const mini = (look) => standeeFace(look, 'mini', 40, 2);
   // 파견 창 출격 단원 칩: 목록과 같은 절반 크기 (칸 여백만 CSS 로 줄인다)
@@ -452,7 +454,7 @@ const UI = (() => {
       r.length ? el('span', { class: 'bad', text: `불화: ${r.map((x) => x.name).join(', ')}` }) : null);
   }
 
-  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·모집소 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
+  // 「선배들의 지도」: 길드 기대 레벨 (단원 카드만 — 대장·접수대 지원자 제외). 기대보다 낮으면 임무·훈련 경험치 배율도 (js/game.js catchUpMul).
   // 레벨 상한에 막힌 단원은 배율을 적지 않는다 (승급 전에는 레벨이 오르지 않는다)
   function parLine(m, opts) {
     if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
@@ -491,16 +493,16 @@ const UI = (() => {
     return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
       uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
   }
-  // 자질·특성을 반영한 몸값 (지금 모집소는 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
+  // 자질·특성을 반영한 몸값 (지금 접수대 탭은 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
   function natureCostSpan(m) {
     if (!Game.state.unitRule || !Game.isOrdinaryUnit(m) || (!m.apt && m.gv == null && m.trait === 'none')) return null;
-    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 모집소는 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
+    return el('span', { class: 'muted nowrap', title: '이 레벨·자질·특성 대원을 지원자 목록에서 뽑을 때의 고용비 (지금 접수대 탭은 단추 값으로 뽑습니다. 낸 값·되파는 값이 아닙니다)',
       text: ` · 몸값 ${Game.hireCost(m)}` });
   }
 
-  // 단원 카드 (모집소 지원자, 단원 상세 창)
-  // 고용하면 바뀌는 길드 주급 (모집소 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
+  // 단원 카드 (접수대 지원자, 단원 상세 창)
+  // 고용하면 바뀌는 길드 주급 (접수대 카드): 「고용하면 주급 합계 410 → 452 (+42)」. parts = [[이름, 주급], ...] 이면 갈래마다 (신병·숙련병)
   function wageDelta(w, parts, note) {
     const W = Game.weeklyWageTotal();
     const text = parts ? parts.map(([n, x]) => `${n}: ${W} → ${W + x} (+${x})`).join(' · ') : `${W} → ${W + w} (+${w})`;
@@ -546,6 +548,126 @@ const UI = (() => {
         natureCostSpan(m) ? el('span', { class: 'muted' }, el('span', { class: 'nowrap', text: `주급 ${Game.wage(m)}` }), natureCostSpan(m))
           : el('span', { class: 'muted', text: `주급 ${Game.wage(m)}` }),
         el('div', { class: 'btns' }, opts.actions || [])));
+  }
+
+  // ───────── 스카우팅 지원자 카드 (s.scoutRule 판만, docs/plans/2026-12-07_scouting_recruit.md §4.6 ②) ─────────
+  // 한 장 약 110px: 얼굴·이름·Lv·출신 / 성장률 띠·보이는 특성·「?」 / 호가·주급(약)·남은 날 / 뒷조사·영입 단추. 눌러 펼치면 띠·「?」·뒷조사 설명 한 줄과 능력치·스킬·주급 합계.
+  // 폰(≤480px)은 「호가 N ·」와 작은 단추의 금화 그림을 빼 바닥 줄을 한 줄에 둔다 (영입 단추가 값을 보임 — 390·360에서 한 장 124px, css .prospect-ask)
+  // 화면은 Game.prospect* (보이는 값)만 읽는다 — 진짜 gv·숨은 특성은 뒷조사 전에는 이 함수 어디에도 나오지 않는다.
+  // 펼친 카드는 다시 그려도 펼친 채로 (Game.emit 마다 탭을 다시 그린다)
+  const prospectOpen = new Set();
+  function gradeText(i) { const g = UNIT_RULES.grades[i][0]; return el('b', { class: `gtxt g-${g}`, text: g }); }
+  function prospectRow(p, opts = {}) {
+    const s = Game.state, G = UNIT_RULES.grades, bm = Game.battleMode();
+    const band = Game.prospectBand(p), tr = Game.prospectTraits(p);
+    const ask = Game.prospectAsk(p), wage = Game.prospectWage(p), left = Game.prospectDaysLeft(p);
+    const insCost = Game.prospectInspectCost(p), full = Game.bedsUsed() >= Game.capacity();
+    const vet = p.level > 1, open = prospectOpen.has(p.key);
+    const cname = CLASSES[p.cls].name;
+    const branch = p.mst ? `${PROMOTIONS[p.cls].find((x) => x.key === p.adv).name} → ${MASTERS[p.adv].find((x) => x.key === p.mst).name}`
+      : p.adv ? PROMOTIONS[p.cls].find((x) => x.key === p.adv).name : '';
+    const origin = Game.scoutRegionName(p.origin);
+    const bandTitle = p.known
+      ? `성장률 ${G[band.lo][0]} (${p.gv}) — 뒷조사로 확인한 값`
+      : `성장률 띠 ${band.text} — 진짜 등급은 이 안 어딘가에 있습니다 (늘 품음). 뒷조사하면 한 글자로 좁혀집니다`;
+    const bandChip = el('span', { class: `chip band ${p.known ? 'known' : ''}`, title: bandTitle },
+      el('span', { class: 'band-k', text: '성장' }), gradeText(band.lo), band.hi !== band.lo ? '~' : null, band.hi !== band.lo ? gradeText(band.hi) : null,
+      p.known ? el('span', { class: 'muted', text: `·${p.gv}` }) : null);
+    const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: describeTrait(k, bm) }, traitIcon(k, 14), TRAITS[k].name));
+    for (let i = 0; i < tr.hidden; i++) traitChips.push(el('span', { class: 'trait trait-hidden', title: '숨은 특성 — 뒷조사하면 보입니다', text: '?' }));
+    const caps = Game.prospectClashes(p);
+    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셈)' },
+      uiIcon('warn', 13, '', '⚠'), ` ${caps.map((c) => c.name).join('·')}${josa(caps[caps.length - 1].name, '과', '와')} 상극`) : null;
+    const rival = p.rival ? el('div', { class: 'small bad prospect-rival' }, uiIcon('war', 13, '', '⚔'), ` ${p.rival.name}도 노림 · ${Math.max(0, p.rival.until - s.day + 1)}일`) : null;
+    const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${p.until}일째까지 영입할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
+    const toggle = () => { if (prospectOpen.has(p.key)) prospectOpen.delete(p.key); else prospectOpen.add(p.key); Game.emit(); };
+    const btnIns = p.known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+      title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내리고 좋으면 오름)',
+      onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
+      icon('coin'), ` ${insCost} 뒷조사`);
+    const btnHire = el('button', { class: 'btn primary small', disabled: full || s.gold < ask ? 'disabled' : null,
+      onclick: (e) => { e.stopPropagation(); if (Game.scoutHire(p.key)) { prospectOpen.delete(p.key); Game.emit(); } } },
+      icon('coin'), ` ${ask} 영입`);
+    let more = null;
+    if (open) {
+      const m = Game.prospectPreview(p), statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
+      more = el('div', { class: 'prospect-body' },
+        // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
+        p.known ? null : el('div', { class: 'small muted prospect-note', text: `성장률 범위(띠) ${band.text} 안에 진짜 등급이 있습니다. 「?」는 숨은 특성입니다. 뒷조사(${insCost}): 성장률을 한 글자로 좁히고 숨은 특성을 열며, 호가를 실제 몸값으로 바꿉니다(오르거나 내림).` }),
+        el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
+        el('div', { class: 'stats' },
+          statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
+          statBar('지력', m.int, 0, statMax, 'f-int'), statBar('체력', m.maxHp, 0, hpMax, 'f-hp')),
+        skillList(Game.skillsOf(m), { compact: true }),
+        wageDelta(wage, null, p.known ? '' : '보이는 특성만 넣은 값 — 숨은 특성(탐욕·성실 등)에 따라 달라질 수 있습니다'));
+    }
+    return el('div', { class: `card prospect ${p.src} ${p.rival ? 'rival' : ''} ${p.known ? 'known' : ''} ${open ? 'open' : ''}` },
+      el('div', { class: 'prospect-head', role: 'button', tabindex: '0', title: open ? '접기' : '눌러서 능력치·스킬 보기', onclick: toggle,
+        onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
+        el('div', { class: 'portrait-wrap prospect-face' }, mini(p.look), el('span', { class: 'prospect-emblem' }, classEmblem(p.cls, 18))),
+        el('div', { class: 'grow' },
+          el('div', { class: 'prospect-name' },
+            el('span', { class: `cls cls-${p.cls}`, text: cname }), ' ', el('b', { text: p.name }),
+            el('span', { class: 'prospect-more', text: open ? ' ▴' : ' ▾' })),
+          el('div', { class: 'small muted prospect-sub' },
+            // (P2) 출처 꼬리표: 대륙 수배(다 공개) · 지부 거점 숙련병 스카우트 (본거지·신병은 없음)
+            p.src === 'hunt' ? el('span', { class: 'tag src-tag hunt', title: '대륙 수배 — 성장률 best-of-2 · 처음부터 다 공개', text: '대륙 수배' })
+              : p.src === 'send' && p.site && p.site !== 'home' ? el('span', { class: 'tag src-tag', title: `${Game.scoutRegionName(Game.scoutSiteRegion(p.site))} 지부 숙련병 스카우트`, text: '지부' }) : null,
+            `Lv ${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}`),
+          el('div', { class: 'prospect-chips' }, bandChip, ...traitChips))),
+      clash, rival,
+      el('div', { class: 'prospect-foot' },
+        el('div', { class: 'prospect-price small' },
+          el('span', { class: 'nowrap prospect-ask' }, '호가 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'muted nowrap', title: p.known ? '실제 주급' : '보이는 특성만으로 셈한 주급 — 영입하면 실제 주급이 됩니다', text: `주급 ${p.known ? '' : '약 '}${wage}` }),
+          ' ', leftChip),
+        el('div', { class: 'btns' }, btnIns, btnHire)),
+      more);
+  }
+
+  // ───────── 길드 스태프 카드 (s.staff 판만, docs/plans/2026-12-07_scouting_recruit.md §5.6 ②, P1.5) ─────────
+  // 지원자 압축 카드 꼴, 약 90px: [얼굴 + 시설 그림] 「사범 도린 · 훈련장 · 발렌 출신」 / 등급 띠 + 효과 / 「계약 500 · 주급 50–200 · 5일 남음」 [뒷조사] [훈련장에 고용].
+  // 교체면 맨 위 「지금: 사범 보라(견습) → 견습~숙련」. 시설 0단계면 고용이 꺼지고 「훈련장을 지으면 고용할 수 있음」. 화면은 Game.staff* (보이는 값)만 읽는다 — 진짜 등급은 뒷조사 전에는 띠뿐
+  function staffRow(c) {
+    const s = Game.state, R = STAFF_ROLES[c.role], fac = FACILITIES[R.fac].name;
+    const band = Game.staffBand(c), ask = Game.staffAsk(c), wr = Game.staffWageRange(c), left = Game.staffDaysLeft(c);
+    const insCost = Game.staffInspectCost(c), cur = Game.staffCurrent(c.role), open = Game.staffSeatOpen(c.role);
+    const origin = Game.scoutRegionName(c.origin);
+    const known = c.known || c.lo === c.hi;
+    const bandChip = el('span', { class: `chip band staff-band ${known ? 'known' : ''}`,
+      title: known ? `${band.text} — 정확한 등급` : `등급 띠 ${band.text} — 진짜 등급은 이 안에 있습니다. 뒷조사하면 하나로 좁혀지고 계약금·주급이 정확해집니다` }, band.text);
+    const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${c.until}일째까지 고용할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
+    const btnIns = known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+      title: '등급을 하나로 좁혀 계약금·주급을 정확한 값으로 바꿉니다',
+      onclick: () => { const r = Game.staffInspect(c.key); if (r) { UI.toast(`${R.name} ${r.name}: ${STAFF_GRADES[r.g]} · 계약금 ${Game.staffAsk(r)}`); Game.emit(); } } },
+      icon('coin'), ` ${insCost} 뒷조사`);
+    const hire = () => { if (Game.scoutHireStaff(c.key)) Game.emit(); };
+    // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
+    const flat = cur && !Game.staffCardUp(c);
+    const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small`, disabled: !open || s.gold < ask ? 'disabled' : null,
+      title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (환불 없음)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
+      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
+      icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
+    return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
+      cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text }),
+        flat ? el('span', { class: 'muted', text: band.hi === cur.g ? ' · 지금과 같은 등급 — 바꿔도 효과 그대로' : ' · 지금보다 낮은 등급' }) : null) : null,
+      el('div', { class: 'prospect-head staff-head' },
+        el('div', { class: 'portrait-wrap prospect-face' }, mini(c.look), el('span', { class: 'prospect-emblem' }, facilityIcon(R.fac, 22))),
+        el('div', { class: 'grow' },
+          el('div', { class: 'prospect-name' }, el('span', { class: 'staff-role', text: R.name }), ' ', el('b', { text: c.name }),
+            el('span', { class: 'small muted', text: ` · ${c.role === 'merchant' ? `${c.name} 상단 · ` : ''}${fac}${origin ? ` · ${origin} 출신` : ''}` })),
+          el('div', { class: 'prospect-chips' }, bandChip, leftChip,
+            // (P2) 거점 지역 특기 역할 (§7.3, 무게 ×3) · 대륙 수배 카드 · 명인만의 덤 (접수원 스카우트 +1 · 전속상인 상점 등급 +1)
+            c.from === 'hunt' ? el('span', { class: 'tag src-tag hunt', text: '대륙 수배' }) : null,
+            c.site && c.site !== 'hunt' && Game.scoutSiteInfo(c.site).staffRole === c.role ? el('span', { class: 'tag src-tag spec', title: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 거점은 ${R.name} 후보가 잦습니다`, text: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 특기` }) : null))),
+      // 효과 글은 얼굴 칸 아래까지 전체 폭 (360px 에서도 한두 줄)
+      el('div', { class: 'small staff-fx-text', text: Game.staffCardText(c) }),
+      open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있음` }),
+      el('div', { class: 'prospect-foot' },
+        el('div', { class: 'prospect-price small' },
+          el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'muted nowrap', title: '주 1번 정산에서 단원 급료보다 먼저 냅니다. 못 받으면 빚 없이 떠납니다', text: `주급 ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}` })),
+        el('div', { class: 'btns' }, btnIns, btnHire)));
   }
 
   // ───────── 단원 상세 ─────────
@@ -820,6 +942,8 @@ const UI = (() => {
     const n = own.reduce((a, g) => a + g.units.length, 0);
     return el('div', { class: 'gather-card' },
       el('h2', { class: 'gather-title', text: '토벌대 집결', tabindex: '-1', 'data-autofocus': '' }),
+      // 최종 결전 그림 (event/final — 등록돼 있었지만 쓰이지 않던 것): 각개 전투와 토벌전 사이 쉬는 카드라 큰 그림이 가장 잘 읽힌다. 토벌대가 없으면(모두 쓰러짐) 싣지 않는다
+      f.raid ? eventArt('final') : null,
       el('p', { class: 'small gather-text', text: text }),
       el('div', { class: 'gather-cols' },
         el('div', {}, el('div', { class: 'small muted gather-head', text: `토벌대 ${n}명` }), ...rows),
@@ -1020,6 +1144,8 @@ const UI = (() => {
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
       r.battle ? el('div', { class: 'small muted', text: `${timedOut ? `시간 초과(${Math.round(r.battle.t)}초)` : `${r.final && r.final.raid ? '토벌전' : '전투'} ${Math.round(r.battle.t)}초`} · 쓰러진 단원 ${r.members.filter((m) => m.down).length}명` }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
+      // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
+      c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
       members,
       el('div', { class: 'report-rewards' },
         el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
@@ -1062,12 +1188,15 @@ const UI = (() => {
   function openDialog(r, slot = {}) {
     const h = r.hero && HEROES[r.hero];
     const calKey = r.enemy && Object.keys(FACTIONS).find((f) => FACTIONS[f].calamity && FACTIONS[f].leader === r.enemy);
+    const regionBossKey = r.enemy && !calKey && typeof BOSSES !== 'undefined' ? Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy) : null;
     // 재앙 대두는 하나의 공지다. 옛 저장도 사건 설명과 목표를 한 화면에 띄운다.
     const riseNotice = r.special === 'notice' && calKey && r.art === `rise_${calKey}`;
     const portraitImg = h
       ? artPortrait(Art.idOf.hero(r.hero), { cls: HERO_CLASSES[h.hcls].style, hcls: h.hcls, ...h.look }, 'big-portrait', 5)
       : r.captain ? artPortrait(Art.idOf.captain(r.captain), { cls: CAPTAIN_CLASSES[r.captain].style, cap: r.captain, ...CAPTAINS[r.captain].look }, 'big-portrait', 5)
       : (calKey && Art.img(Art.idOf.boss(calKey), 'big-portrait art-portrait'))
+        // 지역 보스 출현·토벌 공지 (G77): 초상 portrait/boss/<BOSSES 키 = 영지 id> (art/inbox/boss_<키>.png → process.py, art/requests/phase4.json) 이 있으면 그것
+        || (regionBossKey && Art.img(Art.idOf.boss(regionBossKey), 'big-portrait art-portrait'))
         // 지역 보스·재해 수장: 시트 대기 칸 → 상징물 → 코드 괴물. 적이 없는 공지(산의 문 징조)는 그림 칸을 비운다 (전에는 고블린이 떴다)
         || (r.enemy ? monsterPicture(r.enemy, 128, 'big-portrait', 5) : null);
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
@@ -1108,6 +1237,25 @@ const UI = (() => {
       const last = line === lines.length - 1;
       next.textContent = last ? (choiceDone ? '확인' : '선택하기') : '다음 ▶';
       footer.textContent = last && foot ? Game.guildText(foot) : '';
+      if (last && r.fork) showFork();
+    }
+    // (P2) 스카우팅 판 갈림길 대화 (r.fork = 멈춘 대장과 맞수): 마지막 줄에서 「○○ 맞이하기」 — 두 번 눌러 확정 (되돌릴 수 없음). 「확인」은 나중에 접수대 탭에서 정하기
+    function showFork() {
+      if (choiceBox.childElementCount) return;
+      const caps = Game.state.captains || {}, ks = r.fork.filter((k) => caps[k] && caps[k].status === 'pursuing' && caps[k].hold);
+      if (!ks.length) return;
+      next.textContent = '나중에 정하기';
+      choiceBox.append(el('div', { class: 'choice-prompt', text: '누구를 맞이할까요? 맞이하지 않은 쪽은 떠납니다.' }),
+        ...ks.map((k) => {
+          const C = CAPTAINS[k];
+          let armed = false;
+          const b = el('button', { class: 'btn choice', onclick: () => {
+            if (!armed) { armed = true; b.textContent = `${C.name} 맞이하기 — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
+            if (Game.capEventJoin(k)) toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`);
+            finishSlot(); Game.emit();
+          } }, `${C.name} 맞이하기`);
+          return b;
+        }));
     }
     function showChoice() {
       const ch = Game.heroChapterAt(r.choice.hero, r.choice.ch).choice;
@@ -1138,6 +1286,7 @@ const UI = (() => {
     };
     next.addEventListener('click', advance);
     openModal(el('div', { class: 'dialog' },
+      r.kicker ? el('div', { class: 'dialog-kicker small', text: r.kicker }) : null,   // (P2) 「영입 이야기 1/2」 — 스카우팅 판 대장 영입 이야기
       el('div', { class: 'dialog-title', text: Game.guildText(r.title) }),
       r.art ? eventArt(r.art) : null,
       el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
@@ -1225,6 +1374,8 @@ const UI = (() => {
       const F = r.cal ? FACTIONS[r.cal] : null;
       const pic = r.key === 'salvation' ? eventArt('savior') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait dead-boss')))
         : r.key === 'darkness' ? eventArt('darkness') || (F && el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')))
+        // 제패·해방·패권의 시대: 엔딩 그림 event/end_<key> (G76 — art/inbox/event_end_<key>.png → process.py, art/requests/phase4.json) 이 있으면 그 그림 + 그 세력 깃발 한 줄, 없으면 깃발만
+        : ENDING_ART.includes(r.key) && Art.has(Art.idOf.event(`end_${r.key}`)) ? [eventArt(`end_${r.key}`), r.f ? el('div', { class: 'news-flags' }, factionFlag(r.f, 2, true)) : null]
         : r.f ? el('div', { class: 'news-flags' }, factionFlag(r.f, 4, true)) : null;
       return el('div', { class: 'report' },
         el('div', { class: `report-banner ${v.good ? 'good great' : 'bad disaster'}`, text: v.banner }),
@@ -1368,7 +1519,8 @@ const UI = (() => {
         calamity: s.calamity,
         wars: s.wars.length,
         branches: Object.keys(s.branches).length,
-        recruits: s.recruits.length,
+        recruits: Game.recruitBoardCount(),   // 스카우팅 판은 지원자 목록·스태프 카드(P1.5)·갈림길 대장(P2)도 센다 (끈 판은 s.recruits 만)
+        staffWage: Game.staffOn() ? Game.staffWageTotal() : 0,   // (P1.5) 정산 예정 풀이 (paydayCost 에 이미 들어 있음)
       };
     }
 
@@ -1425,14 +1577,14 @@ const UI = (() => {
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
-            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${s.recruits.length}명`,
+            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${Game.recruitBoardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
           ? `외부 ${snap.extReady} 대기`
           : snap.extReady > 0 ? `직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
-        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 숙소 ${snap.bedsUsed}/${snap.capacity}` : `숙소 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
+        const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
@@ -1442,7 +1594,8 @@ const UI = (() => {
               : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족)` : `예정 지출 ${snap.paydayCost}금`;
+        // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
+        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프 ${snap.staffWage} 먼저 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
@@ -1458,13 +1611,13 @@ const UI = (() => {
       if (!badge) return;
       const n = {
         contracts: s.contracts.length,
-        recruit: s.recruits.length,
+        recruit: Game.recruitBoardCount(),
         factions: s.wars.length,
       }[b.dataset.tab];
       badge.textContent = n || '';
       badge.classList.toggle('star',
         (b.dataset.tab === 'contracts' && s.contracts.some((c) => c.story || c.campaign || c.boss))
-        || (b.dataset.tab === 'recruit' && s.recruits.some((r) => r.hero)));
+        || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && (Game.scoutState().list.some((p) => p.rival) || Game.capEventHeld().length)))));
     });
     $('#next-day').disabled = !!s.over;
     // 외부단만 대기 중이면 직속의 귀환을 기다리는 동작임을 명시한다.
@@ -1695,11 +1848,12 @@ const UI = (() => {
           () => { Game.setResolve('battle'); Game.save(); toast('이제 의뢰 결과를 전투로 정합니다.'); }) })),
       el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '의뢰 결과 전투 연출 보기'),
       battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
+      typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       el('div', { class: 'help' },
         el('h3', { text: '플레이 방법' }),
         el('ul', {},
           el('li', { text: '당신은 길드 운영자입니다. 단원을 고용해 직속 용병단에 배속하고, 부족한 전력은 외부 용병단과 계약해 채우세요.' }),
-          el('li', { text: '용병단은 소수 정예입니다: 용병대장 1명 + 대원 2명(병영 1단계부터 3명). 병영을 증축하면 용병단을 더 만들 수 있습니다.' }),
+          el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
           el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력에서 길드 평판이 오르고, 상대 세력에서는 떨어질 수 있습니다.' }),
           el('li', { text: '의뢰 결과에 따라 지방의 장악도가 바뀌고, 전쟁 중이면 지방이 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
           el('li', { text: '대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.' }),
@@ -1713,7 +1867,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
   };
 })();
