@@ -554,7 +554,7 @@ Object.assign(Game, {
     return !!c && !(c.story || c.boss || c.campaign || c.final || c.kings || c.scourge || c.tbHero != null || c.tbLead || c.tbRecruit || c.capStory || c.sponsored);
   },
   // 지금 단계: i 장 번호 · n 장 수 · ch 장 · last 마지막 시험 · need 승리 수 · relaxed 넓혀졌나 · left 넓힘까지 남은 날 (null = 안 넓힘) · region·type 「맞음」 ·
-  // star 마지막 시험의 길드 기준 ★ (지금 값, 아니면 null) · fee 입단 준비금
+  // star 마지막 시험의 길드 기준 ★ (지금 값, 아니면 null) · noDown 마지막 시험이 「한 명도 쓰러지지 않고」를 보나 (test.noDown 손잡이, 기본 끔) · fee 입단 준비금
   capTrialSpec(key) {
     const s = this.state, cs = s.captains[key], C = CAPTAINS[key], E = SCOUT_RULES.capEvent, n = (C.chapters || []).length;
     if (!cs || !n) return null;
@@ -565,7 +565,7 @@ Object.assign(Game, {
     const t = ch.trial || {};
     return { i, n, ch, last, need: last ? need[1] : need[0], tp: cs.tp || 0, relaxed, left: E.relax == null ? null : Math.max(0, tAt + E.relax - s.day),
       region: t.region || (PROVINCES[ch.province] && PROVINCES[ch.province].region) || null, type: t.type || ch.type, province: ch.province,
-      star: last ? this.boldStar() + ((E.test && E.test.star) || 0) : null, fee: this.capTrialFee(key) };
+      star: last ? this.boldStar() + ((E.test && E.test.star) || 0) : null, noDown: !!(last && E.test && E.test.noDown), fee: this.capTrialFee(key) };
   },
   // 「맞음」 (relax 전): match 손잡이 — 기본 장 지역(둘 다 있을 때만) 또는 유형
   capTrialMatch(sp, c) {
@@ -608,7 +608,7 @@ Object.assign(Game, {
     }
     hits.forEach(([k, f]) => {
       const cs = s.captains[k], sp = this.capTrialSpec(k), C = CAPTAINS[k];
-      if (sp.last && (!won || (E.test && E.test.noDown && downs > 0))) {
+      if (sp.last && (!won || (sp.noDown && downs > 0))) {
         // 마지막 시험 실패: 진척·넓힘 시계 그대로, 다음 출격에서 다시. 까닭 (패배 / 이겼지만 쓰러진 단원) 을 적는다
         cs.tf = (cs.tf || 0) + 1;
         if (won) cs.tfD = (cs.tfD || 0) + 1;
@@ -658,8 +658,8 @@ Object.assign(Game, {
     if (!sp) return '';
     const what = this.capTrialWhat(sp), relaxed = what === '어느 의뢰든';
     if (!sp.last) return `${this.capTrialName(sp)} 「${sp.ch.title}」: ${what} ${sp.need}건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다).`;
-    const nd = SCOUT_RULES.capEvent.test && SCOUT_RULES.capEvent.test.noDown ? ' 한 명도 쓰러지지 않고' : '';
-    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로,${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`;
+    const nd = sp.noDown ? ', 한 명도 쓰러지지 않고' : '';
+    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`;
   },
   // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 /
   // 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류」
@@ -670,7 +670,7 @@ Object.assign(Game, {
     if (sp.last) {
       out.push(sp.relaxed ? '어느 의뢰든' : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
       out.push(`기준 ★${sp.star} 이상`);
-      if (E.test && E.test.noDown) out.push('한 명도 쓰러지지 않고');
+      if (sp.noDown) out.push('한 명도 쓰러지지 않고');
       out.push('시험을 낸 날부터 보낸 출격만');
       if (!sp.relaxed) out.push('통과하는 날 합류');
     } else {
@@ -736,7 +736,7 @@ Object.assign(Game, {
           const sp = this.capTrialSpec(key);
           cs.tRn = cs.ch;
           // 서술만 (대장마다 말투가 달라 따옴표 대사를 넣지 않는다)
-          const rule = sp.last ? `기준 ★ 이상으로${E.test && E.test.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
+          const rule = sp.last ? `기준 ★ 이상으로${sp.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
           this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 이제 어느 의뢰든 ${rule} 셉니다.`, 'event');
         }
         return;

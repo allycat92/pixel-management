@@ -1056,7 +1056,7 @@ s.pendingReports = [];
   const none = (re) => !S().pendingReports.some((r) => [r.title, r.kicker, r.foot, ...(r.lines || []).map((l) => l && l[1])].some((t) => t && re.test(t))) && !S().log.some((l) => re.test(l.text));
   const RULES = V(B8, 'SCOUT_RULES');
   check(RULES.capEvent.mode === 'trial' && eq(RULES.capEvent.need, { early: [1, 1], mid1: [1, 1], mid2: [1, 1], late: [1, 2] }) && RULES.capEvent.relax === 8 && RULES.capEvent.share === true
-    && RULES.capEvent.match === 'regionOrType' && eq(RULES.capEvent.fee, { early: 0, mid1: 0, mid2: 0, late: 0 }) && G8.capTrialOn(), `영입 시험 기본 손잡이 ${JSON.stringify(RULES.capEvent)}`);
+    && RULES.capEvent.match === 'regionOrType' && eq(RULES.capEvent.test, { star: 0, noDown: false }) && eq(RULES.capEvent.fee, { early: 0, mid1: 0, mid2: 0, late: 0 }) && G8.capTrialOn(), `영입 시험 기본 손잡이 ${JSON.stringify(RULES.capEvent)}`);
   Object.values(S().captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'locked'; });   // 앞 시험에서 쫓던 대장은 비켜 둔다
   S().phases.early = 'open'; S().phases.mid1 = 'open'; S().phases.mid2 = 'open'; S().phases.late = 'open';
   const bold = G8.boldStar();
@@ -1105,19 +1105,27 @@ s.pendingReports = [];
     const p = repOf('windhunter');
     check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '「국경 호송」(동부 국경령)에서 돌아온 용병단을 나린이 말없이 훑어보고는 고개를 끄덕였습니다.'])
       && eq(p.lines.slice(1), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
-    check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로, 한 명도 쓰러지지 않고 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
+    check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
     check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
     check(logHas(/나린의 영입 시험 「늑대왕의 흔적」 통과 \(1\/2\)/, d0 + 3), '4 통과 일지');
-    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류`, `마지막 시험 카드 줄: ${G8.capTrialText('windhunter')}`);
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류`, `마지막 시험 카드 줄: ${G8.capTrialText('windhunter')}`);
+    // test.noDown 손잡이 (기본 끔 — 검토 12-08): 켜면 글에 「한 명도 쓰러지지 않고」
+    RULES.capEvent.test.noDown = true;
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류`
+      && G8.capTrialAsk('windhunter') === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로, 한 명도 쓰러지지 않고 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`,
+      `noDown 켬: 카드 줄·요구 ${G8.capTrialText('windhunter')}`);
+    RULES.capEvent.test.noDown = false;
     steps.push(`${cs.status}:${cs.ch}`);
-    // 5. 마지막 시험: ★ 미달 → 셈 0 · 실패 아님 / 쓰러진 단원 → 실패 / 짐 → 실패 (일지에 까닭)
+    // 5. 마지막 시험: ★ 미달 → 셈 0 · 실패 아님 / (noDown 켬) 쓰러진 단원 → 실패 / 짐 → 실패 (일지에 까닭)
     day(d0 + 4);
     const fin = (lv, t) => K('wolfwood', 'hunt', lv, t || '늑대 숲 트롤 토벌');
     check(!G8.capTrialHit(fin(bold - 1)).length && G8.capTrialHit(fin(bold)).length === 1 && G8.capTrialHit(fin(bold))[0].last, '게시판: 마지막 시험은 기준 ★ 이상 카드만');
     win(fin(bold - 1), d0 + 3, bold);
     check((cs.tp || 0) === 0 && !cs.tf, '5 기준 ★ 미달 승리는 셈 0 · 실패 아님');
+    RULES.capEvent.test.noDown = true;
     win(fin(bold), d0 + 3, bold, true, 1);
-    check((cs.tp || 0) === 0 && cs.tf === 1 && cs.tfD === 1 && logHas(/나린이 고개를 저었습니다 — 마지막 시험 「숲 끝의 사냥」은 그대로입니다 \(이겼지만 1명이 쓰러짐 · 실패 1번, 다음 출격에서 다시\)/, d0 + 4), '5 쓰러진 단원이 있는 승리 → 실패 1번 (까닭)');
+    RULES.capEvent.test.noDown = false;
+    check((cs.tp || 0) === 0 && cs.tf === 1 && cs.tfD === 1 && logHas(/나린이 고개를 저었습니다 — 마지막 시험 「숲 끝의 사냥」은 그대로입니다 \(이겼지만 1명이 쓰러짐 · 실패 1번, 다음 출격에서 다시\)/, d0 + 4), '5 (noDown 켬) 쓰러진 단원이 있는 승리 → 실패 1번 (까닭)');
     win(fin(bold), d0 + 3, bold, false, 0);
     check((cs.tp || 0) === 0 && cs.tf === 2 && cs.tfD === 1 && cs.tAt === d0 + 3 && logHas(/\(패배 · 실패 2번, 다음 출격에서 다시\)/, d0 + 4), '5 진 출격 → 실패 2번 (진척·넓힘 시계 그대로, 까닭 패배)');
     win(fin(bold), d0 + 2, bold, false, 0);
@@ -1164,12 +1172,12 @@ s.pendingReports = [];
     check(cs.ch === 1 && cs.tAt === d1 + 9 && cs.tRn === undefined, '8 다음 단계 (넓힘 시계 다시)');
     day(d1 + 17);
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (마지막 시험 넓힘)');
-    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 2 && logHas(/이제 어느 의뢰든 기준 ★ 이상으로, 한 명도 쓰러지지 않고 이기면 셉니다\.$/, d1 + 17), '8 마지막 시험 넓힘 일지 (장마다 한 번)');
+    check(S().log.filter((l) => /^모로가 시험 .*넓혔습니다/.test(l.text)).length === 2 && logHas(/이제 어느 의뢰든 기준 ★ 이상으로 이기면 셉니다\.$/, d1 + 17), '8 마지막 시험 넓힘 일지 (장마다 한 번)');
     const far = K('redsail', 'explore', bold - 1, '붉은 돛 탐사');
     win(far, d1 + 10, bold);
     check((cs.tp || 0) === 0 && !cs.tf, '8 넓힌 마지막 시험도 ★ 미달은 셈 0');
-    win({ ...far, level: bold }, d1 + 10, bold);
-    check(cs.tDone === d1 + 17 && cs.tRx === 2, '8 넓힌 마지막 시험: 어느 의뢰든 ★ · 아무도 안 쓰러지면 셈');
+    win({ ...far, level: bold }, d1 + 10, bold, true, 1);
+    check(cs.tDone === d1 + 17 && cs.tRx === 2 && !cs.tf, '8 넓힌 마지막 시험: 어느 의뢰든 ★ 이상 승리면 셈 (noDown 기본 끔 — 쓰러진 단원이 있어도)');
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (모로 합류)');
     check(cs.status === 'joined' && cs.jAt === d1 + 17, '8 모로 합류');
   }
