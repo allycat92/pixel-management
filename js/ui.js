@@ -1234,6 +1234,11 @@ const UI = (() => {
         // 지역 보스·재해 수장: 시트 대기 칸 → 상징물 → 코드 괴물. 적이 없는 공지(산의 문 징조)는 그림 칸을 비운다 (전에는 고블린이 떴다)
         || (r.enemy ? monsterPicture(r.enemy, 128, 'big-portrait', 5) : null);
     let lines = riseNotice ? r.lines.slice(0, 1) : r.lines.slice(), foot = r.foot;
+    // 영입 시험 갈림길: 저장된 대화도 지금 멈춘 대장·맞수를 기준으로 안내한다. 이야기 판 대사는 그대로.
+    const trialFork = !!(r.capFork && Game.capTrialOn());
+    const trialChoices = () => Game.capEventForks().find((g) => g.some((k) => r.fork.includes(k))) || [];
+    if (trialFork) lines = [[null, '마지막 시험을 통과한 대장이 갈림길에서 기다립니다. 맞이하기 전에 누가 떠나는지 확인하세요.']];
+
     let line = 0, timer = null, typing = false, choiceDone = !r.choice;
     // 이미 고른 선택지 (효과는 고를 때 한 번만 적용·저장됨): 그 결과 대사부터
     const chosenOpt = r.choice && slot.chosen != null && Game.heroChapterAt(r.choice.hero, r.choice.ch).choice.options[slot.chosen];
@@ -1276,10 +1281,10 @@ const UI = (() => {
     // (P2) 스카우팅 판 갈림길 대화 (r.fork = 멈춘 대장과 맞수): 마지막 줄에서 「○○ 맞이하기」 — 두 번 눌러 확정 (되돌릴 수 없음). 「확인」은 나중에 접수대 탭에서 정하기
     function showFork() {
       if (choiceBox.childElementCount) return;
-      const caps = Game.state.captains || {}, ks = r.fork.filter((k) => caps[k] && caps[k].status === 'pursuing' && caps[k].hold);
+      const caps = Game.state.captains || {}, ks = trialFork ? trialChoices() : r.fork.filter((k) => caps[k] && caps[k].status === 'pursuing' && caps[k].hold);
       if (!ks.length) return;
       next.textContent = '나중에 정하기';
-      choiceBox.append(el('div', { class: 'choice-prompt', text: '누구를 맞이할까요? 맞이하지 않은 쪽은 떠납니다.' }),
+      choiceBox.append(el('div', { class: 'choice-prompt', text: trialFork ? '누구를 맞이할까요? 대장마다 떠나는 맞수가 다를 수 있습니다.' : '누구를 맞이할까요? 맞이하지 않은 쪽은 떠납니다.' }),
         ...ks.map((k) => {
           const C = CAPTAINS[k];
           let armed = false;
@@ -1288,7 +1293,8 @@ const UI = (() => {
             if (Game.capEventJoin(k)) toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`);
             finishSlot(); Game.emit();
           } }, `${C.name} 맞이하기`);
-          return b;
+          const departure = trialFork && Game.capTrialDepartureText(k);
+          return departure ? el('div', {}, b, el('div', { class: 'small warn', text: departure })) : b;
         }));
     }
     function showChoice() {
@@ -1321,7 +1327,7 @@ const UI = (() => {
     next.addEventListener('click', advance);
     openModal(el('div', { class: 'dialog' },
       r.kicker ? el('div', { class: 'dialog-kicker small', text: r.kicker }) : null,   // (P2) 「영입 이야기 1/2」 — 스카우팅 판 대장 영입 이야기
-      el('div', { class: 'dialog-title', text: Game.guildText(r.title) }),
+      el('div', { class: 'dialog-title', text: trialFork ? '영입 시험 갈림길' : Game.guildText(r.title) }),
       r.art ? eventArt(r.art) : null,
       el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
         portrait,

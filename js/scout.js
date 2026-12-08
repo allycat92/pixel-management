@@ -928,6 +928,13 @@ Object.assign(Game, {
     this.capEventHeld().forEach((k) => {
       if (seen.has(k)) return;
       const g = [k, ...this.capEventRivals(k)].filter((x, i, a) => a.indexOf(x) === i);
+      // 시험판 화면: 겹친 갈림길은 한 카드로 묶되, 함께 있는 모두를 맞수로 보지는 않는다.
+      if (trial) {
+        const linked = new Set(g);
+        for (const x of g) this.capEventRivals(x).forEach((y) => {
+          if (!linked.has(y)) { linked.add(y); g.push(y); }
+        });
+      }
       g.forEach((x) => seen.add(x));
       out.push(trial ? g.filter((x) => caps[x].hold) : g);
     });

@@ -490,6 +490,11 @@ Object.assign(Game, {
     const caps = this.state.captains || {};
     return this.apartRivals(key).filter((k) => caps[k] && caps[k].status === 'pursuing');
   },
+  // 영입 시험의 화면 안내만: 카드에 함께 있는 대장이 아니라 지금 떠날 맞수 전원.
+  capTrialDepartureText(key) {
+    const name = CAPTAINS[key].name, names = this.apartText(this.capEventRivals(key));
+    return names ? `${name}${josa(name, '을', '를')} 맞이하면 ${names}${josa(names, '은', '는')} 떠납니다.` : '';
+  },
   // 맞수 대기로 멈춘 대장 (「이 대장을 맞이하기」 단추가 뜨는 대장)
   capEventHeld() {
     const caps = this.state.captains || {};
