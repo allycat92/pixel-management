@@ -19,7 +19,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `G78-barkeep-loop-video` | **REVIEW v3 — 엄격 관문 FAIL, Dot 판단 대기** | 새 생성 3회. 테이크 B 원본 프레임 2–120 순수 잘라내기로 이음 2.64(< 중앙값 2.94, 혼합 없음) 통과, 단 닦기 26px 분리 실패. 테이크 A는 닦기 위치 둘(입구 위·옆면)이 더 낫지만 이음 3.80 실패. (a)(b) 동시 통과 테이크 없음 — 관문 1 재검수·총괄 판단 대기 (`tasks/G78-barkeep-loop-video.md`) |
+| Grok | `G78-barkeep-loop-video` | **REVIEW v4 — 잔 따르기 2테이크 모두 FAIL (`agent/grok:art/drafts/grok/G78-barkeep-loop/v4/` `2c6e92a1`)** | 새 생성 3회. 테이크 B 원본 프레임 2–120 순수 잘라내기로 이음 2.64(< 중앙값 2.94, 혼합 없음) 통과, 단 닦기 26px 분리 실패. 테이크 A는 닦기 위치 둘(입구 위·옆면)이 더 낫지만 이음 3.80 실패. (a)(b) 동시 통과 테이크 없음 — 관문 1 재검수·총괄 판단 대기 (`tasks/G78-barkeep-loop-video.md`) |
 | GPT | `G76-ending-illustrations` | **READY — 견본 제패 1장 (12-07 주인 승인)** | 그림 없는 엔딩 3장 중 **견본 `event_end_conquest.png` 1장만**(1536×864 → 480×270, 약 48색, 화풍 기준 `event_savior`·`event_darkness`) + `art/inbox/review/g76_compare.png` → `art-inbox` 의 `art/inbox/`, NOTES `## G76`, `## G76 — REVIEW (견본)` 후 멈춤. 통과하면 해방·패권의 시대 2장. 코드 고리 통합 예정 — 등록만 하면 엔딩 보고에 나옴 (`tasks/G76-ending-illustrations.md`) |
 | GPT | `G77-region-boss-alert-portraits` | **대기 — G76 끝난 뒤** | 지역 보스 출현·토벌 알림 초상 12장 `boss_<BOSSES 키>.png` → `portrait/boss/<키>` (1024 → 128, 약 32색, 화풍 기준 `boss_beasts`·`boss_demons`·`boss_dead`). 견본 2장(`boss_wheat` 고블린 왕·`boss_wolfwood` 잿빛 늑대왕) → 나머지 10. 시작하지 않는다 — 총괄이 READY 로 연다 (`tasks/G77-region-boss-alert-portraits.md`) |
 | Antigravity | `A7-lore-captains-heroes` | **DONE** | (12-04 `24a5818` 반영 — 정본 대조로 반영 43·버림 22·미룸 6, 이야기 장 24곳 전용 영지로, `reports/claude-lore-review.md`) (12-04, 주인 「이미지 막힌 동안 로어 셔틀이나 시켜」 — 한도가 풀리면 A3·A4 먼저) 대장 39·특별 용병 7 글을 정본(LORE·world_v2·lore/final)과 대조: 옛 대륙 흔적·표기·연표·스포일러·모순 표 + 인물 설정표 + 새 6명 모자란 대사 초안. 글만, 코드 수정 없음 (`tasks/A7-lore-captains-heroes.md`) |
