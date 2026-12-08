@@ -205,7 +205,7 @@
     own.forEach((c) => grid.append(ownCompanyPanel(c)));
     root.append(grid);
 
-    root.append(el('h2', { class: 'mt', text: `예비 인원 (${reserve.length})` }));
+    root.append(el('h2', { class: 'mt', id: 'reserve-head', text: `예비 인원 (${reserve.length})` }));   // Q67: 고용 안내 「용병단 탭에서 배속 ▶」이 여기로
     root.append(reserve.length
       ? el('div', { class: 'members reserve' }, reserve.map((m) => el('div', { class: 'reserve-item' }, memberRow(m, null),
         el('button', { class: 'btn small', text: '배속', disabled: m.status === 'quest' ? 'disabled' : null,
@@ -243,8 +243,9 @@
     const kind = c.cat === 'monster' ? 'monster' : c.type;
     const eff = CONTRACT_EFFECTS[kind].win;
     const parts = [];
-    if (eff.issuer && !FACTIONS[c.issuer].neutral) parts.push(el('span', { class: 'chip good' }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} ${signed(eff.issuer)}`));
-    if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} ${signed(eff.target)}`));
+    // Q67: 「왕국 +1」 → 「왕국 평판 +1」 (전투 보고의 평판 칩과 같은 꼴)
+    if (eff.issuer && !FACTIONS[c.issuer].neutral) parts.push(el('span', { class: 'chip good' }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} 평판 ${signed(eff.issuer)}`));
+    if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} 평판 ${signed(eff.target)}`));
     // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49)
     if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
@@ -316,7 +317,7 @@
       : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, uiIcon('war', 14, '', '⚔'), ` 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
       : story ? el('div', { class: 'story-banner' }, uiIcon('star', 14, '', '★'), ` ${story.name}의 이야기 ${c.story.ch + 1}장`)
       : c.capStory ? el('div', { class: 'story-banner captain-banner' }, uiIcon('crown', 14, '', '♛'), ` 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
-        : c.boss ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재앙 · ${BOSSES[c.boss].name}`)
+        : c.boss ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 지역 보스 · ${BOSSES[c.boss].name}`)   // Q67: 큰 재앙(세력)과 구별 — 출현 공지의 「지역 보스」 칩과 같은 말
         : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
       banner,
@@ -325,8 +326,9 @@
         el('div', { class: 'card-title' },
           el('div', { class: 'name', text: c.title }),
           el('div', { class: 'sub' }, el('span', { class: `qtype q-${c.type}`, text: t.name }), ' ',
-            el('span', { class: 'stars', title: `난이도 ${c.level}`, text: `★${c.level}` }),
-            c.level >= Game.boldStar() && Game.boldWanted() ? el('span', { class: 'chip small bold-star', title: `길드 기준 ★${Game.boldStar()} 이상 — 도박꾼 계열 대장 과제에 셉니다`, text: '기준 ★ 이상' }) : null),
+            el('span', { class: 'stars', text: `난이도 ★${c.level}` }),   // Q67: 「난이도」를 title 이 아닌 본문으로
+            c.level >= Game.boldStar() && Game.boldWanted() ? el('span', { class: 'chip small bold-star', title: `길드 기준 ★${Game.boldStar()} 이상 — 도박꾼 계열 대장 과제에 셉니다`, text: '기준 ★ 이상' }) : null,
+            trialChip(c)),
           el('div', { class: 'small muted' }, `${PROVINCES[c.province].name}`))),
       el('div', { class: 'parties' },
         el('span', { class: 'small muted', text: '의뢰주' }), factionTag(c.issuer),
@@ -348,6 +350,61 @@
       el('div', { class: 'card-foot' },
         el('span', { class: 'muted small', text: story ? `${story.name} 필수` : weightHint(c.type) }),
         el('button', { class: 'btn', text: '파견', 'data-fkey': `dispatch-${c.id}`, disabled: free.length ? null : 'disabled', onclick: () => openDispatch(c) })));
+  }
+
+  // 영입 시험 칩 (§6.4.2 §10-2): 이 의뢰를 지금 보내 이기면 셀 대장만 (Game.capTrialHit — ★ 는 지금 기준). 넓힌 시험 1 처럼 모든 보통 카드가 맞는 대장은 빼고 (게시판 소음),
+  // 마지막 시험은 ★ 를 이미 확인했다. test.noDown 을 켜면 「쓰러지지 않고」 조건을 title 에 적는다 (칩은 쓰러질지 모름)
+  // Q66: 판정은 귀환일에 하므로 그사이 넓혀질 시험(Game.capTrialHitAtReturn — 카드의 c.days 로 귀환일 예정)도 title 에 적고, 그것만 있으면 「시험(넓힘 뒤)」 칩
+  function trialChip(c) {
+    if (!Game.capTrialOn()) return null;
+    // 게시판 소음: 넓힘 직전 며칠은 맞는 보통 카드가 모두 걸리므로, 칩에는 지면 실패가 쌓이는 마지막 시험만 (앞 시험의 넓힘 뒤 줄은 파견 창에만 — dispatchTrialNote)
+    const hits = Game.capTrialHit(c).filter((h) => !h.relaxOnly), later = Game.capTrialHitAtReturn(c, c.days).filter((h) => h.last);
+    if (!hits.length && !later.length) return null;
+    const nm = (k) => CAPTAINS[k].name, why = trialWhy(hits, later, c.days).join('\n');
+    const text = hits.length ? `시험 · ${nm(hits[0].key)}${hits.length > 1 ? ` 외 ${hits.length - 1}` : ''}${later.length ? ` +넓힘 ${later.length}` : ''}`
+      : `시험(넓힘 뒤) · ${nm(later[0].key)}${later.length > 1 ? ` 외 ${later.length - 1}` : ''}`;
+    return el('span', { class: 'chip small', title: why, text });
+  }
+  // 마지막 시험 통과 뒤 (Game.capTrialPassWay — 맞수가 시험 중이면 그날 합류가 아니라 갈림길, capTrialClear)
+  // short: 괄호 안에 들어가는 짧은 꼴 (넓힘 뒤 줄)
+  function trialPassTail(key, short) {
+    const way = Game.capTrialPassWay(key), dep = Game.capTrialDepartureText(key).replace(/\.$/, '');
+    if (way === 'join') return '그날 합류';
+    if (way === 'fee') return '입단 준비금을 내면 합류';
+    const fee = way === 'feeFork' ? '입단 준비금을 내면 ' : '';
+    return short ? `${fee}갈림길 — ${dep}` : `${fee}갈림길에서 맞이할 대장을 고릅니다 (${dep})`;
+  }
+  // 마지막 시험을 이번에 이기면: 승리 수(sp.tp + 1)가 need 에 닿을 때만 통과 (capTrialWin — 뒤 단계 대장은 need 2), 아니면 몇 승째인지만.
+  // short: 넓힘 뒤 줄 (앞에 「마지막 시험」을 이미 적음)
+  function trialFinalWin(key, sp, short) {
+    const got = sp.tp + 1;
+    if (got >= sp.need) return short ? `통과(${trialPassTail(key, true)})` : `통과 — ${trialPassTail(key)}`;
+    return short ? `마지막 시험 ${got}/${sp.need}승` : `${got}/${sp.need}승 (${sp.need}승을 채우면 통과 — ${trialPassTail(key)})`;
+  }
+  // 칩 title·파견 창의 시험 줄: 지금 세는 시험 + 귀환일(오늘 + days, 예정)에 넓혀져 셀 시험 (지면: 마지막 시험만 실패 1번 — capTrialWin)
+  function trialWhy(hits, later, days) {
+    const nm = (k) => CAPTAINS[k].name;
+    const now = hits.map((h) => {
+      const sp = Game.capTrialSpec(h.key), n = nm(h.key);
+      return h.last ? `${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${n}의 마지막 시험 「${sp.ch.title}」 ${trialFinalWin(h.key, sp)}`
+        : `이기면 ${n}의 시험 「${sp.ch.title}」에 셉니다`;
+    });
+    const then = later.map((h) => {
+      const sp = Game.capTrialSpec(h.key), n = nm(h.key), t = sp.ch.title, at = h.at === h.ret ? '그날' : `${h.at}일째에`;
+      // Q67: 넓힘이 무엇을 바꾸는지 (지역·종류 제한만 — 마지막 시험의 ★ 기준은 그대로, capTrialFits)
+      const head = `${days}일 뒤(${h.ret}일째 예정) 돌아오면 ${n}의 ${sp.last ? '마지막 시험' : '시험'} 「${t}」${josa(t, '이', '가')} ${at} 넓혀져(지역·종류 제한이 풀림${sp.last ? ', ★ 기준은 그대로' : ''}) 이 의뢰도 셉니다`;
+      return sp.last ? `${head} — ${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${trialFinalWin(h.key, sp, true)}, ${sp.noDown ? '지거나 쓰러지면' : '지면'} 마지막 시험 실패 1번`
+        : `${head} (이길 때만)`;
+    });
+    return [...now, ...then];
+  }
+  // 파견 창: 이 출격이 셀 영입 시험 (소요 days 일 — 고른 용병단의 Game.contractDays, 아직 없으면 카드의 c.days)
+  function dispatchTrialNote(c, days) {
+    if (!Game.capTrialOn()) return null;
+    const hits = Game.capTrialHit(c).filter((h) => !h.relaxOnly), later = Game.capTrialHitAtReturn(c, days);
+    if (!hits.length && !later.length) return null;
+    const lines = trialWhy(hits, later, days);
+    return el('div', { class: 'small trial-note' }, ...lines.map((t, i) => el('div', { class: i < hits.length ? 'muted' : 'warn', text: `시험 · ${t}` })));
   }
 
   // 봉인의 속삭임 (M6, 주인 결정 2026-12-02 6): 영웅은 강화된 세력 소속. 그 세력을 상대로 한 의뢰면 영웅이 적을 이끌고 (적대 —
@@ -390,9 +447,12 @@
       : '지금 보낼 수 있는 용병단이 없습니다 (의뢰에 나갔거나, 남은 용병단에 나갈 수 있는 단원이 없습니다). 위의 「귀환까지 ▶▶」로 귀환하거나 단원이 회복하는 날까지 넘길 수 있습니다.'];
     if (own.length === 1) {
       if (own.length < Game.maxCompanies()) lines.push(SECOND_COMPANY_HINT, '용병단 탭의 창설 버튼 옆에서 남는 금화와 다음 정산 급료를 확인할 수 있습니다.');
-      else if (s.facilities.barracks < FACILITIES.barracks.max) lines.push('둘째 용병단을 만들려면 시설 탭에서 사무실을 증축하세요.', SECOND_COMPANY_HINT);
+      // Q67: 「시설 탭에서 사무실을 증축」을 누르면 시설 탭의 사무실 줄로 (390 에서 시설 탭을 옆으로 밀어 찾지 않게)
+      else if (s.facilities.barracks < FACILITIES.barracks.max) lines.push(['둘째 용병단을 만들려면 ',
+        el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('facilities', ['.facility[data-fac="barracks"]']) }, '시설 탭에서 사무실을 증축'),
+        '하세요.'], SECOND_COMPANY_HINT);
     }
-    return lines.join(' ');
+    return lines.flatMap((x, i) => [i ? ' ' : '', ...[].concat(x)]);
   }
 
   T.contracts = (root) => {
@@ -407,7 +467,7 @@
       ['괴물·치안', s.contracts.filter((c) => !c.campaign && !c.story && !c.boss && !c.capStory && c.cat === 'monster')],
     ];
     // 보낼 용병단이 하나도 없다 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다 — Q16, stage3_notes.md 「One-company polish」)
-    if (Game.waitingForReturn()) root.append(el('p', { class: 'small muted wait-hint', text: waitHint() }));
+    if (Game.waitingForReturn()) root.append(el('p', { class: 'small muted wait-hint' }, waitHint()));   // Q67: 글 + 시설 탭 링크
     if (!s.contracts.length) root.append(el('p', { class: 'empty', text: '지금은 의뢰가 없습니다. 내일 다시 확인하세요.' }));
     groups.forEach(([name, list]) => {
       if (!list.length) return;
@@ -600,6 +660,7 @@
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
               : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
+          dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
@@ -621,6 +682,7 @@
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
           : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
+        dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
@@ -1014,7 +1076,8 @@
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
     const statusText = {
       candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중',
-      pursuing: Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
+      pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
+        : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장)으로 나섰다 (상태 키 'foe' 는 저장 호환 때문에 그대로). 꺾고 「영입」 갈래를 고르면 「속삭임 끊기」 의뢰 뒤 합류
       foe: Game.tbFoeText ? Game.tbFoeText(key) : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)',
@@ -1056,7 +1119,8 @@
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
         passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, battle)}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(key) }, { compact: true }),
       Game.scoutOn() && Game.capScoutLine(key) ? el('div', { class: 'small warn', text: Game.capScoutLine(key) }) : null,   // (P2) 소문 대장 발견 대기
-      cs.status === 'pursuing' && Game.capEventOn() && !Game.capStoryOut(key) ? capEventFoot(key)   // (P2) 스카우팅 판 영입 이야기 (§6.4.1)
+      cs.status === 'pursuing' && Game.capTrialOn() && !Game.capStoryOut(key) ? capTrialFoot(key)   // 스카우팅 판 영입 시험 (§6.4.2)
+        : cs.status === 'pursuing' && Game.capEventOn() && !Game.capStoryOut(key) ? capEventFoot(key)   // (P2) 스카우팅 판 영입 이야기 (§6.4.1, mode 'story')
         : cs.status === 'pursuing' && C.chapters[cs.ch] ? el('div', { class: 'small warn', text: `다음: 「${C.chapters[cs.ch].title}」 — ${PROVINCES[C.chapters[cs.ch].province].name}` }) : null);
   }
   // (P2) 영입 이야기 한 줄 — 「영입 이야기 2/2 「…」 — 3일 뒤」, 맞수 대기면 「이 대장을 맞이하기」
@@ -1075,6 +1139,47 @@
     return el('div', { class: 'small warn', text: `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} 「${ch.title}」 — ${left ? `${left}일 뒤` : '오늘'}${cs.ch >= n - 1 ? ' · 그 뒤 합류' : ''}` });
   }
 
+  // 영입 시험 진척 한 줄 (§10): 「시험 1/2 「늑대왕의 흔적」 · 0/1」 / 「마지막 시험 2/2 「숲 끝의 사냥」 · 0/1 · 실패 1번」 (short: 제목 없이 — 스카우트 ★ 특별 카드)
+  function capTrialProgress(key, short) {
+    const cs = Game.state.captains[key], sp = Game.capTrialSpec(key);
+    if (!sp) return '';
+    return `${Game.capTrialName(sp)}${short ? '' : ` 「${sp.ch.title}」`} · ${Math.min(sp.tp, sp.need)}/${sp.need}${!short && cs.tf ? ` · 실패\u00a0${cs.tf}번` : ''}`;
+  }
+  // 이 대장을 맞이하는 단추 (갈림길 — 멈춘 대장만, 확인 한 번, 금화 없음)
+  function capWelcomeBtn(key) {
+    const C = CAPTAINS[key];
+    return el('button', { class: 'btn primary small', onclick: () => {
+      const gone = Game.capTrialDepartureText(key);
+      UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요?${gone ? ` ${gone}` : ''}`,
+        () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); });
+    } }, '이 대장을 맞이하기');
+  }
+  // 영입 시험 발 (§6.4.2 §10): 진척 · 요구 · 갈림길 경고 · 입단 준비금 (fee>0 만) / 멈췄으면 갈림길 블록과 「이 대장을 맞이하기」
+  function capTrialFoot(key) {
+    const s = Game.state, C = CAPTAINS[key], cs = s.captains[key], sp = Game.capTrialSpec(key);
+    if (!sp) return null;
+    const departure = Game.capTrialDepartureText(key);
+    if (cs.hold) {
+      return el('div', { class: 'cap-event-hold' },
+        el('div', { class: 'small warn', text: `마지막 시험 통과 — ${departure || '맞이하는 순간 합류합니다.'}` }),
+        capWelcomeBtn(key));
+    }
+    const fee = sp.fee, owe = fee > 0 && !cs.feePaid, done = cs.tDone != null && sp.last;
+    const out = [el('div', { class: 'small warn', text: done ? `${Game.capTrialName(sp)} 「${sp.ch.title}」 통과${owe ? (Game.capTrialPassWay(key) === 'feeFork' ? ' — 입단 준비금을 내면 갈림길에서 맞이할 대장을 고릅니다' : ' — 입단 준비금을 내면 바로 합류합니다') : ''}` : capTrialProgress(key) })];
+    if (!done) out.push(el('div', { class: 'small muted', text: Game.capTrialText(key) }));
+    if (departure) out.push(el('div', { class: 'small warn', text: `갈림길 — ${departure}` }));
+    if (fee > 0) {
+      if (cs.feePaid) out.push(el('div', { class: 'small good', text: '입단 준비금 ✓' }));
+      else {
+        const poor = s.gold < fee;
+        out.push(el('div', { class: 'small muted', text: `입단 준비금 금화 ${fee.toLocaleString()} — 숙소·장비 마련${poor ? ' · 금화 부족' : ''}` }));
+        out.push(el('button', { class: 'btn primary small', disabled: poor ? 'disabled' : null, onclick: () => UI.confirmBox(`입단 준비금 금화 ${fee.toLocaleString()}을 ${C.name}에게 건넬까요? 돌려받지 않습니다.`,
+          () => { if (Game.capTrialPay(key) && s.captains[key].status === 'joined') UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, `입단 준비금 금화 ${fee.toLocaleString()} 내기`));
+      }
+    }
+    return el('div', { class: 'cap-event-hold' }, ...out);   // 기존 칸 (세로 6px 간격) — 새 CSS 없음
+  }
+
   // 용병대장 영입 현황: 창설 + 시기별 영입 과제
   function captainRoster() {
     const s = Game.state, r = Game.rankIndex();
@@ -1091,7 +1196,8 @@
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
       const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
       const list = [...ph.list].sort((a, b) => order[s.captains[a].status] - order[s.captains[b].status]);
-      box.append(el('div', { class: `cap-phase ${st}` }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
+      // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
+      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
     });
     return box;
   }
@@ -1136,9 +1242,10 @@
         UI.h.skillList({ actives: [{ name: CLASS_SKILLS[cls].name, battle: describeBattle(CLASS_SKILLS[cls].b), mission: describeFx(CLASS_SKILLS[cls].fx, Game.battleMode()) }] }, { compact: true }),
         el('div', { class: 'small muted', text: `승급: ${PROMOTIONS[cls].map((p) => `${p.name}(${p.p.role}) → ${MASTERS[p.key].map((x) => `${x.name}(${x.p.role})`).join('/')}`).join(' · ')}` }),
         UI.h.wageDelta(0, [['신병', wN], ['숙련병', wV]], s.unitRule ? '뽑힌 특성(탐욕·성실 등)에 따라 주급이 달라질 수 있습니다' : ''),
+        // Q67: 고용하면 아래쪽에 「예비 인원에 들어갔습니다 — 용병단 탭에서 배속 ▶」 (UI.nudgeReserve)
         el('div', { class: 'card-foot' },
-          el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => Game.hireUnit(cls, false) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
-          el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => Game.hireUnit(cls, true) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
+          el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, false)) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
+          el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, true)) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
           full ? lodgingHint() : null));
     })));
     }
@@ -1154,12 +1261,12 @@
       el('h2', { text: '접수대 — 특별 용병 · 세력 정예' }),
       el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 침상 ${Game.bedsUsed()}/${Game.capacity()}` }),
       // (P2) 스카우팅 판: 자격을 얻었지만 아직 소문을 못 찾은 영웅 수 (이름은 숨김 — 보고서가 찾으면 금테 줄)
-      s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 스카우트 보고서마다 나타날 수 있고, 늦어도 ${Game.heroPityDays()}일 뒤(주간 목록) 찾아옵니다.` }) : null));
+      s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 보고서마다 나올 수 있고, 늦어도 ${Game.heroPityDays()}일 뒤엔 주간 목록에 옵니다.` }) : null));
     const grid = el('div', { class: 'grid' });
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
       const noBed = full && !Game.isCaptain(m);
-      const btn = el('button', { class: 'btn primary small', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => Game.hire(m.id) }, icon('coin'), ` ${cost} 영입`);
+      const btn = el('button', { class: 'btn primary small', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost} 영입`);   // Q67: 예비 인원 안내
       const card = mercCard(m, { recruit: true, actions: [btn, noBed ? lodgingHint() : null] });
       if (m.hero) { card.classList.add('hero-recruit'); card.dataset.hero = m.hero; }   // (P2) 스카우트 보고서 ★ 카드의 「자세히 ▸」 자리
       const h = m.hero && HEROES[m.hero];
@@ -1175,15 +1282,17 @@
     root.append(grid);
 
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
-    const capHead = el('div', { class: 'panel-head' },
+    const capHead = el('div', { class: 'panel-head cap-head' },   // Q67: cap-head — 「접수대에서 대장 보기 ▶」 (기본 판)
       el('h2', { text: `용병대장 (합류 ${joined}명)` }),
-      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'}` }));
+      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capTrialOn() ? '찾아온 대장은 영입 시험을 냅니다 — 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험, 마지막 시험을 통과한 날 바로 합류합니다 (보수·명성은 보통 의뢰 그대로) — 맞수가 함께 시험 중이면 갈림길에서 한 명을 고릅니다.'
+        : Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'}` }));
     if (!s.scoutRule) { root.append(capHead); root.append(captainRoster()); return; }
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
     const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || c.status === 'challenge').length;
     const det = el('details', { class: 'cap-fold mt', ...(capFoldOpen ? { open: '' } : {}) },
-      el('summary', {}, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
+      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
       capHead.lastChild, capFoldOpen ? captainRoster() : null);
+    // Q69: 다시 그린 뒤 초점은 새 머리(data-fkey 'cap-fold')로 돌아온다 (js/ui.js restoreFocus — 키보드로 펼치고 바로 Space 로 접을 수 있게)
     det.addEventListener('toggle', () => { if (det.open !== capFoldOpen) { capFoldOpen = det.open; Game.emit(); } });
     root.append(det);
   };
@@ -1204,9 +1313,28 @@
     };
     const capJump = (k) => { capFoldOpen = true; Game.emit(); const c = document.querySelector(`.cap-card[data-cap="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); };   // 'start' — 카드가 sticky 윗막대 아래에 (html scroll-padding-top)
     // 무리가 셋 이상일 수 있다 (엘프 편 대장 하나 대 교단 편 셋 — 교단 편끼리는 맞수가 아님): 「한 명만」은 둘일 때만, 확인 글은 실제로 떠나는 맞수만
-    const forkCard = (g) => el('div', { class: 'card scout-special scout-fork' },
+    // 영입 시험 (§6.4.2): g 는 멈춘(마지막 시험을 통과한) 대장만 — 아직 시험 중인 맞수는 단추 없이 진척 칩으로 곁에 보인다
+    const trialFork = (g) => {
+      const rest = [...new Set(g.flatMap((k) => Game.capEventRivals(k)))].filter((k) => !g.includes(k));
+      const all = [...g, ...rest];
+      return el('div', { class: 'card scout-special scout-fork' },
+        el('div', { class: 'scout-special-tag', text: all.length === 2 ? '★ 갈림길 — 한 명만 맞이할 수 있습니다' : '★ 갈림길 — 맞수끼리는 함께 맞이할 수 없습니다' }),
+        el('div', { class: 'small muted', text: `마지막 시험을 통과한 대장은 맞이하는 순간 합류합니다 (금화 없음). 대장마다 떠나는 맞수가 다를 수 있습니다.${rest.length ? ' 시험 중인 맞수를 마저 지켜본 뒤 고를 수도 있습니다.' : ''}` }),
+        el('div', { class: 'scout-fork-row' }, all.map((k) => {
+          const C = CAPTAINS[k], held = g.includes(k), departure = held && Game.capTrialDepartureText(k);
+          return el('div', { class: 'scout-fork-cap' },
+            el('div', { class: 'portrait-wrap scout-special-face' }, face(k, true)),
+            el('div', { class: 'grow' }, el('b', { text: C.name }), el('div', { class: 'small muted', text: C.title }),
+              CAPTAIN_CLASSES[k].name !== C.title ? el('div', { class: 'small', text: CAPTAIN_CLASSES[k].name }) : null),
+            held ? el('div', {},
+              capWelcomeBtn(k),
+              departure ? el('div', { class: 'small warn', text: departure }) : null)
+              : el('span', { class: 'chip', text: capTrialProgress(k, true) }));
+        })));
+    };
+    const forkCard = (g) => Game.capTrialOn() ? trialFork(g) : el('div', { class: 'card scout-special scout-fork' },
       el('div', { class: 'scout-special-tag', text: g.length === 2 ? '★ 갈림길 — 한 명만 맞이할 수 있습니다' : '★ 갈림길 — 맞수끼리는 함께 맞이할 수 없습니다' }),
-      el('div', { class: 'small muted', text: '맞이하지 않은 쪽은 떠납니다. 마지막 이야기를 앞둔 대장은 정할 때까지 기다립니다 (금화 없음).' }),
+      el('div', { class: 'small muted', text: '정할 때까지 마지막 이야기 앞에서 기다립니다 (금화 없음).' }),
       el('div', { class: 'scout-fork-row' }, g.map((k) => {
         const C = CAPTAINS[k], cs = s.captains[k], n = C.chapters.length, gone = Game.apartRivals(k).filter((x) => g.includes(x)), gt = Game.apartText(gone);
         const left = Game.capEventLeft(k);
@@ -1225,7 +1353,8 @@
       if (cap) {
         const C = CAPTAINS[k], cs = s.captains[k], n = (C.chapters || []).length, left = Game.capEventLeft(k);
         tail = cs.status === 'joined' ? '합류함' : cs.status === 'lost' ? '떠남' : cs.status === 'pursuing'
-          ? (cs.hold ? '갈림길 — 위에서 맞이하기' : `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} — ${left ? `${left}일 뒤` : '오늘'}`)
+          ? (cs.hold ? '갈림길 — 위에서 맞이하기' : Game.capTrialOn() ? (Game.capStoryOut(k) ? `영입 의뢰 진행 중 (${cs.ch}/${n}장)` : capTrialProgress(k, true))
+            : `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} — ${left ? `${left}일 뒤` : '오늘'}`)
           : '곧 길드를 찾아옵니다';
         acts.push(el('button', { class: 'btn small', onclick: () => capJump(k) }, '대장 현황판 ▸'));
       } else {
@@ -1233,9 +1362,9 @@
         if (m) {
           const cost = Game.hireCost(m), full = Game.bedsUsed() >= Game.capacity();
           const hc = HERO_CLASSES[HEROES[k].hcls].name;
-          tail = `${hc !== HEROES[k].title ? `${hc} · ` : ''}Lv ${m.level} · 기한 없이 기다림`;
+          tail = `${hc !== HEROES[k].title ? `${hc} · ` : ''}Lv.${m.level} · 기한 없이 기다림`;
           acts.push(el('button', { class: 'btn small', onclick: () => { const c = document.querySelector(`.hero-recruit[data-hero="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); } }, '자세히 ▸'));
-          acts.push(el('button', { class: 'btn primary small', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => Game.hire(m.id) }, icon('coin'), ` ${cost.toLocaleString()} 영입`));
+          acts.push(el('button', { class: 'btn primary small', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost.toLocaleString()} 영입`));   // Q67
         } else tail = hs && hs.hired && s.mercs.some((r) => r.hero === k) ? '영입함' : '';
       }
       const T = cap ? CAPTAINS[k] : HEROES[k];
@@ -1246,9 +1375,9 @@
             el('div', { class: 'scout-special-tag', text: cap ? '★ 소문 대장' : '★ 특별 용병' }),
             el('div', {}, el('b', { text: T.name }), el('span', { class: 'small muted', text: ` 「${T.title}」` })),
             el('div', { class: 'scout-special-chips' },
-              Game.scoutNewsFav(x) ? el('span', { class: 'chip good', title: '이 영웅의 연고 지역 거점 — 소문이 잘 들어옵니다', text: '연고 거점에서 찾음' }) : null,
+              Game.scoutNewsFav(x) ? el('span', { class: 'chip good', title: '이 특별 용병의 연고 지역 거점 — 소문이 잘 들어옵니다', text: '연고 거점에서 찾음' }) : null,
               x.pity ? (() => { const w = cap ? SCOUT_RULES.capScout.pityWk : SCOUT_RULES.hero.pityWk;
-                return el('span', { class: 'chip', title: `다른 보고서에서 소문이 잡히지 않아, 약속대로 ${w <= 1 ? '첫' : `${w}번째`} 주간 목록에 찾아왔습니다`, text: '기다린 끝에 찾아옴' }); })() : null,
+                return el('span', { class: 'chip', title: `다른 곳에서 소문이 잡히지 않아, ${w <= 1 ? '첫' : `${w}번째`} 주간 목록에 찾아왔습니다`, text: '기다린 끝에 찾아옴' }); })() : null,
               tail ? el('span', { class: `chip ${tail === '합류함' || tail === '영입함' ? 'good' : ''}`, text: tail }) : null))),
         // 영웅은 이름·별칭이 바로 위에 있으므로 어디서 왔는지만 (「은빛 숲 지부 스카우트가 소문을 들고 왔습니다.」), 소문 대장은 사연 글까지
         el('div', { class: 'small scout-special-text', text: cap ? x.text : `${x.text.split(' — ')[0]}.` }),
@@ -1258,12 +1387,12 @@
     if (waitH.length) waits.push(`특별 용병 ${waitH.length}명${pityH != null ? ` — 늦어도 ${pityH}일 뒤` : ''}`);
     waitC.forEach((k) => {
       const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((Game.scoutWait().caps[k]) || 0)), days = Game.daysToPayday() + 7 * (left - 1);
-      waits.push(`소문 대장 ${CAPTAINS[k].name} — ${Game.scoutRegionName(Game.capScoutRegion(k))} 거점·대륙 수배에서 잘 나옴, 늦어도 ${days}일 뒤`);
+      waits.push(`소문 대장 ${CAPTAINS[k].name} — ${Game.scoutRegionName(Game.capScoutRegion(k))} 거점·대륙 수배에서 잘 들어옴 · 늦어도 ${days}일 뒤`);
     });
     return el('div', { class: 'scout-news' },
       forks.map(forkCard),
       news.map(newsCard),
-      waits.length ? el('div', { class: 'small muted scout-wait', title: '보고서(주간 목록·숙련병 스카우트·대륙 수배)마다 소문이 들어올 수 있습니다. 오래 안 나오면 주간 목록에 반드시 나옵니다' },
+      waits.length ? el('div', { class: 'small muted scout-wait', title: '주간 목록·숙련병 스카우트·대륙 수배 때마다 소문이 들어올 수 있고, 오래 안 나오면 주간 목록에 꼭 나옵니다' },
         el('span', { class: 'warn', text: '★ 소문을 쫓는 중: ' }), waits.join(' · ')) : null);
   }
 
@@ -1285,6 +1414,13 @@
     // (P1.5) 길드 스태프 카드 (s.staff 판만): 경쟁 지원자 다음, 다른 지원자 앞 (§4.6 ⑩). 기한이 짧은 순
     const staff = Game.staffOn() ? Game.staffCards().slice().sort((a, b) => a.until - b.until) : [];
     const rivals = list.filter((p) => p.rival), rest = list.filter((p) => !p.rival);
+    // Q67: 「?」·뒷조사 뜻을 title 이 아닌 본문 한 줄로 (390 터치에서도 보이게). 뒷조사 뒤 호가 = 실제 몸값 (Game.prospectAsk —
+    // 띠 안 등급 평균·보이는 특성만 넣은 값 → 진짜 등급·모든 특성 값이라 오를 수도 내릴 수도 있다)
+    const unknown = list.filter((p) => !p.known);
+    if (unknown.length) {
+      const q = unknown.some((p) => Game.prospectTraits(p).hidden > 0);
+      root.append(el('p', { class: 'small muted scout-legend', text: `${q ? '「?」 = 아직 모르는 숨은 특성 · ' : ''}뒷조사는 정보를 사는 것입니다 — 성장률·숨은 특성이 드러나고, 호가는 실제 몸값으로 바뀌어 오를 수도 내릴 수도 있습니다.` }));
+    }
     if (list.length || staff.length) root.append(el('div', { class: 'prospect-grid' }, rivals.map((p) => UI.h.prospectRow(p)), staff.map((c) => UI.h.staffRow(c)), rest.map((p) => UI.h.prospectRow(p))));
     if (!list.length) root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
     // 다시 수소문 (주 refresh.max 번)
@@ -1296,10 +1432,11 @@
         icon('coin'), ` ${rc} 다시 수소문`),
       el('span', { class: 'small muted', text: rl > 0 ? `신병 ${SCOUT_RULES.refresh.n}명 · 이번 주 ${rl}번 남음` : '이번 주 수소문을 다 썼습니다' })));
     // 숙련병 스카우트 (P2: 본거지 + 지부 지역 거점 — 한 주에 랭크 표의 거점 수까지, §7.7 한 줄씩) · 대륙 수배 (랭크 B 부터)
+    // Q67: 화면 글은 「랭크」 대신 「길드 등급」 (상단 막대와 같은 말)
     const lv = Game.scoutLevel(), cap = Game.scoutSiteCap(), used = Game.scoutSitesUsed(), allSites = Game.scoutSites();
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '숙련병 스카우트' }),
-      el('span', { class: 'muted small', text: `거점 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (랭크 S에 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}곳)` : ''} · 거점마다 주 1번 · 숙련 지원자는 가장 센 직속 단 평균보다 약 4레벨 낮게 옵니다 · 도착한 날 포함 ${Game.scoutKeep() + 1}일 머묾` })));
+      el('span', { class: 'muted small', text: `거점 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (길드 등급 S는 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}곳)` : ''} · 거점마다 주 1번 · 숙련 지원자 레벨은 가장 센 직속 단 평균보다 약 ${Game.facT().training.ceilGap + SCOUT_RULES.lvGap} 낮음 · ${Game.scoutKeep() + 1}일 머묾(도착일 포함)` })));
     const sendRow = (site) => {
       const job = Game.scoutPending(site), sent = site === 'hunt' ? Game.scoutHuntedThisWeek() : Game.scoutSentThisWeek(site);
       const hunt = site === 'hunt', I = Game.scoutSiteInfo(site), stop = !hunt && I.door === 'stop';
@@ -1309,24 +1446,24 @@
       let state;
       if (job) state = el('span', { class: 'chip warn scout-state', text: `돌아오는 중 · ${Math.max(1, job.at - s.day)}일 뒤 ${job.n}명` });
       else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: hunt ? '이번 주 수배함' : '이번 주 보냄' });
-      else if (stop) state = el('span', { class: 'chip scout-state muted', text: '멈춤' });
+      else if (stop) state = el('span', { class: 'chip scout-state muted', text: '닫힘' });
       else state = el('button', { class: 'btn primary small', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
         onclick: () => { const r = hunt ? Game.scoutHunt() : Game.scoutSend(site); if (r) { UI.toast(`${hunt ? '대륙 수배' : '숙련병 스카우트'} 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
         icon('coin'), ` ${fee.toLocaleString()} ${hunt ? '수배' : '보내기'}`);
       const head = hunt ? el('b', { text: '대륙 수배' }) : el('span', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), el('span', { class: 'muted', text: ` · ${Game.scoutRegionName(I.region)}` }));
       const line = hunt ? '' : Game.scoutSiteLine(site, true);
-      const daysText = days === 2 ? '이틀' : days === 3 ? '사흘' : `${days}일`;
-      const sub = job ? `숙련 Lv ${job.lv} 기준 · ${job.n}명이 오는 중`
+      const daysText = `${days}일`;
+      const sub = job ? `숙련 Lv.${job.lv} 기준 · ${job.n}명이 오는 중`
         : sent ? `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`
-        : hunt ? `숙련 Lv ${lv} · ${n}명 · 뒷조사까지 · 스태프 1장 · ${daysText} 뒤`
+        : hunt ? `숙련 Lv.${lv} · ${n}명 · 뒷조사까지 · 스태프 1장 · ${daysText} 뒤`
         : stop ? Game.scoutSiteLine(site)
-        : `숙련 Lv ${lv} 기준 · ${n}명 · ${daysText} 뒤 도착${line ? ` — ${line}` : ''}${block ? ` · ${block}` : ''}`;
+        : `숙련 Lv.${lv} 기준 · ${n}명 · ${daysText} 뒤 도착${line ? ` — ${line}` : ''}${block ? ` · ${block}` : ''}`;
       return el('div', { class: `card scout-send${stop ? ' muted' : ''}` },
         el('div', { class: 'scout-send-top' },
           el('div', { class: 'grow' }, el('div', {}, head), el('div', { class: 'small muted', text: sub })),
           state),
         here.length ? el('div', { class: 'small scout-arrived' }, el('span', { class: 'good', text: `도착 ${here.length}명: ` }),
-          here.map((p) => `${CLASSES[p.cls].name} ${p.name}(${Game.prospectDaysLeft(p)}일${p.rival ? ' ⚔' : ''})`).join(', '), el('span', { class: 'muted', text: ' — 위 목록 맨 위' })) : null);
+          here.flatMap((p, i) => [i ? ', ' : null, `${CLASSES[p.cls].name} ${p.name}(${Game.prospectDaysLeft(p)}일`, p.rival ? ' ' : null, p.rival ? el('span', { title: '경쟁 중', text: '⚔' }) : null, ')']), el('span', { class: 'muted', text: ' — 위 지원자 목록' })) : null);
     };
     const sites = allSites.map(sendRow);
     if (Game.scoutHuntOpen()) sites.push(sendRow('hunt'));
@@ -1369,11 +1506,13 @@
 
   // 다른 탭의 한 곳으로 건너뛰기 (P1.5 길잡이 단추): 폰은 창 전체가 굴러 setTab 의 #panel.scrollTop = 0 만으로는 중간에 떨어진다.
   // sels 중 처음 찾은 것을 맨 위로, 없으면 창 맨 위로 (setTab 자체는 그대로)
-  function jumpTab(t, sels) {
-    UI.setTab(t);
-    const to = sels.map((q) => document.querySelector(q)).find(Boolean);
-    if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
-  }
+  function jumpTab(t, sels) { UI.nav.jump(t, sels); }   // Q67: 탭 이동 + 스크롤은 js/ui.js nav.jump 하나로
+
+  // Q67: 영입 과제 알림의 「접수대에서 대장 보기 ▶」 — 접수대 탭, (스카우팅 판은 접힌) 대장 구역을 펼치고 그 시기의 과제로 스크롤
+  UI.nav.captains = (phase) => {
+    capFoldOpen = true;
+    jumpTab('recruit', [phase && `.cap-phase[data-phase="${phase}"]`, '.cap-fold', '.cap-head'].filter(Boolean));
+  };
 
   // ───────── 시설 ─────────
   // (P1.5) 시설 행의 길드 스태프 한 줄 (s.staff 판·효과가 붙는 역할만 — Game.staffSeatLine). 찬 자리 [내보내기], 빈 자리 접수대 탭 길잡이, 0단계 회색
@@ -1398,7 +1537,7 @@
       ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${sum.wage}` : '시설을 증축해 길드를 키우세요.' })));
     root.append(el('div', { class: 'list' }, Object.entries(FACILITIES).map(([key, f]) => {
       const lv = s.facilities[key], maxed = lv >= f.max, cost = Game.facilityCost(key);
-      return el('div', { class: 'row facility' }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),
+      return el('div', { class: 'row facility', 'data-fac': key }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),   // Q67: data-fac — 의뢰 탭 「시설 탭에서 사무실을 증축」 링크가 찾는다
         el('div', { class: 'grow' },
           el('div', { class: 'name' }, `${f.name} `, el('span', { class: 'lv', text: `${lv}/${f.max}단계` })),
           el('div', { class: 'pips' }, Array.from({ length: f.max }, (_, i) => el('span', { class: i < lv ? 'pip on' : 'pip' }))),
@@ -1435,9 +1574,43 @@
   };
 
   // ───────── 일지 ─────────
+  // Q69: 찾기 — 글 찾기 칸과 종류 칩 (화면에서만 거른다: 저장·일지 200줄 그대로). 거르는 동안 다시 그리지 않아 입력 칸 초점이 그대로 남고,
+  // 고른 값은 이 창에서 기억해 탭을 다시 열어도 그대로 (연대기는 그대로)
+  const LOG_KINDS = [['', '전체'], ['good', '좋은 소식'], ['bad', '나쁜 소식'], ['event', '사건'], ['world', '세계'], ['plain', '그 밖']];
+  const logFilter = { q: '', kind: '' };
   T.log = (root) => {
-    root.append(el('h2', { text: '길드 일지' }));
-    root.append(el('div', { class: 'log' }, Game.state.log.map((l) => el('div', { class: `log-line ${l.kind} ic-line` },
-      el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14)))));
+    const lines = Game.state.log.map((l) => {
+      const line = el('div', { class: `log-line ${l.kind} ic-line` },
+        el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14));
+      line.dataset.kind = l.kind || 'plain';
+      return line;
+    });
+    const count = el('span', { class: 'small muted log-count', 'aria-live': 'polite' });
+    const empty = el('p', { class: 'empty log-empty', text: '찾는 기록이 없습니다.' });
+    const apply = () => {
+      const q = logFilter.q.trim().toLowerCase();
+      let n = 0;
+      lines.forEach((line) => {
+        const show = (!logFilter.kind || line.dataset.kind === logFilter.kind) && (!q || line.textContent.toLowerCase().includes(q));
+        line.hidden = !show;
+        if (show) n++;
+      });
+      count.textContent = logFilter.q.trim() || logFilter.kind ? `${n}/${lines.length}줄` : `${lines.length}줄`;
+      empty.hidden = n > 0 || !lines.length;
+      chips.forEach((c) => c.setAttribute('aria-pressed', c.dataset.kind === logFilter.kind ? 'true' : 'false'));
+    };
+    const input = el('input', { type: 'search', id: 'log-search', class: 'input log-search', 'data-fkey': 'log-search', value: logFilter.q,
+      placeholder: '일지에서 찾기 (이름·지명·의뢰…)', 'aria-label': '일지에서 찾기', autocomplete: 'off',
+      oninput: (e) => { logFilter.q = e.target.value; apply(); } });
+    const chips = LOG_KINDS.map(([k, name]) => {
+      const b = el('button', { type: 'button', class: `chip log-kind ${k ? `log-kind-${k}` : ''}`, 'data-fkey': `log-kind-${k || 'all'}`, text: name,
+        onclick: () => { logFilter.kind = k; apply(); } });
+      b.dataset.kind = k;
+      return b;
+    });
+    root.append(el('div', { class: 'panel-head log-head' }, el('h2', { text: '길드 일지' }), count));
+    root.append(el('div', { class: 'log-filter' }, input, el('div', { class: 'log-kinds', role: 'group', 'aria-label': '일지 종류' }, chips)));
+    root.append(el('div', { class: 'log' }, lines), empty);
+    apply();
   };
 })();

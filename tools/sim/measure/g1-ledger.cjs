@@ -9,6 +9,7 @@
 //   (P2) 다른 도구가 같은 판에 함께 걸 수 있게 makeProbe(seed, resolve) → { rec, onStart, onDay, finish(bot.run 결과) } 를 내보낸다 (s1-scout.cjs 가 씀).
 //   rec.x: 대장 상태가 처음 바뀐 날·합류(captainJoin)·의뢰 종류별 명성·용병단 채우기·스냅숏·랭크 도달일·봉인 준비(sealReady)·전투 기록 (P0 기준 짝 도구에서 옮김)
 //   칸 P2: buildBranch 'branch' (봇 지부), scoutHunt 'scoutSend' (대륙 수배) — 대장 영입 이벤트·영웅 스카우트 등장은 금화를 쓰지 않는다
+//   (§6.4.2) 대장 영입 시험의 입단 준비금 capTrialPay 'capTrialFee' (기본 0 — 켰을 때만 나감)
 process.env.SIM_PACE_KNOBS = process.env.SIM_PACE_KNOBS || '{"on":true}';
 const path = require('path');
 const bot = require(path.resolve(process.env.BOT_DIR || path.resolve(__dirname, '..'), 'bot.js'));
@@ -28,6 +29,8 @@ const SITES = {
   scoutHire: 'scoutHire', scoutInspect: 'scoutInfo', scoutRefresh: 'scoutInfo', scoutSend: 'scoutSend', scoutHunt: 'scoutSend',
   // (P1.5) 길드 스태프 (s.staff 판만 불림): 계약금 / 뒷조사 / 주급. staffPayday 는 weeklyPayday 안에서 불리지만 스택 안쪽 이름이 먼저라 'pay' 비율 나눔에 섞이지 않는다
   scoutHireStaff: 'staffHire', staffInspect: 'staffInfo', staffPayday: 'staffWage',
+  // (§6.4.2 대장 영입 시험) 입단 준비금 (T3 손잡이, 기본 0 = 꺼짐) — 금화 흡수원, 모집 지출 묶음 (s1-p2.py RECRUIT), 음수만
+  capTrialPay: 'capTrialFee',
 };
 const kindOf = (q) => (q.final ? 'final' : q.kings ? 'kings' : q.sponsored ? 'sponsored' : q.relief ? 'relief' : q.story ? 'story' : q.capStory ? 'capStory'
   : q.boss ? 'boss' : q.campaign ? 'campaign' : `normal`);
