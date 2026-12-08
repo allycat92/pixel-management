@@ -107,15 +107,17 @@ Object.assign(Game, {
     const hi = this.scoutRankHi(), S = SCOUT_RULES.staff, top = [S.grade.home, S.grade.send, S.grade.hunt].reduce((a, t) => {
       const b = t && t[hi]; return b && (!this.scoutHuntOpen() ? t !== S.grade.hunt : true) ? Math.max(a, b[1]) : a;
     }, -1);
-    return [`랭크 ${RANKS[hi].name}`, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]} 등급까지` : '스태프 — 랭크 E부터') : null].filter(Boolean).join(' · ');
+    // Q67: 화면 글의 「랭크」 → 「길드 등급」 (상단 막대와 같은 말)
+    return [`길드 등급 ${RANKS[hi].name}`, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]} 등급까지` : '스태프 — 길드 등급 E부터') : null].filter(Boolean).join(' · ');
   },
   // 잠긴 것 (회색 줄, §7.2 표시): 다음에 열리는 거점 수·대륙 수배·명인 스태프
   scoutLockedLines() {
     const hi = this.scoutRankHi(), R = SCOUT_RULES.rank, out = [];
-    if (!this.scoutHuntOpen()) out.push(`대륙 수배 — 랭크 ${RANKS[R.huntAt].name}부터`);
-    if (this.state.staff && !this.scoutHuntOpen()) out.push(`명인 스태프 — 대륙 수배(랭크 ${RANKS[R.huntAt].name})부터`);
+    // Q67: 「랭크」 → 「길드 등급」
+    if (!this.scoutHuntOpen()) out.push(`대륙 수배 — 길드 등급 ${RANKS[R.huntAt].name}부터`);
+    if (this.state.staff && !this.scoutHuntOpen()) out.push(`명인 스태프 — 대륙 수배(길드 등급 ${RANKS[R.huntAt].name})부터`);
     const next = R.sites.findIndex((n, i) => i > hi && n > R.sites[hi]);
-    if (next > 0) out.push(`거점 ${R.sites[next]}곳 — 랭크 ${RANKS[next].name}부터`);
+    if (next > 0) out.push(`거점 ${R.sites[next]}곳 — 길드 등급 ${RANKS[next].name}부터`);
     return out;
   },
 
@@ -201,7 +203,7 @@ Object.assign(Game, {
     const I = this.scoutSiteInfo(site);
     if (I.door === 'stop') return `닫힘: ${I.why}`;
     const cap = this.scoutSiteCap();
-    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (랭크가 오르면 늘어납니다).`;
+    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (길드 등급이 오르면 늘어납니다).`;   // Q67: 랭크 → 길드 등급
     return '';
   },
   // 영웅 굴림 배율 (엔진 B 고리, §6.2·§7.4): 연고 세력 f 가 적대·멸망이면 그 세력 homeland 거점에서 0, 길드 평판 door.perkAt 이상이면 × door.heroMul, 아니면 1
@@ -322,7 +324,7 @@ Object.assign(Game, {
   scoutHuntCost() { return Math.round(SCOUT_RULES.hunt.k * this.scoutBase()); },
   scoutHuntedThisWeek() { return this.scoutState().hunt === this.scoutWeek(); },
   scoutHuntBlock() {
-    if (!this.scoutHuntOpen()) return `대륙 수배는 랭크 ${RANKS[SCOUT_RULES.rank.huntAt].name}부터입니다.`;
+    if (!this.scoutHuntOpen()) return `대륙 수배는 길드 등급 ${RANKS[SCOUT_RULES.rank.huntAt].name}부터입니다.`;   // Q67: 랭크 → 길드 등급
     if (this.scoutHuntedThisWeek()) return '이번 주에는 이미 대륙 수배를 걸었습니다.';
     if (this.scoutPending('hunt')) return '대륙 수배가 아직 돌아오는 중입니다.';
     return '';

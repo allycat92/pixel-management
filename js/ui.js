@@ -440,11 +440,12 @@ const UI = (() => {
   // 전투 판정 모드의 화면 눈금 (js/battle.js SHOW_K). 표시 전용
   const showK = () => (typeof Battle !== 'undefined' && Battle.SHOW_K) || 10;
 
+  // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「사기 보통」 (숫자는 title, 단원 상세에 막대)
   function condTags(m) {
     const ms = Game.moraleState(m), fs = Game.fatigueState(m);
     return [
-      el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }),
-      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: ms.label }),
+      el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: `피로 ${fs.label}` }),
+      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `사기 ${ms.label}` }),
     ];
   }
 
@@ -620,7 +621,7 @@ const UI = (() => {
       onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
     const btnHire = el('button', { class: 'btn primary small', disabled: full || s.gold < ask ? 'disabled' : null,
-      onclick: (e) => { e.stopPropagation(); if (Game.scoutHire(p.key)) { prospectOpen.delete(p.key); Game.emit(); } } },
+      onclick: (e) => { e.stopPropagation(); const m = Game.scoutHire(p.key); if (m) { prospectOpen.delete(p.key); Game.emit(); nudgeReserve(m); } } },   // Q67: 예비 인원 안내
       icon('coin'), ` ${ask} 영입`);
     let more = null;
     if (open) {
@@ -1223,11 +1224,13 @@ const UI = (() => {
         el('div', { class: 'small muted', text: C.title }),
         el('div', { class: 'skill adv', text: CC.name }),
         el('div', { class: 'small', text: CC.desc }),
-        skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
-          passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(k) }, { compact: true }),
-        el('div', { class: 'small muted', text: `힘 ${CC.base.str} · 민첩 ${CC.base.dex} · 지력 ${CC.base.int} · 체력 ${CC.base.hp}` }),
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
-        el('button', { class: 'btn primary', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`));
+        el('button', { class: 'btn primary', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
+        // Q67: 난이도·역할·고르기 단추를 먼저 읽게 — 기술 3개·수치·능력치는 접어 둔다 (글은 그대로, 펼치면 전부)
+        el('details', { class: 'starter-skills small' }, el('summary', { text: '기술 보기' }),
+          skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
+            passive: { name: CC.lead.name, desc: `지휘: ${describeLead(CC.lead, Game.battleMode())}`, lead: true }, passives: CC.lead.p ? [passiveLine(CC.lead.p)] : [], ult: ultLine(k) }, { compact: true }),
+          el('div', { class: 'small muted', text: `힘 ${CC.base.str} · 민첩 ${CC.base.dex} · 지력 ${CC.base.int} · 체력 ${CC.base.hp}` })));
     });
     openModal(el('div', {},
       eventArt('start'),
@@ -1241,6 +1244,12 @@ const UI = (() => {
   function bossRiseKey(r) {
     if (!r || r.special !== 'notice' || !r.enemy || typeof BOSSES === 'undefined') return null;
     return Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy && r.title === `재앙 출현: ${BOSSES[k].name}`) || null;
+  }
+  // Q67: 지역 보스 공지의 칩·설명 (세력인 큰 재앙과 구별 — 세력 탭 봉인 안내와 같은 말). 지역 보스는 그 지방의 토벌 의뢰 하나뿐 — 땅을 차지하거나 번지지 않는다
+  // (js/contract.js checkBosses·defeatBoss: 보스는 의뢰를 올리고 이기면 사라질 뿐), 토벌 의뢰는 마감 없음 (STORY_EXPIRES)
+  const BOSS_RISE_NOTE = '큰 재앙(세력)과 달리 한 지방에만 자리 잡은 우두머리입니다 — 다른 땅으로 번지지 않고, 토벌 의뢰는 마감이 없습니다.';
+  function bossRiseKicker(k) {
+    return el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' }), PROVINCES[k] ? ` ${PROVINCES[k].name}` : null);
   }
   // 지역 보스 출현 요약 (2건 이상): 보스마다 작은 초상 · 이름 · 영지 · 소식 첫 문장. 첫 건은 칸(reportSlot)에, 나머지는 대기열에 있다 —
   // 「확인」이 나머지를 대기열에서 빼고 칸을 비우며 한 번에 저장한다
@@ -1262,8 +1271,9 @@ const UI = (() => {
       finishSlot();
     };
     openModal(el('div', { class: 'dialog boss-rise' },
+      el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' })),   // Q67
       el('div', { class: 'dialog-title', text: `재앙 출현: 지역 보스 ${items.length}마리` }),
-      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다.' }),
+      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 지방에만 자리 잡은 우두머리입니다 — 다른 땅으로 번지지 않고, 토벌 의뢰는 마감이 없습니다.' }),   // Q67
       el('div', { class: 'boss-rise-list' }, rows),
       el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
@@ -1341,6 +1351,8 @@ const UI = (() => {
     const h = r.hero && HEROES[r.hero];
     const calKey = r.enemy && Object.keys(FACTIONS).find((f) => FACTIONS[f].calamity && FACTIONS[f].leader === r.enemy);
     const regionBossKey = r.enemy && !calKey && typeof BOSSES !== 'undefined' ? Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy) : null;
+    // Q67: 지역 보스 출현 공지 (엔진 제목은 「재앙 출현: X」 그대로 — bossRiseKey 가 제목을 본다): 제목 위에 「지역 보스」 칩·지방, 세계 재앙과 다른 점 한 줄
+    const bossRise = bossRiseKey(r);
     // 재앙 대두는 하나의 공지다. 옛 저장도 사건 설명과 목표를 한 화면에 띄운다.
     const riseNotice = r.special === 'notice' && calKey && r.art === `rise_${calKey}`;
     const portraitImg = h
@@ -1370,6 +1382,10 @@ const UI = (() => {
     const choiceBox = el('div', { class: 'choice-box' });
     const portrait = el('div', { class: `dialog-portrait ${h || r.captain ? '' : 'boss'}` }, portraitImg);
     if (!portraitImg) portrait.hidden = true;
+    // Q67: 등급이 올라 공개된 영입 과제 알림 (js/captains.js checkCaptains — 아래 줄이 접수대 탭을 가리킨다): 마지막 줄에서 「접수대에서 대장 보기 ▶」.
+    // 칸은 「확인」과 똑같이 비우고(finishSlot) 나서 접수대 탭의 그 시기 과제로 간다 (스카우팅 판은 접힌 대장 구역을 펼친다)
+    const capPhase = r.special === 'dialog' && r.captain && /^영입 과제 — /.test(r.title || '') && CAPTAIN_PHASES.find((ph) => ph.list.includes(r.captain));
+    const toCaptains = capPhase ? el('button', { class: 'btn', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶') : null;
 
     function show() {
       const [who, raw] = lines[line];
@@ -1393,6 +1409,7 @@ const UI = (() => {
       }
       const last = line === lines.length - 1;
       next.textContent = last ? (choiceDone ? '확인' : '선택하기') : '다음 ▶';
+      if (toCaptains) toCaptains.hidden = !(last && choiceDone);   // Q67
       footer.textContent = last && foot ? Game.guildText(foot) : '';
       if (attach) attach.node.hidden = !last;
       if (last && r.fork) showFork();
@@ -1441,21 +1458,27 @@ const UI = (() => {
       if (typing) { clearInterval(timer); typing = false; text.textContent = Game.guildText(lines[line][1]); return; }
       if (line < lines.length - 1) { line++; keep({ line }); show(); return; }
       if (!choiceDone) { showChoice(); return; }
+      done();
+    };
+    // 대화를 끝까지 봤다 (「확인」, Q67 「접수대에서 대장 보기 ▶」 공통)
+    function done() {
       clearInterval(timer);
       // 붙인 게시 보고서는 칸을 비우는 같은 저장에서 대기열에서 뺀다 (새로고침해도 두 번 나오거나 사라지지 않는다)
       if (attach) { const q = Game.state.pendingReports; attach.consume.forEach((x) => { const i = q.indexOf(x); if (i >= 0) q.splice(i, 1); }); }
       finishSlot();
-    };
+    }
     next.addEventListener('click', advance);
     openModal(el('div', { class: 'dialog' },
       r.kicker ? el('div', { class: 'dialog-kicker small', text: r.kicker }) : null,   // (P2) 「영입 이야기 1/2」 — 스카우팅 판 대장 영입 이야기
+      bossRise ? bossRiseKicker(bossRise) : null,   // Q67
       el('div', { class: 'dialog-title', text: trialFork ? '영입 시험 갈림길' : Game.guildText(r.title) }),
+      bossRise ? el('p', { class: 'small muted boss-rise-note', text: BOSS_RISE_NOTE }) : null,   // Q67
       r.art ? eventArt(r.art) : null,
       el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
         portrait,
         el('div', { class: 'dialog-box' }, speaker, text)),
       attach ? attach.node : null, footer, choiceBox,
-      el('div', { class: 'modal-actions' }, next)), true);
+      el('div', { class: 'modal-actions' }, toCaptains, next)), true);   // Q67: toCaptains
     show();
     // 선택지 화면에서 새로고침했다: 마지막 줄을 다 보여 주고 바로 선택지로
     if (!choiceDone && slot.atChoice) { clearInterval(timer); typing = false; text.textContent = Game.guildText(lines[line][1]); showChoice(); }
@@ -1783,6 +1806,8 @@ const UI = (() => {
         || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && (Game.scoutState().list.some((p) => p.rival) || Game.capEventHeld().length)))));
     });
     $('#next-day').disabled = !!s.over;
+    // Q67: 새 판의 첫 출격 전에만 「첫 의뢰 고르기 ▶」 (저장에서 다시 읽는 신호 — 나간 의뢰도, 끝난 의뢰 기록도 없음. 한 번 출격하면 다시 뜨지 않는다)
+    $('#first-contract').hidden = !firstDispatchPending();
     // 외부단만 대기 중이면 직속의 귀환을 기다리는 동작임을 명시한다.
     const skip = $('#skip-day'), ownReturn = Game.waitingForOwnReturn();
     skip.hidden = !Game.waitingForReturn();
@@ -1847,6 +1872,7 @@ const UI = (() => {
     root.scrollTop = scroll;
     if (!modalOpen) restoreFocus(fd);
     showReports();
+    renderNudge();   // Q67
   }
 
   let opener = null; // 창을 연 컨트롤 (닫으면 초점을 돌려준다)
@@ -1861,6 +1887,7 @@ const UI = (() => {
     m.dataset.sticky = sticky ? '1' : '';
     body.scrollTop = 0;
     focusModal();
+    renderNudge();   // Q67: 창이 열려 있는 동안 예비 인원 안내를 숨긴다
   }
   // 화면 읽기용 창 이름: 제목이 있으면 aria-labelledby, 없으면 첫 글(문단·이름)로 aria-label
   let titleSeq = 0;
@@ -1954,13 +1981,54 @@ const UI = (() => {
     toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
   }
 
-  function setTab(t) { tab = t; $('#panel').scrollTop = 0; render(); }
+  function setTab(t) {
+    if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
+    tab = t; $('#panel').scrollTop = 0; render();
+  }
+
+  // Q67: 아직 한 번도 출격하지 않은 판 (첫 대장은 골랐음). 나간 의뢰·완수·실패 기록이 모두 없다 — 저장에 남는 값이라 새로고침해도 같고, 옛 저장은 이미 지나 있다
+  function firstDispatchPending() {
+    const s = Game.state;
+    return !!s && !s.over && !Game.needsStarter() && !s.missions.length && !s.stats.completed && !s.stats.failed;
+  }
+
+  // Q67: 접수대에서 고용한 단원이 예비 인원으로 들어갔을 때 아래쪽에 남는 안내 (단추를 누르거나 닫거나, 탭을 옮기거나, 배속되면 사라진다)
+  let reserveNudge = null;   // { id, name }
+  function nudgeReserve(m) {
+    if (!m || m.companyId != null || !Game.state.mercs.includes(m)) return;
+    reserveNudge = { id: m.id, name: m.name };
+    renderNudge();
+  }
+  function renderNudge() {
+    const bar = $('#nudge');
+    if (!bar) return;
+    const n = reserveNudge, m = n && Game.state && Game.state.mercs.find((x) => x.id === n.id);
+    if (n && (!m || m.companyId != null)) reserveNudge = null;   // 이미 배속했거나 떠났다
+    const show = !!reserveNudge && tab === 'recruit' && !modalOpen;
+    bar.hidden = !show;
+    document.body.classList.toggle('has-nudge', show);
+    if (!show) return;
+    bar.replaceChildren(
+      el('span', { class: 'nudge-text', text: `${n.name}${josa(n.name, '은', '는')} 예비 인원에 들어갔습니다 —` }),
+      el('button', { type: 'button', class: 'btn small primary', onclick: () => { reserveNudge = null; nav.jump('companies', ['#reserve-head']); } }, '용병단 탭에서 배속 ▶'),
+      el('button', { type: 'button', class: 'btn small nudge-x', 'aria-label': '안내 닫기', onclick: () => { reserveNudge = null; renderNudge(); } }, '✕'));
+  }
+
+  // Q67: 탭 이동 + 그 탭의 한 자리로 스크롤 (js/ui-tabs.js 가 채운다 — jump·captains)
+  const nav = {
+    jump(t, sels) {
+      setTab(t);
+      const to = sels.map((q) => document.querySelector(q)).find(Boolean);
+      if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+    },
+  };
 
   function init(opts = {}) {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('#next-day').addEventListener('click', () => { if (!modalOpen) Game.nextDay(); });
     $('#skip-day').addEventListener('click', () => { if (!modalOpen) Game.skipToReturn(); });
+    $('#first-contract').addEventListener('click', () => { if (!modalOpen) nav.jump('contracts', []); });   // Q67
     $('#menu-btn').addEventListener('click', openMenu);
     $('#modal').addEventListener('click', (e) => {
       if (e.target.id === 'modal' && !$('#modal').dataset.sticky) closeModal();
@@ -2009,7 +2077,8 @@ const UI = (() => {
         battle ? null : el('button', { class: 'btn small', text: '전투 판정으로 바꾸기', onclick: () => confirmBox(
           '지금부터 보내는 출격은 전투로 결과가 정해집니다. 이미 나간 출격은 예전 방식으로 끝납니다. 메뉴에서는 되돌릴 수 없습니다.',
           () => { Game.setResolve('battle'); Game.save(); toast('이제 의뢰 결과를 전투로 정합니다.'); }) })),
-      el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '의뢰 결과 전투 연출 보기'),
+      // Q67: 「의뢰 결과 … 보기」는 결과를 바꾸는 설정으로 읽혔다 — 보이는 것만 정한다는 이름으로 (아래 도움말 그대로)
+      el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '귀환 때 전투 화면 보기'),
       battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       el('div', { class: 'help' },
@@ -2032,5 +2101,6 @@ const UI = (() => {
     init, render, toast, tabs, setTab,
     h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
     openModal, closeModal, confirmBox, openMerc,
+    nav, nudgeReserve,   // Q67
   };
 })();
