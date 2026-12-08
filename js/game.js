@@ -4,6 +4,10 @@
 
 const SAVE_KEY = 'pixel-guild-save-v4';
 const SAVE_VERSION = 4;
+// Q68: 불러오지 못한 저장(다른 저장 형식·옛 대륙·깨진 글·불러오다 오류)의 원문을 새 게임이 덮기 전에 옮겨 두는 칸 (Game.rejectLoad).
+// 두 칸까지. 앞 칸부터 채우고, 이미 보관한 것과 같은 원문이면 다시 쓰지 않는다. 두 칸이 다 차 있으면 옛 보관본을 말없이 덮지 않고
+// 이번 것은 보관하지 못했다고 알린다 (js/main.js). 플레이어는 메뉴에서 내려받거나 지운다 (js/ui.js) — 되살리기는 없다 (주인 결정)
+const SAVE_BACKUP_KEYS = [SAVE_KEY + '-backup', SAVE_KEY + '-backup-2'];
 
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -120,14 +124,19 @@ const Game = {
   },
   // 불러오지 못하면 false (새 게임). 옛 대륙(세계 1, 13 지방)의 저장 — s.world 가 1 이거나 세계 칸이 없던 때의 저장 — 은
   // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
+  // Q68: 저장이 있는데 불러오지 않는 모든 경우(형식 다름·옛 대륙·깨진 글·도중 오류)는 원문을 보관 칸에 먼저 옮기고 this.rejectedSave 에 까닭을 적는다
   load() {
     this.oldWorldSave = false;
+    this.rejectedSave = null;
+    let raw = null;
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      const st = JSON.parse(raw);
-      if (st.version !== SAVE_VERSION) return false;
-      if (st.world !== 2) { this.oldWorldSave = true; return false; }
+      let st;
+      try { st = JSON.parse(raw); } catch (e) { return this.rejectLoad(raw, 'corrupt'); }
+      if (!st || typeof st !== 'object' || Array.isArray(st)) return this.rejectLoad(raw, 'corrupt');
+      if (st.version !== SAVE_VERSION) return this.rejectLoad(raw, 'version');
+      if (st.world !== 2) { this.oldWorldSave = true; return this.rejectLoad(raw, 'oldWorld'); }
       this.state = st;
       installWorld();
       if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
@@ -145,7 +154,52 @@ const Game = {
       }
       if (seedAdded) this.save();
       return true;
-    } catch (e) { return false; }
+    } catch (e) { return raw ? this.rejectLoad(raw, 'error') : false; }   // Q68: 도중 오류도 원문은 아직 그대로 (this.save 는 맨 끝에서만)
+  },
+  // Q68: 불러오지 않는 저장 원문 raw 를 보관 칸(SAVE_BACKUP_KEYS)에 옮기고 까닭을 this.rejectedSave 에 적는다. 늘 false. 던지지 않는다
+  // rejectedSave = { reason: 'corrupt'|'version'|'oldWorld'|'error', day, version (읽힐 때만), backup (보관됨), slot (1·2), full (두 칸이 차서 못 둠) }
+  rejectLoad(raw, reason) {
+    const info = this.rawSaveInfo(raw);
+    const r = { reason, day: info ? info.day : null, version: info ? info.version : null, backup: false, slot: 0, full: false };
+    try {
+      const kept = SAVE_BACKUP_KEYS.map((k) => localStorage.getItem(k));
+      const same = kept.indexOf(raw);
+      if (same >= 0) { r.backup = true; r.slot = same + 1; }   // 이미 보관한 원문 (같은 저장을 다시 연 때)
+      else {
+        const free = kept.indexOf(null);
+        if (free < 0) r.full = true;   // 두 칸이 다 차 있다: 옛 보관본을 덮지 않는다
+        else {
+          localStorage.setItem(SAVE_BACKUP_KEYS[free], raw);   // 저장 공간이 모자라면 여기서 던진다 → 보관 못 함
+          r.backup = localStorage.getItem(SAVE_BACKUP_KEYS[free]) === raw;
+          if (r.backup) r.slot = free + 1;
+        }
+      }
+    } catch (e) { r.backup = false; }
+    this.rejectedSave = r;
+    return false;
+  },
+  // Q68: 저장 원문에서 날짜·형식·대륙·길드 이름만 읽는다 (읽을 수 없으면 null). 던지지 않는다
+  rawSaveInfo(raw) {
+    try {
+      const st = JSON.parse(raw);
+      if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
+      return { day: Number.isFinite(st.day) ? st.day : null, version: st.version == null ? null : st.version, world: st.world == null ? null : st.world,
+        guild: typeof st.guildName === 'string' ? st.guildName : null };
+    } catch (e) { return null; }
+  },
+  // Q68: 보관한 옛 저장 목록 [{ key, slot, raw }] (메뉴의 내려받기·지우기, js/ui.js)
+  saveBackups() {
+    const out = [];
+    SAVE_BACKUP_KEYS.forEach((key, i) => {
+      let raw = null;
+      try { raw = localStorage.getItem(key); } catch (e) { /* 못 읽으면 없는 것으로 */ }
+      if (raw != null) out.push({ key, slot: i + 1, raw });
+    });
+    return out;
+  },
+  dropBackup(key) {
+    if (!SAVE_BACKUP_KEYS.includes(key)) return false;
+    try { localStorage.removeItem(key); return true; } catch (e) { return false; }
   },
   clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 무시 */ } },
 
