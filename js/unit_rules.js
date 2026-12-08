@@ -237,9 +237,10 @@ const SCOUT_RULES = {
   // (P2 엔진 B, §6.2·§6.5·§6.4.1) 영웅 스카우트 등장 확률(보고서 한 장마다 — 본거지 주간 목록 home · 연고가 아닌 거점 숙련병 스카우트 other ·
   // 연고 거점 fav · 대륙 수배 hunt, 상한 cap)·보장 pityWk 번째 주간 목록 / 소문 대장 넷(keys)의 발견 확률·보장 / 대장 영입 이벤트(과제 달성 first 일 뒤 1장, gap 일마다 다음 장)
   // (P2 측정 12-08, 48판 짝 — docs/plans/2026-12-07_scouting_recruit.md §11 P2) hero.home 0.15 → 0.35 · pityWk 3 → 2 (영웅 발견 지연 중앙 15일 → 9일, 최대 21 → 14일, 보장 몫 40% → 32%),
-  // capScout.pityWk 2 → 1 (갈림길 교단 편 비율 62–65% → 53–56%, (a) 47–51%), send.k 1.0 → 1.3, staff.botCap 4 → 5 (D181–300 스태프 주급 4.5k → 5.7k/30일)
+  // capScout home 0.15 → 0.2 · send 0.5 → 0.8 · hunt 0.6 → 0.8 · pityWk 2 그대로 (갈림길 교단 편 비율 62–65% → 53–60%, (a) 47–51%; 발견 지연 평균 fill 9.4 · rich 7.7일 —
+  //   스카우트가 소문 대장을 당기는 몫을 남김. 검토 12-08: pityWk 1 은 모든 판이 첫 주간 목록에서 보장으로 나와 스카우트가 하는 일이 없어 버림), send.k 1.0 → 1.3, staff.botCap 4 → 5 (D181–300 스태프 주급 4.5k → 5.7k/30일)
   hero: { home: 0.35, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 2 },
-  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.15, send: 0.5, hunt: 0.6, pityWk: 1 },
+  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.2, send: 0.8, hunt: 0.8, pityWk: 2 },
   capEvent: { on: true, first: 3, gap: 4 },
   staff: {
     on: true,

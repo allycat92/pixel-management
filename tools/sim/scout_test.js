@@ -873,13 +873,13 @@ s.pendingReports = [];
 
 // ───── 15. (P2 엔진 B) 영웅 스카우트 등장 · 소문 대장 넷 · 대장 영입 이벤트 (§6.2·§6.4.1·§6.5) ─────
 {
-  // 확률·보장 표 검사는 손잡이 짝을 측정 전 값(hero.home 0.15 · pityWk 3 · capScout.pityWk 2)으로 고정해 식만 본다 — 기본값은 아래 한 줄에서 (P2 측정 12-08)
+  // 확률·보장 표 검사는 손잡이 짝을 측정 전 값(hero.home 0.15 · pityWk 3 · capScout home 0.15 · send 0.5 · hunt 0.6 · pityWk 2)으로 고정해 식만 본다 — 기본값은 아래 한 줄에서 (P2 측정 12-08)
   {
     const R0 = V(boot({ scout: true }), 'SCOUT_RULES');
-    check(R0.hero.home === 0.35 && R0.hero.pityWk === 2 && R0.capScout.pityWk === 1 && R0.send.k === 1.3 && R0.staff.botCap === 5,
-      `P2 측정 손잡이 기본값 (hero.home 0.35 · pityWk 2 · capScout.pityWk 1 · send.k 1.3 · staff.botCap 5) ${JSON.stringify([R0.hero.home, R0.hero.pityWk, R0.capScout.pityWk, R0.send.k, R0.staff.botCap])}`);
+    check(R0.hero.home === 0.35 && R0.hero.pityWk === 2 && R0.capScout.pityWk === 2 && R0.capScout.home === 0.2 && R0.capScout.send === 0.8 && R0.capScout.hunt === 0.8 && R0.send.k === 1.3 && R0.staff.botCap === 5,
+      `P2 측정 손잡이 기본값 (hero.home 0.35 · pityWk 2 · capScout home 0.2 · send 0.8 · hunt 0.8 · pityWk 2 · send.k 1.3 · staff.botCap 5) ${JSON.stringify([R0.hero.home, R0.hero.pityWk, R0.capScout, R0.send.k, R0.staff.botCap])}`);
   }
-  const B8 = boot({ unit: true, pace: true, scout: { on: true, hero: { home: 0.15, pityWk: 3 }, capScout: { pityWk: 2 } } }, 88);
+  const B8 = boot({ unit: true, pace: true, scout: { on: true, hero: { home: 0.15, pityWk: 3 }, capScout: { home: 0.15, send: 0.5, hunt: 0.6, pityWk: 2 } } }, 88);
   const G8 = B8.G;
   G8.newGame('battle');
   G8.chooseStarter(V(B8, 'STARTER_CAPTAINS')[0]);
