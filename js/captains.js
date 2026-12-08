@@ -290,8 +290,11 @@ Object.assign(Game, {
         if (ch.ok) { if (cs.ready == null) cs.ready = s.day; return; }
         if (cs.ready != null) this.capScoutUnready(key, cs);
       }
-      if (ch.ok && s.scoutRule && SCOUT_RULES.capEvent.on) {
-        // 스카우팅 판 (§6.4.1): 영입 의뢰 전투 대신 영입 이야기 — first 일 뒤 1장, gap 일마다 다음 장, 마지막 장 뒤 합류 (capEventStep)
+      if (ch.ok && this.capTrialOn()) {
+        // 스카우팅 판 (§6.4.2): 대장이 찾아와 영입 시험을 낸다 — 보통 의뢰 승리로 장마다 통과, 마지막 시험을 통과한 날 합류 (capTrialWin·capTrialDaily)
+        this.capTrialVisit(key, cs, ch.name);
+      } else if (ch.ok && s.scoutRule && SCOUT_RULES.capEvent.on) {
+        // 스카우팅 판 mode 'story' (§6.4.1 — 진단 짝): 영입 의뢰 전투 대신 영입 이야기 — first 일 뒤 1장, gap 일마다 다음 장, 마지막 장 뒤 합류 (capEventStep)
         cs.status = 'pursuing';
         cs.pAt = s.day;
         cs.evAt = s.day + SCOUT_RULES.capEvent.first;
@@ -318,7 +321,7 @@ Object.assign(Game, {
     // 택한 대장의 영입 의뢰를 올린다 (스카우팅 판은 영입 이야기 — capEventStep, §6.4.1)
     Object.entries(s.captains).forEach(([key, cs]) => {
       if (cs.status !== 'pursuing') return;
-      if (s.scoutRule && SCOUT_RULES.capEvent.on) { this.capEventStep(key, cs); return; }
+      if (s.scoutRule && SCOUT_RULES.capEvent.on) { if (this.capTrialOn()) this.capTrialDaily(key, cs); else this.capEventStep(key, cs); return; }
       const C = CAPTAINS[key];
       const ch = C.chapters[cs.ch];
       if (!ch || !this.provinceOpen(ch.province)) return;
@@ -389,7 +392,8 @@ Object.assign(Game, {
     this.log(`${C.title} ${C.name}${josa(C.name, '은', '는')} ${CAPTAINS[by].title} ${CAPTAINS[by].name}${josa(CAPTAINS[by].name, '이', '가')} 있는 길드에 들어오지 않겠다며 떠났습니다.`, 'bad');
   },
 
-  captainJoin(key, before = [], r = Math.random) {
+  // note: 합류 일지 끝에 붙는 글 (스카우팅 판 영입 시험 — 「(마지막 시험 통과 — 그날 합류)」). 다른 길은 '' 그대로
+  captainJoin(key, before = [], r = Math.random, note = '') {
     const s = this.state, C = CAPTAINS[key], cs = s.captains[key], M = this.captainMerit(key);
     const by = this.apartBlocker(key);
     if (by) return this.apartLeave(key, by);
@@ -414,7 +418,7 @@ Object.assign(Game, {
       }
     }
     if (M.rep) gains.push(`명성 +${this.addRep(M.rep)}`);
-    this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}`, 'good');
+    this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}${note ? ` ${note}` : ''}`, 'good');
     s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],
       foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.${gains.length ? ` 합류 보상 — ${gains.join(', ')}.` : ''}` });
   },
@@ -494,7 +498,7 @@ Object.assign(Game, {
   // 다음 이야기까지 남은 날 (영입 이야기 중이 아니거나 멈췄으면 null)
   capEventLeft(key) {
     const cs = this.state.captains[key];
-    if (!this.capEventOn() || !cs || cs.status !== 'pursuing' || cs.hold || cs.evAt == null) return null;
+    if (!this.capEventOn() || this.capTrialOn() || !cs || cs.status !== 'pursuing' || cs.hold || cs.evAt == null) return null;
     return Math.max(0, cs.evAt - this.state.day);
   },
   // 합류 (마지막 장 + 합류 대화). auto: capEventStep 이 부름 / 아니면 「이 대장을 맞이하기」 단추 — 멈춘(hold) 대장만.
@@ -503,12 +507,15 @@ Object.assign(Game, {
     const s = this.state, cs = s.captains && s.captains[key], C = CAPTAINS[key];
     if (!this.capEventOn() || !cs || cs.status !== 'pursuing') return false;
     if (!auto && !cs.hold) return false;
-    const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i];
+    const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i], trial = this.capTrialOn();
+    // 영입 시험 (§6.4.2): 마지막으로 센 의뢰의 결과 줄 + 마지막 장 뒤 대사. 「출격 없이」 다리 줄(capBridgeLine)은 쓰지 않는다
+    const lines = !ch ? [] : trial ? [...(cs.tRes ? [this.capTrialLine(key, i)] : []), ...ch.after] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
+    const note = !trial ? '' : !auto ? '(마지막 시험 통과 — 맞이함)' : cs.tClr === s.day ? '(마지막 시험 통과 — 그날 합류)' : '(마지막 시험 통과)';
     delete cs.hold;
     delete cs.evAt;
     cs.ch = C.chapters.length;
     const r = Stats.rng(Stats.mix(s.unitSalt || 1, 0x6a6f69, Object.keys(CAPTAINS).indexOf(key)));
-    this.captainJoin(key, ch ? [...ch.before, this.capBridgeLine(key, i), ...ch.after] : [], r);
+    this.captainJoin(key, lines, r, note);
     if (cs.status === 'joined') cs.jAt = s.day;   // 합류한 날 (측정용 — 전사하면 status 는 'lost' 가 된다)
     if (!auto) {
       // 단추로 맞이함: 맞수를 바로 떠나보낸다 (다음 날 checkCaptains 를 기다리지 않게 — 같은 떠남 고리)
@@ -518,8 +525,13 @@ Object.assign(Game, {
     return s.captains[key].status === 'joined';
   },
   // 봇 (난수 없음, §6.4.1): 멈춘 대장 가운데 맞수 무리에서 먼저 pursuing 이 된 쪽 (같으면 키 순서). 그쪽이 아직 멈추지 않았으면 기다림 → null
+  // 영입 시험 (§6.4.2): 멈춘 대장 가운데 마지막 시험을 먼저 통과한(tClr) 쪽 → pAt → 키 순서, 바로 맞이한다 (안 멈춘 맞수를 기다리지 않음)
   capEventBotPick() {
     const caps = this.state.captains || {};
+    if (this.capTrialOn()) {
+      const held = this.capEventHeld().sort((a, b) => ((caps[a].tClr ?? caps[a].hold) - (caps[b].tClr ?? caps[b].hold)) || ((caps[a].pAt || 0) - (caps[b].pAt || 0)) || (a < b ? -1 : a > b ? 1 : 0));
+      return held[0] || null;
+    }
     const first = (ks) => ks.slice().sort((a, b) => ((caps[a].pAt || 0) - (caps[b].pAt || 0)) || (a < b ? -1 : a > b ? 1 : 0))[0];
     for (const k of this.capEventHeld().sort()) {
       const best = first([k, ...this.capEventRivals(k)]);
@@ -527,6 +539,254 @@ Object.assign(Game, {
       if (caps[best] && caps[best].hold) return best;
     }
     return null;
+  },
+
+  // ───────── 스카우팅 판 대장 영입 시험 (docs/plans/2026-12-07_scouting_recruit.md §6.4.2, 주인 12-08 「과제, 혹은 시험 느낌으로. 클리어 즉시 영입.」) ─────────
+  // 과제 달성 → 방문 (pursuing, 시험 1) → 장마다 보통 의뢰 승리로 시험 통과 → 마지막 시험(길드 기준 ★ 이상 · 전원 무사)을 통과한 날 합류.
+  // 셈은 resolveMission (capTrialWin — 세기만), 대화·단계 넘김·합류는 같은 날 checkCaptains (capTrialDaily). 기한·떠남 없음, 새 보상·새 의뢰 없음, 세계 난수 0번.
+  // 상태 (s.captains[key], 스카우팅 판만): tAt 단계 시작일 · tp 이 단계 셈 · tDone need 채운 날 · tClr 마지막 시험 통과일 · tRes {title, province} 마지막으로 센 의뢰 ·
+  //   tRn 넓힘 알림 낸 장 · tf 마지막 시험 실패 수 (tfD 그 가운데 전사) · tW/tRx/tRxS 측정 (센 승리·넓힘으로 센 승리·넓힘으로 끝난 단계) · tH 갈림길에서 멈춘 날 (측정) · feePaid 입단 준비금
+  capTrialOn() { return this.capEventOn() && SCOUT_RULES.capEvent.mode !== 'story'; },
+  // 보통 의뢰: 이야기·보스·원정·결전·사천왕·재앙·영웅 갈래·「속삭임 끊기」·영입 의뢰·후원 작전이 아닌 의뢰 (구호·명소·지원·가까운 의뢰 카드는 셈)
+  capTrialPlain(c) {
+    return !!c && !(c.story || c.boss || c.campaign || c.final || c.kings || c.scourge || c.tbHero != null || c.tbLead || c.tbRecruit || c.capStory || c.sponsored);
+  },
+  // 지금 단계: i 장 번호 · n 장 수 · ch 장 · last 마지막 시험 · need 승리 수 · relaxed 넓혀졌나 · left 넓힘까지 남은 날 (null = 안 넓힘) · region·type 「맞음」 ·
+  // star 마지막 시험의 길드 기준 ★ (지금 값, 아니면 null) · fee 입단 준비금
+  capTrialSpec(key) {
+    const s = this.state, cs = s.captains[key], C = CAPTAINS[key], E = SCOUT_RULES.capEvent, n = (C.chapters || []).length;
+    if (!cs || !n) return null;
+    const i = Math.min(cs.ch || 0, n - 1), ch = C.chapters[i], last = i >= n - 1;
+    const ph = this.captainPhase(key), need = (E.need && (E.need[ph ? ph.key : 'mid1'] || E.need.mid1)) || [1, 1];
+    const tAt = cs.tAt != null ? cs.tAt : s.day;
+    const relaxed = E.relax != null && s.day - tAt >= E.relax;
+    const t = ch.trial || {};
+    return { i, n, ch, last, need: last ? need[1] : need[0], tp: cs.tp || 0, relaxed, left: E.relax == null ? null : Math.max(0, tAt + E.relax - s.day),
+      region: t.region || (PROVINCES[ch.province] && PROVINCES[ch.province].region) || null, type: t.type || ch.type, province: ch.province,
+      star: last ? this.boldStar() + ((E.test && E.test.star) || 0) : null, fee: this.capTrialFee(key) };
+  },
+  // 「맞음」 (relax 전): match 손잡이 — 기본 장 지역(둘 다 있을 때만) 또는 유형
+  capTrialMatch(sp, c) {
+    const m = SCOUT_RULES.capEvent.match || 'regionOrType';
+    if (m === 'any') return true;
+    const rg = PROVINCES[c.province] && PROVINCES[c.province].region;
+    const reg = !!(sp.region && rg && rg === sp.region), typ = c.type === sp.type;
+    if (m === 'region') return reg;
+    if (m === 'type') return typ;
+    if (m === 'regionTypeOwner') return reg || typ || (!!sp.province && c.issuer === this.owner(sp.province));
+    return reg || typ;
+  },
+  // 이 출격이 지금 단계 시험에 맞는가: 0 아님 · 1 맞음 · 2 넓힘으로 맞음. 마지막 시험은 ★ (출격 때 굳힌 기준 + test.star) 도 본다 (전원 무사는 capTrialWin)
+  capTrialFits(key, cs, c, refStar, startDay, day) {
+    const E = SCOUT_RULES.capEvent;
+    if (!cs || cs.status !== 'pursuing' || cs.hold || cs.tAt == null || cs.tDone != null || cs.tClr != null) return 0;
+    if (!this.capTrialPlain(c) || startDay == null || startDay < cs.tAt) return 0;
+    const sp = this.capTrialSpec(key);
+    if (!sp || (cs.ch || 0) >= sp.n) return 0;
+    if (sp.last && !(c.level >= refStar + ((E.test && E.test.star) || 0))) return 0;
+    if (this.capTrialMatch(sp, c)) return 1;
+    return E.relax != null && day - cs.tAt >= E.relax ? 2 : 0;
+  },
+  // 셈 대상 대장 (키 순서): 영입 시험 중 · 멈추지 않음 · 단계가 열려 있음 · 장이 있음 · 옛 capStory 의뢰가 없음
+  capTrialKeys() {
+    const caps = this.state.captains || {};
+    return Object.keys(caps).filter((k) => { const cs = caps[k]; return cs.status === 'pursuing' && !cs.hold && cs.tAt != null && cs.tDone == null && cs.tClr == null
+      && ((CAPTAINS[k] && CAPTAINS[k].chapters) || []).length > (cs.ch || 0) && !this.capStoryOut(k); });
+  },
+  // resolveMission 이 trackMission 바로 뒤에 부른다 — 세기만 한다 (대화·단계 넘김·합류는 같은 날 checkCaptains 의 capTrialDaily)
+  capTrialWin(mission, won, deaths) {
+    const s = this.state, E = SCOUT_RULES.capEvent, c = mission.contract;
+    if (!this.capTrialOn() || !this.capTrialPlain(c)) return;
+    const refStar = mission.refStar != null ? mission.refStar : this.boldStar();
+    let hits = this.capTrialKeys().map((k) => [k, this.capTrialFits(k, s.captains[k], c, refStar, mission.startDay, s.day)]).filter(([, f]) => f);
+    if (!E.share && hits.length > 1) {
+      const caps = s.captains;
+      hits = [hits.slice().sort(([a], [b]) => ((caps[a].pAt || 0) - (caps[b].pAt || 0)) || (a < b ? -1 : a > b ? 1 : 0))[0]];
+    }
+    hits.forEach(([k, f]) => {
+      const cs = s.captains[k], sp = this.capTrialSpec(k), C = CAPTAINS[k];
+      if (sp.last && (!won || (E.test && E.test.noDeath && deaths > 0))) {
+        // 마지막 시험 실패: 진척·넓힘 시계 그대로, 다음 출격에서 다시
+        cs.tf = (cs.tf || 0) + 1;
+        if (won) cs.tfD = (cs.tfD || 0) + 1;
+        this.log(`${C.name}${josa(C.name, '이', '가')} 고개를 저었습니다 — 마지막 시험 「${sp.ch.title}」${josa(sp.ch.title, '은', '는')} 그대로입니다 (실패 ${cs.tf}번, 다음 출격에서 다시).`, 'bad');
+        return;
+      }
+      if (!won) return;   // 시험 1 은 진 출격을 무시한다
+      cs.tp = (cs.tp || 0) + 1;
+      cs.tW = (cs.tW || 0) + 1;
+      if (f === 2) cs.tRx = (cs.tRx || 0) + 1;
+      cs.tRes = { title: c.title, province: c.province };
+      if (cs.tp >= sp.need) { cs.tDone = s.day; if (f === 2) cs.tRxS = (cs.tRxS || 0) + 1; }
+    });
+  },
+  // 게시판·봇: 지금 이 의뢰를 보내 이기면 셀 대장들 [{ key, last, relaxOnly }] (★ 는 지금 길드 기준 — 출격 때 굳히는 값과 같음). relaxOnly: 넓힌 시험 1 (모든 보통 카드가 맞음 — 칩 없음)
+  capTrialHit(c) {
+    const s = this.state;
+    if (!this.capTrialOn() || !this.capTrialPlain(c)) return [];
+    const ref = this.boldStar();
+    return this.capTrialKeys().map((k) => {
+      const f = this.capTrialFits(k, s.captains[k], c, ref, s.day, s.day);
+      if (!f) return null;
+      const last = this.capTrialSpec(k).last;
+      return { key: k, last, relaxOnly: f === 2 && !last };
+    }).filter(Boolean);
+  },
+  capTrialFee(key) {
+    const E = SCOUT_RULES.capEvent, ph = this.captainPhase(key);
+    return (E.fee && (E.fee[ph ? ph.key : 'mid1'] ?? E.fee.mid1)) || 0;
+  },
+  // 요구 글 조각: 「왕관령 의뢰나 토벌 의뢰」 (넓힌 뒤 「어느 의뢰든」)
+  capTrialWhat(sp, or = '나') {
+    const m = SCOUT_RULES.capEvent.match || 'regionOrType';
+    if (m === 'any' || sp.relaxed) return '어느 의뢰든';
+    const reg = sp.region ? `${this.lmRegionName(sp.region)} 의뢰` : null, typ = QUEST_TYPES[sp.type] ? `${QUEST_TYPES[sp.type].name} 의뢰` : null;
+    const own = m === 'regionTypeOwner' && sp.province && FACTIONS[this.owner(sp.province)] ? `${FACTIONS[this.owner(sp.province)].name} 의뢰` : null;
+    const parts = (m === 'region' ? [reg] : m === 'type' ? [typ] : [reg, typ, own]).filter(Boolean);
+    return parts.length ? parts.join(or === '또는' ? ' 또는 ' : `${or} `) : '어느 의뢰든';
+  },
+  // 시험 이름: 「시험 1/2」 · 「마지막 시험 2/2」
+  capTrialName(sp) { return `${sp.last ? '마지막 시험' : '시험'} ${sp.i + 1}/${sp.n}`; },
+  // 대화 foot 의 요구 한 문장 (지금 단계)
+  capTrialAsk(key) {
+    const sp = this.capTrialSpec(key);
+    if (!sp) return '';
+    const what = this.capTrialWhat(sp), relaxed = what === '어느 의뢰든';
+    if (!sp.last) return `${this.capTrialName(sp)} 「${sp.ch.title}」: ${what} ${sp.need}건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다).`;
+    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로, 한 명도 잃지 않고 ${sp.need}건 이기세요. 통과하는 날 바로 합류합니다.`;
+  },
+  // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 / 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 전원 무사 귀환 · 통과하는 날 합류」
+  capTrialText(key) {
+    const sp = this.capTrialSpec(key);
+    if (!sp) return '';
+    const E = SCOUT_RULES.capEvent, out = [];
+    if (sp.last) {
+      out.push(sp.relaxed ? '어느 의뢰든' : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
+      out.push(`기준 ★${sp.star} 이상`);
+      if (E.test && E.test.noDeath) out.push('전원 무사 귀환');
+      if (!sp.relaxed) out.push('통과하는 날 합류');
+    } else {
+      out.push(this.capTrialWhat(sp, '또는'));
+      out.push('시험을 낸 날부터 보낸 출격만');
+      if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 의뢰든`);
+    }
+    return out.join(' · ');
+  },
+  // 결과 줄: 장에 trialLine 이 있으면 그것, 없으면 마지막으로 센 의뢰(tRes)로 만든 공통 한 줄
+  capTrialLine(key, i) {
+    const cs = this.state.captains[key], C = CAPTAINS[key], ch = C.chapters[i != null ? i : Math.min(cs.ch || 0, C.chapters.length - 1)];
+    if (ch && ch.trialLine) return Array.isArray(ch.trialLine) ? ch.trialLine : [null, ch.trialLine];
+    const r = cs.tRes || {}, pv = PROVINCES[r.province], nm = C.name;
+    return [null, `「${r.title || (ch && ch.title) || ''}」${pv ? `(${pv.name})` : ''}에서 돌아온 용병단을 ${nm}${josa(nm, '이', '가')} 말없이 훑어보고는 고개를 끄덕였습니다.`];
+  },
+  // 방문 (checkCaptains — 과제 달성): pAt = tAt = 오늘, 시험 1 을 낸다
+  capTrialVisit(key, cs, chName) {
+    const s = this.state, C = CAPTAINS[key], nm = C.name, n = (C.chapters || []).length;
+    cs.status = 'pursuing';
+    cs.pAt = s.day; cs.tAt = s.day; cs.ch = 0; cs.tp = 0;
+    delete cs.evAt;
+    if (!n) return;   // 장 없는 대장 (지금 없음): 다음 capTrialDaily 가 합류 경로로
+    const sp = this.capTrialSpec(key), ch0 = C.chapters[0];
+    this.log(`영입 과제 「${chName}」 달성! ${C.title} ${nm}${josa(nm, '이', '가')} 길드를 찾아와 영입 시험을 냈습니다 — 「${ch0.title}」 (1/${n}).`, 'good');
+    s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${nm}`, kicker: `영입 ${this.capTrialName(sp)} — ${ch0.title}`, lines: [...C.intro, ...(ch0.before || [])],
+      foot: `영입 과제 「${chName}」 달성 — ${nm}${josa(nm, '이', '가')} 시험을 냅니다. ${this.capTrialAsk(key)}${sp.last ? '' : ' 마지막 시험을 통과한 날 바로 합류합니다.'}` });
+  },
+  // 하루 한 번 (checkCaptains 의 'pursuing' 고리 — 스카우팅 판 trial). 옛 저장 이전 → 통과한 시험 넘김 → 마지막 시험 통과면 그날 합류 (맞수가 시험 중이면 멈춤·갈림길) → 넓힘 알림
+  capTrialDaily(key, cs) {
+    const s = this.state, C = CAPTAINS[key], n = (C.chapters || []).length, nm = C.name;
+    if (this.capStoryOut(key)) return;   // 옛 저장: 올라와 있던 영입 의뢰는 그 장만 의뢰로 (completeCaptainChapter)
+    // 옛 저장 이전 (§9)
+    if (cs.hold && cs.tClr == null) { cs.tClr = cs.hold; cs.tH = cs.hold; }   // 옛 마지막 장 갈림길
+    if ((cs.ch || 0) >= n && cs.tClr == null) cs.tClr = s.day;   // 장을 다 들은 pursuing (비정상) — 합류 경로로
+    if (cs.tAt == null) {
+      cs.tAt = s.day; cs.tp = 0;
+      if (cs.pAt == null) cs.pAt = s.day;
+      if (cs.tClr == null) this.log(`${nm}의 영입 이야기가 영입 시험으로 바뀌었습니다 — 「${C.chapters[cs.ch || 0].title}」부터.`, 'event');
+    }
+    delete cs.evAt;
+    if (!cs.hold) {
+      if (cs.tDone != null && cs.tClr == null) {
+        const sp = this.capTrialSpec(key), ch = sp.ch;
+        if (!sp.last) {
+          // 시험 통과 → 다음 시험 (단계는 하루에 하나만: 새 단계 tAt = 오늘)
+          const line = this.capTrialLine(key, sp.i);
+          cs.ch = sp.i + 1; cs.tp = 0; cs.tAt = s.day;
+          delete cs.tDone; delete cs.tRn;
+          const next = C.chapters[cs.ch];
+          this.log(`${nm}의 영입 시험 「${ch.title}」 통과 (${sp.i + 1}/${n}).`, 'good');
+          s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, kicker: `${C.title} ${nm} — ${this.capTrialName(sp)} 통과`,
+            lines: [line, ...(ch.after || []), ...(next.before || [])], foot: this.capTrialAsk(key) });
+          return;
+        }
+        // 마지막 시험 통과: 입단 준비금이 없거나 냈으면 통과한 날
+        if (!sp.fee || cs.feePaid) cs.tClr = s.day;
+      }
+      if (cs.tClr == null) {
+        // 넓힘 알림 (단계가 열린 지 relax 일, 장마다 한 번)
+        const E = SCOUT_RULES.capEvent;
+        if (cs.tDone == null && E.relax != null && E.match !== 'any' && s.day - cs.tAt >= E.relax && cs.tRn !== cs.ch) {
+          const sp = this.capTrialSpec(key);
+          cs.tRn = cs.ch;
+          this.log(`${nm}: 어디서 싸우든 좋아, 실력만 보여 줘 — 시험 「${sp.ch.title}」${josa(sp.ch.title, '이', '가')} 넓어졌습니다 (이제 어느 의뢰든${sp.last ? `, 기준 ★ 이상${E.test && E.test.noDeath ? ' · 전원 무사 귀환' : ''}이면` : ' 이기면'} 셉니다).`, 'event');
+        }
+        return;
+      }
+    }
+    this.capTrialClear(key, cs);
+  },
+  // 마지막 시험 통과(tClr): 맞수가 영입 시험 중이 아니면 바로 합류, 아니면 멈춰 갈림길 (멈춘 대장만 고를 수 있음)
+  capTrialClear(key, cs) {
+    const s = this.state, C = CAPTAINS[key], nm = C.name;
+    const wait = this.capEventRivals(key);
+    if (!wait.length) return this.capEventJoin(key, true);
+    if (cs.hold) return false;
+    cs.hold = s.day; cs.tH = s.day;   // tH: 멈췄던 날 (측정 — hold 는 합류 때 지운다)
+    const group = [key, ...wait], held = group.filter((k) => s.captains[k].hold), rest = group.filter((k) => !s.captains[k].hold);
+    // 한 갈림길에 알림 한 번: 같은 갈림길 대화가 아직 안 읽혔으면 그 대화에 이 대장을 더한다 (같은 날 둘 다 통과), 아니면 새 대화
+    const pend = s.pendingReports.find((r) => r.special === 'dialog' && r.capFork && r.fork && r.fork.some((k) => group.includes(k)));
+    this.log(`갈림길: ${C.title} ${nm}${josa(nm, '이', '가')} 마지막 시험을 통과했지만 ${this.apartText(wait)}${josa(this.apartText(wait), '과', '와')} 한 길드에 서지 않습니다. 접수대 탭에서 「이 대장을 맞이하기」를 누르세요.`, 'event');
+    const rep = this.capTrialForkReport(key, held, rest);
+    if (pend) Object.assign(pend, rep); else s.pendingReports.push(rep);
+    return false;
+  },
+  // 갈림길 대화: fork = 멈춘(마지막 시험을 통과한) 대장만
+  capTrialForkReport(key, held, rest) {
+    const nmOf = (ks) => this.apartText(ks), hn = nmOf(held), lines = [];
+    if (held.length === 1) {
+      const X = CAPTAINS[held[0]].name, Y = nmOf(rest);
+      lines.push([null, `${X}${josa(X, '은', '는')} 마지막 시험을 통과했지만, ${Y}${josa(Y, '과', '와')} 한 길드에 설 생각은 없다고 합니다.`]);
+      lines.push([null, `지금 ${X}${josa(X, '을', '를')} 맞이하면 ${Y}${josa(Y, '은', '는')} 떠납니다. ${Y}의 시험을 마저 지켜본 뒤 둘 가운데 고를 수도 있습니다.`]);
+    } else {
+      lines.push([null, `${hn} 모두 마지막 시험을 통과했지만, 서로 한 길드에 설 생각은 없다고 합니다.`]);
+      lines.push([null, `한 명을 맞이하면 나머지${rest.length ? `(${nmOf(rest)} 포함)` : ''}는 떠납니다.`]);
+    }
+    return { special: 'dialog', captain: held[0] || key, capFork: 1, title: `갈림길 — ${nmOf([...held, ...rest])}`, fork: held.slice(), lines,
+      foot: '여기서 맞이하거나, 나중에 접수대 탭 맨 위 「이 대장을 맞이하기」 (금화 없음). 맞이하는 순간 합류합니다.' };
+  },
+  // 입단 준비금 (T3, 기본 0 = 꺼짐): 시험 중 언제든 미리 낼 수 있다. 마지막 시험을 이미 통과했으면 내는 순간 합류 (맞수가 시험 중이면 갈림길)
+  capTrialPay(key) {
+    const s = this.state, cs = s.captains && s.captains[key];
+    if (!this.capTrialOn() || !cs || cs.status !== 'pursuing' || cs.feePaid) return false;
+    const fee = this.capTrialFee(key);
+    if (!fee || s.gold < fee) return false;
+    s.gold -= fee;
+    cs.feePaid = 1;
+    const C = CAPTAINS[key];
+    this.log(`${C.name}에게 입단 준비금 금화 ${fee}을 건넸습니다.`, 'event');
+    if (cs.tDone != null && cs.tClr == null && !cs.hold && this.capTrialSpec(key).last) {
+      cs.tClr = s.day;
+      this.capTrialClear(key, cs);
+      Object.entries(s.captains).forEach(([k, c]) => { if (c.status === 'pursuing') { const by = this.apartBlocker(k); if (by) this.apartLeave(k, by); } });
+    }
+    this.saveManagement();
+    return true;
+  },
+  // 준비금을 낼 수 있고 내면 바로 합류하는 대장 (접수대 배지)
+  capTrialFeeDue() {
+    const s = this.state, caps = s.captains || {};
+    if (!this.capTrialOn()) return [];
+    return Object.keys(caps).filter((k) => { const cs = caps[k]; if (cs.status !== 'pursuing' || cs.feePaid || cs.tDone == null || cs.tClr != null) return false;
+      const f = this.capTrialFee(k); return f > 0 && s.gold >= f; });
   },
 
   // ───────── 스카우팅 판 소문 대장 넷 (§6.5) ─────────

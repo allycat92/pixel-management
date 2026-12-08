@@ -241,7 +241,13 @@ const SCOUT_RULES = {
   //   스카우트가 소문 대장을 당기는 몫을 남김. 검토 12-08: pityWk 1 은 모든 판이 첫 주간 목록에서 보장으로 나와 스카우트가 하는 일이 없어 버림), send.k 1.0 → 1.3, staff.botCap 4 → 5 (D181–300 스태프 주급 4.5k → 5.7k/30일)
   hero: { home: 0.35, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 2 },
   capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.2, send: 0.8, hunt: 0.8, pityWk: 2 },
-  capEvent: { on: true, first: 3, gap: 4 },
+  // 대장 영입 시험 (§6.4.2, 주인 12-08 「대장 영입 이벤트 진행은 과제, 혹은 시험 느낌으로. 클리어 즉시 영입.」): 과제 달성 → 방문 → 시험(장마다 보통 의뢰 승리) → 마지막 시험 통과한 날 합류.
+  //   mode 'trial' (기본) | 'story' (옛 영입 이야기 — first 일 뒤 1장, gap 일마다 다음 장, 마지막 장 뒤 합류. 진단 짝 전용, first·gap 은 'story' 만)
+  //   need: 시기별 [시험 승리 수, 마지막 시험 승리 수] · relax: 단계가 열린 뒤 「맞음」(장 지역 또는 유형)이 빠지는 날 (null = 안 넓힘) ·
+  //   test.star: 마지막 시험의 길드 기준 ★ 에 더하는 값 · test.noDeath: 마지막 시험은 전원 무사 귀환 · share: 승리 하나가 여러 대장에 ·
+  //   match: 'regionOrType' | 'regionTypeOwner' | 'region' | 'type' | 'any' · fee: 시기별 입단 준비금 (0 = 꺼짐, 흡수원) · feeBotK: 봇이 낼 금고 배수. 보상 손잡이 없음
+  capEvent: { on: true, mode: 'trial', need: { early: [1, 1], mid1: [1, 1], mid2: [1, 1], late: [1, 2] }, relax: 8, test: { star: 0, noDeath: true }, share: true,
+    match: 'regionOrType', fee: { early: 0, mid1: 0, mid2: 0, late: 0 }, feeBotK: 1.5, first: 3, gap: 4 },
   staff: {
     on: true,
     wage: [50, 200, 550],

@@ -10,6 +10,7 @@ if (typeof PACE_RULES !== 'undefined') PACE_RULES.on = true;
 // 유닛 개성화 v2 (성장률 값 0–120·F~S·특성 칸 2, 12-05) 도 새 게임부터 켠다
 if (typeof UNIT_RULES !== 'undefined') UNIT_RULES.on = true;
 // 스카우팅 영입 (P1·P2): ?scout=1 일 때만 새 게임부터 켠다 (기본은 끔 — P2 48판 측정 12-08 에서 D60 잔고·구원 날 등 선 넷이 넘어 켜지 않음, 계획 §11 「P2 측정」)
+// 대장 영입 이벤트: 주인 답 받음 (12-08, §6.4.2 — 영입 시험, 마지막 시험을 통과한 날 합류) — 스카우팅 기본 꺼짐은 별개 결정
 const SCOUT_AT_LOAD = /[?&]scout=1(?:&|$)/.test(location.search);
 if (typeof SCOUT_RULES !== 'undefined' && SCOUT_AT_LOAD) SCOUT_RULES.on = true;
 
