@@ -554,6 +554,8 @@ body.has-nudge #app { padding-bottom: 80px; }
 .sym-legend-items span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; line-height: 20px; }
 .sym-legend-items canvas { height: 20px; image-rendering: auto; }
 .sym-legend-note { opacity: 0.8; }
+/* Q70: 패주·후퇴 구분 한 줄 (범례 맨 아래, 줄 이름 칸만큼 들여) */
+.sym-legend-diff { padding: 2px 0 1px 30px; border-top: 1px solid rgba(255, 255, 255, 0.06); line-height: 15px; word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   /* 관전 창은 좁은 화면에서 가장자리 여백을 줄여 판을 넓힌다 */
   .modal:has(.battle) { padding: 4px; }
@@ -1174,4 +1176,6 @@ h2 > .mini.standee { vertical-align: -12px; }
   .ready-pill { min-height: 40px; }
   .chip.log-kind { min-height: 36px; padding: 4px 12px; }
   .log-search { max-width: none; min-height: 40px; font-size: 16px; }   /* 16px: 폰 브라우저가 입력 때 화면을 키우지 않게 */
+  /* Q70: 전투 창 단추(배속·그림 보기·결과 보기·모두 건너뛰기) 28px → 40px. 소식 줄(.battle-ticker)은 그대로 단추 옆 */
+  .battle .modal-actions .btn { min-height: 40px; }
 }

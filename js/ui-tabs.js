@@ -1075,7 +1075,7 @@
   function captainCard(key) {
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: '영입 과제 진행 중',
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || '영입 과제 진행 중',   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
       pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
         : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
@@ -1106,7 +1106,7 @@
         return el('div', { class: 'small cap-merit', text: `${challenge.tier}단 — 합류 때 ${txt || '보상 없음'}${pay !== 1.3 ? ` · 영입 의뢰 금화 ×${pay}` : ''}` });
       })() : null,
       ch ? el('div', { class: 'challenge small' },
-        el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
+        el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), cs.wait != null && cs.status === 'challenge' ? el('span', { class: 'good', text: ' 달성 — 차례를 기다림' }) : ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
         ch.conds.map((c, i) => {
           const cd = challenge.conds[i] || { t: 'apart' }, standing = battle && cd.t === 'standing';
           const unavailable = standing && c.dead;
@@ -1154,6 +1154,12 @@
         () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); });
     } }, '이 대장을 맞이하기');
   }
+  // 영입 자리 갈림길 (주인 12-08): 멈춘 대장 key 를 보내고 차례를 기다리는 맞수 q 의 시험 받기 (확인 한 번)
+  function capPassBtn(key, q) {
+    const A = CAPTAINS[key].name, Q = CAPTAINS[q].name;
+    return el('button', { class: 'btn small', onclick: () => UI.confirmBox(`${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험을 받을까요? ${A}${josa(A, '은', '는')} 떠나고, ${Q}${josa(Q, '이', '가')} 찾아옵니다.`,
+      () => { if (Game.capTrialPass(key, q)) UI.toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`); Game.emit(); }) }, `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`);
+  }
   // 영입 시험 발 (§6.4.2 §10): 진척 · 요구 · 갈림길 경고 · 입단 준비금 (fee>0 만) / 멈췄으면 갈림길 블록과 「이 대장을 맞이하기」
   function capTrialFoot(key) {
     const s = Game.state, C = CAPTAINS[key], cs = s.captains[key], sp = Game.capTrialSpec(key);
@@ -1162,7 +1168,7 @@
     if (cs.hold) {
       return el('div', { class: 'cap-event-hold' },
         el('div', { class: 'small warn', text: `마지막 시험 통과 — ${departure || '맞이하는 순간 합류합니다.'}` }),
-        capWelcomeBtn(key));
+        capWelcomeBtn(key), ...Game.capQueuedRivals(key).map((q) => capPassBtn(key, q)));
     }
     const fee = sp.fee, owe = fee > 0 && !cs.feePaid, done = cs.tDone != null && sp.last;
     const out = [el('div', { class: 'small warn', text: done ? `${Game.capTrialName(sp)} 「${sp.ch.title}」 통과${owe ? (Game.capTrialPassWay(key) === 'feeFork' ? ' — 입단 준비금을 내면 갈림길에서 맞이할 대장을 고릅니다' : ' — 입단 준비금을 내면 바로 합류합니다') : ''}` : capTrialProgress(key) })];
@@ -1195,7 +1201,8 @@
         el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})` : ` 합류 ${joined}/${ph.list.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
       const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
-      const list = [...ph.list].sort((a, b) => order[s.captains[a].status] - order[s.captains[b].status]);
+      const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0);   // 차례를 기다리는 대장은 과제 앞
+      const list = [...ph.list].sort((a, b) => rank(a) - rank(b));
       // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
       box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
     });
@@ -1284,13 +1291,14 @@
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
     const capHead = el('div', { class: 'panel-head cap-head' },   // Q67: cap-head — 「접수대에서 대장 보기 ▶」 (기본 판)
       el('h2', { text: `용병대장 (합류 ${joined}명)` }),
-      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capTrialOn() ? '찾아온 대장은 영입 시험을 냅니다 — 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험, 마지막 시험을 통과한 날 바로 합류합니다 (보수·명성은 보통 의뢰 그대로) — 맞수가 함께 시험 중이면 갈림길에서 한 명을 고릅니다.'
-        : Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'}` }));
+      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capTrialOn() ? '찾아온 대장은 영입 시험을 냅니다 — 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험, 마지막 시험을 통과한 날 바로 합류합니다 (보수·명성은 보통 의뢰 그대로) — 맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.'
+        : Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'} 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다.` }));
     if (!s.scoutRule) { root.append(capHead); root.append(captainRoster()); return; }
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
-    const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || c.status === 'challenge').length;
+    const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || (c.status === 'challenge' && c.wait == null)).length;   // 대기(cs.wait)는 따로 센다
+    const queued = Game.capQueue().length;   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다리는 대장
     const det = el('details', { class: 'cap-fold mt', ...(capFoldOpen ? { open: '' } : {}) },
-      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
+      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''}${queued ? ` · 대기 ${queued}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
       capHead.lastChild, capFoldOpen ? captainRoster() : null);
     // Q69: 다시 그린 뒤 초점은 새 머리(data-fkey 'cap-fold')로 돌아온다 (js/ui.js restoreFocus — 키보드로 펼치고 바로 Space 로 접을 수 있게)
     det.addEventListener('toggle', () => { if (det.open !== capFoldOpen) { capFoldOpen = det.open; Game.emit(); } });
@@ -1316,7 +1324,8 @@
     // 영입 시험 (§6.4.2): g 는 멈춘(마지막 시험을 통과한) 대장만 — 아직 시험 중인 맞수는 단추 없이 진척 칩으로 곁에 보인다
     const trialFork = (g) => {
       const rest = [...new Set(g.flatMap((k) => Game.capEventRivals(k)))].filter((k) => !g.includes(k));
-      const all = [...g, ...rest];
+      const queued = [...new Set(g.flatMap((k) => Game.capQueuedRivals(k)))].filter((k) => !g.includes(k) && !rest.includes(k));   // 영입 자리: 차례를 기다리는 맞수
+      const all = [...g, ...rest, ...queued];
       return el('div', { class: 'card scout-special scout-fork' },
         el('div', { class: 'scout-special-tag', text: all.length === 2 ? '★ 갈림길 — 한 명만 맞이할 수 있습니다' : '★ 갈림길 — 맞수끼리는 함께 맞이할 수 없습니다' }),
         el('div', { class: 'small muted', text: `마지막 시험을 통과한 대장은 맞이하는 순간 합류합니다 (금화 없음). 대장마다 떠나는 맞수가 다를 수 있습니다.${rest.length ? ' 시험 중인 맞수를 마저 지켜본 뒤 고를 수도 있습니다.' : ''}` }),
@@ -1329,6 +1338,7 @@
             held ? el('div', {},
               capWelcomeBtn(k),
               departure ? el('div', { class: 'small warn', text: departure }) : null)
+              : queued.includes(k) ? el('div', {}, el('span', { class: 'chip', text: '차례를 기다림' }), ...g.filter((h) => Game.capQueuedRivals(h).includes(k)).map((h) => capPassBtn(h, k)))
               : el('span', { class: 'chip', text: capTrialProgress(k, true) }));
         })));
     };
@@ -1355,7 +1365,7 @@
         tail = cs.status === 'joined' ? '합류함' : cs.status === 'lost' ? '떠남' : cs.status === 'pursuing'
           ? (cs.hold ? '갈림길 — 위에서 맞이하기' : Game.capTrialOn() ? (Game.capStoryOut(k) ? `영입 의뢰 진행 중 (${cs.ch}/${n}장)` : capTrialProgress(k, true))
             : `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} — ${left ? `${left}일 뒤` : '오늘'}`)
-          : '곧 길드를 찾아옵니다';
+          : Game.capWaitText(k) || '곧 길드를 찾아옵니다';
         acts.push(el('button', { class: 'btn small', onclick: () => capJump(k) }, '대장 현황판 ▸'));
       } else {
         const m = s.recruits.find((r) => r.hero === k), hs = s.heroes[k];

@@ -12274,3 +12274,505 @@ D300+ 최댓값: 스카우팅 1 D329 UTF-8 199,934 B. 2바이트/JS 코드 단�
 보충의 D300+ 최고 보수 크기도 350,902 B로, 정상판 최고(352,300 B)보다 작았다. 재현은 `node tools/sim/measure/d32_node.cjs off 8 1 /tmp/d32-extension 400 measure past-salvation` (스카우팅 3과 반복 1–5, 각 무계측 0회차는 `control`; `d32_summary.py /tmp/d32-extension --subset off:8 scout:3`).
 
 **일치 확인:** 기본 16개 시나리오의 80회와 무계측 16회에서 봇 결과 및 순서 있는 귀환·전투 기록 MD5 불일치 0. CPU 프로파일 두 판과 D400 보충 두 판의 계측/무계측 비교도 불일치 0.
+
+## D33 — 브라우저 긴 작업 원인
+
+**측정 커밋: `90ca4199a3525afa71d48e13c2990e43d1466d53`.** Chromium 158, 1280×900, 같은 클라우드에서 각 판을 새 컨텍스트에 차례로 열었다. D329는 저장된 토벌전만 재생했다(해시 `2796951644` 유지), D300부터는 실제 「다음 날」을 열 번 누르고 필요한 보고를 닫았다. CDP V8 Profiler(1ms 요청)와 DevTools Timeline의 Long Task, 렌더러 스레드 CPU 시간(`tdur`)을 성능 표시를 기준으로 맞췄다. 50ms 이상만 집계. 일반 동작을 재현했고 게임 코드·판정·저장 규칙은 바꾸지 않았다.
+
+표의 **샘플 ms**는 해당 호출 스택에 관측이 머문 자기/포함 벽시계 추정치다. 네이티브 호출에서 기다리는 동안도 같은 JS 호출이 보이므로 **함수가 CPU를 그만큼 썼다는 뜻이 아니다**. 실제 스레드 CPU는 별도 열의 Trace `RunTask.tdur`. 재생 표는 첫 판정 틱을 0으로, 「다음 날」 표는 열 번 클릭 묶음 시작을 0으로 했다. 음수는 전투가 움직이기 전, `—`는 매칭되는 표본이나 Trace 시간 없음.
+
+### 원인
+
+**수 초 멈춤의 주원인은 전투 계산이 아니라 연출·보고에 쓰는 캔버스의 동기 픽셀 읽기(`getImageData`) 대기였다.** D329 기호 ×1의 9,810ms 태스크에서 렌더러 CPU는 102.7ms였고, CDP 스택은 보고용 색칠의 `recolorKeys`에 약 9.67초 머물렀다. 그보다 앞서 재생 중 8,077ms(스레드 CPU 46.5ms)는 `opaqueBox`에 걸렸다. 9.8초 태스크는 재생 종료와 보고서 생성이 같은 프레임 콜백 안에서 이어진 경우이고, 8.1초 태스크는 재생 도중이었다. 시작에서도 배경 밝기(`groundLum`)를 읽었다. 따라서 첫 전투 준비 한 번만의 비용도, 기호 보기에서만 생기는 비용도 아니다.
+
+같은 경기를 ×4로 한 번 더 돌려 Canvas API 호출을 직접 잰 결과, `getImageData` 98회에 총 **14,432.9ms**가 걸렸다. 그중 단일 호출은 보고 초상 `recolorKeys`(`js/sprites.js:238`) 5,433.4ms, 캐릭터 경계 `opaqueBox`(`js/battle.js:3053`) 2,521.0/1,837.9/1,777.2ms, 배경 밝기 `groundLum`(`js/battle.js:3154`) 1,188.4ms, 길드 홀 전신 `standee`(`js/sprites.js:373`) 695.0ms였다. 반면 같은 회차의 `drawImage` 4,901회 합 138.4ms, `putImageData` 37회 합 0.7ms. 호출 시간을 직접 감쌌을 뿐 원본 호출은 그대로 실행했고 같은 전투 해시로 끝났다. 빈 페이지 45초에는 긴 작업이 없었다. **읽기 호출을 기다렸다는 것까지 확인했으며**, GPU·래스터·호스트 스케줄링 중 하부 원인과 일반 실기기에서의 빈도는 이 실험으로 단정하지 않는다. 그림 ×1이 기호 ×1보다 짧았던 것은 각각 한 번의 표본으로, 그림 보기가 일반적으로 더 빠르다는 뜻은 아니다.
+
+**다음 날과 보고 창은 분리해서 봐야 한다.** D300→310에서 28개 중 12개가 「다음 날」 클릭 구간(합 1,858ms), 16개가 보고 닫기·클릭 사이(합 2,887ms)였다. 클릭 구간의 가장 긴 489ms는 스레드 CPU 14.7ms였고 `recolorKeys`·`standee`에 샘플 대부분이 걸렸다. 반면 D304→305의 215ms 작업은 CPU 182.6ms였으며 `Battle.run` 포함 122.9ms와 UI 약 78ms가 관측됐다. 클릭 구간 전체에서 겹치지 않도록 먼저 분류한 샘플 벽시계 비중은 캔버스·그림 59.8%, UI·보고 17.2%, 전투 14.9%, 저장 0.3%, 기타 7.8%였다. 호출 중 대기를 포함한 비중이지 CPU 비율은 아니다.
+
+**큰 전투에서도 반복됐다.** 정확히 30명·6부대인 기본 시드 1 D95 「교단의 달빛 샘 거점 탈환」(공성, 해시 `1500297787`)은 재생 중 최장 10,072ms, 스레드 CPU 135.7ms였다. 최상위는 기호 보기에서도 제복색을 준비하는 `Art.recolorCanvas`(`js/art.js:200`)였다. 29명·6부대 섬멸 지원 D45에서도 보고서가 열릴 때 `recolorKeys`로 9,394ms(스레드 CPU 96.8ms)가 재현됐다. 즉 D329 전용 문제도 아니다.
+
+### 비교
+
+| 판 | 시간 | 긴 작업 수/최장(ms) | 최장 태스크 스레드 CPU(ms) | RAF 최대(ms) |
+|---|---:|---:|---:|---:|
+| D329 기호 ×1 | 62.52초 | 20 / 9810.0 | 102.7 | 9799.7 |
+| D329 기호 ×4 | 17.95초 | 14 / 5227.0 | 83.8 | 5216.5 |
+| D329 그림 ×1 | 32.63초 | 43 / 4919.0 | 108.2 | 4916.6 |
+| D300 다음 날 ×10 | 6.32초 | 28 / 489.0 | 14.7 | 500.0 |
+| D95 거점 탈환 기호 ×1 (30명/6부대) | 50.44초 | 17 / 10072.0 | 135.7 | 10066.3 |
+| D45 섬멸 지원 기호 ×1 (29명/6부대) | 48.43초 | 17 / 9394.0 | 96.8 | 9399.5 |
+| 빈 페이지 | 45.01초 | 0 / — | — | 66.6 |
+| D329 기호 ×4 · 캔버스 직접 계측 | 18.83초 | 13 / 5538.0 | 85.1 | 5533.1 |
+
+### D329 기호 ×1
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -4.288 | 시작 전 | 54.0/25.1 | `requestAnimationFrame (native/unknown)` 0.1/0.1 |
+| -4.189 | 시작 전 | 1521.0/312.9 | `groundLum js/battle.js:3151` 1148.8/1148.8; `render js/ui.js:1880` 46.9/1432.4; `background js/battle.js:410` 37.3/53.1 |
+| -2.543 | 시작 전 | 844.0/38.0 | `standee js/sprites.js:337` 818.6/818.6; `(anonymous) js/scene.js:360` 1.1/1.1; `draw js/scene.js:345` 1.1/822.9 |
+| -1.335 | 시작 전 | 114.0/11.8 | `standee js/sprites.js:337` 96.8/106.7; `recolorKeys js/sprites.js:237` 9.8/9.8; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| -1.203 | 시작 전 | 107.0/82.1 | `emblemCanvas js/battle_symbols.js:111` 60.7/60.7; `standee js/sprites.js:337` 17.1/24.8; `recolorKeys js/sprites.js:237` 7.7/7.7 |
+| -1.095 | 시작 전 | 1093.0/20.6 | `standee js/sprites.js:337` 1038.9/1050.8; `recolorKeys js/sprites.js:237` 11.9/11.9; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| -0.000 | 첫 틱 | 181.0/11.3 | `standee js/sprites.js:337` 169.0/173.5; `recolorKeys js/sprites.js:237` 4.4/4.4; `requestAnimationFrame (native/unknown)` 1.3/1.3 |
+| +0.182 | 재생 중 | 91.0/5.8 | `standee js/sprites.js:337` 85.2/87.4; `recolorKeys js/sprites.js:237` 2.2/2.2; `drawPerson js/scene.js:205` 1.1/88.5 |
+| +0.297 | 재생 중 | 364.0/10.3 | `standee js/sprites.js:337` 351.6/354.5; `spot js/scene.js:72` 3.0/3.0; `recolorKeys js/sprites.js:237` 2.9/2.9 |
+| +0.662 | 재생 중 | 116.0/9.9 | `standee js/sprites.js:337` 102.0/104.2; `recolorKeys js/sprites.js:237` 2.2/2.2; `(anonymous) js/battle_symbols.js:860` 2.2/4.3 |
+| +1.564 | 재생 중 | 3524.0/32.9 | `opaqueBox js/battle.js:3044` 3460.9/3460.9; `(anonymous) js/battle_symbols.js:860` 3.2/3.3; `draw js/battle_symbols.js:631` 1.0/4.3 |
+| +5.330 | 재생 중 | 1223.0/18.3 | `opaqueBox js/battle.js:3044` 1203.8/1203.8; `statusList js/battle_symbols.js:249` 3.7/3.7; `strike js/battle.js:1968` 0.7/0.7 |
+| +6.554 | 재생 중 | 150.0/10.2 | `opaqueBox js/battle.js:3044` 143.3/143.3; `(anonymous) js/battle.js:4182` 2.0/2.0; `nearestUnit js/battle.js:3133` 0.8/0.8 |
+| +8.614 | 재생 중 | 8077.0/46.5 | `opaqueBox js/battle.js:3044` 8027.3/8027.3; `requestAnimationFrame (native/unknown)` 3.1/3.1; `sheet js/art.js:103` 1.2/1.2 |
+| +18.216 | 재생 중 | 126.0/126.0 | `hitArea js/battle_symbols.js:1017` 2.1/2.1; `requestAnimationFrame (native/unknown)` 1.4/1.4; `(anonymous) js/battle_symbols.js:860` 1.3/1.3 |
+| +18.446 | 재생 중 | 6058.0/47.0 | `standee js/sprites.js:337` 5993.4/5993.4; `requestAnimationFrame (native/unknown)` 3.3/3.3; `drawBoard js/scene.js:178` 0.4/0.4 |
+| +25.230 | 재생 중 | 2826.0/21.3 | `opaqueBox js/battle.js:3044` 2789.8/2789.8; `replaceChildren (native/unknown)` 2.9/2.9; `pill js/battle_symbols.js:377` 2.5/2.5 |
+| +29.530 | 재생 중 | 6886.0/44.4 | `opaqueBox js/battle.js:3044` 6790.0/6790.0; `requestAnimationFrame (native/unknown)` 3.1/3.1; `tick js/battle_symbols.js:492` 0.6/0.6 |
+| +36.547 | 재생 중 | 606.0/8.2 | `opaqueBox js/battle.js:3044` 591.4/591.4; `tick js/battle_symbols.js:492` 0.4/0.4; `requestAnimationFrame (native/unknown)` 0.0/0.0 |
+| +48.379 | 결과 창 | 9810.0/102.7 | `recolorKeys js/sprites.js:237` 9668.9/9668.9; `smallAtlasUrl js/ui.js:101` 18.2/18.2; `clone js/sprites.js:431` 6.9/6.9 |
+
+### D329 기호 ×4
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.506 | 시작 전 | 1249.0/255.4 | `groundLum js/battle.js:3151` 928.3/928.3; `render js/ui.js:1880` 45.0/1171.0; `step js/battle.js:2135` 25.8/69.7 |
+| -2.160 | 시작 전 | 784.0/26.6 | `standee js/sprites.js:337` 766.9/766.9; `(anonymous) js/scene.js:378` 1.5/1.5; `requestAnimationFrame (native/unknown)` 1.5/1.5 |
+| -1.030 | 시작 전 | 88.0/11.7 | `standee js/sprites.js:337` 77.3/83.8; `recolorKeys js/sprites.js:237` 6.6/6.6; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| -0.922 | 시작 전 | 92.0/70.0 | `emblemCanvas js/battle_symbols.js:111` 48.6/48.6; `standee js/sprites.js:337` 17.8/21.1; `(anonymous) js/battle_symbols.js:718` 4.3/4.3 |
+| -0.829 | 시작 전 | 827.0/23.7 | `standee js/sprites.js:337` 801.0/803.5; `loop js/battle.js:4143` 3.2/9.3; `recolorKeys js/sprites.js:237` 2.6/2.6 |
+| +0.000 | 재생 중 | 179.0/12.7 | `standee js/sprites.js:337` 163.0/166.0; `recolorKeys js/sprites.js:237` 3.0/3.0; `steer js/battle.js:818` 2.3/2.3 |
+| +0.182 | 재생 중 | 183.0/9.1 | `standee js/sprites.js:337` 173.4/175.6; `recolorKeys js/sprites.js:237` 2.2/2.2; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +0.366 | 재생 중 | 131.0/16.3 | `standee js/sprites.js:337` 102.5/114.5; `recolorKeys js/sprites.js:237` 12.0/12.0; `opaqueBox js/battle.js:3044` 3.4/3.4 |
+| +0.499 | 재생 중 | 100.0/14.4 | `standee js/sprites.js:337` 82.9/85.1; `opaqueBox js/battle.js:3044` 5.7/5.7; `requestAnimationFrame (native/unknown)` 2.3/2.3 |
+| +0.968 | 재생 중 | 1951.0/21.4 | `opaqueBox js/battle.js:3044` 1927.0/1927.0; `draw js/battle_symbols.js:631` 1.4/2.5; `loop js/battle.js:4143` 1.1/1932.2 |
+| +3.502 | 재생 중 | 2482.0/31.3 | `opaqueBox js/battle.js:3044` 2448.6/2448.6; `step js/battle.js:2135` 1.7/1.7; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +6.251 | 재생 중 | 1421.0/18.7 | `opaqueBox js/battle.js:3044` 1408.2/1408.2; `drawBodyEmblem js/battle_symbols.js:131` 1.1/1.1; `(anonymous) js/battle_symbols.js:1114` 1.1/1.1 |
+| +7.673 | 재생 중 | 166.0/20.9 | `opaqueBox js/battle.js:3044` 150.1/150.1; `fitCanvas js/battle_symbols.js:619` 3.2/3.2; `hit js/battle_symbols.js:1081` 1.2/1.2 |
+| +9.085 | 결과 창 | 5227.0/83.8 | `recolorKeys js/sprites.js:237` 5149.4/5149.4; `smallAtlasUrl js/ui.js:101` 16.4/16.4; `openModal js/ui.js:1901` 3.8/8.7 |
+
+### D329 그림 ×1
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.373 | 시작 전 | 1338.0/207.1 | `groundLum js/battle.js:3151` 1070.7/1070.7; `render js/ui.js:1880` 41.9/1260.3; `step js/battle.js:2135` 18.7/39.9 |
+| -1.947 | 시작 전 | 904.0/37.0 | `standee js/sprites.js:337` 881.7/881.7; `(anonymous) js/scene.js:378` 2.8/2.8; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| -0.730 | 시작 전 | 94.0/13.5 | `standee js/sprites.js:337` 78.4/88.6; `recolorKeys js/sprites.js:237` 9.2/9.2; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| -0.618 | 시작 전 | 438.0/94.9 | `opaqueBox js/battle.js:3044` 300.9/300.9; `recolorCanvas js/art.js:200` 59.6/60.7; `standee js/sprites.js:337` 16.3/19.7 |
+| -0.176 | 시작 전 | 175.0/20.3 | `standee js/sprites.js:337` 142.6/144.8; `opaqueBox js/battle.js:3044` 8.8/8.8; `loop js/battle.js:4143` 3.4/22.5 |
+| -0.000 | 첫 틱 | 72.0/10.1 | `standee js/sprites.js:337` 48.6/53.3; `opaqueBox js/battle.js:3044` 13.1/13.1; `recolorKeys js/sprites.js:237` 4.7/4.7 |
+| +0.078 | 재생 중 | 77.0/14.2 | `opaqueBox js/battle.js:3044` 58.8/58.8; `tinted js/battle.js:2981` 4.5/4.5; `(anonymous) js/battle.js:3640` 3.0/3.0 |
+| +0.157 | 재생 중 | 57.0/6.1 | `standee js/sprites.js:337` 40.3/42.8; `opaqueBox js/battle.js:3044` 5.5/5.5; `recolorKeys js/sprites.js:237` 2.5/2.5 |
+| +0.214 | 재생 중 | 55.0/7.8 | `opaqueBox js/battle.js:3044` 50.8/50.8; `(anonymous) js/battle.js:3008` 2.2/2.2; `tinted js/battle.js:2981` 1.1/1.1 |
+| +0.404 | 재생 중 | 51.0/6.3 | `standee js/sprites.js:337` 34.1/36.3; `opaqueBox js/battle.js:3044` 8.8/8.8; `requestAnimationFrame (native/unknown)` 3.0/3.0 |
+| +0.515 | 재생 중 | 80.0/14.2 | `opaqueBox js/battle.js:3044` 68.3/68.3; `(anonymous) js/battle.js:4182` 1.5/1.5; `blit js/battle.js:2967` 1.3/1.3 |
+| +0.595 | 재생 중 | 53.0/7.9 | `opaqueBox js/battle.js:3044` 41.8/41.8; `(anonymous) js/battle.js:3008` 4.4/4.4; `tinted js/battle.js:2981` 3.2/3.2 |
+| +0.710 | 재생 중 | 61.0/5.1 | `opaqueBox js/battle.js:3044` 51.1/51.1; `(anonymous) js/battle.js:3840` 3.8/3.8; `drawTag js/battle.js:3813` 2.1/2.1 |
+| +0.882 | 재생 중 | 165.0/5.3 | `opaqueBox js/battle.js:3044` 161.2/161.2; `edgeOf js/battle.js:3000` 1.1/2.2; `tinted js/battle.js:2981` 1.1/1.1 |
+| +1.237 | 재생 중 | 136.0/5.3 | `opaqueBox js/battle.js:3044` 127.1/127.1; `(anonymous) js/battle.js:4182` 1.9/1.9; `requestAnimationFrame (native/unknown)` 0.3/0.3 |
+| +1.487 | 재생 중 | 139.0/3.5 | `opaqueBox js/battle.js:3044` 137.0/137.0; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| +1.687 | 재생 중 | 69.0/4.6 | `opaqueBox js/battle.js:3044` 65.5/65.5; `loop js/battle.js:4143` 1.1/67.4; `(anonymous) js/battle.js:3253` 0.8/0.8 |
+| +1.970 | 재생 중 | 392.0/4.4 | `opaqueBox js/battle.js:3044` 376.5/376.5; `(anonymous) js/battle.js:3335` 1.0/1.0; `requestAnimationFrame (native/unknown)` 0.4/0.4 |
+| +2.520 | 재생 중 | 238.0/4.8 | `opaqueBox js/battle.js:3044` 233.5/233.5; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +2.804 | 재생 중 | 95.0/5.7 | `opaqueBox js/battle.js:3044` 90.4/90.4; `requestAnimationFrame (native/unknown)` 2.3/2.3; `tinted js/battle.js:2981` 1.1/1.1 |
+| +2.970 | 재생 중 | 106.0/5.4 | `opaqueBox js/battle.js:3044` 100.8/100.8; `(anonymous) js/battle.js:4182` 1.2/1.2; `blit js/battle.js:2967` 1.0/1.0 |
+| +3.137 | 재생 중 | 133.0/3.7 | `opaqueBox js/battle.js:3044` 126.2/126.2; `requestAnimationFrame (native/unknown)` 0.1/0.1 |
+| +3.554 | 재생 중 | 424.0/6.3 | `opaqueBox js/battle.js:3044` 404.3/404.3; `gaitKind js/battle.js:2583` 0.9/0.9; `requestAnimationFrame (native/unknown)` 0.5/0.5 |
+| +3.988 | 재생 중 | 50.0/3.6 | `opaqueBox js/battle.js:3044` 47.0/47.0; `requestAnimationFrame (native/unknown)` 1.3/1.3; `(anonymous) js/battle.js:3008` 1.1/1.1 |
+| +4.187 | 재생 중 | 238.0/8.4 | `opaqueBox js/battle.js:3044` 227.7/227.7; `(anonymous) js/battle.js:4182` 1.8/1.8; `blit js/battle.js:2967` 0.5/0.5 |
+| +4.437 | 재생 중 | 64.0/3.4 | `opaqueBox js/battle.js:3044` 61.8/61.8; `draw js/battle.js:3507` 1.1/62.9; `requestAnimationFrame (native/unknown)` 0.8/0.8 |
+| +4.520 | 재생 중 | 88.0/2.8 | `opaqueBox js/battle.js:3044` 85.3/85.3; `(anonymous) js/battle.js:3640` 1.1/1.1; `requestAnimationFrame (native/unknown)` 0.5/0.5 |
+| +4.754 | 재생 중 | 291.0/7.1 | `opaqueBox js/battle.js:3044` 272.0/272.0; `requestAnimationFrame (native/unknown)` 2.5/2.5; `tinted js/battle.js:2981` 1.1/1.1 |
+| +5.337 | 재생 중 | 534.0/8.5 | `opaqueBox js/battle.js:3044` 503.5/503.5; `tinted js/battle.js:2981` 1.1/1.1; `tagOf js/battle.js:3795` 0.7/0.7 |
+| +5.987 | 재생 중 | 273.0/8.2 | `opaqueBox js/battle.js:3044` 264.7/264.7; `px js/battle.js:104` 1.1/1.1; `image js/art.js:96` 1.1/1.1 |
+| +6.297 | 재생 중 | 69.0/5.2 | `opaqueBox js/battle.js:3044` 63.8/63.8; `blit js/battle.js:2967` 2.3/2.3; `requestAnimationFrame (native/unknown)` 1.5/1.5 |
+| +6.420 | 재생 중 | 248.0/4.9 | `opaqueBox js/battle.js:3044` 242.7/242.7; `edgeOf js/battle.js:3000` 1.2/1.2; `(anonymous) js/battle.js:3727` 1.1/1.1 |
+| +6.770 | 재생 중 | 198.0/8.0 | `opaqueBox js/battle.js:3044` 192.5/192.5; `requestAnimationFrame (native/unknown)` 2.2/2.2; `blit js/battle.js:2967` 1.0/1.0 |
+| +7.120 | 재생 중 | 90.0/3.6 | `opaqueBox js/battle.js:3044` 86.9/86.9; `blit js/battle.js:2967` 1.1/1.1; `(anonymous) js/battle.js:3008` 1.1/1.1 |
+| +7.237 | 재생 중 | 87.0/3.2 | `opaqueBox js/battle.js:3044` 85.5/85.5; `requestAnimationFrame (native/unknown)` 1.2/1.2 |
+| +7.553 | 재생 중 | 406.0/8.5 | `opaqueBox js/battle.js:3044` 390.7/390.7; `requestAnimationFrame (native/unknown)` 1.6/1.6; `step js/battle.js:2135` 0.5/0.5 |
+| +8.170 | 재생 중 | 453.0/8.0 | `opaqueBox js/battle.js:3044` 439.8/439.8; `requestAnimationFrame (native/unknown)` 1.2/1.2 |
+| +8.653 | 재생 중 | 89.0/3.3 | `opaqueBox js/battle.js:3044` 86.5/86.5; `requestAnimationFrame (native/unknown)` 1.6/1.6 |
+| +8.970 | 재생 중 | 349.0/5.2 | `standee js/sprites.js:337` 335.8/335.8; `requestAnimationFrame (native/unknown)` 1.4/1.4; `updateView js/battle.js:3459` 0.0/0.0 |
+| +9.903 | 재생 중 | 1028.0/18.3 | `opaqueBox js/battle.js:3044` 976.4/976.4; `requestAnimationFrame (native/unknown)` 1.8/1.8; `gaitUpdate js/battle.js:2648` 1.1/1.1 |
+| +14.171 | 재생 중 | 4536.0/35.1 | `opaqueBox js/battle.js:3044` 4347.8/4347.8; `draw js/battle.js:3507` 1.9/4351.3; `arc js/battle.js:370` 1.1/1.1 |
+| +24.070 | 재생 중 | 56.0/50.4 | `loop js/battle.js:4143` 7.1/35.1; `draw js/battle.js:3507` 5.4/14.5; `(anonymous) js/battle.js:2343` 4.8/4.8 |
+| +24.220 | 결과 창 | 4919.0/108.2 | `recolorKeys js/sprites.js:237` 4654.1/4654.1; `smallAtlasUrl js/ui.js:101` 25.0/25.0; `setItem (native/unknown)` 8.2/8.2 |
+
+### D300 다음 날 ×10
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| +0.041 | D300 | 191.0/113.1 | `groundLum js/battle.js:3151` 67.1/67.1; `step js/battle.js:2135` 28.2/47.2; `run js/battle.js:2499` 15.9/64.1 |
+| +0.250 | D300 | 489.0/14.7 | `recolorKeys js/sprites.js:237` 304.8/304.8; `standee js/sprites.js:337` 158.8/463.6; `cell js/art.js:281` 20.9/20.9 |
+| +0.741 | D300 | 97.0/6.4 | `recolorKeys js/sprites.js:237` 89.7/89.7; `requestAnimationFrame (native/unknown)` 1.2/1.2; `draw js/battle_symbols.js:631` 1.1/1.3 |
+| +0.852 | 보고 닫기/날 사이 | 185.0/6.8 | `recolorKeys js/sprites.js:237` 177.1/177.1; `standee js/sprites.js:337` 3.3/180.4; `(anonymous) js/battle_symbols.js:1031` 1.1/1.1 |
+| +1.039 | 보고 닫기/날 사이 | 81.0/6.9 | `recolorKeys js/sprites.js:237` 72.6/72.6; `standee js/sprites.js:337` 2.2/74.8; `steer js/battle.js:818` 2.1/2.1 |
+| +1.149 | 보고 닫기/날 사이 | 254.0/6.3 | `recolorKeys js/sprites.js:237` 240.7/240.7; `standee js/sprites.js:337` 7.9/248.6; `requestAnimationFrame (native/unknown)` 2.4/2.4 |
+| +1.404 | 보고 닫기/날 사이 | 101.0/7.4 | `recolorKeys js/sprites.js:237` 90.6/90.6; `standee js/sprites.js:337` 4.0/94.6; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +1.516 | 보고 닫기/날 사이 | 211.0/5.7 | `recolorKeys js/sprites.js:237` 198.4/198.4; `standee js/sprites.js:337` 8.7/207.2; `requestAnimationFrame (native/unknown)` 3.5/3.5 |
+| +1.727 | 보고 닫기/날 사이 | 122.0/15.1 | `recolorKeys js/sprites.js:237` 106.8/106.8; `getBoundingClientRect (native/unknown)` 4.8/4.8; `focus (native/unknown)` 2.0/2.0 |
+| +1.972 | D301 | 207.0/149.1 | `run js/battle.js:2499` 30.2/90.3; `step js/battle.js:2135` 26.0/59.1; `groundLum js/battle.js:3151` 21.3/21.3 |
+| +2.192 | D301 | 185.0/7.1 | `recolorKeys js/sprites.js:237` 112.7/112.7; `standee js/sprites.js:337` 68.0/180.7; `requestAnimationFrame (native/unknown)` 3.6/3.6 |
+| +2.458 | 보고 닫기/날 사이 | 470.0/22.4 | `recolorKeys js/sprites.js:237` 445.0/445.0; `setItem (native/unknown)` 3.9/3.9; `clone js/sprites.js:431` 3.3/3.3 |
+| +3.039 | 보고 닫기/날 사이 | 53.0/2.1 | `standee js/sprites.js:337` 42.6/50.6; `recolorKeys js/sprites.js:237` 7.9/7.9; `requestAnimationFrame (native/unknown)` 1.7/1.7 |
+| +3.289 | D302 | 71.0/2.2 | `standee js/sprites.js:337` 61.1/68.9; `recolorKeys js/sprites.js:237` 7.7/7.7; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +3.520 | D304 | 215.0/182.6 | `step js/battle.js:2135` 51.9/92.7; `run js/battle.js:2499` 30.2/122.9; `groundLum js/battle.js:3151` 29.5/29.5 |
+| +3.746 | D304 | 146.0/6.3 | `standee js/sprites.js:337` 127.1/142.1; `recolorKeys js/sprites.js:237` 14.9/14.9; `requestAnimationFrame (native/unknown)` 3.2/3.2 |
+| +3.894 | D304 | 74.0/7.3 | `recolorKeys js/sprites.js:237` 60.6/60.6; `standee js/sprites.js:337` 9.0/69.9; `(anonymous) js/battle.js:4182` 1.1/1.1 |
+| +3.999 | 보고 닫기/날 사이 | 192.0/5.5 | `standee js/sprites.js:337` 188.3/189.4; `requestAnimationFrame (native/unknown)` 2.5/2.5; `recolorKeys js/sprites.js:237` 1.1/1.1 |
+| +4.192 | 보고 닫기/날 사이 | 74.0/6.5 | `recolorKeys js/sprites.js:237` 62.9/62.9; `standee js/sprites.js:337` 5.8/68.7; `(anonymous) js/battle.js:4182` 1.4/1.4 |
+| +4.274 | 보고 닫기/날 사이 | 168.0/15.3 | `recolorKeys js/sprites.js:237` 155.0/155.0; `getBoundingClientRect (native/unknown)` 3.7/3.7; `openModal js/ui.js:1901` 2.7/5.0 |
+| +4.485 | 보고 닫기/날 사이 | 98.0/68.1 | `groundLum js/battle.js:3151` 32.8/32.8; `getBoundingClientRect (native/unknown)` 23.7/23.7; `render js/ui.js:1880` 7.0/90.2 |
+| +4.602 | 보고 닫기/날 사이 | 147.0/5.2 | `standee js/sprites.js:337` 85.0/139.8; `recolorKeys js/sprites.js:237` 53.7/53.7; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +4.751 | 보고 닫기/날 사이 | 95.0/6.9 | `recolorKeys js/sprites.js:237` 77.1/77.1; `standee js/sprites.js:337` 11.7/88.7; `(anonymous) js/battle.js:4182` 1.4/1.4 |
+| +4.865 | 보고 닫기/날 사이 | 244.0/6.9 | `standee js/sprites.js:337` 235.7/237.9; `requestAnimationFrame (native/unknown)` 3.8/3.8; `recolorKeys js/sprites.js:237` 2.2/2.2 |
+| +5.122 | 보고 닫기/날 사이 | 392.0/17.2 | `recolorKeys js/sprites.js:237` 374.1/374.1; `standee js/sprites.js:337` 3.7/377.8; `getBoundingClientRect (native/unknown)` 3.2/3.2 |
+| +5.720 | D306 | 55.0/53.8 | `render js/ui.js:1880` 10.6/38.3; `atlasIcon js/ui.js:128` 8.8/8.8; `replaceChildren (native/unknown)` 4.6/4.6 |
+| +5.781 | D306 | 73.0/4.8 | `standee js/sprites.js:337` 53.5/71.1; `recolorKeys js/sprites.js:237` 17.6/17.6; `requestAnimationFrame (native/unknown)` 1.8/1.8 |
+| +5.986 | D308 | 55.0/55.4 | `render js/ui.js:1880` 9.9/35.5; `atlasIcon js/ui.js:128` 5.7/5.7; `clone js/sprites.js:431` 4.3/4.3 |
+
+### D95 거점 탈환 기호 ×1 (30명/6부대)
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -2.975 | 시작 전 | 1370.0/282.3 | `groundLum js/battle.js:3151` 1022.9/1022.9; `step js/battle.js:2135` 41.9/82.9; `render js/ui.js:1880` 38.3/1272.1 |
+| -1.495 | 시작 전 | 820.0/29.0 | `standee js/sprites.js:337` 801.8/801.8; `(anonymous) js/scene.js:378` 2.4/2.4; `draw js/scene.js:345` 1.1/805.3 |
+| -0.339 | 시작 전 | 238.0/21.4 | `standee js/sprites.js:337` 154.5/161.1; `cell js/art.js:281` 70.6/70.6; `recolorKeys js/sprites.js:237` 5.5/5.5 |
+| -0.084 | 시작 전 | 74.0/60.0 | `emblemCanvas js/battle_symbols.js:111` 33.5/33.5; `standee js/sprites.js:337` 15.1/17.2; `(anonymous) js/battle_symbols.js:718` 8.7/8.7 |
+| -0.000 | 첫 틱 | 851.0/16.1 | `standee js/sprites.js:337` 814.1/820.7; `recolorKeys js/sprites.js:237` 6.6/6.6; `emblemCanvas js/battle_symbols.js:111` 2.3/2.3 |
+| +0.853 | 재생 중 | 128.0/9.9 | `standee js/sprites.js:337` 113.7/114.8; `requestAnimationFrame (native/unknown)` 2.2/2.2; `(anonymous) js/battle.js:4182` 1.9/1.9 |
+| +0.983 | 재생 중 | 137.0/7.8 | `standee js/sprites.js:337` 80.6/130.7; `recolorKeys js/sprites.js:237` 50.1/50.1; `requestAnimationFrame (native/unknown)` 3.8/3.8 |
+| +1.121 | 재생 중 | 102.0/11.4 | `standee js/sprites.js:337` 88.9/89.9; `requestAnimationFrame (native/unknown)` 2.2/2.2; `draw js/battle_symbols.js:631` 1.1/2.2 |
+| +1.233 | 재생 중 | 208.0/6.0 | `standee js/sprites.js:337` 200.1/204.6; `requestAnimationFrame (native/unknown)` 3.5/3.5; `recolorKeys js/sprites.js:237` 3.3/4.4 |
+| +2.650 | 재생 중 | 6152.0/54.1 | `opaqueBox js/battle.js:3044` 6035.6/6035.6; `(anonymous) js/battle_symbols.js:860` 3.2/3.2; `tick js/battle_symbols.js:492` 1.1/1.1 |
+| +8.803 | 재생 중 | 167.0/12.0 | `opaqueBox js/battle.js:3044` 159.2/159.2; `hpColor js/battle_symbols.js:54` 1.6/1.6; `loop js/battle.js:4143` 1.1/163.6 |
+| +9.150 | 재생 중 | 1064.0/15.9 | `opaqueBox js/battle.js:3044` 1047.5/1047.5; `requestAnimationFrame (native/unknown)` 3.1/3.1; `step js/battle.js:2135` 0.5/0.5 |
+| +10.249 | 재생 중 | 357.0/8.0 | `opaqueBox js/battle.js:3044` 353.2/353.2; `requestAnimationFrame (native/unknown)` 3.6/3.6; `nearestUnit js/battle.js:3133` 0.2/0.2 |
+| +13.884 | 재생 중 | 10072.0/135.7 | `recolorCanvas js/art.js:200` 9800.6/9800.6; `recolorSheet js/art.js:220` 2.4/9802.9; `(anonymous) js/battle_symbols.js:718` 1.0/1.0 |
+| +24.066 | 재생 중 | 605.0/13.5 | `opaqueBox js/battle.js:3044` 594.5/594.5; `requestAnimationFrame (native/unknown)` 1.4/1.4; `draw js/battle_symbols.js:631` 1.1/3.2 |
+| +25.016 | 재생 중 | 1286.0/24.0 | `standee js/sprites.js:337` 1272.9/1272.9; `requestAnimationFrame (native/unknown)` 3.7/3.7; `fitCanvas js/battle_symbols.js:619` 1.7/1.7 |
+| +38.551 | 결과 창 | 8785.0/91.4 | `recolorKeys js/sprites.js:237` 8715.8/8715.8; `smallAtlasUrl js/ui.js:101` 14.4/14.4; `replaceChildren (native/unknown)` 3.3/3.3 |
+
+### D45 섬멸 지원 기호 ×1 (29명/6부대)
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -2.753 | 시작 전 | 1433.0/265.9 | `groundLum js/battle.js:3151` 1094.6/1094.6; `render js/ui.js:1880` 37.9/1327.5; `step js/battle.js:2135` 35.1/68.3 |
+| -1.220 | 시작 전 | 742.0/32.3 | `standee js/sprites.js:337` 728.5/728.5; `(anonymous) js/scene.js:378` 1.4/1.4; `requestAnimationFrame (native/unknown)` 1.0/1.0 |
+| -0.183 | 시작 전 | 89.0/11.2 | `standee js/sprites.js:337` 66.7/84.3; `recolorKeys js/sprites.js:237` 16.5/16.5; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| -0.075 | 시작 전 | 63.0/45.6 | `emblemCanvas js/battle_symbols.js:111` 26.2/26.2; `standee js/sprites.js:337` 14.6/20.1; `recolorKeys js/sprites.js:237` 5.4/5.4 |
+| +0.094 | 재생 중 | 876.0/19.1 | `recolorKeys js/sprites.js:237` 750.7/750.7; `standee js/sprites.js:337` 7.9/758.6; `requestAnimationFrame (native/unknown)` 3.0/3.0 |
+| +0.971 | 재생 중 | 105.0/9.9 | `standee js/sprites.js:337` 94.3/98.7; `recolorKeys js/sprites.js:237` 4.3/4.3; `(anonymous) js/battle.js:4182` 1.7/1.7 |
+| +1.081 | 재생 중 | 228.0/7.4 | `recolorKeys js/sprites.js:237` 215.5/215.5; `standee js/sprites.js:337` 5.8/221.4; `requestAnimationFrame (native/unknown)` 2.0/2.0 |
+| +1.310 | 재생 중 | 166.0/12.8 | `standee js/sprites.js:337` 148.4/157.4; `recolorKeys js/sprites.js:237` 7.9/7.9; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| +1.477 | 재생 중 | 131.0/7.4 | `recolorKeys js/sprites.js:237` 101.2/101.2; `standee js/sprites.js:337` 25.0/126.2; `requestAnimationFrame (native/unknown)` 2.8/2.8 |
+| +2.398 | 재생 중 | 3865.0/39.0 | `opaqueBox js/battle.js:3044` 3819.5/3819.5; `draw js/battle_symbols.js:631` 1.1/3.4; `rgba js/battle_symbols.js:50` 1.1/1.1 |
+| +6.264 | 재생 중 | 144.0/9.9 | `opaqueBox js/battle.js:3044` 137.9/137.9; `loop js/battle.js:4143` 1.2/141.1; `hpColor js/battle_symbols.js:54` 1.0/1.0 |
+| +6.648 | 재생 중 | 1415.0/23.0 | `opaqueBox js/battle.js:3044` 1396.4/1396.4; `requestAnimationFrame (native/unknown)` 1.2/1.2; `(anonymous) js/battle_symbols.js:744` 1.1/1.1 |
+| +8.331 | 재생 중 | 1456.0/16.8 | `opaqueBox js/battle.js:3044` 1442.9/1442.9; `requestAnimationFrame (native/unknown)` 1.9/1.9; `image js/art.js:96` 1.1/1.1 |
+| +10.114 | 재생 중 | 1585.0/18.3 | `opaqueBox js/battle.js:3044` 1574.5/1574.5; `requestAnimationFrame (native/unknown)` 1.5/1.5; `(anonymous) js/battle_symbols.js:780` 1.1/1.1 |
+| +12.631 | 재생 중 | 4230.0/42.3 | `recolorCanvas js/art.js:200` 4210.1/4210.1; `fitCanvas js/battle_symbols.js:619` 2.0/2.0; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +18.864 | 재생 중 | 6652.0/40.6 | `recolorKeys js/sprites.js:237` 6539.3/6539.3; `standee js/sprites.js:337` 48.4/6587.7; `requestAnimationFrame (native/unknown)` 2.1/2.1 |
+| +36.139 | 결과 창 | 9394.0/96.8 | `recolorKeys js/sprites.js:237` 9314.6/9314.6; `smallAtlasUrl js/ui.js:101` 18.5/18.5; `getBoundingClientRect (native/unknown)` 4.6/4.6 |
+
+### D329 기호 ×4 · 캔버스 직접 계측
+
+| 시점(초) | 단계 | 벽시계/스레드 CPU(ms) | CDP 상위 호출(자기/포함 샘플 ms) |
+|---:|---|---:|---|
+| -3.692 | 시작 전 | 1508.0/264.2 | `getImageData (native/unknown)` 1160.2/1160.2; `fillRect (native/unknown)` 50.7/50.7; `render js/ui.js:1880` 43.5/1396.6 |
+| -0.854 | 시작 전 | 130.0/79.1 | `drawImage (native/unknown)` 54.9/54.9; `getImageData (native/unknown)` 46.7/46.7; `(anonymous) js/battle_symbols.js:917` 3.5/3.5 |
+| -0.720 | 시작 전 | 718.0/20.2 | `getImageData (native/unknown)` 704.4/704.4; `drawImage (native/unknown)` 2.2/2.2; `loop js/battle.js:4143` 2.2/6.2 |
+| -0.000 | 첫 틱 | 160.0/9.9 | `getImageData (native/unknown)` 150.1/150.1; `loop js/battle.js:4143` 2.2/4.8; `requestAnimationFrame (native/unknown)` 1.4/1.4 |
+| +0.162 | 재생 중 | 172.0/9.7 | `getImageData (native/unknown)` 161.2/161.2; `requestAnimationFrame (native/unknown)` 3.5/3.5; `standee js/sprites.js:337` 2.2/164.5 |
+| +0.335 | 재생 중 | 160.0/14.8 | `getImageData (native/unknown)` 144.2/144.2; `requestAnimationFrame (native/unknown)` 2.0/2.0; `drawImage (native/unknown)` 1.6/1.6 |
+| +0.497 | 재생 중 | 133.0/17.2 | `getImageData (native/unknown)` 116.9/116.9; `requestAnimationFrame (native/unknown)` 2.6/2.6; `step js/battle.js:2135` 2.2/3.4 |
+| +0.632 | 재생 중 | 142.0/17.0 | `getImageData (native/unknown)` 128.7/128.7; `requestAnimationFrame (native/unknown)` 1.5/1.5; `(anonymous) js/battle.js:4182` 1.3/1.3 |
+| +1.097 | 재생 중 | 1797.0/22.3 | `getImageData (native/unknown)` 1784.1/1784.1; `requestAnimationFrame (native/unknown)` 3.3/3.3; `now (native/unknown)` 1.3/1.3 |
+| +3.447 | 재생 중 | 2530.0/29.5 | `getImageData (native/unknown)` 2499.9/2499.9; `requestAnimationFrame (native/unknown)` 1.6/1.6; `replaceChildren (native/unknown)` 1.6/1.6 |
+| +6.263 | 재생 중 | 1848.0/22.1 | `getImageData (native/unknown)` 1831.8/1831.8; `fitCanvas js/battle_symbols.js:619` 2.2/2.2; `requestAnimationFrame (native/unknown)` 1.9/1.9 |
+| +8.114 | 재생 중 | 121.0/14.1 | `getImageData (native/unknown)` 106.5/106.5; `fitCanvas js/battle_symbols.js:619` 3.3/3.3; `trigOne js/battle.js:1368` 2.0/2.0 |
+| +9.480 | 결과 창 | 5538.0/85.1 | `getImageData (native/unknown)` 5414.0/5414.0; `smallAtlasUrl js/ui.js:101` 14.5/15.5; `drawImage (native/unknown)` 7.0/7.0 |
+
+### 고칠 후보 · 이름과 예상 효과
+
+1. **프레임 불투명 경계·밝기 사전 계산:** `opaqueBox`의 첫 사용 픽셀 읽기를 재생 루프 밖으로 옮긴다.
+2. **초상·전신 색상 캐시 사전 생성:** `recolorKeys`·`standee`의 첫 색칠과 읽기를 보고서가 열리는 한 프레임에 몰지 않는다.
+3. **픽셀 읽기 전용 소프트웨어 캔버스:** 화면 출력용 캔버스와 분리해 `getImageData`가 동기식으로 그리기 결과를 기다리는 구간을 줄이는 후보. 성능 개선은 실제 환경에서 다시 확인해야 한다.
+
+셋 다 화면 준비만 바꾸는 후보로, 판정·난수·결과 MD5는 그대로여야 한다. 이번에는 구현하지 않았다.
+
+### 재현
+
+1. `sh tools/playtest/build.sh /tmp/d33-preview` 후 동일 origin에 시험판과 빈 `d33-blank.html`을 둔다.
+2. D329: `node tools/sim/measure/d33_fixture.cjs scout 1 329 1714 /tmp/final.json`. D95 큰 공성은 `off 1 95 430 /tmp/siege.json`. D300은 D32 `scout-1-D300.json`.
+3. `node tools/sim/measure/d33_capture.cjs http://127.0.0.1:8726/ /tmp/final.json /tmp/d33x4 raid sym 4`; 그림 보기는 `raid art 1`, 다음 날은 `day sym 1`, 공성은 `large sym 1`, 빈 페이지는 저장 파일 자리에 `-`를 넣고 `blank sym 1`. 직접 읽기 검사만 `D33_CANVAS_PROBE=1`을 붙인다.
+4. `python3 tools/sim/measure/d33_summary.py /tmp/d33x4`. 결과의 `traceNested`는 렌더러에서 겹쳐 호출된 구간이라 서로 더하지 않는다.
+
+
+## Q71 — 화면 용어·규칙 문구 점검
+
+**기준 커밋: `fcab1d3ef5f706f99c592fa05dd96fbea1621778`** (게임 브랜치). 시험판 빌드에서 `?scout=1`, 새 저장, 시드 67001, 첫 대장 바렌. 1280×900·390×844 터치에서 각각 D1→D30: 고용→배속→의뢰 카드→출격→다음 날→결과 보기→확인. 각 26회 출격, 귀환 25회(22승 3패), 진행 중 1건. 배속/재생 성능 평가는 범위 밖. D1/8/14/24/30 주요 탭과 귀환 보고·도움말 본문, title/접근성 이름 대조. 두 크기에서 진행 막힘 없음. D30까지 활성 대장 시험 및 최종 결전은 만나지 않아 아래 해당 항목은 코드 대조(도움말 자체는 화면 확인). 게임 코드·그림 변경 없음.
+
+### 먼저 고칠 규칙 안내
+
+| 우선 | 차이와 위치 | 제안 / 근거 |
+|---|---|---|
+| 1 | **숙련 지원자 레벨**: 접수대 설명은 「가장 센 직속 단 평균보다 약 4 낮음」(`ui-tabs.js:1439`), 바로 아래 본거지 카드는 「숙련 Lv.2 기준」(`:1463`). 새 판 일반 대원 Lv.1/1/1, 훈련 상한 -1, 스카우트 Lv.2가 두 화면에서 동일. `scout.js:54–58`은 숙련병 기준과 훈련 상한 중 낮은 값에 **최소 Lv.2·상한**을 적용. | 「숙련 지원자는 최소 Lv.2. 실제 기준은 아래 거점 카드에 표시합니다.」 평균 설명을 유지한다면 ‘초반 최소 2, 상한 적용’ 명기. [390 D1](shots/Q71/390-scout-level-d1.jpg) · [1280 D1](shots/Q71/1280-scout-level-d1.jpg) |
+| 2 | **시험 표시가 없어도 승리가 셈**: 도움말과 접수대 소개는 「‘시험’ 표시가 붙은 보통 의뢰」라고 설명(`ui.js:2168`, `ui-tabs.js:1287`). 그런데 넓힌 첫 시험은 칩 생성을 건너뛰고 파견 창에서도 이미 넓혀진 시험 1은 제외(`captains.js:632–655`, `ui-tabs.js:360–364,404–407`), 판정은 출격 시점 및 귀환일 조건을 충족한 승리를 셈(`captains.js:585–630`). | 「시험 조건에 맞는 보통 의뢰를 이기면 셉니다. 첫 시험이 넓혀지면 시험 표시가 없는 보통 의뢰도 셉니다.」 시험 전에 나간 출격은 제외한다는 상세는 접수대와 공유. 표시만 바꾸는 제안, 판정은 그대로. |
+| 3 | **스태프 주급 우선순위가 반대로 읽힘**: 접수대 스태프 주급 title은 「단원 급료보다 먼저 냅니다」(`ui.js:717`). 실제로는 단원 몫(유지비·미룬 급료 포함)을 뺀 뒤 남은 금화에서 지급(`game.js:1520–1528`, `scout.js:740–755`); HUD도 부족하면 스태프가 먼저 떠난다고 표시(`ui.js:1812`). | 「단원 주급과 유지비 등을 확보한 뒤, 남은 금화로 주 1회 냅니다. 못 받으면 빚 없이 떠납니다.」 D1–30에서 스태프 미지급 상황은 재현하지 않음. |
+| 4 | **명성·평판**: HUD와 카드의 별은 길드 공통 명성(`index.html:21`, `ui-tabs.js:340`); 같은 의뢰의 왕국 등 세력별 변화는 평판 칩(`ui-tabs.js:242–250`, `ui.js:1148–1153`). 도움말은 후자를 「길드 평판」으로 소개(`ui.js:2205`). 결과 보상은 금화/별 아이콘과 숫자만(`ui.js:1231–1235`). | 「의뢰를 낸 **세력의 평판**이 오릅니다」로 수정. 결과 별은 「명성 +N」, 세력 칩은 기존 「왕국 평판 +N」와 같은 규칙 유지. [1280 카드](shots/Q71/1280-board-d1.jpg) · [1280 도움말](shots/Q71/1280-guide-d1.jpg) |
+| 5 | **보조 명시**: 의뢰 카드 일수는 기본값, 편성 창/실제 귀환은 구성·지형·세력 혜택 적용값(`ui-tabs.js:344,660`, `contract.js:538–547,595`). 이번 경로는 보낸 26건 모두 카드/귀환 일수 일치(다른 조건에서는 달라질 수 있음). 파산 도움말의 ‘한 주 주급’은 스태프까지로 읽힐 수 있으나 실제는 단원 주급만(`ui.js:2213`, `game.js:1508,1591–1596`). 전사 도움말의 ‘대패’는 결과 표제 ‘대실패’와 다르고, 특정 전투에서 쓰러진 단원만 해당(`ui.js:1170,2211`, `contract.js:775–780`). | 각각 「기본 N일」, 「한 주 **단원** 주급」, 「특수 전투에서 **대실패**했을 때 쓰러진 단원은 전사할 수 있습니다」. [390 결과 D25](shots/Q71/390-result-d25.jpg)에서는 일반 의뢰 패배의 쓰러짐·부상 구별 확인. |
+
+### 용어 표
+
+횟수는 `index.html` 및 바로 아래 `js/*.js`의 한글 문자열 후보(반복 리터럴 포함, 주석·JS 식별자·정규식 제외)에서 독립 어절 + 일부 조사/어미를 센 값이다. 동적 조립(예: 세력 이름 + 평판), 복합어, 실제 화면 횟수와는 다르다. 동음이의·대사·키 비교는 아래에서 개념을 분리했다. 전체 위치는 `python3 tools/sim/measure/q71_terms.py . > /tmp/q71-hits.tsv` (Pygments 필요, 콘솔에 횟수).
+
+| 개념 → 권장 | 후보 횟수와 위치 | 실제 화면 / 예외 |
+|---|---|---|
+| 등급 → **길드 등급** | 길드 등급 18(`index.html:22`, `scout.js:111,206,327`, `ui-tabs.js:1195,1439`), 등급 27(`ui.js:1688`, `game.js:493,1492`; 성장/장비/스태프도 포함), 랭크 0. | D1 HUD ‘다음 등급(E)’과 접수대 ‘길드 등급 F’가 동시에 노출. 등급이 붙는 대상이 여럿이므로 HUD에 ‘다음 길드 등급’; 성장률 등급·스태프 등급은 그대로. |
+| 점수 → **명성**, 세력 관계 → **세력 평판** | 명성 20(`index.html:21`, `ui-tabs.js:340`), 길드 명성 2(`ui-tabs.js:809,992`); 평판 26(`captains.js:187,189`, `ui-tabs.js:809,992`), 길드 평판 1(`ui.js:2205`). 왕국 평판 고정 문자열 0(세력명과 조립). | D1 HUD/의뢰/도움말 같이 확인. 같은 말로 합치는 게 아니라 두 수치의 대상을 표기. |
+| 조직 → **용병단** | 용병단 253, 외부단 2(`ui-tabs.js:445`, `ui.js:1844`), 단 17 중 ‘직속 단’ 1(`ui-tabs.js:1439`), 부대 16(`ui-tabs.js:419,427,665,686`), 파티 16(`classes.js:47,60`, `data.js:41,48–60`, `unit_rules.js:83,92,103,121,129,145`). `data.js:24`에는 별도 결합형 ‘파티원’. | D1 ‘직속 단’과 용병단 탭 확인. 외부단 → 외부 용병단. 지원 부대·아군 부대는 전장 분류라 유지. 스킬의 ‘파티’는 실제 효과가 같은 용병단/출격 편성 전체 중 어디에 걸리는지 확인한 뒤 치환(일괄 변경 금지). |
+| 구성원 → **단원**(총칭), **대원**(편제의 대장·부관 외 자리) | 단원 48(`ui.js:760,1193,2203`, `ui-tabs.js:630`), 대원 51(`company.js:50–51`, `ui.js:760,2204`, `ui-tabs.js:9`). | D1 도움말·용병단·출격 창 노출. ‘대원 3’과 ‘출격 단원’은 범위가 달라 유지하고 도움말에서 차이를 한 번 밝힘. |
+| 임시 전투 인원 → **수습**, 시설 등급 → **견습** | 수습 2(`battle.js:3980`, `ui.js:1003`), 견습 1(등급 배열 `data.js:207`, 여러 카드가 참조). | Q70 이후 같은 대상에 섞인 잔여 문구 없음. D1–30 활성 수습 숫자 및 견습 스태프를 견주지 않아 코드 구분 확인. |
+| 영입 가능한 고유 인물 → **용병대장**(첫 표기)·대장(짧은 표기) | 용병대장 22(`ui.js:430,1265`, `ui-tabs.js:1286,1293`), 대장 73(`ui.js:1266,2168`), 단장 15 중 기계 UI 2(`ui-tabs.js:160–161`, 외부 용병단의 단장), 나머지 대사/서사(`content.js:196,202,310,429` 등). | D1 선택과 접수대/도움말에서 용병대장·대장 함께 확인. 외부 단장은 영입 대장 역할과 다르며 대사의 호칭도 유지. |
+| 할 일 → **의뢰**, 보내기 → **출격** | 의뢰 144(`index.html:35`, `ui.js:1170,2205`), 임무 5 중 기능 설명 4(`ui.js:497,528–529,625`), 제목 1(`data.js:98`). 출격 35(`ui-tabs.js:58,550,630`, `contract.js:617`), 파견 후보 7(화면용 6: `ui-tabs.js:303,352,703,783`, `ui.js:1752,1806,1808`; `:703`은 키보드 문자열 비교), 출정 2(`data.js:169,226`). | D1 카드 **파견**→창 **출격!**→상단 **출격 중**, 시설 **출정 피로**. 카드 **출격 준비**, 확정 **출격!**, 시설 **출격 피로** 추천. ‘임무’ 제목은 고유 이름이라 유지할 수 있음. [390 카드](shots/Q71/390-board-d1.jpg) · [390 창](shots/Q71/390-dispatch-d1.jpg) |
+| 돌아옴 → **귀환**; 기록 → **전투 결과** / **스카우트 보고서** | 귀환 18(`index.html:33`, `ui-tabs.js:58,483`, `ui.js:2196–2197`), 복귀 0. 보고 14 중 UI/HUD·title 5(`ui.js:1750,1789–1791,1844`; 나머지는 ‘보고’ 동사 등), 보고서 4(`ui-tabs.js:1264,1408,1524,1529`). | 귀환 일관. ‘전투 보고 대기’와 재생의 ‘결과 보기’는 같은 단계 명칭으로 맞춰도 됨. 접수대 보고서는 별개. |
+| 사망 → **전사**(전투 문구), 기절/전투 이탈 → **쓰러짐** | 전사 20(직업·이름 포함, 실제 결과 `ui.js:1200,1569,1598,2211`, `contract.js:794`), 사망 8(`classes.js:62`, `data.js:24,49,59,172`, `unit_rules.js:114,144`), 쓰러짐 6·쓰러진 9(`ui.js:1159,1166,1206,2211`, `battle_symbols.js:1328`). | D25 결과에서 ‘쓰러짐 · 부상’은 전사 아님. 시설·특성의 ‘사망 확률’은 전투용이면 ‘전사 확률’로 정리하되 두 상태를 합치지 않음. |
+| 세계 지도 단위 → **영지**(개별), **지역**(묶음) | 지방 15(`ui-tabs.js:503,721,732,776,779,798,826`, `ui.js:2206`), 지역 19(`captains.js:701,707,714,792`, `scout.js:194`, `ui-tabs.js:320`), 영지 23(`faction.js:322,729,872` 등). | 지도/카드의 개별 지명과 도움말 장악도 ‘지방’ 노출. 장악도·소유권·작전 후원처럼 개별 `province`를 가리키면 ‘영지’; 보스·스카우트 거점/시험의 권역 `region`에는 ‘지역’. 서사의 ‘지방’은 그대로. |
+| 임금 → **주급** / **미룬 주급** | 주급 32(`ui.js:544–545,594–595,670,717`, `ui-tabs.js:199`), 급료 20(`game.js:1533,1552,1567`, `ui.js:1558–1561,1853–1856` 등). | D1 용병단/지원자 카드 주급, 창설 미리보기 ‘예상 급료’는 총 지출인지 단원 주급인지 항목을 구분. 유예 규칙에는 같은 주급을 뜻할 때 ‘미룬 주급’. |
+
+### 맞춤법·조사 및 문장 손질
+
+- **조사 확정(조건부 화면)**: `ui-tabs.js:1176`, `captains.js:842`에서 금액 뒤에 ‘을’을 고정. 예: 금화 **25을** → **25를**. 숫자를 받는 기존 `josa`(`game.js:23–31`) 또는 ‘금화 25개를’처럼 고정 단위를 권장. 현 시험판 입단 준비금이 모두 0이라 이 경로는 이번 UI에서 숨겨짐.
+- **주간 일지 문장**: `game.js:1587–1588` ‘길드 접수대에 지원자 5명이, 상점에 새 물건이 들어왔습니다’는 D8 실제 일지에 보임. ‘길드 접수대에 지원자 5명이 찾아왔습니다. 상점에 새 물건이 들어왔습니다.’로 분리(기본 판도 같은 구조).
+- **단위/축약**: `ui-tabs.js:1439` ‘가장 센 직속 단 평균보다 약 4 낮음’ → 수치 설명을 남긴다면 ‘가장 강한 직속 용병단 대원의 평균 레벨보다 약 4레벨 낮음(최소 Lv.2)’. `scout.js:206` ‘이번 주 거점 N곳을 다 보냈습니다’ → ‘이번 주에는 스카우트를 보낼 수 있는 거점 N곳에 모두 보냈습니다.’ 목적어 혼동 방지.
+- **이름 조사 검토**: 확인한 스타터/귀환/고용/이름 나열의 이름+이/가·을/를·와/과는 대체로 `josa` 적용(`captains.js:253,421,749`, `ui.js:529,626,697,737`, `scout.js:319,688,753`). D1–30에서 잘못 붙은 고유 이름 조사는 관측하지 않음. 스카우트 발송지의 으로/로도 `scout.js:319`에서 처리.
+
+### 맞아떨어진 것
+
+- D1 접수대 ‘다시 수소문’ 3명·주 2회, 본거지 스카우트 2명·2일 뒤는 카드와 규칙 값에서 일치(`ui-tabs.js:1427–1464`, `unit_rules.js:210–218`). ‘8일 머묾(도착일 포함)’과 카드 남은 날의 계산도 일치(`scout.js:406,412,482`).
+- 일반 의뢰의 카드/파견 창 권장 인원과 난이도 ★, 결과의 D25 일반전 쓰러짐/부상 구별 확인. 대규모 결전 2~3개, 사천왕 결전 직속 최대 4개는 도움말·카드·편성 창 코드에서 일치(`ui.js:2208`, `ui-tabs.js:316–317,661–665`); 이 경로에서 결전 직접 플레이하지 않음.
+
+
+## Q72 — 에르덴 엔딩 화면 전수 검수
+
+**기준 커밋: `11dffd5578a225a26fba7378606155f3a34cfe27`.** 세계 2 시험판, Chromium 1280×900 및 390×844 터치. 엔딩 갈래 **61개**, 별도 종료/이정표 화면 **3개**, 각 두 화면으로 **128회**. 일감의 범위에서 진행을 막는 오류, 잘못 붙은 엔딩 그림, 텍스트 잘림 없음. 엔딩 기록은 저장에는 남지만 플레이어가 다시 찾아볼 수 있는 장부는 없음.
+
+### 재현과 판정
+
+- `tools/sim/measure/q72_fixture.cjs`: 기존 봇의 `makeScript`로 시드 **720001** 바렌 새 판, 72일 즈음의 제어된 시험 저장을 만든다. (출격 전) 영지 소유·평판·본거지/수도 상황을 조성한다. 제패 문턱 45곳, 패권 문턱은 60%를 올림한 **54곳**. 45곳 딱 맞춘 북부는 그다음 날 제패가 나지 않은 화면이 있어 46곳부터 다시 시험했다. 같은 날 세계 전선까지 움직이므로 목표 갈래와 군사 수치를 독립 검증했다.
+- 구원은 `riseCalamity`로 재앙을 준비한 뒤 실제로 결전 의뢰를 생성·출격시킨다. 해방의 **길드 탈환**은 왕국 수도 장악도 10에서 실제 공격 결전을 만들어 출격했다. 이 두 갈래는 후반 전력을 빨리 재현하기 위해 전투 입력에만 높은 아군 능력치(시험 한정 ×200)를 주었다. 나머지 대부분 갈래는 일반 의뢰가 같은 날 귀환하도록 준비했다. **엔딩 필드·승패·보고는 주입하지 않음**. 전투 밸런스 및 자연 도달 빈도는 이 시험의 결론이 아님.
+- `q72_browser.cjs`: 엔딩 직전 저장을 새 문맥에 열고 **UI의 「다음 날」**을 누른다(재현용 전이 시드 720002). 이어지는 보고·대화는 화면 단추로 넘기고 엔딩에 도착한다. 대표 4건에서는 전투 재생도 켰다(제패, 길드 해방, 스카우팅 구원·어둠); 나머지는 게임의 「귀환 때 전투 화면 보기」만 끄고 결과를 읽었다. 1280·390의 기준 화면/저장에 대해 각각 확인.
+- 예시 실행(리포지터리 루트): `node tools/sim/measure/q72_fixture.cjs . /tmp/q72-fixtures` → `sh tools/playtest/build.sh /tmp/q72-preview` → `python3 -m http.server 8738 --bind 127.0.0.1 --directory /tmp/q72-preview`. Playwright/Chromium 환경에서 `Q72_FIXTURES=/tmp/q72-fixtures node tools/sim/measure/q72_browser.cjs 390` (1280도 반복); 요약 `python3 tools/sim/measure/q72_summary.py /tmp/q72-fixtures out`. 새 프로필에서만 사용하는 시험.
+
+### 갈래별 결과
+
+| 키·문구 위치 | 게임 규칙으로 도달한 범위 | 1280 / 390 | 그림·버튼·저장 |
+|---|---|---|---|
+| `conquest` 제패, `world_v2.json:1786` | 10세력 × 우호·중립=20. 제패 기준에 도달하며 길드 평판 +90 / 0. 적대는 제패 대신 전면전으로 진입. | 20/20, 20/20 | G76 `event/end_conquest`+세력 깃발. 「새 게임」만, 새로고침에 같은 화면·기록. [왕국·우호](shots/Q72/conquest-crown-ally-390.jpg) · [북부·중립](shots/Q72/conquest-north-neutral-390.jpg) |
+| `liberation` 해방, `world_v2.json:1846` | 왕국 -90·전면전 실제 발동, 이어서 **길드**의 공략전 승리 또는 수도가 **연합 세력**에 넘어간 상황. 각각 ‘길드가 먼저’ / 연합 세력 이름 삽입. | 2/2, 2/2 | G76 `event/end_liberation`+세력 깃발. 「새 게임」만, 새로고침 동일. [길드](shots/Q72/liberation-crown-guild-390.jpg) · [연합](shots/Q72/liberation-crown-other-390.jpg) |
+| `hegemony` 패권의 시대, `world_v2.json:1864` | 적대 왕국의 전면전을 발동한 뒤, **영지 54곳** 또는 **길드 망명 본거지** 점령. 원인·본문에 맞는 실제 지명/표어. | 2/2, 2/2 | G76 `event/end_hegemony`+세력 깃발. 「새 게임」만, 새로고침 동일. [영지](shots/Q72/hegemony-crown-share-390.jpg) · [본거지](shots/Q72/hegemony-crown-home-390.jpg) |
+| `salvation` 구원, `world_v2.json:1710` | 최종 결전 승리. 마왕군 토벌 후 **최다 영지 10세력×평판 3단계=30**. 스카우팅 왕국 중립 1건 추가. | 31/31, 31/31 | 기존 `event/savior`. 「계속하기」 없음. 스카우팅에서도 각개 전투→집결→토벌전→의뢰 결과→같은 날 알림→구원. [스카우팅 1280](shots/Q72/salvation-crown-neutral-demons-scout-1280.jpg) · [390](shots/Q72/salvation-crown-neutral-demons-scout-390.jpg) |
+| `darkness` 어둠/암흑시대, `world_v2.json:1772` | 큰 재앙 5종 각각 영지 45곳. 스카우팅 마왕군 1건 추가. 본문 재앙·수장 이름과 영지 수 대조. | 6/6, 6/6 | 같은 기존 `event/darkness` 그림은 설계상 공용. 「새 게임」만. [스카우팅 1280](shots/Q72/darkness-crown-demons-scout-1280.jpg) · [390](shots/Q72/darkness-crown-demons-scout-390.jpg) |
+| 보조 `rankS`, `bankrupt`, `empty` | S 바로 아래에서 정상 출격 명성으로 S 도달(이정표). 별도 잔고 -20,000 또는 단원·계약 없음/금화 20에서 다음 날. | 3/3, 3/3 | S는 기존 `event/win`과 「계속하기 / 새 게임」. 계속 후 새로고침해도 73일 진행, 기록 칸에 엔딩 없음. 파산은 `event/bankrupt`, 빈 길드는 이미지 없음. 둘 다 종료 후 새로고침 복구. [S](shots/Q72/rankS-crown-390.jpg) · [파산](shots/Q72/bankrupt-crown-390.jpg) · [빈 길드](shots/Q72/empty-crown-390.jpg) |
+
+`evilVictory`는 데이터에 자리만 있고 화면/발동 코드가 없는 M9 계획이라 실제 도달 갈래가 아니다(`world_v2.json:1882`, `faction.js:1947`). `rankS`와 파산도 같은 JSON에 screen이 없지만 실제 별도 모달이 있어 위 범위 확인. ‘전면전’은 중간 사건이고, 실제 엔딩 기록은 해방·패권 쪽으로 생긴다.
+
+### 보고 순서, 기록과 글
+
+- **같은 날**: 제패 우호의 원래 대기열은 ‘귀환 결과 → 엔딩 → 소식 2’; UI는 소식 둘을 먼저 보여 준 뒤 엔딩. 스카우팅 구원은 엔진 대기열 ‘엔딩 → 결전 결과 → 대화 5’, 양쪽 실제 화면 ‘각개 전투 → 집결 → 토벌전 → 결전 결과 → 대화 5 → 구원’. 비스카우팅에서는 Q65식 ‘방문 대화 + 영입 의뢰 게시’를 한 창에 붙인 제목 셋도 대표 두 화면에서 확인. 줄을 접어 보이는 일과 보고 누락은 구별했다. 검수한 엔딩의 마지막 칸에 다른 보고가 남지 않았다.
+- **저장·단추**: 세계 엔딩 모두 `s.over`과 `s.endings` 1건, 일지의 해당 엔딩 제목, 저장의 `reportSlot` 확인. Escape로 닫히지 않고 다음 날 비활성, 새로고침하면 같은 엔딩으로 돌아온다. 대표 갈래의 「새 게임」은 확인창 없이 바로 D1 첫 대장 선택(스카우팅 플래그도 주소에 맞게 유지), 막 끝낸 판의 기록은 새 저장에 없음. S는 종료가 아니라 계속 버튼이 원래대로 작동.
+- **보관 UX 제안**: `s.endings`에는 기록되지만 연대기 탭은 이를 그리지 않고(`ui-tabs.js:1561–1574`), 끝난 화면에선 탭에 갈 수 없다. 결과를 다시 보거나 보관하려는 플레이어에게는 ‘새 게임’밖에 없다. 필요하다면 ‘결말 기록 보기’(날짜/갈래/세력/요약) 또는 ‘기록 저장’만 엔딩 화면에서 제공하고, 턴을 재개시키지는 않는 것이 좋다. 기존 종료 규칙의 오류로 보지는 않는다.
+- **문구 제안**: 중립 제패의 「길드는 그 깃발 아래에서 다음 의뢰를 기다립니다」는 화면의 실제 종료·「새 게임」과 함께 읽으면 현 판을 계속할 수 있다고 오해할 수 있다. 구원처럼 중립 제패 끝에 ‘이번 길드의 이야기는 여기서 끝납니다’ 한 줄을 넣거나 다음 의뢰를 수사로만 남기지 않는 쪽이 명확하다. S 이정표의 ‘S 등급 달성’은 Q71과 맞춰 ‘길드 등급 S 달성’ 제안.
+- **표기·레이아웃**: 각 세력·선택한 길드 이름 ‘새벽’/‘햇살’ 및 수장 이름의 표시와 본문 치환을 대조. 미치환 자리표, 잘린 글, 가로 넘침, 390 종료 버튼 가림 없음. 영지 수와 일부 보고 수는 하루 진행의 실제 상태와 비교했고, VM과 브라우저의 추가 세계 변동 자체를 글자 오류로 세지 않았다. 그림 표시·PNG 자연 크기 확인 후 캡처했다. 게임 코드나 자산 수정 없음.
+
+### 케이스 색인
+
+같은 루틴으로 만든 61 엔딩 및 보조 3 화면. 아래는 실제 390 캡처이며, 대표 1280 캡처도 같은 폴더에 있다.
+
+| 케이스 | 날짜 | 1280 | 390 |
+|---|---:|---|---|
+| `conquest-crown-ally` | D73 | 통과 | [통과](shots/Q72/conquest-crown-ally-390.jpg) |
+| `conquest-crown-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-crown-neutral-390.jpg) |
+| `salvation-crown-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-ally-demons-390.jpg) |
+| `salvation-crown-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-neutral-demons-390.jpg) |
+| `salvation-crown-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-hostile-demons-390.jpg) |
+| `conquest-church-ally` | D73 | 통과 | [통과](shots/Q72/conquest-church-ally-390.jpg) |
+| `conquest-church-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-church-neutral-390.jpg) |
+| `salvation-church-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-ally-demons-390.jpg) |
+| `salvation-church-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-neutral-demons-390.jpg) |
+| `salvation-church-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-hostile-demons-390.jpg) |
+| `conquest-cities-ally` | D73 | 통과 | [통과](shots/Q72/conquest-cities-ally-390.jpg) |
+| `conquest-cities-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-cities-neutral-390.jpg) |
+| `salvation-cities-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-ally-demons-390.jpg) |
+| `salvation-cities-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-neutral-demons-390.jpg) |
+| `salvation-cities-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-hostile-demons-390.jpg) |
+| `conquest-north-ally` | D73 | 통과 | [통과](shots/Q72/conquest-north-ally-390.jpg) |
+| `conquest-north-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-north-neutral-390.jpg) |
+| `salvation-north-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-ally-demons-390.jpg) |
+| `salvation-north-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-neutral-demons-390.jpg) |
+| `salvation-north-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-hostile-demons-390.jpg) |
+| `conquest-elves-ally` | D73 | 통과 | [통과](shots/Q72/conquest-elves-ally-390.jpg) |
+| `conquest-elves-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-elves-neutral-390.jpg) |
+| `salvation-elves-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-ally-demons-390.jpg) |
+| `salvation-elves-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-neutral-demons-390.jpg) |
+| `salvation-elves-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-hostile-demons-390.jpg) |
+| `conquest-clans-ally` | D73 | 통과 | [통과](shots/Q72/conquest-clans-ally-390.jpg) |
+| `conquest-clans-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-clans-neutral-390.jpg) |
+| `salvation-clans-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-ally-demons-390.jpg) |
+| `salvation-clans-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-neutral-demons-390.jpg) |
+| `salvation-clans-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-hostile-demons-390.jpg) |
+| `conquest-jarls-ally` | D73 | 통과 | [통과](shots/Q72/conquest-jarls-ally-390.jpg) |
+| `conquest-jarls-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-jarls-neutral-390.jpg) |
+| `salvation-jarls-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-ally-demons-390.jpg) |
+| `salvation-jarls-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-neutral-demons-390.jpg) |
+| `salvation-jarls-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-hostile-demons-390.jpg) |
+| `conquest-marsh-ally` | D73 | 통과 | [통과](shots/Q72/conquest-marsh-ally-390.jpg) |
+| `conquest-marsh-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-marsh-neutral-390.jpg) |
+| `salvation-marsh-ally-demons` | D76 | 통과 | [통과](shots/Q72/salvation-marsh-ally-demons-390.jpg) |
+| `salvation-marsh-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-marsh-neutral-demons-390.jpg) |
+| `salvation-marsh-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-marsh-hostile-demons-390.jpg) |
+| `conquest-corsairs-ally` | D73 | 통과 | [통과](shots/Q72/conquest-corsairs-ally-390.jpg) |
+| `conquest-corsairs-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-corsairs-neutral-390.jpg) |
+| `salvation-corsairs-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-ally-demons-390.jpg) |
+| `salvation-corsairs-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-neutral-demons-390.jpg) |
+| `salvation-corsairs-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-hostile-demons-390.jpg) |
+| `conquest-khan-ally` | D73 | 통과 | [통과](shots/Q72/conquest-khan-ally-390.jpg) |
+| `conquest-khan-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-khan-neutral-390.jpg) |
+| `salvation-khan-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-ally-demons-390.jpg) |
+| `salvation-khan-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-neutral-demons-390.jpg) |
+| `salvation-khan-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-hostile-demons-390.jpg) |
+| `liberation-crown-guild` | D75 | 통과 | [통과](shots/Q72/liberation-crown-guild-390.jpg) |
+| `liberation-crown-other` | D74 | 통과 | [통과](shots/Q72/liberation-crown-other-390.jpg) |
+| `hegemony-crown-share` | D74 | 통과 | [통과](shots/Q72/hegemony-crown-share-390.jpg) |
+| `hegemony-crown-home` | D74 | 통과 | [통과](shots/Q72/hegemony-crown-home-390.jpg) |
+| `darkness-crown-beasts` | D73 | 통과 | [통과](shots/Q72/darkness-crown-beasts-390.jpg) |
+| `darkness-crown-demons` | D73 | 통과 | [통과](shots/Q72/darkness-crown-demons-390.jpg) |
+| `darkness-crown-dead` | D73 | 통과 | [통과](shots/Q72/darkness-crown-dead-390.jpg) |
+| `darkness-crown-blight` | D73 | 통과 | [통과](shots/Q72/darkness-crown-blight-390.jpg) |
+| `darkness-crown-deep` | D73 | 통과 | [통과](shots/Q72/darkness-crown-deep-390.jpg) |
+| `salvation-crown-neutral-demons-scout` | D77 | 통과 | [통과](shots/Q72/salvation-crown-neutral-demons-scout-390.jpg) |
+| `darkness-crown-demons-scout` | D73 | 통과 | [통과](shots/Q72/darkness-crown-demons-scout-390.jpg) |
+| `rankS-crown` | D73 | 통과 | [통과](shots/Q72/rankS-crown-390.jpg) |
+| `bankrupt-crown` | D73 | 통과 | [통과](shots/Q72/bankrupt-crown-390.jpg) |
+| `empty-crown` | D73 | 통과 | [통과](shots/Q72/empty-crown-390.jpg) |
+
+**최신판 교차 확인:** `7e561911005143f43511dddff8e4cc4284b586c0`의 대장 한 명씩 영입 변경을 포함해 스카우팅 구원·어둠을 1280·390에서 다시 실행(4회 통과). 결전 결과와 같은 날 대화가 앞서고 엔딩이 마지막, 그림·버튼·저장 동작 유지. 위 전체 행과 캡처의 기준은 처음 명시한 `11dffd5`입니다.
+
+
+## Q73 — 대장 한 명씩 영입 화면 검수
+
+**기준 커밋: `ee8ba527795cc5c609c8c40a6827cdbe59bef615`.** 바렌·시드 730001, 독립 시험 저장, Chromium 1280×900 및 390×844 터치. 스카우팅 중심, 기본 영입 의뢰와 이전 빌드 저장도 포함. **8 시나리오 × 두 화면 = 16회**, 새 방식의 대기·방문·갈림길·저장에 진행 막힘 없음. 기존 시뮬 검사 **479/479**. 속도·밸런스는 보지 않았다.
+
+| 요청 항목 | 결과 | 실제 화면으로 확인한 것 |
+|---|---|---|
+| 새 판에서 동시 달성 / 이미 영입 중 | 통과 | 같은 D50에 모로·리코 모두 조건 충족: 모로 소개 대화 1개, 리코 대기. 다른 D50 사례에서는 오르가가 진행 중이라 나린 소개 0개, 나린 대기 일지 1줄과 카드·접힌 제목 ‘대기 2명’. 시대 안내와 세계 소식은 따로 셈. |
+| 순서·기한·다음 날 방문 | 통과 | 리코 D47·나린 D50 순. D50에 나린의 공개 후 16일 기한 종료, D51에도 ‘50일차에 달성 — 기한 멈춤’. 오르가 D52 실제 귀환·승리와 합류만, **D53 리코가 먼저 방문**하고 나린은 대기. [기한 화면, 390](shots/Q73/fifo-390-deadline.jpg) |
+| 기다리는 맞수 / 다른 시험 받기 | 통과 | 엘리노어 시험 마지막 승리 D50에 우르그 대기와 갈림길. 첫 누름에 ‘한 번 더 누르면 확정’만, 둘째 누름 뒤 엘리노어 떠남. D50 우르그는 아직 대기, 재접속에도 우선권, **D51 먼저 기다리던 아멜리보다 우르그가 먼저 방문**. 접수대로 미룬 뒤 카드→확인 경로도 같은 결과. [맞수 글](shots/Q73/rival-swap-390-rival-wait.jpg) · [갈림길](shots/Q73/rival-swap-390-fork.jpg) · [첫 누름](shots/Q73/rival-swap-390-armed.jpg) |
+| 앞 대장 맞이하기 / 기다리던 대장 떠남 | 통과 | ‘엘리노어 맞이하기’ 첫 누름은 상태 유지, 확정하면 D50 엘리노어 합류·우르그 떠남. 일지·카드에 동시 영입 불가. 별도 발타자르 대기 저장에서 교단 멸망 상태로 다음 날 진행하니 대기에서 제거하고 불가 사유를 표시. 기본 판에서도 엘리노어의 마지막 영입 의뢰 귀환 뒤 같은 날 합류와 우르그 이탈. [맞수 떠남](shots/Q73/rival-accept-390-departed.jpg) · [세력 멸망](shots/Q73/fallen-faction-390-gone.jpg) · [기본](shots/Q73/basic-390-departed.jpg) |
+| 저장·옛 저장 | 통과 / 안내 어긋남 | 현재 판 순서·달성일과 갈림길 우선권이 새로고침 뒤 유지. `11dffd5`에서 실제 두 대장이 동시에 방문한 저장을 최신판이 이어받아 모로·리코 둘 다 유지. 모로가 D52 끝나도 D53 리코가 진행 중이면 나린은 대기. **이 호환 경로 D52에는 모로 합류 대화와 리코 단계 대화가 둘 다 발생**. 기존 둘을 유실하지 않는 의도된 예외지만, 아래 기다림 문구는 다르게 읽힌다. |
+| 도움말·화면 | 통과 / 문구 제안 | 스카우팅 메뉴와 접수대 모두 ‘한 번에 한 대장만’ 안내. 기본 판은 접수대만 있고 메뉴에는 해당 문장 없음. 기한 고정은 대장 카드/시기 공개의 아래 줄에서 확인, 메뉴에서는 설명하지 않음. 두 폭의 대기·맞수·떠남 카드 가로 넘침 및 페이지 예외 0. |
+
+### 고칠 만한 두 안내
+
+1. **옛 저장에서 대기 조건을 첫 대장 한 명으로 잘못 안내.** D51 나린 카드가 「모로의 영입이 끝나면 찾아옵니다」라고 하지만, 모로가 D52 합류하고도 리코가 남아 D53에 찾아오지 않는다. 이때 문구만 「리코의 영입이 끝나면」으로 바뀐다. `js/captains.js:376–377,397–402`의 **자리 조건은 전원 종료**, 안내는 `busy[0]`만 읽음. 둘 이상이면 「현재 진행 중인 대장의 영입이 모두 끝나면 찾아옵니다」 권장. [모로만 언급](shots/Q73/legacy-390-queue.jpg) → [모로 합류 뒤에도 대기](shots/Q73/legacy-390-only-one-finished.jpg). 재현 저장 `tools/sim/measure/q73_repro_legacy.json`.
+2. **접힌 제목 「진행 2명」이 한 명 규칙과 모순으로 읽힘.** D50에서 실제 영입 시험은 오르가 1명. 미달 과제 1명(벨라도나)을 합쳐 제목에 「합류 1명 · 진행 2명 · 대기 2명」. `js/ui-tabs.js:1298–1301`이 `pursuing`과 `challenge&&!wait`를 한 숫자로 합산. 의도한 집계라면 「영입 중 1명 · 과제 1명 · 대기 2명」으로 분리하거나 ‘진행’의 범위를 이름에 써 주는 편이 낫다. [접힌 제목](shots/Q73/fifo-390-fold.jpg). 재현 저장 `tools/sim/measure/q73_repro_fifo.json`.
+
+‘한 번에 한 대장만, 대기 중 기한은 멈춤’ 문장을 기본/스카우팅 공통 도움말로 쓰면 카드까지 내려가지 않아도 된다. ‘속삭임 끊기’가 자리를 차지하거나 대기 대장이 부장 후보에서 빠지는 후속은 **이 기준 커밋에 아직 없어** 본 범위에서 판정하지 않음.
+
+### 재현
+
+`tools/sim/measure/q73_fixtures.cjs`는 실제 봇 번들로 새 저장과 `11dffd5` 호환 저장을 생성한다. Git에서 옛 `js/`, `tools/sim/bot.js`를 따로 추출한 뒤 `node tools/sim/measure/q73_fixtures.cjs <현재 체크아웃> <옛 체크아웃> fixtures`. 하루 진행·의뢰 선택/편성/출격·갈림길 선택은 실제 UI. 드문 경로는 직전 과제/시험 상태와 전력을 준비했지만 귀환·합류·갈림길 결과를 주입하지 않았다. `sh tools/playtest/build.sh <시험판 경로>`로 띄우고, Playwright에서 `Q73_BASE=http://127.0.0.1:8747 node tools/sim/measure/q73_browser.cjs 390` (1280도 반복). 재현 JSON은 `save` 필드를 시험용 로컬 저장 `pixel-guild-save-v4`로 사용. 게임 코드와 자산 변경 없음.
+
+
+## D34 — 대장 한 명씩 이후 대화 몰림 재측정
+
+**전수 측정 커밋: `79ce0eb60b8339c81ce820a1f89b1f6d8083e268`.** 통합 최신 `383f137275429b804dac135e01d1eec67cf0fee3`(D33 그림 읽기 개선)에서도 off/base의 시드 24·40을 D400까지 다시 돌려 원자료 JSON 4개가 모두 바이트 단위로 같았다. 영입/보고 분류의 변경은 없고, 아래 96판 전수치 자체는 `79ce0eb`에서 얻었다. D31 기준 `71e4508`. 두 빌드의 `d31_capture.js`·`d31_summary.py` 동일 확인. 기본 off·스카우팅 base 각각 1–48번, 전투 판정, unit·pace 켬, D400 또는 먼저 끝난 날까지. 관측일/창의 묶음은 D31과 똑같이 집계했다. 클릭은 **현재 묶음 적용 후 창마다 진행 대사 줄 수 + 1**로 추정. 전투 제어, 타자기 효과 건너뛰기, 선택 뒤 추가 대사·일지만 쓰는 항목은 제외한다. 플레이 시간이나 난이도 지표가 아니다.
+
+**요약:** 10창+ 관측일은 기본 17→3, 스카우팅 21→1. 후속 패치 뒤 같은 관측 묶음에 두 대장의 일반 영입 대화가 있던 두 사례 모두 실제 생성일은 하루 차이였다. 남은 몰림은 대장보다 귀환 의뢰 보고부터 손보는 편이 효과가 크다.
+
+### D31과 같은 기준으로 나란히
+
+| 판 | 기준 | 관측일(400일까지 끝난 판) | 판별 최대 창 중앙 / P90 / 최대 | 판별 최대 클릭 중앙 / P90 / 최대 | 10창+ 날 / 판 | 1,000일당 10창+ 날 |
+|---|---|---:|---:|---:|---:|---:|
+| off | D31 | 13,424 (48/48) | 9 / 11 / 13 | 19 / 26 / 29 | 17 / 16 | 1.27 |
+| off | D34 | 13,439 (46/48) | 7 / 9 / 12 | 12 / 16 / 20 | 3 / 3 | 0.22 |
+| base | D31 | 13,680 (46/48) | 9 / 11 / 16 | 25 / 35 / 43 | 21 / 17 | 1.54 |
+| base | D34 | 14,290 (47/48) | 7 / 9 / 11 | 13 / 16 / 16 | 1 / 1 | 0.07 |
+
+- off 전체 날짜의 중앙 / P90 / 최대: 창 **1 / 4 / 13 → 1 / 3 / 12**, 클릭 **1 / 5 / 29 → 1 / 5 / 20**. 최신 최댓날: 창 off #35 D73, 클릭 off #35 D73.
+- base 전체 날짜의 중앙 / P90 / 최대: 창 **1 / 4 / 16 → 1 / 3 / 11**, 클릭 **1 / 7 / 43 → 1 / 6 / 16**. 최신 최댓날: 창 base #33 D140, 클릭 base #33 D140.
+- 같은 판·시드의 두 결과에 **모두 관측된 날짜만** 맞춰 세어도: off 공통 11,972일, 10창+ 17→3일; base 공통 12,919일, 10창+ 21→1일.
+
+### 10창 이상인 날 같이 뜬 종류 — 최신 상위 10
+
+각 종류 쌍은 같은 날 한 번만 셈(판은 모드×시드). D31 열은 같은 쌍을 이전 원자료에서 다시 조회했다.
+
+| 종류 쌍 | D31 일수 | D34 일수 / 판 | D34 off/base | 예 |
+|---|---:|---:|---:|---|
+| 소식:장비 대여 + 의뢰 보고 | 13 | 4 / 4 | 3/1 | off #35 D73 |
+| 소식:강화 조약 + 소식:장비 대여 | 4 | 3 / 3 | 3/0 | off #35 D73 |
+| 소식:강화 조약 + 의뢰 보고 | 9 | 3 / 3 | 3/0 | off #35 D73 |
+| 소식:장비 대여 + 지역 보스 토벌 | 4 | 3 / 3 | 2/1 | off #35 D73 |
+| 의뢰 보고 + 지역 보스 토벌 | 9 | 3 / 3 | 2/1 | off #35 D73 |
+| 공지:불길한 징조 + 대화:개인 의뢰 | 1 | 2 / 2 | 2/0 | off #35 D73 |
+| 공지:불길한 징조 + 소식:강화 조약 | 3 | 2 / 2 | 2/0 | off #35 D73 |
+| 공지:불길한 징조 + 소식:장비 대여 | 0 | 2 / 2 | 2/0 | off #35 D73 |
+| 공지:불길한 징조 + 의뢰 보고 | 5 | 2 / 2 | 2/0 | off #35 D73 |
+| 대화:개인 의뢰 + 소식:강화 조약 | 3 | 2 / 2 | 2/0 | off #35 D73 |
+
+- off #35 D73: 12창 / 클릭 20 추정 — 의뢰 보고 4, 대화:영웅 기타 1, 지역 보스 토벌 1, 대화:선택 1, 소식:강화 조약 1, 공지:불길한 징조 1, 소식:봉인이 버팁니다 1, 소식:장비 대여 1, 대화:개인 의뢰 1.
+- off #33 D127: 12창 / 클릭 16 추정 — 의뢰 보고 4, 지역 보스 토벌 3, 소식:전쟁 발발 2, 대화:방문·완료+게시 1, 소식:장비 대여 1, 소식:강화 조약 1.
+- base #33 D140: 11창 / 클릭 16 추정 — 의뢰 보고 5, 소식:장비 대여 2, 지역 보스 토벌 1, 소식:배신자 길드 1, tbChoice 1, 대화:1차 시험 통과 1.
+- off #9 D91: 10창 / 클릭 16 추정 — 의뢰 보고 4, 대화:개인 의뢰 2, 대화:방문·완료+게시 1, 소식:강화 조약 1, 공지:불길한 징조 1, 소식:장비 대여 1.
+
+### 서로 다른 대장의 대화만
+
+대화 원자료에서 실제 대장 키가 둘 이상인 같은 날. 동일 대장의 방문+게시·장 완료+다음 게시를 둘로 세지 않는다. 갈림길은 저장에 기록된 대화 주체로만 세며 대사에서 이름이 언급됐다고 별개 방문으로 세지 않는다. 시기 공개의 대장 키는 대표 인물이고, 속삭임 이야기 의뢰도 일반 영입 진행이 아니라 별도 열로 나눴다.
+
+| 판 | 시기 공개까지 포함 D31→D34 | 시기 공개 제외 D31→D34 | 시기 공개·속삭임 둘 다 제외 D31→D34 | 같은 날 개인 영입 대장 최대 D31→D34 |
+|---|---:|---:|---:|---:|
+| off | 400→62 | 360→0 | 358→0 | 6→1 |
+| base | 516→45 | 485→2 | 485→2 | 8→2 |
+
+- off 원자료 건수(한 창으로 묶인 게시도 포함): 대장 방문 827→740, 속삭임 이야기 의뢰 14→6, 시기 공개 192→192, 영입 의뢰 게시 1665→1481, 영입 의뢰 장 완료 825→734, 합류 838→727.
+- base 원자료 건수(한 창으로 묶인 게시도 포함): 갈림길 3→2, 속삭임 이야기 의뢰 13→8, 시기 공개 192→192, 시험 단계 통과 827→753, 시험 방문 829→762, 합류 836→747.
+
+시기 공개 제외 최신 조합(서로 다른 키만, 건수가 같은 날은 1회):
+
+- 시험 방문 + 합류: 2일. 예 base #24 D158.
+
+시기 공개까지 포함했을 때 상위 짝:
+- 시기 공개 + 영입 의뢰 게시: 44일. 예 off #2 D113.
+- 시기 공개 + 합류: 28일. 예 off #1 D78.
+- 대장 방문 + 시기 공개: 27일. 예 off #3 D86.
+- 시기 공개 + 시험 단계 통과: 17일. 예 base #1 D83.
+- 시기 공개 + 영입 의뢰 장 완료: 17일. 예 off #2 D113.
+
+시기 공개·속삭임 제외 최신 인물 키 조합:
+- dragonslayer + mooncaller: 2일. 예 base #24 D158.
+
+**남은 두 사례의 실제 생성일** (D31 비교 숫자는 바꾸지 않음):
+
+- **base #24 D158, 총 3창:** 이슈린은 D157 갈림길에서 봇이 이미 맞이했고, 지크린데는 D158 방문. D157 후 다음 날로 넘어가기 직전의 합류 창이 D158의 수집 묶음에 남았다.
+- **base #40 D171, 총 2창:** 같은 두 인물. 이슈린 합류 D170 → 지크린데 방문 D171. 두 자리 해제일도 각각 D157·D170이었다.
+- 생성 시점만 읽는 보조 추적에서 **같은 게임 날에 새로 생성된 서로 다른 대장의 일반 영입 대화는 두 사례 모두 0**. 대화가 같은 날의 수집 결과에 있었다는 표와, 실제 영입 자리 규칙이 지켜졌다는 판정은 별개다. 사용자가 일부러 창을 남겼을 때의 실플레이 측정은 아니다.
+- 후속 전 `88c6d29`도 동일 96판을 돌렸다(10창+ 3일/1일). 그때 base #44 D150에는 레오폴트 1차 시험 통과와 니클라 「속삭임 끊기」 게시가 실제 같은 날 생성됐다. 뒤의 `79ce0eb`는 속삭임 되찾기와 일반 영입이 같은 자리를 사용하고 대기 대장을 부장 후보에서 제외한다. 최신 96판에서 이런 속삭임+일반 영입 동시 생성은 보이지 않았다. #44는 후속 뒤 세계 진행이 달라졌으므로 같은 사건을 정면 대조한 증거로 쓰지 않는다. 후속판 `scout_test` 510/510.
+
+### 남은 몰림과 합치기 후보
+
+- off 10창+ 날에서 대장 대화가 아닌 유형: 의뢰 보고 12창, 지역 보스 토벌 4창, 소식:강화 조약 3창, 소식:장비 대여 3창, 대화:개인 의뢰 3창, 공지:불길한 징조 2창, 소식:전쟁 발발 2창, 대화:영웅 기타 1창, 대화:선택 1창, 소식:봉인이 버팁니다 1창.
+  전체 날짜에선: 의뢰 보고 13236창, 소식:전쟁 발발 672창, 소식:장비 대여 665창, 지역 보스 토벌 574창, 소식:강화 조약 567창, 대화:개인 의뢰 389창, 지역 보스 출현 268창, 대화:개인 의뢰 완료 265창, 공지:불길한 징조 208창.
+- base 10창+ 날에서 대장 대화가 아닌 유형: 의뢰 보고 5창, 소식:장비 대여 2창, 지역 보스 토벌 1창, 소식:배신자 길드 1창, tbChoice 1창.
+  전체 날짜에선: 의뢰 보고 14144창, 소식:장비 대여 776창, 소식:전쟁 발발 701창, 소식:강화 조약 594창, 지역 보스 토벌 574창, 대화:개인 의뢰 308창, 지역 보스 출현 269창, 공지:불길한 징조 237창, 대화:개인 의뢰 완료 204창.
+
+지정 유형의 전체 창(off/base): 지역 보스 출현 396/391, 지역 보스 토벌 574/574, 봉인 공명 51/52, 전쟁 발발 672/701, 강화 조약 567/594, 스카우트 독립 창 0/0.
+보통 스카우트 귀환·대륙 수배는 일지/접수대 갱신(`js/scout.js:412,431`)이라 이 팝업 수에 별도로 들어오지 않는다. 지역 보스 출현과 같은 재앙의 봉인 공명은 이미 묶여 있어 새 후보로 중복 제안하지 않는다.
+
+- **같은 날 일반 귀환 결과부터 한 창으로.** 의뢰별 전투 보기·효과·보상 상세를 그대로 두고 펼침 목록으로. 선택 있는 의뢰와 특수 결전은 우선 제외한다. 아래는 일반·특수 전부가 들어간 상한. 전부 묶는 상한 6987일·8763창, 10창+ 날 4일에서 13창 절감. 예 base #16 D44.
+- **선택 없는 전쟁 발발·강화 조약을 세계 소식으로 묶기.** 세력·사건 순서와 원문을 항목별로 둔다. 전면전 갈림길·재앙·봉인과는 합치지 않는다. 전부 묶는 상한 423일·505창, 10창+ 날 1일에서 2창 절감. 예 off #28 D99.
+- **같은 날 지역 보스 토벌을 한 토벌 소식에.** 각 보스 이름·지역·문구를 카드에 그대로 남긴다. 귀환 보고보다 먼저 결과를 노출하지 않는다. 전부 묶는 상한 89일·94창, 10창+ 날 1일에서 2창 절감. 예 off #33 D127.
+
+서로 다른 대장의 대화를 합치는 안은 우선순위에서 뺀다. 대사 삭제·선택 생략은 제안하지 않는다. 후보 절감을 서로 더해 실측치로 해석하면 안 된다.
+
+### 재현
+
+D31 원형 도구를 최신 체크아웃에 그대로 사용: `node tools/sim/measure/d31_capture.js <off|base> <seed> 400 battle > <out>/<arm>/<seed>.json` 각 48회 후 `python3 tools/sim/measure/d31_summary.py <out>`. 대장 분류와 공통 관측일: `python3 tools/sim/measure/d34_captain_overlap.py <out> --prior <D31-out>`. 생성일 재현은 `node tools/sim/measure/d34_timing_probe.js 24 158 base`·`... 40 171 base`. 게임 코드와 자산 변경 없음.

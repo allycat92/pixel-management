@@ -3,11 +3,24 @@
 
 const Sprites = (() => {
   const OUTLINE = '#1b1420';
-  const cache = new Map();
+  // D33: 캐시는 상한을 둔다 — 300일 동안 단원·색·칸 조합이 쌓여 메모리가 자라지 않게. 넘치면 가장 오래 전에 넣은 것부터 버린다
+  //  (버린 그림은 다시 부르면 같은 그림으로 다시 만든다. 길드 홀·전투가 한 번에 쓰는 수는 수백 개라 상한에 닿지 않는다)
+  class BoundedCache extends Map {
+    constructor(max) { super(); this.max = max; }
+    set(k, v) {
+      if (!this.has(k) && this.size >= this.max) this.delete(this.keys().next().value);
+      return super.set(k, v);
+    }
+  }
+  const cache = new BoundedCache(4000);
 
-  function canvas(w, h) {
+  // D33: 픽셀을 읽는(getImageData) 캔버스는 처음 getContext 때 willReadFrequently 를 준다 — GPU 캔버스를 읽으면 GPU 일을 다 기다려
+  //  보고 창·길드 홀이 수 초 멈췄다(D33 측정: recolorKeys 5.4초, standee 0.7초). read 면 여기서 먼저 열어 둔다 (뒤 getContext 는 같은 맥락)
+  const RD = { willReadFrequently: true };
+  function canvas(w, h, read = false) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
+    if (read) c.getContext('2d', RD);
     return c;
   }
 
@@ -154,7 +167,7 @@ const Sprites = (() => {
   function merc(look, scale = 1, frame = 0, flip = false) {
     const key = `${look.cls}|${look.adv || ''}|${look.master || ''}|${look.cap || ''}|${look.hcls || ''}|${look.tint ? look.tint.outfit : ''}|${look.skin}|${look.hair}|${look.longHair}|${scale}|${frame}|${flip}`;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(16 * scale, 17 * scale);
+    const c = canvas(16 * scale, 17 * scale, true);   // D33: 시트 없는 인물 — 전투 opaqueBox(키·폭)가 이 그림을 읽는다
     const ctx = c.getContext('2d');
     drawPixels(ctx, mercPixels(look), 0, 0, scale, frame, flip);
     cache.set(key, c);
@@ -235,7 +248,7 @@ const Sprites = (() => {
   // 캔버스 c 의 A14 열쇠 색(머리·피부·옷·장식, MERC_KEYS)을 단원 색(mercColors(look) 또는 그 결과 col)으로 바꿔 칠한다 (제자리).
   // 초상 틀(mercArt)과 전신 틀(sheet/merc/*, standee) 이 함께 쓴다. 픽셀을 읽을 수 없으면 예외 — 부르는 쪽이 잡는다.
   function recolorKeys(c, look, col = mercColors(look)) {
-    const g = c.getContext('2d'), data = g.getImageData(0, 0, c.width, c.height);
+    const g = c.getContext('2d', RD), data = g.getImageData(0, 0, c.width, c.height);
     const map = new Map();
     for (const part of Object.keys(MERC_KEYS)) {
       if (!col[part]) continue;
@@ -262,7 +275,7 @@ const Sprites = (() => {
     const col = mercColors(look);
     const key = `mercart|${id}|${col.hair}|${col.skin}|${col.outfit}|${col.accent}`;
     if (cache.has(key)) return cache.get(key);
-    const c = canvas(im.naturalWidth, im.naturalHeight);
+    const c = canvas(im.naturalWidth, im.naturalHeight, true);   // D33: 읽는 캔버스
     c.getContext('2d').drawImage(im, 0, 0);
     try { recolorKeys(c, look, col); } catch (e) { return null; } // file:// 등에서 막히면 코드 도트로
     cache.set(key, c);
@@ -364,7 +377,7 @@ const Sprites = (() => {
         const pkey = `standee-pre|${s.id}|${colKey}|${k}`;
         const ph = cache.get(pkey);
         if (ph && ph.img === sm.img) return ph.cv;
-        const pc = canvas(sw, sh);
+        const pc = canvas(sw, sh, true);   // D33: 칠하기·첫 줄 찾기에서 읽는다
         pc.getContext('2d').drawImage(sm.img, k * sw, 0, sw, sh, 0, 0, sw, sh);
         if ((tint || keys) && !paint(pc)) { cache.set(pkey, { img: sm.img, cv: null }); return null; }
         pc.foot = [sx, sy];
@@ -383,7 +396,7 @@ const Sprites = (() => {
     // 창을 칸 안으로 자른다 (칸 밖은 이웃 칸이라 그리지 않는다)
     const x0 = Math.max(0, ax - STANDEE.left), y0 = Math.max(0, ay - STANDEE.up);
     const x1 = Math.min(cw, ax - STANDEE.left + STANDEE.w), y1 = Math.min(ch, ay - STANDEE.up + STANDEE.h);
-    let c = canvas(STANDEE.w, STANDEE.h);
+    let c = canvas(STANDEE.w, STANDEE.h, true);   // D33: 칠하기에서 읽는다
     c.getContext('2d').drawImage(s.img, f[0] + x0, f[1] + y0, x1 - x0, y1 - y0, x0 - (ax - STANDEE.left), y0 - (ay - STANDEE.up), x1 - x0, y1 - y0);
     if ((tint || keys) && !paint(c)) {
       // 픽셀을 못 읽으면(file://·다른 출처 그림) 열쇠 색 그대로 두지 않고 코드 도트로 — 실패도 캐시한다 (길드 홀이 110ms 마다 다시 부르므로)
@@ -393,13 +406,13 @@ const Sprites = (() => {
     const tw = Math.round(STANDEE.w * h / STANDEE.base), th = Math.round(STANDEE.h * h / STANDEE.base);
     let w = STANDEE.w, hh = STANDEE.h;
     while (w / 2 >= tw && hh / 2 >= th) {
-      const half = canvas(w / 2, hh / 2), g = half.getContext('2d');
+      const half = canvas(w / 2, hh / 2, small), g = half.getContext('2d');   // D33: 작은 판은 줄인 결과를 읽는다
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(c, 0, 0, w, hh, 0, 0, w / 2, hh / 2);
       c = half; w /= 2; hh /= 2;
     }
     if (w !== tw || hh !== th) {
-      const out = canvas(tw, th), g = out.getContext('2d');
+      const out = canvas(tw, th, small), g = out.getContext('2d');
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(c, 0, 0, w, hh, 0, 0, tw, th);
       c = out;
@@ -626,7 +639,7 @@ const Sprites = (() => {
     const def = ENEMIES[name] || ENEMIES['고블린'];
     const rows = MONSTER_TPL[def.tpl];
     const pal = { O: OUTLINE, T: '#ffffff', A: '#7a5236', ...def.pal };
-    const c = canvas(16 * scale, 17 * scale);
+    const c = canvas(16 * scale, 17 * scale, true);   // D33: 시트 없는 괴물 — 전투 opaqueBox 가 읽는다
     const ctx = c.getContext('2d');
     rows.forEach((row, y) => row.split('').forEach((ch, x) => {
       if (ch === '.') return;
@@ -706,7 +719,7 @@ const Sprites = (() => {
     if (cache.has(key)) return cache.get(key);
     const cell = im.naturalHeight;
     if (!cell || im.naturalWidth < (i + 1) * cell) return null;
-    const t = canvas(cell, cell), tg = t.getContext('2d');
+    const t = canvas(cell, cell, true), tg = t.getContext('2d');   // D33: 읽는 캔버스
     tg.drawImage(im, i * cell, 0, cell, cell, 0, 0, cell, cell);
     let d;
     try { d = tg.getImageData(0, 0, cell, cell).data; } catch (e) { cache.set(key, null); return null; } // file:// 등: 코드 그림으로
@@ -716,7 +729,7 @@ const Sprites = (() => {
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     if (x1 < 0) { cache.set(key, null); return null; }
-    const c = canvas(x1 - x0 + 1, y1 - y0 + 1);
+    const c = canvas(x1 - x0 + 1, y1 - y0 + 1, true);   // D33: flagArt 가 이것을 읽는 캔버스에 옮겨 그린다 (GPU 원본이면 거기서 기다린다)
     c.getContext('2d').drawImage(t, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
     cache.set(key, c);
     return c;
@@ -727,7 +740,7 @@ const Sprites = (() => {
     if (cache.has(key)) return cache.get(key);
     const src = markArt(small ? 'flag_small' : 'flag');
     if (!src) return null;
-    const c = canvas(src.width, src.height);
+    const c = canvas(src.width, src.height, true);   // D33: 읽는 캔버스
     c.getContext('2d').drawImage(src, 0, 0);
     try { recolorKeys(c, null, { outfit: color, accent }); } catch (e) { return null; }
     const s = Math.max(1, Math.round(scale));

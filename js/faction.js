@@ -1169,7 +1169,8 @@ Object.assign(Game, {
     const f = force && cands.includes(force) ? force : pick(cands);
     const seal = greatOf(f), gate = !!seal.gate && seal.keepers.indexOf(f) > 0;   // 부족 연합 쪽은 「산의 문」으로만 적는다 (SPOILERS.md 4)
     // 부장 둘: 아직 영입되지 않은 대장 (시기별 대장 중 소문 전·과제 중·떠난 이). 대장 영입 흐름을 다시 쓴다 — 그동안 상태는 'foe' (과제·영입 의뢰가 돌지 않는다)
-    const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status));
+    // 과제를 이루고 영입 차례를 기다리는 대장(cs.wait — js/captains.js 영입 자리)은 뽑지 않는다: 그 방문은 이미 얻은 것이다
+    const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status) && s.captains[k].wait == null);
     const heroes = [{ kind: 'leader', name: T.heroKit[seal.key].name, status: 'active' }];
     while (heroes.length < 1 + R.lieutenants && pool.length) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], cs = s.captains[k];
@@ -1332,6 +1333,7 @@ Object.assign(Game, {
     // 도박꾼 셈 기준점: 소문 전에 나갔던 대장은 돌아온 날부터 센다. 과제 중에 나갔던 대장은 원래 기준점 그대로 (그 사이 성공도 셈 — 손해 없음)
     if (st === 'challenge' && (cs.gb === null || cs.was === 'locked')) cs.gb = this.gambleBase();
     delete cs.was;
+    delete cs.wait;   // 영입 차례(js/captains.js 영입 자리)는 남기지 않는다 — 돌아온 날부터 과제를 다시 이룬다
   },
   // 영웅 i 가 더는 나오지 않는다 (꺾였거나 흩어짐): 그 영웅의 「영웅 토벌」 의뢰를 내리고, 그 영웅이 지휘하던(적 쪽)·동행하던(편승, 아군 쪽)
   // 게시판의 의뢰는 남은 영웅에게 넘기거나 (없으면) 표시·요구 전투력·제목을 처음대로 돌린다. 출격한 의뢰는 그대로 (편성이 이미 끝났다 —
@@ -1484,10 +1486,20 @@ Object.assign(Game, {
       release('몸값을 받고 풀어 주었다');
       this.log(`${h.name}${josa(h.name, '을', '를')} 포로로 넘기고 몸값 금화 ${g}${josa(String(g), '을', '를')} 받았습니다.`, 'good');
     } else {
+      const T = WORLD.tiebreaker.news.recruit.title, busy = !this.capSlotFree() || this.capQueue().length > 0;   // 이 부장을 세기 전에 본다
       h.recruit = s.day;
-      notes.push(`「${WORLD.tiebreaker.news.recruit.title}」 의뢰가 올라옵니다`);
-      this.log(`${h.name}${josa(h.name, '을', '를')} 길드로 데려왔습니다. 「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 합류합니다.`, 'good');
-      this.tbRecruitDaily(tb);
+      if (busy) {
+        // 영입 자리 (주인 12-08 「영입이 진행 중일 때 다른 대장이 등장할 일 없게」): 다른 대장이 영입 중이거나 (오늘 영입이 끝났거나) 차례를 기다리는
+        // 대장이 있으면 「속삭임 끊기」도 차례를 기다린다 — 자리가 빈 다음 날 차례가 되면 올라온다 (checkCaptains → tbRecruitStart)
+        h.wait = s.day;
+        const tail = this.tbWaitTail(h.cap);
+        notes.push(`「${T}」 의뢰는 ${tail}`);
+        this.log(`${h.name}${josa(h.name, '을', '를')} 길드로 데려왔습니다. 한 번에 한 대장만 영입을 진행합니다 — 「${T}」 의뢰는 ${tail}.`, 'good');
+      } else {
+        notes.push(`「${T}」 의뢰가 올라옵니다`);
+        this.log(`${h.name}${josa(h.name, '을', '를')} 길드로 데려왔습니다. 「${T}」 의뢰를 마치면 합류합니다.`, 'good');
+        this.tbRecruitDaily(tb);
+      }
     }
     return { notes };
   },
@@ -1499,6 +1511,7 @@ Object.assign(Game, {
       // 「속삭임 끊기」 중에 맞수가 먼저 합류했다 → 떠남 (영입 의뢰 중인 대장과 같음, plan §18). 게시된 의뢰는 내린다 (출격 중이면 돌아와도 합류하지 않는다 — tbRecruitJoin)
       const by = this.apartBlocker(h.cap);
       if (by) { this.tbRecruitLeave(h, by); return; }
+      if (h.wait != null) return;   // 영입 차례를 기다린다 (tbRecruitStart)
       if (s.contracts.some((c) => c.tbRecruit === h.cap) || s.missions.some((mi) => mi.contract.tbRecruit === h.cap)) return;
       const ch = (CAPTAINS[h.cap].chapters || [])[0];
       let p = ch && PROVINCES[ch.province] && this.provinceOpen(ch.province) ? ch.province : homeProvince();
@@ -1519,9 +1532,30 @@ Object.assign(Game, {
       }
     });
   },
-  // 접수대 탭의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부장 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중
+  // 영입 자리 (js/captains.js capBusy·capQueue): 「속삭임 끊기」 중인 부장 (자리를 차지) / 차례를 기다리는 부장 (h.wait = 영입 갈래를 고른 날)
+  tbRecruitActive() { return this.tbRecruitHeroes().filter((h) => h.wait == null).map((h) => h.cap); },
+  tbRecruitWaits() { return this.tbRecruitHeroes().filter((h) => h.wait != null); },
+  tbRecruitHeroes() {
+    const tb = this.state.tiebreak;
+    return ((tb && tb.heroes) || []).filter((h) => h.kind === 'lt' && h.recruit && !h.joined && !h.left);
+  },
+  // 차례가 되었다 (checkCaptains 의 차례 맨 앞): 「속삭임 끊기」 의뢰와 그 대화가 올라온다 (tbRecruitDaily — 맞수가 합류했으면 그대로 떠남)
+  tbRecruitStart(key) {
+    const s = this.state, tb = s.tiebreak, h = this.tbRecruitWaits().find((x) => x.cap === key);
+    if (!h) return;
+    delete h.wait;
+    this.tbRecruitDaily(tb);
+    if (!h.left) this.log(`차례가 되어 「${WORLD.tiebreaker.news.recruit.title} — ${h.name}」 의뢰가 올라왔습니다. 의뢰를 마치면 ${h.name}${josa(h.name, '이', '가')} 합류합니다.`, 'event');
+  },
+  // 기다리는 부장의 한 줄 끝 (일지·토스트·카드): 「나린의 영입이 끝나면 올라옵니다」 · 맞수 사정이 있으면 그 글을 덧붙인다
+  tbWaitTail(key) {
+    const rv = this.capWaitRivalTail(key);
+    return `${this.capWaitWhen(key)} 올라옵니다${rv ? ` (${rv})` : ''}`;
+  },
+  // 접수대 탭의 대장 카드 (상태 'foe' — 내부 키 그대로): 그 세력 소속 부장 / 영입 갈래를 골라 「속삭임 끊기」 의뢰 중 / 그 차례를 기다림
   tbFoeText(key) {
     const tb = this.state.tiebreak, h = tb && (tb.heroes || []).find((x) => x.cap === key);
+    if (h && h.recruit && h.wait != null && !h.joined && !h.left) return `대기 — 「${WORLD.tiebreaker.news.recruit.title}」 의뢰는 ${this.tbWaitTail(key)}`;
     if (h && h.recruit) return `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 합류`;
     return tb && tb.f ? `봉인의 속삭임 — ${FACTIONS[tb.f].name}의 영웅 (부장)` : '봉인의 속삭임 — 강화된 세력의 영웅 (부장)';
   },
@@ -1533,6 +1567,8 @@ Object.assign(Game, {
   // 영입 갈래의 부장이 맞수 때문에 떠난다: h.left = 그날 (다시 올리지 않음, h.joined 는 합류한 부장만), 게시된 「속삭임 끊기」도 내린다
   tbRecruitLeave(h, by) {
     const s = this.state;
+    if (h.wait == null) this.capFreed();   // 진행 중이던 「속삭임 끊기」: 영입 자리가 빈 날 (기다리던 대장은 다음 날)
+    delete h.wait;
     h.left = s.day;
     s.contracts = s.contracts.filter((c) => c.tbRecruit !== h.cap);
     if (s.captains[h.cap] && s.captains[h.cap].status !== 'lost') this.apartLeave(h.cap, by);
