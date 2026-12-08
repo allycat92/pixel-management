@@ -23,7 +23,7 @@
 |---|---|---|---|
 | Grok | `L3-trial-before-lines` | **READY — 고쳐 씀 (12-08)** | 주인이 L1 검수에서 장 시작 글을 직접 고치기로 해 따로 쓰는 `trialBefore` 는 없앰 → **대장 30명 장 글 앞뒤 어긋남 찾기, 목록만**(다른 적·사람 말함, 「~하자/~해 줘」 흐림, 말투 섞임, 정본 표기) (`tasks/L3-trial-before-lines.md`) |
 | Grok | `L2-scout-text-polish` | **총괄 채택 (12-08) — 반영은 대장 영입 시험 합친 뒤** | `agent/grok` `959ba46` 46건(표 40 + 6). 확신 높은 줄은 그대로, ⚠ 15줄은 넣을 때 총괄이 고름. 시험 글로 바뀌는 자리(「출격 없음」·「영입 이야기 n/n」)는 시험 합침에서 같이 (`tasks/L2-scout-text-polish.md`) |
-| Grok | `L1-captain-trial-lines` | **주인 검수 중 (12-08)** — 1–9 주인 직접, 10–30 총괄이 주인 기조로 고친 2차본 주인 확인 대기. 반영은 확인 + 시험 합친 뒤 (`tasks/L1-captain-trial-lines.md`) |
+| Grok | `L1-captain-trial-lines` | **주인 검수 중 (12-08)** | 1–9 주인 직접, 10–30 총괄이 주인 기조로 고친 2차본 주인 확인 대기. 반영은 확인 + 시험 합친 뒤 (`tasks/L1-captain-trial-lines.md`) |
 | GPT | `D28-cap-trial-verify` | **대기 — 대장 영입 시험 합친 뒤 READY** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
 | GPT | `Q62-cap-trial-playtest` | **대기 — 대장 영입 시험 합친 뒤 READY** | 시험판 `?scout=1` 실제 플레이: 찾아옴 대화·「시험 · 이름」 칩·그날 통과·8일 넓힘·마지막 시험 실패/그날 합류·갈림길·저장 왕복·옛 저장, 「출격 없이」 없음 (`tasks/Q62-cap-trial-playtest.md`) |
 | GPT | `D29-scout-fail-lines` | **대기 — D28 뒤** | 스카우팅 판 남은 FAIL 선(4단 다 찬 날·rich 제패·fill 승률) 원인 나누기 + 손잡이 후보 3개까지 48판 짝 — 보상 올리는 안 없음, **구원 날·후반 지출은 기록만(주인 12-08: 구원 시점은 억지로 잡지 않음, 후반 소모처는 새 소모품으로)** (`tasks/D29-scout-fail-lines.md`) |
