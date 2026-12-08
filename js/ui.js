@@ -2055,6 +2055,45 @@ const UI = (() => {
     Game.onChange(render);
   }
 
+  // Q68: 불러오지 못해 보관 칸에 옮겨 둔 옛 저장 (js/game.js rejectLoad) — 내려받기·지우기만. 형식이 다른 저장을 되살리는 기능은 없다 (주인 결정)
+  function backupLabel(b) {
+    const info = Game.rawSaveInfo(b.raw);
+    if (!info) return '읽을 수 없는 저장';
+    const parts = [];
+    if (info.guild) parts.push(info.guild);
+    if (info.day != null) parts.push(`${info.day}일차`);
+    parts.push(info.version !== SAVE_VERSION ? `다른 저장 형식(${info.version == null ? '없음' : info.version})` : info.world !== 2 ? '옛 대륙' : '불러오지 못한 저장');
+    return parts.join(' · ');
+  }
+  function downloadBackup(key) {
+    const b = Game.saveBackups().find((x) => x.key === key);
+    if (!b) { toast('보관한 옛 저장이 없습니다.'); return; }
+    try {
+      const url = URL.createObjectURL(new Blob([b.raw], { type: 'application/json' }));   // 보관한 원문 그대로 (다시 직렬화하지 않는다)
+      const day = (Game.rawSaveInfo(b.raw) || {}).day;
+      const a = el('a', { href: url, download: `pixel-guild-old-save-${b.slot}${day != null ? `-d${day}` : ''}.json` });
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (e) { toast('파일을 만들지 못했습니다.'); }
+  }
+  function backupRows() {
+    const list = Game.saveBackups();
+    if (!list.length) return null;
+    return el('div', { class: 'save-backups' },
+      el('h3', { text: '보관한 옛 저장' }),
+      el('p', { class: 'small muted', text: '불러오지 못한 옛 저장을 이 기기에 따로 보관하고 있습니다. 이 게임에서는 이어 할 수 없고, 파일로 받아 둘 수 있습니다.' }),
+      list.map((b) => el('div', { class: 'save-backup' },
+        el('div', { class: 'small', text: `${list.length > 1 ? `${b.slot}. ` : ''}${backupLabel(b)}` }),
+        el('div', { class: 'row-inline' },
+          el('button', { class: 'btn small', type: 'button', text: '보관한 옛 저장 내려받기', onclick: () => downloadBackup(b.key) }),
+          el('button', { class: 'btn small danger', type: 'button', text: '보관한 옛 저장 지우기', onclick: () => confirmBox(
+            '보관한 옛 저장을 지울까요? 지운 저장은 되돌릴 수 없습니다. 필요하면 먼저 내려받아 두세요.',
+            () => { toast(Game.dropBackup(b.key) ? '보관한 옛 저장을 지웠습니다.' : '지우지 못했습니다.'); }) })))));
+  }
+
   function openMenu() {
     const s = Game.state;
     const nameInput = el('input', { id: 'guild-name-input', class: 'input', value: s.guildName, maxlength: 16 });
@@ -2081,6 +2120,7 @@ const UI = (() => {
       el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '귀환 때 전투 화면 보기'),
       battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
+      backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       el('div', { class: 'help' },
         el('h3', { text: '플레이 방법' }),
         el('ul', {},

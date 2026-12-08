@@ -1114,6 +1114,10 @@ h2 > .mini.standee { vertical-align: -12px; }
 /* 배경음악 메뉴 줄 (js/bgm.js) */
 .bgm-row { margin: 10px 0; }
 .bgm-row .option { margin: 0 0 6px; }
+/* Q68: 메뉴의 보관한 옛 저장 (js/ui.js backupRows) */
+.save-backups { margin: 10px 0; }
+.save-backup { margin: 6px 0; }
+.save-backup .row-inline { margin-top: 4px; }
 .bgm-ctl { gap: 8px; align-items: center; }
 .bgm-ctl input[type=range] { flex: 1; min-width: 0; max-width: 220px; accent-color: var(--gold, #d8b04a); }
 .bgm-now { display: block; margin-top: 4px; }
