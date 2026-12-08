@@ -406,12 +406,22 @@ const Battle = (() => {
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
 
+  // D33: 픽셀을 읽는(getImageData) 캔버스는 처음 getContext 때 willReadFrequently 를 준다 — GPU 캔버스를 읽으면 GPU 일을 다 기다려
+  //  재생 중 수 초 멈췄다(D33 측정: opaqueBox 최대 8초, groundLum 1.2초). 그림 결과(픽셀)는 같고 판정과는 상관없다.
+  const RD = { willReadFrequently: true };
+  // D33: 배경 그림 열쇠 — 같은 열쇠면 같은 그림 (일러스트 주소, 없으면 지형: 코드 배경·앞쪽 수풀은 지형만으로 정해진다(결정적 잡음))
+  function sceneKey(terrain) {
+    const art = typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
+    return art ? `art|${terrain}|${art.src}` : `code|${terrain}`;
+  }
   // 배경: 일러스트가 있으면 일러스트, 없으면 층을 쌓아 코드로 그린다
+  // D33: groundLum 이 읽는 캔버스라 RD. lumKey = sceneKey (같은 그림이면 같은 밝기)
   function background(terrain) {
     const b = document.createElement('canvas'); b.width = CW; b.height = CH;
-    const c = b.getContext('2d');
+    const c = b.getContext('2d', RD);
     c.imageSmoothingEnabled = false;
     const art = typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
+    b.lumKey = sceneKey(terrain);
     if (art) { c.drawImage(art, 0, 0, CW, CH); return b; }
     const P = PAL[terrain] || PAL.plains;
     // 하늘: 계단식 그라데이션
@@ -3040,15 +3050,21 @@ const Battle = (() => {
   }
 
   // 그림이 실제로 차지하는 영역 (투명 여백 제외)과 평균 밝기
-  const boxCache = new Map();
+  // D33: 칸(fr.key = 시트·제복 색·칸 번호)마다 한 번만 읽는다. 재생 중에 되풀이된 멈춤은 같은 칸을 다시 읽어서가 아니라 처음 보이는 칸
+  //  (제복 색 × 칸 수백 개)을 읽을 때마다 새 GPU 캔버스를 만들어 GPU 일을 기다린 것 — 읽는 캔버스 하나(RD, CPU 쪽)를 돌려 쓴다.
+  //  원본도 CPU 쪽이다 (시트 그림·Art.recolorSheet 사본·Sprites 코드 도트 모두 RD). 결과 캐시는 상한을 두고 오래된 것부터 버린다.
+  const boxCache = new Map(), BOX_MAX = 20000;
+  let boxScratch = null;
   function opaqueBox(fr) {
     let b = boxCache.get(fr.key);
     if (b) return b;
     b = { top: 0, bottom: fr.sh, left: 0, right: fr.sw };
     try {
-      const c = document.createElement('canvas');
-      c.width = fr.sw; c.height = fr.sh;
-      const x = c.getContext('2d');
+      if (!boxScratch) { boxScratch = document.createElement('canvas'); boxScratch.getContext('2d', RD); }
+      const c = boxScratch;
+      if (c.width < fr.sw || c.height < fr.sh) { c.width = Math.max(c.width, fr.sw); c.height = Math.max(c.height, fr.sh); }
+      const x = c.getContext('2d', RD);
+      x.clearRect(0, 0, fr.sw, fr.sh);
       x.drawImage(fr.img, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, fr.sw, fr.sh);
       const d = x.getImageData(0, 0, fr.sw, fr.sh).data;
       let t = fr.sh, bo = -1, l = fr.sw, ri = -1, ls = 0, n = 0;
@@ -3059,7 +3075,8 @@ const Battle = (() => {
         ls += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++;
       }
       if (bo >= 0) b = { top: t, bottom: bo + 1, left: l, right: ri + 1, lum: ls / n };  // lum: 불투명 픽셀 평균 밝기 (drawRim)
-    } catch (e) { /* 읽을 수 없는 그림이면 칸 전체로 */ }
+    } catch (e) { boxScratch = null; /* 읽을 수 없는 그림이면 칸 전체로. D33: 오염된(tainted) 읽기 캔버스는 버리고 다음에 새로 만든다 */ }
+    if (boxCache.size >= BOX_MAX) boxCache.delete(boxCache.keys().next().value);
     boxCache.set(fr.key, b);
     return b;
   }
@@ -3141,14 +3158,34 @@ const Battle = (() => {
   }
 
   // 렌더러 상태: 입자, 화면 흔들림, 타격 멈춤
+  // D33: 배경·앞쪽 수풀 캔버스는 그린 뒤 바뀌지 않으므로(그리기에 원본으로만 쓴다) 그림 열쇠마다 한 번 만들어 둔다 — 코드 배경은
+  //  fillRect 수천 번이라 전투마다 다시 그리면 시작이 0.2초 늦었다. 최근 4장만 (넘치면 오래된 것부터 버린다)
+  const sceneCache = new Map();
   function makeView(terrain) {
-    const bg = background(terrain);
-    return { bg, fg: foreground(terrain), parts: [], sparks: [], flares: [], puffs: [], downSeen: new Set(), sigils: [], slashes: [], vfx: [], amb: [], terrain, shake: 0, stop: 0, flash: 0, flashColor: '#ffffff',
-      clock: 0, rs: new Map(), groundLum: groundLum(bg) };  // clock: 연출 시계(초) — 타격 멈춤 동안은 서 있다
+    const sk = sceneKey(terrain);
+    let sc = sceneCache.get(sk);
+    if (!sc) {
+      sc = { bg: background(terrain), fg: foreground(terrain) };
+      if (sceneCache.size >= 4) sceneCache.delete(sceneCache.keys().next().value);
+      sceneCache.set(sk, sc);
+    }
+    const bg = sc.bg;
+    // D33: groundLum 은 처음 쓸 때(그림 보기의 인물 테두리) 잰다 — 기호 보기에서는 읽지 않는다. 같은 배경 그림이면 한 번만 (lumCache)
+    let gl = null;
+    return { bg, fg: sc.fg, parts: [], sparks: [], flares: [], puffs: [], downSeen: new Set(), sigils: [], slashes: [], vfx: [], amb: [], terrain, shake: 0, stop: 0, flash: 0, flashColor: '#ffffff',
+      clock: 0, rs: new Map(), get groundLum() { if (gl == null) gl = groundLum(bg); return gl; } };  // clock: 연출 시계(초) — 타격 멈춤 동안은 서 있다
   }
 
   // 싸움터(인물이 서는 띠)의 평균 밝기 0~255: 인물 테두리 색을 고른다
+  const lumCache = new Map();
   function groundLum(bg) {
+    const k = bg.lumKey;
+    if (k && lumCache.has(k)) return lumCache.get(k);
+    const v = groundLumRead(bg);
+    if (k) { if (lumCache.size >= 64) lumCache.delete(lumCache.keys().next().value); lumCache.set(k, v); }
+    return v;
+  }
+  function groundLumRead(bg) {
     try {
       const y0 = Math.round(CH * 0.45), h = Math.round(CH * 0.5);
       const d = bg.getContext('2d').getImageData(0, y0, CW, h).data;

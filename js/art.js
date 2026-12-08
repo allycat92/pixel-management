@@ -5,6 +5,9 @@
 const Art = (() => {
   let manifest = {}, manifestPending = false;
   const images = {};
+  // D33: 픽셀을 읽는(getImageData) 캔버스는 처음 getContext 때 willReadFrequently 를 준다 — GPU 캔버스를 읽으면 GPU 일을 다 기다려
+  //  재생·보고 창에서 수 초 멈췄다(D33 측정). 같은 캔버스의 뒤 getContext 는 처음 옵션을 그대로 쓴다. 그림 결과(픽셀)는 같다.
+  const RD = { willReadFrequently: true };
   // 시트 PNG 는 같은 이름으로 덮어쓴다. manifest 만 새로 받으면 브라우저가 옛 PNG 를 새 칸 정보로 그릴 수 있다(달리기 칸이 비어 보임).
   // 그래서 그림 주소에 항목 내용의 짧은 해시(?v=)를 붙인다 — 항목(크기·동작)이 바뀌면 주소도 바뀐다.
   // 항목이 그대로인 다시 그리기(같은 크기·칸)는 주소가 같으므로 tools/serve.py(no-cache)나 강력 새로고침이 있어야 새 PNG 가 보인다.
@@ -163,7 +166,7 @@ const Art = (() => {
     const f = s.meta.frames && s.meta.frames[anim(s.meta, 'idle').from], [w, h] = s.meta.cell || [];
     if (!f || !(w > 0) || !(h > 0) || typeof document === 'undefined') return null;
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    cv.getContext('2d').drawImage(s.img, f[0], f[1], w, h, 0, 0, w, h);
+    cv.getContext('2d', RD).drawImage(s.img, f[0], f[1], w, h, 0, 0, w, h);   // D33: ui.js fitFrame 이 픽셀을 읽는다
     idleCache[id] = { img: s.img, cv };
     return cv;
   }
@@ -198,7 +201,7 @@ const Art = (() => {
   }
   // 캔버스 c 의 열쇠 색(keys = meta.tint)을 tint({outfit, accent}) 색 단계로 바꿔 칠한다 (제자리). 픽셀을 읽을 수 없으면 예외 — 부르는 쪽이 잡는다
   function recolorCanvas(c, keys, tint) {
-    const x = c.getContext('2d');
+    const x = c.getContext('2d', RD);   // D33: 이미 만든 캔버스면 처음 옵션 그대로 — 만드는 쪽이 RD 로 먼저 연다
     const id = x.getImageData(0, 0, c.width, c.height), d = id.data;
     const map = new Map();
     ['outfit', 'accent'].forEach((role) => {
@@ -228,11 +231,12 @@ const Art = (() => {
       const W0 = sh.img.naturalWidth || sh.img.width, H0 = sh.img.naturalHeight || sh.img.height;
       const c = document.createElement('canvas');
       c.width = W0; c.height = H0;
-      c.getContext('2d').drawImage(sh.img, 0, 0);
+      c.getContext('2d', RD).drawImage(sh.img, 0, 0);   // D33: 읽는 캔버스 — 전투 opaqueBox 도 이 사본에서 칸을 읽는다
       recolorCanvas(c, keys, lt);
       out = { img: c, key: ck };
     } catch (e) { out = null; /* 픽셀을 읽을 수 없으면 원본 그대로 */ }
-    if (recolorCache.size > 64) recolorCache.clear();
+    // D33: 넘치면 통째로 비우지 않고 가장 오래된 것만 버린다 (비우면 쓰던 제복 시트를 재생 중에 다시 칠하고 다시 읽었다)
+    if (recolorCache.size >= 64) recolorCache.delete(recolorCache.keys().next().value);
     recolorCache.set(ck, out);
     return out;
   }
@@ -287,12 +291,12 @@ const Art = (() => {
     let src = im, sx = (i % g.cols) * ATLAS_CELL, sy = Math.floor(i / g.cols) * ATLAS_CELL, size = ATLAS_CELL;
     while (size / 2 >= px) {
       const half = document.createElement('canvas'); half.width = half.height = size / 2;
-      const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
+      const hc = half.getContext('2d', edge ? RD : undefined); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';   // D33: 읽는 out 의 원본도 CPU 쪽
       hc.drawImage(src, sx, sy, size, size, 0, 0, size / 2, size / 2);
       src = half; sx = 0; sy = 0; size /= 2;
     }
     let out = document.createElement('canvas'); out.width = out.height = px;
-    const oc = out.getContext('2d'); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
+    const oc = out.getContext('2d', edge ? RD : undefined); oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';   // D33: edge 는 읽는다
     oc.drawImage(src, sx, sy, size, size, 0, 0, px, px);
     if (edge) {
       // 테두리는 진한 픽셀(알파 > 160)만 두른다 — 줄이며 생긴 옅은 가장자리까지 두르면 칼 사이가 메워져 어두운 네모가 된다

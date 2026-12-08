@@ -111,7 +111,7 @@ const UI = (() => {
         if (cache[size]) continue;
         const source = size === 64 ? im : cache[64].canvas;
         const cv = document.createElement('canvas'); cv.width = cols * size; cv.height = rows * size;
-        const c = cv.getContext('2d');
+        const c = cv.getContext('2d', { willReadFrequently: true });   // D33: toDataURL 로 읽는다 (GPU 캔버스면 읽을 때 GPU 일을 다 기다린다)
         if (!c) return null;
         c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
         const srcSize = size * 2;
