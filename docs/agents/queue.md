@@ -21,7 +21,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `L2-scout-text-polish` | **READY (L1 다음, 12-08)** | 스카우팅 판 화면 글(`js/scout.js`·접수대 탭 스카우트 블록·영입 이야기 머리) 다듬기 **제안만** — 조사·용어 하나로 묶기·정본 표기·긴 줄 줄이기, 표 50줄까지 → `reports/grok.md` `## L2` (`tasks/L2-scout-text-polish.md`) |
+| Grok | `L3-trial-before-lines` | **READY (L2 다음, 12-08)** | 시험 모드에서만 쓸 장 시작 글 `trialBefore` — L1 이 찾은 「그 전투 하나」 전제 장 약 20곳, 넓힘 뒤에도 맞게. JSON + 주인 검수용 md (`tasks/L3-trial-before-lines.md`) |
+| Grok | `L2-scout-text-polish` | **총괄 채택 (12-08) — 반영은 대장 영입 시험 합친 뒤** | `agent/grok` `959ba46` 46건(표 40 + 6). 확신 높은 줄은 그대로, ⚠ 15줄은 넣을 때 총괄이 고름. 시험 글로 바뀌는 자리(「출격 없음」·「영입 이야기 n/n」)는 시험 합침에서 같이 (`tasks/L2-scout-text-polish.md`) |
 | Grok | `L1-captain-trial-lines` | **총괄 통과 (12-08) — 반영은 대장 영입 시험 합친 뒤** | `agent/grok` `c9485df` 30명·60줄 + 넓힘·실패 30줄씩, 검사기 PASS. 총괄 판정: 말투·자리표·정본 모두 맞음. 망설인 줄 — 루치아 2장은 1장 뒤 예언 해금 뒤라 괜찮음, 테무르 「칸의 눈」은 칭호가 초원의 칸이라 괜찮음, 가르마크 「고개를 숙임」만 총괄이 넣을 때 고침. 시험 전제가 어색한 장 `before` 20곳은 이야기 모드와 같이 쓰는 글이라 지금은 두고 기록 (`tasks/L1-captain-trial-lines.md`) |
 | GPT | `D28-cap-trial-verify` | **대기 — 대장 영입 시험 합친 뒤 READY** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
 | GPT | `Q62-cap-trial-playtest` | **대기 — 대장 영입 시험 합친 뒤 READY** | 시험판 `?scout=1` 실제 플레이: 찾아옴 대화·「시험 · 이름」 칩·그날 통과·8일 넓힘·마지막 시험 실패/그날 합류·갈림길·저장 왕복·옛 저장, 「출격 없이」 없음 (`tasks/Q62-cap-trial-playtest.md`) |
