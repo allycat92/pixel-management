@@ -12550,3 +12550,109 @@ D300+ 최댓값: 스카우팅 1 D329 UTF-8 199,934 B. 2바이트/JS 코드 단�
 
 - D1 접수대 ‘다시 수소문’ 3명·주 2회, 본거지 스카우트 2명·2일 뒤는 카드와 규칙 값에서 일치(`ui-tabs.js:1427–1464`, `unit_rules.js:210–218`). ‘8일 머묾(도착일 포함)’과 카드 남은 날의 계산도 일치(`scout.js:406,412,482`).
 - 일반 의뢰의 카드/파견 창 권장 인원과 난이도 ★, 결과의 D25 일반전 쓰러짐/부상 구별 확인. 대규모 결전 2~3개, 사천왕 결전 직속 최대 4개는 도움말·카드·편성 창 코드에서 일치(`ui.js:2208`, `ui-tabs.js:316–317,661–665`); 이 경로에서 결전 직접 플레이하지 않음.
+
+
+## Q72 — 에르덴 엔딩 화면 전수 검수
+
+**기준 커밋: `11dffd5578a225a26fba7378606155f3a34cfe27`.** 세계 2 시험판, Chromium 1280×900 및 390×844 터치. 엔딩 갈래 **61개**, 별도 종료/이정표 화면 **3개**, 각 두 화면으로 **128회**. 일감의 범위에서 진행을 막는 오류, 잘못 붙은 엔딩 그림, 텍스트 잘림 없음. 엔딩 기록은 저장에는 남지만 플레이어가 다시 찾아볼 수 있는 장부는 없음.
+
+### 재현과 판정
+
+- `tools/sim/measure/q72_fixture.cjs`: 기존 봇의 `makeScript`로 시드 **720001** 바렌 새 판, 72일 즈음의 제어된 시험 저장을 만든다. (출격 전) 영지 소유·평판·본거지/수도 상황을 조성한다. 제패 문턱 45곳, 패권 문턱은 60%를 올림한 **54곳**. 45곳 딱 맞춘 북부는 그다음 날 제패가 나지 않은 화면이 있어 46곳부터 다시 시험했다. 같은 날 세계 전선까지 움직이므로 목표 갈래와 군사 수치를 독립 검증했다.
+- 구원은 `riseCalamity`로 재앙을 준비한 뒤 실제로 결전 의뢰를 생성·출격시킨다. 해방의 **길드 탈환**은 왕국 수도 장악도 10에서 실제 공격 결전을 만들어 출격했다. 이 두 갈래는 후반 전력을 빨리 재현하기 위해 전투 입력에만 높은 아군 능력치(시험 한정 ×200)를 주었다. 나머지 대부분 갈래는 일반 의뢰가 같은 날 귀환하도록 준비했다. **엔딩 필드·승패·보고는 주입하지 않음**. 전투 밸런스 및 자연 도달 빈도는 이 시험의 결론이 아님.
+- `q72_browser.cjs`: 엔딩 직전 저장을 새 문맥에 열고 **UI의 「다음 날」**을 누른다(재현용 전이 시드 720002). 이어지는 보고·대화는 화면 단추로 넘기고 엔딩에 도착한다. 대표 4건에서는 전투 재생도 켰다(제패, 길드 해방, 스카우팅 구원·어둠); 나머지는 게임의 「귀환 때 전투 화면 보기」만 끄고 결과를 읽었다. 1280·390의 기준 화면/저장에 대해 각각 확인.
+- 예시 실행(리포지터리 루트): `node tools/sim/measure/q72_fixture.cjs . /tmp/q72-fixtures` → `sh tools/playtest/build.sh /tmp/q72-preview` → `python3 -m http.server 8738 --bind 127.0.0.1 --directory /tmp/q72-preview`. Playwright/Chromium 환경에서 `Q72_FIXTURES=/tmp/q72-fixtures node tools/sim/measure/q72_browser.cjs 390` (1280도 반복); 요약 `python3 tools/sim/measure/q72_summary.py /tmp/q72-fixtures out`. 새 프로필에서만 사용하는 시험.
+
+### 갈래별 결과
+
+| 키·문구 위치 | 게임 규칙으로 도달한 범위 | 1280 / 390 | 그림·버튼·저장 |
+|---|---|---|---|
+| `conquest` 제패, `world_v2.json:1786` | 10세력 × 우호·중립=20. 제패 기준에 도달하며 길드 평판 +90 / 0. 적대는 제패 대신 전면전으로 진입. | 20/20, 20/20 | G76 `event/end_conquest`+세력 깃발. 「새 게임」만, 새로고침에 같은 화면·기록. [왕국·우호](shots/Q72/conquest-crown-ally-390.jpg) · [북부·중립](shots/Q72/conquest-north-neutral-390.jpg) |
+| `liberation` 해방, `world_v2.json:1846` | 왕국 -90·전면전 실제 발동, 이어서 **길드**의 공략전 승리 또는 수도가 **연합 세력**에 넘어간 상황. 각각 ‘길드가 먼저’ / 연합 세력 이름 삽입. | 2/2, 2/2 | G76 `event/end_liberation`+세력 깃발. 「새 게임」만, 새로고침 동일. [길드](shots/Q72/liberation-crown-guild-390.jpg) · [연합](shots/Q72/liberation-crown-other-390.jpg) |
+| `hegemony` 패권의 시대, `world_v2.json:1864` | 적대 왕국의 전면전을 발동한 뒤, **영지 54곳** 또는 **길드 망명 본거지** 점령. 원인·본문에 맞는 실제 지명/표어. | 2/2, 2/2 | G76 `event/end_hegemony`+세력 깃발. 「새 게임」만, 새로고침 동일. [영지](shots/Q72/hegemony-crown-share-390.jpg) · [본거지](shots/Q72/hegemony-crown-home-390.jpg) |
+| `salvation` 구원, `world_v2.json:1710` | 최종 결전 승리. 마왕군 토벌 후 **최다 영지 10세력×평판 3단계=30**. 스카우팅 왕국 중립 1건 추가. | 31/31, 31/31 | 기존 `event/savior`. 「계속하기」 없음. 스카우팅에서도 각개 전투→집결→토벌전→의뢰 결과→같은 날 알림→구원. [스카우팅 1280](shots/Q72/salvation-crown-neutral-demons-scout-1280.jpg) · [390](shots/Q72/salvation-crown-neutral-demons-scout-390.jpg) |
+| `darkness` 어둠/암흑시대, `world_v2.json:1772` | 큰 재앙 5종 각각 영지 45곳. 스카우팅 마왕군 1건 추가. 본문 재앙·수장 이름과 영지 수 대조. | 6/6, 6/6 | 같은 기존 `event/darkness` 그림은 설계상 공용. 「새 게임」만. [스카우팅 1280](shots/Q72/darkness-crown-demons-scout-1280.jpg) · [390](shots/Q72/darkness-crown-demons-scout-390.jpg) |
+| 보조 `rankS`, `bankrupt`, `empty` | S 바로 아래에서 정상 출격 명성으로 S 도달(이정표). 별도 잔고 -20,000 또는 단원·계약 없음/금화 20에서 다음 날. | 3/3, 3/3 | S는 기존 `event/win`과 「계속하기 / 새 게임」. 계속 후 새로고침해도 73일 진행, 기록 칸에 엔딩 없음. 파산은 `event/bankrupt`, 빈 길드는 이미지 없음. 둘 다 종료 후 새로고침 복구. [S](shots/Q72/rankS-crown-390.jpg) · [파산](shots/Q72/bankrupt-crown-390.jpg) · [빈 길드](shots/Q72/empty-crown-390.jpg) |
+
+`evilVictory`는 데이터에 자리만 있고 화면/발동 코드가 없는 M9 계획이라 실제 도달 갈래가 아니다(`world_v2.json:1882`, `faction.js:1947`). `rankS`와 파산도 같은 JSON에 screen이 없지만 실제 별도 모달이 있어 위 범위 확인. ‘전면전’은 중간 사건이고, 실제 엔딩 기록은 해방·패권 쪽으로 생긴다.
+
+### 보고 순서, 기록과 글
+
+- **같은 날**: 제패 우호의 원래 대기열은 ‘귀환 결과 → 엔딩 → 소식 2’; UI는 소식 둘을 먼저 보여 준 뒤 엔딩. 스카우팅 구원은 엔진 대기열 ‘엔딩 → 결전 결과 → 대화 5’, 양쪽 실제 화면 ‘각개 전투 → 집결 → 토벌전 → 결전 결과 → 대화 5 → 구원’. 비스카우팅에서는 Q65식 ‘방문 대화 + 영입 의뢰 게시’를 한 창에 붙인 제목 셋도 대표 두 화면에서 확인. 줄을 접어 보이는 일과 보고 누락은 구별했다. 검수한 엔딩의 마지막 칸에 다른 보고가 남지 않았다.
+- **저장·단추**: 세계 엔딩 모두 `s.over`과 `s.endings` 1건, 일지의 해당 엔딩 제목, 저장의 `reportSlot` 확인. Escape로 닫히지 않고 다음 날 비활성, 새로고침하면 같은 엔딩으로 돌아온다. 대표 갈래의 「새 게임」은 확인창 없이 바로 D1 첫 대장 선택(스카우팅 플래그도 주소에 맞게 유지), 막 끝낸 판의 기록은 새 저장에 없음. S는 종료가 아니라 계속 버튼이 원래대로 작동.
+- **보관 UX 제안**: `s.endings`에는 기록되지만 연대기 탭은 이를 그리지 않고(`ui-tabs.js:1561–1574`), 끝난 화면에선 탭에 갈 수 없다. 결과를 다시 보거나 보관하려는 플레이어에게는 ‘새 게임’밖에 없다. 필요하다면 ‘결말 기록 보기’(날짜/갈래/세력/요약) 또는 ‘기록 저장’만 엔딩 화면에서 제공하고, 턴을 재개시키지는 않는 것이 좋다. 기존 종료 규칙의 오류로 보지는 않는다.
+- **문구 제안**: 중립 제패의 「길드는 그 깃발 아래에서 다음 의뢰를 기다립니다」는 화면의 실제 종료·「새 게임」과 함께 읽으면 현 판을 계속할 수 있다고 오해할 수 있다. 구원처럼 중립 제패 끝에 ‘이번 길드의 이야기는 여기서 끝납니다’ 한 줄을 넣거나 다음 의뢰를 수사로만 남기지 않는 쪽이 명확하다. S 이정표의 ‘S 등급 달성’은 Q71과 맞춰 ‘길드 등급 S 달성’ 제안.
+- **표기·레이아웃**: 각 세력·선택한 길드 이름 ‘새벽’/‘햇살’ 및 수장 이름의 표시와 본문 치환을 대조. 미치환 자리표, 잘린 글, 가로 넘침, 390 종료 버튼 가림 없음. 영지 수와 일부 보고 수는 하루 진행의 실제 상태와 비교했고, VM과 브라우저의 추가 세계 변동 자체를 글자 오류로 세지 않았다. 그림 표시·PNG 자연 크기 확인 후 캡처했다. 게임 코드나 자산 수정 없음.
+
+### 케이스 색인
+
+같은 루틴으로 만든 61 엔딩 및 보조 3 화면. 아래는 실제 390 캡처이며, 대표 1280 캡처도 같은 폴더에 있다.
+
+| 케이스 | 날짜 | 1280 | 390 |
+|---|---:|---|---|
+| `conquest-crown-ally` | D73 | 통과 | [통과](shots/Q72/conquest-crown-ally-390.jpg) |
+| `conquest-crown-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-crown-neutral-390.jpg) |
+| `salvation-crown-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-ally-demons-390.jpg) |
+| `salvation-crown-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-neutral-demons-390.jpg) |
+| `salvation-crown-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-crown-hostile-demons-390.jpg) |
+| `conquest-church-ally` | D73 | 통과 | [통과](shots/Q72/conquest-church-ally-390.jpg) |
+| `conquest-church-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-church-neutral-390.jpg) |
+| `salvation-church-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-ally-demons-390.jpg) |
+| `salvation-church-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-neutral-demons-390.jpg) |
+| `salvation-church-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-church-hostile-demons-390.jpg) |
+| `conquest-cities-ally` | D73 | 통과 | [통과](shots/Q72/conquest-cities-ally-390.jpg) |
+| `conquest-cities-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-cities-neutral-390.jpg) |
+| `salvation-cities-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-ally-demons-390.jpg) |
+| `salvation-cities-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-neutral-demons-390.jpg) |
+| `salvation-cities-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-cities-hostile-demons-390.jpg) |
+| `conquest-north-ally` | D73 | 통과 | [통과](shots/Q72/conquest-north-ally-390.jpg) |
+| `conquest-north-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-north-neutral-390.jpg) |
+| `salvation-north-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-ally-demons-390.jpg) |
+| `salvation-north-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-neutral-demons-390.jpg) |
+| `salvation-north-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-north-hostile-demons-390.jpg) |
+| `conquest-elves-ally` | D73 | 통과 | [통과](shots/Q72/conquest-elves-ally-390.jpg) |
+| `conquest-elves-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-elves-neutral-390.jpg) |
+| `salvation-elves-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-ally-demons-390.jpg) |
+| `salvation-elves-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-neutral-demons-390.jpg) |
+| `salvation-elves-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-elves-hostile-demons-390.jpg) |
+| `conquest-clans-ally` | D73 | 통과 | [통과](shots/Q72/conquest-clans-ally-390.jpg) |
+| `conquest-clans-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-clans-neutral-390.jpg) |
+| `salvation-clans-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-ally-demons-390.jpg) |
+| `salvation-clans-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-neutral-demons-390.jpg) |
+| `salvation-clans-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-clans-hostile-demons-390.jpg) |
+| `conquest-jarls-ally` | D73 | 통과 | [통과](shots/Q72/conquest-jarls-ally-390.jpg) |
+| `conquest-jarls-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-jarls-neutral-390.jpg) |
+| `salvation-jarls-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-ally-demons-390.jpg) |
+| `salvation-jarls-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-neutral-demons-390.jpg) |
+| `salvation-jarls-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-jarls-hostile-demons-390.jpg) |
+| `conquest-marsh-ally` | D73 | 통과 | [통과](shots/Q72/conquest-marsh-ally-390.jpg) |
+| `conquest-marsh-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-marsh-neutral-390.jpg) |
+| `salvation-marsh-ally-demons` | D76 | 통과 | [통과](shots/Q72/salvation-marsh-ally-demons-390.jpg) |
+| `salvation-marsh-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-marsh-neutral-demons-390.jpg) |
+| `salvation-marsh-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-marsh-hostile-demons-390.jpg) |
+| `conquest-corsairs-ally` | D73 | 통과 | [통과](shots/Q72/conquest-corsairs-ally-390.jpg) |
+| `conquest-corsairs-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-corsairs-neutral-390.jpg) |
+| `salvation-corsairs-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-ally-demons-390.jpg) |
+| `salvation-corsairs-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-neutral-demons-390.jpg) |
+| `salvation-corsairs-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-corsairs-hostile-demons-390.jpg) |
+| `conquest-khan-ally` | D73 | 통과 | [통과](shots/Q72/conquest-khan-ally-390.jpg) |
+| `conquest-khan-neutral` | D73 | 통과 | [통과](shots/Q72/conquest-khan-neutral-390.jpg) |
+| `salvation-khan-ally-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-ally-demons-390.jpg) |
+| `salvation-khan-neutral-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-neutral-demons-390.jpg) |
+| `salvation-khan-hostile-demons` | D77 | 통과 | [통과](shots/Q72/salvation-khan-hostile-demons-390.jpg) |
+| `liberation-crown-guild` | D75 | 통과 | [통과](shots/Q72/liberation-crown-guild-390.jpg) |
+| `liberation-crown-other` | D74 | 통과 | [통과](shots/Q72/liberation-crown-other-390.jpg) |
+| `hegemony-crown-share` | D74 | 통과 | [통과](shots/Q72/hegemony-crown-share-390.jpg) |
+| `hegemony-crown-home` | D74 | 통과 | [통과](shots/Q72/hegemony-crown-home-390.jpg) |
+| `darkness-crown-beasts` | D73 | 통과 | [통과](shots/Q72/darkness-crown-beasts-390.jpg) |
+| `darkness-crown-demons` | D73 | 통과 | [통과](shots/Q72/darkness-crown-demons-390.jpg) |
+| `darkness-crown-dead` | D73 | 통과 | [통과](shots/Q72/darkness-crown-dead-390.jpg) |
+| `darkness-crown-blight` | D73 | 통과 | [통과](shots/Q72/darkness-crown-blight-390.jpg) |
+| `darkness-crown-deep` | D73 | 통과 | [통과](shots/Q72/darkness-crown-deep-390.jpg) |
+| `salvation-crown-neutral-demons-scout` | D77 | 통과 | [통과](shots/Q72/salvation-crown-neutral-demons-scout-390.jpg) |
+| `darkness-crown-demons-scout` | D73 | 통과 | [통과](shots/Q72/darkness-crown-demons-scout-390.jpg) |
+| `rankS-crown` | D73 | 통과 | [통과](shots/Q72/rankS-crown-390.jpg) |
+| `bankrupt-crown` | D73 | 통과 | [통과](shots/Q72/bankrupt-crown-390.jpg) |
+| `empty-crown` | D73 | 통과 | [통과](shots/Q72/empty-crown-390.jpg) |
+
+**최신판 교차 확인:** `7e561911005143f43511dddff8e4cc4284b586c0`의 대장 한 명씩 영입 변경을 포함해 스카우팅 구원·어둠을 1280·390에서 다시 실행(4회 통과). 결전 결과와 같은 날 대화가 앞서고 엔딩이 마지막, 그림·버튼·저장 동작 유지. 위 전체 행과 캡처의 기준은 처음 명시한 `11dffd5`입니다.
