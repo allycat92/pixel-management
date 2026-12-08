@@ -75,6 +75,7 @@ const UI = (() => {
       if (im.naturalWidth > 0) {
         entry.state = 'ok';
         entry.url = im.src;
+        entry.image = im;
         scheduleAtlasRedraw();
         (entry.waiters || []).forEach((fn) => fn());
       } else {
@@ -93,6 +94,36 @@ const UI = (() => {
     if (probe && probe.state === 'loading') (probe.waiters || (probe.waiters = [])).push(fn);
   }
 
+  // HUD·단추는 원본 128px 칸을 한 번에 13~16px 로 줄이지 않는다. 아틀라스마다
+  // 64·32px 판을 메모리에 한 번 만들고, 실제 표시 픽셀 이상인 가장 작은 판을 쓴다.
+  const SMALL_ATLASES = new Set(['ui/ui_icons', 'ui/item_icons', 'ui/facility_icons', 'ui/trait_icons']);
+  const smallAtlases = new WeakMap();
+  function smallAtlasUrl(artId, cols, rows, px) {
+    const target = Math.ceil(px * (window.devicePixelRatio || 1));
+    if (!SMALL_ATLASES.has(artId) || target > 64) return null;
+    const im = (Art.image && Art.image(artId)) || (atlasProbes[artId] && atlasProbes[artId].image);
+    if (!im || im.naturalWidth !== cols * 128 || im.naturalHeight !== rows * 128) return null;
+    let cache = smallAtlases.get(im);
+    if (!cache) { cache = {}; smallAtlases.set(im, cache); }
+    const need = target <= 32 ? 32 : 64;
+    try {
+      for (const size of (need === 32 ? [64, 32] : [64])) {
+        if (cache[size]) continue;
+        const source = size === 64 ? im : cache[64].canvas;
+        const cv = document.createElement('canvas'); cv.width = cols * size; cv.height = rows * size;
+        const c = cv.getContext('2d');
+        if (!c) return null;
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+        const srcSize = size * 2;
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          c.drawImage(source, x * srcSize, y * srcSize, srcSize, srcSize, x * size, y * size, size, size);
+        }
+        cache[size] = { canvas: cv, url: cv.toDataURL() };
+      }
+    } catch (_) { return null; } // 외부 이미지나 캔버스 제한이 있으면 원본 아틀라스를 그대로 쓴다
+    return cache[need].url;
+  }
+
   // cols·rows 는 manifest 에 크기가 없을 때의 기본값. 있으면 그림 크기(128px 칸)에서 읽는다 (Art.grid)
   function atlasIcon(artId, idx, cols, rows, px, cls = '') {
     if (idx < 0) return null;
@@ -109,7 +140,7 @@ const UI = (() => {
     s.setAttribute('aria-hidden', 'true');
     s.style.width = `${px}px`;
     s.style.height = `${px}px`;
-    s.style.backgroundImage = `url("${url}")`;
+    s.style.backgroundImage = `url("${smallAtlasUrl(artId, cols, rows, px) || url}")`;
     s.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
     s.style.backgroundPosition = `${xPct}% ${yPct}%`;
     return s;
@@ -119,8 +150,10 @@ const UI = (() => {
     '⚔': 'war', '☠': 'skull', '⚑': 'branch', '🏛': 'landmark',
     '📜': 'scroll', '🪶': 'feather', '🕊': 'feather', '⚠': 'warn', '🔒': 'lock', '★': 'star',
   };
+  const LOG_MARK_WORDS = { '☾': '밤', '☀': '아침', '✦': '결말' };
   function renderRichText(text, px = 14) {
-    const str = String(text || '');
+    // 저장된 소식도 같은 표기로 읽힌다. 로그 원문과 시뮬 상태는 바꾸지 않는다.
+    const str = String(text || '').replace(/^(\s*)([☾☀✦])\s*/, (_, space, mark) => `${space}[${LOG_MARK_WORDS[mark]}] `);
     const m = str.match(/^(\s*)(⚔|☠|⚑|🏛|📜|🪶|🕊|⚠|🔒|★)\s*(.*)$/);
     if (!m) return [document.createTextNode(str)];
     const ic = uiIcon(LEADING_EMOJI_MAP[m[2]], px, '', m[2]);

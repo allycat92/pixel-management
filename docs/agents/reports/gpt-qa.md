@@ -11451,3 +11451,10 @@ A 최대 실제 카드 별:  battle/R0 10 [9–12.6] (43); battle/R1 10 [10–13
 - `art-inbox 285efd9f723ce16f2ed95a978d61d1fd1ab08295`: 해방·패권 엔딩 삽화 2장과 [다섯 엔딩 비교](https://github.com/allycat92/pixel-management/blob/285efd9f723ce16f2ed95a978d61d1fd1ab08295/art/inbox/review/g76_compare2.png) 납품. 제패 견본 원본은 그대로.
 - 두 원본 모두 불투명 1536×864·48색. 공식 `process.py` 이벤트 처리로 480×270·48색 확인. 해방의 성문과 앞줄 늑대기, 패권의 문 앞 찢긴 늑대기와 골목을 떠나는 단원을 게임 크기로 확인했다.
 - 비교의 위는 구원·어둠·제패, 아래는 해방·패권. 변환 검수만 했으며 게임 코드·자산 등록은 하지 않았다. 세 장 등록과 최종 판정은 총괄에 넘긴다.
+
+## C37 — 기호 보기 작은 크기 가독성 (2026-12-08)
+
+- **전투:** 회화풍 상징물 뒤에 밝은 판을 깔고 팀색 테두리 안쪽으로만 잘랐다. 기존 역할 기호 폴백, 단계 점, 상태 칩은 그대로. **HUD·단추:** 기존 128px 아틀라스에서 칸별 64→32px 판을 런타임에 미리 만들고 화면 픽셀 수에 맞춰 재사용한다. 큰 표시·로드/캔버스 실패는 기존 경로. 게임 이미지 파일은 추가하지 않았다.
+- 소식·일지의 ☾/☀/✦는 화면에서 [밤]/[아침]/[결말], 충족 표시는 ◆, 영입 난이도의 빈 별은 □. 저장된 소식 원문이나 영입·전투 규칙은 안 바뀐다. 폰 상단바와 상태 칩 아틀라스는 범위 밖.
+- 1280×900, DPR 1, 새 브라우저 프로필로 전후 확인. 시드 37058 「고블린 무리 퇴치」: 같은 전투 관전 UI에 상징물 12종(아군 6·적 6) 검수용 편성을 넣어 비교, 전투 해시 3397936599 동일. 실제 HUD 15px 4개, 15/38px 캐시판·65px 원본 경로 확인. 일지 입력 3줄, D58 접수대 조건·별 표기 확인. 전후 캡처 8장(각 55KB 이하): [전투 전](shots/C37/before-battle.jpg)·[후](shots/C37/after-battle.jpg), [HUD 전](shots/C37/before-hud.jpg)·[후](shots/C37/after-hud.jpg), [일지 전](shots/C37/before-log.jpg)·[후](shots/C37/after-log.jpg), [접수대 전](shots/C37/before-recruit.jpg)·[후](shots/C37/after-recruit.jpg). 콘솔 오류 0.
+- `node --check` 변경 3파일·`git diff --check` 통과, `node tools/sim/battle.js 100` 불일치 0/400, 진형 405+81 통과, `node tools/fxpreview/check.js` 통과. `SIM_JSON=1 node tools/sim/bot.js 6 200 | md5sum` 여섯 관문 모두 기준과 같음(끔 `c2d43f76`, 자질 `343e3c10`, 굴림 pace `54ed40ed`, 둘 다 `22c8c681`, 전투 `79555ddd`, 전투 pace `a113fa70`).
