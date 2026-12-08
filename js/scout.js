@@ -107,13 +107,13 @@ Object.assign(Game, {
     const hi = this.scoutRankHi(), S = SCOUT_RULES.staff, top = [S.grade.home, S.grade.send, S.grade.hunt].reduce((a, t) => {
       const b = t && t[hi]; return b && (!this.scoutHuntOpen() ? t !== S.grade.hunt : true) ? Math.max(a, b[1]) : a;
     }, -1);
-    return [`랭크 ${RANKS[hi].name}`, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]}까지` : '스태프 — 랭크 E부터') : null].filter(Boolean).join(' · ');
+    return [`랭크 ${RANKS[hi].name}`, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]} 등급까지` : '스태프 — 랭크 E부터') : null].filter(Boolean).join(' · ');
   },
   // 잠긴 것 (회색 줄, §7.2 표시): 다음에 열리는 거점 수·대륙 수배·명인 스태프
   scoutLockedLines() {
     const hi = this.scoutRankHi(), R = SCOUT_RULES.rank, out = [];
     if (!this.scoutHuntOpen()) out.push(`대륙 수배 — 랭크 ${RANKS[R.huntAt].name}부터`);
-    if (this.state.staff && !this.scoutHuntOpen()) out.push(`명인 스태프 — 랭크 ${RANKS[R.huntAt].name} 대륙 수배부터`);
+    if (this.state.staff && !this.scoutHuntOpen()) out.push(`명인 스태프 — 대륙 수배(랭크 ${RANKS[R.huntAt].name})부터`);
     const next = R.sites.findIndex((n, i) => i > hi && n > R.sites[hi]);
     if (next > 0) out.push(`거점 ${R.sites[next]}곳 — 랭크 ${RANKS[next].name}부터`);
     return out;
@@ -180,16 +180,16 @@ Object.assign(Game, {
       staffRole: hunt ? null : T.staff || null, days, tier, feeMul: home || hunt ? 1 : 1 + R.regionFee.feeStep * Math.max(0, tier - 1),
       branches: provs.length, owner, door: d.door, why: d.why, extra };
   },
-  // 거점 줄 한 줄 (§7.7): 「궁수·마법사 · 의무관 잦음 · 엘프 신뢰 +1명 · 2일」, 멈춘 거점은 「멈춤: 교단 냉담」
+  // 거점 줄 한 줄 (§7.7): 「궁수·마법사 · 의무관 잦음 · 엘프 신뢰 +1명 · 2일」, 닫힌 거점은 「닫힘: 교단 냉담」
   // noDays: 날 수를 빼고 (화면 줄이 「n일 뒤 도착」을 따로 보일 때)
   scoutSiteLine(site, noDays) {
     const I = this.scoutSiteInfo(site), out = [];
-    if (I.door === 'stop') return `멈춤: ${I.why}`;
+    if (I.door === 'stop') return `닫힘: ${I.why}`;
     if (I.cls) out.push(I.cls.map((c) => CLASSES[c].name).join('·'));
     if (I.staffRole && this.state.staff) out.push(`${STAFF_ROLES[I.staffRole].name} 잦음`);
     if (I.door === 'perk') out.push(`${I.why} +${SCOUT_RULES.door.perkN}명`);
     if (I.branches >= SCOUT_RULES.regionFee.branchN) out.push(`지부 ${I.branches}곳 +1명`);   // 본거지 줄도 (본거지 지역의 지부는 본거지 거점에 묶임 — scoutSiteInfo)
-    if (I.feeMul !== 1) out.push(`값 ×${+I.feeMul.toFixed(2)} (먼 지역)`);
+    if (I.feeMul !== 1) out.push(`비용 ×${+I.feeMul.toFixed(2)} (먼 지역)`);
     if (!noDays) out.push(`${I.days}일`);
     return out.join(' · ');
   },
@@ -199,9 +199,9 @@ Object.assign(Game, {
     if (this.scoutSentThisWeek(site)) return '이번 주에는 이미 스카우트를 보냈습니다.';
     if (this.scoutPending(site)) return '스카우트가 아직 돌아오는 중입니다.';
     const I = this.scoutSiteInfo(site);
-    if (I.door === 'stop') return `멈춤: ${I.why}`;
+    if (I.door === 'stop') return `닫힘: ${I.why}`;
     const cap = this.scoutSiteCap();
-    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (랭크가 오르면 늘어남).`;
+    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (랭크가 오르면 늘어납니다).`;
     return '';
   },
   // 영웅 굴림 배율 (엔진 B 고리, §6.2·§7.4): 연고 세력 f 가 적대·멸망이면 그 세력 homeland 거점에서 0, 길드 평판 door.perkAt 이상이면 × door.heroMul, 아니면 1
@@ -369,7 +369,7 @@ Object.assign(Game, {
     gone.forEach((site) => {
       const nm = this.scoutRegionName(site);
       sc.st.closed = (sc.st.closed || 0) + 1;
-      this.log(`${nm} 지부가 닫혀 그 거점의 스카우트와 지원자를 잃었습니다.`, 'bad');
+      this.log(`${nm ? `${nm} 지부` : '지부'}가 닫혀 그 거점의 스카우트와 지원자를 잃었습니다.`, 'bad');
     });
   },
   // 하루 (nextDay, 날이 오른 뒤): 랭크 최고값, 닫힌 거점, 돌아온 스카우트·수배의 지원자, 기한이 지난 지원자 정리. 난수 없음 (지원자는 소금 주사위)
@@ -407,7 +407,7 @@ Object.assign(Game, {
         this.scoutAdd([p]);
       }
       const where = job.site === 'home' ? '' : ` (${this.scoutRegionName(job.site)})`;
-      this.log(`숙련병 스카우트가 돌아왔습니다${where}: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}${p.rival ? `(${p.rival.name}도 노림)` : ''}`).join(', ')} (Lv.${job.lv}, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
+      this.log(`숙련병 스카우트가 돌아왔습니다${where}: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}${p.rival ? `(${p.rival.name}도 노립니다)` : ''}`).join(', ')} (Lv.${job.lv} · ${this.scoutKeep() + 1}일 머묾).`, 'event');
       if (s.staff) this.staffScoutSend(job);   // (P1.5) send.p 확률로 스태프 카드 1장
       this.scoutReportHook('send', job.site, job.wk, job);   // (P2) 엔진 B
     });
@@ -426,7 +426,7 @@ Object.assign(Game, {
       out.push(p);
       this.scoutAdd([p]);
     }
-    this.log(`대륙 수배가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}(${UNIT_RULES.grades[this.gvIndex(p.gv)][0]})${p.rival ? ` — ${p.rival.name}도 노림` : ''}`).join(', ')} (Lv.${job.lv}, 뒷조사 끝남, 도착한 날 포함 ${this.scoutKeep() + 1}일 머묾).`, 'event');
+    this.log(`대륙 수배가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}(${UNIT_RULES.grades[this.gvIndex(p.gv)][0]})${p.rival ? ` · ${p.rival.name}도 노립니다` : ''}`).join(', ')} (Lv.${job.lv} · 뒷조사 끝남 · ${this.scoutKeep() + 1}일 머묾).`, 'event');
     if (s.staff) this.staffScoutHunt(job);
     this.scoutReportHook('hunt', 'hunt', job.wk, job);
   },
@@ -493,7 +493,7 @@ Object.assign(Game, {
     p.shown = p.traits.length;
     this.scoutState().st.inspect += cost;
     const t = p.traits.map((k) => TRAITS[k] ? TRAITS[k].name : k);
-    this.log(`${p.name}${josa(p.name, '을', '를')} 뒷조사했습니다: 성장률 ${UNIT_RULES.grades[this.gvIndex(p.gv)][0]}(${p.gv})${t.length ? ` · ${t.join(' · ')}` : ''}. 호가 ${this.prospectAsk(p)}. (-${cost} 금화)`);
+    this.log(`${p.name}${josa(p.name, '을', '를')} 뒷조사했습니다: 성장률 ${UNIT_RULES.grades[this.gvIndex(p.gv)][0]}(${p.gv})${t.length ? ` · ${t.join(' · ')}` : ''} / 호가 ${this.prospectAsk(p)} (-${cost} 금화)`);
     this.saveManagement();
     return p;
   },
@@ -569,8 +569,8 @@ Object.assign(Game, {
     const role = this.staffRoleOf(fac);
     if (!this.staffOn() || !role || !this.staffLive(role)) return null;
     const R = STAFF_ROLES[role], p = this.state.staff[role], f = FACILITIES[fac].name;
-    if (!this.staffSeatOpen(role)) return { role, kind: 'closed', text: `${f}${josa(f, '을', '를')} 지으면 ${R.name}${josa(R.name, '을', '를')} 둘 수 있음` };
-    if (!p) return { role, kind: 'empty', text: `${R.name} 자리 비어 있음` };
+    if (!this.staffSeatOpen(role)) return { role, kind: 'closed', text: `${f}${josa(f, '을', '를')} 지으면 ${R.name}${josa(R.name, '을', '를')} 고용할 수 있습니다` };
+    if (!p) return { role, kind: 'empty', text: `${R.name} 자리가 비어 있습니다` };
     return { role, kind: 'on', text: `상주: ${R.name} ${this.staffName(role, p.name)} · ${STAFF_GRADES[p.g]} · 주급 ${p.wage} · ${this.staffText(role, p.g)}` };
   },
 
@@ -638,7 +638,7 @@ Object.assign(Game, {
     c.until = this.scoutWeekEnd() + this.staffFx('secretary', 'hold');
     this.staffAddCard(c);
     const R = STAFF_ROLES[c.role], f = FACILITIES.tavern.name;
-    this.log(`${f}에 ${R.name} 후보 ${c.name}${josa(c.name, '이', '가')} 찾아왔습니다 (${FACILITIES[R.fac].name} · ${this.staffBand(c).text}).`);
+    this.log(`${f}에 ${R.name} 후보 ${c.name}${josa(c.name, '이', '가')} 찾아왔습니다 (${R.fac === 'tavern' ? '' : `${FACILITIES[R.fac].name} · `}${this.staffBand(c).text}).`);
     return c;
   },
   // 숙련병 스카우트가 돌아올 때 (scoutDaily): send.p 확률로 grade.send 띠의 카드 1장. 남은 날 = 도착 + scoutKeep()
@@ -752,7 +752,7 @@ Object.assign(Game, {
     });
     s.gold -= paid;
     st.staffPay = (st.staffPay || 0) + paid;
-    if (paid) this.log(`스태프 주급 ${paid} 지급.`);
+    if (paid) this.log(`스태프 주급 ${paid}금화를 지급했습니다.`);
     return paid;
   },
 });
@@ -766,7 +766,7 @@ Object.assign(Game, {
 //   소문 대장 넷 (capScout.keys): checkCaptains 가 조건 충족 날 cs.ready 를 적고 'challenge' 에 머문다 → 그 1장 지역 거점 숙련병 스카우트 0.5 ·
 //     대륙 수배 0.6 · 본거지 주간 목록 0.15 (연고 세력 적대·멸망이면 그 지역 거점 0), 보장 capScout.pityWk 번째 주간 목록 (기본 2). 찾으면 cs.found = 날 →
 //     (P2 측정 12-08 기본값: 지역 거점 0.8 · 대륙 수배 0.8 · 주간 목록 0.2 — SCOUT_RULES.capScout)
-//     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 이야기 (js/captains.js capEventStep).
+//     다음 checkCaptains 가 지금 줄 그대로 'pursuing'·소개 대화, 그 뒤 영입 시험 (js/captains.js capTrialDaily, §6.4.2 — mode 'story' 면 옛 영입 이야기 capEventStep).
 //   상태: s.scout.wait = { heroes: { key: 본 주간 목록 수 }, caps: { key: 본 주간 목록 수 } } · s.scout.news = [{ t: 'hero'|'cap', key, src, site, day, text, pity }] (보고서 금테 줄, 최근 newsMax)
 // 난수: 모두 소금 주사위 — 영웅 굴림 0x68726f, 대장 굴림 0x636170 (Stats.mix(unitSalt, 꼬리표, 보고서 종류, 주, 거점, 번호)). 세계 난수·s.nextId 는 makeHero 의 id 말고 안 씀
 const SCOUT_SPECIAL = { hero: 0x68726f, heroMake: 0x686d6b, cap: 0x636170, src: { home: 0, send: 1, hunt: 2 }, newsMax: 8 };
@@ -867,7 +867,7 @@ Object.assign(Game, {
     delete wait.heroes[key];
     s.recruits.unshift(m);
     const from = pity ? '길드 접수대' : this.scoutNewsFrom(src, site);
-    const verb = from === '길드 접수대' || from === '대륙 수배' ? `${from}에 소문이 들어왔습니다` : `${from}가 소문을 들고 왔습니다`;
+    const verb = from === '길드 접수대' || from === '대륙 수배' ? `${from}에 소문이 들어왔습니다` : `${from}${josa(from, '이', '가')} 소문을 들고 왔습니다`;
     this.scoutNews({ t: 'hero', key, src, site, day: s.day, pity: pity ? 1 : 0, text: `${verb} — 「${h.title}」 ${h.name}${josa(h.name, '이', '가')} 길드를 찾고 있습니다.` });
     const st = this.scoutState().st;
     st.heroFound = (st.heroFound || 0) + 1;
@@ -893,7 +893,7 @@ Object.assign(Game, {
     cs.found = s.day;
     if (pity) cs.pity = 1;
     delete wait.caps[key];
-    const why = { frostjarl: '길드의 겨울 수호 이야기를 들었다는', khan: '부족들 사이에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
+    const why = { frostjarl: '길드의 겨울 파수 이야기를 들었다는', khan: '초원에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
       mooncaller: '숲까지 들려온 길드의 이야기를 듣고 길을 나섰다는', inquisitorlord: '길드의 방첩 솜씨를 눈여겨보고 있다는' }[key] || '길드의 이야기를 들었다는';
     const from = pity ? '길드 접수대' : this.scoutNewsFrom(src, site);   // 영웅 소식과 같은 이름 (본거지 스카우트 · ○○ 지부 스카우트)
     const text = `${from} — 「${C.title}」 ${C.name}${josa(C.name, '이', '가')} ${why} 소문입니다.`;
@@ -904,10 +904,11 @@ Object.assign(Game, {
     return key;
   },
   // ───────── 화면 전용 읽기 (P2 화면, 상태를 바꾸지 않음) ─────────
-  // 접수대 탭 배지·HUD 「모집 n명」 (한 곳에서 셈): 특별 용병·정예 + 지원자 + 올라갈 수 있는 스태프 카드 + 갈림길에서 맞이하길 기다리는 대장. 끈 판은 s.recruits 만
+  // 접수대 탭 배지·HUD 「모집 n명」 (한 곳에서 셈): 특별 용병·정예 + 지원자 + 올라갈 수 있는 스태프 카드 + 갈림길에서 맞이하길 기다리는 대장
+  // + (영입 시험, §6.4.2) 마지막 시험을 통과했고 입단 준비금만 남은 대장 (금화 충분할 때 — 준비금 기본 0 이면 늘 0). 끈 판은 s.recruits 만
   recruitBoardCount() {
     const s = this.state;
-    return s.recruits.length + this.scoutCount() + this.staffCardCount() + (this.capEventOn() ? this.capEventHeld().length : 0);
+    return s.recruits.length + this.scoutCount() + this.staffCardCount() + (this.capEventOn() ? this.capEventHeld().length + this.capTrialFeeDue().length : 0);
   },
   // 소문을 쫓는 영웅의 보장 날 (가장 이른 영웅 — 그 주 본거지 주간 목록에 맨 위로 나옴). 없으면 null
   heroPityDays() {
@@ -920,14 +921,15 @@ Object.assign(Game, {
   scoutNewsFav(x) {
     return !!(x && x.t === 'hero' && x.src === 'send' && !x.pity && this.heroFavRegions(x.key).includes(this.scoutSiteRegion(x.site)));
   },
-  // 갈림길 무리 (「이 대장을 맞이하기」 — 멈춘 대장과 그 맞수 가운데 영입 이야기 중인 대장, 한 무리씩)
+  // 갈림길 무리 (「이 대장을 맞이하기」 — 멈춘 대장과 그 맞수 가운데 영입 이야기 중인 대장, 한 무리씩).
+  // 영입 시험 (§6.4.2): 멈춘(마지막 시험을 통과한) 대장만 — 시험이 안 끝난 맞수는 고를 수 없다
   capEventForks() {
-    const seen = new Set(), out = [];
+    const seen = new Set(), out = [], caps = this.state.captains || {}, trial = this.capTrialOn();
     this.capEventHeld().forEach((k) => {
       if (seen.has(k)) return;
       const g = [k, ...this.capEventRivals(k)].filter((x, i, a) => a.indexOf(x) === i);
       g.forEach((x) => seen.add(x));
-      out.push(g);
+      out.push(trial ? g.filter((x) => caps[x].hold) : g);
     });
     return out;
   },
@@ -941,12 +943,12 @@ Object.assign(Game, {
     if (site) return `숙련병 스카우트 거점 「${name}」 — ${this.scoutSiteLine(reg)}`;
     return `지부를 열면 「${name}」${josa(name, '이', '가')} 숙련병 스카우트 거점이 됩니다${what ? ` — ${what}` : ''}`;
   },
-  // 대장 현황판 한 줄 (조건 충족·발견 대기): 「조건 충족 — 서리 변경 스카우트에서 소문을 찾는 중 (늦어도 n일 뒤)」
+  // 대장 현황판 한 줄 (조건 충족·발견 대기): 「조건 충족 — 서리 변경 거점·대륙 수배에서 소문을 찾는 중 (늦어도 n일 뒤)」
   capScoutLine(key) {
     const cs = this.state.captains[key];
     if (!this.scoutOn() || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';
     const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((this.scoutWait().caps[key]) || 0));
     const days = this.daysToPayday() + 7 * (left - 1);
-    return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 스카우트에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;
+    return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 거점·대륙 수배에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;
   },
 });

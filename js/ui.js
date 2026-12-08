@@ -603,20 +603,20 @@ const UI = (() => {
     const origin = Game.scoutRegionName(p.origin);
     const bandTitle = p.known
       ? `성장률 ${G[band.lo][0]} (${p.gv}) — 뒷조사로 확인한 값`
-      : `성장률 띠 ${band.text} — 진짜 등급은 이 안 어딘가에 있습니다 (늘 품음). 뒷조사하면 한 글자로 좁혀집니다`;
+      : `성장률 띠 ${band.text} — 진짜 등급은 이 안에 있습니다. 뒷조사하면 한 글자로 좁혀집니다`;
     const bandChip = el('span', { class: `chip band ${p.known ? 'known' : ''}`, title: bandTitle },
       el('span', { class: 'band-k', text: '성장' }), gradeText(band.lo), band.hi !== band.lo ? '~' : null, band.hi !== band.lo ? gradeText(band.hi) : null,
       p.known ? el('span', { class: 'muted', text: `·${p.gv}` }) : null);
     const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: describeTrait(k, bm) }, traitIcon(k, 14), TRAITS[k].name));
     for (let i = 0; i < tr.hidden; i++) traitChips.push(el('span', { class: 'trait trait-hidden', title: '숨은 특성 — 뒷조사하면 보입니다', text: '?' }));
     const caps = Game.prospectClashes(p);
-    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셈)' },
+    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셉니다)' },
       uiIcon('warn', 13, '', '⚠'), ` ${caps.map((c) => c.name).join('·')}${josa(caps[caps.length - 1].name, '과', '와')} 상극`) : null;
     const rival = p.rival ? el('div', { class: 'small bad prospect-rival' }, uiIcon('war', 13, '', '⚔'), ` ${p.rival.name}도 노림 · ${Math.max(0, p.rival.until - s.day + 1)}일`) : null;
     const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${p.until}일째까지 영입할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
     const toggle = () => { if (prospectOpen.has(p.key)) prospectOpen.delete(p.key); else prospectOpen.add(p.key); Game.emit(); };
     const btnIns = p.known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
-      title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내리고 좋으면 오름)',
+      title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내려가고 좋으면 올라갑니다)',
       onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
     const btnHire = el('button', { class: 'btn primary small', disabled: full || s.gold < ask ? 'disabled' : null,
@@ -627,7 +627,7 @@ const UI = (() => {
       const m = Game.prospectPreview(p), statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
       more = el('div', { class: 'prospect-body' },
         // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
-        p.known ? null : el('div', { class: 'small muted prospect-note', text: `성장률 범위(띠) ${band.text} 안에 진짜 등급이 있습니다. 「?」는 숨은 특성입니다. 뒷조사(${insCost}): 성장률을 한 글자로 좁히고 숨은 특성을 열며, 호가를 실제 몸값으로 바꿉니다(오르거나 내림).` }),
+        p.known ? null : el('div', { class: 'small muted prospect-note', text: `진짜 등급은 띠 ${band.text} 안에 있고 「?」는 숨은 특성입니다. 뒷조사(${insCost})는 성장률을 한 글자로 좁히고 숨은 특성을 열어, 호가를 실제 몸값으로 바꿉니다 (오를 수도, 내릴 수도).` }),
         el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
         el('div', { class: 'stats' },
           statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
@@ -645,9 +645,9 @@ const UI = (() => {
             el('span', { class: 'prospect-more', text: open ? ' ▴' : ' ▾' })),
           el('div', { class: 'small muted prospect-sub' },
             // (P2) 출처 꼬리표: 대륙 수배(다 공개) · 지부 거점 숙련병 스카우트 (본거지·신병은 없음)
-            p.src === 'hunt' ? el('span', { class: 'tag src-tag hunt', title: '대륙 수배 — 성장률 best-of-2 · 처음부터 다 공개', text: '대륙 수배' })
+            p.src === 'hunt' ? el('span', { class: 'tag src-tag hunt', title: '대륙 수배 — 성장률을 두 번 굴려 좋은 쪽 · 처음부터 다 공개', text: '대륙 수배' })
               : p.src === 'send' && p.site && p.site !== 'home' ? el('span', { class: 'tag src-tag', title: `${Game.scoutRegionName(Game.scoutSiteRegion(p.site))} 지부 숙련병 스카우트`, text: '지부' }) : null,
-            `Lv ${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}`),
+            `Lv.${p.level} ${vet ? '숙련' : '신병'}${origin ? ` · ${origin}` : ''}${branch ? ` · ${branch}` : ''}`),
           el('div', { class: 'prospect-chips' }, bandChip, ...traitChips))),
       clash, rival,
       el('div', { class: 'prospect-foot' },
@@ -661,7 +661,7 @@ const UI = (() => {
 
   // ───────── 길드 스태프 카드 (s.staff 판만, docs/plans/2026-12-07_scouting_recruit.md §5.6 ②, P1.5) ─────────
   // 지원자 압축 카드 꼴, 약 90px: [얼굴 + 시설 그림] 「사범 도린 · 훈련장 · 발렌 출신」 / 등급 띠 + 효과 / 「계약 500 · 주급 50–200 · 5일 남음」 [뒷조사] [훈련장에 고용].
-  // 교체면 맨 위 「지금: 사범 보라(견습) → 견습~숙련」. 시설 0단계면 고용이 꺼지고 「훈련장을 지으면 고용할 수 있음」. 화면은 Game.staff* (보이는 값)만 읽는다 — 진짜 등급은 뒷조사 전에는 띠뿐
+  // 교체면 맨 위 「지금: 사범 보라(견습) → 견습~숙련」. 시설 0단계면 고용이 꺼지고 「훈련장을 지으면 고용할 수 있습니다」. 화면은 Game.staff* (보이는 값)만 읽는다 — 진짜 등급은 뒷조사 전에는 띠뿐
   function staffRow(c) {
     const s = Game.state, R = STAFF_ROLES[c.role], fac = FACILITIES[R.fac].name;
     const band = Game.staffBand(c), ask = Game.staffAsk(c), wr = Game.staffWageRange(c), left = Game.staffDaysLeft(c);
@@ -679,7 +679,7 @@ const UI = (() => {
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
     const flat = cur && !Game.staffCardUp(c);
     const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small`, disabled: !open || s.gold < ask ? 'disabled' : null,
-      title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (환불 없음)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
+      title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
       icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
@@ -696,7 +696,7 @@ const UI = (() => {
             c.site && c.site !== 'hunt' && Game.scoutSiteInfo(c.site).staffRole === c.role ? el('span', { class: 'tag src-tag spec', title: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 거점은 ${R.name} 후보가 잦습니다`, text: `${Game.scoutRegionName(Game.scoutSiteRegion(c.site))} 특기` }) : null))),
       // 효과 글은 얼굴 칸 아래까지 전체 폭 (360px 에서도 한두 줄)
       el('div', { class: 'small staff-fx-text', text: Game.staffCardText(c) }),
-      open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있음` }),
+      open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있습니다` }),
       el('div', { class: 'prospect-foot' },
         el('div', { class: 'prospect-price small' },
           el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
@@ -1611,7 +1611,7 @@ const UI = (() => {
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
-            `지부 ${Object.keys(s.branches).length}곳 · 모집 ${Game.recruitBoardCount()}명`,
+            `지부 ${Object.keys(s.branches).length}곳 · ${s.scoutRule ? '접수대' : '모집'} ${Game.recruitBoardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
@@ -1635,7 +1635,7 @@ const UI = (() => {
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
           hudCard('정산 예정', `${snap.daysToPayday}일 남음`, paySub, deficit > 0 ? 'bad' : '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', snap.calamity ? `재앙: ${FACTIONS[snap.calamity].short}` : `전쟁 ${snap.wars}건`,
-            snap.calamity ? '세력 탭에서 최종 결전 확인' : `지부 ${snap.branches}곳 · 모집 ${snap.recruits}명`,
+            snap.calamity ? '세력 탭에서 최종 결전 확인' : `지부 ${snap.branches}곳 · ${s.scoutRule ? '접수대' : '모집'} ${snap.recruits}명`,
             snap.calamity ? 'bad' : snap.wars ? 'warn' : '', 'factions', uiIcon(snap.calamity ? 'skull' : 'landmark', 15, '', snap.calamity ? '☠' : '🏛')));
       }
     }

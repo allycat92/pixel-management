@@ -561,7 +561,8 @@ const U = {
     const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
       'staffScoutHome', 'staffScoutSend', 'makeStaffCard', 'staffInspect', 'scoutHireStaff', 'staffPayday', 'staffAsk', 'staffBand',   // (P1.5) 길드 스태프
       'scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'staffScoutHunt', 'scoutSpecials', 'scoutHeroRoll', 'scoutHeroFound', 'capScoutRoll', 'capEventStep', 'capEventJoin',
-      'staffWeekly', 'staffDismiss'];   // (P2) 대륙 수배·경쟁·영웅·소문 대장·대장 영입 이벤트·관리인·봇 스태프 줄이기
+      'staffWeekly', 'staffDismiss',   // (P2) 대륙 수배·경쟁·영웅·소문 대장·대장 영입 이벤트·관리인·봇 스태프 줄이기
+      'capTrialWin', 'capTrialDaily', 'capTrialHit', 'capTrialPay'];   // (§6.4.2) 대장 영입 시험
     const game = (script, scoutBot, days, watch) => {
       let G = null, ctx = null, calls = 0;
       const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0, staffHires: 0, capStory: 0, called: {} };
@@ -653,10 +654,12 @@ const U = {
     check(JR && JR.bot === 'rich' && JR.n.branch >= 1 && JR.branches >= 1 && JR.n.sendFar >= 1 && JR.n.hunt >= 1 && JR.sites >= 2,
       'scout: rich bot opens branches, sends scouts to branch sites and posts continent searches', JSON.stringify(JR && { n: JR.n, branches: JR.branches, sites: JR.sites }));
     check(!Object.keys(RI.st.rnd).length, 'scout: no Math.random in P2 scout functions (hunt, rivals, hero / rumour rolls, captain events) during the rich game', JSON.stringify(RI.st.rnd));
-    check(['scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'scoutSpecials', 'capEventStep'].every((f) => RI.st.called[f] > 0), 'scout: the rich game reaches the watched P2 functions', JSON.stringify(RI.st.called));
+    check(['scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'scoutSpecials', 'capTrialDaily', 'capTrialWin', 'capTrialHit'].every((f) => RI.st.called[f] > 0), 'scout: the rich game reaches the watched P2 functions', JSON.stringify(RI.st.called));
     check(JR && JR.staff && JR.staff.maxN <= 7, 'scout: rich bot staff cap 7', JR && JR.staff && String(JR.staff.maxN));
     check(A.st.capStory === 0 && RI.st.capStory === 0, 'scout: no capStory recruitment contract on the board or out on a mission in scouting games', `${A.st.capStory} / ${RI.st.capStory} days`);
-    check(JR && JR.capEvent.joined >= 1 && JR.capEvent.days.every((d) => d >= 7), 'scout: captains join through recruitment events (first + gap ≥ 7 days after pursuing)', JSON.stringify(JR && JR.capEvent));
+    // (§6.4.2) 영입 시험: 멈춤 없는 합류는 모두 마지막 시험을 통과한 날 (jAt === tClr), 방문 → 합류 최소 2일 (단계는 하루에 하나), 60일 넘게 열린 시험 없음
+    check(JR && JR.capEvent.mode === 'trial' && JR.capEvent.joined >= 1 && JR.capEvent.same + JR.capEvent.heldJoin.length === JR.capEvent.joined && JR.capEvent.days.every((d) => d >= 2) && JR.capEvent.stuck === 0,
+      'scout: captains join on the day they clear the final recruitment trial', JSON.stringify(JR && JR.capEvent));
     {
       const store = new Map();
       RI.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
@@ -675,7 +678,9 @@ const U = {
     }
     const RJ = game(SCOUT, 'rich', 200, false);
     check(JSON.stringify(RJ.r) === JSON.stringify(RI.r), 'scout: the same seed twice gives the same rich game');
-    out.push(`rich: branches ${JR.branches} · sites ${JR.sites} · sendFar ${JR.n.sendFar} · hunt ${JR.n.hunt} · hero found ${JR.hero.found} · cap joins ${JR.capEvent.joined} · gold ${RI.r.gold}`);
+    const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : '-'; };
+    out.push(`rich: branches ${JR.branches} · sites ${JR.sites} · sendFar ${JR.n.sendFar} · hunt ${JR.n.hunt} · hero found ${JR.hero.found} · cap joins ${JR.capEvent.joined}`
+      + ` (trial median ${med(JR.capEvent.days)}d · relaxed wins ${JR.capEvent.rx}/${JR.capEvent.wins} · fails ${JR.capEvent.fails}) · gold ${RI.r.gold}`);
     // 7. (P2) fillr 봇: 채우기·다시 수소문만
     const FR = game(SCOUT, 'fillr', 120, false), JFR = FR.r.scout;
     check(JFR && JFR.bot === 'fillr' && JFR.n.send === 0 && JFR.n.inspect === 0 && JFR.swap === 0 && JFR.n.branch === 0 && JFR.n.fill >= 5, 'scout: fillr bot only fills and re-searches', JSON.stringify(JFR && JFR.n));
