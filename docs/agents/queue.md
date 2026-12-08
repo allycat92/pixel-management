@@ -21,7 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Grok | `L3-trial-before-lines` | **READY — 고쳐 씀 (12-08)** | 주인이 L1 검수에서 장 시작 글을 직접 고치기로 해 따로 쓰는 `trialBefore` 는 없앰 → **대장 30명 장 글 앞뒤 어긋남 찾기, 목록만**(다른 적·사람 말함, 「~하자/~해 줘」 흐림, 말투 섞임, 정본 표기) (`tasks/L3-trial-before-lines.md`) |
+| Grok | `L3-trial-before-lines` | **REVIEW (12-08)** — 대장 30명 장 글 앞뒤 어긋남 목록 42줄(1 앞뒤 10 · 2 누가 하는지 29 · 3 말투 5 · 4 정본 2, ⚠ 23줄), 게임 브랜치 `bb617ccb` 기준, 보고 커밋 `a88f612e` (`agent/grok`) | **목록만**(글 새로 쓰지 않음). 주인 L1 2차 검수본 `L1-trial-lines-final.json` 의 `textEdits` 21건을 반영한 글로 읽고, 고친 21줄은 표에서 뺌. 표 → `reports/grok.md` `## L3`. 고칠지는 주인·총괄이 정함 (`tasks/L3-trial-before-lines.md`) |
 | Grok | `L2-scout-text-polish` | **총괄 채택 (12-08) — 반영은 대장 영입 시험 합친 뒤** | `agent/grok` `959ba46` 46건(표 40 + 6). 확신 높은 줄은 그대로, ⚠ 15줄은 넣을 때 총괄이 고름. 시험 글로 바뀌는 자리(「출격 없음」·「영입 이야기 n/n」)는 시험 합침에서 같이 (`tasks/L2-scout-text-polish.md`) |
 | Grok | `L1-captain-trial-lines` | **주인 통과 (12-08 「2차본 정도면 허용범위 안이야. 통과.」) — 반영은 대장 영입 시험 합친 뒤** | 승인본 `reports/data/L1-trial-lines-final.json`(대장 30명 trial 60줄·relax·fail + 기존 장 글 고침 21곳 textEdits)·`.md`(주인이 본 꼴). 총괄이 `chapters[i].trialLine`·`trialRelax`·`trialFail` 로 넣음 (`tasks/L1-captain-trial-lines.md`) |
 | GPT | `D28-cap-trial-verify` | **대기 — 대장 영입 시험 합친 뒤 READY** | 대장 영입 시험 48판 짝 독립 재측정: 관문 md5 여섯·새 스카우트 지문, §13 새 선(방문→합류 중앙·p90, 같은 날 합류, 넓힘 몫, 막힌 시험), D60·D61–120·D120 합류, 구원 날 — 총괄 수와 다른 선만 따로 (`tasks/D28-cap-trial-verify.md`) |
