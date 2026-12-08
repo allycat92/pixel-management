@@ -786,7 +786,7 @@ function run(seed, days, mode, opts = {}) {
       capEvent: { held: G.capEventHeld().length, pursued: Object.values(s.captains || {}).filter((c) => c.pAt != null).length,
         joined: Object.values(s.captains || {}).filter((c) => c.jAt != null).length, days: Object.values(s.captains || {}).filter((c) => c.jAt != null).map((c) => c.jAt - c.pAt),
         // (§6.4.2 영입 시험) mode · same 멈춤 없이 통과한 날 합류 · heldJoin [합류 − 통과] (갈림길에서 멈췄던 대장) · steps 통과 단계 · wins 센 승리 · rx 넓힘으로 센 승리 ·
-        // rxStep 넓힘 승리로 끝난 단계 · fails 마지막 시험 실패 (failD 그 가운데 전사) · stuck 판 끝 60일 넘게 열린 단계 · fee 낸 준비금 · phase { key: [pAt, jAt] }
+        // rxStep 넓힘 승리로 끝난 단계 · fails 마지막 시험 실패 (failD 그 가운데 이겼지만 쓰러진 단원 — test.noDown) · stuck 판 끝 60일 넘게 열린 단계 · fee 낸 준비금 · phase { key: [pAt, jAt] }
         ...(() => { const T = Object.entries(s.captains || {}).filter(([, c]) => c.tAt != null), sum = (f) => T.reduce((a, [, c]) => a + (c[f] || 0), 0);
           return { mode: G.capTrialOn() ? 'trial' : 'story', same: T.filter(([, c]) => c.jAt != null && c.jAt === c.tClr && c.tH == null).length,
             heldJoin: T.filter(([, c]) => c.jAt != null && c.tH != null).map(([, c]) => c.jAt - c.tClr),
