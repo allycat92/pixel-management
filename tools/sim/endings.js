@@ -30,6 +30,9 @@
 //     수소문·스카우트·영입·카드 펼침이 Math.random 을 부르지 않음(호출 수 감시), 같은 시드 두 번 같은 결과, 끈 판(시험판 조합)에는 s.scout·JSON scout 가 없음.
 //     (P1.5 길드 스태프) base 봇 판에 s.staff·JSON scout.staff, 스태프 카드·뒷조사·고용·정산 함수도 Math.random 없음, 고용 수 = JSON hires, 봇 상한·효과 있는 역할·열린 자리만,
 //     저장 왕복에 s.staff 그대로, 스태프만 끈 짝 (c0, {"on":true,"staff":{"on":false}}) 은 스카우팅 판이지만 s.staff·scout.staff 가 없음
+//     (P2) rich 봇 판 (200일): 지부·지부 거점 스카우트·대륙 수배가 실제로 일어나고, 그동안 P2 함수(대륙 수배·경쟁·영웅/소문 대장 굴림·영웅 찾음·대장 영입 이벤트·관리인)도
+//     Math.random 을 부르지 않음, 스태프 상한 7, 게시판·출격에 capStory 영입 의뢰가 한 번도 없음, 같은 시드 두 번 같은 결과, 저장 왕복에 s.scout(지부 거점·소문·대기)·s.branches 그대로,
+//     전속상인 명인이 있어도 shopMaxTier(의뢰 전리품 등급)는 그대로이고 상점 shopTierShown 만 +1 (보상 인상 금지), fillr 봇은 스카우트·교체 없이 채우기
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -556,11 +559,15 @@ const U = {
     const C0 = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true,"staff":{"on":false}};\n`);   // (P1.5) 스태프만 끈 짝
     const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
     const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
-      'staffScoutHome', 'staffScoutSend', 'makeStaffCard', 'staffInspect', 'scoutHireStaff', 'staffPayday', 'staffAsk', 'staffBand'];   // (P1.5) 길드 스태프
+      'staffScoutHome', 'staffScoutSend', 'makeStaffCard', 'staffInspect', 'scoutHireStaff', 'staffPayday', 'staffAsk', 'staffBand',   // (P1.5) 길드 스태프
+      'scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'staffScoutHunt', 'scoutSpecials', 'scoutHeroRoll', 'scoutHeroFound', 'capScoutRoll', 'capEventStep', 'capEventJoin',
+      'staffWeekly', 'staffDismiss'];   // (P2) 대륙 수배·경쟁·영웅·소문 대장·대장 영입 이벤트·관리인·봇 스태프 줄이기
     const game = (script, scoutBot, days, watch) => {
       let G = null, ctx = null, calls = 0;
-      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0, staffHires: 0 };
+      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0, staffHires: 0, capStory: 0, called: {} };
       const r = run(1000, days, 'all', { script, scoutBot, resolve: 'roll',
+        // (P2) 게시판·출격 중 capStory 영입 의뢰 (스카우팅 판은 대장 영입 이벤트 — 한 번도 없어야 함)
+        onDay(g) { if (g.state.scoutRule && (g.state.contracts.some((c) => c.capStory) || g.state.missions.some((mi) => mi.contract.capStory))) st.capStory++; },
         onStart(g, c) {
           G = g; ctx = c;
           if (!watch) return;
@@ -572,6 +579,7 @@ const U = {
               const c0 = calls, p = name === 'scoutHire' ? JSON.parse(JSON.stringify(this.scoutFind(a[0]) || null)) : null;
               const out = f.apply(this, a);
               st.fnCalls++;
+              st.called[name] = (st.called[name] || 0) + 1;
               if (name === 'scoutHireStaff' && out) st.staffHires++;
               if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0;
               if (p && out) {
@@ -640,6 +648,37 @@ const U = {
     const Z = game(C0, 'base', 60, false);
     check(Z.G.state.scoutRule === 1 && !('staff' in Z.G.state) && Z.r.scout && !('staff' in Z.r.scout) && Z.G.paydayTotal() === Z.G.weeklyWageTotal() + Z.G.weeklyUpkeepTotal() + Z.G.backPayTotal(),
       'scout: the staff-off pair (c0) is a scouting game without s.staff or scout.staff');
+    // 6. (P2) rich 봇 200일 (§10.2 ⑤): 지부·지부 거점 스카우트·대륙 수배, 세계 난수 없음, 스태프 상한 7, capStory 의뢰 0, 결정성, 저장 왕복
+    const RI = game(SCOUT, 'rich', 200, true), sr = RI.G.state, JR = RI.r.scout;
+    check(JR && JR.bot === 'rich' && JR.n.branch >= 1 && JR.branches >= 1 && JR.n.sendFar >= 1 && JR.n.hunt >= 1 && JR.sites >= 2,
+      'scout: rich bot opens branches, sends scouts to branch sites and posts continent searches', JSON.stringify(JR && { n: JR.n, branches: JR.branches, sites: JR.sites }));
+    check(!Object.keys(RI.st.rnd).length, 'scout: no Math.random in P2 scout functions (hunt, rivals, hero / rumour rolls, captain events) during the rich game', JSON.stringify(RI.st.rnd));
+    check(['scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'scoutSpecials', 'capEventStep'].every((f) => RI.st.called[f] > 0), 'scout: the rich game reaches the watched P2 functions', JSON.stringify(RI.st.called));
+    check(JR && JR.staff && JR.staff.maxN <= 7, 'scout: rich bot staff cap 7', JR && JR.staff && String(JR.staff.maxN));
+    check(A.st.capStory === 0 && RI.st.capStory === 0, 'scout: no capStory recruitment contract on the board or out on a mission in scouting games', `${A.st.capStory} / ${RI.st.capStory} days`);
+    check(JR && JR.capEvent.joined >= 1 && JR.capEvent.days.every((d) => d >= 7), 'scout: captains join through recruitment events (first + gap ≥ 7 days after pursuing)', JSON.stringify(JR && JR.capEvent));
+    {
+      const store = new Map();
+      RI.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+      const keep = JSON.stringify([sr.scout, sr.branches, sr.staff]);
+      check(reload(RI.G) && JSON.stringify([RI.G.state.scout, RI.G.state.branches, RI.G.state.staff]) === keep, 'scout: save / load round trip keeps s.scout (sites, news, waits), s.branches and s.staff');
+    }
+    // 전속상인 명인: 상점 최대 등급만 +1, 의뢰 전리품 등급 shopMaxTier 는 그대로 (§13 — 보상 인상 금지)
+    {
+      const G = RI.G, s2 = G.state, keep = s2.staff.merchant, t0 = G.shopMaxTier(), f0 = s2.facilities.forge;
+      s2.facilities.forge = Math.max(1, f0);
+      s2.staff.merchant = { name: '시험', look: {}, g: 2, wage: 550, origin: null, day: s2.day, from: 'home' };
+      const t1 = G.shopMaxTier(), shown = G.shopTierShown();
+      if (keep) s2.staff.merchant = keep; else delete s2.staff.merchant;
+      s2.facilities.forge = f0;
+      check(t1 === G.shopMaxTier() && shown === Math.min(5, t1 + 1), 'scout: merchant master raises only the shop tier (shopTierShown), not shopMaxTier (contract loot tier)', `${t0}/${t1}/${shown}`);
+    }
+    const RJ = game(SCOUT, 'rich', 200, false);
+    check(JSON.stringify(RJ.r) === JSON.stringify(RI.r), 'scout: the same seed twice gives the same rich game');
+    out.push(`rich: branches ${JR.branches} · sites ${JR.sites} · sendFar ${JR.n.sendFar} · hunt ${JR.n.hunt} · hero found ${JR.hero.found} · cap joins ${JR.capEvent.joined} · gold ${RI.r.gold}`);
+    // 7. (P2) fillr 봇: 채우기·다시 수소문만
+    const FR = game(SCOUT, 'fillr', 120, false), JFR = FR.r.scout;
+    check(JFR && JFR.bot === 'fillr' && JFR.n.send === 0 && JFR.n.inspect === 0 && JFR.swap === 0 && JFR.n.branch === 0 && JFR.n.fill >= 5, 'scout: fillr bot only fills and re-searches', JSON.stringify(JFR && JFR.n));
     return out.join(' · ');
   },
   // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —

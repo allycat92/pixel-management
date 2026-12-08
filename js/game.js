@@ -1220,8 +1220,10 @@ const Game = {
 
   refreshShop() {
     const s = this.state;
-    const maxTier = this.shopMaxTier();
-    const count = this.facT().forge.shelf[0] + this.facT().forge.shelf[1] * s.facilities.forge;
+    let maxTier = this.shopMaxTier();
+    let count = this.facT().forge.shelf[0] + this.facT().forge.shelf[1] * s.facilities.forge;
+    // (P2) 전속상인 (s.staff 판만): 진열 +2/+3/+4, 명인 상점 최대 등급 +1 (상한 5 — shopMaxTier 는 그대로라 의뢰 전리품 등급 불변)
+    if (s.staff) { maxTier = this.shopTierShown(); count += this.staffFx('merchant', 'shelf'); }
     s.shop = [];
     // 단원 직업에 맞는 무기를 하나는 꼭 진열
     const classes = s.mercs.map((m) => m.cls);
@@ -1358,8 +1360,12 @@ const Game = {
     const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
     const medic = s.staff ? this.staffFx('medic', 'heal') : 0;   // (P1.5) 의무관: 의무실 항 안에 +0.15/+0.30/+0.45 (곱하지 않음, s.staff 판만)
     const heal = (1 + s.facilities.infirmary * FI.heal + medic) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
-    const homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (여관과 더함, 다친 단원도)
-    const calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 여관 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    let homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (여관과 더함, 다친 단원도)
+    let calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 여관 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
+    if (s.staff) {   // (P2) 관리인: 집 피로 회복 +2/+4/+6 (다친 단원도), 숙련부터 「7일 넘게 쉬어도 사기 −2」 없음 (s.staff 판만 — 끈 판 식은 그대로)
+      homeRest += this.staffFx('keeper', 'rest');
+      if (this.staffFx('keeper', 'calm')) calm = true;
+    }
     const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
     // 새 규칙 판: 레벨 몫 훈련의 천장 (그날 아침 기준 — 레벨 몫 훈련만. 선배 지도의 mentorPar 는 경험치를 받을 때마다 그때의 천장을 다시 잰다)
     const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
@@ -1440,6 +1446,7 @@ const Game = {
     if (s.gold >= total) {
       s.gold -= total;
       s.mercs.forEach((m) => { this.changeMorale(m, 3); delete m.owed; });
+      if (s.staff) this.staffWeekly();   // (P2) 관리인: 집에 있는 단원 사기 +1/+2/+3 (주급을 다 받은 정산만)
       this.log(`주간 정산: 단원 주급 ${wages}, 계약 용병단 유지비 ${upkeep} 지급.${back ? ` 미뤄 둔 급료 ${back}도 갚았습니다.` : ''}`);
     } else {
       // 돈이 모자라면 계약 용병단부터 떠나고, 대기 중인 단원도 떠난다. 남은 금액은 빚.
