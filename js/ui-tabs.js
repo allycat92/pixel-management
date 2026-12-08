@@ -1099,26 +1099,28 @@
     return `${Game.capTrialName(sp)}${short ? '' : ` 「${sp.ch.title}」`} · ${Math.min(sp.tp, sp.need)}/${sp.need}${!short && cs.tf ? ` · 실패\u00a0${cs.tf}번` : ''}`;
   }
   // 이 대장을 맞이하는 단추 (갈림길 — 멈춘 대장만, 확인 한 번, 금화 없음)
-  function capWelcomeBtn(key, gone) {
-    const C = CAPTAINS[key], gt = Game.apartText(gone);
-    return el('button', { class: 'btn primary small', onclick: () => UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요?${gone.length ? ` ${gt}${josa(gt, '은', '는')} 떠납니다.` : ''}`,
-      () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, '이 대장을 맞이하기');
+  function capWelcomeBtn(key) {
+    const C = CAPTAINS[key];
+    return el('button', { class: 'btn primary small', onclick: () => {
+      const gone = Game.capTrialDepartureText(key);
+      UI.confirmBox(`${C.title} ${C.name}${josa(C.name, '을', '를')} 맞이할까요?${gone ? ` ${gone}` : ''}`,
+        () => { if (Game.capEventJoin(key)) UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); });
+    } }, '이 대장을 맞이하기');
   }
   // 영입 시험 발 (§6.4.2 §10): 진척 · 요구 · 갈림길 경고 · 입단 준비금 (fee>0 만) / 멈췄으면 갈림길 블록과 「이 대장을 맞이하기」
   function capTrialFoot(key) {
     const s = Game.state, C = CAPTAINS[key], cs = s.captains[key], sp = Game.capTrialSpec(key);
     if (!sp) return null;
-    const riv = Game.capEventRivals(key), names = Game.apartText(riv), cn = `${C.name}${josa(C.name, '과', '와')}`;
+    const departure = Game.capTrialDepartureText(key);
     if (cs.hold) {
       return el('div', { class: 'cap-event-hold' },
-        el('div', { class: 'small warn', text: `마지막 시험 통과 — ${riv.length === 1 ? `${cn} ${names} 가운데 한 명만 맞이할 수 있습니다. 맞이하지 않은 쪽은 떠납니다.`
-          : riv.length ? `${cn} ${names}${josa(names, '은', '는')} 함께 맞이할 수 없습니다. ${C.name}${josa(C.name, '을', '를')} 맞이하면 ${names}${josa(names, '은', '는')} 떠납니다.` : '맞이하는 순간 합류합니다.'}` }),
-        capWelcomeBtn(key, riv));
+        el('div', { class: 'small warn', text: `마지막 시험 통과 — ${departure || '맞이하는 순간 합류합니다.'}` }),
+        capWelcomeBtn(key));
     }
     const fee = sp.fee, owe = fee > 0 && !cs.feePaid, done = cs.tDone != null && sp.last;
     const out = [el('div', { class: 'small warn', text: done ? `${Game.capTrialName(sp)} 「${sp.ch.title}」 통과${owe ? ' — 입단 준비금을 내면 바로 합류합니다' : ''}` : capTrialProgress(key) })];
     if (!done) out.push(el('div', { class: 'small muted', text: Game.capTrialText(key) }));
-    if (riv.length) out.push(el('div', { class: 'small warn', text: `갈림길 — ${names}${josa(names, '과', '와')} 한 길드에 서지 않습니다. 맞이한 쪽만 남습니다.` }));
+    if (departure) out.push(el('div', { class: 'small warn', text: `갈림길 — ${departure}` }));
     if (fee > 0) {
       if (cs.feePaid) out.push(el('div', { class: 'small good', text: '입단 준비금 ✓' }));
       else {
@@ -1267,14 +1269,17 @@
       const all = [...g, ...rest];
       return el('div', { class: 'card scout-special scout-fork' },
         el('div', { class: 'scout-special-tag', text: all.length === 2 ? '★ 갈림길 — 한 명만 맞이할 수 있습니다' : '★ 갈림길 — 맞수끼리는 함께 맞이할 수 없습니다' }),
-        el('div', { class: 'small muted', text: `마지막 시험을 통과한 대장은 맞이하는 순간 합류하고, 맞이하지 않은 쪽은 떠납니다 (금화 없음).${rest.length ? ' 시험 중인 맞수를 마저 지켜본 뒤 고를 수도 있습니다.' : ''}` }),
+        el('div', { class: 'small muted', text: `마지막 시험을 통과한 대장은 맞이하는 순간 합류합니다 (금화 없음). 대장마다 떠나는 맞수가 다를 수 있습니다.${rest.length ? ' 시험 중인 맞수를 마저 지켜본 뒤 고를 수도 있습니다.' : ''}` }),
         el('div', { class: 'scout-fork-row' }, all.map((k) => {
-          const C = CAPTAINS[k], held = g.includes(k);
+          const C = CAPTAINS[k], held = g.includes(k), departure = held && Game.capTrialDepartureText(k);
           return el('div', { class: 'scout-fork-cap' },
             el('div', { class: 'portrait-wrap scout-special-face' }, face(k, true)),
             el('div', { class: 'grow' }, el('b', { text: C.name }), el('div', { class: 'small muted', text: C.title }),
               CAPTAIN_CLASSES[k].name !== C.title ? el('div', { class: 'small', text: CAPTAIN_CLASSES[k].name }) : null),
-            held ? capWelcomeBtn(k, Game.apartRivals(k).filter((x) => all.includes(x))) : el('span', { class: 'chip', text: capTrialProgress(k, true) }));
+            held ? el('div', {},
+              capWelcomeBtn(k),
+              departure ? el('div', { class: 'small warn', text: departure }) : null)
+              : el('span', { class: 'chip', text: capTrialProgress(k, true) }));
         })));
     };
     const forkCard = (g) => Game.capTrialOn() ? trialFork(g) : el('div', { class: 'card scout-special scout-fork' },
