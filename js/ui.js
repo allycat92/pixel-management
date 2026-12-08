@@ -899,6 +899,12 @@ const UI = (() => {
     const r = slot.item;
     if (!r) return finishSlot();
     if (r.special === 'starter') return openStarterChoice();
+    if (r.special === 'notice' && bossRiseKey(r)) {
+      // 같은 날 지역 보스 출현 공지가 2건 이상 쌓였다 (QA Q64 — D105 4건 연달아): 한 창에 모은다. 엔진은 그대로 한 건씩 넣고,
+      // 나머지는 확인할 때까지 대기열에 둔다 (새로고침하면 다시 모인다 — 저장 모양 그대로)
+      const rest = Game.state.pendingReports.filter((x) => x !== r && bossRiseKey(x));
+      if (rest.length) return openBossRiseSummary([r, ...rest]);
+    }
     if (r.special === 'dialog' || r.special === 'notice') return openDialog(r, slot);
     if (r.special) return openModal(specialReport(r), true);
     if (slot.stage === 'battle' && r.final) {
@@ -1216,6 +1222,39 @@ const UI = (() => {
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.` }),
       el('div', { class: 'starter-choices' }, cards)), true);
+  }
+
+  // 지역 보스 출현 공지 (Game.checkBosses, js/contract.js — 제목 「재앙 출현: <이름>」)면 그 BOSSES 키(= 영지 id), 아니면 null.
+  // 큰 재앙 대두(세력 재앙)·토벌 공지는 해당 없음
+  function bossRiseKey(r) {
+    if (!r || r.special !== 'notice' || !r.enemy || typeof BOSSES === 'undefined') return null;
+    return Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy && r.title === `재앙 출현: ${BOSSES[k].name}`) || null;
+  }
+  // 지역 보스 출현 요약 (2건 이상): 보스마다 작은 초상 · 이름 · 영지 · 소식 첫 문장. 첫 건은 칸(reportSlot)에, 나머지는 대기열에 있다 —
+  // 「확인」이 나머지를 대기열에서 빼고 칸을 비우며 한 번에 저장한다
+  function openBossRiseSummary(items) {
+    const firstSentence = (t) => { const m = /^.*?다\.(?=\s|$)/.exec(t || ''); return m ? m[0] : t || ''; };
+    const rows = items.map((r) => {
+      const k = bossRiseKey(r), b = BOSSES[k], intro = Game.guildText((r.lines && r.lines[0] && r.lines[0][1]) || b.intro);
+      const face = Art.img(Art.idOf.boss(k), 'boss-rise-face art-portrait') || monsterPicture(r.enemy, 56, 'boss-rise-face', 2);
+      return el('div', { class: 'boss-rise-row' },
+        el('div', { class: 'boss-rise-pic' }, face),
+        el('div', { class: 'boss-rise-text' },
+          el('div', { class: 'boss-rise-name' }, el('b', { text: b.name }), PROVINCES[k] ? el('span', { class: 'chip', text: PROVINCES[k].name }) : null,
+            r.lines && r.lines.length > 1 ? el('span', { class: 'chip', text: '소문' }) : null),
+          el('div', { class: 'small', title: intro, text: firstSentence(intro) })));
+    });
+    const done = () => {
+      const q = Game.state.pendingReports;
+      items.slice(1).forEach((x) => { const i = q.indexOf(x); if (i >= 0) q.splice(i, 1); });
+      finishSlot();
+    };
+    openModal(el('div', { class: 'dialog boss-rise' },
+      el('div', { class: 'dialog-title', text: `재앙 출현: 지역 보스 ${items.length}마리` }),
+      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다.' }),
+      el('div', { class: 'boss-rise-list' }, rows),
+      el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
   }
 
   // slot: 저장되는 진행 칸 (지금 줄, 선택지 화면인지, 고른 선택지). 새로고침하면 그 자리에서 다시 연다.
@@ -1626,10 +1665,11 @@ const UI = (() => {
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
         const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
+        // 「의뢰 탭에서 파견」은 붙는 칸(\u00a0): 390px 에서 두 줄로 접힐 때 「·」 뒤에서만 끊긴다 (QA Q64, css .hud-stat-sub)
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
           : canDispatch
-            ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰 탭에서 파견`)
+            ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰\u00a0탭에서\u00a0파견`)
             : hasIdle ? '대기 중이나 맡을 수 있는 의뢰 없음'
               : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
