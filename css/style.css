@@ -620,6 +620,20 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .boss-rise-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .boss-rise-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .boss-rise-name b { color: var(--gold); }
+/* 대장 방문(장 완료) 대화에 붙인 같은 대장의 영입 의뢰 게시 (QA Q65, js/ui.js capPostingAttach) — 마지막 줄에서 보인다 */
+.cap-post { margin-top: 8px; padding: 8px 10px; background: var(--inset); border: 1px solid var(--line); border-left: 3px solid var(--gold); display: flex; flex-direction: column; gap: 4px; }
+.cap-post[hidden] { display: none; }
+.cap-post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-bottom: 2px; }
+.cap-post-head b { color: var(--gold); }
+.cap-post-line { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.cap-post-who { flex: none; color: var(--gold); font-weight: bold; }
+.cap-post-text { min-width: 0; overflow-wrap: anywhere; }
+.cap-post-line.narration .cap-post-text { color: var(--muted); font-style: italic; }
+@media (max-width: 480px) { .cap-post-line { flex-direction: column; gap: 0; } }
+/* 같은 날 봉인 공명 요약 (QA Q65, js/ui.js openResonanceSummary): 봉인마다 앞부분 한 줄, 같은 뒷말은 한 번 */
+.res-list { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.res-list .res-row { margin: 0; padding: 4px 8px; text-align: left; background: var(--inset); border-left: 3px solid #8a6ac8; overflow-wrap: anywhere; }
+.res-count { color: var(--bad); }
 .boss-row.done { border-color: var(--accent); }
 .q-defense { background: #5a6a7a; }
 
