@@ -6,11 +6,13 @@
 // 스카우팅 판: SIM_UNIT_KNOBS='{"on":true}' SIM_SCOUT_KNOBS='{"on":true}' (+ SIM_SCOUT_BOT=fill|base) — 칸 scoutHire·scoutInfo·scoutSend, 살 것 종류 'scout'
 //   (P1.5) 길드 스태프 판 (s.staff): 칸 staffHire·staffInfo·staffWage, 살 것 종류 'staff' (§8.3 — 자리가 열렸고 비었거나 띠 위 끝이 지금 사람보다 높은 카드).
 //   스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
+//   (P2) 다른 도구가 같은 판에 함께 걸 수 있게 makeProbe(seed, resolve) → { rec, onStart, onDay, finish(bot.run 결과) } 를 내보낸다 (s1-scout.cjs 가 씀).
+//   rec.x: 대장 상태가 처음 바뀐 날·합류(captainJoin)·의뢰 종류별 명성·용병단 채우기·스냅숏·랭크 도달일·봉인 준비(sealReady)·전투 기록 (P0 기준 짝 도구에서 옮김)
+//   칸 P2: buildBranch 'branch' (봇 지부), scoutHunt 'scoutSend' (대륙 수배) — 대장 영입 이벤트·영웅 스카우트 등장은 금화를 쓰지 않는다
 process.env.SIM_PACE_KNOBS = process.env.SIM_PACE_KNOBS || '{"on":true}';
 const path = require('path');
 const bot = require(path.resolve(process.env.BOT_DIR || path.resolve(__dirname, '..'), 'bot.js'));
-const [sel = '1-4', days = 400, resolve = 'battle'] = process.argv.slice(2);
-const seeds = sel.includes('-') ? (([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))(sel.split('-').map(Number)) : sel.split(',').map(Number);
+const SNAP = [30, 60, 90, 120, 180, 240, 300];
 const PROBE = process.env.G1_PROBE !== '0';
 const WIN = 30;   // 창 크기 (일)
 const FAC_KEYS = ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'];
@@ -41,8 +43,9 @@ function siteOf() {
   return `unk:${g ? (g.match(/at ([^ ]+) /) || [0, '?'])[1] : 'host'}`;
 }
 
-for (const seed of seeds) {
-  const rec = { seed, res: resolve, rule: null, end: null, g0: null, gEnd: null, sumErr: 0, tot: {}, cnt: {}, win: [], daily: [], samples: [], sat: { fac: {} }, days: [], unk: {} };
+function makeProbe(seed, resolve) {
+  const rec = { seed, res: resolve, rule: null, end: null, g0: null, gEnd: null, sumErr: 0, tot: {}, cnt: {}, win: [], daily: [], samples: [], sat: { fac: {} }, days: [], unk: {},
+    x: { unitHire: [], special: [], capJoin: [], capSt: {}, repKind: {}, repCnt: {}, repWin: {}, fullK: {}, coK: {}, lastHireUnit: null, snap: {}, unitRule: null } };
   let G = null, CTX = null, cur = 0, probing = false;
   const sumB = (it) => (it ? Object.values(it.bonus).reduce((x, y) => x + y, 0) : 0);
   const day = () => (G && G.state ? G.state.day : 0);
@@ -88,11 +91,14 @@ for (const seed of seeds) {
     });
   };
   const hooks = (g) => {
-    wrap('resolveMission', (a) => { const o = mCtx; mCtx = { d: 0, c: a[0] && a[0].contract }; return o; }, (o, a, self) => {
+    wrap('resolveMission', (a, self) => { const o = mCtx; mCtx = { d: 0, c: a[0] && a[0].contract, rep0: self.state.rep }; return o; }, (o, a, self) => {
       const m = mCtx; mCtx = o;
-      if (!m.d) return;
+      const kd = m.c ? kindOf(m.c) : '?', dr = self.state.rep - m.rep0;
+      rec.x.repKind[kd] = (rec.x.repKind[kd] || 0) + dr; rec.x.repCnt[kd] = (rec.x.repCnt[kd] || 0) + 1;
       const rp = self.state.pendingReports.slice().reverse().find((r) => r.quest === m.c);
       const won = rp && (rp.outcome === 'great' || rp.outcome === 'success');
+      if (won) rec.x.repWin[kd] = (rec.x.repWin[kd] || 0) + 1;   // (P2) 의뢰 종류별 이긴 수 — 승률을 capStory 빼고도 견줌
+      if (!m.d) return;
       add(`${won ? 'reward' : 'lossPay'}.${m.c ? kindOf(m.c) : '?'}`, m.d);
     });
     wrap('weeklyPayday', (a, self) => { const o = payCtx; payCtx = { d: 0, w: self.weeklyWageTotal(), u: self.weeklyUpkeepTotal(), b: self.backPayTotal ? self.backPayTotal() : 0 }; return o; }, (o) => {
@@ -101,7 +107,14 @@ for (const seed of seeds) {
       add('wage', p.d * p.w / t); add('upkeep', p.d * p.u / t); add('backPay', p.d * p.b / t);
     });
     wrap('upgrade', (a) => { const o = facKey; facKey = a[0]; return o; }, (o) => { facKey = o; });
-    wrap('hireUnit', (a) => { const o = vetFlag; vetFlag = !!a[1]; return o; }, (o) => { vetFlag = o; });
+    wrap('hireUnit', (a, self) => { const o = vetFlag; vetFlag = !!a[1]; return [o, self.state.mercs.length, cur]; }, (o, a, self) => {
+      vetFlag = o[0];
+      if (self.state.mercs.length > o[1]) { rec.x.unitHire.push([day(), a[0], a[1] ? 1 : 0, Math.round(o[2] - cur)]); rec.x.lastHireUnit = day(); }
+    });
+    wrap('hire', (a, self) => { const r = self.state.recruits.find((x) => x.id === a[0]); return [r ? (r.hero ? 'hero:' + r.hero : r.elite ? 'elite:' + r.elite : self.isCaptain(r) ? 'cap' : 'other') : null, self.state.recruits.length, cur, r ? r.level : 0]; }, (o, a, self) => {
+      if (o[0] && self.state.recruits.length < o[1]) rec.x.special.push([day(), o[0], Math.round(o[2] - cur), o[3]]);
+    });
+    wrap('captainJoin', () => null, (o, a, self) => { const cs = self.state.captains[a[0]]; if (cs && cs.status === 'joined') rec.x.capJoin.push([day(), a[0]]); });
     // 장비 구입: 그 진열품이 어떤 단원의 그 칸(창고 최선품 포함)보다 나은가 (shopUp) / 아닌가 (shopSpare — 창고에 쌓일 뿐)
     wrap('buy', (a, self) => { const o = buyUp; const it = self.state.shop.find((x) => x.id === a[0]); buyUp = !!it && sumB(it) > gearWorst(self)[it.slot]; return o; }, (o) => { buyUp = o; });
   };
@@ -131,7 +144,11 @@ for (const seed of seeds) {
       else if (s.scout && s.scout.list.length) out.push(['crew', Math.min(...s.scout.list.map((p) => g.prospectAsk(p)))]);
     }
     // 스카우팅 판: 이번 주 아직 보내지 않은 거점의 숙련병 스카우트 (P1 은 본거지 하나, §4.5 「살 것 없는 날」)
-    if (s.scoutRule) g.scoutSites().forEach((site) => { if (!g.scoutSentThisWeek(site) && !g.scoutPending(site)) out.push(['scout', g.scoutSendCost()]); });
+    // (P2) 거점마다 그 거점 값, 보낼 수 있는 곳만 (K1 거점 수·세력 문 멈춤 — scoutSendBlock) + 대륙 수배 (랭크 B 부터, 이번 주 안 걸었으면)
+    if (s.scoutRule) {
+      g.scoutSites().forEach((site) => { if (!g.scoutSendBlock(site)) out.push(['scout', g.scoutSendCost(site)]); });
+      if (!g.scoutHuntBlock()) out.push(['scout', g.scoutHuntCost()]);
+    }
     // (P1.5) 길드 스태프 카드: 자리가 열렸고 비었거나, 띠 위 끝이 지금 사람보다 높을 때 (값 = 보이는 계약금)
     if (s.staff) g.staffCards().forEach((c) => { const p = g.staffCurrent(c.role); if (g.staffSeatOpen(c.role) && (!p || g.staffBand(c).hi > p.g)) out.push(['staff', g.staffAsk(c)]); });
     s.mercs.forEach((m) => {
@@ -160,9 +177,9 @@ for (const seed of seeds) {
     return o;
   }
 
-  bot.run(seed, +days, 'all', {
-    resolve,
-    onStart(g, ctx) { G = g; CTX = ctx; rec.rule = g.state.paceRule; if (PROBE) { install(g); hooks(g); } rec.g0 = g.state.gold; },
+  return {
+    rec,
+    onStart(g, ctx) { G = g; CTX = ctx; rec.rule = g.state.paceRule; rec.x.unitRule = g.state.unitRule || 0; if (PROBE) { install(g); hooks(g); } rec.g0 = g.state.gold; },
     onDay(g) {
       const s = g.state; if (!s || s.day < 1) return;
       rec.daily.push(Math.round(s.gold));
@@ -177,17 +194,52 @@ for (const seed of seeds) {
         const kinds = [...new Set(u.map((x) => x[0]))];
         // 날마다: [day, gold, 주 지출, 가장 싼 살 것 값 | null, 살 것 전부의 값, 살 것 종류 문자열]
         rec.days.push([s.day, Math.round(s.gold), Math.round(pay), min, u.reduce((a, x) => a + x[1], 0), kinds.join(',')]);
+        // 대장 상태가 처음 바뀐 날 (상태별)
+        Object.entries(s.captains || {}).forEach(([k, cs]) => { const o = (rec.x.capSt[k] = rec.x.capSt[k] || {}); if (!(cs.status in o)) o[cs.status] = s.day; });
+        // 채우기: 직속 용병단 k곳 이상 (coK) · 대장 + 부관 + 대원 칸이 다 찬(members >= companySize) 직속 용병단 k곳 이상 (fullK) 처음 닿은 날
+        const own = g.ownCompanies(), size = g.companySize();
+        const full = own.filter((c) => g.captainOf(c) && g.members(c).length >= size).length;
+        for (let k = 1; k <= own.length; k++) if (!(k in rec.x.coK)) rec.x.coK[k] = s.day;
+        for (let k = 1; k <= full; k++) if (!(k in rec.x.fullK)) rec.x.fullK[k] = s.day;
+        if (SNAP.includes(s.day)) {
+          const crewM = s.mercs.filter((m) => !g.isCaptain(m));
+          rec.x.snap[s.day] = { g: Math.round(s.gold), nco: own.length, full, maxCo: g.maxCompanies(), size, beds: g.bedsUsed(), cap: g.capacity(), nm: s.mercs.length,
+            crewLv: crewM.length ? +(crewM.reduce((a, m) => a + m.level, 0) / crewM.length).toFixed(1) : 0, rank: g.rank().name, rep: Math.round(s.rep), ext: g.extCompanies().length,
+            wage: Math.round(g.weeklyWageTotal()), upkeep: Math.round(g.weeklyUpkeepTotal()),
+            // 직속 용병단마다 단원 평균 레벨 (대장 포함) — 가장 약한 단 (길드 시험 「모든 단 평균」 쪽)
+            coLvMin: own.length ? Math.min(...own.map((c) => { const ms = g.members(c); return ms.length ? ms.reduce((a, m) => a + m.level, 0) / ms.length : 0; })).toFixed(1) * 1 : 0 };
+        }
         if (s.day % 30 === 0) rec.samples.push({ d: s.day, g: Math.round(s.gold), pay: Math.round(pay), nm: s.mercs.length, nco: g.ownCompanies().length, fac: FAC_KEYS.map((k) => s.facilities[k]).join(''), ...idleSinks(g) });
       } finally { probing = false; }
     },
-  });
-  const s = G.state;
-  rec.end = s.ending ? [s.ending.key, s.ending.day] : s.over ? [s.over, s.day] : ['none', s.day];
-  rec.gEnd = Math.round(s.gold);
-  if (PROBE) {
-    rec.sumErr = Math.round(s.gold - rec.g0 - Object.values(rec.tot).reduce((a, b) => a + b, 0));
-    for (const k in rec.tot) rec.tot[k] = Math.round(rec.tot[k]);
-    rec.win = rec.win.map((w) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.round(v)])));
+    // bot.run 결과 res 를 받아 끝 칸을 채운다
+    finish(res) {
+      const s = G.state;
+      rec.end = s.ending ? [s.ending.key, s.ending.day] : s.over ? [s.over, s.day] : ['none', s.day];
+      rec.gEnd = Math.round(s.gold);
+      rec.x.starter = Object.entries(s.captains || {}).filter(([k, cs]) => cs.status === 'joined').map(([k]) => k).filter((k) => !rec.x.capJoin.some((j) => j[1] === k));
+      rec.x.capFinal = Object.fromEntries(Object.entries(s.captains || {}).map(([k, cs]) => [k, cs.status]));
+      rec.x.rankAt = res.rankAt; rec.x.fallen = res.fallen; rec.x.completed = res.completed; rec.x.failed = res.failed; rec.x.calDefDay = res.calDefDay;
+      rec.x.sealReady = s.sealReady ? [s.sealReady.day, s.sealReady.by] : null;
+      if (res.battle) { const b = res.battle; rec.x.bt = { tiers: b.tiers, deathsSpecial: b.deathsSpecial, deathsOther: b.deathsOther, injured: b.injured, taken: b.taken, offered: b.offered }; }
+      rec.x.heroesHired = Object.entries(s.heroes || {}).filter(([k, h]) => h.hired).map(([k]) => k);
+      if (PROBE) {
+        rec.sumErr = Math.round(s.gold - rec.g0 - Object.values(rec.tot).reduce((a, b) => a + b, 0));
+        for (const k in rec.tot) rec.tot[k] = Math.round(rec.tot[k]);
+        rec.win = rec.win.map((w) => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.round(v)])));
+      }
+      return rec;
+    },
+  };
+}
+module.exports = { makeProbe, SITES };
+
+if (require.main === module) {
+  const [sel = '1-4', days = 400, resolve = 'battle'] = process.argv.slice(2);
+  const seeds = sel.includes('-') ? (([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))(sel.split('-').map(Number)) : sel.split(',').map(Number);
+  for (const seed of seeds) {
+    const P = makeProbe(seed, resolve);
+    const res = bot.run(seed, +days, 'all', { resolve, onStart: P.onStart, onDay: P.onDay });
+    console.log(JSON.stringify(P.finish(res)));
   }
-  console.log(JSON.stringify(rec));
 }

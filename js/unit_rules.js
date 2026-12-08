@@ -185,13 +185,23 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
 //   refresh: 「다시 수소문」 신병 n명, 주 max 번, 값 max(min, k × V)
 //   inspect: 「뒷조사」 값 max(min, k × 그 지원자의 C 기준값(C·평범 주급 × 신병 2 / 숙련 3))
 //   send: 숙련병 스카우트 (거점마다 주 1번) 값 k × V, days 일 뒤 도착, 인원 n[i] (접수대 단계 ≥ at[i]), 띠 폭 w, 숨은 특성 hide 개
-//   hunt·rival: 대륙 수배·경쟁 (P2 — 아직 쓰지 않음, 값만)
+//   send.max: 한 거점 숙련병 스카우트 인원 상한 (접수대·접수원 몫 staff.limits.send 위에 K2 지부 2곳 +1·K3 우호 45+ +1 — §5.7)
+//   hunt: (P2) 대륙 수배 (랭크 rank.huntAt 부터, 주 1번) 값 k × V, days 일 뒤 n 명, 성장률 best-of-best 번 굴려 큰 쪽, 처음부터 뒷조사 끝남
+//   rival: (P2) 경쟁 「○○ 용병단도 노림」 (숙련병 스카우트·대륙 수배 지원자만) 확률 (base + perGrade × 진짜 등급) × rank.poach[랭크], 기한 도착 + days, 웃돈 × mul
+//   rank (P2, K1 §7.2 — 지금까지 오른 가장 높은 랭크 s.scout.rankHi F..S = 0..6 로 연다): sites 한 주에 숙련병 스카우트를 보낼 거점 수 ·
+//     shownAt 이 랭크부터 본거지·수소문 지원자 보이는 특성 +1 · huntAt 대륙 수배가 열리는 랭크 · poach 경쟁 확률 배율
+//   region (P2, K2 §7.3 — 지부 지역 거점): cls 그 거점 숙련 지원자 직업 (null = 아무 직업) · staff 스태프 카드 특기 역할 (뽑기 × staff.regionMul) · days 돌아오는 날
+//     수수료 = send.k × V × (1 + feeStep × max(0, 그 지역 가장 낮은 영지 등급 − 1)) · 같은 지역 지부 branchN 곳 이상이면 그 거점 인원 +1
+//   door (P2, K3 §7.4 — 거점 주인 = 그 지역 지부 영지 주인 중 문이 가장 좋은 세력): perkAt 이상이면 그 거점 인원 +perkN · 그 세력 연고 영웅 확률 × heroMul (Game.scoutHeroDoorMul) ·
+//     stopBelow 미만·적대·전면전 상대·재앙·반군 손이면 그 지부 거점에 새로 보내기 멈춤 (본거지는 멈추지 않음, 이미 떠난 스카우트는 돌아옴)
 //   keep: 스카우트 지원자가 도착 뒤 남는 날 · lvGap: 숙련 지원자 레벨 Ls = min(veteranLevel, ⌊훈련 천장⌋ − lvGap) (= 가장 센 직속 단 평균 −4)
 //   gradeCost: 띠 호가·실제 몸값의 등급 배율 (null = UNIT_RULES.grades 의 배율 그대로) · listMax: 목록 최대 길이
 //   staff (P1.5, §5 — 길드 스태프, 역할·효과 표는 js/data.js STAFF_ROLES): on 이 꺼져 있으면 새 판에 s.staff 가 없다 ((c0) 짝: {"on":true,"staff":{"on":false}}).
-//     wage[견습, 숙련, 명인] 주급 · fee 계약금 = 주급 × fee · live: 카드로 나오고 효과가 붙는 역할 (P1.5 는 4역 — 관리인·정보상·전속상인은 P2)
-//     grade.home / grade.send [랭크 F..S]: 본거지 주간 스태프 카드 · 숙련병 스카우트가 돌아올 때(send.p 확률) 카드의 등급 띠 [lo, hi] (null = 없음)
-//     needMul: 시설이 1단계 이상이고 자리가 비었거나 띠 위 끝이 지금 사람보다 높은 역할의 뽑기 배율 (나머지 1, 시설 0단계 0)
+//     wage[견습, 숙련, 명인] 주급 · fee 계약금 = 주급 × fee · live: 카드로 나오고 효과가 붙는 역할 (P1.5 는 4역, P2 부터 7역 모두)
+//     grade.home / grade.send / grade.hunt [랭크 F..S, rankHi]: 본거지 주간 스태프 카드 · 숙련병 스카우트가 돌아올 때(send.p 확률) · 대륙 수배(hunt.p 확률, 늘 1장)
+//     카드의 등급 띠 [lo, hi] (null = 없음)
+//     needMul: 시설이 1단계 이상이고 자리가 비었거나 띠 위 끝이 지금 사람보다 높은 역할의 뽑기 배율 (나머지 1, 시설 0단계 0) ·
+//     regionMul: (P2) 거점 지역 특기 역할(region[].staff)의 뽑기 배율 (needMul 과 곱함)
 //     inspect: 뒷조사 값 max(min, k × 띠 계약금 평균) · limits: march 출정 피로 합(의무실 + 의무관) · train 훈련 배율 · send 숙련병 스카우트 인원 상한
 //     listMax: 스태프 카드 최대 장 수 · botCap: 봇 스태프 상한 (P2 봇 규칙)
 // 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: true } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
@@ -200,28 +210,56 @@ const SCOUT_RULES = {
   home: { n: 5, perTavern2: 1, w: 2, narrowAt: 4, shown: 1 },
   refresh: { n: 3, max: 2, k: 0.25, min: 30 },
   inspect: { k: 0.35, min: 15 },
-  send: { k: 1.0, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1 },
-  hunt: { k: 3, n: 4, days: 3, rank: 'B', best: 2 },
+  send: { k: 1.3, n: [2, 3, 4], at: [0, 3, 5], days: 2, w: 1, hide: 1, max: 7 },   // (P2 측정 12-08) k 1.0 → 1.3
+  hunt: { k: 3, n: 4, days: 3, best: 2 },
   keep: 7,
   lvGap: 2,
   rival: { base: 0.12, perGrade: 0.06, days: 3, mul: 1.25 },
   gradeCost: null,
   listMax: 24,
+  rank: { sites: [1, 1, 2, 2, 3, 3, 4], shownAt: 3, huntAt: 4, poach: [1, 1, 1, 1, 0.9, 0.8, 0.7] },
+  region: {
+    crownlands: { cls: null, staff: 'clerk', days: 2 },
+    duchies: { cls: ['warrior', 'archer'], staff: 'trainer', days: 2 },
+    frostmarch: { cls: ['warrior', 'cleric'], staff: 'keeper', days: 3 },
+    elderwood: { cls: ['archer', 'mage'], staff: 'trainer', days: 3 },
+    silverwood: { cls: ['archer', 'mage'], staff: 'medic', days: 2 },
+    holylands: { cls: ['cleric', 'warrior'], staff: 'medic', days: 2 },
+    fogswamp: { cls: ['rogue', 'mage'], staff: 'informant', days: 2 },
+    spine: { cls: ['warrior'], staff: 'trainer', days: 4 },
+    redsand: { cls: ['warrior', 'rogue'], staff: 'keeper', days: 3 },
+    serencoast: { cls: ['rogue', 'mage'], staff: 'secretary', days: 2 },
+    oasisroad: { cls: ['archer', 'warrior'], staff: 'merchant', days: 4 },
+    isles: { cls: ['rogue', 'warrior'], staff: 'informant', days: 2 },
+  },
+  regionFee: { feeStep: 0.1, branchN: 2 },
+  door: { perkAt: 45, perkN: 1, heroMul: 1.5, stopBelow: 0 },
+  // (P2 엔진 B, §6.2·§6.5·§6.4.1) 영웅 스카우트 등장 확률(보고서 한 장마다 — 본거지 주간 목록 home · 연고가 아닌 거점 숙련병 스카우트 other ·
+  // 연고 거점 fav · 대륙 수배 hunt, 상한 cap)·보장 pityWk 번째 주간 목록 / 소문 대장 넷(keys)의 발견 확률·보장 / 대장 영입 이벤트(과제 달성 first 일 뒤 1장, gap 일마다 다음 장)
+  // (P2 측정 12-08, 48판 짝 — docs/plans/2026-12-07_scouting_recruit.md §11 P2) hero.home 0.15 → 0.35 · pityWk 3 → 2 (영웅 발견 지연 중앙 15일 → 9일, 최대 21 → 14일, 보장 몫 40% → 32%),
+  // capScout home 0.15 → 0.2 · send 0.5 → 0.8 · hunt 0.6 → 0.8 · pityWk 2 그대로 (갈림길 교단 편 비율 62–65% → 53–60%, (a) 47–51%; 발견 지연 평균 fill 9.4 · rich 7.7일 —
+  //   스카우트가 소문 대장을 당기는 몫을 남김. 검토 12-08: pityWk 1 은 모든 판이 첫 주간 목록에서 보장으로 나와 스카우트가 하는 일이 없어 버림), send.k 1.0 → 1.3, staff.botCap 4 → 5 (D181–300 스태프 주급 4.5k → 5.7k/30일)
+  hero: { home: 0.35, other: 0.2, fav: 0.5, hunt: 0.6, cap: 0.8, pityWk: 2 },
+  capScout: { keys: ['frostjarl', 'khan', 'mooncaller', 'inquisitorlord'], home: 0.2, send: 0.8, hunt: 0.8, pityWk: 2 },
+  capEvent: { on: true, first: 3, gap: 4 },
   staff: {
     on: true,
     wage: [50, 200, 550],
     fee: 4,
-    live: ['secretary', 'trainer', 'medic', 'clerk'],
+    live: ['keeper', 'secretary', 'trainer', 'medic', 'clerk', 'informant', 'merchant'],
     grade: {
       home: [null, [0, 0], [0, 0], [0, 1], [0, 1], [1, 1], [1, 1]],
       send: [null, [0, 1], [0, 1], [1, 1], [1, 1], [1, 2], [1, 2]],
+      hunt: [null, null, null, null, [1, 2], [2, 2], [2, 2]],
     },
     send: { p: 0.35 },
+    hunt: { p: 1 },
     needMul: 3,
+    regionMul: 3,
     inspect: { k: 0.35, min: 15 },
     limits: { march: 0.5, train: 1.3, send: 5 },
     listMax: 6,
-    botCap: 4,
+    botCap: 5,
   },
 };
 if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
