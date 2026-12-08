@@ -319,6 +319,41 @@
     "h": 128,
     "w": 128
   },
+  "portrait/boss/frost": {
+    "file": "assets/art/portraits/boss_frost.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/graveyard": {
+    "file": "assets/art/portraits/boss_graveyard.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/harpyrock": {
+    "file": "assets/art/portraits/boss_harpyrock.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/mist": {
+    "file": "assets/art/portraits/boss_mist.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/mossruin": {
+    "file": "assets/art/portraits/boss_mossruin.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/oasis": {
+    "file": "assets/art/portraits/boss_oasis.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/saltflat": {
+    "file": "assets/art/portraits/boss_saltflat.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/boss/scourge_giant": {
     "file": "assets/art/portraits/boss_scourge_giant.png",
     "h": 128,
@@ -331,6 +366,31 @@
   },
   "portrait/boss/scourge_star": {
     "file": "assets/art/portraits/boss_scourge_star.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/silverwood": {
+    "file": "assets/art/portraits/boss_silverwood.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/verna": {
+    "file": "assets/art/portraits/boss_verna.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wheat": {
+    "file": "assets/art/portraits/boss_wheat.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wolfwood": {
+    "file": "assets/art/portraits/boss_wolfwood.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wyverncliff": {
+    "file": "assets/art/portraits/boss_wyverncliff.png",
     "h": 128,
     "w": 128
   },
