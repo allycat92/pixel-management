@@ -1147,3 +1147,31 @@ h2 > .mini.standee { vertical-align: -12px; }
   .scout-news { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .scout-news > .scout-fork, .scout-news > .scout-wait { grid-column: 1 / -1; }
 }
+
+/* ───────── Q69 ───────── */
+/* 낡은 탭 알림 (js/ui.js showStaleTab) */
+.stale-tab p { word-break: keep-all; }
+/* 펼친 지원자 카드·단원 상세의 특성 효과 (js/ui.js traitFxLines — 칩 title 과 같은 글) */
+.trait-fx { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; color: var(--ink); word-break: keep-all; }
+.trait-fx-name { font-weight: bold; color: var(--gold); }
+.trait-fx-name.trait-pos { color: #b9e6c0; }
+.trait-fx-name.trait-spec { color: #f0dc9a; }
+.trait-fx-name.trait-neg { color: #e6b0b0; }
+/* 일지 찾기 (js/ui-tabs.js T.log) */
+.log-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.log-filter { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.log-search { width: 100%; max-width: 420px; flex: none; min-height: 32px; font-size: 13px; }
+.log-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip.log-kind { cursor: pointer; font-size: 12px; padding: 3px 9px; color: var(--muted); font-family: inherit; }
+.chip.log-kind[aria-pressed="true"] { color: #141118; background: var(--accent); border-color: var(--line-brass); font-weight: bold; }
+.chip.log-kind-good { color: var(--good); } .chip.log-kind-bad { color: var(--bad); } .chip.log-kind-event { color: var(--gold); } .chip.log-kind-world { color: #c8b8f0; }
+.log-line[hidden], .log-empty[hidden] { display: none; }
+/* 좁은 화면 터치 대상 (390 측정: 뒷조사·영입 28px, 신병·숙련병 30px, 메뉴 단추 28–33px, 탭 줄 34px, 출격 가능 표시 26px) — 40–44px 로. 1280 은 그대로 */
+@media (max-width: 640px) {
+  .prospect-foot .btn, .scout-refresh .btn, .scout-send .btn, .unit-card .card-foot .btn { min-height: 40px; }
+  .game-menu .btn { min-height: 44px; }
+  .tab { min-height: 44px; }
+  .ready-pill { min-height: 40px; }
+  .chip.log-kind { min-height: 36px; padding: 4px 12px; }
+  .log-search { max-width: none; min-height: 40px; font-size: 16px; }   /* 16px: 폰 브라우저가 입력 때 화면을 키우지 않게 */
+}

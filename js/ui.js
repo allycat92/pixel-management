@@ -544,6 +544,16 @@ const UI = (() => {
     return el('div', { class: 'small muted wage-delta', title: `지금 단원 주급 합계 ${W} — 주간 정산(7일마다)에 냅니다${note ? ` · ${note}` : ''}` },
       `고용하면 주급 합계 ${text}`);
   }
+  // 단원 특성 칩의 마우스 도움말 (효과 + v2 판 일반 대원의 개성화 덤)
+  function mercTraitTip(m, k) {
+    return describeTrait(k, Game.battleMode()) + (Game.state.unitRule === 2 && Game.isOrdinaryUnit(m) && UNIT_RULES.fxText[k] && TRAITS[k].desc !== UNIT_RULES.fxText[k] ? ` · 개성화 덤: ${UNIT_RULES.fxText[k]}` : '');
+  }
+  // Q69: 펼친 카드·단원 상세에서 아는 특성마다 「철벽: 방어 +20%」 한 줄 (칩의 title 과 같은 글). 숨은 「?」 특성은 넣지 않는다. 접힌 목록 줄에는 쓰지 않는다
+  function traitFxLines(pairs) {
+    if (!pairs.length) return null;
+    return el('ul', { class: 'small trait-fx' }, pairs.map(([k, text]) => el('li', {},
+      el('span', { class: `trait-fx-name ${typeof UNIT_RULES !== 'undefined' && UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, text: TRAITS[k].name }), `: ${text}`)));
+  }
   function mercCard(m, opts = {}) {
     const co = m.companyId != null && Game.company(m.companyId);
     const statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
@@ -554,9 +564,10 @@ const UI = (() => {
           el('div', { class: 'name' }, m.name, el('span', { class: 'lv', text: ` Lv. ${m.level}` })),
           el('div', { class: 'sub' }, roleBadge(m), ' ', aideBadge(m), aideBadge(m) ? ' ' : null, el('span', { class: `cls cls-${m.cls} ${m.adv || m.cap ? 'adv' : ''}`, text: Game.className(m) }), ' ',
             ...Game.traitsOf(m).map((k, i) => [i ? ' ' : null, el('span', { class: `trait ${TRAITS[k].unique ? 'unique' : ''} ${typeof UNIT_RULES !== 'undefined' && UNIT_RULES.traitCat[k] && Game.state.unitRule === 2 ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`,
-              title: describeTrait(k, Game.battleMode()) + (Game.state.unitRule === 2 && Game.isOrdinaryUnit(m) && UNIT_RULES.fxText[k] && TRAITS[k].desc !== UNIT_RULES.fxText[k] ? ` · 개성화 덤: ${UNIT_RULES.fxText[k]}` : '') }, traitIcon(k, 14), TRAITS[k].name)]).flat(),
+              title: mercTraitTip(m, k) }, traitIcon(k, 14), TRAITS[k].name)]).flat(),
             aptBadge(m) ? ' ' : null, aptBadge(m)),
           opts.recruit ? null : el('div', { class: 'row-inline small' }, statusLabel(m), co ? el('span', { class: 'muted', text: co.name }) : el('span', { class: 'muted', text: '예비 인원' })))),
+      opts.traitFx ? traitFxLines(Game.traitsOf(m).map((k) => [k, mercTraitTip(m, k)])) : null,   // Q69: 단원 상세 — 특성 효과를 보이는 글로 (폰에는 title 이 없다)
       heroLine(m),
       m.elite ? el('div', { class: 'hero-line' }, factionFlag(m.elite, 1), el('span', { class: 'hero-title', text: ` ${m.title}` })) : null,
       skillLine(m),
@@ -629,6 +640,7 @@ const UI = (() => {
       more = el('div', { class: 'prospect-body' },
         // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
         p.known ? null : el('div', { class: 'small muted prospect-note', text: `진짜 등급은 띠 ${band.text} 안에 있고 「?」는 숨은 특성입니다. 뒷조사(${insCost})는 성장률을 한 글자로 좁히고 숨은 특성을 열어, 호가를 실제 몸값으로 바꿉니다 (오를 수도, 내릴 수도).` }),
+        traitFxLines(tr.shown.map((k) => [k, describeTrait(k, bm)])),   // Q69: 보이는 특성의 효과 (칩 title 과 같은 글)
         el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
         el('div', { class: 'stats' },
           statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
@@ -637,7 +649,8 @@ const UI = (() => {
         wageDelta(wage, null, p.known ? '' : '보이는 특성만 넣은 값 — 숨은 특성(탐욕·성실 등)에 따라 달라질 수 있습니다'));
     }
     return el('div', { class: `card prospect ${p.src} ${p.rival ? 'rival' : ''} ${p.known ? 'known' : ''} ${open ? 'open' : ''}` },
-      el('div', { class: 'prospect-head', role: 'button', tabindex: '0', title: open ? '접기' : '눌러서 능력치·스킬 보기', onclick: toggle,
+      el('div', { class: 'prospect-head', role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false', 'data-fkey': `prospect-${p.key}`,   // Q69: 펼치고 접어 다시 그려도 이 머리로 초점
+        title: open ? '접기' : '눌러서 능력치·스킬 보기', onclick: toggle,
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
         el('div', { class: 'portrait-wrap prospect-face' }, mini(p.look), el('span', { class: 'prospect-emblem' }, classEmblem(p.cls, 18))),
         el('div', { class: 'grow' },
@@ -724,7 +737,7 @@ const UI = (() => {
         onclick: () => confirmBox(Game.isCaptain(m) ? `용병대장 ${m.name}${josa(m.name, '을', '를')} 내보낼까요? 대장은 단 한 명뿐인 인물이라 다시는 영입할 수 없습니다.`
           : `${m.name}${josa(m.name, '을', '를')} 해고할까요? 장착한 장비는 창고로 돌아옵니다.`, () => Game.dismiss(m.id)) }));
     }
-    openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions }),
+    openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions, traitFx: true }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
   }
 
@@ -1833,11 +1846,14 @@ const UI = (() => {
   // ───────── 키보드 초점 ─────────
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   const focusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((e) => e.getClientRects().length && !e.closest('.hidden'));
+  // Q69: 다시 그린 뒤 초점을 돌려줄 자리에는 접기 머리(<summary>)도 넣는다 — 접수대 용병대장 접기(cap-fold)는 펼치고 접을 때마다 탭을 다시 그려
+  // 초점이 BODY 로 빠졌고, 그다음 Space 가 「다음 날」이 되었다. 창 안의 첫 초점·Tab 가두기(focusables)는 그대로
+  const restorables = (root) => [...root.querySelectorAll(`${FOCUSABLE}, summary`)].filter((e) => e.getClientRects().length && !e.closest('.hidden'));
   // 다시 그려도 같은 자리의 컨트롤로 초점을 되돌리기 위한 기록 (data-fkey > id > 같은 순서·같은 글자)
   function describeFocus(node) {
     const app = $('#app');
     if (!node || node === document.body || !app.contains(node)) return null;
-    const list = focusables(app);
+    const list = restorables(app);
     return { node, fkey: node.dataset.fkey || null, id: node.id || null, text: node.textContent.trim(), idx: list.indexOf(node) };
   }
   function restoreFocus(d) {
@@ -1848,7 +1864,7 @@ const UI = (() => {
       ensureVisibleBelowTopbar(d.node);
       return;
     }
-    const list = focusables(app);
+    const list = restorables(app);
     const byKey = d.fkey && app.querySelector(`[data-fkey="${CSS.escape(d.fkey)}"]`);
     const byId = d.id && document.getElementById(d.id);
     const sameText = list.filter((e) => e.textContent.trim() === d.text);
@@ -1871,12 +1887,19 @@ const UI = (() => {
     (tabs[tab] || tabs.companies)(root);
     root.scrollTop = scroll;
     if (!modalOpen) restoreFocus(fd);
+    // Q69: 초점이 있던 컨트롤을 다시 그리며 잃었다 (돌려줄 자리 없음) — 이어지는 Space 는 「다음 날」이 아니다 (아래 keydown)
+    // 마우스로 누른 뒤에는 예전 그대로 (Space = 다음 날) — 키보드로 누른 컨트롤을 잃었을 때만
+    if (fd && !modalOpen && byKeyboard && (!document.activeElement || document.activeElement === document.body)) focusDropped = true;
     showReports();
     renderNudge();   // Q67
   }
 
   let opener = null; // 창을 연 컨트롤 (닫으면 초점을 돌려준다)
+  let focusDropped = false;   // Q69: 키보드로 누른 컨트롤이 다시 그리기로 사라져 초점을 잃었고, 아직 사람이 다른 곳을 고르지 않았다
+  let byKeyboard = false;     // Q69: 마지막 조작이 키보드였나 (pointerdown 이면 false)
+  let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다
   function openModal(content, sticky) {
+    if (staleLock) return;
     const m = $('#modal');
     const body = m.querySelector('.modal-body');
     if (!modalOpen) opener = describeFocus(document.activeElement);
@@ -1925,6 +1948,7 @@ const UI = (() => {
     (explicit || list[0] || body).focus({ preventScroll: true });
   }
   function hideModal() {
+    if (staleLock) return null;
     modalOpen = false;
     $('#modal').classList.add('hidden');
     const d = opener;
@@ -1934,6 +1958,7 @@ const UI = (() => {
   }
   function closeModal() {
     Battle.stop();
+    if (staleLock) return;
     const d = hideModal();
     render();
     if (!modalOpen) restoreFocus(d);
@@ -1944,13 +1969,28 @@ const UI = (() => {
       el('p', { text }),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: closeModal }),
-        el('button', { class: 'btn danger', text: '확인', onclick: () => { const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d); } }))));
+        el('button', { class: 'btn danger', text: '확인', onclick: () => { if (staleLock) return; const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d); } }))));
+  }
+
+  // Q69: 같은 저장을 연 다른 탭이 저장했다 (js/game.js markTabStale — storage 이벤트, 또는 이 탭이 저장하려다 원문이 바뀐 것을 봄).
+  // 이 탭은 낡은 화면이라 저장하지 않는다(Game.save 가 거절). 닫을 수 없는 창 하나와 새로고침 단추만
+  function showStaleTab() {
+    if (staleLock) return;
+    try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
+    openModal(el('div', { class: 'stale-tab' },
+      el('h2', { text: '다른 탭에서 진행한 게임' }),
+      el('p', { text: '다른 탭(또는 창)에서 이 게임을 진행했습니다. 이 탭은 그 전의 낡은 화면이라, 진행을 되돌리지 않도록 더는 저장하지 않습니다.' }),
+      el('p', { class: 'small muted', text: '새로고침하면 가장 최근 저장을 불러옵니다. 같은 게임은 한 탭에서만 열어 두세요.' }),
+      el('div', { class: 'modal-actions' },
+        el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '새로고침', onclick: () => location.reload() }))), true);
+    staleLock = true;
   }
 
   // 새 게임: 옛 게임의 대기 보고서가 새 게임에서 열리지 않도록 상태를 먼저 바꾸고 나서 그린다
   function newGameNow() {
     Battle.stop();
     Game.clearSave();
+    if (Game.tabStale) return;   // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움)
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
     Game.newGame(newMode);
     Game.emit();
@@ -2037,8 +2077,20 @@ const UI = (() => {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
-      if (e.key === ' ' && !modalOpen && e.target === document.body) { e.preventDefault(); Game.nextDay(); }
+      // Q69: Space 로 다음 날은 초점이 어디에도 없을 때만. 방금 다시 그리기로 초점을 잃었다면(접기 머리·단추가 사라짐) 그 Space 는
+      // 그 컨트롤을 다시 누르려던 것이므로 날을 넘기지 않는다 — 사람이 화면을 누르거나 Tab 으로 다른 곳을 고르면 풀린다
+      if (e.key === ' ' && !modalOpen && e.target === document.body) {
+        e.preventDefault();
+        if (focusDropped) { focusDropped = false; toast('화면이 다시 그려져 이번 Space로는 날을 넘기지 않았습니다. 한 번 더 누르면 다음 날입니다.'); return; }
+        Game.nextDay();
+      }
     });
+    document.addEventListener('keydown', () => { byKeyboard = true; }, true);
+    document.addEventListener('focusin', () => { focusDropped = false; });
+    document.addEventListener('pointerdown', () => { byKeyboard = false; focusDropped = false; }, true);
+    // Q69: 다른 탭이 같은 저장을 진행하면 알림 (js/main.js storage 이벤트 → Game.markTabStale). 이미 표시된 채로 왔으면 바로
+    Game.onTabStale = showStaleTab;
+    if (Game.tabStale) showStaleTab();
     const gi = $('#gold-icon'), rpi = $('#rep-icon');
     if (gi) gi.replaceChildren(icon('coin'));
     if (rpi) rpi.replaceChildren(icon('star'));
@@ -2094,6 +2146,15 @@ const UI = (() => {
             () => { toast(Game.dropBackup(b.key) ? '보관한 옛 저장을 지웠습니다.' : '지우지 못했습니다.'); }) })))));
   }
 
+  // Q69: 메뉴 「플레이 방법」의 스카우팅 판 줄 [지원자, 대장]. 대장 줄은 그 판의 영입 방식(영입 시험 / 영입 이야기)에 맞춘다
+  function scoutHelpText() {
+    const recruit = '스카우팅 판: 지원자는 정산(7일)마다 접수대에 찾아오고, 「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다. 성장률은 범위(띠)로, 숨은 특성은 「?」로 보이며 뒷조사하면 드러납니다. 지원자는 정해진 날까지만 머뭅니다.';
+    const cap = Game.capTrialOn()
+      ? '용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 의뢰 게시판에서 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 맞수 대장이 함께 시험 중이면 접수대의 갈림길에서 한 명만 맞이합니다.'
+      : Game.capEventOn() ? '용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.' : '';
+    return cap ? [recruit, cap] : [recruit];
+  }
+
   function openMenu() {
     const s = Game.state;
     const nameInput = el('input', { id: 'guild-name-input', class: 'input', value: s.guildName, maxlength: 16 });
@@ -2101,7 +2162,7 @@ const UI = (() => {
     const battleToggle = el('input', { type: 'checkbox', id: 'opt-battle', checked: s.settings.battle ? 'checked' : null,
       'aria-describedby': battle ? 'battle-preview-help' : null,
       onchange: (e) => { s.settings.battle = e.target.checked; Game.save(); } });
-    openModal(el('div', {},
+    openModal(el('div', { class: 'game-menu' },   // Q69: game-menu — 좁은 화면 터치 단추 높이 (css)
       el('h2', { text: '메뉴' }),
       el('label', { class: 'small muted', for: 'guild-name-input', text: '길드 이름' }),
       el('div', { class: 'row-inline' }, nameInput,
@@ -2118,7 +2179,7 @@ const UI = (() => {
           () => { Game.setResolve('battle'); Game.save(); toast('이제 의뢰 결과를 전투로 정합니다.'); }) })),
       // Q67: 「의뢰 결과 … 보기」는 결과를 바꾸는 설정으로 읽혔다 — 보이는 것만 정한다는 이름으로 (아래 도움말 그대로)
       el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '귀환 때 전투 화면 보기'),
-      battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
+      battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       el('div', { class: 'help' },
@@ -2128,7 +2189,10 @@ const UI = (() => {
           el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
           el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력에서 길드 평판이 오르고, 상대 세력에서는 떨어질 수 있습니다.' }),
           el('li', { text: '의뢰 결과에 따라 지방의 장악도가 바뀌고, 전쟁 중이면 지방이 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
-          el('li', { text: '대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.' }),
+          // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
+          el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
+          // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트, js/captains.js 영입 시험 §6.4.2)
+          s.scoutRule ? scoutHelpText().map((t) => el('li', { text: t })) : null,
           battle ? el('li', { text: '쓰러진 단원은 그 전투에서 더 싸우지 못하며, 전투가 끝난 뒤 부상으로 쉬어야 할 수 있습니다. 일반 의뢰에서는 전사하지 않지만, 보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대패하면 전사할 수 있습니다.' }) : null,
           el('li', { text: '평판이 높은 세력은 혜택을 주고, 적대 세력은 의뢰를 끊고 보복합니다.' }),
           el('li', { text: battle ? '7일마다 주급과 계약 유지비를 냅니다. 빚이 300금과 한 주 주급 중 큰 금액을 넘으면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' : '7일마다 주급과 계약 유지비를 냅니다. 금화가 -300 아래로 떨어지면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' }))),

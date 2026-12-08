@@ -1290,8 +1290,9 @@
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
     const pursuing = Object.values(s.captains || {}).filter((c) => c.status === 'pursuing' || c.status === 'challenge').length;
     const det = el('details', { class: 'cap-fold mt', ...(capFoldOpen ? { open: '' } : {}) },
-      el('summary', {}, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
+      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 진행 ${pursuing}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
       capHead.lastChild, capFoldOpen ? captainRoster() : null);
+    // Q69: 다시 그린 뒤 초점은 새 머리(data-fkey 'cap-fold')로 돌아온다 (js/ui.js restoreFocus — 키보드로 펼치고 바로 Space 로 접을 수 있게)
     det.addEventListener('toggle', () => { if (det.open !== capFoldOpen) { capFoldOpen = det.open; Game.emit(); } });
     root.append(det);
   };
@@ -1573,9 +1574,43 @@
   };
 
   // ───────── 일지 ─────────
+  // Q69: 찾기 — 글 찾기 칸과 종류 칩 (화면에서만 거른다: 저장·일지 200줄 그대로). 거르는 동안 다시 그리지 않아 입력 칸 초점이 그대로 남고,
+  // 고른 값은 이 창에서 기억해 탭을 다시 열어도 그대로 (연대기는 그대로)
+  const LOG_KINDS = [['', '전체'], ['good', '좋은 소식'], ['bad', '나쁜 소식'], ['event', '사건'], ['world', '세계'], ['plain', '그 밖']];
+  const logFilter = { q: '', kind: '' };
   T.log = (root) => {
-    root.append(el('h2', { text: '길드 일지' }));
-    root.append(el('div', { class: 'log' }, Game.state.log.map((l) => el('div', { class: `log-line ${l.kind} ic-line` },
-      el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14)))));
+    const lines = Game.state.log.map((l) => {
+      const line = el('div', { class: `log-line ${l.kind} ic-line` },
+        el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14));
+      line.dataset.kind = l.kind || 'plain';
+      return line;
+    });
+    const count = el('span', { class: 'small muted log-count', 'aria-live': 'polite' });
+    const empty = el('p', { class: 'empty log-empty', text: '찾는 기록이 없습니다.' });
+    const apply = () => {
+      const q = logFilter.q.trim().toLowerCase();
+      let n = 0;
+      lines.forEach((line) => {
+        const show = (!logFilter.kind || line.dataset.kind === logFilter.kind) && (!q || line.textContent.toLowerCase().includes(q));
+        line.hidden = !show;
+        if (show) n++;
+      });
+      count.textContent = logFilter.q.trim() || logFilter.kind ? `${n}/${lines.length}줄` : `${lines.length}줄`;
+      empty.hidden = n > 0 || !lines.length;
+      chips.forEach((c) => c.setAttribute('aria-pressed', c.dataset.kind === logFilter.kind ? 'true' : 'false'));
+    };
+    const input = el('input', { type: 'search', id: 'log-search', class: 'input log-search', 'data-fkey': 'log-search', value: logFilter.q,
+      placeholder: '일지에서 찾기 (이름·지명·의뢰…)', 'aria-label': '일지에서 찾기', autocomplete: 'off',
+      oninput: (e) => { logFilter.q = e.target.value; apply(); } });
+    const chips = LOG_KINDS.map(([k, name]) => {
+      const b = el('button', { type: 'button', class: `chip log-kind ${k ? `log-kind-${k}` : ''}`, 'data-fkey': `log-kind-${k || 'all'}`, text: name,
+        onclick: () => { logFilter.kind = k; apply(); } });
+      b.dataset.kind = k;
+      return b;
+    });
+    root.append(el('div', { class: 'panel-head log-head' }, el('h2', { text: '길드 일지' }), count));
+    root.append(el('div', { class: 'log-filter' }, input, el('div', { class: 'log-kinds', role: 'group', 'aria-label': '일지 종류' }, chips)));
+    root.append(el('div', { class: 'log' }, lines), empty);
+    apply();
   };
 })();

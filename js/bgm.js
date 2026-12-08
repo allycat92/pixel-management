@@ -85,8 +85,9 @@ const BGM = (() => {
   // 메뉴 한 줄: [✓ 배경음악] 음량 막대 · 지금 곡 · 다음 곡 단추. UI.h.el 로 만든다.
   function menuRow(el) {
     const label = el('span', { class: 'small muted bgm-now' });
-    const paint = () => { label.textContent = opt.on ? (nowTitle() ? `♪ ${nowTitle()}` : '♪ 화면을 누르면 시작합니다') : '꺼짐'; };
     const box = el('input', { type: 'checkbox', id: 'opt-bgm', checked: opt.on ? 'checked' : null, onchange: (e) => setOn(e.target.checked) });
+    // Q69: 켜짐·꺼짐이 바뀔 때마다(꺼 둔 채 「다음 곡」을 눌러 켠 때도) 열린 메뉴의 체크와 지금 곡 글을 함께 맞춘다 (setOn·next → notify → paint)
+    const paint = () => { box.checked = opt.on; label.textContent = opt.on ? (nowTitle() ? `♪ ${nowTitle()}` : '♪ 화면을 누르면 시작합니다') : '꺼짐'; };
     const vol = el('input', { type: 'range', id: 'opt-bgm-vol', min: 0, max: 100, step: 5, value: Math.round(opt.vol * 100), 'aria-label': '배경음악 음량',
       oninput: (e) => setVol(Number(e.target.value) / 100) });
     const skip = el('button', { class: 'btn small', type: 'button', text: '다음 곡', onclick: () => { if (!opt.on) setOn(true); else if (!started) start(); else next(); } });
