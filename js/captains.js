@@ -697,18 +697,21 @@ Object.assign(Game, {
     const sp = this.capTrialSpec(key);
     if (!sp) return '';
     const E = SCOUT_RULES.capEvent, out = [];
+    // Q67: 넓힘 = 지역·종류 제한이 풀림 (★ 기준은 그대로) — 넓힌 뒤 「어느 의뢰든」 뒤에 무엇이 풀렸는지 적는다 (match 'any' 는 처음부터 제한이 없다)
+    const limits = (E.match || 'regionOrType') !== 'any', anyText = sp.relaxed && limits ? '어느 의뢰든(지역·종류 제한 풀림)' : '어느 의뢰든';
     if (sp.last) {
-      out.push(sp.relaxed ? '어느 의뢰든' : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
+      out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
       out.push(`기준 ★${sp.star} 이상`);
       if (sp.noDown) out.push('한 명도 쓰러지지 않고');
       out.push('시험을 낸 날부터 보낸 출격만');
+      if (!sp.relaxed && sp.left != null && limits) out.push(`${sp.left}일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로)`);   // Q67
       const way = this.capTrialPassWay(key);
       if (way !== 'join') out.push(way === 'fee' ? '통과 뒤 입단 준비금을 내면 합류' : way === 'fork' ? '통과하면 갈림길에서 고름' : '통과 뒤 입단 준비금을 내면 갈림길에서 고름');
       else if (!sp.relaxed) out.push('통과하는 날 합류');
     } else {
-      out.push(this.capTrialWhat(sp, '또는'));
+      out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는'));
       out.push('시험을 낸 날부터 보낸 출격만');
-      if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 의뢰든`);
+      if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 의뢰든${limits ? '(지역·종류 제한 풀림)' : ''}`);
     }
     return out.join(' · ');
   },
@@ -785,7 +788,8 @@ Object.assign(Game, {
           cs.tRn = cs.ch;
           // 서술 + 대장 한마디 (L1 trialRelax — 대장 말투 그대로, 주인 통과 12-08)
           const rule = sp.last ? `기준 ★ 이상으로${sp.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
-          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 이제 어느 의뢰든 ${rule} 셉니다.${CAPTAINS[key].trialRelax ? ` ${nm}: 「${CAPTAINS[key].trialRelax}」` : ''}`, 'event');
+          // Q67: 넓힘이 무엇을 바꾸나 — 지역·종류 제한만 풀린다 (capTrialFits: capTrialMatch 를 건너뛸 뿐, 마지막 시험의 ★·쓰러짐 조건은 그대로)
+          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 지역·종류 제한이 풀렸습니다${sp.last ? ' (★ 기준은 그대로)' : ''}. 이제 어느 의뢰든 ${rule} 셉니다.${CAPTAINS[key].trialRelax ? ` ${nm}: 「${CAPTAINS[key].trialRelax}」` : ''}`, 'event');
         }
         return;
       }

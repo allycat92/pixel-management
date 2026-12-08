@@ -17,8 +17,9 @@
       </div>
       <div class="resources">
         <div class="res" title="금화"><span id="gold-icon"></span><span id="gold">0</span></div>
-        <div class="res" title="명성"><span id="rep-icon"></span><span id="rep">0</span></div>
-        <div class="res rank-box" title="용병단 등급">
+        <!-- Q67: 별 그림만 있던 명성에 글자 「명성」, 등급 칸 title 은 「길드 등급」 (접수대·대장 과제와 같은 말) -->
+        <div class="res" title="명성"><span id="rep-icon"></span><span class="res-label">명성</span><span id="rep">0</span></div>
+        <div class="res rank-box" title="길드 등급">
           <span id="rank" class="rank">F</span>
           <div class="rank-prog">
             <div class="bar thin"><div id="rank-bar" class="bar-fill f-exp"></div></div>
@@ -30,6 +31,8 @@
       <div class="top-actions">
         <button id="menu-btn" class="btn small">메뉴</button>
         <button id="skip-day" class="btn small" hidden title="보낼 수 있는 용병단이 없을 때: 귀환·소식·정산·새 특별 의뢰가 있을 때까지 날짜를 넘깁니다">귀환까지 ▶▶</button>
+        <!-- Q67: 첫 출격 전 한 번만 — 의뢰 탭으로 (다음 날은 막지 않는다. js/ui.js renderTop) -->
+        <button id="first-contract" type="button" class="btn first-go" hidden>첫 의뢰 고르기 ▶</button>
         <button id="next-day" class="btn primary">다음 날 ▶</button>
       </div>
     </header>
@@ -66,6 +69,7 @@
 
   <div id="modal" class="modal hidden"><div class="modal-body" role="dialog" aria-modal="true" tabindex="-1"></div></div>
   <div id="toast" class="toast"></div>
+  <div id="nudge" class="nudge" role="status" hidden></div><!-- Q67: 고용 뒤 예비 인원 안내 (js/ui.js renderNudge) -->
 
   <script src="js/data.js"></script>
   <script src="js/classes.js"></script>

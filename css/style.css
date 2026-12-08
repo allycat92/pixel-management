@@ -102,6 +102,7 @@ button, input { font-family: inherit; font-size: inherit; }
 }
 .res .neg, #gold.neg { color: var(--bad); }
 .rank-box { gap: 8px; padding: 2px 10px 2px 4px; }
+.res-label { font-size: 11px; font-weight: normal; color: var(--muted); margin-right: -2px; }   /* Q67: 상단 「명성」 글자 */
 .rank {
   display: inline-grid; place-items: center;
   width: 28px; height: 28px; font-size: 17px;
@@ -229,6 +230,7 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 #skip-day[hidden], #grace-chip[hidden] { display: none; }
+#first-contract[hidden], .dialog .modal-actions .btn[hidden] { display: none; }   /* Q67: 첫 의뢰 단추, 대화 창 「접수대에서 대장 보기 ▶」 (마지막 줄에서만) */
 .grace-chip { margin-left: 6px; cursor: help; }
 
 /* 버튼 */
@@ -403,6 +405,21 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
   opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s; z-index: 60;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Q67: 첫 출격 전 「첫 의뢰 고르기 ▶」 (다음 날 옆, 첫 출격 뒤 사라짐) */
+.btn.first-go { background: linear-gradient(180deg, #5aa864 0%, #2f6a3a 100%); color: #fff; font-weight: bold; box-shadow: inset -2px -2px 0 #1f4727, inset 2px 2px 0 #8fd697; white-space: nowrap; }
+/* Q67: 고용 뒤 예비 인원 안내 — 아래쪽에 남는 띠 (단추·닫기). 보이는 동안 알림(toast)은 그 위로 */
+.nudge {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 55;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+  width: max-content; max-width: calc(100vw - 32px);
+  background: var(--panel-2); color: var(--ink); padding: 8px 10px; border: 2px solid var(--line-brass);
+  box-shadow: 0 4px 0 var(--shadow);
+}
+.nudge[hidden] { display: none; }
+.nudge-text { font-size: 13px; }
+.nudge .nudge-x { padding: 4px 8px; }
+body.has-nudge .toast { bottom: 84px; }
+body.has-nudge #app { padding-bottom: 80px; }
 
 @media (max-width: 640px) {
   #app { padding: 8px 16px 16px; }
@@ -410,6 +427,13 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
   .resources { justify-content: space-between; }
   .top-actions { justify-content: space-between; }
   .top-actions #next-day { flex: 1; justify-content: center; }
+  .top-actions #first-contract { flex: 1; justify-content: center; }   /* Q67: 다음 날과 나란히 (둘 다 글은 한 줄) */
+  .top-actions #first-contract, .top-actions #first-contract:not([hidden]) ~ #next-day { white-space: nowrap; min-width: max-content; }
+  .top-actions #first-contract { padding-inline: 8px; }
+  .top-actions { flex-wrap: wrap; row-gap: 6px; }   /* Q67: 단추가 하나 늘어도 좁은 화면에서 넘치지 않게 (모자라면 다음 날이 아랫줄로) */
+  .nudge .btn { min-height: 44px; }
+  body.has-nudge .toast { bottom: 128px; }
+  body.has-nudge #app { padding-bottom: 128px; }
   .grid { grid-template-columns: 1fr; }
   .tab { padding: 8px 10px; font-size: 12px; }
 }
@@ -757,6 +781,8 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 @media (max-width: 640px) {
   .company-grid, .faction-grid { grid-template-columns: 1fr; }
   .mtags { max-width: 45%; }
+  /* Q67: 「피로 양호」·「사기 보통」 글자가 길어져, 좁은 화면에서는 꼬리표를 세로로 쌓아 이름·직업 칸을 넓게 둔다 */
+  .mtags { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
 }
 .q-counterspy { background: #4a4a6a; }
 
@@ -845,6 +871,12 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .cap-status.s-pursuing { color: #7fd6e8; }
 .starter-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .starter-card .btn { margin-top: auto; }
+/* Q67: 첫 대장 카드의 기술 접기 — 단추는 카드 아래(margin-top:auto), 그 밑에 「기술 보기」 */
+.starter-skills { align-self: stretch; text-align: left; }
+.starter-skills > summary { width: fit-content; margin: 2px auto 0; padding: 6px 4px; cursor: pointer; color: var(--gold); }
+.starter-skills > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.starter-skills[open] > summary { margin-bottom: 4px; }
+.starter-skills > :not(summary) + :not(summary) { margin-top: 4px; }
 .starter-card .pitch { font-style: italic; color: var(--gold); }
 .starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
 .diff-badge.d1 { color: #1b1420; background: #8fd18a; border-color: #3f7a3a; }
