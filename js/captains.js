@@ -643,7 +643,7 @@ Object.assign(Game, {
     if (!auto && !cs.hold) return false;
     const i = Math.min(cs.ch, C.chapters.length - 1), ch = C.chapters[i], trial = this.capTrialOn();
     // 영입 시험 (§6.4.2): 마지막으로 센 의뢰의 결과 줄 + 마지막 장 뒤 대사. 「출격 없이」 다리 줄(capBridgeLine)은 쓰지 않는다
-    const lines = !ch ? [] : trial ? [...(cs.tRes ? this.capTrialLines(key, i) : []), ...ch.after] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
+    const lines = !ch ? [] : trial ? [...(cs.tRes ? this.capTrialLines(key, i) : []), ...this.capTrialAfter(ch)] : [...ch.before, this.capBridgeLine(key, i), ...ch.after];
     const note = !trial ? '' : !auto ? '(마지막 시험 통과 — 맞이함)' : cs.hold ? '(마지막 시험 통과 — 맞수가 떠나 합류)' : cs.tClr === s.day ? '(마지막 시험 통과 — 그날 합류)' : '(마지막 시험 통과)';
     delete cs.hold;
     delete cs.evAt;
@@ -866,6 +866,8 @@ Object.assign(Game, {
     }
     return [null, `「${r.title || (ch && ch.title) || ''}」${pv ? `(${pv.name})` : ''}에서 돌아온 용병단을 ${nm}${josa(nm, '이', '가')} 말없이 훑어보고는 고개를 끄덕였습니다.`];
   },
+  // L4: 시험 판 장 뒤 대사 — 장에 trialAfter 가 있으면 그것, 없으면 이야기 판 after (after 는 이야기 의뢰 결과를 말할 수 있어서, 아무 보통 의뢰로 통과하는 시험 판엔 따로 둔다)
+  capTrialAfter(ch) { return (ch && (ch.trialAfter || ch.after)) || []; },
   // 통과 대화 첫머리 (Q62 12-08): 대장 줄(trialLine)이 이긴 의뢰를 부르지 않으면({의뢰}·{지방} 없음) 그 앞에 실제 의뢰·지방을 짚는 서술 한 줄
   capTrialLines(key, i) {
     const cs = this.state.captains[key], C = CAPTAINS[key], ch = C.chapters[i != null ? i : Math.min(cs.ch || 0, C.chapters.length - 1)];
@@ -912,7 +914,7 @@ Object.assign(Game, {
           const next = C.chapters[cs.ch];
           this.log(`${nm}의 영입 시험 「${ch.title}」 통과 (${sp.i + 1}/${n}).`, 'good');
           s.pendingReports.push({ special: 'dialog', captain: key, title: ch.title, kicker: `${C.title} ${nm} — ${this.capTrialName(sp)} 통과`,
-            lines: [...head, ...(ch.after || []), ...(next.before || [])], foot: this.capTrialAsk(key) });
+            lines: [...head, ...this.capTrialAfter(ch), ...(next.before || [])], foot: this.capTrialAsk(key) });
           return;
         }
         // 마지막 시험 통과: 입단 준비금이 없거나 냈으면 통과한 날
