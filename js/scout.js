@@ -428,7 +428,7 @@ Object.assign(Game, {
       out.push(p);
       this.scoutAdd([p]);
     }
-    this.log(`대륙 수배가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}(${UNIT_RULES.grades[this.gvIndex(p.gv)][0]})${p.rival ? ` · ${p.rival.name}도 노립니다` : ''}`).join(', ')} (Lv.${job.lv} · 뒷조사 끝남 · ${this.scoutKeep() + 1}일 머묾).`, 'event');
+    this.log(`대륙 수배가 돌아왔습니다: 숙련 지원자 ${out.map((p) => `${CLASSES[p.cls].name} ${p.name}(${UNIT_RULES.grades[this.gvIndex(p.gv)][0]})${p.rival ? ` · ${p.rival.name}도 노립니다` : ''}`).join(', ')} (Lv.${job.lv}, 뒷조사 끝남, ${this.scoutKeep() + 1}일 머묾).`, 'event');
     if (s.staff) this.staffScoutHunt(job);
     this.scoutReportHook('hunt', 'hunt', job.wk, job);
   },
@@ -754,7 +754,7 @@ Object.assign(Game, {
     });
     s.gold -= paid;
     st.staffPay = (st.staffPay || 0) + paid;
-    if (paid) this.log(`스태프 주급 ${paid}금화를 지급했습니다.`);
+    if (paid) this.log(`스태프 주급 ${paid} 금화를 지급했습니다.`);
     return paid;
   },
 });

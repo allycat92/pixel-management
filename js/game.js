@@ -490,7 +490,7 @@ const Game = {
     if (!this.dwellLeft() && this.examPass(E[nx.name])) { s.gateRank = g + 1; return; }
     if (this.repRankIndex() > g && (s.gateNote || 0) < g + 1) {
       s.gateNote = g + 1;
-      this.log(`명성은 ${nx.name} 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 등급이 됩니다.`, 'event');
+      this.log(`명성은 ${nx.name} 길드 등급에 닿았지만 승급 심사(${this.examText(E[nx.name])})를 기다립니다. 심사를 통과하면 ${nx.name} 길드 등급이 됩니다.`, 'event');
     }
   },
   // 늦은 판 상한 (lateCaps.vet·elite·ext): max(min, 기대 레벨 − gap). gap 이 없으면(옛 표) min 그대로
@@ -792,7 +792,7 @@ const Game = {
       this.changeMorale(m, 5);
       const note = this.canPromote(m) ? ' 승급할 수 있습니다!' : this.canMaster(m) ? ' 최상급 직업으로 승급할 수 있습니다!'
         : this.isCaptain(m) && m.level === CAPTAIN_AWAKEN ? ` 지휘가 무르익었습니다! (「${CAPTAIN_CLASSES[m.cap].lead.name}」 효과 ×1.5)` : '';
-      this.log(`${m.name}${josa(m.name, '이', '가')} 레벨 ${m.level}이 되었습니다!${note}`, 'good');
+      this.log(`${m.name}${josa(m.name, '이', '가')} 레벨 ${m.level}${josa(String(m.level), '이', '가')} 되었습니다!${note}`, 'good');
     }
   },
 
@@ -1489,7 +1489,7 @@ const Game = {
     if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
-      this.log(`길드가 ${RANKS[newRank].name} 등급으로 올랐습니다! 더 먼 지방과 큰 의뢰가 열립니다.`, 'good');
+      this.log(`길드 등급이 ${RANKS[newRank].name}${josa(RANKS[newRank].name, '으로', '로')} 올랐습니다! 더 먼 영지와 큰 의뢰가 열립니다.`, 'good');
       PROVINCE_KEYS.forEach((k) => {
         if (PROVINCES[k].tier > prevRank && PROVINCES[k].tier <= newRank) this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event');
       });
@@ -1530,7 +1530,7 @@ const Game = {
       s.gold -= total;
       s.mercs.forEach((m) => { this.changeMorale(m, 3); delete m.owed; });
       if (s.staff) this.staffWeekly();   // (P2) 관리인: 집에 있는 단원 사기 +1/+2/+3 (주급을 다 받은 정산만)
-      this.log(`주간 정산: 단원 주급 ${wages}, 계약 용병단 유지비 ${upkeep} 지급.${back ? ` 미룬 주급 ${back}도 갚았습니다.` : ''}`);
+      this.log(`주간 정산: 단원 주급 ${wages}, 외부 용병단 유지비 ${upkeep} 지급.${back ? ` 미룬 주급 ${back}도 갚았습니다.` : ''}`);
     } else {
       // 돈이 모자라면 계약 용병단부터 떠나고, 대기 중인 단원도 떠난다. 남은 금액은 빚.
       let owed = total;
@@ -1549,7 +1549,7 @@ const Game = {
         const m = sorted.shift();
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
-        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
+        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
         else this.removeMerc(m, '주급을 받지 못해 길드를 떠났습니다!', 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다

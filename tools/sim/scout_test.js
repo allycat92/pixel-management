@@ -551,7 +551,7 @@ s.pendingReports = [];
     ss.gold = need + 300;
     const paid = noRandom(Bs, () => Gs.staffPayday(need), '스태프 정산');
     check(paid === 250 && ss.gold === need + 50 && !ss.staff.medic && ss.staff.trainer && ss.staff.clerk && ss.scout.st.staffLeft === 1, `금화 − need = 300: 의무관(550) 떠남 · 사범·접수원 지급 (paid ${paid})`);
-    check(ss.log.some((l) => /의무관 medic2(이|가) 주급을 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250금화를 지급했습니다/.test(ss.log[0].text), '정산 일지');
+    check(ss.log.some((l) => /의무관 medic2(이|가) 주급을 받지 못해 떠났습니다/.test(l.text)) && /스태프 주급 250 금화를 지급했습니다/.test(ss.log[0].text), '정산 일지');
     ss.gold = need - 10;
     const paid2 = Gs.staffPayday(need);
     check(paid2 === 0 && ss.gold === need - 10 && eq(ss.staff, {}), '금화 < need: 모두 떠나고 금화 그대로 (빚 없음)');
@@ -598,7 +598,7 @@ s.pendingReports = [];
       G5.nextDay(); s5.pendingReports = [];
     }
     check(seenCards >= 10 && hired >= 3 && maxCards <= V(B5, 'SCOUT_RULES.staff.listMax'), `120일: 카드 ${seenCards}장 · 고용 ${hired} · 최대 ${maxCards}장`);
-    check(s5.log.some((l) => /스태프 주급 \d+금화를 지급했습니다/.test(l.text)), '120일: 스태프 정산 일지');
+    check(s5.log.some((l) => /스태프 주급 \d+ 금화를 지급했습니다/.test(l.text)), '120일: 스태프 정산 일지');
     check(Object.keys(s5.staff).every((k) => LIVE.includes(k)), '고용한 역할은 효과 역할뿐');
   }
 }

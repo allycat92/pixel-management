@@ -1275,7 +1275,7 @@ const UI = (() => {
   }
   // Q67: 지역 보스 공지의 칩·설명 (세력인 큰 재앙과 구별 — 세력 탭 봉인 안내와 같은 말). 지역 보스는 그 지방의 토벌 의뢰 하나뿐 — 땅을 차지하거나 번지지 않는다
   // (js/contract.js checkBosses·defeatBoss: 보스는 의뢰를 올리고 이기면 사라질 뿐), 토벌 의뢰는 마감 없음 (STORY_EXPIRES)
-  const BOSS_RISE_NOTE = '큰 재앙(세력)과 달리 한 지방에만 자리 잡은 우두머리입니다 — 다른 땅으로 번지지 않고, 토벌 의뢰는 마감이 없습니다.';
+  const BOSS_RISE_NOTE = '큰 재앙(세력)과 달리 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.';
   function bossRiseKicker(k) {
     return el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' }), PROVINCES[k] ? ` ${PROVINCES[k].name}` : null);
   }
@@ -1301,7 +1301,7 @@ const UI = (() => {
     openModal(el('div', { class: 'dialog boss-rise' },
       el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' })),   // Q67
       el('div', { class: 'dialog-title', text: `재앙 출현: 지역 보스 ${items.length}마리` }),
-      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 지방에만 자리 잡은 우두머리입니다 — 다른 땅으로 번지지 않고, 토벌 의뢰는 마감이 없습니다.' }),   // Q67
+      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.' }),   // Q67
       el('div', { class: 'boss-rise-list' }, rows),
       el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
@@ -1541,7 +1541,7 @@ const UI = (() => {
         el('div', { class: 'report-banner news-banner', text: r.title }),
         r.title.endsWith('멸망') ? eventArt('destroyed') : null,
         el('div', { class: 'news-flags' }, r.factions.map((f) => factionFlag(f, 4, true))),
-        String(r.text).split('\n').map((t) => el('p', { text: t })),   // 줄바꿈마다 문단 (긴 소식 — 봉인의 속삭임·전면전, Q49)
+        String(r.text).split('\n').map((t) => el('p', { class: /^[①-⑳·]/.test(t) ? 'news-li' : '', text: t })),   // 줄바꿈마다 문단 (긴 소식 — 봉인의 속삭임·전면전, Q49). ①②③·「· 」 줄은 목록처럼 붙여 둔다 (L7)
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'tbChoice') {
@@ -1628,7 +1628,7 @@ const UI = (() => {
           pic.title = b.name;
           return pic;
         })),
-        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 지방을 위협하던 재앙급 괴물 ${Object.keys(BOSSES).length}마리를 모두 토벌했습니다.` }),
+        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 각 영지를 위협하던 재앙급 괴물 ${Object.keys(BOSSES).length}마리를 모두 토벌했습니다.` }),
         el('p', { text: `음유시인들은 앞으로 수백 년 동안 ${s.guildName}의 이야기를 노래할 것입니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
@@ -1861,7 +1861,7 @@ const UI = (() => {
     chip.hidden = !graceTo && !back;
     if (graceTo) {
       chip.textContent = `유예 ~${graceTo}일`;
-      chip.title = `패배 뒤 유예 주간(${graceTo}일까지): 다음 정산(${Game.nextPaydayDay()}일)에 금화가 모자라도 단원이 떠나지 않습니다. 못 준 주급${Game.backPayTotal() ? `(${Game.backPayTotal()})` : ''}은 그다음 정산에 함께 냅니다.`;
+      chip.title = `패배 뒤 유예 주간(${graceTo}일까지): 다음 정산(${Game.nextPaydayDay()}일)에 금화가 모자라도 단원이 떠나지 않습니다. 미룬 주급${Game.backPayTotal() ? `(${Game.backPayTotal()})` : ''}은 그다음 정산에 함께 냅니다.`;
     } else if (back) {
       chip.textContent = `미룬 주급 ${back}`;
       chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.`;
