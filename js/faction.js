@@ -2406,8 +2406,11 @@ Object.assign(Game, {
     s.gold -= cost;
     s.branches[p] = true;
     const met = before.filter((k) => this.capContact(k)), names = met.map((k) => CAPTAINS[k].name).join('·');
-    // CR (Q95): 때는 하나만 — 자리가 비면 「내일 찾아옵니다」(둘 이상이면 차례대로), 영입 중이면 「지금 영입 중인 대장의 영입이 끝난 다음 날 찾아옵니다」
-    const when = met.length ? this.capComeWhen() : '', come = when === '내일' && met.length > 1 ? '내일부터 한 명씩 차례대로 찾아옵니다.' : `${when} 찾아옵니다.`;
+    // CR (Q95): 때는 하나만 — 자리가 비면 「내일 찾아옵니다」, 영입 중이면 「지금 영입 중인 대장의 영입이 끝난 다음 날 찾아옵니다」.
+    // 때는 이번에 닿은 대장 가운데 가장 먼저 판정되는 대장 (s.captains 키 순서 — 그보다 앞서 이미 연락이 닿은 대장도 capComeWhen 이 본다).
+    // 둘 이상이면 언제든 「한 명씩 차례대로」 (검토 12-09: 둘이 함께 오는 것처럼 읽히지 않게)
+    const first = Object.keys(s.captains || {}).find((k) => met.includes(k)), when = met.length ? this.capComeWhen('내일', first) : '';
+    const come = met.length < 2 ? `${when} 찾아옵니다.` : `${when === '내일' ? '내일부터' : /다음 날$/.test(when) ? `${when}부터` : when} 한 명씩 차례대로 찾아옵니다.`;
     // CR: 상태는 바꾸지 않는다 — 연락(cs.met)·방문은 다음 날 checkCaptains
     this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
     this.saveManagement();

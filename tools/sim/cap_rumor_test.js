@@ -751,5 +751,60 @@ const reports = (G) => G.state.pendingReports;
   check(st.capSalt > 0, '소금 없는 소문 판 저장은 불러올 때 capSalt');
 }
 
+// ───── 21. CR 검토 12-09: 한 지부로 둘 이상 연락 — 카드·지도 줄의 때가 일지·다음 날 판정과 같다 (둘째는 차례 대기) ─────
+//   항구 (shadowlord · admiral 같은 영지) · 이웃 지역 지부 하나로 둘 (dragonslayer 용의 등뼈 · titan 붉은 모래 황야). 영입 중이면 일지도 「한 명씩 차례대로」
+{
+  const mk = (busy) => {
+    const B = basic({}, 7, 5), G = B.G, s = G.state;
+    G.checkCaptains();
+    Object.values(s.captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'joined'; delete c.wait; });
+    delete s.capFreeDay;
+    if (busy) s.captains.arbalest.status = 'pursuing';
+    return { B, G, s };
+  };
+  const nm = (B, k) => V(B, `CAPTAINS.${k}.name`);
+  for (const busy of [false, true]) {
+    const { B, G, s } = mk(busy), port = V(B, 'CAPTAINS.shadowlord.chapters[0].province');
+    const ks = ['shadowlord', 'admiral'];
+    check(Object.keys(s.captains).indexOf('shadowlord') < Object.keys(s.captains).indexOf('admiral'), '판정 순서: shadowlord 가 먼저');
+    ks.forEach((k) => Object.assign(s.captains[k], { status: 'challenge', ready: 1, rumor: 2, loc: port }));
+    delete s.branches[port];
+    day(G, 3); G.buildBranch(port);
+    const A = nm(B, 'shadowlord'), PN = V(B, `PROVINCES.${port}.name`);
+    if (!busy) {
+      check(/에게 연락이 닿았습니다\. 내일부터 한 명씩 차례대로 찾아옵니다\.$/.test(s.log[0].text), `둘 · 자리 빔 일지 (${s.log[0].text})`);
+      check(G.capRumorLocText('shadowlord') === `${PN} · 지부 있음 — 내일 찾아옴` && G.capRumorLocText('admiral') === `${PN} · 지부 있음 — 차례 대기`, `둘째는 차례 대기 (${G.capRumorLocText('admiral')})`);
+      const L = G.capRumorMapLines(port);
+      check(/연락이 닿아 내일 찾아옴$/.test(L[0]) && /연락이 닿아 차례가 되면 찾아옴$/.test(L[1]) && L[1].includes(nm(B, 'admiral')), `지도 줄 (${L.join(' / ')})`);
+      check(G.capRumorInfo('admiral').queue && !G.capRumorInfo('shadowlord').queue, '카드 상태 줄 (ri.queue): 첫째만 내일');
+      check(G.capRumorGuide('admiral').includes(`${A}의 영입이 끝난 다음 날`), `둘째 길잡이 (${G.capRumorGuide('admiral')})`);
+    } else {
+      check(/에게 연락이 닿았습니다\. 지금 영입 중인 대장의 영입이 끝난 다음 날부터 한 명씩 차례대로 찾아옵니다\.$/.test(s.log[0].text), `둘 · 영입 중 일지 (${s.log[0].text})`);
+      check(G.capRumorInfo('shadowlord').queue && G.capRumorInfo('admiral').queue, '영입 중: 둘 다 차례 대기');
+      check(G.capRumorGuide('admiral').includes(`지금 영입 중인 대장과 ${A}의 영입이 끝난 뒤`), `영입 중 둘째 길잡이 (${G.capRumorGuide('admiral')})`);
+    }
+    const un = force(G, { shadowlord: 'ok', admiral: 'ok', arbalest: null });
+    day(G, 4); G.checkCaptains(); un();
+    const a = s.captains.shadowlord, b = s.captains.admiral;
+    check(busy ? a.wait === 4 && b.wait === 4 : a.status === 'pursuing' && b.status === 'challenge' && b.wait === 4, `다음 날 판정이 글과 같다 (${a.status}/${a.wait}, ${b.status}/${b.wait})`);
+  }
+  // 이웃 지역 지부 하나로 둘: 📍 문장의 때 (첫째 내일 · 둘째는 첫째의 영입이 끝난 다음 날)
+  {
+    const { B, G, s } = mk(false);
+    [['dragonslayer', 'wyverncliff'], ['titan', 'rockfort']].forEach(([k, l]) => Object.assign(s.captains[k], { status: 'challenge', ready: 1, rumor: 2, loc: l }));
+    s.factions.clans.standing = -5; s.factions.cities.standing = -5;
+    const ok = !G.capContact('dragonslayer') && !G.capContact('titan') && G.capRumorAlt('dragonslayer') === G.capRumorAlt('titan') && G.capRumorAlt('titan');
+    if (check(ok, `이웃 지역 지부 하나로 둘 (${G.capRumorAlt('dragonslayer')}, ${G.capRumorAlt('titan')})`)) {
+      day(G, 3); G.buildBranch(G.capRumorAlt('titan'));
+      const D = nm(B, 'dragonslayer');
+      check(/의 지부로 연락이 닿았습니다\. 내일 찾아옵니다\.$/.test(G.capRumorLocText('dragonslayer')), `첫째 📍 (${G.capRumorLocText('dragonslayer')})`);
+      check(G.capRumorLocText('titan').endsWith(`의 지부로 연락이 닿았습니다. ${D}의 영입이 끝난 다음 날 찾아옵니다.`), `둘째 📍 (${G.capRumorLocText('titan')})`);
+      const un = force(G, { dragonslayer: 'ok', titan: 'ok' });
+      day(G, 4); G.checkCaptains(); un();
+      check(s.captains.dragonslayer.status === 'pursuing' && s.captains.titan.wait === 4, '다음 날: 첫째 방문 · 둘째 차례');
+    }
+  }
+}
+
 console.log(`cap_rumor_test: ${checks - fails}/${checks} ok`);
 process.exit(fails ? 1 : 0);
