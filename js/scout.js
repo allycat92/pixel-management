@@ -203,7 +203,7 @@ Object.assign(Game, {
     const I = this.scoutSiteInfo(site);
     if (I.door === 'stop') return `닫힘: ${I.why}`;
     const cap = this.scoutSiteCap();
-    if (this.scoutSitesUsed() >= cap) return `이번 주 거점 ${cap}곳을 다 보냈습니다 (길드 등급이 오르면 늘어납니다).`;   // Q67: 랭크 → 길드 등급
+    if (this.scoutSitesUsed() >= cap) return `이번 주에는 스카우트를 보낼 수 있는 거점 ${cap}곳에 모두 보냈습니다 (길드 등급이 오르면 늘어납니다).`;   // Q67: 랭크 → 길드 등급
     return '';
   },
   // 영웅 굴림 배율 (엔진 B 고리, §6.2·§7.4): 연고 세력 f 가 적대·멸망이면 그 세력 homeland 거점에서 0, 길드 평판 door.perkAt 이상이면 × door.heroMul, 아니면 1
@@ -750,7 +750,7 @@ Object.assign(Game, {
       delete s.staff[k];
       st.staffLeft = (st.staffLeft || 0) + 1;
       const R = STAFF_ROLES[k], nm = this.staffName(k, p.name);
-      this.log(`${FACILITIES[R.fac].name} ${R.name} ${nm}${josa(nm, '이', '가')} 급료를 받지 못해 떠났습니다.`, 'bad');
+      this.log(`${FACILITIES[R.fac].name} ${R.name} ${nm}${josa(nm, '이', '가')} 주급을 받지 못해 떠났습니다.`, 'bad');
     });
     s.gold -= paid;
     st.staffPay = (st.staffPay || 0) + paid;

@@ -714,7 +714,7 @@ const UI = (() => {
       el('div', { class: 'prospect-foot' },
         el('div', { class: 'prospect-price small' },
           el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
-          el('span', { class: 'muted nowrap', title: '주 1번 정산에서 단원 급료보다 먼저 냅니다. 못 받으면 빚 없이 떠납니다', text: `주급 ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}` })),
+          el('span', { class: 'muted nowrap', title: '주 1번 정산에서 단원 주급·유지비·미룬 주급을 먼저 떼어 두고, 남은 금화로 냅니다. 못 받으면 빚 없이 떠납니다', text: `주급 ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}` })),
         el('div', { class: 'btns' }, btnIns, btnHire)));
   }
 
@@ -1565,16 +1565,16 @@ const UI = (() => {
     if (r.special === 'grace') {
       // 유예 주간에 급료를 미룬 정산 (전투 모드, js/game.js weeklyPayday)
       return el('div', { class: 'report' },
-        el('div', { class: 'report-banner bad', text: '유예 주간: 급료를 미뤘습니다' }),
-        el('p', { text: `금화가 모자라 ${r.names.join(', ')}의 급료(금화 ${r.owed})를 다음 정산으로 미뤘습니다.` }),
-        el('p', { text: `패배 직후의 유예 주간(${r.until}일까지)이라 단원이 떠나지 않습니다. 미룬 급료는 다음 정산${r.next ? `(${r.next}일)` : ''}에 그 주의 급료와 함께 냅니다. `
+        el('div', { class: 'report-banner bad', text: '유예 주간: 주급을 미뤘습니다' }),
+        el('p', { text: `금화가 모자라 ${r.names.join(', ')}의 주급(금화 ${r.owed})을 다음 정산으로 미뤘습니다.` }),
+        el('p', { text: `패배 직후의 유예 주간(${r.until}일까지)이라 단원이 떠나지 않습니다. 미룬 주급은 다음 정산${r.next ? `(${r.next}일)` : ''}에 그 주의 주급과 함께 냅니다. `
           + (r.nextGrace ? '그 정산도 유예 주간 안이라 그때 모자라도 다시 미룹니다. 그다음 정산부터는 못 받는 단원이 떠납니다.' : '그때도 못 받는 단원은 떠납니다.') }),
-        el('p', { class: 'muted small', text: '미룬 급료는 용병단 화면의 주급 옆에도 보입니다.' }),
+        el('p', { class: 'muted small', text: '미룬 주급은 용병단 화면의 주급 옆에도 보입니다.' }),
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'win') {
       return el('div', { class: 'report' },
-        el('div', { class: 'report-banner good great', text: 'S 등급 달성!' }),
+        el('div', { class: 'report-banner good great', text: '길드 등급 S 달성!' }),
         eventArt('win'),
         el('p', { text: `${s.day}일 만에 ${s.guildName}${josa(s.guildName, '이', '가')} 대륙 최고의 길드가 되었습니다!` }),
         el('p', { class: 'muted', text: `완수 ${s.stats.completed} · 실패 ${s.stats.failed} · 전사 ${s.stats.fallen}` }),
@@ -1696,8 +1696,8 @@ const UI = (() => {
     const rn = $('#rank-next');
     // 「심사 대기」 (Game.examStatus — 새 규칙 판만): 칸이 좁아(168px) 짧게 적고, 조항·체류는 title 에 모두
     rn.textContent = exam ? `${exam.rank} 심사 대기 ${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length}${exam.dwell ? ` · ${exam.dwell}일 뒤` : ''}`
-      : next ? `다음 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '최고 등급!';
-    rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : '';
+      : next ? `길드 등급 ${next.name}까지 명성 ${next.rep - shown.rep}` : '최고 길드 등급!';
+    rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : next ? `다음 길드 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';
@@ -1760,7 +1760,7 @@ const UI = (() => {
         const ic = uiIcon('branch', 14, '', '⚑');
         readyPill.replaceChildren(...[ic, document.createTextNode(' 보고 대기')].filter(Boolean));
       } else {
-        let pillCls = 'warn', pillIcon = 'warn', pillFallback = '⚠', pillText = ' 파견 불가';
+        let pillCls = 'warn', pillIcon = 'warn', pillFallback = '⚠', pillText = ' 출격 불가';
         let pillTitle = '용병단 상태를 확인합니다 (눌러서 용병단 탭으로)';
         if (canDispatch) {
           pillCls = 'ok'; pillIcon = 'war'; pillFallback = '⚔';
@@ -1810,17 +1810,17 @@ const UI = (() => {
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
         const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
-        // 「의뢰 탭에서 파견」은 붙는 칸(\u00a0): 390px 에서 두 줄로 접힐 때 「·」 뒤에서만 끊긴다 (QA Q64, css .hud-stat-sub)
+        // 「의뢰 탭에서 출격」은 붙는 칸(\u00a0): 390px 에서 두 줄로 접힐 때 「·」 뒤에서만 끊긴다 (QA Q64, css .hud-stat-sub)
         const questSub = snap.nextRet != null
           ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
           : canDispatch
-            ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰\u00a0탭에서\u00a0파견`)
+            ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰\u00a0탭에서\u00a0출격`)
             : hasIdle ? '대기 중이나 맡을 수 있는 의뢰 없음'
-              : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '파견 가능한 용병단 없음';
+              : snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감` : '출격 가능한 용병단 없음';
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
         // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프 ${snap.staffWage} 먼저 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
+        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
@@ -1852,7 +1852,7 @@ const UI = (() => {
     skip.hidden = !Game.waitingForReturn();
     skip.textContent = ownReturn ? '직속 귀환까지 ▶▶' : '귀환까지 ▶▶';
     skip.title = ownReturn
-      ? '대기 중인 외부단을 보내지 않고 직속 귀환을 기다립니다. 보고·정산·새 특별 의뢰가 있으면 멈춥니다.'
+      ? '대기 중인 외부 용병단을 보내지 않고 직속 귀환을 기다립니다. 보고·정산·새 특별 의뢰가 있으면 멈춥니다.'
       : '보낼 수 있는 용병단이 없을 때: 귀환·소식·정산·새 특별 의뢰가 있을 때까지 날짜를 넘깁니다';
     // 유예 주간 표시 (전투 모드, 미룬 급료가 있거나 다음 정산에 돈이 모자랄 때). 아직 보지 않은 의뢰 보고서가 있으면 숨긴다 — 패배를 미리 알리지 않게
     // 유예는 정산 날에만 작용하므로 다음 정산이 유예 주간 안일 때만 「유예」. 그 뒤에도 미룬 급료가 남았으면 「미룬 급료」로 바꿔 경고한다 (그 정산에 못 내면 떠난다)
@@ -1861,10 +1861,10 @@ const UI = (() => {
     chip.hidden = !graceTo && !back;
     if (graceTo) {
       chip.textContent = `유예 ~${graceTo}일`;
-      chip.title = `패배 뒤 유예 주간(${graceTo}일까지): 다음 정산(${Game.nextPaydayDay()}일)에 급료가 모자라도 단원이 떠나지 않습니다. 못 준 급료${Game.backPayTotal() ? `(${Game.backPayTotal()})` : ''}는 그다음 정산에 함께 냅니다.`;
+      chip.title = `패배 뒤 유예 주간(${graceTo}일까지): 다음 정산(${Game.nextPaydayDay()}일)에 금화가 모자라도 단원이 떠나지 않습니다. 못 준 주급${Game.backPayTotal() ? `(${Game.backPayTotal()})` : ''}은 그다음 정산에 함께 냅니다.`;
     } else if (back) {
-      chip.textContent = `미룬 급료 ${back}`;
-      chip.title = `유예 주간에 미룬 급료(금화 ${back})는 다음 정산(${Game.nextPaydayDay()}일)에 그 주 급료와 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.`;
+      chip.textContent = `미룬 주급 ${back}`;
+      chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.`;
     }
     syncTopbarOffset();
   }
@@ -2172,13 +2172,17 @@ const UI = (() => {
             () => { toast(Game.dropBackup(b.key) ? '보관한 옛 저장을 지웠습니다.' : '지우지 못했습니다.'); }) })))));
   }
 
-  // Q69: 메뉴 「플레이 방법」의 스카우팅 판 줄 [지원자, 대장]. 대장 줄은 그 판의 영입 방식(영입 시험 / 영입 이야기)에 맞춘다
+  // Q73: 영입 자리 (한 번에 한 대장 — js/captains.js capQueue) 한 줄. 기다리는 대장의 기한은 처음 이룬 날에 멈춘다 (cs.wait). 기본 판·스카우팅 판 모두
+  const CAP_SLOT_HELP = '한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다리고, 그동안 기한은 멈춥니다.';
+  // Q73: 기본 판(영입 의뢰)의 대장 줄 — 스카우팅 판에서 영입 시험·영입 이야기를 끈 판도 같은 길 (js/captains.js capVisit)
+  const capBasicHelp = () => `용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아오고, 그 뒤 영입 의뢰를 완수하면 합류합니다. ${CAP_SLOT_HELP}`;
+  // Q69: 메뉴 「플레이 방법」의 스카우팅 판 줄 [지원자, 대장]. 대장 줄은 그 판의 영입 방식(영입 시험 / 영입 이야기 / 영입 의뢰)에 맞춘다
   function scoutHelpText() {
     const recruit = '스카우팅 판: 지원자는 정산(7일)마다 접수대에 찾아오고, 「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다. 성장률은 범위(띠)로, 숨은 특성은 「?」로 보이며 뒷조사하면 드러납니다. 지원자는 정해진 날까지만 머뭅니다.';
     const cap = Game.capTrialOn()
-      ? '용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 의뢰 게시판에서 「시험」 표시가 붙은 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 맞수 대장이 함께 시험 중이거나 차례를 기다리고 있으면 접수대의 갈림길에서 한 명만 맞이합니다. 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다.'
-      : Game.capEventOn() ? '용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다. 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다.' : '';
-    return cap ? [recruit, cap] : [recruit];
+      ? `용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 조건에 맞는 의뢰에는 게시판에 「시험」 표시가 붙지만, 마지막 시험 앞의 시험이 넓혀지면 표시가 없는 보통 의뢰도 모두 셉니다(그 시험이 열리기 전에 나간 출격은 세지 않습니다). 맞수 대장이 함께 시험 중이거나 차례를 기다리고 있으면 접수대의 갈림길에서 한 명만 맞이합니다. ${CAP_SLOT_HELP}`
+      : Game.capEventOn() ? `용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다. ${CAP_SLOT_HELP}` : capBasicHelp();
+    return [recruit, cap];
   }
 
   function openMenu() {
@@ -2213,15 +2217,15 @@ const UI = (() => {
         el('ul', {},
           el('li', { text: '당신은 길드 운영자입니다. 단원을 고용해 직속 용병단에 배속하고, 부족한 전력은 외부 용병단과 계약해 채우세요.' }),
           el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
-          el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력에서 길드 평판이 오르고, 상대 세력에서는 떨어질 수 있습니다.' }),
-          el('li', { text: '의뢰 결과에 따라 지방의 장악도가 바뀌고, 전쟁 중이면 지방이 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
+          el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.' }),
+          el('li', { text: '의뢰 결과에 따라 영지의 장악도가 바뀌고, 전쟁 중이면 영지가 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
           // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
           el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
           // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트, js/captains.js 영입 시험 §6.4.2)
-          s.scoutRule ? scoutHelpText().map((t) => el('li', { text: t })) : null,
-          battle ? el('li', { text: '쓰러진 단원은 그 전투에서 더 싸우지 못하며, 전투가 끝난 뒤 부상으로 쉬어야 할 수 있습니다. 일반 의뢰에서는 전사하지 않지만, 보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대패하면 전사할 수 있습니다.' }) : null,
+          s.scoutRule ? scoutHelpText().map((t) => el('li', { text: t })) : el('li', { text: capBasicHelp() }),   // Q73: 기본 판도 한 대장씩 영입 줄
+          battle ? el('li', { text: '쓰러진 단원은 그 전투에서 더 싸우지 못하며, 전투가 끝난 뒤 부상으로 쉬어야 할 수 있습니다. 일반 의뢰에서는 전사하지 않지만, 보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 그 전투에서 쓰러진 단원은 전사할 수 있습니다.' }) : null,
           el('li', { text: '평판이 높은 세력은 혜택을 주고, 적대 세력은 의뢰를 끊고 보복합니다.' }),
-          el('li', { text: battle ? '7일마다 주급과 계약 유지비를 냅니다. 빚이 300금과 한 주 주급 중 큰 금액을 넘으면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' : '7일마다 주급과 계약 유지비를 냅니다. 금화가 -300 아래로 떨어지면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' }))),
+          el('li', { text: battle ? '7일마다 주급과 계약 유지비를 냅니다. 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' : '7일마다 주급과 계약 유지비를 냅니다. 금화가 -300 아래로 떨어지면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' }))),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));

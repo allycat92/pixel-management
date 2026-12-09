@@ -1108,7 +1108,7 @@ h2 > .mini.standee { vertical-align: -12px; }
 .cap-fold > summary::before { content: '▸'; color: var(--gold); }
 .cap-fold[open] > summary::before { content: '▾'; }
 .cap-fold-title { color: var(--gold); font-weight: bold; font-size: 15px; }
-.cap-fold-hint { margin-left: auto; }
+.cap-fold-hint { margin-left: auto; flex-shrink: 0; white-space: nowrap; }
 .cap-fold[open] { padding-bottom: 8px; }
 .cap-fold[open] > :not(summary) { margin-left: 10px; margin-right: 10px; }
 .cap-fold > .muted.small { display: block; margin-bottom: 8px; }

@@ -166,7 +166,7 @@ const FACILITIES = {
   infirmary: { name: '의무실', max: 5, baseCost: 130, desc: (l) => {
     const I = facTab().infirmary;
     return [`부상 회복 속도 ${Math.round(100 * (1 + l * I.heal))}%`,
-      l && I.march ? `출정 피로 −${facPct(I.march * l)}%` : null,
+      l && I.march ? `출격 피로 −${facPct(I.march * l)}%` : null,
       l && I.rest ? `집에 있는 단원(다친 단원 포함) 피로 회복 +${I.rest * l}/일` : null,
       l && I.injury ? `부상 확률 −${facPct(I.injury * l)}%` : null,
       l && I.death ? `사망 확률 −${facPct(I.death * l)}%` : null,
@@ -223,7 +223,7 @@ const STAFF_ROLES = {
   trainer:   { name: '사범', fac: 'training', fx: { xp: [0.1, 0.2, 0.3] },
     text: (X, a, b = a) => `천장 아래 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
   medic:     { name: '의무관', fac: 'infirmary', fx: { heal: [0.15, 0.3, 0.45], march: [0.04, 0.08, 0.12] },
-    text: (X, a, b = a) => `부상 회복 +${staffRange(X.heal, a, b, staffPct)}% · 출정 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
+    text: (X, a, b = a) => `부상 회복 +${staffRange(X.heal, a, b, staffPct)}% · 출격 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
   clerk:     { name: '접수원', fac: 'tavern', fx: { home: [1, 1, 2], narrow: [0, 1, 1], send: [0, 0, 1] },
     text: (X, a, b = a) => [`주간 지원자 +${staffRange(X.home, a, b)}명`, staffFrom(X.narrow, a, b, '띠 한 칸 좁게'), staffFrom(X.send, a, b, '숙련병 스카우트 +1명')].filter(Boolean).join(' · ') },
   informant: { name: '정보상', fac: 'board', fx: { slots: [1, 2, 3], hero: [0, 1.25, 1.25] },
