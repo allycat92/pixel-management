@@ -201,6 +201,7 @@
         box.append(note);
         b.classList.add('danger');
         b.replaceChildren(icon('coin'), ` ${c.signFee} 내고 계약 — 한 번 더 누르기`);
+        UI.h.armWait(b, 400);   // Q86: 두 번째 누름을 받기까지의 대기를 보인다
         return;
       }
       if (armed && performance.now() - armedAt < 400) return;   // 두 번 빠르게 누른 탭(더블 탭)으로 확인을 건너뛰지 않게
@@ -666,6 +667,7 @@
     const lockedOf = (co) => !!((!co.own && extRefusalOf(co)) || (co.own && !Game.availableMembers(co).length));
     const focusKey = (key) => { const t = document.querySelector(`.dispatch [data-fkey="${key}"]`); if (t) t.focus(); };
     function pickKey(e, co) {
+      if (e.target !== e.currentTarget) return;   // Q86: 카드 안 「?」 단추의 키는 그 단추의 것 (고르기·이동 아님)
       // 라디오는 키보드로 해제되지 않는다 (이미 고른 것은 그대로). 체크박스는 켜고 끈다. 마우스 클릭은 그대로 토글.
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!lockedOf(co) && !(single && sel.has(co.id))) { toggle(co); focusKey(`co-${co.id}`); } return; }
       if (!single) return;
@@ -692,8 +694,15 @@
         const u = co.own ? { companyId: co.id, memberIds: [...(on ? sel.get(co.id) : defaultMembers(co))] } : { companyId: co.id };
         const empty = co.own && !u.memberIds.length;
         const pick = co.own ? ownPickLine(co, avail, c) : null;
+        // Q86: 「?」 는 진짜 단추(Tab·Enter 로 풀이). 라디오의 이름에 「설명 보기」 가 섞이지 않게 직속 카드는 이름·상태·전력 글로 이름을 붙인다.
+        // 하나만 고르는 의뢰는 라디오처럼 「?」 도 Tab 정지점 하나 — 지금 Tab 이 서는 카드의 것만 (부대 → 그 「?」 → 출격 단추 순)
+        const pid = `pk-${c.id}-${co.id}`;
+        const mark = co.own ? UI.h.tipMark([UI.h.glossTip('cohesion'), pick.tired ? UI.h.glossTip('fatigue') : ''].filter(Boolean).join('\n\n'),
+          pick.tired ? `${co.name} 결속도·탈진 설명` : `${co.name} 결속도 설명`) : null;
+        if (mark) { mark.dataset.fkey = `tipq-${co.id}`; if (single && co !== tabStop) mark.tabIndex = -1; }
         return el('div', { class: `pick ${on ? 'on' : ''} ${disabled ? 'locked' : ''}`,
           role: single ? 'radio' : 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-disabled': disabled ? 'true' : null,
+          'aria-labelledby': co.own ? [`${pid}-n`, `${pid}-s`, pick && pick.why ? `${pid}-w` : null, `${pid}-p`].filter(Boolean).join(' ') : null,
           tabindex: disabled ? '-1' : single ? (co === tabStop ? '0' : '-1') : '0',
           'data-fkey': `co-${co.id}`, 'data-autofocus': co === tabStop || (!single && !disabled && co === comps.find((x) => !lockedOf(x))) ? '' : null,
           onkeydown: (e) => pickKey(e, co),
@@ -702,14 +711,14 @@
           el('div', { class: 'grow' },
             // Q82: 카드 어디를 탭해도 고르기 (결속도 글을 탭해도 — js/ui.js TapTip). 결속도(와 탈진 단원이 있으면 피로) 풀이는 이름 줄 오른쪽 끝의 작은 「?」:
             // 탭하면 말풍선만 열리고 고르지 않는다. 카드 가운데(둘째 줄)와 겹치지 않도록 첫 줄 끝에 둔다 (360 에서 탈진 줄이 접혀도 가운데 탭은 고르기)
-            el('div', { class: co.own ? 'pick-name' : null }, co.name, co.own ? UI.h.tipMark([UI.h.glossTip('cohesion'), pick.tired ? UI.h.glossTip('fatigue') : ''].filter(Boolean).join('\n\n'))
+            el('div', { class: co.own ? 'pick-name' : null }, co.own ? el('span', { id: `${pid}-n`, text: co.name }) : co.name, co.own ? mark
               : el('span', { class: 'chip small', text: '외부' })),
-            co.own ? el('div', { class: `small ${pick.cls}` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${co.cohesion}` }))
+            co.own ? el('div', { class: `small ${pick.cls}`, id: `${pid}-s` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${co.cohesion}` }))
               : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
-            pick && pick.why ? el('div', { class: 'small muted', text: pick.why }) : null),
-          battle ? el('span', { class: 'power' }, Game.storyHeroMissing(c, [u]) ? storyRequirement(c)
+            pick && pick.why ? el('div', { class: 'small muted', id: `${pid}-w`, text: pick.why }) : null),
+          battle ? el('span', { class: 'power', id: `${pid}-p` }, Game.storyHeroMissing(c, [u]) ? storyRequirement(c)
             : [el('span', { class: 'sr-only', text: '출격 전력 ' }), el('b', { text: disabled || empty ? '—' : strengthText([u], c) })])
-            : el('b', { class: 'power' }, el('span', { class: 'sr-only', text: '전력 ' }), disabled || empty ? '—' : String(Game.unitsPower(c, [u]))));
+            : el('b', { class: 'power', id: `${pid}-p` }, el('span', { class: 'sr-only', text: '전력 ' }), disabled || empty ? '—' : String(Game.unitsPower(c, [u]))));
       }));
       if (!comps.length) listBox.append(el('div', { class: 'muted small', text: '대기 중인 용병단이 없습니다.' }));
 
