@@ -321,7 +321,7 @@ const UI = (() => {
       b.removeAttribute('aria-describedby');
       if (note) { const row = note.parentElement; note.remove(); note = null; if (row) row.classList.remove('refine-open'); }
     };
-    const b = el('button', { class: 'btn small refine-btn', type: 'button', title: REFINE_TIP, disabled: Game.state.gold < cost ? 'disabled' : null,
+    const b = el('button', { class: 'btn small refine-btn guard', type: 'button', title: REFINE_TIP, disabled: Game.state.gold < cost ? 'disabled' : null,
       onclick: () => {
         if (!armed) {
           armed = true; armedAt = performance.now();
@@ -672,7 +672,7 @@ const UI = (() => {
       title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내려가고 좋으면 올라갑니다)',
       onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
-    const btnHire = el('button', { class: 'btn primary small', disabled: full || s.gold < ask ? 'disabled' : null,
+    const btnHire = el('button', { class: 'btn primary small guard', disabled: full || s.gold < ask ? 'disabled' : null,
       onclick: (e) => { e.stopPropagation(); const m = Game.scoutHire(p.key); if (m) { prospectOpen.delete(p.key); Game.emit(); nudgeReserve(m); } } },   // Q67: 예비 인원 안내
       icon('coin'), ` ${ask} 영입`);
     let more = null;
@@ -733,7 +733,7 @@ const UI = (() => {
     const hire = () => { if (Game.scoutHireStaff(c.key)) Game.emit(); };
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
     const flat = cur && !Game.staffCardUp(c);
-    const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small`, disabled: !open || s.gold < ask ? 'disabled' : null,
+    const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small guard`, disabled: !open || s.gold < ask ? 'disabled' : null,
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
       icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
@@ -1380,7 +1380,7 @@ const UI = (() => {
         el('div', { class: 'skill adv', text: CC.name }),
         el('div', { class: 'small', text: CC.desc }),
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
-        el('button', { class: 'btn primary', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
+        el('button', { class: 'btn primary guard', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
         // Q67: 난이도·역할·고르기 단추를 먼저 읽게 — 기술 3개·수치·능력치는 접어 둔다 (글은 그대로, 펼치면 전부)
         el('details', { class: 'starter-skills small' }, el('summary', { text: '기술 보기' }),
           skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
@@ -1581,7 +1581,7 @@ const UI = (() => {
         ...ks.map((k) => {
           const C = CAPTAINS[k];
           let armed = false;
-          const b = el('button', { class: 'btn choice', onclick: () => {
+          const b = el('button', { class: 'btn choice guard', onclick: () => {
             if (!armed) { armed = true; b.textContent = `${C.name} 맞이하기 — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
             if (Game.capEventJoin(k)) toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`);
             finishSlot(); Game.emit();
@@ -1593,7 +1593,7 @@ const UI = (() => {
         ...(trialFork ? ks.flatMap((k) => Game.capQueuedRivals(k).map((q) => {
           const A = CAPTAINS[k].name, Q = CAPTAINS[q].name, label = `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`;
           let armed = false;
-          const b = el('button', { class: 'btn choice', onclick: () => {
+          const b = el('button', { class: 'btn choice guard', onclick: () => {
             if (!armed) { armed = true; b.textContent = `${label} — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
             if (Game.capTrialPass(k, q)) toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`);
             finishSlot(); Game.emit();
@@ -1606,7 +1606,7 @@ const UI = (() => {
       next.style.display = 'none';
       keep({ atChoice: true });
       choiceBox.replaceChildren(el('div', { class: 'choice-prompt', text: Game.guildText(ch.prompt) }),
-        ...ch.options.map((o, i) => el('button', { class: 'btn choice', onclick: () => {
+        ...ch.options.map((o, i) => el('button', { class: 'btn choice guard', onclick: () => {
           if (choiceDone || slot.chosen != null) return;
           // 고른 기록을 먼저 칸에 적어 두면 applyChoice 의 저장 한 번에 효과와 기록이 함께 남는다 (새로고침해도 한 번만 적용)
           slot.chosen = i; slot.line = 0; slot.atChoice = false;
@@ -1662,7 +1662,7 @@ const UI = (() => {
   function specialReportBody(r) {
     const s = Game.state;
     // 게임이 끝나지 않았으면 새 게임은 확인을 거친다 (취소하면 이 보고서가 다시 열린다: 아직 칸에 남아 있으므로)
-    const restart = el('button', { class: `btn ${s.over ? 'primary' : 'danger'}`, text: '새 게임',
+    const restart = el('button', { class: `btn ${s.over ? 'primary' : 'danger'} guard`, text: '새 게임',
       onclick: () => (s.over ? startNewGame() : confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow)) });
     const cont = el('button', { class: 'btn primary', text: '계속하기', onclick: finishSlot });
     if (r.special === 'news') {
@@ -2148,7 +2148,7 @@ const UI = (() => {
       el('p', { text }),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: closeModal }),
-        el('button', { class: 'btn danger', text: '확인', onclick: () => { if (staleLock) return; const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d); } }))));
+        el('button', { class: 'btn danger guard', text: '확인', onclick: () => { if (staleLock) return; const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d); } }))));
   }
 
   // Q69: 같은 저장을 연 다른 탭이 저장했다 (js/game.js markTabStale — storage 이벤트, 또는 이 탭이 저장하려다 원문이 바뀐 것을 봄).
@@ -2405,6 +2405,47 @@ const UI = (() => {
     return { init, hide, isOpen: () => !!tip };
   })();
 
+  // Q83: 되돌리기 어렵거나 금화를 쓰는 단추(class guard — 출격!·결전 출격, 확인 창의 「확인」, 해산, 외부 계약, 단련, 갈림길·이야기 선택,
+  //  첫 대장 고르기, 고용·영입·스카우트 보내기, 새 게임·옛 저장 지우기)는 손가락이 그 단추 사각형 안에 닿은 탭만 받는다.
+  //  Chromium 의 터치 보정은 두 단추 사이 빈 틈을 누른 탭도 가장 가까운 단추의 click 으로 바꾼다 (390: 「취소」와 「출격!」 사이 8px 틈 → 출격).
+  //  그런 click 은 바로 앞 touchstart 자리(보정 전 손가락 자리)가 단추 밖이므로 버린다. 마우스 click·키보드(Enter/Space, detail 0) click 은 그대로.
+  //  게임 상태는 읽지도 바꾸지도 않는다 (단추의 onclick 이 불리지 않을 뿐)
+  const TouchGuard = (() => {
+    const RECENT_MS = 700, EDGE = 0.5;   // EDGE: 소수점 좌표 반올림만 — 단추 바깥으로 넓히지 않는다
+    let last = null;   // 마지막 touchstart {x, y, t, up} (화면 좌표; up = 손가락을 뗀 때, 누르고 있는 동안 0)
+    function onTouchStart(e) {
+      const p = e.changedTouches && e.changedTouches[0];
+      if (p) last = { x: p.clientX, y: p.clientY, t: Date.now(), up: 0 };
+    }
+    // 오래 누른 탭(700ms 넘게 누름)도 걸러지게: '방금' 은 touchstart 가 아니라 손가락을 뗀 때부터 센다
+    function onTouchEnd() { if (last && !last.up) last.up = Date.now(); }
+    function onClick(e) {
+      if (!last) return;
+      const n = e.target && (e.target.nodeType === 1 ? e.target : e.target.parentElement);
+      const g = n && n.closest ? n.closest('.guard') : null;
+      if (!g) return;
+      // 손가락 click 만: pointerType 이 있으면 'touch' 일 때, 없으면(옛 브라우저) 키보드(detail 0)가 아닐 때 + 방금 닿은 손가락
+      if (e.pointerType ? e.pointerType !== 'touch' : e.detail === 0) return;
+      if (last.up && Date.now() - last.up > RECENT_MS) return;   // 손가락이 아직 닿아 있으면(up 0) 늘 검사
+      // 누르는 동안의 .btn:active 이동(translateY 1px)은 빼고 본래 자리로 — 단추 아래 1px 을 누른 탭이 눌린 단추 안으로 들어오지 않게
+      const r = g.getBoundingClientRect(), t = getComputedStyle(g).transform;
+      let dx = 0, dy = 0;
+      if (t && t !== 'none' && typeof DOMMatrixReadOnly === 'function') { const m = new DOMMatrixReadOnly(t); dx = m.e; dy = m.f; }
+      r.x -= dx; r.y -= dy;
+      if (last.x >= r.left - EDGE && last.x <= r.right + EDGE && last.y >= r.top - EDGE && last.y <= r.bottom + EDGE) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    }
+    function init() {
+      if (typeof window === 'undefined') return;
+      // window 의 capture 단계: document 의 TapTip·단추 onclick 보다 먼저
+      window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+      window.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+      window.addEventListener('touchcancel', onTouchEnd, { capture: true, passive: true });
+      window.addEventListener('click', onClick, true);
+    }
+    return { init };
+  })();
+
   function init(opts = {}) {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -2419,6 +2460,7 @@ const UI = (() => {
     });
     hookResolve();
     TapTip.init();   // Q77
+    TouchGuard.init();   // Q83
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
@@ -2486,7 +2528,7 @@ const UI = (() => {
         el('div', { class: 'small', text: `${list.length > 1 ? `${b.slot}. ` : ''}${backupLabel(b)}` }),
         el('div', { class: 'row-inline' },
           el('button', { class: 'btn small', type: 'button', text: '보관한 옛 저장 내려받기', onclick: () => downloadBackup(b.key) }),
-          el('button', { class: 'btn small danger', type: 'button', text: '보관한 옛 저장 지우기', onclick: () => confirmBox(
+          el('button', { class: 'btn small danger guard', type: 'button', text: '보관한 옛 저장 지우기', onclick: () => confirmBox(
             '보관한 옛 저장을 지울까요? 지운 저장은 되돌릴 수 없습니다. 필요하면 먼저 내려받아 두세요.',
             () => { toast(Game.dropBackup(b.key) ? '보관한 옛 저장을 지웠습니다.' : '지우지 못했습니다.'); }) })))));
   }
@@ -2638,7 +2680,7 @@ const UI = (() => {
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       helpBlock(),
       el('div', { class: 'modal-actions' },
-        el('button', { class: 'btn danger', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
+        el('button', { class: 'btn danger guard', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
   }
 

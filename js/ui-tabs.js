@@ -67,7 +67,7 @@
             onclick: () => openCompanyAssignment(c, false) })))),
       el('div', { class: 'company-foot' },
         el('button', { class: 'btn small', text: '이름 변경', onclick: () => renameCompany(c) }),
-        el('button', { class: 'btn small danger', text: '해산', disabled: c.missionId ? 'disabled' : null,
+        el('button', { class: 'btn small danger guard', text: '해산', disabled: c.missionId ? 'disabled' : null,
           onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '을', '를')} 해산할까요? 단원들은 예비 인원이 됩니다.`, () => Game.disbandCompany(c.id)) })));
   }
 
@@ -191,7 +191,7 @@
       : `계약하면 다음 정산(${Game.daysToPayday()}일 뒤) 예정 지출 ${due}금 / 보유 ${left}금 (지금 기준)` });
     let armed = false, armedAt = 0, note = null;
     const disarm = () => { armed = false; b.replaceChildren(...label); b.classList.remove('danger'); if (note) { note.remove(); note = null; } };
-    const b = el('button', { class: 'btn primary small', type: 'button', 'aria-describedby': `${id}-line`, disabled: poor ? 'disabled' : null, onclick: () => {
+    const b = el('button', { class: 'btn primary small guard', type: 'button', 'aria-describedby': `${id}-line`, disabled: poor ? 'disabled' : null, onclick: () => {
       if (short && !armed) {
         armed = true; armedAt = performance.now();
         note = el('div', { class: 'ext-pay-warn small', role: 'status' },
@@ -641,7 +641,7 @@
     const listBox = el('div', { class: 'pick-list' });
     const memberBox = el('div', {});
     const summary = el('div', { class: 'dispatch-summary' });
-    const go = el('button', { class: 'btn primary', text: '출격!' });
+    const go = el('button', { class: 'btn primary guard', text: '출격!' });   // Q83: .guard — 손가락이 단추 밖에서 닿은 탭은 무시 (js/ui.js TouchGuard)
 
     const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v] }))
       .filter((u) => !u.memberIds || u.memberIds.length);
@@ -1350,8 +1350,8 @@
         UI.h.wageDelta(0, [['신병', wN], ['숙련병', wV]], s.unitRule ? '뽑힌 특성(탐욕·성실 등)에 따라 주급이 달라질 수 있습니다' : ''),
         // Q67: 고용하면 아래쪽에 「예비 인원에 들어갔습니다 — 용병단 탭에서 배속 ▶」 (UI.nudgeReserve)
         el('div', { class: 'card-foot' },
-          el('button', { class: 'btn small', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, false)) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
-          el('button', { class: 'btn primary small', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, true)) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
+          el('button', { class: 'btn small guard', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, false)) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
+          el('button', { class: 'btn primary small guard', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, true)) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
           full ? lodgingHint() : null));
     })));
     }
@@ -1372,7 +1372,7 @@
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
       const noBed = full && !Game.isCaptain(m);
-      const btn = el('button', { class: 'btn primary small', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost} 영입`);   // Q67: 예비 인원 안내
+      const btn = el('button', { class: 'btn primary small guard', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost} 영입`);   // Q67: 예비 인원 안내
       const card = mercCard(m, { recruit: true, actions: [btn, noBed ? lodgingHint() : null] });
       if (m.hero) { card.classList.add('hero-recruit'); card.dataset.hero = m.hero; }   // (P2) 스카우트 보고서 ★ 카드의 「자세히 ▸」 자리
       const h = m.hero && HEROES[m.hero];
@@ -1475,7 +1475,7 @@
           const hc = HERO_CLASSES[HEROES[k].hcls].name;
           tail = `${hc !== HEROES[k].title ? `${hc} · ` : ''}Lv.${m.level} · 기한 없이 기다림`;
           acts.push(el('button', { class: 'btn small', onclick: () => { const c = document.querySelector(`.hero-recruit[data-hero="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); } }, '자세히 ▸'));
-          acts.push(el('button', { class: 'btn primary small', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost.toLocaleString()} 영입`));   // Q67
+          acts.push(el('button', { class: 'btn primary small guard', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost.toLocaleString()} 영입`));   // Q67
         } else tail = hs && hs.hired && s.mercs.some((r) => r.hero === k) ? '영입함' : '';
       }
       const T = cap ? CAPTAINS[k] : HEROES[k];
@@ -1560,7 +1560,7 @@
       if (job) state = el('span', { class: 'chip warn scout-state', text: `돌아오는 중 · ${Math.max(1, job.at - s.day)}일 뒤 ${job.n}명` });
       else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: hunt ? '이번 주 수배함' : '이번 주 보냄' });
       else if (stop) state = el('span', { class: 'chip scout-state muted', text: '닫힘' });
-      else state = el('button', { class: 'btn primary small', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
+      else state = el('button', { class: 'btn primary small guard', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
         onclick: () => { const r = hunt ? Game.scoutHunt() : Game.scoutSend(site); if (r) { UI.toast(`${hunt ? '대륙 수배' : '숙련병 스카우트'} 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
         icon('coin'), ` ${fee.toLocaleString()} ${hunt ? '수배' : '보내기'}`);
       const head = hunt ? el('b', { text: '대륙 수배' }) : el('span', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), el('span', { class: 'muted', text: ` · ${Game.scoutRegionName(I.region)}` }));
