@@ -302,7 +302,9 @@ const UI = (() => {
   // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다.
   // Q77: 첫 누름은 확인만 — 같은 줄 아래에 효과(능력치 지금 → 단련 뒤)·상한·5%·옮기기/판매 제한과 비용을 펼치고, 단추가 「한 번 더 누르면 단련」으로 바뀐다.
   //  두 번째 누름에 금화를 낸다 (갈림길 「맞이하기」와 같은 두 번 누르기). 「취소」나 다시 그리기로 처음 상태. 규칙(값·효과)은 그대로
-  const REFINE_TIP = '전설 장비의 능력치를 처음 값의 5%만큼 올립니다(최대 +5). 단련은 이 장비에만 남습니다 — 다른 장비로 바꾸면 옮겨지지 않고, 팔 때 값도 그대로입니다.';
+  // L9 E4: 두 줄 (title 은 \n, 단련 확인 줄은 줄마다 div) — Game.refine 의 식 그대로 (초기 능력치 × (1 + 0.05 × 단계), 반올림)
+  const REFINE_LINES = ['전설 장비만 최대 5단계. 단계마다 초기 능력치의 5%를 더해 반올림합니다.', '대여품·출격 중 착용품 제외. 판매가와 다른 장비에는 영향 없음.'];
+  const REFINE_TIP = REFINE_LINES.join('\n');
   const refineTip = (it) => (it && it.ref ? `\n단련 +${it.ref}: 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.` : '');
   // 단련 한 단계 뒤 능력치 (Game.refine 과 같은 식 — 보이기만, 장비는 바꾸지 않는다)
   const refinePreview = (it) => {
@@ -329,7 +331,7 @@ const UI = (() => {
           note = el('div', { class: 'refine-note small', id, role: 'status' },
             el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${cost} 금화`),
             el('div', { class: 'good', text: refinePreview(it) }),
-            el('div', { class: 'muted', text: REFINE_TIP }),
+            ...REFINE_LINES.map((t) => el('div', { class: 'muted', text: t })),
             el('div', { class: 'row-inline' },
               el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
           const row = b.closest('.item-row') || b.parentElement;
@@ -794,7 +796,7 @@ const UI = (() => {
     if (!m) return closeModal();
     const actions = [];
     if (m.status === 'injured') {
-      actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: '부상 3일 회복', onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
+      actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: '부상자에게 쓰면 남은 회복 기간 −3일', onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
         itemIcon('herb', 0), ` 약초 (${s.herbs})`));
     }
     if (m.status !== 'quest') {
@@ -945,7 +947,7 @@ const UI = (() => {
         body.append(el('div', { class: 'row item-row' },
           itemIcon(it.base, it.tier, 2),
           el('div', { class: 'grow' },
-            el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
+            el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
           el('div', { class: 'item-actions' },
@@ -2385,6 +2387,8 @@ const UI = (() => {
       tip.id = 'tap-tip';
       tip.setAttribute('role', 'tooltip');
       tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
+      // Q88: 말풍선을 눌러도 초점이 「?」 단추를 떠나지 않게 — 떠나면 아래 focusout 이 click 전에 말풍선을 지워 click 이 오지 않는다
+      tip.addEventListener('mousedown', (e) => e.preventDefault());
       anchor = n;
       if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', tip.id); }
       document.body.append(tip);
@@ -2439,7 +2443,15 @@ const UI = (() => {
     }
     function onClick(e) {
       if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
-      if (tip && tip.contains(e.target)) { hide(); e.preventDefault(); e.stopPropagation(); return; }
+      if (tip && tip.contains(e.target)) {
+        // Q88: 말풍선이 그 아래 출격 카드(.pick)를 가렸으면, 닫고 그 카드를 고른다. 단추·링크·보호 단추(.guard)·「?」 에는 넘기지 않는다
+        const pt = isTouchClick(e) && lastPt ? lastPt : (e.detail ? { x: e.clientX, y: e.clientY } : null);
+        hide(); e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        const u = pt && document.elementFromPoint(pt.x, pt.y), card = u && u.closest && u.closest('.pick');
+        if (card && !card.classList.contains('guard') && card.getAttribute('aria-disabled') !== 'true'
+          && !u.closest('button, a[href], input, select, textarea, summary, .guard, .tip-q')) card.click();
+        return;
+      }
       if (tip && !(anchor && anchor.contains(e.target))) hide();   // 마우스 click 은 touchstart 가 없으므로 바깥 누르기는 여기서 닫는다
       // Q82: 「?」 표시 — 손가락이든 마우스든 말풍선만 열고(다시 누르면 닫힘), 둘러싼 카드의 고르기·열기는 일어나지 않는다
       const mark = markOf(e.target);
@@ -2750,7 +2762,8 @@ const UI = (() => {
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
           '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.', '용병대장은 쓰러져도 전사하지 않습니다.'])) : null,
-        el('li', { text: '세력 평판이 높으면 그 세력이 혜택을 줍니다. 적대 세력은 의뢰를 끊고 보복합니다.' }),
+        // L9 F1: 의뢰 거절 (willHire: 평판 + 길드 등급 단계×4 가 −40 이하)과 주간 보복 (평판 −60 이하)은 문턱이 다르다
+        el('li', {}, brLines(['세력 평판이 높으면 그 세력이 혜택을 줍니다.', '평판이 많이 낮으면 그 세력은 의뢰를 맡기지 않습니다. 길드 등급이 높으면 덜 불리합니다.', '평판 −60 이하(적대)면 매주 보복을 당할 수 있습니다.'])),
         el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
         // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
         el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
