@@ -355,6 +355,8 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
   display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
 }
 .modal.hidden { display: none; }
+/* Q90: 아직 열지 않은 의뢰 보고가 남은 동안 창 뒤(일지·지도·탭 수·상단 막대)를 불투명하게 가린다 (js/ui.js syncCover) */
+.modal.cover { background: var(--bg); background-image: radial-gradient(#241e2c 1px, transparent 1px); background-size: 10px 10px; }
 .modal-body {
   background: var(--panel); padding: 16px; width: 100%; max-width: 520px;
   max-height: calc(100vh - 32px); overflow-y: auto;

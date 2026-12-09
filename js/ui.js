@@ -1267,16 +1267,29 @@ const UI = (() => {
     RANKS.forEach((r, i) => { if (rep >= r.rep) idx = i; });
     return idx;
   }
+  // 아직 공개하지 않은 의뢰 보고서: 전투 연출 중인 칸의 보고서 + 대기열의 보고서 (판정된 차례)
+  function unrevealedReports() {
+    const s = Game.state;
+    if (!s) return [];
+    const slot = s.reportSlot;
+    const playing = slot && slot.stage === 'battle' ? slot.item : null; // 전투 연출 중인 보고서
+    // D34: 귀환 보고 한 창이 떠 있으면 그 창의 보고서는 공개된 것 (대기열에 남아 있어도 — 확인할 때 뺀다)
+    const open = slot && slot.stage === 'report' ? returnGroup(slot.item) : null;
+    return [playing, ...s.pendingReports].filter((r) => r && !r.special && r.quest && !(open && open.includes(r)));
+  }
+  // Q90: 미공개 보고서가 남은 동안 보고·전투 창 뒤를 불투명하게 가린다 (전투 보기 켬/끔 모두). 판정 직후 게임 상태 전체(일지·지도 장악도와 색·
+  //  단원·의뢰 탭 수 …)가 이미 바뀌어 있어 화면마다 값을 되돌려 보이는 대신 뒤를 통째로 가린다 — 지도 주인 바뀜처럼 저장에 옛 값이 없는 것도,
+  //  앞으로 생길 화면도 새지 않는다. 표시만: 상태·저장은 그대로. 마지막 미공개 보고서가 열리면(묶인 창 포함) 예전처럼 반투명
+  function syncCover() {
+    const m = $('#modal');
+    if (m) m.classList.toggle('cover', modalOpen && unrevealedReports().length > 0);
+  }
   // 상단 막대에 보여 줄 값: { gold, rep, ticker(일지 항목 | null) }
   function shownTop() {
     const s = Game.state;
     const out = { gold: s.gold, rep: s.rep, ticker: s.log[0] || null };
     if (!s.settings.battle) return out;
-    const slot = s.reportSlot;
-    const playing = slot && slot.stage === 'battle' ? slot.item : null; // 전투 연출 중인 보고서
-    // D34: 귀환 보고 한 창이 떠 있으면 그 창의 보고서는 공개된 것 (대기열에 남아 있어도 — 확인할 때 뺀다)
-    const open = slot && slot.stage === 'report' ? returnGroup(slot.item) : null;
-    const unseen = [playing, ...s.pendingReports].filter((r) => r && !r.special && r.quest && !(open && open.includes(r)));
+    const unseen = unrevealedReports();   // Q90: 가림막과 같은 기준
     if (!unseen.length) return out;
     unseen.forEach((r) => {
       const d = r.shownDelta || { gold: r.gold || 0, rep: r.rep || 0 };
@@ -1321,13 +1334,63 @@ const UI = (() => {
   // Q78: 결과의 전환점 한 줄 — 먼저 무너진 무리와 그 시각 (예: 「5초 지원군 「…」 패주 → 8초 아군 후퇴」). 보고서의 굳힌 편성(r.battle.spec)으로
   // 같은 판을 읽기만 하며 다시 센다 (Battle.turning — 이 화면에서 끝까지 본 판은 그때 센 것을 쓴다). 판정·저장 값은 그대로.
   // 다시 센 판이 보고서의 판과 다르면(엔진이 바뀐 옛 보고서) 적지 않는다
+  // Q91: 셀 수 있는 판인가 / 센 값이 보고서의 판과 같은가 (나눠 세는 turnPump 도 같은 검사)
+  const turnUsable = (b) => !!(b && b.spec && typeof Battle !== 'undefined' && Battle.turning && (b.ver == null || b.ver === Battle.VER));
+  const turnValid = (T, b) => (!T || T.winner !== b.winner || Math.abs(T.t - b.t) > 0.05 ? null : T);
   function turningOf(r) {
     const b = r.battle;
-    if (!b || !b.spec || typeof Battle === 'undefined' || !Battle.turning || (b.ver != null && b.ver !== Battle.VER)) return null;
+    if (!turnUsable(b)) return null;
     let T = null;
     try { T = Battle.turning(b.spec); } catch (e) { return null; }
-    if (!T || T.winner !== b.winner || Math.abs(T.t - b.t) > 0.05) return null;
+    return turnValid(T, b);
+  }
+  // Q91: 전환점은 판 전체를 처음부터 다시 돌려 센다 (Battle.turning, 느린 폰에서 한 판에 수백 ms). 새로고침하면 그 기억이 비어, 묶인 귀환 창이
+  //  모든 판을 한 작업에서 세느라 첫 그림·첫 터치가 2초 넘게 늦었다. 창은 전환점 없이 먼저 그리고(자리에 「전환점 계산 중…」),
+  //  그린 뒤 짧게 나눠(TURN_SLICE ms 마다 쉬며) 한 판씩 차례로 세어 채운다. 센 값·글은 Battle.turning 과 같다 (같은 틱 순서 — Battle.turningLater).
+  //  창이 바뀌면(전투 보기 등) 그 일은 줄에서 빼고, 창을 다시 그릴 때 다시 줄을 세운다 — 세던 판은 이어서, 끝까지 본 판은 Battle 이 기억해 바로 채운다
+  const TURN_SLICE = 30;
+  const turnSeen = new WeakMap();   // 보고서 → T | null (이 화면에서 센 것)
+  const turnRuns = new WeakMap();   // 편성(spec) → 나눠 세는 중인 셈 (Battle.turningLater)
+  // 지금 바로 알 수 있으면 T | null, 세어야 하면 undefined
+  function turnNow(r) {
+    if (turnSeen.has(r)) return turnSeen.get(r);
+    const b = r.battle;
+    if (!turnUsable(b)) return null;
+    if (Battle.turningLater && Battle.turnKnown && Battle.turnKnown(b.spec) === undefined) return undefined;
+    const T = turningOf(r);
+    turnSeen.set(r, T);
     return T;
+  }
+  const turnJobs = [];   // [{ r, node, fill }]
+  let turnArmed = false;
+  function turnLater(r, node, fill) {
+    turnJobs.push({ r, node, fill });
+    if (turnArmed) return;
+    turnArmed = true;
+    // 창을 그린 다음에 (rAF 안에서 건 setTimeout 은 그 프레임을 그린 뒤의 작업)
+    requestAnimationFrame(() => setTimeout(turnPump, 0));
+  }
+  function turnPump() {
+    turnArmed = false;
+    const until = performance.now() + TURN_SLICE;
+    while (turnJobs.length && performance.now() < until) {
+      const job = turnJobs[0];
+      if (!job.node.isConnected) { turnJobs.shift(); continue; }   // 창이 바뀌었다
+      let T;
+      if (turnSeen.has(job.r)) T = turnSeen.get(job.r);
+      else {
+        const b = job.r.battle;
+        let run = turnRuns.get(b.spec), raw;
+        if (!run) turnRuns.set(b.spec, (run = Battle.turningLater(b.spec)));
+        try { raw = run.run(Math.max(1, until - performance.now())); } catch (e) { raw = null; }
+        if (raw === undefined) break;   // 이번 몫을 다 썼다 — 쉬고 이어서
+        T = turnValid(raw, b);
+        turnSeen.set(job.r, T);
+      }
+      turnJobs.shift();
+      job.fill(T);
+    }
+    if (turnJobs.length) { turnArmed = true; setTimeout(turnPump, 0); }
   }
   function turnLine(T) {
     if (!T) return null;
@@ -1367,7 +1430,8 @@ const UI = (() => {
       : end === 'time' ? (good ? '아군이 제한 시간 동안 거점을 지켰습니다.' : '제한 시간 안에 적을 쓰러뜨리지 못해 패배했습니다.')
       : null;
     const c = r.quest;
-    const T = turningOf(r), turn = turnLine(T);   // Q78
+    // Q78 전환점. Q91: 아직 세지 않은 판(T0 undefined)은 창을 먼저 그리고 나중에 채운다
+    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = turnLine(T);
     // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
     const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
     const members = el('div', { class: 'report-members' });
@@ -1424,14 +1488,24 @@ const UI = (() => {
           e.lost ? el('div', { class: 'bad small', text: `인원 -${e.lost}` }) : null)));
     });
     const effects = effectLines(r);
+    const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null;
+    const turnEl = turn ? el('div', { class: 'small report-turn', text: turn })
+      : T0 === undefined ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
+    if (T0 === undefined) {
+      turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
+        if (headEl) headEl.textContent = battleHeadLine(r, timedOut, T1);
+        const line = turnLine(T1);
+        if (line) { turnEl.textContent = line; turnEl.classList.remove('muted', 'pending'); } else turnEl.remove();
+      });
+    }
     return el('div', { class: 'report' },
       // 첫 초점은 제목(확인 버튼이 아니라): 「결과 보기」에서 Enter 를 두 번 눌러도 보고서가 바로 닫히지 않는다
       el('div', { class: `report-banner ${good ? 'good' : 'bad'} ${r.outcome}`, text: titles[r.outcome], tabindex: item ? null : '-1', 'data-autofocus': item ? null : '' }),
       el('h3', { text: c.title }),
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
-      r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null,
-      turn ? el('div', { class: 'small report-turn', text: turn }) : null,
+      headEl,
+      turnEl,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
@@ -2228,6 +2302,7 @@ const UI = (() => {
       }
     }
     syncTopbarOffset();
+    syncCover();   // Q90: 대기열이 바뀐 뒤 (하루 넘기기 중간의 다시 그리기 포함)
   }
 
   // ───────── 키보드 초점 ─────────
@@ -2299,6 +2374,7 @@ const UI = (() => {
     nameDialog(body, content);
     m.classList.remove('hidden');
     m.dataset.sticky = sticky ? '1' : '';
+    syncCover();   // Q90
     body.scrollTop = 0;
     focusModal();
     renderNudge();   // Q67: 창이 열려 있는 동안 예비 인원 안내를 숨긴다
@@ -2350,6 +2426,7 @@ const UI = (() => {
     if (modalOpen) modalClosedAt = performance.now();   // 실제로 열려 있던 창을 닫을 때만 (이미 닫힌 뒤의 closeModal 은 세지 않는다)
     modalOpen = false;
     $('#modal').classList.add('hidden');
+    $('#modal').classList.remove('cover');   // Q90
     const d = opener;
     opener = null;
     if (d && d.node.isConnected) d.node.focus({ preventScroll: true });

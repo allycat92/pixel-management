@@ -44,22 +44,29 @@ const Art = (() => {
         const res = await fetch('assets/art/manifest.json', { cache: 'no-cache' });
         if (res.ok) manifest = await res.json();
       } catch (e) { manifest = {}; }
-      // 전투 컷인처럼 캔버스·즉시 표시에 쓰는 그림은 미리 받아 둔다
-      Object.entries(manifest).forEach(([id, a]) => {
-        const im = new Image(), url = urlOf(a);
-        images[id] = im;
-        if (a?.sheet && url) {
-          im.addEventListener('error', () => retrySheet(id, url, im), { once: true });
-        }
-        im.src = url;
-        // 작은 판 (길드 홀용 0.4배 대기 띠, tools/art/sheets.py — 계획 12-05 §3.1): images['<id>#small']
-        if (a?.small && typeof a.small.file === 'string') {
-          const sm = new Image();
-          images[`${id}#small`] = sm;
-          sm.src = urlOf(a.small);
-        }
-      });
+      // 전투 컷인처럼 캔버스·즉시 표시에 쓰는 그림은 미리 받아 둔다.
+      // Q91: 첫 화면을 그린 뒤 조금씩 (새로고침 직후 한 작업에서 Image 330여 개를 만들어 첫 그림·첫 터치가 늦었다 — 느린 폰 300ms 대).
+      //  그사이 화면이 찾는 그림은 want 가 그 자리에서 받기 시작한다 (image·sheetReadyState)
+      const ids = Object.keys(manifest);
+      let i = 0;
+      const chunk = () => {
+        for (const end = Math.min(ids.length, i + 24); i < end; i++) { want(ids[i]); want(`${ids[i]}#small`); }
+        if (i < ids.length) setTimeout(chunk, 0);
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(chunk, 0));
+      else setTimeout(chunk, 0);
     } finally { manifestPending = false; }
+  }
+  // 그림 하나를 받기 시작한다 (이미 받는 중이면 그것). '<id>#small' 은 길드 홀용 작은 판 (tools/art/sheets.py — 계획 12-05 §3.1)
+  function want(id) {
+    if (images[id]) return images[id];
+    const small = id.endsWith('#small'), a = manifest[small ? id.slice(0, -6) : id];
+    if (!a || (small && !(a.small && typeof a.small.file === 'string'))) return null;
+    const im = new Image(), url = urlOf(small ? a.small : a);
+    images[id] = im;
+    if (!small && a.sheet && url) im.addEventListener('error', () => retrySheet(id, url, im), { once: true });
+    im.src = url;
+    return im;
   }
 
   const has = (id) => !!(id && manifest[id]);
@@ -96,7 +103,7 @@ const Art = (() => {
   };
 
   // 캔버스에 그릴 그림 (불러오기가 끝난 것만)
-  const image = (id) => (images[id] && images[id].complete && images[id].naturalWidth ? images[id] : null);
+  const image = (id) => { const im = images[id] || (id && want(id)); return im && im.complete && im.naturalWidth ? im : null; };   // Q91: 아직 안 받은 그림은 지금 받기 시작
 
   // ───────── 스프라이트 시트 ─────────
   // manifest 의 sheet 항목: { cell:[w,h], anchor:[x,y], facing, frames:[[x,y]...], anims:{ idle:{from,to,ms[]}, ... } }
@@ -245,8 +252,9 @@ const Art = (() => {
   // 일반 직업 시트만 준비됐다고 시작하지 않는다. 실패한 그림은 다음 후보로 넘긴다.
   const PENDING_SHEET = Symbol('pending sheet');
   function sheetReadyState(id) {
-    const im = images[id];
-    if (!im || !manifest[id]?.sheet) return null;
+    if (!manifest[id]?.sheet) return null;
+    const im = images[id] || want(id);   // Q91
+    if (!im) return null;
     return im.complete ? (im.naturalWidth ? im : null) : PENDING_SHEET;
   }
 
