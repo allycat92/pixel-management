@@ -1,0 +1,200 @@
+{"day":1,"control":"이사벨과 시작한다","click":{"op":"click","name":"이사벨과 시작한다"}}
+{"day":1,"control":"메뉴","click":{"op":"click","name":"메뉴"}}
+{"day":1,"control":"닫기","click":{"op":"click","name":"닫기"}}
+{"day":1,"control":"접수대 5","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
+{"day":1,"control":"도적 다리우스 ▾ Lv.1 신병 · 왕관령 성장 D ~ B 변덕 ? ?","click":{"op":"click","re":"^도적 다리우스"}}
+{"day":1,"control":"15 뒷조사","click":{"op":"click","with":"다리우스","re":"^15 뒷조사$"}}
+{"day":1,"control":"25 영입","click":{"op":"click","name":"25 영입","with":"다리우스"}}
+{"day":1,"control":"용병단","click":{"op":"click","root":"all","selector":"[data-tab=companies]"}}
+{"day":1,"control":"배속","click":{"op":"click","name":"배속","index":0}}
+{"day":1,"control":"첫 의뢰 고르기 ▶","click":{"op":"click","name":"첫 의뢰 고르기 ▶","root":"all"}}
+{"day":1,"control":"출격 준비","click":{"op":"click","name":"출격 준비","with":"가도 여관 피난민 호송"},"after":"가도 여관 피난민 호송 (북부 추격)"}
+{"day":1,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":1,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":1,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":2,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":2,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":2,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":1},"after":"날뛰는 산적 처치"}
+{"day":2,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":2,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":2,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":3,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":3,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":3,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":3,"control":"의뢰 5","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":3,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":1},"after":"산적 무리 퇴치"}
+{"day":3,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":3,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":3,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":4,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":4,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":4,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":4,"control":"시설","click":{"op":"click","selector":"[data-tab=facilities]","root":"all"}}
+{"day":4,"control":"증축 130","click":{"op":"click","selector":"button","with":"증축 130","index":0}}
+{"day":4,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":4,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"광부 마을에 잠입한 북부 첩자 색출"}
+{"day":4,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":4,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":4,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":5,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":6,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":6,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":6,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":6,"control":"의뢰 1","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":6,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"고블린 토벌"}
+{"day":6,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":6,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":6,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":7,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":7,"control":"의뢰 6","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":7,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":8,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":8,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":8,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":8,"control":"접수대 5","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
+{"day":8,"control":"용병대장 (합류 1명) 펼치기","click":{"op":"click","selector":"summary","with":"용병대장","index":0}}
+{"day":8,"control":"의뢰 6","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":8,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"북부와의 강화 사절 호위"}
+{"day":8,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":8,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":8,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":9,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":9,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":9,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"북부와의 강화 사절 호위"}
+{"day":9,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":9,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":9,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":10,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":10,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":10,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":10,"control":"의뢰 5","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":10,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"오래된 풍차의 유령 퇴마"}
+{"day":10,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":10,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":10,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":11,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":11,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":11,"control":"시설","click":{"op":"click","selector":"[data-tab=facilities]","root":"all"}}
+{"day":11,"control":"증축 234","click":{"op":"click","selector":"button","with":"증축 234","index":0}}
+{"day":11,"control":"의뢰 2","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":11,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":0},"after":"광부 마을 방어전"}
+{"day":11,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":11,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":11,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":12,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":13,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":13,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":13,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":13,"control":"의뢰 5","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":13,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":1},"after":"밀밭 마을 회담장 경호"}
+{"day":13,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":13,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":13,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":14,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":14,"control":"의뢰 5","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":14,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":15,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":15,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":15,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":15,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":15,"control":"접수대 6","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
+{"day":15,"control":"의뢰 6","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":15,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":2},"after":"오래된 풍차 성벽 수비"}
+{"day":15,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":15,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":15,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":16,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":16,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":16,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":2},"after":"덫이 깔린 숲길 보급품 수송 호위"}
+{"day":16,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":16,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":16,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":17,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":17,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":17,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":17,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":17,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":2},"after":"상업 지구 정찰 임무"}
+{"day":17,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":17,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":17,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":18,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":18,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":18,"control":"시설","click":{"op":"click","selector":"[data-tab=facilities]","root":"all"}}
+{"day":18,"control":"증축 421","click":{"op":"click","selector":"button","with":"증축 421","index":0}}
+{"day":18,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":18,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":3},"after":"순례길 여관 정찰 임무"}
+{"day":18,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":18,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":18,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":19,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":20,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":20,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":20,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":20,"control":"의뢰 3","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":20,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":1},"after":"북부의 호숫가 성 거점 탈환"}
+{"day":20,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":20,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":20,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":21,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":21,"control":"의뢰 7","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":21,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":22,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":22,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":22,"control":"접수대 7","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
+{"day":22,"control":"의뢰 9","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":22,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":23,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":23,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":23,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":23,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":23,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":23,"control":"다음 ▶","click":{"op":"click","name":"다음 ▶","index":0}}
+{"day":23,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":23,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":23,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":9},"after":"가도 여관 회담장 경호"}
+{"day":23,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":23,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":23,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":24,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":24,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":24,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":24,"control":"의뢰 11","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":24,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":8},"after":"세관 성벽 수비 (북부 공세)"}
+{"day":24,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":24,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":24,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":25,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":25,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":25,"control":"시설","click":{"op":"click","selector":"[data-tab=facilities]","root":"all"}}
+{"day":25,"control":"증축 758","click":{"op":"click","selector":"button","with":"증축 758","index":0}}
+{"day":25,"control":"의뢰 10","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":25,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":9},"after":"고블린 무리 퇴치"}
+{"day":25,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":25,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":25,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":26,"control":"결과 보기 ▶▶","click":{"op":"click","name":"결과 보기 ▶▶"}}
+{"day":26,"control":"확인","click":{"op":"click","name":"확인","index":0}}
+{"day":26,"control":"출격 준비","click":{"op":"click","name":"출격 준비","index":7},"after":"엘프의 보급대 습격"}
+{"day":26,"control":"바람칼 용병단","click":{"op":"click","text":"바람칼 용병단"}}
+{"day":26,"control":"출격!","click":{"op":"click","name":"출격!"}}
+{"day":26,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":27,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":27,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":27,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":28,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":28,"control":"접수대 7","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
+{"day":28,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":28,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":29,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":29,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":29,"control":"다음 날 ▶","click":{"op":"click","name":"다음 날 ▶","root":"all"}}
+{"day":30,"control":"용병단","click":{"op":"click","selector":"[data-tab=companies]","root":"all"}}
+{"day":30,"control":"의뢰 4","click":{"op":"click","selector":"[data-tab=contracts]","root":"all"}}
+{"day":30,"control":"접수대 8","click":{"op":"click","selector":"[data-tab=recruit]","root":"all"}}
