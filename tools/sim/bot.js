@@ -47,7 +47,7 @@
 //                  스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 //                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
 //   SIM_CAPRUMOR_KNOBS='{"on":false}' — CR: 대장 영입 소문·지부 (js/unit_rules.js CAP_RUMOR, 게임 기본 켬) 덮어쓰기. {"on":false} 는 옛 대장 규칙 (조건을 채우면 바로 찾아옴 — 옛 md5 그대로).
-//                  {"p":1,"pity":1} 등은 측정용. 소문 판은 봇이 capBranchBot 으로 소문 대장의 지부를 연다 (금화 ≥ 한 주 급료·유지비 + 지부값, 막힌 영지는 같은 지역 가장 싼 영지).
+//                  {"p":1,"pity":1} 등은 측정용. 소문 판은 봇이 capBranchBot 으로 소문 대장의 지부를 연다 (금화 ≥ 한 주 급료·유지비 + 지부값, 막힌 영지는 같은 지역 가장 싼 영지 — 지역 전체가 막혔으면 이웃 지역 가장 싼 영지).
 //                  소문 판의 JSON 에만 capRumor: { cap: { 대장: [ready, rumor, met, 상태, 합류일] }, branch: [[날, 영지, 대장]], branches, how: { roll, pity, scout } } 가 붙는다.
 //   SIM_FAC_RESERVE=4 — 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비가 이만큼이면 특별 용병·정예를 더 영입하지 않는다 (기본 4). 적어 두면 옛 시설 판에도 건다 (짝 측정용)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
@@ -238,7 +238,8 @@ function staffBot(G, st, R, cap, secFirst) {
 const SCOUT_CAP_KEYS = (G) => G.capScoutKeys ? G.capScoutKeys() : [];
 // ───────── CR: 대장 소문 지부 봇 capBranchBot (docs/plans/2026-12-09_captain_rumor_branch.md — s.capRumor 판만, 기본 봇·scoutBot 모두, 난수 없음) ─────────
 // 소문은 났지만 연락이 닿지 않은 대장(G.capRumorUnmet — 소문 난 순)을 보고 하루 한 곳: 그 지방에 지부를 세울 수 있으면(canBranch) 그곳,
-// 막혀 있으면(평판 0 미만·전면전·재앙 — capBlockedWhy) 같은 지역에서 세울 수 있는 가장 싼 영지(같으면 키 순서). 금화 ≥ 예비금 + 지부 값일 때만.
+// 막혀 있으면(평판 0 미만·전면전·재앙 — capBlockedWhy) 같은 지역에서 세울 수 있는 가장 싼 영지(같으면 키 순서), 지역 어디에도 세울 수 없으면
+// 이웃 지역(G.capNeighborRegions — 주인 12-09 「이웃 지역 지부」)에서 세울 수 있는 가장 싼 영지. 금화 ≥ 예비금 + 지부 값일 때만.
 // 예비금 = (주급 + 유지비) × 2 + 200 (시설 증축과 같은 꼴). 하루 고리에서 시설·창설보다 먼저 — 사람도 소문 대장의 지부를 먼저 연다.
 // 기록 (JSON capRumor.branch): [날, 영지, 대장]
 function capBranchBot(G, st, PROV) {
@@ -251,8 +252,8 @@ function capBranchBot(G, st, PROV) {
     let pv = null;
     if (G.canBranch(p)) pv = p;
     else if (G.capBlockedWhy(G.canBranchWhy(p))) {
-      const reg = PROV[p].region;
-      pv = Object.keys(PROV).filter((q) => PROV[q].region === reg && G.canBranch(q)).sort((a, b) => G.branchCost(a) - G.branchCost(b) || (a < b ? -1 : 1))[0] || null;
+      if (G.capBranchAlt) pv = G.capBranchAlt(p);   // 화면의 「<지방> 보기 ▶」 단추와 같은 고름 (js/captains.js)
+      else { const reg = PROV[p].region; pv = Object.keys(PROV).filter((q) => PROV[q].region === reg && G.canBranch(q)).sort((a, b) => G.branchCost(a) - G.branchCost(b) || (a < b ? -1 : 1))[0] || null; }
     }
     if (!pv) continue;
     if (s.gold < reserve + G.branchCost(pv)) return;   // 소문 난 순 — 앞 대장의 지부를 살 돈이 모일 때까지 기다린다
@@ -1064,4 +1065,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { run, summarize, makeScript, mulberry, ROOT };
+module.exports = { run, summarize, makeScript, mulberry, ROOT, capBranchBot };
