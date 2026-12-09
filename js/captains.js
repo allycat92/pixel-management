@@ -205,14 +205,16 @@ Object.assign(Game, {
         return { ok: d <= cd.v, dead: d > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` }; }
       case 'mercsMax': return { ok: s.mercs.length <= cd.v, text: `길드 인원 ${cd.v}명 이하 (현재 ${s.mercs.length}명)` };
       case 'companies': return { ok: this.ownCompanies().length >= cd.min, text: `직속 용병단 ${cd.min}개 이상 (현재 ${this.ownCompanies().length})` };
-      case 'stat': { const v = this.capStat(cd.k, key); const ref = GAMBLE_KEYS.includes(cd.k) ? ` (지금 ★${this.boldStar() + (cd.k === 'bigGambles' ? 2 : 0)} 이상)` : '';
-        const since = (cd.k === 'gambles' || cd.k === 'bigGambles') && this.gambleFresh(key && s.captains && s.captains[key]) ? '공개 후 ' : '';
-        return { ok: v >= cd.min, text: `${since}${STAT_NAMES_CAP[cd.k]}${ref} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}` }; }
+      // L10 C2: 도박꾼 계열 — 공개 뒤 돌아온 성공만(gambles·bigGambles, cs.gb 를 뺌 — 공개 전에 보낸 출격도 공개 뒤 돌아오면 셈) · ★ 문턱은 출격 때 굳힘(mission.refStar)
+      case 'stat': { const v = this.capStat(cd.k, key), bold = GAMBLE_KEYS.includes(cd.k);
+        const since = (cd.k === 'gambles' || cd.k === 'bigGambles') && this.gambleFresh(key && s.captains && s.captains[key]);
+        const ref = bold ? ` (${since ? '과제 공개 뒤 돌아온 성공만 · ' : ''}난이도 기준은 출격할 때 정함, 지금 ★${this.boldStar() + (cd.k === 'bigGambles' ? 2 : 0)})` : '';
+        return { ok: v >= cd.min, text: `${STAT_NAMES_CAP[cd.k]} ${cd.k.endsWith('treak') ? '' : '누적 '}${own(v, cd.min)}${ref}` }; }
       case 'noDeath': { const v = s.day - (t.lastDeath || 0); return { ok: v >= cd.days, text: `최근 ${cd.days}일간 전사자 없음 (${Math.min(v, cd.days)}/${cd.days}일)` }; }
       // 합류 보상 숙련병(meritVet)은 세지 않는다 (plan §20 안 A: 진급 레벨로 와 바로 상급이 되어 빛의 사도 adv 13 을 채웠다). 보상이 꺼져 있으면 그런 대원이 없다
       case 'adv': { const v = s.mercs.filter((m) => m.adv && !m.meritVet).length; return { ok: v >= cd.min, text: `상급 이상 대원${CAPTAIN_MERIT.on ? ' (합류 보상 숙련병 제외)' : ''} ${own(v, cd.min)}` }; }
       case 'masters': { const v = s.mercs.filter((m) => m.master).length; return { ok: v >= cd.min, text: `최상급 대원 ${own(v, cd.min)}` }; }
-      case 'bosses': { const v = Object.keys(s.bossDefeated).length; return { ok: v >= cd.min, text: `재앙급 괴물 토벌 ${own(v, cd.min)}` }; }
+      case 'bosses': { const v = Object.keys(s.bossDefeated).length; return { ok: v >= cd.min, text: `지역 보스 토벌 ${own(v, cd.min)}` }; }   // L10 C7: 지도·공지와 같은 이름 (셈은 그대로 — 토벌한 보스 영지 수)
       case 'calamity': return { ok: !!(s.calamity || s.calamityDefeated), text: '재앙 세력이 대두함' };
       // 동시 영입 불가: 맞수가 이미 합류했으면 이룰 수 없다. cd.rivals 는 challengeOf 가 붙이는 반대쪽(세력 편 대장) 줄
       case 'apart': {
@@ -292,7 +294,8 @@ Object.assign(Game, {
       s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,
         lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
           [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 저마다 길드가 증명해야 할 것이 있습니다.']],
-        foot: '접수대 탭에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 충족하면 그 대장이 찾아옵니다. 공개 후 기한을 넘기거나 불가능해지면 떠납니다. 한 번에 한 대장만 영입을 진행합니다 — 과제를 이룬 대장은 앞 대장의 영입이 끝날 때까지 기다립니다 (기한은 멈춤).' });
+        // L10 C4: 차례 (capSlotFree — 영입이 끝난 날은 다음 날) · 소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 (capScoutKey — 스카우팅 판만)
+        foot: `접수대 탭에서 대장별 영입 과제를 확인하세요. 조건을 모두 동시에 채우면 그 대장이 찾아옵니다.${s.scoutRule && heard.some((k) => this.capScoutKey(k)) ? ' 소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다.' : ''} 공개 후 기한을 넘기거나 불가능해지면 떠납니다. 한 번에 한 대장만 영입을 진행합니다 — 조건을 채운 대장은 앞 대장의 영입이 끝난 다음 날부터 차례대로 찾아옵니다 (기다리는 동안 기한은 멈춤).` });
     });
     // 영입 자리 (주인 12-08 「대장 영입이 진행중일 때 다른 대장이 등장할 일 없게」): 기다리던 대장이 이룰 수 없게 되면 떠나고,
     // 자리가 비었으면 (오늘 영입이 끝난 날은 다음 날) 차례가 된 한 명이 찾아온다 — 과제를 새로 이룬 대장보다 먼저
@@ -794,14 +797,14 @@ Object.assign(Game, {
     const E = SCOUT_RULES.capEvent, ph = this.captainPhase(key);
     return (E.fee && (E.fee[ph ? ph.key : 'mid1'] ?? E.fee.mid1)) || 0;
   },
-  // 요구 글 조각: 「왕관령 의뢰나 토벌 의뢰」 (넓힌 뒤 「어느 의뢰든」)
+  // 요구 글 조각: 「왕관령 의뢰나 토벌 의뢰」 (넓힌 뒤 「어느 보통 의뢰든」 — L10 T1: 넓혀도 capTrialPlain 이 아닌 특별 의뢰는 세지 않는다)
   capTrialWhat(sp, or = '나') {
     const m = SCOUT_RULES.capEvent.match || 'regionOrType';
-    if (m === 'any' || sp.relaxed) return '어느 의뢰든';
+    if (m === 'any' || sp.relaxed) return '어느 보통 의뢰든';
     const reg = sp.region ? `${this.lmRegionName(sp.region)} 의뢰` : null, typ = QUEST_TYPES[sp.type] ? `${QUEST_TYPES[sp.type].name} 의뢰${this.capTrialTypeNot(sp.type)}` : null;
     const own = m === 'regionTypeOwner' && sp.province && FACTIONS[this.owner(sp.province)] ? `${FACTIONS[this.owner(sp.province)].name} 의뢰` : null;
     const parts = (m === 'region' ? [reg] : m === 'type' ? [typ] : [reg, typ, own]).filter(Boolean);
-    return parts.length ? parts.join(or === '또는' ? ' 또는 ' : `${or} `) : '어느 의뢰든';
+    return parts.length ? parts.join(or === '또는' ? ' 또는 ' : `${or} `) : '어느 보통 의뢰든';   // L10 T1
   },
   // Q79: 종류는 카드의 종류 칸과 똑같아야 센다 (capTrialMatch: c.type === sp.type). 이름이 다른 종류의 이름 안에 든 종류(호위 ⊂ 사절 호위, 방어 ⊂ 방어전)는
   // 그 종류가 아님을 덧붙인다 — 「(사절 호위 제외)」. 없으면 ''
@@ -817,10 +820,10 @@ Object.assign(Game, {
   capTrialAsk(key) {
     const sp = this.capTrialSpec(key);
     if (!sp) return '';
-    const what = this.capTrialWhat(sp), relaxed = what === '어느 의뢰든';
+    const what = this.capTrialWhat(sp), relaxed = what === '어느 보통 의뢰든';   // L10 T1
     if (!sp.last) return `${this.capTrialName(sp)} 「${sp.ch.title}」: ${what} ${sp.need}건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다).`;
     const nd = sp.noDown ? ', 한 명도 쓰러지지 않고' : '';
-    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). ${this.capTrialPassAsk(key)}`;
+    return `${this.capTrialName(sp)} 「${sp.ch.title}」 — ${relaxed ? '어느 보통 의뢰든' : `${what}를`} 길드 기준 ★${sp.star} 이상으로${nd} ${sp.need}건 이기세요 (오늘부터 보낸 출격만 셉니다). ${this.capTrialPassAsk(key)}`;
   },
   // 마지막 시험 통과 뒤 한 문장 (capTrialPassWay — 맞수가 시험 중이면 그날 합류가 아니라 갈림길)
   capTrialPassAsk(key) {
@@ -836,7 +839,9 @@ Object.assign(Game, {
     if (!sp) return '';
     const E = SCOUT_RULES.capEvent, out = [];
     // Q67: 넓힘 = 지역·종류 제한이 풀림 (★ 기준은 그대로) — 넓힌 뒤 「어느 의뢰든」 뒤에 무엇이 풀렸는지 적는다 (match 'any' 는 처음부터 제한이 없다)
-    const limits = (E.match || 'regionOrType') !== 'any', anyText = sp.relaxed && limits ? '어느 의뢰든(지역·종류 제한 풀림)' : '어느 의뢰든';
+    // L10 T1: 넓혀도 보통 의뢰만 — 마지막 시험은 지역·종류만 풀리고 ★ 기준·특별 의뢰 제외는 그대로 (capTrialFits)
+    const limits = (E.match || 'regionOrType') !== 'any', anyText = !(sp.relaxed && limits) ? '어느 보통 의뢰든'
+      : sp.last ? '어느 보통 의뢰든(지역·종류만 풀림 · ★ 기준·특별 의뢰 제외는 그대로)' : '어느 보통 의뢰든(지역·종류 제한 풀림)';
     if (sp.last) {
       out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
       out.push(`기준 ★${sp.star} 이상`);
@@ -849,7 +854,7 @@ Object.assign(Game, {
     } else {
       out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는'));
       out.push('시험을 낸 날부터 보낸 출격만');
-      if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 의뢰든${limits ? '(지역·종류 제한 풀림)' : ''}`);
+      if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 보통 의뢰든${limits ? '(지역·종류 제한 풀림)' : ''}`);   // L10 T1
     }
     return out.join(' · ');
   },
@@ -929,7 +934,8 @@ Object.assign(Game, {
           // 서술 + 대장 한마디 (L1 trialRelax — 대장 말투 그대로, 주인 통과 12-08)
           const rule = sp.last ? `기준 ★ 이상으로${sp.noDown ? ', 한 명도 쓰러지지 않고' : ''} 이기면` : '이기면';
           // Q67: 넓힘이 무엇을 바꾸나 — 지역·종류 제한만 풀린다 (capTrialFits: capTrialMatch 를 건너뛸 뿐, 마지막 시험의 ★·쓰러짐 조건은 그대로)
-          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 지역·종류 제한이 풀렸습니다${sp.last ? ' (★ 기준은 그대로)' : ''}. 이제 어느 의뢰든 ${rule} 셉니다.${CAPTAINS[key].trialRelax ? ` ${nm}: 「${CAPTAINS[key].trialRelax}」` : ''}`, 'event');
+          // L10 T1: 「어느 보통 의뢰든」 — 넓혀도 특별 의뢰(capTrialPlain 밖)는 세지 않는다
+          this.log(`${nm}${josa(nm, '이', '가')} 시험 「${sp.ch.title}」${josa(sp.ch.title, '을', '를')} 넓혔습니다 — 지역·종류 제한이 풀렸습니다${sp.last ? ' (★ 기준·특별 의뢰 제외는 그대로)' : ''}. 이제 어느 보통 의뢰든 ${rule} 셉니다.${CAPTAINS[key].trialRelax ? ` ${nm}: 「${CAPTAINS[key].trialRelax}」` : ''}`, 'event');
         }
         return;
       }
@@ -968,8 +974,9 @@ Object.assign(Game, {
     const X = CAPTAINS[key].name, Y = this.apartText(queued);
     return { special: 'dialog', captain: key, capFork: 1, title: `갈림길 — ${this.apartText([key, ...queued])}`, fork: [key],
       lines: [[null, `${X}${josa(X, '은', '는')} 마지막 시험을 통과했지만, 영입 차례를 기다리는 ${Y}${josa(Y, '과', '와')} 한 길드에 설 생각은 없다고 합니다.`],
-        [null, `지금 ${X}${josa(X, '을', '를')} 맞이하면 ${Y}${josa(Y, '은', '는')} 떠납니다. ${X}${josa(X, '을', '를')} 보내고 ${Y}의 시험을 받을 수도 있습니다.`]],
-      foot: '여기서 고르거나, 나중에 접수대 탭에서 「이 대장을 맞이하기」 또는 「…의 시험 받기」를 누르세요 (금화 없음). 맞이하는 순간 합류합니다.' };
+        // L10 C5: 시험 받기 = 맞수가 다음 날 찾아와 첫 시험부터 (capTrialPass → capVisit) — 바로 합류하지 않는다
+        [null, `지금 ${X}${josa(X, '을', '를')} 맞이하면 ${Y}${josa(Y, '은', '는')} 떠납니다. ${X}${josa(X, '을', '를')} 보내고 ${Y}의 시험을 받을 수도 있습니다(바로 합류하지 않음).`]],
+      foot: '여기서 고르거나, 나중에 접수대 탭에서 「이 대장을 맞이하기」 또는 「…의 시험 받기」를 누르세요 (금화 없음). 맞이하는 순간 합류합니다. 시험을 받기로 한 대장은 첫 시험부터 치릅니다.' };   // L10 C5
   },
   // 「key 를 보내고 to 의 시험 받기」 (영입 자리 갈림길): 마지막 시험을 통과해 멈춘 key 는 떠나고 (맞수 합류로 떠나는 것과 같은 'lost'),
   // 차례를 기다리던 맞수 to 가 다음 날 맨 먼저 찾아온다 (s.capNext). 봇은 고르지 않는다 (늘 맞이하기 — capEventBotPick)

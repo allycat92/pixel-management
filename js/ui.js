@@ -413,6 +413,16 @@ const UI = (() => {
       el('span', { class: `stat-val ${bonus ? 'boosted' : ''}`, text: base + bonus }));
   }
 
+  // L10 H1: 다음 장 조건을 채웠을 때 게시 안내 — checkHeroes (js/contract.js) 와 같은 조건: heroChapterReady · 그 장 영지가 길드 등급으로 열림 (provinceOpen) ·
+  // 이미 게시·출격 중이면 새로 올리지 않음. 게시는 다음 날 아침 판정 (nextDay → checkHeroes). 읽기만
+  function heroNextPost(m, i, next) {
+    if (!next || !Game.heroChapterReady(m, i, next)) return '';
+    const s = Game.state, P = PROVINCES[next.province];
+    if (P && !Game.provinceOpen(next.province)) return ` · ${P.name}${josa(P.name, '이', '가')} 열리는 길드 ${RANKS[P.tier].name} 등급부터 게시됩니다`;
+    if (s.missions.some((mi) => mi.contract.story && mi.contract.story.hero === m.hero)) return ' · 개인 의뢰 출격 중';
+    const c = s.contracts.find((x) => x.story && x.story.hero === m.hero);
+    return c ? ` · 개인 의뢰 「${c.title}」 게시됨 (의뢰 탭)` : ' · 조건 달성 · 다음 날 의뢰 확인';
+  }
   function heroLine(m) {
     if (!m.hero) return null;
     const hs = Game.state.heroes[m.hero];
@@ -425,12 +435,12 @@ const UI = (() => {
       const i = hs ? hs.ch : 0, idx = Game.heroIdx(m), gate = HERO_PACE.gate[i], bond = HERO_PACE.bond[i] || 0, nextCap = Game.heroNextCap(m, true);
       return el('div', { class: 'hero-line' },
         el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
-        next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
+        next ? el('span', { class: 'muted small', text: ` 다음 장: 레벨 ${m.level}/${gate}${bond ? ` · 인연 ${m.bond}/${bond}` : ''}${heroNextPost(m, i, next)}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),   // L10 H1
         el('div', { class: 'small muted', text: `이야기 ${ch}/${total}장 · 레벨 상한 ${Game.levelCap(m)} · 성장률 ×${HERO_PACE.growth[idx]}${nextCap ? ` (다음 장: 상한 ${nextCap})` : ''}` }));
     }
     return el('div', { class: 'hero-line' },
       el('span', { class: 'hero-title', text: `★ ${Game.guildText(m.title)}` }),
-      next ? el('span', { class: 'muted small', text: ` 인연 ${m.bond}/${next.bond}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),
+      next ? el('span', { class: 'muted small', text: ` 인연 ${m.bond}/${next.bond}${heroNextPost(m, hs ? hs.ch : 0, next)}` }) : el('span', { class: 'good small', text: ' 이야기 완결' }),   // L10 H1
       // 상한은 Game.levelCap·heroNextCap (판의 표 — 새 규칙 판 lvT().caps.hero, 옛 판 HERO_CAPS). 옛 HERO_CAPS 를 바로 읽으면 새 규칙 판에서 틀린 상한이 보인다
       el('div', { class: 'small muted', text: `이야기 ${ch}/${total}장 · 레벨 상한 ${Game.levelCap(m)} · 성장률 ×${HERO_GROWTH[ch]} · 고유 스킬 ×${1 + ch * 0.25}${next && Game.heroNextCap(m, true) ? ` (다음 장: 상한 ${Game.heroNextCap(m, true)})` : ''}` }));
   }
@@ -1404,6 +1414,9 @@ const UI = (() => {
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
+      // L10 H3: 진 개인 의뢰 — 영웅이 살아 있으면 같은 장 의뢰가 다시 걸린다 (js/contract.js resolveMission c.story). 다시 걸린 의뢰가 있을 때만 (읽기만)
+      !good && c.story && Game.state.contracts.some((x) => x.story && x.story.hero === c.story.hero && x.story.ch === c.story.ch)
+        ? el('p', { class: 'small warn', text: '이야기는 아직 끝나지 않았습니다. 같은 의뢰에 다시 도전할 수 있습니다.' }) : null,
       item ? item.foot : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
   }
 
@@ -1757,7 +1770,7 @@ const UI = (() => {
         }),
         // 영입 자리 (주인 12-08): 차례를 기다리는 맞수가 있으면 「○○을 보내고 △△의 시험 받기」 (두 번 눌러 확정)
         ...(trialFork ? ks.flatMap((k) => Game.capQueuedRivals(k).map((q) => {
-          const A = CAPTAINS[k].name, Q = CAPTAINS[q].name, label = `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`;
+          const A = CAPTAINS[k].name, Q = CAPTAINS[q].name, label = `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기 (바로 합류하지 않음)`;   // L10 C5: 맞수는 첫 시험부터 (capTrialPass)
           return armButton({ class: 'btn choice guard' }, label, `${label} — 한 번 더 누르면 확정`, () => {
             if (Game.capTrialPass(k, q)) toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`);
             finishSlot(); Game.emit();
@@ -2785,13 +2798,17 @@ const UI = (() => {
   // L6: 도움말 글을 줄(문장 묶음)마다 나눠 <br> 로 잇는다 — 글은 글자 마디로만 넣는다 (innerHTML 없음). 메뉴 「플레이 방법」·접수대 머리글이 같이 쓴다
   const brLines = (lines) => lines.filter((t) => t).flatMap((t, i) => (i ? [el('br'), t] : [t]));
   // Q73: 영입 자리 (한 번에 한 대장 — js/captains.js capQueue) 줄. 기다리는 대장의 기한은 처음 이룬 날에 멈춘다 (cs.wait). 기본 판·스카우팅 판, 메뉴·접수대 「용병대장」 머리글 모두
-  const CAP_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다. 그동안 기한은 멈춥니다.'];
+  // L10 C4: 자리가 빈 날(합류·떠남 — capFreeDay)은 새 방문 없이 다음 날, 기다린 순서대로 (capQueue)
+  const CAP_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '조건을 채운 대장은 앞 대장의 영입이 끝난 다음 날부터 차례대로 찾아옵니다. 기다리는 동안 기한은 멈춥니다.'];
   // Q73: 기본 판(영입 의뢰)의 대장 줄 — 스카우팅 판에서 영입 시험·영입 이야기를 끈 판도 같은 길 (js/captains.js capVisit)
   const capBasicHelp = () => ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
   // L6: 영입 시험의 넓힘 (SCOUT_RULES.capEvent.relax — 단계가 열린 뒤 relax 일, 귀환일로 봄 · js/captains.js capTrialFits). null 이거나 match 'any' 면 넓힘이 없다
   const capRelaxDays = () => { const E = SCOUT_RULES.capEvent; return E.relax != null && (E.match || 'regionOrType') !== 'any' ? E.relax : null; };
   // L6: 마지막 시험의 ★ 조건 (출격 때 굳힌 길드 기준 ★ + test.star). test.noDown 은 전투 결과 조건이라 scoutHelpText 의 따로 줄
   const capLastStar = () => { const t = SCOUT_RULES.capEvent.test || {}; return `길드 기준 ★${t.star ? `+${t.star}` : ''} 이상`; };
+  // L10 T5: 합류 시점 — 마지막 시험을 통과한 날 (capTrialDaily tClr), 입단 준비금이 남았거나(feePaid) 맞수 갈림길(capTrialClear hold)이면 그 뒤. 준비금은 판에 0 이 아닌 값이 있을 때만 적는다
+  const capJoinWhen = () => { const fee = Object.values(SCOUT_RULES.capEvent.fee || {}).some((v) => v > 0);
+    return `마지막 시험을 통과한 날 합류합니다(${fee ? '준비금·' : ''}맞수 갈림길이 있으면 그 뒤).`; };
   // L6: 후반 영입 과제 대장의 마지막 시험 승리 수 (need.late[1]) — 다른 시험이 모두 1건이 아니면 괄호를 뺀다, 1건이면 줄을 뺀다
   function capNeedLine() {
     const need = SCOUT_RULES.capEvent.need || {}, late = need.late || need.mid1 || [1, 1];
@@ -2804,11 +2821,12 @@ const UI = (() => {
   function scoutHelpText() {
     const recruit = ['스카우팅 판에서는 지원자가 정산(7일)마다 접수대에 찾아옵니다.', '「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다.',
       '지원자의 성장률은 범위(띠)로, 숨은 특성은 「?」로 보입니다. 뒷조사하면 드러납니다.', '지원자는 정해진 날까지만 머뭅니다.'];
-    const rumor = ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다.', '소문 대장은 스카우트가 소문을 찾아야 찾아옵니다.'];
+    // L10 C4: 소문 대장 — 조건 충족(cs.ready) 뒤 스카우트가 찾아야(cs.found) 차례에 선다. 찾기 전에 조건이 깨지면 충족일·보장 셈을 지운다 (capScoutUnready)
+    const rumor = ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다.', '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다. 찾기 전에 조건이 깨지면 다시 채워야 합니다(보장 셈도 처음부터).'];
     const relax = capRelaxDays(), star = capLastStar();
     const cap = Game.capTrialOn()
       ? [...rumor, '찾아온 대장은 영입 시험을 냅니다. 시험 조건에 맞는 보통 의뢰에는 게시판에 「시험」 표시가 붙습니다.',
-        '그 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. 마지막 시험을 통과하면 그날 합류합니다.',
+        `그 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5
         ...(relax != null ? [`시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다. 넓혀졌는지는 용병단이 돌아온 날로 봅니다.`,
           '마지막 시험 앞의 시험이 넓혀지면 어느 보통 의뢰든 셉니다. 이때는 게시판에 「시험」 표시가 붙지 않습니다.',
           `마지막 시험은 넓혀져도 ${star}인 보통 의뢰만 셉니다. 셀 수 있는 의뢰에는 「시험」 표시가 붙습니다.`]
@@ -2816,7 +2834,7 @@ const UI = (() => {
         (SCOUT_RULES.capEvent.test || {}).noDown ? '마지막 시험은 한 명도 쓰러지지 않고 이겨야 셉니다.' : null,
         '시험마다 그 시험이 열린 날부터 보낸 출격만 셉니다.', capNeedLine(),
         '맞수 대장이 함께 시험 중이거나 차례를 기다리면 접수대의 갈림길에서 한 명을 고릅니다.',
-        '마지막 시험을 통과했을 때 차례를 기다리는 맞수가 있으면 다른 길도 있습니다.', '그 대장을 맞이하는 대신 보내고 맞수의 시험을 받을 수 있습니다. 보낸 대장은 떠납니다.',
+        '마지막 시험을 통과했을 때 차례를 기다리는 맞수가 있으면 다른 길도 있습니다.', '그 대장을 맞이하는 대신 보내고 맞수의 시험을 받을 수 있습니다. 보낸 대장은 떠나고, 맞수는 바로 합류하지 않고 첫 시험부터 치릅니다.',   // L10 C5
         ...CAP_SLOT_HELP]
       : Game.capEventOn() ? [...rumor, '그 뒤 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음).', '맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.', ...CAP_SLOT_HELP]
       : capBasicHelp();
@@ -2824,12 +2842,13 @@ const UI = (() => {
   }
   // L6: 접수대 「용병대장」 머리글 (메뉴 대장 줄보다 짧게 — ★·승리 수·출격일은 대장 카드(capTrialText·n/n)와 게시판 칩이 보여 준다)
   function capDeskHelp() {
-    const head = ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.'];
+    const head = ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.',
+      Game.state.scoutRule ? '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다.' : null];   // L10 C4 (brLines 가 null 을 거른다)
     if (Game.capTrialOn()) {
       const relax = capRelaxDays();
-      return [...head, '찾아온 대장은 영입 시험을 냅니다.', '시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. 마지막 시험을 통과하면 그날 바로 합류합니다.',
+      return [...head, '찾아온 대장은 영입 시험을 냅니다.', `시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5
         relax != null ? `시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다.` : null,
-        '맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.', '차례를 기다리는 맞수가 있으면 통과한 대장을 보내고 맞수의 시험을 받을 수도 있습니다.',
+        '맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.', '차례를 기다리는 맞수가 있으면 통과한 대장을 보내고 맞수의 시험을 받을 수도 있습니다(바로 합류하지 않음).',   // L10 C5
         ...CAP_SLOT_HELP];
     }
     return [...head, Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다(출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];

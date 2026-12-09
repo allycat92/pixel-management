@@ -1460,7 +1460,8 @@ Object.assign(Game, {
     const tb = this.state.tiebreak, h = tb.heroes[i], W = this.tbRules().rewards;
     if (b === 'kill') { const g = this.tbGear(h); return { label: '처치', desc: `「${g.name}」 + 금화 ${W.killGold * h.level}` }; }
     if (b === 'ransom') return { label: '포로', desc: `몸값 금화 ${W.ransomGold * h.level} · 공포 연합 평판 +${W.ransomStanding}` };
-    return { label: '영입', desc: `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 용병대장으로 합류` };
+    // L10 C6: 「속삭임 끊기」 — 마감 없음 (STORY_EXPIRES) · 이기면 합류 (tbRecruitJoin) · 지면 다음 날 다시 올라옴 (tbRecruitDaily)
+    return { label: '영입', desc: `「${WORLD.tiebreaker.news.recruit.title}」 의뢰 — 마감 없음 · 이기면 합류 · 지면 다시 도전` };
   },
   // 갈래 고르기: 'kill' 처치 (유일 장비 + 금화) | 'ransom' 포로 (몸값 + 공포 연합 평판) | 'recruit' 영입 (부장만: 「속삭임 끊기」 이야기 의뢰 → 대장 합류)
   tiebreakReward(i, branch) {
@@ -1528,7 +1529,7 @@ Object.assign(Game, {
       if (!h.posted) {
         h.posted = s.day;
         s.pendingReports.push({ special: 'dialog', captain: h.cap, title: `이야기 의뢰: ${N.title}`, lines: [[null, this.fillText(N.before, { name: h.name })]],
-          foot: '아무 용병단이나 보낼 수 있습니다. 마감은 없습니다. 의뢰를 마치면 용병대장으로 합류합니다.' });
+          foot: '아무 용병단이나 보낼 수 있습니다. 마감은 없습니다. 이기면 용병대장으로 합류하고, 지면 다시 도전할 수 있습니다.' });   // L10 C6
       }
     });
   },

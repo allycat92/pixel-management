@@ -963,7 +963,7 @@ Object.assign(Game, {
       if (won) this.completeStory(c.story);
       else if (!s.heroes[c.story.hero].dead && repost) {
         s.contracts.unshift({ ...c, id: s.nextId++ });
-        this.log(`「${c.title}」${josa(c.title, '은', '는')} 다시 도전할 수 있습니다.`);
+        this.log(`「${c.title}」 — 이야기는 아직 끝나지 않았습니다. 같은 의뢰에 다시 도전할 수 있습니다.`);   // L10 H3 (보고서 화면에도 같은 줄 — js/ui.js)
       }
     }
     this.historyCheck();   // 연대기 (M8): 이 귀환으로 마친 이야기 장·처음 다녀온 명소가 연 진실 (소식 한 줄)
@@ -1174,7 +1174,7 @@ Object.assign(Game, {
       c.rep *= 2;
       s.contracts.unshift(c);
       this.log(`${m.name}의 개인 의뢰 「${ch.title}」${josa(ch.title, '이', '가')} 올라왔습니다!`, 'event');
-      s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `개인 의뢰: ${ch.title}`, lines: ch.before, foot: `${m.name}${josa(m.name, '이', '가')} 속한 용병단을 보내야 합니다.` });
+      s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `개인 의뢰: ${ch.title}`, lines: ch.before, foot: `${m.name}${josa(m.name, '을', '를')} 출격 편성에 포함해야 합니다.` });   // L10 H2: storyHeroMissing — 고른 단원 가운데 그 영웅이 있어야
     });
   },
 
