@@ -750,7 +750,7 @@ Object.assign(Game, {
       delete s.staff[k];
       st.staffLeft = (st.staffLeft || 0) + 1;
       const R = STAFF_ROLES[k], nm = this.staffName(k, p.name);
-      this.log(`${FACILITIES[R.fac].name} ${R.name} ${nm}${josa(nm, '이', '가')} 주급을 받지 못해 떠났습니다.`, 'bad');
+      this.log(`${FACILITIES[R.fac].name} ${R.name} ${nm}${josa(nm, '이', '가')} ${PAY_LEAVE.staff}`, 'bad');
     });
     s.gold -= paid;
     st.staffPay = (st.staffPay || 0) + paid;

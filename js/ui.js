@@ -883,14 +883,14 @@ const UI = (() => {
       el('p', { class: 'muted small', text: `힘 ${Game.eff(m, 'str')} · 민첩 ${Game.eff(m, 'dex')} · 지력 ${Game.eff(m, 'int')} · 체력 ${Game.eff(m, 'maxHp')} (장비 포함)` }));
     // 영웅 전용 장비 (영웅 개편 판): 넷째 칸 — 해제·교체 없음, 단련만 (전용 옵션 한 줄)
     if (m.equip.sig) {
-      const cur = m.equip.sig, R = Game.heroRewards(m);
+      const cur = m.equip.sig, R = Game.heroRewards(m), rb = refineButton(cur, () => openEquip(m.id));
       body.append(el('h3', { text: SLOT_NAMES.sig }));
       body.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur.tier}`, text: cur.name }),
           el('div', { class: 'small muted', text: bonusText(cur.bonus) }),
           R && R.opt ? el('div', { class: 'small good', text: `전용 옵션 「${R.opt.name}」: ${R.opt.desc}` }) : null),
-        refineButton(cur, () => openEquip(m.id))));
+        rb ? el('div', { class: 'item-actions' }, rb) : null));
     }
     ['weapon', 'armor', 'trinket'].forEach((slot) => {
       const cur = m.equip[slot];
@@ -900,8 +900,9 @@ const UI = (() => {
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null, text: cur ? cur.name : '장착 안 함' }),
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null),
-        cur ? refineButton(cur, () => openEquip(m.id)) : null,
-        cur ? el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } }) : null));
+        cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
+          refineButton(cur, () => openEquip(m.id)),
+          el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
       options.forEach((it) => {
@@ -915,11 +916,52 @@ const UI = (() => {
             el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
-          el('button', { class: 'btn small primary', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } })));
+          el('div', { class: 'item-actions' },
+            el('button', { class: 'btn small primary', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
       });
     });
     body.append(el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '뒤로', onclick: () => openMerc(m.id) })));
     openModal(body);
+  }
+
+  // ───────── Q79: 정산 이탈 요약 ─────────
+  // 정산 날 금화가 모자라 떠난 스태프·외부 용병단·단원 (그날 일지의 PAY_LEAVE 끝말 — js/game.js weeklyPayday · js/scout.js staffPayday). 정산 날(day % 7 === 1)만
+  function payLeaves(day = Game.state.day) {
+    const s = Game.state;
+    if (!s || day % 7 !== 1) return [];
+    const ends = Object.values(PAY_LEAVE);
+    return s.log.filter((l) => l.day === day && l.kind === 'bad' && ends.some((e) => l.text.endsWith(e))).reverse();
+  }
+  // 아직 이 요약을 보여 주지 않은 정산 날 (s.settings.payNote — 화면만 쓰는 표시: 본 날)
+  const payNoteDue = () => { const s = Game.state; return !!s && s.settings.payNote !== s.day && payLeaves().length > 0; };
+  // 요약 한 덩어리. 그날 처음 뜨는 보고 창 맨 위에 붙인다 (openModal) — 다른 소식보다 먼저 읽히게, 창을 하나 더 띄우지 않고.
+  // 그날 보고 창이 하나도 없을 때만 이것 하나로 창을 연다 (showReports 의 'payleave'). 이탈이 없는 정산 날에는 아무것도 띄우지 않는다
+  function payNote(day = Game.state.day) {
+    const s = Game.state, list = payLeaves(day);
+    if (day === s.day) s.settings.payNote = s.day;
+    return el('div', { class: 'pay-note', role: 'note' },
+      el('div', { class: 'pay-note-head bad', text: `${day}일차 정산 — 금화가 모자라 떠났습니다` }),
+      el('ul', { class: 'small' }, list.map((l) => el('li', { text: Game.guildText(l.text) }))),
+      el('div', { class: 'small muted', text: `정산 금화가 모자라면 파산 전에도 ${Game.staffOn() ? '스태프·' : ''}외부 용병단·단원이 떠납니다. 자세한 내용은 일지에 있습니다.` }));
+  }
+  function payLeaveAlone() {
+    const s = Game.state;
+    if (!s || modalOpen || s.reportSlot || s.pendingReports.length || !payNoteDue()) return;
+    s.pendingReports.push({ special: 'payleave', day: s.day });
+    showReports();
+  }
+  // 떠 있는 보고 창 맨 위에 요약을 붙인다 (openModal 이 setTimeout 0 으로 부른다 — 그날 일이 다 끝나 이탈 목록이 다 찬 뒤)
+  function payNoteAttach() {
+    if (!modalOpen || !payNoteSlot() || !payNoteDue()) return;
+    const content = $('#modal .modal-body').firstElementChild;
+    if (!content || content.querySelector('.pay-note')) return;
+    content.prepend(payNote());
+    Game.save();
+  }
+  // 그날 처음 여는 보고 창인가 (전투 화면·첫 대장 고르기는 빼고 — 전투가 끝난 뒤 보고서에 붙는다)
+  function payNoteSlot() {
+    const sl = Game.state && Game.state.reportSlot;
+    return !!(sl && sl.item && sl.item.special !== 'starter' && sl.item.special !== 'payleave' && sl.stage !== 'battle');
   }
 
   // ───────── 보고서 ─────────
@@ -932,6 +974,9 @@ const UI = (() => {
     if (!s.reportSlot) {
       // 옛 저장(첫 대장을 고르다 새로고침해 선택 화면이 사라진 경우) 복구
       if (Game.needsStarter() && !s.pendingReports.some((x) => x.special === 'starter')) s.pendingReports.unshift({ special: 'starter' });
+      // Q79: 정산에서 떠난 이가 있는데 그날 보고 창이 하나도 없다 — 요약 하나로 연다 (보고 창이 있으면 그 창 맨 위에 붙는다: openModal).
+      // 하루 넘기기(Game.nextDay)는 중간에도 다시 그리므로(외부 용병단이 떠날 때 emit) 그날 일이 다 끝난 뒤(setTimeout 0)에 본다 — 뒤에 쌓일 소식보다 먼저 창을 더 띄우지 않게
+      if (!s.pendingReports.length && payNoteDue()) setTimeout(payLeaveAlone, 0);
       if (!s.pendingReports.length) return;
       // 세계 2: 게임이 엔딩으로 끝났으면 엔딩 화면을 맨 마지막에 (같은 날 뒤에 쌓인 소식·보고서를 먼저 — 엔딩 화면에는 닫는 버튼이 없다)
       const q = s.pendingReports, ei = s.over ? q.findIndex((x) => x.special === 'ending') : -1;
@@ -1345,6 +1390,8 @@ const UI = (() => {
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.` }),
+      // Q79: 돌이킬 수 없는 선택 전에 메뉴의 「플레이 방법」을 여기서 펼쳐 읽는다 (같은 글 — helpBlock). 펼쳐도 고르기는 그대로이고 창을 바꾸지 않는다
+      el('details', { class: 'starter-help small' }, el('summary', { 'data-fkey': 'starter-help', text: '플레이 방법 — 고르기 전에 펼쳐 읽기' }), helpBlock(false)),
       el('div', { class: 'starter-choices' }, cards)), true);
   }
 
@@ -1643,6 +1690,13 @@ const UI = (() => {
           } }, `${info.label} — ${info.desc}`);
         })) : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
     }
+    if (r.special === 'payleave') {
+      // Q79: 정산 이탈 요약만 있는 날 (위 payNote)
+      return el('div', { class: 'report' },
+        el('div', { class: 'report-banner bad', text: '정산: 떠난 이가 있습니다' }),
+        payNote(r.day || s.day),
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+    }
     if (r.special === 'grace') {
       // 유예 주간에 급료를 미룬 정산 (전투 모드, js/game.js weeklyPayday)
       return el('div', { class: 'report' },
@@ -1871,11 +1925,11 @@ const UI = (() => {
 
     const hudGrid = $('#guild-hud-grid');
     if (hudGrid) {
-      const hudCard = (label, val, sub, cls, targetTab, ic) => el('button', {
+      const hudCard = (label, val, sub, cls, targetTab, ic, tip) => el('button', {
         type: 'button', class: `hud-stat ${cls || ''}`, onclick: () => setTab(targetTab),
       }, el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label })),
         el('div', { class: 'hud-stat-val', text: val }),
-        el('div', { class: 'hud-stat-sub', title: sub, text: sub }));
+        el('div', { class: 'hud-stat-sub', title: tip || sub, text: sub }));
       if (!snap) {
         hudGrid.replaceChildren(
           hudCard('용병단 현황', '전투 보고 대기', '전투가 끝나면 갱신됩니다', 'info', 'companies', uiIcon('crown', 15, '', '♛')),
@@ -1902,10 +1956,12 @@ const UI = (() => {
         const deficit = snap.paydayCost - snap.gold;
         // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
         const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
+        // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 (Game.paydayTotal) — 그사이 고용·계약·레벨업이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
+        const payTip = `${paySub} — 지금 기준 추정입니다. 정산 날까지 고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다. 정산 금화가 모자라면 ${snap.staffWage ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
-          hudCard('정산 예정', `${snap.daysToPayday}일 남음`, paySub, deficit > 0 ? 'bad' : '', 'companies', uiIcon('coin', 15)),
+          hudCard('정산 예정 (추정)', `${snap.daysToPayday}일 남음`, paySub, deficit > 0 ? 'bad' : '', 'companies', uiIcon('coin', 15), payTip),
           hudCard('대륙 정세', snap.calamity ? `재앙: ${FACTIONS[snap.calamity].short}` : `전쟁 ${snap.wars}건`,
             snap.calamity ? '세력 탭에서 최종 결전 확인' : `지부 ${snap.branches}곳 · ${s.scoutRule ? '접수대' : '모집'} ${snap.recruits}명`,
             snap.calamity ? 'bad' : snap.wars ? 'warn' : '', 'factions', uiIcon(snap.calamity ? 'skull' : 'landmark', 15, '', snap.calamity ? '☠' : '🏛')));
@@ -1946,6 +2002,17 @@ const UI = (() => {
     } else if (back) {
       chip.textContent = `미룬 주급 ${back}`;
       chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.`;
+    }
+    // Q79: 영입 과제 기한 임박 (남은 3일 이하 · 아직 못 이룸 — Game.capDeadlines). 누르면 접수대의 그 대장 카드로. 창은 띄우지 않는다
+    const dl = $('#deadline-chip'), due = s.over || !Game.capDeadlines ? [] : Game.capDeadlines(3);
+    if (dl) {
+      dl.hidden = !due.length;
+      if (due.length) {
+        const d0 = due[0], nm = CAPTAINS[d0.key].name, when = (d) => (d.left ? `${d.left}일 남음` : '오늘까지');
+        dl.textContent = `마감 임박: ${nm} ${when(d0)}${due.length > 1 ? ` 외 ${due.length - 1}` : ''}`;
+        dl.title = `${due.map((d) => `${CAPTAINS[d.key].name}의 영입 과제 「${d.name}」 — ${d.end}일차까지 (${d.left ? `남은 ${d.left}일` : '오늘까지'})`).join(' · ')}. 아직 조건을 모두 채우지 못했습니다. 기한을 넘기면 대장이 떠납니다. 누르면 접수대의 대장 카드로 갑니다.`;
+        dl.dataset.cap = d0.key;
+      }
     }
     syncTopbarOffset();
   }
@@ -2011,6 +2078,9 @@ const UI = (() => {
     const body = m.querySelector('.modal-body');
     if (!modalOpen) opener = describeFocus(document.activeElement);
     modalOpen = true;
+    // Q79: 정산에서 떠난 이가 있는 날 — 그날 처음 여는 보고 창 맨 위에 요약을 붙인다 (전쟁 소식 등 다른 소식보다 먼저 읽히게, 창을 늘리지 않고).
+    // 하루 넘기기 도중에 열린 창일 수 있어 그날 일이 끝난 뒤에 붙인다 (payNoteAttach)
+    if (sticky && payNoteDue()) setTimeout(payNoteAttach, 0);
     body.replaceChildren(content);
     nameDialog(body, content);
     m.classList.remove('hidden');
@@ -2130,6 +2200,7 @@ const UI = (() => {
 
   function setTab(t) {
     if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
+    if (t !== tab && nav.leave) nav.leave(t);   // Q79: 의뢰 탭의 시험 거르기는 탭을 옮기면 풀린다 (js/ui-tabs.js)
     tab = t; $('#panel').scrollTop = 0; render();
   }
 
@@ -2325,6 +2396,8 @@ const UI = (() => {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
     $('#next-day').addEventListener('click', () => { if (!modalOpen) Game.nextDay(); });
+    const dlChip = $('#deadline-chip');   // Q79: 영입 과제 마감 임박 → 접수대의 그 대장 카드
+    if (dlChip) dlChip.addEventListener('click', () => { if (!modalOpen && dlChip.dataset.cap && nav.captain) nav.captain(dlChip.dataset.cap); });
     $('#skip-day').addEventListener('click', () => { if (!modalOpen) Game.skipToReturn(); });
     $('#first-contract').addEventListener('click', () => { if (!modalOpen) nav.jump('contracts', []); });   // Q67
     $('#menu-btn').addEventListener('click', openMenu);
@@ -2458,6 +2531,66 @@ const UI = (() => {
     return [...head, Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다(출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
   }
 
+  // Q79: 처음 보는 말 한 줄씩 — 「플레이 방법」 끝의 「용어」와, 화면에서 처음 나오는 자리(결속도: 용병단 카드·출격 창, 장악도: 의뢰 카드 칩)의 title 이 같은 글
+  // 결속도: js/company.js cohesionMul (0.9 + 결속도 × 0.002 — 직속 단원 능력치) · js/contract.js 귀환 (+5 승 / +2 패 / 전사 1명 −20) · assign (싸워 본 용병단에 새 얼굴 −6) · leaveCompany (빠지면 −8, 길드를 떠나면 −10)
+  // 장악도: js/faction.js changeControl (0 이 되면 전쟁 중인 공격 세력에게 넘어감, 아니면 5 로 버팀. 수비 세력 끈기·명소 방어가 깎임을 줄이고, 지키는 수도는 결전 없이 넘어가지 않는다)
+  //         js/contract.js 의뢰 효과 (음수: 영지 주인이 대상 세력일 때, 양수: 영지 주인이 의뢰주일 때)
+  // 피로: js/game.js marchFatigue (10 + 7 × 소요일, 의무실이 줄임) · nextDay (집에서 하루 15 + 여관, 다친 단원 10, + 의무실) · fatigueState (50 피곤 ×0.9, 80 탈진 ×0.75) ·
+  //       js/contract.js 탈진 단원 부상 확률 ×1.5 (옛 확률 판정만 — 전투 판정 부상에는 피로 항이 없다) · js/ui-tabs.js defaultDispatchMembers (탈진은 자동 선택에서 빠짐)
+  // 성장률: js/game.js gvMul (60 = ×1.0, 100 = ×1.3) — 레벨업 성장(aptMul)과 첫 능력치(aptBaseMul, 약하게)·몸값(gvGrade) · 자질(v1): UNIT_RULES.apt
+  const GLOSS = {
+    cohesion: '용병단이 손발을 맞춘 정도입니다. 직속 단원 능력치에 ×0.9(0)~×1.1(100)이 곱해집니다(50이면 그대로). 출격하고 돌아오면 오르고(이기면 +5, 져도 +2), 전사자가 나오면(1명당 −20) 크게 떨어집니다. 단원이 빠지거나 싸워 본 용병단에 새 얼굴이 들어와도 조금 떨어집니다.',
+    control: '영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」는 이기면 그 영지가 대상 세력의 땅일 때 그만큼 깎인다는 뜻이고, 「+20」은 의뢰주 세력의 땅일 때 그만큼 단단해진다는 뜻입니다. 0이 되면 영지는 전쟁 중인 상대 세력에게 넘어갑니다(전쟁이 아니면 5에서 버팀). 세력·명소에 따라 덜 깎이고, 지키는 수도는 결전 없이 넘어가지 않습니다.',
+    companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ' 지원 부대는 보낸 용병단이 다 채우지 못한 아군 자리(보통 2부대, ★5 이상·결전·보스 토벌은 3부대)에 서는 의뢰주 세력 병사(중립 의뢰는 마을 자경단)입니다.' : ''}`,
+    aide: '부관은 용병단의 둘째 자리입니다. 특별 용병·세력 정예가 서면 부관 키트(강화 기본기·특기)로 싸우는 정식 부관, 일반 대원이 서면 자기 키트 그대로 싸우는 대리 부관입니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
+    fatigue: (battle) => `출격할 때 10 + 7×소요일만큼 쌓이고(의무실이 줄여 줌), 집에서 쉬면 보통 하루 15 풀립니다(다친 단원은 10, 여관·의무실이 늘려 줌). 50 이상 「피곤」은 능력치 ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다. 직접 고르면 보낼 수 있습니다.`,
+    growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전까지 성장률을 범위(띠)로만 보여 줍니다.' : ''}`,
+    apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
+  };
+  // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
+  const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion}` : k === 'control' ? `장악도(0~100): ${GLOSS.control}` : '');
+  function glossaryBlock() {
+    const s = Game.state, battle = Game.battleMode();
+    const rows = [['결속도(0~100)', GLOSS.cohesion], ['장악도(0~100)', GLOSS.control], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
+      s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null].filter(Boolean);
+    return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
+      el('ul', {}, rows.map(([k, t]) => el('li', {}, el('b', { text: k }), ` — ${t}`))));
+  }
+  // Q79: 메뉴 「플레이 방법」 본문 — 첫 대장 선택 창(openStarterChoice)도 같은 글을 펼쳐 보인다. 끝에 「용어」 (GLOSS)
+  function helpBlock(title = true) {
+    const s = Game.state, battle = Game.battleMode();
+    return el('div', { class: 'help' },
+      title ? el('h3', { text: '플레이 방법' }) : null,
+      // L6: 처음 하는 사람이 위에서 아래로 — 고용·배속·의뢰·출격·귀환·주급이 앞, 세력·영지·결전·대장이 뒤 (스카우팅 판은 지원자 줄이 고용 바로 뒤)
+      el('ul', {},
+        el('li', {}, brLines(['당신은 길드 운영자입니다. 접수대에서 단원을 고용하고, 직속 용병단에 배속하세요.', '전력이 모자라면 외부 용병단과 계약해 채울 수 있습니다.'])),
+        // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트)
+        s.scoutRule ? el('li', {}, brLines(scoutHelpText()[0])) : null,
+        // 용병단 = 대장 1 + 부관 1 + 대원 3 이 자리 수 (js/company.js companySize — 다 채우지 않아도 출격할 수 있다). 사무실은 용병단 수만 (maxCompanies)
+        el('li', { text: '용병단 하나에는 용병대장 1명, 부관 1명, 대원 3명까지 모두 5명이 설 수 있습니다. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
+        // L6: 단추 이름은 화면 그대로 (Q71: 카드 「출격 준비」 → 창 「출격!」)
+        el('li', {}, brLines(['의뢰는 용병단 단위로 맡깁니다. 의뢰 카드의 「출격 준비」를 누르고 용병단을 고른 뒤 「출격!」을 누르세요.', '용병단이 귀환하면 결과가 보고됩니다.',
+          '의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.'])),
+        // 유지비 = 외부 용병단 (js/company.js weeklyUpkeepTotal). 스카우팅 판 스태프 주급도 같은 정산 (js/game.js paydayTotal · staffPayday). 파산선: 전투 판정 -max(300, 한 주 단원 주급) · 예전 확률 판정 -300 (js/game.js)
+        // Q79: 파산 전에도 떠난다 (js/game.js weeklyPayday 순서: 스태프(staffPayday) → 대기 중인 외부 용병단 → 집에 있는 일반 단원 주급 높은 순. 출격 중·대장은 남는다 —
+        // 대장은 사기 −25, 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
+        el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
+          `정산 날 금화가 모자라면 파산 전에도 떠나는 이가 생깁니다. ${Game.staffOn() ? '스태프가 먼저 떠나고, ' : ''}대기 중인 외부 용병단이 계약을 파기하고, 그래도 모자라면 집에 있는 단원이 주급이 높은 순으로 떠납니다.`,
+          '출격 중인 용병단과 용병대장은 떠나지 않습니다(대장은 크게 실망합니다). 남은 금액은 빚이 됩니다.',
+          battle ? '패배 직후 유예 주간에는 단원이 떠나는 대신 주급을 다음 정산으로 미룹니다.' : null,
+          battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금화가 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
+        // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
+        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
+          '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.', '용병대장은 쓰러져도 전사하지 않습니다.'])) : null,
+        el('li', { text: '세력 평판이 높으면 그 세력이 혜택을 줍니다. 적대 세력은 의뢰를 끊고 보복합니다.' }),
+        el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
+        // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
+        el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
+        // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
+        el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp()))),
+      glossaryBlock());
+  }
+
   function openMenu() {
     const s = Game.state;
     const nameInput = el('input', { id: 'guild-name-input', class: 'input', value: s.guildName, maxlength: 16 });
@@ -2485,30 +2618,7 @@ const UI = (() => {
       battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
-      el('div', { class: 'help' },
-        el('h3', { text: '플레이 방법' }),
-        // L6: 처음 하는 사람이 위에서 아래로 — 고용·배속·의뢰·출격·귀환·주급이 앞, 세력·영지·결전·대장이 뒤 (스카우팅 판은 지원자 줄이 고용 바로 뒤)
-        el('ul', {},
-          el('li', {}, brLines(['당신은 길드 운영자입니다. 접수대에서 단원을 고용하고, 직속 용병단에 배속하세요.', '전력이 모자라면 외부 용병단과 계약해 채울 수 있습니다.'])),
-          // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트)
-          s.scoutRule ? el('li', {}, brLines(scoutHelpText()[0])) : null,
-          // 용병단 = 대장 1 + 부관 1 + 대원 3 이 자리 수 (js/company.js companySize — 다 채우지 않아도 출격할 수 있다). 사무실은 용병단 수만 (maxCompanies)
-          el('li', { text: '용병단 하나에는 용병대장 1명, 부관 1명, 대원 3명까지 모두 5명이 설 수 있습니다. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
-          // L6: 단추 이름은 화면 그대로 (Q71: 카드 「출격 준비」 → 창 「출격!」)
-          el('li', {}, brLines(['의뢰는 용병단 단위로 맡깁니다. 의뢰 카드의 「출격 준비」를 누르고 용병단을 고른 뒤 「출격!」을 누르세요.', '용병단이 귀환하면 결과가 보고됩니다.',
-            '의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.'])),
-          // 유지비 = 외부 용병단 (js/company.js weeklyUpkeepTotal). 스카우팅 판 스태프 주급도 같은 정산 (js/game.js paydayTotal · staffPayday). 파산선: 전투 판정 -max(300, 한 주 단원 주급) · 예전 확률 판정 -300 (js/game.js)
-          el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
-            battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금화가 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
-          // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
-          battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
-            '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.', '용병대장은 쓰러져도 전사하지 않습니다.'])) : null,
-          el('li', { text: '세력 평판이 높으면 그 세력이 혜택을 줍니다. 적대 세력은 의뢰를 끊고 보복합니다.' }),
-          el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
-          // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
-          el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
-          // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
-          el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())))),
+      helpBlock(),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
@@ -2516,7 +2626,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip },
     openModal, closeModal, confirmBox, openMerc,
     nav, nudgeReserve,   // Q67
   };

@@ -192,7 +192,7 @@ Object.assign(Game, {
       // 공개 후 N일 안에 (주인 12-03). 공개 전(카드 미리 보기)에는 기한이 아직 흐르지 않는다
       // dRep: 명성 절반 판(repMul ≠ 1, rule 8)의 기한 (주인 12-06 나린 12→16). 옛 판은 d 그대로
       case 'window': {
-        const D = cd.dRep != null && this.repMul && this.repMul() !== 1 ? cd.dRep : cd.d;
+        const D = this.capWindowD(cd);
         const cs = key && s.captains && s.captains[key], open = cs && cs.open;
         if (open == null) return { ok: true, text: `공개 후 ${D}일 안에` };
         // 영입 차례를 기다리는 대장 (cs.wait — 주인 12-08 영입 자리): 과제를 이룬 날에 기한이 멈춘다
@@ -224,6 +224,24 @@ Object.assign(Game, {
       }
       default: return { ok: false, text: '?' };
     }
+  },
+  // 'window' 조건의 날수 (명성 절반 판은 dRep — evalCond 와 capDeadlines 가 같이 쓴다)
+  capWindowD(cd) { return cd.dRep != null && this.repMul && this.repMul() !== 1 ? cd.dRep : cd.d; },
+  // Q79 (읽기만 — 판정·난수 없음): 기한이 within 일 이하 남았는데 아직 이루지 못한 공개된 영입 과제 [{ key, left, end, D, name }] (남은 날 순).
+  // 차례를 기다리는 대장(cs.wait — 기한 멈춤)·이미 이룬 과제·이룰 수 없게 된 과제는 뺀다. 상단 「마감 임박」 칩(js/ui.js)과 3일 전 일지 한 줄(checkCaptains)
+  capDeadlines(within = 3) {
+    const s = this.state, out = [];
+    Object.entries(s.captains || {}).forEach(([key, cs]) => {
+      if (cs.status !== 'challenge' || cs.wait != null || cs.open == null) return;
+      const cd = ((CAPTAIN_CHALLENGES[key] || {}).conds || []).find((x) => x.t === 'window');
+      if (!cd) return;
+      const D = this.capWindowD(cd), end = cs.open + D, left = end - s.day;
+      if (left < 0 || left > within) return;
+      const ch = this.challengeOf(key);
+      if (!ch || ch.ok || ch.dead) return;
+      out.push({ key, left, end, D, name: ch.name });
+    });
+    return out.sort((a, b) => a.left - b.left || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   },
   challengeOf(key) {
     const ch = CAPTAIN_CHALLENGES[key];
@@ -307,6 +325,10 @@ Object.assign(Game, {
         if (!this.capSlotFree()) { cs.wait = s.day; this.capWaitLog(key, ch.name); }
         else this.capVisit(key, cs, ch.name);
       } else if (ch.dead) this.capLose(key, cs, ch);
+    });
+    // Q79: 영입 과제 기한이 3일 남은 날 일지 한 줄 (아직 못 이룬 과제만 — 기한이 3일 이하인 과제는 공개 알림이 대신한다). 글뿐, 판정·난수 없음
+    this.capDeadlines(3).forEach((d) => {
+      if (d.left === 3 && d.D > 3) this.log(`영입 과제 「${d.name}」(${CAPTAINS[d.key].title} ${CAPTAINS[d.key].name})의 기한이 3일 남았습니다 — ${d.end}일차까지 조건을 모두 채우지 못하면 떠납니다. (접수대 탭)`, 'event');
     });
     // 영입 의뢰 중인데 맞수가 먼저 합류했다 → 떠남 (게시된 영입 의뢰도 내림, 출격 중인 의뢰는 돌아와도 합류하지 않는다 — captainJoin)
     Object.entries(s.captains).forEach(([key, cs]) => {
@@ -776,10 +798,18 @@ Object.assign(Game, {
   capTrialWhat(sp, or = '나') {
     const m = SCOUT_RULES.capEvent.match || 'regionOrType';
     if (m === 'any' || sp.relaxed) return '어느 의뢰든';
-    const reg = sp.region ? `${this.lmRegionName(sp.region)} 의뢰` : null, typ = QUEST_TYPES[sp.type] ? `${QUEST_TYPES[sp.type].name} 의뢰` : null;
+    const reg = sp.region ? `${this.lmRegionName(sp.region)} 의뢰` : null, typ = QUEST_TYPES[sp.type] ? `${QUEST_TYPES[sp.type].name} 의뢰${this.capTrialTypeNot(sp.type)}` : null;
     const own = m === 'regionTypeOwner' && sp.province && FACTIONS[this.owner(sp.province)] ? `${FACTIONS[this.owner(sp.province)].name} 의뢰` : null;
     const parts = (m === 'region' ? [reg] : m === 'type' ? [typ] : [reg, typ, own]).filter(Boolean);
     return parts.length ? parts.join(or === '또는' ? ' 또는 ' : `${or} `) : '어느 의뢰든';
+  },
+  // Q79: 종류는 카드의 종류 칸과 똑같아야 센다 (capTrialMatch: c.type === sp.type). 이름이 다른 종류의 이름 안에 든 종류(호위 ⊂ 사절 호위, 방어 ⊂ 방어전)는
+  // 그 종류가 아님을 덧붙인다 — 「(사절 호위 제외)」. 없으면 ''
+  capTrialTypeNot(type) {
+    const T = QUEST_TYPES[type];
+    if (!T) return '';
+    const near = Object.keys(QUEST_TYPES).filter((k) => k !== type && QUEST_TYPES[k].name !== T.name && QUEST_TYPES[k].name.includes(T.name)).map((k) => QUEST_TYPES[k].name);
+    return near.length ? `(${near.join('·')} 제외)` : '';
   },
   // 시험 이름: 「시험 1/2」 · 「마지막 시험 2/2」
   capTrialName(sp) { return `${sp.last ? '마지막 시험' : '시험'} ${sp.i + 1}/${sp.n}`; },
