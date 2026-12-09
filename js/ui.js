@@ -775,7 +775,8 @@ const UI = (() => {
     const flat = cur && !Game.staffCardUp(c);
     const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small guard`, disabled: !open || s.gold < ask ? 'disabled' : null,
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
-      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
+      // L13: 교체 확인 창에 계약금과 주급 전후를 다시 적는다 (카드의 「계약 · 주급」과 같은 값)
+      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${ask}금을 지금 내고, 주급은 ${cur.wage} → ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}입니다. ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
       icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
       cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text }),
@@ -1371,6 +1372,13 @@ const UI = (() => {
       if (b.healed) parts.push(`치유 ${b.healed}`);
       return el('div', { class: 'small muted contrib', title: `받은 피해 ${b.taken || 0}` }, m === top ? el('b', { class: 'good', title: '직속 단원 가운데 피해+치유가 가장 큰 단원', text: '★ ' }) : null, parts.join(' · '));
     };
+    // L11: 부상 일수는 귀환 때 굴린 값 — 같은 날 회복(js/game.js nextDay)이 이미 지나갔으면 지금 남은 날을 함께 (그날 읽는 보고서만, 읽기만)
+    const injText = (m) => {
+      const mm = r.day != null && r.day === Game.state.day ? Game.state.mercs.find((x) => x.id === m.id) : null;
+      if (!mm) return `부상 ${m.injury}일`;
+      const left = mm.status === 'injured' ? Math.ceil(mm.injury) : 0;
+      return left === m.injury ? `부상 ${m.injury}일` : left ? `부상 ${m.injury}일 (오늘 회복 반영 ${left}일)` : `부상 ${m.injury}일 · 귀환 당일 회복`;
+    };
     r.members.forEach((m) => {
       members.append(el('div', { class: `report-member ${m.dead ? 'dead' : ''}` },
         standeeFace(m.look, 'portrait', 80, 3),
@@ -1378,12 +1386,13 @@ const UI = (() => {
         contribLine(m),
         m.dead ? el('div', { class: 'bad' }, icon('skull'), ' 전사')
           : el('div', {},
-            el('div', { class: 'small', text: `경험치 +${m.exp}` }),
+            // L11: 실제로 쌓인 경험치 (특성 배율·상한 반영). 상한에 막혀 버려진 몫이 있으면 「(상한)」
+            el('div', { class: 'small', title: m.expCap != null ? `받을 경험치 ${m.expCap} 중 ${m.exp}만 쌓였습니다 — 레벨 상한 (승급하면 다시 자랍니다)` : null, text: `경험치 +${m.exp}${m.expCap != null ? ' (상한)' : ''}` }),
             m.cu ? el('div', { class: 'good small', title: '길드 기대 레벨보다 낮은 단원은 경험치를 더 받습니다', text: `경험치 ×${m.cu} (선배들의 지도)` }) : null,
             m.levelUp ? el('div', { class: 'good small', text: '레벨 상승!' }) : null,
             // 전투 모드: 전투에서 실제로 쓰러진 단원만 표시한다 (부상은 쓰러졌거나 크게 다친 단원에게만 생긴다)
-            m.down ? el('div', { class: 'bad small', text: m.injury ? `쓰러짐 · 부상 ${m.injury}일` : '쓰러짐' })
-              : m.injury ? el('div', { class: 'bad small', text: `부상 ${m.injury}일` })
+            m.down ? el('div', { class: 'bad small', text: m.injury ? `쓰러짐 · ${injText(m)}` : '쓰러짐' })
+              : m.injury ? el('div', { class: 'bad small', text: injText(m) })
               // 전투 모드: 살아서 물러난 단원 (쓰러짐과 다르다 — Q26)
               : m.fled ? el('div', { class: 'warn small', text: '후퇴' }) : null)));
     });
@@ -1411,6 +1420,8 @@ const UI = (() => {
       el('div', { class: 'report-rewards' },
         el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
         el('span', {}, icon('star'), ` ${signed(r.rep)}`)),
+      // L12: 명성 0 바닥에 막힌 손실 (r.repNom: 명목, r.rep: 실제 — js/contract.js)
+      r.repNom ? el('div', { class: 'small muted', text: r.rep ? `명성 ${signed(r.repNom)} 중 ${signed(r.rep)}만 줄었습니다 (명성 하한 0)` : '명성 변화 없음 (0)' }) : null,
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,

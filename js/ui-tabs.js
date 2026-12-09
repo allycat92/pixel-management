@@ -173,7 +173,10 @@
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
-          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          // L13: 재계약이 막힌 까닭을 화면에 (Game.renewCompany 와 같은 조건: 충성도 30 · 금화)
+          c.loyalty < 30 ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `충성도 30 이상 필요 (지금 ${c.loyalty})` })
+            : s.gold < Game.renewCost(c) ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `금화 부족 (보유 ${s.gold})` }) : null,
           el('button', { class: 'btn small danger', text: '계약 해지', disabled: c.missionId ? 'disabled' : null,
             onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '과', '와')}의 계약을 해지할까요? 계약금은 돌려받지 못합니다.`, () => {
               Game.releaseCompany(c.id, '계약 해지로 떠났습니다.');
@@ -214,9 +217,12 @@
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
-    const feast = el('button', { class: 'btn small guard', disabled: Game.feastReady() && s.gold >= Game.feastCost() ? null : 'disabled',
+    // L13: 열 수 없으면 까닭을 단추 옆에 (Game.feastBlock — 연회와 같은 조건. 쿨다운은 단추 글에 남은 날)
+    const feastNo = Game.feastBlock();
+    const feast = el('button', { class: 'btn small guard', disabled: feastNo ? 'disabled' : null, 'aria-describedby': feastNo && Game.feastReady() ? 'feast-why' : null,
       title: '길드에 있는 단원 사기 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
+    const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : null;
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
     const create = el('button', { class: 'btn small primary', disabled: !hasRoom || s.gold < cost ? 'disabled' : null,
       title: hasRoom ? '' : '사무실을 증축하면 더 만들 수 있습니다',
@@ -226,7 +232,7 @@
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
         el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
-        feast, create),
+        feast, feastWhy, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
@@ -272,9 +278,18 @@
     const kind = c.cat === 'monster' ? 'monster' : c.type;
     const eff = CONTRACT_EFFECTS[kind].win;
     const parts = [];
+    // L13: 평판이 움직이지 않는 세력(재앙 −100 고정·멸망·반군)은 칩을 빼고, 후원 작전은 실제 계산(Game.standingAfter — 가중치·명소·상한)으로 적는다
+    const stand = (f, d) => {
+      const v = Game.standingAfter(f, d);
+      if (v == null) return null;
+      return c.sponsored ? v - Game.standing(f) : d;
+    };
+    const SP_TIP = '지금 평판 기준 (평판 가중치·명소 반영). 대성공이면 의뢰 세력 평판이 더 오릅니다';
     // Q67: 「왕국 +1」 → 「왕국 평판 +1」 (전투 보고의 평판 칩과 같은 꼴)
-    if (eff.issuer && !FACTIONS[c.issuer].neutral) parts.push(el('span', { class: 'chip good' }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} 평판 ${signed(eff.issuer)}`));
-    if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} 평판 ${signed(eff.target)}`));
+    const di = eff.issuer && !FACTIONS[c.issuer].neutral ? stand(c.issuer, eff.issuer) : null;
+    if (di) parts.push(el('span', { class: 'chip good', title: c.sponsored ? SP_TIP : null }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} 평판 ${signed(di)}`));
+    const dt = eff.target && c.target ? stand(c.target, eff.target) : null;
+    if (dt) parts.push(el('span', { class: 'chip bad', title: c.sponsored ? SP_TIP : null }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} 평판 ${signed(dt)}`));
     // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49)
     if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
@@ -282,9 +297,13 @@
       // Q79: 「장악도 +N」이 누구에게 무슨 뜻인지 (용어 한 줄 + 이 영지의 지금 값 — 깎는 효과는 영지 주인이 대상 세력일 때만, 올리는 효과는 의뢰주일 때만: js/contract.js)
       const pr = Game.state.provinces[c.province], own = pr && FACTIONS[pr.owner];
       const now = pr ? ` 지금 ${PROVINCES[c.province].name}: ${own ? own.short : ''} 장악도 ${pr.control}.` : '';
-      parts.push(el('span', { class: 'chip', title: `${UI.h.glossTip('control')}${now}`, text: `장악도 ${signed(c.sponsored ? Math.round(eff.control * Game.doctrine(c.target).defense) : eff.control)}` }));
+      // L13: 후원 작전은 지금 장악도에서 실제로 깎일 값 (Game.sponsorControlPreview — 5 로 버티는 바닥 반영). 다르면 지금 값을 함께
+      const sp = c.sponsored ? Game.sponsorControlPreview(c) : undefined;
+      const ctl = sp === undefined ? `장악도 ${signed(eff.control)}` : !sp || !sp.d ? `장악도 변화 없음${sp ? ` (지금 ${sp.now})` : ''}`
+        : sp.d === sp.base ? `장악도 ${signed(sp.d)}` : `장악도 ${signed(sp.d)} (지금 ${sp.now})`;
+      parts.push(el('span', { class: 'chip', title: `${UI.h.glossTip('control')}${now}`, text: ctl }));
     }
-    if (c.sponsored && Game.isCalamity(c.target)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
+    if (Game.sponsorCalHit(c)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
     if (eff.relation) parts.push(el('span', { class: 'chip good', text: '양 세력 관계 개선' }));
     if (c.type === 'sabotage') parts.push(el('span', { class: 'chip warn', text: '정체 노출 위험' }));
     return el('div', { class: 'chips' }, parts);

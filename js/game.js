@@ -1042,13 +1042,20 @@ const Game = {
 
   feastCost() { return 20 + 15 * this.state.mercs.filter((m) => m.status !== 'quest').length; },
   feastReady() { return this.state.day - (this.state.lastFeast ?? -99) >= 7; },
+  // L13: 연회를 열 수 없는 까닭 (없으면 null) — 단추(js/ui-tabs.js)와 feast 가 같은 조건을 쓴다
+  feastBlock() {
+    const s = this.state;
+    if (!this.feastReady()) return '연회는 일주일에 한 번만 열 수 있습니다.';
+    if (s.gold < this.feastCost()) return '금화가 부족합니다.';
+    if (!s.mercs.some((m) => m.status !== 'quest')) return '연회에 참석할 단원이 없습니다.';
+    return null;
+  },
   feast() {
     const s = this.state;
-    if (!this.feastReady()) return this.toast('연회는 일주일에 한 번만 열 수 있습니다.');
+    const no = this.feastBlock();
+    if (no) return this.toast(no);
     const cost = this.feastCost();
-    if (s.gold < cost) return this.toast('금화가 부족합니다.');
     const present = s.mercs.filter((m) => m.status !== 'quest');
-    if (!present.length) return this.toast('연회에 참석할 단원이 없습니다.');
     s.gold -= cost;
     s.lastFeast = s.day;
     present.forEach((m) => { this.changeMorale(m, 15); m.fatigue = Math.max(0, m.fatigue - 15); });
@@ -1081,24 +1088,27 @@ const Game = {
   },
   // 레벨업 했으면 true. r: 대장 성장 굴림의 난수열 (levelUp). src: 경험치 출처 (catchUpMul)
   // 새 규칙 판(lvT().bank): 상한에서 넘친 경험치를 bank 레벨치까지 m.xpBank 에 모아 두고, 상한이 풀리면(승급 등) 다음 gainExp 에서 더한다
-  gainExp(m, amount, r, src) {
+  // L11: out (선택) — 보고서 표시용으로 { gain: 배율 뒤 받은 양, exp: 실제로 쌓인 양 (레벨·경험치·모아 둔 경험치), lost: 상한에서 버려진 양 } 을 채운다. 적용량은 그대로
+  gainExp(m, amount, r, src, out) {
     const cu = this.catchUpMul(m, src);
     if (cu > 1) amount = Math.round(amount * cu);
     if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
     if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
     m.exp += amount;
     if (m.xpBank && !this.atCap(m)) { m.exp += m.xpBank; m.xpBank = 0; }
-    let leveled = false;
+    let leveled = false, lost = 0;
     while (m.exp >= this.expToNext(m)) {
       if (this.atCap(m)) { // 레벨 상한: 전직해야 더 자란다
-        const bank = this.lvT().bank;
+        const bank = this.lvT().bank, over = m.exp - (this.expToNext(m) - 1), had = m.xpBank || 0;
         if (bank > 0) m.xpBank = Math.min(Math.round(bank * this.expToNext(m)), (m.xpBank || 0) + m.exp - (this.expToNext(m) - 1));
+        lost = had + over - (bank > 0 ? m.xpBank : had);   // L11: 상한·축적 한도에서 버려진 몫 (표시용)
         m.exp = this.expToNext(m) - 1; break;
       }
       m.exp -= this.expToNext(m);
       this.levelUp(m, false, r);
       leveled = true;
     }
+    if (out) { out.gain = amount; out.lost = Math.min(amount, Math.max(0, lost)); out.exp = amount - out.lost; }
     return leveled;
   },
 

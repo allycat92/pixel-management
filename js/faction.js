@@ -80,10 +80,10 @@ Object.assign(Game, {
     const loss = (1 + Math.max(0, v) / 100) * this.fameShield();
     return { gain, loss };
   },
-  changeStanding(f, d, out, raw) {
-    if (!f || !this.state.factions[f] || !d || this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return; // 반군(세계 2)과는 평판이 없다
+  // L13: 평판 변화 d 를 지금 적용하면 바뀔 값 (가중치·명소·상한·배신자 상한 — changeStanding 과 같은 계산, 상태는 그대로). 평판이 없는 세력이면 null
+  standingAfter(f, d, raw) {
+    if (!f || !this.state.factions[f] || !d || this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return null; // 반군(세계 2)과는 평판이 없다
     const st = this.state.factions[f];
-    const before = st.standing;
     if (!raw) {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
@@ -91,9 +91,17 @@ Object.assign(Game, {
       if (d > 0) d *= this.lmStandingMul(f);   // 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }
-    st.standing = clamp(Math.round(st.standing + d), -100, 100);
+    let v = clamp(Math.round(st.standing + d), -100, 100);
     // 세계 2 「배신자 길드」 (봉인의 속삭임의 영웅을 이김, M6): 게임 끝까지 traitorCap(-30) 위로 오르지 않는다
-    if (this.state.traitor && this.state.traitor[f]) st.standing = Math.min(st.standing, this.tbRules().traitorCap);
+    if (this.state.traitor && this.state.traitor[f]) v = Math.min(v, this.tbRules().traitorCap);
+    return v;
+  },
+  changeStanding(f, d, out, raw) {
+    const v = this.standingAfter(f, d, raw);   // L13: 계산은 standingAfter 하나 (미리보기와 같은 값)
+    if (v == null) return;
+    const st = this.state.factions[f];
+    const before = st.standing;
+    st.standing = v;
     if (out) out.push({ f, d: st.standing - before });
     if (before > -60 && st.standing <= -60) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 길드를 적으로 간주하기 시작했습니다!`, 'bad');
     if (before < 45 && st.standing >= 45) this.log(`${FACTIONS[f].name}의 신뢰를 얻었습니다! 혜택: ${FACTIONS[f].perk.desc}`, 'good');
