@@ -811,7 +811,7 @@ const CAPTAIN_PHASES = [
 //   rank / rep / gold(보유 금화) / standing(f, min|max) / alive(f) / window(d: 과제 공개 후 일수) / mercsMax(길드 인원 상한) / companies(직속 용병단 수)
 //   stat(k, min): gambles 출격 때 굳힌 길드 기준 ★ 이상 의뢰 성공 — 그 대장 과제 공개 후 누적 (js/captains.js trackMission·capStat), monster/magic/raid/siege/counterspy/campaign/calamity 의뢰 성공 누적
 //   apart(f): f 세력 편 대장(과제에 f 평판 최소 조건이 있는 대장)과 동시 영입 불가 — 먼저 합류한 쪽만 남고 다른 쪽은 떠난다 (주인 12-03, js/captains.js apartRivals)
-//   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 재앙급 괴물 토벌 수 / calamity: 재앙이 대두한 적 있음
+//   noDeath(days): 최근 n일 전사자 없음 / adv·masters: 상급·최상급 대원 수 / bosses: 지역 보스 토벌 수 (L10 C7: 화면 이름 「지역 보스 토벌」, 셈은 s.bossDefeated 영지 수 그대로) / calamity: 재앙이 대두한 적 있음
 //   (옛 dayMax·stat streak/hardStreak/bigGambles 는 엔진에 남아 있지만 과제에 쓰지 않는다)
 const CAPTAIN_CHALLENGES = {
   // 초반 (등급 E부터)

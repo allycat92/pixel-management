@@ -173,7 +173,10 @@
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
-          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          // L13: 재계약이 막힌 까닭을 화면에 (Game.renewCompany 와 같은 조건: 충성도 30 · 금화)
+          c.loyalty < 30 ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `충성도 30 이상 필요 (지금 ${c.loyalty})` })
+            : s.gold < Game.renewCost(c) ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `금화 부족 (보유 ${s.gold})` }) : null,
           el('button', { class: 'btn small danger', text: '계약 해지', disabled: c.missionId ? 'disabled' : null,
             onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '과', '와')}의 계약을 해지할까요? 계약금은 돌려받지 못합니다.`, () => {
               Game.releaseCompany(c.id, '계약 해지로 떠났습니다.');
@@ -214,9 +217,12 @@
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
-    const feast = el('button', { class: 'btn small guard', disabled: Game.feastReady() && s.gold >= Game.feastCost() ? null : 'disabled',
+    // L13: 열 수 없으면 까닭을 단추 옆에 (Game.feastBlock — 연회와 같은 조건. 쿨다운은 단추 글에 남은 날)
+    const feastNo = Game.feastBlock();
+    const feast = el('button', { class: 'btn small guard', disabled: feastNo ? 'disabled' : null, 'aria-describedby': feastNo && Game.feastReady() ? 'feast-why' : null,
       title: '길드에 있는 단원 사기 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
+    const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : null;
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
     const create = el('button', { class: 'btn small primary', disabled: !hasRoom || s.gold < cost ? 'disabled' : null,
       title: hasRoom ? '' : '사무실을 증축하면 더 만들 수 있습니다',
@@ -226,7 +232,7 @@
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
         el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
-        feast, create),
+        feast, feastWhy, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
@@ -272,9 +278,21 @@
     const kind = c.cat === 'monster' ? 'monster' : c.type;
     const eff = CONTRACT_EFFECTS[kind].win;
     const parts = [];
+    // L13: 평판이 움직이지 않는 세력(재앙 −100 고정·멸망·반군)은 칩을 빼고, 후원 작전은 실제 계산(Game.standingAfter — 가중치·명소·상한)으로 적는다
+    const stand = (f, d) => {
+      const v = Game.standingAfter(f, d);
+      if (v == null) return null;
+      return c.sponsored ? v - Game.standing(f) : d;
+    };
+    const SP_TIP = '지금 평판 기준 (평판 가중치·명소 반영). 대성공이면 의뢰 세력 평판이 더 오릅니다';
     // Q67: 「왕국 +1」 → 「왕국 평판 +1」 (전투 보고의 평판 칩과 같은 꼴)
-    if (eff.issuer && !FACTIONS[c.issuer].neutral) parts.push(el('span', { class: 'chip good' }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} 평판 ${signed(eff.issuer)}`));
-    if (eff.target && c.target) parts.push(el('span', { class: 'chip bad' }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} 평판 ${signed(eff.target)}`));
+    // L13: 후원 작전에서 상한(+100·배신자 상한)에 닿아 0 이면 칩을 빼지 않고 「평판 변화 없음 (지금 N)」 — 장악도 칩과 같은 꼴. null(평판 없는 세력)만 뺀다
+    const standChip = (f, d, cls) => el('span', { class: d ? `chip ${cls}` : 'chip', title: c.sponsored ? SP_TIP : null }, factionFlag(f, 1),
+      ` ${FACTIONS[f].short} 평판 ${d ? signed(d) : `변화 없음 (지금 ${Game.standing(f)})`}`);
+    const di = eff.issuer && !FACTIONS[c.issuer].neutral ? stand(c.issuer, eff.issuer) : null;
+    if (di != null) parts.push(standChip(c.issuer, di, 'good'));
+    const dt = eff.target && c.target ? stand(c.target, eff.target) : null;
+    if (dt != null) parts.push(standChip(c.target, dt, 'bad'));
     // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49)
     if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
@@ -282,9 +300,13 @@
       // Q79: 「장악도 +N」이 누구에게 무슨 뜻인지 (용어 한 줄 + 이 영지의 지금 값 — 깎는 효과는 영지 주인이 대상 세력일 때만, 올리는 효과는 의뢰주일 때만: js/contract.js)
       const pr = Game.state.provinces[c.province], own = pr && FACTIONS[pr.owner];
       const now = pr ? ` 지금 ${PROVINCES[c.province].name}: ${own ? own.short : ''} 장악도 ${pr.control}.` : '';
-      parts.push(el('span', { class: 'chip', title: `${UI.h.glossTip('control')}${now}`, text: `장악도 ${signed(c.sponsored ? Math.round(eff.control * Game.doctrine(c.target).defense) : eff.control)}` }));
+      // L13: 후원 작전은 지금 장악도에서 실제로 깎일 값 (Game.sponsorControlPreview — 5 로 버티는 바닥 반영). 다르면 지금 값을 함께
+      const sp = c.sponsored ? Game.sponsorControlPreview(c) : undefined;
+      const ctl = sp === undefined ? `장악도 ${signed(eff.control)}` : !sp || !sp.d ? `장악도 변화 없음${sp ? ` (지금 ${sp.now})` : ''}`
+        : sp.d === sp.base ? `장악도 ${signed(sp.d)}` : `장악도 ${signed(sp.d)} (지금 ${sp.now})`;
+      parts.push(el('span', { class: 'chip', title: `${UI.h.glossTip('control')}${now}`, text: ctl }));
     }
-    if (c.sponsored && Game.isCalamity(c.target)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
+    if (Game.sponsorCalHit(c)) parts.push(el('span', { class: 'chip warn', text: `${FACTIONS[c.target].short} 국력 ${signed(SPONSOR_CAL_MOD)}` }));
     if (eff.relation) parts.push(el('span', { class: 'chip good', text: '양 세력 관계 개선' }));
     if (c.type === 'sabotage') parts.push(el('span', { class: 'chip warn', text: '정체 노출 위험' }));
     return el('div', { class: 'chips' }, parts);
@@ -423,14 +445,15 @@
     const nm = (k) => CAPTAINS[k].name;
     const now = hits.map((h) => {
       const sp = Game.capTrialSpec(h.key), n = nm(h.key);
-      return h.last ? `${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${n}의 마지막 시험 「${sp.ch.title}」 ${trialFinalWin(h.key, sp)}`
+      // L10 T3: 마지막 시험은 지면 실패 1번 (capTrialWin cs.tf — 진척·넓힘 시계 그대로, 영입은 끝나지 않음)
+      return h.last ? `${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${n}의 마지막 시험 「${sp.ch.title}」 ${trialFinalWin(h.key, sp)}. ${sp.noDown ? '지거나 쓰러지면' : '지면'} 마지막 시험 실패 1번 — 다시 도전할 수 있습니다`
         : `이기면 ${n}의 시험 「${sp.ch.title}」에 셉니다`;
     });
     const then = later.map((h) => {
       const sp = Game.capTrialSpec(h.key), n = nm(h.key), t = sp.ch.title, at = h.at === h.ret ? '그날' : `${h.at}일째에`;
       // Q67: 넓힘이 무엇을 바꾸는지 (지역·종류 제한만 — 마지막 시험의 ★ 기준은 그대로, capTrialFits)
       const head = `${days}일 뒤(${h.ret}일째 예정) 돌아오면 ${n}의 ${sp.last ? '마지막 시험' : '시험'} 「${t}」${josa(t, '이', '가')} ${at} 넓혀져(지역·종류 제한이 풀림${sp.last ? ', ★ 기준은 그대로' : ''}) 이 의뢰도 셉니다`;
-      return sp.last ? `${head} — ${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${trialFinalWin(h.key, sp, true)}, ${sp.noDown ? '지거나 쓰러지면' : '지면'} 마지막 시험 실패 1번`
+      return sp.last ? `${head} — ${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${trialFinalWin(h.key, sp, true)}, ${sp.noDown ? '지거나 쓰러지면' : '지면'} 마지막 시험 실패 1번 — 다시 도전할 수 있습니다`   // L10 T3
         : `${head} (이길 때만)`;
     });
     return [...now, ...then];
@@ -526,7 +549,8 @@
     if (tf) {
       const C = CAPTAINS[tf], sp = Game.capTrialSpec(tf);
       root.append(el('div', { class: 'trial-filter small', role: 'status' },
-        el('span', {}, el('b', { text: `${C.name}의 ${sp ? Game.capTrialName(sp) : '시험'}` }), ` — 지금 보내 이기면 셀 의뢰 ${tfHits.length}건만 보는 중`, tfHits.length ? null : el('span', { class: 'warn', text: ' (지금 0건 — 내일 게시판이 바뀌거나 시험이 넓혀지면 생길 수 있습니다)' })),
+        // L10 T4: 넓힘 뒤 셈(capTrialHitAtReturn)은 카드의 기본 소요(c.days)로 귀환일을 잡는다 — 실제 소요는 용병단·세력 혜택으로 달라짐 (contractDays)
+        el('span', {}, el('b', { text: `${C.name}의 ${sp ? Game.capTrialName(sp) : '시험'}` }), ` — 지금 보내 이기면 셀 의뢰만 보는 중 · 기본 소요 기준 ${tfHits.length}건${tfHits.length ? ' · 편성한 뒤 귀환 날짜를 다시 확인하세요' : ''}`, tfHits.length ? null : el('span', { class: 'warn', text: ' (지금 0건 — 내일 게시판이 바뀌거나 시험이 넓혀지면 생길 수 있습니다)' })),
         sp ? el('span', { class: 'muted', text: `조건: ${Game.capTrialText(tf)}` }) : null,
         // Q82: 칩 없는 의뢰가 이 목록에 있을 때만 한 줄 — 이미 넓어진 첫 시험(relaxOnly)이면 「넓어진 시험」 글,
         // 아직 안 넓어진 첫 시험이 귀환 전에 넓혀져 셀 의뢰(capTrialHitAtReturn, last 아님)면 그 사정을 적는다 (trialChip 은 둘 다 칩을 붙이지 않음)
@@ -1220,15 +1244,19 @@
         const txt = Game.captainMeritText(key), pay = Game.captainMerit(key).pay;
         return el('div', { class: 'small cap-merit', text: `${challenge.tier}단 — 합류 때 ${txt || '보상 없음'}${pay !== 1.3 ? ` · 영입 의뢰 금화 ×${pay}` : ''}` });
       })() : null,
+      // L10 C1: 게임 시작부터 센 누적 (s.track 괴물·마법·습격·공성·방첩·결전·재앙 의뢰 성공, s.bossDefeated) — 공개 전에 완료한 것도 든다. 첫 그런 줄에 한 번만
+      //  (도박꾼 계열 gambles·bigGambles 는 공개 뒤만 — 그 줄 글이 따로 말함, 연속 streak 은 누적이 아님)
       ch ? el('div', { class: 'challenge small' },
         el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), cs.wait != null && cs.status === 'challenge' ? el('span', { class: 'good', text: ' 달성 — 차례를 기다림' }) : ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
         ch.conds.map((c, i) => {
           const cd = challenge.conds[i] || { t: 'apart' }, standing = battle && cd.t === 'standing';
+          const cum = (x) => (x.t === 'stat' && !GAMBLE_KEYS.includes(x.k) && x.k !== 'streak') || x.t === 'bosses';
+          const cumNote = cum(cd) && challenge.conds.findIndex(cum) === i ? ' (지금까지 완료한 것 포함)' : '';   // L10 C1
           const unavailable = standing && c.dead;
           // 최대형(적대 요구) 조건은 세력이 멸망해도 충족으로 남는다 (captains.js evalCond)
           const text = standing ? `${c.text} · ${unavailable ? '세력 멸망으로 영입 불가' : cd.min != null ? '세력이 멸망하면 영입 불가' : '세력이 멸망해도 충족'}` : c.text;
           return el('div', { class: unavailable ? 'bad' : c.ok ? 'good' : c.dead ? 'bad' : 'muted',
-            text: `${unavailable ? '×' : c.ok ? '◆' : c.dead ? '×' : '·'} ${text}` });
+            text: `${unavailable ? '×' : c.ok ? '◆' : c.dead ? '×' : '·'} ${text}${cumNote}` });
         })) : null,
       el('div', { class: 'small muted', text: CC.desc }),
       UI.h.skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
@@ -1258,7 +1286,7 @@
   function capTrialProgress(key, short) {
     const cs = Game.state.captains[key], sp = Game.capTrialSpec(key);
     if (!sp) return '';
-    return `${Game.capTrialName(sp)}${short ? '' : ` 「${sp.ch.title}」`} · ${Math.min(sp.tp, sp.need)}/${sp.need}${!short && cs.tf ? ` · 실패\u00a0${cs.tf}번` : ''}`;
+    return `${Game.capTrialName(sp)}${short ? '' : ` 「${sp.ch.title}」`} · 성공 ${Math.min(sp.tp, sp.need)}/${sp.need}건${!short && cs.tf ? ` · 실패\u00a0${cs.tf}번` : ''}`;   // L10 T2: 단위 (앞은 단계 번호, 뒤는 그 단계 승리 수)
   }
   // 이 대장을 맞이하는 단추 (갈림길 — 멈춘 대장만, 확인 한 번, 금화 없음)
   function capWelcomeBtn(key) {
@@ -1272,8 +1300,9 @@
   // 영입 자리 갈림길 (주인 12-08): 멈춘 대장 key 를 보내고 차례를 기다리는 맞수 q 의 시험 받기 (확인 한 번)
   function capPassBtn(key, q) {
     const A = CAPTAINS[key].name, Q = CAPTAINS[q].name;
-    return el('button', { class: 'btn small', onclick: () => UI.confirmBox(`${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험을 받을까요? ${A}${josa(A, '은', '는')} 떠나고, ${Q}${josa(Q, '이', '가')} 찾아옵니다.`,
-      () => { if (Game.capTrialPass(key, q)) UI.toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`); Game.emit(); }) }, `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`);
+    // L10 C5: 시험 받기 = 맞수가 찾아와 첫 시험부터 (capTrialPass → capVisit) — 바로 합류하지 않는다
+    return el('button', { class: 'btn small', onclick: () => UI.confirmBox(`${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험을 받을까요? ${A}${josa(A, '은', '는')} 떠나고, ${Q}${josa(Q, '이', '가')} 찾아와 첫 시험부터 냅니다 (바로 합류하지 않음).`,
+      () => { if (Game.capTrialPass(key, q)) UI.toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`); Game.emit(); }) }, `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기 (바로 합류하지 않음)`);
   }
   // 영입 시험 발 (§6.4.2 §10): 진척 · 요구 · 갈림길 경고 · 입단 준비금 (fee>0 만) / 멈췄으면 갈림길 블록과 「이 대장을 맞이하기」
   function capTrialFoot(key) {

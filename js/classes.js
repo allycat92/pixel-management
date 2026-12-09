@@ -89,7 +89,7 @@ function describeLead(l, battle = false) {
     Object.entries(l.cls).forEach(([c, v]) => { (groups[v] = groups[v] || []).push(CLASSES[c].name); });
     Object.entries(groups).forEach(([v, cs]) => out.push(`${cs.join('·')} 계열 대원 +${pct(Number(v))}`));
   }
-  if (l.vsCalamity) out.push(`재앙 세력·재앙급 괴물 상대 +${pct(l.vsCalamity)}`);
+  if (l.vsCalamity) out.push(`재앙 세력·지역 보스 상대 +${pct(l.vsCalamity)}`);   // L10 C7: contract.boss = 지역 보스 (js/company.js leaderMul)
   const pf = describeFx({ party: l.party }, battle, false);
   if (pf) out.push(pf);
   return out.join(', ');

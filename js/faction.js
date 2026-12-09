@@ -80,10 +80,10 @@ Object.assign(Game, {
     const loss = (1 + Math.max(0, v) / 100) * this.fameShield();
     return { gain, loss };
   },
-  changeStanding(f, d, out, raw) {
-    if (!f || !this.state.factions[f] || !d || this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return; // 반군(세계 2)과는 평판이 없다
+  // L13: 평판 변화 d 를 지금 적용하면 바뀔 값 (가중치·명소·상한·배신자 상한 — changeStanding 과 같은 계산, 상태는 그대로). 평판이 없는 세력이면 null
+  standingAfter(f, d, raw) {
+    if (!f || !this.state.factions[f] || !d || this.isCalamity(f) || this.isDestroyed(f) || FACTIONS[f].rebel) return null; // 반군(세계 2)과는 평판이 없다
     const st = this.state.factions[f];
-    const before = st.standing;
     if (!raw) {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
@@ -91,9 +91,17 @@ Object.assign(Game, {
       if (d > 0) d *= this.lmStandingMul(f);   // 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }
-    st.standing = clamp(Math.round(st.standing + d), -100, 100);
+    let v = clamp(Math.round(st.standing + d), -100, 100);
     // 세계 2 「배신자 길드」 (봉인의 속삭임의 영웅을 이김, M6): 게임 끝까지 traitorCap(-30) 위로 오르지 않는다
-    if (this.state.traitor && this.state.traitor[f]) st.standing = Math.min(st.standing, this.tbRules().traitorCap);
+    if (this.state.traitor && this.state.traitor[f]) v = Math.min(v, this.tbRules().traitorCap);
+    return v;
+  },
+  changeStanding(f, d, out, raw) {
+    const v = this.standingAfter(f, d, raw);   // L13: 계산은 standingAfter 하나 (미리보기와 같은 값)
+    if (v == null) return;
+    const st = this.state.factions[f];
+    const before = st.standing;
+    st.standing = v;
     if (out) out.push({ f, d: st.standing - before });
     if (before > -60 && st.standing <= -60) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 길드를 적으로 간주하기 시작했습니다!`, 'bad');
     if (before < 45 && st.standing >= 45) this.log(`${FACTIONS[f].name}의 신뢰를 얻었습니다! 혜택: ${FACTIONS[f].perk.desc}`, 'good');
@@ -1460,7 +1468,8 @@ Object.assign(Game, {
     const tb = this.state.tiebreak, h = tb.heroes[i], W = this.tbRules().rewards;
     if (b === 'kill') { const g = this.tbGear(h); return { label: '처치', desc: `「${g.name}」 + 금화 ${W.killGold * h.level}` }; }
     if (b === 'ransom') return { label: '포로', desc: `몸값 금화 ${W.ransomGold * h.level} · 공포 연합 평판 +${W.ransomStanding}` };
-    return { label: '영입', desc: `「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 마치면 용병대장으로 합류` };
+    // L10 C6: 「속삭임 끊기」 — 마감 없음 (STORY_EXPIRES) · 이기면 합류 (tbRecruitJoin) · 지면 다음 날 다시 올라옴 (tbRecruitDaily)
+    return { label: '영입', desc: `「${WORLD.tiebreaker.news.recruit.title}」 의뢰 — 마감 없음 · 이기면 합류 · 지면 다시 도전` };
   },
   // 갈래 고르기: 'kill' 처치 (유일 장비 + 금화) | 'ransom' 포로 (몸값 + 공포 연합 평판) | 'recruit' 영입 (부장만: 「속삭임 끊기」 이야기 의뢰 → 대장 합류)
   tiebreakReward(i, branch) {
@@ -1528,7 +1537,7 @@ Object.assign(Game, {
       if (!h.posted) {
         h.posted = s.day;
         s.pendingReports.push({ special: 'dialog', captain: h.cap, title: `이야기 의뢰: ${N.title}`, lines: [[null, this.fillText(N.before, { name: h.name })]],
-          foot: '아무 용병단이나 보낼 수 있습니다. 마감은 없습니다. 의뢰를 마치면 용병대장으로 합류합니다.' });
+          foot: '아무 용병단이나 보낼 수 있습니다. 마감은 없습니다. 이기면 용병대장으로 합류하고, 지면 다시 도전할 수 있습니다.' });   // L10 C6
       }
     });
   },
