@@ -1104,7 +1104,7 @@ s.pendingReports = [];
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (시험 1 통과)');
     const p = repOf('windhunter');
     check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '용병단이 「국경 호송」(동부 국경령)에서 돌아왔습니다.']) && eq(p.lines[1], C.chapters[0].trialLine)
-      && eq(p.lines.slice(2), [...C.chapters[0].after, ...C.chapters[1].before]), `4 통과 대화 = 의뢰 서술 + 결과 줄 + 장 1 뒤 + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
+      && eq(p.lines.slice(2), [...C.chapters[0].trialAfter, ...C.chapters[1].before]) && !eq(C.chapters[0].trialAfter, C.chapters[0].after), `4 통과 대화 = 의뢰 서술 + 결과 줄 + 장 1 시험 판 뒤(trialAfter, L4) + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
     check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
     check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
     check(logHas(/나린의 영입 시험 「늑대왕의 흔적」 통과 \(1\/2\)/, d0 + 3), '4 통과 일지');
@@ -1328,7 +1328,7 @@ s.pendingReports = [];
     S().pendingReports = [];
     check(G8.capEventJoin('saintknight') === true && A.status === 'joined' && Bt.status === 'lost', '13 옛 hold 단추로 합류');
     const j = repOf('saintknight', /합류/);
-    check(!!j && eq(j.lines, [...V(B8, 'CAPTAINS.saintknight.chapters[1].after'), ...V(B8, 'CAPTAINS.saintknight.join')]) && none(/출격 없이/), '13 결과 줄 없는 합류 = 마지막 장 뒤 + 합류 대사');
+    check(!!j && eq(j.lines, [...V(B8, 'CAPTAINS.saintknight.chapters[1].trialAfter'), ...V(B8, 'CAPTAINS.saintknight.join')]) && none(/출격 없이/), '13 결과 줄 없는 합류 = 마지막 장 시험 판 뒤(trialAfter, L4) + 합류 대사');
     // capStory 의뢰가 남은 옛 저장: 그 장은 의뢰로 끝낸 뒤 시험
     const cs3 = cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d6 - 5, evAt: d6 - 1 });
     S().contracts.push({ id: 'old', capStory: { key: 'siegemaster', ch: 0 }, title: '옛 영입 의뢰', province: 'valen', type: 'hunt', level: 9 });
@@ -1434,13 +1434,14 @@ s.pendingReports = [];
     if (d === 3) {
       const r = s.pendingReports.find((x) => x.captain === 'warlord');
       const ch = C.chapters[0];
-      check(!!r && r.title === ch.title && r.lines.length === ch.before.length + ch.after.length + 1
+      check(!!r && r.title === ch.title && r.lines.length === ch.before.length + ch.after.length + 1 && eq(r.lines.slice(-ch.after.length), ch.after)   // L4: 이야기 판은 trialAfter 가 아니라 after
         && /「변경의 오크 군단」 — 길드가 길잡이와 일손, 보급을 대 주었고, 가르마크가 앞장서서 오크를 쓰러뜨렸습니다\./.test(r.lines[ch.before.length][1]) && r.foot === '가르마크 영입 이야기 1/2 — 4일 뒤 다음 이야기', `story 1장 대화 · ${r && r.foot}`);
       check(G9.capEventLeft('warlord') === 4, 'story: 다음 이야기까지 4일');
     }
     if (d === 7) {
       const r = s.pendingReports.find((x) => x.captain === 'warlord' && /합류/.test(x.title));
-      check(!!r && r.lines.length === C.chapters[1].before.length + C.chapters[1].after.length + 1 + C.join.length, 'story: 합류 대화 = 2장 앞·다리·뒤 + 합류 대사');
+      check(!!r && r.lines.length === C.chapters[1].before.length + C.chapters[1].after.length + 1 + C.join.length
+        && eq(r.lines.slice(-C.join.length - C.chapters[1].after.length, -C.join.length), C.chapters[1].after), 'story: 합류 대화 = 2장 앞·다리·뒤 + 합류 대사');
     }
   }
   check(eq(steps, ['pursuing:0', 'pursuing:0', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'pursuing:1', 'joined:2', 'joined:2']), `story 흐름 (과제 + 3일 1장, + 7일 합류) ${JSON.stringify(steps)}`);

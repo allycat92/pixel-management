@@ -840,6 +840,22 @@ body.has-nudge #app { padding-bottom: 80px; }
 .news-flags { display: flex; justify-content: center; gap: 24px; margin: 10px 0; }
 .report.news p.news-li { margin: 2px 0 2px 12px; padding-left: 1.2em; text-indent: -1.2em; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }   /* 소식의 ①②③·「· 」 줄 (봉인의 속삭임 — 할 일·결판, L7) */
 .report-member.ext .portrait { filter: saturate(0.85); }
+/* D34: 같은 날 보통 귀환 보고 한 창 (js/ui.js returnsReport) — 의뢰마다 보고서 전부를 접지 않고 쌓는다 */
+.report-banner.ret-banner { background: #2a3a55; color: #d8e4ff; }
+.ret-index { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.ret-index li { overflow-wrap: anywhere; }
+.ret-sum { gap: 14px; align-items: center; margin: 2px 0 4px; }
+.ret-item { border-top: 2px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.ret-item > .report > .report-banner { margin: 0 0 8px; font-size: 18px; padding: 6px; }
+.ret-num { text-align: left; margin-bottom: 4px; }
+.ret-acts { display: flex; justify-content: center; margin-top: 8px; }
+/* D34: 전쟁 발발·강화 조약 「세계 소식」 한 창 (js/ui.js openWorldNews) — 항목마다 제목·깃발·글 그대로 */
+.wn-list { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 2px; }
+.wn-item { background: var(--inset); border: 1px solid var(--line); border-left: 3px solid #8a6ac8; padding: 6px 10px; overflow-wrap: anywhere; }
+.wn-item .wn-title { font-weight: bold; color: #e8d8ff; text-align: left; }
+.wn-item .news-flags { margin: 6px 0; }
+.wn-item p { margin: 4px 0; }
+@media (max-width: 640px), (pointer: coarse) { .ret-acts .btn.small { min-height: 44px; } }   /* 손가락 기기: 창 아래 단추 줄과 같은 44px (.btn.small 40px 보다 위) */
 
 @media (max-width: 640px) {
   .company-grid, .faction-grid { grid-template-columns: 1fr; }
