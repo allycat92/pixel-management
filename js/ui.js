@@ -1941,7 +1941,8 @@ const UI = (() => {
         portrait,
         el('div', { class: 'dialog-box' }, speaker, text)),
       attach ? attach.node : null, footer, choiceBox,
-      el('div', { class: 'modal-actions' }, toCaptains, next)), true);   // Q67: toCaptains
+      // 검토 12-09: 320 화면에서 「지도에서 <지방> 보기 ▶」·「확인」이 글자 가운데서 쪼개졌다 — 단추 글은 한 줄, 넘치면 줄을 바꾼다 (.modal-actions.wrap)
+      el('div', { class: 'modal-actions wrap' }, toCaptains, next)), true);   // Q67: toCaptains
     show();
     // 선택지 화면에서 새로고침했다: 마지막 줄을 다 보여 주고 바로 선택지로
     if (!choiceDone && slot.atChoice) { clearInterval(timer); typing = false; text.textContent = Game.guildText(lines[line][1]); showChoice(); }

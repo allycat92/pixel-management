@@ -1334,6 +1334,8 @@ h2 > .mini.standee { vertical-align: -12px; }
   .modal-actions:has(> .btn.guard:not(:only-child)) { justify-content: space-between; column-gap: 24px; }
   /* Q85: 줄 끝 보호 단추는 옆 단추가 숨어 있어도(대화 창 「접수대에서 대장 보기 ▶」 hidden) 오른쪽 끝에 */
   .modal-actions:has(> .btn.guard:not(:only-child)) > .btn.guard:last-child { margin-left: auto; }
+  /* 검토 12-09: 대화 창 단추 줄이 좁은 화면에서 두 줄이 되면(「지도에서 <지방> 보기 ▶」 + 「확인」) 줄 사이도 24px */
+  .dialog .modal-actions.wrap { row-gap: 24px; }
   /* 전투 화면 아래 줄(소식줄·속도·기호·결과 보기 ▶▶)은 Q85 보호 뒤에도 그대로 오른쪽 모음 — 「결과 보기 ▶▶」는 TouchGuard 가 틈 탭을 버린다 */
   .battle .modal-actions:has(> .btn.guard:not(:only-child)) { justify-content: flex-end; column-gap: 12px; }
   .battle .modal-actions:has(> .btn.guard:not(:only-child)) > .btn.guard:last-child { margin-left: 0; }

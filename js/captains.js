@@ -1156,7 +1156,7 @@ Object.assign(Game, {
   capRumorGuide(key) {
     const C = CAPTAINS[key], cs = this.state.captains[key], p = cs.loc, nm = `${C.name}${josa(C.name, '이', '가')}`;
     const why = this.canBranchWhy(p), reg = this.lmRegionName(PROVINCES[p].region);
-    const tail = `${this.capComeWhen()} ${nm} 찾아옵니다.`, after = this.capComeWhen('다음 날');   // Q95: 때는 하나만 (자리가 비면 내일, 영입 중이면 그 뒤)
+    const tail = `${this.capComeWhen('내일', key)} ${nm} 찾아옵니다.`, after = this.capComeWhen('다음 날', key);   // Q95: 때는 하나만 (자리가 비면 내일, 영입 중이면 그 뒤)
     const nb = this.capRumorNear(p);   // CR: 지역 전체가 막혔을 때 이웃 지역 (주인 12-09 「이웃 지역 지부」)
     if (this.capContact(key)) return this.state.branches[p] || p === homeProvince() ? `그곳에는 이미 길드 ${this.state.branches[p] ? '지부' : '본거지'}가 있어, ${tail}`
       : nb && nb.way === 'home' ? `지금은 그 지역(${reg})과 이웃 지역 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 길드 본거지로 연락이 닿아, ${tail}`
@@ -1166,9 +1166,22 @@ Object.assign(Game, {
     if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
     return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
   },
-  // CR (Q95): 연락이 닿은 대장이 언제 오나 — 때는 하나만. 자리가 비면 free(「내일」), 영입 중인 대장이 있으면 그 영입이 끝난 다음 날, 차례를 기다리는 대장이 있으면 그 뒤
-  capComeWhen(free = '내일') {
-    return this.capQueue().length ? '먼저 기다리는 대장들의 영입이 끝난 뒤' : this.capBusy().length ? '지금 영입 중인 대장의 영입이 끝난 다음 날' : free;
+  // CR (Q95): 연락이 닿은 대장이 언제 오나 — 때는 하나만. 자리가 비면 free(「내일」), 영입 중인 대장이 있으면 그 영입이 끝난 다음 날, 차례를 기다리는 대장이 있으면 그 뒤.
+  // key 를 주면 그 대장보다 먼저 내일 판정에서 찾아오거나 차례에 설 대장(capContactAhead — 연락이 닿았지만 아직 판정 전)도 본다:
+  // 「모로의 영입이 끝난 다음 날」 / 「지금 영입 중인 대장과 모로의 영입이 끝난 뒤」 (검토 12-09: 한 지부로 둘이 닿으면 둘째는 내일 오지 않는다)
+  capComeWhen(free = '내일', key) {
+    const ahead = key ? this.capContactAhead(key) : [], an = ahead.map((k) => CAPTAINS[k].name).join('·');
+    if (this.capQueue().length) return '먼저 기다리는 대장들의 영입이 끝난 뒤';
+    if (this.capBusy().length) return ahead.length ? `지금 영입 중인 대장과 ${an}의 영입이 끝난 뒤` : '지금 영입 중인 대장의 영입이 끝난 다음 날';
+    if (ahead.length) return `${an}의 영입이 ${ahead.length > 1 ? '모두 끝난 뒤' : '끝난 다음 날'}`;
+    return free;
+  },
+  // 연락이 닿았지만 아직 판정 전인 소문 대장 가운데 key 보다 앞서는 대장 (checkCaptains 의 과제 고리 = s.captains 키 순서 — 먼저 찾아오고, 뒤는 차례를 기다린다).
+  // key 가 아직 연락 전이어도 같은 셈 (지부를 열면 그 뒤에 선다)
+  capContactAhead(key) {
+    const caps = this.state.captains || {}, keys = Object.keys(caps), i = keys.indexOf(key);
+    if (!this.capRumorOn() || i < 0) return [];
+    return keys.slice(0, i).filter((k) => { const cs = caps[k]; return cs.status === 'challenge' && !cs.known && cs.rumor != null && cs.met == null && cs.wait == null && this.capContact(k); });
   },
   // 지도·카드의 짧은 꼴 (지부를 열면 …): 「다음 날 찾아옴」 / 「앞 대장의 영입이 끝난 뒤 찾아옴」
   capComeShort(info) { return info.queue ? '앞 대장의 영입이 끝난 뒤 찾아옴' : '다음 날 찾아옴'; },
@@ -1251,13 +1264,13 @@ Object.assign(Game, {
   // CR 화면 (읽기만 — 판정·난수 없음): 소문은 났지만 아직 연락이 닿지 않은 대장의 소재지 상태. 그런 대장이 아니면 null.
   //   own: 그 영지에 지부·본거지가 있음 · blocked: 그 영지가 막힘(평판·전면전·재앙 — 같은 지역 지부도 됨) · contact: 내일 판정에서 연락이 닿음 ·
   //   shut: 지역 전체가 막히고 지역에 지부·본거지도 없음 — near(capRumorNear: 이웃 지역 지부, 이웃도 모두 막히면 본거지) ·
-  //   queue: 영입 중인 대장이나 차례를 기다리는 대장이 있어, 연락이 닿아도 차례를 기다림
+  //   queue: 영입 중인 대장이나 차례를 기다리는 대장, 먼저 찾아올 연락 닿은 대장(capContactAhead)이 있어, 연락이 닿아도 차례를 기다림
   capRumorInfo(key) {
     const s = this.state, cs = s.captains && s.captains[key];
     if (!this.capRumorOn() || !cs || cs.known || cs.status !== 'challenge' || cs.rumor == null || cs.met != null || cs.wait != null || !PROVINCES[cs.loc]) return null;
     const p = cs.loc, P = PROVINCES[p], why = this.canBranchWhy(p);
     return { key, p, name: P.name, region: this.lmRegionName(P.region), why, blocked: this.capBlockedWhy(why), can: this.canBranch(p), cost: this.branchCost(p),
-      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0,
+      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0 || this.capContactAhead(key).length > 0,
       shut: this.capBlockedWhy(why) && !this.capRegionBase(P.region) && this.capRegionShut(P.region), near: this.capRumorNear(p) };   // 지역 전체가 막힘 → 이웃 지역 (capContact)
   },
   // 연락이 닿았을 때 언제 오나 (카드·지도 줄): 「내일 찾아옴」 / 「차례 대기」
@@ -1268,7 +1281,7 @@ Object.assign(Game, {
     if (!I) return '';
     if (I.own) return `${I.name} · ${I.home ? '본거지' : '지부'} 있음 — ${this.capRumorWhen(I)}`;
     // Q95: 연락이 닿았으면 문장으로 (「…지부로 연락이 닿았습니다. 내일 찾아옵니다.」)
-    const met = () => ` 연락이 닿았습니다. ${this.capComeWhen()} 찾아옵니다.`;
+    const met = () => ` 연락이 닿았습니다. ${this.capComeWhen('내일', key)} 찾아옵니다.`;
     if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${this.capShutText(I)}${I.contact ? met() : ''}`;
     if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.contact ? `같은 지역 ${I.region}의 지부·본거지로${met()}` : `같은 지역 ${I.region} 지부도 됨`}`;
     if (I.can) return `${I.name} · 지부 없음`;
