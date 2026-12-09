@@ -929,6 +929,9 @@ const UI = (() => {
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '뒤로', onclick: () => openMerc(m.id) }))));
   }
 
+  // Q96: 대여 장비 표시 — 창고 후보 줄과 지금 장착 줄이 같은 깃발·「대여」와 본문 설명을 쓴다 (터치에서는 title 이 안 보인다). 장착·단련·판매 규칙은 그대로
+  const loanChip = (it) => (it && it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null);
+  const loanNote = (it) => (it && it.loan ? el('div', { class: 'small muted', text: '대여품 — 판매·단련 불가' }) : null);
   function openEquip(mercId) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -953,8 +956,9 @@ const UI = (() => {
       body.append(el('div', { class: 'row item-row current' },
         cur ? itemIcon(cur.base, cur.tier, 3) : el('span', { class: 'slot-empty big', text: '—' }),
         el('div', { class: 'grow' },
-          el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null, text: cur ? cur.name : '장착 안 함' }),
-          cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null),
+          el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null }, cur ? cur.name : '장착 안 함', cur ? loanChip(cur) : null),
+          cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null,
+          cur ? loanNote(cur) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
           refineButton(cur, () => openEquip(m.id)),
           el('button', { class: 'btn small guard', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
@@ -968,8 +972,9 @@ const UI = (() => {
         body.append(el('div', { class: 'row item-row' },
           itemIcon(it.base, it.tier, 2),
           el('div', { class: 'grow' },
-            el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null),
+            el('div', { class: `item-name tier-text-${it.tier}` }, it.name, loanChip(it)),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
+            loanNote(it),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
           el('div', { class: 'item-actions' },
             el('button', { class: 'btn small primary guard', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
@@ -1533,6 +1538,14 @@ const UI = (() => {
 
   // 대화 (한 줄씩 타자기 효과), 마지막에 선택지가 있으면 고르게 한다
   // 첫 용병대장 선택: 한 명을 고르면 다른 후보는 떠난다
+  // Q96-1: 첫 대장 카드의 「함께 두기 좋은 역할」 (대장 기본 계열별, 표시 전용)
+  const STARTER_PARTNER = {
+    warrior: '뒤에서 공격할 궁수·마법사, 회복할 성직자',
+    archer: '앞줄을 버틸 전사, 회복할 성직자',
+    mage: '앞줄을 버틸 전사, 회복할 성직자',
+    cleric: '앞줄을 버틸 전사, 뒤에서 공격할 궁수·마법사',
+    rogue: '앞줄을 버틸 전사, 회복할 성직자',
+  };
   function openStarterChoice() {
     if (!Game.needsStarter()) return finishSlot();
     // 난이도 순(쉬움 → 어려움)으로 보여 준다. 같은 난이도 안에서는 원래 순서
@@ -1546,6 +1559,8 @@ const UI = (() => {
         el('div', { class: 'small muted', text: C.title }),
         el('div', { class: 'skill adv', text: CC.name }),
         el('div', { class: 'small', text: CC.desc }),
+        // Q96-1: 누구와 잘 맞는지 — 대장의 기본 계열(CC.style)로만 정하는 한 줄 (승률·수치 없음)
+        STARTER_PARTNER[CC.style] ? el('div', { class: 'small muted', text: `함께 두기 좋은 역할: ${STARTER_PARTNER[CC.style]}` }) : null,
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
         el('button', { class: 'btn primary guard', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
         // Q67: 난이도·역할·고르기 단추를 먼저 읽게 — 기술 3개·수치·능력치는 접어 둔다 (글은 그대로, 펼치면 전부)
@@ -1557,7 +1572,7 @@ const UI = (() => {
     openModal(el('div', {},
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
-      el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. ${Game.capRumorOn()
+      el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 앞줄이 버티는 동안 뒤에서 공격하거나 회복할 대원을 함께 두면 안정적입니다. ${Game.capRumorOn()
         ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 그 영지에 길드 지부를 열면 찾아와 여러 명을 얻을 수 있습니다.'   // CR
         : '이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.'}` }),
       // Q79: 돌이킬 수 없는 선택 전에 메뉴의 「플레이 방법」을 여기서 펼쳐 읽는다 (같은 글 — helpBlock). 펼쳐도 고르기는 그대로이고 창을 바꾸지 않는다
@@ -1729,7 +1744,7 @@ const UI = (() => {
     });
     return el('div', { class: 'report returns' },
       el('div', { class: 'report-banner ret-banner', text: `귀환 보고 ${n}건`, tabindex: '-1', 'data-autofocus': '' }),
-      el('p', { class: 'small muted', text: `오늘 돌아온 의뢰 ${n}건의 결과입니다. 돌아온 차례대로 아래에 모두 적었습니다.` }),
+      el('p', { class: 'small muted', text: `오늘 돌아온 의뢰 ${n}건의 결과입니다. 돌아온 차례대로 아래에 모두 적었습니다. 「모두 건너뛰기」는 전투 연출만 건너뜁니다. 이 창을 닫으면 결과 요약은 일지에서 볼 수 있습니다.` }),   // Q96-6
       el('ol', { class: 'ret-index small' }, items.map((r) => el('li', {},
         el('span', { class: `chip small ${good(r) ? 'good' : 'bad'}`, text: REPORT_TITLES[r.outcome] }), ` ${r.quest.title}`))),
       el('div', { class: 'report-rewards ret-sum' }, el('span', { class: 'small muted', text: '합계' }),
@@ -2256,9 +2271,11 @@ const UI = (() => {
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
         // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''}`;
+        const payFull = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''} · 정산 후 ${-deficit}금 남음`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
+        // 넉넉할 때 아랫줄은 남는 금화를 앞에 두고 짧게 (Q96 재검: 스태프 몫까지 붙이면 320·390 두 줄과 1280 한 줄에서 「남음」이 잘렸다) — 스태프 몫은 「?」 풍선·제목에
+        const paySub = deficit > 0 ? payFull : `정산 후 ${-deficit}금 남음 · 지출 ${snap.paydayCost}금`;
         // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 (Game.paydayTotal) — 그사이 고용·계약·레벨업이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
-        const payTip = `${paySub} — 지금 기준 추정입니다. 정산 날까지 고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다. 정산 금화가 모자라면 ${snap.staffWage ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`;
+        const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다. 정산 금화가 모자라면 ${snap.staffWage ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),

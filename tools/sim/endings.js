@@ -324,7 +324,9 @@ const S = {
         return `skipped (could not grow the church to keep more than half after the rebellion: ${st.short})`;
       }
       if (!check(st.step === 2, 'church rebellion forced')) return 'not forced';
-      check(st.c.done && st.c.how === 'rebels', 'church cornered because rebels hold its capital', JSON.stringify(st.c));
+      // 반란군이 수도를 쥔 뒤 남은 영지가 시작의 capitalLostShare 이하로 떨어지면 몰림 방식은 'capital'(원인 rebels)로 적힌다 — 같은 뜻이다
+      // (12-09 D39 판 소금이 제목 글을 빼게 되면서 한 시드에서 교단 5/9 가 시작 영지 기준 아래로 떨어져 드러남)
+      check(st.c.done && (st.c.how === 'rebels' || (st.c.how === 'capital' && st.c.cause === 'rebels')), 'church cornered because rebels hold its capital', JSON.stringify(st.c));
       // 손본 다음 날 다른 세력의 봉인이 먼저 깨졌다 (다른 세력이 같은 날 몰림 — 세계 난수에 달린 우연. 5인 용병대 P1 뒤 seed 1002: 북부가 61일에 몰려
       // 망자 군단이 먼저 깨어났고 교단의 봉인 붕괴는 미뤄졌다). 그때도 몰림 검사(위)는 그대로 보고, 교단의 성광 봉인이 미룬 깨짐
       // (deferredSealBreaks)에 실제로 걸렸는지 확인한 뒤에만 「마왕군 대두」 검사를 건너뛴 판으로 센다 (3/4 규칙)

@@ -601,7 +601,8 @@ const Game = {
   unitSaltSeed() {
     const s = this.state;
     if (s.salt) return Stats.mix(s.salt, 0x756e6974);
-    const str = JSON.stringify([s.mercs, s.contracts, s.recruits, s.captains || null]);
+    // D39: 의뢰 제목 글은 세지 않는다 — 화면 글(제목 틀)만 다듬어도 판 소금·소문·자질 주사위가 바뀌지 않게 (12-09 한 번 기준값 다시 잡음)
+    const str = JSON.stringify([s.mercs, s.contracts.map((c) => ({ ...c, title: undefined })), s.recruits, s.captains || null]);
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
     return Stats.mix(h, 0x756e6974);
@@ -1367,7 +1368,7 @@ const Game = {
     s.gold -= price;
     s.shop = s.shop.filter((x) => x.id !== itemId);
     s.inventory.push(it);
-    this.log(`${it.name}${josa(it.name, '을', '를')} 구입했습니다. (-${price} 금화)`);
+    this.log(`${it.name}${josa(it.name, '을', '를')} 구입해 창고에 넣었습니다. (-${price} 금화) 장착하려면 용병단 탭에서 단원을 누르고 「장비」를 여세요.`);   // Q96-4: 자동 장착은 하지 않는다
     this.saveManagement();
   },
 
@@ -1530,10 +1531,10 @@ const Game = {
     if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
     if (newRank > prevRank) {
-      this.log(`길드 등급이 ${RANKS[newRank].name}${josa(RANKS[newRank].name, '으로', '로')} 올랐습니다! 더 먼 영지와 큰 의뢰가 열립니다.`, 'good');
-      PROVINCE_KEYS.forEach((k) => {
-        if (PROVINCES[k].tier > prevRank && PROVINCES[k].tier <= newRank) this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event');
-      });
+      // Q96 L18-7: 새로 열린 영지가 있을 때만 그 수를 적는다 (A→S 처럼 열린 영지가 없는 등급도 있다). 글만 — 해금 규칙은 그대로
+      const opened = PROVINCE_KEYS.filter((k) => PROVINCES[k].tier > prevRank && PROVINCES[k].tier <= newRank);
+      this.log(`길드 등급이 ${RANKS[newRank].name}${josa(RANKS[newRank].name, '으로', '로')} 올랐습니다!${opened.length ? ` 새 영지 ${opened.length}곳에서 의뢰를 맡을 수 있습니다.` : ''}`, 'good');
+      opened.forEach((k) => this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event'));
       this.refreshShop();
       if (RANKS[newRank].name === 'S' && !s.won) { s.won = true; s.pendingReports.push({ special: 'win' }); }
     }

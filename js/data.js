@@ -101,28 +101,30 @@ const QUEST_TYPES = {
   },
   explore: {
     cat: 'monster', name: '탐사', icon: 'map', weights: { str: 0.5, dex: 1.3, int: 1.0, hp: 0.08 },
-    titles: ['{p} 지도 작성', '{p} 실종자 수색', '{p}의 유적 탐사', '{p} 정찰 임무'],
+    titles: ['{p} 지도 작성', '{p} 실종자 수색', '{pOf} 유적 탐사', '{p} 정찰 임무'],   // D39: {pOf}
   },
   magic: {
     cat: 'monster', name: '마법 조사', icon: 'orb', weights: { str: 0.3, dex: 0.6, int: 1.5, hp: 0.06 },
-    titles: ['{p}의 저주 해제', '{p} 마력 이상 조사', '{p} 봉인 강화', '{p}의 유령 퇴마'],
+    titles: ['{pOf} 저주 해제', '{p} 마력 이상 조사', '{p} 봉인 강화', '{pOf} 유령 퇴마'],   // D39: {pOf}
   },
   defense: {
     cat: 'monster', name: '방어', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
-    titles: ['{p} 방어전', '{e}의 습격 저지', '{p} 성벽 수비', '{p} 피난민 보호'],
+    titles: ['{p} 방어전', '{eOf} 습격 저지', '{p} 성벽 수비', '{p} 피난민 보호'],   // D39: {eOf}
   },
   // ── 세력 분쟁 의뢰: {t} 대상 세력, {i} 의뢰 세력, {p} 장소 ──
+  // D39: {pOf}·{tOf}·{eOf} = 이름 + 「의」 (이름에 이미 「…의 …」가 있으면 「의」 없이 띄어 쓰기), {tGa} = 대상 약칭 + 이/가 (josa).
+  //      겹치는 시설 말·세력 약칭은 Game.contractTitle 이 뺀다 (js/contract.js)
   raid: {
     cat: 'conflict', name: '습격', icon: 'sword', weights: { str: 1.2, dex: 1.0, int: 0.5, hp: 0.15 },
-    titles: ['{t}의 보급대 습격', '{p}의 {t} 군량고 기습', '{t} 정찰대 섬멸', '{p} 인근 {t} 야영지 기습'],
+    titles: ['{tOf} 보급대 습격', '{p}에서 {t} 군량고 기습', '{t} 정찰대 섬멸', '{p} 인근 {t} 야영지 기습'],   // D39: {tOf} · 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   siege: {
     cat: 'conflict', name: '거점 공략', icon: 'shield', weights: { str: 1.2, dex: 0.6, int: 0.8, hp: 0.25 },
-    titles: ['{p} 요새 공략', '{t}의 {p} 거점 탈환', '{p} 성채 공성전'],
+    titles: ['{p} 요새 공략', '{p} 탈환 ({t} 거점)', '{p} 성채 공성전'],   // D39: 「{t}의 {p} 거점 탈환」 → 「{p} 탈환 ({t} 거점)」
   },
   sabotage: {
     cat: 'conflict', name: '공작', icon: 'map', weights: { str: 0.4, dex: 1.4, int: 1.1, hp: 0.05 },
-    titles: ['{t} 군수 창고 방화', '{p}의 {t} 밀서 탈취', '{t} 지휘관 동선 정탐', '{p}에 거짓 소문 퍼뜨리기'],
+    titles: ['{t} 군수 창고 방화', '{p}에서 {t} 밀서 탈취', '{t} 지휘관 동선 정탐', '{p}에 거짓 소문 퍼뜨리기'],   // D39: 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   rescue: {
     cat: 'conflict', name: '구출', icon: 'heart', weights: { str: 0.8, dex: 1.2, int: 0.8, hp: 0.12 },
@@ -130,11 +132,11 @@ const QUEST_TYPES = {
   },
   warDefense: {
     cat: 'conflict', name: '방어전', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
-    titles: ['{t}의 침공으로부터 {p} 방어', '{p} 성벽 수비 ({t} 공세)', '{p} 피난민 호송 ({t} 추격)'],
+    titles: ['{tGa} 노리는 {p} 방어', '{p} 성벽 수비 ({t} 공세)', '{p} 피난민 호송 ({t} 추격)'],   // D39: 「{t}의 침공으로부터」 → 「{tGa} 노리는」 (「천 개의 침의 침공」·「천 개의 침 침공」 없이)
   },
   counterspy: {
     cat: 'conflict', name: '방첩', icon: 'map', weights: { str: 0.6, dex: 1.1, int: 1.2, hp: 0.08 },
-    titles: ['{p}에 잠입한 {t} 첩자 색출', '{t} 밀정 체포', '{p}의 {t} 선동꾼 추적'],
+    titles: ['{p}에 잠입한 {t} 첩자 색출', '{t} 밀정 체포', '{p}에서 {t} 선동꾼 추적'],   // D39: 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   envoy: {
     cat: 'diplomacy', name: '사절 호위', icon: 'star', weights: { str: 0.9, dex: 0.9, int: 1.0, hp: 0.15 }, rule: 'hold',
@@ -159,7 +161,7 @@ const FACILITIES = {
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
     // 스카우팅 판 (주인 12-07 답 3): 외부 용병단 시장 2 + ⌊단계 / 2⌋곳을 길드 접수대 대신 사무실이 맡는다 (최대 4곳 그대로 — js/company.js refreshMarket)
     const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l, M = T.tavern.market;
-    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}${facScout() ? ` · 외부 용병단 시장 ${M[0] + Math.floor(l / M[1])}곳` : ''}`;
+    return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}${facScout() ? ` · 외부 용병단 시장 최대 ${M[0] + Math.floor(l / M[1])}곳(2주마다 시장을 갱신할 때 반영)` : ''}`;   // Q96 L18-5: 증축해도 시장은 다음 갱신 때 늘어난다 (js/company.js marketFac)
   } },
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
     if (!l) return '아직 없음 (대기 단원 성장 불가)';
@@ -192,9 +194,9 @@ const FACILITIES = {
       let n = S.n[0];
       S.at.forEach((a, i) => { if (l >= a && S.n[i] != null) n = S.n[i]; });
       return [`주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
-        Game.parLevel() < 20 && l ? `숙련 지원자 기준 레벨 +${V.vet * l}` : null].filter(Boolean).join(' · ');
+        Game.parLevel() < 20 && l ? `숙련병 기본 레벨 +${V.vet * l}(스카우트 실제 레벨은 훈련 천장·레벨 상한 적용)` : null].filter(Boolean).join(' · ');   // Q96 L18-1: 실레벨은 js/scout.js scoutLevel
     }
-    return `${V.vet * l ? `숙련병 레벨 +${V.vet * l}` : '숙련병 레벨 보너스 없음'} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
+    return `${V.vet * l ? `숙련병 레벨 +${V.vet * l}` : '숙련병 레벨 보너스 없음'} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 최대 ${V.market[0] + Math.floor(l / V.market[1])}곳(2주마다 시장을 갱신할 때 반영)`;
   } },
   board:     { name: '의뢰 게시판', max: 5, baseCost: 160, desc: (l) => {
     const B = facTab().board;
@@ -238,13 +240,14 @@ const STAFF_ROLES = {
   trainer:   { name: '사범', fac: 'training', fx: { xp: [0.1, 0.2, 0.3] },
     text: (X, a, b = a) => `천장 아래 대원(대장 제외) 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
   medic:     { name: '의무관', fac: 'infirmary', fx: { heal: [0.15, 0.3, 0.45], march: [0.04, 0.08, 0.12] },
-    text: (X, a, b = a) => `부상 회복 +${staffRange(X.heal, a, b, staffPct)}% · 출격 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
+    // Q96 L18-3: 의무실 항(1 + 단계 × heal)에 더한 뒤 교단·명소·특성 배율 (js/game.js dailyHeal) — 지금 회복량의 % 가 아니다
+    text: (X, a, b = a) => `매일 기본 부상 회복 +${staffRange(X.heal, a, b, (v) => v.toFixed(2))}일(의무실과 더한 뒤 다른 보정 적용) · 출격 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
   clerk:     { name: '접수원', fac: 'tavern', fx: { home: [1, 1, 2], narrow: [0, 1, 1], send: [0, 0, 1] },
-    text: (X, a, b = a) => [`주간 지원자 +${staffRange(X.home, a, b)}명`, staffFrom(X.narrow, a, b, '띠 한 칸 좁게'), staffFrom(X.send, a, b, '숙련병 스카우트 +1명')].filter(Boolean).join(' · ') },
+    text: (X, a, b = a) => [`주간 지원자 +${staffRange(X.home, a, b)}명`, staffFrom(X.narrow, a, b, '본거지 지원자 성장률 띠 한 칸 좁게(최소 두 글자)'), staffFrom(X.send, a, b, '숙련병 스카우트 +1명')].filter(Boolean).join(' · ') },
   informant: { name: '정보상', fac: 'board', fx: { slots: [1, 2, 3], hero: [0, 1.25, 1.25] },
     text: (X, a, b = a) => [`일반 의뢰 자리 +${staffRange(X.slots, a, b)}개`, staffFrom(X.hero, a, b, '영웅 소문 ×1.25')].filter(Boolean).join(' · ') },
   merchant:  { name: '전속상인', fac: 'forge', fx: { shelf: [2, 3, 4], tier: [0, 0, 1] },
-    text: (X, a, b = a) => [`상점 진열 +${staffRange(X.shelf, a, b)}개`, staffFrom(X.tier, a, b, '상점 최대 등급 +1 (전리품 제외)')].filter(Boolean).join(' · ') },
+    text: (X, a, b = a) => [`다음 입고부터 상점 진열 +${staffRange(X.shelf, a, b)}개`, staffFrom(X.tier, a, b, '상점 최대 등급 +1(5등급 한도, 전리품 제외)')].filter(Boolean).join(' · ') },
 };
 // 시설 조정값 (후반 성장 개편 §7, docs/plans/2026-12-04_late_growth_top_tier.md). 윗단이 「옛 표」(옛 저장과 PACE_RULES 를 끈 새 게임 — 지금 효과 그대로).
 // pace 는 s.paceRule >= 3 인 판(Game.facPace() — P1 성장 쪽 판 1 · 등급 쪽 판 2 는 옛 표)만 읽는 「새 표」 덮어쓰기 (FACILITY_PACE, Game.facT()).
