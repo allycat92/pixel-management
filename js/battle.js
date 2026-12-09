@@ -2451,6 +2451,9 @@ const Battle = (() => {
     if (st.mor) {
       res.end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
       res.stand = st.units.filter((u) => u.g.player && !u.g.betray && !u.recruit && !u.summon && u.alive).length;
+      // 보고서의 까닭 줄·사기 전환점 (굴림 판은 재생이 정한다 — report.replayMor). 보이기만
+      const R = Morale.recordOf(st);
+      res.mor = { end: res.end, how: R.how, mlog: R.mlog, mor: R.mor, t: +st.endT.toFixed(2), winner: st.winner };
     }
     return res;
   }
@@ -4039,6 +4042,19 @@ const Battle = (() => {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
 
+    // MOR: 사기 규칙 전투 — 그림 보기에도 위 가운데에 작은 사기 막대 (기호 보기 머리띠와 같은 값·색: 아군 파랑 왼쪽, 적 빨강 오른쪽, 20 이하 주황 숫자,
+    //  무너진 편은 회색, 적이 모두 겁 없는 무리면 아군 사기만 0~100 에 「겁 없음」). 보이기만
+    if (st.mor) {
+      const S = st.mor, P = S.P, solo = !S.pool[1], bw = 200, bh = 8, bx = CW / 2 - bw / 2, by = 8, W = Stats.MOR.WAVER;
+      ctx.fillStyle = 'rgba(12,16,20,0.85)'; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      const ka = solo ? Math.max(0, Math.min(1, P[0] / 100)) : P[0] + P[1] > 0 ? P[0] / (P[0] + P[1]) : 0.5, w0 = Math.round(bw * ka);
+      ctx.fillStyle = S.gone[0] ? '#3a4049' : '#4f9cf0'; ctx.fillRect(bx, by, w0, bh);
+      ctx.fillStyle = solo ? '#1c232b' : S.gone[1] ? '#3a4049' : '#ef5b4c'; ctx.fillRect(bx + w0, by, bw - w0, bh);
+      ctx.fillStyle = solo ? '#ffb340' : '#ffffff'; ctx.fillRect(bx + Math.round(solo ? bw * W / 100 : bw / 2) - 1, by - 2, 2, bh + 4);
+      ctx.textAlign = 'right'; text(ctx, `${Morale.num(P[0])}`, bx - 6, by + bh, 12, P[0] <= W ? '#ffb340' : '#b4d8ff');
+      ctx.textAlign = 'left'; text(ctx, solo ? '겁 없음' : `${Morale.num(P[1])}`, bx + bw + 6, by + bh, 12, !solo && P[1] <= W ? '#ffb340' : '#ffb8ad');
+      ctx.textAlign = 'center'; text(ctx, S.hold[0] != null && !S.gone[0] && !st.over && !st.end ? '아군 사기 바닥…' : solo ? '아군 사기' : '양쪽 사기', CW / 2, by + bh + 14, 10, 'rgba(244,241,234,0.75)');
+    }
     if (label) {
       ctx.textAlign = 'center';
       text(ctx, label.text, CW / 2, 108, 40, label.good ? '#ffd84a' : '#ff6a6a');
@@ -4163,6 +4179,7 @@ const Battle = (() => {
       st = setup(groups, found.bias, found.seed, null, report.mr);
       // 굴림 모드: 결과는 굴림이 정했고 이 재생은 연출이다 — 재생에서 터진 궁극기를 보고서에 적는다 (같은 시드·강도라 화면의 판과 같다. 저장한다)
       report.replayUlts = found.res.ults || [];
+      if (found.res.mor) report.replayMor = found.res.mor;   // MOR: 굴림 판의 까닭 줄·사기 전환점은 이 재생의 것 (js/ui.js missionReport)
     }
     const newsText = (e) => captainNews(st, e);
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
@@ -4304,7 +4321,8 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length });
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
+        mr: !!st.mor, solo: !!(st.mor && !st.mor.pool[1]) });   // MOR: 사기 규칙 전투의 범례 (사기 막대·후퇴/패주/무너짐·☆)
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
@@ -4360,7 +4378,13 @@ const Battle = (() => {
     };
     skip.addEventListener('click', finish);
 
-    const labelText = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    // 끝 띠: 옛 편성은 등급 그대로. MOR: 사기 규칙 전투는 끝 코드(rec.end)를 따른다 — 후퇴… / 패주… / 전멸… / 시간 끝… (이기면 등급의 승리 글)
+    const oldLabel = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    const endText = () => {
+      if (!st.mor || won) return oldLabel;
+      const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+      return { retreat: '후퇴…', rout: '패주…', wipe: '전멸…', time: '시간 끝…' }[end] || oldLabel;
+    };
     let last = performance.now(), acc = 0, rosterTick = 0;
     const loop = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -4395,11 +4419,11 @@ const Battle = (() => {
       const closing = st.over && st.t - st.endT > END_HOLD;
       if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
-      const endLabel = ended ? { text: labelText, good: won } : null;
+      const endLabel = ended ? { text: endText(), good: won } : null;
       if (symOn) sym.draw(symCvs, view.clock, endLabel);
       else draw(ctx, view, st, now, endLabel);
       // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
-      const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
+      const announceRetreat = st.real && !st.mor && st.end === 'retreat' && !retreatShown;   // MOR: 사기 규칙 전투는 엔진이 「아군 사기 바닥 — 아군 후퇴!」를 남긴다
       // 현황판 숫자 (Q70): 판 위 머리띠(기호 보기 「아군 n/m」)와 같은 프레임의 같은 상태에서 읽는다 — 수가 바뀐 프레임에 바로 고친다
       // (예전엔 200ms 마다라 큰 기술 직후 위·아래 수가 잠깐 엇갈렸다). 바뀐 줄만 DOM 을 건드린다. 읽기만 — 전투 상태는 그대로
       rows.forEach((r, i) => {
@@ -4408,7 +4432,7 @@ const Battle = (() => {
         if (r.key === key) return;
         r.key = key;
         r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
-        r.cnt.textContent = g.routed && alive ? '패주' : `${alive}/${g.units.length}`;
+        r.cnt.textContent = g.routed && alive ? (st.mor ? (g.mfl ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주') : `${alive}/${g.units.length}`;   // MOR: 떠난 방식대로
         r.row.classList.toggle('broken', g.routed);
         if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
       });
@@ -4455,6 +4479,15 @@ const Battle = (() => {
     return wrap;
   }
 
+  // MOR: 굴림 판(report.mr)의 까닭 줄·사기 전환점 — 재생을 본 판은 그때 적어 둔 것(report.replayMor), 보지 않은 판은 같은 재생을 화면 없이 찾는다
+  //  (play 와 같은 plan·시드·findBattle 이라 같은 판). 결과·저장 값(등급·보상)은 그대로, 보이기만
+  function rollMor(report) {
+    if (!report || !report.mr || report.battle || !report.quest) return null;
+    if (report.replayMor) return report.replayMor;
+    const found = findBattle(plan(report), report.outcome, report.seed || report.quest.id * 7919 + 17, report.mr);
+    return (report.replayMor = (found && found.res.mor) || null);
+  }
+
   function stop() {
     if (cancelSheetWait) cancelSheetWait();
     cancelSheetWait = null;
@@ -4462,5 +4495,5 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt };
+  return { play, stop, plan, simulate, findBattle, rollMor, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt };
 })();

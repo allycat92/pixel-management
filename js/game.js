@@ -1065,7 +1065,7 @@ const Game = {
     s.lastFeast = s.day;
     present.forEach((m) => { this.changeMorale(m, 15); m.fatigue = Math.max(0, m.fatigue - 15); });
     for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) this.addRel(present[i], present[j], 4);
-    this.log(`길드 홀에서 연회를 열었습니다! 단원 ${present.length}명의 사기가 오르고 피로가 풀렸습니다. (-${cost} 금화)`, 'good');
+    this.log(`길드 홀에서 연회를 열었습니다! 단원 ${present.length}명의 의욕이 오르고 피로가 풀렸습니다. (-${cost} 금화)`, 'good');
     this.saveManagement();
   },
 
@@ -1603,7 +1603,7 @@ const Game = {
         const m = sorted.shift();
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
-        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
+        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (의욕 -10)`, 'bad'); }
         else this.removeMerc(m, PAY_LEAVE.merc, 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다. 못 받은 주급(이미 미룬 몫 포함)은 단원의 미룬 주급과 똑같이 m.owed 로 남아
@@ -1616,7 +1616,7 @@ const Game = {
         owed -= reBack.has(m) ? this.wage(m) : w;
         m.owed = w; capOwed.add(m);
         this.changeMorale(m, -25);
-        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (사기 -25)`, 'bad');
+        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (의욕 -25)`, 'bad');
       }
       // 전투 모드의 유예 주간: 출격 중인 단원 몫도 빚 대신 미룬다 (주급이 큰 단원부터)
       if (grace && owed > Math.max(0, s.gold)) {

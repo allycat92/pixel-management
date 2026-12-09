@@ -70,7 +70,7 @@ function describeFx(fx, battle = false, once = true) {
   if (p.noDisaster) out.push('대실패를 실패로 바꿈');
   if (p.healHalf) out.push('부상 기간 절반');
   if (p.loot) out.push(`성공 시 ${pct(p.loot)} 확률로 장비`);
-  if (p.noMoraleLoss) out.push('사기 하락 없음');
+  if (p.noMoraleLoss) out.push('의욕 하락 없음');
   if (once && out.length > partyAt) out[partyAt] = `(같은 직업은 한 번) ${out[partyAt]}`;
   return out.join(', ');
 }
@@ -1281,7 +1281,7 @@ const MORALE_TEXT = {
   },
   member: {
     crusader: '적을 쓰러뜨리면 반경 30 아군 공격 +10% (4초), 우리 편 전투 사기 +2',
-    berserker: '체력 50% 이하에서 공격 +40%, 그때 반경 30 적을 4초 도발 (10초에 한 번); 우리 전투 사기가 25 이하일 때 그의 처치는 사기를 온전히 올림',
+    berserker: '체력 50% 이하에서 공격 +40%, 그때 반경 30 적을 4초 도발 (10초에 한 번); 우리 전투 사기가 25 이하일 때 그의 처치는 전투 사기를 온전히 올림',
   },
   hero: {
     fallencommander: '반경 30 아군 피해 20% 대신 맞기; 용병단 받는 피해 -8%.\n대장이 쓰러지면 대장 오라와 지휘를 이어, 대장을 잃은 충격으로 전투 사기가 꺾이지 않는다',
@@ -1294,8 +1294,11 @@ const MORALE_TEXT = {
     captain: '서 있는 동안 우리 편 전투 사기 손실 ×0.9',
     commander: '전투 사기 시작 +3',
     warcry: '처치마다 우리 편 전투 사기 +2',
-    berserker: '우리 전투 사기가 25 이하일 때 그의 처치는 사기를 온전히 올림',
-    coward: '전투 사기 손실 +4%, 사기가 20 이하면 먼저 달아날 수 있음',
+    berserker: '우리 전투 사기가 25 이하일 때 그의 처치는 전투 사기를 온전히 올림',
+    coward: '전투 사기 손실 +4%, 전투 사기가 20 이하면 먼저 달아날 수 있음 (용병단마다 1명)',
     brave: '전투 사기 손실 -4%',
+    gloomy: '전투 사기 손실 +3%',
+    cheerful: '전투 사기 이득 +4%',
+    loyal: '대장이 쓰러질 때 우리 편 전투 사기 충격 -1 (의리 단원 3명까지)',
   },
 };

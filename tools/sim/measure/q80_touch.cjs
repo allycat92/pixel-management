@@ -144,7 +144,7 @@ const escapeRx=s=>s.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&');
  await tryRoute('companies',async()=>{
    await go('companies');await inspect('companies');
    await probe('fatigue',p.locator('.cond[title^="피로"]'));
-   await probe('morale',p.locator('.cond[title^="사기"]'));
+   await probe('morale',p.locator('.cond[title^="의욕"]'));
    await probe('lead',p.locator('.lead-line[title]'));
    const sel=await p.evaluate(()=>{
     const g=Game,m=g.state.mercs.find(x=>!g.isCaptain(x)&&g.traitsOf(x).length&&x.status!=='quest')||g.state.mercs.find(x=>!g.isCaptain(x)&&g.traitsOf(x).length)||g.state.mercs[0];return m.id;

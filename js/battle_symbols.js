@@ -39,7 +39,8 @@ const BattleSym = (() => {
   ];
   const GOLD = '#ffd84a', HEAL = '#7ee08a', INK = '#f4f1ea', DARK = '#0c1014';
   const TAUNT = '#ff5a4a', GUARD = '#9fd0ff', MARK = '#ff8a5a';   // 전투 패시브 (5인 용병대 P2): 도발 고리·대신 맞기 선·표식 조준선
-  const AIDE_SILVER = '#d4d9e2';   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
+  const AIDE_SILVER = '#d4d9e2';
+  const WITHDRAW = '#9fb4c8';   // MOR: 질서 있는 후퇴의 점선 테두리 (파랑-회색)   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   // 움직임 줄이기 (OS 설정): 밀림·떠오름·축소·판 섬광을 끄고 옅어짐만 남긴다
@@ -198,15 +199,24 @@ const BattleSym = (() => {
       c.stroke();
     }
   }
-  function star(c, x, y, R, color) {
+  // hollow: 빈 별 ☆ (MOR: 대장이 쓰러진 뒤 지휘를 이은 사람)
+  function star(c, x, y, R, color, hollow = false) {
     c.beginPath();
     for (let i = 0; i < 10; i++) {
       const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? R * 0.45 : R;
       c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr);
     }
     c.closePath();
+    if (hollow) { c.fillStyle = DARK; c.fill(); c.lineWidth = 1.4; c.strokeStyle = color; c.stroke(); return; }
     c.fillStyle = color; c.fill();
     c.lineWidth = 1.2; c.strokeStyle = DARK; c.stroke();
+  }
+  // MOR: 대장이 쓰러진 무리에서 지금 지휘하는 사람 — 지휘를 이은 사람(g.heir), 없으면 서 있는 부관 (js/morale.js commander 와 같은 뜻)
+  function commandsNow(u) {
+    const g = u.g;
+    if (!g || !g.captain || g.captain.alive || !u.alive || u.fled) return false;
+    if (g.heir && g.heir.alive && !g.heir.fled) return u === g.heir;
+    return !!u.aide && !g.units.some((q) => q !== u && q.aide && q.alive && !q.fled && g.units.indexOf(q) < g.units.indexOf(u));
   }
   function arrow(c, x0, y0, x1, y1, w, color, head = 6) {
     const a = Math.atan2(y1 - y0, x1 - x0);
@@ -389,6 +399,45 @@ const BattleSym = (() => {
     c.font = `bold ${size}px ${FONT}`; c.textAlign = align;
     c.lineWidth = Math.max(3, size / 4); c.strokeStyle = DARK; c.lineJoin = 'round';
     c.strokeText(str, x, y); c.fillStyle = color; c.fillText(str, x, y);
+  }
+  // MOR: 머리띠 가운데 사기 막대 (사기 규칙 전투 — docs/plans/2026-12-09_morale.md 「화면」). 보이기만 한다.
+  //  두 편: 채움 = 아군 사기 ÷ (아군 + 적) — 아군 색은 왼쪽에서, 적 색은 오른쪽에서. 가운데 흰 눈금(반반). 양 끝 안쪽에 그 편 사기 숫자 (20 이하 흔들림 = CRIT 색).
+  //   비율만으로는 10:10 과 60:60 이 같아 보여 숫자와 색이 그 빈틈을 메운다. 무너진 편의 색은 막대에서 빠진다 (회색).
+  //  적이 모두 겁 없는 무리(사기 저장고가 빈 편 — 보스·언데드·슬라임)면 아군 사기만 0~100 으로 채우고 20 에 눈금, 오른쪽 끝 「겁 없음」, 아래 글 「아군 사기」.
+  //  아래 글: 「양쪽 사기」 (흔들리는 편이 있으면 「· 아군 흔들림」), 0 에서 버티는 0.5초 동안은 「아군 사기 바닥…」 깜박임
+  const MOR_BX = 184, MOR_BW = 272, MOR_BY = 5, MOR_BH = 13;
+  // going: 아직 싸우는 중 (끝났거나 우리 편이 이미 물러났으면 「바닥…」 깜박임은 쓰지 않는다)
+  function morBar(c, S, clock, big, cs, rowB, going) {
+    const M = typeof Stats !== 'undefined' && Stats.MOR ? Stats.MOR : { WAVER: 20 }, W = M.WAVER;
+    const num = typeof Morale !== 'undefined' && Morale.num ? Morale.num : (v) => Math.round(v);
+    const P = S.P, bx = MOR_BX, bw = MOR_BW, by = MOR_BY, bh = MOR_BH, solo = !S.pool[1];
+    const GONE = '#3a4049', dim = 'rgba(244,241,234,0.62)', ns = Math.round(12 * big);
+    c.fillStyle = DARK; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+    if (solo) {
+      const w = Math.round(bw * clamp(P[0], 0, 100) / 100);
+      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(bx, by, w, bh);
+      c.fillStyle = '#1c232b'; c.fillRect(bx + w, by, bw - w, bh);
+      c.fillStyle = CRIT; c.fillRect(bx + Math.round(bw * W / 100) - 1, by - 3, 2, bh + 6);
+      label(c, `${num(P[0])}`, bx + 4, by + bh - 1, ns, P[0] <= W ? CRIT : INK, 'left');
+      label(c, '겁 없음', bx + bw - 4, by + bh - 1, ns, SIDE[1].light, 'right');
+    } else {
+      const tot = P[0] + P[1], ka = tot > 0 ? P[0] / tot : 0.5, w0 = Math.round(bw * ka);
+      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(bx, by, w0, bh);
+      c.fillStyle = S.gone[1] ? GONE : SIDE[1].main; c.fillRect(bx + w0, by, bw - w0, bh);
+      c.fillStyle = '#ffffff'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6);
+      label(c, `${num(P[0])}`, bx + 4, by + bh - 1, ns, P[0] <= W ? CRIT : INK, 'left');
+      label(c, `${num(P[1])}`, bx + bw - 4, by + bh - 1, ns, P[1] <= W ? CRIT : INK, 'right');
+    }
+    // 아래 글: 바닥 버팀(깜박임) > 흔들림 > 기본
+    const hold = going ? [0, 1].find((s) => S.hold[s] != null && !S.gone[s]) : undefined;
+    if (hold != null) {
+      const on = Math.floor(clock * 3) % 2 === 0;
+      label(c, `${hold === 0 ? '아군' : '적'} 사기 바닥…`, CW / 2, rowB, cs, on ? (hold === 0 ? CRIT : SIDE[1].light) : dim, 'center');
+      return;
+    }
+    const shaky = [0, 1].filter((s) => going && S.pool[s] && !S.gone[s] && P[s] > 0 && P[s] <= W).map((s) => (s === 0 ? '아군' : '적'));
+    const base = solo ? '아군 사기' : '양쪽 사기';
+    label(c, shaky.length ? `${base} · ${shaky.join('·')} 흔들림` : base, CW / 2, rowB, cs, shaky.includes('아군') ? CRIT : dim, 'center');
   }
   // 부대 덩어리 칠하기: 껍질을 lineWidth 굵기로 둥글게 넓혀 채운다 (점 하나·선분 하나도)
   const HULL_PAD = 14;
@@ -862,7 +911,9 @@ const BattleSym = (() => {
       live.slice().sort((a, b) => a.y - b.y).forEach((u) => {
         const kk = kickOf(u), x = sx(u.x) + (kk ? kk[0] : 0), y = sy(u.y) + (kk ? kk[1] : 0), r = R(u), shape = shapeOf(u), routed = u.g.routed;
         const hidden = u.stealthUntil > t;   // 은신: 반투명 (적이 노리지 못한다)
-        c.globalAlpha = routed ? 0.55 : hidden ? 0.38 : 1;
+        // MOR: 질서 있게 물러나는 무리(g.morder — 후퇴)는 파랑-회색 점선·α0.7, 패주는 흰 점선·α0.55 (옛 편성은 모두 패주 모양)
+        const orderly = routed && !!st.mor && !!u.g.morder, runEdge = orderly ? WITHDRAW : '#ffffff';
+        c.globalAlpha = routed ? (orderly ? 0.7 : 0.55) : hidden ? 0.38 : 1;
         // 체력 고리
         const k = clamp(u.hp / u.maxHp, 0, 1), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
@@ -876,13 +927,13 @@ const BattleSym = (() => {
         if (eCv) {
           c.fillStyle = '#141a21'; c.fill();
           c.lineWidth = 2.5; c.strokeStyle = hexOk(u.g.color) ? u.g.color : shade.get(u.g);
-          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
+          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = runEdge; }
           c.stroke(); c.setLineDash([]);
           if (u.unique && shape === 'circle') { c.beginPath(); c.arc(x, y, r + 1.6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); }
         } else {
           c.fillStyle = shade.get(u.g); c.fill();
           c.lineWidth = u.unique ? 2.5 : 1.5; c.strokeStyle = u.unique ? GOLD : DARK;
-          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = '#ffffff'; }
+          if (routed) { c.setLineDash([3, 3]); c.strokeStyle = runEdge; }
           c.stroke(); c.setLineDash([]);
         }
         if (shape === 'hex') { bodyPath(c, shape, x, y, r + 6.5); c.lineWidth = 1.5; c.strokeStyle = rgba(GOLD, 0.9); c.stroke(); }
@@ -892,6 +943,8 @@ const BattleSym = (() => {
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
         if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);
+        // MOR: ☆ 지휘를 이은 사람 — 대장이 쓰러진 무리에서 지휘를 이은 사람(기사단 전법) 또는 서 있는 부관 (사기 규칙 전투만, 빈 별)
+        else if (st.mor && commandsNow(u)) star(c, x + r * 0.78, y - r * 0.82, 5, GOLD, true);
         // 부관: 체력 고리 바깥의 은색 이중 테두리 (대리 부관은 점선)
         if (u.aide) {
           c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER;
@@ -1060,7 +1113,8 @@ const BattleSym = (() => {
         let nm = shortName.get(g.id) || fullName(g);
         // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
         if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
-        const str = g.routed ? `${nm} 패주` : g.flipped ? `${nm} (배신)` : nm;
+        // MOR: 사기 규칙 전투는 떠난 방식대로 — 후퇴(지휘자 있음) / 패주(없음) / 무너짐(겁 없는 무리의 머릿수 규칙)
+        const str = g.routed ? `${nm} ${st.mor ? (g.mfl ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주'}` : g.flipped ? `${nm} (배신)` : nm;
         const size = Math.round(12 * big);
         c.font = `bold ${size}px ${FONT}`;
         const ci = crestOf(g), cs = size + 6, cCv = ci >= 0 ? emblemCanvas('ui/faction_crests', ci, Math.round(cs * scale)) : null;
@@ -1211,9 +1265,17 @@ const BattleSym = (() => {
       // Q78: 숫자의 뜻을 아래 작은 줄에 적는다 (「싸우는 인원」 — 쓰러지거나 패주·후퇴한 인원은 빠진다). 「아군 0/7」이 전멸처럼 읽혔다 (D16 후퇴).
       // 편 전체가 끝났으면 숫자 옆에 그 까닭 (후퇴 / 패주 / 전멸). 가운데 막대는 「양쪽 남은 체력」 — 승리 예측으로 읽히지 않게 이름을 단다. 보이기만
       const hs = Math.round(15 * big), cs = big > 1 ? 15 : 12, rowA = big > 1 ? 19 : 20, rowB = 37;
+      // MOR: 사기 규칙 전투(st.mor — spec.mr 또는 사기 규칙 굴림 재생)는 끝 코드(st.end — 기록의 rec.end)를 그대로 따른다:
+      //  아군 후퇴(지휘자 있음) / 패주(없음) / 전멸 / 시간 끝, 적 후퇴(질서 있게, how 'withdraw') / 패주 / 무너짐(겁 없는 무리의 머릿수 규칙) / 전멸
+      const S = st.mor || null;
       const sideState = (side) => {
         const us = st.units.filter((u) => u.side === side && !u.summon);
         if (us.length && us.every((u) => !u.alive)) return '전멸';
+        if (S) {
+          if (side === 0) return st.end === 'retreat' ? '후퇴' : st.end === 'rout' ? '패주' : st.over && st.end === 'time' && st.winner === 1 ? '시간 끝' : '';
+          if (n[1] > 0 || !st.groups.some((g) => g.side === 1)) return '';
+          return S.how === 'withdraw' ? '후퇴' : S.gone[1] ? '패주' : '무너짐';
+        }
         if (side === 0 && st.end === 'retreat') return '후퇴';
         if (n[side] === 0 && st.end !== 'time' && st.groups.some((g) => g.side === side)) return '패주';
         return '';
@@ -1226,16 +1288,19 @@ const BattleSym = (() => {
         if (s) {
           c.font = `bold ${hs}px ${FONT}`;
           const w = c.measureText(main).width + 8;
-          label(c, s, right ? x0 - w : x0 + w, rowA, hs, s === '후퇴' ? CRIT : '#ff8a8a', align);
+          label(c, s, right ? x0 - w : x0 + w, rowA, hs, s === '후퇴' || s === '시간 끝' ? CRIT : '#ff8a8a', align);
         }
         label(c, '싸우는 인원', x0, rowB, cs, 'rgba(244,241,234,0.62)', align);
       });
+      if (S) morBar(c, S, clock, big, cs, rowB, !st.over && !st.end);
+      else {
       const bx = 170, bw = 300, by = 6, bh = 11, tot = hpS[0] + hpS[1], ka = tot ? hpS[0] / tot : 0.5;
       c.fillStyle = DARK; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
       c.fillStyle = SIDE[0].main; c.fillRect(bx, by, Math.round(bw * ka), bh);
       c.fillStyle = SIDE[1].main; c.fillRect(bx + Math.round(bw * ka), by, bw - Math.round(bw * ka), bh);
       c.fillStyle = '#ffffff'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6);
       label(c, '양쪽 남은 체력', CW / 2, rowB, cs, 'rgba(244,241,234,0.62)', 'center');
+      }
 
       // 궁극기 띠 (P3): 자리는 위에서 잡았다. Q78: 둘까지 (자리마다), 띄운 때부터 잰다
       bans.forEach((b) => {
@@ -1282,7 +1347,9 @@ const BattleSym = (() => {
   // opts.ally·opts.foe: 아군·적 부대 수 — 둘 이상이면 그 수만큼 부대 색 칸 (최종 결전 토벌전은 아군 넷)
   // 펼침 여부는 보는 사람마다 기억한다 (좁은 화면·넓은 화면 따로). 기억이 없으면 넓은 화면만 펼친다
   const LEGEND_KEY = 'pixel-guild-sym-legend';
+  // opts.mr: 사기 규칙 전투 (st.mor) — 사기 막대·후퇴/패주/무너짐·☆ 를 적는다. opts.solo: 적이 모두 겁 없는 무리 (아군 사기만)
   function legend(opts = {}) {
+    const mr = !!opts.mr;
     const box = document.createElement('details');
     box.className = 'sym-legend';
     const narrow = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 520px)').matches : false;
@@ -1347,7 +1414,11 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', null, '#8a96a3', 6.5));
     item('금 육각형 = 보스', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     // Q78: 별은 u.captain — 무리마다 첫 유닛 (아군 용병단의 용병대장, 지원·적 무리의 우두머리). 뜻을 말로
-    item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
+    item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
+      ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 편 사기가 크게 떨어집니다 (부관이 서 있으면 절반)'
+      : '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
+    // MOR: ☆ = 대장이 쓰러진 뒤 지휘를 이은 사람 (부관·지휘를 잇는 기술). 서 있으면 그 편은 질서 있게 후퇴한다
+    if (mr) item('☆ = 지휘를 이음', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD, true); }, 20, '대장이 쓰러진 뒤 지휘를 이은 부관 (또는 지휘를 잇는 기술을 가진 단원). 서 있으면 사기가 바닥나도 질서 있게 후퇴합니다');
     // Q70: 금 테두리는 u.unique — 용병대장·고유 직업 영웅(muster: isCaptain || hcls)과 적의 이름 있는 장수·용사. 「고유」만으로는 대상이 안 읽혀 대상을 적는다
     item('금테 = 용병대장·영웅·적 장수', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
@@ -1376,6 +1447,7 @@ const BattleSym = (() => {
     item('대신 맞기', (c) => { c.strokeStyle = GUARD; c.lineWidth = 2; c.setLineDash([3, 2]); c.beginPath(); c.moveTo(3, 15); c.lineTo(19, 7); c.stroke(); c.setLineDash([]); });
     item('은신', (c) => { c.globalAlpha = 0.38; body(c, 'circle', 'melee', SIDE[0].shades[0]); c.globalAlpha = 1; });
     item('패주', (c) => { c.globalAlpha = 0.55; bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[1].shades[0]; c.fill(); c.globalAlpha = 1; c.setLineDash([2.5, 2.5]); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]); });
+    if (mr) item('후퇴', (c) => { c.globalAlpha = 0.7; bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.globalAlpha = 1; c.setLineDash([2.5, 2.5]); c.strokeStyle = WITHDRAW; c.lineWidth = 1.5; c.stroke(); c.setLineDash([]); });
     item('쓰러짐', (c) => { cross(c, 11, 11, 5, SIDE[0].light, 2.5); });
 
     // 4) 상태 칸 (유닛 머리 위): 테두리 하늘 = 이로움, 주황 = 해로움. ▲▼ = 오름·내림
@@ -1393,12 +1465,21 @@ const BattleSym = (() => {
     // Q70: 패주와 후퇴는 다르다 (battle.js step: 무리마다 사기 판정 → g.routed / 아군 절반이 쓰러지고 전력이 크게 밀리면 st.end 'retreat' — 아군 무리 모두 물러나 전투가 끝난다)
     const diff = document.createElement('div');
     diff.className = 'sym-legend-note sym-legend-diff';
-    diff.textContent = '패주 = 한 부대가 무너져 달아남 (나머지는 계속 싸움) · 후퇴 = 아군 전체가 물러나 전투가 끝남';
+    // MOR: 사기 규칙 전투 — 물러나는 것은 편 사기가 정한다 (체력이 아니다). 후퇴·패주는 지휘자가 남았는지로, 무너짐은 겁 없는 무리
+    diff.textContent = mr ? '후퇴 = 사기가 바닥났지만 지휘자(대장·부관)가 남아 대형을 지키며 물러남 · 패주 = 지휘자 없이 흩어져 달아남 · 무너짐 = 겁 없는 무리(보스·언데드·슬라임)가 머릿수를 잃음'
+      : '패주 = 한 부대가 무너져 달아남 (나머지는 계속 싸움) · 후퇴 = 아군 전체가 물러나 전투가 끝남';
     box.append(diff);
+    if (mr) {
+      const mor = document.createElement('div');
+      mor.className = 'sym-legend-note sym-legend-diff';
+      mor.textContent = `사기 막대 = 두 편의 전투 사기 (0~100, 체력과 따로). 끝의 숫자가 그 편 사기 · 20 이하 「흔들림」(주황 숫자) · 0이 되어 0.5초를 버티지 못하면 그 편이 물러남 · 처치가 많은 유닛일수록 사기를 크게 흔든다${opts.solo ? ' · 이번 적은 모두 겁 없는 무리라 아군 사기만 보임 (주황 눈금 = 20)' : ''}`;
+      box.append(mor);
+    }
     // Q78: 판 위 머리띠 — 숫자는 지금 싸우는 인원 (0이어도 전멸이 아닐 수 있다), 막대는 양쪽 남은 체력 (승패 예측 아님)
     const head = document.createElement('div');
     head.className = 'sym-legend-note sym-legend-diff';
-    head.textContent = '머리띠 「아군 n/m」 = 지금 싸우는 인원 (쓰러지거나 패주·후퇴한 인원은 빠짐 — 옆에 후퇴·패주·전멸) · 가운데 막대 = 양쪽 남은 체력 (승패 예측 아님)';
+    head.textContent = mr ? `머리띠 「아군 n/m」 = 지금 싸우는 인원 (쓰러지거나 물러난 인원은 빠짐 — 옆에 후퇴·패주·전멸·시간 끝·무너짐) · 가운데 막대 = ${opts.solo ? '아군 사기' : '양쪽 사기'}`
+      : '머리띠 「아군 n/m」 = 지금 싸우는 인원 (쓰러지거나 패주·후퇴한 인원은 빠짐 — 옆에 후퇴·패주·전멸) · 가운데 막대 = 양쪽 남은 체력 (승패 예측 아님)';
     box.append(head);
     return box;
   }

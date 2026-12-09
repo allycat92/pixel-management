@@ -232,7 +232,7 @@
     // L13: 열 수 없으면 까닭을 단추 옆에 (Game.feastBlock — 연회와 같은 조건. 쿨다운은 단추 글에 남은 날)
     const feastNo = Game.feastBlock();
     const feast = el('button', { class: 'btn small guard', disabled: feastNo ? 'disabled' : null, 'aria-describedby': feastNo && Game.feastReady() ? 'feast-why' : null,
-      title: '길드에 있는 단원 사기 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
+      title: '길드에 있는 단원 의욕 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
     const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : null;
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();

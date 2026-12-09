@@ -626,17 +626,17 @@ body.has-nudge #app { padding-bottom: 80px; }
 .troops { display: flex; flex-direction: column; gap: 2px; }
 .troops-title { font-weight: bold; color: var(--gold); }
 .troops.side-enemy .troops-title { color: var(--bad); }
-.troop { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 30px; gap: 4px; align-items: center; }
+.troop { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 36px; gap: 4px; align-items: center; }
 .troop-sw { width: 8px; height: 8px; border: 1px solid var(--shadow); }
 .troop-name { word-break: keep-all; }
 @media (max-width: 520px) {
-  .troop { grid-template-columns: 8px minmax(0, 1fr) 22px 23px; }
+  .troop { grid-template-columns: 8px minmax(0, 1fr) 22px 34px; }   /* 「무너짐」(사기 규칙) 이 한 줄에 */
 }
 .troop.mine .troop-name { color: var(--gold); }
 .troop-bar { height: 4px; background: #4a2a2a; position: relative; }
 .troop-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7ed37e; transition: width .2s; }
 .troops.side-enemy .troop-bar i { background: #ef6a6a; }
-.troop-cnt { text-align: right; }
+.troop-cnt { text-align: right; white-space: nowrap; }
 .battle-ticker { flex: 1 1 0; min-width: 0; align-self: center; max-height: 26px; overflow: hidden; font-size: 11px; line-height: 13px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; }
 .battle-ticker div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 좁은 화면: 단추 옆 자리가 좁아 가장 새 소식 하나를 두 줄까지 */
@@ -864,7 +864,7 @@ body.has-nudge #app { padding-bottom: 80px; }
 @media (max-width: 640px) {
   .company-grid, .faction-grid { grid-template-columns: 1fr; }
   .mtags { max-width: 45%; }
-  /* Q67: 「피로 양호」·「사기 보통」 글자가 길어져, 좁은 화면에서는 꼬리표를 세로로 쌓아 이름·직업 칸을 넓게 둔다 */
+  /* Q67: 「피로 양호」·「의욕 보통」 글자가 길어져, 좁은 화면에서는 꼬리표를 세로로 쌓아 이름·직업 칸을 넓게 둔다 */
   .mtags { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
 }
 .q-counterspy { background: #4a4a6a; }

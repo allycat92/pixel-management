@@ -144,32 +144,44 @@ const Morale = (() => {
     if (!real) return 0;
     S.P[side] = np;
     S.log.push({ t: +st.t.toFixed(2), s: side, d: real, c: cause, p: np });
+    // 알림 줄 (보이기만 — st.events 는 기록·해시 밖). good: 우리 쪽에서 보아 좋은 소식인가 (소식 줄 색)
+    const good = (side === 0) === (real > 0);
     if (real > 0 && S.hold[side] != null) {
       S.hold[side] = null;
-      note(st, side, `${SIDE[side]} 사기 바닥에서 버텨 냈다 (${np})`, true);
+      note(st, side, `${SIDE[side]} 사기 바닥에서 버텨 냈다 (${num(np)})`, true, good);
     } else if (np <= 0 && S.hold[side] == null) {
       S.hold[side] = st.t;
-      note(st, side, `${SIDE[side]} 사기 바닥…`, true);
+      note(st, side, `${SIDE[side]} 사기 바닥…`, true, good);
     } else {
       const cross = (p > M.WAVER && np <= M.WAVER) || (p <= 0) !== (np <= 0);
-      if (Math.abs(real) >= M.NOTE[0] || cross) note(st, side, `${causeText(cause)} — ${SIDE[side]} 사기 ${real > 0 ? '+' : '−'}${Math.abs(real)} → ${np}${cross && np <= M.WAVER && np > 0 ? ' (흔들림)' : ''}`, cross);
+      if (Math.abs(real) >= M.NOTE[0] || cross) note(st, side, `${causeText(cause, side, real)} — ${SIDE[side]} 사기 ${real > 0 ? '+' : '−'}${num(Math.abs(real))} → ${num(np)}${cross && np <= M.WAVER && np > 0 ? ' (흔들림)' : ''}`, cross, good);
     }
     return real;
   }
-  function note(st, side, text, force) {
+  function note(st, side, text, force, good) {
     const S = st.mor;
     if (!force && st.t - S.note[side] < K().NOTE[1]) return;
     S.note[side] = st.t;
-    st.events.push({ t: st.t, kind: 'mor', side, text, p: S.P.slice() });
+    st.events.push({ t: st.t, kind: 'mor', side, text, p: S.P.slice(), ...(good != null ? { good } : {}) });
   }
-  // 원인 (rec.mlog 의 c) → 보이는 글
-  function causeText(c) {
+  // 보이는 사기 숫자 (0.1 단위 값을 정수로, 0 보다 크면 적어도 1 — 「0」은 바닥일 때만). 화면·보고서가 같이 쓴다
+  const num = (v) => (v > 0 && v < 1 ? 1 : Math.round(v));
+  // 원인 (rec.mlog 의 c) → 보이는 글 (알림 줄·결과 보고서). 이름이 있으면 이름까지 (「철검단 대장 쓰러짐」「학살자 고블린 왕 쓰러짐」).
+  // side·d (있으면): 그 변화를 받은 편과 크기 — 상대 편에서 일어난 일로 오른 사기(적이 쓰러져 아군 +)는 「적 …」, 상대가 건 것(함성·군세 통솔·포효)은 「적의 …」로 읽히게
+  const OPP_FALL = { down: 1, capt: 1, slayer: 1, boss: 1, fearless: 1 }, OPP_DID = { shout: 1, warlord: 1, roar: 1 };
+  function causeText(c, side, d) {
     if (!c) return '';
-    const [k, a] = c.split(':');
-    const T = { down: '쓰러짐', capt: '대장 쓰러짐', slayer: `학살자 ${a || ''} 쓰러짐`, kill: '처치', boss: '보스 쓰러짐', bossSide: '보스를 잃음', fearless: '겁 없는 무리 무너짐',
-      betray: '배신', lone: '마지막 한 명이 물러남', revive: '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
+    const i = c.indexOf(':'), k = i < 0 ? c : c.slice(0, i), a = i < 0 ? '' : c.slice(i + 1);
+    const j = (w, x, y) => (typeof josa === 'function' ? josa(w, x, y) : x);
+    const T = { down: a ? `${a} 쓰러짐` : '한 명 쓰러짐', capt: a ? `${a} 대장 쓰러짐` : '대장 쓰러짐', slayer: `학살자 ${a ? `${a} ` : ''}쓰러짐`, kill: '처치',
+      boss: a ? `보스 ${a} 쓰러짐` : '보스 쓰러짐', bossSide: a ? `보스 ${a}${j(a, '을', '를')} 잃음` : '보스를 잃음', fearless: '겁 없는 무리 무너짐',
+      betray: '배신', lone: '마지막 한 명이 물러남', revive: a ? `${a} 다시 일어섬` : '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
       warlord: '군세 통솔', zeal: '처치의 기세', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
-    return T[k] || k;
+    const t = T[k] || k;
+    if (side !== 0 && side !== 1 || !d) return t;
+    if (d > 0 && OPP_FALL[k]) return `${SIDE[1 - side]} ${t}`;
+    if (d < 0 && OPP_DID[k]) return `${SIDE[1 - side]}의 ${t}`;
+    return t;
   }
 
   // 한 명이 쓰러졌다 (damage 의 처치 자리, src.kills 를 올린 뒤). v: 쓰러진 유닛, src: 쓰러뜨린 유닛 (없을 수 있다)
@@ -204,8 +216,13 @@ const Morale = (() => {
       const g = v.g, [a, b] = g.mmain ? M.CAPT : M.CAPT2;
       // 지휘를 이을 사람 (기사단 전법): g.heir 는 다음 tick 에 정해지므로 여기서 직접 찾는다
       const heir = g.units.some((q) => q !== v && q.alive && !q.fled && q.pv && q.pv.succeed);
-      const aide = g.units.some((q) => q !== v && q.aide && q.alive && !q.fled);
+      const aideU = g.units.find((q) => q !== v && q.aide && q.alive && !q.fled), aide = !!aideU;
       const k = heir ? 0 : aide ? M.CAPT_AIDE : 1;
+      // ☆ 부관이 지휘를 잇는다 (소식 줄 — 보이기만. 기호 보기는 대장이 쓰러진 무리의 부관 별을 ☆ 로 그린다)
+      if (!heir && aideU) {
+        const who = `${vs === 1 ? '적 ' : ''}부관${aideU.named ? ` ${aideU.named}${josaOf(aideU.named)}` : '이'}`;
+        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1, text: `${who} 지휘를 잇는다` });
+      }
       if (k) {
         let loyal = 0;
         for (const u of st.units) if (u.side === vs && standing(u) && u.mtag && u.mtag.loyal) loyal++;
@@ -411,5 +428,5 @@ const Morale = (() => {
   const ultText = (key) => (on() && typeof MORALE_TEXT !== 'undefined' && MORALE_TEXT.ult[key]) || null;
   const traitText = (key) => (on() && typeof MORALE_TEXT !== 'undefined' && MORALE_TEXT.trait[key]) || null;
 
-  return { FEARLESS, CRY, on, fearless, weightOf, kindOf, prep, init, change, down, revive, dawn, ult, cry, hits, betray, tick, commander, recordOf, fullLog, causeText, passiveText, ultText, traitText };
+  return { FEARLESS, CRY, on, fearless, weightOf, kindOf, prep, init, change, down, revive, dawn, ult, cry, hits, betray, tick, commander, recordOf, fullLog, causeText, num, passiveText, ultText, traitText };
 })();

@@ -528,12 +528,12 @@ const UI = (() => {
   // 전투 판정 모드의 화면 눈금 (js/battle.js SHOW_K). 표시 전용
   const showK = () => (typeof Battle !== 'undefined' && Battle.SHOW_K) || 10;
 
-  // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「사기 보통」 (숫자는 title, 단원 상세에 막대)
+  // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「의욕 보통」 (숫자는 title, 단원 상세에 막대)
   function condTags(m) {
     const ms = Game.moraleState(m), fs = Game.fatigueState(m);
     return [
       el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: `피로 ${fs.label}` }),
-      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `사기 ${ms.label}` }),
+      el('span', { class: `cond ${ms.cls}`, title: `의욕 ${m.morale}/100`, text: `의욕 ${ms.label}` }),
     ];
   }
 
@@ -544,11 +544,12 @@ const UI = (() => {
       el('div', { class: 'bar thin cond-bar' }, el('div', { class: `bar-fill ${fs.cls}`, style: `width:${m.fatigue}%` })),
       // Q82: 단원 줄의 피로 칩은 탭하면 줄(이 상세)이 열리므로, 처음 하는 사람용 피로 풀이는 여기 「?」 로
       el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
-      el('span', { class: 'muted', text: '사기' }),
-      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `${ms.label} ${m.morale}` }));
+      el('span', { class: 'muted', text: '의욕' }),
+      // MOR 8: 「사기」→「의욕」 이름 바꿈의 풀이 (전투 사기와 다른 값) — 피로처럼 「?」
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${ms.cls}`, title: `의욕 ${m.morale}/100`, text: `${ms.label} ${m.morale}` }), tipMark(glossTip('morale'), '의욕 설명')));
   }
 
-  // 전투 능력치 (js/stats.js): 능력치·장비에 개인 컨디션(특성 × 사기 × 피로)을 곱한 체력·공격, 그리고 방어.
+  // 전투 능력치 (js/stats.js): 능력치·장비에 개인 컨디션(특성 × 의욕 × 피로)을 곱한 체력·공격, 그리고 방어.
   // 전우·지휘·의뢰 적성은 출격할 때 더해진다.
   // 전투 판정 모드: 전투 화면의 피해 숫자와 같은 눈금(×Battle.SHOW_K)으로 보여 준다 (저장·계산 값은 그대로)
   function battleLine(m) {
@@ -559,7 +560,7 @@ const UI = (() => {
       el('span', { class: 'bs-title', text: '전투' }),
       num(bm ? '전투 체력' : '체력', sh.hp), num('공격', sh.atk), num('방어', sh.def),
       el('span', { class: `chip cond-chip ${sh.mul > 1.001 ? 'good' : sh.mul < 0.999 ? 'bad' : ''}`,
-        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 사기 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
+        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 의욕 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
   }
 
   function equipRow(m) {
@@ -1422,6 +1423,48 @@ const UI = (() => {
     return line ? `전환점: ${line}` : null;
   }
 
+  // ───────── MOR: 사기 규칙 전투의 결과 보고 (docs/plans/2026-12-09_morale.md 「화면」 보고서) ─────────
+  // 전투 판정은 기록(r.battle — mr·end·how·mlog·mor·wd), 굴림 판(r.mr)은 재생(r.replayMor, Battle.rollMor). 옛 보고서·옛 규칙 전투는 null (옛 줄 그대로)
+  function morOf(r) {
+    if (typeof Morale === 'undefined') return null;
+    const b = r.battle;
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], t: b.t, winner: b.winner } : null;
+    if (!r.mr) return null;
+    try { return r.replayMor || (typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
+  }
+  const morSec = (t) => `${Math.max(1, Math.round(t))}초`;
+  const morCause = (x) => `${Morale.causeText(x.c, x.s, x.d)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
+  // 까닭 줄: 어떻게 끝났나 + 그 편 사기를 가장 크게 깎은 사건 둘 (진 판은 아군, 이긴 판은 적). 예: 「아군 사기가 바닥나 질서 있게 물러났습니다 (17초) — 철검단 대장 쓰러짐 −12 · 학살자 고블린 왕 쓰러짐 −9」
+  function morReason(M, good) {
+    const low = M.mor[0] <= 0;
+    const txt = good
+      ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
+        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다' : '적이 무너졌습니다'
+      : M.end === 'retreat' ? (low ? '아군 사기가 바닥나 질서 있게 물러났습니다' : '남은 아군이 질서 있게 물러났습니다')
+        : M.end === 'rout' ? (low ? '아군 사기가 바닥났고 지휘할 사람이 없어 패주했습니다' : '남은 아군이 지휘할 사람 없이 달아났습니다')
+        : M.end === 'wipe' ? '아군이 모두 쓰러졌습니다'
+        : M.end === 'time' ? '제한 시간 안에 적을 무너뜨리지 못해 질서 있게 물러났습니다' : null;
+    if (!txt) return null;
+    const side = good ? 1 : 0;
+    const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map(morCause);
+    return `${txt} (${morSec(M.t)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
+  }
+  // 사기 전환점: 가장 큰 변화 셋을 시각 순으로 (원인·편·크기)
+  function morTurn(M) {
+    const big = M.mlog.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.t - b.t).slice(0, 3).sort((a, b) => a.t - b.t);
+    if (!big.length) return null;
+    return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${Morale.causeText(x.c, x.s, x.d)})`).join(' → ')}`;
+  }
+  // 단원마다 떠난 방식 (기록의 wd — 편성 순서의 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남): 단원 id → 글
+  function morLeft(r) {
+    const b = r.battle, out = new Map();
+    if (!b || !b.mr || !b.wd || !b.spec || !b.spec.groups) return out;
+    const flat = b.spec.groups.flatMap((g) => g.units);
+    if (flat.length !== b.wd.length) return out;
+    flat.forEach((u, i) => { if (u && u.id && b.wd[i]) out.set(u.id, { o: '후퇴', r: '패주', c: '겁에 질려 달아남' }[b.wd[i]] || '후퇴'); });
+    return out;
+  }
+
   const REPORT_TITLES = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
   // D34: item — 같은 날 귀환 보고 한 창(returnsReport)의 한 항목. 첫 초점·「확인」은 그 창이 갖고, 항목 아래에는 item.foot(전투 보기 줄)을 단다
   function missionReport(r, item) {
@@ -1429,14 +1472,16 @@ const UI = (() => {
     const good = r.outcome === 'great' || r.outcome === 'success';
     const end = r.battle?.end;
     const timedOut = !good && end === 'time';
-    const reason = end === 'retreat' ? '아군이 전열을 잃고 물러났습니다.'
+    const M = morOf(r);   // MOR: 사기 규칙 전투면 까닭 줄·전환점·단원별 표시를 사기 기록으로
+    const reason = M ? morReason(M, good) : end === 'retreat' ? '아군이 전열을 잃고 물러났습니다.'
       : end === 'wipe' ? (good ? '적을 모두 쓰러뜨렸습니다.' : '아군이 모두 쓰러졌습니다.')
       : end === 'rout' ? (good ? '적이 달아났습니다.' : '아군이 패주했습니다.')
       : end === 'time' ? (good ? '아군이 제한 시간 동안 거점을 지켰습니다.' : '제한 시간 안에 적을 쓰러뜨리지 못해 패배했습니다.')
       : null;
     const c = r.quest;
     // Q78 전환점. Q91: 아직 세지 않은 판(T0 undefined)은 창을 먼저 그리고 나중에 채운다
-    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = turnLine(T);
+    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = M ? morTurn(M) : turnLine(T);
+    const left = M ? morLeft(r) : null;
     // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
     const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
     const members = el('div', { class: 'report-members' });
@@ -1483,7 +1528,9 @@ const UI = (() => {
             m.down ? el('div', { class: 'bad small', text: m.injury ? `쓰러짐 · ${injText(m)}` : '쓰러짐' })
               : m.injury ? el('div', { class: 'bad small', text: injText(m) })
               // 전투 모드: 살아서 물러난 단원 (쓰러짐과 다르다 — Q26)
-              : m.fled ? el('div', { class: 'warn small', text: '후퇴' }) : null)));
+              : m.fled ? el('div', { class: 'warn small', text: (left && left.get(m.id)) || '후퇴' }) : null,
+            // MOR: 사기 규칙 전투 — 이 전투로 바뀐 의욕 (단원마다, 특성 배율·하락 없음 효과까지 반영한 실제 변화)
+            m.dm ? el('div', { class: `small ${m.dm > 0 ? 'good' : 'bad'}`, text: `의욕 ${m.dm > 0 ? '+' : '−'}${Math.abs(m.dm)}` }) : null)));
     });
     r.ext.forEach((e) => {
       members.append(el('div', { class: `report-member ext ${e.betrayed ? 'dead' : ''}` },
@@ -1496,8 +1543,10 @@ const UI = (() => {
     const effects = effectLines(r);
     const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null;
     const turnEl = turn ? el('div', { class: 'small report-turn', text: turn })
-      : T0 === undefined ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
-    if (T0 === undefined) {
+      : T0 === undefined && !M ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
+    // MOR: 사기 전환점은 기록(mlog)에 있어 세지 않는다 — 나중에 세는 것은 머리 줄(지원군·외부 용병단 쓰러짐)만
+    if (T0 === undefined && M) { if (headEl) turnLater(r, headEl, (T1) => { headEl.textContent = battleHeadLine(r, timedOut, T1); }); }
+    else if (T0 === undefined) {
       turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
         // Q91: 채울 때 창이 들썩이지 않게 — 자리 표시는 두 줄을 미리 잡고(css .report-turn.pending), 채운 뒤에도 머리 줄+전환점 줄이
         //  그 높이보다 줄지 않게 잡아 둔다(늘어난 머리 줄만큼은 전환점 칸에서 덜어 냄). 넘칠 때만 아래가 밀린다. 글은 그대로 다 보인다
@@ -3064,11 +3113,16 @@ const UI = (() => {
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
     apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
     // CR: js/captains.js capRumorFound·capContact · js/faction.js buildBranch (지부 효과: 그 영지 의뢰 +10% — 영입 의뢰 제외 · 새 의뢰 소요 −1일 · 게시 잦음)
+    // MOR 8: 단원마다의 0~100 값(m.morale — 코드·저장 이름 그대로)의 화면 이름은 「의욕」 (주인 결정 12-09 5). js/game.js moraleState(구간·배율)·changeMorale,
+    //  js/contract.js 귀환(대성공 +6 · 성공 +2 · 실패 −6 · 대실패 −12, 질서 있게 물러나면 ×0.5), weeklyPayday(다 받은 정산 +3, 15 이하 이탈), feast(+15), nextDay(7일 넘게 쉬면 −2/일)
+    morale: (battle) => `단원마다 있는 마음가짐(0~100)입니다. 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 +3, 연회 +15입니다. 7일 넘게 쉬기만 하면 하루 −2씩 떨어지고, 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
+    // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
+    battleMorale: '전투 안에서 두 편이 하나씩 가진 0~100 값입니다. 체력과는 따로, 사건으로만 움직입니다. 아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게), 대장·보스가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. 20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. 지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다. 보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간 안에 적을 무너뜨리지 못하면 패배지만, 질서 있게 물러난 것으로 칩니다. 전투 화면 머리띠와 결과 보고에서만 보입니다.',
     capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열면 다음 날 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 보수를 올립니다(영입 의뢰는 빼고).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
   const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
-    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : '');
+    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : k === 'morale' ? `의욕(0~100): ${GLOSS.morale(Game.battleMode())}` : '');
   // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
   // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
   // Q86: 키보드로도 읽게 진짜 단추 — Tab 으로 닿고 Enter/Space 로 같은 말풍선을 열고 닫는다(TapTip: aria-expanded·aria-describedby),
@@ -3081,6 +3135,8 @@ const UI = (() => {
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion(battle)], ['장악도(0~100)', GLOSS.control()], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
+      ['의욕(0~100)', GLOSS.morale(battle)],   // MOR 8
+      battle && typeof Morale !== 'undefined' && Morale.on() ? ['전투 사기(0~100)', GLOSS.battleMorale] : null,
       s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null,
       Game.capRumorOn() ? ['대장 소문·길드 지부', GLOSS.capRumor] : null].filter(Boolean);   // CR
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
@@ -3109,7 +3165,7 @@ const UI = (() => {
           '의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.'])),
         // 유지비 = 외부 용병단 (js/company.js weeklyUpkeepTotal). 스카우팅 판 스태프 주급도 같은 정산 (js/game.js paydayTotal · staffPayday). 파산선: 전투 판정 -max(300, 한 주 단원 주급) · 예전 확률 판정 -300 (js/game.js)
         // Q79: 파산 전에도 떠난다 (js/game.js weeklyPayday 순서: 스태프(staffPayday) → 대기 중인 외부 용병단 → 집에 있는 일반 단원 주급 높은 순. 출격 중·대장은 남는다 —
-        // 대장은 사기 −25, 못 받은 주급은 m.owed 로 다음 정산에 (COST), 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
+        // 대장은 의욕 −25, 못 받은 주급은 m.owed 로 다음 정산에 (COST), 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
         el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
           // COST: 4주 계약 = 유지비 4번 (js/company.js upkeepDue), 만료일에 떠남 (출격 중이면 그 임무만 마치고)
           '외부 용병단은 4주 계약에 유지비를 4번 내고, 계약이 끝나는 날 떠납니다. 그날 출격 중이면 그 임무만 마치고 돌아와 떠납니다.',
@@ -3118,8 +3174,8 @@ const UI = (() => {
           '출격 중인 용병단과 용병대장은 떠나지 않습니다. 대장은 크게 실망하고, 못 받은 주급은 다음 정산에 함께 냅니다. 남은 금액은 빚이 됩니다.',
           // L14: 유예는 패배한 귀환 때 GRACE_DAYS 일, 새 유예는 GRACE_EVERY 일에 한 번 (js/contract.js) · 일반 단원 주급만 미룬다 (js/game.js weeklyPayday)
           battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
-          // L14: 사기 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 사기 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
-          `사기가 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
+          // L14: 의욕 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 의욕(m.morale) 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
+          `의욕이 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
           battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다. 대장에게 미룬 주급도 빚으로 칩니다.' : '금화가 -300 아래로 떨어지면 파산합니다. 대장에게 미룬 주급도 빚으로 칩니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)

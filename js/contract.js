@@ -899,7 +899,9 @@ Object.assign(Game, {
         if (f.fate === 1 && outcome === 'disaster') inj = injEff = 1;
         let dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
         if (!won && (fought.rec.end === 'retreat' || (fought.spec.mr && fought.rec.end === 'time'))) dm = Math.round(dm * KB.RETREAT_MORALE);   // 질서 있게 물러났다 (대참사도: 남은 수습이 데리고 물러났다). MOR: 사기 규칙 전투의 시간 끝도
+        const mo0 = m.morale;
         if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
+        if (fought.spec.mr) r.dm = m.morale - (mo0 ?? 65);   // MOR: 보고서의 단원별 「의욕 −3」 (보이기만 — 사기 규칙 전투의 보고서에만 적는다)
         if (saved) inj = injEff = 1;   // 의무실이 살린 단원: 반드시 다친다 (공용 난수는 쓰지 않는다 — 위)
         if (inj > 0) {
           // 공용 난수는 옛 부상 굴림과 그 굴림이 열던 기간 굴림 자리에만 소비한다.
