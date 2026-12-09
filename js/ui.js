@@ -337,6 +337,7 @@ const UI = (() => {
           b.classList.add('primary');
           b.replaceChildren(icon('coin'), ` ${cost} 내고 단련 — 한 번 더 누르기`);
           b.setAttribute('aria-describedby', id);
+          armWait(b, 400);   // Q86
           return;
         }
         if (performance.now() - armedAt < 400) return;   // 두 번 빠르게 누른 탭(더블 탭)으로 확인을 건너뛰지 않게
@@ -348,6 +349,14 @@ const UI = (() => {
   // Q85: 두 번 눌러 확정하는 단추 (갈림길 「맞이하기」·「보내고 시험 받기」, 봉인의 속삭임 갈래, 승급). 첫 누름은 글자만 바꾸고(armedLabel),
   //  그 뒤 ARM_MS 안에 온 누름(두 번 빠르게 누른 탭·더블 클릭)은 버린다 — 단련·외부 계약과 같은 400ms. 다시 그리면 처음 상태. 규칙·상태는 그대로
   const ARM_MS = 400;
+  // Q86: 두 번 눌러 확정하는 단추·확인 창 「확인」의 짧은 대기(ms)를 보인다 — 그동안 흐리고(.arming) 아래 가는 줄이 차오르며, 화면 읽기에는 aria-disabled.
+  //  누르기를 실제로 막는 것은 각 단추의 시간 검사 그대로 (이것은 보이기만 — 규칙·상태는 그대로)
+  function armWait(b, ms) {
+    b.classList.add('arming');
+    b.style.setProperty('--arm-ms', `${ms}ms`);
+    b.setAttribute('aria-disabled', 'true');
+    setTimeout(() => { b.classList.remove('arming'); b.removeAttribute('aria-disabled'); }, ms);
+  }
   function armButton(attrs, label, armedLabel, act, armedClass = 'primary') {
     let armedAt = 0;
     const b = el('button', { type: 'button', ...attrs, onclick: () => {
@@ -356,6 +365,7 @@ const UI = (() => {
         b.replaceChildren(...[].concat(armedLabel));
         if (armedClass === 'danger') b.classList.remove('primary');
         b.classList.add(armedClass);
+        armWait(b, ARM_MS);   // Q86: 두 번째 누름을 받기까지의 짧은 대기를 보인다
         return;
       }
       if (performance.now() - armedAt < ARM_MS) return;
@@ -512,7 +522,7 @@ const UI = (() => {
       el('span', { class: 'muted', text: '피로' }),
       el('div', { class: 'bar thin cond-bar' }, el('div', { class: `bar-fill ${fs.cls}`, style: `width:${m.fatigue}%` })),
       // Q82: 단원 줄의 피로 칩은 탭하면 줄(이 상세)이 열리므로, 처음 하는 사람용 피로 풀이는 여기 「?」 로
-      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }), tipMark(glossTip('fatigue'))),
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
       el('span', { class: 'muted', text: '사기' }),
       el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `${ms.label} ${m.morale}` }));
   }
@@ -788,8 +798,9 @@ const UI = (() => {
         itemIcon('herb', 0), ` 약초 (${s.herbs})`));
     }
     if (m.status !== 'quest') {
-      if (Game.canPromote(m) || Game.canMaster(m)) actions.push(el('button', { class: 'btn small primary', text: Game.canMaster(m) ? '최상급 승급' : '승급', onclick: () => openPromote(m.id) }));
-      else if (!Game.isCaptain(m) && !m.hcls) actions.push(el('button', { class: 'btn small', text: '직업 계통', onclick: () => openPromote(m.id) }));
+      // Q86: 승급·직업 계통은 창만 여는 단추지만 .guard — 414 에서 아래 줄 「해고」 옆 빈 자리 탭이 위 단추로 보정되어 엉뚱한 창이 열렸다
+      if (Game.canPromote(m) || Game.canMaster(m)) actions.push(el('button', { class: 'btn small primary guard', text: Game.canMaster(m) ? '최상급 승급' : '승급', onclick: () => openPromote(m.id) }));
+      else if (!Game.isCaptain(m) && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '장비', onclick: () => openEquip(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '이동', onclick: () => openTransfer(m.id) }));
       actions.push(el('button', { class: 'btn small danger guard', text: '해고',
@@ -1944,12 +1955,14 @@ const UI = (() => {
 
     const hudGrid = $('#guild-hud-grid');
     if (hudGrid) {
-      const hudCard = (label, val, sub, cls, targetTab, ic, tip) => el('button', {
-        type: 'button', class: `hud-stat ${cls || ''}`, onclick: () => setTab(targetTab),
-      }, el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label }),
-        tip && tip !== sub ? tipMark(tip) : null),   // Q82: 카드를 탭하면 탭 이동 — 덧붙인 풀이(정산 추정)는 「?」 로 읽는다
-        el('div', { class: 'hud-stat-val', text: val }),
-        el('div', { class: 'hud-stat-sub', title: tip || sub, text: sub }));
+      // Q82: 카드를 탭하면 탭 이동 — 덧붙인 풀이(정산 추정)는 「?」 로 읽는다.
+      // Q86: 「?」 가 Tab 으로 닿는 단추라 카드 단추 안에 넣지 않는다 — 카드 칸(.hud-stat) 안에 카드 단추와 「?」 를 나란히, 「?」 는 오른쪽 위 구석
+      const hudCard = (label, val, sub, cls, targetTab, ic, tip) => el('div', { class: `hud-stat ${cls || ''}` },
+        el('button', { type: 'button', class: 'hud-stat-btn', onclick: () => setTab(targetTab) },
+          el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label })),
+          el('div', { class: 'hud-stat-val', text: val }),
+          el('div', { class: 'hud-stat-sub', title: tip || sub, text: sub })),
+        tip && tip !== sub ? tipMark(tip, `${label} 설명`) : null);
       if (!snap) {
         hudGrid.replaceChildren(
           hudCard('용병단 현황', '전투 보고 대기', '전투가 끝나면 갱신됩니다', 'info', 'companies', uiIcon('crown', 15, '', '♛')),
@@ -2039,7 +2052,8 @@ const UI = (() => {
 
   // ───────── 키보드 초점 ─────────
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  const focusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((e) => e.getClientRects().length && !e.closest('.hidden'));
+  // Q86: tabindex=-1 단추(출격 카드의 고르지 않은 카드 「?」 — 라디오처럼 Tab 정지점은 하나)는 Tab 순환에서 뺀다
+  const focusables = (root) => [...root.querySelectorAll(FOCUSABLE)].filter((e) => e.tabIndex >= 0 && e.getClientRects().length && !e.closest('.hidden'));
   // Q69: 다시 그린 뒤 초점을 돌려줄 자리에는 접기 머리(<summary>)도 넣는다 — 접수대 용병대장 접기(cap-fold)는 펼치고 접을 때마다 탭을 다시 그려
   // 초점이 BODY 로 빠졌고, 그다음 Space 가 「다음 날」이 되었다. 창 안의 첫 초점·Tab 가두기(focusables)는 그대로
   const restorables = (root) => [...root.querySelectorAll(`${FOCUSABLE}, summary`)].filter((e) => e.getClientRects().length && !e.closest('.hidden'));
@@ -2144,8 +2158,16 @@ const UI = (() => {
     }
     (explicit || list[0] || body).focus({ preventScroll: true });
   }
+  // Q86: 창이 닫힌 직후 KEY_GAP 안의 키보드 「다음 날」(빈 자리 Space·다음 날 단추의 Enter/Space)은 버린다 —
+  //  창 안에서 누른 키(첫 대장 「…과 시작한다」 Space 뒤 70ms 의 Space)가 닫힌 창 뒤의 날짜 넘김이 되지 않게
+  const KEY_GAP = 350;
+  let modalClosedAt = -Infinity;
+  let keyHeld = { at: -Infinity, repeat: false };   // 마지막 keydown: 처음 눌린 때(반복이 아닌 keydown)와 지금 것이 자동 반복인지
+  // 방금 창이 닫혔거나, 지금 키가 창이 닫히기 전부터 누르고 있던 키의 자동 반복이다
+  const justClosed = () => performance.now() - modalClosedAt < KEY_GAP || (keyHeld.repeat && keyHeld.at < modalClosedAt);
   function hideModal() {
     if (staleLock) return null;
+    if (modalOpen) modalClosedAt = performance.now();   // 실제로 열려 있던 창을 닫을 때만 (이미 닫힌 뒤의 closeModal 은 세지 않는다)
     modalOpen = false;
     $('#modal').classList.add('hidden');
     const d = opener;
@@ -2158,21 +2180,33 @@ const UI = (() => {
     if (staleLock) return;
     const d = hideModal();
     render();
-    if (!modalOpen) restoreFocus(d);
+    if (!modalOpen) { restoreFocus(d); focusFallback(); }
+  }
+  // Q86: 여는 컨트롤 없이 뜬 창(첫 대장 고르기·하루 넘기기 뒤 보고)을 키보드로 닫아 초점이 BODY 로 빠졌다 — 보이는 다음 조작(첫 의뢰 고르기, 없으면 다음 날)에 둔다.
+  //  마우스·손가락으로 닫았을 때는 그대로 (빈 자리 Space = 다음 날은 Q69 그대로)
+  function focusFallback() {
+    if (!byKeyboard || modalOpen) return;
+    const a = document.activeElement;   // 닫힌 창 안의 단추는 아직 activeElement 로 남아 있을 수 있다 (곧 BODY)
+    if (a && a !== document.body && a.isConnected && !$('#modal').contains(a) && a.getClientRects().length) return;
+    const to = ['#first-contract', '#next-day'].map((q) => $(q)).find((b) => b && !b.hidden && !b.disabled && b.getClientRects().length);
+    if (to) { to.focus({ preventScroll: true }); focusDropped = false; }
   }
 
   // Q85: 창이 열린 뒤 CONFIRM_MS 안의 「확인」은 버린다 — 여는 단추(해고·맞이하기·준비금·판매 …)를 두 번 빠르게 누른 탭이 확인까지 넘어가지 않게
+  //  Q86: 그동안 「확인」은 흐리게(.arming, aria-disabled) 아래 줄이 차오르다 누를 수 있게 된다 (armWait) — 첫 Enter 가 왜 안 먹었는지 보이게
   const CONFIRM_MS = 350;
   function confirmBox(text, onYes) {
     const openedAt = performance.now();
+    const yes = el('button', { class: 'btn danger guard', text: '확인', onclick: () => {
+      if (staleLock || performance.now() - openedAt < CONFIRM_MS) return;
+      const d = hideModal(); onYes(); render(); if (!modalOpen) { restoreFocus(d); focusFallback(); }
+    } });
     openModal(el('div', {},
       el('p', { text }),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: closeModal }),
-        el('button', { class: 'btn danger guard', text: '확인', onclick: () => {
-          if (staleLock || performance.now() - openedAt < CONFIRM_MS) return;
-          const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d);
-        } }))));
+        yes)));
+    armWait(yes, CONFIRM_MS);
   }
 
   // Q69: 같은 저장을 연 다른 탭이 저장했다 (js/game.js markTabStale — storage 이벤트, 또는 이 탭이 저장하려다 원문이 바뀐 것을 봄).
@@ -2282,6 +2316,8 @@ const UI = (() => {
     const ROLES = new Set(['button', 'link', 'tab', 'checkbox', 'radio', 'switch', 'menuitem', 'option', 'slider']);
     const HOLD_MS = 450, SLOP = 10;
     let tip = null, anchor = null, watch = 0;
+    let lastPt = null;          // Q86: 마지막 touchstart 의 손가락 자리 (브라우저 터치 보정 전)
+    let byKey = false;          // Q86: 「?」 단추를 키보드(Enter/Space — click detail 0)로 열었다 — 스크롤에 닫지 않고 따라간다
     let lastTouch = -1e9;       // 마지막 손가락 접촉 시각 (pointerType 이 없는 브라우저에서 click 이 터치인지 가린다)
     let press = null;           // 길게 누르기 대기 {timer, x, y, fired}
     let swallowUntil = 0;       // 길게 누른 뒤 따라오는 click·contextmenu 를 삼킨다
@@ -2293,6 +2329,11 @@ const UI = (() => {
     const isControl = (n) => isNative(n) || ROLES.has(n.getAttribute('role')) || clickables.has(n)
       || (n.hasAttribute('tabindex') && n.tabIndex >= 0) || n.isContentEditable || CARDS.some((c) => n.classList.contains(c));
     // 「?」 표시 (UI.h.tipMark): 누르면 말풍선만 — 둘러싼 카드는 동작하지 않는다
+    // 「?」 의 누르는 자리 = 보이는 동그라미 + ::after 둘레 (css .tip-q::after inset, 출격 카드는 아래쪽이 좁다) + 소수점 0.5px
+    const onMark = (m, pt) => {
+      const r = m.getBoundingClientRect(), a = getComputedStyle(m, '::after'), out = (k) => Math.max(0, -(parseFloat(a[k]) || 0)) + 0.5;
+      return pt.x >= r.left - out('left') && pt.x <= r.right + out('right') && pt.y >= r.top - out('top') && pt.y <= r.bottom + out('bottom');
+    };
     const markOf = (target) => { const n = target && (target.nodeType === 1 ? target : target.parentElement); const m = n && n.closest && n.closest('.tip-q'); return m && titleOf(m) ? m : null; };
     // 누른 곳에서 위로: 가장 가까운 title 요소(t)와 그 깊이, 가장 가까운 조작 요소(ctrl)와 그 깊이, 위쪽 어딘가의 기본 컨트롤(native)
     function locate(target) {
@@ -2327,10 +2368,13 @@ const UI = (() => {
       tip.style.left = `${Math.round(left)}px`;
       tip.style.top = `${Math.round(top)}px`;
     }
+    const isMark = (n) => !!(n && n.classList && n.classList.contains('tip-q'));
     function hide() {
       if (watch) { clearInterval(watch); watch = 0; }
       if (tip) tip.remove();
-      tip = null; anchor = null;
+      // Q86: 「?」 단추의 열림 표시·말풍선 연결을 거둔다
+      if (isMark(anchor)) { anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-describedby'); }
+      tip = null; anchor = null; byKey = false;
     }
     function show(n) {
       const text = titleOf(n);
@@ -2338,9 +2382,11 @@ const UI = (() => {
       if (!text) return;
       tip = document.createElement('div');
       tip.className = 'tap-tip';
+      tip.id = 'tap-tip';
       tip.setAttribute('role', 'tooltip');
       tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
       anchor = n;
+      if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', tip.id); }
       document.body.append(tip);
       place();
       // 다시 그리기로 기준 요소가 사라지거나 가려지면 닫는다 (전투 화면처럼 계속 바뀌는 곳, 닫힌 창)
@@ -2351,6 +2397,8 @@ const UI = (() => {
     function onTouchStart(e) {
       lastTouch = now();
       swallowUntil = 0;   // 앞 누르기의 click 은 이미 지나갔다 — 새 탭을 삼키지 않는다
+      const t0 = e.changedTouches && e.changedTouches[0];
+      lastPt = t0 ? { x: t0.clientX, y: t0.clientY } : null;
       const target = e.target;
       if (tip && !(anchor && anchor.contains(target)) && !tip.contains(target)) hide();
       cancelPress();
@@ -2397,7 +2445,16 @@ const UI = (() => {
       const mark = markOf(e.target);
       if (mark) {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        if (anchor === mark) hide(); else show(mark);
+        // Q86: 「?」 가 진짜 단추가 되어 Chromium 터치 보정이 그 옆 카드 글(결속도 줄)의 탭까지 「?」 로 끌어온다.
+        //  손가락이 「?」 의 누르는 자리(보이는 20px + 둘레 6px — css .tip-q::after) 밖에서 닿았으면 둘러싼 카드(출격 카드·HUD 카드)를 누른 것으로 넘긴다
+        if (e.detail !== 0 && isTouchClick(e) && lastPt && !onMark(mark, lastPt)) {
+          if (tip) hide();
+          const host = mark.parentElement && (mark.parentElement.closest('.pick') || mark.parentElement.querySelector(':scope > .hud-stat-btn'));
+          if (host) host.click();
+          else { const u = document.elementFromPoint(lastPt.x, lastPt.y), loc = u && !mark.contains(u) && locate(u); if (loc && loc.t && !loc.ctrl) show(loc.t); }   // 둘러싼 카드가 없으면(용병 상세 피로 글 등) 손가락 아래 글의 풀이를 그대로 띄운다
+          return;
+        }
+        if (anchor === mark) hide(); else { show(mark); byKey = e.detail === 0; }
         return;
       }
       if (!isTouchClick(e)) return;
@@ -2421,9 +2478,19 @@ const UI = (() => {
         if ((press && press.fired) || now() < swallowUntil) e.preventDefault();
       }, true);
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && tip) { hide(); e.stopPropagation(); }
+        if (e.key === 'Escape' && tip) {
+          // Q86: 「?」 단추로 연 말풍선은 닫고 초점을 그 단추에 둔다 (창은 닫지 않는다)
+          const mark = isMark(anchor) && anchor.isConnected ? anchor : null;
+          hide(); e.stopPropagation();
+          if (mark && document.activeElement !== mark) mark.focus({ preventScroll: true });
+        }
       }, true);
-      document.addEventListener('scroll', () => { if (tip) hide(); }, { capture: true, passive: true });
+      // Q86: 키보드로 연 말풍선은 초점이 「?」 단추를 떠나면(Tab 등) 닫는다
+      document.addEventListener('focusout', (e) => {
+        if (tip && isMark(anchor) && e.target === anchor && !(e.relatedTarget && tip.contains(e.relatedTarget))) hide();
+      });
+      // Q86: 키보드로 연 「?」 말풍선은 초점이 그 단추에 있는 동안 스크롤(초점 이동·방향키의 부드러운 스크롤)에 닫지 않고 자리만 옮긴다
+      document.addEventListener('scroll', () => { if (tip) { if (byKey && document.activeElement === anchor) place(); else hide(); } }, { capture: true, passive: true });
       window.addEventListener('resize', () => { if (tip) hide(); });
     }
     return { init, hide, isOpen: () => !!tip };
@@ -2479,6 +2546,7 @@ const UI = (() => {
     let dayAt = -Infinity;
     const dayStep = (fn) => (e) => {
       if (modalOpen) return;
+      if (e && e.detail === 0 && justClosed()) return;   // Q86: 창을 닫은 키가 이어서 다음 날을 누르지 않게 (키보드 click 은 detail 0)
       const t = performance.now();
       if (e && e.pointerType === 'touch' && t - dayAt < DAY_MS) return;
       dayAt = t; fn();
@@ -2487,7 +2555,7 @@ const UI = (() => {
     const dlChip = $('#deadline-chip');   // Q79: 영입 과제 마감 임박 → 접수대의 그 대장 카드
     if (dlChip) dlChip.addEventListener('click', () => { if (!modalOpen && dlChip.dataset.cap && nav.captain) nav.captain(dlChip.dataset.cap); });
     $('#skip-day').addEventListener('click', dayStep(() => Game.skipToReturn()));
-    $('#first-contract').addEventListener('click', () => { if (!modalOpen) nav.jump('contracts', []); });   // Q67
+    $('#first-contract').addEventListener('click', (e) => { if (!modalOpen && !(e.detail === 0 && justClosed())) nav.jump('contracts', []); });   // Q67
     $('#menu-btn').addEventListener('click', openMenu);
     $('#modal').addEventListener('click', (e) => {
       if (e.target.id === 'modal' && !$('#modal').dataset.sticky) closeModal();
@@ -2502,11 +2570,12 @@ const UI = (() => {
       // 그 컨트롤을 다시 누르려던 것이므로 날을 넘기지 않는다 — 사람이 화면을 누르거나 Tab 으로 다른 곳을 고르면 풀린다
       if (e.key === ' ' && !modalOpen && e.target === document.body) {
         e.preventDefault();
+        if (justClosed()) return;   // Q86: 방금 닫은 창의 키(또는 그때부터 누르고 있는 키의 반복)는 날짜를 넘기지 않는다
         if (focusDropped) { focusDropped = false; toast('화면이 다시 그려져 이번 Space로는 날을 넘기지 않았습니다. 한 번 더 누르면 다음 날입니다.'); return; }
         Game.nextDay();
       }
     });
-    document.addEventListener('keydown', () => { byKeyboard = true; }, true);
+    document.addEventListener('keydown', (e) => { byKeyboard = true; keyHeld = { at: e.repeat ? keyHeld.at : performance.now(), repeat: !!e.repeat }; }, true);
     document.addEventListener('focusin', () => { focusDropped = false; });
     document.addEventListener('pointerdown', () => { byKeyboard = false; focusDropped = false; }, true);
     // Q69: 다른 탭이 같은 저장을 진행하면 알림 (js/main.js storage 이벤트 → Game.markTabStale). 이미 표시된 채로 왔으면 바로
@@ -2641,8 +2710,13 @@ const UI = (() => {
     : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : '');
   // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
   // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
-  // 화면 읽기 프로그램에는 옆 글의 title 이 같은 풀이를 주므로 「?」 자체는 숨긴다
-  const tipMark = (title) => (title ? el('span', { class: 'tip-q', title, 'aria-hidden': 'true', text: '?' }) : null);
+  // Q86: 키보드로도 읽게 진짜 단추 — Tab 으로 닿고 Enter/Space 로 같은 말풍선을 열고 닫는다(TapTip: aria-expanded·aria-describedby),
+  //  Esc 로 닫으면 초점은 이 단추에 남고, 초점이 떠나면 닫힌다. 이름은 짧게(aria-label), 풀이 글은 title(설명)로.
+  //  둘러싼 카드(출격 라디오)의 Enter/Space·방향키 처리로 번지지 않게 keydown 을 여기서 멈춘다 (click 은 TapTip 이 capture 에서 멈춘다)
+  const tipMark = (title, label = '설명') => (title ? el('button', {
+    type: 'button', class: 'tip-q', title, 'aria-label': `${label} 보기`, 'aria-expanded': 'false', text: '?',
+    onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') e.stopPropagation(); },
+  }) : null);
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion], ['장악도(0~100)', GLOSS.control], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
@@ -2720,7 +2794,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait },
     openModal, closeModal, confirmBox, openMerc,
     nav, nudgeReserve,   // Q67
   };
