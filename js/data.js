@@ -203,8 +203,8 @@ const FACILITIES = {
   forge:     { name: '유통망', max: 5, baseCost: 200, desc: (l) => {
     const F = facTab().forge;
     // 최대 등급 +1 은 상점(shopMaxTier)과 의뢰 전리품 등급(js/contract.js 출격 때 정함) 둘 다에 붙는다 — 주인 12-07 「예」로 그대로 두고 드러낸다 (scouting_recruit.md §14.2 질문 2)
-    const tier = l >= F.tierAt ? '상점·의뢰 전리품 최대 등급 +1' : `${F.tierAt}단계부터 상점·의뢰 전리품 최대 등급 +1`;   // 전리품 등급은 출격 때 정한다 (아래 줄 끝 L9 E7)
-    return (l ? `${tier} · 진열 ${F.shelf[0] + F.shelf[1] * l}개 · 가격 −${facPct(F.cut * l)}%` : `상점 진열 ${F.shelf[0]}개 · ${tier}`) + ' (전리품 등급은 출격 때 정함)';
+    const tier = l >= F.tierAt ? '상점·확률 전리품 최대 등급 +1' : `${F.tierAt}단계부터 상점·확률 전리품 최대 등급 +1`;   // 전리품 등급은 출격 때 정한다 (아래 줄 끝 L9 E7)
+    return (l ? `${tier} · 진열 ${F.shelf[0] + F.shelf[1] * l}개 · 가격 −${facPct(F.cut * l)}%` : `상점 진열 ${F.shelf[0]}개 · ${tier}`) + ' (확률 전리품 등급은 출격 때 정함)';
   } },
 };
 // ───────── 길드 스태프 (스카우팅 판만 — docs/plans/2026-12-07_scouting_recruit.md §5, v3 짝) ─────────
