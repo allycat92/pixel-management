@@ -1530,7 +1530,14 @@ const UI = (() => {
     const rest = Game.state.pendingReports.filter((x) => x !== r && plainReturn(x));
     return rest.length ? [r, ...rest] : null;
   }
-  const retWatched = new WeakSet();   // D34: 이 화면에서 본 귀환 전투 (단추 글 「다시 보기」 — 화면만)
+  // D34 검토: 칸에 항목 번호를 적어 둔다 — slot.watched: 끝까지 본 전투 (「결과 보기」·「모두 건너뛰기」로 넘긴 판은 아니다 → 「다시 보기」 글),
+  // slot.noReplay: 엔진이 바뀌어 돌릴 수 없는 옛 기록 (단추 대신 짧은 안내). 화면 글만 — 결과·대기열은 그대로
+  const markRet = (slot, key, i) => {
+    if (!slot) return;
+    const a = Array.isArray(slot[key]) ? slot[key] : (slot[key] = []);
+    if (!a.includes(i)) { a.push(i); if (Game.state.reportSlot === slot) Game.save(); }
+  };
+  const retHas = (slot, key, i) => !!(slot && Array.isArray(slot[key]) && slot[key].includes(i));
   // 전투 머리: 의뢰 이름 — 영지 · 귀환 n/N (보통 보고서 전투 머리와 같은 모양)
   function returnBattleHead(battle, r, i, n) {
     const head = battle.querySelector('.battle-head');
@@ -1544,16 +1551,17 @@ const UI = (() => {
   function presentReturns(items, slot) {
     if (slot.stage !== 'battle') return openReturns(items);
     const alive = () => Game.state.reportSlot === slot;
-    const toReport = () => { if (!alive()) return; slot.stage = 'report'; slot.seen = 1; delete slot.part; Game.save(); openReturns(items); };
-    playReturns(items, Math.min(slot.part | 0, items.length - 1), toReport, (i) => { if (slot.part !== i) { slot.part = i; Game.save(); } }, alive);
+    const toReport = () => { if (!alive()) return; slot.stage = 'report'; delete slot.part; Game.save(); openReturns(items); };
+    playReturns(items, Math.min(slot.part | 0, items.length - 1), toReport, (i) => { if (slot.part !== i) { slot.part = i; Game.save(); } }, alive, slot);
   }
-  function playReturns(items, i, onEnd, onStep, alive) {
+  function playReturns(items, i, onEnd, onStep, alive, slot) {
     if (!alive()) return;
     if (i >= items.length) { onEnd(); return; }
     onStep(i);
     const r = items[i];
-    const battle = Battle.play(r, () => { if (alive()) playReturns(items, i + 1, onEnd, onStep, alive); });
-    if (!returnBattleHead(battle, r, i, items.length)) return;   // 엔진이 달라져 맞지 않는 옛 기록: Battle.play 가 곧바로 다음 전투로 넘긴다
+    const battle = Battle.play(r, (ended) => { if (!alive()) return; if (ended) markRet(slot, 'watched', i); playReturns(items, i + 1, onEnd, onStep, alive, slot); });
+    // 엔진이 달라져 맞지 않는 옛 기록: Battle.play 가 곧바로 다음 전투로 넘긴다 (보고 창에는 단추 대신 안내)
+    if (!returnBattleHead(battle, r, i, items.length)) { markRet(slot, 'noReplay', i); return; }
     const foot = battle.querySelector('.modal-actions');
     // 건너뛴 전투도 보고 창의 「전투 보기」로 다시 볼 수 있다
     if (foot) foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: () => { Battle.stop(); if (alive()) onEnd(); } }));
@@ -1565,16 +1573,18 @@ const UI = (() => {
     openModal(returnsReport(items), true);
     renderTop();
     if (at == null) return;
-    const b = $('#modal .modal-body').querySelector(`.ret-item[data-ret="${at}"] .ret-watch`);
+    const box = $('#modal .modal-body').querySelector(`.ret-item[data-ret="${at}"]`);
+    const b = box && box.querySelector('.ret-watch');
     if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); }
+    else if (box) { const note = box.querySelector('.ret-acts') || box; note.scrollIntoView({ block: 'center' }); }   // D34 검토: 다시 볼 수 없는 기록 — 안내 자리로
   }
+  const RET_NO_REPLAY = '엔진이 바뀐 옛 기록이라 이 전투는 다시 볼 수 없습니다.';
   // 항목의 「전투 보기」·「다시 보기」: 그 의뢰의 전투를 다시 돌리고 (보기 전용 — 결과·저장은 그대로) 끝나면 이 창으로 돌아온다
   function replayReturn(items, i) {
     const slot = Game.state.reportSlot, r = items[i];
-    let shown = false;
-    const battle = Battle.play(r, () => { if (Game.state.reportSlot !== slot) return; if (shown) retWatched.add(r); openReturns(items, i); });
-    if (!returnBattleHead(battle, r, i, items.length)) { toast('엔진이 바뀐 옛 기록이라 이 전투는 다시 볼 수 없습니다.'); return; }
-    shown = true;
+    const battle = Battle.play(r, (ended) => { if (Game.state.reportSlot !== slot) return; if (ended) markRet(slot, 'watched', i); openReturns(items, i); });
+    // 엔진이 바뀐 옛 기록: Battle.play 가 곧바로 onDone 을 불러 이 창을 다시 연다 — 그때는 단추 대신 안내가 선다
+    if (!returnBattleHead(battle, r, i, items.length)) { markRet(slot, 'noReplay', i); toast(RET_NO_REPLAY); return; }
     openModal(battle, true);
     renderTop();
   }
@@ -1584,8 +1594,8 @@ const UI = (() => {
     const good = (r) => r.outcome === 'great' || r.outcome === 'success';
     const sum = (k) => items.reduce((a, r) => a + (r[k] || 0), 0);
     const list = items.map((r, i) => {
-      const seen = !!(slot && slot.seen) || retWatched.has(r);
-      const watch = el('button', { class: 'btn small guard ret-watch', text: seen ? '다시 보기' : '전투 보기', onclick: () => replayReturn(items, i) });
+      const watch = retHas(slot, 'noReplay', i) ? el('span', { class: 'small muted ret-noreplay', text: RET_NO_REPLAY })
+        : el('button', { class: 'btn small guard ret-watch', text: retHas(slot, 'watched', i) ? '다시 보기' : '전투 보기', onclick: () => replayReturn(items, i) });
       return el('section', { class: 'ret-item', 'data-ret': String(i) },
         el('div', { class: 'ret-num small muted', text: `귀환 ${i + 1}/${n}` }),
         missionReport(r, { foot: el('div', { class: 'ret-acts' }, watch) }));

@@ -4291,11 +4291,12 @@ const Battle = (() => {
     // Q78: 끝까지 본 판은 전환점(먼저 무너진 부대·후퇴 시각)을 기억해 둔다 — 결과 창이 같은 판을 다시 돌리지 않게. 건너뛴 판은 결과 창이 따로 센다
     const turnWatch = real ? watchTurn(st) : { after() {} };
     let finished = false;
-    const finish = () => {
+    // D34: onDone(true) 는 끝까지 본 판 (「결과 보기」로 건너뛰면 클릭 이벤트가 와서 false) — 귀환 보고 창의 「다시 보기」 글에 쓴다
+    const finish = (ended) => {
       if (finished) return;
       finished = true;
       if (real && st.over && report.battle) turnMemo.set(report.battle.spec, turnWatch.result());
-      stop(); onDone();
+      stop(); onDone(ended === true);
     };
     skip.addEventListener('click', finish);
 
@@ -4371,7 +4372,7 @@ const Battle = (() => {
         }
       }
       if (closing) {
-        if (symOn) return finish();
+        if (symOn) return finish(true);
         if (!tailSet) {
           tailSet = true;
           tail = cutQ.filter((c) => c.ult);
@@ -4380,7 +4381,7 @@ const Battle = (() => {
         }
         // 띄운 컷인이 막 시작했으면 조금(짧은 띠의 절반 남짓) 보여 준 뒤에 바꾼다
         if (tail && now - lastCut > Math.min(cutGap, CUT_MIN_MS)) { showCutin(mergeUlts(tail), false); lastCut = now; tail = null; tailEnd = now + CUT_TAIL_MS; }
-        if (!tail && now >= tailEnd) return finish();
+        if (!tail && now >= tailEnd) return finish(true);
       }
       raf = requestAnimationFrame(loop);
     };
