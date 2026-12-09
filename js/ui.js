@@ -1044,6 +1044,9 @@ const UI = (() => {
       const rest = Game.state.pendingReports.filter((x) => x !== r && resonanceKey(x) === resonanceKey(r));
       if (rest.length) return openResonanceSummary([r, ...rest]);
     }
+    // D34: 같은 날 선택 없는 전쟁 발발·강화 조약이 2건 이상 — 「세계 소식」 한 창
+    const news = worldNewsGroup(r);
+    if (news) return openWorldNews(news);
     if (r.special === 'dialog') {
       // 대장 방문(또는 영입 의뢰 장 완료)과 같은 대장의 다음 영입 의뢰 게시가 함께 쌓였다 (QA Q65 — D198 대장 5명 × 2창):
       // 게시 대화를 방문 대화의 마지막 줄 아래에 붙여 한 창으로. 게시 보고서는 대기열에 남았다가 확인할 때 칸과 함께 비운다
@@ -1052,6 +1055,9 @@ const UI = (() => {
     }
     if (r.special === 'dialog' || r.special === 'notice') return openDialog(r, slot);
     if (r.special) return openModal(specialReport(r), true);
+    // D34: 같은 날 보통 의뢰 귀환 보고가 2건 이상 — 전투(켰으면 차례로) 뒤 한 보고 창
+    const rets = returnGroup(r);
+    if (rets) return presentReturns(rets, slot);
     if (slot.stage === 'battle' && r.final) {
       // 사천왕 결전 (시안 §7.2): 각개 전투 → 토벌대 집결 → 토벌전을 이어서 본다. 본 단계는 칸에 적어 새로고침하면 그 단계부터
       const parts = finalParts(r);
@@ -1247,7 +1253,9 @@ const UI = (() => {
     if (!s.settings.battle) return out;
     const slot = s.reportSlot;
     const playing = slot && slot.stage === 'battle' ? slot.item : null; // 전투 연출 중인 보고서
-    const unseen = [playing, ...s.pendingReports].filter((r) => r && !r.special && r.quest);
+    // D34: 귀환 보고 한 창이 떠 있으면 그 창의 보고서는 공개된 것 (대기열에 남아 있어도 — 확인할 때 뺀다)
+    const open = slot && slot.stage === 'report' ? returnGroup(slot.item) : null;
+    const unseen = [playing, ...s.pendingReports].filter((r) => r && !r.special && r.quest && !(open && open.includes(r)));
     if (!unseen.length) return out;
     unseen.forEach((r) => {
       const d = r.shownDelta || { gold: r.gold || 0, rep: r.rep || 0 };
@@ -1324,8 +1332,10 @@ const UI = (() => {
     return line ? `전환점: ${line}` : null;
   }
 
-  function missionReport(r) {
-    const titles = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
+  const REPORT_TITLES = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
+  // D34: item — 같은 날 귀환 보고 한 창(returnsReport)의 한 항목. 첫 초점·「확인」은 그 창이 갖고, 항목 아래에는 item.foot(전투 보기 줄)을 단다
+  function missionReport(r, item) {
+    const titles = REPORT_TITLES;
     const good = r.outcome === 'great' || r.outcome === 'success';
     const end = r.battle?.end;
     const timedOut = !good && end === 'time';
@@ -1378,7 +1388,7 @@ const UI = (() => {
     const effects = effectLines(r);
     return el('div', { class: 'report' },
       // 첫 초점은 제목(확인 버튼이 아니라): 「결과 보기」에서 Enter 를 두 번 눌러도 보고서가 바로 닫히지 않는다
-      el('div', { class: `report-banner ${good ? 'good' : 'bad'} ${r.outcome}`, text: titles[r.outcome], tabindex: '-1', 'data-autofocus': '' }),
+      el('div', { class: `report-banner ${good ? 'good' : 'bad'} ${r.outcome}`, text: titles[r.outcome], tabindex: item ? null : '-1', 'data-autofocus': item ? null : '' }),
       el('h3', { text: c.title }),
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
@@ -1394,7 +1404,7 @@ const UI = (() => {
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
-      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
+      item ? item.foot : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
   }
 
   // 대화 (한 줄씩 타자기 효과), 마지막에 선택지가 있으면 고르게 한다
@@ -1501,6 +1511,120 @@ const UI = (() => {
       tail ? el('p', { text: tail }) : null,
       el('p', { class: 'res-count', text: `${F.name}의 국력이 ${items.length}번 더 거세졌습니다.` }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: done }))), true);
+  }
+
+  // D34: 모은 창의 「확인」 — 첫 건은 칸(reportSlot)에, 나머지는 대기열에 있다. 나머지를 대기열에서 빼고 칸을 비우며 한 번에 저장한다
+  const finishItems = (items) => () => {
+    const q = Game.state.pendingReports;
+    items.slice(1).forEach((x) => { const i = q.indexOf(x); if (i >= 0) q.splice(i, 1); });
+    finishSlot();
+  };
+
+  // ───────── D34: 같은 날 보통 의뢰 귀환 보고 한 창 (주인 12-09, docs/agents/reports/gpt-qa.md D34 「합치기 후보」 1) ─────────
+  // 보통 의뢰: 영입 시험과 같은 뜻 (Game.capTrialPlain — 이야기·지역 보스·원정·결전·사천왕·재앙·영웅 갈래·「속삭임 끊기」·대장 장·후원 작전이 아닌 의뢰).
+  // 특수 결전·이야기 보고는 지금처럼 따로 본다. 엔진은 그대로 한 건씩 넣고 나머지는 확인할 때까지 대기열에 둔다 (새로고침하면 다시 모인다 — 저장 모양 그대로)
+  const plainReturn = (r) => !!(r && !r.special && r.quest && !r.final && typeof Game.capTrialPlain === 'function' && Game.capTrialPlain(r.quest));
+  // r 이 보통 귀환 보고이고 대기열에 같은 날 보통 귀환 보고가 더 있으면 [r, …대기열 차례], 아니면 null
+  function returnGroup(r) {
+    if (!plainReturn(r)) return null;
+    const rest = Game.state.pendingReports.filter((x) => x !== r && plainReturn(x));
+    return rest.length ? [r, ...rest] : null;
+  }
+  const retWatched = new WeakSet();   // D34: 이 화면에서 본 귀환 전투 (단추 글 「다시 보기」 — 화면만)
+  // 전투 머리: 의뢰 이름 — 영지 · 귀환 n/N (보통 보고서 전투 머리와 같은 모양)
+  function returnBattleHead(battle, r, i, n) {
+    const head = battle.querySelector('.battle-head');
+    if (!head) return false;
+    const parts = [el('span', { class: 'battle-title', text: r.quest.title }), ' — ', el('span', { class: 'battle-region', text: PROVINCES[r.quest.province].name })];
+    if (n > 1) parts.push(el('span', { class: 'small muted battle-count', text: ` · 귀환 ${i + 1}/${n}` }));
+    head.firstChild.replaceWith(...parts);
+    return true;
+  }
+  // 칸의 단계: 'battle' 이면 전투를 차례로 (slot.part — 새로고침하면 그 전투부터), 다 보면(또는 모두 건너뛰면) 한 보고 창
+  function presentReturns(items, slot) {
+    if (slot.stage !== 'battle') return openReturns(items);
+    const alive = () => Game.state.reportSlot === slot;
+    const toReport = () => { if (!alive()) return; slot.stage = 'report'; slot.seen = 1; delete slot.part; Game.save(); openReturns(items); };
+    playReturns(items, Math.min(slot.part | 0, items.length - 1), toReport, (i) => { if (slot.part !== i) { slot.part = i; Game.save(); } }, alive);
+  }
+  function playReturns(items, i, onEnd, onStep, alive) {
+    if (!alive()) return;
+    if (i >= items.length) { onEnd(); return; }
+    onStep(i);
+    const r = items[i];
+    const battle = Battle.play(r, () => { if (alive()) playReturns(items, i + 1, onEnd, onStep, alive); });
+    if (!returnBattleHead(battle, r, i, items.length)) return;   // 엔진이 달라져 맞지 않는 옛 기록: Battle.play 가 곧바로 다음 전투로 넘긴다
+    const foot = battle.querySelector('.modal-actions');
+    // 건너뛴 전투도 보고 창의 「전투 보기」로 다시 볼 수 있다
+    if (foot) foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: () => { Battle.stop(); if (alive()) onEnd(); } }));
+    openModal(battle, true);
+    renderTop();
+  }
+  // 한 보고 창을 연다. at: 다시 보기에서 돌아온 항목 — 그 단추로 스크롤·초점
+  function openReturns(items, at) {
+    openModal(returnsReport(items), true);
+    renderTop();
+    if (at == null) return;
+    const b = $('#modal .modal-body').querySelector(`.ret-item[data-ret="${at}"] .ret-watch`);
+    if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }); }
+  }
+  // 항목의 「전투 보기」·「다시 보기」: 그 의뢰의 전투를 다시 돌리고 (보기 전용 — 결과·저장은 그대로) 끝나면 이 창으로 돌아온다
+  function replayReturn(items, i) {
+    const slot = Game.state.reportSlot, r = items[i];
+    let shown = false;
+    const battle = Battle.play(r, () => { if (Game.state.reportSlot !== slot) return; if (shown) retWatched.add(r); openReturns(items, i); });
+    if (!returnBattleHead(battle, r, i, items.length)) { toast('엔진이 바뀐 옛 기록이라 이 전투는 다시 볼 수 없습니다.'); return; }
+    shown = true;
+    openModal(battle, true);
+    renderTop();
+  }
+  // 창: 「귀환 보고 N건」 · 결과 차례 목록 · 합계 · 의뢰마다 보고서 전부(결과·전투 보기·효과·보상·메모 — 접지 않고 쌓는다) · 「확인」
+  function returnsReport(items) {
+    const slot = Game.state.reportSlot, n = items.length;
+    const good = (r) => r.outcome === 'great' || r.outcome === 'success';
+    const sum = (k) => items.reduce((a, r) => a + (r[k] || 0), 0);
+    const list = items.map((r, i) => {
+      const seen = !!(slot && slot.seen) || retWatched.has(r);
+      const watch = el('button', { class: 'btn small guard ret-watch', text: seen ? '다시 보기' : '전투 보기', onclick: () => replayReturn(items, i) });
+      return el('section', { class: 'ret-item', 'data-ret': String(i) },
+        el('div', { class: 'ret-num small muted', text: `귀환 ${i + 1}/${n}` }),
+        missionReport(r, { foot: el('div', { class: 'ret-acts' }, watch) }));
+    });
+    return el('div', { class: 'report returns' },
+      el('div', { class: 'report-banner ret-banner', text: `귀환 보고 ${n}건`, tabindex: '-1', 'data-autofocus': '' }),
+      el('p', { class: 'small muted', text: `오늘 돌아온 의뢰 ${n}건의 결과입니다. 돌아온 차례대로 아래에 모두 적었습니다.` }),
+      el('ol', { class: 'ret-index small' }, items.map((r) => el('li', {},
+        el('span', { class: `chip small ${good(r) ? 'good' : 'bad'}`, text: REPORT_TITLES[r.outcome] }), ` ${r.quest.title}`))),
+      el('div', { class: 'report-rewards ret-sum' }, el('span', { class: 'small muted', text: '합계' }),
+        el('span', {}, icon('coin'), ` ${signed(sum('gold'))}`), el('span', {}, icon('star'), ` ${signed(sum('rep'))}`)),
+      list,
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishItems(items) })));
+  }
+
+  // ───────── D34: 선택 없는 전쟁 발발·강화 조약을 「세계 소식」 한 창에 (주인 12-09, D34 「합치기 후보」 2) ─────────
+  // 세력 일과(worldDaily)의 두 소식만 — 전면전 갈림길·재앙·봉인·선택 있는 알림과는 합치지 않는다. 항목마다 원래 제목·깃발·글 그대로, 원래 차례
+  const WORLD_NEWS = ['전쟁 발발', '강화 조약'];
+  const worldNewsItem = (r) => !!(r && r.special === 'news' && WORLD_NEWS.includes(r.title) && typeof r.text === 'string' && !r.choice);
+  // 칸의 소식 r 과 같이 볼 대기열의 전쟁·강화 소식. 다른 일반 소식(장비 대여 등)은 건너 보되, 의뢰 보고서·알림·대화·봉인 소식·엔딩에서 멈춘다
+  // (그 뒤의 소식은 앞 사건의 결과일 수 있다 — 결전 결과의 강화, 재해가 멈춘 전쟁)
+  function worldNewsGroup(r) {
+    if (!worldNewsItem(r)) return null;
+    const out = [r];
+    for (const x of Game.state.pendingReports) {
+      if (x === r) continue;
+      if (worldNewsItem(x)) out.push(x);
+      else if (!x || x.special !== 'news' || /봉인/.test(String(x.title))) break;
+    }
+    return out.length > 1 ? out : null;
+  }
+  function openWorldNews(items) {
+    return openModal(el('div', { class: 'report news world-news' },
+      el('div', { class: 'report-banner news-banner', text: `세계 소식 ${items.length}건`, tabindex: '-1', 'data-autofocus': '' }),
+      el('div', { class: 'wn-list' }, items.map((r) => el('section', { class: 'wn-item' },
+        el('div', { class: 'wn-title', text: r.title }),
+        el('div', { class: 'news-flags' }, (r.factions || []).filter((f) => FACTIONS[f]).map((f) => factionFlag(f, 3, true))),
+        String(r.text).split('\n').map((t) => el('p', { class: /^[①-⑳·]/.test(t) ? 'news-li' : '', text: t }))))),
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishItems(items) }))), true);
   }
 
   // 대장 영입 의뢰 게시 대화 (Game.checkCaptains, js/captains.js — 제목 「영입 의뢰: <장 제목>」)를 r 에 붙일 수 있으면 그 보고서, 아니면 null.
