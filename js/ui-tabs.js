@@ -1274,8 +1274,13 @@
     if (!done) {
       out.push(el('div', { class: 'small muted', text: Game.capTrialText(key) }));
       // Q79: 시험 조건에 맞는 의뢰로 바로 (capTrialHit + capTrialHitAtReturn — 칩은 넓힌 시험 1을 뺌). 0건이어도 누르면 조건과 「지금 0건」을 본다
-      const n = trialHits(key).length;
-      out.push(el('button', { class: 'btn small', type: 'button', 'data-fkey': `trial-${key}`, onclick: () => UI.nav.trial(key) }, n ? `조건에 맞는 의뢰 보기 (${n}건)` : '조건에 맞는 의뢰 보기 (지금 0건)'));
+      // Q87: 아직 셈 대상이 아닌 시험(옛 저장의 이야기 영입은 첫 밤에 시험으로 바뀜 · 옛 이야기 의뢰가 나가 있음)은 단추 대신 언제부터 세는지
+      if (!Game.capTrialKeys().includes(key)) {
+        out.push(el('div', { class: 'small muted', text: Game.capStoryOut(key) ? '나가 있는 이야기 의뢰가 끝나면 시험 의뢰를 셉니다.' : '다음 날부터 조건에 맞는 의뢰를 셉니다.' }));
+      } else {
+        const n = trialHits(key).length;
+        out.push(el('button', { class: 'btn small', type: 'button', 'data-fkey': `trial-${key}`, onclick: () => UI.nav.trial(key) }, n ? `조건에 맞는 의뢰 보기 (${n}건)` : '조건에 맞는 의뢰 보기 (지금 0건)'));
+      }
     }
     if (departure) out.push(el('div', { class: 'small warn', text: `갈림길 — ${departure}` }));
     if (fee > 0) {
