@@ -13271,3 +13271,28 @@ D31 원형 도구를 최신 체크아웃에 그대로 사용: `node tools/sim/me
 **남은 위험:** 가드 없는 해고 첫 단계와 결전 재생이 본래 누르지 않은 위치에서 열리는 것은 남았다. 비용·승패 변경은 아니므로, Q84에서 발견한 직접 차감과 우선순위를 구분했다. 실제 iOS/기기별 합성 클릭·다중 손가락, 모든 시설/장비/승급/스태프/후기 갈림길 변형은 실검증 범위 밖.
 
 **재현:** Q84의 15개 장면을 그대로 `q84_sweep.cjs URL OUT FIXTURES WIDTH`로 반복. `q85_sweep.cjs`에서 `Q85_POINT=inside-2 Q85_KEY=Enter` 또는 `Q85_CORNER=1`. 갈림길은 `Q85_POINT=inside-2 Q85_STRICT_DOUBLE=1 Q85_CADENCE=1 Q85_DOUBLE_MS=65` (200, 450도 실행하고 브라우저 실제 시각을 비교). `q85_inventory.cjs URL OUT FIXTURES 390 tabs,scout,details,equip,aide,injury,reserve,map,sponsor,facilities,staff,legacy,result,replay`는 실제 보이는 상태 단추의 가드/경계를 표본 추적한다. `q85_inputs.cjs URL OUT FIXTURES`는 빠른 날짜 입력/스크롤·재그리기, `q85_hud.cjs URL OUT FIXTURES/legend.json 390`은 상단 경계. Q84 저장 외 Q72 D221 `near_final.json`→`deep.json`, Q70 `bot-off-12/final-four.json`→`injury.json`, Q70 `bot-scout-2/final-four.json`→`replay.json`. `q85_fixture.cjs URL tools/sim/measure/q82_basic.jsonl FIXTURES`는 시드 74001 실제 플레이로 D1 파견 중 `result.json`과 D2·D7/8 입력을 생성한다.
+
+## Q86 — 1280 키보드 D1–D30: 진행 가능, 도움말과 첫 선택 뒤 초점은 개선 필요
+
+**기준판:** `82e09158bba97ace344f2122f1c098bf485a14fd` (게임 내용이 같은 대기열 `8b3352a`). 1280×900 Chromium. 키보드 검증은 Tab·Shift+Tab·Enter·Space·Escape·방향키로만 입력했다. 읽기 전용 화면/결과 기록으로 초점을 추적했고, 포커스 강제 지정·마우스·상태 주입·난수 교체 없음. 별도 터치 회귀는 복제 QA 저장에서만 진행했다.
+
+- **정본 기본 새 판** D1→D30 완료. 바렌 선택 → 신병 1명 고용·배속 → 출격 14건 → 귀환/결과·정산·접수대 확인. D30 **1285금, 명성 258, 단원 5명**. 실제 행동 키 입력 171회, 탐색 Tab/Shift+Tab 1007회(한 목표까지 최대 13회). 별도 공식 시험판(스카우트 끔)도 D30·14건, 1528금·명성 160. [D30](shots/Q86/d30-keyboard.jpg)
+- 새 판은 D30 안에 새 대장 시험을 열지 못했다. **별도로 Q73 스카우팅 D49 복제 저장**에서 키보드만으로 마지막 시험 의뢰 출격·D50 승리·갈림길 진행까지 확인했다. 빠른 Enter 2회(호출 간 약 3ms)는 경고에서 멈췄고, 460ms 이상 기다린 뒤 Enter로 우르그 시험 쪽을 확정했다. [갈림길 확인 대기](shots/Q86/fork-wait.jpg)
+
+| 화면·요소 | 기대 | 실제 / 재현 |
+|---|---|---|
+| **출격 준비의 결속도 ‘?’ / 값의 title** | 키보드로 설명을 열고, 조작과 설명을 분리 | **실패.** D1 정본과 Q62 D49 #263에서 Tab이 부대 라디오에서 뒷 단추로 건너뛴다. ‘?’는 SPAN, tabindex −1, aria-hidden; 「결속도 30」의 title도 Tab으로 도달하지 못한다. 부대에 초점을 두어도 설명 말풍선이 안 생긴다. 라디오 선택은 키보드로 정상. [출격 초점](shots/Q86/dispatch-help.jpg) |
+| **첫 대장 선택 직후** | 닫힌 창의 초점을 다음 보이는 조작에 두고, 같은 선택 키가 날짜 명령으로 넘어가지 않음 | 두 새 판에서 바렌 선택 직후 초점이 **BODY**로 돌아가 표시가 없다. 기본 새 판에서 「바렌과 시작한다」를 Space로 고른 뒤 약 70ms 후 Space를 한 번 더 누르면 D1→D2. 첫 의뢰/용병단 단추에 초점을 반환하면 엉뚱한 날짜 넘김을 피할 수 있다. Tab을 누르면 다시 조작 가능(진행 막힘 아님). |
+| 대원 상세·메뉴·출격 창, Tab/Shift+Tab/방향키 | 초점이 창 안에서 돌고, Escape로 닫히면 여는 버튼으로 복귀 | 시작 창과 D49 출격 창의 양방향 순환에서 이탈 0. D2 대원 상세의 Escape는 「바렌 상세」로, 메뉴는 메뉴로, D49 출격 창은 「출격 준비」로 복귀. D49 부대 라디오는 ArrowRight로 다른 부대 co-124 선택, 일반 출격에서 부대 Space 선택과 「출격!」 Enter도 정상. 일반 창의 이동 순서 역전·가려진 조작 초점은 정한 경로에서 재현하지 못함. |
+| 전투·다시 못 여는 정산 보고 | Escape로 보고를 날리지 않고 확인 버튼만 진행 | 새 판의 전투 화면 및 D8 인원 이탈 보고에서 Escape 유지. 보고 최초 초점은 제목(윤곽은 없음)이었고 Tab 뒤 보이는 「확인」에서 Enter 정상. [정산](shots/Q86/payroll-sticky.jpg) |
+| 400ms 갈림길 / 350ms 새 게임 확인 | 빠른 재입력은 막되 정상 키보드 입력 가능 | 400ms는 위 시험에서 검증. D2 복제 저장: 메뉴 「새 게임」에서 Tab→「확인」 즉시 Enter는 무시되고, 420ms 뒤 Enter로 D1 정상 초기화. **새 게임 확인에서 왜 첫 Enter가 무시됐는지 시각 안내 없음.** 경고 문구가 바뀌는 갈림길과 다름. |
+| 지도 캔버스, hover-only title | 지도 탐색 및 같은 정보에 키보드 대안 | 캔버스 위치의 클릭/마우스 툴팁은 직접 Tab 대상이 아님. 1280의 「영지 찾기」 선택 상자는 Tab→ArrowDown으로 왕립 영지에서 밀밭 영지로 바뀌고 정보 패널을 연다. 영지 선택은 가능하며, hover-only 설명 전부를 읽을 수 있는지는 보장하지 않는다. |
+
+### Q85 남은 두 터치 경계 (360/390/414)
+
+- **셀레네 해고**(Q70 기본 D207): 360/390/414에서 해고 위 4px로 **해고 확인은 열리지 않았고**, 안 2px는 확인을 열었다(414 안쪽은 별도 새 프로필). 390에서 보정된 「해고」 클릭이 `preventDefault`된 것을 확인. 단, **414에서 빈 지점 (344, 695.11)의 클릭이 위의 가드 없는 「직업 계통」으로 보정**되어 그 창은 열림. 돈·단원은 그대로. [390 해고 경계](shots/Q86/dismiss-edge.jpg) · [414에서 열린 이웃 창](shots/Q86/neighbor-detail.jpg)
+- **결전 「전부 이어 보기」**(Q70 스카우팅 D172 #907): 세 폭에서 위 4px의 합성 클릭이 차단돼 보고 유지. 안쪽 2px는 1/4 각개 전투 재생에 진입. [재생 경계](shots/Q86/replay-edge.jpg)
+
+**수정 순서:** ① 도움말 접근: 실제 키보드 설명 버튼/설명 연결을 라디오와 분리하고 표시·Escape 닫기를 지원. 결속도·피로·HUD 정산 등 같은 방식의 ‘?’도 함께 대조. ② 첫 대장 선택 후 적절한 보이는 단추로 초점 반환, 키 반복이 전역 Space 날짜 넘김으로 섞이지 않게. ③ 확인창의 대기 상태를 보이거나 포커스/버튼 활성 시점으로 알리기. ④ 414에서 해고·직업 계통 사이 거리 조정 또는 직업 계통의 바깥 터치도 거르기. 스크린리더 음성, 비 Chromium/실기기는 미검증.
+
+**재현:** `node tools/sim/measure/q86_keys.cjs URL OUT main`은 정본 index에서 기본 새 판. 같은 명령으로 공식 시험판 비교 가능. `q86_keys.cjs URL OUT fork Q73_rival.json`은 `?scout=1` 시험판, `radio Q62_trial-final-clean.json`, `payroll Q85_pay-start.json`, `focus Q85_external-start.json`, `audit Q83_D90.json`, `starterspace`는 첫 선택 후 Space. 당시 의뢰 이름과 숫자는 자연 생성이라 달라질 수 있다. Q70의 `bot-off-12/final-four.json`·`bot-scout-2/final-four.json`을 각각 `injury.json`·`replay.json`으로 복사해 `q86_touch.cjs URL OUT FIXTURES 390`(360/414도 반복); 414 해고의 독립 정대조는 `Q86_CASE=dismiss Q86_ONLY_INSIDE=1`.
