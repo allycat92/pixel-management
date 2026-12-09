@@ -104,14 +104,18 @@ Object.assign(Game, {
   // 난수를 쓰지 않는다 (틀·장소는 부르는 쪽이 골라 넘긴다).
   //  ① {pOf}·{tOf}·{eOf}: 이름 + 「의」. 이름에 이미 관형격 「…의 …」가 있으면 「의」 없이 띄어 쓴다 (「숲의 성소의 유적 탐사」 → 「숲의 성소 유적 탐사」).
   //     「부족 회의 바위」의 「회의」는 관형격이 아니다. {tGa}: 대상 약칭 + 이/가 (josa)
-  //  ② 장소 끝말이 틀의 시설 말과 같은 갈래면 시설 말을 뺀다 (「바위 요새 요새 공략」 → 「바위 요새 공략」, 「지하 감옥 감옥 습격」 → 「지하 감옥 습격」)
+  //  ② 장소 끝말이 틀의 시설 말과 같은 갈래면(또는 같은 말이 장소 안에 있으면) 시설 말을 뺀다 (「바위 요새 요새 공략」 → 「바위 요새 공략」, 「지하 감옥 감옥 습격」 → 「지하 감옥 습격」).
+  //     「… 야영지」 장소의 「{t} 야영지」는 「{t} 진영」으로 바꾼다 (떨어져 있어도 같은 말이 두 번 들지 않게)
   //  ③ 장소에 대상 세력 약칭이 이미 들어 있으면 장소 뒤의 「{t} 」 꾸밈을 뺀다 (「엘프 등대에서 엘프 군량고 기습」 → 「엘프 등대에서 군량고 기습」).
   //     대상은 카드의 대상 칩이 보인다. 「(…{t} 거점)」처럼 괄호 안 · 장소 앞의 {t} 는 그대로
   contractTitle(tpl, place, enemy, target, issuer) {
     const of = (n) => (/(^|[^회])의 /.test(n) ? n : `${n}의`);
     const short = target ? FACTIONS[target].short : '';
     const last = place.split(' ').pop();
-    tpl = tpl.replace(/\{p\} (요새|성채|감옥|성벽)/, (m, w) => ((CONTRACT_SAME_FAC[w] || [w]).includes(last) ? '{p}' : m));
+    // D39: ② 같은 시설 말이 장소 안 어디에 있어도 뺀다 (「요새 지하 기록고 요새 공략」 → 「요새 지하 기록고 공략」)
+    tpl = tpl.replace(/\{p\} (요새|성채|감옥|성벽)/, (m, w) => ((CONTRACT_SAME_FAC[w] || [w]).includes(last) || place.split(' ').includes(w) ? '{p}' : m));
+    // D39: ②' 장소가 「… 야영지」면 뒤의 「{t} 야영지」를 「{t} 진영」으로 (「설원 야영지 인근 왕국 야영지 기습」 → 「설원 야영지 인근 왕국 진영 기습」)
+    if (last === '야영지') tpl = tpl.replace('{t} 야영지', '{t} 진영');
     if (short && place.includes(short)) tpl = tpl.replace(/(\{p\}[^{(]*) \{t\} /, '$1 ');
     return tpl
       .replace('{eOf}', of(enemy || '')).replace('{e}', enemy || '')
