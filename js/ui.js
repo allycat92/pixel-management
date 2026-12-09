@@ -2271,9 +2271,11 @@ const UI = (() => {
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         const deficit = snap.paydayCost - snap.gold;
         // 모자랄 때도 스태프 몫을 보인다: 정산은 단원 몫을 먼저 떼고 남는 돈으로 스태프를 주므로, 모자라면 스태프가 먼저 떠난다 (staffPayday)
-        const paySub = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''} · 정산 후 ${-deficit}금 남음`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
+        const payFull = deficit > 0 ? `지출 ${snap.paydayCost}금 (${deficit}금 부족${snap.staffWage ? ` · 스태프(주급 ${snap.staffWage})부터 떠남` : ''})` : `예정 지출 ${snap.paydayCost}금${snap.staffWage ? ` (스태프 ${snap.staffWage})` : ''} · 정산 후 ${-deficit}금 남음`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
+        // 넉넉할 때 아랫줄은 남는 금화를 앞에 두고 짧게 (Q96 재검: 스태프 몫까지 붙이면 320·390 두 줄과 1280 한 줄에서 「남음」이 잘렸다) — 스태프 몫은 「?」 풍선·제목에
+        const paySub = deficit > 0 ? payFull : `정산 후 ${-deficit}금 남음 · 지출 ${snap.paydayCost}금`;
         // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 (Game.paydayTotal) — 그사이 고용·계약·레벨업이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
-        const payTip = `${paySub} — 지금 기준 추정입니다. 정산 날까지 고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다. 정산 금화가 모자라면 ${snap.staffWage ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`;
+        const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다. 정산 금화가 모자라면 ${snap.staffWage ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
