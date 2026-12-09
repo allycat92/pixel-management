@@ -778,6 +778,7 @@ body.has-nudge #app { padding-bottom: 80px; }
 .btn.choice { justify-content: flex-start; text-align: left; }
 .news-banner { background: #3d2a5a; color: #e8d8ff; }
 .news-flags { display: flex; justify-content: center; gap: 24px; margin: 10px 0; }
+.report.news p.news-li { margin: 2px 0 2px 12px; padding-left: 1.2em; text-indent: -1.2em; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }   /* 소식의 ①②③·「· 」 줄 (봉인의 속삭임 — 할 일·결판, L7) */
 .report-member.ext .portrait { filter: saturate(0.85); }
 
 @media (max-width: 640px) {
@@ -1009,7 +1010,8 @@ h2 > .mini.standee { vertical-align: -12px; }
 .kb-side.king.down .king-face { filter: grayscale(1); }
 .kb-tail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; word-break: keep-all; }
 .kb-tail .btn { margin-left: auto; }
-.kb-joined { display: flex; align-items: center; gap: 2px; }
+.kb-joined { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* 좁으면 접힌다 (Q75: 390 토벌전 줄의 「+간부 4」가 창 밖으로 9px) */
+.kb-joined > span { white-space: nowrap; }
 .kb-raid { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; color: var(--muted); border-left: 3px solid var(--line-brass); word-break: keep-all; overflow-wrap: anywhere; }
 .king-face { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
 .king-face.enemy-ic { image-rendering: auto; }

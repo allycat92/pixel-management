@@ -660,7 +660,7 @@ Object.assign(Game, {
         if (battle ? traitors.has(e.id) : draw != null && draw < 0.35) {
           chance -= 0.25;
           e.loyalty = 0;
-          report.notes.push(`「${e.name}」${josa(e.name, '이', '가')} 전투 도중 적에게 돌아섰습니다!`);
+          report.notes.push(`「${e.name}」${josa(e.name, '이', '가')} 결전 도중 ${FACTIONS[c.target].name} 편으로 돌아섰습니다!`);
           this.log(`배신! 「${e.name}」${josa(e.name, '이', '가')} 결전 도중 ${FACTIONS[c.target].name} 편으로 돌아섰습니다.`, 'bad');
           e.betrayed = true;
         }
@@ -735,13 +735,13 @@ Object.assign(Game, {
       const pct = Math.round(fought.share * 100);
       if (outcome === 'fail' || orderly) {
         const base = Math.round(c.reward * KB.LOSS_PAY);
-        report.notes.push(`패배 보수 금화 ${report.gold} = 기본 ${Math.round(KB.LOSS_PAY * 100)}% (${base}) + 꺾은 적 전력 ${pct}%의 몫 (${report.gold - base})`);
+        report.notes.push(`패배 보수 금화 ${report.gold} — 기본 몫 ${base}(보수 ${Math.round(KB.LOSS_PAY * 100)}%) + 꺾은 적 전력 ${pct}%에 대한 몫 ${report.gold - base}.`);
       } else report.notes.push(`패배 보수 금화 ${report.gold}: 아군 전멸이라 기본 몫은 없고 꺾은 적 전력 ${pct}%의 몫만 받았습니다.`);
       // 유예 주간은 GRACE_EVERY 일에 한 번만 새로 열린다 (연달아 지는 동안 끝없이 이어지지 않게)
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
         s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
         // 다음 정산에 낼 돈이 모자라 보이면 보고서에서 바로 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16)
-        if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 정산할 금화가 모자라도 단원이 떠나지 않습니다. 못 준 주급은 다음 정산에 함께 냅니다.`);
+        if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 정산할 금화가 모자라도 단원이 떠나지 않습니다. 못 준 주급은 「미룬 주급」으로 남아 다음 정산에 함께 냅니다.`);
       }
       s.stats.failed++;
     } else {
@@ -872,7 +872,7 @@ Object.assign(Game, {
       s.mercs.forEach((m) => {
         const grief = (m.rel && m.rel[r.id]) >= FRIEND_REL;
         this.changeMorale(m, grief ? -25 : -8);
-        if (grief) this.log(`${m.name}${josa(m.name, '이', '가')} 전우 ${r.name}의 죽음에 깊이 슬퍼합니다.`, 'bad');
+        if (grief) this.log(`${m.name}${josa(m.name, '이', '가')} 전우 ${r.name}${josa(r.name, '이', '가')} 전사해 깊이 슬퍼합니다.`, 'bad');
       });
     });
     // 용병단 기록과 결속도
@@ -935,7 +935,7 @@ Object.assign(Game, {
     // 스카우팅 판 대장 영입 시험 (§6.4.2): 세기만 — 대화·합류는 같은 날 checkCaptains. 쓰러진 단원 수 (전투 모드 fate 1, 굴림 판정은 다치거나 전사 — 난수 없음) 는 test.noDown 을 켰을 때만 본다
     if (this.capTrialOn()) this.capTrialWin(mission, won, report.members.filter((r) => r.dead || (fates ? r.down : r.injury > 0)).length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
-    this.log(`[${c.title}] ${label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, 명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`, won ? 'good' : 'bad');
+    this.log(`[${c.title}] ${label === '성공' ? '의뢰 성공' : label === '실패' ? '의뢰 실패' : label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, 명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`, won ? 'good' : 'bad');
     s.pendingReports.push(report);
 
     // 의뢰주·상대가 그새 사라졌으면 옛 의뢰를 다시 걸지 않는다 — checkFinalBattle·checkCaptains·checkBosses·checkHeroes 가

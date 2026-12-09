@@ -134,9 +134,9 @@ Object.assign(Game, {
           it.loan = f; it.loanKey = key;
           s.inventory.push(it);
           s.loans[key] = true;
-          this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 길드에 「${it.name}」${josa(it.name, '을', '를')} 대여했습니다. (평판이 ${def.at - LOAN_RECALL_MARGIN} 아래로 떨어지면 회수)`, 'good');
+          this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 길드에 「${it.name}」${josa(it.name, '을', '를')} 대여했습니다. (세력 평판이 ${def.at - LOAN_RECALL_MARGIN} 아래로 떨어지면 회수)`, 'good');
           s.pendingReports.push({ special: 'news', title: '장비 대여', factions: [f],
-            text: `${FACTIONS[f].name}의 무기고에서 「${it.name}」(${Object.entries(it.bonus).map(([k, b]) => `${STAT_NAMES[k]}+${b}`).join(' ')})${josa(it.name, '을', '를')} 보내왔습니다. 평판이 떨어지면 회수됩니다.` });
+            text: `${FACTIONS[f].name}의 무기고에서 「${it.name}」(${Object.entries(it.bonus).map(([k, b]) => `${STAT_NAMES[k]}+${b}`).join(' ')})${josa(it.name, '을', '를')} 보내왔습니다. 세력 평판이 ${def.at - LOAN_RECALL_MARGIN} 아래로 떨어지면 회수됩니다.` });
         } else if (s.loans[key] && v < def.at - LOAN_RECALL_MARGIN) {
           const found = this.findLoan(f, i);
           if (found) {
@@ -1878,12 +1878,12 @@ Object.assign(Game, {
     const s = this.state, l = WORLD.landmarks[c.lm];
     if (!l || !c.lmFeather) return;
     const st = this.lmStale(c);
-    if (st) { report.notes.push(`${this.lmStaleWhy(st)}. 봉인 강화는 이룰 수 없어 「${c.lmFeather}」${josa(c.lmFeather, '은', '는')} 받지 못했습니다.`); return; }
+    if (st) { report.notes.push(`${this.lmStaleWhy(st)}. 봉인 강화는 이루지 못해 「${c.lmFeather}」${josa(c.lmFeather, '은', '는')} 받지 못했습니다.`); return; }
     if (!won) return;
     s.feathers = s.feathers || {};
     if (s.feathers[l.key]) return;
     s.feathers[l.key] = { day: s.day, name: c.lmFeather };
-    report.notes.push(`봉인을 다진 보답으로 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다. (깃털 ${Object.keys(s.feathers).length}개)`);
+    report.notes.push(`「${l.name}」의 봉인을 다진 보답으로 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다. (깃털 ${Object.keys(s.feathers).length}개)`);
     this.log(`🪶 「${l.name}」의 봉인을 다졌습니다. 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다.`, 'good');
   },
 
@@ -1933,7 +1933,7 @@ Object.assign(Game, {
     if (g.recruitLevel) out.push(`${R}에 본거지·지부가 있으면 숙련병 레벨 +${g.recruitLevel}`);
     if (g.reward) out.push(`${FACTIONS[this.owner(l.province)].short}의 ${TN(g.types)} 의뢰 보상 +${g.reward}%`);
     if (g.loot) out.push(`${where} ${TN(g.types)} 의뢰 보물 확률 +${g.loot}%`);
-    if (g.injuryChance) out.push(`${where} 의뢰 죽음 확률 ${g.injuryChance}%`);
+    if (g.injuryChance) out.push(`${where} 의뢰 사망 확률 ${g.injuryChance}%`);
     if (typeof g.shop === 'number') out.push(`상점 ${g.shop}%`);
     if (g.lootSale) out.push(`전리품 판매가 +${g.lootSale}%`);
     if (g.upgradeCost) out.push(`장비 단련 비용 ${g.upgradeCost}%`);
