@@ -493,7 +493,8 @@ const UI = (() => {
     return el('div', { class: 'cond-line small' },
       el('span', { class: 'muted', text: '피로' }),
       el('div', { class: 'bar thin cond-bar' }, el('div', { class: `bar-fill ${fs.cls}`, style: `width:${m.fatigue}%` })),
-      el('span', { class: `cond ${fs.cls}`, text: fs.label }),
+      // Q82: 단원 줄의 피로 칩은 탭하면 줄(이 상세)이 열리므로, 처음 하는 사람용 피로 풀이는 여기 「?」 로
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }), tipMark(glossTip('fatigue'))),
       el('span', { class: 'muted', text: '사기' }),
       el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `${ms.label} ${m.morale}` }));
   }
@@ -1927,7 +1928,8 @@ const UI = (() => {
     if (hudGrid) {
       const hudCard = (label, val, sub, cls, targetTab, ic, tip) => el('button', {
         type: 'button', class: `hud-stat ${cls || ''}`, onclick: () => setTab(targetTab),
-      }, el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label })),
+      }, el('div', { class: 'hud-stat-head' }, ic, el('span', { class: 'hud-stat-label', text: label }),
+        tip && tip !== sub ? tipMark(tip) : null),   // Q82: 카드를 탭하면 탭 이동 — 덧붙인 풀이(정산 추정)는 「?」 로 읽는다
         el('div', { class: 'hud-stat-val', text: val }),
         el('div', { class: 'hud-stat-sub', title: tip || sub, text: sub }));
       if (!snap) {
@@ -2244,10 +2246,11 @@ const UI = (() => {
   // ───────── Q77: 터치에서 title 읽기 (한 가지 공통 방식) ─────────
   // 마우스는 그대로 브라우저 hover 풍선. 손가락(pointerType touch/pen, 또는 방금 터치가 있었던 click)일 때만:
   //  · 조작이 아닌 요소(칩·배지·HUD 글)의 title — 한 번 탭하면 그 자리 옆에 말풍선. 같은 요소를 다시 탭하거나, 다른 곳을 누르거나, 스크롤·Esc 로 닫힌다.
-  //    단원 줄 단추처럼 눌러 여는 줄 안의 칩(피로·사기·특성)도 칩을 탭하면 말풍선 — 줄의 다른 곳을 누르면 예전처럼 열린다.
-  //    칩의 title 이 보이는 글과 같으면(잘린 글용) 새 정보가 없으니 줄의 동작 그대로.
-  //  · 조작 요소(단추·링크·summary·label·입력·role=button·onclick 요소) 자체의 title — 탭은 예전 그대로, 길게 누르면(450ms) 같은 말풍선을 띄우고
-  //    뒤따르는 click 은 삼킨다. 단추에 title 이 없으면 단추 안쪽의 첫 title (HUD 카드의 풀이 글).
+  //  · Q82: 누르면 동작하는 요소(단추·링크·summary·label·입력·role=button/radio/checkbox…·onclick 요소·출격 카드 .pick) 안에서는
+  //    — 그 요소 자체의 title 이든, 안쪽 칩(결속도·피로·특성…)의 title 이든 — 한 번 탭은 언제나 그 요소의 동작(고르기·열기·펼치기)이다.
+  //    풀이는 길게 누르면(450ms) 누른 곳에서 가장 가까운 title 로 말풍선을 띄우고 뒤따르는 click 은 삼킨다.
+  //    처음 하는 사람에게 중요한 풀이(출격 카드의 결속도·탈진, HUD 정산 추정, 단원 상세의 피로)는 그 옆의 작은 「?」 표시(.tip-q, UI.h.tipMark)에 따로 붙인다:
+  //    「?」 를 누르면(손가락·마우스 모두) 말풍선만 열리고 카드의 동작은 일어나지 않는다.
   //  · 꺼진 단추는 click 이 오지 않으므로 탭으로도 이유(title)를 보인다. canvas(지도·장면)는 건드리지 않는다.
   // 말풍선은 textContent 만 쓰고, 초점을 가져가지 않는다 (role=tooltip). 게임 상태·전투는 읽지도 바꾸지도 않는다.
   const TapTip = (() => {
@@ -2259,10 +2262,14 @@ const UI = (() => {
     let press = null;           // 길게 누르기 대기 {timer, x, y, fired}
     let swallowUntil = 0;       // 길게 누른 뒤 따라오는 click·contextmenu 를 삼킨다
     const now = () => Date.now();
+    const norm = (x) => String(x || '').replace(/\s+/g, ' ').trim();
     const titleOf = (n) => { const t = n.getAttribute && n.getAttribute('title'); return t && t.trim() ? t : null; };
     const isNative = (n) => NATIVE.has(n.tagName) && !(n.tagName === 'A' && !n.hasAttribute('href'));
+    const CARDS = ['pick'];   // 눌러 고르는 카드 (role 이 빠져도 카드로 본다)
     const isControl = (n) => isNative(n) || ROLES.has(n.getAttribute('role')) || clickables.has(n)
-      || (n.hasAttribute('tabindex') && n.tabIndex >= 0) || n.isContentEditable;
+      || (n.hasAttribute('tabindex') && n.tabIndex >= 0) || n.isContentEditable || CARDS.some((c) => n.classList.contains(c));
+    // 「?」 표시 (UI.h.tipMark): 누르면 말풍선만 — 둘러싼 카드는 동작하지 않는다
+    const markOf = (target) => { const n = target && (target.nodeType === 1 ? target : target.parentElement); const m = n && n.closest && n.closest('.tip-q'); return m && titleOf(m) ? m : null; };
     // 누른 곳에서 위로: 가장 가까운 title 요소(t)와 그 깊이, 가장 가까운 조작 요소(ctrl)와 그 깊이, 위쪽 어딘가의 기본 컨트롤(native)
     function locate(target) {
       const out = { t: null, td: -1, ctrl: null, cd: -1, native: null };
@@ -2279,9 +2286,10 @@ const UI = (() => {
     // (HUD 카드처럼 설명이 단추 안쪽 글에만 있는 경우)
     const holdTarget = (loc) => {
       if (loc.ctrl && (!loc.t || loc.cd < loc.td)) {
-        // 안쪽 title 이 하나뿐일 때만 (단원 줄처럼 칩이 여럿이면 엉뚱한 칩의 풀이가 뜨므로 길게 누르기는 아무것도 하지 않는다)
+        // 안쪽 title 이 한 가지뿐일 때만 (단원 줄처럼 칩이 여럿이면 엉뚱한 칩의 풀이가 뜨므로 길게 누르기는 아무것도 하지 않는다).
+        // 글과 그 옆 「?」 처럼 같은 풀이가 두 번 붙은 것은 한 가지로 센다
         const inner = [...loc.ctrl.querySelectorAll('[title]')].filter((x) => titleOf(x));
-        if (inner.length === 1) return inner[0];
+        if (inner.length && new Set(inner.map((x) => norm(titleOf(x)))).size === 1) return inner[0];
       }
       return loc.t;
     };
@@ -2311,11 +2319,9 @@ const UI = (() => {
       anchor = n;
       document.body.append(tip);
       place();
-      // 다시 그리기로 기준 요소가 사라지면 닫는다 (전투 화면처럼 계속 바뀌는 곳)
-      watch = setInterval(() => { if (!anchor || !anchor.isConnected) hide(); }, 400);
+      // 다시 그리기로 기준 요소가 사라지거나 가려지면 닫는다 (전투 화면처럼 계속 바뀌는 곳, 닫힌 창)
+      watch = setInterval(() => { if (!anchor || !anchor.isConnected || !anchor.getClientRects().length) hide(); }, 400);   // 숨긴 창(#modal.hidden) 안의 기준 요소도 닫음
     }
-    const norm = (x) => String(x || '').replace(/\s+/g, ' ').trim();
-    const sameAsText = (n) => { const a = norm(titleOf(n)), b = norm(n.textContent); return !a || b.includes(a); };
     const isTouchClick = (e) => (e.pointerType ? e.pointerType === 'touch' || e.pointerType === 'pen' : now() - lastTouch < 1000);
     function cancelPress() { if (press && press.timer) clearTimeout(press.timer); press = null; }
     function onTouchStart(e) {
@@ -2362,13 +2368,20 @@ const UI = (() => {
     function onClick(e) {
       if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
       if (tip && tip.contains(e.target)) { hide(); e.preventDefault(); e.stopPropagation(); return; }
+      if (tip && !(anchor && anchor.contains(e.target))) hide();   // 마우스 click 은 touchstart 가 없으므로 바깥 누르기는 여기서 닫는다
+      // Q82: 「?」 표시 — 손가락이든 마우스든 말풍선만 열고(다시 누르면 닫힘), 둘러싼 카드의 고르기·열기는 일어나지 않는다
+      const mark = markOf(e.target);
+      if (mark) {
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        if (anchor === mark) hide(); else show(mark);
+        return;
+      }
       if (!isTouchClick(e)) return;
       const loc = locate(e.target);
       if (!loc || !loc.t) return;
-      // 조작 요소가 title 요소만큼 가까우면(단추 자체의 title) 예전 동작 그대로 — 길게 누르면 말풍선.
-      // 조작 요소(단원 줄 단추·후보 머리…) 안의 정보 칩은 칩을 탭하면 말풍선, 줄의 다른 곳은 예전처럼 연다.
-      // 단, 칩의 title 이 보이는 글과 같으면(잘린 글을 위한 title) 새 정보가 없으니 조작 요소의 동작을 그대로 둔다
-      if (loc.ctrl && (loc.cd <= loc.td || sameAsText(loc.t))) { if (tip) hide(); return; }   // 길게 눌러 띄운 말풍선은 그 단추를 다시 누르면 닫는다
+      // Q82: 누르면 동작하는 요소 안(또는 그 요소 자체)의 탭은 언제나 그 요소의 동작 — 안쪽 칩의 풀이는 길게 누르기·「?」 로.
+      // 길게 눌러 띄운 말풍선은 그 단추를 다시 누르면 닫힌다
+      if (loc.ctrl) { if (tip) hide(); return; }
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       if (anchor === loc.t) hide(); else show(loc.t);
     }
@@ -2548,7 +2561,12 @@ const UI = (() => {
     apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
-  const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion}` : k === 'control' ? `장악도(0~100): ${GLOSS.control}` : '');
+  const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion}` : k === 'control' ? `장악도(0~100): ${GLOSS.control}`
+    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : '');
+  // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
+  // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
+  // 화면 읽기 프로그램에는 옆 글의 title 이 같은 풀이를 주므로 「?」 자체는 숨긴다
+  const tipMark = (title) => (title ? el('span', { class: 'tip-q', title, 'aria-hidden': 'true', text: '?' }) : null);
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion], ['장악도(0~100)', GLOSS.control], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
@@ -2626,7 +2644,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark },
     openModal, closeModal, confirmBox, openMerc,
     nav, nudgeReserve,   // Q67
   };
