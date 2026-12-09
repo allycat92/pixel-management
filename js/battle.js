@@ -4159,7 +4159,7 @@ const Battle = (() => {
     setSpeed();
     speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; speedMemo = speedIdx; setSpeed(); });
     const skip = document.createElement('button');
-    skip.className = 'btn small';
+    skip.className = 'btn small guard';   // Q85: 건너뛴 보통 전투는 다시 볼 수 없다 (단추 밖 탭은 버림)
     skip.textContent = '결과 보기 ▶▶';
     const foot = document.createElement('div');
     foot.className = 'modal-actions';
