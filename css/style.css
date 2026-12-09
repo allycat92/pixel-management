@@ -155,7 +155,7 @@ button, input { font-family: inherit; font-size: inherit; }
 .hud-stat.bad { border-left: 3px solid var(--bad); }
 .ready-pill .atlas-ic, .hud-stat-head .atlas-ic { filter: brightness(1.18) contrast(1.06); }
 .hud-stat-head { display: flex; align-items: center; gap: 5px; }
-.hud-stat-label { font-size: 12px; color: var(--muted); }
+.hud-stat-label { font-size: 12px; color: var(--muted); word-break: keep-all; }
 .hud-stat-val { font-size: 14px; font-weight: bold; color: var(--ink); font-variant-numeric: tabular-nums; }
 .hud-stat-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 좁은 화면 (QA Q64): 「수락 가능 6건 · 의뢰 탭에서 파견」처럼 뒤에 행동 안내가 붙는 줄이 잘리지 않게 두 줄까지 어절 단위로 접는다 */
@@ -229,9 +229,11 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .grow { flex: 1; min-width: 0; }
 .row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-#skip-day[hidden], #grace-chip[hidden] { display: none; }
+#skip-day[hidden], #grace-chip[hidden], #deadline-chip[hidden] { display: none; }
 #first-contract[hidden], .dialog .modal-actions .btn[hidden] { display: none; }   /* Q67: 첫 의뢰 단추, 대화 창 「접수대에서 대장 보기 ▶」 (마지막 줄에서만) */
 .grace-chip { margin-left: 6px; cursor: help; }
+.deadline-chip { cursor: pointer; font: inherit; font-size: 11px; min-height: 24px; }   /* Q79: 영입 과제 마감 임박 — 누르면 접수대의 대장 카드 */
+.deadline-chip:hover { filter: brightness(1.15); }
 
 /* 버튼 */
 .btn {
@@ -352,6 +354,20 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .input { background: #1b1420; color: var(--ink); border: 2px solid var(--line); padding: 4px 8px; flex: 1; min-width: 0; }
 .help ul { padding-left: 18px; margin: 0; }
 .help li { margin-bottom: 4px; font-size: 12px; }
+/* Q79: 「플레이 방법」 끝의 용어 한 줄씩 */
+.glossary { margin-top: 10px; }
+.glossary h4 { margin: 0 0 4px; font-size: 13px; }
+.glossary ul { padding-left: 18px; margin: 0; }
+.glossary li { margin-bottom: 4px; font-size: 12px; }
+/* Q79: 정산 이탈 요약 (그날 첫 보고 창 맨 위) */
+.pay-note { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--bad); background: var(--inset); text-align: left; }
+.pay-note-head { font-weight: bold; margin-bottom: 4px; }
+.pay-note ul { margin: 0 0 4px; padding-left: 18px; }
+/* Q79: 외부 용병단 계약 — 정산 확인 (두 번 누르기) */
+.ext-pay { flex: 1 1 100%; }
+.ext-pay-warn { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--line-brass); }
+/* Q79: 영입 시험 — 맞는 의뢰만 보기 */
+.trial-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--line-brass); background: var(--inset); }
 
 .pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; margin: 10px 0; }
 .pick {
@@ -897,6 +913,11 @@ body.has-nudge #app { padding-bottom: 80px; }
 .starter-skills > summary { width: fit-content; margin: 2px auto 0; padding: 6px 4px; cursor: pointer; color: var(--gold); }
 .starter-skills > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .starter-skills[open] > summary { margin-bottom: 4px; }
+/* Q79: 첫 대장 고르기 창 안의 「플레이 방법」 펼치기 (메뉴와 같은 글) */
+.starter-help { margin: 0 0 10px; padding: 4px 8px; background: var(--inset); border: 1px solid var(--line); text-align: left; }
+.starter-help > summary { padding: 6px 2px; cursor: pointer; color: var(--gold); }
+.starter-help > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.starter-help .help { margin-top: 4px; }
 .starter-skills > :not(summary) + :not(summary) { margin-top: 4px; }
 .starter-card .pitch { font-style: italic; color: var(--gold); }
 .starter-card .diff-badge { align-self: flex-start; padding: 0 6px; font-size: 11px; border: 1px solid var(--line); }
@@ -1218,7 +1239,8 @@ h2 > .mini.standee { vertical-align: -12px; }
   .btn.small, .ticker-log-btn { min-height: 40px; }
   .ticker-log-btn { padding: 1px 10px; }
   .linkish { display: inline-flex; align-items: center; min-height: 40px; text-align: left; }
-  .seal-help > summary, .sym-legend > summary, .forecast-help summary { min-height: 40px; padding-block: 11px; box-sizing: border-box; }
+  .seal-help > summary, .sym-legend > summary, .forecast-help summary, .starter-help > summary { min-height: 40px; padding-block: 11px; box-sizing: border-box; }
+  .deadline-chip { min-height: 40px; padding: 4px 10px; }   /* Q79 */
   .map-region-control select, .map-region-control .input { min-height: 40px; }
   .game-menu label.option, .bgm-row label.option { min-height: 40px; margin-block: 4px; }
   .game-menu input[type="checkbox"] { width: 20px; height: 20px; }

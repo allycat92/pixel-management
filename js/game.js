@@ -19,6 +19,8 @@ const pickBy = (r, arr) => arr[Math.floor(r() * arr.length)];
 const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STORY_EXPIRES = 99999;
+// Q79: 정산 날 금화가 모자라 떠날 때의 일지 끝말 (js/game.js weeklyPayday · js/scout.js staffPayday). 화면(js/ui.js payLeaves)이 같은 글로 그날의 이탈을 찾는다 — 글을 바꾸면 둘 다
+const PAY_LEAVE = { merc: '주급을 받지 못해 길드를 떠났습니다!', ext: '유지비를 받지 못해 계약을 파기했습니다!', staff: '주급을 받지 못해 떠났습니다.' };
 
 function josa(word, withBatchim, withoutBatchim) {
   const last = String(word).match(/[가-힣0-9](?=[^가-힣0-9]*$)/)?.[0];
@@ -1003,6 +1005,31 @@ const Game = {
     if (m.fatigue >= 50) return { label: '피곤', cls: 'f-tired', mul: 0.9 };
     return { label: '양호', cls: 'f-fresh', mul: 1 };
   },
+  // Q79 화면 글만 (읽기만 — 시뮬·봇은 부르지 않는다): nextDay 의 하루 회복 식 그대로. 시설·스태프·명소·평판 혜택이 그사이 바뀌면 달라지므로 화면에는 「예정」
+  dailyHeal(m) {
+    const s = this.state, FI = this.facT().infirmary;
+    const medic = s.staff ? this.staffFx('medic', 'heal') : 0;
+    const heal = (1 + s.facilities.infirmary * FI.heal + medic) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();
+    return heal * (this.hasTrait(m, 'sturdy') ? 1.5 : 1) * (this.hasFx(m) ? this.traitFx(m, 'heal') : 1);
+  },
+  dailyRest(m) {
+    const s = this.state, FT = this.facT();
+    let homeRest = s.facilities.infirmary * (FT.infirmary.rest || 0);
+    if (s.staff) homeRest += this.staffFx('keeper', 'rest');
+    return ((m.status === 'injured' ? 10 : 15 + s.facilities.dorm * (FT.dorm.rest || 0)) + homeRest) * (this.hasFx(m) ? this.traitFx(m, 'rest') : 1);
+  },
+  // 부상에서 돌아오는 날 (예정): 그날 아침 부상이 0 이하가 되면 대기로 돌아온다 (nextDay)
+  injuryBackDay(m) {
+    if (!m || m.status !== 'injured') return null;
+    const h = this.dailyHeal(m);
+    return h > 0 ? this.state.day + Math.max(1, Math.ceil(m.injury / h - 1e-9)) : null;
+  },
+  // 탈진(피로 80 이상)이 풀리는 날 (예정, 집에서 쉴 때)
+  restBackDay(m) {
+    if (!m || m.fatigue < 80) return this.state.day;
+    const r = this.dailyRest(m);
+    return r > 0 ? this.state.day + Math.floor((m.fatigue - 80) / r) + 1 : null;
+  },
   rel(a, b) { return (a.rel && a.rel[b.id]) || 0; },
   addRel(a, b, d) {
     a.rel = a.rel || {}; b.rel = b.rel || {};
@@ -1537,7 +1564,7 @@ const Game = {
       s.companies.filter((c) => !c.own && !c.missionId).forEach((c) => {
         if (s.gold >= owed) return;
         owed -= c.upkeep;
-        this.releaseCompany(c.id, '유지비를 받지 못해 계약을 파기했습니다!', 'bad');
+        this.releaseCompany(c.id, PAY_LEAVE.ext, 'bad');
       });
       const sorted = s.mercs.filter((m) => m.status !== 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a)); // 대장은 길드를 떠나지 않는다
       // 전투 모드: 패배 뒤 한 주(graceUntil, js/contract.js)는 주급을 못 받아도 떠나지 않는다 — 급료(이미 미룬 몫 포함)를 m.owed 로 미루고 실망한다.
@@ -1550,7 +1577,7 @@ const Game = {
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
         if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (사기 -10)`, 'bad'); }
-        else this.removeMerc(m, '주급을 받지 못해 길드를 떠났습니다!', 'bad');
+        else this.removeMerc(m, PAY_LEAVE.merc, 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다
       const caps = s.mercs.filter((m) => this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
