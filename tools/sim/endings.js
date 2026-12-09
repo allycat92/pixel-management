@@ -746,7 +746,7 @@ const U = {
       phase.forEach((k) => {
         const cs = caps[k];
         if (cs.known || tbCaps.has(k) || cs.status === 'foe') return;
-        // 대장 이름을 품은 명소(「크림슨의 보물섬」 등)는 대장을 부르는 말이 아니다 — 「칭호 이름」이나 이름 + 조사로 본다
+        // 대장 이름을 품은 고유명(옛 명소 이름 「크림슨의 보물섬」 등 — L19 뒤로는 「붉은 돛의 보물섬」)은 대장을 부르는 말이 아니다 — 「칭호 이름」이나 이름 + 조사로 본다
         const first = cs.rumor != null ? cs.rumor : Infinity, N = V(A.ctx, `CAPTAINS.${k}.name`), T = V(A.ctx, `CAPTAINS.${k}.title`);
         const re = new RegExp(`${T} ${N}|${N}(이|가|은|는|을|를|에게|과|와)[ .,—]`);
         s.log.forEach((l) => { if (l.day < first && re.test(String(l.text))) leak.push(`${k}@${l.day}`); });
