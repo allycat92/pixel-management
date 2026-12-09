@@ -1936,7 +1936,7 @@ const U = {
     check(nI.length === 1 && !nI[0].text.includes('힘을 얻습니다') && !nI[0].text.includes('봉인지'), 'news tail lists effects only', nI.map((l) => l.text).join(' | '));
     G.setOwner('khanate', cal); G.lmDaily();
     const nK = s.log.filter((l) => l.kind === 'world' && l.text.includes(`「${LM.khantent.name}」`));
-    check(nK.length === 1 && nK[0].text.includes('힘을 얻습니다 (원정 거리 2)') && !nK[0].text.includes('수도'), 'calamity news names the landmark power', nK.map((l) => l.text).join(' | '));
+    check(nK.length === 1 && nK[0].text.includes('힘을 얻습니다 (원정 거리 최소 2)') && !nK[0].text.includes('수도'), 'calamity news names the landmark power', nK.map((l) => l.text).join(' | '));
     check(G.lmReach(cal) === 2 && G.lmReach('khan') === 0, 'khan tent reach 2 moves to the holder');
     G.setOwner('khanate', 'khan'); G.setOwner('icethrone', 'jarls'); G.setOwner('wyverncliff', 'clans');
     // 수도 명소의 길드 혜택: 본래 세력이 쥐면 그 세력의 신뢰 혜택 자리, 빼앗기면 새 주인 우호 45+ (본래 세력 혜택을 이미 받으면 겹치지 않음)

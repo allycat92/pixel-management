@@ -1688,8 +1688,16 @@ Object.assign(Game, {
     const f = this.owner(l.province);
     if (!l.guild || this.lmPerkHome(l) || !this.lmNeeds(l)) return false;
     if (this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) return false;
-    if (this.isCalamity(f) || FACTIONS[f].rebel || this.isDestroyed(f) || this.totalWarFoe(f)) return false;
+    if (this.lmShut(f)) return false;
     return !!FACTIONS[f].neutral || this.perk(f);
+  },
+  // 평판과 무관하게 길드 혜택이 막히는 주인 (lmOpen 과 지역 패널·풍선의 「현재 혜택 없음」 줄이 같은 조건을 쓴다, L9 M10): 까닭 글 또는 ''
+  lmShut(f) {
+    if (this.isCalamity(f)) return '재앙 점거';
+    if (FACTIONS[f].rebel) return '반군 점거';
+    if (this.isDestroyed(f)) return '멸망한 세력';
+    if (this.totalWarFoe(f)) return '전면전 상대';
+    return '';
   },
   lmGuild(key) { return this.lmIdx().all.filter((l) => l.guild && l.guild[key] != null && this.lmOpen(l)); },
   // 길드가 그 근처에 있는가: 본거지나 지부가 명소 영지 또는 그 이웃에 / 그 지역에
@@ -1893,7 +1901,8 @@ Object.assign(Game, {
   // 봉인지 이름은 lmSealName (용의 맹약의 둘째 자물쇠 — 잿불 요람 — 는 gateLinked 전에는 「산의 문」, GPT Q51)
   lmOwnerTags(l) {
     const o = l.owner || {}, out = [];
-    if (o.capital && FACTIONS[o.capital]) out.push(`${FACTIONS[o.capital].short} 수도`);
+    // L9 M9: 지금 본래 세력이 쥐어 수도인 때만 「수도」(isCapital), 아니면 「옛 수도」
+    if (o.capital && FACTIONS[o.capital]) out.push(this.isCapital(l.province) && this.owner(l.province) === o.capital ? `${FACTIONS[o.capital].short} 수도` : `${FACTIONS[o.capital].short}의 옛 수도`);
     if (o.seal) { const z = this.sealByKey(o.seal); if (z) out.push(`${z.grade === 'great' ? '' : '작은 '}봉인지 (${this.lmSealName(l, z)})`); }
     if (o.bossLair && BOSSES[o.bossLair]) out.push(`${BOSSES[o.bossLair].name}의 둥지`);
     return out.join(', ');
@@ -1907,23 +1916,25 @@ Object.assign(Game, {
     const o = l.owner || {}, out = [], R = this.lmRegionName(PROVINCES[l.province].region);
     if (o.strength) out.push(`국력 +${o.strength}`);
     if (o.income) out.push(`수입 (국력 +${o.income})`);
-    if (o.defense) out.push(`${o.vsRegion ? `${this.lmRegionName(o.vsRegion)}에서 오는 공격 ` : ''}방어 ×${o.defense}`);
-    if (o.regionDefense) out.push(`${this.lmRegionName(o.region)} 방어 ×${o.regionDefense}`);
+    // L9 M3: 방어 능력치가 아니라 공격으로 잃는 장악도의 배율 (lmDefense — 여럿이면 곱하고 ×0.5 까지)
+    if (o.defense) out.push(`${o.vsRegion ? `${this.lmRegionName(o.vsRegion)}에 영지가 있는 공격자에게 ` : '공격에 의한 '}장악도 손실 ×${o.defense}`);
+    if (o.regionDefense) out.push(`공격받는 자기 ${this.lmRegionName(o.region)} 영지 장악도 손실 ×${o.regionDefense}`);
     if (o.siegeLoss) out.push(`${R} 결전 포위 장악도 손실 ${o.siegeLoss}%`);
-    if (o.recover) out.push(`${o.scope === 'region' ? R : '이 영지와 이웃'} 장악도 회복 +${o.recover}/일`);
-    if (o.recoverNeighbours) out.push(`이웃 영지 장악도 회복 +${o.recoverNeighbours}/일`);
-    if (o.warUnits) out.push(`결전 전력 +${8 * o.warUnits}%`);
+    // L9 M4: 회복은 주인 영지만, 70 까지 (lmRecover). 전력은 길드가 빠진 세력 간 결전 (autoResolveCampaign)
+    if (o.recover) out.push(`${o.scope === 'region' ? `자기 ${R} 영지` : '이 영지·이웃한 자기 영지'} 장악도 +${o.recover}/일 (최대 70)`);
+    if (o.recoverNeighbours) out.push(`이웃한 자기 영지 장악도 +${o.recoverNeighbours}/일 (최대 70)`);
+    if (o.warUnits) out.push(`세력 간 자동 결전 전력 +${8 * o.warUnits}%`);
     if (o.seaReach) out.push('바닷길 원정 거리 +1');
-    if (o.reach) out.push(`원정 거리 ${o.reach}`);
+    if (o.reach) out.push(`원정 거리 최소 ${o.reach}`);   // lmReach: 하한 (이미 더 멀면 그대로)
     if (o.capitalFallAt) out.push(`수도 함락선 ${CAPITAL_FALL_AT + o.capitalFallAt}`);
     return o.needs && !this.lmNeeds(l) ? '' : out.join(', ');
   },
   lmGuildText(l) {
     const g = l.guild;
     if (!g) return '';
-    if (l.key === 'pactflame') return '길드 본거지';
+    if (l.key === 'pactflame') return homeProvince() === l.province ? '길드 본거지' : '';   // L9 M9: 지금 본거지가 그 자리일 때만 (전면전 망명 뒤에는 없음)
     // 본래 세력이 쥐는 동안: 그 세력의 신뢰 혜택 자리 (perk). 빼앗기면 아래의 값이 새 주인 우호 45+ 로 (lmOpen)
-    if (this.lmPerkHome(l)) return `${FACTIONS[l.owner.capital].short} 신뢰 혜택 (${FACTIONS[l.owner.capital].short} 우호 45+)`;
+    if (this.lmPerkHome(l)) return `${FACTIONS[l.owner.capital].short} 신뢰 혜택 (${FACTIONS[l.owner.capital].short} 평판 45+)`;
     const R = this.lmRegionName(PROVINCES[l.province].region), TN = (ts) => (ts || []).map((t) => (QUEST_TYPES[t] || {}).name || t).join('·');
     const where = g.scope === 'isles' ? '섬' : g.terrain ? TERRAIN[g.terrain].name : R;
     const out = [];
@@ -1932,15 +1943,15 @@ Object.assign(Game, {
     if (g.xp) out.push(`${where} 의뢰 경험치 +${g.xp}%`);
     if (g.recruitLevel) out.push(`${R}에 본거지·지부가 있으면 숙련병 레벨 +${g.recruitLevel}`);
     if (g.reward) out.push(`${FACTIONS[this.owner(l.province)].short}의 ${TN(g.types)} 의뢰 보상 +${g.reward}%`);
-    if (g.loot) out.push(`${where} ${TN(g.types)} 의뢰 보물 확률 +${g.loot}%`);
-    if (g.injuryChance) out.push(`${where} 의뢰 전사 확률 ${g.injuryChance}%`);
-    if (typeof g.shop === 'number') out.push(`상점 ${g.shop}%`);
-    if (g.lootSale) out.push(`전리품 판매가 +${g.lootSale}%`);
+    if (g.loot) out.push(`${where} ${TN(g.types)} 의뢰 성공 시 전리품 확률 +${g.loot}%p`);   // L9 E6: 확률에 더한다 (lmMission → mods.loot)
+    if (g.injuryChance) out.push(`${where} 의뢰 전사 확률 ×${Math.round((1 + g.injuryChance / 100) * 100) / 100}`);   // L9 M5: 배율 (lmMission death)
+    if (typeof g.shop === 'number') out.push(`장비 구입가 ${g.shop}%`);
+    if (g.lootSale) out.push(`장비 판매가 +${g.lootSale}%`);   // L9 E8: 출처와 무관하게 팔 수 있는 모든 장비 (sellPrice)
     if (g.upgradeCost) out.push(`장비 단련 비용 ${g.upgradeCost}%`);
-    if (g.standingGain) out.push(`${FACTIONS[g.faction] ? FACTIONS[g.faction].short : ''} 우호도 상승 +${g.standingGain}%`);
+    if (g.standingGain) out.push(`${FACTIONS[g.faction] ? FACTIONS[g.faction].short : ''} 평판을 얻을 때 +${g.standingGain}%`);   // L9 M5: 오르는 몫만 (changeStanding)
     const z = g.feather && l.owner && l.owner.seal ? this.sealByKey(l.owner.seal) : null;   // lmWeekly 와 같은 산의 문 규칙 (SPOILERS.md 4)
     if (g.feather && !(z && z.gate && z.keepers.indexOf(this.owner(l.province)) > 0 && !this.gateLinked())) out.push(`봉인 강화 의뢰 → ${this.lmFeatherName(l)}`);
-    if (g.freedRecruits) { if (!g.freedRecruits.includes(this.owner(l.province))) out.push(`가끔 ${g.unlock} (${g.freedRecruits.map((f) => FACTIONS[f].short).join('·')} 우호 45+)`); }
+    if (g.freedRecruits) { if (!g.freedRecruits.includes(this.owner(l.province))) out.push(`가끔 ${g.unlock} (${g.freedRecruits.map((f) => FACTIONS[f].short).join('·')} 평판 45+)`); }
     else if (g.unlock && this.LM_UNLOCK[l.key]) out.push(`가끔 ${g.unlock}`);
     if (out.length && this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) out.push(`${FACTIONS[l.owner.capital].short} 신뢰 혜택과 겹치지 않음`);
     return out.join(', ');
@@ -1969,7 +1980,7 @@ Object.assign(Game, {
     if (ow) lines.push(['주인', ow]);
     const gt = this.lmGuildText(l);
     const lib = l.guild && l.guild.freedRecruits;   // 해방 의뢰는 주인이 아니라 해방하는 쪽이 낸다 (제 우호 조건을 글에 적는다)
-    if (gt) lines.push([this.lmPerkHome(l) ? '길드' : lib ? `길드${this.lmLiberator(l) ? ' ✓' : ''}` : `길드${this.lmOpen(l) ? ' ✓' : FACTIONS[f].neutral ? '' : ' (우호 45+)'}`, gt]);
+    if (gt) lines.push([this.lmPerkHome(l) ? '길드' : lib ? `길드${this.lmLiberator(l) ? ' ✓' : ''}` : `길드${this.lmOpen(l) ? ' ✓' : this.lmShut(f) ? ` (현재 혜택 없음 — ${this.lmShut(f)})` : FACTIONS[f].neutral || (this.LM_PERK.includes(l.key) && this.perk(l.owner.capital)) ? '' : ' (평판 45+)'}`, gt]);
     const rt = this.lmReinforceText(l);
     if (rt) lines.push(['원군', cal ? `${FACTIONS[f].unitName} (재앙의 괴물)` : `${rt} · 주인 세력이 이 지역에서 낸 의뢰`]);
     const ct = this.lmCalamityText(l);

@@ -723,7 +723,7 @@ Object.assign(Game, {
       if (lootRoll() < mods.loot) {
         const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), mission.lootTier || this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
-        report.notes.push(`보물 사냥: 「${it.name}」 획득`);
+        report.notes.push(`전리품: 「${it.name}」 획득`);   // L9 E7: 의뢰 종류와 무관한 확률 전리품
       }
     } else if (fought) {
       // 전투 모드: 무찌른 적 전력만큼 보수를 받는다 (실패 10% + 비율 × 0.5, 대참사는 비율 몫만). 패배 뒤 한 주는 탈주가 없다

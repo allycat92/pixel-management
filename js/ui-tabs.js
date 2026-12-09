@@ -784,7 +784,7 @@
         dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
-        hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name}의 적대 지역: 난이도 상승` }) : null,
+        hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name} 평판 −50 이하 영지: 권장 전투력 +20%` }) : null,
         tired.length ? el('div', { class: 'bad small', text: `피로한 단원: ${tired.map((m) => m.name).join(', ')}` }) : null,
         missingHero ? el('div', { class: 'bad small', text: `${HEROES[c.story.hero].name}${josa(HEROES[c.story.hero].name, '이', '가')} 출격 단원에 있어야 합니다.` }) : null,
         c.campaign ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
@@ -829,7 +829,7 @@
       const pass = (WORLD.passes || []).find((pz) => pz.province === p);
       return [
         el('div', { class: 'small muted', text: `${R.name} · 영지 ${R.provinces.length}곳` }),
-        el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '지역 영향력' }),
+        el('div', { class: 'cohesion' }, el('span', { class: 'small muted', title: '길드의 세력 평판과 별개입니다.\n영지 장악도와 보유 영지 수를 함께 반영합니다.', text: '지역 영향력' }),
           el('div', { class: 'bar thin' }, inf.map(([f, v]) => el('div', { class: 'bar-fill', title: `${FACTIONS[f].name} ${Math.round(v)}`, style: `width:${v}%;background:${FACTIONS[f].color}` }))),
           el('span', { class: 'small', text: inf.length ? Math.round(inf[0][1]) : 0 })),
         el('div', { class: 'chips' }, inf.map(([f, v]) => el('span', { class: 'chip', title: `${FACTIONS[f].name}의 지역 영향력` }, factionFlag(f, 1), ` ${FACTIONS[f].short} ${Math.round(v)}`))),
@@ -854,24 +854,30 @@
         // 지방 설명과 장소 (world_v2.json provinces[].desc·places, M8). 설명은 Game.provinceDesc — 해금 전 숨은 진실을 잇는 문장은 뺀다
         Game.provinceDesc(p) ? el('p', { class: 'small province-desc', text: Game.provinceDesc(p) }) : null,
         (pr.places || []).length ? el('div', { class: 'small muted', text: `장소: ${pr.places.join(' · ')}` }) : null,
-        el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${p === homeProvince() ? ' · 길드 본부' : ''}` })),
+        el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${p === homeProvince() ? ' · 길드 본거지' : ''}` })),
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
         ...regionLines(p),
         wars.length ? el('div', { class: 'small bad ic-line' }, uiIcon('war', 14, '', '⚔'), ' 전선: ', wars.map((f) => FACTIONS[f].name).join(', ')) : null,
-        el('div', { class: 'small muted', text: open ? `활동 가능 · 의뢰 난이도 ★${TIER_LEVELS[pr.tier][0]}~${TIER_LEVELS[pr.tier][1]}` : `잠김 — 길드 ${RANKS[pr.tier].name} 등급 필요` }),
+        el('div', { class: 'small muted', text: open ? `활동 가능 · ${(() => {   // L9 M1: 고정 TIER_LEVELS 대신 지금 게시된 의뢰의 ★ 범위 (없으면 의뢰의 ★ 를 보라는 말)
+          const lv = contracts.map((c) => c.level);
+          if (!lv.length) return '지금 게시된 의뢰 없음';
+          const lo = Math.min(...lv), hi = Math.max(...lv);
+          return `게시 의뢰 ★${lo === hi ? lo : `${lo}~${hi}`}`;
+        })()}` : `잠김 — 길드 ${RANKS[pr.tier].name} 등급 필요` }),
+        el('div', { class: 'small muted', text: '이 지형의 일반 괴물' }),   // L9 M7: 지금 의뢰의 적이 아니라 지형의 일반 구성표
         el('div', { class: 'enemy-list' }, TERRAIN[pr.terrain].enemies.map((e) => el('div', { class: 'enemy' },
           enemyEmblem(e, 28) || Sprites.clone(Sprites.monster(e, 2, 0), 'mini'), el('span', { class: 'small', text: e })))),
         // (P2) 스카우팅 판: 이 지역이 숙련병 스카우트 거점인지·지부를 열면 거점이 되는지 한 줄 + 접수대 길잡이 (§7.3)
         Game.scoutProvinceLine && Game.scoutProvinceLine(p) && (s.branches[p] || Game.canBranch(p)) ? el('div', { class: 'small scout-prov ic-line' }, uiIcon('scroll', 14, '', '🔍'), ` ${Game.scoutProvinceLine(p)} `,
           s.branches[p] ? el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('recruit', ['.scout-sites']) }, '접수대 ▸') : null) : null,
-        s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 의뢰 증가, 이동 -1일, 보상 +10%')
+        s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 이 영지 의뢰가 더 자주 등장 · 새 의뢰 소요 −1일(최소 1) · 금화 보수 +10%')
           : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
             uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
-          el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `재앙: ${boss.name}` }),
-            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 (보상 +10%)' : (() => {
+          el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `지역 보스: ${boss.name}` }),
+            el('div', { class: 'small muted', text: s.bossDefeated[p] ? '토벌 완료 · 이 영지 의뢰 보상 +10%' : (() => {
               const g = Game.bossProgress(p), where = BOSS_RULES.on && BOSS_RULES.region ? `${((WORLD.regions || {})[pr.region] || {}).name || '이 지역'} 의뢰` : '이 영지 의뢰';
               return `${where} ${Math.min(g.have, g.need)}/${g.need}회 성공 시 출현`;
             })() }))) : null,
@@ -901,6 +907,14 @@
 
   // ───────── 세력 ─────────
   const perkLine = (on, text) => el('div', { class: `small ${on ? 'good' : 'muted'}`, text: `${on ? '◆' : '○'} ${text}` });
+  const perkNote = (text) => el('div', { class: 'small muted perk-note', text });
+  // L9 E1: 세력 대여 줄 — 지급 문턱·회수 문턱 (LOAN_RECALL_MARGIN, js/faction.js checkFactionRewards)과 지금 그 장비를 가졌는지 (findLoan, 규칙은 그대로)
+  const loanLine = (f, i) => {
+    const def = (FACTION_LOANS[f] || [])[i];
+    if (!def) return null;
+    const held = !!Game.findLoan(f, i);
+    return perkLine(held, `평판 ${def.at}에 ${i >= 2 ? '추가 ' : ''}대여: ${def.name} · ${def.at - LOAN_RECALL_MARGIN} 미만이면 회수${held ? ' · 보유 중' : ''}`);
+  };
   function standingWeightLine(f) {
     const w = Game.standingWeights(f);
     const parts = [];
@@ -1108,7 +1122,6 @@
       const v = Game.standing(f);
       const ss = Game.standingState(v);
       const provs = Game.provincesOf(f);
-      const loans = FACTION_LOANS[f] || [];
       if (Game.isDestroyed(f)) {
         return el('div', { class: 'card faction-card destroyed', style: `--fc:${F.color}` },
           el('div', { class: 'card-head' }, el('div', { class: 'crest-socket' }, factionFlag(f, 4)),
@@ -1131,14 +1144,15 @@
           el('span', { class: `stand-label ${ss.cls}`, text: `${ss.label} ${v}` })),
         standingWeightLine(f),
         el('div', { class: 'perks' },
-          perkLine(v >= 45, `45 신뢰: ${F.perk.desc}`),
-          loans[0] ? perkLine(v >= loans[0].at, `${loans[0].at} 대여: ${loans[0].name}`) : null,
-          perkLine(v >= ELITE_AT, `${ELITE_AT} 매주 정예 용병 (${TRAITS[FACTION_TRAITS[f]].name})`),
-          loans[1] ? perkLine(v >= loans[1].at, `${loans[1].at} 대여: ${loans[1].name}`) : null,
-          loans[2] ? perkLine(v >= loans[2].at, `${loans[2].at} 전설 대여: ${loans[2].name}`) : null),
+          perkLine(v >= 45, `평판 45 신뢰: ${F.perk.desc}`),
+          loanLine(f, 0),
+          perkLine(v >= ELITE_AT, `평판 ${ELITE_AT}부터 정산 때 정예 지원자 1명 (${TRAITS[FACTION_TRAITS[f]].name})`),
+          perkNote('접수대에 그 세력 정예 후보가 없을 때만 · 평판 0 미만이면 고용한 정예가 소환될 수 있음'),
+          loanLine(f, 1),
+          loanLine(f, 2)),
         el('div', { class: 'chips rel-chips' }, FACTION_KEYS.filter((g) => g !== f && !Game.isDestroyed(g)).map((g) => {
           const rs = Game.relationState(f, g);
-          return el('span', { class: `chip ${rs.cls}`, title: `관계 ${Game.relation(f, g)}` }, factionFlag(g, 1), ` ${FACTIONS[g].short} ${rs.label}`);
+          return el('span', { class: `chip ${rs.cls}`, title: `세력 간 관계 ${Game.relation(f, g)}` }, factionFlag(g, 1), ` ${FACTIONS[g].short} ${rs.label}`);
         })));
     };
     root.append(el('h3', { class: 'group-title', text: '세력 목록' }));
@@ -1605,7 +1619,7 @@
     return el('div', { class: `row item-row tier-${it.tier}` },
       el('div', { class: 'item-icon' }, itemIcon(it.base, it.tier, 3)),
       el('div', { class: 'grow' },
-        el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
+        el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null),
         el('div', { class: 'small' }, el('span', { class: 'muted', text: `${SLOT_NAMES[it.slot]} · ` }), bonusText(it.bonus))),
       el('div', { class: 'item-actions' },
         extra || null,
@@ -1616,10 +1630,10 @@
   T.shop = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
-      el('span', { class: 'muted small', text: `매주 새 물건 · 최대 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
+      el('span', { class: 'muted small', text: `정산·길드 등급 상승·${FACILITIES.forge.name} 증축 때 새 진열 · 다음 진열 상한 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name.replace(/의$/, '')} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
-      el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상 3일 즉시 회복 · 보유 ${s.herbs}개` })),
+      el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 남은 회복 기간 −3일 · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
         el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`)))));
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
@@ -1631,7 +1645,7 @@
     root.append(el('div', { class: 'list' }, s.inventory.length ? s.inventory.map((it) =>
       itemRow(it, Game.sellPrice(it), '판매', () => UI.confirmBox(`${it.name}${josa(it.name, '을', '를')} ${Game.sellPrice(it)} 금화에 팔까요?`, () => Game.sell(it.id)), false, refineButton(it))) :
       el('p', { class: 'empty', text: '창고가 비어 있습니다.' })));
-    root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다.' }));
+    root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다. 출격 중인 단원은 장비를 바꿀 수 없습니다.' }));
   };
 
   // 다른 탭의 한 곳으로 건너뛰기 (P1.5 길잡이 단추): 폰은 창 전체가 굴러 setTab 의 #panel.scrollTop = 0 만으로는 중간에 떨어진다.

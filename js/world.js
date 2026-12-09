@@ -7,19 +7,19 @@ const FACTIONS = {
   crown: {
     name: '아스트라 왕국', short: '왕국', color: '#3d5a9c', accent: '#d9a441', strength: 135, hegemon: true, unitName: '왕국군',
     desc: '대륙의 패권국. 고대의 용과 맺은 맹약으로 마물을 봉인해 왔으며, 그 힘을 바탕으로 대륙 전체를 한 왕관 아래 두려 한다.',
-    perk: { key: 'tax', desc: '주급 -10% (세금 감면)' },
+    perk: { key: 'tax', desc: '직속 단원 주급·고용비 -10% (세금 감면)' },
     soldier: { skins: ['#f2c9a0', '#e0ac7e', '#c68a5c'], hairs: ['#2b1d14', '#5a3720', '#a8642a'], classes: ['warrior', 'warrior', 'archer', 'mage'] },
   },
   north: {
     name: '북부 귀족 연합', short: '북부', color: '#6b3d7a', accent: '#c9c2b8', strength: 70, unitName: '공작가 기사단',
     desc: '발렌 공작가를 중심으로 뭉친 북부 귀족들. 왕권 강화에 반발하며 자치를 요구한다.',
-    perk: { key: 'recruit', desc: '숙련 지원자 레벨 +2' },
+    perk: { key: 'recruit', desc: '숙련병 기준 레벨 +2 (상한 적용)' },
     soldier: { skins: ['#f5d6b8', '#f2c9a0'], hairs: ['#c9c2b8', '#e3c565', '#2b1d14'], classes: ['warrior', 'warrior', 'archer', 'cleric'] },
   },
   cities: {
     name: '자유 도시 연맹', short: '자유 도시', color: '#2e8a8a', accent: '#f2c94c', strength: 55, unitName: '도시 경비대',
     desc: '항구와 교역로를 쥔 상인 의회. 돈으로 군대를 사고, 돈으로 전쟁을 끝낸다.',
-    perk: { key: 'shop', desc: '상점 가격 -15%' },
+    perk: { key: 'shop', desc: '상점 장비 구입가 -15%' },
     soldier: { skins: ['#e0ac7e', '#c68a5c', '#8d5a3b'], hairs: ['#2b1d14', '#8c2f2f', '#3a3f6b'], classes: ['archer', 'warrior', 'rogue', 'mage'] },
   },
   church: {

@@ -855,6 +855,7 @@ body.has-nudge #app { padding-bottom: 80px; }
 .chip.faction-chip { border-color: var(--fc); box-shadow: inset 3px 0 0 var(--fc); color: var(--ink); }   /* 봉인의 속삭임 부관의 「<세력> 소속」 배지 (세력 색) */
 .war-gold { color: var(--gold); font-weight: bold; }
 .perks { display: flex; flex-direction: column; gap: 1px; }
+.perks .perk-note { padding-left: 1.2em; }   /* L9: 정예 줄 아래 조건 한 줄 */
 
 /* ───────── 세력 행동강령 ───────── */
 .doctrine { background: #241b29; border: 1px solid var(--line); border-left: 3px solid var(--fc); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
