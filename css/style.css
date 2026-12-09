@@ -610,6 +610,8 @@ body.has-nudge #app { padding-bottom: 80px; }
 .battle-danger .bd-item.down b { color: #ff6a6a; }
 .battle-danger .bd-more { color: var(--muted); flex: 0 0 auto; }
 .report-turn { color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+/* Q91: 전환점을 나중에 채우는 동안 두 줄 자리를 잡아 둔다 (채워진 줄은 390px 에서 흔히 두 줄 — body line-height 1.55). js/ui.js missionReport turnLater */
+.report-turn.pending { min-height: calc(2em * 1.55); }
 /* Q70: 패주·후퇴 구분 한 줄 (범례 맨 아래, 줄 이름 칸만큼 들여) */
 .sym-legend-diff { padding: 2px 0 1px 30px; border-top: 1px solid rgba(255, 255, 255, 0.06); line-height: 15px; word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 520px) {

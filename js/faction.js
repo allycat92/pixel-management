@@ -2362,8 +2362,8 @@ Object.assign(Game, {
       if (!idle.length) return;
       const m = pick(idle);
       m.status = 'injured'; m.injury = rand(2, 4);
-      const back = this.injuryBackDay(m);   // L16: 부상량과 실제 회복 속도로 잰 복귀 예정일 (L14 단원 상세와 같은 식, 읽기만)
-      this.log(`${FACTIONS[f].name}의 자객이 ${m.name}${josa(m.name, '을', '를')} 습격했습니다! (부상 ${m.injury}일${back ? ` · ${back}일차 복귀 예정` : ''})`, 'bad');
+      const back = this.injuryBackDay(m);   // L16: 부상량과 실제 회복 속도로 잰 복귀 예정일 (L14 단원 상세와 같은 식, 읽기만). 날을 적으면 굴린 값은 「부상량」
+      this.log(`${FACTIONS[f].name}의 자객이 ${m.name}${josa(m.name, '을', '를')} 습격했습니다! (${back ? `부상량 ${m.injury} · ${back}일차 복귀 예정` : `부상 ${m.injury}일`})`, 'bad');
     }
   },
 

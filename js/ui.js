@@ -1453,7 +1453,8 @@ const UI = (() => {
       if (!mm) return `부상 ${m.injury}일`;
       // L14: 남은 날은 부상량이 아니라 단원 상세·출격 창과 같은 복귀 예정일 (Game.injuryBackDay — 실제 하루 회복량)
       const back = mm.status === 'injured' ? Game.injuryBackDay(mm) : 0;
-      return back ? `부상 ${m.injury}일 · ${back}일차 복귀 예정` : back === 0 ? `부상 ${m.injury}일 · 귀환 당일 회복` : `부상 ${m.injury}일`;
+      // L14·L16: 복귀 날을 함께 적을 때는 굴린 값을 「부상량」으로 (「부상 3일 · 43일차 복귀」처럼 서로 어긋나 읽히지 않게 — 표시만, m.injury 그대로)
+      return back ? `부상량 ${m.injury} · ${back}일차 복귀 예정` : back === 0 ? `부상량 ${m.injury} · 귀환 당일 회복` : `부상 ${m.injury}일`;
     };
     // L11: 상한 안내 — 숫자 뒤에 「만」을 붙이지 않는다(「100만」으로 읽힘). 까닭은 단원 카드와 같은 갈래 (지금 단원 상태로 읽기만 — 보고에는 expCap 만 저장)
     const expCapTip = (rm) => {
@@ -1493,9 +1494,15 @@ const UI = (() => {
       : T0 === undefined ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
     if (T0 === undefined) {
       turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
+        // Q91: 채울 때 창이 들썩이지 않게 — 자리 표시는 두 줄을 미리 잡고(css .report-turn.pending), 채운 뒤에도 머리 줄+전환점 줄이
+        //  그 높이보다 줄지 않게 잡아 둔다(늘어난 머리 줄만큼은 전환점 칸에서 덜어 냄). 넘칠 때만 아래가 밀린다. 글은 그대로 다 보인다
+        const before = (headEl ? headEl.offsetHeight : 0) + turnEl.offsetHeight;
         if (headEl) headEl.textContent = battleHeadLine(r, timedOut, T1);
         const line = turnLine(T1);
-        if (line) { turnEl.textContent = line; turnEl.classList.remove('muted', 'pending'); } else turnEl.remove();
+        if (line) {
+          turnEl.textContent = line; turnEl.classList.remove('muted', 'pending');
+          if (before) turnEl.style.minHeight = `${Math.max(0, before - (headEl ? headEl.offsetHeight : 0))}px`;
+        } else turnEl.remove();
       });
     }
     return el('div', { class: 'report' },
@@ -2939,7 +2946,7 @@ const UI = (() => {
           '마지막 시험 앞의 시험이 넓혀지면 어느 보통 의뢰든 셉니다. 이때는 게시판에 「시험」 표시가 붙지 않습니다.',
           `마지막 시험은 넓혀져도 ${star}인 보통 의뢰만 셉니다. 셀 수 있는 의뢰에는 「시험」 표시가 붙습니다.`]
           : [`마지막 시험은 ${star}인 보통 의뢰만 셉니다.`]),
-        '길드 기준 ★는 출격한 날의 값으로 정해집니다.',   // L14: refStar 는 출격 때 굳힌 값 (js/captains.js capTrialFits)
+        '길드 기준 ★ 값은 출격한 날에 정해집니다.',   // L14: refStar 는 출격 때 굳힌 값 (js/captains.js capTrialFits). ★ 바로 뒤에 조사를 붙이지 않는다
         (SCOUT_RULES.capEvent.test || {}).noDown ? '마지막 시험은 한 명도 쓰러지지 않고 이겨야 셉니다.' : null,
         '시험마다 그 시험이 열린 날부터 보낸 출격만 셉니다.', capNeedLine(),
         '맞수 대장이 함께 시험 중이거나 차례를 기다리면 접수대의 갈림길에서 한 명을 고릅니다.',
@@ -2986,7 +2993,8 @@ const UI = (() => {
       const I = Game.facT().infirmary, staff = Game.staffOn();
       const cut = [I.march ? '의무실' : null, staff ? '의무관' : null].filter(Boolean).join('·');
       const hurt = [I.rest ? '의무실' : null, staff ? '관리인' : null].filter(Boolean).join('·');
-      return `출격할 때 10 + 7×소요일만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 15 풀립니다(여관이 늘려 줌). 다친 단원은 하루 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 받음)` : ''}. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
+      // L14: 의무실·관리인 회복은 다치지 않은 단원도 받는다 (js/game.js dailyRest·nextDay homeRest) — 두 갈래에 같은 목록
+      return `출격할 때 10 + 7×소요일만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 15 풀립니다(여관${hurt ? `·${hurt}` : ''}이 늘려 줌). 다친 단원은 하루 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 다친 단원도 받음)` : ''}. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
     },
     // L14: 지원자 성장률은 대개 띠로 보이지만 뒷조사했거나 띠가 한 등급이면 그 등급 (Game.prospectBand)
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
@@ -3045,10 +3053,10 @@ const UI = (() => {
           `사기가 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
           battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금화가 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
-        // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js)
+        // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
           '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.',
-          `전사는 용병단마다 1명까지이고, 길드 인원은 ${Stats.KN.GUILD_FLOOR}명 아래로 줄지 않습니다.`, '용병대장은 쓰러져도 전사하지 않습니다.']))
+          `전사는 용병단마다 1명까지이고, 전사로 길드 인원이 ${Stats.KN.GUILD_FLOOR}명 아래로 줄지는 않습니다.`, '용병대장은 쓰러져도 전사하지 않습니다.']))
           // L14: 예전 확률 판정 — 대참사면 일반 의뢰도 단원마다 기본 30% 전사 (js/contract.js deathChance, 대장 0). 전투 화면은 결과를 정하지 않는 연출 (resolveMission)
           : el('li', {}, brLines(['의뢰 결과는 확률로 정해집니다. 귀환 때 보이는 전투 화면은 결과를 바꾸지 않는 연출입니다.', '실패하면 다치는 단원이 늘고, 대참사로 끝나면 일반 의뢰에서도 단원이 전사할 수 있습니다(기본 30%).', '용병대장은 전사하지 않습니다.'])),
         // L9 F1: 의뢰 거절 (willHire: 평판 + 길드 등급 단계×4 가 −40 이하)과 주간 보복 (평판 −60 이하)은 문턱이 다르다
