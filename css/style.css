@@ -1290,6 +1290,11 @@ h2 > .mini.standee { vertical-align: -12px; }
   .modal-actions { gap: 12px; }
   .modal-actions .btn, .choice-box .btn.choice, .starter-card .btn.guard { min-height: 44px; }
   .modal-actions:has(> .btn.guard:not(:only-child)) { justify-content: space-between; column-gap: 24px; }
+  /* Q85: 줄 끝 보호 단추는 옆 단추가 숨어 있어도(대화 창 「접수대에서 대장 보기 ▶」 hidden) 오른쪽 끝에 */
+  .modal-actions:has(> .btn.guard:not(:only-child)) > .btn.guard:last-child { margin-left: auto; }
+  /* 전투 화면 아래 줄(소식줄·속도·기호·결과 보기 ▶▶)은 Q85 보호 뒤에도 그대로 오른쪽 모음 — 「결과 보기 ▶▶」는 TouchGuard 가 틈 탭을 버린다 */
+  .battle .modal-actions:has(> .btn.guard:not(:only-child)) { justify-content: flex-end; column-gap: 12px; }
+  .battle .modal-actions:has(> .btn.guard:not(:only-child)) > .btn.guard:last-child { margin-left: 0; }
   .choice-box:has(.guard) { gap: 24px; margin-bottom: 10px; }   /* + .modal-actions margin-top 14px = 마지막 선택지와 「나중에 정하기」 사이 24px */
   .starter-card .btn.guard { margin-bottom: 12px; justify-content: center; }   /* 아래 「기술 보기」 와 떼기 */
   .unit-card .card-foot:has(.guard) { gap: 24px; }   /* 신병·숙련병 고용 (360 은 두 줄 — 줄 사이도 24px) */

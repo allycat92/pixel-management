@@ -345,6 +345,24 @@ const UI = (() => {
       } }, ...label);
     return b;
   }
+  // Q85: 두 번 눌러 확정하는 단추 (갈림길 「맞이하기」·「보내고 시험 받기」, 봉인의 속삭임 갈래, 승급). 첫 누름은 글자만 바꾸고(armedLabel),
+  //  그 뒤 ARM_MS 안에 온 누름(두 번 빠르게 누른 탭·더블 클릭)은 버린다 — 단련·외부 계약과 같은 400ms. 다시 그리면 처음 상태. 규칙·상태는 그대로
+  const ARM_MS = 400;
+  function armButton(attrs, label, armedLabel, act, armedClass = 'primary') {
+    let armedAt = 0;
+    const b = el('button', { type: 'button', ...attrs, onclick: () => {
+      if (!armedAt) {
+        armedAt = performance.now();
+        b.replaceChildren(...[].concat(armedLabel));
+        if (armedClass === 'danger') b.classList.remove('primary');
+        b.classList.add(armedClass);
+        return;
+      }
+      if (performance.now() - armedAt < ARM_MS) return;
+      act();
+    } }, label);
+    return b;
+  }
 
   // 깃발 (세력은 등록된 128px 세력 문장 아틀라스 우선, 없으면 코드 깃발 폴백)
   // 용병단 깃발: 그림 ui/map_marks 깃발 틀(G75, 열쇠 색을 용병단 색으로) — scale 1 은 작은 틀 8×10, 2 는 큰 틀 16×20,
@@ -668,7 +686,7 @@ const UI = (() => {
     const rival = p.rival ? el('div', { class: 'small bad prospect-rival' }, uiIcon('war', 13, '', '⚔'), ` ${p.rival.name}도 노림 · ${Math.max(0, p.rival.until - s.day + 1)}일`) : null;
     const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${p.until}일째까지 영입할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
     const toggle = () => { if (prospectOpen.has(p.key)) prospectOpen.delete(p.key); else prospectOpen.add(p.key); Game.emit(); };
-    const btnIns = p.known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+    const btnIns = p.known ? null : el('button', { class: 'btn small guard', disabled: s.gold < insCost ? 'disabled' : null,
       title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내려가고 좋으면 올라갑니다)',
       onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
@@ -726,7 +744,7 @@ const UI = (() => {
     const bandChip = el('span', { class: `chip band staff-band ${known ? 'known' : ''}`,
       title: known ? `${band.text} — 정확한 등급` : `등급 띠 ${band.text} — 진짜 등급은 이 안에 있습니다. 뒷조사하면 하나로 좁혀지고 계약금·주급이 정확해집니다` }, band.text);
     const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${c.until}일째까지 고용할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
-    const btnIns = known ? null : el('button', { class: 'btn small', disabled: s.gold < insCost ? 'disabled' : null,
+    const btnIns = known ? null : el('button', { class: 'btn small guard', disabled: s.gold < insCost ? 'disabled' : null,
       title: '등급을 하나로 좁혀 계약금·주급을 정확한 값으로 바꿉니다',
       onclick: () => { const r = Game.staffInspect(c.key); if (r) { UI.toast(`${R.name} ${r.name}: ${STAFF_GRADES[r.g]} · 계약금 ${Game.staffAsk(r)}`); Game.emit(); } } },
       icon('coin'), ` ${insCost} 뒷조사`);
@@ -766,7 +784,7 @@ const UI = (() => {
     if (!m) return closeModal();
     const actions = [];
     if (m.status === 'injured') {
-      actions.push(el('button', { class: 'btn small', disabled: s.herbs > 0 ? null : 'disabled', title: '부상 3일 회복', onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
+      actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: '부상 3일 회복', onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
         itemIcon('herb', 0), ` 약초 (${s.herbs})`));
     }
     if (m.status !== 'quest') {
@@ -794,17 +812,17 @@ const UI = (() => {
       const btn = (slot, label) => {
         const no = c.missionId || (here ? (slot === 'aide' ? Game.isAide(m, c) : !Game.isAide(m, c)) || (slot === 'member' && Game.slotProblem(m, c, 'member'))
           : Game.slotProblem(m, c, slot));
-        return el('button', { class: 'btn small', disabled: no ? 'disabled' : null, onclick: () => { Game.assign(m.id, c.id, slot); closeModal(); } }, label);
+        return el('button', { class: 'btn small guard', disabled: no ? 'disabled' : null, onclick: () => { Game.assign(m.id, c.id, slot); closeModal(); } }, label);
       };
       return el('div', { class: 'row' }, companyFlag(c),
         el('div', { class: 'grow' }, el('div', { text: `${c.name}${here ? ' (현재 소속)' : ''}` }),
           el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? aide.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${c.cohesion}${c.missionId ? ' · 출격 중' : ''}` })),
-        cap0 ? el('button', { class: 'btn small', disabled: here || c.missionId || why ? 'disabled' : null,
+        cap0 ? el('button', { class: 'btn small guard', disabled: here || c.missionId || why ? 'disabled' : null,
           onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
           : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
     });
     rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
-      el('button', { class: 'btn small', disabled: m.companyId == null ? 'disabled' : null, onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
+      el('button', { class: 'btn small guard', disabled: m.companyId == null ? 'disabled' : null, onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
     openModal(el('div', { class: 'merc-detail' },
       el('h2', {}, mini(m.look), ` ${m.name} 배속 이동`),
       el('p', { class: 'muted small', text: cap0 || m.companyId == null ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
@@ -846,9 +864,10 @@ const UI = (() => {
           const locked = m.adv && m.adv !== p.key;
           const foot = m.adv === p.key ? el('div', { class: 'small good', text: '현재 직업 계통' })
             : locked ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
-            : el('button', { class: 'btn primary small', disabled: !can || s.gold < costA ? 'disabled' : null,
-              title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promote(m.id, p.key); openPromote(m.id); } },
-            icon('coin'), ` ${costA} 승급`);
+            : armButton({ class: 'btn primary small guard', disabled: !can || s.gold < costA ? 'disabled' : null,   // Q85: 되돌릴 수 없는 갈래 — 두 번 눌러 확정
+              title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다` },
+            [icon('coin'), ` ${costA} 승급`], [icon('coin'), ` ${costA} 내고 ${p.name} — 한 번 더 누르기`],
+            () => { Game.promote(m.id, p.key); openPromote(m.id); }, 'danger');
           const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
           if (locked) c.classList.add('locked');
           return c;
@@ -859,9 +878,10 @@ const UI = (() => {
           const foot = m.master === mc.key ? el('div', { class: 'small good', text: '현재 직업' })
             : m.master ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
             : !mine ? el('div', { class: 'small muted', text: `${p.name}에서 승급` })
-            : el('button', { class: 'btn primary small', disabled: !Game.canMaster(m) || s.gold < costM ? 'disabled' : null,
-              title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다`, onclick: () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); } },
-            icon('coin'), ` ${costM} 승급`);
+            : armButton({ class: 'btn primary small guard', disabled: !Game.canMaster(m) || s.gold < costM ? 'disabled' : null,
+              title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다` },
+            [icon('coin'), ` ${costM} 승급`], [icon('coin'), ` ${costM} 내고 ${mc.name} — 한 번 더 누르기`],
+            () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); }, 'danger');
           const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
           if ((m.adv && !mine) || (m.master && m.master !== mc.key)) c.classList.add('locked');
           return c;
@@ -903,7 +923,7 @@ const UI = (() => {
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
           refineButton(cur, () => openEquip(m.id)),
-          el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
+          el('button', { class: 'btn small guard', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
       options.forEach((it) => {
@@ -918,7 +938,7 @@ const UI = (() => {
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
           el('div', { class: 'item-actions' },
-            el('button', { class: 'btn small primary', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
+            el('button', { class: 'btn small primary guard', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
       });
     });
     body.append(el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '뒤로', onclick: () => openMerc(m.id) })));
@@ -1104,7 +1124,7 @@ const UI = (() => {
       f.raid ? el('div', { class: 'good gather-heal' }, el('span', { class: 'heal-mark', 'aria-hidden': 'true', text: '✚' }),
         ` 체력 최대로 토벌전 시작 (토벌대${f.joined.length ? '·합류한 간부' : ''})`) : null,
       el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
-        el('button', { class: 'btn primary', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
+        el('button', { class: 'btn primary guard', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
   }
   // parts 의 i 번째부터 차례로 본다. onStep(i): 단계를 열 때, alive(): 아직 이 창의 것인지 (다른 보고서로 넘어갔으면 멈춘다)
   function playFinal(r, parts, i, onEnd, onStep, alive = () => true) {
@@ -1361,7 +1381,7 @@ const UI = (() => {
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
-      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
   }
 
   // 대화 (한 줄씩 타자기 효과), 마지막에 선택지가 있으면 고르게 한다
@@ -1433,7 +1453,7 @@ const UI = (() => {
       el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.' }),   // Q67
       el('div', { class: 'boss-rise-list' }, rows),
       el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
-      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: done }))), true);
   }
 
   // 봉인 공명 소식 (Game.resonate, js/faction.js — 제목 「봉인 공명」, factions [지금 재앙])이면 그 재앙 키, 아니면 null. 같은 재앙끼리만 모은다
@@ -1467,7 +1487,7 @@ const UI = (() => {
       el('div', { class: 'res-list' }, own.map((t) => el('p', { class: 'res-row', text: t }))),
       tail ? el('p', { text: tail }) : null,
       el('p', { class: 'res-count', text: `${F.name}의 국력이 ${items.length}번 더 거세졌습니다.` }),
-      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: done }))), true);
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: done }))), true);
   }
 
   // 대장 영입 의뢰 게시 대화 (Game.checkCaptains, js/captains.js — 제목 「영입 의뢰: <장 제목>」)를 r 에 붙일 수 있으면 그 보고서, 아니면 null.
@@ -1534,7 +1554,7 @@ const UI = (() => {
     const keep = (patch) => { Object.assign(slot, patch); if (Game.state.reportSlot === slot) Game.save(); };
     const speaker = el('div', { class: 'dialog-speaker' });
     const text = el('div', { class: 'dialog-text' });
-    const next = el('button', { class: 'btn primary' });
+    const next = el('button', { class: 'btn primary guard' });   // Q85: 마지막 줄의 「확인」은 칸을 비운다 (다시 볼 수 없음)
     const footer = el('div', { class: 'dialog-foot small' });
     const choiceBox = el('div', { class: 'choice-box' });
     const portrait = el('div', { class: `dialog-portrait ${h || r.captain ? '' : 'boss'}` }, portraitImg);
@@ -1542,7 +1562,7 @@ const UI = (() => {
     // Q67: 등급이 올라 공개된 영입 과제 알림 (js/captains.js checkCaptains — 아래 줄이 접수대 탭을 가리킨다): 마지막 줄에서 「접수대에서 대장 보기 ▶」.
     // 칸은 「확인」과 똑같이 비우고(finishSlot) 나서 접수대 탭의 그 시기 과제로 간다 (스카우팅 판은 접힌 대장 구역을 펼친다)
     const capPhase = r.special === 'dialog' && r.captain && /^영입 과제 — /.test(r.title || '') && CAPTAIN_PHASES.find((ph) => ph.list.includes(r.captain));
-    const toCaptains = capPhase ? el('button', { class: 'btn', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶') : null;
+    const toCaptains = capPhase ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶') : null;
 
     function show() {
       const [who, raw] = lines[line];
@@ -1580,25 +1600,21 @@ const UI = (() => {
       choiceBox.append(el('div', { class: 'choice-prompt', text: trialFork ? '누구를 맞이할까요? 대장마다 떠나는 맞수가 다를 수 있습니다.' : '누구를 맞이할까요? 맞이하지 않은 쪽은 떠납니다.' }),
         ...ks.map((k) => {
           const C = CAPTAINS[k];
-          let armed = false;
-          const b = el('button', { class: 'btn choice guard', onclick: () => {
-            if (!armed) { armed = true; b.textContent = `${C.name} 맞이하기 — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
+          // Q85: 두 번째 누름은 ARM_MS 뒤부터 (안쪽 두 번 65ms 탭이 경고 없이 확정되던 것)
+          const b = armButton({ class: 'btn choice guard' }, `${C.name} 맞이하기`, `${C.name} 맞이하기 — 한 번 더 누르면 확정`, () => {
             if (Game.capEventJoin(k)) toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`);
             finishSlot(); Game.emit();
-          } }, `${C.name} 맞이하기`);
+          });
           const departure = trialFork && Game.capTrialDepartureText(k);
           return departure ? el('div', {}, b, el('div', { class: 'small warn', text: departure })) : b;
         }),
         // 영입 자리 (주인 12-08): 차례를 기다리는 맞수가 있으면 「○○을 보내고 △△의 시험 받기」 (두 번 눌러 확정)
         ...(trialFork ? ks.flatMap((k) => Game.capQueuedRivals(k).map((q) => {
           const A = CAPTAINS[k].name, Q = CAPTAINS[q].name, label = `${A}${josa(A, '을', '를')} 보내고 ${Q}의 시험 받기`;
-          let armed = false;
-          const b = el('button', { class: 'btn choice guard', onclick: () => {
-            if (!armed) { armed = true; b.textContent = `${label} — 한 번 더 누르면 확정`; b.classList.add('primary'); return; }
+          return armButton({ class: 'btn choice guard' }, label, `${label} — 한 번 더 누르면 확정`, () => {
             if (Game.capTrialPass(k, q)) toast(`${A}${josa(A, '이', '가')} 떠났습니다. ${Q}${josa(Q, '이', '가')} 찾아옵니다.`);
             finishSlot(); Game.emit();
-          } }, label);
-          return b;
+          });
         })) : []));
     }
     function showChoice() {
@@ -1642,7 +1658,8 @@ const UI = (() => {
       el('div', { class: 'dialog-title', text: trialFork ? '영입 시험 갈림길' : Game.guildText(r.title) }),
       bossRise ? el('p', { class: 'small muted boss-rise-note', text: BOSS_RISE_NOTE }) : null,   // Q67
       r.art ? eventArt(r.art) : null,
-      el('div', { class: 'dialog-body', onclick: (e) => { if (e.target !== next && choiceDone) advance(); else if (typing) advance(); } },
+      // Q85: 본문 탭은 글자 다 보이기·다음 줄까지만 — 마지막 줄에서 창을 닫지(칸 비우기) 않는다. 닫기는 「확인」 단추로만
+      el('div', { class: 'dialog-body', onclick: () => { if (typing) advance(); else if (choiceDone && line < lines.length - 1) advance(); } },
         portrait,
         el('div', { class: 'dialog-box' }, speaker, text)),
       attach ? attach.node : null, footer, choiceBox,
@@ -1664,14 +1681,14 @@ const UI = (() => {
     // 게임이 끝나지 않았으면 새 게임은 확인을 거친다 (취소하면 이 보고서가 다시 열린다: 아직 칸에 남아 있으므로)
     const restart = el('button', { class: `btn ${s.over ? 'primary' : 'danger'} guard`, text: '새 게임',
       onclick: () => (s.over ? startNewGame() : confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow)) });
-    const cont = el('button', { class: 'btn primary', text: '계속하기', onclick: finishSlot });
+    const cont = el('button', { class: 'btn primary guard', text: '계속하기', onclick: finishSlot });
     if (r.special === 'news') {
       return el('div', { class: 'report news' },
         el('div', { class: 'report-banner news-banner', text: r.title }),
         r.title.endsWith('멸망') ? eventArt('destroyed') : null,
         el('div', { class: 'news-flags' }, r.factions.map((f) => factionFlag(f, 4, true))),
         String(r.text).split('\n').map((t) => el('p', { class: /^[①-⑳·]/.test(t) ? 'news-li' : '', text: t })),   // 줄바꿈마다 문단 (긴 소식 — 봉인의 속삭임·전면전, Q49). ①②③·「· 」 줄은 목록처럼 붙여 둔다 (L7)
-        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'tbChoice') {
       // 세계 2 봉인의 속삭임 (M6): 꺾은 영웅의 갈래를 고른다 (js/faction.js tiebreakReward). 고른 효과는 고를 때 한 번 적용·저장되고 칸이 비워진다
@@ -1684,19 +1701,20 @@ const UI = (() => {
         el('p', { text: `${F.name}의 영웅 ${r.name}${josa(r.name, '이', '가')} 길드의 손에 쓰러졌습니다. 어떻게 하겠습니까? 무엇을 선택하든 ${F.name}${josa(F.name, '은', '는')} 길드를 배신자로 여깁니다.` }),
         open ? el('div', { class: 'choice-box' }, Game.tbBranches(r.hero).map((b) => {   // 고를 때 다시 묻는다: 그사이 맞수가 합류했으면 영입 갈래가 빠진다
           const info = Game.tbBranchInfo(r.hero, b);
-          return el('button', { class: 'btn choice', onclick: () => {
+          // Q85: 되돌릴 수 없는 갈래 — 갈림길과 같은 두 번 누르기 (두 번째 누름은 ARM_MS 뒤부터)
+          return armButton({ class: 'btn choice guard' }, `${info.label} — ${info.desc}`, `${info.label} — ${info.desc} · 한 번 더 누르면 확정`, () => {
             const res = Game.tiebreakReward(r.hero, b);
             if (res) Game.toast(`${info.label}: ${res.notes.join(' · ')}`);
             finishSlot();
-          } }, `${info.label} — ${info.desc}`);
-        })) : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+          });
+        })) : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'payleave') {
       // Q79: 정산 이탈 요약만 있는 날 (위 payNote)
       return el('div', { class: 'report' },
         el('div', { class: 'report-banner bad', text: '정산: 떠난 이가 있습니다' }),
         payNote(r.day || s.day),
-        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'grace') {
       // 유예 주간에 급료를 미룬 정산 (전투 모드, js/game.js weeklyPayday)
@@ -1706,7 +1724,7 @@ const UI = (() => {
         el('p', { text: `패배 직후의 유예 주간(${r.until}일까지)이라 단원이 떠나지 않습니다. 미룬 주급은 다음 정산${r.next ? `(${r.next}일)` : ''}에 그 주의 주급과 함께 냅니다. `
           + (r.nextGrace ? '그 정산도 유예 주간 안이라 그때 모자라도 다시 미룹니다. 그다음 정산부터는 못 받는 단원이 떠납니다.' : '그때도 못 받는 단원은 떠납니다.') }),
         el('p', { class: 'muted small', text: '미룬 주급은 용병단 화면의 주급 옆에도 보입니다.' }),
-        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '확인', onclick: finishSlot })));
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'win') {
       return el('div', { class: 'report' },
@@ -2143,12 +2161,18 @@ const UI = (() => {
     if (!modalOpen) restoreFocus(d);
   }
 
+  // Q85: 창이 열린 뒤 CONFIRM_MS 안의 「확인」은 버린다 — 여는 단추(해고·맞이하기·준비금·판매 …)를 두 번 빠르게 누른 탭이 확인까지 넘어가지 않게
+  const CONFIRM_MS = 350;
   function confirmBox(text, onYes) {
+    const openedAt = performance.now();
     openModal(el('div', {},
       el('p', { text }),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: closeModal }),
-        el('button', { class: 'btn danger guard', text: '확인', onclick: () => { if (staleLock) return; const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d); } }))));
+        el('button', { class: 'btn danger guard', text: '확인', onclick: () => {
+          if (staleLock || performance.now() - openedAt < CONFIRM_MS) return;
+          const d = hideModal(); onYes(); render(); if (!modalOpen) restoreFocus(d);
+        } }))));
   }
 
   // Q69: 같은 저장을 연 다른 탭이 저장했다 (js/game.js markTabStale — storage 이벤트, 또는 이 탭이 저장하려다 원문이 바뀐 것을 봄).
@@ -2406,7 +2430,8 @@ const UI = (() => {
   })();
 
   // Q83: 되돌리기 어렵거나 금화를 쓰는 단추(class guard — 출격!·결전 출격, 확인 창의 「확인」, 해산, 외부 계약, 단련, 갈림길·이야기 선택,
-  //  첫 대장 고르기, 고용·영입·스카우트 보내기, 새 게임·옛 저장 지우기)는 손가락이 그 단추 사각형 안에 닿은 탭만 받는다.
+  //  첫 대장 고르기, 고용·영입·스카우트 보내기, 새 게임·옛 저장 지우기; Q85: 창설·이름 변경·구입·증축·지부·재계약·연회·후원·수소문·뒷조사·
+  //  승급·약초·배속·장착·해제·봉인 갈래·다음 날·귀환까지, 다시 볼 수 없는 보고서·소식·대화의 「확인」·「계속하기」)는 손가락이 그 단추 사각형 안에 닿은 탭만 받는다.
   //  Chromium 의 터치 보정은 두 단추 사이 빈 틈을 누른 탭도 가장 가까운 단추의 click 으로 바꾼다 (390: 「취소」와 「출격!」 사이 8px 틈 → 출격).
   //  그런 click 은 바로 앞 touchstart 자리(보정 전 손가락 자리)가 단추 밖이므로 버린다. 마우스 click·키보드(Enter/Space, detail 0) click 은 그대로.
   //  게임 상태는 읽지도 바꾸지도 않는다 (단추의 onclick 이 불리지 않을 뿐)
@@ -2449,10 +2474,19 @@ const UI = (() => {
   function init(opts = {}) {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
-    $('#next-day').addEventListener('click', () => { if (!modalOpen) Game.nextDay(); });
+    // Q85: 다음 날·귀환까지는 손가락 누름 사이 DAY_MS 를 둔다 (두 번 빠르게 누른 탭이 이틀을 넘기지 않게). 마우스·키보드는 그대로
+    const DAY_MS = 200;
+    let dayAt = -Infinity;
+    const dayStep = (fn) => (e) => {
+      if (modalOpen) return;
+      const t = performance.now();
+      if (e && e.pointerType === 'touch' && t - dayAt < DAY_MS) return;
+      dayAt = t; fn();
+    };
+    $('#next-day').addEventListener('click', dayStep(() => Game.nextDay()));
     const dlChip = $('#deadline-chip');   // Q79: 영입 과제 마감 임박 → 접수대의 그 대장 카드
     if (dlChip) dlChip.addEventListener('click', () => { if (!modalOpen && dlChip.dataset.cap && nav.captain) nav.captain(dlChip.dataset.cap); });
-    $('#skip-day').addEventListener('click', () => { if (!modalOpen) Game.skipToReturn(); });
+    $('#skip-day').addEventListener('click', dayStep(() => Game.skipToReturn()));
     $('#first-contract').addEventListener('click', () => { if (!modalOpen) nav.jump('contracts', []); });   // Q67
     $('#menu-btn').addEventListener('click', openMenu);
     $('#modal').addEventListener('click', (e) => {
@@ -2662,7 +2696,7 @@ const UI = (() => {
       el('h2', { text: '메뉴' }),
       el('label', { class: 'small muted', for: 'guild-name-input', text: '길드 이름' }),
       el('div', { class: 'row-inline' }, nameInput,
-        el('button', { class: 'btn small', text: '변경', onclick: () => {
+        el('button', { class: 'btn small guard', text: '변경', onclick: () => {
           const v = nameInput.value.trim();
           if (v) { s.guildName = v; Game.save(); toast('이름을 바꿨습니다.'); renderTop(); }
         } })),

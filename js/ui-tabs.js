@@ -82,7 +82,7 @@
         list.length ? el('div', { class: 'list' }, list.map((m) => el('div', { class: 'row' }, mini(m.look),
           el('div', { class: 'grow' }, el('div', { text: `${m.name} Lv. ${m.level}` }),
             el('div', { class: 'small muted', text: `${Game.className(m)} · ${Game.hasAideKit(m) ? `부관 키트: ${Game.aideKitOf(m).map((b) => b.name).join(' · ')}${Game.aidePassiveOf(m) ? ` · ◇ ${Game.aidePassiveOf(m).name} (${Game.aidePassiveOf(m).role})` : ''}` : '대리 부관 (자기 키트)'}` })),
-          el('button', { class: 'btn small', text: aide ? '맞바꾸기' : '부관으로', onclick: () => { Game.setAide(c.id, m.id); UI.closeModal(); } }))))
+          el('button', { class: 'btn small guard', text: aide ? '맞바꾸기' : '부관으로', onclick: () => { Game.setAide(c.id, m.id); UI.closeModal(); } }))))
           : el('p', { class: 'muted small', text: '부관으로 세울 대원이 없습니다.' }),
         el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
     };
@@ -90,7 +90,7 @@
       aide ? el('span', { class: 'muted', text: `부관 ${aide.name} — ${Game.hasAideKit(aide) ? '부관 키트' : '대리 부관 (자기 키트)'} ` })
         : el('span', { class: 'slot-empty', text: '부관 칸 비어 있음 — 특별 용병·정예는 부관 키트, 일반 대원은 대리 부관' }), ' ',
       el('button', { class: 'btn small', text: aide ? '부관 바꾸기' : '부관 맡기기', 'data-fkey': `aide-${c.id}`, disabled: busy || !units.length ? 'disabled' : null, onclick: pickAide }),
-      aide ? el('button', { class: 'btn small', text: '대원 칸으로', disabled: busy || units.length >= Game.unitSlots() ? 'disabled' : null,
+      aide ? el('button', { class: 'btn small guard', text: '대원 칸으로', disabled: busy || units.length >= Game.unitSlots() ? 'disabled' : null,
         title: units.length >= Game.unitSlots() ? '대원 칸이 가득 찼습니다' : '', onclick: () => Game.setAide(c.id, null) }) : null);
   }
 
@@ -104,7 +104,7 @@
       return el('div', { class: 'row' }, mini(m.look),
         el('div', { class: 'grow' }, el('div', { text: m.name }),
           el('div', { class: 'small muted', text: `${source} · ${Game.className(m)}${reason ? ` · ${reason}` : ''}` })),
-        el('button', { class: 'btn small', text: fromReserve ? '배속' : '옮기기', disabled: reason ? 'disabled' : null,
+        el('button', { class: 'btn small guard', text: fromReserve ? '배속' : '옮기기', disabled: reason ? 'disabled' : null,
           'aria-label': `${m.name} ${fromReserve ? '배속' : '옮기기'}`,
           onclick: () => { Game.assign(m.id, company.id); UI.closeModal(); } }));
     });
@@ -134,7 +134,7 @@
       companyBudget('company-budget-confirm', cost),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }),
-        el('button', { class: 'btn primary', text: '창설', 'aria-describedby': 'company-budget-confirm',
+        el('button', { class: 'btn primary guard', text: '창설', 'aria-describedby': 'company-budget-confirm',
           onclick: () => { if (Game.createCompany()) UI.closeModal(); } }))));
   }
 
@@ -144,7 +144,7 @@
       el('h2', { text: '용병단 이름 변경' }), input,
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }),
-        el('button', { class: 'btn primary', text: '변경', onclick: () => { Game.renameCompany(c.id, input.value.trim()); UI.closeModal(); } }))));
+        el('button', { class: 'btn primary guard', text: '변경', onclick: () => { Game.renameCompany(c.id, input.value.trim()); UI.closeModal(); } }))));
   }
 
   function extCompanyPanel(c, market) {
@@ -173,7 +173,7 @@
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
-          el('button', { class: 'btn small', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
           el('button', { class: 'btn small danger', text: '계약 해지', disabled: c.missionId ? 'disabled' : null,
             onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '과', '와')}의 계약을 해지할까요? 계약금은 돌려받지 못합니다.`, () => {
               Game.releaseCompany(c.id, '계약 해지로 떠났습니다.');
@@ -213,7 +213,7 @@
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
-    const feast = el('button', { class: 'btn small', disabled: Game.feastReady() && s.gold >= Game.feastCost() ? null : 'disabled',
+    const feast = el('button', { class: 'btn small guard', disabled: Game.feastReady() && s.gold >= Game.feastCost() ? null : 'disabled',
       title: '길드에 있는 단원 사기 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
@@ -236,7 +236,7 @@
     root.append(el('h2', { class: 'mt', id: 'reserve-head', text: `예비 인원 (${reserve.length})` }));   // Q67: 고용 안내 「용병단 탭에서 배속 ▶」이 여기로
     root.append(reserve.length
       ? el('div', { class: 'members reserve' }, reserve.map((m) => el('div', { class: 'reserve-item' }, memberRow(m, null),
-        el('button', { class: 'btn small', text: '배속', disabled: m.status === 'quest' ? 'disabled' : null,
+        el('button', { class: 'btn small guard', text: '배속', disabled: m.status === 'quest' ? 'disabled' : null,
           onclick: (e) => { e.stopPropagation(); quickAssign(m); } }))))
       : el('p', { class: 'muted small', text: '접수대 탭에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
 
@@ -568,7 +568,7 @@
           el('div', { class: 'parties' }, factionTag(r.issuer), el('span', { class: 'small muted', text: '대' }), factionTag(r.target)),
           el('div', { class: 'small', text: `${QUEST_TYPES[r.type].name} · ${PROVINCES[r.province].name} · ★${o.level}` }),
           effectPreview(o.card)),
-        el('button', { class: 'btn small primary', disabled: s.gold < o.fee ? 'disabled' : null,
+        el('button', { class: 'btn small primary guard', disabled: s.gold < o.fee ? 'disabled' : null,
           onclick: () => { if (Game.sponsorOperation(o)) UI.closeModal(); } }, icon('coin'), ` ${o.fee} 후원`));
     });
     UI.openModal(el('div', {},
@@ -857,7 +857,7 @@
         Game.scoutProvinceLine && Game.scoutProvinceLine(p) && (s.branches[p] || Game.canBranch(p)) ? el('div', { class: 'small scout-prov ic-line' }, uiIcon('scroll', 14, '', '🔍'), ` ${Game.scoutProvinceLine(p)} `,
           s.branches[p] ? el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('recruit', ['.scout-sites']) }, '접수대 ▸') : null) : null,
         s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 의뢰 증가, 이동 -1일, 보상 +10%')
-          : Game.canBranch(p) ? el('button', { class: 'btn small', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
+          : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
             uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
@@ -1537,7 +1537,7 @@
     // 다시 수소문 (주 refresh.max 번)
     const rc = Game.scoutRefreshCost(), rl = Game.scoutRefreshLeft();
     root.append(el('div', { class: 'row-inline scout-refresh' },
-      el('button', { class: 'btn small', disabled: rl <= 0 || s.gold < rc ? 'disabled' : null,
+      el('button', { class: 'btn small guard', disabled: rl <= 0 || s.gold < rc ? 'disabled' : null,
         title: `이번 주 안에 신병 지원자 ${SCOUT_RULES.refresh.n}명을 더 부릅니다 (주 ${SCOUT_RULES.refresh.max}번)`,
         onclick: () => { const r = Game.scoutRefresh(); if (r) { UI.toast(`신병 지원자 ${r.length}명을 더 찾았습니다.`); Game.emit(); } } },
         icon('coin'), ` ${rc} 다시 수소문`),
@@ -1596,7 +1596,7 @@
       el('div', { class: 'item-actions' },
         extra || null,
         it.loan ? el('span', { class: 'small muted', text: '판매 불가' })
-          : el('button', { class: 'btn small', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`)));
+          : el('button', { class: 'btn small guard', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`)));
   }
 
   T.shop = (root) => {
@@ -1607,7 +1607,7 @@
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상 3일 즉시 회복 · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
-        el('button', { class: 'btn small', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`)))));
+        el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`)))));
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
       const price = Game.shopPrice(it);
@@ -1676,7 +1676,7 @@
           el('div', { class: 'muted small pre-line', text: `현재: ${f.desc(lv)}` }),
           maxed ? null : el('div', { class: 'good small pre-line', text: `다음: ${facNextDesc(f, lv)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
-          : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
+          : el('button', { class: 'btn small guard', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
         // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)
         staffOn ? staffSeat(key) : null,
         key === Game.marketFac() && key !== 'tavern' ? el('div', { class: 'small fac-foot' },
