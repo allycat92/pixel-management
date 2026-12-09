@@ -897,6 +897,8 @@
         // (P2) 스카우팅 판: 이 지역이 숙련병 스카우트 거점인지·지부를 열면 거점이 되는지 한 줄 + 접수대 길잡이 (§7.3)
         Game.scoutProvinceLine && Game.scoutProvinceLine(p) && (s.branches[p] || Game.canBranch(p)) ? el('div', { class: 'small scout-prov ic-line' }, uiIcon('scroll', 14, '', '🔍'), ` ${Game.scoutProvinceLine(p)} `,
           s.branches[p] ? el('button', { type: 'button', class: 'linkish', onclick: () => jumpTab('recruit', ['.scout-sites']) }, '접수대 ▸') : null) : null,
+        // CR: 대장 소문 — 이 영지에 머무는 소문 대장 (지부를 열면 다음 날 찾아옴), 막힌 이웃 영지 대신 이 영지 지부로 연락이 닿는 대장
+        ...Game.capRumorMapLines(p).map((t) => el('div', { class: 'small warn cap-rumor-line', text: `📍 ${t}` })),
         s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 이 영지 의뢰가 더 자주 등장 · 새 의뢰 소요 −1일(최소 1) · 금화 보수 +10%')
           : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
             uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
@@ -1213,8 +1215,10 @@
   // 용병대장 한 명의 카드 (영입 현황판용)
   function captainCard(key) {
     const s = Game.state, C = CAPTAINS[key], CC = CAPTAIN_CLASSES[key], cs = s.captains[key];
+    // CR: 대장 소문 — 소문은 났지만 아직 연락이 닿지 않은 대장 (📍 소재지·지부 상태·「지도에서 보기」), 굳은 과제 (조건 줄 대신 달성일·떠날 수 있는 줄만)
+    const ri = Game.capRumorInfo(key), frozen = Game.capFrozen(cs);
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || '영입 과제 진행 중',   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `소재지에 지부를 열면 다음 날 찾아옴${ri.queue ? ' (차례가 되면)' : ''}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
       pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
         : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
@@ -1235,6 +1239,9 @@
             cs.status === 'foe' ? tbFactionChip(key) : null, cs.status === 'foe' ? ' ' : null,   // 봉인의 속삭임 부장: 「<세력> 소속」 (주인 결정 2026-12-02 6)
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
+      ri ? el('div', { class: 'small cap-loc' },
+        el('span', { class: ri.contact ? 'good' : 'warn' }, `📍 ${Game.capRumorLocText(key)}`, ri.can && !ri.own ? [' ', icon('coin', 1), ` ${ri.cost.toLocaleString()}`] : null),
+        el('button', { class: 'btn small', type: 'button', onclick: () => UI.nav.province(ri.p) }, '지도에서 보기')) : null,
       // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
       challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
         `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
@@ -1247,9 +1254,12 @@
       // L10 C1: 게임 시작부터 센 누적 (s.track 괴물·마법·습격·공성·방첩·결전·재앙 의뢰 성공, s.bossDefeated) — 공개 전에 완료한 것도 든다. 첫 그런 줄에 한 번만
       //  (도박꾼 계열 gambles·bigGambles 는 공개 뒤만 — 그 줄 글이 따로 말함, 연속 streak 은 누적이 아님)
       ch ? el('div', { class: 'challenge small' },
-        el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), cs.wait != null && cs.status === 'challenge' ? el('span', { class: 'good', text: ' 달성 — 차례를 기다림' }) : ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
+        el('div', { class: 'challenge-name' }, el('b', { text: `과제 「${ch.name}」` }), cs.wait != null && cs.status === 'challenge' ? el('span', { class: 'good', text: ' 달성 — 차례를 기다림' })
+          : frozen ? el('span', { class: 'good', text: ` 달성 (${cs.ready}일차) — 조건이 굳음` }) : ch.ok ? el('span', { class: 'good', text: ' 달성!' }) : null),
         ch.conds.map((c, i) => {
           const cd = challenge.conds[i] || { t: 'apart' }, standing = battle && cd.t === 'standing';
+          // CR: 굳은 과제는 아직 떠날 수 있는 줄(맞수·세력 존속·우호 평판의 멸망)만 — 나머지 조건은 그날 채워 굳었다
+          if (frozen && !(cd.t === 'apart' || cd.t === 'alive' || (cd.t === 'standing' && cd.min != null))) return null;
           const cum = (x) => (x.t === 'stat' && !GAMBLE_KEYS.includes(x.k) && x.k !== 'streak') || x.t === 'bosses';
           const cumNote = cum(cd) && challenge.conds.findIndex(cum) === i ? ' (지금까지 완료한 것 포함)' : '';   // L10 C1
           const unavailable = standing && c.dead;
@@ -1351,14 +1361,19 @@
     CAPTAIN_PHASES.forEach((ph) => {
       const st = s.phases[ph.key];
       const joined = ph.list.filter((k) => s.captains[k].status === 'joined').length;
+      // CR: 소문 판 — 소문 전 대장은 카드 없이 수만 (이름·직업·소재지·조건 숨김, 주인 12-09 결정 2). 소문 전에 떠난 대장(cs.quiet)은 수에서도 빠진다
+      const hidden = ph.list.filter((k) => Game.capHidden(k) && s.captains[k].status !== 'lost').length;
       const head = el('div', { class: 'cap-phase-head' }, el('b', { text: `${ph.name} 영입 과제` }),
-        el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})` : ` 합류 ${joined}/${ph.list.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
+        el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})`
+          : Game.capRumorOn() ? ` 합류 ${joined}/${ph.list.length}명${hidden ? ` · 아직 소문 없는 대장 ${hidden}명` : ''}`
+          : ` 합류 ${joined}/${ph.list.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
       const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
-      const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0);   // 차례를 기다리는 대장은 과제 앞
-      const list = [...ph.list].sort((a, b) => rank(a) - rank(b));
+      const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0)   // 차례를 기다리는 대장은 과제 앞
+        + (s.captains[k].status === 'challenge' && s.captains[k].wait == null && !Game.capRumorInfo(k) ? 0.25 : 0);   // CR: 소문 대장(소재지) → 옛 저장의 과제 중 대장 순
+      const list = [...ph.list].filter((k) => !Game.capHidden(k)).sort((a, b) => rank(a) - rank(b));
       // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
-      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
+      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, list.length ? el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k))) : null));
     });
     return box;
   }
@@ -1455,10 +1470,13 @@
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
     // Q73: 「진행 n명」은 한 대장씩 규칙과 어긋나 읽혔다 — 영입 중(pursuing)·과제(아직 이루지 못한 challenge)·대기(cs.wait)를 따로 센다. 0 인 칸은 뺀다
     const caps = Object.values(s.captains || {});
-    const pursuing = caps.filter((c) => c.status === 'pursuing').length, tasks = caps.filter((c) => c.status === 'challenge' && c.wait == null).length;
+    // CR: 소문 판 — 과제 수 대신 소문 난 대장(연락 전)·아직 소문 없는 대장 수 (이름 없음). 옛 저장의 열린 과제(cs.known)는 그대로 「과제」
+    const ck = Object.keys(s.captains || {}), rumorOn = Game.capRumorOn();
+    const pursuing = caps.filter((c) => c.status === 'pursuing').length, tasks = caps.filter((c) => c.status === 'challenge' && c.wait == null && (!rumorOn || c.known)).length;
+    const rumors = rumorOn ? ck.filter((k) => Game.capRumorInfo(k)).length : 0, unheard = rumorOn ? ck.filter((k) => s.captains[k].status === 'challenge' && Game.capHidden(k)).length : 0;
     const queued = Game.capQueue().length;   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다리는 대장
     const det = el('details', { class: 'cap-fold mt', ...(capFoldOpen ? { open: '' } : {}) },
-      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 영입 중 ${pursuing}명` : ''}${tasks ? ` · 과제 ${tasks}명` : ''}${queued ? ` · 대기 ${queued}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
+      el('summary', { 'data-fkey': 'cap-fold' }, el('span', { class: 'cap-fold-title', text: `용병대장 (합류 ${joined}명${pursuing ? ` · 영입 중 ${pursuing}명` : ''}${tasks ? ` · 과제 ${tasks}명` : ''}${queued ? ` · 대기 ${queued}명` : ''}${rumors ? ` · 소문 ${rumors}명` : ''}${unheard ? ` · 소문 전 ${unheard}명` : ''})` }), el('span', { class: 'small muted cap-fold-hint', text: capFoldOpen ? '접기' : '펼치기' })),
       capHead.lastChild, capFoldOpen ? captainRoster() : null);
     // Q69: 다시 그린 뒤 초점은 새 머리(data-fkey 'cap-fold')로 돌아온다 (js/ui.js restoreFocus — 키보드로 펼치고 바로 Space 로 접을 수 있게)
     det.addEventListener('toggle', () => { if (det.open !== capFoldOpen) { capFoldOpen = det.open; Game.emit(); } });
@@ -1525,8 +1543,10 @@
         tail = cs.status === 'joined' ? '합류함' : cs.status === 'lost' ? '떠남' : cs.status === 'pursuing'
           ? (cs.hold ? '갈림길 — 위에서 맞이하기' : Game.capTrialOn() ? (Game.capStoryOut(k) ? `영입 의뢰 진행 중 (${cs.ch}/${n}장)` : capTrialProgress(k, true))
             : `영입 이야기 ${Math.min(cs.ch + 1, n)}/${n} — ${left ? `${left}일 뒤` : '오늘'}`)
-          : Game.capWaitText(k) || '곧 길드를 찾아옵니다';
+          : Game.capWaitText(k) || (Game.capRumorInfo(k) ? `📍 ${Game.capRumorLocText(k)}` : '곧 길드를 찾아옵니다');   // CR: 소문 대장은 소재지·지부 상태
         acts.push(el('button', { class: 'btn small', onclick: () => capJump(k) }, '대장 현황판 ▸'));
+        const ri = Game.capRumorInfo(k);   // CR: 소문 대장 — 그 영지 지도로
+        if (ri) acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => UI.nav.province(ri.p) }, '지도에서 보기'));
       } else {
         const m = s.recruits.find((r) => r.hero === k), hs = s.heroes[k];
         if (m) {
@@ -1692,6 +1712,13 @@
   UI.nav.captain = (key) => {
     capFoldOpen = true;
     jumpTab('recruit', [`.cap-card[data-cap="${key}"]`, '.cap-fold', '.cap-head']);
+  };
+  // CR: 대장 소문의 「지도에서 보기」 (대장 카드·소문 대화) — 지도 탭, 그 영지를 골라 지역을 확대하고 영지 칸(소문 줄·지부 단추)이 보이게
+  UI.nav.province = (p) => {
+    if (!PROVINCES[p]) return;
+    WorldMap.selected = p;
+    jumpTab('map', ['.map-layout']);
+    WorldMap.focus(p);
   };
   // Q79: 대장 카드의 「조건에 맞는 의뢰 보기」 → 의뢰 탭에서 그 시험에 셀 의뢰만 (capTrialHit + capTrialHitAtReturn — 칩은 넓힌 시험 1을 뺌)
   UI.nav.trial = (key) => { trialFilter = key; jumpTab('contracts', ['.trial-filter']); };

@@ -46,6 +46,9 @@
 //                  (P2 엔진 B) scout.hero { found, pity, delay, wait } · scout.cap { 소문 대장: [ready, found, 상태] } · scout.capEvent { held, pursued, joined, days(pursuing → 합류) } · n.capPick (갈림길 맞이하기).
 //                  스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 //                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
+//   SIM_CAPRUMOR_KNOBS='{"on":false}' — CR: 대장 영입 소문·지부 (js/unit_rules.js CAP_RUMOR, 게임 기본 켬) 덮어쓰기. {"on":false} 는 옛 대장 규칙 (조건을 채우면 바로 찾아옴 — 옛 md5 그대로).
+//                  {"p":1,"pity":1} 등은 측정용. 소문 판은 봇이 capBranchBot 으로 소문 대장의 지부를 연다 (금화 ≥ 한 주 급료·유지비 + 지부값, 막힌 영지는 같은 지역 가장 싼 영지).
+//                  소문 판의 JSON 에만 capRumor: { cap: { 대장: [ready, rumor, met, 상태, 합류일] }, branch: [[날, 영지, 대장]], branches, how: { roll, pity, scout } } 가 붙는다.
 //   SIM_FAC_RESERVE=4 — 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비가 이만큼이면 특별 용병·정예를 더 영입하지 않는다 (기본 4). 적어 두면 옛 시설 판에도 건다 (짝 측정용)
 // 게임 스크립트(js/*.js)를 vm 으로 읽어 들이고, UI·그림 없이 Game 만 돌린다.
 'use strict';
@@ -70,6 +73,7 @@ const SCOUT_KNOBS = process.env.SIM_SCOUT_KNOBS ? JSON.parse(process.env.SIM_SCO
 const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
 const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
+const CAPRUMOR_KNOBS = process.env.SIM_CAPRUMOR_KNOBS ? JSON.parse(process.env.SIM_CAPRUMOR_KNOBS) : null;   // CR: 대장 영입 소문 (js/unit_rules.js CAP_RUMOR) 덮어쓰기. {"on":false} = 옛 대장 규칙
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
 const MASTER_WEEKS = +(process.env.SIM_MASTER_WEEKS || 2);   // 새 규칙 판의 봇: 최상급 승급 금고 = 승급비 + 주 지출 × 이 값 + 200 (기본 2. 사람처럼 1 — 등급 정체 측정, docs/plans/2026-12-05_rank_stall.md)
 const PACE_BOT = process.env.SIM_PACE_BOT != null && process.env.SIM_PACE_BOT !== '' ? process.env.SIM_PACE_BOT === '1' : null;   // 봇 정책(침상·승급 금고)만: 1 켬 / 0 끔 / 없으면 판을 따름
@@ -85,6 +89,7 @@ function makeScript(extra = [], prelude = '') {
   if (SCOUT_KNOBS) prelude = `var SCOUT_KNOBS = ${JSON.stringify(SCOUT_KNOBS)};\n${prelude}`;
   if (BOSS_KNOBS) prelude = `var BOSS_KNOBS = ${JSON.stringify(BOSS_KNOBS)};\n${prelude}`;
   if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
+  if (CAPRUMOR_KNOBS) prelude = `var CAPRUMOR_KNOBS = ${JSON.stringify(CAPRUMOR_KNOBS)};\n${prelude}`;   // CR:
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
     + '\nthis.Game=Game;this.PROMOTIONS=PROMOTIONS;this.PROMOTE_COST=PROMOTE_COST;this.MASTER_COST=MASTER_COST;this.STARTER_CAPTAINS=STARTER_CAPTAINS;this.MASTERS=MASTERS;this.FACILITIES=FACILITIES;'
     + (HAS_STATS ? 'this.Stats=Stats;' : '')
@@ -231,6 +236,31 @@ function staffBot(G, st, R, cap, secFirst) {
   });
 }
 const SCOUT_CAP_KEYS = (G) => G.capScoutKeys ? G.capScoutKeys() : [];
+// ───────── CR: 대장 소문 지부 봇 capBranchBot (docs/plans/2026-12-09_captain_rumor_branch.md — s.capRumor 판만, 기본 봇·scoutBot 모두, 난수 없음) ─────────
+// 소문은 났지만 연락이 닿지 않은 대장(G.capRumorUnmet — 소문 난 순)을 보고 하루 한 곳: 그 지방에 지부를 세울 수 있으면(canBranch) 그곳,
+// 막혀 있으면(평판 0 미만·전면전·재앙 — capBlockedWhy) 같은 지역에서 세울 수 있는 가장 싼 영지(같으면 키 순서). 금화 ≥ 예비금 + 지부 값일 때만.
+// 예비금 = (주급 + 유지비) × 2 + 200 (시설 증축과 같은 꼴). 하루 고리에서 시설·창설보다 먼저 — 사람도 소문 대장의 지부를 먼저 연다.
+// 기록 (JSON capRumor.branch): [날, 영지, 대장]
+function capBranchBot(G, st, PROV) {
+  const s = G.state;
+  if (!s.capRumor || !G.capRumorUnmet) return;
+  const reserve = G.weeklyWageTotal() + G.weeklyUpkeepTotal();
+  for (const key of G.capRumorUnmet()) {
+    const p = s.captains[key].loc;
+    if (!p || G.capContact(key)) continue;
+    let pv = null;
+    if (G.canBranch(p)) pv = p;
+    else if (G.capBlockedWhy(G.canBranchWhy(p))) {
+      const reg = PROV[p].region;
+      pv = Object.keys(PROV).filter((q) => PROV[q].region === reg && G.canBranch(q)).sort((a, b) => G.branchCost(a) - G.branchCost(b) || (a < b ? -1 : 1))[0] || null;
+    }
+    if (!pv) continue;
+    if (s.gold < reserve + G.branchCost(pv)) return;   // 소문 난 순 — 앞 대장의 지부를 살 돈이 모일 때까지 기다린다
+    G.buildBranch(pv);
+    if (s.branches[pv]) st.branch.push([s.day, pv, key]);
+    return;
+  }
+}
 const pkNum = (p) => +String(p.key).slice(1) || 0;
 // 지원자 순서: 띠 아래 끝 높은 순 → 호가 싼 순 → 먼저 온 순
 const scoutOrder = (G) => (a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo || G.prospectAsk(a) - G.prospectAsk(b) || pkNum(a) - pkNum(b);
@@ -469,6 +499,8 @@ function run(seed, days, mode, opts = {}) {
   const staffCap = s.staff ? vm.runInContext('SCOUT_RULES.staff.botCap', ctx) : 0;   // (P1.5) 봇 스태프 상한 (교체는 상한과 무관)
   const scoutProv = s.scoutRule ? vm.runInContext('PROVINCES', ctx) : null;   // (P2) 봇 지부: 영지의 지역 (읽기만)
   const feeBotK = s.scoutRule ? vm.runInContext('SCOUT_RULES.capEvent.feeBotK', ctx) || 1 : 1;   // (§6.4.2) 입단 준비금을 낼 금고 배수
+  // CR: 대장 소문 판 (s.capRumor) — 지부 봇 기록 (branch: [날, 영지, 대장], join: 대장별 합류일)과 영지 표 (끈 판은 만들지 않음)
+  const capSt = s.capRumor ? { branch: [], join: {} } : null, capProv = s.capRumor ? vm.runInContext('PROVINCES', ctx) : null;
   const rankAt = {};
   const goldAt = {};
   const chances = [];
@@ -503,6 +535,7 @@ function run(seed, days, mode, opts = {}) {
     // SIM_PACE_BOT=0|1 로 봇 정책만 따로 끄고 켠다 (D21: 옛 값 묶음 P1old 를 옛 판과 맞춰 보려면 봇 정책도 옛 것이어야 함). 없으면 판의 표시를 따른다
     const paceBot = PACE_BOT != null ? PACE_BOT : !!(G.pace && G.pace());
     const bedsFree = () => (paceBot ? G.bedsUsed() : s.mercs.length) < G.capacity();
+    if (s.capRumor) capBranchBot(G, capSt, capProv);   // CR: 소문 대장의 지부 (끈 판은 부르지 않음 — md5 그대로)
     // 시설
     ['barracks', 'dorm', 'training', 'board', 'tavern', 'forge', 'infirmary'].forEach((k) => {
       const c = G.facilityCost(k);
@@ -720,6 +753,7 @@ function run(seed, days, mode, opts = {}) {
       s.contracts.forEach((c) => { if (c.relief && !seenOffer.has(`r${c.id}`)) { seenOffer.add(`r${c.id}`); bs.relief++; } });
     }
     s.pendingReports = [];
+    if (capSt) Object.entries(s.captains || {}).forEach(([k2, c]) => { if (c.status === 'joined' && !capSt.join[k2]) capSt.join[k2] = s.day; });   // CR: 합류일 (기록만)
     if (s.calamityDefeated && !calDefDay) calDefDay = s.day;
     if (bs && s.day === 90) goldAt[90] = s.gold;
     if (CHECK_DAYS.includes(s.day)) {
@@ -764,6 +798,12 @@ function run(seed, days, mode, opts = {}) {
     ...(bs ? { battle: bs } : {}),
     w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
+    // CR: 대장 소문 판만 (끈 판 JSON 에 키가 생기면 관문 md5 가 바뀐다). cap { key: [ready, rumor, met, 상태, 합류일] } (0 = 없음, 시기 대장 중 공개된 대장) ·
+    // branch [[날, 영지, 대장]] capBranchBot 이 연 지부 · branches 끝에 연 지부 수 · how 소문 출처 수 { roll, pity, scout }
+    ...(s.capRumor ? { capRumor: { cap: Object.fromEntries(Object.entries(s.captains || {}).filter(([k2, c]) => c.phase !== 'start' && c.status !== 'locked')
+      .map(([k2, c]) => [k2, [c.ready || 0, c.rumor || 0, c.met || 0, c.status, capSt.join[k2] || 0]])),
+      branch: capSt.branch, branches: Object.keys(s.branches || {}).filter((p) => s.branches[p]).length,
+      how: Object.values(s.captains || {}).reduce((o, c) => { if (c.rumor) { const h = c.rs ? 'scout' : c.rp ? 'pity' : 'roll'; o[h] = (o[h] || 0) + 1; } return o; }, {}) } } : {}),
     // 스카우팅 판만 (끈 판 JSON 에 키가 생기면 관문 md5 가 바뀐다). fee = 수소문 + 스카우트 값, inspect = 뒷조사 값, hire·hireGold = 영입 수·값 (게임 기록 s.scout.st),
     // lastFill·lastSwap = 마지막 채우기·교체 날, n·gold = 봇 행동별 횟수·값
     ...(s.scoutRule ? { scout: { bot: scoutMode, ...(({ fee, inspect, hire, hireGold, poached, expired }) => ({ fee, inspect, hire, hireGold, poached, expired }))(G.scoutState().st),

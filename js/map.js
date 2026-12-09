@@ -25,6 +25,11 @@ const WorldMap = (() => {
     px(ctx, x - 2, y - 6, 5, 1, '#c9c2b8'); px(ctx, x - 2, y - 5, 1, 2, '#c9c2b8'); px(ctx, x + 2, y - 5, 1, 2, '#c9c2b8');
     px(ctx, x - 3, y - 3, 7, 5, '#1b1420'); px(ctx, x - 2, y - 2, 5, 3, '#d9a441');
   }
+  // CR: 대장 소문 소재지 📍 (연락이 닿지 않은 곳만 — Game.capRumorPins): 빨간 머리(4×4, 검은 테) + 다리 3px, 끝이 (x+1, y)
+  function drawPin(ctx, x, y) {
+    px(ctx, x - 1, y - 9, 6, 6, '#1b1420'); px(ctx, x, y - 8, 4, 4, '#e0483e'); px(ctx, x, y - 8, 1, 1, '#ffd0c8');
+    px(ctx, x + 1, y - 3, 2, 1, '#1b1420'); px(ctx, x + 1, y - 2, 1, 2, '#1b1420');
+  }
   // 본거지·지부 깃발: 그림 ui/map_marks 작은 깃발 틀(G75, 8×10, 천 = col)을 장대 발이 (x, y-1) 에 오게. 없으면 코드 깃발
   function drawFlag(ctx, x, y, col) {
     const fl = Sprites.flagArt && Sprites.flagArt(col, '#e8e4d8', 1, true);
@@ -467,6 +472,7 @@ const WorldMap = (() => {
     // 수도 별·명소 그림, 전선 칼, 지부 깃발, 결전 표시 (봉인은 그리지 않는다)
     const off = zoom ? 13 : 10, labelY = {}; // 이름은 그림 줄 가운데에서 off 아래. 가장자리에서 그림 줄을 밀면 이름도 같이 민다
     const markBoxes = []; // 전체 보기: 그린 수도 별·명소 그림 상자 [x, y, w, h] (지역 이름이 피한다)
+    const pins = Game.capRumorPins ? Game.capRumorPins() : [];   // CR: 대장 소문 소재지 (지부·본거지가 없는 영지라 깃발 자리에 그린다)
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
       const X = sx(x), cy = sy(y);
@@ -490,6 +496,7 @@ const WorldMap = (() => {
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
       else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
+      else if (pins.includes(k)) drawPin(ctx, right + (zoom && !Game.provinceOpen(k) ? 10 : 2), Y + 3);
       if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) {
         const bm = markOf('boss');   // 보스 표식 그림 (G75): 아래 끝을 코드 점의 아래 끝(Y - top - 2)에 맞춰 그림 줄을 덮지 않게
         if (bm) ctx.drawImage(bm, X - (bm.width >> 1), Math.max(1, Math.round(Y - top - 1) - bm.height));
@@ -540,6 +547,7 @@ const WorldMap = (() => {
     const P = PROVINCES[k], o = Game.owner(k), lines = [`${P.name} — ${FACTIONS[o].name}`];
     const pass = (WORLD.passes || []).find((pz) => pz.province === k);
     if (pass) lines.push(`▲ ${pass.name}`);
+    if (Game.capRumorMapLines) Game.capRumorMapLines(k).forEach((t) => lines.push(t));   // CR: 대장 소문 (지방 칸과 같은 글)
     (P.landmarks || []).forEach((lk) => {
       const l = WORLD.landmarks[lk];
       if (!l || !Game.lmLines) return;

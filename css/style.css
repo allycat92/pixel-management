@@ -1060,6 +1060,10 @@ img.art { image-rendering: pixelated; display: block; }
 
 /* 대장 카드: 영입 난이도 */
 .cap-diff { margin: 4px 0; }
+/* CR: 대장 소문 — 카드의 📍 소재지 줄 (글 + 「지도에서 보기」, 좁은 화면은 줄바꿈) · 지도 영지 칸의 소문 줄 */
+.cap-loc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.cap-loc > span { min-width: 0; overflow-wrap: anywhere; }
+.cap-rumor-line { margin: 4px 0; overflow-wrap: anywhere; }
 .cap-diff-tag { background: #3b2f55; color: #f0e2ff; white-space: nowrap; }
 /* 유닛 개성화 v2 범용 특성 칩: 긍정·특화·부정 (js/unit_rules.js NAT_TRAITS) */
 .trait.trait-pos { border-color: #4f8a5b; color: #b9e6c0; }

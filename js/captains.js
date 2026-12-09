@@ -15,6 +15,8 @@ const GAMBLE_KEYS = ['hardStreak', 'gambles', 'bigGambles'];
 // 게시판에 없으면 CAP_PITY.every 일마다 그 종류 의뢰 한 장을 더 올린다 (게시판 칸 밖, c.capPity). 횟수는 그대로 — 운만 걷어 낸다.
 // 괴물·결전은 늘 넉넉해서 뺀다 (봇 300일 6판: 60일에 괴물 30–70·결전 13–38, 방첩 2–6·공성 1–5·습격 3–10·마법 4–21)
 const CAP_PITY = { every: 5, types: ['counterspy', 'siege', 'raid', 'magic'] };
+// CR: 대장 소문 굴림의 소금 (Stats.mix(unitSalt, 0x72756d 'rum', 날, CAPTAINS 순번)) — 세계 난수를 쓰지 않는다
+const CAP_RUMOR_SALT = 0x72756d;
 
 Object.assign(Game, {
   // 대장 과제 임무 보장 (위 CAP_PITY): 하루 한 번 게시판을 채운 뒤 (js/game.js nextDay)
@@ -22,7 +24,7 @@ Object.assign(Game, {
     const s = this.state;
     const want = new Set();
     Object.entries(s.captains || {}).forEach(([key, cs]) => {
-      const ch = cs.status === 'challenge' && cs.wait == null && CAPTAIN_CHALLENGES[key];   // 영입 차례를 기다리는 대장(cs.wait)은 과제를 이미 이뤘다
+      const ch = cs.status === 'challenge' && cs.wait == null && !this.capFrozen(cs) && CAPTAIN_CHALLENGES[key];   // 영입 차례를 기다리는 대장(cs.wait)은 과제를 이미 이뤘다 (CR: 소문 판의 cs.ready 도)
       if (ch) ch.conds.forEach((cd) => { if (cd.t === 'stat' && CAP_PITY.types.includes(cd.k) && this.capStat(cd.k, key) < cd.min) want.add(cd.k); });
     });
     if (!want.size) return;
@@ -70,7 +72,7 @@ Object.assign(Game, {
   // 지금 공개된 대장 과제 중 아직 못 채운 도박꾼 계열 조건이 있는가 (의뢰 카드 표시용)
   boldWanted() {
     const s = this.state;
-    return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && cs.wait == null && CAPTAIN_CHALLENGES[key]
+    return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && cs.wait == null && !this.capFrozen(cs) && !this.capHidden(key) && CAPTAIN_CHALLENGES[key]   // CR: 굳은 과제(cs.ready)·소문 전 대장(조건을 숨김 — 주인 12-09 결정 2) 제외
       && CAPTAIN_CHALLENGES[key].conds.some((cd) => cd.t === 'stat' && GAMBLE_KEYS.includes(cd.k) && this.capStat(cd.k, key) < cd.min));
   },
   // 도박꾼 셈(gambles·bigGambles)은 그 대장 과제가 공개된 뒤부터 센다 (D13 총괄 결정 12-03 — 게임 시작부터 세면 공개 때 이미 다 차 있어
@@ -138,7 +140,8 @@ Object.assign(Game, {
       });
     });
     // 이미 열린 시기에 들어온 대장: 시기가 열릴 때처럼 소문 한 줄 (새 게임은 여기 오지 않는다 — 봇 md5 그대로)
-    if (heard.length) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (접수대 탭)`, 'event');
+    // CR: 소문 판은 숨은 과제로 넣고 이름을 적지 않는다 (접수대의 「아직 소문 없는 대장」 수만 는다)
+    if (heard.length && !this.capRumorOn()) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (접수대 탭)`, 'event');
   },
 
   captainState(key) { return this.state.captains[key]; },
@@ -195,13 +198,14 @@ Object.assign(Game, {
         const D = this.capWindowD(cd);
         const cs = key && s.captains && s.captains[key], open = cs && cs.open;
         if (open == null) return { ok: true, text: `공개 후 ${D}일 안에` };
-        // 영입 차례를 기다리는 대장 (cs.wait — 주인 12-08 영입 자리): 과제를 이룬 날에 기한이 멈춘다
-        if (cs.wait != null) { const lw = open + D - cs.wait; return { ok: lw >= 0, dead: lw < 0, text: `공개 후 ${D}일 안에 (${cs.wait}일차에 달성 — 기한 멈춤)` }; }
+        // 영입 차례를 기다리는 대장 (cs.wait — 주인 12-08 영입 자리): 과제를 이룬 날에 기한이 멈춘다. CR: 소문 판은 조건을 채운 날(cs.ready)에도 멈춘다
+        const fz = this.capFrozen(cs) ? cs.ready : cs.wait != null ? cs.wait : null;   // 소문 판은 ready ≤ wait — 조건을 채운 날
+        if (fz != null) { const lw = open + D - fz; return { ok: lw >= 0, dead: lw < 0, text: `공개 후 ${D}일 안에 (${fz}일차에 달성 — 기한 멈춤)` }; }
         const end = open + D, left = end - s.day;   // 공개일 + N일차까지 된다 (그날 남은 0일 = 오늘까지)
         return { ok: left >= 0, dead: left < 0, text: `공개 후 ${D}일 안에 (${left > 0 ? `남은 ${left}일` : left === 0 ? '오늘까지' : `${end}일차에 끝남`})` };
       }
       // 옛 절대 기한 (쓰는 과제 없음, 저장·도구 호환으로 남김)
-      case 'dayMax': { const cw = key && s.captains && s.captains[key], d = cw && cw.wait != null ? cw.wait : s.day;   // 기다리는 대장은 이룬 날에 멈춤
+      case 'dayMax': { const cw = key && s.captains && s.captains[key], d = cw && this.capFrozen(cw) ? cw.ready : cw && cw.wait != null ? cw.wait : s.day;   // 기다리는 대장은 이룬 날에 멈춤 (CR: cs.ready 도)
         return { ok: d <= cd.v, dead: d > cd.v, text: `${cd.v}일차 안에 (현재 ${s.day}일차)` }; }
       case 'mercsMax': return { ok: s.mercs.length <= cd.v, text: `길드 인원 ${cd.v}명 이하 (현재 ${s.mercs.length}명)` };
       case 'companies': return { ok: this.ownCompanies().length >= cd.min, text: `직속 용병단 ${cd.min}개 이상 (현재 ${this.ownCompanies().length})` };
@@ -220,7 +224,11 @@ Object.assign(Game, {
       case 'apart': {
         const rivals = cd.rivals || this.factionCaptains(cd.f).filter((k) => k !== key);
         const caps = s.captains || {}, by = rivals.find((k) => caps[k] && caps[k].status === 'joined');
-        const name = this.apartText(rivals), fac = cd.f ? `${FACTIONS[cd.f].short} 편 대장 ` : '';
+        // CR: 소문 판은 소문 전 맞수(capHidden — 숨은 과제·아직 열리지 않은 시기)의 이름을 적지 않고 수만 (주인 12-09 결정 2). 떠남 판정(by)은 전체 목록 그대로
+        // 「부족 연합 편 대장 가운데 아직 소문 없는 3명과 …」 · 「… 카토, 그리고 아직 소문 없는 2명과 …」 · 세력 없는 줄은 「아직 소문 없는 대장 n명」
+        const shown = rivals.filter((k) => !this.capHidden(k)), nHid = rivals.length - shown.length;
+        const hid = !nHid ? '' : `${shown.length ? '그리고 ' : cd.f ? '가운데 ' : ''}아직 소문 없는 ${cd.f ? '' : '대장 '}${nHid}명`;
+        const name = [this.apartText(shown), hid].filter(Boolean).join(', '), fac = cd.f ? `${FACTIONS[cd.f].short} 편 대장 ` : '';
         return by ? { ok: false, dead: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (${CAPTAINS[by].name} 합류함)` }
           : { ok: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (먼저 합류한 쪽만)` };
       }
@@ -235,6 +243,7 @@ Object.assign(Game, {
     const s = this.state, out = [];
     Object.entries(s.captains || {}).forEach(([key, cs]) => {
       if (cs.status !== 'challenge' || cs.wait != null || cs.open == null) return;
+      if (this.capFrozen(cs) || this.capHidden(key)) return;   // CR: 굳은 과제 · 소문 전 대장 (이름·조건을 숨김 — 기한은 소리 없이 끝남, 주인 12-09)
       const cd = ((CAPTAIN_CHALLENGES[key] || {}).conds || []).find((x) => x.t === 'window');
       if (!cd) return;
       const D = this.capWindowD(cd), end = cs.open + D, left = end - s.day;
@@ -290,6 +299,7 @@ Object.assign(Game, {
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다
       ph.list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'foe' && cs.was === 'locked') { cs.was = 'challenge'; cs.gb = null; } });
       const heard = ph.list.filter((k) => s.captains[k].status !== 'foe');
+      if (this.capRumorOn()) { this.capPhaseOpenNews(ph, heard.length); return; }   // CR: 이름·초상 없는 일지 한 줄과 작은 대화
       this.log(`새 영입 과제(${ph.name}): 용병대장 ${heard.length}명의 소문이 들려옵니다. 과제를 달성하면 그들이 길드를 찾아옵니다. (접수대 탭)`, 'event');
       s.pendingReports.push({ special: 'dialog', captain: heard[0] || ph.list[0], title: `영입 과제 — ${ph.name}`,
         lines: [[null, `길드의 명성이 퍼지자 이름난 용병대장들의 소문이 들려옵니다: ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}.`],
@@ -317,9 +327,12 @@ Object.assign(Game, {
       if (cs.chName !== chName && (cs.chName || key === 'demonhunter') && cs.open !== s.day) cs.open = s.day;
       cs.chName = chName;
       const ch = this.challengeOf(key);
+      // CR: 소문 판 (옛 저장에서 이미 열려 있던 cs.known 대장은 아래 옛 길) — 조건 채움 → 굳음 → 소문 → 지부 연락 → 방문 (capRumorStep)
+      if (this.capRumorOn() && !cs.known) { this.capRumorStep(key, cs, ch); return; }
       // 스카우팅 판의 소문 대장 넷 (§6.5): 과제를 이뤄도 스카우트가 소문을 찾을(cs.found) 때까지 'challenge' 에 머문다 — cs.ready = 처음 충족한 날,
       // 찾기 전에 조건이 깨지면 지운다 (보장 셈도). 멸망·맞수 합류(dead)는 아래 그대로 'lost'
-      if (s.scoutRule && this.capScoutKey(key) && !cs.found) {
+      // CR: 소문 판에는 이 특례가 없다 (옛 저장의 cs.known 넷도 옛 기본 규칙 — 조건을 채우면 찾아온다. s.scout.wait.caps 는 쓰지 않는다)
+      if (s.scoutRule && !this.capRumorOn() && this.capScoutKey(key) && !cs.found) {
         if (ch.ok) { if (cs.ready == null) cs.ready = s.day; return; }
         if (cs.ready != null) this.capScoutUnready(key, cs);
       }
@@ -329,6 +342,7 @@ Object.assign(Game, {
         else this.capVisit(key, cs, ch.name);
       } else if (ch.dead) this.capLose(key, cs, ch);
     });
+    if (this.capRumorOn()) this.capRumorRoll();   // CR: 하루 한 번 소문 굴림 (영입 자리가 빈 날만, 하루 하나)
     // Q79: 영입 과제 기한이 3일 남은 날 일지 한 줄 (아직 못 이룬 과제만 — 기한이 3일 이하인 과제는 공개 알림이 대신한다). 글뿐, 판정·난수 없음
     this.capDeadlines(3).forEach((d) => {
       if (d.left === 3 && d.D > 3) this.log(`영입 과제 「${d.name}」(${CAPTAINS[d.key].title} ${CAPTAINS[d.key].name})의 기한이 3일 남았습니다 — ${d.end}일차까지 조건을 모두 채우지 못하면 떠납니다. (접수대 탭)`, 'event');
@@ -353,7 +367,9 @@ Object.assign(Game, {
       const issuer = FACTIONS[owner].neutral || this.isCalamity(owner) || this.isDestroyed(owner) ? 'locals' : owner;
       const ph = this.captainPhase(key);
       const level = clamp(Math.max(TIER_LEVELS[PROVINCES[ch.province].tier][0], r + 2, ph.level - 3) + cs.ch, 1, this.maxContractLevel());
-      const c = this.makeContract({ province: ch.province, type: ch.type, issuer, enemy: ch.enemy, title: ch.title, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
+      // CR: 소문 판은 지부가 영입의 조건이라 영입 의뢰에 지부 보수 ×1.1 을 붙이지 않는다 (noBranchPay — 이동 −1일·게시 가중치는 그대로)
+      const c = this.makeContract({ province: ch.province, type: ch.type, issuer, enemy: ch.enemy, title: ch.title, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true,
+        noBranchPay: this.capRumorOn() });
       c.capStory = { key, ch: cs.ch };
       c.expires = STORY_EXPIRES;
       c.reward = Math.round(c.reward * this.captainMerit(key).pay);
@@ -387,9 +403,11 @@ Object.assign(Game, {
   },
   // 과제를 더는 이룰 수 없다 → 떠남 (기다리던 대장도 같은 길 — 차례 표시를 지운다)
   capLose(key, cs, ch) {
+    const quiet = this.capHidden(key);   // CR: 소문 전 대장은 이름 없이 떠난다 (접수대 수만 준다, 주인 12-09)
     cs.status = 'lost';
     cs.why = ch.conds.find((c) => c.dead).text;
     delete cs.wait;
+    if (quiet) { cs.quiet = 1; return; }   // cs.quiet 은 이름이 드러나면 지운다 (부장으로 뽑힘 — js/faction.js fireTiebreak·tbRestoreCaptain)
     this.log(`${CAPTAINS[key].title} ${CAPTAINS[key].name}의 영입 과제를 이룰 수 없게 되었습니다. (${cs.why})`, 'bad');
   },
 
@@ -456,7 +474,10 @@ Object.assign(Game, {
     return `맞수 ${A}${josa(A, '이', '가')} 마지막 시험을 통과하면 갈림길에서 한 명을 고릅니다`;
   },
   capWaitLog(key, chName) {
-    const C = CAPTAINS[key], rv = this.capWaitRivalTail(key), head = `영입 과제 「${chName}」 달성 — ${C.title} ${C.name}${josa(C.name, '은', '는')}`;
+    const C = CAPTAINS[key], rv = this.capWaitRivalTail(key), cs = this.state.captains[key];
+    // CR: 소문 판은 지부로 연락이 닿은 날 차례에 선다 (과제는 이미 그 전에 굳었다)
+    const head = cs && cs.met != null && !cs.known ? `${C.title} ${C.name}에게 길드 지부로 연락이 닿았습니다 — ${C.name}${josa(C.name, '은', '는')}`
+      : `영입 과제 「${chName}」 달성 — ${C.title} ${C.name}${josa(C.name, '은', '는')}`;
     this.log(rv ? `${head} 차례를 기다립니다. ${rv}.` : `${head} ${this.capWaitTail(key)}.`, 'event');
   },
   // 화면 글 (접수대 카드·소식 카드): 「대기 — 나린의 영입이 끝나면 찾아옵니다」 / 「대기 — 맞수 엘리노어가 합류하면 떠납니다」. 기다리는 대장이 아니면 ''
@@ -1036,6 +1057,207 @@ Object.assign(Game, {
     if (!this.capTrialOn()) return [];
     return Object.keys(caps).filter((k) => { const cs = caps[k]; if (cs.status !== 'pursuing' || cs.feePaid || cs.tDone == null || cs.tClr != null) return false;
       const f = this.capTrialFee(k); return f > 0 && s.gold >= f; });
+  },
+
+  // ───────── CR: 대장 영입 소문 → 소재지 → 지부 → 영입 (docs/plans/2026-12-09_captain_rumor_branch.md, 주인 12-09) ─────────
+  // s.capRumor (새 게임 — js/unit_rules.js CAP_RUMOR.on) 판의 시기 대장 ('challenge'):
+  //   숨김 — 조건을 아직 채우지 않음. 접수대에는 「아직 소문 없는 대장 k명」 수만 (이름·직업·소재지·조건 모두 숨김). 이룰 수 없게 되면 이름 없이 떠난다 (cs.quiet)
+  //   cs.ready — 조건을 모두 채운 날. 과제가 그날 굳는다 (기한·금화 — evalCond 의 멈춤은 (wait ?? ready)). 그 뒤로는 이룰 수 없게 될 때(dead)만 떠난다
+  //   cs.rumor·cs.loc — 소문이 난 날·1장 지방 (capRumorRoll: 다음 날부터, 영입 자리가 빈 날만, 하루 하나, 자리 빈 날 cs.rw 가 pity 면 굴림 없이)
+  //   cs.met — 그 지방(또는 막혔을 때 같은 지역)의 지부·본거지로 연락이 닿은 날 (소문 다음 날부터 checkCaptains). 한 번 닿으면 지부가 닫혀도 그대로
+  //   → capVisit (자리가 차 있으면 cs.wait — 지금 차례 규칙 그대로)
+  // cs.known — 소문 규칙 전의 저장에서 이미 열려 있던 과제 (capRumorMigrate): 옛 규칙대로 조건을 채우면 찾아온다
+  capRumorRulesOn() { return typeof CAP_RUMOR !== 'undefined' && !!CAP_RUMOR.on; },
+  capRumorOn() { return !!(this.state && this.state.capRumor); },
+  // 과제가 굳었나 (소문 판의 cs.ready) — 옛 스카우팅 판의 cs.ready(소문 대장 넷)는 굳지 않는다
+  capFrozen(cs) { return !!cs && cs.ready != null && this.capRumorOn() && !cs.known; },
+  // 소문 전 대장 (이름을 보이지 않는다): 'challenge' 이고 소문·연락·차례가 없음 · 'locked' · 소문 전에 떠남 (cs.quiet)
+  capHidden(key) {
+    const cs = this.state.captains && this.state.captains[key];
+    if (!cs || !this.capRumorOn() || cs.known) return false;
+    if (cs.status === 'lost') return !!cs.quiet;
+    if (cs.status === 'locked') return true;   // 아직 열리지 않은 시기의 대장도 이름을 보이지 않는다
+    return cs.status === 'challenge' && cs.rumor == null && cs.met == null && cs.wait == null;
+  },
+  // 시기 공개 (checkCaptains): 이름·초상 없는 일지 한 줄과 작은 대화. capPhase: 대화의 「접수대에서 대장 보기 ▶」가 그 시기로 (js/ui.js)
+  capPhaseOpenNews(ph, n) {
+    const s = this.state;
+    this.log(`새 영입 과제(${ph.name}): 이름난 용병대장 ${n}명이 길드를 지켜보기 시작했다는 이야기가 돕니다. 누구인지, 어디에 있는지는 아직 모릅니다. (접수대 탭)`, 'event');
+    s.pendingReports.push({ special: 'dialog', capPhase: ph.key, title: `영입 과제 — ${ph.name}`,
+      lines: [[null, '길드의 명성이 퍼지자 이름난 용병대장들이 길드를 지켜보기 시작했다고 합니다. 누구인지는 아직 아무도 모릅니다.'],
+        [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 길드가 그들의 눈에 들면, 어디에 머무는지 소문이 들려올 것입니다.']],
+      foot: '소문이 들리면 그 영지에 길드 지부를 여세요 — 다음 날 그 대장이 찾아옵니다. 한 번에 한 대장만 영입을 진행합니다.' });
+  },
+  // 하루 판정 (checkCaptains 의 과제 고리 — 'challenge' · 차례 아님 · cs.known 아님)
+  capRumorStep(key, cs, ch) {
+    const s = this.state;
+    if (cs.ready == null) {
+      if (ch.ok) cs.ready = s.day;   // 조건 채움 — 그날 굳는다 (이름은 아직 숨김)
+      else if (ch.dead) this.capLose(key, cs, ch);
+      return;
+    }
+    if (ch.dead) { this.capLose(key, cs, ch); return; }   // 굳은 뒤에는 맞수 합류·세력 멸망만 (기한은 멈춤)
+    if (cs.met == null && cs.rumor != null && cs.rumor < s.day && this.capContact(key)) cs.met = s.day;
+    if (cs.met == null) return;
+    if (!this.capSlotFree()) { cs.wait = s.day; this.capWaitLog(key, ch.name); }
+    else this.capVisit(key, cs, ch.name);
+  },
+  // 소문을 기다리는 대장 (조건을 채운 다음 날부터, 소문 전): ready 날 → 시기 목록 순서
+  capRumorWaiting() {
+    const s = this.state, caps = s.captains || {}, order = CAPTAIN_PHASES.flatMap((ph) => ph.list);
+    return order.filter((k) => { const cs = caps[k]; return cs && cs.status === 'challenge' && !cs.known && cs.ready != null && cs.ready < s.day && cs.rumor == null && cs.wait == null && cs.met == null; })
+      .sort((a, b) => caps[a].ready - caps[b].ready || order.indexOf(a) - order.indexOf(b));
+  },
+  // 소문은 났지만 아직 연락이 닿지 않은 대장 (지부를 기다림 — 소문 난 순)
+  capRumorUnmet() {
+    const caps = this.state.captains || {}, order = CAPTAIN_PHASES.flatMap((ph) => ph.list);
+    return order.filter((k) => { const cs = caps[k]; return cs && cs.status === 'challenge' && !cs.known && cs.rumor != null && cs.met == null && cs.wait == null; })
+      .sort((a, b) => caps[a].rumor - caps[b].rumor || order.indexOf(a) - order.indexOf(b));
+  },
+  // 오늘 판정(checkCaptains)에서 찾아올 대장이 있나 (스카우트 소문은 checkCaptains 보다 먼저 돈다 — js/scout.js capRumorScoutRoll 이 같은 날 방문과 겹치지 않게):
+  // 소문 대장의 연락(어제까지 난 소문 + 지부·본거지), 옛 규칙 대장(cs.known · 끈 판)의 과제 달성. 자리·차례는 capRumorSlot 이 따로 본다
+  capVisitDue() {
+    const s = this.state, caps = s.captains || {};
+    return Object.keys(caps).some((k) => {
+      const cs = caps[k];
+      if (cs.status !== 'challenge' || cs.wait != null) return false;
+      if (this.capRumorOn() && !cs.known) return cs.met != null || (cs.rumor != null && cs.rumor < s.day && this.capContact(k));
+      const ch = this.challengeOf(k);
+      return !!ch && ch.ok;
+    });
+  },
+  capRumorsToday() { const s = this.state; return Object.values(s.captains || {}).filter((cs) => cs.rumor === s.day).length; },
+  // 소문이 날 수 있는 날: 영입 중인 대장(속삭임 끊기 포함)·차례를 기다리는 대장이 없고, 오늘 영입이 끝나지 않았음
+  // (주인 12-08 「영입이 진행중일 때 다른 대장이 등장할 일 없게」 — 소문도 새 대장의 등장). capRumorFree: 거기에 오늘 소문이 perDay 개 미만
+  capRumorSlot() { const s = this.state; return !this.capBusy().length && !this.capQueue().length && s.capFreeDay !== s.day; },
+  capRumorFree() { return this.capRumorSlot() && this.capRumorsToday() < (CAP_RUMOR.perDay || 1); },
+  // 하루 굴림 (checkCaptains 끝): 자리가 빈 날이면 기다리는 대장마다 cs.rw +1 → 보장(rw ≥ pity) 맨 앞 한 명, 없으면 순서대로 굴려 처음 맞은 한 명
+  capRumorRoll() {
+    const s = this.state, caps = s.captains || {};
+    if (!this.capRumorSlot()) return null;
+    const list = this.capRumorWaiting();
+    if (!list.length) return null;
+    list.forEach((k) => { caps[k].rw = (caps[k].rw || 0) + 1; });
+    if (this.capRumorsToday() >= (CAP_RUMOR.perDay || 1)) return null;
+    const all = Object.keys(CAPTAINS), due = list.find((k) => caps[k].rw >= CAP_RUMOR.pity);
+    const k = due || list.find((x) => Stats.rng(Stats.mix(this.capRumorSalt(), CAP_RUMOR_SALT, s.day, all.indexOf(x)))() < CAP_RUMOR.p);
+    return k ? this.capRumorFound(k, due ? 'pity' : 'roll') : null;
+  },
+  // CR: 소문 주사위의 판 소금 — 개성화 판은 s.unitSalt, 그 밖의 판은 새 게임 때 적은 s.capSalt (unitSaltSeed — 첫날 상태의 해시, 세계 난수 없음).
+  // 둘 다 없는 저장은 불러올 때 capRumorMigrate 가 적는다 (1 로 두면 모든 기본 판의 같은 날·같은 대장 굴림이 같아진다)
+  capRumorSalt() { const s = this.state; return s.unitSalt || s.capSalt || 1; },
+  capRumorLoc(key) { const ch = (CAPTAINS[key].chapters || [])[0]; return ch && PROVINCES[ch.province] ? ch.province : homeProvince(); },
+  // 공통 틀 (주인 12-09 결정 4): 「<지방>(<지역>)에 <칭호> <이름>이(가) 머문다는 소문이 들려옵니다.」
+  capRumorText(key) {
+    const C = CAPTAINS[key], cs = this.state.captains[key], p = (cs && cs.loc) || this.capRumorLoc(key), P = PROVINCES[p];
+    return `${P.name}(${this.lmRegionName(P.region)})에 ${C.title} ${C.name}${josa(C.name, '이', '가')} 머문다는 소문이 들려옵니다.`;
+  },
+  // 지부 길잡이 한 줄 (소문 대화·일지 — 지금 상태로)
+  capRumorGuide(key) {
+    const C = CAPTAINS[key], cs = this.state.captains[key], p = cs.loc, nm = `${C.name}${josa(C.name, '이', '가')}`;
+    const why = this.canBranchWhy(p), reg = this.lmRegionName(PROVINCES[p].region);
+    const tail = `다음 날 ${nm} 찾아옵니다 (영입 중인 대장이 있으면 차례를 기다림).`;
+    if (this.capContact(key)) return this.state.branches[p] || p === homeProvince() ? `그곳에는 이미 길드 ${this.state.branches[p] ? '지부' : '본거지'}가 있어, ${tail}`
+      : this.capRegionShut(PROVINCES[p].region) ? `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 길드 본거지로 연락이 닿아, ${tail}`
+      : `지금은 그 영지에 지부를 세울 수 없지만 (${this.capBlockText(why)}) 같은 지역(${reg})의 길드 지부·본거지로 연락이 닿아, ${tail}`;
+    if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. 연락이 닿은 다음 날 ${nm} 찾아옵니다.`;
+    return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) 다음 날 ${nm} 길드를 찾아옵니다.`;
+  },
+  capBlockedWhy(why) { return why === 'standing' || why === 'war' || why === 'calamity'; },
+  capBlockText(why) { return { standing: '소유 세력 평판 0 미만', war: '전면전 상대의 영지', calamity: '재앙 세력의 영지' }[why] || ''; },
+  // 연락이 닿는가: 그 지방의 지부·본거지, 또는 그 지방이 막혀 있는 동안(평판 0 미만·전면전·재앙 — canBranchWhy) 같은 지역의 지부·본거지 (주인 12-09 결정 3).
+  // 그 지역 어디에도 지부를 세울 수 없고 지부·본거지도 없으면 (한 세력이 지역을 다 쥐었는데 평판 0 미만 — 「배신자 길드」는 끝까지 -30 등) 그동안은 본거지로 닿는다
+  // (검토 12-09: 영영 찾아오지 못하는 대장이 생겼다 — 주인 확인 거리)
+  capContact(key) {
+    const s = this.state, cs = s.captains && s.captains[key], p = cs && cs.loc;
+    if (!p || !PROVINCES[p]) return false;
+    if (s.branches[p] || p === homeProvince()) return true;
+    if (!this.capBlockedWhy(this.canBranchWhy(p))) return false;
+    const reg = PROVINCES[p].region;
+    return this.capRegionBase(reg) || this.capRegionShut(reg);
+  },
+  // 그 지역의 어느 영지에도 지금 지부를 세울 수 없다 (canBranch — 등급·평판·전면전·재앙). 지부·본거지가 있는 지역은 capRegionBase 가 먼저 본다
+  capRegionShut(reg) { return !PROVINCE_KEYS.some((q) => PROVINCES[q].region === reg && this.canBranch(q)); },
+  capRegionBase(reg) {
+    const s = this.state;
+    return PROVINCES[homeProvince()].region === reg || Object.keys(s.branches || {}).some((q) => s.branches[q] && PROVINCES[q] && PROVINCES[q].region === reg);
+  },
+  // 소문이 난다 (하루 굴림·스카우트 — js/scout.js capScoutFound). how: 'roll' | 'pity' | 'scout', head: 일지 머리말 (스카우트 출처)
+  capRumorFound(key, how, head) {
+    const s = this.state, cs = s.captains[key], C = CAPTAINS[key];
+    if (!cs || cs.rumor != null) return null;
+    cs.rumor = s.day;
+    cs.loc = this.capRumorLoc(key);
+    if (how === 'pity') cs.rp = 1;
+    if (how === 'scout') cs.rs = 1;
+    const text = this.capRumorText(key), guide = this.capRumorGuide(key), why = s.scoutRule ? this.capScoutWhy(key) : null;
+    this.log(`${head ? `${head} — ` : ''}${text} ${guide}`, 'event');
+    s.pendingReports.push({ special: 'dialog', captain: key, title: `소문 — ${C.title} ${C.name}`,
+      lines: [[null, text], ...(why ? [[null, `「${C.title}」 ${C.name}${josa(C.name, '이', '가')} ${why} 소문입니다.`]] : [])], foot: guide });
+    return key;
+  },
+  // 스카우팅 판 소문 대장 넷의 「까닭」 (주인 12-09 결정 4 — 그대로 둠). 나머지 대장은 null
+  capScoutWhy(key) {
+    return { frostjarl: '길드의 겨울 파수 이야기를 들었다는', khan: '초원에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
+      mooncaller: '숲까지 들려온 길드의 이야기를 듣고 길을 나섰다는', inquisitorlord: '길드의 방첩 솜씨를 눈여겨보고 있다는' }[key] || null;
+  },
+  // 소문 규칙 전의 저장 (s.capRumor 없음)을 불러올 때 (js/game.js load): 이미 열린 시기의 'challenge' 대장과 부장으로 나간 그런 대장('foe', was 'challenge')을
+  // cs.known — 옛 규칙대로 조건을 채우면 찾아온다 (손해 없음. 스카우팅 판의 찾은/조건 채운 소문 대장 넷도 같음 — s.scout.wait.caps 는 쓰지 않는다).
+  // 영입 중·대기·합류·떠남은 그대로. 그 뒤 열리는 시기는 소문 규칙 (s.capRumor = 1). SAVE_VERSION 은 그대로
+  capRumorMigrate() {
+    const s = this.state;
+    if (s && !s.unitSalt && s.capSalt == null && (s.capRumor || (this.capRumorRulesOn() && s.captains))) s.capSalt = this.unitSaltSeed();   // CR: 판 소금 (capRumorSalt)
+    if (!this.capRumorRulesOn() || !s || s.capRumor || !s.captains) return;
+    Object.values(s.captains).forEach((cs) => {
+      if (cs.status === 'challenge' || (cs.status === 'foe' && cs.was === 'challenge')) cs.known = 1;
+    });
+    s.capRumor = 1;
+  },
+  // CR 화면 (읽기만 — 판정·난수 없음): 소문은 났지만 아직 연락이 닿지 않은 대장의 소재지 상태. 그런 대장이 아니면 null.
+  //   own: 그 영지에 지부·본거지가 있음 · blocked: 그 영지가 막힘(평판·전면전·재앙 — 같은 지역 지부도 됨) · contact: 내일 판정에서 연락이 닿음 ·
+  //   queue: 영입 중인 대장이나 차례를 기다리는 대장이 있어, 연락이 닿아도 차례를 기다림
+  capRumorInfo(key) {
+    const s = this.state, cs = s.captains && s.captains[key];
+    if (!this.capRumorOn() || !cs || cs.known || cs.status !== 'challenge' || cs.rumor == null || cs.met != null || cs.wait != null || !PROVINCES[cs.loc]) return null;
+    const p = cs.loc, P = PROVINCES[p], why = this.canBranchWhy(p);
+    return { key, p, name: P.name, region: this.lmRegionName(P.region), why, blocked: this.capBlockedWhy(why), can: this.canBranch(p), cost: this.branchCost(p),
+      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0,
+      shut: this.capBlockedWhy(why) && !this.capRegionBase(P.region) && this.capRegionShut(P.region) };   // 지역 전체가 막혀 본거지로 닿음 (capContact)
+  },
+  // 연락이 닿았을 때 언제 오나 (카드·지도 줄): 「내일 찾아옴」 / 「차례 대기」
+  capRumorWhen(info) { return info.queue ? '차례 대기' : '내일 찾아옴'; },
+  // 대장 카드 📍 줄 (소재지 · 지부 상태). 지부가 없으면 금화는 화면이 동전 그림으로 붙인다 (cost)
+  capRumorLocText(key) {
+    const I = this.capRumorInfo(key);
+    if (!I) return '';
+    if (I.own) return `${I.name} · ${I.home ? '본거지' : '지부'} 있음 — ${this.capRumorWhen(I)}`;
+    if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.region} 어디에도 지부를 세울 수 없어 본거지로 · 연락 닿음 — ${this.capRumorWhen(I)}`;
+    if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — 같은 지역 ${I.region} 지부도 됨${I.contact ? ` · 연락 닿음 — ${this.capRumorWhen(I)}` : ''}`;
+    if (I.can) return `${I.name} · 지부 없음`;
+    return `${I.name} · 아직 지부를 세울 수 없음`;
+  },
+  // 지도 지방 칸 줄 (지부 단추 위): 이 영지에 머무는 소문 대장, 또는 막힌 이웃 영지 대신 이 영지의 지부로 연락이 닿는 소문 대장
+  capRumorMapLines(p) {
+    if (!this.capRumorOn() || !PROVINCES[p]) return [];
+    const out = [];
+    this.capRumorUnmet().forEach((k) => {
+      const I = this.capRumorInfo(k);
+      if (!I) return;
+      const nm = `${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '이', '가')}`;
+      if (I.p === p) {
+        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${I.region} 어디에도 지부를 세울 수 없어 본거지로 ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
+          : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
+          : `소문: ${nm} 이곳에 머문다 — 지부를 열면 다음 날 찾아옴${I.queue ? ' (차례가 되면)' : ''}`);
+      } else if (I.blocked && !I.contact && PROVINCES[p].region === PROVINCES[I.p].region && this.canBranch(p)) {
+        out.push(`소문: ${nm} 같은 지역 ${I.name}에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 다음 날 찾아옴`);
+      }
+    });
+    return out;
+  },
+  // 지도 📍 (js/map.js): 소문은 났지만 연락이 닿지 않은 대장의 영지
+  capRumorPins() {
+    if (!this.capRumorOn()) return [];
+    return this.capRumorUnmet().map((k) => this.capRumorInfo(k)).filter((I) => I && !I.contact).map((I) => I.p);
   },
 
   // ───────── 스카우팅 판 소문 대장 넷 (§6.5) ─────────

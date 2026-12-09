@@ -14,7 +14,9 @@ let fails = 0, checks = 0;
 const check = (ok, msg) => { checks++; if (!ok) { fails++; console.log(`  FAIL ${msg}`); } return ok; };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// 판 하나: knobs = { unit, pace, scout } (켜진 스위치), seed
+// 판 하나: knobs = { unit, pace, scout, rumor } (켜진 스위치), seed
+// CR: rumor — 대장 영입 소문 (js/unit_rules.js CAP_RUMOR, 기본 켬). 이 파일의 옛 절들은 영입 자리·시험·맞수의 옛 방문 길(조건을 채우면 바로 찾아옴 — 끈 판·옛 저장의 cs.known 과
+// 같은 길)을 보므로 rumor 를 적지 않으면 CAPRUMOR_KNOBS {on:false} 로 돈다. rumor: true (기본값) 또는 덮어쓸 손잡이 — 소문 절(15 소문 대장·손잡이·기본판)과 tools/sim/cap_rumor_test.js
 function boot(knobs, seed = 7, extraPrelude = '') {
   const store = {};
   const rnd = mulberry(seed);
@@ -27,6 +29,7 @@ function boot(knobs, seed = 7, extraPrelude = '') {
   if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
   if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
   if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
+  pre += `var CAPRUMOR_KNOBS = ${JSON.stringify(!knobs.rumor ? { on: false } : knobs.rumor === true ? {} : knobs.rumor)};\n`;   // CR:
   makeScript([], pre).runInContext(ctx);
   const G = ctx.Game;
   G.devWorld = 2;
@@ -1786,6 +1789,58 @@ s.pendingReports = [];
   s2.captains[R].wait = 100;
   check(eq(Gt.capQueue(), [R, Bk]) && Gt.tbFoeText(Bk) === `대기 — 「${T}」 의뢰는 앞서 기다리는 대장 1명 다음으로 올라옵니다 (앞서 기다리는 맞수 ${N(R)}${J(R, '이', '가')} 먼저 찾아오고, ${N(R)}${J(R, '이', '가')} 합류하면 떠납니다)`, `D1 대장 뒤 부장 카드 글 ${Gt.tbFoeText(Bk)}`);
   Gt.challengeOf = f0;
+}
+
+// ───── 17. CR: 대장 영입 소문 (기본 켬 — docs/plans/2026-12-09_captain_rumor_branch.md · 자세한 검사는 tools/sim/cap_rumor_test.js) ─────
+{
+  // 손잡이 기본값 · 기본판(스카우팅 아님)도 소문 판
+  const Bd = boot({ rumor: true });
+  const CR = V(Bd, 'CAP_RUMOR');
+  check(CR.on === true && CR.p === 0.75 && CR.pity === 3 && CR.perDay === 1, `CAP_RUMOR 기본값 ${JSON.stringify(CR)}`);
+  Bd.G.newGame('battle');
+  check(Bd.G.state.capRumor === 1 && !Bd.G.state.scoutRule, '기본판 새 게임: s.capRumor = 1');
+  check(!boot({}).ctx.Game.capRumorRulesOn(), '이 파일의 옛 절은 소문 끔 (CAPRUMOR_KNOBS {on:false})');
+  // 스카우팅 판: 소문 대장 넷 특례 없음 · 스카우트 덧굴림은 조건을 채운 모든 대장 (capScoutP 표 그대로) · 하루 하나 · 세계 난수 없음
+  const Br = boot({ unit: true, pace: true, scout: true, rumor: true }, 91), Gr = Br.G;
+  Gr.newGame('battle');
+  Gr.chooseStarter(V(Br, 'STARTER_CAPTAINS')[0]);
+  const sr = Gr.state;
+  check(sr.scoutRule === 1 && sr.capRumor === 1, '스카우팅 판도 s.capRumor = 1');
+  Gr.rankIndex = () => 5;
+  sr.pendingReports = [];
+  Gr.checkCaptains();
+  const f0 = Gr.challengeOf;
+  Gr.challengeOf = function (k) { return { name: '시험 과제', conds: [], ok: k === 'frostjarl' || k === 'titan', dead: false }; };
+  Object.values(sr.captains).forEach((cs) => { delete cs.ready; });
+  sr.day = 40; sr.pendingReports = [];
+  Gr.checkCaptains();
+  check(sr.captains.frostjarl.ready === 40 && !sr.captains.frostjarl.found && Gr.capHidden('frostjarl') && eq(Gr.capScoutWaiting(), []) && Gr.capScoutLine('frostjarl') === '',
+    '소문 판: 조건 채운 소문 대장은 숨은 채 굳고 넷 특례(capScoutWaiting·현황판 줄)는 없다');
+  const P = (k, src, site) => Gr.capScoutP(k, src, site);
+  check(eq([P('titan', 'home', 'home'), P('titan', 'hunt', 'hunt'), P('frostjarl', 'send', 'frostmarch'), P('frostjarl', 'send', 'silverwood')], [0.2, 0.8, 0.8, 0]),
+    '덧굴림 확률: 본거지 0.2 · 대륙 수배 0.8 · 1장 지역 거점 0.8 · 다른 거점 0 (넷 밖의 대장도 같은 표)');
+  sr.day = 41; sr.pendingReports = [];
+  const pc = Gr.capScoutP; Gr.capScoutP = () => 1;
+  const got = noRandom(Br, () => Gr.capScoutRoll('hunt', 'hunt', Gr.scoutWeek()), '소문 판 스카우트 덧굴림').filter(Boolean);
+  const again = Gr.capScoutRoll('home', 'home', Gr.scoutWeek()).filter(Boolean);
+  Gr.capScoutP = pc;
+  const k = got[0], cs = sr.captains[k];
+  check(got.length === 1 && !again.length && cs.rumor === 41 && cs.rs === 1 && !cs.found && cs.status === 'challenge', `덧굴림 하루 하나 · 소문(cs.rumor)이지 찾음(cs.found)이 아니다 ${JSON.stringify(got)}`);
+  check(sr.scout.news.some((x) => x.t === 'cap' && x.key === k && /^대륙 수배 — .*머문다는 소문이 들려옵니다\.$/.test(x.text)), '금테 줄: 출처 — 공통 틀');
+  sr.branches[cs.loc] = true;
+  sr.day = 42; sr.pendingReports = [];
+  Gr.checkCaptains();
+  check(cs.met === 42 && cs.status === 'pursuing' && cs.tAt === 42, `지부 → 다음 날 영입 시험 (${cs.status})`);
+  // Part B: 넷의 「까닭」 줄은 소문 대화에 그대로, 소식 카드·대장 카드는 소재지 줄 (capRumorLocText), 넷 특례 줄(capScoutLine)은 없음
+  const other = k === 'frostjarl' ? 'titan' : 'frostjarl', co = sr.captains[other];
+  sr.day = 43; sr.pendingReports = [];
+  noRandom(Br, () => Gr.capRumorFound(other, 'scout', '대륙 수배'), '소문 찾음');
+  const rp = sr.pendingReports.find((r) => r.captain === other);
+  check(rp && rp.title === `소문 — ${V(Br, `CAPTAINS.${other}.title`)} ${V(Br, `CAPTAINS.${other}.name`)}` && (other === 'frostjarl' ? rp.lines.length === 2 && /겨울 파수 이야기를 들었다는 소문입니다/.test(rp.lines[1][1]) : rp.lines.length === 1),
+    `소문 대화: 공통 틀 ${other === 'frostjarl' ? '+ 넷의 까닭 줄' : '(까닭 줄 없음)'}`);
+  const lt = Gr.capRumorLocText(other), pn = V(Br, `PROVINCES.${co.loc}.name`);
+  check(lt.startsWith(pn) && Gr.capScoutLine(other) === '' && Gr.capRumorPins().includes(co.loc) === !Gr.capContact(other), `소재지 줄 「${lt}」 · 넷 특례 줄 없음`);
+  Gr.challengeOf = f0;
 }
 
 // ───── 12. 봇 한 판 (선택) ─────

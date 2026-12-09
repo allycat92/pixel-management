@@ -124,7 +124,8 @@ Object.assign(Game, {
     // 보수 조정값 (WORLD.tuning, 값이 없으면 기본값): postCalamityPay 재앙 토벌 뒤 전쟁 아닌 의뢰, afterCalamityPay 재앙 토벌 뒤 모든 의뢰
     const T = WORLD.tuning;
     if (s.calamityDefeated && !war) catMul *= T.postCalamityPay ?? 1.8; // 재앙 이후 전후 복구 의뢰
-    let mul = (1 + s.facilities.board * this.facT().board.pay) * (s.branches[p] ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
+    // CR: opts.noBranchPay — 소문 판의 영입 의뢰·「속삭임 끊기」는 지부 ×1.1 을 받지 않는다 (지부가 영입의 조건이 됨 — 보수를 올리지 않게)
+    let mul = (1 + s.facilities.board * this.facT().board.pay) * (s.branches[p] && !opts.noBranchPay ? 1.1 : 1) * (s.bossDefeated[p] ? 1.1 : 1)
       * this.standingMul(issuer) * catMul * (FACTIONS[issuer].neutral ? 1 : this.doctrine(issuer).pay);
     if (s.calamityDefeated) mul *= T.afterCalamityPay;
     mul *= this.lmRewardMul(issuer, opts.type);   // 명소: 그 주인 세력의 그 종류 의뢰 보상 + (심문소·붉은 돛 항구)
