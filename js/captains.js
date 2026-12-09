@@ -1064,7 +1064,7 @@ Object.assign(Game, {
   //   숨김 — 조건을 아직 채우지 않음. 접수대에는 「아직 소문 없는 대장 k명」 수만 (이름·직업·소재지·조건 모두 숨김). 이룰 수 없게 되면 이름 없이 떠난다 (cs.quiet)
   //   cs.ready — 조건을 모두 채운 날. 과제가 그날 굳는다 (기한·금화 — evalCond 의 멈춤은 (wait ?? ready)). 그 뒤로는 이룰 수 없게 될 때(dead)만 떠난다
   //   cs.rumor·cs.loc — 소문이 난 날·1장 지방 (capRumorRoll: 다음 날부터, 영입 자리가 빈 날만, 하루 하나, 자리 빈 날 cs.rw 가 pity 면 굴림 없이)
-  //   cs.met — 그 지방(또는 막혔을 때 같은 지역)의 지부·본거지로 연락이 닿은 날 (소문 다음 날부터 checkCaptains). 한 번 닿으면 지부가 닫혀도 그대로
+  //   cs.met — 그 지방(또는 막혔을 때 같은 지역 · 지역 전체가 막혔으면 이웃 지역)의 지부·본거지로 연락이 닿은 날 (소문 다음 날부터 checkCaptains). 한 번 닿으면 지부가 닫혀도 그대로
   //   → capVisit (자리가 차 있으면 cs.wait — 지금 차례 규칙 그대로)
   // cs.known — 소문 규칙 전의 저장에서 이미 열려 있던 과제 (capRumorMigrate): 옛 규칙대로 조건을 채우면 찾아온다
   capRumorRulesOn() { return typeof CAP_RUMOR !== 'undefined' && !!CAP_RUMOR.on; },
@@ -1156,25 +1156,60 @@ Object.assign(Game, {
   capRumorGuide(key) {
     const C = CAPTAINS[key], cs = this.state.captains[key], p = cs.loc, nm = `${C.name}${josa(C.name, '이', '가')}`;
     const why = this.canBranchWhy(p), reg = this.lmRegionName(PROVINCES[p].region);
-    const tail = `다음 날 ${nm} 찾아옵니다 (영입 중인 대장이 있으면 차례를 기다림).`;
+    const tail = `${this.capComeWhen()} ${nm} 찾아옵니다.`, after = this.capComeWhen('다음 날');   // Q95: 때는 하나만 (자리가 비면 내일, 영입 중이면 그 뒤)
+    const nb = this.capRumorNear(p);   // CR: 지역 전체가 막혔을 때 이웃 지역 (주인 12-09 「이웃 지역 지부」)
     if (this.capContact(key)) return this.state.branches[p] || p === homeProvince() ? `그곳에는 이미 길드 ${this.state.branches[p] ? '지부' : '본거지'}가 있어, ${tail}`
-      : this.capRegionShut(PROVINCES[p].region) ? `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 길드 본거지로 연락이 닿아, ${tail}`
+      : nb && nb.way === 'home' ? `지금은 그 지역(${reg})과 이웃 지역 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 길드 본거지로 연락이 닿아, ${tail}`
+      : nb ? `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 이웃 지역(${nb.names})의 길드 ${nb.word}로 연락이 닿아, ${tail}`
       : `지금은 그 영지에 지부를 세울 수 없지만 (${this.capBlockText(why)}) 같은 지역(${reg})의 길드 지부·본거지로 연락이 닿아, ${tail}`;
-    if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. 연락이 닿은 다음 날 ${nm} 찾아옵니다.`;
-    return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) 다음 날 ${nm} 길드를 찾아옵니다.`;
+    if (nb) return `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 이웃 지역(${nb.names})에 길드 지부를 열어도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
+    if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
+    return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
   },
+  // CR (Q95): 연락이 닿은 대장이 언제 오나 — 때는 하나만. 자리가 비면 free(「내일」), 영입 중인 대장이 있으면 그 영입이 끝난 다음 날, 차례를 기다리는 대장이 있으면 그 뒤
+  capComeWhen(free = '내일') {
+    return this.capQueue().length ? '먼저 기다리는 대장들의 영입이 끝난 뒤' : this.capBusy().length ? '지금 영입 중인 대장의 영입이 끝난 다음 날' : free;
+  },
+  // 지도·카드의 짧은 꼴 (지부를 열면 …): 「다음 날 찾아옴」 / 「앞 대장의 영입이 끝난 뒤 찾아옴」
+  capComeShort(info) { return info.queue ? '앞 대장의 영입이 끝난 뒤 찾아옴' : '다음 날 찾아옴'; },
   capBlockedWhy(why) { return why === 'standing' || why === 'war' || why === 'calamity'; },
   capBlockText(why) { return { standing: '소유 세력 평판 0 미만', war: '전면전 상대의 영지', calamity: '재앙 세력의 영지' }[why] || ''; },
   // 연락이 닿는가: 그 지방의 지부·본거지, 또는 그 지방이 막혀 있는 동안(평판 0 미만·전면전·재앙 — canBranchWhy) 같은 지역의 지부·본거지 (주인 12-09 결정 3).
-  // 그 지역 어디에도 지부를 세울 수 없고 지부·본거지도 없으면 (한 세력이 지역을 다 쥐었는데 평판 0 미만 — 「배신자 길드」는 끝까지 -30 등) 그동안은 본거지로 닿는다
-  // (검토 12-09: 영영 찾아오지 못하는 대장이 생겼다 — 주인 확인 거리)
+  // 그 지역 어디에도 지부를 세울 수 없고 지부·본거지도 없으면 (한 세력이 지역을 다 쥐었는데 평판 0 미만 — 「배신자 길드」는 끝까지 -30 등) 이웃 지역(capNeighborRegions)의
+  // 지부·본거지로 닿는다 (주인 12-09 「이웃 지역 지부」). 이웃 지역도 모두 그렇게 막혀 지부를 세울 곳이 없으면 그동안은 본거지로 닿는다 — 영영 찾아오지 못하는 대장은 없다 (capShutWay)
   capContact(key) {
     const s = this.state, cs = s.captains && s.captains[key], p = cs && cs.loc;
     if (!p || !PROVINCES[p]) return false;
     if (s.branches[p] || p === homeProvince()) return true;
     if (!this.capBlockedWhy(this.canBranchWhy(p))) return false;
     const reg = PROVINCES[p].region;
-    return this.capRegionBase(reg) || this.capRegionShut(reg);
+    return this.capRegionBase(reg) || (this.capRegionShut(reg) && this.capShutWay(reg) != null);
+  },
+  // CR: 이웃 지역 — 영지 인접(ADJACENCY)으로 맞닿은 영지가 하나라도 있는 다른 지역 (WORLD.regions 순서)
+  capNeighborRegions(reg) {
+    const near = new Set();
+    PROVINCE_KEYS.forEach((q) => {
+      if (PROVINCES[q].region === reg) (ADJACENCY[q] || []).forEach((n) => { const r = PROVINCES[n] && PROVINCES[n].region; if (r && r !== reg) near.add(r); });
+    });
+    return Object.keys(WORLD.regions || {}).filter((r) => near.has(r));
+  },
+  // CR: 지역 전체가 막혔고(capRegionShut) 지역에 지부·본거지가 없을 때 연락 길: 'near' 이웃 지역에 지부·본거지가 있음 ·
+  // 'home' 이웃 지역도 모두 막혀 지부를 세울 곳이 없음 → 본거지 · null 이웃 지역에 지부를 열어야 함
+  capShutWay(reg) {
+    const nb = this.capNeighborRegions(reg);
+    if (nb.some((r) => this.capRegionBase(r))) return 'near';
+    return nb.every((r) => this.capRegionShut(r)) ? 'home' : null;
+  },
+  // CR 화면: 소문 영지 p 의 지역 전체가 막혔고 지역에 지부·본거지가 없으면 { way, regs, names, word } — 아니면 null (읽기만).
+  //   regs: 'near' 면 지부·본거지가 있는 이웃 지역, null 이면 지부를 세울 수 있는 이웃 지역 ('home' 이면 []) · word: 'near' 의 「지부」/「본거지」/「지부·본거지」
+  capRumorNear(p) {
+    const reg = PROVINCES[p].region;
+    if (!this.capBlockedWhy(this.canBranchWhy(p)) || this.capRegionBase(reg) || !this.capRegionShut(reg)) return null;
+    const way = this.capShutWay(reg), nb = this.capNeighborRegions(reg);
+    const regs = way === 'home' ? [] : nb.filter((r) => (way === 'near' ? this.capRegionBase(r) : !this.capRegionShut(r)));
+    const s = this.state, home = regs.some((r) => PROVINCES[homeProvince()].region === r);
+    const br = regs.some((r) => Object.keys(s.branches || {}).some((q) => s.branches[q] && PROVINCES[q] && PROVINCES[q].region === r));
+    return { way, regs, names: regs.map((r) => this.lmRegionName(r)).join('·'), word: way !== 'near' ? '지부' : home && br ? '지부·본거지' : home ? '본거지' : '지부' };
   },
   // 그 지역의 어느 영지에도 지금 지부를 세울 수 없다 (canBranch — 등급·평판·전면전·재앙). 지부·본거지가 있는 지역은 capRegionBase 가 먼저 본다
   capRegionShut(reg) { return !PROVINCE_KEYS.some((q) => PROVINCES[q].region === reg && this.canBranch(q)); },
@@ -1215,6 +1250,7 @@ Object.assign(Game, {
   },
   // CR 화면 (읽기만 — 판정·난수 없음): 소문은 났지만 아직 연락이 닿지 않은 대장의 소재지 상태. 그런 대장이 아니면 null.
   //   own: 그 영지에 지부·본거지가 있음 · blocked: 그 영지가 막힘(평판·전면전·재앙 — 같은 지역 지부도 됨) · contact: 내일 판정에서 연락이 닿음 ·
+  //   shut: 지역 전체가 막히고 지역에 지부·본거지도 없음 — near(capRumorNear: 이웃 지역 지부, 이웃도 모두 막히면 본거지) ·
   //   queue: 영입 중인 대장이나 차례를 기다리는 대장이 있어, 연락이 닿아도 차례를 기다림
   capRumorInfo(key) {
     const s = this.state, cs = s.captains && s.captains[key];
@@ -1222,7 +1258,7 @@ Object.assign(Game, {
     const p = cs.loc, P = PROVINCES[p], why = this.canBranchWhy(p);
     return { key, p, name: P.name, region: this.lmRegionName(P.region), why, blocked: this.capBlockedWhy(why), can: this.canBranch(p), cost: this.branchCost(p),
       own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0,
-      shut: this.capBlockedWhy(why) && !this.capRegionBase(P.region) && this.capRegionShut(P.region) };   // 지역 전체가 막혀 본거지로 닿음 (capContact)
+      shut: this.capBlockedWhy(why) && !this.capRegionBase(P.region) && this.capRegionShut(P.region), near: this.capRumorNear(p) };   // 지역 전체가 막힘 → 이웃 지역 (capContact)
   },
   // 연락이 닿았을 때 언제 오나 (카드·지도 줄): 「내일 찾아옴」 / 「차례 대기」
   capRumorWhen(info) { return info.queue ? '차례 대기' : '내일 찾아옴'; },
@@ -1231,10 +1267,18 @@ Object.assign(Game, {
     const I = this.capRumorInfo(key);
     if (!I) return '';
     if (I.own) return `${I.name} · ${I.home ? '본거지' : '지부'} 있음 — ${this.capRumorWhen(I)}`;
-    if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.region} 어디에도 지부를 세울 수 없어 본거지로 · 연락 닿음 — ${this.capRumorWhen(I)}`;
-    if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — 같은 지역 ${I.region} 지부도 됨${I.contact ? ` · 연락 닿음 — ${this.capRumorWhen(I)}` : ''}`;
+    // Q95: 연락이 닿았으면 문장으로 (「…지부로 연락이 닿았습니다. 내일 찾아옵니다.」)
+    const met = () => ` 연락이 닿았습니다. ${this.capComeWhen()} 찾아옵니다.`;
+    if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${this.capShutText(I)}${I.contact ? met() : ''}`;
+    if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.contact ? `같은 지역 ${I.region}의 지부·본거지로${met()}` : `같은 지역 ${I.region} 지부도 됨`}`;
     if (I.can) return `${I.name} · 지부 없음`;
     return `${I.name} · 아직 지부를 세울 수 없음`;
+  },
+  // CR: 지역 전체가 막혔을 때 카드 📍 줄 가운데 (capRumorNear): 이웃 지역 지부로 닿음 / 이웃 지역 지부도 됨 / 이웃 지역도 모두 막혀 본거지로
+  capShutText(I) {
+    const nb = I.near;
+    if (!nb || nb.way === 'home') return `${I.region}${josa(I.region, '과', '와')} 이웃 지역 어디에도 지부를 세울 수 없어 본거지로`;
+    return `${I.region} 어디에도 지부를 세울 수 없어 이웃 지역(${nb.names})의 ${nb.way === 'near' ? `${nb.word}로` : '지부도 됨'}`;
   },
   // 지도 지방 칸 줄 (지부 단추 위): 이 영지에 머무는 소문 대장, 또는 막힌 이웃 영지 대신 이 영지의 지부로 연락이 닿는 소문 대장
   capRumorMapLines(p) {
@@ -1245,13 +1289,35 @@ Object.assign(Game, {
       if (!I) return;
       const nm = `${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '이', '가')}`;
       if (I.p === p) {
-        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${I.region} 어디에도 지부를 세울 수 없어 본거지로 ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
+        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${this.capShutText(I)} ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
+          : I.shut ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), ${this.capShutText(I)}`
           : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
-          : `소문: ${nm} 이곳에 머문다 — 지부를 열면 다음 날 찾아옴${I.queue ? ' (차례가 되면)' : ''}`);
+          : `소문: ${nm} 이곳에 머문다 — 지부를 열면 ${this.capComeShort(I)}`);
       } else if (I.blocked && !I.contact && PROVINCES[p].region === PROVINCES[I.p].region && this.canBranch(p)) {
-        out.push(`소문: ${nm} 같은 지역 ${I.name}에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 다음 날 찾아옴`);
+        out.push(`소문: ${nm} 같은 지역 ${I.name}에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 ${this.capComeShort(I)}`);
+      } else if (I.shut && !I.contact && I.near && I.near.regs.includes(PROVINCES[p].region) && this.canBranch(p)) {
+        out.push(`소문: ${nm} 이웃 지역 ${I.region}의 ${I.name}에 머문다 — 그 지역 어디에도 지부를 세울 수 없어 이 영지에 지부를 열어도 ${this.capComeShort(I)}`);
       }
     });
+    return out;
+  },
+  // CR (Q95): 막힌 영지 p 대신 지금 지부를 열 수 있는 영지 — 같은 지역 먼저, 지역 전체가 막혔으면 이웃 지역 (capShutWay null 일 때).
+  // 가장 싼 곳, 같으면 키 순서 (봇 capBranchBot 과 같은 고름). 막히지 않았거나 같은 지역에 지부·본거지가 있거나 이웃 지역으로 이미 닿으면 null
+  capBranchAlt(p) {
+    if (!PROVINCES[p] || !this.capBlockedWhy(this.canBranchWhy(p))) return null;
+    const reg = PROVINCES[p].region;
+    if (this.capRegionBase(reg)) return null;
+    const regs = !this.capRegionShut(reg) ? [reg] : this.capShutWay(reg) == null ? this.capNeighborRegions(reg) : [];
+    return PROVINCE_KEYS.filter((q) => regs.includes(PROVINCES[q].region) && this.canBranch(q))
+      .sort((a, b) => this.branchCost(a) - this.branchCost(b) || (a < b ? -1 : 1))[0] || null;
+  },
+  // 소문 대장의 「<지방> 보기 ▶」 단추 자리 (카드·소식·지도 칸): 연락이 닿지 않은 막힌 소문 영지면 capBranchAlt, 아니면 null
+  capRumorAlt(key) { const I = this.capRumorInfo(key); return I && I.blocked && !I.contact ? this.capBranchAlt(I.p) : null; },
+  // 지도 지방 칸 p 의 단추들: 이 영지에 머무는 (막힌) 소문 대장의 capRumorAlt (겹치면 하나)
+  capRumorAltsAt(p) {
+    if (!this.capRumorOn() || !PROVINCES[p]) return [];
+    const out = [];
+    this.capRumorUnmet().forEach((k) => { const I = this.capRumorInfo(k), q = I && I.p === p ? this.capRumorAlt(k) : null; if (q && !out.includes(q)) out.push(q); });
     return out;
   },
   // 지도 📍 (js/map.js): 소문은 났지만 연락이 닿지 않은 대장의 영지

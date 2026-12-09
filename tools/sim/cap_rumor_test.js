@@ -4,7 +4,7 @@
 // 보는 것: 새 게임 표시(s.capRumor)·끈 판, 이름 없는 시기 공개, 숨은 대장(capHidden)·소리 없는 떠남, 조건 채움 → 굳음(기한·금화),
 // 소문 굴림(소금 주사위 — 세계 난수 없음, 다음 날부터, 하루 하나, 자리 빈 날만 보장 셈, 영입 중·차례·영입이 끝난 날 멈춤), 공통 틀 글,
 // 이미 있는 지부 → 다음 날 방문 · 새 지부 → 다음 날 (그날 상태는 그대로 · 일지 꼬리), 자리가 차 있으면 차례, 같은 영지 둘, 막힌 영지(같은 지역 지부),
-// 망명한 본거지, 연락 뒤 지부가 닫혀도 그대로, 맞수 합류로 떠남(소문 전은 이름 없이), 부장 후보에서 뺌, 영입 의뢰·속삭임 끊기 지부 ×1.1 없음,
+// 망명한 본거지, 지역 전체가 막힘(이웃 지역 지부 · 이웃도 모두 막히면 본거지), 연락 뒤 지부가 닫혀도 그대로, 맞수 합류로 떠남(소문 전은 이름 없이), 부장 후보에서 뺌, 영입 의뢰·속삭임 끊기 지부 ×1.1 없음,
 // canBranchWhy, 부장에서 돌아온 대장, 스카우팅 판(덧굴림·까닭 줄·시험), 옛 저장(near_final · 스카우팅 옛 판의 소문 대장 넷 — 옛 기본 규칙), 저장 왕복, 봇 JSON,
 // 화면 읽기(capRumorInfo·capRumorLocText·capRumorMapLines·capRumorPins — 소재지·지부 상태·막힘·차례)
 'use strict';
@@ -12,7 +12,7 @@ const vm = require('vm');
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
-const { makeScript, mulberry, ROOT } = require('./bot.js');
+const { makeScript, mulberry, ROOT, capBranchBot } = require('./bot.js');
 
 let fails = 0, checks = 0;
 const check = (ok, msg) => { checks++; if (!ok) { fails++; console.log(`  FAIL ${msg}`); } return ok; };
@@ -197,7 +197,7 @@ const reports = (G) => G.state.pendingReports;
   day(G, 21); G.checkCaptains();
   const cs = s.captains.windhunter;
   const rp = reports(G).find((r) => r.captain === 'windhunter');
-  check(cs.rumor === 21 && cs.met == null && cs.status === 'challenge' && rp && /이미 길드 지부가 있어, 다음 날/.test(rp.foot), `이미 지부: 길잡이 글, 소문 날에는 연락 없음 (${rp && rp.foot})`);
+  check(cs.rumor === 21 && cs.met == null && cs.status === 'challenge' && rp && /이미 길드 지부가 있어, 내일 .+ 찾아옵니다\.$/.test(rp.foot) && !/차례/.test(rp.foot), `이미 지부: 길잡이 글, 소문 날에는 연락 없음 (${rp && rp.foot})`);
   day(G, 22); G.checkCaptains();
   check(cs.met === 22 && cs.status === 'pursuing' && reports(G).some((r) => r.captain === 'windhunter' && /달성/.test(r.foot || '')), `다음 날 연락·방문 → 영입 의뢰 (${cs.status})`);
   // 지부가 닫혀도 그대로
@@ -217,7 +217,7 @@ const reports = (G) => G.state.pendingReports;
   const g0 = s.gold, snapB = JSON.stringify(bc);
   G.buildBranch(bl);
   check(s.branches[bl] && s.gold === g0 - G.branchCost(bl) && JSON.stringify(bc) === snapB, '지부를 연 날 대장 상태는 그대로');
-  check(logOn(G, new RegExp(`${V(B, 'CAPTAINS.bard.name')}에게 연락이 닿았습니다. 내일\\(차례가 되면\\) 찾아옵니다`)), '지부 일지 꼬리');
+  check(logOn(G, new RegExp(`${V(B, 'CAPTAINS.bard.name')}에게 연락이 닿았습니다. 내일 찾아옵니다\\.`)), `지부 일지 꼬리 — 때는 하나 (${s.log[0].text})`);
   // 다른 대장이 영입 중이면 연락 뒤 차례
   s.captains.runesmith.status = 'pursuing';
   day(G, 27); G.checkCaptains();
@@ -524,6 +524,12 @@ const reports = (G) => G.state.pendingReports;
   check(G.capRumorLocText(k) === `${P} · 지부 있음 — 내일 찾아옴` && eq(G.capRumorPins(), []) && /연락이 닿아 내일 찾아옴$/.test(G.capRumorMapLines(p)[0]), `지부 있음 (${G.capRumorLocText(k)})`);
   s.captains.runesmith.status = 'pursuing';
   check(/지부 있음 — 차례 대기$/.test(G.capRumorLocText(k)) && /차례가 되면 찾아옴$/.test(G.capRumorMapLines(p)[0]), `영입 중인 대장이 있으면 차례 대기 (${G.capRumorLocText(k)})`);
+  delete s.branches[p];
+  check(/이곳에 머문다 — 지부를 열면 앞 대장의 영입이 끝난 뒤 찾아옴$/.test(G.capRumorMapLines(p)[0]) && !/다음 날/.test(G.capRumorMapLines(p)[0]), `영입 중: 지도 줄 때는 하나 (${G.capRumorMapLines(p)[0]})`);
+  check(/^지금 영입 중인 대장의 영입이 끝난 다음 날 .+ 찾아옵니다\.$/.test(G.capRumorGuide(k).split('(금화 ')[1].replace(/^\d+\) /, '')), `영입 중: 길잡이 (${G.capRumorGuide(k)})`);
+  // 영입 중에 지부를 열면 일지도 때는 하나
+  G.buildBranch(p);
+  check(/에게 연락이 닿았습니다\. 지금 영입 중인 대장의 영입이 끝난 다음 날 찾아옵니다\.$/.test(s.log[0].text), `영입 중 지부 일지 (${s.log[0].text})`);
   s.captains.runesmith.status = 'joined';
   delete s.branches[p];
   // 막힌 영지: 같은 지역 다른 영지에 「이웃」 줄, 지부를 열면 연락 닿음
@@ -533,8 +539,12 @@ const reports = (G) => G.state.pendingReports;
     s.factions[o].standing = -5;
     check(/지부 불가\(소유 세력 평판 0 미만\) — 같은 지역 .+ 지부도 됨$/.test(G.capRumorLocText(k)), `막힘 카드 줄 (${G.capRumorLocText(k)})`);
     check(/지금은 지부 불가/.test(G.capRumorMapLines(p)[0]) && /같은 지역 .+에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 다음 날 찾아옴$/.test(G.capRumorMapLines(q)[0] || ''), `막힘 지도 줄 (${G.capRumorMapLines(q)[0]})`);
+    // Q95: 「<지방> 보기 ▶」 — 같은 지역에서 지금 지부를 열 수 있는 가장 싼 영지 (봇과 같은 고름)
+    const alt = G.capRumorAlt(k), inR = V(B, 'PROVINCE_KEYS').filter((x) => V(B, `PROVINCES.${x}.region`) === reg && G.canBranch(x));
+    check(alt && inR.includes(alt) && inR.every((x) => G.branchCost(x) >= G.branchCost(alt)) && eq(G.capRumorAltsAt(p), [alt]) && eq(G.capRumorAltsAt(alt), []), `막힘: 보기 단추 영지 (${alt})`);
     s.branches[q] = true;
-    check(/· 연락 닿음 — 내일 찾아옴$/.test(G.capRumorLocText(k)) && eq(G.capRumorPins(), []), `같은 지역 지부로 연락 (${G.capRumorLocText(k)})`);
+    check(/— 같은 지역 .+의 지부·본거지로 연락이 닿았습니다\. 내일 찾아옵니다\.$/.test(G.capRumorLocText(k)) && eq(G.capRumorPins(), []), `같은 지역 지부로 연락 (${G.capRumorLocText(k)})`);
+    check(G.capRumorAlt(k) === null && eq(G.capRumorAltsAt(p), []), '연락이 닿으면 보기 단추 없음');
     delete s.branches[q]; s.factions[o].standing = 10;
   } else check(false, `막힘 줄 시험 대장을 찾지 못함 (${k})`);
   // 연락 → 차례 일지는 「지부로 연락이 닿았습니다」
@@ -548,39 +558,96 @@ const reports = (G) => G.state.pendingReports;
   check(Off.G.capRumorInfo('windhunter') === null && eq(Off.G.capRumorPins(), []) && eq(Off.G.capRumorMapLines(p), []), '끈 판: 소문 화면 없음');
 }
 
-// ───── 16. CR 검토: 지역 전체가 막힘 (한 세력이 다 쥔 지역 · 배신자 길드 평판 상한) → 본거지로 연락 ─────
+// ───── 16. CR 검토·주인 12-09 「이웃 지역 지부」: 지역 전체가 막힘 (한 세력이 다 쥔 지역 · 배신자 길드 평판 상한) → 이웃 지역 지부로 연락 ─────
+//   이웃 지역 = 영지 인접(ADJACENCY)으로 맞닿은 지역 (capNeighborRegions). 이웃 지역도 모두 막혀 지부를 세울 곳이 없으면 본거지 (capShutWay — 영영 못 찾아오는 대장 없음)
 {
-  const B = basic({}, 7, 5), G = B.G, s = G.state, R = V(B, 'CAP_RUMOR');
+  const B = basic({}, 7, 5), G = B.G, s = G.state, R = V(B, 'CAP_RUMOR'), PROV = V(B, 'PROVINCES'), RN = (r) => G.lmRegionName(r);
   G.checkCaptains();
-  const k = 'dragonslayer', p = V(B, `CAPTAINS.${k}.chapters[0].province`), reg = V(B, `PROVINCES.${p}.region`);
-  const inReg = V(B, 'PROVINCE_KEYS').filter((q) => V(B, `PROVINCES.${q}.region`) === reg);
+  const k = 'dragonslayer', p = V(B, `CAPTAINS.${k}.chapters[0].province`), reg = PROV[p].region, homeReg = V(B, 'PROVINCES[homeProvince()].region');
+  const inReg = V(B, 'PROVINCE_KEYS').filter((q) => PROV[q].region === reg);
   const owners = [...new Set(inReg.map((q) => G.owner(q)))];
-  check(reg !== V(B, 'PROVINCES[homeProvince()].region') && owners.length === 1, `용의 등뼈는 한 세력의 지역 (${reg}: ${owners.join(',')})`);
+  check(reg !== homeReg && owners.length === 1, `용의 등뼈는 한 세력의 지역 (${reg}: ${owners.join(',')})`);
+  // 이웃 지역은 영지 인접에서 — 세계 표의 borders 와 같다
+  const nb = G.capNeighborRegions(reg);
+  check(nb.length >= 2 && !nb.includes(homeReg) && !nb.includes(reg) && eq([...nb].sort(), [...V(B, `WORLD.regions.${reg}.borders`)].sort()), `이웃 지역 (${nb.join(',')})`);
+  check(Object.keys(V(B, 'WORLD.regions')).every((r) => eq([...G.capNeighborRegions(r)].sort(), [...(V(B, `WORLD.regions.${r}.borders`) || [])].sort())), '모든 지역의 이웃 = borders');
   const f = owners[0];
   s.traitor = { [f]: true };
   G.changeStanding(f, -200, 0, true);
   G.changeStanding(f, 500, 0, true);   // 배신자 길드 — 평판은 traitorCap 위로 오르지 않는다
   check(G.standing(f) < 0 && inReg.every((q) => !G.canBranch(q)), `배신자 상한 평판 ${G.standing(f)} — 지역 어디에도 지부 불가`);
-  check(G.capRegionShut(reg), 'capRegionShut');
+  check(G.capRegionShut(reg) && G.capShutWay(reg) === null, 'capRegionShut · 이웃 지역에 지부가 없다 (capShutWay null)');
+  const open = nb.filter((r) => !G.capRegionShut(r)), openNames = open.map(RN).join('·');
+  check(open.length >= 1, `지부를 세울 수 있는 이웃 지역 (${open.join(',')})`);
   R.p = 1; R.pity = 99;
   const un = force(G, { [k]: 'ok' });
   day(G, 2); G.checkCaptains();
   day(G, 3); G.checkCaptains();
   const cs = s.captains[k], rp = reports(G).find((r) => r.captain === k);
-  check(cs.rumor === 3 && rp && /어디에도 지부를 세울 수 없어 .*길드 본거지로 연락이 닿아/.test(rp.foot), `지역 전체 막힘 길잡이 (${rp && rp.foot})`);
-  check(G.capContact(k) && /어디에도 지부를 세울 수 없어 본거지로 · 연락 닿음 — 내일 찾아옴$/.test(G.capRumorLocText(k)) && eq(G.capRumorPins(), []), `카드 📍 줄 (${G.capRumorLocText(k)})`);
-  check(/본거지로 연락이 닿아 내일 찾아옴$/.test(G.capRumorMapLines(p)[0] || ''), `지도 줄 (${G.capRumorMapLines(p)[0]})`);
+  // 이웃 지역에 지부가 없으면 연락 없음 (본거지 대체 없음)
+  check(cs.rumor === 3 && rp && rp.foot.includes(`그 지역(${RN(reg)}) 어디에도 지부를 세울 수 없습니다`) && rp.foot.includes(`이웃 지역(${openNames})에 길드 지부를 열어도 됩니다`) && !/본거지/.test(rp.foot), `지역 전체 막힘 길잡이 (${rp && rp.foot})`);
+  check(!G.capContact(k) && G.capRumorLocText(k).endsWith(`${RN(reg)} 어디에도 지부를 세울 수 없어 이웃 지역(${openNames})의 지부도 됨`) && eq(G.capRumorPins(), [p]), `이웃 지역 지부 없음 → 연락 없음 · 카드 📍 줄 (${G.capRumorLocText(k)})`);
+  check((G.capRumorMapLines(p)[0] || '').endsWith(`이웃 지역(${openNames})의 지부도 됨`), `지도 줄 (${G.capRumorMapLines(p)[0]})`);
+  noRandom(B, () => { day(G, 3); G.checkCaptains(); }, '연락 없는 날');
+  check(cs.met == null && cs.status === 'challenge', '이웃 지역 지부 없이는 찾아오지 않는다');
+  // 이웃 지역 영지 칸: 「이웃 지역 <지역>의 <지방>에 머문다」 · 같은 지역도 이웃도 아닌 영지는 줄 없음
+  const nq = V(B, 'PROVINCE_KEYS').find((q) => open.includes(PROV[q].region) && G.canBranch(q));
+  check((G.capRumorMapLines(nq)[0] || '').includes(`이웃 지역 ${RN(reg)}의 ${PROV[p].name}에 머문다`), `이웃 지역 영지 칸 (${G.capRumorMapLines(nq)[0]})`);
+  const far = V(B, 'PROVINCE_KEYS').find((q) => PROV[q].region !== reg && !nb.includes(PROV[q].region) && G.canBranch(q));
+  check(eq(G.capRumorMapLines(far), []), `이웃이 아닌 지역 영지 칸은 줄 없음 (${far})`);
+  // 봇: 이웃 지역에서 세울 수 있는 가장 싼 영지에 지부 — 화면의 「<지방> 보기 ▶」 단추와 같은 영지
+  const alt = G.capRumorAlt(k);
+  check(alt && open.includes(PROV[alt].region) && eq(G.capRumorAltsAt(p), [alt]), `지역 전체 막힘: 보기 단추는 이웃 지역 영지 (${alt})`);
+  const st = { branch: [] };
+  capBranchBot(G, st, PROV);
+  const bq = st.branch.length ? st.branch[0][1] : null;
+  const cheapest = V(B, 'PROVINCE_KEYS').filter((q) => q !== bq && nb.includes(PROV[q].region) && G.canBranch(q)).every((q) => G.branchCost(q) >= G.branchCost(bq));
+  check(bq && bq === alt && s.branches[bq] && open.includes(PROV[bq].region) && cheapest && G.capContact(k), `봇이 이웃 지역 가장 싼 영지에 지부 (${bq} · ${bq && PROV[bq].region})`);
+  check(/에게 연락이 닿았습니다/.test(s.log[0].text), `지부 일지 꼬리 (${s.log[0].text})`);
+  check(G.capShutWay(reg) === 'near' && G.capRumorLocText(k).endsWith(`이웃 지역(${RN(PROV[bq].region)})의 지부로 연락이 닿았습니다. 내일 찾아옵니다.`) && eq(G.capRumorPins(), []), `이웃 지역 지부로 연락 (${G.capRumorLocText(k)})`);
+  check(G.capRumorAlt(k) === null && eq(G.capRumorAltsAt(p), []), '이웃 지역 지부로 닿으면 보기 단추 없음');
+  check(/이웃 지역\(.+\)의 길드 지부로 연락이 닿아/.test(G.capRumorGuide(k)) && /이웃 지역\(.+\)의 지부로 연락이 닿아 내일 찾아옴$/.test(G.capRumorMapLines(p)[0] || ''), `이웃 지부 길잡이·지도 줄 (${G.capRumorMapLines(p)[0]})`);
   day(G, 4); G.checkCaptains();
-  check(cs.met === 4 && cs.status === 'pursuing', `다음 날 본거지로 연락 → 방문 (${cs.status}, met ${cs.met})`);
+  check(cs.met === 4 && cs.status === 'pursuing', `다음 날 이웃 지역 지부로 연락 → 방문 (${cs.status}, met ${cs.met})`);
   un();
-  // 지역에 한 곳이라도 지부를 세울 수 있으면 본거지 대체는 없다 (같은 지역 지부 규칙 그대로)
+  // 이웃 지역도 모두 막혀 지부를 세울 곳이 없으면 본거지로 (영영 찾아오지 못하는 대장은 없다)
   const B2 = basic({}, 7, 5), G2 = B2.G, s2 = G2.state;
   G2.checkCaptains();
   const c2 = s2.captains[k]; c2.ready = 1; c2.rumor = 2; c2.loc = p;
-  G2.state.factions[f].standing = -5;
-  check(G2.capRegionShut(reg) && G2.capContact(k), '평판 -5 로 지역 전체가 막혀도 본거지로 닿음');
-  G2.state.factions[f].standing = 5;
-  check(!G2.capRegionShut(reg) && !G2.capContact(k), '막힘이 풀리면 그 영지의 지부만');
+  const nbOwners = [...new Set(V(B2, 'PROVINCE_KEYS').filter((q) => nb.includes(PROV[q].region)).map((q) => G2.owner(q)))];
+  s2.factions[f].standing = -5;
+  check(G2.capRegionShut(reg) && !G2.capContact(k) && G2.capShutWay(reg) === null, '평판 -5 로 지역 전체가 막혀도 이웃 지역이 열려 있으면 본거지로 닿지 않는다');
+  nbOwners.forEach((o) => { s2.factions[o].standing = -5; });
+  check(nb.every((r) => G2.capRegionShut(r) && !G2.capRegionBase(r)) && G2.capShutWay(reg) === 'home' && G2.capContact(k), `이웃 지역(${nbOwners.join(',')} 평판 -5)도 모두 막힘 → 본거지로 닿음`);
+  const I2 = G2.capRumorInfo(k);
+  check(I2 && I2.shut && G2.capRumorAlt(k) === null && G2.capRumorLocText(k).endsWith(`${RN(reg)}${V(B2, `josa(${JSON.stringify(RN(reg))}, '과', '와')`)} 이웃 지역 어디에도 지부를 세울 수 없어 본거지로 연락이 닿았습니다. 내일 찾아옵니다.`)
+    && /그 지역\(.+\)과 이웃 지역 어디에도 지부를 세울 수 없어 \(.+\) 길드 본거지로 연락이 닿아/.test(G2.capRumorGuide(k)) && /본거지로 연락이 닿아 내일 찾아옴$/.test(G2.capRumorMapLines(p)[0] || ''),
+    `본거지 대체 글 (${G2.capRumorLocText(k)} | ${G2.capRumorMapLines(p)[0]})`);
+  day(G2, 3); G2.checkCaptains();
+  check(c2.met === 3 && c2.status === 'pursuing', `이웃 지역도 모두 막히면 본거지로 연락 → 방문 (${c2.status}, met ${c2.met})`);
+  // 이웃 지역 하나가 다시 열리면 본거지 대체는 없다 (연락이 닿기 전이면)
+  const B3 = basic({}, 7, 5), G3 = B3.G, s3 = G3.state;
+  G3.checkCaptains();
+  const c3 = s3.captains[k]; c3.ready = 1; c3.rumor = 2; c3.loc = p;
+  [f, ...nbOwners].forEach((o) => { s3.factions[o].standing = -5; });
+  check(G3.capContact(k), '모두 막힘: 본거지');
+  const reopen = nbOwners.find((o) => o !== f);
+  s3.factions[reopen].standing = 5;
+  check(G3.capShutWay(reg) === null && !G3.capContact(k), `이웃 세력(${reopen}) 평판이 오르면 이웃 지역에 지부를 열어야`);
+  // 막힌 이웃 지역이라도 이미 지부가 있으면 그 지부로 닿는다
+  s3.factions[reopen].standing = -5;
+  const bq3 = V(B3, 'PROVINCE_KEYS').find((q) => nb.includes(PROV[q].region));
+  s3.branches[bq3] = true;
+  check(G3.capRegionShut(PROV[bq3].region) && G3.capShutWay(reg) === 'near' && G3.capContact(k) && G3.capRumorLocText(k).includes(`이웃 지역(${RN(PROV[bq3].region)})의 지부로`), `막힌 이웃 지역의 지부 (${G3.capRumorLocText(k)})`);
+  // 본거지 지역과 맞닿은 지역: 이웃 지역의 본거지로 닿는다 (한 세력이 다 쥔 지역 — 섬)
+  const B4 = basic({}, 7, 5), G4 = B4.G, s4 = G4.state;
+  G4.checkCaptains();
+  const ir = Object.keys(V(B4, 'WORLD.regions')).find((r) => r !== homeReg && G4.capNeighborRegions(r).includes(homeReg)
+    && new Set(V(B4, 'PROVINCE_KEYS').filter((q) => PROV[q].region === r).map((q) => G4.owner(q))).size === 1);
+  const iq = V(B4, 'PROVINCE_KEYS').find((q) => PROV[q].region === ir), c4 = s4.captains[k];
+  c4.ready = 1; c4.rumor = 2; c4.loc = iq;
+  s4.factions[G4.owner(iq)].standing = -5;
+  check(G4.capRegionShut(ir) && G4.capShutWay(ir) === 'near' && G4.capContact(k) && G4.capRumorLocText(k).includes(`이웃 지역(${RN(homeReg)})의 본거지로 연락이 닿았습니다.`), `본거지 지역과 맞닿은 ${ir} (${G4.capRumorLocText(k)})`);
 }
 
 // ───── 17. CR 검토: 맞수 줄·떠남 까닭에 소문 전 대장 이름이 없다 ─────
