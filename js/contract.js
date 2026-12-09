@@ -4,6 +4,14 @@
 // 지방 등급별 의뢰 난이도 범위
 const TIER_LEVELS = [[1, 3], [2, 5], [3, 6], [4, 8], [5, 9], [7, 10]];
 const LATE_MAX_LEVEL = 14;
+// D39: 바꾼 제목 틀 → 바꾸기 전 틀 (js/data.js QUEST_TYPES.titles). Game.contractTitlePreD39 가 판 소금용 옛 제목을 만든다
+const CONTRACT_TITLE_PRE_D39 = {
+  '{pOf} 유적 탐사': '{p}의 유적 탐사', '{pOf} 저주 해제': '{p}의 저주 해제', '{pOf} 유령 퇴마': '{p}의 유령 퇴마', '{eOf} 습격 저지': '{e}의 습격 저지',
+  '{tOf} 보급대 습격': '{t}의 보급대 습격', '{p}에서 {t} 군량고 기습': '{p}의 {t} 군량고 기습', '{p} 탈환 ({t} 거점)': '{t}의 {p} 거점 탈환',
+  '{p}에서 {t} 밀서 탈취': '{p}의 {t} 밀서 탈취', '{tGa} 노리는 {p} 방어': '{t}의 침공으로부터 {p} 방어', '{p}에서 {t} 선동꾼 추적': '{p}의 {t} 선동꾼 추적',
+};
+// D39: 일반 의뢰 제목의 시설 말 → 장소 끝말이 이 가운데 하나면 시설 말을 뺀다 (Game.contractTitle ②). 「발렌 성 요새 공략」 → 「발렌 성 공략」
+const CONTRACT_SAME_FAC = { 요새: ['요새', '성채', '산채', '성', '기지', '진지'], 성채: ['요새', '성채', '산채', '성', '기지', '진지'], 감옥: ['감옥'], 성벽: ['성벽'] };
 // 권장 인원: 용병단 하나가 5명(대장 + 부관 + 대원 3)이므로 일반 의뢰는 3~5명 (companySize() 를 따른다 — Game.contractSizeGrow),
 // 결전은 용병단 수 × 4 + 1, 최종 결전은 3개 용병단 거의 만원 (5인 용병대 전에는 2~4명 · × 3 + 1 · 11)
 const FINAL_SIZE = 14;
@@ -92,6 +100,34 @@ Object.assign(Game, {
     return day < b ? (day - a) / (b - a) : day <= c ? 1 : (d - day) / (d - c);
   },
 
+  // D39: 일반 의뢰 제목 틀 채우기 (docs/agents/reports/data/D39-place-name-templates.md). 이름(L19 승인 장소·세력·괴물)은 그대로 두고 틀만 다듬는다.
+  // 난수를 쓰지 않는다 (틀·장소는 부르는 쪽이 골라 넘긴다).
+  //  ① {pOf}·{tOf}·{eOf}: 이름 + 「의」. 이름에 이미 관형격 「…의 …」가 있으면 「의」 없이 띄어 쓴다 (「숲의 성소의 유적 탐사」 → 「숲의 성소 유적 탐사」).
+  //     「부족 회의 바위」의 「회의」는 관형격이 아니다. {tGa}: 대상 약칭 + 이/가 (josa)
+  //  ② 장소 끝말이 틀의 시설 말과 같은 갈래면 시설 말을 뺀다 (「바위 요새 요새 공략」 → 「바위 요새 공략」, 「지하 감옥 감옥 습격」 → 「지하 감옥 습격」)
+  //  ③ 장소에 대상 세력 약칭이 이미 들어 있으면 장소 뒤의 「{t} 」 꾸밈을 뺀다 (「엘프 등대에서 엘프 군량고 기습」 → 「엘프 등대에서 군량고 기습」).
+  //     대상은 카드의 대상 칩이 보인다. 「(…{t} 거점)」처럼 괄호 안 · 장소 앞의 {t} 는 그대로
+  contractTitle(tpl, place, enemy, target, issuer) {
+    const of = (n) => (/(^|[^회])의 /.test(n) ? n : `${n}의`);
+    const short = target ? FACTIONS[target].short : '';
+    const last = place.split(' ').pop();
+    tpl = tpl.replace(/\{p\} (요새|성채|감옥|성벽)/, (m, w) => ((CONTRACT_SAME_FAC[w] || [w]).includes(last) ? '{p}' : m));
+    if (short && place.includes(short)) tpl = tpl.replace(/(\{p\}[^{(]*) \{t\} /, '$1 ');
+    return tpl
+      .replace('{eOf}', of(enemy || '')).replace('{e}', enemy || '')
+      .replace('{pOf}', of(place)).replace('{p}', place)
+      .replace('{tOf}', of(short)).replace('{tGa}', target ? `${short}${josa(short, '이', '가')}` : '').replace('{tWith}', target ? josa(short, '과', '와') : '').replace('{t}', short)
+      .replace('{i}', FACTIONS[issuer].short);
+  },
+  // D39: 같은 틀·장소의 D39 전 제목 (옛 틀 + 옛 치환 그대로). 판 소금(unitSaltSeed)만 읽는다 — 화면에는 쓰지 않는다
+  contractTitlePreD39(tpl, place, enemy, target, issuer) {
+    return (CONTRACT_TITLE_PRE_D39[tpl] || tpl)
+      .replace('{e}', enemy || '').replace('{p}', place)
+      .replace('{t}', target ? FACTIONS[target].short : '')
+      .replace('{tWith}', target ? josa(FACTIONS[target].short, '과', '와') : '')
+      .replace('{i}', FACTIONS[issuer].short);
+  },
+
   // ───────── 의뢰 만들기 ─────────
   // opts: { province, issuer, target, type, enemy, title, level, size, ... }
   makeContract(opts) {
@@ -111,11 +147,9 @@ Object.assign(Game, {
     const size = opts.size || base + this.contractSizeGrow();
     const reqSize = opts.reqSize || (opts.size ? opts.size : base);
     const days = opts.days || this.travelDays(p) + (level > 5 ? 1 : 0);
-    const title = opts.title || pick(t.titles)
-      .replace('{e}', enemy || '').replace('{p}', pick(PROVINCES[p].places))
-      .replace('{t}', target ? FACTIONS[target].short : '')
-      .replace('{tWith}', target ? josa(FACTIONS[target].short, '과', '와') : '')
-      .replace('{i}', FACTIONS[issuer].short);
+    // D39: 틀 고르기 → 장소 고르기 (난수 두 번, 옛 줄과 같은 순서). 지정 제목(opts.title)이면 둘 다 굴리지 않는다 — 옛 줄과 같다
+    const tpl = opts.title ? null : pick(t.titles), place = opts.title ? null : pick(PROVINCES[p].places);
+    const title = opts.title || this.contractTitle(tpl, place, enemy, target, issuer);
     // 권장 인원이 용병단 크기에 맞춰 줄었으므로(옛 4~6명 → 2~4명) 요구 전투력은 옛 인원 기준(×1.25)으로 매긴다
     const req = Math.round(24 * Math.pow(1.4, level - 1) * (0.9 + Math.random() * 0.2) * (0.8 + Math.min(reqSize * 1.25, 6) * 0.1));
     // 금화는 전쟁에서 나온다: 전쟁 의뢰 ×1.5, 평시 분쟁 ×0.7, 외교 ×0.6, 괴물·치안 ×0.3
@@ -143,6 +177,9 @@ Object.assign(Game, {
         * (mid ? 1 + this.midRep() * mid : 1) * this.repMul()),   // rule 8 판: 명성 × 0.5 (카드 값이 곧 받는 값)
       expires: s.day + rand(3, 6),
     };
+    // D39: 첫날 판 소금(Game.unitSaltSeed — 첫날 상태 글의 해시)은 D39 전 제목 글로 센다: 제목 틀만 바뀌어도 소문·자질 주사위가 달라지지 않게.
+    // 열거되지 않는 속성이라 저장·JSON·카드에는 나오지 않는다 ([새 글, 옛 글] — 반란·전면전 머리말이 붙어도 바꿔 끼울 수 있게)
+    if (tpl) { const old = this.contractTitlePreD39(tpl, place, enemy, target, issuer); if (old !== title) Object.defineProperty(c, 'saltTitle', { value: [title, old], configurable: true, writable: true }); }
     // 실패해서 잃는 명성은 덤을 뺀 명성으로 센다 (주인 결정 6: 무모를 포함해 패배의 값은 그대로). 덤은 이길 때만 붙는다.
     // rule 8 판의 명성 배율(Game.repMul)도 받는 쪽만 — 잃는 값은 배율 전 값으로 센다 (c.repMul 로 나눠 되돌린다)
     if (mid || this.repMul() !== 1) c.repMul = (mid ? 1 + this.midRep() * mid : 1) * this.repMul();

@@ -601,7 +601,9 @@ const Game = {
   unitSaltSeed() {
     const s = this.state;
     if (s.salt) return Stats.mix(s.salt, 0x756e6974);
-    const str = JSON.stringify([s.mercs, s.contracts, s.recruits, s.captains || null]);
+    // D39: 제목 틀을 다듬은 의뢰는 D39 전 제목 글로 센다 (c.saltTitle — js/contract.js makeContract). 판 소금이 틀 글에 따라 바뀌지 않게
+    const old = (c) => (c.saltTitle ? { ...c, title: c.title.replace(c.saltTitle[0], c.saltTitle[1]) } : c);
+    const str = JSON.stringify([s.mercs, s.contracts.map(old), s.recruits, s.captains || null]);
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
     return Stats.mix(h, 0x756e6974);

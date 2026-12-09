@@ -1798,7 +1798,7 @@ Object.assign(Game, {
       s.lmHeld[l.key] = o;
       const F = FACTIONS[o], fx = this.lmOwnerText(l);
       const tail = !fx ? '' : this.isCalamity(o) ? ` ${F.name}도 이 명소의 힘을 얻습니다 (${fx}).` : ` (${fx})`;
-      this.log(`🏛 명소 「${l.name}」${josa(l.name, '이', '가')} ${F.name}의 손에 넘어갔습니다.${tail}`, 'world');
+      this.log(`🏛 ${F.name}${josa(F.name, '이', '가')} 명소 「${l.name}」${josa(l.name, '을', '를')} 차지했습니다.${tail}`, 'world');   // D39: 「…의 군세의 손에」 겹침 없이
     });
   },
   // 길드의 첫 방문 (의뢰를 마치고 돌아온 날 — 이기든 지든): s.landmarksSeen[영지] = 날. M8 역사 탭의 해금 키 landmark:<영지>
@@ -1920,8 +1920,8 @@ Object.assign(Game, {
     s.feathers = s.feathers || {};
     if (s.feathers[l.key]) return;
     s.feathers[l.key] = { day: s.day, name: c.lmFeather };
-    report.notes.push(`「${l.name}」의 봉인을 다진 보답으로 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다. (깃털 ${Object.keys(s.feathers).length}개)`);
-    this.log(`🪶 「${l.name}」의 봉인을 다졌습니다. 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다.`, 'good');
+    report.notes.push(`「${l.name}」에서 봉인을 다진 보답으로 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다. (깃털 ${Object.keys(s.feathers).length}개)`);
+    this.log(`🪶 「${l.name}」에서 봉인을 다졌습니다. 「${c.lmFeather}」${josa(c.lmFeather, '을', '를')} 받았습니다.`, 'good');   // D39: 「「…의 …」의 봉인」 → 「에서」 (위 보고 줄도)
   },
 
   // ── 짧은 한국어 설명 (지역 패널·지도 풍선·소식). 게임이 실제로 쓰는 효과만 적는다 (숨은 진실·악의 길·하늘의 문은 적지 않는다 — SPOILERS.md) ──
@@ -2286,7 +2286,7 @@ Object.assign(Game, {
       // 수도는 길드가 개입하지 않은 결전으로는 함락되지 않는다 (포위만 된다)
       if (this.owner(p) === def && this.isGuardedCapital(p, att)) { this.changeControl(p, -30 * this.lmSiegeMul(p, def)); this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 수도를 포위했지만 함락시키지 못했습니다.`, 'world'); return; }
       // 길드가 빠진 결전은 결정타가 되지 못한다: 장악도를 크게 깎을 뿐
-      this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}의 승리 (길드는 참전하지 않았습니다)`, 'world');
+      this.log(`「${PROVINCES[p].name}」 결전: ${FACTIONS[att].name}${josa(FACTIONS[att].name, '이', '가')} 승리 (길드는 참전하지 않았습니다)`, 'world');   // D39: 「천 개의 침의 승리」 → 「천 개의 침이 승리」 (아래 방어 성공 줄과 같은 꼴)
       if (this.owner(p) === def) this.changeControl(p, (this.isCapital(p) ? -20 : -35) * this.lmSiegeMul(p, def), att);   // 명소: 포위 손실 감소
       // 수도가 아닌 영지는 결전 뒤 장악도가 campaignFlipAt 이하면 넘어간다 (작은 영지는 한 번의 결전이 판가름)
       const flipAt = WORLD.tuning.campaignFlipAt;

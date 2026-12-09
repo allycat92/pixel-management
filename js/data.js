@@ -101,28 +101,30 @@ const QUEST_TYPES = {
   },
   explore: {
     cat: 'monster', name: '탐사', icon: 'map', weights: { str: 0.5, dex: 1.3, int: 1.0, hp: 0.08 },
-    titles: ['{p} 지도 작성', '{p} 실종자 수색', '{p}의 유적 탐사', '{p} 정찰 임무'],
+    titles: ['{p} 지도 작성', '{p} 실종자 수색', '{pOf} 유적 탐사', '{p} 정찰 임무'],   // D39: {pOf}
   },
   magic: {
     cat: 'monster', name: '마법 조사', icon: 'orb', weights: { str: 0.3, dex: 0.6, int: 1.5, hp: 0.06 },
-    titles: ['{p}의 저주 해제', '{p} 마력 이상 조사', '{p} 봉인 강화', '{p}의 유령 퇴마'],
+    titles: ['{pOf} 저주 해제', '{p} 마력 이상 조사', '{p} 봉인 강화', '{pOf} 유령 퇴마'],   // D39: {pOf}
   },
   defense: {
     cat: 'monster', name: '방어', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
-    titles: ['{p} 방어전', '{e}의 습격 저지', '{p} 성벽 수비', '{p} 피난민 보호'],
+    titles: ['{p} 방어전', '{eOf} 습격 저지', '{p} 성벽 수비', '{p} 피난민 보호'],   // D39: {eOf}
   },
   // ── 세력 분쟁 의뢰: {t} 대상 세력, {i} 의뢰 세력, {p} 장소 ──
+  // D39: {pOf}·{tOf}·{eOf} = 이름 + 「의」 (이름에 이미 「…의 …」가 있으면 「의」 없이 띄어 쓰기), {tGa} = 대상 약칭 + 이/가 (josa).
+  //      겹치는 시설 말·세력 약칭은 Game.contractTitle 이 뺀다 (js/contract.js)
   raid: {
     cat: 'conflict', name: '습격', icon: 'sword', weights: { str: 1.2, dex: 1.0, int: 0.5, hp: 0.15 },
-    titles: ['{t}의 보급대 습격', '{p}의 {t} 군량고 기습', '{t} 정찰대 섬멸', '{p} 인근 {t} 야영지 기습'],
+    titles: ['{tOf} 보급대 습격', '{p}에서 {t} 군량고 기습', '{t} 정찰대 섬멸', '{p} 인근 {t} 야영지 기습'],   // D39: {tOf} · 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   siege: {
     cat: 'conflict', name: '거점 공략', icon: 'shield', weights: { str: 1.2, dex: 0.6, int: 0.8, hp: 0.25 },
-    titles: ['{p} 요새 공략', '{t}의 {p} 거점 탈환', '{p} 성채 공성전'],
+    titles: ['{p} 요새 공략', '{p} 탈환 ({t} 거점)', '{p} 성채 공성전'],   // D39: 「{t}의 {p} 거점 탈환」 → 「{p} 탈환 ({t} 거점)」
   },
   sabotage: {
     cat: 'conflict', name: '공작', icon: 'map', weights: { str: 0.4, dex: 1.4, int: 1.1, hp: 0.05 },
-    titles: ['{t} 군수 창고 방화', '{p}의 {t} 밀서 탈취', '{t} 지휘관 동선 정탐', '{p}에 거짓 소문 퍼뜨리기'],
+    titles: ['{t} 군수 창고 방화', '{p}에서 {t} 밀서 탈취', '{t} 지휘관 동선 정탐', '{p}에 거짓 소문 퍼뜨리기'],   // D39: 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   rescue: {
     cat: 'conflict', name: '구출', icon: 'heart', weights: { str: 0.8, dex: 1.2, int: 0.8, hp: 0.12 },
@@ -130,11 +132,11 @@ const QUEST_TYPES = {
   },
   warDefense: {
     cat: 'conflict', name: '방어전', icon: 'shield', weights: { str: 1.1, dex: 0.6, int: 0.7, hp: 0.3 }, rule: 'hold',
-    titles: ['{t}의 침공으로부터 {p} 방어', '{p} 성벽 수비 ({t} 공세)', '{p} 피난민 호송 ({t} 추격)'],
+    titles: ['{tGa} 노리는 {p} 방어', '{p} 성벽 수비 ({t} 공세)', '{p} 피난민 호송 ({t} 추격)'],   // D39: 「{t}의 침공으로부터」 → 「{tGa} 노리는」 (「천 개의 침의 침공」·「천 개의 침 침공」 없이)
   },
   counterspy: {
     cat: 'conflict', name: '방첩', icon: 'map', weights: { str: 0.6, dex: 1.1, int: 1.2, hp: 0.08 },
-    titles: ['{p}에 잠입한 {t} 첩자 색출', '{t} 밀정 체포', '{p}의 {t} 선동꾼 추적'],
+    titles: ['{p}에 잠입한 {t} 첩자 색출', '{t} 밀정 체포', '{p}에서 {t} 선동꾼 추적'],   // D39: 「{p}의 {t}」 → 「{p}에서 {t}」
   },
   envoy: {
     cat: 'diplomacy', name: '사절 호위', icon: 'star', weights: { str: 0.9, dex: 0.9, int: 1.0, hp: 0.15 }, rule: 'hold',
