@@ -898,6 +898,8 @@ body:has(.modal:not(.hidden) .starter-choices) { overflow: hidden; }
 .sk-row { display: flex; gap: 6px; align-items: baseline; }
 .sk-row .skill { flex: none; }
 .sk-desc { color: var(--muted); line-height: 1.35; }
+/* 긴 설명 글의 줄 나눔 (\n — 시설 카드·스킬·패시브 설명, L8): 줄바꿈만 살리고 빈칸은 그대로 접는다 */
+.sk-desc, .sk-sub, .promo-passive, .pre-line { white-space: pre-line; }
 .skill.act { border-color: #c58f1e; color: #f2d29a; }
 .skill.act.special { background: #3a2a10; border-color: var(--gold); color: var(--gold); }
 .skill.passive { background: #1a2a3a; border-color: #7fd6e8; color: #bfeaf4; }

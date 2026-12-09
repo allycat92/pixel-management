@@ -111,7 +111,7 @@ const NAT_TRAITS = [
   ['weakgrip', '약한 손아귀', 'neg', { atk: 0.96, def: 0.97 }, '공격 -4%, 방어 -3%'],
   ['oldwound', '고질병', 'neg', { hp: 0.95, heal: 0.8 }, '체력 -5%, 부상 회복 0.8배'],
   ['sickly', '병약', 'neg', { injury: 1.4, heal: 0.75 }, '부상 확률 +40%, 부상 회복 0.75배'],
-  ['reckless', '무모', 'neg', { death: 1.5, injury: 1.2 }, '사망 확률 1.5배, 부상 확률 +20%'],
+  ['reckless', '무모', 'neg', { death: 1.5, injury: 1.2 }, '전사 확률 1.5배, 부상 확률 +20%'],
   ['monsterfear', '괴물 공포', 'neg', { cat: 'monster', all: 0.9 }, '괴물 의뢰에서 전투력 -10%'],
   ['warhate', '전쟁 혐오', 'neg', { cat: 'conflict', all: 0.9 }, '세력 분쟁 의뢰에서 전투력 -10%'],
   ['squeamish', '비위 약함', 'neg', { types: { hunt: 0.88 } }, '토벌 의뢰에서 전투력 -12%'],
@@ -141,9 +141,9 @@ function natScale(fx, k) {
   });
   return out;
 }
-const NAT_LABEL = { hp: '체력', atk: '공격', def: '방어', injury: '부상 확률', death: '사망 확률', heal: '부상 회복', rest: '피로 회복', xp: '얻는 경험치',
+const NAT_LABEL = { hp: '체력', atk: '공격', def: '방어', injury: '부상 확률', death: '전사 확률', heal: '부상 회복', rest: '피로 회복', xp: '얻는 경험치',
   train: '훈련장 경험치', wage: '주급', moraleLoss: '사기 하락', moraleGain: '사기 오름', gold: '파티 보상 금화', success: '파티 성공률',
-  early: '성장률 Lv20 까지', late: '성장률 Lv20 뒤', mentor: '같은 용병단 다른 대원 훈련장 경험치' };
+  early: '성장률 Lv19까지', late: '성장률 Lv20부터', mentor: '같은 용병단 다른 대원 훈련장 경험치' };
 function natText(fx) {
   // 곱하기 2배 이상은 「2배」, 나머지는 ±% · 더하기(금화·성공률)는 그 값의 %
   const pct = (v, add) => {
@@ -158,7 +158,7 @@ function natText(fx) {
     if (key === 'v2only' || key === 'cat' || key === 'late') return;
     if (key === 'all') addQ(fx.cat === 'monster' ? '괴물' : '세력 분쟁', v);
     else if (key === 'types') Object.entries(v).forEach(([t, x]) => addQ(typeof QUEST_TYPES !== 'undefined' && QUEST_TYPES[t] ? QUEST_TYPES[t].name : t, x));
-    else if (key === 'early') parts.push(`성장률 Lv20 까지 ${pct(v)}${fx.late != null ? `, 그 뒤 ${pct(fx.late)}` : ''}`);
+    else if (key === 'early') parts.push(`성장률 Lv19까지 ${pct(v)}${fx.late != null ? `, Lv20부터 ${pct(fx.late)}` : ''}`);   // Game.growthOf: 오르기 전 레벨 < 20 이면 early
     else parts.push(`${NAT_LABEL[key] || key} ${pct(v, NAT_ADD[key])}`);
   });
   return byVal.map((g) => `${g.names.join('·')} 의뢰 전투력 ${pct(g.v)}`).concat(parts).join(', ');

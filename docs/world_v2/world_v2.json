@@ -6973,7 +6973,7 @@
    "province": "saintspring",
    "text": {
     "owner": "장악도 회복 +1/일",
-    "guild": "성광령 전투 사망 확률 -50%",
+    "guild": "성광령 전투 전사 확률 -50%",
     "reinforce": null,
     "calamityHeld": null
    },

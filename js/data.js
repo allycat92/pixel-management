@@ -21,7 +21,7 @@ const CLASSES = {
     outfit: '#3d4a9c', accent: '#f2d24b', headgear: 'hat', weapon: 'staff',
   },
   cleric: {
-    name: '성직자', desc: '파티원의 부상과 사망 위험을 크게 줄여준다.',
+    name: '성직자', desc: '파티원의 부상과 전사 위험을 크게 줄여준다.',
     base: { str: 4, dex: 3, int: 7, hp: 26 },
     growth: { str: 0.9, dex: 0.7, int: 1.9, hp: 5 },
     outfit: '#e8e4d8', accent: '#d9a441', headgear: 'none', weapon: 'mace',
@@ -37,7 +37,7 @@ const CLASSES = {
 const TRAITS = {
   brave:    { name: '용맹', desc: '전투력 +10%' },
   coward:   { name: '겁쟁이', desc: '전투력 -10%, 부상 확률 절반' },
-  sturdy:   { name: '강골', desc: '부상 확률 절반, 회복 빠름' },
+  sturdy:   { name: '강골', desc: '부상 확률 절반, 회복 빠름, 전사 확률 -40%' },
   lucky:    { name: '행운아', desc: '파티 성공률 +5%' },
   greedy:   { name: '탐욕', desc: '주급 +30%, 보상 금화 +10%' },
   genius:   { name: '천재', desc: '획득 경험치 +50%' },
@@ -46,7 +46,7 @@ const TRAITS = {
   none:     { name: '평범', desc: '특별한 점은 없다' },
   // 특별 용병 전용 특성
   hawkeye:   { name: '매의 눈', desc: '파티 성공률 +8%', unique: true },
-  saint:     { name: '성녀의 가호', desc: '파티 사망 위험 없음, 부상 확률 -30%', unique: true },
+  saint:     { name: '성녀의 가호', desc: '파티 전사 위험 없음, 부상 확률 -30%', unique: true },
   shadow:    { name: '그림자 걸음', desc: '보상 금화 +25%', unique: true },
   berserker: { name: '광전사', desc: '전투력 +25%', unique: true },
   arcane:    { name: '마탑의 유산', desc: '전투력 +10%, 마법 조사에서 추가 +25%', unique: true },
@@ -56,7 +56,7 @@ const TRAITS = {
   royalguard:  { name: '왕실 근위', desc: '방어·방어전·결전에서 전투력 +20%', unique: true },
   northknight: { name: '북부 기사도', desc: '전투력 +5%, 부상 확률 절반', unique: true },
   broker:      { name: '계약 전문가', desc: '보상 금화 +10%', unique: true },
-  blessed:     { name: '성광의 축복', desc: '파티 사망 위험 -50%', unique: true },
+  blessed:     { name: '성광의 축복', desc: '파티 전사 확률 -50%', unique: true },
   sylvan:      { name: '숲의 사수', desc: '파티 성공률 +5%', unique: true },
   warcry:      { name: '전쟁 함성', desc: '전투력 +15%', unique: true },
 };
@@ -67,6 +67,12 @@ function describeTrait(key, battle) {
   if (!battle) return desc;
   if (key === 'lucky' || key === 'sylvan') return describePartyAttack(0.05);
   if (key === 'hawkeye') return describePartyAttack(0.08);
+  // 척후·불운 (v2 범용 특성): 파티 성공률 덤은 전투 판정에서 파티 공격 덤으로 (Stats.aidOf — 합산이 0 아래면 0, 그래서 불운은 다른 단원의 덤만 깎는다)
+  if ((key === 'scout' || key === 'unlucky') && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[key] && UNIT_RULES.fx[key].success) {
+    const v = UNIT_RULES.fx[key].success;
+    const pa = v > 0 ? describePartyAttack(v) : `파티 공격 덤 최대 -${Number(((Stats.aidOf(-v) - 1) * 100).toFixed(1))}% (다른 단원이 준 덤에서 깎고, 0 아래로는 안 내려감)`;
+    return desc.replace(/파티 성공률 [-+]?\d+%/, pa).replace(/전투력/g, '전투 체력·공격');
+  }
   if (key === 'arcane') return '전투 체력·공격 +10%, 마법 조사에서는 +35%';
   if (key === 'commander') return '같은 용병단의 전투 체력·공격 +8%';
   return desc.replace(/전투력/g, '전투 체력·공격');
@@ -146,8 +152,8 @@ const FACILITIES = {
   dorm:      { name: '길드 여관', max: 5, baseCost: 120, desc: (l) => {
     const D = facTab().dorm, nCo = facNCo();
     return [`여관 침상 ${facBeds(D, l, nCo)}개 (대장은 침상을 쓰지 않음${D.bedsCo ? ` · 용병단 ${nCo}개 기준` : ''})`,
-      l ? `쉬는 단원 피로 회복 +${D.rest * l}/일` : null,
-      D.calmAt != null && l >= D.calmAt ? '오래 쉬어도 사기가 떨어지지 않음' : null].filter(Boolean).join(' · ');
+      l ? `쉬는 단원(다친 단원 제외) 피로 회복 +${D.rest * l}/일` : null,
+      D.calmAt != null && l >= D.calmAt ? '7일 넘게 쉬어도 사기 −2/일이 붙지 않음' : null].filter(Boolean).join(' · ');
   } },
   barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
@@ -158,19 +164,24 @@ const FACILITIES = {
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
     if (!l) return '아직 없음 (대기 단원 성장 불가)';
     const T = facTab().training, g = T.mentorGap && T.mentorGap[Math.min(l, T.mentorGap.length - 1)];
+    const CU = facLive() ? Game.lvT().catchUp : LEVEL_TUNING.catchUp;   // 선배 지도 배율 (Game.catchUpMul — 의뢰·훈련 경험치만)
+    // 줄 나눔(\n): 시설 카드는 white-space: pre-line (css .pre-line)
     return [`대기 단원 매일 경험치 +${l * facTrainXp()}`,
-      T.share ? `쉬는 대원(대장 제외)이 훈련 천장(가장 센 직속 용병단 대원 평균 Lv −${T.ceilGap}) 아래면 하루 다음 레벨 경험치의 ${facPct(T.share * l)}% (위 값보다 적으면 위 값)` : null,
-      g != null ? `선배 지도: 대원(대장 제외)은 주력 평균 Lv −${T.ceilGap + g}까지 경험치 배율` : null,
-      T.promoCut ? `승급비 −${facPct(T.promoCut * l)}%` : null].filter(Boolean).join(' · ');
+      T.share ? `레벨 몫 훈련: 쉬는 대원(대장 제외)이 천장(가장 센 직속 용병단 대원 평균 Lv −${T.ceilGap}) 아래면` : null,
+      T.share ? `하루 다음 레벨 경험치의 ${facPct(T.share * l)}% (대기 경험치보다 적으면 대기 경험치)` : null,
+      g != null ? '선배 지도: 대장 아닌 대원이 기준 레벨보다 낮으면 의뢰·훈련 경험치 배율' : null,
+      g != null ? `(1레벨 차이마다 +${CU.perLevel}배, 최대 ${CU.max}배)` : null,
+      g != null ? `선배 지도 기준 레벨: 길드 기대 레벨과 천장 −${g} 중 높은 쪽` : null,   // 단계마다 바뀌는 몫만 따로 한 줄 (시설 카드 「다음:」은 바뀐 줄만 보임)
+      T.promoCut ? `상급·최상급 승급비 −${facPct(T.promoCut * l)}%` : null].filter(Boolean).join('\n');
   } },
   infirmary: { name: '의무실', max: 5, baseCost: 130, desc: (l) => {
     const I = facTab().infirmary;
-    return [`부상 회복 속도 ${Math.round(100 * (1 + l * I.heal))}%`,
-      l && I.march ? `출격 피로 −${facPct(I.march * l)}%` : null,
+    // 줄 나눔(\n): 회복·출격 피로 / 집 피로 회복 / 부상·전사 확률 / 재활 (시설 카드 css .pre-line)
+    const line = (...a) => a.filter(Boolean).join(' · ') || null;
+    return [line(`부상 회복 속도 ${Math.round(100 * (1 + l * I.heal))}%`, l && I.march ? `출격 피로 −${facPct(I.march * l)}%` : null),
       l && I.rest ? `집에 있는 단원(다친 단원 포함) 피로 회복 +${I.rest * l}/일` : null,
-      l && I.injury ? `부상 확률 −${facPct(I.injury * l)}%` : null,
-      l && I.death ? `사망 확률 −${facPct(I.death * l)}%` : null,
-      I.rehabAt != null && l >= I.rehabAt ? '재활: 다친 단원도 훈련장 경험치' : null].filter(Boolean).join(' · ');
+      line(l && I.injury ? `부상 확률 −${facPct(I.injury * l)}%` : null, l && I.death ? `전사 확률 −${facPct(I.death * l)}%` : null),
+      I.rehabAt != null && l >= I.rehabAt ? '재활: 훈련장이 있으면 다친 단원도 훈련장 경험치' : null].filter(Boolean).join('\n');
   } },
   tavern:    { name: '길드 접수대', max: 5, baseCost: 140, desc: (l) => {
     const V = facTab().tavern, C = facVetCapT();
@@ -183,9 +194,12 @@ const FACILITIES = {
       return [`주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
         Game.parLevel() < 20 && l ? `숙련 지원자 기준 레벨 +${V.vet * l}` : null].filter(Boolean).join(' · ');
     }
-    return `숙련병 레벨 +${V.vet * l} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
+    return `${V.vet * l ? `숙련병 레벨 +${V.vet * l}` : '숙련병 레벨 보너스 없음'} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 ${V.market[0] + Math.floor(l / V.market[1])}곳`;
   } },
-  board:     { name: '의뢰 게시판', max: 5, baseCost: 160, desc: (l) => { const B = facTab().board; return `일반 의뢰 자리 +${B.slots * l}개 · 게시판 평판: 의뢰 보수 +${facPct(B.pay * l)}%`; } },
+  board:     { name: '의뢰 게시판', max: 5, baseCost: 160, desc: (l) => {
+    const B = facTab().board;
+    return `${B.slots * l ? `일반 의뢰 자리 +${B.slots * l}개` : '일반 의뢰 자리 보너스 없음'} · ${B.pay * l ? `의뢰 보수 +${facPct(B.pay * l)}%` : '의뢰 보수 보너스 없음'}`;
+  } },
   forge:     { name: '유통망', max: 5, baseCost: 200, desc: (l) => {
     const F = facTab().forge;
     // 최대 등급 +1 은 상점(shopMaxTier)과 의뢰 전리품 등급(js/contract.js 출격 때 정함) 둘 다에 붙는다 — 주인 12-07 「예」로 그대로 두고 드러낸다 (scouting_recruit.md §14.2 질문 2)
@@ -216,12 +230,13 @@ const staffFrom = (arr, a, b, text) => {
 };
 const STAFF_ROLES = {
   keeper:    { name: '관리인', fac: 'dorm', fx: { morale: [1, 2, 3], rest: [2, 4, 6], calm: [0, 1, 1] },
-    text: (X, a, b = a) => [`정산 사기 +${staffRange(X.morale, a, b)}`, `집 피로 회복 +${staffRange(X.rest, a, b)}/일`, staffFrom(X.calm, a, b, '오래 쉬어도 사기 그대로')].filter(Boolean).join(' · ') },
+    text: (X, a, b = a) => [`주급을 다 받은 정산 때 집에 있는 단원 사기 +${staffRange(X.morale, a, b)}`, `집에 있는 단원(다친 단원 포함) 피로 회복 +${staffRange(X.rest, a, b)}/일`,
+      staffFrom(X.calm, a, b, '7일 넘게 쉬어도 사기 −2/일 없음')].filter(Boolean).join(' · ') },
   secretary: { name: '비서', fac: 'barracks', fx: { coh: [2, 4, 6], found: [5, 10, 15], hold: [1, 2, 3] },
     // 화면 이름은 「결속도」(용병단 탭·HUD 와 같게 — 코드·계획의 「응집력」). 기준값(새 얼굴 −6 · 창설 20)을 앞에 붙여 손해로 읽히지 않게
-    text: (X, a, b = a) => `새 얼굴 결속도 −6 → ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 결속도 20 → ${staffRange(X.found.map((v) => 20 + v), a, b)} · 카드 남은 날 +${staffRange(X.hold, a, b)}일` },
+    text: (X, a, b = a) => `새 얼굴 결속도 −6 → ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 결속도 20 → ${staffRange(X.found.map((v) => 20 + v), a, b)} · 스태프 후보 카드·스카우트·수배 지원자 남은 날 +${staffRange(X.hold, a, b)}일` },
   trainer:   { name: '사범', fac: 'training', fx: { xp: [0.1, 0.2, 0.3] },
-    text: (X, a, b = a) => `천장 아래 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
+    text: (X, a, b = a) => `천장 아래 대원(대장 제외) 훈련 경험치 +${staffRange(X.xp, a, b, staffPct)}%` },
   medic:     { name: '의무관', fac: 'infirmary', fx: { heal: [0.15, 0.3, 0.45], march: [0.04, 0.08, 0.12] },
     text: (X, a, b = a) => `부상 회복 +${staffRange(X.heal, a, b, staffPct)}% · 출격 피로 −${staffRange(X.march, a, b, staffPct)}% (의무실과 합쳐 최대 50%)` },
   clerk:     { name: '접수원', fac: 'tavern', fx: { home: [1, 1, 2], narrow: [0, 1, 1], send: [0, 0, 1] },
