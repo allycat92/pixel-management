@@ -418,10 +418,12 @@ const UI = (() => {
   function heroNextPost(m, i, next) {
     if (!next || !Game.heroChapterReady(m, i, next)) return '';
     const s = Game.state, P = PROVINCES[next.province];
-    if (P && !Game.provinceOpen(next.province)) return ` · ${P.name}${josa(P.name, '이', '가')} 열리는 길드 ${RANKS[P.tier].name} 등급부터 게시됩니다`;
+    // L10 H1: 출격 중·게시된 의뢰를 먼저 본다 — 실패로 등급이 떨어져도 다시 걸린 이야기 의뢰는 게시판에 남는다 (checkHeroes 도 새 게시에만 영지 열림을 본다)
     if (s.missions.some((mi) => mi.contract.story && mi.contract.story.hero === m.hero)) return ' · 개인 의뢰 출격 중';
     const c = s.contracts.find((x) => x.story && x.story.hero === m.hero);
-    return c ? ` · 개인 의뢰 「${c.title}」 게시됨 (의뢰 탭)` : ' · 조건 달성 · 다음 날 의뢰 확인';
+    if (c) return ` · 개인 의뢰 「${c.title}」 게시됨 (의뢰 탭)`;
+    if (P && !Game.provinceOpen(next.province)) return ` · ${P.name}${josa(P.name, '이', '가')} 열리는 길드 ${RANKS[P.tier].name} 등급부터 게시됩니다`;
+    return ' · 조건 달성 · 다음 날 의뢰 확인';
   }
   function heroLine(m) {
     if (!m.hero) return null;
@@ -1379,6 +1381,13 @@ const UI = (() => {
       const left = mm.status === 'injured' ? Math.ceil(mm.injury) : 0;
       return left === m.injury ? `부상 ${m.injury}일` : left ? `부상 ${m.injury}일 (오늘 회복 반영 ${left}일)` : `부상 ${m.injury}일 · 귀환 당일 회복`;
     };
+    // L11: 상한 안내 — 숫자 뒤에 「만」을 붙이지 않는다(「100만」으로 읽힘). 까닭은 단원 카드와 같은 갈래 (지금 단원 상태로 읽기만 — 보고에는 expCap 만 저장)
+    const expCapTip = (rm) => {
+      const mm = Game.state.mercs.find((x) => x.id === rm.id);
+      const why = !mm ? '' : Game.isCaptain(mm) ? ' (최고 레벨)' : mm.hcls ? (Game.heroNextCap(mm) ? ' (이야기를 진행해야 성장합니다)' : ' (최고 단계)')
+        : Game.classTier(mm) < 2 ? ' (승급하면 다시 자랍니다)' : ' (최고 단계)';
+      return `받을 경험치 ${rm.expCap} · 쌓인 경험치 ${rm.exp} — 레벨 상한${why}`;
+    };
     r.members.forEach((m) => {
       members.append(el('div', { class: `report-member ${m.dead ? 'dead' : ''}` },
         standeeFace(m.look, 'portrait', 80, 3),
@@ -1387,7 +1396,7 @@ const UI = (() => {
         m.dead ? el('div', { class: 'bad' }, icon('skull'), ' 전사')
           : el('div', {},
             // L11: 실제로 쌓인 경험치 (특성 배율·상한 반영). 상한에 막혀 버려진 몫이 있으면 「(상한)」
-            el('div', { class: 'small', title: m.expCap != null ? `받을 경험치 ${m.expCap} 중 ${m.exp}만 쌓였습니다 — 레벨 상한 (승급하면 다시 자랍니다)` : null, text: `경험치 +${m.exp}${m.expCap != null ? ' (상한)' : ''}` }),
+            el('div', { class: 'small', title: m.expCap != null ? expCapTip(m) : null, text: `경험치 +${m.exp}${m.expCap != null ? ' (상한)' : ''}` }),
             m.cu ? el('div', { class: 'good small', title: '길드 기대 레벨보다 낮은 단원은 경험치를 더 받습니다', text: `경험치 ×${m.cu} (선배들의 지도)` }) : null,
             m.levelUp ? el('div', { class: 'good small', text: '레벨 상승!' }) : null,
             // 전투 모드: 전투에서 실제로 쓰러진 단원만 표시한다 (부상은 쓰러졌거나 크게 다친 단원에게만 생긴다)
@@ -1421,7 +1430,7 @@ const UI = (() => {
         el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
         el('span', {}, icon('star'), ` ${signed(r.rep)}`)),
       // L12: 명성 0 바닥에 막힌 손실 (r.repNom: 명목, r.rep: 실제 — js/contract.js)
-      r.repNom ? el('div', { class: 'small muted', text: r.rep ? `명성 ${signed(r.repNom)} 중 ${signed(r.rep)}만 줄었습니다 (명성 하한 0)` : '명성 변화 없음 (0)' }) : null,
+      r.repNom ? el('div', { class: 'small muted', text: r.rep ? `명성 하한 0: ${signed(r.repNom)} 대신 ${signed(r.rep)}` : `명성 하한 0: ${signed(r.repNom)} 대신 변화 없음` }) : null,
       r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
@@ -1497,7 +1506,7 @@ const UI = (() => {
     openModal(el('div', { class: 'dialog boss-rise' },
       el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' })),   // Q67
       el('div', { class: 'dialog-title', text: `지역 보스 출현: ${items.length}마리` }),
-      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.' }),   // Q67
+      el('p', { class: 'small muted', text: '여러 지역에서 같은 날 지역 보스가 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.' }),   // Q67 · L10 C7: 「재앙급 괴물」 → 「지역 보스」 (제목·칩과 같은 이름)
       el('div', { class: 'boss-rise-list' }, rows),
       el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: done }))), true);
@@ -1953,7 +1962,7 @@ const UI = (() => {
           pic.title = b.name;
           return pic;
         })),
-        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 각 영지를 위협하던 재앙급 괴물 ${Object.keys(BOSSES).length}마리를 모두 토벌했습니다.` }),
+        el('p', { text: `${s.day}일째, ${s.guildName}${josa(s.guildName, '은', '는')} 각 영지를 위협하던 지역 보스 ${Object.keys(BOSSES).length}마리를 모두 토벌했습니다.` }),   // L10 C7: 대장 조건 「지역 보스 토벌」과 같은 이름
         el('p', { text: `음유시인들은 앞으로 수백 년 동안 ${s.guildName}의 이야기를 노래할 것입니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }

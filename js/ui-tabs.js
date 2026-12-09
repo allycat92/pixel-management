@@ -286,10 +286,13 @@
     };
     const SP_TIP = '지금 평판 기준 (평판 가중치·명소 반영). 대성공이면 의뢰 세력 평판이 더 오릅니다';
     // Q67: 「왕국 +1」 → 「왕국 평판 +1」 (전투 보고의 평판 칩과 같은 꼴)
+    // L13: 후원 작전에서 상한(+100·배신자 상한)에 닿아 0 이면 칩을 빼지 않고 「평판 변화 없음 (지금 N)」 — 장악도 칩과 같은 꼴. null(평판 없는 세력)만 뺀다
+    const standChip = (f, d, cls) => el('span', { class: d ? `chip ${cls}` : 'chip', title: c.sponsored ? SP_TIP : null }, factionFlag(f, 1),
+      ` ${FACTIONS[f].short} 평판 ${d ? signed(d) : `변화 없음 (지금 ${Game.standing(f)})`}`);
     const di = eff.issuer && !FACTIONS[c.issuer].neutral ? stand(c.issuer, eff.issuer) : null;
-    if (di) parts.push(el('span', { class: 'chip good', title: c.sponsored ? SP_TIP : null }, factionFlag(c.issuer, 1), ` ${FACTIONS[c.issuer].short} 평판 ${signed(di)}`));
+    if (di != null) parts.push(standChip(c.issuer, di, 'good'));
     const dt = eff.target && c.target ? stand(c.target, eff.target) : null;
-    if (dt) parts.push(el('span', { class: 'chip bad', title: c.sponsored ? SP_TIP : null }, factionFlag(c.target, 1), ` ${FACTIONS[c.target].short} 평판 ${signed(dt)}`));
+    if (dt != null) parts.push(standChip(c.target, dt, 'bad'));
     // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49)
     if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
