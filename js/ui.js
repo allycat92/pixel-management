@@ -792,7 +792,7 @@ const UI = (() => {
       else if (!Game.isCaptain(m) && !m.hcls) actions.push(el('button', { class: 'btn small', text: '직업 계통', onclick: () => openPromote(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '장비', onclick: () => openEquip(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '이동', onclick: () => openTransfer(m.id) }));
-      actions.push(el('button', { class: 'btn small danger', text: '해고',
+      actions.push(el('button', { class: 'btn small danger guard', text: '해고',
         onclick: () => confirmBox(Game.isCaptain(m) ? `용병대장 ${m.name}${josa(m.name, '을', '를')} 내보낼까요? 대장은 단 한 명뿐인 인물이라 다시는 영입할 수 없습니다.`
           : `${m.name}${josa(m.name, '을', '를')} 해고할까요? 장착한 장비는 창고로 돌아옵니다.`, () => Game.dismiss(m.id)) }));
     }
@@ -1160,7 +1160,7 @@ const UI = (() => {
     const f = r.final, cal = f.cal, leader = finalLeader(r), parts = finalParts(r);
     const own = f.raid ? f.raid.spec.groups.filter((g) => g.side === 0) : [];
     const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 수습 빼고 (전체 수와 같은 기준)
-    const again = (idx) => el('button', { class: 'btn small', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
+    const again = (idx) => el('button', { class: 'btn small guard', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
     const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
     const rows = f.duels.map((d, i) => {
       const K = Game.kingOf(cal, d.slot), won = d.winner === 0, g = d.spec.groups[0], total = g.units.filter((u) => !u.recruit).length;
@@ -1186,7 +1186,7 @@ const UI = (() => {
         : res(false, '각개 전투에서 모두 쓰러져 치르지 못함')));
     return el('div', { class: 'kings-report' },
       el('div', { class: 'kings-report-head' }, el('b', { text: '각개 전투 → 토벌전' }),
-        el('button', { class: 'btn small primary', text: '전부 이어 보기', onclick: () => replayFinal(r, 0, false) })),
+        el('button', { class: 'btn small primary guard', text: '전부 이어 보기', onclick: () => replayFinal(r, 0, false) })),
       el('div', { class: 'kings-bracket' }, rows, raidRow));
   }
 
