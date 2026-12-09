@@ -1550,6 +1550,14 @@
           () => { if (Game.staffDismiss(L.role)) { UI.toast(`${R.name} ${p.name} 내보냄`); Game.emit(); } }) }, '내보내기'));
   }
 
+  // 시설 카드 「다음:」 — 현재와 똑같은 줄은 빼고 바뀌는 줄만 (첫 줄은 늘 둠). 「(」로 시작하는 줄은 앞 줄에 딸린 것으로 묶어 비교해,
+  // 머리 줄 없이 괄호 줄만 남지 않게 한다 (훈련장 「선배 지도」 + 「(1레벨 차이마다 …)」)
+  function facNextDesc(f, lv) {
+    const groups = (t) => t.split('\n').reduce((a, x) => { if (a.length && x.startsWith('(')) a[a.length - 1] += `\n${x}`; else a.push(x); return a; }, []);
+    const cur = groups(f.desc(lv));
+    return groups(f.desc(lv + 1)).filter((t, i) => !i || !cur.includes(t)).join('\n');
+  }
+
   T.facilities = (root) => {
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
@@ -1561,8 +1569,8 @@
         el('div', { class: 'grow' },
           el('div', { class: 'name' }, `${f.name} `, el('span', { class: 'lv', text: `${lv}/${f.max}단계` })),
           el('div', { class: 'pips' }, Array.from({ length: f.max }, (_, i) => el('span', { class: i < lv ? 'pip on' : 'pip' }))),
-          el('div', { class: 'muted small', text: `현재: ${f.desc(lv)}` }),
-          maxed ? null : el('div', { class: 'good small', text: `다음: ${f.desc(lv + 1)}` })),
+          el('div', { class: 'muted small pre-line', text: `현재: ${f.desc(lv)}` }),
+          maxed ? null : el('div', { class: 'good small pre-line', text: `다음: ${facNextDesc(f, lv)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
           : el('button', { class: 'btn small', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
         // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)

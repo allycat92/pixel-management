@@ -933,7 +933,7 @@ const Game = {
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls], sc = 1 + this.heroCh(m) * 0.25;
       return { actives: this.heroActs(m, false).map((b) => ({ name: b.name, battle: describeBattle(b) })),
-        passive: { name: H.skill, desc: `${describeFx(H.fx, battle)}${sc > 1 ? ` (효과 ×${sc})` : ''}` } };
+        passive: { name: H.skill, desc: `${describeFx(H.fx, battle, false)}${sc > 1 ? ` (효과 ×${sc})` : ''}` } };
     }
     const c = this.currentClass(m);
     return { actives: [{ name: c.skill, battle: describeBattle(c.b), mission: describeFx(c.fx, battle) }], passive: null };

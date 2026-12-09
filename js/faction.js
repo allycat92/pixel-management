@@ -1933,7 +1933,7 @@ Object.assign(Game, {
     if (g.recruitLevel) out.push(`${R}에 본거지·지부가 있으면 숙련병 레벨 +${g.recruitLevel}`);
     if (g.reward) out.push(`${FACTIONS[this.owner(l.province)].short}의 ${TN(g.types)} 의뢰 보상 +${g.reward}%`);
     if (g.loot) out.push(`${where} ${TN(g.types)} 의뢰 보물 확률 +${g.loot}%`);
-    if (g.injuryChance) out.push(`${where} 의뢰 사망 확률 ${g.injuryChance}%`);
+    if (g.injuryChance) out.push(`${where} 의뢰 전사 확률 ${g.injuryChance}%`);
     if (typeof g.shop === 'number') out.push(`상점 ${g.shop}%`);
     if (g.lootSale) out.push(`전리품 판매가 +${g.lootSale}%`);
     if (g.upgradeCost) out.push(`장비 단련 비용 ${g.upgradeCost}%`);

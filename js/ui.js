@@ -396,7 +396,7 @@ const UI = (() => {
     if (sk.aideKit) rows.push(el('div', { class: 'sk-row aide-kit' },
       el('span', { class: 'skill passive', title: '부관 칸에 서면 쓰는 키트 (대원 칸이면 위의 키트 그대로)', text: '◈ 부관 키트' }),
       el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기]' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ')
-        + (sk.aidePassive ? ` / [패시브] ${sk.aidePassive.name}: ${sk.aidePassive.desc} — 역할: ${sk.aidePassive.role}` : '') })));
+        + (sk.aidePassive ? ` / [패시브] ${sk.aidePassive.name}: ${sk.aidePassive.desc.replace(/\n/g, ' ')} — 역할: ${sk.aidePassive.role}` : '') })));
     if (sk.standIn) rows.push(el('div', { class: 'sk-row' },
       el('span', { class: 'skill passive', text: '◈ 대리 부관' }),
       el('span', { class: 'sk-desc muted', text: '부관 칸에 섰지만 부관 키트는 특별 용병·세력 정예만 씁니다 — 자기 키트 그대로' })));
@@ -544,7 +544,7 @@ const UI = (() => {
     return el('div', { class: 'small muted wage-delta', title: `지금 단원 주급 합계 ${W} — 주간 정산(7일마다)에 냅니다${note ? ` · ${note}` : ''}` },
       `고용하면 주급 합계 ${text}`);
   }
-  // 단원 특성 칩의 마우스 도움말 (효과 + v2 판 일반 대원의 개성화 덤)
+  // 단원 특성 칩의 마우스 도움말 (효과 + v2 판 일반 대원의 개성화 덤). 스카우팅 지원자 카드도 같은 글 (지원자는 일반 대원 — PROSPECT_TIP)
   function mercTraitTip(m, k) {
     return describeTrait(k, Game.battleMode()) + (Game.state.unitRule === 2 && Game.isOrdinaryUnit(m) && UNIT_RULES.fxText[k] && TRAITS[k].desc !== UNIT_RULES.fxText[k] ? ` · 개성화 덤: ${UNIT_RULES.fxText[k]}` : '');
   }
@@ -602,9 +602,10 @@ const UI = (() => {
   // 화면은 Game.prospect* (보이는 값)만 읽는다 — 진짜 gv·숨은 특성은 뒷조사 전에는 이 함수 어디에도 나오지 않는다.
   // 펼친 카드는 다시 그려도 펼친 채로 (Game.emit 마다 탭을 다시 그린다)
   const prospectOpen = new Set();
+  const PROSPECT_TIP = { role: 'unit' };   // 특성 도움말용: 지원자는 고용하면 일반 대원 (mercTraitTip 의 Game.isOrdinaryUnit 이 참)
   function gradeText(i) { const g = UNIT_RULES.grades[i][0]; return el('b', { class: `gtxt g-${g}`, text: g }); }
   function prospectRow(p, opts = {}) {
-    const s = Game.state, G = UNIT_RULES.grades, bm = Game.battleMode();
+    const s = Game.state, G = UNIT_RULES.grades;
     const band = Game.prospectBand(p), tr = Game.prospectTraits(p);
     const ask = Game.prospectAsk(p), wage = Game.prospectWage(p), left = Game.prospectDaysLeft(p);
     const insCost = Game.prospectInspectCost(p), full = Game.bedsUsed() >= Game.capacity();
@@ -619,7 +620,7 @@ const UI = (() => {
     const bandChip = el('span', { class: `chip band ${p.known ? 'known' : ''}`, title: bandTitle },
       el('span', { class: 'band-k', text: '성장' }), gradeText(band.lo), band.hi !== band.lo ? '~' : null, band.hi !== band.lo ? gradeText(band.hi) : null,
       p.known ? el('span', { class: 'muted', text: `·${p.gv}` }) : null);
-    const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: describeTrait(k, bm) }, traitIcon(k, 14), TRAITS[k].name));
+    const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: mercTraitTip(PROSPECT_TIP, k) }, traitIcon(k, 14), TRAITS[k].name));
     for (let i = 0; i < tr.hidden; i++) traitChips.push(el('span', { class: 'trait trait-hidden', title: '숨은 특성 — 뒷조사하면 보입니다', text: '?' }));
     const caps = Game.prospectClashes(p);
     const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셉니다)' },
@@ -640,7 +641,7 @@ const UI = (() => {
       more = el('div', { class: 'prospect-body' },
         // 폰에는 마우스 올림 설명(title)이 없으므로 펼친 카드에 한 줄로 (12-07 검토)
         p.known ? null : el('div', { class: 'small muted prospect-note', text: `진짜 등급은 띠 ${band.text} 안에 있고 「?」는 숨은 특성입니다. 뒷조사(${insCost})는 성장률을 한 글자로 좁히고 숨은 특성을 열어, 호가를 실제 몸값으로 바꿉니다 (오를 수도, 내릴 수도).` }),
-        traitFxLines(tr.shown.map((k) => [k, describeTrait(k, bm)])),   // Q69: 보이는 특성의 효과 (칩 title 과 같은 글)
+        traitFxLines(tr.shown.map((k) => [k, mercTraitTip(PROSPECT_TIP, k)])),   // Q69: 보이는 특성의 효과 (칩 title 과 같은 글)
         el('div', { class: 'small muted', text: p.known ? '능력치 (뒷조사한 성장률)' : `능력치 — 직업 평균 (성장률 ${UNIT_RULES.ref} 기준, 진짜 값은 뒷조사 뒤)` }),
         el('div', { class: 'stats' },
           statBar('힘', m.str, 0, statMax, 'f-str'), statBar('민첩', m.dex, 0, statMax, 'f-dex'),
