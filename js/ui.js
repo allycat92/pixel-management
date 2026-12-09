@@ -395,12 +395,19 @@ const UI = (() => {
 
   const soldierLook = factionSoldierLook;   // js/world.js (출격 편성도 같은 규칙을 쓴다)
 
+  // L14: 상한에서 모아 두는 경험치 (새 규칙 판 lvT().bank — js/game.js gainExp). 상한이 풀릴 수 있는 단원만 (승급·이야기 — 대장·최고 단계는 풀리지 않음)
+  function bankLine(m) {
+    const bank = Game.lvT().bank;
+    if (!(bank > 0) || !Game.atCap(m) || Game.isCaptain(m) || (m.hcls ? !Game.heroNextCap(m) : Game.classTier(m) >= 2)) return null;
+    return el('div', { class: 'small muted', text: `보관 경험치 ${m.xpBank || 0}/${Math.round(bank * Game.expToNext(m))} · 상한이 풀리면 반영` });
+  }
   function statusLabel(m) {
     if (m.status === 'quest') {
       const mi = Game.state.missions.find((x) => x.id === m.missionId);
       return el('span', { class: 'tag tag-quest', text: `출격 중 (${mi ? mi.returnDay - Game.state.day : '?'}일)` });
     }
-    if (m.status === 'injured') return el('span', { class: 'tag tag-injured', text: `부상 (${Math.ceil(m.injury)}일)` });
+    // L14: 부상 칸은 출격 창과 같은 실제 회복식으로 잰 복귀 예정일 (Game.injuryBackDay — 의무실·의무관·교단·명소·특성 반영, 읽기만)
+    if (m.status === 'injured') { const d = Game.injuryBackDay(m); return el('span', { class: 'tag tag-injured', text: d ? `부상 · ${d}일차 복귀 예정` : `부상 (${Math.ceil(m.injury)}일)` }); }
     return el('span', { class: 'tag tag-idle', text: '대기' });
   }
 
@@ -668,6 +675,7 @@ const UI = (() => {
           ? (Game.isCaptain(m) ? `최고 레벨 ${Game.levelCap(m)}` : m.hcls ? `레벨 상한 ${Game.levelCap(m)} — ${Game.heroNextCap(m) ? '이야기를 진행해야 성장합니다' : '최고 단계'}`
             : `레벨 상한 ${Game.levelCap(m)} — ${Game.classTier(m) < 2 ? '승급해야 성장합니다' : '최고 단계'}`)
           : `경험치 ${m.exp}/${Game.expToNext(m)} · 레벨 상한 ${Game.levelCap(m)}` }),
+        bankLine(m),
         parLine(m, opts)),
       opts.recruit ? null : equipRow(m),
       opts.recruit ? null : relationLine(m),
@@ -1288,7 +1296,8 @@ const UI = (() => {
   function effectLines(r) {
     const lines = [];
     r.standing.forEach(({ f, d }) => { if (d) lines.push(el('span', { class: `chip ${d > 0 ? 'good' : 'bad'}` }, factionFlag(f, 1), ` ${FACTIONS[f].short} 평판 ${signed(d)}`)); });
-    r.control.forEach(({ p, d }) => { if (d) lines.push(el('span', { class: 'chip' }, `${PROVINCES[p].name} 장악도 ${signed(d)}`)); });
+    // L16: d 는 하한(5) 뒤 실제 변화, to 는 그 의뢰로 영지가 넘어간 세력 (js/faction.js changeControl — 옛 보고에는 없다)
+    r.control.forEach(({ p, d, to }) => { if (d || to) lines.push(el('span', { class: 'chip' }, `${PROVINCES[p].name} 장악도 ${signed(d)}${to && FACTIONS[to] ? ` · ${FACTIONS[to].short}에 넘어감` : ''}`)); });
     return lines;
   }
 
@@ -1378,8 +1387,9 @@ const UI = (() => {
     const injText = (m) => {
       const mm = r.day != null && r.day === Game.state.day ? Game.state.mercs.find((x) => x.id === m.id) : null;
       if (!mm) return `부상 ${m.injury}일`;
-      const left = mm.status === 'injured' ? Math.ceil(mm.injury) : 0;
-      return left === m.injury ? `부상 ${m.injury}일` : left ? `부상 ${m.injury}일 (오늘 회복 반영 ${left}일)` : `부상 ${m.injury}일 · 귀환 당일 회복`;
+      // L14: 남은 날은 부상량이 아니라 단원 상세·출격 창과 같은 복귀 예정일 (Game.injuryBackDay — 실제 하루 회복량)
+      const back = mm.status === 'injured' ? Game.injuryBackDay(mm) : 0;
+      return back ? `부상 ${m.injury}일 · ${back}일차 복귀 예정` : back === 0 ? `부상 ${m.injury}일 · 귀환 당일 회복` : `부상 ${m.injury}일`;
     };
     // L11: 상한 안내 — 숫자 뒤에 「만」을 붙이지 않는다(「100만」으로 읽힘). 까닭은 단원 카드와 같은 갈래 (지금 단원 상태로 읽기만 — 보고에는 expCap 만 저장)
     const expCapTip = (rm) => {
@@ -1542,7 +1552,8 @@ const UI = (() => {
       el('div', { class: 'news-flags' }, factionFlag(cal, 4, true)),
       el('div', { class: 'res-list' }, own.map((t) => el('p', { class: 'res-row', text: t }))),
       tail ? el('p', { text: tail }) : null,
-      el('p', { class: 'res-count', text: `${F.name}의 국력이 ${items.length}번 더 거세졌습니다.` }),
+      // L16: 공명은 더하기 (기본 국력 × (1 + 0.15 × 공명 수)) — 지금 쌓인 공명 수로 누적 % 를 함께 (그 재앙이 아직 깨어 있을 때만)
+      el('p', { class: 'res-count', text: `${F.name}의 국력이 ${items.length}번 더 거세졌습니다.${Game.state.calamity === cal && Game.state.resonance ? ` 기본 국력 대비 누적 +${Math.round(WORLD.rules.calamity.resonanceMul * 100 * Game.state.resonance)}%.` : ''}` }),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: done }))), true);
   }
 
@@ -2851,6 +2862,7 @@ const UI = (() => {
           '마지막 시험 앞의 시험이 넓혀지면 어느 보통 의뢰든 셉니다. 이때는 게시판에 「시험」 표시가 붙지 않습니다.',
           `마지막 시험은 넓혀져도 ${star}인 보통 의뢰만 셉니다. 셀 수 있는 의뢰에는 「시험」 표시가 붙습니다.`]
           : [`마지막 시험은 ${star}인 보통 의뢰만 셉니다.`]),
+        '길드 기준 ★는 출격한 날의 값으로 정해집니다.',   // L14: refStar 는 출격 때 굳힌 값 (js/captains.js capTrialFits)
         (SCOUT_RULES.capEvent.test || {}).noDown ? '마지막 시험은 한 명도 쓰러지지 않고 이겨야 셉니다.' : null,
         '시험마다 그 시험이 열린 날부터 보낸 출격만 셉니다.', capNeedLine(),
         '맞수 대장이 함께 시험 중이거나 차례를 기다리면 접수대의 갈림길에서 한 명을 고릅니다.',
@@ -2881,17 +2893,30 @@ const UI = (() => {
   // 피로: js/game.js marchFatigue (10 + 7 × 소요일, 의무실이 줄임) · nextDay (집에서 하루 15 + 여관, 다친 단원 10, + 의무실) · fatigueState (50 피곤 ×0.9, 80 탈진 ×0.75) ·
   //       js/contract.js 탈진 단원 부상 확률 ×1.5 (옛 확률 판정만 — 전투 판정 부상에는 피로 항이 없다) · js/ui-tabs.js defaultDispatchMembers (탈진은 자동 선택에서 빠짐)
   // 성장률: js/game.js gvMul (60 = ×1.0, 100 = ×1.3) — 레벨업 성장(aptMul)과 첫 능력치(aptBaseMul, 약하게)·몸값(gvGrade) · 자질(v1): UNIT_RULES.apt
+  // L14: 결속도·피로의 배율이 무엇에 곱해지나 — 전투 판정은 전투 체력·공격 (방어는 그대로, js/stats.js sheet), 확률 판정은 판정 전력 (js/game.js power·ownCompanyPower)
+  const condWhat = (battle) => (battle ? '전투 체력·공격' : '판정 전력');
   const GLOSS = {
-    cohesion: '용병단이 손발을 맞춘 정도입니다. 직속 단원 능력치에 ×0.9(0)~×1.1(100)이 곱해집니다(50이면 그대로). 출격하고 돌아오면 오르고(이기면 +5, 져도 +2), 전사자가 나오면(1명당 −20) 크게 떨어집니다. 단원이 빠지거나 싸워 본 용병단에 새 얼굴이 들어와도 조금 떨어집니다.',
-    control: '영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」는 이기면 그 영지가 대상 세력의 땅일 때 그만큼 깎인다는 뜻이고, 「+20」은 의뢰주 세력의 땅일 때 그만큼 단단해진다는 뜻입니다. 0이 되면 영지는 전쟁 중인 상대 세력에게 넘어갑니다(전쟁이 아니면 5에서 버팀). 세력·명소에 따라 덜 깎이고, 지키는 수도는 결전 없이 넘어가지 않습니다.',
-    companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ' 지원 부대는 보낸 용병단이 다 채우지 못한 아군 자리(보통 2부대, ★5 이상·결전·보스 토벌은 3부대)에 서는 의뢰주 세력 병사(중립 의뢰는 마을 자경단)입니다.' : ''}`,
+    // L14: 전사 −20 은 귀환 정산의 결속도 (js/contract.js) — 전사한 단원이 빠지는 −10 (leaveCompany) 은 따로. 비서(스태프 판)는 새 얼굴 손실을 줄인다
+    cohesion: (battle) => `용병단이 손발을 맞춘 정도입니다. 직속 단원의 ${condWhat(battle)}에 ×0.9(0)~×1.1(100)이 곱해집니다(50이면 그대로${battle ? ', 방어는 그대로' : ''}). 출격하고 돌아오면 오르고(이기면 +5, 져도 +2), 전사자가 나오면 1명당 −20(단원이 빠지는 손실은 따로) 크게 떨어집니다. 단원이 빠지거나 싸워 본 용병단에 새 얼굴이 들어와도 조금 떨어집니다${Game.staffOn() ? '(새 얼굴 손실은 비서가 줄여 줌)' : ''}.`,
+    // L14: 넘어가는 조건과 예외 (js/faction.js changeControl·isGuardedCapital·scourgeFull, js/contract.js 후원은 공격 세력 없이 5에서 버팀)
+    control: () => `영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」는 이기면 그 영지가 대상 세력의 땅일 때 그만큼 깎인다는 뜻이고, 「+20」은 의뢰주 세력의 땅일 때 그만큼 단단해진다는 뜻입니다. 0이 되면 영지는 그 주인과 전쟁 중인 공격 세력에게 넘어갑니다. 공격 세력이 없거나 전쟁 중이 아니면 5에서 버팁니다. 세력·명소에 따라 덜 깎입니다. 패권 세력(전면전 상대 포함)의 수도는 결전 없이 넘어가지 않고, 작전 후원으로는 영지를 빼앗을 수 없으며, 재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지합니다.`,
+    // L14: 아군 부대 수는 보낸 용병단을 포함한 한도 (js/muster.js groupsN) — 지원 부대를 그만큼 보장하지 않는다. 사천왕 결전(kingsSpec)은 지원 부대 없음
+    companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ` 아군은 보낸 용병단을 포함해 보통 2부대(★5 이상·결전·보스 토벌은 3부대)까지 서고, 남은 자리에 의뢰주 세력 병사(중립 의뢰는 마을 자경단)가 지원 부대로 섭니다.${Game.kingsFinal() ? ' 사천왕과 맞서는 최종 결전에는 지원 부대가 없습니다.' : ''}` : ''}`,
     aide: '부관은 용병단의 둘째 자리입니다. 특별 용병·세력 정예가 서면 부관 키트(강화 기본기·특기)로 싸우는 정식 부관, 일반 대원이 서면 자기 키트 그대로 싸우는 대리 부관입니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
-    fatigue: (battle) => `출격할 때 10 + 7×소요일만큼 쌓이고(의무실이 줄여 줌), 집에서 쉬면 보통 하루 15 풀립니다(다친 단원은 10, 여관·의무실이 늘려 줌). 50 이상 「피곤」은 능력치 ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다. 직접 고르면 보낼 수 있습니다.`,
-    growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전까지 성장률을 범위(띠)로만 보여 줍니다.' : ''}`,
+    // L14: 여관은 다치지 않은 단원만 (js/game.js nextDay), 의무실 피로 회복·출격 피로 감면은 새 시설 규칙 판만 (facT().infirmary.rest·march), 관리인·의무관은 스태프 판만.
+    //       탈진 자동 제외의 예외: 전투 판정에서 그 이야기 의뢰의 영웅 (js/ui-tabs.js defaultDispatchMembers)
+    fatigue: (battle) => {
+      const I = Game.facT().infirmary, staff = Game.staffOn();
+      const cut = [I.march ? '의무실' : null, staff ? '의무관' : null].filter(Boolean).join('·');
+      const hurt = [I.rest ? '의무실' : null, staff ? '관리인' : null].filter(Boolean).join('·');
+      return `출격할 때 10 + 7×소요일만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 15 풀립니다(여관이 늘려 줌). 다친 단원은 하루 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 받음)` : ''}. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
+    },
+    // L14: 지원자 성장률은 대개 띠로 보이지만 뒷조사했거나 띠가 한 등급이면 그 등급 (Game.prospectBand)
+    growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
     apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
-  const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion}` : k === 'control' ? `장악도(0~100): ${GLOSS.control}`
+  const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
     : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : '');
   // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
   // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
@@ -2904,10 +2929,16 @@ const UI = (() => {
   }) : null);
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
-    const rows = [['결속도(0~100)', GLOSS.cohesion], ['장악도(0~100)', GLOSS.control], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
+    const rows = [['결속도(0~100)', GLOSS.cohesion(battle)], ['장악도(0~100)', GLOSS.control()], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
       s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null].filter(Boolean);
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
       el('ul', {}, rows.map(([k, t]) => el('li', {}, el('b', { text: k }), ` — ${t}`))));
+  }
+  // L14: 명성과 평판의 차이 + 이 판의 승급 심사 (Game.rkT().exam 의 첫 심사 등급, 체류는 rule 8 판 rankCurve().dwell). 옛 판은 명성만
+  function fameHelp() {
+    const E = Game.rankPace() ? Game.rkT().exam : null, first = E ? RANKS.find((r) => E[r.name]) : null;
+    const dw = first && Game.curvePace() ? Game.rankCurve().dwell : 0;
+    return `명성은 길드 전체의 등급을 정하고, 평판은 세력마다 따로 쌓입니다.${first ? ` 이 판은 ${first.name} 등급부터 명성에 더해 승급 심사${dw ? `와 이전 등급에서 ${dw}일 체류` : ''}도 봅니다.` : ''}`;
   }
   // Q79: 메뉴 「플레이 방법」 본문 — 첫 대장 선택 창(openStarterChoice)도 같은 글을 펼쳐 보인다. 끝에 「용어」 (GLOSS)
   function helpBlock(title = true) {
@@ -2928,15 +2959,26 @@ const UI = (() => {
         // Q79: 파산 전에도 떠난다 (js/game.js weeklyPayday 순서: 스태프(staffPayday) → 대기 중인 외부 용병단 → 집에 있는 일반 단원 주급 높은 순. 출격 중·대장은 남는다 —
         // 대장은 사기 −25, 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
         el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
-          `정산 날 금화가 모자라면 파산 전에도 떠나는 이가 생깁니다. ${Game.staffOn() ? '스태프가 먼저 떠나고, ' : ''}대기 중인 외부 용병단이 계약을 파기하고, 그래도 모자라면 집에 있는 단원이 주급이 높은 순으로 떠납니다.`,
+          // L14: 스태프는 「먼저 주고 못 받은 스태프만」 떠난다 (staffPayday) — 전원이 떠나는 뜻이 아니다
+          `정산 날 금화가 모자라면 파산 전에도 떠나는 이가 생깁니다. ${Game.staffOn() ? '주급을 못 받은 스태프부터 떠나고, ' : ''}대기 중인 외부 용병단이 계약을 파기하고, 그래도 모자라면 집에 있는 단원이 주급이 높은 순으로 떠납니다.`,
           '출격 중인 용병단과 용병대장은 떠나지 않습니다(대장은 크게 실망합니다). 남은 금액은 빚이 됩니다.',
-          battle ? '패배 직후 유예 주간에는 단원이 떠나는 대신 주급을 다음 정산으로 미룹니다.' : null,
+          // L14: 유예는 패배한 귀환 때 GRACE_DAYS 일, 새 유예는 GRACE_EVERY 일에 한 번 (js/contract.js) · 일반 단원 주급만 미룬다 (js/game.js weeklyPayday)
+          battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
+          // L14: 사기 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 사기 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
+          `사기가 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
           battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금화가 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
-        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
-          '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.', '용병대장은 쓰러져도 전사하지 않습니다.'])) : null,
+        // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js)
+        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
+          '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.',
+          `전사는 용병단마다 1명까지이고, 길드 인원은 ${Stats.KN.GUILD_FLOOR}명 아래로 줄지 않습니다.`, '용병대장은 쓰러져도 전사하지 않습니다.']))
+          // L14: 예전 확률 판정 — 대참사면 일반 의뢰도 단원마다 기본 30% 전사 (js/contract.js deathChance, 대장 0). 전투 화면은 결과를 정하지 않는 연출 (resolveMission)
+          : el('li', {}, brLines(['의뢰 결과는 확률로 정해집니다. 귀환 때 보이는 전투 화면은 결과를 바꾸지 않는 연출입니다.', '실패하면 다치는 단원이 늘고, 대참사로 끝나면 일반 의뢰에서도 단원이 전사할 수 있습니다(기본 30%).', '용병대장은 전사하지 않습니다.'])),
         // L9 F1: 의뢰 거절 (willHire: 평판 + 길드 등급 단계×4 가 −40 이하)과 주간 보복 (평판 −60 이하)은 문턱이 다르다
-        el('li', {}, brLines(['세력 평판이 높으면 그 세력이 혜택을 줍니다.', '평판이 많이 낮으면 그 세력은 의뢰를 맡기지 않습니다. 길드 등급이 높으면 덜 불리합니다.', '평판 −60 이하(적대)면 매주 보복을 당할 수 있습니다.'])),
+        // L14: 명성(길드 전체 등급)과 평판(세력마다)을 가른다. 새 규칙 판(rkT().exam)은 심사 등급부터 심사·체류 (js/game.js gateDaily·dwellLeft)
+        // 전면전 상대(totalWarFoe)는 평판과 상관없이 의뢰(willHire)·정예(weeklyElites)·대여(checkFactionRewards)를 내주지 않는다
+        el('li', {}, brLines([fameHelp(), '세력 평판이 높으면 그 세력이 혜택을 줍니다.', '평판이 많이 낮으면 그 세력은 의뢰를 맡기지 않습니다. 길드 등급이 높으면 덜 불리합니다.', '평판 −60 이하(적대)면 매주 보복을 당할 수 있습니다. 의뢰를 끊는 문턱과 보복 문턱은 다릅니다.',
+          '길드에 전면전을 선포한 세력은 평판과 상관없이 의뢰·정예·장비 대여를 내주지 않습니다.'])),
         el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
         // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
         el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
@@ -2950,7 +2992,7 @@ const UI = (() => {
     const nameInput = el('input', { id: 'guild-name-input', class: 'input', value: s.guildName, maxlength: 16 });
     const battle = Game.battleMode();
     const battleToggle = el('input', { type: 'checkbox', id: 'opt-battle', checked: s.settings.battle ? 'checked' : null,
-      'aria-describedby': battle ? 'battle-preview-help' : null,
+      'aria-describedby': 'battle-preview-help',
       onchange: (e) => { s.settings.battle = e.target.checked; Game.save(); } });
     openModal(el('div', { class: 'game-menu' },   // Q69: game-menu — 좁은 화면 터치 단추 높이 (css)
       el('h2', { text: '메뉴' }),
@@ -2969,7 +3011,9 @@ const UI = (() => {
           () => { Game.setResolve('battle'); Game.save(); toast('이제 의뢰 결과를 전투로 정합니다.'); }) })),
       // Q67: 「의뢰 결과 … 보기」는 결과를 바꾸는 설정으로 읽혔다 — 보이는 것만 정한다는 이름으로 (아래 도움말 그대로)
       el('label', { class: 'row-inline option', for: 'opt-battle' }, battleToggle, '귀환 때 전투 화면 보기'),
-      battle ? el('p', { id: 'battle-preview-help', class: 'small muted', text: '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.' }) : null,
+      // L14: 확률 판정 판에서도 이 체크는 남는다 — 그 판의 전투 화면은 이미 정해진 결과를 보여 주는 연출 (js/contract.js resolveMission)
+      el('p', { id: 'battle-preview-help', class: 'small muted', text: battle ? '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.'
+        : '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 예전 확률 판정에서는 결과가 먼저 정해지고, 전투 화면은 그 결과를 보여 주는 연출입니다.' }),
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       helpBlock(),

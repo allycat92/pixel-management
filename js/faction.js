@@ -150,7 +150,9 @@ Object.assign(Game, {
           if (found) {
             if (found.merc) found.merc.equip[found.slot] = null;
             else s.inventory = s.inventory.filter((x) => x !== found.item);
-            this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 대여했던 「${found.item.name}」${josa(found.item.name, '을', '를')} 회수해 갔습니다.`, 'bad');
+            // L16: 착용 중이던 장비는 장착 칸에서 바로 빠지므로 착용자를 함께 적는다
+            const who = found.merc ? ` ${found.merc.name}${josa(found.merc.name, '이', '가')} 착용하던 장비입니다.` : '';
+            this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 대여했던 「${found.item.name}」${josa(found.item.name, '을', '를')} 회수해 갔습니다.${who}`, 'bad');
           }
           delete s.loans[key];
         }
@@ -308,12 +310,11 @@ Object.assign(Game, {
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)
-    if (out) out.push({ p, d: pr.control - before });
-    if (pr.control <= 0 && attacker && attacker !== pr.owner && this.atWar(attacker, pr.owner)) {
-      this.transferProvince(p, attacker);
-    } else if (pr.control <= 0) {
-      pr.control = 5; // 전쟁 중이 아니면 지방이 넘어가지는 않는다
-    }
+    const take = pr.control <= 0 && attacker && attacker !== pr.owner && this.atWar(attacker, pr.owner);
+    if (pr.control <= 0 && !take) pr.control = 5; // 전쟁 중이 아니면 지방이 넘어가지는 않는다
+    // L16: 보고(out)는 5 하한 뒤의 실제 변화 (전에는 하한 앞에서 0 까지 깎인 값을 적었다). 넘어가면 0 까지의 변화와 새 주인(to — 표시용)
+    if (out) out.push(take ? { p, d: pr.control - before, to: attacker } : { p, d: pr.control - before });
+    if (take) this.transferProvince(p, attacker);
   },
   // 세계 2 재해가 이미 영지 rules.scourge.max 곳을 쥐었는가: 그러면 어느 경로로도(일상 압박·자동 결전의 campaignFlipAt·길드 결전·의뢰) 지방이 더 넘어가지 않는다.
   // 3 → 4 는 되고 4 → 5 는 안 된다
@@ -392,17 +393,23 @@ Object.assign(Game, {
     s.contracts = s.contracts.filter((c) => c.issuer !== f && c.target !== f);
     const dropped = before - s.contracts.length;
     // 대여 장비 회수, 정예 용병은 고국을 잃고 떠난다
+    const taken = [];   // L16: 회수한 대여품 이름 (착용 중이었으면 착용자) — 멸망 소식·일지에 적는다
     (FACTION_LOANS[f] || []).forEach((def, i) => {
       const found = this.findLoan(f, i);
       if (found) { if (found.merc) found.merc.equip[found.slot] = null; else s.inventory = s.inventory.filter((x) => x !== found.item); }
+      if (found) taken.push(`「${found.item.name}」${found.merc ? `(${found.merc.name} 착용)` : ''}`);
       if (s.loans) delete s.loans[this.loanKey(f, i)];
     });
+    const elites = s.recruits.filter((r) => r.elite === f).length;   // L16: 접수대를 떠나는 정예 후보 수 (소식 글만)
     s.recruits = s.recruits.filter((r) => r.elite !== f);
     s.mercs.filter((m) => m.elite === f && m.status !== 'quest').forEach((m) => this.removeMerc(m, '고국이 멸망하자 길을 떠났습니다.', 'bad'));
     const text = `${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} ${by ? `${FACTIONS[by].name}에 의해 ` : ''}멸망했습니다. 「${DOCTRINES[f].motto}」 — 그 외침은 이제 역사 속으로 사라집니다.`;
     this.log(`☠ ${text}`, 'world');
     if (dropped) this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 사라져 그들이 낸 의뢰나 그들을 상대로 한 의뢰 ${dropped}건이 게시판에서 내려갔습니다.`, 'world');
-    s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text });
+    // L16: 조용히 사라지던 대여품(착용자 포함)과 정예 후보를 한 줄로 — 일지와 멸망 소식에 같은 글
+    const lost = [taken.length ? `빌린 장비 회수: ${taken.join(', ')}` : null, elites ? `접수대의 정예 후보 ${elites}명 떠남` : null].filter(Boolean).join(' · ');
+    if (lost) this.log(`${FACTIONS[f].name} 멸망 — ${lost}`, 'bad');
+    s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text: lost ? `${text}\n${lost}` : text });
     // 재앙은 멸망이 아니라 수호 세력의 「몰림」으로 봉인이 깨질 때 깨어난다 (cornerDaily → breakSeal)
   },
 
@@ -438,7 +445,9 @@ Object.assign(Game, {
     alive.forEach((a) => alive.forEach((b) => { if (a < b) this.changeRelation(a, b, 30); }));
     alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
     s.contracts = s.contracts.filter((c) => !c.campaign);
-    this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 모든 세력이 칼을 거두고 대동맹을 맺습니다.`, 'world');
+    // L16: 대동맹은 일반 세력 사이의 전쟁만 거둔다 — 반란·재해 전쟁은 남는다 (위 filter). 이 재앙을 따르는 반란은 아래에서 재앙에 합류하므로 남는 셈에서 뺀다
+    const kept = s.wars.some((w) => !w.calamity && !(w.rebel && [w.a, w.b].some((x) => FACTIONS[x] && FACTIONS[x].follows === key)));
+    this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 일반 세력 간 전쟁은 멈추고 대동맹을 맺습니다.${kept ? ' 진행 중인 반란·재해 전쟁은 남습니다.' : ''}`, 'world');
     // 그림이 아직 없는 재앙(출시 전 release B)은 대두를 글로만 띄운다 (rules.rollout)
     // 용의 맹약이 산의 문(둘째 수호 세력) 쪽에서 깨졌으면 대두 글에 맹약을 적지 않는다 (SPOILERS.md 4 — gate.rise)
     const gate = opt.seal.gate && opt.seal.keepers.indexOf(opt.by) > 0;
@@ -706,7 +715,8 @@ Object.assign(Game, {
     s.resonance = (s.resonance || 0) + 1;
     const F = FACTIONS[s.calamity];
     const text = `${gate ? gate.resonance : `${seal.name}${josa(seal.name, '이', '가')} 흔들리자`} ${F.name}의 기세가 한층 거세졌습니다. 그 밤, 대성당 천공 첨탑의 벽이 종이 울리기 직전의 쇠처럼 낮게 떨렸다고 합니다. 종이 없는 탑에서 난 소리였습니다.`;
-    this.log(`봉인 공명: ${F.name} 국력 +${Math.round(WORLD.rules.calamity.resonanceMul * 100)}% (${s.resonance}번째)`, 'world');
+    // L16: 공명은 곱이 아니라 더하기 (strength: × (1 + 0.15 × 공명 수)) — 「기본 국력 대비 누적」으로 적는다
+    this.log(`봉인 공명: ${F.name} 국력 기본 대비 누적 +${Math.round(WORLD.rules.calamity.resonanceMul * 100 * s.resonance)}% (${s.resonance}번째)`, 'world');
     s.pendingReports.push({ special: 'news', title: '봉인 공명', factions: [s.calamity], text });
   },
 
@@ -770,7 +780,7 @@ Object.assign(Game, {
     s.scourge = null;
     this.dropDeadTargets();
     const text = how === 'slain'
-      ? `${F.leader}${josa(F.leader, '이', '가')} 쓰러지고 봉인이 다시 닫혔습니다. 재해가 휩쓸었던 땅이 원래 주인에게 돌아갑니다.`
+      ? `${F.leader}${josa(F.leader, '이', '가')} 쓰러지고 봉인이 다시 닫혔습니다. 재해가 휩쓸었던 땅이 원래 주인(무너졌으면 가장 센 이웃)에게 돌아갑니다.`   // L16: 위 반환 규칙 그대로
       : `세력들이 재해의 땅을 모두 되찾았습니다. ${F.leader}${josa(F.leader, '은', '는')} 봉인 밑으로 물러나 다시 잠들었습니다.`;
     this.log(`☀ ${text}`, 'world');
     s.pendingReports.push({ special: 'notice', enemy: F.leader, title: `${F.name} 봉인`, lines: [[null, text]], foot: '재해가 물러갔습니다.' });
@@ -1442,7 +1452,7 @@ Object.assign(Game, {
     (s.traitor = s.traitor || {})[f] = true;
     if (first) {
       const N = WORLD.tiebreaker.news.traitor, text = this.fillText(`${N.text}\n${N.foot}`, { f: F.name, hero: h.name, guild: s.guildName, standing: this.standing(f), cap: R.traitorCap });
-      this.log(`☾ ${N.title}: ${F.name} 평판 ${this.standing(f)} (이후 평판 상한 ${R.traitorCap})`, 'bad');
+      this.log(`☾ ${N.title}: ${F.name} 현재 평판 ${this.standing(f)} (이후 평판 상한 ${R.traitorCap})`, 'bad');   // L16: 깎인 폭이 아니라 바뀐 뒤의 값
       s.pendingReports.push({ special: 'news', title: N.title, factions: [f], text });
     }
     s.pendingReports.push({ special: 'tbChoice', hero: i, f, name: h.name, branches: this.tbBranches(i) });
@@ -2352,7 +2362,8 @@ Object.assign(Game, {
       if (!idle.length) return;
       const m = pick(idle);
       m.status = 'injured'; m.injury = rand(2, 4);
-      this.log(`${FACTIONS[f].name}의 자객이 ${m.name}${josa(m.name, '을', '를')} 습격했습니다! (부상 ${m.injury}일)`, 'bad');
+      const back = this.injuryBackDay(m);   // L16: 부상량과 실제 회복 속도로 잰 복귀 예정일 (L14 단원 상세와 같은 식, 읽기만)
+      this.log(`${FACTIONS[f].name}의 자객이 ${m.name}${josa(m.name, '을', '를')} 습격했습니다! (부상 ${m.injury}일${back ? ` · ${back}일차 복귀 예정` : ''})`, 'bad');
     }
   },
 
