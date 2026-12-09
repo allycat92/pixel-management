@@ -271,3 +271,15 @@ const SCOUT_RULES = {
 if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
   if (typeof mergeTune === 'function') mergeTune(SCOUT_RULES, SCOUT_KNOBS); else Object.assign(SCOUT_RULES, SCOUT_KNOBS);
 }
+
+// ───────── 대장 영입 소문 (CR: docs/plans/2026-12-09_captain_rumor_branch.md, 주인 12-09) ─────────
+// 켜져 있을 때 만든 새 게임(s.capRumor = 1)만 (UNIT_RULES·SCOUT_RULES 와 같은 방식 — 끈 판·옛 저장은 지금 규칙. 옛 저장은 불러올 때 이미 열린 과제를 cs.known 으로 두고 새 규칙에 든다):
+//   영입 과제 조건을 모두 채운 날 cs.ready (과제가 그날 굳음) → 다음 날부터 영입 자리가 빈 날마다 소문 굴림 (소금 주사위 0x72756d — 세계 난수를 건드리지 않음) →
+//   소문 (cs.rumor·cs.loc = 1장 지방, 이름·소재지 공개) → 그 지방(막혔으면 같은 지역)에 길드 지부 → 다음 날 연락(cs.met) → 방문 (자리가 차 있으면 차례).
+//   p: 하루 굴림 확률 · pity: 자리가 빈 날만 센 날 수(cs.rw)가 이 값이 되면 굴림 없이 소문 · perDay: 하루에 나는 소문 수 (스카우트 소문 포함)
+// 도구는 스크립트 앞머리에 var CAPRUMOR_KNOBS = { on: false } (봇: SIM_CAPRUMOR_KNOBS) — on:false 면 새 게임도 옛 규칙 (봇 md5 그대로)
+// 측정 (12-09, 봇 48판 200일 짝 — capBranchBot): 설계 시작값 p 0.25 · pity 6 은 판당 합류가 끈 판보다 줄었다 (기본 7.8 → 7.4, 새 성장 13.5 → 12.6).
+//   p 0.5 · pity 3 (평균 자리 빈 날 약 1.9일, 늦어도 3일) 이 합류 수를 지금과 같게 둔다 (기본 7.8 → 8.0, 새 성장 13.5 → 13.6, 스카우팅 24판 10.3 → 10.0).
+//   p 1 · pity 1 도 시기별 첫 합류가 더 당겨지지 않았다 — 남는 +4일쯤은 소문 → 지부 → 다음 날 연락의 최소 이틀과 지부 값이다 (보고에 적음)
+const CAP_RUMOR = { on: true, p: 0.5, pity: 3, perDay: 1 };
+if (typeof CAPRUMOR_KNOBS !== 'undefined' && CAPRUMOR_KNOBS) Object.assign(CAP_RUMOR, CAPRUMOR_KNOBS);

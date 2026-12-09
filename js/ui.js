@@ -1833,7 +1833,8 @@ const UI = (() => {
     if (!portraitImg) portrait.hidden = true;
     // Q67: 등급이 올라 공개된 영입 과제 알림 (js/captains.js checkCaptains — 아래 줄이 접수대 탭을 가리킨다): 마지막 줄에서 「접수대에서 대장 보기 ▶」.
     // 칸은 「확인」과 똑같이 비우고(finishSlot) 나서 접수대 탭의 그 시기 과제로 간다 (스카우팅 판은 접힌 대장 구역을 펼친다)
-    const capPhase = r.special === 'dialog' && r.captain && /^영입 과제 — /.test(r.title || '') && CAPTAIN_PHASES.find((ph) => ph.list.includes(r.captain));
+    // CR: 소문 판의 공개 대화는 이름·초상이 없다 (r.capPhase = 시기 키)
+    const capPhase = r.special === 'dialog' && (r.captain || r.capPhase) && /^영입 과제 — /.test(r.title || '') && CAPTAIN_PHASES.find((ph) => (r.capPhase ? ph.key === r.capPhase : ph.list.includes(r.captain)));
     const toCaptains = capPhase ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶') : null;
 
     function show() {

@@ -1356,9 +1356,12 @@
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
       const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
       const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0);   // 차례를 기다리는 대장은 과제 앞
-      const list = [...ph.list].sort((a, b) => rank(a) - rank(b));
+      // CR: 소문 전 대장은 카드 없이 수만 (이름·직업·소재지·조건 숨김, 주인 12-09). 소문 전에 떠난 대장은 수에서도 빠진다
+      const list = [...ph.list].filter((k) => !Game.capHidden(k)).sort((a, b) => rank(a) - rank(b));
+      const hidden = ph.list.filter((k) => Game.capHidden(k) && s.captains[k].status !== 'lost').length;
       // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
-      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k)))));
+      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k))),
+        hidden && st !== 'locked' ? el('div', { class: 'small muted cap-hidden-n', text: `아직 소문 없는 대장 ${hidden}명` }) : null));   // 열린 시기만 (잠긴 시기는 머리줄의 공개 조건)
     });
     return box;
   }

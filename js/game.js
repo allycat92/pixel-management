@@ -86,6 +86,8 @@ const Game = {
     if (this.scoutRulesOn && this.scoutRulesOn() && s.unitRule === 2 && s.paceRule >= 8) s.scoutRule = 1;
     // 길드 스태프 (P1.5, js/scout.js): 스카우팅 판이고 SCOUT_RULES.staff.on 일 때만 — s.staff 가 없는 판(끈 판·옛 저장·(c0) 짝)은 스태프 갈래가 모두 꺼진다
     if (s.scoutRule && SCOUT_RULES.staff && SCOUT_RULES.staff.on) s.staff = {};
+    // CR: 대장 영입 소문 (js/unit_rules.js CAP_RUMOR, js/captains.js) — 켜져 있을 때 만든 새 게임만. 표시가 없는 옛 저장은 불러올 때 capRumorMigrate
+    if (this.capRumorRulesOn()) s.capRumor = 1;
     installWorld();
     this.initWorld();
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
@@ -168,6 +170,7 @@ const Game = {
       installWorld();
       if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
+      this.capRumorMigrate();    // CR: 대장 영입 소문 전의 저장 — 이미 열린 과제는 옛 규칙(cs.known), 그 뒤 시기는 소문 규칙 (fillNewCaptains 보다 먼저: 새로 채운 키는 숨김)
       this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
       this.dropDeadTargets();    // 재앙 토벌·멸망 뒤에도 게시판에 남은 의뢰가 있던 저장 (QA Q8)
       this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)

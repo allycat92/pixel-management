@@ -1188,7 +1188,9 @@ Object.assign(Game, {
     const seal = greatOf(f), gate = !!seal.gate && seal.keepers.indexOf(f) > 0;   // 부족 연합 쪽은 「산의 문」으로만 적는다 (SPOILERS.md 4)
     // 부장 둘: 아직 영입되지 않은 대장 (시기별 대장 중 소문 전·과제 중·떠난 이). 대장 영입 흐름을 다시 쓴다 — 그동안 상태는 'foe' (과제·영입 의뢰가 돌지 않는다)
     // 과제를 이루고 영입 차례를 기다리는 대장(cs.wait — js/captains.js 영입 자리)은 뽑지 않는다: 그 방문은 이미 얻은 것이다
-    const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status) && s.captains[k].wait == null);
+    // CR: 소문 판은 과제를 채운 대장(cs.ready)·소문이 난 대장(cs.rumor)도 뽑지 않는다 — 이룬 과제는 이미 얻은 것 (같은 규칙)
+    const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status) && s.captains[k].wait == null
+      && !(s.capRumor && (s.captains[k].ready != null || s.captains[k].rumor != null)));
     const heroes = [{ kind: 'leader', name: T.heroKit[seal.key].name, status: 'active' }];
     while (heroes.length < 1 + R.lieutenants && pool.length) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], cs = s.captains[k];
@@ -1350,6 +1352,8 @@ Object.assign(Game, {
     if (st === 'challenge') cs.open = s.day;
     // 도박꾼 셈 기준점: 소문 전에 나갔던 대장은 돌아온 날부터 센다. 과제 중에 나갔던 대장은 원래 기준점 그대로 (그 사이 성공도 셈 — 손해 없음)
     if (st === 'challenge' && (cs.gb === null || cs.was === 'locked')) cs.gb = this.gambleBase();
+    // CR: 소문 판 — 돌아온 대장은 숨은 과제 (조건 채움·소문·연락 표시를 지운다. 옛 저장의 cs.known 은 그대로 — 옛 규칙)
+    if (st === 'challenge' && s.capRumor) ['ready', 'rumor', 'loc', 'met', 'rw', 'rp'].forEach((f) => { delete cs[f]; });
     delete cs.was;
     delete cs.wait;   // 영입 차례(js/captains.js 영입 자리)는 남기지 않는다 — 돌아온 날부터 과제를 다시 이룬다
   },
@@ -1538,7 +1542,8 @@ Object.assign(Game, {
       const issuer = FACTIONS[owner].neutral || FACTIONS[owner].rebel || this.isCalamity(owner) || this.isDestroyed(owner) || !this.willHire(owner) ? 'locals' : owner;
       const ph = this.captainPhase(h.cap);
       const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][0], this.rankIndex() + 2, (ph ? ph.level : 5) - 3), 1, this.maxContractLevel());
-      const c = this.makeContract({ province: p, type: 'magic', issuer, title: `${N.title} — ${h.name}`, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true });
+      const c = this.makeContract({ province: p, type: 'magic', issuer, title: `${N.title} — ${h.name}`, level, size: 3 + this.contractSizeGrow(), reqSize: 3, noDeadline: true,
+        noBranchPay: !!s.capRumor });   // CR: 소문 판은 지부 ×1.1 없음 (영입 의뢰와 같게)
       c.tbRecruit = h.cap;
       c.expires = STORY_EXPIRES;
       c.reward = Math.round(c.reward * this.captainMerit(h.cap).pay);   // 영입 의뢰와 같은 단별 금화 배율 (CAPTAIN_MERIT, 꺼져 있으면 ×1.3)
@@ -2373,14 +2378,34 @@ Object.assign(Game, {
     const o = this.owner(p);
     return this.provinceOpen(p) && p !== homeProvince() && !this.state.branches[p] && (FACTIONS[o].neutral || this.standing(o) >= 0) && !this.totalWarFoe(o);
   },
+  // CR: 지부를 세울 수 없는 까닭 (canBranch 와 같은 판정 — 세울 수 있으면 null): 'rank' 등급이 낮음 · 'home' 본거지 · 'have' 이미 있음 ·
+  // 'war' 전면전 상대 · 'calamity' 재앙 세력 · 'standing' 소유 세력 평판 0 미만. 대장 소문(js/captains.js capContact)은 war·calamity·standing 을 「막힘」으로 본다
+  canBranchWhy(p) {
+    if (this.canBranch(p)) return null;
+    const o = this.owner(p);
+    if (!this.provinceOpen(p)) return 'rank';
+    if (p === homeProvince()) return 'home';
+    if (this.state.branches[p]) return 'have';
+    if (this.totalWarFoe(o)) return 'war';
+    if (this.isCalamity(o)) return 'calamity';
+    return 'standing';
+  },
+  canBranchText(why) {
+    return { rank: '길드 등급이 더 올라야 이 영지에 지부를 세울 수 있습니다.', home: '본거지에는 지부를 세우지 않습니다.', have: '이 영지에는 이미 길드 지부가 있습니다.',
+      war: '전면전 중인 세력의 영지에는 지부를 세울 수 없습니다.', calamity: '재앙 세력이 쥔 영지에는 지부를 세울 수 없습니다.',
+      standing: '이 영지에는 지부를 세울 수 없습니다. (소유 세력 평판 0 이상 필요)' }[why] || '이 영지에는 지부를 세울 수 없습니다.';
+  },
   buildBranch(p) {
     const s = this.state;
-    if (!this.canBranch(p)) return this.toast('이 영지에는 지부를 세울 수 없습니다. (소유 세력 평판 0 이상 필요)');
+    if (!this.canBranch(p)) return this.toast(this.canBranchText(this.canBranchWhy(p)));   // CR: 진짜 까닭 (전에는 늘 평판 탓)
     const cost = this.branchCost(p);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
+    const before = this.capRumorOn() ? this.capRumorUnmet().filter((k) => !this.capContact(k)) : [];   // CR: 이 지부로 연락이 닿는 소문 대장
     s.gold -= cost;
     s.branches[p] = true;
-    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)`, 'good');
+    const met = before.filter((k) => this.capContact(k)), names = met.map((k) => CAPTAINS[k].name).join('·');
+    // CR: 상태는 바꾸지 않는다 — 연락(cs.met)·방문은 다음 날 checkCaptains
+    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. 내일(차례가 되면) 찾아옵니다.` : ''}`, 'good');
     this.saveManagement();
   },
 });

@@ -651,7 +651,8 @@ const U = {
       'scout: the staff-off pair (c0) is a scouting game without s.staff or scout.staff');
     // 6. (P2) rich 봇 200일 (§10.2 ⑤): 지부·지부 거점 스카우트·대륙 수배, 세계 난수 없음, 스태프 상한 7, capStory 의뢰 0, 결정성, 저장 왕복
     const RI = game(SCOUT, 'rich', 200, true), sr = RI.G.state, JR = RI.r.scout;
-    check(JR && JR.bot === 'rich' && JR.n.branch >= 1 && JR.branches >= 1 && JR.n.sendFar >= 1 && JR.n.hunt >= 1 && JR.sites >= 2,
+    // CR: 소문 판은 capBranchBot 이 소문 대장 지부로 거점 상한을 먼저 채울 수 있다 — 어느 봇이 열었든 지부가 열리면 된다
+    check(JR && JR.bot === 'rich' && (JR.n.branch >= 1 || !!(RI.r.capRumor && RI.r.capRumor.branch.length)) && JR.branches >= 1 && JR.n.sendFar >= 1 && JR.n.hunt >= 1 && JR.sites >= 2,
       'scout: rich bot opens branches, sends scouts to branch sites and posts continent searches', JSON.stringify(JR && { n: JR.n, branches: JR.branches, sites: JR.sites }));
     check(!Object.keys(RI.st.rnd).length, 'scout: no Math.random in P2 scout functions (hunt, rivals, hero / rumour rolls, captain events) during the rich game', JSON.stringify(RI.st.rnd));
     check(['scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'scoutSpecials', 'capTrialDaily', 'capTrialWin', 'capTrialHit'].every((f) => RI.st.called[f] > 0), 'scout: the rich game reaches the watched P2 functions', JSON.stringify(RI.st.called));
