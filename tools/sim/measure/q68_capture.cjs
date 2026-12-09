@@ -57,7 +57,7 @@ try{
    if(mode==='scout'&&Object.values(s.captains||{}).some(c=>c.tf>0))store(G,ctx,'trial-failed');
  },q68BeforeReports(G,ctx){
    const q=G.state.pendingReports;
-   const names=q.filter(x=>x.special==='notice'&&x.enemy&&x.title?.startsWith('재앙 출현: '));
+   const names=q.filter(x=>x.special==='notice'&&x.enemy&&/^(재앙|지역 보스) 출현: /.test(x.title || ''));
    if(names.length>=2)store(G,ctx,'pending-boss');
    const seals=q.filter(x=>x.special==='news'&&x.title==='봉인 공명'&&x.factions?.[0]);
    if(seals.some((x,i)=>seals.slice(i+1).some(y=>y.factions[0]===x.factions[0])))store(G,ctx,'pending-seal');
