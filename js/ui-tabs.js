@@ -505,6 +505,8 @@
   // Q79: 영입 시험에 셀 의뢰 — capTrialHit + capTrialHitAtReturn (게시판 칩과 같은 두 판정: 지금 보내 이기면 + 귀환 전에 넓혀질 마지막 시험 「시험(넓힘 뒤)」).
   // 칩은 넓힌 시험 1(relaxOnly)을 빼지만 셈에는 들어간다 (그때 배너 조건은 「어느 의뢰든」)
   const trialHits = (key) => Game.state.contracts.filter((c) => Game.capTrialHit(c).some((h) => h.key === key) || Game.capTrialHitAtReturn(c, c.days).some((h) => h.key === key));
+  // 이 의뢰의 게시판 「시험」 칩(trialChip)에 그 대장이 들어가는가 — 같은 두 걸러내기 (넓힌 시험 1 relaxOnly 는 빠지고, 넓힘 뒤 줄은 마지막 시험만)
+  const trialChipFor = (c, key) => Game.capTrialHit(c).some((h) => h.key === key && !h.relaxOnly) || Game.capTrialHitAtReturn(c, c.days).some((h) => h.key === key && h.last);
   let trialFilter = null;   // 의뢰 탭을 그 대장의 시험에 맞는 의뢰만으로 (화면만 — 탭을 옮기면 풀림)
   T.contracts = (root) => {
     const s = Game.state;
@@ -525,6 +527,15 @@
       root.append(el('div', { class: 'trial-filter small', role: 'status' },
         el('span', {}, el('b', { text: `${C.name}의 ${sp ? Game.capTrialName(sp) : '시험'}` }), ` — 지금 보내 이기면 셀 의뢰 ${tfHits.length}건만 보는 중`, tfHits.length ? null : el('span', { class: 'warn', text: ' (지금 0건 — 내일 게시판이 바뀌거나 시험이 넓혀지면 생길 수 있습니다)' })),
         sp ? el('span', { class: 'muted', text: `조건: ${Game.capTrialText(tf)}` }) : null,
+        // Q82: 칩 없는 의뢰가 이 목록에 있을 때만 한 줄 — 이미 넓어진 첫 시험(relaxOnly)이면 「넓어진 시험」 글,
+        // 아직 안 넓어진 첫 시험이 귀환 전에 넓혀져 셀 의뢰(capTrialHitAtReturn, last 아님)면 그 사정을 적는다 (trialChip 은 둘 다 칩을 붙이지 않음)
+        (() => {
+          const noChip = tfHits.filter((c) => !trialChipFor(c, tf));
+          if (!noChip.length) return null;
+          return el('span', { class: 'muted trial-relaxed-note', text: sp && sp.relaxed
+            ? '넓어진 시험은 게시판 칩 없이도 셈 — 여기 보이는 의뢰는 모두 셈'
+            : `칩 없는 ${noChip.length}건은 돌아오기 전에 시험이 넓혀져 셈 (귀환일 예정 — 출격 준비 창에서 확인)` });
+        })(),
         el('button', { class: 'btn small', 'data-fkey': 'trial-filter-off', onclick: () => { trialFilter = null; Game.emit(); } }, '모든 의뢰 보기')));
     }
     // 보낼 용병단이 하나도 없다 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다 — Q16, stage3_notes.md 「One-company polish」)
@@ -611,7 +622,7 @@
       else if (m.status === 'quest') out.push(`${m.name} 출격 중`);
     });
     avail.filter((m) => !auto.includes(m)).forEach((m) => { const d = Game.restBackDay(m); out.push(`${m.name} 탈진${d && d > s.day ? ` — ${d - s.day}일 쉬면 풀림` : ''}`); });
-    return { text, cls: n && !a ? 'warn' : 'muted', why: out.length ? `빠진 단원: ${out.join(' · ')}` : '' };
+    return { text, cls: n && !a ? 'warn' : 'muted', tired: a < n, why: out.length ? `빠진 단원: ${out.join(' · ')}` : '' };
   }
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
@@ -689,7 +700,10 @@
           onclick: () => { if (!disabled) toggle(co); } },
           co.own ? companyFlag(co) : mini(co.captain.look),
           el('div', { class: 'grow' },
-            el('div', {}, co.name, co.own ? null : el('span', { class: 'chip small', text: '외부' })),
+            // Q82: 카드 어디를 탭해도 고르기 (결속도 글을 탭해도 — js/ui.js TapTip). 결속도(와 탈진 단원이 있으면 피로) 풀이는 이름 줄 오른쪽 끝의 작은 「?」:
+            // 탭하면 말풍선만 열리고 고르지 않는다. 카드 가운데(둘째 줄)와 겹치지 않도록 첫 줄 끝에 둔다 (360 에서 탈진 줄이 접혀도 가운데 탭은 고르기)
+            el('div', { class: co.own ? 'pick-name' : null }, co.name, co.own ? UI.h.tipMark([UI.h.glossTip('cohesion'), pick.tired ? UI.h.glossTip('fatigue') : ''].filter(Boolean).join('\n\n'))
+              : el('span', { class: 'chip small', text: '외부' })),
             co.own ? el('div', { class: `small ${pick.cls}` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${co.cohesion}` }))
               : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
             pick && pick.why ? el('div', { class: 'small muted', text: pick.why }) : null),

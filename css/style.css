@@ -1248,6 +1248,22 @@ h2 > .mini.standee { vertical-align: -12px; }
   background: var(--panel-2); color: var(--ink); border: 2px solid var(--line-brass); box-shadow: 0 3px 0 var(--shadow);
   font-size: 12px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all;
 }
+/* Q82: 눌러 고르는/여는 카드 안 풀이용 「?」 (js/ui.js tipMark). 탭하면 말풍선만 — 카드는 동작하지 않는다.
+   보이는 동그라미 20px, ::after 로 누르는 자리를 32×32 로 넓힌다 (줄 높이는 그대로) */
+.tip-q {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 20px; height: 20px; margin: -3px 2px -3px 6px; vertical-align: middle;
+  border: 1px solid var(--line-brass); border-radius: 50%; background: var(--panel-2); color: var(--ink);
+  font-size: 12px; font-weight: bold; line-height: 1; cursor: help; user-select: none; -webkit-user-select: none;
+}
+.tip-q::after { content: ''; position: absolute; inset: -6px; }
+/* HUD 카드: 「?」 는 카드 오른쪽 위 구석에 띄워 이름 줄을 접지 않는다 (390 에서 카드 높이 그대로) */
+.hud-stat { position: relative; }
+.hud-stat-head .tip-q { position: absolute; top: 5px; right: 5px; margin: 0; }
+/* 출격 카드: 이름 줄 오른쪽 끝 (js/ui-tabs.js openDispatch) — 누르는 자리는 아래로 덜 넓혀 카드 가운데(둘째 줄)와 겹치지 않게 */
+.pick-name { display: flex; align-items: center; gap: 6px; }
+.pick-name .tip-q { margin: -2px 0 -2px auto; }
+.pick-name .tip-q::after { inset: -6px -6px -2px; }
 /* Q77: 전설 장비 단련 — 첫 누름에 같은 줄 아래로 펼치는 확인 (효과·상한·제한·비용). 두 번째 누름에 금화를 낸다 */
 .item-row.refine-open { flex-wrap: wrap; }
 .refine-note { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--line-brass); word-break: keep-all; overflow-wrap: anywhere; }
