@@ -554,6 +554,24 @@ body.has-nudge #app { padding-bottom: 80px; }
 .sym-legend-items span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; line-height: 20px; }
 .sym-legend-items canvas { height: 20px; image-rendering: auto; }
 .sym-legend-note { opacity: 0.8; }
+/* Q78: 범례 머리 — 단추처럼 보이게, 접혀 있어도 별·겹고리·금테의 뜻 한 줄 (펼치면 숨김). 손가락 기기·좁은 화면의 40px 이상은 파일 끝 Q77 규칙 (.sym-legend > summary) */
+.sym-legend > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; min-height: 26px; }
+.sym-legend > summary::-webkit-details-marker { display: none; }
+.sym-legend > summary::before { content: '▸'; color: var(--gold); width: 10px; }
+.sym-legend[open] > summary::before { content: '▾'; }
+.sym-legend-hint { color: var(--muted); font-weight: normal; word-break: keep-all; }
+.sym-legend[open] .sym-legend-hint { display: none; }
+/* Q78: 위험한 직속 단원 줄 (판 바로 아래 한 줄, 높이 고정 — 생기고 사라져도 창이 들썩이지 않는다). js/battle.js play drawDanger */
+.battle-danger { display: flex; align-items: center; gap: 0 10px; min-height: 22px; max-height: 22px; overflow: hidden; white-space: nowrap; font-size: 12px; line-height: 22px; padding: 0 6px; margin-top: -4px;
+  color: var(--muted); border: 1px solid transparent; }
+.battle-danger .bd-lab { color: var(--muted); font-weight: normal; flex: 0 0 auto; }
+.battle-danger.on { color: var(--ink); background: rgba(120, 20, 28, 0.35); border-color: rgba(255, 106, 106, 0.55); }
+.battle-danger.on .bd-lab { color: #ff8a8a; font-weight: bold; }
+.battle-danger .bd-item { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.battle-danger .bd-item b { color: #ffb340; }
+.battle-danger .bd-item.down b { color: #ff6a6a; }
+.battle-danger .bd-more { color: var(--muted); flex: 0 0 auto; }
+.report-turn { color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 /* Q70: 패주·후퇴 구분 한 줄 (범례 맨 아래, 줄 이름 칸만큼 들여) */
 .sym-legend-diff { padding: 2px 0 1px 30px; border-top: 1px solid rgba(255, 255, 255, 0.06); line-height: 15px; word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 520px) {
@@ -1182,4 +1200,29 @@ h2 > .mini.standee { vertical-align: -12px; }
   .log-search { max-width: none; min-height: 40px; font-size: 16px; }   /* 16px: 폰 브라우저가 입력 때 화면을 키우지 않게 */
   /* Q70: 전투 창 단추(배속·그림 보기·결과 보기·모두 건너뛰기) 28px → 40px. 소식 줄(.battle-ticker)은 그대로 단추 옆 */
   .battle .modal-actions .btn { min-height: 40px; }
+}
+
+/* Q77: 터치에서 title 읽기 — 한 번 탭(정보 칩·HUD 글) 또는 길게 누르기(단추)로 뜨는 말풍선 (js/ui.js TapTip). 마우스는 브라우저 hover 그대로 */
+.tap-tip {
+  position: fixed; z-index: 70; left: 8px; top: 8px;
+  max-width: min(320px, calc(100vw - 16px)); padding: 8px 10px;
+  background: var(--panel-2); color: var(--ink); border: 2px solid var(--line-brass); box-shadow: 0 3px 0 var(--shadow);
+  font-size: 12px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all;
+}
+/* Q77: 전설 장비 단련 — 첫 누름에 같은 줄 아래로 펼치는 확인 (효과·상한·제한·비용). 두 번째 누름에 금화를 낸다 */
+.item-row.refine-open { flex-wrap: wrap; }
+.refine-note { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--line-brass); word-break: keep-all; overflow-wrap: anywhere; }
+/* Q77: 좁은 화면·손가락 기기의 작은 조작 대상 (390 측정: 일지 29px, 용병단 머리·발 단추 28px, 영입·계약·장비 30px, 길잡이 링크 18.6px,
+   영지 찾기 29px, 「몰림이란?」 18.6px, 「기호 설명」 21px, 메뉴 체크 줄 20px) → 40px 이상. 1280 마우스 화면은 그대로 */
+@media (max-width: 640px), (pointer: coarse) {
+  .btn.small, .ticker-log-btn { min-height: 40px; }
+  .ticker-log-btn { padding: 1px 10px; }
+  .linkish { display: inline-flex; align-items: center; min-height: 40px; text-align: left; }
+  .seal-help > summary, .sym-legend > summary, .forecast-help summary { min-height: 40px; padding-block: 11px; box-sizing: border-box; }
+  .map-region-control select, .map-region-control .input { min-height: 40px; }
+  .game-menu label.option, .bgm-row label.option { min-height: 40px; margin-block: 4px; }
+  .game-menu input[type="checkbox"] { width: 20px; height: 20px; }
+  /* 해산(되돌리기 어려운 단추)은 이웃 단추와 떼어 줄 끝에 */
+  .company-foot { gap: 10px; }
+  .company-foot .btn.danger { margin-left: auto; }
 }

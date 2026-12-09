@@ -4020,6 +4020,63 @@ const Battle = (() => {
     return { row, fill, cnt, nm, sw };
   }
 
+  // ───────── Q78: 결과 보고서의 전환점 한 줄 (표시 전용) ─────────
+  // 틱마다 무리의 패주를 지켜본다 (읽기만 — 전투 상태·난수·기록은 그대로). 무리가 무너진 까닭을 가린다:
+  //  rout — 사기 판정의 패주 (그 틱의 「이름 패주!」 소식), wiped — 모두 쓰러짐, retreat — 아군 전체 후퇴(st.end), 결판 뒤 진 편 정리는 세지 않는다
+  function watchTurn(st) {
+    const out = new Map(), seenEv = { n: st.events.length };
+    let retreatT = null;
+    // 보이는 이름: 관전 창 현황판과 같게 같은 편의 같은 이름 무리는 나온 순서대로 「이름 1」「이름 2」 (시작할 때 편 기준)
+    const shown = new Map(), dup = new Map();
+    st.groups.forEach((g) => {
+      const same = st.groups.filter((o) => o.side === g.side && o.name === g.name).length > 1, key = `${g.side}|${g.name}`;
+      if (same) dup.set(key, (dup.get(key) || 0) + 1);
+      shown.set(g, same ? `${g.name} ${dup.get(key)}` : g.name);
+    });
+    return {
+      after() {
+        const fresh = st.events.slice(seenEv.n);
+        seenEv.n = st.events.length;
+        if (st.end === 'retreat' && retreatT == null) retreatT = st.t;
+        st.groups.forEach((g) => {
+          if (!g.routed || out.has(g)) return;
+          const alive = g.units.some((u) => u.alive && !u.summon);
+          const how = fresh.some((e) => e.text === `${g.name} 패주!` && e.side === g.side) ? 'rout'
+            : !alive ? 'wiped' : st.end === 'retreat' && retreatT === st.t && g.side === 0 ? 'retreat' : 'end';
+          out.set(g, { t: st.t, how });
+        });
+      },
+      result() {
+        const falls = [];
+        out.forEach((v, g) => { if (v.how === 'rout' || v.how === 'wiped') falls.push({ t: +v.t.toFixed(2), how: v.how, side: g.side, kind: g.kind, name: shown.get(g), boss: !!(g.captain && g.captain.boss), solo: g.units.filter((u) => !u.summon).length === 1 }); });
+        falls.sort((a, b) => a.t - b.t);
+        const downs = (kind) => st.groups.filter((g) => g.side === 0 && g.kind === kind && !g.betray).reduce((n, g) => n + g.units.filter((u) => !u.alive && !u.summon && !u.recruit).length, 0);
+        return { end: st.end || null, winner: st.winner, t: +st.endT.toFixed(2), retreatT: retreatT == null ? null : +retreatT.toFixed(2), falls, supportDown: downs('support'), extDown: downs('ext') };
+      },
+    };
+  }
+  const turnMemo = new WeakMap();   // spec → 전환점 (이 화면에서 본 판·센 판)
+  function turning(spec) {
+    if (!spec) return null;
+    if (turnMemo.has(spec)) return turnMemo.get(spec);
+    const st = begin(spec), w = watchTurn(st);
+    while (!st.over) { step(st); w.after(); }
+    const res = w.result();
+    turnMemo.set(spec, res);
+    return res;
+  }
+  // 소식 줄의 글 (표시만): 혼자인 무리·보스가 쓰러지면 「이름의 대장이 쓰러졌다!」 대신 「이름이 쓰러졌다!」 (Q78 — 단독 보스 고룡 이그니스).
+  // 보스 무리는 이름이 곧 보스 이름이다 (js/muster.js). 전투가 남긴 소식(st.events)은 그대로 두고 보일 때만 바꾼다
+  function captainNews(st, e) {
+    const m = /^(.+)의 대장이 쓰러졌다!$/.exec(e.text || '');
+    if (!m) return e.text;
+    // 무리 이름이 곧 그 대장의 이름인 경우도 (사천왕 각개 전투의 「[주술] 멜리안」 — 간부가 무리의 대장)
+    // 플레이어 용병단은 빼고 (이름을 마음대로 바꿀 수 있어 「토린 용병단」처럼 대장 이름이 들어가도 「…의 대장」 그대로)
+    const g = st.groups.find((x) => !x.player && x.name === m[1] && x.captain
+      && (x.captain.boss || x.units.filter((u) => !u.summon).length === 1 || (x.captain.named && x.name.includes(x.captain.named))));
+    return g ? `${m[1]}${josa(m[1], '이', '가')} 쓰러졌다!` : e.text;
+  }
+
   function play(report, onDone) {
     stop();
     const q = report.quest;
@@ -4047,6 +4104,7 @@ const Battle = (() => {
       // 굴림 모드: 결과는 굴림이 정했고 이 재생은 연출이다 — 재생에서 터진 궁극기를 보고서에 적는다 (같은 시드·강도라 화면의 판과 같다. 저장한다)
       report.replayUlts = found.res.ults || [];
     }
+    const newsText = (e) => captainNews(st, e);
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
 
     const cvs = document.createElement('canvas');
@@ -4119,11 +4177,66 @@ const Battle = (() => {
     let symCvs = null, symBtn = null, legend = null;
     // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
     const symShade = sym && BattleSym.groupShades ? BattleSym.groupShades(st.groups) : null;
+    // Q78: 위험한 직속 단원 줄 — 판 바로 아래 한 줄(높이 고정, 판을 덮지 않는다). 우리 길드 직속 단원(kind 'own', 수습·배신 제외)만:
+    // 체력 30% 미만인 단원, 막 쓰러진 단원(DANGER_DOWN 초 동안)을 셋까지 (쓰러짐 → 낮은 체력 순). 지원군·외부 용병단은 넣지 않는다.
+    // 읽기만 한다 — 전투 상태·난수·기록은 그대로. 기호 보기에서만 보인다 (그림 보기는 머리 위 체력바가 있다)
+    const DANGER_K = 0.3, DANGER_DOWN = 3, DANGER_MAX = 3;
+    const directs = st.units.filter((u) => u.g.kind === 'own' && !u.g.betray && !u.recruit && !u.summon && u.named);
+    let danger = null, dangerKey = null;
+    if (sym && directs.length) {
+      danger = document.createElement('div');
+      danger.className = 'battle-danger';
+      danger.title = `직속 단원(우리 길드 단원)이 체력 ${Math.round(DANGER_K * 100)}% 미만이거나 막 쓰러지면 여기에 이름을 띄웁니다 (셋까지). 지원군·외부 용병단은 넣지 않습니다.`;
+    }
+    const drawDanger = () => {
+      if (!danger) return;
+      const list = [];
+      directs.forEach((u) => {
+        if (!u.alive) { if (u.downAt != null && st.t - u.downAt <= DANGER_DOWN) list.push({ u, down: true, k: -1 }); return; }
+        if (u.fled || u.g.routed) return;
+        const k = u.hp / u.maxHp;
+        if (k < DANGER_K) list.push({ u, down: false, k });
+      });
+      list.sort((a, b) => (a.down !== b.down ? (a.down ? -1 : 1) : a.down ? b.u.downAt - a.u.downAt : a.k - b.k));
+      const top = list.slice(0, DANGER_MAX), more = list.length - top.length;
+      const pct = (k) => Math.max(1, Math.ceil(k * 100));
+      const key = top.map((x) => `${x.u.named}:${x.down ? 'x' : pct(x.k)}`).join('|') + `|${more}`;
+      if (key === dangerKey) return;
+      dangerKey = key;
+      const lab = document.createElement('b');
+      lab.className = 'bd-lab';
+      lab.textContent = '위험 직속';
+      if (!top.length) {
+        const none = document.createElement('span');
+        none.className = 'bd-none';
+        none.textContent = '없음';
+        danger.replaceChildren(lab, none);
+        danger.classList.remove('on');
+        return;
+      }
+      const parts = [lab];
+      top.forEach((x) => {
+        const it = document.createElement('span');
+        it.className = `bd-item${x.down ? ' down' : ''}`;
+        const nm = document.createElement('span');
+        nm.className = 'bd-name';
+        nm.textContent = x.u.named;
+        const v = document.createElement('b');
+        v.textContent = x.down ? '쓰러짐' : `${pct(x.k)}%`;
+        it.append(nm, ' ', v);
+        parts.push(it);
+      });
+      if (more > 0) { const m = document.createElement('span'); m.className = 'bd-more'; m.textContent = `+${more}`; parts.push(m); }
+      danger.replaceChildren(...parts);
+      danger.classList.add('on');
+    };
+    if (danger) drawDanger();
     const applyView = () => {
       rows.forEach((r, i) => { const g = st.groups[i]; r.sw.style.background = (symOn && symShade && symShade.get(g)) || g.color; });
       cvs.style.display = symOn ? 'none' : '';
       symCvs.style.display = symOn ? '' : 'none';
       legend.style.display = symOn ? '' : 'none';
+      if (danger) danger.style.display = symOn ? '' : 'none';
       stage.classList.toggle('sym', symOn);
       symBtn.textContent = symOn ? '그림 보기' : '기호 보기';
     };
@@ -4140,7 +4253,7 @@ const Battle = (() => {
     // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
     // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
     foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, legend, roster, foot].filter(Boolean));
+    wrap.append(...[head, stage, danger, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
@@ -4175,8 +4288,15 @@ const Battle = (() => {
       return { ult: true, merged: true, foe: allFoe, name: list.map((c) => (c.foe && !allFoe ? `적 ${c.name || ''}` : c.name || '')).join(' · '), skill: list.map((c) => c.skill).join(' · ') };
     };
 
+    // Q78: 끝까지 본 판은 전환점(먼저 무너진 부대·후퇴 시각)을 기억해 둔다 — 결과 창이 같은 판을 다시 돌리지 않게. 건너뛴 판은 결과 창이 따로 센다
+    const turnWatch = real ? watchTurn(st) : { after() {} };
     let finished = false;
-    const finish = () => { if (finished) return; finished = true; stop(); onDone(); };
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (real && st.over && report.battle) turnMemo.set(report.battle.spec, turnWatch.result());
+      stop(); onDone();
+    };
     skip.addEventListener('click', finish);
 
     const labelText = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
@@ -4193,6 +4313,7 @@ const Battle = (() => {
       while (acc >= DT) {
         acc -= DT;
         step(st);
+        turnWatch.after();   // Q78: 결과 보고서의 전환점 한 줄 (읽기만)
         if (sym) sym.tick(view.clock);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
@@ -4230,6 +4351,7 @@ const Battle = (() => {
         r.row.classList.toggle('broken', g.routed);
         if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
       });
+      if (danger && symOn) drawDanger();   // Q78: 바뀐 때만 DOM 을 고친다
       if (now - rosterTick > 200 || announceRetreat) {
         rosterTick = now;
         timer.textContent = ` ${Math.floor(st.t)}초`;
@@ -4243,7 +4365,7 @@ const Battle = (() => {
           ticker.replaceChildren(...events.map((e) => {
             const d = document.createElement('div');
             d.className = e.good != null ? (e.good ? 'good' : 'bad') : e.side === 0 ? 'bad' : 'good';   // 궁극기 사건은 쓴 쪽 기준 (good)
-            d.textContent = e.text;
+            d.textContent = newsText(e);
             return d;
           }));
         }
@@ -4279,5 +4401,5 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, last: () => lastSt };
+  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, last: () => lastSt };
 })();

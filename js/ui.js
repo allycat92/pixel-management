@@ -15,12 +15,14 @@ const UI = (() => {
   const tabs = {};
   const $ = (sel) => document.querySelector(sel);
 
+  // Q77: el() 로 onclick 을 붙인 요소 (단원 줄처럼 「누르면 무언가 여는」 div 도 조작 요소로 본다 — 아래 TapTip)
+  const clickables = new WeakSet();
   function el(tag, attrs = {}, ...children) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
       if (k === 'class') e.className = v;
       else if (k === 'text') e.textContent = v;
-      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k.startsWith('on')) { e.addEventListener(k.slice(2), v); if (k === 'onclick') clickables.add(e); }
       else if (v !== false && v != null) e.setAttribute(k, v);
     }
     children.flat().forEach((c) => { if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(c)); });
@@ -297,14 +299,51 @@ const UI = (() => {
   const chipFace = (look) => standeeFace(look, 'mini chip-face', 40, 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
-  // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다. 설명 한 줄은 마우스를 올렸을 때만
+  // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다.
+  // Q77: 첫 누름은 확인만 — 같은 줄 아래에 효과(능력치 지금 → 단련 뒤)·상한·5%·옮기기/판매 제한과 비용을 펼치고, 단추가 「한 번 더 누르면 단련」으로 바뀐다.
+  //  두 번째 누름에 금화를 낸다 (갈림길 「맞이하기」와 같은 두 번 누르기). 「취소」나 다시 그리기로 처음 상태. 규칙(값·효과)은 그대로
   const REFINE_TIP = '전설 장비의 능력치를 처음 값의 5%만큼 올립니다(최대 +5). 단련은 이 장비에만 남습니다 — 다른 장비로 바꾸면 옮겨지지 않고, 팔 때 값도 그대로입니다.';
   const refineTip = (it) => (it && it.ref ? `\n단련 +${it.ref}: 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.` : '');
+  // 단련 한 단계 뒤 능력치 (Game.refine 과 같은 식 — 보이기만, 장비는 바꾸지 않는다)
+  const refinePreview = (it) => {
+    const base = it.base0 || it.bonus, k = (it.ref || 0) + 1;
+    return Object.keys(base).filter((s) => STAT_NAMES[s]).map((s) => `${STAT_NAMES[s]} +${it.bonus[s] || 0} → +${Math.round(base[s] * (1 + 0.05 * k))}`).join(' · ');
+  };
   function refineButton(it, after) {
     if (!Game.canRefine(it.id)) return null;
-    const cost = Game.refineCost(it);
-    return el('button', { class: 'btn small', title: REFINE_TIP, disabled: Game.state.gold < cost ? 'disabled' : null,
-      onclick: () => { if (Game.refine(it.id) && after) after(); } }, icon('coin'), ` ${cost} 단련 +${(it.ref || 0) + 1}`);
+    const cost = Game.refineCost(it), next = (it.ref || 0) + 1;
+    const label = [icon('coin'), ` ${cost} 단련 +${next}`];
+    let armed = false, armedAt = 0, note = null;
+    const disarm = () => {
+      armed = false;
+      b.classList.remove('primary');
+      b.replaceChildren(...label);
+      b.removeAttribute('aria-describedby');
+      if (note) { const row = note.parentElement; note.remove(); note = null; if (row) row.classList.remove('refine-open'); }
+    };
+    const b = el('button', { class: 'btn small refine-btn', type: 'button', title: REFINE_TIP, disabled: Game.state.gold < cost ? 'disabled' : null,
+      onclick: () => {
+        if (!armed) {
+          armed = true; armedAt = performance.now();
+          const id = `refine-note-${it.id}`;
+          note = el('div', { class: 'refine-note small', id, role: 'status' },
+            el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${cost} 금화`),
+            el('div', { class: 'good', text: refinePreview(it) }),
+            el('div', { class: 'muted', text: REFINE_TIP }),
+            el('div', { class: 'row-inline' },
+              el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
+          const row = b.closest('.item-row') || b.parentElement;
+          if (row) { row.classList.add('refine-open'); row.append(note); }
+          b.classList.add('primary');
+          b.replaceChildren(icon('coin'), ` ${cost} 내고 단련 — 한 번 더 누르기`);
+          b.setAttribute('aria-describedby', id);
+          return;
+        }
+        if (performance.now() - armedAt < 400) return;   // 두 번 빠르게 누른 탭(더블 탭)으로 확인을 건너뛰지 않게
+        const ok = Game.refine(it.id);
+        if (ok && after) after(); else if (!ok) disarm();
+      } }, ...label);
+    return b;
   }
 
   // 깃발 (세력은 등록된 128px 세력 문장 아틀라스 우선, 없으면 코드 깃발 폴백)
@@ -1155,9 +1194,12 @@ const UI = (() => {
 
   // 보고서 머리 한 줄: 「전투 n초 · 쓰러진 단원 n명」. Q70: 최종 결전 사천왕 판은 각개 전투와 토벌전을 통틀어 센 수라 「결전 전체」로 적고
   // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
-  function battleHeadLine(r, timedOut) {
+  // Q78: 지원군·외부 용병단도 쓰러졌으면(T: Battle.turning) 이 수가 직속 단원만 센 것임을 적고 그쪽 수를 덧붙인다 (D21: 화면의 지원군 쓰러짐과 「쓰러진 단원 0명」)
+  function battleHeadLine(r, timedOut, T) {
     const downs = r.members.filter((m) => m.down), t = Math.round(r.battle.t), f = r.final;
-    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t}초)` : `${f && f.raid ? '토벌전' : '전투'} ${t}초`} · 쓰러진 단원 ${downs.length}명`;
+    const others = T ? [T.supportDown ? `지원군 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
+    const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
+    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t}초)` : `${f && f.raid ? '토벌전' : '전투'} ${t}초`} · ${downTxt}`;
     const inRaid = new Set(), inDuel = new Set();
     if (f.raid) f.raid.spec.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { if (u.id) inRaid.add(u.id); }); });
     f.duels.forEach((d) => (d.spec.groups[0].units || []).forEach((u) => { if (u.id && !inRaid.has(u.id)) inDuel.add(u.id); }));
@@ -1165,6 +1207,42 @@ const UI = (() => {
     const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t}초)` : `토벌전 ${t}초`}` : `각개 전투 ${t}초`;
     const split = f.raid ? (f.duels.length ? ` (각개 ${nDuel} · 토벌전 ${nRaid})` : '') : '';
     return `${stage} · 결전 전체 쓰러짐 ${downs.length}명${split}`;
+  }
+
+  // Q78: 결과의 전환점 한 줄 — 먼저 무너진 무리와 그 시각 (예: 「5초 지원군 「…」 패주 → 8초 아군 후퇴」). 보고서의 굳힌 편성(r.battle.spec)으로
+  // 같은 판을 읽기만 하며 다시 센다 (Battle.turning — 이 화면에서 끝까지 본 판은 그때 센 것을 쓴다). 판정·저장 값은 그대로.
+  // 다시 센 판이 보고서의 판과 다르면(엔진이 바뀐 옛 보고서) 적지 않는다
+  function turningOf(r) {
+    const b = r.battle;
+    if (!b || !b.spec || typeof Battle === 'undefined' || !Battle.turning || (b.ver != null && b.ver !== Battle.VER)) return null;
+    let T = null;
+    try { T = Battle.turning(b.spec); } catch (e) { return null; }
+    if (!T || T.winner !== b.winner || Math.abs(T.t - b.t) > 0.05) return null;
+    return T;
+  }
+  function turnLine(T) {
+    if (!T) return null;
+    const sec = (t) => `${Math.max(1, Math.round(t))}초`;
+    const who = (x) => (x.side === 1 ? `적 「${x.name}」` : x.kind === 'support' ? `지원군 「${x.name}」` : x.kind === 'ext' ? `외부 용병단 「${x.name}」` : `「${x.name}」`);
+    const what = (x) => (x.how === 'wiped' ? (x.boss || x.solo ? '쓰러짐' : '전멸') : '패주');
+    const ours = T.falls.filter((x) => x.side === 0), theirs = T.falls.filter((x) => x.side === 1);
+    let line = null;
+    if (T.end === 'retreat') {
+      const first = ours.find((x) => x.t <= T.retreatT);
+      line = first ? `${first.kind === 'support' ? `지원군이 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.retreatT)} 아군 후퇴`
+        : `${sec(T.retreatT)} 단원이 많이 쓰러지고 남은 체력이 밀려 아군 후퇴`;
+    } else if (T.winner === 0) {
+      const first = theirs[0];
+      // 지키기 의뢰는 제한 시간까지 버텨 이긴다 — 남은 적이 무너진 것이 아니다
+      const tail = T.end === 'time' ? ` → ${sec(T.t)}까지 버팀` : (theirs.length > 1 || T.t - first?.t > 0.5 ? ` → ${sec(T.t)} 남은 적도 무너짐` : '');
+      if (first) line = `${sec(first.t)} ${who(first)} ${what(first)}${tail}`;
+      else if (T.end === 'time') line = `${sec(T.t)}까지 거점을 지킴`;
+    } else {
+      const first = ours[0];
+      if (first) line = `${first.kind === 'support' ? `지원군이 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.t)} ${T.end === 'time' ? '시간 초과' : '아군 패배'}`;
+      else if (T.end === 'time') line = `${sec(T.t)}까지 적을 무너뜨리지 못함`;
+    }
+    return line ? `전환점: ${line}` : null;
   }
 
   function missionReport(r) {
@@ -1178,6 +1256,7 @@ const UI = (() => {
       : end === 'time' ? (good ? '아군이 제한 시간 동안 거점을 지켰습니다.' : '제한 시간 안에 적을 쓰러뜨리지 못해 패배했습니다.')
       : null;
     const c = r.quest;
+    const T = turningOf(r), turn = turnLine(T);   // Q78
     // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
     const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
     const members = el('div', { class: 'report-members' });
@@ -1224,7 +1303,8 @@ const UI = (() => {
       el('h3', { text: c.title }),
       reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
-      r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut) }) : null,
+      r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null,
+      turn ? el('div', { class: 'small report-turn', text: turn }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
@@ -2090,6 +2170,157 @@ const UI = (() => {
     },
   };
 
+  // ───────── Q77: 터치에서 title 읽기 (한 가지 공통 방식) ─────────
+  // 마우스는 그대로 브라우저 hover 풍선. 손가락(pointerType touch/pen, 또는 방금 터치가 있었던 click)일 때만:
+  //  · 조작이 아닌 요소(칩·배지·HUD 글)의 title — 한 번 탭하면 그 자리 옆에 말풍선. 같은 요소를 다시 탭하거나, 다른 곳을 누르거나, 스크롤·Esc 로 닫힌다.
+  //    단원 줄 단추처럼 눌러 여는 줄 안의 칩(피로·사기·특성)도 칩을 탭하면 말풍선 — 줄의 다른 곳을 누르면 예전처럼 열린다.
+  //    칩의 title 이 보이는 글과 같으면(잘린 글용) 새 정보가 없으니 줄의 동작 그대로.
+  //  · 조작 요소(단추·링크·summary·label·입력·role=button·onclick 요소) 자체의 title — 탭은 예전 그대로, 길게 누르면(450ms) 같은 말풍선을 띄우고
+  //    뒤따르는 click 은 삼킨다. 단추에 title 이 없으면 단추 안쪽의 첫 title (HUD 카드의 풀이 글).
+  //  · 꺼진 단추는 click 이 오지 않으므로 탭으로도 이유(title)를 보인다. canvas(지도·장면)는 건드리지 않는다.
+  // 말풍선은 textContent 만 쓰고, 초점을 가져가지 않는다 (role=tooltip). 게임 상태·전투는 읽지도 바꾸지도 않는다.
+  const TapTip = (() => {
+    const NATIVE = new Set(['BUTTON', 'A', 'SUMMARY', 'LABEL', 'INPUT', 'SELECT', 'TEXTAREA', 'OPTION']);
+    const ROLES = new Set(['button', 'link', 'tab', 'checkbox', 'radio', 'switch', 'menuitem', 'option', 'slider']);
+    const HOLD_MS = 450, SLOP = 10;
+    let tip = null, anchor = null, watch = 0;
+    let lastTouch = -1e9;       // 마지막 손가락 접촉 시각 (pointerType 이 없는 브라우저에서 click 이 터치인지 가린다)
+    let press = null;           // 길게 누르기 대기 {timer, x, y, fired}
+    let swallowUntil = 0;       // 길게 누른 뒤 따라오는 click·contextmenu 를 삼킨다
+    const now = () => Date.now();
+    const titleOf = (n) => { const t = n.getAttribute && n.getAttribute('title'); return t && t.trim() ? t : null; };
+    const isNative = (n) => NATIVE.has(n.tagName) && !(n.tagName === 'A' && !n.hasAttribute('href'));
+    const isControl = (n) => isNative(n) || ROLES.has(n.getAttribute('role')) || clickables.has(n)
+      || (n.hasAttribute('tabindex') && n.tabIndex >= 0) || n.isContentEditable;
+    // 누른 곳에서 위로: 가장 가까운 title 요소(t)와 그 깊이, 가장 가까운 조작 요소(ctrl)와 그 깊이, 위쪽 어딘가의 기본 컨트롤(native)
+    function locate(target) {
+      const out = { t: null, td: -1, ctrl: null, cd: -1, native: null };
+      let n = target && target.nodeType === 1 ? target : target && target.parentElement;
+      for (let d = 0; n && n !== document.body && n !== document.documentElement; n = n.parentElement, d++) {
+        if (n.tagName === 'CANVAS' || n.classList.contains('tap-tip')) return null;
+        if (!out.t && titleOf(n)) { out.t = n; out.td = d; }
+        if (!out.ctrl && isControl(n)) { out.ctrl = n; out.cd = d; }
+        if (!out.native && isNative(n)) out.native = n;
+      }
+      return out;
+    }
+    // 길게 누를 때: 누른 곳에서 가장 가까운 title. 조작 요소가 그보다 가깝고(또는 title 이 없고) 그 안에 title 이 있으면 그것
+    // (HUD 카드처럼 설명이 단추 안쪽 글에만 있는 경우)
+    const holdTarget = (loc) => {
+      if (loc.ctrl && (!loc.t || loc.cd < loc.td)) {
+        // 안쪽 title 이 하나뿐일 때만 (단원 줄처럼 칩이 여럿이면 엉뚱한 칩의 풀이가 뜨므로 길게 누르기는 아무것도 하지 않는다)
+        const inner = [...loc.ctrl.querySelectorAll('[title]')].filter((x) => titleOf(x));
+        if (inner.length === 1) return inner[0];
+      }
+      return loc.t;
+    };
+    function place() {
+      if (!tip || !anchor) return;
+      const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+      let top = r.bottom + 6;
+      if (top + h > vh - 8) top = r.top - 6 - h >= 8 ? r.top - 6 - h : Math.max(8, vh - h - 8);
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
+    }
+    function hide() {
+      if (watch) { clearInterval(watch); watch = 0; }
+      if (tip) tip.remove();
+      tip = null; anchor = null;
+    }
+    function show(n) {
+      const text = titleOf(n);
+      hide();
+      if (!text) return;
+      tip = document.createElement('div');
+      tip.className = 'tap-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
+      anchor = n;
+      document.body.append(tip);
+      place();
+      // 다시 그리기로 기준 요소가 사라지면 닫는다 (전투 화면처럼 계속 바뀌는 곳)
+      watch = setInterval(() => { if (!anchor || !anchor.isConnected) hide(); }, 400);
+    }
+    const norm = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+    const sameAsText = (n) => { const a = norm(titleOf(n)), b = norm(n.textContent); return !a || b.includes(a); };
+    const isTouchClick = (e) => (e.pointerType ? e.pointerType === 'touch' || e.pointerType === 'pen' : now() - lastTouch < 1000);
+    function cancelPress() { if (press && press.timer) clearTimeout(press.timer); press = null; }
+    function onTouchStart(e) {
+      lastTouch = now();
+      swallowUntil = 0;   // 앞 누르기의 click 은 이미 지나갔다 — 새 탭을 삼키지 않는다
+      const target = e.target;
+      if (tip && !(anchor && anchor.contains(target)) && !tip.contains(target)) hide();
+      cancelPress();
+      if (e.touches.length !== 1) return;
+      const loc = locate(target), held = loc && holdTarget(loc);
+      if (!held) return;
+      const p0 = e.touches[0];
+      press = { x: p0.clientX, y: p0.clientY, fired: false, loc, timer: 0 };
+      const mine = press;
+      mine.timer = setTimeout(() => {
+        if (press !== mine) return;
+        mine.fired = true; mine.timer = 0;
+        swallowUntil = now() + 1500;
+        show(held);
+      }, HOLD_MS);
+    }
+    function onTouchMove(e) {
+      if (!press || press.fired) return;
+      const p = e.touches[0];
+      if (!p || Math.abs(p.clientX - press.x) > SLOP || Math.abs(p.clientY - press.y) > SLOP) cancelPress();
+    }
+    function onTouchEnd(e) {
+      lastTouch = now();
+      const p = press;
+      cancelPress();
+      if (!p) return;
+      if (p.fired) {
+        // 길게 누르기로 말풍선을 띄웠다: 뒤따르는 click(단추 동작·줄 열기)을 만들지 않는다
+        swallowUntil = now() + 700;
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      // 꺼진 단추: click 이 오지 않으니 탭으로 이유를 보인다
+      const loc = p.loc, dis = loc.native && loc.native.disabled ? loc.native : null, n = loc.t || (dis && holdTarget(loc));
+      if (dis && n && e.changedTouches.length === 1) {
+        if (anchor === n) hide(); else show(n);
+      }
+    }
+    function onClick(e) {
+      if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
+      if (tip && tip.contains(e.target)) { hide(); e.preventDefault(); e.stopPropagation(); return; }
+      if (!isTouchClick(e)) return;
+      const loc = locate(e.target);
+      if (!loc || !loc.t) return;
+      // 조작 요소가 title 요소만큼 가까우면(단추 자체의 title) 예전 동작 그대로 — 길게 누르면 말풍선.
+      // 조작 요소(단원 줄 단추·후보 머리…) 안의 정보 칩은 칩을 탭하면 말풍선, 줄의 다른 곳은 예전처럼 연다.
+      // 단, 칩의 title 이 보이는 글과 같으면(잘린 글을 위한 title) 새 정보가 없으니 조작 요소의 동작을 그대로 둔다
+      if (loc.ctrl && (loc.cd <= loc.td || sameAsText(loc.t))) { if (tip) hide(); return; }   // 길게 눌러 띄운 말풍선은 그 단추를 다시 누르면 닫는다
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (anchor === loc.t) hide(); else show(loc.t);
+    }
+    function init() {
+      if (typeof document === 'undefined') return;
+      document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+      document.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+      document.addEventListener('touchend', onTouchEnd, { capture: true, passive: false });
+      document.addEventListener('touchcancel', () => cancelPress(), { capture: true, passive: true });
+      document.addEventListener('click', onClick, true);
+      document.addEventListener('contextmenu', (e) => {
+        if (e.target && e.target.tagName === 'CANVAS') return;   // 지도: 오른쪽 클릭으로 확대 풀기는 그대로
+        if ((press && press.fired) || now() < swallowUntil) e.preventDefault();
+      }, true);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && tip) { hide(); e.stopPropagation(); }
+      }, true);
+      document.addEventListener('scroll', () => { if (tip) hide(); }, { capture: true, passive: true });
+      window.addEventListener('resize', () => { if (tip) hide(); });
+    }
+    return { init, hide, isOpen: () => !!tip };
+  })();
+
   function init(opts = {}) {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -2101,6 +2332,7 @@ const UI = (() => {
       if (e.target.id === 'modal' && !$('#modal').dataset.sticky) closeModal();
     });
     hookResolve();
+    TapTip.init();   // Q77
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
