@@ -231,7 +231,12 @@ Object.assign(Game, {
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
-    return bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec;
+    return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
+  },
+  // MOR: 전투 사기 게이지 (js/morale.js). Stats.MOR.ON 이면 새 편성에 mr: 1 과 사기 정보(무게·겁 없음·특성·시작값)를 굳힌다. 꺼져 있으면 편성 그대로
+  morPrep(spec) {
+    if (spec && typeof Morale !== 'undefined' && Morale.on()) Morale.prep(spec, this);
+    return spec;
   },
 
   // ───────── 최종 결전 사천왕 (paceRule >= 4, docs/plans/2026-12-05_final_battle_four_kings.md §3–§6) ─────────
@@ -294,13 +299,13 @@ Object.assign(Game, {
       const slot = open[n];
       if (slot == null) { skipped.push(g.companyId); return; }
       const foe = this.kingGroup(cal, slot, Stats.mix(salt, 0x4c0, slot));
-      duels.push({ slot, companyId: g.companyId, spec: { ...base, seed: Stats.mix(salt, 0xf1a1, slot), need: (g.units || []).length, heads: (g.units || []).length, groups: [g, foe] } });
+      duels.push({ slot, companyId: g.companyId, spec: this.morPrep({ ...base, seed: Stats.mix(salt, 0xf1a1, slot), need: (g.units || []).length, heads: (g.units || []).length, groups: [g, foe] }) });   // MOR:
     });
     const free = open.slice(own.length);
     // 예상 합류: 상대 없는 간부 + 각개 전투 예상이 우세 아래인 간부 (시안 §7.1)
     const expJoin = free.concat(duels.filter((d) => Stats.forecast(d.spec).band < 3).map((d) => d.slot)).sort();
     const raid = this.raidSpec(c, own, expJoin, base, salt);
-    return { ...raid, need: c.size, heads: own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0), kings: { v: 1, cal, duels, skipped, free } };
+    return this.morPrep({ ...raid, need: c.size, heads: own.reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0), kings: { v: 1, cal, duels, skipped, free } });   // MOR:
   },
   // 귀환: 각개 전투 → (남은 대원·HP 최대) 토벌전. -> battleResolve 와 같은 꼴 + fates·contrib·kingsDown (resolveMission 이 읽는다)
   kingsResolve(mission, report, mods) {
@@ -337,6 +342,7 @@ Object.assign(Game, {
     if (anyLeft) {
       raid = this.raidSpec(c, ownGroups, joined, base, salt);
       raid.need = spec.need; raid.heads = spec.heads;
+      if (spec.mr) this.morPrep(raid);   // MOR: 사기 규칙으로 굳힌 결전이면 토벌전도
       rec = Battle.run(raid); est = Stats.forecast(raid);
       verdict = Stats.judge(raid, rec, mods);
       share = Stats.foeShare(raid, rec);
@@ -510,7 +516,8 @@ Object.assign(Game, {
       const flat = spec.groups.flatMap((g) => g.units);
       const ults = (rec.ults || []).map((x) => ({ s: x.s, k: x.k, n: (flat[x.i] && flat[x.i].named) || null, t: x.t }));
       report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
-        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}) };
+        R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}),
+        ...(rec.mr ? { mr: 1, mor: rec.mor, mlog: rec.mlog, how: rec.how, wd: rec.wd } : {}) };   // MOR: 사기 규칙 전투의 끝 사기·큰 변화·물러난 방식
       this.judgedHere.add(report.battle);   // 이 화면에서 방금 판정한 전투: 재생 전에 다시 돌려 보지 않는다 (Battle.play, 검증 6번)
       return { spec, rec, verdict, est, share };
     } catch (e) {

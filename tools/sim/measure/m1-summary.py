@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""M1 전투 사기 측정 요약 (tools/sim/measure/m1-morale.cjs 결과).
+
+  python3 tools/sim/measure/m1-summary.py <dir> [<dir2>]      # 한 판 요약, 또는 두 판(기준 · 새 규칙) 나란히
+  python3 tools/sim/measure/m1-summary.py <dir> --json        # 숫자만 JSON
+
+지키는 문 (docs/plans/2026-12-09_morale.md 균형·검사): 구간별 패배율 (MAIN ±2%p, PROBE ±3%p), 전투 길이 중앙값 (전체·진 판 ±1.5초),
+대승 비율, 진 판 금화, 전멸 (진 판의 1% 이하), 엔딩 날짜, 별(★)마다 패배율, 억울함 지표.
+"""
+import glob
+import json
+import os
+import statistics
+import sys
+from collections import Counter, defaultdict
+
+BAND = ['무모', '열세', '백중', '우세', '압도']
+
+
+def load(d):
+    B = []
+    for f in sorted(glob.glob(os.path.join(d, 's*.jsonl'))):
+        with open(f) as fh:
+            B += [json.loads(x) for x in fh if x.strip()]
+    E = []
+    for f in sorted(glob.glob(os.path.join(d, 's*.end.json'))):
+        with open(f) as fh:
+            E.append(json.loads(fh.read()))
+    meta = {}
+    if os.path.exists(os.path.join(d, 'meta.json')):
+        with open(os.path.join(d, 'meta.json')) as fh:
+            meta = json.loads(fh.read())
+    return B, E, meta
+
+
+def rate(xs, f):
+    return (100.0 * sum(1 for x in xs if f(x)) / len(xs)) if xs else None
+
+
+def med(xs):
+    return statistics.median(xs) if xs else None
+
+
+def lost(b):
+    return b['winner'] != 0
+
+
+def collapsed(b):
+    # 우리 편이 무너져 진 판 (옛 규칙 'retreat', 새 규칙 'retreat'/'rout') — 전멸·시간 끝은 빼고
+    return lost(b) and b['end'] in ('retreat', 'rout')
+
+
+def summary(d):
+    B, E, meta = load(d)
+    L = [b for b in B if lost(b)]
+    o = {'dir': d, 'meta': meta, 'battles': len(B), 'seeds': len({b['seed'] for b in B}), 'hashOk': sum(1 for b in B if b.get('hashOk')),
+         'mr': sum(1 for b in B if b.get('mr')), 'losses': len(L)}
+    o['lossRate'] = rate(B, lost)
+    o['band'] = {}
+    for k in range(5):
+        bs = [b for b in B if b['band'] == k]
+        if bs:
+            o['band'][k] = {'n': len(bs), 'loss': rate(bs, lost), 'ends': dict(Counter(b['end'] for b in bs if lost(b)))}
+    o['star'] = {}
+    for s in sorted({b['star'] for b in B if b.get('star') is not None}):
+        bs = [b for b in B if b.get('star') == s]
+        o['star'][s] = {'n': len(bs), 'loss': rate(bs, lost)}
+    splits = {'보스 적': lambda b: b.get('bossFoe'), '겁 없는 적 섞임': lambda b: b.get('fl'), '적 모두 겁 없음': lambda b: b.get('flAll'),
+              '언데드·슬라임': lambda b: b.get('undead'), '특별(이야기·결전·보스)': lambda b: b.get('special'), '왕 대결': lambda b: b.get('kings')}
+    o['split'] = {}
+    for k, f in splits.items():
+        bs = [b for b in B if f(b)]
+        o['split'][k] = {'n': len(bs), 'loss': rate(bs, lost), 'bandLoss': {kk: rate([b for b in bs if b['band'] == kk], lost) for kk in range(5) if any(b['band'] == kk for b in bs)}}
+    o['len'] = {'all': med([b['t'] for b in B]), 'loss': med([b['t'] for b in L]), 'win': med([b['t'] for b in B if not lost(b)])}
+    o['outcome'] = {k: 100.0 * v / len(B) for k, v in Counter(b['outcome'] for b in B).items()} if B else {}
+    o['great'] = rate(B, lambda b: b['outcome'] == 'great')
+    o['wipeOfLoss'] = rate(L, lambda b: b['verdict']['standing'] == 0)
+    o['lossEnds'] = dict(Counter(b['end'] for b in L))
+    gl = [b['gold'] for b in L if b.get('gold') is not None]
+    o['lossGold'] = statistics.mean(gl) if gl else None
+    # 억울함: (1) 대장이 쓰러지고 3초 안에 무너지며 생존자 체력 70% 이상 / 무너진 판
+    C = [b for b in L if b.get('coll')]
+    u1 = [b for b in C if b['coll']['cap0'] is not None and b['coll']['t'] - b['coll']['cap0'] <= 3 and b['coll']['hp'] >= 70]
+    o['unfair'] = {
+        'capQuick70': [len(u1), len(C), 100.0 * len(u1) / len(C) if C else None],
+        # (2) 우세·압도인데 무너져 진 판 / 우세·압도에서 진 판
+        'strongCollapse': [sum(1 for b in L if b['band'] >= 3 and collapsed(b)), sum(1 for b in L if b['band'] >= 3)],
+        'strongRout': [sum(1 for b in L if b['band'] >= 3 and b['end'] == 'rout'), sum(1 for b in L if b['band'] >= 3)],
+        # (3) 발라드 중 무너짐
+        'balladCollapse': sum(1 for b in C if b['coll'].get('ballad')),
+        # 체력이 앞서는데 물러남 (보고만): 생존자 체력% > 적 남은 체력%
+        'hpAheadCollapse': [sum(1 for b in C if b['coll']['hp'] > b['keep'][1]), len(C)],
+    }
+    o['collTime'] = med([b['coll']['t'] for b in C])
+    # 무리가 물러난 까닭
+    o['routWhy'] = {s: dict(Counter(r['why'] for b in B for r in b.get('routs', []) if r['side'] == s)) for s in (0, 1)}
+    # 사기 원인 (새 규칙만): 편마다 원인별 합
+    if any(b.get('log') for b in B):
+        cause = {0: defaultdict(float), 1: defaultdict(float)}
+        causeL = defaultdict(float)
+        for b in B:
+            for t, s, dd, c, p in b.get('log') or []:
+                cause[s][c.split(':')[0]] += dd
+                if lost(b) and s == 0:
+                    causeL[c.split(':')[0]] += dd
+        o['cause'] = {s: {k: round(v / max(1, len(B)), 2) for k, v in sorted(cause[s].items(), key=lambda kv: kv[1])} for s in (0, 1)}
+        o['causeLoss0'] = {k: round(v / max(1, len(L)), 2) for k, v in sorted(causeL.items(), key=lambda kv: kv[1])}
+        o['s0'] = med([b['s0'][0] for b in B if b.get('s0')])
+        o['how'] = dict(Counter(b.get('how') for b in B if not lost(b)))
+        o['cowards'] = sum((b.get('wdN') or {}).get('c', 0) for b in B)
+        # 무너짐을 사건으로 설명할 수 있는가: 진 판에서 우리 사기가 0 에 닿은 기록이 있거나, 우리 무리가 모두 외톨이·신병·전멸 규칙으로 떠났는가
+        def explained(b):
+            if any(x[1] == 0 and x[4] <= 0 for x in (b.get('log') or [])):
+                return True
+            rs = [r for r in b.get('routs', []) if r['side'] == 0]
+            return bool(rs) and all(r['why'] in ('lone', 'recruits', 'empty') for r in rs)
+        o['explained'] = [sum(1 for b in C if explained(b)), len(C)]
+    # 엔딩 날짜 (게임 끝 요약)
+    if E:
+        o['end'] = {'n': len(E), 'over': dict(Counter(str(e.get('over')) for e in E)), 'calDefeated': sum(1 for e in E if e.get('calDefeated')),
+                    'calDefDay': sorted(e['calDefDay'] for e in E if e.get('calDefeated') and e.get('calDefDay')),
+                    'day': sorted(e['day'] for e in E), 'failed': sum(e.get('failed') or 0 for e in E), 'fallen': sum(e.get('fallen') or 0 for e in E)}
+    return o
+
+
+def fmt(x, nd=1):
+    if x is None:
+        return '-'
+    if isinstance(x, float):
+        return f'{x:.{nd}f}'
+    return str(x)
+
+
+def show(o, o2=None):
+    def line(label, a, b=None):
+        print(f'  {label:<34} {fmt(a):>12}' + (f' {fmt(b):>12}' if o2 is not None else ''))
+    g = (lambda f: (f(o), f(o2) if o2 else None))
+    print(f"== {o['dir']}" + (f"  vs  {o2['dir']}" if o2 else ''))
+    print('  ', o['meta'], '|', o2['meta'] if o2 else '')
+    for k in ('battles', 'seeds', 'hashOk', 'mr', 'losses', 'lossRate', 'great', 'wipeOfLoss', 'lossGold', 'collTime'):
+        line(k, *g(lambda x: x.get(k)))
+    print(' 구간별 패배율 (n)')
+    for k in range(5):
+        line(f'{k} {BAND[k]}', *g(lambda x: (x['band'].get(k) or x['band'].get(str(k)) or {}).get('loss')))
+        line('    n', *g(lambda x: (x['band'].get(k) or {}).get('n')))
+    print(' 길이 중앙값')
+    for k in ('all', 'loss', 'win'):
+        line(k, *g(lambda x: x['len'][k]))
+    print(' 별(★)마다 패배율')
+    for s in sorted(set(o['star']) | set((o2 or {}).get('star', {}))):
+        line(f'★{s}', *g(lambda x: (x['star'].get(s) or {}).get('loss')))
+    print(' 나눠 보기 (패배율 / n)')
+    for k in o['split']:
+        line(k, *g(lambda x: x['split'][k]['loss']))
+        line('    n', *g(lambda x: x['split'][k]['n']))
+    print(' 억울함')
+    for k in o['unfair']:
+        line(k, *g(lambda x: x['unfair'][k]))
+    line('진 판 끝', *g(lambda x: x['lossEnds']))
+    line('결과 비율', *g(lambda x: {k: round(v, 1) for k, v in x['outcome'].items()}))
+    line('우리 무리 물러난 까닭', *g(lambda x: x['routWhy'][0]))
+    line('적 무리 물러난 까닭', *g(lambda x: x['routWhy'][1]))
+    for k in ('s0', 'how', 'cowards', 'explained', 'causeLoss0'):
+        if k in o or (o2 and k in o2):
+            line(k, *g(lambda x: x.get(k)))
+    if 'cause' in o or (o2 and 'cause' in o2):
+        line('원인 (판당 합) 우리', *g(lambda x: (x.get('cause') or {}).get(0)))
+        line('원인 (판당 합) 적', *g(lambda x: (x.get('cause') or {}).get(1)))
+    if 'end' in o:
+        e = o['end']
+        print(' 게임 끝:', {k: e[k] for k in ('n', 'over', 'calDefeated', 'failed', 'fallen')})
+        print('   calDefDay', e['calDefDay'])
+        if o2 and 'end' in o2:
+            print(' 게임 끝(2):', {k: o2['end'][k] for k in ('n', 'over', 'calDefeated', 'failed', 'fallen')})
+            print('   calDefDay', o2['end']['calDefDay'])
+
+
+if __name__ == '__main__':
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    os_ = [summary(d) for d in args]
+    if '--json' in sys.argv:
+        print(json.dumps(os_ if len(os_) > 1 else os_[0], ensure_ascii=False, indent=1, default=str))
+    else:
+        show(os_[0], os_[1] if len(os_) > 1 else None)

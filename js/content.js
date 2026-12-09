@@ -3,6 +3,8 @@
 
 // 마법 조사 의뢰에 나오는 적 (난이도 순)
 const MAGIC_ENEMIES = ['늪 슬라임', '망령', '해골 병사', '리치의 망령'];
+// MOR: 겁 없는 적 (전투 사기 게이지, 주인 결정 12-09 1): 보스(boss: true) + 언데드·슬라임. 사기 저장고에 들지 않고 그 무리는 옛 머릿수 규칙으로 「무너짐」 (js/morale.js)
+const FEARLESS_ENEMIES = MAGIC_ENEMIES.slice();
 
 // ───────── 몬스터 ─────────
 // tpl: 스프라이트 틀, pal: 색, big: 거대 몬스터(크게 그려짐)

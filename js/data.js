@@ -65,6 +65,12 @@ const TRAIT_POOL = ['brave', 'coward', 'sturdy', 'lucky', 'greedy', 'genius', 'l
 function describeTrait(key, battle) {
   const desc = TRAITS[key].desc;
   if (!battle) return desc;
+  // MOR: 전투 사기 규칙을 켜면(Stats.MOR.ON) 그 특성의 전투 사기 몫을 덧붙인다 (js/classes.js MORALE_TEXT.trait — 끄면 그대로)
+  const mt = typeof Morale !== 'undefined' && Morale.traitText(key);
+  if (mt) return `${describeTraitBattle(key, desc)}; ${mt}`;
+  return describeTraitBattle(key, desc);
+}
+function describeTraitBattle(key, desc) {
   if (key === 'lucky' || key === 'sylvan') return describePartyAttack(0.05);
   if (key === 'hawkeye') return describePartyAttack(0.08);
   // 척후·불운 (v2 범용 특성): 파티 성공률 덤은 전투 판정에서 파티 공격 덤으로 (Stats.aidOf — 합산이 0 아래면 0, 그래서 불운은 다른 단원의 덤만 깎는다)
