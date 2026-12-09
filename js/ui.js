@@ -1557,7 +1557,9 @@ const UI = (() => {
     openModal(el('div', {},
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
-      el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.` }),
+      el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. ${Game.capRumorOn()
+        ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 그 영지에 길드 지부를 열면 찾아와 여러 명을 얻을 수 있습니다.'   // CR
+        : '이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.'}` }),
       // Q79: 돌이킬 수 없는 선택 전에 메뉴의 「플레이 방법」을 여기서 펼쳐 읽는다 (같은 글 — helpBlock). 펼쳐도 고르기는 그대로이고 창을 바꾸지 않는다
       el('details', { class: 'starter-help small' }, el('summary', { 'data-fkey': 'starter-help', text: '플레이 방법 — 고르기 전에 펼쳐 읽기' }), helpBlock(false)),
       el('div', { class: 'starter-choices' }, cards)), true);
@@ -1835,7 +1837,10 @@ const UI = (() => {
     // 칸은 「확인」과 똑같이 비우고(finishSlot) 나서 접수대 탭의 그 시기 과제로 간다 (스카우팅 판은 접힌 대장 구역을 펼친다)
     // CR: 소문 판의 공개 대화는 이름·초상이 없다 (r.capPhase = 시기 키)
     const capPhase = r.special === 'dialog' && (r.captain || r.capPhase) && /^영입 과제 — /.test(r.title || '') && CAPTAIN_PHASES.find((ph) => (r.capPhase ? ph.key === r.capPhase : ph.list.includes(r.captain)));
-    const toCaptains = capPhase ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶') : null;
+    // CR: 대장 소문 대화 「소문 — <칭호> <이름>」 (js/captains.js capRumorFound): 마지막 줄에서 「지도에서 <지방> 보기 ▶」 (칸은 「확인」과 똑같이 비우고 지도 탭의 그 영지로)
+    const rumorLoc = !capPhase && r.special === 'dialog' && r.captain && /^소문 — /.test(r.title || '') && ((Game.state.captains || {})[r.captain] || {}).loc;
+    const toCaptains = capPhase ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶')
+      : rumorLoc && PROVINCES[rumorLoc] ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.province(rumorLoc); } }, `지도에서 ${PROVINCES[rumorLoc].name} 보기 ▶`) : null;
 
     function show() {
       const [who, raw] = lines[line];
@@ -2917,7 +2922,16 @@ const UI = (() => {
   // L10 C4: 자리가 빈 날(합류·떠남 — capFreeDay)은 새 방문 없이 다음 날, 기다린 순서대로 (capQueue)
   const CAP_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '조건을 채운 대장은 앞 대장의 영입이 끝난 다음 날부터 차례대로 찾아옵니다. 기다리는 동안 기한은 멈춥니다.'];
   // Q73: 기본 판(영입 의뢰)의 대장 줄 — 스카우팅 판에서 영입 시험·영입 이야기를 끈 판도 같은 길 (js/captains.js capVisit)
-  const capBasicHelp = () => ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
+  // CR: 대장 소문 판 (s.capRumor — js/captains.js capRumorStep·capRumorRoll·capContact): 숨은 과제 → 조건을 채운 날 굳음 → 다음 날부터 소문(소재지) → 그 영지(막혔으면 같은 지역) 지부 → 다음 날 방문.
+  //   한 대장씩 줄도 소문 판 글 (영입 중·차례가 있으면 새 소문이 나지 않는다 — capRumorSlot). 소문 전 대장은 접수대에 수만 (주인 12-09 결정 2)
+  const CAP_RUMOR_HELP = ['길드 등급이 오르면 그 시기의 이름난 용병대장들이 길드를 지켜보기 시작합니다. 소문이 나기 전에는 누구인지, 무엇을 바라는지 알 수 없고 접수대에는 「아직 소문 없는 대장」의 수만 보입니다.',
+    '길드가 어떤 대장의 영입 과제를 모두 채우면 그날 과제가 굳습니다(그 뒤로는 기한이 지나거나 금화를 써도 그대로). 다음 날부터 그 대장이 어디에 머무는지 소문이 들려올 수 있습니다.',
+    '소문이 들리면 그 영지에 길드 지부를 여세요(이미 있으면 그대로 됩니다). 다음 날 그 대장이 찾아옵니다.',
+    '그 영지에 지부를 세울 수 없는 동안(소유 세력 평판 0 미만·전면전·재앙)은 같은 지역의 다른 지부나 본거지도 됩니다.'];
+  const CAP_RUMOR_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '영입 중인 대장이나 차례를 기다리는 대장이 있는 동안에는 새 소문이 나지 않습니다. 연락이 닿은 대장은 앞 대장의 영입이 끝난 다음 날부터 차례대로 찾아옵니다.'];
+  const capSlotHelp = () => (Game.capRumorOn() ? CAP_RUMOR_SLOT_HELP : CAP_SLOT_HELP);
+  const capBasicHelp = () => (Game.capRumorOn() ? [...CAP_RUMOR_HELP, '찾아온 대장의 영입 의뢰를 완수하면 합류합니다.', ...CAP_RUMOR_SLOT_HELP]
+    : ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP]);
   // L6: 영입 시험의 넓힘 (SCOUT_RULES.capEvent.relax — 단계가 열린 뒤 relax 일, 귀환일로 봄 · js/captains.js capTrialFits). null 이거나 match 'any' 면 넓힘이 없다
   const capRelaxDays = () => { const E = SCOUT_RULES.capEvent; return E.relax != null && (E.match || 'regionOrType') !== 'any' ? E.relax : null; };
   // L6: 마지막 시험의 ★ 조건 (출격 때 굳힌 길드 기준 ★ + test.star). test.noDown 은 전투 결과 조건이라 scoutHelpText 의 따로 줄
@@ -2938,7 +2952,9 @@ const UI = (() => {
     const recruit = ['스카우팅 판에서는 지원자가 정산(7일)마다 접수대에 찾아옵니다.', '「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다.',
       '지원자의 성장률은 범위(띠)로, 숨은 특성은 「?」로 보입니다. 뒷조사하면 드러납니다.', '지원자는 정해진 날까지만 머뭅니다.'];
     // L10 C4: 소문 대장 — 조건 충족(cs.ready) 뒤 스카우트가 찾아야(cs.found) 차례에 선다. 찾기 전에 조건이 깨지면 충족일·보장 셈을 지운다 (capScoutUnready)
-    const rumor = ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다.', '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다. 찾기 전에 조건이 깨지면 다시 채워야 합니다(보장 셈도 처음부터).'];
+    // CR: 소문 판은 모든 대장이 소문 → 지부 (스카우트 보고서는 소문을 앞당길 뿐 — js/scout.js capRumorScoutRoll). 넷 특례 글은 끈 판만
+    const rumor = Game.capRumorOn() ? [...CAP_RUMOR_HELP, '스카우트 보고서(주간 목록·숙련병 스카우트·대륙 수배)가 대장의 소문을 더 일찍 물어 오기도 합니다.']
+      : ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다.', '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다. 찾기 전에 조건이 깨지면 다시 채워야 합니다(보장 셈도 처음부터).'];
     const relax = capRelaxDays(), star = capLastStar();
     const cap = Game.capTrialOn()
       ? [...rumor, '찾아온 대장은 영입 시험을 냅니다. 시험 조건에 맞는 보통 의뢰에는 게시판에 「시험」 표시가 붙습니다.',
@@ -2952,23 +2968,27 @@ const UI = (() => {
         '시험마다 그 시험이 열린 날부터 보낸 출격만 셉니다.', capNeedLine(),
         '맞수 대장이 함께 시험 중이거나 차례를 기다리면 접수대의 갈림길에서 한 명을 고릅니다.',
         '마지막 시험을 통과했을 때 차례를 기다리는 맞수가 있으면 다른 길도 있습니다.', '그 대장을 맞이하는 대신 보내고 맞수의 시험을 받을 수 있습니다. 보낸 대장은 떠나고, 맞수는 바로 합류하지 않고 첫 시험부터 치릅니다.',   // L10 C5
-        ...CAP_SLOT_HELP]
-      : Game.capEventOn() ? [...rumor, '그 뒤 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음).', '맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.', ...CAP_SLOT_HELP]
+        ...capSlotHelp()]
+      : Game.capEventOn() ? [...rumor, '그 뒤 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음).', '맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.', ...capSlotHelp()]
       : capBasicHelp();
     return [recruit, cap];
   }
   // L6: 접수대 「용병대장」 머리글 (메뉴 대장 줄보다 짧게 — ★·승리 수·출격일은 대장 카드(capTrialText·n/n)와 게시판 칩이 보여 준다)
   function capDeskHelp() {
-    const head = ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.',
-      Game.state.scoutRule ? '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다.' : null];   // L10 C4 (brLines 가 null 을 거른다)
+    const head = Game.capRumorOn()   // CR: 소문 판 — 숨은 과제 → 소문(소재지) → 지부 → 다음 날 방문
+      ? ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '소문이 나기 전의 대장은 수만 보입니다. 길드가 그 대장의 영입 과제를 채우면 어디에 머무는지 소문이 들려옵니다.',
+        '소문이 들리면 그 영지에 길드 지부를 여세요 — 다음 날 찾아옵니다. 그 영지가 막혀 있으면 같은 지역의 지부·본거지도 됩니다.',
+        Game.state.scoutRule ? '스카우트 보고서가 소문을 더 일찍 물어 오기도 합니다.' : null]
+      : ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.',
+        Game.state.scoutRule ? '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다.' : null];   // L10 C4 (brLines 가 null 을 거른다)
     if (Game.capTrialOn()) {
       const relax = capRelaxDays();
       return [...head, '찾아온 대장은 영입 시험을 냅니다.', `시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5
         relax != null ? `시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다.` : null,
         '맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.', '차례를 기다리는 맞수가 있으면 통과한 대장을 보내고 맞수의 시험을 받을 수도 있습니다(바로 합류하지 않음).',   // L10 C5
-        ...CAP_SLOT_HELP];
+        ...capSlotHelp()];
     }
-    return [...head, Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다(출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
+    return [...head, Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다(출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.', ...capSlotHelp()];
   }
 
   // Q79: 처음 보는 말 한 줄씩 — 「플레이 방법」 끝의 「용어」와, 화면에서 처음 나오는 자리(결속도: 용병단 카드·출격 창, 장악도: 의뢰 카드 칩)의 title 이 같은 글
@@ -3000,6 +3020,8 @@ const UI = (() => {
     // L14: 지원자 성장률은 대개 띠로 보이지만 뒷조사했거나 띠가 한 등급이면 그 등급 (Game.prospectBand)
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
     apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
+    // CR: js/captains.js capRumorFound·capContact · js/faction.js buildBranch (지부 효과: 그 영지 의뢰 +10% — 영입 의뢰 제외 · 새 의뢰 소요 −1일 · 게시 잦음)
+    capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열면 다음 날 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 보수를 올립니다(영입 의뢰는 빼고).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
   const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
@@ -3016,7 +3038,8 @@ const UI = (() => {
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion(battle)], ['장악도(0~100)', GLOSS.control()], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
-      s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null].filter(Boolean);
+      s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null,
+      Game.capRumorOn() ? ['대장 소문·길드 지부', GLOSS.capRumor] : null].filter(Boolean);   // CR
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
       el('ul', {}, rows.map(([k, t]) => el('li', {}, el('b', { text: k }), ` — ${t}`))));
   }

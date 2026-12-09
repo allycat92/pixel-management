@@ -1831,6 +1831,15 @@ s.pendingReports = [];
   sr.day = 42; sr.pendingReports = [];
   Gr.checkCaptains();
   check(cs.met === 42 && cs.status === 'pursuing' && cs.tAt === 42, `지부 → 다음 날 영입 시험 (${cs.status})`);
+  // Part B: 넷의 「까닭」 줄은 소문 대화에 그대로, 소식 카드·대장 카드는 소재지 줄 (capRumorLocText), 넷 특례 줄(capScoutLine)은 없음
+  const other = k === 'frostjarl' ? 'titan' : 'frostjarl', co = sr.captains[other];
+  sr.day = 43; sr.pendingReports = [];
+  noRandom(Br, () => Gr.capRumorFound(other, 'scout', '대륙 수배'), '소문 찾음');
+  const rp = sr.pendingReports.find((r) => r.captain === other);
+  check(rp && rp.title === `소문 — ${V(Br, `CAPTAINS.${other}.title`)} ${V(Br, `CAPTAINS.${other}.name`)}` && (other === 'frostjarl' ? rp.lines.length === 2 && /겨울 파수 이야기를 들었다는 소문입니다/.test(rp.lines[1][1]) : rp.lines.length === 1),
+    `소문 대화: 공통 틀 ${other === 'frostjarl' ? '+ 넷의 까닭 줄' : '(까닭 줄 없음)'}`);
+  const lt = Gr.capRumorLocText(other), pn = V(Br, `PROVINCES.${co.loc}.name`);
+  check(lt.startsWith(pn) && Gr.capScoutLine(other) === '' && Gr.capRumorPins().includes(co.loc) === !Gr.capContact(other), `소재지 줄 「${lt}」 · 넷 특례 줄 없음`);
   Gr.challengeOf = f0;
 }
 

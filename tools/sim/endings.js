@@ -33,6 +33,9 @@
 //     (P2) rich 봇 판 (200일): 지부·지부 거점 스카우트·대륙 수배가 실제로 일어나고, 그동안 P2 함수(대륙 수배·경쟁·영웅/소문 대장 굴림·영웅 찾음·대장 영입 이벤트·관리인)도
 //     Math.random 을 부르지 않음, 스태프 상한 7, 게시판·출격에 capStory 영입 의뢰가 한 번도 없음, 같은 시드 두 번 같은 결과, 저장 왕복에 s.scout(지부 거점·소문·대기)·s.branches 그대로,
 //     전속상인 명인이 있어도 shopMaxTier(의뢰 전리품 등급)는 그대로이고 상점 shopTierShown 만 +1 (보상 인상 금지), fillr 봇은 스카우트·교체 없이 채우기
+//   captain-rumor (CR: 대장 영입 소문 → 지부, docs/plans/2026-12-09_captain_rumor_branch.md) 고정 굴림: 기본 봇 200일 두 판(기본판·스카우팅판) — 합류한 시기 대장은 모두
+//     조건 채움(ready) < 소문(rumor) < 연락(met) 순, 연락한 날 그 영지(또는 막힌 영지의 같은 지역)에 지부·본거지, 소문은 하루 하나, 소문 굴림·찾음·연락이
+//     Math.random 을 부르지 않음, 소문 전 대장 이름이 일지에 없음(부장으로 나간 대장 빼고), 같은 시드 두 번 같은 결과
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -43,7 +46,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout', 'captain-rumor'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -368,6 +371,8 @@ const S = {
         st.fired = s.day; st.f = tb.f;
         st.ratio = G.strength(tb.f) / before;
         st.heroes = tb.heroes.length; st.lts = tb.heroes.filter((h) => h.kind === 'lt').every((h) => s.captains[h.cap].status === 'foe');
+        // CR: 소문 판 — 부장 후보에서 과제를 채운(cs.ready)·소문이 난(cs.rumor) 대장은 빠진다 (js/faction.js 부장 풀)
+        st.ltRumor = s.capRumor ? tb.heroes.filter((h) => h.kind === 'lt' && (s.captains[h.cap].ready != null || s.captains[h.cap].rumor != null)).map((h) => h.cap) : [];
         st.text = textsOf(G);
         // 선전포고: 관계 문턱(warAt) 이하였던 이웃은 모두 전쟁
         const R = V(ctx, 'WORLD.tiebreaker.rules');
@@ -404,6 +409,7 @@ const S = {
       check(st.ratio >= 1.9, 'strength doubled at fire', st.ratio.toFixed(2));
       check(st.warsOk, 'war declared on every neighbour at relation <= warAt');
       check(st.heroes === 1 + R.lieutenants && st.lts, 'leader + lieutenants (unrecruited captains, status foe)', `${st.heroes} ${st.lts}`);
+      check(!(st.ltRumor || []).length, 'rumour rule: no lieutenant was a ready or rumoured captain', JSON.stringify(st.ltRumor));
       check(!st.peaceBroke.length, 'its wars never end in peace while unresolved', st.peaceBroke.join(' '));
       check(!/[{}]|undefined|null/.test(st.text), 'fire news filled', st.text.slice(0, 160));
       if (tb.f === 'clans') check(!/맹약/.test(`${st.text} ${st.endText || ''}`), 'clans-side tie-breaker news never names 맹약 (SPOILERS.md 4)', `${st.text} ${st.endText || ''}`.slice(0, 200));
@@ -685,6 +691,62 @@ const U = {
     // 7. (P2) fillr 봇: 채우기·다시 수소문만
     const FR = game(SCOUT, 'fillr', 120, false), JFR = FR.r.scout;
     check(JFR && JFR.bot === 'fillr' && JFR.n.send === 0 && JFR.n.inspect === 0 && JFR.swap === 0 && JFR.n.branch === 0 && JFR.n.fill >= 5, 'scout: fillr bot only fills and re-searches', JSON.stringify(JFR && JFR.n));
+    return out.join(' · ');
+  },
+  // CR: 대장 영입 소문 → 지부 (봇 판 위의 불변식 — 엔진 단위 검사는 tools/sim/cap_rumor_test.js)
+  'captain-rumor'() {
+    const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
+    const BASIC = makeScript([], ''), SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`);
+    const FN = ['capRumorRoll', 'capRumorFound', 'capRumorStep', 'capContact', 'capRumorScoutRoll', 'capRumorInfo', 'capRumorMapLines', 'capRumorPins'];
+    const game = (script, scoutBot, watch) => {
+      let G = null, ctx = null, calls = 0;
+      const st = { rnd: {}, met: [], perDay: {} };
+      const r = run(1000, 200, 'all', { script, scoutBot, resolve: 'roll',
+        onDay(g) {
+          const s = g.state, home = V(ctx, 'homeProvince()');
+          Object.entries(s.captains).forEach(([k, cs]) => {
+            if (cs.rumor === s.day) st.perDay[s.day] = (st.perDay[s.day] || 0) + 1;
+            // 연락한 날: 그 영지 자체의 지부·본거지였나 (아니면 막힌 영지의 같은 지역 — 판정은 엔진 검사 tools/sim/cap_rumor_test.js 7절)
+            if (cs.met === s.day && !st.met.some((m) => m.k === k)) st.met.push({ k, day: s.day, own: !!s.branches[cs.loc] || cs.loc === home });
+          });
+        },
+        onStart(g, c) {
+          G = g; ctx = c;
+          if (!watch) return;
+          const r0 = c.Math.random;
+          c.Math.random = () => { calls++; return r0(); };
+          FN.forEach((name) => {
+            const f = g[name];
+            g[name] = function (...a) { const c0 = calls, out = f.apply(this, a); if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0; return out; };
+          });
+        } });
+      return { G, ctx, r, st };
+    };
+    const out = [];
+    [['basic', BASIC, null], ['scout', SCOUT, 'base']].forEach(([tag, script, bot]) => {
+      const A = game(script, bot, true), s = A.G.state, caps = s.captains;
+      check(s.capRumor === 1 && !!A.r.capRumor, `captain-rumor ${tag}: rumour rule on, JSON capRumor block`);
+      const phase = V(A.ctx, 'CAPTAIN_PHASES').flatMap((ph) => ph.list);
+      const came = phase.filter((k) => ['pursuing', 'joined'].includes(caps[k].status) && !caps[k].known && caps[k].met != null);
+      const bad = came.filter((k) => !(caps[k].ready < caps[k].rumor && caps[k].rumor < caps[k].met));
+      check(came.length >= 1 && !bad.length, `captain-rumor ${tag}: every visiting phase captain went ready < rumour < contact`, JSON.stringify(bad.map((k) => [k, caps[k].ready, caps[k].rumor, caps[k].met])));
+      check(Object.values(A.st.perDay).every((n) => n <= 1), `captain-rumor ${tag}: at most one rumour a day`, JSON.stringify(A.st.perDay));
+      check(!Object.keys(A.st.rnd).length, `captain-rumor ${tag}: rumour rolls, scout rolls, contact and screen reads use no Math.random`, JSON.stringify(A.st.rnd));
+      // 소문 전 대장의 이름은 일지에 없다 (부장으로 나간 대장 — 속삭임 소식이 세력 영웅으로 부른다 — 과 옛 규칙 대장은 뺀다)
+      const tbCaps = new Set(((s.tiebreak && s.tiebreak.heroes) || []).map((h) => h.cap).filter(Boolean)), leak = [];
+      phase.forEach((k) => {
+        const cs = caps[k];
+        if (cs.known || tbCaps.has(k) || cs.status === 'foe') return;
+        // 대장 이름을 품은 명소(「크림슨의 보물섬」 등)는 대장을 부르는 말이 아니다 — 「칭호 이름」이나 이름 + 조사로 본다
+        const first = cs.rumor != null ? cs.rumor : Infinity, N = V(A.ctx, `CAPTAINS.${k}.name`), T = V(A.ctx, `CAPTAINS.${k}.title`);
+        const re = new RegExp(`${T} ${N}|${N}(이|가|은|는|을|를|에게|과|와)[ .,—]`);
+        s.log.forEach((l) => { if (l.day < first && re.test(String(l.text))) leak.push(`${k}@${l.day}`); });
+      });
+      check(!leak.length, `captain-rumor ${tag}: no captain name in the log before its rumour`, leak.slice(0, 6).join(' '));
+      const B2 = game(script, bot, false);
+      check(JSON.stringify(B2.r) === JSON.stringify(A.r), `captain-rumor ${tag}: same seed twice, same game`);
+      out.push(`${tag}: came ${came.length} · rumour days ${Object.keys(A.st.perDay).length} · bot branches ${(A.r.capRumor.branch || []).length} · contact at own province ${A.st.met.filter((m) => m.own).length}/${A.st.met.length}`);
+    });
     return out.join(' · ');
   },
   // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —

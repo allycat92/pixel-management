@@ -72,7 +72,7 @@ Object.assign(Game, {
   // 지금 공개된 대장 과제 중 아직 못 채운 도박꾼 계열 조건이 있는가 (의뢰 카드 표시용)
   boldWanted() {
     const s = this.state;
-    return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && cs.wait == null && !this.capFrozen(cs) && CAPTAIN_CHALLENGES[key]   // CR: 굳은 과제(cs.ready) 제외
+    return Object.entries(s.captains || {}).some(([key, cs]) => cs.status === 'challenge' && cs.wait == null && !this.capFrozen(cs) && !this.capHidden(key) && CAPTAIN_CHALLENGES[key]   // CR: 굳은 과제(cs.ready)·소문 전 대장(조건을 숨김 — 주인 12-09 결정 2) 제외
       && CAPTAIN_CHALLENGES[key].conds.some((cd) => cd.t === 'stat' && GAMBLE_KEYS.includes(cd.k) && this.capStat(cd.k, key) < cd.min));
   },
   // 도박꾼 셈(gambles·bigGambles)은 그 대장 과제가 공개된 뒤부터 센다 (D13 총괄 결정 12-03 — 게임 시작부터 세면 공개 때 이미 다 차 있어
@@ -327,7 +327,8 @@ Object.assign(Game, {
       if (this.capRumorOn() && !cs.known) { this.capRumorStep(key, cs, ch); return; }
       // 스카우팅 판의 소문 대장 넷 (§6.5): 과제를 이뤄도 스카우트가 소문을 찾을(cs.found) 때까지 'challenge' 에 머문다 — cs.ready = 처음 충족한 날,
       // 찾기 전에 조건이 깨지면 지운다 (보장 셈도). 멸망·맞수 합류(dead)는 아래 그대로 'lost'
-      if (s.scoutRule && this.capScoutKey(key) && !cs.found) {
+      // CR: 소문 판에는 이 특례가 없다 (옛 저장의 cs.known 넷도 옛 기본 규칙 — 조건을 채우면 찾아온다. s.scout.wait.caps 는 쓰지 않는다)
+      if (s.scoutRule && !this.capRumorOn() && this.capScoutKey(key) && !cs.found) {
         if (ch.ok) { if (cs.ready == null) cs.ready = s.day; return; }
         if (cs.ready != null) this.capScoutUnready(key, cs);
       }
@@ -469,7 +470,10 @@ Object.assign(Game, {
     return `맞수 ${A}${josa(A, '이', '가')} 마지막 시험을 통과하면 갈림길에서 한 명을 고릅니다`;
   },
   capWaitLog(key, chName) {
-    const C = CAPTAINS[key], rv = this.capWaitRivalTail(key), head = `영입 과제 「${chName}」 달성 — ${C.title} ${C.name}${josa(C.name, '은', '는')}`;
+    const C = CAPTAINS[key], rv = this.capWaitRivalTail(key), cs = this.state.captains[key];
+    // CR: 소문 판은 지부로 연락이 닿은 날 차례에 선다 (과제는 이미 그 전에 굳었다)
+    const head = cs && cs.met != null && !cs.known ? `${C.title} ${C.name}에게 길드 지부로 연락이 닿았습니다 — ${C.name}${josa(C.name, '은', '는')}`
+      : `영입 과제 「${chName}」 달성 — ${C.title} ${C.name}${josa(C.name, '은', '는')}`;
     this.log(rv ? `${head} 차례를 기다립니다. ${rv}.` : `${head} ${this.capWaitTail(key)}.`, 'event');
   },
   // 화면 글 (접수대 카드·소식 카드): 「대기 — 나린의 영입이 끝나면 찾아옵니다」 / 「대기 — 맞수 엘리노어가 합류하면 떠납니다」. 기다리는 대장이 아니면 ''
@@ -1181,6 +1185,50 @@ Object.assign(Game, {
       if (cs.status === 'challenge' || (cs.status === 'foe' && cs.was === 'challenge')) cs.known = 1;
     });
     s.capRumor = 1;
+  },
+  // CR 화면 (읽기만 — 판정·난수 없음): 소문은 났지만 아직 연락이 닿지 않은 대장의 소재지 상태. 그런 대장이 아니면 null.
+  //   own: 그 영지에 지부·본거지가 있음 · blocked: 그 영지가 막힘(평판·전면전·재앙 — 같은 지역 지부도 됨) · contact: 내일 판정에서 연락이 닿음 ·
+  //   queue: 영입 중인 대장이나 차례를 기다리는 대장이 있어, 연락이 닿아도 차례를 기다림
+  capRumorInfo(key) {
+    const s = this.state, cs = s.captains && s.captains[key];
+    if (!this.capRumorOn() || !cs || cs.known || cs.status !== 'challenge' || cs.rumor == null || cs.met != null || cs.wait != null || !PROVINCES[cs.loc]) return null;
+    const p = cs.loc, P = PROVINCES[p], why = this.canBranchWhy(p);
+    return { key, p, name: P.name, region: this.lmRegionName(P.region), why, blocked: this.capBlockedWhy(why), can: this.canBranch(p), cost: this.branchCost(p),
+      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0 };
+  },
+  // 연락이 닿았을 때 언제 오나 (카드·지도 줄): 「내일 찾아옴」 / 「차례 대기」
+  capRumorWhen(info) { return info.queue ? '차례 대기' : '내일 찾아옴'; },
+  // 대장 카드 📍 줄 (소재지 · 지부 상태). 지부가 없으면 금화는 화면이 동전 그림으로 붙인다 (cost)
+  capRumorLocText(key) {
+    const I = this.capRumorInfo(key);
+    if (!I) return '';
+    if (I.own) return `${I.name} · ${I.home ? '본거지' : '지부'} 있음 — ${this.capRumorWhen(I)}`;
+    if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — 같은 지역 ${I.region} 지부도 됨${I.contact ? ` · 연락 닿음 — ${this.capRumorWhen(I)}` : ''}`;
+    if (I.can) return `${I.name} · 지부 없음`;
+    return `${I.name} · 아직 지부를 세울 수 없음`;
+  },
+  // 지도 지방 칸 줄 (지부 단추 위): 이 영지에 머무는 소문 대장, 또는 막힌 이웃 영지 대신 이 영지의 지부로 연락이 닿는 소문 대장
+  capRumorMapLines(p) {
+    if (!this.capRumorOn() || !PROVINCES[p]) return [];
+    const out = [];
+    this.capRumorUnmet().forEach((k) => {
+      const I = this.capRumorInfo(k);
+      if (!I) return;
+      const nm = `${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '이', '가')}`;
+      if (I.p === p) {
+        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — 연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
+          : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
+          : `소문: ${nm} 이곳에 머문다 — 지부를 열면 다음 날 찾아옴${I.queue ? ' (차례가 되면)' : ''}`);
+      } else if (I.blocked && !I.contact && PROVINCES[p].region === PROVINCES[I.p].region && this.canBranch(p)) {
+        out.push(`소문: ${nm} 같은 지역 ${I.name}에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 다음 날 찾아옴`);
+      }
+    });
+    return out;
+  },
+  // 지도 📍 (js/map.js): 소문은 났지만 연락이 닿지 않은 대장의 영지
+  capRumorPins() {
+    if (!this.capRumorOn()) return [];
+    return this.capRumorUnmet().map((k) => this.capRumorInfo(k)).filter((I) => I && !I.contact).map((I) => I.p);
   },
 
   // ───────── 스카우팅 판 소문 대장 넷 (§6.5) ─────────

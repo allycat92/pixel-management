@@ -810,9 +810,9 @@ Object.assign(Game, {
   // 발견을 기다리는 소문 대장 (조건 충족·아직 못 찾음, 'challenge')
   capScoutWaiting() {
     const caps = this.state.captains || {};
-    // CR: 소문 판은 넷 특례가 없다 (모든 대장이 capRumorWaiting — 이름을 보이지 않음). 옛 저장에서 이미 열려 있던 넷(cs.known)만 옛 길로 찾는다
-    const rumor = this.capRumorOn();
-    return SCOUT_RULES.capScout.keys.filter((k) => caps[k] && caps[k].status === 'challenge' && caps[k].ready != null && !caps[k].found && (!rumor || caps[k].known));
+    // CR: 소문 판은 넷 특례가 없다 (모든 대장이 capRumorWaiting — 이름을 보이지 않음. 옛 저장의 cs.known 넷은 옛 기본 규칙 — 조건을 채우면 찾아온다)
+    if (this.capRumorOn()) return [];
+    return SCOUT_RULES.capScout.keys.filter((k) => caps[k] && caps[k].status === 'challenge' && caps[k].ready != null && !caps[k].found);
   },
   capScoutP(key, src, site) {
     const K = SCOUT_RULES.capScout, reg = this.capScoutRegion(key), f = this.capScoutFaction(key);
@@ -880,8 +880,9 @@ Object.assign(Game, {
     return m;
   },
   capScoutRoll(src, site, wk) {
-    // CR: 소문 판은 capRumorScoutRoll + 옛 저장의 cs.known 넷만 옛 굴림 (capScoutWaiting)
-    const s = this.state, wait = this.scoutWait(), list = this.capScoutWaiting(), out = this.capRumorOn() ? this.capRumorScoutRoll(src, site, wk) : [];
+    // CR: 소문 판은 소문을 기다리는 모든 대장의 덧굴림 (capRumorScoutRoll) 뿐 — 넷 특례(keys·pityWk)는 끈 판만
+    if (this.capRumorOn()) return this.capRumorScoutRoll(src, site, wk);
+    const s = this.state, wait = this.scoutWait(), list = this.capScoutWaiting(), out = [];
     if (!list.length) return out;
     const sid = SCOUT_SITE_ID[site] != null ? SCOUT_SITE_ID[site] : 0, code = SCOUT_SPECIAL.src[src] || 0, all = Object.keys(CAPTAINS);
     list.forEach((k) => {
@@ -906,7 +907,7 @@ Object.assign(Game, {
   },
   // 소문 대장 찾음 (단추 없음 — 다음 checkCaptains 가 'pursuing'·소개 대화로 넘김). CR: 소문 판은 capRumorFound (출처 머리말 + 공통 틀, 넷은 까닭 줄)
   capScoutFound(key, src, site, pity) {
-    if (this.capRumorOn() && !this.state.captains[key].known) {
+    if (this.capRumorOn()) {
       const s = this.state, from = this.scoutNewsFrom(src, site);
       if (!this.capRumorFound(key, 'scout', from)) return null;
       this.scoutNews({ t: 'cap', key, src, site, day: s.day, pity: 0, text: `${from} — ${this.capRumorText(key)}` });
@@ -978,7 +979,7 @@ Object.assign(Game, {
   // 대장 현황판 한 줄 (조건 충족·발견 대기): 「조건 충족 — 서리 변경 거점·대륙 수배에서 소문을 찾는 중 (늦어도 n일 뒤)」
   capScoutLine(key) {
     const cs = this.state.captains[key];
-    if (!this.scoutOn() || (this.capRumorOn() && !(cs && cs.known)) || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';   // CR: 소문 판은 없음 (옛 저장 cs.known 넷만)
+    if (!this.scoutOn() || this.capRumorOn() || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';   // CR: 소문 판은 없음 (소재지는 대장 카드의 📍 줄)
     const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((this.scoutWait().caps[key]) || 0));
     const days = this.daysToPayday() + 7 * (left - 1);
     return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 거점·대륙 수배에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;

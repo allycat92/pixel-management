@@ -5,7 +5,8 @@
 // 소문 굴림(소금 주사위 — 세계 난수 없음, 다음 날부터, 하루 하나, 자리 빈 날만 보장 셈, 영입 중·차례·영입이 끝난 날 멈춤), 공통 틀 글,
 // 이미 있는 지부 → 다음 날 방문 · 새 지부 → 다음 날 (그날 상태는 그대로 · 일지 꼬리), 자리가 차 있으면 차례, 같은 영지 둘, 막힌 영지(같은 지역 지부),
 // 망명한 본거지, 연락 뒤 지부가 닫혀도 그대로, 맞수 합류로 떠남(소문 전은 이름 없이), 부장 후보에서 뺌, 영입 의뢰·속삭임 끊기 지부 ×1.1 없음,
-// canBranchWhy, 부장에서 돌아온 대장, 스카우팅 판(덧굴림·까닭 줄·시험), 옛 저장(near_final · 스카우팅 옛 판의 소문 대장 넷), 저장 왕복, 봇 JSON
+// canBranchWhy, 부장에서 돌아온 대장, 스카우팅 판(덧굴림·까닭 줄·시험), 옛 저장(near_final · 스카우팅 옛 판의 소문 대장 넷 — 옛 기본 규칙), 저장 왕복, 봇 JSON,
+// 화면 읽기(capRumorInfo·capRumorLocText·capRumorMapLines·capRumorPins — 소재지·지부 상태·막힘·차례)
 'use strict';
 const vm = require('vm');
 const fs = require('fs');
@@ -435,7 +436,7 @@ const reports = (G) => G.state.pendingReports;
   }
 }
 
-// ───── 12. 스카우팅 옛 판: 조건 채운 소문 대장 넷 → 불러와도 옛 길로 찾는다 ─────
+// ───── 12. 스카우팅 옛 판: 조건 채운 소문 대장 넷 → 불러오면 cs.known — 옛 기본 규칙 (조건을 채우면 찾아옴, 스카우트 찾기·s.scout.wait.caps 없음) ─────
 {
   const store = {};
   const A = boot({ unit: true, pace: true, scout: true, rumor: false }, 99, store), GA = A.G;
@@ -447,15 +448,32 @@ const reports = (G) => G.state.pendingReports;
   const un = force(GA, { frostjarl: 'ok' });
   GA.checkCaptains(); un();
   check(GA.state.captains.frostjarl.ready != null && !GA.state.captains.frostjarl.found && !GA.state.capRumor, '옛 스카우팅 판: 조건 채운 소문 대장 (찾기 전)');
+  GA.scoutWait().caps.frostjarl = 1;
   GA.save();
   const Bn = boot({ unit: true, pace: true, scout: true }, 99, store), G = Bn.G;
   check(G.load() === true, '옛 스카우팅 판 불러옴');
-  const cs = G.state.captains.frostjarl;
-  check(G.state.capRumor === 1 && cs.known === 1 && eq(G.capScoutWaiting(), ['frostjarl']) && /소문을 찾는 중/.test(G.capScoutLine('frostjarl')), `cs.known 넷은 옛 길 (${G.capScoutWaiting()})`);
+  const s = G.state, cs = s.captains.frostjarl;
+  check(s.capRumor === 1 && cs.known === 1 && cs.status === 'challenge' && !G.capHidden('frostjarl'), 'cs.known (상태 그대로 · 이름 보임)');
+  check(eq(G.capScoutWaiting(), []) && G.capScoutLine('frostjarl') === '', `소문 판에는 넷 특례가 없다 (${G.capScoutWaiting()})`);
   G.rankIndex = () => 5;
   const P0 = G.capScoutP; G.capScoutP = () => 1;
   const got = G.capScoutRoll('hunt', 'hunt', G.scoutWeek()); G.capScoutP = P0;
-  check(got.includes('frostjarl') && cs.found === G.state.day && cs.rumor == null, `옛 길 찾기 (found ${cs.found})`);
+  check(!got.includes('frostjarl') && cs.found == null && cs.rumor == null, `스카우트 굴림은 known 대장을 건드리지 않는다 (${JSON.stringify(got)})`);
+  Object.values(s.captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'joined'; delete c.wait; });
+  delete s.capFreeDay;
+  s.day += 1; s.pendingReports = [];
+  const un2 = force(G, { frostjarl: 'ok' });
+  G.checkCaptains(); un2();
+  check(cs.status === 'pursuing' && cs.rumor == null && cs.met == null, `known 넷은 조건을 채우면 바로 찾아온다 — 옛 기본 규칙 (${cs.status})`);
+  // 조건이 깨져 있으면 기다린다 (굳지 않음 — capFrozen 은 known 을 보지 않는다)
+  const B2 = boot({ unit: true, pace: true, scout: true }, 99, { ...store }), G2 = B2.G;
+  G2.load(); G2.rankIndex = () => 5;
+  const c2 = G2.state.captains.frostjarl;
+  Object.values(G2.state.captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'joined'; delete c.wait; });
+  delete G2.state.capFreeDay; G2.state.day += 1;
+  const un3 = force(G2, { frostjarl: 'no' });
+  G2.checkCaptains(); un3();
+  check(c2.status === 'challenge' && !G2.capFrozen(c2), 'known 넷: 조건이 깨져 있으면 과제 그대로 (굳지 않음)');
 }
 
 // ───── 13. 저장 왕복 · 끈 손잡이 판 ─────
@@ -476,6 +494,58 @@ const reports = (G) => G.state.pendingReports;
   const r1 = Array.isArray(on) ? on[0] : on, r0 = Array.isArray(off) ? off[0] : off;
   check(r1 && r1.capRumor && r1.capRumor.how && Array.isArray(r1.capRumor.branch), `켠 판 JSON 에 capRumor ${JSON.stringify(r1 && r1.capRumor && r1.capRumor.how)}`);
   check(r0 && !('capRumor' in r0), '끈 판 JSON 에는 capRumor 가 없다');
+}
+
+// ───── 15. 화면 읽기: 소재지 줄 · 지도 줄 · 📍 · 연락 일지 (읽기만 — 상태·난수 그대로) ─────
+{
+  const B = basic({}, 7, 5), G = B.G, s = G.state;
+  G.checkCaptains();
+  const name = (k) => V(B, `CAPTAINS.${k}.name`), prov = (k) => V(B, `CAPTAINS.${k}.chapters[0].province`);
+  // 본거지 지역 밖·중립 아닌 세력의 1장 영지이고 같은 지역에 지부를 열 수 있는 다른 영지가 있는 대장 (막힘 줄까지 보려고)
+  const HR = V(B, 'PROVINCES[homeProvince()].region');
+  const k = Object.keys(s.captains).filter((x) => s.captains[x].status === 'challenge').find((x) => {
+    const q0 = prov(x), o = G.owner(q0), rg = V(B, `PROVINCES.${q0}.region`);
+    return rg !== HR && !V(B, `FACTIONS.${o}.neutral`) && !G.isCalamity(o) && G.canBranch(q0)
+      && V(B, 'PROVINCE_KEYS').some((q) => q !== q0 && V(B, `PROVINCES.${q}.region`) === rg && G.owner(q) !== o && G.canBranch(q));
+  }) || 'windhunter';
+  const cs = s.captains[k], p = prov(k), P = V(B, `PROVINCES.${p}.name`);
+  check(G.capRumorInfo(k) === null && G.capRumorLocText(k) === '' && eq(G.capRumorPins(), []), '소문 전: 소재지 없음');
+  check(G.capRumorMapLines(p).length === 0, '소문 전: 지도 줄 없음 (이름 숨김)');
+  Object.assign(cs, { ready: 10, rumor: 11, loc: p });
+  delete s.branches[p];
+  const snap = JSON.stringify(s), c0 = B.calls();
+  const I = G.capRumorInfo(k), txt = G.capRumorLocText(k), lines = G.capRumorMapLines(p), pins = G.capRumorPins();
+  check(B.calls() === c0 && JSON.stringify(s) === snap, '화면 읽기는 상태·Math.random 을 건드리지 않는다');
+  check(I && I.p === p && !I.own && !I.contact && I.can && I.cost === G.branchCost(p), `소재지 정보 ${JSON.stringify(I)}`);
+  check(txt === `${P} · 지부 없음`, `카드 📍 줄: 지부 없음 (${txt})`);
+  check(lines.length === 1 && lines[0].startsWith(`소문: ${name(k)}`) && /이곳에 머문다 — 지부를 열면 다음 날 찾아옴$/.test(lines[0]), `지도 줄 (${lines[0]})`);
+  check(eq(pins, [p]), `📍 (${pins})`);
+  s.branches[p] = true;
+  check(G.capRumorLocText(k) === `${P} · 지부 있음 — 내일 찾아옴` && eq(G.capRumorPins(), []) && /연락이 닿아 내일 찾아옴$/.test(G.capRumorMapLines(p)[0]), `지부 있음 (${G.capRumorLocText(k)})`);
+  s.captains.runesmith.status = 'pursuing';
+  check(/지부 있음 — 차례 대기$/.test(G.capRumorLocText(k)) && /차례가 되면 찾아옴$/.test(G.capRumorMapLines(p)[0]), `영입 중인 대장이 있으면 차례 대기 (${G.capRumorLocText(k)})`);
+  s.captains.runesmith.status = 'joined';
+  delete s.branches[p];
+  // 막힌 영지: 같은 지역 다른 영지에 「이웃」 줄, 지부를 열면 연락 닿음
+  const o = G.owner(p), reg = V(B, `PROVINCES.${p}.region`);
+  const q = V(B, 'PROVINCE_KEYS').find((x) => x !== p && V(B, `PROVINCES.${x}.region`) === reg && G.owner(x) !== o && G.canBranch(x));
+  if (!V(B, `FACTIONS.${o}.neutral`) && q && reg !== V(B, `PROVINCES[homeProvince()].region`)) {
+    s.factions[o].standing = -5;
+    check(/지부 불가\(소유 세력 평판 0 미만\) — 같은 지역 .+ 지부도 됨$/.test(G.capRumorLocText(k)), `막힘 카드 줄 (${G.capRumorLocText(k)})`);
+    check(/지금은 지부 불가/.test(G.capRumorMapLines(p)[0]) && /같은 지역 .+에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 다음 날 찾아옴$/.test(G.capRumorMapLines(q)[0] || ''), `막힘 지도 줄 (${G.capRumorMapLines(q)[0]})`);
+    s.branches[q] = true;
+    check(/· 연락 닿음 — 내일 찾아옴$/.test(G.capRumorLocText(k)) && eq(G.capRumorPins(), []), `같은 지역 지부로 연락 (${G.capRumorLocText(k)})`);
+    delete s.branches[q]; s.factions[o].standing = 10;
+  } else check(false, `막힘 줄 시험 대장을 찾지 못함 (${k})`);
+  // 연락 → 차례 일지는 「지부로 연락이 닿았습니다」
+  s.branches[p] = true; s.captains.runesmith.status = 'pursuing';
+  const un = force(G, { [k]: 'ok', runesmith: null });
+  day(G, 12); G.checkCaptains(); un();
+  check(cs.met === 12 && cs.wait === 12 && logOn(G, new RegExp(`${name(k)}에게 길드 지부로 연락이 닿았습니다 — `), 12), '연락 뒤 차례 일지');
+  check(G.capRumorInfo(k) === null && G.capRumorLocText(k) === '', '연락 뒤에는 소재지 줄 없음 (차례 줄)');
+  // 끈 판: 화면 읽기는 모두 비어 있다
+  const Off = basic({ rumor: false });
+  check(Off.G.capRumorInfo('windhunter') === null && eq(Off.G.capRumorPins(), []) && eq(Off.G.capRumorMapLines(p), []), '끈 판: 소문 화면 없음');
 }
 
 console.log(`cap_rumor_test: ${checks - fails}/${checks} ok`);
