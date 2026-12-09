@@ -2387,6 +2387,8 @@ const UI = (() => {
       tip.id = 'tap-tip';
       tip.setAttribute('role', 'tooltip');
       tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
+      // Q88: 말풍선을 눌러도 초점이 「?」 단추를 떠나지 않게 — 떠나면 아래 focusout 이 click 전에 말풍선을 지워 click 이 오지 않는다
+      tip.addEventListener('mousedown', (e) => e.preventDefault());
       anchor = n;
       if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', tip.id); }
       document.body.append(tip);
@@ -2441,7 +2443,15 @@ const UI = (() => {
     }
     function onClick(e) {
       if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
-      if (tip && tip.contains(e.target)) { hide(); e.preventDefault(); e.stopPropagation(); return; }
+      if (tip && tip.contains(e.target)) {
+        // Q88: 말풍선이 그 아래 출격 카드(.pick)를 가렸으면, 닫고 그 카드를 고른다. 단추·링크·보호 단추(.guard)·「?」 에는 넘기지 않는다
+        const pt = isTouchClick(e) && lastPt ? lastPt : (e.detail ? { x: e.clientX, y: e.clientY } : null);
+        hide(); e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        const u = pt && document.elementFromPoint(pt.x, pt.y), card = u && u.closest && u.closest('.pick');
+        if (card && !card.classList.contains('guard') && card.getAttribute('aria-disabled') !== 'true'
+          && !u.closest('button, a[href], input, select, textarea, summary, .guard, .tip-q')) card.click();
+        return;
+      }
       if (tip && !(anchor && anchor.contains(e.target))) hide();   // 마우스 click 은 touchstart 가 없으므로 바깥 누르기는 여기서 닫는다
       // Q82: 「?」 표시 — 손가락이든 마우스든 말풍선만 열고(다시 누르면 닫힘), 둘러싼 카드의 고르기·열기는 일어나지 않는다
       const mark = markOf(e.target);
