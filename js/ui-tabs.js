@@ -22,7 +22,7 @@
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
           : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
       el('span', { class: 'mtags' },
-        m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: `부상 ${Math.ceil(m.injury)}일` }) : null,
+        m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: Game.injuryBackDay(m) ? `부상 · ${Game.injuryBackDay(m)}일차 복귀` : `부상 ${Math.ceil(m.injury)}일` }) : null,   // L14: 상세·출격 창과 같은 복귀 예정일
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
         (Game.canPromote(m) || Game.canMaster(m)) && m.status !== 'quest' ? el('span', { class: 'tag tag-promo', text: Game.canMaster(m) ? '최상급 승급 가능' : '승급 가능' })
           : !cap && Game.atCap(m) && (m.hcls ? !!Game.heroNextCap(m) : Game.classTier(m) < 2) ? el('span', { class: 'tag tag-promo', text: m.hcls ? '상한 — 이야기 필요' : '상한 도달' }) : null,

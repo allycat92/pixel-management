@@ -4065,6 +4065,26 @@ const Battle = (() => {
     turnMemo.set(spec, res);
     return res;
   }
+  // Q91: 이미 센(또는 끝까지 본) 판의 전환점 — 세지 않고 읽기만. 아직이면 undefined
+  const turnKnown = (spec) => (spec && turnMemo.has(spec) ? turnMemo.get(spec) : undefined);
+  // Q91: turning 과 같은 셈을 나눠서 — run(ms) 는 그만큼 틱을 돌리고 멈춘다 (끝나면 결과, 아직이면 undefined). 보고 창이 먼저 그려지고 그사이 터치를 받게.
+  //  틱 순서·상태는 turning 과 똑같고(전투 상태는 이 판 st 에만 있고 난수도 st 의 것), 끝나면 같은 기억(turnMemo)에 넣는다
+  function turningLater(spec) {
+    let st = null, w = null;
+    return {
+      run(ms) {
+        if (!spec) return null;
+        if (turnMemo.has(spec)) return turnMemo.get(spec);
+        if (!st) { st = begin(spec); w = watchTurn(st); }
+        const until = performance.now() + ms;
+        while (!st.over) { step(st); w.after(); if (performance.now() >= until) break; }
+        if (!st.over) return undefined;
+        const res = w.result();
+        turnMemo.set(spec, res);
+        return res;
+      },
+    };
+  }
   // 소식 줄의 글 (표시만): 혼자인 무리·보스가 쓰러지면 「이름의 대장이 쓰러졌다!」 대신 「이름이 쓰러졌다!」 (Q78 — 단독 보스 고룡 이그니스).
   // 보스 무리는 이름이 곧 보스 이름이다 (js/muster.js). 전투가 남긴 소식(st.events)은 그대로 두고 보일 때만 바꾼다
   function captainNews(st, e) {
@@ -4402,5 +4422,5 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, last: () => lastSt };
+  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt };
 })();
