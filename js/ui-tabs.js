@@ -759,6 +759,8 @@
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
               : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
+          // Q89 F6: 전투 판도 적대 영지 보정(권장 ×1.2 → 적 편성)이 실제로 붙는다 — 숫자 없이 사유만
+          (() => { const ow = Game.owner(c.province); return ow && FACTIONS[ow] && Game.effectiveReq(c) > c.req ? el('div', { class: 'bad small', text: `${FACTIONS[ow].name} 평판 −50 이하 영지: 적이 더 강합니다.` }) : null; })(),
           dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
           deathWarning(c),
           us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,

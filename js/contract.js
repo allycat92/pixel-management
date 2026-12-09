@@ -723,7 +723,7 @@ Object.assign(Game, {
       if (lootRoll() < mods.loot) {
         const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), mission.lootTier || this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
-        report.notes.push(`전리품: 「${it.name}」 획득`);   // L9 E7: 의뢰 종류와 무관한 확률 전리품
+        report.notes.push(`전리품: 「${it.name}」 획득`);   // L9 E7: 의뢰 종류와 무관한 확률 전리품 (지역 보스·영웅 고유 보상은 따로)
       }
     } else if (fought) {
       // 전투 모드: 무찌른 적 전력만큼 보수를 받는다 (실패 10% + 비율 × 0.5, 대참사는 비율 몫만). 패배 뒤 한 주는 탈주가 없다
@@ -1295,10 +1295,10 @@ Object.assign(Game, {
       s.contracts.unshift(c);
       if (!s.bossSeen) s.bossSeen = {};
       if (s.bossSeen[p] == null) s.bossSeen[p] = s.day;   // 처음 나온 날 (기록만)
-      this.log(`재앙 출현! 「${PROVINCES[p].name}」에 「${b.name}」${josa(b.name, '이', '가')} 나타났습니다.`, 'event');
+      this.log(`지역 보스 출현! 「${PROVINCES[p].name}」에 「${b.name}」${josa(b.name, '이', '가')} 나타났습니다.`, 'event');
       const lines = [[null, b.intro]];
       if (pr.have < pr.need) lines.push([null, '소문이 길드까지 흘러들었습니다.']);
-      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `재앙 출현: ${b.name}`, lines, foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
+      s.pendingReports.push({ special: 'notice', enemy: b.enemy, title: `지역 보스 출현: ${b.name}`, lines, foot: '의뢰 목록에 토벌 의뢰가 올라왔습니다. 마감은 없습니다.' });
     });
   },
 

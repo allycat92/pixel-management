@@ -1429,11 +1429,11 @@ const UI = (() => {
       el('div', { class: 'starter-choices' }, cards)), true);
   }
 
-  // 지역 보스 출현 공지 (Game.checkBosses, js/contract.js — 제목 「재앙 출현: <이름>」)면 그 BOSSES 키(= 영지 id), 아니면 null.
+  // 지역 보스 출현 공지 (Game.checkBosses, js/contract.js — 제목 「지역 보스 출현: <이름>」, 옛 저장은 「재앙 출현: <이름>」)면 그 BOSSES 키(= 영지 id), 아니면 null.
   // 큰 재앙 대두(세력 재앙)·토벌 공지는 해당 없음
   function bossRiseKey(r) {
     if (!r || r.special !== 'notice' || !r.enemy || typeof BOSSES === 'undefined') return null;
-    return Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy && r.title === `재앙 출현: ${BOSSES[k].name}`) || null;
+    return Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy && (r.title === `지역 보스 출현: ${BOSSES[k].name}` || r.title === `재앙 출현: ${BOSSES[k].name}`)) || null;
   }
   // Q67: 지역 보스 공지의 칩·설명 (세력인 큰 재앙과 구별 — 세력 탭 봉인 안내와 같은 말). 지역 보스는 그 지방의 토벌 의뢰 하나뿐 — 땅을 차지하거나 번지지 않는다
   // (js/contract.js checkBosses·defeatBoss: 보스는 의뢰를 올리고 이기면 사라질 뿐), 토벌 의뢰는 마감 없음 (STORY_EXPIRES)
@@ -1462,7 +1462,7 @@ const UI = (() => {
     };
     openModal(el('div', { class: 'dialog boss-rise' },
       el('div', { class: 'dialog-kicker small' }, el('span', { class: 'chip warn', text: '지역 보스' })),   // Q67
-      el('div', { class: 'dialog-title', text: `재앙 출현: 지역 보스 ${items.length}마리` }),
+      el('div', { class: 'dialog-title', text: `지역 보스 출현: ${items.length}마리` }),
       el('p', { class: 'small muted', text: '여러 지역에서 같은 날 재앙급 괴물이 나타났습니다. 큰 재앙(세력)과 달리 저마다 한 영지에만 자리 잡은 우두머리입니다. 다른 땅으로 번지지 않습니다. 토벌 의뢰는 마감이 없습니다.' }),   // Q67
       el('div', { class: 'boss-rise-list' }, rows),
       el('div', { class: 'dialog-foot small', text: `의뢰 목록에 토벌 의뢰 ${items.length}건이 올라왔습니다. 마감은 없습니다.` }),
@@ -1541,7 +1541,7 @@ const UI = (() => {
     const h = r.hero && HEROES[r.hero];
     const calKey = r.enemy && Object.keys(FACTIONS).find((f) => FACTIONS[f].calamity && FACTIONS[f].leader === r.enemy);
     const regionBossKey = r.enemy && !calKey && typeof BOSSES !== 'undefined' ? Object.keys(BOSSES).find((k) => BOSSES[k].enemy === r.enemy) : null;
-    // Q67: 지역 보스 출현 공지 (엔진 제목은 「재앙 출현: X」 그대로 — bossRiseKey 가 제목을 본다): 제목 위에 「지역 보스」 칩·지방, 세계 재앙과 다른 점 한 줄
+    // Q67: 지역 보스 출현 공지 (엔진 제목 「지역 보스 출현: X」, 옛 저장 「재앙 출현: X」 — bossRiseKey 가 제목을 본다): 제목 위에 「지역 보스」 칩·지방, 세계 재앙과 다른 점 한 줄
     const bossRise = bossRiseKey(r);
     // 재앙 대두는 하나의 공지다. 옛 저장도 사건 설명과 목표를 한 화면에 띄운다.
     const riseNotice = r.special === 'notice' && calKey && r.art === `rise_${calKey}`;
