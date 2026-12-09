@@ -405,6 +405,23 @@ Object.assign(Game, {
     if (CC.ult) u.ult = { key, pow: 1 };
     return u;
   },
+  // Q89 F6: 적대 영지 보정(effectiveReq ×1.2)이 전투 판 적 편성에 실제로 닿는가 — 출격 창 「적이 더 강합니다」 안내용.
+  //  사왕 결전(kingsSpec)은 고정 값으로 짜고, 세력 결전 무게(champApply)의 수도 결전·길드 주도(레벨 바닥이 올라갈 때)는 적 병사를 다시 만들어 ×1.2 가 사라진다
+  hostileFoes(c) {
+    if (!(this.effectiveReq(c) > c.req)) return false;
+    if (!this.battleMode()) return true;
+    if (c.kings) return false;
+    const cp = c.campaign;
+    if (cp && cp.champ) {
+      if (cp.capital) return false;
+      if (cp.lead) {
+        const sc = Stats.scale(c, this.effectiveReq(c), true, this.starTab());
+        const S = RANKS.findIndex((x) => x.name === 'S');
+        if (Math.max(sc.lv, Stats.KN.CHAMP_LV[this.rankIndex() >= S ? 1 : 0]) > sc.lv) return false;
+      }
+    }
+    return true;
+  },
   champApply(c, groups, sc, seed, GROUP_MAX) {
     const cp = c.campaign, KN = Stats.KN, r = Stats.rng(Stats.mix(seed, 0xc4a));
     const roster = this.champRoster(cp, r);
