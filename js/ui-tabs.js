@@ -173,7 +173,7 @@
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
-          el('button', { class: 'btn small guard', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          el('button', { class: 'btn small guard renew-btn', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
           // L13: 재계약이 막힌 까닭을 화면에 (Game.renewCompany 와 같은 조건: 충성도 30 · 금화)
           c.loyalty < 30 ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `충성도 30 이상 필요 (지금 ${c.loyalty})` })
             : s.gold < Game.renewCost(c) ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `금화 부족 (보유 ${s.gold})` }) : null,
@@ -400,7 +400,7 @@
         // 예상 전황(압도~무모)은 보이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」): 난이도 ★ 와 권장 인원을 보고 용병단 전력은 플레이어가 판단한다
         Game.battleMode() ? dispatchNote(c, free.length, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
-        el('div', { text: `권장 ${c.size}명 · 기본 ${c.days}일` }),
+        el('div', { text: `권장 ${c.size}명 · 기본 소요 ${c.days}일` }),
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
       effectPreview(c),
       deathWarning(c),
@@ -457,6 +457,11 @@
         : `${head} (이길 때만)`;
     });
     return [...now, ...then];
+  }
+  // Q96: 파견 창의 실제 소요 — 카드의 「기본 소요」에 편성·세력 혜택·1일 하한을 더한 값과 귀환 날짜 (js/contract.js dispatch returnDay = day + contractDays)
+  function tripText(c, us) {
+    const d = Game.contractDays(c, us);
+    return `총 소요 ${d}일 · ${Game.state.day + d}일차 귀환 예정`;
   }
   // 파견 창: 이 출격이 셀 영입 시험 (소요 days 일 — 고른 용병단의 Game.contractDays, 아직 없으면 카드의 c.days)
   // Q79: 시험 중인 대장마다 셈에 드는지 — 넓힌 시험 1(relaxOnly, 게시판 칩에서는 뺌)도 여기서는 「셈」으로 보인다. 안 들면 「셈 안 됨」과 짧은 까닭 (trialMissWhy)
@@ -780,7 +785,7 @@
         summary.replaceChildren(...[
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
-              el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · 소요 ${Game.contractDays(c, us)}일` }))
+              el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
               : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           // Q89 F6: 전투 판도 적대 영지 보정(권장 ×1.2 → 적 편성)이 붙는다 — 숫자 없이 사유만. 사왕 결전·세력 결전 무게의 수도/주도 결전은 닿지 않아 빼고 (Game.hostileFoes)
@@ -805,7 +810,7 @@
       summary.replaceChildren(...[
         el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` })),
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
-        us.length ? el('div', { class: 'small muted', text: `소요 ${Game.contractDays(c, us)}일` })
+        us.length ? el('div', { class: 'small muted', text: tripText(c, us) })
           : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
         us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
@@ -901,7 +906,7 @@
         ...Game.capRumorMapLines(p).map((t) => el('div', { class: 'small warn cap-rumor-line', text: `📍 ${t}` })),
         // CR (Q95): 막힌 소문 영지 — 지금 지부를 열 수 있는 영지로 (같은 지역 먼저, 지역 전체가 막혔으면 이웃 지역 — Game.capBranchAlt)
         ...Game.capRumorAltsAt(p).map((q) => el('button', { class: 'btn small cap-alt', type: 'button', onclick: () => UI.nav.province(q) }, `${PROVINCES[q].name} 보기 ▶`)),
-        s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 이 영지 의뢰가 더 자주 등장 · 새 의뢰 소요 −1일(최소 1) · 금화 보수 +10%')
+        s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 이 영지 의뢰가 더 자주 등장 · 새 의뢰 기본 소요 −1일(최소 1일) · 금화 보수 +10%')
           : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
             uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
@@ -1602,7 +1607,9 @@
     const dp = Game.daysToPayday();
     root.append(el('div', { class: 'panel-head mt scout-head' },
       el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
-      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${dp}일 뒤 · 성장률은 범위(띠)로 보입니다` })));
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${dp}일 뒤` })));
+    // Q96-9: 주간 목록 갱신과 각 후보의 기한을 한 줄로 잇는다 (띠 = 성장률 범위)
+    root.append(el('p', { class: 'small muted scout-week-note', text: `본거지 주간 목록은 다음 정산 때 갱신됩니다(${dp}일 뒤). 각 후보는 카드의 기한까지만 머뭅니다. 띠는 가능한 성장률 범위입니다.` }));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
     // (P2) ★ 특별 카드 (§4.6 ⑩ — 카드 순서 ★ 특별 → 경쟁 → 스태프 → 지원자): 갈림길 맞이하기 · 이번 주 영웅·소문 대장 소식 · 소문을 쫓는 중 한 줄
     const special = scoutSpecialBlock();

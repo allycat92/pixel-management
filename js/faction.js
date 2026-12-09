@@ -446,13 +446,16 @@ Object.assign(Game, {
     alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
     s.contracts = s.contracts.filter((c) => !c.campaign);
     // L16: 대동맹은 일반 세력 사이의 전쟁만 거둔다 — 반란·재해 전쟁은 남는다 (위 filter). 이 재앙을 따르는 반란은 아래에서 재앙에 합류하므로 남는 셈에서 뺀다
-    const kept = s.wars.some((w) => !w.calamity && !(w.rebel && [w.a, w.b].some((x) => FACTIONS[x] && FACTIONS[x].follows === key)));
-    this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 일반 세력 간 전쟁은 멈추고 대동맹을 맺습니다.${kept ? ' 진행 중인 반란·재해 전쟁은 남습니다.' : ''}`, 'world');
+    // Q96: 남는 반란과 재해 전쟁을 따로 센다 — 남는 쪽만 적는다 (문장만 분기, 순서·전쟁 목록은 그대로)
+    const keptRebel = s.wars.some((w) => !w.calamity && w.rebel && ![w.a, w.b].some((x) => FACTIONS[x] && FACTIONS[x].follows === key));
+    const keptScourge = s.wars.some((w) => !w.calamity && w.scourge && !w.rebel);
+    const keptText = keptRebel && keptScourge ? ' 진행 중인 반란 진압과 재해 전쟁은 계속됩니다.' : keptRebel ? ' 진행 중인 반란 진압은 계속됩니다.' : keptScourge ? ' 진행 중인 재해 전쟁은 계속됩니다.' : '';
+    this.log(`☠ ${F.name} 대두! ${F.leader}${josa(F.leader, '이', '가')} 대륙 전체에 전쟁을 선포했습니다. 일반 세력 간 전쟁은 멈추고 대동맹을 맺습니다.${keptText}`, 'world');
     // 그림이 아직 없는 재앙(출시 전 release B)은 대두를 글로만 띄운다 (rules.rollout)
     // 용의 맹약이 산의 문(둘째 수호 세력) 쪽에서 깨졌으면 대두 글에 맹약을 적지 않는다 (SPOILERS.md 4 — gate.rise)
     const gate = opt.seal.gate && opt.seal.keepers.indexOf(opt.by) > 0;
     s.pendingReports.push({ special: 'notice', enemy: F.leader, art: F.release === 'B' ? null : `rise_${key}`, title: `${F.name} 대두`, lines: [[null, gate ? opt.seal.gate.rise : F.rise]],
-      foot: `모든 세력이 ${F.name}${josa(F.name, '과', '와')} 전쟁에 들어갑니다. ${F.name}${josa(F.name, '이', '가')} 영지 ${this.darknessAt()}곳을 차지하면 대륙은 암흑시대에 빠집니다. 최종 결전으로 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리세요.` });
+      foot: `모든 세력이 ${F.name}${josa(F.name, '과', '와')} 전쟁에 들어갑니다. ${F.name}${josa(F.name, '이', '가')} 영지 ${this.darknessAt()}곳을 차지하면 대륙은 암흑시대에 빠집니다. 최종 결전으로 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리세요. 길드가 계속 활동하는 동안에는 지역 보스를 모두 토벌해 전설의 길드를 달성할 수도 있습니다.` });   // Q96-10: 대두 뒤에도 지역 보스 토벌 → 전설 (js/contract.js 보스 토벌)
     // 이 재앙을 따르는 추종 세력의 반란은 재앙에 합류한다 (반군의 중심 영지와 쥐고 있던 수도가 재앙의 것이 된다 — endRebellion). 대두 소식 다음에
     Object.values(s.rebellions || {}).forEach((rb) => { if (!rb.end && FACTIONS[rb.cult].follows === key) this.endRebellion(rb, 'joined'); });
     // foes: 그날 by 와 싸우던 세력, cause: by 가 몰린 원인 (cornerDaily — 'rebels' | 'war'), fell: by 를 멸망시킨 쪽 (봉인의 속삭임 결판, tbJudge)
@@ -1964,7 +1967,7 @@ Object.assign(Game, {
     const R = this.lmRegionName(PROVINCES[l.province].region), TN = (ts) => (ts || []).map((t) => (QUEST_TYPES[t] || {}).name || t).join('·');
     const where = g.scope === 'isles' ? '섬' : g.terrain ? TERRAIN[g.terrain].name : R;
     const out = [];
-    if (g.travel) out.push(`${where} 의뢰 이동 ${g.travel}일`);
+    if (g.travel) out.push(`${where} 새 의뢰 기본 소요 ${g.travel}일(최소 1일)`);   // Q96: 카드를 만들 때 기본값만 줄인다 (js/contract.js travelDays)
     if (g.heal) out.push(`본거지·지부가 가까우면 부상 회복 +${g.heal}%`);
     if (g.xp) out.push(`${where} 의뢰 경험치 +${g.xp}%`);
     if (g.recruitLevel) out.push(`${R}에 본거지·지부가 있으면 숙련병 레벨 +${g.recruitLevel}`);
@@ -2412,7 +2415,7 @@ Object.assign(Game, {
     const first = Object.keys(s.captains || {}).find((k) => met.includes(k)), when = met.length ? this.capComeWhen('내일', first) : '';
     const come = met.length < 2 ? `${when} 찾아옵니다.` : `${when === '내일' ? '내일부터' : /다음 날$/.test(when) ? `${when}부터` : when} 한 명씩 차례대로 찾아옵니다.`;
     // CR: 상태는 바꾸지 않는다 — 연락(cs.met)·방문은 다음 날 checkCaptains
-    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 이동이 빨라집니다. (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
+    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 새 의뢰의 기본 소요가 1일 줄어듭니다(최소 1일). (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
     this.saveManagement();
   },
 });

@@ -349,8 +349,8 @@ s.pendingReports = [];
   check(eq(GR, ['견습', '숙련', '명인']) && eq(V(B, 'SCOUT_RULES.staff.wage'), [50, 200, 550]) && [0, 1, 2].map((g) => G.staffFeeOf(g)).join() === '200,800,2200', '등급·주급 50/200/550·계약금 ×4');
   check(eq(V(B, 'SCOUT_RULES.staff.live'), LIVE), '(P2) 효과 7역 모두');
   const tx = [G.staffText('trainer', 1), G.staffText('trainer', 0, 1), G.staffText('medic', 2), G.staffText('secretary', 0), G.staffText('clerk', 0, 1), G.staffText('clerk', 2)];
-  check(eq(tx, ['천장 아래 대원(대장 제외) 훈련 경험치 +20%', '천장 아래 대원(대장 제외) 훈련 경험치 +10~20%', '부상 회복 +45% · 출격 피로 −12% (의무실과 합쳐 최대 50%)',
-    '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 스태프 후보 카드·스카우트·수배 지원자 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 띠 한 칸 좁게', '주간 지원자 +2명 · 띠 한 칸 좁게 · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
+  check(eq(tx, ['천장 아래 대원(대장 제외) 훈련 경험치 +20%', '천장 아래 대원(대장 제외) 훈련 경험치 +10~20%', '매일 기본 부상 회복 +0.45일(의무실과 더한 뒤 다른 보정 적용) · 출격 피로 −12% (의무실과 합쳐 최대 50%)',
+    '새 얼굴 결속도 −6 → −4 · 창설 결속도 20 → 25 · 스태프 후보 카드·스카우트·수배 지원자 남은 날 +1일', '주간 지원자 +1명 · 숙련부터 본거지 지원자 성장률 띠 한 칸 좁게(최소 두 글자)', '주간 지원자 +2명 · 본거지 지원자 성장률 띠 한 칸 좁게(최소 두 글자) · 숙련병 스카우트 +1명']), `효과 글 ${JSON.stringify(tx)}`);
   check(G.staffText('secretary', 0, 1) === '새 얼굴 결속도 −6 → −4~−2 · 창설 결속도 20 → 25~30 · 스태프 후보 카드·스카우트·수배 지원자 남은 날 +1~2일' && G.staffText('secretary', 2).startsWith('새 얼굴 결속도 −6 → 0 · 창설 결속도 20 → 35'),
     `비서 글: 화면 이름 「결속도」·기준값 (${G.staffText('secretary', 0, 1)})`);
 
@@ -371,7 +371,7 @@ s.pendingReports = [];
     noRandom(Bs, () => 0, 'warm');
     Gs.refreshMarket();
     check(ss.market.length === 4, '사무실 4단계 → 시장 4곳');
-    check(/외부 용병단 시장 4곳/.test(V(Bs, 'FACILITIES.barracks.desc(4)')) && !/시장/.test(V(Bs, 'FACILITIES.tavern.desc(5)')), '스카우팅 판: 시장 줄은 사무실 설명에만');
+    check(/외부 용병단 시장 최대 4곳/.test(V(Bs, 'FACILITIES.barracks.desc(4)')) && !/시장/.test(V(Bs, 'FACILITIES.tavern.desc(5)')), '스카우팅 판: 시장 줄은 사무실 설명에만');
     Object.assign(ss.facilities, f0);
   }
   // 카드: 랭크 E+ 본거지 주간 1장, 시설 0단계 역할은 안 나옴, 같은 주 다시 불러도 같은 카드
