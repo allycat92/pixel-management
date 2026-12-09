@@ -498,6 +498,12 @@ body.has-nudge #app { padding-bottom: 80px; }
 .tier-text-1 { color: #d1c4b2; } .tier-text-2 { color: #eef3f7; } .tier-text-3 { color: #7fd6e8; }
 .tier-text-4 { color: #d0b2f5; } .tier-text-5 { color: #f4cc56; font-weight: bold; }
 .item-row .item-name { font-weight: bold; }
+/* Q81: 장비 줄의 단련·판매(구입·해제·장착)는 한 묶음. 넓은 화면은 예전처럼 한 줄 (묶음 간격 = 줄 간격 12px).
+   좁은 화면은 이름·능력치 칸에 최소폭(7.5em — 9em이면 360에서 보통 줄의 판매 버튼까지 내려감)을 주어, 모자라면 묶음째 아랫줄 오른쪽으로 내린다 (390–414 상점 전설 장비 이름 칸 3px → 줄 하나 전체) */
+.item-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; margin-left: auto; }
+@media (max-width: 640px) {
+  .item-row > .grow { min-width: 7.5em; }
+}
 .item-row.tier-5 { border-color: var(--line-brass); }
 .item-icon {
   display: grid; place-items: center; width: 42px; height: 42px; flex: none;
@@ -760,6 +766,12 @@ body.has-nudge #app { padding-bottom: 80px; }
 .q-rescue { background: #2e6b7a; } .q-warDefense { background: #3d5a9c; } .q-envoy { background: #2e8a8a; } .q-battle { background: #c58f1e; color: #1b1420; }
 
 .dispatch .pick { align-items: center; }
+/* Q81: 좁은 화면 출격 카드 — 용병단 이름·출격 가능·빠진 단원 칸에 최소폭, 오른쪽 전력(「5명 · 평균 Lv · 전력」)은 모자라면 아랫줄 오른쪽으로 */
+@media (max-width: 640px) {
+  .dispatch .pick { flex-wrap: wrap; row-gap: 2px; }
+  .dispatch .pick > .grow { min-width: 11em; }
+  .dispatch .pick > .power { margin-left: auto; }
+}
 .member-pick { margin: 6px 0; }
 .mchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; border: 2px solid var(--line); background: #241b29; cursor: pointer; font-size: 12px; opacity: 0.5; }
 .mchip.on { opacity: 1; border-color: var(--gold); }
@@ -1075,6 +1087,12 @@ h2 > .mini.standee { vertical-align: -12px; }
   .kb-name { font-size: 12px; }
   .gather-cols { grid-template-columns: 1fr; }
   .gather-card .event-art { max-height: 150px; }
+}
+/* Q81: 맞설 상대가 없는 줄(간부 없는 용병단 · 부전승/쓰러뜨린 간부)은 좁은 화면에서 꼬리 글을 이름 아래 줄로 (결과 줄의 .kb-tail 2 / -1 과 같은 규칙).
+   360 보고서 「늑대 이빨 용병단」 이름 28px·4줄, 파견 창 대진표 간부 이름 0–1px(414 27px·4줄, 430 43px·3줄) 이던 것 */
+@media (max-width: 480px) {
+  .kb-row.solo { grid-template-columns: 18px minmax(0, 1fr); }
+  .kb-row.solo .kb-tail { grid-column: 2 / -1; }
 }
 /* 전투 창 단추가 넷(이어 보기의 「모두 건너뛰기」)이면 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 */
 .battle .modal-actions { flex-wrap: wrap; }

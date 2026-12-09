@@ -883,14 +883,14 @@ const UI = (() => {
       el('p', { class: 'muted small', text: `힘 ${Game.eff(m, 'str')} · 민첩 ${Game.eff(m, 'dex')} · 지력 ${Game.eff(m, 'int')} · 체력 ${Game.eff(m, 'maxHp')} (장비 포함)` }));
     // 영웅 전용 장비 (영웅 개편 판): 넷째 칸 — 해제·교체 없음, 단련만 (전용 옵션 한 줄)
     if (m.equip.sig) {
-      const cur = m.equip.sig, R = Game.heroRewards(m);
+      const cur = m.equip.sig, R = Game.heroRewards(m), rb = refineButton(cur, () => openEquip(m.id));
       body.append(el('h3', { text: SLOT_NAMES.sig }));
       body.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur.tier}`, text: cur.name }),
           el('div', { class: 'small muted', text: bonusText(cur.bonus) }),
           R && R.opt ? el('div', { class: 'small good', text: `전용 옵션 「${R.opt.name}」: ${R.opt.desc}` }) : null),
-        refineButton(cur, () => openEquip(m.id))));
+        rb ? el('div', { class: 'item-actions' }, rb) : null));
     }
     ['weapon', 'armor', 'trinket'].forEach((slot) => {
       const cur = m.equip[slot];
@@ -900,8 +900,9 @@ const UI = (() => {
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null, text: cur ? cur.name : '장착 안 함' }),
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null),
-        cur ? refineButton(cur, () => openEquip(m.id)) : null,
-        cur ? el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } }) : null));
+        cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
+          refineButton(cur, () => openEquip(m.id)),
+          el('button', { class: 'btn small', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
       options.forEach((it) => {
@@ -915,7 +916,8 @@ const UI = (() => {
             el('div', { class: `item-name tier-text-${it.tier}` }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
-          el('button', { class: 'btn small primary', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } })));
+          el('div', { class: 'item-actions' },
+            el('button', { class: 'btn small primary', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
       });
     });
     body.append(el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '뒤로', onclick: () => openMerc(m.id) })));

@@ -1572,15 +1572,17 @@
 
   // ───────── 상점 ─────────
   // extra: 판매 버튼 앞에 둘 요소 (창고의 단련 버튼)
+  // Q81: 단련·판매(구입)는 .item-actions 한 묶음 — 좁은 화면에서 이름 칸(최소폭)이 모자라면 묶음째 아랫줄 오른쪽으로 (css .item-actions)
   function itemRow(it, price, label, onClick, disabled, extra) {
     return el('div', { class: `row item-row tier-${it.tier}` },
       el('div', { class: 'item-icon' }, itemIcon(it.base, it.tier, 3)),
       el('div', { class: 'grow' },
         el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan' }, factionFlag(it.loan, 1), ' 대여') : null),
         el('div', { class: 'small' }, el('span', { class: 'muted', text: `${SLOT_NAMES[it.slot]} · ` }), bonusText(it.bonus))),
-      extra || null,
-      it.loan ? el('span', { class: 'small muted', text: '판매 불가' })
-        : el('button', { class: 'btn small', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`));
+      el('div', { class: 'item-actions' },
+        extra || null,
+        it.loan ? el('span', { class: 'small muted', text: '판매 불가' })
+          : el('button', { class: 'btn small', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`)));
   }
 
   T.shop = (root) => {
@@ -1590,7 +1592,8 @@
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상 3일 즉시 회복 · 보유 ${s.herbs}개` })),
-      el('button', { class: 'btn small', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`))));
+      el('div', { class: 'item-actions' },
+        el('button', { class: 'btn small', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`)))));
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
       const price = Game.shopPrice(it);
