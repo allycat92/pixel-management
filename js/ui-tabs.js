@@ -2,7 +2,7 @@
 'use strict';
 
 (() => {
-  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingsRow, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies } = UI.h;
+  const { el, icon, uiIcon, renderRichText, itemIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingsRow, mini, chipFace, bonusText, signed, companyFlag, factionFlag, factionTag, condTags, mercCard, showK, refineButton, refineTip, contractReadyCompanies, brLines, capDeskHelp } = UI.h;
   const T = UI.tabs;
   // 전투 판정 모드에서만 쓴다: 전투 화면의 피해 숫자와 같은 눈금(×showK)으로 (표시 전용)
   const combatStats = ({ hp, atk, def }) => { const k = showK(); return `전투 체력 ${Math.round(hp * k)} · 공격 ${Math.round(atk * k)} · 방어 ${Math.round(def * k)}`; };
@@ -1231,11 +1231,15 @@
     else {
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '접수대 — 대원 모집' }),
-      el('span', { class: 'muted small', text: s.unitRule === 2
-        ? `대원은 뽑을 때 성장률(0–120, 등급 F~S — 60 이 평균, 대장·영웅은 100 이상 성능대로 보장)과 범용 특성 1~3개(긍정 24·특화 12·부정 24종 — 마우스를 올리면 효과)가 정해지는 용병입니다 (아래 능력치는 성장률 60 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
+      // L6: 문장마다 줄을 나눈다 (UI.h.brLines). 특성 효과는 단원 상세 창의 글 (mercCard traitFx — 폰에는 title 이 없다)
+      el('span', { class: 'muted small' }, brLines(s.unitRule === 2
+        ? ['대원은 뽑을 때 성장률과 범용 특성이 정해지는 용병입니다.', '성장률은 0–120이고, 등급은 F~S입니다. 60이 평균이며, 대장·영웅은 100 이상 성능대로 보장됩니다.',
+          '범용 특성은 1~3개입니다(긍정 24·특화 12·부정 24종). 특성의 효과는 단원을 눌러 여는 상세 창에 적혀 있습니다(마우스를 특성에 올려도 보입니다).',
+          '아래 능력치는 성장률 60 기준입니다.', '직업을 골라 뽑고, 승급하면서 역할을 정하세요.', `숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`]
         : s.unitRule
-        ? `대원은 뽑을 때 자질(E~S — 기초 능력치·성장률 ×0.8~×1.25)과 성격 특성이 정해지는 용병입니다 (아래 능력치는 자질 C 기준). 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`
-        : `대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).` })));
+        ? ['대원은 뽑을 때 자질과 성격 특성이 정해지는 용병입니다.', '자질은 E~S이고, 기초 능력치와 성장률에 ×0.8~×1.25가 곱해집니다.', '아래 능력치는 자질 C 기준입니다.',
+          '직업을 골라 뽑고, 승급하면서 역할을 정하세요.', `숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`]
+        : [`대원은 능력치 편차가 없는 범용 용병입니다. 직업을 골라 뽑고, 승급하면서 역할을 정하세요. 숙련병 레벨은 접수대 단계와 길드 등급에 따라 오릅니다 (현재 레벨 ${vl}).`]))));
     root.append(el('div', { class: 'unit-grid' }, Object.entries(CLASSES).map(([cls, C]) => {
       const lv1 = { ...C.base, maxHp: C.base.hp };
       const costN = Game.unitHireCost(cls, false), costV = Game.unitHireCost(cls, true);
@@ -1268,7 +1272,7 @@
     // 특별 용병과 세력 정예
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '접수대 — 특별 용병 · 세력 정예' }),
-      el('span', { class: 'muted small', text: `특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다 · 침상 ${Game.bedsUsed()}/${Game.capacity()}` }),
+      el('span', { class: 'muted small' }, brLines(['특별 용병은 고유 직업을 가진 대원입니다. 영입하면 이야기가 시작되고, 장을 마칠수록 대장 못지않게 강해집니다.', `침상 ${Game.bedsUsed()}/${Game.capacity()}`])),
       // (P2) 스카우팅 판: 자격을 얻었지만 아직 소문을 못 찾은 영웅 수 (이름은 숨김 — 보고서가 찾으면 금테 줄)
       s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 보고서마다 나올 수 있고, 늦어도 ${Game.heroPityDays()}일 뒤엔 주간 목록에 옵니다.` }) : null));
     const grid = el('div', { class: 'grid' });
@@ -1293,8 +1297,8 @@
     const joined = Object.values(s.captains || {}).filter((c) => c.status === 'joined').length;
     const capHead = el('div', { class: 'panel-head cap-head' },   // Q67: cap-head — 「접수대에서 대장 보기 ▶」 (기본 판)
       el('h2', { text: `용병대장 (합류 ${joined}명)` }),
-      el('span', { class: 'muted small', text: `대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다. 대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다. ${Game.capTrialOn() ? '찾아온 대장은 영입 시험을 냅니다 — 시험 조건에 맞는 보통 의뢰(게시판의 「시험」 표시)를 이기고 돌아오면 다음 시험, 마지막 시험을 통과한 날 바로 합류합니다 (보수·명성은 보통 의뢰 그대로). 마지막 시험 앞의 시험이 넓혀지면 표시가 없는 보통 의뢰도 모두 셉니다 (그 시험이 열리기 전에 나간 출격은 빼고). 맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.'
-        : Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다 (출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.'} 한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다리고, 그동안 기한은 멈춥니다.` }));
+      // L6: 메뉴 「플레이 방법」 대장 줄보다 짧게 (UI.h.capDeskHelp — 한 대장씩 줄은 메뉴와 같은 CAP_SLOT_HELP). 스카우팅 판은 이 span 하나를 cap-fold 로 옮긴다 (capHead.lastChild)
+      el('span', { class: 'muted small' }, brLines(capDeskHelp())));
     if (!s.scoutRule) { root.append(capHead); root.append(captainRoster()); return; }
     // 스카우팅 판: 대장 현황판(탭 길이의 약 80%)을 기본으로 접어 지원자가 첫 화면에 들어오게 한다 (§4.6 ⑥). 펼친 상태는 다시 그려도 유지
     // Q73: 「진행 n명」은 한 대장씩 규칙과 어긋나 읽혔다 — 영입 중(pursuing)·과제(아직 이루지 못한 challenge)·대기(cs.wait)를 따로 센다. 0 인 칸은 뺀다
@@ -1450,7 +1454,9 @@
     const lv = Game.scoutLevel(), cap = Game.scoutSiteCap(), used = Game.scoutSitesUsed(), allSites = Game.scoutSites();
     root.append(el('div', { class: 'panel-head mt' },
       el('h2', { text: '숙련병 스카우트' }),
-      el('span', { class: 'muted small', text: `거점 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (길드 등급 S는 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}곳)` : ''} · 거점마다 주 1번 · 숙련 지원자 레벨은 가장 강한 직속 용병단 대원 평균보다 ${Game.facT().training.ceilGap + SCOUT_RULES.lvGap}레벨 이상 낮음(최소 Lv.2 · 실제 값은 아래 거점 카드) · ${Game.scoutKeep() + 1}일 머묾(도착일 포함)` })));
+      el('span', { class: 'muted small' }, brLines([`거점 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (길드 등급 S는 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}곳)` : ''} · 거점마다 주 1번`,
+        `숙련 지원자 레벨은 가장 강한 직속 용병단 대원 평균보다 ${Game.facT().training.ceilGap + SCOUT_RULES.lvGap}레벨 이상 낮습니다(최소 Lv.2). 실제 값은 아래 거점 카드에 있습니다.`,
+        `지원자는 ${Game.scoutKeep() + 1}일 머뭅니다(도착일 포함).`]))));
     const sendRow = (site) => {
       const job = Game.scoutPending(site), sent = site === 'hunt' ? Game.scoutHuntedThisWeek() : Game.scoutSentThisWeek(site);
       const hunt = site === 'hunt', I = Game.scoutSiteInfo(site), stop = !hunt && I.door === 'stop';
