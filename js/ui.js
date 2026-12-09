@@ -2172,17 +2172,57 @@ const UI = (() => {
             () => { toast(Game.dropBackup(b.key) ? '보관한 옛 저장을 지웠습니다.' : '지우지 못했습니다.'); }) })))));
   }
 
-  // Q73: 영입 자리 (한 번에 한 대장 — js/captains.js capQueue) 한 줄. 기다리는 대장의 기한은 처음 이룬 날에 멈춘다 (cs.wait). 기본 판·스카우팅 판 모두
-  const CAP_SLOT_HELP = '한 번에 한 대장만 영입을 진행합니다 — 다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다리고, 그동안 기한은 멈춥니다.';
+  // L6: 도움말 글을 줄(문장 묶음)마다 나눠 <br> 로 잇는다 — 글은 글자 마디로만 넣는다 (innerHTML 없음). 메뉴 「플레이 방법」·접수대 머리글이 같이 쓴다
+  const brLines = (lines) => lines.filter((t) => t).flatMap((t, i) => (i ? [el('br'), t] : [t]));
+  // Q73: 영입 자리 (한 번에 한 대장 — js/captains.js capQueue) 줄. 기다리는 대장의 기한은 처음 이룬 날에 멈춘다 (cs.wait). 기본 판·스카우팅 판, 메뉴·접수대 「용병대장」 머리글 모두
+  const CAP_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '다른 대장은 과제를 이뤄도 앞 대장의 영입이 끝날 때까지 기다립니다. 그동안 기한은 멈춥니다.'];
   // Q73: 기본 판(영입 의뢰)의 대장 줄 — 스카우팅 판에서 영입 시험·영입 이야기를 끈 판도 같은 길 (js/captains.js capVisit)
-  const capBasicHelp = () => `용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아오고, 그 뒤 영입 의뢰를 완수하면 합류합니다. ${CAP_SLOT_HELP}`;
-  // Q69: 메뉴 「플레이 방법」의 스카우팅 판 줄 [지원자, 대장]. 대장 줄은 그 판의 영입 방식(영입 시험 / 영입 이야기 / 영입 의뢰)에 맞춘다
+  const capBasicHelp = () => ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다. 그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
+  // L6: 영입 시험의 넓힘 (SCOUT_RULES.capEvent.relax — 단계가 열린 뒤 relax 일, 귀환일로 봄 · js/captains.js capTrialFits). null 이거나 match 'any' 면 넓힘이 없다
+  const capRelaxDays = () => { const E = SCOUT_RULES.capEvent; return E.relax != null && (E.match || 'regionOrType') !== 'any' ? E.relax : null; };
+  // L6: 마지막 시험의 ★ 조건 (출격 때 굳힌 길드 기준 ★ + test.star). test.noDown 은 전투 결과 조건이라 scoutHelpText 의 따로 줄
+  const capLastStar = () => { const t = SCOUT_RULES.capEvent.test || {}; return `길드 기준 ★${t.star ? `+${t.star}` : ''} 이상`; };
+  // L6: 후반 영입 과제 대장의 마지막 시험 승리 수 (need.late[1]) — 다른 시험이 모두 1건이 아니면 괄호를 뺀다, 1건이면 줄을 뺀다
+  function capNeedLine() {
+    const need = SCOUT_RULES.capEvent.need || {}, late = need.late || need.mid1 || [1, 1];
+    if (!(late[1] > 1)) return null;
+    const ones = late[0] === 1 && Object.entries(need).every(([k, v]) => k === 'late' || (v[0] === 1 && v[1] === 1));
+    return `후반 영입 과제 대장의 마지막 시험은 승리 ${late[1]}건이 필요합니다${ones ? '(다른 시험은 1건)' : ''}.`;
+  }
+  // Q69: 메뉴 「플레이 방법」의 스카우팅 판 줄 [지원자, 대장] (줄마다 문장 배열). 대장 줄은 그 판의 영입 방식(영입 시험 / 영입 이야기 / 영입 의뢰)에 맞춘다
+  // L6: 영입 시험 규칙은 js/captains.js capTrialFits (보통 의뢰·출격일·★·맞음·넓힘) · capTrialHit (넓힌 시험 1 은 칩 없음) · capTrialClear/capTrialPass (갈림길·시험 받기) 그대로
   function scoutHelpText() {
-    const recruit = '스카우팅 판: 지원자는 정산(7일)마다 접수대에 찾아오고, 「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다. 성장률은 범위(띠)로, 숨은 특성은 「?」로 보이며 뒷조사하면 드러납니다. 지원자는 정해진 날까지만 머뭅니다.';
+    const recruit = ['스카우팅 판에서는 지원자가 정산(7일)마다 접수대에 찾아옵니다.', '「다시 수소문」으로 신병을, 「숙련병 스카우트」로 며칠 뒤 숙련 지원자를 더 부를 수 있습니다.',
+      '지원자의 성장률은 범위(띠)로, 숨은 특성은 「?」로 보입니다. 뒷조사하면 드러납니다.', '지원자는 정해진 날까지만 머뭅니다.'];
+    const rumor = ['용병대장은 영입 과제의 조건을 모두 동시에 충족하면 찾아옵니다.', '소문 대장은 스카우트가 소문을 찾아야 찾아옵니다.'];
+    const relax = capRelaxDays(), star = capLastStar();
     const cap = Game.capTrialOn()
-      ? `용병대장은 대장마다 영입 과제를 모두 동시에 충족하면 찾아옵니다(소문 대장은 스카우트가 소문을 찾아야 합니다). 찾아온 대장은 영입 시험을 냅니다 — 시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어가고, 마지막 시험을 통과한 날 합류합니다. 조건에 맞는 의뢰에는 게시판에 「시험」 표시가 붙지만, 마지막 시험 앞의 시험이 넓혀지면 표시가 없는 보통 의뢰도 모두 셉니다(그 시험이 열리기 전에 나간 출격은 세지 않습니다). 맞수 대장이 함께 시험 중이거나 차례를 기다리고 있으면 접수대의 갈림길에서 한 명만 맞이합니다. ${CAP_SLOT_HELP}`
-      : Game.capEventOn() ? `용병대장은 영입 과제를 모두 동시에 충족하면 찾아오고(소문 대장은 스카우트가 소문을 찾아야 합니다), 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음). 맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다. ${CAP_SLOT_HELP}` : capBasicHelp();
+      ? [...rumor, '찾아온 대장은 영입 시험을 냅니다. 시험 조건에 맞는 보통 의뢰에는 게시판에 「시험」 표시가 붙습니다.',
+        '그 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. 마지막 시험을 통과하면 그날 합류합니다.',
+        ...(relax != null ? [`시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다. 넓혀졌는지는 용병단이 돌아온 날로 봅니다.`,
+          '마지막 시험 앞의 시험이 넓혀지면 어느 보통 의뢰든 셉니다. 이때는 게시판에 「시험」 표시가 붙지 않습니다.',
+          `마지막 시험은 넓혀져도 ${star}인 보통 의뢰만 셉니다. 셀 수 있는 의뢰에는 「시험」 표시가 붙습니다.`]
+          : [`마지막 시험은 ${star}인 보통 의뢰만 셉니다.`]),
+        (SCOUT_RULES.capEvent.test || {}).noDown ? '마지막 시험은 한 명도 쓰러지지 않고 이겨야 셉니다.' : null,
+        '시험마다 그 시험이 열린 날부터 보낸 출격만 셉니다.', capNeedLine(),
+        '맞수 대장이 함께 시험 중이거나 차례를 기다리면 접수대의 갈림길에서 한 명을 고릅니다.',
+        '마지막 시험을 통과했을 때 차례를 기다리는 맞수가 있으면 다른 길도 있습니다.', '그 대장을 맞이하는 대신 보내고 맞수의 시험을 받을 수 있습니다. 보낸 대장은 떠납니다.',
+        ...CAP_SLOT_HELP]
+      : Game.capEventOn() ? [...rumor, '그 뒤 며칠에 걸친 영입 이야기 끝에 합류합니다(출격 없음).', '맞수 대장이 함께 이야기 중이면 접수대의 갈림길에서 한 명만 맞이합니다.', ...CAP_SLOT_HELP]
+      : capBasicHelp();
     return [recruit, cap];
+  }
+  // L6: 접수대 「용병대장」 머리글 (메뉴 대장 줄보다 짧게 — ★·승리 수·출격일은 대장 카드(capTrialText·n/n)와 게시판 칩이 보여 준다)
+  function capDeskHelp() {
+    const head = ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.'];
+    if (Game.capTrialOn()) {
+      const relax = capRelaxDays();
+      return [...head, '찾아온 대장은 영입 시험을 냅니다.', '시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. 마지막 시험을 통과하면 그날 바로 합류합니다.',
+        relax != null ? `시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다.` : null,
+        '맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.', '차례를 기다리는 맞수가 있으면 통과한 대장을 보내고 맞수의 시험을 받을 수도 있습니다.',
+        ...CAP_SLOT_HELP];
+    }
+    return [...head, Game.capEventOn() ? '그 뒤 며칠에 걸쳐 영입 이야기가 이어지고 합류합니다(출격 없음).' : '그 뒤 영입 의뢰를 완수하면 합류합니다.', ...CAP_SLOT_HELP];
   }
 
   function openMenu() {
@@ -2214,18 +2254,28 @@ const UI = (() => {
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       el('div', { class: 'help' },
         el('h3', { text: '플레이 방법' }),
+        // L6: 처음 하는 사람이 위에서 아래로 — 고용·배속·의뢰·출격·귀환·주급이 앞, 세력·영지·결전·대장이 뒤 (스카우팅 판은 지원자 줄이 고용 바로 뒤)
         el('ul', {},
-          el('li', { text: '당신은 길드 운영자입니다. 단원을 고용해 직속 용병단에 배속하고, 부족한 전력은 외부 용병단과 계약해 채우세요.' }),
-          el('li', { text: '용병단은 소수 정예입니다: 용병단 = 대장 1 + 부관 1 + 대원 3. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
-          el('li', { text: '의뢰는 용병단 단위로 맡깁니다. 의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.' }),
-          el('li', { text: '의뢰 결과에 따라 영지의 장악도가 바뀌고, 전쟁 중이면 영지가 다른 세력에게 넘어갑니다. 세계는 길드가 개입하지 않아도 움직입니다.' }),
+          el('li', {}, brLines(['당신은 길드 운영자입니다. 접수대에서 단원을 고용하고, 직속 용병단에 배속하세요.', '전력이 모자라면 외부 용병단과 계약해 채울 수 있습니다.'])),
+          // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트)
+          s.scoutRule ? el('li', {}, brLines(scoutHelpText()[0])) : null,
+          // 용병단 = 대장 1 + 부관 1 + 대원 3 이 자리 수 (js/company.js companySize — 다 채우지 않아도 출격할 수 있다). 사무실은 용병단 수만 (maxCompanies)
+          el('li', { text: '용병단 하나에는 용병대장 1명, 부관 1명, 대원 3명까지 모두 5명이 설 수 있습니다. 사무실을 증축하면 직속 용병단을 더 둘 수 있습니다.' }),
+          // L6: 단추 이름은 화면 그대로 (Q71: 카드 「출격 준비」 → 창 「출격!」)
+          el('li', {}, brLines(['의뢰는 용병단 단위로 맡깁니다. 의뢰 카드의 「출격 준비」를 누르고 용병단을 고른 뒤 「출격!」을 누르세요.', '용병단이 귀환하면 결과가 보고됩니다.',
+            '의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.'])),
+          // 유지비 = 외부 용병단 (js/company.js weeklyUpkeepTotal). 스카우팅 판 스태프 주급도 같은 정산 (js/game.js paydayTotal · staffPayday). 파산선: 전투 판정 -max(300, 한 주 단원 주급) · 예전 확률 판정 -300 (js/game.js)
+          el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
+            battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금화가 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
+          // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
+          battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
+            '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.', '용병대장은 쓰러져도 전사하지 않습니다.'])) : null,
+          el('li', { text: '세력 평판이 높으면 그 세력이 혜택을 줍니다. 적대 세력은 의뢰를 끊고 보복합니다.' }),
+          el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
           // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
           el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
-          // Q69: 스카우팅 판의 영입 흐름 (접수대 탭 글과 같은 사실 — js/scout.js 주간 지원자·다시 수소문·숙련병 스카우트, js/captains.js 영입 시험 §6.4.2)
-          s.scoutRule ? scoutHelpText().map((t) => el('li', { text: t })) : el('li', { text: capBasicHelp() }),   // Q73: 기본 판도 한 대장씩 영입 줄
-          battle ? el('li', { text: '쓰러진 단원은 그 전투에서 더 싸우지 못하며, 전투가 끝난 뒤 부상으로 쉬어야 할 수 있습니다. 일반 의뢰에서는 전사하지 않지만, 보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 그 전투에서 쓰러진 단원은 전사할 수 있습니다.' }) : null,
-          el('li', { text: '평판이 높은 세력은 혜택을 주고, 적대 세력은 의뢰를 끊고 보복합니다.' }),
-          el('li', { text: battle ? '7일마다 주급과 계약 유지비를 냅니다. 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' : '7일마다 주급과 계약 유지비를 냅니다. 금화가 -300 아래로 떨어지면 파산합니다. 스페이스바로 다음 날로 넘어갑니다.' }))),
+          // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
+          el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())))),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
@@ -2233,7 +2283,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp },
     openModal, closeModal, confirmBox, openMerc,
     nav, nudgeReserve,   // Q67
   };
