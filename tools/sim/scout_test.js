@@ -1796,7 +1796,7 @@ s.pendingReports = [];
   // 손잡이 기본값 · 기본판(스카우팅 아님)도 소문 판
   const Bd = boot({ rumor: true });
   const CR = V(Bd, 'CAP_RUMOR');
-  check(CR.on === true && CR.p === 0.5 && CR.pity === 3 && CR.perDay === 1, `CAP_RUMOR 기본값 ${JSON.stringify(CR)}`);
+  check(CR.on === true && CR.p === 0.75 && CR.pity === 3 && CR.perDay === 1, `CAP_RUMOR 기본값 ${JSON.stringify(CR)}`);
   Bd.G.newGame('battle');
   check(Bd.G.state.capRumor === 1 && !Bd.G.state.scoutRule, '기본판 새 게임: s.capRumor = 1');
   check(!boot({}).ctx.Game.capRumorRulesOn(), '이 파일의 옛 절은 소문 끔 (CAPRUMOR_KNOBS {on:false})');

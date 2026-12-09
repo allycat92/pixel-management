@@ -1195,6 +1195,7 @@ Object.assign(Game, {
     while (heroes.length < 1 + R.lieutenants && pool.length) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], cs = s.captains[k];
       cs.was = cs.status; cs.status = 'foe';
+      delete cs.quiet;   // CR: 소문 전에 소리 없이 떠난 대장도 부장으로 이름이 알려졌다 — 다시 숨기지 않는다 (js/captains.js capHidden)
       heroes.push({ kind: 'lt', cap: k, name: CAPTAINS[k].name, status: 'active' });
     }
     Object.assign(tb, { day: s.day, f, seal: seal.key, gate, power: R.power, boosts: 0, allies: this.tbNeighbours(f), heroes, end: null,
@@ -1353,7 +1354,8 @@ Object.assign(Game, {
     // 도박꾼 셈 기준점: 소문 전에 나갔던 대장은 돌아온 날부터 센다. 과제 중에 나갔던 대장은 원래 기준점 그대로 (그 사이 성공도 셈 — 손해 없음)
     if (st === 'challenge' && (cs.gb === null || cs.was === 'locked')) cs.gb = this.gambleBase();
     // CR: 소문 판 — 돌아온 대장은 숨은 과제 (조건 채움·소문·연락 표시를 지운다. 옛 저장의 cs.known 은 그대로 — 옛 규칙)
-    if (st === 'challenge' && s.capRumor) ['ready', 'rumor', 'loc', 'met', 'rw', 'rp'].forEach((f) => { delete cs[f]; });
+    if (st === 'challenge' && s.capRumor) ['ready', 'rumor', 'loc', 'met', 'rw', 'rp', 'rs'].forEach((f) => { delete cs[f]; });
+    delete cs.quiet;   // CR: 부장으로 이름이 알려진 대장은 소문 전 떠남(cs.quiet)으로 다시 숨기지 않는다
     delete cs.was;
     delete cs.wait;   // 영입 차례(js/captains.js 영입 자리)는 남기지 않는다 — 돌아온 날부터 과제를 다시 이룬다
   },

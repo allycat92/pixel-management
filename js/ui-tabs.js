@@ -1218,7 +1218,7 @@
     // CR: 대장 소문 — 소문은 났지만 아직 연락이 닿지 않은 대장 (📍 소재지·지부 상태·「지도에서 보기」), 굳은 과제 (조건 줄 대신 달성일·떠날 수 있는 줄만)
     const ri = Game.capRumorInfo(key), frozen = Game.capFrozen(cs);
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : '소재지에 지부를 열면 다음 날 찾아옴'}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `소재지에 지부를 열면 다음 날 찾아옴${ri.queue ? ' (차례가 되면)' : ''}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
       pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
         : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',

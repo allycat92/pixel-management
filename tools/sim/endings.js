@@ -700,7 +700,7 @@ const U = {
     const FN = ['capRumorRoll', 'capRumorFound', 'capRumorStep', 'capContact', 'capRumorScoutRoll', 'capRumorInfo', 'capRumorMapLines', 'capRumorPins'];
     const game = (script, scoutBot, watch) => {
       let G = null, ctx = null, calls = 0;
-      const st = { rnd: {}, met: [], perDay: {} };
+      const st = { rnd: {}, met: [], perDay: {}, cardLeak: [] };
       const r = run(1000, 200, 'all', { script, scoutBot, resolve: 'roll',
         onDay(g) {
           const s = g.state, home = V(ctx, 'homeProvince()');
@@ -709,6 +709,15 @@ const U = {
             // 연락한 날: 그 영지 자체의 지부·본거지였나 (아니면 막힌 영지의 같은 지역 — 판정은 엔진 검사 tools/sim/cap_rumor_test.js 7절)
             if (cs.met === s.day && !st.met.some((m) => m.k === k)) st.met.push({ k, day: s.day, own: !!s.branches[cs.loc] || cs.loc === home });
           });
+          // CR 검토: 보이는 대장 카드의 조건 줄(맞수 줄 포함)·떠남 까닭에 그날 숨은 대장의 이름이 없다 (5일마다 — 읽기만)
+          if (watch && s.day % 5 === 0) {
+            const hid = Object.keys(s.captains).filter((k) => g.capHidden(k)).map((k) => [k, V(ctx, `CAPTAINS.${k}.name`)]);
+            Object.entries(s.captains).forEach(([k, cs]) => {
+              if (g.capHidden(k)) return;
+              const txt = (cs.status === 'challenge' ? (g.challengeOf(k) || { conds: [] }).conds.map((c) => c.text).join(' ') : '') + ' ' + (cs.why || '');
+              hid.forEach(([h, n]) => { if (h !== k && txt.includes(n)) st.cardLeak.push(`${k}>${h}@${s.day}`); });
+            });
+          }
         },
         onStart(g, c) {
           G = g; ctx = c;
@@ -743,6 +752,7 @@ const U = {
         s.log.forEach((l) => { if (l.day < first && re.test(String(l.text))) leak.push(`${k}@${l.day}`); });
       });
       check(!leak.length, `captain-rumor ${tag}: no captain name in the log before its rumour`, leak.slice(0, 6).join(' '));
+      check(!A.st.cardLeak.length, `captain-rumor ${tag}: no hidden captain name on a visible card (conditions, rival line) or in cs.why`, A.st.cardLeak.slice(0, 6).join(' '));
       const B2 = game(script, bot, false);
       check(JSON.stringify(B2.r) === JSON.stringify(A.r), `captain-rumor ${tag}: same seed twice, same game`);
       out.push(`${tag}: came ${came.length} · rumour days ${Object.keys(A.st.perDay).length} · bot branches ${(A.r.capRumor.branch || []).length} · contact at own province ${A.st.met.filter((m) => m.own).length}/${A.st.met.length}`);

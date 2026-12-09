@@ -224,7 +224,11 @@ Object.assign(Game, {
       case 'apart': {
         const rivals = cd.rivals || this.factionCaptains(cd.f).filter((k) => k !== key);
         const caps = s.captains || {}, by = rivals.find((k) => caps[k] && caps[k].status === 'joined');
-        const name = this.apartText(rivals), fac = cd.f ? `${FACTIONS[cd.f].short} 편 대장 ` : '';
+        // CR: 소문 판은 소문 전 맞수(capHidden — 숨은 과제·아직 열리지 않은 시기)의 이름을 적지 않고 수만 (주인 12-09 결정 2). 떠남 판정(by)은 전체 목록 그대로
+        // 「부족 연합 편 대장 가운데 아직 소문 없는 3명과 …」 · 「… 카토, 그리고 아직 소문 없는 2명과 …」 · 세력 없는 줄은 「아직 소문 없는 대장 n명」
+        const shown = rivals.filter((k) => !this.capHidden(k)), nHid = rivals.length - shown.length;
+        const hid = !nHid ? '' : `${shown.length ? '그리고 ' : cd.f ? '가운데 ' : ''}아직 소문 없는 ${cd.f ? '' : '대장 '}${nHid}명`;
+        const name = [this.apartText(shown), hid].filter(Boolean).join(', '), fac = cd.f ? `${FACTIONS[cd.f].short} 편 대장 ` : '';
         return by ? { ok: false, dead: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (${CAPTAINS[by].name} 합류함)` }
           : { ok: true, text: `${fac}${name}${josa(name, '과', '와')} 동시 영입 불가 (먼저 합류한 쪽만)` };
       }
@@ -403,7 +407,7 @@ Object.assign(Game, {
     cs.status = 'lost';
     cs.why = ch.conds.find((c) => c.dead).text;
     delete cs.wait;
-    if (quiet) { cs.quiet = 1; return; }
+    if (quiet) { cs.quiet = 1; return; }   // cs.quiet 은 이름이 드러나면 지운다 (부장으로 뽑힘 — js/faction.js fireTiebreak·tbRestoreCaptain)
     this.log(`${CAPTAINS[key].title} ${CAPTAINS[key].name}의 영입 과제를 이룰 수 없게 되었습니다. (${cs.why})`, 'bad');
   },
 
@@ -1110,6 +1114,18 @@ Object.assign(Game, {
     return order.filter((k) => { const cs = caps[k]; return cs && cs.status === 'challenge' && !cs.known && cs.rumor != null && cs.met == null && cs.wait == null; })
       .sort((a, b) => caps[a].rumor - caps[b].rumor || order.indexOf(a) - order.indexOf(b));
   },
+  // 오늘 판정(checkCaptains)에서 찾아올 대장이 있나 (스카우트 소문은 checkCaptains 보다 먼저 돈다 — js/scout.js capRumorScoutRoll 이 같은 날 방문과 겹치지 않게):
+  // 소문 대장의 연락(어제까지 난 소문 + 지부·본거지), 옛 규칙 대장(cs.known · 끈 판)의 과제 달성. 자리·차례는 capRumorSlot 이 따로 본다
+  capVisitDue() {
+    const s = this.state, caps = s.captains || {};
+    return Object.keys(caps).some((k) => {
+      const cs = caps[k];
+      if (cs.status !== 'challenge' || cs.wait != null) return false;
+      if (this.capRumorOn() && !cs.known) return cs.met != null || (cs.rumor != null && cs.rumor < s.day && this.capContact(k));
+      const ch = this.challengeOf(k);
+      return !!ch && ch.ok;
+    });
+  },
   capRumorsToday() { const s = this.state; return Object.values(s.captains || {}).filter((cs) => cs.rumor === s.day).length; },
   // 소문이 날 수 있는 날: 영입 중인 대장(속삭임 끊기 포함)·차례를 기다리는 대장이 없고, 오늘 영입이 끝나지 않았음
   // (주인 12-08 「영입이 진행중일 때 다른 대장이 등장할 일 없게」 — 소문도 새 대장의 등장). capRumorFree: 거기에 오늘 소문이 perDay 개 미만
@@ -1124,9 +1140,12 @@ Object.assign(Game, {
     list.forEach((k) => { caps[k].rw = (caps[k].rw || 0) + 1; });
     if (this.capRumorsToday() >= (CAP_RUMOR.perDay || 1)) return null;
     const all = Object.keys(CAPTAINS), due = list.find((k) => caps[k].rw >= CAP_RUMOR.pity);
-    const k = due || list.find((x) => Stats.rng(Stats.mix(s.unitSalt || 1, CAP_RUMOR_SALT, s.day, all.indexOf(x)))() < CAP_RUMOR.p);
+    const k = due || list.find((x) => Stats.rng(Stats.mix(this.capRumorSalt(), CAP_RUMOR_SALT, s.day, all.indexOf(x)))() < CAP_RUMOR.p);
     return k ? this.capRumorFound(k, due ? 'pity' : 'roll') : null;
   },
+  // CR: 소문 주사위의 판 소금 — 개성화 판은 s.unitSalt, 그 밖의 판은 새 게임 때 적은 s.capSalt (unitSaltSeed — 첫날 상태의 해시, 세계 난수 없음).
+  // 둘 다 없는 저장은 불러올 때 capRumorMigrate 가 적는다 (1 로 두면 모든 기본 판의 같은 날·같은 대장 굴림이 같아진다)
+  capRumorSalt() { const s = this.state; return s.unitSalt || s.capSalt || 1; },
   capRumorLoc(key) { const ch = (CAPTAINS[key].chapters || [])[0]; return ch && PROVINCES[ch.province] ? ch.province : homeProvince(); },
   // 공통 틀 (주인 12-09 결정 4): 「<지방>(<지역>)에 <칭호> <이름>이(가) 머문다는 소문이 들려옵니다.」
   capRumorText(key) {
@@ -1139,19 +1158,26 @@ Object.assign(Game, {
     const why = this.canBranchWhy(p), reg = this.lmRegionName(PROVINCES[p].region);
     const tail = `다음 날 ${nm} 찾아옵니다 (영입 중인 대장이 있으면 차례를 기다림).`;
     if (this.capContact(key)) return this.state.branches[p] || p === homeProvince() ? `그곳에는 이미 길드 ${this.state.branches[p] ? '지부' : '본거지'}가 있어, ${tail}`
+      : this.capRegionShut(PROVINCES[p].region) ? `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없어 (${this.capBlockText(why)}) 길드 본거지로 연락이 닿아, ${tail}`
       : `지금은 그 영지에 지부를 세울 수 없지만 (${this.capBlockText(why)}) 같은 지역(${reg})의 길드 지부·본거지로 연락이 닿아, ${tail}`;
     if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. 연락이 닿은 다음 날 ${nm} 찾아옵니다.`;
     return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) 다음 날 ${nm} 길드를 찾아옵니다.`;
   },
   capBlockedWhy(why) { return why === 'standing' || why === 'war' || why === 'calamity'; },
   capBlockText(why) { return { standing: '소유 세력 평판 0 미만', war: '전면전 상대의 영지', calamity: '재앙 세력의 영지' }[why] || ''; },
-  // 연락이 닿는가: 그 지방의 지부·본거지, 또는 그 지방이 막혀 있는 동안(평판 0 미만·전면전·재앙 — canBranchWhy) 같은 지역의 지부·본거지 (주인 12-09 결정 3)
+  // 연락이 닿는가: 그 지방의 지부·본거지, 또는 그 지방이 막혀 있는 동안(평판 0 미만·전면전·재앙 — canBranchWhy) 같은 지역의 지부·본거지 (주인 12-09 결정 3).
+  // 그 지역 어디에도 지부를 세울 수 없고 지부·본거지도 없으면 (한 세력이 지역을 다 쥐었는데 평판 0 미만 — 「배신자 길드」는 끝까지 -30 등) 그동안은 본거지로 닿는다
+  // (검토 12-09: 영영 찾아오지 못하는 대장이 생겼다 — 주인 확인 거리)
   capContact(key) {
     const s = this.state, cs = s.captains && s.captains[key], p = cs && cs.loc;
     if (!p || !PROVINCES[p]) return false;
     if (s.branches[p] || p === homeProvince()) return true;
-    return this.capBlockedWhy(this.canBranchWhy(p)) && this.capRegionBase(PROVINCES[p].region);
+    if (!this.capBlockedWhy(this.canBranchWhy(p))) return false;
+    const reg = PROVINCES[p].region;
+    return this.capRegionBase(reg) || this.capRegionShut(reg);
   },
+  // 그 지역의 어느 영지에도 지금 지부를 세울 수 없다 (canBranch — 등급·평판·전면전·재앙). 지부·본거지가 있는 지역은 capRegionBase 가 먼저 본다
+  capRegionShut(reg) { return !PROVINCE_KEYS.some((q) => PROVINCES[q].region === reg && this.canBranch(q)); },
   capRegionBase(reg) {
     const s = this.state;
     return PROVINCES[homeProvince()].region === reg || Object.keys(s.branches || {}).some((q) => s.branches[q] && PROVINCES[q] && PROVINCES[q].region === reg);
@@ -1180,6 +1206,7 @@ Object.assign(Game, {
   // 영입 중·대기·합류·떠남은 그대로. 그 뒤 열리는 시기는 소문 규칙 (s.capRumor = 1). SAVE_VERSION 은 그대로
   capRumorMigrate() {
     const s = this.state;
+    if (s && !s.unitSalt && s.capSalt == null && (s.capRumor || (this.capRumorRulesOn() && s.captains))) s.capSalt = this.unitSaltSeed();   // CR: 판 소금 (capRumorSalt)
     if (!this.capRumorRulesOn() || !s || s.capRumor || !s.captains) return;
     Object.values(s.captains).forEach((cs) => {
       if (cs.status === 'challenge' || (cs.status === 'foe' && cs.was === 'challenge')) cs.known = 1;
@@ -1194,7 +1221,8 @@ Object.assign(Game, {
     if (!this.capRumorOn() || !cs || cs.known || cs.status !== 'challenge' || cs.rumor == null || cs.met != null || cs.wait != null || !PROVINCES[cs.loc]) return null;
     const p = cs.loc, P = PROVINCES[p], why = this.canBranchWhy(p);
     return { key, p, name: P.name, region: this.lmRegionName(P.region), why, blocked: this.capBlockedWhy(why), can: this.canBranch(p), cost: this.branchCost(p),
-      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0 };
+      own: !!s.branches[p] || p === homeProvince(), home: p === homeProvince(), contact: this.capContact(key), queue: this.capBusy().length > 0 || this.capQueue().length > 0,
+      shut: this.capBlockedWhy(why) && !this.capRegionBase(P.region) && this.capRegionShut(P.region) };   // 지역 전체가 막혀 본거지로 닿음 (capContact)
   },
   // 연락이 닿았을 때 언제 오나 (카드·지도 줄): 「내일 찾아옴」 / 「차례 대기」
   capRumorWhen(info) { return info.queue ? '차례 대기' : '내일 찾아옴'; },
@@ -1203,6 +1231,7 @@ Object.assign(Game, {
     const I = this.capRumorInfo(key);
     if (!I) return '';
     if (I.own) return `${I.name} · ${I.home ? '본거지' : '지부'} 있음 — ${this.capRumorWhen(I)}`;
+    if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.region} 어디에도 지부를 세울 수 없어 본거지로 · 연락 닿음 — ${this.capRumorWhen(I)}`;
     if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — 같은 지역 ${I.region} 지부도 됨${I.contact ? ` · 연락 닿음 — ${this.capRumorWhen(I)}` : ''}`;
     if (I.can) return `${I.name} · 지부 없음`;
     return `${I.name} · 아직 지부를 세울 수 없음`;
@@ -1216,7 +1245,7 @@ Object.assign(Game, {
       if (!I) return;
       const nm = `${CAPTAINS[k].name}${josa(CAPTAINS[k].name, '이', '가')}`;
       if (I.p === p) {
-        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — 연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
+        out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${I.region} 어디에도 지부를 세울 수 없어 본거지로 ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
           : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
           : `소문: ${nm} 이곳에 머문다 — 지부를 열면 다음 날 찾아옴${I.queue ? ' (차례가 되면)' : ''}`);
       } else if (I.blocked && !I.contact && PROVINCES[p].region === PROVINCES[I.p].region && this.canBranch(p)) {

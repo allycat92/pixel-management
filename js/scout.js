@@ -897,11 +897,11 @@ Object.assign(Game, {
   // 대륙 수배 hunt — capScoutP 그대로). 하루 굴림과 같은 멈춤(영입 중·차례·영입이 끝난 날)·하루 하나 규칙, 맞은 대장 가운데 맨 앞 한 명. 보장은 하루 굴림(cs.rw)만
   capRumorScoutRoll(src, site, wk) {
     const s = this.state, out = [];
-    if (!this.capRumorFree()) return out;
+    if (!this.capRumorFree() || this.capVisitDue()) return out;   // CR: 오늘 판정에서 찾아올 대장이 있으면 (지부 연락 등) 새 소문을 내지 않는다 — 한 명씩 (12-08)
     const list = this.capRumorWaiting();
     if (!list.length) return out;
     const sid = SCOUT_SITE_ID[site] != null ? SCOUT_SITE_ID[site] : 0, code = SCOUT_SPECIAL.src[src] || 0, all = Object.keys(CAPTAINS);
-    const hit = list.find((k) => { const p = this.capScoutP(k, src, site); return p > 0 && Stats.rng(Stats.mix(s.unitSalt || 1, SCOUT_SPECIAL.cap, code, wk, sid, all.indexOf(k)))() < p; });
+    const hit = list.find((k) => { const p = this.capScoutP(k, src, site); return p > 0 && Stats.rng(Stats.mix(this.capRumorSalt(), SCOUT_SPECIAL.cap, code, wk, sid, all.indexOf(k)))() < p; });
     if (hit) out.push(this.capScoutFound(hit, src, site, false));
     return out;
   },

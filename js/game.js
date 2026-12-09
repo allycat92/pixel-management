@@ -104,6 +104,7 @@ const Game = {
     if (mode === 'battle') this.setResolve('battle');
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
+    if (s.capRumor && !s.unitSalt) s.capSalt = this.unitSaltSeed();   // CR: 대장 소문 주사위의 판 소금 (개성화 판이 아니어도 판마다 다르게 — 세계 난수 없음)
     // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
     if (s.unitRule === 2) units.forEach((m) => {
       const n = this.rollUnitNature(m.id);

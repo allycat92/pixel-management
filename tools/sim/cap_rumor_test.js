@@ -73,7 +73,7 @@ const reports = (G) => G.state.pendingReports;
 {
   const B = basic();
   const R = V(B, 'CAP_RUMOR');
-  check(R.on === true && R.p === 0.5 && R.pity === 3 && R.perDay === 1, `CAP_RUMOR 기본값 (on · p 0.5 · pity 3 · perDay 1) ${JSON.stringify(R)}`);
+  check(R.on === true && R.p === 0.75 && R.pity === 3 && R.perDay === 1, `CAP_RUMOR 기본값 (on · p 0.75 · pity 3 · perDay 1 — CR 검토) ${JSON.stringify(R)}`);
   check(B.G.state.capRumor === 1 && B.G.capRumorOn(), '새 게임은 s.capRumor = 1');
   const Off = basic({ rumor: false });
   check(!('capRumor' in Off.G.state) && !Off.G.capRumorOn(), 'CAPRUMOR_KNOBS {on:false} 새 게임은 s.capRumor 가 없다');
@@ -345,9 +345,9 @@ const reports = (G) => G.state.pendingReports;
     check(lts.length && lts.every((k) => free.includes(k)), `부장은 조건 전·소문 전 대장만 (${lts.join(',')} ⊂ ${free.join(',')})`);
     // 돌아온 대장은 숨은 과제 (조건 표시를 지움)
     const k = lts[0], cs = s.captains[k];
-    cs.was = 'challenge'; cs.ready = 5; cs.rumor = 6; cs.loc = 'royal'; cs.met = 7;
+    cs.was = 'challenge'; cs.ready = 5; cs.rumor = 6; cs.loc = 'royal'; cs.met = 7; cs.rs = 1; cs.quiet = 1;
     G.tbRestoreCaptain(k);
-    check(cs.status === 'challenge' && cs.ready == null && cs.rumor == null && cs.met == null && cs.loc == null && G.capHidden(k), '부장에서 돌아온 대장은 숨은 과제로');
+    check(cs.status === 'challenge' && cs.ready == null && cs.rumor == null && cs.met == null && cs.loc == null && cs.rs == null && cs.quiet == null && G.capHidden(k), '부장에서 돌아온 대장은 숨은 과제로 (rs·quiet 도 지움)');
   }
   // 영입 의뢰: 지부가 있어도 ×1.1 없음 (opts.noBranchPay)
   const seen = [];
@@ -546,6 +546,142 @@ const reports = (G) => G.state.pendingReports;
   // 끈 판: 화면 읽기는 모두 비어 있다
   const Off = basic({ rumor: false });
   check(Off.G.capRumorInfo('windhunter') === null && eq(Off.G.capRumorPins(), []) && eq(Off.G.capRumorMapLines(p), []), '끈 판: 소문 화면 없음');
+}
+
+// ───── 16. CR 검토: 지역 전체가 막힘 (한 세력이 다 쥔 지역 · 배신자 길드 평판 상한) → 본거지로 연락 ─────
+{
+  const B = basic({}, 7, 5), G = B.G, s = G.state, R = V(B, 'CAP_RUMOR');
+  G.checkCaptains();
+  const k = 'dragonslayer', p = V(B, `CAPTAINS.${k}.chapters[0].province`), reg = V(B, `PROVINCES.${p}.region`);
+  const inReg = V(B, 'PROVINCE_KEYS').filter((q) => V(B, `PROVINCES.${q}.region`) === reg);
+  const owners = [...new Set(inReg.map((q) => G.owner(q)))];
+  check(reg !== V(B, 'PROVINCES[homeProvince()].region') && owners.length === 1, `용의 등뼈는 한 세력의 지역 (${reg}: ${owners.join(',')})`);
+  const f = owners[0];
+  s.traitor = { [f]: true };
+  G.changeStanding(f, -200, 0, true);
+  G.changeStanding(f, 500, 0, true);   // 배신자 길드 — 평판은 traitorCap 위로 오르지 않는다
+  check(G.standing(f) < 0 && inReg.every((q) => !G.canBranch(q)), `배신자 상한 평판 ${G.standing(f)} — 지역 어디에도 지부 불가`);
+  check(G.capRegionShut(reg), 'capRegionShut');
+  R.p = 1; R.pity = 99;
+  const un = force(G, { [k]: 'ok' });
+  day(G, 2); G.checkCaptains();
+  day(G, 3); G.checkCaptains();
+  const cs = s.captains[k], rp = reports(G).find((r) => r.captain === k);
+  check(cs.rumor === 3 && rp && /어디에도 지부를 세울 수 없어 .*길드 본거지로 연락이 닿아/.test(rp.foot), `지역 전체 막힘 길잡이 (${rp && rp.foot})`);
+  check(G.capContact(k) && /어디에도 지부를 세울 수 없어 본거지로 · 연락 닿음 — 내일 찾아옴$/.test(G.capRumorLocText(k)) && eq(G.capRumorPins(), []), `카드 📍 줄 (${G.capRumorLocText(k)})`);
+  check(/본거지로 연락이 닿아 내일 찾아옴$/.test(G.capRumorMapLines(p)[0] || ''), `지도 줄 (${G.capRumorMapLines(p)[0]})`);
+  day(G, 4); G.checkCaptains();
+  check(cs.met === 4 && cs.status === 'pursuing', `다음 날 본거지로 연락 → 방문 (${cs.status}, met ${cs.met})`);
+  un();
+  // 지역에 한 곳이라도 지부를 세울 수 있으면 본거지 대체는 없다 (같은 지역 지부 규칙 그대로)
+  const B2 = basic({}, 7, 5), G2 = B2.G, s2 = G2.state;
+  G2.checkCaptains();
+  const c2 = s2.captains[k]; c2.ready = 1; c2.rumor = 2; c2.loc = p;
+  G2.state.factions[f].standing = -5;
+  check(G2.capRegionShut(reg) && G2.capContact(k), '평판 -5 로 지역 전체가 막혀도 본거지로 닿음');
+  G2.state.factions[f].standing = 5;
+  check(!G2.capRegionShut(reg) && !G2.capContact(k), '막힘이 풀리면 그 영지의 지부만');
+}
+
+// ───── 17. CR 검토: 맞수 줄·떠남 까닭에 소문 전 대장 이름이 없다 ─────
+{
+  const B = basic({}, 7, 5), G = B.G, s = G.state;
+  G.checkCaptains();
+  // 맞수 셋 이상을 가진 대장 (교단 편 — 성광 기사)
+  const k = Object.keys(s.captains).find((x) => s.captains[x].status === 'challenge' && G.apartRivals(x).length >= 2 && G.apartRivals(x).some((r) => G.capHidden(r)));
+  check(!!k, `숨은 맞수가 있는 대장 (${k})`);
+  if (k) {
+    const cs = s.captains[k]; cs.ready = 1; cs.rumor = 2; cs.loc = V(B, `CAPTAINS.${k}.chapters[0].province`);
+    const riv = G.apartRivals(k), hid = riv.filter((r) => G.capHidden(r)), hidNames = hid.map((r) => V(B, `CAPTAINS.${r}.name`));
+    const ap = G.challengeOf(k).conds.filter((c) => /동시 영입 불가/.test(c.text)).map((c) => c.text).join(' ');
+    check(ap && !hidNames.some((n) => ap.includes(n)) && new RegExp(`아직 소문 없는 (대장 )?${hid.length}명과 동시 영입 불가`).test(ap), `소문 대장 카드의 맞수 줄 (${ap})`);
+    // 보이는 맞수(소문 난 대장)는 이름 그대로
+    const vis = hid[0], vs = s.captains[vis]; vs.ready = 1; vs.rumor = 2; vs.loc = V(B, `CAPTAINS.${vis}.chapters[0].province`);
+    const ap2 = G.challengeOf(k).conds.filter((c) => /동시 영입 불가/.test(c.text)).map((c) => c.text).join(' ');
+    check(ap2.includes(V(B, `CAPTAINS.${vis}.name`)) && !hidNames.slice(1).some((n) => ap2.includes(n)), `소문 난 맞수는 이름 (${ap2})`);
+    delete vs.ready; delete vs.rumor; delete vs.loc;
+    // 맞수 하나가 합류 → 떠남 까닭·일지에 숨은 맞수 이름이 없다
+    const by = hid[hid.length - 1];
+    s.captains[by].status = 'joined';
+    const L0 = s.log.length;
+    day(G, 20); G.checkCaptains();
+    const rest = hidNames.filter((n) => n !== V(B, `CAPTAINS.${by}.name`));
+    const txt = cs.why + ' ' + s.log.slice(L0).map((l) => l.text).join(' ') + s.log.slice(0, Math.max(0, s.log.length - L0)).filter((l) => l.day === 20).map((l) => l.text).join(' ');
+    check(cs.status === 'lost' && /합류함/.test(cs.why) && !rest.some((n) => txt.includes(n)), `떠남 까닭에 숨은 맞수 이름 없음 (${cs.why})`);
+  }
+  // 끈 판: 글 그대로 (이름 모두)
+  const Off = basic({ rumor: false }, 7, 5);
+  Off.G.checkCaptains();
+  if (k) {
+    const ap = Off.G.challengeOf(k).conds.filter((c) => /동시 영입 불가/.test(c.text)).map((c) => c.text).join(' ');
+    check(Off.G.apartRivals(k).every((r) => ap.includes(V(Off, `CAPTAINS.${r}.name`))) && !/소문 없는/.test(ap), `끈 판 맞수 줄은 그대로 (${ap})`);
+  }
+}
+
+// ───── 18. CR 검토: 스카우트 소문은 오늘 찾아올 대장이 있으면 나지 않는다 ─────
+{
+  const B = boot({ unit: true, pace: true, scout: true }, 88), G = B.G;
+  G.newGame('battle');
+  G.chooseStarter(V(B, 'STARTER_CAPTAINS')[0]);
+  const s = G.state;
+  G.rankIndex = () => 5;
+  s.pendingReports = []; s.gold = 99999;
+  G.checkCaptains();
+  const un = force(G, { frostjarl: 'ok', titan: 'ok' });
+  const R = V(B, 'CAP_RUMOR'); R.p = 0; R.pity = 99;
+  day(G, 30); G.checkCaptains();
+  // titan: 어제 소문 + 지부 → 오늘 판정에서 연락·방문. frostjarl: 소문을 기다림
+  const ti = s.captains.titan; ti.rumor = 30; ti.loc = V(B, 'CAPTAINS.titan.chapters[0].province'); s.branches[ti.loc] = true;
+  day(G, 31);
+  check(G.capVisitDue() && G.capRumorFree(), '오늘 찾아올 대장이 있다 (자리는 빔)');
+  const P0 = G.capScoutP; G.capScoutP = () => 1;
+  const got = G.capScoutRoll('hunt', 'hunt', G.scoutWeek()).filter(Boolean);
+  check(!got.length && s.captains.frostjarl.rumor == null, `방문 날에는 스카우트 소문 없음 (${JSON.stringify(got)})`);
+  G.checkCaptains();
+  check(ti.status === 'pursuing' && ti.met === 31, '그날 방문');
+  delete s.branches[ti.loc];
+  // 방문이 없는 날 (자리가 차 있지 않은 다른 판): 덧굴림이 돈다
+  ti.status = 'joined'; s.capFreeDay = 0;
+  day(G, 33);
+  check(!G.capVisitDue(), '찾아올 대장 없음');
+  const got2 = G.capScoutRoll('hunt', 'hunt', G.scoutWeek()).filter(Boolean);
+  G.capScoutP = P0;
+  check(got2.length === 1 && s.captains.frostjarl.rumor === 33, `다른 날은 덧굴림 (${JSON.stringify(got2)})`);
+  un();
+}
+
+// ───── 19. CR 검토: 소리 없이 떠난 대장이 부장으로 뽑히면 다시 숨기지 않는다 (cs.quiet) ─────
+{
+  const B = basic({}, 7, 5), G = B.G, s = G.state;
+  G.checkCaptains();
+  const tb = G.tbCands();
+  if (!tb.length) console.log('  (봉인의 속삭임 세력 없음 — cs.quiet 검사 건너뜀)');
+  else {
+    const pool = V(B, 'CAPTAIN_PHASES').flatMap((ph) => ph.list).filter((k) => ['locked', 'challenge', 'lost'].includes(s.captains[k].status));
+    // 둘만 남기고 모두 조건 채움으로 (부장 후보에서 빠짐), 남은 둘은 소리 없이 떠난 대장
+    const two = pool.slice(0, 2);
+    pool.forEach((k) => { if (!two.includes(k)) s.captains[k].ready = 1; });
+    two.forEach((k) => { s.captains[k].status = 'lost'; s.captains[k].quiet = 1; s.captains[k].why = '시험'; });
+    check(two.every((k) => G.capHidden(k)), '떠난 숨은 대장은 숨김');
+    G.fireTiebreak(tb[0]);
+    const lts = ((s.tiebreak && s.tiebreak.heroes) || []).filter((h) => h.kind === 'lt').map((h) => h.cap);
+    check(lts.length && lts.every((k) => two.includes(k) && s.captains[k].status === 'foe' && !s.captains[k].quiet && !G.capHidden(k)), `부장으로 뽑히면 cs.quiet 를 지운다 (${lts})`);
+    const k = lts[0], cs = s.captains[k];
+    G.tbRestoreCaptain(k);
+    check(cs.status === 'lost' && !cs.quiet && !G.capHidden(k), `부장에서 떠남으로 돌아와도 보인다 (${cs.status}, quiet ${cs.quiet})`);
+  }
+}
+
+// ───── 20. CR 검토: 판 소금 (개성화 판이 아니어도 판마다 다른 소문 주사위) ─────
+{
+  const A = basic({}, 7), Bb = basic({}, 8), O = basic({ rumor: false }, 7);
+  check(!A.G.state.unitSalt && A.G.state.capSalt > 0 && Bb.G.state.capSalt > 0 && A.G.state.capSalt !== Bb.G.state.capSalt, `기본 판 s.capSalt (${A.G.state.capSalt} · ${Bb.G.state.capSalt})`);
+  check(A.G.capRumorSalt() === A.G.state.capSalt && !('capSalt' in O.G.state), '굴림은 capSalt · 끈 판은 없음');
+  const U = boot({ unit: true }, 7); U.G.newGame('battle');
+  check(U.G.state.unitSalt && !('capSalt' in U.G.state) && U.G.capRumorSalt() === U.G.state.unitSalt, '개성화 판은 unitSalt');
+  // 옛 소문 판 저장 (capSalt 없음): 불러올 때 적는다
+  const st = A.G.state; delete st.capSalt; A.G.capRumorMigrate();
+  check(st.capSalt > 0, '소금 없는 소문 판 저장은 불러올 때 capSalt');
 }
 
 console.log(`cap_rumor_test: ${checks - fails}/${checks} ok`);
