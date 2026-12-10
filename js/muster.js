@@ -233,7 +233,7 @@ Object.assign(Game, {
     };
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
   },
-  // MOR: 전투 사기 게이지 (js/morale.js). Stats.MOR.ON 이면 새 편성에 mr: 1 과 사기 정보(무게·겁 없음·특성·시작값)를 굳힌다. 꺼져 있으면 편성 그대로
+  // MOR: 전투 사기 게이지 (js/morale.js). Stats.MOR.ON (기본 켬 — 주인 12-10)이면 새 편성에 mr: 1 과 사기 정보(무게·겁 없음·특성·시작값)를 굳힌다. 꺼져 있으면({"on":0}) 편성 그대로
   morPrep(spec) {
     if (spec && typeof Morale !== 'undefined' && Morale.on()) Morale.prep(spec, this);
     return spec;
