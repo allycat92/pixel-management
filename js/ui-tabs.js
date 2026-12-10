@@ -801,7 +801,7 @@
   // 전투 판만 (굴림 판은 편성을 세우지 않는다)
   const extShort = (co) => Game.battleMode() && !co.own && Game.extFieldSize(co) > co.size;
   const extShortTip = (co) => `「${co.name}」 지금 ${co.size}명 — 전투에는 ${Game.extFieldSize(co)}명이 서지만, 권장 인원(대성공 조건)에는 ${co.size}명만 셉니다`;
-  // D47: 출격 창의 인원 줄 — 권장 인원에 세는 직속·외부와, 따로 합류하는 아군 지원 부대(js/muster.js groupsN 의 남은 자리, room)를 나눠 적는다
+  // D47: 출격 창의 인원 줄 — 권장 인원에 세는 직속·외부와, 따로 합류하는 아군 지원 부대(room — 실제 편성의 지원 부대 수, openDispatch supportRoom)를 나눠 적는다
   function headsLine(us, room) {
     const { allMembers, ext } = Game.unitParts(us), extN = ext.reduce((a, co) => a + co.size, 0);
     if (!ext.length && room <= 0) return null;
@@ -850,8 +850,14 @@
 
     const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v] }))
       .filter((u) => !u.memberIds || u.memberIds.length);
-    // Q104: 지원 부대가 설 자리 — js/muster.js 의 groupsN(결전·최종·보스·★5 이상 3, 아니면 2, 최대 3) − 보낸 용병단 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
-    const supportRoom = (us) => (c.kings ? 0 : Math.min(3, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2) - us.length);
+    // Q104: 따로 합류하는 아군 지원 부대 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
+    // Q120 F1: 빈 자리 셈(groupsN − 보낸 용병단 수)이 아니라 실제 출격과 같은 편성(Game.muster)의 지원 부대를 센다 — 명소의 원군과 편승 영웅 부대가
+    //  따로 서면 둘 (js/muster.js 규칙 그대로, 여기서는 세기만). 편성을 못 세우면 예전 빈 자리 셈
+    const supportRoom = (us) => {
+      if (c.kings) return 0;
+      try { return Game.muster(c, us).groups.filter((g) => g.side === 0 && g.kind === 'support').length; }
+      catch (e) { return Math.min(3, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2) - us.length; }
+    };
 
     function toggle(co) {
       if (sel.has(co.id)) sel.delete(co.id);
@@ -961,13 +967,14 @@
         let timeRisk = false;
         try { timeRisk = us.length && !missingHero && Stats.timeRisk(Game.muster(c, us)); } catch (e) { timeRisk = false; }
         const head = us.length ? Game.unitsHeadcount(us) : 0;
+        const heads = !missingHero && us.length ? headsLine(us, supportRoom(us)) : null;   // Q120 F1: 편성을 한 번만 세운다
         summary.replaceChildren(...[
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), UI.h.tipMark(sizeTip(), '권장 인원 설명'), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
               : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           // D47: 권장 인원에 세는 직속·외부와 따로 서는 아군 지원 부대를 나눠서. 셋이 안 되는 외부 용병단은 전투에 서는 수와 세는 수를 함께
-          !missingHero && us.length && headsLine(us, supportRoom(us)) ? el('div', { class: 'small muted dispatch-heads', text: headsLine(us, supportRoom(us)) }) : null,
+          heads ? el('div', { class: 'small muted dispatch-heads', text: heads }) : null,
           ...(!missingHero ? Game.unitParts(us).ext.filter(extShort).map((co) => el('div', { class: 'small muted ext-short', text: extShortTip(co) })) : []),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           // Q89 F6: 전투 판도 적대 영지 보정(권장 ×1.2 → 적 편성)이 붙는다 — 숫자 없이 사유만. 사왕 결전·세력 결전 무게의 수도/주도 결전은 닿지 않아 빼고 (Game.hostileFoes)

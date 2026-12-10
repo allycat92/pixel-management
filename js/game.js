@@ -202,6 +202,7 @@ const Game = {
       this.capQuarantine();      // Q115: 대장 자료에 없는 대장 키 (손상·다른 판의 저장) — 하루 판정에서 터지지 않게 s.capOdd 로 떼어 둔다 (js/captains.js)
       installWorld();
       if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
+      const oddOut = this.missionQuarantine();   // Q120 F2: 결과를 정할 수 없게 상한 출격 기록은 s.missionOdd 로 떼고 그 출격만 결과 없이 거둔다 (normalizeCompanies 보다 먼저 — 거기서 터졌다)
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
       this.capRumorMigrate();    // CR: 대장 영입 소문 전의 저장 — 이미 열린 과제는 옛 규칙(cs.known), 그 뒤 시기는 소문 규칙 (fillNewCaptains 보다 먼저: 새로 채운 키는 숨김)
       this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
@@ -222,7 +223,7 @@ const Game = {
         if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
         mission.rseed = this.rollMissionSeed(mission);
       }
-      if (seedAdded) this.save();
+      if (seedAdded || oddOut) this.save();
       return true;
     } catch (e) { return raw ? this.rejectLoad(raw, 'error') : false; }   // Q68: 도중 오류도 원문은 아직 그대로 (this.save 는 맨 끝에서만)
   },
@@ -310,6 +311,61 @@ const Game = {
     mission.respec = 1;   // 다시 만든 편성 표시 (읽는 곳 없음 — 저장을 살펴볼 때)
     this.log(`[${title}] 저장에서 이 출격의 편성 기록이 ${how}, 남은 출격 기록으로 편성을 다시 만들었습니다. 결과는 출발할 때처럼 전투로 정합니다.`, 'event');
     return true;
+  },
+  // Q120 F2: 불러올 때 한 번 (installWorld 뒤). 결과를 정할 수 없게 상한 출격 기록을 s.missions 에서 빼 s.missionOdd 에 원본 그대로 둔다 (capOdd·specOdd 처럼 지우지 않는다).
+  //  상한 것: 기록이 객체가 아님 · 의뢰(contract)가 객체가 아님 · 보낸 용병단 목록(units)이 배열이 아니거나 그 칸·단원 목록이 망가짐 · 돌아올 날(returnDay)이 수가 아님 ·
+  //  의뢰의 의뢰주·상대가 이 세계의 세력에 없음 (귀환 판정이 읽다가 터진다). 출격 목록(missions) 자체가 배열이 아니면 빈 목록으로.
+  //  그 출격은 굴리지도 싸우지도 않는다 — 보상·명성·경험치·부상·전사·결과 보고 없음. 그 출격에 묶인 단원·용병단은 지금 집으로 (의욕·피로 그대로).
+  //  출격 목록에 없는 출격에 묶인 「출격 중」 단원·용병단(떼어 낸 출격의 것, 또는 원래 주인 출격이 없는 것)도 같이 풀어 준다 — 건강한 저장에는 없다.
+  //  일지에 출격마다 한 줄 (+ 주인 없는 단원 한 줄). -> 떼어 낸 출격 수 + 풀어 준 수 (0 이면 아무것도 하지 않았다)
+  missionQuarantine() {
+    const s = this.state;
+    const obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+    const why = (mi) => {
+      if (!obj(mi)) return 'record';
+      const c = mi.contract;
+      if (!obj(c)) return 'contract';
+      if (!Array.isArray(mi.units) || !mi.units.every((u) => obj(u) && (u.memberIds == null || Array.isArray(u.memberIds)))) return 'units';
+      if (typeof mi.returnDay !== 'number' || !isFinite(mi.returnDay)) return 'day';
+      // 영지(province)는 보지 않는다: 영지만 상한 편성은 Q115 의 편성 다시 만들기·굴림 판정 길이 맡는다 (q115b 9번 사례)
+      if (!FACTIONS[c.issuer] || (c.target != null && !FACTIONS[c.target])) return 'contract';
+      return null;
+    };
+    const odd = [];
+    if (!Array.isArray(s.missions)) {
+      if (s.missions != null) odd.push({ why: 'list', mission: s.missions });
+      s.missions = [];
+    }
+    const keep = [];
+    s.missions.forEach((mi) => { const w = why(mi); if (w) odd.push({ why: w, mission: mi }); else keep.push(mi); });
+    s.missions = keep;
+    // 남은 출격이 붙든 것: 출격 번호와, 그 출격의 용병단 목록에 적힌 용병단·단원 (번호만 빠진 출격의 단원을 풀어 주지 않게 — 그 출격은 그대로 돌아온다)
+    const live = new Set(keep.map((mi) => mi.id)), held = new Set();
+    keep.forEach((mi) => mi.units.forEach((u) => { held.add(`c${u.companyId}`); (u.memberIds || []).forEach((id) => held.add(`m${id}`)); }));
+    const mercs = Array.isArray(s.mercs) ? s.mercs : [], comps = Array.isArray(s.companies) ? s.companies : [];
+    const away = (x, k) => x && x.missionId != null && !live.has(x.missionId) && !held.has(k + x.id);
+    if (!odd.length && !mercs.some((m) => m && m.status === 'quest' && away(m, 'm')) && !comps.some((c) => away(c, 'c'))) return 0;
+    s.missionOdd = Array.isArray(s.missionOdd) ? s.missionOdd : [];
+    // 집으로: 출격 중 표시만 푼다 (결과가 없으니 경험치·의욕·부상·관계는 그대로)
+    const home = (id) => {
+      let n = 0;
+      mercs.forEach((m) => { if (m && m.status === 'quest' && away(m, 'm') && (id === undefined || m.missionId === id)) { m.status = 'idle'; m.missionId = null; n++; } });
+      comps.forEach((c) => { if (away(c, 'c') && (id === undefined || c.missionId === id)) c.missionId = null; });
+      return n;
+    };
+    let back = 0;
+    odd.forEach((o) => {
+      s.missionOdd.push({ day: s.day, why: o.why, mission: o.mission });
+      const mi = obj(o.mission) ? o.mission : null, id = mi && mi.id != null && !live.has(mi.id) ? mi.id : null;
+      const n = id != null ? home(id) : 0;
+      back += n;
+      const title = mi && obj(mi.contract) && typeof mi.contract.title === 'string' && mi.contract.title ? mi.contract.title : null;
+      this.log(`${title ? `[${title}] 저장된 이 출격의 기록이` : '저장된 출격 기록 하나가'} 손상되어 결과를 정할 수 없습니다. 이 출격은 결과 없이 끝냅니다 (보상·명성 변화, 부상·전사 없음).${n ? ` 나가 있던 단원 ${n}명은 집으로 돌아왔습니다.` : ''} 나머지 진행은 그대로 이어 합니다.`, 'bad');
+    });
+    const rest = home(undefined);
+    if (rest) this.log(`저장에 출격 중으로 적힌 단원 ${rest}명의 출격 기록을 찾을 수 없어 집으로 돌려보냈습니다. 결과·보상 변화는 없습니다.`, 'bad');
+    if (typeof console !== 'undefined') console.warn(`[Q120] 손상된 출격 기록 ${odd.length}건을 missionOdd 로 떼어 둠 · 귀가 단원 ${back + rest}명`);
+    return odd.length + rest;
   },
   // Q115 남은 곳: 저장에 있지만 상한 전투 편성인가 (불러올 때 한 번 — 읽기만). 빠진 편성(spec 없음)은 여기서 보지 않는다.
   //  bm 이 있는데 무리 목록(groups — 각 무리의 units)이 빠졌거나 사천왕 각개 편성이 빠짐 → 전투가 못 돌아 말없이 굴림 판정으로 갔다 (muster battleResolve 의 catch)
