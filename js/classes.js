@@ -1260,7 +1260,9 @@ function passiveRoll(ps, contract) {
 
 // 화면용: 패시브 한 줄 { name, desc, role, act }
 // MOR: 전투 사기 규칙을 켜면(Stats.MOR.ON) 사기 몫을 고친 설명 (js/morale.js passiveText — 끄면 그대로)
-const passiveLine = (p) => (p ? { name: p.name, desc: (typeof Morale !== 'undefined' && Morale.passiveText(p)) || p.desc, role: p.role, act: !!p.act } : null);
+//  역할 「사기」(행군가 「사기」·성전의 맹세 「수호 전열·사기」 — 옛 규칙의 패주 기준)도 켠 판에서는 「전투 사기」로 보인다 (표는 기록 tab 에 들어가 고치지 않고 보일 때만 바꾼다)
+const passiveLine = (p) => (p ? { name: p.name, desc: (typeof Morale !== 'undefined' && Morale.passiveText(p)) || p.desc,
+  role: p.role && typeof Morale !== 'undefined' && Morale.on() ? p.role.split('·').map((x) => (x === '사기' ? '전투 사기' : x)).join('·') : p.role, act: !!p.act } : null);
 
 // MOR: 전투 사기 규칙(js/morale.js)을 켤 때(MOR_ON=1)만 쓰는 기술·특성 설명 (docs/plans/2026-12-09_morale.md 기술·특성 표).
 // 끈 판에서는 읽지 않으므로 위 표의 글자와 기록 tab 은 그대로다. 용병 한 명의 「사기」는 「의욕」으로 쓴다.

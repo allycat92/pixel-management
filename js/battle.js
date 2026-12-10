@@ -2438,7 +2438,14 @@ const Battle = (() => {
           const left = units.filter((u) => u.side === 0 && u.alive && !u.summon);
           if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
         }
-        st.groups.forEach((g) => { if (g.side !== st.winner) g.routed = true; });
+        // MOR: 시간 끝(90초)에 물러나는 편은 질서 있는 후퇴다 (주인 결정 2 — 의욕 −3·기본 몫 10%·띠 「시간 끝…」과 같게).
+        //  단원 끝 표시(rec.wd 'o')·무리 이름표·현황판 「후퇴」·물러나는 걸음(×1.0)이 같은 끝을 읽게 g.morder 를 세운다. 보이기·기록 덧붙임만 (해시 밖), 옛 편성은 st.mor 이 없어 그대로
+        const timeOut = !!st.mor && st.end === 'time';
+        st.groups.forEach((g) => {
+          if (g.side === st.winner) return;
+          if (timeOut && !g.routed) { g.morder = true; g.mtime = true; }
+          g.routed = true;
+        });
       }
     }
   }
@@ -4054,18 +4061,21 @@ const Battle = (() => {
     //  무너진 편은 회색, 적이 모두 겁 없는 무리면 아군 사기만 0~100 에 「겁 없음」). 숫자는 막대 밖 양 끝의 불투명 칸, 아래 글은 Morale.caption
     //  (흔들림·바닥…·버텨 냄·후퇴/패주를 글자로, 고비 글은 벽시계로 붙잡는다 — D38). 보이기만
     if (st.mor) {
-      const S = st.mor, P = S.P, solo = !S.pool[1], bw = 200, bh = 8, bx = CW / 2 - bw / 2, by = 8, W = Stats.MOR.WAVER;
+      // 좁은 화면(캔버스가 480 css px 미만 — 휴대폰): 숫자 12px·아래 글 10px 이 390 에서 약 6 css px 라 읽히지 않았다 — k 배로 키운다 (보이기만)
+      const k = (ctx.canvas.clientWidth || CW) < 480 ? 1.6 : 1;
+      const S = st.mor, P = S.P, solo = !S.pool[1], bw = 200, bh = Math.round(8 * k), bx = CW / 2 - bw / 2, by = 8, W = Stats.MOR.WAVER;
       ctx.fillStyle = 'rgba(12,16,20,0.85)'; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
       const ka = solo ? Math.max(0, Math.min(1, P[0] / 100)) : P[0] + P[1] > 0 ? P[0] / (P[0] + P[1]) : 0.5, w0 = Math.round(bw * ka);
       ctx.fillStyle = S.gone[0] ? '#3a4049' : '#4f9cf0'; ctx.fillRect(bx, by, w0, bh);
       ctx.fillStyle = solo ? '#1c232b' : S.gone[1] ? '#3a4049' : '#ef5b4c'; ctx.fillRect(bx + w0, by, bw - w0, bh);
       ctx.fillStyle = solo ? '#ffb340' : '#ffffff'; ctx.fillRect(bx + Math.round(solo ? bw * W / 100 : bw / 2) - 1, by - 2, 2, bh + 4);
-      const box = (x, w, str, col, edge) => { ctx.fillStyle = '#0d1216'; ctx.fillRect(x, by - 3, w, bh + 6); ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, by - 2.5, w - 1, bh + 5); ctx.textAlign = 'center'; text(ctx, str, x + w / 2, by + bh, 12, col); };
-      box(bx - 34, 30, `${Morale.num(P[0])}`, S.gone[0] ? '#9aa3ad' : P[0] <= W ? '#ffb340' : '#b4d8ff', S.gone[0] ? '#3a4049' : '#4f9cf0');
-      box(bx + bw + 4, solo ? 50 : 30, solo ? '겁 없음' : `${Morale.num(P[1])}`, S.gone[1] ? '#9aa3ad' : !solo && P[1] <= W ? '#ffb340' : '#ffb8ad', S.gone[1] ? '#3a4049' : '#ef5b4c');
+      const box = (x, w, str, col, edge) => { ctx.fillStyle = '#0d1216'; ctx.fillRect(x, by - 3, w, bh + 6); ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, by - 2.5, w - 1, bh + 5); ctx.textAlign = 'center'; text(ctx, str, x + w / 2, by + bh + (k > 1 ? 1 : 0), Math.round(12 * k), col); };
+      const nw = Math.round(30 * k);
+      box(bx - nw - 4, nw, `${Morale.num(P[0])}`, S.gone[0] ? '#9aa3ad' : P[0] <= W ? '#ffb340' : '#b4d8ff', S.gone[0] ? '#3a4049' : '#4f9cf0');
+      box(bx + bw + 4, solo ? Math.round(50 * k) : nw, solo ? '겁 없음' : `${Morale.num(P[1])}`, S.gone[1] ? '#9aa3ad' : !solo && P[1] <= W ? '#ffb340' : '#ffb8ad', S.gone[1] ? '#3a4049' : '#ef5b4c');
       const cap = Morale.caption(st, view.morMemo || (view.morMemo = {}), now, !st.over && !st.end);
       const on = !cap.blink || Math.floor(now / 330) % 2 === 0;
-      ctx.textAlign = 'center'; text(ctx, cap.text, CW / 2, by + bh + 14, 10, cap.crit && on ? '#ffb340' : 'rgba(244,241,234,0.75)');
+      ctx.textAlign = 'center'; text(ctx, cap.text, CW / 2, by + bh + Math.round(14 * k), Math.round(10 * k), cap.crit && on ? '#ffb340' : 'rgba(244,241,234,0.75)');
     }
     if (label) {
       ctx.textAlign = 'center';
@@ -4451,7 +4461,7 @@ const Battle = (() => {
         if (r.key === key) return;
         r.key = key;
         r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
-        r.cnt.textContent = g.routed && alive ? (st.mor ? (g.mfl ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주') : `${alive}/${g.units.length}`;   // MOR: 떠난 방식대로
+        r.cnt.textContent = g.routed && alive ? (st.mor ? (g.mfl && !g.mtime ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주') : `${alive}/${g.units.length}`;   // MOR: 떠난 방식대로
         r.row.classList.toggle('broken', g.routed);
         if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
       });

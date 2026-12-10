@@ -415,7 +415,8 @@ const BattleSym = (() => {
     const S = st.mor, M = typeof Stats !== 'undefined' && Stats.MOR ? Stats.MOR : { WAVER: 20 }, W = M.WAVER;
     const num = typeof Morale !== 'undefined' && Morale.num ? Morale.num : (v) => Math.round(v);
     const P = S.P, bx = MOR_BX, bw = MOR_BW, by = MOR_BY, bh = MOR_BH, solo = !S.pool[1];
-    const GONE = '#3a4049', dim = 'rgba(244,241,234,0.62)', ns = Math.round(12 * big);
+    // 좁은 화면(big > 1 — 휴대폰): 640 판이 390 에서 약 0.57배·320 에서 약 0.46배로 줄어 15px 글이 7~9 css px 였다 — 사기 숫자와 아래 글을 따로 더 키운다 (D38 §5 390·320)
+    const GONE = '#3a4049', dim = 'rgba(244,241,234,0.62)', ns = big > 1 ? 18 : 12;
     const txt = [`${num(P[0])}`, solo ? '겁 없음' : `${num(P[1])}`];
     c.font = `bold ${ns}px ${FONT}`;
     const minW = Math.ceil(c.measureText('100').width) + 8;
@@ -445,7 +446,11 @@ const BattleSym = (() => {
     const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     const cap = typeof Morale !== 'undefined' && Morale.caption ? Morale.caption(st, memo, now, going) : { text: solo ? '아군 사기' : '양쪽 사기' };
     const on = !cap.blink || Math.floor(clock * 3) % 2 === 0;
-    label(c, cap.text, CW / 2, rowB, cs, cap.crit ? (on ? CRIT : dim) : cap.blink ? (on ? SIDE[1].light : dim) : dim, 'center');
+    // 아래 글은 양쪽 「싸우는 인원」 사이에 들어가는 만큼 키운다 (좁은 화면 19px, 긴 글은 그 폭에 맞춰 줄인다 — cs 아래로는 줄이지 않는다)
+    let csz = big > 1 ? 19 : cs;
+    c.font = `bold ${csz}px ${FONT}`;
+    while (csz > cs && c.measureText(cap.text).width > CW - 230) { csz--; c.font = `bold ${csz}px ${FONT}`; }
+    label(c, cap.text, CW / 2, rowB, csz, cap.crit ? (on ? CRIT : dim) : cap.blink ? (on ? SIDE[1].light : dim) : dim, 'center');
   }
   // 부대 덩어리 칠하기: 껍질을 lineWidth 굵기로 둥글게 넓혀 채운다 (점 하나·선분 하나도)
   const HULL_PAD = 14;
@@ -1122,8 +1127,8 @@ const BattleSym = (() => {
         let nm = shortName.get(g.id) || fullName(g);
         // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
         if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
-        // MOR: 사기 규칙 전투는 떠난 방식대로 — 후퇴(지휘자 있음) / 패주(없음) / 무너짐(겁 없는 무리의 머릿수 규칙)
-        const str = g.routed ? `${nm} ${st.mor ? (g.mfl ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주'}` : g.flipped ? `${nm} (배신)` : nm;
+        // MOR: 사기 규칙 전투는 떠난 방식대로 — 후퇴(지휘자 있음·시간 끝 g.mtime) / 패주(없음) / 무너짐(겁 없는 무리의 머릿수 규칙)
+        const str = g.routed ? `${nm} ${st.mor ? (g.mfl && !g.mtime ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주'}` : g.flipped ? `${nm} (배신)` : nm;
         const size = Math.round(12 * big);
         c.font = `bold ${size}px ${FONT}`;
         const ci = crestOf(g), cs = size + 6, cCv = ci >= 0 ? emblemCanvas('ui/faction_crests', ci, Math.round(cs * scale)) : null;
@@ -1275,7 +1280,7 @@ const BattleSym = (() => {
       // 편 전체가 끝났으면 숫자 옆에 그 까닭 (후퇴 / 패주 / 전멸). 가운데 막대는 「양쪽 남은 체력」 — 승리 예측으로 읽히지 않게 이름을 단다. 보이기만
       const hs = Math.round(15 * big), cs = big > 1 ? 15 : 12, rowA = big > 1 ? 19 : 20, rowB = 37;
       // MOR: 사기 규칙 전투(st.mor — spec.mr 또는 사기 규칙 굴림 재생)는 끝 코드(st.end — 기록의 rec.end)를 그대로 따른다:
-      //  아군 후퇴(지휘자 있음) / 패주(없음) / 전멸 / 시간 끝, 적 후퇴(질서 있게, how 'withdraw') / 패주 / 무너짐(겁 없는 무리의 머릿수 규칙) / 전멸
+      //  아군 후퇴(지휘자 있음) / 패주(없음) / 전멸 / 시간 끝, 적 후퇴(질서 있게 — how 'withdraw'·'left') / 패주 ('rout'·'fled') / 무너짐(겁 없는 적의 머릿수 규칙 'fall') / 전멸
       const S = st.mor || null;
       const sideState = (side) => {
         const us = st.units.filter((u) => u.side === side && !u.summon);
@@ -1283,7 +1288,9 @@ const BattleSym = (() => {
         if (S) {
           if (side === 0) return st.end === 'retreat' ? '후퇴' : st.end === 'rout' ? '패주' : st.over && st.end === 'time' && st.winner === 1 ? '시간 끝' : '';
           if (n[1] > 0 || !st.groups.some((g) => g.side === 1)) return '';
-          return S.how === 'withdraw' ? '후퇴' : S.gone[1] ? '패주' : '무너짐';
+          // 적이 어떻게 끝났나 (Morale.foeHow — 보고서 까닭 줄과 같은 갈래): 편 사기 바닥 후퇴/패주, 외톨이 규칙으로 무리마다 물러남/달아남, 겁 없는 적 무너짐
+          const how = Morale.foeHow ? Morale.foeHow(st) : S.how;
+          return how === 'withdraw' || how === 'left' ? '후퇴' : how === 'rout' || how === 'fled' ? '패주' : '무너짐';
         }
         if (side === 0 && st.end === 'retreat') return '후퇴';
         if (n[side] === 0 && st.end !== 'time' && st.groups.some((g) => g.side === side)) return '패주';

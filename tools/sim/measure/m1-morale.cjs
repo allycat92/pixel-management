@@ -4,7 +4,7 @@
 // 옛 규칙(MOR_ON=0)과 새 규칙(MOR_ON=1) 모두 같은 도구로 잰다 — 요약은 m1-summary.py.
 //
 //   node tools/sim/measure/m1-morale.cjs <outDir> [--on] [--probe] [--jobs N] [--seeds 1-24] [--days 300] [--knobs '{"FALL":70}']
-//     --on     새 규칙 (SIM_MOR_KNOBS={"on":1,...knobs}), 없으면 옛 규칙 (on:0 — 게임 기본은 켬)
+//     --on     새 규칙 (SIM_MOR_KNOBS={"on":1,...knobs}), 없으면 옛 규칙 (on:0 — 게임 기본과 같음)
 //     --probe  봇이 받지 않을 의뢰도 잰다: 전투 모드에서 평가한 의뢰 중 예상 단계 0~2(무모·열세·백중)를 한 번씩 돌린다 (보고서 대신)
 //     --pair   같은 편성 짝 비교 (D38): 사기 규칙 전투(spec.mr)마다 mr·mor 를 뗀 같은 spec 을 옛 규칙으로 한 번 더 돌려 row.old 에 적는다
 //              (승→패·패→승 뒤집힘, 보수 단위 ru/ruOld — c.reward × 등급 배율, 보수 공식(js/contract.js)과 같은 꼴, 기분 배율·외부 몫은 양쪽 같아 뺀다)
@@ -35,7 +35,7 @@ function launch() {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('SIM_')) delete env[k];
   if (pair) env.M1_PAIR = '1';
-  // 켬/끔을 늘 적는다 (10단계부터 게임 기본이 켬 — --on 이 없으면 옛 규칙 on:0)
+  // 켬/끔을 늘 적는다 (게임 기본을 바꿔도 같은 뜻 — --on 이 없으면 옛 규칙 on:0)
   env.SIM_MOR_KNOBS = JSON.stringify({ ...(knobs ? JSON.parse(knobs) : {}), on: on ? 1 : 0 });
   fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ on, probe, pair, days, seeds: [a, b], knobs: env.SIM_MOR_KNOBS || null, at: new Date().toISOString() }) + '\n');
   const seeds = []; for (let s = a; s <= (b || a); s++) seeds.push(s);
@@ -142,7 +142,19 @@ function worker(out, seed, days, probe) {
       if (!reason) bad.push('reason');
       // 겁쟁이·외톨이로 떠난 단원 표시: 떠난 줄(row[0] 2)이 wd 표시를 가진다
       rec.units.forEach((row, i) => { if (row[0] === 2 && !rec.wd[i]) bad.push('wd'); });
-    } else if (rec.end === 'rout' && !(rec.how === 'withdraw' || rec.how === 'rout' || rec.how == null)) bad.push('how');
+      // 떠난 방식 (wd 값): 시간 끝은 질서 있는 후퇴 (주인 결정 2) — 끝 틱에 물러난 무리(g.mtime)의 서 있는 줄은 'o'(겁쟁이 'c'), 무리 이름표·현황판은 「후퇴」.
+      //  그 앞에 외톨이 규칙 등으로 먼저 떠난 무리는 제 방식 그대로라 보지 않는다. 후퇴 끝이면 'o' 가 적어도 하나
+      if (rec.end === 'time') {
+        let i = 0;
+        st.groups.forEach((g) => g.units.forEach((u) => {
+          if (g.mtime && g.side === 0 && u.alive && u.g === g && rec.wd[i] !== 'o' && rec.wd[i] !== 'c') bad.push('wdTime');
+          i++;
+        }));
+        const plate = (g) => (g.mfl && !g.mtime ? '무너짐' : g.morder ? '후퇴' : '패주');   // js/battle_symbols.js 이름표·js/battle.js 현황판 갈래 그대로
+        if (st.groups.some((g) => g.mtime && plate(g) !== '후퇴')) bad.push('plate');
+      }
+      if (rec.end === 'retreat' && !rec.wd.includes('o')) bad.push('wdRetreat');
+    } else if (rec.end === 'rout' && !['withdraw', 'rout', 'fall', 'left', 'fled'].includes(rec.how)) bad.push('how');
     return bad.length ? [...new Set(bad)] : 0;
   }
   function row(base, spec, tr, S) {

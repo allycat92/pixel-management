@@ -1441,7 +1441,9 @@ const UI = (() => {
     const low = M.mor[0] <= 0;
     const txt = good
       ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
-        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다' : '적이 무너졌습니다'
+        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
+        : M.how === 'left' ? '남은 적이 무리마다 질서 있게 물러났습니다' : M.how === 'fled' ? '남은 적이 무리마다 흩어져 달아났습니다'
+        : M.how === 'fall' ? morFall(M) : '적이 물러났습니다'
       : disaster && (M.end === 'retreat' || M.end === 'rout') ? `단원이 모두 쓰러지고 남은 병력(신병·지원군)이 ${M.end === 'retreat' ? '질서 있게 물러났습니다' : '달아났습니다'}`
       : M.end === 'retreat' ? (low ? '아군 사기가 바닥나 질서 있게 물러났습니다' : '남은 아군이 질서 있게 물러났습니다')
         : M.end === 'rout' ? (low ? '아군 사기가 바닥났고 지휘할 사람이 없어 패주했습니다' : '남은 아군이 지휘할 사람 없이 달아났습니다')
@@ -1451,6 +1453,14 @@ const UI = (() => {
     const side = good ? 1 : 0;
     const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map(morCause);
     return `${txt} (${morSec(M.t)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
+  }
+  // 겁 없는 적(보스·언데드·슬라임)이 무너져 끝난 승리 — 겁 있는 몫이 먼저 사기로 떠났으면 그 시각까지 (끝 시각만 적으면 「n초에 물러났다」로 읽힌다)
+  function morFall(M) {
+    const e = (M.mkey || []).find((x) => x.k === 'gone' && x.s === 1 && x.f);
+    const boss = M.mlog.find((x) => x.s === 0 && x.d > 0 && x.c.startsWith('boss:')), bn = boss ? boss.c.slice(5) : '';
+    const tail = boss ? `보스${bn ? ` ${bn}` : ''}${josa(bn || '보스', '이', '가')} 쓰러졌습니다`
+      : `${e ? '남은 겁 없는 적도' : '겁 없는 적(보스·언데드·슬라임)이'} 머릿수를 잃고 무너졌습니다`;
+    return e ? `적 사기가 바닥나 겁 있는 적이 ${morSec(e.t)}에 ${e.o ? '물러났고' : '달아났고'}, ${tail}` : tail;
   }
   // 사기 전환점: 가장 큰 변화 셋을 시각 순으로 (원인·편·크기)
   function morTurn(M) {
@@ -1462,7 +1472,7 @@ const UI = (() => {
   function morFlow(M) {
     const v = (p) => `아군 ${Morale.num(p[0])} · 적 ${Morale.num(p[1])}`;
     const nm = ['아군', '적'], K = { zero: '바닥', held: '버텨 냄' };
-    const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
+    const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
     return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${v(M.mor)}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
   // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
@@ -1481,7 +1491,9 @@ const UI = (() => {
     if (!b || !b.mr || !b.wd || !b.spec || !b.spec.groups) return out;
     const flat = b.spec.groups.flatMap((g) => g.units);
     if (flat.length !== b.wd.length) return out;
-    flat.forEach((u, i) => { if (u && u.id && b.wd[i]) out.set(u.id, { o: '후퇴', r: '패주', c: '겁에 질려 달아남' }[b.wd[i]] || '후퇴'); });
+    // 90초 시간 끝으로 진 판은 질서 있는 후퇴 (주인 결정 2) — 12-10 고침 전의 기록은 'r' 로 적혀 있어 보일 때 맞춘다
+    const timeOut = b.end === 'time' && b.winner !== 0;
+    flat.forEach((u, i) => { if (u && u.id && b.wd[i]) out.set(u.id, { o: '후퇴', r: timeOut ? '후퇴' : '패주', c: '겁에 질려 달아남' }[b.wd[i]] || '후퇴'); });
     return out;
   }
 
@@ -3140,7 +3152,8 @@ const UI = (() => {
     //  js/contract.js 귀환(대성공 +6 · 성공 +2 · 실패 −6 · 대실패 −12, 질서 있게 물러나면 ×0.5), weeklyPayday(다 받은 정산 +3, 15 이하 이탈), feast(+15), nextDay(7일 넘게 쉬면 −2/일)
     morale: (battle) => `단원 개인의 상태(마음가짐, 0~100)입니다. 편 전체가 버티는 정도인 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 +3, 연회 +15입니다. 7일 넘게 쉬기만 하면 하루 −2씩 떨어지고, 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
     // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
-    battleMorale: '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. 아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게), 대장·보스가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. 20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. 지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다. 보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간 안에 적을 무너뜨리지 못하면 패배지만, 질서 있게 물러난 것으로 칩니다. 전투 화면 머리띠와 결과 보고에서만 보입니다.',
+    battleMorale: (battle) => '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. 아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게), 대장·보스가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. 20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. 지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다. 보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간이 끝나면 거점을 지키는 의뢰는 끝까지 버틴 아군의 승리이고, 그 밖의 의뢰는 패배지만 질서 있게 물러난 것으로 칩니다. ' +
+      `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`,
     capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열면 다음 날 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 보수를 올립니다(영입 의뢰는 빼고).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
@@ -3159,7 +3172,7 @@ const UI = (() => {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion(battle)], ['장악도(0~100)', GLOSS.control()], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
       ['의욕(0~100)', GLOSS.morale(battle)],   // MOR 8
-      battle && typeof Morale !== 'undefined' && Morale.on() ? ['전투 사기(0~100)', GLOSS.battleMorale] : null,
+      typeof Morale !== 'undefined' && Morale.on() ? ['전투 사기(0~100)', GLOSS.battleMorale(battle)] : null,   // 굴림 판도 전투 보기(재생)는 사기 규칙이라 풀이가 있어야 한다
       s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null,
       Game.capRumorOn() ? ['대장 소문·길드 지부', GLOSS.capRumor] : null].filter(Boolean);   // CR
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),

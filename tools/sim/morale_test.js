@@ -204,7 +204,33 @@ const G = (st, i) => st.groups[i];
   hit(st, fs[0], a); hit(st, fs[1], a); hit(st, fs[2], a);
   Mo.tick(st); Mo.tick(st);
   check('fearless: +6 once on collapse', logOf(st, 'fearless', 0).length === 1 && G(st, 1).routed === true, st.mor.log);
-  check('fearless: kills give no down gain', logOf(st, 'down', 0).length === 0);
+  // FL_W (12-10 검토): 겁 없는 유닛을 쓰러뜨리면 상대 편만 얻는다 — FALL × FL_W ÷ (N × 적 N 무게 + FL_W × 겁 없는 수) × 처치 가중 × GAIN, 그 편 저장고는 그대로
+  const gs = logOf(st, 'down', 0), g1 = MOR.FALL * MOR.FL_W / (MOR.FL_W * 4) * MOR.GAIN;
+  check('fearless: kills give a small gain (FL_W)', MOR.FL_W > 0 && gs.length === 3 && near(gs[0].d, r1(g1)) && near(gs[1].d, r1(g1 * (1 + MOR.KILLW))) && logOf(st, 'down', 1).length === 0, st.mor.log);
+  const fw = MOR.FL_W; MOR.FL_W = 0;
+  const st0 = begin([own([man({ leader: 1 }), man(), man()]), foe([mon('해골 병사'), mon('해골 병사')])]);
+  hit(st0, G(st0, 1).units[0], G(st0, 0).units[0]);
+  MOR.FL_W = fw;
+  check('fearless: FL_W 0 → no gain', logOf(st0, 'down').length === 0, st0.mor.log);
+}
+// 8b. 섞인 무리의 머릿수 (MIX_HEADS, 12-10 검토): 호위가 쓰러져 무리 전체가 30% 아래면 보스도 무너진다. 사기로 살아서 떠난 호위는 머릿수에서 빼지 않는다
+{
+  const mk = () => begin([own([man({ leader: 1 }), man(), man()]), foe([mon('고블린', { boss: true, bigMon: true, scale: 3 }), mon('고블린'), mon('고블린'), mon('고블린')])]);
+  let st = mk();
+  let g = G(st, 1), [boss, e1, e2, e3] = g.units;
+  hit(st, e1, G(st, 0).units[0]); hit(st, e2, G(st, 0).units[0]); hit(st, e3, G(st, 0).units[0]);
+  Mo.tick(st);
+  check('mix heads: escorts down → boss group falls (old head rule)', g.mflGone === true && boss.g !== g && boss.g.routed, { gone: g.mflGone });
+  st = mk(); g = G(st, 1); [boss] = g.units;
+  Mo.change(st, 1, -100, 'test', false);
+  for (let i = 0; i < 12; i++) B.step(st);
+  check('mix heads: escorts withdraw alive → boss keeps fighting', st.mor.gone[1] && !g.mflGone && boss.g === g && !g.routed && !st.over, { gone: g.mflGone });
+  const mh = MOR.MIX_HEADS; MOR.MIX_HEADS = 0;
+  st = mk(); g = G(st, 1);
+  hit(st, g.units[1], G(st, 0).units[0]); hit(st, g.units[2], G(st, 0).units[0]); hit(st, g.units[3], G(st, 0).units[0]);
+  Mo.tick(st);
+  MOR.MIX_HEADS = mh;
+  check('mix heads off: boss alone never falls by heads', !g.mflGone, { gone: g.mflGone });
 }
 
 // 9. 외톨이·신병: 본대 1명 + 신병 2명은 3인 무리가 아니다. 단원이 모두 쓰러지면 신병은 물러난다 (질서 있게)
@@ -224,6 +250,12 @@ const G = (st, i) => st.groups[i];
   hit(st, G(st, 0).units[1], G(st, 1).units[0]); hit(st, G(st, 0).units[2], G(st, 1).units[0]);
   Mo.tick(st); Mo.tick(st);
   check('lone: 3-member group, last one leaves once', G(st, 0).routed && logOf(st, 'lone', 0).length === 1, st.mor.log);
+  // 12-10 검토 (LONE_MIN 2 · LONE_REAL): 단원 2 + 신병 1 — 단원 하나가 쓰러지면 남은 단원이 외톨이로 물러나고 신병도 함께 (대참패 대신 실패)
+  st = begin([own([man({ leader: 1 }), man(), man({ recruit: 1 })]), foe([mon('고블린'), mon('고블린')])]);
+  Mo.change(st, 0, -15, 'test', false);
+  hit(st, G(st, 0).units[1], G(st, 1).units[0]);
+  Mo.tick(st);
+  check('lone: 2 members + recruit, last member leaves with the recruit', MOR.LONE_MIN <= 2 && MOR.LONE_REAL && G(st, 0).routed && G(st, 0).morder === true && G(st, 0).units[2].alive && Mo.recordOf(st).wd[2] === 'o', { wd: Mo.recordOf(st).wd });
 }
 
 // 10. 겁쟁이: 경고 중 사기가 20 을 넘으면 시계가 지워진다, 다시 내려가면 새로 1초
@@ -266,6 +298,19 @@ for (const [tick, want] of [[1790, 'retreat'], [1791, 'retreat'], [1792, 'time']
   Mo.change(st, 0, -100, 'test', false);
   while (!st.over) B.step(st);
   check(`zero at ${at}s → end ${want}`, st.end === want && st.winner === 1, { end: st.end, t: st.t });
+}
+// 12b. 시간 끝은 질서 있는 후퇴 (주인 결정 2): 서 있는 단원의 끝 표시 'o', 무리는 g.morder (이름표·현황판 「후퇴」) — 패주(×1.25)로 보이지 않는다
+{
+  const st = begin([own([man({ leader: 1 }), man(), man()]), own([man({ leader: 1 }), man()], { kind: 'ext', ext: 1, name: '새벽 종' }), foe([mon('고블린'), mon('고블린')])], { rule: 'field', limit: 90 });
+  st.t = clockAt(1799); st.tick = 1799;
+  while (!st.over) B.step(st);
+  const rec = B.record(st);
+  check('time-out loss: end time, standing rows orderly', rec.end === 'time' && st.winner === 1 && rec.wd.slice(0, 5).every((x) => x === 'o'), { end: rec.end, wd: rec.wd });
+  check('time-out loss: losing groups withdraw in order', [0, 1].every((i) => G(st, i).routed && G(st, i).morder && G(st, i).mtime) && !G(st, 2).morder, st.groups.map((g) => [g.routed, g.morder]));
+  const st2 = begin([own([man({ leader: 1 }), man(), man()]), foe([mon('고블린'), mon('고블린')])], { rule: 'hold', limit: 90 });
+  st2.t = clockAt(1799); st2.tick = 1799;
+  while (!st2.over) B.step(st2);
+  check('time-out (hold): we win, foe leaves in order', st2.winner === 0 && st2.end === 'time' && G(st2, 1).morder && B.record(st2).wd.slice(0, 3).every((x) => x === ''), { w: st2.winner, wd: B.record(st2).wd });
 }
 
 // 13. 소환수만 남은 편은 끝난다 (소환수는 무리 명단 밖)
