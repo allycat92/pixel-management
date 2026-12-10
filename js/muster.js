@@ -238,6 +238,19 @@ Object.assign(Game, {
     if (spec && typeof Morale !== 'undefined' && Morale.on()) Morale.prep(spec, this);
     return spec;
   },
+  // MOR: 출격 중에 저장한 옛 게임 (D38 「출격 중 저장」): 사기 규칙 전의 판이 떠날 때 굳힌 편성(spec.mr 없음)은 아직 싸우지 않았다 —
+  //  주인 결정 3 「불러온 저장 포함」이라 귀환 때 사기 정보를 붙여 사기 규칙으로 싸운다 (시작값의 의욕은 귀환 때 값). 이미 싸운 옛 기록(report.battle)은 건드리지 않는다.
+  //  사천왕 결전은 각개 전투 편성마다 (토벌전은 kingsResolve 가 spec.mr 을 보고 붙인다). 꺼져 있거나 이미 붙었으면 그대로
+  morLate(spec) {
+    if (!spec || !spec.bm || spec.mr || typeof Morale === 'undefined' || !Morale.on()) return;
+    this.morPrep(spec);
+    if (spec.kings && spec.kings.duels) spec.kings.duels.forEach((d) => { if (d.spec && !d.spec.mr) this.morPrep(d.spec); });
+  },
+  // MOR: 기록의 사기 덧붙임 (해시 밖) → 보고서 report.battle. 끝 사기·시작 사기·큰 변화·고비·적이 물러난 방식·단원별 떠난 방식(기록 줄 순서의 나란한 배열 wd —
+  //  줄은 배열이라 이름 붙은 값을 줄에 달지 않는다). 옛 규칙 기록은 빈 것 (보고서 그대로)
+  morRec(rec) {
+    return rec && rec.mr ? { mr: 1, mor: rec.mor, m0: rec.m0, mlog: rec.mlog, mkey: rec.mkey, how: rec.how, wd: rec.wd } : {};
+  },
 
   // ───────── 최종 결전 사천왕 (paceRule >= 4, docs/plans/2026-12-05_final_battle_four_kings.md §3–§6) ─────────
   // 재앙 cal 의 간부 자리 i 정보 { slot, name, title, mon, role, say } (say: A9 한마디 — 없으면 null)
@@ -329,7 +342,7 @@ Object.assign(Game, {
       survivors.set(d.companyId, left);
       addC(d.spec, rec);
       if (won) downNow.push(d.slot); else { joined.push(d.slot); allWon = false; }
-      const out = { slot: d.slot, companyId: d.companyId, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, spec: d.spec };
+      const out = { slot: d.slot, companyId: d.companyId, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, spec: d.spec, ...this.morRec(rec) };   // MOR: 단계마다 따로
       this.judgedHere.add(out);
       return out;
     });
@@ -361,7 +374,7 @@ Object.assign(Game, {
       rec = { units: [], winner: 1, end: 'wipe', t: last ? last.t : 0, ver: last && last.ver, tab: last && last.tab, hash: last && last.hash };
       verdict = { outcome: 'disaster', won: false, ours: 0, down: 0, standing: 0, fled: 0, low: 0, mvp: 0 };
     }
-    const raidOut = raid ? { ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, foeShare: +share.toFixed(3), spec: raid } : null;
+    const raidOut = raid ? { ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, foeShare: +share.toFixed(3), spec: raid, ...this.morRec(rec) } : null;
     report.final = { v: 1, cal: K.cal, duels, skipped: K.skipped.slice(), free: K.free.slice(), joined, downNow: [...new Set(downNow)].sort(), raid: raidOut };
     report.battle = raidOut || (duels.length ? duels[duels.length - 1] : null);
     if (report.battle) this.judgedHere.add(report.battle);
@@ -506,6 +519,7 @@ Object.assign(Game, {
   battleResolve(mission, report, mods) {
     if (typeof Battle === 'undefined' || !Battle.run) return null;
     try {
+      if (mission.spec) this.morLate(mission.spec);   // MOR: 출격 중 저장한 옛 판의 굳힌 편성 (위 morLate)
       if (mission.spec && mission.spec.kings) return this.kingsResolve(mission, report, mods);   // 최종 결전 사천왕: 단계마다 따로 (각개 전투 → 토벌전)
       const spec = mission.spec || this.muster(mission.contract, mission.units, mission.startDay);
       const est = mission.est || this.forecast(spec);
@@ -517,7 +531,7 @@ Object.assign(Game, {
       const ults = (rec.ults || []).map((x) => ({ s: x.s, k: x.k, n: (flat[x.i] && flat[x.i].named) || null, t: x.t }));
       report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
         R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}),
-        ...(rec.mr ? { mr: 1, mor: rec.mor, mlog: rec.mlog, how: rec.how, wd: rec.wd } : {}) };   // MOR: 사기 규칙 전투의 끝 사기·큰 변화·물러난 방식
+        ...this.morRec(rec) };   // MOR: 사기 규칙 전투의 끝 사기·큰 변화·물러난 방식
       this.judgedHere.add(report.battle);   // 이 화면에서 방금 판정한 전투: 재생 전에 다시 돌려 보지 않는다 (Battle.play, 검증 6번)
       return { spec, rec, verdict, est, share };
     } catch (e) {

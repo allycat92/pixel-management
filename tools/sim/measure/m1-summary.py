@@ -6,6 +6,8 @@
 
 지키는 문 (docs/plans/2026-12-09_morale.md 균형·검사): 구간별 패배율 (MAIN ±2%p, PROBE ±3%p), 전투 길이 중앙값 (전체·진 판 ±1.5초),
 대승 비율, 진 판 금화, 전멸 (진 판의 1% 이하), 엔딩 날짜, 별(★)마다 패배율, 억울함 지표.
+D38 (GPT 설계 검토 §3) 더함: 압도는 ±2%p 가 아니라 절대 건수·상향 폭 +0.3%p 이내, 구간마다 단순 표준오차, 승/패 × 끝 코드 × 계약 목표(rule) 교차표,
+길이 p90/p99·60초 이상·90초, 본대 규모별 패배율, 행군가 발동 수.
 """
 import glob
 import json
@@ -41,6 +43,13 @@ def med(xs):
     return statistics.median(xs) if xs else None
 
 
+def pct(xs, q):
+    if not xs:
+        return None
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(q * len(xs)))]
+
+
 def lost(b):
     return b['winner'] != 0
 
@@ -71,7 +80,17 @@ def summary(d):
     for k, f in splits.items():
         bs = [b for b in B if f(b)]
         o['split'][k] = {'n': len(bs), 'loss': rate(bs, lost), 'bandLoss': {kk: rate([b for b in bs if b['band'] == kk], lost) for kk in range(5) if any(b['band'] == kk for b in bs)}}
-    o['len'] = {'all': med([b['t'] for b in B]), 'loss': med([b['t'] for b in L]), 'win': med([b['t'] for b in B if not lost(b)])}
+    o['len'] = {'all': med([b['t'] for b in B]), 'loss': med([b['t'] for b in L]), 'win': med([b['t'] for b in B if not lost(b)]),
+                'p90': pct([b['t'] for b in B], 0.9), 'p99': pct([b['t'] for b in B], 0.99), 'ge60': sum(1 for b in B if b['t'] >= 60), 'ge90': sum(1 for b in B if b['t'] >= 89.9)}
+    # D38 §3: 구간마다 패배 건수·단순 표준오차(%p), 승/패 × 끝 코드 × 계약 목표 교차표 (적이 무너진 승리도 end=rout — how 로 가른다)
+    for k, v in o['band'].items():
+        n, p = v['n'], (v['loss'] or 0) / 100.0
+        v['lossN'] = sum(1 for b in B if b['band'] == k and lost(b))
+        v['se'] = 100.0 * (p * (1 - p) / n) ** 0.5 if n else None
+    o['cross'] = dict(Counter(f"{'패' if lost(b) else '승'}·{b['end']}{'' if lost(b) or not b.get('how') else '/' + b['how']}·{b.get('rule') or '-'}" for b in B))
+    hb = lambda b: '1' if b.get('heads0', 0) <= 1 else '2-3' if b['heads0'] <= 3 else '4-5' if b['heads0'] <= 5 else '6+'
+    o['heads'] = {k: {'n': len(bs), 'loss': rate(bs, lost)} for k in ('1', '2-3', '4-5', '6+') for bs in [[b for b in B if hb(b) == k]] if bs}
+    o['march'] = sum(1 for b in B for x in (b.get('log') or []) if x[3] == 'march')
     o['outcome'] = {k: 100.0 * v / len(B) for k, v in Counter(b['outcome'] for b in B).items()} if B else {}
     o['great'] = rate(B, lambda b: b['outcome'] == 'great')
     o['wipeOfLoss'] = rate(L, lambda b: b['verdict']['standing'] == 0)
@@ -144,8 +163,24 @@ def show(o, o2=None):
         line(f'{k} {BAND[k]}', *g(lambda x: (x['band'].get(k) or x['band'].get(str(k)) or {}).get('loss')))
         line('    n', *g(lambda x: (x['band'].get(k) or {}).get('n')))
     print(' 길이 중앙값')
-    for k in ('all', 'loss', 'win'):
-        line(k, *g(lambda x: x['len'][k]))
+    for k in ('all', 'loss', 'win', 'p90', 'p99', 'ge60', 'ge90'):
+        line(k, *g(lambda x: x['len'].get(k)))
+    print(' 구간별 패배 건수 · 표준오차 %p (D38)')
+    for k in range(5):
+        line(f'{k} {BAND[k]} 진 판', *g(lambda x: (x['band'].get(k) or {}).get('lossN')))
+        line('    se', *g(lambda x: (x['band'].get(k) or {}).get('se')))
+    if o2:
+        a4, b4 = (o['band'].get(4) or {}).get('loss'), (o2['band'].get(4) or {}).get('loss')
+        if a4 is not None and b4 is not None:
+            print(f"  압도 문 (+0.3%p 이내): {b4 - a4:+.2f}%p → {'통과' if b4 - a4 <= 0.3 else '넘음'}")
+    print(' 본대 규모별 패배율 (n)')
+    for k in ('1', '2-3', '4-5', '6+'):
+        line(k, *g(lambda x: (x['heads'].get(k) or {}).get('loss')))
+        line('    n', *g(lambda x: (x['heads'].get(k) or {}).get('n')))
+    print(' 승/패 · 끝 · 계약 목표')
+    for k in sorted(set(o['cross']) | set((o2 or {}).get('cross', {}))):
+        line(k, *g(lambda x: x['cross'].get(k, 0)))
+    line('행군가 발동', *g(lambda x: x.get('march')))
     print(' 별(★)마다 패배율')
     for s in sorted(set(o['star']) | set((o2 or {}).get('star', {}))):
         line(f'★{s}', *g(lambda x: (x['star'].get(s) or {}).get('loss')))

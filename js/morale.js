@@ -49,7 +49,7 @@ const Morale = (() => {
           if (g.kind === 'own' && !u.recruit && typeof m.morale === 'number') { morSum += m.morale; morN++; }
           if (ts.includes('commander')) cmd = true;
         }
-        if (g.side === 1 && !u.boss && u.unique && u.named) hero = true;   // 이름 있는 영웅·장군·챔피언 (봉인의 속삭임 부장, 결전 장수)
+        if (g.side === 1 && !u.boss && u.named && (u.unique || u.king != null)) hero = true;   // 이름 있는 영웅·장군·챔피언 (봉인의 속삭임 부장, 결전 장수, 사천왕 간부)
       });
     });
     const why = {};
@@ -68,11 +68,12 @@ const Morale = (() => {
   }
 
   // ───────── 전투 (js/battle.js) ─────────
-  // st 에 사기 상태를 만든다. mor: 편성의 spec.mor (굴림 재생은 null — 시작값 START), H: 전투 도우미 { res(u) → 기절 저항 0~1 }
+  // st 에 사기 상태를 만든다. mor: 편성의 spec.mor (굴림 재생은 null — 시작값 START), H: 전투 도우미 { res(u) → 기절 저항 0~1 }.
+  // 새 spec 마다 새 st 라 N·K·외침 상한·보스 위압·겁쟁이 한도가 모두 처음부터다 (D38: 다단계 — 각개 전투 → 토벌전도 단계마다 새로)
   function init(st, mor, H) {
     const M = K();
-    const S = { H, P: [0, 0], s: [M.START, M.START], N: [0, 0], floor: [null, null], hold: [null, null], gone: [false, false],
-      lastDown: [-99, -99], marchNext: 0, aweNext: 5, aweSum: 0, note: [-99, -99], log: [], warn: new Map(), cowardOut: new Set(), how: null, wav: [false, false] };
+    const S = { H, P: [0, 0], s: [M.START, M.START], N: [0, 0], floors: [[], []], hold: [null, null], gone: [false, false],
+      lastDown: [-99, -99], marchNext: 0, aweNext: 5, aweSum: 0, note: [-99, -99], log: [], key: [], capQ: [], warn: new Map(), cowardOut: new Set(), how: null, wav: [false, false] };
     if (mor && mor.s) S.s = mor.s.slice();
     S.P = S.s.slice();
     st.units.forEach((u) => {
@@ -84,32 +85,43 @@ const Morale = (() => {
       if (u.pv) u.pv.names.forEach((n) => { if (P_TAG[n]) tag[P_TAG[n]] = 1; });
       (u.mt || []).forEach((k) => { if (T_TAG[k]) tag[T_TAG[k]] = 1; });
       u.mtag = tag;
-      u.mlost = 0; u.mcry = 0; u.mkill = 0;
+      u.mlost = 0; u.mcry = 0; u.mkill = 0; u.mk = 0;
       if (!u.summon) S.N[u.side] += u.mw;
     });
     st.groups.forEach((g) => {
       g.mkind = kindOf(g);
       g.mn0 = g.units.length;
-      g.mfl = !!(g.units[0] && g.units[0].mfl);   // 겁 없는 무리: 우두머리가 겁 없으면 (보스 무리·언데드 무리) — 옛 머릿수 규칙으로 「무너짐」
+      // 겁 없음은 유닛마다 (D38). 모두 겁 없으면 겁 없는 무리(옛 머릿수 규칙 「무너짐」), 섞였으면(보스 + 사람·괴물 호위) 겁 없는 몫만 머릿수 규칙, 호위는 사기로 떠난다
+      g.mfl = g.units.length > 0 && g.units.every((u) => u.mfl);
+      g.mmix = !g.mfl && g.units.some((u) => u.mfl);
+      g.mreal = g.units.filter((u) => !u.recruit).length;   // 외톨이 규칙의 출발 인원: 채워 넣은 신병은 세지 않는다 (1인 본대 + 신병 2 ≠ 3인 무리)
     });
-    // 본대 대장 (★ 충격 CAPT): 우리 첫 직속 용병단의 대장, 적 첫 무리의 우두머리. 나머지 무리 대장은 CAPT2
-    [0, 1].forEach((side) => {
-      const g = st.groups.find((x) => x.side === side && (side === 1 || x.mkind === 'own') && !x.mfl);
-      if (g) g.mmain = true;
-    });
-    // 저장고가 비어 있는 편(겁 없는 무리만)은 사기로 움직이지 않는다
+    // 본대(★): 우리 — 실제 용병대장(u.leader)이 있는 첫 직속 용병단, 없으면(외부 단독 출격) 첫 외부 용병단. 적 — 첫 겁 없지 않은 무리. 나머지 무리 대장은 CAPT2
+    const main0 = st.groups.find((x) => x.side === 0 && x.mkind === 'own' && x.units.some((u) => u.leader)) || st.groups.find((x) => x.side === 0 && x.mkind === 'ext');
+    if (main0) main0.mmain = true;
+    const main1 = st.groups.find((x) => x.side === 1 && !x.mfl);
+    if (main1) main1.mmain = true;
+    // 저장고가 비어 있는 편(겁 없는 무리만, N = 0)은 사기 규칙이 적용되지 않는다 (0점과 다르다 — 무너지지 않고, 막대는 「겁 없음」)
     S.pool = [S.N[0] > 0, S.N[1] > 0];
     st.mor = S;
     return S;
   }
+  // 서 있는 유닛: 살아 있고, 달아나지 않았고, 그 무리(또는 혼자 떠난 호위의 떠남 표 u.g)가 떠나지 않았다
   const standing = (u) => u.alive && !u.fled && !u.g.routed;
-  // 편 배율: 서 있는 유닛의 기술·특성 (특성 몫은 편마다 ±TRAIT_CAP)
+  // 무리에 남아 싸우는 유닛 (혼합 무리에서 먼저 떠난 호위는 u.g 가 떠남 표로 바뀌어 빠진다)
+  const fighters = (g) => g.units.filter((u) => u.alive && !u.fled && u.g === g);
+  // 대장 충격을 받는 사람 (D38): 우리 — 직속·외부 용병단의 실제 용병대장(u.leader). 지원군·마을 병사의 임시 선두, 대장 없이 나온 용병단의 첫 자리, 신병, 소환수는 아니다.
+  // 적 — 무리의 우두머리(첫 자리, 배신한 용병단은 그 대장). 겁 없는 우두머리(보스·언데드)는 보스 규칙만
+  const isCapt = (v) => !v.mfl && !v.summon && !v.recruit && (v.side === 1 ? !!v.captain : !!v.leader && (v.g.mkind === 'own' || v.g.mkind === 'ext'));
+  // 편 배율: 서 있는 유닛의 기술·특성. 같은 기술은 몇 명이 가져도 한 번, 다른 기술끼리는 곱하고, 특성 몫은 편마다 ±TRAIT_CAP 을 한 번.
+  // 손실 배율 전체는 LOSS_MIN 아래로 내려가지 않는다 (노병·그롬·마리솔·용맹이 모두 서도 ×0.553 이 아니라 ×0.6)
   function mulOf(st, side) {
     const M = K();
     let loss = 1, gain = 1, tl = 0, tg = 0, vet = false, stand = false, call = false, oath = false;
     for (const u of st.units) {
       if (u.side !== side || !standing(u) || u.summon) continue;
       const t = u.mtag;
+      if (!t) continue;
       if (t.vet) vet = true;
       if (t.stand) stand = true;
       if (t.call) call = true;
@@ -122,52 +134,63 @@ const Morale = (() => {
     if (oath) gain *= M.OATH;
     loss *= 1 + clampV(tl, -M.TRAIT_CAP, M.TRAIT_CAP);
     gain *= 1 + clampV(tg, -M.TRAIT_CAP, M.TRAIT_CAP);
-    return { loss, gain };
+    return { loss: Math.max(M.LOSS_MIN || 0, loss), gain };
   }
-  // 공포 저항: 서 있는 아군의 평균 기절 저항 (기절 면역 1), FEAR_RES_MAX 상한
+  // 공포 저항: 서 있는 겁 있는 아군(사기 저장고에 드는 유닛)의 평균 기절 저항 (기절 면역 1), FEAR_RES_MAX 상한
   function fearRes(st, side) {
     let n = 0, s = 0;
-    for (const u of st.units) if (u.side === side && standing(u) && !u.summon) { n++; s += st.mor.H.res(u, st.t); }
+    for (const u of st.units) if (u.side === side && standing(u) && !u.summon && !u.mfl) { n++; s += st.mor.H.res(u, st.t); }
     return n ? Math.min(K().FEAR_RES_MAX, s / n) : 0;
   }
+  // 사기 바닥 (서른 번의 전쟁·발라드): 겹치면 지금 살아 있는 것 가운데 가장 높은 값. 끝날 때 억눌린 손실을 한꺼번에 치르지 않는다 (그동안 깎인 몫은 사라진다)
+  function floorOf(st, side) {
+    let v = 0;
+    for (const f of st.mor.floors[side]) if (f.until > st.t && f.v > v) v = f.v;
+    return v;
+  }
   const SIDE = ['아군', '적'];
-  // 사기 바꾸기. mul: 'loss'/'gain' 편 배율을 곱한다 (false 면 그대로). -> 실제 변화
-  function change(st, side, d, cause, mul = true) {
+  // 사기 바꾸기. mul: 'loss'/'gain' 편 배율을 곱한다 (false 면 그대로). -> 실제 변화 (상한 100·바닥을 적용한 뒤 — 알림 줄·기록의 수와 같다)
+  // ex: 기록(S.log — 측정용 전체 기록, rec.mlog 에는 들지 않는다)에 덧붙일 값 (쓰러짐: 공격자 편·직전 K·생존)
+  function change(st, side, d, cause, mul = true, ex) {
     const S = st.mor, M = K();
     if (!S || !S.pool[side] || S.gone[side] || !d) return 0;
     if (mul) { const m = mulOf(st, side); d *= d < 0 ? m.loss : m.gain; }
     d = r1(d);
     if (!d) return 0;
-    const p = S.P[side], fl = S.floor[side] && S.floor[side].until > st.t ? S.floor[side].v : 0;
+    const p = S.P[side], fl = floorOf(st, side);
     const np = r1(clampV(p + d, Math.min(p, fl), M.MAX));
     const real = r1(np - p);
     if (!real) return 0;
     S.P[side] = np;
-    S.log.push({ t: +st.t.toFixed(2), s: side, d: real, c: cause, p: np });
+    S.log.push({ t: +st.t.toFixed(2), s: side, d: real, c: cause, p: np, ...(ex || {}) });
     // 알림 줄 (보이기만 — st.events 는 기록·해시 밖). good: 우리 쪽에서 보아 좋은 소식인가 (소식 줄 색)
     const good = (side === 0) === (real > 0);
     if (real > 0 && S.hold[side] != null) {
       S.hold[side] = null;
-      note(st, side, `${SIDE[side]} 사기 바닥에서 버텨 냈다 (${num(np)})`, true, good);
+      S.key.push({ t: +st.t.toFixed(2), s: side, k: 'held' });
+      note(st, side, `${SIDE[side]} 사기 바닥에서 버텨 냈다 (${num(np)})`, true, good, true);
     } else if (np <= 0 && S.hold[side] == null) {
       S.hold[side] = st.t;
-      note(st, side, `${SIDE[side]} 사기 바닥…`, true, good);
+      S.key.push({ t: +st.t.toFixed(2), s: side, k: 'zero' });
+      note(st, side, `${SIDE[side]} 사기 바닥…`, true, good, true);
     } else {
       const cross = (p > M.WAVER && np <= M.WAVER) || (p <= 0) !== (np <= 0);
-      if (Math.abs(real) >= M.NOTE[0] || cross) note(st, side, `${causeText(cause, side, real)} — ${SIDE[side]} 사기 ${real > 0 ? '+' : '−'}${num(Math.abs(real))} → ${num(np)}${cross && np <= M.WAVER && np > 0 ? ' (흔들림)' : ''}`, cross, good);
+      if (Math.abs(real) >= M.NOTE[0] || cross) note(st, side, `${causeText(cause, side, real)} — ${SIDE[side]} 사기 ${real > 0 ? '+' : '−'}${num(Math.abs(real))} → ${num(np)}${cross && np <= M.WAVER && np > 0 ? ' (흔들림)' : ''}`, cross, good, cross && np <= M.WAVER);
     }
     return real;
   }
-  function note(st, side, text, force, good) {
+  // 알림 줄. key: 바닥·버팀·흔들림·무너짐 같은 고비 — 화면이 벽시계로 더 오래 붙잡아 둔다 (4배속에서도 읽히게, js/battle.js 소식 줄)
+  function note(st, side, text, force, good, key) {
     const S = st.mor;
     if (!force && st.t - S.note[side] < K().NOTE[1]) return;
     S.note[side] = st.t;
-    st.events.push({ t: st.t, kind: 'mor', side, text, p: S.P.slice(), ...(good != null ? { good } : {}) });
+    st.events.push({ t: st.t, kind: 'mor', side, text, p: S.P.slice(), ...(good != null ? { good } : {}), ...(key ? { key: true } : {}) });
   }
   // 보이는 사기 숫자 (0.1 단위 값을 정수로, 0 보다 크면 적어도 1 — 「0」은 바닥일 때만). 화면·보고서가 같이 쓴다
   const num = (v) => (v > 0 && v < 1 ? 1 : Math.round(v));
   // 원인 (rec.mlog 의 c) → 보이는 글 (알림 줄·결과 보고서). 이름이 있으면 이름까지 (「철검단 대장 쓰러짐」「학살자 고블린 왕 쓰러짐」).
-  // side·d (있으면): 그 변화를 받은 편과 크기 — 상대 편에서 일어난 일로 오른 사기(적이 쓰러져 아군 +)는 「적 …」, 상대가 건 것(함성·군세 통솔·포효)은 「적의 …」로 읽히게
+  // side·d (있으면): 그 변화를 받은 편과 크기 — 상대 편에서 일어난 일로 오른 사기(적이 쓰러져 아군 +)는 「적 …」, 상대가 건 것(함성·군세 통솔·포효)은 「적의 …」로 읽히게.
+  // 원인은 데이터 표시(키)로 가른다 — 같은 이름의 기술·특성(「전쟁 함성」 외침과 이반의 특성)이 있어 이름으로 가르지 않는다 (D38)
   const OPP_FALL = { down: 1, capt: 1, slayer: 1, boss: 1, fearless: 1 }, OPP_DID = { shout: 1, warlord: 1, roar: 1 };
   function causeText(c, side, d) {
     if (!c) return '';
@@ -176,7 +199,7 @@ const Morale = (() => {
     const T = { down: a ? `${a} 쓰러짐` : '한 명 쓰러짐', capt: a ? `${a} 대장 쓰러짐` : '대장 쓰러짐', slayer: `학살자 ${a ? `${a} ` : ''}쓰러짐`, kill: '처치',
       boss: a ? `보스 ${a} 쓰러짐` : '보스 쓰러짐', bossSide: a ? `보스 ${a}${j(a, '을', '를')} 잃음` : '보스를 잃음', fearless: '겁 없는 무리 무너짐',
       betray: '배신', lone: '마지막 한 명이 물러남', revive: a ? `${a} 다시 일어섬` : '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
-      warlord: '군세 통솔', zeal: '처치의 기세', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
+      warlord: '군세 통솔', zeal: '성전의 기세', warcry: '전쟁 함성 특성의 처치', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
     const t = T[k] || k;
     if (side !== 0 && side !== 1 || !d) return t;
     if (d > 0 && OPP_FALL[k]) return `${SIDE[1 - side]} ${t}`;
@@ -184,72 +207,95 @@ const Morale = (() => {
     return t;
   }
 
-  // 한 명이 쓰러졌다 (damage 의 처치 자리, src.kills 를 올린 뒤). v: 쓰러진 유닛, src: 쓰러뜨린 유닛 (없을 수 있다)
+  // 한 명이 쓰러졌다 (damage 의 처치 자리, src.kills 를 올린 뒤). v: 쓰러진 유닛 (실제로 쓰러진 몸 — 대신 맞은 보호자가 쓰러지면 그 보호자 한 건),
+  // src: 쓰러뜨린 유닛 (없을 수 있다 — 지속 피해·지연 피해는 건 사람). 치사 방지(부활 패시브·서른 번의 전쟁)로 쓰러지지 않은 일은 여기 오지 않는다 (손실·환급 모두 0)
   function down(st, v, src) {
     const S = st.mor, M = K();
     if (!S || v.summon) return;
+    // 이미 떠난 유닛(무리가 물러남·혼자 떠난 호위·달아남)이 뒤늦게 맞아 쓰러진 일은 저장고 밖 — 떠날 때 이미 셈했다
+    if (v.fled || v.g.routed) return;
     const vs = v.side, os = 1 - vs;
     S.lastDown[vs] = st.t;
-    // 처치 가중: 죽인 유닛이 이번 처치 전에 쌓은 처치 수 (군세 통솔 +2, 약탈의 밤 동안 +1)
+    // 처치의 귀속 (D38): 쓰러뜨린 유닛이 지금의 상대 편일 때만 (배신한 뒤에 닿은 투사체·지속 피해는 귀속 없음 — 쓰러짐 손실은 그대로).
+    // 처치 가중 K: 그 유닛이 이번 처치 전에 쌓은 「사기 처치」 수 (소환수 처치는 세지 않는다 — u.mk, 기록의 kills 와 따로). 군세 통솔 +2, 약탈의 밤 동안 +1
+    const att = src && src.side === os ? src : null;
     let Kk = 0, berserk = false;
-    if (src) {
-      Kk = src.kills - 1 + (src.mtag && src.mtag.warlord ? M.WARLORD[0] : 0) + (src.g.lootUntil > st.t ? M.PLUNDER : 0);
-      berserk = !!(src.mtag && src.mtag.berserk && src.side === os && S.P[os] <= M.BERSERK);
+    if (att) {
+      Kk = (att.mk || 0) + (att.mtag && att.mtag.warlord ? M.WARLORD[0] : 0) + (att.g.lootUntil > st.t ? M.PLUNDER : 0);
+      att.mk = (att.mk || 0) + 1;
+      berserk = !!(att.mtag && att.mtag.berserk && S.P[os] <= M.BERSERK);   // 같은 틱 여러 처치는 유닛 순서대로 — 앞 처치가 25 를 넘기면 뒤 처치는 보통 몫
     }
-    const kw = 1 + M.KILLW * Math.min(Math.max(0, Kk), M.KILLW_MAX);
+    const kw = 1 + M.KILLW * Math.min(Math.max(0, Kk), M.KILLW_MAX);   // 다섯 번째 처치(K 4) ×1.6, 여섯 번째부터 ×1.75
     let lost = 0;
     if (v.mw > 0 && S.N[vs] > 0) {
       const m = mulOf(st, vs);
       const loss = M.FALL * v.mw / S.N[vs] * kw * m.loss;
-      lost += -change(st, vs, -loss, `down:${v.named || ''}`, false);
+      // 기록 (D38): 공격자 편(as — 귀속 없으면 -1)·그 공격자의 직전 사기 처치 K·공격자가 살아 있었나(al)
+      lost += -change(st, vs, -loss, `down:${v.named || ''}`, false, { k: att ? Kk : -1, as: att ? att.side : -1, al: att ? (att.alive ? 1 : 0) : -1 });
       change(st, os, loss * (berserk ? 1 : M.GAIN), `down:${v.named || ''}`);
     }
-    // 학살자 쓰러짐 (처치 K_v ≥ SLAYER_MIN): 그 편 −, 쓰러뜨린 편 +
-    const Kv = v.kills + (v.mtag && v.mtag.warlord ? M.WARLORD[0] : 0);
+    // 학살자 쓰러짐 (사기 처치 K_v ≥ SLAYER_MIN): 그 편 −, 쓰러뜨린 편 +
+    const Kv = (v.mk || 0) + (v.mtag && v.mtag.warlord ? M.WARLORD[0] : 0);
     if (Kv >= M.SLAYER_MIN) {
       const x = M.SLAYER * Math.min(Kv, M.KILLW_MAX), who = v.named || (v.mon || '');
       lost += -change(st, vs, -x, `slayer:${who}`);
       change(st, os, x, `slayer:${who}`);
     }
-    // 대장 쓰러짐 (보스·겁 없는 우두머리는 아래 보스 규칙): 부관이 서 있으면 절반, 지휘를 이은 사람이 서 있으면 0, 의리 단원마다 −1
-    if (v.captain && !v.mfl) {
-      const g = v.g, [a, b] = g.mmain ? M.CAPT : M.CAPT2;
-      // 지휘를 이을 사람 (기사단 전법): g.heir 는 다음 tick 에 정해지므로 여기서 직접 찾는다
-      const heir = g.units.some((q) => q !== v && q.alive && !q.fled && q.pv && q.pv.succeed);
-      const aideU = g.units.find((q) => q !== v && q.aide && q.alive && !q.fled), aide = !!aideU;
-      const k = heir ? 0 : aide ? M.CAPT_AIDE : 1;
-      // ☆ 부관이 지휘를 잇는다 (소식 줄 — 보이기만. 기호 보기는 대장이 쓰러진 무리의 부관 별을 ☆ 로 그린다)
-      if (!heir && aideU) {
-        const who = `${vs === 1 ? '적 ' : ''}부관${aideU.named ? ` ${aideU.named}${josaOf(aideU.named)}` : '이'}`;
-        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1, text: `${who} 지휘를 잇는다` });
-      }
-      if (k) {
-        let loyal = 0;
-        for (const u of st.units) if (u.side === vs && standing(u) && u.mtag && u.mtag.loyal) loyal++;
-        const x = Math.max(0, a * k - Math.min(loyal, M.LOYAL_MAX));
-        lost += -change(st, vs, -x, `capt:${g.name}`);
-        change(st, os, b * k, `capt:${g.name}`);
-      }
-    }
-    // 보스가 쓰러짐: 상대 편 +BOSS, 보스 편(겁 없지 않은 유닛) −BOSS
-    if (v.boss) {
+    // 대장 쓰러짐: 틱 끝에 한 번 정산한다 (flush) — 같은 틱에 대장과 부관이 함께 쓰러지면, 그때 실제로 서 있는 승계자 기준으로 충격과 끝 종류가 하나로 정해진다
+    if (isCapt(v)) S.capQ.push(v);
+    // 보스가 쓰러짐: 상대 편 +BOSS, 보스 편(겁 없지 않은 유닛의 저장고) −BOSS — 보스마다 한 번
+    if (v.boss && !v.mboss) {
+      v.mboss = 1;
       change(st, os, M.BOSS, `boss:${v.mon || v.named || ''}`);
       change(st, vs, -M.BOSS, `bossSide:${v.mon || v.named || ''}`);
     }
     v.mlost = (v.mlost || 0) + lost;
-    if (src && !src.summon && src.side === os) {
-      // 성전의 기세·전쟁 함성: 처치마다 우리 +. 군세 통솔: 처음 5처치까지 처치마다 적 사기 − (공포 저항)
-      if (src.mtag.zeal || src.mtag.warcry) change(st, os, M.ZEAL, 'zeal');
-      if (src.mtag.warlord && src.mkill < M.WARLORD[2]) { src.mkill++; change(st, vs, -M.WARLORD[1] * (1 - fearRes(st, vs)), 'warlord', false); }
+    if (att && !att.summon && att.mtag) {
+      // 성전의 기세(zeal)·이반의 특성 「전쟁 함성」(warcry): 처치마다 우리 +. 군세 통솔: 처음 5처치까지 처치마다 적 사기 − (공포 저항)
+      if (att.mtag.zeal) change(st, os, M.ZEAL, 'zeal');
+      else if (att.mtag.warcry) change(st, os, M.ZEAL, 'warcry');
+      if (att.mtag.warlord && att.mkill < M.WARLORD[2]) { att.mkill++; change(st, vs, -M.WARLORD[1] * (1 - fearRes(st, vs)), 'warlord', false); }
     }
   }
-  // 되살리기 (궁극기 — 야전 수술·새벽의 부활): 그 쓰러짐으로 잃은 값의 절반을 돌려받는다
+  // 대장 충격 정산 (틱 맨 앞 — js/battle.js step 의 Morale.tick, 끝난 판은 recordOf). 그 사이 다시 일어났으면(부활) 충격 없음
+  function flush(st) {
+    const S = st.mor, M = K();
+    if (!S || !S.capQ.length) return;
+    const q = S.capQ;
+    S.capQ = [];
+    q.forEach((v) => {
+      if (v.alive) return;
+      const g = v.g, vs = v.side, os = 1 - vs, [a, b] = g.mmain ? M.CAPT : M.CAPT2;
+      const up = (x) => x !== v && x.alive && !x.fled && x.g === g && !g.routed;   // 이미 떠난 부관·승계자는 세지 않는다
+      // 지휘를 이을 사람 (기사단 전법)이 서 있으면 0, 부관이 서 있으면 절반, 의리 단원마다 −1
+      const heir = g.units.find((x) => up(x) && x.pv && x.pv.succeed);
+      const aideU = g.units.find((x) => up(x) && x.aide);
+      const k = heir ? 0 : aideU ? M.CAPT_AIDE : 1;
+      // ☆ 지휘를 잇는 사람 (소식 줄 — 보이기만. 기호 보기는 그 사람에게 ☆ 를 그린다): 기사단 전법(오스윈 — 충격 0)이 먼저, 없으면 부관 (충격 절반)
+      const nu = heir || aideU;
+      if (nu) {
+        const nm = nu.named ? `${nu.named}${josaOf(nu.named)}` : '';
+        const who = `${vs === 1 ? '적 ' : ''}${heir ? nm || '단원이' : `부관${nm ? ` ${nm}` : '이'}`}`;
+        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1, text: `${who} 지휘를 잇는다` });
+      }
+      if (!k) return;
+      let loyal = 0;
+      for (const u of st.units) if (u.side === vs && standing(u) && u.mtag && u.mtag.loyal) loyal++;
+      const x = Math.max(0, a * k - Math.min(loyal, M.LOYAL_MAX));
+      v.mlost = (v.mlost || 0) - change(st, vs, -x, `capt:${g.name}`);
+      change(st, os, b * k, `capt:${g.name}`);
+    });
+  }
+  // 되살리기 (실제 부활 — 야전 수술·새벽의 부활 등 js/battle.js reviveUnit 한 자리): 그 생애에 실제로 깎인 손실(mlost)의 절반을 한 번 돌려받는다.
+  // 지금의 N·편·오라로 다시 계산하지 않는다 (편 배율도 곱하지 않는다). 쓰러지기 전에 막은 치사 방지(부활 패시브 tryRevive)는 손실도 환급도 없다.
+  // 무리당 2번 한도(g.revives)는 두 경로가 함께 쓴다 (js/battle.js tryRevive·reviveUnit)
   function revive(st, q) {
     const S = st.mor;
     if (!S || !q.mlost) return;
     change(st, q.side, q.mlost * K().REVIVE, `revive:${q.named || ''}`, false);
     q.mlost = 0;
   }
+  // 새벽의 부활로 실제로 둘 이상 일어났을 때만 + 더
   function dawn(st, u, n) { if (st.mor && n >= 2) change(st, u.side, K().DAWN, 'dawn'); }
   // 궁극기: 서른 번의 전쟁(undying) · 영웅의 발라드(ballad) · 정복자의 함성 / 성전의 함성(conquer)
   function ult(st, u, fx, D, pw, x) {
@@ -257,12 +303,12 @@ const Morale = (() => {
     if (!S) return;
     if (fx === 'undying') {
       change(st, u.side, M.UNDYING[0], 'undying');
-      S.floor[u.side] = { v: M.UNDYING[1], until: st.t + D.dur };
+      S.floors[u.side].push({ v: M.UNDYING[1], until: st.t + D.dur });
     } else if (fx === 'ballad') {
       change(st, u.side, M.BALLAD[0] + M.BALLAD[1] * (x || 0), 'ballad');
-      const f = S.floor[u.side];
-      S.floor[u.side] = { v: Math.max(M.BALLAD[2], f && f.until > st.t ? f.v : 0), until: Math.max(st.t + D.dur, f && f.until > st.t ? f.until : 0) };
+      S.floors[u.side].push({ v: M.BALLAD[2], until: st.t + D.dur });
     } else if (fx === 'conquer') {
+      // 쓸 때 한 번 (맞힌 적 수와 무관 — 빗나가도 편 전체에), 공포 저항은 상대 편의 서 있는 겁 있는 유닛 평균. 상대 편 저장고가 없으면(모두 겁 없음) 효과 없음
       const v = (M.SHOUT[u.ult && u.ult.key] || M.SHOUT.crusader) * (pw || 1);
       change(st, 1 - u.side, -v * (1 - fearRes(st, 1 - u.side)), 'shout', false);
     }
@@ -275,51 +321,68 @@ const Morale = (() => {
     u.mcry += x;
     change(st, u.side, x, 'cry');
   }
-  // 보스 특기가 우리 n명 이상을 맞히면 −, 큰 몬스터 포효가 맞히면 − (공포 저항)
+  // 보스 특기가 우리 n명 이상을 맞히면 −, 큰 몬스터 포효가 맞히면 − (공포 저항). 특기 한 번에 한 번만 — 여러 대상·여러 발이 나눠 맞아도
+  // (u.spHits: 이번 특기로 맞힌 수 — js/battle.js useSkill 이 특기마다 0 으로, u.mcast: 사기 규칙 전투의 특기 번호)
   function hits(st, u, sk, n) {
     const S = st.mor, M = K();
-    if (!S || u.side !== 1 || !n) return;
+    if (!S || u.side !== 1 || !n || u.mhit === u.mcast) return;
     const os = 0;
-    if (u.boss && sk === u.skills[1] && n >= M.BOSS_HIT[1]) change(st, os, -M.BOSS_HIT[0] * (1 - fearRes(st, os)), 'bossHit', false);
-    else if (u.bigMon && !u.boss && sk.name === '포효') change(st, os, -M.ROAR * (1 - fearRes(st, os)), 'roar', false);
+    if (u.boss && sk === u.skills[1] && Math.max(u.spHits || 0, n) >= M.BOSS_HIT[1]) { u.mhit = u.mcast; change(st, os, -M.BOSS_HIT[0] * (1 - fearRes(st, os)), 'bossHit', false); }
+    else if (u.bigMon && !u.boss && sk.name === '포효') { u.mhit = u.mcast; change(st, os, -M.ROAR * (1 - fearRes(st, os)), 'roar', false); }
   }
-  // 배신: 우리 −, 적 + . 돌아선 무리의 무게는 적 N 에 더한다
+  // 배신: 우리 −, 적 + (무리마다 한 번). 돌아선 무리의 무게는 그 순간 서 있는 유닛 몫만 우리 N 에서 적 N 으로 옮긴다 —
+  // 이미 쓰러졌거나 떠난 유닛의 무게는 우리 N 에 남고(그 손실은 이미 치렀다, 되돌리지 않는다), 적 N 에 넣지 않는다
   function betray(st, g) {
     const S = st.mor, M = K();
-    if (!S) return;
-    g.units.forEach((u) => { S.N[1] += u.mw; });
-    S.pool[1] = S.N[1] > 0;
+    if (!S || g.mbet) return;
+    g.mbet = 1;
+    let w = 0;
+    g.units.forEach((u) => { if (u.alive && !u.fled && !u.summon) w += u.mw || 0; });
+    S.N[0] = r1(Math.max(0, S.N[0] - w)); S.N[1] = r1(S.N[1] + w);
+    S.pool = [S.N[0] > 0, S.N[1] > 0];
     g.mkind = 'foe'; g.mmain = false;
     change(st, 0, -M.BETRAY[0], 'betray');
     change(st, 1, M.BETRAY[1], 'betray');
   }
 
-  // 지휘자가 서 있는가 (질서 있는 후퇴): 우리 — 용병단 대장·부관·지휘를 이은 사람, 적 — 무리 우두머리·부관
+  // 지휘자가 서 있는가 (질서 있는 후퇴): 우리 — 실제 용병대장·부관·지휘를 이은 사람, 적 — 무리 우두머리·부관·지휘를 이은 사람.
+  // 지원군 임시 선두·신병·소환수·겁 없는 유닛·이미 떠난 사람은 지휘자가 아니다
+  const cmdUnit = (u) => !u.summon && !u.mfl && !u.recruit && (!!u.aide || u === u.g.heir || u === (u.g.mpar || u.g).heir
+    || (u.side === 1 ? !!u.captain : !!u.leader && (u.g.mkind === 'own' || u.g.mkind === 'ext')));
   function commander(st, side) {
-    for (const u of st.units) {
-      if (u.side !== side || !u.alive || u.fled || u.summon || u.mfl) continue;
-      if (u.aide || u === u.g.heir) return true;
-      if (u.captain && (side === 1 ? true : u.g.mkind === 'own' || u.g.mkind === 'ext')) return true;
-    }
+    for (const u of st.units) if (u.side === side && standing(u) && cmdUnit(u)) return true;
     return false;
   }
-  // 그 편의 겁 없지 않은 무리가 모두 떠난다
+  // 유닛 몇만 따로 떠난다 (혼합 무리: 사기가 바닥난 호위만, 머릿수로 무너진 겁 없는 몫만). 떠나는 유닛의 u.g 를 그 무리를 본뜬 「떠남 표」로 바꿔
+  // 엔진의 무리 단위 검사(g.routed — 노림·이동·오라)가 그 유닛에만 걸리게 한다. 기록 줄·편성 순서는 그대로 (record 는 st.groups 의 g.units 로 돈다)
+  function leaveUnits(st, g, us, orderly) {
+    if (!us.length) return;
+    const d = Object.create(g);
+    d.routed = true; d.morder = orderly; d.mpar = g; d.downs = g.downs; d.revives = g.revives;
+    us.forEach((u) => { u.g = d; u.target = null; });
+  }
+  // 그 편의 겁 없지 않은 유닛이 모두 떠난다
   function collapse(st, side) {
     const S = st.mor;
     const orderly = commander(st, side);
     S.gone[side] = true;
+    S.key.push({ t: +st.t.toFixed(2), s: side, k: 'gone', o: orderly ? 1 : 0 });
     st.groups.forEach((g) => {
       if (g.side !== side || g.routed || g.mfl) return;
+      if (g.mmix) { leaveUnits(st, g, fighters(g).filter((u) => !u.mfl), orderly); return; }
       g.routed = true; g.morder = orderly;
     });
     if (side === 0) st.end = orderly ? 'retreat' : 'rout';
     else S.how = orderly ? 'withdraw' : 'rout';
-    st.events.push({ t: st.t, kind: 'mor', side, text: `${SIDE[side]} 사기 바닥 — ${SIDE[side]} ${orderly ? '후퇴' : '패주'}!`, p: S.P.slice(), end: true });
+    st.events.push({ t: st.t, kind: 'mor', side, key: true, good: side === 1, text: `${SIDE[side]} 사기 바닥 — ${SIDE[side]} ${orderly ? '후퇴' : '패주'}!`, p: S.P.slice(), end: true });
   }
 
-  // 한 틱 (js/battle.js step — 옛 후퇴·패주 검사 자리). 시계(행군가·보스 위압), 외톨이·신병 규칙, 겁 없는 무리의 머릿수 규칙, 겁쟁이, 바닥 버티기·무너짐
-  function tick(st, groupAlive) {
+  // 한 틱 (js/battle.js step — 옛 후퇴·패주 검사 자리, 행동·피해보다 앞). 순서: 지난 틱의 대장 충격 정산 → 시계(행군가·보스 위압) → 무리 규칙(겁 없는 몫의 머릿수,
+  // 신병만 남음, 외톨이) → 바닥 버티기·무너짐 (두 편을 한 번에 평가) → 겁쟁이 (편 전체가 떠났으면 겁쟁이는 없다). 시간 끝(90초)은 이 뒤 결판에서 —
+  // 같은 틱에 0.5초 버팀이 차면 무너짐(후퇴·패주)이 시간 끝보다 먼저, 아직 버티는 중이면 시간 끝이 먼저다
+  function tick(st) {
     const S = st.mor, M = K(), t = st.t;
+    flush(st);
     // 행군가: 서 있는 동안, 최근 MARCH[2]초에 우리 쪽 쓰러짐이 없으면 MARCH[1]초마다 + (출발값까지만)
     if (t >= S.marchNext) {
       S.marchNext = t + M.MARCH[1];
@@ -340,40 +403,52 @@ const Morale = (() => {
     }
     st.groups.forEach((g) => {
       if (g.routed) return;
-      const live = groupAlive(g), alive = live.length, n = g.units.length;
-      if (!alive) { g.routed = true; return; }
+      const live = fighters(g);
+      if (!live.length) { g.routed = true; return; }
       // 지휘 승계 (기사단 전법): 대장이 쓰러진 그 틱에 잇는다 (옛 규칙과 같은 자리)
       if (st.pp && !g.captain.alive && !(g.heir && g.heir.alive && !g.heir.fled)) {
         g.heir = st.provMisc.find((q) => q.pv.succeed && q.g === g && q.alive && !q.fled) || null;
       }
-      if (g.mfl) {
-        // 겁 없는 무리: 옛 머릿수 규칙 그대로 (routMul·routBoost·noRoutUntil 은 읽지 않는다), 이름만 「무너짐」. 상대 편 +FEARLESS
-        if (alive / n < 0.3 || (!g.captain.alive && !(g.heir && g.heir.alive) && alive / n < 0.55)) {
-          g.routed = true;
-          st.events.push({ t, text: `${g.name} 무너짐!`, side: g.side, kind: 'mor' });
+      if (g.mfl || g.mmix) {
+        // 겁 없는 몫: 옛 머릿수 규칙 그대로 (routMul·routBoost·noRoutUntil 은 읽지 않는다) — 모수와 대장은 겁 없는 유닛만. 이름만 「무너짐」. 상대 편 +FEARLESS (무리마다 한 번)
+        const fu = g.units.filter((u) => u.mfl), fl = live.filter((u) => u.mfl), cap = g.captain.mfl ? g.captain : null;
+        if (fl.length && !g.mflGone && (fl.length / fu.length < 0.3 || (cap && !cap.alive && !(g.heir && g.heir.alive) && fl.length / fu.length < 0.55))) {
+          g.mflGone = true;
+          if (g.mfl) g.routed = true; else leaveUnits(st, g, fl, false);
+          st.events.push({ t, text: `${g.name} 무너짐!`, side: g.side, kind: 'mor', key: true, good: g.side === 1 });
           change(st, 1 - g.side, M.FEARLESS, 'fearless');
         }
-        return;
+        return;   // 혼합 무리의 호위는 편 사기로만 떠난다 (외톨이 규칙은 겁 없지 않은 무리에만)
       }
-      // 신병만 남으면: 직속 용병단의 신병 아닌 단원이 모두 쓰러지면 채워 넣은 신병은 물러난다
-      if (g.mkind === 'own' && g.units.some((u) => u.recruit) && !g.units.some((u) => !u.recruit && u.alive && !u.fled)) {
+      // 신병만 남으면: 직속 용병단의 신병 아닌 단원이 모두 쓰러지면 채워 넣은 신병은 물러난다 (등급은 Stats.judge 그대로 — 단원이 아무도 서 있지 않으면 대참패)
+      if (g.mkind === 'own' && g.units.some((u) => u.recruit) && !live.some((u) => !u.recruit)) {
         g.routed = true; g.morder = true;
         st.events.push({ t, text: `${g.name} 신병들이 물러난다`, side: g.side, kind: 'mor' });
         return;
       }
-      // 외톨이: LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다
-      if (n >= M.LONE_MIN && alive === 1 && S.pool[g.side] && S.P[g.side] < M.LONE) {
+      // 외톨이: 실제 인원(신병 빼고) LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다. 무리마다 한 번
+      if (g.mreal >= M.LONE_MIN && live.length === 1 && S.pool[g.side] && S.P[g.side] < M.LONE) {
         const u = live[0];
-        g.routed = true; g.morder = !!(u.captain || u.aide || u === g.heir);
+        g.routed = true; g.morder = cmdUnit(u);   // 혼자 남은 사람이 지휘자(용병대장·부관·지휘를 이은 사람·적 우두머리)면 질서 있게, 아니면(지원군 임시 선두 등) 달아남
         st.events.push({ t, text: `${g.name} 마지막 한 명이 물러난다`, side: g.side, kind: 'mor' });
         change(st, g.side, -M.LONE_LOSS, 'lone');
       }
     });
-    // 겁쟁이: 편 사기 COWARD[0] 이하면 COWARD[1]초 경고 뒤 혼자 달아남 (용병단마다 1명, 적에게 사기를 주지 않는다)
+    // 바닥 버티기 → 무너짐. 0.5초(HOLD — 10틱)를 채운 편을 두 편 함께 평가한다 (배열 순서로 한쪽만 구제되지 않게).
+    // 두 편이 같은 틱에 무너지면 방어하는 쪽이 버틴다: 버티는 의뢰(hold)는 우리, 그 밖(야전·습격·결전)은 적 — 의뢰는 늘 우리가 치러 가는 쪽이다
+    const due = [0, 1].filter((side) => !S.gone[side] && S.hold[side] != null && t - S.hold[side] >= M.HOLD - 1e-9);
+    if (due.length === 2) {
+      const def = st.rule === 'hold' ? 0 : 1;
+      S.hold[def] = t;
+      collapse(st, 1 - def);
+    } else if (due.length === 1) collapse(st, due[0]);
+    // 겁쟁이: 편 사기 COWARD[0] 이하면 COWARD[1]초 경고 뒤 혼자 달아남 (용병단마다 1명, 적에게 사기를 주지 않는다).
+    // 경고 중에 사기가 20 을 넘거나, 쓰러지거나, 무리·편이 떠나면 시계는 지워진다. 대장·부관·신병은 달아나지 않는다
     [0, 1].forEach((side) => {
       if (S.gone[side] || S.P[side] > M.COWARD[0]) { S.warn.forEach((w, u) => { if (u.side === side) S.warn.delete(u); }); return; }
       for (const u of st.units) {
-        if (u.side !== side || !u.mtag || !u.mtag.coward || !standing(u) || u.captain || u.aide || S.cowardOut.has(u.g)) continue;
+        if (u.side !== side || !u.mtag || !u.mtag.coward) continue;
+        if (!standing(u) || u.captain || u.leader || u.aide || u.recruit || S.cowardOut.has(u.g)) { S.warn.delete(u); continue; }
         const w = S.warn.get(u);
         if (w == null) { S.warn.set(u, t); st.events.push({ t, text: `${u.named || '아군'}${u.named ? josaOf(u.named) : ''} 겁에 질려 머뭇거린다`, side, kind: 'mor' }); }
         else if (t - w >= M.COWARD[1] - 1e-9) {
@@ -383,28 +458,55 @@ const Morale = (() => {
         }
       }
     });
-    // 바닥 버티기 → 무너짐. 두 편이 같은 틱에 무너지면 방어하는 쪽(버티는 의뢰면 우리, 아니면 적)이 버틴다
-    const due = [0, 1].filter((side) => !S.gone[side] && S.hold[side] != null && t - S.hold[side] >= M.HOLD - 1e-9);
-    if (due.length === 2) {
-      const def = st.rule === 'hold' ? 0 : 1;
-      S.hold[def] = t;
-      collapse(st, 1 - def);
-    } else if (due.length === 1) collapse(st, due[0]);
-    // 우리 편 무리가 모두 떠났는데(외톨이·신병 규칙) 끝 코드가 없으면: 지휘자가 서 있으면 후퇴, 없으면 패주
-    if (!st.end && !st.groups.some((g) => g.side === 0 && !g.routed && groupAlive(g).length) && st.units.some((u) => u.side === 0 && u.alive && !u.fled && !u.summon)) {
-      st.end = commander(st, 0) ? 'retreat' : 'rout';
+    // 우리 편 무리가 모두 떠났는데(외톨이·신병·겁쟁이 규칙) 끝 코드가 없으면: 떠난 유닛 가운데 질서 있게 물러난 무리가 있으면 후퇴, 없으면 패주
+    if (!st.end && !st.groups.some((g) => g.side === 0 && !g.routed && fighters(g).length)) {
+      const left = st.units.filter((u) => u.side === 0 && u.alive && !u.fled && !u.summon);
+      if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
     }
   }
   const josaOf = (w) => (typeof josa === 'function' ? josa(w, '이', '가') : '');
 
-  // 기록 덧붙임 (해시 밖): mlog 가장 큰 변화 MLOG개 (시각순), how (적이 질서 있게 물러났으면 'withdraw'), wd (기록 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남 · ''), mor 끝 사기
+  // 기록 덧붙임 (해시 밖 — 기록 줄(units)은 배열이라 줄에 이름 붙은 값을 달면 JSON 에서 사라진다: 줄 번호 순서의 나란한 배열로 둔다).
+  // mlog 가장 큰 변화 MLOG개 (시각순), how (적이 질서 있게 물러났으면 'withdraw'), wd (기록 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남 · ''), mor 끝 사기,
+  // m0 시작 사기, mkey 고비 (바닥 'zero' · 버텨 냄 'held' · 무너짐 'gone' — 큰 변화 8개에 가려져도 남는다, 앞 12개)
   function recordOf(st) {
     const S = st.mor, M = K();
+    flush(st);
     const mlog = S.log.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.t - b.t).slice(0, M.MLOG).sort((a, b) => a.t - b.t)
       .map((x) => ({ t: x.t, s: x.s, d: x.d, c: x.c }));
     const wd = [];
-    st.groups.forEach((g) => g.units.forEach((u) => wd.push(!u.alive ? '' : u.mcow ? 'c' : g.routed || u.fled ? (g.morder ? 'o' : 'r') : '')));
-    return { mr: 1, mor: S.P.slice(), mlog, how: S.how, wd };
+    st.groups.forEach((g) => g.units.forEach((u) => wd.push(!u.alive ? '' : u.mcow ? 'c' : u.g.routed || u.fled ? (u.g.morder ? 'o' : 'r') : '')));
+    return { mr: 1, mor: S.P.slice(), m0: S.s.slice(), mlog, mkey: S.key.slice(0, 12), how: S.how, wd };
+  }
+  // 머리띠 사기 막대 아래 글 (기호 보기·그림 보기가 같이 쓴다 — 보이기만). 글자로 읽히게: 「흔들림」「바닥…」「버텨 냄」「후퇴」「패주」 (색만으로 가르지 않는다, D38).
+  // memo: 보기마다 하나 — 고비 글(바닥·버텨 냄·떠남)은 벽시계로 MEMO_MS 동안 붙잡는다. 4배속에서 0.5초 버팀은 실제 0.1초라 깜박임만으로는 읽히지 않는다 (재생 빠르기는 그대로).
+  // going: 아직 싸우는 중. -> { text, crit, blink }
+  const MEMO_MS = 2200;
+  function caption(st, memo, now, going) {
+    const S = st.mor, W = K().WAVER, P = S.P, solo = !S.pool[1];
+    let cap = null;
+    const gone = [0, 1].filter((s) => S.gone[s]);
+    if (gone.length) {
+      cap = { text: gone.map((s) => { const e = S.key.find((x) => x.k === 'gone' && x.s === s); return `${SIDE[s]} 사기 바닥 — ${e && e.o ? '후퇴' : '패주'}`; }).join(' · '), crit: gone.includes(0), key: true };
+    } else if (going) {
+      const h = [0, 1].filter((s) => S.hold[s] != null);
+      if (h.length) {
+        cap = { text: h.length === 2 ? '양쪽 사기 바닥…' : `${SIDE[h[0]]} 사기 바닥…`, crit: h.includes(0), blink: true, key: true };
+        if (memo) memo.hold = h.slice();
+      } else if (memo && memo.hold) {
+        const back = memo.hold.filter((s) => !S.gone[s] && S.hold[s] == null);
+        memo.hold = null;
+        if (back.length) cap = { text: `${back.map((s) => SIDE[s]).join('·')} 사기 바닥에서 버텨 냄`, crit: false, key: true };
+      }
+    }
+    if (cap && memo) { memo.cap = cap; memo.until = now + MEMO_MS; }
+    if (!cap && memo && memo.cap && now < memo.until) cap = { ...memo.cap, blink: false };
+    if (!cap) {
+      const shaky = [0, 1].filter((s) => going && S.pool[s] && !S.gone[s] && P[s] > 0 && P[s] <= W).map((s) => SIDE[s]);
+      const base = solo ? '아군 사기' : '양쪽 사기';
+      cap = shaky.length ? { text: `${base} · ${shaky.join('·')} 흔들림`, crit: shaky.includes('아군') } : { text: base, crit: false };
+    }
+    return cap;
   }
   // 측정용: 사기 기록 전체 (시각, 편, 변화, 원인, 그 뒤 값)
   const fullLog = (st) => (st.mor ? st.mor.log.slice() : []);
@@ -428,5 +530,5 @@ const Morale = (() => {
   const ultText = (key) => (on() && typeof MORALE_TEXT !== 'undefined' && MORALE_TEXT.ult[key]) || null;
   const traitText = (key) => (on() && typeof MORALE_TEXT !== 'undefined' && MORALE_TEXT.trait[key]) || null;
 
-  return { FEARLESS, CRY, on, fearless, weightOf, kindOf, prep, init, change, down, revive, dawn, ult, cry, hits, betray, tick, commander, recordOf, fullLog, causeText, num, passiveText, ultText, traitText };
+  return { FEARLESS, CRY, on, fearless, weightOf, kindOf, prep, init, change, down, flush, floorOf, revive, dawn, ult, cry, hits, betray, tick, commander, recordOf, fullLog, causeText, caption, num, passiveText, ultText, traitText };
 })();

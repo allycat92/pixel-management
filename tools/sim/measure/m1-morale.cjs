@@ -70,7 +70,7 @@ function worker(out, seed, days, probe) {
     let pre = snapOwn();
     while (!st.over) {
       const preEnd = st.end;
-      const ballad = st.groups.some((g) => g.side === 0 && g.noRoutUntil > st.t) || !!(st.mor && st.mor.floor[0] && st.mor.floor[0].until > st.t && st.mor.floor[0].v >= 5);
+      const ballad = st.groups.some((g) => g.side === 0 && g.noRoutUntil > st.t) || !!(st.mor && st.mor.floors[0].some((f) => f.until > st.t && f.v >= 5));
       B.step(st);
       st.groups.forEach((g) => {
         if (g.captain && !g.captain.alive && capDown[g.id] == null) {

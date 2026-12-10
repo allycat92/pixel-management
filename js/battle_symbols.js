@@ -43,6 +43,8 @@ const BattleSym = (() => {
   const WITHDRAW = '#9fb4c8';   // MOR: 질서 있는 후퇴의 점선 테두리 (파랑-회색)   // 부관 (5인 용병대): 은색 이중 테두리 — 마름모는 괴물 모양이라 쓰지 않는다 (설계안 §7)
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  // MOR: 혼합 무리에서 따로 떠난 유닛의 u.g 는 그 무리를 본뜬 「떠남 표」(js/morale.js leaveUnits — mpar 가 본 무리). 색·이름표는 본 무리 것으로
+  const gk = (g) => (g && g.mpar) || g;
   // 움직임 줄이기 (OS 설정): 밀림·떠오름·축소·판 섬광을 끄고 옅어짐만 남긴다
   const reducedMotion = () => { try { return !!(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
   const CRIT = '#ffb340', HURT_ALLY = '#ff8a9a';   // 치명 숫자(따뜻한 주황 금색), 아군이 받은 피해 숫자
@@ -401,43 +403,49 @@ const BattleSym = (() => {
     c.strokeText(str, x, y); c.fillStyle = color; c.fillText(str, x, y);
   }
   // MOR: 머리띠 가운데 사기 막대 (사기 규칙 전투 — docs/plans/2026-12-09_morale.md 「화면」). 보이기만 한다.
-  //  두 편: 채움 = 아군 사기 ÷ (아군 + 적) — 아군 색은 왼쪽에서, 적 색은 오른쪽에서. 가운데 흰 눈금(반반). 양 끝 안쪽에 그 편 사기 숫자 (20 이하 흔들림 = CRIT 색).
-  //   비율만으로는 10:10 과 60:60 이 같아 보여 숫자와 색이 그 빈틈을 메운다. 무너진 편의 색은 막대에서 빠진다 (회색).
-  //  적이 모두 겁 없는 무리(사기 저장고가 빈 편 — 보스·언데드·슬라임)면 아군 사기만 0~100 으로 채우고 20 에 눈금, 오른쪽 끝 「겁 없음」, 아래 글 「아군 사기」.
-  //  아래 글: 「양쪽 사기」 (흔들리는 편이 있으면 「· 아군 흔들림」), 0 에서 버티는 0.5초 동안은 「아군 사기 바닥…」 깜박임
+  //  두 편: 채움 = 아군 사기 ÷ (아군 + 적) — 아군 색은 왼쪽에서, 적 색은 오른쪽에서. 가운데 흰 눈금(반반 — 우세 예측이 아니라 두 사기의 비율).
+  //  양 끝에 고정된 불투명 숫자 칸 (D38): 색이 칠해진 구간 밖이라 1:99 처럼 한쪽 채움이 몇 px 뿐이어도 숫자가 읽힌다. 20 이하(흔들림)면 숫자가 CRIT 색이고
+  //   아래 글에 「흔들림」이 글자로 붙는다. 비율만으로는 10:10 과 60:60 이 같아 보여 숫자가 그 빈틈을 메운다. 떠난 편은 막대·칸 테두리가 회색이고 아래 글이 「후퇴」·「패주」.
+  //  적이 모두 겁 없는 무리(사기 저장고가 빈 편 — 보스·언데드·슬라임, 0점과 다르다)면 아군 사기만 0~100 으로 채우고 20 에 눈금, 오른쪽 칸 「겁 없음」, 아래 글 「아군 사기」.
+  //  아래 글(Morale.caption): 「양쪽 사기」 (흔들리는 편이 있으면 「· 아군 흔들림」), 0 에서 버티는 동안 「아군 사기 바닥…」(깜박임), 버티면 「…버텨 냄」, 떠나면 「아군 사기 바닥 — 후퇴」.
+  //   고비 글은 벽시계로 2.2초 붙잡는다 (4배속에서도 읽히게 — 재생 빠르기는 그대로). memo: 기호 보기마다 하나
   const MOR_BX = 184, MOR_BW = 272, MOR_BY = 5, MOR_BH = 13;
   // going: 아직 싸우는 중 (끝났거나 우리 편이 이미 물러났으면 「바닥…」 깜박임은 쓰지 않는다)
-  function morBar(c, S, clock, big, cs, rowB, going) {
-    const M = typeof Stats !== 'undefined' && Stats.MOR ? Stats.MOR : { WAVER: 20 }, W = M.WAVER;
+  function morBar(c, st, memo, clock, big, cs, rowB, going) {
+    const S = st.mor, M = typeof Stats !== 'undefined' && Stats.MOR ? Stats.MOR : { WAVER: 20 }, W = M.WAVER;
     const num = typeof Morale !== 'undefined' && Morale.num ? Morale.num : (v) => Math.round(v);
     const P = S.P, bx = MOR_BX, bw = MOR_BW, by = MOR_BY, bh = MOR_BH, solo = !S.pool[1];
     const GONE = '#3a4049', dim = 'rgba(244,241,234,0.62)', ns = Math.round(12 * big);
-    c.fillStyle = DARK; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+    const txt = [`${num(P[0])}`, solo ? '겁 없음' : `${num(P[1])}`];
+    c.font = `bold ${ns}px ${FONT}`;
+    const minW = Math.ceil(c.measureText('100').width) + 8;
+    const bw0 = Math.max(minW, Math.ceil(c.measureText(txt[0]).width) + 8), bw1 = Math.max(minW, Math.ceil(c.measureText(txt[1]).width) + 8);
+    // 숫자 칸 (불투명, 양 끝 고정)
+    [[bx, bw0, 0], [bx + bw - bw1, bw1, 1]].forEach(([x, w, s]) => {
+      c.fillStyle = '#0d1216'; c.fillRect(x, by - 2, w, bh + 4);
+      c.lineWidth = 1; c.strokeStyle = S.gone[s] ? GONE : s === 1 && solo ? SIDE[1].light : SIDE[s].main; c.strokeRect(x + 0.5, by - 1.5, w - 1, bh + 3);
+      const col = S.gone[s] ? dim : s === 1 && solo ? SIDE[1].light : P[s] <= W ? CRIT : INK;
+      label(c, txt[s], x + w / 2, by + bh - 1, ns, col, 'center');
+    });
+    // 막대 (두 칸 사이)
+    const ix = bx + bw0 + 3, iw = bw - bw0 - bw1 - 6;
+    c.fillStyle = DARK; c.fillRect(ix - 1, by - 2, iw + 2, bh + 4);
     if (solo) {
-      const w = Math.round(bw * clamp(P[0], 0, 100) / 100);
-      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(bx, by, w, bh);
-      c.fillStyle = '#1c232b'; c.fillRect(bx + w, by, bw - w, bh);
-      c.fillStyle = CRIT; c.fillRect(bx + Math.round(bw * W / 100) - 1, by - 3, 2, bh + 6);
-      label(c, `${num(P[0])}`, bx + 4, by + bh - 1, ns, P[0] <= W ? CRIT : INK, 'left');
-      label(c, '겁 없음', bx + bw - 4, by + bh - 1, ns, SIDE[1].light, 'right');
+      const w = Math.round(iw * clamp(P[0], 0, 100) / 100);
+      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(ix, by, w, bh);
+      c.fillStyle = '#1c232b'; c.fillRect(ix + w, by, iw - w, bh);
+      c.fillStyle = CRIT; c.fillRect(ix + Math.round(iw * W / 100) - 1, by - 3, 2, bh + 6);
     } else {
-      const tot = P[0] + P[1], ka = tot > 0 ? P[0] / tot : 0.5, w0 = Math.round(bw * ka);
-      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(bx, by, w0, bh);
-      c.fillStyle = S.gone[1] ? GONE : SIDE[1].main; c.fillRect(bx + w0, by, bw - w0, bh);
-      c.fillStyle = '#ffffff'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6);
-      label(c, `${num(P[0])}`, bx + 4, by + bh - 1, ns, P[0] <= W ? CRIT : INK, 'left');
-      label(c, `${num(P[1])}`, bx + bw - 4, by + bh - 1, ns, P[1] <= W ? CRIT : INK, 'right');
+      const tot = P[0] + P[1], ka = tot > 0 ? P[0] / tot : 0.5, w0 = Math.round(iw * ka);
+      c.fillStyle = S.gone[0] ? GONE : SIDE[0].main; c.fillRect(ix, by, w0, bh);
+      c.fillStyle = S.gone[1] ? GONE : SIDE[1].main; c.fillRect(ix + w0, by, iw - w0, bh);
+      c.fillStyle = '#ffffff'; c.fillRect(ix + Math.round(iw / 2) - 1, by - 3, 2, bh + 6);
     }
-    // 아래 글: 바닥 버팀(깜박임) > 흔들림 > 기본
-    const hold = going ? [0, 1].find((s) => S.hold[s] != null && !S.gone[s]) : undefined;
-    if (hold != null) {
-      const on = Math.floor(clock * 3) % 2 === 0;
-      label(c, `${hold === 0 ? '아군' : '적'} 사기 바닥…`, CW / 2, rowB, cs, on ? (hold === 0 ? CRIT : SIDE[1].light) : dim, 'center');
-      return;
-    }
-    const shaky = [0, 1].filter((s) => going && S.pool[s] && !S.gone[s] && P[s] > 0 && P[s] <= W).map((s) => (s === 0 ? '아군' : '적'));
-    const base = solo ? '아군 사기' : '양쪽 사기';
-    label(c, shaky.length ? `${base} · ${shaky.join('·')} 흔들림` : base, CW / 2, rowB, cs, shaky.includes('아군') ? CRIT : dim, 'center');
+    // 아래 글: 떠남 > 바닥 버팀(깜박임) > 버텨 냄 > 흔들림 > 기본 — 고비 글은 벽시계로 붙잡는다
+    const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    const cap = typeof Morale !== 'undefined' && Morale.caption ? Morale.caption(st, memo, now, going) : { text: solo ? '아군 사기' : '양쪽 사기' };
+    const on = !cap.blink || Math.floor(clock * 3) % 2 === 0;
+    label(c, cap.text, CW / 2, rowB, cs, cap.crit ? (on ? CRIT : dim) : cap.blink ? (on ? SIDE[1].light : dim) : dim, 'center');
   }
   // 부대 덩어리 칠하기: 껍질을 lineWidth 굵기로 둥글게 넓혀 채운다 (점 하나·선분 하나도)
   const HULL_PAD = 14;
@@ -498,6 +506,7 @@ const BattleSym = (() => {
     const hpSeen = new Map();        // 유닛 → [hp, taken] 지난 틱 (치유량 = 체력 변화 + 받은 피해)
     const healWin = new Map();       // 유닛 → { amt, t, fx } 0.3초 동안 모은 치유 (지속 회복은 치유 효과(heal fx)가 없으면 숫자를 띄우지 않는다)
     let flashT = -9;                 // 궁극기 판 섬광 시각
+    const morMemo = {};              // MOR: 사기 막대 아래 고비 글을 벽시계로 붙잡는 자리 (Morale.caption)
     const NUM_DUR = 0.8, MERGE = 0.35, DIE = 0.5, KICK = 0.24;
     const BAN_MIN = 2.0, BAN_SLOTS = 2;   // Q78: 궁극기 띠 최소 표시(연출 시계 — 1배속에서 1.3배 빠르다)·동시 자리
     // 효과 자리(시뮬레이션 좌표)에 있는 유닛: 같은 틱에 밀었으면 바로 그 자리다. 없으면 가까운 유닛 (side 가 있으면 그 편만)
@@ -800,7 +809,7 @@ const BattleSym = (() => {
           const e = 1 - (1 - dp) * (1 - dp), shape = shapeOf(u), rr = R(u) * (calm ? 1 : 1 - 0.6 * e);
           c.globalAlpha = 1 - e;
           bodyPath(c, shape, x, y, rr);
-          c.fillStyle = dp < 0.18 ? '#ffffff' : shade.get(u.g) || SIDE[u.side].main; c.fill();
+          c.fillStyle = dp < 0.18 ? '#ffffff' : shade.get(gk(u.g)) || SIDE[u.side].main; c.fill();
           c.lineWidth = 1.5; c.strokeStyle = DARK; c.stroke();
           const em = emblemOf(u), eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
           const eCv = em && dp >= 0.18 ? emblemCanvas(em.id, em.i, Math.round(R(u) * eK * scale)) : null;
@@ -926,12 +935,12 @@ const BattleSym = (() => {
         bodyPath(c, shape, x, y, r);
         if (eCv) {
           c.fillStyle = '#141a21'; c.fill();
-          c.lineWidth = 2.5; c.strokeStyle = hexOk(u.g.color) ? u.g.color : shade.get(u.g);
+          c.lineWidth = 2.5; c.strokeStyle = hexOk(u.g.color) ? u.g.color : shade.get(gk(u.g));
           if (routed) { c.setLineDash([3, 3]); c.strokeStyle = runEdge; }
           c.stroke(); c.setLineDash([]);
           if (u.unique && shape === 'circle') { c.beginPath(); c.arc(x, y, r + 1.6, 0, Math.PI * 2); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); }
         } else {
-          c.fillStyle = shade.get(u.g); c.fill();
+          c.fillStyle = shade.get(gk(u.g)); c.fill();
           c.lineWidth = u.unique ? 2.5 : 1.5; c.strokeStyle = u.unique ? GOLD : DARK;
           if (routed) { c.setLineDash([3, 3]); c.strokeStyle = runEdge; }
           c.stroke(); c.setLineDash([]);
@@ -1163,7 +1172,7 @@ const BattleSym = (() => {
           if (cost < best - 0.5) { best = cost; bx = ax; by = ay; }
           if (!cost) break;
         }
-        placed.push(pill(c, u.named, bx, by, size, u.g.routed ? '#c8c8c8' : SIDE[u.side].light, shade.get(u.g), u.g.routed ? 0.6 : 0.9));
+        placed.push(pill(c, u.named, bx, by, size, u.g.routed ? '#c8c8c8' : SIDE[u.side].light, shade.get(gk(u.g)), u.g.routed ? 0.6 : 0.9));
       });
       // 궁극기 판 섬광: 판 전체가 0.3초 옅은 금빛으로 번쩍 (움직임 줄이기에서는 없음)
       const fa = clock - flashT;
@@ -1292,7 +1301,7 @@ const BattleSym = (() => {
         }
         label(c, '싸우는 인원', x0, rowB, cs, 'rgba(244,241,234,0.62)', align);
       });
-      if (S) morBar(c, S, clock, big, cs, rowB, !st.over && !st.end);
+      if (S) morBar(c, st, morMemo, clock, big, cs, rowB, !st.over && !st.end);
       else {
       const bx = 170, bw = 300, by = 6, bh = 11, tot = hpS[0] + hpS[1], ka = tot ? hpS[0] / tot : 0.5;
       c.fillStyle = DARK; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
@@ -1326,7 +1335,7 @@ const BattleSym = (() => {
           const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
           const t1 = txt(L, who), w = c.measureText(t1).width + 10;
           const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
-          pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(L.u.g) || L.color, clamp(a, 0, 1));
+          pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(gk(L.u.g)) || L.color, clamp(a, 0, 1));
           px += w + gap;
         });
         c.globalAlpha = 1;
@@ -1415,7 +1424,7 @@ const BattleSym = (() => {
     item('금 육각형 = 보스', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     // Q78: 별은 u.captain — 무리마다 첫 유닛 (아군 용병단의 용병대장, 지원·적 무리의 우두머리). 뜻을 말로
     item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
-      ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 편 사기가 크게 떨어집니다 (부관이 서 있으면 절반)'
+      ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 용병대장·적 우두머리가 쓰러지면 그 편 사기가 크게 떨어집니다 (부관이 서 있으면 절반, 지원군 우두머리는 보통 한 명 몫)'
       : '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
     // MOR: ☆ = 대장이 쓰러진 뒤 지휘를 이은 사람 (부관·지휘를 잇는 기술). 서 있으면 그 편은 질서 있게 후퇴한다
     if (mr) item('☆ = 지휘를 이음', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD, true); }, 20, '대장이 쓰러진 뒤 지휘를 이은 부관 (또는 지휘를 잇는 기술을 가진 단원). 서 있으면 사기가 바닥나도 질서 있게 후퇴합니다');
@@ -1472,7 +1481,7 @@ const BattleSym = (() => {
     if (mr) {
       const mor = document.createElement('div');
       mor.className = 'sym-legend-note sym-legend-diff';
-      mor.textContent = `사기 막대 = 두 편의 전투 사기 (0~100, 체력과 따로). 끝의 숫자가 그 편 사기 · 20 이하 「흔들림」(주황 숫자) · 0이 되어 0.5초를 버티지 못하면 그 편이 물러남 · 처치가 많은 유닛일수록 사기를 크게 흔든다${opts.solo ? ' · 이번 적은 모두 겁 없는 무리라 아군 사기만 보임 (주황 눈금 = 20)' : ''}`;
+      mor.textContent = `사기 막대 = 두 편의 전투 사기 (0~100, 체력과 따로). 양 끝 칸의 숫자가 그 편 사기 · 20 이하 「흔들림」(주황 숫자, 막대 아래에 글자로도) · 0이 되어 0.5초를 버티지 못하면 그 편이 물러남 (막대 아래에 「바닥…」 「후퇴」 「패주」) · 처치가 많은 유닛일수록 사기를 크게 흔든다 (다섯 번째 처치 ×1.6, 여섯 번째부터 ×1.75) · 가운데 눈금은 두 사기의 반반일 뿐 승패 예측이 아님${opts.solo ? ' · 이번 적은 모두 겁 없는 무리라 아군 사기만 보임 (주황 눈금 = 20)' : ''}`;
       box.append(mor);
     }
     // Q78: 판 위 머리띠 — 숫자는 지금 싸우는 인원 (0이어도 전멸이 아닐 수 있다), 막대는 양쪽 남은 체력 (승패 예측 아님)
