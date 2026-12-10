@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 'use strict';
+const SINGLE_BATTLE_SKIP=['결과 보기 ▶▶','이 전투 건너뛰기 ▶▶'];
 // Q122 read-only QA. See the accompanying report for browser, legacy and sim commands.
 const f0=require('node:fs'),p0=require('node:path');
 const build=p0.resolve(process.env.Q122_BUILD||'build'),output=p0.resolve(process.env.Q122_OUT||'q122-out');
@@ -113,7 +114,7 @@ try{
  for(let i=0;i<18;i++){
   if(!await M.isVisible())break;
   let text=await M.innerText(),bs=(await M.locator('button:visible').allTextContents()).map(t=>t.trim());
-  if(bs.includes('결과 보기 ▶▶')){
+  if(SINGLE_BATTLE_SKIP.some(x=>bs.includes(x))){
    await p.waitForFunction(()=>Battle.last()?.t>0.08,{},{timeout:6500}).catch(()=>{});const sp=M.getByRole('button',{name:/^속도 ×/}).first();for(let zz=0;zz<3&&await sp.isVisible()&&(await sp.innerText())!=='속도 ×4';zz++)await act(sp);const le=M.locator('.sym-legend > summary');if(await le.isVisible()){try{await act(le);shots.push({kind:'legend',text:await M.locator('.sym-legend').innerText({timeout:900}),tips:await M.locator('.sym-legend [title]').evaluateAll(a=>a.map(x=>x.title))});await act(le);}catch(e){shots.push({kind:'changed',text:String(e)});}}
    if(name!=='fearless'){
      const pattern=/^(aide|low-rally|zero-rally|heir)$/.test(name)?/지휘를 잇는다/:name.startsWith('led-')?/남은 병력 패주/:name.startsWith('time')?/시간 끝|제한 시간|후퇴/:/아군 후퇴|아군 패주|물러난다|물러났|달아났/;
@@ -130,7 +131,7 @@ try{
    shots.push({kind:'report',text});
    if(!fs.existsSync(name+'-report-'+width+'.jpg')){await M.getByText(/사기 흐름/).first().scrollIntoViewIfNeeded().catch(()=>{});await p.screenshot({path:name+'-report-'+width+'.jpg',type:'jpeg',quality:78});}
   }else shots.push({kind:'other',text});
-  const n=['모두 건너뛰기','결과 보기 ▶▶','확인','다음 ▶','다음','계속하기','닫기'].find(x=>bs.includes(x));
+  const n=['모두 건너뛰기',...SINGLE_BATTLE_SKIP,'확인','다음 ▶','다음','계속하기','닫기'].find(x=>bs.includes(x));
   if(!n)break;const z=M.getByRole('button',{name:n,exact:true}).first();
   if(await z.isVisible())try{await act(z);}catch(e){if(await z.count())throw e;}
   await p.waitForTimeout(170);
@@ -173,7 +174,7 @@ try{await Promise.all([['basic',390],['scout',1280]].filter(([w])=>!only||w===on
  const shot=async(name)=>{const f=path.resolve(dest,o.name+'-'+name+'.jpg');await p.screenshot({path:f,type:'jpeg',quality:67,timeout:3800}).catch(e=>o.issues.push(['shot',String(e)]));};
  const ack=async()=>{for(let i=0;i<24;i++){
   await p.waitForTimeout(95);if(!await M.isVisible())break;const text=await M.innerText(), ns=(await M.locator('button:visible').allTextContents()).map(x=>x.trim());
-  if(/기호 설명/.test(text)&&ns.includes('결과 보기 ▶▶')){
+  if(/기호 설명/.test(text)&&SINGLE_BATTLE_SKIP.some(x=>ns.includes(x))){
    const liveId=await p.evaluate(()=>{const s=Battle.last();if(!s)return null;if(!QIds.has(s))QIds.set(s,++QId);return QIds.get(s);});
    if(liveId==null||seenLive.has(liveId)){await p.waitForTimeout(180);continue;}
    seenLive.add(liveId);
@@ -200,7 +201,7 @@ try{await Promise.all([['basic',390],['scout',1280]].filter(([w])=>!only||w===on
    if(k&&!watched.includes(k)){watched.push(k);const v=M.getByText(/사기 흐름/).first();if(await v.count())await v.scrollIntoViewIfNeeded().catch(()=>{});await shot(k+'-'+o.reports.length);}
    o.reports.push({q,tag,text,heading:await M.locator('.report-banner').first().innerText().catch(()=>null),doc:await p.evaluate(()=>document.documentElement.scrollWidth)});
   }
-  const n=['모두 건너뛰기','결과 보기 ▶▶','확인','다음 ▶','다음','계속하기','닫기'].find(x=>ns.includes(x));
+  const n=['모두 건너뛰기',...SINGLE_BATTLE_SKIP,'확인','다음 ▶','다음','계속하기','닫기'].find(x=>ns.includes(x));
   if(!n){const z=ns.find(x=>/와 시작한다|과 시작한다/.test(x))||ns.find(x=>/맞이하기|받아들|수락|계속|다음|진행|좋다|도와|새 게임/.test(x))||ns.find(x=>x&&x!=='?'&&!/속도|그림 보기|취소|보지 않|메뉴/.test(x));if(z){await act(button(z,M));continue;}o.issues.push(['unopened',text.slice(0,180),ns]);break;}
   if(await button(n,M).isVisible()){try{await act(button(n,M));}catch(e){if(await button(n,M).count())throw e;}}
  }};

@@ -102,7 +102,7 @@ const saveFile=`${out}/storage.json`;
    });
    day=x.day;
    if(x.text!==seen){append('dialogs',x);seen=x.text;}
-   const skip=modal.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+   const skip=modal.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
    if(await skip.isVisible()){await click(skip);total++;continue;}
    if(x.kind==='ending'||x.over&&['bankrupt','empty'].includes(x.kind)){endReason=x.text;await shot('terminal');break;}
    let controls=modal.getByRole('button',{name:/바렌과 시작한다/});

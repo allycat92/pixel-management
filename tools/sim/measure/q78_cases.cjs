@@ -30,13 +30,13 @@ fs.mkdirSync(out,{recursive:true});const append=(f,v)=>fs.appendFileSync(out+'/'
    await click(m.getByRole('button',{name:/^속도 ×/}));(foot.speeds??=[]).push(await m.getByRole('button',{name:/^속도 ×/}).innerText());
    if(foot.speeds.at(-1)!==expected)throw Error('speed mismatch');
   }
-  await click(m.getByRole('button',{name:'결과 보기 ▶▶',exact:true}));foot.skipped=!(await m.locator('.battle').count());
+  await click(m.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/}));foot.skipped=!(await m.locator('.battle').count());
   append('controls-test',{baseline:sz,...foot});controlsDone=true;
  }
  async function drain(){
   for(let i=0;i<36&&await m.isVisible();i++){
    const r=await read();append('windows',r);
-   const sb=m.getByRole('button',{name:'결과 보기 ▶▶',exact:true}),gather=m.locator('.gather-card');
+   const sb=m.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/}),gather=m.locator('.gather-card');
    if(await gather.isVisible()){
     await ob.shot('final-gather');append('gather',{text:await gather.innerText()});
     const b=gather.getByRole('button',{name:/^토벌전|^결과 보기$/});await click(b);continue;

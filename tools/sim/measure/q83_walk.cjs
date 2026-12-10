@@ -24,7 +24,7 @@ const [base,out,history,w0='390',end0='90']=process.argv.slice(2),w=+w0,end=+end
  };
  async function drain(){
   for(let j=0;j<80&&await modal.isVisible();j++){
-   const s=await snap(),title=await heading(),txt=await body.innerText(),skip=button('결과 보기 ▶▶',body);
+   const s=await snap(),title=await heading(),txt=await body.innerText(),skip=button(/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/,body);
    if(await ready(skip)){await act(skip,(_,a)=>a.head!==s.head,'결과 버튼: 전투 재생에서 결과 보고로');continue;}
    log('dialogs',{day:s.day,title,text:txt});
    if(/합류/.test(title)&&/모로|오르가|브로크|나린|엘리노어/.test(title)&&!fs.existsSync(out+'/hire-result.jpg'))await shot('hire-result');

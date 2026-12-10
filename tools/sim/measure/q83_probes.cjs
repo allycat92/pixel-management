@@ -12,7 +12,7 @@ const raw=p=>JSON.parse(fs.readFileSync(p,'utf8'));
   const tip='[role=tooltip]';
   async function drain(){
    for(let i=0;i<60&&await modal.isVisible();i++){
-    const l=bt(/^(결과 보기 ▶▶|확인|닫기|다음 ▶|나중에 정하기)$/);
+    const l=bt(/^(결과 보기 ▶▶|이 전투 건너뛰기 ▶▶|확인|닫기|다음 ▶|나중에 정하기)$/);
     const op=await ready(l)?l:body.locator('.modal-actions .btn.primary:enabled').last();
     if(!await ready(op))throw Error('no modal action '+(await body.innerText()).slice(0,350));
     await act(op,'no-tip','저장 직후 화면을 실제 터치로 넘김');
