@@ -33,8 +33,11 @@ function josa(word, withBatchim, withoutBatchim) {
   return hasBatchim ? withBatchim : withoutBatchim;
 }
 // Q100: 금화 금액 표시 한 가지 — 한글 천 단위 쉼표 정수 (금고·정산·보수·가격·일지가 같은 거래를 같은 글로). 보여 주기만 하고 계산에는 쓰지 않는다
+// Q118: toLocaleString 은 부를 때마다 숫자 형식기를 새로 만든다 (D300 상점 한 번에 수백 번) — 같은 'ko-KR' 형식기를 한 번 만들어 쓴다 (글은 같다)
+const GOLD_FMT = typeof Intl !== 'undefined' && Intl.NumberFormat ? new Intl.NumberFormat('ko-KR') : null;
 function goldNum(n) {
-  return (Math.round(Number(n)) || 0).toLocaleString('ko-KR');
+  const x = Math.round(Number(n)) || 0;
+  return GOLD_FMT ? GOLD_FMT.format(x) : x.toLocaleString('ko-KR');
 }
 const FRIEND_REL = 30, RIVAL_REL = -20;
 // 함께 다니면 사이가 틀어지는 특성 조합

@@ -2033,11 +2033,19 @@
   // 고른 값은 이 창에서 기억해 탭을 다시 열어도 그대로 (연대기는 그대로)
   const LOG_KINDS = [['', '전체'], ['good', '좋은 소식'], ['bad', '나쁜 소식'], ['event', '사건'], ['world', '세계'], ['plain', '그 밖']];
   const logFilter = { q: '', kind: '' };
+  // Q118: 일지 탭을 열 때마다 200줄을 새로 만들었다 — 같은 일지 항목(객체)·같은 날·종류·글·아이콘 그림이면 지난번 만든 줄을 다시 붙인다 (요소는 같다)
+  const logLineMemo = new WeakMap();
   T.log = (root) => {
+    const probe = uiIcon('war', 14), iconSig = probe ? probe.getAttribute('style') : '';   // 아틀라스가 늦게 오거나 축소 판이 바뀌면 줄을 새로 만든다
+    const taken = new Set();
     const lines = Game.state.log.map((l) => {
+      const text = Game.guildText(l.text), memo = logLineMemo.get(l);
+      if (memo && memo.text === text && memo.day === l.day && memo.kind === l.kind && memo.iconSig === iconSig && !taken.has(memo.line)) { taken.add(memo.line); return memo.line; }
       const line = el('div', { class: `log-line ${l.kind} ic-line` },
-        el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(Game.guildText(l.text), 14));
+        el('span', { class: 'log-day', text: `${l.day}일차` }), ...renderRichText(text, 14));
       line.dataset.kind = l.kind || 'plain';
+      logLineMemo.set(l, { text, day: l.day, kind: l.kind, iconSig, line });
+      taken.add(line);
       return line;
     });
     const count = el('span', { class: 'small muted log-count', 'aria-live': 'polite' });

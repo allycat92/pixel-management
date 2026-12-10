@@ -84,6 +84,18 @@ const WorldMap = (() => {
   };
   Object.keys(GLY).forEach((k) => { MARK[k] = [GLY[k], '#f4e8c6']; });
   const FONT2 = '11px Galmuri11, monospace', FONT2B = 'bold 11px Galmuri11, monospace';
+  // Q118: 지방 이름 폭 캐시 — 지도는 0.12초마다 다시 그리며 같은 이름의 폭을 measureText 로 매번 쟀다 (확대 보기 spreadLabels·drawLabel, 글꼴 FONT2).
+  //  글꼴을 받는 중에는 캐시를 쓰지 않고, 글꼴을 다 받을 때마다(loadingdone) 비운다 — 폭은 그때그때 잰 값과 같다 (그리는 자리·글은 그대로)
+  const textWs = new Map();
+  const fontSet = typeof document !== 'undefined' && document.fonts;
+  if (fontSet && fontSet.addEventListener) fontSet.addEventListener('loadingdone', () => textWs.clear());
+  function textW(ctx, font, t) {
+    if (!fontSet || fontSet.status !== 'loaded') return ctx.measureText(t).width;
+    const k = `${font}|${t}`;
+    let w = textWs.get(k);
+    if (w === undefined) { w = ctx.measureText(t).width; textWs.set(k, w); }
+    return w;
+  }
   let lab = null;          // { w, h, keys, data }: 픽셀별 지방 번호 (0 = 바다, i+1 = keys[i])
   let regOf = null;        // 지방 번호 → 지역 키
   let ridge = null;        // 능선(cutEdges) 픽셀: 2 = 경계 위, 1 = 한 칸 두께
@@ -361,7 +373,7 @@ const WorldMap = (() => {
   function drawLabel(ctx, k, X, Y) {
     const lines = labelLines(k);
     ctx.font = FONT2;
-    const ws = lines.map(([t]) => Math.ceil(ctx.measureText(t).width));
+    const ws = lines.map(([t]) => Math.ceil(textW(ctx, FONT2, t)));
     X = inside(X, Math.max(...ws));       // 가장자리 이름(▲서리 고개 등)은 글자 너비만큼 안쪽으로
     Y = clamp(Y, 1, H - 13 * lines.length - 1); // 위·아래 가장자리에서도 잘리지 않게
     lines.forEach(([t, bg, fg], j) => {
@@ -378,7 +390,7 @@ const WorldMap = (() => {
   function spreadLabels(ctx, at) {
     ctx.font = FONT2;
     const bx = at.map(([k, X, Y]) => {
-      const lines = labelLines(k), w = Math.max(...lines.map(([t]) => Math.ceil(ctx.measureText(t).width))) + 4;
+      const lines = labelLines(k), w = Math.max(...lines.map(([t]) => Math.ceil(textW(ctx, FONT2, t)))) + 4;
       return { w, y0: clamp(Y, 1, H - 13 * lines.length - 1), h: 13 * lines.length };
     });
     for (let it = 0; it < 6; it++) {
