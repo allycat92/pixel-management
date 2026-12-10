@@ -123,10 +123,34 @@ const UI = (() => {
         cache[size] = { canvas: cv, url: cv.toDataURL() };
       }
     } catch (_) { return null; } // 외부 이미지나 캔버스 제한이 있으면 원본 아틀라스를 그대로 쓴다
+    warmSmallAtlases();
     return cache[need].url;
+  }
+  // Q118: 단원 상세를 처음 열 때 특성 아이콘의 64·32px 판을 그 자리에서 만들었다 (toDataURL). 축소 판을 처음 쓴 뒤 한가한 틈에
+  //  나머지 축소 아틀라스도 받아(Art.image — 다시 그리기는 일으키지 않는다) 두 판을 미리 만들어 둔다. 만드는 그림은 같다
+  const SMALL_GRID = { 'ui/ui_icons': [7, 2], 'ui/item_icons': [7, 2], 'ui/facility_icons': [7, 1], 'ui/trait_icons': [7, 2] };
+  let smallWarm = 0;
+  function warmSmallAtlases() {
+    if (smallWarm || typeof Art === 'undefined' || !Art.image) return;
+    smallWarm = 1;
+    const later = (fn, ms) => (window.requestIdleCallback ? setTimeout(() => window.requestIdleCallback(fn, { timeout: 2000 }), ms) : setTimeout(fn, ms));
+    let left = Object.keys(SMALL_GRID).filter((id) => Art.has(id)), tries = 0;
+    const step = () => {
+      const id = left.find((k) => Art.image(k));
+      if (id) {
+        const g = (Art.grid && Art.grid(id)) || { cols: SMALL_GRID[id][0], rows: SMALL_GRID[id][1] };
+        smallAtlasUrl(id, g.cols, g.rows, 1);   // 1px → 64·32 두 판 (이미 있으면 그대로)
+        left = left.filter((k) => k !== id);
+      } else tries++;
+      if (left.length && tries < 20) later(step, id ? 0 : 500);
+    };
+    later(step, 300);
   }
 
   // cols·rows 는 manifest 에 크기가 없을 때의 기본값. 있으면 그림 크기(128px 칸)에서 읽는다 (Art.grid)
+  // Q118: 축소 아틀라스 주소는 수십 KB 의 data: 글이라 아이콘마다 style 에 넣으면 그때마다 CSS 로 다시 읽는다 (D300 상점 2,000개 → 클릭 하나에 수백 ms).
+  //  같은 아틀라스·칸·크기·class 의 첫 아이콘을 본으로 두고 cloneNode 로 복사한다 — 만든 요소(class·aria-hidden·style 글)는 예전과 똑같다
+  const atlasIconTpl = new Map();
   function atlasIcon(artId, idx, cols, rows, px, cls = '') {
     if (idx < 0) return null;
     const g = typeof Art !== 'undefined' && Art.grid ? Art.grid(artId) : null;
@@ -134,6 +158,10 @@ const UI = (() => {
     if (idx >= cols * rows) return null;
     const url = atlasUrlReady(artId);
     if (!url) return null;
+    const bg = smallAtlasUrl(artId, cols, rows, px) || url;
+    const key = `${artId}|${idx}|${cols}|${rows}|${px}|${cls}`;
+    const tpl = atlasIconTpl.get(key);
+    if (tpl && tpl.bg === bg) return tpl.node.cloneNode(false);
     const c = idx % cols, r = Math.floor(idx / cols);
     const xPct = cols > 1 ? (c / (cols - 1)) * 100 : 0;
     const yPct = rows > 1 ? (r / (rows - 1)) * 100 : 0;
@@ -142,9 +170,10 @@ const UI = (() => {
     s.setAttribute('aria-hidden', 'true');
     s.style.width = `${px}px`;
     s.style.height = `${px}px`;
-    s.style.backgroundImage = `url("${smallAtlasUrl(artId, cols, rows, px) || url}")`;
+    s.style.backgroundImage = `url("${bg}")`;
     s.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
     s.style.backgroundPosition = `${xPct}% ${yPct}%`;
+    atlasIconTpl.set(key, { bg, node: s.cloneNode(false) });
     return s;
   }
 
@@ -2302,7 +2331,8 @@ const UI = (() => {
       : !Game.extRefusal(co, c)));
   }
 
-  function renderTop() {
+  // laterSync: 막대 높이 재기(syncTopbarOffset)를 부르는 쪽이 뒤에 직접 한다 (Q118 — render 가 패널을 다 만든 뒤 한 번에. 아래 render 참고)
+  function renderTop(laterSync) {
     const s = Game.state;
     const shown = shownTop();
     // 등급 = min(명성 등급, 심사 등급) (Game.rankIndex 와 같은 규칙 — 새 규칙 판). 명성만 보고 적으면 심사에 막힌 길드가 S 로 보인다 (주인 12-05 시험판)
@@ -2546,7 +2576,7 @@ const UI = (() => {
         dl.dataset.cap = d0.key;
       }
     }
-    syncTopbarOffset();
+    if (!laterSync) syncTopbarOffset();
     syncCover();   // Q90: 대기열이 바뀐 뒤 (하루 넘기기 중간의 다시 그리기 포함)
   }
 
@@ -2588,12 +2618,15 @@ const UI = (() => {
   function render() {
     if (!Game.state) return;
     const fd = modalOpen ? null : describeFocus(document.activeElement);
-    renderTop();
+    // Q118: 패널 스크롤은 막대를 고치기 전에 읽고, 막대 높이 재기는 패널을 다 만든 뒤에 — 막대만 고친 화면을 한 번 더 강제 레이아웃하던 것을 없앤다
+    //  (패널 scrollTop 은 막대와 무관해 같은 값. 높이 변수는 초점 되돌리기·스크롤 전에 그대로 맞춰진다)
     const root = $('#panel');
     const scroll = root.scrollTop;
+    renderTop(true);
     root.replaceChildren();
     (tabs[tab] || tabs.companies)(root);
     root.scrollTop = scroll;
+    syncTopbarOffset();
     if (!modalOpen) restoreFocus(fd);
     // Q69: 초점이 있던 컨트롤을 다시 그리며 잃었다 (돌려줄 자리 없음) — 이어지는 Space 는 「다음 날」이 아니다 (아래 keydown)
     // 마우스로 누른 뒤에는 예전 그대로 (Space = 다음 날) — 키보드로 누른 컨트롤을 잃었을 때만

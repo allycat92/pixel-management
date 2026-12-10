@@ -496,7 +496,9 @@ const BattleSym = (() => {
     const downSeen = new Set();
     let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
-    let lastClock = null, scale = 0, layer = null, ring = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
+    let lastClock = null, scale = 0, layer = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
+    const rings = new Map();             // Q118: 부대 → 테두리 고리용 작은 캔버스 (부대마다 따로 — 한 프레임에 같은 캔버스를 얹고 또 고쳐 그리면 통째로 복사된다)
+    let field = null, fieldArt = null;   // Q118: 고정 전장 바탕(판 바탕·지형 그림·어둡게 덮기) 한 겹 — 크기(scale)·지형 그림이 바뀔 때만 다시 그린다
     st.units.forEach((u) => lastLeft.set(u, u.skills.map((sk) => sk.left)));
     // ── 타격감 (12-07) — 모두 보기 쪽 기록이다 (전투 상태·난수·틱은 건드리지 않는다) ──
     const showNum = K.showNum || ((v) => Math.round(v));
@@ -687,9 +689,58 @@ const BattleSym = (() => {
       const want = clamp(Math.ceil((css * dpr) / CW - 0.2), 1, 3), sp = css < 480 ? STRIP_H : 0;
       if (want !== scale || sp !== strip || cvs.width !== CW * want) {
         scale = want; strip = sp; cvs.width = CW * want; cvs.height = (CH + strip) * want;   // 캔버스 높이가 바뀌면 화면 높이도 비율대로 (CSS aspect-ratio auto)
-        layer = null; ring = null;
+        layer = null; rings.clear(); field = null;
       }
       return css;
+    }
+    // Q118: 덩어리·테두리 판의 범위 — 껍질 점들 ± (선 굵기 절반 + 2) 를 기기 픽셀 정수 칸으로 (판 밖은 자른다).
+    // 예전엔 판 전체 크기의 숨은 캔버스를 부대마다 지우고 그려 판 전체를 얹었다 — 얹을 때마다 숨은 캔버스 전체를 굳히고(스냅숏) 다음 그리기에 통째로 복사해
+    // 기호 전투 그리기 시간의 절반이었다 (자르기·부분 사각형으로는 줄지 않는다). 이제 이 칸 크기의 작은 캔버스에 정수 픽셀만큼 옮겨 그려 그 자리에 통째로 얹는다.
+    // 칸 밖은 투명이라 그림은 같다. 다만 옮긴 좌표의 부동소수 반올림 때문에 껍질·고리 가장자리의 안티에일리어싱 픽셀 몇백 개가 조금(최대 28/255) 다를 수 있다
+    // (작은 캔버스는 통째로 얹는다 — Chromium 은 반투명 부분 사각형 drawImage 의 반올림이 전체 그리기와 1 다르다)
+    function hullBox(hp, lw, w, h) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of hp) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+      const pad = lw / 2 + 2;
+      const bx0 = clamp(Math.floor((x0 - pad) * scale), 0, w), by0 = clamp(Math.floor((y0 - pad) * scale), 0, h);
+      const bx1 = clamp(Math.ceil((x1 + pad) * scale), 0, w), by1 = clamp(Math.ceil((y1 + pad) * scale), 0, h);
+      return bx1 > bx0 && by1 > by0 ? [bx0, by0, bx1 - bx0, by1 - by0] : null;
+    }
+    // 칸(b)을 담는 작은 캔버스: 모자라면 64px 단위로 키우고, 128px 넘게 남을 때만 줄인다 (크기 바꾸기는 비싸다).
+    // 통째로 지운 뒤 b 의 왼쪽 위가 원점이 되게 옮긴다 (남는 자리는 투명 — 통째로 얹어도 그 자리 픽셀은 그대로)
+    function scratch(cv, b) {
+      if (!cv) cv = document.createElement('canvas');
+      const fit = (have, need) => (have < need || have > need + 128 ? Math.ceil(need / 64) * 64 : have);
+      const w = fit(cv.width, b[2]), h = fit(cv.height, b[3]);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const x = cv.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+      x.setTransform(scale, 0, 0, scale, -b[0], -b[1]);
+      return cv;
+    }
+    // 고정 전장 바탕 (예전엔 프레임마다 그렸다 — 같은 순서·같은 값). 채우기·그림뿐이라 지난 프레임이 남긴 선 모양(lineCap·lineJoin)과 상관없다
+    function paintFieldBase(c, bgArt) {
+      c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
+      c.fillStyle = '#18251f'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+      // 전장 그림(지형 배경)을 판 밑에 옅게 깐다 — 현장감 (주인 11-30). 기호가 묻히지 않게 어둡게 덮는다
+      if (bgArt) {
+        c.save(); c.imageSmoothingEnabled = false;
+        c.globalAlpha = 0.55; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.45)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.restore();
+      }
+    }
+    // 격자·가운데 선·테두리는 판에 바로 긋는다 — 지난 프레임이 남긴 lineCap·lineJoin(둥근 끝·모서리)을 그대로 따르던 그림이라 한 겹에 담으면 달라진다
+    function paintFieldLines(c) {
+      c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1;
+      c.beginPath();
+      for (let x = 0; x <= 320; x += 20) { c.moveTo(Math.round(sx(x)) + 0.5, PITCH.y); c.lineTo(Math.round(sx(x)) + 0.5, PITCH.y + PITCH.h); }
+      for (let y = TOP; y <= BOTTOM; y += 15) { c.moveTo(PITCH.x, Math.round(sy(y)) + 0.5); c.lineTo(PITCH.x + PITCH.w, Math.round(sy(y)) + 0.5); }
+      c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.setLineDash([6, 6]);
+      c.beginPath(); c.moveTo(sx(160), PITCH.y); c.lineTo(sx(160), PITCH.y + PITCH.h); c.stroke();
+      c.setLineDash([]);
+      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; c.strokeRect(PITCH.x + 1, PITCH.y + 1, PITCH.w - 2, PITCH.h - 2);
     }
 
     // ───────── 그리기 ─────────
@@ -718,26 +769,22 @@ const BattleSym = (() => {
         return [k.dx * m, k.dy * m];
       };
 
-      // 판
-      c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
-      c.fillStyle = '#18251f'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
-      // 전장 그림(지형 배경)을 판 밑에 옅게 깐다 — 현장감 (주인 11-30). 기호가 묻히지 않게 어둡게 덮는다
-      const bgArt = terrain && typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
-      if (bgArt) {
-        c.save(); c.imageSmoothingEnabled = false;
-        c.globalAlpha = 0.55; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
-        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.45)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
-        c.restore();
+      // 판 (Q118: 고정 전장은 한 겹에 한 번 그려 두고 프레임마다 그 칸만 옮겨 찍는다 — 지형 그림의 확대 그리기·격자 선을 매번 하지 않는다)
+      const bgArt = (terrain && typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`)) || null;
+      // 지난 프레임이 globalAlpha 를 1 아닌 값으로 남겼으면(넓은 화면의 궁극기 띠가 옅어지는 동안 pill 이 남긴다) 예전처럼 직접 그린다 — 반투명으로 겹쳐 그린 그림이 같게
+      if (c.globalAlpha !== 1) paintFieldBase(c, bgArt);
+      else {
+        if (!field || fieldArt !== bgArt) {
+          if (!field) { field = document.createElement('canvas'); field.width = CW * scale; field.height = CH * scale; }
+          const fc = field.getContext('2d');
+          fc.setTransform(scale, 0, 0, scale, 0, 0);
+          paintFieldBase(fc, bgArt);
+          fieldArt = bgArt;
+        }
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(field, 0, 0); c.restore();
+        c.fillStyle = '#18251f';   // Q118 검수: 직접 그릴 때 판에 남던 채우기 색을 그대로 남긴다 (뒤에서 색을 정하지 않고 채우는 그림이 생겨도 같게)
       }
-      c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1;
-      c.beginPath();
-      for (let x = 0; x <= 320; x += 20) { c.moveTo(Math.round(sx(x)) + 0.5, PITCH.y); c.lineTo(Math.round(sx(x)) + 0.5, PITCH.y + PITCH.h); }
-      for (let y = TOP; y <= BOTTOM; y += 15) { c.moveTo(PITCH.x, Math.round(sy(y)) + 0.5); c.lineTo(PITCH.x + PITCH.w, Math.round(sy(y)) + 0.5); }
-      c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.setLineDash([6, 6]);
-      c.beginPath(); c.moveTo(sx(160), PITCH.y); c.lineTo(sx(160), PITCH.y + PITCH.h); c.stroke();
-      c.setLineDash([]);
-      c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; c.strokeRect(PITCH.x + 1, PITCH.y + 1, PITCH.w - 2, PITCH.h - 2);
+      paintFieldLines(c);
 
       c.save();
       c.beginPath(); c.rect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); c.clip();
@@ -758,9 +805,6 @@ const BattleSym = (() => {
       });
 
       // 부대 덩어리 (옅은 껍질): 한 겹에 불투명하게 그린 뒤 반투명으로 얹는다 (겹친 곳이 진해지지 않게)
-      if (!layer) { layer = document.createElement('canvas'); layer.width = cvs.width; layer.height = cvs.height; }
-      const lc = layer.getContext('2d');
-      lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, layer.width, layer.height); lc.setTransform(scale, 0, 0, scale, 0, 0);
       const groupInfo = [];
       st.groups.forEach((g) => {
         const us = live.filter((u) => u.g === g);
@@ -771,21 +815,36 @@ const BattleSym = (() => {
         const top = Math.min(...us.map((u) => sy(u.y) - R(u))), bottom = Math.max(...us.map((u) => sy(u.y) + R(u)));
         const hp = hull(pts);
         groupInfo.push({ g, us, cx, cy, minX, maxX, top, bottom, hp });
-        if (g.routed) return;
-        hullPath(lc, hp, shade.get(g), HULL_PAD * 2);
       });
-      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.17; c.drawImage(layer, 0, 0); c.restore();
+      // Q118: 덩어리 판은 이번 덩어리들이 차지하는 칸(합친 범위) 크기의 작은 캔버스 (hullBox·scratch)
+      let lb = null;
+      groupInfo.forEach((A) => {
+        const b = A.g.routed ? null : hullBox(A.hp, HULL_PAD * 2, cvs.width, cvs.height);
+        if (!b) return;
+        if (!lb) { lb = b; return; }
+        const x1 = Math.max(lb[0] + lb[2], b[0] + b[2]), y1 = Math.max(lb[1] + lb[3], b[1] + b[3]);
+        lb = [Math.min(lb[0], b[0]), Math.min(lb[1], b[1]), 0, 0]; lb[2] = x1 - lb[0]; lb[3] = y1 - lb[1];
+      });
+      if (lb) {
+        layer = scratch(layer, lb);
+        const lc = layer.getContext('2d');
+        groupInfo.forEach((A) => { if (!A.g.routed) hullPath(lc, A.hp, shade.get(A.g), HULL_PAD * 2); });
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.17; c.drawImage(layer, lb[0], lb[1]); c.restore();
+      }
       // 덩어리 테두리: 옅은 껍질끼리 겹치거나 비슷한 색(하늘·청록)이 숲 배경에 묻혀도 부대 경계가 보이게, 부대 색 가는 선을 두른다
       // (넓힌 껍질 − 덜 넓힌 껍질 = 고리. 한 부대씩 고리 판에 그려 얹는다)
       if (groupInfo.some((A) => !A.g.routed)) {
-        if (!ring) { ring = document.createElement('canvas'); ring.width = cvs.width; ring.height = cvs.height; }
-        const rc = ring.getContext('2d');
         groupInfo.forEach((A) => {
           if (A.g.routed) return;
-          rc.setTransform(1, 0, 0, 1, 0, 0); rc.globalCompositeOperation = 'source-over'; rc.clearRect(0, 0, ring.width, ring.height); rc.setTransform(scale, 0, 0, scale, 0, 0);
+          // Q118: 이 부대 고리가 닿는 칸 크기의 작은 캔버스에 그려 그 자리에 얹는다 (hullBox·scratch)
+          const b = hullBox(A.hp, HULL_PAD * 2 + 3, cvs.width, cvs.height);
+          if (!b) return;
+          const ring = scratch(rings.get(A.g), b);
+          rings.set(A.g, ring);
+          const rc = ring.getContext('2d');
           hullPath(rc, A.hp, shade.get(A.g), HULL_PAD * 2 + 3);
           rc.globalCompositeOperation = 'destination-out'; hullPath(rc, A.hp, '#000', HULL_PAD * 2); rc.globalCompositeOperation = 'source-over';
-          c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.7; c.drawImage(ring, 0, 0); c.restore();
+          c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.7; c.drawImage(ring, b[0], b[1]); c.restore();
         });
       }
 
