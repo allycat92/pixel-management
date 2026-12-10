@@ -53,7 +53,7 @@
           lead ? el('div', { class: 'small lead-line', title: leadText }, '지휘 ', el('b', { text: `「${lead.name}」` }), ` ${leadText}${Game.leadScale(leader) > 1 ? ' (×1.5)' : ''}`) : null,
           el('div', { class: 'cohesion', title: UI.h.glossTip('cohesion') }, el('span', { class: 'small muted', text: '결속도' }),   // Q79: 처음 나오는 자리에 용어 한 줄 (메뉴 「플레이 방법」 용어와 같은 글)
             el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${c.cohesion}%` })),
-            el('span', { class: 'small', text: c.cohesion }))),
+            el('span', { class: 'small', text: Math.round(c.cohesion) }))),   // Q99: 표시만 반올림
         el('div', { class: 'company-status' },
           mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일 후 귀환` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           mi ? el('div', { class: 'small muted', text: mi.contract.title }) : null)),
@@ -761,7 +761,7 @@
             // 탭하면 말풍선만 열리고 고르지 않는다. 카드 가운데(둘째 줄)와 겹치지 않도록 첫 줄 끝에 둔다 (360 에서 탈진 줄이 접혀도 가운데 탭은 고르기)
             el('div', { class: co.own ? 'pick-name' : null }, co.own ? el('span', { id: `${pid}-n`, text: co.name }) : co.name, co.own ? mark
               : el('span', { class: 'chip small', text: '외부' })),
-            co.own ? el('div', { class: `small ${pick.cls}`, id: `${pid}-s` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${co.cohesion}` }))
+            co.own ? el('div', { class: `small ${pick.cls}`, id: `${pid}-s` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${Math.round(co.cohesion)}` }))
               : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
             pick && (pick.why || pick.tiredLines.length) ? el('div', { class: 'small muted', id: `${pid}-w` },
               ...pick.tiredLines.map((g) => el('div', { class: 'tired-group' }, el('span', { text: g.head }), el('div', { class: 'tired-names', text: g.names }))),
