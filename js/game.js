@@ -512,16 +512,14 @@ const Game = {
   examTier(m) { return m.hero || m.hcls ? (m.level >= 20 ? 2 : m.level >= 10 ? 1 : 0) : this.classTier(m); },
   // 조항 [n, tier, avg, cap] 을 채우는 직속 용병단 수: 대장 포함 4명 이상, 대장 아닌 대원 모두 단계 ≥ tier, 그 평균 레벨 ≥ avg, 대장 레벨 ≥ cap
   // (조항마다 따로 센다 — 주력이 「용병단 3개」에도 들어간다)
-  examCount(cl) {
-    const [, tier, avg, cap] = cl;
-    return this.ownCompanies().filter((c) => {
-      const ms = this.members(c);
-      if (ms.length < 4) return false;
-      const crew = ms.filter((m) => !this.isCaptain(m)), lead = ms.find((m) => this.isCaptain(m));
-      if (!crew.length || (lead ? lead.level : 0) < cap) return false;
-      if (crew.some((m) => this.examTier(m) < tier)) return false;
-      return crew.reduce((a, m) => a + m.level, 0) / crew.length >= avg;
-    }).length;
+  examCount(cl) { return this.ownCompanies().filter((c) => this.examFit(c, cl).ok).length; },
+  // D49: 한 용병단이 조항 [n, tier, avg, cap] 을 채우나와 모자란 몫 (examCount 가 이 ok 를 센다 — 화면의 「무엇이 모자란가」도 같은 셈을 읽는다).
+  // { c, heads: 대장 포함 인원, low: 단계가 tier 아래인 대원 수, avg: 대장 아닌 대원 평균 레벨(대원 없으면 0), lead: 대장 레벨(없으면 0), ok }
+  examFit(c, cl) {
+    const [, tier, avg, cap] = cl, ms = this.members(c);
+    const crew = ms.filter((m) => !this.isCaptain(m)), lead = ms.find((m) => this.isCaptain(m)), lv = lead ? lead.level : 0;
+    const low = crew.filter((m) => this.examTier(m) < tier).length, mean = crew.length ? crew.reduce((a, m) => a + m.level, 0) / crew.length : 0;
+    return { c, heads: ms.length, low, avg: mean, lead: lv, ok: ms.length >= 4 && crew.length > 0 && lv >= cap && !low && mean >= avg };
   },
   examPass(clauses) { return !clauses || clauses.every((cl) => this.examCount(cl) >= cl[0]); },
   // 심사 등급: s.gateRank (마지막으로 통과한 심사 등급, 내려가지 않는다) 위로 심사가 없는 등급은 그대로 열려 있다 (F~C)
@@ -1134,6 +1132,20 @@ const Game = {
     if (s.gold < this.feastCost()) return '금화가 부족합니다.';
     if (!s.mercs.some((m) => m.status !== 'quest')) return '연회에 참석할 단원이 없습니다.';
     return null;
+  },
+  // D48: 지금 연회를 열어도 참석자 누구에게도 바뀌는 것이 없나 (화면용, 읽기만 — 막지 않는다). feast 와 같은 셈:
+  // 의욕 +15(특성 배율, changeMorale 의 반올림·0~100), 피로 −15(0 아래로 안 감), 참석자 짝마다 관계 +4(−100~100)
+  feastNoEffect() {
+    const present = this.state.mercs.filter((m) => m.status !== 'quest');
+    if (!present.length) return false;
+    const moraleSame = (m) => {
+      if (m.morale == null) return false;
+      const d = this.hasFx(m) ? 15 * this.traitFx(m, 'moraleGain') : 15;
+      return clamp(Math.round(m.morale + d), 0, 100) === m.morale;
+    };
+    if (present.some((m) => !moraleSame(m) || Math.max(0, m.fatigue - 15) !== m.fatigue)) return false;
+    for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) if (clamp(this.rel(present[i], present[j]) + 4, -100, 100) !== this.rel(present[i], present[j])) return false;
+    return true;
   },
   feast() {
     const s = this.state;

@@ -312,6 +312,17 @@ const UI = (() => {
     const base = it.base0 || it.bonus, k = (it.ref || 0) + 1;
     return Object.keys(base).filter((s) => STAT_NAMES[s]).map((s) => `${STAT_NAMES[s]} +${it.bonus[s] || 0} → +${Math.round(base[s] * (1 + 0.05 * k))}`).join(' · ');
   };
+  // Q117·D48: 이번 단계에 실제로 바뀌는 능력치가 없으면 한 줄 — 뒤 단계 중 처음 바뀌는 단계, 없으면 마지막 단계/남은 단계 모두 그대로.
+  // 단계 k 의 값은 Game.refine 과 같은 식·반올림 (초기 능력치 × (1 + 0.05k), Math.round). 바뀌면 null
+  const refineFlat = (it) => {
+    const base = it.base0 || it.bonus, next = (it.ref || 0) + 1, keys = Object.keys(base).filter((s) => STAT_NAMES[s]);
+    const at = (k) => keys.map((s) => Math.round(base[s] * (1 + 0.05 * k)));
+    if (keys.some((s) => Math.round(base[s] * (1 + 0.05 * next)) !== (it.bonus[s] || 0))) return null;
+    if (next >= Game.REFINE_MAX) return `이번 단계 능력치 변화 없음 · 마지막 단계(+${next})입니다`;
+    const now = at(next).join();
+    for (let k = next + 1; k <= Game.REFINE_MAX; k++) if (at(k).join() !== now) return `이번 단계 능력치 변화 없음 · 다음 변화는 +${k}단계`;
+    return '이번 단계 능력치 변화 없음 · 남은 단계도 모두 그대로';
+  };
   function refineButton(it, after) {
     if (!Game.canRefine(it.id)) return null;
     const cost = Game.refineCost(it), next = (it.ref || 0) + 1;
@@ -329,9 +340,11 @@ const UI = (() => {
         if (!armed) {
           armed = true; armedAt = performance.now();
           const id = `refine-note-${it.id}`;
+          const flat = refineFlat(it);   // Q117·D48
           note = el('div', { class: 'refine-note small', id, role: 'status' },
             el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${goldNum(cost)} 금화`),
-            el('div', { class: 'good', text: refinePreview(it) }),
+            el('div', { class: flat ? 'muted' : 'good', text: refinePreview(it) }),
+            flat ? el('div', { class: 'warn refine-flat', text: flat }) : null,
             ...REFINE_LINES.map((t) => el('div', { class: 'muted', text: t })),
             el('div', { class: 'row-inline' },
               el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
@@ -811,10 +824,12 @@ const UI = (() => {
     const wageText = wr.lo === wr.hi ? `${wr.lo}` : `${wr.lo}–${wr.hi}`;
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
     const flat = cur && !Game.staffCardUp(c);
+    // D48: 새 사람의 등급이 하나로 정해져(뒷조사 뒤·한 등급 카드) 지금 사람과 같고 주급도 같으면 — 효과는 등급으로만 정해진다 (Game.staffFx)
+    const same = cur && band.lo === band.hi && band.lo === cur.g && wr.lo === cur.wage;
     const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small guard`, disabled: !open || s.gold < ask ? 'disabled' : null,
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       // L13: 교체 확인 창에 계약금과 주급 전후를 다시 적는다 (카드의 「계약 · 주급」과 같은 값)
-      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${goldNum(cur.wage)}금 → ${wageText}금입니다. ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire, hireForecast())
+      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${goldNum(cur.wage)}금 → ${wageText}금입니다.${same ? ' 지금과 효과·주급 같음.' : ''} ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire, hireForecast())
         : confirmBox(`${fac}에 ${R.name} ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${wageText}금입니다.`, hire, hireForecast())) },
       icon('coin'), ` ${goldNum(ask)} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}`, 'data-role': c.role },   // L22·Q106: 시설 「접수대 보고서에서 찾기」가 이 역할 카드로

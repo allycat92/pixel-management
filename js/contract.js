@@ -619,6 +619,9 @@ Object.assign(Game, {
     const { allMembers, ext } = this.unitParts(units);
     return allMembers.length + ext.reduce((s, c) => s + c.size, 0);
   },
+  // D47: 외부 용병단이 전투에 실제로 서는 인원 (화면용 — js/muster.js 가 외부 용병단 부대를 clamp(size || 3, 3, 5) 명으로 세우는 셈 그대로).
+  // 권장 인원·대성공 셈(위 unitsHeadcount)은 이 값을 쓰지 않고 그 용병단의 지금 인원(size)만 센다 — 규칙은 그대로, 보이기만
+  extFieldSize(c) { return clamp(c.size || 3, 3, 5); },
 
   // 적대 세력 영토에서는 더 어렵다
   effectiveReq(contract) {
