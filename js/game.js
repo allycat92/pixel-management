@@ -208,10 +208,13 @@ const Game = {
       if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
-        if (mission.spec?.bm || mission.rseed != null) continue;
+        const broken = this.specBroken(mission);   // Q115 남은 곳: 있지만 상한 편성 (bm 표시·무리 목록이 빠짐)
+        if (!broken && (mission.spec?.bm || mission.rseed != null)) continue;
         seedAdded = true;
         // Q115: 굳힌 편성(spec)만 빠진 전투 판정 출격 — 출발한 방식(전투) 그대로 끝나게 편성을 다시 만든다. 못 만들면 그 사실을 일지에 적고 옛 판정 (missionRespec)
-        if (!mission.spec && (mission.est || this.battleMode()) && this.missionRespec(mission)) continue;
+        // Q115 남은 곳: 상한 편성도 같은 길로 (말없이 굴림 판정으로 바뀌지 않게). 못 고친 상한 편성은 mission.specOdd 로 떼어 두고 굴림 판정 — 일지 한 줄은 missionRespec 이 적는다
+        if ((!mission.spec || broken) && (broken || mission.est || this.battleMode()) && this.missionRespec(mission, broken)) continue;
+        if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
         mission.rseed = this.rollMissionSeed(mission);
       }
       if (seedAdded) this.save();
@@ -253,8 +256,9 @@ const Game = {
   // 피로: 출발 때 굳힌 편성은 출정 피로가 붙기 전 값이다 (contract.js dispatch → freezeMission 뒤 marchFatigue). 다시 만드는 동안만 단원 피로에서
   // 그 출정 피로를 빼 두었다가 되돌린다 (검수 3 — 빼지 않으면 피로 배율로 우리 편이 약 10% 약해진다. 100 에 막혔던 피로는 조금 낮게 잡힐 수 있다 — 플레이어 손해는 아닌 쪽).
   // 배신 표시는 귀환 때 resolveMission 이 (이미 충성도를 뺀 출격으로) 채운다. -> 다시 만들었으면 true
-  missionRespec(mission) {
-    const s = this.state, had = s.resolve, title = mission.contract && mission.contract.title;
+  // broken: 편성이 빠진 것이 아니라 상했다 (specBroken) — 일지 글만 다르다. 다시 만들면 상한 원본은 mission.specOdd 에 그대로 둔다
+  missionRespec(mission, broken) {
+    const s = this.state, had = s.resolve, title = mission.contract && mission.contract.title, how = broken ? '손상되어' : '빠져';
     let spec = null;
     const back = [];
     try {
@@ -274,14 +278,29 @@ const Game = {
       back.forEach(([m, f]) => { m.fatigue = f; });
     }
     if (!spec || !spec.bm) {
-      this.log(`[${title}] 저장에서 이 출격의 편성 기록이 빠져 다시 만들지 못했습니다. 이 출격만 예전 확률 판정으로 결과를 정합니다.`, 'bad');
+      this.log(`[${title}] 저장에서 이 출격의 편성 기록이 ${how} 다시 만들지 못했습니다. 이 출격만 예전 확률 판정으로 결과를 정합니다.`, 'bad');
       return false;
     }
+    if (broken) mission.specOdd = mission.spec;
     mission.spec = spec;
     if (!mission.est) mission.est = this.forecast(spec);
     mission.respec = 1;   // 다시 만든 편성 표시 (읽는 곳 없음 — 저장을 살펴볼 때)
-    this.log(`[${title}] 저장에서 이 출격의 편성 기록이 빠져, 남은 출격 기록으로 편성을 다시 만들었습니다. 결과는 출발할 때처럼 전투로 정합니다.`, 'event');
+    this.log(`[${title}] 저장에서 이 출격의 편성 기록이 ${how}, 남은 출격 기록으로 편성을 다시 만들었습니다. 결과는 출발할 때처럼 전투로 정합니다.`, 'event');
     return true;
+  },
+  // Q115 남은 곳: 저장에 있지만 상한 전투 편성인가 (불러올 때 한 번 — 읽기만). 빠진 편성(spec 없음)은 여기서 보지 않는다.
+  //  bm 이 있는데 무리 목록(groups — 각 무리의 units)이 빠졌거나 사천왕 각개 편성이 빠짐 → 전투가 못 돌아 말없이 굴림 판정으로 갔다 (muster battleResolve 의 catch)
+  //  bm 이 지워짐 → 굴림 출격(rseed 를 늘 갖는다)이 아니고 전투 모드 편성의 흔적(kind·사천왕·전투 시드 — js/muster.js muster)이 남은 것만
+  specBroken(mission) {
+    const sp = mission && mission.spec;
+    if (!sp) return false;
+    if (typeof sp !== 'object') return true;
+    const ok = (x) => !!x && Array.isArray(x.groups) && x.groups.length > 0 && x.groups.every((g) => g && Array.isArray(g.units));
+    if (sp.bm) return !ok(sp) || (!!sp.kings && !(Array.isArray(sp.kings.duels) && sp.kings.duels.every((d) => d && ok(d.spec))));
+    if (mission.rseed != null) return false;
+    let seed = null;
+    try { seed = Stats.mix(this.contractSalt(mission.contract), 0xb7); } catch (e) { seed = null; }
+    return sp.kind != null || !!sp.kings || (seed != null && sp.seed === seed);
   },
   // Q68: 저장 원문에서 날짜·형식·대륙·길드 이름만 읽는다 (읽을 수 없으면 null). 던지지 않는다
   rawSaveInfo(raw) {

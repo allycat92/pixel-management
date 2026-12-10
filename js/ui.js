@@ -1385,15 +1385,16 @@ const UI = (() => {
   // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
   // Q78: 지원군·외부 용병단도 쓰러졌으면(T: Battle.turning) 이 수가 직속 단원만 센 것임을 적고 그쪽 수를 덧붙인다 (D21: 화면의 지원군 쓰러짐과 「쓰러진 단원 0명」)
   function battleHeadLine(r, timedOut, T) {
-    const downs = r.members.filter((m) => m.down), t = Math.round(r.battle.t), f = r.final;
+    // Q115 남은 곳: 손상된 보고서(battle: {} 등)는 시간이 없다 — 「NaN초」 대신 「기록 없음」
+    const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
     const others = T ? [T.supportDown ? `지원군 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
     const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
-    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t}초)` : `${f && f.raid ? '토벌전' : '전투'} ${t}초`} · ${downTxt}`;
+    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t})` : `${f && f.raid ? '토벌전' : '전투'} ${t}`} · ${downTxt}`;
     const inRaid = new Set(), inDuel = new Set();
     if (f.raid) f.raid.spec.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { if (u.id) inRaid.add(u.id); }); });
     f.duels.forEach((d) => (d.spec.groups[0].units || []).forEach((u) => { if (u.id && !inRaid.has(u.id)) inDuel.add(u.id); }));
     const nDuel = downs.filter((m) => inDuel.has(m.id)).length, nRaid = downs.length - nDuel;
-    const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t}초)` : `토벌전 ${t}초`}` : `각개 전투 ${t}초`;
+    const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t})` : `토벌전 ${t}`}` : `각개 전투 ${t}`;
     const split = f.raid ? (f.duels.length ? ` (각개 ${nDuel} · 토벌전 ${nRaid})` : '') : '';
     return `${stage} · 결전 전체 쓰러짐 ${downs.length}명${split}`;
   }
@@ -1496,7 +1497,7 @@ const UI = (() => {
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
     try { return r.replayMor || (r.replayMor === false ? null : typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
   }
-  const morSec = (t) => `${Math.max(1, Math.round(t))}초`;
+  const morSec = (t) => (Number.isFinite(t) ? `${Math.max(1, Math.round(t))}초` : '기록 없음');   // Q115 남은 곳: 시각이 빠진 손상 기록은 「NaN초」 대신
   // 사기 원인 글 — 무리 이름은 전투 화면과 같은 보이는 이름으로 (M.names, 검수 12-10). 기록(mlog 의 c)은 그대로
   const morCauseText = (M, x) => { const t = Morale.causeText(x.c, x.s, x.d); return M && M.names && M.names.size ? Battle.renameIn(t, M.names) : t; };
   const morCause = (M, x) => `${morCauseText(M, x)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
@@ -1543,15 +1544,16 @@ const UI = (() => {
     const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
     return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${M.mor ? `${v(M.mor)}${fl}` : '기록 없음'}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
-  // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
+  // 진 판 한 줄 (D38): 전투가 어떻게 끝났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값).
+  // L24 #78: 결과를 먼저 적고 화살표를 쓰지 않는다 (사기 때문에 물러난 것처럼 읽혔다 — 시간 종료 판은 사기가 그대로였다). 의욕 범위는 낮은 값부터
   function morVsMood(M, r) {
-    const how = M.end === 'retreat' ? '질서 있는 후퇴' : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 끝 — 질서 있는 후퇴로 침' : M.end === 'wipe' ? '전멸' : null;
+    const how = M.end === 'retreat' ? '질서 있게 후퇴' : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 종료(질서 있게 후퇴)' : M.end === 'wipe' ? '전멸' : null;
     if (!how) return null;
     const ds = (r.members || []).map((m) => m.dm).filter((d) => typeof d === 'number' && d);
     const sg = (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)}`;
     const lo = Math.min(...ds), hi = Math.max(...ds);
-    const mood = ds.length ? (lo === hi ? sg(lo) : `${sg(hi)}~${sg(lo)}`) : null;
-    return `아군 전투 사기(편) → ${how}${mood ? ` / 단원 의욕(사람마다) ${mood}` : ''}`;
+    const mood = ds.length ? (lo === hi ? sg(lo) : `${sg(lo)}~${sg(hi)}`) : null;
+    return `전투 결과: ${how}${mood ? ` · 단원 의욕 변화: ${mood}` : ''}`;
   }
   // 단원마다 떠난 방식 (기록의 wd — 편성 순서의 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남): 단원 id → 글
   function morLeft(r) {

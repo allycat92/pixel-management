@@ -1481,12 +1481,12 @@ Object.assign(Game, {
   tbBranches(i) {
     const tb = this.state.tiebreak, h = tb && tb.heroes && tb.heroes[i];
     if (!h) return [];
-    return h.kind === 'lt' && !this.apartBlocker(h.cap) ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'];
+    return h.kind === 'lt' && h.cap && !this.apartBlocker(h.cap) ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'];   // Q115 남은 곳: 대장 키를 떼어 둔 부장(h.capOdd)은 영입 없음
   },
   tbGear(h) {
     const tb = this.state.tiebreak;
     if (h.kind === 'leader') return WORLD.tiebreaker.heroKit[tb.seal].gear;
-    const base = CLASS_WEAPON[CAPTAIN_CLASSES[h.cap].style] || 'sword';
+    const base = (CAPTAIN_CLASSES[h.cap] && CLASS_WEAPON[CAPTAIN_CLASSES[h.cap].style]) || 'sword';   // Q115 남은 곳: 대장 키를 떼어 둔 부장은 기본 무기 (h.capOdd)
     const bonus = {};
     Object.entries(ITEM_BASES[base].bonus).forEach(([k, v]) => { bonus[k] = Math.round(v * 4) + 2; });
     return { base, name: `${h.name}의 ${ITEM_BASES[base].name}`, bonus };

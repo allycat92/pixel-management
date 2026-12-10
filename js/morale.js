@@ -198,7 +198,9 @@ const Morale = (() => {
     const sg = (d) => `${d > 0 ? '+' : '−'}${num(Math.abs(d))}`;
     const tail = ev.shaky ? ' (흔들림)' : '';
     if (ev.parts.length === 1 && !ev.rest) return `${causeText(ev.parts[0].c, side, ev.parts[0].d)} — ${SIDE[side]} 사기 ${sg(ev.parts[0].d)} → ${num(ev.np)}${tail}`;
-    const xs = ev.parts.map((x) => `${causeText(x.c, side, x.d)} ${sg(x.d)}`).concat(ev.rest ? [`그 밖 ${sg(ev.rest)}`] : []);
+    // L24 #87: 원인은 앞의 둘까지만 적고 나머지는 작은 변화와 함께 「그 밖 −n」으로 묶는다 (소식 줄 끝의 편·최종 값이 잘리지 않게). 변화마다의 내역은 기록(S.log)에 그대로
+    const more = r1(ev.parts.slice(2).reduce((a, x) => a + x.d, 0) + (ev.rest || 0));
+    const xs = ev.parts.slice(0, 2).map((x) => `${causeText(x.c, side, x.d)} ${sg(x.d)}`).concat(more ? [`그 밖 ${sg(more)}`] : []);
     return `${xs.join(' · ')} — ${SIDE[side]} 사기 → ${num(ev.np)}${tail}`;
   }
   // 알림 줄. key: 바닥·버팀·흔들림·무너짐 같은 고비 — 화면이 벽시계로 더 오래 붙잡아 둔다 (4배속에서도 읽히게, js/battle.js 소식 줄).

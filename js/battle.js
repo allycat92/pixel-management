@@ -661,9 +661,11 @@ const Battle = (() => {
         sk: CAPTAIN_CLASSES[h.cap].acts, p: CAPTAIN_CLASSES[h.cap].lead.p ? [CAPTAIN_CLASSES[h.cap].lead.p] : undefined,
         ult: CAPTAIN_CLASSES[h.cap].ult ? { key: h.cap, pow: 1 } : undefined, str: 1.25 * (CAPTAIN_CLASSES[h.cap].ult && !ally ? ULT_TUNE.tbK : 1) });
     const fi = q.tbHero != null ? q.tbHero : q.tbLead;
-    const foe = fi != null && tb.heroes[fi], g1 = foe && groups.find((g) => g.side === 1);
+    // Q115 남은 곳: 대장 키를 떼어 둔 부장(h.capOdd — js/captains.js capQuarantine)은 세우지 않는다 (대장 키트가 없다)
+    const real = (h) => (h && (h.kind === 'leader' || (h.cap && CAPTAIN_CLASSES[h.cap] && CAPTAINS[h.cap])) ? h : null);
+    const foe = fi != null && real(tb.heroes[fi]), g1 = foe && groups.find((g) => g.side === 1);
     if (g1) { g1.units[0] = unitOf(foe, false); g1.name = `${foe.name}의 부대 (${FACTIONS[tb.f].short})`; }
-    const ally = q.tbAlly != null && tb.heroes[q.tbAlly];
+    const ally = q.tbAlly != null && real(tb.heroes[q.tbAlly]);
     if (ally && FACTIONS[q.issuer]) {
       const F = FACTIONS[q.issuer];
       let g = groups.find((x) => x.side === 0 && !x.player);
@@ -4572,7 +4574,16 @@ const Battle = (() => {
           ticker.replaceChildren(...events.map((e) => {
             const d = document.createElement('div');
             d.className = e.good != null ? (e.good ? 'good' : 'bad') : e.side === 0 ? 'bad' : 'good';   // 궁극기 사건은 쓴 쪽 기준 (good)
-            d.textContent = newsText(e);
+            const tx = newsText(e), cut = e.kind === 'mor' ? tx.lastIndexOf(' — ') : -1;
+            // L24 #87: 사기 줄은 원인(앞)과 「— 아군 사기 → 36」(뒤)을 나눠 담는다 — 좁아도 뒤쪽 편·최종 값은 늘 보이고 원인 쪽만 줄어든다 (css .mor-line)
+            if (cut > 0) {
+              d.classList.add('mor-line');
+              const a = document.createElement('span'), b = document.createElement('span');
+              a.className = 'mor-why'; a.textContent = tx.slice(0, cut);
+              b.className = 'mor-end'; b.textContent = tx.slice(cut);
+              d.title = tx;
+              d.append(a, b);
+            } else d.textContent = tx;
             return d;
           }));
         }
