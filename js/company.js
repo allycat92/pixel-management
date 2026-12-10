@@ -6,6 +6,7 @@
 const SQUAD_MAX = 5;          // 한 용병단(전투 부대)의 최대 인원
 const MAX_DISPATCH = 3;       // 한 의뢰에 보낼 수 있는 용병단 수 (직속 + 외부)
 const KINGS_SLOTS = 4;       // 최종 결전 사천왕 (paceRule 4 판의 c.kings) 만: 직속 용병단 4개까지 (docs/plans/2026-12-05_final_battle_four_kings.md §4.1)
+const EXT_TERM_DAYS = 28;    // 외부 용병단 계약·재계약 한 번의 기간 (4주 — 유지비 4번, COST)
 const EXT_SIZE = [4, 5];      // 외부 용병단 인원 범위 (5인 용병대 전에는 3~4)
 const AIDE_ROLL_MUL = 1.25;   // 굴림 판정: 부관 키트(특별 용병·정예가 부관 칸)의 전투력 배율 (설계안 §6. 대리 부관은 1)
 // 머릿수가 줄어든 만큼 한 사람의 몫이 크다 (용병단이 4~9명이던 시절과 전력·보수를 맞춘다)
@@ -330,6 +331,7 @@ Object.assign(Game, {
 
   // 대상 세력에 동조하는 용병단은 출격을 거부할 수 있다
   extRefusal(c, contract) {
+    if (this.extExpired(c)) return '계약 만료 — 새 출격은 맡지 않습니다';   // COST: 만료 뒤에는 하던 임무만 마친다
     if (c.disposition === 'faction' && contract.target && c.sympathy === contract.target && c.loyalty < 75) {
       return `「${FACTIONS[c.sympathy].name}」에 동조하는 용병단이라 거부합니다 (충성도 75 필요)`;
     }
@@ -346,7 +348,8 @@ Object.assign(Game, {
     if (s.gold < c.signFee) return this.toast('금화가 부족합니다.');
     s.gold -= c.signFee;
     s.market = s.market.filter((x) => x.id !== id);
-    c.contractEnd = s.day + 28;
+    c.contractEnd = s.day + EXT_TERM_DAYS;
+    c.paysLeft = EXT_TERM_DAYS / 7;   // COST: 이 계약으로 낼 주간 유지비 횟수 (4) — 정산마다 하나씩 줄고, 0 이면 더 내지 않는다
     s.companies.push(c);
     this.log(`외부 용병단 「${c.name}」${josa(c.name, '과', '와')} 4주 계약을 맺었습니다. (계약금 -${c.signFee}, 주간 유지비 ${c.upkeep}, 보상 몫 ${c.share}%)`, 'good');
     this.saveManagement();
@@ -360,7 +363,8 @@ Object.assign(Game, {
     const cost = this.renewCost(c);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
-    c.contractEnd = Math.max(c.contractEnd, s.day) + 28;
+    c.paysLeft = this.upkeepPaysLeft(c) + EXT_TERM_DAYS / 7;   // COST: 남은 횟수 + 4 (만료 뒤 임무 중 재계약이면 0 + 4) — 새 계약과 같은 셈
+    c.contractEnd = Math.max(c.contractEnd, s.day) + EXT_TERM_DAYS;
     c.loyalty = Math.min(100, c.loyalty + 5);
     this.log(`「${c.name}」${josa(c.name, '과', '와')} 재계약했습니다. (-${cost} 금화)`);
     this.saveManagement();
@@ -374,17 +378,38 @@ Object.assign(Game, {
     this.emit();
   },
 
+  // 외부 용병단의 주간 유지비 합 (계약 단가 — 봇의 금고 기준 등). 정산에서 실제로 내는 몫은 paydayUpkeepTotal
   weeklyUpkeepTotal() { return this.extCompanies().reduce((sum, c) => sum + c.upkeep, 0); },
 
-  // 주마다: 외부 용병단 충원, 계약 만료
-  weeklyCompanies() {
-    const s = this.state;
+  // ───────── COST (D40 · Q97 1번): 외부 용병단 계약 기간과 유지비 ─────────
+  // 4주 계약은 어느 요일에 맺어도 유지비를 정확히 4번 낸다: 계약한 날 뒤 ~ 만료일(그날 포함)의 정산일마다 한 번, 횟수는 계약한 주 수까지(c.paysLeft).
+  // 만료일에 대기 중이면 그날 떠난다 (날짜가 넘어갈 때 — 만료일이 정산일이면 마지막 유지비를 낸 뒤). 만료일에 출격 중이면 그 임무만 마치고
+  // 돌아온 날 떠나며, 만료 뒤 정산의 유지비는 없다. 만료 뒤에는 새 출격을 맡지 않는다 (extRefusal 「계약 만료」).
+  // c.paysLeft 가 없는 옛 저장은 날짜 규칙만 (만료일 뒤 정산은 내지 않음)
+  extExpired(c, day = this.state.day) { return !!c && !c.own && day >= c.contractEnd; },
+  upkeepDue(c, payDay) { return !c.own && payDay <= c.contractEnd && (c.paysLeft == null || c.paysLeft > 0); },
+  // payDay 정산에 낼 외부 용병단 유지비 (기본: 다음 정산 — 오늘이 정산일이면 오늘은 이미 끝났으므로 7일 뒤)
+  paydayUpkeepTotal(payDay = this.nextPaydayDay()) { return this.extCompanies().reduce((sum, c) => sum + (this.upkeepDue(c, payDay) ? c.upkeep : 0), 0); },
+  // 앞으로 낼 유지비 정산일 (오늘 뒤 ~ 만료일, 남은 횟수까지) — 계약 화면의 「남은 유지비 n회 · 마지막 d일」
+  upkeepDays(c) {
+    const out = [], cap = c.paysLeft == null ? Infinity : c.paysLeft;
+    for (let d = this.nextPaydayDay(); d <= c.contractEnd && out.length < cap; d += 7) out.push(d);
+    return out;
+  },
+  upkeepPaysLeft(c) { return this.upkeepDays(c).length; },
+  // 지금 4주 계약을 맺으면 유지비를 낼 날 (시장 카드)
+  upkeepDaysIfSigned() { const out = []; for (let d = this.nextPaydayDay(); out.length < EXT_TERM_DAYS / 7; d += 7) out.push(d); return out; },
+  // 만료된 대기 외부 용병단을 내보낸다 (날마다 — 정산일은 weeklyCompanies 에서 정산 뒤). 출격 중이면 돌아온 날
+  expireCompanies() {
     this.extCompanies().forEach((c) => {
-      if (c.size < c.maxSize) c.size++;
-      if (s.day >= c.contractEnd && !c.missionId) {
-        this.releaseCompany(c.id, c.loyalty >= 30 ? '계약 기간이 끝나 떠났습니다.' : '불만을 품고 계약 종료와 함께 떠났습니다.');
-      }
+      if (this.extExpired(c) && !c.missionId) this.releaseCompany(c.id, c.loyalty >= 30 ? '계약 기간이 끝나 떠났습니다.' : '불만을 품고 계약 종료와 함께 떠났습니다.');
     });
+  },
+
+  // 주마다 (정산 뒤): 외부 용병단 충원, 계약 만료
+  weeklyCompanies() {
+    this.extCompanies().forEach((c) => { if (c.size < c.maxSize) c.size++; });
+    this.expireCompanies();
   },
 
   // 임무 후 외부 용병단 변화
