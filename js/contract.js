@@ -545,18 +545,27 @@ Object.assign(Game, {
     const reach = (g) => (this.reachable(g, f).includes(cap) ? 1 : 0);
     const issuer = this.aliveFactions().filter((g) => g !== f && !FACTIONS[g].neutral && this.willHire(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total)
       .sort((a, b) => reach(b) - reach(a) || this.standing(b) - this.standing(a) || this.strength(b) - this.strength(a) || FACTION_KEYS.indexOf(a) - FACTION_KEYS.indexOf(b))[0];
-    return issuer ? { why: null, need, issuer } : { why: 'issuer', need, issuer: null };
+    if (issuer) return { why: null, need, issuer };
+    // 알림 글 (twCapNote) 만 읽는 까닭 가르기: 연합 세력이 있는데 평판 때문에 일을 맡기지 않는가(low), 중립·반군·재앙뿐이라 처음부터 의뢰를 내지 않는가
+    const low = this.aliveFactions().some((g) => g !== f && !FACTIONS[g].neutral && !FACTIONS[g].rebel && !this.isCalamity(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total);
+    return { why: 'issuer', need, issuer: null, low };
   },
   // Q107: 전면전 선포·재개 알림의 공략전 한 문장 (js/faction.js totalWarNews 의 {capCard}). 카드가 오를 수 있으면 「올립니다」,
   //  아니면 twCapGate 의 실제 까닭과 풀리면 바로 올라온다는 말. 이미 그 수도의 공략 카드가 게시판에 있으면 「올립니다」 (twCapitalCheck 의 mine 과 같은 카드)
   twCapNote(f) {
     const s = this.state, cap = CAPITALS[f];
     if (!cap) return '';
-    const posted = s.contracts.some((c) => c.campaign && c.campaign.side === 'attack' && c.target === f && c.province === cap && c.expires >= s.day);
+    const mine = (c) => c && c.campaign && c.campaign.side === 'attack' && c.target === f && c.province === cap;
+    const posted = s.contracts.some((c) => mine(c) && c.expires >= s.day);
+    // 검수 12-10: 그 수도 공략전에 출격 중이면 twCapitalCheck 는 새 카드를 두지 않고, 돌아온 뒤 TW_CAP.cooldown 일을 기다린다
+    const away = !posted && s.missions.some((mi) => mine(mi.contract));
     const gate = posted ? { why: null } : this.twCapGate(f);
-    if (!gate.why) return '반패권 연합이 수도 공략전 의뢰를 게시판에 올립니다.';
-    if (gate.why === 'rank') return `다만 지금은 길드 등급이 낮아 수도 공략전 의뢰가 게시판에 오르지 않습니다(길드 등급 ${RANKS[gate.need].name} 이상 필요). 등급이 닿는 날 바로 올라옵니다.`;
-    return '다만 지금은 반패권 연합의 어느 세력도 길드에 일을 맡기지 않아(평판이 낮음) 수도 공략전 의뢰가 게시판에 오르지 않습니다. 연합 세력 하나라도 다시 일을 맡기는 날 바로 올라옵니다.';
+    const awayText = `지금은 길드가 그 수도 공략전에 나가 있어, 다음 수도 공략전 의뢰는 그 출격이 돌아오고 ${TW_CAP.cooldown}일 뒤에 게시판에 오릅니다.`;
+    if (!gate.why) return away ? awayText : '반패권 연합이 수도 공략전 의뢰를 게시판에 올립니다.';
+    const gateText = gate.why === 'rank' ? `길드 등급이 낮아 수도 공략전 의뢰가 게시판에 오르지 않습니다(길드 등급 ${RANKS[gate.need].name} 이상 필요). 등급이 닿는 날 바로 올라옵니다.`
+      : gate.low ? '반패권 연합의 어느 세력도 길드에 일을 맡기지 않아(평판이 낮음) 수도 공략전 의뢰가 게시판에 오르지 않습니다. 연합 세력 하나라도 다시 일을 맡기는 날 바로 올라옵니다.'
+      : '반패권 연합에 공략전 의뢰를 낼 세력이 없어(중립 세력·반군·재앙은 내지 않음) 수도 공략전 의뢰가 게시판에 오르지 않습니다. 의뢰를 낼 연합 세력이 생기는 날 바로 올라옵니다.';
+    return away ? `${awayText} 또한 지금은 ${gateText}` : `다만 지금은 ${gateText}`;
   },
 
   // ───────── 전력 계산 ─────────

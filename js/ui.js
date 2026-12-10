@@ -1466,13 +1466,17 @@ const UI = (() => {
   function morOf(r) {
     if (typeof Morale === 'undefined') return null;
     const b = r.battle;
-    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner } : null;
+    // names: 원문 무리 이름 → 전투 화면의 보이는 이름 (L21 — 「capt:북부 공작가 기사단 3대」를 현황판처럼 「공작가 기사단 3대」로. 굳힌 편성의 시작 상태만 읽음)
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner,
+      names: b.spec && typeof Battle !== 'undefined' && Battle.specNames ? Battle.specNames(b.spec) : null } : null;
     if (!r.mr) return null;
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
     try { return r.replayMor || (r.replayMor === false ? null : typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
   }
   const morSec = (t) => `${Math.max(1, Math.round(t))}초`;
-  const morCause = (x) => `${Morale.causeText(x.c, x.s, x.d)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
+  // 사기 원인 글 — 무리 이름은 전투 화면과 같은 보이는 이름으로 (M.names, 검수 12-10). 기록(mlog 의 c)은 그대로
+  const morCauseText = (M, x) => { const t = Morale.causeText(x.c, x.s, x.d); return M && M.names && M.names.size ? Battle.renameIn(t, M.names) : t; };
+  const morCause = (M, x) => `${morCauseText(M, x)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
   // 까닭 줄: 어떻게 끝났나 + 그 편 사기를 가장 크게 깎은 사건 둘 (진 판은 아군, 이긴 판은 적). 예: 「아군 사기가 바닥나 질서 있게 물러났습니다 (17초) — 철검단 대장 쓰러짐 −12 · 학살자 고블린 왕 쓰러짐 −9」
   // disaster: 등급이 대참패 (Stats.judge — 단원이 아무도 서 있지 않다). 신병·지원군만 물러난 판은 「후퇴」 끝이어도 단원은 모두 쓰러졌다 (D38: 전투 생존과 판정 생존을 가른다)
   function morReason(M, good, disaster) {
@@ -1489,7 +1493,7 @@ const UI = (() => {
         : M.end === 'time' ? '제한 시간 안에 적을 무너뜨리지 못해 질서 있게 물러났습니다' : null;
     if (!txt) return null;
     const side = good ? 1 : 0;
-    const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map(morCause);
+    const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map((x) => morCause(M, x));
     return `${txt} (${morSec(M.t)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
   }
   // 겁 없는 적(보스·언데드·슬라임)이 무너져 끝난 승리 — 겁 있는 몫이 먼저 사기로 떠났으면 그 시각까지 (끝 시각만 적으면 「n초에 물러났다」로 읽힌다)
@@ -1504,7 +1508,7 @@ const UI = (() => {
   function morTurn(M) {
     const big = M.mlog.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.t - b.t).slice(0, 3).sort((a, b) => a.t - b.t);
     if (!big.length) return null;
-    return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${Morale.causeText(x.c, x.s, x.d)})`).join(' → ')}`;
+    return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${morCauseText(M, x)})`).join(' → ')}`;
   }
   // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만
   function morFlow(M) {
@@ -2431,8 +2435,10 @@ const UI = (() => {
           : `예정 지출 ${g(F.deduct)}금${F.staff ? ` (스태프 ${g(F.staff)})` : ''}${F.back - F.reBackSum ? ` (미룬 주급 ${g(F.back - F.reBackSum)} 포함)` : ''} · 정산 후 ${g(F.after)}금 남음${reBackText}`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
         // 아랫줄(HUD 카드 글)은 짧게 — 넉넉할 때는 「정산 후 2,810금 · 지출 1,190금」 두 덩어리 (Q110: 320 에서 「남음」까지 붙이면 셋째 줄로 밀려 지출 금액이 잘렸다). 스태프 몫은 「?」 풍선·제목에.
         // 모자랄 때는 모자란 금액 → 떠나는 수를 앞에 (Q110·Q103: 「정산 후 17금 · 9명 떠남 · 1894금 부족」은 320 두 줄에서 부족액이 통째로, 390 에서 「821…」처럼 숫자가 잘렸다).
-        // 정산 뒤 금화(또는 빚)·실제 지출·필요 금액·이름은 「?」 풍선에. 떠나는 이가 있으면 「주급 미룸」도 풍선에만
-        const nLeave = F.staffLeave.length + F.mercLeave.length, nExt = F.extLeave.length, lack = Math.max(0, F.need - snap.gold);
+        // 정산 뒤 금화(또는 빚)·실제 지출·필요 금액·이름은 「?」 풍선에. 떠나는 이가 있으면 「주급 미룸」도 풍선에만.
+        // 부족액 = 아무도 떠나지 않고 이번 주급을 모두 낼 금화까지 모자란 몫 — 청구액에서 대장의 미룬 주급(F.capBack)은 뺀다: 모자라면 그 몫부터 다시 미루고 그 때문에 떠나는 이는 없다
+        //  (검수 12-10: 청구액 기준이라 대장 미룬 주급 1,200 이 든 「1,210금 부족」이 실제로는 10금만 더 있으면 아무도 떠나지 않았다)
+        const nLeave = F.staffLeave.length + F.mercLeave.length, nExt = F.extLeave.length, lack = Math.max(0, F.need - F.capBack - snap.gold);
         const leaveText = nLeave && nExt ? `${nLeave}명과 외부${NB}${nExt}곳${NB}떠남` : nLeave ? `${nLeave}명${NB}떠남` : nExt ? `외부${NB}${nExt}곳${NB}떠남` : '';
         const deferText = !leaveText && (F.capOwed.length || F.defer.length || F.reBack.length) ? `주급${NB}미룸` : '';
         const shortParts = [lack ? `${g(lack)}금${NB}부족` : afterText, leaveText || deferText].filter(Boolean);
@@ -3453,7 +3459,7 @@ const UI = (() => {
           battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
           // L14: 의욕 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 의욕(m.morale) 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
           `의욕이 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
-          battle ? '금고에서 대장에게 미룬 주급을 뺀 값이 빚입니다. 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
+          battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',

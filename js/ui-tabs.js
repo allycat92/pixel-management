@@ -376,13 +376,23 @@
   const defaultDispatchMembers = (c, avail) => avail.filter((m) => m.fatigue < 80
     || Game.battleMode() && m.hero && m.hero === c.story?.hero);
 
+  // Q104·검수 12-10: 같은 제목 카드 가르기 (표시만). 영지가 서로 다르면 영지 이름을 붙이고 (제목에 이미 그 영지가 들어 있으면 붙이지 않는다),
+  //  그래도 같은 글이 둘 이상이면(같은 영지의 「들늑대 토벌」 둘) 게시판 순서대로 「· 1번」「· 2번」
+  function cardTitle(c) {
+    const same = Game.state.contracts.filter((x) => x.title === c.title);
+    if (same.length < 2) return c.title;
+    const pn = (x) => (PROVINCES[x.province] ? PROVINCES[x.province].name : '');
+    const many = new Set(same.map(pn)).size > 1;
+    const part = (x) => (many && pn(x) && !x.title.includes(pn(x)) ? pn(x) : '');
+    const twins = same.filter((x) => part(x) === part(c));
+    return [c.title, part(c), twins.length > 1 ? `${twins.indexOf(c) + 1}번` : ''].filter(Boolean).join(' · ');
+  }
   function contractCard(c) {
     const s = Game.state;
     const t = QUEST_TYPES[c.type];
     const story = c.story ? HEROES[c.story.hero] : null;
     const free = contractReadyCompanies(c);
     const manualOnly = free.length && free.every((co) => co.own && !defaultDispatchMembers(c, Game.availableMembers(co)).length);
-    const dupTitle = s.contracts.some((x) => x !== c && x.title === c.title);
     // Q104: 이야기 의뢰는 그 영웅이 출격 단원에 있어야 한다 (Game.storyHeroMissing) — 출격 중·부상이면 지금은 보낼 수 없으므로 단추에 때를 적고 끈다 (까닭 글은 위 dispatchNote 한 번)
     const heroM = story ? s.mercs.find((m) => m.hero === c.story.hero) : null;
     const heroLock = heroM && heroM.companyId != null ? (heroM.status === 'quest' ? '귀환 후 출격' : heroM.status === 'injured' ? '회복 후 출격' : null) : null;
@@ -400,7 +410,7 @@
       el('div', { class: 'card-head' },
         el('div', { class: 'quest-icon' }, visual),
         el('div', { class: 'card-title' },
-          el('div', { class: 'name', text: dupTitle ? `${c.title} · ${PROVINCES[c.province].name}` : c.title }),
+          el('div', { class: 'name', text: cardTitle(c) }),
           el('div', { class: 'sub' }, el('span', { class: `qtype q-${c.type}`, text: t.name }), ' ',
             el('span', { class: 'stars', text: `난이도 ★${c.level}` }),   // Q67: 「난이도」를 title 이 아닌 본문으로
             c.level >= Game.boldStar() && Game.boldWanted() ? el('span', { class: 'chip small bold-star', title: `길드 기준 ★${Game.boldStar()} 이상 — 도박꾼 계열 대장 과제에 셉니다`, text: '기준 ★ 이상' }) : null,

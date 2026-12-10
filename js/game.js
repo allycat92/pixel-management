@@ -1675,6 +1675,7 @@ const Game = {
   //   need: 청구액 (paydayTotal) · deduct: 실제 차감액 (모자라면 떠나는 스태프·외부 용병단·단원 몫과 미룬 대장 주급을 뺀 값, 빚이 되는 몫 포함) · after: 정산 뒤 금화.
   //   staffLeave · extLeave · mercLeave: 떠날 이름 (스태프 → 대기 중 외부 용병단 → 집에 있는 일반 단원 주급 높은 순), capOwed · defer: 다음 정산으로 미뤄질 대장 · 단원 (유예 주간).
   //   reBack · reBackSum: 금화가 모자라 이번에도 다시 미룰 대장의 미룬 주급 (capBackDefer — 맨 먼저 미루므로 그 몫 때문에 떠나는 이는 없다).
+  //   capBack: 대장의 미룬 주급 전부 (capBackPay) — 금화가 need − capBack 이상이면 아무도 떠나지 않고 이번 주급은 모두 낸다 (HUD 부족액, 화면만).
   //   정산 날까지 귀환·사건·고용·레벨업이 있으면 그날 값은 달라진다 (지금 기준). tools/sim/costs_test.js 가 실제 정산과 견준다
   //   gold0: 견줄 금화 (화면은 아직 보지 않은 보고서 몫을 뺀 금화를 준다 — js/ui.js shownTop)
   paydayForecast(payDay = this.nextPaydayDay(), gold0 = this.state.gold) {
@@ -1683,7 +1684,7 @@ const Game = {
     const dueCos = this.extCompanies().filter((c) => this.upkeepDue(c, payDay));
     const upkeep = dueCos.reduce((a, c) => a + c.upkeep, 0), total = wages + upkeep + back;
     const f = { payDay, wages, upkeep, back, staff: 0, need: total, deduct: 0, after: gold0, short: false,
-      staffLeave: [], extLeave: [], mercLeave: [], capOwed: [], defer: [], reBack: [], reBackSum: 0 };
+      staffLeave: [], extLeave: [], mercLeave: [], capOwed: [], defer: [], reBack: [], reBackSum: 0, capBack: this.capBackPay() };
     let gold = gold0, staffPaid = 0;
     if (s.staff) {   // staffPayday 와 같은 순서: 금화 − 단원 몫(대장의 미룬 주급 빼고)으로 주급 큰 스태프부터, 못 받으면 떠남
       const order = Object.keys(STAFF_ROLES), list = Object.keys(s.staff).sort((a, b) => s.staff[b].wage - s.staff[a].wage || order.indexOf(a) - order.indexOf(b));
