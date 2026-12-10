@@ -118,7 +118,7 @@ Object.assign(Game, {
     }, -1);
     // Q67: 화면 글의 「랭크」 → 「길드 등급」 (상단 막대와 같은 말)
     // Q96 L18-6: 해금은 역대 최고 등급으로 유지된다 — 지금 등급이 더 낮으면 둘 다 적는다 (규칙은 그대로)
-    const cur = this.rankIndex(), grade = hi > cur ? `스카우팅 해금 기준: 역대 최고 ${RANKS[hi].name}(현재 ${RANKS[cur].name})` : `길드 등급 ${RANKS[hi].name}`;
+    const cur = this.rankIndex(), grade = hi > cur ? `스카우팅 해금 기준: 역대 최고 길드 등급 ${RANKS[hi].name}(현재 ${RANKS[cur].name})` : `길드 등급 ${RANKS[hi].name}`;
     return [grade, `거점 ${this.scoutSiteCap()}곳`, this.state.staff ? (top >= 0 ? `스태프 ${STAFF_GRADES[top]} 등급까지` : '스태프 — 길드 등급 E부터') : null].filter(Boolean).join(' · ');
   },
   // 잠긴 것 (회색 줄, §7.2 표시): 다음에 열리는 거점 수·대륙 수배·명인 스태프

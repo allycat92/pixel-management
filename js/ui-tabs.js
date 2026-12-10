@@ -193,9 +193,9 @@
     // 날짜는 다른 화면처럼 「N일차」 (COST 재검: 같은 카드의 「계약 20일 남음」과 헷갈리지 않게)
     if (market) { const d = Game.upkeepDaysIfSigned(); return `4주 계약 — 유지비 ${d.length}번 (${d.join('·')}일차 정산), 계약은 ${Game.state.day + EXT_TERM_DAYS}일차까지`; }
     const d = Game.upkeepDays(c), end = c.contractEnd;
-    if (Game.extExpired(c)) return c.missionId ? '계약 만료 — 지금 임무만 마치고 떠납니다 (유지비 없음, 새 출격 불가)' : '계약 만료 — 오늘 떠납니다';
+    if (Game.extExpired(c)) return c.missionId ? '계약 만료 — 지금 맡은 의뢰만 마치고 떠납니다 (유지비 없음, 새 출격 불가)' : '계약 만료 — 오늘 떠납니다';
     if (!d.length) return `남은 유지비 없음 — ${end}일차에 계약이 끝납니다`;
-    return `남은 유지비 ${d.length}번 · 마지막 정산 ${d[d.length - 1]}일차 · ${end}일차에 계약 끝${c.missionId ? ' (그때 출격 중이면 임무만 마치고 떠남)' : ''}`;
+    return `남은 유지비 ${d.length}번 · 마지막 정산 ${d[d.length - 1]}일차 · ${end}일차에 계약 끝${c.missionId ? ' (그때 출격 중이면 맡은 의뢰만 마치고 떠남)' : ''}`;
   }
 
   // Q79: 외부 용병단 4주 계약 — 계약하면 다음 정산 예정 지출(Game.paydayTotal: 상단 「정산 예정」과 같은 값 + 이 용병단 유지비. 계약금은 지금 낸다)과 계약 뒤 보유 금화를 같은 자리에.
@@ -956,8 +956,8 @@
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
-            'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? '부관 ' : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
-            title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `부관 ${m.name}` : m.name,
+            'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? (Game.hasAideKit(m) ? '부관 ' : '대리 부관 ') : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
+            title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `${Game.hasAideKit(m) ? '부관' : '대리 부관'} ${m.name}` : m.name,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
           }, chipFace(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));

@@ -4381,7 +4381,7 @@ const Battle = (() => {
     if (sym && directs.length) {
       danger = document.createElement('div');
       danger.className = 'battle-danger';
-      danger.title = `직속 단원(우리 길드 단원)이 체력 ${Math.round(DANGER_K * 100)}% 미만이거나 막 쓰러지면 여기에 이름을 띄웁니다 (셋까지). 지원군·외부 용병단은 넣지 않습니다.`;
+      danger.title = `직속 단원(우리 길드 단원)이 체력 ${Math.round(DANGER_K * 100)}% 미만이거나 막 쓰러지면 여기에 이름을 띄웁니다 (셋까지). 지원 부대·외부 용병단·수습은 넣지 않습니다.`;
     }
     const drawDanger = () => {
       if (!danger) return;

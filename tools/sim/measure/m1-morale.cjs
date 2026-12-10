@@ -90,7 +90,7 @@ function worker(out, seed, days, probe) {
           const why = alive.length === 0 ? 'empty'
             : ev.some((e) => e.text === `${g.name} 무너짐!`) ? 'fearless'
               : ev.some((e) => e.text === `${g.name} 마지막 한 명이 물러난다`) ? 'lone'
-                : ev.some((e) => e.text === `${g.name} 신병들이 물러난다`) ? 'recruits'
+                : ev.some((e) => e.text === `${g.name} 수습들이 물러난다`) ? 'recruits'
                   : g.side === 0 && st.end && !preEnd ? (st.mor ? `side-${st.end}` : 'retreat')
                     : ev.some((e) => e.text === `${g.name} 패주!`) ? (alive.length / g.units.length < 0.3 ? 'heads30' : 'captain55')
                       : st.mor && st.mor.gone[g.side] ? 'side' : 'other';

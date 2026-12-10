@@ -1873,7 +1873,7 @@ const Game = {
         m.owed = w; capOwed.add(m);
         const mo0 = m.morale;
         this.changeMorale(m, -25);
-        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다.${moodTag(mo0, m)}`, 'bad');
+        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 이 몫은 「대장 미룬 주급」으로 남아 다음 정산에 함께 냅니다.${moodTag(mo0, m)}`, 'bad');
       }
       // 전투 모드의 유예 주간: 출격 중인 단원 몫도 빚 대신 미룬다 (주급이 큰 단원부터)
       if (grace && owed > Math.max(0, s.gold)) {
