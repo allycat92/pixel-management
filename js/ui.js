@@ -1269,11 +1269,12 @@ const UI = (() => {
     const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 수습 빼고 (전체 수와 같은 기준)
     const again = (idx) => el('button', { class: 'btn small guard', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
     const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
+    const kSec = (t) => (Number.isFinite(t) ? `${Math.round(t)}초` : '기록 없음');   // 검수 3-3 (Q115 남은 곳): 시각이 빠진 손상 기록은 「NaN초」 대신
     const rows = f.duels.map((d, i) => {
       const K = Game.kingOf(cal, d.slot), won = d.winner === 0, g = d.spec.groups[0], total = g.units.filter((u) => !u.recruit).length;
       return kingsRow({ n: i + 1, group: g, cal, slot: d.slot, tail: [
         res(won, won ? '승리 — 간부 쓰러뜨림' : `패배 — ${K.name} 합류`),
-        el('span', { class: 'small muted', text: `남은 대원 ${leftOf(d.companyId)}/${total} · ${Math.round(d.t)}초` }), again(i)] });
+        el('span', { class: 'small muted', text: `남은 대원 ${leftOf(d.companyId)}/${total} · ${kSec(d.t)}` }), again(i)] });
     });
     f.skipped.forEach((id) => {
       const g = own.find((x) => x.companyId === id);
@@ -1289,7 +1290,7 @@ const UI = (() => {
         el('div', { class: 't' }, el('div', { class: 'kb-name', text: leader }),
           f.joined.length ? el('div', { class: 'kb-joined' }, ...f.joined.map((i) => kingFace(cal, i, 22)), el('span', { class: 'small muted', text: ` +간부 ${f.joined.length}` })) : el('div', { class: 'small muted', text: '혼자' }))),
       el('div', { class: 'kb-tail' }, f.raid
-        ? [res(f.raid.winner === 0, f.raid.winner === 0 ? '승리 — 재앙을 쓰러뜨림' : '패배'), el('span', { class: 'small muted', text: `${Math.round(f.raid.t)}초` }), again(parts.length - 1)]
+        ? [res(f.raid.winner === 0, f.raid.winner === 0 ? '승리 — 재앙을 쓰러뜨림' : '패배'), el('span', { class: 'small muted', text: kSec(f.raid.t) }), again(parts.length - 1)]
         : res(false, '각개 전투에서 모두 쓰러져 치르지 못함')));
     return el('div', { class: 'kings-report' },
       el('div', { class: 'kings-report-head' }, el('b', { text: '각개 전투 → 토벌전' }),
@@ -1491,7 +1492,10 @@ const UI = (() => {
     if (typeof Morale === 'undefined') return null;
     const b = r.battle;
     // names: 원문 무리 이름 → 전투 화면의 보이는 이름 (L21 — 「capt:북부 공작가 기사단 3대」를 현황판처럼 「공작가 기사단 3대」로. 굳힌 편성의 시작 상태만 읽음)
-    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || null, m0: b.m0 || null, mkey: b.mkey || [], pool: b.pool || null, t: b.t, winner: b.winner,
+    // 검수 3-3 (Q115 남은 곳): 손상된 기록의 값은 읽지 않는다 — 끝·시작 사기는 두 편 모두 수일 때만, 큰 변화·고비는 편(0·1)·크기·원인이 맞는 줄만 (「NaN」「undefined」 대신 「기록 없음」·줄 빠짐)
+    const pair = (p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null), sd = (x) => !!x && (x.s === 0 || x.s === 1);
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: Array.isArray(b.mlog) ? b.mlog.filter((x) => sd(x) && Number.isFinite(x.d) && typeof x.c === 'string') : [], mor: pair(b.mor), m0: pair(b.m0),
+      mkey: Array.isArray(b.mkey) ? b.mkey.filter((x) => sd(x) && ['zero', 'held', 'gone'].includes(x.k)) : [], pool: b.pool || null, t: b.t, winner: b.winner,
       names: b.spec && typeof Battle !== 'undefined' && Battle.specNames ? Battle.specNames(b.spec) : null } : null;
     if (!r.mr) return null;
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)

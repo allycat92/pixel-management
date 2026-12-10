@@ -208,6 +208,8 @@ const Game = {
       if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
       let seedAdded = false;
       for (const mission of st.missions) {
+        // 검수 3-3: 굴림 출격(rseed)인데 편성에 전투 표시(bm)가 붙은 저장 — 건강한 판에는 없다 (contract.js dispatch 는 bm 이 아닐 때만 rseed). 굴림 출격 그대로 끝나게 편성만 specOdd 로 떼어 둔다
+        if (mission.rseed != null && mission.spec && mission.spec.bm) { mission.specOdd = mission.spec; delete mission.spec; seedAdded = true; continue; }
         const broken = this.specBroken(mission);   // Q115 남은 곳: 있지만 상한 편성 (bm 표시·무리 목록이 빠짐)
         if (!broken && (mission.spec?.bm || mission.rseed != null)) continue;
         seedAdded = true;
@@ -281,7 +283,25 @@ const Game = {
       this.log(`[${title}] 저장에서 이 출격의 편성 기록이 ${how} 다시 만들지 못했습니다. 이 출격만 예전 확률 판정으로 결과를 정합니다.`, 'bad');
       return false;
     }
-    if (broken) mission.specOdd = mission.spec;
+    if (broken) {
+      mission.specOdd = mission.spec;
+      // 검수 3-3: 상한 원본에 출발 때 굳힌 값이 성하게 남았으면 그대로 옮긴다 — 우리 단원의 능력치(st·mul)와 시작 사기(spec.mor).
+      //  출격 중에 바뀐 지금 값(의욕 등)으로 다시 셈하면 전투가 조금 달라진다. 단원은 id 로 맞추고, 능력치의 수가 모두 수이고 체력이 있을 때만
+      const old = mission.specOdd && typeof mission.specOdd === 'object' ? mission.specOdd : null;
+      const keep = (nu, od) => {
+        if (!od || typeof od !== 'object') return;
+        const mo = od.mor;
+        if (nu.mr && od.mr && mo && typeof mo === 'object' && Array.isArray(mo.s) && Number.isFinite(mo.s[0]) && Number.isFinite(mo.s[1])) nu.mor = mo;
+        const was = new Map();
+        (Array.isArray(od.groups) ? od.groups : []).forEach((g) => { if (g && g.side === 0 && Array.isArray(g.units)) g.units.forEach((u) => {
+          if (u && u.id != null && u.st && typeof u.st === 'object' && Number.isFinite(u.st.hp) && u.st.hp > 0 && Object.values(u.st).every((v) => typeof v !== 'number' || Number.isFinite(v))) was.set(u.id, u);
+        }); });
+        nu.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { const o = u.id != null && was.get(u.id); if (o) { u.st = o.st; if (Number.isFinite(o.mul)) u.mul = o.mul; } }); });
+      };
+      keep(spec, old);
+      const od = old && old.kings && Array.isArray(old.kings.duels) ? old.kings.duels : [];
+      if (spec.kings) spec.kings.duels.forEach((d) => keep(d.spec, (od.find((x) => x && x.slot === d.slot && x.companyId === d.companyId) || {}).spec));
+    }
     mission.spec = spec;
     if (!mission.est) mission.est = this.forecast(spec);
     mission.respec = 1;   // 다시 만든 편성 표시 (읽는 곳 없음 — 저장을 살펴볼 때)
@@ -291,16 +311,34 @@ const Game = {
   // Q115 남은 곳: 저장에 있지만 상한 전투 편성인가 (불러올 때 한 번 — 읽기만). 빠진 편성(spec 없음)은 여기서 보지 않는다.
   //  bm 이 있는데 무리 목록(groups — 각 무리의 units)이 빠졌거나 사천왕 각개 편성이 빠짐 → 전투가 못 돌아 말없이 굴림 판정으로 갔다 (muster battleResolve 의 catch)
   //  bm 이 지워짐 → 굴림 출격(rseed 를 늘 갖는다)이 아니고 전투 모드 편성의 흔적(kind·사천왕·전투 시드 — js/muster.js muster)이 남은 것만
+  //  검수 3-3: 굴림 출격(rseed)은 편성을 읽지 않으니 맨 먼저 뺀다 (상한 편성이 굴림 출격을 전투로 바꾸던 것). 전투 편성은 전투가 읽는 값까지 본다 —
+  //  전투 시드·권장/보낸 인원·제한 시간이 수, 무리마다 편(0·1)과 비지 않은 유닛 목록(유닛마다 능력치 st 와 그 체력), 두 편 모두 무리가 있음.
+  //  사천왕 결전은 의뢰가 결전이면 kings 가 있어야 하고, 재앙(cal)·부전승·건너뜀 목록·각개 전투(자리 번호·용병단·편성)가 맞고, 각개 전투+건너뜀 = 우리 무리 수.
+  //  bm 이 없고 흔적도 없는 편성이 객체가 아니거나 무리 목록이 비었으면 빠진 편성과 같은 규칙으로 본다 (load — 굳힌 예상 mission.est 가 있거나 전투 모드일 때만 다시 만든다)
   specBroken(mission) {
     const sp = mission && mission.spec;
     if (!sp) return false;
-    if (typeof sp !== 'object') return true;
-    const ok = (x) => !!x && Array.isArray(x.groups) && x.groups.length > 0 && x.groups.every((g) => g && Array.isArray(g.units));
-    if (sp.bm) return !ok(sp) || (!!sp.kings && !(Array.isArray(sp.kings.duels) && sp.kings.duels.every((d) => d && ok(d.spec))));
     if (mission.rseed != null) return false;
+    const gone = () => !!(mission.est || this.battleMode());
+    if (typeof sp !== 'object' || Array.isArray(sp)) return gone();
+    const num = (x) => typeof x === 'number' && isFinite(x), opt = (x) => x == null || num(x);
+    const unit = (u) => !!u && typeof u === 'object' && !!u.st && typeof u.st === 'object' && num(u.st.hp) && u.st.hp > 0;
+    const ok = (x) => !!x && typeof x === 'object' && num(x.seed) && opt(x.need) && opt(x.heads) && opt(x.limit)
+      && Array.isArray(x.groups) && x.groups.length > 0
+      && x.groups.every((g) => g && (g.side === 0 || g.side === 1) && Array.isArray(g.units) && g.units.length > 0 && g.units.every(unit))
+      && x.groups.some((g) => g.side === 0) && x.groups.some((g) => g.side === 1);
+    if (sp.bm) {
+      if (!ok(sp)) return true;
+      const K = sp.kings;
+      if (mission.contract && mission.contract.kings && !K && typeof KINGS !== 'undefined') return true;
+      if (!K) return false;
+      return !(typeof K === 'object' && typeof FACTIONS !== 'undefined' && FACTIONS[K.cal] && Array.isArray(K.free) && Array.isArray(K.skipped) && Array.isArray(K.duels)
+        && K.duels.every((d) => d && Number.isInteger(d.slot) && d.companyId != null && ok(d.spec))
+        && K.duels.length + K.skipped.length === sp.groups.filter((g) => g.side === 0).length);
+    }
     let seed = null;
     try { seed = Stats.mix(this.contractSalt(mission.contract), 0xb7); } catch (e) { seed = null; }
-    return sp.kind != null || !!sp.kings || (seed != null && sp.seed === seed);
+    return sp.kind != null || !!sp.kings || (seed != null && sp.seed === seed) || (!(Array.isArray(sp.groups) && sp.groups.length) && gone());
   },
   // Q68: 저장 원문에서 날짜·형식·대륙·길드 이름만 읽는다 (읽을 수 없으면 null). 던지지 않는다
   rawSaveInfo(raw) {

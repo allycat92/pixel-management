@@ -4576,7 +4576,8 @@ const Battle = (() => {
             d.className = e.good != null ? (e.good ? 'good' : 'bad') : e.side === 0 ? 'bad' : 'good';   // 궁극기 사건은 쓴 쪽 기준 (good)
             const tx = newsText(e), cut = e.kind === 'mor' ? tx.lastIndexOf(' — ') : -1;
             // L24 #87: 사기 줄은 원인(앞)과 「— 아군 사기 → 36」(뒤)을 나눠 담는다 — 좁아도 뒤쪽 편·최종 값은 늘 보이고 원인 쪽만 줄어든다 (css .mor-line)
-            if (cut > 0) {
+            //  검수 3-3: 뒤쪽이 「— 편 사기 … → 값」인 변화 줄(js/morale.js lineText)만 나눈다. 「아군 사기 바닥 — …」 알림 줄은 나누지 않는다 (320 에서 「바닥」이 가려졌다)
+            if (cut > 0 && /^ — (아군|적) 사기 [^—]*→/.test(tx.slice(cut))) {
               d.classList.add('mor-line');
               const a = document.createElement('span'), b = document.createElement('span');
               a.className = 'mor-why'; a.textContent = tx.slice(0, cut);

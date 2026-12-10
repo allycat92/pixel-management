@@ -172,15 +172,17 @@ Object.assign(Game, {
       if (m.look) delete m.look.cap;
       (s.companies || []).forEach((c) => { if (c.leaderId === m.id) c.leaderId = null; });
     });
+    let quit = 0;   // 검수 3-3: 진행 중이던 「속삭임 끊기」 영입을 거둔 수 (일지 토막)
     ghost.forEach((i) => {
       const h = tb.heroes[i];
-      h.capOdd = { cap: h.cap, status: h.status, ...(h.recruit ? { recruit: h.recruit } : {}) };
+      h.capOdd = { cap: h.cap, status: h.status, ...(h.recruit ? { recruit: h.recruit } : {}), ...(h.wait != null ? { wait: h.wait } : {}) };
       delete h.cap;
-      if (h.recruit && !h.joined && !h.left) { h.left = s.day || 1; s.contracts = (s.contracts || []).filter((c) => c.tbRecruit !== h.capOdd.cap); }   // 게시된 「속삭임 끊기」도 내린다 (tbRecruitLeave 와 같게)
+      // 게시된 「속삭임 끊기」도 내린다 (tbRecruitLeave 와 같게). 검수 3-3: 진행 중이던 영입이면 영입 자리가 빈 날로 적는다 (기다리던 대장은 다음 날 — capFreed)
+      if (h.recruit && !h.joined && !h.left) { quit++; if (h.wait == null) this.capFreed(); delete h.wait; h.left = s.day || 1; s.contracts = (s.contracts || []).filter((c) => c.tbRecruit !== h.capOdd.cap); }
       if (h.status === 'active') { h.status = 'gone'; this.tbRetireHero(i); }
     });
     if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠 · 일반 대원으로 남긴 대장 단원 ${odd.length}명 · 봉인의 속삭임 부장 ${ghost.length}명`);
-    this.log(`저장에 이 게임에 없는 용병대장 기록이 있어 따로 떼어 두었습니다.${odd.length ? ` 그 기록의 대장이던 단원 ${odd.length}명은 대장 능력 없이 일반 대원으로 남고, 맡던 단장 자리는 비웁니다.` : ''}${ghost.length ? ` 그 대장이 봉인의 속삭임 부장으로 나선 기록 ${ghost.length}건은, 아직 꺾이지 않았으면 흩어진 것으로 하고 영입 갈래는 열지 않습니다.` : ''} 나머지 진행은 그대로 이어 합니다.`, 'event');
+    this.log(`저장에 이 게임에 없는 용병대장 기록이 있어 따로 떼어 두었습니다.${odd.length ? ` 그 기록의 대장이던 단원 ${odd.length}명은 대장 능력 없이 일반 대원으로 남고, 맡던 단장 자리는 비웁니다.` : ''}${ghost.length ? ` 그 대장이 봉인의 속삭임 부장으로 나선 기록 ${ghost.length}건은, 아직 꺾이지 않았으면 흩어진 것으로 하고 영입 갈래는 열지 않습니다.${quit ? ' 진행 중이던 「속삭임 끊기」 영입도 거둡니다.' : ''}` : ''} 나머지 진행은 그대로 이어 합니다.`, 'event');
     return bad.length + odd.length + ghost.length;
   },
   captainState(key) { return this.state.captains[key]; },
