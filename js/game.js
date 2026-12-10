@@ -1554,7 +1554,7 @@ const Game = {
     // 전투 모드는 빚이 한 주 급료(DEBT_WEEKS)까지는 버틴다 (예전 'roll' 은 -300)
     // 같은 날 엔딩으로 끝났으면 (s.ending) 파산·빈 길드로 덮어쓰지 않는다
     // 주인 결정 12-10: 대장에게 미룬 주급(m.owed)도 빚으로 친다 — 대장은 떠나지 않아 못 갚는 길드는 끝없이 쌓으므로 (COST 주인 확인 1)
-    if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold - this.capBackPay() < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
+    if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold - this.capBackPay() < -this.bankruptLine()) {
       s.over = 'bankrupt';
       s.pendingReports.push({ special: 'bankrupt' });
     } else if (s.mercs.length === 0 && !s.companies.some((c) => !c.own) && s.gold < 60) {
@@ -1654,6 +1654,9 @@ const Game = {
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },
+  // 파산선 (빚의 한도, nextDay 파산 판정): 전투 판정은 300금과 한 주 단원 주급(DEBT_WEEKS) 중 큰 값, 예전 확률 판정은 300금.
+  // 빚 = 대장에게 미룬 주급(capBackPay) − 금고. 판정과 화면(파산 창·도움말 — js/ui.js)이 같은 값을 읽는다
+  bankruptLine() { return this.state.resolve === 'battle' ? Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : 300; },
   backPayTotal() { return this.state.mercs.reduce((sum, m) => sum + (m.owed || 0), 0); },   // 미룬 급료: 유예 주간의 단원 몫 (전투 모드) + 대장이 못 받은 몫 (COST)
   capBackPay() { return this.state.mercs.reduce((sum, m) => sum + (this.isCaptain(m) ? m.owed || 0 : 0), 0); },   // 그중 대장 몫 (모자라면 먼저 다시 미룬다)
   memberBackPay() { return this.backPayTotal() - this.capBackPay(); },   // 그중 일반 단원 몫 (다음 정산에 못 받으면 떠난다 — 유예 주간 밖)

@@ -2115,7 +2115,7 @@ Object.assign(Game, {
     const closed = this.provincesOf(f).filter((p) => s.branches[p]);
     closed.forEach((p) => { delete s.branches[p]; });
     tw.branches = closed.length;
-    this.totalWarNews('start', tw);
+    this.totalWarNews('start', tw, { capCard: this.twCapNote(f) });   // Q107: 공략전 카드가 실제로 오르는지 (js/contract.js twCapNote — twCapitalCheck 와 같은 조건)
     // 길드 본거지가 그 세력 땅이면 「망명」: 우호도가 가장 높은 연합 세력의 수도로 (이동 거리의 출발점도 옮긴다)
     if (this.owner(homeProvince()) === f) this.exileGuild(tw, allies);
   },
@@ -2147,7 +2147,7 @@ Object.assign(Game, {
     });
     // 공략 보장 (js/contract.js twCapitalCheck): 재앙이 깨어날 때 결전 카드는 모두 내려갔으므로 (riseCalamity) 다시 붙은 날 바로 한 장 — 쿨다운을 기다리지 않는다
     tw.capBusy = false; tw.capNext = s.day;
-    this.totalWarNews('resume', tw);
+    this.totalWarNews('resume', tw, { capCard: this.twCapNote(f) });   // Q107
   },
   // 전면전의 결판: 그 세력의 수도가 떨어지면 「해방」, 그 세력이 영지 60% 이상이거나 길드 본거지를 쥐면 「패권의 시대」 (패배)
   // (수호 세력이어도 수도 함락은 곧 엔딩이므로 봉인 판정을 하지 않는다 — 악의 길의 갈래는 M9)

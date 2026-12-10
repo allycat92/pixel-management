@@ -629,10 +629,16 @@ body.has-nudge #app { padding-bottom: 80px; }
 .troops.side-enemy .troops-title { color: var(--bad); }
 .troop { display: grid; grid-template-columns: 8px minmax(0, 1fr) 48px 36px; gap: 4px; align-items: center; }
 .troop-sw { width: 8px; height: 8px; border: 1px solid var(--shadow); }
-.troop-name { word-break: keep-all; }
+.troop-name { word-break: keep-all; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 3px; min-width: 0; }
+/* L21: 부대 이름은 한 줄 — 넘치면 말줄임 (원문은 줄의 title, 터치는 탭해 읽음). 수습·명소·간부 명단은 뒤의 작은 글 (좁으면 다음 줄) */
+.troop-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.troop-extra { font-size: 10px; opacity: .8; white-space: nowrap; }
 @media (max-width: 520px) {
   .troop { grid-template-columns: 8px minmax(0, 1fr) 22px 34px; }   /* 「무너짐」(사기 규칙) 이 한 줄에 */
+  .troop-label { max-width: 110px; }   /* L21: 390 의 이름 칸 114px — 한 줄 목표 110px */
 }
+/* Q104: 처음 보는 전투 한 번 — 머리띠 아군 수의 출처 */
+.battle-src { color: var(--muted); margin: 2px 0 0; }
 .troop.mine .troop-name { color: var(--gold); }
 .troop-bar { height: 4px; background: #4a2a2a; position: relative; }
 .troop-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7ed37e; transition: width .2s; }
