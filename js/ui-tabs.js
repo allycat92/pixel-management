@@ -200,6 +200,23 @@
 
   // Q79: 외부 용병단 4주 계약 — 계약하면 다음 정산 예정 지출(Game.paydayTotal: 상단 「정산 예정」과 같은 값 + 이 용병단 유지비. 계약금은 지금 낸다)과 계약 뒤 보유 금화를 같은 자리에.
   // 계약 뒤 보유 < 예정 지출이면 한 번 더 누르게 한다 (단련 UI.h.refineButton 과 같은 두 번 누르기 — 막지는 않는다). Game.contractCompany 는 그대로
+  // D51 A3: 계약 확인의 모자람 글 — 이 용병단을 계약한 뒤의 다음 정산을 HUD 「정산 예정」과 같은 셈(Game.paydayForecast, UI.h.forecastIf)으로 읽기만 한다.
+  //  대장의 미룬 주급은 모자라면 먼저 다시 미루고 그 몫 때문에는 아무도 떠나지 않는다 (Game.capBackDefer) — 떠날 이름은 실제 셈의 이름 그대로
+  function extShortText(c, gap, left) {
+    const end = c.contractEnd, pays = c.paysLeft;
+    const F = UI.h.forecastIf((st) => {
+      c.contractEnd = st.day + EXT_TERM_DAYS; c.paysLeft = EXT_TERM_DAYS / 7; st.companies.push(c);
+      return () => { const i = st.companies.indexOf(c); if (i >= 0) st.companies.splice(i, 1); c.contractEnd = end; c.paysLeft = pays; if (end === undefined) delete c.contractEnd; if (pays === undefined) delete c.paysLeft; };
+    }, left);
+    const leave = UI.h.newLeavers({ staffLeave: [], extLeave: [], mercLeave: [] }, F);
+    return [`전체 청구액까지 ${goldNum(gap)}금 부족 (지금 기준).`,
+      F.reBackSum ? `대장 미룬 주급 ${goldNum(F.reBackSum)}금은 다시 미룹니다.` : null,
+      // 검수 뒤: 이 셈은 금화 때문에 떠나는 이만 센다 (의욕 15 이하 이탈·계약 끝은 따로) — 「아무도 안 떠남」이라 하지 않는다
+      leave.length ? `다음 정산에 떠날 수 있음: ${leave.join(' · ')}.` : '이대로면 금화가 모자라 떠나는 이는 없습니다.',
+      F.capOwed.length ? `대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룹니다.` : null,   // 검수 뒤: 상단 「정산 예정」 풍선과 같은 줄 (js/ui.js payFull)
+      F.defer.length ? `주급을 다음 정산으로 미룸: ${F.defer.join(' · ')}.` : null,
+      F.after < 0 ? `정산 뒤 금고 적자 ${goldNum(-F.after)}금.` : null].filter(Boolean).join(' ');
+  }
   function extContractFoot(c) {
     const s = Game.state, due = Game.paydayTotal() + c.upkeep, left = s.gold - c.signFee, poor = s.gold < c.signFee, short = !poor && left < due;
     const id = `ext-pay-${c.id}`, label = [icon('coin'), ` ${goldNum(c.signFee)} 4주 계약`];
@@ -211,7 +228,7 @@
       if (short && !armed) {
         armed = true; armedAt = performance.now();
         note = el('div', { class: 'ext-pay-warn small', role: 'status' },
-          el('div', { class: 'bad', text: `정산 금화가 ${goldNum(due - left)}금 모자랍니다. 정산 금화가 모자라면 ${Game.staffOn() ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.` }),
+          el('div', { class: 'bad', text: extShortText(c, due - left, left) }),
           el('div', { class: 'muted', text: '정산 전에 의뢰 보상이 들어오면 괜찮을 수 있습니다. 그래도 계약하려면 한 번 더 누르세요.' }),
           el('div', { class: 'row-inline' }, el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
         box.append(note);
@@ -227,7 +244,8 @@
     return box;
   }
   // D48: 연회 단추의 풀이와, 지금 참석자 모두가 이미 상한(의욕 100·피로 0·관계 끝)이라 바뀌는 것이 없을 때의 한 줄 (Game.feastNoEffect — 막지 않는다)
-  const FEAST_TIP = '길드에 있는 단원 의욕 +15, 피로 -15, 서로 친밀도 상승 (주 1회)';
+  // D51 B1: 의욕 +15 는 기본량 (Game.changeMorale — 특성 배율·반올림·100 상한), 피로는 15 를 빼고 0 에서 멈춘다 (Game.feast)
+  const FEAST_TIP = '길드에 있는 단원 의욕 기본 +15(특성에 따라 다름), 피로 최대 15 회복, 서로 친밀도 상승 (주 1회)';
   const FEAST_IDLE = '지금 참석자에게는 효과 없음';
   const feastIdle = () => !Game.feastBlock() && Game.feastNoEffect();
   const feastTitle = () => (feastIdle() ? `${FEAST_TIP}\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : FEAST_TIP);
@@ -1170,7 +1188,7 @@
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();
     const ready = st.ready || (st.now ? { day: s.day, by: st.now } : null);
-    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 길드가 큰 재앙에 맞설 채비를 갖출 때까지 큰 봉인이 버팁니다. 채비를 갖추는 날 깨집니다.' },
+    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 큰 재앙에 맞설 채비가 끝날 때까지 큰 봉인이 버팁니다. 길드가 채비를 갖추거나 큰 재앙이 한 번 깨어난 적이 있으면 채비가 끝나고, 버티던 봉인들을 차례로 판정합니다. 이미 재앙이 깨어 있으면 봉인마다 결과가 다를 수 있습니다.' },   // D51 C4: js/faction.js sealReady·sealWaitDaily·breakSeal
       `버티는 큰 봉인: ${held.map((x) => `${sealHeldName(x)} (${s.day - x.day + 1}일째)`).join(' · ')}`) : null;
     if (ready) {
       const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'
@@ -1270,8 +1288,10 @@
     let top = null, n = 0;
     Game.aliveFactions().forEach((f) => { const k = Game.provincesOf(f).length; if (k > n) { n = k; top = f; } });
     if (!top || n < C.at * 2 / 3) return null;
-    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `영지 ${C.at}곳: 제패 결말. 그 세력과 평판이 ${C.hostileAt} 이하이거나 배신자로 낙인찍혔다면 전면전 (그때 그 세력이 수도를 잃은 상태면 바로 「해방」).` },
-      factionFlag(top, 1), ` 제패까지: ${FACTIONS[top].short} ${n}/${C.at}`);
+    // D51 B3: 섬멸전 중에는 제패 판정을 미룬다 (js/faction.js endingDaily annihActive) — 칩은 두고 보류를 적는다
+    const held = Game.annihActive();
+    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `영지 ${C.at}곳 이상: 제패 결말. 그 세력과 평판이 ${C.hostileAt} 이하이거나 배신자로 낙인찍혔다면 전면전 (그때 그 세력이 수도를 잃은 상태면 바로 「해방」).${held ? ' 지금은 섬멸전 중이라 제패 판정을 미룹니다(섬멸전이 끝나면 다시 판정).' : ''}` },
+      factionFlag(top, 1), ` 제패까지: ${FACTIONS[top].short} ${n}/${C.at}${held ? ' · 섬멸전 중 보류' : ''}`);
   }
   function sealPanelV2() {
     const s = Game.state;
@@ -1288,7 +1308,8 @@
       el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
       sealGateBox(),
       el('details', { class: 'small muted seal-help' }, el('summary', { text: '몰림이란?' }),
-        el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 봉인은 깨지지 않고 그 재앙의 기세만 더할 수 있습니다.` })),
+        // D51 C3: 4분의 1 이하는 연속 일수 (js/faction.js cornerDaily c.q — 기준을 벗어난 날 0). 재앙이 깨어 있을 때의 예외는 봉인 정체를 밝히지 않고 뭉뚱그린다
+        el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 연속(중간에 벗어나면 처음부터) / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 보통은 봉인이 깨지지 않고 그 재앙의 기세만 더하지만, 일부 봉인은 나중에 깨질 수 있습니다.` })),
       el('div', { class: 'chips' }, rows.map((r) => {
         const [label, cls] = SEAL_STATE[r.state] || SEAL_STATE.intact;
         return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : r.grade === 'lesser' ? '작은 봉인' : `${FACTIONS[r.f].name}${josa(FACTIONS[r.f].name, '이', '가')} 지키는 ${r.name}` }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
@@ -1419,7 +1440,7 @@
     // CR: 대장 소문 — 소문은 났지만 아직 연락이 닿지 않은 대장 (📍 소재지·지부 상태·「지도에서 보기」), 굳은 과제 (조건 줄 대신 달성일·떠날 수 있는 줄만)
     const ri = Game.capRumorInfo(key), frozen = Game.capFrozen(cs);
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `${ri.shut ? '이웃 지역에' : ri.blocked ? '같은 지역에' : '소재지에'} 지부를 열면 ${Game.capComeShort(ri)}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `${ri.shut ? '이웃 지역에' : ri.blocked ? '같은 지역에' : ri.why === 'rank' ? '길드 등급이 오른 뒤 소재지에' : '소재지에'} 지부를 열면 ${Game.capComeShort(ri)}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
       pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
         : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
@@ -1917,7 +1938,7 @@
       el('span', { class: 'muted small', text: `정산·길드 등급 상승·${FACILITIES.forge.name} 증축 때 새 진열 · 다음 진열 상한 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name.replace(/의$/, '')} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
-      el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 남은 회복 기간 −3일 · 보유 ${s.herbs}개` })),
+      el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 부상량 −3 (복귀가 며칠 당겨지는지는 회복 속도에 따라 다름) · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
         el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${goldNum(HERB_PRICE)} 구입`)))));
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
@@ -1981,6 +2002,14 @@
     return groups(f.desc(lv + 1)).filter((t, i) => !i || !cur.includes(t)).join('\n');
   }
 
+  // D51 A1: 접수대 「현재:」 글은 시설 기본값만 적는다 — 접수원·거점 덤이 붙으면 실제 인원을 엔진 셈(Game.scoutHomeCount · scoutSendCountText)으로 한 줄 더 (화면만)
+  function tavernNowLine(lv) {
+    if (!Game.state.scoutRule) return null;   // 검수 뒤: 0단계도 거점 덤은 붙는다 (접수원은 0단계에 없음)
+    const P = Game.scoutSendParts('home');
+    if (!Game.staffFx('clerk', 'home') && !Game.staffFx('clerk', 'send') && !P.extra) return null;
+    return el('div', { class: 'small tavern-now', text: `지금 합계: 주간 지원자 ${Game.scoutHomeCount()}명 · 본거지 숙련병 스카우트 ${Game.scoutSendCountText('home')}` });
+  }
+
   T.facilities = (root) => {
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
@@ -1996,6 +2025,7 @@
           el('div', { class: 'name' }, `${f.name} `, el('span', { class: 'lv', text: `${lv}/${f.max}단계` })),
           el('div', { class: 'pips' }, Array.from({ length: f.max }, (_, i) => el('span', { class: i < lv ? 'pip on' : 'pip' }))),
           el('div', { class: 'muted small pre-line', text: `현재: ${f.desc(lv)}` }),
+          key === 'tavern' ? tavernNowLine(lv) : null,
           maxed ? null : el('div', { class: 'good small pre-line', text: `다음: ${facNextDesc(f, lv)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
           : el('button', { class: 'btn small guard', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${goldNum(cost)}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${goldNum(cost)}`),

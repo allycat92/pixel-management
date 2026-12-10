@@ -891,7 +891,10 @@ const UI = (() => {
     if (!m) return closeModal();
     const actions = [];
     if (m.status === 'injured') {
-      actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: '부상자에게 쓰면 남은 회복 기간 −3일', onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
+      // D51 A2: 약초는 부상량을 3 깎는다 (Game.useHerb) — 복귀 예정일은 같은 하루 회복 식(Game.injuryBackDay)으로 앞뒤를 셈 (화면만)
+      const herbBack = Game.injuryBackDay({ ...m, injury: m.injury - 3 }), nowBack = Game.injuryBackDay(m);
+      const herbTip = `부상량 −3 (지금 ${Math.ceil(m.injury)} → ${Math.max(0, Math.ceil(m.injury - 3))})${m.injury <= 3 ? ' · 바로 복귀' : herbBack && nowBack ? ` · 복귀 예정 ${nowBack}일차 → ${herbBack}일차` : ''}`;
+      actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: herbTip, onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
         itemIcon('herb', 0), ` 약초 (${s.herbs})`));
     }
     if (m.status !== 'quest') {
@@ -1766,7 +1769,7 @@ const UI = (() => {
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 앞줄이 버티는 동안 뒤에서 공격하거나 회복할 대원을 함께 두면 안정적입니다. ${Game.capRumorOn()
-        ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 그 영지에 길드 지부를 열면 찾아와 여러 명을 얻을 수 있습니다.'   // CR
+        ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 지도에 나오는 안내대로 지부나 본거지로 연락하면(아직 등급이 닿지 않은 영지는 등급부터) 찾아와 여러 명을 얻을 수 있습니다.'   // CR · D51 C1: 등급 미달 영지는 지부를 못 열고 우회도 없다 (js/faction.js canBranchWhy 'rank' — js/captains.js capContact)
         : '이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.'}` }),
       // Q79: 돌이킬 수 없는 선택 전에 메뉴의 「플레이 방법」을 여기서 펼쳐 읽는다 (같은 글 — helpBlock). 펼쳐도 고르기는 그대로이고 창을 바꾸지 않는다
       el('details', { class: 'starter-help small' }, el('summary', { 'data-fkey': 'starter-help', text: '플레이 방법 — 고르기 전에 펼쳐 읽기' }), helpBlock(false)),
@@ -2265,7 +2268,7 @@ const UI = (() => {
         el('div', { class: 'report-banner bad disaster', text: '암흑시대' }),
         eventArt('darkness') || el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
         el('p', { text: `${F.name}${josa(F.name, '이', '가')} 대륙의 대부분을 집어삼켰습니다. ${F.leader}의 그림자 아래, 길드의 깃발도 꺾였습니다.` }),
-        el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 최고 명성 ${s.rep}` }),
+        el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),   // D52 A2: 끝난 날의 명성 (아래 게임 오버와 같은 글)
         el('div', { class: 'modal-actions' }, restart));
     }
     if (r.special === 'legend') {
@@ -2286,7 +2289,8 @@ const UI = (() => {
       r.special === 'bankrupt' ? eventArt('bankrupt') : null,
       el('p', { text: msg }),
       r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: bankruptDebtText() }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
-      el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 최고 명성 ${s.rep}` }),
+      // D52 A2: 화면의 값은 최고 기록이 아니라 끝난 날의 명성(s.rep)이다 — 엔딩 줄의 「명성」과 같은 값
+      el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),
       el('div', { class: 'modal-actions' }, restart));
   }
 
@@ -3486,7 +3490,7 @@ const UI = (() => {
   //   한 대장씩 줄도 소문 판 글 (영입 중·차례가 있으면 새 소문이 나지 않는다 — capRumorSlot). 소문 전 대장은 접수대에 수만 (주인 12-09 결정 2)
   const CAP_RUMOR_HELP = ['길드 등급이 오르면 그 시기의 이름난 용병대장들이 길드를 지켜보기 시작합니다. 소문이 나기 전에는 누구인지, 무엇을 바라는지 알 수 없고 접수대에는 「아직 소문 없는 대장」의 수만 보입니다.',
     '길드가 어떤 대장의 영입 과제를 모두 채우면 그날 과제가 굳습니다(그 뒤로는 기한이 지나거나 금화를 써도 그대로). 다음 날부터 그 대장이 어디에 머무는지 소문이 들려올 수 있습니다.',
-    '소문이 들리면 그 영지에 길드 지부를 여세요(이미 지부나 본거지가 있으면 그대로 됩니다). 연락이 닿으면 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다.',
+    '소문이 들리면 그 영지에 길드 지부를 여세요(이미 지부나 본거지가 있으면 그대로 됩니다). 그 영지가 아직 길드 등급에 닿지 않았으면 먼저 등급을 올려야 합니다(이때는 다른 지부로 대신할 수 없음). 연락이 닿으면 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다.',
     '그 영지에 지부를 세울 수 없는 동안(소유 세력 평판 0 미만·전면전·재앙)은 같은 지역의 다른 지부나 본거지도 됩니다. 그 지역 어디에도 지부를 세울 수 없으면 이웃 지역의 지부도 되고, 이웃 지역까지 모두 막혀 있으면 길드 본거지로 연락이 닿습니다.'];
   const CAP_RUMOR_SLOT_HELP = ['한 번에 한 대장만 영입을 진행합니다.', '영입 중인 대장이나 차례를 기다리는 대장이 있는 동안에는 새 소문이 나지 않습니다. 연락이 닿은 대장은 앞 대장의 영입이 끝난 다음 날부터 차례대로 찾아옵니다.'];
   const capSlotHelp = () => (Game.capRumorOn() ? CAP_RUMOR_SLOT_HELP : CAP_SLOT_HELP);
@@ -3518,7 +3522,7 @@ const UI = (() => {
     const relax = capRelaxDays(), star = capLastStar();
     const cap = Game.capTrialOn()
       ? [...rumor, '찾아온 대장은 영입 시험을 냅니다. 시험 조건에 맞는 보통 의뢰에는 게시판에 「시험」 표시가 붙습니다.',
-        `그 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5
+        `그 의뢰에서 이겨 시험에 필요한 승리 수를 채우면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5 · D51 B4: 승리 수(need)를 채워야 넘어감 (js/captains.js — 모자라면 진척만)
         ...(relax != null ? [`시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다. 넓혀졌는지는 용병단이 돌아온 날로 봅니다.`,
           '마지막 시험 앞의 시험이 넓혀지면 어느 보통 의뢰든 셉니다. 이때는 게시판에 「시험」 표시가 붙지 않습니다.',
           `마지막 시험은 넓혀져도 ${star}인 보통 의뢰만 셉니다. 셀 수 있는 의뢰에는 「시험」 표시가 붙습니다.`]
@@ -3537,13 +3541,13 @@ const UI = (() => {
   function capDeskHelp() {
     const head = Game.capRumorOn()   // CR: 소문 판 — 숨은 과제 → 소문(소재지) → 지부 → 다음 날 방문
       ? ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '소문이 나기 전의 대장은 수만 보입니다. 길드가 그 대장의 영입 과제를 채우면 어디에 머무는지 소문이 들려옵니다.',
-        '소문이 들리면 그 영지에 길드 지부를 여세요 — 영입 자리가 비어 있으면 다음 날, 아니면 차례대로 찾아옵니다. 그 영지가 막혀 있으면 같은 지역의 지부·본거지도, 지역 전체가 막혀 있으면 이웃 지역의 지부도 됩니다.',
+        '소문이 들리면 그 영지에 길드 지부를 여세요(아직 등급이 닿지 않은 영지면 등급부터) — 영입 자리가 비어 있으면 다음 날, 아니면 차례대로 찾아옵니다. 그 영지가 막혀 있으면 같은 지역의 지부·본거지도, 지역 전체가 막혀 있으면 이웃 지역의 지부도 됩니다.',
         Game.state.scoutRule ? '스카우트 보고서가 소문을 더 일찍 물어 오기도 합니다.' : null]
       : ['대장은 고유 직업·높은 성장률·지휘 스킬을 지닌 단 한 명뿐인 인물입니다.', '대장마다 영입 과제가 있고, 조건을 모두 동시에 충족하면 찾아옵니다.',
         Game.state.scoutRule ? '소문 대장은 조건을 채운 뒤 스카우트가 소문을 찾아야 찾아옵니다.' : null];   // L10 C4 (brLines 가 null 을 거른다)
     if (Game.capTrialOn()) {
       const relax = capRelaxDays();
-      return [...head, '찾아온 대장은 영입 시험을 냅니다.', `시험 조건에 맞는 보통 의뢰를 이기고 돌아오면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5
+      return [...head, '찾아온 대장은 영입 시험을 냅니다.', `시험 조건에 맞는 보통 의뢰에서 이겨 필요한 승리 수(대장 카드의 「성공 1/2건」 같은 표시)를 채우면 다음 시험으로 넘어갑니다. ${capJoinWhen()}`,   // L10 T5 · D51 B4
         relax != null ? `시험은 그 단계가 열린 지 ${relax}일이 지나면 넓혀져 지역·종류 제한이 풀립니다.` : null,
         '맞수가 함께 시험 중이거나 차례를 기다리면 갈림길에서 한 명을 고릅니다.', '차례를 기다리는 맞수가 있으면 통과한 대장을 보내고 맞수의 시험을 받을 수도 있습니다(바로 합류하지 않음).',   // L10 C5
         ...capSlotHelp()];
@@ -3560,12 +3564,19 @@ const UI = (() => {
   // 성장률: js/game.js gvMul (60 = ×1.0, 100 = ×1.3) — 레벨업 성장(aptMul)과 첫 능력치(aptBaseMul, 약하게)·몸값(gvGrade) · 자질(v1): UNIT_RULES.apt
   // L14: 결속도·피로의 배율이 무엇에 곱해지나 — 전투 판정은 전투 체력·공격 (방어는 그대로, js/stats.js sheet), 확률 판정은 판정 전력 (js/game.js power·ownCompanyPower)
   const condWhat = (battle) => (battle ? '전투 체력·공격' : '판정 전력');
+  // D51 B2: 「7일 넘게 쉬면 −2」의 예외 (js/game.js nextDay calm): 여관 calmAt 단계 이상 · 숙련 이상 관리인(스태프 판) · 용병단에 들지 않은 대장
+  const moraleCalm = () => {
+    const at = Game.facT().dorm.calmAt, keeper = Game.staffOn() && Game.staffLive('keeper');
+    const by = [at != null ? `${FACILITIES.dorm.name} ${at}단계 이상일 때` : null, keeper ? `숙련 이상 ${STAFF_ROLES.keeper.name}${josa(STAFF_ROLES.keeper.name, '이', '가')} 있을 때` : null];
+    return `예외는 ${[...by, '용병단에 들지 않은 대장'].filter(Boolean).join(', ')}입니다.`;
+  };
   const GLOSS = {
     // L14: 전사 −20 은 귀환 정산의 결속도 (js/contract.js) — 전사한 단원이 빠지는 −10 (leaveCompany) 은 따로. 비서(스태프 판)는 새 얼굴 손실을 줄인다
     cohesion: (battle) => `용병단이 손발을 맞춘 정도입니다. 직속 단원의 ${condWhat(battle)}에 ×0.9(0)~×1.1(100)이 곱해집니다(50이면 그대로${battle ? ', 방어는 그대로' : ''}). 출격하고 돌아오면 오르고(이기면 +5, 져도 +2), 전사자가 나오면 1명당 −20(단원이 빠지는 손실은 따로) 크게 떨어집니다. 단원이 빠지거나 싸워 본 용병단에 새 얼굴이 들어와도 조금 떨어집니다${Game.staffOn() ? '(새 얼굴 손실은 비서가 줄여 줌)' : ''}.`,
     // L14: 넘어가는 조건과 예외 (js/faction.js changeControl·isGuardedCapital·scourgeFull, js/contract.js 후원은 공격 세력 없이 5에서 버팀)
     // L22: 수도 보호(isGuardedCapital)는 재앙 공격자에게는 없다 (!isCalamity(attacker))
-    control: () => `영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」는 이기면 그 영지가 대상 세력의 땅일 때 그만큼 깎인다는 뜻이고, 「+20」은 의뢰주 세력의 땅일 때 그만큼 단단해진다는 뜻입니다. 0이 되면 영지는 그 주인과 전쟁 중인 공격 세력에게 넘어갑니다. 공격 세력이 없거나 전쟁 중이 아니면 5에서 버팁니다. 세력·명소에 따라 덜 깎입니다. 패권 세력(전면전 상대 포함)의 수도는 결전 없이 넘어가지 않고(재앙에는 이 보호가 없고, 반란 중에는 반군과 그 세력의 전쟁 상대에게도 풀립니다), 작전 후원으로는 영지를 빼앗을 수 없으며, 재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지합니다.`,
+    // D51 C2: 카드 숫자는 기본 효과 — 실제 증감은 그날 주인·0~100 상하한·방어 보정(공격 세력이 있을 때 깎임에만, js/faction.js changeControl)으로 달라진다. 작전 후원 카드 칩은 이미 방어를 넣은 값 (js/contract.js sponsorControlPreview)
+    control: () => `영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」·「+20」은 이겼을 때의 기본 효과입니다. 「−」는 그때 그 영지가 대상 세력의 땅일 때, 「+」는 의뢰주 세력의 땅일 때만 듭니다. 이미 높으면 덜 오르고(최대 100), 세력·명소에 따라 덜 깎이기도 합니다. 작전 후원 카드의 숫자는 이를 넣어 지금 장악도로 셈한 값입니다. 0이 되면 영지는 그 주인과 전쟁 중인 공격 세력에게 넘어갑니다. 공격 세력이 없거나 전쟁 중이 아니면 5에서 버팁니다. 패권 세력(전면전 상대 포함)의 수도는 결전 없이 넘어가지 않고(재앙에는 이 보호가 없고, 반란 중에는 반군과 그 세력의 전쟁 상대에게도 풀립니다), 작전 후원으로는 영지를 빼앗을 수 없으며, 재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지합니다.`,
     // L14: 아군 부대 수는 보낸 용병단을 포함한 한도 (js/muster.js groupsN) — 지원 부대를 그만큼 보장하지 않는다. 사천왕 결전(kingsSpec)은 지원 부대 없음
     companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ` 아군은 보낸 용병단을 포함해 보통 2부대(★5 이상·결전·보스 토벌은 3부대)까지 서고, 남은 자리에 의뢰주 세력 병사(중립 의뢰는 마을 자경단)가 지원 부대로 섭니다.${Game.kingsFinal() ? ' 사천왕과 맞서는 최종 결전에는 지원 부대가 없습니다.' : ''}` : ''}`,
     aide: '부관은 용병단의 둘째 자리입니다. 특별 용병·세력 정예가 서면 부관 키트(강화 기본기·특기)로 싸우는 정식 부관, 일반 대원이 서면 자기 키트 그대로 싸우는 대리 부관입니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
@@ -3576,7 +3587,7 @@ const UI = (() => {
       const cut = [I.march ? '의무실' : null, staff ? '의무관' : null].filter(Boolean).join('·');
       const hurt = [I.rest ? '의무실' : null, staff ? '관리인' : null].filter(Boolean).join('·');
       // L14: 의무실·관리인 회복은 다치지 않은 단원도 받는다 (js/game.js dailyRest·nextDay homeRest) — 두 갈래에 같은 목록
-      return `출격할 때 10 + 7×소요일만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 15 풀립니다(여관${hurt ? `·${hurt}` : ''}이 늘려 줌). 다친 단원은 하루 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 다친 단원도 받음)` : ''}. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
+      return `출격할 때 10 + 7×소요일만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 기본 15 풀립니다(여관${hurt ? `·${hurt}` : ''}이 늘려 줌). 다친 단원은 하루 기본 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 다친 단원도 받음)` : ''}. 시설을 더한 회복량에 특성에 따라 배율이 붙습니다. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
     },
     // L14: 지원자 성장률은 대개 띠로 보이지만 뒷조사했거나 띠가 한 등급이면 그 등급 (Game.prospectBand)
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
@@ -3584,7 +3595,7 @@ const UI = (() => {
     // CR: js/captains.js capRumorFound·capContact · js/faction.js buildBranch (지부 효과: 그 영지 의뢰 +10% — 영입 의뢰 제외 · 새 의뢰 소요 −1일 · 게시 잦음)
     // MOR 8: 단원마다의 0~100 값(m.morale — 코드·저장 이름 그대로)의 화면 이름은 「의욕」 (주인 결정 12-09 5). js/game.js moraleState(구간·배율)·changeMorale,
     //  js/contract.js 귀환(대성공 +6 · 성공 +2 · 실패 −6 · 대실패 −12, 질서 있게 물러나면 ×0.5), weeklyPayday(다 받은 정산 +3, 15 이하 이탈), feast(+15), nextDay(7일 넘게 쉬면 −2/일)
-    morale: (battle) => `단원 개인의 상태(마음가짐, 0~100)입니다. 편 전체가 버티는 정도인 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 +3, 연회 +15입니다. 7일 넘게 쉬기만 하면 하루 −2씩 떨어지고, 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
+    morale: (battle) => `단원 개인의 상태(마음가짐, 0~100)입니다. 편 전체가 버티는 정도인 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 기본 +3${Game.staffOn() ? '(관리인 덤은 따로)' : ''}, 연회 기본 +15입니다(특성에 따라 폭이 다름). 의뢰에 나가지 않고 7일 넘게 지내면 하루 기본 −2씩 떨어집니다. ${moraleCalm()} 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
     // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
     //  12-10 주인 「대장이 쓰러지는 걸 결정적이지 않게」: 부관이 지휘를 이음(RALLY)·대리 지휘(ACT)·많은 지원군 몫 줄임(AUX) — 손잡이가 꺼져 있으면 그 문장은 빠진다
     battleMorale: (battle) => { const M = Stats.MOR, rl = M.RALLY && M.RALLY[0] > 0 ? M.RALLY : null; return '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. ' +
@@ -3595,7 +3606,7 @@ const UI = (() => {
       `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`; },
     // L22: 연락은 그 영지의 지부·본거지, 막힌 동안은 같은 지역·이웃 지역·본거지 (js/captains.js capContact·capShutWay) — 방문은 자리가 비면 다음 날, 아니면 차례대로 (capComeWhen).
     //  지부 보수 ×1.1 은 소문 판의 영입 의뢰·「속삭임 끊기」에는 없다 (js/contract.js noBranchPay — js/captains.js·js/faction.js)
-    capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열거나 지도에 안내된 다른 지부·본거지로 연락하면, 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 금화 보수를 올립니다(대장 영입 의뢰·「속삭임 끊기」는 빼고).',
+    capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열거나(아직 등급이 닿지 않은 영지는 등급부터) 지도에 안내된 다른 지부·본거지로 연락하면, 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 금화 보수를 올립니다(대장 영입 의뢰·「속삭임 끊기」는 빼고).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
   const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
@@ -3673,7 +3684,8 @@ const UI = (() => {
           '재앙과 싸우는 동안에는 전면전과 수도 공략전이 멈춥니다.'])),
         el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
         // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
-        el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 최대 2개 또는 3개까지 보낼 수 있습니다. 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
+        // D51 A4: 결전 무게 판(Game.warPace — js/contract.js offerCampaign·twCapitalCheck)은 등급 A 전(수도 결전은 S 전)에 cp.slots = 1
+        el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 ${Game.warPace() ? '1~3개까지 보낼 수 있습니다(의뢰 카드에 적힌 수). 길드 등급이 A 미만(수도 결전은 S 미만)이면 1개만 보내 지원합니다.' : '최대 2개 또는 3개까지 보낼 수 있습니다.'} 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
         // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
         el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp()))),
       glossaryBlock());
