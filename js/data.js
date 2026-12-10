@@ -199,7 +199,8 @@ const FACILITIES = {
       const H = SCOUT_RULES.home, S = SCOUT_RULES.send;
       let n = S.n[0];
       S.at.forEach((a, i) => { if (l >= a && S.n[i] != null) n = S.n[i]; });
-      return [`주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
+      // D51 A1: 시설 단계만의 값 (접수원·거점 덤은 시설 카드의 「지금 합계」 줄 — js/ui-tabs.js tavernNowLine). 다음 단계 미리보기도 이 함수라 지금 상태를 읽지 않는다
+      return [`시설 기본: 주간 지원자 ${H.n + H.perTavern2 * Math.floor(l / 2)}명`, l >= H.narrowAt ? '본거지 지원자 성장률 띠 한 칸 좁게' : null, `숙련병 스카우트 ${n}명`,
         Game.parLevel() < 20 && l ? `숙련병 기본 레벨 +${V.vet * l}(스카우트 실제 레벨은 훈련 천장·레벨 상한 적용)` : null].filter(Boolean).join(' · ');   // Q96 L18-1: 실레벨은 js/scout.js scoutLevel
     }
     return `${V.vet * l ? `숙련병 레벨 +${V.vet * l}` : '숙련병 레벨 보너스 없음'} (상한 Lv${facVetCap()}${C.gap != null ? `: 기대 레벨 −${C.gap}, 최소 ${C.min}` : ''}), 용병단 시장 최대 ${V.market[0] + Math.floor(l / V.market[1])}곳(2주마다 시장을 갱신할 때 반영)`;
