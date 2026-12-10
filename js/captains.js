@@ -1167,8 +1167,9 @@ Object.assign(Game, {
   capRumorLoc(key) { const ch = (CAPTAINS[key].chapters || [])[0]; return ch && PROVINCES[ch.province] ? ch.province : homeProvince(); },
   // 공통 틀 (주인 12-09 결정 4): 「<지방>(<지역>)에 <칭호> <이름>이(가) 머문다는 소문이 들려옵니다.」
   capRumorText(key) {
-    const C = CAPTAINS[key], cs = this.state.captains[key], p = (cs && cs.loc) || this.capRumorLoc(key), P = PROVINCES[p];
-    return `${P.name}(${this.lmRegionName(P.region)})에 ${C.title} ${C.name}${josa(C.name, '이', '가')} 머문다는 소문이 들려옵니다.`;
+    const C = CAPTAINS[key], cs = this.state.captains[key], p = (cs && cs.loc) || this.capRumorLoc(key), P = PROVINCES[p], reg = this.lmRegionName(P.region);
+    // Q113-3: 영지와 지역 이름이 같으면 (「발렌 공작령(발렌 공작령)」) 한 번만
+    return `${!reg || reg === P.name ? P.name : `${P.name}(${reg})`}에 ${C.title} ${C.name}${josa(C.name, '이', '가')} 머문다는 소문이 들려옵니다.`;
   },
   // 지부 길잡이 한 줄 (소문 대화·일지 — 지금 상태로)
   capRumorGuide(key) {

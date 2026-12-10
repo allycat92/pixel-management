@@ -587,8 +587,11 @@ const UI = (() => {
   function parLine(m, opts) {
     if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
     const mul = Game.atCap(m) ? 1 : Game.catchUpMul(m, 'mission');
-    return el('div', { class: 'small muted', title: '길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다',
-      text: `길드 기대 레벨 Lv.${Math.floor(Game.parLevel())}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}` });
+    // Q113-4: 기대 레벨이 이 단원의 레벨 상한보다 높으면 「상한까지만」을 붙인다 (기대는 길드 값, 상한은 직업 단계 값 — 둘 다 그대로)
+    const par = Math.floor(Game.parLevel()), cap = Game.levelCap(m);
+    const capNote = par > cap ? ` · 이 단원은 ${m.hcls ? (Game.heroNextCap(m) ? '이야기를 진행하기 전에는 ' : '') : Game.classTier(m) < 2 ? '승급하기 전에는 ' : ''}Lv.${cap}까지` : '';
+    return el('div', { class: 'small muted', title: `길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다${capNote ? '. 레벨은 레벨 상한을 넘지 않습니다' : ''}`,
+      text: `길드 기대 레벨 Lv.${par}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}${capNote}` });
   }
 
   // 자질 배지 (js/unit_rules.js — 자질 규칙 판의 일반 대원, 자질이 적히지 않았으면 C로 읽는다)
@@ -882,12 +885,17 @@ const UI = (() => {
           onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
           : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
     });
-    rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
-      el('button', { class: 'btn small guard', disabled: m.companyId == null ? 'disabled' : null, onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
+    // Q113-1: 예비 인원(소속 없음)에서 열면 「빼기」 줄은 뺀다 (늘 꺼져 있던 단추). 들어갈 자리가 하나도 없으면 까닭 한 줄 (예전 알림 글)
+    const reserve = m.companyId == null;
+    const none = !Game.ownCompanies().some((c) => !c.missionId && !Game.slotProblem(m, c));
+    if (!reserve) rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
+      el('button', { class: 'btn small guard', onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
     openModal(el('div', { class: 'merc-detail' },
-      el('h2', {}, mini(m.look), ` ${m.name} 배속 이동`),
-      el('p', { class: 'muted small', text: cap0 || m.companyId == null ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
+      el('h2', {}, mini(m.look), ` ${m.name} ${reserve ? '배속' : '배속 이동'}`),
+      el('p', { class: 'muted small', text: reserve ? '들어갈 용병단과 자리를 고르세요. 누르면 바로 배속됩니다. 출격한 적이 있는 용병단은 새 얼굴이 들어오면 결속도가 조금 떨어집니다.'
+        : cap0 ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
         : '다른 용병단으로 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다. 지금 용병단 안에서 부관 칸·대원 칸만 바꾸면 결속도는 그대로입니다.' }),
+      reserve && none ? el('p', { class: 'small warn', text: cap0 ? '대장 자리가 빈 용병단이 없습니다. 용병단을 새로 창설하세요.' : '부관·대원 자리가 빈 대기 중인 용병단이 없습니다.' }) : null,
       el('div', { class: 'list' }, rows),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: closeModal }))));
   }
@@ -2321,6 +2329,9 @@ const UI = (() => {
       const extCanAccept = extReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
       const dueToday = s.contracts.filter((c) => !c.final && c.expires !== STORY_EXPIRES && c.expires <= s.day).length;
       const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Math.max(0, m.returnDay - s.day))) : null;
+      // D44-1: 가장 먼저 돌아오는 출격의 용병단 이름 (출격 알약 풀이)
+      const nextRetNames = nextRet == null ? [] : [...new Set(s.missions.filter((m) => Math.max(0, m.returnDay - s.day) === nextRet)
+        .flatMap((m) => m.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
       lastHudSnap = {
         ownTotal: ownAll.length,
         ownReady: ownReady.length,
@@ -2337,6 +2348,7 @@ const UI = (() => {
         contracts: s.contracts.length,
         dueToday,
         nextRet,
+        nextRetNames,
         daysToPayday: Game.daysToPayday(),
         paydayCost: Game.paydayTotal(),
         pay: Game.paydayForecast(undefined, shown.gold),   // COST (C): 다음 정산의 실제 차감 (모자라면 떠나는 사람·미룬 대장 주급까지 — weeklyPayday 순서)
@@ -2379,7 +2391,9 @@ const UI = (() => {
           pillTitle = '대기 중인 용병단이 있으나 지금 맡을 수 있는 의뢰가 없습니다 (눌러서 용병단 탭으로)';
         } else if (snap.missions > 0) {
           pillCls = 'away'; pillIcon = 'branch'; pillFallback = '⚑';
-          pillText = ` 출격 중 (${snap.missions})`;
+          // D44-1: 보낼 용병단이 없을 때 가장 빠른 귀환을 같이 (이름은 풀이에 — 좁은 화면에서 알약이 넘치지 않게)
+          pillText = ` 출격 중 (${snap.missions}) · ${snap.nextRet}일 뒤 귀환`;
+          pillTitle = `${snap.nextRet}일 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
         }
         readyPill.className = `ready-pill ${pillCls}`;
         readyPill.dataset.targetTab = canDispatch ? 'contracts' : 'companies';
@@ -3626,7 +3640,7 @@ const UI = (() => {
   return {
     init, render, toast, tabs, setTab,
     h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers },
-    openModal, closeModal, confirmBox, openMerc,
+    openModal, closeModal, confirmBox, openMerc, openTransfer,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };
 })();
