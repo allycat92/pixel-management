@@ -29,7 +29,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: calc(var(--topbar-h, 72px) + 10px); }
+html { scroll-padding-top: calc(var(--topbar-h, 72px) + 10px + var(--save-warn-h, 0px)); }   /* Q115 검수 F3: 저장 실패 띠가 위 막대를 그 높이만큼 내린다 (띠가 없으면 0) */
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
@@ -218,7 +218,7 @@ button, input { font-family: inherit; font-size: inherit; }
 }
 .tab.active .badge:not(:empty) { background: #141118; color: var(--gold); }
 
-.panel { background: var(--panel); padding: 14px 16px; flex: 1; min-height: 320px; scroll-margin-top: calc(var(--topbar-h, 72px) + 10px); }
+.panel { background: var(--panel); padding: 14px 16px; flex: 1; min-height: 320px; scroll-margin-top: calc(var(--topbar-h, 72px) + 10px + var(--save-warn-h, 0px)); }
 .panel-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
@@ -393,7 +393,8 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .trial-short-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; overflow-wrap: anywhere; word-break: keep-all; }
 .trial-short-row .grow { flex: 1 1 160px; }
 @media (max-width: 640px), (pointer: coarse) {
-  .quick-filter .btn.small, .idle-acts .btn.small, .trial-short .btn.small { min-height: 44px; }   /* 아래 .btn.small 40px 규칙보다 구체적이라 이긴다 */
+  .quick-filter .btn.small, .idle-acts .btn.small, .trial-short .btn.small, .trial-filter .btn.small { min-height: 44px; }   /* 아래 .btn.small 40px 규칙보다 구체적이라 이긴다 (검수: 접수대 시험 줄이 바로 잇는 「모든 의뢰 보기」도) */
+  .save-warn .btn.small, .held-save .btn.small { min-height: 44px; }   /* Q115 검수 F1·F2: 저장 실패 띠·원래 저장을 지키는 창 */
 }
 /* Q79: 영입 시험 — 맞는 의뢰만 보기 */
 .trial-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--line-brass); background: var(--inset); }

@@ -179,6 +179,7 @@ const Game = {
   // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
   // Q68: 저장이 있는데 불러오지 않는 모든 경우(형식 다름·옛 대륙·깨진 글·도중 오류)는 원문을 보관 칸에 먼저 옮기고 this.rejectedSave 에 까닭을 적는다
   load() {
+    this.savedDay = null;   // Q115: 읽은 저장이 이어 할 수 있을 때만 그 날로 (아래)
     this.oldWorldSave = false;
     this.rejectedSave = null;
     this.holdRaw = null;   // Q115: 지키는 원문은 이번 불러오기에서 다시 정한다 (rejectLoad)
@@ -187,13 +188,14 @@ const Game = {
       raw = localStorage.getItem(SAVE_KEY);
       if (this.tabGuard) { this.seenRaw = raw; this.tabStale = false; }   // Q69: 지금 읽은 원문이 이 탭의 기준 (못 불러와 새 게임을 열어도 이 원문 위에 쓴다)
       if (!raw) return false;
-      this.savedDay = (this.rawSaveInfo(raw) || {}).day ?? null;   // Q115: 마지막으로 저장된 날 (저장 실패 띠의 「마지막 저장 n일차」)
       let st;
       try { st = JSON.parse(raw); } catch (e) { return this.rejectLoad(raw, 'corrupt'); }
       if (!st || typeof st !== 'object' || Array.isArray(st)) return this.rejectLoad(raw, 'corrupt');
       if (st.version !== SAVE_VERSION) return this.rejectLoad(raw, 'version');
       if (st.world !== 2) { this.oldWorldSave = true; return this.rejectLoad(raw, 'oldWorld'); }
       this.state = st;
+      // Q115: 마지막으로 저장된 날 (저장 실패 띠의 「마지막 저장 n일차」). 형식·대륙 검사를 지난 저장만 — 거절한 저장은 새로고침해도 그 날로 돌아가지 않는다 (rejectLoad 가 null)
+      this.savedDay = typeof st.day === 'number' ? st.day : null;
       this.capQuarantine();      // Q115: 대장 자료에 없는 대장 키 (손상·다른 판의 저장) — 하루 판정에서 터지지 않게 s.capOdd 로 떼어 둔다 (js/captains.js)
       installWorld();
       if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
@@ -236,26 +238,41 @@ const Game = {
       }
     } catch (e) { r.backup = false; }
     this.rejectedSave = r;
+    this.savedDay = null;   // Q115 (검수 B1): 거절한 저장으로는 돌아갈 수 없다 — 띠는 「저장된 진행 없음」
     // Q115: 보관 칸에 쓰고 다시 읽어 같음을 확인하지 못했으면(공간 부족·두 칸 참·저장소 오류) 원문 키를 지킨다 — holdRaw 동안 save() 는 쓰지 않는다.
     // 새 게임은 화면을 그리려고 메모리에만 연다. 원문 내려받기·다시 열기·지우고 새 게임은 js/ui.js showHeldSave
     this.holdRaw = r.backup ? null : raw;
     return false;
   },
+  // Q115: 저장소에 지금 있는 저장 원문 (못 읽으면 null). 던지지 않는다 — 하루가 멈춘 창의 「마지막 저장 내려받기」
+  storedRaw() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
   // Q115: 원문을 지키던 것을 푼다 (플레이어가 「원래 저장을 지우고 새 게임」을 고른 때만)
   releaseHold() { this.holdRaw = null; },
   // Q115: 굳힌 편성이 빠진 전투 판정 출격의 편성을 저장에 남은 의뢰·출격 기록(용병단·출발한 날)과 의뢰의 전투 소금으로 다시 만든다.
   // 적 편성·전투 시드는 소금에서 나와 출발 때와 같고, 우리 편 능력치는 지금 값이다 (출격 중에는 레벨·장비가 바뀌지 않는다 — 의욕 등 작은 차이는 남는다).
+  // 피로: 출발 때 굳힌 편성은 출정 피로가 붙기 전 값이다 (contract.js dispatch → freezeMission 뒤 marchFatigue). 다시 만드는 동안만 단원 피로에서
+  // 그 출정 피로를 빼 두었다가 되돌린다 (검수 3 — 빼지 않으면 피로 배율로 우리 편이 약 10% 약해진다. 100 에 막혔던 피로는 조금 낮게 잡힐 수 있다 — 플레이어 손해는 아닌 쪽).
   // 배신 표시는 귀환 때 resolveMission 이 (이미 충성도를 뺀 출격으로) 채운다. -> 다시 만들었으면 true
   missionRespec(mission) {
     const s = this.state, had = s.resolve, title = mission.contract && mission.contract.title;
     let spec = null;
+    const back = [];
     try {
+      const march = this.marchFatigue(Math.max(0, (mission.returnDay || 0) - (mission.startDay || 0)));
+      this.unitParts(mission.units || []).allMembers.forEach((m) => {
+        if (typeof m.fatigue !== 'number') return;
+        back.push([m, m.fatigue]);
+        m.fatigue = Math.max(0, m.fatigue - march);
+      });
       s.resolve = 'battle';   // muster 는 battleMode() 로 전투 편성을 고른다 — 지금 모드와 상관없이 출발한 방식으로
       spec = this.muster(mission.contract, mission.units, mission.startDay);
     } catch (e) {
       spec = null;
       if (typeof console !== 'undefined') console.error('[Q115 편성 다시 만들기]', e);
-    } finally { if (had === undefined) delete s.resolve; else s.resolve = had; }
+    } finally {
+      if (had === undefined) delete s.resolve; else s.resolve = had;
+      back.forEach(([m, f]) => { m.fatigue = f; });
+    }
     if (!spec || !spec.bm) {
       this.log(`[${title}] 저장에서 이 출격의 편성 기록이 빠져 다시 만들지 못했습니다. 이 출격만 예전 확률 판정으로 결과를 정합니다.`, 'bad');
       return false;
@@ -292,7 +309,13 @@ const Game = {
   // Q69: 지우는 것도 이 탭의 쓰기 — 다른 탭이 그사이 진행했으면(낡은 탭) 지우지 않는다. 지운 뒤 기준은 「저장 없음」
   clearSave() {
     if (this.tabGuard && (this.tabStale || this.tabChanged())) { this.markTabStale(); return; }
-    try { localStorage.removeItem(SAVE_KEY); if (this.tabGuard) this.seenRaw = null; } catch (e) { /* 무시 */ }
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      if (this.tabGuard) this.seenRaw = null;
+      // Q115 (검수 4): 지웠으면 돌아갈 날도 없다 — 저장 실패 띠가 지운 날을 말하지 않게
+      this.savedDay = null;
+      if (this.saveErr) this.saveNotify();
+    } catch (e) { /* 무시 */ }
   },
 
   log(text, kind = '') {

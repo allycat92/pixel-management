@@ -1080,7 +1080,7 @@ Object.assign(Game, {
     if (won && c.tbRecruit) this.tbRecruitJoin(c.tbRecruit, this.missionRng(mission, 0x6a6f69));
     if (c.story) {
       if (won) this.completeStory(c.story);
-      else if (!s.heroes[c.story.hero].dead && repost) {
+      else if (s.heroes[c.story.hero] && !s.heroes[c.story.hero].dead && repost) {   // Q115: 자료에 없는 영웅 키면 다시 걸지 않는다
         s.contracts.unshift({ ...c, id: s.nextId++ });
         this.log(`「${c.title}」 — 이야기는 아직 끝나지 않았습니다. 같은 의뢰에 다시 도전할 수 있습니다.`);   // L10 H3 (보고서 화면에도 같은 줄 — js/ui.js)
       }
@@ -1324,7 +1324,9 @@ Object.assign(Game, {
   completeStory(story) {
     const s = this.state;
     const h = HEROES[story.hero], hs = s.heroes[story.hero];
-    const ch = this.heroChapterAt(story.hero, story.ch);
+    // Q115 (검수 2): 영웅 자료·저장 기록에 없는 키의 이야기 의뢰 (손상·옛 판의 저장) — 넘길 장이 없다. 보수·평판 정산은 이미 끝났다
+    const ch = h && hs ? this.heroChapterAt(story.hero, story.ch) : null;
+    if (!ch) { this.log('이 이야기 의뢰의 영웅 기록이 저장에 없어, 의뢰를 마쳤어도 이야기가 이어지지 않습니다.', 'bad'); return; }
     const m = s.mercs.find((x) => x.hero === story.hero);
     hs.ch = story.ch + 1;
     if (m && m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 장이 올라 영웅 상한이 풀리면 저장해 둔 경험치를 바로 반영 (승급과 같은 길, lvT().bank)

@@ -427,7 +427,7 @@
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
         el('div', { text: `권장 ${c.size}명 · 기본 소요 ${c.days}일` }),
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
-        heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단(이 결전은 최대 ${Game.dispatchSlots(c)}개)의 자동 선택 인원. 권장 인원보다 적어도 출격할 수 있습니다`,
+        heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
       effectPreview(c),
@@ -606,10 +606,12 @@
     const soon = Math.min(...s.missions.map((mi) => mi.returnDay));
     const names = [...new Set(s.missions.filter((mi) => mi.returnDay === soon).flatMap((mi) => mi.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
     const home = s.mercs.filter((m) => m.status !== 'quest'), idle = home.filter((m) => m.status === 'idle'), hurt = home.filter((m) => m.status === 'injured');
-    const spare = idle.filter((m) => m.companyId == null).length;
+    const spares = idle.filter((m) => m.companyId == null), spare = spares.length;
+    // 검수 W1: 예비 인원 가운데 지금 들어갈 빈 자리(대기 중인 직속 용병단의 대장·부관·대원 칸 — 배속 창과 같은 잣대)가 있는 사람이 있을 때만 「배속해야 출격」
+    const seat = spares.some((m) => Game.ownCompanies().some((c) => !c.missionId && !Game.slotProblem(m, c)));
     const ret = el('div', { class: 'idle-ret' },
       el('b', { text: `${Math.max(0, soon - s.day)}일 뒤 귀환: ` }), names.join('·') || '—',
-      el('span', { class: 'muted', text: ` · 길드에 남은 단원 대기 ${idle.length}명${hurt.length ? ` · 부상 ${hurt.length}명` : ''}${spare ? ` (예비 ${spare}명 — 배속해야 출격)` : ''}` }));
+      el('span', { class: 'muted', text: ` · 길드에 남은 단원 대기 ${idle.length}명${hurt.length ? ` · 부상 ${hurt.length}명` : ''}${spare ? ` (예비 ${spare}명 — ${seat ? '배속해야 출격' : '지금 들어갈 빈 자리 없음'})` : ''}` }));
     const acts = [];
     const promo = s.mercs.filter((m) => m.status !== 'quest' && (Game.canPromote(m) || Game.canMaster(m)) && s.gold >= Game.promoteCost(Game.canMaster(m) ? 2 : 1));
     if (promo.length) {
@@ -623,13 +625,14 @@
     if (fac.length) acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => jumpTab('facilities', [`.facility[data-fac="${fac[0]}"]`]) },
       `증축할 수 있는 시설: ${FACILITIES[fac[0]].name}${fac.length > 1 ? ` 외 ${fac.length - 1}곳` : ''} (금화 ${g(Game.facilityCost(fac[0]))}) ▶`));
     if (Game.capRumorOn()) {
-      const spots = [];
+      const spots = [], alts = new Set();
       Game.capRumorUnmet().filter((k) => !Game.capContact(k)).forEach((k) => {
         const ri = Game.capRumorInfo(k), p = ri && (Game.canBranch(ri.p) ? ri.p : Game.capRumorAlt(k));
-        if (p && Game.canBranch(p) && s.gold >= Game.branchCost(p) && !spots.includes(p)) spots.push(p);
+        if (p && Game.canBranch(p) && s.gold >= Game.branchCost(p) && !spots.includes(p)) { spots.push(p); if (p !== ri.p) alts.add(p); }
       });
+      // 검수 W2: 소문 난 영지가 막혀 대신 고른 영지(capRumorAlt — 같은·이웃 지역에서 연락이 닿는 곳)는 그 영지를 소문 난 곳이라 부르지 않는다
       if (spots.length) acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => UI.nav.province(spots[0]) },
-        `소문 난 곳에 지부 열기: ${PROVINCES[spots[0]].name} (금화 ${g(Game.branchCost(spots[0]))}) ▶`));
+        `${alts.has(spots[0]) ? '소문 난 곳에 연락이 닿는 지부 열기' : '소문 난 곳에 지부 열기'}: ${PROVINCES[spots[0]].name} (금화 ${g(Game.branchCost(spots[0]))}) ▶`));
     }
     if (Game.scoutOn() && acts.length < 3 && !Game.scoutSendBlock('home') && s.gold >= Game.scoutSendCost('home')) {
       acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => jumpTab('recruit', ['.scout-sites']) }, `숙련병 스카우트 보내기: 본거지 (금화 ${g(Game.scoutSendCost('home'))}) ▶`));

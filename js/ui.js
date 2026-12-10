@@ -2392,8 +2392,9 @@ const UI = (() => {
         } else if (snap.missions > 0) {
           pillCls = 'away'; pillIcon = 'branch'; pillFallback = '⚑';
           // D44-1: 보낼 용병단이 없을 때 가장 빠른 귀환을 같이 (이름은 풀이에 — 좁은 화면에서 알약이 넘치지 않게)
-          pillText = ` 출격 중 (${snap.missions}) · ${snap.nextRet}일 뒤 귀환`;
-          pillTitle = `${snap.nextRet}일 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
+          // 검수 W3: 보고서를 보기 전(unseenQuest)에는 스냅샷이 멈춰 있어 날 수가 낡는다 — 그동안은 날 수를 적지 않는다
+          pillText = unseenQuest ? ` 출격 중 (${snap.missions})` : ` 출격 중 (${snap.missions}) · ${snap.nextRet}일 뒤 귀환`;
+          pillTitle = unseenQuest ? '출격 중 (눌러서 용병단 탭으로)' : `${snap.nextRet}일 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
         }
         readyPill.className = `ready-pill ${pillCls}`;
         readyPill.dataset.targetTab = canDispatch ? 'contracts' : 'companies';
@@ -2708,11 +2709,16 @@ const UI = (() => {
     if (staleLock) return;
     try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
     const b = Game.dayBroken || {};
+    // 검수: 오류 원문(영어)은 화면에 적지 않는다 (콘솔에만 — js/game.js nextDay). 같은 날에서 거듭 멈추는 저장이면 새로고침만으로는 못 빠져나가므로
+    // 마지막 저장(저장소의 원문 그대로)을 파일로 받아 둘 수 있게 한다
+    const raw = Game.storedRaw();
+    syncSaveWarn();   // 저장 실패 띠가 떠 있으면 반쯤 넘긴 날을 내려받는 단추를 거둔다
     openModal(el('div', { class: 'stale-tab' },
       el('h2', { text: '하루를 넘기다 멈췄습니다' }),
       el('p', { text: `${b.day != null ? `${b.day}일차에서 ` : ''}다음 날로 넘기는 도중 문제가 생겼습니다. 반쯤 넘긴 날은 저장하지 않았고, 이 탭은 더 진행하지 않습니다.` }),
-      el('p', { class: 'small muted', text: `새로고침하면 마지막 저장${Game.savedDay != null ? `(${Game.savedDay}일차)` : ''}을 다시 불러옵니다.${b.err ? ` 오류 내용: ${b.err}` : ''}` }),
-      el('div', { class: 'modal-actions' },
+      el('p', { class: 'small muted', text: `새로고침하면 마지막 저장${Game.savedDay != null ? `(${Game.savedDay}일차)` : ''}을 다시 불러옵니다.${raw ? ' 새로고침한 뒤에도 같은 날에서 다시 멈추면 저장에 문제가 있는 것이니, 「마지막 저장 내려받기」로 파일을 받아 두세요.' : ''}` }),
+      el('div', { class: 'modal-actions wrap' },
+        raw ? el('button', { class: 'btn', type: 'button', text: '마지막 저장 내려받기', onclick: () => saveFile(raw, `pixel-guild-save${Game.savedDay != null ? `-d${Game.savedDay}` : ''}.json`) }) : null,
         el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '새로고침', onclick: () => location.reload() }))), true);
     staleLock = true;
   }
@@ -2784,14 +2790,15 @@ const UI = (() => {
     }
     if (!bar) { bar = el('div', { id: 'save-warn', class: 'save-warn', role: 'alert' }); document.body.appendChild(bar); }
     const d = Game.savedDay;
-    const fix = err.why === 'quota' ? ' 저장 공간을 비운 뒤(메뉴의 보관한 옛 저장 지우기 등) 「다시 저장」을 누르세요.' : '';
-    bar.replaceChildren(
+    const fix = err.why === 'quota' && !Game.dayBroken ? ' 저장 공간을 비운 뒤(메뉴의 보관한 옛 저장 지우기 등) 「다시 저장」을 누르세요.' : '';
+    bar.replaceChildren(...[   // replaceChildren 은 null 을 글 「null」로 넣으므로 걸러 낸다
       el('div', { class: 'save-warn-head', text: `저장하지 못했습니다 · ${d != null ? `마지막 저장 ${d}일차` : '저장된 진행 없음'}` }),
       el('div', { class: 'small', text: `${SAVE_WHY[err.why] || SAVE_WHY.other}. 지금 진행은 아직 저장되지 않아 새로고침하거나 창을 닫으면 ${d != null ? `${d}일차로` : '처음으로'} 돌아갑니다.${fix}` }),
-      el('div', { class: 'row-inline' },
+      // 검수: 하루가 도중에 멈춘 뒤(dayBroken)에는 다시 저장할 수도 없고 지금 상태는 반쯤 넘긴 날이라 단추를 거둔다 (멈춘 날 창의 「마지막 저장 내려받기」)
+      Game.dayBroken ? null : el('div', { class: 'row-inline' },
         el('button', { class: 'btn small', type: 'button', text: '다시 저장', onclick: () => toast(Game.save() ? '저장했습니다.' : '이번에도 저장하지 못했습니다.') }),
         el('button', { class: 'btn small', type: 'button', text: '진행 사본 내려받기', title: '지금 진행을 파일로 받아 둡니다',
-          onclick: () => saveFile(JSON.stringify(Game.state), `pixel-guild-save-d${Game.state.day}.json`) })));
+          onclick: () => saveFile(JSON.stringify(Game.state), `pixel-guild-save-d${Game.state.day}.json`) }))].filter(Boolean));
     document.body.classList.add('save-warn-on');
     root.style.setProperty('--save-warn-h', `${bar.offsetHeight}px`);
   }
@@ -2800,7 +2807,9 @@ const UI = (() => {
   function newGameNow() {
     Battle.stop();
     Game.clearSave();
-    if (Game.tabStale) return;   // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움)
+    // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움).
+    // Q115 검수 5: 원래 저장을 지키는 창이 떠 있던 동안 낡은 탭이 된 때는 알림이 잠금에 막혔다 — 여기서 다시 띄운다 (이미 떠 있으면 showStaleTab 이 그냥 돌아감)
+    if (Game.tabStale) { showStaleTab(); return; }
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
     Game.newGame(newMode);
     Game.emit();

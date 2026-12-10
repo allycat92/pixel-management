@@ -145,18 +145,31 @@ Object.assign(Game, {
   },
 
   // Q115: 대장 자료(CAPTAINS)에 없는 키의 s.captains 항목을 s.capOdd 로 옮긴다 (지우지 않고 원본 그대로 — 하루 판정의 null.ok·undefined.chapters 오류를 막는다).
+  // 검수 1: 이미 합류한 대장 단원(m.role 'captain')의 m.cap 이 자료에 없으면 대장 직업(CAPTAIN_CLASSES)을 읽는 곳마다 터져 날을 넘길 수 없다 —
+  // 그 단원은 대장 직업의 바탕 직업(m.cls) 그대로 일반 대원(role 'unit')으로 남기고, 옛 대장 표시는 m.capOdd 에 원본 그대로 둔다.
+  // 단장 자리는 비운다 (대원은 단장을 맡지 못한다 — company.js leaveCompany 와 같은 규칙). 정원을 넘는 대원은 뒤이은 normalizeCompanies 가 예비 인원으로.
   // 불러올 때(load) 한 번. 콘솔 한 줄과 일지 한 줄 (대장 이름·키는 적지 않는다). -> 옮긴 수
   capQuarantine() {
     const s = this.state;
     if (!s || !s.captains || typeof s.captains !== 'object') return 0;
     const bad = Object.keys(s.captains).filter((k) => !CAPTAINS[k]);
-    if (!bad.length) return 0;
-    s.capOdd = s.capOdd || {};
-    bad.forEach((k) => { s.capOdd[k] = s.captains[k]; delete s.captains[k]; });
+    const odd = (s.mercs || []).filter((m) => m && m.role === 'captain' && !(m.cap && CAPTAIN_CLASSES[m.cap] && CAPTAINS[m.cap]) && m.cls && CLASSES[m.cls]);
+    if (!bad.length && !odd.length) return 0;
+    if (bad.length) {
+      s.capOdd = s.capOdd || {};
+      bad.forEach((k) => { s.capOdd[k] = s.captains[k]; delete s.captains[k]; });
+    }
     if (s.capNext && !CAPTAINS[s.capNext]) delete s.capNext;
-    if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠: ${bad.join(', ')}`);
-    this.log(`저장에 이 게임에 없는 용병대장 기록 ${bad.length}건이 있어 따로 떼어 두었습니다. 나머지 진행은 그대로 이어 합니다.`, 'event');
-    return bad.length;
+    odd.forEach((m) => {
+      m.capOdd = { role: m.role, cap: m.cap, title: m.title, lookCap: m.look && m.look.cap };
+      m.role = 'unit';
+      delete m.cap; delete m.title;
+      if (m.look) delete m.look.cap;
+      (s.companies || []).forEach((c) => { if (c.leaderId === m.id) c.leaderId = null; });
+    });
+    if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠 · 일반 대원으로 남긴 대장 단원 ${odd.length}명`);
+    this.log(`저장에 이 게임에 없는 용병대장 기록이 있어 따로 떼어 두었습니다.${odd.length ? ` 그 기록의 대장이던 단원 ${odd.length}명은 대장 능력 없이 일반 대원으로 남고, 맡던 단장 자리는 비웁니다.` : ''} 나머지 진행은 그대로 이어 합니다.`, 'event');
+    return bad.length + odd.length;
   },
   captainState(key) { return this.state.captains[key]; },
   captainPhase(key) { return CAPTAIN_PHASES.find((ph) => ph.list.includes(key)); },
@@ -511,6 +524,11 @@ Object.assign(Game, {
   // r: 합류하는 대장의 성장·성향 굴림에 쓸 임무 난수열 (resolveMission 이 넘긴다, Q35)
   completeCaptainChapter(story, r) {
     const s = this.state, C = CAPTAINS[story.key], cs = s.captains[story.key];
+    // Q115 (검수 2): 대장 자료에 없는 키의 영입 의뢰 (손상·옛 판의 저장) — 장을 넘길 대장이 없다. 보수·평판 정산은 이미 끝났다
+    if (!C || !C.chapters || !C.chapters[story.ch]) {
+      this.log('이 영입 의뢰의 용병대장 기록이 저장에 없어, 의뢰를 마쳤어도 합류로 이어지지 않습니다.', 'bad');
+      return;
+    }
     const ch = C.chapters[story.ch];
     // 출격 중에 맞수 합류로 떠났다 (Q58): 이겨도 장을 넘기지 않고 합류하지 않는다 (보수·평판 정산은 이미 끝났다)
     if (!cs || cs.status === 'lost' || cs.status === 'joined') {
