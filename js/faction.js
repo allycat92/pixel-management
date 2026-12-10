@@ -226,7 +226,13 @@ Object.assign(Game, {
     this.ownIdx = { prov: s.provinces, by, reach: {}, front: {} };
     return this.ownIdx;
   },
-  setOwner(p, f) { this.state.provinces[p].owner = f; this.ownIdx = null; },
+  // 길드가 공략전으로 넘긴 수도의 기록 (s.guildCaps — js/contract.js applyContractEffects 가 넘긴 뒤에 적는다): 그 수도의 주인이 어떤 길로든 다시 바뀌면
+  // (빼앗김·반란·재앙·붕괴) 지난 기록은 무효 — 「해방」의 원인 글이 옛 공략을 길드 몫으로 적지 않게 (js/faction.js liberationEnding)
+  setOwner(p, f) {
+    const pr = this.state.provinces[p], gc = this.state.guildCaps;
+    if (gc && pr.owner !== f) Object.keys(gc).forEach((k) => { if (CAPITALS[k] === p) delete gc[k]; });
+    pr.owner = f; this.ownIdx = null;
+  },
   provincesOf(f) { return this.ownerIndex().by[f] || []; },
   // 세력의 시작 영지 수 (세계 정의의 주인 그대로)
   startProvinces(f) {
@@ -260,7 +266,8 @@ Object.assign(Game, {
   isCapital(p) { return Object.entries(CAPITALS).some(([f, c]) => c === p && this.owner(p) === f); },
   // 패권국의 수도는 길드가 개입하거나 재앙이 쳐들어오지 않는 한 함락되지 않는다
   // 세계 2: 반란 중에는 그 패권의 수도 보호가 반군과 패권의 전쟁 상대에게 풀린다 (capitalOpenTo, rules.rebellion)
-  // 세계 2 전면전: 제패한 세력의 수도도 같은 보호를 받는다 — 길드 공략전으로만 떨어진다 (rules.conquest, 「해방」)
+  // 세계 2 전면전: 제패한 세력의 수도도 같은 보호를 받는다 — 길드 공략전(js/contract.js twCapitalCheck 가 게시판에 보장), 또는 보호가 풀린 상대(반란 중의 반군·
+  // 그 세력의 전쟁 상대 — capitalOpenTo, 재앙)에게 떨어진다. 어느 쪽이든 그 수도가 떨어지면 「해방」 (rules.conquest, totalWarCheck — 주인 결정 2026-12-10 「다른 세력도」)
   isGuardedCapital(p, attacker) { return this.isCapital(p) && (FACTIONS[this.owner(p)].hegemon || this.totalWarFoe(this.owner(p))) && !this.isCalamity(attacker) && !this.capitalOpenTo(p, attacker); },
   // 길드가 낀 결전(공략전 승리·방어전 패배)도 패권국 수도는 장악도 40 초과면 함락되지 않고 장악도만 -40 (양쪽 같은 규칙)
   // 세계 2: 명소의 수도 함락선 (capitalFallAt — 맹약의 불을 쥔 왕도는 30 이하에서 떨어진다)
@@ -1289,6 +1296,8 @@ Object.assign(Game, {
       if (!s.over) this.tbHoldNews(tb, cl);
     }
     if (s.totalWar && s.totalWar.f === f && s.totalWar.day >= tb.day) return 'totalwar';
+    // 「바로 해방」 (주인 결정 2026-12-10): 45곳 + 적대였지만 이미 수도를 잃어 전면전 대신 해방으로 끝났다 — 전면전 갈래와 같은 결판
+    if (s.ending && s.ending.key === 'liberation' && s.ending.early && s.ending.f === f) return 'totalwar';
     if (s.ending && s.ending.key === 'conquest' && s.ending.f === f) return 'conquest';
     // 멸망: 사건을 이어 갈 세력이 없다. 단 반란으로 미뤄 둔 그 세력의 큰 봉인이 걸려 있으면 (deferredSealBreaks — 지금 재앙이 토벌되는 날 깨진다)
     // 그 봉인 붕괴가 결판 (a) 이다: 열어 둔다 (주인 결정 2026-12-02 5 「미뤄 둔 봉인은 다음 결판이 그대로 센다」)
@@ -2068,7 +2077,12 @@ Object.assign(Game, {
     let top = null, n = 0;
     this.aliveFactions().forEach((f) => { const k = this.provincesOf(f).length; if (k > n) { n = k; top = f; } });
     if (!top || n < C.at) return false;
-    if (this.guildHostile(top)) { this.startTotalWar(top); return false; }
+    if (this.guildHostile(top)) {
+      // 「바로 해방」 (주인 결정 2026-12-10): 전면전이 열릴 날 그 세력이 이미 제 수도를 잃었으면 전면전 알림 없이 그날 바로 해방
+      if (CAPITALS[top] && this.owner(CAPITALS[top]) !== top) { this.liberationEnding(top, { early: true, n }); return true; }
+      this.startTotalWar(top);
+      return false;
+    }
     this.endGame('conquest', { f: top, tier: this.standingTier(top), vars: { f: FACTIONS[top].name, n } });
     return true;
   },
@@ -2131,6 +2145,8 @@ Object.assign(Game, {
     allies.forEach((g) => {
       if (!this.atWar(g, f)) s.wars.push({ a: g, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), total: true });
     });
+    // 공략 보장 (js/contract.js twCapitalCheck): 재앙이 깨어날 때 결전 카드는 모두 내려갔으므로 (riseCalamity) 다시 붙은 날 바로 한 장 — 쿨다운을 기다리지 않는다
+    tw.capBusy = false; tw.capNext = s.day;
     this.totalWarNews('resume', tw);
   },
   // 전면전의 결판: 그 세력의 수도가 떨어지면 「해방」, 그 세력이 영지 60% 이상이거나 길드 본거지를 쥐면 「패권의 시대」 (패배)
@@ -2140,8 +2156,7 @@ Object.assign(Game, {
     const end = (how) => { tw.end = how; tw.endDay = s.day; };
     if (this.isDestroyed(f) || this.owner(CAPITALS[f]) !== f) {
       end('liberation');
-      const by = this.owner(CAPITALS[f]);
-      this.endGame('liberation', { f, cause: tw.guildTook ? 'guild' : 'other', vars: { f: F.name, cap: PROVINCES[CAPITALS[f]].name, by: FACTIONS[by].name } });
+      this.liberationEnding(f, { guild: !!tw.guildTook });
       return true;
     }
     const n = this.provincesOf(f).length, home = homeProvince();
@@ -2152,6 +2167,21 @@ Object.assign(Game, {
       return true;
     }
     return false;
+  },
+  // 「해방」 엔딩 (전면전의 결판 totalWarCheck, 또는 전면전이 열릴 날 이미 수도를 잃은 「바로 해방」 — opt.early, 주인 결정 2026-12-10).
+  // cause: guild = 지금 그 수도를 쥔 세력에게 길드가 공략전으로 넘겨 주었다 (s.guildCaps — 전면전 안팎의 공략전 모두, 그 뒤 주인이 다시 바뀌지 않았을 때만.
+  // tw.guildTook 은 그 날짜 기록일 뿐 원인을 정하지 않는다: 길드가 넘긴 수도를 그 세력이 되찾고 다른 세력이 다시 차지하면 other. s.guildCaps 가 아예 없는 옛 저장만 opt.guild),
+  // other = 다른 세력이 차지했다. head (첫 문장): early | coalition (반패권 연합 = 일반 세력이 쥠) | fell (반군·재앙처럼 연합 밖의 주체). 옛 저장의 기록은 head 없음 = coalition
+  liberationEnding(f, opt = {}) {
+    const s = this.state, F = FACTIONS[f], cap = CAPITALS[f], by = this.owner(cap);
+    const rec = (s.guildCaps || {})[f];
+    const mine = rec && rec.by === by ? rec : null;
+    const guild = !!mine || (!!opt.guild && !s.guildCaps);
+    const head = opt.early ? 'early' : FACTION_KEYS.includes(by) && by !== f ? 'coalition' : 'fell';
+    const vars = { f: F.name, cap: PROVINCES[cap].name, by: FACTIONS[by].name };
+    if (opt.early) vars.n = opt.n;
+    if (mine) vars.took = mine.day;
+    this.endGame('liberation', { f, cause: guild ? 'guild' : 'other', head, ...(opt.early ? { early: true } : {}), by, vars });
   },
   // 재앙 격파 = 구원 엔딩 (답 19). 게임이 끝난다 (주인 결정 2026-12-02 「끝내기」 — 반란으로 미룬 봉인 깨짐이 걸린 날은 defeatCalamity 가 부르지 않는다)
   // 갈래: 재앙이 물러간 뒤 영지가 가장 많은 세력 × 그 세력과 길드의 평판
@@ -2180,7 +2210,12 @@ Object.assign(Game, {
     const S = WORLD.endings[r.key];
     if (!S) return { title: r.key, banner: r.key, lines: [], foot: '', good: false, cont: false };
     const vars = { ...r.vars, guild: this.state.guildName };
-    if (S.causes && r.cause) vars.cause = this.fillText(S.causes[r.cause], vars);
+    // 해방의 첫 문장 (heads — 옛 저장의 기록은 head 가 없어 coalition), 「바로 해방」의 원인은 <cause>Early 글, 연합 밖의 함락(fell)은 <cause>Fell 글이 있으면 그것
+    if (S.heads) vars.head = this.fillText(S.heads[r.head] || S.heads.coalition, vars);
+    if (S.causes && r.cause) {
+      const alt = r.early ? `${r.cause}Early` : r.head === 'fell' ? `${r.cause}Fell` : null;
+      vars.cause = this.fillText(S.causes[alt && S.causes[alt] ? alt : r.cause], vars);
+    }
     const br = S.branches && r.f ? S.branches[r.f] : null;
     const lines = S.lines.map((l) => this.fillText(l, vars));
     if (br) lines.push(this.fillText(br.line, vars));
@@ -2267,6 +2302,7 @@ Object.assign(Game, {
     // 아무도 맡지 않은 결전은 국력대로 결판
     const seen = new Set();
     s.contracts.filter((c) => c.campaign && c.expires < s.day).forEach((c) => {
+      if (c.campaign.twCap) return;   // 전면전 공략 보장 카드 (twCapitalCheck): 길드 몫의 의뢰라 내려가도 세력끼리 결판내지 않는다
       if (seen.has(c.campaign.id)) return;
       seen.add(c.campaign.id);
       this.autoResolveCampaign(c.campaign, c.province);

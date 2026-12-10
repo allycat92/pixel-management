@@ -1070,7 +1070,7 @@
     const s = Game.state, tw = s.totalWar;
     if (!tw || tw.end) return null;
     const F = FACTIONS[tw.f];
-    return el('span', { class: 'chip bad', title: `이기면 「해방」: ${PROVINCES[CAPITALS[tw.f]].name}${josa(PROVINCES[CAPITALS[tw.f]].name, '을', '를')} 길드 공략전으로 점령. 지면 「패권의 시대」: ${F.short}${josa(F.short, '이', '가')} 영지 ${Game.totalWarLose()}곳 또는 길드 본거지 점령` },
+    return el('span', { class: 'chip bad', title: `이기면 「해방」: ${PROVINCES[CAPITALS[tw.f]].name}${josa(PROVINCES[CAPITALS[tw.f]].name, '을', '를')} 길드 공략전으로 점령 (다른 세력이 먼저 차지해도 해방). 지면 「패권의 시대」: ${F.short}${josa(F.short, '이', '가')} 영지 ${Game.totalWarLose()}곳 또는 길드 본거지 점령` },
       factionFlag(tw.f, 1), ` 전면전: ${F.short} ${tw.paused ? '(재앙과 싸우는 동안 멈춤)' : `(${s.day - tw.day + 1}일째 · 영지 ${Game.provincesOf(tw.f).length}/${Game.totalWarLose()})`}`);
   }
   // 세계 2 봉인의 속삭임 (M6, js/faction.js): 강해진 세력, 국력 배율, 날수, 영지 / 제패 문턱, 남은 영웅. 「배신자 길드」 표시
@@ -1097,7 +1097,7 @@
     let top = null, n = 0;
     Game.aliveFactions().forEach((f) => { const k = Game.provincesOf(f).length; if (k > n) { n = k; top = f; } });
     if (!top || n < C.at * 2 / 3) return null;
-    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `영지 ${C.at}곳: 제패 결말. 그 세력과 평판이 ${C.hostileAt} 이하이거나 배신자로 낙인찍혔다면 전면전.` },
+    return el('span', { class: `chip ${n >= C.at - 5 ? 'bad' : 'warn'}`, title: `영지 ${C.at}곳: 제패 결말. 그 세력과 평판이 ${C.hostileAt} 이하이거나 배신자로 낙인찍혔다면 전면전 (그때 그 세력이 수도를 잃은 상태면 바로 「해방」).` },
       factionFlag(top, 1), ` 제패까지: ${FACTIONS[top].short} ${n}/${C.at}`);
   }
   function sealPanelV2() {

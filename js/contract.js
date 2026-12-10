@@ -15,6 +15,8 @@ const KINGS_SIZE = 20;   // 최종 결전 사천왕 (paceRule 4): 4 × 5 를 다
 const SPONSOR_OPEN_DAY = 150;
 const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
 const SPONSOR_BANDS = [3, 2, 1];
+// 전면전 공략 보장 (Game.twCapitalCheck, 주인 결정 2026-12-10): 선포한 날부터 first 일 뒤 첫 카드, 카드가 내려간 뒤 cooldown 일 뒤 다시 (보수·★은 보통 결전 카드 그대로)
+const TW_CAP = { first: 0, cooldown: 3 };
 // 후반 보수 시범 (GPT D3 경제 시범안, 2026-12-02): 전투 모드만, from 일부터 일반 의뢰(게시판)·결전의 금화 × mul — 게시할 때 굳힌다 (카드에 보이는 값이 곧 받는 값).
 // 명성·급료·대여료·이야기/대장 이야기/보스/최종 결전·명소·속삭임·재해 토벌·구호·후원 작전 비용은 그대로, 굴림 모드는 그대로. P3 뒤 다시 잰다
 const LATE_PAY = { from: 60, mul: 0.95, battleOnly: true };
@@ -449,14 +451,12 @@ Object.assign(Game, {
     const fronts = this.reachable(attacker, defender);
     if (!fronts.length) return;
     let p = this.pressTarget(attacker, w, fronts); // 공세 쪽이 누르고 있는 집중 전선에서
-    // 전면전: 연합 쪽 결전은 capitalFocus 확률로 그 세력의 수도에서 (닿을 때만) — 「해방」은 길드 공략전으로 수도를 점거하는 것
+    // 전면전: 연합 쪽 결전은 capitalFocus 확률로 그 세력의 수도에서 (닿을 때만). 이와 별도로 그 수도의 길드 공략전 카드는 twCapitalCheck 가 보장한다
     if (w.total && this.totalWarFoe(defender) && fronts.includes(CAPITALS[defender]) && Math.random() < WORLD.rules.conquest.capitalFocus) p = CAPITALS[defender];
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
-    const T = WORLD.tuning;
-    const late = this.lateGame() ? T.lateCampaignLevel ?? 3 : 0;   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
-    const level = clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
+    const level = this.campaignLevel(p);   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
     cp.slots = level >= 7 ? 3 : 2;
     // 결전 무게 (paceRule 5, 주인 12-05): 적 편에 특수 유닛, 등급 A 전(수도 결전은 S 전)에는 부대 하나로 지원만 (아군 특수 유닛이 주도 — js/muster.js champApply)
     if (this.warPace && this.warPace()) {
@@ -469,21 +469,75 @@ Object.assign(Game, {
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
       if (!this.willHire(issuer)) return;
-      const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), reqSize: cp.slots * 3 + 1, days: 4 });
-      c.req = Math.round(c.req * 1.05);
-      c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (기본 1.8)
-      this.latePay(c);
-      c.rep = c.rep * 2;
-      c.expires = s.day + 5;
-      c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${cp.capital ? '수도 ' : ''}${side === 'attack' ? '공략전' : '방어전'}${cp.champ && !cp.lead ? ' (지원)' : ''}`;
-      c.campaign = { ...cp, side };
-      this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
-      s.contracts.unshift(c);
+      s.contracts.unshift(this.campaignCard(cp, p, side, issuer, target, level));
       offered++;
     });
     if (offered) {
       this.log(`⚔ 대규모 결전 임박: 「${PROVINCES[p].name}」에서 ${FACTIONS[attacker].name}${josa(FACTIONS[attacker].name, '과', '와')} ${FACTIONS[defender].name}${josa(FACTIONS[defender].name, '이', '가')} 맞붙습니다. 양측이 용병단을 모집합니다! (5일 내 결정)`, 'event');
     }
+  },
+
+  // 결전 카드 한 장 (offerCampaign 의 양쪽, 전면전 공략 보장 twCapitalCheck). 굴림은 makeContract 안의 Math.random 그대로
+  campaignCard(cp, p, side, issuer, target, level) {
+    const s = this.state, T = WORLD.tuning;
+    const c = this.makeContract({ province: p, issuer, target, type: 'battle', level, size: this.campaignSize(cp.slots), reqSize: cp.slots * 3 + 1, days: 4 });
+    c.req = Math.round(c.req * 1.05);
+    c.reward = Math.round(c.reward * (T.campaignPay ?? 1.8));   // 결전 보수 배율 (기본 1.8)
+    this.latePay(c);
+    c.rep = c.rep * 2;
+    c.expires = s.day + 5;
+    c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${cp.capital ? '수도 ' : ''}${side === 'attack' ? '공략전' : '방어전'}${cp.champ && !cp.lead ? ' (지원)' : ''}`;
+    c.campaign = { ...cp, side };
+    this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
+    return c;
+  },
+  // 결전 난이도 (★): 영지 단계의 기본 ★ 과 길드 등급 + 2 중 큰 쪽, 재앙이 깨어난 뒤 +lateCampaignLevel
+  campaignLevel(p) {
+    const late = this.lateGame() ? WORLD.tuning.lateCampaignLevel ?? 3 : 0;
+    return clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
+  },
+
+  // ───────── 전면전 공략 보장 (주인 결정 2026-12-10 「공략 보장」) ─────────
+  // 전면전이 살아 있고 재앙으로 멈추지 않은 동안, 그 세력 수도의 길드 공략전 카드(반패권 연합 세력이 의뢰주)가 게시판에 오르게 한다:
+  // 선포한 날(TW_CAP.first 일 뒤) 한 장, 그 카드가 내려간 뒤(실패·만료·이겼지만 수도가 버팀)에는 TW_CAP.cooldown 일 뒤 다시.
+  // 그 수도의 길드 공략전 카드가 이미 있거나(연합 결전의 capitalFocus 카드 포함) 그 공략전에 출격 중이면 새로 두지 않는다.
+  // 카드는 보통 결전 카드와 같은 규칙(★·보수·인원·5일 기한, 길드 등급이 닿는 수도만)이고, 맡지 않고 내려가도 세력끼리 결판내지 않는다 (campaign.twCap — js/faction.js worldDaily).
+  // 내용은 날·세력으로 정한 난수열로 만든다 (sponsorCard 와 같이 세계 난수 Math.random 을 쓰지 않는다). 새 칸(tw.capNext·tw.capBusy)이 없는 옛 저장은 다음 날 바로 한 장
+  twCapitalCheck() {
+    const s = this.state, tw = s.totalWar;
+    if (!tw || tw.end || tw.paused || s.calamity || s.over) return;
+    const f = tw.f, cap = CAPITALS[f];
+    if (!cap || this.owner(cap) !== f) return;
+    const mine = (c) => c.campaign && c.campaign.side === 'attack' && c.target === f && c.province === cap;
+    if (s.contracts.some((c) => mine(c) && c.expires >= s.day) || s.missions.some((mi) => mine(mi.contract))) { tw.capBusy = true; return; }
+    if (tw.capBusy) { tw.capBusy = false; tw.capNext = s.day + TW_CAP.cooldown; }
+    if (s.day < (tw.capNext ?? tw.day + TW_CAP.first)) return;
+    // 보통 결전 카드와 같은 닿음 규칙 (offerCampaign): 길드 등급이 그 수도의 결전에 닿기 전에는 카드를 두지 않고, 닿는 날 바로 한 장 (날마다 다시 본다)
+    if (PROVINCES[cap].tier > this.rankIndex() + 1 || this.rankIndex() < 1) return;
+    // 의뢰주: 그 세력과 전면전 중이고 길드에 일을 맡기는 연합 세력 — 수도에 닿는 세력 먼저, 그다음 길드 평판·국력 순 (난수 없음)
+    const reach = (g) => (this.reachable(g, f).includes(cap) ? 1 : 0);
+    const issuer = this.aliveFactions().filter((g) => g !== f && !FACTIONS[g].neutral && this.willHire(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total)
+      .sort((a, b) => reach(b) - reach(a) || this.standing(b) - this.standing(a) || this.strength(b) - this.strength(a) || FACTION_KEYS.indexOf(a) - FACTION_KEYS.indexOf(b))[0];
+    if (!issuer) return;   // 연합 세력이 모두 길드와 거래를 끊었다 (평판) — 거래가 열리는 날 바로 다시 본다
+    const fk = Object.keys(FACTIONS);
+    const world = Math.random;
+    Math.random = Stats.rng(Stats.mix(s.salt || 1, s.day, fk.indexOf(f) + 1, fk.indexOf(issuer) + 1, PROVINCE_KEYS.indexOf(cap) + 1, 0x747763));
+    let c;
+    try {
+      const cp = { id: s.nextId++, attacker: issuer, defender: f, slots: 2, twCap: true };
+      const level = this.campaignLevel(cap);
+      cp.slots = level >= 7 ? 3 : 2;
+      if (this.warPace && this.warPace()) {   // 결전 무게 (paceRule 5): offerCampaign 과 같다
+        cp.champ = true;
+        cp.capital = true;
+        cp.lead = this.rankIndex() >= RANKS.findIndex((x) => x.name === 'S');
+        if (!cp.lead) cp.slots = 1;
+      }
+      c = this.campaignCard(cp, cap, 'attack', issuer, f, level);
+    } finally { Math.random = world; }
+    s.contracts.unshift(c);
+    tw.capBusy = true;
+    this.log(`⚔ ${WORLD.totalWar.prefix}${FACTIONS[issuer].name}${josa(FACTIONS[issuer].name, '이', '가')} 「${PROVINCES[cap].name}」 공략전에 나설 용병을 찾습니다. (${c.expires - s.day}일 내 결정)`, 'event');
   },
 
   // ───────── 전력 계산 ─────────
@@ -1054,6 +1108,10 @@ Object.assign(Game, {
             this.transferProvince(p, c.issuer);
             // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
             if (this.totalWarFoe(c.target) && p === CAPITALS[c.target]) this.state.totalWar.guildTook = this.state.day;
+            // 전면전 밖의 공략전도 누구의 수도를 언제 누구에게 넘겼는지 적는다 (주인 결정 2026-12-10 「바로 해방」 — 전면전이 열릴 날 이미 잃은 수도가
+            // 길드의 공략으로 넘어간 것이면 해방 글이 그것을 말한다, js/faction.js liberationEnding). 그 수도의 주인이 다시 바뀌면 setOwner 가 지운다
+            const home = Object.keys(CAPITALS).find((f) => CAPITALS[f] === p);
+            if (home && this.owner(p) === c.issuer) (this.state.guildCaps = this.state.guildCaps || {})[home] = { day: this.state.day, by: c.issuer };
           }
         }
       }

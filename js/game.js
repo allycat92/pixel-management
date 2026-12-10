@@ -1527,6 +1527,7 @@ const Game = {
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
     this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
+    this.twCapitalCheck();   // 전면전: 그 세력 수도의 길드 공략전 카드 보장 (주인 결정 2026-12-10, js/contract.js)
 
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
     if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다

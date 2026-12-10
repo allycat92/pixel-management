@@ -2,7 +2,7 @@
 // 엔딩 시험 장치 (대륙 에르덴 — 하나뿐인 세계) (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
-//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
+//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, totalwar-early, totalwar-fixed, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
 //             landmark-stale, near-board, history, hero-ch3, annihilation, annih-reload, kings-final (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
@@ -36,6 +36,12 @@
 //   captain-rumor (CR: 대장 영입 소문 → 지부, docs/plans/2026-12-09_captain_rumor_branch.md) 고정 굴림: 기본 봇 200일 두 판(기본판·스카우팅판) — 합류한 시기 대장은 모두
 //     조건 채움(ready) < 소문(rumor) < 연락(met) 순, 연락한 날 그 영지(또는 막힌 영지의 같은 지역)에 지부·본거지, 소문은 하루 하나, 소문 굴림·찾음·연락이
 //     Math.random 을 부르지 않음, 소문 전 대장 이름이 일지에 없음(부장으로 나간 대장 빼고), 같은 시드 두 번 같은 결과
+//   totalwar·totalwar-other·totalwar-calamity 는 전면전 공략 보장 (주인 결정 2026-12-10 「공략 보장」, js/contract.js twCapitalCheck)도 본다: 선포 뒤 TW_CAP.first 일 안에
+//     그 수도의 길드 공략전 카드, 전면전이 살아 있고 재앙으로 멈추지 않은 동안 카드·출격이 비는 날이 TW_CAP.cooldown 일을 넘지 않음, 멈춘 동안은 보장 카드 없음,
+//     해방의 첫 문장 (연합 세력이 쥐면 「반패권 연합의 손에」, 반군·재앙이면 중립 문장)
+//   totalwar-early (주인 결정 2026-12-10 「바로 해방」): 가장 큰 세력의 수도를 먼저 넘기고(짝수 판은 길드 공략전 승리, 홀수 판은 길드 없이) 적대·46곳으로 →
+//     전면전 알림 없이 그날 바로 해방, 길드가 넘겼으면 그 날과 주체를 해방 글이 말한다
+//   totalwar-fixed 고정 굴림: 보장 카드의 게시·출격·실패 뒤 쿨다운·기한 만료(세력 결판 없음)·재앙 멈춤·옛 저장, 반군·연합의 함락 글, 길드 기록 무효, 옛 해방 기록
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -46,7 +52,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout', 'captain-rumor'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'totalwar-early', 'totalwar-fixed', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout', 'captain-rumor'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -118,7 +124,49 @@ function loanLeak(G, f) {
 }
 const textsOf = (G) => G.state.pendingReports.map((r) => [r.text, ...(r.lines || []).map((l) => l[1]), r.foot].filter(Boolean).join(' ')).join(' | ');
 
-// 시나리오: { policy, onDay(G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
+// 전면전 공략 보장 (주인 결정 2026-12-10 「공략 보장」, js/contract.js twCapitalCheck · TW_CAP) 의 관찰: 봇이 움직이기 전(onDay) 게시판·출격을 본다.
+// 그 수도의 길드 공략전 카드(capitalFocus 결전 포함)가 게시판에 있거나 그 공략전에 출격 중이면 「차 있음」. 전면전이 살아 있고 재앙으로 멈추지 않은 동안
+// 비어 있는 날이 TW_CAP.cooldown 일을 넘으면 늦음 (첫 카드는 선포일 + TW_CAP.first 안). 실패·대실패 귀환(onReport) 뒤 다시 찬 것을 따로 센다
+function twCapWatch(G, ctx, st) {
+  const s = G.state, tw = s.totalWar;
+  if (!tw || tw.end || s.over) return;
+  const g = st.twc = st.twc || { first: null, gap: null, late: [], reposts: 0, afterFail: 0, failAt: null, pausedBy: null, ids: [] };
+  const TW = V(ctx, 'TW_CAP'), cap = V(ctx, 'CAPITALS')[tw.f];
+  const mine = (c) => c.campaign && c.campaign.side === 'attack' && c.target === tw.f && c.province === cap;
+  s.contracts.forEach((c) => { if (mine(c) && c.campaign.twCap && !g.ids.includes(c.id)) g.ids.push(c.id); });
+  const busy = s.contracts.some((c) => mine(c) && c.expires >= s.day) || s.missions.some((mi) => mine(mi.contract));
+  if (busy && g.first == null) g.first = s.day;
+  if (tw.paused || s.calamity) { if (g.first == null && g.pausedBy == null) g.pausedBy = s.day; g.gap = null; return; }
+  // 보통 결전 카드의 닿음 규칙 (offerCampaign): 길드 등급이 그 수도에 닿기 전에는 보장도 기다린다
+  const gated = V(ctx, 'PROVINCES')[cap].tier > G.rankIndex() + 1 || G.rankIndex() < 1;
+  if (!busy && gated) { if (g.first == null && g.gatedBy == null) g.gatedBy = s.day; g.gated = (g.gated || 0) + 1; g.gap = null; return; }
+  if (busy) {
+    if (g.gap != null) { g.reposts++; if (g.failAt != null && g.failAt >= g.gap) g.afterFail++; }
+    g.gap = null;
+    return;
+  }
+  if (g.gap == null) g.gap = s.day;
+  const due = g.first == null ? tw.day + TW.first : g.gap + TW.cooldown;
+  if (s.day > due && !g.late.some((x) => x[0] === g.gap)) g.late.push([g.gap, s.day]);
+}
+function twCapReport(r, G, st) {
+  const q = r.quest, tw = G.state.totalWar;
+  if (tw && q && q.campaign && q.campaign.side === 'attack' && q.target === tw.f && !['great', 'success'].includes(r.outcome)) (st.twc = st.twc || {}).failAt = G.state.day;
+}
+// 전면전 시나리오의 공략 보장 검사 (after 에서): 선포 → 첫 카드가 창 안 (재앙으로 먼저 멈춘 판은 빼고), 빈 날이 쿨다운을 넘지 않음
+const twTotals = { decl: 0, posted: 0, reposts: 0, afterFail: 0 };
+function twCapChecks(G, ctx, st, tw) {
+  const g = st.twc, TW = V(ctx, 'TW_CAP');
+  if (!tw || !g) return '';
+  const pausedFirst = g.pausedBy != null && g.pausedBy <= tw.day + TW.first;
+  const gatedFirst = g.gatedBy != null && g.gatedBy <= tw.day + TW.first;
+  check(g.first != null ? g.first - tw.day <= TW.first || gatedFirst : pausedFirst || gatedFirst, `total war: a guild capital-assault card within ${TW.first} days of the declaration (unless a calamity paused it first or the guild rank does not reach the capital yet)`, `first ${g.first} declared ${tw.day} paused ${g.pausedBy} gated ${g.gatedBy}`);
+  check(!g.late.length, `total war: the capital-assault card is back within ${TW.cooldown} days whenever the board ran empty (live, not paused)`, JSON.stringify(g.late));
+  twTotals.decl++; if (g.first != null) twTotals.posted++; twTotals.reposts += g.reposts; twTotals.afterFail += g.afterFail;
+  return ` card@${g.first ?? '-'} reposts=${g.reposts} afterFail=${g.afterFail}${g.gated ? ` gated=${g.gated}d` : ''}`;
+}
+
+// 시나리오: { policy, onDay(G, ctx, st), onReport(r, G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
 const S = {
   // 패권 섬멸전 (paceRule 5 판만, js/data.js HEGEMON_WAR): 61일째 왕국을 30곳으로 → 과팽창 days 일 뒤 섬멸전, 이어지는 동안 강화 없음,
   // 끝나면 진 패권이 멸망. 섬멸전에 든 패권이 몰리면 큰 봉인은 길드 준비를 기다리지 않는다 (sealNow). 판이 paceRule 5 가 아니면 skip
@@ -195,7 +243,9 @@ const S = {
         st.n = forceProvinces(G, ctx, st.f, 46);
       }
       if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); st.leak = loanLeak(G, s.totalWar.f); }
+      twCapWatch(G, ctx, st);
     },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st) {
       const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, st.but ? 'totalwar-other' : 'totalwar');
       if (sk) return sk;
@@ -207,12 +257,25 @@ const S = {
       if (tw.exile) check(st.homeHops === 0 && V(ctx, 'homeProvince()') === tw.exile.to && G.state.home === tw.exile.to, 'exile moved WORLD home (HOPS 0 at the new home)');
       check(!G.willHire(st.f) || !!tw.end, 'hegemon refuses to hire during total war');
       check(st.leak === false, 'no loans (re)issued by the total-war foe even at standing 100 (Q41)', String(st.leak));
-      return `${tw.f} start@${tw.day} ${tw.exile ? `exile ${tw.exile.from}->${tw.exile.to} ` : ''}end=${tw.end || 'running'}${tw.endDay ? `@${tw.endDay}` : ''} ending=${s.ending ? s.ending.key : '-'} n=${G.provincesOf(tw.f).length}`;
+      // 해방의 첫 문장: 연합 세력(일반 세력)이 쥐면 「반패권 연합의 손에」, 반군·재앙이면 그 문장을 쓰지 않는다 (주인 결정 2026-12-10)
+      const e = s.ending;
+      if (e && e.key === 'liberation') {
+        const coal = V(ctx, 'FACTION_KEYS').includes(e.by), first = G.endingView(e).lines[0];
+        check(e.head === (coal ? 'coalition' : 'fell') && first.includes('반패권 연합') === coal, 'liberation first sentence names the coalition only when a coalition member holds the capital', `${e.by} ${e.head}: ${first}`);
+        // 원인: 길드가 공략전으로 넘긴 기록(s.guildCaps)이 지금 그 수도를 쥔 세력의 것일 때만 guild (tw.guildTook 만으로는 정하지 않는다 — 되찾긴 뒤 다른 세력이 차지하면 other)
+        const rec = (s.guildCaps || {})[tw.f];
+        check((e.cause === 'guild') === !!(rec && rec.by === e.by), 'liberation cause guild exactly when the guild assault handed the capital to its current holder', `${e.cause} took=${tw.guildTook} rec=${JSON.stringify(rec)} by=${e.by}`);
+        if (tw.guildTook && rec && rec.by === e.by) check(rec.day === tw.guildTook, 'guild record day matches tw.guildTook', `${rec.day} ${tw.guildTook}`);
+        if (e.cause === 'other') check(!/뒤를 따랐/.test(first) || coal, 'a fall to a non-coalition power does not say the guild followed it', first);
+      }
+      const cards = twCapChecks(G, ctx, st, tw);
+      return `${tw.f} start@${tw.day} ${tw.exile ? `exile ${tw.exile.from}->${tw.exile.to} ` : ''}end=${tw.end || 'running'}${tw.endDay ? `@${tw.endDay}` : ''} ending=${s.ending ? s.ending.key : '-'}${s.ending && s.ending.key === 'liberation' ? `/${s.ending.cause}/${s.ending.head}` : ''} n=${G.provincesOf(tw.f).length}${cards}`;
     },
   },
   // 왕국이 아닌 가장 큰 세력과의 전면전: 길드 본거지(왕도)가 그 땅이 아니라 망명 없이
   'totalwar-other': {
     onDay(G, ctx, st) { st.but = 'crown'; S.totalwar.onDay(G, ctx, st); },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st, r) { const line = S.totalwar.after(G, ctx, st, r); check(!(G.state.totalWars || [])[0] || !G.state.totalWars[0].exile, 'no exile when the guild home is outside its land'); return line; },
   },
   // 전면전 열흘 뒤 큰 봉인 수호 세력 하나를 억지로 몰아 재앙을 깨운다 → 전면전 멈춤 → 재앙이 사라지면 다시 붙거나 연합 해산
@@ -229,20 +292,64 @@ const S = {
           G.riseCalamity(seal.holds, ctx.Math.random, { seal, by: seal.keepers[0] });   // the seeded game RNG (host Math.random made this scenario differ run to run)
           st.cal = s.calamity; st.pausedOk = !!(s.totalWar.paused) && !s.wars.some((w) => w.total);
           st.leakPaused = loanLeak(G, st.f);
+          st.boardPaused = s.contracts.some((c) => c.campaign && c.campaign.twCap);
         }
       }
+      if (st.raised && s.totalWar && s.totalWar.paused && !s.totalWar.end && s.contracts.some((c) => c.campaign && c.campaign.twCap)) st.boardPaused = true;
     },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st) {
       const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, 'totalwar-calamity');
       if (sk) return sk;
       if (!tw) { check(false, 'total war started'); return 'none'; }
       if (st.raised) check(st.pausedOk, 'calamity pauses the total war (no total wars left)');
       if (st.raised) check(st.leakPaused === false, 'no loans from the total-war foe while the war is paused by a calamity (Q41)', String(st.leakPaused));
+      if (st.raised) check(!st.boardPaused, 'no guaranteed capital-assault card on the board while the total war is paused by a calamity', String(st.boardPaused));
+      const cards = twCapChecks(G, ctx, st, tw);
       const cl = (s.calamityLog || []).find((c) => c.key === st.cal);
       // 재앙 토벌은 보통 구원 엔딩으로 게임을 끝내므로 (2026-12-02) 다시 붙거나 흩어지는 것은 게임이 이어진 판에서만 본다
       if (cl && cl.end && cl.endDay < s.day && !s.calamity && !s.over) check(!tw.paused, 'total war resumed or ceased once the calamity was gone', JSON.stringify(tw));
       if (s.ending && s.ending.key === 'salvation') check(G.standingTier(tw.f) === 'hostile', 'salvation during a paused total war keeps the foe hostile in the branch tier');
-      return `${tw.f} start@${tw.day} raised=${st.cal || '-'}@${st.raised || '-'} calEnd=${cl && cl.end ? cl.endDay : '-'} tw.end=${tw.end || 'running'} ending=${s.ending ? s.ending.key : '-'}`;
+      return `${tw.f} start@${tw.day} raised=${st.cal || '-'}@${st.raised || '-'} calEnd=${cl && cl.end ? cl.endDay : '-'} tw.end=${tw.end || 'running'} ending=${s.ending ? s.ending.key : '-'}${cards}`;
+    },
+  },
+  // 「바로 해방」 (주인 결정 2026-12-10): 가장 큰 세력의 수도를 먼저 다른 세력에게 넘기고(짝수 판: 길드 공략전 승리로 — applyContractEffects,
+  // 홀수 판: 길드 없이 transferProvince) 적대 + 46곳으로 → 전면전 알림 없이 판정하는 그날 바로 해방. 길드가 넘겼으면 그 공략의 날과 주체를 해방 글이 말한다
+  'totalwar-early': {
+    onDay(G, ctx, st) {
+      const s = G.state;
+      if (st.done || s.day < FORCE_DAY || s.calamity) return;
+      st.done = s.day; st.f = largest(G);
+      const cap = V(ctx, 'CAPITALS')[st.f];
+      // 넘겨받을 세력: 그 수도에 닿는 일반 세력 가운데 영지가 가장 많은 쪽 (없으면 두 번째로 큰 세력)
+      const keys = V(ctx, 'FACTION_KEYS').filter((g) => g !== st.f && !G.isDestroyed(g) && G.provincesOf(g).length);
+      st.by = keys.filter((g) => G.reachable(g, st.f).includes(cap)).sort((a, b) => G.provincesOf(b).length - G.provincesOf(a).length)[0] || largest(G, st.f);
+      if (!G.atWar(st.by, st.f)) s.wars.push({ a: st.by, b: st.f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 });
+      s.provinces[cap].control = 10;
+      if (st.guild) {
+        const report = { standing: [], control: [], notes: [] };
+        G.applyContractEffects({ type: 'battle', cat: 'war', province: cap, issuer: st.by, target: st.f, campaign: { id: -1, side: 'attack', attacker: st.by, defender: st.f, slots: 2 } }, 'success', report);
+      } else G.transferProvince(cap, st.by);
+      st.took = G.owner(cap) === st.by ? s.day : null;
+      st.rec = JSON.stringify((s.guildCaps || {})[st.f] || null);
+      setStanding(G, st.f, -90);
+      st.n = forceProvinces(G, ctx, st.f, 46);
+    },
+    after(G, ctx, st) {
+      const s = G.state, e = s.ending, sk = notForced(G, st, 'totalwar-early');
+      if (sk) return sk;
+      if (!check(st.took, 'the capital changed hands before the 45-province check', `${st.f} -> ${st.by}`)) return 'not taken';
+      check(st.guild ? st.rec === JSON.stringify({ day: st.took, by: st.by }) : st.rec === 'null', 'guild capital record only when the guild assault took it (s.guildCaps)', st.rec);
+      check(e && e.key === 'liberation' && e.f === st.f && e.early && e.day === st.done + 1, 'liberation on the very day the total war would have been declared', JSON.stringify(e && { key: e.key, f: e.f, day: e.day, early: e.early }));
+      check(!(s.totalWars || []).length && !s.totalWar, 'no total war opened');
+      check(!s.log.some((l) => /전면전/.test(l.text)), 'no total-war notice in the log');
+      if (e && e.key === 'liberation') {
+        const v = G.endingView(e), first = v.lines[0], FAC = V(ctx, 'FACTIONS');
+        check(e.cause === (st.guild ? 'guild' : 'other') && e.head === 'early', 'early liberation cause guild only when the guild did the assault', `${e.cause} ${e.head}`);
+        check(first.includes(FAC[st.by].name) && !first.includes('반패권 연합') && (st.guild ? first.includes(`${st.took}일째`) && first.includes('용병단') : !first.includes('용병단')),
+          'early liberation text names the holder (and the guild assault day when the guild took it)', first);
+      }
+      return e ? `${st.guild ? 'guild' : 'other'} ${st.f} cap->${st.by}@${st.took} ${e.key}/${e.cause || '-'}/${e.head || '-'} @${e.day}` : 'none';
     },
   },
   // 재앙을 치는 의뢰를 하나도 받지 않는다 → 어둠 (재앙이 영지 45곳)
@@ -979,6 +1086,211 @@ const U = {
   },
   // 섬멸전 저장 왕복 (GPT D24 C 선행 FIX, js/faction.js annihRelink): 시드 12, 100일 왕국 섬멸전 → 저장·불러오기 → 108일 영지를 줄여 수도 보호를 풀고
   // 교단이 수도를 쥐면 annihDaily 가 왕국을 무너뜨린다. 이력(s.annihs[0])의 종결·날·패자가 현재 기록과 같아야 한다. 저장하지 않은 대조군도 같은 결과
+  // 전면전 공략 보장·해방 글 (주인 결정 2026-12-10) 고정 굴림: 왕국을 46곳·적대로 몰아 전면전을 연 뒤
+  // ① 선포한 날 그 수도의 길드 공략전 카드 (세계 난수 없이, 연합 세력이 의뢰주, 보통 결전 카드와 같은 보수 규칙) → 출격 가능 → 실패 귀환 → 쿨다운 뒤 다시
+  // ② 맡지 않고 기한이 지나면 세력끼리 결판내지 않고(autoResolveCampaign 없음) 쿨다운 뒤 다시 ③ 재앙으로 멈춘 동안은 없음, 풀리면 다시 ④ 새 칸이 없는 옛 저장도 다음 판정에 바로
+  // ⑤ 반군이 수도를 차지 → 해방 other, 첫 문장에 「반패권 연합」 없음 ⑥ 연합 세력이 차지 → 「반패권 연합의 손에」 ⑦ 길드가 넘긴 수도를 그 세력이 되찾았다가
+  // 다른 세력이 다시 차지하면 길드 기록은 지워져 「바로 해방」도 other ⑧ head 가 없는 옛 해방 기록은 옛 첫 문장 그대로
+  'totalwar-fixed'() {
+    const out = [];
+    const setup = (seed) => {
+      const { G, ctx } = freshGame(mulberry(seed));
+      const s = G.state;
+      s.rep = 100000; s.day = 80; s.resolve = 'roll'; s.contracts = [];
+      setStanding(G, 'crown', -90);
+      forceProvinces(G, ctx, 'crown', 46);
+      return { G, ctx, s, cap: V(ctx, 'CAPITALS').crown, TW: V(ctx, 'TW_CAP') };
+    };
+    const mine = (s, cap) => (c) => c.campaign && c.campaign.side === 'attack' && c.target === 'crown' && c.province === cap;
+    {
+      const { G, ctx, s, cap, TW } = setup(31);
+      G.endingDaily();
+      const tw = s.totalWar;
+      if (!check(tw && tw.f === 'crown' && tw.day === 80 && !s.over, 'totalwar-fixed: total war opened on crown', JSON.stringify(tw))) return 'no total war';
+      let calls = 0; const r0 = ctx.Math.random; ctx.Math.random = () => { calls++; return r0(); };
+      G.twCapitalCheck();
+      ctx.Math.random = r0;
+      const A = s.contracts.find(mine(s, cap));
+      check(TW.first <= 3 && TW.cooldown >= 1, 'totalwar-fixed: TW_CAP window within a few days', JSON.stringify(TW));
+      check(A && A.campaign.twCap && s.day - tw.day <= TW.first && calls === 0, 'totalwar-fixed: card posted on the declaration day without world Math.random', `${A && A.title} calls=${calls}`);
+      if (!A) return 'no card';
+      const FK = V(ctx, 'FACTION_KEYS');
+      check(FK.includes(A.issuer) && A.issuer !== 'crown' && G.willHire(A.issuer) && (G.war(A.issuer, 'crown') || {}).total && A.expires === s.day + 5 && A.campaign.slots >= 1,
+        'totalwar-fixed: issuer is a coalition member that hires the guild, normal 5-day campaign card', `${A.issuer} exp ${A.expires}`);
+      // 보수: 보통 결전 카드(offerCampaign 과 같은 campaignCard)를 같은 ★·의뢰주·난수열로 다시 만들면 같은 카드 (보수를 올리지 않는다)
+      {
+        const St = V(ctx, 'Stats'), fk = Object.keys(V(ctx, 'FACTIONS')), PK = V(ctx, 'PROVINCE_KEYS');
+        ctx.Math.random = St.rng(St.mix(s.salt || 1, s.day, fk.indexOf('crown') + 1, fk.indexOf(A.issuer) + 1, PK.indexOf(cap) + 1, 0x747763));
+        const id = s.nextId, B = G.campaignCard({ ...A.campaign, side: undefined }, cap, 'attack', A.issuer, 'crown', A.level);
+        s.nextId = id; ctx.Math.random = r0;
+        check(A.reward === B.reward && A.req === B.req && A.rep === B.rep && A.size === B.size, 'totalwar-fixed: reward / req / rep are the normal campaign card rules', `${A.reward}/${B.reward} req ${A.req}/${B.req} rep ${A.rep}/${B.rep}`);
+      }
+      G.twCapitalCheck();
+      check(s.contracts.filter(mine(s, cap)).length === 1, 'totalwar-fixed: no second card while one is on the board');
+      // 출격 → 실패 귀환
+      const co = G.ownCompanies().find((c) => G.members(c).length && !c.missionId);
+      const n0 = s.missions.length;
+      G.dispatch(A.id, [{ companyId: co.id, memberIds: G.members(co).map((m) => m.id) }]);
+      const mi = s.missions.find((m) => m.contract.id === A.id);
+      check(s.missions.length === n0 + 1 && mi, 'totalwar-fixed: the card is dispatchable when posted (G.dispatch)');
+      if (!mi) return 'not dispatched';
+      s.day++; G.twCapitalCheck();
+      check(!s.contracts.some(mine(s, cap)), 'totalwar-fixed: no new card while the assault is out');
+      mi.chance = 0; delete mi.spec;
+      s.missions = s.missions.filter((m) => m !== mi);
+      G.resolveMission(mi);
+      const rep = s.pendingReports.find((r) => r.quest && r.quest.id === A.id);
+      check(rep && !['great', 'success'].includes(rep.outcome), 'totalwar-fixed: forced failure', rep && rep.outcome);
+      const fail = s.day, seen = [];
+      for (let d = 0; d <= TW.cooldown; d++) {
+        if (d) s.day++;
+        G.twCapitalCheck();
+        seen.push(s.contracts.some(mine(s, cap)) ? 1 : 0);
+      }
+      const B = s.contracts.find(mine(s, cap));
+      check(seen.join('') === `${'0'.repeat(TW.cooldown)}1` && B && B.id !== A.id && B.campaign.twCap, 'totalwar-fixed: re-posted exactly TW_CAP.cooldown days after the failed return', `${fail}: ${seen.join('')}`);
+      out.push(`post@${tw.day} fail@${fail} repost@${s.day}`);
+      // 맡지 않고 기한이 지남: 세력끼리 결판내지 않는다
+      let auto = 0; const ar = G.autoResolveCampaign;
+      G.autoResolveCampaign = function (cp, p) { if (cp.twCap) auto++; return ar.call(this, cp, p); };
+      s.day = B.expires + 1;
+      G.worldDaily();
+      G.autoResolveCampaign = ar;
+      check(!auto && !s.contracts.some((c) => c.id === B.id), 'totalwar-fixed: an expired guaranteed card leaves the board without a faction battle', `auto=${auto}`);
+      if (!s.over && s.totalWar === tw && !tw.end) {
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c));
+        const ex = s.day; seen.length = 0;
+        for (let d = 0; d <= TW.cooldown; d++) { if (d) s.day++; G.twCapitalCheck(); seen.push(s.contracts.some(mine(s, cap)) ? 1 : 0); }
+        check(seen.join('') === `${'0'.repeat(TW.cooldown)}1`, 'totalwar-fixed: re-posted TW_CAP.cooldown days after expiry', `${ex}: ${seen.join('')}`);
+        // 재앙으로 멈춘 동안은 없음
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c)); tw.capBusy = false; tw.capNext = s.day;
+        tw.paused = s.day;
+        for (let d = 0; d < 6; d++) { s.day++; G.twCapitalCheck(); }
+        check(!s.contracts.some(mine(s, cap)), 'totalwar-fixed: no card while the war is paused by a calamity');
+        tw.paused = null; G.twCapitalCheck();
+        check(s.contracts.some(mine(s, cap)), 'totalwar-fixed: card back as soon as the pause lifts');
+        // 옛 저장: tw.capNext·capBusy 없음 → 불러온 뒤 첫 판정에 바로 한 장
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c)); delete tw.capNext; delete tw.capBusy;
+        const store = new Map();
+        ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+        check(reload(G), 'totalwar-fixed: save / load round trip of an old-style total war');
+        G.state.day++; G.twCapitalCheck();
+        check(G.state.contracts.some(mine(G.state, cap)), 'totalwar-fixed: an old save without the new fields gets a card at once');
+      } else check(false, 'totalwar-fixed: the war lived through the expiry day', `${s.over}`);
+    }
+    // ⑤ 반군이 수도를 차지 → 해방 other, 첫 문장은 연합이 아니라 중립
+    {
+      const { G, ctx, s, cap } = setup(32);
+      G.endingDaily();
+      const rb = s.totalWar && G.triggerRebellion('crown', 'world', mulberry(5));
+      if (check(rb, 'totalwar-fixed: crown rebellion during the total war')) {
+        s.provinces[cap].control = 1;
+        G.changeControl(cap, -10, rb.cult);
+        check(G.owner(cap) === rb.cult, 'totalwar-fixed: rebels take the protected capital (capitalOpenTo)', G.owner(cap));
+        s.pendingReports = [];
+        G.endingDaily();
+        const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+        check(e && e.key === 'liberation' && e.cause === 'other' && e.head === 'fell' && !first.includes('반패권 연합') && first.includes('함락')
+          && G.endingView(e).lines[0].includes(V(ctx, 'FACTIONS')[rb.cult].name), 'totalwar-fixed: rebel capture -> liberation other, neutral first sentence naming the rebels', first);
+        check(first.includes('깃발은 그 자리에 없었지만') && !first.includes('뒤를 따랐'), 'totalwar-fixed: a rebel fall uses the otherFell cause (the guild did not follow the rebels)', first);
+        out.push(`rebels: ${first.slice(0, 60)}…`);
+      }
+    }
+    // ⑥ 연합 세력이 차지 → 「반패권 연합의 손에」
+    {
+      const { G, s, cap } = setup(33);
+      G.endingDaily();
+      const by = G.aliveFactions().find((g) => g !== 'crown' && (G.war(g, 'crown') || {}).total);
+      G.transferProvince(cap, by);
+      G.endingDaily();
+      const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+      check(e && e.cause === 'other' && e.head === 'coalition' && first.includes('반패권 연합의 손에'), 'totalwar-fixed: coalition capture keeps the coalition first sentence', first);
+    }
+    // ⑦ 길드가 넘긴 수도를 되찾겼다가 다른 세력이 차지 → 길드 기록 무효 (바로 해방 other)
+    {
+      const { G, ctx, s, cap } = setup(34);
+      delete s.totalWar; s.totalWars = [];
+      const others = V(ctx, 'FACTION_KEYS').filter((g) => g !== 'crown' && G.provincesOf(g).length);
+      const [x, y] = others;
+      [x, y].forEach((g) => { if (!G.atWar(g, 'crown')) s.wars.push({ a: g, b: 'crown', score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 }); });
+      s.provinces[cap].control = 10;
+      G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+      const rec1 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.transferProvince(cap, 'crown');
+      const rec2 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.transferProvince(cap, y);
+      G.endingDaily();
+      const e = s.ending;
+      check(rec1 === JSON.stringify({ day: s.day, by: x }) && rec2 === 'null', 'totalwar-fixed: guild capital record written by the assault and cleared when the capital moves again', `${rec1} ${rec2}`);
+      check(e && e.key === 'liberation' && e.early && e.cause === 'other' && e.head === 'early' && !(s.totalWars || []).length, 'totalwar-fixed: later capture by another power -> early liberation other', JSON.stringify(e && { cause: e.cause, head: e.head }));
+      // ⑧ 옛 해방 기록 (head·early 없음): 옛 첫 문장
+      const old = G.endingView({ key: 'liberation', day: 90, f: 'crown', cause: 'guild', vars: { f: '아스트라 왕국', cap: '왕도 크라운홀', by: 'x', day: 90 } });
+      check(old.lines[0] === '90일째, 아스트라 왕국의 수도 왕도 크라운홀이 반패권 연합의 손에 떨어졌습니다. 성문을 가장 먼저 넘은 것은 ' + s.guildName + '의 용병단이었습니다.', 'totalwar-fixed: an old liberation record keeps the old first sentence', old.lines[0]);
+    }
+    // ⑨ 전면전 중 길드가 넘긴 수도를 그 세력이 되찾고, 뒤에 다른 연합 세력이 차지 → other (tw.guildTook 이 남아 있어도 원인은 s.guildCaps 로 — 검증 B1)
+    {
+      const { G, ctx, s, cap } = setup(35);
+      G.endingDaily();
+      const tw = s.totalWar;
+      const [x, y] = V(ctx, 'FACTION_KEYS').filter((g) => g !== 'crown' && G.provincesOf(g).length && (G.war(g, 'crown') || {}).total);
+      if (check(tw && x && y, 'totalwar-fixed B1: total war with two coalition members')) {
+        s.provinces[cap].control = 10;
+        G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+        const took = tw.guildTook;
+        G.transferProvince(cap, 'crown');
+        G.endingDaily();
+        const mid = s.over;
+        s.day += 5; G.transferProvince(cap, y); G.endingDaily();
+        const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+        check(took === 80 && !mid && e && e.key === 'liberation' && e.cause === 'other' && e.head === 'coalition' && e.by === y && !first.includes('성문을 가장 먼저 넘은 것은'),
+          'totalwar-fixed B1: a guild capture undone before the ending does not make the later fall the guild\'s', `took=${took} mid=${mid} ${e && e.cause}: ${first}`);
+      }
+    }
+    // ⑩ 길드가 넘긴 수도의 주인이 transferProvince 가 아닌 길(반란·붕괴·재앙 — setOwner)로 바뀌어도 기록은 무효 (검증 B2)
+    {
+      const { G, ctx, s, cap } = setup(36);
+      const x = V(ctx, 'FACTION_KEYS').find((g) => g !== 'crown' && G.provincesOf(g).length);
+      if (!G.atWar(x, 'crown')) s.wars.push({ a: x, b: 'crown', score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 });
+      s.provinces[cap].control = 10;
+      G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+      const rec1 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.setOwner(cap, 'crown');
+      const rec2 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.endingDaily();
+      const tw = s.totalWar;
+      s.day++; G.setOwner(cap, x); G.endingDaily();
+      const e = s.ending;
+      check(rec1 === JSON.stringify({ day: 80, by: x }) && rec2 === 'null' && tw && e && e.key === 'liberation' && e.cause === 'other',
+        'totalwar-fixed B2: the guild record is cleared by any owner change (setOwner), so a later fall is other', `${rec1} ${rec2} tw=${!!tw} ${e && e.cause}`);
+    }
+    // ⑪ 길드 등급이 그 수도의 결전에 닿기 전에는 보장 카드도 두지 않고 (offerCampaign 과 같은 닿음 규칙), 닿는 날 바로 한 장 (검증 D1)
+    {
+      const { G, ctx, s, cap } = setup(37);
+      G.endingDaily();
+      const tier = V(ctx, 'PROVINCES')[cap].tier, gated = () => tier > G.rankIndex() + 1 || G.rankIndex() < 1;
+      s.rep = 0;
+      if (check(s.totalWar && gated(), 'totalwar-fixed D1: rank F does not reach the capital', `rank ${G.rankIndex()} tier ${tier}`)) {
+        G.twCapitalCheck(); s.day++; G.twCapitalCheck();
+        const none = !s.contracts.some(mine(s, cap));
+        s.rep = 100000;
+        if (!gated()) { G.twCapitalCheck(); check(none && s.contracts.some(mine(s, cap)), 'totalwar-fixed D1: no card while the rank does not reach, a card on the day it does', `none=${none}`); }
+        else check(none, 'totalwar-fixed D1: no card while the rank does not reach');
+      }
+    }
+    // ⑫ 재앙이 깨어나 결전 카드가 모두 내려간 뒤 (riseCalamity), 전면전이 다시 붙은 날 쿨다운 없이 바로 한 장 (검증 D2)
+    {
+      const { G, s, cap } = setup(38);
+      G.endingDaily();
+      const tw = s.totalWar;
+      G.twCapitalCheck();
+      const had = s.contracts.some(mine(s, cap));
+      tw.paused = s.day; s.contracts = s.contracts.filter((c) => !c.campaign);
+      for (let d = 0; d < 4; d++) { s.day++; G.twCapitalCheck(); }
+      s.day++; G.resumeTotalWar(tw); G.twCapitalCheck();
+      check(had && !tw.end && s.contracts.some(mine(s, cap)), 'totalwar-fixed D2: card on the day the paused war resumes (no cooldown)', `had=${had} end=${tw.end}`);
+    }
+    return out.join(' · ');
+  },
   'annih-reload'() {
     const rec = (a) => a && [a.end, a.endDay, a.loser].join('/');
     const trial = (mode) => {
@@ -2361,7 +2673,8 @@ SCEN.forEach((name) => {
   for (let i = 0; i < RUNS || (tb && i < RUNS * 2 && (tbChecked[name] || 0) < RUNS * TB_MIN_SHARE); i++) {
     const st = name === 'clans-gate' ? { variant: ['rise', 'resonance', 'crack'][i % 3] }
       : name === 'tiebreak' ? { target: ['crown', 'north', 'cities', 'church', 'elves', 'clans'][i % 6] }
-      : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
+      : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 }
+      : name === 'totalwar-early' ? { guild: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
     const r = run(1000 + i, DAYS, 'all', { policy: sc.policy,
       onStart(G, ctx) {
@@ -2369,7 +2682,8 @@ SCEN.forEach((name) => {
         // 패권 섬멸전 (paceRule 5): 세계를 손보는 옛 시나리오는 섬멸전 없이 그 갈래만 본다 (억지로 불린 세력이 과팽창으로 잡히지 않게). 섬멸전은 annihilation 시나리오가 본다
         if ((sc.onDay || sc.fixture) && !sc.war) V(ctx, 'if (typeof HEGEMON_WAR !== "undefined") HEGEMON_WAR.off = true');
       },   // 세계를 손보는 시나리오·darkness 만 (salvation 은 보통 판 그대로)
-      onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); } });
+      onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); },
+      onReport(rep, G, ctx) { if (sc.onReport) sc.onReport(rep, G, ctx, st); } });
     const line = sc.after ? sc.after(G0, ctx0, st, r) : '';
     endingTextOk(G0);
     const key = r.w2.ending ? r.w2.ending.key : 'running';
@@ -2380,5 +2694,10 @@ SCEN.forEach((name) => {
   if (forceSkipped[name]) check(forceSkipped[name] * 4 <= RUNS, `${name}: at least 3/4 of the runs forced`, `${forceSkipped[name]} of ${RUNS} skipped`);
   if (name === 'tiebreak' || name === 'tiebreak-conquest') check((tbChecked[name] || 0) >= RUNS * TB_MIN_SHARE, `${name}: at least ${Math.ceil(RUNS * TB_MIN_SHARE)} runs fired and checked (seeds topped up to ${RUNS * 2} at most)`, `${tbChecked[name] || 0} checked`);
 });
+// 전면전 공략 보장 합계 (totalwar 계열 봇 판): 기본 8판 이상으로 totalwar 를 돌렸으면 실패 귀환 뒤 다시 오른 카드가 적어도 한 번은 있어야 한다 (정확한 날짜는 totalwar-fixed)
+if (twTotals.decl) {
+  console.log(`\n== total-war capital-assault cards: ${twTotals.posted}/${twTotals.decl} declarations got a card, ${twTotals.reposts} re-posts (${twTotals.afterFail} after a failed return)`);
+  if (SCEN.includes('totalwar') && RUNS >= 8) check(twTotals.afterFail >= 1, 'total war: a capital-assault card was re-posted after a failed return in the bot runs', JSON.stringify(twTotals));
+}
 console.log(`\n${fails ? `${fails} check(s) failed` : 'all checks passed'}`);
 process.exit(fails ? 1 : 0);
