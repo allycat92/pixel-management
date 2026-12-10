@@ -2331,7 +2331,8 @@ const UI = (() => {
       : !Game.extRefusal(co, c)));
   }
 
-  function renderTop() {
+  // laterSync: 막대 높이 재기(syncTopbarOffset)를 부르는 쪽이 뒤에 직접 한다 (Q118 — render 가 패널을 다 만든 뒤 한 번에. 아래 render 참고)
+  function renderTop(laterSync) {
     const s = Game.state;
     const shown = shownTop();
     // 등급 = min(명성 등급, 심사 등급) (Game.rankIndex 와 같은 규칙 — 새 규칙 판). 명성만 보고 적으면 심사에 막힌 길드가 S 로 보인다 (주인 12-05 시험판)
@@ -2575,7 +2576,7 @@ const UI = (() => {
         dl.dataset.cap = d0.key;
       }
     }
-    syncTopbarOffset();
+    if (!laterSync) syncTopbarOffset();
     syncCover();   // Q90: 대기열이 바뀐 뒤 (하루 넘기기 중간의 다시 그리기 포함)
   }
 
@@ -2617,12 +2618,15 @@ const UI = (() => {
   function render() {
     if (!Game.state) return;
     const fd = modalOpen ? null : describeFocus(document.activeElement);
-    renderTop();
+    // Q118: 패널 스크롤은 막대를 고치기 전에 읽고, 막대 높이 재기는 패널을 다 만든 뒤에 — 막대만 고친 화면을 한 번 더 강제 레이아웃하던 것을 없앤다
+    //  (패널 scrollTop 은 막대와 무관해 같은 값. 높이 변수는 초점 되돌리기·스크롤 전에 그대로 맞춰진다)
     const root = $('#panel');
     const scroll = root.scrollTop;
+    renderTop(true);
     root.replaceChildren();
     (tabs[tab] || tabs.companies)(root);
     root.scrollTop = scroll;
+    syncTopbarOffset();
     if (!modalOpen) restoreFocus(fd);
     // Q69: 초점이 있던 컨트롤을 다시 그리며 잃었다 (돌려줄 자리 없음) — 이어지는 Space 는 「다음 날」이 아니다 (아래 keydown)
     // 마우스로 누른 뒤에는 예전 그대로 (Space = 다음 날) — 키보드로 누른 컨트롤을 잃었을 때만
