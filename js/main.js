@@ -21,16 +21,17 @@ window.addEventListener('DOMContentLoaded', () => {
       Game.newGame(rq === 'roll' ? 'roll' : 'battle');
       // 옛 대륙(세계 1)의 저장은 이어 하지 않는다 (주인 2026-12-02, js/game.js load): 첫 대장 고르기 앞에 한 번 알린다 (저장과 함께 남는다)
       // Q68: 저장 형식이 다른 저장·깨진 저장·불러오다 오류 난 저장도 같은 자리에 알린다. 원문을 보관 칸에 옮겼을 때만 「보관해 두었습니다」
+      // Q115: 원문을 보관 칸에 옮겨 다시 읽어 확인하지 못했으면(Game.holdRaw — 공간 부족·두 칸 참) 새 게임은 메모리에만 연다.
+      // 원래 저장 키는 지우지도 덮지도 않는다 (아래 save 와 그 뒤 모든 저장을 Game.save 가 거절) — 무엇을 할지는 js/ui.js showHeldSave 가 묻는다
       const rj = Game.rejectedSave;
-      if (rj) {
+      if (rj && Game.holdRaw == null) {
         const at = rj.day != null ? `(${rj.day}일차)` : '';
         const head = rj.reason === 'oldWorld' ? ['옛 대륙', '옛 대륙의 저장은 더 이상 이어 할 수 없습니다. 새 에르덴 대륙에서 새로 시작합니다.']
           : rj.reason === 'version' ? ['이어 할 수 없는 저장', `이 저장${at}은 지금 게임과 저장 형식이 달라 이어 할 수 없습니다. 새 게임을 시작합니다.`]
           : rj.reason === 'corrupt' ? ['읽을 수 없는 저장', '저장이 손상되어 읽을 수 없습니다. 새 게임을 시작합니다.']
           : ['불러오지 못한 저장', `이 저장${at}을 불러오는 중 문제가 생겨 이어 할 수 없습니다. 새 게임을 시작합니다.`];
-        const kept = rj.backup ? '원래 저장은 지우지 않고 이 기기에 따로 보관해 두었습니다. 메뉴의 「보관한 옛 저장 내려받기」로 파일로 받아 둘 수 있습니다.'
-          : rj.full ? '옛 저장 보관 칸 두 개가 이미 차 있어 이번 저장은 따로 보관하지 못했습니다. 메뉴에서 보관한 옛 저장을 내려받거나 지울 수 있습니다.'
-          : '저장 공간이 모자라 원래 저장을 따로 보관하지 못했습니다.';
+        // Q115: 여기 오는 것은 보관을 확인한 때뿐이다 (보관하지 못한 때는 위 holdRaw — 원문을 그대로 두고 js/ui.js showHeldSave)
+        const kept = '원래 저장은 지우지 않고 이 기기에 따로 보관해 두었습니다. 메뉴의 「보관한 옛 저장 내려받기」로 파일로 받아 둘 수 있습니다.';
         Game.state.pendingReports.unshift({ special: 'news', title: head[0], factions: [], text: `${head[1]}\n${kept}` });
       }
       Game.save();

@@ -144,6 +144,20 @@ Object.assign(Game, {
     if (heard.length && !this.capRumorOn()) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (접수대 탭)`, 'event');
   },
 
+  // Q115: 대장 자료(CAPTAINS)에 없는 키의 s.captains 항목을 s.capOdd 로 옮긴다 (지우지 않고 원본 그대로 — 하루 판정의 null.ok·undefined.chapters 오류를 막는다).
+  // 불러올 때(load) 한 번. 콘솔 한 줄과 일지 한 줄 (대장 이름·키는 적지 않는다). -> 옮긴 수
+  capQuarantine() {
+    const s = this.state;
+    if (!s || !s.captains || typeof s.captains !== 'object') return 0;
+    const bad = Object.keys(s.captains).filter((k) => !CAPTAINS[k]);
+    if (!bad.length) return 0;
+    s.capOdd = s.capOdd || {};
+    bad.forEach((k) => { s.capOdd[k] = s.captains[k]; delete s.captains[k]; });
+    if (s.capNext && !CAPTAINS[s.capNext]) delete s.capNext;
+    if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠: ${bad.join(', ')}`);
+    this.log(`저장에 이 게임에 없는 용병대장 기록 ${bad.length}건이 있어 따로 떼어 두었습니다. 나머지 진행은 그대로 이어 합니다.`, 'event');
+    return bad.length;
+  },
   captainState(key) { return this.state.captains[key]; },
   captainPhase(key) { return CAPTAIN_PHASES.find((ph) => ph.list.includes(key)); },
   needsStarter() { return STARTER_CAPTAINS.some((k) => this.state.captains[k].status === 'candidate'); },
@@ -319,6 +333,7 @@ Object.assign(Game, {
     // 과제 판정: 달성 → 대장이 찾아오고 영입 의뢰 시작 (자리가 차 있으면 차례를 기다림) / 불가능 → 떠남
     Object.entries(s.captains).forEach(([key, cs]) => {
       if (cs.status !== 'challenge' || cs.wait != null) return;
+      if (!CAPTAINS[key]) return;   // Q115: 자료에 없는 대장 키 (불러올 때 capQuarantine 이 떼어 두지만 다른 길로 들어온 상태도 막는다)
       // 공개일: 시기가 열린 날 같은 호출에서 적힌다. 옛 저장(공개일 없이 이미 과제 중)은 불러온 뒤 첫 판정일 — 플레이어가 손해 보지 않는 쪽
       if (cs.open == null) cs.open = s.day;
       // 과제를 새로 쓴 대장(이름이 바뀜): 옛 저장의 공개일로 새 기한을 재면 보지도 못한 기한에 떠나므로 불러온 날부터 다시 센다.
@@ -327,6 +342,7 @@ Object.assign(Game, {
       if (cs.chName !== chName && (cs.chName || key === 'demonhunter') && cs.open !== s.day) cs.open = s.day;
       cs.chName = chName;
       const ch = this.challengeOf(key);
+      if (!ch) return;   // Q115: 과제가 없는 대장 키
       // CR: 소문 판 (옛 저장에서 이미 열려 있던 cs.known 대장은 아래 옛 길) — 조건 채움 → 굳음 → 소문 → 지부 연락 → 방문 (capRumorStep)
       if (this.capRumorOn() && !cs.known) { this.capRumorStep(key, cs, ch); return; }
       // 스카우팅 판의 소문 대장 넷 (§6.5): 과제를 이뤄도 스카우트가 소문을 찾을(cs.found) 때까지 'challenge' 에 머문다 — cs.ready = 처음 충족한 날,
@@ -349,13 +365,13 @@ Object.assign(Game, {
     });
     // 영입 의뢰 중인데 맞수가 먼저 합류했다 → 떠남 (게시된 영입 의뢰도 내림, 출격 중인 의뢰는 돌아와도 합류하지 않는다 — captainJoin)
     Object.entries(s.captains).forEach(([key, cs]) => {
-      if (cs.status !== 'pursuing') return;
+      if (cs.status !== 'pursuing' || !CAPTAINS[key]) return;   // Q115
       const by = this.apartBlocker(key);
       if (by) this.apartLeave(key, by);
     });
     // 택한 대장의 영입 의뢰를 올린다 (스카우팅 판은 영입 이야기 — capEventStep, §6.4.1)
     Object.entries(s.captains).forEach(([key, cs]) => {
-      if (cs.status !== 'pursuing') return;
+      if (cs.status !== 'pursuing' || !CAPTAINS[key]) return;   // Q115: 자료에 없는 대장 키
       if (s.scoutRule && SCOUT_RULES.capEvent.on) { if (this.capTrialOn()) this.capTrialDaily(key, cs); else this.capEventStep(key, cs); return; }
       const C = CAPTAINS[key];
       const ch = C.chapters[cs.ch];
@@ -918,6 +934,7 @@ Object.assign(Game, {
   },
   // 하루 한 번 (checkCaptains 의 'pursuing' 고리 — 스카우팅 판 trial). 옛 저장 이전 → 통과한 시험 넘김 → 마지막 시험 통과면 그날 합류 (맞수가 시험 중이면 멈춤·갈림길) → 넓힘 알림
   capTrialDaily(key, cs) {
+    if (!CAPTAINS[key]) return;   // Q115: 자료에 없는 대장 키
     const s = this.state, C = CAPTAINS[key], n = (C.chapters || []).length, nm = C.name;
     if (this.capStoryOut(key)) return;   // 옛 저장: 올라와 있던 영입 의뢰는 그 장만 의뢰로 (completeCaptainChapter)
     // 옛 저장 이전 (§9)

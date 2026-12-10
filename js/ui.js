@@ -1467,7 +1467,7 @@ const UI = (() => {
     if (typeof Morale === 'undefined') return null;
     const b = r.battle;
     // names: 원문 무리 이름 → 전투 화면의 보이는 이름 (L21 — 「capt:북부 공작가 기사단 3대」를 현황판처럼 「공작가 기사단 3대」로. 굳힌 편성의 시작 상태만 읽음)
-    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner,
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || null, m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner,
       names: b.spec && typeof Battle !== 'undefined' && Battle.specNames ? Battle.specNames(b.spec) : null } : null;
     if (!r.mr) return null;
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
@@ -1480,7 +1480,7 @@ const UI = (() => {
   // 까닭 줄: 어떻게 끝났나 + 그 편 사기를 가장 크게 깎은 사건 둘 (진 판은 아군, 이긴 판은 적). 예: 「아군 사기가 바닥나 질서 있게 물러났습니다 (17초) — 철검단 대장 쓰러짐 −12 · 학살자 고블린 왕 쓰러짐 −9」
   // disaster: 등급이 대참패 (Stats.judge — 단원이 아무도 서 있지 않다). 신병·지원군만 물러난 판은 「후퇴」 끝이어도 단원은 모두 쓰러졌다 (D38: 전투 생존과 판정 생존을 가른다)
   function morReason(M, good, disaster) {
-    const low = M.mor[0] <= 0;
+    const low = !!M.mor && M.mor[0] <= 0;   // Q115: 끝 사기 기록이 없으면 「바닥」을 말하지 않는다 (없음은 0 이 아니다)
     const txt = good
       ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
         : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
@@ -1515,7 +1515,7 @@ const UI = (() => {
     const v = (p) => `아군 ${Morale.num(p[0])} · 적 ${Morale.num(p[1])}`;
     const nm = ['아군', '적'], K = { zero: '바닥', held: '버텨 냄' };
     const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
-    return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${v(M.mor)}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
+    return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${M.mor ? v(M.mor) : '기록 없음'}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
   // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
   function morVsMood(M, r) {
@@ -2566,7 +2566,7 @@ const UI = (() => {
   let opener = null; // 창을 연 컨트롤 (닫으면 초점을 돌려준다)
   let focusDropped = false;   // Q69: 키보드로 누른 컨트롤이 다시 그리기로 사라져 초점을 잃었고, 아직 사람이 다른 곳을 고르지 않았다
   let byKeyboard = false;     // Q69: 마지막 조작이 키보드였나 (pointerdown 이면 false)
-  let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다
+  let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다 (Q115: 하루가 도중에 멈춘 알림·원래 저장을 지키는 창도 같은 잠금)
   function openModal(content, sticky) {
     if (staleLock) return;
     const m = $('#modal');
@@ -2686,6 +2686,100 @@ const UI = (() => {
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '새로고침', onclick: () => location.reload() }))), true);
     staleLock = true;
+  }
+
+  // ───────── Q115: 저장 보호 ─────────
+  // 하루 넘기기가 도중에 오류로 멈췄다 (Game.dayBroken — js/game.js nextDay): 반쯤 넘긴 날은 저장하지 않았다. 새로고침하면 마지막 저장으로
+  function showDayError() {
+    if (staleLock) return;
+    try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
+    const b = Game.dayBroken || {};
+    openModal(el('div', { class: 'stale-tab' },
+      el('h2', { text: '하루를 넘기다 멈췄습니다' }),
+      el('p', { text: `${b.day != null ? `${b.day}일차에서 ` : ''}다음 날로 넘기는 도중 문제가 생겼습니다. 반쯤 넘긴 날은 저장하지 않았고, 이 탭은 더 진행하지 않습니다.` }),
+      el('p', { class: 'small muted', text: `새로고침하면 마지막 저장${Game.savedDay != null ? `(${Game.savedDay}일차)` : ''}을 다시 불러옵니다.${b.err ? ` 오류 내용: ${b.err}` : ''}` }),
+      el('div', { class: 'modal-actions' },
+        el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '새로고침', onclick: () => location.reload() }))), true);
+    staleLock = true;
+  }
+  // 열지 못한 저장의 원문을 보관 칸에 옮기지 못했다 (Game.holdRaw — 공간 부족·보관 칸 두 개 참·저장소 오류, js/game.js rejectLoad).
+  // 원래 저장 키는 그대로 두고 무엇을 할지 묻는다. 이 창이 떠 있는 동안 게임은 아무것도 저장하지 않는다 (Game.save).
+  // 닫는 길은 「다시 열기」(새로고침 — 그사이 공간을 비웠으면 원문을 보관하고 새 게임)와 「원래 저장을 지우고 새 게임」(두 번 눌러 확인)뿐
+  function showHeldSave() {
+    const raw = Game.holdRaw, rj = Game.rejectedSave || {};
+    if (raw == null || staleLock) return;
+    try { Battle.stop(); } catch (e) { /* 그대로 */ }
+    const at = rj.day != null ? `(${rj.day}일차)` : '';
+    const what = rj.reason === 'oldWorld' ? '옛 대륙의 저장이라 이어 할 수 없습니다'
+      : rj.reason === 'version' ? '지금 게임과 저장 형식이 달라 이어 할 수 없습니다'
+      : rj.reason === 'corrupt' ? '손상되어 읽을 수 없습니다'
+      : '불러오는 중 문제가 생겨 이어 할 수 없습니다';
+    const why = rj.full ? '옛 저장 보관 칸 두 개가 이미 차 있어' : '저장 공간이 모자라거나 저장소를 쓸 수 없어';
+    const todo = rj.full ? '아래에서 보관한 옛 저장을 내려받고 지운 뒤' : '브라우저 저장 공간을 비운 뒤(이 사이트의 다른 데이터 정리 등)';
+    let armed = false;
+    const wipe = el('button', { class: 'btn danger', type: 'button', text: '원래 저장을 지우고 새 게임', onclick: () => {
+      if (!armed) { armed = true; wipe.textContent = '한 번 더 누르면 원래 저장을 지웁니다'; return; }
+      Game.releaseHold();
+      staleLock = false;
+      hideModal();
+      newGameNow();
+    } });
+    openModal(el('div', { class: 'held-save' },
+      el('h2', { text: '저장을 열 수 없습니다' }),
+      el('p', { text: `이 기기의 저장${at}은 ${what}. 새 게임을 열기 전에 원래 저장을 따로 보관하려 했지만, ${why} 보관하지 못했습니다.` }),
+      el('p', { text: '원래 저장은 지우거나 덮어쓰지 않고 그대로 두었습니다. 이 창이 떠 있는 동안은 아무것도 저장하지 않습니다.' }),
+      el('p', { class: 'small muted', text: `먼저 「원래 저장 내려받기」로 파일을 받아 두세요. ${todo} 「다시 열기」를 누르면 원래 저장을 보관 칸에 옮기고 새 게임을 시작합니다.` }),
+      rj.full ? heldBackupRows() : null,
+      el('div', { class: 'modal-actions wrap' },
+        el('button', { class: 'btn', type: 'button', text: '원래 저장 내려받기', onclick: () => saveFile(raw, `pixel-guild-save${rj.day != null ? `-d${rj.day}` : ''}.json`) }),
+        el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '다시 열기', onclick: () => location.reload() }),
+        wipe)), true);
+    staleLock = true;
+  }
+  // 보관 칸이 다 찬 때: 창 안에서 바로 내려받기·지우기 (지우기는 두 번 눌러 확인 — 이 창은 다른 확인 창을 열 수 없다)
+  function heldBackupRows() {
+    const list = Game.saveBackups();
+    if (!list.length) return null;
+    return el('div', { class: 'save-backups' },
+      el('h3', { text: '보관한 옛 저장' }),
+      list.map((b) => {
+        let armed = false;
+        const row = el('div', { class: 'save-backup' });
+        const del = el('button', { class: 'btn small danger', type: 'button', text: '보관한 옛 저장 지우기', onclick: () => {
+          if (!armed) { armed = true; del.textContent = '한 번 더 누르면 지웁니다'; return; }
+          if (Game.dropBackup(b.key)) row.replaceChildren(el('div', { class: 'small muted', text: `${b.slot}. 지웠습니다 — 「다시 열기」를 누르세요.` }));
+          else toast('지우지 못했습니다.');
+        } });
+        row.append(el('div', { class: 'small', text: `${b.slot}. ${backupLabel(b)}` }),
+          el('div', { class: 'row-inline' },
+            el('button', { class: 'btn small', type: 'button', text: '보관한 옛 저장 내려받기', onclick: () => downloadBackup(b.key) }), del));
+        return row;
+      }));
+  }
+  // 저장 실패 띠 — Game.saveErr (js/game.js save) 가 있는 동안 화면 맨 위에 붙어 있다 (보고·엔딩 창 위에도 보이게 창보다 위, 말풍선·알림보다 아래).
+  // 날마다 창을 띄우지 않는다. 다음 저장이 되면 사라진다. 게임 진행은 막지 않는다
+  const SAVE_WHY = { quota: '저장 공간이 가득 찼습니다', nostore: '이 창에서는 브라우저 저장소를 쓸 수 없습니다(사생활 보호 설정·시크릿 창 등)', other: '브라우저가 저장을 거절했습니다' };
+  function syncSaveWarn() {
+    const err = Game.saveErr, root = document.documentElement;
+    let bar = document.getElementById('save-warn');
+    if (!err) {
+      if (bar) bar.remove();
+      document.body.classList.remove('save-warn-on');
+      root.style.removeProperty('--save-warn-h');
+      return;
+    }
+    if (!bar) { bar = el('div', { id: 'save-warn', class: 'save-warn', role: 'alert' }); document.body.appendChild(bar); }
+    const d = Game.savedDay;
+    const fix = err.why === 'quota' ? ' 저장 공간을 비운 뒤(메뉴의 보관한 옛 저장 지우기 등) 「다시 저장」을 누르세요.' : '';
+    bar.replaceChildren(
+      el('div', { class: 'save-warn-head', text: `저장하지 못했습니다 · ${d != null ? `마지막 저장 ${d}일차` : '저장된 진행 없음'}` }),
+      el('div', { class: 'small', text: `${SAVE_WHY[err.why] || SAVE_WHY.other}. 지금 진행은 아직 저장되지 않아 새로고침하거나 창을 닫으면 ${d != null ? `${d}일차로` : '처음으로'} 돌아갑니다.${fix}` }),
+      el('div', { class: 'row-inline' },
+        el('button', { class: 'btn small', type: 'button', text: '다시 저장', onclick: () => toast(Game.save() ? '저장했습니다.' : '이번에도 저장하지 못했습니다.') }),
+        el('button', { class: 'btn small', type: 'button', text: '진행 사본 내려받기', title: '지금 진행을 파일로 받아 둡니다',
+          onclick: () => saveFile(JSON.stringify(Game.state), `pixel-guild-save-d${Game.state.day}.json`) })));
+    document.body.classList.add('save-warn-on');
+    root.style.setProperty('--save-warn-h', `${bar.offsetHeight}px`);
   }
 
   // 새 게임: 옛 게임의 대기 보고서가 새 게임에서 열리지 않도록 상태를 먼저 바꾸고 나서 그린다
@@ -3231,6 +3325,12 @@ const UI = (() => {
     // Q69: 다른 탭이 같은 저장을 진행하면 알림 (js/main.js storage 이벤트 → Game.markTabStale). 이미 표시된 채로 왔으면 바로
     Game.onTabStale = showStaleTab;
     if (Game.tabStale) showStaleTab();
+    // Q115: 저장 실패 띠 · 하루가 도중에 멈춘 알림 · 열지 못한 저장의 원문을 지키는 창 (js/game.js save·nextDay·rejectLoad)
+    Game.onSaveState = syncSaveWarn;
+    Game.onDayError = showDayError;
+    syncSaveWarn();
+    window.addEventListener('resize', () => { if (Game.saveErr) syncSaveWarn(); });
+    if (Game.holdRaw != null) showHeldSave();
     const gi = $('#gold-icon'), rpi = $('#rep-icon');
     if (gi) gi.replaceChildren(icon('coin'));
     if (rpi) rpi.replaceChildren(icon('star'));
@@ -3260,10 +3360,14 @@ const UI = (() => {
   function downloadBackup(key) {
     const b = Game.saveBackups().find((x) => x.key === key);
     if (!b) { toast('보관한 옛 저장이 없습니다.'); return; }
+    const day = (Game.rawSaveInfo(b.raw) || {}).day;
+    saveFile(b.raw, `pixel-guild-old-save-${b.slot}${day != null ? `-d${day}` : ''}.json`);   // 보관한 원문 그대로 (다시 직렬화하지 않는다)
+  }
+  // 글을 파일로 내려받는다 (Q68 보관본 · Q115 지킨 원문·진행 사본)
+  function saveFile(text, name) {
     try {
-      const url = URL.createObjectURL(new Blob([b.raw], { type: 'application/json' }));   // 보관한 원문 그대로 (다시 직렬화하지 않는다)
-      const day = (Game.rawSaveInfo(b.raw) || {}).day;
-      const a = el('a', { href: url, download: `pixel-guild-old-save-${b.slot}${day != null ? `-d${day}` : ''}.json` });
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = el('a', { href: url, download: name });
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();

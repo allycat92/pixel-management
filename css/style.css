@@ -1399,3 +1399,20 @@ h2 > .mini.standee { vertical-align: -12px; }
   .topbar .day { order: 3; margin-bottom: -2px; }
   .topbar .top-actions { order: 4; }
 }
+
+/* Q115: 저장 실패 띠 (js/ui.js syncSaveWarn) — 다음 저장이 될 때까지 화면 맨 위에 붙는다. 보고·엔딩 창(z 50) 위, 알림(60)·말풍선(70) 아래.
+   띠 높이(--save-warn-h, js 가 잰다)만큼 본문·붙는 위 막대·창을 내린다. 띠가 없을 때는 아무것도 바뀌지 않는다 */
+.save-warn {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 58;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 12px;
+  background: #3a1820; color: var(--ink); border-bottom: 2px solid var(--bad); box-shadow: 0 2px 0 var(--shadow);
+  line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere;
+}
+.save-warn-head { color: var(--bad); font-weight: bold; }
+.save-warn .row-inline { display: flex; flex-wrap: wrap; gap: 6px; }
+body.save-warn-on { padding-top: var(--save-warn-h, 0px); }
+body.save-warn-on .topbar { top: calc(var(--topbar-top, 0px) + var(--save-warn-h, 0px)); }
+body.save-warn-on .modal { padding-top: calc(16px + var(--save-warn-h, 0px)); }
+body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-h, 0px)); }
+/* Q115: 열지 못한 저장을 지키는 창 (js/ui.js showHeldSave) */
+.held-save .save-backup { margin: 6px 0; }
