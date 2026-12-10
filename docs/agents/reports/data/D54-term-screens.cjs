@@ -1,10 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 /* Optional UI evidence runner for the matching official playtest build.
-   node D54-term-screens.cjs URL OUT BASIC_THREE SCOUT_D60
+   node D54-term-screens.cjs URL OUT BASIC_THREE SCOUT_D60 [legacy|terms]
 */
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
-const [url,out,basic,scout]=process.argv.slice(2),K='pixel-guild-save-v4',ID='#modal .modal-body';
+const [url,out,basic,scout,copy='legacy']=process.argv.slice(2),K='pixel-guild-save-v4',ID='#modal .modal-body';
+if(!['legacy','terms'].includes(copy))throw Error('Expected legacy or terms copy contract');
+const fresh=copy==='terms';
+const words={
+  trainee:fresh?'빈자리를 채운 수습':'직속 신병',
+  support:fresh?'지원 부대':'지원군',
+  wages:fresh?'지원 부대원과 빈자리를 채운 수습':'지원군·신병',
+  expiry:fresh?'계약 만료 — 지금 맡은 의뢰만 마치고 떠납니다':'계약 만료 — 지금 임무만 마치고 떠납니다',
+  disaster:fresh?'대실패로 끝나면':'대참사로 끝나면',
+};
 fs.mkdirSync(out,{recursive:true});
 const opts={headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||(fs.existsSync('/tmp/chromium')?'/tmp/chromium':undefined),args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']};
 async function run(b,which,file,width=1280){
@@ -54,30 +63,30 @@ async function run(b,which,file,width=1280){
     const t=await txt(M);got.data.push(['observed scene',t.slice(0,650)]);
     if(t.includes('무너진 마탑의 서고')&&await sub.count()&&/수습/.test(t)){
      const nine=sub.locator('summary');if((await sub.getAttribute('open'))===null)await act(nine);
-     await shot('battle-recruits', ['무너진 마탑의 서고','수습 1','직속 신병','지원군']);
+     await shot('battle-recruits', ['무너진 마탑의 서고','수습 1',words.trainee,words.support]);
      got.battle=await txt(M);break;
     }
-    const skip=M.getByRole('button',{name:'결과 보기 ▶▶',exact:true}).first();
+    const skip=M.getByRole('button',{name:/^(결과 보기|이 전투 건너뛰기) ▶▶$/}).first();
     if(!await skip.count()){await p.waitForTimeout(80);continue;}
     await act(skip).catch(()=>{});await p.waitForTimeout(120);
    }
   }else if(which==='contract'){
    await go('companies');
-   const label=Panel.getByText(/계약 만료 — 지금 임무만 마치고 떠납니다/).first();
+   const label=Panel.getByText(words.expiry,{exact:false}).first();
    await label.scrollIntoViewIfNeeded();
-   await shot('contract-mission', ['계약 만료 — 지금 임무만 마치고 떠납니다','출격 중']);
+   await shot('contract-mission', [words.expiry,'출격 중']);
    got.contract=await label.evaluate(e=>e.closest('.company-card,.card')?.innerText||e.parentElement.innerText);
   }else{
    await act(p.getByRole('button',{name:'메뉴',exact:true}));
    got.menu=await txt(M);
    if(which==='roll'){
-    const sample=M.getByText(/대참사로 끝나면/).first();await sample.scrollIntoViewIfNeeded();
-    await shot('roll-disaster-help',['대참사로 끝나면','일반 의뢰']);
+    const sample=M.getByText(words.disaster,{exact:false}).first();await sample.scrollIntoViewIfNeeded();
+    await shot('roll-disaster-help',[words.disaster,'일반 의뢰']);
    }else{
     const sample=M.locator('.glossary').getByText(/직속·외부 용병단·지원 부대/).first();await sample.scrollIntoViewIfNeeded();
     await shot('glossary-support',['직속·외부 용병단·지원 부대','용병단','명소의 원군']);
     const s2=M.locator('.glossary').getByText(/전투 사기\(0~100\)/).first();await s2.scrollIntoViewIfNeeded();
-    await shot('glossary-mood',['전투 사기(0~100)','의욕(0~100)','지원군·신병']);
+    await shot('glossary-mood',['전투 사기(0~100)','의욕(0~100)',words.wages]);
    }
   }
  }catch(e){got.failure=String(e?.stack||e);}

@@ -227,9 +227,9 @@ function counts(group,name,field,ex){const k=group+'|'+name;const a=cases[k]||={
 const beforeReason=s=>s?.split(/\s*\(\d+초\)/)[0]||null;
 const reasonType=reason=>{
  if(!reason)return 'none';
- if(/단원이 모두 쓰러지고 지휘할 사람 없는 지원군/.test(reason))return 'allDownSupport';
- if(/단원이 모두 쓰러지고 직속 신병/.test(reason))return 'allDownRecruit';
- if(/용병단은 먼저.*남은 지원군/.test(reason))return 'orderSupport';
+ if(/단원이 모두 쓰러지고 지휘할 사람 없는 (?:지원군|지원 부대)/.test(reason))return 'allDownSupport';
+ if(/단원이 모두 쓰러지고 (?:직속 신병|빈자리를 채운 수습)/.test(reason))return 'allDownRecruit';
+ if(/용병단은 먼저.*남은 (?:지원군|지원 부대)/.test(reason))return 'orderSupport';
  if(/아군 사기가 바닥나 질서 있게/.test(reason))return 'allyZeroRetreat';
  if(/남은 아군이 질서 있게|아군이 전열을 잃고/.test(reason))return 'allyLoneRetreat';
  if(/아군 사기가 바닥났고 지휘/.test(reason))return 'allyZeroRout';
