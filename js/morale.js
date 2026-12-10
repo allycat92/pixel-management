@@ -454,7 +454,7 @@ const Morale = (() => {
         if (fl.length && !g.mflGone && (r < 0.3 || (cap && !cap.alive && !(g.heir && g.heir.alive) && r < 0.55))) {
           g.mflGone = true;
           if (g.mfl) g.routed = true; else leaveUnits(st, g, fl, false);
-          st.events.push({ t, text: `${g.name} 무너짐!`, side: g.side, kind: 'mor', key: true, good: g.side === 1 });
+          st.events.push({ t, text: `${g.name} 무너짐!`, side: g.side, kind: 'mor', key: true, good: g.side === 1, gid: g.id });   // L21: gid — 소식 줄의 보이는 이름 (js/battle.js unitLabels)
           change(st, 1 - g.side, M.FEARLESS, 'fearless');
         }
         return;   // 혼합 무리의 호위는 편 사기로만 떠난다 (외톨이 규칙은 겁 없지 않은 무리에만)
@@ -462,7 +462,7 @@ const Morale = (() => {
       // 신병만 남으면: 직속 용병단의 신병 아닌 단원이 모두 쓰러지면 채워 넣은 신병은 물러난다 (등급은 Stats.judge 그대로 — 단원이 아무도 서 있지 않으면 대참패)
       if (g.mkind === 'own' && g.units.some((u) => u.recruit) && !live.some((u) => !u.recruit)) {
         g.routed = true; g.morder = true;
-        st.events.push({ t, text: `${g.name} 신병들이 물러난다`, side: g.side, kind: 'mor' });
+        st.events.push({ t, text: `${g.name} 신병들이 물러난다`, side: g.side, kind: 'mor', gid: g.id });
         return;
       }
       // 외톨이: 실제 인원(신병 빼고) LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다. 무리마다 한 번.
@@ -473,7 +473,7 @@ const Morale = (() => {
       if (g.mreal >= M.LONE_MIN && lr.length === 1 && S.pool[g.side] && S.P[g.side] < M.LONE && !S.floors[g.side].some((f) => f.ballad && f.until > t)) {
         const u = lr[0];
         g.routed = true; g.morder = cmdUnit(u);   // 혼자 남은 사람이 지휘자(용병대장·부관·지휘를 이은 사람·적 우두머리)면 질서 있게, 아니면(지원군 임시 선두 등) 달아남
-        st.events.push({ t, text: `${g.name} 마지막 한 명이 물러난다`, side: g.side, kind: 'mor' });
+        st.events.push({ t, text: `${g.name} 마지막 한 명이 물러난다`, side: g.side, kind: 'mor', gid: g.id });
         change(st, g.side, -M.LONE_LOSS, 'lone');
       }
     });

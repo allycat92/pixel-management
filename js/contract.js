@@ -438,7 +438,7 @@ Object.assign(Game, {
     s.contracts.unshift(c);
     s.sponsorCd = { ...(s.sponsorCd || {}), [opt.issuer]: s.day };
     s.stats.sponsored = (s.stats.sponsored || 0) + 1;
-    this.log(`${c.title}: ${FACTIONS[opt.issuer].name}의 작전을 후원했습니다. (-${fee} 금화)`);
+    this.log(`${c.title}: ${FACTIONS[opt.issuer].name}의 작전을 후원했습니다. (-${goldNum(fee)} 금화)`);
     this.saveManagement();
     return c;
   },
@@ -512,13 +512,9 @@ Object.assign(Game, {
     if (s.contracts.some((c) => mine(c) && c.expires >= s.day) || s.missions.some((mi) => mine(mi.contract))) { tw.capBusy = true; return; }
     if (tw.capBusy) { tw.capBusy = false; tw.capNext = s.day + TW_CAP.cooldown; }
     if (s.day < (tw.capNext ?? tw.day + TW_CAP.first)) return;
-    // 보통 결전 카드와 같은 닿음 규칙 (offerCampaign): 길드 등급이 그 수도의 결전에 닿기 전에는 카드를 두지 않고, 닿는 날 바로 한 장 (날마다 다시 본다)
-    if (PROVINCES[cap].tier > this.rankIndex() + 1 || this.rankIndex() < 1) return;
-    // 의뢰주: 그 세력과 전면전 중이고 길드에 일을 맡기는 연합 세력 — 수도에 닿는 세력 먼저, 그다음 길드 평판·국력 순 (난수 없음)
-    const reach = (g) => (this.reachable(g, f).includes(cap) ? 1 : 0);
-    const issuer = this.aliveFactions().filter((g) => g !== f && !FACTIONS[g].neutral && this.willHire(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total)
-      .sort((a, b) => reach(b) - reach(a) || this.standing(b) - this.standing(a) || this.strength(b) - this.strength(a) || FACTION_KEYS.indexOf(a) - FACTION_KEYS.indexOf(b))[0];
-    if (!issuer) return;   // 연합 세력이 모두 길드와 거래를 끊었다 (평판) — 거래가 열리는 날 바로 다시 본다
+    const gate = this.twCapGate(f);
+    if (gate.why) return;   // 등급이 닿지 않았거나, 연합 세력이 모두 길드와 거래를 끊었다 (평판) — 날마다 다시 보고 풀리는 날 바로 한 장
+    const issuer = gate.issuer;
     const fk = Object.keys(FACTIONS);
     const world = Math.random;
     Math.random = Stats.rng(Stats.mix(s.salt || 1, s.day, fk.indexOf(f) + 1, fk.indexOf(issuer) + 1, PROVINCE_KEYS.indexOf(cap) + 1, 0x747763));
@@ -538,6 +534,38 @@ Object.assign(Game, {
     s.contracts.unshift(c);
     tw.capBusy = true;
     this.log(`⚔ ${WORLD.totalWar.prefix}${FACTIONS[issuer].name}${josa(FACTIONS[issuer].name, '이', '가')} 「${PROVINCES[cap].name}」 공략전에 나설 용병을 찾습니다. (${c.expires - s.day}일 내 결정)`, 'event');
+  },
+
+  // 전면전 공략 카드의 등급·의뢰주 조건 (twCapitalCheck 가 이것으로 판정 — 알림 글 twCapNote 도 같은 것을 읽는다). 읽기만, 난수 없음.
+  //  · 보통 결전 카드와 같은 닿음 규칙 (offerCampaign): 수도 단계 ≤ 길드 등급 + 1 이고 길드 등급 E 이상 → 아니면 why 'rank' (need: 필요한 등급 칸)
+  //  · 의뢰주: 그 세력과 전면전 중이고 길드에 일을 맡기는(willHire) 연합 세력 — 수도에 닿는 세력 먼저, 그다음 길드 평판·국력 순 → 없으면 why 'issuer'
+  twCapGate(f) {
+    const cap = CAPITALS[f], need = Math.max(1, PROVINCES[cap].tier - 1);
+    if (PROVINCES[cap].tier > this.rankIndex() + 1 || this.rankIndex() < 1) return { why: 'rank', need, issuer: null };
+    const reach = (g) => (this.reachable(g, f).includes(cap) ? 1 : 0);
+    const issuer = this.aliveFactions().filter((g) => g !== f && !FACTIONS[g].neutral && this.willHire(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total)
+      .sort((a, b) => reach(b) - reach(a) || this.standing(b) - this.standing(a) || this.strength(b) - this.strength(a) || FACTION_KEYS.indexOf(a) - FACTION_KEYS.indexOf(b))[0];
+    if (issuer) return { why: null, need, issuer };
+    // 알림 글 (twCapNote) 만 읽는 까닭 가르기: 연합 세력이 있는데 평판 때문에 일을 맡기지 않는가(low), 중립·반군·재앙뿐이라 처음부터 의뢰를 내지 않는가
+    const low = this.aliveFactions().some((g) => g !== f && !FACTIONS[g].neutral && !FACTIONS[g].rebel && !this.isCalamity(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total);
+    return { why: 'issuer', need, issuer: null, low };
+  },
+  // Q107: 전면전 선포·재개 알림의 공략전 한 문장 (js/faction.js totalWarNews 의 {capCard}). 카드가 오를 수 있으면 「올립니다」,
+  //  아니면 twCapGate 의 실제 까닭과 풀리면 바로 올라온다는 말. 이미 그 수도의 공략 카드가 게시판에 있으면 「올립니다」 (twCapitalCheck 의 mine 과 같은 카드)
+  twCapNote(f) {
+    const s = this.state, cap = CAPITALS[f];
+    if (!cap) return '';
+    const mine = (c) => c && c.campaign && c.campaign.side === 'attack' && c.target === f && c.province === cap;
+    const posted = s.contracts.some((c) => mine(c) && c.expires >= s.day);
+    // 검수 12-10: 그 수도 공략전에 출격 중이면 twCapitalCheck 는 새 카드를 두지 않고, 돌아온 뒤 TW_CAP.cooldown 일을 기다린다
+    const away = !posted && s.missions.some((mi) => mine(mi.contract));
+    const gate = posted ? { why: null } : this.twCapGate(f);
+    const awayText = `지금은 길드가 그 수도 공략전에 나가 있어, 다음 수도 공략전 의뢰는 그 출격이 돌아오고 ${TW_CAP.cooldown}일 뒤에 게시판에 오릅니다.`;
+    if (!gate.why) return away ? awayText : '반패권 연합이 수도 공략전 의뢰를 게시판에 올립니다.';
+    const gateText = gate.why === 'rank' ? `길드 등급이 낮아 수도 공략전 의뢰가 게시판에 오르지 않습니다(길드 등급 ${RANKS[gate.need].name} 이상 필요). 등급이 닿는 날 바로 올라옵니다.`
+      : gate.low ? '반패권 연합의 어느 세력도 길드에 일을 맡기지 않아(평판이 낮음) 수도 공략전 의뢰가 게시판에 오르지 않습니다. 연합 세력 하나라도 다시 일을 맡기는 날 바로 올라옵니다.'
+      : '반패권 연합에 공략전 의뢰를 낼 세력이 없어(중립 세력·반군·재앙은 내지 않음) 수도 공략전 의뢰가 게시판에 오르지 않습니다. 의뢰를 낼 연합 세력이 생기는 날 바로 올라옵니다.';
+    return away ? `${awayText} 또한 지금은 ${gateText}` : `다만 지금은 ${gateText}`;
   },
 
   // ───────── 전력 계산 ─────────
@@ -1026,7 +1054,7 @@ Object.assign(Game, {
     if (this.capTrialOn()) this.capTrialWin(mission, won, report.members.filter((r) => r.dead || (fates ? r.down : r.injury > 0)).length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
     // L12: 명성은 실제 변화 (0 바닥에 막혀 그대로면 「변화 없음」)
-    this.log(`[${c.title}] ${label === '성공' ? '의뢰 성공' : label === '실패' ? '의뢰 실패' : label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, ${report.repNom && !report.rep ? '명성 변화 없음 (0)' : `명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`}`, won ? 'good' : 'bad');
+    this.log(`[${c.title}] ${label === '성공' ? '의뢰 성공' : label === '실패' ? '의뢰 실패' : label}! 금화 ${report.gold >= 0 ? '+' : ''}${goldNum(report.gold)}, ${report.repNom && !report.rep ? '명성 변화 없음 (0)' : `명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`}`, won ? 'good' : 'bad');
     s.pendingReports.push(report);
 
     // 의뢰주·상대가 그새 사라졌으면 옛 의뢰를 다시 걸지 않는다 — checkFinalBattle·checkCaptains·checkBosses·checkHeroes 가

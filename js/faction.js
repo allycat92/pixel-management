@@ -1514,14 +1514,14 @@ Object.assign(Game, {
       s.gold += g;
       notes.push(`「${it.name}」 획득`, `금화 +${g}`);
       release('봉인의 속삭임에서 쓰러졌다');
-      this.log(`${h.name}${josa(h.name, '을', '를')} 처치했습니다. 「${it.name}」, 금화 +${g}`, 'good');
+      this.log(`${h.name}${josa(h.name, '을', '를')} 처치했습니다. 「${it.name}」, 금화 +${goldNum(g)}`, 'good');
     } else if (branch === 'ransom') {
       const g = W.ransomGold * h.level, out = [];
       s.gold += g;
       tb.allies.forEach((a) => this.changeStanding(a, W.ransomStanding, out, true));
       notes.push(`몸값 금화 +${g}`, ...out.map((x) => `${FACTIONS[x.f].short} 평판 ${x.d >= 0 ? '+' : ''}${x.d}`));
       release('몸값을 받고 풀어 주었다');
-      this.log(`${h.name}${josa(h.name, '을', '를')} 포로로 넘기고 몸값 금화 ${g}${josa(String(g), '을', '를')} 받았습니다.`, 'good');
+      this.log(`${h.name}${josa(h.name, '을', '를')} 포로로 넘기고 몸값 금화 ${goldNum(g)}${josa(String(g), '을', '를')} 받았습니다.`, 'good');
     } else {
       const T = WORLD.tiebreaker.news.recruit.title, busy = !this.capSlotFree() || this.capQueue().length > 0;   // 이 부장을 세기 전에 본다
       h.recruit = s.day;
@@ -2115,7 +2115,7 @@ Object.assign(Game, {
     const closed = this.provincesOf(f).filter((p) => s.branches[p]);
     closed.forEach((p) => { delete s.branches[p]; });
     tw.branches = closed.length;
-    this.totalWarNews('start', tw);
+    this.totalWarNews('start', tw, { capCard: this.twCapNote(f) });   // Q107: 공략전 카드가 실제로 오르는지 (js/contract.js twCapNote — twCapitalCheck 와 같은 조건)
     // 길드 본거지가 그 세력 땅이면 「망명」: 우호도가 가장 높은 연합 세력의 수도로 (이동 거리의 출발점도 옮긴다)
     if (this.owner(homeProvince()) === f) this.exileGuild(tw, allies);
   },
@@ -2147,7 +2147,7 @@ Object.assign(Game, {
     });
     // 공략 보장 (js/contract.js twCapitalCheck): 재앙이 깨어날 때 결전 카드는 모두 내려갔으므로 (riseCalamity) 다시 붙은 날 바로 한 장 — 쿨다운을 기다리지 않는다
     tw.capBusy = false; tw.capNext = s.day;
-    this.totalWarNews('resume', tw);
+    this.totalWarNews('resume', tw, { capCard: this.twCapNote(f) });   // Q107
   },
   // 전면전의 결판: 그 세력의 수도가 떨어지면 「해방」, 그 세력이 영지 60% 이상이거나 길드 본거지를 쥐면 「패권의 시대」 (패배)
   // (수호 세력이어도 수도 함락은 곧 엔딩이므로 봉인 판정을 하지 않는다 — 악의 길의 갈래는 M9)
@@ -2402,7 +2402,7 @@ Object.assign(Game, {
     if (Math.random() < 0.5 && s.gold > 0) {
       const v = Math.min(s.gold, 40 + this.rankIndex() * 30);
       s.gold -= v;
-      this.log(`${FACTIONS[f].name}의 첩자들이 길드 금고를 털어 갔습니다! (금화 -${v})`, 'bad');
+      this.log(`${FACTIONS[f].name}의 첩자들이 길드 금고를 털어 갔습니다! (금화 -${goldNum(v)})`, 'bad');
     } else {
       const idle = s.mercs.filter((m) => m.status === 'idle');
       if (!idle.length) return;
@@ -2451,7 +2451,7 @@ Object.assign(Game, {
     const first = Object.keys(s.captains || {}).find((k) => met.includes(k)), when = met.length ? this.capComeWhen('내일', first) : '';
     const come = met.length < 2 ? `${when} 찾아옵니다.` : `${when === '내일' ? '내일부터' : /다음 날$/.test(when) ? `${when}부터` : when} 한 명씩 차례대로 찾아옵니다.`;
     // CR: 상태는 바꾸지 않는다 — 연락(cs.met)·방문은 다음 날 checkCaptains
-    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 새 의뢰의 기본 소요가 1일 줄어듭니다(최소 1일). (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
+    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 새 의뢰의 기본 소요가 1일 줄어듭니다(최소 1일). (-${goldNum(cost)} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
     this.saveManagement();
   },
 });

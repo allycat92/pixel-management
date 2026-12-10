@@ -1040,7 +1040,7 @@ Object.assign(Game, {
     s.gold -= fee;
     cs.feePaid = 1;
     const C = CAPTAINS[key];
-    this.log(`${C.name}에게 입단 준비금 금화 ${fee}${josa(fee, '을', '를')} 건넸습니다.`, 'event');
+    this.log(`${C.name}에게 입단 준비금 금화 ${goldNum(fee)}${josa(fee, '을', '를')} 건넸습니다.`, 'event');
     if (cs.tDone != null && cs.tClr == null && !cs.hold && this.capTrialSpec(key).last) {
       cs.tClr = s.day;
       this.capTrialClear(key, cs);
@@ -1086,7 +1086,8 @@ Object.assign(Game, {
     s.pendingReports.push({ special: 'dialog', capPhase: ph.key, title: `영입 과제 — ${ph.name}`,
       lines: [[null, '길드의 명성이 퍼지자 이름난 용병대장들이 길드를 지켜보기 시작했다고 합니다. 누구인지는 아직 아무도 모릅니다.'],
         [null, '그들은 아무 길드에나 몸을 맡기지 않습니다. 길드가 그들의 눈에 들면, 어디에 머무는지 소문이 들려올 것입니다.']],
-      foot: '소문이 들리면 그 영지에 길드 지부를 여세요 — 다음 날 그 대장이 찾아옵니다. 한 번에 한 대장만 영입을 진행합니다.' });
+      // L22: 방문 때는 capComeWhen (자리가 비면 다음 날, 아니면 차례대로) — 글만
+      foot: '소문이 들리면 그 영지에 길드 지부를 여세요 — 연락이 닿으면 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다. 한 번에 한 대장만 영입을 진행합니다.' });
   },
   // 하루 판정 (checkCaptains 의 과제 고리 — 'challenge' · 차례 아님 · cs.known 아님)
   capRumorStep(key, cs, ch) {

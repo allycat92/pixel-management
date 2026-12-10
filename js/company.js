@@ -366,7 +366,7 @@ Object.assign(Game, {
     c.paysLeft = this.upkeepPaysLeft(c) + EXT_TERM_DAYS / 7;   // COST: 남은 횟수 + 4 (만료 뒤 임무 중 재계약이면 0 + 4) — 새 계약과 같은 셈
     c.contractEnd = Math.max(c.contractEnd, s.day) + EXT_TERM_DAYS;
     c.loyalty = Math.min(100, c.loyalty + 5);
-    this.log(`「${c.name}」${josa(c.name, '과', '와')} 재계약했습니다. (-${cost} 금화)`);
+    this.log(`「${c.name}」${josa(c.name, '과', '와')} 재계약했습니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
   },
 

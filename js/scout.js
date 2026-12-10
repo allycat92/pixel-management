@@ -298,7 +298,7 @@ Object.assign(Game, {
       out.push(p);
       this.scoutAdd([p]);
     }
-    this.log(`다시 수소문해 신병 지원자 ${out.length}명을 더 찾았습니다. (-${cost} 금화)`);
+    this.log(`다시 수소문해 신병 지원자 ${out.length}명을 더 찾았습니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
     return out;
   },
@@ -318,7 +318,7 @@ Object.assign(Game, {
     sc.sent[site] = wk;
     sc.pending.push(job);
     const where = site === 'home' ? '본거지' : this.scoutRegionName(this.scoutSiteRegion(site));
-    this.log(`숙련병 스카우트를 ${where}${josa(where, '으로', '로')} 보냈습니다. ${days}일 뒤 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${fee} 금화)`);
+    this.log(`숙련병 스카우트를 ${where}${josa(where, '으로', '로')} 보냈습니다. ${days}일 뒤 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${goldNum(fee)} 금화)`);
     this.saveManagement();
     return job;
   },
@@ -345,7 +345,7 @@ Object.assign(Game, {
     const wk = this.scoutWeek(), job = { site: 'hunt', at: s.day + H.days, wk, lv: this.scoutLevel(), n: H.n, fee };
     sc.hunt = wk;
     sc.pending.push(job);
-    this.log(`대륙 수배를 걸었습니다. ${H.days}일 뒤 뒷조사까지 마친 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${fee} 금화)`);
+    this.log(`대륙 수배를 걸었습니다. ${H.days}일 뒤 뒷조사까지 마친 숙련 지원자 ${job.n}명(Lv.${job.lv} 기준)이 찾아옵니다. (-${goldNum(fee)} 금화)`);
     this.saveManagement();
     return job;
   },
@@ -497,7 +497,7 @@ Object.assign(Game, {
     p.shown = p.traits.length;
     this.scoutState().st.inspect += cost;
     const t = p.traits.map((k) => TRAITS[k] ? TRAITS[k].name : k);
-    this.log(`${p.name}${josa(p.name, '을', '를')} 뒷조사했습니다: 성장률 ${UNIT_RULES.grades[this.gvIndex(p.gv)][0]}(${p.gv})${t.length ? ` · ${t.join(' · ')}` : ''} / 호가 ${this.prospectAsk(p)} (-${cost} 금화)`);
+    this.log(`${p.name}${josa(p.name, '을', '를')} 뒷조사했습니다: 성장률 ${UNIT_RULES.grades[this.gvIndex(p.gv)][0]}(${p.gv})${t.length ? ` · ${t.join(' · ')}` : ''} / 호가 ${this.prospectAsk(p)} (-${goldNum(cost)} 금화)`);
     this.saveManagement();
     return p;
   },
@@ -537,7 +537,7 @@ Object.assign(Game, {
     sc.st.hire++;
     sc.st.hireGold += cost;
     const t = this.traitsOf(m).map((k) => TRAITS[k].name), rg = this.scoutRegionName(p.origin);
-    this.log(`${p.level > 1 ? '숙련' : '신병'} ${CLASSES[p.cls].name} ${m.name}(Lv.${m.level}, 성장률 ${this.unitApt(m)}(${m.gv})${t.map((x) => ` · ${x}`).join('')}${rg ? `, 출신 ${rg}` : ''})${josa(m.name, '을', '를')} 영입했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
+    this.log(`${p.level > 1 ? '숙련' : '신병'} ${CLASSES[p.cls].name} ${m.name}(Lv.${m.level}, 성장률 ${this.unitApt(m)}(${m.gv})${t.map((x) => ` · ${x}`).join('')}${rg ? `, 출신 ${rg}` : ''})${josa(m.name, '을', '를')} 영입했습니다. 예비 인원으로 대기합니다. (-${goldNum(cost)} 금화)`);
     this.toast(`${m.name} 영입 — 예비 인원`);
     this.saveManagement();
     return m;
@@ -687,7 +687,7 @@ Object.assign(Game, {
     const st = this.scoutState().st;
     st.staffInspect = (st.staffInspect || 0) + cost;
     const R = STAFF_ROLES[c.role];
-    this.log(`${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 뒷조사했습니다: ${STAFF_GRADES[c.g]}. 계약금 ${this.staffAsk(c)} · 주급 ${this.staffWage(c.g)}. (-${cost} 금화)`);
+    this.log(`${R.name} 후보 ${c.name}${josa(c.name, '을', '를')} 뒷조사했습니다: ${STAFF_GRADES[c.g]}. 계약금 ${this.staffAsk(c)} · 주급 ${this.staffWage(c.g)}. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
     return c;
   },
@@ -709,7 +709,7 @@ Object.assign(Game, {
     st.staffFee = (st.staffFee || 0) + cost;
     if (old) st.staffSwap = (st.staffSwap || 0) + 1;
     const gn = STAFF_GRADES[p.g];
-    this.log(`${f} ${R.name} ${this.staffName(c.role, p.name)}(${gn})${josa(gn, '을', '를')} 고용했습니다. 주급 ${p.wage}. (-${cost} 금화)`, 'good');
+    this.log(`${f} ${R.name} ${this.staffName(c.role, p.name)}(${gn})${josa(gn, '을', '를')} 고용했습니다. 주급 ${p.wage}. (-${goldNum(cost)} 금화)`, 'good');
     this.toast(`${R.name} ${p.name} 고용`);
     this.saveManagement();
     return p;
@@ -756,7 +756,7 @@ Object.assign(Game, {
     });
     s.gold -= paid;
     st.staffPay = (st.staffPay || 0) + paid;
-    if (paid) this.log(`스태프 주급 ${paid} 금화를 지급했습니다.`);
+    if (paid) this.log(`스태프 주급 ${goldNum(paid)} 금화를 지급했습니다.`);
     return paid;
   },
 });

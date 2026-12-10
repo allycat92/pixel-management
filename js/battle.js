@@ -1986,7 +1986,7 @@ const Battle = (() => {
         if (src.g.lootUntil > st.t && src.alive && !target.summon) { heal(st, src, src.maxHp * src.g.lootHeal); if (src.skills[1]) src.skills[1].left = 0; }
       }
       if (st.mor) Morale.down(st, target, src);   // MOR: 쓰러짐·처치 가중·학살자·대장·보스
-      if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side });
+      if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side, gid: target.g.id });   // L21: gid — 보이는 이름 (unitLabels)
     }
     return dmg;
   }
@@ -2179,7 +2179,7 @@ const Battle = (() => {
       if (g.betray && !g.flipped && st.t > 7 && !done) {
         g.flipped = true; g.side = 1;
         g.units.forEach((u) => { u.side = 1; u.target = null; });
-        st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1 });
+        st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1, gid: g.id });
         if (st.mor) Morale.betray(st, g);   // MOR: 우리 −, 적 +
       }
     });
@@ -2213,7 +2213,7 @@ const Battle = (() => {
       const rm = g.routMul * (g.routBoost && g.routBoost.until > st.t ? g.routBoost.mul : 1);
       if (alive / n < 0.3 * rm || (!g.captain.alive && !(g.heir && g.heir.alive) && alive / n < 0.55 * rm)) {
         g.routed = true;
-        st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side });
+        st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side, gid: g.id });
       }
     });
     const live = units.filter((u) => u.alive && !u.fled);
@@ -4084,18 +4084,102 @@ const Battle = (() => {
   }
 
   // 부대 현황판 (HTML)
-  function rosterRow(g, name, trainees) {
+  // L21: 이름 칸은 보이는 이름 한 줄 (css .troop-label 최대 110px, 넘치면 기본 이름만 말줄임 — 번호 「N대」는 늘 보인다. 360 이하는 기본 이름 두 줄까지). 원문·명소·간부 명단은 title (터치는 TapTip 으로 탭해 읽음),
+  //  수습 인원·명소·간부 명단은 이름 뒤 작은 글 (.troop-extra — 좁으면 다음 줄로)
+  function rosterRow(g, L, trainees, kingNames = []) {
     const row = document.createElement('div');
     row.className = 'troop';
     const sw = document.createElement('span'); sw.className = 'troop-sw'; sw.style.background = g.color;
-    const nm = document.createElement('span'); nm.className = 'troop-name'; nm.textContent = name;
+    const nm = document.createElement('span'); nm.className = 'troop-name';
+    // 번호(「2대」)는 말줄임 밖 따로 칸 (.troop-no — 줄지 않는다): 좁은 화면에서 기본 이름이 잘려도 같은 이름 둘을 가른다 (검수 12-10: 320 에서 「붉은 돛 선원…」 둘)
+    const lab = document.createElement('span'); lab.className = 'troop-label';
+    const base = document.createElement('span'); base.className = 'troop-base'; base.textContent = L.no ? L.base : L.label;
+    lab.append(base);
+    if (L.no) { const no = document.createElement('span'); no.className = 'troop-no'; no.textContent = ` ${L.no}`; lab.append(no); }   // 번호 앞 칸은 글(textContent·복사)에만 — 칸 첫머리라 화면에서는 접히고 사이는 css margin
+    nm.append(lab);
+    const extra = [L.detail, kingNames.length ? kingNames.join('·') : '', trainees ? `${g.units.length - trainees} + 수습 ${trainees}` : ''].filter(Boolean);
+    if (extra.length) { const x = document.createElement('span'); x.className = 'troop-extra'; x.textContent = `(${extra.join(' · ')})`; nm.append(x); }
+    // L21: 말줄임으로 잘릴 수 있으니 원래 이름은 늘 title 에 (사용자 용병단 이름도 — 터치는 TapTip 으로 보인다)
+    const tip = [L.full || L.label, kingNames.length ? `간부: ${kingNames.join('·')}` : ''].filter(Boolean).join(' · ');
+    if (tip) nm.title = tip;
     const bar = document.createElement('span'); bar.className = 'troop-bar';
     const fill = document.createElement('i'); bar.append(fill);
     const cnt = document.createElement('span'); cnt.className = 'troop-cnt';
-    if (trainees) nm.textContent += ` (${g.units.length - trainees} + 수습 ${trainees})`;
     row.append(sw, nm, bar, cnt);
     if (g.player) row.classList.add('mine');
     return { row, fill, cnt, nm, sw };
+  }
+
+  // ───────── L21: 전장 부대 이름 (표시 전용 — docs/agents/reports/data/L21-unit-names.md 「추천 규칙」) ─────────
+  // 현황판·기호 보기·결과 전환점·소식 줄이 이 해석기 하나를 쓴다. 원문 g.name·저장·해시·엔진 소식 글(st.events)은 그대로 — 보일 때만 바꾼다.
+  //  1) 세력 병사 부대 (js/muster.js·plan 의 「약칭 + 부대명」 또는 「약칭 + 부대명 + N대」 꼴과 글자 그대로 같은, 플레이어 용병단이 아닌 무리만):
+  //     약칭을 떼고 부대명만 (소속은 현황판 머리 「적 (세력)」·색 칸·기호 보기의 세력 문장이 보인다). 데이터가 붙인 「N대」는 떼고 2) 에서 다시 센다
+  //  2) 같은 편에 같은 기본 이름이 둘 이상이면 나온 순서대로 「이름 N대」, 하나면 번호 없음 (전투 시작의 편 기준 — 배신·패주 뒤에도 같은 이름).
+  //     사용자 이름(직속·외부 용병단)·보스·간부·「[역할] 이름」은 잘라 내지 않고, 겹칠 때 번호만 붙인다
+  //  3) 명소 원군의 괄호(명소 이름)는 detail (현황판 줄 끝 작은 글), 봉인의 속삭임 영웅 부대 「…이름의 부대 (약칭)」는 「이름의 부대」 (원문은 title)
+  //  → Map(무리 → { label, full: 원문, detail })
+  function unitLabels(groups) {
+    const out = new Map(), facs = typeof FACTIONS !== 'undefined' ? Object.keys(FACTIONS).filter((f) => FACTIONS[f].short && FACTIONS[f].unitName) : [];
+    const shorts = new Set(facs.map((f) => FACTIONS[f].short));
+    const baseOf = (g) => {
+      const full = g.name || '';
+      if (g.player) return { base: full, detail: '' };
+      for (const f of facs) {
+        const head = `${FACTIONS[f].short} ${FACTIONS[f].unitName}`;
+        if (full === head || (full.startsWith(`${head} `) && /^\d+대$/.test(full.slice(head.length + 1)))) return { base: FACTIONS[f].unitName, detail: '' };
+      }
+      const hero = /^(.+)의 부대 \(([^()]+)\)$/.exec(full);
+      if (hero && (g.tbHero || shorts.has(hero[2]))) { const w = hero[1].split(/\s+/); return { base: `${w[w.length - 1]}의 부대`, detail: '' }; }
+      const lm = g.landmark ? /^(.+) \(([^()]+)\)$/.exec(full) : null;
+      if (lm) return { base: lm[1], detail: lm[2] };
+      return { base: full, detail: '' };
+    };
+    const info = groups.map((g) => ({ g, ...baseOf(g) }));
+    const seen = new Map();
+    info.forEach((x) => {
+      const key = `${x.g.side}|${x.base}`, same = info.filter((y) => `${y.g.side}|${y.base}` === key).length > 1;
+      const n = (seen.get(key) || 0) + 1;
+      seen.set(key, n);
+      // base·no: 현황판이 번호(「2대」)를 말줄임 밖 따로 칸에 둔다 (좁은 화면에서 이름이 잘려도 같은 이름 둘을 가를 수 있게)
+      out.set(x.g, { label: same ? `${x.base} ${n}대` : x.base, base: x.base, no: same ? `${n}대` : '', full: x.g.name || '', detail: x.detail });
+    });
+    return out;
+  }
+  // 원문 이름 → 보이는 이름 (사기 소식 줄·결과 보고서의 사기 원인 「capt:원문」처럼 무리 번호 없이 이름만 남은 글에 쓴다).
+  // 같은 원문이 둘 이상이면(「왕국 왕국군」 ×2) 어느 것인지 모르므로 번호 없는 기본 이름 (약칭만 뗀다)
+  function fullNameMap(labels) {
+    const by = new Map();
+    labels.forEach((L) => { if (L.full) (by.get(L.full) || by.set(L.full, []).get(L.full)).push(L); });
+    const out = new Map();
+    by.forEach((ls, full) => { const v = ls.length === 1 ? ls[0].label : ls[0].base; if (v && v !== full) out.set(full, v); });
+    return out;
+  }
+  // 글 안의 원문 이름을 모두 보이는 이름으로 (긴 이름 먼저 — 한 번에 바꿔 바꾼 글을 다시 바꾸지 않는다)
+  function renameIn(text, map) {
+    if (!text || !map || !map.size) return text;
+    const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return text.replace(new RegExp(keys.join('|'), 'g'), (m) => map.get(m) || m);
+  }
+  // 결과 보고서용: 편성(spec)의 원문 → 보이는 이름 (시작 상태만 만들어 읽는다 — 전투를 돌리지 않음, 판정·기록과 무관). 실패하면 빈 Map
+  const nameMemo = new WeakMap();
+  function specNames(spec) {
+    if (!spec) return new Map();
+    if (nameMemo.has(spec)) return nameMemo.get(spec);
+    let m = new Map();
+    try { m = fullNameMap(unitLabels(begin(spec).groups)); } catch (e) { m = new Map(); }
+    nameMemo.set(spec, m);
+    return m;
+  }
+  // 소식 줄 글의 무리 이름을 보이는 이름으로 (소식의 gid — 이 이름으로 시작하는 글만, 「」 안이면 그대로 감싸고 뒤 조사 이/가 를 맞춘다)
+  function labelNews(st, labels, e, text) {
+    // 사기 소식(kind 'mor')은 원인 글 안에 원문 무리 이름이 들어 있다 (「북부 공작가 기사단 3대 대장 쓰러짐 — 적 사기 …」) — gid 가 없어도 이름을 바꾼다
+    if (e && e.kind === 'mor' && e.gid == null) return renameIn(text, labels.fullMap || (labels.fullMap = fullNameMap(labels)));
+    const g = e && e.gid != null ? st.groups[e.gid] : null, L = g && labels.get(g);
+    if (!L || L.label === L.full || !L.full) return text;
+    const fix = (rest) => (/^(이|가) /.test(rest) ? `${josa(L.label, '이', '가')}${rest.slice(1)}` : rest);
+    if (text.startsWith(`「${L.full}」`)) return `「${L.label}」${fix(text.slice(L.full.length + 2))}`;
+    if (text.startsWith(L.full)) return `${L.label}${fix(text.slice(L.full.length))}`;
+    return text;
   }
 
   // ───────── Q78: 결과 보고서의 전환점 한 줄 (표시 전용) ─────────
@@ -4104,13 +4188,9 @@ const Battle = (() => {
   function watchTurn(st) {
     const out = new Map(), seenEv = { n: st.events.length };
     let retreatT = null;
-    // 보이는 이름: 관전 창 현황판과 같게 같은 편의 같은 이름 무리는 나온 순서대로 「이름 1」「이름 2」 (시작할 때 편 기준)
-    const shown = new Map(), dup = new Map();
-    st.groups.forEach((g) => {
-      const same = st.groups.filter((o) => o.side === g.side && o.name === g.name).length > 1, key = `${g.side}|${g.name}`;
-      if (same) dup.set(key, (dup.get(key) || 0) + 1);
-      shown.set(g, same ? `${g.name} ${dup.get(key)}` : g.name);
-    });
+    // 보이는 이름: 관전 창 현황판과 같은 해석기 (L21 unitLabels — 시작할 때 편 기준, 같은 기본 이름은 「이름 N대」)
+    const shown = new Map();
+    unitLabels(st.groups).forEach((L, g) => shown.set(g, L.label));
     return {
       after() {
         const fresh = st.events.slice(seenEv.n);
@@ -4206,7 +4286,7 @@ const Battle = (() => {
       report.replayUlts = found.res.ults || [];
       if (report.mr) report.replayMor = mr && found.res.mor ? found.res.mor : false;   // MOR: 굴림 판의 까닭 줄·사기 전환점은 이 재생의 것 (js/ui.js missionReport). false = 맞는 사기 재생 없음 (예전 보기)
     }
-    const newsText = (e) => captainNews(st, e);
+    const newsText = (e) => labelNews(st, labels, e, captainNews(st, e));   // L21: 무리 이름은 현황판과 같은 보이는 이름
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
 
     const cvs = document.createElement('canvas');
@@ -4232,26 +4312,36 @@ const Battle = (() => {
     const t0 = document.createElement('div'); t0.className = 'troops-title'; t0.textContent = '아군';
     const t1 = document.createElement('div'); t1.className = 'troops-title'; t1.textContent = q.enemy ? '적 (괴물)' : `적 (${FACTIONS[q.target || q.issuer].name})`;
     cols[0].append(t0); cols[1].append(t1);
-    const dupNames = new Map();
     const names = [];   // 부대 표시 이름 (현황판과 기호 보기가 같이 쓴다)
+    // L21: 보이는 이름은 unitLabels 하나로 (약칭 겹침을 떼고, 같은 편의 같은 기본 이름은 「이름 N대」 — Q70 의 아군 「도시 경비대」 둘도). 표시만
+    const labels = unitLabels(st.groups);
     const rows = st.groups.map((g) => {
-      let name = g.name;
-      // 같은 편에 같은 이름 부대가 둘 이상이면 나온 순서대로 「이름 1」「이름 2」 (Q70: 적만이 아니라 아군도 — 「자유 도시 도시 경비대」 둘). 표시만
-      if (st.groups.filter((other) => other.side === g.side && other.name === name).length > 1) {
-        const key = `${g.side}|${name}`, number = (dupNames.get(key) || 0) + 1;
-        dupNames.set(key, number);
-        name += ` ${number}`;
-      }
-      names[g.id] = name;
+      const L = labels.get(g);
+      names[g.id] = L.label;
       const trainees = groups[g.id].units.filter((u) => u.recruit).length;
-      const r = rosterRow(g, name, trainees);
       // Q70: 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전의 「재앙에 합류한 간부」)는 현황판 줄에 이름을 붙인다 — 무리 구조는 그대로
       const kingNames = g.units.filter((u) => u.kingCal && u.king != null && u.named && !g.name.includes(u.named)).map((u) => u.named);
-      if (kingNames.length) r.nm.textContent += ` (${kingNames.join('·')})`;
+      const r = rosterRow(g, L, trainees, kingNames);
       cols[g.side].append(r.row);
       return r;
     });
     roster.append(...cols);
+    // Q104: 처음 보는 전투 한 번만 — 머리띠 「아군 n/m」의 m 이 어디서 왔나 (직속 + 외부 + 지원 부대, 소환 빼고 — js/battle_symbols.js 머리띠와 같은 셈).
+    //  승패 예측은 없다. 본 판은 s.settings.headSrc (화면만 쓰는 표시 — 규칙·기록과 무관). 지원·외부가 없는 판은 합이 곧 직속이라 띄우지 않고 다음 판을 기다린다
+    let srcNote = null;
+    {
+      const S = typeof Game !== 'undefined' && Game.state;
+      // 수습(u.recruit)은 현황판 「(n + 수습 k)」처럼 따로 센다 (검수 12-10: 직속에 섞여 현황판 수와 달랐다)
+      const cnt = (pred) => st.units.filter((u) => u.side === 0 && !u.summon && pred(u.g, u)).length;
+      const own = cnt((g, u) => g.player && !g.ext && !u.recruit), rec = cnt((g, u) => g.player && !g.ext && !!u.recruit);
+      const ext = cnt((g) => g.player && !!g.ext), sup = cnt((g) => !g.player);
+      if (S && S.settings && !S.settings.headSrc && (ext || sup)) {
+        S.settings.headSrc = S.day || 1;
+        srcNote = document.createElement('div');
+        srcNote.className = 'battle-src small';
+        srcNote.textContent = `머리띠의 아군 ${own + rec + ext + sup}명 = 직속 ${own}${rec ? ` + 수습 ${rec}` : ''}${ext ? ` + 외부 ${ext}` : ''}${sup ? ` + 지원 ${sup}` : ''}`;
+      }
+    }
 
     const speedBtn = document.createElement('button');
     speedBtn.className = 'btn small';
@@ -4356,7 +4446,7 @@ const Battle = (() => {
     // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
     // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
     foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, danger, legend, roster, foot].filter(Boolean));
+    wrap.append(...[head, stage, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
@@ -4528,6 +4618,7 @@ const Battle = (() => {
   }
 
   // _t: 시험 도구(tools/sim/morale_test.js)가 실제 쓰러짐·부활·소환 경로를 그대로 부르게 — 게임은 쓰지 않는다
+  // unitLabels: L21 부대 표시 이름 (화면만 — 시험 도구도 부른다) · specNames·renameIn: 결과 보고서의 사기 원인 글 (js/ui.js morCause)
   return { play, stop, plan, simulate, findBattle, rollMor, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt,
-    _t: { damage, reviveUnit, summonOf } };
+    unitLabels, specNames, renameIn, _t: { damage, reviveUnit, summonOf } };
 })();
