@@ -619,6 +619,9 @@ Object.assign(Game, {
     const { allMembers, ext } = this.unitParts(units);
     return allMembers.length + ext.reduce((s, c) => s + c.size, 0);
   },
+  // D47: 외부 용병단이 전투에 실제로 서는 인원 (화면용 — js/muster.js 가 외부 용병단 부대를 clamp(size || 3, 3, 5) 명으로 세우는 셈 그대로).
+  // 권장 인원·대성공 셈(위 unitsHeadcount)은 이 값을 쓰지 않고 그 용병단의 지금 인원(size)만 센다 — 규칙은 그대로, 보이기만
+  extFieldSize(c) { return clamp(c.size || 3, 3, 5); },
 
   // 적대 세력 영토에서는 더 어렵다
   effectiveReq(contract) {
@@ -788,6 +791,8 @@ Object.assign(Game, {
     // 전투 모드(Game.RESOLVE === 'battle'): 굳혀 둔 편성의 전투가 결과를 정한다 (js/muster.js battleResolve). 그 밖에는 오늘의 판정 그대로
     // 결과를 정하는 방식은 출격한 때의 것이다 (검증 7번): 전투 모드에서 굳힌 편성(spec.bm)만 전투가 정하고, 'roll' 때 떠난 출격은 모드를 바꿔도 판정으로 끝난다
     const fought = mission.spec && mission.spec.bm ? this.battleResolve(mission, report, mods) : null;
+    // 검수 3-3 (Q115 남은 곳): 전투로 정할 출격인데 편성으로 전투를 돌리지 못했다 (battleResolve 의 catch — 불러올 때 못 알아본 상한 편성). 말없이 굴림 판정으로 바뀌지 않게 일지 한 줄
+    if (!fought && mission.spec && mission.spec.bm && typeof Battle !== 'undefined' && Battle.run) this.log(`[${c.title}] 저장된 편성 기록으로 전투를 치르지 못해, 이 출격만 예전 확률 판정으로 결과를 정했습니다.`, 'bad');
     // 궁극기가 터졌으면 보고서에 한 줄씩 (P3): 우리 대장 / 적의 이름 있는 대장
     // 굴림 모드는 결과를 굴림이 정하고 재생은 연출이라, 재생에서 터진 궁극기는 보고서를 열 때 붙인다 (js/battle.js play → report.replayUlts, js/ui.js missionReport)
     if (fought && report.battle && report.battle.ults) report.battle.ults.forEach((x) => { const t = ultNote(x); if (t) report.notes.push(t); });

@@ -154,7 +154,12 @@ Object.assign(Game, {
     if (!s || !s.captains || typeof s.captains !== 'object') return 0;
     const bad = Object.keys(s.captains).filter((k) => !CAPTAINS[k]);
     const odd = (s.mercs || []).filter((m) => m && m.role === 'captain' && !(m.cap && CAPTAIN_CLASSES[m.cap] && CAPTAINS[m.cap]) && m.cls && CLASSES[m.cls]);
-    if (!bad.length && !odd.length) return 0;
+    // Q115 남은 곳: 봉인의 속삭임 부장(tiebreak.heroes 의 kind 'lt')의 대장 키도 자료에 없으면 대장 키트·장비·영입 의뢰를 읽는 곳마다 터진다.
+    //  자리(번호 — 의뢰의 tbHero·tbLead·tbAlly 가 가리킨다)는 그대로 두고 키만 h.capOdd 로 떼어 둔다 (원본 그대로). 아직 꺾이지 않은 부장은 결판 때처럼 흩어진 것으로(tbRetireHero),
+    //  「속삭임 끊기」 영입 중이던 부장은 떠난 것으로 — 영입 갈래는 열리지 않는다 (js/faction.js tbBranches). 처치·포로 갈래는 그대로
+    const tb = s.tiebreak && Array.isArray(s.tiebreak.heroes) ? s.tiebreak : null;
+    const ghost = tb ? tb.heroes.map((h, i) => (h && h.kind === 'lt' && !h.capOdd && !(h.cap && CAPTAINS[h.cap] && CAPTAIN_CLASSES[h.cap]) ? i : -1)).filter((i) => i >= 0) : [];
+    if (!bad.length && !odd.length && !ghost.length) return 0;
     if (bad.length) {
       s.capOdd = s.capOdd || {};
       bad.forEach((k) => { s.capOdd[k] = s.captains[k]; delete s.captains[k]; });
@@ -167,9 +172,18 @@ Object.assign(Game, {
       if (m.look) delete m.look.cap;
       (s.companies || []).forEach((c) => { if (c.leaderId === m.id) c.leaderId = null; });
     });
-    if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠 · 일반 대원으로 남긴 대장 단원 ${odd.length}명`);
-    this.log(`저장에 이 게임에 없는 용병대장 기록이 있어 따로 떼어 두었습니다.${odd.length ? ` 그 기록의 대장이던 단원 ${odd.length}명은 대장 능력 없이 일반 대원으로 남고, 맡던 단장 자리는 비웁니다.` : ''} 나머지 진행은 그대로 이어 합니다.`, 'event');
-    return bad.length + odd.length;
+    let quit = 0;   // 검수 3-3: 진행 중이던 「속삭임 끊기」 영입을 거둔 수 (일지 토막)
+    ghost.forEach((i) => {
+      const h = tb.heroes[i];
+      h.capOdd = { cap: h.cap, status: h.status, ...(h.recruit ? { recruit: h.recruit } : {}), ...(h.wait != null ? { wait: h.wait } : {}) };
+      delete h.cap;
+      // 게시된 「속삭임 끊기」도 내린다 (tbRecruitLeave 와 같게). 검수 3-3: 진행 중이던 영입이면 영입 자리가 빈 날로 적는다 (기다리던 대장은 다음 날 — capFreed)
+      if (h.recruit && !h.joined && !h.left) { quit++; if (h.wait == null) this.capFreed(); delete h.wait; h.left = s.day || 1; s.contracts = (s.contracts || []).filter((c) => c.tbRecruit !== h.capOdd.cap); }
+      if (h.status === 'active') { h.status = 'gone'; this.tbRetireHero(i); }
+    });
+    if (typeof console !== 'undefined') console.warn(`[Q115] 대장 자료에 없는 저장 항목 ${bad.length}건을 capOdd 로 떼어 둠 · 일반 대원으로 남긴 대장 단원 ${odd.length}명 · 봉인의 속삭임 부장 ${ghost.length}명`);
+    this.log(`저장에 이 게임에 없는 용병대장 기록이 있어 따로 떼어 두었습니다.${odd.length ? ` 그 기록의 대장이던 단원 ${odd.length}명은 대장 능력 없이 일반 대원으로 남고, 맡던 단장 자리는 비웁니다.` : ''}${ghost.length ? ` 그 대장이 봉인의 속삭임 부장으로 나선 기록 ${ghost.length}건은, 아직 꺾이지 않았으면 흩어진 것으로 하고 영입 갈래는 열지 않습니다.${quit ? ' 진행 중이던 「속삭임 끊기」 영입도 거둡니다.' : ''}` : ''} 나머지 진행은 그대로 이어 합니다.`, 'event');
+    return bad.length + odd.length + ghost.length;
   },
   captainState(key) { return this.state.captains[key]; },
   captainPhase(key) { return CAPTAIN_PHASES.find((ph) => ph.list.includes(key)); },

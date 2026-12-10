@@ -312,6 +312,17 @@ const UI = (() => {
     const base = it.base0 || it.bonus, k = (it.ref || 0) + 1;
     return Object.keys(base).filter((s) => STAT_NAMES[s]).map((s) => `${STAT_NAMES[s]} +${it.bonus[s] || 0} → +${Math.round(base[s] * (1 + 0.05 * k))}`).join(' · ');
   };
+  // Q117·D48: 이번 단계에 실제로 바뀌는 능력치가 없으면 한 줄 — 뒤 단계 중 처음 바뀌는 단계, 없으면 마지막 단계/남은 단계 모두 그대로.
+  // 단계 k 의 값은 Game.refine 과 같은 식·반올림 (초기 능력치 × (1 + 0.05k), Math.round). 바뀌면 null
+  const refineFlat = (it) => {
+    const base = it.base0 || it.bonus, next = (it.ref || 0) + 1, keys = Object.keys(base).filter((s) => STAT_NAMES[s]);
+    const at = (k) => keys.map((s) => Math.round(base[s] * (1 + 0.05 * k)));
+    if (keys.some((s) => Math.round(base[s] * (1 + 0.05 * next)) !== (it.bonus[s] || 0))) return null;
+    if (next >= Game.REFINE_MAX) return `이번 단계 능력치 변화 없음 · 마지막 단계(+${next})입니다`;
+    const now = at(next).join();
+    for (let k = next + 1; k <= Game.REFINE_MAX; k++) if (at(k).join() !== now) return `이번 단계 능력치 변화 없음 · 다음 변화는 +${k}단계`;
+    return '이번 단계 능력치 변화 없음 · 남은 단계도 모두 그대로';
+  };
   function refineButton(it, after) {
     if (!Game.canRefine(it.id)) return null;
     const cost = Game.refineCost(it), next = (it.ref || 0) + 1;
@@ -329,9 +340,11 @@ const UI = (() => {
         if (!armed) {
           armed = true; armedAt = performance.now();
           const id = `refine-note-${it.id}`;
+          const flat = refineFlat(it);   // Q117·D48
           note = el('div', { class: 'refine-note small', id, role: 'status' },
             el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${goldNum(cost)} 금화`),
-            el('div', { class: 'good', text: refinePreview(it) }),
+            el('div', { class: flat ? 'muted' : 'good', text: refinePreview(it) }),
+            flat ? el('div', { class: 'warn refine-flat', text: flat }) : null,
             ...REFINE_LINES.map((t) => el('div', { class: 'muted', text: t })),
             el('div', { class: 'row-inline' },
               el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
@@ -811,10 +824,12 @@ const UI = (() => {
     const wageText = wr.lo === wr.hi ? `${wr.lo}` : `${wr.lo}–${wr.hi}`;
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
     const flat = cur && !Game.staffCardUp(c);
+    // D48: 새 사람의 등급이 하나로 정해져(뒷조사 뒤·한 등급 카드) 지금 사람과 같고 주급도 같으면 — 효과는 등급으로만 정해진다 (Game.staffFx)
+    const same = cur && band.lo === band.hi && band.lo === cur.g && wr.lo === cur.wage;
     const btnHire = el('button', { class: `btn ${flat ? '' : 'primary '}small guard`, disabled: !open || s.gold < ask ? 'disabled' : null,
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       // L13: 교체 확인 창에 계약금과 주급 전후를 다시 적는다 (카드의 「계약 · 주급」과 같은 값)
-      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${goldNum(cur.wage)}금 → ${wageText}금입니다. ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire, hireForecast())
+      onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${goldNum(cur.wage)}금 → ${wageText}금입니다.${same ? ' 지금과 효과·주급 같음.' : ''} ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire, hireForecast())
         : confirmBox(`${fac}에 ${R.name} ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${goldNum(ask)}금을 지금 내고, 주급은 ${wageText}금입니다.`, hire, hireForecast())) },
       icon('coin'), ` ${goldNum(ask)} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}`, 'data-role': c.role },   // L22·Q106: 시설 「접수대 보고서에서 찾기」가 이 역할 카드로
@@ -1254,11 +1269,12 @@ const UI = (() => {
     const leftOf = (id) => { const g = own.find((x) => x.companyId === id); return g ? g.units.filter((u) => !u.recruit).length : 0; };   // 수습 빼고 (전체 수와 같은 기준)
     const again = (idx) => el('button', { class: 'btn small guard', text: '다시 보기', onclick: () => replayFinal(r, idx, true) });
     const res = (won, txt) => el('span', { class: `chip small ${won ? 'good' : 'bad'}`, text: txt });
+    const kSec = (t) => (Number.isFinite(t) ? `${Math.round(t)}초` : '기록 없음');   // 검수 3-3 (Q115 남은 곳): 시각이 빠진 손상 기록은 「NaN초」 대신
     const rows = f.duels.map((d, i) => {
       const K = Game.kingOf(cal, d.slot), won = d.winner === 0, g = d.spec.groups[0], total = g.units.filter((u) => !u.recruit).length;
       return kingsRow({ n: i + 1, group: g, cal, slot: d.slot, tail: [
         res(won, won ? '승리 — 간부 쓰러뜨림' : `패배 — ${K.name} 합류`),
-        el('span', { class: 'small muted', text: `남은 대원 ${leftOf(d.companyId)}/${total} · ${Math.round(d.t)}초` }), again(i)] });
+        el('span', { class: 'small muted', text: `남은 대원 ${leftOf(d.companyId)}/${total} · ${kSec(d.t)}` }), again(i)] });
     });
     f.skipped.forEach((id) => {
       const g = own.find((x) => x.companyId === id);
@@ -1274,7 +1290,7 @@ const UI = (() => {
         el('div', { class: 't' }, el('div', { class: 'kb-name', text: leader }),
           f.joined.length ? el('div', { class: 'kb-joined' }, ...f.joined.map((i) => kingFace(cal, i, 22)), el('span', { class: 'small muted', text: ` +간부 ${f.joined.length}` })) : el('div', { class: 'small muted', text: '혼자' }))),
       el('div', { class: 'kb-tail' }, f.raid
-        ? [res(f.raid.winner === 0, f.raid.winner === 0 ? '승리 — 재앙을 쓰러뜨림' : '패배'), el('span', { class: 'small muted', text: `${Math.round(f.raid.t)}초` }), again(parts.length - 1)]
+        ? [res(f.raid.winner === 0, f.raid.winner === 0 ? '승리 — 재앙을 쓰러뜨림' : '패배'), el('span', { class: 'small muted', text: kSec(f.raid.t) }), again(parts.length - 1)]
         : res(false, '각개 전투에서 모두 쓰러져 치르지 못함')));
     return el('div', { class: 'kings-report' },
       el('div', { class: 'kings-report-head' }, el('b', { text: '각개 전투 → 토벌전' }),
@@ -1370,15 +1386,16 @@ const UI = (() => {
   // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
   // Q78: 지원군·외부 용병단도 쓰러졌으면(T: Battle.turning) 이 수가 직속 단원만 센 것임을 적고 그쪽 수를 덧붙인다 (D21: 화면의 지원군 쓰러짐과 「쓰러진 단원 0명」)
   function battleHeadLine(r, timedOut, T) {
-    const downs = r.members.filter((m) => m.down), t = Math.round(r.battle.t), f = r.final;
+    // Q115 남은 곳: 손상된 보고서(battle: {} 등)는 시간이 없다 — 「NaN초」 대신 「기록 없음」
+    const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
     const others = T ? [T.supportDown ? `지원군 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
     const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
-    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t}초)` : `${f && f.raid ? '토벌전' : '전투'} ${t}초`} · ${downTxt}`;
+    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t})` : `${f && f.raid ? '토벌전' : '전투'} ${t}`} · ${downTxt}`;
     const inRaid = new Set(), inDuel = new Set();
     if (f.raid) f.raid.spec.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { if (u.id) inRaid.add(u.id); }); });
     f.duels.forEach((d) => (d.spec.groups[0].units || []).forEach((u) => { if (u.id && !inRaid.has(u.id)) inDuel.add(u.id); }));
     const nDuel = downs.filter((m) => inDuel.has(m.id)).length, nRaid = downs.length - nDuel;
-    const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t}초)` : `토벌전 ${t}초`}` : `각개 전투 ${t}초`;
+    const stage = f.raid ? `${timedOut ? `토벌전 시간 초과(${t})` : `토벌전 ${t}`}` : `각개 전투 ${t}`;
     const split = f.raid ? (f.duels.length ? ` (각개 ${nDuel} · 토벌전 ${nRaid})` : '') : '';
     return `${stage} · 결전 전체 쓰러짐 ${downs.length}명${split}`;
   }
@@ -1475,13 +1492,16 @@ const UI = (() => {
     if (typeof Morale === 'undefined') return null;
     const b = r.battle;
     // names: 원문 무리 이름 → 전투 화면의 보이는 이름 (L21 — 「capt:북부 공작가 기사단 3대」를 현황판처럼 「공작가 기사단 3대」로. 굳힌 편성의 시작 상태만 읽음)
-    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || null, m0: b.m0 || null, mkey: b.mkey || [], pool: b.pool || null, t: b.t, winner: b.winner,
+    // 검수 3-3 (Q115 남은 곳): 손상된 기록의 값은 읽지 않는다 — 끝·시작 사기는 두 편 모두 수일 때만, 큰 변화·고비는 편(0·1)·크기·원인이 맞는 줄만 (「NaN」「undefined」 대신 「기록 없음」·줄 빠짐)
+    const pair = (p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? p : null), sd = (x) => !!x && (x.s === 0 || x.s === 1);
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: Array.isArray(b.mlog) ? b.mlog.filter((x) => sd(x) && Number.isFinite(x.d) && typeof x.c === 'string') : [], mor: pair(b.mor), m0: pair(b.m0),
+      mkey: Array.isArray(b.mkey) ? b.mkey.filter((x) => sd(x) && ['zero', 'held', 'gone'].includes(x.k)) : [], pool: b.pool || null, t: b.t, winner: b.winner,
       names: b.spec && typeof Battle !== 'undefined' && Battle.specNames ? Battle.specNames(b.spec) : null } : null;
     if (!r.mr) return null;
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
     try { return r.replayMor || (r.replayMor === false ? null : typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
   }
-  const morSec = (t) => `${Math.max(1, Math.round(t))}초`;
+  const morSec = (t) => (Number.isFinite(t) ? `${Math.max(1, Math.round(t))}초` : '기록 없음');   // Q115 남은 곳: 시각이 빠진 손상 기록은 「NaN초」 대신
   // 사기 원인 글 — 무리 이름은 전투 화면과 같은 보이는 이름으로 (M.names, 검수 12-10). 기록(mlog 의 c)은 그대로
   const morCauseText = (M, x) => { const t = Morale.causeText(x.c, x.s, x.d); return M && M.names && M.names.size ? Battle.renameIn(t, M.names) : t; };
   const morCause = (M, x) => `${morCauseText(M, x)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
@@ -1528,15 +1548,16 @@ const UI = (() => {
     const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
     return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${M.mor ? `${v(M.mor)}${fl}` : '기록 없음'}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
-  // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
+  // 진 판 한 줄 (D38): 전투가 어떻게 끝났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값).
+  // L24 #78: 결과를 먼저 적고 화살표를 쓰지 않는다 (사기 때문에 물러난 것처럼 읽혔다 — 시간 종료 판은 사기가 그대로였다). 의욕 범위는 낮은 값부터
   function morVsMood(M, r) {
-    const how = M.end === 'retreat' ? '질서 있는 후퇴' : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 끝 — 질서 있는 후퇴로 침' : M.end === 'wipe' ? '전멸' : null;
+    const how = M.end === 'retreat' ? '질서 있게 후퇴' : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 종료(질서 있게 후퇴)' : M.end === 'wipe' ? '전멸' : null;
     if (!how) return null;
     const ds = (r.members || []).map((m) => m.dm).filter((d) => typeof d === 'number' && d);
     const sg = (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)}`;
     const lo = Math.min(...ds), hi = Math.max(...ds);
-    const mood = ds.length ? (lo === hi ? sg(lo) : `${sg(hi)}~${sg(lo)}`) : null;
-    return `아군 전투 사기(편) → ${how}${mood ? ` / 단원 의욕(사람마다) ${mood}` : ''}`;
+    const mood = ds.length ? (lo === hi ? sg(lo) : `${sg(lo)}~${sg(hi)}`) : null;
+    return `전투 결과: ${how}${mood ? ` · 단원 의욕 변화: ${mood}` : ''}`;
   }
   // 단원마다 떠난 방식 (기록의 wd — 편성 순서의 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남): 단원 id → 글
   function morLeft(r) {

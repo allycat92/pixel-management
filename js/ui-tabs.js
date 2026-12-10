@@ -226,6 +226,12 @@
     const box = el('div', { class: 'ext-pay' }, b, line);
     return box;
   }
+  // D48: 연회 단추의 풀이와, 지금 참석자 모두가 이미 상한(의욕 100·피로 0·관계 끝)이라 바뀌는 것이 없을 때의 한 줄 (Game.feastNoEffect — 막지 않는다)
+  const FEAST_TIP = '길드에 있는 단원 의욕 +15, 피로 -15, 서로 친밀도 상승 (주 1회)';
+  const FEAST_IDLE = '지금 참석자에게는 효과 없음';
+  const feastIdle = () => !Game.feastBlock() && Game.feastNoEffect();
+  const feastTitle = () => (feastIdle() ? `${FEAST_TIP}\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : FEAST_TIP);
+  const feastIdleNote = () => (feastIdle() ? el('span', { class: 'small muted feast-idle', text: FEAST_IDLE }) : null);
 
   T.companies = (root) => {
     const s = Game.state;
@@ -233,9 +239,9 @@
     // L13: 열 수 없으면 까닭을 단추 옆에 (Game.feastBlock — 연회와 같은 조건. 쿨다운은 단추 글에 남은 날)
     const feastNo = Game.feastBlock();
     const feast = el('button', { class: 'btn small guard', disabled: feastNo ? 'disabled' : null, 'aria-describedby': feastNo && Game.feastReady() ? 'feast-why' : null,
-      title: '길드에 있는 단원 의욕 +15, 피로 -15, 서로 친밀도 상승 (주 1회)', onclick: () => Game.feast() },
+      title: feastTitle(), onclick: () => Game.feast() },
     Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
-    const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : null;
+    const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : feastIdleNote();
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
     const create = el('button', { class: 'btn small primary', disabled: !hasRoom || s.gold < cost ? 'disabled' : null,
       title: hasRoom ? '' : '사무실을 증축하면 더 만들 수 있습니다',
@@ -425,9 +431,11 @@
         // 예상 전황(압도~무모)은 보이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」): 난이도 ★ 와 권장 인원을 보고 용병단 전력은 플레이어가 판단한다
         Game.battleMode() ? dispatchNote(c, free.length, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
-        el('div', { text: `권장 ${c.size}명 · 기본 소요 ${c.days}일` }),
+        // D47: 「권장 n명」 풀이 「?」 — 「?」 가 「·」 대신 두 토막을 가르고, 칸이 좁으면 「권장 n명 ?」 뒤에서 접는다 (css .size-line)
+        el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
+          el('span', { text: `기본 소요 ${c.days}일` })),
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
-        heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수. 권장 인원보다 적어도 출격할 수 있습니다`,
+        heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
         el('div', { class: 'muted', text: c.final || c.expires === STORY_EXPIRES ? '마감 없음' : c.expires <= s.day ? '오늘 마감' : `마감까지 ${c.expires - s.day}일` })),
       effectPreview(c),
@@ -598,6 +606,18 @@
     const sizes = free.map((co) => (co.own ? defaultDispatchMembers(c, Game.availableMembers(co)).length : co.size)).filter((n) => n > 0).sort((a, b) => b - a);
     return sizes.slice(0, Game.dispatchSlots(c)).reduce((a, n) => a + n, 0);
   }
+  // D47: 위 「현재 n」 을 직속·외부로 나눈 풀이 (같은 고르기 — 인원 많은 순, 같은 인원이면 목록 순이라 합은 campaignHeads 와 같다). 외부가 없으면 빈 글
+  function headsParts(c, free) {
+    const rows = free.map((co) => ({ own: co.own, n: co.own ? defaultDispatchMembers(c, Game.availableMembers(co)).length : co.size })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
+      .slice(0, Game.dispatchSlots(c));
+    const ext = rows.filter((x) => !x.own).reduce((a, x) => a + x.n, 0);
+    return ext ? ` (직속 ${rows.filter((x) => x.own).reduce((a, x) => a + x.n, 0)} + 외부 ${ext})` : '';
+  }
+  // D47: 「권장 n명」 풀이 — 승산이 아니라 편성 기준. 전투 판은 대성공 조건 하나(Stats.judge: 권장 인원을 채워 보냄 — KN.GREAT_HEADS)임을 적는다. 새 수는 없다
+  const sizeTip = () => {
+    const bm = Game.battleMode();
+    return `권장 인원은 이 의뢰의 편성 기준입니다. 직속 단원과 외부 용병단 인원을 더해 셉니다${bm ? '(지원 부대·명소 원군·수습은 세지 않음)' : ''}.${bm && Stats.KN.GREAT_HEADS ? ' 대성공은 권장 인원을 채워 보냈을 때만 나옵니다.' : ''} 채워 보내도 이긴다는 보장은 아니며, 모자라도 출격할 수 있습니다.`;
+  };
   // D44-1·3: 보낼 용병단이 없을 때(Game.waitingForReturn) 의뢰 탭 위 상자 — 가장 빠른 귀환과 길드에 남은 단원, 지금 할 수 있는 일 바로가기(최대 3), 다음 정산 뒤 금화.
   // 바로가기는 지금 실제로 되는 것만: 승급(출격 중이 아니고 승급비가 있음) · 시설 증축(금화가 있고, 증축해도 다음 정산에 새로 떠나는 이가 없음) ·
   // 소문 난 곳 지부(소문 판, 지금 세울 수 있고 금화가 있음 — 대장 이름은 적지 않는다) · 숙련병 스카우트(스카우팅 판). 결과·승산은 적지 않는다
@@ -759,6 +779,16 @@
     try { pw = c ? Stats.strength(Game.muster(c, us)) : null; } catch (e) { pw = null; }
     return `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}${pw != null ? ` · 전력 ${pw}` : ''}`;
   }
+  // D47: 인원이 셋이 안 되는 외부 용병단 — 전투에는 Game.extFieldSize(3)명이 서지만 권장 인원·대성공 셈에는 그 용병단의 지금 인원만 들어간다 (규칙 그대로, 보이기만).
+  // 전투 판만 (굴림 판은 편성을 세우지 않는다)
+  const extShort = (co) => Game.battleMode() && !co.own && Game.extFieldSize(co) > co.size;
+  const extShortTip = (co) => `「${co.name}」 지금 ${co.size}명 — 전투에는 ${Game.extFieldSize(co)}명이 서지만, 권장 인원(대성공 조건)에는 ${co.size}명만 셉니다`;
+  // D47: 출격 창의 인원 줄 — 권장 인원에 세는 직속·외부와, 따로 합류하는 아군 지원 부대(js/muster.js groupsN 의 남은 자리, room)를 나눠 적는다
+  function headsLine(us, room) {
+    const { allMembers, ext } = Game.unitParts(us), extN = ext.reduce((a, co) => a + co.size, 0);
+    if (!ext.length && room <= 0) return null;
+    return `보내는 인원 ${allMembers.length + extN}명 (직속 ${allMembers.length}${ext.length ? ` + 외부 ${extN}` : ''})${room > 0 ? ` · 아군 지원 ${room}부대는 남은 자리에 따로 합류 (권장 인원에 넣지 않음)` : ''}`;
+  }
 
   // Q79: 파견 창의 직속 용병단 한 줄 — 숫자가 경고와 같은 뜻이 되게: 자동 선택(탈진 빼고 — defaultDispatchMembers) / 직접 고를 수 있는 수 (대기 중 — availableMembers).
   // why: 빠진 단원과 까닭·돌아오는 날 (부상 — Game.injuryBackDay, 탈진 — Game.restBackDay: 오늘 회복 식 그대로 잰 「예정」, 출격 중)
@@ -872,7 +902,7 @@
             el('div', { class: co.own ? 'pick-name' : null }, co.own ? el('span', { id: `${pid}-n`, text: co.name }) : co.name, co.own ? mark
               : el('span', { class: 'chip small', text: '외부' })),
             co.own ? el('div', { class: `small ${pick.cls}`, id: `${pid}-s` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${Math.round(co.cohesion)}` }))
-              : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
+              : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, title: !refusal && extShort(co) ? extShortTip(co) : null, text: refusal || `${co.size}명${extShort(co) ? `(전투 ${Game.extFieldSize(co)}명)` : ''} · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
             pick && (pick.why || pick.tiredLines.length) ? el('div', { class: 'small muted', id: `${pid}-w` },
               ...pick.tiredLines.map((g) => el('div', { class: 'tired-group' }, el('span', { text: g.head }), el('div', { class: 'tired-names', text: g.names }))),
               pick.why ? el('div', { text: pick.why }) : null) : null),
@@ -916,9 +946,11 @@
         summary.replaceChildren(...[
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
-              el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
+              el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), UI.h.tipMark(sizeTip(), '권장 인원 설명'), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
               : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
-          !missingHero && us.length && supportRoom(us) > 0 ? el('div', { class: 'small muted dispatch-heads', text: `직접 보내는 인원 ${head}명 · 지원군은 남은 자리에 따로 합류` }) : null,
+          // D47: 권장 인원에 세는 직속·외부와 따로 서는 아군 지원 부대를 나눠서. 셋이 안 되는 외부 용병단은 전투에 서는 수와 세는 수를 함께
+          !missingHero && us.length && headsLine(us, supportRoom(us)) ? el('div', { class: 'small muted dispatch-heads', text: headsLine(us, supportRoom(us)) }) : null,
+          ...(!missingHero ? Game.unitParts(us).ext.filter(extShort).map((co) => el('div', { class: 'small muted ext-short', text: extShortTip(co) })) : []),
           timeRisk ? el('div', { class: 'small warn time-risk', text: '시간 초과 위험: 적을 제시간에 다 쓰러뜨리지 못할 수 있습니다.' }) : null,
           // Q89 F6: 전투 판도 적대 영지 보정(권장 ×1.2 → 적 편성)이 붙는다 — 숫자 없이 사유만. 사왕 결전·세력 결전 무게의 수도/주도 결전은 닿지 않아 빼고 (Game.hostileFoes)
           (() => { const ow = Game.owner(c.province); return ow && FACTIONS[ow] && Game.hostileFoes(c) ? el('div', { class: 'bad small', text: `${FACTIONS[ow].name} 평판 −50 이하 영지: 적이 더 강합니다.` }) : null; })(),
@@ -940,7 +972,8 @@
       const { allMembers } = Game.unitParts(us);
       const tired = allMembers.filter((m) => m.fatigue >= 50);
       summary.replaceChildren(...[
-        el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` })),
+        el('div', {}, '총 전투력 ', el('b', { text: pw }), ` / 권장 ${req}`, el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` · 인원 ${head}/${c.size}` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),   // D47
+        us.length && headsLine(us, 0) ? el('div', { class: 'small muted dispatch-heads', text: headsLine(us, 0) }) : null,
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: tripText(c, us) })
           : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
@@ -1157,8 +1190,31 @@
         el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인 채비: 조건 ${done}/${all}`), heldChip),
       el('div', { text: '길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다.' }),
       el('ul', { class: 'seal-checklist' },
-        line(rankOk, `길드 등급 ${SG.rank} 이상`),
-        cls.map((c) => line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`))));
+        line(rankOk, `길드 등급 ${SG.rank} 이상`, rankOk ? null : `— 지금 ${RANKS[Game.rankIndex()].name}`),   // D49: 모자라면 지금 등급
+        (SG.clauses || []).map((cl, i) => {
+          const c = cls[i], li = line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`), gaps = c.have >= c.need ? [] : sealGaps(cl, c.need - c.have);
+          if (gaps.length) li.append(el('ul', { class: 'seal-gaps muted' }, gaps.map((t) => el('li', { text: t }))));
+          return li;
+        })));
+  }
+  // D49·D50: 아직 못 채운 조항 아래 — 채우는 데 가장 가까운 직속 용병단부터 모자란 것만 (Game.examFit: examCount 와 같은 셈). 몇 개 더 필요한지(want)만큼, 많아도 셋.
+  // 가까운 순 = 모자란 조건 가짓수 → 모자란 레벨 합(평균·대장) → 단계 모자란 대원 수 → 모자란 인원. 언제 채워질지는 적지 않는다.
+  // 평균은 소수 첫째 자리에서 버림 (49.96 이 「50/50」 으로 보이지 않게). 직속 용병단이 모자라면 그 수도
+  const SEAL_GAP_MAX = 3;
+  function sealGaps(cl, want) {
+    const [, tier, avg, cap] = cl;
+    const rows = Game.ownCompanies().map((co) => Game.examFit(co, cl)).filter((f) => !f.ok).map((f) => {
+      const miss = [];
+      if (f.heads < 4) miss.push(`인원 ${f.heads}/4명`);
+      if (f.low) miss.push(`${tier === 2 ? '최상급' : '상급'} 아닌 대원 ${f.low}명`);
+      if (f.avg < avg) miss.push(`평균 Lv${Math.floor(f.avg * 10 + 1e-9) / 10}/${avg}`);
+      if (cap && f.lead < cap) miss.push(f.lead ? `대장 Lv${f.lead}/${cap}` : '대장 없음');
+      return { f, miss, lv: Math.max(0, avg - f.avg) + Math.max(0, cap - f.lead) };
+    }).sort((a, b) => a.miss.length - b.miss.length || a.lv - b.lv || a.f.low - b.f.low || b.f.heads - a.f.heads);
+    const out = rows.slice(0, Math.min(want, SEAL_GAP_MAX)).map((r) => `${r.f.c.name}: ${r.miss.join(' · ')}`);
+    const lack = want - rows.length;   // 조항에 못 든 직속 용병단을 다 채워도 모자란 수
+    if (lack > 0) out.push(`직속 용병단 ${lack}개 더 필요`);
+    return out;
   }
   function sealRows() {
     const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
