@@ -334,8 +334,12 @@ const Morale = (() => {
         const who = `${vs === 1 ? '적 ' : ''}${heir ? nm || '단원이' : `부관${nm ? ` ${nm}` : '이'}`}`;
         // RALLY (주인 12-10): 우리 본대의 지휘를 이으면 RALLY[1]초 동안 우리 사기가 RALLY[0] 아래로 내려가지 않는다 (RALLY[2] 면 그 값까지 올림). 줄 꼬리에 그대로 적는다
         const R = vs === 0 && g.mmain && M.RALLY && M.RALLY[0] > 0 ? M.RALLY : null;
-        // good: 적이 지휘를 이으면 (대장을 쓰러뜨린 우리에게) 좋은 소식 그대로, 우리 본대에 받침(RALLY)이 서면 그것도 좋은 소식 (초록)
-        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1 || !!R, text: `${who} 지휘를 잇는다${R ? ` (${R[1]}초 동안 아군 사기 ${R[0]} 아래로 안 떨어짐)` : ''}` });
+        // Q119: 받침은 바닥만 막는다 (change 의 min(지금, 바닥)) — 이미 RALLY[0] 보다 낮으면 그 값에서 더 떨어지지 않을 뿐 올리지 않고(RALLY[2] 0),
+        //  대장이 쓰러진 몫으로 이미 0 이면 바닥 시계(hold)도 그대로 간다. 줄 꼬리는 지금 값으로 실제 막는 값을 적는다
+        const p0 = R ? (R[2] ? Math.max(S.P[0], R[0]) : Math.min(S.P[0], R[0])) : 0;
+        const tail = !R ? '' : p0 > 0 ? ` (${R[1]}초 동안 아군 사기 ${num(p0)} 아래로 안 떨어짐)` : ' (아군 사기는 이미 바닥 — 바닥 버티기는 그대로)';
+        // good: 적이 지휘를 이으면 (대장을 쓰러뜨린 우리에게) 좋은 소식 그대로, 우리 본대에 받침(RALLY)이 서면 그것도 좋은 소식 (초록) — 이미 바닥이라 받침이 할 일이 없으면 아님
+        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1 || (!!R && p0 > 0), text: `${who} 지휘를 잇는다${tail}` });
         if (R) {
           // 원인에 이은 사람 이름 (부관이 아닌 승계자 — 지휘를 잇는 기술 — 도 있다)
           if (R[2] && S.P[0] < R[0]) change(st, 0, R[0] - S.P[0], `rally:${nu.named || ''}`, false);
@@ -440,7 +444,8 @@ const Morale = (() => {
     S.gone[side] = true;
     // f: 겁 없는 유닛이 남아 계속 싸움 (겁 있는 몫만 떠남 — 섞인 편). 막대 아래 글·보고서 까닭 줄이 「적 패주」로 읽지 않게
     const part = fearlessLeft(st, side);
-    S.key.push({ t: +st.t.toFixed(2), s: side, k: 'gone', o: orderly || led ? 1 : 0, ...(part ? { f: 1 } : {}) });
+    //  l: 용병단은 먼저 질서 있게 물러났고 남은 병력(지원군)이 패주 — 끝은 후퇴 그대로, 보고서·막대 아래 글이 「남은 병력 패주」로 읽게 (Q119, 보이기만)
+    S.key.push({ t: +st.t.toFixed(2), s: side, k: 'gone', o: orderly || led ? 1 : 0, ...(led ? { l: 1 } : {}), ...(part ? { f: 1 } : {}) });
     st.groups.forEach((g) => {
       if (g.side !== side || g.routed || g.mfl) return;
       if (g.mmix) { leaveUnits(st, g, fighters(g).filter((u) => !u.mfl), orderly); return; }
@@ -582,7 +587,7 @@ const Morale = (() => {
   // memo: 보기마다 하나 — 고비 글(바닥·버텨 냄·떠남)은 벽시계로 MEMO_MS 동안 붙잡는다. 4배속에서 0.5초 버팀은 실제 0.1초라 깜박임만으로는 읽히지 않는다 (재생 빠르기는 그대로).
   // going: 아직 싸우는 중. -> { text, crit, blink }
   const MEMO_MS = 2200;
-  const goneWord = (S, s) => { const e = S.key.find((x) => x.k === 'gone' && x.s === s); return `${e && e.f ? `겁 있는 ${SIDE[s]} ` : ''}${e && e.o ? '후퇴' : '패주'}`; };
+  const goneWord = (S, s) => { const e = S.key.find((x) => x.k === 'gone' && x.s === s); return e && e.l ? '남은 병력 패주' : `${e && e.f ? `겁 있는 ${SIDE[s]} ` : ''}${e && e.o ? '후퇴' : '패주'}`; };
   function caption(st, memo, now, going) {
     const S = st.mor, W = K().WAVER, P = S.P, solo = !S.pool[1];
     // 적의 겁 있는 몫만 떠나고 겁 없는 적이 남아 싸우는 중이면, 적 쪽은 「겁 있는 적 후퇴/패주」로 적고 우리 쪽 고비(바닥…·버텨 냄·흔들림)를 계속 보인다
