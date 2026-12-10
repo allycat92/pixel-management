@@ -546,7 +546,7 @@
     if (foe) return el('div', { class: 'small warn tb-note' }, factionFlag(tb.f, 1),
       ` ${F.name}의 영웅 ${foe.name}${josa(foe.name, '이', '가')} 상대편에 섭니다. 이기면 ${F.short}${josa(F.short, '은', '는')} 길드를 배신자로 여깁니다.`);
     if (ally) return el('div', { class: 'small good tb-note' }, factionFlag(tb.f, 1),
-      ` ${F.name}의 영웅 ${ally.name}${josa(ally.name, '이', '가')} 길드 편에서 함께 싸웁니다 (편승 — 지원 부대 자리가 남으면).`);
+      ` ${F.name}의 영웅 ${ally.name}${josa(ally.name, '이', '가')} 길드 편에서 함께 싸웁니다 (편승 — 지원 부대를 이끌거나, 자리가 남으면 따로 한 부대로).`);
     return null;
   }
 
