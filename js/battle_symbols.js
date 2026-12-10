@@ -1431,10 +1431,11 @@ const BattleSym = (() => {
     item('금 육각형 = 보스', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     // Q78: 별은 u.captain — 무리마다 첫 유닛 (아군 용병단의 용병대장, 지원·적 무리의 우두머리). 뜻을 말로
     item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
-      ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 용병대장·적 우두머리가 쓰러지면 그 편 사기가 크게 떨어집니다 (부관이 서 있으면 절반, 지원군 우두머리는 보통 한 명 몫)'
+      ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 적 우두머리가 쓰러지면 적 사기가 크게 떨어집니다. 용병대장이 쓰러지면 아군 사기가 조금 더 떨어지지만, 부관이 서 있으면 부관이 지휘를 이어 보통 단원 한 명보다 덜 떨어집니다 (지원군 우두머리는 보통 한 명 몫, 12-10)'
       : '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원군·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
     // MOR: ☆ = 대장이 쓰러진 뒤 지휘를 이은 사람 (부관·지휘를 잇는 기술). 서 있으면 그 편은 질서 있게 후퇴한다
-    if (mr) item('☆ = 지휘를 이음', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD, true); }, 20, '대장이 쓰러진 뒤 지휘를 이은 부관 (또는 지휘를 잇는 기술을 가진 단원). 서 있으면 사기가 바닥나도 질서 있게 후퇴합니다');
+    const rl = Stats.MOR.RALLY && Stats.MOR.RALLY[0] > 0 ? Stats.MOR.RALLY : null;   // 12-10: 아군 본대의 지휘를 이으면 잠깐 사기 바닥
+    if (mr) item('☆ = 지휘를 이음', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD, true); }, 20, `대장이 쓰러진 뒤 지휘를 이은 부관 (또는 지휘를 잇는 기술을 가진 단원). ${rl ? `아군 본대를 이으면 ${rl[1]}초 동안 아군 사기가 ${rl[0]} 아래로 안 떨어지고(${rl[2] ? `더 낮았으면 ${rl[0]}까지 올림` : '바닥만'}), ` : ''}서 있으면 사기가 바닥나도 질서 있게 후퇴합니다`);
     // Q70: 금 테두리는 u.unique — 용병대장·고유 직업 영웅(muster: isCaptain || hcls)과 적의 이름 있는 장수·용사. 「고유」만으로는 대상이 안 읽혀 대상을 적는다
     item('금테 = 용병대장·영웅·적 장수', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };

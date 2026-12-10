@@ -2468,7 +2468,7 @@ const Battle = (() => {
       res.stand = st.units.filter((u) => u.g.player && !u.g.betray && !u.recruit && !u.summon && u.alive).length;
       // 보고서의 까닭 줄·사기 전환점 (굴림 판은 재생이 정한다 — report.replayMor). 보이기만
       const R = Morale.recordOf(st);
-      res.mor = { end: res.end, how: R.how, mlog: R.mlog, mor: R.mor, m0: R.m0, mkey: R.mkey, t: +st.endT.toFixed(2), winner: st.winner };
+      res.mor = { end: res.end, how: R.how, mlog: R.mlog, mor: R.mor, m0: R.m0, mkey: R.mkey, pool: R.pool, t: +st.endT.toFixed(2), winner: st.winner };
     }
     return res;
   }
