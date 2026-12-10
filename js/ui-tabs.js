@@ -209,13 +209,15 @@
       return () => { const i = st.companies.indexOf(c); if (i >= 0) st.companies.splice(i, 1); c.contractEnd = end; c.paysLeft = pays; if (end === undefined) delete c.contractEnd; if (pays === undefined) delete c.paysLeft; };
     }, left);
     const leave = UI.h.newLeavers({ staffLeave: [], extLeave: [], mercLeave: [] }, F);
+    const ruin = F.bankrupt && !Game.paydayForecast(undefined, Game.state.gold).bankrupt;   // UIB2 (Q123 #1): 이 계약으로 정산 뒤 빚이 한도를 넘게 될 때만
     return [`전체 청구액까지 ${goldNum(gap)}금 부족 (지금 기준).`,
       F.reBackSum ? `대장 미룬 주급 ${goldNum(F.reBackSum)}금은 다시 미룹니다.` : null,
       // 검수 뒤: 이 셈은 금화 때문에 떠나는 이만 센다 (의욕 15 이하 이탈·계약 끝은 따로) — 「아무도 안 떠남」이라 하지 않는다
       leave.length ? `다음 정산에 떠날 수 있음: ${leave.join(' · ')}.` : '이대로면 금화가 모자라 떠나는 이는 없습니다.',
       F.capOwed.length ? `대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룹니다.` : null,   // 검수 뒤: 상단 「정산 예정」 풍선과 같은 줄 (js/ui.js payFull)
       F.defer.length ? `주급을 다음 정산으로 미룸: ${F.defer.join(' · ')}.` : null,
-      F.after < 0 ? `정산 뒤 금고 적자 ${goldNum(-F.after)}금.` : null].filter(Boolean).join(' ');
+      F.after < 0 ? `정산 뒤 금고 적자 ${goldNum(-F.after)}금.` : null,
+      ruin ? '이 계약 뒤 다음 정산에서 빚이 한도를 넘어 파산합니다 (지금 기준).' : null].filter(Boolean).join(' ');
   }
   function extContractFoot(c) {
     const s = Game.state, due = Game.paydayTotal() + c.upkeep, left = s.gold - c.signFee, poor = s.gold < c.signFee, short = !poor && left < due;
@@ -273,6 +275,8 @@
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
+    const exam = examBox();   // UIB2 (Q123 #2): 다음 등급의 승급 심사 — 바로 아래 용병단 칸이 바로가기
+    if (exam) root.append(exam);
     const grid = el('div', { class: 'company-grid' });
     own.forEach((c) => grid.append(ownCompanyPanel(c)));
     root.append(grid);
@@ -710,7 +714,7 @@
       root.append(el('div', { class: 'trial-filter small', role: 'status' },
         // L10 T4: 넓힘 뒤 셈(capTrialHitAtReturn)은 카드의 기본 소요(c.days)로 귀환일을 잡는다 — 실제 소요는 용병단·세력 혜택으로 달라짐 (contractDays)
         el('span', {}, el('b', { text: `${C.name}의 ${sp ? Game.capTrialName(sp) : '시험'}` }), ` — 지금 보내 이기면 셀 의뢰만 보는 중 · 기본 소요 기준 ${tfHits.length}건${tfHits.length ? ' · 편성한 뒤 귀환 날짜를 다시 확인하세요' : ''}`, tfHits.length ? null : el('span', { class: 'warn', text: ' (지금 0건 — 내일 게시판이 바뀌거나 시험이 넓혀지면 생길 수 있습니다)' })),
-        sp ? el('span', { class: 'muted', text: `조건: ${Game.capTrialText(tf)}` }) : null,
+        sp ? el('span', { class: 'muted', text: `조건: ${Game.capTrialText(tf, true)}` }) : null,   // UIB2 (Q123 #6)
         // Q82: 칩 없는 의뢰가 이 목록에 있을 때만 한 줄 — 이미 넓어진 첫 시험(relaxOnly)이면 「넓어진 시험」 글,
         // 아직 안 넓어진 첫 시험이 귀환 전에 넓혀져 셀 의뢰(capTrialHitAtReturn, last 아님)면 그 사정을 적는다 (trialChip 은 둘 다 칩을 붙이지 않음)
         (() => {
@@ -848,6 +852,14 @@
     const summary = el('div', { class: 'dispatch-summary' });
     const go = el('button', { class: 'btn primary guard', text: '출격!' });   // Q83: .guard — 손가락이 단추 밖에서 닿은 탭은 무시 (js/ui.js TouchGuard)
 
+    // 고른 용병단 수 / 한 전장의 최대 (결전). UIB2 (Q123 #3): 최종 결전은 이 줄을 대진표 아래 — 「출격!」 바로 위로 옮긴다 (다른 결전은 그대로)
+    const slotLine = (us) => (us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'} slot-line`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null);
+    // UIB2 (Q123 #3): 최종 결전 — 아직 출격 중인 직속 용병단과 귀환 예정일 (출격할 때 정해진 mission.returnDay, 위 막대 「n일 뒤 귀환」과 같은 값). 기다리라는 권유는 적지 않는다
+    const ownOutLine = () => {
+      const out = Game.ownCompanies().filter((co) => co.missionId).map((co) => { const mi = s.missions.find((x) => x.id === co.missionId); return mi ? { name: co.name, day: mi.returnDay } : null; })
+        .filter(Boolean).sort((a, b) => a.day - b.day);
+      return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${o.day}일차`).join(' · ')} 귀환 예정` }) : null;
+    };
     const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v] }))
       .filter((u) => !u.memberIds || u.memberIds.length);
     // Q104: 따로 합류하는 아군 지원 부대 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
@@ -959,6 +971,7 @@
           el('div', { class: 'muted', text: '보낼 단원을 직접 고르세요.' }),
           missingHero ? storyRequirement(c) : null,
           deathWarning(c),
+          c.final ? ownOutLine() : null,   // UIB2 (Q123 #3)
         ].filter(Boolean));
         go.disabled = true;
         return;
@@ -981,10 +994,11 @@
           (() => { const ow = Game.owner(c.province); return ow && FACTIONS[ow] && Game.hostileFoes(c) ? el('div', { class: 'bad small', text: `${FACTIONS[ow].name} 평판 −50 이하 영지: 적이 더 강합니다.` }) : null; })(),
           dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
           deathWarning(c),
-          us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
+          c.final ? null : slotLine(us),
           c.campaign && !c.final ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
           ...kingsStageLines(c),
           kingsBracket(c, us),
+          ...(c.final ? [slotLine(us), ownOutLine()] : []),   // UIB2 (Q123 #3): 최종 결전은 「출격!」 바로 위에
         ].filter(Boolean));
         go.disabled = !us.length || missingHero;
         return;
@@ -1003,13 +1017,14 @@
         us.length ? el('div', { class: 'small muted', text: tripText(c, us) })
           : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : c.days),
-        us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'}`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null,
+        c.final ? null : slotLine(us),
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
         hostile ? el('div', { class: 'bad small', text: `${FACTIONS[owner].name} 평판 −50 이하 영지: 권장 전투력 +20%` }) : null,
         tired.length ? el('div', { class: 'bad small', text: `피로한 단원: ${tired.map((m) => m.name).join(', ')}` }) : null,
         missingHero ? el('div', { class: 'bad small', text: `${HEROES[c.story.hero].name}${josa(HEROES[c.story.hero].name, '이', '가')} 출격 단원에 있어야 합니다.` }) : null,
         c.campaign ? el('div', { class: 'small warn', text: '이 결전을 맡으면 반대 진영의 제안은 사라집니다.' }) : null,
         ...kingsStageLines(c),
+        ...(c.final ? [slotLine(us), ownOutLine()] : []),   // UIB2 (Q123 #3): 최종 결전은 「출격!」 바로 위에
       ].filter(Boolean));
       go.disabled = !us.length || missingHero;
     }
@@ -1217,7 +1232,7 @@
       el('ul', { class: 'seal-checklist' },
         line(rankOk, `길드 등급 ${SG.rank} 이상`, rankOk ? null : `— 지금 ${RANKS[Game.rankIndex()].name}`),   // D49: 모자라면 지금 등급
         (SG.clauses || []).map((cl, i) => {
-          const c = cls[i], li = line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`), gaps = c.have >= c.need ? [] : sealGaps(cl, c.need - c.have);
+          const c = cls[i], li = line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`), gaps = c.have >= c.need ? [] : examGaps(cl, c.need - c.have);
           if (gaps.length) li.append(el('ul', { class: 'seal-gaps muted' }, gaps.map((t) => el('li', { text: t }))));
           return li;
         })));
@@ -1226,7 +1241,8 @@
   // 가까운 순 = 모자란 조건 가짓수 → 모자란 레벨 합(평균·대장) → 단계 모자란 대원 수 → 모자란 인원. 언제 채워질지는 적지 않는다.
   // 평균은 소수 첫째 자리에서 버림 (49.96 이 「50/50」 으로 보이지 않게). 직속 용병단이 모자라면 그 수도
   const SEAL_GAP_MAX = 3;
-  function sealGaps(cl, want) {
+  //  UIB2: 승급 심사 상자(examBox)도 같은 셈을 쓴다 (예전 이름 sealGaps)
+  function examGaps(cl, want) {
     const [, tier, avg, cap] = cl;
     const rows = Game.ownCompanies().map((co) => Game.examFit(co, cl)).filter((f) => !f.ok).map((f) => {
       const miss = [];
@@ -1240,6 +1256,28 @@
     const lack = want - rows.length;   // 조항에 못 든 직속 용병단을 다 채워도 모자란 수
     if (lack > 0) out.push(`직속 용병단 ${lack}개 더 필요`);
     return out;
+  }
+  // UIB2 (Q123 #2): 다음 등급이 승급 심사 등급일 때 용병단 탭 위에 심사 조건 · 모자란 것 (Game.examStatus · examFit — 일지 심사와 같은 셈, 읽기만).
+  // 명성이 먼저 닿든 아니든 보인다 (심사가 다음 등급의 일). 옛 표(심사 없음)·심사가 다음 등급이 아닌 판은 없음. 명성은 위 막대와 같은 보이는 명성 (미확인 보고서 몫 뺌)
+  function examBox() {
+    if (!Game.rankPace() || !Game.rkT().exam) return null;
+    const ex = Game.examStatus();
+    const repRi = UI.h.shownRankIndex(), gi = Game.gateIndex();
+    if (!ex || Math.min(repRi, gi) < gi) return null;   // 지금 등급이 심사 바로 아래 등급일 때만 (다음 등급 = 심사 등급)
+    const E = Game.rkT().exam[ex.rank], waiting = repRi > gi;
+    const met = ex.clauses.filter((c) => c.have >= c.need).length, all = ex.clauses.length;
+    const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '◆' : '□' }), ` ${text}`,
+      extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
+    return el('div', { class: 'seal-gate exam-box small' },
+      el('div', { class: 'chips' }, el('span', { class: `chip ${met === all ? 'good' : 'warn'}`, title: `${ex.rank} 승급 심사: ${ex.text}` }, `${ex.rank} 승급 심사: 조건 ${met}/${all}`)),
+      el('div', { class: 'exam-lead', text: waiting ? `명성은 ${ex.rank} 등급에 닿았습니다. 아래 조건을 갖춘 채 다음 날로 넘어가면 저절로 오릅니다.`
+        : `${ex.rank} 등급에는 명성과 승급 심사가 모두 필요합니다. 심사는 따로 신청하지 않고 날이 넘어갈 때 저절로 보며, 한 번 통과하면 대원이 떠나도 그대로입니다.` }),
+      ex.dwell ? el('div', { class: 'exam-dwell', text: `앞 등급에 오른 뒤 ${ex.dwell}일 더 지나야 심사를 봅니다.` }) : null,
+      el('ul', { class: 'seal-checklist' }, E.map((cl, i) => {
+        const c = ex.clauses[i], li = line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`), gaps = c.have >= c.need ? [] : examGaps(cl, c.need - c.have);
+        if (gaps.length) li.append(el('ul', { class: 'seal-gaps muted' }, gaps.map((t) => el('li', { text: t }))));
+        return li;
+      })));
   }
   function sealRows() {
     const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
@@ -1447,7 +1485,7 @@
     // CR: 대장 소문 — 소문은 났지만 아직 연락이 닿지 않은 대장 (📍 소재지·지부 상태·「지도에서 보기」), 굳은 과제 (조건 줄 대신 달성일·떠날 수 있는 줄만)
     const ri = Game.capRumorInfo(key), frozen = Game.capFrozen(cs);
     const statusText = {
-      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `${ri.shut ? '이웃 지역에' : ri.blocked ? '같은 지역에' : ri.why === 'rank' ? '길드 등급이 오른 뒤 소재지에' : '소재지에'} 지부를 열면 ${Game.capComeShort(ri)}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
+      candidate: '창설 후보', locked: '아직 소문이 없음', challenge: Game.capWaitText(key) || (ri ? `소문 — ${ri.contact ? `연락 닿음, ${ri.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}` : `${ri.shut ? '이웃 지역에' : ri.blocked ? '같은 지역에' : ri.why === 'rank' ? `길드 ${RANKS[PROVINCES[ri.p].tier].name} 등급이 된 뒤 소재지에` : '소재지에'} 지부를 열면 ${Game.capComeShort(ri)}`}` : '영입 과제 진행 중'),   // 영입 자리 (주인 12-08): 과제를 이루고 차례를 기다림
       pursuing: Game.capTrialOn() && !Game.capStoryOut(key) ? (cs.hold ? '마지막 시험 통과 — 맞이하기를 기다림' : cs.tDone != null && Game.capTrialSpec(key) && Game.capTrialSpec(key).last ? '마지막 시험 통과 — 입단 준비금을 기다림' : `영입 시험 중 (${Math.min((cs.ch || 0) + 1, (C.chapters || []).length)}/${(C.chapters || []).length})`)   // (§6.4.2) 영입 시험
         : Game.capEventOn() && !Game.capStoryOut(key) ? '영입 이야기 진행 중' : `영입 의뢰 진행 중 (${cs.ch}/${(C.chapters || []).length}장)`,
       joined: '합류', lost: cs.why ? `떠남 — ${cs.why}` : '영입 불가',
@@ -1560,7 +1598,7 @@
     const fee = sp.fee, owe = fee > 0 && !cs.feePaid, done = cs.tDone != null && sp.last;
     const out = [el('div', { class: 'small warn', text: done ? `${Game.capTrialName(sp)} 「${sp.ch.title}」 통과${owe ? (Game.capTrialPassWay(key) === 'feeFork' ? ' — 입단 준비금을 내면 갈림길에서 맞이할 대장을 고릅니다' : ' — 입단 준비금을 내면 바로 합류합니다') : ''}` : capTrialProgress(key) })];
     if (!done) {
-      out.push(el('div', { class: 'small muted', text: Game.capTrialText(key) }));
+      out.push(el('div', { class: 'small muted', text: Game.capTrialText(key, true) }));   // UIB2 (Q123 #6): 셈 시작일
       // Q79: 시험 조건에 맞는 의뢰로 바로 (capTrialHit + capTrialHitAtReturn — 칩은 넓힌 시험 1을 뺌). 0건이어도 누르면 조건과 「지금 0건」을 본다
       // Q87: 아직 셈 대상이 아닌 시험(옛 저장의 이야기 영입은 첫 밤에 시험으로 바뀜 · 옛 이야기 의뢰가 나가 있음)은 단추 대신 언제부터 세는지
       if (!Game.capTrialKeys().includes(key)) {
@@ -2014,7 +2052,8 @@
     if (!Game.state.scoutRule) return null;   // 검수 뒤: 0단계도 거점 덤은 붙는다 (접수원은 0단계에 없음)
     const P = Game.scoutSendParts('home');
     if (!Game.staffFx('clerk', 'home') && !Game.staffFx('clerk', 'send') && !P.extra) return null;
-    return el('div', { class: 'small tavern-now', text: `지금 합계: 주간 지원자 ${Game.scoutHomeCount()}명 · 본거지 숙련병 스카우트 ${Game.scoutSendCountText('home')}` });
+    // UIB2 (Q123 #9): 실제 보내는 스카우트 수를 먼저 — 「현재: 시설만으로 …」 줄보다 위에
+    return el('div', { class: 'small tavern-now', text: `지금 합계: 본거지 숙련병 스카우트 ${Game.scoutSendCountText('home')} · 주간 지원자 ${Game.scoutHomeCount()}명` });
   }
 
   T.facilities = (root) => {
@@ -2031,8 +2070,8 @@
         el('div', { class: 'grow' },
           el('div', { class: 'name' }, `${f.name} `, el('span', { class: 'lv', text: `${lv}/${f.max}단계` })),
           el('div', { class: 'pips' }, Array.from({ length: f.max }, (_, i) => el('span', { class: i < lv ? 'pip on' : 'pip' }))),
+          key === 'tavern' ? tavernNowLine(lv) : null,   // UIB2 (Q123 #9): 실제 합계를 시설 기본값보다 먼저
           el('div', { class: 'muted small pre-line', text: `현재: ${f.desc(lv)}` }),
-          key === 'tavern' ? tavernNowLine(lv) : null,
           maxed ? null : el('div', { class: 'good small pre-line', text: `다음: ${facNextDesc(f, lv)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
           : el('button', { class: 'btn small guard', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${goldNum(cost)}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${goldNum(cost)}`),

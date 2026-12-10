@@ -454,5 +454,66 @@ function sendExt(G, c, ret) {
   }
 }
 
+// UIB2 (Q123 #1): 정산 예상의 파산 판정 (capAfter · lineAfter · debtAfter · bankrupt) = 실제 정산 날 파산 판정 (nextDay: 금고 − 대장 미룬 주급 < −한도).
+// D176 꼴: 정산 뒤 금고는 남는데 대장의 미룬 주급이 금고보다 한도 넘게 많고, 집에 있는 단원이 떠나 한도가 낮아진다. 거울(D155 꼴): 빚이 한도 1 아래 → 파산 아님
+{
+  for (const [tag, extra] of [['파산', 1], ['파산 아님', -1]]) {
+    const B = boot({}, 41); const G = B.G; G.newGame('battle'); G.chooseStarter(V(B, 'STARTER_CAPTAINS')[0]); const s = G.state;
+    s.pendingReports = [];
+    for (let i = 0; i < 3; i++) s.mercs.push(G.makeVeteran('warrior', 6 + 3 * i, mulberry(70 + i)));
+    advanceTo(G, 7);
+    s.pendingReports = [];
+    s.mercs.forEach((m) => { m.status = 'idle'; m.injury = 0; delete m.owed; });
+    s.missions = []; s.companies.forEach((c) => { delete c.missionId; });
+    const cap = s.mercs.find((m) => G.isCaptain(m));
+    const home = s.mercs.filter((m) => !G.isCaptain(m)).sort((a, b) => G.wage(b) - G.wage(a));
+    const w1 = G.wage(home[0]), pay0 = G.paydayForecast(8, 0);
+    const payNow = pay0.wages + pay0.upkeep;   // 대장 미룬 몫은 다시 미루므로 뺀 청구
+    s.gold = payNow - 1;   // 주급 큰 단원 한 명만 떠나고 정산 뒤 금고 w1 − 1
+    cap.owed = 1;
+    let f = G.paydayForecast(8);
+    const after = f.after, line = f.lineAfter;
+    cap.owed = line + after + extra;
+    f = G.paydayForecast(8);
+    check(f.mercLeave.length === 1 && f.mercLeave[0] === home[0].name && f.after === w1 - 1, `${tag}: 예상 — 단원 ${f.mercLeave} 떠남, 정산 뒤 금고 ${f.after} (기대 ${w1 - 1})`);
+    check(f.capAfter === cap.owed && f.lineAfter === Math.max(300, f.wages - w1) && f.debtAfter === cap.owed - f.after, `${tag}: 예상 정산 뒤 대장 미룬 주급 ${f.capAfter} · 한도 ${f.lineAfter} (주급 ${f.wages} − 떠남 ${w1}) · 빚 ${f.debtAfter}`);
+    check(f.bankrupt === (extra > 0), `${tag}: 예상 bankrupt=${f.bankrupt}`);
+    const rnd = B.ctx.Math.random; B.ctx.Math.random = () => 0.99;   // 무작위 사건·사기 이탈 없이 (정산 금화만 보려고)
+    G.nextDay();
+    B.ctx.Math.random = rnd;
+    check(s.day === 8 && s.gold === f.after && G.capBackPay() === f.capAfter && G.bankruptLine() === f.lineAfter, `${tag}: 실제 D8 금고 ${s.gold} · 대장 미룬 주급 ${G.capBackPay()} · 한도 ${G.bankruptLine()} = 예상`);
+    check((s.over === 'bankrupt') === (extra > 0), `${tag}: 실제 over=${s.over}`);
+  }
+}
+// 무작위 정산 여럿에서 예상 파산 판정 = 정산 직후의 실제 판정식 (정산 날 사기로 떠난 단원이 있으면 한도가 바뀌므로 건너뜀)
+{
+  let n = 0, bad = 0, hit = 0;
+  for (let seed = 1; seed <= 160; seed++) {
+    const B = boot(seed % 2 === 0 ? { unit: true, pace: true, scout: true } : {}, 900 + seed);
+    const G = B.G;
+    G.newGame(seed % 3 === 0 ? undefined : 'battle');
+    G.chooseStarter(V(B, 'STARTER_CAPTAINS')[seed % 3]);
+    const s = G.state;
+    s.pendingReports = [];
+    const r = mulberry(7000 + seed), ri = (a, b) => a + Math.floor(r() * (b - a + 1));
+    for (let i = 0; i < ri(0, 5); i++) { const m = G.makeVeteran('warrior', ri(1, 14), r); s.mercs.push(m); if (r() < 0.25) m.status = 'quest'; if (r() < 0.2) m.owed = ri(5, 80); }
+    s.mercs.forEach((m) => { if (G.isCaptain(m) && r() < 0.7) m.owed = ri(10, 1500); });
+    if (s.resolve === 'battle' && r() < 0.3) s.graceUntil = 15 + ri(-3, 5);
+    s.day = 15;
+    const need = G.paydayForecast(15).need;
+    s.gold = r() < 0.3 ? need + ri(0, 500) : ri(-200, need);
+    const f = G.paydayForecast(15);
+    G.weeklyPayday();
+    if (s.log.some((l) => l.day === s.day && /불만이 쌓여/.test(l.text))) continue;
+    n++;
+    const real = s.gold - G.capBackPay() < -G.bankruptLine();
+    const ok = f.capAfter === G.capBackPay() && f.lineAfter === G.bankruptLine() && f.bankrupt === real && f.after === s.gold;
+    if (real) hit++;
+    if (!ok) { bad++; if (bad <= 5) console.log(`  seed ${seed}: 대장 ${f.capAfter}/${G.capBackPay()} 한도 ${f.lineAfter}/${G.bankruptLine()} 파산 ${f.bankrupt}/${real}`); }
+  }
+  check(bad === 0 && hit > 0 && hit < n, `정산 예상 파산 판정 = 실제 ${n - bad}/${n}판 (파산 ${hit})`);
+  console.log(`UIB2 파산 예상=실제 ${n - bad}/${n} · 파산 ${hit}`);
+}
+
 console.log(`${checks - fails}/${checks} checks passed`);
 process.exit(fails ? 1 : 0);

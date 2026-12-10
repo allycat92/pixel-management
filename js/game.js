@@ -1954,7 +1954,19 @@ const Game = {
     const reBack = new Set(this.capBackDefer(gold, total));
     reBack.forEach((m) => { f.reBack.push(m.name); f.reBackSum += m.owed; });
     const pay = total - f.reBackSum;
-    if (gold >= pay) { f.deduct = staffPaid + pay; f.after = gold0 - f.deduct; return f; }
+    // UIB2 (Q123 #1): 정산 뒤의 파산 판정 (nextDay: 금고 − 대장 미룬 주급 < −한도) 을 같은 순서로 읽기만 한다.
+    //   capAfter: 정산 뒤 대장 미룬 주급 · lineAfter: 정산 뒤 한도 (떠난 단원 주급 뺀 값) · debtAfter: 빚 (capAfter − after) · bankrupt: 빚 > 한도.
+    //   정산 날의 사기 이탈(난수)은 셀 수 없다 — 한도만 낮춘다 (「지금 기준 추정」)
+    const capOwedSet = new Set(), leftSet = new Set();
+    const ruin = () => {
+      f.capAfter = s.mercs.reduce((a, m) => a + (!this.isCaptain(m) ? 0 : capOwedSet.has(m) ? this.wage(m) + (m.owed || 0) : reBack.has(m) ? m.owed : 0), 0);
+      const leftWage = [...leftSet].reduce((a, m) => a + this.wage(m), 0);
+      f.lineAfter = s.resolve === 'battle' ? Math.max(300, Stats.KN.DEBT_WEEKS * (wages - leftWage)) : 300;
+      f.debtAfter = f.capAfter - f.after;
+      f.bankrupt = f.debtAfter > f.lineAfter;
+      return f;
+    };
+    if (gold >= pay) { f.deduct = staffPaid + pay; f.after = gold0 - f.deduct; return ruin(); }
     f.short = true;
     let owed = pay;
     dueCos.filter((c) => !c.missionId).forEach((c) => { if (gold >= owed) return; owed -= c.upkeep; f.extLeave.push(c.name); });
@@ -1964,16 +1976,17 @@ const Game = {
       const m = sorted.shift();
       owed -= this.wage(m) + (m.owed || 0);
       (grace ? f.defer : f.mercLeave).push(m.name);
+      if (!grace) leftSet.add(m);
     }
     const caps = s.mercs.filter((m) => this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
-    while (gold < owed && caps.length) { const m = caps.shift(); owed -= this.wage(m) + (reBack.has(m) ? 0 : m.owed || 0); f.capOwed.push(m.name); }
+    while (gold < owed && caps.length) { const m = caps.shift(); owed -= this.wage(m) + (reBack.has(m) ? 0 : m.owed || 0); f.capOwed.push(m.name); capOwedSet.add(m); }
     if (grace && owed > Math.max(0, gold)) {
       const away = s.mercs.filter((m) => m.status === 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
       while (owed > Math.max(0, gold) && away.length) { const m = away.shift(); owed -= this.wage(m) + (m.owed || 0); f.defer.push(m.name); }
     }
     f.deduct = staffPaid + owed;
     f.after = gold0 - f.deduct;
-    return f;
+    return ruin();
   },
   nextPaydayDay() { return this.state.day + this.daysToPayday(); },
   // 다음 정산이 전투 모드의 유예 주간 안에 있고 그게 지금 뜻이 있을 때(미룬 급료가 있거나 다음 정산에 돈이 모자람) 유예 주간의 마지막 날, 아니면 0 (상단 막대 표시).

@@ -487,6 +487,7 @@ body.has-nudge #app { padding-bottom: 80px; }
 
 /* ───────── 확장: 특별 용병 / 장비 / 지도 / 전투 / 대화 ───────── */
 .btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.btns .herb-eff { flex-basis: 100%; text-align: right; }   /* UIB2 (Q123 #8): 단원 상세 약초 효과 줄 — 단추 줄 위 한 줄 */
 .merc-card.hero, .pick.hero { border-color: var(--accent); }
 .merc-card.hero { background: linear-gradient(180deg, #4a3a2a 0, var(--panel-2) 60px); }
 .hero-line { display: flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
