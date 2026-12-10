@@ -1215,6 +1215,8 @@ Object.assign(Game, {
       : `지금은 그 영지에 지부를 세울 수 없지만 (${this.capBlockText(why)}) 같은 지역(${reg})의 길드 지부·본거지로 연락이 닿아, ${tail}`;
     if (nb) return `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 이웃 지역(${nb.names})에 길드 지부를 열어도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
     if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
+    // D51 C1 후속: 길드 등급이 아직 닿지 않은 영지는 지부를 바로 열 수 없다 (막힘과 달리 같은 지역 지부로 대신할 수도 없음)
+    if (why === 'rank') return `그 영지는 아직 길드 등급이 닿지 않아 지부를 열 수 없습니다 — 등급을 올린 뒤 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
     return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
   },
   // CR (Q95): 연락이 닿은 대장이 언제 오나 — 때는 하나만. 자리가 비면 free(「내일」), 영입 중인 대장이 있으면 그 영입이 끝난 다음 날, 차례를 기다리는 대장이 있으면 그 뒤.
@@ -1368,6 +1370,7 @@ Object.assign(Game, {
         out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${this.capShutText(I)} ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
           : I.shut ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), ${this.capShutText(I)}`
           : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
+          : I.why === 'rank' ? `소문: ${nm} 이곳에 머문다 — 길드 등급이 오르면 지부를 열 수 있음, 열면 ${this.capComeShort(I)}`
           : `소문: ${nm} 이곳에 머문다 — 지부를 열면 ${this.capComeShort(I)}`);
         const why = this.capRumorNoProxy(k);   // COST · Q97-2: 같은 지역 지부가 있어도 여기에 직접 열어야 하는 까닭
         if (why) out.push(why);
