@@ -451,3 +451,8 @@ CAPT_US 0.67 은 측정에서 거의 차이가 없지만(대장 충격은 이미
 
 검사 (새 기본): `SIM_SHADOW=1 bot.js 6 200` = f8b2beb9… · `morale_test.js` 161/161 · `--bot` 357/357 · `costs_test.js` 122/122 · `cap_rumor_test.js` 180/180 · `scout_test.js` 523/523 · `endings.js all` 통과 · `tools/world/check.js` 통과 ·
 `shadow.js 6 200 --check` 721판 어긋남 0 · `--resolve battle --check` 653판 어긋남 0. 브라우저: 시험판 기본 `Stats.MOR.ON` 1, `window.MOR_KNOBS = { ON: 0 }` 이면 0 (옛 규칙).
+
+### 켬 뒤 검수 고침 (12-10)
+기본 켬 검수(실플레이·저장·글 대조)에서 나온 어긋남. 규칙 고침 둘 — ① 용병단·직속 신병이 질서 있게 물러나 이미 지도 밖으로 나간 뒤(`u.fled`) 남은 지원군이 사기 바닥으로 흩어져도 끝은 후퇴(`collapse` 의 led, 틱 끝 「우리 편이 모두 떠남」 — `js/battle.js` 결판과 같게; 예전에는 시간이 지나면 패주),
+② `gone` 의 `l` 은 그 무너짐으로 실제로 떠나는 무리가 있을 때만 (보이기만). 보이기 고침 — 버티는 의뢰 시간 끝 승리의 겁 없는 적 꼬리표 「무너짐」 → 「후퇴」(`foeHow`). 글 고침 — `MOR-new-texts.md` 11절.
+md5 다섯 줄(켬·`{"on":0}` 모두)은 위 표 그대로 — ①의 판이 봇 6×200 에 나오지 않는다. `morale_test.js` 165/165 · `--bot` 361/361.

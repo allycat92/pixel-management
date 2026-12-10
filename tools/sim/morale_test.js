@@ -518,7 +518,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   check('aide standing: captain counts AIDE_FALL of one member', near(-sum(logOf(st, 'down', 0)), r1(one * MOR.AIDE_FALL)) && lostA <= one + 0.11, { lostA, one, log: st.mor.log });
   check('aide standing: foe gain shrinks too', near(sum(logOf(st, 'down', 1)), r1(one * MOR.AIDE_FALL * MOR.GAIN)) && logOf(st, 'capt', 1).length === 0, st.mor.log);
   const line = st.events.find((x) => x.kind === 'mor' && /지휘를 잇는다/.test(x.text));
-  check('aide standing: visible line names the lieutenant and the rally', !!line && line.text === `부관 리코가 지휘를 잇는다 (${MOR.RALLY[1]}초 동안 아군 사기 ${MOR.RALLY[0]} 아래로 안 떨어짐)` && line.side === 0 && line.good === true, line && line.text);   // 받침이 서는 줄은 좋은 소식 (초록, 12-10 검토)
+  check('aide standing: visible line names the lieutenant and the rally', !!line && line.text === `부관 리코가 지휘를 잇는다 (리코가 서 있는 동안 ${MOR.RALLY[1]}초까지 아군 사기 ${MOR.RALLY[0]} 아래로 안 떨어짐)` && line.side === 0 && line.good === true, line && line.text);   // 받침이 서는 줄은 좋은 소식 (초록, 12-10 검토)
   check('aide standing: rally floor pushed', st.mor.floors[0].some((f) => f.v === MOR.RALLY[0] && near(f.until, st.t + MOR.RALLY[1])), st.mor.floors[0]);
   Mo.change(st, 0, -100, 'test', false);
   check('rally: side morale held at the floor', st.mor.P[0] === MOR.RALLY[0], st.mor.P);
@@ -545,7 +545,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   const pL = st.mor.P[0], lowLine = st.events.find((x) => x.kind === 'mor' && /지휘를 잇는다/.test(x.text));
   Mo.change(st, 0, -30, 'test', false);
   check('rally below floor: line states the value actually held', pL > 0 && pL < MOR.RALLY[0] && st.mor.P[0] === pL && !!lowLine
-    && lowLine.text === `부관 리코가 지휘를 잇는다 (${MOR.RALLY[1]}초 동안 아군 사기 ${Mo.num(pL)} 아래로 안 떨어짐)` && lowLine.good === true, { pL, t: lowLine && lowLine.text });
+    && lowLine.text === `부관 리코가 지휘를 잇는다 (리코가 서 있는 동안 ${MOR.RALLY[1]}초까지 아군 사기 ${Mo.num(pL)} 아래로 안 떨어짐)` && lowLine.good === true, { pL, t: lowLine && lowLine.text });
   // Q119: 대장이 쓰러진 몫으로 이미 0 이면 받침은 아무것도 올리지 않고, 바닥 시계(0.5초)도 그대로 — 부관이 서 있으니 질서 있는 후퇴
   st = mk();
   Mo.change(st, 0, -100, 'test', false);
@@ -616,6 +616,37 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   hit(st, G(st, 0).units[0], G(st, 1).units[0]); hit(st, G(st, 0).units[1], G(st, 1).units[0]);
   for (let i = 0; i < 3 && !st.over; i++) B.step(st);
   check('only own recruits left: orderly, end retreat, no l', st.end === 'retreat' && G(st, 0).morder === true && !st.mor.key.some((k) => k.l) && st.events.some((x) => x.text === '철검단 신병들이 물러난다'), { end: st.end });
+  // 검수 12-10: 용병단이 질서 있게 물러나 지도 밖으로 나간(fled) 뒤에 남은 지원군이 무너져도 끝은 후퇴 (l) — 시간이 지났다고 패주가 되지 않는다
+  st = begin([own([man({ leader: 1 }), man(), man()]), { side: 0, kind: 'support', name: '마을 병사', units: [man(), man(), man()] }, foe([mon('고블린'), mon('고블린')])]);
+  Mo.change(st, 0, -30, 'test', false);
+  hit(st, G(st, 0).units[1], G(st, 2).units[0]); hit(st, G(st, 0).units[2], G(st, 2).units[0]);
+  Mo.tick(st);
+  G(st, 0).units[0].fled = true;   // 대장이 걸어서 지도 밖으로 나감 (js/battle.js x < -12)
+  Mo.change(st, 0, -100, 'test', false);
+  for (let i = 0; i < 11 && !st.over; i++) B.step(st);
+  check('company already off the map: support collapse still ends retreat (l)', st.end === 'retreat' && st.mor.key.some((k) => k.k === 'gone' && k.s === 0 && k.o === 1 && k.l === 1), { end: st.end, key: st.mor.key });
+  // 같은 꼴에서 지원군이 모두 쓰러져 끝나도 (사기 무너짐 없이) 후퇴 — 두 길이 같은 끝
+  st = begin([own([man({ leader: 1 }), man(), man()]), { side: 0, kind: 'support', name: '마을 병사', units: [man(), man()] }, foe([mon('고블린'), mon('고블린')])]);
+  Mo.change(st, 0, -30, 'test', false);
+  hit(st, G(st, 0).units[1], G(st, 2).units[0]); hit(st, G(st, 0).units[2], G(st, 2).units[0]);
+  Mo.tick(st);
+  G(st, 0).units[0].fled = true;
+  G(st, 1).units.forEach((u) => hit(st, u, G(st, 2).units[0]));
+  for (let i = 0; i < 3 && !st.over; i++) B.step(st);
+  check('company off the map, support killed: end retreat too', st.end === 'retreat', st.end);
+  // 검수 12-10: 바닥 0.5초가 차는 틱에 신병이 물러나 남은 무리가 없으면 「남은 병력 패주」(l)가 아니다 — 그냥 후퇴
+  st = begin([own([man({ leader: 1 }), man(), man({ recruit: 1 }), man({ recruit: 1 })]), foe([mon('고블린'), mon('고블린')])]);
+  Mo.change(st, 0, -100, 'test', false);
+  hit(st, G(st, 0).units[0], G(st, 1).units[0]); hit(st, G(st, 0).units[1], G(st, 1).units[0]);
+  st.t = st.mor.hold[0] + MOR.HOLD;
+  Mo.tick(st);
+  check('recruits leave on the tick the hold matures: retreat, no l, plain line', st.end === 'retreat' && !st.mor.key.some((k) => k.l)
+    && st.events.some((x) => x.text === '아군 사기 바닥 — 아군 후퇴!') && !st.events.some((x) => /남은 병력 패주/.test(x.text)), { end: st.end, key: st.mor.key });
+  // 검수 12-10: 버티는 의뢰가 시간 끝으로 이긴 판 — 겁 없는 적이라도 머리띠는 「무너짐」이 아니다 (foeHow 'left' → 후퇴)
+  const tank = () => man({ st: { hp: KILL, atk: 1, def: 0 } });
+  st = begin([own([tank(), tank()]), foe([mon('해골 병사', { st: { hp: KILL, atk: 1, def: 0 } }), mon('고블린', { st: { hp: KILL, atk: 1, def: 0 } })])], { rule: 'hold', limit: 2 });
+  for (let i = 0; i < 200 && !st.over; i++) B.step(st);
+  check('hold won on time vs fearless: foeHow left, not fall', st.over && st.winner === 0 && st.end === 'time' && Mo.foeHow(st) === 'left', { over: st.over, w: st.winner, end: st.end, how: Mo.foeHow(st) });
   // AUX: 우리 지원군·마을 병사가 용병단(단원·신병)보다 무거우면 그들의 쓰러짐은 × min(1, AUX × 용병단 무게 ÷ 지원군 무게) — N 의 몫은 그대로, 신병은 그대로
   const sup = (n) => ({ side: 0, kind: 'support', name: '마을 병사', units: Array.from({ length: n }, () => man()) });
   st = begin([own([man({ leader: 1 }), man({ recruit: 1 }), man({ recruit: 1 })]), sup(8), foe([mon('고블린')])]);

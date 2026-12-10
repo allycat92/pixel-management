@@ -337,7 +337,9 @@ const Morale = (() => {
         // Q119: 받침은 바닥만 막는다 (change 의 min(지금, 바닥)) — 이미 RALLY[0] 보다 낮으면 그 값에서 더 떨어지지 않을 뿐 올리지 않고(RALLY[2] 0),
         //  대장이 쓰러진 몫으로 이미 0 이면 바닥 시계(hold)도 그대로 간다. 줄 꼬리는 지금 값으로 실제 막는 값을 적는다
         const p0 = R ? (R[2] ? Math.max(S.P[0], R[0]) : Math.min(S.P[0], R[0])) : 0;
-        const tail = !R ? '' : p0 > 0 ? ` (${R[1]}초 동안 아군 사기 ${num(p0)} 아래로 안 떨어짐)` : ' (아군 사기는 이미 바닥 — 바닥 버티기는 그대로)';
+        //  검수 12-10: 받침은 이은 사람이 쓰러지거나 떠나면 끝난다 (floorOf 의 by) — 꼬리에도 「서 있는 동안」을 적는다 (범례 ☆·도움말과 같게)
+        const by = nu.named ? nm : '이은 사람이';
+        const tail = !R ? '' : p0 > 0 ? ` (${by} 서 있는 동안 ${R[1]}초까지 아군 사기 ${num(p0)} 아래로 안 떨어짐)` : ' (아군 사기는 이미 바닥 — 바닥 버티기는 그대로)';
         // good: 적이 지휘를 이으면 (대장을 쓰러뜨린 우리에게) 좋은 소식 그대로, 우리 본대에 받침(RALLY)이 서면 그것도 좋은 소식 (초록) — 이미 바닥이라 받침이 할 일이 없으면 아님
         st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1 || (!!R && p0 > 0), text: `${who} 지휘를 잇는다${tail}` });
         if (R) {
@@ -439,13 +441,16 @@ const Morale = (() => {
     const orderly = commander(st, side);
     // ACT (12-10): 우리 용병단이 먼저 질서 있게 물러났으면(외톨이 규칙 등) 남은 지원군·신병이 흩어져도 우리 편의 끝은 후퇴 — 그 무리만 패주 모양
     //  (신병만 남아 질서 있게 물러난 직속 용병단도 — 틱 끝 「우리 편이 모두 떠남」 판정과 같게. 지원군이 있든 없든 끝이 같다)
-    const led = !orderly && side === 0 && !!K().ACT && st.units.some((u) => u.side === 0 && u.alive && !u.fled && !u.summon && u.g.routed && u.g.morder
+    //  검수 12-10: 이미 지도 밖으로 걸어 나간(u.fled) 단원도 센다 — 물러난 뒤 시간이 지나 무너지면 패주가 되던 일 (js/battle.js 결판의 「떠난 아군」과 같게)
+    const led = !orderly && side === 0 && !!K().ACT && st.units.some((u) => u.side === 0 && u.alive && !u.summon && u.g.routed && u.g.morder
       && ((u.g.mpar || u.g).mkind === 'own' || (u.g.mpar || u.g).mkind === 'ext'));
+    // 검수 12-10: 이 무너짐으로 실제로 떠나는 무리(아직 싸우던 지원군)가 있을 때만 「남은 병력 패주」 (l) — 같은 틱에 신병이 물러나 남은 무리가 없으면 그냥 후퇴
+    const rest = led && st.groups.some((g) => g.side === 0 && !g.routed && !g.mfl && fighters(g).length);
     S.gone[side] = true;
     // f: 겁 없는 유닛이 남아 계속 싸움 (겁 있는 몫만 떠남 — 섞인 편). 막대 아래 글·보고서 까닭 줄이 「적 패주」로 읽지 않게
     const part = fearlessLeft(st, side);
     //  l: 용병단은 먼저 질서 있게 물러났고 남은 병력(지원군)이 패주 — 끝은 후퇴 그대로, 보고서·막대 아래 글이 「남은 병력 패주」로 읽게 (Q119, 보이기만)
-    S.key.push({ t: +st.t.toFixed(2), s: side, k: 'gone', o: orderly || led ? 1 : 0, ...(led ? { l: 1 } : {}), ...(part ? { f: 1 } : {}) });
+    S.key.push({ t: +st.t.toFixed(2), s: side, k: 'gone', o: orderly || led ? 1 : 0, ...(rest ? { l: 1 } : {}), ...(part ? { f: 1 } : {}) });
     st.groups.forEach((g) => {
       if (g.side !== side || g.routed || g.mfl) return;
       if (g.mmix) { leaveUnits(st, g, fighters(g).filter((u) => !u.mfl), orderly); return; }
@@ -456,7 +461,7 @@ const Morale = (() => {
     // 겁 없는 유닛(보스·언데드·슬라임)이 남아 싸우는 편은 「적 패주」가 아니다 — 겁 있는 몫만 떠나고 싸움은 이어진다 (화면 줄·막대 아래 글이 같게, caption)
     st.events.push({ t: st.t, kind: 'mor', side, key: true, good: side === 1, p: S.P.slice(), ...(part ? {} : { end: true }),
       text: part ? `${SIDE[side]} 사기 바닥 — 겁 있는 ${SIDE[side]} ${orderly ? '후퇴' : '패주'} · 겁 없는 ${SIDE[side]}은 남음`
-        : led ? '아군 사기 바닥 — 남은 병력 패주 · 용병단은 이미 물러남' : `${SIDE[side]} 사기 바닥 — ${SIDE[side]} ${orderly ? '후퇴' : '패주'}!` });
+        : rest ? '아군 사기 바닥 — 남은 병력 패주 · 용병단은 이미 물러남' : `${SIDE[side]} 사기 바닥 — ${SIDE[side]} ${orderly || led ? '후퇴' : '패주'}!` });
   }
 
   // 한 틱 (js/battle.js step — 옛 후퇴·패주 검사 자리, 행동·피해보다 앞). 순서: 지난 틱의 대장 충격 정산 → 시계(행군가·보스 위압) → 무리 규칙(겁 없는 몫의 머릿수,
@@ -550,8 +555,9 @@ const Morale = (() => {
       }
     });
     // 우리 편 무리가 모두 떠났는데(외톨이·신병·겁쟁이 규칙) 끝 코드가 없으면: 떠난 유닛 가운데 질서 있게 물러난 무리가 있으면 후퇴, 없으면 패주
+    //  검수 12-10: 이미 지도 밖으로 나간 유닛도 센다 (js/battle.js 결판과 같게 — 먼저 걸어 나간 신병·단원이 빠져 패주가 되던 일)
     if (!st.end && !st.groups.some((g) => g.side === 0 && !g.routed && fighters(g).length)) {
-      const left = st.units.filter((u) => u.side === 0 && u.alive && !u.fled && !u.summon);
+      const left = st.units.filter((u) => u.side === 0 && u.alive && !u.summon);
       if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
     }
   }
@@ -565,6 +571,8 @@ const Morale = (() => {
     if (st.over && st.winner !== 0) return S.how;   // 진 판은 옛 뜻 그대로 (적 편이 사기로 떠났을 때만)
     if (e && e.f) return 'fall';
     if (S.gone[1]) return S.how;
+    // 검수 12-10: 버티는 의뢰가 시간 끝으로 이긴 판 — 겁 없는 적도 무너진 것이 아니라 시간이 다 되어 물러난다 (무리 이름표 「후퇴」·보고서 「거점을 지켰습니다」와 같게)
+    if (st.end === 'time') return 'left';
     const left = st.units.filter((u) => u.side === 1 && u.alive && !u.summon);
     if (!left.length) return S.how;
     if (st.units.some((u) => u.side === 1 && u.mfl)) return 'fall';
