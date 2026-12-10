@@ -123,14 +123,14 @@
     const left = Game.state.gold - cost;
     const wages = Game.paydayTotal();
     return el('div', { id, class: `company-budget small ${left < wages ? 'warn' : 'muted'}`,
-      text: `창설 뒤 남는 금화 ${left} · 다음 정산(${Game.nextPaydayDay()}일) 예상 지출 ${wages}` });
+      text: `창설 뒤 남는 금화 ${goldNum(left)} · 다음 정산(${Game.nextPaydayDay()}일) 예상 지출 ${goldNum(wages)}` });
   }
 
   function openCompanyCreation() {
     const cost = Game.companyCost();
     UI.openModal(el('div', {},
       el('h2', { text: '용병단 창설' }),
-      el('p', { text: `창설 비용 ${cost} 금화` }),
+      el('p', { text: `창설 비용 ${goldNum(cost)} 금화` }),
       companyBudget('company-budget-confirm', cost),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }),
@@ -169,16 +169,16 @@
         el('div', { class: 'company-status' },
           market ? null : mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           market ? null : el('div', { class: `small ${left <= 7 ? 'bad' : 'muted'}`, text: left > 0 ? `계약 ${left}일 남음` : '계약 만료' }))),
-      el('div', { class: 'small muted pad', text: `보상 몫 ${c.share}% · 주간 유지비 ${c.upkeep}${market ? ` · 계약금 ${c.signFee}` : ''} · 전적 ${c.wins}승 ${c.losses}패` }),
+      el('div', { class: 'small muted pad', text: `보상 몫 ${c.share}% · 주간 유지비 ${goldNum(c.upkeep)}${market ? ` · 계약금 ${goldNum(c.signFee)}` : ''} · 전적 ${c.wins}승 ${c.losses}패` }),
       // COST: 유지비를 실제로 낼 정산일 (계약한 날 뒤 ~ 만료일, 4주 계약이면 4번 — Game.upkeepDays). 만료 뒤 출격 중이면 임무만 마치고 떠난다
       el('div', { class: 'small muted pad ext-upkeep', text: extUpkeepText(c, market) }),
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
-          el('button', { class: 'btn small guard renew-btn', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${Game.renewCost(c)} 재계약 (+4주)`),
+          el('button', { class: 'btn small guard renew-btn', disabled: c.loyalty < 30 || s.gold < Game.renewCost(c) ? 'disabled' : null, 'aria-describedby': c.loyalty < 30 || s.gold < Game.renewCost(c) ? `renew-why-${c.id}` : null, onclick: () => Game.renewCompany(c.id) }, icon('coin'), ` ${goldNum(Game.renewCost(c))} 재계약 (+4주)`),
           // L13: 재계약이 막힌 까닭을 화면에 (Game.renewCompany 와 같은 조건: 충성도 30 · 금화)
           c.loyalty < 30 ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `충성도 30 이상 필요 (지금 ${c.loyalty})` })
-            : s.gold < Game.renewCost(c) ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `금화 부족 (보유 ${s.gold})` }) : null,
+            : s.gold < Game.renewCost(c) ? el('span', { class: 'small warn', id: `renew-why-${c.id}`, text: `금화 부족 (보유 ${goldNum(s.gold)})` }) : null,
           el('button', { class: 'btn small danger', text: '계약 해지', disabled: c.missionId ? 'disabled' : null,
             onclick: () => UI.confirmBox(`「${c.name}」${josa(c.name, '과', '와')}의 계약을 해지할까요? 계약금은 돌려받지 못합니다.`, () => {
               Game.releaseCompany(c.id, '계약 해지로 떠났습니다.');
@@ -201,21 +201,21 @@
   // 계약 뒤 보유 < 예정 지출이면 한 번 더 누르게 한다 (단련 UI.h.refineButton 과 같은 두 번 누르기 — 막지는 않는다). Game.contractCompany 는 그대로
   function extContractFoot(c) {
     const s = Game.state, due = Game.paydayTotal() + c.upkeep, left = s.gold - c.signFee, poor = s.gold < c.signFee, short = !poor && left < due;
-    const id = `ext-pay-${c.id}`, label = [icon('coin'), ` ${c.signFee} 4주 계약`];
-    const line = el('div', { class: `small ${short ? 'bad' : 'muted'}`, id: `${id}-line`, text: poor ? `계약금 ${c.signFee}금 — 보유 ${s.gold}금으로는 모자랍니다`
-      : `계약하면 다음 정산(${Game.daysToPayday()}일 뒤) 예정 지출 ${due}금 / 보유 ${left}금 (지금 기준)` });
+    const id = `ext-pay-${c.id}`, label = [icon('coin'), ` ${goldNum(c.signFee)} 4주 계약`];
+    const line = el('div', { class: `small ${short ? 'bad' : 'muted'}`, id: `${id}-line`, text: poor ? `계약금 ${goldNum(c.signFee)}금 — 보유 ${goldNum(s.gold)}금으로는 모자랍니다`
+      : `계약하면 다음 정산(${Game.daysToPayday()}일 뒤) 예정 지출 ${goldNum(due)}금 / 보유 ${goldNum(left)}금 (지금 기준)` });
     let armed = false, armedAt = 0, note = null;
     const disarm = () => { armed = false; b.replaceChildren(...label); b.classList.remove('danger'); if (note) { note.remove(); note = null; } };
     const b = el('button', { class: 'btn primary small guard', type: 'button', 'aria-describedby': `${id}-line`, disabled: poor ? 'disabled' : null, onclick: () => {
       if (short && !armed) {
         armed = true; armedAt = performance.now();
         note = el('div', { class: 'ext-pay-warn small', role: 'status' },
-          el('div', { class: 'bad', text: `정산 금화가 ${due - left}금 모자랍니다. 정산 금화가 모자라면 ${Game.staffOn() ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.` }),
+          el('div', { class: 'bad', text: `정산 금화가 ${goldNum(due - left)}금 모자랍니다. 정산 금화가 모자라면 ${Game.staffOn() ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.` }),
           el('div', { class: 'muted', text: '정산 전에 의뢰 보상이 들어오면 괜찮을 수 있습니다. 그래도 계약하려면 한 번 더 누르세요.' }),
           el('div', { class: 'row-inline' }, el('button', { class: 'btn small', type: 'button', text: '취소', onclick: disarm })));
         box.append(note);
         b.classList.add('danger');
-        b.replaceChildren(icon('coin'), ` ${c.signFee} 내고 계약 — 한 번 더 누르기`);
+        b.replaceChildren(icon('coin'), ` ${goldNum(c.signFee)} 내고 계약 — 한 번 더 누르기`);
         UI.h.armWait(b, 400);   // Q86: 두 번째 누름을 받기까지의 대기를 보인다
         return;
       }
@@ -243,7 +243,7 @@
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
-        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.paydayUpkeepTotal()} · 약초 ${s.herbs}` }),
+        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${goldNum(Game.weeklyWageTotal())}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${goldNum(Game.staffWageTotal())}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${goldNum(Game.backPayTotal())})` : ''} · 유지비 ${goldNum(Game.paydayUpkeepTotal())} · 약초 ${s.herbs}` }),
         feast, feastWhy, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
@@ -407,7 +407,7 @@
         c.enemy ? el('span', { class: 'small muted', text: `· ${c.enemy}` }) : null),
       el('div', { class: 'quest-info' },
         c.sponsored ? el('div', { class: 'muted' }, icon('coin'), ' 후원 · 보상 없음')
-          : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${c.reward}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
+          : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${goldNum(c.reward)}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
         el('div', {}, icon('star'), ` 명성 +${c.rep}`),
         // 예상 전황(압도~무모)은 보이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」): 난이도 ★ 와 권장 인원을 보고 용병단 전력은 플레이어가 판단한다
         Game.battleMode() ? dispatchNote(c, free.length, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
@@ -611,7 +611,7 @@
           el('div', { class: 'small', text: `${QUEST_TYPES[r.type].name} · ${PROVINCES[r.province].name} · ★${o.level}` }),
           effectPreview(o.card)),
         el('button', { class: 'btn small primary guard', disabled: s.gold < o.fee ? 'disabled' : null,
-          onclick: () => { if (Game.sponsorOperation(o)) UI.closeModal(); } }, icon('coin'), ` ${o.fee} 후원`));
+          onclick: () => { if (Game.sponsorOperation(o)) UI.closeModal(); } }, icon('coin'), ` ${goldNum(o.fee)} 후원`));
     });
     UI.openModal(el('div', {},
       el('h2', { text: '작전 후원' }),
@@ -929,7 +929,7 @@
         ...Game.capRumorAltsAt(p).map((q) => el('button', { class: 'btn small cap-alt', type: 'button', onclick: () => UI.nav.province(q) }, `${PROVINCES[q].name} 보기 ▶`)),
         s.branches[p] ? el('div', { class: 'good small ic-line' }, uiIcon('branch', 14, '', '⚑'), ' 길드 지부 운영 중: 이 영지 의뢰가 더 자주 등장 · 새 의뢰 기본 소요 −1일(최소 1일) · 금화 보수 +10%')
           : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => Game.buildBranch(p) },
-            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${Game.branchCost(p)}`) : null,
+            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `지역 보스: ${boss.name}` }),
@@ -1268,7 +1268,7 @@
             el('span', { class: 'cls adv', text: CC.name })),
           el("div", { class: `small cap-status s-${cs.status}`, text: statusText }))),
       ri ? el('div', { class: 'small cap-loc' },
-        el('span', { class: ri.contact ? 'good' : 'warn' }, `📍 ${Game.capRumorLocText(key)}`, ri.can && !ri.own ? [' ', icon('coin', 1), ` ${ri.cost.toLocaleString()}`] : null),
+        el('span', { class: ri.contact ? 'good' : 'warn' }, `📍 ${Game.capRumorLocText(key)}`, ri.can && !ri.own ? [' ', icon('coin', 1), ` ${goldNum(ri.cost)}`] : null),
         el('button', { class: 'btn small', type: 'button', onclick: () => UI.nav.province(ri.p) }, '지도에서 보기'),
         // CR (Q95): 막힌 소재지 — 지금 지부를 열 수 있는 영지로 (연락이 닿았거나 지부·본거지가 있으면 없음)
         Game.capRumorAlt(key) ? el('button', { class: 'btn small cap-alt', type: 'button', onclick: () => UI.nav.province(Game.capRumorAlt(key)) }, `${PROVINCES[Game.capRumorAlt(key)].name} 보기 ▶`) : null) : null,
@@ -1374,9 +1374,9 @@
       if (cs.feePaid) out.push(el('div', { class: 'small good', text: '입단 준비금 ✓' }));
       else {
         const poor = s.gold < fee;
-        out.push(el('div', { class: 'small muted', text: `입단 준비금 금화 ${fee.toLocaleString()} — 숙소·장비 마련${poor ? ' · 금화 부족' : ''}` }));
-        out.push(el('button', { class: 'btn primary small', disabled: poor ? 'disabled' : null, onclick: () => UI.confirmBox(`입단 준비금 금화 ${fee.toLocaleString()}${josa(fee, '을', '를')} ${C.name}에게 건넬까요? 돌려받지 않습니다.`,
-          () => { if (Game.capTrialPay(key) && s.captains[key].status === 'joined') UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, `입단 준비금 금화 ${fee.toLocaleString()} 내기`));
+        out.push(el('div', { class: 'small muted', text: `입단 준비금 금화 ${goldNum(fee)} — 숙소·장비 마련${poor ? ' · 금화 부족' : ''}` }));
+        out.push(el('button', { class: 'btn primary small', disabled: poor ? 'disabled' : null, onclick: () => UI.confirmBox(`입단 준비금 금화 ${goldNum(fee)}${josa(fee, '을', '를')} ${C.name}에게 건넬까요? 돌려받지 않습니다.`,
+          () => { if (Game.capTrialPay(key) && s.captains[key].status === 'joined') UI.toast(`${C.name}${josa(C.name, '이', '가')} 합류했습니다.`); Game.emit(); }) }, `입단 준비금 금화 ${goldNum(fee)} 내기`));
       }
     }
     return el('div', { class: 'cap-event-hold' }, ...out);   // 기존 칸 (세로 6px 간격) — 새 CSS 없음
@@ -1456,8 +1456,8 @@
         UI.h.wageDelta(0, [['신병', wN], ['숙련병', wV]], s.unitRule ? '뽑힌 특성(탐욕·성실 등)에 따라 주급이 달라질 수 있습니다' : ''),
         // Q67: 고용하면 아래쪽에 「예비 인원에 들어갔습니다 — 용병단 탭에서 배속 ▶」 (UI.nudgeReserve)
         el('div', { class: 'card-foot' },
-          el('button', { class: 'btn small guard', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, false)) }, icon('coin'), ` ${costN} 신병 Lv. 1`),
-          el('button', { class: 'btn primary small guard', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, true)) }, icon('coin'), ` ${costV} 숙련병 Lv. ${vl}`),
+          el('button', { class: 'btn small guard', disabled: full || s.gold < costN ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, false)) }, icon('coin'), ` ${goldNum(costN)} 신병 Lv. 1`),
+          el('button', { class: 'btn primary small guard', disabled: full || s.gold < costV ? 'disabled' : null, onclick: () => UI.nudgeReserve(Game.hireUnit(cls, true)) }, icon('coin'), ` ${goldNum(costV)} 숙련병 Lv. ${vl}`),
           full ? lodgingHint() : null));
     })));
     }
@@ -1478,7 +1478,7 @@
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
       const noBed = full && !Game.isCaptain(m);
-      const btn = el('button', { class: 'btn primary small guard', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost} 영입`);   // Q67: 예비 인원 안내
+      const btn = el('button', { class: 'btn primary small guard', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${goldNum(cost)} 영입`);   // Q67: 예비 인원 안내
       const card = mercCard(m, { recruit: true, actions: [btn, noBed ? lodgingHint() : null] });
       if (m.hero) { card.classList.add('hero-recruit'); card.dataset.hero = m.hero; }   // (P2) 스카우트 보고서 ★ 카드의 「자세히 ▸」 자리
       const h = m.hero && HEROES[m.hero];
@@ -1588,7 +1588,7 @@
           const hc = HERO_CLASSES[HEROES[k].hcls].name;
           tail = `${hc !== HEROES[k].title ? `${hc} · ` : ''}Lv.${m.level} · 기한 없이 기다림`;
           acts.push(el('button', { class: 'btn small', onclick: () => { const c = document.querySelector(`.hero-recruit[data-hero="${k}"]`); if (c) c.scrollIntoView({ block: 'start' }); } }, '자세히 ▸'));
-          acts.push(el('button', { class: 'btn primary small guard', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${cost.toLocaleString()} 영입`));   // Q67
+          acts.push(el('button', { class: 'btn primary small guard', disabled: full || s.gold < cost ? 'disabled' : null, title: full ? Game.bedsFullText() : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${goldNum(cost)} 영입`));   // Q67
         } else tail = hs && hs.hired && s.mercs.some((r) => r.hero === k) ? '영입함' : '';
       }
       const T = cap ? CAPTAINS[k] : HEROES[k];
@@ -1655,7 +1655,7 @@
       el('button', { class: 'btn small guard', disabled: rl <= 0 || s.gold < rc ? 'disabled' : null,
         title: `이번 주 안에 신병 지원자 ${SCOUT_RULES.refresh.n}명을 더 부릅니다 (주 ${SCOUT_RULES.refresh.max}번)`,
         onclick: () => { const r = Game.scoutRefresh(); if (r) { UI.toast(`신병 지원자 ${r.length}명을 더 찾았습니다.`); Game.emit(); } } },
-        icon('coin'), ` ${rc} 다시 수소문`),
+        icon('coin'), ` ${goldNum(rc)} 다시 수소문`),
       el('span', { class: 'small muted', text: rl > 0 ? `신병 ${SCOUT_RULES.refresh.n}명 · 이번 주 ${rl}번 남음` : '이번 주 수소문을 다 썼습니다' })));
     // 숙련병 스카우트 (P2: 본거지 + 지부 지역 거점 — 한 주에 랭크 표의 거점 수까지, §7.7 한 줄씩) · 대륙 수배 (랭크 B 부터)
     // Q67: 화면 글은 「랭크」 대신 「길드 등급」 (상단 막대와 같은 말)
@@ -1677,7 +1677,7 @@
       else if (stop) state = el('span', { class: 'chip scout-state muted', text: '닫힘' });
       else state = el('button', { class: 'btn primary small guard', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
         onclick: () => { const r = hunt ? Game.scoutHunt() : Game.scoutSend(site); if (r) { UI.toast(`${hunt ? '대륙 수배' : '숙련병 스카우트'} 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
-        icon('coin'), ` ${fee.toLocaleString()} ${hunt ? '수배' : '보내기'}`);
+        icon('coin'), ` ${goldNum(fee)} ${hunt ? '수배' : '보내기'}`);
       const head = hunt ? el('b', { text: '대륙 수배' }) : el('span', {}, el('b', { text: site === 'home' ? '본거지' : '지부' }), el('span', { class: 'muted', text: ` · ${Game.scoutRegionName(I.region)}` }));
       const line = hunt ? '' : Game.scoutSiteLine(site, true);
       const daysText = `${days}일`;
@@ -1711,7 +1711,7 @@
       el('div', { class: 'item-actions' },
         extra || null,
         it.loan ? el('span', { class: 'small muted', text: '판매 불가' })
-          : el('button', { class: 'btn small guard', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${price} ${label}`)));
+          : el('button', { class: 'btn small guard', disabled: disabled ? 'disabled' : null, onclick: onClick }, icon('coin'), ` ${goldNum(price)} ${label}`)));
   }
 
   T.shop = (root) => {
@@ -1722,7 +1722,7 @@
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 남은 회복 기간 −3일 · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
-        el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${HERB_PRICE} 구입`)))));
+        el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${goldNum(HERB_PRICE)} 구입`)))));
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
       const price = Game.shopPrice(it);
@@ -1730,7 +1730,7 @@
     }) : el('p', { class: 'empty', text: '모두 팔렸습니다.' })));
     root.append(el('h3', { class: 'group-title', text: `창고 (${s.inventory.length})` }));
     root.append(el('div', { class: 'list' }, s.inventory.length ? s.inventory.map((it) =>
-      itemRow(it, Game.sellPrice(it), '판매', () => UI.confirmBox(`${it.name}${josa(it.name, '을', '를')} ${Game.sellPrice(it)} 금화에 팔까요?`, () => Game.sell(it.id)), false, refineButton(it))) :
+      itemRow(it, Game.sellPrice(it), '판매', () => UI.confirmBox(`${it.name}${josa(it.name, '을', '를')} ${goldNum(Game.sellPrice(it))} 금화에 팔까요?`, () => Game.sell(it.id)), false, refineButton(it))) :
       el('p', { class: 'empty', text: '창고가 비어 있습니다.' })));
     root.append(el('p', { class: 'muted small', text: '장비는 용병단 탭에서 단원을 눌러 장착합니다. 출격 중인 단원은 장비를 바꿀 수 없습니다.' }));
   };
@@ -1788,7 +1788,7 @@
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
-      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${sum.wage}` : '시설을 증축해 길드를 키우세요.' })));
+      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${goldNum(sum.wage)}` : '시설을 증축해 길드를 키우세요.' })));
     root.append(el('div', { class: 'list' }, Object.entries(FACILITIES).map(([key, f]) => {
       const lv = s.facilities[key], maxed = lv >= f.max, cost = Game.facilityCost(key);
       return el('div', { class: 'row facility', 'data-fac': key }, el('div', { class: 'facility-icon' }, facilityIcon(key, 38)),   // Q67: data-fac — 의뢰 탭 「시설 탭에서 사무실을 증축」 링크가 찾는다
@@ -1798,7 +1798,7 @@
           el('div', { class: 'muted small pre-line', text: `현재: ${f.desc(lv)}` }),
           maxed ? null : el('div', { class: 'good small pre-line', text: `다음: ${facNextDesc(f, lv)}` })),
         maxed ? el('span', { class: 'tag tag-idle', text: '최대' })
-          : el('button', { class: 'btn small guard', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${cost}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${cost}`),
+          : el('button', { class: 'btn small guard', disabled: s.gold < cost ? 'disabled' : null, title: `${f.name} 증축: 금화 ${goldNum(cost)}`, onclick: () => Game.upgrade(key) }, '증축 ', icon('coin'), ` ${goldNum(cost)}`),
         // (P1.5) 스태프 자리 줄·시장 길잡이: 행 전체 폭의 아랫줄 (좁은 글 칸에 단추를 넣지 않게)
         staffOn ? staffSeat(key) : null,
         key === Game.marketFac() && key !== 'tavern' ? el('div', { class: 'small fac-foot' },

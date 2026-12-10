@@ -32,6 +32,10 @@ function josa(word, withBatchim, withoutBatchim) {
   if (endsInRieul && withoutBatchim.startsWith('로') && withBatchim === '으' + withoutBatchim) return withoutBatchim;
   return hasBatchim ? withBatchim : withoutBatchim;
 }
+// Q100: 금화 금액 표시 한 가지 — 한글 천 단위 쉼표 정수 (금고·정산·보수·가격·일지가 같은 거래를 같은 글로). 보여 주기만 하고 계산에는 쓰지 않는다
+function goldNum(n) {
+  return (Math.round(Number(n)) || 0).toLocaleString('ko-KR');
+}
 const FRIEND_REL = 30, RIVAL_REL = -20;
 // 함께 다니면 사이가 틀어지는 특성 조합
 const TRAIT_CLASH = [['brave', 'coward'], ['greedy', 'diligent'], ['genius', 'lazy'], ...(typeof NAT_CLASH !== 'undefined' ? NAT_CLASH : [])];
@@ -273,7 +277,7 @@ const Game = {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     s.facilities[key]++;
-    this.log(`${f.name}${josa(f.name, '을', '를')} ${s.facilities[key]}단계로 증축했습니다. (-${cost} 금화)`, 'good');
+    this.log(`${f.name}${josa(f.name, '을', '를')} ${s.facilities[key]}단계로 증축했습니다. (-${goldNum(cost)} 금화)`, 'good');
     if (key === 'board') this.fillContracts(true);
     if (key === 'forge') this.refreshShop();
     this.saveManagement();
@@ -960,7 +964,7 @@ const Game = {
     this.applyPromotion(m, key);
     if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영 (lvT().bank)
     this.changeMorale(m, 10);
-    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${goldNum(cost)} 금화)`, 'good');
     this.saveManagement();
   },
   promoteMaster(mercId, key) {
@@ -974,7 +978,7 @@ const Game = {
     this.applyMaster(m, key);
     if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영
     this.changeMorale(m, 15);
-    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${cost} 금화)`, 'good');
+    this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${goldNum(cost)} 금화)`, 'good');
     this.saveManagement();
   },
   applyPromotion(m, key) {
@@ -1065,7 +1069,7 @@ const Game = {
     s.lastFeast = s.day;
     present.forEach((m) => { this.changeMorale(m, 15); m.fatigue = Math.max(0, m.fatigue - 15); });
     for (let i = 0; i < present.length; i++) for (let j = i + 1; j < present.length; j++) this.addRel(present[i], present[j], 4);
-    this.log(`길드 홀에서 연회를 열었습니다! 단원 ${present.length}명의 의욕이 오르고 피로가 풀렸습니다. (-${cost} 금화)`, 'good');
+    this.log(`길드 홀에서 연회를 열었습니다! 단원 ${present.length}명의 의욕이 오르고 피로가 풀렸습니다. (-${goldNum(cost)} 금화)`, 'good');
     this.saveManagement();
   },
 
@@ -1174,7 +1178,7 @@ const Game = {
     const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
     s.mercs.push(m);
     const natText = nat ? `, ${m.gv != null ? `성장률 ${this.unitApt(m)}(${m.gv})` : `자질 ${m.apt}`}${this.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}` : '';
-    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
+    this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
     return m;
   },
@@ -1271,14 +1275,14 @@ const Game = {
     s.mercs.push(m);
     if (m.hero) {
       s.heroes[m.hero].hired = true;
-      this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${cost} 금화)`, 'good');
+      this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${goldNum(cost)} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,
         foot: `이야기를 진행할수록 레벨 상한(${this.heroCapsOf(m).join('→')})과 성장률, 고유 스킬이 강해집니다.` });
     } else if (this.isCaptain(m)) {
-      this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${cost} 금화)`, 'good');
+      this.log(`용병대장 ${m.name}(${this.className(m)})${josa(m.name, '을', '를')} 영입했습니다. 용병단을 맡기세요. (-${goldNum(cost)} 금화)`, 'good');
     } else {
-      this.log(`${this.className(m)} ${m.name}${josa(m.name, '을', '를')} 고용했습니다. 예비 인원으로 대기합니다. (-${cost} 금화)`);
+      this.log(`${this.className(m)} ${m.name}${josa(m.name, '을', '를')} 고용했습니다. 예비 인원으로 대기합니다. (-${goldNum(cost)} 금화)`);
     }
     this.saveManagement();
   },
@@ -1368,7 +1372,7 @@ const Game = {
     s.gold -= price;
     s.shop = s.shop.filter((x) => x.id !== itemId);
     s.inventory.push(it);
-    this.log(`${it.name}${josa(it.name, '을', '를')} 구입해 창고에 넣었습니다. (-${price} 금화) 장착하려면 용병단 탭에서 단원을 누르고 「장비」를 여세요.`);   // Q96-4: 자동 장착은 하지 않는다
+    this.log(`${it.name}${josa(it.name, '을', '를')} 구입해 창고에 넣었습니다. (-${goldNum(price)} 금화) 장착하려면 용병단 탭에서 단원을 누르고 「장비」를 여세요.`);   // Q96-4: 자동 장착은 하지 않는다
     this.saveManagement();
   },
 
@@ -1379,7 +1383,7 @@ const Game = {
     const price = this.sellPrice(it);
     s.gold += price;
     s.inventory = s.inventory.filter((x) => x.id !== itemId);
-    this.log(`${it.name}${josa(it.name, '을', '를')} 팔았습니다. (+${price} 금화)`);
+    this.log(`${it.name}${josa(it.name, '을', '를')} 팔았습니다. (+${goldNum(price)} 금화)`);
     this.saveManagement();
   },
 
@@ -1418,7 +1422,7 @@ const Game = {
     Object.keys(it.base0).forEach((k) => { it.bonus[k] = Math.round(it.base0[k] * (1 + 0.05 * it.ref)); });
     it.name = `${it.name.replace(/ \+\d+$/, '')} +${it.ref}`;
     s.stats.refines = (s.stats.refines || 0) + 1;
-    this.log(`${it.name}${josa(it.name, '으로', '로')} 단련했습니다. (-${cost} 금화)`);
+    this.log(`${it.name}${josa(it.name, '으로', '로')} 단련했습니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
     return true;
   },
@@ -1578,7 +1582,7 @@ const Game = {
     if (s.staff) this.staffPayday(total - capBack);
     const reBack = new Set(this.capBackDefer(s.gold, total));
     const reBackSum = [...reBack].reduce((a, m) => a + m.owed, 0), pay = total - reBackSum;
-    const reBackLog = (m) => this.log(`용병대장 ${m.name}의 미룬 주급(금화 ${m.owed})은 이번에도 낼 금화가 모자라 다음 정산으로 넘겼습니다.`, 'bad');
+    const reBackLog = (m) => this.log(`용병대장 ${m.name}의 미룬 주급(금화 ${goldNum(m.owed)})은 이번에도 낼 금화가 모자라 다음 정산으로 넘겼습니다.`, 'bad');
     if (s.gold >= pay) {
       s.gold -= pay;
       s.mercs.forEach((m) => { if (reBack.has(m)) return; this.changeMorale(m, 3); delete m.owed; });
@@ -1603,7 +1607,7 @@ const Game = {
         const m = sorted.shift();
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
-        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (의욕 -10)`, 'bad'); }
+        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (의욕 -10)`, 'bad'); }
         else this.removeMerc(m, PAY_LEAVE.merc, 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다. 못 받은 주급(이미 미룬 몫 포함)은 단원의 미룬 주급과 똑같이 m.owed 로 남아
@@ -1616,13 +1620,13 @@ const Game = {
         owed -= reBack.has(m) ? this.wage(m) : w;
         m.owed = w; capOwed.add(m);
         this.changeMorale(m, -25);
-        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (의욕 -25)`, 'bad');
+        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (의욕 -25)`, 'bad');
       }
       // 전투 모드의 유예 주간: 출격 중인 단원 몫도 빚 대신 미룬다 (주급이 큰 단원부터)
       if (grace && owed > Math.max(0, s.gold)) {
         const away = s.mercs.filter((m) => m.status === 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
         while (owed > Math.max(0, s.gold) && away.length) { const m = away.shift(), w = this.wage(m) + (m.owed || 0); owed -= w; defer(m, w); }
-        if (deferred.size) this.log(`유예 주간: 주급(금화 ${[...deferred].reduce((a, m) => a + m.owed, 0)})을 다음 정산으로 미뤘습니다.`, 'bad');
+        if (deferred.size) this.log(`유예 주간: 주급(금화 ${goldNum([...deferred].reduce((a, m) => a + m.owed, 0))})을 다음 정산으로 미뤘습니다.`, 'bad');
       }
       // 급료를 미룬 정산은 알림 창으로도 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16). 전투 모드에서만 생긴다 (유예 주간이 전투 모드뿐)
       // next: 다음 정산 날, nextGrace: 그 정산도 유예 주간 안인가 (패배한 날이 정산 날이면 유예 한 주가 정산 두 번을 덮는다)
@@ -1631,7 +1635,7 @@ const Game = {
       reBack.forEach((m) => { if (!capOwed.has(m)) reBackLog(m); });
       s.mercs.forEach((m) => { if (!deferred.has(m) && !capOwed.has(m) && !reBack.has(m)) delete m.owed; });   // 받은 단원(또는 빚으로 받은 단원)의 미룬 몫은 끝났다
       s.gold -= owed;
-      this.log(`주간 정산: 금화 ${owed} 지급.${s.gold < 0 ? ' 길드가 빚을 지고 있습니다!' : ''}`, s.gold < 0 ? 'bad' : '');
+      this.log(`주간 정산: 금화 ${goldNum(owed)} 지급.${s.gold < 0 ? ' 길드가 빚을 지고 있습니다!' : ''}`, s.gold < 0 ? 'bad' : '');
     }
     dueCos.forEach((c) => { if (c.paysLeft != null) c.paysLeft = Math.max(0, c.paysLeft - 1); });   // COST: 이번 정산으로 유지비 한 번 (떠난 용병단은 상관없음)
     // 사기가 바닥난 단원은 떠날 수 있다 (전투 모드: 패배 뒤 한 주는 떠나지 않는다)

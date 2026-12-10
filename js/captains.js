@@ -1040,7 +1040,7 @@ Object.assign(Game, {
     s.gold -= fee;
     cs.feePaid = 1;
     const C = CAPTAINS[key];
-    this.log(`${C.name}에게 입단 준비금 금화 ${fee}${josa(fee, '을', '를')} 건넸습니다.`, 'event');
+    this.log(`${C.name}에게 입단 준비금 금화 ${goldNum(fee)}${josa(fee, '을', '를')} 건넸습니다.`, 'event');
     if (cs.tDone != null && cs.tClr == null && !cs.hold && this.capTrialSpec(key).last) {
       cs.tClr = s.day;
       this.capTrialClear(key, cs);

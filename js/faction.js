@@ -1514,14 +1514,14 @@ Object.assign(Game, {
       s.gold += g;
       notes.push(`「${it.name}」 획득`, `금화 +${g}`);
       release('봉인의 속삭임에서 쓰러졌다');
-      this.log(`${h.name}${josa(h.name, '을', '를')} 처치했습니다. 「${it.name}」, 금화 +${g}`, 'good');
+      this.log(`${h.name}${josa(h.name, '을', '를')} 처치했습니다. 「${it.name}」, 금화 +${goldNum(g)}`, 'good');
     } else if (branch === 'ransom') {
       const g = W.ransomGold * h.level, out = [];
       s.gold += g;
       tb.allies.forEach((a) => this.changeStanding(a, W.ransomStanding, out, true));
       notes.push(`몸값 금화 +${g}`, ...out.map((x) => `${FACTIONS[x.f].short} 평판 ${x.d >= 0 ? '+' : ''}${x.d}`));
       release('몸값을 받고 풀어 주었다');
-      this.log(`${h.name}${josa(h.name, '을', '를')} 포로로 넘기고 몸값 금화 ${g}${josa(String(g), '을', '를')} 받았습니다.`, 'good');
+      this.log(`${h.name}${josa(h.name, '을', '를')} 포로로 넘기고 몸값 금화 ${goldNum(g)}${josa(String(g), '을', '를')} 받았습니다.`, 'good');
     } else {
       const T = WORLD.tiebreaker.news.recruit.title, busy = !this.capSlotFree() || this.capQueue().length > 0;   // 이 부장을 세기 전에 본다
       h.recruit = s.day;
@@ -2402,7 +2402,7 @@ Object.assign(Game, {
     if (Math.random() < 0.5 && s.gold > 0) {
       const v = Math.min(s.gold, 40 + this.rankIndex() * 30);
       s.gold -= v;
-      this.log(`${FACTIONS[f].name}의 첩자들이 길드 금고를 털어 갔습니다! (금화 -${v})`, 'bad');
+      this.log(`${FACTIONS[f].name}의 첩자들이 길드 금고를 털어 갔습니다! (금화 -${goldNum(v)})`, 'bad');
     } else {
       const idle = s.mercs.filter((m) => m.status === 'idle');
       if (!idle.length) return;
@@ -2451,7 +2451,7 @@ Object.assign(Game, {
     const first = Object.keys(s.captains || {}).find((k) => met.includes(k)), when = met.length ? this.capComeWhen('내일', first) : '';
     const come = met.length < 2 ? `${when} 찾아옵니다.` : `${when === '내일' ? '내일부터' : /다음 날$/.test(when) ? `${when}부터` : when} 한 명씩 차례대로 찾아옵니다.`;
     // CR: 상태는 바꾸지 않는다 — 연락(cs.met)·방문은 다음 날 checkCaptains
-    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 새 의뢰의 기본 소요가 1일 줄어듭니다(최소 1일). (-${cost} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
+    this.log(`「${PROVINCES[p].name}」에 길드 지부를 열었습니다! 이 영지의 의뢰가 늘고 새 의뢰의 기본 소요가 1일 줄어듭니다(최소 1일). (-${goldNum(cost)} 금화)${met.length ? ` — ${names}에게 연락이 닿았습니다. ${come}` : ''}`, 'good');
     this.saveManagement();
   },
 });

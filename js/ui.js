@@ -299,6 +299,7 @@ const UI = (() => {
   const chipFace = (look) => standeeFace(look, 'mini chip-face', 40, 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
+  const signedGold = (v) => `${v > 0 ? '+' : ''}${goldNum(v)}`;   // Q100: 금화 증감은 쉼표 표기
   // 장비 단련 (Game.refine): 단련할 수 있는 장비에만 버튼 하나. 금화가 모자라면 눌리지 않는다.
   // Q77: 첫 누름은 확인만 — 같은 줄 아래에 효과(능력치 지금 → 단련 뒤)·상한·5%·옮기기/판매 제한과 비용을 펼치고, 단추가 「한 번 더 누르면 단련」으로 바뀐다.
   //  두 번째 누름에 금화를 낸다 (갈림길 「맞이하기」와 같은 두 번 누르기). 「취소」나 다시 그리기로 처음 상태. 규칙(값·효과)은 그대로
@@ -314,7 +315,7 @@ const UI = (() => {
   function refineButton(it, after) {
     if (!Game.canRefine(it.id)) return null;
     const cost = Game.refineCost(it), next = (it.ref || 0) + 1;
-    const label = [icon('coin'), ` ${cost} 단련 +${next}`];
+    const label = [icon('coin'), ` ${goldNum(cost)} 단련 +${next}`];
     let armed = false, armedAt = 0, note = null;
     const disarm = () => {
       armed = false;
@@ -329,7 +330,7 @@ const UI = (() => {
           armed = true; armedAt = performance.now();
           const id = `refine-note-${it.id}`;
           note = el('div', { class: 'refine-note small', id, role: 'status' },
-            el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${cost} 금화`),
+            el('div', {}, el('b', { text: `단련 +${next} (최대 +${Game.REFINE_MAX})` }), ` — 비용 ${goldNum(cost)} 금화`),
             el('div', { class: 'good', text: refinePreview(it) }),
             ...REFINE_LINES.map((t) => el('div', { class: 'muted', text: t })),
             el('div', { class: 'row-inline' },
@@ -337,7 +338,7 @@ const UI = (() => {
           const row = b.closest('.item-row') || b.parentElement;
           if (row) { row.classList.add('refine-open'); row.append(note); }
           b.classList.add('primary');
-          b.replaceChildren(icon('coin'), ` ${cost} 내고 단련 — 한 번 더 누르기`);
+          b.replaceChildren(icon('coin'), ` ${goldNum(cost)} 내고 단련 — 한 번 더 누르기`);
           b.setAttribute('aria-describedby', id);
           armWait(b, 400);   // Q86
           return;
@@ -724,10 +725,10 @@ const UI = (() => {
     const btnIns = p.known ? null : el('button', { class: 'btn small guard', disabled: s.gold < insCost ? 'disabled' : null,
       title: '성장률 등급·숫자와 숨은 특성을 모두 엽니다. 호가가 실제 몸값으로 바뀝니다 (나쁘면 내려가고 좋으면 올라갑니다)',
       onclick: (e) => { e.stopPropagation(); const r = Game.scoutInspect(p.key); if (r) { UI.toast(`${r.name}: 성장률 ${G[Game.gvIndex(r.gv)][0]}(${r.gv}) · 호가 ${Game.prospectAsk(r)}`); Game.emit(); } } },
-      icon('coin'), ` ${insCost} 뒷조사`);
+      icon('coin'), ` ${goldNum(insCost)} 뒷조사`);
     const btnHire = el('button', { class: 'btn primary small guard', disabled: full || s.gold < ask ? 'disabled' : null,
       onclick: (e) => { e.stopPropagation(); const m = Game.scoutHire(p.key); if (m) { prospectOpen.delete(p.key); Game.emit(); nudgeReserve(m); } } },   // Q67: 예비 인원 안내
-      icon('coin'), ` ${ask} 영입`);
+      icon('coin'), ` ${goldNum(ask)} 영입`);
     let more = null;
     if (open) {
       const m = Game.prospectPreview(p), statMax = Math.max(40, Math.round(m.level * 4.2)), hpMax = Math.max(90, m.level * 12);
@@ -760,7 +761,7 @@ const UI = (() => {
       clash, rival,
       el('div', { class: 'prospect-foot' },
         el('div', { class: 'prospect-price small' },
-          el('span', { class: 'nowrap prospect-ask' }, '호가 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'nowrap prospect-ask' }, '호가 ', el('b', { class: 'gold', text: goldNum(ask) }), ' · '),
           el('span', { class: 'muted nowrap', title: p.known ? '실제 주급' : '보이는 특성만으로 셈한 주급 — 영입하면 실제 주급이 됩니다', text: `주급 ${p.known ? '' : '약 '}${wage}` }),
           ' ', leftChip),
         el('div', { class: 'btns' }, btnIns, btnHire)),
@@ -782,7 +783,7 @@ const UI = (() => {
     const btnIns = known ? null : el('button', { class: 'btn small guard', disabled: s.gold < insCost ? 'disabled' : null,
       title: '등급을 하나로 좁혀 계약금·주급을 정확한 값으로 바꿉니다',
       onclick: () => { const r = Game.staffInspect(c.key); if (r) { UI.toast(`${R.name} ${r.name}: ${STAFF_GRADES[r.g]} · 계약금 ${Game.staffAsk(r)}`); Game.emit(); } } },
-      icon('coin'), ` ${insCost} 뒷조사`);
+      icon('coin'), ` ${goldNum(insCost)} 뒷조사`);
     const hire = () => { if (Game.scoutHireStaff(c.key)) Game.emit(); };
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
     const flat = cur && !Game.staffCardUp(c);
@@ -790,7 +791,7 @@ const UI = (() => {
       title: cur ? `${R.name} ${cur.name}(${STAFF_GRADES[cur.g]})${josa(STAFF_GRADES[cur.g], '은', '는')} 자리를 내주고 떠납니다 (계약금은 돌려받지 못함)` : `${fac}에 ${R.name}${josa(R.name, '으로', '로')} 고용`,
       // L13: 교체 확인 창에 계약금과 주급 전후를 다시 적는다 (카드의 「계약 · 주급」과 같은 값)
       onclick: () => (cur ? confirmBox(`${fac} ${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) 대신 ${c.name}(${band.text})${josa(c.name, '을', '를')} 고용할까요? 계약금 ${ask}금을 지금 내고, 주급은 ${cur.wage} → ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}입니다. ${cur.name}${josa(cur.name, '은', '는')} 떠나고 계약금은 돌려받지 못합니다.`, hire) : hire()) },
-      icon('coin'), ` ${ask} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
+      icon('coin'), ` ${goldNum(ask)} `, el('span', { class: 'staff-hire-at', text: `${fac}에 ` }), cur ? '교체' : '고용');
     return el('div', { class: `card prospect staff-card ${c.from} ${known ? 'known' : ''}` },
       cur ? el('div', { class: 'small staff-swap' }, el('span', { class: 'muted', text: '지금: ' }), `${R.name} ${Game.staffName(c.role, cur.name)}(${STAFF_GRADES[cur.g]}) → `, el('b', { text: band.text }),
         flat ? el('span', { class: 'muted', text: band.hi === cur.g ? ' · 지금과 같은 등급 — 바꿔도 효과 그대로' : ' · 지금보다 낮은 등급' }) : null) : null,
@@ -808,7 +809,7 @@ const UI = (() => {
       open ? null : el('div', { class: 'small warn', text: `${fac}${josa(fac, '을', '를')} 지으면 고용할 수 있습니다` }),
       el('div', { class: 'prospect-foot' },
         el('div', { class: 'prospect-price small' },
-          el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: String(ask) }), ' · '),
+          el('span', { class: 'nowrap prospect-ask' }, '계약 ', el('b', { class: 'gold', text: goldNum(ask) }), ' · '),
           el('span', { class: 'muted nowrap', title: '주 1번 정산에서 단원 주급·유지비·미룬 주급을 먼저 떼어 두고, 남은 금화로 냅니다. 못 받으면 빚 없이 떠납니다', text: `주급 ${wr.lo === wr.hi ? wr.lo : `${wr.lo}–${wr.hi}`}` })),
         el('div', { class: 'btns' }, btnIns, btnHire)));
   }
@@ -895,7 +896,7 @@ const UI = (() => {
     const tree = el('div', { class: 'class-tree' },
       el('div', { class: 'tree-col' }, el('div', { class: 'tree-title', text: `기본 (레벨 상한 ${Game.tierCap(0)})` }),
         card(baseLook, CLASSES[m.cls].name, CLASS_SKILLS[m.cls].name, skillText(CLASS_SKILLS[m.cls]), null, null, !m.adv)),
-      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title' }, `상급 · 레벨 ${PROMOTE_LEVEL} · ${costA} 금화`, cut(costA, PROMOTE_COST), ` (상한 ${Game.tierCap(1)})`),
+      el('div', { class: 'tree-col' }, el('div', { class: 'tree-title' }, `상급 · 레벨 ${PROMOTE_LEVEL} · ${goldNum(costA)} 금화`, cut(costA, PROMOTE_COST), ` (상한 ${Game.tierCap(1)})`),
         PROMOTIONS[m.cls].map((p) => {
           const can = Game.canPromote(m);
           const locked = m.adv && m.adv !== p.key;
@@ -903,13 +904,13 @@ const UI = (() => {
             : locked ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
             : armButton({ class: 'btn primary small guard', disabled: !can || s.gold < costA ? 'disabled' : null,   // Q85: 되돌릴 수 없는 갈래 — 두 번 눌러 확정
               title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다` },
-            [icon('coin'), ` ${costA} 승급`], [icon('coin'), ` ${costA} 내고 ${p.name} — 한 번 더 누르기`],
+            [icon('coin'), ` ${goldNum(costA)} 승급`], [icon('coin'), ` ${goldNum(costA)} 내고 ${p.name} — 한 번 더 누르기`],
             () => { Game.promote(m.id, p.key); openPromote(m.id); }, 'danger');
           const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
           if (locked) c.classList.add('locked');
           return c;
         })),
-      el('div', { class: 'tree-col masters' }, el('div', { class: 'tree-title' }, `최상급 · 레벨 ${MASTER_LEVEL} · ${costM} 금화`, cut(costM, MASTER_COST), ` (상한 ${Game.tierCap(2)})`),
+      el('div', { class: 'tree-col masters' }, el('div', { class: 'tree-title' }, `최상급 · 레벨 ${MASTER_LEVEL} · ${goldNum(costM)} 금화`, cut(costM, MASTER_COST), ` (상한 ${Game.tierCap(2)})`),
         PROMOTIONS[m.cls].flatMap((p) => MASTERS[p.key].map((mc) => {
           const mine = m.adv === p.key;
           const foot = m.master === mc.key ? el('div', { class: 'small good', text: '현재 직업' })
@@ -917,7 +918,7 @@ const UI = (() => {
             : !mine ? el('div', { class: 'small muted', text: `${p.name}에서 승급` })
             : armButton({ class: 'btn primary small guard', disabled: !Game.canMaster(m) || s.gold < costM ? 'disabled' : null,
               title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다` },
-            [icon('coin'), ` ${costM} 승급`], [icon('coin'), ` ${costM} 내고 ${mc.name} — 한 번 더 누르기`],
+            [icon('coin'), ` ${goldNum(costM)} 승급`], [icon('coin'), ` ${goldNum(costM)} 내고 ${mc.name} — 한 번 더 누르기`],
             () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); }, 'danger');
           const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
           if ((m.adv && !mine) || (m.master && m.master !== mc.key)) c.classList.add('locked');
@@ -1609,11 +1610,11 @@ const UI = (() => {
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
       members,
       el('div', { class: 'report-rewards' },
-        el('span', {}, icon('coin'), ` ${signed(r.gold)}`),
+        el('span', {}, icon('coin'), ` ${signedGold(r.gold)}`),
         el('span', {}, icon('star'), ` ${signed(r.rep)}`)),
       // L12: 명성 0 바닥에 막힌 손실 (r.repNom: 명목, r.rep: 실제 — js/contract.js)
       r.repNom ? el('div', { class: 'small muted', text: r.rep ? `명성 하한 0: ${signed(r.repNom)} 대신 ${signed(r.rep)}` : `명성 하한 0: ${signed(r.repNom)} 대신 변화 없음` }) : null,
-      r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${r.share} 금화 지급` }) : null,
+      r.share ? el('div', { class: 'small muted', text: `외부 용병단 몫 ${goldNum(r.share)} 금화 지급` }) : null,
       effects.length ? el('div', { class: 'chips' }, effects) : null,
       notes.length ? el('div', { class: 'small notes' }, notes.map((n) => el('div', { text: `• ${n}` }))) : null,
       // L10 H3: 진 개인 의뢰 — 영웅이 살아 있으면 같은 장 의뢰가 다시 걸린다 (js/contract.js resolveMission c.story). 다시 걸린 의뢰가 있을 때만 (읽기만)
@@ -1834,7 +1835,7 @@ const UI = (() => {
       el('ol', { class: 'ret-index small' }, items.map((r) => el('li', {},
         el('span', { class: `chip small ${good(r) ? 'good' : 'bad'}`, text: REPORT_TITLES[r.outcome] }), ` ${r.quest.title}`))),
       el('div', { class: 'report-rewards ret-sum' }, el('span', { class: 'small muted', text: '합계' }),
-        el('span', {}, icon('coin'), ` ${signed(sum('gold'))}`), el('span', {}, icon('star'), ` ${signed(sum('rep'))}`)),
+        el('span', {}, icon('coin'), ` ${signedGold(sum('gold'))}`), el('span', {}, icon('star'), ` ${signed(sum('rep'))}`)),
       list,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishItems(items) })));
   }
@@ -2107,7 +2108,7 @@ const UI = (() => {
       // 유예 주간에 급료를 미룬 정산 (전투 모드, js/game.js weeklyPayday)
       return el('div', { class: 'report' },
         el('div', { class: 'report-banner bad', text: '유예 주간: 주급을 미뤘습니다' }),
-        el('p', { text: `금화가 모자라 ${r.names.join(', ')}의 주급(금화 ${r.owed})을 다음 정산으로 미뤘습니다.` }),
+        el('p', { text: `금화가 모자라 ${r.names.join(', ')}의 주급(금화 ${goldNum(r.owed)})을 다음 정산으로 미뤘습니다.` }),
         el('p', { text: `패배 직후의 유예 주간(${r.until}일까지)이라 단원이 떠나지 않습니다. 미룬 주급은 다음 정산${r.next ? `(${r.next}일)` : ''}에 그 주의 주급과 함께 냅니다. `
           + (r.nextGrace ? '그 정산도 유예 주간 안이라 그때 모자라도 다시 미룹니다. 그다음 정산부터는 못 받는 단원이 떠납니다.' : '그때도 못 받는 단원은 떠납니다.') }),
         el('p', { class: 'muted small', text: '미룬 주급은 용병단 화면의 주급 옆에도 보입니다.' }),
@@ -2184,11 +2185,20 @@ const UI = (() => {
 
   // ───────── 공통 ─────────
   let lastHudSnap = null;
+  // 위 막대가 화면 위에 붙는 높이 → --topbar-h (html scroll-padding-top · .panel scroll-margin-top 이 이 아래로 스크롤한다).
+  // Q110: 낮은 좁은 화면(css 「max-width 640 · max-height 600」)은 날짜 줄 위쪽부터 막대 아래까지만 붙는다 — 그 위(이름·금화·칩)는
+  //  음수 top(--topbar-top)으로 화면 밖으로 밀려 본문과 함께 스크롤된다. 그래서 스크롤 여백도 막대 전체 높이가 아니라 붙는 높이로 잰다
+  const SHORT_BAR = '(max-width: 640px) and (max-height: 600px)';
   function syncTopbarOffset() {
-    const tb = $('.topbar');
+    const tb = $('.topbar'), root = document.documentElement;
     if (!tb) return;
-    const h = Math.ceil(tb.getBoundingClientRect().height);
-    if (h > 0) document.documentElement.style.setProperty('--topbar-h', `${h}px`);
+    const r = tb.getBoundingClientRect(), h = Math.ceil(r.height);
+    if (!(h > 0)) return;
+    const day = $('#day');
+    const stick = window.matchMedia && window.matchMedia(SHORT_BAR).matches && day
+      ? Math.min(h, Math.ceil(r.bottom - day.getBoundingClientRect().top + 6)) : h;   // 날짜 줄 위 6px 여유
+    root.style.setProperty('--topbar-top', `${stick - h}px`);
+    root.style.setProperty('--topbar-h', `${stick}px`);
   }
   function ensureVisibleBelowTopbar(node) {
     if (!node || modalOpen) return;
@@ -2227,7 +2237,7 @@ const UI = (() => {
     if (rpi) rpi.replaceChildren(icon('star'));
     $('#guild-name').textContent = s.guildName;
     $('#day').textContent = `${s.day}일차 (${['월', '화', '수', '목', '금', '토', '일'][(s.day - 1) % 7]}) · 정산까지 ${Game.daysToPayday()}일`;
-    $('#gold').textContent = shown.gold;
+    $('#gold').textContent = goldNum(shown.gold);   // Q100: 금고도 일지·단추와 같은 쉼표 표기
     $('#gold').classList.toggle('neg', shown.gold < 0);
     $('#rep').textContent = shown.rep;
     $('#rank').textContent = rank.name;
@@ -2308,7 +2318,7 @@ const UI = (() => {
           pillCls = 'ok'; pillIcon = 'war'; pillFallback = '⚔';
           pillTitle = `수락 가능한 의뢰 ${snap.dispatchableContracts}건 (눌러서 의뢰 탭으로)`;
           if (snap.ownCanAccept > 0 && snap.extCanAccept > 0) {
-            pillText = ` 직속 ${snap.ownCanAccept}/${snap.ownTotal} · 외부 ${snap.extCanAccept} 대기`;
+            pillText = ` 직속\u00a0${snap.ownCanAccept}/${snap.ownTotal} · 외부\u00a0${snap.extCanAccept}\u00a0대기`;   // Q110: 「직속 N」「외부 M 대기」 덩어리 안에서 줄을 가르지 않는다
           } else if (snap.ownCanAccept > 0) {
             pillText = ` 출격 가능 ${snap.ownCanAccept}/${snap.ownTotal}`;
           } else {
@@ -2349,9 +2359,10 @@ const UI = (() => {
             `지부 ${Object.keys(s.branches).length}곳 · ${s.scoutRule ? '접수대' : '모집'} ${Game.recruitBoardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
       } else {
+        // Q110: 320 에서 「직속 2/4 · 외부 1」이 「외/부」처럼 어절 안에서 갈렸다 — 「직속 N」「외부 M」을 붙는 칸(\u00a0)으로 묶고 「·」 뒤에서만 접는다 (css .hud-stat-val keep-all)
         const readyLabel = snap.extReady > 0 && snap.ownReady === 0
-          ? `외부 ${snap.extReady} 대기`
-          : snap.extReady > 0 ? `직속 ${snap.ownReady}/${snap.ownTotal} · 외부 ${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
+          ? `외부\u00a0${snap.extReady}\u00a0대기`
+          : snap.extReady > 0 ? `직속\u00a0${snap.ownReady}/${snap.ownTotal} · 외부\u00a0${snap.extReady}` : `${snap.ownReady}/${snap.ownTotal} 대기`;
         const compCls = canDispatch ? 'ok' : hasIdle ? 'warn' : snap.missions > 0 ? 'info' : 'warn';
         const compSub = snap.injuredCnt ? `부상 ${snap.injuredCnt}명 · 침상 ${snap.bedsUsed}/${snap.capacity}` : `침상 ${snap.bedsUsed}/${snap.capacity} · 약초 ${snap.herbs}`;
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
@@ -2366,19 +2377,20 @@ const UI = (() => {
         // COST (C): 「지출」은 다음 정산이 지금 상태로 열릴 때 실제로 빠질 금화 (Game.paydayForecast — 그 전에 끝나는 외부 계약은 빼고, 미룬 주급은 넣고,
         // 모자라면 weeklyPayday 순서대로 스태프 → 대기 중 외부 용병단 → 집에 있는 단원이 떠나고 대장 주급은 미룬 뒤의 값). 「필요」는 청구액
         const F = snap.pay, deficit = F.short || F.staffLeave.length > 0 || F.extLeave.length > 0 || F.mercLeave.length > 0;   // Q104·Q105: 단원 주급은 되고 스태프만 모자라 떠나도 경고 (F.short 는 단원 몫 기준 — 뜻은 그대로)
-        const afterText = F.after < 0 ? `빚 ${-F.after}금` : `정산 후 ${F.after}금`;
-        const reBackText = F.reBack.length ? ` · 대장 ${F.reBack.join('·')}의 미룬 주급 ${F.reBackSum}금은 다시 미룸` : '';
+        const g = goldNum, NB = ' ';   // Q100: 금액은 쉼표 표기 · NB: 「1,894금 부족」「9명 떠남」 같은 한 덩어리를 줄바꿈으로 가르지 않는 칸
+        const afterText = F.after < 0 ? `빚 ${g(-F.after)}금` : `정산 후 ${g(F.after)}금`;
+        const reBackText = F.reBack.length ? ` · 대장 ${F.reBack.join('·')}의 미룬 주급 ${g(F.reBackSum)}금은 다시 미룸` : '';
         const payFull = deficit
-          ? `필요 ${F.need}금 중 실제 지출 ${F.deduct}금 · ${afterText}${F.staffLeave.length ? ` · 떠남: 스태프 ${F.staffLeave.join('·')}` : ''}${F.extLeave.length ? ` · 떠남: 외부 ${F.extLeave.map((n) => `「${n}」`).join('·')}` : ''}${F.mercLeave.length ? ` · 떠남: 단원 ${F.mercLeave.join('·')}` : ''}${reBackText}${F.capOwed.length ? ` · 대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룸` : ''}${F.defer.length ? ` · ${F.defer.join('·')} 주급은 다음 정산으로 미룸(유예 주간)` : ''}`
-          : `예정 지출 ${F.deduct}금${F.staff ? ` (스태프 ${F.staff})` : ''}${F.back - F.reBackSum ? ` (미룬 주급 ${F.back - F.reBackSum} 포함)` : ''} · 정산 후 ${F.after}금 남음${reBackText}`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
-        // 넉넉할 때 아랫줄은 남는 금화를 앞에 두고 짧게 (Q96 재검: 스태프 몫까지 붙이면 320·390 두 줄과 1280 한 줄에서 「남음」이 잘렸다) — 스태프 몫은 「?」 풍선·제목에.
-        // 모자랄 때도 같은 까닭으로 정산 뒤 금화(또는 빚) → 떠나는 수 → 모자란 금액 순 (COST 재검: 「지출 0금 · 외부 1곳·단원 6명 떠남 · …」은 1280 한 줄·390 두 줄에서 「정산 후」가 잘렸다).
-        // 떠나는 이가 있으면 「주급 미룸」은 풍선에만 (줄이 잘려도 앞의 둘은 보이게). 실제 지출·필요 금액·이름은 「?」 풍선에
+          ? `필요 ${g(F.need)}금 중 실제 지출 ${g(F.deduct)}금 · ${afterText}${F.staffLeave.length ? ` · 떠남: 스태프 ${F.staffLeave.join('·')}` : ''}${F.extLeave.length ? ` · 떠남: 외부 ${F.extLeave.map((n) => `「${n}」`).join('·')}` : ''}${F.mercLeave.length ? ` · 떠남: 단원 ${F.mercLeave.join('·')}` : ''}${reBackText}${F.capOwed.length ? ` · 대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룸` : ''}${F.defer.length ? ` · ${F.defer.join('·')} 주급은 다음 정산으로 미룸(유예 주간)` : ''}`
+          : `예정 지출 ${g(F.deduct)}금${F.staff ? ` (스태프 ${g(F.staff)})` : ''}${F.back - F.reBackSum ? ` (미룬 주급 ${g(F.back - F.reBackSum)} 포함)` : ''} · 정산 후 ${g(F.after)}금 남음${reBackText}`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
+        // 아랫줄(HUD 카드 글)은 짧게 — 넉넉할 때는 「정산 후 2,810금 · 지출 1,190금」 두 덩어리 (Q110: 320 에서 「남음」까지 붙이면 셋째 줄로 밀려 지출 금액이 잘렸다). 스태프 몫은 「?」 풍선·제목에.
+        // 모자랄 때는 모자란 금액 → 떠나는 수를 앞에 (Q110·Q103: 「정산 후 17금 · 9명 떠남 · 1894금 부족」은 320 두 줄에서 부족액이 통째로, 390 에서 「821…」처럼 숫자가 잘렸다).
+        // 정산 뒤 금화(또는 빚)·실제 지출·필요 금액·이름은 「?」 풍선에. 떠나는 이가 있으면 「주급 미룸」도 풍선에만
         const nLeave = F.staffLeave.length + F.mercLeave.length, nExt = F.extLeave.length, lack = Math.max(0, F.need - snap.gold);
-        const leaveText = nLeave && nExt ? `${nLeave}명과 외부 ${nExt}곳 떠남` : nLeave ? `${nLeave}명 떠남` : nExt ? `외부 ${nExt}곳 떠남` : '';
-        const deferText = !leaveText && (F.capOwed.length || F.defer.length || F.reBack.length) ? '주급 미룸' : '';
-        const shortParts = [afterText, leaveText || deferText, lack ? `${lack}금 부족` : ''].filter(Boolean);
-        const paySub = deficit ? shortParts.join(' · ') : `정산 후 ${F.after}금 남음 · 지출 ${F.deduct}금`;
+        const leaveText = nLeave && nExt ? `${nLeave}명과 외부${NB}${nExt}곳${NB}떠남` : nLeave ? `${nLeave}명${NB}떠남` : nExt ? `외부${NB}${nExt}곳${NB}떠남` : '';
+        const deferText = !leaveText && (F.capOwed.length || F.defer.length || F.reBack.length) ? `주급${NB}미룸` : '';
+        const shortParts = [lack ? `${g(lack)}금${NB}부족` : afterText, leaveText || deferText].filter(Boolean);
+        const paySub = deficit ? shortParts.join(' · ') : `정산${NB}후 ${g(F.after)}금 · 지출${NB}${g(F.deduct)}금`;
         // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 — 그사이 귀환·고용·계약·레벨업(주급 오름)이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
         const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 귀환·고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다.${deficit ? '' : ` 정산 금화가 모자라면 ${F.staff ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`}`;
         hudGrid.replaceChildren(
@@ -2419,18 +2431,18 @@ const UI = (() => {
     // COST 재검: 대장이 못 받은 주급(Game.capBackPay — 두 모드 모두)은 따로 「대장 미룬 주급」. 대장은 떠나지 않고, 모자라면 그 몫부터 다시 미룬다 (js/game.js capBackDefer)
     const graceTo = unseenQuest ? 0 : Game.graceShown(), back = unseenQuest ? 0 : Game.backPayShown(), capBack = unseenQuest ? 0 : Game.capBackPay();
     const capNames = () => s.mercs.filter((m) => Game.isCaptain(m) && m.owed > 0).map((m) => m.name).join('·');
-    const capTip = capBack ? ` 용병대장 ${capNames()}의 못 받은 주급(금화 ${capBack})도 다음 정산에 함께 냅니다 — 대장은 떠나지 않고, 그날 금화가 모자라면 그 몫부터 다시 미룹니다.` : '';
+    const capTip = capBack ? ` 용병대장 ${capNames()}의 못 받은 주급(금화 ${goldNum(capBack)})도 다음 정산에 함께 냅니다 — 대장은 떠나지 않고, 그날 금화가 모자라면 그 몫부터 다시 미룹니다.` : '';
     const chip = $('#grace-chip');
     chip.hidden = !graceTo && !back && !capBack;
     if (graceTo) {
       chip.textContent = `유예 ~${graceTo}일`;
-      chip.title = `패배 뒤 유예 주간(${graceTo}일차까지): 다음 정산(${Game.nextPaydayDay()}일차)에 금화가 모자라도 단원이 떠나지 않습니다. 단원의 미룬 주급${Game.memberBackPay() ? `(${Game.memberBackPay()})` : ''}은 그다음 정산에 함께 냅니다.${capTip}`;
+      chip.title = `패배 뒤 유예 주간(${graceTo}일차까지): 다음 정산(${Game.nextPaydayDay()}일차)에 금화가 모자라도 단원이 떠나지 않습니다. 단원의 미룬 주급${Game.memberBackPay() ? `(${goldNum(Game.memberBackPay())})` : ''}은 그다음 정산에 함께 냅니다.${capTip}`;
     } else if (back) {
-      chip.textContent = `미룬 주급 ${back}`;
-      chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.${capTip}`;
+      chip.textContent = `미룬 주급 ${goldNum(back)}`;
+      chip.title = `유예 주간에 미룬 주급(금화 ${goldNum(back)})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.${capTip}`;
     } else if (capBack) {
-      chip.textContent = `대장 미룬 주급 ${capBack}`;
-      chip.title = `용병대장 ${capNames()}${josa(capNames(), '이', '가')} 정산 날 받지 못한 주급(금화 ${capBack})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 대장은 떠나지 않으며, 그날도 금화가 모자라면 그 몫부터 다시 미룹니다 (그 몫 때문에 단원이 떠나지는 않습니다).`;
+      chip.textContent = `대장 미룬 주급 ${goldNum(capBack)}`;
+      chip.title = `용병대장 ${capNames()}${josa(capNames(), '이', '가')} 정산 날 받지 못한 주급(금화 ${goldNum(capBack)})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 대장은 떠나지 않으며, 그날도 금화가 모자라면 그 몫부터 다시 미룹니다 (그 몫 때문에 단원이 떠나지는 않습니다).`;
     }
     // Q79: 영입 과제 기한 임박 (남은 3일 이하 · 아직 못 이룸 — Game.capDeadlines). 누르면 접수대의 그 대장 카드로. 창은 띄우지 않는다
     const dl = $('#deadline-chip'), due = s.over || !Game.capDeadlines ? [] : Game.capDeadlines(3);

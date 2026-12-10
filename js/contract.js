@@ -438,7 +438,7 @@ Object.assign(Game, {
     s.contracts.unshift(c);
     s.sponsorCd = { ...(s.sponsorCd || {}), [opt.issuer]: s.day };
     s.stats.sponsored = (s.stats.sponsored || 0) + 1;
-    this.log(`${c.title}: ${FACTIONS[opt.issuer].name}의 작전을 후원했습니다. (-${fee} 금화)`);
+    this.log(`${c.title}: ${FACTIONS[opt.issuer].name}의 작전을 후원했습니다. (-${goldNum(fee)} 금화)`);
     this.saveManagement();
     return c;
   },
@@ -1026,7 +1026,7 @@ Object.assign(Game, {
     if (this.capTrialOn()) this.capTrialWin(mission, won, report.members.filter((r) => r.dead || (fates ? r.down : r.injury > 0)).length);
     const label = { great: '대성공', success: '성공', fail: '실패', disaster: '대실패' }[outcome];
     // L12: 명성은 실제 변화 (0 바닥에 막혀 그대로면 「변화 없음」)
-    this.log(`[${c.title}] ${label === '성공' ? '의뢰 성공' : label === '실패' ? '의뢰 실패' : label}! 금화 ${report.gold >= 0 ? '+' : ''}${report.gold}, ${report.repNom && !report.rep ? '명성 변화 없음 (0)' : `명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`}`, won ? 'good' : 'bad');
+    this.log(`[${c.title}] ${label === '성공' ? '의뢰 성공' : label === '실패' ? '의뢰 실패' : label}! 금화 ${report.gold >= 0 ? '+' : ''}${goldNum(report.gold)}, ${report.repNom && !report.rep ? '명성 변화 없음 (0)' : `명성 ${report.rep >= 0 ? '+' : ''}${report.rep}`}`, won ? 'good' : 'bad');
     s.pendingReports.push(report);
 
     // 의뢰주·상대가 그새 사라졌으면 옛 의뢰를 다시 걸지 않는다 — checkFinalBattle·checkCaptains·checkBosses·checkHeroes 가
