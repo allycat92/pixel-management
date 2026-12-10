@@ -632,7 +632,7 @@ const UI = (() => {
     // Q113-4: 기대 레벨이 이 단원의 레벨 상한보다 높으면 「상한까지만」을 붙인다 (기대는 길드 값, 상한은 직업 단계 값 — 둘 다 그대로)
     const par = Math.floor(Game.parLevel()), cap = Game.levelCap(m);
     const capNote = par > cap ? ` · 이 단원은 ${m.hcls ? (Game.heroNextCap(m) ? '이야기를 진행하기 전에는 ' : '') : Game.classTier(m) < 2 ? '승급하기 전에는 ' : ''}Lv.${cap}까지` : '';
-    return el('div', { class: 'small muted', title: `길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다${capNote ? '. 레벨은 레벨 상한을 넘지 않습니다' : ''}`,
+    return el('div', { class: 'small muted', title: `길드 기대 레벨보다 낮은 단원은 선배들의 지도로 의뢰·훈련 경험치를 더 받습니다${capNote ? '. 레벨은 레벨 상한을 넘지 않습니다' : ''}`,
       text: `길드 기대 레벨 Lv.${par}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}${capNote}` });
   }
 
@@ -663,8 +663,8 @@ const UI = (() => {
       const co = c.companyId != null && Game.company(c.companyId);
       return `${co ? `${co.name} ` : ''}대장 ${c.name}(${TRAITS[c.trait].name})`;
     }).join(', ');
-    return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
-      uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 임무 뒤 사이가 나빠집니다`);
+    return el('div', { class: 'small warn clash-line', title: `${Game.traitsOf(m).map((k) => TRAITS[k].name).join('·')} — 상극 특성끼리는 같은 의뢰에서 돌아올 때 관계가 나빠지고, 관계가 많이 나쁘면 경쟁자로 서로 전투력이 줄어듭니다` },
+      uiIcon('warn', 14, '', '⚠'), ` ${who}${josa(caps[caps.length - 1].name, '과', '와')} 상극 — 같은 의뢰 뒤 사이가 나빠집니다`);
   }
   // 자질·특성을 반영한 몸값 (지금 접수대 탭은 단추 값(C 기준)으로 뽑는다 — 지원자 목록이 생기면 이 값, docs/plans/2026-12-03_unit_grades_and_branch_recruit.md §2.3).
   // 낸 값·되파는 값이 아니므로 풀이를 붙이고, 좁은 화면에서 글자 중간이 꺾이지 않게 따로 한 덩어리로 둔다
@@ -762,7 +762,7 @@ const UI = (() => {
     const traitChips = tr.shown.map((k) => el('span', { class: `trait ${UNIT_RULES.traitCat[k] ? `trait-${UNIT_RULES.traitCat[k]}` : ''}`, title: mercTraitTip(PROSPECT_TIP, k) }, traitIcon(k, 14), TRAITS[k].name));
     for (let i = 0; i < tr.hidden; i++) traitChips.push(el('span', { class: 'trait trait-hidden', title: '숨은 특성 — 뒷조사하면 보입니다', text: '?' }));
     const caps = Game.prospectClashes(p);
-    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 임무에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셉니다)' },
+    const clash = caps.length ? el('div', { class: 'small warn', title: '상극 특성끼리는 같은 의뢰에서 돌아올 때 관계가 나빠집니다 (보이는 특성만 셉니다)' },
       uiIcon('warn', 13, '', '⚠'), ` ${caps.map((c) => c.name).join('·')}${josa(caps[caps.length - 1].name, '과', '와')} 상극`) : null;
     const rival = p.rival ? el('div', { class: 'small bad prospect-rival' }, uiIcon('war', 13, '', '⚔'), ` ${p.rival.name}도 노림 · ${Math.max(0, p.rival.until - s.day + 1)}일`) : null;
     const leftChip = el('span', { class: `chip ${left <= 2 ? 'warn' : ''}`, title: `${p.until}일째까지 영입할 수 있습니다`, text: left <= 1 ? '오늘까지' : `${left}일 남음` });
@@ -934,7 +934,7 @@ const UI = (() => {
       };
       return el('div', { class: 'row' }, companyFlag(c),
         el('div', { class: 'grow' }, el('div', { text: `${c.name}${here ? ' (현재 소속)' : ''}` }),
-          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? aide.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${Math.round(c.cohesion)}${c.missionId ? ' · 출격 중' : ''}` })),
+          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? `${aide.name}${Game.hasAideKit(aide) ? '' : '(대리)'}` : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${Math.round(c.cohesion)}${c.missionId ? ' · 출격 중' : ''}` })),
         cap0 ? el('button', { class: 'btn small guard', disabled: here || c.missionId || why ? 'disabled' : null,
           onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
           : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
@@ -1438,7 +1438,7 @@ const UI = (() => {
   function battleHeadLine(r, timedOut, T) {
     // Q115 남은 곳: 손상된 보고서(battle: {} 등)는 시간이 없다 — 「NaN초」 대신 「기록 없음」
     const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
-    const others = T ? [T.supportDown ? `지원군 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
+    const others = T ? [T.supportDown ? `지원 부대원 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
     const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
     if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t})` : `${f && f.raid ? '토벌전' : '전투'} ${t}`} · ${downTxt}`;
     const inRaid = new Set(), inDuel = new Set();
@@ -1514,13 +1514,13 @@ const UI = (() => {
   function turnLine(T) {
     if (!T) return null;
     const sec = (t) => `${Math.max(1, Math.round(t))}초`;
-    const who = (x) => (x.side === 1 ? `적 「${x.name}」` : x.kind === 'support' ? `지원군 「${x.name}」` : x.kind === 'ext' ? `외부 용병단 「${x.name}」` : `「${x.name}」`);
+    const who = (x) => (x.side === 1 ? `적 「${x.name}」` : x.kind === 'support' ? `지원 부대 「${x.name}」` : x.kind === 'ext' ? `외부 용병단 「${x.name}」` : `「${x.name}」`);
     const what = (x) => (x.how === 'wiped' ? (x.boss || x.solo ? '쓰러짐' : '전멸') : '패주');
     const ours = T.falls.filter((x) => x.side === 0), theirs = T.falls.filter((x) => x.side === 1);
     let line = null;
     if (T.end === 'retreat') {
       const first = ours.find((x) => x.t <= T.retreatT);
-      line = first ? `${first.kind === 'support' ? `지원군이 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.retreatT)} 아군 후퇴`
+      line = first ? `${first.kind === 'support' ? `지원 부대가 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.retreatT)} 아군 후퇴`
         : `${sec(T.retreatT)} 단원이 많이 쓰러지고 남은 체력이 밀려 아군 후퇴`;
     } else if (T.winner === 0) {
       const first = theirs[0];
@@ -1530,7 +1530,7 @@ const UI = (() => {
       else if (T.end === 'time') line = `${sec(T.t)}까지 거점을 지킴`;
     } else {
       const first = ours[0];
-      if (first) line = `${first.kind === 'support' ? `지원군이 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.t)} ${T.end === 'time' ? '시간 초과' : '아군 패배'}`;
+      if (first) line = `${first.kind === 'support' ? `지원 부대가 먼저 무너짐: ${sec(first.t)} 「${first.name}」` : `${sec(first.t)} ${who(first)}`} ${what(first)} → ${sec(T.t)} ${T.end === 'time' ? '시간 초과' : '아군 패배'}`;
       else if (T.end === 'time') line = `${sec(T.t)}까지 적을 무너뜨리지 못함`;
     }
     return line ? `전환점: ${line}` : null;
@@ -1567,9 +1567,9 @@ const UI = (() => {
         : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
         : M.how === 'left' ? '남은 적이 무리마다 질서 있게 물러났습니다' : M.how === 'fled' ? '남은 적이 무리마다 흩어져 달아났습니다'
         : M.how === 'fall' ? morFall(M) : '적이 물러났습니다'
-      : disaster && M.end === 'retreat' ? `단원이 모두 쓰러지고 직속 신병이 질서 있게 물러났습니다${led ? ' · 남은 지원군은 사기가 바닥나 달아났습니다' : ''}`
-      : disaster && M.end === 'rout' ? '단원이 모두 쓰러지고 지휘할 사람 없는 지원군이 달아났습니다'
-      : led ? '용병단은 먼저 질서 있게 물러났고, 남은 지원군은 사기가 바닥나 달아났습니다'
+      : disaster && M.end === 'retreat' ? `단원이 모두 쓰러지고 빈자리를 채운 수습이 질서 있게 물러났습니다${led ? ' · 남은 지원 부대는 사기가 바닥나 달아났습니다' : ''}`
+      : disaster && M.end === 'rout' ? '단원이 모두 쓰러지고 지휘할 사람 없는 지원 부대가 달아났습니다'
+      : led ? '용병단은 먼저 질서 있게 물러났고, 남은 지원 부대는 사기가 바닥나 달아났습니다'
       : M.end === 'retreat' ? (low ? '아군 사기가 바닥나 질서 있게 물러났습니다' : '남은 아군이 질서 있게 물러났습니다')
         : M.end === 'rout' ? (low ? '아군 사기가 바닥났고 지휘할 사람이 없어 패주했습니다' : '남은 아군이 지휘할 사람 없이 달아났습니다')
         : M.end === 'wipe' ? '아군이 모두 쓰러졌습니다'
@@ -1607,7 +1607,7 @@ const UI = (() => {
   // L24 #78: 결과를 먼저 적고 화살표를 쓰지 않는다 (사기 때문에 물러난 것처럼 읽혔다 — 시간 종료 판은 사기가 그대로였다). 의욕 범위는 낮은 값부터
   function morVsMood(M, r) {
     const led = (M.mkey || []).some((x) => x.k === 'gone' && x.s === 0 && x.l);   // Q119: 용병단이 먼저 물러나고 남은 지원군이 패주 (끝은 후퇴)
-    const how = M.end === 'retreat' ? `질서 있게 후퇴${led ? '(남은 지원군은 패주)' : ''}` : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 종료(질서 있게 후퇴)' : M.end === 'wipe' ? '전멸' : null;
+    const how = M.end === 'retreat' ? `질서 있게 후퇴${led ? '(남은 지원 부대는 패주)' : ''}` : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 종료(질서 있게 후퇴)' : M.end === 'wipe' ? '전멸' : null;
     if (!how) return null;
     const ds = (r.members || []).map((m) => m.dm).filter((d) => typeof d === 'number' && d);
     const sg = (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)}`;
@@ -1662,11 +1662,11 @@ const UI = (() => {
     // L11: 부상 일수는 귀환 때 굴린 값 — 같은 날 회복(js/game.js nextDay)이 이미 지나갔으면 지금 남은 날을 함께 (그날 읽는 보고서만, 읽기만)
     const injText = (m) => {
       const mm = r.day != null && r.day === Game.state.day ? Game.state.mercs.find((x) => x.id === m.id) : null;
-      if (!mm) return `부상 ${m.injury}일`;
+      if (!mm) return `부상량 ${m.injury}(귀환 당시)`;
       // L14: 남은 날은 부상량이 아니라 단원 상세·출격 창과 같은 복귀 예정일 (Game.injuryBackDay — 실제 하루 회복량)
       const back = mm.status === 'injured' ? Game.injuryBackDay(mm) : 0;
       // L14·L16: 복귀 날을 함께 적을 때는 굴린 값을 「부상량」으로 (「부상 3일 · 43일차 복귀」처럼 서로 어긋나 읽히지 않게 — 표시만, m.injury 그대로)
-      return back ? `부상량 ${m.injury} · ${back}일차 복귀 예정` : back === 0 ? `부상량 ${m.injury} · 귀환 당일 회복` : `부상 ${m.injury}일`;
+      return back ? `부상량 ${m.injury} · ${back}일차 복귀 예정` : back === 0 ? `부상량 ${m.injury} · 귀환 당일 회복` : `부상량 ${m.injury}(귀환 당시)`;
     };
     // L11: 상한 안내 — 숫자 뒤에 「만」을 붙이지 않는다(「100만」으로 읽힘). 까닭은 단원 카드와 같은 갈래 (지금 단원 상태로 읽기만 — 보고에는 expCap 만 저장)
     const expCapTip = (rm) => {
@@ -2599,11 +2599,11 @@ const UI = (() => {
     // COST 재검: 대장이 못 받은 주급(Game.capBackPay — 두 모드 모두)은 따로 「대장 미룬 주급」. 대장은 떠나지 않고, 모자라면 그 몫부터 다시 미룬다 (js/game.js capBackDefer)
     const graceTo = unseenQuest ? 0 : Game.graceShown(), back = unseenQuest ? 0 : Game.backPayShown(), capBack = unseenQuest ? 0 : Game.capBackPay();
     const capNames = () => s.mercs.filter((m) => Game.isCaptain(m) && m.owed > 0).map((m) => m.name).join('·');
-    const capTip = capBack ? ` 용병대장 ${capNames()}의 못 받은 주급(금화 ${goldNum(capBack)})도 다음 정산에 함께 냅니다 — 대장은 떠나지 않고, 그날 금화가 모자라면 그 몫부터 다시 미룹니다.` : '';
+    const capTip = capBack ? ` 용병대장 ${capNames()}의 미룬 주급(정산 날 받지 못한 몫, 금화 ${goldNum(capBack)})도 다음 정산에 함께 냅니다 — 대장은 떠나지 않고, 그날 금화가 모자라면 그 몫부터 다시 미룹니다.` : '';
     const chip = $('#grace-chip');
     chip.hidden = !graceTo && !back && !capBack;
     if (graceTo) {
-      chip.textContent = `유예 ~${graceTo}일`;
+      chip.textContent = `유예 주간 ~${graceTo}일차`;
       chip.title = `패배 뒤 유예 주간(${graceTo}일차까지): 다음 정산(${Game.nextPaydayDay()}일차)에 금화가 모자라도 단원이 떠나지 않습니다. 단원의 미룬 주급${Game.memberBackPay() ? `(${goldNum(Game.memberBackPay())})` : ''}은 그다음 정산에 함께 냅니다.${capTip}`;
     } else if (back) {
       chip.textContent = `미룬 주급 ${goldNum(back)}`;
@@ -3642,9 +3642,9 @@ const UI = (() => {
     // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
     //  12-10 주인 「대장이 쓰러지는 걸 결정적이지 않게」: 부관이 지휘를 이음(RALLY)·대리 지휘(ACT)·많은 지원군 몫 줄임(AUX) — 손잡이가 꺼져 있으면 그 문장은 빠진다
     battleMorale: (battle) => { const M = Stats.MOR, rl = M.RALLY && M.RALLY[0] > 0 ? M.RALLY : null; return '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. ' +
-      `아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게${M.AUX > 0 ? ', 지원군·마을 병사가 용병단보다 무거우면(지원군·신병은 한 명을 단원의 절반으로 셈) 그들 몫은 줄여서' : ''}), 보스나 적 우두머리가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. ` +
+      `아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게${M.AUX > 0 ? ', 지원 부대(마을 자경단 포함)가 용병단보다 무거우면(지원 부대원과 빈자리를 채운 수습은 한 명을 단원의 절반으로 셈) 지원 부대 몫은 줄여서' : ''}), 보스나 적 우두머리가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. ` +
       `우리 대장이 쓰러져도 그것만으로 승부가 갈리지는 않습니다 — 부관이 서 있으면 부관이 지휘를 이어 대장 충격이 없고 대장이 쓰러진 몫도 절반만 떨어지며${rl ? `(부관이 서 있는 동안 ${rl[1]}초까지 사기가 ${rl[0]} 밑으로 더 떨어지지 않음${rl[2] ? ', 더 낮았으면 그만큼 올림' : ` · 이미 ${rl[0]}보다 낮으면 올리지 않고 그 값을 지킴, 0이면 0.5초 버티기도 그대로`})` : ''}, 부관이 없으면 조금 더 흔들립니다. ` +
-      `20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. ${M.ACT ? '아군은 용병단 단원이 한 명이라도 서 있으면(대장·부관이 쓰러졌으면 남은 단원이 대신 지휘) 질서 있는 「후퇴」입니다. 직속 신병은 단원이 모두 쓰러지면 질서 있게 물러나고, 지휘할 사람 없는 지원군만 남으면 「패주」입니다. 적은 겁 있는 우두머리·부관이 남아 있으면 「후퇴」, 없으면 「패주」입니다(보스는 지휘하지 않음).' : '지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다.'} ` +
+      `20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. ${M.ACT ? '아군은 용병단 단원이 한 명이라도 서 있으면(대장·부관이 쓰러졌으면 남은 단원이 대신 지휘) 질서 있는 「후퇴」입니다. 빈자리를 채운 수습은 단원이 모두 쓰러지면 질서 있게 물러나고, 지휘할 사람 없는 지원 부대만 남으면 「패주」입니다. 적은 겁 있는 우두머리·부관이 남아 있으면 「후퇴」, 없으면 「패주」입니다(보스는 지휘하지 않음).' : '지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다.'} ` +
       '보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간이 끝나면 거점을 지키는 의뢰는 끝까지 버틴 아군의 승리이고, 그 밖의 의뢰는 패배지만 질서 있게 물러난 것으로 칩니다. ' +
       `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`; },
     // L22: 연락은 그 영지의 지부·본거지, 막힌 동안은 같은 지역·이웃 지역·본거지 (js/captains.js capContact·capShutWay) — 방문은 자리가 비면 다음 날, 아니면 차례대로 (capComeWhen).
@@ -3700,10 +3700,10 @@ const UI = (() => {
         // 대장은 의욕 −25, 못 받은 주급은 m.owed 로 다음 정산에 (COST), 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
         el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
           // COST: 4주 계약 = 유지비 4번 (js/company.js upkeepDue), 만료일에 떠남 (출격 중이면 그 임무만 마치고)
-          '외부 용병단은 4주 계약에 유지비를 4번 내고, 계약이 끝나는 날 떠납니다. 그날 출격 중이면 그 임무만 마치고 돌아와 떠납니다.',
+          '외부 용병단은 4주 계약에 유지비를 4번 내고, 계약이 끝나는 날 떠납니다. 그날 출격 중이면 맡은 의뢰만 마치고 돌아와 떠납니다.',
           // L14: 스태프는 「먼저 주고 못 받은 스태프만」 떠난다 (staffPayday) — 전원이 떠나는 뜻이 아니다
           `정산 날 금화가 모자라면 파산 전에도 떠나는 이가 생깁니다. ${Game.staffOn() ? '주급을 못 받은 스태프부터 떠나고, ' : ''}대기 중인 외부 용병단이 계약을 파기하고, 그래도 모자라면 집에 있는 단원이 주급이 높은 순으로 떠납니다.`,
-          '출격 중인 용병단과 용병대장은 떠나지 않습니다. 대장은 크게 실망하고, 못 받은 주급은 다음 정산에 함께 냅니다. 남은 금액은 빚이 됩니다.',
+          '출격 중인 용병단과 용병대장은 떠나지 않습니다. 대장은 크게 실망하고, 받지 못한 주급은 「대장 미룬 주급」으로 남아 다음 정산에 함께 냅니다. 남은 금액은 빚이 됩니다.',
           // L14: 유예는 패배한 귀환 때 GRACE_DAYS 일, 새 유예는 GRACE_EVERY 일에 한 번 (js/contract.js) · 일반 단원 주급만 미룬다 (js/game.js weeklyPayday)
           battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
           // L14: 의욕 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 의욕(m.morale) 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
@@ -3711,11 +3711,11 @@ const UI = (() => {
           battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
-        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '일반 의뢰에서는 전사하지 않습니다.',
+        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '아래 특수 전투가 아니면 전사하지 않습니다.',
           '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.',
           `전사는 용병단마다 1명까지이고, 전사로 길드 인원이 ${Stats.KN.GUILD_FLOOR}명 아래로 줄지는 않습니다.`, '용병대장은 쓰러져도 전사하지 않습니다.']))
           // L14: 예전 확률 판정 — 대참사면 일반 의뢰도 단원마다 기본 30% 전사 (js/contract.js deathChance, 대장 0). 전투 화면은 결과를 정하지 않는 연출 (resolveMission)
-          : el('li', {}, brLines(['의뢰 결과는 확률로 정해집니다. 귀환 때 보이는 전투 화면은 결과를 바꾸지 않는 연출입니다.', '실패하면 다치는 단원이 늘고, 대참사로 끝나면 일반 의뢰에서도 단원이 전사할 수 있습니다(기본 30%).', '용병대장은 전사하지 않습니다.'])),
+          : el('li', {}, brLines(['의뢰 결과는 확률로 정해집니다. 귀환 때 보이는 전투 화면은 결과를 바꾸지 않는 연출입니다.', '실패하면 다치는 단원이 늘고, 대실패로 끝나면 일반 의뢰에서도 단원이 전사할 수 있습니다(기본 30%).', '용병대장은 전사하지 않습니다.'])),
         // L9 F1: 의뢰 거절 (willHire: 평판 + 길드 등급 단계×4 가 −40 이하)과 주간 보복 (평판 −60 이하)은 문턱이 다르다
         // L14: 명성(길드 전체 등급)과 평판(세력마다)을 가른다. 새 규칙 판(rkT().exam)은 심사 등급부터 심사·체류 (js/game.js gateDaily·dwellLeft)
         // 전면전 상대(totalWarFoe)는 평판과 상관없이 의뢰(willHire)·정예(weeklyElites)·대여(checkFactionRewards)를 내주지 않는다

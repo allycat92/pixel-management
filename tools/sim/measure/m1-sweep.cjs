@@ -88,7 +88,7 @@ function worker(out, seed, days) {
     let zero = 0;
     if (st.mor) for (const x of st.mor.log) if (x.s === 0 && x.p <= 0) { zero = 1; break; }
     return { o: v.outcome, w: rec.winner, end: rec.end, how: rec.how || null, t: rec.t, sd: v.standing, keep, coll, ru: +ru.toFixed(4), zero,
-      mor: rec.mor ? rec.mor.map(Math.round) : null, lone: st.mor ? st.events.filter((e) => e.side === 0 && /마지막 한 명이 물러난다|신병들이 물러난다/.test(e.text || '')).length : 0 };
+      mor: rec.mor ? rec.mor.map(Math.round) : null, lone: st.mor ? st.events.filter((e) => e.side === 0 && /마지막 한 명이 물러난다|수습들이 물러난다/.test(e.text || '')).length : 0 };
   }
   const lines = [];
   function onReport(r, G, ctx) {

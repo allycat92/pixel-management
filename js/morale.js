@@ -515,7 +515,7 @@ const Morale = (() => {
       // 신병만 남으면: 직속 용병단의 신병 아닌 단원이 모두 쓰러지면 채워 넣은 신병은 물러난다 (등급은 Stats.judge 그대로 — 단원이 아무도 서 있지 않으면 대참패)
       if (g.mkind === 'own' && g.units.some((u) => u.recruit) && !live.some((u) => !u.recruit)) {
         g.routed = true; g.morder = true;
-        st.events.push({ t, text: `${g.name} 신병들이 물러난다`, side: g.side, kind: 'mor', gid: g.id });
+        st.events.push({ t, text: `${g.name} 수습들이 물러난다`, side: g.side, kind: 'mor', gid: g.id });
         return;
       }
       // 외톨이: 실제 인원(신병 빼고) LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다. 무리마다 한 번.

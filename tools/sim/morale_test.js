@@ -615,7 +615,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   st = begin([own([man({ leader: 1 }), man(), man({ recruit: 1 }), man({ recruit: 1 })]), foe([mon('고블린'), mon('고블린')])]);
   hit(st, G(st, 0).units[0], G(st, 1).units[0]); hit(st, G(st, 0).units[1], G(st, 1).units[0]);
   for (let i = 0; i < 3 && !st.over; i++) B.step(st);
-  check('only own recruits left: orderly, end retreat, no l', st.end === 'retreat' && G(st, 0).morder === true && !st.mor.key.some((k) => k.l) && st.events.some((x) => x.text === '철검단 신병들이 물러난다'), { end: st.end });
+  check('only own recruits left: orderly, end retreat, no l', st.end === 'retreat' && G(st, 0).morder === true && !st.mor.key.some((k) => k.l) && st.events.some((x) => x.text === '철검단 수습들이 물러난다'), { end: st.end });
   // 검수 12-10: 용병단이 질서 있게 물러나 지도 밖으로 나간(fled) 뒤에 남은 지원군이 무너져도 끝은 후퇴 (l) — 시간이 지났다고 패주가 되지 않는다
   st = begin([own([man({ leader: 1 }), man(), man()]), { side: 0, kind: 'support', name: '마을 병사', units: [man(), man(), man()] }, foe([mon('고블린'), mon('고블린')])]);
   Mo.change(st, 0, -30, 'test', false);
@@ -759,12 +759,12 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   const v0 = src.indexOf('  function morVsMood('), v1 = src.indexOf('\n  }\n', v0);
   const [morReason, morVsMood] = new Function('Morale', `${src.slice(a, b)}\n${src.slice(c0, c1)}\n${src.slice(r0, r1x + 4)}\n${src.slice(v0, v1 + 4)}\nreturn [morReason, morVsMood];`)(Mo);
   const base = { end: 'retreat', how: null, mlog: [], mor: [0, 30], t: 12 };
-  check('report reason: company left first, support routed', morReason({ ...base, mkey: gl }, false, false) === '용병단은 먼저 질서 있게 물러났고, 남은 지원군은 사기가 바닥나 달아났습니다 (12초).', morReason({ ...base, mkey: gl }, false, false));
-  check('report reason: only own recruits withdrew (disaster)', morReason({ ...base, mkey: [] }, false, true) === '단원이 모두 쓰러지고 직속 신병이 질서 있게 물러났습니다 (12초).', morReason({ ...base, mkey: [] }, false, true));
-  check('report reason: recruits withdrew, then support routed (disaster)', morReason({ ...base, mkey: gl }, false, true) === '단원이 모두 쓰러지고 직속 신병이 질서 있게 물러났습니다 · 남은 지원군은 사기가 바닥나 달아났습니다 (12초).');
-  check('report reason: only support left, routed (disaster)', morReason({ ...base, end: 'rout', mkey: [{ t: 9, s: 0, k: 'gone', o: 0 }] }, false, true) === '단원이 모두 쓰러지고 지휘할 사람 없는 지원군이 달아났습니다 (12초).');
+  check('report reason: company left first, support routed', morReason({ ...base, mkey: gl }, false, false) === '용병단은 먼저 질서 있게 물러났고, 남은 지원 부대는 사기가 바닥나 달아났습니다 (12초).', morReason({ ...base, mkey: gl }, false, false));
+  check('report reason: only own recruits withdrew (disaster)', morReason({ ...base, mkey: [] }, false, true) === '단원이 모두 쓰러지고 빈자리를 채운 수습이 질서 있게 물러났습니다 (12초).', morReason({ ...base, mkey: [] }, false, true));
+  check('report reason: recruits withdrew, then support routed (disaster)', morReason({ ...base, mkey: gl }, false, true) === '단원이 모두 쓰러지고 빈자리를 채운 수습이 질서 있게 물러났습니다 · 남은 지원 부대는 사기가 바닥나 달아났습니다 (12초).');
+  check('report reason: only support left, routed (disaster)', morReason({ ...base, end: 'rout', mkey: [{ t: 9, s: 0, k: 'gone', o: 0 }] }, false, true) === '단원이 모두 쓰러지고 지휘할 사람 없는 지원 부대가 달아났습니다 (12초).');
   check('report reason: plain retreat unchanged', morReason({ ...base, mkey: [{ t: 9, s: 0, k: 'gone', o: 1 }] }, false, false) === '아군 사기가 바닥나 질서 있게 물러났습니다 (12초).');
-  check('report result line: l → 질서 있게 후퇴(남은 지원군은 패주)', morVsMood({ ...base, mkey: gl }, { members: [] }) === '전투 결과: 질서 있게 후퇴(남은 지원군은 패주)' && morVsMood({ ...base, mkey: [] }, { members: [] }) === '전투 결과: 질서 있게 후퇴');
+  check('report result line: l → 질서 있게 후퇴(남은 지원 부대는 패주)', morVsMood({ ...base, mkey: gl }, { members: [] }) === '전투 결과: 질서 있게 후퇴(남은 지원 부대는 패주)' && morVsMood({ ...base, mkey: [] }, { members: [] }) === '전투 결과: 질서 있게 후퇴');
 }
 
 // 30. 기본 켬 (주인 12-10): 덮어쓰기 없는 맥락은 ON 1 — 새 편성에 mr. MOR_KNOBS { ON: 0 }·{ on: 0 } (bot.js {"on":0}, 브라우저 window.MOR_KNOBS) 은 옛 규칙 (끈 판도 계속 시험)
