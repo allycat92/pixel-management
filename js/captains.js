@@ -903,10 +903,12 @@ Object.assign(Game, {
   },
   // 대장 카드의 한 줄 요구 (§10): 「왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 5일 뒤엔 어느 의뢰든」 /
   // 「발렌 공작령 또는 토벌 · 기준 ★5 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 통과하는 날 합류」
-  capTrialText(key) {
+  // UIB2 (Q123 #6): withDay 면 셈 시작일을 적는다 (「시험을 낸 12일차부터 보낸 출격만」 — capTrialHit 의 startDay ≥ cs.tAt 와 같은 날). 시작일이 없으면(cs.tAt 없음) 예전 글
+  capTrialText(key, withDay) {
     const sp = this.capTrialSpec(key);
     if (!sp) return '';
-    const E = SCOUT_RULES.capEvent, out = [];
+    const E = SCOUT_RULES.capEvent, out = [], tAt = withDay ? this.state.captains[key].tAt : null;
+    const from = tAt != null ? `시험을 낸 ${tAt}일차부터 보낸 출격만` : '시험을 낸 날부터 보낸 출격만';
     // Q67: 넓힘 = 지역·종류 제한이 풀림 (★ 기준은 그대로) — 넓힌 뒤 「어느 의뢰든」 뒤에 무엇이 풀렸는지 적는다 (match 'any' 는 처음부터 제한이 없다)
     // L10 T1: 넓혀도 보통 의뢰만 — 마지막 시험은 지역·종류만 풀리고 ★ 기준·특별 의뢰 제외는 그대로 (capTrialFits)
     const limits = (E.match || 'regionOrType') !== 'any', anyText = !(sp.relaxed && limits) ? '어느 보통 의뢰든'
@@ -915,14 +917,14 @@ Object.assign(Game, {
       out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는').replace(/ 의뢰/g, ''));
       out.push(`기준 ★${sp.star} 이상`);
       if (sp.noDown) out.push('한 명도 쓰러지지 않고');
-      out.push('시험을 낸 날부터 보낸 출격만');
+      out.push(from);
       if (!sp.relaxed && sp.left != null && limits) out.push(`${sp.left}일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로)`);   // Q67
       const way = this.capTrialPassWay(key);
       if (way !== 'join') out.push(way === 'fee' ? '통과 뒤 입단 준비금을 내면 합류' : way === 'fork' ? '통과하면 갈림길에서 고름' : '통과 뒤 입단 준비금을 내면 갈림길에서 고름');
       else if (!sp.relaxed) out.push('통과하는 날 합류');
     } else {
       out.push(sp.relaxed ? anyText : this.capTrialWhat(sp, '또는'));
-      out.push('시험을 낸 날부터 보낸 출격만');
+      out.push(from);
       if (!sp.relaxed && sp.left != null) out.push(`${sp.left}일 뒤엔 어느 보통 의뢰든${limits ? '(지역·종류 제한 풀림)' : ''}`);   // L10 T1
     }
     return out.join(' · ');
@@ -1215,8 +1217,8 @@ Object.assign(Game, {
       : `지금은 그 영지에 지부를 세울 수 없지만 (${this.capBlockText(why)}) 같은 지역(${reg})의 길드 지부·본거지로 연락이 닿아, ${tail}`;
     if (nb) return `지금은 그 지역(${reg}) 어디에도 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 이웃 지역(${nb.names})에 길드 지부를 열어도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
     if (this.capBlockedWhy(why)) return `지금은 그 영지에 지부를 세울 수 없습니다 (${this.capBlockText(why)}) — 막혀 있는 동안은 같은 지역(${reg})의 다른 지부나 본거지도 됩니다. ${after === '다음 날' ? '연락이 닿은 다음 날' : `연락이 닿으면 ${after}`} ${nm} 찾아옵니다.`;
-    // D51 C1 후속: 길드 등급이 아직 닿지 않은 영지는 지부를 바로 열 수 없다 (막힘과 달리 같은 지역 지부로 대신할 수도 없음)
-    if (why === 'rank') return `그 영지는 아직 길드 등급이 닿지 않아 지부를 열 수 없습니다 — 등급을 올린 뒤 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
+    // D51 C1 후속: 길드 등급이 아직 닿지 않은 영지는 지부를 바로 열 수 없다 (막힘과 달리 같은 지역 지부로 대신할 수도 없음). UIB2 검수: 필요 등급 이름 (지도 「잠김」과 같은 값)
+    if (why === 'rank') return `그 영지는 아직 길드 등급이 닿지 않아 지부를 열 수 없습니다 — 길드 ${RANKS[PROVINCES[p].tier].name} 등급이 된 뒤 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
     return `그 영지에 길드 지부를 열면 (금화 ${this.branchCost(p)}) ${after} ${nm} 길드를 찾아옵니다.`;
   },
   // CR (Q95): 연락이 닿은 대장이 언제 오나 — 때는 하나만. 자리가 비면 free(「내일」), 영입 중인 대장이 있으면 그 영입이 끝난 다음 날, 차례를 기다리는 대장이 있으면 그 뒤.
@@ -1338,6 +1340,7 @@ Object.assign(Game, {
     if (I.shut) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${this.capShutText(I)}${I.contact ? met() : ''}`;
     if (I.blocked) return `${I.name} 지부 불가(${this.capBlockText(I.why)}) — ${I.contact ? `같은 지역 ${I.region}의 지부·본거지로${met()}` : `같은 지역 ${I.region} 지부도 됨`}`;
     if (I.can) return `${I.name} · 지부 없음`;
+    if (I.why === 'rank') return `${I.name} · 길드 ${RANKS[PROVINCES[I.p].tier].name} 등급 필요`;   // UIB2 (Q123 #5): 지도 「잠김 — 길드 X 등급 필요」와 같은 등급
     return `${I.name} · 아직 지부를 세울 수 없음`;
   },
   // COST · Q97-2: 소문 영지에 직접 지부를 열 수 있는데 같은 지역에 다른 지부·본거지가 이미 있을 때 — 그 지부로는 왜 닿지 않는지 한 줄 (카드·지도).
@@ -1370,7 +1373,7 @@ Object.assign(Game, {
         out.push(I.contact ? `소문: ${nm} 이곳에 머문다 — ${I.shut ? `${this.capShutText(I)} ` : ''}연락이 닿아 ${I.queue ? '차례가 되면 찾아옴' : '내일 찾아옴'}`
           : I.shut ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), ${this.capShutText(I)}`
           : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
-          : I.why === 'rank' ? `소문: ${nm} 이곳에 머문다 — 길드 등급이 오르면 지부를 열 수 있음, 열면 ${this.capComeShort(I)}`
+          : I.why === 'rank' ? `소문: ${nm} 이곳에 머문다 — 길드 ${RANKS[PROVINCES[I.p].tier].name} 등급이 되면 지부를 열 수 있음, 열면 ${this.capComeShort(I)}`   // UIB2 (Q123 #5)
           : `소문: ${nm} 이곳에 머문다 — 지부를 열면 ${this.capComeShort(I)}`);
         const why = this.capRumorNoProxy(k);   // COST · Q97-2: 같은 지역 지부가 있어도 여기에 직접 열어야 하는 까닭
         if (why) out.push(why);

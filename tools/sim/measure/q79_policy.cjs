@@ -15,10 +15,11 @@ module.exports=async function drive({p,vis,choose,inspect,shot,log,mode}){
    const s=await vis();
    if(!s.dialog)return;
    const {text,day,hits}=s, top=text.split('\n')[0];
-   const isBattle=hits.some(x=>x.label==='결과 보기 ▶▶');
+   const battleSkip=hits.find(x=>/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/.test(x.label));
+   const isBattle=!!battleSkip;
    if(isBattle){
     if(seen('battle'))await shot(dLabel(day)+'-first-battle');
-    await c('결과 보기 ▶▶','전투 창 하단의 ‘결과 보기’로 귀환 보고서를 읽는다. 긴 전투 속도 자체는 평가하지 않는다.');continue;
+    await c(battleSkip.label,'전투 창 하단에서 현재 전투만 건너뛰고 다음 전투 또는 귀환 보고서를 연다. 긴 전투 속도 자체는 평가하지 않는다.');continue;
    }
    if(process.env.Q79_EVIDENCE){
     if(/접수대에서 대장 보기/.test(text)&&seen('early-cap-speech'))await shot(dLabel(day)+'-early-cap-speech');

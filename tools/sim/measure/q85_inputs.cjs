@@ -11,7 +11,7 @@ const raw=n=>JSON.parse(fs.readFileSync(fixtures+'/'+n+'.json','utf8'));
   const snap=()=>p.evaluate(()=>({day:Game.state.day,gold:Game.state.gold,members:Game.state.mercs.length,bodyScroll:scrollY,modal:document.querySelector('#modal:not(.hidden) h2')?.textContent??null,m:Game.state.missions.length}));
   const clear=async()=>{
    for(let n=0;n<20&&await modal.isVisible();n++){
-    const l=bt(/^(확인|다음 ▶|닫기|계속하기|결과 보기 ▶▶|나중에 정하기)$/,body);
+    const l=bt(/^(확인|다음 ▶|닫기|계속하기|결과 보기 ▶▶|이 전투 건너뛰기 ▶▶|나중에 정하기)$/,body);
     if(!await l.count())return;
     await tap(l);await p.waitForTimeout(380);
    }

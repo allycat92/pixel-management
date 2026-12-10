@@ -17,7 +17,7 @@ fs.mkdirSync(out,{recursive:true});
   const shot=(suffix)=>p.screenshot({path:out+'/'+tag+'-'+suffix+'.jpg',type:'jpeg',quality:73});
   const state=()=>p.evaluate(key=>{const s=Game.state,c=s.captains[key],sp=Game.capTrialSpec(key);return {day:s.day,state:c,trial:sp?{relaxed:sp.relaxed,last:sp.last,star:sp.star,need:sp.need}:null,overflow:document.documentElement.scrollWidth-innerWidth,log:s.log.slice(0,13)};},f.key);
   const drain=async()=>{for(let n=0;n<35&&await modal.isVisible();n++){
-   const skip=body.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+   const skip=body.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
    if(await skip.count()){log('reportBattle',await p.evaluate(()=>{const i=Game.state.reportSlot?.item;return {q:i?.quest?.title,id:i?.quest?.id,hash:i?.battle?.hash};}));await click(skip);continue;}
    const msg=await body.innerText();log('reportDialog',msg);
    const close=body.getByRole('button',{name:/^(확인|닫기|계속|다음 ▶|나중에 정하기)$/}).last();

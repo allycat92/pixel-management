@@ -124,7 +124,7 @@ const escapeRx=s=>s.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&');
  async function tryRoute(name,fn){if(process.env.Q77_ONLY&&name!==process.env.Q77_ONLY)return;try{await fn();}catch(e){row('route-errors',{name,error:String(e)});}}
  async function dismiss(){
   for(let n=0;n<70&&await modal.isVisible();n++){
-   const pick=body.getByRole('button',{name:/^(?:확인|닫기|다음 ▶|계속하기|나중에 정하기|취소|결과 보기 ▶▶)$/}).last();
+   const pick=body.getByRole('button',{name:/^(?:확인|닫기|다음 ▶|계속하기|나중에 정하기|취소|결과 보기 ▶▶|이 전투 건너뛰기 ▶▶)$/}).last();
    if(await pick.isVisible()){await uiClick(pick);continue;}
    const e=body.locator('.modal-actions .btn.primary').last();
    if(await e.isVisible()&&await e.isEnabled()){await uiClick(e);continue;}
@@ -230,7 +230,7 @@ const escapeRx=s=>s.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&');
     if(await battle.count()){
      await inspect('battle');
      await probe('symbol-status',body.locator('.battle-stage [title],.battle [title]').first(),{holdOK:false});
-     const skip=named('결과 보기 ▶▶',body);
+     const skip=named(/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/,body);
      if(await skip.isVisible()){await uiClick(skip);continue;}
     }
     if(await body.locator('.report-members').count()){

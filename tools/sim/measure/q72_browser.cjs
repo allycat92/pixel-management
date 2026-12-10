@@ -63,7 +63,7 @@ async function check(b,m){
    const item=st.slot;
    assert(item,`no report slot at ${i}`);
    if(st.stage==='battle'){
-    const go=body.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+    const go=body.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
     if(await go.count()){
      replay.push((await body.innerText()).split('\n').slice(0,3));
      await click(go);continue;

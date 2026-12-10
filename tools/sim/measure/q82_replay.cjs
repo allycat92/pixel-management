@@ -92,7 +92,7 @@ const status=x=>process.stdout.write(JSON.stringify(x)+'\n');
     if(!ss.dialog){await click(p.locator('#deadline-chip'));log('deadlineJump',await vis());await shot('deadline-recruit-d28');}
    }
    if(label==='다음 날 ▶')log('days',ss);
-   if(label==='결과 보기 ▶▶'){
+   if(/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/.test(label)){
     log('battles',await p.evaluate(()=>{const s=Game.state,i=s.reportSlot?.item;return {day:s.day,gold:s.gold,id:i?.quest?.id,title:i?.quest?.title,hash:i?.battle?.hash??null,win:i?.battle?.win??i?.win??null};}));
    }
    if(label==='출격!'){
@@ -147,7 +147,7 @@ const status=x=>process.stdout.write(JSON.stringify(x)+'\n');
   if(process.env.Q82_EXTEND&&mode==='scout'){
    await click(p.locator('#next-day'));
    for(let i=0;i<20&&await dialog.isVisible();i++){
-    const body=dialog.locator('.modal-body'); const skip=body.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+    const body=dialog.locator('.modal-body'); const skip=body.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
     if(await skip.count()){log('extraBattle',await p.evaluate(()=>{const i=Game.state.reportSlot?.item;return {q:i?.quest?.title,day:Game.state.day,id:i?.quest?.id,hash:i?.battle?.hash};}));await click(skip);continue;}
     log('extraDialog',await body.innerText());
     const ok=body.getByRole('button',{name:/^(확인|닫기|계속|다음 ▶|나중에 정하기)$/}).last();

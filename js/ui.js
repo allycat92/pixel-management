@@ -848,7 +848,9 @@ const UI = (() => {
       const after = forecastIf((st) => { const old = st.staff; st.staff = { ...old, [c.role]: { name: c.name, wage } }; return () => { st.staff = old; }; }, left);
       const fresh = newLeavers(before, after);
       return [el('p', { class: 'small muted', text: `계약 뒤 금고 ${g(left)}금 · 다음 정산(${Game.daysToPayday()}일 뒤) 실제 지출 ${g(after.deduct)}금 · 정산 뒤 ${after.after < 0 ? `금고 적자 ${g(-after.after)}금` : `${g(after.after)}금`} (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`})` }),
-        fresh.length ? el('p', { class: 'small bad', text: `이 고용으로 다음 정산에 새로 떠남: ${fresh.join(' · ')}` }) : null];
+        fresh.length ? el('p', { class: 'small bad', text: `이 고용으로 다음 정산에 새로 떠남: ${fresh.join(' · ')}` }) : null,
+        // UIB2 (Q123 #1): 이 고용으로 정산 뒤 빚이 한도를 넘게 될 때만 (Game.paydayForecast bankrupt — 파산 판정과 같은 식)
+        after.bankrupt && !before.bankrupt ? el('p', { class: 'small bad pay-ruin', text: `이 고용 뒤 다음 정산에서 빚이 한도를 넘어 파산합니다 (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`}).` }) : null];
     };
     const wageText = wr.lo === wr.hi ? `${wr.lo}` : `${wr.lo}–${wr.hi}`;
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
@@ -894,6 +896,11 @@ const UI = (() => {
       // D51 A2: 약초는 부상량을 3 깎는다 (Game.useHerb) — 복귀 예정일은 같은 하루 회복 식(Game.injuryBackDay)으로 앞뒤를 셈 (화면만)
       const herbBack = Game.injuryBackDay({ ...m, injury: m.injury - 3 }), nowBack = Game.injuryBackDay(m);
       const herbTip = `부상량 −3 (지금 ${Math.ceil(m.injury)} → ${Math.max(0, Math.ceil(m.injury - 3))})${m.injury <= 3 ? ' · 바로 복귀' : herbBack && nowBack ? ` · 복귀 예정 ${nowBack}일차 → ${herbBack}일차` : ''}`;
+      // UIB2 (Q123 #8): 터치에서는 단추 풀이(title)를 누르기 전에 볼 수 없다 — 복귀일 앞뒤를 단추 줄 위에 보이게 (약초 0개여도: 살지 말지 보려고).
+      //  단추 줄 맨 앞에 두어 한 줄을 다 차지하고(css .btns .herb-eff) 단추들은 그 아래 한 줄로 남는다
+      const herbEff = m.injury <= 3 ? '약초를 쓰면 바로 복귀' : !nowBack || !herbBack ? null
+        : herbBack < nowBack ? `약초를 쓰면 복귀 ${nowBack}일차 → ${herbBack}일차` : `약초를 써도 복귀일 그대로 (${nowBack}일차)`;
+      if (herbEff && nowBack) actions.push(el('span', { class: 'small muted herb-eff', text: herbEff }));
       actions.push(el('button', { class: 'btn small guard', disabled: s.herbs > 0 ? null : 'disabled', title: herbTip, onclick: () => { Game.useHerb(m.id); openMerc(m.id); } },
         itemIcon('herb', 0), ` 약초 (${s.herbs})`));
     }
@@ -1265,6 +1272,15 @@ const UI = (() => {
       el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
         el('button', { class: 'btn primary guard', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
   }
+  // UIB2 (Q123 #10): 「모두 건너뛰기」와 함께 나올 때 — 뒤에 전투가 더 남았으면 이 전투의 단추를 「이 전투 건너뛰기 ▶▶」로.
+  // 이 단추는 이 전투의 결과를 보여 주지 않고 곧바로 다음 전투(결전은 다음 단계)를 연다 (검수: 「이 전투 결과」는 틀린 말).
+  // 마지막 전투는 이 단추가 결과 보고로 가므로 「결과 보기 ▶▶」 그대로 (전투 하나뿐일 때도 그대로 — js/battle.js)
+  const SKIP_ALL_TIP = '오늘 남은 전투 연출을 모두 건너뛰고 결과 보고로 갑니다';
+  function skipPairFoot(foot, onSkipAll, tip, last) {
+    const one = [...foot.querySelectorAll('button')].find((b) => b.textContent === '결과 보기 ▶▶');
+    if (one && !last) one.textContent = '이 전투 건너뛰기 ▶▶';
+    foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', title: tip, onclick: onSkipAll }));
+  }
   // parts 의 i 번째부터 차례로 본다. onStep(i): 단계를 열 때, alive(): 아직 이 창의 것인지 (다른 보고서로 넘어갔으면 멈춘다)
   function playFinal(r, parts, i, onEnd, onStep, alive = () => true) {
     if (!alive()) return;
@@ -1285,7 +1301,7 @@ const UI = (() => {
     const say = finalPartSay(r, p);
     if (say) head.after(el('div', { class: 'small battle-say', text: say }));
     const foot = battle.querySelector('.modal-actions');
-    if (foot && skipAll) foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: skipAll }));
+    if (foot && skipAll) skipPairFoot(foot, skipAll, '남은 결전 연출을 모두 건너뛰고 결과 보고로 갑니다', i === parts.length - 1);
     openModal(battle, true);
     renderTop();
   }
@@ -1729,6 +1745,8 @@ const UI = (() => {
       // L10 H3: 진 개인 의뢰 — 영웅이 살아 있으면 같은 장 의뢰가 다시 걸린다 (js/contract.js resolveMission c.story). 다시 걸린 의뢰가 있을 때만 (읽기만)
       !good && c.story && Game.state.contracts.some((x) => x.story && x.story.hero === c.story.hero && x.story.ch === c.story.ch)
         ? el('p', { class: 'small warn', text: '이야기는 아직 끝나지 않았습니다. 같은 의뢰에 다시 도전할 수 있습니다.' }) : null,
+      // UIB2 (Q123 #4): 최종 결전에 이겼는데 게임이 끝나지 않은 날 (js/faction.js defeatCalamity — 그날 엔딩·파산이면 s.over 가 있어 적지 않는다). 다음 일은 이름 없이 볼 곳만
+      good && c.final && !Game.state.over ? el('p', { class: 'small warn final-goes-on', text: '이 승리로 게임이 끝나지 않았습니다. 이어지는 소식과 세력 탭을 확인하세요.' }) : null,
       item ? item.foot : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
   }
 
@@ -1902,7 +1920,11 @@ const UI = (() => {
     if (!returnBattleHead(battle, r, i, items.length)) { markRet(slot, 'noReplay', i); return; }
     const foot = battle.querySelector('.modal-actions');
     // 건너뛴 전투도 보고 창의 「전투 보기」로 다시 볼 수 있다
-    if (foot) foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: () => { Battle.stop(); if (alive()) onEnd(); } }));
+    // UIB2 (Q123 #10): 같은 날 여러 귀환일 때 — 이 전투만 건너뛰기(마지막이면 결과 보기) / 남은 전투 모두
+    if (foot) {
+      if (items.length > 1) skipPairFoot(foot, () => { Battle.stop(); if (alive()) onEnd(); }, SKIP_ALL_TIP, i === items.length - 1);
+      else foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: () => { Battle.stop(); if (alive()) onEnd(); } }));
+    }
     openModal(battle, true);
     renderTop();
   }
@@ -2288,7 +2310,7 @@ const UI = (() => {
       el('div', { class: 'report-banner bad disaster', text: '게임 오버' }),
       r.special === 'bankrupt' ? eventArt('bankrupt') : null,
       el('p', { text: msg }),
-      r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: bankruptDebtText() }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
+      r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: debtText(s.gold, Game.capBackPay(), Game.bankruptLine()) }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
       // D52 A2: 화면의 값은 최고 기록이 아니라 끝난 날의 명성(s.rep)이다 — 엔딩 줄의 「명성」과 같은 값
       el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),
       el('div', { class: 'modal-actions' }, restart));
@@ -2296,11 +2318,12 @@ const UI = (() => {
 
   // Q104·L22: 파산 창의 계산 한 줄 — js/game.js nextDay 파산 판정과 같은 식: 빚 = 대장 미룬 주급(capBackPay) − 금고, 한도 = Game.bankruptLine()
   //  (전투 판정 max(300, 한 주 단원 주급) · 확률 판정 300). 게임이 끝난 날의 상태 그대로 읽는다 (끝난 뒤에는 바뀌지 않음)
-  function bankruptDebtText() {
-    const s = Game.state, g = goldNum, cap = Game.capBackPay(), debt = cap - s.gold, line = g(Game.bankruptLine());
+  //  UIB2 (Q123 #1): 금고·대장 미룬 주급·한도를 받아 같은 꼴로 적는다 — 「정산 예정」 풀이의 정산 뒤 빚 (Game.paydayForecast capAfter·after·lineAfter)도 이 글을 쓴다
+  function debtText(gold, cap, lineNum) {
+    const g = goldNum, debt = cap - gold, line = g(lineNum);
     if (!cap) return `금고 적자 ${g(debt)}금 = 빚 ${g(debt)}금 (한도 ${line}금)`;
-    return s.gold < 0 ? `금고 적자 ${g(-s.gold)} + 대장 미룬 주급 ${g(cap)} = 빚 ${g(debt)}금 (한도 ${line}금)`
-      : `대장 미룬 주급 ${g(cap)} − 금고 ${g(s.gold)} = 빚 ${g(debt)}금 (한도 ${line}금)`;
+    return gold < 0 ? `금고 적자 ${g(-gold)} + 대장 미룬 주급 ${g(cap)} = 빚 ${g(debt)}금 (한도 ${line}금)`
+      : `대장 미룬 주급 ${g(cap)} − 금고 ${g(gold)} = 빚 ${g(debt)}금 (한도 ${line}금)`;
   }
 
   // ───────── 공통 ─────────
@@ -2369,7 +2392,10 @@ const UI = (() => {
     // 「심사 대기」 (Game.examStatus — 새 규칙 판만): 칸이 좁아(168px) 짧게 적고, 조항·체류는 title 에 모두
     rn.textContent = exam ? `${exam.rank} 심사 대기 ${exam.clauses.filter((c) => c.have >= c.need).length}/${exam.clauses.length}${exam.dwell ? ` · ${exam.dwell}일 뒤` : ''}`
       : next ? `길드 등급 ${next.name}까지 명성 ${next.rep - shown.rep}` : '최고 길드 등급!';
-    rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}` : next ? `다음 길드 등급(${next.name})까지 명성 ${next.rep - shown.rep}` : '';
+    // UIB2 (Q123 #2): 심사는 저절로 본다는 것과 조건·모자란 것이 있는 곳 (용병단 탭 위 — js/ui-tabs.js examBox). 다음 등급이 심사 등급이면 명성이 닿기 전에도
+    const examNext = !exam && next && ri === gateCap && Game.rankPace() && Game.rkT().exam && Game.rkT().exam[next.name];
+    rn.title = exam ? `명성은 ${exam.rank} 등급에 닿았습니다 — 승급 심사 대기. ${exam.rank} 승급 심사: ${exam.clauses.map((c) => `${c.text} — ${c.have}/${c.need}`).join(' · ')}${exam.dwell ? ` · 앞 등급에 오른 뒤 ${exam.dwell}일 더 지나야 심사를 봅니다` : ''}. 심사는 날이 넘어갈 때 저절로 봅니다. 조건과 모자란 것은 용병단 탭 위에 있습니다.`
+      : next ? `다음 길드 등급(${next.name})까지 명성 ${next.rep - shown.rep}${examNext ? `. ${next.name} 등급은 승급 심사도 봅니다 — 조건과 모자란 것은 용병단 탭 위에 있습니다.` : ''}` : '';
     const latest = shown.ticker;
     const tickerEl = $('#ticker');
     const tickerFull = latest ? `[${latest.day}일차] ${Game.guildText(latest.text)}` : '아직 기록된 소식이 없습니다.';
@@ -2504,7 +2530,8 @@ const UI = (() => {
         const questCls = !canDispatch && hasIdle ? 'warn' : snap.dueToday ? 'warn' : snap.missions ? 'info' : '';
         // COST (C): 「지출」은 다음 정산이 지금 상태로 열릴 때 실제로 빠질 금화 (Game.paydayForecast — 그 전에 끝나는 외부 계약은 빼고, 미룬 주급은 넣고,
         // 모자라면 weeklyPayday 순서대로 스태프 → 대기 중 외부 용병단 → 집에 있는 단원이 떠나고 대장 주급은 미룬 뒤의 값). 「필요」는 청구액
-        const F = snap.pay, deficit = F.short || F.staffLeave.length > 0 || F.extLeave.length > 0 || F.mercLeave.length > 0;   // Q104·Q105: 단원 주급은 되고 스태프만 모자라 떠나도 경고 (F.short 는 단원 몫 기준 — 뜻은 그대로)
+        // UIB2 (Q123 #1): 정산 뒤 빚(대장 미룬 주급 − 금고)이 한도를 넘으면 (F.bankrupt — nextDay 파산 판정과 같은 식) 카드도 경고
+        const F = snap.pay, deficit = F.short || F.staffLeave.length > 0 || F.extLeave.length > 0 || F.mercLeave.length > 0 || F.bankrupt;   // Q104·Q105: 단원 주급은 되고 스태프만 모자라 떠나도 경고 (F.short 는 단원 몫 기준 — 뜻은 그대로)
         const g = goldNum, NB = ' ';   // Q100: 금액은 쉼표 표기 · NB: 「1,894금 부족」「9명 떠남」 같은 한 덩어리를 줄바꿈으로 가르지 않는 칸
         // L22: 정산 뒤 금고가 음수면 「금고 적자」 — 파산 판정의 빚은 여기에 대장 미룬 주급을 더한 값이라 같은 말을 쓰지 않는다 (js/game.js bankruptLine)
         const afterText = F.after < 0 ? `금고${NB}적자 ${g(-F.after)}금` : `정산 후 ${g(F.after)}금`;
@@ -2520,10 +2547,18 @@ const UI = (() => {
         const nLeave = F.staffLeave.length + F.mercLeave.length, nExt = F.extLeave.length, lack = Math.max(0, F.need - F.capBack - snap.gold);
         const leaveText = nLeave && nExt ? `${nLeave}명과 외부${NB}${nExt}곳${NB}떠남` : nLeave ? `${nLeave}명${NB}떠남` : nExt ? `외부${NB}${nExt}곳${NB}떠남` : '';
         const deferText = !leaveText && (F.capOwed.length || F.defer.length || F.reBack.length) ? `주급${NB}미룸` : '';
-        const shortParts = [lack ? `${g(lack)}금${NB}부족` : afterText, leaveText || deferText].filter(Boolean);
+        // UIB2 (Q123 #1): 이대로 정산하면 파산이면 둘째 덩어리는 「이대로면 파산」 (떠나는 수는 「?」 풀이의 이름에 — 320 에서 두 덩어리 그대로, Q110)
+        const shortParts = F.bankrupt ? [lack ? `${g(lack)}금${NB}부족` : F.after < 0 ? afterText : `정산${NB}후 ${g(F.after)}금`, `이대로면${NB}파산`]
+          : [lack ? `${g(lack)}금${NB}부족` : afterText, leaveText || deferText].filter(Boolean);
         const paySub = deficit ? shortParts.join(' · ') : `정산${NB}후 ${g(F.after)}금 · 지출${NB}${g(F.deduct)}금`;
         // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 — 그사이 귀환·고용·계약·레벨업(주급 오름)이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
-        const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 귀환·고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다.${deficit ? '' : ` 정산 금화가 모자라면 ${F.staff ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`}`;
+        // UIB2 (Q123 #1): 정산 뒤 대장 미룬 주급·금고·빚·파산 한도 (파산 창과 같은 꼴 debtText). 대장 미룬 주급이 남거나 금고가 적자일 때만
+        const debtAfter = F.capAfter > 0 || F.after < 0
+          ? (F.debtAfter > 0
+            ? ` 정산 뒤 ${debtText(F.after, F.capAfter, F.lineAfter)}${F.capAfter > 0 ? ' — 대장은 떠나지 않아 미룬 주급은 빚으로 셉니다.' : '.'}${F.bankrupt ? ' 빚이 한도를 넘어 그날 길드가 문을 닫습니다.' : ''}`
+            : ` 정산 뒤 대장 미룬 주급 ${g(F.capAfter)}금 · 금고 ${g(F.after)}금 — 빚 없음 (파산 한도 ${g(F.lineAfter)}금).`)
+          : '';
+        const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 귀환·고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다.${deficit ? '' : ` 정산 금화가 모자라면 ${F.staff ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`}${debtAfter}`;
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
@@ -2574,6 +2609,12 @@ const UI = (() => {
     } else if (capBack) {
       chip.textContent = `대장 미룬 주급 ${goldNum(capBack)}`;
       chip.title = `용병대장 ${capNames()}${josa(capNames(), '이', '가')} 정산 날 받지 못한 주급(금화 ${goldNum(capBack)})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 대장은 떠나지 않으며, 그날도 금화가 모자라면 그 몫부터 다시 미룹니다 (그 몫 때문에 단원이 떠나지는 않습니다).`;
+    }
+    // UIB2 (Q123 #1): 대장 미룬 주급이 있으면 지금 빚(대장 미룬 주급 − 금고)과 파산 한도 (nextDay 파산 판정과 같은 식). 칩 글자는 그대로
+    if (capBack) {
+      const debtNow = capBack - s.gold, lineNow = goldNum(Game.bankruptLine());
+      chip.title += debtNow > 0 ? ` 지금 빚 ${goldNum(debtNow)}금 · 파산 한도 ${lineNow}금 — 이 빚이 한도를 넘으면 파산합니다.`
+        : ` 지금은 금고가 대장 미룬 주급 이상이라 빚이 없습니다 (파산 한도 ${lineNow}금).`;
     }
     // Q79: 영입 과제 기한 임박 (남은 3일 이하 · 아직 못 이룸 — Game.capDeadlines). 누르면 접수대의 그 대장 카드로. 창은 띄우지 않는다
     const dl = $('#deadline-chip'), due = s.over || !Game.capDeadlines ? [] : Game.capDeadlines(3);
@@ -3728,7 +3769,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
     openModal, closeModal, confirmBox, openMerc, openTransfer,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };

@@ -3,7 +3,8 @@
 // Serve the output of tools/playtest/build.sh before running this script.
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright');
 const [url='http://127.0.0.1:18123',out='/tmp/q123/run',only]=process.argv.slice(2);
-const K='pixel-guild-save-v4', M='#modal .modal-body', pin='2b686fb44e5190415de33a55ddef1fccfe732ae3';
+const SINGLE_BATTLE_SKIP=['결과 보기 ▶▶','이 전투 건너뛰기 ▶▶'];
+const K='pixel-guild-save-v4', M='#modal .modal-body', pin=process.env.Q123_BUILD_PIN||'2b686fb44e5190415de33a55ddef1fccfe732ae3';
 const dump=(f,s)=>fs.writeFileSync(path.join(out,f),typeof s==='string'?s:JSON.stringify(s,null,2));
 const err=e=>String(e?.stack||e);
 const log=(...a)=>console.log(...a);
@@ -131,7 +132,7 @@ async function drain(o){
  for(let i=0;i<95;i++){
    if(!await m.isVisible()){await p.waitForTimeout(22);if(!await m.isVisible())return; }
    const x=await readModal(o);d.modal.push(x);
-   if(x.btn.some(y=>y[0]==='결과 보기 ▶▶')){
+   if(x.btn.some(y=>SINGLE_BATTLE_SKIP.includes(y[0]))){
      const meta=await p.evaluate(()=>({...window.q123play,rules:!!Battle.last()?.mor}));
      const done=d.viewed.filter(b=>b.complete).length;const key=meta.day+'|'+meta.rid+'|'+meta.live+'|'+x.replay+'|'+x.text.split('\n')[0];
      if((done<25||meta.title?.includes('토벌')||x.q?.final)&&!o.seenBattles.has(key)&&meta.live!=null){
@@ -159,11 +160,11 @@ async function drain(o){
        if(Number(cost)&&z.gold-Number(cost)>z.pay.need*1.35&&!await m.isVisible()){await act(o,a).catch(async e=>{if(!await m.isVisible())throw e;});const now=await read(o);d.management.push([z.day,'지부 개설',z.gold,now.gold,await p.locator('.branch-met').allTextContents()]);}
      }continue;
    }
-   let n=['결과 보기 ▶▶','결과 보기','토벌전 ▶','확인','다음 ▶','다음','계속하기','닫기'].find(k=>x.btn.some(y=>y[0]===k));
+   let n=[...SINGLE_BATTLE_SKIP,'결과 보기','토벌전 ▶','확인','다음 ▶','다음','계속하기','닫기'].find(k=>x.btn.some(y=>y[0]===k));
    n??=x.btn.find(([k])=>/맞이하기|시험을 받|받아들|좋다|도와|수락|시작한다/.test(k))?.[0];
    n??=x.btn.find(([k,t])=>k&&!/^(새 게임|취소|아니오|뒤로|그림 보기|기호 보기|속도|다시 보기|전부|기술|전환점|요약|닫기 전|◀)/.test(k)&&!String(t).includes('tip-q'))?.[0];
    if(!n)throw Error('unhandled report '+JSON.stringify(x).slice(0,2400));
-   if(n==='결과 보기 ▶▶'&&await p.evaluate(()=>!!Battle.last()?.over)){await p.waitForTimeout(210);continue;}
+   if(SINGLE_BATTLE_SKIP.includes(n)&&await p.evaluate(()=>!!Battle.last()?.over)){await p.waitForTimeout(210);continue;}
    try{await act(o,m.getByRole('button',{name:n,exact:true}).first());}catch(e){
     const now=await readModal(o).catch(()=>null);
     if(now&&now.replay===x.replay&&now.title===x.title&&now.btn.some(y=>y[0]===n)&&!(await p.evaluate(()=>!!Battle.last()?.over)))throw e;

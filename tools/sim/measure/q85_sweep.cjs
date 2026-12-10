@@ -25,7 +25,7 @@ async function one(name){
  async function drain(stop){
   for(let i=0;i<40&&await modal.isVisible();i++){
    if(stop&&await stop.isVisible())return;
-   const next=bt(/^(결과 보기 ▶▶|전투 결과 보기|확인|닫기|다음 ▶|계속하기|선택하기|나중에 정하기)$/,body);
+   const next=bt(/^(결과 보기 ▶▶|이 전투 건너뛰기 ▶▶|전투 결과 보기|확인|닫기|다음 ▶|계속하기|선택하기|나중에 정하기)$/,body);
    if(!await next.count())throw Error('Unexpected dialog: '+(await body.innerText()).slice(0,360));
    await tap(next);
   }

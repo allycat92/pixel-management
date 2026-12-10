@@ -33,7 +33,7 @@ fs.mkdirSync(OUT,{recursive:true});
    await modal.getByRole('button',{name:'출격!',exact:true}).click();
    console.log(width,'dispatched');
    await p.locator('#next-day').click();
-   await modal.getByRole('button',{name:'결과 보기 ▶▶',exact:true}).click();
+   await modal.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/}).click();
    console.log(width,'report');
    const one=modal.locator('.report-member canvas.portrait').first();
    await one.waitFor({state:'visible'});

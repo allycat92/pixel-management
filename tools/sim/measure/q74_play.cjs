@@ -88,7 +88,7 @@ const saveFile=`${root}/q74-${tag}-storage.json`;
     });
     maxUnits=Math.max(maxUnits,meta.people);
     const speed=modal.getByRole('button',{name:/^속도 ×/});
-    const skip=modal.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+    const skip=modal.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
     if(total===0||total%32===0||(!full&&meta.people>=20)){await inspect('battle-controls');if(total===0)await shot(`battle-${day}-${total}`);}
     const watch=(full===0&&meta.people>=20);
     if(watch) {

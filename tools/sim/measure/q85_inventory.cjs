@@ -49,7 +49,7 @@ const actionType=(h,l)=>{
   });
   const drain=async()=>{
    for(let j=0;j<25&&await modal.isVisible();j++){
-    const l=bt(/^(확인|닫기|다음 ▶|나중에 정하기|계속하기|결과 보기 ▶▶|모두 건너뛰기)$/,body);
+    const l=bt(/^(확인|닫기|다음 ▶|나중에 정하기|계속하기|결과 보기 ▶▶|이 전투 건너뛰기 ▶▶|모두 건너뛰기)$/,body);
     if(!await go(l))return;
     await p.waitForTimeout(360);
    }

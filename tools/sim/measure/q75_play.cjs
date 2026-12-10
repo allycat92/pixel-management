@@ -113,7 +113,7 @@ const saveFile=`${root}/q75-${tag}-storage.json`;
    }
    if(snap.phase==='replay'){
     const skipAll=modal.getByRole('button',{name:'모두 건너뛰기',exact:true});
-    const skip=modal.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+    const skip=modal.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
     // In a final sequence inspect the gather screen and raid too; individual duels still use native skip.
     const x=await skip.isVisible()?skip:skipAll;
     if(!await x.isVisible())throw Error('No replay result control '+snap.title);

@@ -105,7 +105,7 @@ const saveFile=`${out}/storage.json`;
    });
    day=x.day;
    if(x.text!==seen){append('dialogs',x);seen=x.text;}
-   const skip=modal.getByRole('button',{name:'결과 보기 ▶▶',exact:true});
+   const skip=modal.getByRole('button',{name:/^(?:결과 보기|이 전투 건너뛰기) ▶▶$/});
    if(await skip.isVisible()){
     const r=await p.evaluate(()=>{const r=Game.state.reportSlot?.item;return {id:r?.quest?.id,outcome:r?.outcome,can:!!r?.battle?.spec,title:r?.quest?.title}});
     const loss=['fail','disaster'].includes(r.outcome), key=!captures.has('small')?'small':loss&&!captures.has('loss')?'loss':null;
