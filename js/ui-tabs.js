@@ -168,8 +168,10 @@
             el('span', { class: 'small', text: c.loyalty }))),
         el('div', { class: 'company-status' },
           market ? null : mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
-          market ? null : el('div', { class: `small ${left <= 7 ? 'bad' : 'muted'}`, text: `계약 ${Math.max(0, left)}일 남음` }))),
+          market ? null : el('div', { class: `small ${left <= 7 ? 'bad' : 'muted'}`, text: left > 0 ? `계약 ${left}일 남음` : '계약 만료' }))),
       el('div', { class: 'small muted pad', text: `보상 몫 ${c.share}% · 주간 유지비 ${c.upkeep}${market ? ` · 계약금 ${c.signFee}` : ''} · 전적 ${c.wins}승 ${c.losses}패` }),
+      // COST: 유지비를 실제로 낼 정산일 (계약한 날 뒤 ~ 만료일, 4주 계약이면 4번 — Game.upkeepDays). 만료 뒤 출격 중이면 임무만 마치고 떠난다
+      el('div', { class: 'small muted pad ext-upkeep', text: extUpkeepText(c, market) }),
       el('div', { class: 'company-foot' }, market
         ? extContractFoot(c)
         : [
@@ -183,6 +185,15 @@
               Game.save();
             }) }),
         ]));
+  }
+
+  // COST: 외부 용병단 유지비 일정 한 줄 — 시장은 지금 계약하면, 계약한 용병단은 남은 횟수와 마지막 정산일
+  function extUpkeepText(c, market) {
+    if (market) { const d = Game.upkeepDaysIfSigned(); return `4주 계약 — 유지비 ${d.length}번 (${d.join('·')}일 정산), 계약은 ${Game.state.day + EXT_TERM_DAYS}일까지`; }
+    const d = Game.upkeepDays(c), end = c.contractEnd;
+    if (Game.extExpired(c)) return c.missionId ? '계약 만료 — 지금 임무만 마치고 떠납니다 (유지비 없음, 새 출격 불가)' : '계약 만료 — 오늘 떠납니다';
+    if (!d.length) return `남은 유지비 없음 — ${end}일에 계약이 끝납니다`;
+    return `남은 유지비 ${d.length}번 · 마지막 ${d[d.length - 1]}일 정산 · ${end}일에 계약 끝${c.missionId ? ' (그때 출격 중이면 임무만 마치고 떠남)' : ''}`;
   }
 
   // Q79: 외부 용병단 4주 계약 — 계약하면 다음 정산 예정 지출(Game.paydayTotal: 상단 「정산 예정」과 같은 값 + 이 용병단 유지비. 계약금은 지금 낸다)과 계약 뒤 보유 금화를 같은 자리에.
@@ -231,7 +242,7 @@
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
-        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.weeklyUpkeepTotal()} · 약초 ${s.herbs}` }),
+        el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${Game.weeklyWageTotal()}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${Game.staffWageTotal()}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${Game.backPayTotal()})` : ''} · 유지비 ${Game.paydayUpkeepTotal()} · 약초 ${s.herbs}` }),
         feast, feastWhy, create),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
@@ -651,8 +662,15 @@
       if (m.status === 'injured') { const d = Game.injuryBackDay(m); out.push(`${m.name} 부상${d ? ` — ${d}일차 복귀 예정` : ''}`); }
       else if (m.status === 'quest') out.push(`${m.name} 출격 중`);
     });
-    avail.filter((m) => !auto.includes(m)).forEach((m) => { const d = Game.restBackDay(m); out.push(`${m.name} 탈진${d && d > s.day ? ` — ${d - s.day}일 쉬면 풀림` : ''}`); });
-    return { text, cls: n && !a ? 'warn' : 'muted', tired: a < n, why: out.length ? `빠진 단원: ${out.join(' · ')}` : '' };
+    // Q97-4: 회복까지 남은 날이 같은 탈진 단원이 둘 이상이면 한 줄로 묶고 이름은 그 아래 짧게 (「5명 탈진 · 1일 쉬면 모두 회복」 / 「에단·리코·…」). 하나뿐이면 예전 꼴
+    const groups = new Map();
+    avail.filter((m) => !auto.includes(m)).forEach((m) => { const d = Game.restBackDay(m), k = d && d > s.day ? d - s.day : 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); });
+    const tiredLines = [];
+    groups.forEach((ms, k) => {
+      if (ms.length < 2) { out.push(`${ms[0].name} 탈진${k ? ` — ${k}일 쉬면 풀림` : ''}`); return; }
+      tiredLines.push({ head: `${ms.length}명 탈진${k ? ` · ${k}일 쉬면 모두 회복` : ''}`, names: ms.map((m) => m.name).join('·') });
+    });
+    return { text, cls: n && !a ? 'warn' : 'muted', tired: a < n, why: out.length ? `빠진 단원: ${out.join(' · ')}` : '', tiredLines };
   }
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
@@ -731,7 +749,7 @@
         if (mark) { mark.dataset.fkey = `tipq-${co.id}`; if (single && co !== tabStop) mark.tabIndex = -1; }
         return el('div', { class: `pick ${on ? 'on' : ''} ${disabled ? 'locked' : ''}`,
           role: single ? 'radio' : 'checkbox', 'aria-checked': on ? 'true' : 'false', 'aria-disabled': disabled ? 'true' : null,
-          'aria-labelledby': co.own ? [`${pid}-n`, `${pid}-s`, pick && pick.why ? `${pid}-w` : null, `${pid}-p`].filter(Boolean).join(' ') : null,
+          'aria-labelledby': co.own ? [`${pid}-n`, `${pid}-s`, pick && (pick.why || pick.tiredLines.length) ? `${pid}-w` : null, `${pid}-p`].filter(Boolean).join(' ') : null,
           tabindex: disabled ? '-1' : single ? (co === tabStop ? '0' : '-1') : '0',
           'data-fkey': `co-${co.id}`, 'data-autofocus': co === tabStop || (!single && !disabled && co === comps.find((x) => !lockedOf(x))) ? '' : null,
           onkeydown: (e) => pickKey(e, co),
@@ -744,7 +762,9 @@
               : el('span', { class: 'chip small', text: '외부' })),
             co.own ? el('div', { class: `small ${pick.cls}`, id: `${pid}-s` }, pick.text, ' · ', el('span', { title: UI.h.glossTip('cohesion'), text: `결속도 ${co.cohesion}` }))
               : el('div', { class: `small ${refusal ? 'bad' : 'muted'}`, text: refusal || `${co.size}명 · 충성도 ${co.loyalty} · 몫 ${co.share}%${co.sympathy === c.target && c.target ? ' · 동조 세력 공격(충성도 하락)' : ''}` }),
-            pick && pick.why ? el('div', { class: 'small muted', id: `${pid}-w`, text: pick.why }) : null),
+            pick && (pick.why || pick.tiredLines.length) ? el('div', { class: 'small muted', id: `${pid}-w` },
+              ...pick.tiredLines.map((g) => el('div', { class: 'tired-group' }, el('span', { text: g.head }), el('div', { class: 'tired-names', text: g.names }))),
+              pick.why ? el('div', { text: pick.why }) : null) : null),
           battle ? el('span', { class: 'power', id: `${pid}-p` }, Game.storyHeroMissing(c, [u]) ? storyRequirement(c)
             : [el('span', { class: 'sr-only', text: '출격 전력 ' }), el('b', { text: disabled || empty ? '—' : strengthText([u], c) })])
             : el('b', { class: 'power', id: `${pid}-p` }, el('span', { class: 'sr-only', text: '전력 ' }), disabled || empty ? '—' : String(Game.unitsPower(c, [u]))));
@@ -1251,6 +1271,8 @@
         el('button', { class: 'btn small', type: 'button', onclick: () => UI.nav.province(ri.p) }, '지도에서 보기'),
         // CR (Q95): 막힌 소재지 — 지금 지부를 열 수 있는 영지로 (연락이 닿았거나 지부·본거지가 있으면 없음)
         Game.capRumorAlt(key) ? el('button', { class: 'btn small cap-alt', type: 'button', onclick: () => UI.nav.province(Game.capRumorAlt(key)) }, `${PROVINCES[Game.capRumorAlt(key)].name} 보기 ▶`) : null) : null,
+      // COST · Q97-2: 같은 지역에 지부가 있어도 이 영지에 직접 열어야 하는 까닭 (Game.capRumorNoProxy)
+      ri && Game.capRumorNoProxy(key) ? el('div', { class: 'small muted cap-noproxy', text: Game.capRumorNoProxy(key) }) : null,
       // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
       challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
         `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))

@@ -572,7 +572,7 @@ Object.assign(Game, {
     }
     if (M.rep) gains.push(`명성 +${this.addRep(M.rep)}`);
     this.log(`용병대장 ${C.title} ${m.name}(${this.className(m)}, Lv.${m.level})${josa(m.name, '이', '가')} 길드에 합류했습니다! 용병단을 맡기세요.${gains.length ? ` (합류 보상: ${gains.join(', ')})` : ''}${note ? ` ${note}` : ''}`, 'good');
-    s.pendingReports.push({ special: 'dialog', captain: key, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],
+    s.pendingReports.push({ special: 'dialog', captain: key, capJoin: 1, title: `${C.title} ${C.name} 합류`, lines: [...before, ...C.join],   // capJoin: 마지막 줄에 「용병단에서 배속 ▶」 (js/ui.js)
       foot: `예비 인원으로 대기합니다. 대장 자리가 빈 용병단에 배속하거나, 용병단을 새로 창설하세요.${gains.length ? ` 합류 보상 — ${gains.join(', ')}.` : ''}` });
   },
   // ───────── 스카우팅 판 대장 영입 이벤트 (docs/plans/2026-12-07_scouting_recruit.md §6.4.1, 주인 12-07 답 3) ─────────
@@ -1287,6 +1287,13 @@ Object.assign(Game, {
     if (I.can) return `${I.name} · 지부 없음`;
     return `${I.name} · 아직 지부를 세울 수 없음`;
   },
+  // COST · Q97-2: 소문 영지에 직접 지부를 열 수 있는데 같은 지역에 다른 지부·본거지가 이미 있을 때 — 그 지부로는 왜 닿지 않는지 한 줄 (카드·지도).
+  // 같은 지역 지부는 그 영지가 막혔을 때만, 이웃 지역 지부는 지역 전체가 막혔을 때만 대신한다 (capContact). 해당 없으면 ''
+  capRumorNoProxy(key) {
+    const I = this.capRumorInfo(key);
+    if (!I || I.own || I.blocked || I.contact || !I.can || !this.capRegionBase(PROVINCES[I.p].region)) return '';
+    return `${I.name}에 직접 지부를 열 수 있어 같은 지역(${I.region})의 지부로는 연락이 닿지 않습니다. 같은 지역 지부는 그 영지가 막혔을 때, 이웃 지역 지부는 지역 전체가 막혔을 때만 대신합니다.`;
+  },
   // CR: 지역 전체가 막혔을 때 카드 📍 줄 가운데 (capRumorNear): 이웃 지역 지부로 닿음 / 이웃 지역 지부도 됨 / 이웃 지역도 모두 막혀 본거지로
   capShutText(I) {
     const nb = I.near;
@@ -1306,6 +1313,8 @@ Object.assign(Game, {
           : I.shut ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), ${this.capShutText(I)}`
           : I.blocked ? `소문: ${nm} 이곳에 머문다 — 지금은 지부 불가(${this.capBlockText(I.why)}), 같은 지역 ${I.region}의 지부·본거지도 됨`
           : `소문: ${nm} 이곳에 머문다 — 지부를 열면 ${this.capComeShort(I)}`);
+        const why = this.capRumorNoProxy(k);   // COST · Q97-2: 같은 지역 지부가 있어도 여기에 직접 열어야 하는 까닭
+        if (why) out.push(why);
       } else if (I.blocked && !I.contact && PROVINCES[p].region === PROVINCES[I.p].region && this.canBranch(p)) {
         out.push(`소문: ${nm} 같은 지역 ${I.name}에 머문다 — 그곳이 막혀 있어 이 영지에 지부를 열어도 ${this.capComeShort(I)}`);
       } else if (I.shut && !I.contact && I.near && I.near.regs.includes(PROVINCES[p].region) && this.canBranch(p)) {
