@@ -369,8 +369,9 @@ Object.assign(Game, {
     if (!silent) {
       this.log(`⚔ ${FACTIONS[a].name}${josa(FACTIONS[a].name, '이', '가')} ${FACTIONS[b].name}에 전쟁을 선포했습니다!`, 'world');
       const da = this.doctrine(a);
+      // D52 B1: 결전·전쟁 의뢰는 길드에 일을 맡기는 쪽(willHire)만 올린다 (js/contract.js offerCampaign) — 양쪽 모두를 약속하지 않는다
       s.pendingReports.push({ special: 'news', title: '전쟁 발발', factions: [a, b],
-        text: `「${da.motto}」 — ${FACTIONS[a].name}${josa(FACTIONS[a].name, '이', '가')} ${da.name}의 기치 아래 ${FACTIONS[b].name}에 전쟁을 선포했습니다. 양측 모두 용병을 찾기 시작할 것입니다.` });
+        text: `「${da.motto}」 — ${FACTIONS[a].name}${josa(FACTIONS[a].name, '이', '가')} ${da.name}의 기치 아래 ${FACTIONS[b].name}에 전쟁을 선포했습니다. 길드와 거래하는 세력만 전쟁 의뢰를 낼 수 있습니다.` });
     }
   },
   endWar(a, b, reason) {

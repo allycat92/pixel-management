@@ -2268,7 +2268,7 @@ const UI = (() => {
         el('div', { class: 'report-banner bad disaster', text: '암흑시대' }),
         eventArt('darkness') || el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
         el('p', { text: `${F.name}${josa(F.name, '이', '가')} 대륙의 대부분을 집어삼켰습니다. ${F.leader}의 그림자 아래, 길드의 깃발도 꺾였습니다.` }),
-        el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 최고 명성 ${s.rep}` }),
+        el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),   // D52 A2: 끝난 날의 명성 (아래 게임 오버와 같은 글)
         el('div', { class: 'modal-actions' }, restart));
     }
     if (r.special === 'legend') {
@@ -2289,7 +2289,8 @@ const UI = (() => {
       r.special === 'bankrupt' ? eventArt('bankrupt') : null,
       el('p', { text: msg }),
       r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: bankruptDebtText() }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
-      el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 최고 명성 ${s.rep}` }),
+      // D52 A2: 화면의 값은 최고 기록이 아니라 끝난 날의 명성(s.rep)이다 — 엔딩 줄의 「명성」과 같은 값
+      el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),
       el('div', { class: 'modal-actions' }, restart));
   }
 

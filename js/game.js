@@ -1767,13 +1767,15 @@ const Game = {
       // 전투 모드: 패배 뒤 한 주(graceUntil, js/contract.js)는 주급을 못 받아도 떠나지 않는다 — 급료(이미 미룬 몫 포함)를 m.owed 로 미루고 실망한다.
       // 미룬 급료는 빚이 되지도, 사라지지도 않는다: 다음 정산에 주급과 함께 청구된다 (그때 못 받으면 여느 때처럼 떠난다)
       const grace = s.resolve === 'battle' && s.day <= (s.graceUntil || 0);
+      // D52 A1: 일지의 의욕 괄호는 하한(0)·특성을 거친 실제 변화 (적용 전후 차이). 이미 0 이라 그대로면 괄호를 적지 않는다
+      const moodTag = (mo0, m) => { const d = (m.morale ?? 65) - (mo0 ?? 65); return d ? ` (의욕 ${d > 0 ? '+' : ''}${d})` : ''; };
       const deferred = new Set();
       const defer = (m, w) => { m.owed = w; deferred.add(m); };
       while (s.gold < owed && sorted.length) {
         const m = sorted.shift();
         const w = this.wage(m) + (m.owed || 0);
         owed -= w;
-        if (grace) { defer(m, w); this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다. (의욕 -10)`, 'bad'); }
+        if (grace) { defer(m, w); const mo0 = m.morale; this.changeMorale(m, -10); this.log(`${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했지만, 패배 직후의 유예 주간이라 다음 정산까지 기다리기로 했습니다.${moodTag(mo0, m)}`, 'bad'); }
         else this.removeMerc(m, PAY_LEAVE.merc, 'bad');
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다. 못 받은 주급(이미 미룬 몫 포함)은 단원의 미룬 주급과 똑같이 m.owed 로 남아
@@ -1785,8 +1787,9 @@ const Game = {
         const m = caps.shift(), w = this.wage(m) + (m.owed || 0);
         owed -= reBack.has(m) ? this.wage(m) : w;
         m.owed = w; capOwed.add(m);
+        const mo0 = m.morale;
         this.changeMorale(m, -25);
-        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (의욕 -25)`, 'bad');
+        this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${goldNum(w)})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다.${moodTag(mo0, m)}`, 'bad');
       }
       // 전투 모드의 유예 주간: 출격 중인 단원 몫도 빚 대신 미룬다 (주급이 큰 단원부터)
       if (grace && owed > Math.max(0, s.gold)) {

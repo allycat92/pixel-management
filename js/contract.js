@@ -1134,6 +1134,12 @@ Object.assign(Game, {
     if (c.type === 'battle' && c.campaign) {
       const cp = c.campaign;
       const p = c.province;
+      // D52 C1: 결전으로 영지 주인이 바뀌면 귀환 보고에도 「영지: 옛 주인 → 새 주인」을 적는다 (세계 일지와 같은 사실, 보이기만).
+      // 함락 뒤 다시 매긴 장악도(35)는 전투로 바뀐 값이 아니라 장악도 줄로는 적지 않는다
+      const flip = (to) => {
+        const from = this.owner(p);
+        if (this.transferProvince(p, to) && from !== to) report.notes.push(`${PROVINCES[p].name}: ${FACTIONS[from].name} → ${FACTIONS[to].name}`);
+      };
       if (won && cp.side === 'attack') {
         if (this.owner(p) === c.target && this.atWar(c.issuer, c.target)) {
           // 패권국의 수도는 장악도를 40 이하로 떨어뜨려 둔 뒤에야 결전으로 함락시킬 수 있다
@@ -1143,7 +1149,7 @@ Object.assign(Game, {
           } else if (this.scourgeFull(c.issuer)) {
             this.scourgeHeld(p, c.issuer, report);
           } else {
-            this.transferProvince(p, c.issuer);
+            flip(c.issuer);
             // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
             if (this.totalWarFoe(c.target) && p === CAPITALS[c.target]) this.state.totalWar.guildTook = this.state.day;
             // 전면전 밖의 공략전도 누구의 수도를 언제 누구에게 넘겼는지 적는다 (주인 결정 2026-12-10 「바로 해방」 — 전면전이 열릴 날 이미 잃은 수도가
@@ -1161,7 +1167,7 @@ Object.assign(Game, {
             this.changeControl(p, -CAPITAL_FALL_AT, null, report.control);
             report.notes.push(`${FACTIONS[c.issuer].name}의 수도는 버텼지만 크게 흔들렸습니다. (장악도 ${this.capitalFallAt(p)} 이하에서 결전에 지면 함락)`);
           } else if (this.scourgeFull(c.target)) this.scourgeHeld(p, c.target, report);
-          else this.transferProvince(p, c.target);
+          else flip(c.target);
         }
       }
       else this.changeControl(p, 15, null, report.control);
