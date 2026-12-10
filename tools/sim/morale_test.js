@@ -736,6 +736,20 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   check('report result line: l → 질서 있게 후퇴(남은 지원군은 패주)', morVsMood({ ...base, mkey: gl }, { members: [] }) === '전투 결과: 질서 있게 후퇴(남은 지원군은 패주)' && morVsMood({ ...base, mkey: [] }, { members: [] }) === '전투 결과: 질서 있게 후퇴');
 }
 
+// 30. 기본 켬 (주인 12-10): 덮어쓰기 없는 맥락은 ON 1 — 새 편성에 mr. MOR_KNOBS { ON: 0 }·{ on: 0 } (bot.js {"on":0}, 브라우저 window.MOR_KNOBS) 은 옛 규칙 (끈 판도 계속 시험)
+{
+  const boot = (pre) => { const c = { localStorage: ctx.localStorage, console, Math }; vm.createContext(c); makeScript(['battle.js'], pre).runInContext(c); return c; };
+  const bare = PRELUDE.replace('var MOR_KNOBS = { ON: 1 };\n', '');
+  const d = boot(bare), off = boot(`var MOR_KNOBS = { ON: 0 };\n${bare}`), off2 = boot(`var MOR_KNOBS = { on: 0 };\n${bare}`);
+  const onOf = (c) => vm.runInContext('[Stats.MOR.ON, Morale.on()]', c);
+  check('default: morale on (owner 12-10)', JSON.stringify(onOf(d)) === '[1,true]', onOf(d));
+  check('MOR_KNOBS { ON: 0 } turns it off', JSON.stringify(onOf(off)) === '[0,false]' && JSON.stringify(onOf(off2)) === '[0,false]', [onOf(off), onOf(off2)]);
+  // 새 편성: 켬이면 morPrep 가 mr 을 붙이고, 끔이면 편성 그대로
+  const sp = () => ({ bm: 1, groups: [own([man({ leader: 1 }), man()]), foe([mon('고블린')])] });
+  const pd = vm.runInContext('Game', d).morPrep.call(vm.runInContext('Game', d), sp()), po = vm.runInContext('Game', off).morPrep.call(vm.runInContext('Game', off), sp());
+  check('default muster gets mr, off muster does not', pd.mr === 1 && !!pd.mor && po.mr === undefined && po.mor === undefined, { d: pd.mr, o: po.mr });
+}
+
 // ───────── 봇 게임의 실제 편성·보고서 (--bot) ─────────
 if (process.argv.includes('--bot')) {
   Object.keys(MOR_DEF).forEach((k) => { MOR[k] = MOR_DEF[k]; });
