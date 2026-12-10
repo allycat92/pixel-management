@@ -42,3 +42,5 @@ DATA (owner 2026-12-02: 「초안이나 개편안만 네가 작성하고 데이�
 Rows whose id starts with `D` are data tasks: run the bot/battle sims and measurement scripts the task names (tools/sim/*), in your own scratch copy,
 and report tables + raw numbers + exact commands (seeds, env vars) in gpt-qa.md. You may add measurement scripts only under tools/sim/measure/ on agent/gpt-qa
 if the task says so; never change game code for a D row. Numbers must be reproducible from the commands you list.
+
+QA 진입 (12-10, Q116): `?scout=1` 과 「시험」 단추는 **시험판에서만** 듣는다 — `sh tools/playtest/build.sh <dir>` 로 만든 폴더를 띄워야 js/playtest.js 가 들어가 새 규칙(유닛 개성화·속도)과 `?scout=1` 이 켜진다. 저장소의 index.html 을 그대로 띄우면 기본 규칙 판이라 `?scout=1` 이 무시된다(의도). 저장소 index.html 로 스카우팅 판을 열려면 불러오기 전에 `window.UNIT_KNOBS = window.PACE_KNOBS = window.SCOUT_KNOBS = {on:true}` 를 넣는다.
