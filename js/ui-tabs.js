@@ -1270,7 +1270,9 @@
       extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
     return el('div', { class: 'seal-gate exam-box small' },
       el('div', { class: 'chips' }, el('span', { class: `chip ${met === all ? 'good' : 'warn'}`, title: `${ex.rank} 승급 심사: ${ex.text}` }, `${ex.rank} 승급 심사: 조건 ${met}/${all}`)),
-      el('div', { class: 'exam-lead', text: waiting ? `명성은 ${ex.rank} 등급에 닿았습니다. 아래 조건을 갖춘 채 다음 날로 넘어가면 저절로 오릅니다.`
+      // 검수 (UIB2): 체류가 2일 이상 남았으면 다음 날 바로 오르지 않는다 — 그때는 「아래 날수가 지나면」 (체류 1일이면 다음 날 심사라 첫 글 그대로)
+      el('div', { class: 'exam-lead', text: waiting ? (ex.dwell > 1 ? `명성은 ${ex.rank} 등급에 닿았습니다. 아래 날수가 지나면 심사를 보고, 그때 조건을 갖추고 있으면 저절로 오릅니다.`
+        : `명성은 ${ex.rank} 등급에 닿았습니다. 아래 조건을 갖춘 채 다음 날로 넘어가면 저절로 오릅니다.`)
         : `${ex.rank} 등급에는 명성과 승급 심사가 모두 필요합니다. 심사는 따로 신청하지 않고 날이 넘어갈 때 저절로 보며, 한 번 통과하면 대원이 떠나도 그대로입니다.` }),
       ex.dwell ? el('div', { class: 'exam-dwell', text: `앞 등급에 오른 뒤 ${ex.dwell}일 더 지나야 심사를 봅니다.` }) : null,
       el('ul', { class: 'seal-checklist' }, E.map((cl, i) => {

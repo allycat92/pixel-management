@@ -850,7 +850,7 @@ const UI = (() => {
       return [el('p', { class: 'small muted', text: `계약 뒤 금고 ${g(left)}금 · 다음 정산(${Game.daysToPayday()}일 뒤) 실제 지출 ${g(after.deduct)}금 · 정산 뒤 ${after.after < 0 ? `금고 적자 ${g(-after.after)}금` : `${g(after.after)}금`} (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`})` }),
         fresh.length ? el('p', { class: 'small bad', text: `이 고용으로 다음 정산에 새로 떠남: ${fresh.join(' · ')}` }) : null,
         // UIB2 (Q123 #1): 이 고용으로 정산 뒤 빚이 한도를 넘게 될 때만 (Game.paydayForecast bankrupt — 파산 판정과 같은 식)
-        after.bankrupt && !before.bankrupt ? el('p', { class: 'small bad pay-ruin', text: '이 고용 뒤 다음 정산에서 빚이 한도를 넘어 파산합니다 (지금 기준).' }) : null];
+        after.bankrupt && !before.bankrupt ? el('p', { class: 'small bad pay-ruin', text: `이 고용 뒤 다음 정산에서 빚이 한도를 넘어 파산합니다 (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`}).` }) : null];
     };
     const wageText = wr.lo === wr.hi ? `${wr.lo}` : `${wr.lo}–${wr.hi}`;
     // 띠 끝이 지금 사람 등급 이하면 바꿔도 나아지지 않는다: 단추를 보통 단추로, 교체 줄에 한마디 (배지에서도 빠짐 — Game.staffCardUp)
@@ -1272,11 +1272,13 @@ const UI = (() => {
       el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
         el('button', { class: 'btn primary guard', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
   }
-  // UIB2 (Q123 #10): 「모두 건너뛰기」와 함께 나올 때만 이 전투의 단추를 「이 전투 결과 ▶▶」로 (전투 하나뿐이면 「결과 보기 ▶▶」 그대로 — js/battle.js)
+  // UIB2 (Q123 #10): 「모두 건너뛰기」와 함께 나올 때 — 뒤에 전투가 더 남았으면 이 전투의 단추를 「이 전투 건너뛰기 ▶▶」로.
+  // 이 단추는 이 전투의 결과를 보여 주지 않고 곧바로 다음 전투(결전은 다음 단계)를 연다 (검수: 「이 전투 결과」는 틀린 말).
+  // 마지막 전투는 이 단추가 결과 보고로 가므로 「결과 보기 ▶▶」 그대로 (전투 하나뿐일 때도 그대로 — js/battle.js)
   const SKIP_ALL_TIP = '오늘 남은 전투 연출을 모두 건너뛰고 결과 보고로 갑니다';
-  function skipPairFoot(foot, onSkipAll, tip) {
+  function skipPairFoot(foot, onSkipAll, tip, last) {
     const one = [...foot.querySelectorAll('button')].find((b) => b.textContent === '결과 보기 ▶▶');
-    if (one) one.textContent = '이 전투 결과 ▶▶';
+    if (one && !last) one.textContent = '이 전투 건너뛰기 ▶▶';
     foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', title: tip, onclick: onSkipAll }));
   }
   // parts 의 i 번째부터 차례로 본다. onStep(i): 단계를 열 때, alive(): 아직 이 창의 것인지 (다른 보고서로 넘어갔으면 멈춘다)
@@ -1299,7 +1301,7 @@ const UI = (() => {
     const say = finalPartSay(r, p);
     if (say) head.after(el('div', { class: 'small battle-say', text: say }));
     const foot = battle.querySelector('.modal-actions');
-    if (foot && skipAll) skipPairFoot(foot, skipAll, '남은 결전 연출을 모두 건너뛰고 결과 보고로 갑니다');
+    if (foot && skipAll) skipPairFoot(foot, skipAll, '남은 결전 연출을 모두 건너뛰고 결과 보고로 갑니다', i === parts.length - 1);
     openModal(battle, true);
     renderTop();
   }
@@ -1918,9 +1920,9 @@ const UI = (() => {
     if (!returnBattleHead(battle, r, i, items.length)) { markRet(slot, 'noReplay', i); return; }
     const foot = battle.querySelector('.modal-actions');
     // 건너뛴 전투도 보고 창의 「전투 보기」로 다시 볼 수 있다
-    // UIB2 (Q123 #10): 같은 날 여러 귀환일 때만 두 단추가 함께 — 이 전투만 / 남은 전투 모두
+    // UIB2 (Q123 #10): 같은 날 여러 귀환일 때 — 이 전투만 건너뛰기(마지막이면 결과 보기) / 남은 전투 모두
     if (foot) {
-      if (items.length > 1) skipPairFoot(foot, () => { Battle.stop(); if (alive()) onEnd(); }, SKIP_ALL_TIP);
+      if (items.length > 1) skipPairFoot(foot, () => { Battle.stop(); if (alive()) onEnd(); }, SKIP_ALL_TIP, i === items.length - 1);
       else foot.append(el('button', { class: 'btn small', text: '모두 건너뛰기', onclick: () => { Battle.stop(); if (alive()) onEnd(); } }));
     }
     openModal(battle, true);
@@ -2612,7 +2614,7 @@ const UI = (() => {
     if (capBack) {
       const debtNow = capBack - s.gold, lineNow = goldNum(Game.bankruptLine());
       chip.title += debtNow > 0 ? ` 지금 빚 ${goldNum(debtNow)}금 · 파산 한도 ${lineNow}금 — 이 빚이 한도를 넘으면 파산합니다.`
-        : ` 지금은 금고가 더 많아 빚이 없습니다 (파산 한도 ${lineNow}금).`;
+        : ` 지금은 금고가 대장 미룬 주급 이상이라 빚이 없습니다 (파산 한도 ${lineNow}금).`;
     }
     // Q79: 영입 과제 기한 임박 (남은 3일 이하 · 아직 못 이룸 — Game.capDeadlines). 누르면 접수대의 그 대장 카드로. 창은 띄우지 않는다
     const dl = $('#deadline-chip'), due = s.over || !Game.capDeadlines ? [] : Game.capDeadlines(3);
