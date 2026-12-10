@@ -1566,19 +1566,26 @@ const Game = {
     // COST: 오늘 유지비를 낼 외부 용병단만 (계약한 날 뒤 ~ 만료일의 정산, 계약한 주 수까지 — js/company.js upkeepDue)
     const dueCos = this.extCompanies().filter((c) => this.upkeepDue(c, s.day));
     const upkeep = dueCos.reduce((a, c) => a + c.upkeep, 0);
-    // 전투 모드의 유예 주간에 미룬 급료(m.owed)는 다음 정산에 함께 갚는다 (검증 2번: 미루는 것이지 탕감이 아니다). 'roll' 에는 m.owed 가 없다 (0)
+    // 미룬 급료(m.owed)는 다음 정산에 함께 갚는다 (검증 2번: 미루는 것이지 탕감이 아니다) — 전투 모드 유예 주간의 단원 몫과, 두 모드 모두 대장이 못 받은 몫 (COST)
     const back = this.backPayTotal();
     const total = wages + upkeep + back;
-    // (P1.5) 스태프 주급이 먼저: 금화 − total 로 주고 못 받은 스태프는 빚 없이 떠난다 (js/scout.js staffPayday). 대원 분기는 그대로
-    if (s.staff) this.staffPayday(total);
-    if (s.gold >= total) {
-      s.gold -= total;
-      s.mercs.forEach((m) => { this.changeMorale(m, 3); delete m.owed; });
+    // COST 재검: 대장의 미룬 주급은 다른 몫을 모두 낼 수 있을 때만 낸다. 모자라면 그 몫부터 다시 미루고(capBackDefer), 그 몫 때문에
+    // 스태프·외부 용병단·단원이 떠나지는 않는다 — 대장 몫이 없던 때의 정산 순서는 그대로
+    const capBack = this.capBackPay();
+    // (P1.5) 스태프 주급이 먼저: 금화 − 단원 몫(대장의 미룬 주급 빼고)으로 주고 못 받은 스태프는 빚 없이 떠난다 (js/scout.js staffPayday). 대원 분기는 그대로
+    if (s.staff) this.staffPayday(total - capBack);
+    const reBack = new Set(this.capBackDefer(s.gold, total));
+    const reBackSum = [...reBack].reduce((a, m) => a + m.owed, 0), pay = total - reBackSum;
+    const reBackLog = (m) => this.log(`용병대장 ${m.name}의 미룬 주급(금화 ${m.owed})은 이번에도 낼 금화가 모자라 다음 정산으로 넘겼습니다.`, 'bad');
+    if (s.gold >= pay) {
+      s.gold -= pay;
+      s.mercs.forEach((m) => { if (reBack.has(m)) return; this.changeMorale(m, 3); delete m.owed; });
       if (s.staff) this.staffWeekly();   // (P2) 관리인: 집에 있는 단원 사기 +1/+2/+3 (주급을 다 받은 정산만)
-      this.log(`주간 정산: 단원 주급 ${wages}, 외부 용병단 유지비 ${upkeep} 지급.${back ? ` 미룬 주급 ${back}도 갚았습니다.` : ''}`);
+      this.log(`주간 정산: 단원 주급 ${wages}, 외부 용병단 유지비 ${upkeep} 지급.${back - reBackSum ? ` 미룬 주급 ${back - reBackSum}도 갚았습니다.` : ''}`);
+      reBack.forEach(reBackLog);
     } else {
       // 돈이 모자라면 계약 용병단부터 떠나고, 대기 중인 단원도 떠난다. 남은 금액은 빚.
-      let owed = total;
+      let owed = pay;
       dueCos.filter((c) => !c.missionId).forEach((c) => {
         if (s.gold >= owed) return;
         owed -= c.upkeep;
@@ -1599,11 +1606,12 @@ const Game = {
       }
       // 대장은 떠나지 않는 대신 급료를 미루고 크게 실망한다. 못 받은 주급(이미 미룬 몫 포함)은 단원의 미룬 주급과 똑같이 m.owed 로 남아
       // 다음 정산에 그 주 주급과 함께 청구된다 (COST · D40: 예전에는 미룬다고 적고 실제로는 없어졌다). 그날 빚으로 함께 빼지는 않는다
+      // (이미 다시 미룬 대장은 그 주 주급만 owed 에서 빠진다 — 미룬 몫은 위에서 뺐다)
       const caps = s.mercs.filter((m) => this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
       const capOwed = new Set();
       while (s.gold < owed && caps.length) {
         const m = caps.shift(), w = this.wage(m) + (m.owed || 0);
-        owed -= w;
+        owed -= reBack.has(m) ? this.wage(m) : w;
         m.owed = w; capOwed.add(m);
         this.changeMorale(m, -25);
         this.log(`용병대장 ${m.name}${josa(m.name, '이', '가')} 주급(금화 ${w})을 받지 못했습니다. 떠나지는 않았지만 몹시 실망했습니다. 못 받은 주급은 다음 정산에 함께 냅니다. (사기 -25)`, 'bad');
@@ -1618,7 +1626,8 @@ const Game = {
       // next: 다음 정산 날, nextGrace: 그 정산도 유예 주간 안인가 (패배한 날이 정산 날이면 유예 한 주가 정산 두 번을 덮는다)
       if (deferred.size) s.pendingReports.push({ special: 'grace', until: s.graceUntil, owed: [...deferred].reduce((a, m) => a + m.owed, 0), names: [...deferred].map((m) => m.name),
         next: s.day + 7, nextGrace: s.day + 7 <= s.graceUntil });
-      s.mercs.forEach((m) => { if (!deferred.has(m) && !capOwed.has(m)) delete m.owed; });   // 받은 단원(또는 빚으로 받은 단원)의 미룬 몫은 끝났다
+      reBack.forEach((m) => { if (!capOwed.has(m)) reBackLog(m); });
+      s.mercs.forEach((m) => { if (!deferred.has(m) && !capOwed.has(m) && !reBack.has(m)) delete m.owed; });   // 받은 단원(또는 빚으로 받은 단원)의 미룬 몫은 끝났다
       s.gold -= owed;
       this.log(`주간 정산: 금화 ${owed} 지급.${s.gold < 0 ? ' 길드가 빚을 지고 있습니다!' : ''}`, s.gold < 0 ? 'bad' : '');
     }
@@ -1639,7 +1648,15 @@ const Game = {
   },
 
   weeklyWageTotal() { return this.state.mercs.reduce((sum, m) => sum + this.wage(m), 0); },
-  backPayTotal() { return this.state.mercs.reduce((sum, m) => sum + (m.owed || 0), 0); },   // 유예 주간에 미룬 급료 (전투 모드)
+  backPayTotal() { return this.state.mercs.reduce((sum, m) => sum + (m.owed || 0), 0); },   // 미룬 급료: 유예 주간의 단원 몫 (전투 모드) + 대장이 못 받은 몫 (COST)
+  capBackPay() { return this.state.mercs.reduce((sum, m) => sum + (this.isCaptain(m) ? m.owed || 0 : 0), 0); },   // 그중 대장 몫 (모자라면 먼저 다시 미룬다)
+  memberBackPay() { return this.backPayTotal() - this.capBackPay(); },   // 그중 일반 단원 몫 (다음 정산에 못 받으면 떠난다 — 유예 주간 밖)
+  // COST 재검: 정산 날 금화 gold 로 청구 need 를 다 못 내면 다시 미룰 대장 (미룬 몫이 큰 대장부터, 모자람이 메워질 때까지). weeklyPayday · paydayForecast 가 같이 쓴다
+  capBackDefer(gold, need) {
+    const out = [], list = this.state.mercs.filter((m) => this.isCaptain(m) && m.owed > 0).sort((a, b) => b.owed - a.owed || this.wage(b) - this.wage(a));
+    while (gold < need && list.length) { const m = list.shift(); need -= m.owed; out.push(m); }
+    return out;
+  },
   // 다음 정산에 낼 돈 (주급 + 유지비 + 미룬 급료, (P1.5) + 스태프 주급 — s.staff 판만). 빚 문턱(weeklyWageTotal)은 그대로
   // 유지비는 그 정산에 실제로 낼 외부 용병단만 (COST: 그 전에 계약이 끝나는 용병단은 빼고 — paydayUpkeepTotal)
   paydayTotal() { return this.memberPaydayTotal() + (this.state.staff ? this.staffWageTotal() : 0); },
@@ -1648,6 +1665,7 @@ const Game = {
   // COST (C): 다음 정산이 지금 상태 그대로 열리면 실제로 빠질 금화 — weeklyPayday 의 순서를 그대로 따라 읽기만 한다 (상태·난수를 건드리지 않음).
   //   need: 청구액 (paydayTotal) · deduct: 실제 차감액 (모자라면 떠나는 스태프·외부 용병단·단원 몫과 미룬 대장 주급을 뺀 값, 빚이 되는 몫 포함) · after: 정산 뒤 금화.
   //   staffLeave · extLeave · mercLeave: 떠날 이름 (스태프 → 대기 중 외부 용병단 → 집에 있는 일반 단원 주급 높은 순), capOwed · defer: 다음 정산으로 미뤄질 대장 · 단원 (유예 주간).
+  //   reBack · reBackSum: 금화가 모자라 이번에도 다시 미룰 대장의 미룬 주급 (capBackDefer — 맨 먼저 미루므로 그 몫 때문에 떠나는 이는 없다).
   //   정산 날까지 귀환·사건·고용·레벨업이 있으면 그날 값은 달라진다 (지금 기준). tools/sim/costs_test.js 가 실제 정산과 견준다
   //   gold0: 견줄 금화 (화면은 아직 보지 않은 보고서 몫을 뺀 금화를 준다 — js/ui.js shownTop)
   paydayForecast(payDay = this.nextPaydayDay(), gold0 = this.state.gold) {
@@ -1656,11 +1674,11 @@ const Game = {
     const dueCos = this.extCompanies().filter((c) => this.upkeepDue(c, payDay));
     const upkeep = dueCos.reduce((a, c) => a + c.upkeep, 0), total = wages + upkeep + back;
     const f = { payDay, wages, upkeep, back, staff: 0, need: total, deduct: 0, after: gold0, short: false,
-      staffLeave: [], extLeave: [], mercLeave: [], capOwed: [], defer: [] };
+      staffLeave: [], extLeave: [], mercLeave: [], capOwed: [], defer: [], reBack: [], reBackSum: 0 };
     let gold = gold0, staffPaid = 0;
-    if (s.staff) {   // staffPayday 와 같은 순서: 금화 − 단원 몫으로 주급 큰 스태프부터, 못 받으면 떠남
+    if (s.staff) {   // staffPayday 와 같은 순서: 금화 − 단원 몫(대장의 미룬 주급 빼고)으로 주급 큰 스태프부터, 못 받으면 떠남
       const order = Object.keys(STAFF_ROLES), list = Object.keys(s.staff).sort((a, b) => s.staff[b].wage - s.staff[a].wage || order.indexOf(a) - order.indexOf(b));
-      let avail = gold - total;
+      let avail = gold - (total - this.capBackPay());
       list.forEach((k) => {
         const p = s.staff[k];
         f.staff += p.wage;
@@ -1669,9 +1687,13 @@ const Game = {
       f.need += f.staff;
       gold -= staffPaid;
     }
-    if (gold >= total) { f.deduct = staffPaid + total; f.after = gold0 - f.deduct; return f; }
+    // 대장의 미룬 주급은 모자라면 먼저 다시 미룬다 (reBack — 그 몫 때문에 아무도 떠나지 않음)
+    const reBack = new Set(this.capBackDefer(gold, total));
+    reBack.forEach((m) => { f.reBack.push(m.name); f.reBackSum += m.owed; });
+    const pay = total - f.reBackSum;
+    if (gold >= pay) { f.deduct = staffPaid + pay; f.after = gold0 - f.deduct; return f; }
     f.short = true;
-    let owed = total;
+    let owed = pay;
     dueCos.filter((c) => !c.missionId).forEach((c) => { if (gold >= owed) return; owed -= c.upkeep; f.extLeave.push(c.name); });
     const grace = s.resolve === 'battle' && payDay <= (s.graceUntil || 0);
     const sorted = s.mercs.filter((m) => m.status !== 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
@@ -1681,7 +1703,7 @@ const Game = {
       (grace ? f.defer : f.mercLeave).push(m.name);
     }
     const caps = s.mercs.filter((m) => this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
-    while (gold < owed && caps.length) { const m = caps.shift(); owed -= this.wage(m) + (m.owed || 0); f.capOwed.push(m.name); }
+    while (gold < owed && caps.length) { const m = caps.shift(); owed -= this.wage(m) + (reBack.has(m) ? 0 : m.owed || 0); f.capOwed.push(m.name); }
     if (grace && owed > Math.max(0, gold)) {
       const away = s.mercs.filter((m) => m.status === 'quest' && !this.isCaptain(m)).sort((a, b) => this.wage(b) - this.wage(a));
       while (owed > Math.max(0, gold) && away.length) { const m = away.shift(); owed -= this.wage(m) + (m.owed || 0); f.defer.push(m.name); }
@@ -1696,13 +1718,15 @@ const Game = {
   graceShown() {
     const s = this.state;
     if (s.resolve !== 'battle' || this.nextPaydayDay() > (s.graceUntil || 0)) return 0;
-    return this.backPayTotal() > 0 || s.gold < this.memberPaydayTotal() ? s.graceUntil : 0;
+    // 대장의 미룬 주급은 모자라면 먼저 다시 미루므로 (capBackDefer) 단원이 떠나느냐에는 들지 않는다 — 단원 몫만 본다 (COST 재검)
+    return this.memberBackPay() > 0 || s.gold < this.memberPaydayTotal() - this.capBackPay() ? s.graceUntil : 0;
   },
-  // 미룬 급료가 남았는데 다음 정산이 유예 주간 밖일 때 그 금액 (상단 막대: 그 정산에 못 내면 단원이 떠난다), 아니면 0
+  // 단원의 미룬 급료가 남았는데 다음 정산이 유예 주간 밖일 때 그 금액 (상단 막대: 그 정산에 못 내면 단원이 떠난다), 아니면 0.
+  // 대장의 미룬 주급은 넣지 않는다 — 대장은 떠나지 않으므로 따로 (capBackPay, js/ui.js 「대장 미룬 주급」)
   backPayShown() {
     const s = this.state;
     if (s.resolve !== 'battle' || this.graceShown()) return 0;
-    return this.backPayTotal();
+    return this.memberBackPay();
   },
 
   // ───────── 귀환까지 넘기기 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다, Q16) ─────────

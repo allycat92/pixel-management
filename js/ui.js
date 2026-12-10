@@ -1855,12 +1855,14 @@ const UI = (() => {
     // CR: 대장 소문 대화 「소문 — <칭호> <이름>」 (js/captains.js capRumorFound): 마지막 줄에서 「지도에서 <지방> 보기 ▶」 (칸은 「확인」과 똑같이 비우고 지도 탭의 그 영지로)
     const rumorLoc = !capPhase && r.special === 'dialog' && r.captain && /^소문 — /.test(r.title || '') && ((Game.state.captains || {})[r.captain] || {}).loc;
     // COST · Q97-3: 대장 합류 대화 (r.capJoin — js/captains.js captainJoin): 마지막 줄에서 「용병단에서 배속 ▶」 (용병단 탭 예비 인원). 대장 자리가 빈 직속도 없고
-    // 사무실 자리도 다 찼으면 「사무실 자리가 모자람 — 시설 탭 ▶」. 역할은 바꾸지 않는다 — 길만 잇는다
+    // 사무실 자리도 다 찼으면 「사무실 자리가 모자람 — 시설 탭 ▶」(시설 탭의 사무실 줄로 — js/ui-tabs.js 안내 줄과 같은 자리). 사무실이 이미 끝 단계면
+    // 시설 탭에서 할 일이 없으므로 「용병단 탭에서 대장 바꾸기 ▶」(예비 인원 — 대장을 바꾸거나 예비로 둔다). 역할은 바꾸지 않는다 — 길만 잇는다
     const joinRoom = r.capJoin && (Game.ownCompanies().some((co) => !Game.captainOf(co)) || Game.ownCompanies().length < Game.maxCompanies());
+    const joinBuild = r.capJoin && !joinRoom && Game.state.facilities.barracks < FACILITIES.barracks.max;
     const toCaptains = capPhase ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.captains(capPhase.key); } }, '접수대에서 대장 보기 ▶')
       : rumorLoc && PROVINCES[rumorLoc] ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); nav.province(rumorLoc); } }, `지도에서 ${PROVINCES[rumorLoc].name} 보기 ▶`)
-      : r.capJoin ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); if (joinRoom) nav.jump('companies', ['#reserve-head']); else nav.jump('facilities', []); } },
-        joinRoom ? '용병단에서 배속 ▶' : '사무실 자리가 모자람 — 시설 탭 ▶') : null;
+      : r.capJoin ? el('button', { class: 'btn guard', hidden: '', onclick: () => { done(); if (joinBuild) nav.jump('facilities', ['.facility[data-fac="barracks"]']); else nav.jump('companies', ['#reserve-head']); } },
+        joinRoom ? '용병단에서 배속 ▶' : joinBuild ? '사무실 자리가 모자람 — 시설 탭 ▶' : '용병단 탭에서 대장 바꾸기 ▶') : null;
 
     function show() {
       const [who, raw] = lines[line];
@@ -2278,15 +2280,19 @@ const UI = (() => {
         // COST (C): 「지출」은 다음 정산이 지금 상태로 열릴 때 실제로 빠질 금화 (Game.paydayForecast — 그 전에 끝나는 외부 계약은 빼고, 미룬 주급은 넣고,
         // 모자라면 weeklyPayday 순서대로 스태프 → 대기 중 외부 용병단 → 집에 있는 단원이 떠나고 대장 주급은 미룬 뒤의 값). 「필요」는 청구액
         const F = snap.pay, deficit = F.short;
-        const who = (names, unit) => (names.length ? `${names.length}${unit}` : '');
-        const leaves = [who(F.staffLeave, '명') && `스태프 ${who(F.staffLeave, '명')}`, who(F.extLeave, '곳') && `외부 ${who(F.extLeave, '곳')}`, who(F.mercLeave, '명') && `단원 ${who(F.mercLeave, '명')}`].filter(Boolean);
-        const shortParts = [leaves.length ? `${leaves.join('·')} 떠남` : '', F.capOwed.length || F.defer.length ? '주급 미룸' : ''].filter(Boolean);
         const afterText = F.after < 0 ? `빚 ${-F.after}금` : `정산 후 ${F.after}금`;
+        const reBackText = F.reBack.length ? ` · 대장 ${F.reBack.join('·')}의 미룬 주급 ${F.reBackSum}금은 다시 미룸` : '';
         const payFull = deficit
-          ? `필요 ${F.need}금 중 실제 지출 ${F.deduct}금 · ${afterText}${F.staffLeave.length ? ` · 떠남: 스태프 ${F.staffLeave.join('·')}` : ''}${F.extLeave.length ? ` · 떠남: 외부 ${F.extLeave.map((n) => `「${n}」`).join('·')}` : ''}${F.mercLeave.length ? ` · 떠남: 단원 ${F.mercLeave.join('·')}` : ''}${F.capOwed.length ? ` · 대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룸` : ''}${F.defer.length ? ` · ${F.defer.join('·')} 주급은 다음 정산으로 미룸(유예 주간)` : ''}`
-          : `예정 지출 ${F.deduct}금${F.staff ? ` (스태프 ${F.staff})` : ''}${F.back ? ` (미룬 주급 ${F.back} 포함)` : ''} · 정산 후 ${F.after}금 남음`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
-        // 넉넉할 때 아랫줄은 남는 금화를 앞에 두고 짧게 (Q96 재검: 스태프 몫까지 붙이면 320·390 두 줄과 1280 한 줄에서 「남음」이 잘렸다) — 스태프 몫은 「?」 풍선·제목에
-        const paySub = deficit ? `지출 ${F.deduct}금${shortParts.length ? ` · ${shortParts.join(' · ')}` : ''} · ${afterText}` : `정산 후 ${F.after}금 남음 · 지출 ${F.deduct}금`;
+          ? `필요 ${F.need}금 중 실제 지출 ${F.deduct}금 · ${afterText}${F.staffLeave.length ? ` · 떠남: 스태프 ${F.staffLeave.join('·')}` : ''}${F.extLeave.length ? ` · 떠남: 외부 ${F.extLeave.map((n) => `「${n}」`).join('·')}` : ''}${F.mercLeave.length ? ` · 떠남: 단원 ${F.mercLeave.join('·')}` : ''}${reBackText}${F.capOwed.length ? ` · 대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룸` : ''}${F.defer.length ? ` · ${F.defer.join('·')} 주급은 다음 정산으로 미룸(유예 주간)` : ''}`
+          : `예정 지출 ${F.deduct}금${F.staff ? ` (스태프 ${F.staff})` : ''}${F.back - F.reBackSum ? ` (미룬 주급 ${F.back - F.reBackSum} 포함)` : ''} · 정산 후 ${F.after}금 남음${reBackText}`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
+        // 넉넉할 때 아랫줄은 남는 금화를 앞에 두고 짧게 (Q96 재검: 스태프 몫까지 붙이면 320·390 두 줄과 1280 한 줄에서 「남음」이 잘렸다) — 스태프 몫은 「?」 풍선·제목에.
+        // 모자랄 때도 같은 까닭으로 정산 뒤 금화(또는 빚) → 떠나는 수 → 모자란 금액 순 (COST 재검: 「지출 0금 · 외부 1곳·단원 6명 떠남 · …」은 1280 한 줄·390 두 줄에서 「정산 후」가 잘렸다).
+        // 떠나는 이가 있으면 「주급 미룸」은 풍선에만 (줄이 잘려도 앞의 둘은 보이게). 실제 지출·필요 금액·이름은 「?」 풍선에
+        const nLeave = F.staffLeave.length + F.mercLeave.length, nExt = F.extLeave.length, lack = Math.max(0, F.need - snap.gold);
+        const leaveText = nLeave && nExt ? `${nLeave}명과 외부 ${nExt}곳 떠남` : nLeave ? `${nLeave}명 떠남` : nExt ? `외부 ${nExt}곳 떠남` : '';
+        const deferText = !leaveText && (F.capOwed.length || F.defer.length || F.reBack.length) ? '주급 미룸' : '';
+        const shortParts = [afterText, leaveText || deferText, lack ? `${lack}금 부족` : ''].filter(Boolean);
+        const paySub = deficit ? shortParts.join(' · ') : `정산 후 ${F.after}금 남음 · 지출 ${F.deduct}금`;
         // Q79: 예정 지출은 지금 단원·외부 용병단·미룬 주급으로 잰 추정 — 그사이 귀환·고용·계약·레벨업(주급 오름)이 있으면 바뀐다. 모자라면 파산 전에도 떠난다 (weeklyPayday)
         const payTip = `${payFull} — 지금 기준 추정입니다. 정산 날까지 귀환·고용·외부 용병단 계약·레벨업(주급 오름)이 있으면 바뀝니다.${deficit ? '' : ` 정산 금화가 모자라면 ${F.staff ? '스태프·' : ''}외부 용병단·단원이 떠날 수 있습니다.`}`;
         hudGrid.replaceChildren(
@@ -2324,15 +2330,21 @@ const UI = (() => {
       : '보낼 수 있는 용병단이 없을 때: 귀환·소식·정산·새 특별 의뢰가 있을 때까지 날짜를 넘깁니다';
     // 유예 주간 표시 (전투 모드, 미룬 급료가 있거나 다음 정산에 돈이 모자랄 때). 아직 보지 않은 의뢰 보고서가 있으면 숨긴다 — 패배를 미리 알리지 않게
     // 유예는 정산 날에만 작용하므로 다음 정산이 유예 주간 안일 때만 「유예」. 그 뒤에도 미룬 급료가 남았으면 「미룬 급료」로 바꿔 경고한다 (그 정산에 못 내면 떠난다)
-    const graceTo = unseenQuest ? 0 : Game.graceShown(), back = unseenQuest ? 0 : Game.backPayShown();
+    // COST 재검: 대장이 못 받은 주급(Game.capBackPay — 두 모드 모두)은 따로 「대장 미룬 주급」. 대장은 떠나지 않고, 모자라면 그 몫부터 다시 미룬다 (js/game.js capBackDefer)
+    const graceTo = unseenQuest ? 0 : Game.graceShown(), back = unseenQuest ? 0 : Game.backPayShown(), capBack = unseenQuest ? 0 : Game.capBackPay();
+    const capNames = () => s.mercs.filter((m) => Game.isCaptain(m) && m.owed > 0).map((m) => m.name).join('·');
+    const capTip = capBack ? ` 용병대장 ${capNames()}의 못 받은 주급(금화 ${capBack})도 다음 정산에 함께 냅니다 — 대장은 떠나지 않고, 그날 금화가 모자라면 그 몫부터 다시 미룹니다.` : '';
     const chip = $('#grace-chip');
-    chip.hidden = !graceTo && !back;
+    chip.hidden = !graceTo && !back && !capBack;
     if (graceTo) {
       chip.textContent = `유예 ~${graceTo}일`;
-      chip.title = `패배 뒤 유예 주간(${graceTo}일까지): 다음 정산(${Game.nextPaydayDay()}일)에 금화가 모자라도 단원이 떠나지 않습니다. 미룬 주급${Game.backPayTotal() ? `(${Game.backPayTotal()})` : ''}은 그다음 정산에 함께 냅니다.`;
+      chip.title = `패배 뒤 유예 주간(${graceTo}일차까지): 다음 정산(${Game.nextPaydayDay()}일차)에 금화가 모자라도 단원이 떠나지 않습니다. 단원의 미룬 주급${Game.memberBackPay() ? `(${Game.memberBackPay()})` : ''}은 그다음 정산에 함께 냅니다.${capTip}`;
     } else if (back) {
       chip.textContent = `미룬 주급 ${back}`;
-      chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.`;
+      chip.title = `유예 주간에 미룬 주급(금화 ${back})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 유예 주간이 끝나서, 그때 못 받는 단원은 떠납니다.${capTip}`;
+    } else if (capBack) {
+      chip.textContent = `대장 미룬 주급 ${capBack}`;
+      chip.title = `용병대장 ${capNames()}${josa(capNames(), '이', '가')} 정산 날 받지 못한 주급(금화 ${capBack})은 다음 정산(${Game.nextPaydayDay()}일차)에 그 주 주급과 함께 냅니다. 대장은 떠나지 않으며, 그날도 금화가 모자라면 그 몫부터 다시 미룹니다 (그 몫 때문에 단원이 떠나지는 않습니다).`;
     }
     // Q79: 영입 과제 기한 임박 (남은 3일 이하 · 아직 못 이룸 — Game.capDeadlines). 누르면 접수대의 그 대장 카드로. 창은 띄우지 않는다
     const dl = $('#deadline-chip'), due = s.over || !Game.capDeadlines ? [] : Game.capDeadlines(3);

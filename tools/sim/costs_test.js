@@ -5,7 +5,8 @@
 //   A. 외부 용병단 4주 계약 — 어느 요일에 맺어도 유지비 정확히 4번 (계약한 날 뒤 ~ 만료일의 정산), 만료일에 대기 중이면 그날 떠남
 //      (만료일이 정산일이면 마지막 유지비 뒤), 만료일에 출격 중이면 그 임무만 마치고 돌아온 날 떠남 (만료 뒤 유지비 없음),
 //      만료 뒤 새 출격 거절 (extRefusal 「계약 만료」), 재계약(같은 날 두 번 · 만료 뒤 임무 중)도 같은 셈, 저장·불러오기 왕복 · 옛 저장(c.paysLeft 없음)
-//   B. 대장의 못 받은 주급은 단원의 미룬 주급처럼 다음 정산에 함께 (m.owed — 그날 빚과 겹치지 않음, 두 번 못 받으면 쌓임, 저장 왕복, 유예 알림 없음)
+//   B. 대장의 못 받은 주급은 단원의 미룬 주급처럼 다음 정산에 함께 (m.owed — 그날 빚과 겹치지 않음, 두 번 못 받으면 쌓임, 저장 왕복, 유예 알림 없음).
+//      모자라면 대장의 미룬 몫부터 다시 미룬다 — 그 몫 때문에 단원·외부 용병단·스태프가 떠나지 않음 (capBackDefer, COST 재검)
 //   C. 정산 예상(paydayForecast) = 실제 정산 차감 — 그 전에 끝나는 계약 빼기, 미룬 주급 넣기, 모자랄 때 떠나는 순서(스태프 → 외부 → 단원 → 대장 미룸 → 유예)
 'use strict';
 const vm = require('vm');
@@ -260,10 +261,71 @@ function sendExt(G, c, ret) {
   check(p.f.deduct === p.deduct && eq(p.f.defer, [mem.name]) && eq(p.f.capOwed, [cap.name]), '유예 주간 D8 예상 = 실제 (미룸 이름까지)');
 }
 
+// COST 재검: 대장의 미룬 주급이 금화보다 커도 그 몫 때문에 단원이 떠나지 않는다 — 그 몫부터 다시 미루고, 나머지는 대장 몫이 없던 때와 같은 정산.
+// (검토 재현: 시드 40, 단원이 세 번 출격 중이던 동안 대장 미룬 주급 138, D29 모두 집 · 금화 101 · 그 주 주급 91 — 고치기 전에는 단원 셋이 떠나고 0 지급)
+['roll', 'battle'].forEach((mode) => {
+  const B = boot({}, 40);
+  const G = B.G;
+  G.newGame(mode);
+  G.chooseStarter(V(B, 'STARTER_CAPTAINS')[0]);
+  instrument(B);
+  const s = G.state;
+  s.pendingReports = [];
+  const cap = s.mercs.find((m) => G.isCaptain(m)), mem = s.mercs.filter((m) => !G.isCaptain(m));
+  mem.forEach((m) => { m.status = 'idle'; });
+  advanceTo(G, 28);
+  const w = G.weeklyWageTotal(), wc = G.wage(cap);
+  cap.owed = 138;
+  s.gold = w + 10;
+  const mo = cap.morale;
+  check(!!G.capBackPay && G.capBackPay() === 138 && G.memberBackPay() === 0 && G.backPayShown() === 0, `${mode}: 대장 미룬 주급은 단원 몫(backPayShown)에 들지 않음`);
+  advanceTo(G, 29);
+  const p = B.pays[B.pays.length - 1];
+  check(p.day === 29 && mem.every((m) => s.mercs.includes(m)) && p.deduct === w && cap.owed === 138, `${mode} D29 미룬 138 · 금화 ${w + 10} · 주급 ${w}: 단원 그대로 ${mem.filter((m) => s.mercs.includes(m)).length}/${mem.length}, 차감 ${p.deduct}, 대장 미룬 ${cap.owed}`);
+  check(cap.morale <= mo, `${mode} D29 다시 미룬 대장은 사기 +3 없음 (${mo} → ${cap.morale})`);
+  check(p.f.deduct === p.deduct && eq(p.f.reBack, [cap.name]) && p.f.reBackSum === 138 && !p.f.short && !p.f.mercLeave.length, `${mode} D29 예상 = 실제 (다시 미룸 ${p.f.reBack})`);
+  check(s.log.some((l) => l.day === 29 && /미룬 주급\(금화 138\)은 이번에도/.test(l.text)), `${mode} D29 일지: 대장 미룬 주급 다시 미룸`);
+  // 다음 주: 그 주 주급도 못 내면 — 단원은 대장 몫이 없던 때처럼 (주급 높은 순) 떠나고, 대장은 그 주 주급까지 쌓인다
+  advanceTo(G, 35);
+  const w2 = G.weeklyWageTotal();
+  s.gold = Math.floor(w2 / 2);
+  const g0 = s.gold, before = s.mercs.length;
+  const f = G.paydayForecast(36);
+  advanceTo(G, 36);
+  const p2 = B.pays[B.pays.length - 1];
+  check(p2.deduct === f.deduct && f.short && cap.owed === 138 + G.wage(cap) - (G.wage(cap) - wc), `${mode} D36 금화 ${g0} · 주급 ${w2}: 예상 ${f.deduct} = 실제 ${p2.deduct}, 대장 미룬 ${cap.owed}`);
+  check(s.mercs.length < before && s.gold >= 0, `${mode} D36 단원 일부만 떠남 (${before} → ${s.mercs.length}), 빚 없음 ${s.gold}`);
+  // 금화가 넉넉해지면 한 번에
+  advanceTo(G, 42);
+  s.gold = 1e5;
+  const owe = cap.owed, w3 = G.weeklyWageTotal();
+  advanceTo(G, 43);
+  const p3 = B.pays[B.pays.length - 1];
+  check(p3.deduct === w3 + owe && cap.owed == null && !!G.capBackPay && G.capBackPay() === 0, `${mode} D43 넉넉: 주급 ${w3} + 대장 미룬 ${owe} = ${p3.deduct}`);
+});
+// 미룬 몫이 큰 대장부터 다시 미루고, 모자람이 메워지면 나머지 대장 몫은 낸다 (대장 둘)
+{
+  const B = game();
+  const G = B.G, s = G.state;
+  const cap = s.mercs.find((m) => G.isCaptain(m));
+  const c2 = JSON.parse(JSON.stringify(cap)); c2.id = 990001; c2.name = '대장둘'; c2.companyId = null; c2.status = 'idle';   // 예비 인원 대장 (몫만 보는 시험)
+  s.mercs.push(c2);
+  const caps = s.mercs.filter((m) => G.isCaptain(m));
+  check(caps.length >= 2, `대장 둘 (${caps.length})`);
+  advanceTo(G, 7);
+  caps[0].owed = 30; caps[1].owed = 200;
+  const need = G.paydayTotal();
+  s.gold = need - 100;   // 200 을 다시 미루면 충분, 30 은 낸다
+  const f = G.paydayForecast(8);
+  advanceTo(G, 8);
+  const p = B.pays[B.pays.length - 1];
+  check(caps[1].owed === 200 && caps[0].owed == null && p.deduct === need - 200 && p.f.deduct === p.deduct && eq(f.reBack, [caps[1].name]), `큰 몫(200)만 다시 미루고 30은 냄: 차감 ${p.deduct} (청구 ${need})`);
+}
+
 // ───── C. 정산 예상 = 실제 차감 (무작위 상태 여럿, 스카우팅 판 스태프 포함) ─────
 {
   let n = 0, bad = 0;
-  const kinds = { full: 0, staff: 0, ext: 0, merc: 0, cap: 0, defer: 0, debt: 0 };
+  const kinds = { full: 0, staff: 0, ext: 0, merc: 0, cap: 0, defer: 0, debt: 0, reBack: 0 };
   for (let seed = 1; seed <= 120; seed++) {
     const scout = seed % 2 === 0;
     const B = boot(scout ? { unit: true, pace: true, scout: true } : {}, 500 + seed);
@@ -311,6 +373,7 @@ function sendExt(G, c, ret) {
     if (f.capOwed.length) kinds.cap++;
     if (f.defer.length) kinds.defer++;
     if (f.after < 0) kinds.debt++;
+    if ((f.reBack || []).length) kinds.reBack++;
   }
   check(bad === 0, `정산 예상 = 실제 차감 ${n - bad}/${n}판`);
   check(Object.values(kinds).every((v) => v > 0), `경우가 고루 나옴 ${JSON.stringify(kinds)}`);
@@ -354,6 +417,16 @@ function sendExt(G, c, ret) {
   const cs = s.captains[key];
   cs.status = 'challenge'; cs.rumor = s.day; cs.loc = p; delete cs.met; delete cs.wait;
   check(G.capRumorNoProxy(key) === '', '같은 지역에 지부가 없으면 까닭 줄 없음');
+  // COST 재검: 본거지 지역의 열린 영지 — 지부는 없고 본거지만 있으므로 「본거지로는」, 그 지역에 지부도 열면 「지부·본거지로는」
+  const hp = keys.find((k) => k !== home && P[k].region === homeReg && G.canBranch(k));
+  if (check(!!hp, '본거지 지역에 지부를 열 수 있는 다른 영지')) {
+    cs.loc = hp;
+    const hw = G.capRumorNoProxy(key);
+    check(/같은 지역\(.+\)의 본거지로는 연락이 닿지 않습니다/.test(hw) && !/의 지부로는/.test(hw), `본거지만 있는 지역: ${hw}`);
+    const hq = keys.find((k) => k !== home && k !== hp && P[k].region === homeReg);
+    if (hq) { s.branches[hq] = true; check(/의 지부·본거지로는/.test(G.capRumorNoProxy(key)), '본거지 지역에 지부도 있으면 「지부·본거지로는」'); delete s.branches[hq]; }
+    cs.loc = p;
+  }
   s.branches[q] = true;
   const why = G.capRumorNoProxy(key);
   check(/직접 지부를 열 수 있어 같은 지역\(.+\)의 지부로는 연락이 닿지 않습니다/.test(why) && /이웃 지역 지부는 지역 전체가 막혔을 때만/.test(why), `같은 지역 지부가 있고 소문 영지가 열려 있음: ${why}`);

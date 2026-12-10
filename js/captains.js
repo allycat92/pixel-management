@@ -1291,8 +1291,13 @@ Object.assign(Game, {
   // 같은 지역 지부는 그 영지가 막혔을 때만, 이웃 지역 지부는 지역 전체가 막혔을 때만 대신한다 (capContact). 해당 없으면 ''
   capRumorNoProxy(key) {
     const I = this.capRumorInfo(key);
-    if (!I || I.own || I.blocked || I.contact || !I.can || !this.capRegionBase(PROVINCES[I.p].region)) return '';
-    return `${I.name}에 직접 지부를 열 수 있어 같은 지역(${I.region})의 지부로는 연락이 닿지 않습니다. 같은 지역 지부는 그 영지가 막혔을 때, 이웃 지역 지부는 지역 전체가 막혔을 때만 대신합니다.`;
+    const reg = I && PROVINCES[I.p].region;
+    if (!I || I.own || I.blocked || I.contact || !I.can || !this.capRegionBase(reg)) return '';
+    // COST 재검: 그 지역에 실제로 있는 것으로 부른다 (capRumorNear 의 word 와 같은 셈) — 새 판의 본거지 지역에는 지부가 없고 본거지만 있다
+    const s = this.state, home = PROVINCES[homeProvince()].region === reg;
+    const br = Object.keys(s.branches || {}).some((q) => s.branches[q] && PROVINCES[q] && PROVINCES[q].region === reg);
+    const word = home && br ? '지부·본거지' : home ? '본거지' : '지부';
+    return `${I.name}에 직접 지부를 열 수 있어 같은 지역(${I.region})의 ${word}로는 연락이 닿지 않습니다. 같은 지역 지부·본거지는 그 영지가 막혔을 때, 이웃 지역 지부는 지역 전체가 막혔을 때만 대신합니다.`;
   },
   // CR: 지역 전체가 막혔을 때 카드 📍 줄 가운데 (capRumorNear): 이웃 지역 지부로 닿음 / 이웃 지역 지부도 됨 / 이웃 지역도 모두 막혀 본거지로
   capShutText(I) {
