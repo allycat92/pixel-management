@@ -1269,13 +1269,15 @@ const UI = (() => {
         el('div', {}, el('div', { class: 'small muted gather-head', text: f.joined.length ? `재앙 쪽 — 수장 + 합류한 간부 ${f.joined.length}명` : '재앙 쪽 — 수장 혼자 (합류한 간부 없음)' }), foes)),
       f.raid ? el('div', { class: 'good gather-heal' }, el('span', { class: 'heal-mark', 'aria-hidden': 'true', text: '✚' }),
         ` 체력 최대로 토벌전 시작 (토벌대${f.joined.length ? '·합류한 간부' : ''})`) : null,
-      el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', onclick: skipAll }) : null,
+      el('div', { class: 'modal-actions' }, skipAll ? el('button', { class: 'btn', text: '모두 건너뛰기', title: FINAL_SKIP_ALL_TIP, onclick: skipAll }) : null,
         el('button', { class: 'btn primary guard', text: f.raid ? '토벌전 ▶' : '결과 보기', onclick: next })));
   }
   // UIB2 (Q123 #10): 「모두 건너뛰기」와 함께 나올 때 — 뒤에 전투가 더 남았으면 이 전투의 단추를 「이 전투 건너뛰기 ▶▶」로.
   // 이 단추는 이 전투의 결과를 보여 주지 않고 곧바로 다음 전투(결전은 다음 단계)를 연다 (검수: 「이 전투 결과」는 틀린 말).
   // 마지막 전투는 이 단추가 결과 보고로 가므로 「결과 보기 ▶▶」 그대로 (전투 하나뿐일 때도 그대로 — js/battle.js)
   const SKIP_ALL_TIP = '오늘 남은 전투 연출을 모두 건너뛰고 결과 보고로 갑니다';
+  // Q126 (10-3): 사천왕 결전의 각개 전투·토벌전과 그 사이 「토벌대 집결」 카드가 같은 풀이를 쓴다
+  const FINAL_SKIP_ALL_TIP = '남은 결전 연출을 모두 건너뛰고 결과 보고로 갑니다';
   function skipPairFoot(foot, onSkipAll, tip, last) {
     const one = [...foot.querySelectorAll('button')].find((b) => b.textContent === '결과 보기 ▶▶');
     if (one && !last) one.textContent = '이 전투 건너뛰기 ▶▶';
@@ -1301,7 +1303,7 @@ const UI = (() => {
     const say = finalPartSay(r, p);
     if (say) head.after(el('div', { class: 'small battle-say', text: say }));
     const foot = battle.querySelector('.modal-actions');
-    if (foot && skipAll) skipPairFoot(foot, skipAll, '남은 결전 연출을 모두 건너뛰고 결과 보고로 갑니다', i === parts.length - 1);
+    if (foot && skipAll) skipPairFoot(foot, skipAll, FINAL_SKIP_ALL_TIP, i === parts.length - 1);
     openModal(battle, true);
     renderTop();
   }
