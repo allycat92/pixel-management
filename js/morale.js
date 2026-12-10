@@ -149,7 +149,7 @@ const Morale = (() => {
   // 사기 바닥 (서른 번의 전쟁·발라드): 겹치면 지금 살아 있는 것 가운데 가장 높은 값. 끝날 때 억눌린 손실을 한꺼번에 치르지 않는다 (그동안 깎인 몫은 사라진다)
   function floorOf(st, side) {
     let v = 0;
-    for (const f of st.mor.floors[side]) if (f.until > st.t && f.v > v) v = f.v;
+    for (const f of st.mor.floors[side]) if (f.until > st.t && f.v > v && !(f.by && !(f.by.alive && !f.by.fled))) v = f.v;
     return v;
   }
   const SIDE = ['아군', '적'];
@@ -225,7 +225,7 @@ const Morale = (() => {
     const T = { down: a ? `${a} 쓰러짐` : '한 명 쓰러짐', capt: a ? `${a} 대장 쓰러짐` : '대장 쓰러짐', slayer: `학살자 ${a ? `${a} ` : ''}쓰러짐`, kill: '처치',
       boss: a ? `보스 ${a} 쓰러짐` : '보스 쓰러짐', bossSide: a ? `보스 ${a}${j(a, '을', '를')} 잃음` : '보스를 잃음', fearless: '겁 없는 무리 무너짐',
       betray: '배신', lone: '마지막 한 명이 물러남', revive: a ? `${a} 다시 일어섬` : '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
-      warlord: '군세 통솔', zeal: '성전의 기세', rally: '부관이 대열을 추스름', warcry: '전쟁 함성 특성의 처치', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
+      warlord: '군세 통솔', zeal: '성전의 기세', rally: a ? `지휘를 이은 ${a}${j(a, '이', '가')} 대열을 추스름` : '지휘를 이은 사람이 대열을 추스름', warcry: '전쟁 함성 특성의 처치', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
     const t = T[k] || k;
     if (side !== 0 && side !== 1 || !d) return t;
     if (d > 0 && OPP_FALL[k]) return `${SIDE[1 - side]} ${t}`;
@@ -253,6 +253,10 @@ const Morale = (() => {
     }
     const kw = 1 + M.KILLW * Math.min(Math.max(0, Kk), M.KILLW_MAX);   // 다섯 번째 처치(K 4) ×1.6, 여섯 번째부터 ×1.75
     let lost = 0;
+    // AIDE_FALL (주인 12-10): 우리 대장이 쓰러졌는데 부관·지휘를 이을 사람이 서 있으면 대장 자신의 몫(쓰러짐 + 학살자)을 cf 배만 치른다.
+    //  나머지는 v.maf 에 [잃을 값, 상대가 얻을 값, 원인, 잃는 쪽에 편 배율을 곱하나, 기록 덧붙임] 으로 두고, 그 틱 끝 flush 에서 승계자가 없으면(같은 틱에 쓰러짐) 마저 치른다
+    const cf = vs === 0 && isCapt(v) && M.AIDE_FALL != null && M.AIDE_FALL !== 1 && successor(v) ? M.AIDE_FALL : 1;
+    if (cf !== 1) v.maf = [];
     if (v.mw > 0 && S.N[vs] > 0) {
       const m = mulOf(st, vs);
       // FOE_N: 적 편 N 무게 (9단계 맞추기 순서의 「적 N 무게」 — 적의 N 에 곱해 적 한 명 쓰러짐의 몫을 줄인다)
@@ -260,11 +264,11 @@ const Morale = (() => {
       // AUX (12-10 대장): 우리 지원군·마을 병사가 용병단보다 무거우면 그들의 쓰러짐은 용병단 몫 × AUX 만큼으로 줄인다 — N 의 몫은 그대로
       //  (1인 본대 + 신병 + 지원군 여럿 판에서 지원군만 쓰러져도 대장이 물러나던 일. 용병단이 더 무거운 판은 그대로)
       if (vs === 0 && M.AUX > 0 && v.g.mkind === 'support' && S.Wsup > 0) loss *= Math.min(1, M.AUX * S.Wown / S.Wsup);
-      // AIDE_FALL (주인 12-10): 우리 대장이 쓰러졌는데 부관·지휘를 이을 사람이 서 있으면 대장 자신의 몫도 줄인다 (그 틱 끝 flush 에서 승계자가 없으면 나머지를 마저 치른다)
-      if (vs === 0 && isCapt(v) && M.AIDE_FALL != null && M.AIDE_FALL !== 1 && successor(v)) { v.maf = loss * (1 - M.AIDE_FALL); loss *= M.AIDE_FALL; }
       // 기록 (D38): 공격자 편(as — 귀속 없으면 -1)·그 공격자의 직전 사기 처치 K·공격자가 살아 있었나(al)
-      lost += -change(st, vs, -loss, `down:${v.named || ''}`, false, { k: att ? Kk : -1, as: att ? att.side : -1, al: att ? (att.alive ? 1 : 0) : -1 });
-      change(st, os, loss * (berserk ? 1 : M.GAIN), `down:${v.named || ''}`);
+      const ex = { k: att ? Kk : -1, as: att ? att.side : -1, al: att ? (att.alive ? 1 : 0) : -1 }, gn = berserk ? 1 : M.GAIN;
+      if (cf !== 1) { v.maf.push([loss * (1 - cf), loss * (1 - cf) * gn, `down:${v.named || ''}`, false, ex]); loss *= cf; }
+      lost += -change(st, vs, -loss, `down:${v.named || ''}`, false, ex);
+      change(st, os, loss * gn, `down:${v.named || ''}`);
     } else if (v.mfl && !v.boss && M.FL_W > 0 && S.NF[vs] > 0) {
       // 겁 없는 유닛(언데드·슬라임)이 쓰러짐: 그 편 저장고는 그대로 (사기가 없다), 상대 편만 얻는다 — 그들을 이 이득의 모수에만 넣는다 (FL_W)
       const ng = S.N[vs] * (vs === 1 ? M.FOE_N || 1 : 1) + M.FL_W * S.NF[vs];
@@ -273,7 +277,9 @@ const Morale = (() => {
     // 학살자 쓰러짐 (사기 처치 K_v ≥ SLAYER_MIN): 그 편 −, 쓰러뜨린 편 +
     const Kv = (v.mk || 0) + (v.mtag && v.mtag.warlord ? M.WARLORD[0] : 0);
     if (Kv >= M.SLAYER_MIN) {
-      const x = M.SLAYER * Math.min(Kv, M.KILLW_MAX), who = v.named || (v.mon || '');
+      let x = M.SLAYER * Math.min(Kv, M.KILLW_MAX);
+      const who = v.named || (v.mon || '');
+      if (cf !== 1) { v.maf.push([x * (1 - cf), x * (1 - cf), `slayer:${who}`, true, null]); x *= cf; }
       lost += -change(st, vs, -x, `slayer:${who}`);
       change(st, os, x, `slayer:${who}`);
     }
@@ -309,18 +315,15 @@ const Morale = (() => {
     const q = S.capQ;
     S.capQ = [];
     q.forEach((v) => {
-      if (v.alive) { v.maf = 0; return; }
+      if (v.alive) { v.maf = null; return; }
       const g = v.g, vs = v.side, os = 1 - vs, [a, b] = g.mmain ? M.CAPT : M.CAPT2;
       // 지휘를 이을 사람 (기사단 전법)이 서 있으면 0, 부관이 서 있으면 CAPT_AIDE (12-10 주인: 0), 의리 단원마다 −1. 우리 대장은 이을 사람이 없을 때 CAPT_US 배
       const sc = successor(v), heir = sc && sc.heir, aideU = sc && sc.aide;
       const k = heir ? 0 : aideU ? M.CAPT_AIDE : 1;
       // AIDE_FALL: 쓰러질 때 승계자가 있어 덜 치른 몫 — 같은 틱에 그 승계자도 쓰러져 이제 아무도 잇지 않으면 마저 치른다
       if (v.maf) {
-        if (!sc) {
-          v.mlost = (v.mlost || 0) - change(st, vs, -v.maf, `down:${v.named || ''}`, false);
-          change(st, os, v.maf * M.GAIN, `down:${v.named || ''}`);
-        }
-        v.maf = 0;
+        if (!sc) v.maf.forEach(([l, gn, c, mul, ex]) => { v.mlost = (v.mlost || 0) - change(st, vs, -l, c, mul, ex || undefined); change(st, os, gn, c); });   // 얻는 쪽은 쓰러질 때처럼 늘 편 배율
+        v.maf = null;
       }
       // ☆ 지휘를 잇는 사람 (소식 줄 — 보이기만. 기호 보기는 그 사람에게 ☆ 를 그린다): 기사단 전법(오스윈 — 충격 0)이 먼저, 없으면 부관
       const nu = heir || aideU;
@@ -329,17 +332,21 @@ const Morale = (() => {
         const who = `${vs === 1 ? '적 ' : ''}${heir ? nm || '단원이' : `부관${nm ? ` ${nm}` : '이'}`}`;
         // RALLY (주인 12-10): 우리 본대의 지휘를 이으면 RALLY[1]초 동안 우리 사기가 RALLY[0] 아래로 내려가지 않는다 (RALLY[2] 면 그 값까지 올림). 줄 꼬리에 그대로 적는다
         const R = vs === 0 && g.mmain && M.RALLY && M.RALLY[0] > 0 ? M.RALLY : null;
-        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1, text: `${who} 지휘를 잇는다${R ? ` (${R[1]}초 동안 아군 사기 ${R[0]} 아래로 안 떨어짐)` : ''}` });
+        // good: 적이 지휘를 이으면 (대장을 쓰러뜨린 우리에게) 좋은 소식 그대로, 우리 본대에 받침(RALLY)이 서면 그것도 좋은 소식 (초록)
+        st.events.push({ t: st.t, kind: 'mor', side: vs, good: vs === 1 || !!R, text: `${who} 지휘를 잇는다${R ? ` (${R[1]}초 동안 아군 사기 ${R[0]} 아래로 안 떨어짐)` : ''}` });
         if (R) {
-          if (R[2] && S.P[0] < R[0]) change(st, 0, R[0] - S.P[0], 'rally', false);
-          S.floors[0].push({ v: R[0], until: st.t + R[1] });
+          // 원인에 이은 사람 이름 (부관이 아닌 승계자 — 지휘를 잇는 기술 — 도 있다)
+          if (R[2] && S.P[0] < R[0]) change(st, 0, R[0] - S.P[0], `rally:${nu.named || ''}`, false);
+          // by: 이은 사람이 쓰러지거나 떠나면 받침도 끝난다 (floorOf)
+          S.floors[0].push({ v: R[0], until: st.t + R[1], by: nu });
         }
       }
       if (!k) return;
       let loyal = 0;
       for (const u of st.units) if (u.side === vs && standing(u) && u.mtag && u.mtag.loyal) loyal++;
       const us = vs === 0 && M.CAPT_US > 0 && !nu ? M.CAPT_US : 1;
-      const x = Math.max(0, a * k - Math.min(loyal, M.LOYAL_MAX)) * us;
+      // 의리: 충격을 CAPT_US 로 줄인 뒤 한 명마다 −1 (특성 글 「대장 충격 −1」 그대로)
+      const x = Math.max(0, a * k * us - Math.min(loyal, M.LOYAL_MAX));
       v.mlost = (v.mlost || 0) - change(st, vs, -x, `capt:${g.name}`);
       change(st, os, b * k * us, `capt:${g.name}`);
     });
@@ -425,7 +432,9 @@ const Morale = (() => {
     const S = st.mor;
     const orderly = commander(st, side);
     // ACT (12-10): 우리 용병단이 먼저 질서 있게 물러났으면(외톨이 규칙 등) 남은 지원군·신병이 흩어져도 우리 편의 끝은 후퇴 — 그 무리만 패주 모양
-    const led = !orderly && side === 0 && !!K().ACT && st.units.some((u) => u.side === 0 && u.alive && !u.fled && u.g.routed && u.g.morder && cmdUnit(u));
+    //  (신병만 남아 질서 있게 물러난 직속 용병단도 — 틱 끝 「우리 편이 모두 떠남」 판정과 같게. 지원군이 있든 없든 끝이 같다)
+    const led = !orderly && side === 0 && !!K().ACT && st.units.some((u) => u.side === 0 && u.alive && !u.fled && !u.summon && u.g.routed && u.g.morder
+      && ((u.g.mpar || u.g).mkind === 'own' || (u.g.mpar || u.g).mkind === 'ext'));
     S.gone[side] = true;
     // f: 겁 없는 유닛이 남아 계속 싸움 (겁 있는 몫만 떠남 — 섞인 편). 막대 아래 글·보고서 까닭 줄이 「적 패주」로 읽지 않게
     const part = fearlessLeft(st, side);

@@ -518,16 +518,16 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   check('aide standing: captain counts AIDE_FALL of one member', near(-sum(logOf(st, 'down', 0)), r1(one * MOR.AIDE_FALL)) && lostA <= one + 0.11, { lostA, one, log: st.mor.log });
   check('aide standing: foe gain shrinks too', near(sum(logOf(st, 'down', 1)), r1(one * MOR.AIDE_FALL * MOR.GAIN)) && logOf(st, 'capt', 1).length === 0, st.mor.log);
   const line = st.events.find((x) => x.kind === 'mor' && /지휘를 잇는다/.test(x.text));
-  check('aide standing: visible line names the lieutenant and the rally', !!line && line.text === `부관 리코가 지휘를 잇는다 (${MOR.RALLY[1]}초 동안 아군 사기 ${MOR.RALLY[0]} 아래로 안 떨어짐)` && line.side === 0 && line.good === false, line && line.text);
+  check('aide standing: visible line names the lieutenant and the rally', !!line && line.text === `부관 리코가 지휘를 잇는다 (${MOR.RALLY[1]}초 동안 아군 사기 ${MOR.RALLY[0]} 아래로 안 떨어짐)` && line.side === 0 && line.good === true, line && line.text);   // 받침이 서는 줄은 좋은 소식 (초록, 12-10 검토)
   check('aide standing: rally floor pushed', st.mor.floors[0].some((f) => f.v === MOR.RALLY[0] && near(f.until, st.t + MOR.RALLY[1])), st.mor.floors[0]);
   Mo.change(st, 0, -100, 'test', false);
   check('rally: side morale held at the floor', st.mor.P[0] === MOR.RALLY[0], st.mor.P);
   st.t += MOR.RALLY[1] + 0.05;
   Mo.change(st, 0, -100, 'test', false);
   check('rally: floor ends after RALLY[1] s', st.mor.P[0] === 0, st.mor.P);
-  // 바닥보다 이미 낮으면: RALLY[2] 0 이면 그 값에서 멈추고(올리지 않음), 1(기본)이면 그 값까지 올린다 (대열을 추스름)
+  // 바닥보다 이미 낮으면: RALLY[2] 0(기본, 12-10 검토)이면 그 값에서 멈추고(올리지 않음), 1 이면 그 값까지 올린다 (대열을 추스름)
   const rl = MOR.RALLY;
-  check('rally lift on by default', rl[2] === 1, rl);
+  check('rally lift off by default (12-10 review)', !rl[2], rl);
   MOR.RALLY = [rl[0], rl[1], 0];
   st = mk();
   Mo.change(st, 0, -55, 'test', false);
@@ -543,7 +543,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   hit(st, G(st, 0).units[0], G(st, 1).units[0]);
   Mo.flush(st);
   MOR.RALLY = rl;
-  check('rally lift (RALLY[2] 1): up to the floor', st.mor.P[0] === rl[0] && logOf(st, 'rally', 0).length === 1 && Mo.causeText('rally', 0, 5) === '부관이 대열을 추스름', st.mor.log);
+  check('rally lift (RALLY[2] 1): up to the floor', st.mor.P[0] === rl[0] && logOf(st, 'rally', 0).length === 1 && logOf(st, 'rally', 0)[0].c === 'rally:리코' && Mo.causeText('rally:리코', 0, 5) === '지휘를 이은 리코가 대열을 추스름', st.mor.log);
   // 대장과 부관이 같은 틱에 쓰러지면: 이을 사람이 없으니 덜 치른 대장 몫을 마저 치르고, 대장 충격은 CAPT × CAPT_US (우리 편)
   st = mk();
   hit(st, G(st, 0).units[0], G(st, 1).units[0]); hit(st, G(st, 0).units[1], G(st, 1).units[0]);
@@ -610,6 +610,68 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   G(st, 1).units.forEach((u) => hit(st, u, null));
   MOR.AUX = MOR_DEF.AUX;
   check('aux: support wiped costs far less (AUX 0 → old drain)', pAux > 0 && pAux >= st.mor.P[0] + 20, { pAux, off: st.mor.P[0] });
+  // ── 12-10 검토 고침 ──
+  // 학살자 몫도 AIDE_FALL: 부관이 서 있으면 처치를 쌓은 대장도 같은 처지의 보통 단원이 쓰러진 것의 AIDE_FALL 배 (글 「대장이 쓰러진 몫도 절반만」)
+  st = mk();
+  G(st, 0).units[0].mk = 3;
+  hit(st, G(st, 0).units[0], G(st, 1).units[0]);
+  Mo.flush(st);
+  const capLost = r1(60 - st.mor.P[0]);
+  check('aide standing: slayer share × AIDE_FALL', near(-sum(logOf(st, 'slayer', 0)), r1(MOR.SLAYER * 3 * MOR.AIDE_FALL)) && near(sum(logOf(st, 'slayer', 1)), r1(MOR.SLAYER * 3 * MOR.AIDE_FALL)), st.mor.log);
+  st = mk();
+  G(st, 0).units[2].mk = 3;
+  hit(st, G(st, 0).units[2], G(st, 1).units[0]);
+  const memLost = r1(60 - st.mor.P[0]);
+  check('aide standing: slayer captain costs AIDE_FALL of the same member', near(capLost, r1(memLost * MOR.AIDE_FALL)) || Math.abs(capLost - memLost * MOR.AIDE_FALL) < 0.25, { capLost, memLost });
+  // 같은 틱에 부관도 쓰러지면 덜 치른 학살자 몫·쓰러짐 몫을 마저 치른다 — 기록 덧붙임(k·as·al)도 그대로
+  st = mk();
+  G(st, 0).units[0].mk = 3;
+  hit(st, G(st, 0).units[0], G(st, 1).units[0]); hit(st, G(st, 0).units[1], G(st, 1).units[0]);
+  Mo.flush(st);
+  check('capt+aide same tick: full slayer share', Math.abs(-sum(logOf(st, 'slayer', 0)) - MOR.SLAYER * 3) < 0.25 && logOf(st, 'slayer', 0).length === 2, st.mor.log);   // 두 번에 나눠 0.1 단위로 반올림
+  check('capt+aide same tick: remainder keeps the record extras', logOf(st, 'down:단장', 0).length === 2 && logOf(st, 'down:단장', 0).every((x) => x.k === 0 && x.as === 1 && x.al === 1), logOf(st, 'down:단장', 0));
+  // 의리: CAPT_US 로 줄인 충격에서 한 명마다 −1 (특성 글 그대로)
+  const loyalShock = (n) => {
+    const s2 = mk(false);
+    for (let i = 0; i < n; i++) G(s2, 0).units[1 + i].mtag.loyal = 1;
+    hit(s2, G(s2, 0).units[0], G(s2, 1).units[0]);
+    Mo.flush(s2);
+    return -sum(logOf(s2, 'capt', 0));
+  };
+  const l0 = loyalShock(0), l1 = loyalShock(1), l2 = loyalShock(2);
+  check('loyal: −1 per member after CAPT_US', near(l0, r1(MOR.CAPT[0] * MOR.CAPT_US)) && near(l0 - l1, 1) && near(l1 - l2, 1), { l0, l1, l2 });
+  // 받침은 이은 사람이 쓰러지면 끝난다
+  st = mk();
+  hit(st, G(st, 0).units[0], G(st, 1).units[0]);
+  Mo.flush(st);
+  hit(st, G(st, 0).units[1], G(st, 1).units[0]);
+  Mo.change(st, 0, -100, 'test', false);
+  check('rally floor ends when the successor falls', st.mor.P[0] === 0, st.mor.P);
+  // 지휘를 잇는 기술(오스윈)이 이으면 받침의 원인 글은 그 이름 (부관이라 부르지 않는다)
+  {
+    const HERO_P = R('HERO_P'), succ = Object.values(HERO_P).find((p) => p && p.succeed);
+    const rl2 = MOR.RALLY;
+    MOR.RALLY = [rl2[0], rl2[1], 1];
+    st = begin([own([man({ leader: 1 }), man({ aide: 1, named: '리코' }), man({ named: '오스윈', p: [succ] }), man()]), foe([mon('고블린'), mon('고블린')])]);
+    Mo.change(st, 0, -55, 'test', false);
+    hit(st, G(st, 0).units[0], G(st, 1).units[0]);
+    Mo.flush(st);
+    MOR.RALLY = rl2;
+    const rlog = logOf(st, 'rally', 0);
+    check('heir rally: cause names the heir', rlog.length === 1 && Mo.causeText(rlog[0].c, 0, rlog[0].d) === '지휘를 이은 오스윈이 대열을 추스름'
+      && st.events.some((x) => /^오스윈이 지휘를 잇는다/.test(x.text)), { rlog, ev: st.events.map((x) => x.text) });
+  }
+  // 끝 이름이 지원군 유무로 갈리지 않는다: 1인 본대 + 신병 2 — 대장이 쓰러져 신병이 질서 있게 물러난 뒤 남은 편이 무너지면 지원군이 있어도 후퇴
+  const endOf = (withSup) => {
+    const s2 = begin([own([man({ leader: 1 }), man({ recruit: 1 }), man({ recruit: 1 })]), ...(withSup ? [{ side: 0, kind: 'support', name: '마을 병사', units: [man(), man(), man()] }] : []), foe([mon('고블린')])]);
+    hit(s2, G(s2, 0).units[0], G(s2, withSup ? 2 : 1).units[0]);
+    B.step(s2);
+    Mo.change(s2, 0, -100, 'test', false);
+    for (let i = 0; i < 12 && !s2.over && !s2.end; i++) B.step(s2);
+    return s2.end;
+  };
+  const e0 = endOf(false), e1 = endOf(true);
+  check('recruits withdrew in order: end retreat with or without support', e0 === 'retreat' && e1 === 'retreat', { e0, e1 });
   Object.keys(PRE_CAPT).forEach((k) => { MOR[k] = JSON.parse(JSON.stringify(PRE_CAPT[k])); });
 }
 
@@ -636,7 +698,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
 // ───────── 봇 게임의 실제 편성·보고서 (--bot) ─────────
 if (process.argv.includes('--bot')) {
   Object.keys(MOR_DEF).forEach((k) => { MOR[k] = MOR_DEF[k]; });
-  let specs = 0, reps = 0, rollOk = 0, rollNull = 0;
+  let specs = 0, reps = 0, rollOk = 0, rollNull = 0, rollLead = 0;
   let flagBad = 0, flagN = 0;
   // 겁 없음 표식이 명단과 맞는가 (D38): 보스·지정 언데드/슬라임만 fl, 사천왕 간부·이름 있는 장수·우리 편은 아님, fl 이면 무게 0
   const flagCheck = (spec) => spec.groups.forEach((g) => g.units.forEach((u) => {
@@ -667,6 +729,14 @@ if (process.argv.includes('--bot')) {
       if (m) { rollOk++; check(`rollMor ${reps}: winner matches outcome`, (m.winner === 0) === want, { o: rep.outcome, w: m.winner }); }
       else rollNull++;
       check(`rollMor ${reps}: cached`, B.rollMor(rep) === m || (m === null && rep.replayMor === false));
+      // 12-10 검토: 사기 규칙 굴림 판의 재생도 실제 용병대장(leader)을 안다 (대장 충격·부관 승계·본대). 옛 규칙 보고서(mr 없음)의 재생은 그대로
+      const hasL = (report.companies || []).some((c) => c.own && (c.members || []).some((x) => x.leader));
+      if (hasL) {
+        rollLead++;
+        const pl = B.plan(JSON.parse(JSON.stringify(report))), old = JSON.parse(JSON.stringify(report));
+        delete old.mr;
+        check(`roll plan ${reps}: own captain is leader`, pl.some((g) => g.side === 0 && g.units.some((u) => u.leader)) && !B.plan(old).some((g) => g.units.some((u) => u.leader)));
+      }
     },
   });
   check('bot: fearless flags match the roster', flagN > 0 && flagBad === 0, { flagN, flagBad });
@@ -736,6 +806,7 @@ if (process.argv.includes('--bot')) {
 
   check('bot: saw morale specs', specs > 0, specs);
   check('bot: saw roll reports', reps > 0, reps);
+  check('bot: roll reports with a captain', rollLead > 0, rollLead);
   console.log(`bot: ${specs} specs round-tripped, ${reps} roll reports (replay ${rollOk}, old view ${rollNull})`);
 }
 
