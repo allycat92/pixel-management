@@ -2432,6 +2432,12 @@ const Battle = (() => {
           const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled && !u.summon).reduce((sum, u) => sum + u.hp, 0);
           st.winner = hpOf(0) >= hpOf(1) ? 0 : 1;
         } else st.winner = a ? 0 : 1;
+        // MOR: 마지막으로 싸우던 아군이 행동 중에 쓰러져 끝났는데, 먼저 떠난 아군(신병·외톨이·겁쟁이)이 살아 있으면 끝 코드는 사기 틱(js/morale.js tick)의
+        // 떠남 규칙과 같게 — 질서 있게 물러난 무리가 있으면 후퇴, 없으면 패주 (9단계: 편 표시·끝 띠·보고서가 같은 끝을 읽게. 옛 편성은 st.mor 이 없어 그대로)
+        if (st.mor && st.winner === 1 && !st.end) {
+          const left = units.filter((u) => u.side === 0 && u.alive && !u.summon);
+          if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
+        }
         st.groups.forEach((g) => { if (g.side !== st.winner) g.routed = true; });
       }
     }

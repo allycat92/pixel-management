@@ -68,6 +68,7 @@ Rules:
 - **Class constants, not stats:** move speed (`CLASS_STATS.speed`, :41), range and attack interval
   (skill `range` / `cd`). Crit stays a flat 10% ×1.7.
 - **Not added:** accuracy, evasion, resist, crit stat, an in-battle morale value.
+  (Done 2026-12-10: a side-vs-side battle morale gauge replaced the retreat/rout rules — `docs/plans/2026-12-09_morale.md`, numbers in `morale.md`.)
 
 Parts of cond (all at today's values; names are the keys of `sheet().parts`):
 
@@ -419,7 +420,7 @@ back-liner" from 39.9% to 0.0%.
 | 8 | `plan()` stays in `battle.js` (stats, tactics) vs moves to the management side (resolution) | **Moves**: `Game.muster` in new `js/muster.js`; `soldierLook` (`js/ui.js:41`) to `js/world.js` | Forecast and bot need the roster without the renderer or a UI stub. Possible now because C2 is merged. |
 | 9 | Unit stat field name and speed: `st {hp, atk, def}` vs `stat {…, spd}` | **`st {hp, atk, def}`**; speed stays a class / archetype constant | Two of three prototypes use `st`; fewer stats. |
 | 10 | Three "smallest first slices" (record plumbing, stat shadow, movement) | All three, in the order **plumbing → stats shadow → movement** | Plumbing makes the other two measurable; the owner's ask is stats first; movement must precede calibration because it shifts k50 by up to 14%. |
-| 11 | Retreat: resolution needs it for mercy, tactics defers morale | **A minimal side-level retreat ships with the switch**; group morale and momentum stay later | Without it every defeat costs like today's disaster. |
+| 11 | Retreat: resolution needs it for mercy, tactics defers morale | **A minimal side-level retreat ships with the switch**; group morale and momentum stay later | Without it every defeat costs like today's disaster. (Done 2026-12-10: battle morale gauge, `morale.md`.) |
 | 12 | Exp extras (MVP, kills, underdog) | **Stage 5, optional** | Not skeleton. Tier multipliers are enough for the switch. |
 | 13 | "30-50%": which scale | **Damage share** is the stated target; the difficulty scale is the guard (+15% to +27%, about one band) | Forcing +30-50% on the difficulty scale needs halved cooldowns and halved damage together and makes the forecast unreliable. Owner question 2. |
 | 14 | Cond stack (median 1.52, p90 2.02): compress or keep | **Keep 1:1** in the skeleton | Management systems keep their value; late-game ease is handled by `ELV` first. Re-open only if stage 3 gate fails. |
@@ -604,7 +605,7 @@ Who: **lead** = cloud Claude (core engine). **Codex** = tests, sweeps, small fix
 
 ### Later, outside the skeleton
 
-Group morale and momentum (rout thresholds only), monster pack behaviours, a post-battle "fought above
+~~Group morale and momentum (rout thresholds only)~~ (done 2026-12-10 as a side morale gauge, `morale.md`), monster pack behaviours, a post-battle "fought above
 the forecast" line, master-skill damage rebalance, enemy headcount by contract size, a kill-the-leader
 win rule, per-captain doctrine overrides.
 

@@ -4,8 +4,10 @@
 // 옛 규칙(MOR_ON=0)과 새 규칙(MOR_ON=1) 모두 같은 도구로 잰다 — 요약은 m1-summary.py.
 //
 //   node tools/sim/measure/m1-morale.cjs <outDir> [--on] [--probe] [--jobs N] [--seeds 1-24] [--days 300] [--knobs '{"FALL":70}']
-//     --on     새 규칙 (SIM_MOR_KNOBS={"on":1,...knobs}), 없으면 옛 규칙
+//     --on     새 규칙 (SIM_MOR_KNOBS={"on":1,...knobs}), 없으면 옛 규칙 (on:0 — 게임 기본은 켬)
 //     --probe  봇이 받지 않을 의뢰도 잰다: 전투 모드에서 평가한 의뢰 중 예상 단계 0~2(무모·열세·백중)를 한 번씩 돌린다 (보고서 대신)
+//     --pair   같은 편성 짝 비교 (D38): 사기 규칙 전투(spec.mr)마다 mr·mor 를 뗀 같은 spec 을 옛 규칙으로 한 번 더 돌려 row.old 에 적는다
+//              (승→패·패→승 뒤집힘, 보수 단위 ru/ruOld — c.reward × 등급 배율, 보수 공식(js/contract.js)과 같은 꼴, 기분 배율·외부 몫은 양쪽 같아 뺀다)
 //   기본: MAIN = 24시드 × 300일, PROBE = 12시드 × 300일. 결과: <outDir>/s<seed>.jsonl (전투마다) + s<seed>.end.json (게임 끝 요약)
 //   이미 있는 시드 파일은 건너뛴다 (이어 돌리기).
 //
@@ -25,15 +27,17 @@ else launch();
 function opt(name, def) { const i = argv.indexOf(name); return i < 0 ? def : argv[i + 1]; }
 function launch() {
   const out = path.resolve(argv[0] || 'm1-out');
-  const on = argv.includes('--on'), probe = argv.includes('--probe');
+  const on = argv.includes('--on'), probe = argv.includes('--probe'), pair = argv.includes('--pair');
   const jobs = +opt('--jobs', 6), days = +opt('--days', 300);
   const [a, b] = String(opt('--seeds', probe ? '1-12' : '1-24')).split('-').map(Number);
   const knobs = opt('--knobs', null);
   fs.mkdirSync(out, { recursive: true });
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (k.startsWith('SIM_')) delete env[k];
-  if (on || knobs) env.SIM_MOR_KNOBS = JSON.stringify({ ...(knobs ? JSON.parse(knobs) : {}), ...(on ? { on: 1 } : {}) });
-  fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ on, probe, days, seeds: [a, b], knobs: env.SIM_MOR_KNOBS || null, at: new Date().toISOString() }) + '\n');
+  if (pair) env.M1_PAIR = '1';
+  // 켬/끔을 늘 적는다 (10단계부터 게임 기본이 켬 — --on 이 없으면 옛 규칙 on:0)
+  env.SIM_MOR_KNOBS = JSON.stringify({ ...(knobs ? JSON.parse(knobs) : {}), on: on ? 1 : 0 });
+  fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ on, probe, pair, days, seeds: [a, b], knobs: env.SIM_MOR_KNOBS || null, at: new Date().toISOString() }) + '\n');
   const seeds = []; for (let s = a; s <= (b || a); s++) seeds.push(s);
   let i = 0;
   const lane = async () => {
@@ -70,8 +74,9 @@ function worker(out, seed, days, probe) {
     let pre = snapOwn();
     while (!st.over) {
       const preEnd = st.end;
-      const ballad = st.groups.some((g) => g.side === 0 && g.noRoutUntil > st.t) || !!(st.mor && st.mor.floors[0].some((f) => f.until > st.t && f.v >= 5));
       B.step(st);
+      // 발라드가 받치는 중인가: 틱 시각이 먼저 오른 뒤 무너짐 검사가 돈다 (js/battle.js step) — 그 틱의 시각으로 본다 (앞 틱으로 보면 끝나는 틱이 「중」으로 잡힌다)
+      const ballad = st.groups.some((g) => g.side === 0 && g.noRoutUntil > st.t) || !!(st.mor && st.mor.floors[0].some((f) => f.until > st.t && f.v >= 5));
       st.groups.forEach((g) => {
         if (g.captain && !g.captain.alive && capDown[g.id] == null) {
           capDown[g.id] = st.t;
@@ -105,13 +110,53 @@ function worker(out, seed, days, probe) {
       return r1(100 * hp / (mx || 1));
     });
     const log = st.mor ? st.mor.log.map((x) => [x.t, x.s, x.d, x.c, x.p]) : null;
-    return { rec, st, keep, routs, coll, log,
+    return { B, rec, st, keep, routs, coll, log,
       capDown: Object.keys(capDown).map((id) => [st.groups[id].side, st.groups[id].kind, r1(capDown[id])]) };
   }
 
+  const PAIR = process.env.M1_PAIR === '1';
+  // 보수 단위 (js/contract.js 와 같은 꼴): 이기면 1 (대승 1.5), 지면 (실패 또는 질서 있는 물러남이면 LOSS_PAY) + LOSS_PAY_SHARE × 꺾은 적 전력 비율.
+  // 질서 있는 물러남: end 'retreat', 사기 규칙 전투면 시간 끝도 (주인 결정 2)
+  const units = (S, KB, spec, rec, outcome) => {
+    if (outcome === 'great') return 1.5;
+    if (outcome === 'success') return 1;
+    const orderly = rec.end === 'retreat' || (spec.mr && rec.end === 'time');
+    return (outcome === 'fail' || orderly ? KB.LOSS_PAY : 0) + KB.LOSS_PAY_SHARE * S.foeShare(spec, rec);
+  };
+  // 화면·보고서가 rec.end 와 맞는가 (끝 띠 js/battle.js endText, 기호 보기 편 표시 js/battle_symbols.js, 보고서 까닭 줄 js/ui.js morReason 의 갈래를 그대로 옮김)
+  function agree(st, rec, outcome) {
+    if (!st.mor) return null;
+    const won = outcome === 'great' || outcome === 'success';
+    const bad = [];
+    const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+    if (end !== rec.end) bad.push('end');
+    if (won !== (rec.winner === 0)) bad.push('judge');
+    if (!won) {
+      const band = { retreat: '후퇴…', rout: '패주…', wipe: '전멸…', time: '시간 끝…' }[end];
+      const tag = st.end === 'retreat' ? '후퇴' : st.end === 'rout' ? '패주' : st.over && st.end === 'time' && st.winner === 1 ? '시간 끝' : '';
+      const reason = { retreat: '물러났', rout: '패주|달아났', wipe: '쓰러졌', time: '시간' }[rec.end];
+      const bandOk = band && band.startsWith({ retreat: '후퇴', rout: '패주', wipe: '전멸', time: '시간 끝' }[rec.end]);
+      const tagOk = rec.end === 'wipe' ? tag === '' : tag === { retreat: '후퇴', rout: '패주', time: '시간 끝' }[rec.end];
+      if (!bandOk) bad.push('band');
+      if (!tagOk) bad.push('tag');
+      if (!reason) bad.push('reason');
+      // 겁쟁이·외톨이로 떠난 단원 표시: 떠난 줄(row[0] 2)이 wd 표시를 가진다
+      rec.units.forEach((row, i) => { if (row[0] === 2 && !rec.wd[i]) bad.push('wd'); });
+    } else if (rec.end === 'rout' && !(rec.how === 'withdraw' || rec.how === 'rout' || rec.how == null)) bad.push('how');
+    return bad.length ? [...new Set(bad)] : 0;
+  }
   function row(base, spec, tr, S) {
     const foes = spec.groups.filter((g) => g.side === 1).flatMap((g) => g.units);
     const v = S.judge(spec, tr.rec);
+    let pair = null;
+    if (PAIR && spec.mr && tr.B) {
+      const old = { ...spec };
+      delete old.mr; delete old.mor;
+      const ot = trace(tr.B, old);
+      const ov = S.judge(old, ot.rec);
+      pair = { old: { outcome: ov.outcome, end: ot.rec.end, winner: ot.rec.winner, t: ot.rec.t, keep: ot.keep, coll: ot.coll, standing: ov.standing },
+        ru: +units(S, S.KN, spec, tr.rec, v.outcome).toFixed(4), ruOld: +units(S, S.KN, old, ot.rec, ov.outcome).toFixed(4) };
+    }
     const wdN = tr.rec.wd ? tr.rec.wd.reduce((o, x) => { if (x) o[x] = (o[x] || 0) + 1; return o; }, {}) : null;
     return { ...base, outcome: v.outcome, verdict: { down: v.down, standing: v.standing },
       winner: tr.rec.winner, end: tr.rec.end, t: tr.rec.t, mr: tr.rec.mr || 0, rule: tr.st.rule,
@@ -120,7 +165,7 @@ function worker(out, seed, days, probe) {
       keep: tr.keep, capDown: tr.capDown, routs: tr.routs, coll: tr.coll,
       heads0: spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0),
       recruits: spec.groups.reduce((a, g) => a + g.units.filter((u) => u.recruit).length, 0),
-      ...(tr.rec.mr ? { mor: tr.rec.mor, s0: spec.mor && spec.mor.s, why: spec.mor && spec.mor.why, mlog: tr.rec.mlog, how: tr.rec.how, wdN, log: tr.log } : {}) };
+      ...(pair || {}), ...(tr.rec.mr ? { agree: agree(tr.st, tr.rec, v.outcome), mor: tr.rec.mor, s0: spec.mor && spec.mor.s, why: spec.mor && spec.mor.why, mlog: tr.rec.mlog, how: tr.rec.how, wdN, log: tr.log } : {}) };
   }
   let MAGIC = new Set();
   const flags = (q) => ({ special: !!(q.story || q.boss || q.final || q.campaign || q.kings), final: !!q.final, boss: !!q.boss, story: !!q.story, campaign: !!q.campaign });
@@ -131,7 +176,7 @@ function worker(out, seed, days, probe) {
     const spec = r.battle.spec, q = r.quest || {};
     const tr = trace(ctx.Battle, spec);
     lines.push(JSON.stringify(row({ seed, day: G.state.day, id: q.id, title: q.title, type: q.type, cat: q.cat, star: q.level, size: q.size, ...flags(q),
-      kings: !!spec.kings, band: r.battle.band, R: r.battle.R, hashOk: tr.rec.hash === r.battle.hash, gold: r.gold, rep: r.rep,
+      kings: !!spec.kings, band: r.battle.band, R: r.battle.R, hashOk: tr.rec.hash === r.battle.hash, gold: r.gold, rep: r.rep, reward: q.reward,
       routcome: r.outcome }, spec, tr, ctx.Stats)));
   }
   const probed = new Set();

@@ -229,7 +229,8 @@ const Morale = (() => {
     let lost = 0;
     if (v.mw > 0 && S.N[vs] > 0) {
       const m = mulOf(st, vs);
-      const loss = M.FALL * v.mw / S.N[vs] * kw * m.loss;
+      // FOE_N: 적 편 N 무게 (9단계 맞추기 순서의 「적 N 무게」 — 적의 N 에 곱해 적 한 명 쓰러짐의 몫을 줄인다)
+      const loss = M.FALL * v.mw / (S.N[vs] * (vs === 1 ? M.FOE_N || 1 : 1)) * kw * m.loss;
       // 기록 (D38): 공격자 편(as — 귀속 없으면 -1)·그 공격자의 직전 사기 처치 K·공격자가 살아 있었나(al)
       lost += -change(st, vs, -loss, `down:${v.named || ''}`, false, { k: att ? Kk : -1, as: att ? att.side : -1, al: att ? (att.alive ? 1 : 0) : -1 });
       change(st, os, loss * (berserk ? 1 : M.GAIN), `down:${v.named || ''}`);
@@ -306,7 +307,7 @@ const Morale = (() => {
       S.floors[u.side].push({ v: M.UNDYING[1], until: st.t + D.dur });
     } else if (fx === 'ballad') {
       change(st, u.side, M.BALLAD[0] + M.BALLAD[1] * (x || 0), 'ballad');
-      S.floors[u.side].push({ v: M.BALLAD[2], until: st.t + D.dur });
+      S.floors[u.side].push({ v: M.BALLAD[2], until: st.t + D.dur, ballad: 1 });   // ballad: 이 동안 외톨이 규칙도 쉰다 (tick)
     } else if (fx === 'conquer') {
       // 쓸 때 한 번 (맞힌 적 수와 무관 — 빗나가도 편 전체에), 공포 저항은 상대 편의 서 있는 겁 있는 유닛 평균. 상대 편 저장고가 없으면(모두 겁 없음) 효과 없음
       const v = (M.SHOUT[u.ult && u.ult.key] || M.SHOUT.crusader) * (pw || 1);
@@ -426,8 +427,9 @@ const Morale = (() => {
         st.events.push({ t, text: `${g.name} 신병들이 물러난다`, side: g.side, kind: 'mor' });
         return;
       }
-      // 외톨이: 실제 인원(신병 빼고) LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다. 무리마다 한 번
-      if (g.mreal >= M.LONE_MIN && live.length === 1 && S.pool[g.side] && S.P[g.side] < M.LONE) {
+      // 외톨이: 실제 인원(신병 빼고) LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 — 그 편 사기가 LONE 이상이면 끝까지 싸운다. 무리마다 한 번.
+      // 영웅의 발라드가 받치는 동안은 쉰다 (9단계: 발라드 중 무리마다 마지막 한 명이 물러나 편 전체가 떠난 판이 있었다 — 설명 「사기로 편 전체가 물러나지 않음」과 맞춤)
+      if (g.mreal >= M.LONE_MIN && live.length === 1 && S.pool[g.side] && S.P[g.side] < M.LONE && !S.floors[g.side].some((f) => f.ballad && f.until > t)) {
         const u = live[0];
         g.routed = true; g.morder = cmdUnit(u);   // 혼자 남은 사람이 지휘자(용병대장·부관·지휘를 이은 사람·적 우두머리)면 질서 있게, 아니면(지원군 임시 선두 등) 달아남
         st.events.push({ t, text: `${g.name} 마지막 한 명이 물러난다`, side: g.side, kind: 'mor' });

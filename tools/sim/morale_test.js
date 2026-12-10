@@ -18,6 +18,10 @@ script.runInContext(ctx);
 const R = (src) => vm.runInContext(src, ctx);
 const B = ctx.Battle, Mo = R('Morale'), MOR = ctx.Stats.MOR, MEMBER_P = R('MEMBER_P');
 const T = B._t;
+// 손 편성 시험은 계획서 표의 첫 값으로 계산해 두었다 (9단계에서 맞춘 기본값과 다르다) — 손 시험 동안만 첫 값, --bot 앞에서 기본값으로 되돌린다
+// (봇 게임과 그 보고서를 다시 돌리는 이 맥락의 손잡이가 같아야 표 지문 tab 이 같다)
+const MOR_DEF = JSON.parse(JSON.stringify(MOR));
+Object.assign(MOR, { FALL: 75, GAIN: 0.35, CAPT: [12, 5], CAPT2: [6, 3], FOE_N: 1 });
 
 let pass = 0, fail = 0;
 function check(name, ok, info) {
@@ -439,8 +443,22 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   check('record frozen after the end', JSON.stringify(B.record(st)) === r0);
 }
 
+// 27. 영웅의 발라드가 받치는 동안 외톨이 규칙은 쉰다 (9단계 — 무리마다 마지막 한 명이 물러나 편 전체가 떠나지 않게). 끝나면 다시
+{
+  const st = begin([own([man({ leader: 1 }), man(), man()]), foe([mon('고블린'), mon('고블린')])]);
+  Mo.ult(st, G(st, 0).units[0], 'ballad', { dur: 10 }, 1, 0);
+  Mo.change(st, 0, -100, 'test', false);
+  hit(st, G(st, 0).units[1], G(st, 1).units[0]); hit(st, G(st, 0).units[2], G(st, 1).units[0]);
+  Mo.tick(st);
+  check('ballad: lone survivor stays', !G(st, 0).routed && !st.end, { r: G(st, 0).routed, end: st.end, P: st.mor.P[0] });
+  st.t = 10.05;
+  Mo.tick(st);
+  check('ballad over: lone rule again', G(st, 0).routed && st.end === 'retreat', { r: G(st, 0).routed, end: st.end });
+}
+
 // ───────── 봇 게임의 실제 편성·보고서 (--bot) ─────────
 if (process.argv.includes('--bot')) {
+  Object.keys(MOR_DEF).forEach((k) => { MOR[k] = MOR_DEF[k]; });
   let specs = 0, reps = 0, rollOk = 0, rollNull = 0;
   let flagBad = 0, flagN = 0;
   // 겁 없음 표식이 명단과 맞는가 (D38): 보스·지정 언데드/슬라임만 fl, 사천왕 간부·이름 있는 장수·우리 편은 아님, fl 이면 무게 0
@@ -477,7 +495,7 @@ if (process.argv.includes('--bot')) {
   check('bot: fearless flags match the roster', flagN > 0 && flagBad === 0, { flagN, flagBad });
 
   // 옛 기록 (사기 규칙 전 — MOR_ON=0 으로 싸운 실제 보고서): 사기 규칙을 켠 지금 코드로 다시 돌려도 ver·tab·hash 가 같고 사기 덧붙임이 없다
-  const oldScript = makeScript(['battle.js'], PRELUDE.replace('var MOR_KNOBS = { ON: 1 };', ''));
+  const oldScript = makeScript(['battle.js'], PRELUDE.replace('var MOR_KNOBS = { ON: 1 };', 'var MOR_KNOBS = { ON: 0 };'));
   const olds = [];
   run(5, 120, 'all', { script: oldScript, resolve: 'battle', shadow: false,
     onReport(r) { if (r.battle && r.battle.spec && olds.length < 30) olds.push(JSON.parse(JSON.stringify({ spec: r.battle.spec, ver: r.battle.ver, tab: r.battle.tab, hash: r.battle.hash, mr: r.battle.mr }))); } });
