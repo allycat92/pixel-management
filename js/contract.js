@@ -775,6 +775,8 @@ Object.assign(Game, {
     const won = outcome === 'great' || outcome === 'success';
     report.outcome = outcome;
     report.seed = randBy(this.missionRng(mission, 0x73686f), 1, 1e9); // 전투 연출용 시드 (옛 재생용. 전투 모드는 report.battle.spec 을 그대로 재생한다). 다시 열어도 같은 연출 (Q35)
+    // MOR: 굴림 판(주인 결정 12-09 4): 판정 공식은 그대로, 재생(js/battle.js findBattle)·끝 띠·까닭 줄만 사기 규칙 — 사기 규칙을 켠 뒤 굴린 보고서에 표시
+    if (!fought && typeof Morale !== 'undefined' && Morale.on()) report.mr = 1;
     // 그림자 전투: 굳혀 둔 편성으로 능력치 전투를 한 번 돌려 report.shadow 에 적는다 (결과·화면·난수와 무관, js/muster.js)
     if (!fought && this.shadowResolve) this.shadowResolve(mission, report, mods);
     const fates = fought ? fought.fates || this.fatesOf(fought.spec, fought.rec) : null;   // 사천왕 결전: 두 단계를 합친 결말 (한 번이라도 쓰러지면 쓰러짐)
@@ -807,7 +809,8 @@ Object.assign(Game, {
     } else if (fought) {
       // 전투 모드: 무찌른 적 전력만큼 보수를 받는다 (실패 10% + 비율 × 0.5, 대참사는 비율 몫만). 패배 뒤 한 주는 탈주가 없다
       // 질서 있게 물러난 판(end 'retreat')은 우리 단원이 모두 쓰러졌어도(수습만 물러남) 기본 몫을 받는다 (검증 7번)
-      const orderly = fought.rec.end === 'retreat';
+      // MOR: 사기 규칙 전투(spec.mr)의 90초 시간 끝은 패배 그대로, 질서 있는 후퇴로 친다 (주인 결정 12-09 2 — 기본 몫·의욕 ×0.5). 옛 편성은 옛 그대로
+      const orderly = fought.rec.end === 'retreat' || (fought.spec.mr && fought.rec.end === 'time');
       report.gold = Math.round(c.reward * ((outcome === 'fail' || orderly ? KB.LOSS_PAY : 0) + KB.LOSS_PAY_SHARE * fought.share));
       report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       // 패배 보수는 늘 나눠 적는다 (주인 결정 7, Q16 P3): 기본 몫(실패·질서 있는 후퇴)과 꺾은 적 전력의 몫. 전멸(대참사, 후퇴 아님)은 꺾은 몫만
@@ -815,7 +818,7 @@ Object.assign(Game, {
       if (outcome === 'fail' || orderly) {
         const base = Math.round(c.reward * KB.LOSS_PAY);
         report.notes.push(`패배 보수 금화 ${report.gold} — 기본 몫 ${base}(보수 ${Math.round(KB.LOSS_PAY * 100)}%) + 꺾은 적 전력 약 ${pct}%에 대한 몫 ${report.gold - base}.`);
-      } else report.notes.push(`패배 보수 금화 ${report.gold}: ${fought.rec.end === 'wipe' ? '아군 전멸이라' : '질서 있게 후퇴하지 못해'} 기본 몫은 없고 꺾은 적 전력 약 ${pct}%의 몫만 받았습니다.`);   // L12: 전멸이 아닌 패주·대실패는 그 까닭으로, L11: 반올림한 비율이라 「약」
+      } else report.notes.push(`패배 보수 금화 ${report.gold}: ${fought.rec.end === 'wipe' ? '아군 전멸이라' : fought.spec.mr && fought.rec.end === 'rout' ? '지휘할 사람 없이 패주해' : '질서 있게 후퇴하지 못해'} 기본 몫은 없고 꺾은 적 전력 약 ${pct}%의 몫만 받았습니다.`);   // L12: 전멸이 아닌 패주·대실패는 그 까닭으로, L11: 반올림한 비율이라 「약」
       // 유예 주간은 GRACE_EVERY 일에 한 번만 새로 열린다 (연달아 지는 동안 끝없이 이어지지 않게)
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
         s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
@@ -895,8 +898,10 @@ Object.assign(Game, {
         // 죽지 않은 단원: 대장이든, 특별하지 않은 전투든, 길드 인원 하한·용병단당 한 명 규칙에 막혔든 (설계 6장 규칙 5) 반드시 다친다
         if (f.fate === 1 && outcome === 'disaster') inj = injEff = 1;
         let dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
-        if (!won && fought.rec.end === 'retreat') dm = Math.round(dm * KB.RETREAT_MORALE);   // 질서 있게 물러났다 (대참사도: 남은 수습이 데리고 물러났다)
+        if (!won && (fought.rec.end === 'retreat' || (fought.spec.mr && fought.rec.end === 'time'))) dm = Math.round(dm * KB.RETREAT_MORALE);   // 질서 있게 물러났다 (대참사도: 남은 수습이 데리고 물러났다). MOR: 사기 규칙 전투의 시간 끝도
+        const mo0 = m.morale;
         if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
+        if (fought.spec.mr) r.dm = m.morale - (mo0 ?? 65);   // MOR: 보고서의 단원별 「의욕 −3」 (보이기만 — 사기 규칙 전투의 보고서에만 적는다)
         if (saved) inj = injEff = 1;   // 의무실이 살린 단원: 반드시 다친다 (공용 난수는 쓰지 않는다 — 위)
         if (inj > 0) {
           // 공용 난수는 옛 부상 굴림과 그 굴림이 열던 기간 굴림 자리에만 소비한다.

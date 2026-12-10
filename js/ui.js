@@ -528,12 +528,14 @@ const UI = (() => {
   // 전투 판정 모드의 화면 눈금 (js/battle.js SHOW_K). 표시 전용
   const showK = () => (typeof Battle !== 'undefined' && Battle.SHOW_K) || 10;
 
-  // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「사기 보통」 (숫자는 title, 단원 상세에 막대)
+  // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「의욕 보통」 (숫자는 title, 단원 상세에 막대)
+  // Q99: 피로는 소수로 쌓인다(행군 피로 감소·특성 배율) — 화면에는 정수만 (저장 값은 그대로). 내림: 상태 낱말의 문턱(>=50 피곤, >=80 탈진)과
+  //  어긋나지 않게 (79.6 을 「80」 으로 올리면 「피곤」 옆에 탈진 문턱 숫자가 보인다). 의욕도 같은 꼴로
   function condTags(m) {
     const ms = Game.moraleState(m), fs = Game.fatigueState(m);
     return [
-      el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: `피로 ${fs.label}` }),
-      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `사기 ${ms.label}` }),
+      el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.floor(m.fatigue)}/100`, text: `피로 ${fs.label}` }),
+      el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.floor(m.morale)}/100`, text: `의욕 ${ms.label}` }),
     ];
   }
 
@@ -543,12 +545,13 @@ const UI = (() => {
       el('span', { class: 'muted', text: '피로' }),
       el('div', { class: 'bar thin cond-bar' }, el('div', { class: `bar-fill ${fs.cls}`, style: `width:${m.fatigue}%` })),
       // Q82: 단원 줄의 피로 칩은 탭하면 줄(이 상세)이 열리므로, 처음 하는 사람용 피로 풀이는 여기 「?」 로
-      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${m.fatigue}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
-      el('span', { class: 'muted', text: '사기' }),
-      el('span', { class: `cond ${ms.cls}`, title: `사기 ${m.morale}/100`, text: `${ms.label} ${m.morale}` }));
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.floor(m.fatigue)}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
+      el('span', { class: 'muted', text: '의욕' }),
+      // MOR 8: 「사기」→「의욕」 이름 바꿈의 풀이 (전투 사기와 다른 값) — 피로처럼 「?」
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.floor(m.morale)}/100`, text: `${ms.label} ${Math.floor(m.morale)}` }), tipMark(glossTip('morale'), '의욕 설명')));
   }
 
-  // 전투 능력치 (js/stats.js): 능력치·장비에 개인 컨디션(특성 × 사기 × 피로)을 곱한 체력·공격, 그리고 방어.
+  // 전투 능력치 (js/stats.js): 능력치·장비에 개인 컨디션(특성 × 의욕 × 피로)을 곱한 체력·공격, 그리고 방어.
   // 전우·지휘·의뢰 적성은 출격할 때 더해진다.
   // 전투 판정 모드: 전투 화면의 피해 숫자와 같은 눈금(×Battle.SHOW_K)으로 보여 준다 (저장·계산 값은 그대로)
   function battleLine(m) {
@@ -559,7 +562,7 @@ const UI = (() => {
       el('span', { class: 'bs-title', text: '전투' }),
       num(bm ? '전투 체력' : '체력', sh.hp), num('공격', sh.atk), num('방어', sh.def),
       el('span', { class: `chip cond-chip ${sh.mul > 1.001 ? 'good' : sh.mul < 0.999 ? 'bad' : ''}`,
-        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 사기 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
+        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 의욕 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
   }
 
   function equipRow(m) {
@@ -850,7 +853,7 @@ const UI = (() => {
       };
       return el('div', { class: 'row' }, companyFlag(c),
         el('div', { class: 'grow' }, el('div', { text: `${c.name}${here ? ' (현재 소속)' : ''}` }),
-          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? aide.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${c.cohesion}${c.missionId ? ' · 출격 중' : ''}` })),
+          el('div', { class: `small ${why && !here ? 'bad' : 'muted'}`, text: why && !here ? why : `대장 ${cap ? cap.name : '없음'} · 부관 ${aide ? aide.name : '없음'} · 대원 ${Game.unitsOf(c).length}/${Game.unitSlots()} · 결속도 ${Math.round(c.cohesion)}${c.missionId ? ' · 출격 중' : ''}` })),
         cap0 ? el('button', { class: 'btn small guard', disabled: here || c.missionId || why ? 'disabled' : null,
           onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
           : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
@@ -1422,6 +1425,80 @@ const UI = (() => {
     return line ? `전환점: ${line}` : null;
   }
 
+  // ───────── MOR: 사기 규칙 전투의 결과 보고 (docs/plans/2026-12-09_morale.md 「화면」 보고서) ─────────
+  // 전투 판정은 기록(r.battle — mr·end·how·mlog·mor·wd), 굴림 판(r.mr)은 재생(r.replayMor, Battle.rollMor). 옛 보고서·옛 규칙 전투는 null (옛 줄 그대로)
+  function morOf(r) {
+    if (typeof Morale === 'undefined') return null;
+    const b = r.battle;
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner } : null;
+    if (!r.mr) return null;
+    // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
+    try { return r.replayMor || (r.replayMor === false ? null : typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
+  }
+  const morSec = (t) => `${Math.max(1, Math.round(t))}초`;
+  const morCause = (x) => `${Morale.causeText(x.c, x.s, x.d)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
+  // 까닭 줄: 어떻게 끝났나 + 그 편 사기를 가장 크게 깎은 사건 둘 (진 판은 아군, 이긴 판은 적). 예: 「아군 사기가 바닥나 질서 있게 물러났습니다 (17초) — 철검단 대장 쓰러짐 −12 · 학살자 고블린 왕 쓰러짐 −9」
+  // disaster: 등급이 대참패 (Stats.judge — 단원이 아무도 서 있지 않다). 신병·지원군만 물러난 판은 「후퇴」 끝이어도 단원은 모두 쓰러졌다 (D38: 전투 생존과 판정 생존을 가른다)
+  function morReason(M, good, disaster) {
+    const low = M.mor[0] <= 0;
+    const txt = good
+      ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
+        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
+        : M.how === 'left' ? '남은 적이 무리마다 질서 있게 물러났습니다' : M.how === 'fled' ? '남은 적이 무리마다 흩어져 달아났습니다'
+        : M.how === 'fall' ? morFall(M) : '적이 물러났습니다'
+      : disaster && (M.end === 'retreat' || M.end === 'rout') ? `단원이 모두 쓰러지고 남은 병력(신병·지원군)이 ${M.end === 'retreat' ? '질서 있게 물러났습니다' : '달아났습니다'}`
+      : M.end === 'retreat' ? (low ? '아군 사기가 바닥나 질서 있게 물러났습니다' : '남은 아군이 질서 있게 물러났습니다')
+        : M.end === 'rout' ? (low ? '아군 사기가 바닥났고 지휘할 사람이 없어 패주했습니다' : '남은 아군이 지휘할 사람 없이 달아났습니다')
+        : M.end === 'wipe' ? '아군이 모두 쓰러졌습니다'
+        : M.end === 'time' ? '제한 시간 안에 적을 무너뜨리지 못해 질서 있게 물러났습니다' : null;
+    if (!txt) return null;
+    const side = good ? 1 : 0;
+    const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map(morCause);
+    return `${txt} (${morSec(M.t)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
+  }
+  // 겁 없는 적(보스·언데드·슬라임)이 무너져 끝난 승리 — 겁 있는 몫이 먼저 사기로 떠났으면 그 시각까지 (끝 시각만 적으면 「n초에 물러났다」로 읽힌다)
+  function morFall(M) {
+    const e = (M.mkey || []).find((x) => x.k === 'gone' && x.s === 1 && x.f);
+    const boss = M.mlog.find((x) => x.s === 0 && x.d > 0 && x.c.startsWith('boss:')), bn = boss ? boss.c.slice(5) : '';
+    const tail = boss ? `보스${bn ? ` ${bn}` : ''}${josa(bn || '보스', '이', '가')} 쓰러졌습니다`
+      : `${e ? '남은 겁 없는 적도' : '겁 없는 적(보스·언데드·슬라임)이'} 머릿수를 잃고 무너졌습니다`;
+    return e ? `적 사기가 바닥나 겁 있는 적이 ${morSec(e.t)}에 ${e.o ? '물러났고' : '달아났고'}, ${tail}` : tail;
+  }
+  // 사기 전환점: 가장 큰 변화 셋을 시각 순으로 (원인·편·크기)
+  function morTurn(M) {
+    const big = M.mlog.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.t - b.t).slice(0, 3).sort((a, b) => a.t - b.t);
+    if (!big.length) return null;
+    return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${Morale.causeText(x.c, x.s, x.d)})`).join(' → ')}`;
+  }
+  // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만
+  function morFlow(M) {
+    const v = (p) => `아군 ${Morale.num(p[0])} · 적 ${Morale.num(p[1])}`;
+    const nm = ['아군', '적'], K = { zero: '바닥', held: '버텨 냄' };
+    const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
+    return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${v(M.mor)}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
+  }
+  // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
+  function morVsMood(M, r) {
+    const how = M.end === 'retreat' ? '질서 있는 후퇴' : M.end === 'rout' ? '패주' : M.end === 'time' ? '시간 끝 — 질서 있는 후퇴로 침' : M.end === 'wipe' ? '전멸' : null;
+    if (!how) return null;
+    const ds = (r.members || []).map((m) => m.dm).filter((d) => typeof d === 'number' && d);
+    const sg = (d) => `${d > 0 ? '+' : '−'}${Math.abs(d)}`;
+    const lo = Math.min(...ds), hi = Math.max(...ds);
+    const mood = ds.length ? (lo === hi ? sg(lo) : `${sg(hi)}~${sg(lo)}`) : null;
+    return `아군 전투 사기(편) → ${how}${mood ? ` / 단원 의욕(사람마다) ${mood}` : ''}`;
+  }
+  // 단원마다 떠난 방식 (기록의 wd — 편성 순서의 줄마다 'o' 후퇴 · 'r' 패주 · 'c' 겁쟁이 달아남): 단원 id → 글
+  function morLeft(r) {
+    const b = r.battle, out = new Map();
+    if (!b || !b.mr || !b.wd || !b.spec || !b.spec.groups) return out;
+    const flat = b.spec.groups.flatMap((g) => g.units);
+    if (flat.length !== b.wd.length) return out;
+    // 90초 시간 끝으로 진 판은 질서 있는 후퇴 (주인 결정 2) — 12-10 고침 전의 기록은 'r' 로 적혀 있어 보일 때 맞춘다
+    const timeOut = b.end === 'time' && b.winner !== 0;
+    flat.forEach((u, i) => { if (u && u.id && b.wd[i]) out.set(u.id, { o: '후퇴', r: timeOut ? '후퇴' : '패주', c: '겁에 질려 달아남' }[b.wd[i]] || '후퇴'); });
+    return out;
+  }
+
   const REPORT_TITLES = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
   // D34: item — 같은 날 귀환 보고 한 창(returnsReport)의 한 항목. 첫 초점·「확인」은 그 창이 갖고, 항목 아래에는 item.foot(전투 보기 줄)을 단다
   function missionReport(r, item) {
@@ -1429,14 +1506,16 @@ const UI = (() => {
     const good = r.outcome === 'great' || r.outcome === 'success';
     const end = r.battle?.end;
     const timedOut = !good && end === 'time';
-    const reason = end === 'retreat' ? '아군이 전열을 잃고 물러났습니다.'
+    const M = morOf(r);   // MOR: 사기 규칙 전투면 까닭 줄·전환점·단원별 표시를 사기 기록으로
+    const reason = M ? morReason(M, good, r.outcome === 'disaster') : end === 'retreat' ? '아군이 전열을 잃고 물러났습니다.'
       : end === 'wipe' ? (good ? '적을 모두 쓰러뜨렸습니다.' : '아군이 모두 쓰러졌습니다.')
       : end === 'rout' ? (good ? '적이 달아났습니다.' : '아군이 패주했습니다.')
       : end === 'time' ? (good ? '아군이 제한 시간 동안 거점을 지켰습니다.' : '제한 시간 안에 적을 쓰러뜨리지 못해 패배했습니다.')
       : null;
     const c = r.quest;
     // Q78 전환점. Q91: 아직 세지 않은 판(T0 undefined)은 창을 먼저 그리고 나중에 채운다
-    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = turnLine(T);
+    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = M ? morTurn(M) : turnLine(T);
+    const left = M ? morLeft(r) : null;
     // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
     const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
     const members = el('div', { class: 'report-members' });
@@ -1483,7 +1562,9 @@ const UI = (() => {
             m.down ? el('div', { class: 'bad small', text: m.injury ? `쓰러짐 · ${injText(m)}` : '쓰러짐' })
               : m.injury ? el('div', { class: 'bad small', text: injText(m) })
               // 전투 모드: 살아서 물러난 단원 (쓰러짐과 다르다 — Q26)
-              : m.fled ? el('div', { class: 'warn small', text: '후퇴' }) : null)));
+              : m.fled ? el('div', { class: 'warn small', text: (left && left.get(m.id)) || '후퇴' }) : null,
+            // MOR: 사기 규칙 전투 — 이 전투로 바뀐 의욕 (단원마다, 특성 배율·하락 없음 효과까지 반영한 실제 변화)
+            m.dm ? el('div', { class: `small ${m.dm > 0 ? 'good' : 'bad'}`, text: `의욕 ${m.dm > 0 ? '+' : '−'}${Math.abs(m.dm)}` }) : null)));
     });
     r.ext.forEach((e) => {
       members.append(el('div', { class: `report-member ext ${e.betrayed ? 'dead' : ''}` },
@@ -1496,8 +1577,10 @@ const UI = (() => {
     const effects = effectLines(r);
     const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null;
     const turnEl = turn ? el('div', { class: 'small report-turn', text: turn })
-      : T0 === undefined ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
-    if (T0 === undefined) {
+      : T0 === undefined && !M ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
+    // MOR: 사기 전환점은 기록(mlog)에 있어 세지 않는다 — 나중에 세는 것은 머리 줄(지원군·외부 용병단 쓰러짐)만
+    if (T0 === undefined && M) { if (headEl) turnLater(r, headEl, (T1) => { headEl.textContent = battleHeadLine(r, timedOut, T1); }); }
+    else if (T0 === undefined) {
       turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
         // Q91: 채울 때 창이 들썩이지 않게 — 자리 표시는 두 줄을 미리 잡고(css .report-turn.pending), 채운 뒤에도 머리 줄+전환점 줄이
         //  그 높이보다 줄지 않게 잡아 둔다(늘어난 머리 줄만큼은 전환점 칸에서 덜어 냄). 넘칠 때만 아래가 밀린다. 글은 그대로 다 보인다
@@ -1518,6 +1601,9 @@ const UI = (() => {
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
       headEl,
       turnEl,
+      // MOR: 사기 흐름(시작·끝·고비)과, 진 판이면 전투 사기(편)·의욕(단원)을 가른 한 줄 (D38)
+      M ? el('div', { class: 'small muted', text: morFlow(M) }) : null,
+      M && !good && morVsMood(M, r) ? el('div', { class: 'small muted', text: morVsMood(M, r) }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
@@ -2671,15 +2757,183 @@ const UI = (() => {
       }
       return loc.t;
     };
+    // Q99: 말풍선이 단추·탭을 덮으면 첫 누르기가 말풍선만 닫는다 (아래로 click 을 넘기지 않는다 — 주인 규칙). 그래서 자리를 고를 때 덮는 조작 요소를 피한다.
+    //  후보: 아래 → 위 → 오른쪽 → 왼쪽 (화면 안 8px 로 당김) + 조작 요소 사이 빈 가로띠 + 화면 맨 위·맨 아래. 후보마다 화면 안의 보이는 조작 요소
+    //  (위 막대 밑으로 스크롤된 것은 빼고)와 겹치는 것을 재어 가장 적은 곳. 단추에 조금이라도 걸치는 것(TOUCH)은 기준 요소에서 백몇십 px 떨어지는 것보다 나쁘다 —
+    //  멀리 떨어진 풍선은 기준 요소에 점선 테두리(.tap-tip-far)로 무엇의 풀이인지 보인다.
+    //  창의 아래 단추 줄(.modal-actions)·위 막대 단추(다음 날·메뉴·시험·출격 가능)·탭·일지 단추는 무겁게(HEAVY) 센다. 같으면 아래 → 위 순.
+    //  가볍게(SOFT) 세는 것: 출격 카드(.pick — 덮어도 풍선을 누르면 그 카드가 골라진다, Q88)와 기준 요소가 든 카드의 펼침 머리.
+    //  한 요소를 많이 덮을수록 더 무겁다 (작은 단추를 통째로 덮는 것 > 큰 줄의 한 귀퉁이)
+    //  띄울 때만 잰다 (키보드로 연 풍선이 스크롤을 따라갈 때는 처음 자리를 옮기기만 한다 — follow). 고르는 동안 너비를 바꿔 재는 것은 몇 번뿐.
+    const CTRL_SEL = 'button, a[href], summary, input, select, textarea, [role="tab"], [role="button"], [role="checkbox"], [role="radio"], [tabindex="0"], .pick, .tip-q';
+    const HEAVY_SEL = '.modal-actions, .topbar .top-actions, #ready-pill, .tabs, #ticker-log-btn';
+    const HEAD_SEL = 'summary, [aria-expanded]:not(.tip-q)';   // 펼침 머리
+    const HEAVY = 8, SOFT = 0.3, GAP = 6, EDGE = 8, TOUCH = 3500, CENTER = 1500, FAR = 20;
+    // 위에 붙는 막대(.topbar)의 아랫변 — 기준 요소가 그 막대 밖·창 밖에 있을 때만 (아니면 0)
+    function barBottom() {
+      const bar = document.querySelector('.topbar'), modal = document.getElementById('modal');
+      if (!bar || bar.contains(anchor) || (modal && !modal.classList.contains('hidden') && modal.contains(anchor))) return 0;
+      return /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().bottom : 0;
+    }
+    // 지금 누를 수 있는 조작 요소의 화면 사각형 (창이 열려 있으면 창 안만 — 뒤쪽은 막혀 있다). 스크롤 상자(가로로 미는 탭 줄·창 본문) 밖으로 나간 부분은 자른다
+    function controlRects(vw, vh) {
+      const modal = document.getElementById('modal');
+      const root = modal && !modal.classList.contains('hidden') && modal.contains(anchor) ? modal : document;
+      const clips = new Map();
+      const clipOf = (n) => {   // n 의 조상 중 넘침을 자르는 상자들의 겹친 사각형 (조상마다 한 번만 잰다)
+        if (!n || n === document.body || n === document.documentElement) return null;
+        if (clips.has(n)) return clips.get(n);
+        const up = clipOf(n.parentElement), st = getComputedStyle(n);
+        let c = up;
+        if (st.overflowX !== 'visible' || st.overflowY !== 'visible') {
+          const b = n.getBoundingClientRect();
+          c = up ? { l: Math.max(up.l, b.left), t: Math.max(up.t, b.top), r: Math.min(up.r, b.right), b: Math.min(up.b, b.bottom) } : { l: b.left, t: b.top, r: b.right, b: b.bottom };
+        }
+        clips.set(n, c);
+        return c;
+      };
+      // 위에 붙는 막대(.topbar, sticky) 밑으로 스크롤된 요소는 가려져 누를 수 없다 — 막대 아래로 잘라 센다 (막대 안의 단추는 그대로)
+      const bar = document.querySelector('.topbar'), barB = root === document ? barBottom() : 0;
+      const out = [], own = anchor.closest('.card');
+      root.querySelectorAll(CTRL_SEL).forEach((n) => {
+        if (n === anchor || n.contains(anchor) || anchor.contains(n) || n.closest('.tap-tip')) return;   // 기준 요소·그것을 둘러싼 카드·그 안쪽은 빼고
+        if (n.disabled && n.tagName !== 'BUTTON') return;
+        const b = n.getBoundingClientRect();
+        if (b.width < 2 || b.height < 2 || b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
+        const c = clipOf(n.parentElement), top = barB && !bar.contains(n) ? barB : 0;
+        const q = { l: Math.max(b.left, 0, c ? c.l : 0), t: Math.max(b.top, top, c ? c.t : 0), r: Math.min(b.right, vw, c ? c.r : vw), b: Math.min(b.bottom, vh, c ? c.b : vh) };
+        if (q.r - q.l < 2 || q.b - q.t < 2) return;
+        q.l -= 1; q.t -= 1; q.r += 1; q.b += 1;   // 소수 px·반올림으로 맞닿은 풍선이 단추 끝줄을 덮지 않게 1px 둘레
+        if (getComputedStyle(n).visibility === 'hidden') return;
+        // 출격 카드(.pick)는 덮어도 풍선을 누르면 그 카드가 골라진다(Q88) — 가볍게. 펼침 머리는 기준 요소가 든 카드의 것만 가볍게
+        //  (지금 읽는 카드라 바로 접을 일이 적다). 다른 카드의 머리는 보통 단추처럼 센다 — 첫 누르기가 풍선만 닫으면 안 된다
+        q.k = n.closest(HEAVY_SEL) ? HEAVY : n.matches('.pick') ? SOFT : n.matches(HEAD_SEL) && own && own.contains(n) ? SOFT / 6 : 1;
+        q.a = (q.r - q.l) * (q.b - q.t);
+        q.cx = (q.l + q.r) / 2; q.cy = (q.t + q.b) / 2;
+        out.push(q);
+      });
+      return out;
+    }
     function place() {
       if (!tip || !anchor) return;
       const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
-      const w = tip.offsetWidth, h = tip.offsetHeight;
-      const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
-      let top = r.bottom + 6;
-      if (top + h > vh - 8) top = r.top - 6 - h >= 8 ? r.top - 6 - h : Math.max(8, vh - h - 8);
+      tip.style.visibility = 'hidden';
+      tip.style.maxWidth = '';
+      const base = tip.offsetWidth;
+      const ctrls = controlRects(vw, vh);
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const clampX = (x, w) => Math.max(EDGE, Math.min(x, vw - w - EDGE));
+      const clampY = (y, h) => Math.max(EDGE, Math.min(y, vh - h - EDGE));
+      // 너비별 크기 (같은 너비는 한 번만 잰다)
+      const sizes = new Map();
+      const sizeAt = (mw) => {
+        if (!sizes.has(mw)) { tip.style.maxWidth = mw ? `${mw}px` : ''; sizes.set(mw, { w: tip.offsetWidth, h: tip.offsetHeight }); }
+        return sizes.get(mw);
+      };
+      const cands = [];
+      const add = (x, y, mw, order, far) => {
+        const { w, h } = sizeAt(mw), left = clampX(x(w), w), top = clampY(y(h), h);
+        const c = { left, top, w, h, mw, order, far: far || 0 };
+        cands.push(c);
+        return c;
+      };
+      // 아래(위) 후보의 윗(아랫)변에 걸친 조작 요소(같은 줄의 단추가 기준 글보다 키가 클 때)를 넘겨 한 번 더 민 후보,
+      // 왼쪽·오른쪽 변에 걸친 조작 요소를 비켜 옆으로 민 후보 (기준 요소와 가로로 여전히 겹칠 때만 — 풍선이 제 자리를 떠나지 않게)
+      const slide = (c) => {
+        if (!c) return;
+        const xs = ctrls.filter((q) => q.r > c.left && q.l < c.left + c.w);
+        [true, false].forEach((down) => {
+          const edge = down ? c.top : c.top + c.h;
+          const hit = xs.filter((q) => q.t < edge && q.b > edge);
+          if (!hit.length) return;
+          const y = down ? Math.max(...hit.map((q) => q.b)) + 2 : Math.min(...hit.map((q) => q.t)) - 2 - c.h;
+          if (Math.abs(y - c.top) <= 40) add(() => c.left, () => y, c.mw, c.order + 0.5, Math.abs(y - c.top) / 6);   // 몇 px 밀기는 거의 공짜
+        });
+        const ys = ctrls.filter((q) => q.b > c.top && q.t < c.top + c.h && q.k === 1);   // 보통 단추만 (가벼운 카드·머리는 비키지 않아도 된다)
+        const onR = ys.filter((q) => q.l < c.left + c.w && q.r > c.left + c.w && q.l > c.left), onL = ys.filter((q) => q.r > c.left && q.l < c.left && q.r < c.left + c.w);
+        [onR.length ? Math.min(...onR.map((q) => q.l)) - 2 - c.w : null, onL.length ? Math.max(...onL.map((q) => q.r)) + 2 : null].forEach((x) => {
+          if (x == null || x < EDGE || x + c.w > vw - EDGE || x >= r.right || x + c.w <= r.left) return;
+          add(() => x, () => c.top, c.mw, c.order + 0.5, Math.abs(x - c.left) / 6);
+        });
+      };
+      const sideW = (room) => (room >= base ? 0 : Math.floor(room));   // 0 = 본래 너비 (반올림된 offsetWidth 로 묶으면 글이 꺾일 수 있다)
+      slide(add((w) => cx - w / 2, () => r.bottom + GAP, 0, 0));       // 아래
+      slide(add((w) => cx - w / 2, (h) => r.top - GAP - h, 0, 1));     // 위
+      // 기준 요소의 왼끝·오른끝에 맞춘 아래·위 (가운데 맞춤이 옆 단추에 걸칠 때 반대쪽으로 비켜 선다)
+      [(w) => r.left, (w) => r.right - w].forEach((x) => {
+        slide(add(x, () => r.bottom + GAP, 0, 0.25));
+        slide(add(x, (h) => r.top - GAP - h, 0, 1.25));
+      });
+      const roomR = vw - EDGE - r.right - GAP, roomL = r.left - GAP - EDGE;
+      if (roomR >= 120) slide(add(() => r.right + GAP, (h) => cy - h / 2, sideW(roomR), 2));        // 오른쪽 (좁으면 너비를 줄여)
+      if (roomL >= 120) slide(add((w) => r.left - GAP - w, (h) => cy - h / 2, sideW(roomL), 3));    // 왼쪽
+      // 빈 가로띠: 풍선이 놓일 가로 범위에 걸치는 조작 요소들 사이의 세로 틈 (좁은 화면에서 위아래가 모두 막혔을 때). 기준 요소에서 먼 만큼 조금 덜 고른다
+      //  가로 자리는 기준 요소 가운데·왼끝·오른끝 맞춤과 화면 양끝 (한쪽에 걸친 작은 단추 하나 때문에 띠가 막히지 않게)
+      const bands = (mw) => {
+        const { w, h } = sizeAt(mw);
+        new Set([cx - w / 2, r.left, r.right - w, EDGE, vw - EDGE - w].map((x) => Math.round(clampX(x, w)))).forEach((left) => {
+          const ys = ctrls.filter((q) => q.r > left && q.l < left + w).map((q) => [q.t, q.b]).concat([[r.top, r.bottom]]).sort((a, b) => a[0] - b[0]);
+          let y = EDGE;
+          const gaps = [];
+          ys.forEach(([t, b]) => { if (t - y >= h + (y <= EDGE ? 2 : 4)) gaps.push([y, t]); y = Math.max(y, b); });   // 화면 위끝 쪽은 EDGE 가 이미 띄운다
+          if (vh - EDGE - y >= h + 2) gaps.push([y, vh - EDGE]);
+          gaps.forEach(([t, b]) => {
+            const top = cy < t ? t + 2 : b - 2 - h;   // 기준 요소 쪽 끝에 붙인다
+            add(() => left, () => top, mw, 4, Math.hypot(top + h / 2 - cy, (left + w / 2 - cx) / 2));
+          });
+        });
+      };
+      bands(0);
+      const wide = Math.min(vw - 2 * EDGE, 480);
+      if (wide > base + 24) bands(wide);   // 더 넓게 펴면 낮아져 틈에 들어갈 수 있다
+      // 마지막 수: 화면 맨 위·맨 아래 (빈 틈이 하나도 없을 때 덜 중요한 것 — 위 막대의 이름·금화 줄, 막대 단추의 한 귀퉁이 — 만 덮도록)
+      [0, wide > base + 24 ? wide : 0].forEach((mw) => [EDGE, vh - EDGE].forEach((y) => {
+        const c = add((w) => cx - w / 2, (h) => (y === EDGE ? y : y - h), mw, 5);
+        c.far = Math.abs(c.top + c.h / 2 - cy);
+      }));
+      const ra = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      const inside = (c, x, y) => x > c.left && x < c.left + c.w && y > c.top && y < c.top + c.h;
+      const area = (c, q) => Math.max(0, Math.min(c.left + c.w, q.r) - Math.max(c.left, q.l)) * Math.max(0, Math.min(c.top + c.h, q.b) - Math.max(c.top, q.t));
+      // 기준 요소에서 1px 멀어질 때마다 FAR — 150px 넘게 떨어지면 이미 떨어진 풍선이라(점선 테두리로 잇는다) 더 멀어지는 값은 작게.
+      //  그래서 단추를 덮지 않는 자리가 화면 어디든 있으면 그곳이 단추를 덮는 자리보다 낫다 (덮는 값 TOUCH+CENTER 가 더 크다)
+      const farCost = (d) => FAR * Math.min(d, 150) + 3 * Math.max(0, d - 150);
+      let best = null;
+      cands.forEach((c) => {
+        // 조금이라도 걸치면 한 개당 TOUCH(그 단추의 첫 누르기를 삼킬 수 있다 — 기준 요소에서 수십 px 떨어지는 것보다 나쁘다), 가운데까지 덮으면 더 (CENTER)
+        c.cost = ctrls.reduce((s, q) => { const o = area(c, q); return o ? s + q.k * (o * (0.5 + o / q.a) + TOUCH + (inside(c, q.cx, q.cy) ? CENTER : 0)) : s; }, 0)
+          + area(c, ra) * 40               // 기준 요소(「?」·칩)를 덮지 않게
+          + c.order * 40 + farCost(c.far);   // 같으면 아래 → 위 → 옆 → 먼 빈 띠
+        if (!best || c.cost < best.cost) best = c;
+      });
+      tip.style.maxWidth = best.mw ? `${best.mw}px` : '';
+      tip.style.left = `${Math.round(best.left)}px`;
+      tip.style.top = `${Math.round(best.top)}px`;
+      tip.style.visibility = '';
+      // 단추를 비키느라 기준 요소에서 멀리(24px 넘게) 떨어졌으면 무엇의 풀이인지 보이게 기준 요소에 점선 테두리 (css .tap-tip-far)
+      const gx = Math.max(0, r.left - best.left - best.w, best.left - r.right), gy = Math.max(0, r.top - best.top - best.h, best.top - r.bottom);
+      anchor.classList.toggle('tap-tip-far', Math.hypot(gx, gy) > 24);
+      // 위 막대 위에 통째로 놓인 풍선은 막대처럼 화면에 붙어 있다(fixed) — 따라갈 때 옮기지 않는다
+      keep = { dx: best.left - r.left, dy: best.top - r.top, w: best.w, h: best.h, fixed: best.top + best.h <= barBottom() };
+    }
+    // Q86·Q99: 키보드로 연 「?」 말풍선이 스크롤을 따라갈 때 — 처음 고른 자리(기준 요소에서 떨어진 만큼)를 그대로 옮긴다 (스크롤마다 다시 고르면
+    //  풍선이 위아래로 뛰고, 기준 요소가 화면 밖으로 나가도 화면 안에 남았다). 기준 요소가 화면 밖·위 막대 밑으로 숨으면 풍선도 숨기고(닫지는 않는다 —
+    //  다시 보이면 함께 나온다), 옮긴 자리가 화면 밖이나 위 막대에 걸칠 때만 다시 고른다
+    let keep = null;
+    function follow() {
+      if (!tip || !anchor) return;
+      const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+      const barB = barBottom();
+      tip.style.visibility = 'hidden';
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = x >= 0 && x < vw && y >= barB && y < vh && document.elementFromPoint(x, y);
+      if (!hit || !(anchor === hit || anchor.contains(hit))) return;   // 가려졌다: 숨긴 채로 둔다
+      if (!keep) { place(); return; }
+      if (keep.fixed) { tip.style.visibility = ''; return; }
+      const left = r.left + keep.dx, top = r.top + keep.dy;
+      if (left < 0 || top < Math.max(0, barB) || left + keep.w > vw || top + keep.h > vh) { place(); return; }
       tip.style.left = `${Math.round(left)}px`;
       tip.style.top = `${Math.round(top)}px`;
+      tip.style.visibility = '';
     }
     const isMark = (n) => !!(n && n.classList && n.classList.contains('tip-q'));
     function hide() {
@@ -2687,7 +2941,8 @@ const UI = (() => {
       if (tip) tip.remove();
       // Q86: 「?」 단추의 열림 표시·말풍선 연결을 거둔다
       if (isMark(anchor)) { anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-describedby'); }
-      tip = null; anchor = null; byKey = false;
+      if (anchor) anchor.classList.remove('tap-tip-far');
+      tip = null; anchor = null; byKey = false; keep = null;
     }
     function show(n) {
       const text = titleOf(n);
@@ -2813,7 +3068,13 @@ const UI = (() => {
         if (tip && isMark(anchor) && e.target === anchor && !(e.relatedTarget && tip.contains(e.relatedTarget))) hide();
       });
       // Q86: 키보드로 연 「?」 말풍선은 초점이 그 단추에 있는 동안 스크롤(초점 이동·방향키의 부드러운 스크롤)에 닫지 않고 자리만 옮긴다
-      document.addEventListener('scroll', () => { if (tip) { if (byKey && document.activeElement === anchor) place(); else hide(); } }, { capture: true, passive: true });
+      //  Q99: 자리 고르기(조작 요소 재기)는 한 화면 그리기에 한 번만 (스크롤 이벤트가 몰려도)
+      let following = 0;
+      document.addEventListener('scroll', () => {
+        if (!tip) return;
+        if (!(byKey && document.activeElement === anchor)) { hide(); return; }
+        if (!following) following = requestAnimationFrame(() => { following = 0; follow(); });
+      }, { capture: true, passive: true });
       window.addEventListener('resize', () => { if (tip) hide(); });
     }
     return { init, hide, isOpen: () => !!tip };
@@ -3064,11 +3325,17 @@ const UI = (() => {
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
     apt: '기초 능력치와 성장에 ×0.8~×1.25가 곱해집니다(C = ×1.0).',
     // CR: js/captains.js capRumorFound·capContact · js/faction.js buildBranch (지부 효과: 그 영지 의뢰 +10% — 영입 의뢰 제외 · 새 의뢰 소요 −1일 · 게시 잦음)
+    // MOR 8: 단원마다의 0~100 값(m.morale — 코드·저장 이름 그대로)의 화면 이름은 「의욕」 (주인 결정 12-09 5). js/game.js moraleState(구간·배율)·changeMorale,
+    //  js/contract.js 귀환(대성공 +6 · 성공 +2 · 실패 −6 · 대실패 −12, 질서 있게 물러나면 ×0.5), weeklyPayday(다 받은 정산 +3, 15 이하 이탈), feast(+15), nextDay(7일 넘게 쉬면 −2/일)
+    morale: (battle) => `단원 개인의 상태(마음가짐, 0~100)입니다. 편 전체가 버티는 정도인 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 +3, 연회 +15입니다. 7일 넘게 쉬기만 하면 하루 −2씩 떨어지고, 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
+    // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
+    battleMorale: (battle) => '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. 아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게), 대장·보스가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. 20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. 지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다. 보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간이 끝나면 거점을 지키는 의뢰는 끝까지 버틴 아군의 승리이고, 그 밖의 의뢰는 패배지만 질서 있게 물러난 것으로 칩니다. ' +
+      `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`,
     capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열면 다음 날 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 보수를 올립니다(영입 의뢰는 빼고).',
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
   const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
-    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : '');
+    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : k === 'morale' ? `의욕(0~100): ${GLOSS.morale(Game.battleMode())}` : '');
   // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
   // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
   // Q86: 키보드로도 읽게 진짜 단추 — Tab 으로 닿고 Enter/Space 로 같은 말풍선을 열고 닫는다(TapTip: aria-expanded·aria-describedby),
@@ -3081,6 +3348,8 @@ const UI = (() => {
   function glossaryBlock() {
     const s = Game.state, battle = Game.battleMode();
     const rows = [['결속도(0~100)', GLOSS.cohesion(battle)], ['장악도(0~100)', GLOSS.control()], ['직속·외부 용병단·지원 부대', GLOSS.companies(battle)], ['정식 부관·대리 부관', GLOSS.aide], ['출격 피로·탈진', GLOSS.fatigue(battle)],
+      ['의욕(0~100)', GLOSS.morale(battle)],   // MOR 8
+      typeof Morale !== 'undefined' && Morale.on() ? ['전투 사기(0~100)', GLOSS.battleMorale(battle)] : null,   // 굴림 판도 전투 보기(재생)는 사기 규칙이라 풀이가 있어야 한다
       s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null,
       Game.capRumorOn() ? ['대장 소문·길드 지부', GLOSS.capRumor] : null].filter(Boolean);   // CR
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
@@ -3109,7 +3378,7 @@ const UI = (() => {
           '의뢰를 완수하면 의뢰를 낸 세력의 평판이 오르고, 상대 세력의 평판은 떨어질 수 있습니다.'])),
         // 유지비 = 외부 용병단 (js/company.js weeklyUpkeepTotal). 스카우팅 판 스태프 주급도 같은 정산 (js/game.js paydayTotal · staffPayday). 파산선: 전투 판정 -max(300, 한 주 단원 주급) · 예전 확률 판정 -300 (js/game.js)
         // Q79: 파산 전에도 떠난다 (js/game.js weeklyPayday 순서: 스태프(staffPayday) → 대기 중인 외부 용병단 → 집에 있는 일반 단원 주급 높은 순. 출격 중·대장은 남는다 —
-        // 대장은 사기 −25, 못 받은 주급은 m.owed 로 다음 정산에 (COST), 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
+        // 대장은 의욕 −25, 못 받은 주급은 m.owed 로 다음 정산에 (COST), 남은 금액은 빚. 전투 판정의 패배 뒤 유예 주간에는 단원 대신 주급을 미룬다 — 외부 용병단·스태프는 그대로 떠난다)
         el('li', {}, brLines([`7일마다 정산이 있어 단원 주급${Game.staffOn() ? '·스태프 주급' : ''}과 외부 용병단 유지비를 냅니다.`,
           // COST: 4주 계약 = 유지비 4번 (js/company.js upkeepDue), 만료일에 떠남 (출격 중이면 그 임무만 마치고)
           '외부 용병단은 4주 계약에 유지비를 4번 내고, 계약이 끝나는 날 떠납니다. 그날 출격 중이면 그 임무만 마치고 돌아와 떠납니다.',
@@ -3118,8 +3387,8 @@ const UI = (() => {
           '출격 중인 용병단과 용병대장은 떠나지 않습니다. 대장은 크게 실망하고, 못 받은 주급은 다음 정산에 함께 냅니다. 남은 금액은 빚이 됩니다.',
           // L14: 유예는 패배한 귀환 때 GRACE_DAYS 일, 새 유예는 GRACE_EVERY 일에 한 번 (js/contract.js) · 일반 단원 주급만 미룬다 (js/game.js weeklyPayday)
           battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
-          // L14: 사기 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 사기 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
-          `사기가 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
+          // L14: 의욕 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 의욕(m.morale) 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
+          `의욕이 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
           battle ? '빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다. 대장에게 미룬 주급도 빚으로 칩니다.' : '금화가 -300 아래로 떨어지면 파산합니다. 대장에게 미룬 주급도 빚으로 칩니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)

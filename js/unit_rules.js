@@ -36,7 +36,7 @@ const UNIT_RULES = {
   catCost: { pos: 1.15, spec: 1, neg: 0.85 },   // 특성 하나마다 고용비 배율
   // fx 키 — hp·atk·def: 전투 능력치 배율 · power: 굴림 판정 배율 (없으면 hp·atk·def 에서 만든다) · types: {의뢰 유형: 배율} · cat/all: 의뢰 계통(monster·conflict) 배율
   //   injury·death: 부상·사망 확률 배율 · heal: 부상 회복 속도 · rest: 피로 회복 · xp: 얻는 경험치 · train: 훈련장 경험치 · wage: 주급
-  //   moraleLoss·moraleGain: 사기 변화 배율 · gold·success: 파티 보상 금화·성공률 덤(더하기) · early/late: 성장률 (Lv20 미만/이상) · mentor: 같은 용병단 훈련 덤
+  //   moraleLoss·moraleGain: 의욕(m.morale) 변화 배율 · gold·success: 파티 보상 금화·성공률 덤(더하기) · early/late: 성장률 (Lv20 미만/이상) · mentor: 같은 용병단 훈련 덤
   fx: {},
   // fxScale: 표의 효과 크기 배율 (주인 12-05 「특성 영향력이 기대보다 낮다」 → 2: 표의 +10% 가 +20%). 곱하기 효과는 1 에서 벗어난 몫을, 더하기 효과는 그 값을 곱한다 (바닥 0.1)
   fxScale: 2,
@@ -83,7 +83,7 @@ const NAT_TRAITS = [
   ['scout', '척후', 'pos', { types: { explore: 1.15 }, success: 0.02 }, '탐사 의뢰에서 전투력 +15%, 파티 성공률 +2%'],
   ['attuned', '마력 감응', 'pos', { types: { magic: 1.15 } }, '마법 조사에서 전투력 +15%'],
   ['loyal', '의리', 'pos', { moraleLoss: 0.7 }],
-  ['cheerful', '쾌활', 'pos', { moraleGain: 1.5 }, '사기 오름 1.5배'],
+  ['cheerful', '쾌활', 'pos', { moraleGain: 1.5 }, '의욕 오름 1.5배'],
   ['mentor', '교관', 'pos', { mentor: 0.1 }, '같은 용병단 다른 대원의 훈련장 경험치 +10% (교관 여럿이어도 한 번)'],
   ['learner', '배움이 빠름', 'pos', { xp: 1.2 }, '얻는 경험치 +20%'],
   ['frugal', '검소', 'pos', { wage: 0.85 }, '주급 -15%'],
@@ -99,7 +99,7 @@ const NAT_TRAITS = [
   ['frenzy', '광분', 'spec', { atk: 1.15, def: 0.88 }, '공격 +15%, 방어 -12%'],
   ['bulwark', '방패지기', 'spec', { def: 1.15, atk: 0.92 }, '방어 +15%, 공격 -8%'],
   ['focused', '집중력', 'spec', { atk: 1.1, hp: 0.92 }, '공격 +10%, 체력 -8%'],
-  ['loner', '외톨이', 'spec', { atk: 1.06, def: 1.04, moraleGain: 0.7 }, '공격 +6%, 방어 +4%, 사기 오름 0.7배'],
+  ['loner', '외톨이', 'spec', { atk: 1.06, def: 1.04, moraleGain: 0.7 }, '공격 +6%, 방어 +4%, 의욕 오름 0.7배'],
   ['moneybug', '돈벌레', 'spec', { gold: 0.1, wage: 1.2 }, '파티 보상 금화 +10%, 주급 +20%'],
   ['zealot', '광신', 'spec', { types: { magic: 1.15, raid: 0.9, siege: 0.9, warDefense: 0.9 } }, '마법 조사 +15%, 분쟁 의뢰 일부 -10%'],
   ['brawler', '싸움꾼', 'spec', { types: { hunt: 1.1, raid: 1.1, magic: 0.9, explore: 0.9 } }, '토벌·습격 +10%, 마법 조사·탐사 -10%'],
@@ -119,8 +119,8 @@ const NAT_TRAITS = [
   ['lost', '길치', 'neg', { types: { explore: 0.85 } }, '탐사 의뢰에서 전투력 -15%'],
   ['skeptic', '마법 불신', 'neg', { types: { magic: 0.85 } }, '마법 조사에서 전투력 -15%'],
   ['unlucky', '불운', 'neg', { success: -0.03 }, '파티 성공률 -3%'],
-  ['gloomy', '우울', 'neg', { moraleLoss: 1.5 }, '사기 하락 1.5배'],
-  ['fickle', '변덕', 'neg', { moraleGain: 0.6 }, '사기 오름 0.6배'],
+  ['gloomy', '우울', 'neg', { moraleLoss: 1.5 }, '의욕 하락 1.5배'],
+  ['fickle', '변덕', 'neg', { moraleGain: 0.6 }, '의욕 오름 0.6배'],
   ['slowlearner', '둔재', 'neg', { xp: 0.8 }, '얻는 경험치 -20%'],
   ['forgetful', '건망증', 'neg', { xp: 0.92, train: 0.85 }, '얻는 경험치 -8%, 훈련장 경험치 -15%'],
   ['spendthrift', '낭비벽', 'neg', { wage: 1.15 }, '주급 +15%'],
@@ -142,7 +142,7 @@ function natScale(fx, k) {
   return out;
 }
 const NAT_LABEL = { hp: '체력', atk: '공격', def: '방어', injury: '부상 확률', death: '전사 확률', heal: '부상 회복', rest: '피로 회복', xp: '얻는 경험치',
-  train: '훈련장 경험치', wage: '주급', moraleLoss: '사기 하락', moraleGain: '사기 오름', gold: '파티 보상 금화', success: '파티 성공률',
+  train: '훈련장 경험치', wage: '주급', moraleLoss: '의욕 하락', moraleGain: '의욕 오름', gold: '파티 보상 금화', success: '파티 성공률',
   early: '성장률 Lv19까지', late: '성장률 Lv20부터', mentor: '같은 용병단 다른 대원 훈련장 경험치' };
 function natText(fx) {
   // 곱하기 2배 이상은 「2배」, 나머지는 ±% · 더하기(금화·성공률)는 그 값의 %

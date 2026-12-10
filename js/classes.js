@@ -70,7 +70,7 @@ function describeFx(fx, battle = false, once = true) {
   if (p.noDisaster) out.push('대실패를 실패로 바꿈');
   if (p.healHalf) out.push('부상 기간 절반');
   if (p.loot) out.push(`성공 시 ${pct(p.loot)} 확률로 장비`);
-  if (p.noMoraleLoss) out.push('사기 하락 없음');
+  if (p.noMoraleLoss) out.push('의욕 하락 없음');
   if (once && out.length > partyAt) out[partyAt] = `(같은 직업은 한 번) ${out[partyAt]}`;
   return out.join(', ');
 }
@@ -1154,7 +1154,8 @@ const ULT_CAT_NAME = { D: '피해', C: '제압', P: '보호', R: '부활', B: '�
 function ultLine(key, lv) {
   const U = CAPTAIN_ULT[key];
   if (!U) return null;
-  return { name: U.name, trig: describeTrig(key), desc: U.desc, cat: ULT_CAT_NAME[U.cat], awake: lv != null && lv >= CAPTAIN_AWAKEN };
+  const desc = (typeof Morale !== 'undefined' && Morale.ultText(key)) || U.desc;   // MOR: 사기 규칙을 켜면 사기 몫을 고친 설명
+  return { name: U.name, trig: describeTrig(key), desc, cat: ULT_CAT_NAME[U.cat], awake: lv != null && lv >= CAPTAIN_AWAKEN };
 }
 // 굴림 판정의 대응 (§6, 정적 배율만 — 다시 굴리기 없음): D 전투력 +5% · C +4% · P 부상 ×0.85·사망 ×0.75 · R 사망 ×0.5 · B 전투력 +5%·대성공 ×1.1.
 // 각성(pow 1.25)은 더하는 몫·줄이는 몫에 곱한다. 수치는 봇 측정(GPT D4)으로 맞춘다
@@ -1258,4 +1259,48 @@ function passiveRoll(ps, contract) {
 }
 
 // 화면용: 패시브 한 줄 { name, desc, role, act }
-const passiveLine = (p) => (p ? { name: p.name, desc: p.desc, role: p.role, act: !!p.act } : null);
+// MOR: 전투 사기 규칙을 켜면(Stats.MOR.ON) 사기 몫을 고친 설명 (js/morale.js passiveText — 끄면 그대로)
+//  역할 「사기」(행군가 「사기」·성전의 맹세 「수호 전열·사기」 — 옛 규칙의 패주 기준)도 켠 판에서는 「전투 사기」로 보인다 (표는 기록 tab 에 들어가 고치지 않고 보일 때만 바꾼다)
+const passiveLine = (p) => (p ? { name: p.name, desc: (typeof Morale !== 'undefined' && Morale.passiveText(p)) || p.desc,
+  role: p.role && typeof Morale !== 'undefined' && Morale.on() ? p.role.split('·').map((x) => (x === '사기' ? '전투 사기' : x)).join('·') : p.role, act: !!p.act } : null);
+
+// MOR: 전투 사기 규칙(js/morale.js)을 켤 때(MOR_ON=1)만 쓰는 기술·특성 설명 (docs/plans/2026-12-09_morale.md 기술·특성 표).
+// 끈 판에서는 읽지 않으므로 위 표의 글자와 기록 tab 은 그대로다. 용병 한 명의 「사기」는 「의욕」으로 쓴다.
+const MORALE_TEXT = {
+  lead: {
+    veteran: '아군이 쓰러질 때마다 용병단 받는 피해 -8% (3번); 용병단 기절 저항 30%; 서 있는 동안 우리 편 전투 사기 손실 ×0.85',
+    bard: '용병단 공격 +17%·이동 +10%; 자기 체력 +15%; 서 있는 동안 최근 3초에 쓰러진 아군이 없으면 2초마다 전투 사기 +1 (시작값까지)',
+    crusader: '반경 40 아군 받는 피해 -10%; 처치 시 용병단 공격 +6% (8초, 3번); 서 있는 동안 우리 편 전투 사기 이득 ×1.25',
+    warlord: '시작 10초 용병단 공격 +18%; 처치마다 반경 60 적 공격 -5% (5번); 그의 처치는 2명 더 친 것으로 세고, 처음 5처치까지 처치마다 적 전투 사기 -3',
+  },
+  ult: {
+    veteran: '4.5초 동안 용병단 누구도 쓰러지지 않음 (체력 1에서 버팀), 끝날 때 반경 50 치유 ×0.65; 쓸 때 전투 사기 +8, 4.5초 동안 전투 사기가 10 아래로 내려가지 않음',
+    bard: '전투 사기 +15, 쓰러진 아군 1명마다 +2 더; 10초 동안 전투 사기가 5 아래로 내려가지 않아 사기로 편 전체가 물러나지 않음 (겁쟁이 한 명이 달아나거나 모두 쓰러지는 것은 막지 못함) + 공격 +30%·이동 +20%, 쓰러진 아군 1명마다 공격 +10% 더',
+    warlord: '반경 70 적 공포 1.25초 (행동 못 함) + 적 전투 사기 -12',
+    crusader: '반경 60 적 공포 1초 (행동 못 함) + 적 전투 사기 -10',
+    pirateking: '7초 동안 용병단이 처치할 때마다 그 아군 체력 20% 회복·특기 즉시 준비, 용병단 공격 +25%; 그동안의 처치는 1명 더 친 것으로 셈',
+    lightbearer: '쓰러진 용병단 아군 전원을 체력 35%로 (부활 상한 안에서) + 범위 60 치유 ×2.0; 일어난 아군마다 잃은 전투 사기 절반을 돌려받고, 2명 이상이면 +4 더',
+  },
+  member: {
+    crusader: '적을 쓰러뜨리면 반경 30 아군 공격 +10% (4초), 우리 편 전투 사기 +2',
+    berserker: '체력 50% 이하에서 공격 +40%, 그때 반경 30 적을 4초 도발 (10초에 한 번); 우리 전투 사기가 25 이하일 때 그의 처치는 전투 사기를 온전히 올림',
+  },
+  hero: {
+    fallencommander: '반경 30 아군 피해 20% 대신 맞기; 용병단 받는 피해 -8%.\n대장이 쓰러지면 대장 오라와 지휘를 이어, 대장을 잃은 충격으로 전투 사기가 꺾이지 않는다',
+  },
+  heroOwn: {
+    pitchampion: '아군이 쓰러질 때마다 공격 +8% (3번); 서 있는 동안 우리 편 전투 사기 손실 ×0.85',
+  },
+  // 특성: 전투 판정 설명 뒤에 덧붙이는 전투 사기 몫 (js/data.js describeTrait)
+  trait: {
+    captain: '서 있는 동안 우리 편 전투 사기 손실 ×0.9 (단원 의욕 효과와 따로)',
+    commander: '전투 사기 시작 +3',
+    warcry: '처치마다 우리 편 전투 사기 +2',
+    berserker: '우리 전투 사기가 25 이하일 때 그의 처치는 전투 사기를 온전히 올림',
+    coward: '전투 사기 손실 +4%, 전투 사기가 20 이하면 먼저 달아날 수 있음 (용병단마다 1명)',
+    brave: '전투 사기 손실 -4%',
+    gloomy: '전투 사기 손실 +3%',
+    cheerful: '전투 사기 이득 +4%',
+    loyal: '대장이 쓰러질 때 우리 편 전투 사기 충격 -1 (의리 단원 3명까지)',
+  },
+};

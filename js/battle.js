@@ -697,7 +697,8 @@ const Battle = (() => {
   // ───────── 시뮬레이션 ─────────
   // groups: plan() 결과, bias: 적 강도 배율, seed: 전투 난수
   // real: 능력치 전투일 때의 편성(spec). 유닛마다 굳혀 둔 st { hp, atk, def } 를 그대로 쓰고 강도(str)·bias 는 쓰지 않는다.
-  function setup(groups, bias, seed, real) {
+  // MOR: mr — 굴림 재생(real 없음)이 사기 규칙으로 싸울지 (보고서의 report.mr). 능력치 전투는 편성의 spec.mr 을 따른다
+  function setup(groups, bias, seed, real, mr) {
     const r = rng(seed);
     const units = [];
     const gs = groups.map((g, gi) => ({ ...g, id: gi, side: g.side, units: [], routed: false, captain: null, flipped: false, downs: 0, revives: 0, heir: null, routMul: 1 }));
@@ -759,11 +760,21 @@ const Battle = (() => {
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
     passiveStart(st);
     ultStart(st);
+    // MOR: 사기 규칙 (spec.mr). 옛 편성은 st.mor 이 없어 옛 후퇴·패주 규칙 그대로 (기록 해시 그대로)
+    if ((real ? real.mr : mr) && typeof Morale !== 'undefined') Morale.init(st, real ? real.mor : null, MOR_H);
     return st;
   }
+  // MOR: 사기 엔진(js/morale.js)이 쓰는 전투 도우미 — 공포 저항 = 기절 저항 (면역 1)
+  const MOR_H = {
+    res(u, t) {
+      if ((u.pv && u.pv.self.stunImm) || (u.buffs.length && u.buffs.some((b) => b.imm && b.until > t))) return 1;
+      return min(0.8, u.pa.stunRes + (u.pv ? u.pv.self.stunRes : 0) + (u.buffs.length ? buffSum(u, 'stunRes', t) : 0));
+    },
+  };
 
   const groupAlive = (g) => g.units.filter((u) => u.alive && !u.fled);
-  const sideActive = (st, side) => st.groups.some((g) => g.side === side && !g.routed && groupAlive(g).length);
+  // MOR: 혼합 무리(보스 + 호위)에서 따로 떠난 유닛은 u.g 가 그 무리의 「떠남 표」(js/morale.js leaveUnits)라 빠진다. 옛 편성은 늘 u.g === g (그대로)
+  const sideActive = (st, side) => st.groups.some((g) => g.side === side && !g.routed && g.units.some((u) => u.alive && !u.fled && u.g === g));
   // Math.hypot 은 느려서 (전투 찾기가 한 판을 여러 번 시뮬레이션한다) 제곱근으로 직접 잰다
   const { sqrt, max, min, abs } = Math;
   const dist = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return sqrt(dx * dx + dy * dy); };
@@ -1574,6 +1585,7 @@ const Battle = (() => {
     q.hp = q.maxHp * min(1, hp); q.dots = null; q.stunUntil = 0; q.target = null; q.downAt = 0; q.retarget = 0;
     st.fx.push({ kind: 'ring', x: q.x, y: q.y - 6, r: 18, t: 0, color: '#f2c94c' });
     st.fx.push({ kind: 'heal', x: q.x, y: q.y - 14, t: 0, named: !!q.named });
+    if (st.mor) Morale.revive(st, q);   // MOR: 그 쓰러짐으로 잃은 사기의 절반을 돌려받는다
     return true;
   }
   // 그림 보기의 기존 연출을 빌린다 (궁극기 그림은 그림 작업 때 — 설계안 §7): 회오리·돌진 잔상·번개·화살비
@@ -1688,6 +1700,7 @@ const Battle = (() => {
     // 서른 번의 전쟁: 용병단 누구도 쓰러지지 않음, 끝날 때 주변 치유
     undying(st, u, D, c, live, pw) {
       u.g.units.forEach((q) => { if (q.alive && !q.fled) q.undyingUntil = st.t + D.dur; });
+      if (st.mor) Morale.ult(st, u, 'undying', D, pw);   // MOR: 쓸 때 +, 그동안 사기 바닥
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#e8e4d8' });
       later(st, D.dur, () => {
         alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
@@ -1721,6 +1734,7 @@ const Battle = (() => {
     ballad(st, u, D, c, live, pw) {
       const g = u.g, downs = g.units.filter((q) => !q.alive).length;
       g.noRoutUntil = st.t + D.dur;
+      if (st.mor) Morale.ult(st, u, 'ballad', D, pw, downs);   // MOR: + (쓰러진 아군마다 더), 그동안 사기 바닥 (noRoutUntil 은 읽지 않는다)
       g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: (D.atk + D.per * downs) * pw, spd: D.spd * pw, dur: D.dur }, 'ult:ballad'); });
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: 60, def: false, t: 0 });
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#ef6a6a' });
@@ -1817,6 +1831,7 @@ const Battle = (() => {
     conquer(st, u, D, c, live, pw) {
       foesIn(st, u, u.x, u.y, D.r).forEach((e) => stunFor(st, e, D.fear));
       st.groups.forEach((g) => { if (g.side !== u.side) g.routBoost = { mul: 1 + (D.rout - 1) * pw, until: st.t + D.dur }; });
+      if (st.mor) Morale.ult(st, u, 'conquer', D, pw);   // MOR: 적 사기 − (routBoost 는 읽지 않는다)
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: D.r, def: false, t: 0 });
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#d6455d' });
     },
@@ -1899,7 +1914,9 @@ const Battle = (() => {
     },
     // 새벽의 부활: 쓰러진 용병단 아군 전원 일으킴 (상한 안에서) + 주변 치유
     dawn(st, u, D, c, live, pw) {
-      u.g.units.forEach((q) => reviveUnit(st, q, D.hp * pw));
+      let up = 0;
+      u.g.units.forEach((q) => { if (reviveUnit(st, q, D.hp * pw)) up++; });
+      if (st.mor) Morale.dawn(st, u, up);   // MOR: 2명 이상 일어나면 + 더
       alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
       st.fx.push({ kind: 'skill', type: 'heal', special: true, aoe: D.r, x: u.x, y: u.y, targets: u.g.units.filter((q) => q.alive).map((q) => [q.x, q.y]), t: 0 });
     },
@@ -1968,6 +1985,7 @@ const Battle = (() => {
         // 약탈의 밤 (궁극기): 그 용병단이 처치하면 처치한 아군 회복·특기 즉시
         if (src.g.lootUntil > st.t && src.alive && !target.summon) { heal(st, src, src.maxHp * src.g.lootHeal); if (src.skills[1]) src.skills[1].left = 0; }
       }
+      if (st.mor) Morale.down(st, target, src);   // MOR: 쓰러짐·처치 가중·학살자·대장·보스
       if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side });
     }
     return dmg;
@@ -2020,6 +2038,7 @@ const Battle = (() => {
         if (v) onHitFx(st, u, e, basic ? v.onHit : v.onSpecial, e === t);
       }
     });
+    if (st.mor && !basic && u.side === 1) Morale.hits(st, u, sk, victims.length);   // MOR: 보스 특기·큰 몬스터 포효
     const special = !basic;
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
@@ -2091,6 +2110,7 @@ const Battle = (() => {
     if (sk !== u.skills[0] && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
     if (sk !== u.skills[0]) {
       u.spHits = 0;
+      if (st.mor) u.mcast = (u.mcast || 0) + 1;   // MOR: 특기 번호 — 보스 일격·포효의 사기 충격은 특기 한 번에 한 번 (js/morale.js hits)
       if (st.ultUnits && st.ultUnits.length && isCaster(u)) { u.castT = st.t; st.ultPoke = true; }   // 궁극기 「적 마법사·치유사가 특기를 쓰면」
     }
     // 마력 공명 (afterSpecial): 특기 뒤 기본기 n 번 강화
@@ -2101,6 +2121,7 @@ const Battle = (() => {
     }
     if (u.basicMul && sk === u.skills[0] && u.basicMul.until > st.t) mul *= u.basicMul.mul;   // 영원한 밤 (궁극기): 그동안 기본기 ×
     if (sk.tgt === 'self') {
+      if (st.mor) Morale.cry(st, u, sk);   // MOR: 사기형 외침
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: sk.aoe, def: !!sk.buff.def, t: 0 });
       st.units.filter((a) => a.alive && !a.fled && a.side === u.side && dist(a, u) <= sk.aoe).forEach((a) => addBuff(st, a, sk.buff));
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: sk.aoe, t: 0, color: sk.buff.def ? '#7fd6e8' : '#ef6a6a' });
@@ -2159,11 +2180,14 @@ const Battle = (() => {
         g.flipped = true; g.side = 1;
         g.units.forEach((u) => { u.side = 1; u.target = null; });
         st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1 });
+        if (st.mor) Morale.betray(st, g);   // MOR: 우리 −, 적 +
       }
     });
+    // MOR: 사기 규칙 전투(spec.mr)는 아래 옛 후퇴·무리 패주 대신 사기 게이지로 물러난다 (js/morale.js tick — 외톨이·신병·겁 없는 무리·겁쟁이·바닥 버티기)
+    if (st.mor) { if (!done && !st.over) Morale.tick(st); }
     // 후퇴 (능력치 전투, 우리 쪽만): 우리 단원의 절반이 쓰러지고 남은 체력이 적의 절반에 못 미치면, 서 있는 아군이 모두 물러난다.
     // 진 싸움에서 끝까지 버티다 다 쓰러지지 않게 하는 최소한의 규칙 — 패배로 끝난다 (end: 'retreat').
-    if (st.real && !st.over && !st.end && Stats.KN.RETREAT) {
+    else if (st.real && !st.over && !st.end && Stats.KN.RETREAT) {
       let n = 0, dn = 0, hpA = 0, hpB = 0;
       for (const u of units) {
         if ((u.g.kind === 'own' || u.g.kind === 'ext') && !u.g.betray && !u.recruit && !u.summon) { n++; if (!u.alive) dn++; }
@@ -2174,8 +2198,8 @@ const Battle = (() => {
         st.groups.forEach((g) => { if (g.side === 0) g.routed = true; });
       }
     }
-    // 사기: 병력 대부분을 잃거나 대장을 잃고 크게 꺾이면 패주
-    st.groups.forEach((g) => {
+    // 사기: 병력 대부분을 잃거나 대장을 잃고 크게 꺾이면 패주 (MOR: 옛 편성만)
+    if (!st.mor) st.groups.forEach((g) => {
       if (g.routed || done) return;
       const alive = groupAlive(g).length, n = g.units.length;
       if (!alive) { g.routed = true; return; }
@@ -2208,7 +2232,8 @@ const Battle = (() => {
         // 자기 진영 쪽 가장자리로 도주
         const dir = u.g.side === 0 && !u.g.flipped ? -1 : 1;
         const sv = steer(u, live, dir, 0, dir * 1000, u.y, null);
-        u.x += (sv ? sv[0] : dir) * SPD * 1.25 * DT; u.y += (sv ? sv[1] : 0) * SPD * 1.25 * DT; u.face = dir; u.moving = true;
+        // MOR: 질서 있는 후퇴(g.morder)는 ×1.0 으로 걷는다 (옛 편성은 늘 ×1.25)
+        u.x += (sv ? sv[0] : dir) * SPD * (u.g.morder ? 1 : 1.25) * DT; u.y += (sv ? sv[1] : 0) * SPD * (u.g.morder ? 1 : 1.25) * DT; u.face = dir; u.moving = true;
         if (u.x < -12 || u.x > W + 12) u.fled = true;
         u.run = null;
         continue;
@@ -2407,7 +2432,20 @@ const Battle = (() => {
           const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled && !u.summon).reduce((sum, u) => sum + u.hp, 0);
           st.winner = hpOf(0) >= hpOf(1) ? 0 : 1;
         } else st.winner = a ? 0 : 1;
-        st.groups.forEach((g) => { if (g.side !== st.winner) g.routed = true; });
+        // MOR: 마지막으로 싸우던 아군이 행동 중에 쓰러져 끝났는데, 먼저 떠난 아군(신병·외톨이·겁쟁이)이 살아 있으면 끝 코드는 사기 틱(js/morale.js tick)의
+        // 떠남 규칙과 같게 — 질서 있게 물러난 무리가 있으면 후퇴, 없으면 패주 (9단계: 편 표시·끝 띠·보고서가 같은 끝을 읽게. 옛 편성은 st.mor 이 없어 그대로)
+        if (st.mor && st.winner === 1 && !st.end) {
+          const left = units.filter((u) => u.side === 0 && u.alive && !u.summon);
+          if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
+        }
+        // MOR: 시간 끝(90초)에 물러나는 편은 질서 있는 후퇴다 (주인 결정 2 — 의욕 −3·기본 몫 10%·띠 「시간 끝…」과 같게).
+        //  단원 끝 표시(rec.wd 'o')·무리 이름표·현황판 「후퇴」·물러나는 걸음(×1.0)이 같은 끝을 읽게 g.morder 를 세운다. 보이기·기록 덧붙임만 (해시 밖), 옛 편성은 st.mor 이 없어 그대로
+        const timeOut = !!st.mor && st.end === 'time';
+        st.groups.forEach((g) => {
+          if (g.side === st.winner) return;
+          if (timeOut && !g.routed) { g.morder = true; g.mtime = true; }
+          g.routed = true;
+        });
       }
     }
   }
@@ -2419,17 +2457,27 @@ const Battle = (() => {
     return us.filter((u) => !u.alive).length / us.length;
   }
 
-  function simulate(groups, bias, seed) {
-    const st = setup(groups, bias, seed);
+  function simulate(groups, bias, seed, mr) {
+    const st = setup(groups, bias, seed, null, mr);
     while (!st.over) step(st);
     // ults: 이 판에서 터진 궁극기 (굴림 모드 재생의 보고서 줄 — js/ui.js missionReport)
-    return { won: st.winner === 0, loss: playerLoss(st), t: st.t, ults: (st.ultLog || []).map((x) => ({ k: x.key, t: +x.t.toFixed(2), s: x.u.side, n: x.u.named || '' })) };
+    const res = { won: st.winner === 0, loss: playerLoss(st), t: st.t, ults: (st.ultLog || []).map((x) => ({ k: x.key, t: +x.t.toFixed(2), s: x.u.side, n: x.u.named || '' })) };
+    // MOR: 사기 규칙 재생 — 끝 코드와 서 있는 우리 단원 수 (수습·지원 부대·배신한 용병단 빼고, 물러난 단원도 서 있는 것으로 — Stats.judge 와 같게)
+    if (st.mor) {
+      res.end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+      res.stand = st.units.filter((u) => u.g.player && !u.g.betray && !u.recruit && !u.summon && u.alive).length;
+      // 보고서의 까닭 줄·사기 전환점 (굴림 판은 재생이 정한다 — report.replayMor). 보이기만
+      const R = Morale.recordOf(st);
+      res.mor = { end: res.end, how: R.how, mlog: R.mlog, mor: R.mor, m0: R.m0, mkey: R.mkey, t: +st.endT.toFixed(2), winner: st.winner };
+    }
+    return res;
   }
 
   // 판정 결과와 맞는 전투를 찾는다: 적의 강도를 조정하며 시뮬레이션
   // 시간 제한까지 버틴 전투(전멸·궤주 없이 남은 체력으로 승패가 갈림)는 화면에서 줄이 멈춘 채 오래 끌다 갑자기 끝나므로 받지 않는다
   const SLOW_T = 60;                 // 이보다 오래 걸린 전투는 '늘어진' 것으로 보고 다른 시드·강도를 찾는다
-  function findBattle(groups, outcome, seed) {
+  // MOR: mr — 사기 규칙 재생 (보고서의 report.mr). 실패는 우리 후퇴·패주로 끝나고 누군가 서 있는 판, 대참패는 아무도 안 서 있는 판을 찾는다
+  function findBattle(groups, outcome, seed, mr) {
     const want = outcome === 'great' || outcome === 'success';
     let bias = want ? (outcome === 'great' ? 0.7 : 0.95) : outcome === 'fail' ? 1.15 : 1.35;
     let lo = 0.1, hi = 6;
@@ -2438,13 +2486,15 @@ const Battle = (() => {
     const rank = (res) => (res.won === want ? 2 : 0) + (res.t < SLOW_T ? 1 : 0);
     for (let i = 0; i < 16; i++) {
       const s = seed + i * 101;
-      const res = simulate(groups, bias, s);
+      const res = simulate(groups, bias, s, mr);
       const slow = res.t >= SLOW_T;
       const ok = res.won === want && !slow
         && (outcome !== 'great' || res.loss <= 0.25)
         && (outcome !== 'success' || res.loss > 0.05 || i > 4)
-        && (outcome !== 'disaster' || res.loss >= 0.5);
-      if (ok) return { bias, seed: s, res };
+        && (outcome !== 'disaster' || res.loss >= 0.5)
+        && (!mr || outcome !== 'fail' || (res.stand > 0 && (res.end === 'retreat' || res.end === 'rout')))
+        && (!mr || outcome !== 'disaster' || res.stand === 0);
+      if (ok) return { bias, seed: s, res, ok: true };   // MOR: ok — 판정 결과와 맞는 판을 찾았다 (아니면 아래 best: 가장 가까운 대안)
       if (!best || rank(res) >= rank(best.res)) best = { bias, seed: s, res };
       // 아군이 이겨야 하는데 졌거나, 대성공인데 피해가 크거나, 늘어졌으면 적을 약하게 (져야 하면 반대로)
       const weaker = want ? (!res.won || (outcome === 'great' && res.loss > 0.25) || slow) : false;
@@ -2494,7 +2544,7 @@ const Battle = (() => {
   function record(st) {
     const rows = [];
     st.groups.forEach((g) => g.units.forEach((u) => rows.push([
-      !u.alive ? 1 : (u.fled || g.routed) ? 2 : 0, Math.round(100 * max(0, u.hp) / u.maxHp), u.alive ? 0 : Math.round(u.downAt / DT),
+      !u.alive ? 1 : (u.fled || g.routed || u.g !== g) ? 2 : 0, Math.round(100 * max(0, u.hp) / u.maxHp), u.alive ? 0 : Math.round(u.downAt / DT),
       Math.round(u.dealt), Math.round(u.taken), u.kills, Math.round(u.healed)])));
     const ticks = Math.round(st.endT / DT);
     const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');   // 소환 늑대는 결판에서 빠진다
@@ -2504,7 +2554,15 @@ const Battle = (() => {
     const idx = new Map();
     st.groups.forEach((g) => g.units.forEach((u) => idx.set(u, idx.size)));
     const ults = (st.ultLog || []).map((x) => ({ i: idx.has(x.u) ? idx.get(x.u) : -1, k: x.key, t: +x.t.toFixed(2), s: x.u.side }));
-    return { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
+    const rec = { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
+    // MOR: 사기 규칙 전투 — tab 에 사기 손잡이(Stats.MOR)를 섞고, 해시 밖에 mr·mor(끝 사기)·mlog(큰 변화)·how·wd(줄마다 후퇴 o/패주 r/겁쟁이 c)를 붙인다
+    if (st.mor) { rec.tab = morDigest(rec.tab); Object.assign(rec, Morale.recordOf(st)); }
+    return rec;
+  }
+  function morDigest(h) {
+    const src = JSON.stringify(Stats.MOR, (k, v) => (k === 'ON' ? undefined : v));   // 켬/끔은 빼고 (사기 규칙 기록은 손잡이를 꺼도 같은 규칙으로 재생한다)
+    for (let i = 0; i < src.length; i++) { h ^= src.charCodeAt(i) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; h ^= src.charCodeAt(i) >>> 8; h = Math.imul(h, 0x01000193) >>> 0; }
+    return h;
   }
   function run(spec) {
     const st = begin(spec);
@@ -3999,6 +4057,26 @@ const Battle = (() => {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
 
+    // MOR: 사기 규칙 전투 — 그림 보기에도 위 가운데에 작은 사기 막대 (기호 보기 머리띠와 같은 값·색: 아군 파랑 왼쪽, 적 빨강 오른쪽, 20 이하 주황 숫자,
+    //  무너진 편은 회색, 적이 모두 겁 없는 무리면 아군 사기만 0~100 에 「겁 없음」). 숫자는 막대 밖 양 끝의 불투명 칸, 아래 글은 Morale.caption
+    //  (흔들림·바닥…·버텨 냄·후퇴/패주를 글자로, 고비 글은 벽시계로 붙잡는다 — D38). 보이기만
+    if (st.mor) {
+      // 좁은 화면(캔버스가 480 css px 미만 — 휴대폰): 숫자 12px·아래 글 10px 이 390 에서 약 6 css px 라 읽히지 않았다 — k 배로 키운다 (보이기만)
+      const k = (ctx.canvas.clientWidth || CW) < 480 ? 1.6 : 1;
+      const S = st.mor, P = S.P, solo = !S.pool[1], bw = 200, bh = Math.round(8 * k), bx = CW / 2 - bw / 2, by = 8, W = Stats.MOR.WAVER;
+      ctx.fillStyle = 'rgba(12,16,20,0.85)'; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      const ka = solo ? Math.max(0, Math.min(1, P[0] / 100)) : P[0] + P[1] > 0 ? P[0] / (P[0] + P[1]) : 0.5, w0 = Math.round(bw * ka);
+      ctx.fillStyle = S.gone[0] ? '#3a4049' : '#4f9cf0'; ctx.fillRect(bx, by, w0, bh);
+      ctx.fillStyle = solo ? '#1c232b' : S.gone[1] ? '#3a4049' : '#ef5b4c'; ctx.fillRect(bx + w0, by, bw - w0, bh);
+      ctx.fillStyle = solo ? '#ffb340' : '#ffffff'; ctx.fillRect(bx + Math.round(solo ? bw * W / 100 : bw / 2) - 1, by - 2, 2, bh + 4);
+      const box = (x, w, str, col, edge) => { ctx.fillStyle = '#0d1216'; ctx.fillRect(x, by - 3, w, bh + 6); ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, by - 2.5, w - 1, bh + 5); ctx.textAlign = 'center'; text(ctx, str, x + w / 2, by + bh + (k > 1 ? 1 : 0), Math.round(12 * k), col); };
+      const nw = Math.round(30 * k);
+      box(bx - nw - 4, nw, `${Morale.num(P[0])}`, S.gone[0] ? '#9aa3ad' : P[0] <= W ? '#ffb340' : '#b4d8ff', S.gone[0] ? '#3a4049' : '#4f9cf0');
+      box(bx + bw + 4, solo ? Math.round(50 * k) : nw, solo ? '겁 없음' : `${Morale.num(P[1])}`, S.gone[1] ? '#9aa3ad' : !solo && P[1] <= W ? '#ffb340' : '#ffb8ad', S.gone[1] ? '#3a4049' : '#ef5b4c');
+      const cap = Morale.caption(st, view.morMemo || (view.morMemo = {}), now, !st.over && !st.end);
+      const on = !cap.blink || Math.floor(now / 330) % 2 === 0;
+      ctx.textAlign = 'center'; text(ctx, cap.text, CW / 2, by + bh + Math.round(14 * k), Math.round(10 * k), cap.crit && on ? '#ffb340' : 'rgba(244,241,234,0.75)');
+    }
     if (label) {
       ctx.textAlign = 'center';
       text(ctx, label.text, CW / 2, 108, 40, label.good ? '#ffd84a' : '#ff6a6a');
@@ -4119,10 +4197,14 @@ const Battle = (() => {
     if (real) st = begin(real);
     else {
       const seed = report.seed || q.id * 7919 + 17;
-      const found = findBattle(groups, report.outcome, seed);
-      st = setup(groups, found.bias, found.seed);
+      // MOR: 사기 규칙으로 굴린 보고서(report.mr)는 사기 규칙 재생. 굴림 결과와 맞는 사기 규칙 판(끝 이유·서 있는 단원까지)을 못 찾으면
+      // 사기 끝을 보이지 않는다 — 옛 규칙 재생(예전 보기)으로 돌리고 보고서에도 사기 까닭 줄을 달지 않는다 (D38: 판정과 어긋나는 사기 승리·후퇴 연출 금지)
+      let found = findBattle(groups, report.outcome, seed, report.mr), mr = report.mr;
+      if (mr && !found.ok) { found = findBattle(groups, report.outcome, seed, 0); mr = 0; }
+      st = setup(groups, found.bias, found.seed, null, mr);
       // 굴림 모드: 결과는 굴림이 정했고 이 재생은 연출이다 — 재생에서 터진 궁극기를 보고서에 적는다 (같은 시드·강도라 화면의 판과 같다. 저장한다)
       report.replayUlts = found.res.ults || [];
+      if (report.mr) report.replayMor = mr && found.res.mor ? found.res.mor : false;   // MOR: 굴림 판의 까닭 줄·사기 전환점은 이 재생의 것 (js/ui.js missionReport). false = 맞는 사기 재생 없음 (예전 보기)
     }
     const newsText = (e) => captainNews(st, e);
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
@@ -4264,7 +4346,8 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length });
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
+        mr: !!st.mor, solo: !!(st.mor && !st.mor.pool[1]) });   // MOR: 사기 규칙 전투의 범례 (사기 막대·후퇴/패주/무너짐·☆)
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
@@ -4296,6 +4379,10 @@ const Battle = (() => {
       cutin.classList.add('play');
     };
     let shownEvents = 0, retreatShown = false;
+    // MOR: 사기의 고비(바닥·버텨 냄·흔들림·무너짐 — 사건의 key)는 소식 줄에 벽시계로 MOR_PIN_MS 동안 붙잡아 둔다: 4배속이면 0.5초 버팀이 실제 0.1초라
+    // 다음 소식이 바로 밀어냈다 (D38). 재생 빠르기는 그대로, 보이기만
+    const MOR_PIN_MS = 2600;
+    let pinEv = null, pinUntil = 0;
     // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
     // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
     // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
@@ -4320,7 +4407,13 @@ const Battle = (() => {
     };
     skip.addEventListener('click', finish);
 
-    const labelText = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    // 끝 띠: 옛 편성은 등급 그대로. MOR: 사기 규칙 전투는 끝 코드(rec.end)를 따른다 — 후퇴… / 패주… / 전멸… / 시간 끝… (이기면 등급의 승리 글)
+    const oldLabel = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    const endText = () => {
+      if (!st.mor || won) return oldLabel;
+      const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+      return { retreat: '후퇴…', rout: '패주…', wipe: '전멸…', time: '시간 끝…' }[end] || oldLabel;
+    };
     let last = performance.now(), acc = 0, rosterTick = 0;
     const loop = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -4355,11 +4448,11 @@ const Battle = (() => {
       const closing = st.over && st.t - st.endT > END_HOLD;
       if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
-      const endLabel = ended ? { text: labelText, good: won } : null;
+      const endLabel = ended ? { text: endText(), good: won } : null;
       if (symOn) sym.draw(symCvs, view.clock, endLabel);
       else draw(ctx, view, st, now, endLabel);
       // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
-      const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
+      const announceRetreat = st.real && !st.mor && st.end === 'retreat' && !retreatShown;   // MOR: 사기 규칙 전투는 엔진이 「아군 사기 바닥 — 아군 후퇴!」를 남긴다
       // 현황판 숫자 (Q70): 판 위 머리띠(기호 보기 「아군 n/m」)와 같은 프레임의 같은 상태에서 읽는다 — 수가 바뀐 프레임에 바로 고친다
       // (예전엔 200ms 마다라 큰 기술 직후 위·아래 수가 잠깐 엇갈렸다). 바뀐 줄만 DOM 을 건드린다. 읽기만 — 전투 상태는 그대로
       rows.forEach((r, i) => {
@@ -4368,7 +4461,7 @@ const Battle = (() => {
         if (r.key === key) return;
         r.key = key;
         r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
-        r.cnt.textContent = g.routed && alive ? '패주' : `${alive}/${g.units.length}`;
+        r.cnt.textContent = g.routed && alive ? (st.mor ? (g.mfl && !g.mtime ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주') : `${alive}/${g.units.length}`;   // MOR: 떠난 방식대로
         r.row.classList.toggle('broken', g.routed);
         if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
       });
@@ -4377,8 +4470,10 @@ const Battle = (() => {
         rosterTick = now;
         timer.textContent = ` ${Math.floor(st.t)}초`;
         if (st.events.length !== shownEvents || announceRetreat) {
+          for (let i = shownEvents; i < st.events.length; i++) if (st.events[i].key) { pinEv = st.events[i]; pinUntil = now + MOR_PIN_MS; }
           shownEvents = st.events.length;
-          const events = st.events.slice(announceRetreat ? -1 : -2);
+          let events = st.events.slice(announceRetreat ? -1 : -2);
+          if (pinEv && now < pinUntil && !events.includes(pinEv)) events = [pinEv, events[events.length - 1]];
           if (announceRetreat) {
             retreatShown = true;
             events.push({ side: 0, text: '아군 후퇴' });
@@ -4415,6 +4510,16 @@ const Battle = (() => {
     return wrap;
   }
 
+  // MOR: 굴림 판(report.mr)의 까닭 줄·사기 전환점 — 재생을 본 판은 그때 적어 둔 것(report.replayMor), 보지 않은 판은 같은 재생을 화면 없이 찾는다
+  //  (play 와 같은 plan·시드·findBattle 이라 같은 판). 결과·저장 값(등급·보상)은 그대로, 보이기만
+  function rollMor(report) {
+    if (!report || !report.mr || report.battle || !report.quest) return null;
+    if (report.replayMor !== undefined) return report.replayMor || null;
+    const found = findBattle(plan(report), report.outcome, report.seed || report.quest.id * 7919 + 17, report.mr);
+    report.replayMor = (found && found.ok && found.res.mor) || false;   // 판정과 맞는 사기 재생이 없으면 false — 보고서는 예전 줄 (D38)
+    return report.replayMor || null;
+  }
+
   function stop() {
     if (cancelSheetWait) cancelSheetWait();
     cancelSheetWait = null;
@@ -4422,5 +4527,7 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt };
+  // _t: 시험 도구(tools/sim/morale_test.js)가 실제 쓰러짐·부활·소환 경로를 그대로 부르게 — 게임은 쓰지 않는다
+  return { play, stop, plan, simulate, findBattle, rollMor, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt,
+    _t: { damage, reviveUnit, summonOf } };
 })();

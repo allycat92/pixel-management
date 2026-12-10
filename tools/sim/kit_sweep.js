@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const {mulberry}=require('./bot.js');
 const math=Object.create(Math);math.random=mulberry(7417);
 const root=path.resolve(__dirname,'../..');
-const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','captains.js','stats.js','muster.js','battle.js'];
+const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','captains.js','stats.js','morale.js','muster.js','battle.js'];   // MOR: morale.js
 const src=files.map(f=>fs.readFileSync(path.join(root,'js',f),'utf8')).join('\n');
 const bundle=vm.compileFunction(src+'\nreturn {Game,Battle,Stats,PROMOTIONS,MASTERS,CAPTAINS,HEROES,ELITE_AIDE,CLASS_SKILLS,ADV_CLASSES,MASTER_CLASSES,ELITE_AIDE_MAX,skillRate,HERO_CLASSES,FACTION_TRAITS,FACTIONS};',['Math','localStorage']);
 const c=bundle(math,{setItem(){},getItem(){return null;}});

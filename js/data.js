@@ -50,7 +50,7 @@ const TRAITS = {
   shadow:    { name: '그림자 걸음', desc: '보상 금화 +25%', unique: true },
   berserker: { name: '광전사', desc: '전투력 +25%', unique: true },
   arcane:    { name: '마탑의 유산', desc: '전투력 +10%, 마법 조사에서 추가 +25%', unique: true },
-  captain:   { name: '선장의 호령', desc: '파티 사기 하락 없음, 보상 금화 +15%', unique: true },
+  captain:   { name: '선장의 호령', desc: '파티 의욕 하락 없음, 보상 금화 +15%', unique: true },
   commander: { name: '지휘', desc: '파티 전원 전투력 +8%', unique: true },
   // 세력 정예 용병 특성
   royalguard:  { name: '왕실 근위', desc: '방어·방어전·결전에서 전투력 +20%', unique: true },
@@ -65,6 +65,12 @@ const TRAIT_POOL = ['brave', 'coward', 'sturdy', 'lucky', 'greedy', 'genius', 'l
 function describeTrait(key, battle) {
   const desc = TRAITS[key].desc;
   if (!battle) return desc;
+  // MOR: 전투 사기 규칙을 켜면(Stats.MOR.ON) 그 특성의 전투 사기 몫을 덧붙인다 (js/classes.js MORALE_TEXT.trait — 끄면 그대로)
+  const mt = typeof Morale !== 'undefined' && Morale.traitText(key);
+  if (mt) return `${describeTraitBattle(key, desc)}; ${mt}`;
+  return describeTraitBattle(key, desc);
+}
+function describeTraitBattle(key, desc) {
   if (key === 'lucky' || key === 'sylvan') return describePartyAttack(0.05);
   if (key === 'hawkeye') return describePartyAttack(0.08);
   // 척후·불운 (v2 범용 특성): 파티 성공률 덤은 전투 판정에서 파티 공격 덤으로 (Stats.aidOf — 합산이 0 아래면 0, 그래서 불운은 다른 단원의 덤만 깎는다)
@@ -155,7 +161,7 @@ const FACILITIES = {
     const D = facTab().dorm, nCo = facNCo();
     return [`여관 침상 ${facBeds(D, l, nCo)}개 (대장은 침상을 쓰지 않음${D.bedsCo ? ` · 용병단 ${nCo}개 기준` : ''})`,
       l ? `쉬는 단원(다친 단원 제외) 피로 회복 +${D.rest * l}/일` : null,
-      D.calmAt != null && l >= D.calmAt ? '7일 넘게 쉬어도 사기 −2/일이 붙지 않음' : null].filter(Boolean).join(' · ');
+      D.calmAt != null && l >= D.calmAt ? '7일 넘게 쉬어도 의욕 −2/일이 붙지 않음' : null].filter(Boolean).join(' · ');
   } },
   barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
@@ -232,8 +238,8 @@ const staffFrom = (arr, a, b, text) => {
 };
 const STAFF_ROLES = {
   keeper:    { name: '관리인', fac: 'dorm', fx: { morale: [1, 2, 3], rest: [2, 4, 6], calm: [0, 1, 1] },
-    text: (X, a, b = a) => [`주급을 다 받은 정산 때 집에 있는 단원 사기 +${staffRange(X.morale, a, b)}`, `집에 있는 단원(다친 단원 포함) 피로 회복 +${staffRange(X.rest, a, b)}/일`,
-      staffFrom(X.calm, a, b, '7일 넘게 쉬어도 사기 −2/일 없음')].filter(Boolean).join(' · ') },
+    text: (X, a, b = a) => [`주급을 다 받은 정산 때 집에 있는 단원 의욕 +${staffRange(X.morale, a, b)}`, `집에 있는 단원(다친 단원 포함) 피로 회복 +${staffRange(X.rest, a, b)}/일`,
+      staffFrom(X.calm, a, b, '7일 넘게 쉬어도 의욕 −2/일 없음')].filter(Boolean).join(' · ') },
   secretary: { name: '비서', fac: 'barracks', fx: { coh: [2, 4, 6], found: [5, 10, 15], hold: [1, 2, 3] },
     // 화면 이름은 「결속도」(용병단 탭·HUD 와 같게 — 코드·계획의 「응집력」). 기준값(새 얼굴 −6 · 창설 20)을 앞에 붙여 손해로 읽히지 않게
     text: (X, a, b = a) => `새 얼굴 결속도 −6 → ${staffRange(X.coh.map((v) => Math.max(0, 6 - v)), a, b, (v) => (v ? `−${v}` : '0'))} · 창설 결속도 20 → ${staffRange(X.found.map((v) => 20 + v), a, b)} · 스태프 후보 카드·스카우트·수배 지원자 남은 날 +${staffRange(X.hold, a, b)}일` },
