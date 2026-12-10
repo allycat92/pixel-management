@@ -501,7 +501,7 @@ Object.assign(Game, {
   // 전면전이 살아 있고 재앙으로 멈추지 않은 동안, 그 세력 수도의 길드 공략전 카드(반패권 연합 세력이 의뢰주)가 게시판에 오르게 한다:
   // 선포한 날(TW_CAP.first 일 뒤) 한 장, 그 카드가 내려간 뒤(실패·만료·이겼지만 수도가 버팀)에는 TW_CAP.cooldown 일 뒤 다시.
   // 그 수도의 길드 공략전 카드가 이미 있거나(연합 결전의 capitalFocus 카드 포함) 그 공략전에 출격 중이면 새로 두지 않는다.
-  // 카드는 보통 결전 카드와 같은 규칙(★·보수·인원·5일 기한)이고, 맡지 않고 내려가도 세력끼리 결판내지 않는다 (campaign.twCap — js/faction.js worldDaily).
+  // 카드는 보통 결전 카드와 같은 규칙(★·보수·인원·5일 기한, 길드 등급이 닿는 수도만)이고, 맡지 않고 내려가도 세력끼리 결판내지 않는다 (campaign.twCap — js/faction.js worldDaily).
   // 내용은 날·세력으로 정한 난수열로 만든다 (sponsorCard 와 같이 세계 난수 Math.random 을 쓰지 않는다). 새 칸(tw.capNext·tw.capBusy)이 없는 옛 저장은 다음 날 바로 한 장
   twCapitalCheck() {
     const s = this.state, tw = s.totalWar;
@@ -512,6 +512,8 @@ Object.assign(Game, {
     if (s.contracts.some((c) => mine(c) && c.expires >= s.day) || s.missions.some((mi) => mine(mi.contract))) { tw.capBusy = true; return; }
     if (tw.capBusy) { tw.capBusy = false; tw.capNext = s.day + TW_CAP.cooldown; }
     if (s.day < (tw.capNext ?? tw.day + TW_CAP.first)) return;
+    // 보통 결전 카드와 같은 닿음 규칙 (offerCampaign): 길드 등급이 그 수도의 결전에 닿기 전에는 카드를 두지 않고, 닿는 날 바로 한 장 (날마다 다시 본다)
+    if (PROVINCES[cap].tier > this.rankIndex() + 1 || this.rankIndex() < 1) return;
     // 의뢰주: 그 세력과 전면전 중이고 길드에 일을 맡기는 연합 세력 — 수도에 닿는 세력 먼저, 그다음 길드 평판·국력 순 (난수 없음)
     const reach = (g) => (this.reachable(g, f).includes(cap) ? 1 : 0);
     const issuer = this.aliveFactions().filter((g) => g !== f && !FACTIONS[g].neutral && this.willHire(g) && this.provincesOf(g).length && (this.war(g, f) || {}).total)
@@ -1107,7 +1109,7 @@ Object.assign(Game, {
             // 세계 2 전면전: 길드 공략전으로 그 세력의 수도를 점거했다 (「해방」 엔딩의 갈래 — js/faction.js totalWarCheck)
             if (this.totalWarFoe(c.target) && p === CAPITALS[c.target]) this.state.totalWar.guildTook = this.state.day;
             // 전면전 밖의 공략전도 누구의 수도를 언제 누구에게 넘겼는지 적는다 (주인 결정 2026-12-10 「바로 해방」 — 전면전이 열릴 날 이미 잃은 수도가
-            // 길드의 공략으로 넘어간 것이면 해방 글이 그것을 말한다, js/faction.js liberationEnding). 그 수도가 다시 넘어가면 transferProvince 가 지운다
+            // 길드의 공략으로 넘어간 것이면 해방 글이 그것을 말한다, js/faction.js liberationEnding). 그 수도의 주인이 다시 바뀌면 setOwner 가 지운다
             const home = Object.keys(CAPITALS).find((f) => CAPITALS[f] === p);
             if (home && this.owner(p) === c.issuer) (this.state.guildCaps = this.state.guildCaps || {})[home] = { day: this.state.day, by: c.issuer };
           }

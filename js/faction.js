@@ -226,7 +226,13 @@ Object.assign(Game, {
     this.ownIdx = { prov: s.provinces, by, reach: {}, front: {} };
     return this.ownIdx;
   },
-  setOwner(p, f) { this.state.provinces[p].owner = f; this.ownIdx = null; },
+  // 길드가 공략전으로 넘긴 수도의 기록 (s.guildCaps — js/contract.js applyContractEffects 가 넘긴 뒤에 적는다): 그 수도의 주인이 어떤 길로든 다시 바뀌면
+  // (빼앗김·반란·재앙·붕괴) 지난 기록은 무효 — 「해방」의 원인 글이 옛 공략을 길드 몫으로 적지 않게 (js/faction.js liberationEnding)
+  setOwner(p, f) {
+    const pr = this.state.provinces[p], gc = this.state.guildCaps;
+    if (gc && pr.owner !== f) Object.keys(gc).forEach((k) => { if (CAPITALS[k] === p) delete gc[k]; });
+    pr.owner = f; this.ownIdx = null;
+  },
   provincesOf(f) { return this.ownerIndex().by[f] || []; },
   // 세력의 시작 영지 수 (세계 정의의 주인 그대로)
   startProvinces(f) {
@@ -338,9 +344,6 @@ Object.assign(Game, {
     if (from !== to && this.scourgeFull(to)) return false;
     this.setOwner(p, to);
     pr.control = 35;
-    // 길드가 공략전으로 넘긴 수도의 기록 (s.guildCaps — js/contract.js applyContractEffects 가 이 뒤에 다시 적는다): 그 수도가 다시 넘어가면 지난 기록은 무효
-    const gc = this.state.guildCaps;
-    if (gc) Object.keys(gc).forEach((f) => { if (CAPITALS[f] === p) delete gc[f]; });
     // 재해가 넓힌 땅은 재해에게 넘어가기 직전의 주인을 적어 둔다: 토벌·격퇴 때 그 주인이 살아 있으면 돌려받는다 (endScourge, 저장과 함께 — s.scourge.origin).
     // 한 번 적힌 원래 주인은 덮어쓰지 않는다 — 대두 때의 시작 영지도, 되찾겼다 다시 점령된 땅도 rules.scourge.text 대로 원래 주인에게 돌아간다
     const sc = this.state.scourge;
@@ -2142,6 +2145,8 @@ Object.assign(Game, {
     allies.forEach((g) => {
       if (!this.atWar(g, f)) s.wars.push({ a: g, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), total: true });
     });
+    // 공략 보장 (js/contract.js twCapitalCheck): 재앙이 깨어날 때 결전 카드는 모두 내려갔으므로 (riseCalamity) 다시 붙은 날 바로 한 장 — 쿨다운을 기다리지 않는다
+    tw.capBusy = false; tw.capNext = s.day;
     this.totalWarNews('resume', tw);
   },
   // 전면전의 결판: 그 세력의 수도가 떨어지면 「해방」, 그 세력이 영지 60% 이상이거나 길드 본거지를 쥐면 「패권의 시대」 (패배)
@@ -2164,13 +2169,14 @@ Object.assign(Game, {
     return false;
   },
   // 「해방」 엔딩 (전면전의 결판 totalWarCheck, 또는 전면전이 열릴 날 이미 수도를 잃은 「바로 해방」 — opt.early, 주인 결정 2026-12-10).
-  // cause: guild = 지금 그 수도를 쥔 세력에게 길드가 공략전으로 넘겨 주었다 (전면전 중 tw.guildTook, 또는 전면전 밖의 공략전도 s.guildCaps — 그 뒤 다시 넘어가지 않았을 때만),
+  // cause: guild = 지금 그 수도를 쥔 세력에게 길드가 공략전으로 넘겨 주었다 (s.guildCaps — 전면전 안팎의 공략전 모두, 그 뒤 주인이 다시 바뀌지 않았을 때만.
+  // tw.guildTook 은 그 날짜 기록일 뿐 원인을 정하지 않는다: 길드가 넘긴 수도를 그 세력이 되찾고 다른 세력이 다시 차지하면 other. s.guildCaps 가 아예 없는 옛 저장만 opt.guild),
   // other = 다른 세력이 차지했다. head (첫 문장): early | coalition (반패권 연합 = 일반 세력이 쥠) | fell (반군·재앙처럼 연합 밖의 주체). 옛 저장의 기록은 head 없음 = coalition
   liberationEnding(f, opt = {}) {
     const s = this.state, F = FACTIONS[f], cap = CAPITALS[f], by = this.owner(cap);
     const rec = (s.guildCaps || {})[f];
     const mine = rec && rec.by === by ? rec : null;
-    const guild = !!opt.guild || !!mine;
+    const guild = !!mine || (!!opt.guild && !s.guildCaps);
     const head = opt.early ? 'early' : FACTION_KEYS.includes(by) && by !== f ? 'coalition' : 'fell';
     const vars = { f: F.name, cap: PROVINCES[cap].name, by: FACTIONS[by].name };
     if (opt.early) vars.n = opt.n;
@@ -2204,9 +2210,12 @@ Object.assign(Game, {
     const S = WORLD.endings[r.key];
     if (!S) return { title: r.key, banner: r.key, lines: [], foot: '', good: false, cont: false };
     const vars = { ...r.vars, guild: this.state.guildName };
-    // 해방의 첫 문장 (heads — 옛 저장의 기록은 head 가 없어 coalition), 「바로 해방」의 원인은 <cause>Early 글
+    // 해방의 첫 문장 (heads — 옛 저장의 기록은 head 가 없어 coalition), 「바로 해방」의 원인은 <cause>Early 글, 연합 밖의 함락(fell)은 <cause>Fell 글이 있으면 그것
     if (S.heads) vars.head = this.fillText(S.heads[r.head] || S.heads.coalition, vars);
-    if (S.causes && r.cause) vars.cause = this.fillText(S.causes[r.early && S.causes[`${r.cause}Early`] ? `${r.cause}Early` : r.cause], vars);
+    if (S.causes && r.cause) {
+      const alt = r.early ? `${r.cause}Early` : r.head === 'fell' ? `${r.cause}Fell` : null;
+      vars.cause = this.fillText(S.causes[alt && S.causes[alt] ? alt : r.cause], vars);
+    }
     const br = S.branches && r.f ? S.branches[r.f] : null;
     const lines = S.lines.map((l) => this.fillText(l, vars));
     if (br) lines.push(this.fillText(br.line, vars));
