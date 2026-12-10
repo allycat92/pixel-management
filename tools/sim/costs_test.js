@@ -436,5 +436,23 @@ function sendExt(G, c, ret) {
   check(G.capRumorNoProxy(key) === '', '그 영지에 지부를 열면 까닭 줄 없음');
 }
 
+// 주인 결정 12-10: 대장 미룬 주급도 빚으로 쳐서 파산 판정 (금화 − 대장 미룬 몫)
+{
+  for (const mode of ['roll', 'battle']) {
+    const B = boot({}, 41); const G = B.G; G.newGame(); G.chooseStarter(V(B, 'STARTER_CAPTAINS')[0]); const s = G.state;
+    s.resolve = mode; s.pendingReports = [];
+    const cap = s.mercs.find((m) => G.isCaptain(m));
+    if (check(!!cap, `${mode}: 대장 있음`)) {
+      s.gold = 50; cap.owed = 100000;
+      G.nextDay();
+      check(s.over === 'bankrupt', `${mode}: 금화 50 · 대장 미룬 주급 100000 → 파산 (over=${s.over})`);
+      const B2 = boot({}, 41); const G2 = B2.G; G2.newGame(); G2.chooseStarter(V(B2, 'STARTER_CAPTAINS')[0]); const s2 = G2.state;
+      s2.resolve = mode; s2.pendingReports = []; s2.gold = 50;
+      G2.nextDay();
+      check(s2.over !== 'bankrupt', `${mode}: 미룬 주급 없으면 금화 50 은 파산 아님`);
+    }
+  }
+}
+
 console.log(`${checks - fails}/${checks} checks passed`);
 process.exit(fails ? 1 : 0);

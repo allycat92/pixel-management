@@ -1548,7 +1548,8 @@ const Game = {
     // 파산 판정
     // 전투 모드는 빚이 한 주 급료(DEBT_WEEKS)까지는 버틴다 (예전 'roll' 은 -300)
     // 같은 날 엔딩으로 끝났으면 (s.ending) 파산·빈 길드로 덮어쓰지 않는다
-    if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
+    // 주인 결정 12-10: 대장에게 미룬 주급(m.owed)도 빚으로 친다 — 대장은 떠나지 않아 못 갚는 길드는 끝없이 쌓으므로 (COST 주인 확인 1)
+    if (s.ending) { /* 엔딩이 먼저 */ } else if (s.gold - this.capBackPay() < (s.resolve === 'battle' ? -Math.max(300, Stats.KN.DEBT_WEEKS * this.weeklyWageTotal()) : -300)) {
       s.over = 'bankrupt';
       s.pendingReports.push({ special: 'bankrupt' });
     } else if (s.mercs.length === 0 && !s.companies.some((c) => !c.own) && s.gold < 60) {
