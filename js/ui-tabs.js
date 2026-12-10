@@ -211,7 +211,9 @@
     const leave = UI.h.newLeavers({ staffLeave: [], extLeave: [], mercLeave: [] }, F);
     return [`전체 청구액까지 ${goldNum(gap)}금 부족 (지금 기준).`,
       F.reBackSum ? `대장 미룬 주급 ${goldNum(F.reBackSum)}금은 다시 미룹니다.` : null,
-      leave.length ? `다음 정산에 떠날 수 있음: ${leave.join(' · ')}.` : '이대로면 다음 정산에 떠나는 이는 없습니다.',
+      // 검수 뒤: 이 셈은 금화 때문에 떠나는 이만 센다 (의욕 15 이하 이탈·계약 끝은 따로) — 「아무도 안 떠남」이라 하지 않는다
+      leave.length ? `다음 정산에 떠날 수 있음: ${leave.join(' · ')}.` : '이대로면 금화가 모자라 떠나는 이는 없습니다.',
+      F.capOwed.length ? `대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룹니다.` : null,   // 검수 뒤: 상단 「정산 예정」 풍선과 같은 줄 (js/ui.js payFull)
       F.defer.length ? `주급을 다음 정산으로 미룸: ${F.defer.join(' · ')}.` : null,
       F.after < 0 ? `정산 뒤 금고 적자 ${goldNum(-F.after)}금.` : null].filter(Boolean).join(' ');
   }
@@ -243,7 +245,7 @@
   }
   // D48: 연회 단추의 풀이와, 지금 참석자 모두가 이미 상한(의욕 100·피로 0·관계 끝)이라 바뀌는 것이 없을 때의 한 줄 (Game.feastNoEffect — 막지 않는다)
   // D51 B1: 의욕 +15 는 기본량 (Game.changeMorale — 특성 배율·반올림·100 상한), 피로는 15 를 빼고 0 에서 멈춘다 (Game.feast)
-  const FEAST_TIP = '길드에 있는 단원 의욕 기본 +15(특성에 따라 다름, 최대 100), 피로 최대 15 회복, 서로 친밀도 상승 (주 1회)';
+  const FEAST_TIP = '길드에 있는 단원 의욕 기본 +15(특성에 따라 다름), 피로 최대 15 회복, 서로 친밀도 상승 (주 1회)';
   const FEAST_IDLE = '지금 참석자에게는 효과 없음';
   const feastIdle = () => !Game.feastBlock() && Game.feastNoEffect();
   const feastTitle = () => (feastIdle() ? `${FEAST_TIP}\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : FEAST_TIP);
@@ -1186,7 +1188,7 @@
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();
     const ready = st.ready || (st.now ? { day: s.day, by: st.now } : null);
-    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 큰 재앙에 맞설 채비가 끝날 때까지 큰 봉인이 버팁니다(길드가 채비를 갖추거나 큰 재앙이 한 번 깨어난 적이 있으면 채비 끝). 채비가 끝나면 버티던 봉인들을 차례로 판정합니다. 이미 재앙이 깨어 있으면 봉인마다 결과가 다를 수 있습니다.' },   // D51 C4: js/faction.js sealReady·sealWaitDaily·breakSeal
+    const heldChip = held.length ? el('span', { class: 'chip warn', title: '수호 세력이 몰렸지만, 큰 재앙에 맞설 채비가 끝날 때까지 큰 봉인이 버팁니다. 길드가 채비를 갖추거나 큰 재앙이 한 번 깨어난 적이 있으면 채비가 끝나고, 버티던 봉인들을 차례로 판정합니다. 이미 재앙이 깨어 있으면 봉인마다 결과가 다를 수 있습니다.' },   // D51 C4: js/faction.js sealReady·sealWaitDaily·breakSeal
       `버티는 큰 봉인: ${held.map((x) => `${sealHeldName(x)} (${s.day - x.day + 1}일째)`).join(' · ')}`) : null;
     if (ready) {
       const text = ready.by === 'calamity' ? '큰 재앙이 이미 깨어난 적이 있어, 큰 봉인은 더 이상 길드의 채비를 기다리지 않습니다.'
@@ -2002,7 +2004,7 @@
 
   // D51 A1: 접수대 「현재:」 글은 시설 기본값만 적는다 — 접수원·거점 덤이 붙으면 실제 인원을 엔진 셈(Game.scoutHomeCount · scoutSendCountText)으로 한 줄 더 (화면만)
   function tavernNowLine(lv) {
-    if (!Game.state.scoutRule || !lv) return null;
+    if (!Game.state.scoutRule) return null;   // 검수 뒤: 0단계도 거점 덤은 붙는다 (접수원은 0단계에 없음)
     const P = Game.scoutSendParts('home');
     if (!Game.staffFx('clerk', 'home') && !Game.staffFx('clerk', 'send') && !P.extra) return null;
     return el('div', { class: 'small tavern-now', text: `지금 합계: 주간 지원자 ${Game.scoutHomeCount()}명 · 본거지 숙련병 스카우트 ${Game.scoutSendCountText('home')}` });
