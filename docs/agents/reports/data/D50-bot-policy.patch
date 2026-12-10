@@ -1,0 +1,97 @@
+--- a/tools/sim/bot.js
++++ b/tools/sim/bot.js
+@@ -122,6 +122,14 @@
+ 
+ // 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 단련)로 부른다. 난수를 쓰지 않는다
+ // st: 판마다의 기록 (JSON 의 sinks), on: 켜진 규칙 이름 집합
++// D50: scratch-only bot policies; absent flag preserves the original route.
++const D50 = new Set((process.env.SIM_D50 || '').split(',').filter(Boolean));
++const d50Seen = { kept: 0, masterEarlier: 0, rotated: 0 };
++const d50Aim = (G) => !!(G.state.scoutRule && !G.state.sealReady);
++const d50CrewAvg = (G, co) => {
++  const crew = G.members(co).filter((m) => !G.isCaptain(m));
++  return crew.length ? crew.reduce((z, m) => z + m.level, 0) / crew.length : Infinity;
++};
+ const sinkReserve = (G) => (G.weeklyWageTotal() + G.weeklyUpkeepTotal()) * 3 + 2000;
+ const SPONSOR_HOLD = 6000;   // 후원도 켜면 단련은 후원 한 번 값만큼 더 남긴다 (안 그러면 날마다 먼저 도는 단련이 남는 돈을 다 써서 후원이 거의 안 열린다)
+ const SINK_POLICIES = {
+@@ -370,7 +378,9 @@
+     const w = weak[0], wg = gradeOf(w);
+     const cand = G.scoutState().list.filter((p) => p.known && G.prospectBand(p).lo >= A && G.prospectBand(p).lo >= wg + 2 && p.level >= w.level - SCOUT_SWAP_LV && s.gold >= R + G.prospectAsk(p))
+       .sort((a, b) => G.prospectBand(b).lo - G.prospectBand(a).lo || b.level - a.level || G.prospectAsk(a) - G.prospectAsk(b) || pkNum(a) - pkNum(b));
+-    const p = cand[0];
++    const care = D50.has('keep') && d50Aim(G) && (G.rank().name === 'S' || s.sealWait);
++    if (care && cand[0] && cand[0].level < w.level) d50Seen.kept++;
++    const p = care ? cand.find((p) => p.level >= w.level) : cand[0];
+     if (!p) break;
+     const coId = w.companyId, g0 = s.gold;
+     const bench = G.reserve().filter((m) => !G.isCaptain(m)).length < FAC_BOT_RESERVE;
+@@ -463,6 +473,7 @@
+ // opts.world: 옛 인자 (2 만 받는다 — 세계는 에르덴 하나), opts.policy: 봇 정책 (W2_POLICIES 이름 또는 함수 (c, Game) → 받아도 되는가)
+ // opts.onDay(Game, ctx): 날마다 봇이 움직이기 전에 (시험 장치)
+ function run(seed, days, mode, opts = {}) {
++  Object.keys(d50Seen).forEach((k) => { d50Seen[k] = 0; });
+   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
+   const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
+   const rnd = mulberry(seed);
+@@ -606,7 +617,14 @@
+     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
+     s.mercs.forEach((m) => {
+       if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(1) + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
+-      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
++      if (G.canMaster(m) && m.status !== 'quest') {
++        const normal = paceBot ? s.gold > pCost(2) + pay() * MASTER_WEEKS + 200 : s.gold > 1400;
++        const early = D50.has('master') && s.scoutRule && s.gold >= pCost(2);
++        if (normal || early) {
++          if (!normal && early) d50Seen.masterEarlier++;
++          G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
++        }
++      }
+     });
+     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
+     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);
+@@ -661,7 +679,7 @@
+       const free = s.companies.filter((co) => !co.missionId && (co.own ? G.availableMembers(co).filter((m) => m.fatigue < 80).length >= minMembers : !G.extRefusal(co, c)));
+       if (!free.length) break;
+       const unitOf = (co) => (co.own ? { companyId: co.id, memberIds: G.availableMembers(co).filter((m) => m.fatigue < 80).map((m) => m.id) } : { companyId: co.id });
+-      let units;
++      let units, d50Rotated = false;
+       if (c.story) {
+         const co = free.find((x) => x.own && G.availableMembers(x).some((m) => m.hero === c.story.hero));
+         if (!co) continue;
+@@ -681,6 +699,19 @@
+           const sorted = free.map((co) => ({ co, u: unitOf(co) })).sort((a, b) => G.unitsPower(c, [b.u]) - G.unitsPower(c, [a.u])).slice(0, 2);
+           let bestR = -1;
+           sorted.forEach((x) => { const R = G.forecast(G.muster(c, [x.u])).R; if (R > bestR) { bestR = R; units = [x.u]; } });
++          // Rotate among valid fullish own units on the SAME ordinary card, without lowering its existing bot safety band.
++          // Same-day order, card, decision probabilities, and all gameplay guards remain unchanged.
++          if (D50.has('rotate') && d50Aim(G) && !c.boss && !c.final && !c.capStory && !c.sponsored) {
++            const chosen = G.company(units[0].companyId), grade = G.forecast(G.muster(c, units)).band;
++            if (chosen && chosen.own && grade >= 2) {
++              const avg = d50CrewAvg(G, chosen), alt = free.filter((co) => co.own && d50CrewAvg(G, co) < avg)
++                .map((co) => ({ co, u: unitOf(co), avg: d50CrewAvg(G, co) }))
++                .filter((a) => a.u.memberIds.filter((id) => !G.isCaptain(s.mercs.find((m) => m.id === id))).length >= 3)
++                .sort((a, b) => a.avg - b.avg || a.co.id - b.co.id)
++                .find((x) => G.forecast(G.muster(c, [x.u])).band === grade);
++              if (alt) { units = [alt.u]; d50Rotated = true; }
++            }
++          }
+         }
+         const spec = G.muster(c, units), est = G.forecast(spec), band = est.band;
+         if (opts.onBattleOffer) opts.onBattleOffer(c, units, spec, est, G, ctx);
+@@ -701,6 +732,7 @@
+         const before = s.missions.length;
+         G.dispatch(c.id, units);
+         if (s.missions.length > before) {
++          if (d50Rotated) d50Seen.rotated++;
+           chances.push(battle ? takenR : ch);
+           units.forEach((u) => groupSizes.push(u.memberIds ? u.memberIds.length : G.company(u.companyId).size));
+           if (c.final) { finalTries++; finalChance += battle ? takenR : ch; }
+@@ -789,6 +821,7 @@
+   const caps = s.mercs.filter((m) => G.isCaptain(m));
+   const own = G.ownCompanies();
+   return {
++    ...(D50.size ? { d50: { ...d50Seen } } : {}),
+     seed, day: s.day, powerAt, campSeen: seenCamp.size, campTaken: takenCamp.size, finalTries, finalChance: finalTries ? finalChance / finalTries : 0, over: s.over, rank: G.rank().name, gold: s.gold, minGold, goldAt, rankAt,
+     mercs: s.mercs.length, comps: own.length, ext: G.extCompanies().length,
+     avgCompanySize: own.length ? own.reduce((a, c) => a + G.members(c).length, 0) / own.length : 0,
