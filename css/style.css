@@ -1289,6 +1289,8 @@ h2 > .mini.standee { vertical-align: -12px; }
   background: var(--panel-2); color: var(--ink); border: 2px solid var(--line-brass); box-shadow: 0 3px 0 var(--shadow);
   font-size: 12px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; word-break: keep-all;
 }
+/* Q99: 말풍선이 단추를 비켜 기준 요소에서 멀리 떨어졌을 때 — 무엇의 풀이인지 기준 요소에 점선 테두리 (js/ui.js TapTip place) */
+.tap-tip-far { outline: 2px dashed var(--line-brass); outline-offset: 2px; }
 /* Q82: 눌러 고르는/여는 카드 안 풀이용 「?」 (js/ui.js tipMark). 탭하면 말풍선만 — 카드는 동작하지 않는다.
    보이는 동그라미 20px, ::after 로 누르는 자리를 32×32 로 넓힌다 (줄 높이는 그대로) */
 .tip-q {

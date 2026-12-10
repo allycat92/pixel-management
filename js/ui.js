@@ -529,12 +529,13 @@ const UI = (() => {
   const showK = () => (typeof Battle !== 'undefined' && Battle.SHOW_K) || 10;
 
   // Q67: 상태 낱말만이면 무엇의 상태인지 모른다 — 「피로 양호」·「의욕 보통」 (숫자는 title, 단원 상세에 막대)
-  // Q99: 피로는 소수로 쌓인다(행군 피로 감소·특성 배율) — 화면에는 반올림만 (저장 값은 그대로). 의욕·결속도도 같은 꼴로
+  // Q99: 피로는 소수로 쌓인다(행군 피로 감소·특성 배율) — 화면에는 정수만 (저장 값은 그대로). 내림: 상태 낱말의 문턱(>=50 피곤, >=80 탈진)과
+  //  어긋나지 않게 (79.6 을 「80」 으로 올리면 「피곤」 옆에 탈진 문턱 숫자가 보인다). 의욕도 같은 꼴로
   function condTags(m) {
     const ms = Game.moraleState(m), fs = Game.fatigueState(m);
     return [
-      el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.round(m.fatigue)}/100`, text: `피로 ${fs.label}` }),
-      el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.round(m.morale)}/100`, text: `의욕 ${ms.label}` }),
+      el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.floor(m.fatigue)}/100`, text: `피로 ${fs.label}` }),
+      el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.floor(m.morale)}/100`, text: `의욕 ${ms.label}` }),
     ];
   }
 
@@ -544,10 +545,10 @@ const UI = (() => {
       el('span', { class: 'muted', text: '피로' }),
       el('div', { class: 'bar thin cond-bar' }, el('div', { class: `bar-fill ${fs.cls}`, style: `width:${m.fatigue}%` })),
       // Q82: 단원 줄의 피로 칩은 탭하면 줄(이 상세)이 열리므로, 처음 하는 사람용 피로 풀이는 여기 「?」 로
-      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.round(m.fatigue)}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${fs.cls}`, title: `피로 ${Math.floor(m.fatigue)}/100`, text: fs.label }), tipMark(glossTip('fatigue'), '피로 설명')),
       el('span', { class: 'muted', text: '의욕' }),
       // MOR 8: 「사기」→「의욕」 이름 바꿈의 풀이 (전투 사기와 다른 값) — 피로처럼 「?」
-      el('span', { class: 'nowrap' }, el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.round(m.morale)}/100`, text: `${ms.label} ${Math.round(m.morale)}` }), tipMark(glossTip('morale'), '의욕 설명')));
+      el('span', { class: 'nowrap' }, el('span', { class: `cond ${ms.cls}`, title: `의욕 ${Math.floor(m.morale)}/100`, text: `${ms.label} ${Math.floor(m.morale)}` }), tipMark(glossTip('morale'), '의욕 설명')));
   }
 
   // 전투 능력치 (js/stats.js): 능력치·장비에 개인 컨디션(특성 × 의욕 × 피로)을 곱한 체력·공격, 그리고 방어.
@@ -2757,15 +2758,23 @@ const UI = (() => {
       return loc.t;
     };
     // Q99: 말풍선이 단추·탭을 덮으면 첫 누르기가 말풍선만 닫는다 (아래로 click 을 넘기지 않는다 — 주인 규칙). 그래서 자리를 고를 때 덮는 조작 요소를 피한다.
-    //  후보: 아래 → 위 → 오른쪽 → 왼쪽 (화면 안 8px 로 당김) + 조작 요소 사이 빈 가로띠. 후보마다 화면 안의 보이는 조작 요소와 겹치는 넓이를 재어 가장 적은 곳.
+    //  후보: 아래 → 위 → 오른쪽 → 왼쪽 (화면 안 8px 로 당김) + 조작 요소 사이 빈 가로띠 + 화면 맨 위·맨 아래. 후보마다 화면 안의 보이는 조작 요소
+    //  (위 막대 밑으로 스크롤된 것은 빼고)와 겹치는 것을 재어 가장 적은 곳. 단추에 조금이라도 걸치는 것(TOUCH)은 기준 요소에서 백몇십 px 떨어지는 것보다 나쁘다 —
+    //  멀리 떨어진 풍선은 기준 요소에 점선 테두리(.tap-tip-far)로 무엇의 풀이인지 보인다.
     //  창의 아래 단추 줄(.modal-actions)·위 막대 단추(다음 날·메뉴·시험·출격 가능)·탭·일지 단추는 무겁게(HEAVY) 센다. 같으면 아래 → 위 순.
-    //  가볍게(SOFT) 세는 것: 출격 카드(.pick — 덮어도 풍선을 누르면 그 카드가 골라진다, Q88)와 펼침 머리(summary·aria-expanded — 접고 펴기만).
+    //  가볍게(SOFT) 세는 것: 출격 카드(.pick — 덮어도 풍선을 누르면 그 카드가 골라진다, Q88)와 기준 요소가 든 카드의 펼침 머리.
     //  한 요소를 많이 덮을수록 더 무겁다 (작은 단추를 통째로 덮는 것 > 큰 줄의 한 귀퉁이)
-    //  띄울 때·(키보드로 연 풍선의) 스크롤 때만 잰다 — 고르는 동안 너비를 바꿔 재는 것은 몇 번뿐.
+    //  띄울 때만 잰다 (키보드로 연 풍선이 스크롤을 따라갈 때는 처음 자리를 옮기기만 한다 — follow). 고르는 동안 너비를 바꿔 재는 것은 몇 번뿐.
     const CTRL_SEL = 'button, a[href], summary, input, select, textarea, [role="tab"], [role="button"], [role="checkbox"], [role="radio"], [tabindex="0"], .pick, .tip-q';
     const HEAVY_SEL = '.modal-actions, .topbar .top-actions, #ready-pill, .tabs, #ticker-log-btn';
-    const SOFT_SEL = '.pick, summary, [aria-expanded]:not(.tip-q)';
-    const HEAVY = 40, SOFT = 0.3, GAP = 6, EDGE = 8;
+    const HEAD_SEL = 'summary, [aria-expanded]:not(.tip-q)';   // 펼침 머리
+    const HEAVY = 8, SOFT = 0.3, GAP = 6, EDGE = 8, TOUCH = 3500, CENTER = 1500, FAR = 20;
+    // 위에 붙는 막대(.topbar)의 아랫변 — 기준 요소가 그 막대 밖·창 밖에 있을 때만 (아니면 0)
+    function barBottom() {
+      const bar = document.querySelector('.topbar'), modal = document.getElementById('modal');
+      if (!bar || bar.contains(anchor) || (modal && !modal.classList.contains('hidden') && modal.contains(anchor))) return 0;
+      return /sticky|fixed/.test(getComputedStyle(bar).position) ? bar.getBoundingClientRect().bottom : 0;
+    }
     // 지금 누를 수 있는 조작 요소의 화면 사각형 (창이 열려 있으면 창 안만 — 뒤쪽은 막혀 있다). 스크롤 상자(가로로 미는 탭 줄·창 본문) 밖으로 나간 부분은 자른다
     function controlRects(vw, vh) {
       const modal = document.getElementById('modal');
@@ -2783,19 +2792,24 @@ const UI = (() => {
         clips.set(n, c);
         return c;
       };
+      // 위에 붙는 막대(.topbar, sticky) 밑으로 스크롤된 요소는 가려져 누를 수 없다 — 막대 아래로 잘라 센다 (막대 안의 단추는 그대로)
+      const bar = document.querySelector('.topbar'), barB = root === document ? barBottom() : 0;
       const out = [], own = anchor.closest('.card');
       root.querySelectorAll(CTRL_SEL).forEach((n) => {
         if (n === anchor || n.contains(anchor) || anchor.contains(n) || n.closest('.tap-tip')) return;   // 기준 요소·그것을 둘러싼 카드·그 안쪽은 빼고
         if (n.disabled && n.tagName !== 'BUTTON') return;
         const b = n.getBoundingClientRect();
         if (b.width < 2 || b.height < 2 || b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= vh) return;
-        const c = clipOf(n.parentElement);
-        const q = { l: Math.max(b.left, 0, c ? c.l : 0), t: Math.max(b.top, 0, c ? c.t : 0), r: Math.min(b.right, vw, c ? c.r : vw), b: Math.min(b.bottom, vh, c ? c.b : vh) };
+        const c = clipOf(n.parentElement), top = barB && !bar.contains(n) ? barB : 0;
+        const q = { l: Math.max(b.left, 0, c ? c.l : 0), t: Math.max(b.top, top, c ? c.t : 0), r: Math.min(b.right, vw, c ? c.r : vw), b: Math.min(b.bottom, vh, c ? c.b : vh) };
         if (q.r - q.l < 2 || q.b - q.t < 2) return;
+        q.l -= 1; q.t -= 1; q.r += 1; q.b += 1;   // 소수 px·반올림으로 맞닿은 풍선이 단추 끝줄을 덮지 않게 1px 둘레
         if (getComputedStyle(n).visibility === 'hidden') return;
-        // 기준 요소가 든 카드의 펼침 머리는 지금 읽는 카드라 더 가볍게 (지원자·스태프 카드: 「버튼 반대쪽」인 제 카드 머리 쪽으로)
-        q.k = n.closest(HEAVY_SEL) ? HEAVY : n.matches(SOFT_SEL) ? (own && own.contains(n) ? SOFT / 6 : SOFT) : 1;
+        // 출격 카드(.pick)는 덮어도 풍선을 누르면 그 카드가 골라진다(Q88) — 가볍게. 펼침 머리는 기준 요소가 든 카드의 것만 가볍게
+        //  (지금 읽는 카드라 바로 접을 일이 적다). 다른 카드의 머리는 보통 단추처럼 센다 — 첫 누르기가 풍선만 닫으면 안 된다
+        q.k = n.closest(HEAVY_SEL) ? HEAVY : n.matches('.pick') ? SOFT : n.matches(HEAD_SEL) && own && own.contains(n) ? SOFT / 6 : 1;
         q.a = (q.r - q.l) * (q.b - q.t);
+        q.cx = (q.l + q.r) / 2; q.cy = (q.t + q.b) / 2;
         out.push(q);
       });
       return out;
@@ -2845,37 +2859,80 @@ const UI = (() => {
       const sideW = (room) => (room >= base ? 0 : Math.floor(room));   // 0 = 본래 너비 (반올림된 offsetWidth 로 묶으면 글이 꺾일 수 있다)
       slide(add((w) => cx - w / 2, () => r.bottom + GAP, 0, 0));       // 아래
       slide(add((w) => cx - w / 2, (h) => r.top - GAP - h, 0, 1));     // 위
+      // 기준 요소의 왼끝·오른끝에 맞춘 아래·위 (가운데 맞춤이 옆 단추에 걸칠 때 반대쪽으로 비켜 선다)
+      [(w) => r.left, (w) => r.right - w].forEach((x) => {
+        slide(add(x, () => r.bottom + GAP, 0, 0.25));
+        slide(add(x, (h) => r.top - GAP - h, 0, 1.25));
+      });
       const roomR = vw - EDGE - r.right - GAP, roomL = r.left - GAP - EDGE;
-      if (roomR >= 160) slide(add(() => r.right + GAP, (h) => cy - h / 2, sideW(roomR), 2));        // 오른쪽 (좁으면 너비를 줄여)
-      if (roomL >= 160) slide(add((w) => r.left - GAP - w, (h) => cy - h / 2, sideW(roomL), 3));    // 왼쪽
+      if (roomR >= 120) slide(add(() => r.right + GAP, (h) => cy - h / 2, sideW(roomR), 2));        // 오른쪽 (좁으면 너비를 줄여)
+      if (roomL >= 120) slide(add((w) => r.left - GAP - w, (h) => cy - h / 2, sideW(roomL), 3));    // 왼쪽
       // 빈 가로띠: 풍선이 놓일 가로 범위에 걸치는 조작 요소들 사이의 세로 틈 (좁은 화면에서 위아래가 모두 막혔을 때). 기준 요소에서 먼 만큼 조금 덜 고른다
+      //  가로 자리는 기준 요소 가운데·왼끝·오른끝 맞춤과 화면 양끝 (한쪽에 걸친 작은 단추 하나 때문에 띠가 막히지 않게)
       const bands = (mw) => {
-        const { w, h } = sizeAt(mw), left = clampX(cx - w / 2, w);
-        const ys = ctrls.filter((q) => q.r > left && q.l < left + w).map((q) => [q.t, q.b]).concat([[r.top, r.bottom]]).sort((a, b) => a[0] - b[0]);
-        let y = EDGE;
-        const gaps = [];
-        ys.forEach(([t, b]) => { if (t - y >= h + 2 * 2) gaps.push([y, t]); y = Math.max(y, b); });
-        if (vh - EDGE - y >= h) gaps.push([y, vh - EDGE]);
-        gaps.forEach(([t, b]) => {
-          const top = cy < t ? t + 2 : b - 2 - h;   // 기준 요소 쪽 끝에 붙인다
-          add(() => left, () => top, mw, 4, Math.abs(top + h / 2 - cy));
+        const { w, h } = sizeAt(mw);
+        new Set([cx - w / 2, r.left, r.right - w, EDGE, vw - EDGE - w].map((x) => Math.round(clampX(x, w)))).forEach((left) => {
+          const ys = ctrls.filter((q) => q.r > left && q.l < left + w).map((q) => [q.t, q.b]).concat([[r.top, r.bottom]]).sort((a, b) => a[0] - b[0]);
+          let y = EDGE;
+          const gaps = [];
+          ys.forEach(([t, b]) => { if (t - y >= h + (y <= EDGE ? 2 : 4)) gaps.push([y, t]); y = Math.max(y, b); });   // 화면 위끝 쪽은 EDGE 가 이미 띄운다
+          if (vh - EDGE - y >= h + 2) gaps.push([y, vh - EDGE]);
+          gaps.forEach(([t, b]) => {
+            const top = cy < t ? t + 2 : b - 2 - h;   // 기준 요소 쪽 끝에 붙인다
+            add(() => left, () => top, mw, 4, Math.hypot(top + h / 2 - cy, (left + w / 2 - cx) / 2));
+          });
         });
       };
       bands(0);
       const wide = Math.min(vw - 2 * EDGE, 480);
       if (wide > base + 24) bands(wide);   // 더 넓게 펴면 낮아져 틈에 들어갈 수 있다
+      // 마지막 수: 화면 맨 위·맨 아래 (빈 틈이 하나도 없을 때 덜 중요한 것 — 위 막대의 이름·금화 줄, 막대 단추의 한 귀퉁이 — 만 덮도록)
+      [0, wide > base + 24 ? wide : 0].forEach((mw) => [EDGE, vh - EDGE].forEach((y) => {
+        const c = add((w) => cx - w / 2, (h) => (y === EDGE ? y : y - h), mw, 5);
+        c.far = Math.abs(c.top + c.h / 2 - cy);
+      }));
       const ra = { l: r.left, t: r.top, r: r.right, b: r.bottom };
+      const inside = (c, x, y) => x > c.left && x < c.left + c.w && y > c.top && y < c.top + c.h;
       const area = (c, q) => Math.max(0, Math.min(c.left + c.w, q.r) - Math.max(c.left, q.l)) * Math.max(0, Math.min(c.top + c.h, q.b) - Math.max(c.top, q.t));
+      // 기준 요소에서 1px 멀어질 때마다 FAR — 150px 넘게 떨어지면 이미 떨어진 풍선이라(점선 테두리로 잇는다) 더 멀어지는 값은 작게.
+      //  그래서 단추를 덮지 않는 자리가 화면 어디든 있으면 그곳이 단추를 덮는 자리보다 낫다 (덮는 값 TOUCH+CENTER 가 더 크다)
+      const farCost = (d) => FAR * Math.min(d, 150) + 3 * Math.max(0, d - 150);
       let best = null;
       cands.forEach((c) => {
-        c.cost = ctrls.reduce((s, q) => { const o = area(c, q); return o ? s + q.k * (o * (0.5 + o / q.a) + 150) : s; }, 0)   // 조금이라도 걸치면 한 개당 150
-          + area(c, ra) * HEAVY            // 기준 요소(「?」·칩)를 덮지 않게
-          + c.order * 40 + c.far * 30;     // 같으면 아래 → 위 → 옆 → 먼 빈 띠
+        // 조금이라도 걸치면 한 개당 TOUCH(그 단추의 첫 누르기를 삼킬 수 있다 — 기준 요소에서 수십 px 떨어지는 것보다 나쁘다), 가운데까지 덮으면 더 (CENTER)
+        c.cost = ctrls.reduce((s, q) => { const o = area(c, q); return o ? s + q.k * (o * (0.5 + o / q.a) + TOUCH + (inside(c, q.cx, q.cy) ? CENTER : 0)) : s; }, 0)
+          + area(c, ra) * 40               // 기준 요소(「?」·칩)를 덮지 않게
+          + c.order * 40 + farCost(c.far);   // 같으면 아래 → 위 → 옆 → 먼 빈 띠
         if (!best || c.cost < best.cost) best = c;
       });
       tip.style.maxWidth = best.mw ? `${best.mw}px` : '';
       tip.style.left = `${Math.round(best.left)}px`;
       tip.style.top = `${Math.round(best.top)}px`;
+      tip.style.visibility = '';
+      // 단추를 비키느라 기준 요소에서 멀리(24px 넘게) 떨어졌으면 무엇의 풀이인지 보이게 기준 요소에 점선 테두리 (css .tap-tip-far)
+      const gx = Math.max(0, r.left - best.left - best.w, best.left - r.right), gy = Math.max(0, r.top - best.top - best.h, best.top - r.bottom);
+      anchor.classList.toggle('tap-tip-far', Math.hypot(gx, gy) > 24);
+      // 위 막대 위에 통째로 놓인 풍선은 막대처럼 화면에 붙어 있다(fixed) — 따라갈 때 옮기지 않는다
+      keep = { dx: best.left - r.left, dy: best.top - r.top, w: best.w, h: best.h, fixed: best.top + best.h <= barBottom() };
+    }
+    // Q86·Q99: 키보드로 연 「?」 말풍선이 스크롤을 따라갈 때 — 처음 고른 자리(기준 요소에서 떨어진 만큼)를 그대로 옮긴다 (스크롤마다 다시 고르면
+    //  풍선이 위아래로 뛰고, 기준 요소가 화면 밖으로 나가도 화면 안에 남았다). 기준 요소가 화면 밖·위 막대 밑으로 숨으면 풍선도 숨기고(닫지는 않는다 —
+    //  다시 보이면 함께 나온다), 옮긴 자리가 화면 밖이나 위 막대에 걸칠 때만 다시 고른다
+    let keep = null;
+    function follow() {
+      if (!tip || !anchor) return;
+      const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+      const barB = barBottom();
+      tip.style.visibility = 'hidden';
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = x >= 0 && x < vw && y >= barB && y < vh && document.elementFromPoint(x, y);
+      if (!hit || !(anchor === hit || anchor.contains(hit))) return;   // 가려졌다: 숨긴 채로 둔다
+      if (!keep) { place(); return; }
+      if (keep.fixed) { tip.style.visibility = ''; return; }
+      const left = r.left + keep.dx, top = r.top + keep.dy;
+      if (left < 0 || top < Math.max(0, barB) || left + keep.w > vw || top + keep.h > vh) { place(); return; }
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
       tip.style.visibility = '';
     }
     const isMark = (n) => !!(n && n.classList && n.classList.contains('tip-q'));
@@ -2884,7 +2941,8 @@ const UI = (() => {
       if (tip) tip.remove();
       // Q86: 「?」 단추의 열림 표시·말풍선 연결을 거둔다
       if (isMark(anchor)) { anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-describedby'); }
-      tip = null; anchor = null; byKey = false;
+      if (anchor) anchor.classList.remove('tap-tip-far');
+      tip = null; anchor = null; byKey = false; keep = null;
     }
     function show(n) {
       const text = titleOf(n);
@@ -3011,11 +3069,11 @@ const UI = (() => {
       });
       // Q86: 키보드로 연 「?」 말풍선은 초점이 그 단추에 있는 동안 스크롤(초점 이동·방향키의 부드러운 스크롤)에 닫지 않고 자리만 옮긴다
       //  Q99: 자리 고르기(조작 요소 재기)는 한 화면 그리기에 한 번만 (스크롤 이벤트가 몰려도)
-      let follow = 0;
+      let following = 0;
       document.addEventListener('scroll', () => {
         if (!tip) return;
         if (!(byKey && document.activeElement === anchor)) { hide(); return; }
-        if (!follow) follow = requestAnimationFrame(() => { follow = 0; place(); });
+        if (!following) following = requestAnimationFrame(() => { following = 0; follow(); });
       }, { capture: true, passive: true });
       window.addEventListener('resize', () => { if (tip) hide(); });
     }
