@@ -587,8 +587,11 @@ const UI = (() => {
   function parLine(m, opts) {
     if (opts.recruit || Game.isCaptain(m) || !(LEVEL_TUNING.catchUp.perLevel > 0)) return null;
     const mul = Game.atCap(m) ? 1 : Game.catchUpMul(m, 'mission');
-    return el('div', { class: 'small muted', title: '길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다',
-      text: `길드 기대 레벨 Lv.${Math.floor(Game.parLevel())}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}` });
+    // Q113-4: 기대 레벨이 이 단원의 레벨 상한보다 높으면 「상한까지만」을 붙인다 (기대는 길드 값, 상한은 직업 단계 값 — 둘 다 그대로)
+    const par = Math.floor(Game.parLevel()), cap = Game.levelCap(m);
+    const capNote = par > cap ? ` · 이 단원은 ${m.hcls ? (Game.heroNextCap(m) ? '이야기를 진행하기 전에는 ' : '') : Game.classTier(m) < 2 ? '승급하기 전에는 ' : ''}Lv.${cap}까지` : '';
+    return el('div', { class: 'small muted', title: `길드 기대 레벨보다 낮은 단원은 선배들의 지도로 임무·훈련 경험치를 더 받습니다${capNote ? '. 레벨은 레벨 상한을 넘지 않습니다' : ''}`,
+      text: `길드 기대 레벨 Lv.${par}${mul > 1 ? ` · 경험치 ×${Math.round(mul * 100) / 100}` : ''}${capNote}` });
   }
 
   // 자질 배지 (js/unit_rules.js — 자질 규칙 판의 일반 대원, 자질이 적히지 않았으면 C로 읽는다)
@@ -882,12 +885,17 @@ const UI = (() => {
           onclick: () => { Game.assign(m.id, c.id); closeModal(); } }, here ? '현재 소속' : '지휘 맡기기')
           : el('div', { class: 'btns' }, btn('aide', Game.hasAideKit(m) ? '부관으로' : '대리 부관으로'), btn('member', '대원으로')));
     });
-    rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
-      el('button', { class: 'btn small guard', disabled: m.companyId == null ? 'disabled' : null, onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
+    // Q113-1: 예비 인원(소속 없음)에서 열면 「빼기」 줄은 뺀다 (늘 꺼져 있던 단추). 들어갈 자리가 하나도 없으면 까닭 한 줄 (예전 알림 글)
+    const reserve = m.companyId == null;
+    const none = !Game.ownCompanies().some((c) => !c.missionId && !Game.slotProblem(m, c));
+    if (!reserve) rows.push(el('div', { class: 'row' }, el('div', { class: 'grow', text: '예비 인원 (출격하지 않음)' }),
+      el('button', { class: 'btn small guard', onclick: () => { Game.assign(m.id, null); closeModal(); } }, '빼기')));
     openModal(el('div', { class: 'merc-detail' },
-      el('h2', {}, mini(m.look), ` ${m.name} 배속 이동`),
-      el('p', { class: 'muted small', text: cap0 || m.companyId == null ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
+      el('h2', {}, mini(m.look), ` ${m.name} ${reserve ? '배속' : '배속 이동'}`),
+      el('p', { class: 'muted small', text: reserve ? '들어갈 용병단과 자리를 고르세요. 누르면 바로 배속됩니다. 출격한 적이 있는 용병단은 새 얼굴이 들어오면 결속도가 조금 떨어집니다.'
+        : cap0 ? '용병단을 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다.'
         : '다른 용병단으로 옮기면 양쪽 용병단의 결속도가 조금 떨어집니다. 지금 용병단 안에서 부관 칸·대원 칸만 바꾸면 결속도는 그대로입니다.' }),
+      reserve && none ? el('p', { class: 'small warn', text: cap0 ? '대장 자리가 빈 용병단이 없습니다. 용병단을 새로 창설하세요.' : '부관·대원 자리가 빈 대기 중인 용병단이 없습니다.' }) : null,
       el('div', { class: 'list' }, rows),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: closeModal }))));
   }
@@ -1467,7 +1475,7 @@ const UI = (() => {
     if (typeof Morale === 'undefined') return null;
     const b = r.battle;
     // names: 원문 무리 이름 → 전투 화면의 보이는 이름 (L21 — 「capt:북부 공작가 기사단 3대」를 현황판처럼 「공작가 기사단 3대」로. 굳힌 편성의 시작 상태만 읽음)
-    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || [0, 0], m0: b.m0 || null, mkey: b.mkey || [], t: b.t, winner: b.winner,
+    if (b) return b.mr ? { end: b.end, how: b.how || null, mlog: b.mlog || [], mor: b.mor || null, m0: b.m0 || null, mkey: b.mkey || [], pool: b.pool || null, t: b.t, winner: b.winner,
       names: b.spec && typeof Battle !== 'undefined' && Battle.specNames ? Battle.specNames(b.spec) : null } : null;
     if (!r.mr) return null;
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
@@ -1480,7 +1488,7 @@ const UI = (() => {
   // 까닭 줄: 어떻게 끝났나 + 그 편 사기를 가장 크게 깎은 사건 둘 (진 판은 아군, 이긴 판은 적). 예: 「아군 사기가 바닥나 질서 있게 물러났습니다 (17초) — 철검단 대장 쓰러짐 −12 · 학살자 고블린 왕 쓰러짐 −9」
   // disaster: 등급이 대참패 (Stats.judge — 단원이 아무도 서 있지 않다). 신병·지원군만 물러난 판은 「후퇴」 끝이어도 단원은 모두 쓰러졌다 (D38: 전투 생존과 판정 생존을 가른다)
   function morReason(M, good, disaster) {
-    const low = M.mor[0] <= 0;
+    const low = !!M.mor && M.mor[0] <= 0;   // Q115: 끝 사기 기록이 없으면 「바닥」을 말하지 않는다 (없음은 0 이 아니다)
     const txt = good
       ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
         : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
@@ -1510,12 +1518,15 @@ const UI = (() => {
     if (!big.length) return null;
     return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${morCauseText(M, x)})`).join(' → ')}`;
   }
-  // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만
+  // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만.
+  // Q111: 사기 저장고가 없는 편(적이 모두 보스·언데드·슬라임)은 숫자 대신 끝에 「적 겁 없음」 한 번 (기록의 pool — 없는 옛 기록은 짐작하지 않고 예전처럼)
   function morFlow(M) {
-    const v = (p) => `아군 ${Morale.num(p[0])} · 적 ${Morale.num(p[1])}`;
+    const has = (s) => !M.pool || !!M.pool[s], nm0 = ['아군', '적'];
+    const v = (p) => [0, 1].filter(has).map((s) => `${nm0[s]} ${Morale.num(p[s])}`).join(' · ');
+    const fl = [0, 1].filter((s) => !has(s)).map((s) => ` · ${nm0[s]} 겁 없음`).join('');
     const nm = ['아군', '적'], K = { zero: '바닥', held: '버텨 냄' };
     const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);
-    return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${v(M.mor)}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
+    return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${M.mor ? `${v(M.mor)}${fl}` : '기록 없음'}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
   // 진 판 한 줄 (D38): 편의 「전투 사기」로 어떻게 물러났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값)
   function morVsMood(M, r) {
@@ -2321,6 +2332,9 @@ const UI = (() => {
       const extCanAccept = extReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
       const dueToday = s.contracts.filter((c) => !c.final && c.expires !== STORY_EXPIRES && c.expires <= s.day).length;
       const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Math.max(0, m.returnDay - s.day))) : null;
+      // D44-1: 가장 먼저 돌아오는 출격의 용병단 이름 (출격 알약 풀이)
+      const nextRetNames = nextRet == null ? [] : [...new Set(s.missions.filter((m) => Math.max(0, m.returnDay - s.day) === nextRet)
+        .flatMap((m) => m.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
       lastHudSnap = {
         ownTotal: ownAll.length,
         ownReady: ownReady.length,
@@ -2337,6 +2351,7 @@ const UI = (() => {
         contracts: s.contracts.length,
         dueToday,
         nextRet,
+        nextRetNames,
         daysToPayday: Game.daysToPayday(),
         paydayCost: Game.paydayTotal(),
         pay: Game.paydayForecast(undefined, shown.gold),   // COST (C): 다음 정산의 실제 차감 (모자라면 떠나는 사람·미룬 대장 주급까지 — weeklyPayday 순서)
@@ -2379,7 +2394,10 @@ const UI = (() => {
           pillTitle = '대기 중인 용병단이 있으나 지금 맡을 수 있는 의뢰가 없습니다 (눌러서 용병단 탭으로)';
         } else if (snap.missions > 0) {
           pillCls = 'away'; pillIcon = 'branch'; pillFallback = '⚑';
-          pillText = ` 출격 중 (${snap.missions})`;
+          // D44-1: 보낼 용병단이 없을 때 가장 빠른 귀환을 같이 (이름은 풀이에 — 좁은 화면에서 알약이 넘치지 않게)
+          // 검수 W3: 보고서를 보기 전(unseenQuest)에는 스냅샷이 멈춰 있어 날 수가 낡는다 — 그동안은 날 수를 적지 않는다
+          pillText = unseenQuest ? ` 출격 중 (${snap.missions})` : ` 출격 중 (${snap.missions}) · ${snap.nextRet}일 뒤 귀환`;
+          pillTitle = unseenQuest ? '출격 중 (눌러서 용병단 탭으로)' : `${snap.nextRet}일 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
         }
         readyPill.className = `ready-pill ${pillCls}`;
         readyPill.dataset.targetTab = canDispatch ? 'contracts' : 'companies';
@@ -2566,7 +2584,7 @@ const UI = (() => {
   let opener = null; // 창을 연 컨트롤 (닫으면 초점을 돌려준다)
   let focusDropped = false;   // Q69: 키보드로 누른 컨트롤이 다시 그리기로 사라져 초점을 잃었고, 아직 사람이 다른 곳을 고르지 않았다
   let byKeyboard = false;     // Q69: 마지막 조작이 키보드였나 (pointerdown 이면 false)
-  let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다
+  let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다 (Q115: 하루가 도중에 멈춘 알림·원래 저장을 지키는 창도 같은 잠금)
   function openModal(content, sticky) {
     if (staleLock) return;
     const m = $('#modal');
@@ -2688,11 +2706,113 @@ const UI = (() => {
     staleLock = true;
   }
 
+  // ───────── Q115: 저장 보호 ─────────
+  // 하루 넘기기가 도중에 오류로 멈췄다 (Game.dayBroken — js/game.js nextDay): 반쯤 넘긴 날은 저장하지 않았다. 새로고침하면 마지막 저장으로
+  function showDayError() {
+    if (staleLock) return;
+    try { Battle.stop(); } catch (e) { /* 전투 화면이 없으면 그대로 */ }
+    const b = Game.dayBroken || {};
+    // 검수: 오류 원문(영어)은 화면에 적지 않는다 (콘솔에만 — js/game.js nextDay). 같은 날에서 거듭 멈추는 저장이면 새로고침만으로는 못 빠져나가므로
+    // 마지막 저장(저장소의 원문 그대로)을 파일로 받아 둘 수 있게 한다
+    const raw = Game.storedRaw();
+    syncSaveWarn();   // 저장 실패 띠가 떠 있으면 반쯤 넘긴 날을 내려받는 단추를 거둔다
+    openModal(el('div', { class: 'stale-tab' },
+      el('h2', { text: '하루를 넘기다 멈췄습니다' }),
+      el('p', { text: `${b.day != null ? `${b.day}일차에서 ` : ''}다음 날로 넘기는 도중 문제가 생겼습니다. 반쯤 넘긴 날은 저장하지 않았고, 이 탭은 더 진행하지 않습니다.` }),
+      el('p', { class: 'small muted', text: `새로고침하면 마지막 저장${Game.savedDay != null ? `(${Game.savedDay}일차)` : ''}을 다시 불러옵니다.${raw ? ' 새로고침한 뒤에도 같은 날에서 다시 멈추면 저장에 문제가 있는 것이니, 「마지막 저장 내려받기」로 파일을 받아 두세요.' : ''}` }),
+      el('div', { class: 'modal-actions wrap' },
+        raw ? el('button', { class: 'btn', type: 'button', text: '마지막 저장 내려받기', onclick: () => saveFile(raw, `pixel-guild-save${Game.savedDay != null ? `-d${Game.savedDay}` : ''}.json`) }) : null,
+        el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '새로고침', onclick: () => location.reload() }))), true);
+    staleLock = true;
+  }
+  // 열지 못한 저장의 원문을 보관 칸에 옮기지 못했다 (Game.holdRaw — 공간 부족·보관 칸 두 개 참·저장소 오류, js/game.js rejectLoad).
+  // 원래 저장 키는 그대로 두고 무엇을 할지 묻는다. 이 창이 떠 있는 동안 게임은 아무것도 저장하지 않는다 (Game.save).
+  // 닫는 길은 「다시 열기」(새로고침 — 그사이 공간을 비웠으면 원문을 보관하고 새 게임)와 「원래 저장을 지우고 새 게임」(두 번 눌러 확인)뿐
+  function showHeldSave() {
+    const raw = Game.holdRaw, rj = Game.rejectedSave || {};
+    if (raw == null || staleLock) return;
+    try { Battle.stop(); } catch (e) { /* 그대로 */ }
+    const at = rj.day != null ? `(${rj.day}일차)` : '';
+    const what = rj.reason === 'oldWorld' ? '옛 대륙의 저장이라 이어 할 수 없습니다'
+      : rj.reason === 'version' ? '지금 게임과 저장 형식이 달라 이어 할 수 없습니다'
+      : rj.reason === 'corrupt' ? '손상되어 읽을 수 없습니다'
+      : '불러오는 중 문제가 생겨 이어 할 수 없습니다';
+    const why = rj.full ? '옛 저장 보관 칸 두 개가 이미 차 있어' : '저장 공간이 모자라거나 저장소를 쓸 수 없어';
+    const todo = rj.full ? '아래에서 보관한 옛 저장을 내려받고 지운 뒤' : '브라우저 저장 공간을 비운 뒤(이 사이트의 다른 데이터 정리 등)';
+    let armed = false;
+    const wipe = el('button', { class: 'btn danger', type: 'button', text: '원래 저장을 지우고 새 게임', onclick: () => {
+      if (!armed) { armed = true; wipe.textContent = '한 번 더 누르면 원래 저장을 지웁니다'; return; }
+      Game.releaseHold();
+      staleLock = false;
+      hideModal();
+      newGameNow();
+    } });
+    openModal(el('div', { class: 'held-save' },
+      el('h2', { text: '저장을 열 수 없습니다' }),
+      el('p', { text: `이 기기의 저장${at}은 ${what}. 새 게임을 열기 전에 원래 저장을 따로 보관하려 했지만, ${why} 보관하지 못했습니다.` }),
+      el('p', { text: '원래 저장은 지우거나 덮어쓰지 않고 그대로 두었습니다. 이 창이 떠 있는 동안은 아무것도 저장하지 않습니다.' }),
+      el('p', { class: 'small muted', text: `먼저 「원래 저장 내려받기」로 파일을 받아 두세요. ${todo} 「다시 열기」를 누르면 원래 저장을 보관 칸에 옮기고 새 게임을 시작합니다.` }),
+      rj.full ? heldBackupRows() : null,
+      el('div', { class: 'modal-actions wrap' },
+        el('button', { class: 'btn', type: 'button', text: '원래 저장 내려받기', onclick: () => saveFile(raw, `pixel-guild-save${rj.day != null ? `-d${rj.day}` : ''}.json`) }),
+        el('button', { class: 'btn primary', type: 'button', 'data-autofocus': '', text: '다시 열기', onclick: () => location.reload() }),
+        wipe)), true);
+    staleLock = true;
+  }
+  // 보관 칸이 다 찬 때: 창 안에서 바로 내려받기·지우기 (지우기는 두 번 눌러 확인 — 이 창은 다른 확인 창을 열 수 없다)
+  function heldBackupRows() {
+    const list = Game.saveBackups();
+    if (!list.length) return null;
+    return el('div', { class: 'save-backups' },
+      el('h3', { text: '보관한 옛 저장' }),
+      list.map((b) => {
+        let armed = false;
+        const row = el('div', { class: 'save-backup' });
+        const del = el('button', { class: 'btn small danger', type: 'button', text: '보관한 옛 저장 지우기', onclick: () => {
+          if (!armed) { armed = true; del.textContent = '한 번 더 누르면 지웁니다'; return; }
+          if (Game.dropBackup(b.key)) row.replaceChildren(el('div', { class: 'small muted', text: `${b.slot}. 지웠습니다 — 「다시 열기」를 누르세요.` }));
+          else toast('지우지 못했습니다.');
+        } });
+        row.append(el('div', { class: 'small', text: `${b.slot}. ${backupLabel(b)}` }),
+          el('div', { class: 'row-inline' },
+            el('button', { class: 'btn small', type: 'button', text: '보관한 옛 저장 내려받기', onclick: () => downloadBackup(b.key) }), del));
+        return row;
+      }));
+  }
+  // 저장 실패 띠 — Game.saveErr (js/game.js save) 가 있는 동안 화면 맨 위에 붙어 있다 (보고·엔딩 창 위에도 보이게 창보다 위, 말풍선·알림보다 아래).
+  // 날마다 창을 띄우지 않는다. 다음 저장이 되면 사라진다. 게임 진행은 막지 않는다
+  const SAVE_WHY = { quota: '저장 공간이 가득 찼습니다', nostore: '이 창에서는 브라우저 저장소를 쓸 수 없습니다(사생활 보호 설정·시크릿 창 등)', other: '브라우저가 저장을 거절했습니다' };
+  function syncSaveWarn() {
+    const err = Game.saveErr, root = document.documentElement;
+    let bar = document.getElementById('save-warn');
+    if (!err) {
+      if (bar) bar.remove();
+      document.body.classList.remove('save-warn-on');
+      root.style.removeProperty('--save-warn-h');
+      return;
+    }
+    if (!bar) { bar = el('div', { id: 'save-warn', class: 'save-warn', role: 'alert' }); document.body.appendChild(bar); }
+    const d = Game.savedDay;
+    const fix = err.why === 'quota' && !Game.dayBroken ? ' 저장 공간을 비운 뒤(메뉴의 보관한 옛 저장 지우기 등) 「다시 저장」을 누르세요.' : '';
+    bar.replaceChildren(...[   // replaceChildren 은 null 을 글 「null」로 넣으므로 걸러 낸다
+      el('div', { class: 'save-warn-head', text: `저장하지 못했습니다 · ${d != null ? `마지막 저장 ${d}일차` : '저장된 진행 없음'}` }),
+      el('div', { class: 'small', text: `${SAVE_WHY[err.why] || SAVE_WHY.other}. 지금 진행은 아직 저장되지 않아 새로고침하거나 창을 닫으면 ${d != null ? `${d}일차로` : '처음으로'} 돌아갑니다.${fix}` }),
+      // 검수: 하루가 도중에 멈춘 뒤(dayBroken)에는 다시 저장할 수도 없고 지금 상태는 반쯤 넘긴 날이라 단추를 거둔다 (멈춘 날 창의 「마지막 저장 내려받기」)
+      Game.dayBroken ? null : el('div', { class: 'row-inline' },
+        el('button', { class: 'btn small', type: 'button', text: '다시 저장', onclick: () => toast(Game.save() ? '저장했습니다.' : '이번에도 저장하지 못했습니다.') }),
+        el('button', { class: 'btn small', type: 'button', text: '진행 사본 내려받기', title: '지금 진행을 파일로 받아 둡니다',
+          onclick: () => saveFile(JSON.stringify(Game.state), `pixel-guild-save-d${Game.state.day}.json`) }))].filter(Boolean));
+    document.body.classList.add('save-warn-on');
+    root.style.setProperty('--save-warn-h', `${bar.offsetHeight}px`);
+  }
+
   // 새 게임: 옛 게임의 대기 보고서가 새 게임에서 열리지 않도록 상태를 먼저 바꾸고 나서 그린다
   function newGameNow() {
     Battle.stop();
     Game.clearSave();
-    if (Game.tabStale) return;   // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움)
+    // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움).
+    // Q115 검수 5: 원래 저장을 지키는 창이 떠 있던 동안 낡은 탭이 된 때는 알림이 잠금에 막혔다 — 여기서 다시 띄운다 (이미 떠 있으면 showStaleTab 이 그냥 돌아감)
+    if (Game.tabStale) { showStaleTab(); return; }
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
     Game.newGame(newMode);
     Game.emit();
@@ -3231,6 +3351,12 @@ const UI = (() => {
     // Q69: 다른 탭이 같은 저장을 진행하면 알림 (js/main.js storage 이벤트 → Game.markTabStale). 이미 표시된 채로 왔으면 바로
     Game.onTabStale = showStaleTab;
     if (Game.tabStale) showStaleTab();
+    // Q115: 저장 실패 띠 · 하루가 도중에 멈춘 알림 · 열지 못한 저장의 원문을 지키는 창 (js/game.js save·nextDay·rejectLoad)
+    Game.onSaveState = syncSaveWarn;
+    Game.onDayError = showDayError;
+    syncSaveWarn();
+    window.addEventListener('resize', () => { if (Game.saveErr) syncSaveWarn(); });
+    if (Game.holdRaw != null) showHeldSave();
     const gi = $('#gold-icon'), rpi = $('#rep-icon');
     if (gi) gi.replaceChildren(icon('coin'));
     if (rpi) rpi.replaceChildren(icon('star'));
@@ -3260,10 +3386,14 @@ const UI = (() => {
   function downloadBackup(key) {
     const b = Game.saveBackups().find((x) => x.key === key);
     if (!b) { toast('보관한 옛 저장이 없습니다.'); return; }
+    const day = (Game.rawSaveInfo(b.raw) || {}).day;
+    saveFile(b.raw, `pixel-guild-old-save-${b.slot}${day != null ? `-d${day}` : ''}.json`);   // 보관한 원문 그대로 (다시 직렬화하지 않는다)
+  }
+  // 글을 파일로 내려받는다 (Q68 보관본 · Q115 지킨 원문·진행 사본)
+  function saveFile(text, name) {
     try {
-      const url = URL.createObjectURL(new Blob([b.raw], { type: 'application/json' }));   // 보관한 원문 그대로 (다시 직렬화하지 않는다)
-      const day = (Game.rawSaveInfo(b.raw) || {}).day;
-      const a = el('a', { href: url, download: `pixel-guild-old-save-${b.slot}${day != null ? `-d${day}` : ''}.json` });
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = el('a', { href: url, download: name });
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
@@ -3396,8 +3526,13 @@ const UI = (() => {
     //  js/contract.js 귀환(대성공 +6 · 성공 +2 · 실패 −6 · 대실패 −12, 질서 있게 물러나면 ×0.5), weeklyPayday(다 받은 정산 +3, 15 이하 이탈), feast(+15), nextDay(7일 넘게 쉬면 −2/일)
     morale: (battle) => `단원 개인의 상태(마음가짐, 0~100)입니다. 편 전체가 버티는 정도인 전투 안의 「전투 사기」와는 다른 값입니다. 80 이상 「의욕적」은 ${condWhat(battle)} ×1.1, 45 미만 「불만」은 ×0.92, 25 미만 「절망」은 ×0.8입니다. 의뢰에 이기면 오르고 지면 떨어지며${battle ? '(질서 있게 물러나면 절반만)' : ''}, 주급을 다 받은 정산 날 +3, 연회 +15입니다. 7일 넘게 쉬기만 하면 하루 −2씩 떨어지고, 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다.`,
     // MOR 8: 전투 사기 게이지 (js/morale.js — 사기 규칙을 켠 판의 전투). 예측은 없다 (주인 결정 12-09 6) — 출격 창·의뢰 카드에는 보이지 않는다
-    battleMorale: (battle) => '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. 아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게), 대장·보스가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. 20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. 지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다. 보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간이 끝나면 거점을 지키는 의뢰는 끝까지 버틴 아군의 승리이고, 그 밖의 의뢰는 패배지만 질서 있게 물러난 것으로 칩니다. ' +
-      `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`,
+    //  12-10 주인 「대장이 쓰러지는 걸 결정적이지 않게」: 부관이 지휘를 이음(RALLY)·대리 지휘(ACT)·많은 지원군 몫 줄임(AUX) — 손잡이가 꺼져 있으면 그 문장은 빠진다
+    battleMorale: (battle) => { const M = Stats.MOR, rl = M.RALLY && M.RALLY[0] > 0 ? M.RALLY : null; return '편 전체가 버티는 정도입니다(전투 안에서 두 편이 하나씩 가진 0~100 값 — 단원 개인의 「의욕」과는 다른 값). 체력과는 따로, 사건으로만 움직입니다. ' +
+      `아군이 쓰러지면 떨어지고(처치를 많이 한 적에게 쓰러질수록 크게${M.AUX > 0 ? ', 지원군·마을 병사가 용병단보다 많으면 그들 몫은 줄여서' : ''}), 보스나 적 우두머리가 쓰러지면 크게 흔들리며, 몇몇 기술과 특성이 올리거나 막아 줍니다. ` +
+      `우리 대장이 쓰러져도 그것만으로 승부가 갈리지는 않습니다 — 부관이 서 있으면 부관이 지휘를 이어 대장 충격이 없고 대장이 쓰러진 몫도 절반만 떨어지며${rl ? `(부관이 서 있는 동안 ${rl[1]}초까지 사기가 ${rl[0]} 아래로 안 떨어짐${rl[2] ? ', 더 낮았으면 그만큼 올림' : ''})` : ''}, 부관이 없으면 조금 더 흔들립니다. ` +
+      `20 이하면 「흔들림」이고, 0이 되어 0.5초를 버티지 못하면 그 편이 물러납니다. ${M.ACT ? '아군은 용병단 단원이 한 명이라도 서 있으면(대장·부관이 쓰러졌으면 남은 단원이 대신 지휘) 질서 있는 「후퇴」, 신병·지원군만 남았으면 「패주」이고, 적은 우두머리·부관이 남아 있으면 「후퇴」, 없으면 「패주」입니다.' : '지휘할 사람(대장·부관)이 남아 있으면 질서 있는 「후퇴」, 없으면 「패주」입니다.'} ` +
+      '보스와 언데드·슬라임은 겁이 없어 사기로 물러나지 않고, 머릿수를 잃으면 「무너짐」입니다. 제한 시간이 끝나면 거점을 지키는 의뢰는 끝까지 버틴 아군의 승리이고, 그 밖의 의뢰는 패배지만 질서 있게 물러난 것으로 칩니다. ' +
+      `${battle ? '' : '이 판은 의뢰 결과를 굴림이 정하고, 전투 보기만 이 규칙으로 보여 줍니다. '}전투 화면 머리띠와 결과 보고에서만 보입니다.`; },
     // L22: 연락은 그 영지의 지부·본거지, 막힌 동안은 같은 지역·이웃 지역·본거지 (js/captains.js capContact·capShutWay) — 방문은 자리가 비면 다음 날, 아니면 차례대로 (capComeWhen).
     //  지부 보수 ×1.1 은 소문 판의 영입 의뢰·「속삭임 끊기」에는 없다 (js/contract.js noBranchPay — js/captains.js·js/faction.js)
     capRumor: '대장 소문은 영입 과제를 채운 대장이 어느 영지에 머무는지 알려 주는 소식입니다. 그 영지에 길드 지부(지도 탭의 영지 칸)를 열거나 지도에 안내된 다른 지부·본거지로 연락하면, 영입 자리가 비어 있을 땐 다음 날, 아니면 차례대로 그 대장이 찾아옵니다. 지부는 그 뒤에도 남아 그 영지 의뢰를 늘리고 금화 보수를 올립니다(대장 영입 의뢰·「속삭임 끊기」는 빼고).',
@@ -3522,7 +3657,7 @@ const UI = (() => {
   return {
     init, render, toast, tabs, setTab,
     h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers },
-    openModal, closeModal, confirmBox, openMerc,
+    openModal, closeModal, confirmBox, openMerc, openTransfer,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };
 })();

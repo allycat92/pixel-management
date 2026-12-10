@@ -127,7 +127,11 @@ const Game = {
   // Q69 두 탭 되감김 막기: tabGuard 는 브라우저(js/main.js)만 켠다 — 시뮬레이터·봇(tools/sim)의 Game.save 는 예전 그대로 (켜지 않으면 아래 검사를 하나도 안 한다).
   // 켠 창은 마지막으로 읽거나 쓴 저장 원문(seenRaw)을 기억하고, 쓰기 직전 저장소의 원문이 그것과 다르면(다른 탭이 그사이 진행·새 게임) 덮지 않고
   // 이 탭을 낡은 탭(tabStale)으로 표시한다. 낡은 탭은 다시 불러오기(새로고침) 전까지 저장하지 않는다. 표시는 onTabStale (js/ui.js 창)
+  // Q115: 쓰지 않는 경우 셋은 실패가 아니라 일부러 미룬 것이다 (경고 띠 없음) — 하루를 넘기는 도중(dayBusy: 반쯤 넘긴 날을 쓰지 않게, 끝에서 한 번 저장),
+  // 하루가 도중에 멈춘 뒤(dayBroken: 새로고침하면 마지막 저장으로), 열지 못한 저장의 원문을 보관하지 못해 원래 키를 지키는 동안(holdRaw).
+  // 그 밖에 저장소가 거절하면(공간 부족·쓰기 예외·저장소 없음) saveErr 에 까닭을 적고 onSaveState 로 화면에 알린다 — 다음에 저장이 되면 지운다
   save() {
+    if (this.dayBusy || this.dayBroken || this.holdRaw != null) return false;
     if (this.tabGuard) {
       if (this.tabStale) return false;
       if (this.tabChanged()) { this.markTabStale(); return false; }
@@ -136,8 +140,24 @@ const Game = {
       const raw = JSON.stringify(this.state);
       localStorage.setItem(SAVE_KEY, raw);
       if (this.tabGuard) this.seenRaw = raw;
+      this.savedDay = this.state.day;
+      if (this.saveErr) { this.saveErr = null; this.saveNotify(); }
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      this.saveErr = { why: this.saveWhy(e), day: this.state ? this.state.day : null };
+      this.saveNotify();
+      return false;
+    }
+  },
+  // Q115: 저장소 오류의 까닭 — 'quota' 공간 부족 · 'nostore' 저장소를 쓸 수 없는 창(접근 거부·저장소 없음) · 'other' 그 밖의 거절
+  saveWhy(e) {
+    const n = e && e.name, c = e && e.code;
+    if (n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED' || c === 22 || c === 1014) return 'quota';
+    if (n === 'SecurityError' || (n === 'ReferenceError' && typeof localStorage === 'undefined')) return 'nostore';
+    return 'other';
+  },
+  saveNotify() {
+    if (typeof this.onSaveState === 'function') { try { this.onSaveState(); } catch (e) { /* 알림을 못 띄워도 게임은 그대로 */ } }
   },
   // Q69: 이 탭이 마지막으로 본 원문과 저장소의 원문이 다른가 (못 읽으면 다르지 않은 것으로 — 저장 공간을 못 쓰는 창은 예전처럼)
   tabChanged() {
@@ -159,8 +179,10 @@ const Game = {
   // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
   // Q68: 저장이 있는데 불러오지 않는 모든 경우(형식 다름·옛 대륙·깨진 글·도중 오류)는 원문을 보관 칸에 먼저 옮기고 this.rejectedSave 에 까닭을 적는다
   load() {
+    this.savedDay = null;   // Q115: 읽은 저장이 이어 할 수 있을 때만 그 날로 (아래)
     this.oldWorldSave = false;
     this.rejectedSave = null;
+    this.holdRaw = null;   // Q115: 지키는 원문은 이번 불러오기에서 다시 정한다 (rejectLoad)
     let raw = null;
     try {
       raw = localStorage.getItem(SAVE_KEY);
@@ -172,6 +194,9 @@ const Game = {
       if (st.version !== SAVE_VERSION) return this.rejectLoad(raw, 'version');
       if (st.world !== 2) { this.oldWorldSave = true; return this.rejectLoad(raw, 'oldWorld'); }
       this.state = st;
+      // Q115: 마지막으로 저장된 날 (저장 실패 띠의 「마지막 저장 n일차」). 형식·대륙 검사를 지난 저장만 — 거절한 저장은 새로고침해도 그 날로 돌아가지 않는다 (rejectLoad 가 null)
+      this.savedDay = typeof st.day === 'number' ? st.day : null;
+      this.capQuarantine();      // Q115: 대장 자료에 없는 대장 키 (손상·다른 판의 저장) — 하루 판정에서 터지지 않게 s.capOdd 로 떼어 둔다 (js/captains.js)
       installWorld();
       if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
       this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
@@ -184,8 +209,10 @@ const Game = {
       let seedAdded = false;
       for (const mission of st.missions) {
         if (mission.spec?.bm || mission.rseed != null) continue;
-        mission.rseed = this.rollMissionSeed(mission);
         seedAdded = true;
+        // Q115: 굳힌 편성(spec)만 빠진 전투 판정 출격 — 출발한 방식(전투) 그대로 끝나게 편성을 다시 만든다. 못 만들면 그 사실을 일지에 적고 옛 판정 (missionRespec)
+        if (!mission.spec && (mission.est || this.battleMode()) && this.missionRespec(mission)) continue;
+        mission.rseed = this.rollMissionSeed(mission);
       }
       if (seedAdded) this.save();
       return true;
@@ -211,7 +238,50 @@ const Game = {
       }
     } catch (e) { r.backup = false; }
     this.rejectedSave = r;
+    this.savedDay = null;   // Q115 (검수 B1): 거절한 저장으로는 돌아갈 수 없다 — 띠는 「저장된 진행 없음」
+    // Q115: 보관 칸에 쓰고 다시 읽어 같음을 확인하지 못했으면(공간 부족·두 칸 참·저장소 오류) 원문 키를 지킨다 — holdRaw 동안 save() 는 쓰지 않는다.
+    // 새 게임은 화면을 그리려고 메모리에만 연다. 원문 내려받기·다시 열기·지우고 새 게임은 js/ui.js showHeldSave
+    this.holdRaw = r.backup ? null : raw;
     return false;
+  },
+  // Q115: 저장소에 지금 있는 저장 원문 (못 읽으면 null). 던지지 않는다 — 하루가 멈춘 창의 「마지막 저장 내려받기」
+  storedRaw() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
+  // Q115: 원문을 지키던 것을 푼다 (플레이어가 「원래 저장을 지우고 새 게임」을 고른 때만)
+  releaseHold() { this.holdRaw = null; },
+  // Q115: 굳힌 편성이 빠진 전투 판정 출격의 편성을 저장에 남은 의뢰·출격 기록(용병단·출발한 날)과 의뢰의 전투 소금으로 다시 만든다.
+  // 적 편성·전투 시드는 소금에서 나와 출발 때와 같고, 우리 편 능력치는 지금 값이다 (출격 중에는 레벨·장비가 바뀌지 않는다 — 의욕 등 작은 차이는 남는다).
+  // 피로: 출발 때 굳힌 편성은 출정 피로가 붙기 전 값이다 (contract.js dispatch → freezeMission 뒤 marchFatigue). 다시 만드는 동안만 단원 피로에서
+  // 그 출정 피로를 빼 두었다가 되돌린다 (검수 3 — 빼지 않으면 피로 배율로 우리 편이 약 10% 약해진다. 100 에 막혔던 피로는 조금 낮게 잡힐 수 있다 — 플레이어 손해는 아닌 쪽).
+  // 배신 표시는 귀환 때 resolveMission 이 (이미 충성도를 뺀 출격으로) 채운다. -> 다시 만들었으면 true
+  missionRespec(mission) {
+    const s = this.state, had = s.resolve, title = mission.contract && mission.contract.title;
+    let spec = null;
+    const back = [];
+    try {
+      const march = this.marchFatigue(Math.max(0, (mission.returnDay || 0) - (mission.startDay || 0)));
+      this.unitParts(mission.units || []).allMembers.forEach((m) => {
+        if (typeof m.fatigue !== 'number') return;
+        back.push([m, m.fatigue]);
+        m.fatigue = Math.max(0, m.fatigue - march);
+      });
+      s.resolve = 'battle';   // muster 는 battleMode() 로 전투 편성을 고른다 — 지금 모드와 상관없이 출발한 방식으로
+      spec = this.muster(mission.contract, mission.units, mission.startDay);
+    } catch (e) {
+      spec = null;
+      if (typeof console !== 'undefined') console.error('[Q115 편성 다시 만들기]', e);
+    } finally {
+      if (had === undefined) delete s.resolve; else s.resolve = had;
+      back.forEach(([m, f]) => { m.fatigue = f; });
+    }
+    if (!spec || !spec.bm) {
+      this.log(`[${title}] 저장에서 이 출격의 편성 기록이 빠져 다시 만들지 못했습니다. 이 출격만 예전 확률 판정으로 결과를 정합니다.`, 'bad');
+      return false;
+    }
+    mission.spec = spec;
+    if (!mission.est) mission.est = this.forecast(spec);
+    mission.respec = 1;   // 다시 만든 편성 표시 (읽는 곳 없음 — 저장을 살펴볼 때)
+    this.log(`[${title}] 저장에서 이 출격의 편성 기록이 빠져, 남은 출격 기록으로 편성을 다시 만들었습니다. 결과는 출발할 때처럼 전투로 정합니다.`, 'event');
+    return true;
   },
   // Q68: 저장 원문에서 날짜·형식·대륙·길드 이름만 읽는다 (읽을 수 없으면 null). 던지지 않는다
   rawSaveInfo(raw) {
@@ -239,7 +309,13 @@ const Game = {
   // Q69: 지우는 것도 이 탭의 쓰기 — 다른 탭이 그사이 진행했으면(낡은 탭) 지우지 않는다. 지운 뒤 기준은 「저장 없음」
   clearSave() {
     if (this.tabGuard && (this.tabStale || this.tabChanged())) { this.markTabStale(); return; }
-    try { localStorage.removeItem(SAVE_KEY); if (this.tabGuard) this.seenRaw = null; } catch (e) { /* 무시 */ }
+    try {
+      localStorage.removeItem(SAVE_KEY);
+      if (this.tabGuard) this.seenRaw = null;
+      // Q115 (검수 4): 지웠으면 돌아갈 날도 없다 — 저장 실패 띠가 지운 날을 말하지 않게
+      this.savedDay = null;
+      if (this.saveErr) this.saveNotify();
+    } catch (e) { /* 무시 */ }
   },
 
   log(text, kind = '') {
@@ -1467,9 +1543,29 @@ const Game = {
   },
 
   // ───────── 하루 진행 ─────────
+  // Q115: 하루 넘기기. 하루 일(dayRun)을 다 마친 뒤에만 저장한다 — 도중의 다시 그리기(emit → 보고 창)가 부르는 저장은 dayBusy 로 미룬다.
+  // 브라우저(tabGuard)에서 도중에 오류가 나면 저장하지 않고(마지막 저장 그대로) dayBroken 을 켜 더는 날을 넘기지도 저장하지도 않는다 — 알림은 onDayError (js/ui.js, 새로고침).
+  // 시뮬레이터·봇은 예전 그대로 (오류는 던진다)
   nextDay() {
+    if (!this.tabGuard) { if (this.dayRun()) { this.save(); this.emit(); } return; }
+    if (this.dayBroken) return;
+    let done;
+    const from = this.state && this.state.day;
+    this.dayBusy = true;
+    try { done = this.dayRun(); } catch (e) {
+      this.dayBroken = { day: from, err: String((e && e.message) || e) };
+      if (typeof console !== 'undefined') console.error('[Q115 하루 넘기기]', e);
+      if (typeof this.onDayError === 'function') { try { this.onDayError(); } catch (e2) { /* 알림을 못 띄워도 저장은 막혀 있다 */ } }
+      return;
+    } finally { this.dayBusy = false; }
+    if (!done) return;
+    this.save();
+    this.emit();
+  },
+  // 하루 일 (예전 nextDay 의 몸통). 이미 끝난 게임이면 false
+  dayRun() {
     const s = this.state;
-    if (s.over) return;
+    if (s.over) return false;
     const prevRank = this.rankIndex();
     s.day++;
     if (s.scoutRule) this.scoutDaily();   // 스카우팅 판: 돌아온 스카우트·지원자 기한 (난수 없음)
@@ -1561,9 +1657,7 @@ const Game = {
       s.over = 'empty';
       s.pendingReports.push({ special: 'empty' });
     }
-
-    this.save();
-    this.emit();
+    return true;
   },
 
   weeklyPayday() {
@@ -1763,6 +1857,7 @@ const Game = {
       const seen = specials();
       this.nextDay();
       n++;
+      if (this.dayBroken) break;   // Q115: 하루가 도중에 멈췄다 (저장하지 않음)
       if (s.over || s.pendingReports.length || s.reportSlot || s.day % 7 === 1) break;
       if ([...specials()].some((id) => !seen.has(id))) break;
     }

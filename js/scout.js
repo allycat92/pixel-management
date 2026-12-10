@@ -72,13 +72,22 @@ Object.assign(Game, {
   },
   // 숙련병 스카우트 인원: n[i] 중 접수대 단계 ≥ at[i] 인 가장 뒤 칸. (P1.5) 접수원 명인 +1명 (상한 staff.limits.send)
   // (P2) 거점 덤 (scoutSiteInfo().extra: K2 같은 지역 지부 2곳 +1 · K3 거점 주인 우호 45+ +1) — 한 거점 최대 send.max
-  scoutSendCount(site = 'home') {
+  scoutSendCount(site = 'home') { return this.scoutSendParts(site).total; },
+  // Q114-2: 인원의 짜임 { base: 덤 앞 인원, total: 실제 인원(덤 포함 — 한 거점 최대 send.max), extra: 거점 덤 } — scoutSendCount 와 같은 셈 (화면이 「총 n명(덤 포함)」을 적는다)
+  scoutSendParts(site = 'home') {
     const S = SCOUT_RULES.send, lv = this.state.facilities.tavern;
     let n = S.n[0];
     S.at.forEach((a, i) => { if (lv >= a && S.n[i] != null) n = S.n[i]; });
     if (this.state.staff) n = Math.max(n, Math.min(SCOUT_RULES.staff.limits.send, n + this.staffFx('clerk', 'send')));
     const extra = this.scoutSiteInfo(site).extra;
-    return extra ? Math.max(n, Math.min(S.max || n + extra, n + extra)) : n;
+    return { base: n, total: extra ? Math.max(n, Math.min(S.max || n + extra, n + extra)) : n, extra };
+  },
+  // Q114-2: 거점 줄의 인원 글 — 「총 3명」, 덤이 붙으면 「총 3명 (왕국 신뢰 덤 1명 포함)」 (전에는 「3명 … 왕국 신뢰 +1명」이 4명으로 읽혔다)
+  scoutSendCountText(site = 'home') {
+    const P = this.scoutSendParts(site), I = this.scoutSiteInfo(site), add = P.total - P.base;
+    if (!P.extra) return `총 ${P.total}명`;
+    const why = [I.door === 'perk' ? I.why : null, I.branches >= SCOUT_RULES.regionFee.branchN ? `지부 ${I.branches}곳` : null].filter(Boolean).join('·');
+    return add > 0 ? `총 ${P.total}명 (${why} 덤 ${add}명 포함)` : `총 ${P.total}명 (한 거점 최대 ${P.total}명 — ${why} 덤 없음)`;
   },
   // 숙련 지원자·스태프 카드가 도착 뒤 남는 날: keep. (P1.5) 비서 +1/+2/+3일
   scoutKeep() { return SCOUT_RULES.keep + (this.state.staff ? this.staffFx('secretary', 'hold') : 0); },
@@ -154,7 +163,12 @@ Object.assign(Game, {
     if (F.neutral) return { door: 'normal', why: '' };
     if (this.totalWarFoe(f)) return { door: 'stop', why: `${nm} 전면전` };
     const v = this.standing(f);
-    if (this.guildHostile(f) || v < D.stopBelow) return { door: 'stop', why: `${nm} ${this.standingState(v).label}` };
+    // Q114-1: 평판 때문에 닫혔으면 다시 열리는 문턱을 적는다 — 열림 = 적대(hostileAt 이하)가 아니고 평판 stopBelow 이상 (위 판정 그대로).
+    // 「배신자 길드」 표시는 평판으로 풀리지 않으므로 예전처럼 상태 이름만
+    if (this.guildHostile(f) || v < D.stopBelow) {
+      const need = Math.max(D.stopBelow, WORLD.rules.conquest.hostileAt + 1), traitor = !!(this.state.traitor && this.state.traitor[f]);
+      return { door: 'stop', why: traitor ? `${nm} ${this.standingState(v).label}` : `${nm} 평판 ${need} 이상 필요 (지금 ${v})` };
+    }
     if (v >= D.perkAt) return { door: 'perk', why: `${nm} ${this.standingState(v).label}` };
     return { door: 'normal', why: '' };
   },
@@ -186,13 +200,14 @@ Object.assign(Game, {
   },
   // 거점 줄 한 줄 (§7.7): 「궁수·마법사 · 의무관 잦음 · 엘프 신뢰 +1명 · 2일」, 닫힌 거점은 「닫힘: 교단 냉담」
   // noDays: 날 수를 빼고 (화면 줄이 「n일 뒤 도착」을 따로 보일 때)
-  scoutSiteLine(site, noDays) {
+  // noExtra: 인원 덤 두 칸을 빼고 (화면 줄이 scoutSendCountText 로 「총 n명 (… 덤 포함)」을 따로 적을 때 — Q114-2)
+  scoutSiteLine(site, noDays, noExtra) {
     const I = this.scoutSiteInfo(site), out = [];
     if (I.door === 'stop') return `닫힘: ${I.why}`;
     if (I.cls) out.push(I.cls.map((c) => CLASSES[c].name).join('·'));
     if (I.staffRole && this.state.staff) out.push(`${STAFF_ROLES[I.staffRole].name} 잦음`);
-    if (I.door === 'perk') out.push(`${I.why} +${SCOUT_RULES.door.perkN}명`);
-    if (I.branches >= SCOUT_RULES.regionFee.branchN) out.push(`지부 ${I.branches}곳 +1명`);   // 본거지 줄도 (본거지 지역의 지부는 본거지 거점에 묶임 — scoutSiteInfo)
+    if (I.door === 'perk' && !noExtra) out.push(`${I.why} +${SCOUT_RULES.door.perkN}명`);
+    if (I.branches >= SCOUT_RULES.regionFee.branchN && !noExtra) out.push(`지부 ${I.branches}곳 +1명`);   // 본거지 줄도 (본거지 지역의 지부는 본거지 거점에 묶임 — scoutSiteInfo)
     if (I.feeMul !== 1) out.push(`비용 ×${+I.feeMul.toFixed(2)} (먼 지역)`);
     if (!noDays) out.push(`${I.days}일`);
     return out.join(' · ');

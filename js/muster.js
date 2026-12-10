@@ -249,7 +249,7 @@ Object.assign(Game, {
   // MOR: 기록의 사기 덧붙임 (해시 밖) → 보고서 report.battle. 끝 사기·시작 사기·큰 변화·고비·적이 물러난 방식·단원별 떠난 방식(기록 줄 순서의 나란한 배열 wd —
   //  줄은 배열이라 이름 붙은 값을 줄에 달지 않는다). 옛 규칙 기록은 빈 것 (보고서 그대로)
   morRec(rec) {
-    return rec && rec.mr ? { mr: 1, mor: rec.mor, m0: rec.m0, mlog: rec.mlog, mkey: rec.mkey, how: rec.how, wd: rec.wd } : {};
+    return rec && rec.mr ? { mr: 1, mor: rec.mor, m0: rec.m0, mlog: rec.mlog, mkey: rec.mkey, how: rec.how, wd: rec.wd, ...(rec.pool ? { pool: rec.pool } : {}) } : {};   // pool: 편마다 사기 저장고 (Q111)
   },
 
   // ───────── 최종 결전 사천왕 (paceRule >= 4, docs/plans/2026-12-05_final_battle_four_kings.md §3–§6) ─────────
