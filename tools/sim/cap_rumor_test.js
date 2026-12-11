@@ -806,5 +806,130 @@ const reports = (G) => G.state.pendingReports;
   }
 }
 
+// ───── 22. D59: 떠난 대장 재초빙 없음 — 합류했다 떠난 대장은 봉인의 속삭임 부장·「영입」에서 빠진다 (cs.mem, js/captains.js capWasMember) ─────
+//  옛 저장(소문 규칙·cs.mem 전)에서 합류 → 해고한 대장 · 합류한 적 없이 과제에 실패해 떠난 대장(보통 규칙 — 그대로 후보) · 새 판의 해고 · 옛 저장의 「속삭임 끊기」 진행 중
+{
+  const SK = 'pixel-guild-save-v4';
+  // 대장 key 를 옛 길(영입 의뢰 마지막 장)로 합류시킨 뒤 해고
+  const joinDismiss = (B, key) => {
+    const G = B.G, s = G.state, cs = s.captains[key], n = V(B, `CAPTAINS.${key}.chapters.length`);
+    Object.assign(cs, { status: 'pursuing', ch: n - 1, open: 1 });
+    G.completeCaptainChapter({ key, ch: n - 1 }, () => 0.5);
+    const m = s.mercs.find((x) => x.cap === key);
+    const ok = cs.status === 'joined' && !!m;
+    if (m) G.dismiss(m.id);
+    return ok;
+  };
+  // 남길 대장만 후보로 (나머지는 합류한 것으로) — 추첨 결과가 아니라 후보 자격을 본다
+  const only = (B, keep) => V(B, 'CAPTAIN_PHASES').flatMap((ph) => ph.list).filter((k) => !keep.includes(k)).forEach((k) => { B.G.state.captains[k].status = 'joined'; });
+  const lts = (s) => ((s.tiebreak && s.tiebreak.heroes) || []).filter((h) => h.kind === 'lt').map((h) => h.cap);
+  // 옛 저장 만들기: 새 판에서 합류·해고 → 옛 저장처럼 표시(cs.mem·s.capRumor)를 지우고 저장. pilgrim 은 합류한 적 없이 과제 실패로 떠남
+  const oldSave = (seed) => {
+    const store = {}, B = basic({}, seed, 5), G = B.G, s = G.state;
+    G.checkCaptains();
+    s.day = 100;
+    const ok = joinDismiss(B, 'shadowlord');
+    const cs = s.captains.shadowlord;
+    const marked = cs.status === 'lost' && cs.mem === 1;
+    delete cs.mem; delete s.capRumor;
+    Object.values(s.captains).forEach((c) => { delete c.ready; delete c.rumor; delete c.mem; });
+    Object.assign(s.captains.pilgrim, { status: 'lost', ch: 0, why: '공개 후 60일 안에 (72일차에 끝남)' });
+    s.day = 110; s.pendingReports = []; s.tiebreak = null;
+    G.save();
+    store[SK] = B.store[SK];
+    return { ok, marked, store };
+  };
+  {
+    const { ok, marked, store } = oldSave(7);
+    check(ok && marked, `새 판의 해고: 합류한 대장이 떠나면 cs.mem = 1 (${ok}, ${marked})`);
+    const B = boot({}, 7, { ...store }), G = B.G;
+    check(G.load() === true, '옛 저장(합류 → 해고, cs.mem 없음) 불러옴');
+    const s = G.state, cs = s.captains.shadowlord, pg = s.captains.pilgrim;
+    check(cs.status === 'lost' && cs.mem === 1 && G.capWasMember('shadowlord'), `불러오면 합류 흔적(마지막 장 · 까닭 없음)으로 cs.mem (${JSON.stringify(cs)})`);
+    check(pg.mem == null && !G.capWasMember('pilgrim'), '합류한 적 없이 과제에 실패해 떠난 대장은 표시 없음');
+    const tb = G.tbCands();
+    if (!tb.length) console.log('  (봉인의 속삭임 세력 없음 — D59 부장 후보 검사 건너뜀)');
+    else {
+      only(B, ['shadowlord', 'pilgrim']);
+      G.fireTiebreak(tb[0]);
+      const L = lts(s);
+      check(eq(L, ['pilgrim']) && cs.status === 'lost', `옛 저장의 합류 → 해고 대장은 부장 후보가 아니다 · 실패해 떠난 대장은 후보 (${L}, ${cs.status})`);
+      const i = s.tiebreak.heroes.findIndex((h) => h.cap === 'pilgrim');
+      check(i >= 0 && eq(G.tbBranches(i), ['kill', 'ransom', 'recruit']), `실패해 떠난 부장은 「영입」 갈래가 그대로 (${i >= 0 && G.tbBranches(i)})`);
+    }
+    // 이미 부장으로 뽑혀 있던 옛 저장 (버그로 뽑힘): 「영입」 갈래가 없다
+    const B2 = boot({}, 7, { ...store }), G2 = B2.G;
+    G2.load();
+    const s2 = G2.state;
+    if (G2.tbCands().length) {
+      only(B2, ['shadowlord']);
+      delete s2.captains.shadowlord.mem;   // 표시 전 코드가 뽑은 것처럼 (후보 거름을 건너뜀)
+      G2.fireTiebreak(G2.tbCands()[0]);
+      s2.captains.shadowlord.mem = 1;
+      const i = s2.tiebreak.heroes.findIndex((h) => h.cap === 'shadowlord');
+      if (check(i >= 0, '(시험 준비) 옛 코드처럼 부장으로 뽑힘')) {
+        const h = s2.tiebreak.heroes[i];
+        h.status = 'beaten'; h.day = s2.day; h.level = 8;
+        check(eq(G2.tbBranches(i), ['kill', 'ransom']) && G2.tiebreakReward(i, 'recruit') === null && !h.branch, `합류했다 떠난 부장은 「영입」 갈래가 없다 (${G2.tbBranches(i)})`);
+      }
+    }
+  }
+  // 옛 저장의 「속삭임 끊기」 진행 중 (버그로 영입 갈래를 고른 뒤 저장): 불러오면 거두고, 의뢰를 마쳐도 합류하지 않는다
+  {
+    const store = {}, B = basic({}, 7, 5), G = B.G, s = G.state;
+    G.checkCaptains();
+    s.day = 100;
+    joinDismiss(B, 'shadowlord');
+    s.day = 110; s.pendingReports = []; s.tiebreak = null;
+    if (G.tbCands().length) {
+      only(B, ['shadowlord']);
+      delete s.captains.shadowlord.mem;
+      G.fireTiebreak(G.tbCands()[0]);
+      const i = s.tiebreak.heroes.findIndex((h) => h.cap === 'shadowlord');
+      if (check(i >= 0, '(시험 준비) 옛 저장: 부장으로 뽑힘')) {
+        const h = s.tiebreak.heroes[i];
+        h.status = 'beaten'; h.day = s.day; h.level = 8;
+        G.tiebreakReward(i, 'recruit');
+        const posted = s.contracts.some((c) => c.tbRecruit === 'shadowlord');
+        delete s.capRumor;
+        Object.values(s.captains).forEach((c) => { delete c.mem; });
+        s.pendingReports = [];
+        G.save();
+        store[SK] = B.store[SK];
+        const B3 = boot({}, 7, { ...store }), G3 = B3.G;
+        G3.load();
+        const s3 = G3.state, h3 = s3.tiebreak.heroes[i], c3 = s3.captains.shadowlord;
+        check(posted && h3.left === 110 && !h3.joined && c3.status === 'lost' && c3.mem === 1 && !s3.contracts.some((c) => c.tbRecruit === 'shadowlord')
+          && s3.capFreeDay === 110 && G3.tbRecruitHeroes().length === 0,
+          `불러오면 진행 중이던 「속삭임 끊기」를 거둔다 (posted ${posted}, left ${h3.left}, ${c3.status}, mem ${c3.mem})`);
+        G3.tbRecruitJoin('shadowlord', () => 0.5);
+        check(c3.status === 'lost' && !s3.mercs.some((m) => m.cap === 'shadowlord'), '의뢰를 마쳐도 다시 합류하지 않는다');
+      }
+    } else console.log('  (봉인의 속삭임 세력 없음 — D59 진행 중 검사 건너뜀)');
+  }
+  // 새 판: 합류 → 해고한 대장 — 소문 표시(ready·rumor)가 없어도 cs.mem 으로 빠진다 · 저장 왕복에도 남는다
+  {
+    const B = basic({}, 7, 5), G = B.G, s = G.state;
+    G.checkCaptains();
+    s.day = 100;
+    check(joinDismiss(B, 'shadowlord') && s.captains.shadowlord.mem === 1 && G.capWasMember('shadowlord'), '새 판 해고 → cs.mem');
+    delete s.captains.shadowlord.ready; delete s.captains.shadowlord.rumor;
+    s.day = 110; s.pendingReports = []; s.tiebreak = null;
+    G.save();
+    check(G.load() === true && G.state.captains.shadowlord.mem === 1, '저장 왕복에 cs.mem 이 남는다');
+    const s2 = G.state;
+    if (G.tbCands().length) {
+      only(B, ['shadowlord', 'pilgrim']);
+      Object.assign(s2.captains.pilgrim, { status: 'lost', why: '시험' });
+      delete s2.captains.pilgrim.ready; delete s2.captains.pilgrim.rumor;
+      G.fireTiebreak(G.tbCands()[0]);
+      check(eq(lts(s2), ['pilgrim']) && s2.captains.shadowlord.status === 'lost', `새 판: 해고한 대장은 부장이 아니다 (${lts(s2)})`);
+    }
+    // 합류하지 않은 대장의 떠남에는 표시가 없다 (과제 실패·맞수)
+    const k = Object.keys(s2.captains).find((x) => s2.captains[x].status === 'lost' && s2.captains[x].why && x !== 'pilgrim');
+    check(!k || s2.captains[k].mem == null, `실패·맞수로 떠난 대장은 cs.mem 없음 (${k})`);
+  }
+}
+
 console.log(`cap_rumor_test: ${checks - fails}/${checks} ok`);
 process.exit(fails ? 1 : 0);

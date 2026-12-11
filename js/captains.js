@@ -110,6 +110,7 @@ Object.assign(Game, {
   },
   // s.captains[key] = { status: 'candidate' | 'locked' | 'challenge' | 'pursuing' | 'joined' | 'lost', ch, phase, why, open }
   //   open: 그 대장의 과제가 공개된 날 (과제 'challenge' 가 된 날. 조건 window 가 여기서부터 센다 — checkCaptains)
+  //   mem: 1 = 단원이던 대장이 길드를 떠남 (D59 — 해고·전사 등. 'lost' 그대로, 다시 들이지 않는다 — capWasMember)
   initCaptains() {
     const s = this.state;
     s.captains = {};
@@ -1303,6 +1304,28 @@ Object.assign(Game, {
   capScoutWhy(key) {
     return { frostjarl: '길드의 겨울 파수 이야기를 들었다는', khan: '초원에 퍼진 길드의 이름을 듣고 사람을 보냈다는',
       mooncaller: '숲까지 들려온 길드의 이야기를 듣고 길을 나섰다는', inquisitorlord: '길드의 방첩 솜씨를 눈여겨보고 있다는' }[key] || null;
+  },
+  // D59: 합류한 적이 있는 대장 (떠난 대장 재초빙 없음 — 주인 규칙). 봉인의 속삭임 부장 후보·「영입」 갈래에서 뺀다 (js/faction.js fireTiebreak·tbBranches).
+  //  cs.mem = 1 은 단원이던 대장이 길드를 떠날 때 적는다 (js/game.js removeMerc — 해고·전사·급료·불만 이탈). 옛 저장은 불러올 때 capMemberMigrate.
+  //  합류한 적 없이 과제에 실패해 떠난 대장(cs.why)은 표시가 없다 — 그대로 부장 후보 (보통 규칙)
+  capWasMember(key) { const cs = this.state && this.state.captains && this.state.captains[key]; return !!cs && cs.mem != null; },
+  // D59: 표시(cs.mem) 전의 저장 — 불러올 때마다 (이미 있으면 그대로, 새 판의 저장에는 바꿀 것이 없다). 떠난 대장('lost', 부장으로 나가 있으면 cs.was) 가운데
+  //  합류한 흔적이 있으면 cs.mem 을 채운다: 마지막 장까지 넘겼는데(cs.ch ≥ 장 수) 떠난 까닭(cs.why)이 없음 (합류 직전 맞수로 떠남 apartLeave·시험을 넘김 capTrialPass 는 까닭이 있다,
+  //  해고·전사는 없다) · 합류한 날(cs.jAt) · 「속삭임 끊기」로 합류(tiebreak heroes h.joined). 이미 부장으로 뽑혀 「속삭임 끊기」 영입 중이던 그런 대장은 떠난 것으로 (tbRecruitDrop)
+  capMemberMigrate() {
+    const s = this.state;
+    if (!s || !s.captains || typeof s.captains !== 'object') return 0;
+    const heroes = (s.tiebreak && Array.isArray(s.tiebreak.heroes) ? s.tiebreak.heroes : []).filter((h) => h && h.kind === 'lt' && h.cap);
+    const tbJoined = new Set(heroes.filter((h) => h.joined).map((h) => h.cap));
+    let n = 0;
+    Object.entries(s.captains).forEach(([k, cs]) => {
+      if (!cs || typeof cs !== 'object' || cs.mem != null) return;
+      if ((cs.status === 'foe' ? cs.was : cs.status) !== 'lost') return;
+      const len = CAPTAINS[k] && Array.isArray(CAPTAINS[k].chapters) ? CAPTAINS[k].chapters.length : 0;
+      if ((len && cs.ch >= len && !cs.why) || cs.jAt != null || tbJoined.has(k)) { cs.mem = 1; n++; }
+    });
+    heroes.forEach((h) => { if (h.recruit && !h.joined && !h.left && this.capWasMember(h.cap)) this.tbRecruitDrop(h); });
+    return n;
   },
   // 소문 규칙 전의 저장 (s.capRumor 없음)을 불러올 때 (js/game.js load): 이미 열린 시기의 'challenge' 대장과 부장으로 나간 그런 대장('foe', was 'challenge')을
   // cs.known — 옛 규칙대로 조건을 채우면 찾아온다 (손해 없음. 스카우팅 판의 찾은/조건 채운 소문 대장 넷도 같음 — s.scout.wait.caps 는 쓰지 않는다).

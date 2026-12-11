@@ -1201,7 +1201,8 @@ Object.assign(Game, {
     // 과제를 이루고 영입 차례를 기다리는 대장(cs.wait — js/captains.js 영입 자리)은 뽑지 않는다: 그 방문은 이미 얻은 것이다
     // CR: 소문 판은 과제를 채운 대장(cs.ready)·소문이 난 대장(cs.rumor)도 뽑지 않는다 — 이룬 과제는 이미 얻은 것 (같은 규칙)
     const pool = CAPTAIN_PHASES.flatMap((ph) => ph.list).filter((k) => s.captains && s.captains[k] && R.ltFrom.includes(s.captains[k].status) && s.captains[k].wait == null
-      && !(s.capRumor && (s.captains[k].ready != null || s.captains[k].rumor != null)));
+      && !(s.capRumor && (s.captains[k].ready != null || s.captains[k].rumor != null))
+      && !this.capWasMember(k));   // D59: 합류했다 떠난 대장은 뽑지 않는다 (떠난 대장 재초빙 없음 — js/captains.js capWasMember). 소문 판(새 게임 기본)은 합류한 대장이 cs.ready 로 이미 빠져 추첨이 그대로다
     const heroes = [{ kind: 'leader', name: T.heroKit[seal.key].name, status: 'active' }];
     while (heroes.length < 1 + R.lieutenants && pool.length) {
       const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], cs = s.captains[k];
@@ -1482,7 +1483,8 @@ Object.assign(Game, {
   tbBranches(i) {
     const tb = this.state.tiebreak, h = tb && tb.heroes && tb.heroes[i];
     if (!h) return [];
-    return h.kind === 'lt' && h.cap && !this.apartBlocker(h.cap) ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'];   // Q115 남은 곳: 대장 키를 떼어 둔 부장(h.capOdd)은 영입 없음
+    // D59: 합류했다 떠난 대장(옛 저장에서 이미 부장으로 뽑힘)도 영입 없음 — 떠난 대장 재초빙 없음 (js/captains.js capWasMember)
+    return h.kind === 'lt' && h.cap && !this.apartBlocker(h.cap) && !this.capWasMember(h.cap) ? ['kill', 'ransom', 'recruit'] : ['kill', 'ransom'];   // Q115 남은 곳: 대장 키를 떼어 둔 부장(h.capOdd)은 영입 없음
   },
   tbGear(h) {
     const tb = this.state.tiebreak;
@@ -1612,10 +1614,22 @@ Object.assign(Game, {
     s.contracts = s.contracts.filter((c) => c.tbRecruit !== h.cap);
     if (s.captains[h.cap] && s.captains[h.cap].status !== 'lost') this.apartLeave(h.cap, by);
   },
+  // D59: 합류했다 떠난 대장(js/captains.js capWasMember)이 「속삭임 끊기」 영입 갈래에 있던 옛 저장 — 합류하지 않고 떠난다 (떠난 대장 재초빙 없음).
+  //  tbRecruitLeave 와 같게 게시된 의뢰를 내리고 진행 중이던 영입이면 영입 자리가 빈 날로 (capFreed). 출격 중이던 의뢰는 돌아와도 합류하지 않는다 (h.left)
+  tbRecruitDrop(h) {
+    const s = this.state, cs = s.captains && s.captains[h.cap];
+    if (h.wait == null) this.capFreed();
+    delete h.wait;
+    h.left = s.day || 1;
+    s.contracts = (s.contracts || []).filter((c) => c.tbRecruit !== h.cap);
+    if (cs && cs.status === 'foe') { cs.status = 'lost'; delete cs.was; }
+    this.log(`${h.name}${josa(h.name, '은', '는')} 「${WORLD.tiebreaker.news.recruit.title}」 의뢰를 거두고 길을 떠났습니다.`, 'event');
+  },
   // 「속삭임 끊기」를 마쳤다: 대장 영입 흐름 그대로 합류 (js/captains.js captainJoin). r: 임무 난수열 (Q35)
   tbRecruitJoin(key, r) {
     const s = this.state, tb = s.tiebreak, h = tb && (tb.heroes || []).find((x) => x.cap === key);
     if (!h || h.joined || h.left || !s.captains[key] || s.captains[key].status === 'joined') return;
+    if (this.capWasMember(key)) return this.tbRecruitDrop(h);   // D59: 합류했다 떠난 대장은 다시 합류하지 않는다 (불러올 때 capMemberMigrate 가 먼저 거둔다 — 남은 길 막기)
     const by = this.apartBlocker(key);
     if (by) return this.tbRecruitLeave(h, by);
     h.joined = s.day;
