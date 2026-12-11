@@ -23,12 +23,13 @@ const STORY_EXPIRES = 99999;
 const PAY_LEAVE = { merc: '주급을 받지 못해 길드를 떠났습니다!', ext: '유지비를 받지 못해 계약을 파기했습니다!', staff: '주급을 받지 못해 떠났습니다.' };
 
 function josa(word, withBatchim, withoutBatchim) {
-  const last = String(word).match(/[가-힣0-9](?=[^가-힣0-9]*$)/)?.[0];
+  // Q131: 영문 글자로 끝나면 그 글자를 읽는 소리로 — L(엘)·M(엠)·N(엔)·R(알)만 받침, L·R 은 ㄹ (예전엔 영문을 건너뛰어 「M는」·「L를」)
+  const last = String(word).match(/[가-힣0-9A-Za-z](?=[^가-힣0-9A-Za-z]*$)/)?.[0];
   if (!last) return withoutBatchim;
-  const digit = /[0-9]/.test(last);
-  const jong = digit ? 0 : (last.charCodeAt(0) - 0xac00) % 28;
-  const hasBatchim = digit ? '013678'.includes(last) : jong !== 0;
-  const endsInRieul = digit ? '178'.includes(last) : jong === 8;
+  const digit = /[0-9]/.test(last), latin = /[A-Za-z]/.test(last), up = last.toUpperCase();
+  const jong = digit || latin ? 0 : (last.charCodeAt(0) - 0xac00) % 28;
+  const hasBatchim = digit ? '013678'.includes(last) : latin ? 'LMNR'.includes(up) : jong !== 0;
+  const endsInRieul = digit ? '178'.includes(last) : latin ? 'LR'.includes(up) : jong === 8;
   if (endsInRieul && withoutBatchim.startsWith('로') && withBatchim === '으' + withoutBatchim) return withoutBatchim;
   return hasBatchim ? withBatchim : withoutBatchim;
 }
