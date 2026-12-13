@@ -25,7 +25,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C46-m9-fix-q134-and-self-slay` | **READY** | M9 통합 수정: Q134 FIX 2건(390 서약 모달 1열·보급 지원 적 세력 지정) + 서약 재앙 자가 토벌 차단 + 24판 재측정 (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
+| GPT | `Q136-c46-m9-integrated-qa` | **READY** | Dot 일반 QA: M9 통합 후보 `fe4dd8e0`(PR #12) 390 서약 모달·보급전 적 세력·자가 토벌 차단·통합 흐름 실플레이 검증 (`tasks/Q136-c46-m9-integrated-qa.md`) |
+| Codex | `C46-m9-fix-q134-and-self-slay` | **REVIEW — PR #12 `fe4dd8e0`, 총괄 코드 검수 통과 · Q136 QA 대기** | Q134 2건·자가 토벌 차단 + 24판 재측정(어둠의 승리 24/24 중앙 92일 · 자가 토벌 0 · md5 일치 · 충돌 0) (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
 | Codex | `C45-m9-oath-bot-sim-and-pack` | **DONE — PR #11 `4d5af175`, C46으로 결함 수정 이어감** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 완료(어둠의 승리 10/24 중앙 75.5일 · 빛의 귀환 13/24는 자가 토벌 결함 → C46) (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
 | GPT | `Q134-c43-m9-stage2-qa` | **DONE — FIX `2f177e99` (→ C46)** | Dot 일반 QA: 390 서약 모달 잘림 + 보급 지원 적 세력 오지정 2건 발견 → C46으로 배정 (`tasks/Q134-c43-m9-stage2-qa.md`) |
 | GPT | `Q135-c44-m9-stage3-qa` | **DONE — PASS `2f177e99`** | Dot 일반 QA: PR #10 C44(`1d56d5e5`) 빛의 연합 맹주·수도 공략·승/패 엔딩 390/1280·초기화 통과 (`tasks/Q135-c44-m9-stage3-qa.md`) |
