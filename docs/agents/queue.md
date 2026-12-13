@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C39-first-battle-morale-help` | REVIEW | 첫 대장 도움말과 첫 기호 전투에서 사기·의욕을 구분. 후보 `ddff4c47`, 초안 PR #6 |
 | Codex | `C38-succession-result` | REVIEW | 실제 아군 지휘 승계를 저장된 전투 결과에 표시 (`tasks/C38-succession-result.md`, A17 FIX 후보 `e08cdb3e`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
 | Grok | `L2-scout-text-polish` | **DONE — 게임에 넣음 (12-08)** | `959ba46` 46건 중 표 40줄: 넣음 34 · 이미 고쳐짐 1(「(출격 없음)」 이야기 판만) · 건너뜀 1(scoutRankLine 거점 곳) · 버림 3(영입 일지 줄임·소식 틀 하나로·한스(한스 상단)) · 사범 후보 괄호는 접수원일 때만 뺌; 덤 2건(josa·빈 지부 이름). 「약 4레벨」은 규칙 값에서 읽음, HUD 「접수대 n명」은 스카우팅 판만. 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
