@@ -25,6 +25,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C42-m9-corruption-and-cult-quests` | **READY** | M9 악의 길 1단계: 타락 상태·추종 세력 접촉·「봉기 지원」/「별의 서고 파괴 공작」 2종, 선한 길 md5 불변 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
+| Antigravity | `A21-c41-message-review` | **READY** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 (`tasks/A21-c41-message-review.md`) |
 | Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
 | Codex | `C41-battle-message-clarity` | **REVIEW — PR #7 `0b38259c`, 보고 `ee2cae6f`** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; 독립 검수 대기 (`tasks/C41-battle-message-clarity.md`) |
 | Codex | `C39-first-battle-morale-help` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ddff4c4`, Gemini `ad8263b` PASS; C38·C40과 합쳐 `morale_test --bot` 366/366·`battle.js 100` 불일치 0 통과 (`tasks/C39-first-battle-morale-help.md`) |
