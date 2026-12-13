@@ -23,9 +23,9 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C38-succession-result` | **REVIEW — 후보 `e08cdb3e`, 보고 `2cc9416`** | A17 후속 표시 수정 납품, 독립 화면 검수 대기 (`tasks/C38-succession-result.md`) |
+| Codex | `C38-succession-result` | **REVIEW — 독립 검수 PASS, 게임 반영 대기** | 후보 `e08cdb3e`, Codex `2cc9416`, Gemini `c5c6484`; 390/1280 순서·줄바꿈·옛 저장 통과 (`tasks/C38-succession-result.md`) |
 | Antigravity | `A17-W1` | **DONE — 기준 납품 `b95675c`** | Gemini: C38 수정판의 390px 합격 기준 (`tasks/A17-W1.md`) |
-| Antigravity | `A17-W2` | **READY** | Gemini: C38 수정 후보 `e08cdb3e` 실제 화면 독립 검수 (`tasks/A17-W2.md`) |
+| Antigravity | `A17-W2` | **DONE — 독립 검수 PASS `c5c6484`** | 후보 `e08cdb3e` 독립 Chrome 검수 통과. 시드 2 실전 재실행은 미확인 (`tasks/A17-W2.md`) |
 | Antigravity | `A17-succession-clarity-review` | **DONE — 검수 납품 `adbca32`** | Gemini 읽기 전용 교차 검수: 390/1280 결과의 승계 문구, 독립 확인 (`tasks/A17-succession-clarity-review.md`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
 | Grok | `L2-scout-text-polish` | **DONE — 게임에 넣음 (12-08)** | `959ba46` 46건 중 표 40줄: 넣음 34 · 이미 고쳐짐 1(「(출격 없음)」 이야기 판만) · 건너뜀 1(scoutRankLine 거점 곳) · 버림 3(영입 일지 줄임·소식 틀 하나로·한스(한스 상단)) · 사범 후보 괄호는 접수원일 때만 뺌; 덤 2건(josa·빈 지부 이름). 「약 4레벨」은 규칙 값에서 읽음, HUD 「접수대 n명」은 스카우팅 판만. 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
