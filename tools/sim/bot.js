@@ -48,6 +48,7 @@
 //                  스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 //                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
 //   SIM_MOR_KNOBS='{"on":1}' — MOR: 전투 사기 게이지 켜기·손잡이 덮어쓰기 (js/stats.js Stats.MOR, docs/plans/2026-12-09_morale.md). 기본 켬 (주인 12-10). {"on":0} 은 옛 후퇴·패주 규칙, 옛 md5 (12-10 앞 기준)
+//   SIM_CAPPOOL_KNOBS='{"on":false}' — 대장 랜덤 풀을 끄고 기존 시기 대장 전원을 쓴다.
 //   SIM_CAPRUMOR_KNOBS='{"on":false}' — CR: 대장 영입 소문·지부 (js/unit_rules.js CAP_RUMOR, 게임 기본 켬) 덮어쓰기. {"on":false} 는 옛 대장 규칙 (조건을 채우면 바로 찾아옴 — 옛 md5 그대로).
 //                  {"p":1,"pity":1} 등은 측정용. 소문 판은 봇이 capBranchBot 으로 소문 대장의 지부를 연다 (금화 ≥ 한 주 급료·유지비 + 지부값, 막힌 영지는 같은 지역 가장 싼 영지 — 지역 전체가 막혔으면 이웃 지역 가장 싼 영지).
 //                  소문 판의 JSON 에만 capRumor: { cap: { 대장: [ready, rumor, met, 상태, 합류일] }, branch: [[날, 영지, 대장]], branches, how: { roll, pity, scout } } 가 붙는다.
@@ -75,6 +76,7 @@ const SCOUT_KNOBS = process.env.SIM_SCOUT_KNOBS ? JSON.parse(process.env.SIM_SCO
 const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
 const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
+const CAPPOOL_KNOBS = process.env.SIM_CAPPOOL_KNOBS ? JSON.parse(process.env.SIM_CAPPOOL_KNOBS) : null;
 const CAPRUMOR_KNOBS = process.env.SIM_CAPRUMOR_KNOBS ? JSON.parse(process.env.SIM_CAPRUMOR_KNOBS) : null;   // CR: 대장 영입 소문 (js/unit_rules.js CAP_RUMOR) 덮어쓰기. {"on":false} = 옛 대장 규칙
 const MOR_KNOBS = process.env.SIM_MOR_KNOBS ? JSON.parse(process.env.SIM_MOR_KNOBS) : null;   // MOR: 전투 사기 게이지 (js/stats.js Stats.MOR) 덮어쓰기. 기본 켬 (주인 12-10 — 새 편성에 사기 규칙). {"on":0} = 옛 규칙·옛 md5
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
@@ -92,6 +94,7 @@ function makeScript(extra = [], prelude = '') {
   if (SCOUT_KNOBS) prelude = `var SCOUT_KNOBS = ${JSON.stringify(SCOUT_KNOBS)};\n${prelude}`;
   if (BOSS_KNOBS) prelude = `var BOSS_KNOBS = ${JSON.stringify(BOSS_KNOBS)};\n${prelude}`;
   if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
+  if (CAPPOOL_KNOBS) prelude = `var CAPPOOL_KNOBS = ${JSON.stringify(CAPPOOL_KNOBS)};\n${prelude}`;
   if (CAPRUMOR_KNOBS) prelude = `var CAPRUMOR_KNOBS = ${JSON.stringify(CAPRUMOR_KNOBS)};\n${prelude}`;   // CR:
   if (MOR_KNOBS) prelude = `var MOR_KNOBS = ${JSON.stringify(MOR_KNOBS)};\n${prelude}`;   // MOR:
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')

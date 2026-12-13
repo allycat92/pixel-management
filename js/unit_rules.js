@@ -286,3 +286,9 @@ if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
 //   스카우팅 −.62/−.46/−.65/−.90). 시기 첫 합류 +3~5일은 p/pity 로 없어지지 않는다 (다음 날 소문 → 지부 → 다음 날 연락 — 설계의 몫, 주인 보고)
 const CAP_RUMOR = { on: true, p: 0.75, pity: 3, perDay: 1 };
 if (typeof CAPRUMOR_KNOBS !== 'undefined' && CAPRUMOR_KNOBS) Object.assign(CAP_RUMOR, CAPRUMOR_KNOBS);
+
+const CAP_POOL = { on: true, pick: { early: 4, mid1: 5, mid2: 5, late: 6 } };
+if (typeof CAPPOOL_KNOBS !== 'undefined' && CAPPOOL_KNOBS) {
+  const pick = { ...CAP_POOL.pick, ...CAPPOOL_KNOBS.pick };
+  Object.assign(CAP_POOL, CAPPOOL_KNOBS, { pick });
+}

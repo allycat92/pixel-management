@@ -25,7 +25,8 @@ function boot(knobs, seed = 7, extraPrelude = '') {
   M.random = () => { calls++; return rnd(); };
   const ctx = { localStorage: { setItem(k, v) { store[k] = v; }, getItem(k) { return store[k] == null ? null : store[k]; }, removeItem(k) { delete store[k]; } }, console, Math: M };
   vm.createContext(ctx);
-  let pre = extraPrelude;
+  // 기존 스카우팅 조합은 특정 대장을 직접 쓰는 고정 사례다.
+  let pre = `var CAPPOOL_KNOBS = { on: ${!!knobs.pool} };\n${extraPrelude}`;
   if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
   if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
   if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
@@ -1841,6 +1842,29 @@ s.pendingReports = [];
   const lt = Gr.capRumorLocText(other), pn = V(Br, `PROVINCES.${co.loc}.name`);
   check(lt.startsWith(pn) && Gr.capScoutLine(other) === '' && Gr.capRumorPins().includes(co.loc) === !Gr.capContact(other), `소재지 줄 「${lt}」 · 넷 특례 줄 없음`);
   Gr.challengeOf = f0;
+}
+
+// 대장 풀: 고정 스카우팅 대장과 저장 왕복을 기본 켬에서 확인한다.
+{
+  const B = boot({ unit: true, pace: true, scout: true, rumor: true, pool: true }, 48), G = B.G;
+  G.newGame('battle');
+  const pool = G.state.capPool.slice();
+  const scouts = V(B, 'SCOUT_RULES.capScout.keys');
+  const phases = V(B, 'CAPTAIN_PHASES');
+  check(pool.length === 20 && eq(phases.map((phase) => G.phaseCaptains(phase).length), [4, 5, 5, 6]),
+    '대장 풀: 시기별 4/5/5/6명');
+  check(scouts.every((key) => pool.includes(key)), '대장 풀: 소문 대장 넷 고정');
+  const phaseKeys = phases.flatMap((phase) => phase.list);
+  const absent = phaseKeys.filter((key) => !pool.includes(key));
+  G.rankIndex = () => 5;
+  G.checkCaptains();
+  check(absent.every((key) => !G.state.captains[key] && !G.challengeOf(key))
+    && pool.every((key) => G.apartRivals(key).every((rival) => G.inCapPool(rival))), '대장 풀: 명성 개방과 맞수에서 풀 밖 대장 제외');
+  G.save();
+  check(G.load() && eq(G.state.capPool, pool) && absent.every((key) => !G.state.captains[key]), '대장 풀: 저장 왕복에서 추출 결과 유지');
+  delete G.state.capPool;
+  G.save();
+  check(G.load() && !G.capPoolOn() && phaseKeys.every((key) => G.state.captains[key]), '대장 풀: 구형 저장 시기 대장 30명 복원');
 }
 
 // ───── 12. 봇 한 판 (선택) ─────
