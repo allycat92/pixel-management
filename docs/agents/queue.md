@@ -24,6 +24,7 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Codex | `C38-succession-result` | **REVIEW — 독립 검수 PASS, 게임 반영 대기** | 후보 `e08cdb3e`, Codex `2cc9416`, Gemini `c5c6484`; 390/1280 순서·줄바꿈·옛 저장 통과 (`tasks/C38-succession-result.md`) |
+| Codex | `C38-PACK` | **READY** | 검수 통과한 C38 코드만 분리해 반영 제안 PR 준비. 병합·배포 금지 (`tasks/C38-PACK.md`) |
 | Antigravity | `A17-W1` | **DONE — 기준 납품 `b95675c`** | Gemini: C38 수정판의 390px 합격 기준 (`tasks/A17-W1.md`) |
 | Antigravity | `A17-W2` | **DONE — 독립 검수 PASS `c5c6484`** | 후보 `e08cdb3e` 독립 Chrome 검수 통과. 시드 2 실전 재실행은 미확인 (`tasks/A17-W2.md`) |
 | Antigravity | `A17-succession-clarity-review` | **DONE — 검수 납품 `adbca32`** | Gemini 읽기 전용 교차 검수: 390/1280 결과의 승계 문구, 독립 확인 (`tasks/A17-succession-clarity-review.md`) |
