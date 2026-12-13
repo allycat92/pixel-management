@@ -25,6 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C49-captain-random-pool` | **READY** | 트랙 2: 세계 2 새 게임마다 시기별(4/5/5/6=20명) 대장 랜덤 풀(`s.capPool`) 소금 주사위 추출 + 맞수·스카우팅·구형 저장 호환 (`tasks/C49-captain-random-pool.md`) |
 | GPT | `Q138-c48-heaven-gate-qa` | **READY** | Dot 일반 QA: C48(`7aba134c`, PR #14) 하늘의 문 뉴스·빛의 군세 3형태(천익 교단/천명 왕국/영웅 연합군) 편성·390/1280 UI·Q137 구형 저장 즉시 정리 실플레이 검증 (`tasks/Q138-c48-heaven-gate-qa.md`) |
 | Codex | `C48-m9-heaven-gate-and-light-host` | **REVIEW — PR #14 `7aba134c`, 총괄 코드 검수 통과 · Q138 브라우저 QA 대기** | 하늘의 문·빛의 군세 3형태·Q137 방어 코드 (24판 21승, 서약 후 중앙 93일, MD5 일치; Codex Chrome 차단 → Q138 위임) (`tasks/C48-m9-heaven-gate-and-light-host.md`) |
 | GPT | `Q137-c47-m9-pacing-qa` | **DONE — 게임 반영 `b2e00434` (주인 통과 기준 충족)** | Dot 일반 QA `21a54d2b`: 새 판 3승+89일·단일 조건 차단·390/1280·독립 봇 4/4(서약 후 89–93일)·MD5 통과 (유일 FIX는 미병합 C46 개발 저장 카드 잔존, 출격 차단·실유저 영향 없음) (`tasks/Q137-c47-m9-pacing-qa.md`) |
