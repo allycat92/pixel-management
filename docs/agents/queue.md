@@ -25,6 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C48-m9-heaven-gate-and-light-host` | **READY** | 트랙 1 (M9 정본 확장): 하늘의 문 개방 + 빛의 군세 3형태(천익 교단·천명 왕국·영웅 연합군) + 대천사/천사/미영입 영웅 편성 + Q137 로드 정리 방어 코드 (`tasks/C48-m9-heaven-gate-and-light-host.md`) |
 | GPT | `Q137-c47-m9-pacing-qa` | **DONE — 게임 반영 `b2e00434` (주인 통과 기준 충족)** | Dot 일반 QA `21a54d2b`: 새 판 3승+89일·단일 조건 차단·390/1280·독립 봇 4/4(서약 후 89–93일)·MD5 통과 (유일 FIX는 미병합 C46 개발 저장 카드 잔존, 출격 차단·실유저 영향 없음) (`tasks/Q137-c47-m9-pacing-qa.md`) |
 | Codex | `C47-m9-pacing-and-oath-buildup` | **DONE — 게임 반영 `b2e00434` (PR #13)** | M9 최종 통합(C42–C47): 보급 3승·서약 후 89일 해금, 24판 22승 서약 후 중앙 93일(최소 89·최대 107), 병합 후 검증 `morale_test --bot` 366/366·`battle.js 100` 400건 불일치 0·MD5 일치 (`tasks/C47-m9-pacing-and-oath-buildup.md`) |
 | GPT | `Q136-c46-m9-integrated-qa` | **DONE — PASS `ddd265a8`** | Dot 일반 QA: M9 통합 후보 `fe4dd8e0`(PR #12) 390/1280 서약 모달·보급전 적 성광 교단·자가 토벌 차단·통합 승리/초기화·선한 길 회귀 모두 통과 (`tasks/Q136-c46-m9-integrated-qa.md`) |
