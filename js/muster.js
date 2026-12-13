@@ -136,10 +136,17 @@ Object.assign(Game, {
       const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
       const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
+        if (c.cultQuest === 'oath') {
+          const mon = FACTIONS[f].monsters[(base + j) % FACTIONS[f].monsters.length];
+          const def = ENEMIES[mon] || {}, arch = def.arch || 'grunt', rank = j === 0 ? 'leader' : 'minion';
+          const u = { mon, arch, rank, scale: def.big ? 2 : 1, bigMon: !!def.big, st: Stats.enemy(arch, sc.lv, rank, k) };
+          if (bm) u.sk = Stats.monsterSkills(u);
+          return u;
+        }
         const lk = factionSoldierLook(f, base + j);
         return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
       });
-      const g = { side: 0, kind: 'support', name: lr ? `${lr.unit} (${lr.name})` : ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us };
+      const g = { side: 0, kind: 'support', name: lr ? `${lr.unit} (${lr.name})` : ally ? (c.cultQuest === 'oath' ? `${FACTIONS[f].name} 지원군` : `${FACTIONS[f].short} ${FACTIONS[f].unitName}`) : '마을 자경단', color: FACTIONS[f].color, units: us };
       if (lr) g.landmark = lr.lm;
       groups.push(g);
     }
