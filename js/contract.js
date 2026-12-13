@@ -320,8 +320,9 @@ Object.assign(Game, {
     const cal = s.oath?.calamity;
     const target = cal ? this.oathEnemy() : null;
     if (target && !listed('oath') && this.cultQuestEligible({ cultQuest: 'oath', issuer: cal, target })) {
-      const seal = this.oathSeals().find((z) => z.holds === cal);
-      if (seal) post('oath', { province: seal.site, issuer: cal, target, title: '재앙 군세 보급 지원' });
+      const seal = WORLD.seals.find((z) => z.holds === cal && PROVINCES[z.site]);
+      const province = seal?.site || FACTIONS[cal].lairs?.find((p) => PROVINCES[p]) || CAPITALS[target];
+      if (province) post('oath', { province, issuer: cal, target, title: '재앙 군세 보급 지원' });
     }
     const leader = s.oath?.leader, capital = CAPITALS[leader];
     if (!listed('oathCapital') && this.cultQuestEligible({ cultQuest: 'oathCapital', issuer: cal, target: leader, province: capital })) {
@@ -1101,6 +1102,9 @@ Object.assign(Game, {
     // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
     this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
     if (won && c.cultQuest) {
+      if (c.cultQuest === 'oath' && this.oathCalamity(c.issuer)) {
+        s.oath.supply = (s.oath.supply ?? 0) + 1;
+      }
       if (this.cultQuestEligible(c)) {
         if (c.cultQuest === 'rebellion') this.triggerRebellion(c.target, 'guild', this.missionRng(mission, 0x6d397262));
         else if (c.cultQuest === 'starvault') this.sabotageSeal('starvault');

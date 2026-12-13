@@ -1401,8 +1401,18 @@
       el('h2', { text: '세력' }),
       el('span', { class: 'muted small', text: `평판이 높을수록 혜택이 커지지만 쉽게 깎이고, 깊이 떨어진 평판은 잘 오르지 않습니다. 길드 명성 보정: ${Game.fameShield() === 1 ? '없음' : `평판 하락 -${Math.round((1 - Game.fameShield()) * 100)}%`}` })));
     const corruption = Game.corruption();
-    if (s.oath) root.append(el('p', { class: 'small muted oath-status',
-      text: `서약: ${FACTIONS[s.oath.calamity].name} · 되돌릴 수 없음${s.oath.leader ? ` · 대항 맹주: ${FACTIONS[s.oath.leader].name}` : ''}` }));
+    if (s.oath) {
+      const prep = Game.oathPreparation();
+      const fallen = s.oath.leader && Game.isDestroyed(s.oath.leader);
+      const time = prep.daysLeft ? ` · 준비 기간 ${prep.daysLeft}일 남음` : '';
+      const supplies = `보급 지원 ${prep.supply}/${prep.need}${time}`;
+      const progress = !s.oath.leader ? '대항 맹주가 정해지면 수도 공략을 준비할 수 있습니다.'
+        : fallen ? `대항 맹주 멸망 · ${Game.oathEnemy() ? supplies : `준비 기간 ${prep.daysLeft}일 남음`}`
+          : prep.ready ? '빛의 연합 수도 공략 가능' : `수도 공략 준비: ${supplies}`;
+      root.append(el('p', { class: 'small muted oath-status',
+        text: `서약: ${FACTIONS[s.oath.calamity].name} · 되돌릴 수 없음${s.oath.leader ? ` · 대항 맹주: ${FACTIONS[s.oath.leader].name}` : ''}` }),
+      el('p', { class: 'small oath-preparation', text: progress }));
+    }
     if (corruption > 0) {
       root.append(el('p', { class: 'small muted corruption-status',
         text: `타락 ${corruption}/100 · 추종 세력 ${s.cultContact ? '접촉' : '미접촉'}` }));
