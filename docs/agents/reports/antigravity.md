@@ -581,6 +581,41 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 보고: `docs/agents/reports/antigravity.md` (`## A17-W1 — 2026-12-13`).
 - 게임 코드·그래픽·에셋 수정 없음. 새로운 수정 후보의 합격 판정 없음(기준 정리만 완료).
 
+---
+
+## A17-W2 — REVIEW
+
+- **검수 대상 후보 SHA**: `e08cdb3e0b5122c53171edc48209777382b57cf2` (`agent/codex`)
+- **참고 문서**: Codex 수정 보고 `2cc9416b` (`docs/agents/reports/codex.md#c38-a17-fix--review-2026-12-13`), A17-W1 합격 기준 `b95675c8` (`## A17-W1 — 2026-12-13`)
+- **게임 코드·그래픽·에셋·정본 수정**: 없음(분리 worktree에서 읽기 전용 독립 검수).
+- **판정**: **PASS** (A17-W1 합격 기준 ① D8 4사건 순서·정밀도 ② 390px 기술 승계 어절 줄바꿈·넘침 및 1280/부관 유지 ③ 구형 세이브·무승계 대조 모두 독립 Chrome 실화면에서 충족).
+
+### 1. 독립 재현 및 실화면 확인 근거 (`e08cdb3e` 분리 worktree + 로컬 Chrome)
+1. **D8 원본 독립 재현 (390×860 · 1280×1000, 저장 후 재생 생략 새로고침)**:
+   - **재현 조건**: 스카우팅 판(`unitRule: 2`, `paceRule: 8`, `scoutRule: 1`), 세계 시드 **LCG `13231`**, 바렌 + 대리 부관 볼드, `D1 #11(왕국 군수 창고 방화) → D3 #13(북부가 노리는 가도 여관 방어) → D5 #15(룬석 갱도 봉인 강화) → D7 #23(상업 지구 회담장 경호)`.
+   - **확인된 판정**: D8 전투 해시 **`1611885565`**(`t: 12.45`, `end: 'retreat'`, `battle.successions: [{ s: 0, t: 10.55, id: 1, name: '볼드', role: 'acting' }]`), D5 전투 해시 **`2907466961`**.
+   - **390×860 · 1280×1000 실화면 결과**([d8-390.png](shots/A17-W2/d8-390.png) · [d8-1280.png](shots/A17-W2/d8-1280.png)):
+     - 머리 줄 `전투 12.45초`, 상단 요약 `(12.45초)`, 사기 전환점 `7.45초 → 10.50초(바렌 쓰러짐) → 10.60초(볼드 쓰러짐)`, 사기 흐름 `(11.95초 아군 바닥 · 12.45초 아군 후퇴)` 모두 소수 둘째 자리로 통일됨.
+     - 경과 4줄(`.report-chronology`)이 **`10.50초 · 바렌 쓰러짐` → `10.55초 · 대리 부관 볼드가 지휘를 이어받았습니다.` → `10.60초 · 볼드 쓰러짐` → `12.45초 · 아군 후퇴`** 순으로 역전 없이 표시됨(기록에 없는 시각 생성 없음, 모두 1줄, `overflowX: false`, JS 콘솔·페이지 오류 0건).
+2. **390px 기술 승계 어절 줄바꿈·넘침 및 1280px·부관 대조**:
+   - 동일 D8 저장의 승계 항목을 `role: 'skill', name: '오스윈'`으로 바꿔 재생 생략·새로고침([skill-390.png](shots/A17-W2/skill-390.png) · [skill-1280.png](shots/A17-W2/skill-1280.png)):
+     - **390×860**: `10.55초 · 기사단 전법 계승자 오스윈이 지휘를 ` / `이어받았습니다.` — **어절 경계에서만 2줄 줄바꿈**(`midWordSplit: false`, `scrollWidth 322 === clientWidth 322`, `overflowX: false`, JS 오류 0). 이전 `de98d9a1`의 `이어받았` / `습니다.` 중간 잘림 해소 확인.
+     - **1280×1000**: 1줄 유지(`overflowX: false`).
+   - **정식 부관 / 대리 부관**: `role: 'aide', name: '볼드'`([aide-390.png](shots/A17-W2/aide-390.png)) 및 원본 `acting` 모두 390×860에서 1줄 유지, 기존 뜻 보존.
+3. **구형 세이브 및 무승계 대조 (390×860, 재생 생략 새로고침)**:
+   - **구형 세이브**([oldsave-390.png](shots/A17-W2/oldsave-390.png)): D8 저장에서 `battle.successions` 제거 후 새로고침 → `.report-chronology` **0줄**, 기존 정수 초(`12초`, `7초`, `11초`) 그대로 유지, JS 오류 0건.
+   - **실제 무승계 전투**([d5-control-390.png](shots/A17-W2/d5-control-390.png)): D5 `#13`(해시 `2907466961`) 저장 후 새로고침 → `.report-chronology` **0줄**, 기존 정수 초(`20초`, `14초`, `15초`, `19초`) 유지, JS 오류 0건.
+4. **코드 diff 및 문법·시뮬레이션 확인**:
+   - `e08cdb3e` 변경 파일은 `css/style.css`(+1줄 `.report-chronology { word-break: keep-all; overflow-wrap: anywhere; }`)와 `js/ui.js`(표시 로직)뿐이며, 전투 엔진(`js/battle.js`·`js/morale.js`·`js/muster.js`)·저장 형식·에셋 변경 없음.
+   - 독립 실행 검증: `node --check js/ui.js` 통과, `node tools/sim/battle.js 100` 400건 `win/lose mismatches: 0`, `soft misses: 0`, `formation overlap test: ok`, `four-group raid layout test: ok`.
+
+### 2. 시드 2 관련 구분 및 미확인 사항 (보고 인용·독립 실행 분리)
+- **Codex 보고 인용 (`2cc9416b`)**: Codex는 후속 FIX에서 시드 2를 새 후보로 다시 전투 실행하지 않고, 결과 화면에 시각만 넣어 `6.50 → 6.55` 순서 및 시각 누락 시 가짜 줄 0을 확인했다고 기록함.
+- **본 독립 검수에서의 시드 2**: `e08cdb3e`에서 원래 통제 사례(고블린 사냥, 대장 HP 1, 시드 `2`·해시 `1535379965`)의 **실전투 재실행 및 화면 캡처는 수행하지 않았음**(임의 1일차 의뢰로 `Battle.run(..., 2)`를 시험한 것은 다른 전투 `hash 2767462278`로 별개임).
+- **그 밖의 미확인 사항**: 사천왕 최종 결전 각개 전투 화면, 같은 날 다건 귀환 묶음 창(`returnsReport`) 실제 캡처, 한 전투 내 2회 이상 다중 승계 실제 화면, `battle.successions` 내 `t` 누락 손상 데이터의 실화면 대조(코드상 `Number.isFinite(x.t)` 필터만 정적 확인).
+- **독립 캡처 증거**: `docs/agents/reports/shots/A17-W2/` 7장 (`d8-390.png`, `d8-1280.png`, `skill-390.png`, `skill-1280.png`, `aide-390.png`, `oldsave-390.png`, `d5-control-390.png`).
+
+
 
 
 
