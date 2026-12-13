@@ -1414,7 +1414,7 @@
       el('p', { class: 'small oath-preparation', text: progress }));
       const gate = s.heavenGate;
       if (gate) root.append(el('p', { class: 'small heaven-gate-status',
-        text: `하늘의 문 개방 · 빛의 군세: ${gate.name} (${gate.leader})` }));
+        text: `하늘의 문 개방 · 빛의 군세: ${gate.name}${gate.leader === gate.name ? '' : ` (${gate.leader})`}` }));
     }
     if (corruption > 0) {
       root.append(el('p', { class: 'small muted corruption-status',

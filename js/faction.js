@@ -867,6 +867,7 @@ Object.assign(Game, {
     const oath = this.state.oath;
     if (!oath) return null;
     if (oath.leader && !this.isDestroyed(oath.leader)) return oath.leader;
+    if (this.lightPowersFallen()) return this.strongestOathEnemy();
     const candidates = this.aliveFactions().filter((f) => FACTIONS[f].hegemon && CAPITALS[f] &&
       this.guildHostile(f) && this.provincesOf(f).length);
     return ['church', 'crown'].find((key) => candidates.includes(key)) ||
@@ -889,6 +890,12 @@ Object.assign(Game, {
     const daysLeft = Math.max(0, oath.day + OATH_PREP_DAYS - s.day);
     return { supply, need: OATH_SUPPLY_NEED, daysLeft, ready: supply >= OATH_SUPPLY_NEED && daysLeft === 0 };
   },
+  lightPowersFallen() { return this.isDestroyed('church') && this.isDestroyed('crown'); },
+  strongestOathEnemy() {
+    return this.aliveFactions().filter((f) =>
+      !this.isCalamity(f) && CAPITALS[f] && this.guildHostile(f) && this.provincesOf(f).length)
+      .sort((a, b) => this.strength(b) - this.strength(a))[0] || null;
+  },
   chooseLightHostForm() {
     const contesting = (f) => !this.isDestroyed(f) && this.provincesOf(f).length > 2;
     const church = contesting('church'), crown = contesting('crown');
@@ -896,7 +903,8 @@ Object.assign(Game, {
       return { form: 'wingchurch', name: '천익 교단', leader: '대천사 루미엘', faction: 'church' };
     }
     if (crown) return { form: 'heavencrown', name: '천명 왕국', leader: '대천사 아우렐', faction: 'crown' };
-    return { form: 'heroes', name: '영웅 연합군', leader: '영웅 연합군', faction: this.oathEnemy() || this.state.oath.leader };
+    const enemy = this.lightPowersFallen() ? this.strongestOathEnemy() : this.oathEnemy();
+    return { form: 'heroes', name: '영웅 연합군', leader: '영웅 연합군', faction: enemy || this.state.oath.leader };
   },
   openHeavenGate() {
     const s = this.state, oath = s.oath;
@@ -922,11 +930,12 @@ Object.assign(Game, {
     const s = this.state, oath = s.oath;
     if (!oath || s.over) return !!s.over;
     const { calamity: cal, leader: f } = oath;
-    const vars = { cal: FACTIONS[cal].name, f: s.heavenGate?.name || FACTIONS[f]?.name };
+    const vars = { cal: FACTIONS[cal].name, f: s.heavenGate?.name || FACTIONS[f]?.name || '빛의 연합' };
     if (this.calamitySlain(cal)) {
       s.won = false;
       this.endGame('light_return', { cal, f, vars });
-    } else if (f && (capitalWon || this.isDestroyed(f))) {
+    } else if (capitalWon || (f ? this.isDestroyed(f) : this.lightPowersFallen())) {
+      if (!capitalWon && this.lightPowersFallen() && this.strongestOathEnemy()) return false;
       // 맹주가 먼저 멸망해도 준비 기간은 거친다. 보급 상대까지 사라지면 기간만 채운다.
       const prep = this.oathPreparation();
       if (!prep.ready && (prep.daysLeft || this.oathEnemy())) return false;
@@ -2223,6 +2232,15 @@ Object.assign(Game, {
     if (s.oath) {
       this.chooseOathLeader();
       this.openHeavenGate();
+      if (s.heavenGate && this.lightPowersFallen() &&
+          (!s.heavenGate.faction || this.isDestroyed(s.heavenGate.faction))) {
+        const host = this.chooseLightHostForm();
+        if (host.faction && !this.isDestroyed(host.faction)) {
+          Object.assign(s.heavenGate, host);
+          s.oath.leader = host.faction;
+          this.dropDeadTargets();
+        }
+      }
       return this.oathEndingCheck();
     }
     const tw = s.totalWar;
