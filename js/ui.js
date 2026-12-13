@@ -1435,9 +1435,9 @@ const UI = (() => {
   // 보고서 머리 한 줄: 「전투 n초 · 쓰러진 단원 n명」. Q70: 최종 결전 사천왕 판은 각개 전투와 토벌전을 통틀어 센 수라 「결전 전체」로 적고
   // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
   // Q78: 지원군·외부 용병단도 쓰러졌으면(T: Battle.turning) 이 수가 직속 단원만 센 것임을 적고 그쪽 수를 덧붙인다 (D21: 화면의 지원군 쓰러짐과 「쓰러진 단원 0명」)
-  function battleHeadLine(r, timedOut, T) {
+  function battleHeadLine(r, timedOut, T, exactTime) {
     // Q115 남은 곳: 손상된 보고서(battle: {} 등)는 시간이 없다 — 「NaN초」 대신 「기록 없음」
-    const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
+    const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${exactTime ? r.battle.t.toFixed(2) : Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
     const others = T ? [T.supportDown ? `지원 부대원 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
     const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
     if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t})` : `${f && f.raid ? '토벌전' : '전투'} ${t}`} · ${downTxt}`;
@@ -1551,7 +1551,7 @@ const UI = (() => {
     // 굴림 결과와 맞는 사기 재생이 없으면(replayMor false) null — 예전 줄 (D38: 판정과 어긋나는 사기 끝을 보이지 않는다)
     try { return r.replayMor || (r.replayMor === false ? null : typeof Battle !== 'undefined' && Battle.rollMor ? Battle.rollMor(r) : null); } catch (e) { return null; }
   }
-  const morSec = (t) => (Number.isFinite(t) ? `${Math.max(1, Math.round(t))}초` : '기록 없음');   // Q115 남은 곳: 시각이 빠진 손상 기록은 「NaN초」 대신
+  const morSec = (t, exact = false) => (Number.isFinite(t) ? `${exact ? t.toFixed(2) : Math.max(1, Math.round(t))}초` : '기록 없음');   // Q115 남은 곳: 시각이 빠진 손상 기록은 「NaN초」 대신
   // 사기 원인 글 — 무리 이름은 전투 화면과 같은 보이는 이름으로 (M.names, 검수 12-10). 기록(mlog 의 c)은 그대로
   const morCauseText = (M, x) => { const t = Morale.causeText(x.c, x.s, x.d); return M && M.names && M.names.size ? Battle.renameIn(t, M.names) : t; };
   const morCause = (M, x) => `${morCauseText(M, x)} ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))}`;
@@ -1577,7 +1577,7 @@ const UI = (() => {
     if (!txt) return null;
     const side = good ? 1 : 0;
     const top = M.mlog.filter((x) => x.s === side && x.d < 0).sort((a, b) => a.d - b.d || a.t - b.t).slice(0, 2).map((x) => morCause(M, x));
-    return `${txt} (${morSec(M.t)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
+    return `${txt} (${morSec(M.t, M.exactTime)})${top.length ? ` — ${top.join(' · ')}` : '.'}`;
   }
   // 겁 없는 적(보스·언데드·슬라임)이 무너져 끝난 승리 — 겁 있는 몫이 먼저 사기로 떠났으면 그 시각까지 (끝 시각만 적으면 「n초에 물러났다」로 읽힌다)
   function morFall(M) {
@@ -1585,21 +1585,33 @@ const UI = (() => {
     const boss = M.mlog.find((x) => x.s === 0 && x.d > 0 && x.c.startsWith('boss:')), bn = boss ? boss.c.slice(5) : '';
     const tail = boss ? `보스${bn ? ` ${bn}` : ''}${josa(bn || '보스', '이', '가')} 쓰러졌습니다`
       : `${e ? '남은 겁 없는 적도' : '겁 없는 적(보스·언데드·슬라임)이'} 머릿수를 잃고 무너졌습니다`;
-    return e ? `적 사기가 바닥나 겁 있는 적이 ${morSec(e.t)}에 ${e.o ? '물러났고' : '달아났고'}, ${tail}` : tail;
+    return e ? `적 사기가 바닥나 겁 있는 적이 ${morSec(e.t, M.exactTime)}에 ${e.o ? '물러났고' : '달아났고'}, ${tail}` : tail;
   }
   // 사기 전환점: 가장 큰 변화 셋을 시각 순으로 (원인·편·크기)
   function morTurn(M) {
     const big = M.mlog.slice().sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.t - b.t).slice(0, 3).sort((a, b) => a.t - b.t);
     if (!big.length) return null;
-    return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${morCauseText(M, x)})`).join(' → ')}`;
+    return `사기 전환점: ${big.map((x) => `${morSec(x.t, M.exactTime)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${morCauseText(M, x)})`).join(' → ')}`;
   }
-  function successionRows(battle) {
-    if (!battle || !Array.isArray(battle.successions)) return [];
-    const roles = { acting: '대리 부관', aide: '정식 부관', skill: '기사단 전법 계승자' };
-    return battle.successions.filter((x) => x && x.s === 0 && Number.isFinite(x.t) && Object.hasOwn(roles, x.role)).map((x) => {
-      const who = typeof x.name === 'string' && x.name ? `${roles[x.role]} ${x.name}` : roles[x.role];
-      return el('div', { class: 'small muted', text: `${x.t.toFixed(2)}초 · ${who}${josa(who, '이', '가')} 지휘를 이어받았습니다.` });
+  const successionRoles = { acting: '대리 부관', aide: '정식 부관', skill: '기사단 전법 계승자' };
+  function successionsOf(battle) {
+    return Array.isArray(battle?.successions)
+      ? battle.successions.filter((x) => x && x.s === 0 && Number.isFinite(x.t) && Object.hasOwn(successionRoles, x.role)) : [];
+  }
+  function successionTimeline(M, successions, good) {
+    const events = successions.map((x) => {
+      const role = successionRoles[x.role];
+      const who = typeof x.name === 'string' && x.name ? `${role} ${x.name}` : role;
+      return { t: x.t, text: `${who}${josa(who, '이', '가')} 지휘를 이어받았습니다.` };
     });
+    for (const x of M.mlog) {
+      if (x.s === 0 && x.d < 0 && x.c.startsWith('down:') && x.c.length > 'down:'.length && Number.isFinite(x.t)) {
+        events.push({ t: x.t, text: morCauseText(M, x) });
+      }
+    }
+    if (!good && M.end === 'retreat' && Number.isFinite(M.t)) events.push({ t: M.t, text: '아군 후퇴' });
+    return events.sort((a, b) => a.t - b.t).map((x) =>
+      el('div', { class: 'small muted report-chronology', text: `${morSec(x.t, true)} · ${x.text}` }));
   }
   // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만.
   // Q111: 사기 저장고가 없는 편(적이 모두 보스·언데드·슬라임)은 숫자 대신 끝에 「적 겁 없음」 한 번 (기록의 pool — 없는 옛 기록은 짐작하지 않고 예전처럼)
@@ -1608,7 +1620,7 @@ const UI = (() => {
     const v = (p) => [0, 1].filter(has).map((s) => `${nm0[s]} ${Morale.num(p[s])}`).join(' · ');
     const fl = [0, 1].filter((s) => !has(s)).map((s) => ` · ${nm0[s]} 겁 없음`).join('');
     const nm = ['아군', '적'], K = { zero: '바닥', held: '버텨 냄' };
-    const ks = (M.mkey || []).map((x) => `${morSec(x.t)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.l ? '남은 병력 패주' : x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);   // l: Q119
+    const ks = (M.mkey || []).map((x) => `${morSec(x.t, M.exactTime)} ${x.k === 'gone' && x.f ? `겁 있는 ${nm[x.s]}` : nm[x.s]} ${x.k === 'gone' ? (x.l ? '남은 병력 패주' : x.o ? '후퇴' : '패주') : K[x.k] || ''}`).slice(0, 4);   // l: Q119
     return `사기 흐름: ${M.m0 ? `시작 ${v(M.m0)} → ` : ''}끝 ${M.mor ? `${v(M.mor)}${fl}` : '기록 없음'}${ks.length ? ` (${ks.join(' · ')})` : ''}`;
   }
   // 진 판 한 줄 (D38): 전투가 어떻게 끝났나와 단원마다의 「의욕」 변화를 한 줄에 갈라 적는다 (둘은 다른 값).
@@ -1643,6 +1655,8 @@ const UI = (() => {
     const end = r.battle?.end;
     const timedOut = !good && end === 'time';
     const M = morOf(r);   // MOR: 사기 규칙 전투면 까닭 줄·전환점·단원별 표시를 사기 기록으로
+    const successions = M ? successionsOf(r.battle) : [];
+    if (successions.length) M.exactTime = true;
     const reason = M ? morReason(M, good, r.outcome === 'disaster') : end === 'retreat' ? '아군이 전열을 잃고 물러났습니다.'
       : end === 'wipe' ? (good ? '적을 모두 쓰러뜨렸습니다.' : '아군이 모두 쓰러졌습니다.')
       : end === 'rout' ? (good ? '적이 달아났습니다.' : '아군이 패주했습니다.')
@@ -1711,17 +1725,17 @@ const UI = (() => {
           e.lost ? el('div', { class: 'bad small', text: `인원 -${e.lost}` }) : null)));
     });
     const effects = effectLines(r);
-    const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T) }) : null;
+    const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T, M?.exactTime) }) : null;
     const turnEl = turn ? el('div', { class: 'small report-turn', text: turn })
       : T0 === undefined && !M ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
     // MOR: 사기 전환점은 기록(mlog)에 있어 세지 않는다 — 나중에 세는 것은 머리 줄(지원군·외부 용병단 쓰러짐)만
-    if (T0 === undefined && M) { if (headEl) turnLater(r, headEl, (T1) => { headEl.textContent = battleHeadLine(r, timedOut, T1); }); }
+    if (T0 === undefined && M) { if (headEl) turnLater(r, headEl, (T1) => { headEl.textContent = battleHeadLine(r, timedOut, T1, M?.exactTime); }); }
     else if (T0 === undefined) {
       turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
         // Q91: 채울 때 창이 들썩이지 않게 — 자리 표시는 두 줄을 미리 잡고(css .report-turn.pending), 채운 뒤에도 머리 줄+전환점 줄이
         //  그 높이보다 줄지 않게 잡아 둔다(늘어난 머리 줄만큼은 전환점 칸에서 덜어 냄). 넘칠 때만 아래가 밀린다. 글은 그대로 다 보인다
         const before = (headEl ? headEl.offsetHeight : 0) + turnEl.offsetHeight;
-        if (headEl) headEl.textContent = battleHeadLine(r, timedOut, T1);
+        if (headEl) headEl.textContent = battleHeadLine(r, timedOut, T1, M?.exactTime);
         const line = turnLine(T1);
         if (line) {
           turnEl.textContent = line; turnEl.classList.remove('muted', 'pending');
@@ -1739,7 +1753,7 @@ const UI = (() => {
       turnEl,
       // MOR: 사기 흐름(시작·끝·고비)과, 진 판이면 전투 사기(편)·의욕(단원)을 가른 한 줄 (D38)
       M ? el('div', { class: 'small muted', text: morFlow(M) }) : null,
-      ...successionRows(r.battle),
+      ...(successions.length ? successionTimeline(M, successions, good) : []),
       M && !good && morVsMood(M, r) ? el('div', { class: 'small muted', text: morVsMood(M, r) }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
