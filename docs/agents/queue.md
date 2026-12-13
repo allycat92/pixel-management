@@ -25,10 +25,12 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C42-m9-corruption-and-cult-quests` | **READY** | M9 악의 길 1단계: 타락 상태·추종 세력 접촉·「봉기 지원」/「별의 서고 파괴 공작」 2종, 선한 길 md5 불변 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
-| Antigravity | `A21-c41-message-review` | **READY** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 (`tasks/A21-c41-message-review.md`) |
+| Codex | `C43-m9-oath-and-calamity-choice` | **READY** | M9 악의 길 2단계: 일반 플레이 타락 입구·서약 이벤트·따를 재앙 선택·적대 전환, 선한 길 md5 불변 (`tasks/C43-m9-oath-and-calamity-choice.md`) |
+| GPT | `Q133-c42-m9-stage1-qa` | **READY** | Dot 일반 QA: PR #8 C42(`00f50ecb`) 전투 모드 실제 파견·귀환 및 390/1280 UI 검증 (`tasks/Q133-c42-m9-stage1-qa.md`) |
+| Codex | `C42-m9-corruption-and-cult-quests` | **REVIEW — PR #8 `00f50ecb`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 1단계 납품(타락·추종 접촉·2종 의뢰, md5 일치); Q133 전투 모드 QA 대기 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
+| Antigravity | `A21-c41-message-review` | **DONE — PASS `8664da70`** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 통과 (`tasks/A21-c41-message-review.md`) |
 | Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
-| Codex | `C41-battle-message-clarity` | **REVIEW — PR #7 `0b38259c`, 보고 `ee2cae6f`** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; 독립 검수 대기 (`tasks/C41-battle-message-clarity.md`) |
+| Codex | `C41-battle-message-clarity` | **REVIEW — PR #7 `0b38259c`, A21 PASS `8664da70` · 병합 대기** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; 독립 검수 통과 (`tasks/C41-battle-message-clarity.md`) |
 | Codex | `C39-first-battle-morale-help` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ddff4c4`, Gemini `ad8263b` PASS; C38·C40과 합쳐 `morale_test --bot` 366/366·`battle.js 100` 불일치 0 통과 (`tasks/C39-first-battle-morale-help.md`) |
 | Codex | `C40-c38-report-regression` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `9bbd852c`, Gemini A20 `18710253` PASS; 게임 브랜치 반영 완료 (`tasks/C40-c38-report-regression.md`) |
 | Antigravity | `A18-battle-message-clarity` | **DONE — `ad8263b`** | 피아·패주 문구 혼동 재현, C41로 후속 (`tasks/A18-battle-message-clarity.md`) |
