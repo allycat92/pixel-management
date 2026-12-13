@@ -21,7 +21,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Antigravity | `A17-W2` | REVIEW | C38 수정 후보 `e08cdb3e` 독립 실화면 재검수 완료 — **PASS**(D8 `1611885565` 390/1280 4사건 순서·정밀도, 390 기술 승계 어절 줄바꿈, 구형 세이브·D5 무승계 0줄 확인, 시드 2 실전투 미실행 분리 기록, `reports/antigravity.md` `## A17-W2 — REVIEW`) |
+| Antigravity | `A18-battle-message-clarity` | REVIEW | 기준 `2a35a85f` 독립 390px 검수 완료(D3 첫 전투 `#11` 피아 표기·D5 패주 `#13` 시드 `675171009` 용어 일치, 390px 캡처 2장·사건당 짧은 문구 1개씩 제안, `reports/antigravity.md` `## A18-battle-message-clarity — REVIEW`) |
+| Antigravity | `A17-W2` | DONE | C38 수정 후보 `e08cdb3e` 독립 실화면 재검수 완료 — **PASS**(D8 `1611885565` 390/1280 4사건 순서·정밀도, 390 기술 승계 어절 줄바꿈, 구형 세이브·D5 무승계 0줄 확인, 시드 2 실전투 미실행 분리 기록, `reports/antigravity.md` `## A17-W2 — REVIEW`) |
 | Antigravity | `A17-W1` | DONE | C38 수정판 390px 합격 기준 정리 완료(GitHub 자료만 사용, 코드·에셋 무수정, 새 후보 판정 미실시, `reports/antigravity.md` `## A17-W1 — 2026-12-13`) |
 | Antigravity | `A17-succession-clarity-review` | REVIEW | Gemini 읽기 전용 교차 검수 완료(후보 `de98d9a1`, D8 원본 `2609347330`/`1611885565`·D5 무승계 대조 독립 확인, `reports/antigravity.md` `## A17-succession-clarity-review`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
