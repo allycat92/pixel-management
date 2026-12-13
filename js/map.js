@@ -11,16 +11,45 @@ const WorldMap = (() => {
   function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
+  // 전선 칼·자물쇠: ui_icons 'war'·'lock' 칸 (범례·UI 글과 같은 그림). 아직 안 불러졌으면 아래 코드 그림
+  const atlasIcon = (name, px) => (typeof Art !== 'undefined' && Art.uiIcon ? Art.uiIcon(name, px, true) : null);   // 어두운 1px 테두리 (지도 위에서 읽히게)
   function drawSwords(ctx, x, y) {
+    const ic = atlasIcon('war', 9);
+    if (ic) { ctx.drawImage(ic, x - 2 - (ic.width >> 1), y - (ic.height >> 1)); return; }   // 2px 왼쪽: 칸이 코드 칼보다 넓어 오른쪽 자물쇠와 붙지 않게
     for (let i = 0; i < 6; i++) { px(ctx, x - 3 + i, y - 3 + i, 1, 1, '#ffffff'); px(ctx, x + 2 - i, y - 3 + i, 1, 1, '#ffffff'); }
     px(ctx, x - 3, y + 1, 2, 1, '#d9a441'); px(ctx, x + 2, y + 1, 2, 1, '#d9a441');
   }
   function drawLock(ctx, x, y) {
+    const ic = atlasIcon('lock', 10);
+    if (ic) { ctx.drawImage(ic, x + 1 - (ic.width >> 1), y - 2 - (ic.height >> 1)); return; }
     px(ctx, x - 2, y - 6, 5, 1, '#c9c2b8'); px(ctx, x - 2, y - 5, 1, 2, '#c9c2b8'); px(ctx, x + 2, y - 5, 1, 2, '#c9c2b8');
     px(ctx, x - 3, y - 3, 7, 5, '#1b1420'); px(ctx, x - 2, y - 2, 5, 3, '#d9a441');
   }
+  // CR: 대장 소문 소재지 📍 (연락이 닿지 않은 곳만 — Game.capRumorPins): 빨간 머리(4×4, 검은 테) + 다리 3px, 끝이 (x+1, y)
+  function drawPin(ctx, x, y) {
+    px(ctx, x - 1, y - 9, 6, 6, '#1b1420'); px(ctx, x, y - 8, 4, 4, '#e0483e'); px(ctx, x, y - 8, 1, 1, '#ffd0c8');
+    px(ctx, x + 1, y - 3, 2, 1, '#1b1420'); px(ctx, x + 1, y - 2, 1, 2, '#1b1420');
+  }
+  // 본거지·지부 깃발: 그림 ui/map_marks 작은 깃발 틀(G75, 8×10, 천 = col)을 장대 발이 (x, y-1) 에 오게. 없으면 코드 깃발
   function drawFlag(ctx, x, y, col) {
+    const fl = Sprites.flagArt && Sprites.flagArt(col, '#e8e4d8', 1, true);
+    if (fl) { ctx.drawImage(fl, x, y - fl.height); return; }
     px(ctx, x, y - 8, 1, 8, '#1b1420'); px(ctx, x + 1, y - 8, 4, 3, col); px(ctx, x + 2, y - 7, 1, 1, '#ffffff');
+  }
+  // 수도 별·보스 표식: 그림 ui/map_marks 칸 (G75, 1:1 도트), z 배 최근접 (캐시). 없으면 null → 코드 그림
+  const markCache = new Map();
+  function markOf(name, z = 1) {
+    const key = name + z;
+    if (markCache.has(key)) return markCache.get(key);
+    const src = Sprites.markArt && Sprites.markArt(name);
+    if (!src) return null;
+    let cv = src;
+    if (z > 1) {
+      cv = document.createElement('canvas'); cv.width = src.width * z; cv.height = src.height * z;
+      const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(src, 0, 0, cv.width, cv.height);
+    }
+    markCache.set(key, cv);
+    return cv;
   }
 
 
@@ -55,6 +84,18 @@ const WorldMap = (() => {
   };
   Object.keys(GLY).forEach((k) => { MARK[k] = [GLY[k], '#f4e8c6']; });
   const FONT2 = '11px Galmuri11, monospace', FONT2B = 'bold 11px Galmuri11, monospace';
+  // Q118: 지방 이름 폭 캐시 — 지도는 0.12초마다 다시 그리며 같은 이름의 폭을 measureText 로 매번 쟀다 (확대 보기 spreadLabels·drawLabel, 글꼴 FONT2).
+  //  글꼴을 받는 중에는 캐시를 쓰지 않고, 글꼴을 다 받을 때마다(loadingdone) 비운다 — 폭은 그때그때 잰 값과 같다 (그리는 자리·글은 그대로)
+  const textWs = new Map();
+  const fontSet = typeof document !== 'undefined' && document.fonts;
+  if (fontSet && fontSet.addEventListener) fontSet.addEventListener('loadingdone', () => textWs.clear());
+  function textW(ctx, font, t) {
+    if (!fontSet || fontSet.status !== 'loaded') return ctx.measureText(t).width;
+    const k = `${font}|${t}`;
+    let w = textWs.get(k);
+    if (w === undefined) { w = ctx.measureText(t).width; textWs.set(k, w); }
+    return w;
+  }
   let lab = null;          // { w, h, keys, data }: 픽셀별 지방 번호 (0 = 바다, i+1 = keys[i])
   let regOf = null;        // 지방 번호 → 지역 키
   let ridge = null;        // 능선(cutEdges) 픽셀: 2 = 경계 위, 1 = 한 칸 두께
@@ -165,7 +206,7 @@ const WorldMap = (() => {
     if (im) {
       try {
         const c = document.createElement('canvas'); c.width = W; c.height = H;
-        const g = c.getContext('2d');
+        const g = c.getContext('2d', { willReadFrequently: true });   // D33: 읽기만 하는 캔버스 — GPU 쪽이면 읽을 때 GPU 일을 다 기다린다
         g.drawImage(im, 0, 0, W, H);
         under = g.getImageData(0, 0, W, H).data; underArt = true;
         return;
@@ -299,6 +340,8 @@ const WorldMap = (() => {
     return ms.map((m) => {
       const ic = m !== 'star' ? iconOf(m, size) : null;
       if (ic) return { cv: ic, w: size, h: size };
+      const cap = m === 'star' ? markOf('capital', z) : null; // 수도 별 그림 (G75)
+      if (cap) return { cv: cap, w: cap.width, h: cap.height };
       const st = stampOf(m, z);
       return { cv: st, w: st.width, h: st.height };
     });
@@ -330,7 +373,7 @@ const WorldMap = (() => {
   function drawLabel(ctx, k, X, Y) {
     const lines = labelLines(k);
     ctx.font = FONT2;
-    const ws = lines.map(([t]) => Math.ceil(ctx.measureText(t).width));
+    const ws = lines.map(([t]) => Math.ceil(textW(ctx, FONT2, t)));
     X = inside(X, Math.max(...ws));       // 가장자리 이름(▲서리 고개 등)은 글자 너비만큼 안쪽으로
     Y = clamp(Y, 1, H - 13 * lines.length - 1); // 위·아래 가장자리에서도 잘리지 않게
     lines.forEach(([t, bg, fg], j) => {
@@ -347,7 +390,7 @@ const WorldMap = (() => {
   function spreadLabels(ctx, at) {
     ctx.font = FONT2;
     const bx = at.map(([k, X, Y]) => {
-      const lines = labelLines(k), w = Math.max(...lines.map(([t]) => Math.ceil(ctx.measureText(t).width))) + 4;
+      const lines = labelLines(k), w = Math.max(...lines.map(([t]) => Math.ceil(textW(ctx, FONT2, t)))) + 4;
       return { w, y0: clamp(Y, 1, H - 13 * lines.length - 1), h: 13 * lines.length };
     });
     for (let it = 0; it < 6; it++) {
@@ -441,6 +484,7 @@ const WorldMap = (() => {
     // 수도 별·명소 그림, 전선 칼, 지부 깃발, 결전 표시 (봉인은 그리지 않는다)
     const off = zoom ? 13 : 10, labelY = {}; // 이름은 그림 줄 가운데에서 off 아래. 가장자리에서 그림 줄을 밀면 이름도 같이 민다
     const markBoxes = []; // 전체 보기: 그린 수도 별·명소 그림 상자 [x, y, w, h] (지역 이름이 피한다)
+    const pins = Game.capRumorPins ? Game.capRumorPins() : [];   // CR: 대장 소문 소재지 (지부·본거지가 없는 영지라 깃발 자리에 그린다)
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
       const X = sx(x), cy = sy(y);
@@ -464,7 +508,12 @@ const WorldMap = (() => {
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
       else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
-      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
+      else if (pins.includes(k)) drawPin(ctx, right + (zoom && !Game.provinceOpen(k) ? 10 : 2), Y + 3);
+      if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) {
+        const bm = markOf('boss');   // 보스 표식 그림 (G75): 아래 끝을 코드 점의 아래 끝(Y - top - 2)에 맞춰 그림 줄을 덮지 않게
+        if (bm) ctx.drawImage(bm, X - (bm.width >> 1), Math.max(1, Math.round(Y - top - 1) - bm.height));
+        else px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
+      }
     });
     // 출격 중인 용병단 (본부 → 목적지 → 본부)
     const home = homeProvince();
@@ -476,7 +525,7 @@ const WorldMap = (() => {
       if (mi.contract.province === home) p = 0.5;
       const x = sx(hx + (tx - hx) * p) + (i % 3) * 4 - 4, y = sy(hy + (ty - hy) * p) - 4 - (i % 2) * 3;
       const co = Game.company(mi.units[0].companyId);
-      if (co) ctx.drawImage(Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
+      if (co) ctx.drawImage((Sprites.flagArt && Sprites.flagArt(co.color, '#e8e4d8', 1, true)) || Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
     });
     // 지역 이름 (전체 보기), 지방 이름 (확대했을 때 모두, 아니면 마우스를 올린 곳·선택한 곳만)
     ctx.textAlign = 'center';
@@ -510,6 +559,7 @@ const WorldMap = (() => {
     const P = PROVINCES[k], o = Game.owner(k), lines = [`${P.name} — ${FACTIONS[o].name}`];
     const pass = (WORLD.passes || []).find((pz) => pz.province === k);
     if (pass) lines.push(`▲ ${pass.name}`);
+    if (Game.capRumorMapLines) Game.capRumorMapLines(k).forEach((t) => lines.push(t));   // CR: 대장 소문 (지방 칸과 같은 글)
     (P.landmarks || []).forEach((lk) => {
       const l = WORLD.landmarks[lk];
       if (!l || !Game.lmLines) return;

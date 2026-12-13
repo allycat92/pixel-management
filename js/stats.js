@@ -42,10 +42,17 @@ const Stats = (() => {
     GRACE_DAYS: 7,      // 패배 뒤 이 날수 동안은 주급 탈주·불만 탈주가 없고, 못 준 급료는 빚이 되지 않는다 (유예 주간)
     GRACE_EVERY: 14,    // 유예 주간은 이 날수에 한 번만 새로 열린다
     DEBT_WEEKS: 1,      // 전투 모드의 파산선: 빚이 주급 이만큼(주)을 넘을 때 (최소 300, 오늘의 선). 출격 중인 단원의 주급 한 번으로 파산하지 않게
-    // 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5·§8 — 첫 시험값, GPT D24 로 맞춘다):
+    // 최종 결전 사천왕 (paceRule >= 4 판, docs/plans/2026-12-05_final_battle_four_kings.md §5·§8 — GPT D24 K7 후보 채택, 12-05 대장·영웅 개편 뒤 재측정):
     // KINGS_LV 간부·정예·수장의 레벨 (봉인 준비 = 5개 단 평균 50 근처 기준), KING_K 자리별 간부 배율(선봉·맹장·주술·사냥꾼), ELITE_K 휘하 정예,
     // RAID_BOSS_K 토벌전 재앙 수장 (RAID_BOSS_HP 는 그 체력에만 더 곱함), RAID_KING_K 토벌전에 합류한 간부 (각개 전투 값에 곱)
-    KINGS_LV: 60, KING_K: [2.8, 1.5, 2.6, 3.0], ELITE_K: 1.5, RAID_BOSS_K: 4, RAID_BOSS_HP: 1, RAID_KING_K: 1.3,
+    KINGS_LV: 60, KING_K: [2.72, 1.85, 1.38, 2.50], ELITE_K: 1.13, RAID_BOSS_K: 3.45, RAID_BOSS_HP: 1, RAID_KING_K: 1.04,
+    // 밸런스 1차 (paceRule >= 8 판만 — Game.kingsKN(), docs/plans/2026-12-06_balance_pass1.md §4): 위 사천왕 값 가운데 덮어쓸 것.
+    // rule 8 판은 ★ 재기준(BM_ELV8) 으로 같은 레벨에서도 금화·장비가 얇아, 봉인 준비(네 단 평균 L49+) 결전 편성 25벌 × 12시드에서 위 값은
+    // 첫 결전 74% · 각개 전투 선봉 76 · 맹장 71 · 주술 88 · 사냥꾼 87% · 토벌전 합류 2명 17%. 자리를 고르게 (KING_K) 하고 합류 간부를 낮춰 (RAID_KING_K 1.04 → 0.7)
+    // 첫 결전 91% · 각개 전투 84/81/93/90 · 토벌전 합류 0명 100 · 1명 88 · 2명 46% (시안 §8.1 띠). 옛 판(rule 4–7)은 위 값 그대로.
+    // RAID_CAL: 토벌전 예상(겉 예상 = 봇이 읽는 값, 보고서의 R)의 R 에 곱하는 보정 (raidSpec 의 spec.calK, Stats.forecast). 겉 예상은 수장 + 예상 합류만 보고
+    // 각개 전투 위험을 모르므로 없으면 겉 「우세」(R 1.06+) 편성의 실제 첫 결전이 약 70%. 0.45 = 겉 R 약 2.4 를 우세로 — 봇 48판 첫 결전 89%
+    KINGS8: { KING_K: [3.9, 2.0, 1.65, 2.5], RAID_BOSS_K: 3.0, RAID_KING_K: 0.7, RAID_CAL: 0.45 },
     // 결전 무게 (paceRule >= 5 판의 세력 결전, 주인 12-05 — 첫 시험값): 적 편 특수 유닛 배율 CHAMP_K [3단 대장급, 4단 대장급], CHAMP_KH 영웅급,
     // CHAMP_ALLY 길드가 주도하지 못하는 결전(A 전·수도 결전은 S 전)에서 아군 쪽 같은 편성의 배율, CAP_K 수도 결전의 나머지 적·아군 병사 배율 (레벨은 KINGS_LV)
     // CHAMP_LV 길드가 주도하는 보통 결전(A 이상)의 적 레벨 바닥 [A, S] — 의뢰 ★ 로 정해지는 레벨은 그 무렵 길드보다 한참 낮다
@@ -190,6 +197,11 @@ const Stats = (() => {
     BM_TIME_HEAL: 0.6,  // killTime: 적의 치유를 이만큼 빼고 센다 (margin 의 rho 와 같은 0.6)
     BM_TOP_STEP: 3.5,   // 전투 모드(일반 의뢰) ★11~14 의 별 하나에 오르는 적 레벨 (BM_LATE_STEP 과 같으면 3단계 그대로)
     BM_LATE_OPEN: [150, 30],   // 재앙 없이 높은 별 열기 (S 등급일 때): [★11 이 열리는 날, 별 하나 더 열리는 간격(일)] — 150·180·210·240일에 ★11~14. 간격 0 = 끔 (3단계: ★10 에서 멈춤)
+    // 밸런스 1차 적 ★ 재기준 (paceRule >= 8 판의 전투 모드 일반 의뢰만 — Game.starTab(), plan 2026-12-04 §4 「★10+ = 최상급 5인 파티 기준선」):
+    // ★8..14 의 적 레벨 (옛 15·18·22·25·29·32·36). ★10 = 40 은 최상급이 다 찬 5인 파티(L20–30)에게 백중–우세, ★14 = 64 는 L35 단에 우세·L45 단에 압도.
+    // 봇 rule 8 판 가장 센 용병단의 실측 백중(R 1.0) 레벨은 L15 → 27 · L25 → 56 · L35 → 67 · L45 → 82. 더 세게(★10 46–55, ★14 72–74) 하면
+    // 손실·부상으로 금화가 D250 에 1/3 로 줄고 48판 중 파산·미종료·멸망이 6–9판 (옛 표 1판) 이라 이 값 (48판 중 다른 세력 제패 3). 옛 판은 ELV_BM 그대로 (null = 옛 표)
+    BM_ELV8: [22, 30, 40, 46, 52, 58, 64],
     BM_CAP_AHEAD: 4,    // 전투 모드의 별 상한: 길드 등급 + 이 값 (오늘은 +2. 재앙 뒤에는 LATE_MAX_LEVEL 까지) — 상한 안에 벅찬 의뢰가 들게 (검증 3번)
   };
   // 능력치 공식의 계수
@@ -228,9 +240,90 @@ const Stats = (() => {
     const { REF: r, ARCH: a, RANK: k, ...rest } = STAT_KNOBS;
     merge(KN, rest); merge(REF, r); merge(ARCH, a); merge(RANK, k);
   }
+  // MOR: 전투 사기 게이지 손잡이 (docs/plans/2026-12-09_morale.md 「구현 순서」 2). KN 밖에 둔다 — 전투 기록의 tab(js/battle.js tablesDigest)이 KN 을 읽으므로
+  // MOR_ON=0 판의 기록이 바이트 그대로 남게. 사기 규칙을 쓴 전투(spec.mr)의 tab 에만 이 표가 섞인다.
+  // 덮어쓰기: 스크립트 앞머리 var MOR_KNOBS = { ON: 1, FALL: 70 } (bot.js SIM_MOR_KNOBS, "MOR_" 앞글자·{"on":1} 도 받는다).
+  // ON 이 켜져 있어야 새 편성(spec)에 mr: 1 이 붙고 사기 규칙으로 싸운다. 꺼져 있으면 아무 데서도 이 표를 읽지 않는다 (옛 규칙·옛 md5 그대로).
+  // 기본 켬 (주인 12-10): 10단계(465b6c4)에서 켰다가 12-10 검토로 되돌렸고, 대장 쓰러짐 고침·GPT Q119 실플레이 검수·글 고침(Q119) 뒤 주인 답으로 켬.
+  //  {"on":0} (bot.js SIM_MOR_KNOBS, 브라우저 window.MOR_KNOBS = { ON: 0 }) = 옛 규칙·옛 md5
+  const MOR = {
+    ON: 1,              // MOR: 1 = 새 편성에 spec.mr = 1 (기본 켬 — 주인 12-10). 0 = 옛 규칙 (후퇴·무리 패주 — 옛 md5 그대로)
+    START: 60,          // 두 편의 시작 사기 (0~100)
+    G0: 1,              // 우리 시작값의 관리 항목(의욕·결속·지휘)을 쓸지 (0 = 모두 끔)
+    G0_CLAMP: [55, 66], // 우리 시작값 묶음
+    G0_MOR: [65, 0.1, 3],      // 의욕 항목: (출전 단원 평균 의욕 − 65) × 0.1, ±3
+    G0_COH: [40, 0.05, 2],     // 결속 항목: (결속도 − 40) × 0.05, ±2
+    G0_CMD: 3,          // 오스윈의 특성 「지휘」
+    FOE_HERO: 3,        // 적 시작값: 이름 있는 영웅·장군·챔피언이 이끌면 + (한 번만)
+    FALL: 115,          // 한 명이 쓰러지면 그 편이 잃는 값 = FALL × 무게 ÷ N × 처치 가중 × 손실 배율 (9단계 맞춤: 첫 값 75)
+    FOE_N: 1.35,        // 적 편 N 무게: 적의 N 에 곱한다 (적 한 명 쓰러짐의 몫 = FALL × 무게 ÷ (N × FOE_N)) (9단계 맞춤: 첫 값 1 → 1.2, 12-10 대장 규칙으로 우리 편이 버티는 만큼 1.35 — 같은 편성 백중 패배율을 옛 규칙 ±3 안으로)
+    GAIN: 0.25,         // 상대 편이 얻는 값 = 잃은 값 × GAIN × 이득 배율 (9단계 맞춤: 첫 값 0.35)
+    W_SUPPORT: 0.5,     // 무게: 신병(수습)·지원군·마을 병사 (단원·외부 용병단·적은 1, 소환수·겁 없는 유닛 0)
+    KILLW: 0.15, KILLW_MAX: 5,   // 처치 가중 1 + KILLW × min(K, KILLW_MAX)
+    SLAYER: 2.5, SLAYER_MIN: 2,  // 학살자: 처치 K_v ≥ SLAYER_MIN 인 유닛이 쓰러지면 그 편 − / 쓰러뜨린 편 + SLAYER × min(K_v, KILLW_MAX)
+    CAPT: [6, 3],       // 본대 대장(★) 쓰러짐: 우리 −, 상대 + (9단계 맞춤: 첫 값 12/5)
+    CAPT2: [3, 2],      // 다른 용병단(무리) 대장 (9단계 맞춤: 첫 값 6/3)
+    CAPT_AIDE: 0,       // 부관(또는 지휘를 잇는 사람)이 서 있으면 대장 충격 × (주인 12-10 「대장이 죽는 걸 결정적이지 않게 — 부관도 그래서 넣었다」: 첫 값 0.5 → 0)
+    // 대장 쓰러짐을 결정적이지 않게 (주인 12-10). 아래 넷은 우리 편만 — 적 대장 쓰러짐(CAPT·CAPT2)은 그대로 (구간 맞춤을 흔들지 않게). 0·1 이면 그 규칙 없음 (12-10 앞 규칙).
+    //  CAPT_AIDE 만 두 편 같다 — 적에 부관이 서는 판은 배신한 용병단뿐
+    CAPT_US: 0.67,      // 우리 대장 충격 × — 부관도 지휘를 이을 사람도 없을 때 (본대 6/3 → 4/2, 다른 용병단 3/2 → 2/1.3)
+    AIDE_FALL: 0.5,     // 부관·지휘를 이을 사람이 서 있으면 우리 대장 자신의 쓰러짐 손실 × (그때 대장은 보통 단원 한 명 몫의 절반만 — 승계자가 같은 틱에 쓰러지면 나머지를 마저 치른다)
+    RALLY: [15, 3, 0],  // 부관이 우리 본대의 지휘를 이으면: 이은 사람이 서 있는 동안 우리 사기가 [0] 아래로 [1]초까지 내려가지 않는다 (영웅의 발라드와 같은 바닥) · [2] 1 이면 그 값보다 낮을 때 그 값까지 올림 (대열을 추스름).
+                        //  [0] 0 = 없음. 12-10 검토: 올림([2])은 끔 — 시드 201–224 에서 이미 진 판만 늘렸고(0 에서 올린 판 12/12 패배) 대장 지표도 낫지 않았다
+    ACT: 1,             // 대리 지휘: 우리 직속·외부 용병단의 신병 아닌 단원이 하나라도 서 있으면 지휘자로 친다 (질서 있는 후퇴·외톨이 물러남). 0 = 대장·부관·지휘를 이은 사람만
+    AUX: 1,             // 우리 지원군·마을 병사의 무게(합)가 우리 용병단 몫(단원·신병 무게 합)의 AUX 배를 넘으면, 그들이 쓰러질 때 손실을 그 비율로 줄인다 (N 의 몫은 그대로).
+                        //  1인 본대 + 신병 2 + 지원군 10명 판에서 지원군만 쓰러져도 대장이 물러나던 일 (0 = 없음 — 12-10 앞)
+    LOYAL_MAX: 3,       // 의리 특성 단원 한 명마다 대장 충격 −1 (최대)
+    REVIVE: 0.5, DAWN: 4,        // 되살리기: 잃은 값의 절반을 돌려받음. 새벽의 부활로 2명 이상 일어나면 + 더
+    FEARLESS: 6,        // 겁 없는 무리가 머릿수 규칙으로 무너지면 상대 편 +
+    FL_W: 1,            // (12-10 검토, 0 = 없음) 겁 없는 유닛(보스 빼고 — 언데드·슬라임)이 쓰러질 때 상대 편 이득만의 무게 (12-10 검토: 그들을 쓰러뜨려도 우리 사기가 오르지 않아 언데드·보스전이 어려웠다).
+                        //  이득 = FALL × FL_W ÷ (그 편 N × 적 N 무게 + FL_W × 겁 없는 유닛 수) × 처치 가중 × GAIN — 그 편 저장고는 그대로 (겁 없는 유닛은 사기가 없다)
+    BOSS: 25,           // 보스가 쓰러지면 상대 편 +, 보스 편(겁 없지 않은 유닛) −
+    BETRAY: [15, 8],    // 배신: 우리 −, 적 +
+    LONE: 50, LONE_MIN: 2, LONE_LOSS: 3,   // 외톨이: LONE_MIN 명 이상으로 시작한 무리에 1명만 남으면 물러난다 (그 편 사기 LONE 이상이면 끝까지), 그 편 − (12-10 검토: 첫 값 3 →
+                                           //  2 — 단원 2명 편이 마지막 한 명까지 싸우다 대참패가 되던 일, PROBE 같은 편성 2~3인 단원 전멸 62 → 5, 옛 규칙 2)
+    MIX_HEADS: 1,       // 섞인 무리(보스 + 사람 호위)의 머릿수 규칙을 옛 규칙처럼 무리 전체 머릿수(쓰러진 수)로 셀지 (12-10 검토: 0 이면 겁 없는 몫만 — 보스전이 어려웠다)
+    LONE_REAL: 1,       // (12-10 검토) 외톨이의 「1명만 남음」을 신병을 빼고 셀지 (1 = 단원 하나와 신병들이 남아도 외톨이 — js/morale.js tick)
+    WAVER: 20,          // 「흔들림」 (알림·글자색만, 능력치 벌칙 없음)
+    HOLD: 0.5,          // 사기 0 에서 버티는 시간(초) — 그 사이에 얻으면 버텨 낸다
+    MAX: 100,
+    // 기술·특성 (계획서 표의 첫 값)
+    VET: 0.85,          // 노병 대장 「노병의 관록」: 서 있는 동안 우리 편 손실 ×
+    UNDYING: [8, 10],   // 「서른 번의 전쟁」: 쓸 때 +, 그동안 바닥
+    MARCH: [1, 2, 3],   // 「행군가」: + 값, 주기(초), 최근 쓰러짐 없음(초) — 출발값까지만
+    BALLAD: [15, 2, 5], // 「영웅의 발라드」: +, 쓰러진 아군 1명마다 +, 그동안 바닥
+    SHOUT: { warlord: 12, crusader: 10 },   // 정복자의 함성·성전의 함성: 적 사기 − (×각성)
+    WARLORD: [2, 3, 5], // 「군세 통솔」: 그의 처치는 K + 2, 처음 5처치까지 처치마다 적 사기 −3
+    PLUNDER: 1,         // 「약탈의 밤」 동안의 처치는 K + 1
+    ZEAL: 2,            // 성전사 「성전의 기세」·이반 「전쟁 함성」: 처치마다 우리 +
+    OATH: 1.25,         // 성전 기사 대장 「성전의 맹세」: 서 있는 동안 우리 편 이득 ×
+    BERSERK: 25,        // 광전사: 우리 사기가 이 값 이하일 때 그의 처치는 온전한 값(GAIN 1)을 준다
+    STAND: 0.85,        // 그롬 「끝까지 선다」: 서 있는 동안 우리 손실 ×
+    CAPTAIN_CALL: 0.9,  // 마리솔 「선장의 호령」: 서 있는 동안 우리 손실 ×
+    CRY: [2, 6],        // 사기형 외침: 쓸 때마다 +, 쓰는 사람마다 전투당 상한
+    BOSS_AWE: [1, 5, 8],         // 보스가 서 있는 동안 우리 − 값 / 주기(초) / 전투당 상한
+    BOSS_HIT: [2, 2],   // 보스 특기가 우리 n명 이상을 맞히면 −
+    ROAR: 1,            // 큰 몬스터 포효가 맞히면 −
+    FEAR_RES_MAX: 0.6,  // 공포 저항 (서 있는 아군 평균 기절 저항) 상한
+    TRAIT: { coward: [0.04, 0], gloomy: [0.03, 0], brave: [-0.04, 0], cheerful: [0, 0.04] },   // [손실 +, 이득 +] (서 있는 유닛 1명마다)
+    TRAIT_CAP: 0.15,    // 한 편 특성 몫 ±
+    LOSS_MIN: 0.6,      // 편 손실 배율(기술 × 특성)의 바닥 — 노병·그롬·마리솔·용맹이 겹쳐도 ×0.6 아래로 내려가지 않는다 (D38)
+    COWARD: [20, 1],    // 겁쟁이: 편 사기 ≤ 이 값이면 1초 경고 뒤 혼자 달아남 (용병단마다 1명)
+    NOTE: [6, 1.5],     // 알림 줄: 변화가 이 값 이상이거나 20·0 을 넘을 때, 편마다 이 초에 한 줄까지
+    MLOG: 8,            // 기록(rec.mlog)에 남기는 가장 큰 변화 수
+  };
+  if (typeof MOR_KNOBS !== 'undefined' && MOR_KNOBS) {
+    const o = {};
+    Object.keys(MOR_KNOBS).forEach((k) => { o[k === 'on' ? 'ON' : k.replace(/^MOR_/, '')] = MOR_KNOBS[k]; });
+    if (o.ON === true) o.ON = 1;
+    if (o.ON === false) o.ON = 0;
+    merge(MOR, o);
+  }
   const ELV = ELV0.map((v, i) => (i <= 7 ? v : ELV0[7] + (i - 7) * KN.LATE_STEP) + (i ? KN.ELV_SHIFT : 0));
   // 전투 모드의 별 → 적 레벨: ★8~10 은 BM_LATE_STEP, ★11~14 는 BM_TOP_STEP 씩 (둘이 같으면 3단계의 표 그대로)
   const ELV_BM = ELV0.map((v, i) => (i <= 7 ? v : ELV0[7] + Math.round(Math.min(i - 7, 3) * KN.BM_LATE_STEP + Math.max(0, i - 10) * KN.BM_TOP_STEP)) + (i ? KN.ELV_SHIFT : 0));
+  // 밸런스 1차 (paceRule >= 8 판, BM_ELV8): ★1~7 은 ELV_BM 그대로, ★8~14 는 표 값 (null 이면 없음 — 옛 표)
+  const ELV_BM8 = KN.BM_ELV8 ? ELV_BM.map((v, i) => (i <= 7 ? v : (KN.BM_ELV8[i - 8] != null ? KN.BM_ELV8[i - 8] + KN.ELV_SHIFT : v))) : null;
 
   // ───────── 시드 난수 (전투와 같은 mulberry32) ─────────
   function rng(seed) {
@@ -283,7 +376,7 @@ const Stats = (() => {
     let t = 1;
     if (Game.hasTrait(m, 'brave')) t *= 1.1;
     if (Game.hasTrait(m, 'coward')) t *= 0.9;
-    if (m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])) t *= Game.traitFx(m, 'cat', type);
+    if (Game.hasFx(m)) t *= Game.traitFx(m, 'cat', type);
     if (m.trait === 'berserker') t *= 1.25;
     if (m.trait === 'arcane') t *= type === 'magic' ? 1.35 : 1.1;
     if (m.trait === 'royalguard' && ['defense', 'warDefense', 'battle'].includes(type)) t *= 1.2;
@@ -320,7 +413,7 @@ const Stats = (() => {
     let mul = p.trait * p.morale * p.fatigue * p.bond * p.lead * p.apt;
     if (KN.COND_EXP !== 1) mul = Math.pow(mul, KN.COND_EXP);
     // 범용 특성(유닛 개성화 v2)의 체력·공격·방어 배율 — 새 특성이 없는 대원은 모두 1
-    const fx = m.trait2 || (m.trait && typeof UNIT_RULES !== 'undefined' && UNIT_RULES.fx[m.trait])
+    const fx = Game.hasFx(m)
       ? { hp: Game.traitFx(m, 'hp'), atk: Game.traitFx(m, 'atk'), def: Game.traitFx(m, 'def') } : null;
     if (fx) return { hp: Math.round(r.hp * mul * fx.hp), atk: +(r.atk * mul * p.aid * fx.atk).toFixed(1), def: +(r.def * fx.def).toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
     return { hp: Math.round(r.hp * mul), atk: +(r.atk * mul * p.aid).toFixed(1), def: +r.def.toFixed(1), mul: +mul.toFixed(3), parts: p, raw: r };
@@ -358,7 +451,7 @@ const Stats = (() => {
     // 이름만 그림 틀을 따른다 (고룡 이그니스·마왕 베르녹스는 brute 라 숨결을 멀리서 쏘지 않는다)
     const basic = arch === 'caster' ? SK.shot('공격', shot, 1, 70, 1.4) : SK.melee('공격', 1, 1.0, { range: u.bigMon ? 16 : 11 });
     if (u.boss) return [basic, arch === 'caster' ? SK.shot('파멸의 숨결', shot === 'fire' ? 'fire' : 'curse', 1.6, 70, 7, { aoe: 26, stun: 0.6 })
-      : SK.melee(tpl === 'drake' ? '화염 숨결' : tpl === 'demon' ? '마왕의 강타' : '대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
+      : SK.melee(tpl === 'drake' ? '화염 숨결' : tpl === 'demon' ? '마왕의 강타' : tpl === 'serpent' ? '해일 휘감기' : '대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
     if (u.bigMon) return [basic, SK.melee('포효', 1.1, 9, { aoe: 20, stun: 0.4, range: 16 })];
     if (u.mon === '거대 거미') return [basic, SK.shot('거미줄 뿜기', 'web', 0.4, 70, 8, { slow: 2.5 })];
     return [basic];
@@ -368,13 +461,14 @@ const Stats = (() => {
   const nominalReq = (q) => 24 * Math.pow(1.4, q.level - 1) * 1.175 * (q.boss ? 1.3 : 1);
   // 의뢰 → 적 레벨과 배율: ★ 이 레벨을 정하고, 요구 전투력의 나머지(±10% 굴림, 규모, 적대 영토 ×1.2, 결전 ×1.05)가 k 로 간다.
   // bm: 전투 모드 (일반 의뢰만: ★8+ 의 레벨 간격 BM_LATE_STEP, ★1~3 배율 BM_LOW_K)
-  function scale(q, effReq, bm) {
+  // tab: 전투 모드 일반 의뢰의 별 → 적 레벨 표 (없으면 ELV_BM — rule 8 판은 Game.starTab() 이 ELV_BM8 을 준다)
+  function scale(q, effReq, bm, tab) {
     const req = effReq || q.req;
     const base = clampN(q.final ? req / KN.FINAL_REQ : req / nominalReq(q), 0.7, 1.6);
     const star = q.final ? 14 : clampN(q.level, 1, 14);
     // 전투 모드의 별 표는 일반 의뢰에만: 특별한 의뢰(이야기·보스·결전·최종)의 별은 등급·지방이 정하므로 옛 표 그대로 둔다
     const normal = bm && kindOf(q) === 'normal';
-    const lv = Math.max(1, (normal ? ELV_BM : ELV)[star]);
+    const lv = Math.max(1, (normal ? tab || ELV_BM : ELV)[star]);
     const low = normal ? (KN.BM_LOW_K[star] || 1) : bm && q.final ? KN.BM_FINAL_K : 1;
     return { lv, k: base * KN.ENEMY_K * (KN.KIND_K[kindOf(q)] || 1) * low, kraw: base };
   }
@@ -564,6 +658,7 @@ const Stats = (() => {
       const boss = spec.kind === 'boss', B = KN.BM_CAL_BOSS;
       cal *= Math.pow(KN.BM_CAL_ARCH[(lead && lead.arch) || 'soldier'] || 1, boss ? B.arch : 1);
       cal *= KN.BM_CAL_SPECIAL[spec.kind] || 1;
+      if (spec.calK) cal *= spec.calK;   // 편성이 들고 오는 보정 (rule 8 토벌전 — Game.kingsKN().RAID_CAL)
       const n = spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').reduce((a, g) => a + g.units.filter((u) => !u.recruit).length, 0);
       cal *= KN.BM_CAL_HEADS[Math.min(n, KN.BM_CAL_HEADS.length - 1)] || 1;
       const lvs = spec.groups.filter((g) => g.kind === 'own' || g.kind === 'ext').flatMap((g) => g.units.filter((u) => !u.recruit).map((u) => u.level || g.level || 1));
@@ -630,6 +725,6 @@ const Stats = (() => {
     return tot ? clampN(gone / tot, 0, 1) : 0;
   }
 
-  return { KN, KNOBS, REF, ARCH, RANK, ELV, ELV_BM, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
+  return { KN, KNOBS, MOR, REF, ARCH, RANK, ELV, ELV_BM, ELV_BM8, ARMOR_DEF, BAND_NAMES, rng, mix, raw, parts, sheet, aptOf, aidOf, armorDef, ref, enemy, generic,
     kindOf, nominalReq, scale, ruleOf, margin, strength, killTime, timeRisk, foeKind, bandOf, forecast, leadStyle, leadCal, roleCal, passiveCal, ultValue, ultCal, oursOf, judge, monsterSkills, foeShare };
 })();

@@ -42,11 +42,13 @@ function assignment(input) {
 }
 function knobValue(v) {
   if (v.startsWith('{') || v.startsWith('[')) return JSON.parse(v);
-  return v && !isNaN(+v) ? +v : v === 'true' ? true : v === 'false' ? false : v;
+  return v && !isNaN(+v) ? +v : v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : v;
 }
 const valueType = (v) => v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
 function validateValue(expected, value, key) {
   const type = valueType(expected);
+  // null 은 표·묶음 손잡이를 끈다 (BM_ELV8=null, KINGS8=null → 옛 값)
+  if (value === null && key && (type === 'object' || type === 'array')) return;
   if (valueType(value) !== type || (type === 'number' && !Number.isFinite(value))) {
     throw new Error(`invalid knob ${key || 'STAT_KNOBS'}: expected ${type === 'number' ? 'finite number' : type}`);
   }

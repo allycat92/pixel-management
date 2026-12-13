@@ -142,9 +142,15 @@ def request_for(sid):
     return {}
 
 
+def block_order(names):
+    """붙인 칸 묶음의 줄 순서: 이동 칸 run → walk, 그 다음 tools/art/add_loop.py 가 붙인 동작 칸(sheet.loops)을 이름 순으로."""
+    return [g for g in GAITS if g in names] + sorted(n for n in names if n not in GAITS)
+
+
 def layout(meta):
-    """→ (붙어 있는 이동 칸 이름들 (시트에 놓인 순서), 기본 칸 수). add_gait 가 붙인 칸은 언제나 frames 의 끝에 차례로 있다."""
-    recs = meta.get('gaits') or {}
+    """→ (붙어 있는 칸 묶음 이름들 (시트에 놓인 순서), 기본 칸 수). add_gait 가 붙인 이동 칸과 add_loop.py 가 붙인 동작 칸(sheet.loops)은
+    언제나 frames 의 끝에 차례로 있다."""
+    recs = {**(meta.get('gaits') or {}), **(meta.get('loops') or {})}
     attached = sorted((g for g in recs if g in meta['anims']), key=lambda g: meta['anims'][g]['from'])
     base_n = min((meta['anims'][g]['from'] for g in attached), default=len(meta['frames']))
     pos = base_n
@@ -1005,7 +1011,7 @@ def attach(sid, man, gait, rec, a):
     cells, ms, stride, _ = gait_blocks(sid, entry, img, gait, rec, a.aseprite_bin)
     blocks = existing_blocks(entry, img)
     blocks[gait] = (cells, ms)
-    blocks = {g: blocks[g] for g in GAITS if g in blocks}   # 줄의 순서는 언제나 run → walk: 붙인 순서와 상관없이 같은 결과
+    blocks = {g: blocks[g] for g in block_order(blocks)}   # 줄의 순서는 언제나 run → walk → 동작 칸(add_loop): 붙인 순서와 상관없이 같은 결과
     sheet, new = rebuild(entry, img, blocks)
     nm = new['sheet']
     nm[gait + 'Stride'] = stride

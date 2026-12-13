@@ -59,6 +59,7 @@ except ImportError:  # pragma: no cover
     sys.exit(2)
 
 KEY = (255, 0, 255)
+KEY_HEX = "#FF00FF"   # a request may name another flat background ('bg': standee.json merc templates use #00FF00, their hair keys are magenta)
 SPOT_TOL = 40.0     # tools/art/sheets.py SPOT_TOL: pixels this close to a declared spot colour are kept at game size
 W, H = 1536, 1024
 MIN_DIST = 150.0
@@ -72,7 +73,15 @@ def pixels(im):
 
 
 def dist(c):
-    return math.sqrt((255 - c[0]) ** 2 + c[1] ** 2 + (255 - c[2]) ** 2)
+    return math.sqrt((KEY[0] - c[0]) ** 2 + (KEY[1] - c[1]) ** 2 + (KEY[2] - c[2]) ** 2)
+
+
+def set_key(hexv):
+    """use another flat background colour (request 'bg') for every check of this run"""
+    global KEY, KEY_HEX
+    h = hexv.lstrip("#")
+    KEY = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    KEY_HEX = "#" + h.upper()
 
 
 def load_rgb(path, errors):
@@ -82,8 +91,8 @@ def load_rgb(path, errors):
         rgba = im.convert("RGBA")
         lo = rgba.getchannel("A").getextrema()[0]
         if lo < 255:
-            errors.append("transparent pixels found: the background must be flat opaque #FF00FF "
-                          "(fill the bottom 'Background' layer with #FF00FF)")
+            errors.append(f"transparent pixels found: the background must be flat opaque {KEY_HEX} "
+                          f"(fill the bottom 'Background' layer with {KEY_HEX})")
     return im.convert("RGB")
 
 
@@ -132,14 +141,17 @@ def trapped_key_pixels(rgb):
 
 
 def request_item(png):
-    """The art/requests/phase3.json entry for this file name (layout, cell, scale, spots), or {}."""
+    """The art/requests/phase3.json (or standee.json - static one-pose standees, `node tools/art/requests.js --standee`) entry for
+    this file name (layout, cell, scale, spots), or {}."""
     here = os.path.dirname(os.path.abspath(__file__))
-    try:
-        import json
-        with open(os.path.join(here, "..", "..", "art", "requests", "phase3.json"), encoding="utf-8") as f:
-            items = json.load(f).get("items", [])
-    except (OSError, ValueError):
-        return {}
+    import json
+    items = []
+    for name in ("phase3.json", "standee.json"):
+        try:
+            with open(os.path.join(here, "..", "..", "art", "requests", name), encoding="utf-8") as f:
+                items += json.load(f).get("items", [])
+        except (OSError, ValueError):
+            pass
     name = os.path.basename(png)
     for it in items:
         if it.get("file") == name:
@@ -467,32 +479,34 @@ def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams
         warns.append(f"PNG mode is {mode}, not RGB: an indexed PNG can import into Aseprite with a scrambled palette - save as RGB")
     rgb = load_rgb(path, errors)
     if layout == "1x1":
-        # idle check (one pose before the full sheet): a quadrant of a 2x2 sheet or one slot of a 1x4 strip
-        if rgb.size not in ((768, 512), (384, 1024)):
-            errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected 768x512 (2x2 sheets) or 384x1024 (1x4 sheets) for an idle check")
+        # idle check (one pose before the full sheet): a quadrant of a 2x2 sheet or one slot of a 1x4 strip;
+        # or a static one-pose standee (art/requests/standee.json: npc / merc template / region boss): 1024x1024, soles on y=870
+        if rgb.size not in ((768, 512), (384, 1024), (1024, 1024)):
+            errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected 1024x1024 (static one-pose standee), 768x512 (2x2 sheets) "
+                          "or 384x1024 (1x4 sheets) for an idle check")
     elif rgb.size != canvas(layout):
         errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected {canvas(layout)[0]}x{canvas(layout)[1]}")
     colors = rgb.getcolors(maxcolors=1 << 24) or []
     key_count = sum(n for n, c in colors if c == KEY)
     total = rgb.size[0] * rgb.size[1]
     fig = [(n, c) for n, c in colors if c != KEY]
-    info.append(f"background #FF00FF: {100.0 * key_count / total:.1f}% of the canvas")
+    info.append(f"background {KEY_HEX}: {100.0 * key_count / total:.1f}% of the canvas")
     if key_count < total * 0.4:
-        errors.append("less than 40% of the canvas is exact #FF00FF: is the background flat magenta?")
+        errors.append(f"less than 40% of the canvas is exact {KEY_HEX}: is the background flat {KEY_HEX}?")
     info.append(f"figure colours: {len(fig)}")
     if len(fig) > 96:
         warns.append(f"{len(fig)} figure colours: aim for ~40 with hard pixel edges (no anti-aliasing / soft blending)")
     near = [(dist(c), n, c) for n, c in fig if dist(c) < REC_DIST]
     bad = [t for t in near if t[0] < MIN_DIST]
     mind = min((dist(c) for n, c in fig), default=999.0)
-    info.append(f"closest figure colour to #FF00FF: distance {mind:.1f} (rule >= {MIN_DIST:.0f}, recommended >= {REC_DIST:.0f})")
+    info.append(f"closest figure colour to {KEY_HEX}: distance {mind:.1f} (rule >= {MIN_DIST:.0f}, recommended >= {REC_DIST:.0f})")
     if bad:
         n_px = sum(t[1] for t in bad)
         worst = sorted(bad)[:5]
-        errors.append(f"{len(bad)} figure colours ({n_px} px) are within {MIN_DIST:.0f} of #FF00FF and will be erased: "
+        errors.append(f"{len(bad)} figure colours ({n_px} px) are within {MIN_DIST:.0f} of {KEY_HEX} and will be erased: "
                       + ", ".join("#%02x%02x%02x(d=%.0f,%dpx)" % (c[0], c[1], c[2], d, n) for d, n, c in worst))
     elif near:
-        warns.append(f"{len(near)} figure colours are between {MIN_DIST:.0f} and {REC_DIST:.0f} from #FF00FF (allowed, but keep >= {REC_DIST:.0f})")
+        warns.append(f"{len(near)} figure colours are between {MIN_DIST:.0f} and {REC_DIST:.0f} from {KEY_HEX} (allowed, but keep >= {REC_DIST:.0f})")
 
     if layout != "1x1" and rgb.size != canvas(layout):
         return errors, warns, info
@@ -642,7 +656,7 @@ def compare_aseprite(src, exe, png, errors, info):
         if exp.mode in ("RGBA", "LA", "P"):
             a = exp.convert("RGBA").getchannel("A").getextrema()[0]
             if a < 255:
-                errors.append(".aseprite export has transparent pixels: fill an opaque #FF00FF 'Background' layer")
+                errors.append(f".aseprite export has transparent pixels: fill an opaque {KEY_HEX} 'Background' layer")
         exp = exp.convert("RGB")
         got = Image.open(png).convert("RGB")
         if exp.size != got.size:
@@ -845,11 +859,13 @@ def main():
         req = request_item(m_idle.group(1) + ".png") or request_item("sheet_monster_" + m_idle.group(1) + ".png")
         a.layout = a.layout or "1x1"
     if a.layout is None:
-        if req.get("layout") in ("1x4", "2x2"):
-            a.layout, src_note = req["layout"], " from phase3.json"
+        if req.get("layout") in ("1x4", "2x2", "1x1"):
+            a.layout, src_note = req["layout"], " from " + ("standee.json" if req.get("standee") else "phase3.json")
         else:
             with Image.open(a.png) as im0:
                 a.layout = "1x8" if im0.size == canvas("1x8") else "1x4"
+    if req.get("bg"):
+        set_key(req["bg"])
     cell = a.cell or req.get("cell") or 96
     scale = req.get("scale") or 0.1654
     if flight and a.layout not in ("1x4", "1x8"):

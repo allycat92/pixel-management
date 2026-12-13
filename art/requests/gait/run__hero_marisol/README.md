@@ -1,5 +1,8 @@
 # 마리솔 — 닻을 잃은 해적 선장 (해적 선장) 이동 (3D 마네킹) · `sheet/hero/marisol` → `gait/sheet_hero_marisol_run`
 
+> **쓰지 않는다 (주인 12-05 「당연히 화약무기」)**: 마리솔은 권총(쌍권총)·대포만, **활 없음** — 11-26 의 「활은 등에 멘 소품」 철회. 아래 글·가이드·표의 활(먼 손에 든 활, 등의 화살통, 권총집에 꽂힌 권총)은 옛 활 시트에서 잰 것이라 이 요청으로 그리지 않는다. 전투 시트를 권총으로 다시 그려 등록한 뒤 `tools/mannequin3d/specs/carry3d.json` 의 `marisol` 을 다시 재고(`hold` 줄을 지움) `gait_requests.py --write sheet/hero/marisol --guides 3d --force` 로 새로 만든다 (그 전에는 request.py 가 hold 로 거절한다).
+
+
 **상태: 요청 (2026-11-28, 클라우드 — `python3 tools/art/gait_requests.py --write sheet/hero/marisol --guides 3d` 로 만듦; 3D 마네킹 시범).** **그림: GPT** (주인 2026-11-28: 다시 바꾸라고 할 때까지 그림은 GPT — 이름은 `tools/mannequin3d/specs/carry3d.json` 의 `painter` 한 곳). GPT 가 이 README 하나와 아래 그림만으로 끝낼 수 있게 적었다. 규칙 충돌 시 `art/requests/gpt_handoff_notes.md` 「Rules changed」가 우선.
 
 **왜**: "가상의 3D 마네킹 → 동작 → 스프라이트 띠 → 그 위에 캐릭터를 덧그린다" (주인 2026-11-28). 무기 손목은 아래팔 기준 0~120도 안(위·아래 상관없음), 겹침은 가까운 쪽이 위에 그려지면 괜찮다, 바닥 아래로 내려간 소품은 그릴 때 손본다, 견본은 기준선일 뿐, 캐릭터마다 자기 움직임 개성, 색만 바꾼 자산은 없다, 그림 판정은 주인이 직접 한다.

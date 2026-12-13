@@ -2,9 +2,9 @@
 // 엔딩 시험 장치 (대륙 에르덴 — 하나뿐인 세계) (M5, migration.md §5 Conquest and total war · §7.6): 봇(tools/sim/bot.js run)을 돌리며 세계를 억지로 손봐
 // 엔딩과 M4 뒷정리 규칙이 끝까지 닿는지 본다. 기본 봇으로는 잘 오지 않는 갈래(제패·전면전·해방·패권의 시대)를 여기서 확인한다.
 //   node tools/sim/endings.js [runs=8] [days=365] [scenario …]
-//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, darkness, deferred-break, church-rebels, clans-gate, salvation,
+//   시나리오: conquest-ally, conquest-neutral, totalwar, totalwar-other, totalwar-calamity, totalwar-early, totalwar-fixed, darkness, deferred-break, church-rebels, clans-gate, salvation,
 //             tiebreak, tiebreak-conquest, tiebreak-rules, tiebreak-paths, tiebreak-trigger, tiebreak-reload, scourge-cap, slain-news, landmarks,
-//             landmark-stale, near-board, history, annihilation (기본: 전부)
+//             landmark-stale, near-board, history, hero-ch3, annihilation, annih-reload, kings-final (기본: 전부)
 //   tiebreak-rules·tiebreak-paths (M6 주인 결정 2026-12-02 5·6, docs/agents/tasks/M6-whisper-owner-followup.md) 도 고정 굴림: 결판 규칙
 //   (상관없는 봉인 붕괴는 결판이 아님 · 뒤의 유효 결과 · 같은 날 기록 · 용의 맹약 · 이미 돌던 반란 · 대동맹 정전 · 구원 엔딩) 과 길드의 세 갈래 (적대·편승·방관)
 //   scourge-cap·slain-news 는 봇 판이 아닌 고정 굴림 재현이라 판 수와 상관없이 한 번 돈다 (docs/agents/tasks/M4-M5-erden-maintenance.md)
@@ -21,6 +21,27 @@
 //   seal-wait (후반 성장 개편 §3.3, 스위치와 상관없이 새 규칙 판으로) 고정 굴림: 승급 심사(하루 한 칸·내려가지 않음·대기 일지 한 번)와 큰 봉인 준비
 //     (준비 전 몰림은 버팀 s.sealWait · 같은 날 둘째 봉인 · 저장 왕복 · 봉인의 속삭임 판정 미룸 · 준비되면 그날 깨짐 · 날짜 뒷문 · 두 번 깨지지 않음).
 //     새 규칙 판에서 세계를 손보는 다른 시나리오는 「길드 준비됨」으로 시작한다 (sealFixture)
+//   annih-reload (GPT D24 C 선행 FIX) 고정 굴림: 섬멸전 도중 저장·불러오기 뒤에도 현재 기록(s.annih)과 이력(s.annihs)이 한 객체라 멸망이 이력에 남는지,
+//     이미 갈라진 채 저장된 판은 불러올 때 현재 기록으로 이력 칸을 잇는지 (tools/sim/measure/d24-annih-reload.cjs 를 옮김, 스위치와 상관없이 paceRule 5 판으로)
+//   kings-final (최종 결전 사천왕, 시안 2026-12-05 §9) 고정 굴림: 시험판 결전 직전 저장(playtest/near_final.json)을 전투 엔진과 함께 불러와 대진·부전승·합류·토벌전 HP 최대·
+//     단계별 재생 해시·저장 왕복·쓰러뜨린 간부의 다음 대진·토벌대 없음 대참사·옛 규칙 결전 재생을 본다 (저장의 규칙을 따르므로 스위치와 상관없이 같은 길)
+//   scout (스카우팅 영입 P1, docs/plans/2026-12-07_scouting_recruit.md §4.8·§4.10) 고정 굴림: 스위치와 상관없이 SCOUT_KNOBS on 묶음(개성화 v2 + rule 8)으로 봇 판
+//     (base·fill 120일)을 돌려 같은 주 scoutWeekly 를 다시 해도 같은 지원자, 저장 왕복, 영입한 대원 gv·특성·승급 갈래·이름 = 지원자, 지원자 만들기·뒷조사·
+//     수소문·스카우트·영입·카드 펼침이 Math.random 을 부르지 않음(호출 수 감시), 같은 시드 두 번 같은 결과, 끈 판(시험판 조합)에는 s.scout·JSON scout 가 없음.
+//     (P1.5 길드 스태프) base 봇 판에 s.staff·JSON scout.staff, 스태프 카드·뒷조사·고용·정산 함수도 Math.random 없음, 고용 수 = JSON hires, 봇 상한·효과 있는 역할·열린 자리만,
+//     저장 왕복에 s.staff 그대로, 스태프만 끈 짝 (c0, {"on":true,"staff":{"on":false}}) 은 스카우팅 판이지만 s.staff·scout.staff 가 없음
+//     (P2) rich 봇 판 (200일): 지부·지부 거점 스카우트·대륙 수배가 실제로 일어나고, 그동안 P2 함수(대륙 수배·경쟁·영웅/소문 대장 굴림·영웅 찾음·대장 영입 이벤트·관리인)도
+//     Math.random 을 부르지 않음, 스태프 상한 7, 게시판·출격에 capStory 영입 의뢰가 한 번도 없음, 같은 시드 두 번 같은 결과, 저장 왕복에 s.scout(지부 거점·소문·대기)·s.branches 그대로,
+//     전속상인 명인이 있어도 shopMaxTier(의뢰 전리품 등급)는 그대로이고 상점 shopTierShown 만 +1 (보상 인상 금지), fillr 봇은 스카우트·교체 없이 채우기
+//   captain-rumor (CR: 대장 영입 소문 → 지부, docs/plans/2026-12-09_captain_rumor_branch.md) 고정 굴림: 기본 봇 200일 두 판(기본판·스카우팅판) — 합류한 시기 대장은 모두
+//     조건 채움(ready) < 소문(rumor) < 연락(met) 순, 연락한 날 그 영지(또는 막힌 영지의 같은 지역)에 지부·본거지, 소문은 하루 하나, 소문 굴림·찾음·연락이
+//     Math.random 을 부르지 않음, 소문 전 대장 이름이 일지에 없음(부장으로 나간 대장 빼고), 같은 시드 두 번 같은 결과
+//   totalwar·totalwar-other·totalwar-calamity 는 전면전 공략 보장 (주인 결정 2026-12-10 「공략 보장」, js/contract.js twCapitalCheck)도 본다: 선포 뒤 TW_CAP.first 일 안에
+//     그 수도의 길드 공략전 카드, 전면전이 살아 있고 재앙으로 멈추지 않은 동안 카드·출격이 비는 날이 TW_CAP.cooldown 일을 넘지 않음, 멈춘 동안은 보장 카드 없음,
+//     해방의 첫 문장 (연합 세력이 쥐면 「반패권 연합의 손에」, 반군·재앙이면 중립 문장)
+//   totalwar-early (주인 결정 2026-12-10 「바로 해방」): 가장 큰 세력의 수도를 먼저 넘기고(짝수 판은 길드 공략전 승리, 홀수 판은 길드 없이) 적대·46곳으로 →
+//     전면전 알림 없이 그날 바로 해방, 길드가 넘겼으면 그 날과 주체를 해방 글이 말한다
+//   totalwar-fixed 고정 굴림: 보장 카드의 게시·출격·실패 뒤 쿨다운·기한 만료(세력 결판 없음)·재앙 멈춤·옛 저장, 반군·연합의 함락 글, 길드 기록 무효, 옛 해방 기록
 //   제패·전면전·deferred-break·church-rebels 시나리오는 손보는 날(70일·60일) 전에 깨어난 재앙이 게임 끝까지 살아 있으면 손볼 날이 없어 「skipped」로 적는다
 //   (판의 3/4 이상은 손봐야 통과)
 // 판마다 결과 한 줄과 시나리오별 요약, 검사(assert) 실패 수를 적는다 (실패가 있으면 종료 코드 1).
@@ -31,7 +52,7 @@ const { run, makeScript, mulberry } = require('./bot.js');
 
 const argv = process.argv.slice(2);
 const RUNS = +argv[0] || 8, DAYS = +argv[1] || 365;
-const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'annihilation'];
+const ALL = ['conquest-ally', 'conquest-neutral', 'totalwar', 'totalwar-other', 'totalwar-calamity', 'totalwar-early', 'totalwar-fixed', 'darkness', 'deferred-break', 'church-rebels', 'clans-gate', 'salvation', 'tiebreak', 'tiebreak-conquest', 'tiebreak-rules', 'tiebreak-paths', 'tiebreak-trigger', 'tiebreak-reload', 'scourge-cap', 'slain-news', 'landmarks', 'landmark-stale', 'near-board', 'history', 'captain-apart-repost', 'seal-wait', 'pace-facilities', 'hero-ch3', 'annihilation', 'annih-reload', 'kings-final', 'scout', 'captain-rumor'];
 const PICK = argv.slice(2).filter((x) => ALL.includes(x));
 const SCEN = PICK.length ? PICK : ALL;
 
@@ -55,10 +76,11 @@ function tbEndedEarly(G, st) {
   return `skipped (calamity before day 100 — game over (${s.over}) on day ${s.day})`;
 }
 // (deferred-break·church-rebels 도 같은 규칙: 60일 뒤 재앙이 없는 날에 손보므로, 60일 전에 깨어난 재앙이 끝까지 살아 있으면 skipped — 마지막 인자 60)
+// (12-05 유닛 개성화: 손보는 첫날(from)에 막 깨어난 재앙도 그날 손보기를 막는다 — seed 1000 v2+새 규칙: 60일 대두 → 78일 구원 / 113일 파산)
 function notForced(G, st, name, done = st.done, from = FORCE_DAY) {
   if (done) return null;
   const s = G.state, cl = (s.calamityLog || [])[0];
-  if (!(cl && cl.day < from && (s.over || cl.endDay == null || cl.endDay >= s.day))) return null;
+  if (!(cl && cl.day <= from && (s.over || cl.endDay == null || cl.endDay >= s.day))) return null;
   forceSkipped[name] = (forceSkipped[name] || 0) + 1;
   return `skipped (calamity awake from day ${cl.day} to the end — no calamity-free day from ${from})`;
 }
@@ -102,7 +124,49 @@ function loanLeak(G, f) {
 }
 const textsOf = (G) => G.state.pendingReports.map((r) => [r.text, ...(r.lines || []).map((l) => l[1]), r.foot].filter(Boolean).join(' ')).join(' | ');
 
-// 시나리오: { policy, onDay(G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
+// 전면전 공략 보장 (주인 결정 2026-12-10 「공략 보장」, js/contract.js twCapitalCheck · TW_CAP) 의 관찰: 봇이 움직이기 전(onDay) 게시판·출격을 본다.
+// 그 수도의 길드 공략전 카드(capitalFocus 결전 포함)가 게시판에 있거나 그 공략전에 출격 중이면 「차 있음」. 전면전이 살아 있고 재앙으로 멈추지 않은 동안
+// 비어 있는 날이 TW_CAP.cooldown 일을 넘으면 늦음 (첫 카드는 선포일 + TW_CAP.first 안). 실패·대실패 귀환(onReport) 뒤 다시 찬 것을 따로 센다
+function twCapWatch(G, ctx, st) {
+  const s = G.state, tw = s.totalWar;
+  if (!tw || tw.end || s.over) return;
+  const g = st.twc = st.twc || { first: null, gap: null, late: [], reposts: 0, afterFail: 0, failAt: null, pausedBy: null, ids: [] };
+  const TW = V(ctx, 'TW_CAP'), cap = V(ctx, 'CAPITALS')[tw.f];
+  const mine = (c) => c.campaign && c.campaign.side === 'attack' && c.target === tw.f && c.province === cap;
+  s.contracts.forEach((c) => { if (mine(c) && c.campaign.twCap && !g.ids.includes(c.id)) g.ids.push(c.id); });
+  const busy = s.contracts.some((c) => mine(c) && c.expires >= s.day) || s.missions.some((mi) => mine(mi.contract));
+  if (busy && g.first == null) g.first = s.day;
+  if (tw.paused || s.calamity) { if (g.first == null && g.pausedBy == null) g.pausedBy = s.day; g.gap = null; return; }
+  // 보통 결전 카드의 닿음 규칙 (offerCampaign): 길드 등급이 그 수도에 닿기 전에는 보장도 기다린다
+  const gated = V(ctx, 'PROVINCES')[cap].tier > G.rankIndex() + 1 || G.rankIndex() < 1;
+  if (!busy && gated) { if (g.first == null && g.gatedBy == null) g.gatedBy = s.day; g.gated = (g.gated || 0) + 1; g.gap = null; return; }
+  if (busy) {
+    if (g.gap != null) { g.reposts++; if (g.failAt != null && g.failAt >= g.gap) g.afterFail++; }
+    g.gap = null;
+    return;
+  }
+  if (g.gap == null) g.gap = s.day;
+  const due = g.first == null ? tw.day + TW.first : g.gap + TW.cooldown;
+  if (s.day > due && !g.late.some((x) => x[0] === g.gap)) g.late.push([g.gap, s.day]);
+}
+function twCapReport(r, G, st) {
+  const q = r.quest, tw = G.state.totalWar;
+  if (tw && q && q.campaign && q.campaign.side === 'attack' && q.target === tw.f && !['great', 'success'].includes(r.outcome)) (st.twc = st.twc || {}).failAt = G.state.day;
+}
+// 전면전 시나리오의 공략 보장 검사 (after 에서): 선포 → 첫 카드가 창 안 (재앙으로 먼저 멈춘 판은 빼고), 빈 날이 쿨다운을 넘지 않음
+const twTotals = { decl: 0, posted: 0, reposts: 0, afterFail: 0 };
+function twCapChecks(G, ctx, st, tw) {
+  const g = st.twc, TW = V(ctx, 'TW_CAP');
+  if (!tw || !g) return '';
+  const pausedFirst = g.pausedBy != null && g.pausedBy <= tw.day + TW.first;
+  const gatedFirst = g.gatedBy != null && g.gatedBy <= tw.day + TW.first;
+  check(g.first != null ? g.first - tw.day <= TW.first || gatedFirst : pausedFirst || gatedFirst, `total war: a guild capital-assault card within ${TW.first} days of the declaration (unless a calamity paused it first or the guild rank does not reach the capital yet)`, `first ${g.first} declared ${tw.day} paused ${g.pausedBy} gated ${g.gatedBy}`);
+  check(!g.late.length, `total war: the capital-assault card is back within ${TW.cooldown} days whenever the board ran empty (live, not paused)`, JSON.stringify(g.late));
+  twTotals.decl++; if (g.first != null) twTotals.posted++; twTotals.reposts += g.reposts; twTotals.afterFail += g.afterFail;
+  return ` card@${g.first ?? '-'} reposts=${g.reposts} afterFail=${g.afterFail}${g.gated ? ` gated=${g.gated}d` : ''}`;
+}
+
+// 시나리오: { policy, onDay(G, ctx, st), onReport(r, G, ctx, st), after(G, ctx, st, r) → 검사 }. st 는 판마다의 기록
 const S = {
   // 패권 섬멸전 (paceRule 5 판만, js/data.js HEGEMON_WAR): 61일째 왕국을 30곳으로 → 과팽창 days 일 뒤 섬멸전, 이어지는 동안 강화 없음,
   // 끝나면 진 패권이 멸망. 섬멸전에 든 패권이 몰리면 큰 봉인은 길드 준비를 기다리지 않는다 (sealNow). 판이 paceRule 5 가 아니면 skip
@@ -140,7 +204,8 @@ const S = {
       st.done = true; st.f = largest(G);
       // 90: 손본 다음 날 그 세력을 친 의뢰가 돌아오면 하루에 -22 까지 떨어진다 (D12 반영·도박꾼 기준 ★ 뒤 seed 1005: 60 → 38, allyAt 45 밑)
       setStanding(G, st.f, 90);
-      st.n = forceProvinces(G, ctx, st.f, 45);
+      // 46: 45 딱 맞추면 이웃이 한 곳 되찾을 때 제패가 늦어지고 그동안 평판이 ally 밑으로 떨어진다 (12-05 유닛 개성화 v2 seed 1000: 71일 → 82일 neutral)
+      st.n = forceProvinces(G, ctx, st.f, 46);
     },
     after(G, ctx, st) {
       const e = G.state.ending, sk = notForced(G, st, 'conquest-ally');
@@ -156,7 +221,8 @@ const S = {
       if (st.done || s.day < FORCE_DAY || s.calamity) return;
       st.done = true; st.f = largest(G);
       setStanding(G, st.f, 0);
-      st.n = forceProvinces(G, ctx, st.f, 45);
+      // 46: conquest-ally 와 같은 까닭 (이웃이 한 곳 되찾으면 제패가 늦어진다 — 12-05 rule 8 seed 1000: 그사이 재앙이 깨어나 100일 구원)
+      st.n = forceProvinces(G, ctx, st.f, 46);
     },
     after(G, ctx, st) {
       const e = G.state.ending, sk = notForced(G, st, 'conquest-neutral');
@@ -177,7 +243,9 @@ const S = {
         st.n = forceProvinces(G, ctx, st.f, 46);
       }
       if (s.totalWar && !st.started) { st.started = s.day; st.exile = s.totalWar.exile; st.homeHops = V(ctx, `HOPS[homeProvince()]`); st.leak = loanLeak(G, s.totalWar.f); }
+      twCapWatch(G, ctx, st);
     },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st) {
       const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, st.but ? 'totalwar-other' : 'totalwar');
       if (sk) return sk;
@@ -189,12 +257,25 @@ const S = {
       if (tw.exile) check(st.homeHops === 0 && V(ctx, 'homeProvince()') === tw.exile.to && G.state.home === tw.exile.to, 'exile moved WORLD home (HOPS 0 at the new home)');
       check(!G.willHire(st.f) || !!tw.end, 'hegemon refuses to hire during total war');
       check(st.leak === false, 'no loans (re)issued by the total-war foe even at standing 100 (Q41)', String(st.leak));
-      return `${tw.f} start@${tw.day} ${tw.exile ? `exile ${tw.exile.from}->${tw.exile.to} ` : ''}end=${tw.end || 'running'}${tw.endDay ? `@${tw.endDay}` : ''} ending=${s.ending ? s.ending.key : '-'} n=${G.provincesOf(tw.f).length}`;
+      // 해방의 첫 문장: 연합 세력(일반 세력)이 쥐면 「반패권 연합의 손에」, 반군·재앙이면 그 문장을 쓰지 않는다 (주인 결정 2026-12-10)
+      const e = s.ending;
+      if (e && e.key === 'liberation') {
+        const coal = V(ctx, 'FACTION_KEYS').includes(e.by), first = G.endingView(e).lines[0];
+        check(e.head === (coal ? 'coalition' : 'fell') && first.includes('반패권 연합') === coal, 'liberation first sentence names the coalition only when a coalition member holds the capital', `${e.by} ${e.head}: ${first}`);
+        // 원인: 길드가 공략전으로 넘긴 기록(s.guildCaps)이 지금 그 수도를 쥔 세력의 것일 때만 guild (tw.guildTook 만으로는 정하지 않는다 — 되찾긴 뒤 다른 세력이 차지하면 other)
+        const rec = (s.guildCaps || {})[tw.f];
+        check((e.cause === 'guild') === !!(rec && rec.by === e.by), 'liberation cause guild exactly when the guild assault handed the capital to its current holder', `${e.cause} took=${tw.guildTook} rec=${JSON.stringify(rec)} by=${e.by}`);
+        if (tw.guildTook && rec && rec.by === e.by) check(rec.day === tw.guildTook, 'guild record day matches tw.guildTook', `${rec.day} ${tw.guildTook}`);
+        if (e.cause === 'other') check(!/뒤를 따랐/.test(first) || coal, 'a fall to a non-coalition power does not say the guild followed it', first);
+      }
+      const cards = twCapChecks(G, ctx, st, tw);
+      return `${tw.f} start@${tw.day} ${tw.exile ? `exile ${tw.exile.from}->${tw.exile.to} ` : ''}end=${tw.end || 'running'}${tw.endDay ? `@${tw.endDay}` : ''} ending=${s.ending ? s.ending.key : '-'}${s.ending && s.ending.key === 'liberation' ? `/${s.ending.cause}/${s.ending.head}` : ''} n=${G.provincesOf(tw.f).length}${cards}`;
     },
   },
   // 왕국이 아닌 가장 큰 세력과의 전면전: 길드 본거지(왕도)가 그 땅이 아니라 망명 없이
   'totalwar-other': {
     onDay(G, ctx, st) { st.but = 'crown'; S.totalwar.onDay(G, ctx, st); },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st, r) { const line = S.totalwar.after(G, ctx, st, r); check(!(G.state.totalWars || [])[0] || !G.state.totalWars[0].exile, 'no exile when the guild home is outside its land'); return line; },
   },
   // 전면전 열흘 뒤 큰 봉인 수호 세력 하나를 억지로 몰아 재앙을 깨운다 → 전면전 멈춤 → 재앙이 사라지면 다시 붙거나 연합 해산
@@ -211,20 +292,64 @@ const S = {
           G.riseCalamity(seal.holds, ctx.Math.random, { seal, by: seal.keepers[0] });   // the seeded game RNG (host Math.random made this scenario differ run to run)
           st.cal = s.calamity; st.pausedOk = !!(s.totalWar.paused) && !s.wars.some((w) => w.total);
           st.leakPaused = loanLeak(G, st.f);
+          st.boardPaused = s.contracts.some((c) => c.campaign && c.campaign.twCap);
         }
       }
+      if (st.raised && s.totalWar && s.totalWar.paused && !s.totalWar.end && s.contracts.some((c) => c.campaign && c.campaign.twCap)) st.boardPaused = true;
     },
+    onReport(r, G, ctx, st) { twCapReport(r, G, st); },
     after(G, ctx, st) {
       const s = G.state, tw = (s.totalWars || [])[0], sk = notForced(G, st, 'totalwar-calamity');
       if (sk) return sk;
       if (!tw) { check(false, 'total war started'); return 'none'; }
       if (st.raised) check(st.pausedOk, 'calamity pauses the total war (no total wars left)');
       if (st.raised) check(st.leakPaused === false, 'no loans from the total-war foe while the war is paused by a calamity (Q41)', String(st.leakPaused));
+      if (st.raised) check(!st.boardPaused, 'no guaranteed capital-assault card on the board while the total war is paused by a calamity', String(st.boardPaused));
+      const cards = twCapChecks(G, ctx, st, tw);
       const cl = (s.calamityLog || []).find((c) => c.key === st.cal);
       // 재앙 토벌은 보통 구원 엔딩으로 게임을 끝내므로 (2026-12-02) 다시 붙거나 흩어지는 것은 게임이 이어진 판에서만 본다
       if (cl && cl.end && cl.endDay < s.day && !s.calamity && !s.over) check(!tw.paused, 'total war resumed or ceased once the calamity was gone', JSON.stringify(tw));
       if (s.ending && s.ending.key === 'salvation') check(G.standingTier(tw.f) === 'hostile', 'salvation during a paused total war keeps the foe hostile in the branch tier');
-      return `${tw.f} start@${tw.day} raised=${st.cal || '-'}@${st.raised || '-'} calEnd=${cl && cl.end ? cl.endDay : '-'} tw.end=${tw.end || 'running'} ending=${s.ending ? s.ending.key : '-'}`;
+      return `${tw.f} start@${tw.day} raised=${st.cal || '-'}@${st.raised || '-'} calEnd=${cl && cl.end ? cl.endDay : '-'} tw.end=${tw.end || 'running'} ending=${s.ending ? s.ending.key : '-'}${cards}`;
+    },
+  },
+  // 「바로 해방」 (주인 결정 2026-12-10): 가장 큰 세력의 수도를 먼저 다른 세력에게 넘기고(짝수 판: 길드 공략전 승리로 — applyContractEffects,
+  // 홀수 판: 길드 없이 transferProvince) 적대 + 46곳으로 → 전면전 알림 없이 판정하는 그날 바로 해방. 길드가 넘겼으면 그 공략의 날과 주체를 해방 글이 말한다
+  'totalwar-early': {
+    onDay(G, ctx, st) {
+      const s = G.state;
+      if (st.done || s.day < FORCE_DAY || s.calamity) return;
+      st.done = s.day; st.f = largest(G);
+      const cap = V(ctx, 'CAPITALS')[st.f];
+      // 넘겨받을 세력: 그 수도에 닿는 일반 세력 가운데 영지가 가장 많은 쪽 (없으면 두 번째로 큰 세력)
+      const keys = V(ctx, 'FACTION_KEYS').filter((g) => g !== st.f && !G.isDestroyed(g) && G.provincesOf(g).length);
+      st.by = keys.filter((g) => G.reachable(g, st.f).includes(cap)).sort((a, b) => G.provincesOf(b).length - G.provincesOf(a).length)[0] || largest(G, st.f);
+      if (!G.atWar(st.by, st.f)) s.wars.push({ a: st.by, b: st.f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 });
+      s.provinces[cap].control = 10;
+      if (st.guild) {
+        const report = { standing: [], control: [], notes: [] };
+        G.applyContractEffects({ type: 'battle', cat: 'war', province: cap, issuer: st.by, target: st.f, campaign: { id: -1, side: 'attack', attacker: st.by, defender: st.f, slots: 2 } }, 'success', report);
+      } else G.transferProvince(cap, st.by);
+      st.took = G.owner(cap) === st.by ? s.day : null;
+      st.rec = JSON.stringify((s.guildCaps || {})[st.f] || null);
+      setStanding(G, st.f, -90);
+      st.n = forceProvinces(G, ctx, st.f, 46);
+    },
+    after(G, ctx, st) {
+      const s = G.state, e = s.ending, sk = notForced(G, st, 'totalwar-early');
+      if (sk) return sk;
+      if (!check(st.took, 'the capital changed hands before the 45-province check', `${st.f} -> ${st.by}`)) return 'not taken';
+      check(st.guild ? st.rec === JSON.stringify({ day: st.took, by: st.by }) : st.rec === 'null', 'guild capital record only when the guild assault took it (s.guildCaps)', st.rec);
+      check(e && e.key === 'liberation' && e.f === st.f && e.early && e.day === st.done + 1, 'liberation on the very day the total war would have been declared', JSON.stringify(e && { key: e.key, f: e.f, day: e.day, early: e.early }));
+      check(!(s.totalWars || []).length && !s.totalWar, 'no total war opened');
+      check(!s.log.some((l) => /전면전/.test(l.text)), 'no total-war notice in the log');
+      if (e && e.key === 'liberation') {
+        const v = G.endingView(e), first = v.lines[0], FAC = V(ctx, 'FACTIONS');
+        check(e.cause === (st.guild ? 'guild' : 'other') && e.head === 'early', 'early liberation cause guild only when the guild did the assault', `${e.cause} ${e.head}`);
+        check(first.includes(FAC[st.by].name) && !first.includes('반패권 연합') && (st.guild ? first.includes(`${st.took}일째`) && first.includes('용병단') : !first.includes('용병단')),
+          'early liberation text names the holder (and the guild assault day when the guild took it)', first);
+      }
+      return e ? `${st.guild ? 'guild' : 'other'} ${st.f} cap->${st.by}@${st.took} ${e.key}/${e.cause || '-'}/${e.head || '-'} @${e.day}` : 'none';
     },
   },
   // 재앙을 치는 의뢰를 하나도 받지 않는다 → 어둠 (재앙이 영지 45곳)
@@ -306,7 +431,9 @@ const S = {
         return `skipped (could not grow the church to keep more than half after the rebellion: ${st.short})`;
       }
       if (!check(st.step === 2, 'church rebellion forced')) return 'not forced';
-      check(st.c.done && st.c.how === 'rebels', 'church cornered because rebels hold its capital', JSON.stringify(st.c));
+      // 반란군이 수도를 쥔 뒤 남은 영지가 시작의 capitalLostShare 이하로 떨어지면 몰림 방식은 'capital'(원인 rebels)로 적힌다 — 같은 뜻이다
+      // (12-09 D39 판 소금이 제목 글을 빼게 되면서 한 시드에서 교단 5/9 가 시작 영지 기준 아래로 떨어져 드러남)
+      check(st.c.done && (st.c.how === 'rebels' || (st.c.how === 'capital' && st.c.cause === 'rebels')), 'church cornered because rebels hold its capital', JSON.stringify(st.c));
       // 손본 다음 날 다른 세력의 봉인이 먼저 깨졌다 (다른 세력이 같은 날 몰림 — 세계 난수에 달린 우연. 5인 용병대 P1 뒤 seed 1002: 북부가 61일에 몰려
       // 망자 군단이 먼저 깨어났고 교단의 봉인 붕괴는 미뤄졌다). 그때도 몰림 검사(위)는 그대로 보고, 교단의 성광 봉인이 미룬 깨짐
       // (deferredSealBreaks)에 실제로 걸렸는지 확인한 뒤에만 「마왕군 대두」 검사를 건너뛴 판으로 센다 (3/4 규칙)
@@ -353,6 +480,8 @@ const S = {
         st.fired = s.day; st.f = tb.f;
         st.ratio = G.strength(tb.f) / before;
         st.heroes = tb.heroes.length; st.lts = tb.heroes.filter((h) => h.kind === 'lt').every((h) => s.captains[h.cap].status === 'foe');
+        // CR: 소문 판 — 부장 후보에서 과제를 채운(cs.ready)·소문이 난(cs.rumor) 대장은 빠진다 (js/faction.js 부장 풀)
+        st.ltRumor = s.capRumor ? tb.heroes.filter((h) => h.kind === 'lt' && (s.captains[h.cap].ready != null || s.captains[h.cap].rumor != null)).map((h) => h.cap) : [];
         st.text = textsOf(G);
         // 선전포고: 관계 문턱(warAt) 이하였던 이웃은 모두 전쟁
         const R = V(ctx, 'WORLD.tiebreaker.rules');
@@ -389,6 +518,7 @@ const S = {
       check(st.ratio >= 1.9, 'strength doubled at fire', st.ratio.toFixed(2));
       check(st.warsOk, 'war declared on every neighbour at relation <= warAt');
       check(st.heroes === 1 + R.lieutenants && st.lts, 'leader + lieutenants (unrecruited captains, status foe)', `${st.heroes} ${st.lts}`);
+      check(!(st.ltRumor || []).length, 'rumour rule: no lieutenant was a ready or rumoured captain', JSON.stringify(st.ltRumor));
       check(!st.peaceBroke.length, 'its wars never end in peace while unresolved', st.peaceBroke.join(' '));
       check(!/[{}]|undefined|null/.test(st.text), 'fire news filled', st.text.slice(0, 160));
       if (tb.f === 'clans') check(!/맹약/.test(`${st.text} ${st.endText || ''}`), 'clans-side tie-breaker news never names 맹약 (SPOILERS.md 4)', `${st.text} ${st.endText || ''}`.slice(0, 200));
@@ -537,6 +667,270 @@ function smugglersDefence(G) {
   return s.contracts.find((c) => c.campaign && c.province === 'smugglers' && c.campaign.side === 'defend');
 }
 const U = {
+  // 스카우팅 영입 P1 (js/scout.js): 봇 판 위의 불변식. 엔진 단위 검사는 tools/sim/scout_test.js
+  scout() {
+    const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
+    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre);
+    const C0 = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true,"staff":{"on":false}};\n`);   // (P1.5) 스태프만 끈 짝
+    const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
+    const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
+      'staffScoutHome', 'staffScoutSend', 'makeStaffCard', 'staffInspect', 'scoutHireStaff', 'staffPayday', 'staffAsk', 'staffBand',   // (P1.5) 길드 스태프
+      'scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'staffScoutHunt', 'scoutSpecials', 'scoutHeroRoll', 'scoutHeroFound', 'capScoutRoll', 'capEventStep', 'capEventJoin',
+      'staffWeekly', 'staffDismiss',   // (P2) 대륙 수배·경쟁·영웅·소문 대장·대장 영입 이벤트·관리인·봇 스태프 줄이기
+      'capTrialWin', 'capTrialDaily', 'capTrialHit', 'capTrialPay'];   // (§6.4.2) 대장 영입 시험
+    const game = (script, scoutBot, days, watch) => {
+      let G = null, ctx = null, calls = 0;
+      const st = { rnd: {}, hires: 0, bad: [], fnCalls: 0, staffHires: 0, capStory: 0, called: {} };
+      const r = run(1000, days, 'all', { script, scoutBot, resolve: 'roll',
+        // (P2) 게시판·출격 중 capStory 영입 의뢰 (스카우팅 판은 대장 영입 이벤트 — 한 번도 없어야 함)
+        onDay(g) { if (g.state.scoutRule && (g.state.contracts.some((c) => c.capStory) || g.state.missions.some((mi) => mi.contract.capStory))) st.capStory++; },
+        onStart(g, c) {
+          G = g; ctx = c;
+          if (!watch) return;
+          const r0 = c.Math.random;
+          c.Math.random = () => { calls++; return r0(); };
+          FN.forEach((name) => {
+            const f = g[name];
+            g[name] = function (...a) {
+              const c0 = calls, p = name === 'scoutHire' ? JSON.parse(JSON.stringify(this.scoutFind(a[0]) || null)) : null;
+              const out = f.apply(this, a);
+              st.fnCalls++;
+              st.called[name] = (st.called[name] || 0) + 1;
+              if (name === 'scoutHireStaff' && out) st.staffHires++;
+              if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0;
+              if (p && out) {
+                st.hires++;
+                const t = this.traitsOf(out);
+                if (out.gv !== p.gv || JSON.stringify(t) !== JSON.stringify(p.traits) || out.name !== p.name || out.level !== p.level || out.cls !== p.cls
+                  || (out.adv || null) !== p.adv || (out.master || null) !== p.mst || out.morale !== p.morale || out.origin !== p.origin) st.bad.push(`${p.key}:${p.name}`);
+              }
+              return out;
+            };
+          });
+        } });
+      return { G, ctx, r, st };
+    };
+    const out = [];
+    // 1. base 봇 120일: 영입·스카우트·뒷조사가 실제로 일어나고, 그동안 스카우트 함수가 세계 난수를 부르지 않는다
+    const A = game(SCOUT, 'base', 120, true), s = A.G.state, J = A.r.scout;
+    check(s.scoutRule === 1 && !!J && J.bot === 'base', 'scout: SCOUT_KNOBS on bundle makes a scouting game with a scout JSON block');
+    check(J && J.hire >= 5 && J.n.fill >= 5 && J.n.send >= 5 && J.n.inspect >= 1 && J.lastFill > 0, 'scout: base bot hires, sends scouts and inspects', JSON.stringify(J && J.n));
+    check(!Object.keys(A.st.rnd).length, 'scout: no Math.random in scout functions during the bot game', JSON.stringify(A.st.rnd));
+    check(A.st.hires === J.hire && !A.st.bad.length, 'scout: hired mercs = prospects (gv, traits, promotion branch, name, level, morale, origin)', `${A.st.hires} hires, bad ${A.st.bad.join(',')}`);
+    check(!s.mercs.some((m) => m.role === 'unit' && !m.hero && !m.elite && !m.hcls && m.gv == null), 'scout: every ordinary unit has a growth value');
+    // 카드 펼침 (화면 전용): 세계 난수·nextId·명단을 건드리지 않는다
+    {
+      let calls = 0; const r0 = A.ctx.Math.random; A.ctx.Math.random = () => { calls++; return r0(); };
+      const id = s.nextId, n = s.mercs.length;
+      s.scout.list.forEach((p) => A.G.prospectPreview(p));
+      A.ctx.Math.random = r0;
+      check(calls === 0 && s.nextId === id && s.mercs.length === n, 'scout: card preview uses no Math.random and keeps nextId / roster', `${calls} calls`);
+    }
+    // 같은 주 다시 만들어도 같은 지원자 (이번 주 본거지 지원자의 진실이 그대로 — 영입된 칸은 다시 생긴다)
+    {
+      const home = s.scout.list.filter((p) => p.src === 'home');
+      A.G.scoutWeekly();
+      const again = new Map(s.scout.list.filter((p) => p.src === 'home').map((p) => [p.seed, truth(p)]));
+      check(home.length > 0 && home.every((p) => again.get(p.seed) === truth(p)), 'scout: re-running scoutWeekly in the same week gives the same applicants', `${home.length} home applicants`);
+    }
+    // 저장 왕복 (봇 판의 localStorage 는 버리는 대역 — 끝에서만 진짜 저장소로 바꾼다)
+    {
+      const store = new Map();
+      A.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+      check(reload(A.G) && A.G.state.scoutRule === 1 && A.G.state.scout && A.G.state.scout.list.length === s.scout.list.length, 'scout: save / load round trip keeps s.scout');
+    }
+    // (P1.5) 길드 스태프: s.staff 판이고 JSON 에 scout.staff, 봇 고용 = 게임 기록, 상한·효과 있는 역할·열린 자리만 (저장 왕복은 위 reload 가 s 전체를 견줌)
+    {
+      const S = J && J.staff, cap = V(A.ctx, 'SCOUT_RULES.staff.botCap'), live = V(A.ctx, 'SCOUT_RULES.staff.live');
+      check(!!s.staff && !!S && S.hires === A.st.staffHires && S.n === Object.keys(s.staff).length, 'scout: staff game has s.staff and a scout.staff JSON block (hires = scoutHireStaff calls)', JSON.stringify(S));
+      check(S && S.maxN <= cap && Object.keys(s.staff).every((k) => live.includes(k) && A.G.staffSeatOpen(k)) && s.scout.staffCards.every((c) => live.includes(c.role)),
+        'scout: staff bot stays under botCap, staff only in live roles with an open seat, cards only for live roles', `${S && S.maxN}/${cap} ${Object.keys(s.staff).join(',')}`);
+      check(S && S.wageSum >= 0 && A.G.paydayTotal() === A.G.weeklyWageTotal() + A.G.weeklyUpkeepTotal() + A.G.backPayTotal() + A.G.staffWageTotal(), 'scout: paydayTotal includes the staff wage');
+    }
+    out.push(`base: hire ${J.hire} (fill ${J.n.fill}, swap ${J.swap}) · send ${J.n.send} · inspect ${J.n.inspect} · refresh ${J.n.refresh} · lastFill D${J.lastFill} · gold ${A.r.gold}`
+      + (J.staff ? ` · staff ${J.staff.hires} hired (max ${J.staff.maxN}, first D${J.staff.first}, inspect ${J.staff.nInspect}, wage ${J.staff.wageSum}, left ${J.staff.left})` : ''));
+    // 2. 같은 시드 두 번: 같은 결과 (지원자는 소금 주사위, 봇은 난수 없음)
+    const B = game(SCOUT, 'base', 120, false);
+    check(JSON.stringify(B.r) === JSON.stringify(A.r), 'scout: the same seed twice gives the same game');
+    // 3. fill 봇: 스카우트·뒷조사 없이 채우기만
+    const F = game(SCOUT, 'fill', 120, false), JF = F.r.scout;
+    check(JF && JF.bot === 'fill' && JF.n.send === 0 && JF.n.inspect === 0 && JF.swap === 0 && JF.n.fill >= 5, 'scout: fill bot only fills (no scouts, inspections or swaps)', JSON.stringify(JF && JF.n));
+    out.push(`fill: hire ${JF.hire} · refresh ${JF.n.refresh} · lastFill D${JF.lastFill} · gold ${F.r.gold}`);
+    // 4. 끈 판 (시험판 조합): s.scout·s.scoutRule 도, JSON 의 scout 도 없다
+    const O = game(OFF, 'base', 60, false);
+    check(!O.G.state.scout && !O.G.state.scoutRule && !('scout' in O.r), 'scout: the switch-off game has no s.scout, no s.scoutRule and no scout JSON');
+    check(!O.G.state.staff && !('staff' in O.G.state), 'scout: the switch-off game has no s.staff');
+    // 5. (P1.5) 스태프만 끈 짝 (c0): 스카우팅 판이지만 s.staff·scout.staff 가 없다
+    const Z = game(C0, 'base', 60, false);
+    check(Z.G.state.scoutRule === 1 && !('staff' in Z.G.state) && Z.r.scout && !('staff' in Z.r.scout) && Z.G.paydayTotal() === Z.G.weeklyWageTotal() + Z.G.weeklyUpkeepTotal() + Z.G.backPayTotal(),
+      'scout: the staff-off pair (c0) is a scouting game without s.staff or scout.staff');
+    // 6. (P2) rich 봇 200일 (§10.2 ⑤): 지부·지부 거점 스카우트·대륙 수배, 세계 난수 없음, 스태프 상한 7, capStory 의뢰 0, 결정성, 저장 왕복
+    const RI = game(SCOUT, 'rich', 200, true), sr = RI.G.state, JR = RI.r.scout;
+    // CR: 소문 판은 capBranchBot 이 소문 대장 지부로 거점 상한을 먼저 채울 수 있다 — 어느 봇이 열었든 지부가 열리면 된다
+    check(JR && JR.bot === 'rich' && (JR.n.branch >= 1 || !!(RI.r.capRumor && RI.r.capRumor.branch.length)) && JR.branches >= 1 && JR.n.sendFar >= 1 && JR.n.hunt >= 1 && JR.sites >= 2,
+      'scout: rich bot opens branches, sends scouts to branch sites and posts continent searches', JSON.stringify(JR && { n: JR.n, branches: JR.branches, sites: JR.sites }));
+    check(!Object.keys(RI.st.rnd).length, 'scout: no Math.random in P2 scout functions (hunt, rivals, hero / rumour rolls, captain events) during the rich game', JSON.stringify(RI.st.rnd));
+    check(['scoutHunt', 'scoutHuntArrive', 'scoutRivalRoll', 'scoutSpecials', 'capTrialDaily', 'capTrialWin', 'capTrialHit'].every((f) => RI.st.called[f] > 0), 'scout: the rich game reaches the watched P2 functions', JSON.stringify(RI.st.called));
+    check(JR && JR.staff && JR.staff.maxN <= 7, 'scout: rich bot staff cap 7', JR && JR.staff && String(JR.staff.maxN));
+    check(A.st.capStory === 0 && RI.st.capStory === 0, 'scout: no capStory recruitment contract on the board or out on a mission in scouting games', `${A.st.capStory} / ${RI.st.capStory} days`);
+    // (§6.4.2) 영입 시험: 멈춤 없는 합류는 모두 마지막 시험을 통과한 날 (jAt === tClr), 방문 → 합류 최소 2일 (단계는 하루에 하나), 60일 넘게 열린 시험 없음
+    check(JR && JR.capEvent.mode === 'trial' && JR.capEvent.joined >= 1 && JR.capEvent.same + JR.capEvent.heldJoin.length === JR.capEvent.joined && JR.capEvent.days.every((d) => d >= 2) && JR.capEvent.stuck === 0,
+      'scout: captains join on the day they clear the final recruitment trial', JSON.stringify(JR && JR.capEvent));
+    {
+      const store = new Map();
+      RI.ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+      const keep = JSON.stringify([sr.scout, sr.branches, sr.staff]);
+      check(reload(RI.G) && JSON.stringify([RI.G.state.scout, RI.G.state.branches, RI.G.state.staff]) === keep, 'scout: save / load round trip keeps s.scout (sites, news, waits), s.branches and s.staff');
+    }
+    // 전속상인 명인: 상점 최대 등급만 +1, 의뢰 전리품 등급 shopMaxTier 는 그대로 (§13 — 보상 인상 금지)
+    {
+      const G = RI.G, s2 = G.state, keep = s2.staff.merchant, t0 = G.shopMaxTier(), f0 = s2.facilities.forge;
+      s2.facilities.forge = Math.max(1, f0);
+      s2.staff.merchant = { name: '시험', look: {}, g: 2, wage: 550, origin: null, day: s2.day, from: 'home' };
+      const t1 = G.shopMaxTier(), shown = G.shopTierShown();
+      if (keep) s2.staff.merchant = keep; else delete s2.staff.merchant;
+      s2.facilities.forge = f0;
+      check(t1 === G.shopMaxTier() && shown === Math.min(5, t1 + 1), 'scout: merchant master raises only the shop tier (shopTierShown), not shopMaxTier (contract loot tier)', `${t0}/${t1}/${shown}`);
+    }
+    const RJ = game(SCOUT, 'rich', 200, false);
+    check(JSON.stringify(RJ.r) === JSON.stringify(RI.r), 'scout: the same seed twice gives the same rich game');
+    const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor((b.length - 1) / 2)] : '-'; };
+    out.push(`rich: branches ${JR.branches} · sites ${JR.sites} · sendFar ${JR.n.sendFar} · hunt ${JR.n.hunt} · hero found ${JR.hero.found} · cap joins ${JR.capEvent.joined}`
+      + ` (trial median ${med(JR.capEvent.days)}d · relaxed wins ${JR.capEvent.rx}/${JR.capEvent.wins} · fails ${JR.capEvent.fails}) · gold ${RI.r.gold}`);
+    // 7. (P2) fillr 봇: 채우기·다시 수소문만
+    const FR = game(SCOUT, 'fillr', 120, false), JFR = FR.r.scout;
+    check(JFR && JFR.bot === 'fillr' && JFR.n.send === 0 && JFR.n.inspect === 0 && JFR.swap === 0 && JFR.n.branch === 0 && JFR.n.fill >= 5, 'scout: fillr bot only fills and re-searches', JSON.stringify(JFR && JFR.n));
+    return out.join(' · ');
+  },
+  // CR: 대장 영입 소문 → 지부 (봇 판 위의 불변식 — 엔진 단위 검사는 tools/sim/cap_rumor_test.js)
+  'captain-rumor'() {
+    const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
+    const BASIC = makeScript([], ''), SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`);
+    const FN = ['capRumorRoll', 'capRumorFound', 'capRumorStep', 'capContact', 'capRumorScoutRoll', 'capRumorInfo', 'capRumorMapLines', 'capRumorPins'];
+    const game = (script, scoutBot, watch) => {
+      let G = null, ctx = null, calls = 0;
+      const st = { rnd: {}, met: [], perDay: {}, cardLeak: [] };
+      const r = run(1000, 200, 'all', { script, scoutBot, resolve: 'roll',
+        onDay(g) {
+          const s = g.state, home = V(ctx, 'homeProvince()');
+          Object.entries(s.captains).forEach(([k, cs]) => {
+            if (cs.rumor === s.day) st.perDay[s.day] = (st.perDay[s.day] || 0) + 1;
+            // 연락한 날: 그 영지 자체의 지부·본거지였나 (아니면 막힌 영지의 같은 지역 — 판정은 엔진 검사 tools/sim/cap_rumor_test.js 7절)
+            if (cs.met === s.day && !st.met.some((m) => m.k === k)) st.met.push({ k, day: s.day, own: !!s.branches[cs.loc] || cs.loc === home });
+          });
+          // CR 검토: 보이는 대장 카드의 조건 줄(맞수 줄 포함)·떠남 까닭에 그날 숨은 대장의 이름이 없다 (5일마다 — 읽기만)
+          if (watch && s.day % 5 === 0) {
+            const hid = Object.keys(s.captains).filter((k) => g.capHidden(k)).map((k) => [k, V(ctx, `CAPTAINS.${k}.name`)]);
+            Object.entries(s.captains).forEach(([k, cs]) => {
+              if (g.capHidden(k)) return;
+              const txt = (cs.status === 'challenge' ? (g.challengeOf(k) || { conds: [] }).conds.map((c) => c.text).join(' ') : '') + ' ' + (cs.why || '');
+              hid.forEach(([h, n]) => { if (h !== k && txt.includes(n)) st.cardLeak.push(`${k}>${h}@${s.day}`); });
+            });
+          }
+        },
+        onStart(g, c) {
+          G = g; ctx = c;
+          if (!watch) return;
+          const r0 = c.Math.random;
+          c.Math.random = () => { calls++; return r0(); };
+          FN.forEach((name) => {
+            const f = g[name];
+            g[name] = function (...a) { const c0 = calls, out = f.apply(this, a); if (calls !== c0) st.rnd[name] = (st.rnd[name] || 0) + calls - c0; return out; };
+          });
+        } });
+      return { G, ctx, r, st };
+    };
+    const out = [];
+    [['basic', BASIC, null], ['scout', SCOUT, 'base']].forEach(([tag, script, bot]) => {
+      const A = game(script, bot, true), s = A.G.state, caps = s.captains;
+      check(s.capRumor === 1 && !!A.r.capRumor, `captain-rumor ${tag}: rumour rule on, JSON capRumor block`);
+      const phase = V(A.ctx, 'CAPTAIN_PHASES').flatMap((ph) => ph.list);
+      const came = phase.filter((k) => ['pursuing', 'joined'].includes(caps[k].status) && !caps[k].known && caps[k].met != null);
+      const bad = came.filter((k) => !(caps[k].ready < caps[k].rumor && caps[k].rumor < caps[k].met));
+      check(came.length >= 1 && !bad.length, `captain-rumor ${tag}: every visiting phase captain went ready < rumour < contact`, JSON.stringify(bad.map((k) => [k, caps[k].ready, caps[k].rumor, caps[k].met])));
+      check(Object.values(A.st.perDay).every((n) => n <= 1), `captain-rumor ${tag}: at most one rumour a day`, JSON.stringify(A.st.perDay));
+      check(!Object.keys(A.st.rnd).length, `captain-rumor ${tag}: rumour rolls, scout rolls, contact and screen reads use no Math.random`, JSON.stringify(A.st.rnd));
+      // 소문 전 대장의 이름은 일지에 없다 (부장으로 나간 대장 — 속삭임 소식이 세력 영웅으로 부른다 — 과 옛 규칙 대장은 뺀다)
+      const tbCaps = new Set(((s.tiebreak && s.tiebreak.heroes) || []).map((h) => h.cap).filter(Boolean)), leak = [];
+      phase.forEach((k) => {
+        const cs = caps[k];
+        if (cs.known || tbCaps.has(k) || cs.status === 'foe') return;
+        // 대장 이름을 품은 고유명(옛 명소 이름 「크림슨의 보물섬」 등 — L19 뒤로는 「붉은 돛의 보물섬」)은 대장을 부르는 말이 아니다 — 「칭호 이름」이나 이름 + 조사로 본다
+        const first = cs.rumor != null ? cs.rumor : Infinity, N = V(A.ctx, `CAPTAINS.${k}.name`), T = V(A.ctx, `CAPTAINS.${k}.title`);
+        const re = new RegExp(`${T} ${N}|${N}(이|가|은|는|을|를|에게|과|와)[ .,—]`);
+        s.log.forEach((l) => { if (l.day < first && re.test(String(l.text))) leak.push(`${k}@${l.day}`); });
+      });
+      check(!leak.length, `captain-rumor ${tag}: no captain name in the log before its rumour`, leak.slice(0, 6).join(' '));
+      check(!A.st.cardLeak.length, `captain-rumor ${tag}: no hidden captain name on a visible card (conditions, rival line) or in cs.why`, A.st.cardLeak.slice(0, 6).join(' '));
+      const B2 = game(script, bot, false);
+      check(JSON.stringify(B2.r) === JSON.stringify(A.r), `captain-rumor ${tag}: same seed twice, same game`);
+      out.push(`${tag}: came ${came.length} · rumour days ${Object.keys(A.st.perDay).length} · bot branches ${(A.r.capRumor.branch || []).length} · contact at own province ${A.st.met.filter((m) => m.own).length}/${A.st.met.length}`);
+    });
+    return out.join(' · ');
+  },
+  // 마리솔·오스윈 3장 (주인 12-05 「켜」, js/game.js heroCh3Mark·heroTwo·heroNextCap): rule 8 이상 영웅 개편 판은 판 표시 s.heroCh3 로 세 장 —
+  // 다른 영웅과 같은 장 색인 0·1·2·3 (상한 10/15/20/60, 3장에서 스킬 강화), 3장이 마지막 장(특별한 전투). rule 5 판은 2장 그대로 (idx2).
+  // 3장 끔 시절의 rule 8 저장: 불러올 때 이미 2장을 마친 영웅만 옛 2장 체계(hs.two — 색인 3·상한 60·강화 유지, 3장은 덤 이야기), 2장 전 영웅은 세 장으로.
+  // 상한 안내(heroNextCap)는 덤 3장이 남은 Lv60 영웅에게 「이야기 필요」라고 하지 않는다. 저장 왕복 뒤에도 그대로
+  'hero-ch3'() {
+    const { G, ctx } = freshGame(mulberry(9500), { pace: true, gate: true });
+    const s = G.state, HP = V(ctx, 'HERO_PACE');
+    s.paceRule = Math.max(s.paceRule, 8);
+    if (!G.heroPace()) return 'skipped (HERO_KNOBS turned the hero rework off)';
+    if (!HP.ch3) return 'skipped (HERO_KNOBS turned chapter 3 off)';
+    const hire = (key, ch, level) => {
+      const m = G.makeHero(key), gs = G.state;
+      gs.mercs.push(m); m.joinLv = 0;   // 예비 인원 (용병단 정원은 이 시험과 무관 — 불러오기의 normalizeCompanies 가 옮기지 않게)
+      gs.heroes[key].hired = true; gs.heroes[key].ch = ch;
+      while (m.level < level) G.levelUp(m, true);
+      return m;
+    };
+    const row = (m) => { const ch = G.heroCh(m); return `${ch}:${G.heroIdx(m)}/${G.levelCap(m)}/${G.heroNextCap(m) || '-'}/${G.heroActs(m)[0].name}`; };
+    const out = [];
+    // 1. 새 판 (표시 있음)
+    delete s.heroCh3; G.heroCh3Mark();
+    check(s.heroCh3 === 1 && G.heroChapters('marisol').length === 3 && G.heroChapters('oswin').length === 3, 'hero-ch3: rule 8 game is marked, Marisol/Oswin have 3 chapters');
+    const ma = hire('marisol', 0, 1), seen = [];
+    for (let ch = 0; ch <= 3; ch++) { s.heroes.marisol.ch = ch; seen.push(row(ma)); }
+    check(seen.join(' ') === `0:0/${HP.caps[0]}/${HP.caps[1]}/권총 사격 1:1/${HP.caps[1]}/${HP.caps[2]}/권총 사격 2:2/${HP.caps[2]}/${HP.caps[3]}/권총 사격 3:3/${HP.caps[3]}/-/쌍권총`,
+      'hero-ch3: Marisol index/cap/next cap/basic skill per chapter like the 3-chapter heroes', seen.join(' '));
+    out.push(`new ${seen.join(' ')}`);
+    const st = (ch) => G.specialBattle({ story: { hero: 'marisol', ch } });
+    check(!st(1) && st(2), 'hero-ch3: chapter 3 (index 2) is the last-chapter special battle, chapter 2 no longer');
+    s.heroes.marisol.ch = 2; while (ma.level < 60) G.levelUp(ma, true);
+    check(G.levelCap(ma) === HP.caps[2] && G.atCap(ma) && G.heroNextCap(ma) === HP.caps[3], 'hero-ch3: at the chapter-2 cap the card asks for the story');
+    G.completeStory({ hero: 'marisol', ch: 2 });
+    const done = s.log[0].text;
+    check(s.heroes.marisol.ch === 3 && /스킬 강화/.test(done) && ma.title === '바다를 되찾은 선장' && G.heroNextCap(ma) === null, 'hero-ch3: chapter 3 completes with the skill upgrade and the new title', done);
+    const chosen = G.applyChoice('marisol', 2, 1);
+    check(chosen && chosen.lines.length >= 1, 'hero-ch3: chapter 3 choice applies');
+    check(reload(G) && G.state.heroCh3 === 1 && G.heroChapters('marisol').length === 3, 'hero-ch3: mark survives save/load');
+    // 2. 3장 끔 시절의 rule 8 저장 (표시 없음): 2장을 마친 마리솔은 옛 체계, 1장만 마친 오스윈은 세 장으로
+    const t = G.state;
+    t.heroes.marisol.ch = 2; delete t.heroCh3;
+    hire('oswin', 1, 15);
+    G.save(); G.state = null;
+    check(G.load(), 'hero-ch3: unmarked rule 8 save loads');
+    const u = G.state, m2 = u.mercs.find((m) => m.hero === 'marisol'), o2 = u.mercs.find((m) => m.hero === 'oswin');
+    check(u.heroCh3 === 1 && u.heroes.marisol.two === true && !u.heroes.oswin.two, 'hero-ch3: load marks the game and keeps finished 2-chapter heroes on the old track');
+    check(G.heroIdx(m2) === 3 && G.levelCap(m2) === HP.caps[3] && G.heroActs(m2)[0].name === '쌍권총' && G.heroStoryLength(m2) === 3 && G.heroNextCap(m2) === null,
+      'hero-ch3: old-track Marisol keeps end stage, cap 60 and the upgrade; her bonus chapter 3 does not hold the cap', row(m2));
+    check(G.heroChapterReady(m2, 2, G.heroChapters('marisol')[2]), 'hero-ch3: old-track Marisol can still take the bonus chapter 3');
+    G.completeStory({ hero: 'marisol', ch: 2 });
+    check(!/스킬 강화/.test(u.log[0].text) && G.heroIdx(m2) === 3, 'hero-ch3: bonus chapter 3 does not announce the upgrade again', u.log[0].text);
+    check(G.heroIdx(o2) === 1, 'hero-ch3: Oswin before chapter 2 keeps index 1');
+    G.completeStory({ hero: 'oswin', ch: 1 });
+    check(G.heroIdx(o2) === 2 && G.levelCap(o2) === Math.max(HP.caps[2], o2.joinLv || 0) && !/스킬 강화/.test(u.log[0].text), 'hero-ch3: Oswin on the 3-chapter track reaches index 2 after chapter 2', row(o2));
+    out.push(`old save: marisol ${row(m2)} oswin ${row(o2)}`);
+    // 3. rule 5 판: 표시 없음 — 2장 그대로 (idx2)
+    const { G: G5 } = freshGame(mulberry(9501), { pace: true, gate: true });
+    G5.state.paceRule = 5; delete G5.state.heroCh3; G5.heroCh3Mark();
+    const s5 = G5.state, m5 = G5.makeHero('marisol');
+    s5.mercs.push(m5); m5.joinLv = 0; s5.heroes.marisol.ch = 2;
+    check(!s5.heroCh3 && G5.heroChapters('marisol').length === 2 && G5.heroIdx(m5) === 3 && G5.heroNextCap(m5) === null, 'hero-ch3: rule 5 game keeps 2 chapters (idx2)');
+    out.push(`rule 5: ${G5.heroChapters('marisol').length} chapters, idx ${G5.heroIdx(m5)}`);
+    return out.join(' · ');
+  },
   // 승급 심사·큰 봉인 준비 (docs/plans/2026-12-04_late_growth_top_tier.md §3.3, js/game.js gateDaily · js/faction.js sealHold/sealWaitDaily)
   'seal-wait'() {
     // RANK_KNOBS 가 등급 쪽을 끈 판 (old_rank.json 등 — 심사나 봉인 준비가 없다): 볼 규칙이 없다
@@ -563,15 +957,24 @@ const U = {
       check(logs(s, /승급 심사/) === 1 && G.rankIndex() === 3, 'blocked: one exam-wait log line, rank stays C', `${logs(s, /승급 심사/)} ${G.rankIndex()}`);
       check(G.examStatus().rank === 'B' && G.examStatus().waiting, 'examStatus: waiting for the B exam', JSON.stringify(G.examStatus()));
       top(G, ctx, 5, 50, 46);
+      // rule 8 판(rankCurve8.dwell): 실제 등급이 바로 아래 등급에 오른 날부터 dwell 일 뒤에야 심사 (B→S 직행 막기). nextDay 처럼 심사 뒤 rankMark
+      const dw = G.curvePace() && G.rankCurve().dwell || 0;
       const seen = [];
-      for (let d = 41; d <= 44; d++) { s.day = d; G.gateDaily(); seen.push(G.rankIndex()); }
-      check(seen.join(',') === '4,5,6,6', 'one exam step per day (B, A, S)', seen.join(','));
+      if (dw) {
+        const ups = [];
+        for (let d = 41; d <= 40 + 3 * dw + 5; d++) { s.day = d; const r0 = G.rankIndex(); G.gateDaily(); G.rankMark(); if (G.rankIndex() > r0) ups.push(d); }
+        seen.push(...ups);
+        check(ups.join(',') === [40 + dw, 40 + 2 * dw, 40 + 3 * dw].join(',') && G.rankIndex() === 6, `rule 8: one exam step per ${dw} days (B, A, S)`, ups.join(','));
+      } else {
+        for (let d = 41; d <= 44; d++) { s.day = d; G.gateDaily(); seen.push(G.rankIndex()); }
+        check(seen.join(',') === '4,5,6,6', 'one exam step per day (B, A, S)', seen.join(','));
+      }
       const crew = s.mercs.filter((m) => !G.isCaptain(m) && m.level === 50);
       crew.forEach((m) => { m.companyId = null; });
       G.gateDaily();
       check(G.rankIndex() === 6 && s.gateRank === 6, 'the exam rank never falls (crews gone)', `${G.rankIndex()} ${s.gateRank}`);
       check(reload(G), 'exam state round-trips through save/load');
-      out.push(`exam C->${seen.join('>')}, log ${logs(s, /승급 심사/)}`);
+      out.push(`exam C->${seen.join('>')}${dw ? ` (days, dwell ${dw})` : ''}, log ${logs(s, /승급 심사/)}`);
     }
     // 2. 큰 봉인 준비: 준비 전에 북부·엘프가 몰린다 → 둘 다 버틴다 (한 번만 알림), 버티는 봉인은 「깨어날 큰 재앙」이라 100일 속삭임 판정은 건너뛴다,
     //    저장 왕복 뒤 날짜 뒷문(300일 뒤)에 깨진다
@@ -608,6 +1011,7 @@ const U = {
     // 3. 길드가 준비되면 (등급 S + 최상급 용병단 조항) 그다음 날 깨진다. 준비는 한 번 정해지면 대원이 떠나도 그대로
     {
       const { G, ctx, s } = fresh(9302);
+      V(ctx, 'LEVEL_PACE.rankCurve8 && (LEVEL_PACE.rankCurve8.dwell = 0)');   // 봉인 준비만 보는 시험 — rule 8 등급 체류(1번에서 봄)는 끈다
       s.day = 80; corner(s, 'north'); G.breakSeal(G.sealByKey('frosttomb'), 'north');
       s.rep = 100000; top(G, ctx, 5, 55, 46);
       for (let d = 81; d <= 83; d++) { s.day = d; G.gateDaily(); }
@@ -624,6 +1028,7 @@ const U = {
     // 4. sealGate.tbWait 을 켜면 속삭임 판정이 준비를 기다리고, 창은 준비된 날부터 (같은 길이). 기본(끔)은 3번처럼 옛 창 그대로
     {
       const { G, ctx, s } = fresh(9303);
+      V(ctx, 'LEVEL_PACE.rankCurve8 && (LEVEL_PACE.rankCurve8.dwell = 0)');   // 봉인 준비만 보는 시험 — rule 8 등급 체류(1번에서 봄)는 끈다
       V(ctx, 'RANK_PACE.sealGate.tbWait = true');
       for (let d = 100; d <= 140; d++) { s.day = d; G.sealWaitDaily(); G.tiebreakDaily(); }
       check(!s.tiebreak && !s.sealReady, 'tbWait: no whisper decision before readiness', JSON.stringify(s.tiebreak));
@@ -637,6 +1042,7 @@ const U = {
     // 5. 봉인의 속삭임 붕괴(발동 180일 뒤)도 준비를 기다린다: 준비 전에는 「무너져 내렸다」 소식도, 버팀도 없다. 준비되면 그날 붕괴 → 큰 재앙
     {
       const { G, ctx, s } = fresh(9304);
+      V(ctx, 'LEVEL_PACE.rankCurve8 && (LEVEL_PACE.rankCurve8.dwell = 0)');   // 봉인 준비만 보는 시험 — rule 8 등급 체류(1번에서 봄)는 끈다
       s.day = 100; G.fireTiebreak();
       const tb = s.tiebreak, CO = V(ctx, 'WORLD.tiebreaker.rules.collapse');
       if (check(tb && tb.f && CO, 'whisper fired (collapse rule present)', JSON.stringify(tb))) {
@@ -676,6 +1082,361 @@ const U = {
     check(!G.facPace() && n2 === want(O) && n2 !== n3, 'paceRule 2: old facility table', `${n2} vs ${want(O)}`);
     check(reload(G) && G.state.paceRule === 2 && look() === n2, 'paceRule 2 keeps the old table after save/load');
     out.push(`rule 2: ${n2}`);
+    return out.join(' · ');
+  },
+  // 섬멸전 저장 왕복 (GPT D24 C 선행 FIX, js/faction.js annihRelink): 시드 12, 100일 왕국 섬멸전 → 저장·불러오기 → 108일 영지를 줄여 수도 보호를 풀고
+  // 교단이 수도를 쥐면 annihDaily 가 왕국을 무너뜨린다. 이력(s.annihs[0])의 종결·날·패자가 현재 기록과 같아야 한다. 저장하지 않은 대조군도 같은 결과
+  // 전면전 공략 보장·해방 글 (주인 결정 2026-12-10) 고정 굴림: 왕국을 46곳·적대로 몰아 전면전을 연 뒤
+  // ① 선포한 날 그 수도의 길드 공략전 카드 (세계 난수 없이, 연합 세력이 의뢰주, 보통 결전 카드와 같은 보수 규칙) → 출격 가능 → 실패 귀환 → 쿨다운 뒤 다시
+  // ② 맡지 않고 기한이 지나면 세력끼리 결판내지 않고(autoResolveCampaign 없음) 쿨다운 뒤 다시 ③ 재앙으로 멈춘 동안은 없음, 풀리면 다시 ④ 새 칸이 없는 옛 저장도 다음 판정에 바로
+  // ⑤ 반군이 수도를 차지 → 해방 other, 첫 문장에 「반패권 연합」 없음 ⑥ 연합 세력이 차지 → 「반패권 연합의 손에」 ⑦ 길드가 넘긴 수도를 그 세력이 되찾았다가
+  // 다른 세력이 다시 차지하면 길드 기록은 지워져 「바로 해방」도 other ⑧ head 가 없는 옛 해방 기록은 옛 첫 문장 그대로
+  'totalwar-fixed'() {
+    const out = [];
+    const setup = (seed) => {
+      const { G, ctx } = freshGame(mulberry(seed));
+      const s = G.state;
+      s.rep = 100000; s.day = 80; s.resolve = 'roll'; s.contracts = [];
+      setStanding(G, 'crown', -90);
+      forceProvinces(G, ctx, 'crown', 46);
+      return { G, ctx, s, cap: V(ctx, 'CAPITALS').crown, TW: V(ctx, 'TW_CAP') };
+    };
+    const mine = (s, cap) => (c) => c.campaign && c.campaign.side === 'attack' && c.target === 'crown' && c.province === cap;
+    {
+      const { G, ctx, s, cap, TW } = setup(31);
+      G.endingDaily();
+      const tw = s.totalWar;
+      if (!check(tw && tw.f === 'crown' && tw.day === 80 && !s.over, 'totalwar-fixed: total war opened on crown', JSON.stringify(tw))) return 'no total war';
+      let calls = 0; const r0 = ctx.Math.random; ctx.Math.random = () => { calls++; return r0(); };
+      G.twCapitalCheck();
+      ctx.Math.random = r0;
+      const A = s.contracts.find(mine(s, cap));
+      check(TW.first <= 3 && TW.cooldown >= 1, 'totalwar-fixed: TW_CAP window within a few days', JSON.stringify(TW));
+      check(A && A.campaign.twCap && s.day - tw.day <= TW.first && calls === 0, 'totalwar-fixed: card posted on the declaration day without world Math.random', `${A && A.title} calls=${calls}`);
+      if (!A) return 'no card';
+      const FK = V(ctx, 'FACTION_KEYS');
+      check(FK.includes(A.issuer) && A.issuer !== 'crown' && G.willHire(A.issuer) && (G.war(A.issuer, 'crown') || {}).total && A.expires === s.day + 5 && A.campaign.slots >= 1,
+        'totalwar-fixed: issuer is a coalition member that hires the guild, normal 5-day campaign card', `${A.issuer} exp ${A.expires}`);
+      // 보수: 보통 결전 카드(offerCampaign 과 같은 campaignCard)를 같은 ★·의뢰주·난수열로 다시 만들면 같은 카드 (보수를 올리지 않는다)
+      {
+        const St = V(ctx, 'Stats'), fk = Object.keys(V(ctx, 'FACTIONS')), PK = V(ctx, 'PROVINCE_KEYS');
+        ctx.Math.random = St.rng(St.mix(s.salt || 1, s.day, fk.indexOf('crown') + 1, fk.indexOf(A.issuer) + 1, PK.indexOf(cap) + 1, 0x747763));
+        const id = s.nextId, B = G.campaignCard({ ...A.campaign, side: undefined }, cap, 'attack', A.issuer, 'crown', A.level);
+        s.nextId = id; ctx.Math.random = r0;
+        check(A.reward === B.reward && A.req === B.req && A.rep === B.rep && A.size === B.size, 'totalwar-fixed: reward / req / rep are the normal campaign card rules', `${A.reward}/${B.reward} req ${A.req}/${B.req} rep ${A.rep}/${B.rep}`);
+      }
+      G.twCapitalCheck();
+      check(s.contracts.filter(mine(s, cap)).length === 1, 'totalwar-fixed: no second card while one is on the board');
+      // 출격 → 실패 귀환
+      const co = G.ownCompanies().find((c) => G.members(c).length && !c.missionId);
+      const n0 = s.missions.length;
+      G.dispatch(A.id, [{ companyId: co.id, memberIds: G.members(co).map((m) => m.id) }]);
+      const mi = s.missions.find((m) => m.contract.id === A.id);
+      check(s.missions.length === n0 + 1 && mi, 'totalwar-fixed: the card is dispatchable when posted (G.dispatch)');
+      if (!mi) return 'not dispatched';
+      s.day++; G.twCapitalCheck();
+      check(!s.contracts.some(mine(s, cap)), 'totalwar-fixed: no new card while the assault is out');
+      mi.chance = 0; delete mi.spec;
+      s.missions = s.missions.filter((m) => m !== mi);
+      G.resolveMission(mi);
+      const rep = s.pendingReports.find((r) => r.quest && r.quest.id === A.id);
+      check(rep && !['great', 'success'].includes(rep.outcome), 'totalwar-fixed: forced failure', rep && rep.outcome);
+      const fail = s.day, seen = [];
+      for (let d = 0; d <= TW.cooldown; d++) {
+        if (d) s.day++;
+        G.twCapitalCheck();
+        seen.push(s.contracts.some(mine(s, cap)) ? 1 : 0);
+      }
+      const B = s.contracts.find(mine(s, cap));
+      check(seen.join('') === `${'0'.repeat(TW.cooldown)}1` && B && B.id !== A.id && B.campaign.twCap, 'totalwar-fixed: re-posted exactly TW_CAP.cooldown days after the failed return', `${fail}: ${seen.join('')}`);
+      out.push(`post@${tw.day} fail@${fail} repost@${s.day}`);
+      // 맡지 않고 기한이 지남: 세력끼리 결판내지 않는다
+      let auto = 0; const ar = G.autoResolveCampaign;
+      G.autoResolveCampaign = function (cp, p) { if (cp.twCap) auto++; return ar.call(this, cp, p); };
+      s.day = B.expires + 1;
+      G.worldDaily();
+      G.autoResolveCampaign = ar;
+      check(!auto && !s.contracts.some((c) => c.id === B.id), 'totalwar-fixed: an expired guaranteed card leaves the board without a faction battle', `auto=${auto}`);
+      if (!s.over && s.totalWar === tw && !tw.end) {
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c));
+        const ex = s.day; seen.length = 0;
+        for (let d = 0; d <= TW.cooldown; d++) { if (d) s.day++; G.twCapitalCheck(); seen.push(s.contracts.some(mine(s, cap)) ? 1 : 0); }
+        check(seen.join('') === `${'0'.repeat(TW.cooldown)}1`, 'totalwar-fixed: re-posted TW_CAP.cooldown days after expiry', `${ex}: ${seen.join('')}`);
+        // 재앙으로 멈춘 동안은 없음
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c)); tw.capBusy = false; tw.capNext = s.day;
+        tw.paused = s.day;
+        for (let d = 0; d < 6; d++) { s.day++; G.twCapitalCheck(); }
+        check(!s.contracts.some(mine(s, cap)), 'totalwar-fixed: no card while the war is paused by a calamity');
+        tw.paused = null; G.twCapitalCheck();
+        check(s.contracts.some(mine(s, cap)), 'totalwar-fixed: card back as soon as the pause lifts');
+        // 옛 저장: tw.capNext·capBusy 없음 → 불러온 뒤 첫 판정에 바로 한 장
+        s.contracts = s.contracts.filter((c) => !mine(s, cap)(c)); delete tw.capNext; delete tw.capBusy;
+        const store = new Map();
+        ctx.localStorage = { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } };
+        check(reload(G), 'totalwar-fixed: save / load round trip of an old-style total war');
+        G.state.day++; G.twCapitalCheck();
+        check(G.state.contracts.some(mine(G.state, cap)), 'totalwar-fixed: an old save without the new fields gets a card at once');
+      } else check(false, 'totalwar-fixed: the war lived through the expiry day', `${s.over}`);
+    }
+    // ⑤ 반군이 수도를 차지 → 해방 other, 첫 문장은 연합이 아니라 중립
+    {
+      const { G, ctx, s, cap } = setup(32);
+      G.endingDaily();
+      const rb = s.totalWar && G.triggerRebellion('crown', 'world', mulberry(5));
+      if (check(rb, 'totalwar-fixed: crown rebellion during the total war')) {
+        s.provinces[cap].control = 1;
+        G.changeControl(cap, -10, rb.cult);
+        check(G.owner(cap) === rb.cult, 'totalwar-fixed: rebels take the protected capital (capitalOpenTo)', G.owner(cap));
+        s.pendingReports = [];
+        G.endingDaily();
+        const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+        check(e && e.key === 'liberation' && e.cause === 'other' && e.head === 'fell' && !first.includes('반패권 연합') && first.includes('함락')
+          && G.endingView(e).lines[0].includes(V(ctx, 'FACTIONS')[rb.cult].name), 'totalwar-fixed: rebel capture -> liberation other, neutral first sentence naming the rebels', first);
+        check(first.includes('깃발은 그 자리에 없었지만') && !first.includes('뒤를 따랐'), 'totalwar-fixed: a rebel fall uses the otherFell cause (the guild did not follow the rebels)', first);
+        out.push(`rebels: ${first.slice(0, 60)}…`);
+      }
+    }
+    // ⑥ 연합 세력이 차지 → 「반패권 연합의 손에」
+    {
+      const { G, s, cap } = setup(33);
+      G.endingDaily();
+      const by = G.aliveFactions().find((g) => g !== 'crown' && (G.war(g, 'crown') || {}).total);
+      G.transferProvince(cap, by);
+      G.endingDaily();
+      const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+      check(e && e.cause === 'other' && e.head === 'coalition' && first.includes('반패권 연합의 손에'), 'totalwar-fixed: coalition capture keeps the coalition first sentence', first);
+    }
+    // ⑦ 길드가 넘긴 수도를 되찾겼다가 다른 세력이 차지 → 길드 기록 무효 (바로 해방 other)
+    {
+      const { G, ctx, s, cap } = setup(34);
+      delete s.totalWar; s.totalWars = [];
+      const others = V(ctx, 'FACTION_KEYS').filter((g) => g !== 'crown' && G.provincesOf(g).length);
+      const [x, y] = others;
+      [x, y].forEach((g) => { if (!G.atWar(g, 'crown')) s.wars.push({ a: g, b: 'crown', score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 }); });
+      s.provinces[cap].control = 10;
+      G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+      const rec1 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.transferProvince(cap, 'crown');
+      const rec2 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.transferProvince(cap, y);
+      G.endingDaily();
+      const e = s.ending;
+      check(rec1 === JSON.stringify({ day: s.day, by: x }) && rec2 === 'null', 'totalwar-fixed: guild capital record written by the assault and cleared when the capital moves again', `${rec1} ${rec2}`);
+      check(e && e.key === 'liberation' && e.early && e.cause === 'other' && e.head === 'early' && !(s.totalWars || []).length, 'totalwar-fixed: later capture by another power -> early liberation other', JSON.stringify(e && { cause: e.cause, head: e.head }));
+      // ⑧ 옛 해방 기록 (head·early 없음): 옛 첫 문장
+      const old = G.endingView({ key: 'liberation', day: 90, f: 'crown', cause: 'guild', vars: { f: '아스트라 왕국', cap: '왕도 크라운홀', by: 'x', day: 90 } });
+      check(old.lines[0] === '90일째, 아스트라 왕국의 수도 왕도 크라운홀이 반패권 연합의 손에 떨어졌습니다. 성문을 가장 먼저 넘은 것은 ' + s.guildName + '의 용병단이었습니다.', 'totalwar-fixed: an old liberation record keeps the old first sentence', old.lines[0]);
+    }
+    // ⑨ 전면전 중 길드가 넘긴 수도를 그 세력이 되찾고, 뒤에 다른 연합 세력이 차지 → other (tw.guildTook 이 남아 있어도 원인은 s.guildCaps 로 — 검증 B1)
+    {
+      const { G, ctx, s, cap } = setup(35);
+      G.endingDaily();
+      const tw = s.totalWar;
+      const [x, y] = V(ctx, 'FACTION_KEYS').filter((g) => g !== 'crown' && G.provincesOf(g).length && (G.war(g, 'crown') || {}).total);
+      if (check(tw && x && y, 'totalwar-fixed B1: total war with two coalition members')) {
+        s.provinces[cap].control = 10;
+        G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+        const took = tw.guildTook;
+        G.transferProvince(cap, 'crown');
+        G.endingDaily();
+        const mid = s.over;
+        s.day += 5; G.transferProvince(cap, y); G.endingDaily();
+        const e = s.ending, first = e ? G.endingView(e).lines[0] : '';
+        check(took === 80 && !mid && e && e.key === 'liberation' && e.cause === 'other' && e.head === 'coalition' && e.by === y && !first.includes('성문을 가장 먼저 넘은 것은'),
+          'totalwar-fixed B1: a guild capture undone before the ending does not make the later fall the guild\'s', `took=${took} mid=${mid} ${e && e.cause}: ${first}`);
+      }
+    }
+    // ⑩ 길드가 넘긴 수도의 주인이 transferProvince 가 아닌 길(반란·붕괴·재앙 — setOwner)로 바뀌어도 기록은 무효 (검증 B2)
+    {
+      const { G, ctx, s, cap } = setup(36);
+      const x = V(ctx, 'FACTION_KEYS').find((g) => g !== 'crown' && G.provincesOf(g).length);
+      if (!G.atWar(x, 'crown')) s.wars.push({ a: x, b: 'crown', score: 0, weariness: 0, start: s.day, nextCampaign: s.day + 30 });
+      s.provinces[cap].control = 10;
+      G.applyContractEffects({ type: 'battle', province: cap, issuer: x, target: 'crown', campaign: { id: -1, side: 'attack', attacker: x, defender: 'crown', slots: 2 } }, 'success', { standing: [], control: [], notes: [] });
+      const rec1 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.setOwner(cap, 'crown');
+      const rec2 = JSON.stringify((s.guildCaps || {}).crown || null);
+      G.endingDaily();
+      const tw = s.totalWar;
+      s.day++; G.setOwner(cap, x); G.endingDaily();
+      const e = s.ending;
+      check(rec1 === JSON.stringify({ day: 80, by: x }) && rec2 === 'null' && tw && e && e.key === 'liberation' && e.cause === 'other',
+        'totalwar-fixed B2: the guild record is cleared by any owner change (setOwner), so a later fall is other', `${rec1} ${rec2} tw=${!!tw} ${e && e.cause}`);
+    }
+    // ⑪ 길드 등급이 그 수도의 결전에 닿기 전에는 보장 카드도 두지 않고 (offerCampaign 과 같은 닿음 규칙), 닿는 날 바로 한 장 (검증 D1)
+    {
+      const { G, ctx, s, cap } = setup(37);
+      G.endingDaily();
+      const tier = V(ctx, 'PROVINCES')[cap].tier, gated = () => tier > G.rankIndex() + 1 || G.rankIndex() < 1;
+      s.rep = 0;
+      if (check(s.totalWar && gated(), 'totalwar-fixed D1: rank F does not reach the capital', `rank ${G.rankIndex()} tier ${tier}`)) {
+        G.twCapitalCheck(); s.day++; G.twCapitalCheck();
+        const none = !s.contracts.some(mine(s, cap));
+        s.rep = 100000;
+        if (!gated()) { G.twCapitalCheck(); check(none && s.contracts.some(mine(s, cap)), 'totalwar-fixed D1: no card while the rank does not reach, a card on the day it does', `none=${none}`); }
+        else check(none, 'totalwar-fixed D1: no card while the rank does not reach');
+      }
+    }
+    // ⑫ 재앙이 깨어나 결전 카드가 모두 내려간 뒤 (riseCalamity), 전면전이 다시 붙은 날 쿨다운 없이 바로 한 장 (검증 D2)
+    {
+      const { G, s, cap } = setup(38);
+      G.endingDaily();
+      const tw = s.totalWar;
+      G.twCapitalCheck();
+      const had = s.contracts.some(mine(s, cap));
+      tw.paused = s.day; s.contracts = s.contracts.filter((c) => !c.campaign);
+      for (let d = 0; d < 4; d++) { s.day++; G.twCapitalCheck(); }
+      s.day++; G.resumeTotalWar(tw); G.twCapitalCheck();
+      check(had && !tw.end && s.contracts.some(mine(s, cap)), 'totalwar-fixed D2: card on the day the paused war resumes (no cooldown)', `had=${had} end=${tw.end}`);
+    }
+    return out.join(' · ');
+  },
+  'annih-reload'() {
+    const rec = (a) => a && [a.end, a.endDay, a.loser].join('/');
+    const trial = (mode) => {
+      const { G, ctx } = freshGame(mulberry(12), { pace: true });
+      const s = G.state;
+      s.paceRule = 5;
+      if (!G.warPace()) return null;
+      s.day = 100; G.annihStart('crown');
+      if (mode === 'split') { s.annih = JSON.parse(JSON.stringify(s.annih)); s.annih.mark = 1; }   // 옛 코드로 한 번 불러와 갈라진 채 저장된 판
+      if (mode !== 'none') { G.save(); G.state = null; check(G.load(), `annih-reload ${mode}: save loads`); }
+      const t = G.state, CAP = V(ctx, 'CAPITALS');
+      check(t.annih === t.annihs[0] && t.annihs.length === 1, `annih-reload ${mode}: current record is the history entry`);
+      if (mode === 'split') check(t.annihs[0].mark === 1, 'annih-reload split: the newer current record wins');
+      t.day = 108;
+      check(!G.annihOpen(CAP.crown, 'church'), `annih-reload ${mode}: capital protected at start`);
+      G.provincesOf('crown').filter((p) => p !== CAP.crown).slice(2).forEach((p) => G.setOwner(p, 'church'));
+      check(G.annihOpen(CAP.crown, 'church'), `annih-reload ${mode}: capital opens once reduced`);
+      G.setOwner(CAP.crown, 'church'); G.annihDaily();
+      check(G.isDestroyed('crown') && !G.annihActive(), `annih-reload ${mode}: crown fell, war over`);
+      check(rec(t.annihs[0]) === 'fell/108/crown' && rec(t.annih) === rec(t.annihs[0]), `annih-reload ${mode}: history records the fall`, `${rec(t.annih)} vs ${rec(t.annihs[0])}`);
+      // 끝난 뒤 한 번 더 저장 왕복해도 한 객체
+      G.save(); G.state = null; G.load();
+      check(G.state.annih === G.state.annihs[0] && rec(G.state.annihs[0]) === 'fell/108/crown', `annih-reload ${mode}: ended war survives another reload`);
+      return rec(G.state.annihs[0]);
+    };
+    const out = ['none', 'reload', 'split'].map((m) => `${m}=${trial(m)}`);
+    return out[0].endsWith('null') ? 'skipped (HEGEMON_WAR off)' : out.join(' · ');
+  },
+  // 최종 결전 사천왕 (docs/plans/2026-12-05_final_battle_four_kings.md §9 F2·F3): 고정 굴림. 시험판 「결전 직전 저장」(playtest/near_final.json — 새 규칙 paceRule 4+·전투 모드,
+  // 사천왕 결전 의뢰가 걸린 날)을 전투 엔진과 함께 불러와 이틀 넘겨(다른 출격이 돌아와 직속 다섯 단이 대기) 본다. 저장의 규칙을 따르므로 스위치와 상관없이 같은 길이다.
+  //   1. 3개 단 출격: 대진(보낸 순서대로 남은 간부)·부전승 합류·진 간부 합류·쓰러뜨린 간부 기록·토벌전(수장 + 합류 간부, 따로 호위 없음, HP 최대)·보고서 줄,
+  //      단계마다 굳힌 편성으로 다시 돌린 기록이 같다(다시 보기 = 같은 전투) — 저장 왕복 뒤에도
+  //   2. 쓰러뜨린 간부가 있는 판: 남은 간부만 대진, 남는 용병단은 각개 전투 없이 5명 그대로 토벌대로. 넷 다 쓰러뜨렸으면 1단계 없이 토벌전만
+  //   3. 각개 전투에서 모두 쓰러지면 토벌전 없이 대참사 (보고서의 battle 은 마지막 각개 전투)
+  //   4. 옛 규칙 결전(c.kings 없음 — paceRule 3 이하 판에서 걸린 의뢰)은 report.final 없이 report.battle 하나로 그대로 재생
+  'kings-final'() {
+    const fs = require('fs'), path = require('path');
+    const raw = fs.readFileSync(path.join(__dirname, '../../playtest/near_final.json'), 'utf8');
+    const game = (seed) => {
+      const store = new Map(), M = Object.create(Math);
+      M.random = mulberry(seed);
+      const ctx = { localStorage: { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } }, console, Math: M };
+      vm.createContext(ctx);
+      makeScript(['battle.js']).runInContext(ctx);
+      const G = ctx.Game;
+      G.equipGuard = false; G.shadowBattle = false;
+      store.set(V(ctx, 'SAVE_KEY'), raw);
+      if (!G.load()) return null;
+      G.nextDay(); G.nextDay();
+      G.state.pendingReports = [];
+      return { G, B: ctx.Battle };
+    };
+    const finalOf = (G) => G.state.contracts.find((c) => c.final);
+    const unitsOf = (G, n) => G.ownCompanies().filter((co) => !co.missionId && G.availableMembers(co).length).slice(0, n)
+      .map((co) => ({ companyId: co.id, memberIds: G.availableMembers(co).map((m) => m.id) }));
+    const sortedJ = (a) => JSON.stringify([...a].sort());
+    const go = (G, units, tweak) => {
+      const s = G.state, c = finalOf(G);
+      G.dispatch(c.id, units);
+      const mi = s.missions.find((m) => m.contract === c);
+      if (!mi) return {};
+      if (tweak) tweak(mi);
+      for (let i = 0; i < 10 && s.missions.includes(mi); i++) G.nextDay();
+      return { c, r: s.pendingReports.find((x) => x.quest === c) };
+    };
+    const out = [];
+    // 1. 3개 단: 셋째까지 각개 전투, 넷째 간부는 부전승
+    const g1 = game(4401);
+    if (!check(g1, 'kings-final: near_final fixture loads')) return 'none';
+    const { G, B } = g1, s = G.state, c0 = finalOf(G);
+    if (!check(c0 && c0.kings && G.kingsFinal() && G.dispatchSlots(c0) === 4, 'kings-final: fixture posts a 4-slot kings final battle (paceRule 4+)')) return 'none';
+    const cal = c0.target, open = G.kingsOpen(cal), units = unitsOf(G, 3);
+    const replays = (o) => { const rec = B.run(o.spec); return rec.ver === o.ver && rec.hash === o.hash && rec.winner === o.winner && rec.end === o.end; };
+    check(open.length === 4 && units.length === 3, 'kings-final: four open lieutenants, three idle companies', `${open} / ${units.length}`);
+    const K0 = G.muster(c0, units).kings;
+    check(sortedJ(K0.duels.map((d) => d.slot)) === sortedJ(open.slice(0, 3)) && K0.duels.map((d) => d.companyId).join() === units.map((u) => u.companyId).join()
+      && K0.free.join() === open.slice(3).join() && !K0.skipped.length, 'kings-final: bracket — companies take the open lieutenants in order, the last one joins unopposed',
+      JSON.stringify({ duels: K0.duels.map((d) => [d.slot, d.companyId]), free: K0.free }));
+    const { r } = go(G, units);
+    const f = r && r.final;
+    if (!check(f && f.v === 1 && f.cal === cal && f.duels.length === 3, 'kings-final: report.final with three duels', JSON.stringify(f && { duels: f.duels.length }))) return 'none';
+    const won = f.duels.filter((d) => d.winner === 0).map((d) => d.slot), lost = f.duels.filter((d) => d.winner !== 0).map((d) => d.slot);
+    check(f.free.join() === open.slice(3).join() && sortedJ(f.joined) === sortedJ([...f.free, ...lost]), 'kings-final: joined = unopposed + duels lost', JSON.stringify({ joined: f.joined, free: f.free, lost }));
+    check(won.every((i) => f.downNow.includes(i)) && f.downNow.every((i) => won.includes(i) || f.joined.includes(i)), 'kings-final: downed = duels won + joined lieutenants downed in the raid', JSON.stringify(f.downNow));
+    check(sortedJ(s.kingsDown[cal] || []) === sortedJ(f.downNow), 'kings-final: s.kingsDown records this attempt', JSON.stringify(s.kingsDown));
+    check(f.duels.every(replays) && (!f.raid || replays(f.raid)), 'kings-final: every stage replays from its stored spec to the same record');
+    check(r.notes.some((n) => /^각개 전투 — /.test(n)) && r.notes.some((n) => /싸우지 않고 재앙 쪽에 합류/.test(n)) && r.notes.some((n) => /^토벌대 집결/.test(n)), 'kings-final: report lines for duels, unopposed join and the gathering');
+    if (f.raid) {
+      const rs = f.raid.spec, foe = rs.groups.filter((g) => g.side === 1), own = rs.groups.filter((g) => g.side === 0);
+      check(foe[0].boss && foe[0].units.length === 1 && foe[0].units[0].boss && (f.joined.length ? foe.length === 2 && sortedJ(foe[1].units.map((u) => u.king)) === sortedJ(f.joined) : foe.length === 1),
+        'kings-final: raid foe = calamity leader alone + joined lieutenants (no escort)', foe.map((g) => `${g.name}:${g.units.length}`).join(' | '));
+      check(own.every((g) => f.duels.some((d) => d.companyId === g.companyId)) && own.every((g) => g.units.every((u) => f.duels.find((d) => d.companyId === g.companyId).spec.groups[0].units.some((v) => v.id === u.id))),
+        'kings-final: raid party = duel survivors, one group per company');
+      check(B.begin(rs).units.every((u) => u.hp === u.maxHp && u.hp > 0), 'kings-final: raid starts at full HP on both sides');
+      check((r.outcome === 'great' || r.outcome === 'success') === (f.raid.winner === 0) && r.battle && r.battle.hash === f.raid.hash, 'kings-final: outcome follows the raid, report.battle is the raid', `${r.outcome} ${f.raid.winner}`);
+    }
+    out.push(`3 sent: won ${won.join(',') || '-'} lost ${lost.join(',') || '-'} free ${f.free.join(',')} raid ${f.raid ? (f.raid.winner === 0 ? 'won' : 'lost') : '-'} ${r.outcome}`);
+    // 저장 왕복: 보고서(final)·쓰러뜨린 간부가 남고, 불러온 기록으로도 같은 전투가 재생된다
+    const down1 = sortedJ(s.kingsDown[cal]);
+    G.save(); G.state = null;
+    check(G.load(), 'kings-final: save loads');
+    const r2 = G.state.pendingReports.find((x) => x.final);
+    check(r2 && sortedJ(G.state.kingsDown[cal]) === down1 && r2.final.duels.every(replays) && (!r2.final.raid || replays(r2.final.raid)) && r2.battle && replays(r2.battle),
+      'kings-final: after save/load the report keeps every stage and replays the same');
+    // 2. 쓰러뜨린 간부가 있는 판: 0·2 를 쓰러뜨렸다 → 4개 단 중 둘만 각개 전투, 둘은 바로 토벌대로
+    const g2 = game(4402), G2 = g2.G, c2 = finalOf(G2), u2 = unitsOf(G2, 4);
+    G2.state.kingsDown = { [cal]: [0, 2] };
+    const K2 = G2.muster(c2, u2).kings;
+    check(K2.duels.map((d) => d.slot).join() === '1,3' && K2.duels.map((d) => d.companyId).join() === u2.slice(0, 2).map((u) => u.companyId).join()
+      && K2.skipped.join() === u2.slice(2).map((u) => u.companyId).join() && !K2.free.length, 'kings-final: downed lieutenants stay out, extra companies skip to the raid', JSON.stringify({ duels: K2.duels.map((d) => d.slot), skipped: K2.skipped }));
+    const { r: r3 } = go(G2, u2);
+    const f3 = r3 && r3.final;
+    if (check(f3 && f3.duels.length === 2 && f3.raid, 'kings-final: two duels then the raid')) {
+      const sk = f3.raid.spec.groups.filter((g) => g.side === 0 && f3.skipped.includes(g.companyId));
+      check(sk.length === 2 && sk.every((g) => g.units.length === u2.find((u) => u.companyId === g.companyId).memberIds.length), 'kings-final: skipped companies join the raid whole', sk.map((g) => g.units.length).join());
+      check(r3.notes.some((n) => /맞설 간부가 없어 바로 토벌대에/.test(n)) && [0, 2].every((i) => G2.state.kingsDown[cal].includes(i)), 'kings-final: skip line, earlier downs kept');
+      out.push(`down 0,2 + 4 sent: duels ${f3.duels.map((d) => `${d.slot}${d.winner === 0 ? 'W' : 'L'}`).join(',')} skipped ${f3.skipped.length} raid ${f3.raid.winner === 0 ? 'won' : 'lost'}`);
+    }
+    const g2b = game(4403), G2b = g2b.G;
+    G2b.state.kingsDown = { [cal]: [0, 1, 2, 3] };
+    const sp2b = G2b.muster(finalOf(G2b), unitsOf(G2b, 4));
+    check(!sp2b.kings.duels.length && sp2b.kings.skipped.length === 4 && sp2b.groups.filter((g) => g.side === 1).length === 1, 'kings-final: all four down — no duels, 20 against the leader alone');
+    // 3. 토벌대 없음: 각개 전투에서 우리 쪽이 모두 쓰러진 기록 → 토벌전 없이 대참사. 엔진의 후퇴 규칙(절반이 쓰러지면 물러남) 탓에 실제 전투로는 거의 오지 않는 갈래라
+    //    이 판의 Battle.run 만 바꿔 각개 전투 기록의 우리 쪽 결말을 「쓰러짐」으로 고친다 (판정 합치기·보고서 줄을 보는 것 — 재생 해시는 1 에서 봤다)
+    const g3 = game(4404), G3 = g3.G, u3 = unitsOf(G3, 2), run0 = g3.B.run;
+    g3.B.run = (spec) => {
+      const rec = run0(spec);
+      if (spec.raid || !spec.groups[0] || spec.groups[0].side !== 0) return rec;
+      rec.units.slice(0, spec.groups[0].units.length).forEach((row) => { row[0] = 1; row[1] = 0; });
+      rec.winner = 1; rec.end = 'wipe';
+      return rec;
+    };
+    const { r: r4 } = go(G3, u3);
+    const f4 = r4 && r4.final;
+    if (check(f4 && f4.duels.length === 2, 'kings-final: crippled run has two duels')) {
+      check(!f4.raid && r4.outcome === 'disaster' && f4.duels.every((d) => d.winner !== 0) && sortedJ(f4.joined) === sortedJ([0, 1, 2, 3]) && !f4.downNow.length && r4.members.every((m) => m.down || m.dead),
+        'kings-final: nobody left for the raid — disaster without a raid, every lieutenant joins', JSON.stringify({ raid: !!f4.raid, out: r4.outcome, joined: f4.joined }));
+      check(r4.battle && r4.battle.hash === f4.duels[1].hash && r4.notes.some((n) => /토벌전을 치르지 못했습니다/.test(n)), 'kings-final: report.battle is the last duel, the line says no raid');
+      out.push(`no raid party: ${r4.outcome}`);
+    }
+    // 4. 옛 규칙 결전 (c.kings 없음): 한 번 전투, report.battle 로 재생
+    const g4 = game(4405), G4 = g4.G, c4 = finalOf(G4);
+    delete c4.kings; c4.campaign.slots = 3;
+    const { r: r5 } = go(G4, unitsOf(G4, 3));
+    check(r5 && !r5.final && r5.battle && r5.battle.spec && !r5.battle.spec.kings && g4.B.run(r5.battle.spec).hash === r5.battle.hash, 'kings-final: old-rule final is one battle replayed from report.battle');
+    out.push(`old rule: ${r5 && r5.outcome}`);
     return out.join(' · ');
   },
   // 봉인의 속삭임 결판 (주인 결정 2026-12-02 5, docs/agents/tasks/M6-whisper-owner-followup.md 「결판과 대동맹」): 고정 굴림, 세계 2, 100일에 억지 발동
@@ -1562,7 +2323,7 @@ const U = {
     check(nI.length === 1 && !nI[0].text.includes('힘을 얻습니다') && !nI[0].text.includes('봉인지'), 'news tail lists effects only', nI.map((l) => l.text).join(' | '));
     G.setOwner('khanate', cal); G.lmDaily();
     const nK = s.log.filter((l) => l.kind === 'world' && l.text.includes(`「${LM.khantent.name}」`));
-    check(nK.length === 1 && nK[0].text.includes('힘을 얻습니다 (원정 거리 2)') && !nK[0].text.includes('수도'), 'calamity news names the landmark power', nK.map((l) => l.text).join(' | '));
+    check(nK.length === 1 && nK[0].text.includes('힘을 얻습니다 (원정 거리 최소 2)') && !nK[0].text.includes('수도'), 'calamity news names the landmark power', nK.map((l) => l.text).join(' | '));
     check(G.lmReach(cal) === 2 && G.lmReach('khan') === 0, 'khan tent reach 2 moves to the holder');
     G.setOwner('khanate', 'khan'); G.setOwner('icethrone', 'jarls'); G.setOwner('wyverncliff', 'clans');
     // 수도 명소의 길드 혜택: 본래 세력이 쥐면 그 세력의 신뢰 혜택 자리, 빼앗기면 새 주인 우호 45+ (본래 세력 혜택을 이미 받으면 겹치지 않음)
@@ -1912,7 +2673,8 @@ SCEN.forEach((name) => {
   for (let i = 0; i < RUNS || (tb && i < RUNS * 2 && (tbChecked[name] || 0) < RUNS * TB_MIN_SHARE); i++) {
     const st = name === 'clans-gate' ? { variant: ['rise', 'resonance', 'crack'][i % 3] }
       : name === 'tiebreak' ? { target: ['crown', 'north', 'cities', 'church', 'elves', 'clans'][i % 6] }
-      : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 } : {};
+      : name === 'tiebreak-conquest' ? { traitor: i % 2 === 0 }
+      : name === 'totalwar-early' ? { guild: i % 2 === 0 } : {};
     let G0 = null, ctx0 = null;
     const r = run(1000 + i, DAYS, 'all', { policy: sc.policy,
       onStart(G, ctx) {
@@ -1920,7 +2682,8 @@ SCEN.forEach((name) => {
         // 패권 섬멸전 (paceRule 5): 세계를 손보는 옛 시나리오는 섬멸전 없이 그 갈래만 본다 (억지로 불린 세력이 과팽창으로 잡히지 않게). 섬멸전은 annihilation 시나리오가 본다
         if ((sc.onDay || sc.fixture) && !sc.war) V(ctx, 'if (typeof HEGEMON_WAR !== "undefined") HEGEMON_WAR.off = true');
       },   // 세계를 손보는 시나리오·darkness 만 (salvation 은 보통 판 그대로)
-      onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); } });
+      onDay(G, ctx) { if (sc.onDay) sc.onDay(G, ctx, st); },
+      onReport(rep, G, ctx) { if (sc.onReport) sc.onReport(rep, G, ctx, st); } });
     const line = sc.after ? sc.after(G0, ctx0, st, r) : '';
     endingTextOk(G0);
     const key = r.w2.ending ? r.w2.ending.key : 'running';
@@ -1931,5 +2694,10 @@ SCEN.forEach((name) => {
   if (forceSkipped[name]) check(forceSkipped[name] * 4 <= RUNS, `${name}: at least 3/4 of the runs forced`, `${forceSkipped[name]} of ${RUNS} skipped`);
   if (name === 'tiebreak' || name === 'tiebreak-conquest') check((tbChecked[name] || 0) >= RUNS * TB_MIN_SHARE, `${name}: at least ${Math.ceil(RUNS * TB_MIN_SHARE)} runs fired and checked (seeds topped up to ${RUNS * 2} at most)`, `${tbChecked[name] || 0} checked`);
 });
+// 전면전 공략 보장 합계 (totalwar 계열 봇 판): 기본 8판 이상으로 totalwar 를 돌렸으면 실패 귀환 뒤 다시 오른 카드가 적어도 한 번은 있어야 한다 (정확한 날짜는 totalwar-fixed)
+if (twTotals.decl) {
+  console.log(`\n== total-war capital-assault cards: ${twTotals.posted}/${twTotals.decl} declarations got a card, ${twTotals.reposts} re-posts (${twTotals.afterFail} after a failed return)`);
+  if (SCEN.includes('totalwar') && RUNS >= 8) check(twTotals.afterFail >= 1, 'total war: a capital-assault card was re-posted after a failed return in the bot runs', JSON.stringify(twTotals));
+}
 console.log(`\n${fails ? `${fails} check(s) failed` : 'all checks passed'}`);
 process.exit(fails ? 1 : 0);

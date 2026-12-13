@@ -7,7 +7,7 @@
 - 2차: 확인된 접지 문제부터: `sheet/captain/lancer`, `sheet/hero/astel`, `sheet/captain/hedgemage`, `sheet/captain/huntress`.
 - 3차: 기존 대장·영웅: `sheet/captain/blademaster`, `sheet/captain/fieldmedic`, `sheet/captain/fixer`, `sheet/captain/ironwall`, `sheet/captain/shadowqueen`, `sheet/captain/tactician`, `sheet/captain/veteran`, `sheet/hero/grom`.
 - 4차: 공용 직업 (파급 범위가 커서 뒤로): `sheet/class/archer`, `sheet/class/cleric`, `sheet/class/mage`, `sheet/class/rogue`, `sheet/class/warrior`.
-- 위 20개는 `0175bcf` manifest에 이미 달리기가 들어 있던 교체 대상이다. 아직 등록되지 않은 기존 요청은 3D 안내로 새로 제작하지 않고, 기준 원화가 승인된 것부터 이 방식으로 순차 이관한다. 마리솔은 권총을 손에, 활을 등에 둔 기준 시트 승인까지 보류. 예외/대형·비인간 형태는 실루엣과 보행 구조에 맞는 사이클을 별도 확인하며 2족 경량 동작을 강제하지 않는다.
+- 위 20개는 `0175bcf` manifest에 이미 달리기가 들어 있던 교체 대상이다. 아직 등록되지 않은 기존 요청은 3D 안내로 새로 제작하지 않고, 기준 원화가 승인된 것부터 이 방식으로 순차 이관한다. 마리솔은 권총만 쥔 새 기준 시트(G69, 주인 12-05 「당연히 화약무기」 — 활 없음) 승인까지 보류. 예외/대형·비인간 형태는 실루엣과 보행 구조에 맞는 사이클을 별도 확인하며 2족 경량 동작을 강제하지 않는다.
 
 ## 단계 1: Grok, 실제 영상
 카메라, 프레이밍, 바닥선, 방향, 스케일을 하나로 고정한다. 좌우 디딤이 모두 있는 완전한 주기를 최소 두 번. 무기·장비는 대기 원화대로, 동작 변형이 있어도 정체성·장비 개수와 파지 유지. 마네킹·정지 시트 복사, 관절 스크립트나 픽셀 잘라 돌리기는 소스 영상 대체 불가. 기존 3D 요청서는 디자인/장비 참고만 하고 자세·좌표는 복사하지 않는다.

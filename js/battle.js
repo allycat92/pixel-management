@@ -53,6 +53,7 @@ const Battle = (() => {
     cleric:  { hp: 90,  atk: 9,  speed: 24 },
   };
   const MONSTER_STATS = { hp: 110, atk: 12, speed: 27 };
+  let speedMemo = 0;   // 화면 배속 기억 (play 의 속도 단추 — 시뮬과 무관)
   const RANGED_TPL = { ghost: 'curse', drake: 'fire', demon: 'curse' };
   const HEAL_POWER = 16;
   const SLOW_MUL = 0.5;   // 느려짐(거미줄): 이동 속도 배율
@@ -71,7 +72,7 @@ const Battle = (() => {
     const tpl = ENEMIES[ud.mon] && ENEMIES[ud.mon].tpl;
     const basic = RANGED_TPL[tpl] && !ud.boss ? SK.shot('공격', RANGED_TPL[tpl], 1, 70, 1.4) : SK.melee('공격', 1, 1.0, { range: ud.bigMon ? 16 : 11 });
     if (ud.boss) return [basic, (tpl === 'drake' || tpl === 'demon') ? SK.shot('파멸의 숨결', tpl === 'demon' ? 'curse' : 'fire', 1.6, 70, 7, { aoe: 26, stun: 0.6 })
-      : SK.melee('대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
+      : SK.melee(tpl === 'serpent' ? '해일 휘감기' : '대지 분쇄', 1.8, 7, { aoe: 24, stun: 0.6, range: 18 })];
     if (ud.bigMon) return [basic, SK.melee('포효', 1.1, 9, { aoe: 20, stun: 0.4, range: 16 })];
     // 거대 거미: 꽁무니에서 거미줄을 뿜어 표적을 잠시 느리게 한다 (주인 요청 2026-11-25)
     if (ud.mon === '거대 거미') return [basic, SK.shot('거미줄 뿜기', 'web', 0.4, 70, 8, { slow: 2.5 })];
@@ -405,12 +406,22 @@ const Battle = (() => {
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
   }
 
+  // D33: 픽셀을 읽는(getImageData) 캔버스는 처음 getContext 때 willReadFrequently 를 준다 — GPU 캔버스를 읽으면 GPU 일을 다 기다려
+  //  재생 중 수 초 멈췄다(D33 측정: opaqueBox 최대 8초, groundLum 1.2초). 그림 결과(픽셀)는 같고 판정과는 상관없다.
+  const RD = { willReadFrequently: true };
+  // D33: 배경 그림 열쇠 — 같은 열쇠면 같은 그림 (일러스트 주소, 없으면 지형: 코드 배경·앞쪽 수풀은 지형만으로 정해진다(결정적 잡음))
+  function sceneKey(terrain) {
+    const art = typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
+    return art ? `art|${terrain}|${art.src}` : `code|${terrain}`;
+  }
   // 배경: 일러스트가 있으면 일러스트, 없으면 층을 쌓아 코드로 그린다
+  // D33: groundLum 이 읽는 캔버스라 RD. lumKey = sceneKey (같은 그림이면 같은 밝기)
   function background(terrain) {
     const b = document.createElement('canvas'); b.width = CW; b.height = CH;
-    const c = b.getContext('2d');
+    const c = b.getContext('2d', RD);
     c.imageSmoothingEnabled = false;
     const art = typeof Art !== 'undefined' && Art.image && Art.image(`bg/battle/${terrain}`);
+    b.lumKey = sceneKey(terrain);
     if (art) { c.drawImage(art, 0, 0, CW, CH); return b; }
     const P = PAL[terrain] || PAL.plains;
     // 하늘: 계단식 그라데이션
@@ -554,14 +565,16 @@ const Battle = (() => {
     const deadIds = new Set((report.members || []).filter((m) => m.dead).map((m) => m.id));
     const extra = q.level >= 6 ? 1 : 0; // 높은 난이도일수록 꽉 찬 부대가 나온다
 
-    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개)
+    // 아군: 파견된 용병단 (직속 → 외부, 최대 3개 — 최종 결전 사천왕 판(q.kings)은 4개: 굴림 모드 결전도 보낸 4개 단을 한 번 전투로 보여 준다, 시안 §6)
+    const ownMax = q.kings && typeof KINGS_SLOTS !== 'undefined' ? KINGS_SLOTS : MAX_GROUPS;
     (report.companies || []).forEach((c) => {
-      if (groups.length >= MAX_GROUPS) return;
+      if (groups.length >= ownMax) return;
       if (c.own && c.members) {
         // 대장 → 부관 → 이번에 쓰러진 단원 → 레벨 순. 옛 저장의 큰 용병단(5~9명)도 전사자는 반드시 전장에 나온다.
         const ms = [...c.members].sort((a, b) => (b.leader ? 1 : 0) - (a.leader ? 1 : 0) || (b.aide ? 1 : 0) - (a.aide ? 1 : 0)
           || (deadIds.has(b.id) ? 1 : 0) - (deadIds.has(a.id) ? 1 : 0) || b.level - a.level);
-        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, p: m.p, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null, aide: m.aide || undefined, ult: m.ult || undefined }));
+        const units = ms.slice(0, GROUP_MAX).map((m) => ({ look: m.look, cls: m.cls, str: (0.85 + m.level * 0.035) * (m.leader ? 1.15 : 1), named: m.name, doomed: deadIds.has(m.id), sk: m.sk, p: m.p, unique: m.unique, art: m.art, capKey: m.capKey || (m.look && m.look.cap) || null, heroKey: m.heroKey || null, aide: m.aide || undefined, ult: m.ult || undefined, ...(report.mr && m.leader ? { leader: true } : {}) }));
+        // MOR (12-10 검토): 사기 규칙 굴림 판의 재생은 실제 용병대장(leader)을 알아야 대장 충격·부관 승계·본대(★)가 전투 판과 같다. 옛 규칙 재생은 그대로
         // 출격 인원이 셋이 안 되면 수습 용병이 머릿수를 채운다
         looksFor(c.color, Math.max(0, GROUP_MIN - units.length)).forEach((lk) => units.push({ look: lk, cls: lk.cls, str: 0.7, recruit: true }));
         groups.push({ side: 0, name: c.name, color: c.color, player: true, units });
@@ -648,9 +661,11 @@ const Battle = (() => {
         sk: CAPTAIN_CLASSES[h.cap].acts, p: CAPTAIN_CLASSES[h.cap].lead.p ? [CAPTAIN_CLASSES[h.cap].lead.p] : undefined,
         ult: CAPTAIN_CLASSES[h.cap].ult ? { key: h.cap, pow: 1 } : undefined, str: 1.25 * (CAPTAIN_CLASSES[h.cap].ult && !ally ? ULT_TUNE.tbK : 1) });
     const fi = q.tbHero != null ? q.tbHero : q.tbLead;
-    const foe = fi != null && tb.heroes[fi], g1 = foe && groups.find((g) => g.side === 1);
+    // Q115 남은 곳: 대장 키를 떼어 둔 부장(h.capOdd — js/captains.js capQuarantine)은 세우지 않는다 (대장 키트가 없다)
+    const real = (h) => (h && (h.kind === 'leader' || (h.cap && CAPTAIN_CLASSES[h.cap] && CAPTAINS[h.cap])) ? h : null);
+    const foe = fi != null && real(tb.heroes[fi]), g1 = foe && groups.find((g) => g.side === 1);
     if (g1) { g1.units[0] = unitOf(foe, false); g1.name = `${foe.name}의 부대 (${FACTIONS[tb.f].short})`; }
-    const ally = q.tbAlly != null && tb.heroes[q.tbAlly];
+    const ally = q.tbAlly != null && real(tb.heroes[q.tbAlly]);
     if (ally && FACTIONS[q.issuer]) {
       const F = FACTIONS[q.issuer];
       let g = groups.find((x) => x.side === 0 && !x.player);
@@ -685,7 +700,8 @@ const Battle = (() => {
   // ───────── 시뮬레이션 ─────────
   // groups: plan() 결과, bias: 적 강도 배율, seed: 전투 난수
   // real: 능력치 전투일 때의 편성(spec). 유닛마다 굳혀 둔 st { hp, atk, def } 를 그대로 쓰고 강도(str)·bias 는 쓰지 않는다.
-  function setup(groups, bias, seed, real) {
+  // MOR: mr — 굴림 재생(real 없음)이 사기 규칙으로 싸울지 (보고서의 report.mr). 능력치 전투는 편성의 spec.mr 을 따른다
+  function setup(groups, bias, seed, real, mr) {
     const r = rng(seed);
     const units = [];
     const gs = groups.map((g, gi) => ({ ...g, id: gi, side: g.side, units: [], routed: false, captain: null, flipped: false, downs: 0, revives: 0, heir: null, routMul: 1 }));
@@ -747,11 +763,21 @@ const Battle = (() => {
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
     passiveStart(st);
     ultStart(st);
+    // MOR: 사기 규칙 (spec.mr). 옛 편성은 st.mor 이 없어 옛 후퇴·패주 규칙 그대로 (기록 해시 그대로)
+    if ((real ? real.mr : mr) && typeof Morale !== 'undefined') Morale.init(st, real ? real.mor : null, MOR_H);
     return st;
   }
+  // MOR: 사기 엔진(js/morale.js)이 쓰는 전투 도우미 — 공포 저항 = 기절 저항 (면역 1)
+  const MOR_H = {
+    res(u, t) {
+      if ((u.pv && u.pv.self.stunImm) || (u.buffs.length && u.buffs.some((b) => b.imm && b.until > t))) return 1;
+      return min(0.8, u.pa.stunRes + (u.pv ? u.pv.self.stunRes : 0) + (u.buffs.length ? buffSum(u, 'stunRes', t) : 0));
+    },
+  };
 
   const groupAlive = (g) => g.units.filter((u) => u.alive && !u.fled);
-  const sideActive = (st, side) => st.groups.some((g) => g.side === side && !g.routed && groupAlive(g).length);
+  // MOR: 혼합 무리(보스 + 호위)에서 따로 떠난 유닛은 u.g 가 그 무리의 「떠남 표」(js/morale.js leaveUnits)라 빠진다. 옛 편성은 늘 u.g === g (그대로)
+  const sideActive = (st, side) => st.groups.some((g) => g.side === side && !g.routed && g.units.some((u) => u.alive && !u.fled && u.g === g));
   // Math.hypot 은 느려서 (전투 찾기가 한 판을 여러 번 시뮬레이션한다) 제곱근으로 직접 잰다
   const { sqrt, max, min, abs } = Math;
   const dist = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return sqrt(dx * dx + dy * dy); };
@@ -1562,6 +1588,7 @@ const Battle = (() => {
     q.hp = q.maxHp * min(1, hp); q.dots = null; q.stunUntil = 0; q.target = null; q.downAt = 0; q.retarget = 0;
     st.fx.push({ kind: 'ring', x: q.x, y: q.y - 6, r: 18, t: 0, color: '#f2c94c' });
     st.fx.push({ kind: 'heal', x: q.x, y: q.y - 14, t: 0, named: !!q.named });
+    if (st.mor) Morale.revive(st, q);   // MOR: 그 쓰러짐으로 잃은 사기의 절반을 돌려받는다
     return true;
   }
   // 그림 보기의 기존 연출을 빌린다 (궁극기 그림은 그림 작업 때 — 설계안 §7): 회오리·돌진 잔상·번개·화살비
@@ -1676,6 +1703,7 @@ const Battle = (() => {
     // 서른 번의 전쟁: 용병단 누구도 쓰러지지 않음, 끝날 때 주변 치유
     undying(st, u, D, c, live, pw) {
       u.g.units.forEach((q) => { if (q.alive && !q.fled) q.undyingUntil = st.t + D.dur; });
+      if (st.mor) Morale.ult(st, u, 'undying', D, pw);   // MOR: 쓸 때 +, 그동안 사기 바닥
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#e8e4d8' });
       later(st, D.dur, () => {
         alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
@@ -1709,6 +1737,7 @@ const Battle = (() => {
     ballad(st, u, D, c, live, pw) {
       const g = u.g, downs = g.units.filter((q) => !q.alive).length;
       g.noRoutUntil = st.t + D.dur;
+      if (st.mor) Morale.ult(st, u, 'ballad', D, pw, downs);   // MOR: + (쓰러진 아군마다 더), 그동안 사기 바닥 (noRoutUntil 은 읽지 않는다)
       g.units.forEach((q) => { if (q.alive && !q.fled) addBuff(st, q, { atk: (D.atk + D.per * downs) * pw, spd: D.spd * pw, dur: D.dur }, 'ult:ballad'); });
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: 60, def: false, t: 0 });
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: 60, t: 0, color: '#ef6a6a' });
@@ -1805,6 +1834,7 @@ const Battle = (() => {
     conquer(st, u, D, c, live, pw) {
       foesIn(st, u, u.x, u.y, D.r).forEach((e) => stunFor(st, e, D.fear));
       st.groups.forEach((g) => { if (g.side !== u.side) g.routBoost = { mul: 1 + (D.rout - 1) * pw, until: st.t + D.dur }; });
+      if (st.mor) Morale.ult(st, u, 'conquer', D, pw);   // MOR: 적 사기 − (routBoost 는 읽지 않는다)
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: D.r, def: false, t: 0 });
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: D.r, t: 0, color: '#d6455d' });
     },
@@ -1887,7 +1917,9 @@ const Battle = (() => {
     },
     // 새벽의 부활: 쓰러진 용병단 아군 전원 일으킴 (상한 안에서) + 주변 치유
     dawn(st, u, D, c, live, pw) {
-      u.g.units.forEach((q) => reviveUnit(st, q, D.hp * pw));
+      let up = 0;
+      u.g.units.forEach((q) => { if (reviveUnit(st, q, D.hp * pw)) up++; });
+      if (st.mor) Morale.dawn(st, u, up);   // MOR: 2명 이상 일어나면 + 더
       alliesIn(st, u, u.x, u.y, D.r).forEach((q) => ultHeal(st, u, q, D.heal * pw));
       st.fx.push({ kind: 'skill', type: 'heal', special: true, aoe: D.r, x: u.x, y: u.y, targets: u.g.units.filter((q) => q.alive).map((q) => [q.x, q.y]), t: 0 });
     },
@@ -1956,7 +1988,8 @@ const Battle = (() => {
         // 약탈의 밤 (궁극기): 그 용병단이 처치하면 처치한 아군 회복·특기 즉시
         if (src.g.lootUntil > st.t && src.alive && !target.summon) { heal(st, src, src.maxHp * src.g.lootHeal); if (src.skills[1]) src.skills[1].left = 0; }
       }
-      if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side });
+      if (st.mor) Morale.down(st, target, src);   // MOR: 쓰러짐·처치 가중·학살자·대장·보스
+      if (target.captain) st.events.push({ t: st.t, text: `${target.g.name}의 대장이 쓰러졌다!`, side: target.side, gid: target.g.id });   // L21: gid — 보이는 이름 (unitLabels)
     }
     return dmg;
   }
@@ -2008,6 +2041,7 @@ const Battle = (() => {
         if (v) onHitFx(st, u, e, basic ? v.onHit : v.onSpecial, e === t);
       }
     });
+    if (st.mor && !basic && u.side === 1) Morale.hits(st, u, sk, victims.length);   // MOR: 보스 특기·큰 몬스터 포효
     const special = !basic;
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
@@ -2079,6 +2113,7 @@ const Battle = (() => {
     if (sk !== u.skills[0] && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
     if (sk !== u.skills[0]) {
       u.spHits = 0;
+      if (st.mor) u.mcast = (u.mcast || 0) + 1;   // MOR: 특기 번호 — 보스 일격·포효의 사기 충격은 특기 한 번에 한 번 (js/morale.js hits)
       if (st.ultUnits && st.ultUnits.length && isCaster(u)) { u.castT = st.t; st.ultPoke = true; }   // 궁극기 「적 마법사·치유사가 특기를 쓰면」
     }
     // 마력 공명 (afterSpecial): 특기 뒤 기본기 n 번 강화
@@ -2089,6 +2124,7 @@ const Battle = (() => {
     }
     if (u.basicMul && sk === u.skills[0] && u.basicMul.until > st.t) mul *= u.basicMul.mul;   // 영원한 밤 (궁극기): 그동안 기본기 ×
     if (sk.tgt === 'self') {
+      if (st.mor) Morale.cry(st, u, sk);   // MOR: 사기형 외침
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: sk.aoe, def: !!sk.buff.def, t: 0 });
       st.units.filter((a) => a.alive && !a.fled && a.side === u.side && dist(a, u) <= sk.aoe).forEach((a) => addBuff(st, a, sk.buff));
       st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: sk.aoe, t: 0, color: sk.buff.def ? '#7fd6e8' : '#ef6a6a' });
@@ -2146,12 +2182,15 @@ const Battle = (() => {
       if (g.betray && !g.flipped && st.t > 7 && !done) {
         g.flipped = true; g.side = 1;
         g.units.forEach((u) => { u.side = 1; u.target = null; });
-        st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1 });
+        st.events.push({ t: st.t, text: `「${g.name}」${josa(g.name, '이', '가')} 적에게 돌아섰다!`, side: 1, gid: g.id });
+        if (st.mor) Morale.betray(st, g);   // MOR: 우리 −, 적 +
       }
     });
+    // MOR: 사기 규칙 전투(spec.mr)는 아래 옛 후퇴·무리 패주 대신 사기 게이지로 물러난다 (js/morale.js tick — 외톨이·신병·겁 없는 무리·겁쟁이·바닥 버티기)
+    if (st.mor) { if (!done && !st.over) Morale.tick(st); }
     // 후퇴 (능력치 전투, 우리 쪽만): 우리 단원의 절반이 쓰러지고 남은 체력이 적의 절반에 못 미치면, 서 있는 아군이 모두 물러난다.
     // 진 싸움에서 끝까지 버티다 다 쓰러지지 않게 하는 최소한의 규칙 — 패배로 끝난다 (end: 'retreat').
-    if (st.real && !st.over && !st.end && Stats.KN.RETREAT) {
+    else if (st.real && !st.over && !st.end && Stats.KN.RETREAT) {
       let n = 0, dn = 0, hpA = 0, hpB = 0;
       for (const u of units) {
         if ((u.g.kind === 'own' || u.g.kind === 'ext') && !u.g.betray && !u.recruit && !u.summon) { n++; if (!u.alive) dn++; }
@@ -2162,8 +2201,8 @@ const Battle = (() => {
         st.groups.forEach((g) => { if (g.side === 0) g.routed = true; });
       }
     }
-    // 사기: 병력 대부분을 잃거나 대장을 잃고 크게 꺾이면 패주
-    st.groups.forEach((g) => {
+    // 사기: 병력 대부분을 잃거나 대장을 잃고 크게 꺾이면 패주 (MOR: 옛 편성만)
+    if (!st.mor) st.groups.forEach((g) => {
       if (g.routed || done) return;
       const alive = groupAlive(g).length, n = g.units.length;
       if (!alive) { g.routed = true; return; }
@@ -2177,7 +2216,7 @@ const Battle = (() => {
       const rm = g.routMul * (g.routBoost && g.routBoost.until > st.t ? g.routBoost.mul : 1);
       if (alive / n < 0.3 * rm || (!g.captain.alive && !(g.heir && g.heir.alive) && alive / n < 0.55 * rm)) {
         g.routed = true;
-        st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side });
+        st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side, gid: g.id });
       }
     });
     const live = units.filter((u) => u.alive && !u.fled);
@@ -2196,7 +2235,8 @@ const Battle = (() => {
         // 자기 진영 쪽 가장자리로 도주
         const dir = u.g.side === 0 && !u.g.flipped ? -1 : 1;
         const sv = steer(u, live, dir, 0, dir * 1000, u.y, null);
-        u.x += (sv ? sv[0] : dir) * SPD * 1.25 * DT; u.y += (sv ? sv[1] : 0) * SPD * 1.25 * DT; u.face = dir; u.moving = true;
+        // MOR: 질서 있는 후퇴(g.morder)는 ×1.0 으로 걷는다 (옛 편성은 늘 ×1.25)
+        u.x += (sv ? sv[0] : dir) * SPD * (u.g.morder ? 1 : 1.25) * DT; u.y += (sv ? sv[1] : 0) * SPD * (u.g.morder ? 1 : 1.25) * DT; u.face = dir; u.moving = true;
         if (u.x < -12 || u.x > W + 12) u.fled = true;
         u.run = null;
         continue;
@@ -2395,7 +2435,20 @@ const Battle = (() => {
           const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled && !u.summon).reduce((sum, u) => sum + u.hp, 0);
           st.winner = hpOf(0) >= hpOf(1) ? 0 : 1;
         } else st.winner = a ? 0 : 1;
-        st.groups.forEach((g) => { if (g.side !== st.winner) g.routed = true; });
+        // MOR: 마지막으로 싸우던 아군이 행동 중에 쓰러져 끝났는데, 먼저 떠난 아군(신병·외톨이·겁쟁이)이 살아 있으면 끝 코드는 사기 틱(js/morale.js tick)의
+        // 떠남 규칙과 같게 — 질서 있게 물러난 무리가 있으면 후퇴, 없으면 패주 (9단계: 편 표시·끝 띠·보고서가 같은 끝을 읽게. 옛 편성은 st.mor 이 없어 그대로)
+        if (st.mor && st.winner === 1 && !st.end) {
+          const left = units.filter((u) => u.side === 0 && u.alive && !u.summon);
+          if (left.length) st.end = left.some((u) => u.g.routed && u.g.morder) ? 'retreat' : 'rout';
+        }
+        // MOR: 시간 끝(90초)에 물러나는 편은 질서 있는 후퇴다 (주인 결정 2 — 의욕 −3·기본 몫 10%·띠 「시간 끝…」과 같게).
+        //  단원 끝 표시(rec.wd 'o')·무리 이름표·현황판 「후퇴」·물러나는 걸음(×1.0)이 같은 끝을 읽게 g.morder 를 세운다. 보이기·기록 덧붙임만 (해시 밖), 옛 편성은 st.mor 이 없어 그대로
+        const timeOut = !!st.mor && st.end === 'time';
+        st.groups.forEach((g) => {
+          if (g.side === st.winner) return;
+          if (timeOut && !g.routed) { g.morder = true; g.mtime = true; }
+          g.routed = true;
+        });
       }
     }
   }
@@ -2407,17 +2460,27 @@ const Battle = (() => {
     return us.filter((u) => !u.alive).length / us.length;
   }
 
-  function simulate(groups, bias, seed) {
-    const st = setup(groups, bias, seed);
+  function simulate(groups, bias, seed, mr) {
+    const st = setup(groups, bias, seed, null, mr);
     while (!st.over) step(st);
     // ults: 이 판에서 터진 궁극기 (굴림 모드 재생의 보고서 줄 — js/ui.js missionReport)
-    return { won: st.winner === 0, loss: playerLoss(st), t: st.t, ults: (st.ultLog || []).map((x) => ({ k: x.key, t: +x.t.toFixed(2), s: x.u.side, n: x.u.named || '' })) };
+    const res = { won: st.winner === 0, loss: playerLoss(st), t: st.t, ults: (st.ultLog || []).map((x) => ({ k: x.key, t: +x.t.toFixed(2), s: x.u.side, n: x.u.named || '' })) };
+    // MOR: 사기 규칙 재생 — 끝 코드와 서 있는 우리 단원 수 (수습·지원 부대·배신한 용병단 빼고, 물러난 단원도 서 있는 것으로 — Stats.judge 와 같게)
+    if (st.mor) {
+      res.end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+      res.stand = st.units.filter((u) => u.g.player && !u.g.betray && !u.recruit && !u.summon && u.alive).length;
+      // 보고서의 까닭 줄·사기 전환점 (굴림 판은 재생이 정한다 — report.replayMor). 보이기만
+      const R = Morale.recordOf(st);
+      res.mor = { end: res.end, how: R.how, mlog: R.mlog, mor: R.mor, m0: R.m0, mkey: R.mkey, pool: R.pool, t: +st.endT.toFixed(2), winner: st.winner };
+    }
+    return res;
   }
 
   // 판정 결과와 맞는 전투를 찾는다: 적의 강도를 조정하며 시뮬레이션
   // 시간 제한까지 버틴 전투(전멸·궤주 없이 남은 체력으로 승패가 갈림)는 화면에서 줄이 멈춘 채 오래 끌다 갑자기 끝나므로 받지 않는다
   const SLOW_T = 60;                 // 이보다 오래 걸린 전투는 '늘어진' 것으로 보고 다른 시드·강도를 찾는다
-  function findBattle(groups, outcome, seed) {
+  // MOR: mr — 사기 규칙 재생 (보고서의 report.mr). 실패는 우리 후퇴·패주로 끝나고 누군가 서 있는 판, 대참패는 아무도 안 서 있는 판을 찾는다
+  function findBattle(groups, outcome, seed, mr) {
     const want = outcome === 'great' || outcome === 'success';
     let bias = want ? (outcome === 'great' ? 0.7 : 0.95) : outcome === 'fail' ? 1.15 : 1.35;
     let lo = 0.1, hi = 6;
@@ -2426,13 +2489,15 @@ const Battle = (() => {
     const rank = (res) => (res.won === want ? 2 : 0) + (res.t < SLOW_T ? 1 : 0);
     for (let i = 0; i < 16; i++) {
       const s = seed + i * 101;
-      const res = simulate(groups, bias, s);
+      const res = simulate(groups, bias, s, mr);
       const slow = res.t >= SLOW_T;
       const ok = res.won === want && !slow
         && (outcome !== 'great' || res.loss <= 0.25)
         && (outcome !== 'success' || res.loss > 0.05 || i > 4)
-        && (outcome !== 'disaster' || res.loss >= 0.5);
-      if (ok) return { bias, seed: s, res };
+        && (outcome !== 'disaster' || res.loss >= 0.5)
+        && (!mr || outcome !== 'fail' || (res.stand > 0 && (res.end === 'retreat' || res.end === 'rout')))
+        && (!mr || outcome !== 'disaster' || res.stand === 0);
+      if (ok) return { bias, seed: s, res, ok: true };   // MOR: ok — 판정 결과와 맞는 판을 찾았다 (아니면 아래 best: 가장 가까운 대안)
       if (!best || rank(res) >= rank(best.res)) best = { bias, seed: s, res };
       // 아군이 이겨야 하는데 졌거나, 대성공인데 피해가 크거나, 늘어졌으면 적을 약하게 (져야 하면 반대로)
       const weaker = want ? (!res.won || (outcome === 'great' && res.loss > 0.25) || slow) : false;
@@ -2482,7 +2547,7 @@ const Battle = (() => {
   function record(st) {
     const rows = [];
     st.groups.forEach((g) => g.units.forEach((u) => rows.push([
-      !u.alive ? 1 : (u.fled || g.routed) ? 2 : 0, Math.round(100 * max(0, u.hp) / u.maxHp), u.alive ? 0 : Math.round(u.downAt / DT),
+      !u.alive ? 1 : (u.fled || g.routed || u.g !== g) ? 2 : 0, Math.round(100 * max(0, u.hp) / u.maxHp), u.alive ? 0 : Math.round(u.downAt / DT),
       Math.round(u.dealt), Math.round(u.taken), u.kills, Math.round(u.healed)])));
     const ticks = Math.round(st.endT / DT);
     const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');   // 소환 늑대는 결판에서 빠진다
@@ -2492,7 +2557,15 @@ const Battle = (() => {
     const idx = new Map();
     st.groups.forEach((g) => g.units.forEach((u) => idx.set(u, idx.size)));
     const ults = (st.ultLog || []).map((x) => ({ i: idx.has(x.u) ? idx.get(x.u) : -1, k: x.key, t: +x.t.toFixed(2), s: x.u.side }));
-    return { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
+    const rec = { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
+    // MOR: 사기 규칙 전투 — tab 에 사기 손잡이(Stats.MOR)를 섞고, 해시 밖에 mr·mor(끝 사기)·mlog(큰 변화)·how·wd(줄마다 후퇴 o/패주 r/겁쟁이 c)를 붙인다
+    if (st.mor) { rec.tab = morDigest(rec.tab); Object.assign(rec, Morale.recordOf(st)); }
+    return rec;
+  }
+  function morDigest(h) {
+    const src = JSON.stringify(Stats.MOR, (k, v) => (k === 'ON' ? undefined : v));   // 켬/끔은 빼고 (사기 규칙 기록은 손잡이를 꺼도 같은 규칙으로 재생한다)
+    for (let i = 0; i < src.length; i++) { h ^= src.charCodeAt(i) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; h ^= src.charCodeAt(i) >>> 8; h = Math.imul(h, 0x01000193) >>> 0; }
+    return h;
   }
   function run(spec) {
     const st = begin(spec);
@@ -2573,8 +2646,8 @@ const Battle = (() => {
     const w = fr.sheet && fr.sheet.meta.walk;
     if (w && w.gait) return w.gait;
     if (!u.mon) return 'biped';
-    if (HOVER_MON[u.mon]) return 'hover';
     const e = ENEMIES[u.mon];
+    if (HOVER_MON[u.mon] || (e && e.tpl === 'serpent')) return 'hover';   // 바다뱀(serpent): 다리가 없어 발을 디디지도 뛰어오르지도 않는다
     return e && QUAD_TPL[e.tpl] ? 'quad' : 'biped';
   }
   const RESEAT_NEAR = 1.5;                                        // 느리게 몰리는 근접 유닛을 reseat 로 치는 거리 (사거리 배수, + BODY)
@@ -2605,7 +2678,7 @@ const Battle = (() => {
   // 측정(1배속 화면): 전사 62px/초·키 66px → 달리기 초당 약 3걸음.
   const runSf = (r) => RUN_KIND[r.kind] ? Math.max(0.55, Math.min(1, r.vr == null ? 1 : r.vr)) : 1;
   const strideOf = (u, r, H) => Math.max(5, r.gp.sl * H * Math.max(0.85, Math.min(1.4, Math.pow((u.speed || 25) / 25, 0.75))) * runSf(r));
-  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배). 없으면 0.
+  // 시트에 그려진 걸음 칸의 한 걸음 거리(화면 px): 시트의 runStride / walkStride(시트 px) × 그리는 배율(sheetK — 우두머리 1.5배, 보스 1.5~2배). 없으면 0.
   function drawnStrideOf(u, name) {
     const sh = useArt() && Art.sheetFor(u);
     if (!sh || !sh.meta.anims[name]) return 0;
@@ -2837,18 +2910,30 @@ const Battle = (() => {
 
   // 괴물 시트: 우두머리(같은 종의 부하보다 큰 scale)는 시트 칸을 1.5배로 키워 그린다 (코드 생성 도트의 5배 대 3배와 같은 구별).
   // 칸 크기(80·96·112)와 상관없이 같은 배율 — 부하는 같은 시트를 1배로 그리므로 우두머리가 늘 1.5배 크다.
+  // 보스(scale 3 — 지역 보스·재앙 수장·사냥·토벌 보스)는 코드 생성 도트에서 7배(부하의 2.3배)로 판에서 가장 컸다. 보스 시트는 보통 배율(.1654)로
+  // 그려져 몸이 부하만 하므로(고블린 왕 56px·고블린 55px) 1배로 두면 다른 무리의 우두머리(1.5배)보다 작다 → 그린 키가 BOSS_H 가 되게
+  // 1.5~2배 (고블린 왕 2배 112px, 서리 거인 왕 92px 은 1.5배 138px — 어느 쪽도 우두머리(산적 100px·서리 트롤 112px)보다 크다).
+  // 보스 종이 scale 2 로 서면(재앙 간부·아군이 된 수장) 다른 우두머리와 같은 1.5배 — 보스 종은 부하로 나오지 않는다.
   // (직업·대장 시트는 괴물이 아니라 해당 없음)
+  const BOSS_H = 128, bossKCache = new Map();
+  function bossK(sh) {
+    let k = bossKCache.get(sh.id);
+    if (k != null) return k;
+    const m = sh.meta, i = Art.anim(m, 'idle').from, f = m.frames[i] || m.frames[0];
+    const b = opaqueBox({ img: sh.img, sx: f[0], sy: f[1], sw: m.cell[0], sh: m.cell[1], key: `${sh.id}#${i}` });
+    k = Math.max(1.5, Math.min(2, BOSS_H / Math.max(1, m.anchor[1] - b.top)));
+    bossKCache.set(sh.id, k);
+    return k;
+  }
   function sheetK(u, sh) {
     if (!u.mon || !(u.scale > 1) || !sh.id.startsWith('sheet/monster/')) return 1;
+    if (u.scale >= 3) return bossK(sh);
     const d = (typeof ENEMIES !== 'undefined' && ENEMIES[u.mon]) || {};
-    return u.scale > (d.boss ? 3 : d.big ? 2 : 1) ? 1.5 : 1;
+    return u.scale > (d.big && !d.boss ? 2 : 1) ? 1.5 : 1;
   }
 
-  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본. 시트의 열쇠 색(meta.tint.outfit/accent)을
-  // look.tint 색으로 옮기되, 열쇠 색끼리의 밝기 비(명암 단계)는 그대로 둔다 (toneRamp). (시트·색 조합마다 한 번만 만든다)
-  const recolorCache = new Map();
+  // 직업 시트(sheet/class/*)를 진영 색으로 바꿔 칠한 사본 — 칠하기 규칙(toneRamp)은 UI 전신 도트와 함께 쓰려고 js/art.js Art.recolorSheet 로 옮겼다.
   const hexRgb = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  const lumOf = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
   // 병사가 입을 제복 색: 세력 병사는 look.tint, 제복 색이 없는 병사(우리 길드의 일반 단원 등)는 소속 용병단 색을 입힌다.
   // 장식 색은 놋쇠색 — 용병단 색이 이미 금빛·주황이면 묻히지 않게 은색. 용병단 색도 없으면 무난한 회갈색 제복.
   const NEUTRAL_OUTFIT = '#5f5a52', BRASS = '#d9a441', SILVER = '#c3c7cf';
@@ -2868,62 +2953,9 @@ const Battle = (() => {
     }
     return t;
   }
-  // 열쇠 색 단계(명암) → 진영 색 단계. 진영 색의 밝기를 역할별 기준 밝기로 누르고(무릎 knee 위는 slope 만큼만 밝아진다, 아주 어두운 색은
-  // floor 까지 올린다) 그 밝기에 열쇠 색끼리의 밝기 비(명암 대비)를 곱한다. 밝은 단계는 TONE_HI 위에서 TONE_MAX 로 부드럽게 눌러
-  // (순서·간격은 남기고) 255 를 넘는 채널은 자르지 않고 같은 밝기의 회색 쪽으로 채도를 줄여 넣는다 — 예전처럼 곱한 뒤 자르면 밝은 두 단계가
-  // 같은 노랑으로 뭉개졌다 (금빛 용병단 #c58f1e, 자유도시 장식 #f2c94c). 채도도 TONE_CHROMA 까지.
-  // 장식(accent)은 얼굴 가리개(궁수 복면·도적 두건)에도 쓰이므로 무릎을 더 낮게: 밝은 장식 색이 얼굴을 노란 덩어리로 만들지 않게.
-  // tools/art/sheets.py tone_ramp 와 같은 규칙.
-  const TONE = { outfit: { floor: 50, knee: 130, slope: 0.5 }, accent: { floor: 64, knee: 100, slope: 0.4 } };
-  const TONE_HI = 170, TONE_MAX = 240, TONE_CHROMA = 150;
-  function toneRamp(list, target, role) {
-    const t = TONE[role] || TONE.outfit;
-    const lt = lumOf(target);
-    const base = lt > t.knee ? t.knee + (lt - t.knee) * t.slope : Math.max(lt, t.floor);
-    const mean = list.reduce((a, k) => a + lumOf(k), 0) / list.length || 1;
-    return list.map((k) => {
-      let want = base * lumOf(k) / mean;
-      if (want > TONE_HI) want = TONE_MAX - (TONE_MAX - TONE_HI) * Math.exp(-(want - TONE_HI) / (TONE_MAX - TONE_HI));
-      let c = lt > 1 ? target.map((v) => v * want / lt) : [want, want, want];
-      const mx = Math.max(...c), mn = Math.min(...c);
-      let f = mx - mn > TONE_CHROMA ? TONE_CHROMA / (mx - mn) : 1;          // 채도 한도
-      if (mx > 255) f = Math.min(f, (255 - want) / Math.max(1e-6, mx - want)); // 색 영역 안으로 (밝기 유지)
-      if (f < 1) c = c.map((v) => want + (v - want) * Math.max(0, f));
-      return c.map((v) => Math.max(0, Math.min(255, Math.round(v))));
-    });
-  }
   function sheetRecolor(sh, u) {
-    const keys = sh.meta.tint;
-    if (!keys || !sh.id.startsWith('sheet/class/')) return null;
-    const lt = tintOf(u);
-    const ck = `${sh.id}|${lt.outfit || ''}|${lt.accent || ''}`;
-    if (recolorCache.has(ck)) return recolorCache.get(ck);
-    let out = null;
-    try {
-      const W0 = sh.img.naturalWidth || sh.img.width, H0 = sh.img.naturalHeight || sh.img.height;
-      const c = document.createElement('canvas');
-      c.width = W0; c.height = H0;
-      const x = c.getContext('2d');
-      x.drawImage(sh.img, 0, 0);
-      const id = x.getImageData(0, 0, W0, H0), d = id.data;
-      const map = new Map();
-      ['outfit', 'accent'].forEach((role) => {
-        const list = (keys[role] || []).map(hexRgb);
-        if (!list.length || !lt[role]) return;
-        const ramp = toneRamp(list, hexRgb(lt[role]), role);
-        list.forEach((k, j) => map.set((k[0] << 16) | (k[1] << 8) | k[2], ramp[j]));
-      });
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        const to = map.get((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
-        if (to) { d[i] = to[0]; d[i + 1] = to[1]; d[i + 2] = to[2]; }
-      }
-      x.putImageData(id, 0, 0);
-      out = { img: c, key: ck };
-    } catch (e) { out = null; /* 픽셀을 읽을 수 없으면 원본 그대로 */ }
-    if (recolorCache.size > 64) recolorCache.clear();
-    recolorCache.set(ck, out);
-    return out;
+    if (!sh.meta.tint || !sh.id.startsWith('sheet/class/') || typeof Art === 'undefined' || !Art.recolorSheet) return null;
+    return Art.recolorSheet(sh, tintOf(u));
   }
 
   // 지금 걸음에 쓸 그려진 동작: 달리는 걸음(run·charge·flee)은 시트의 run, 걷는 걸음(trudge·back·step)은 walk.
@@ -3079,15 +3111,21 @@ const Battle = (() => {
   }
 
   // 그림이 실제로 차지하는 영역 (투명 여백 제외)과 평균 밝기
-  const boxCache = new Map();
+  // D33: 칸(fr.key = 시트·제복 색·칸 번호)마다 한 번만 읽는다. 재생 중에 되풀이된 멈춤은 같은 칸을 다시 읽어서가 아니라 처음 보이는 칸
+  //  (제복 색 × 칸 수백 개)을 읽을 때마다 새 GPU 캔버스를 만들어 GPU 일을 기다린 것 — 읽는 캔버스 하나(RD, CPU 쪽)를 돌려 쓴다.
+  //  원본도 CPU 쪽이다 (시트 그림·Art.recolorSheet 사본·Sprites 코드 도트 모두 RD). 결과 캐시는 상한을 두고 오래된 것부터 버린다.
+  const boxCache = new Map(), BOX_MAX = 20000;
+  let boxScratch = null;
   function opaqueBox(fr) {
     let b = boxCache.get(fr.key);
     if (b) return b;
     b = { top: 0, bottom: fr.sh, left: 0, right: fr.sw };
     try {
-      const c = document.createElement('canvas');
-      c.width = fr.sw; c.height = fr.sh;
-      const x = c.getContext('2d');
+      if (!boxScratch) { boxScratch = document.createElement('canvas'); boxScratch.getContext('2d', RD); }
+      const c = boxScratch;
+      if (c.width < fr.sw || c.height < fr.sh) { c.width = Math.max(c.width, fr.sw); c.height = Math.max(c.height, fr.sh); }
+      const x = c.getContext('2d', RD);
+      x.clearRect(0, 0, fr.sw, fr.sh);
       x.drawImage(fr.img, fr.sx, fr.sy, fr.sw, fr.sh, 0, 0, fr.sw, fr.sh);
       const d = x.getImageData(0, 0, fr.sw, fr.sh).data;
       let t = fr.sh, bo = -1, l = fr.sw, ri = -1, ls = 0, n = 0;
@@ -3098,7 +3136,8 @@ const Battle = (() => {
         ls += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++;
       }
       if (bo >= 0) b = { top: t, bottom: bo + 1, left: l, right: ri + 1, lum: ls / n };  // lum: 불투명 픽셀 평균 밝기 (drawRim)
-    } catch (e) { /* 읽을 수 없는 그림이면 칸 전체로 */ }
+    } catch (e) { boxScratch = null; /* 읽을 수 없는 그림이면 칸 전체로. D33: 오염된(tainted) 읽기 캔버스는 버리고 다음에 새로 만든다 */ }
+    if (boxCache.size >= BOX_MAX) boxCache.delete(boxCache.keys().next().value);
     boxCache.set(fr.key, b);
     return b;
   }
@@ -3180,14 +3219,34 @@ const Battle = (() => {
   }
 
   // 렌더러 상태: 입자, 화면 흔들림, 타격 멈춤
+  // D33: 배경·앞쪽 수풀 캔버스는 그린 뒤 바뀌지 않으므로(그리기에 원본으로만 쓴다) 그림 열쇠마다 한 번 만들어 둔다 — 코드 배경은
+  //  fillRect 수천 번이라 전투마다 다시 그리면 시작이 0.2초 늦었다. 최근 4장만 (넘치면 오래된 것부터 버린다)
+  const sceneCache = new Map();
   function makeView(terrain) {
-    const bg = background(terrain);
-    return { bg, fg: foreground(terrain), parts: [], sparks: [], flares: [], puffs: [], downSeen: new Set(), sigils: [], slashes: [], vfx: [], amb: [], terrain, shake: 0, stop: 0, flash: 0, flashColor: '#ffffff',
-      clock: 0, rs: new Map(), groundLum: groundLum(bg) };  // clock: 연출 시계(초) — 타격 멈춤 동안은 서 있다
+    const sk = sceneKey(terrain);
+    let sc = sceneCache.get(sk);
+    if (!sc) {
+      sc = { bg: background(terrain), fg: foreground(terrain) };
+      if (sceneCache.size >= 4) sceneCache.delete(sceneCache.keys().next().value);
+      sceneCache.set(sk, sc);
+    }
+    const bg = sc.bg;
+    // D33: groundLum 은 처음 쓸 때(그림 보기의 인물 테두리) 잰다 — 기호 보기에서는 읽지 않는다. 같은 배경 그림이면 한 번만 (lumCache)
+    let gl = null;
+    return { bg, fg: sc.fg, parts: [], sparks: [], flares: [], puffs: [], downSeen: new Set(), sigils: [], slashes: [], vfx: [], amb: [], terrain, shake: 0, stop: 0, flash: 0, flashColor: '#ffffff',
+      clock: 0, rs: new Map(), get groundLum() { if (gl == null) gl = groundLum(bg); return gl; } };  // clock: 연출 시계(초) — 타격 멈춤 동안은 서 있다
   }
 
   // 싸움터(인물이 서는 띠)의 평균 밝기 0~255: 인물 테두리 색을 고른다
+  const lumCache = new Map();
   function groundLum(bg) {
+    const k = bg.lumKey;
+    if (k && lumCache.has(k)) return lumCache.get(k);
+    const v = groundLumRead(bg);
+    if (k) { if (lumCache.size >= 64) lumCache.delete(lumCache.keys().next().value); lumCache.set(k, v); }
+    return v;
+  }
+  function groundLumRead(bg) {
     try {
       const y0 = Math.round(CH * 0.45), h = Math.round(CH * 0.5);
       const d = bg.getContext('2d').getImageData(0, y0, CW, h).data;
@@ -3624,7 +3683,7 @@ const Battle = (() => {
           blit(ctx, fr, X, Y + Math.round(k * S.h * 0.5), flip);
           ctx.restore();
         }
-        if (u.doomed && dt > 0.4) ctx.drawImage(Sprites.icon('skull', 2), Math.round(X - 8), Y - 22);
+        if (u.doomed && dt > 0.4) { const sk = (typeof Art !== 'undefined' && Art.uiIcon && Art.uiIcon('skull', 16, true)) || Sprites.icon('skull', 2); ctx.drawImage(sk, Math.round(X) - (sk.width >> 1), Y - 14 - (sk.height >> 1)); }   // ui_icons 'skull', 없으면 코드 해골
         continue;
       }
       // 그림자
@@ -3657,7 +3716,8 @@ const Battle = (() => {
       const top = Y - S.h;
       // 부대 깃발: 대장 등 뒤
       if (u.captain) {
-        const fl = Sprites.flag(u.g.color, u.g.side === 0 ? '#f2c94c' : '#1b1420', 2);
+        const acc = u.g.side === 0 ? '#f2c94c' : '#1b1420';
+        const fl = (Sprites.flagArt && Sprites.flagArt(u.g.color, acc, 1, false)) || Sprites.flag(u.g.color, acc, 2); // 깃발 틀 그림 (G75) 16×20
         const fx = face > 0 ? X - Math.round(S.w * 0.5) - 10 : X + Math.round(S.w * 0.5) - 4;
         ctx.drawImage(fl, fx, Math.max(2, top - 4));
       }
@@ -4000,6 +4060,26 @@ const Battle = (() => {
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
 
+    // MOR: 사기 규칙 전투 — 그림 보기에도 위 가운데에 작은 사기 막대 (기호 보기 머리띠와 같은 값·색: 아군 파랑 왼쪽, 적 빨강 오른쪽, 20 이하 주황 숫자,
+    //  무너진 편은 회색, 적이 모두 겁 없는 무리면 아군 사기만 0~100 에 「겁 없음」). 숫자는 막대 밖 양 끝의 불투명 칸, 아래 글은 Morale.caption
+    //  (흔들림·바닥…·버텨 냄·후퇴/패주를 글자로, 고비 글은 벽시계로 붙잡는다 — D38). 보이기만
+    if (st.mor) {
+      // 좁은 화면(캔버스가 480 css px 미만 — 휴대폰): 숫자 12px·아래 글 10px 이 390 에서 약 6 css px 라 읽히지 않았다 — k 배로 키운다 (보이기만)
+      const k = (ctx.canvas.clientWidth || CW) < 480 ? 1.6 : 1;
+      const S = st.mor, P = S.P, solo = !S.pool[1], bw = 200, bh = Math.round(8 * k), bx = CW / 2 - bw / 2, by = 8, W = Stats.MOR.WAVER;
+      ctx.fillStyle = 'rgba(12,16,20,0.85)'; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+      const ka = solo ? Math.max(0, Math.min(1, P[0] / 100)) : P[0] + P[1] > 0 ? P[0] / (P[0] + P[1]) : 0.5, w0 = Math.round(bw * ka);
+      ctx.fillStyle = S.gone[0] ? '#3a4049' : '#4f9cf0'; ctx.fillRect(bx, by, w0, bh);
+      ctx.fillStyle = solo ? '#1c232b' : S.gone[1] ? '#3a4049' : '#ef5b4c'; ctx.fillRect(bx + w0, by, bw - w0, bh);
+      ctx.fillStyle = solo ? '#ffb340' : '#ffffff'; ctx.fillRect(bx + Math.round(solo ? bw * W / 100 : bw / 2) - 1, by - 2, 2, bh + 4);
+      const box = (x, w, str, col, edge) => { ctx.fillStyle = '#0d1216'; ctx.fillRect(x, by - 3, w, bh + 6); ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, by - 2.5, w - 1, bh + 5); ctx.textAlign = 'center'; text(ctx, str, x + w / 2, by + bh + (k > 1 ? 1 : 0), Math.round(12 * k), col); };
+      const nw = Math.round(30 * k);
+      box(bx - nw - 4, nw, `${Morale.num(P[0])}`, S.gone[0] ? '#9aa3ad' : P[0] <= W ? '#ffb340' : '#b4d8ff', S.gone[0] ? '#3a4049' : '#4f9cf0');
+      box(bx + bw + 4, solo ? Math.round(50 * k) : nw, solo ? '겁 없음' : `${Morale.num(P[1])}`, S.gone[1] ? '#9aa3ad' : !solo && P[1] <= W ? '#ffb340' : '#ffb8ad', S.gone[1] ? '#3a4049' : '#ef5b4c');
+      const cap = Morale.caption(st, view.morMemo || (view.morMemo = {}), now, !st.over && !st.end);
+      const on = !cap.blink || Math.floor(now / 330) % 2 === 0;
+      ctx.textAlign = 'center'; text(ctx, cap.text, CW / 2, by + bh + Math.round(14 * k), Math.round(10 * k), cap.crit && on ? '#ffb340' : 'rgba(244,241,234,0.75)');
+    }
     if (label) {
       ctx.textAlign = 'center';
       text(ctx, label.text, CW / 2, 108, 40, label.good ? '#ffd84a' : '#ff6a6a');
@@ -4007,18 +4087,175 @@ const Battle = (() => {
   }
 
   // 부대 현황판 (HTML)
-  function rosterRow(g, name, trainees) {
+  // L21: 이름 칸은 보이는 이름 한 줄 (css .troop-label 최대 110px, 넘치면 기본 이름만 말줄임 — 번호 「N대」는 늘 보인다. 360 이하는 기본 이름 두 줄까지). 원문·명소·간부 명단은 title (터치는 TapTip 으로 탭해 읽음),
+  //  수습 인원·명소·간부 명단은 이름 뒤 작은 글 (.troop-extra — 좁으면 다음 줄로)
+  function rosterRow(g, L, trainees, kingNames = []) {
     const row = document.createElement('div');
     row.className = 'troop';
     const sw = document.createElement('span'); sw.className = 'troop-sw'; sw.style.background = g.color;
-    const nm = document.createElement('span'); nm.className = 'troop-name'; nm.textContent = name;
+    const nm = document.createElement('span'); nm.className = 'troop-name';
+    // 번호(「2대」)는 말줄임 밖 따로 칸 (.troop-no — 줄지 않는다): 좁은 화면에서 기본 이름이 잘려도 같은 이름 둘을 가른다 (검수 12-10: 320 에서 「붉은 돛 선원…」 둘)
+    const lab = document.createElement('span'); lab.className = 'troop-label';
+    const base = document.createElement('span'); base.className = 'troop-base'; base.textContent = L.no ? L.base : L.label;
+    lab.append(base);
+    if (L.no) { const no = document.createElement('span'); no.className = 'troop-no'; no.textContent = ` ${L.no}`; lab.append(no); }   // 번호 앞 칸은 글(textContent·복사)에만 — 칸 첫머리라 화면에서는 접히고 사이는 css margin
+    nm.append(lab);
+    const extra = [L.detail, kingNames.length ? kingNames.join('·') : '', trainees ? `${g.units.length - trainees} + 수습 ${trainees}` : ''].filter(Boolean);
+    if (extra.length) { const x = document.createElement('span'); x.className = 'troop-extra'; x.textContent = `(${extra.join(' · ')})`; nm.append(x); }
+    // L21: 말줄임으로 잘릴 수 있으니 원래 이름은 늘 title 에 (사용자 용병단 이름도 — 터치는 TapTip 으로 보인다)
+    const tip = [L.full || L.label, kingNames.length ? `간부: ${kingNames.join('·')}` : ''].filter(Boolean).join(' · ');
+    if (tip) nm.title = tip;
     const bar = document.createElement('span'); bar.className = 'troop-bar';
     const fill = document.createElement('i'); bar.append(fill);
     const cnt = document.createElement('span'); cnt.className = 'troop-cnt';
-    if (trainees) nm.textContent += ` (${g.units.length - trainees} + 수습 ${trainees})`;
     row.append(sw, nm, bar, cnt);
     if (g.player) row.classList.add('mine');
-    return { row, fill, cnt, nm };
+    return { row, fill, cnt, nm, sw };
+  }
+
+  // ───────── L21: 전장 부대 이름 (표시 전용 — docs/agents/reports/data/L21-unit-names.md 「추천 규칙」) ─────────
+  // 현황판·기호 보기·결과 전환점·소식 줄이 이 해석기 하나를 쓴다. 원문 g.name·저장·해시·엔진 소식 글(st.events)은 그대로 — 보일 때만 바꾼다.
+  //  1) 세력 병사 부대 (js/muster.js·plan 의 「약칭 + 부대명」 또는 「약칭 + 부대명 + N대」 꼴과 글자 그대로 같은, 플레이어 용병단이 아닌 무리만):
+  //     약칭을 떼고 부대명만 (소속은 현황판 머리 「적 (세력)」·색 칸·기호 보기의 세력 문장이 보인다). 데이터가 붙인 「N대」는 떼고 2) 에서 다시 센다
+  //  2) 같은 편에 같은 기본 이름이 둘 이상이면 나온 순서대로 「이름 N대」, 하나면 번호 없음 (전투 시작의 편 기준 — 배신·패주 뒤에도 같은 이름).
+  //     사용자 이름(직속·외부 용병단)·보스·간부·「[역할] 이름」은 잘라 내지 않고, 겹칠 때 번호만 붙인다
+  //  3) 명소 원군의 괄호(명소 이름)는 detail (현황판 줄 끝 작은 글), 봉인의 속삭임 영웅 부대 「…이름의 부대 (약칭)」는 「이름의 부대」 (원문은 title)
+  //  → Map(무리 → { label, full: 원문, detail })
+  function unitLabels(groups) {
+    const out = new Map(), facs = typeof FACTIONS !== 'undefined' ? Object.keys(FACTIONS).filter((f) => FACTIONS[f].short && FACTIONS[f].unitName) : [];
+    const shorts = new Set(facs.map((f) => FACTIONS[f].short));
+    const baseOf = (g) => {
+      const full = g.name || '';
+      if (g.player) return { base: full, detail: '' };
+      for (const f of facs) {
+        const head = `${FACTIONS[f].short} ${FACTIONS[f].unitName}`;
+        if (full === head || (full.startsWith(`${head} `) && /^\d+대$/.test(full.slice(head.length + 1)))) return { base: FACTIONS[f].unitName, detail: '' };
+      }
+      const hero = /^(.+)의 부대 \(([^()]+)\)$/.exec(full);
+      if (hero && (g.tbHero || shorts.has(hero[2]))) { const w = hero[1].split(/\s+/); return { base: `${w[w.length - 1]}의 부대`, detail: '' }; }
+      const lm = g.landmark ? /^(.+) \(([^()]+)\)$/.exec(full) : null;
+      if (lm) return { base: lm[1], detail: lm[2] };
+      return { base: full, detail: '' };
+    };
+    const info = groups.map((g) => ({ g, ...baseOf(g) }));
+    const seen = new Map();
+    info.forEach((x) => {
+      const key = `${x.g.side}|${x.base}`, same = info.filter((y) => `${y.g.side}|${y.base}` === key).length > 1;
+      const n = (seen.get(key) || 0) + 1;
+      seen.set(key, n);
+      // base·no: 현황판이 번호(「2대」)를 말줄임 밖 따로 칸에 둔다 (좁은 화면에서 이름이 잘려도 같은 이름 둘을 가를 수 있게)
+      out.set(x.g, { label: same ? `${x.base} ${n}대` : x.base, base: x.base, no: same ? `${n}대` : '', full: x.g.name || '', detail: x.detail });
+    });
+    return out;
+  }
+  // 원문 이름 → 보이는 이름 (사기 소식 줄·결과 보고서의 사기 원인 「capt:원문」처럼 무리 번호 없이 이름만 남은 글에 쓴다).
+  // 같은 원문이 둘 이상이면(「왕국 왕국군」 ×2) 어느 것인지 모르므로 번호 없는 기본 이름 (약칭만 뗀다)
+  function fullNameMap(labels) {
+    const by = new Map();
+    labels.forEach((L) => { if (L.full) (by.get(L.full) || by.set(L.full, []).get(L.full)).push(L); });
+    const out = new Map();
+    by.forEach((ls, full) => { const v = ls.length === 1 ? ls[0].label : ls[0].base; if (v && v !== full) out.set(full, v); });
+    return out;
+  }
+  // 글 안의 원문 이름을 모두 보이는 이름으로 (긴 이름 먼저 — 한 번에 바꿔 바꾼 글을 다시 바꾸지 않는다)
+  function renameIn(text, map) {
+    if (!text || !map || !map.size) return text;
+    const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return text.replace(new RegExp(keys.join('|'), 'g'), (m) => map.get(m) || m);
+  }
+  // 결과 보고서용: 편성(spec)의 원문 → 보이는 이름 (시작 상태만 만들어 읽는다 — 전투를 돌리지 않음, 판정·기록과 무관). 실패하면 빈 Map
+  const nameMemo = new WeakMap();
+  function specNames(spec) {
+    if (!spec) return new Map();
+    if (nameMemo.has(spec)) return nameMemo.get(spec);
+    let m = new Map();
+    try { m = fullNameMap(unitLabels(begin(spec).groups)); } catch (e) { m = new Map(); }
+    nameMemo.set(spec, m);
+    return m;
+  }
+  // 소식 줄 글의 무리 이름을 보이는 이름으로 (소식의 gid — 이 이름으로 시작하는 글만, 「」 안이면 그대로 감싸고 뒤 조사 이/가 를 맞춘다)
+  function labelNews(st, labels, e, text) {
+    // 사기 소식(kind 'mor')은 원인 글 안에 원문 무리 이름이 들어 있다 (「북부 공작가 기사단 3대 대장 쓰러짐 — 적 사기 …」) — gid 가 없어도 이름을 바꾼다
+    if (e && e.kind === 'mor' && e.gid == null) return renameIn(text, labels.fullMap || (labels.fullMap = fullNameMap(labels)));
+    const g = e && e.gid != null ? st.groups[e.gid] : null, L = g && labels.get(g);
+    if (!L || L.label === L.full || !L.full) return text;
+    const fix = (rest) => (/^(이|가) /.test(rest) ? `${josa(L.label, '이', '가')}${rest.slice(1)}` : rest);
+    if (text.startsWith(`「${L.full}」`)) return `「${L.label}」${fix(text.slice(L.full.length + 2))}`;
+    if (text.startsWith(L.full)) return `${L.label}${fix(text.slice(L.full.length))}`;
+    return text;
+  }
+
+  // ───────── Q78: 결과 보고서의 전환점 한 줄 (표시 전용) ─────────
+  // 틱마다 무리의 패주를 지켜본다 (읽기만 — 전투 상태·난수·기록은 그대로). 무리가 무너진 까닭을 가린다:
+  //  rout — 사기 판정의 패주 (그 틱의 「이름 패주!」 소식), wiped — 모두 쓰러짐, retreat — 아군 전체 후퇴(st.end), 결판 뒤 진 편 정리는 세지 않는다
+  function watchTurn(st) {
+    const out = new Map(), seenEv = { n: st.events.length };
+    let retreatT = null;
+    // 보이는 이름: 관전 창 현황판과 같은 해석기 (L21 unitLabels — 시작할 때 편 기준, 같은 기본 이름은 「이름 N대」)
+    const shown = new Map();
+    unitLabels(st.groups).forEach((L, g) => shown.set(g, L.label));
+    return {
+      after() {
+        const fresh = st.events.slice(seenEv.n);
+        seenEv.n = st.events.length;
+        if (st.end === 'retreat' && retreatT == null) retreatT = st.t;
+        st.groups.forEach((g) => {
+          if (!g.routed || out.has(g)) return;
+          const alive = g.units.some((u) => u.alive && !u.summon);
+          const how = fresh.some((e) => e.text === `${g.name} 패주!` && e.side === g.side) ? 'rout'
+            : !alive ? 'wiped' : st.end === 'retreat' && retreatT === st.t && g.side === 0 ? 'retreat' : 'end';
+          out.set(g, { t: st.t, how });
+        });
+      },
+      result() {
+        const falls = [];
+        out.forEach((v, g) => { if (v.how === 'rout' || v.how === 'wiped') falls.push({ t: +v.t.toFixed(2), how: v.how, side: g.side, kind: g.kind, name: shown.get(g), boss: !!(g.captain && g.captain.boss), solo: g.units.filter((u) => !u.summon).length === 1 }); });
+        falls.sort((a, b) => a.t - b.t);
+        const downs = (kind) => st.groups.filter((g) => g.side === 0 && g.kind === kind && !g.betray).reduce((n, g) => n + g.units.filter((u) => !u.alive && !u.summon && !u.recruit).length, 0);
+        return { end: st.end || null, winner: st.winner, t: +st.endT.toFixed(2), retreatT: retreatT == null ? null : +retreatT.toFixed(2), falls, supportDown: downs('support'), extDown: downs('ext') };
+      },
+    };
+  }
+  const turnMemo = new WeakMap();   // spec → 전환점 (이 화면에서 본 판·센 판)
+  function turning(spec) {
+    if (!spec) return null;
+    if (turnMemo.has(spec)) return turnMemo.get(spec);
+    const st = begin(spec), w = watchTurn(st);
+    while (!st.over) { step(st); w.after(); }
+    const res = w.result();
+    turnMemo.set(spec, res);
+    return res;
+  }
+  // Q91: 이미 센(또는 끝까지 본) 판의 전환점 — 세지 않고 읽기만. 아직이면 undefined
+  const turnKnown = (spec) => (spec && turnMemo.has(spec) ? turnMemo.get(spec) : undefined);
+  // Q91: turning 과 같은 셈을 나눠서 — run(ms) 는 그만큼 틱을 돌리고 멈춘다 (끝나면 결과, 아직이면 undefined). 보고 창이 먼저 그려지고 그사이 터치를 받게.
+  //  틱 순서·상태는 turning 과 똑같고(전투 상태는 이 판 st 에만 있고 난수도 st 의 것), 끝나면 같은 기억(turnMemo)에 넣는다
+  function turningLater(spec) {
+    let st = null, w = null;
+    return {
+      run(ms) {
+        if (!spec) return null;
+        if (turnMemo.has(spec)) return turnMemo.get(spec);
+        if (!st) { st = begin(spec); w = watchTurn(st); }
+        const until = performance.now() + ms;
+        while (!st.over) { step(st); w.after(); if (performance.now() >= until) break; }
+        if (!st.over) return undefined;
+        const res = w.result();
+        turnMemo.set(spec, res);
+        return res;
+      },
+    };
+  }
+  // 소식 줄의 글 (표시만): 혼자인 무리·보스가 쓰러지면 「이름의 대장이 쓰러졌다!」 대신 「이름이 쓰러졌다!」 (Q78 — 단독 보스 고룡 이그니스).
+  // 보스 무리는 이름이 곧 보스 이름이다 (js/muster.js). 전투가 남긴 소식(st.events)은 그대로 두고 보일 때만 바꾼다
+  function captainNews(st, e) {
+    const m = /^(.+)의 대장이 쓰러졌다!$/.exec(e.text || '');
+    if (!m) return e.text;
+    // 무리 이름이 곧 그 대장의 이름인 경우도 (사천왕 각개 전투의 「[주술] 멜리안」 — 간부가 무리의 대장)
+    // 플레이어 용병단은 빼고 (이름을 마음대로 바꿀 수 있어 「토린 용병단」처럼 대장 이름이 들어가도 「…의 대장」 그대로)
+    const g = st.groups.find((x) => !x.player && x.name === m[1] && x.captain
+      && (x.captain.boss || x.units.filter((u) => !u.summon).length === 1 || (x.captain.named && x.name.includes(x.captain.named))));
+    return g ? `${m[1]}${josa(m[1], '이', '가')} 쓰러졌다!` : e.text;
   }
 
   function play(report, onDone) {
@@ -4043,11 +4280,16 @@ const Battle = (() => {
     if (real) st = begin(real);
     else {
       const seed = report.seed || q.id * 7919 + 17;
-      const found = findBattle(groups, report.outcome, seed);
-      st = setup(groups, found.bias, found.seed);
+      // MOR: 사기 규칙으로 굴린 보고서(report.mr)는 사기 규칙 재생. 굴림 결과와 맞는 사기 규칙 판(끝 이유·서 있는 단원까지)을 못 찾으면
+      // 사기 끝을 보이지 않는다 — 옛 규칙 재생(예전 보기)으로 돌리고 보고서에도 사기 까닭 줄을 달지 않는다 (D38: 판정과 어긋나는 사기 승리·후퇴 연출 금지)
+      let found = findBattle(groups, report.outcome, seed, report.mr), mr = report.mr;
+      if (mr && !found.ok) { found = findBattle(groups, report.outcome, seed, 0); mr = 0; }
+      st = setup(groups, found.bias, found.seed, null, mr);
       // 굴림 모드: 결과는 굴림이 정했고 이 재생은 연출이다 — 재생에서 터진 궁극기를 보고서에 적는다 (같은 시드·강도라 화면의 판과 같다. 저장한다)
       report.replayUlts = found.res.ults || [];
+      if (report.mr) report.replayMor = mr && found.res.mor ? found.res.mor : false;   // MOR: 굴림 판의 까닭 줄·사기 전환점은 이 재생의 것 (js/ui.js missionReport). false = 맞는 사기 재생 없음 (예전 보기)
     }
+    const newsText = (e) => labelNews(st, labels, e, captainNews(st, e));   // L21: 무리 이름은 현황판과 같은 보이는 이름
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
 
     const cvs = document.createElement('canvas');
@@ -4073,32 +4315,46 @@ const Battle = (() => {
     const t0 = document.createElement('div'); t0.className = 'troops-title'; t0.textContent = '아군';
     const t1 = document.createElement('div'); t1.className = 'troops-title'; t1.textContent = q.enemy ? '적 (괴물)' : `적 (${FACTIONS[q.target || q.issuer].name})`;
     cols[0].append(t0); cols[1].append(t1);
-    const enemyNames = new Map();
     const names = [];   // 부대 표시 이름 (현황판과 기호 보기가 같이 쓴다)
+    // L21: 보이는 이름은 unitLabels 하나로 (약칭 겹침을 떼고, 같은 편의 같은 기본 이름은 「이름 N대」 — Q70 의 아군 「도시 경비대」 둘도). 표시만
+    const labels = unitLabels(st.groups);
     const rows = st.groups.map((g) => {
-      let name = g.name;
-      if (g.side === 1 && st.groups.filter((other) => other.side === 1 && other.name === name).length > 1) {
-        const number = (enemyNames.get(name) || 0) + 1;
-        enemyNames.set(name, number);
-        name += ` ${number}`;
-      }
-      names[g.id] = name;
+      const L = labels.get(g);
+      names[g.id] = L.label;
       const trainees = groups[g.id].units.filter((u) => u.recruit).length;
-      const r = rosterRow(g, name, trainees);
+      // Q70: 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전의 「재앙에 합류한 간부」)는 현황판 줄에 이름을 붙인다 — 무리 구조는 그대로
+      const kingNames = g.units.filter((u) => u.kingCal && u.king != null && u.named && !g.name.includes(u.named)).map((u) => u.named);
+      const r = rosterRow(g, L, trainees, kingNames);
       cols[g.side].append(r.row);
       return r;
     });
     roster.append(...cols);
+    // Q104: 처음 보는 전투 한 번만 — 머리띠 「아군 n/m」의 m 이 어디서 왔나 (직속 + 외부 + 지원 부대, 소환 빼고 — js/battle_symbols.js 머리띠와 같은 셈).
+    //  승패 예측은 없다. 본 판은 s.settings.headSrc (화면만 쓰는 표시 — 규칙·기록과 무관). 지원·외부가 없는 판은 합이 곧 직속이라 띄우지 않고 다음 판을 기다린다
+    let srcNote = null;
+    {
+      const S = typeof Game !== 'undefined' && Game.state;
+      // 수습(u.recruit)은 현황판 「(n + 수습 k)」처럼 따로 센다 (검수 12-10: 직속에 섞여 현황판 수와 달랐다)
+      const cnt = (pred) => st.units.filter((u) => u.side === 0 && !u.summon && pred(u.g, u)).length;
+      const own = cnt((g, u) => g.player && !g.ext && !u.recruit), rec = cnt((g, u) => g.player && !g.ext && !!u.recruit);
+      const ext = cnt((g) => g.player && !!g.ext), sup = cnt((g) => !g.player);
+      if (S && S.settings && !S.settings.headSrc && (ext || sup)) {
+        S.settings.headSrc = S.day || 1;
+        srcNote = document.createElement('div');
+        srcNote.className = 'battle-src small';
+        srcNote.textContent = `머리띠의 아군 ${own + rec + ext + sup}명 = 직속 ${own}${rec ? ` + 수습 ${rec}` : ''}${ext ? ` + 외부 ${ext}` : ''}${sup ? ` + 지원 ${sup}` : ''}`;
+      }
+    }
 
     const speedBtn = document.createElement('button');
     speedBtn.className = 'btn small';
     const speeds = [1, 2, 4];
-    let speedIdx = 0;
+    let speedIdx = speedMemo;   // 고른 배속은 다음 전투·이어 보기에도 그대로 (화면만)
     const setSpeed = () => { speedBtn.textContent = `속도 ×${speeds[speedIdx]}`; };
     setSpeed();
-    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; setSpeed(); });
+    speedBtn.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; speedMemo = speedIdx; setSpeed(); });
     const skip = document.createElement('button');
-    skip.className = 'btn small';
+    skip.className = 'btn small guard';   // Q85: 건너뛴 보통 전투는 다시 볼 수 없다 (단추 밖 탭은 버림)
     skip.textContent = '결과 보기 ▶▶';
     const foot = document.createElement('div');
     foot.className = 'modal-actions';
@@ -4111,13 +4367,71 @@ const Battle = (() => {
     stage.append(cvs, cutin);
     // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
     // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
-    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, showNum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
+    // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
+    const symShade = sym && BattleSym.groupShades ? BattleSym.groupShades(st.groups) : null;
+    // Q78: 위험한 직속 단원 줄 — 판 바로 아래 한 줄(높이 고정, 판을 덮지 않는다). 우리 길드 직속 단원(kind 'own', 수습·배신 제외)만:
+    // 체력 30% 미만인 단원, 막 쓰러진 단원(DANGER_DOWN 초 동안)을 셋까지 (쓰러짐 → 낮은 체력 순). 지원군·외부 용병단은 넣지 않는다.
+    // 읽기만 한다 — 전투 상태·난수·기록은 그대로. 기호 보기에서만 보인다 (그림 보기는 머리 위 체력바가 있다)
+    const DANGER_K = 0.3, DANGER_DOWN = 3, DANGER_MAX = 3;
+    const directs = st.units.filter((u) => u.g.kind === 'own' && !u.g.betray && !u.recruit && !u.summon && u.named);
+    let danger = null, dangerKey = null;
+    if (sym && directs.length) {
+      danger = document.createElement('div');
+      danger.className = 'battle-danger';
+      danger.title = `직속 단원(우리 길드 단원)이 체력 ${Math.round(DANGER_K * 100)}% 미만이거나 막 쓰러지면 여기에 이름을 띄웁니다 (셋까지). 지원 부대·외부 용병단·수습은 넣지 않습니다.`;
+    }
+    const drawDanger = () => {
+      if (!danger) return;
+      const list = [];
+      directs.forEach((u) => {
+        if (!u.alive) { if (u.downAt != null && st.t - u.downAt <= DANGER_DOWN) list.push({ u, down: true, k: -1 }); return; }
+        if (u.fled || u.g.routed) return;
+        const k = u.hp / u.maxHp;
+        if (k < DANGER_K) list.push({ u, down: false, k });
+      });
+      list.sort((a, b) => (a.down !== b.down ? (a.down ? -1 : 1) : a.down ? b.u.downAt - a.u.downAt : a.k - b.k));
+      const top = list.slice(0, DANGER_MAX), more = list.length - top.length;
+      const pct = (k) => Math.max(1, Math.ceil(k * 100));
+      const key = top.map((x) => `${x.u.named}:${x.down ? 'x' : pct(x.k)}`).join('|') + `|${more}`;
+      if (key === dangerKey) return;
+      dangerKey = key;
+      const lab = document.createElement('b');
+      lab.className = 'bd-lab';
+      lab.textContent = '위험 직속';
+      if (!top.length) {
+        const none = document.createElement('span');
+        none.className = 'bd-none';
+        none.textContent = '없음';
+        danger.replaceChildren(lab, none);
+        danger.classList.remove('on');
+        return;
+      }
+      const parts = [lab];
+      top.forEach((x) => {
+        const it = document.createElement('span');
+        it.className = `bd-item${x.down ? ' down' : ''}`;
+        const nm = document.createElement('span');
+        nm.className = 'bd-name';
+        nm.textContent = x.u.named;
+        const v = document.createElement('b');
+        v.textContent = x.down ? '쓰러짐' : `${pct(x.k)}%`;
+        it.append(nm, ' ', v);
+        parts.push(it);
+      });
+      if (more > 0) { const m = document.createElement('span'); m.className = 'bd-more'; m.textContent = `+${more}`; parts.push(m); }
+      danger.replaceChildren(...parts);
+      danger.classList.add('on');
+    };
+    if (danger) drawDanger();
     const applyView = () => {
+      rows.forEach((r, i) => { const g = st.groups[i]; r.sw.style.background = (symOn && symShade && symShade.get(g)) || g.color; });
       cvs.style.display = symOn ? 'none' : '';
       symCvs.style.display = symOn ? '' : 'none';
       legend.style.display = symOn ? '' : 'none';
+      if (danger) danger.style.display = symOn ? '' : 'none';
       stage.classList.toggle('sym', symOn);
       symBtn.textContent = symOn ? '그림 보기' : '기호 보기';
     };
@@ -4125,14 +4439,17 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend();
+      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
+        mr: !!st.mor, solo: !!(st.mor && !st.mor.pool[1]) });   // MOR: 사기 규칙 전투의 범례 (사기 막대·후퇴/패주/무너짐·☆)
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
       symBtn.addEventListener('click', () => { symOn = !symOn; BattleSym.save(symOn); applyView(); });
       applyView();
     }
-    foot.append(...[speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, legend, ticker, roster, foot].filter(Boolean));
+    // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
+    // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
+    foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
+    wrap.append(...[head, stage, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
@@ -4155,10 +4472,14 @@ const Battle = (() => {
       cutin.classList.add('play');
     };
     let shownEvents = 0, retreatShown = false;
+    // MOR: 사기의 고비(바닥·버텨 냄·흔들림·무너짐 — 사건의 key)는 소식 줄에 벽시계로 MOR_PIN_MS 동안 붙잡아 둔다: 4배속이면 0.5초 버팀이 실제 0.1초라
+    // 다음 소식이 바로 밀어냈다 (D38). 재생 빠르기는 그대로, 보이기만
+    const MOR_PIN_MS = 2600;
+    let pinEv = null, pinUntil = 0;
     // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
     // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
     // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
-    // 기호 보기는 컷인 띠를 숨기므로 (.battle-stage.sym .cutin) 기다리지 않고 예전처럼 바로 넘긴다
+    // 기호 보기는 끝맺음 띠를 기다리지 않고 예전처럼 바로 넘긴다 (기호 보기의 컷인은 아군 궁극기 초상만 — 아래 loop)
     const CUT_TAIL_MS = 750, CUT_MIN_MS = 450;
     let tail = null, tailEnd = 0, tailSet = false;   // tail: 합칠 궁극기 목록 (띠를 띄우기 전), tailEnd: 닫을 시각
     const mergeUlts = (list) => {
@@ -4167,11 +4488,25 @@ const Battle = (() => {
       return { ult: true, merged: true, foe: allFoe, name: list.map((c) => (c.foe && !allFoe ? `적 ${c.name || ''}` : c.name || '')).join(' · '), skill: list.map((c) => c.skill).join(' · ') };
     };
 
+    // Q78: 끝까지 본 판은 전환점(먼저 무너진 부대·후퇴 시각)을 기억해 둔다 — 결과 창이 같은 판을 다시 돌리지 않게. 건너뛴 판은 결과 창이 따로 센다
+    const turnWatch = real ? watchTurn(st) : { after() {} };
     let finished = false;
-    const finish = () => { if (finished) return; finished = true; stop(); onDone(); };
+    // D34: onDone(true) 는 끝까지 본 판 (「결과 보기」로 건너뛰면 클릭 이벤트가 와서 false) — 귀환 보고 창의 「다시 보기」 글에 쓴다
+    const finish = (ended) => {
+      if (finished) return;
+      finished = true;
+      if (real && st.over && report.battle) turnMemo.set(report.battle.spec, turnWatch.result());
+      stop(); onDone(ended === true);
+    };
     skip.addEventListener('click', finish);
 
-    const labelText = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    // 끝 띠: 옛 편성은 등급 그대로. MOR: 사기 규칙 전투는 끝 코드(rec.end)를 따른다 — 후퇴… / 패주… / 전멸… / 시간 끝… (이기면 등급의 승리 글)
+    const oldLabel = { great: '대승리!', success: '승리!', fail: '후퇴...', disaster: '패주...' }[report.outcome];
+    const endText = () => {
+      if (!st.mor || won) return oldLabel;
+      const end = st.end || (st.units.some((u) => u.side !== st.winner && u.alive && !u.summon) ? 'rout' : 'wipe');
+      return { retreat: '후퇴…', rout: '패주…', wipe: '전멸…', time: '시간 끝…' }[end] || oldLabel;
+    };
     let last = performance.now(), acc = 0, rosterTick = 0;
     const loop = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -4185,6 +4520,7 @@ const Battle = (() => {
       while (acc >= DT) {
         acc -= DT;
         step(st);
+        turnWatch.after();   // Q78: 결과 보고서의 전환점 한 줄 (읽기만)
         if (sym) sym.tick(view.clock);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
@@ -4196,31 +4532,41 @@ const Battle = (() => {
       const longCut = speeds[speedIdx] === 1, cutGap = longCut ? 1300 : 700;
       while (st.cutins.length > cutShown) {
         const c = st.cutins[cutShown++];
+        // 기호 보기 (12-07): 아군 궁극기만 초상이 판 왼쪽 위로 잠깐 미끄러져 들어온다 (.battle-stage.sym .cutin.ult). 첫 특기 컷인·적 궁극기(초상 없음)는
+        // 판 위 이름표·궁극기 띠가 이미 말하므로 대기열에 넣지 않는다 — 안 보이는 컷인이 간격(cutGap)을 차지해 궁극기 초상이 늦지 않게
+        if (symOn && (!c.ult || c.foe)) continue;
         if (c.ult) { const i = cutQ.findIndex((x) => !x.ult); cutQ.splice(i < 0 ? cutQ.length : i, 0, c); }
         else if (!cutQ.length && now - lastCut > cutGap) cutQ.push(c);
       }
       const closing = st.over && st.t - st.endT > END_HOLD;
       if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
-      const endLabel = ended ? { text: labelText, good: won } : null;
+      const endLabel = ended ? { text: endText(), good: won } : null;
       if (symOn) sym.draw(symCvs, view.clock, endLabel);
       else draw(ctx, view, st, now, endLabel);
       // 후퇴 경고는 관전 화면에만 한 번 붙인다. 판정·기록용 상태는 바꾸지 않는다.
-      const announceRetreat = st.real && st.end === 'retreat' && !retreatShown;
+      const announceRetreat = st.real && !st.mor && st.end === 'retreat' && !retreatShown;   // MOR: 사기 규칙 전투는 엔진이 「아군 사기 바닥 — 아군 후퇴!」를 남긴다
+      // 현황판 숫자 (Q70): 판 위 머리띠(기호 보기 「아군 n/m」)와 같은 프레임의 같은 상태에서 읽는다 — 수가 바뀐 프레임에 바로 고친다
+      // (예전엔 200ms 마다라 큰 기술 직후 위·아래 수가 잠깐 엇갈렸다). 바뀐 줄만 DOM 을 건드린다. 읽기만 — 전투 상태는 그대로
+      rows.forEach((r, i) => {
+        const g = st.groups[i];
+        const alive = groupAlive(g).length, key = `${alive}|${g.routed ? 1 : 0}|${g.flipped ? 1 : 0}`;
+        if (r.key === key) return;
+        r.key = key;
+        r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
+        r.cnt.textContent = g.routed && alive ? (st.mor ? (g.mfl && !g.mtime ? '무너짐' : g.morder ? '후퇴' : '패주') : '패주') : `${alive}/${g.units.length}`;   // MOR: 떠난 방식대로
+        r.row.classList.toggle('broken', g.routed);
+        if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
+      });
+      if (danger && symOn) drawDanger();   // Q78: 바뀐 때만 DOM 을 고친다
       if (now - rosterTick > 200 || announceRetreat) {
         rosterTick = now;
-        rows.forEach((r, i) => {
-          const g = st.groups[i];
-          const alive = groupAlive(g).length;
-          r.fill.style.width = `${Math.round((alive / g.units.length) * 100)}%`;
-          r.cnt.textContent = g.routed && alive ? '패주' : `${alive}/${g.units.length}`;
-          r.row.classList.toggle('broken', g.routed);
-          if (g.flipped && r.row.parentNode !== cols[1]) { cols[1].append(r.row); r.row.classList.add('traitor'); }
-        });
         timer.textContent = ` ${Math.floor(st.t)}초`;
         if (st.events.length !== shownEvents || announceRetreat) {
+          for (let i = shownEvents; i < st.events.length; i++) if (st.events[i].key) { pinEv = st.events[i]; pinUntil = now + MOR_PIN_MS; }
           shownEvents = st.events.length;
-          const events = st.events.slice(announceRetreat ? -1 : -2);
+          let events = st.events.slice(announceRetreat ? -1 : -2);
+          if (pinEv && now < pinUntil && !events.includes(pinEv)) events = [pinEv, events[events.length - 1]];
           if (announceRetreat) {
             retreatShown = true;
             events.push({ side: 0, text: '아군 후퇴' });
@@ -4228,13 +4574,23 @@ const Battle = (() => {
           ticker.replaceChildren(...events.map((e) => {
             const d = document.createElement('div');
             d.className = e.good != null ? (e.good ? 'good' : 'bad') : e.side === 0 ? 'bad' : 'good';   // 궁극기 사건은 쓴 쪽 기준 (good)
-            d.textContent = e.text;
+            const tx = newsText(e), cut = e.kind === 'mor' ? tx.lastIndexOf(' — ') : -1;
+            // L24 #87: 사기 줄은 원인(앞)과 「— 아군 사기 → 36」(뒤)을 나눠 담는다 — 좁아도 뒤쪽 편·최종 값은 늘 보이고 원인 쪽만 줄어든다 (css .mor-line)
+            //  검수 3-3: 뒤쪽이 「— 편 사기 … → 값」인 변화 줄(js/morale.js lineText)만 나눈다. 「아군 사기 바닥 — …」 알림 줄은 나누지 않는다 (320 에서 「바닥」이 가려졌다)
+            if (cut > 0 && /^ — (아군|적) 사기 [^—]*→/.test(tx.slice(cut))) {
+              d.classList.add('mor-line');
+              const a = document.createElement('span'), b = document.createElement('span');
+              a.className = 'mor-why'; a.textContent = tx.slice(0, cut);
+              b.className = 'mor-end'; b.textContent = tx.slice(cut);
+              d.title = tx;
+              d.append(a, b);
+            } else d.textContent = tx;
             return d;
           }));
         }
       }
       if (closing) {
-        if (symOn) return finish();
+        if (symOn) return finish(true);
         if (!tailSet) {
           tailSet = true;
           tail = cutQ.filter((c) => c.ult);
@@ -4243,7 +4599,7 @@ const Battle = (() => {
         }
         // 띄운 컷인이 막 시작했으면 조금(짧은 띠의 절반 남짓) 보여 준 뒤에 바꾼다
         if (tail && now - lastCut > Math.min(cutGap, CUT_MIN_MS)) { showCutin(mergeUlts(tail), false); lastCut = now; tail = null; tailEnd = now + CUT_TAIL_MS; }
-        if (!tail && now >= tailEnd) return finish();
+        if (!tail && now >= tailEnd) return finish(true);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -4257,6 +4613,16 @@ const Battle = (() => {
     return wrap;
   }
 
+  // MOR: 굴림 판(report.mr)의 까닭 줄·사기 전환점 — 재생을 본 판은 그때 적어 둔 것(report.replayMor), 보지 않은 판은 같은 재생을 화면 없이 찾는다
+  //  (play 와 같은 plan·시드·findBattle 이라 같은 판). 결과·저장 값(등급·보상)은 그대로, 보이기만
+  function rollMor(report) {
+    if (!report || !report.mr || report.battle || !report.quest) return null;
+    if (report.replayMor !== undefined) return report.replayMor || null;
+    const found = findBattle(plan(report), report.outcome, report.seed || report.quest.id * 7919 + 17, report.mr);
+    report.replayMor = (found && found.ok && found.res.mor) || false;   // 판정과 맞는 사기 재생이 없으면 false — 보고서는 예전 줄 (D38)
+    return report.replayMor || null;
+  }
+
   function stop() {
     if (cancelSheetWait) cancelSheetWait();
     cancelSheetWait = null;
@@ -4264,5 +4630,8 @@ const Battle = (() => {
     raf = null;
   }
 
-  return { play, stop, plan, simulate, findBattle, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, last: () => lastSt };
+  // _t: 시험 도구(tools/sim/morale_test.js)가 실제 쓰러짐·부활·소환 경로를 그대로 부르게 — 게임은 쓰지 않는다
+  // unitLabels: L21 부대 표시 이름 (화면만 — 시험 도구도 부른다) · specNames·renameIn: 결과 보고서의 사기 원인 글 (js/ui.js morCause)
+  return { play, stop, plan, simulate, findBattle, rollMor, formation, VER, SHOW_K, showNum, setup, step, begin, record, run, turning, turnKnown, turningLater, last: () => lastSt,
+    unitLabels, specNames, renameIn, _t: { damage, reviveUnit, summonOf } };
 })();

@@ -49,7 +49,7 @@ MINOR_LOANS = {
     'marsh': [{'at': 45, 'base': 'amulet', 'name': '늪 안내인의 갈대 끈', 'bonus': {'hp': 8, 'dex': 6, 'int': 4}},
               {'at': 75, 'base': 'dagger', 'name': '흑수 독침 투창', 'bonus': {'dex': 14, 'str': 8}}],
     'corsairs': [{'at': 45, 'base': 'dagger', 'name': '붉은 돛 단검', 'bonus': {'dex': 11, 'str': 6}},
-                 {'at': 75, 'base': 'ring', 'name': '크림슨의 금화 반지', 'bonus': {'str': 7, 'dex': 8, 'int': 7}}],
+                 {'at': 75, 'base': 'ring', 'name': '붉은 돛의 금화 반지', 'bonus': {'str': 7, 'dex': 8, 'int': 7}}],
     'khan': [{'at': 45, 'base': 'leather', 'name': '초원 기수의 가죽 조끼', 'bonus': {'hp': 12, 'dex': 7}},
              {'at': 75, 'base': 'bow', 'name': '칸의 각궁', 'bonus': {'dex': 16, 'str': 6}}],
 }

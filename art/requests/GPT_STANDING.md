@@ -1,5 +1,7 @@
 > **2026-11-26 역할이 바뀌었다(주인 결정)**: 그림은 Antigravity 전담이고 GPT 는 시험·QA 를 맡는다. GPT 에는 이 파일 대신 `docs/agents/GPT_QA_STANDING.md` 를 붙인다. 아래는 기록으로 남긴다.
 
+> **2026-12-07 지금 GPT 그림 차례 → `G76-ending-illustrations`** (주인 12-07 「2. 그렇게 해」): `docs/agents/queue.md` 「지금 차례」의 GPT `G` 줄을 `GPT_QA_STANDING.md` 의 ART EXCEPTION 대로 한다. 먼저 **견본 제패 `event_end_conquest.png` 1장**(1536×864, 약 48색, 화풍 기준 `event_savior`·`event_darkness`)만 그려 `art-inbox` 의 `art/inbox/` 에 올리고 `## G76 — REVIEW (견본)` 후 멈춘다 — 규격·파일 이름·프롬프트는 `docs/agents/tasks/G76-ending-illustrations.md`. 그다음 `G77` 지역 보스 출현 초상 12장은 총괄이 열 때까지 대기. 아래 예전 지시문(3단계 전투 시트 꾸러미)은 쓰지 않는다.
+
 # GPT(그림 쪽) 상시 지시문 — 한 번만 붙여 넣으면 된다
 
 주인용: 아래 영어 블록을 GPT 에 **한 번** 붙인다. 그 뒤로는 일이 생길 때마다 「계속」(continue) 한마디만 보내면 된다.

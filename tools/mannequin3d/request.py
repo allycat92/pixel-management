@@ -31,7 +31,8 @@ Writes the same request-folder files as the 2D path (tools/art/run_request_guide
   preview_<p>_game_x4.gif         the 8 frames as the add_gait window at the sheet scale, x4
 
 Refuses (Fail) when the character has no carry3d.json entry, when its gait does not match the sheet's movement class
-(tools/art/specs/gait_classes.json), when the fit falls back to the coarse registered cell, and when any mannequin check
+(tools/art/specs/gait_classes.json), when the entry carries a `hold` (its props / notes describe art that is being
+redrawn - e.g. marisol: bow measured on the old sheet, owner 12-05 gunpowder weapons only), when the fit falls back to the coarse registered cell, and when any mannequin check
 FAILs (checks.py) - a guide that breaks the floor / planted-foot / band / wrist-range rules never reaches a painter.
 Writes only into the request folder (or --out). Deterministic: the same inputs give byte-identical files.
 """
@@ -74,7 +75,13 @@ def carry_entry(sid, path=CARRY_JSON):
     return hits[0]
 
 
-SHA_SKIP = ('retarget',)      # the 16-cell retarget block (retarget.py) does not change the 8-cell 3D guides
+SHA_SKIP = ('retarget', 'hold')   # the 16-cell retarget block (retarget.py) and a `hold` note do not change the 8-cell 3D guides
+
+
+def not_held(sid, key, entry):
+    """refuse to build guides from an entry whose props / notes describe art that is being redrawn (`hold`: why, until when)"""
+    if entry.get('hold'):
+        raise rg.Fail(f'{sid}: carry3d.json {key} is on hold - {entry["hold"]}')
 
 
 def carry_sha(entry):
@@ -96,6 +103,7 @@ def render(sid, cls=None, carry_path=CARRY_JSON):
     """fit + gait + checks for one sheet -> dict (no files written)"""
     cls = cls or rg.movement_class(sid)
     key, entry = carry_entry(sid, carry_path)
+    not_held(sid, key, entry)
     if entry.get('gait') != GAIT_OF[cls]:
         raise rg.Fail(f'{sid}: carry3d.json {key} gait {entry.get("gait")!r} but the sheet is {cls} ({GAIT_OF[cls]}) in '
                       'tools/art/specs/gait_classes.json')
@@ -254,6 +262,7 @@ def build_request16(sid, outdir, force=False, carry_path=CARRY_JSON, allow_fail=
     import retarget
     cls = rg.movement_class(sid)
     key, entry = carry_entry(sid, carry_path)
+    not_held(sid, key, entry)
     if entry.get('gait') != GAIT_OF[cls]:
         raise rg.Fail(f'{sid}: carry3d.json {key} gait {entry.get("gait")!r} but the sheet is {cls} ({GAIT_OF[cls]})')
     if not entry.get('retarget'):

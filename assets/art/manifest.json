@@ -64,6 +64,21 @@
     "h": 270,
     "w": 480
   },
+  "event/end_conquest": {
+    "file": "assets/art/events/event_end_conquest.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/end_hegemony": {
+    "file": "assets/art/events/event_end_hegemony.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/end_liberation": {
+    "file": "assets/art/events/event_end_liberation.png",
+    "h": 270,
+    "w": 480
+  },
   "event/final": {
     "file": "assets/art/events/event_final.png",
     "h": 270,
@@ -71,6 +86,21 @@
   },
   "event/rise_beasts": {
     "file": "assets/art/events/event_rise_beasts.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/rise_blight": {
+    "file": "assets/art/events/event_rise_blight.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/rise_dead": {
+    "file": "assets/art/events/event_rise_dead.png",
+    "h": 270,
+    "w": 480
+  },
+  "event/rise_deep": {
+    "file": "assets/art/events/event_rise_deep.png",
     "h": 270,
     "w": 480
   },
@@ -269,8 +299,98 @@
     "h": 128,
     "w": 128
   },
+  "portrait/boss/blight": {
+    "file": "assets/art/portraits/boss_blight.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/dead": {
+    "file": "assets/art/portraits/boss_dead.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/deep": {
+    "file": "assets/art/portraits/boss_deep.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/boss/demons": {
     "file": "assets/art/portraits/boss_demons.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/frost": {
+    "file": "assets/art/portraits/boss_frost.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/graveyard": {
+    "file": "assets/art/portraits/boss_graveyard.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/harpyrock": {
+    "file": "assets/art/portraits/boss_harpyrock.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/mist": {
+    "file": "assets/art/portraits/boss_mist.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/mossruin": {
+    "file": "assets/art/portraits/boss_mossruin.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/oasis": {
+    "file": "assets/art/portraits/boss_oasis.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/saltflat": {
+    "file": "assets/art/portraits/boss_saltflat.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_giant": {
+    "file": "assets/art/portraits/boss_scourge_giant.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_sand": {
+    "file": "assets/art/portraits/boss_scourge_sand.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/scourge_star": {
+    "file": "assets/art/portraits/boss_scourge_star.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/silverwood": {
+    "file": "assets/art/portraits/boss_silverwood.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/verna": {
+    "file": "assets/art/portraits/boss_verna.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wheat": {
+    "file": "assets/art/portraits/boss_wheat.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wolfwood": {
+    "file": "assets/art/portraits/boss_wolfwood.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/boss/wyverncliff": {
+    "file": "assets/art/portraits/boss_wyverncliff.png",
     "h": 128,
     "w": 128
   },
@@ -474,13 +594,43 @@
     "h": 128,
     "w": 128
   },
+  "portrait/hero/belok": {
+    "file": "assets/art/portraits/hero_belok.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/esben": {
+    "file": "assets/art/portraits/hero_esben.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/grom": {
     "file": "assets/art/portraits/hero_grom.png",
     "h": 128,
     "w": 128
   },
+  "portrait/hero/haida": {
+    "file": "assets/art/portraits/hero_haida.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/isaac": {
+    "file": "assets/art/portraits/hero_isaac.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/ivan": {
+    "file": "assets/art/portraits/hero_ivan.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/kai": {
     "file": "assets/art/portraits/hero_kai.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/kardin": {
+    "file": "assets/art/portraits/hero_kardin.png",
     "h": 128,
     "w": 128
   },
@@ -494,13 +644,133 @@
     "h": 128,
     "w": 128
   },
+  "portrait/hero/morga": {
+    "file": "assets/art/portraits/hero_morga.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/ophil": {
+    "file": "assets/art/portraits/hero_ophil.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/oswin": {
     "file": "assets/art/portraits/hero_oswin.png",
     "h": 128,
     "w": 128
   },
+  "portrait/hero/pio": {
+    "file": "assets/art/portraits/hero_pio.png",
+    "h": 128,
+    "w": 128
+  },
   "portrait/hero/seraphine": {
     "file": "assets/art/portraits/hero_seraphine.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/hero/torbi": {
+    "file": "assets/art/portraits/hero_torbi.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_l_1": {
+    "file": "assets/art/portraits/merc_archer_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_l_2": {
+    "file": "assets/art/portraits/merc_archer_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_s_1": {
+    "file": "assets/art/portraits/merc_archer_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/archer_s_2": {
+    "file": "assets/art/portraits/merc_archer_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_l_1": {
+    "file": "assets/art/portraits/merc_cleric_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_l_2": {
+    "file": "assets/art/portraits/merc_cleric_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_s_1": {
+    "file": "assets/art/portraits/merc_cleric_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/cleric_s_2": {
+    "file": "assets/art/portraits/merc_cleric_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_l_1": {
+    "file": "assets/art/portraits/merc_mage_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_l_2": {
+    "file": "assets/art/portraits/merc_mage_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_s_1": {
+    "file": "assets/art/portraits/merc_mage_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/mage_s_2": {
+    "file": "assets/art/portraits/merc_mage_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_l_1": {
+    "file": "assets/art/portraits/merc_rogue_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_l_2": {
+    "file": "assets/art/portraits/merc_rogue_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_s_1": {
+    "file": "assets/art/portraits/merc_rogue_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/rogue_s_2": {
+    "file": "assets/art/portraits/merc_rogue_s_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_l_1": {
+    "file": "assets/art/portraits/merc_warrior_l_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_l_2": {
+    "file": "assets/art/portraits/merc_warrior_l_2.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_s_1": {
+    "file": "assets/art/portraits/merc_warrior_s_1.png",
+    "h": 128,
+    "w": 128
+  },
+  "portrait/merc/warrior_s_2": {
+    "file": "assets/art/portraits/merc_warrior_s_2.png",
     "h": 128,
     "w": 128
   },
@@ -575,6 +845,80 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_admiral_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/captain/arbalest": {
+    "file": "assets/art/sheets/sheet_captain_arbalest.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_arbalest_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/archmagus": {
@@ -647,6 +991,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_archmagus_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -721,6 +1079,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_bard_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/beastmaster": {
@@ -793,6 +1165,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_beastmaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -930,6 +1316,140 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_blademaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/captain/censer": {
+    "file": "assets/art/sheets/sheet_captain_censer.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_censer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/captain/crusader": {
+    "file": "assets/art/sheets/sheet_captain_crusader.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_crusader_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/demonhunter": {
@@ -1002,6 +1522,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_demonhunter_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1076,6 +1610,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_dragonslayer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/elfwarden": {
@@ -1148,6 +1696,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_elfwarden_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1285,6 +1847,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_fieldmedic_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/fixer": {
@@ -1421,6 +1997,20 @@
       },
       "runStride": 49.3
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_fixer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/frostjarl": {
@@ -1493,6 +2083,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_frostjarl_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1630,6 +2234,20 @@
       },
       "runStride": 24.3
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_hedgemage_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/hexer": {
@@ -1702,6 +2320,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_hexer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -1839,6 +2471,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_huntress_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/inquisitorlord": {
@@ -1911,6 +2557,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_inquisitorlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2048,6 +2708,20 @@
       },
       "runStride": 23.6
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_ironwall_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/khan": {
@@ -2120,6 +2794,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_khan_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2257,6 +2945,20 @@
       },
       "runStride": 26.5
     },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_lancer_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
+    },
     "w": 448
   },
   "sheet/captain/liberator": {
@@ -2329,6 +3031,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_liberator_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2403,6 +3119,80 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_lightbearer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/captain/mooncaller": {
+    "file": "assets/art/sheets/sheet_captain_mooncaller.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_mooncaller_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/pilgrim": {
@@ -2475,6 +3265,20 @@
           112
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_pilgrim_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
     },
     "w": 448
   },
@@ -2549,7 +3353,141 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_pirateking_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
+    },
     "w": 448
+  },
+  "sheet/captain/purifier": {
+    "file": "assets/art/sheets/sheet_captain_purifier.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_purifier_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/captain/rootkeeper": {
+    "file": "assets/art/sheets/sheet_captain_rootkeeper.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_rootkeeper_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
   },
   "sheet/captain/runesmith": {
     "file": "assets/art/sheets/sheet_captain_runesmith.png",
@@ -2621,6 +3559,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_runesmith_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2695,6 +3647,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_saintknight_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/shadowlord": {
@@ -2767,6 +3733,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_shadowlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -2902,6 +3882,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_shadowqueen_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/siegemaster": {
@@ -2975,6 +3969,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_siegemaster_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/spellblade": {
@@ -3047,6 +4055,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_spellblade_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3184,6 +4206,20 @@
       },
       "runStride": 48.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_tactician_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/titan": {
@@ -3256,6 +4292,20 @@
           112
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        23,
+        44
+      ],
+      "cell": [
+        46,
+        46
+      ],
+      "file": "assets/art/sheets/sheet_captain_titan_small.png",
+      "frames": 4,
+      "h": 46,
+      "w": 184
     },
     "w": 448
   },
@@ -3393,6 +4443,20 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_veteran_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/warlord": {
@@ -3466,6 +4530,20 @@
         ]
       ]
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_warlord_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/captain/windhunter": {
@@ -3538,6 +4616,20 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_captain_windhunter_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3688,6 +4780,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_archer_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/cleric": {
@@ -3836,6 +4942,20 @@
           "#7489be"
         ]
       }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_cleric_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -3986,6 +5106,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_mage_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/rogue": {
@@ -4135,6 +5269,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_rogue_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/class/warrior": {
@@ -4282,6 +5430,20 @@
         ]
       }
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_class_warrior_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/astel": {
@@ -4418,6 +5580,140 @@
       },
       "runStride": 23.9
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_astel_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/belok": {
+    "file": "assets/art/sheets/sheet_hero_belok.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_belok_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/esben": {
+    "file": "assets/art/sheets/sheet_hero_esben.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_esben_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/grom": {
@@ -4553,6 +5849,200 @@
         }
       },
       "runStride": 45.5
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_grom_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/haida": {
+    "file": "assets/art/sheets/sheet_hero_haida.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_haida_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/isaac": {
+    "file": "assets/art/sheets/sheet_hero_isaac.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_isaac_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/ivan": {
+    "file": "assets/art/sheets/sheet_hero_ivan.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_ivan_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -4730,6 +6220,80 @@
       },
       "runStride": 45.5
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_kai_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/kardin": {
+    "file": "assets/art/sheets/sheet_hero_kardin.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_kardin_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/lyra": {
@@ -4905,6 +6469,20 @@
       },
       "runStride": 49.1
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_lyra_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/marisol": {
@@ -4977,6 +6555,140 @@
           96
         ]
       ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_marisol_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/morga": {
+    "file": "assets/art/sheets/sheet_hero_morga.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_morga_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/ophil": {
+    "file": "assets/art/sheets/sheet_hero_ophil.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_ophil_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
     },
     "w": 384
   },
@@ -5154,6 +6866,80 @@
       },
       "runStride": 23.6
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_oswin_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/pio": {
+    "file": "assets/art/sheets/sheet_hero_pio.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_pio_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/hero/seraphine": {
@@ -5330,10 +7116,1884 @@
       },
       "runStride": 22.2
     },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_seraphine_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/hero/torbi": {
+    "file": "assets/art/sheets/sheet_hero_torbi.png",
+    "h": 192,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ],
+        [
+          0,
+          96
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          192,
+          96
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_hero_torbi_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_l_1": {
+    "file": "assets/art/sheets/sheet_merc_archer_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_l_2": {
+    "file": "assets/art/sheets/sheet_merc_archer_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_s_1": {
+    "file": "assets/art/sheets/sheet_merc_archer_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/archer_s_2": {
+    "file": "assets/art/sheets/sheet_merc_archer_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_archer_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_l_1": {
+    "file": "assets/art/sheets/sheet_merc_cleric_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_l_2": {
+    "file": "assets/art/sheets/sheet_merc_cleric_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_s_1": {
+    "file": "assets/art/sheets/sheet_merc_cleric_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/cleric_s_2": {
+    "file": "assets/art/sheets/sheet_merc_cleric_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_cleric_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_l_1": {
+    "file": "assets/art/sheets/sheet_merc_mage_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_l_2": {
+    "file": "assets/art/sheets/sheet_merc_mage_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_s_1": {
+    "file": "assets/art/sheets/sheet_merc_mage_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/mage_s_2": {
+    "file": "assets/art/sheets/sheet_merc_mage_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_mage_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_l_1": {
+    "file": "assets/art/sheets/sheet_merc_rogue_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_l_2": {
+    "file": "assets/art/sheets/sheet_merc_rogue_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_s_1": {
+    "file": "assets/art/sheets/sheet_merc_rogue_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/rogue_s_2": {
+    "file": "assets/art/sheets/sheet_merc_rogue_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_rogue_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_l_1": {
+    "file": "assets/art/sheets/sheet_merc_warrior_l_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_l_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_l_2": {
+    "file": "assets/art/sheets/sheet_merc_warrior_l_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_l_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_s_1": {
+    "file": "assets/art/sheets/sheet_merc_warrior_s_1.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_s_1_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "sheet/merc/warrior_s_2": {
+    "file": "assets/art/sheets/sheet_merc_warrior_s_2.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ],
+      "tint": {
+        "accent": [
+          "#402000",
+          "#804000",
+          "#c06000"
+        ],
+        "hair": [
+          "#400040",
+          "#800080",
+          "#c000c0",
+          "#ff40ff"
+        ],
+        "outfit": [
+          "#004040",
+          "#008080",
+          "#00c0c0",
+          "#40ffff"
+        ],
+        "skin": [
+          "#404000",
+          "#808000",
+          "#c0c000",
+          "#ffff40"
+        ]
+      }
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_merc_warrior_s_2_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
     "w": 384
   },
   "sheet/monster/가고일": {
     "file": "assets/art/sheets/sheet_monster_gargoyle.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/가라앉은 왕 탈라쿤": {
+    "file": "assets/art/sheets/sheet_monster_talakun.png",
     "h": 224,
     "sheet": {
       "anchor": [
@@ -5478,6 +9138,298 @@
     },
     "w": 448
   },
+  "sheet/monster/거미 여왕": {
+    "file": "assets/art/sheets/sheet_monster_spider-queen.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/거인왕 고르무드": {
+    "file": "assets/art/sheets/sheet_monster_gormud.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/고룡 이그니스": {
+    "file": "assets/art/sheets/sheet_monster_ignis.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/고목 트롤": {
+    "file": "assets/art/sheets/sheet_monster_elder-troll.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/고블린": {
     "file": "assets/art/sheets/sheet_monster_goblin.png",
     "h": 192,
@@ -5551,8 +9503,227 @@
     },
     "w": 384
   },
+  "sheet/monster/고블린 왕": {
+    "file": "assets/art/sheets/sheet_monster_goblin-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/늪의 마녀": {
+    "file": "assets/art/sheets/sheet_monster_swamp-witch.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/들늑대": {
     "file": "assets/art/sheets/sheet_monster_wolf.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/마왕 베르녹스": {
+    "file": "assets/art/sheets/sheet_monster_vernox.png",
     "h": 224,
     "sheet": {
       "anchor": [
@@ -5696,6 +9867,298 @@
       ]
     },
     "w": 384
+  },
+  "sheet/monster/망자왕 할바르": {
+    "file": "assets/art/sheets/sheet_monster_halvar.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/모래 폭군": {
+    "file": "assets/art/sheets/sheet_monster_sand-tyrant.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/무덤지기 기사": {
+    "file": "assets/art/sheets/sheet_monster_grave-knight.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/붉은 와이번 어미": {
+    "file": "assets/art/sheets/sheet_monster_red-wyvern-mother.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
   },
   "sheet/monster/사막 도적": {
     "file": "assets/art/sheets/sheet_monster_desert-bandit.png",
@@ -5843,6 +10306,79 @@
     },
     "w": 384
   },
+  "sheet/monster/서리 거인 왕": {
+    "file": "assets/art/sheets/sheet_monster_frost-giant-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
   "sheet/monster/서리 트롤": {
     "file": "assets/art/sheets/sheet_monster_frost-troll.png",
     "h": 192,
@@ -5915,6 +10451,517 @@
       ]
     },
     "w": 384
+  },
+  "sheet/monster/소금 벌레 군주": {
+    "file": "assets/art/sheets/sheet_monster_salt-worm-lord.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/썩은 뿌리 모르그라스": {
+    "file": "assets/art/sheets/sheet_monster_morgras.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/운하 대점액": {
+    "file": "assets/art/sheets/sheet_monster_canal-slime.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/이름 없는 별의 그림자": {
+    "file": "assets/art/sheets/sheet_monster_nameless-star.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/잿빛 늑대왕": {
+    "file": "assets/art/sheets/sheet_monster_ash-wolf-king.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/천 개의 침 여왕 사하르": {
+    "file": "assets/art/sheets/sheet_monster_sahar.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
+  },
+  "sheet/monster/폭풍 하피 여왕": {
+    "file": "assets/art/sheets/sheet_monster_storm-harpy-queen.png",
+    "h": 224,
+    "sheet": {
+      "anchor": [
+        56,
+        108
+      ],
+      "anims": {
+        "attack": {
+          "from": 4,
+          "ms": [
+            150,
+            260
+          ],
+          "to": 5
+        },
+        "hit": {
+          "from": 6,
+          "ms": [
+            220
+          ],
+          "to": 6
+        },
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        112,
+        112
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          112,
+          0
+        ],
+        [
+          224,
+          0
+        ],
+        [
+          336,
+          0
+        ],
+        [
+          0,
+          112
+        ],
+        [
+          112,
+          112
+        ],
+        [
+          224,
+          112
+        ]
+      ]
+    },
+    "w": 448
   },
   "sheet/monster/하피": {
     "file": "assets/art/sheets/sheet_monster_harpy.png",
@@ -6062,6 +11109,71 @@
     },
     "w": 384
   },
+  "sheet/npc/barkeep": {
+    "file": "assets/art/sheets/sheet_npc_barkeep.png",
+    "h": 96,
+    "sheet": {
+      "anchor": [
+        48,
+        92
+      ],
+      "anims": {
+        "idle": {
+          "from": 0,
+          "ms": [
+            240,
+            240,
+            240,
+            240
+          ],
+          "to": 3
+        }
+      },
+      "cell": [
+        96,
+        96
+      ],
+      "facing": 1,
+      "frames": [
+        [
+          0,
+          0
+        ],
+        [
+          96,
+          0
+        ],
+        [
+          192,
+          0
+        ],
+        [
+          288,
+          0
+        ]
+      ]
+    },
+    "small": {
+      "anchor": [
+        20,
+        38
+      ],
+      "cell": [
+        40,
+        40
+      ],
+      "file": "assets/art/sheets/sheet_npc_barkeep_small.png",
+      "frames": 4,
+      "h": 40,
+      "w": 160
+    },
+    "w": 384
+  },
+  "ui/board_note": {
+    "file": "assets/art/ui/board_note.png",
+    "h": 11,
+    "w": 22
+  },
   "ui/class_emblems": {
     "file": "assets/art/ui/class_emblems.png",
     "h": 640,
@@ -6074,7 +11186,7 @@
   },
   "ui/enemy_emblems_erden": {
     "file": "assets/art/ui/enemy_emblems_erden.png",
-    "h": 512,
+    "h": 1024,
     "w": 896
   },
   "ui/facility_icons": {
@@ -6097,6 +11209,12 @@
     "h": 256,
     "w": 896
   },
+  "ui/map_marks": {
+    "cell": 20,
+    "file": "assets/art/ui/map_marks.png",
+    "h": 20,
+    "w": 80
+  },
   "ui/trait_icons": {
     "file": "assets/art/ui/trait_icons.png",
     "h": 256,
@@ -6109,7 +11227,7 @@
   },
   "ui/unique_emblems": {
     "file": "assets/art/ui/unique_emblems.png",
-    "h": 768,
+    "h": 1024,
     "w": 896
   }
 }
