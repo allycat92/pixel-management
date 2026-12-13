@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| GPT | `Q137-c47-m9-pacing-qa` | **REVIEW — FIX, 후보 `dd3d0254`** | 새 판 3승·89일 문 통과, 구형 활성 재앙 저장에서 공략 카드가 로드 시 남음 (`reports/gpt-qa.md`) |
 | GPT | `Q136-c46-m9-integrated-qa` | **REVIEW — PASS, 후보 `fe4dd8e0`** | 서약 1열·보급전 적 성광 교단·자가 토벌 차단·통합 엔딩 확인 (`reports/gpt-qa.md`) |
 | GPT | `Q135-c44-m9-stage3-qa` | **REVIEW — PASS, 후보 `1d56d5e5`** | 두 폭 수도 공략 편성과 두 엔딩 저장·초기화 확인; C43 주 1회 통합 재확인 (`reports/gpt-qa.md`) |
 | GPT | `Q134-c43-m9-stage2-qa` | **REVIEW — FIX, 후보 `fd1289d3`** | 390 서약 거절 글자 잘림 및 보급 전투 양 진영 마물 군단 표시; 두 폭 귀환 완료 (`reports/gpt-qa.md`) |
