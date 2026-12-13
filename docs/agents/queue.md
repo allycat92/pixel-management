@@ -25,8 +25,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C43-m9-oath-and-calamity-choice` | **READY** | M9 악의 길 2단계: 일반 플레이 타락 입구·서약 이벤트·따를 재앙 선택·적대 전환, 선한 길 md5 불변 (`tasks/C43-m9-oath-and-calamity-choice.md`) |
+| Codex | `C44-m9-light-faction-and-evil-endings` | **READY** | M9 악의 길 3단계: 빛의 진영(연합군 맹주) 대항 결전·악의 길 승/패 엔딩 갈래, 선한 길 md5 불변 (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
 | GPT | `Q133-c42-m9-stage1-qa` | **READY** | Dot 일반 QA: PR #8 C42(`00f50ecb`) 전투 모드 실제 파견·귀환 및 390/1280 UI 검증 (`tasks/Q133-c42-m9-stage1-qa.md`) |
+| GPT | `Q134-c43-m9-stage2-qa` | **READY** | Dot 일반 QA (Q133 다음): PR #9 C43(`54267d8f`) 어둠의 거래·서약·보급 지원 귀환 보고 390/1280 검증 (`tasks/Q134-c43-m9-stage2-qa.md`) |
+| Codex | `C43-m9-oath-and-calamity-choice` | **REVIEW — PR #9 `54267d8f`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 2단계 납품(어둠의 거래·서약·재앙 선택·마물 지원군, md5 일치); Q134 QA 대기 (`tasks/C43-m9-oath-and-calamity-choice.md`) |
 | Codex | `C42-m9-corruption-and-cult-quests` | **REVIEW — PR #8 `00f50ecb`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 1단계 납품(타락·추종 접촉·2종 의뢰, md5 일치); Q133 전투 모드 QA 대기 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
 | Antigravity | `A21-c41-message-review` | **DONE — PASS `8664da70`** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 통과 (`tasks/A21-c41-message-review.md`) |
 | Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
