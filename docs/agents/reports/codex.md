@@ -647,3 +647,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 요청 blob `1af358d837b13aa57dfebd228c85687ad842f1c3`, 기준 `2a35a85f`, 후보 `ddff4c4778b68c01e688d0ad8fd194ccab8cd175`. 첫 대장 선택에서 「플레이 방법」을 펼친 첫 문단과 첫 기호 전투에서 「기호 설명」을 펼친 첫 항목에 같은 두 정의를 표시했다. [초안 PR #6](https://github.com/allycat92/pixel-management/pull/6)
 - 별도 Chrome 프로필에서 390px·1280px마다 새 기본 판을 시작하고 바렌 선택 후 실제 첫 파견의 귀환 전투를 열었다. 두 화면에서 모두 정의 원문, 가로 넘침 0, 기존 펼치기·접기와 요약 버튼 포커스를 확인했다. 처리되지 않은 브라우저 예외 0. [390 도움말](shots/C39/help-390.png) · [390 기호 설명](shots/C39/legend-390.png) · [1280 도움말](shots/C39/help-1280.png) · [1280 기호 설명](shots/C39/legend-1280.png)
 - 두 JS 파일 문법과 diff 검사 통과. 브라우저 검증은 Chrome의 두 화면 폭에서 시행했다. 실제 모바일 기기나 다른 브라우저는 시험하지 않았다.
+
+## C40-c38-report-regression — STARTED
+
+- 요청 blob `bae618f4453edd57b6eb98f8b1f379e5f49fe23c`, 인계 `9458d92c`에서 착수.
