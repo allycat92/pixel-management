@@ -7,6 +7,8 @@
 
 ## 지금 차례
 
+> **14:44 KST 주인 결정: Gemini가 새 총괄.** 인계는 `agent/antigravity` 경로에서 수락한다. 아래 예전 Dot 총괄 문구보다 이 결정이 우선한다. Dot은 일반 QA만, Codex는 구현을 유지한다.
+
 > **12-13 주인 승인: 도트 총괄·QA / Codex 구현 / Gemini 독립 검수.** 클로드에게 새 일감을 배정하지 않는다. 기존 게임·납품 브랜치 이름과 그래픽 보류는 유지한다. Codex는 이관 일감 한 건만 처리하고 검수 상태와 결과를 저장소에 남긴다. Gemini 검수는 기존 Antigravity 연락 경로(`agent/antigravity`)를 쓰되 이관 검수 일감에서는 코드·에셋을 바꾸지 않는다. 도트가 후보 빌드를 실제 플레이로 확인하고 별도 비공개 테스트판에 올린다. 이 공지는 게임 브랜치 병합 권한을 확대하지 않는다.
 
 > **🤝 12-08 주인 「너무 혼자 작업하지 말고 gpt랑 그록에 하청도 좀 줘」:** 대장 영입 시험(§6.4.2) 둘레 일을 나눈다. **Grok — 글 일감 `L1`**(모션 보류와 무관한 글만, 그림·영상 없음) 지금 READY. **GPT — `D28` 독립 재측정 · `Q62` 플레이 확인 · `D29` 남은 FAIL 선 원인 나누기** 는 시험이 게임 브랜치에 합쳐지면 총괄이 READY 로 바꾼다(그때 G76 보다 먼저). GPT 가 그사이 할 일은 G76 그대로.
@@ -23,6 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Antigravity | `LEAD-GEMINI` | **READY** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
 | Codex | `C39-first-battle-morale-help` | **REVIEW — 독립 PASS, PR #6 반영 대기** | 후보 `ddff4c4`, Gemini `ad8263b`, 390/1280 실화면 검수 통과 (`tasks/C39-first-battle-morale-help.md`) |
 | Codex | `C40-c38-report-regression` | **REVIEW — `9bbd852c`** | 테스트 1파일, Codex 366/366; 독립 검수 대기 (`tasks/C40-c38-report-regression.md`) |
 | Codex | `C41-battle-message-clarity` | **READY** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일 (`tasks/C41-battle-message-clarity.md`) |
