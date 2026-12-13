@@ -1593,6 +1593,14 @@ const UI = (() => {
     if (!big.length) return null;
     return `사기 전환점: ${big.map((x) => `${morSec(x.t)} ${x.s === 0 ? '아군' : '적'} 사기 ${x.d > 0 ? '+' : '−'}${Morale.num(Math.abs(x.d))} (${morCauseText(M, x)})`).join(' → ')}`;
   }
+  function successionRows(battle) {
+    if (!battle || !Array.isArray(battle.successions)) return [];
+    const roles = { acting: '대리 부관', aide: '정식 부관', skill: '기사단 전법 계승자' };
+    return battle.successions.filter((x) => x && x.s === 0 && Number.isFinite(x.t) && Object.hasOwn(roles, x.role)).map((x) => {
+      const who = typeof x.name === 'string' && x.name ? `${roles[x.role]} ${x.name}` : roles[x.role];
+      return el('div', { class: 'small muted', text: `${x.t.toFixed(2)}초 · ${who}${josa(who, '이', '가')} 지휘를 이어받았습니다.` });
+    });
+  }
   // 사기 흐름 (D38): 시작·끝 사기와 고비(바닥 → 버텨 냄 / 떠남) — 큰 변화 셋(전환점)에 가려져도 남는다. 옛 사기 기록(m0 없음)은 끝 사기만.
   // Q111: 사기 저장고가 없는 편(적이 모두 보스·언데드·슬라임)은 숫자 대신 끝에 「적 겁 없음」 한 번 (기록의 pool — 없는 옛 기록은 짐작하지 않고 예전처럼)
   function morFlow(M) {
@@ -1731,6 +1739,7 @@ const UI = (() => {
       turnEl,
       // MOR: 사기 흐름(시작·끝·고비)과, 진 판이면 전투 사기(편)·의욕(단원)을 가른 한 줄 (D38)
       M ? el('div', { class: 'small muted', text: morFlow(M) }) : null,
+      ...successionRows(r.battle),
       M && !good && morVsMood(M, r) ? el('div', { class: 'small muted', text: morVsMood(M, r) }) : null,
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
