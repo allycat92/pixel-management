@@ -1564,7 +1564,7 @@ const UI = (() => {
     const led = !good && M.end === 'retreat' && (M.mkey || []).some((x) => x.k === 'gone' && x.s === 0 && x.l);
     const txt = good
       ? M.end === 'wipe' ? '적을 모두 쓰러뜨렸습니다' : M.end === 'time' ? '아군이 제한 시간 동안 거점을 지켰습니다'
-        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 적이 달아났습니다'
+        : M.how === 'withdraw' ? '적 사기가 바닥나 적이 질서 있게 물러났습니다' : M.how === 'rout' ? '적 사기가 바닥나 패주했습니다'
         : M.how === 'left' ? '남은 적이 무리마다 질서 있게 물러났습니다' : M.how === 'fled' ? '남은 적이 무리마다 흩어져 달아났습니다'
         : M.how === 'fall' ? morFall(M) : '적이 물러났습니다'
       : disaster && M.end === 'retreat' ? `단원이 모두 쓰러지고 빈자리를 채운 수습이 질서 있게 물러났습니다${led ? ' · 남은 지원 부대는 사기가 바닥나 달아났습니다' : ''}`
