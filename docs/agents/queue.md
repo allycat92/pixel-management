@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C49-captain-random-pool` | **REVIEW** | 트랙 2: 세계 2 새 게임마다 시기별(4/5/5/6=20명) 대장 랜덤 풀(`s.capPool`) 소금 주사위 추출 + 맞수·스카우팅·구형 저장 호환 ([요청서](https://github.com/allycat92/pixel-management/blob/537dd4a9a1a9663aaf745d31df377375cc7b07c4/docs/agents/tasks/C49-captain-random-pool.md)) |
 | Codex | `C47-m9-pacing-and-oath-buildup` | REVIEW | 보급 3승·서약 후 89일에 수도 공략 해금. 24판 중 22승, 서약 후 중앙 93일. 후보 `dd3d0254`, 초안 PR #13 ([요청서](https://github.com/allycat92/pixel-management/blob/cacba93a206100562bace9b2aa6af58d5aae541e/docs/agents/tasks/C47-m9-pacing-and-oath-buildup.md)) |
 | Codex | `C46-m9-fix-q134-and-self-slay` | REVIEW | Q134 화면·보급전과 서약 재앙 자가 토벌 차단, 24판 재측정. 후보 `fe4dd8e0`, 초안 PR #12 ([요청서](https://github.com/allycat92/pixel-management/blob/6e4ccdd4581cb883e5393ad7aefdadb746d3c88b/docs/agents/tasks/C46-m9-fix-q134-and-self-slay.md)) |
 | Codex | `C45-m9-oath-bot-sim-and-pack` | REVIEW | M9 통합 및 서약 봇 24판 측정. 후보 `4d5af175`, 초안 PR #11 ([요청서](https://github.com/allycat92/pixel-management/blob/127f72e363ea42257b94be625bd1848c1d1f5b7c/docs/agents/tasks/C45-m9-oath-bot-sim-and-pack.md)) |
