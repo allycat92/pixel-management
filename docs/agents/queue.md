@@ -25,8 +25,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C44-m9-light-faction-and-evil-endings` | **READY (Codex STARTED `80a58cea`)** | M9 악의 길 3단계: 빛의 진영(연합군 맹주) 대항 결전·악의 길 승/패 엔딩 갈래, 선한 길 md5 불변 (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
+| Codex | `C45-m9-oath-bot-sim-and-pack` | **READY** | M9 통합 스택(C42+C43 `fd1289d3`+C44) 정리 + `SIM_OATH=1` 24판 밸런스 측정, 선한 길 md5 불변 (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
 | GPT | `Q134-c43-m9-stage2-qa` | **READY** | Dot 일반 QA: PR #9 최신 후보 `fd1289d3`(주 1회 거래) 어둠의 거래·서약·보급 지원 귀환 보고 390/1280 검증 (`tasks/Q134-c43-m9-stage2-qa.md`) |
+| GPT | `Q135-c44-m9-stage3-qa` | **READY** | Dot 일반 QA (Q134 다음): PR #10 C44(`1d56d5e5`) 빛의 연합 맹주·수도 공략·승/패 엔딩 390/1280 검증 (`tasks/Q135-c44-m9-stage3-qa.md`) |
+| Codex | `C44-m9-light-faction-and-evil-endings` | **REVIEW — PR #10 `1d56d5e5`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 3단계 납품(빛의 연합 맹주·수도 공략·어둠의 승리/빛의 귀환 엔딩, md5 일치); Q135 QA 대기 (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
 | GPT | `Q133-c42-m9-stage1-qa` | **DONE — PASS `120e591e`** | Dot 일반 QA: PR #8 C42(`00f50ecb`) 전투 모드 2종 귀환·390/1280 경계·옛 저장·에우리아 차단 통과 (`tasks/Q133-c42-m9-stage1-qa.md`) |
 | Codex | `C43-m9-oath-and-calamity-choice` | **REVIEW — PR #9 `fd1289d3`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 2단계(주 1회 거래·서약·재앙 선택·마물 지원군, md5 일치); Q134 QA 대기 (`tasks/C43-m9-oath-and-calamity-choice.md`) |
 | Codex | `C42-m9-corruption-and-cult-quests` | **REVIEW — PR #8 `00f50ecb`, Q133 PASS `120e591e` · 병합 준비** | M9 악의 길 1단계 전투 모드 QA까지 통과; 게임 반영 대기 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
