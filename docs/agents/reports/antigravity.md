@@ -680,6 +680,31 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
   - 사기 없는 구형/비사기 전투(`mr: false`): `js/battle_symbols.js:1451`의 `if (mr)` 분기로 `moraleIntro`가 숨겨지는 것은 코드상 정적 확인했으며, 실제 비사기 구형 세이브 전투 화면 캡처는 미실시.
   - Codex 보고(`3b0ac2be`) 인용과 별개로 실제 모바일 기기·비Chrome 브라우저는 미확인.
 
+---
+
+## A20-c40-regression-review — REVIEW
+
+- **검수 대상 후보 SHA**: `9bbd852c6004204534ac2a859f88f2b8f381aa96` (`agent/codex-c40`, 기준 `ec035e6`)
+- **변경 범위 확인**: `tools/sim/morale_test.js` 1개 파일만 수정(+54/-1줄). 게임 코드·에셋·정본 무수정.
+- **판정**: **PASS**
+
+### 1. 독립 검증 근거 (`9bbd852c` 분리 worktree)
+1. **실제 `missionReport` 경로 검증 확인**:
+   - `tools/sim/morale_test.js:769-786`이 `js/ui.js` 원문에서 `battleHeadLine` 및 `morOf`~`missionReport`를 직접 추출해 최소 DOM 스텁(`el`)으로 실행한다(별도 복제 로직 아님). D8(`10.50 → 10.55 → 10.60 → 12.45`), 통제 픽스처(`6.50 → 6.55`, 시각 누락 항목 제외), 구형 저장(`successions` 제거 시 경과 0줄·정수 초 `12초`/`11초` 유지)을 모두 `missionReport` 출력에서 검증함.
+2. **기본 및 `--bot` 실행 통과**:
+   - `node tools/sim/morale_test.js`: **`170 passed, 0 failed`** (`exit 0`).
+   - `node tools/sim/morale_test.js --bot`: **`366 passed, 0 failed`** (`30 old records, 66 saved-in-sortie reports, 5 kings stages, 24 specs round-tripped, 16 roll reports`, `exit 0`).
+3. **LF / CRLF 대조 통과**:
+   - `js/ui.js` CRLF(원본) 및 LF 변환 양쪽 모두 `170 passed, 0 failed`(`exit 0`) — `src.replace(/\r\n/g, '\n')` 정규화가 Windows CRLF·Unix LF 모두에서 동일하게 동작함.
+4. **실패 검출(변이 검증) 통과** *(임시 worktree에서만 주입 후 원복·삭제)*:
+   - **표시 순서 훼손**(`events.sort((a, b) => b.t - a.t)`): `exit 1` (`168 passed, 2 failed` — `C38 D8 report fixture: sorted exact chronology`, `C38 control fixture: 6.50 then 6.55, omit untimed events` 둘 다 FAIL).
+   - **구형 저장에 거짓 경과 줄 삽입**(`successions`가 비어 있을 때 `.report-chronology` 1줄 출력): `exit 1` (`169 passed, 1 failed` — `C38 legacy result: no chronology without stored succession` FAIL).
+
+### 2. 한계 명시
+- 이 회귀 검사는 `js/ui.js`의 `missionReport`를 DOM 없는 Node.js 스텁과 픽스처로 실행하므로, **실제 전투 엔진 실행(`Battle.run`) 및 390px/1280px 브라우저 렌더링·어절 줄바꿈·가로 넘침 검사를 대체하지 않는다**.
+- 또한 `js/ui.js` 함수 추출이 `indexOf('  function ...')` 문자열 경계에 의존하므로, 향후 `js/ui.js`의 함수 배치나 들여쓰기가 바뀌면 추출부 보수가 필요하다.
+
+
 
 
 
