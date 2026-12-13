@@ -189,7 +189,7 @@ Object.assign(Game, {
     const s = this.state;
     if (!issuer || FACTIONS[issuer].neutral || !this.willHire(issuer)) return null;
     const doc = this.doctrine(issuer);
-    let enemies = this.warsOf(issuer);
+    let enemies = this.warsOf(issuer).filter((f) => !this.oathCalamity(f));
     const cal = this.state.calamity;
     if (cal && enemies.includes(cal) && Math.random() < 0.75) enemies = [cal];
     // 전면전: 반패권 연합 세력은 주로 그 세력을 친다 (전면전이 없으면 난수를 뽑지 않는다)
@@ -318,9 +318,10 @@ Object.assign(Game, {
       post('starvault', { province: 'starvault', issuer: 'cult_ember', title: '별의 서고 파괴 공작' });
     }
     const cal = s.oath?.calamity;
-    if (cal && !listed('oath') && this.cultQuestEligible({ cultQuest: 'oath', issuer: cal })) {
+    const target = cal ? this.oathEnemy() : null;
+    if (target && !listed('oath') && this.cultQuestEligible({ cultQuest: 'oath', issuer: cal, target })) {
       const seal = this.oathSeals().find((z) => z.holds === cal);
-      post('oath', { province: seal.site, issuer: cal, title: '재앙 군세 보급 지원' });
+      if (seal) post('oath', { province: seal.site, issuer: cal, target, title: '재앙 군세 보급 지원' });
     }
     const leader = s.oath?.leader, capital = CAPITALS[leader];
     if (!listed('oathCapital') && this.cultQuestEligible({ cultQuest: 'oathCapital', issuer: cal, target: leader, province: capital })) {
@@ -400,7 +401,7 @@ Object.assign(Game, {
       const wars = this.warsOf(f);
       this.activeFactions().forEach((t) => {
         // 지방 2개 이하의 세력은 상대로 삼지 않는다 (금화로 세력을 망하게 하지 않게)
-        if (t === f || this.provincesOf(t).length <= SPONSOR_SAFE_PROVINCES) return;
+        if (t === f || this.oathCalamity(t) || this.provincesOf(t).length <= SPONSOR_SAFE_PROVINCES) return;
         const war = wars.includes(t);
         if (!war && (this.isCalamity(t) || this.relation(f, t) > -15)) return;
         const front = this.reachable(f, t).filter((p) => this.provinceOpen(p))
@@ -503,7 +504,7 @@ Object.assign(Game, {
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
-      if (!this.willHire(issuer)) return;
+      if (!this.willHire(issuer) || this.oathCalamity(target)) return;
       s.contracts.unshift(this.campaignCard(cp, p, side, issuer, target, level));
       offered++;
     });
@@ -706,6 +707,11 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if (this.oathCalamity(c.target)) {
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      this.toast('서약한 재앙을 상대로 출격할 수 없습니다.');
+      return this.emit();
+    }
     if (c.cultQuest && !this.cultQuestEligible(c)) {
       s.contracts = s.contracts.filter((x) => x.id !== contractId);
       this.toast('조건이 바뀌어 이 의뢰를 맡을 수 없습니다.');
@@ -1157,6 +1163,11 @@ Object.assign(Game, {
   // ───────── 세력 영향 적용 ─────────
   // exposeRoll: 공작 발각(30%) 굴림의 난수열. 귀환 때는 임무 난수열을 받는다 (Q35)
   applyContractEffects(c, outcome, report, exposeRoll = Math.random) {
+    // 서약 전에 나간 출격은 귀환하되 서약한 재앙에는 의뢰 효과를 적용하지 않는다.
+    if (this.oathCalamity(c.target)) {
+      report.notes.push('서약한 재앙을 향한 작전은 취소되었습니다.');
+      return;
+    }
     const won = outcome === 'great' || outcome === 'success';
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];
     const boost = outcome === 'great' ? 1.3 : 1;
@@ -1266,7 +1277,7 @@ Object.assign(Game, {
   checkFinalBattle() {
     const s = this.state;
     const cal = s.calamity;
-    if (!cal) return;
+    if (!cal || this.oathCalamity(cal)) return;
     const lair = this.finalLair();
     const posted = s.contracts.find((c) => c.final);
     if (posted && lair) {

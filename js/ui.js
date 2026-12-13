@@ -1166,7 +1166,7 @@ const UI = (() => {
       return openModal(el('div', { class: 'report' },
         el('h3', { text: '돌이킬 수 없는 서약' }),
         el('p', { text: '추종 세력의 전령이 따를 재앙과 그 봉인을 고르라고 합니다. 서약하면 기존 세력은 길드를 적으로 봅니다.' }),
-        el('div', { class: 'modal-actions' },
+        el('div', { class: 'oath-options' },
           seals.map((z) => el('button', { class: 'btn danger guard', text: `${FACTIONS[z.holds].name} · ${z.name}`,
             onclick: () => confirmBox(`${FACTIONS[z.holds].name}에 서약할까요? 이 선택은 되돌릴 수 없습니다.`, () => choose(z.holds)) })),
           el('button', { class: 'btn', text: '거절한다', onclick: () => choose(null) }))), true);
