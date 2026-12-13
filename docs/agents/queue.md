@@ -25,7 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C45-m9-oath-bot-sim-and-pack` | **READY** | M9 통합 스택(C42+C43 `fd1289d3`+C44) 정리 + `SIM_OATH=1` 24판 밸런스 측정, 선한 길 md5 불변 (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
+| Codex | `C45-m9-oath-bot-sim-and-pack` | **REVIEW — PR #11 `4d5af175`, 24판 측정 완료 · 주인 밸런스 판단 대기** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 완료(어둠의 승리 10/24 중앙 75.5일 · 빛의 귀환 13/24는 서약 재앙 자가 토벌 결함 확인, md5 일치) (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
 | GPT | `Q134-c43-m9-stage2-qa` | **READY** | Dot 일반 QA: PR #9 최신 후보 `fd1289d3`(주 1회 거래) 어둠의 거래·서약·보급 지원 귀환 보고 390/1280 검증 (`tasks/Q134-c43-m9-stage2-qa.md`) |
 | GPT | `Q135-c44-m9-stage3-qa` | **READY** | Dot 일반 QA (Q134 다음): PR #10 C44(`1d56d5e5`) 빛의 연합 맹주·수도 공략·승/패 엔딩 390/1280 검증 (`tasks/Q135-c44-m9-stage3-qa.md`) |
 | Codex | `C44-m9-light-faction-and-evil-endings` | **REVIEW — PR #10 `1d56d5e5`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 3단계 납품(빛의 연합 맹주·수도 공략·어둠의 승리/빛의 귀환 엔딩, md5 일치); Q135 QA 대기 (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
