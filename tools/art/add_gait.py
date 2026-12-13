@@ -142,9 +142,15 @@ def request_for(sid):
     return {}
 
 
+def block_order(names):
+    """붙인 칸 묶음의 줄 순서: 이동 칸 run → walk, 그 다음 tools/art/add_loop.py 가 붙인 동작 칸(sheet.loops)을 이름 순으로."""
+    return [g for g in GAITS if g in names] + sorted(n for n in names if n not in GAITS)
+
+
 def layout(meta):
-    """→ (붙어 있는 이동 칸 이름들 (시트에 놓인 순서), 기본 칸 수). add_gait 가 붙인 칸은 언제나 frames 의 끝에 차례로 있다."""
-    recs = meta.get('gaits') or {}
+    """→ (붙어 있는 칸 묶음 이름들 (시트에 놓인 순서), 기본 칸 수). add_gait 가 붙인 이동 칸과 add_loop.py 가 붙인 동작 칸(sheet.loops)은
+    언제나 frames 의 끝에 차례로 있다."""
+    recs = {**(meta.get('gaits') or {}), **(meta.get('loops') or {})}
     attached = sorted((g for g in recs if g in meta['anims']), key=lambda g: meta['anims'][g]['from'])
     base_n = min((meta['anims'][g]['from'] for g in attached), default=len(meta['frames']))
     pos = base_n
@@ -780,9 +786,11 @@ M3D_IOU = 0.93               # 3D 마네킹(tools/mannequin3d) 가이드와의 �
 
 
 def m3d_masks():
-    """art/requests/gait/*/ 가운데 pose.json 의 source 에 tools/mannequin3d 가 있는 폴더(3D 마네킹 가이드를 넘긴 요청)의 guide 띠 실루엣"""
+    """art/requests/gait/*/ 가운데 pose.json 의 source 에 tools/mannequin3d 가 있는 폴더(3D 마네킹 가이드를 넘긴 요청)의 guide 띠 실루엣
+    (16칸 표본 가이드 art/requests/gait/*/retarget16/ 처럼 한 단계 아래 폴더도 — tools/mannequin3d/request.py --cells 16)"""
     out = []
-    for pose_path in sorted(glob.glob(os.path.join(ROOT, 'art', 'requests', 'gait', '*', 'pose.json'))):
+    root = os.path.join(ROOT, 'art', 'requests', 'gait')
+    for pose_path in sorted(glob.glob(os.path.join(root, '*', 'pose.json')) + glob.glob(os.path.join(root, '*', '*', 'pose.json'))):
         try:
             with open(pose_path, encoding='utf-8') as f:
                 pose = json.load(f)
@@ -1003,7 +1011,7 @@ def attach(sid, man, gait, rec, a):
     cells, ms, stride, _ = gait_blocks(sid, entry, img, gait, rec, a.aseprite_bin)
     blocks = existing_blocks(entry, img)
     blocks[gait] = (cells, ms)
-    blocks = {g: blocks[g] for g in GAITS if g in blocks}   # 줄의 순서는 언제나 run → walk: 붙인 순서와 상관없이 같은 결과
+    blocks = {g: blocks[g] for g in block_order(blocks)}   # 줄의 순서는 언제나 run → walk → 동작 칸(add_loop): 붙인 순서와 상관없이 같은 결과
     sheet, new = rebuild(entry, img, blocks)
     nm = new['sheet']
     nm[gait + 'Stride'] = stride

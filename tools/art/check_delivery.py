@@ -12,10 +12,20 @@ Checks the dot_queue / package README spec for a 1x4 strip (or a 2x2 grid):
   * WARN for debris per pose: loose fragments (>= 3 px, 8-connected) more than 6 px from the figure, flat loose slivers within
     12 px above the soles line, and thin strokes (< 7 px thick, >= 24 px wide) sticking out of the figure in the 50 px above it
 Optionally exports an .aseprite source with Aseprite (--aseprite) and checks that it equals the PNG.
+16-cell runs (tools/mannequin3d request.py --cells 16): each strip is 3072x1024 with 8 poses (layout 1x8, picked for a
+3072x1024 PNG); --copy-check (with --gait-pair) overlays every delivered cell on the painted sample run the guide was made
+from (tools/mannequin3d/refpanel.py): WARN when a cell's silhouette IoU with a sample cell is >= 0.8 (traced / recoloured).
 Run sets (--gait-pair <run_b.png>, positional = run_a.png): the body against the sheet's idle drawing with
 tools/art/gait_body.py (needs numpy; ~15 s): H1 phase-locked width pump, H2 same-phase mismatch, H3 head squashed
 vs the idle, V1 sunk figure, staff / spear fist -> tip length (FAIL); horizontal paste seam (WARN). The sheet and
 the request pose.json come from the file name (receive.py sheet_id / gait_pose) unless --sheet / --pose are given.
+With that pose.json (joints / weapon_px per cell: 16-cell sample-based runs, 3D-mannequin 8-cell requests) the set is also
+checked cell by cell (tools/art/pose_cells.py, needs numpy; ~5 s; opt-in with --pose-cells — off by default since 2026-11-30, see pose_cells.py known limits), each with a per-cell table:
+FOOT planted-foot toe x / sole y vs the guide (WARN > 0.5, FAIL > 1 game px) and the retreat between stance cells of one
+foot (same limits); FACE the near-hand staff where the guide's staff crosses the head must show staff colours along the
+guide line (WARN > 0.5, FAIL > 1 game px missing); STAFF painted staff length butt -> head centre vs weapon_px (WARN > 2 %,
+FAIL > 5 %) and bend (WARN > 0.5, FAIL > 2 game px); ROBE painted pixels outside the guide figure + 6 px between the knees
+and the hem (a proxy for legs outside the robe, WARN > 120 px; it also counts a wider painted robe).
 
 Usage:
   python3 tools/art/check_delivery.py art/inbox/sheet_hero_lyra.png
@@ -23,6 +33,8 @@ Usage:
       --aseprite art/inbox/aseprite/sheet_hero_lyra.aseprite --aseprite-exe "C:/Program Files/Aseprite/Aseprite.exe"
   python3 tools/art/check_delivery.py art/inbox/gait/sheet_class_warrior_run_a.png --flight-slots 4   # run strip: R4 is in the air
   python3 tools/art/check_delivery.py art/inbox/gait/sheet_hero_oswin_run_a.png --gait-pair art/inbox/gait/sheet_hero_oswin_run_b.png
+  python3 tools/art/check_delivery.py art/inbox/gait/sheet_hero_astel_run_a.png --gait-pair art/inbox/gait/sheet_hero_astel_run_b.png \
+      --pose art/requests/gait/robe__hero_astel/retarget16/pose.json --copy-check          # 16-cell sample-based run
   (Windows without a system Python:  uv run --no-project --with pillow python tools\\art\\check_delivery.py ...)
 
 Exit code 0 = pass (warnings allowed), 1 = fail, 2 = could not run.
@@ -47,6 +59,7 @@ except ImportError:  # pragma: no cover
     sys.exit(2)
 
 KEY = (255, 0, 255)
+KEY_HEX = "#FF00FF"   # a request may name another flat background ('bg': standee.json merc templates use #00FF00, their hair keys are magenta)
 SPOT_TOL = 40.0     # tools/art/sheets.py SPOT_TOL: pixels this close to a declared spot colour are kept at game size
 W, H = 1536, 1024
 MIN_DIST = 150.0
@@ -60,7 +73,15 @@ def pixels(im):
 
 
 def dist(c):
-    return math.sqrt((255 - c[0]) ** 2 + c[1] ** 2 + (255 - c[2]) ** 2)
+    return math.sqrt((KEY[0] - c[0]) ** 2 + (KEY[1] - c[1]) ** 2 + (KEY[2] - c[2]) ** 2)
+
+
+def set_key(hexv):
+    """use another flat background colour (request 'bg') for every check of this run"""
+    global KEY, KEY_HEX
+    h = hexv.lstrip("#")
+    KEY = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    KEY_HEX = "#" + h.upper()
 
 
 def load_rgb(path, errors):
@@ -70,8 +91,8 @@ def load_rgb(path, errors):
         rgba = im.convert("RGBA")
         lo = rgba.getchannel("A").getextrema()[0]
         if lo < 255:
-            errors.append("transparent pixels found: the background must be flat opaque #FF00FF "
-                          "(fill the bottom 'Background' layer with #FF00FF)")
+            errors.append(f"transparent pixels found: the background must be flat opaque {KEY_HEX} "
+                          f"(fill the bottom 'Background' layer with {KEY_HEX})")
     return im.convert("RGB")
 
 
@@ -120,14 +141,17 @@ def trapped_key_pixels(rgb):
 
 
 def request_item(png):
-    """The art/requests/phase3.json entry for this file name (layout, cell, scale, spots), or {}."""
+    """The art/requests/phase3.json (or standee.json - static one-pose standees, `node tools/art/requests.js --standee`) entry for
+    this file name (layout, cell, scale, spots), or {}."""
     here = os.path.dirname(os.path.abspath(__file__))
-    try:
-        import json
-        with open(os.path.join(here, "..", "..", "art", "requests", "phase3.json"), encoding="utf-8") as f:
-            items = json.load(f).get("items", [])
-    except (OSError, ValueError):
-        return {}
+    import json
+    items = []
+    for name in ("phase3.json", "standee.json"):
+        try:
+            with open(os.path.join(here, "..", "..", "art", "requests", name), encoding="utf-8") as f:
+                items += json.load(f).get("items", [])
+        except (OSError, ValueError):
+            pass
     name = os.path.basename(png)
     for it in items:
         if it.get("file") == name:
@@ -176,13 +200,14 @@ def compare_base(rgb, base_path, layout, feet, errors, warns, info, flight=()):
         errors.append(f"base size {base.size} differs")
         return
     sil = col = 0
-    cols = [[0, 0] for _ in range(4)]
+    n_pose = 8 if layout == "1x8" else 4
+    cols = [[0, 0] for _ in range(n_pose)]
     w = rgb.size[0]
     for i, (p, q) in enumerate(zip(pixels(base), pixels(rgb))):
         if p == q:
             continue
         x, y = i % w, i // w
-        k = (x * 4 // w) if layout == "1x4" else (int(y >= H // 2) * 2 + int(x >= W // 2))
+        k = (x * n_pose // w) if layout in ("1x4", "1x8") else (int(y >= H // 2) * 2 + int(x >= W // 2))
         if (p == KEY) != (q == KEY):
             sil += 1; cols[k][0] += 1
         else:
@@ -370,8 +395,9 @@ def report_strays(mask, layout, feet, warns):
     part of the pose), flat loose slivers just above the soles line (ground lines), and thin strokes dragged out of the figure
     near the floor (an attached line below the feet that is not part of the design)."""
     w, h = mask.size
-    if layout == "1x4":
-        slots = [((k * w // 4, 0, (k + 1) * w // 4, h), feet) for k in range(4)]
+    if layout in ("1x4", "1x8"):
+        k_n = 8 if layout == "1x8" else 4
+        slots = [((k * w // k_n, 0, (k + 1) * w // k_n, h), feet) for k in range(k_n)]
     elif layout == "2x2":
         slots = [((x0, y0, x0 + w // 2, y0 + h // 2), y0 + feet) for y0 in (0, h // 2) for x0 in (0, w // 2)]
     else:
@@ -439,6 +465,11 @@ def report_strays(mask, layout, feet, warns):
                              f"than {SPUR_OPEN} px (a stroke dragged out of a foot or a ground line? erase it unless it is part of the design)")
 
 
+def canvas(layout):
+    """the canvas size of a layout: 1x8 = one strip of a 16-cell run (8 slots of 384, tools/mannequin3d request.py --cells 16)"""
+    return (2 * W, H) if layout == "1x8" else (W, H)
+
+
 def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams=False, work=None):
     """flight: 1-based pose numbers of a 1x4 strip that are flight frames of a run (both feet off the ground): their lowest
     pixel must be FLIGHT_CLEAR px or more above the soles line instead of on it."""
@@ -448,34 +479,36 @@ def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams
         warns.append(f"PNG mode is {mode}, not RGB: an indexed PNG can import into Aseprite with a scrambled palette - save as RGB")
     rgb = load_rgb(path, errors)
     if layout == "1x1":
-        # idle check (one pose before the full sheet): a quadrant of a 2x2 sheet or one slot of a 1x4 strip
-        if rgb.size not in ((768, 512), (384, 1024)):
-            errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected 768x512 (2x2 sheets) or 384x1024 (1x4 sheets) for an idle check")
-    elif rgb.size != (W, H):
-        errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected {W}x{H}")
+        # idle check (one pose before the full sheet): a quadrant of a 2x2 sheet or one slot of a 1x4 strip;
+        # or a static one-pose standee (art/requests/standee.json: npc / merc template / region boss): 1024x1024, soles on y=870
+        if rgb.size not in ((768, 512), (384, 1024), (1024, 1024)):
+            errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected 1024x1024 (static one-pose standee), 768x512 (2x2 sheets) "
+                          "or 384x1024 (1x4 sheets) for an idle check")
+    elif rgb.size != canvas(layout):
+        errors.append(f"size {rgb.size[0]}x{rgb.size[1]}, expected {canvas(layout)[0]}x{canvas(layout)[1]}")
     colors = rgb.getcolors(maxcolors=1 << 24) or []
     key_count = sum(n for n, c in colors if c == KEY)
     total = rgb.size[0] * rgb.size[1]
     fig = [(n, c) for n, c in colors if c != KEY]
-    info.append(f"background #FF00FF: {100.0 * key_count / total:.1f}% of the canvas")
+    info.append(f"background {KEY_HEX}: {100.0 * key_count / total:.1f}% of the canvas")
     if key_count < total * 0.4:
-        errors.append("less than 40% of the canvas is exact #FF00FF: is the background flat magenta?")
+        errors.append(f"less than 40% of the canvas is exact {KEY_HEX}: is the background flat {KEY_HEX}?")
     info.append(f"figure colours: {len(fig)}")
     if len(fig) > 96:
         warns.append(f"{len(fig)} figure colours: aim for ~40 with hard pixel edges (no anti-aliasing / soft blending)")
     near = [(dist(c), n, c) for n, c in fig if dist(c) < REC_DIST]
     bad = [t for t in near if t[0] < MIN_DIST]
     mind = min((dist(c) for n, c in fig), default=999.0)
-    info.append(f"closest figure colour to #FF00FF: distance {mind:.1f} (rule >= {MIN_DIST:.0f}, recommended >= {REC_DIST:.0f})")
+    info.append(f"closest figure colour to {KEY_HEX}: distance {mind:.1f} (rule >= {MIN_DIST:.0f}, recommended >= {REC_DIST:.0f})")
     if bad:
         n_px = sum(t[1] for t in bad)
         worst = sorted(bad)[:5]
-        errors.append(f"{len(bad)} figure colours ({n_px} px) are within {MIN_DIST:.0f} of #FF00FF and will be erased: "
+        errors.append(f"{len(bad)} figure colours ({n_px} px) are within {MIN_DIST:.0f} of {KEY_HEX} and will be erased: "
                       + ", ".join("#%02x%02x%02x(d=%.0f,%dpx)" % (c[0], c[1], c[2], d, n) for d, n, c in worst))
     elif near:
-        warns.append(f"{len(near)} figure colours are between {MIN_DIST:.0f} and {REC_DIST:.0f} from #FF00FF (allowed, but keep >= {REC_DIST:.0f})")
+        warns.append(f"{len(near)} figure colours are between {MIN_DIST:.0f} and {REC_DIST:.0f} from {KEY_HEX} (allowed, but keep >= {REC_DIST:.0f})")
 
-    if layout != "1x1" and rgb.size != (W, H):
+    if layout != "1x1" and rgb.size != canvas(layout):
         return errors, warns, info
     mask = Image.new("1", rgb.size, 0)
     mask.putdata([0 if c == KEY else 1 for c in pixels(rgb)])
@@ -492,7 +525,7 @@ def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams
     if layout == "1x1":
         fy = feet if feet is not None else (461 if rgb.size[1] == 512 else 870)
         poses = [(whole, mask, 0, fy)]
-    elif layout == "1x4":
+    elif layout in ("1x4", "1x8"):
         fy = feet if feet is not None else 870
         poses = [(bb, part, 0, fy) for bb, part in components(mask)]
     else:
@@ -507,7 +540,7 @@ def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams
                 if bb[0] < 8 or bb[1] < 8 or (W // 2) - bb[2] < 8 or (H // 2) - bb[3] < 8:
                     warns.append(f"quadrant at ({x0},{y0}): figure is within 8px of the quadrant edge")
                 poses.append(((x0 + bb[0], y0 + bb[1], x0 + bb[2], y0 + bb[3]), mask, y0, fy))
-    expected = 1 if layout == "1x1" else 4
+    expected = 1 if layout == "1x1" else (8 if layout == "1x8" else 4)
     if len(poses) != expected:
         errors.append(f"found {len(poses)} separate figures, expected {expected} poses "
                       "(poses must be >= 32px apart in every direction; no detached effects / projectiles)")
@@ -529,7 +562,7 @@ def check_png(path, layout, feet, cell=None, scale=None, flight=(), report_seams
             warns.append(f"pose 1 (idle) is {bb[3] - bb[1]} px tall with hat and weapon; the other captains are 385-440 px. The game converts "
                          "every sheet at one scale, so this character will stand shorter than the rest: keep the head at 110 px and the "
                          "body at guide size - when a wide pose does not fit, change the weapon angle or the stance, never the body size")
-        if layout == "1x4" and i in flight:
+        if layout in ("1x4", "1x8") and i in flight:
             if fy - rel < FLIGHT_CLEAR:
                 errors.append(f"pose {i} (flight): lowest pixel at y={rel}, {fy - rel} px above the guide line y={fy}; a flight frame "
                               f"needs {FLIGHT_CLEAR} px or more (both feet clearly off the ground)")
@@ -623,7 +656,7 @@ def compare_aseprite(src, exe, png, errors, info):
         if exp.mode in ("RGBA", "LA", "P"):
             a = exp.convert("RGBA").getchannel("A").getextrema()[0]
             if a < 255:
-                errors.append(".aseprite export has transparent pixels: fill an opaque #FF00FF 'Background' layer")
+                errors.append(f".aseprite export has transparent pixels: fill an opaque {KEY_HEX} 'Background' layer")
         exp = exp.convert("RGB")
         got = Image.open(png).convert("RGB")
         if exp.size != got.size:
@@ -672,11 +705,91 @@ def gait_pair_checks(a, errors, warns, info):
         (errors if lv == "FAIL" else warns if lv == "WARN" else info).append("body: " + msg)
 
 
+def resolve_pose(a):
+    """(pose.json path, pose dict) of a gait set: --pose, else receive.gait_pose from the file name; (None, None)"""
+    import json
+    if a.pose:
+        with open(a.pose, encoding="utf-8") as f:
+            return a.pose, json.load(f)
+    m = re.match(r"(sheet_.+?)_(run|walk)_a\.png$", os.path.basename(a.png))
+    if not m:
+        return None, None
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import receive
+        pp, p = receive.gait_pose(m.group(1), m.group(2))
+    except (OSError, ValueError, ImportError):
+        return None, None
+    return (pp, p) if pp else (None, None)
+
+
+def pose_cell_checks(a, errors, warns, info):
+    """--gait-pair with a request pose.json (--pose or from the file name): tools/art/pose_cells.py per-cell checks -
+    planted foot toe / sole vs the guide and the retreat per cell, staff over the face, staff length / bend, legs outside
+    the robe (proxy). Findings go to errors / warns / info; returns the per-cell table lines"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import pose_cells
+    except ImportError as e:
+        warns.append(f"칸별 pose 검사 안 함 ({e}; numpy 필요)")
+        return []
+    try:
+        pose_path, pose = resolve_pose(a)
+    except (OSError, ValueError) as e:
+        errors.append(f"칸별 pose 검사: pose.json 을 읽지 못함 ({e})")
+        return []
+    if not pose:
+        info.append("칸별 pose 검사 안 함: 요청 pose.json 없음 (--pose 로 준다)")
+        return []
+    res, table = pose_cells.check(pose, [a.png, a.gait_pair], pose_cells.guide_plain(pose_path))
+    for lv, msg in res:
+        (errors if lv == "FAIL" else warns if lv == "WARN" else info).append("pose: " + msg)
+    return [f"pose.json: {pose_path}"] + table
+
+
+def copy_checks(a, errors, warns, info):
+    """--copy-check: tools/mannequin3d/refpanel.py copy_check on the delivered set vs the sample's painted cells (needs numpy)"""
+    import json
+    m3d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mannequin3d")
+    if m3d not in sys.path:
+        sys.path.insert(0, m3d)
+    try:
+        import refpanel
+    except ImportError as e:
+        warns.append(f"--copy-check: not run ({e}; needs numpy)")
+        return
+    pose = None
+    if a.pose:
+        with open(a.pose, encoding="utf-8") as f:
+            pose = json.load(f)
+    try:
+        frames = refpanel.strip_cells([a.png, a.gait_pair])
+        if a.sample_strips:
+            painted, mapping = refpanel.strip_cells(a.sample_strips), refpanel.sample_from_pose(pose)[1] if pose else None
+        else:
+            painted, mapping = refpanel.sample_from_pose(pose)
+    except (OSError, ValueError) as e:
+        errors.append(f"--copy-check: {e}")
+        return
+    if painted is None:
+        errors.append("--copy-check: no sample strips - give --pose <retarget request pose.json> or --sample-strips A B")
+        return
+    if len(frames) != 16:
+        warns.append(f"--copy-check: {len(frames)} delivered cells (a sample-based run has 16)")
+    lv, msg, _ = refpanel.copy_check(frames, painted, mapping if mapping and len(mapping) == len(frames) else None)
+    (warns if lv == "WARN" else info).append("copy: " + msg)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("png")
-    ap.add_argument("--layout", choices=["1x4", "2x2", "1x1"], default=None,
-                    help="1x4 row or 2x2 grid of 768x512 quadrants. Default: the entry for this file in art/requests/phase3.json, else 1x4")
+    ap.add_argument("--layout", choices=["1x4", "2x2", "1x1", "1x8"], default=None,
+                    help="1x4 row or 2x2 grid of 768x512 quadrants; 1x8 = one 3072x1024 strip of a 16-cell run. Default: the entry "
+                         "for this file in art/requests/phase3.json, else 1x8 for a 3072x1024 PNG, else 1x4")
     ap.add_argument("--base", help="touch-ups: the received PNG this was made from - reports what changed and marks failures "
                                    "that the base already had as pre-existing warnings")
     ap.add_argument("--base-rev", help="like --base, but takes the base from git: the version of this PNG at that commit of the "
@@ -696,14 +809,22 @@ def main():
                                         "checks against the idle drawing (tools/art/gait_body.py)")
     ap.add_argument("--sheet", help="--gait-pair: the manifest sheet id (default: from the file name)")
     ap.add_argument("--pose", help="--gait-pair: the request pose.json the set was painted over (default: receive.py gait_pose)")
+    ap.add_argument("--pose-cells", action="store_true",
+                    help="opt-in (paused 2026-11-30): per-cell foot/face/staff/robe checks against the guide pose.json (tools/art/pose_cells.py). Known limits in that file.")
+    ap.add_argument("--copy-check", action="store_true",
+                    help="16-cell sample-based runs (needs --gait-pair): overlay every delivered cell on the sample's painted cells "
+                         "(the retarget --pose names them, or --sample-strips) - WARN when a cell's silhouette IoU with a sample "
+                         "cell is >= 0.8 (traced / recoloured sample)")
+    ap.add_argument("--sample-strips", nargs=2, metavar=("SAMPLE_A", "SAMPLE_B"),
+                    help="--copy-check: the sample's painted strips (default: retarget.sample_painted of --pose)")
     a = ap.parse_args()
     try:
         flight = tuple(sorted({int(s) for s in a.flight_slots.replace(" ", "").split(",") if s}))
     except ValueError:
-        print(f"--flight-slots must be pose numbers 1-4 separated by commas, got '{a.flight_slots}'")
+        print(f"--flight-slots must be pose numbers 1-8 separated by commas, got '{a.flight_slots}'")
         return 2
-    if any(not 1 <= s <= 4 for s in flight):
-        print(f"--flight-slots must be pose numbers 1-4, got '{a.flight_slots}'")
+    if any(not 1 <= s <= 8 for s in flight):
+        print(f"--flight-slots must be pose numbers 1-8 (1-4 for a 1x4 strip), got '{a.flight_slots}'")
         return 2
     tmp_base = None
     if a.base_rev and not a.base:
@@ -738,12 +859,23 @@ def main():
         req = request_item(m_idle.group(1) + ".png") or request_item("sheet_monster_" + m_idle.group(1) + ".png")
         a.layout = a.layout or "1x1"
     if a.layout is None:
-        a.layout = req.get("layout") if req.get("layout") in ("1x4", "2x2") else "1x4"
-        src_note = " from phase3.json" if req.get("layout") else ""
+        if req.get("layout") in ("1x4", "2x2", "1x1"):
+            a.layout, src_note = req["layout"], " from " + ("standee.json" if req.get("standee") else "phase3.json")
+        else:
+            with Image.open(a.png) as im0:
+                a.layout = "1x8" if im0.size == canvas("1x8") else "1x4"
+    if req.get("bg"):
+        set_key(req["bg"])
     cell = a.cell or req.get("cell") or 96
     scale = req.get("scale") or 0.1654
-    if flight and a.layout != "1x4":
-        print("--flight-slots applies to 1x4 strips only")
+    if flight and a.layout not in ("1x4", "1x8"):
+        print("--flight-slots applies to 1x4 / 1x8 strips only")
+        return 2
+    if flight and a.layout == "1x4" and max(flight) > 4:
+        print("--flight-slots: a 1x4 strip has poses 1-4")
+        return 2
+    if a.copy_check and not a.gait_pair:
+        print("--copy-check needs --gait-pair (the _b strip of the 16-cell set)")
         return 2
     errors, warns, info = check_png(a.png, a.layout, a.feet, cell, scale, flight, report_seams=True, work=a.work)
     unchecked = None
@@ -767,11 +899,20 @@ def main():
                 check_layers(a.aseprite, a.aseprite_exe, a.base, errors, warns, info)
             except Exception as e:  # noqa: BLE001
                 errors.append(str(e))
+    tables = []
     if a.gait_pair:
         gait_pair_checks(a, errors, warns, info)
+        if a.pose_cells and os.path.isfile(a.gait_pair):
+            tables = pose_cell_checks(a, errors, warns, info)
+    if a.copy_check:
+        copy_checks(a, errors, warns, info)
     print(f"== {a.png} ({a.layout}{src_note}, cell {cell})")
     for m in info:
         print("  info: " + m)
+    if tables:
+        print("  칸별 표 (tools/art/pose_cells.py):")
+        for m in tables:
+            print("    " + m)
     for m in warns:
         print("  WARN: " + m)
     for m in errors:

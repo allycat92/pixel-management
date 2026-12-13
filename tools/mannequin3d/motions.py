@@ -48,7 +48,8 @@ import math
 
 import numpy as np
 
-from rig import leg_ik, fk, full_pose, CANON, ankle_on_floor, arm_ik, arm_ik3d, WEAPONS, WEAPON_LIMIT, sole_y, lean, turn
+from rig import (leg_ik, fk, full_pose, CANON, ankle_on_floor, arm_ik, arm_ik3d, WEAPONS, WEAPON_LIMIT, sole_y, lean, turn,
+                 robe_rings)
 
 CANON_LEG = CANON['thigh'] + CANON['shin'] + CANON['ankle_h']
 CANON_SCALE = 0.1654          # the scale the gait tables (and v2 / heavy_base / robe_base) were made for
@@ -604,7 +605,7 @@ def smooth_lagged(vals, lag_frames, n_per_cycle):
     return out
 
 
-def robe_hems(spec, P, bodies, cam=None):
+def robe_hems(spec, P, bodies, cam=None, wrap=True):
     """hem of the robe proxy per frame (a cycle, in order). Targets: front edge = the leading knee + margin, back edge =
     the trailing ANKLE - its shin radius - margin (robe_base). The hem FOLLOWS those targets as a smooth lagged path (review 2026-11-28:
     clamped to 15 px a frame the back edge rode the clamp and zig-zagged, 4 reversals a cycle): each edge = the mean + the
@@ -613,7 +614,11 @@ def robe_hems(spec, P, bodies, cam=None):
     rides the hips steadily (no per-step flutter - that is the painter's one-frame-late cloth bounce, README), swaying
     only with what differs between the halves; the front edge is moved forward as far as needed to keep the leading knee
     inside it (within its margin).
-    Each edge still moves at most max_edge_px a frame and the width changes at most max_change (no balloon)."""
+    Each edge still moves at most max_edge_px a frame and the width changes at most max_change (no balloon).
+    wrap (default; owner 2026-11-30: legs never pierce the robe): each frame's robe is also pushed out over its own thighs
+    and shins where they reach past the A-line above the hem (rig.robe_rings / wrap_rings: the front stretched over the
+    swing knee and hanging from it, the back pushed by the trailing shin). wrap=False (carry `robe_split`: a split-robe
+    costume, an explicit per-character exception) keeps the plain A-line and the legs may show."""
     r = spec['robe']
     n = len(bodies)
     tz = math.tan(math.radians(cam.yaw)) if cam is not None else 0.0
@@ -654,8 +659,24 @@ def robe_hems(spec, P, bodies, cam=None):
         if not changed:
             break
     depth = P['hip_w'] + P['r_thigh'][0] + 14.0
-    return [{'hem_h': r['hem_h'], 'front': mid[i] + half[i], 'back': mid[i] - half[i], 'depth': max(depth, 0.5 * half[i]),
-             'lift_front': r['lift_front'], 'lift_back': r['lift_back']} for i in range(n)]
+    out = [{'hem_h': r['hem_h'], 'front': mid[i] + half[i], 'back': mid[i] - half[i], 'depth': max(depth, 0.5 * half[i]),
+            'lift_front': r['lift_front'], 'lift_back': r['lift_back'], 'wrap': bool(wrap), 'tz': tz} for i in range(n)]
+    if wrap:
+        # the HEM itself pushed out where a shin crosses it outside the cloth path (the trailing shin at toe-off, a reaching
+        # shin): as cloth, each hem edge moves at most max_edge_px a frame (8-frame units), so the push is spread over the
+        # neighbouring cells (a cyclic dilation: q_i = max_j p_j - step * |i - j|) - no jump when the shin lets go
+        need = {'front': np.zeros(n), 'back': np.zeros(n)}
+        for _ in range(4):          # a wider hem ring shows a little less than its push on screen: settle the residual
+            for i, b in enumerate(bodies):
+                _, _, push = robe_rings(b, P, out[i])
+                for e in need:
+                    need[e][i] = out[i].get('push_' + e, 0.0) + push[e]
+            for e in need:
+                p_ = need[e]
+                q = np.array([max(p_[j] - step * min(abs(i - j), n - abs(i - j)) for j in range(n)) for i in range(n)])
+                for i in range(n):
+                    out[i]['push_' + e] = round(float(max(q[i], 0.0)), 3)
+    return out
 
 
 # ------------------------------------------------------------------ actions

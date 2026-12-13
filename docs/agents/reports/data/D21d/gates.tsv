@@ -1,0 +1,16 @@
+gate	exit	result
+battle	0	reports 100 × 4 outcomes = 400 findBattle calls (game seeds 1..4) win/lose mismatches: 0 slow battles (>=60 s): 0, time-limit (90 s) battles: 0 formation overlap test: 405 groups, ok (all pairs >= 18, depth within ±10)
+endings-pace	0	== pace-facilities   rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true  all checks passed
+endings-units	0	== pace-facilities   rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true  all checks passed
+endings	0	== pace-facilities   rule 3: 32,245,630,27,0.5,0.5,true · rule 2: 21,350,900,45,1,1,true  all checks passed
+export	0	ok   js/worlds/v2.js ok   js/worlds/v2_map.js
+fx	0	ok   tight layout (aoe 36px), 6 seeds: overlapping lines >= 5px apart (min 5) ok   cut lines clamped to 1.2 x body width  all checks passed
+growth-only	0	aad1711a1734fc9bae0797256b417d2e
+old-all	0	e0c584775c2830842607ee74244d8928
+pace-shadow	0	5881352432e6d3f74604b419de77c30e
+pace	0	5881352432e6d3f74604b419de77c30e
+plain	0	e0c584775c2830842607ee74244d8928
+shadow-md5	0	e0c584775c2830842607ee74244d8928
+shadow	0	CHECK over 896 battles: rerun mismatch 0 | JSON round trip mismatch 0 | stepped mismatch 0 | changed after over (+2.2 s) 0   all 0
+units-md5	0	dde2db712ac8d474f22cfcc9ed1c51f3
+world	0	ok   installWorld: provinceAt reads the label raster ok   installWorld twice: tables identical (ENEMIES, FACTIONS, DOCTRINES, loans, traits, provinces, distances)  all checks passed

@@ -18,6 +18,7 @@ const want = (o) => o === 'great' || o === 'success';
 
 const stats = { reports: 0, trials: 0, mismatch: 0, soft: 0, slow: 0, timeout: 0, ms: 0, maxMs: 0, groups: {}, sizes: {}, perOutcome: {}, units: 0, maxUnits: 0 };
 const mismatches = [];
+let lastBattle = null;
 let seed = seed0;
 while (stats.reports < N && seed < seed0 + 50) {
   let taken = 0, seen = 0;
@@ -29,6 +30,7 @@ while (stats.reports < N && seed < seed0 + 50) {
       taken++;
       stats.reports++;
       const B = ctx.Battle;
+      lastBattle = B;
       const rep = JSON.parse(JSON.stringify(report));
       OUTS.forEach((outcome) => {
         const groups = B.plan(rep);
@@ -63,3 +65,41 @@ Object.entries(stats.perOutcome).forEach(([o, v]) => console.log(`  ${o.padEnd(8
 console.log('groups per side (ally v enemy):', JSON.stringify(stats.groups));
 console.log('group sizes:', JSON.stringify(stats.sizes));
 mismatches.forEach((m) => console.log('  MISMATCH', m));
+// 5인 용병대 P1 진형 겹침 시험 (설계안 §7 「진형(5칸)」): 근접·원거리·치유를 섞은 모든 5인 부대에서 같은 편 두 칸이
+// 유클리드 18(SEP) 이상 떨어지고 세로가 ±10 안인가
+if (lastBattle && lastBattle.formation) {
+  const melee = { tgt: 'enemy', dmg: 1, cd: 1, range: 11 }, shot = { tgt: 'enemy', shot: 'arrow', dmg: 1, cd: 1, range: 90 }, heal = { tgt: 'hurt', shot: 'holy', heal: 1, cd: 1, range: 70 };
+  const kinds = [melee, shot, heal];
+  let bad = 0, n = 0;
+  for (let code = 0; code < 3 ** 4; code++) {
+    for (let size = 1; size <= 5; size++) {
+      const kits = [[melee]];
+      for (let k = 1; k < size; k++) kits.push([kinds[Math.floor(code / 3 ** (k - 1)) % 3]]);
+      const pos = lastBattle.formation(kits);
+      n++;
+      for (let i = 0; i < pos.length; i++) {
+        if (Math.abs(pos[i][1]) > 10) bad++;
+        for (let j = i + 1; j < pos.length; j++) if (Math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) < 18 - 1e-9) bad++;
+      }
+    }
+  }
+  console.log(`formation overlap test: ${n} groups, ${bad ? `FAIL ${bad} close pairs / rows` : 'ok (all pairs >= 18, depth within ±10)'}`);
+  if (bad) process.exitCode = 1;
+}
+// 최종 결전 사천왕의 토벌대 (paceRule 4): 아군 4개 부대(2×2 배치) — 부대 사이 겹침 시험. 서로 다른 부대의 두 유닛이 12 이상 떨어지는가 (진형 5칸 × 넷, 근접·원거리·치유 섞음)
+if (lastBattle && lastBattle.setup) {
+  const melee = { tgt: 'enemy', dmg: 1, cd: 1, range: 11 }, shot = { tgt: 'enemy', shot: 'arrow', dmg: 1, cd: 1, range: 90 }, heal = { tgt: 'hurt', shot: 'holy', heal: 1, cd: 1, range: 70 };
+  const kinds = [melee, shot, heal], st = { hp: 100, atk: 10, def: 5 };
+  let bad = 0, n = 0;
+  for (let code = 0; code < 3 ** 4; code++) {
+    const unit = (k) => ({ cls: 'warrior', st, sk: [k] });
+    const own = (gi) => ({ side: 0, kind: 'own', units: [unit(melee), ...[1, 2, 3, 4].map((k) => unit(kinds[(Math.floor(code / 3 ** (k - 1)) + gi) % 3]))] });
+    const groups = [own(0), own(1), own(2), own(3), { side: 1, kind: 'foe', units: [{ mon: '고블린', arch: 'grunt', st, boss: true, bigMon: true, scale: 3 }] }];
+    const S = lastBattle.setup(groups, 1, 1 + code, { groups });
+    const us = S.units.filter((u) => u.side === 0);
+    n++;
+    for (let i = 0; i < us.length; i++) for (let j = i + 1; j < us.length; j++) if (us[i].g !== us[j].g && Math.hypot(us[i].x - us[j].x, us[i].y - us[j].y) < 12) bad++;
+  }
+  console.log(`four-group raid layout test: ${n} line-ups, ${bad ? `FAIL ${bad} close pairs across groups` : 'ok (units of different groups >= 12 apart)'}`);
+  if (bad) process.exitCode = 1;
+}

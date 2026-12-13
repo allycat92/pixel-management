@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "phase": 4,
+  "inbox": "art/inbox/",
+  "note": "손으로 쓰는 요청서 (tools/art/requests.js 가 만들지 않는다). tools/art/process.py 가 phase*.json 을 읽어 art/inbox/<file> 을 manifest <id> 로 등록한다. G76 엔딩 그림 3 (js/ui.js 엔딩 보고 — event/end_<key>, 없으면 세력 깃발) · G77 지역 보스 초상 12 (js/ui.js openDialog 출현·토벌 공지 — portrait/boss/<BOSSES 키>, 없으면 시트 대기 칸). 보스 키는 js/content.js BOSSES 의 키(영지 id)이고 재앙 세력 키(beasts·demons·dead·blight·deep·scourge_*)와 겹치지 않는다.",
+  "items": [
+    {
+      "id": "event/end_conquest",
+      "file": "event_end_conquest.png",
+      "kind": "event",
+      "size": "1536x864",
+      "out": "480x270",
+      "task": "G76",
+      "name": "엔딩 — 제패 (한 세력이 대륙을 손에 넣음)",
+      "prompt": "One great banner raised over the steps of a conquered capital at golden noon, envoys from many lands kneeling and laying down their own smaller banners before it, armies in ordered ranks below. The great banner has NO emblem or readable heraldry (plain cloth in a neutral deep colour) - the same picture serves every faction that can win. Triumphant but heavy, an empire being born. Wide 16:9 pixel art illustration in a 16-bit fantasy JRPG style, cinematic composition, limited palette (about 48 colors), clean pixel clusters, no anti-aliasing, no text, no watermark, no UI."
+    },
+    {
+      "id": "event/end_liberation",
+      "file": "event_end_liberation.png",
+      "kind": "event",
+      "size": "1536x864",
+      "out": "480x270",
+      "task": "G76",
+      "name": "엔딩 — 해방 (패권국 수도가 반패권 연합에 함락)",
+      "prompt": "The gate of a hegemon's capital broken open at dawn, a coalition of many different small banners (mixed colours, no readable heraldry) pouring through, the silver wolf-head guild banner (silver wolf on dark red) among the first, townsfolk on the walls cheering, the hegemon's great dark banner falling. Hopeful, many flags, no single ruler. Wide 16:9 pixel art illustration in a 16-bit fantasy JRPG style, cinematic composition, limited palette (about 48 colors), clean pixel clusters, no anti-aliasing, no text, no watermark, no UI."
+    },
+    {
+      "id": "event/end_hegemony",
+      "file": "event_end_hegemony.png",
+      "kind": "event",
+      "size": "1536x864",
+      "out": "480x270",
+      "task": "G76",
+      "name": "엔딩 — 패권의 시대 (길드가 패권국에 무너짐, 나쁜 엔딩)",
+      "prompt": "The mercenary guild hall at dusk occupied by the soldiers of one empire, its silver wolf-head banner (silver wolf on dark red) torn down and trampled at the door, a few cloaked former mercenaries slipping away down a rainy alley, the empire's plain dark banner (no readable heraldry) hanging over the town square. Somber, grey-red light. Wide 16:9 pixel art illustration in a 16-bit fantasy JRPG style, cinematic composition, limited palette (about 48 colors), clean pixel clusters, no anti-aliasing, no text, no watermark, no UI."
+    },
+    {
+      "id": "portrait/boss/wheat",
+      "file": "boss_wheat.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 고블린 왕 그릭스",
+      "enemy": "고블린 왕",
+      "sheet": "sheet/monster/고블린 왕",
+      "prompt": "Grix the Goblin King, a hulking goblin far larger than his kin, green skin (#5a9a3a, shadow #3a6a20), a crude gold crown and gold trim (#d9a441), red eyes (#d6455d), grinning, wearing scavenged farm gear from a windmill fortress, bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/silverwood",
+      "file": "boss_silverwood.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 거미 여왕 아라크네아",
+      "enemy": "거미 여왕",
+      "sheet": "sheet/monster/거미 여왕",
+      "prompt": "Arachnea the Spider Queen, a centuries-old giant spider with a regal crested head, deep purple carapace (#5a2a6a, shadow #3a1a4a, highlight #9b6ad6), cluster of glowing yellow eyes (#f2c94c), strands of thick web, head and forelegs bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/mist",
+      "file": "boss_mist.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 늪의 마녀 모르가나",
+      "enemy": "늪의 마녀",
+      "sheet": "sheet/monster/늪의 마녀",
+      "prompt": "Morgana the Swamp Witch, a spectral hag wrapped in tattered moss-green shrouds (#5a8a4a, shadow #3a5a2a, highlight #a7d26a), wisps of cursed fog and thorny vines around her, glowing yellow eyes (#f2c94c), bust, vengeful. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/oasis",
+      "file": "boss_oasis.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 모래 폭군 사르칸",
+      "enemy": "모래 폭군",
+      "sheet": "sheet/monster/모래 폭군",
+      "prompt": "Sarkan the Sand Tyrant, a giant male desert scorpion with thick heavy armour-like carapace, blood-red shell (#b0402a, shadow #7a2418, highlight #e8a14f), raised stinger and huge pincers, yellow eyes (#f2c94c), head and claws bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/frost",
+      "file": "boss_frost.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 서리 거인 왕 위르겔",
+      "enemy": "서리 거인 왕",
+      "sheet": "sheet/monster/서리 거인 왕",
+      "prompt": "Yurgel, a frost giant general (vanguard of the Giant King Gormud), ice-blue skin (#7fb4dc, shadow #4f84ac, highlight #e8f4ff), frosted beard, gold war-band and trim (#d9a441), glowing white eyes, snowstorm around him, bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/wolfwood",
+      "file": "boss_wolfwood.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 잿빛 늑대왕 그레이모",
+      "enemy": "잿빛 늑대왕",
+      "sheet": "sheet/monster/잿빛 늑대왕",
+      "prompt": "Greymo the Ash Wolf King, a calf-sized grey wolf pack leader, ash-grey fur (#6a6f78, shadow #3c4048), scarred muzzle, bared fangs, red eyes (#d6455d), head and shoulders bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/graveyard",
+      "file": "boss_graveyard.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 무덤지기 기사 알드릭",
+      "enemy": "무덤지기 기사",
+      "sheet": "sheet/monster/무덤지기 기사",
+      "prompt": "Aldric the Grave Knight, a towering knight in rusted, bone-pale heavy plate (#c8c0a8, shadow #8a8270) with tarnished bronze trim (#b8862a), closed helm with cold teal eye-glow (#7ed3c8) in the visor slit, graveyard mist, bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/verna",
+      "file": "boss_verna.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 운하 대점액 보글라스",
+      "enemy": "운하 대점액",
+      "sheet": "sheet/monster/운하 대점액",
+      "prompt": "Boglas the Canal Ooze, a house-sized murky teal slime (#4a8a8a, shadow #2a5a5a, highlight #9ad8d0) with a half-swallowed boat oar and debris floating inside, two yellow eyes (#f2c94c), dripping, upper mass framed like a bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/harpyrock",
+      "file": "boss_harpyrock.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 폭풍 하피 여왕 칼리나",
+      "enemy": "폭풍 하피 여왕",
+      "sheet": "sheet/monster/폭풍 하피 여왕",
+      "prompt": "Kalina the Storm Harpy Queen, a harpy queen with storm-grey feathers (#8a8aa8, shadow #5a5a78, highlight #d0d0f0) darkening to black at the wingtips, blue storm accents (#3a5a9c), wild crest, yellow eyes (#f2c94c), lightning behind, bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/mossruin",
+      "file": "boss_mossruin.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 고목 트롤 바르크룸",
+      "enemy": "고목 트롤",
+      "sheet": "sheet/monster/고목 트롤",
+      "prompt": "Barkrum the Elder Troll, an ancient huge troll whose skin has hardened like tree bark, mossy green (#4a6a3a, shadow #2e4a24, highlight #8aa85a), bark-brown patches (#5a3a1e), moss and small ferns on his shoulders, red eyes (#d6455d), bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/wyverncliff",
+      "file": "boss_wyverncliff.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 붉은 와이번 어미 이그라",
+      "enemy": "붉은 와이번 어미",
+      "sheet": "sheet/monster/붉은 와이번 어미",
+      "prompt": "Igra the Red Wyvern Mother, a huge red-scaled wyvern (#b0301e, shadow #701a10, highlight #f2a14f) with gold horns (#d9a441), white-hot eyes, fire glowing in her open jaws, head and neck bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    },
+    {
+      "id": "portrait/boss/saltflat",
+      "file": "boss_saltflat.png",
+      "kind": "portrait",
+      "size": "1024x1024",
+      "out": "128x128",
+      "task": "G77",
+      "name": "지역 보스 — 소금 벌레 군주 카르막",
+      "enemy": "소금 벌레 군주",
+      "sheet": "sheet/monster/소금 벌레 군주",
+      "prompt": "Karmak the Salt Worm Lord, a colossal burrowing worm whose shell is crusted with white salt crystals (#e8e4d8, shadow #a8a49a), a ring of teeth, small red eyes (#d6455d), bursting from a white salt flat, head bust, menacing. Pixel art portrait in a 16-bit fantasy JRPG style. Bust shot (head and shoulders), facing slightly to the left, three-quarter view. Limited palette (about 32 colors), clean dark outline (#1b1420), flat cel shading with light from the top-left, no anti-aliasing, no gradients, no text, no watermark, no frame. Transparent background (if transparency is not possible, use a flat #2a2033 background)."
+    }
+  ]
+}

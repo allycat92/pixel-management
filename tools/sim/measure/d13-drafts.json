@@ -1,0 +1,14 @@
+{
+  "pilot": {},
+  "outliers": {
+    "fixer": { "p": {}, "ult": { "n": 2, "fb": 0.35 } }
+  },
+  "axes": {
+    "fixer": [
+      { "id": "2", "values": { "ult.n": 2,"ult.fb": 0.35 } },
+      { "id": "3", "values": { "ult.n": 3,"ult.fb": 0.35 } },
+      { "id": "4", "values": { "ult.n": 4,"ult.fb": 0.35 } }
+    ]
+  },
+  "recruit": { "hexer": { "cities": 0 } }
+}

@@ -1,0 +1,175 @@
+{
+  "stats": {
+    "BM_CAL_LEAD": {
+      "melee": 1.029,
+      "ranged": 1.056,
+      "heal": 1.066,
+      "rally": 1.063,
+      "aideRally": 1.063,
+      "RANGE_MIN": 40
+    },
+    "BM_CAL_ROLE": {
+      "ranged": 1.1774,
+      "ranged2": 1.268,
+      "MIN_N": 3
+    },
+    "BM_CAL_HEAL": {
+      "ours": 1.7248,
+      "foe": 0.353,
+      "FREE": 0.2,
+      "boss": 1.18,
+      "CAP": 1
+    },
+    "BM_CAL_ALLY": 0.506,
+    "BM_CAL_OWNLV": [
+      [
+        3,
+        0.862
+      ],
+      [
+        6,
+        0.915
+      ],
+      [
+        9,
+        0.968
+      ],
+      [
+        12,
+        0.994
+      ],
+      [
+        16,
+        0.988
+      ],
+      [
+        999,
+        0.994
+      ]
+    ],
+    "BM_CAL_ULT": {
+      "D": 0.05,
+      "C": 0.05,
+      "P": 0.04,
+      "R": 0.05,
+      "B": 0.04,
+      "band": [
+        1.1,
+        1.05,
+        1,
+        0.85,
+        0.3
+      ]
+    },
+    "BM_CAL_PASSIVE": {
+      "pow": 1,
+      "prot": 0.5
+    },
+    "BM_TIME_BIAS": 0.08,
+    "BM_TIME_TAU": 0.77,
+    "BM_TIME_K": 1.9
+  },
+  "ULT_KNOBS": {
+    "ult": {
+      "blademaster": {
+        "fire": 0.7
+      },
+      "ironwall": {
+        "fire": 0.7
+      },
+      "tactician": {
+        "fire": 0.55
+      },
+      "lancer": {
+        "fire": 1
+      },
+      "huntress": {
+        "fire": 1
+      },
+      "hedgemage": {
+        "fire": 0.95
+      },
+      "fieldmedic": {
+        "fire": 0.75
+      },
+      "fixer": {
+        "fire": 1
+      },
+      "veteran": {
+        "fire": 0.95
+      },
+      "windhunter": {
+        "fire": 0.65
+      },
+      "shadowlord": {
+        "fire": 0.45
+      },
+      "bard": {
+        "fire": 0.55
+      },
+      "beastmaster": {
+        "fire": 0.9
+      },
+      "runesmith": {
+        "fire": 0.95
+      },
+      "pilgrim": {
+        "fire": 0.65
+      },
+      "spellblade": {
+        "fire": 0.9
+      },
+      "saintknight": {
+        "fire": 0.95
+      },
+      "hexer": {
+        "fire": 0.5
+      },
+      "liberator": {
+        "fire": 0.35
+      },
+      "admiral": {
+        "fire": 1
+      },
+      "elfwarden": {
+        "fire": 0.85
+      },
+      "warlord": {
+        "fire": 0.9
+      },
+      "khan": {
+        "fire": 0.95
+      },
+      "siegemaster": {
+        "fire": 1
+      },
+      "inquisitorlord": {
+        "fire": 0.8
+      },
+      "pirateking": {
+        "fire": 1
+      },
+      "frostjarl": {
+        "fire": 0.65
+      },
+      "dragonslayer": {
+        "fire": 0.95
+      },
+      "demonhunter": {
+        "fire": 0.3
+      },
+      "archmagus": {
+        "fire": 0.8
+      },
+      "lightbearer": {
+        "fire": 0.7
+      },
+      "shadowqueen": {
+        "fire": 0.95
+      },
+      "titan": {
+        "fire": 0.95
+      }
+    }
+  }
+}

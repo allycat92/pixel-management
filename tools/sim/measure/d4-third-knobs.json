@@ -1,0 +1,8 @@
+{
+  "ult": {
+    "siegemaster": {"trig":[["and",["monBig",200],["allyLow",0.60]],["and",["cluster",4,30],["allyLow",0.45]]],"dmg":2.5,"dmg2":1.25},
+    "warlord": {"trig":[["and",["foesDown",2],["allyLow",0.46]]],"fear":1.7,"dur":6,"rout":1.15},
+    "spellblade": {"mul":1.75,"dur":7},
+    "liberator": {"trig":[["allyStunned"],["and",["foesNear",3,35,1],["allyLow",0.44]]]}
+  }
+}

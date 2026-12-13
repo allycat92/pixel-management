@@ -1,0 +1,41 @@
+mode,arm,n,role,under50,capped,stage_cap_counts
+battle,F0,48,hero,65,29,"{""(2, 40)"": 29}"
+battle,F0,48,ordinary,31,0,{}
+battle,F0,48,elite,4,0,{}
+battle,F0,48,captain,32,0,{}
+battle,F0r,48,hero,60,28,"{""(2, 40)"": 28}"
+battle,F0r,48,ordinary,29,0,{}
+battle,F0r,48,elite,4,0,{}
+battle,F0r,48,captain,30,0,{}
+battle,F1,48,hero,55,23,"{""(2, 40)"": 22, ""(0, 15)"": 1}"
+battle,F1,48,ordinary,14,0,{}
+battle,F1,48,elite,16,0,{}
+battle,F1,48,captain,21,0,{}
+battle,F1noinf,16,hero,18,7,"{""(2, 40)"": 7}"
+battle,F1noinf,16,ordinary,5,0,{}
+battle,F1noinf,16,elite,1,0,{}
+battle,F1noinf,16,captain,7,0,{}
+battle,F1notr,16,hero,19,8,"{""(2, 40)"": 8}"
+battle,F1notr,16,ordinary,19,0,{}
+battle,F1notr,16,elite,7,0,{}
+battle,F1notr,16,captain,11,0,{}
+battle,F1old,48,hero,210,3,"{""(0, 15)"": 3}"
+battle,F1old,48,ordinary,508,2,"{""(None, 20)"": 2}"
+battle,F1old,48,elite,31,0,{}
+battle,F1old,48,captain,212,0,{}
+roll,F0,48,hero,129,13,"{""(2, 40)"": 9, ""(0, 15)"": 4}"
+roll,F0,48,ordinary,454,8,"{""(None, 10)"": 8}"
+roll,F0,48,elite,39,1,"{""(None, 10)"": 1}"
+roll,F0,48,captain,156,0,{}
+roll,F0r,48,hero,128,13,"{""(2, 40)"": 9, ""(0, 15)"": 4}"
+roll,F0r,48,ordinary,455,8,"{""(None, 10)"": 8}"
+roll,F0r,48,elite,39,1,"{""(None, 10)"": 1}"
+roll,F0r,48,captain,156,0,{}
+roll,F1,48,hero,94,3,"{""(2, 40)"": 2, ""(0, 15)"": 1}"
+roll,F1,48,ordinary,430,0,{}
+roll,F1,48,elite,29,0,{}
+roll,F1,48,captain,133,0,{}
+roll,F1old,48,hero,150,0,{}
+roll,F1old,48,ordinary,709,0,{}
+roll,F1old,48,elite,38,0,{}
+roll,F1old,48,captain,240,0,{}

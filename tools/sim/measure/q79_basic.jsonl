@@ -1,0 +1,13 @@
+{"op": "click", "name": "바렌과 시작한다", "reason": "‘난이도 쉬움’, ‘앞장서서 대원들의 투지를 끌어올린다’를 보고 선택.", "after": "d01-first-screen"}
+{"op": "click", "name": "메뉴", "reason": "첫 선택 뒤에야 시작 전 필요했던 플레이 방법을 찾는다."}
+{"op": "click", "name": "닫기", "reason": "플레이 방법 읽음: 접수대에서 단원 고용 후 직속에 배속, 의뢰에서 출격 준비. 7일마다 주급 정산."}
+{"op": "click", "root": "all", "text": "접수대", "reason": "플레이 방법 첫 안내 ‘접수대에서 단원을 고용’."}
+{"op": "click", "selector": "[data-tab=recruit]", "root": "all", "reason": "탭 목록의 ‘접수대’를 보고 들어감."}
+{"op": "click", "with": "강력한 마법을 다룬다", "re": "^30 신병", "reason": "마법사가 범위 공격을 하고 현재 직속에는 마법사가 없다. 신병 30금, 주급 96→111."}
+{"op": "click", "root": "all", "selector": "[data-tab=companies]", "reason": "도움말은 고용 대원이 ‘예비’에 오며 배속해야 출격한다고 안내한다."}
+{"op": "click", "name": "배속", "reason": "예비 인원 카드의 ‘배속’ 버튼을 눌러 첫 용병단에 붙이려 한다.", "index": 0, "after": "d01-assignment-choice"}
+{"op": "click", "name": "첫 의뢰 고르기 ▶", "root": "all", "reason": "화면이 배속 다음의 ‘첫 의뢰 고르기’를 직접 안내."}
+{"op": "click", "name": "출격 준비", "with": "날뛰는 산적 처치", "reason": "★1, 권장 3명(+현재 5명), 기본 1일, 명성 +4 경험용. 전쟁 평판 손실은 먼저 피한다.", "after": "d01-first-plan"}
+{"op": "click", "text": "바람칼 용병단", "reason": "출격창의 ‘용병단을 하나 고르세요’, 출격 가능 5/5명을 보고 누른다.", "after": "d01-first-forecast"}
+{"op": "click", "name": "출격!", "reason": "★1이고 출격 5명이 권장보다 많고 소요 1일. 별도 승산 표시는 없지만 지금 준비된 전력으로 해본다.", "after": "d01-first-dispatch"}
+{"op": "click", "name": "다음 날 ▶", "root": "all", "reason": "도움말은 귀환하면 결과가 보고된다고 함. 소요 1일이라 다음 날 확인한다.", "after": "d02-return"}

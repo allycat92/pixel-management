@@ -1,0 +1,8 @@
+{
+  "ult": {
+    "shadowlord": {"trig":[["and",["foeLow",2,0.55],["allyLow",0.45]]],"dot":0.48},
+    "veteran": {"dur":4.5,"heal":0.65},
+    "blademaster": {"dmg":1.12},
+    "windhunter": {"trig":[["and",["foeLow",2,0.65],["allyLow",0.45]],["and",["foeFlee"],["allyLowN",2,0.45]]]}
+  }
+}

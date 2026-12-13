@@ -1,0 +1,16 @@
+{
+  "gait": "run",
+  "frames_per_cycle": 16,
+  "nominal_ms": 40,
+  "first_frame": "front heel contact, followed by load and passing pose",
+  "video_source": {
+    "commit": "2991e1494d2797feed73d75bbe19f976e842162d",
+    "path": "art/drafts/grok/G43-lyra-standing-motion/video/lyra_run_motion_v1.mp4",
+    "sha256": "d4eaf173ad6253586edf7a9d6bbc3a3b56718dbc5c1e30b84e1f92dfefc30718",
+    "frame_indices_zero_based": [67, 69, 70, 71, 72, 74, 76, 78, 79, 81, 82, 84, 16, 62, 64, 66],
+    "use_source_cells": [72, 82, 16],
+    "other_frames": "16-frame repaint pilot; two near-redundant tiles removed to make room for two transitions"
+  },
+  "registration_run_stride_px": 49.1,
+  "registration_stride_note": "Existing Lyra light-gait reference stride, not a direct distance estimate from the in-place video."
+}
