@@ -654,6 +654,33 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - **Q132 보고서(`d8f2ceff`)만 참고하고 직접 재현하지 않은 것**:
   - 기본 판(basic-390/1280) 및 스카우팅 1280 판의 D1–D30 전체 주행, 기본 D7(시드 `2623395627`)의 `겁 있는 적 패주 · 겁 없는 적은 남음` 분기, 아군 편 `대장이 쓰러졌다!` 실시간 소식 화면, C39 도움말 항목.
 
+---
+
+## A19-c39-help-review — REVIEW
+
+- **검수 대상 후보 SHA**: `ddff4c4778b68c01e688d0ad8fd194ccab8cd175` (PR #6 `agent/codex-c39`, 기준 `2a35a85f`)
+- **참고 문서**: Codex C39 보고 `3b0ac2be` (`docs/agents/reports/codex.md#c39-first-battle-morale-help--review`)
+- **범위 준수**: 게임 코드·그래픽·에셋·정본 무수정(분리 worktree 읽기 전용 독립 검수).
+- **판정**: **PASS**
+
+### 1. 독립 실화면 확인 근거 (`ddff4c47` 분리 worktree + 로컬 Chrome, 새 기본 판 바렌)
+1. **첫 대장 선택 도움말 (`플레이 방법 — 고르기 전에 펼쳐 읽기`, 390×860 · 1280×1000)**:
+   - **390×860**([help-390.png](shots/A19/help-390.png)): 초기 접힘 상태, `summary` 키보드 초점 이동 및 펼침·접기 정상(`openedAfterClick: true`, `closedAfterClick: true`, 포커스 유지). 펼친 첫 문단(`<p>`)에 `전투 사기는 전투 중 우리 편과 적이 얼마나 버티는지를` / `보여 줍니다. 의욕은 단원 한 사람의 상태입니다.`가 어절 중간 잘림 없이 2줄로 표시됨(`midWordSplit: false`, `overflowX: false`, JS 예외 0).
+   - **1280×1000**([help-1280.png](shots/A19/help-1280.png)): 동일 문구가 1줄로 표시되고 기존 안내 목록이 그대로 유지됨(`overflowX: false`, JS 예외 0).
+   - **기존 하단 용어 정의 반복 판단**: 상단 2문장은 전투 사기(편)와 의욕(개인)의 차이를 도입부에서 즉시 가르는 요약이고, 하단 「용어」 절은 수치 범위·세부 규칙 사전 역할을 하므로 초보 흐름을 방해하지 않음.
+2. **첫 기호 전투 `기호 설명` (390×860 · 1280×1000)**:
+   - **390×860**([legend-390.png](shots/A19/legend-390.png)): 좁은 화면 기본 접힘, `summary` 포커스 및 펼침·접기 정상. 펼친 첫 항목(`.sym-legend-diff`, `introIsFirst: true`)에 `전투 사기는 전투 중 우리 편과 적이 얼마나 버티는지를 보여` / `줍니다. 의욕은 단원 한 사람의 상태입니다.`가 `word-break: keep-all`로 어절 경계 2줄 표시(`midWordSplit: false`, `overflowX: false`, JS 예외 0).
+   - **1280×1000**([legend-1280.png](shots/A19/legend-1280.png)): 넓은 화면 기본 펼침, 접기·재펼침 정상, 도입 문구 1줄과 기존 4개 섹션(`편`·`유닛`·`전장`·`상태`) 및 하단 설명(후퇴·패주·사기 막대·머리띠) 모두 유지(`overflowX: false`, JS 예외 0).
+3. **코드 diff 및 문법 확인**:
+   - 변경 파일은 `js/battle_symbols.js`(+9줄 `moraleIntro`·`if (mr)` 분기)·`js/ui.js`(+1줄 `helpBody` 첫 문단)뿐이며, `node --check js/battle_symbols.js`·`node --check js/ui.js` 통과.
+
+### 2. 실제 확인 vs 보고서 인용·미확인 사항 구분
+- **독립 확인 완료**: 390×860·1280×1000 4개 실화면 캡처([shots/A19](shots/A19/)), 펼치기·접기·`summary` 포커스·390px 어절 줄바꿈·가로 넘침 0·브라우저 예외 0·문법 검사.
+- **정적 확인만 / 미확인 사항**:
+  - 사기 없는 구형/비사기 전투(`mr: false`): `js/battle_symbols.js:1451`의 `if (mr)` 분기로 `moraleIntro`가 숨겨지는 것은 코드상 정적 확인했으며, 실제 비사기 구형 세이브 전투 화면 캡처는 미실시.
+  - Codex 보고(`3b0ac2be`) 인용과 별개로 실제 모바일 기기·비Chrome 브라우저는 미확인.
+
+
 
 
 
