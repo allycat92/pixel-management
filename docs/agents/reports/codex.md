@@ -698,3 +698,9 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C43-m9-oath-and-calamity-choice — STARTED
 
 - 새 요청 blob `ebcec6121ccb8429fecdd224c37b24e76c2e7d41`, 인계 `920c400f`. 총괄이 확정한 거래 주 1회 조건을 기존 PR #9 후보에 적용한다.
+
+## C43-m9-oath-and-calamity-choice — REVIEW
+
+- 최신 요청 blob `ebcec6121ccb8429fecdd224c37b24e76c2e7d41`, 후보 `fd1289d3d70127b09d8201d4c661a7f8d4f8f187`. 총괄 확정대로 거래를 7일에 한 번으로 제한하고 확인창에 주기를 적었다. [초안 PR #9](https://github.com/allycat92/pixel-management/pull/9)
+- Chrome 390px 실제 메뉴에서 1·8·15·22·29·36일 거래, 중간 1~6일 차단, 타락 0→60, 서약 거절·재제안·복원, 적대와 마물 원군 편성 재확인. 브라우저 예외 0. 보급 의뢰 귀환 화면은 미확인.
+- JS 문법 검사, 사기 회귀 366/366, 전투 판정 400건 불일치 0, 선한 길 굴림 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
