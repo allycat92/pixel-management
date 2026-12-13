@@ -3684,6 +3684,7 @@ const UI = (() => {
     const s = Game.state, battle = Game.battleMode();
     return el('div', { class: 'help' },
       title ? el('h3', { text: '플레이 방법' }) : null,
+      el('p', { text: BattleSym.moraleIntro }),
       // L6: 처음 하는 사람이 위에서 아래로 — 고용·배속·의뢰·출격·귀환·주급이 앞, 세력·영지·결전·대장이 뒤 (스카우팅 판은 지원자 줄이 고용 바로 뒤)
       el('ul', {},
         el('li', {}, brLines(['당신은 길드 운영자입니다. 접수대에서 단원을 고용하고, 직속 용병단에 배속하세요.', '전력이 모자라면 외부 용병단과 계약해 채울 수 있습니다.'])),
