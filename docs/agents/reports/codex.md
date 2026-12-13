@@ -708,3 +708,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C44-m9-light-faction-and-evil-endings — STARTED
 
 - 요청 blob `6c48ddd5a932bf172dfe88d1ee07882b7399562d`, 인계 `be790b23`, 요청서 지정 기준 `54267d8f`. 2026-12-13 22:13 KST Codex 예약에서 착수.
+
+## C44-m9-light-faction-and-evil-endings — REVIEW
+
+- 요청 blob `6c48ddd5a932bf172dfe88d1ee07882b7399562d`, 후보 `1d56d5e5befdfe6fa4f21bf72a019a1dda28a2a0`, [초안 PR #10](https://github.com/allycat92/pixel-management/pull/10). 요청서의 `54267d8f`에서 분기. PR 기준 `agent/codex-c43`의 현재 끝은 거래 쿨다운을 포함하는 `fd1289d3`; 후보 검증은 요청서 지정 분기점 위에서 실행했다.
+- 서약 뒤 교단·왕국 순으로 맹주를 정하고, 그 밖의 패권은 국력순으로 고른다. 수도 공략은 용병단 두 자리를 열고 재앙 원군 한 자리를 남긴다. 빛의 원군은 기존 성기사·성직자 기호를 쓴다. 수도 공략 승리·맹주 멸망은 「어둠의 승리」, 서약 재앙 토벌은 「빛의 귀환」으로 이어진다.
+- `node --check` 6개, `git diff --check`, `node tools/sim/endings.js`, 기본 `node tools/sim/bot.js` 통과. 사기 회귀 366/366, 전투 400건 불일치 0, 선한 길 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+- Chrome 390px에서 교단 맹주·소식 1건·의뢰 1장, 성광 대성당의 적 천사·성광 수호대, 아군 마물 지원군을 확인했다. 파견 뒤 아군 능력치를 올려 결전을 이겨 수도 소유가 `beasts`로 넘어가는 것을 확인했다. 토벌은 `defeatCalamity()` 호출로 재현했다. 두 엔딩 화면·새로고침 유지 및 새 게임 초기화, 브라우저 예외 0건. 일반 난이도로 끝까지 플레이하는 밸런스 검증은 하지 않았다.

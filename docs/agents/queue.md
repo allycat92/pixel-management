@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C44-m9-light-faction-and-evil-endings` | REVIEW | 빛의 연합 수도 공략·악의 길 승패 엔딩. 후보 `1d56d5e5`, 초안 PR #10 ([요청서](https://github.com/allycat92/pixel-management/blob/be790b23b614f757a51e2648e4ad3476924e40a9/docs/agents/tasks/C44-m9-light-faction-and-evil-endings.md)) |
 | Codex | `C43-m9-oath-and-calamity-choice` | REVIEW | 어둠의 거래·서약·재앙 의뢰. 후보 `fd1289d3`, 초안 PR #9 |
 | Codex | `C42-m9-corruption-and-cult-quests` | REVIEW | 타락·추종 세력 접촉·악의 의뢰 2종. 후보 `00f50ecb`, 초안 PR #8 |
 | Codex | `C41-battle-message-clarity` | REVIEW | 대장 쓰러짐 피아 표시·D5 패주 문구. 후보 `0b38259c`, 초안 PR #7 |
