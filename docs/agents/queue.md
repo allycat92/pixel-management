@@ -25,15 +25,15 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Antigravity | `LEAD-GEMINI` | **READY** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
-| Codex | `C39-first-battle-morale-help` | **REVIEW — 독립 PASS, PR #6 반영 대기** | 후보 `ddff4c4`, Gemini `ad8263b`, 390/1280 실화면 검수 통과 (`tasks/C39-first-battle-morale-help.md`) |
-| Codex | `C40-c38-report-regression` | **REVIEW — `9bbd852c`** | 테스트 1파일, Codex 366/366; 독립 검수 대기 (`tasks/C40-c38-report-regression.md`) |
-| Codex | `C41-battle-message-clarity` | **READY** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일 (`tasks/C41-battle-message-clarity.md`) |
+| Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
+| Codex | `C41-battle-message-clarity` | **REVIEW — PR #7 `0b38259c`, 보고 `ee2cae6f`** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; 독립 검수 대기 (`tasks/C41-battle-message-clarity.md`) |
+| Codex | `C39-first-battle-morale-help` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ddff4c4`, Gemini `ad8263b` PASS; C38·C40과 합쳐 `morale_test --bot` 366/366·`battle.js 100` 불일치 0 통과 (`tasks/C39-first-battle-morale-help.md`) |
+| Codex | `C40-c38-report-regression` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `9bbd852c`, Gemini A20 `18710253` PASS; 게임 브랜치 반영 완료 (`tasks/C40-c38-report-regression.md`) |
 | Antigravity | `A18-battle-message-clarity` | **DONE — `ad8263b`** | 피아·패주 문구 혼동 재현, C41로 후속 (`tasks/A18-battle-message-clarity.md`) |
 | Antigravity | `A19-c39-help-review` | **DONE — PASS `ad8263b`** | C39 후보 독립 Chrome 검수 (`tasks/A19-c39-help-review.md`) |
-| Antigravity | `A20-c40-regression-review` | **READY** | Gemini: C40 표시 회귀 검사 독립 검수 (`tasks/A20-c40-regression-review.md`) |
-| Codex | `C38-succession-result` | **REVIEW — 독립 검수 PASS, 게임 반영 대기** | 후보 `e08cdb3e`, Codex `2cc9416`, Gemini `c5c6484`; 390/1280 순서·줄바꿈·옛 저장 통과 (`tasks/C38-succession-result.md`) |
-| Codex | `C38-PACK` | **DONE — PR #5 초안 납품 `ec035e6`** | 코드 4파일만 분리; 게임 반영 승인 대기 (`tasks/C38-PACK.md`) |
+| Antigravity | `A20-c40-regression-review` | **DONE — PASS `18710253`** | Gemini: C40 표시 회귀 검사 독립 검수 통과 (`tasks/A20-c40-regression-review.md`) |
+| Codex | `C38-succession-result` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ec035e6`, Codex `2cc9416`, Gemini `c5c6484` PASS; 게임 브랜치 반영 완료 (`tasks/C38-succession-result.md`) |
+| Codex | `C38-PACK` | **DONE — 게임 반영 `64f408d9`** | 코드 4파일 분리본 `ec035e6` 게임 브랜치 반영 완료 (`tasks/C38-PACK.md`) |
 | Antigravity | `A17-W1` | **DONE — 기준 납품 `b95675c`** | Gemini: C38 수정판의 390px 합격 기준 (`tasks/A17-W1.md`) |
 | Antigravity | `A17-W2` | **DONE — 독립 검수 PASS `c5c6484`** | 후보 `e08cdb3e` 독립 Chrome 검수 통과. 시드 2 실전 재실행은 미확인 (`tasks/A17-W2.md`) |
 | Antigravity | `A17-succession-clarity-review` | **DONE — 검수 납품 `adbca32`** | Gemini 읽기 전용 교차 검수: 390/1280 결과의 승계 문구, 독립 확인 (`tasks/A17-succession-clarity-review.md`) |
