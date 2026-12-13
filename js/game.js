@@ -126,6 +126,40 @@ const Game = {
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
     this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
+    // M9 시험판의 초기 타락. 일반 판은 필드도 난수도 추가하지 않는다.
+    if (typeof M9_KNOBS !== 'undefined' && M9_KNOBS?.corruption > 0) {
+      this.addCorruption(M9_KNOBS.corruption);
+      this.cultBoard();
+    }
+  },
+
+  canDarkTrade() {
+    const s = this.state;
+    return !s.over && !s.oath && (s.darkTradeDay == null || s.day - s.darkTradeDay >= 7) && this.corruption() < 100;
+  },
+  darkTrade() {
+    if (!this.canDarkTrade()) return false;
+    const s = this.state;
+    s.darkTradeDay = s.day;
+    s.gold += 30;
+    this.addCorruption(10);
+    this.cultBoard();
+    this.log('어둠의 거래를 받아 금화 30을 얻고 타락이 올랐습니다.', 'world');
+    this.save();
+    return true;
+  },
+
+  corruption() {
+    const n = this.state.corruption;
+    return Number.isFinite(n) ? clamp(Math.trunc(n), 0, 100) : 0;
+  },
+  addCorruption(n) {
+    const before = this.corruption();
+    if (!Number.isFinite(n)) return before;
+    const after = clamp(before + Math.trunc(n), 0, 100);
+    if (after !== before) this.state.corruption = after;
+    if (after >= 30) this.openCultContact();
+    return after;
   },
 
   // Q69 두 탭 되감김 막기: tabGuard 는 브라우저(js/main.js)만 켠다 — 시뮬레이터·봇(tools/sim)의 Game.save 는 예전 그대로 (켜지 않으면 아래 검사를 하나도 안 한다).
@@ -1783,7 +1817,7 @@ const Game = {
 
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
-    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
+    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && !c.cultQuest)) this.fillContracts(true);
     this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
     this.twCapitalCheck();   // 전면전: 그 세력 수도의 길드 공략전 카드 보장 (주인 결정 2026-12-10, js/contract.js)
@@ -1797,7 +1831,7 @@ const Game = {
       this.log(`길드 등급이 ${RANKS[newRank].name}${josa(RANKS[newRank].name, '으로', '로')} 올랐습니다!${opened.length ? ` 새 영지 ${opened.length}곳에서 의뢰를 맡을 수 있습니다.` : ''}`, 'good');
       opened.forEach((k) => this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event'));
       this.refreshShop();
-      if (RANKS[newRank].name === 'S' && !s.won) { s.won = true; s.pendingReports.push({ special: 'win' }); }
+      if (RANKS[newRank].name === 'S' && !s.won && s.over !== 'light_return') { s.won = true; s.pendingReports.push({ special: 'win' }); }
     }
     // 처음 S 에 닿은 날 (길드 기대 레벨, parLevel). sDay 가 없는 옛 저장은 불러온 뒤 첫날에 적힌다 (불러오기는 저장을 바꾸지 않는다 — 그때까지 parLevel 은 S 진입 그대로)
     if (newRank === RANKS.length - 1 && s.sDay == null) s.sDay = s.day;
@@ -1816,6 +1850,7 @@ const Game = {
       s.over = 'empty';
       s.pendingReports.push({ special: 'empty' });
     }
+    if (!s.over && !s.oath && this.corruption() >= 60) this.queueOath();
     return true;
   },
 
