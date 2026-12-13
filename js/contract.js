@@ -317,6 +317,11 @@ Object.assign(Game, {
     if (!listed('starvault') && this.cultQuestEligible({ cultQuest: 'starvault' })) {
       post('starvault', { province: 'starvault', issuer: 'cult_ember', title: '별의 서고 파괴 공작' });
     }
+    const cal = s.oath?.calamity;
+    if (cal && !listed('oath') && this.cultQuestEligible({ cultQuest: 'oath', issuer: cal })) {
+      const seal = this.oathSeals().find((z) => z.holds === cal);
+      post('oath', { province: seal.site, issuer: cal, title: '재앙 군세 보급 지원' });
+    }
   },
 
   // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────

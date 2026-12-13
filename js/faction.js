@@ -45,6 +45,7 @@ Object.assign(Game, {
   deadIssuer(c) {
     const i = c && c.issuer;
     // 접촉 의뢰는 반군이 땅에 나타나기 전에도 그 세력이 낸다.
+    if (c?.cultQuest === 'oath' && this.cultQuestEligible(c)) return false;
     if (c?.cultQuest && WORLD.cults[i] && !this.isDestroyed(i)) return false;
     return !!i && this.deadFaction(i);
   },
@@ -826,9 +827,36 @@ Object.assign(Game, {
     this.log(text, 'world');
     s.pendingReports.push({ special: 'news', title: '추종 세력과 접촉', factions: [], text });
   },
+  oathSeals() {
+    const s = this.state;
+    return WORLD.seals.filter((seal) => seal.grade === 'great' && seal.holds !== s.calamityDefeated &&
+      !(s.calamityLog || []).some((r) => r.key === seal.holds && r.end === 'slain'));
+  },
+  queueOath() {
+    const s = this.state;
+    if ((s.oathOfferAfter || 0) > s.day || s.reportSlot?.item?.special === 'cultOath' ||
+        s.pendingReports.some((r) => r.special === 'cultOath') || !this.oathSeals().length) return;
+    s.pendingReports.push({ special: 'cultOath' });
+  },
+  answerOath(key) {
+    const s = this.state;
+    if (s.oath || s.over || this.corruption() < 60 || s.reportSlot?.item?.special !== 'cultOath') return false;
+    if (key == null) {
+      s.oathOfferAfter = s.day + 7;
+      return true;
+    }
+    if (!this.oathSeals().some((seal) => seal.holds === key)) return false;
+    s.oath = { calamity: key, day: s.day };
+    delete s.oathOfferAfter;
+    this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
+    this.cultBoard();
+    return true;
+  },
+
   cultQuestEligible(c) {
     const s = this.state;
     if (this.corruption() < 30 || !s.cultContact) return false;
+    if (c.cultQuest === 'oath') return c.issuer === s.oath?.calamity && this.oathSeals().some((seal) => seal.holds === c.issuer);
     if (c.cultQuest === 'starvault') return !!this.sealByKey('starvault') && !s.seals?.starvault && !this.storyDone('archmagus', 1);
     const h = c.target, cap = CAPITALS[h];
     return c.cultQuest === 'rebellion' && !!WORLD.rules.rebellion?.leaders[h] && !this.isDestroyed(h) && !s.calamity &&
@@ -2076,7 +2104,9 @@ Object.assign(Game, {
   // 길드와 적대인가: 평판 hostileAt(-30) 이하, 또는 「배신자 길드」 표시 (타이 브레이커 영웅을 이김 — s.traitor[f], M6).
   guildHostile(f) {
     const s = this.state;
-    return this.standing(f) <= WORLD.rules.conquest.hostileAt || !!(s.traitor && s.traitor[f]);
+    if (s.oath && (f === s.oath.calamity || WORLD.cults[f]?.follows === s.oath.calamity)) return false;
+    return !!(s.oath && FACTION_KEYS.includes(f) && !FACTIONS[f].neutral && !FACTIONS[f].rebel && !WORLD.cults[f] && !this.isCalamity(f)) ||
+      this.standing(f) <= WORLD.rules.conquest.hostileAt || !!(s.traitor && s.traitor[f]);
   },
   // 엔딩 갈래의 평판 단계: ally (allyAt 이상) | hostile (적대, 또는 전면전의 상대였음) | neutral
   standingTier(f) {

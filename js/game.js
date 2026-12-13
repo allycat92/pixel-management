@@ -133,6 +133,22 @@ const Game = {
     }
   },
 
+  canDarkTrade() {
+    const s = this.state;
+    return !s.over && !s.oath && (s.darkTradeDay == null || s.day - s.darkTradeDay >= 7) && this.corruption() < 100;
+  },
+  darkTrade() {
+    if (!this.canDarkTrade()) return false;
+    const s = this.state;
+    s.darkTradeDay = s.day;
+    s.gold += 30;
+    this.addCorruption(10);
+    this.cultBoard();
+    this.log('어둠의 거래를 받아 금화 30을 얻고 타락이 올랐습니다.', 'world');
+    this.save();
+    return true;
+  },
+
   corruption() {
     const n = this.state.corruption;
     return Number.isFinite(n) ? clamp(Math.trunc(n), 0, 100) : 0;
@@ -1834,6 +1850,7 @@ const Game = {
       s.over = 'empty';
       s.pendingReports.push({ special: 'empty' });
     }
+    if (!s.over && !s.oath && this.corruption() >= 60) this.queueOath();
     return true;
   },
 
