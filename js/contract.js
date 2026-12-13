@@ -288,14 +288,35 @@ Object.assign(Game, {
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
     let max = 3 + s.facilities.board * this.facT().board.slots + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
-    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c)); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
+    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
     }
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
+    if (this.corruption() >= 30) this.cultBoard();
+  },
+
+  cultBoard() {
+    if (this.corruption() < 30) return;
+    this.openCultContact();
+    const s = this.state, leaders = WORLD.rules.rebellion?.leaders || {};
+    const listed = (kind) => s.contracts.some((c) => c.cultQuest === kind) ||
+      s.missions.some((m) => m.contract.cultQuest === kind);
+    const post = (kind, opts) => {
+      const c = this.makeContract({ ...opts, type: 'sabotage' });
+      c.cultQuest = kind;
+      s.contracts.push(c);
+    };
+    if (!listed('rebellion')) {
+      const h = Object.keys(leaders).find((target) => this.cultQuestEligible({ cultQuest: 'rebellion', target }));
+      if (h) post('rebellion', { province: CAPITALS[h], target: h, issuer: leaders[h], title: '봉기 지원' });
+    }
+    if (!listed('starvault') && this.cultQuestEligible({ cultQuest: 'starvault' })) {
+      post('starvault', { province: 'starvault', issuer: 'cult_ember', title: '별의 서고 파괴 공작' });
+    }
   },
 
   // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
@@ -311,7 +332,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge
+    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -671,6 +692,11 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if (c.cultQuest && !this.cultQuestEligible(c)) {
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      this.toast('조건이 바뀌어 이 의뢰를 맡을 수 없습니다.');
+      return this.emit();
+    }
     const stale = c.lmFeather && this.lmStale(c);
     if (stale) {
       // 세계 2 봉인 강화 의뢰인데 그 봉인이 그새 금이 가거나 공명·붕괴했다 (M7): 게시판에서 내리고 출격을 막는다 (보통은 그날 fillContracts·불러오기가 이미 내린다)
@@ -1054,6 +1080,13 @@ Object.assign(Game, {
     }
     // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
     this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
+    if (won && c.cultQuest) {
+      if (this.cultQuestEligible(c)) {
+        if (c.cultQuest === 'rebellion') this.triggerRebellion(c.target, 'guild', this.missionRng(mission, 0x6d397262));
+        else if (c.cultQuest === 'starvault') this.sabotageSeal('starvault');
+      }
+      this.addCorruption(6);
+    }
     this.trackMission(mission, won, dead.length);
     // 스카우팅 판 대장 영입 시험 (§6.4.2): 세기만 — 대화·합류는 같은 날 checkCaptains. 쓰러진 단원 수 (전투 모드 fate 1, 굴림 판정은 다치거나 전사 — 난수 없음) 는 test.noDown 을 켰을 때만 본다
     if (this.capTrialOn()) this.capTrialWin(mission, won, report.members.filter((r) => r.dead || (fates ? r.down : r.injury > 0)).length);

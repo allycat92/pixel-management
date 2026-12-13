@@ -126,6 +126,24 @@ const Game = {
     if (this.heroPace()) { const plan = this.heroPlan(Math.floor(Math.random() * 4294967296)); s.heroPool = plan.map((x) => x.k); s.heroAt = Object.fromEntries(plan.map((x) => [x.k, x.at])); }
     this.heroCh3Mark();   // 마리솔·오스윈 3장 판 표시 (rule 8 이상 영웅 개편 판, 주인 12-05)
     this.log('길드가 문을 열었습니다! 용병단을 꾸려 의뢰를 맡고, 세력들 사이에서 길드의 이름을 높이세요.', 'good');
+    // M9 시험판의 초기 타락. 일반 판은 필드도 난수도 추가하지 않는다.
+    if (typeof M9_KNOBS !== 'undefined' && M9_KNOBS?.corruption > 0) {
+      this.addCorruption(M9_KNOBS.corruption);
+      this.cultBoard();
+    }
+  },
+
+  corruption() {
+    const n = this.state.corruption;
+    return Number.isFinite(n) ? clamp(Math.trunc(n), 0, 100) : 0;
+  },
+  addCorruption(n) {
+    const before = this.corruption();
+    if (!Number.isFinite(n)) return before;
+    const after = clamp(before + Math.trunc(n), 0, 100);
+    if (after !== before) this.state.corruption = after;
+    if (after >= 30) this.openCultContact();
+    return after;
   },
 
   // Q69 두 탭 되감김 막기: tabGuard 는 브라우저(js/main.js)만 켠다 — 시뮬레이터·봇(tools/sim)의 Game.save 는 예전 그대로 (켜지 않으면 아래 검사를 하나도 안 한다).
@@ -1783,7 +1801,7 @@ const Game = {
 
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
-    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored)) this.fillContracts(true);
+    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && !c.cultQuest)) this.fillContracts(true);
     this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
     this.twCapitalCheck();   // 전면전: 그 세력 수도의 길드 공략전 카드 보장 (주인 결정 2026-12-10, js/contract.js)

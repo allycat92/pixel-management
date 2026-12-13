@@ -42,7 +42,12 @@ Object.assign(Game, {
   // 재앙은 의뢰하지 않지만 (willHire) 옛 저장에 재앙이 낸 개인 의뢰가 남았을 수 있다: 토벌된 뒤에는 사라진 의뢰주로 친다
   // 세계 2: 지금 깨어 있는 재해(s.scourge)도 살아 있는 상대이고, 끝난 반란의 반군은 사라진 상대다
   deadFaction(f) { return this.isDestroyed(f) || (this.isCalamity(f) && !this.liveHost(f)) || (!!FACTIONS[f].rebel && !this.rebellionOf(f)); },
-  deadIssuer(c) { const i = c && c.issuer; return !!i && this.deadFaction(i); },
+  deadIssuer(c) {
+    const i = c && c.issuer;
+    // 접촉 의뢰는 반군이 땅에 나타나기 전에도 그 세력이 낸다.
+    if (c?.cultQuest && WORLD.cults[i] && !this.isDestroyed(i)) return false;
+    return !!i && this.deadFaction(i);
+  },
   deadTarget(c) {
     const t = c && c.target;
     return this.deadIssuer(c) || (!!t && this.deadFaction(t));
@@ -813,8 +818,24 @@ Object.assign(Game, {
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },
+  openCultContact() {
+    const s = this.state;
+    if (s.cultContact || this.corruption() < 30) return;
+    s.cultContact = true;
+    const text = '추종 세력의 전령이 길드를 찾아왔습니다. 남몰래 맡길 일이 있다고 합니다.';
+    this.log(text, 'world');
+    s.pendingReports.push({ special: 'news', title: '추종 세력과 접촉', factions: [], text });
+  },
+  cultQuestEligible(c) {
+    const s = this.state;
+    if (this.corruption() < 30 || !s.cultContact) return false;
+    if (c.cultQuest === 'starvault') return !!this.sealByKey('starvault') && !s.seals?.starvault && !this.storyDone('archmagus', 1);
+    const h = c.target, cap = CAPITALS[h];
+    return c.cultQuest === 'rebellion' && !!WORLD.rules.rebellion?.leaders[h] && !this.isDestroyed(h) && !s.calamity &&
+      !s.rebellions?.[h] && this.owner(cap) === h && ADJACENCY[cap].some((p) => this.owner(p) === h);
+  },
+
   // 별의 서고 (지키는 세력 없음): 「몰림」으로는 깨지지 않고 악의 길에서 플레이어가 고른 파괴 공작으로만 깨진다.
-  // TODO(M9 악의 길): 그 파괴 공작 의뢰가 성공하면 this.sabotageSeal('starvault') — 재해가 없고 큰 재앙이 깨어 있지 않을 때 재해, 아니면 공명
   sabotageSeal(key) {
     const seal = this.sealByKey(key);
     if (!seal || seal.keepers.length) return false;
@@ -946,7 +967,6 @@ Object.assign(Game, {
     return !!rb && !rb.end && (attacker === rb.cult || this.atWar(attacker, o));
   },
   // 반란의 단 하나의 입구. cause: 'world' (세계 흐름) | 'guild' (악의 길 「봉기 지원」, M9). 패권마다 게임당 한 번. 반란 기록 또는 null
-  // TODO(M9 악의 길): 타락 30 이상으로 추종 세력과 접촉한 길드의 「봉기 지원」 의뢰가 성공하면 this.triggerRebellion(h, 'guild', 임무 난수열)
   triggerRebellion(h, cause = 'world', r = Math.random) {
     const s = this.state, RR = WORLD.rules.rebellion;
     if (!RR || !RR.leaders[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h) || s.calamity) return null;
@@ -2054,7 +2074,6 @@ Object.assign(Game, {
     });
   },
   // 길드와 적대인가: 평판 hostileAt(-30) 이하, 또는 「배신자 길드」 표시 (타이 브레이커 영웅을 이김 — s.traitor[f], M6).
-  // TODO(M9 악의 길): 서약 뒤 재앙 전이면 어느 세력이든 적대 (서약이 드러나 전면전)
   guildHostile(f) {
     const s = this.state;
     return this.standing(f) <= WORLD.rules.conquest.hostileAt || !!(s.traitor && s.traitor[f]);

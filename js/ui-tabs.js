@@ -1400,6 +1400,11 @@
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '세력' }),
       el('span', { class: 'muted small', text: `평판이 높을수록 혜택이 커지지만 쉽게 깎이고, 깊이 떨어진 평판은 잘 오르지 않습니다. 길드 명성 보정: ${Game.fameShield() === 1 ? '없음' : `평판 하락 -${Math.round((1 - Game.fameShield()) * 100)}%`}` })));
+    const corruption = Game.corruption();
+    if (corruption > 0) {
+      root.append(el('p', { class: 'small muted corruption-status',
+        text: `타락 ${corruption}/100 · 추종 세력 ${s.cultContact ? '접촉' : '미접촉'}` }));
+    }
     root.append(calamityPanel());
     if (s.wars.length) {
       root.append(el('h3', { class: 'group-title', text: '진행 중인 전쟁' }));
