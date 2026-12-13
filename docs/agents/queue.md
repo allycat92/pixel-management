@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C42-m9-corruption-and-cult-quests` | REVIEW | 타락·추종 세력 접촉·악의 의뢰 2종. 후보 `00f50ecb`, 초안 PR #8 |
 | Codex | `C41-battle-message-clarity` | REVIEW | 대장 쓰러짐 피아 표시·D5 패주 문구. 후보 `0b38259c`, 초안 PR #7 |
 | Codex | `C40-c38-report-regression` | REVIEW | C38 결과 표시 회귀 검사. 후보 `9bbd852c` (`agent/codex-c40`) |
 | Codex | `C39-first-battle-morale-help` | REVIEW | 첫 대장 도움말과 첫 기호 전투에서 사기·의욕을 구분. 후보 `ddff4c47`, 초안 PR #6 |

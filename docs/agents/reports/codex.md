@@ -672,3 +672,9 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C42-m9-corruption-and-cult-quests — STARTED
 
 - 요청 blob `8e487fba523947afa969c7ea884c653f2863e275`, 인계 `51192599`에서 착수.
+
+## C42-m9-corruption-and-cult-quests — REVIEW
+
+- 요청 blob `8e487fba523947afa969c7ea884c653f2863e275`, 기준 `64f408d9`, 후보 `00f50ecbbad521480f01413945d9c5645c9cab7c`. 타락·접촉 선택 필드, 조건부 게시 두 종, 세력 탭 표시를 추가했다. 이번 단계의 최초 타락 입구는 요청서가 허용한 `M9_KNOBS.corruption` 시험 노브로 두었다. 일반 화면에서 타락을 처음 얻는 선택지는 없다. [초안 PR #8](https://github.com/allycat92/pixel-management/pull/8)
+- 격리 Chrome에서 신규·옛 저장 타락 0의 카드·UI 없음, 29 차단, 30에서 카드 두 장과 최초 소식 한 번, 타락·접촉 저장 왕복을 확인했다. 굴림 모드 실제 파견·귀환 경로에 성공 확률 1을 주입해 봉기 `cause: 'guild'`, 별의 그림자 `scourge_star` 및 큰 재앙 활성 시 공명, 두 의뢰 성공 시 30→36을 확인했다. 에우리아 2장 완료 상태에서 서고 의뢰는 내려갔다. 브라우저 예외 0. 성공 경로 검증은 통제 굴림이며 전투 모드 악의 의뢰를 끝까지 플레이하지 않았다.
+- 변경 JS 4개 문법 검사 통과. `node tools/sim/morale_test.js --bot` 366/366, `node tools/sim/battle.js 100` 400건 판정 불일치 0. 선한 길 `SIM_JSON=1 node tools/sim/bot.js 6 200`의 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
