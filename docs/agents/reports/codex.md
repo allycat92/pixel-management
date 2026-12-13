@@ -704,3 +704,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 최신 요청 blob `ebcec6121ccb8429fecdd224c37b24e76c2e7d41`, 후보 `fd1289d3d70127b09d8201d4c661a7f8d4f8f187`. 총괄 확정대로 거래를 7일에 한 번으로 제한하고 확인창에 주기를 적었다. [초안 PR #9](https://github.com/allycat92/pixel-management/pull/9)
 - Chrome 390px 실제 메뉴에서 1·8·15·22·29·36일 거래, 중간 1~6일 차단, 타락 0→60, 서약 거절·재제안·복원, 적대와 마물 원군 편성 재확인. 브라우저 예외 0. 보급 의뢰 귀환 화면은 미확인.
 - JS 문법 검사, 사기 회귀 366/366, 전투 판정 400건 불일치 0, 선한 길 굴림 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+
+## C44-m9-light-faction-and-evil-endings — STARTED
+
+- 요청 blob `6c48ddd5a932bf172dfe88d1ee07882b7399562d`, 인계 `be790b23`, 요청서 지정 기준 `54267d8f`. 2026-12-13 22:13 KST Codex 예약에서 착수.
