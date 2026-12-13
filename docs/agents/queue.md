@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| GPT | `Q135-c44-m9-stage3-qa` | **REVIEW — PASS, 후보 `1d56d5e5`** | 두 폭 수도 공략 편성과 두 엔딩 저장·초기화 확인; C43 주 1회 통합 재확인 (`reports/gpt-qa.md`) |
 | GPT | `Q134-c43-m9-stage2-qa` | **REVIEW — FIX, 후보 `fd1289d3`** | 390 서약 거절 글자 잘림 및 보급 전투 양 진영 마물 군단 표시; 두 폭 귀환 완료 (`reports/gpt-qa.md`) |
 | GPT | `Q133-c42-m9-stage1-qa` | **REVIEW — PASS, 후보 `00f50ecb`** | 전투 모드 2건 승리, 타락 30→36→42 및 봉기·별의 그림자 확인; 390/1280 경계·구형 저장 (`reports/gpt-qa.md`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
