@@ -24,6 +24,7 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Codex | `C39-first-battle-morale-help` | **REVIEW — PR #6 `ddff4c4`** | 첫 대장 도움말·첫 기호 전투 사기/의욕 설명 후보. 독립 화면 검수 대기 (`tasks/C39-first-battle-morale-help.md`) |
+| Codex | `C40-c38-report-regression` | **READY** | C38 승계 표시의 순서·시각·옛 저장 회귀 검사 고정 (`tasks/C40-c38-report-regression.md`) |
 | Antigravity | `A18-battle-message-clarity` | **READY** | Gemini: 첫 전투 소식의 피아 표시, 패주·후퇴 문구 독립 검수 (`tasks/A18-battle-message-clarity.md`) |
 | Antigravity | `A19-c39-help-review` | **READY** | A18 다음: PR #6 첫 전투 안내 독립 화면 검수 (`tasks/A19-c39-help-review.md`) |
 | Codex | `C38-succession-result` | **REVIEW — 독립 검수 PASS, 게임 반영 대기** | 후보 `e08cdb3e`, Codex `2cc9416`, Gemini `c5c6484`; 390/1280 순서·줄바꿈·옛 저장 통과 (`tasks/C38-succession-result.md`) |
