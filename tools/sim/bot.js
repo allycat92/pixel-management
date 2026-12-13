@@ -5,6 +5,7 @@
 //                  Game.devWorld = 2 로 에르덴을 돌린다. 세계 2 가 없던 체크아웃은 오류)
 //   SIM_SEED=1 (기본) — 판마다 seed+i 로 Math.random 을 고정해 재현 가능하게 돌린다.
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
+//   SIM_OATH=1 — 주마다 어둠의 거래, 첫 재앙에 서약, 추종 의뢰 우선. 결과에 타락 도달일과 서약 기록을 덧붙인다.
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
 //   새 게임은 늘 대륙 에르덴 (89 영지, js/worlds/v2.js). 옛 대륙(세계 1)은 2026-12-02 에 없앴다. SIM_WORLD=2 (opts.world 2)는
@@ -102,6 +103,8 @@ function makeScript(extra = [], prelude = '') {
 let SCRIPT = null;
 // 기본 봇은 게임과 똑같이 그림자 전투까지 돌린다 (battle.js 는 그림 없이도 읽힌다): 그림자가 게임의 난수·상태를 건드리지 않는지 md5 로 지킨다.
 const SHADOW = HAS_STATS && process.env.SIM_SHADOW === '1';
+const OATH = process.env.SIM_OATH === '1';
+const CULT_QUESTS = new Set(['oathCapital', 'oath', 'rebellion', 'starvault']);
 // 결과를 정하는 방식: 'roll' (기본) | 'battle' (--resolve battle 또는 SIM_RESOLVE=battle)
 const argResolve = process.argv.indexOf('--resolve');
 const RESOLVE = (argResolve > 0 ? process.argv[argResolve + 1] : process.env.SIM_RESOLVE) === 'battle' && HAS_STATS ? 'battle' : 'roll';
@@ -469,6 +472,8 @@ function run(seed, days, mode, opts = {}) {
   const M = Object.create(Math);
   M.random = rnd;
   const ctx = { localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} }, console, Math: M };
+  const oathSt = OATH ? { day30: null, day60: null, trades: [], departures: {}, errors: 0 } : null;
+  if (oathSt) ctx.console = { ...console, error: (...args) => { oathSt.errors++; console.error(...args); } };
   vm.createContext(ctx);
   const battle = (opts.resolve || RESOLVE) === 'battle';
   const knobbed = opts.knobs && Object.keys(opts.knobs).length ? makeScript(battle || SHADOW ? ['battle.js'] : [], `var STAT_KNOBS = ${JSON.stringify(opts.knobs)};`) : null;
@@ -495,6 +500,11 @@ function run(seed, days, mode, opts = {}) {
   G.state.pendingReports = [];
   G.chooseStarter(ctx.STARTER_CAPTAINS[Math.floor(rnd() * 3)]);
   const s = G.state;
+  const markCorruption = () => {
+    const n = G.corruption();
+    if (n >= 30) oathSt.day30 ??= s.day;
+    if (n >= 60) oathSt.day60 ??= s.day;
+  };
   // 스카우팅 판 봇 (s.scoutRule 판만 쓰고, JSON 의 scout 도 그 판에만)
   const scoutMode = opts.scoutBot || SCOUT_BOT;
   if (!SCOUT_BOTS.includes(scoutMode)) throw new Error(`unknown scoutBot: ${scoutMode} (${SCOUT_BOTS.join(', ')})`);
@@ -531,6 +541,10 @@ function run(seed, days, mode, opts = {}) {
   for (let d = 0; d < days; d++) {
     if (s.over) break;
     if (opts.onDay) opts.onDay(G, ctx);   // 시험 장치 (tools/sim/endings.js): 봇이 움직이기 전에 세계를 손본다
+    if (oathSt) {
+      if (G.canDarkTrade() && G.darkTrade()) oathSt.trades.push(s.day);
+      markCorruption();
+    }
     sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
     // 후반 성장 개편 판(s.paceRule)만 켜는 봇 고침 둘 (docs/plans/2026-12-04_late_growth_top_tier.md §5). 끈 판은 옛 규칙 그대로 (md5 불변)
@@ -641,8 +655,9 @@ function run(seed, days, mode, opts = {}) {
     const trialPrio = !!(G.capTrialOn && G.capTrialOn()) && process.env.SIM_CAPTRIAL_PRIO !== '0', trialHit = new Map();
     const trialOf = (c) => { if (!trialHit.has(c)) trialHit.set(c, G.capTrialHit(c).length ? 5e5 : 0); return trialHit.get(c); };
     const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : trialPrio ? trialOf(c) : 0);
+    const cultPriority = (c) => oathSt && CULT_QUESTS.has(c.cultQuest) && G.cultQuestEligible(c) ? 1 : 0;
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
-    const cs = s.contracts.slice().sort((a, b) => special(b) + b.reward - special(a) - a.reward);
+    const cs = s.contracts.slice().sort((a, b) => cultPriority(b) - cultPriority(a) || special(b) + b.reward - special(a) - a.reward);
     // 최종 결전 사천왕 (paceRule 4, 전투 모드): 직속 용병단 넷이 다 함께 나서면 우세 이상이면, 다른 의뢰는 멈추고 쉬며 넷을 모은다 (옛 판에는 c.kings 가 없다)
     let kingsHold = false;
     const kq = battle && s.contracts.find((q) => q.kings);
@@ -653,7 +668,8 @@ function run(seed, days, mode, opts = {}) {
     }
     for (const c of cs) {
       if (!s.contracts.includes(c)) continue;
-      if (kingsHold && !c.kings) continue;
+      const cult = cultPriority(c);
+      if (kingsHold && !c.kings && !cult) continue;
       if (mode === 'monster' && c.cat !== 'monster') continue;
       if (policy && !policy(c, G)) continue;
       // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
@@ -686,7 +702,7 @@ function run(seed, days, mode, opts = {}) {
         if (opts.onBattleOffer) opts.onBattleOffer(c, units, spec, est, G, ctx);
         takenR = est.R;
         if (!seenOffer.has(c.id)) { seenOffer.add(c.id); bs.offered[band]++; }
-        take = band >= 3 || (band === 2 && rnd() < 0.34);
+        take = band >= 3 || (!cult && band === 2 && rnd() < 0.34);
         // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — rules.darkness.at 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
         const doom = s.calamity && G.provincesOf(s.calamity).length >= G.darknessAt() - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
@@ -701,6 +717,7 @@ function run(seed, days, mode, opts = {}) {
         const before = s.missions.length;
         G.dispatch(c.id, units);
         if (s.missions.length > before) {
+          if (cult) oathSt.departures[c.cultQuest] = (oathSt.departures[c.cultQuest] || 0) + 1;
           chances.push(battle ? takenR : ch);
           units.forEach((u) => groupSizes.push(u.memberIds ? u.memberIds.length : G.company(u.companyId).size));
           if (c.final) { finalTries++; finalChance += battle ? takenR : ch; }
@@ -710,7 +727,15 @@ function run(seed, days, mode, opts = {}) {
       }
     }
     G.nextDay();
+    if (oathSt) markCorruption();
     s.pendingReports.forEach((r) => {
+      if (oathSt && r.special === 'cultOath' && !s.reportSlot && !s.oath && !s.over) {
+        const seal = G.oathSeals()[0];
+        if (seal) {
+          s.reportSlot = { item: r };
+          try { G.answerOath(seal.holds); } finally { s.reportSlot = null; }
+        }
+      }
       if (r.special === 'dialog' && r.choice) G.applyChoice(r.choice.hero, r.choice.ch, coin());
       // 세계 2 봉인의 속삭임: 꺾은 영웅의 갈래를 무작위로 (처치·포로·영입 — 배신자 갈래들이 고루 돌게). 세계 1 에는 이 보고서가 없다
       if (r.special === 'tbChoice') { const br = G.tbBranches(r.hero); G.tiebreakReward(r.hero, br[Math.floor(rnd() * br.length)]); }   // 고를 때의 갈래 (맞수가 합류했으면 영입 없음)
@@ -799,6 +824,7 @@ function run(seed, days, mode, opts = {}) {
     ...(BOSS_KNOBS ? { bossSeen: s.bossSeen || {}, bossDead: s.bossDefeated, dead: FACTION_KEYS_OF(G).filter((f) => G.isDestroyed(f)).length } : {}),
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
+    ...(oathSt ? { oath: { ...oathSt, day: s.oath?.day ?? null, calamity: s.oath?.calamity ?? null, leader: s.oath?.leader ?? null } } : {}),
     ...(bs ? { battle: bs } : {}),
     w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
@@ -986,6 +1012,19 @@ function summarize(res, days) {
     ['calamity defeated (avg day)', `${res.filter((r) => r.calDefeated).length} (${Math.round(avg((r) => r.calDefDay) * N / Math.max(1, res.filter((r) => r.calDefeated).length))})`],
     ['dark age (game over)', res.filter((r) => r.over === 'darkness').length],
   ];
+  if (res.every((r) => r.oath)) {
+    const sorted = (values) => values.filter((n) => n != null).sort((a, b) => a - b);
+    const median = (values) => (values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2 : '-');
+    const reached = (key) => { const values = sorted(res.map((r) => r.oath[key])); return `${median(values)} (n=${values.length})`; };
+    const victories = sorted(res.filter((r) => r.over === 'dark_victory').map((r) => r.day));
+    const sworn = res.filter((r) => r.oath.day != null).length;
+    rows.push(
+      ['oath: corruption 30 / 60 (median day)', `${reached('day30')} / ${reached('day60')}`],
+      ['oath: sworn', `${sworn}/${N}`],
+      ['oath: dark victory day (min / median / max)', victories.length ? `${victories[0]} / ${median(victories)} / ${victories.at(-1)}` : '-'],
+      ['oath: fallen / logged JavaScript errors (total)', `${res.reduce((n, r) => n + r.fallen, 0)} / ${res.reduce((n, r) => n + r.oath.errors, 0)}`],
+    );
+  }
   if (res.every((r) => r.w2)) rows.push(...w2Rows(res, days));
   if (res.every((r) => r.battle)) {
     // 전투 모드 표: 판들을 합친 값
