@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Antigravity | `LEAD-GEMINI` | REVIEW | 총괄 인계 수락 완료(`## LEAD-GEMINI — ACK`, `4eb43b1d` 확인, A20 `18710253` PASS·C41 `fba6495c` STARTED 확인, 병합·배포·권한 변경 없음) |
 | Antigravity | `A20-c40-regression-review` | REVIEW | C40 후보 `9bbd852c` 독립 확인 완료 — **PASS**(실제 `missionReport` 경로·기본 170/170·`--bot` 366/366·LF/CRLF·순서/구형저장 변이 실패 검출 확인, 한계 명시, `reports/antigravity.md` `## A20-c40-regression-review — REVIEW`) |
 | Antigravity | `A19-c39-help-review` | DONE | PR #6 후보 `ddff4c47` 독립 390/1280 실화면 검수 완료 — **PASS**(첫 대장 도움말·첫 기호 전투 기호 설명·어절 줄바꿈·접기/펼치기·포커스·예외 0 확인, `reports/antigravity.md` `## A19-c39-help-review — REVIEW`) |
 | Antigravity | `A18-battle-message-clarity` | REVIEW | 기준 `2a35a85f` 독립 390px 검수 완료(D3 첫 전투 `#11` 피아 표기·D5 패주 `#13` 시드 `675171009` 용어 일치, 390px 캡처 2장·사건당 짧은 문구 1개씩 제안, `reports/antigravity.md` `## A18-battle-message-clarity — REVIEW`) |

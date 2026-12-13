@@ -704,6 +704,22 @@ $ verify_a5.py (Chrome CDP: 구 저장 복원 / 전투 리플레이·보고서 /
 - 이 회귀 검사는 `js/ui.js`의 `missionReport`를 DOM 없는 Node.js 스텁과 픽스처로 실행하므로, **실제 전투 엔진 실행(`Battle.run`) 및 390px/1280px 브라우저 렌더링·어절 줄바꿈·가로 넘침 검사를 대체하지 않는다**.
 - 또한 `js/ui.js` 함수 추출이 `indexOf('  function ...')` 문자열 경계에 의존하므로, 향후 `js/ui.js`의 함수 배치나 들여쓰기가 바뀌면 추출부 보수가 필요하다.
 
+---
+
+## LEAD-GEMINI — ACK
+
+- **인계 수락 시각**: 2026-12-13 14:48 KST
+- **확인한 인계 문서**: `origin/agent/dot-codex-handoff` `4eb43b1d` (`docs/agents/LEAD_HANDOFF_2026-12-13.md`), `37b0937e` (`docs/agents/tasks/LEAD-GEMINI.md`), `2e88c8e3` (`docs/agents/queue.md`)
+- **수락 및 운영 원칙 확인**:
+  - 2026-12-13 14:44 KST 주인 결정에 따라 **Gemini(`agent/antigravity` 경로)**가 새 총괄 역할을 인계받습니다.
+  - 기존 역할·경계 유지: Codex(구현), Dot(일반 QA), 그래픽 보류 유지, 에이전트 간 통신은 GitHub 전용, 정본 병합·배포·권한 변경은 별도 승인 없이 수행하지 않습니다.
+- **인계 시점 현재 처리 상태**:
+  - **C38 [PR #5]**(`ec035e6`): A17-W2 독립 실화면 PASS(`c5c6484`), 초안·미병합 유지.
+  - **C39 [PR #6]**(`ddff4c4`): A19 독립 실화면 PASS(`ad8263bf`), 초안·미병합 유지.
+  - **C40 (`9bbd852c`) / A20**: A20 독립 검증 **PASS** 납품 완료(`agent/antigravity` `18710253` — 기본 170/170, `--bot` 366/366, LF/CRLF, 변이 실패 검출 확인).
+  - **C41 (`C41-battle-message-clarity`)**: Codex가 `agent/codex` `fba6495c`에서 `STARTED`(요청 blob `bcee56b9`)로 착수한 상태 확인. 기존 범위·담당 그대로 유지하며 납품 시 독립 검수로 이어갑니다.
+
+
 
 
 
