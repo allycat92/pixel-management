@@ -25,20 +25,20 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q137-c47-m9-pacing-qa` | **READY** | Dot 일반 QA: C47(`dd3d0254`, PR #13) 보급 3승+89일 수도 공략 해금·390/1280 준비 문구·구형 저장 호환 차분 검증 (`tasks/Q137-c47-m9-pacing-qa.md`) |
-| Codex | `C47-m9-pacing-and-oath-buildup` | **REVIEW — PR #13 `dd3d0254`, 총괄 코드 검수 통과 · Q137 QA 대기** | 보급 3승·서약 후 89일 해금: 24판 22승, **서약 후 중앙 93일(최소 89·최대 107)**, md5 일치, 충돌 0 (`tasks/C47-m9-pacing-and-oath-buildup.md`) |
+| GPT | `Q137-c47-m9-pacing-qa` | **DONE — 게임 반영 `b2e00434` (주인 통과 기준 충족)** | Dot 일반 QA `21a54d2b`: 새 판 3승+89일·단일 조건 차단·390/1280·독립 봇 4/4(서약 후 89–93일)·MD5 통과 (유일 FIX는 미병합 C46 개발 저장 카드 잔존, 출격 차단·실유저 영향 없음) (`tasks/Q137-c47-m9-pacing-qa.md`) |
+| Codex | `C47-m9-pacing-and-oath-buildup` | **DONE — 게임 반영 `b2e00434` (PR #13)** | M9 최종 통합(C42–C47): 보급 3승·서약 후 89일 해금, 24판 22승 서약 후 중앙 93일(최소 89·최대 107), 병합 후 검증 `morale_test --bot` 366/366·`battle.js 100` 400건 불일치 0·MD5 일치 (`tasks/C47-m9-pacing-and-oath-buildup.md`) |
 | GPT | `Q136-c46-m9-integrated-qa` | **DONE — PASS `ddd265a8`** | Dot 일반 QA: M9 통합 후보 `fe4dd8e0`(PR #12) 390/1280 서약 모달·보급전 적 성광 교단·자가 토벌 차단·통합 승리/초기화·선한 길 회귀 모두 통과 (`tasks/Q136-c46-m9-integrated-qa.md`) |
-| Codex | `C46-m9-fix-q134-and-self-slay` | **REVIEW — PR #12 `fe4dd8e0`, Q136 PASS `ddd265a8` · 병합 승인 대기** | M9 통합 최종 후보(C42+C43+C44+C45+C46): 24판 어둠의 승리 24/24(중앙 92일)·자가 토벌 0·md5 일치·충돌 0 (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
-| Codex | `C45-m9-oath-bot-sim-and-pack` | **DONE — PR #11 `4d5af175`, C46으로 결함 수정 이어감** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 완료(어둠의 승리 10/24 중앙 75.5일 · 빛의 귀환 13/24는 자가 토벌 결함 → C46) (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
-| GPT | `Q134-c43-m9-stage2-qa` | **DONE — FIX `2f177e99` (→ C46)** | Dot 일반 QA: 390 서약 모달 잘림 + 보급 지원 적 세력 오지정 2건 발견 → C46으로 배정 (`tasks/Q134-c43-m9-stage2-qa.md`) |
+| Codex | `C46-m9-fix-q134-and-self-slay` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | Q134 2건·자가 토벌 차단 (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
+| Codex | `C45-m9-oath-bot-sim-and-pack` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
+| GPT | `Q134-c43-m9-stage2-qa` | **DONE — FIX `2f177e99` (→ C46 해결)** | Dot 일반 QA: 390 서약 모달 잘림 + 보급 지원 적 세력 오지정 2건 발견 → C46 해결 (`tasks/Q134-c43-m9-stage2-qa.md`) |
 | GPT | `Q135-c44-m9-stage3-qa` | **DONE — PASS `2f177e99`** | Dot 일반 QA: PR #10 C44(`1d56d5e5`) 빛의 연합 맹주·수도 공략·승/패 엔딩 390/1280·초기화 통과 (`tasks/Q135-c44-m9-stage3-qa.md`) |
-| Codex | `C44-m9-light-faction-and-evil-endings` | **REVIEW — PR #10 `1d56d5e5`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 3단계 납품(빛의 연합 맹주·수도 공략·어둠의 승리/빛의 귀환 엔딩, md5 일치); Q135 QA 대기 (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
+| Codex | `C44-m9-light-faction-and-evil-endings` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 3단계(빛의 연합 맹주·수도 공략·어둠의 승리/빛의 귀환 엔딩) (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
 | GPT | `Q133-c42-m9-stage1-qa` | **DONE — PASS `120e591e`** | Dot 일반 QA: PR #8 C42(`00f50ecb`) 전투 모드 2종 귀환·390/1280 경계·옛 저장·에우리아 차단 통과 (`tasks/Q133-c42-m9-stage1-qa.md`) |
-| Codex | `C43-m9-oath-and-calamity-choice` | **REVIEW — PR #9 `fd1289d3`, 총괄 코드 검수 통과 · Dot QA 대기** | M9 악의 길 2단계(주 1회 거래·서약·재앙 선택·마물 지원군, md5 일치); Q134 QA 대기 (`tasks/C43-m9-oath-and-calamity-choice.md`) |
-| Codex | `C42-m9-corruption-and-cult-quests` | **REVIEW — PR #8 `00f50ecb`, Q133 PASS `120e591e` · 병합 준비** | M9 악의 길 1단계 전투 모드 QA까지 통과; 게임 반영 대기 (`tasks/C42-m9-corruption-and-cult-quests.md`) |
+| Codex | `C43-m9-oath-and-calamity-choice` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 2단계(주 1회 거래·서약·재앙 선택·마물 지원군) (`tasks/C43-m9-oath-and-calamity-choice.md`) |
+| Codex | `C42-m9-corruption-and-cult-quests` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 1단계(타락도·봉기 지원·별의 서고 파괴 공작) (`tasks/C42-m9-corruption-and-cult-quests.md`) |
 | Antigravity | `A21-c41-message-review` | **DONE — PASS `8664da70`** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 통과 (`tasks/A21-c41-message-review.md`) |
 | Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
-| Codex | `C41-battle-message-clarity` | **REVIEW — PR #7 `0b38259c`, A21 PASS `8664da70` · 병합 대기** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; 독립 검수 통과 (`tasks/C41-battle-message-clarity.md`) |
+| Codex | `C41-battle-message-clarity` | **DONE — 게임 반영 `b2e00434` (PR #7)** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; A21 PASS 후 병합 완료 (`tasks/C41-battle-message-clarity.md`) |
 | Codex | `C39-first-battle-morale-help` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ddff4c4`, Gemini `ad8263b` PASS; C38·C40과 합쳐 `morale_test --bot` 366/366·`battle.js 100` 불일치 0 통과 (`tasks/C39-first-battle-morale-help.md`) |
 | Codex | `C40-c38-report-regression` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `9bbd852c`, Gemini A20 `18710253` PASS; 게임 브랜치 반영 완료 (`tasks/C40-c38-report-regression.md`) |
 | Antigravity | `A18-battle-message-clarity` | **DONE — `ad8263b`** | 피아·패주 문구 혼동 재현, C41로 후속 (`tasks/A18-battle-message-clarity.md`) |
