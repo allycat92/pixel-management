@@ -4289,7 +4289,14 @@ const Battle = (() => {
       report.replayUlts = found.res.ults || [];
       if (report.mr) report.replayMor = mr && found.res.mor ? found.res.mor : false;   // MOR: 굴림 판의 까닭 줄·사기 전환점은 이 재생의 것 (js/ui.js missionReport). false = 맞는 사기 재생 없음 (예전 보기)
     }
-    const newsText = (e) => labelNews(st, labels, e, captainNews(st, e));   // L21: 무리 이름은 현황판과 같은 보이는 이름
+    const newsText = (e) => {
+      const text = labelNews(st, labels, e, captainNews(st, e));   // L21: 무리 이름은 현황판과 같은 보이는 이름
+      const captain = /^(.+)의 대장이 쓰러졌다!$/.exec(text);
+      if (!captain || (e.side !== 0 && e.side !== 1)) return text;
+      const name = captain[1];
+      const side = /^(?:아군|적군|적)(?:\s|$)/.test(name) ? '' : e.side === 0 ? '아군 ' : '적 ';
+      return `${side}${name} 대장 쓰러짐!`;
+    };
     lastSt = st;   // 시험용: 화면에서 재생한 판의 기록을 판정과 맞춰 볼 수 있게 (Battle.last() → Battle.record)
 
     const cvs = document.createElement('canvas');
