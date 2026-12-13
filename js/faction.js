@@ -4,6 +4,7 @@
 const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // 패권국 수도: 길드가 낀 결전은 장악도가 이 값 이하일 때만 수도를 넘긴다 (그 위면 장악도만 이만큼 깎인다)
 const CAPITAL_FALL_AT = 40;
+const OATH_SUPPLY_NEED = 3, OATH_PREP_DAYS = 89;
 
 Object.assign(Game, {
   initWorld() {
@@ -852,7 +853,7 @@ Object.assign(Game, {
       return true;
     }
     if (!this.oathSeals().some((seal) => seal.holds === key)) return false;
-    s.oath = { calamity: key, day: s.day };
+    s.oath = { calamity: key, day: s.day, supply: 0 };
     delete s.oathOfferAfter;
     this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
     this.chooseOathLeader();
@@ -880,6 +881,13 @@ Object.assign(Game, {
     this.log(text, 'world');
     s.pendingReports.push({ special: 'news', title: '빛의 연합 결성', factions: [f], text });
   },
+  oathPreparation() {
+    const s = this.state, oath = s.oath;
+    if (!oath) return null;
+    const supply = oath.supply ?? 0;
+    const daysLeft = Math.max(0, oath.day + OATH_PREP_DAYS - s.day);
+    return { supply, need: OATH_SUPPLY_NEED, daysLeft, ready: supply >= OATH_SUPPLY_NEED && daysLeft === 0 };
+  },
   oathEndingCheck(capitalWon = false) {
     const s = this.state, oath = s.oath;
     if (!oath || s.over) return !!s.over;
@@ -889,6 +897,9 @@ Object.assign(Game, {
       s.won = false;
       this.endGame('light_return', { cal, f, vars });
     } else if (f && (capitalWon || this.isDestroyed(f))) {
+      // 맹주가 먼저 멸망해도 준비 기간은 거친다. 보급 상대까지 사라지면 기간만 채운다.
+      const prep = this.oathPreparation();
+      if (!prep.ready && (prep.daysLeft || this.oathEnemy())) return false;
       s.won = true;
       this.endGame('dark_victory', { cal, f, vars: { ...vars, f: FACTIONS[f].name } });
     }
@@ -901,7 +912,7 @@ Object.assign(Game, {
     if (c.cultQuest === 'oathCapital') {
       const oath = s.oath;
       return !!(oath?.leader && !s.over && c.target === oath.leader && c.issuer === oath.calamity &&
-        c.province === CAPITALS[oath.leader] && !this.isDestroyed(oath.leader) && !this.calamitySlain(oath.calamity));
+        c.province === CAPITALS[oath.leader] && !this.isDestroyed(oath.leader) && !this.calamitySlain(oath.calamity) && this.oathPreparation().ready);
     }
     if (this.corruption() < 30 || !s.cultContact) return false;
     if (c.cultQuest === 'oath') return !!(c.target && c.target === this.oathEnemy() &&

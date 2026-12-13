@@ -655,7 +655,13 @@ function run(seed, days, mode, opts = {}) {
     const trialPrio = !!(G.capTrialOn && G.capTrialOn()) && process.env.SIM_CAPTRIAL_PRIO !== '0', trialHit = new Map();
     const trialOf = (c) => { if (!trialHit.has(c)) trialHit.set(c, G.capTrialHit(c).length ? 5e5 : 0); return trialHit.get(c); };
     const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : trialPrio ? trialOf(c) : 0);
-    const cultPriority = (c) => oathSt && CULT_QUESTS.has(c.cultQuest) && G.cultQuestEligible(c) ? 1 : 0;
+    const oathPrep = oathSt && G.oathPreparation();
+    const cultPriority = (c) => {
+      if (!oathSt || !CULT_QUESTS.has(c.cultQuest) || !G.cultQuestEligible(c)) return 0;
+      if (c.cultQuest === 'oathCapital') return 2;
+      if (c.cultQuest === 'oath') return oathPrep.supply < oathPrep.need ? 2 : 0;
+      return 1;
+    };
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
     const cs = s.contracts.slice().sort((a, b) => cultPriority(b) - cultPriority(a) || special(b) + b.reward - special(a) - a.reward);
     // 최종 결전 사천왕 (paceRule 4, 전투 모드): 직속 용병단 넷이 다 함께 나서면 우세 이상이면, 다른 의뢰는 멈추고 쉬며 넷을 모은다 (옛 판에는 c.kings 가 없다)
@@ -717,7 +723,7 @@ function run(seed, days, mode, opts = {}) {
         const before = s.missions.length;
         G.dispatch(c.id, units);
         if (s.missions.length > before) {
-          if (cult) oathSt.departures[c.cultQuest] = (oathSt.departures[c.cultQuest] || 0) + 1;
+          if (oathSt && CULT_QUESTS.has(c.cultQuest)) oathSt.departures[c.cultQuest] = (oathSt.departures[c.cultQuest] || 0) + 1;
           chances.push(battle ? takenR : ch);
           units.forEach((u) => groupSizes.push(u.memberIds ? u.memberIds.length : G.company(u.companyId).size));
           if (c.final) { finalTries++; finalChance += battle ? takenR : ch; }
@@ -824,7 +830,7 @@ function run(seed, days, mode, opts = {}) {
     ...(BOSS_KNOBS ? { bossSeen: s.bossSeen || {}, bossDead: s.bossDefeated, dead: FACTION_KEYS_OF(G).filter((f) => G.isDestroyed(f)).length } : {}),
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
-    ...(oathSt ? { oath: { ...oathSt, day: s.oath?.day ?? null, calamity: s.oath?.calamity ?? null, leader: s.oath?.leader ?? null } } : {}),
+    ...(oathSt ? { oath: { ...oathSt, day: s.oath?.day ?? null, calamity: s.oath?.calamity ?? null, leader: s.oath?.leader ?? null, supply: s.oath?.supply ?? 0 } } : {}),
     ...(bs ? { battle: bs } : {}),
     w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
@@ -1016,12 +1022,15 @@ function summarize(res, days) {
     const sorted = (values) => values.filter((n) => n != null).sort((a, b) => a - b);
     const median = (values) => (values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2 : '-');
     const reached = (key) => { const values = sorted(res.map((r) => r.oath[key])); return `${median(values)} (n=${values.length})`; };
-    const victories = sorted(res.filter((r) => r.over === 'dark_victory').map((r) => r.day));
+    const victories = res.filter((r) => r.over === 'dark_victory');
+    const span = (values) => values.length ? `${values[0]} / ${median(values)} / ${values.at(-1)}` : '-';
     const sworn = res.filter((r) => r.oath.day != null).length;
     rows.push(
       ['oath: corruption 30 / 60 (median day)', `${reached('day30')} / ${reached('day60')}`],
       ['oath: sworn', `${sworn}/${N}`],
-      ['oath: dark victory day (min / median / max)', victories.length ? `${victories[0]} / ${median(victories)} / ${victories.at(-1)}` : '-'],
+      ['oath: dark victory game day (min / median / max)', span(sorted(victories.map((r) => r.day)))],
+      ['oath: days from oath to dark victory (min / median / max)', span(sorted(victories.map((r) => r.day - r.oath.day)))],
+      ['oath: supply wins (min / median / max)', span(sorted(res.map((r) => r.oath.supply)))],
       ['oath: fallen / logged JavaScript errors (total)', `${res.reduce((n, r) => n + r.fallen, 0)} / ${res.reduce((n, r) => n + r.oath.errors, 0)}`],
     );
   }
