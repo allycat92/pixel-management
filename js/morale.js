@@ -330,6 +330,10 @@ const Morale = (() => {
       // ☆ 지휘를 잇는 사람 (소식 줄 — 보이기만. 기호 보기는 그 사람에게 ☆ 를 그린다): 기사단 전법(오스윈 — 충격 0)이 먼저, 없으면 부관
       const nu = heir || aideU;
       if (nu) {
+        if (vs === 0) {
+          (S.successions ||= []).push({ s: vs, t: +st.t.toFixed(2), id: nu.id ?? null, name: nu.named || null,
+            role: heir ? 'skill' : aideU.aide === 2 ? 'acting' : 'aide' });
+        }
         const nm = nu.named ? `${nu.named}${josaOf(nu.named)}` : '';
         const who = `${vs === 1 ? '적 ' : ''}${heir ? nm || '단원이' : `부관${nm ? ` ${nm}` : '이'}`}`;
         // RALLY (주인 12-10): 우리 본대의 지휘를 이으면 RALLY[1]초 동안 우리 사기가 RALLY[0] 아래로 내려가지 않는다 (RALLY[2] 면 그 값까지 올림). 줄 꼬리에 그대로 적는다
@@ -589,7 +593,8 @@ const Morale = (() => {
       .map((x) => ({ t: x.t, s: x.s, d: x.d, c: x.c }));
     const wd = [];
     st.groups.forEach((g) => g.units.forEach((u) => wd.push(!u.alive ? '' : u.mcow ? 'c' : u.g.routed || u.fled ? (u.g.morder ? 'o' : 'r') : '')));
-    return { mr: 1, mor: S.P.slice(), m0: S.s.slice(), mlog, mkey: S.key.slice(0, 12), how: foeHow(st), wd, pool: S.pool.map((x) => (x ? 1 : 0)) };
+    return { mr: 1, mor: S.P.slice(), m0: S.s.slice(), mlog, mkey: S.key.slice(0, 12), how: foeHow(st), wd, pool: S.pool.map((x) => (x ? 1 : 0)),
+      ...(S.successions ? { successions: S.successions.slice() } : {}) };
   }
   // 머리띠 사기 막대 아래 글 (기호 보기·그림 보기가 같이 쓴다 — 보이기만). 글자로 읽히게: 「흔들림」「바닥…」「버텨 냄」「후퇴」「패주」 (색만으로 가르지 않는다, D38).
   // memo: 보기마다 하나 — 고비 글(바닥·버텨 냄·떠남)은 벽시계로 MEMO_MS 동안 붙잡는다. 4배속에서 0.5초 버팀은 실제 0.1초라 깜박임만으로는 읽히지 않는다 (재생 빠르기는 그대로).
