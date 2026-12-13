@@ -3800,7 +3800,7 @@ const UI = (() => {
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       !s.oath ? el('button', { class: 'btn guard', text: '어둠의 거래', disabled: Game.canDarkTrade() ? null : 'disabled',
-        onclick: () => confirmBox('오늘 어둠의 거래를 받아 금화 30을 얻고 타락을 10 올릴까요?', () => {
+        onclick: () => confirmBox('어둠의 거래로 금화 30을 받고 타락을 10 올릴까요? 거래는 7일에 한 번 할 수 있습니다.', () => {
           if (Game.darkTrade()) { closeModal(); render(); }
         }) }) : null,
       helpBlock(),

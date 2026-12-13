@@ -135,7 +135,7 @@ const Game = {
 
   canDarkTrade() {
     const s = this.state;
-    return !s.over && !s.oath && s.darkTradeDay !== s.day && this.corruption() < 100;
+    return !s.over && !s.oath && (s.darkTradeDay == null || s.day - s.darkTradeDay >= 7) && this.corruption() < 100;
   },
   darkTrade() {
     if (!this.canDarkTrade()) return false;
