@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C40-c38-report-regression` | REVIEW | C38 결과 표시 회귀 검사. 후보 `9bbd852c` (`agent/codex-c40`) |
 | Codex | `C39-first-battle-morale-help` | REVIEW | 첫 대장 도움말과 첫 기호 전투에서 사기·의욕을 구분. 후보 `ddff4c47`, 초안 PR #6 |
 | Codex | `C38-succession-result` | REVIEW | 실제 아군 지휘 승계를 저장된 전투 결과에 표시 (`tasks/C38-succession-result.md`, A17 FIX 후보 `e08cdb3e`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |

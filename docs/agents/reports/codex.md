@@ -651,3 +651,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C40-c38-report-regression — STARTED
 
 - 요청 blob `bae618f4453edd57b6eb98f8b1f379e5f49fe23c`, 인계 `9458d92c`에서 착수.
+
+## C40-c38-report-regression — REVIEW
+
+- 요청 blob `bae618f4453edd57b6eb98f8b1f379e5f49fe23c`. 검수 기준 `ec035e6`에서 `tools/sim/morale_test.js` 한 파일만 바꿨다. [후보 9bbd852c](https://github.com/allycat92/pixel-management/commit/9bbd852c6004204534ac2a859f88f2b8f381aa96)
+- 실제 `missionReport` 표시 경로에 D8·시드 2 픽스처를 넣어 D8 10.50 → 10.55 → 10.60 → 12.45초, 머리말·전환점 정밀도, 통제 6.50 → 6.55초, 시각 누락과 옛 기록의 표시 경계를 검사했다.
+- CRLF 체크아웃에서 `node --check tools/sim/morale_test.js` 통과, `node tools/sim/morale_test.js` 170/170, `node tools/sim/morale_test.js --bot` 366/366. UI 소스를 메모리에서 LF로 정규화한 동일 기본 검사도 170/170이다. `git diff --check` 통과.
+- D8 및 시드 2 전투를 이 픽스처로 재실행한 것은 아니다. DOM 없는 표시 검사이므로 브라우저 줄바꿈은 미확인이다.
