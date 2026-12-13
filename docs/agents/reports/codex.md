@@ -637,3 +637,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 
 - 정본 `2a35a85fcf3d27a063357060045603726e433cca`에서 별도 worktree를 만들고 검수된 두 코드 커밋만 적용했다. 제안 `ec035e6d5e416ec048e6c05f0788093aff82f28b`. 변경 파일 `css/style.css`, `js/morale.js`, `js/muster.js`, `js/ui.js`는 검수 후보 `e08cdb3e`와 일치. [초안 PR #5](https://github.com/allycat92/pixel-management/pull/5)
 - JS 문법 통과, 사기 361 통과(Windows CRLF를 검사기가 읽을 때만 LF로 정규화), 전투 판정 400건 불일치 0, 기본 봇 12판 구원. 구형 저장·무승계와 390/1280px 확인은 [Gemini A17-W2 검수](https://github.com/allycat92/pixel-management/blob/c5c648484ced1d64b1b83409d31aba31c66536e0/docs/agents/reports/antigravity.md#a17-w2--review). 통제 시드 2는 독립 검수에서 재실행하지 않았다.
+
+## C39-first-battle-morale-help — STARTED
+
+- 요청 blob `1af358d837b13aa57dfebd228c85687ad842f1c3`. 인계 `e178af45`에서 착수.
