@@ -222,14 +222,22 @@ Object.assign(Game, {
           return { look: lk, cls: lk.cls, rank, st: Stats.generic(lk.cls, sc.lv, rank, sc.k) };
         });
         if (oathCapital && i === groupsN - 1) {
-          const color = '#eee5bd';
+          const gate = s.heavenGate;
+          const color = gate ? '#f4efd8' : '#eee5bd';
+          const accent = gate ? '#f2d24b' : '#ad8531';
+          const heroes = gate?.form === 'heroes' ? ['lightbearer', 'saintknight', 'demonhunter']
+            .filter((key) => s.captains?.[key] && s.captains[key].status !== 'joined' && !this.capWasMember(key)).slice(0, 2) : [];
           const guard = us.map((u, j) => {
-            const cls = j % 2 === 0 ? 'warrior' : 'cleric';
-            return { ...u, cls, named: j ? '성광 수호대' : '천사', leader: j === 0,
-              look: { ...u.look, cls, adv: cls === 'warrior' ? 'paladin' : undefined, tint: { outfit: color, accent: '#ad8531' } },
+            const key = heroes[j], captain = key && CAPTAINS[key];
+            const cls = captain ? CAPTAIN_CLASSES[key].style : j % 2 === 0 ? 'warrior' : 'cleric';
+            const named = captain ? captain.name : gate ? (j === 0 && gate.form !== 'heroes' ? gate.leader : '천사 병사') : (j ? '성광 수호대' : '천사');
+            const look = captain ? { ...captain.look, cls, cap: key }
+              : { ...u.look, cls, adv: cls === 'warrior' ? 'paladin' : undefined, tint: { outfit: color, accent } };
+            return { ...u, cls, named, leader: j === 0, look,
               st: Stats.generic(cls, sc.lv, u.rank, sc.k) };
           });
-          groups.push({ side: 1, kind: 'foe', name: '빛의 진영 · 성광 수호대', color, units: guard });
+          const name = !gate ? '빛의 진영 · 성광 수호대' : gate.form === 'heroes' ? gate.name : `${gate.name} · ${gate.leader}`;
+          groups.push({ side: 1, kind: 'foe', name, color, units: guard });
         } else groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
       }
     }

@@ -1408,10 +1408,13 @@
       const supplies = `보급 지원 ${prep.supply}/${prep.need}${time}`;
       const progress = !s.oath.leader ? '대항 맹주가 정해지면 수도 공략을 준비할 수 있습니다.'
         : fallen ? `대항 맹주 멸망 · ${Game.oathEnemy() ? supplies : `준비 기간 ${prep.daysLeft}일 남음`}`
-          : prep.ready ? '빛의 연합 수도 공략 가능' : `수도 공략 준비: ${supplies}`;
+          : prep.ready ? `${Game.oathCapitalTitle()} 가능` : `수도 공략 준비: ${supplies}`;
       root.append(el('p', { class: 'small muted oath-status',
         text: `서약: ${FACTIONS[s.oath.calamity].name} · 되돌릴 수 없음${s.oath.leader ? ` · 대항 맹주: ${FACTIONS[s.oath.leader].name}` : ''}` }),
       el('p', { class: 'small oath-preparation', text: progress }));
+      const gate = s.heavenGate;
+      if (gate) root.append(el('p', { class: 'small heaven-gate-status',
+        text: `하늘의 문 개방 · 빛의 군세: ${gate.name} (${gate.leader})` }));
     }
     if (corruption > 0) {
       root.append(el('p', { class: 'small muted corruption-status',
