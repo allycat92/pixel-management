@@ -322,6 +322,15 @@ Object.assign(Game, {
       const seal = this.oathSeals().find((z) => z.holds === cal);
       post('oath', { province: seal.site, issuer: cal, title: '재앙 군세 보급 지원' });
     }
+    const leader = s.oath?.leader, capital = CAPITALS[leader];
+    if (!listed('oathCapital') && this.cultQuestEligible({ cultQuest: 'oathCapital', issuer: cal, target: leader, province: capital })) {
+      // 지원군 한 부대가 들어갈 자리를 남겨 두고, 일반 결전의 보수·부상 규칙을 쓴다.
+      const cp = { id: s.nextId++, attacker: cal, defender: leader, slots: 2, capital: true };
+      const c = this.campaignCard(cp, capital, 'attack', cal, leader, this.campaignLevel(capital));
+      c.cultQuest = 'oathCapital';
+      c.title = '빛의 연합 수도 공략';
+      s.contracts.unshift(c);
+    }
   },
 
   // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
@@ -1165,6 +1174,16 @@ Object.assign(Game, {
     const w = c.target ? this.war(c.issuer, c.target) : null;
     const scoreFor = (d) => { if (w) w.score += w.a === c.issuer ? d : -d; };
 
+    if (c.cultQuest === 'oathCapital') {
+      if (won && this.cultQuestEligible(c)) {
+        const p = c.province, from = this.owner(p);
+        if (this.transferProvince(p, c.issuer)) {
+          if (from !== c.issuer) report.notes.push(`${PROVINCES[p].name}: ${FACTIONS[from].name} → ${FACTIONS[c.issuer].name}`);
+          this.oathEndingCheck(true);
+        }
+      }
+      return;
+    }
     if (c.final) {
       if (won) this.defeatCalamity();
       return;

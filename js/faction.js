@@ -45,7 +45,7 @@ Object.assign(Game, {
   deadIssuer(c) {
     const i = c && c.issuer;
     // 접촉 의뢰는 반군이 땅에 나타나기 전에도 그 세력이 낸다.
-    if (c?.cultQuest === 'oath' && this.cultQuestEligible(c)) return false;
+    if ((c?.cultQuest === 'oath' || c?.cultQuest === 'oathCapital') && this.cultQuestEligible(c)) return false;
     if (c?.cultQuest && WORLD.cults[i] && !this.isDestroyed(i)) return false;
     return !!i && this.deadFaction(i);
   },
@@ -424,6 +424,7 @@ Object.assign(Game, {
     const lost = [taken.length ? `빌린 장비 회수: ${taken.join(', ')}` : null, elites ? `접수대의 정예 후보 ${elites}명 떠남` : null].filter(Boolean).join(' · ');
     if (lost) this.log(`${FACTIONS[f].name} 멸망 — ${lost}`, 'bad');
     s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text: lost ? `${text}\n${lost}` : text });
+    if (s.oath?.leader === f) this.oathEndingCheck();
     // 재앙은 멸망이 아니라 수호 세력의 「몰림」으로 봉인이 깨질 때 깨어난다 (cornerDaily → breakSeal)
   },
 
@@ -507,7 +508,7 @@ Object.assign(Game, {
     // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)
     const due = this.deferredSealBreaks()[0];
     const next = !!due && this.sealCanBreak(due.seal, due.h);
-    if (next) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
+    if (next || s.oath) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
     else this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
     const dropped = s.contracts.filter((c) => c.target === key).length; // 이 재앙을 상대로 한 것만 센다
     this.dropDeadTargets();
@@ -515,6 +516,7 @@ Object.assign(Game, {
     const cl = (s.calamityLog || []).filter((x) => x.key === key && !x.end).pop();
     if (cl) { cl.end = 'slain'; cl.endDay = s.day; }
     s.resonance = 0;   // 봉인 공명은 「지금 재앙」의 국력에만 붙는다: 다음 재앙(반란의 봉인 예외)이 물려받지 않는다
+    if (s.oath?.calamity === key) { this.oathEndingCheck(); return; }
     // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
     // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
     // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
@@ -526,7 +528,7 @@ Object.assign(Game, {
       this.breakSeal(due.seal, due.h);
       if (s.calamity) return;
     }
-    this.salvationEnding(key);
+    if (!s.oath) this.salvationEnding(key);
   },
 
   // ───────── 봉인·재해·패권 반란 (migration.md §5 Seals, M4; docs/plans/2026-12-01_jarls_and_hegemon_rebellion.md) ─────────
@@ -828,9 +830,11 @@ Object.assign(Game, {
     s.pendingReports.push({ special: 'news', title: '추종 세력과 접촉', factions: [], text });
   },
   oathSeals() {
+    return WORLD.seals.filter((seal) => seal.grade === 'great' && !this.calamitySlain(seal.holds));
+  },
+  calamitySlain(key) {
     const s = this.state;
-    return WORLD.seals.filter((seal) => seal.grade === 'great' && seal.holds !== s.calamityDefeated &&
-      !(s.calamityLog || []).some((r) => r.key === seal.holds && r.end === 'slain'));
+    return s.calamityDefeated === key || (s.calamityLog || []).some((r) => r.key === key && r.end === 'slain');
   },
   queueOath() {
     const s = this.state;
@@ -849,12 +853,47 @@ Object.assign(Game, {
     s.oath = { calamity: key, day: s.day };
     delete s.oathOfferAfter;
     this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
+    this.chooseOathLeader();
     this.cultBoard();
     return true;
   },
 
+  chooseOathLeader() {
+    const s = this.state, oath = s.oath;
+    if (!oath || oath.leader) return;
+    const candidates = this.aliveFactions().filter((f) => FACTIONS[f].hegemon && CAPITALS[f] &&
+      this.guildHostile(f) && this.provincesOf(f).length);
+    const f = ['church', 'crown'].find((key) => candidates.includes(key)) ||
+      candidates.sort((a, b) => this.strength(b) - this.strength(a))[0];
+    if (!f) return;
+    oath.leader = f;
+    const text = `${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 빛의 연합을 이끌고 길드에 맞섭니다.`;
+    this.log(text, 'world');
+    s.pendingReports.push({ special: 'news', title: '빛의 연합 결성', factions: [f], text });
+  },
+  oathEndingCheck(capitalWon = false) {
+    const s = this.state, oath = s.oath;
+    if (!oath || s.over) return !!s.over;
+    const { calamity: cal, leader: f } = oath;
+    const vars = { cal: FACTIONS[cal].name };
+    if (this.calamitySlain(cal)) {
+      s.won = false;
+      this.endGame('light_return', { cal, f, vars });
+    } else if (f && (capitalWon || this.isDestroyed(f))) {
+      s.won = true;
+      this.endGame('dark_victory', { cal, f, vars: { ...vars, f: FACTIONS[f].name } });
+    }
+    if (s.over) s.contracts = s.contracts.filter((c) => c.cultQuest !== 'oathCapital');
+    return !!s.over;
+  },
+
   cultQuestEligible(c) {
     const s = this.state;
+    if (c.cultQuest === 'oathCapital') {
+      const oath = s.oath;
+      return !!(oath?.leader && !s.over && c.target === oath.leader && c.issuer === oath.calamity &&
+        c.province === CAPITALS[oath.leader] && !this.isDestroyed(oath.leader) && !this.calamitySlain(oath.calamity));
+    }
     if (this.corruption() < 30 || !s.cultContact) return false;
     if (c.cultQuest === 'oath') return c.issuer === s.oath?.calamity && this.oathSeals().some((seal) => seal.holds === c.issuer);
     if (c.cultQuest === 'starvault') return !!this.sealByKey('starvault') && !s.seals?.starvault && !this.storyDone('archmagus', 1);
@@ -2130,6 +2169,10 @@ Object.assign(Game, {
   endingDaily() {
     const s = this.state, C = WORLD.rules.conquest;
     if (s.over) return true;
+    if (s.oath) {
+      this.chooseOathLeader();
+      return this.oathEndingCheck();
+    }
     const tw = s.totalWar;
     if (tw && !tw.end) {
       if (s.calamity) return false;   // 재앙과 싸우는 동안 전면전은 멈춰 있다 (riseCalamity)
@@ -2285,7 +2328,7 @@ Object.assign(Game, {
     if (br) lines.push(this.fillText(br.line, vars));
     if (S.standing && r.tier && S.standing[r.tier]) lines.push(this.fillText(S.standing[r.tier], vars));
     return { title: br ? `${S.title} — ${br.name}` : S.title, banner: S.banner, lines, foot: S.foot ? this.fillText(S.foot, vars) : '',
-      good: !['darkness', 'hegemony'].includes(r.key), cont: false };
+      good: !['darkness', 'hegemony', 'light_return'].includes(r.key), cont: false };
   },
 
   // ───────── 매일: 전선 압박, 결전 생성·자동 결판 ─────────
@@ -2343,7 +2386,7 @@ Object.assign(Game, {
           press(s.calamity, v, this.war(s.calamity, v));
         }
       }
-      if (this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
+      if (!s.oath && this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
         const C = FACTIONS[s.calamity];
         this.endGame('darkness', { cal: s.calamity, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(s.calamity).length } });
       }
@@ -2366,7 +2409,7 @@ Object.assign(Game, {
     // 아무도 맡지 않은 결전은 국력대로 결판
     const seen = new Set();
     s.contracts.filter((c) => c.campaign && c.expires < s.day).forEach((c) => {
-      if (c.campaign.twCap) return;   // 전면전 공략 보장 카드 (twCapitalCheck): 길드 몫의 의뢰라 내려가도 세력끼리 결판내지 않는다
+      if (c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
       if (seen.has(c.campaign.id)) return;
       seen.add(c.campaign.id);
       this.autoResolveCampaign(c.campaign, c.province);
