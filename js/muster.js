@@ -125,6 +125,8 @@ Object.assign(Game, {
     // 아군 지원 부대: 의뢰주 세력의 병사들 (진영 부대 수를 적과 맞춘다). 부대마다 제 시드를 쓴다.
     const groupsN = Math.min(MAX_GROUPS, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2);
     const ally = FACTIONS[c.issuer] && !FACTIONS[c.issuer].neutral ? c.issuer : null;
+    const oathCapital = c.cultQuest === 'oathCapital' && c.issuer === s.oath?.calamity && c.target === s.oath?.leader;
+    const oathSupport = c.cultQuest === 'oath' || oathCapital;
     const fill = Math.max(0, groupsN - groups.length);
     // 세계 2 명소의 원군 (답 30, js/faction.js lmReinforce): 의뢰주가 같은 지역에 쥔 명소의 부대가 첫 지원 부대 자리에 선다 —
     // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배
@@ -136,7 +138,7 @@ Object.assign(Game, {
       const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
       const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
-        if (c.cultQuest === 'oath') {
+        if (oathSupport) {
           const mon = FACTIONS[f].monsters[(base + j) % FACTIONS[f].monsters.length];
           const def = ENEMIES[mon] || {}, arch = def.arch || 'grunt', rank = j === 0 ? 'leader' : 'minion';
           const u = { mon, arch, rank, scale: def.big ? 2 : 1, bigMon: !!def.big, st: Stats.enemy(arch, sc.lv, rank, k) };
@@ -146,7 +148,7 @@ Object.assign(Game, {
         const lk = factionSoldierLook(f, base + j);
         return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
       });
-      const g = { side: 0, kind: 'support', name: lr ? `${lr.unit} (${lr.name})` : ally ? (c.cultQuest === 'oath' ? `${FACTIONS[f].name} 지원군` : `${FACTIONS[f].short} ${FACTIONS[f].unitName}`) : '마을 자경단', color: FACTIONS[f].color, units: us };
+      const g = { side: 0, kind: 'support', name: oathSupport ? `${FACTIONS[f].name} 지원군` : lr ? `${lr.unit} (${lr.name})` : ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us };
       if (lr) g.landmark = lr.lm;
       groups.push(g);
     }
@@ -219,7 +221,16 @@ Object.assign(Game, {
           const lk = factionSoldierLook(f, base + j), rank = j === 0 ? 'leader' : 'minion';
           return { look: lk, cls: lk.cls, rank, st: Stats.generic(lk.cls, sc.lv, rank, sc.k) };
         });
-        groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
+        if (oathCapital && i === groupsN - 1) {
+          const color = '#eee5bd';
+          const guard = us.map((u, j) => {
+            const cls = j % 2 === 0 ? 'warrior' : 'cleric';
+            return { ...u, cls, named: j ? '성광 수호대' : '천사', leader: j === 0,
+              look: { ...u.look, cls, adv: cls === 'warrior' ? 'paladin' : undefined, tint: { outfit: color, accent: '#ad8531' } },
+              st: Stats.generic(cls, sc.lv, u.rank, sc.k) };
+          });
+          groups.push({ side: 1, kind: 'foe', name: '빛의 진영 · 성광 수호대', color, units: guard });
+        } else groups.push({ side: 1, kind: 'foe', name: `${FACTIONS[f].short} ${FACTIONS[f].unitName} ${i + 1}대`, color: FACTIONS[f].color, units: us });
       }
     }
     // 결전 무게 (paceRule 5 판의 세력 결전, c.campaign.champ): 적 편 특수 유닛, 길드가 주도하지 못하면 아군 편에도 같은 편성 (champApply)
