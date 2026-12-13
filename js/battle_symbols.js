@@ -1423,6 +1423,8 @@ const BattleSym = (() => {
   // 펼침 여부는 보는 사람마다 기억한다 (좁은 화면·넓은 화면 따로). 기억이 없으면 넓은 화면만 펼친다
   const LEGEND_KEY = 'pixel-guild-sym-legend';
   // opts.mr: 사기 규칙 전투 (st.mor) — 사기 막대·후퇴/패주/무너짐·☆ 를 적는다. opts.solo: 적이 모두 겁 없는 무리 (아군 사기만)
+  const moraleIntro = '전투 사기는 전투 중 우리 편과 적이 얼마나 버티는지를 보여 줍니다. 의욕은 단원 한 사람의 상태입니다.';
+
   function legend(opts = {}) {
     const mr = !!opts.mr;
     const box = document.createElement('details');
@@ -1446,6 +1448,12 @@ const BattleSym = (() => {
     sum.append(sumB, hint);
     sum.addEventListener('click', () => { byHand = true; });
     box.append(sum);
+    if (mr) {
+      const intro = document.createElement('div');
+      intro.className = 'sym-legend-note sym-legend-diff';
+      intro.textContent = moraleIntro;
+      box.append(intro);
+    }
     const dpr = clamp(Math.ceil((typeof window !== 'undefined' && window.devicePixelRatio) || 1), 1, 3);
     let row = null;
     const section = (title) => {
@@ -1571,5 +1579,5 @@ const BattleSym = (() => {
   }
 
   const KEYS = { STATUS: STATUS.map((x) => x.key), EMBLEMS, ENEMY_EMBLEMS, ENEMY_EMBLEMS_ERDEN, UNIQUE_EMBLEMS, CRESTS, KING_EMBLEM_CALS, KING_EMBLEM_BASE };
-  return { create, legend, load, save, KEY, crest, KEYS, groupShades };
+  return { create, legend, load, save, KEY, crest, KEYS, groupShades, moraleIntro };
 })();
