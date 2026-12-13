@@ -23,10 +23,12 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C39-first-battle-morale-help` | **REVIEW — PR #6 `ddff4c4`** | 첫 대장 도움말·첫 기호 전투 사기/의욕 설명 후보. 독립 화면 검수 대기 (`tasks/C39-first-battle-morale-help.md`) |
-| Codex | `C40-c38-report-regression` | **READY** | C38 승계 표시의 순서·시각·옛 저장 회귀 검사 고정 (`tasks/C40-c38-report-regression.md`) |
-| Antigravity | `A18-battle-message-clarity` | **READY** | Gemini: 첫 전투 소식의 피아 표시, 패주·후퇴 문구 독립 검수 (`tasks/A18-battle-message-clarity.md`) |
-| Antigravity | `A19-c39-help-review` | **READY** | A18 다음: PR #6 첫 전투 안내 독립 화면 검수 (`tasks/A19-c39-help-review.md`) |
+| Codex | `C39-first-battle-morale-help` | **REVIEW — 독립 PASS, PR #6 반영 대기** | 후보 `ddff4c4`, Gemini `ad8263b`, 390/1280 실화면 검수 통과 (`tasks/C39-first-battle-morale-help.md`) |
+| Codex | `C40-c38-report-regression` | **REVIEW — `9bbd852c`** | 테스트 1파일, Codex 366/366; 독립 검수 대기 (`tasks/C40-c38-report-regression.md`) |
+| Codex | `C41-battle-message-clarity` | **READY** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일 (`tasks/C41-battle-message-clarity.md`) |
+| Antigravity | `A18-battle-message-clarity` | **DONE — `ad8263b`** | 피아·패주 문구 혼동 재현, C41로 후속 (`tasks/A18-battle-message-clarity.md`) |
+| Antigravity | `A19-c39-help-review` | **DONE — PASS `ad8263b`** | C39 후보 독립 Chrome 검수 (`tasks/A19-c39-help-review.md`) |
+| Antigravity | `A20-c40-regression-review` | **READY** | Gemini: C40 표시 회귀 검사 독립 검수 (`tasks/A20-c40-regression-review.md`) |
 | Codex | `C38-succession-result` | **REVIEW — 독립 검수 PASS, 게임 반영 대기** | 후보 `e08cdb3e`, Codex `2cc9416`, Gemini `c5c6484`; 390/1280 순서·줄바꿈·옛 저장 통과 (`tasks/C38-succession-result.md`) |
 | Codex | `C38-PACK` | **DONE — PR #5 초안 납품 `ec035e6`** | 코드 4파일만 분리; 게임 반영 승인 대기 (`tasks/C38-PACK.md`) |
 | Antigravity | `A17-W1` | **DONE — 기준 납품 `b95675c`** | Gemini: C38 수정판의 390px 합격 기준 (`tasks/A17-W1.md`) |
