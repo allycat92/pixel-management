@@ -35,13 +35,16 @@
    - 「아직 소문 없는 대장 k명」이 풀에 든 대장 수(예: `early` 4명 등) 기준으로 정확히 표시되도록 확인.
    - 새 게임 초기화 시 `s.capPool`이 새 `unitSalt`로 새로 뽑히고, 저장·불러오기 후에도 같은 `s.capPool`이 그대로 유지되는지 확인.
 
-## 검증 체크리스트
+## 검증 체크리스트 (2026-12-14 총괄 보완 — `4cc2d52d` 질의 답변)
 
 - `node --check` 변경 JS 파일 전체, `git diff --check` 공백 오류 0.
 - `morale_test.js --bot` 366/366, `battle.js 100` 400건 불일치 0, `scout_test.js`(있다면) 통과.
-- 선한 길 결정론 MD5 `f8b2beb949f935df0053e8a39aeb1799` **완전 일치**.
-- 세계 2(`SIM_WORLD=2`) 시드 1–12 Node 측정:
+- **결정론 MD5 검증 (2가지 모두 확인)**:
+  1. **기존 MD5 보존**: `CAP_POOL.on = false` (`SIM_CAPPOOL_KNOBS='{"on":false}'`)에서 `SIM_JSON=1 node tools/sim/bot.js 6 200` → **`f8b2beb949f935df0053e8a39aeb1799` 완전 일치**.
+  2. **기본 켬(`CAP_POOL.on = true`) 결정론**: 동일 시드 2회 재실행 시 JSON MD5 완전 일치 및 새 기준 MD5를 보고서에 기록. (또한 `tools/sim/bot.js`에 `SIM_CAPPOOL_KNOBS` 환경변수 지원을 `SIM_CAPRUMOR_KNOBS`와 같은 방식으로 추가.)
+- **세계 2(`SIM_WORLD=2`) 시드 1–12 Node 측정**:
   - 시드별로 서로 다른 20명(`early` 4 / `mid1` 5 / `mid2` 5 / `late` 6) 추출 확인.
-  - 스카우팅 소문 대장 4명 누락 0건, 각 시기 tier 1–2 최소 2명 충족 확인.
+  - 스카우팅 소문 대장 4명 누락 0건.
+  - **난이도 균형 규칙 확정**: 각 시기에서 `Math.min(2, tier12Count)`명 이상 tier 1–2 포함 (현행 후반 `late` 9명은 tier 1–2가 0명이므로 후반은 자동 제외).
   - 200일 이상 봇 주행에서 풀 밖 대장 소문·합류·JS 오류 0건, 구형 저장(`s.capPool` 없음) 로드 시 30명 유지 확인.
 - 게임 브랜치 병합 및 에셋·모션 변경 금지.
