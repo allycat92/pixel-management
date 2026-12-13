@@ -25,6 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C47-m9-pacing-and-oath-buildup` | **READY** | M9 악의 길 페이싱 조정: 보급전 누적(`s.oath.supply`)·수도 공략 해금 조건 추가로 **서약 후** 어둠의 승리 중앙값 85–100일(목표 ~92일, 최소 55일+) 맞추기 + 24시드 재측정 (`tasks/C47-m9-pacing-and-oath-buildup.md`) |
 | GPT | `Q136-c46-m9-integrated-qa` | **DONE — PASS `ddd265a8`** | Dot 일반 QA: M9 통합 후보 `fe4dd8e0`(PR #12) 390/1280 서약 모달·보급전 적 성광 교단·자가 토벌 차단·통합 승리/초기화·선한 길 회귀 모두 통과 (`tasks/Q136-c46-m9-integrated-qa.md`) |
 | Codex | `C46-m9-fix-q134-and-self-slay` | **REVIEW — PR #12 `fe4dd8e0`, Q136 PASS `ddd265a8` · 병합 승인 대기** | M9 통합 최종 후보(C42+C43+C44+C45+C46): 24판 어둠의 승리 24/24(중앙 92일)·자가 토벌 0·md5 일치·충돌 0 (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
 | Codex | `C45-m9-oath-bot-sim-and-pack` | **DONE — PR #11 `4d5af175`, C46으로 결함 수정 이어감** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 완료(어둠의 승리 10/24 중앙 75.5일 · 빛의 귀환 13/24는 자가 토벌 결함 → C46) (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
