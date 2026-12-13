@@ -368,6 +368,8 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* 단추가 많은 창(시험판 도구 등): 좁은 화면에서 글자를 쪼개지 않고 줄을 바꾼다 (.battle .modal-actions 와 같은 방식) */
 .modal-actions.wrap { flex-wrap: wrap; }
 .modal-actions.wrap .btn { white-space: nowrap; }
+.oath-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+.oath-options .btn { min-height: 44px; white-space: normal; word-break: keep-all; }
 .input { background: #1b1420; color: var(--ink); border: 2px solid var(--line); padding: 4px 8px; flex: 1; min-width: 0; }
 .help ul { padding-left: 18px; margin: 0; }
 .help li { margin-bottom: 4px; font-size: 12px; }

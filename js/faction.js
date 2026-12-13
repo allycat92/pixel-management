@@ -51,8 +51,10 @@ Object.assign(Game, {
   },
   deadTarget(c) {
     const t = c && c.target;
-    return this.deadIssuer(c) || (!!t && this.deadFaction(t));
+    return this.oathCalamity(t) || this.deadIssuer(c) || (!!t && this.deadFaction(t)) ||
+      (c?.cultQuest === 'oath' && !this.cultQuestEligible(c));
   },
+  oathCalamity(f) { return f != null && this.state.oath?.calamity === f; },
   // 깨어 있는 재앙·재해인가 (재앙 표시를 단 세력 중 지금 땅을 가진 것)
   liveHost(f) { const s = this.state; return s.calamity === f || (!!s.scourge && s.scourge.key === f); },
   dropDeadTargets() {
@@ -854,17 +856,24 @@ Object.assign(Game, {
     delete s.oathOfferAfter;
     this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
     this.chooseOathLeader();
+    this.dropDeadTargets();
     this.cultBoard();
     return true;
   },
 
+  oathEnemy() {
+    const oath = this.state.oath;
+    if (!oath) return null;
+    if (oath.leader && !this.isDestroyed(oath.leader)) return oath.leader;
+    const candidates = this.aliveFactions().filter((f) => FACTIONS[f].hegemon && CAPITALS[f] &&
+      this.guildHostile(f) && this.provincesOf(f).length);
+    return ['church', 'crown'].find((key) => candidates.includes(key)) ||
+      candidates.sort((a, b) => this.strength(b) - this.strength(a))[0] || null;
+  },
   chooseOathLeader() {
     const s = this.state, oath = s.oath;
     if (!oath || oath.leader) return;
-    const candidates = this.aliveFactions().filter((f) => FACTIONS[f].hegemon && CAPITALS[f] &&
-      this.guildHostile(f) && this.provincesOf(f).length);
-    const f = ['church', 'crown'].find((key) => candidates.includes(key)) ||
-      candidates.sort((a, b) => this.strength(b) - this.strength(a))[0];
+    const f = this.oathEnemy();
     if (!f) return;
     oath.leader = f;
     const text = `${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 빛의 연합을 이끌고 길드에 맞섭니다.`;
@@ -895,7 +904,8 @@ Object.assign(Game, {
         c.province === CAPITALS[oath.leader] && !this.isDestroyed(oath.leader) && !this.calamitySlain(oath.calamity));
     }
     if (this.corruption() < 30 || !s.cultContact) return false;
-    if (c.cultQuest === 'oath') return c.issuer === s.oath?.calamity && this.oathSeals().some((seal) => seal.holds === c.issuer);
+    if (c.cultQuest === 'oath') return !!(c.target && c.target === this.oathEnemy() &&
+      c.issuer === s.oath?.calamity && !this.calamitySlain(c.issuer));
     if (c.cultQuest === 'starvault') return !!this.sealByKey('starvault') && !s.seals?.starvault && !this.storyDone('archmagus', 1);
     const h = c.target, cap = CAPITALS[h];
     return c.cultQuest === 'rebellion' && !!WORLD.rules.rebellion?.leaders[h] && !this.isDestroyed(h) && !s.calamity &&
