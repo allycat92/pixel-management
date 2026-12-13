@@ -632,3 +632,8 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 격리 Chrome에서 스카우팅 LCG 13231, 바렌·대리 부관 볼드, D1 #11 → D3 #13 → D5 #15 → D7 #23으로 원본 D8 재현. 시드 `2609347330`·해시 `1611885565`. 결과 단계 저장 후 재생 없이 새로고침하면 390/1280 모두 10.50초 바렌 → 10.55초 볼드 승계 → 10.60초 볼드 쓰러짐 → 12.45초 아군 후퇴 순으로 표시된다. [390](shots/C38/fix-390.png) · [1280](shots/C38/fix-1280.png)
 - 동일 저장에 기술 승계 역할과 오스윈 이름을 넣은 표시 검증에서 390px 마지막 어절은 한 줄 조각이고 가로 넘침 0이었다. [390 기술 승계](shots/C38/fix-skill-390.png) 같은 결과 화면에 통제 사례 시각을 넣어 6.50 → 6.55 순서 및 시각 누락에 가짜 줄 0을 확인했다. 시드 2는 이번에 다시 전투로 돌리지 않았다. D8의 승계 필드 제거 저장과 실제 D5 무승계(시드 `675171009`, 해시 `2907466961`)를 다시 열면 경과 줄 0.
 - `node --check js/ui.js` 통과, `morale_test.js --bot` 361 통과·0 실패(굴림 재생 16 포함), `battle.js 100` 400건 불일치 0, `bot.js` 12판 구원·파산 0. 엔진·저장 코드는 변경하지 않았다.
+
+## C38-PACK — REVIEW
+
+- 정본 `2a35a85fcf3d27a063357060045603726e433cca`에서 별도 worktree를 만들고 검수된 두 코드 커밋만 적용했다. 제안 `ec035e6d5e416ec048e6c05f0788093aff82f28b`. 변경 파일 `css/style.css`, `js/morale.js`, `js/muster.js`, `js/ui.js`는 검수 후보 `e08cdb3e`와 일치. [초안 PR #5](https://github.com/allycat92/pixel-management/pull/5)
+- JS 문법 통과, 사기 361 통과(Windows CRLF를 검사기가 읽을 때만 LF로 정규화), 전투 판정 400건 불일치 0, 기본 봇 12판 구원. 구형 저장·무승계와 390/1280px 확인은 [Gemini A17-W2 검수](https://github.com/allycat92/pixel-management/blob/c5c648484ced1d64b1b83409d31aba31c66536e0/docs/agents/reports/antigravity.md#a17-w2--review). 통제 시드 2는 독립 검수에서 재실행하지 않았다.
