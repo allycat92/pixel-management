@@ -6,7 +6,8 @@
 //   SIM_SEED=1 (기본) — 판마다 seed+i 로 Math.random 을 고정해 재현 가능하게 돌린다.
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
 //   SIM_OATH_CAL=beasts|demons|dead|blight|deep|rr — 서약 재앙 고정 또는 시드 순환 (SIM_OATH=1 전용)
-//   SIM_PROMO_GUARD=payday — 승급 전에 정산액과 대장 미룬 주급을 남긴다 (SIM_OATH=1 전용)
+//   SIM_PROMO_GUARD=payday — 승급 전에 미룬 급료를 포함한 정산액을 남긴다 (SIM_OATH=1 전용)
+//   SIM_OATH_RESERVE=1 — 수도 공략 준비 5일 전부터 강한 용병단 둘을 남긴다 (SIM_OATH=1 전용)
 //   SIM_OATH=1 — 주마다 어둠의 거래, 첫 재앙에 서약, 추종 의뢰 우선. 결과에 타락 도달일과 서약 기록을 덧붙인다.
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
@@ -112,6 +113,7 @@ const OATH = process.env.SIM_OATH === '1';
 const OATH_CAL = OATH && process.env.SIM_OATH_CAL;
 const OATH_ROTATION = ['beasts', 'demons', 'dead', 'blight', 'deep'];
 if (OATH_CAL && OATH_CAL !== 'rr' && !OATH_ROTATION.includes(OATH_CAL)) throw Error('Invalid SIM_OATH_CAL: ' + OATH_CAL);
+const OATH_RESERVE = OATH && process.env.SIM_OATH_RESERVE === '1';
 const PROMO_PAYDAY = OATH && process.env.SIM_PROMO_GUARD === 'payday';
 const CULT_QUESTS = new Set(['oathCapital', 'oath', 'rebellion', 'starvault']);
 // 결과를 정하는 방식: 'roll' (기본) | 'battle' (--resolve battle 또는 SIM_RESOLVE=battle)
@@ -629,7 +631,7 @@ function run(seed, days, mode, opts = {}) {
     // 여럿이 한꺼번에 L10·L20 에 닿는 날 승급비를 연달아 쓰고 바로 급료일에 파산했다 — 굴림 1004 일 71 최상급 3명, 굴림 18 일 57 상급 8명). 끈 판은 옛 규칙 그대로 (md5 불변)
     // 새 규칙 판의 승급비는 G.promoteCost (훈련장 승급 교육 −6%/단계 — 옛 시설 표는 PROMOTE_COST·MASTER_COST 그대로)
     const useReserve = paceBot || PROMO_PAYDAY;
-    const promoReserve = () => PROMO_PAYDAY ? G.paydayTotal() + G.capBackPay() : pay();
+    const promoReserve = () => PROMO_PAYDAY ? G.paydayTotal() : pay();
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
       if (G.canPromote(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(1) + promoReserve() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
@@ -685,17 +687,35 @@ function run(seed, days, mode, opts = {}) {
         .sort((a, b) => G.unitsPower(kq, [b]) - G.unitsPower(kq, [a])).slice(0, KINGS_N);
       kingsHold = cos.length > 0 && G.forecast(G.muster(kq, cos)).band >= 3;
     }
+    // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
+    const minMembers = battle ? 1 : 2;
+    const rested = (co) => G.availableMembers(co).filter((m) => m.fatigue < 80);
+    const available = (c) => s.companies.filter((co) => !co.missionId &&
+      (co.own ? rested(co).length >= minMembers : !G.extRefusal(co, c)));
+    const unitOf = (co) => co.own ? { companyId: co.id, memberIds: rested(co).map((m) => m.id) } : { companyId: co.id };
+    // 게시 전에도 공략전 기준으로 하루 한 번만 순위를 정한다. 일반 의뢰마다 보류 대상이 바뀌지 않는다.
+    let reserved;
+    if (OATH_RESERVE && oathPrep && oathPrep.supply >= oathPrep.need) {
+      const capital = cs.find((c) => c.cultQuest === 'oathCapital');
+      if (capital || oathPrep.daysLeft <= 5) {
+        const assault = capital || { type: 'battle', target: s.oath.leader, issuer: s.oath.calamity };
+        const ranked = available(assault).map((co) => ({ id: co.id, power: G.unitsPower(assault, [unitOf(co)]) }));
+        ranked.sort((a, b) => b.power - a.power);
+        reserved = new Set(ranked.slice(0, 2).map((x) => x.id));
+      }
+    }
     for (const c of cs) {
       if (!s.contracts.includes(c)) continue;
       const cult = cultPriority(c);
       if (kingsHold && !c.kings && !cult) continue;
       if (mode === 'monster' && c.cat !== 'monster') continue;
       if (policy && !policy(c, G)) continue;
-      // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
-      const minMembers = battle ? 1 : 2;
-      const free = s.companies.filter((co) => !co.missionId && (co.own ? G.availableMembers(co).filter((m) => m.fatigue < 80).length >= minMembers : !G.extRefusal(co, c)));
-      if (!free.length) break;
-      const unitOf = (co) => (co.own ? { companyId: co.id, memberIds: G.availableMembers(co).filter((m) => m.fatigue < 80).map((m) => m.id) } : { companyId: co.id });
+      let free = available(c);
+      if (reserved && c.cultQuest !== 'oathCapital') free = free.filter((co) => !reserved.has(co.id));
+      if (!free.length) {
+        if (reserved) continue;
+        break;
+      }
       let units;
       if (c.story) {
         const co = free.find((x) => x.own && G.availableMembers(x).some((m) => m.hero === c.story.hero));
