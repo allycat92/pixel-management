@@ -341,6 +341,7 @@ Object.assign(Game, {
     return null;
   },
 
+  companyTerm() { return this.yearTurns ? 4 : EXT_TERM_DAYS; },
   contractCompany(id) {
     const s = this.state;
     const c = s.market.find((x) => x.id === id);
@@ -348,7 +349,7 @@ Object.assign(Game, {
     if (s.gold < c.signFee) return this.toast('금화가 부족합니다.');
     s.gold -= c.signFee;
     s.market = s.market.filter((x) => x.id !== id);
-    c.contractEnd = s.day + EXT_TERM_DAYS;
+    c.contractEnd = s.day + this.companyTerm();
     c.paysLeft = EXT_TERM_DAYS / 7;   // COST: 이 계약으로 낼 주간 유지비 횟수 (4) — 정산마다 하나씩 줄고, 0 이면 더 내지 않는다
     s.companies.push(c);
     this.log(`외부 용병단 「${c.name}」${josa(c.name, '과', '와')} 4주 계약을 맺었습니다. (계약금 -${c.signFee}, 주간 유지비 ${c.upkeep}, 보상 몫 ${c.share}%)`, 'good');
@@ -364,7 +365,7 @@ Object.assign(Game, {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     c.paysLeft = this.upkeepPaysLeft(c) + EXT_TERM_DAYS / 7;   // COST: 남은 횟수 + 4 (만료 뒤 임무 중 재계약이면 0 + 4) — 새 계약과 같은 셈
-    c.contractEnd = Math.max(c.contractEnd, s.day) + EXT_TERM_DAYS;
+    c.contractEnd = Math.max(c.contractEnd, s.day) + this.companyTerm();
     c.loyalty = Math.min(100, c.loyalty + 5);
     this.log(`「${c.name}」${josa(c.name, '과', '와')} 재계약했습니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
@@ -393,12 +394,12 @@ Object.assign(Game, {
   // 앞으로 낼 유지비 정산일 (오늘 뒤 ~ 만료일, 남은 횟수까지) — 계약 화면의 「남은 유지비 n회 · 마지막 d일」
   upkeepDays(c) {
     const out = [], cap = c.paysLeft == null ? Infinity : c.paysLeft;
-    for (let d = this.nextPaydayDay(); d <= c.contractEnd && out.length < cap; d += 7) out.push(d);
+    for (let d = this.nextPaydayDay(); d <= c.contractEnd && out.length < cap; d += this.yearTurns ? 1 : 7) out.push(d);
     return out;
   },
   upkeepPaysLeft(c) { return this.upkeepDays(c).length; },
   // 지금 4주 계약을 맺으면 유지비를 낼 날 (시장 카드)
-  upkeepDaysIfSigned() { const out = []; for (let d = this.nextPaydayDay(); out.length < EXT_TERM_DAYS / 7; d += 7) out.push(d); return out; },
+  upkeepDaysIfSigned() { const out = []; for (let d = this.nextPaydayDay(); out.length < EXT_TERM_DAYS / 7; d += this.yearTurns ? 1 : 7) out.push(d); return out; },
   // 만료된 대기 외부 용병단을 내보낸다 (날마다 — 정산일은 weeklyCompanies 에서 정산 뒤). 출격 중이면 돌아온 날
   expireCompanies() {
     this.extCompanies().forEach((c) => {

@@ -501,6 +501,8 @@ function run(seed, days, mode, opts = {}) {
   const knobbed = opts.knobs && Object.keys(opts.knobs).length ? makeScript(battle || SHADOW ? ['battle.js'] : [], `var STAT_KNOBS = ${JSON.stringify(opts.knobs)};`) : null;
   (opts.script || knobbed || (battle ? (SCRIPT_BATTLE = SCRIPT_BATTLE || makeScript(['battle.js'])) : (SCRIPT = SCRIPT || makeScript(SHADOW ? ['battle.js'] : [])))).runInContext(ctx);
   const G = ctx.Game;
+  // 이전 경영 결과를 비교하는 회귀 검사 전용. 실제 게임과 기본 봇은 누적 출격 후유증을 적용한다.
+  if (process.env.SIM_LEGACY_CAREERS === '1') G.serviceWear = () => 0;
   // 옛 봇은 출격 중인 단원에게도 장비를 갈아 끼운다. 그 판을 그대로 재현해야 md5 기준이 유지되므로 장비 잠금(js/muster.js)을 끈다.
   // opts.equipGuard: true 면 실제 게임처럼 잠근다 (결과가 기준과 달라진다).
   G.equipGuard = !!opts.equipGuard;

@@ -2373,7 +2373,7 @@ Object.assign(Game, {
     // 아무도 맡지 않은 결전은 국력대로 결판
     const seen = new Set();
     s.contracts.filter((c) => c.campaign && c.expires < s.day).forEach((c) => {
-      if (c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
+      if (c.operation?.tried.length || c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
       if (seen.has(c.campaign.id)) return;
       seen.add(c.campaign.id);
       this.autoResolveCampaign(c.campaign, c.province);

@@ -504,8 +504,8 @@ Object.assign(Game, {
     c.expires = s.day + 5;
     c.title = `${this.totalWarFoe(target) ? WORLD.totalWar.prefix : ''}${PROVINCES[p].name} ${cp.capital ? '수도 ' : ''}${side === 'attack' ? '공략전' : '방어전'}${cp.champ && !cp.lead ? ' (지원)' : ''}`;
     c.campaign = { ...cp, side };
-    this.tbLeadMark(c, true);   // 세계 2 봉인의 속삭임: 그 세력 상대 결전은 영웅이 지휘한다 (M6)
-    return c;
+    this.tbLeadMark(c, true);
+    return this.yearTurns && side === 'attack' ? this.siegeCard(c, 'recon') : c;
   },
   // 결전 난이도 (★): 영지 단계의 기본 ★ 과 길드 등급 + 2 중 큰 쪽, 재앙이 깨어난 뒤 +lateCampaignLevel
   campaignLevel(p) {
@@ -643,7 +643,12 @@ Object.assign(Game, {
   effectiveReq(contract) {
     const o = this.owner(contract.province);
     const hostile = o !== contract.issuer && !FACTIONS[o].neutral && this.standing(o) <= -50;
-    return Math.round(contract.req * (hostile ? 1.2 : 1));
+    let req = Math.round(contract.req * (hostile ? 1.2 : 1));
+    if (!this.battleMode() && contract.operation?.stage === 'assault') {
+      const done = contract.operation.cleared;
+      req = Math.round(req * 1.9 * (done.includes('supplies') ? 0.67 : 1) * (done.includes('reserves') ? 0.75 : 1));
+    }
+    return req;
   },
 
   successChance(contract, units) {
@@ -661,6 +666,62 @@ Object.assign(Game, {
     return clamp(c, 0.03, 0.97);
   },
 
+  // 공략전은 정찰 한 장으로 시작한다. 같은 전역의 선택지는 출격 시 모두 내려가며
+  // 귀환 결과에 따라 남은 선택지만 새 번호로 올린다. 원본 카드를 직접 바꾸지 않는다.
+  siegeCard(base, stage, tried = [], cleared = []) {
+    const s = this.state, final = stage === 'assault';
+    const names = { recon: '정찰', supplies: '보급 차단', reserves: '증원 저지', assault: '최종 결전' };
+    const c = { ...base, campaign: { ...base.campaign }, operation: { base, stage, tried, cleared },
+      title: base.title + ' · ' + names[stage], id: stage === 'recon' ? base.id : s.nextId++,
+      expires: stage === 'recon' ? base.expires : s.day + 3, days: stage === 'recon' ? 0 : 1 };
+    if (!final) {
+      c.campaign.slots = 1;
+      c.campaign.champ = false;
+      c.type = stage === 'recon' ? 'explore' : 'raid';
+      c.size = Math.min(4, base.size);
+      c.level = Math.max(1, base.level - (stage === 'recon' ? 2 : 1));
+      c.req = Math.max(1, Math.round(base.req * (stage === 'recon' ? 0.36 : 0.55)));
+      c.reward = Math.round(base.reward * (stage === 'recon' ? 0.12 : 0.25));
+      c.rep = Math.ceil(base.rep / 5);
+      delete c.tbLead;
+    }
+    return c;
+  },
+
+  siegeActive(c) {
+    return !this.deadTarget(c) && this.owner(c.province) === c.target && this.atWar(c.issuer, c.target)
+      && !this.oathCalamity(c.target);
+  },
+
+  siegeReturn(c, won, report) {
+    const { base, stage, tried, cleared } = c.operation;
+    if (!this.siegeActive(c)) { report.notes.push('전황이 바뀌어 공략전이 종료되었습니다.'); return; }
+    if (stage === 'recon' && !won) { report.notes.push('정찰 실패로 공략을 중단했습니다.'); return; }
+    const used = [...tried, stage], done = won ? [...cleared, stage] : cleared;
+    const choices = ['assault', 'supplies', 'reserves'].filter(k => !used.includes(k));
+    this.state.contracts.unshift(...choices.map(k => this.siegeCard(base, k, used, done)));
+    report.notes.push(stage === 'recon' ? '정찰 완료. 바로 결전에 나서거나 추가 작전으로 적을 약화할 수 있습니다.'
+      : !won ? '작전 실패. 적 전력은 그대로이며 같은 작전을 다시 시도할 수 없습니다.'
+      : stage === 'supplies' ? '보급 차단 성공. 결전에서 적 체력 −45%.' : '증원 저지 성공. 결전에서 적 부대마다 일반 병력이 최대 1명 줄어듭니다.');
+  },
+
+  instantContract(c) {
+    if (!this.yearTurns) return false;
+    if (c.operation) return c.operation.stage === 'recon';
+    return ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
+      !c.campaign && !c.boss && !c.final && !c.scourge && !c.story && !c.capStory && !c.cultQuest &&
+      c.tbHero == null && !c.tbRecruit && !c.sponsored && !c.lmFeather;
+  },
+
+  yearDuration(c, days) {
+    if (!this.yearTurns) return days;
+    if (this.instantContract(c)) return 0;
+    if (c.operation) return 1;
+    if (c.campaign || c.final) return 2;
+    if (c.war || c.cat === 'conflict') return Math.max(1, Math.min(3, Math.ceil(days / 2)));
+    return Math.max(1, Math.min(2, Math.ceil(days / 3)));
+  },
+
   contractDays(contract, units) {
     const { allMembers } = this.unitParts(units);
     let d = contract.days;
@@ -670,7 +731,7 @@ Object.assign(Game, {
     // 작은 세력의 신뢰 혜택: 흑수 — 늪지, 칸국 — 사막·오아시스 길의 초원
     if (P.terrain === 'swamp' && this.perk('marsh')) d -= 1;
     if ((P.terrain === 'desert' || (P.terrain === 'plains' && P.region === 'oasisroad')) && this.perk('khan')) d -= 1;
-    return Math.max(1, d);
+    return this.yearDuration(contract, Math.max(1, d));
   },
 
   storyHeroMissing(contract, units) {
@@ -719,6 +780,11 @@ Object.assign(Game, {
       this.toast(`${gone}${josa(gone, '은', '는')} 이미 사라져 이 의뢰는 맡을 수 없습니다. 게시판에서 내렸습니다.`);
       return this.emit();
     }
+    if (c.operation && (c.expires < s.day || !this.siegeActive(c))) {
+      s.contracts = s.contracts.filter(x => x.campaign?.id !== c.campaign.id);
+      this.toast('전황이 바뀌어 공략전이 종료되었습니다.');
+      return this.saveManagement();
+    }
     const slots = this.dispatchSlots(c);
     if (units.length > slots) return this.toast(`이 의뢰에는 용병단을 ${slots}개까지만 보낼 수 있습니다. (직속·외부 합계, 최대 ${MAX_DISPATCH}개)`);
     const { own, ext, allMembers } = this.unitParts(units);
@@ -736,7 +802,7 @@ Object.assign(Game, {
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
-    if (mission.spec?.bm) mission.deathRule = 1; // 이전 저장에서 이미 출격한 임무는 종전 조건 유지
+    if (mission.spec?.bm) mission.deathRule = 2; // 이전 저장에서 이미 출격한 임무는 종전 조건 유지
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
     // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·유통망(옛 대장간)이 바뀌어도 이 출격의 보상 등급은 같다.
     mission.lootTier = this.shopMaxTier();
@@ -752,8 +818,13 @@ Object.assign(Game, {
       m.fatigue = Math.min(100, m.fatigue + this.marchFatigue(days));   // 10 + 7×일 (새 규칙 판: 의무실 −8%/단계)
     });
     const names = [...own.map((o) => o.c.name), ...ext.map((e) => e.name)].join(', ');
-    this.log(`[${c.title}] ${names} 출격. (${days}일 소요)`);
+    this.log('[' + c.title + '] ' + names + ' 출격. (' + (days ? days + (this.yearTurns ? '년' : '일') + ' 소요' : '즉시 귀환') + ')');
+    if (!days) {
+      s.missions = s.missions.filter(x => x.id !== mission.id);
+      this.resolveMission(mission);
+    }
     this.saveManagement();
+    return true;
   },
 
   // ───────── 판정 ─────────
@@ -776,9 +847,11 @@ Object.assign(Game, {
   },
 
   // 전투 재생 해시(Stats.KN)와 분리한 귀환 시점의 기본 전사율.
-  battleDeathRisk(special, outcome, expanded = true) {
-    if (outcome === 'disaster') return special ? Stats.KN.DEATH_P : expanded ? 0.10 : 0;
-    return expanded && outcome === 'fail' ? (special ? 0.05 : 0.03) : 0;
+  battleDeathRisk(special, outcome, rule = 2) {
+    if (outcome === 'disaster') return special ? Stats.KN.DEATH_P : rule === 2 ? 0.16 : rule === 1 ? 0.10 : 0;
+    if (outcome !== 'fail') return 0;
+    if (rule === 2) return special ? 0.10 : 0.06;
+    return rule === 1 ? (special ? 0.05 : 0.03) : 0;
   },
 
   resolveMission(mission) {
@@ -888,7 +961,7 @@ Object.assign(Game, {
       } else report.notes.push(`패배 보수 금화 ${report.gold}: ${fought.rec.end === 'wipe' ? '아군 전멸이라' : fought.spec.mr && fought.rec.end === 'rout' ? '지휘할 사람 없이 패주해' : '질서 있게 후퇴하지 못해'} 기본 몫은 없고 꺾은 적 전력 약 ${pct}%의 몫만 받았습니다.`);   // L12: 전멸이 아닌 패주·대실패는 그 까닭으로, L11: 반올림한 비율이라 「약」
       // 유예 주간은 GRACE_EVERY 일에 한 번만 새로 열린다 (연달아 지는 동안 끝없이 이어지지 않게)
       if (!s.graceStart || s.day >= s.graceStart + KB.GRACE_EVERY) {
-        s.graceStart = s.day; s.graceUntil = s.day + KB.GRACE_DAYS;
+        s.graceStart = s.day; s.graceUntil = s.day + (this.yearTurns ? 1 : KB.GRACE_DAYS);
         // 다음 정산에 낼 돈이 모자라 보이면 보고서에서 바로 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16)
         if (s.gold + report.gold < this.memberPaydayTotal()) report.notes.push(`유예 주간(${s.graceUntil}일까지): 정산할 금화가 모자라도 단원이 떠나지 않습니다. 못 준 주급은 「미룬 주급」으로 남아 다음 정산에 함께 냅니다.`);
       }
@@ -905,7 +978,8 @@ Object.assign(Game, {
     if (s.rep - rep0 !== report.rep) { report.repNom = report.rep; report.rep = s.rep - rep0; }
 
     // 세력 영향
-    this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
+    if (c.operation && c.operation.stage !== 'assault') this.siegeReturn(c, won, report);
+    else this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
 
     // 직속 단원
     // 새 규칙 판: 늦은 별 항 + k × max(0, 별 − from)² (lvT().missionXp.late — 옛 표는 k 0)
@@ -915,7 +989,7 @@ Object.assign(Game, {
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
     const special = fought && this.specialBattle(c);
-    const risk = fought ? this.battleDeathRisk(special, outcome, mission.deathRule === 1) : 0;
+    const risk = fought ? this.battleDeathRisk(special, outcome, mission.deathRule ?? 0) : 0;
     // 의무실 (새 규칙 판, facT().infirmary): 부상·사망 확률 × (1 − 0.1×단계). 옛 표는 × 1 (그대로)
     const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
     allMembers.forEach((m) => {
@@ -953,6 +1027,8 @@ Object.assign(Game, {
         return;
       }
       r.exp = Math.round(baseExp * expMul);
+      const tuition = this.apprenticeBonus(m, 'mission');
+      if (tuition) r.tuition = tuition;
       const cu = this.catchUpMul(m, 'mission');
       if (cu > 1) { r.cu = Math.round(cu * 100) / 100; r.exp = Math.round(r.exp * cu); }   // 「선배들의 지도」 (보고서 표시용 배율, gainExp 와 같은 반올림)
       const xo = {};   // L11: 보고서의 경험치는 특성 배율(천재 등)·상한까지 반영한 실제 증가량 (gainExp 가 채운다 — 적용량은 그대로)
@@ -1016,8 +1092,9 @@ Object.assign(Game, {
           }
         }
       }
+      if (this.yearTurns && r.injury) r.injury = m.injury = Math.ceil(r.injury / 3) + (mission.startDay === s.day ? 0 : 1);
       if (special && won) this.careerEvent(m, c.title + ' · 승리');
-      if (r.injury >= 5) this.careerEvent(m, c.title + ' · 부상 ' + r.injury + '일');
+      if (r.injury >= (this.yearTurns ? 2 : 5)) this.careerEvent(m, c.title + ' · 부상 ' + r.injury + '일');
       report.members.push(r);
     });
     // 관계

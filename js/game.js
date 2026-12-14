@@ -66,6 +66,7 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
+      ...(this.yearTurns ? { yearRules: 1 } : {}),
       world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
       company5: 1,  // 5인 용병대(대장 1 + 부관 1 + 대원 3) 규칙으로 만든 저장 (normalizeCompanies 참고)
@@ -333,6 +334,18 @@ const Game = {
       if ((!mission.spec || broken) && (broken || mission.est || this.battleMode()) && this.missionRespec(mission, broken)) continue;
       if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
       mission.rseed = this.rollMissionSeed(mission);
+    }
+    if (this.yearTurns && !st.yearRules) {
+      // 이미 출격한 의뢰는 고정한 편성과 결과 규칙을 보존한다.
+      st.yearRules = 1;
+      st.enlisted = {};
+      for (const m of st.mercs) if (this.isOrdinaryUnit(m)) st.enlisted[m.id] = st.day;
+      for (const a of Object.values(st.apprentices || {})) a.until = Math.min(a.until, st.day + 3);
+      for (const c of this.extCompanies()) c.contractEnd = st.day + Math.max(0, c.paysLeft ?? Math.ceil((c.contractEnd - st.day) / 7));
+      for (const p of Object.values(st.staff || {})) if (p) p.wage = this.staffWage(p.g);
+      for (const m of st.mercs) if (m.injury > 0) m.injury = Math.ceil(m.injury / 3);
+      st.contracts = st.contracts.map(c => c.campaign?.side === 'attack' && !c.final && !c.operation && !c.cultQuest ? this.siegeCard(c, 'recon') : c);
+      return true;
     }
     return seedAdded || oddOut;
   },
@@ -1444,6 +1457,8 @@ const Game = {
   gainExp(m, amount, r, src, out) {
     const cu = this.catchUpMul(m, src);
     if (cu > 1) amount = Math.round(amount * cu);
+    const tuition = this.apprenticeBonus(m, src);
+    if (tuition) amount = Math.round(amount * (100 + tuition) / 100);
     if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
     if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
     m.exp += amount;
@@ -1469,10 +1484,25 @@ const Game = {
     const key = stat === 'maxHp' ? 'hp' : stat;
     return Object.values(m.equip || {}).reduce((sum, it) => sum + (it && it.bonus[key] ? it.bonus[key] : 0), 0);
   },
-  eff(m, stat) { return m[stat] + this.equipBonus(m, stat); },
+  // 누적 출격으로 생긴 후유증. 성장 원본과 장비는 보존하고 계산할 때만 적용한다.
+  serviceWear(m) {
+    if (!this.isOrdinaryUnit(m)) return 0;
+    const years = this.yearTurns ? this.state.day - (this.state.enlisted?.[m.id] ?? this.state.day) : 0;
+    return Math.min(25, Math.max(0, (m.quests || 0) - 30, (years - 18) * 2));
+  },
+
+  fieldStat(m, stat) {
+    const wear = stat === 'int' ? 0 : this.serviceWear(m);
+    return wear ? Math.max(1, Math.round(m[stat] * (100 - wear) / 100)) : m[stat];
+  },
+  eff(m, stat) { return this.fieldStat(m, stat) + this.equipBonus(m, stat); },
 
   // 새 규칙 판(lvT().wage): L > from 이면 w(from) + 레벨당 unit/captain — L20 위는 기울기만 (제곱식이 L50 에서 주급을 3배로 부풀리지 않게)
   wage(m) {
+    const base = this.baseWage(m);
+    return this.yearTurns ? Math.max(1, Math.round(base / 7)) : base;
+  },
+  baseWage(m) {
     const W = this.lvT().wage, cap = this.isCaptain(m), L = W && m.level > W.from ? W.from : m.level;
     let w = (cap ? 20 + L * 12 + L * L * 0.45 : 8 + L * 7 + L * L * 0.3) + (L < m.level ? (cap ? W.captain : W.unit) * (m.level - L) : 0);
     w *= (this.perk && this.state && this.perk('crown') ? 0.9 : 1);
@@ -1485,8 +1515,8 @@ const Game = {
   // × 자질 배율 × 특성 무리 배율 (js/unit_rules.js, §3). 탐욕·성실은 주급에서 이미 갈리므로 기본값에는 넣지 않는다. 없으면(C·평범) 지금 값 그대로
   hireCost(m) {
     const mul = m.hero || m.elite ? 4 : m.level > 1 ? 3 : 2;
-    if (!this.isOrdinaryUnit(m) || (!m.apt && m.gv == null && (!m.trait || m.trait === 'none'))) return this.wage(m) * mul;
-    return Math.round(this.wage({ ...m, trait: 'none', trait2: null, trait3: null }) * mul * this.natureCostMul(m));
+    if (!this.isOrdinaryUnit(m) || (!m.apt && m.gv == null && (!m.trait || m.trait === 'none'))) return this.baseWage(m) * mul;
+    return Math.round(this.baseWage({ ...m, trait: 'none', trait2: null, trait3: null }) * mul * this.natureCostMul(m));
   },
   // 대원 모집: 직업을 골라 신병(Lv.1) 또는 숙련병으로 뽑는다
   veteranLevel() {
@@ -1633,7 +1663,15 @@ const Game = {
   // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
   enlist(m) {
     this.state.mercs.push(m);
+    if (this.yearTurns && this.isOrdinaryUnit(m)) (this.state.enlisted ??= {})[m.id] = this.state.day;
+    const tutors = this.retiredTutors();
+    if (tutors.length && this.isOrdinaryUnit(m)) {
+      const pct = tutors.length * 20, until = this.state.day + (this.yearTurns ? 3 : 27);
+      (this.state.apprentices ??= {})[m.id] = { pct, until };
+    }
     this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
+    const grant = this.state.apprentices?.[m.id];
+    if (grant) this.careerEvent(m, '은퇴 사범 ' + tutors.map(a => a.name).join('·') + '의 지도 · 경험치 +' + grant.pct + '%');
   },
 
   careerOf(m) {
@@ -1658,6 +1696,18 @@ const Game = {
       day: s.day, end, career: this.careerOf(m).slice() });
   },
 
+  // 은퇴 사범은 시설 직원과 별개다. 입단 당시의 지도 조건을 고정한다.
+  retiredTutors() {
+    const list = this.state.alumni;
+    return Array.isArray(list) ? list.filter(a => a.end === '은퇴').slice(-3) : [];
+  },
+
+  apprenticeBonus(m, src) {
+    if (src !== 'mission' && src !== 'training') return 0;
+    const grant = this.state.apprentices?.[m.id];
+    return grant && this.state.day <= grant.until && this.isOrdinaryUnit(m) ? grant.pct : 0;
+  },
+
   retirementBlock(m) {
     if (!this.isOrdinaryUnit(m)) return '일반 단원만 은퇴할 수 있습니다.';
     if (m.status === 'quest' || m.missionId != null) return '귀환 후 은퇴할 수 있습니다.';
@@ -1669,15 +1719,17 @@ const Game = {
   retire(id) {
     const m = this.state.mercs.find((x) => x.id === id);
     if (!m || this.retirementBlock(m)) return false;
-    this.careerEvent(m, '명예 은퇴');
+    this.careerEvent(m, '명예 은퇴 · 후배 지도');
     this.archiveCareer(m, '은퇴');
-    this.removeMerc(m, '명예롭게 은퇴했습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
+    this.removeMerc(m, '명예롭게 은퇴하고 사범이 되었습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
     this.saveManagement();
     return true;
   },
 
   removeMerc(m, reason, kind = '', cohesionLoss = 10) {
     const s = this.state;
+    if (s.enlisted) delete s.enlisted[m.id];
+    if (s.apprentices) delete s.apprentices[m.id];
     if (s.careers && (!m.hero || s.heroes[m.hero].dead)) delete s.careers[m.id];
     this.returnEquipment(m);
     this.leaveCompany(m, cohesionLoss);
@@ -1926,8 +1978,10 @@ const Game = {
     });
 
     // 주간 정산과 세계 외교
-    if (s.day % 7 === 1) { this.weeklyPayday(); this.worldWeekly(); }
+    if (this.yearTurns || s.day % 7 === 1) this.weeklyPayday();
     else this.expireCompanies();   // COST: 만료일에 대기 중인 외부 용병단은 그날 떠난다 (정산일은 weeklyPayday 의 weeklyCompanies — 마지막 유지비 뒤)
+
+    if (s.day % 7 === 1) this.worldWeekly();
 
     // 무작위 사건
     if (Math.random() < 0.2) {
@@ -2043,7 +2097,7 @@ const Game = {
       // 급료를 미룬 정산은 알림 창으로도 알린다 (주인 결정 7: 일지에만 있어 놓치기 쉬웠다, Q16). 전투 모드에서만 생긴다 (유예 주간이 전투 모드뿐)
       // next: 다음 정산 날, nextGrace: 그 정산도 유예 주간 안인가 (패배한 날이 정산 날이면 유예 한 주가 정산 두 번을 덮는다)
       if (deferred.size) s.pendingReports.push({ special: 'grace', until: s.graceUntil, owed: [...deferred].reduce((a, m) => a + m.owed, 0), names: [...deferred].map((m) => m.name),
-        next: s.day + 7, nextGrace: s.day + 7 <= s.graceUntil });
+        next: this.nextPaydayDay(), nextGrace: this.nextPaydayDay() <= s.graceUntil });
       reBack.forEach((m) => { if (!capOwed.has(m)) reBackLog(m); });
       s.mercs.forEach((m) => { if (!deferred.has(m) && !capOwed.has(m) && !reBack.has(m)) delete m.owed; });   // 받은 단원(또는 빚으로 받은 단원)의 미룬 몫은 끝났다
       s.gold -= owed;
@@ -2055,11 +2109,11 @@ const Game = {
       if (Math.random() < 0.4) this.removeMerc(m, '불만이 쌓여 짐을 싸서 떠났습니다!', 'bad');
     });
     this.weeklyCompanies();
-    this.refreshRecruits();
+    if (!this.yearTurns || s.day % 7 === 1) this.refreshRecruits();
     const applicants = s.scoutRule ? this.scoutWeekly() : 0;   // 스카우팅 판: 이번 주 본거지 지원자
-    this.weeklyElites();
+    if (!this.yearTurns || s.day % 7 === 1) this.weeklyElites();
     this.refreshShop();
-    if (Math.floor(s.day / 7) % 2 === 0) this.refreshMarket();
+    if ((this.yearTurns ? s.day : Math.floor(s.day / 7)) % 2 === 0) this.refreshMarket();
     // Q71: 두 사실을 한 문장에 접지 않고 나눈다 (「지원자 n명이, 상점에 … 들어왔습니다」)
     if (s.scoutRule) this.log(`${FACILITIES.tavern.name}에 지원자 ${applicants}명이 찾아왔습니다. 상점에 새 물건이 들어왔습니다.`);
     else this.log('길드 접수대에 새 지원자가 찾아왔습니다. 상점에 새 물건이 들어왔습니다.');
@@ -2194,7 +2248,7 @@ const Game = {
     }
     return n;
   },
-  daysToPayday() { const d = (8 - (this.state.day % 7)) % 7; return d === 0 ? 7 : d; },
+  daysToPayday() { if (this.yearTurns) return 1; const d = (8 - (this.state.day % 7)) % 7; return d === 0 ? 7 : d; },
 
   toast(msg) { if (typeof UI !== 'undefined') UI.toast(msg); },
 };

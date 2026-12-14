@@ -46,9 +46,9 @@ Object.assign(Game, {
     if (!s.scout) s.scout = { wk: -1, n: 0, list: [], sent: {}, refresh: 0, pending: [], rankHi: 0, st: { fee: 0, inspect: 0, hire: 0, hireGold: 0, swap: 0, poached: 0, expired: 0, lastSwap: 0 } };
     return s.scout;
   },
-  scoutWeek() { return Math.floor((this.state.day - 1) / 7); },
+  scoutWeek() { if (this.yearTurns) return this.state.day - 1; return Math.floor((this.state.day - 1) / 7); },
   // 이번 주 목록이 떠나는 날 (다음 정산 전날)
-  scoutWeekEnd() { return 7 * (this.scoutWeek() + 1); },
+  scoutWeekEnd() { if (this.yearTurns) return this.state.day; return 7 * (this.scoutWeek() + 1); },
   // 숙련 지원자 레벨 Ls = clamp(min(veteranLevel, ⌊훈련 천장⌋ − lvGap), 2, lateCap('vet')) — 천장은 가장 센 직속 단 대원 평균 − 2 라서 Ls 는 평균 −4.
   // 직속 단에 대원이 없으면 veteranLevel 만
   scoutLevel() {
@@ -575,8 +575,8 @@ Object.assign(Game, {
     const v = STAFF_ROLES[role].fx[key];
     return (v && v[p.g]) || 0;
   },
-  staffWage(g) { return SCOUT_RULES.staff.wage[g]; },
-  staffFeeOf(g) { return this.staffWage(g) * SCOUT_RULES.staff.fee; },
+  staffWage(g) { const w = SCOUT_RULES.staff.wage[g]; return this.yearTurns ? Math.round(w / 7) : w; },
+  staffFeeOf(g) { return SCOUT_RULES.staff.wage[g] * SCOUT_RULES.staff.fee; },
   // 주급 합 (정산·다음 정산 예고·머리줄)
   staffWageTotal() { const S = this.state.staff; return S ? Object.values(S).reduce((a, p) => a + p.wage, 0) : 0; },
   // 머리줄·시설 탭: { n: 고용한 수, max: 효과가 붙는 자리 수, wage: 주급 합 }
@@ -960,7 +960,7 @@ Object.assign(Game, {
     const list = this.heroWaiting();
     if (!this.scoutOn() || !list.length) return null;
     const w = this.scoutWait().heroes, left = Math.min(...list.map((k) => Math.max(1, SCOUT_RULES.hero.pityWk - (w[k] || 0))));
-    return this.daysToPayday() + 7 * (left - 1);
+    return this.daysToPayday() + (this.yearTurns ? 1 : 7) * (left - 1);
   },
   // 금테 줄 항목이 연고 거점(§6.2 — 1장 지역 ∪ 연고 세력 homeland)의 숙련병 스카우트에서 나왔나 (「연고 거점에서 찾음」 칩)
   scoutNewsFav(x) {
@@ -1000,7 +1000,7 @@ Object.assign(Game, {
     const cs = this.state.captains[key];
     if (!this.scoutOn() || this.capRumorOn() || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';   // CR: 소문 판은 없음 (소재지는 대장 카드의 📍 줄)
     const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((this.scoutWait().caps[key]) || 0));
-    const days = this.daysToPayday() + 7 * (left - 1);
+    const days = this.daysToPayday() + (this.yearTurns ? 1 : 7) * (left - 1);
     return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 거점·대륙 수배에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;
   },
 });

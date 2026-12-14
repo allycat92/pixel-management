@@ -49,7 +49,9 @@ Object.assign(Game, {
     } else delete s.resolve;
   },
   // 의뢰의 전투 소금: 만들 때 굳힌 c.bseed (없으면 저장의 소금) × 의뢰 번호. 다시 올라온 의뢰(번호가 새것)는 다른 전투가 된다
-  contractSalt(c) { return Stats.mix(c.bseed || (this.state && this.state.salt) || 1, c.id); },
+  contractSalt(c) {
+    if (c.operation?.stage === 'assault') c = c.operation.base;
+    return Stats.mix(c.bseed || (this.state && this.state.salt) || 1, c.id); },
   // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 일반 전투보다 전사 위험이 높다.
   specialBattle(c) {
     if (c.boss || c.final) return true;
@@ -252,6 +254,24 @@ Object.assign(Game, {
       g0.units[0] = this.tbHeroUnit(hero, sc, bm, false);
       g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
       g0.tbHero = 'foe';
+    }
+    // 예상·실전·재생 모두 같은 적 편성을 쓴다. 지휘관과 이름 있는 적은 증원 저지로 사라지지 않는다.
+    if (c.operation?.stage === 'assault') {
+      const done = c.operation.cleared;
+      for (const g of groups.filter(g => g.side === 1)) {
+        if (done.includes('reserves')) {
+          let removed = 0;
+          for (let i = g.units.length - 1; i > 0 && removed < 1; i--) {
+            const u = g.units[i];
+            if (u.rank === 'minion' && !u.named && !u.leader && !u.boss) { g.units.splice(i, 1); removed++; }
+          }
+        }
+        for (const u of g.units) {
+          const st = u.st;
+          u.st = { ...st, hp: Math.round(st.hp * 1.6 * (done.includes('supplies') ? 0.55 : 1)),
+            atk: +(st.atk * 1.35).toFixed(1), def: +(st.def * 1.15).toFixed(1) };
+        }
+      }
     }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
