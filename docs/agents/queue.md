@@ -25,7 +25,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C51-oath-capital-target-ownership` | **READY** | D60 1순위 수정: `oathCapital`이 맹주의 실제 소유 거점(`oathCapitalProvince`)만 공략하도록 보정(소유권 불일치 24/31→0) + 영웅 연합군 지휘관 이름 폴백 (`tasks/C51-oath-capital-target-ownership.md`) |
+| GPT | `Q141-c51-capital-ownership-qa` | **READY** | Dot 일반 QA: C51(`1ea93cd8`, PR #17) D60 브라우저 2갈래(개방 전/후 수도 양도)·귀환 제3세력 보호·LCG 91 지휘관 폴백 실플레이 검증 (`tasks/Q141-c51-capital-ownership-qa.md`) |
+| Codex | `C51-oath-capital-target-ownership` | **REVIEW — PR #17 `1ea93cd8`, 총괄 코드 검수 통과 · Q141 QA 대기** | D60 1순위 수정: 소유권 불일치 **24/31 → 0/30**, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백, 양쪽 MD5 일치 (`tasks/C51-oath-capital-target-ownership.md`) |
 | GPT | `D60-m10-integrated-balance-sweep` | **DONE — 측정 완료 `e5643b35` (→ C51)** | M10 통합 밸런스 스윕 (`5cab8b8d`): 4조건 24시드×365일 완료(선한 길 24/24·악의 길 23/24 서약 후 중앙 94일·굴림 48/48 미종료 0); 수도 공략 소유권 불일치 24/31 발견 → C51 배정 (`tasks/D60-m10-integrated-balance-sweep.md`) |
 | GPT | `Q140-c50-heroes-coalition-qa` | **DONE — 게임 반영 `5cab8b8d` (`5b8b2237` PASS)** | Dot 일반 QA: C50(`389a5727`, PR #16) 양쪽 패권 완전 멸망 후 영웅 연합군 공략 출격·패배 시 재도전·승리 시에만 `dark_victory`·괄호 중복 제거·MD5 모두 통과 (`tasks/Q140-c50-heroes-coalition-qa.md`) |
 | GPT | `Q139-c49-captain-pool-qa` | **DONE — 게임 반영 `5cab8b8d` (`32641628` PASS)** | Dot 일반 QA: C49(`5f25fdda`) 4/5/5/6=20명 풀·소문 전 비공개·접수대 390/1280·저장 왕복·구형 30명·맞수·스카우팅 도착·MD5 모두 통과 (`tasks/Q139-c49-captain-pool-qa.md`) |
