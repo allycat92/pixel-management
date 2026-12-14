@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `D66-roll-seal-gate-bundle-sweep` | **REVIEW** | 144판: 표본외 R1 23구원·1파산, R2 24구원·파산 0, 둘 다 미종료 0. R2 우선 권고(표본외 구원 중앙 D189 vs R1 D230). [측정](reports/gpt-qa.md#d66-roll-seal-gate-bundle-sweep) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **REVIEW** | 굴림 48판 길드 준비 직접 통과 0, 같은 전투 10시드 중 1. 핵심은 최상급 단 수가 아니라 대원·대장 후기 레벨. ×3 성장 파산 증가, 평균 조건 완화는 표본외 구원 +1만. [진단](reports/gpt-qa.md#d65-roll-seal-readiness-diagnosis) |
 | GPT | `Q147-c64-p3-polish-browser-qa` | **REVIEW — PASS** | 390/1280 서약 후 지부 「서약으로 적대」·운영 기록 4종·D37 손상 도감 안전 로드(미발견 64개 가림) 확인. 55/55·MD5 3종 일치. [보고](reports/gpt-qa.md#q147-c64-p3-polish-browser-qa) |
 | GPT | `D64-all-on-balance-sweep` | **REVIEW — 측정 완료** | 기본 전투 구원 20/24·악의 길 24/24 승, 기본 굴림 13구원·3파산·7미종료. 굴림 소모처 켜면 12구원·4파산; 큰 봉인 준비 지연 우선 확인. [보고](reports/gpt-qa.md#d64-all-on-balance-sweep) |
