@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q150-c68-c69-browser-qa` | **REVIEW — FIX** | C69 추천이 전투 화면 전력 13,423보다 11,730을 선택(390/1280). C68 요약·궁극기 이동·C70 훈장 및 55/55 통과. [보고](reports/gpt-qa.md#q150-c68-c69-browser-qa) |
 | GPT | `D68-c67-roll-sinks-recheck` | **REVIEW — 측정 완료** | 72판: 기본/소모처 3종 24/24 구원, 단련만 #12 파산. D120 이내 모든 조건 #24 한 건. [측정](reports/gpt-qa.md#d68-c67-roll-sinks-recheck) |
 | GPT | `Q149-c67-roll-seal-gate-qa` | **REVIEW — PASS** | 390/1280 굴림 36/35·34, 전투 52/45·50 일치. 동일 편성 D171 굴림만 대두·전투 봉인 대기 유지. 55/55 및 MD5 3종 일치. [보고](reports/gpt-qa.md#q149-c67-roll-seal-gate-qa) |
 | GPT | `D67-medals-threshold-distribution` | **REVIEW — 측정 완료** | 72판, 이른 새벽 1(굴림)·전투 0, 기본 봇에서 훈장 5종 0. 스태프·후원은 별도 목표 플레이에서 획득. 전투 시간 기준·대장 훈장 문구 검토 권고. [보고](reports/gpt-qa.md#d67-medals-threshold-distribution) |
