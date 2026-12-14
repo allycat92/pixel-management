@@ -2303,6 +2303,7 @@ const UI = (() => {
         el('div', { class: 'modal-actions' }, cont, restart));
     }
     if (r.special === 'ending') {
+      RunCodex.record(r.key);
       // 세계 2 엔딩 (js/faction.js endGame · endingView, 글은 world_v2.json endings[].screen)
       const v = Game.endingView(r);
       const F = r.cal ? FACTIONS[r.cal] : null;
@@ -2956,6 +2957,7 @@ const UI = (() => {
     // Q115 검수 5: 원래 저장을 지키는 창이 떠 있던 동안 낡은 탭이 된 때는 알림이 잠금에 막혔다 — 여기서 다시 띄운다 (이미 떠 있으면 showStaleTab 이 그냥 돌아감)
     if (Game.tabStale) { showStaleTab(); return; }
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
+    if (Game.state && !Game.needsStarter()) RunCodex.record();
     Game.newGame(newMode);
     Game.emit();
   }

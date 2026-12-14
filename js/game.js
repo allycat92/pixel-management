@@ -140,6 +140,37 @@ const Game = {
   // Q115: 쓰지 않는 경우 셋은 실패가 아니라 일부러 미룬 것이다 (경고 띠 없음) — 하루를 넘기는 도중(dayBusy: 반쯤 넘긴 날을 쓰지 않게, 끝에서 한 번 저장),
   // 하루가 도중에 멈춘 뒤(dayBroken: 새로고침하면 마지막 저장으로), 열지 못한 저장의 원문을 보관하지 못해 원래 키를 지키는 동안(holdRaw).
   // 그 밖에 저장소가 거절하면(공간 부족·쓰기 예외·저장소 없음) saveErr 에 까닭을 적고 onSaveState 로 화면에 알린다 — 다음에 저장이 되면 지운다
+  // 연대기 전용 스냅샷. 옛 저장에 없는 값은 판에 쓰지 않는다.
+  runSummary() {
+    const s = this.state, resolve = s.resolve || 'roll';
+    const pool = s.capPool || CAPTAIN_PHASES.flatMap(p => p.list);
+    const captains = { joined: [], lost: [], foe: [], unseen: [], met: [] };
+    for (const k of pool) {
+      const cs = s.captains?.[k], status = cs?.status;
+      const group = status === 'gone' ? 'lost' : ['joined', 'lost', 'foe'].includes(status) ? status : 'unseen';
+      captains[group].push(k);
+      if (cs && !cs.quiet && !this.capHidden(k) &&
+          (group !== 'unseen' || status === 'pursuing' || cs.known || cs.met != null || cs.rumor != null)) {
+        captains.met.push(k);
+      }
+    }
+    const heroes = { met: [], joined: [] };
+    for (const [k, h] of Object.entries(s.heroes || {})) {
+      if (h?.appeared || h?.hired) heroes.met.push(k);
+      if (h?.hired) heroes.joined.push(k);
+    }
+    const first = s.log?.[s.log.length - 1]?.day ?? 1;
+    return {
+      run: resolve + '/' + (s.salt ?? (s.guildName + '/' + first)),
+      world: s.world, resolve, day: s.day, guildName: s.guildName, rank: this.rank().name, poolSize: pool.length,
+      endings: JSON.parse(JSON.stringify(s.endings || [])), over: s.over || null,
+      calamities: JSON.parse(JSON.stringify(s.calamityLog || [])),
+      captains, heroes,
+      oath: s.oath ? { calamity: s.oath.calamity, day: s.oath.day, hostForm: s.heavenGate?.form || null } : null,
+      staffCount: Object.values(s.staff || {}).filter(Boolean).length, sponsored: s.stats?.sponsored || 0,
+    };
+  },
+
   save() {
     if (this.dayBusy || this.dayBroken || this.holdRaw != null) return false;
     if (this.tabGuard) {

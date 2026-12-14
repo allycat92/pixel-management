@@ -2113,6 +2113,7 @@
   // ───────── 연대기 (M8) ─────────
   // 시대마다 공개 글. 숨은 진실은 열렸을 때만 글을 보이고, 아니면 해금 갈래만 (Game.historyView 가 글을 넘기지 않는다 — SPOILERS.md)
   T.history = (root) => {
+    RunCodex.render(root, el);
     const s = Game.state, eras = Game.historyView();
     const all = eras.reduce((a, e) => a + e.truths.length, 0), open = eras.reduce((a, e) => a + e.truths.filter((t) => t.open).length, 0);
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '에르덴 연대기' }),

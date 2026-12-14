@@ -334,6 +334,11 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .facility .name { font-weight: bold; font-size: 14px; }
 
 /* 연대기 (M8) */
+.run-codex .era, .run-codex details { min-width: 0; overflow-wrap: anywhere; }
+.run-codex h3 { margin: 0; }
+.run-codex summary { cursor: pointer; padding: 7px 0; }
+.run-codex details { border-top: 1px solid var(--line); }
+.run-codex details p { padding-bottom: 8px; }
 .history .era { gap: 6px; max-width: 760px; }
 .era-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; color: var(--gold); }
 .era-text, .truth { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
