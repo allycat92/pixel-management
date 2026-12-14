@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q149-c67-roll-seal-gate-qa` | **REVIEW — PASS** | 390/1280 굴림 36/35·34, 전투 52/45·50 일치. 동일 편성 D171 굴림만 대두·전투 봉인 대기 유지. 55/55 및 MD5 3종 일치. [보고](reports/gpt-qa.md#q149-c67-roll-seal-gate-qa) |
 | GPT | `D67-medals-threshold-distribution` | **REVIEW — 측정 완료** | 72판, 이른 새벽 1(굴림)·전투 0, 기본 봇에서 훈장 5종 0. 스태프·후원은 별도 목표 플레이에서 획득. 전투 시간 기준·대장 훈장 문구 검토 권고. [보고](reports/gpt-qa.md#d67-medals-threshold-distribution) |
 | GPT | `Q148-c65-c66-browser-qa` | **REVIEW — PASS** | 390/1280 훈장 16개·비공개 5개와 첫 획득 유지, 서약 차단 8명·합류 보존·도감 미노출. 콘솔 0, Node 55/55. [검수](reports/gpt-qa.md#q148-c65-c66-browser-qa) |
 | GPT | `D66-roll-seal-gate-bundle-sweep` | **REVIEW** | 144판: 표본외 R1 23구원·1파산, R2 24구원·파산 0, 둘 다 미종료 0. R2 우선 권고(표본외 구원 중앙 D189 vs R1 D230). [측정](reports/gpt-qa.md#d66-roll-seal-gate-bundle-sweep) |
