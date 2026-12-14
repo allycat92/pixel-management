@@ -43,7 +43,7 @@ function category(file,ctx,line){
  // Story data are inventoried separately, never bulk-rewrite them. Remaining content tables
  // are also separated because one file contains both game names and mechanics descriptions.
  if(ctx.some(k=>/^(say|dialogue|dialog|trialLine|trialAfter|trialRelax|trialFail|lines|voice|intro|outro|lore|epilogue|endingLine|endingTitle|line|bark|name|short|unitName)$/i.test(k))&&
-    (names.includes(file)||file==='js/captains.js'||file==='js/faction.js'||file==='js/contract.js'))return 'protected-candidate';
+    (names.includes(file)||file==='js/captains.js'||file==='js/faction.js'||file==='js/contract.js'||file==='js/evil_path.js'))return 'protected-candidate';
  if(names.includes(file))return 'content-table';
  if(/^(\s*throw |\s*console\.|.*new Error\()/.test(line))return 'diagnostic-candidate';
  return 'operating-copy';

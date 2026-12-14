@@ -134,35 +134,6 @@ const Game = {
     }
   },
 
-  canDarkTrade() {
-    const s = this.state;
-    return !s.over && !s.oath && (s.darkTradeDay == null || s.day - s.darkTradeDay >= 7) && this.corruption() < 100;
-  },
-  darkTrade() {
-    if (!this.canDarkTrade()) return false;
-    const s = this.state;
-    s.darkTradeDay = s.day;
-    s.gold += 30;
-    this.addCorruption(10);
-    this.cultBoard();
-    this.log('어둠의 거래를 받아 금화 30을 얻고 타락이 올랐습니다.', 'world');
-    this.save();
-    return true;
-  },
-
-  corruption() {
-    const n = this.state.corruption;
-    return Number.isFinite(n) ? clamp(Math.trunc(n), 0, 100) : 0;
-  },
-  addCorruption(n) {
-    const before = this.corruption();
-    if (!Number.isFinite(n)) return before;
-    const after = clamp(before + Math.trunc(n), 0, 100);
-    if (after !== before) this.state.corruption = after;
-    if (after >= 30) this.openCultContact();
-    return after;
-  },
-
   // Q69 두 탭 되감김 막기: tabGuard 는 브라우저(js/main.js)만 켠다 — 시뮬레이터·봇(tools/sim)의 Game.save 는 예전 그대로 (켜지 않으면 아래 검사를 하나도 안 한다).
   // 켠 창은 마지막으로 읽거나 쓴 저장 원문(seenRaw)을 기억하고, 쓰기 직전 저장소의 원문이 그것과 다르면(다른 탭이 그사이 진행·새 게임) 덮지 않고
   // 이 탭을 낡은 탭(tabStale)으로 표시한다. 낡은 탭은 다시 불러오기(새로고침) 전까지 저장하지 않는다. 표시는 onTabStale (js/ui.js 창)

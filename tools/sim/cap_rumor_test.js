@@ -26,7 +26,8 @@ function boot(knobs = {}, seed = 7, store = {}) {
   M.random = () => { calls++; return rnd(); };
   const ctx = { localStorage: { setItem(k, v) { store[k] = v; }, getItem(k) { return store[k] == null ? null : store[k]; }, removeItem(k) { delete store[k]; } }, console, Math: M };
   vm.createContext(ctx);
-  let pre = '';
+  // 고정 대장을 지정하는 시나리오에는 전체 명단을 쓴다.
+  let pre = knobs.pool ? '' : 'var CAPPOOL_KNOBS = {on:false};\n';
   if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
   if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
   if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
@@ -83,6 +84,18 @@ const reports = (G) => G.state.pendingReports;
   const rp = reports(Off.G).find((r) => /영입 과제 — /.test(r.title || ''));
   check(so.phases.early === 'open' && rp && rp.captain && !rp.capPhase && logOn(Off.G, /용병대장 \d+명의 소문이 들려옵니다/), '끈 판 시기 공개는 옛 글 (대화에 대장)');
   check(!Off.G.capHidden('windhunter'), '끈 판에는 숨은 대장이 없다');
+}
+
+{
+  const B = basic({ pool: true }), G = B.G, s = G.state;
+  const phases = V(B, 'CAPTAIN_PHASES');
+  const early = phases.find((p) => p.key === 'early');
+  const picked = early.list.filter((k) => s.capPool.includes(k));
+  const missing = phases.flatMap((p) => p.list).filter((k) => !s.capPool.includes(k));
+  noRandom(B, () => G.checkCaptains(), '랜덤 풀 시기 공개');
+  check(s.capPool.length === 20 && picked.length === 4 && picked.every((k) => s.captains[k].status === 'challenge'), '랜덤 풀 초반 대장 네 명 공개');
+  check(missing.length > 0 && missing.every((k) => !s.captains[k]), '풀 밖 대장은 공개되지 않는다');
+  check(logOn(G, /이름난 용병대장 4명이 길드를 지켜보기/), '랜덤 풀 공개 인원 일치');
 }
 
 // ───── 2. 이름 없는 시기 공개 · 숨은 대장 ─────

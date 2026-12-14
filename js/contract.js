@@ -299,43 +299,6 @@ Object.assign(Game, {
     if (this.corruption() >= 30) this.cultBoard();
   },
 
-  cultBoard() {
-    if (this.corruption() < 30) return;
-    this.openCultContact();
-    const s = this.state, leaders = WORLD.rules.rebellion?.leaders || {};
-    s.contracts = s.contracts.filter((c) => c.cultQuest !== 'oathCapital' || !this.deadTarget(c));
-    const listed = (kind) => s.contracts.some((c) => c.cultQuest === kind) ||
-      s.missions.some((m) => m.contract.cultQuest === kind);
-    const post = (kind, opts) => {
-      const c = this.makeContract({ ...opts, type: 'sabotage' });
-      c.cultQuest = kind;
-      s.contracts.push(c);
-    };
-    if (!listed('rebellion')) {
-      const h = Object.keys(leaders).find((target) => this.cultQuestEligible({ cultQuest: 'rebellion', target }));
-      if (h) post('rebellion', { province: CAPITALS[h], target: h, issuer: leaders[h], title: '봉기 지원' });
-    }
-    if (!listed('starvault') && this.cultQuestEligible({ cultQuest: 'starvault' })) {
-      post('starvault', { province: 'starvault', issuer: 'cult_ember', title: '별의 서고 파괴 공작' });
-    }
-    const cal = s.oath?.calamity;
-    const target = cal ? this.oathEnemy() : null;
-    if (target && !listed('oath') && this.cultQuestEligible({ cultQuest: 'oath', issuer: cal, target })) {
-      const seal = WORLD.seals.find((z) => z.holds === cal && PROVINCES[z.site]);
-      const province = seal?.site || FACTIONS[cal].lairs?.find((p) => PROVINCES[p]) || CAPITALS[target];
-      if (province) post('oath', { province, issuer: cal, target, title: '재앙 군세 보급 지원' });
-    }
-    const leader = s.oath?.leader, capital = this.oathCapitalProvince(leader);
-    if (!listed('oathCapital') && this.cultQuestEligible({ cultQuest: 'oathCapital', issuer: cal, target: leader, province: capital })) {
-      // 지원군 한 부대가 들어갈 자리를 남겨 두고, 일반 결전의 보수·부상 규칙을 쓴다.
-      const cp = { id: s.nextId++, attacker: cal, defender: leader, slots: 2, capital: true };
-      const c = this.campaignCard(cp, capital, 'attack', cal, leader, this.campaignLevel(capital));
-      c.cultQuest = 'oathCapital';
-      c.title = this.oathCapitalTitle();
-      s.contracts.unshift(c);
-    }
-  },
-
   // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
   // 에르덴은 의뢰가 멀어 (89 영지, 1일 의뢰 비율 옛 대륙 26% / 에르덴 12%) 50일 금화가 옛 대륙의 약 70% 였다. 그래서 초반(until 일까지) 날마다
   // 게시판을 채운 뒤 (js/game.js nextDay), 길드가 해 볼 만한 1~2일 일반 의뢰 — 전투 모드는 가장 강한 직속 용병단의 예상이 백중(band) 이상,
