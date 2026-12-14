@@ -887,6 +887,15 @@ const UI = (() => {
   }
 
   // ───────── 단원 상세 ─────────
+  function careerBook(m, archived = false) {
+    const events = archived ? (Array.isArray(m.career) ? m.career : []) : Game.careerOf(m);
+    const title = archived ? m.day + '일차 · ' + m.end + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
+    return el('details', { class: 'career-book' },
+      el('summary', { text: title + ' · 출격 ' + m.quests + '회' }),
+      events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + '일차' }), ' ' + e.text)))
+        : el('p', { class: 'small muted', text: '다음 이정표부터 기록합니다.' }));
+  }
+
   function openMerc(mercId) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -910,11 +919,18 @@ const UI = (() => {
       else if (!Game.isCaptain(m) && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '장비', onclick: () => openEquip(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '이동', onclick: () => openTransfer(m.id) }));
+      if (Game.isOrdinaryUnit(m) && !Game.retirementBlock(m)) {
+        actions.push(el('button', { class: 'btn small guard', text: '명예 은퇴',
+          onclick: () => confirmBox(m.name + '의 현역 생활을 마칠까요? 다시 영입할 수 없습니다. 결속도는 유지됩니다. 장비는 창고로 돌아가고 일대기는 명부에 남습니다.', () => Game.retire(m.id)) }));
+      }
       actions.push(el('button', { class: 'btn small danger guard', text: '해고',
         onclick: () => confirmBox(Game.isCaptain(m) ? `용병대장 ${m.name}${josa(m.name, '을', '를')} 내보낼까요? 대장은 단 한 명뿐인 인물이라 다시는 영입할 수 없습니다.`
           : `${m.name}${josa(m.name, '을', '를')} 해고할까요? 장착한 장비는 창고로 돌아옵니다.`, () => Game.dismiss(m.id)) }));
     }
     openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions, traitFx: true }),
+      careerBook(m),
+      Game.isOrdinaryUnit(m) && Game.retirementBlock(m)
+        ? el('p', { class: 'small muted', text: Game.retirementBlock(m) }) : null,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
   }
 
@@ -4078,10 +4094,10 @@ const UI = (() => {
           battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.'])),
         el('li', { text: '금화가 남으면 시설 탭에서 시설을 증축하세요. 길드 여관의 침상·사무실은 인원과 용병단 수를, 훈련장·의무실 등은 성장과 회복을 돕습니다.' }),
         el('li', { text: '상점에서 산 장비는 장비 창에서 단련해 능력치를 올릴 수 있습니다. 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.' }),
+        el('li', { text: '일반 단원은 10회 출격 후 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 은퇴자와 전사자의 일대기는 용병단 탭 명부에 남습니다.' }),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
-        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '아래 특수 전투가 아니면 전사하지 않습니다.',
-          '보스 토벌·최종 결전·개인 이야기의 마지막 전투에서 대실패하면 전사할 수 있습니다. 대상은 그 전투에서 쓰러진 단원입니다.',
+        battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '쓰러진 단원은 일반 의뢰 실패 시 기본 3%, 대실패 시 기본 10%, 보스 토벌·최종 결전·개인 이야기 마지막 전투에서는 실패 시 기본 5%, 대실패 시 기본 30% 확률로 전사합니다. 특성과 의무실 등에 따라 달라집니다.',
           `전사는 용병단마다 1명까지이고, 전사로 길드 인원이 ${Stats.KN.GUILD_FLOOR}명 아래로 줄지는 않습니다.`, '용병대장은 쓰러져도 전사하지 않습니다.']))
           // L14: 예전 확률 판정 — 대참사면 일반 의뢰도 단원마다 기본 30% 전사 (js/contract.js deathChance, 대장 0). 전투 화면은 결과를 정하지 않는 연출 (resolveMission)
           : el('li', {}, brLines(['의뢰 결과는 확률로 정해집니다. 귀환 때 보이는 전투 화면은 결과를 바꾸지 않는 연출입니다.', '실패하면 다치는 단원이 늘고, 대실패로 끝나면 일반 의뢰에서도 단원이 전사할 수 있습니다(기본 30%).', '용병대장은 전사하지 않습니다.'])),
@@ -4147,7 +4163,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab, codexTools,
-    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
+    h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, careerBook, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
     openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };

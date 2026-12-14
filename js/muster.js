@@ -50,7 +50,7 @@ Object.assign(Game, {
   },
   // 의뢰의 전투 소금: 만들 때 굳힌 c.bseed (없으면 저장의 소금) × 의뢰 번호. 다시 올라온 의뢰(번호가 새것)는 다른 전투가 된다
   contractSalt(c) { return Stats.mix(c.bseed || (this.state && this.state.salt) || 1, c.id); },
-  // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 전투 모드에서 사망은 여기서만 생긴다 (주인 결정 2)
+  // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 일반 전투보다 전사 위험이 높다.
   specialBattle(c) {
     if (c.boss || c.final) return true;
     if (c.story && HEROES[c.story.hero]) return c.story.ch >= this.heroChapters(c.story.hero).length - 1;   // 3장 판의 마리솔·오스윈은 3장이 마지막 장

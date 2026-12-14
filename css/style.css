@@ -339,6 +339,11 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* 연대기 (M8) */
 .run-codex .era, .run-codex details { min-width: 0; overflow-wrap: anywhere; }
 .run-codex h3 { margin: 0; }
+.career-book { padding: 4px 10px; margin: 8px 0; background: #241b29; border-left: 3px solid var(--gold); overflow-wrap: anywhere; }
+.career-book summary { cursor: pointer; color: var(--gold); padding: 10px 0; }
+.career-book ol { list-style: none; padding: 0; margin: 0 0 8px; }
+.career-book li { padding: 5px 0; border-top: 1px solid var(--line); }
+.career-book strong { display: inline-block; min-width: 5em; color: var(--ink); }
 .run-codex summary { cursor: pointer; padding: 7px 0; }
 .run-codex details { border-top: 1px solid var(--line); }
 .run-codex details p { padding-bottom: 8px; }

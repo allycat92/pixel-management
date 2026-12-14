@@ -358,7 +358,12 @@
       el('h2', { text: `직속 용병단 (${own.length}/${Game.maxCompanies()})` }),
       el('div', { class: 'row-inline' },
         el('span', { class: 'muted small', text: `침상 ${Game.bedsUsed()}/${Game.capacity()} · 주급 ${goldNum(Game.weeklyWageTotal())}${Game.staffOn() && Game.staffWageTotal() ? ` + 스태프 ${goldNum(Game.staffWageTotal())}` : ''}${Game.backPayTotal() ? ` (+미룬 주급 ${goldNum(Game.backPayTotal())})` : ''} · 유지비 ${goldNum(Game.paydayUpkeepTotal())} · 약초 ${s.herbs}` }),
-        feast, feastWhy, create),
+        feast, feastWhy, create,
+        Array.isArray(s.alumni) && s.alumni.length ? el('button', { class: 'btn small', text: '은퇴·전사 명부 (' + s.alumni.length + ')',
+          onclick: () => UI.openModal(el('div', {},
+            el('h2', { text: '은퇴·전사 명부' }),
+            s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
+            el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
@@ -442,9 +447,11 @@
   }
 
   function deathWarning(c) {
-    return Game.battleMode() && Game.specialBattle(c)
-      ? el('div', { class: 'small warn death-warning', text: '이 전투에서는 단원이 전사할 수 있습니다.' })
-      : null;
+    if (!Game.battleMode()) return null;
+    const special = Game.specialBattle(c);
+    const risk = '실패 ' + Game.battleDeathRisk(special, 'fail') * 100 + '% · '
+      + '대실패 ' + Game.battleDeathRisk(special, 'disaster') * 100 + '%';
+    return el('div', { class: 'small warn death-warning', text: '쓰러진 단원 기본 전사율 · ' + risk + ' (대장 제외)' });
   }
 
   // 사천왕 결전 파견 창의 안내 (A9 연출 글 — js/content.js KING_STAGE): 대진표 머리 + 쓰러뜨린 간부가 있으면 그 안내

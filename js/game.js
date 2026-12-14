@@ -101,7 +101,7 @@ const Game = {
     // 시작 용병단: 대원 3명 (용병대장과 합쳐 4명 — 부관 칸은 비어 있다: 첫 특별 용병·정예가 들어오면 부관 키트로 선다). 첫 용병대장은 후보 셋 중에서 고른다.
     // 5인 용병대 P1: 의뢰 권장 인원이 +1(첫날 게시판 3~4명, 드물게 5명)이 되어 시작 인원도 3 → 4 (옛 규칙의 첫날처럼 거의 모든 의뢰를 인원 부족 없이 받는다)
     // 자질 규칙 판: 시작 3명은 C·평범 고정 (판마다 시작이 들쭉날쭉하지 않게)
-    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1, Math.random, s.unitRule === 1 ? { apt: 'C' } : s.unitRule ? { gv: 60 } : null); s.mercs.push(m); return m; });
+    const units = ['warrior', 'cleric', 'archer'].map((cls) => { const m = this.makeUnit(cls, 1, Math.random, s.unitRule === 1 ? { apt: 'C' } : s.unitRule ? { gv: 60 } : null); this.enlist(m); return m; });
     const co = this.createCompany(true);
     units.forEach((m) => { m.companyId = co.id; });
     co.cohesion = 30;
@@ -1289,6 +1289,7 @@ const Game = {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     this.applyPromotion(m, key);
+    this.careerEvent(m, opt.name + ' 승급');
     if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영 (lvT().bank)
     this.changeMorale(m, 10);
     this.log(`${m.name}${josa(m.name, '이', '가')} ${opt.name}${josa(opt.name, '으로', '로')} 승급했습니다! 스킬 「${opt.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${goldNum(cost)} 금화)`, 'good');
@@ -1303,6 +1304,7 @@ const Game = {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     this.applyMaster(m, key);
+    this.careerEvent(m, mc.name + ' 승급');
     if (m.xpBank) this.gainExp(m, 0);   // 새 규칙 판: 상한에서 저장해 둔 경험치를 바로 반영
     this.changeMorale(m, 15);
     this.log(`${m.name}${josa(m.name, '이', '가')} 최상급 직업 ${mc.name}에 올랐습니다! 스킬 「${mc.skill}」, 레벨 상한 ${this.levelCap(m)}. (-${goldNum(cost)} 금화)`, 'good');
@@ -1517,7 +1519,7 @@ const Game = {
     // 판의 표시(s.unitRule)만 본다 (company5 와 같은 방식 — 켬 판 저장을 스위치 끈 빌드에서 불러와도 그 판 규칙 그대로)
     const nat = s.unitRule && typeof UNIT_RULES !== 'undefined' ? this.rollUnitNature(s.nextId) : null;
     const m = this.makeVeteran(cls, veteran ? this.veteranLevel() : 1, Math.random, nat);
-    s.mercs.push(m);
+    this.enlist(m);
     const natText = nat ? `, ${m.gv != null ? `성장률 ${this.unitApt(m)}(${m.gv})` : `자질 ${m.apt}`}${this.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}` : '';
     this.log(`${veteran ? '숙련' : '신병'} ${CLASSES[cls].name} ${m.name}(Lv.${m.level}${natText})${josa(m.name, '을', '를')} 모집했습니다. 예비 인원으로 대기합니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
@@ -1613,7 +1615,7 @@ const Game = {
     s.gold -= cost;
     s.recruits = s.recruits.filter((r) => r.id !== id);
     m.companyId = null;
-    s.mercs.push(m);
+    this.enlist(m);
     if (m.hero) {
       s.heroes[m.hero].hired = true;
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${goldNum(cost)} 금화)`, 'good');
@@ -1629,10 +1631,56 @@ const Game = {
   },
 
   // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
-  removeMerc(m, reason, kind = '') {
+  enlist(m) {
+    this.state.mercs.push(m);
+    this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
+  },
+
+  careerOf(m) {
+    const list = this.state.careers?.[m.id];
+    return Array.isArray(list) ? list : [];
+  },
+
+  careerEvent(m, text) {
     const s = this.state;
+    const list = this.careerOf(m);
+    list.push({ day: s.day, text });
+    // 첫 기록과 최근 이정표를 남긴다.
+    if (list.length > 24) list.splice(1, list.length - 24);
+    if (!s.careers || typeof s.careers !== 'object' || Array.isArray(s.careers)) s.careers = {};
+    s.careers[m.id] = list;
+  },
+
+  archiveCareer(m, end) {
+    const s = this.state;
+    if (!Array.isArray(s.alumni)) s.alumni = [];
+    s.alumni.push({ name: m.name, job: this.className(m), level: m.level, quests: m.quests,
+      day: s.day, end, career: this.careerOf(m).slice() });
+  },
+
+  retirementBlock(m) {
+    if (!this.isOrdinaryUnit(m)) return '일반 단원만 은퇴할 수 있습니다.';
+    if (m.status === 'quest' || m.missionId != null) return '귀환 후 은퇴할 수 있습니다.';
+    if (!(m.quests >= 10)) return '의뢰 10회 출격 후 은퇴할 수 있습니다.';
+    if (this.state.mercs.length <= Stats.KN.GUILD_FLOOR) return '은퇴 후 길드에 최소 ' + Stats.KN.GUILD_FLOOR + '명이 남아야 합니다.';
+    return '';
+  },
+
+  retire(id) {
+    const m = this.state.mercs.find((x) => x.id === id);
+    if (!m || this.retirementBlock(m)) return false;
+    this.careerEvent(m, '명예 은퇴');
+    this.archiveCareer(m, '은퇴');
+    this.removeMerc(m, '명예롭게 은퇴했습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
+    this.saveManagement();
+    return true;
+  },
+
+  removeMerc(m, reason, kind = '', cohesionLoss = 10) {
+    const s = this.state;
+    if (s.careers && (!m.hero || s.heroes[m.hero].dead)) delete s.careers[m.id];
     this.returnEquipment(m);
-    this.leaveCompany(m, 10);
+    this.leaveCompany(m, cohesionLoss);
     s.mercs = s.mercs.filter((x) => x.id !== m.id);
     // D59: 단원이던 대장이 떠남 — cs.mem (합류 이력). 봉인의 속삭임 부장·「영입」으로 다시 들이지 않는다 (js/captains.js capWasMember)
     if (this.isCaptain(m) && s.captains && s.captains[m.cap]) { s.captains[m.cap].status = 'lost'; s.captains[m.cap].mem = 1; }

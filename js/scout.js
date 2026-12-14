@@ -549,7 +549,7 @@ Object.assign(Game, {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     const m = this.prospectUnit(p, true);
-    s.mercs.push(m);
+    this.enlist(m);
     sc.list = sc.list.filter((x) => x.key !== key);
     sc.st.hire++;
     sc.st.hireGold += cost;

@@ -736,6 +736,7 @@ Object.assign(Game, {
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
     // 판정 시드: 전투가 정하는 출격(spec.bm)은 편성의 전투 시드를 쓴다. 전투 모드라도 편성을 굳히지 못했으면 판정 시드를 둔다 (Q35)
+    if (mission.spec?.bm) mission.deathRule = 1; // 이전 저장에서 이미 출격한 임무는 종전 조건 유지
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
     // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·유통망(옛 대장간)이 바뀌어도 이 출격의 보상 등급은 같다.
     mission.lootTier = this.shopMaxTier();
@@ -772,6 +773,12 @@ Object.assign(Game, {
   missionRng(mission, tag, ...ids) {
     const base = mission.spec?.bm ? mission.spec.seed : (mission.rseed ?? this.rollMissionSeed(mission));
     return Stats.rng(Stats.mix(base, tag, mission.id, ...ids));
+  },
+
+  // 전투 재생 해시(Stats.KN)와 분리한 귀환 시점의 기본 전사율.
+  battleDeathRisk(special, outcome, expanded = true) {
+    if (outcome === 'disaster') return special ? Stats.KN.DEATH_P : expanded ? 0.10 : 0;
+    return expanded && outcome === 'fail' ? (special ? 0.05 : 0.03) : 0;
   },
 
   resolveMission(mission) {
@@ -908,11 +915,13 @@ Object.assign(Game, {
     const injuryBase = { great: 0.05, success: 0.15, fail: 0.4, disaster: 0.7 }[outcome];
     const dead = [];
     const special = fought && this.specialBattle(c);
+    const risk = fought ? this.battleDeathRisk(special, outcome, mission.deathRule === 1) : 0;
     // 의무실 (새 규칙 판, facT().infirmary): 부상·사망 확률 × (1 − 0.1×단계). 옛 표는 × 1 (그대로)
     const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
     allMembers.forEach((m) => {
       const r = { id: m.id, name: m.name, cls: m.cls, look: m.look, exp: 0, levelUp: false, injury: 0, dead: false, company: m.companyId };
       m.missionId = null; m.status = 'idle'; m.quests++;
+      if (m.quests === 1 || m.quests % 10 === 0) this.careerEvent(m, m.quests + '번째 출격 · ' + c.title);
       if (won && m.hero) m.bond += HEROES[m.hero].faction && this.standing(HEROES[m.hero].faction) >= 45 ? 2 : 1;
       // 전투 모드: 실제로 쓰러진 단원만 다치거나(죽거나) 한다. 편성에 들지 못한 단원(옛 저장의 큰 용병단)은 서 있던 것으로 본다
       const f = fates ? (fates.get(m.id) || { fate: 0, hp: 100 }) : null;
@@ -920,8 +929,9 @@ Object.assign(Game, {
       const cb = contrib && contrib.get(m.id);
       if (cb) r.bt = cb;   // 표시 전용: 보고서의 「피해 · 처치 · 치유」 줄 (js/ui.js missionReport)
       let deathChance = (outcome === 'disaster' ? 0.3 : 0) * mods.death;
-      // 전투 모드의 사망: 특별한 전투의 대참사에서 쓰러진 단원만, 용병단마다 한 명까지, 길드 인원이 GUILD_FLOOR 아래로는 안 된다 (설계 6장 + 주인 결정 2)
-      if (f) deathChance = special && outcome === 'disaster' && f.fate === 1 && !dead.some((d) => d.company === m.companyId) && s.mercs.length > KB.GUILD_FLOOR ? KB.DEATH_P * mods.death : 0;
+      // 전투 모드에서는 쓰러진 단원만, 용병단별 최대 한 명까지.
+      if (f) deathChance = f.fate === 1 && !dead.some((d) => d.company === m.companyId)
+        && s.mercs.length > KB.GUILD_FLOOR ? risk * mods.death : 0;
       if (this.isCaptain(m)) deathChance = 0; // 용병대장은 쓰러져도 죽지 않는다 (대신 크게 다친다)
       if (this.hasTrait(m, 'sturdy')) deathChance *= 0.6;
       if (this.hasFx(m)) deathChance *= this.traitFx(m, 'death');
@@ -935,6 +945,8 @@ Object.assign(Game, {
         r.dead = true;
         dead.push(r);
         s.stats.fallen++;
+        this.careerEvent(m, c.title + ' · 전사');
+        this.archiveCareer(m, '전사');
         if (m.hero) s.heroes[m.hero].dead = true;
         this.removeMerc(m, `[${c.title}]에서 전사했습니다... 유품(장비)은 창고로 돌아왔습니다.`, 'bad');
         report.members.push(r);
@@ -1004,6 +1016,8 @@ Object.assign(Game, {
           }
         }
       }
+      if (special && won) this.careerEvent(m, c.title + ' · 승리');
+      if (r.injury >= 5) this.careerEvent(m, c.title + ' · 부상 ' + r.injury + '일');
       report.members.push(r);
     });
     // 관계
@@ -1014,7 +1028,11 @@ Object.assign(Game, {
         const before = this.rel(a, b);
         const d = this.traitsClash(a, b) ? -6 : (outcome === 'great' ? 8 : won ? 5 : 3) * (a.companyId === b.companyId ? 1 : 0.5);
         this.addRel(a, b, d);
-        if (before < FRIEND_REL && this.rel(a, b) >= FRIEND_REL) this.log(`${a.name}${josa(a.name, '과', '와')} ${b.name}${josa(b.name, '이', '가')} 전우가 되었습니다!`, 'good');
+        if (before < FRIEND_REL && this.rel(a, b) >= FRIEND_REL) {
+          this.careerEvent(a, '새 전우 · ' + b.name);
+          this.careerEvent(b, '새 전우 · ' + a.name);
+          this.log(`${a.name}${josa(a.name, '과', '와')} ${b.name}${josa(b.name, '이', '가')} 전우가 되었습니다!`, 'good');
+        }
         if (before > RIVAL_REL && this.rel(a, b) <= RIVAL_REL) this.log(`${a.name}${josa(a.name, '과', '와')} ${b.name}의 사이가 틀어졌습니다.`, 'bad');
       }
     }
@@ -1022,6 +1040,7 @@ Object.assign(Game, {
       s.mercs.forEach((m) => {
         const grief = (m.rel && m.rel[r.id]) >= FRIEND_REL;
         this.changeMorale(m, grief ? -25 : -8);
+        if (grief) this.careerEvent(m, '전우를 잃음 · ' + r.name);
         if (grief) this.log(`${m.name}${josa(m.name, '이', '가')} 전우 ${r.name}${josa(r.name, '이', '가')} 전사해 깊이 슬퍼합니다.`, 'bad');
       });
     });
