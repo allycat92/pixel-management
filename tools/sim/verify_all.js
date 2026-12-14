@@ -44,7 +44,7 @@ function check(label, run) {
   }
 }
 
-const quick = [['all_switches_test.js'], ['evil_path_test.js'], ['cap_pool_test.js'], ['cap_rumor_test.js'], ['scout_test.js'], ['save_compat_test.js'], ['sponsor_roll_test.js'], ['run_codex_test.js'], ['war_chest_test.js']];
+const quick = [['content_integrity_test.js'], ['all_switches_test.js'], ['evil_path_test.js'], ['cap_pool_test.js'], ['cap_rumor_test.js'], ['scout_test.js'], ['save_compat_test.js'], ['sponsor_roll_test.js'], ['run_codex_test.js'], ['war_chest_test.js']];
 const extra = [['morale_test.js', '--bot'], ['endings.js'], ['battle.js', '100']];
 const sim = file => 'tools/sim/' + file;
 const files = ['js', 'js/worlds'].flatMap(dir =>
