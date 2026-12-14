@@ -1215,3 +1215,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C82-p8-mobile-a11y-ux-polish — STARTED
 
 - 요청서 blob `0033f66990ff8338054ff1d6fa74272b2b490786`, 인계 `b1613211b054aaf407c4a2eb224f5cda5ae33bd9`, 기준 `40b33458`.
+
+## C82-p8-mobile-a11y-ux-polish — REVIEW
+
+- 요청서 blob `0033f66990ff8338054ff1d6fa74272b2b490786`, 기준 `40b33458`, 후보 [`d3e19418dfd96ae336621b0a4649c705984a7cd9`](https://github.com/allycat92/pixel-management/commit/d3e19418dfd96ae336621b0a4649c705984a7cd9), 납품 브랜치 `agent/codex-c82`.
+- 허용 파일 5개만 변경. F1~F5 및 토스트 접근성 적용. 닫을 수 없는 보고 창은 메뉴로 교체하지 않도록 보호. 디스크 공간이 부족해 sparse checkout 사용, 누락된 playtest 자료를 포함해 검증 재실행. 브라우저는 기준판과 같은 C81 작업 트리의 assets를 읽기 전용으로 참조.
+- Chrome headless 390×844·1280×844에서 닫기 첫 화면 노출, 메뉴 접힘, 1~9 탭 위치·aria-current, 입력칸·모달 단축키 차단, 칩 끝 페이드 해제, 설명→Tab→용어집 이동 및 Esc 확인. 빈 게시판 바로가기, 지부 가능 영지 안내, 첫 훈장 펼침·비공개 5종 가림, 토스트 aria-live 확인. 가로 넘침·콘솔 오류·전투 band/.R 노출 0. 지도 캔버스 코드 무변경, 봉인 그리기 추가 없음. 실기기·화면 읽기 프로그램 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(26.10초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
