@@ -791,14 +791,17 @@
     if (!freeCount) return el('div', { class: 'muted', text: '보낼 용병단 없음' });
     return manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null;
   }
+  // 카드와 추천 편성에서 같은 출격 단원 기준으로 계산한다.
+  function battleStrength(c, us) {
+    try { return c ? Stats.strength(Game.muster(c, us)) : null; } catch { return null; }
+  }
   // 출격 전력 한 줄: 인원·평균 레벨·전력 점수 (직속은 고른 단원, 외부는 그 용병단 수준). 예상이 아니라 우리 쪽 세기만 (주인 12-03)
   function strengthText(us, c) {
     const { allMembers, ext } = Game.unitParts(us);
     const head = allMembers.length + ext.reduce((a, co) => a + co.size, 0);
     const lv = allMembers.reduce((a, m) => a + m.level, 0) + ext.reduce((a, co) => a + co.level * co.size, 0);
     if (!head) return '—';
-    let pw = null;
-    try { pw = c ? Stats.strength(Game.muster(c, us)) : null; } catch (e) { pw = null; }
+    const pw = battleStrength(c, us);
     return `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}${pw != null ? ` · 전력 ${pw}` : ''}`;
   }
   // D47: 인원이 셋이 안 되는 외부 용병단 — 전투에는 Game.extFieldSize(3)명이 서지만 권장 인원·대성공 셈에는 그 용병단의 지금 인원만 들어간다 (규칙 그대로, 보이기만).
@@ -907,7 +910,7 @@
         ? lastPick.get(pickKeyName).map((u) => eligible(Game.company(u.companyId), u)).filter(Boolean)
         : comps.map((co) => eligible(co)).filter(Boolean);
       if (!restore) {
-        const power = new Map(choices.map((u) => [u, Game.unitsPower(c, [u])]));
+        const power = new Map(choices.map((u) => [u, battle ? (battleStrength(c, [u]) ?? -1) : Game.unitsPower(c, [u])]));
         choices.sort((a, b) => power.get(b) - power.get(a));
       }
       if (c.story) {
