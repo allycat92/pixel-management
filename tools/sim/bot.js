@@ -5,6 +5,8 @@
 //                  Game.devWorld = 2 로 에르덴을 돌린다. 세계 2 가 없던 체크아웃은 오류)
 //   SIM_SEED=1 (기본) — 판마다 seed+i 로 Math.random 을 고정해 재현 가능하게 돌린다.
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
+//   SIM_OATH_CAL=beasts|demons|dead|blight|deep|rr — 서약 재앙 고정 또는 시드 순환 (SIM_OATH=1 전용)
+//   SIM_PROMO_GUARD=payday — 승급 전에 정산액과 대장 미룬 주급을 남긴다 (SIM_OATH=1 전용)
 //   SIM_OATH=1 — 주마다 어둠의 거래, 첫 재앙에 서약, 추종 의뢰 우선. 결과에 타락 도달일과 서약 기록을 덧붙인다.
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
@@ -107,6 +109,10 @@ let SCRIPT = null;
 // 기본 봇은 게임과 똑같이 그림자 전투까지 돌린다 (battle.js 는 그림 없이도 읽힌다): 그림자가 게임의 난수·상태를 건드리지 않는지 md5 로 지킨다.
 const SHADOW = HAS_STATS && process.env.SIM_SHADOW === '1';
 const OATH = process.env.SIM_OATH === '1';
+const OATH_CAL = OATH && process.env.SIM_OATH_CAL;
+const OATH_ROTATION = ['beasts', 'demons', 'dead', 'blight', 'deep'];
+if (OATH_CAL && OATH_CAL !== 'rr' && !OATH_ROTATION.includes(OATH_CAL)) throw Error('Invalid SIM_OATH_CAL: ' + OATH_CAL);
+const PROMO_PAYDAY = OATH && process.env.SIM_PROMO_GUARD === 'payday';
 const CULT_QUESTS = new Set(['oathCapital', 'oath', 'rebellion', 'starvault']);
 // 결과를 정하는 방식: 'roll' (기본) | 'battle' (--resolve battle 또는 SIM_RESOLVE=battle)
 const argResolve = process.argv.indexOf('--resolve');
@@ -475,6 +481,8 @@ function run(seed, days, mode, opts = {}) {
   const M = Object.create(Math);
   M.random = rnd;
   const ctx = { localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} }, console, Math: M };
+  const cycleIndex = ((seed - 1) % OATH_ROTATION.length + OATH_ROTATION.length) % OATH_ROTATION.length;
+  const oathCal = OATH_CAL === 'rr' ? OATH_ROTATION[cycleIndex] : OATH_CAL;
   const oathSt = OATH ? { day30: null, day60: null, trades: [], departures: {}, errors: 0 } : null;
   if (oathSt) ctx.console = { ...console, error: (...args) => { oathSt.errors++; console.error(...args); } };
   vm.createContext(ctx);
@@ -620,10 +628,12 @@ function run(seed, days, mode, opts = {}) {
     // 후반 성장 개편 판(s.paceRule)만: 승급비 + 지출(상급 한 주 치 · 최상급 두 주 치, 시설 규칙과 같은 꼴) + 200 을 남긴다 (옛 gold > 650 / > 1400 은 지도로
     // 여럿이 한꺼번에 L10·L20 에 닿는 날 승급비를 연달아 쓰고 바로 급료일에 파산했다 — 굴림 1004 일 71 최상급 3명, 굴림 18 일 57 상급 8명). 끈 판은 옛 규칙 그대로 (md5 불변)
     // 새 규칙 판의 승급비는 G.promoteCost (훈련장 승급 교육 −6%/단계 — 옛 시설 표는 PROMOTE_COST·MASTER_COST 그대로)
+    const useReserve = paceBot || PROMO_PAYDAY;
+    const promoReserve = () => PROMO_PAYDAY ? G.paydayTotal() + G.capBackPay() : pay();
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
-      if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(1) + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canPromote(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(1) + promoReserve() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);
@@ -739,7 +749,8 @@ function run(seed, days, mode, opts = {}) {
     if (oathSt) markCorruption();
     s.pendingReports.forEach((r) => {
       if (oathSt && r.special === 'cultOath' && !s.reportSlot && !s.oath && !s.over) {
-        const seal = G.oathSeals()[0];
+        const seals = G.oathSeals();
+        const seal = oathCal ? seals.find((z) => z.holds === oathCal) : seals[0];
         if (seal) {
           s.reportSlot = { item: r };
           try { G.answerOath(seal.holds); } finally { s.reportSlot = null; }
