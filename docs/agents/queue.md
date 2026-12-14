@@ -27,9 +27,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `D66-roll-seal-gate-bundle-sweep` | **READY** | 독립 검증(`9c731dc9`): D65 후속 — 굴림 전용 `sealGate` 평균+대장 묶음 후보 2종(R1 38/38·36 / R2 36/35·34) 1–24 & 표본외 25–48 짝 비교 (`tasks/D66-roll-seal-gate-bundle-sweep.md`) |
-| GPT | `Q148-c65-c66-browser-qa` | **READY (D66 직후 착수)** | Dot 일반 QA(`362f089f`): C65(길드 훈장 16종·`hidden` 5종 `???`) + C66(서약 시 빛 대장 8명 차단·`서약으로 등 돌림`) 통합 1280/390px + 55/55 확인 (`tasks/Q148-c65-c66-browser-qa.md`) |
+| Codex | `C67-roll-mode-seal-gate-r2` | **READY** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 48/48 구원·0파산·0미종료, 전투 모드 52/45·50 불변, 구형 MD5 양쪽 유지 + 신규 MD5 갱신) (`tasks/C67-roll-mode-seal-gate-r2.md`) |
+| GPT | `Q148-c65-c66-browser-qa` | **READY** | Dot 일반 QA(`362f089f`): C65(길드 훈장 16종·`hidden` 5종 `???`) + C66(서약 시 빛 대장 8명 차단·`서약으로 등 돌림`) 통합 1280/390px + 55/55 확인 (`tasks/Q148-c65-c66-browser-qa.md`) |
 | Claude | `P5-battle-report-and-preset-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 아이콘 전투 리포트 승패 원인 요약 개선(UI 전용) ② 출격 편성 QoL(추천 편성 채우기 등, MD5 무영향) (`tasks/P5-battle-report-and-preset-spec.md`) |
+| GPT | `D66-roll-seal-gate-bundle-sweep` | **DONE — 검증 완료 `225dad0c` (R2 채택 → C67)** | 144판 표본외 검증: R2(`36/35·34`) **48/48 구원·0파산·0미종료**(중앙 D183.5–189, 표본외 +7/−5/−2) 채택 기준 완벽 통과 → C67 발행 (`tasks/D66-roll-seal-gate-bundle-sweep.md`) |
 | Codex | `C66-evil-oath-light-captains-block` | **REVIEW — `362f089f`, 총괄 검수 + 55/55 통과 · Q148 통합 대기** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·확정 문구·A3 도감 비노출·`evil_path` 144/144·MD5 3종 불변) (`tasks/C66-evil-oath-light-captains-block.md`) |
 | Codex | `C65-guild-medals-codex` | **REVIEW — `3fed6f1f`, 총괄 검수 + 55/55 통과 · Q148 통합 대기** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 추가 + `pixel-guild-codex-v1` `medals` 하위 호환 + `hidden` `???`·`run_codex` 65/65·MD5 3종 불변) (`tasks/C65-guild-medals-codex.md`) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **DONE — 진단 완료 `eaadacc9` (→ D66)** | 154판 진단: 굴림 48판 `sealGate` 직접 통과 0(별 5.66 vs 전투 6.69, Lv35+ XP 2,611 vs 4,952); 성장 ×3.0 파산 증가로 보류, 굴림 전용 평균+대장 묶음 검증 권고 → D66 (`tasks/D65-roll-seal-readiness-diagnosis.md`) |
