@@ -1082,3 +1082,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C70-medals-d67-threshold-polish — STARTED
 
 - 요청서 blob `ee30ef29a8ad2cf61797800c6164c665f4a60d6b`, 인계 `f40cc4b6c100915dfd46c420cc02ad6ac0a7876e`, 기준 `650b2016`.
+
+## C70-medals-d67-threshold-polish — REVIEW
+
+- 요청서 blob `ee30ef29a8ad2cf61797800c6164c665f4a60d6b`, 기준 `650b2016`, 후보 [`1fc916999d352fc21980debee29920069a126171`](https://github.com/allycat92/pixel-management/commit/1fc916999d352fc21980debee29920069a126171), 납품 브랜치 `agent/codex-c70`.
+- 지정 기준 브랜치 agent/codex-c69에서 js/run-codex.js와 tools/sim/run_codex_test.js만 수정. 이른 새벽은 전투 220일·굴림 120일 안에 구원 달성 시 획득. 대장들의 전당은 판정 유지, 안내를 ‘대장 8명 동시 보유’로 변경.
+- `node tools/sim/run_codex_test.js` 71/71 통과. 전투 220일 획득·221일 미획득, 굴림 120일 획득·121일 미획득, 두 안내 문구 확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(26.78초, 종료 0). 구형 풀 off/on 및 기본 MD5 f8b2beb9… / 93523d6c… / 769a76e7… 동일. 공백 검사 통과, GitHub 트리와 로컬 일치. 요청 범위 내 미확인 사항 없음.
