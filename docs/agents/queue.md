@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C74-c69-battle-strength-sort-fix` | **REVIEW** | Q150 FIX(`1fc91699` 기준): 전투 모드 `fillPick` 추천 편성 점수를 카드 표시 전력(`Stats.strength(Game.muster(...))`)과 통일, 굴림은 `unitsPower` 유지 ([요청서](https://github.com/allycat92/pixel-management/blob/b7fa3c0550649c86c043f8f4f7394fcfa8f047a8/docs/agents/tasks/C74-c69-battle-strength-sort-fix.md)) |
 | Codex | `C73-save-export-import-core` | **REVIEW** | `c0b8b116` 기준: `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 안전 거부·롤백) + `save_compat_test.js` 검증(UI 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/4515c00eed3669596eea71eef24bb29cc663d05f/docs/agents/tasks/C73-save-export-import-core.md)) |
 | Codex | `C72-content-and-ui-integrity-test` | **REVIEW** | 순수 무결성 테스트(`b2b90821` 기준): `index.html` 스크립트 순서·세계 2 데이터 교차 참조·훈장/한국어 문구·`runSummary` 무결성(`tools/sim/content_integrity_test.js`) + `verify_all.js` 연결 ([요청서](https://github.com/allycat92/pixel-management/blob/e1767620bca96635bc80614c15a879856ad99433/docs/agents/tasks/C72-content-and-ui-integrity-test.md)) |
 | Codex | `C71-all-switches-and-roll-seal-test` | **REVIEW** | 순수 회귀 테스트(`494f3510` 기준): 4스위치 기본 ON 교차 동작 + C67 굴림/전투 `sealGate` 경계값 테스트(`tools/sim/all_switches_test.js`) + `verify_all.js` 연결 ([요청서](https://github.com/allycat92/pixel-management/blob/f707d52ac3e6bea52aa0e58e235b058b7c67481d/docs/agents/tasks/C71-all-switches-and-roll-seal-test.md)) |
