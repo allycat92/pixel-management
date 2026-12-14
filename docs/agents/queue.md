@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C65-guild-medals-codex` | **REVIEW** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 추가 + `pixel-guild-codex-v1` `medals` 하위 호환 + 연대기 서가 + `hidden` `???`, MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/0e51bee2fbdef0645221356bb61ba6cb1b49dbb3/docs/agents/tasks/C65-guild-medals-codex.md)) |
 | Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **REVIEW** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) 수정 + `runSummary`/회차 도감 4스위치 필드·A3 스포일러 차단·A6 손상 도감 방어(MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/99bbbc0cc5d066a65063a53f8f82c2518a127fb8/docs/agents/tasks/C64-p3-scout-oath-copy-and-codex-polish.md)) |
 | Codex | `C63-ui-evil-module-split` | **REVIEW** | Claude P2 파트 2 기반: 악의 길·하늘의 문 UI 렌더링 `js/ui-evil.js` 안전 분리(DOM 클래스·문구·동작 100% 동일, MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/8c0b3ab5a80a3df60c83e40fe2ab9a36db370059/docs/agents/tasks/C63-ui-evil-module-split.md)) |
 | Codex | `C62-war-chest-donation-r3` | **REVIEW** | Claude P2 3-A 기반: 재앙기 군자금 헌납 R3(소/중/대 3단계·7일 쿨다운·재앙당 mod -20 상한·세력 탭 모달·`SIM_SINKS=donate` + `war_chest_test.js`, MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/08fe5207e43d0bddf0349150683acc46c962d2c9/docs/agents/tasks/C62-war-chest-donation-r3.md)) |
