@@ -17,12 +17,12 @@
       el('span', { class: 'grow' },
         el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장' }, uiIcon('crown', 14, '', '♛')) : null,
           aide ? el('span', { class: `aide-mark${Game.hasAideKit(m) ? '' : ' stand-in'}`, title: Game.hasAideKit(m) ? '부관 (부관 키트)' : '대리 부관 (자기 키트)' }, uiIcon('aide', 14, '', '◈')) : null, m.name,
-          el('span', { class: 'lv', text: ` Lv. ${m.level}` }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
+          el('span', { class: 'lv', text: ` Lv. ${m.level}` + (Game.ageOf(m) == null ? '' : ` · ${Game.ageOf(m)}세`) }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
           : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
       el('span', { class: 'mtags' },
-        Game.serviceWear(m) ? el('span', { class: 'tag tag-injured', text: '후유증 −' + Game.serviceWear(m) + '%' }) : null,
+        Game.serviceWear(m) ? el('span', { class: 'tag tag-injured', text: '노화 −' + Game.serviceWear(m) + '%' }) : null,
         Game.apprenticeBonus(m, 'mission') ? el('span', { class: 'tag tag-promo', text: '지도 +' + Game.apprenticeBonus(m, 'mission') + '%' }) : null,
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: Game.injuryBackDay(m) ? `부상 · ${Game.injuryBackDay(m)}일차 복귀` : `부상 ${Math.ceil(m.injury)}일` }) : null,   // L14: 상세·출격 창과 같은 복귀 예정일
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
@@ -374,6 +374,7 @@
             s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
+    rivalStandings(root);
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
     const exam = examBox();   // UIB2 (Q123 #2): 다음 등급의 승급 심사 — 바로 아래 용병단 칸이 바로가기
@@ -511,6 +512,26 @@
 
   // Q104·검수 12-10: 같은 제목 카드 가르기 (표시만). 영지가 서로 다르면 영지 이름을 붙이고 (제목에 이미 그 영지가 들어 있으면 붙이지 않는다),
   //  그래도 같은 글이 둘 이상이면(같은 영지의 「들늑대 토벌」 둘) 게시판 순서대로 「· 1번」「· 2번」
+  function rivalBrief(c) {
+    const o = Game.rivalOffer(c);
+    if (!o) return null;
+    const rival = Game.state.rivalry.teams[o.team];
+    return el('p', { class: 'small warn', text: rival.name + '과 경쟁 · 성공 시 +' + o.bonus + '금 · 연말에 상대가 선점' });
+  }
+
+  function rivalStandings(root) {
+    const s = Game.state, b = s.rivalry;
+    if (!b) return;
+    const c = s.contracts.find(x => Game.rivalOffer(x));
+    const focus = { hunt: '토벌', explore: '조사', magic: '마법' };
+    root.append(el('details', { class: 'career-book' },
+      el('summary', { text: '경쟁 용병단 · ' + (c ? b.teams[b.offer.team].name + ' — ' + c.title + ' (+' + b.offer.bonus + '금)' : '상대별 전적 보기') }),
+      el('p', { class: 'muted small', text: '올해 경쟁 의뢰를 완수하면 승리합니다. 실패하거나 해를 넘기면 패배합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
+      el('p', { class: 'muted small', text: '추가 보수는 기본 보수의 20%입니다. 상대에게 뒤진 만큼 1승 차이마다 5%p씩 올라 최대 40%가 됩니다.' }),
+      ...b.teams.map(t => el('div', { text: t.name + ' · ' + focus[t.specialty] + ' 선호 · 우리 길드 ' + t.losses + '승 ' + t.wins + '패' })),
+      ...b.history.map(line => el('div', { class: 'small muted', text: line }))));
+  }
+
   function operationBrief(c) {
     if (!c.operation) return null;
     const { stage, tried, cleared } = c.operation;
@@ -562,7 +583,7 @@
         : c.boss ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 지역 보스 · ${BOSSES[c.boss].name}`)   // Q67: 큰 재앙(세력)과 구별 — 출현 공지의 「지역 보스」 칩과 같은 말
         : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
-      banner, operationBrief(c),
+      banner, rivalBrief(c), operationBrief(c),
       el('div', { class: 'card-head' },
         el('div', { class: 'quest-icon' }, visual),
         el('div', { class: 'card-title' },
@@ -828,6 +849,7 @@
       el('h2', { text: '의뢰' }),
       el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
+    rivalStandings(root);
     // D44-2: 빠른 거르기 (결전·이야기도 같은 기준 — 거르기만, 결과는 재지 않는다)
     const base = tfHits || s.contracts;
     const isShort = (c) => Game.yearDuration(c, c.days) <= 1, isGo = (c) => goCompanies(c).length > 0;
@@ -1219,7 +1241,7 @@
     if (!sel.size) { const only = comps.filter((co) => !lockedOf(co)); if (only.length === 1) sel.set(only[0].id, only[0].own ? defaultMembers(only[0]) : true); }
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
-      el('h2', { text: c.title }), operationBrief(c),
+      el('h2', { text: c.title }), rivalBrief(c), operationBrief(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
       el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),

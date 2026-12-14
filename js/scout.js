@@ -268,7 +268,7 @@ Object.assign(Game, {
     }
     sc.n++;
     return { key: `p${sc.n}`, seed, src, site, cls, level, gv: nat.gv, traits, lo, w: ww, shown: Math.max(0, Math.min(shown, traits.length)), adv, mst,
-      name, look, morale, origin: this.scoutSiteRegion(site), rival: null, until: s.day, known: false };
+      name, look, morale, origin: this.scoutSiteRegion(site), rival: null, until: s.day, ...(this.yearTurns ? { birthYear: s.day - this.startingAge(seed, level) } : {}), known: false };
   },
   // 목록에 넣고 최대 길이로 자른다 (가장 오래된 것부터)
   scoutAdd(list) {
@@ -371,6 +371,11 @@ Object.assign(Game, {
   scoutRivalRoll(p, owner) {
     const s = this.state, Rv = SCOUT_RULES.rival, r = Stats.rng(Stats.mix(p.seed, SCOUT_TAG.rival));
     if (r() >= (Rv.base + Rv.perGrade * this.gvIndex(p.gv)) * this.scoutRankRow('poach')) return null;
+    if (s.rivalry) {
+      const team = Math.floor(r() * s.rivalry.teams.length);
+      p.until = Math.min(p.until, s.day + Rv.days);
+      return p.rival = { team, name: s.rivalry.teams[team].name, until: p.until };
+    }
     const mk = s.market || [], fav = owner ? mk.filter((c) => c.sympathy === owner) : [], pool = fav.length ? fav : mk;
     p.rival = { name: pool.length ? pool[Math.floor(r() * pool.length)].name : '다른 길드', until: s.day + Rv.days };
     p.until = Math.min(p.until, p.rival.until);
@@ -405,6 +410,7 @@ Object.assign(Game, {
       gone.forEach((p) => {
         if (p.rival && p.rival.until < s.day) {   // (P2) 경쟁 기한이 지나 다른 단이 데려감
           sc.st.poached++;
+          this.scoreRival(p.rival.team, false, p.name + ' 영입 실패');
           this.log(`${p.rival.name}${josa(p.rival.name, '이', '가')} ${p.name}${josa(p.name, '을', '를')} 데려갔습니다.`);
         } else if (p.src === 'send' || p.src === 'hunt') {
           sc.st.expired++;
@@ -549,7 +555,8 @@ Object.assign(Game, {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     const m = this.prospectUnit(p, true);
-    this.enlist(m);
+    this.enlist(m, p.birthYear);
+    if (p.rival) this.scoreRival(p.rival.team, true, p.name + ' 영입 성공');
     sc.list = sc.list.filter((x) => x.key !== key);
     sc.st.hire++;
     sc.st.hireGold += cost;

@@ -73,10 +73,16 @@ for (const mode of ['battle', 'roll']) {
   assert.equal(G.companyTerm(), 4);
   assert.deepEqual([...G.upkeepDaysIfSigned()], [2,3,4,5]);
   const v = s.mercs[0];
-  v.quests = 10;
-  s.day = 21;
-  assert.equal(G.serviceWear(v), 4);
+  v.quests = 100;
+  const born = s.birthYears[v.id];
+  for (const [age, wear] of [[34,0],[35,0],[36,1],[40,5],[41,7],[50,25],[60,25]]) {
+    s.day = born + age;
+    assert.equal(G.ageOf(v), age);
+    assert.equal(G.serviceWear(v), wear);
+    assert.equal(!!G.retirementBlock(v), age < 35);
+  }
   assert.equal(G.retire(v.id), true);
+  assert.equal(s.alumni.at(-1).age, 60);
   const m = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
   G.enlist(m);
   s.day += 3;
@@ -131,4 +137,75 @@ for (const mode of ['battle', 'roll']) {
   assert.ok(!s.contracts.some(x => x.operation?.stage === 'supplies'));
   assert.ok(!s.contracts.find(x => x.operation?.stage === 'assault').operation.cleared.includes('supplies'));
 }
-console.log('year_test: instant returns, annual terms, veteran service, campaign branches and saves passed');
+// A successful instant dispatch settles exactly once, including across reloads.
+for (const mode of ['battle', 'roll']) {
+  const { G, s, co } = start(mode);
+  const { id, team, bonus } = s.rivalry.offer;
+  const m = s.mercs[0], age = G.ageOf(m);
+  assert.ok(G.dispatch(id, units(G, co)));
+  assert.equal(G.ageOf(m), age);
+  const report = s.pendingReports.find(r => r.quest?.id === id);
+  assert.ok(report.notes.some(line => line.includes('+' + bonus + '금')));
+  assert.equal(s.rivalry.teams[team].losses, 1);
+  G.save();
+  assert.ok(G.load());
+  assert.equal(G.state.rivalry.offer, null);
+  assert.equal(G.state.rivalry.history.length, 1);
+  assert.equal(G.ageOf(G.state.mercs[0]), age);
+}
+{
+  const { G, s } = start();
+  const { id, team } = s.rivalry.offer;
+  const age = G.ageOf(s.mercs[0]);
+  G.dayRun();
+  assert.equal(G.ageOf(s.mercs[0]), age + 1);
+  assert.equal(s.rivalry.teams[team].wins, 1);
+  assert.ok(!s.contracts.some(c => c.id === id));
+  assert.equal(s.rivalry.year, 2);
+  const contested = () => {
+    const p = s.scout.list[0];
+    for (let i = 1; i <= 200 && !p.rival; i++) {
+      p.seed = i;
+      G.scoutRivalRoll(p, null);
+    }
+    assert.equal(p.rival.name, s.rivalry.teams[p.rival.team].name);
+    return p;
+  };
+  const p = contested();
+  s.gold = 10000;
+  G.scoutHire(p.key);
+  assert.equal(G.ageOf(s.mercs.at(-1)), s.day - p.birthYear);
+  assert.equal(s.rivalry.teams[p.rival.team].losses, 1);
+  const other = contested();
+  const rival = s.rivalry.teams[other.rival.team], wins = rival.wins;
+  s.day++;
+  G.scoutDaily();
+  assert.equal(rival.wins, wins + 1);
+}
+{
+  const { G, s } = start();
+  const m = s.mercs[0], age = G.ageOf(m);
+  delete s.birthYears;
+  delete s.rivalry;
+  s.day += 10;
+  G.save();
+  assert.ok(G.load());
+  assert.equal(G.ageOf(G.state.mercs[0]), age + 10);
+  assert.equal(G.state.rivalry.year, s.day);
+}
+{
+  const { G, s } = start();
+  const b = s.rivalry, t = b.teams[0], c = s.contracts.find(x => G.rivalOffer(x));
+  for (const k of ['relief', 'nearHome', 'capPity', 'story', 'campaign', 'boss']) {
+    assert.equal(G.rivalEligible({ ...c, [k]: true }), false);
+  }
+  const report = { gold: 1, notes: [] };
+  G.settleRival(c, false, report);
+  G.settleRival(c, true, report);
+  assert.equal(t.wins, 1);
+  assert.equal(report.gold, 1);
+  s.day += 3;
+  G.openRivalYear();
+  assert.equal(b.offer.bonus, Math.ceil(c.reward * 0.25));
+}
+console.log('year_test: instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

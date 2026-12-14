@@ -705,6 +705,53 @@ Object.assign(Game, {
       : stage === 'supplies' ? '보급 차단 성공. 결전에서 적 체력 −45%.' : '증원 저지 성공. 결전에서 적 부대마다 일반 병력이 최대 1명 줄어듭니다.');
   },
 
+  // 같은 세 단이 해마다 돌아가며 일반 의뢰 한 건을 두고 경쟁한다.
+  openRivalYear() {
+    if (!this.yearTurns) return;
+    const s = this.state;
+    const board = s.rivalry ??= {
+      teams: [['붉은매단', 'hunt'], ['안개길단', 'explore'], ['청월단', 'magic']]
+        .map(([name, specialty]) => ({ name, specialty, wins: 0, losses: 0 })),
+      history: []
+    };
+    if (board.year === s.day) return;
+    board.year = s.day;
+    const team = (s.day - 1) % board.teams.length, rival = board.teams[team];
+    const pool = s.contracts.filter(c => this.rivalEligible(c));
+    const c = pool.find(c => c.type === rival.specialty) || pool[0];
+    // 게시 시 확정해 같은 해의 영입 경쟁 결과로 게시 보수가 달라지지 않는다.
+    const pct = 20 + Math.min(20, 5 * Math.max(0, rival.wins - rival.losses));
+    board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
+  },
+  rivalEligible(c) {
+    return this.instantContract(c) && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
+  },
+  rivalOffer(c) {
+    const b = this.state.rivalry;
+    return c && b?.offer?.id === c.id && this.rivalEligible(c) ? b.offer : null;
+  },
+  scoreRival(team, won, reason) {
+    const s = this.state, b = s.rivalry, rival = b?.teams[team];
+    if (!rival) return;
+    rival[won ? 'losses' : 'wins']++;
+    const line = s.day + '년 · ' + rival.name + ' 상대 ' + (won ? '승' : '패') + ' · ' + reason;
+    b.history.unshift(line);
+    b.history.length = Math.min(8, b.history.length);
+    this.log(line, won ? 'good' : 'event');
+  },
+  settleRival(c, won, report) {
+    const offer = this.rivalOffer(c);
+    if (!offer) return;
+    const b = this.state.rivalry, name = b.teams[offer.team].name;
+    b.offer = null;
+    if (!report) this.state.contracts = this.state.contracts.filter(x => x.id !== c.id);
+    else {
+      if (won) report.gold += offer.bonus;
+      report.notes.push(name + (won ? ' 상대 승리 · 추가 보수 +' + offer.bonus + '금' : ' 상대 패배'));
+    }
+    this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
+  },
+
   instantContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
@@ -971,6 +1018,7 @@ Object.assign(Game, {
       report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       s.stats.failed++;
     }
+    this.settleRival(c, won, report);
     s.gold += report.gold;
     const rep0 = s.rep;
     s.rep = Math.max(0, s.rep + report.rep);

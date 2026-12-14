@@ -114,6 +114,7 @@ const Game = {
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     if (s.capRumor && !s.unitSalt) s.capSalt = this.unitSaltSeed();   // CR: 대장 소문 주사위의 판 소금 (개성화 판이 아니어도 판마다 다르게 — 세계 난수 없음)
+    this.openRivalYear();
     this.initCapPool();  // 첫 게시판으로 판 소금을 만든 뒤, 대장 풀을 한 번만 정한다.
     // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
     if (s.unitRule === 2) units.forEach((m) => {
@@ -334,6 +335,10 @@ const Game = {
       if ((!mission.spec || broken) && (broken || mission.est || this.battleMode()) && this.missionRespec(mission, broken)) continue;
       if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
       mission.rseed = this.rollMissionSeed(mission);
+    }
+    if (this.yearTurns) {
+      this.restoreBirthYears(st);
+      this.openRivalYear();
     }
     if (this.yearTurns && !st.yearRules) {
       // 이미 출격한 의뢰는 고정한 편성과 결과 규칙을 보존한다.
@@ -1484,11 +1489,28 @@ const Game = {
     const key = stat === 'maxHp' ? 'hp' : stat;
     return Object.values(m.equip || {}).reduce((sum, it) => sum + (it && it.bonus[key] ? it.bonus[key] : 0), 0);
   },
-  // 누적 출격으로 생긴 후유증. 성장 원본과 장비는 보존하고 계산할 때만 적용한다.
+  // 출생 연도는 전투 시드에 들어가는 단원 원본과 분리한다.
+  startingAge(seed, level) {
+    const r = Stats.mix(seed, 0x616765) >>> 0;
+    return level > 1 ? 24 + r % 9 : 18 + r % 6;
+  },
+  ageOf(m) {
+    if (!this.yearTurns || !this.isOrdinaryUnit(m)) return null;
+    return this.state.day - (this.state.birthYears?.[m.id] ?? this.state.day - this.startingAge(m.id, m.level));
+  },
+  restoreBirthYears(s) {
+    s.birthYears ??= {};
+    for (const m of s.mercs) if (this.isOrdinaryUnit(m)) {
+      s.birthYears[m.id] ??= (s.enlisted?.[m.id] ?? s.day) - this.startingAge(m.id, m.level);
+    }
+    for (const p of s.scout?.list || []) p.birthYear ??= s.day - this.startingAge(p.seed, p.level);
+  },
+  // 성장 원본과 장비는 보존하고 계산할 때만 적용한다.
   serviceWear(m) {
     if (!this.isOrdinaryUnit(m)) return 0;
-    const years = this.yearTurns ? this.state.day - (this.state.enlisted?.[m.id] ?? this.state.day) : 0;
-    return Math.min(25, Math.max(0, (m.quests || 0) - 30, (years - 18) * 2));
+    if (!this.yearTurns) return Math.min(25, Math.max(0, (m.quests || 0) - 30));
+    const age = this.ageOf(m);
+    return Math.min(25, Math.max(0, age - 35) + Math.max(0, age - 40));
   },
 
   fieldStat(m, stat) {
@@ -1661,9 +1683,13 @@ const Game = {
   },
 
   // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
-  enlist(m) {
+  enlist(m, birthYear) {
     this.state.mercs.push(m);
-    if (this.yearTurns && this.isOrdinaryUnit(m)) (this.state.enlisted ??= {})[m.id] = this.state.day;
+    if (this.yearTurns && this.isOrdinaryUnit(m)) {
+      const s = this.state;
+      (s.enlisted ??= {})[m.id] = s.day;
+      (s.birthYears ??= {})[m.id] = birthYear ?? s.day - this.startingAge(m.id, m.level);
+    }
     const tutors = this.retiredTutors();
     if (tutors.length && this.isOrdinaryUnit(m)) {
       const pct = tutors.length * 20, until = this.state.day + (this.yearTurns ? 3 : 27);
@@ -1693,7 +1719,7 @@ const Game = {
     const s = this.state;
     if (!Array.isArray(s.alumni)) s.alumni = [];
     s.alumni.push({ name: m.name, job: this.className(m), level: m.level, quests: m.quests,
-      day: s.day, end, career: this.careerOf(m).slice() });
+      age: this.ageOf(m), day: s.day, end, career: this.careerOf(m).slice() });
   },
 
   // 은퇴 사범은 시설 직원과 별개다. 입단 당시의 지도 조건을 고정한다.
@@ -1711,7 +1737,7 @@ const Game = {
   retirementBlock(m) {
     if (!this.isOrdinaryUnit(m)) return '일반 단원만 은퇴할 수 있습니다.';
     if (m.status === 'quest' || m.missionId != null) return '귀환 후 은퇴할 수 있습니다.';
-    if (!(m.quests >= 10)) return '의뢰 10회 출격 후 은퇴할 수 있습니다.';
+    if (this.yearTurns ? this.ageOf(m) < 35 : !(m.quests >= 10)) return this.yearTurns ? '35세부터 자율 은퇴할 수 있습니다.' : '의뢰 10회 출격 후 은퇴할 수 있습니다.';
     if (this.state.mercs.length <= Stats.KN.GUILD_FLOOR) return '은퇴 후 길드에 최소 ' + Stats.KN.GUILD_FLOOR + '명이 남아야 합니다.';
     return '';
   },
@@ -1728,6 +1754,7 @@ const Game = {
 
   removeMerc(m, reason, kind = '', cohesionLoss = 10) {
     const s = this.state;
+    if (s.birthYears) delete s.birthYears[m.id];
     if (s.enlisted) delete s.enlisted[m.id];
     if (s.apprentices) delete s.apprentices[m.id];
     if (s.careers && (!m.hero || s.heroes[m.hero].dead)) delete s.careers[m.id];
@@ -1933,6 +1960,7 @@ const Game = {
     const s = this.state;
     if (s.over) return false;
     const prevRank = this.rankIndex();
+    if (s.rivalry?.offer) this.settleRival(s.contracts.find(c => c.id === s.rivalry.offer.id), false);
     s.day++;
     if (s.scoutRule) this.scoutDaily();   // 스카우팅 판: 돌아온 스카우트·지원자 기한 (난수 없음)
 
@@ -1997,6 +2025,7 @@ const Game = {
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
     this.twCapitalCheck();   // 전면전: 그 세력 수도의 길드 공략전 카드 보장 (주인 결정 2026-12-10, js/contract.js)
 
+    this.openRivalYear();
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
     if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
     const newRank = this.rankIndex();
