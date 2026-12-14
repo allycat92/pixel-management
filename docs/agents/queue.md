@@ -27,10 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C75-p6-mgmt-todo-and-map-overview` | **READY** | Claude P6(I-1·M-1·M-1b·M-2, `e9861823` 기준): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) (`tasks/C75-p6-mgmt-todo-and-map-overview.md`) |
-| Codex | `C76-p6-bulk-equip-preview` | **READY (C75 직후 착수)** | Claude P6(I-2, `C75` 기준): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) (`tasks/C76-p6-bulk-equip-preview.md`) |
 | GPT | `D70-all-on-battle-sinks-and-medals-check` | **READY** | 독립 측정(`31cd83b4`): 4스위치 ON 전투 모드 소모처(`sponsor,donate,refine`) 24시드 A/B + C70 보정 후 훈장 16종(전투 220일·굴림 120일) 달성률 실측 (`tasks/D70-all-on-battle-sinks-and-medals-check.md`) |
+| GPT | `Q152-c75-c76-p6-browser-qa` | **READY (D70 직후 착수)** | Dot 일반 QA(`0e3b90c3`, `origin/agent/codex-c76`): C75 용병단 할 일·지도/세력 판도 요약 + C76 창고 장비 일괄 장착 미리보기 390/1280px 통합 실브라우저 QA (`tasks/Q152-c75-c76-p6-browser-qa.md`) |
 | Claude | `P7-save-backup-ui-and-endgame-polish-spec` | **READY** | 상세 설계 초안(읽기 전용, `3483aeeb` 기준): ① C73 세이브·도감 JSON 백업/복원 UI ② 엔딩 직후 신규 훈장 하이라이트·새 회차 리플레이 동기 설계 (`tasks/P7-save-backup-ui-and-endgame-polish-spec.md`) |
+| Codex | `C76-p6-bulk-equip-preview` | **REVIEW — 총괄 코드 검수 PASS (`0e3b90c3`) · Q152 대기** | Claude P6(I-2, `be21e751` 기준): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) (`tasks/C76-p6-bulk-equip-preview.md`) |
+| Codex | `C75-p6-mgmt-todo-and-map-overview` | **REVIEW — 총괄 코드 검수 PASS (`be21e751`) · Q152 대기** | Claude P6(I-1·M-1·M-1b·M-2, `e9861823` 기준): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) (`tasks/C75-p6-mgmt-todo-and-map-overview.md`) |
 | GPT | `Q151-c74-battle-strength-recheck` | **DONE — 게임 반영 `31cd83b4` (`1e9e245e` PASS)** | Dot 일반 QA(`e9861823`): 전투 새벽 종 13,423·굴림 들불 10,225 일치·상태/RNG 불변·390/1280px·콘솔 0·55/55·MD5 3종 통과 (`tasks/Q151-c74-battle-strength-recheck.md`) |
 | GPT | `D69-all-on-evil-roll-and-5cal-matrix` | **DONE — 측정 완료 `63d1d81e`** | 독립 측정(`c0b8b116`): 악의 길 굴림 **24/24승**(서약 후 91–93일·천익2/천명19/영웅3) + 5대 재앙 전투 **25/25승**(서약 후 91–99일·천익4/천명15/영웅6)·파산 0·수도 불일치 **0/50**·C66 차단 100% (`tasks/D69-all-on-evil-roll-and-5cal-matrix.md`) |
 | Claude | `P6-world-overview-and-management-qol-spec` | **DONE — PASS `e258b9a2` (→ C75·C76 발행)** | 용병단 「할 일」 칩(I-1)·창고 일괄 장착 미리보기(I-2)·지도 판도 칩+강조(M-1/1b, 봉인 미그림)·세력 한눈 머리(M-2) 설계 통과 → C75·C76 발행 (`tasks/P6-world-overview-and-management-qol-spec.md`) |
