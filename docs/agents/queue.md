@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q142-c52-in-flight-return-qa` | **REVIEW — PASS** | C52 `79e2f888`: 방어 맹주 완전 멸망 후 D94 승리, 영지 이동 0·어둠의 승리·관련 카드 0. 390/1280, MD5 일치. [검수](reports/gpt-qa.md#Q142-c52-in-flight-return-qa) |
 | GPT | `Q141-c51-capital-ownership-qa` | **REVIEW — FIX** | C51 `1ea93cd8` 실제 UI 390/1280: 수도 재게시·제3세력 보호 및 폴백 편성 확인. 방어 세력 완전 멸망 시 승리해도 엔딩 대신 북부 공략 재게시. [검수](reports/gpt-qa.md#Q141-c51-capital-ownership-qa) |
 | GPT | `D60-m10-integrated-balance-sweep` | **REVIEW** | 24시드 4조건 측정. 수도 공략 31회 중 24회 소유자 불일치, 실제 UI 재현. 두 전투군 구원 24/24·악의 길 23승 1파산. [검수](reports/gpt-qa.md#d60-m10-integrated-balance-sweep--측정-완료--수도-공략-고침-권고-2026-12-14) |
 | GPT | `Q139-c49-captain-pool-qa` | **REVIEW — PASS** | C49 `5f25fdda`: 새 후보 4/5/5/6 · 구 저장 30명 · 스카우트 도착 390/1280 통과. [검수](reports/gpt-qa.md#q139-c49-captain-pool-qa--pass-2026-12-14) |
