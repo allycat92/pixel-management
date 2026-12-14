@@ -1,5 +1,6 @@
 'use strict';
 
+const OATH_LIGHT_CAPTAINS = ['saintknight', 'crusader', 'inquisitorlord', 'purifier', 'censer', 'arbalest', 'lightbearer', 'demonhunter'];
 const OATH_SUPPLY_NEED = 3, OATH_PREP_DAYS = 89;
 
 Object.assign(Game, {
@@ -101,6 +102,7 @@ Object.assign(Game, {
     s.oath = { calamity: key, day: s.day, supply: 0 };
     delete s.oathOfferAfter;
     this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
+    this.blockOathCaptains();
     this.chooseOathLeader();
     this.dropDeadTargets();
     this.cultBoard();

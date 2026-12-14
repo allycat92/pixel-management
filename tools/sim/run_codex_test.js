@@ -190,6 +190,14 @@ state.stats.donated = 0;
 state.stats.sponsored = 10;
 const alternate = record(107, 130, 'conquest');
 check(alternate.patron && alternate.crowned && !alternate.all_calamities, 'alternative criteria');
+{
+  const { G, s } = boot(false);
+  s.oath = { calamity: 'beasts', day: s.day, supply: 0 };
+  s.captains.censer = { status: 'lost', why: 'oath', known: true };
+  s.captains.purifier = { status: 'joined' };
+  const { met } = G.runSummary().captains;
+  check(!met.includes('censer') && met.includes('purifier'), 'oath loss does not reveal a captain');
+}
 const snap = store.get(key), err = G.saveErr;
 ctx.localStorage.setItem = () => { throw new Error('quota'); };
 C.record();

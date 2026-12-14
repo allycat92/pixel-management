@@ -150,7 +150,7 @@ const Game = {
       const group = status === 'gone' ? 'lost' : ['joined', 'lost', 'foe'].includes(status) ? status : 'unseen';
       captains[group].push(k);
       // Only roster disclosures count. A gate commander outside this pool is not a discovery.
-      if (cs && status !== 'locked' && status !== 'candidate' && !cs.quiet && !this.capHidden(k) &&
+      if (cs && (status === 'joined' || cs.why !== 'oath') && status !== 'locked' && status !== 'candidate' && !cs.quiet && !this.capHidden(k) &&
           (group !== 'unseen' || status === 'pursuing' || cs.known || cs.met != null || cs.rumor != null)) {
         captains.met.push(k);
       }
