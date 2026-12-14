@@ -409,6 +409,12 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* Q79: 영입 시험 — 맞는 의뢰만 보기 */
 .trial-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--line-brass); background: var(--inset); }
 
+.dispatch .pick-actions {
+  position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap;
+  gap: 6px; padding: 6px 0; background: var(--panel);
+}
+.dispatch .pick-actions .btn { min-height: 36px; }
+.dispatch .pick-actions + .pick-list { margin-top: 0; }
 .pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; margin: 10px 0; }
 .pick {
   display: flex; align-items: center; gap: 8px; padding: 4px 8px; cursor: pointer;
