@@ -237,6 +237,50 @@ const Game = {
     this.save();
     this.emit();
   },
+  exportSaveJson() {
+    return this.state ? JSON.stringify(this.state) : null;
+  },
+  importSaveJson(raw) {
+    const invalid = { ok: false, reason: '올바른 저장 파일 형식이 아닙니다.' };
+    if (typeof raw !== 'string') return invalid;
+    let st;
+    try { st = JSON.parse(raw); } catch { return invalid; }
+    const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (!record(st)) return invalid;
+    if (st.world === 1) return { ok: false, reason: '이전 버전(세계 1) 저장은 불러올 수 없습니다.' };
+    if (st.world !== 2 || st.version !== SAVE_VERSION || !Number.isSafeInteger(st.day) || st.day < 1 ||
+        !Number.isSafeInteger(st.nextId) || st.nextId < 1 || !Number.isFinite(st.gold) || !Number.isFinite(st.rep) ||
+        (st.guildName != null && typeof st.guildName !== 'string') ||
+        !['mercs', 'companies', 'missions', 'contracts', 'log', 'pendingReports', 'inventory', 'shop',
+          'market', 'recruits', 'wars', 'destroyed'].every(k => Array.isArray(st[k])) ||
+        !['facilities', 'stats', 'settings', 'captains', 'heroes', 'factions', 'provinces', 'relations',
+          'branches', 'provClears', 'bossDefeated'].every(k => record(st[k])) ||
+        ![...st.mercs, ...st.companies].every(v => record(v) && Number.isSafeInteger(v.id))) return invalid;
+    if (this.dayBusy || this.dayBroken || this.holdRaw != null || (this.tabGuard && (this.tabStale || this.tabChanged()))) {
+      return { ok: false, reason: '지금은 현재 진행 상황을 덮어쓸 수 없습니다.' };
+    }
+
+    // 원본과 보관 칸을 건드리지 않고 별도 상태에서 보정한다. 저장소 쓰기는 마지막에 한 번만 한다.
+    const home = homeProvince();
+    const candidate = Object.create(this);
+    candidate.state = st;
+    candidate.onSaveState = candidate.onTabStale = null;
+    try {
+      candidate.migrateSave();
+      if (!candidate.save()) throw new Error('save');
+    } catch {
+      // installWorld가 바꾼 전역 본거지와 거리표도 되돌린다.
+      setHome(home);
+      return { ok: false, reason: '저장 파일을 읽는 중 문제가 발생했습니다.' };
+    }
+    this.state = st;
+    this.savedDay = st.day;
+    if (this.tabGuard) this.seenRaw = candidate.seenRaw;
+    this.oldWorldSave = false;
+    this.rejectedSave = null;
+    if (this.saveErr) { this.saveErr = null; this.saveNotify(); }
+    return { ok: true, day: st.day, guild: st.guildName || '' };
+  },
   // 불러오지 못하면 false (새 게임). 옛 대륙(세계 1, 13 지방)의 저장 — s.world 가 1 이거나 세계 칸이 없던 때의 저장 — 은
   // 더는 이어 하지 않는다 (주인 2026-12-02): this.oldWorldSave 를 켜고 false. js/main.js 가 새 게임을 열고 알림을 띄운다
   // Q68: 저장이 있는데 불러오지 않는 모든 경우(형식 다름·옛 대륙·깨진 글·도중 오류)는 원문을 보관 칸에 먼저 옮기고 this.rejectedSave 에 까닭을 적는다
@@ -258,34 +302,39 @@ const Game = {
       this.state = st;
       // Q115: 마지막으로 저장된 날 (저장 실패 띠의 「마지막 저장 n일차」). 형식·대륙 검사를 지난 저장만 — 거절한 저장은 새로고침해도 그 날로 돌아가지 않는다 (rejectLoad 가 null)
       this.savedDay = typeof st.day === 'number' ? st.day : null;
-      this.capQuarantine();      // Q115: 대장 자료에 없는 대장 키 (손상·다른 판의 저장) — 하루 판정에서 터지지 않게 s.capOdd 로 떼어 둔다 (js/captains.js)
-      installWorld();
-      if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
-      const oddOut = this.missionQuarantine();   // Q120 F2: 결과를 정할 수 없게 상한 출격 기록은 s.missionOdd 로 떼고 그 출격만 결과 없이 거둔다 (normalizeCompanies 보다 먼저 — 거기서 터졌다)
-      this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
-      this.capRumorMigrate();    // CR: 대장 영입 소문 전의 저장 — 이미 열린 과제는 옛 규칙(cs.known), 그 뒤 시기는 소문 규칙 (fillNewCaptains 보다 먼저: 새로 채운 키는 숨김)
-      this.capMemberMigrate();   // D59: 합류 이력 표시(cs.mem) 전의 저장 — 합류했다 떠난 대장을 흔적으로 표시 (봉인의 속삭임 부장·영입에서 뺀다, js/captains.js)
-      this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
-      this.dropDeadTargets();    // 재앙 토벌·멸망 뒤 남은 의뢰(Q8)와 준비가 덜 된 수도 공략(Q137)
-      this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
-      this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
-      if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
-      let seedAdded = false;
-      for (const mission of st.missions) {
-        // 검수 3-3: 굴림 출격(rseed)인데 편성에 전투 표시(bm)가 붙은 저장 — 건강한 판에는 없다 (contract.js dispatch 는 bm 이 아닐 때만 rseed). 굴림 출격 그대로 끝나게 편성만 specOdd 로 떼어 둔다
-        if (mission.rseed != null && mission.spec && mission.spec.bm) { mission.specOdd = mission.spec; delete mission.spec; seedAdded = true; continue; }
-        const broken = this.specBroken(mission);   // Q115 남은 곳: 있지만 상한 편성 (bm 표시·무리 목록이 빠짐)
-        if (!broken && (mission.spec?.bm || mission.rseed != null)) continue;
-        seedAdded = true;
-        // Q115: 굳힌 편성(spec)만 빠진 전투 판정 출격 — 출발한 방식(전투) 그대로 끝나게 편성을 다시 만든다. 못 만들면 그 사실을 일지에 적고 옛 판정 (missionRespec)
-        // Q115 남은 곳: 상한 편성도 같은 길로 (말없이 굴림 판정으로 바뀌지 않게). 못 고친 상한 편성은 mission.specOdd 로 떼어 두고 굴림 판정 — 일지 한 줄은 missionRespec 이 적는다
-        if ((!mission.spec || broken) && (broken || mission.est || this.battleMode()) && this.missionRespec(mission, broken)) continue;
-        if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
-        mission.rseed = this.rollMissionSeed(mission);
-      }
-      if (seedAdded || oddOut) this.save();
+      if (this.migrateSave()) this.save();
       return true;
     } catch (e) { return raw ? this.rejectLoad(raw, 'error') : false; }   // Q68: 도중 오류도 원문은 아직 그대로 (this.save 는 맨 끝에서만)
+  },
+  // 로컬 저장과 파일 가져오기의 공통 보정. 로컬 저장도 다시 써야 하는지 반환한다.
+  migrateSave() {
+    const st = this.state;
+    this.capQuarantine();      // Q115: 대장 자료에 없는 대장 키 (손상·다른 판의 저장) — 하루 판정에서 터지지 않게 s.capOdd 로 떼어 둔다 (js/captains.js)
+    installWorld();
+    if (st.home && PROVINCES[st.home]) setHome(st.home); // 전면전의 「망명」으로 옮긴 본거지
+    const oddOut = this.missionQuarantine();   // Q120 F2: 결과를 정할 수 없게 상한 출격 기록은 s.missionOdd 로 떼고 그 출격만 결과 없이 거둔다 (normalizeCompanies 보다 먼저 — 거기서 터졌다)
+    this.normalizeCompanies(); // 용병단이 4~9명이던 저장: 정원을 넘는 대원은 예비 인원으로
+    this.capRumorMigrate();    // CR: 대장 영입 소문 전의 저장 — 이미 열린 과제는 옛 규칙(cs.known), 그 뒤 시기는 소문 규칙 (fillNewCaptains 보다 먼저: 새로 채운 키는 숨김)
+    this.capMemberMigrate();   // D59: 합류 이력 표시(cs.mem) 전의 저장 — 합류했다 떠난 대장을 흔적으로 표시 (봉인의 속삭임 부장·영입에서 뺀다, js/captains.js)
+    this.fillNewCaptains();    // 갈림길 새 대장 (12-03 넷, 12-04 교단 둘) — 옛 저장의 빠진 s.captains 키 채움 (js/captains.js)
+    this.dropDeadTargets();    // 재앙 토벌·멸망 뒤 남은 의뢰(Q8)와 준비가 덜 된 수도 공략(Q137)
+    this.annihRelink();        // 섬멸전 현재 기록과 이력을 한 객체로 다시 잇는다 (저장 왕복에 갈라짐 — GPT D24 FIX, js/faction.js)
+    this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
+    if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
+    let seedAdded = false;
+    for (const mission of st.missions) {
+      // 검수 3-3: 굴림 출격(rseed)인데 편성에 전투 표시(bm)가 붙은 저장 — 건강한 판에는 없다 (contract.js dispatch 는 bm 이 아닐 때만 rseed). 굴림 출격 그대로 끝나게 편성만 specOdd 로 떼어 둔다
+      if (mission.rseed != null && mission.spec && mission.spec.bm) { mission.specOdd = mission.spec; delete mission.spec; seedAdded = true; continue; }
+      const broken = this.specBroken(mission);   // Q115 남은 곳: 있지만 상한 편성 (bm 표시·무리 목록이 빠짐)
+      if (!broken && (mission.spec?.bm || mission.rseed != null)) continue;
+      seedAdded = true;
+      // Q115: 굳힌 편성(spec)만 빠진 전투 판정 출격 — 출발한 방식(전투) 그대로 끝나게 편성을 다시 만든다. 못 만들면 그 사실을 일지에 적고 옛 판정 (missionRespec)
+      // Q115 남은 곳: 상한 편성도 같은 길로 (말없이 굴림 판정으로 바뀌지 않게). 못 고친 상한 편성은 mission.specOdd 로 떼어 두고 굴림 판정 — 일지 한 줄은 missionRespec 이 적는다
+      if ((!mission.spec || broken) && (broken || mission.est || this.battleMode()) && this.missionRespec(mission, broken)) continue;
+      if (broken) { mission.specOdd = mission.spec; delete mission.spec; }
+      mission.rseed = this.rollMissionSeed(mission);
+    }
+    return seedAdded || oddOut;
   },
   // Q68: 불러오지 않는 저장 원문 raw 를 보관 칸(SAVE_BACKUP_KEYS)에 옮기고 까닭을 this.rejectedSave 에 적는다. 늘 false. 던지지 않는다
   // rejectedSave = { reason: 'corrupt'|'version'|'oldWorld'|'error', day, version (읽힐 때만), backup (보관됨), slot (1·2), full (두 칸이 차서 못 둠) }
