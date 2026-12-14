@@ -1045,3 +1045,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 서약 시 영입 가능한 빛 대장 8명 중 미합류자만 차단하고 시험·대기·게시 의뢰와 관련 대화를 정리. 이미 합류한 대장과 기존 이탈 기록 유지. 구형 저장과 새 시기에도 적용. 지정 로그·카드 사유 반영, 도감 met에서 제외.
 - `node tools/sim/evil_path_test.js` 144/144 (대상 8명, 제외 2명, 합류 유지, 시험 정리, 소문·스카우트 차단, 로그 1회, 저장 이행). `node tools/sim/run_codex_test.js` 66/66 (공개 상태에서도 서약 이탈자 미노출).
 - `node tools/sim/verify_all.js --quick` 55/55 통과 (27.28초, 종료 0). 구형 pool off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381`, 기본 `769a76e7df99fe75f41c4346ad68389d` 일치. 공백 검사 통과, GitHub 트리와 로컬 일치. 브라우저 육안 확인은 미실시.
+
+## C67-roll-mode-seal-gate-r2 — STARTED
+
+- 요청서 blob `3331626ca6386e11a73a10cabe782a82800fb9f6`, 인계 `fe1d7effa916d50ec37ff0dd5d850f733b4c6f93`, 기준 `362f089f`.
