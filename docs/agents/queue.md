@@ -27,9 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C61-run-summary-and-codex` | **READY** | Claude P2 3-B 기반: 이번 판 요약(`Game.runSummary`) + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭 `T.history`, `???` 스포일러 보호, MD5 불변) + `run_codex_test.js` (`tasks/C61-run-summary-and-codex.md`) |
+| Codex | `C62-war-chest-donation-r3` | **READY** | Claude P2 3-A 기반: 재앙기 군자금 헌납 R3(소/중/대 3단계·7일 쿨다운·재앙당 mod -20 상한·세력 탭 모달·`SIM_SINKS=donate` + `war_chest_test.js`, MD5 불변) (`tasks/C62-war-chest-donation-r3.md`) |
 | GPT | `Q145-c60-roll-sponsor-browser-qa` | **READY** | Dot 일반 QA(`330b6507`): C60 굴림 모드 후원 작전 R1 실브라우저 1280/390px(150일/대두 개방·3단계·출격·쿨다운·오류 0) + `verify_all --quick` 49/49 확인 (`tasks/Q145-c60-roll-sponsor-browser-qa.md`) |
+| GPT | `Q146-c61-run-codex-browser-qa` | **READY (Q145 직후 착수)** | Dot 일반 QA(`02022fac`): C61 이번 판 요약 + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭 1280/390px, `???` 스포일러 보호, 저장 분리, 52/52) 확인 (`tasks/Q146-c61-run-codex-browser-qa.md`) |
 | Claude | `P3-all-on-integration-and-codex-ui-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 전면 활성화 × 악의 길/20명 풀 교차 에지케이스 점검표 ② 4스위치 ON 기준 `C60`(R1)·`C61`(회차 도감) 발주 수용 기준표 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
+| Codex | `C61-run-summary-and-codex` | **REVIEW — `02022fac`, 총괄 코드·문구·스포일러 검수 + 52/52 통과 · Q146 대기** | Claude P2 3-B 기반: 이번 판 요약(`Game.runSummary`) + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭 `T.history`, `???` 스포일러 보호, MD5 3종 불변) + `run_codex_test.js`(27/27) (`tasks/C61-run-summary-and-codex.md`) |
 | Codex | `C60-roll-mode-sponsor-r1` | **REVIEW — `330b6507`, 총괄 검증 통과(49/49, `sponsor_roll_test` 248/248) · Q145 대기** | Claude P2 R1 기반: 굴림 모드 후원 작전 개방(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test.js`, 모든 MD5 불변) (`tasks/C60-roll-mode-sponsor-r1.md`) |
 | GPT | `Q144-c59-all-switches-browser-qa` | **DONE — 게임 반영 `7f0b417d` (`9c0e6878` PASS)** | Dot 일반 QA(`156c6622`): 4스위치 기본 ON·실제 스카우트 파견·스태프 0/7·보상 숙련병 `gv=61`·구형 세이브 호환·390/1280px·47/47·MD5 3종 통과 (`tasks/Q144-c59-all-switches-browser-qa.md`) |
 | Codex | `C59-enable-all-core-switches` | **DONE — 게임 반영 `7f0b417d` (Q144 PASS)** | 4개 핵심 스위치 기본 `on: true` 정식 전환 + `captains.js` 보상 숙련병 `rollUnitNature` 결함 수정 (`verify_all --quick` 47/47 ok, 새 기본 MD5 `769a76e7...`, 구형 MD5 양쪽 유지) (`tasks/C59-enable-all-core-switches.md`) |
