@@ -155,6 +155,15 @@ const record = (id, day, end, form) => {
   fixture.C.record();
   return fixture.C.load().medals;
 };
+check(hidden.includes('전투 220일·굴림 120일 안에 구원 달성') && hidden.includes('대장 8명 동시 보유'), 'medal hints');
+for (const [mode, limit] of [['battle', 220], ['roll', 120]]) {
+  store.set(key, JSON.stringify(archive));
+  state.resolve = mode;
+  check(!record(98, limit + 1, 'salvation').swift_dawn, mode + ' misses swift dawn at D' + (limit + 1));
+  check(record(99, limit, 'salvation').swift_dawn?.day === limit, mode + ' earns swift dawn at D' + limit);
+}
+store.set(key, JSON.stringify(archive));
+state.resolve = 'roll';
 state.stats.fallen = 1;
 state.stats.donated = 49999;
 state.stats.sponsored = 9;
