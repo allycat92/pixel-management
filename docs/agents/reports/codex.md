@@ -1183,3 +1183,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C79-p7-ending-medals-and-replay-goals — STARTED
 
 - 요청서 blob `9c02f25ab2493365a1a6b3d9c2c0875c9b6df85d`, 인계 `25a99252746f46997631134a3695ff227ba05989`, 기준 `8f20b0f5`.
+
+## C79-p7-ending-medals-and-replay-goals — REVIEW
+
+- 요청서 blob `9c02f25ab2493365a1a6b3d9c2c0875c9b6df85d`, 기준 `8f20b0f5`, 후보 [`56751108eb89bdef2685180bdc6a9d3951342d95`](https://github.com/allycat92/pixel-management/commit/56751108eb89bdef2685180bdc6a9d3951342d95), 납품 브랜치 `agent/codex-c79`.
+- 허용된 4개 파일만 변경. medalList·medalsOf, 연대기 이번 판 표시, 엔딩·파산·빈 길드 훈장과 도감 왕복, 대장 선택 전 접힌 지난 회차와 미획득 공개 목표 3개 구현.
+- Chrome headless 390/1280px 시험 상태에서 구원 3개·파산 1개·빈 길드 0개·어둠의 승리 1개 확인. 미획득 비공개 이름·힌트 미노출, 도감 버튼 44px 이상, Esc·바깥 클릭 차단과 뒤로 복귀, 첫 판 카드 없음·새 회차 꼬리표 제거·공개 목표 완료 확인. 문서·모달·신규 UI 가로 넘침 및 콘솔 오류 0. 기존 배너는 음수 여백으로 보고 본문 양쪽 16px씩 모달 안쪽까지 확장됨. 실기기 터치 미확인.
+- `node tools/sim/run_codex_test.js` 111/111, `node tools/sim/verify_all.js --quick` 59/59 통과(25.24초). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
