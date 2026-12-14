@@ -971,3 +971,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C60-roll-mode-sponsor-r1 — STARTED
 
 - 요청서 blob `f0602afd3db70aa5d1fed357d7e439e146a6b014`, 인계 `37abca759fe60c46d8b95bfc8c4906ef12f604b8`, 기준 `156c6622`.
+
+## C60-roll-mode-sponsor-r1 — REVIEW
+
+- 요청서 blob `f0602afd3db70aa5d1fed357d7e439e146a6b014`, 기준 `156c6622`, 후보 [`330b6507e8e9bbbe982293e4da3327ea71bb862a`](https://github.com/allycat92/pixel-management/commit/330b6507e8e9bbbe982293e4da3327ea71bb862a), 납품 브랜치 `agent/codex-c60`.
+- 굴림도 재앙 대두 또는 150일에 후원 개방. 단원이 있는 직속 용병단 중 사냥 전투력 1위로 별 상한부터 성공률 30·50·75% 문턱별 최고 별을 선택한다. 전투 판정과 기존 UI 유지. 봇은 SIM_SINKS=sponsor 지정 시 굴림에서도 후원.
+- `sponsor_roll_test.js` 248/248 (0.26초). 개방일·재앙 조기 개방, 빈 용병단 제외·난이도 경계, 미리보기 상태·nextId·난수 보존, 비용·기한·출격·승리 귀환·재앙 국력 -8·쿨다운·서약 차단 통과. 굴림 후원 봇 6시드×365일 한도에서 11건 후원, 전투 결과 10건 모두 승리.
+- `node tools/sim/verify_all.js --quick` 49/49 ok (25.80초), 종료 0. MD5 구형 풀 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381`, 신규 `769a76e7df99fe75f41c4346ad68389d` 모두 일치. 공백 검사 통과, GitHub 트리와 검증 트리 일치. 브라우저 실기 미실행.
