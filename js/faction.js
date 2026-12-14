@@ -946,12 +946,31 @@ Object.assign(Game, {
     return !!s.over;
   },
 
+  oathCapitalProvince(leader) {
+    if (!leader) return null;
+    const cap = CAPITALS[leader];
+    if (cap && this.owner(cap) === leader) return cap;
+    const distance = PROV_DIST[cap] || {};
+    return this.provincesOf(leader).slice().sort((a, b) =>
+      Number(!!PROVINCES[b].landmarks?.length) - Number(!!PROVINCES[a].landmarks?.length) ||
+      PROVINCES[b].tier - PROVINCES[a].tier ||
+      (distance[a] ?? Infinity) - (distance[b] ?? Infinity) ||
+      a.localeCompare(b)
+    )[0] || null;
+  },
+
+  currentOathCapital(c) {
+    const { oath, over } = this.state;
+    return !!(oath?.leader && !over && c.target === oath.leader && c.issuer === oath.calamity &&
+      !this.calamitySlain(oath.calamity));
+  },
+
   cultQuestEligible(c) {
     const s = this.state;
     if (c.cultQuest === 'oathCapital') {
-      const oath = s.oath;
-      return !!(oath?.leader && !s.over && c.target === oath.leader && c.issuer === oath.calamity &&
-        c.province === CAPITALS[oath.leader] && !this.isDestroyed(oath.leader) && !this.calamitySlain(oath.calamity) && this.oathPreparation().ready);
+      return this.currentOathCapital(c) && !this.isDestroyed(c.target) && !!c.province &&
+        c.province === this.oathCapitalProvince(c.target) && this.owner(c.province) === c.target &&
+        this.oathPreparation().ready;
     }
     if (this.corruption() < 30 || !s.cultContact) return false;
     if (c.cultQuest === 'oath') return !!(c.target && c.target === this.oathEnemy() &&

@@ -303,6 +303,7 @@ Object.assign(Game, {
     if (this.corruption() < 30) return;
     this.openCultContact();
     const s = this.state, leaders = WORLD.rules.rebellion?.leaders || {};
+    s.contracts = s.contracts.filter((c) => c.cultQuest !== 'oathCapital' || !this.deadTarget(c));
     const listed = (kind) => s.contracts.some((c) => c.cultQuest === kind) ||
       s.missions.some((m) => m.contract.cultQuest === kind);
     const post = (kind, opts) => {
@@ -324,7 +325,7 @@ Object.assign(Game, {
       const province = seal?.site || FACTIONS[cal].lairs?.find((p) => PROVINCES[p]) || CAPITALS[target];
       if (province) post('oath', { province, issuer: cal, target, title: '재앙 군세 보급 지원' });
     }
-    const leader = s.oath?.leader, capital = CAPITALS[leader];
+    const leader = s.oath?.leader, capital = this.oathCapitalProvince(leader);
     if (!listed('oathCapital') && this.cultQuestEligible({ cultQuest: 'oathCapital', issuer: cal, target: leader, province: capital })) {
       // 지원군 한 부대가 들어갈 자리를 남겨 두고, 일반 결전의 보수·부상 규칙을 쓴다.
       const cp = { id: s.nextId++, attacker: cal, defender: leader, slots: 2, capital: true };
@@ -715,6 +716,7 @@ Object.assign(Game, {
     }
     if (c.cultQuest && !this.cultQuestEligible(c)) {
       s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      if (c.cultQuest === 'oathCapital') this.cultBoard();
       this.toast('조건이 바뀌어 이 의뢰를 맡을 수 없습니다.');
       return this.emit();
     }
@@ -1191,10 +1193,17 @@ Object.assign(Game, {
     const scoreFor = (d) => { if (w) w.score += w.a === c.issuer ? d : -d; };
 
     if (c.cultQuest === 'oathCapital') {
-      if (won && this.cultQuestEligible(c)) {
-        const p = c.province, from = this.owner(p);
-        if (this.transferProvince(p, c.issuer)) {
-          if (from !== c.issuer) report.notes.push(`${PROVINCES[p].name}: ${FACTIONS[from].name} → ${FACTIONS[c.issuer].name}`);
+      const { oath, over } = this.state;
+      if (!won || over || !oath || c.issuer !== oath.calamity || this.calamitySlain(oath.calamity)) return;
+      // 출격 중 원래 맹주가 멸망했다면 후임 맹주의 영지를 건드리지 않고 승리만 반영한다.
+      if (this.isDestroyed(c.target)) {
+        if (this.oathPreparation().ready) this.oathEndingCheck(true);
+      } else if (this.currentOathCapital(c)) {
+        const p = this.owner(c.province) === c.target ? c.province : this.oathCapitalProvince(c.target);
+        if (!p) {
+          this.oathEndingCheck(true);
+        } else if (this.oathPreparation().ready && this.transferProvince(p, c.issuer)) {
+          report.notes.push(`${PROVINCES[p].name}: ${FACTIONS[c.target].name} → ${FACTIONS[c.issuer].name}`);
           this.oathEndingCheck(true);
         }
       }
