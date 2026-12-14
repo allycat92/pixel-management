@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C75-p6-mgmt-todo-and-map-overview` | **REVIEW** | Claude P6(I-1·M-1·M-1b·M-2, `e9861823` 기준): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/807e8e8db9b904ea63128684aa971aed3340409c/docs/agents/tasks/C75-p6-mgmt-todo-and-map-overview.md)) |
 | Codex | `C74-c69-battle-strength-sort-fix` | **REVIEW** | Q150 FIX(`1fc91699` 기준): 전투 모드 `fillPick` 추천 편성 점수를 카드 표시 전력(`Stats.strength(Game.muster(...))`)과 통일, 굴림은 `unitsPower` 유지 ([요청서](https://github.com/allycat92/pixel-management/blob/b7fa3c0550649c86c043f8f4f7394fcfa8f047a8/docs/agents/tasks/C74-c69-battle-strength-sort-fix.md)) |
 | Codex | `C73-save-export-import-core` | **REVIEW** | `c0b8b116` 기준: `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 안전 거부·롤백) + `save_compat_test.js` 검증(UI 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/4515c00eed3669596eea71eef24bb29cc663d05f/docs/agents/tasks/C73-save-export-import-core.md)) |
 | Codex | `C72-content-and-ui-integrity-test` | **REVIEW** | 순수 무결성 테스트(`b2b90821` 기준): `index.html` 스크립트 순서·세계 2 데이터 교차 참조·훈장/한국어 문구·`runSummary` 무결성(`tools/sim/content_integrity_test.js`) + `verify_all.js` 연결 ([요청서](https://github.com/allycat92/pixel-management/blob/e1767620bca96635bc80614c15a879856ad99433/docs/agents/tasks/C72-content-and-ui-integrity-test.md)) |
