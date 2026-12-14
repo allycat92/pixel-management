@@ -27,7 +27,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C58-save-compat-test-suite` | **READY** | 세이브/로드 호환성·마이그레이션 전용 회귀 테스트(`tools/sim/save_compat_test.js` + `verify_all.js` 편입, 3초 이내, 게임 코드 무변경) (`tasks/C58-save-compat-test-suite.md`) |
+| Codex | `C58-save-compat-test-suite` | **READY (5번 조건 확정: 세계 1 거절·원문 백업 검증)** | 세이브/로드 호환성·마이그레이션 전용 회귀 테스트(`tools/sim/save_compat_test.js` + `verify_all.js` 편입, 3초 이내, 게임 코드 무변경 — `ca0fe6e5` 제안 승인) (`tasks/C58-save-compat-test-suite.md`) |
 | GPT | `D62-c54-light-host-5cal-battle-sweep` | **READY** | 독립 측정(`9d699e95`): 5대 재앙 전투 모드 25시드(`SIM_OATH_CAL=rr`) 빛의 군세 3형태 분포·재앙별 승률/서약 후 경과일·나머지 3재앙 상대 국력 실측 (`tasks/D62-c54-light-host-5cal-battle-sweep.md`) |
 | Claude | `P2-roll-sponsor-and-ui-evil-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 굴림 모드 후원 작전 개방(R1) ② `js/ui-evil.js` 안전 분리 ③ 다음 신규 콘텐츠 2건(군자금 헌납 R3 · 회차 도감) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
 | Codex | `C57-verify-all-runner` | **DONE — 게임 반영 `c2144e94`** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`): `--quick` 44/44 ok (18.43s, 전체 `js/`·`tools/sim/` 문법 + 4개 회귀 테스트 + 양쪽 MD5 일치) (`tasks/C57-verify-all-runner.md`) |
