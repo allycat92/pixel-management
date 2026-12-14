@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C58-save-compat-test-suite` | **REVIEW** | 세이브/로드 호환성·마이그레이션 전용 회귀 테스트(`tools/sim/save_compat_test.js` + `verify_all.js` 편입, 3초 이내, 게임 코드 무변경 — `ca0fe6e5` 제안 승인) ([요청서](https://github.com/allycat92/pixel-management/blob/6d0fbe7c0dd40259b51bf07bf999800b79d9d0e8/docs/agents/tasks/C58-save-compat-test-suite.md)) |
 | Codex | `C57-verify-all-runner` | **REVIEW** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`, `--quick`/`--full`, Windows·Linux 공용, 게임 코드 무변경) ([요청서](https://github.com/allycat92/pixel-management/blob/393577096048ad7d62ca641d9f1632986c296c70/docs/agents/tasks/C57-verify-all-runner.md)) |
 | Codex | `C56-bot-d61-knobs-and-cap-pool-test` | **REVIEW** | D61 반영(`SIM_PROMO_GUARD` 이중 합산 보정 + `SIM_OATH_RESERVE=1` 옵트인 스위치) + C49 대장 20명 풀 전용 회귀 테스트(`tools/sim/cap_pool_test.js`, 게임 코드 무변경) ([요청서](https://github.com/allycat92/pixel-management/blob/14fd837fd45547b2daee42b6219438b631e40eba/docs/agents/tasks/C56-bot-d61-knobs-and-cap-pool-test.md)) |
 | Codex | `C55-evil-path-regression-suite` | **REVIEW** | M9+M10 악의 길 전용 결정적 회귀 테스트 스위트(`tools/sim/evil_path_test.js`, 8개 그룹 5초 이내, 게임 코드 무변경) ([요청서](https://github.com/allycat92/pixel-management/blob/b3480673372c1914b75db282ba5f531ed8141f70/docs/agents/tasks/C55-evil-path-regression-suite.md)) |
