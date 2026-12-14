@@ -1226,3 +1226,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C83-c82-f4-hide-and-f2-shortcut-fix — STARTED
 
 - 요청서 blob `7d279ccaa40e4698de07d53345f7fb698fa6287d`, 인계 `b2e34ff5e90e9f9fb8963dd6eae51850b8ab7403`, 기준 `d3e19418`.
+
+## C83-c82-f4-hide-and-f2-shortcut-fix — REVIEW
+
+- 요청서 blob `7d279ccaa40e4698de07d53345f7fb698fa6287d`, 기준 `d3e19418`, 후보 [`eac40b3c14bf5824a06ca6847b57aac9c5ae4368`](https://github.com/allycat92/pixel-management/commit/eac40b3c14bf5824a06ca6847b57aac9c5ae4368), 납품 브랜치 `agent/codex-c83`.
+- js/ui.js만 변경. 활성 말풍선과 기준 버튼 참조를 제거 전에 비워 focusout 재진입을 방지하고 마우스 pointerdown 때 초점을 유지. 숫자 단축키는 일반 버튼 초점에서도 허용하고 입력·편집 영역과 모달 등은 차단.
+- Headless Chrome 390×844 / 1280×800 CDP 키보드·마우스 입력으로 확인. 시설 ? → Enter → Tab에서 tip-glossary 초점 → Enter로 메뉴 펼침·용어집 초점 및 스크롤(상단 약 31px), 두 크기 모두 마우스 클릭으로 같은 이동 성공. 콘솔 오류 0. 탭 클릭 후 버튼 초점에서 1~9 순서 전부 전환, 모달과 길드 이름 입력칸에서는 시설 탭 유지. 실기기 터치 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(26.98초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
