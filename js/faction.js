@@ -734,11 +734,12 @@ Object.assign(Game, {
   sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
   // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
   sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
+  sealGateClauses(gate) { return this.battleMode() ? gate.clauses : (gate.rollClauses || gate.clauses); },
   // 지금 준비됐나 (상태를 바꾸지 않는다): backstopDay 가 지났거나 (null = 뒷문 없음), 등급 rank 이상 + 조항
   sealReadyNow() {
     const SG = this.rkT().sealGate;
     if (SG.backstopDay != null && this.state.day > SG.backstopDay) return 'backstop';
-    return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(SG.clauses) ? 'guild' : null;
+    return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(this.sealGateClauses(SG)) ? 'guild' : null;
   },
   // 준비됐나. 한 번 준비되면 그대로다 (대원이 죽거나 떠나도 — 승급 심사와 같은 방식). 큰 재앙이 한 번이라도 깨어났으면 (시험 장치 포함) 준비된 것으로 친다.
   // 옛 표·옛 판은 늘 true
