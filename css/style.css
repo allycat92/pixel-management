@@ -409,6 +409,12 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 /* Q79: 영입 시험 — 맞는 의뢰만 보기 */
 .trial-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px solid var(--line-brass); background: var(--inset); }
 
+.dispatch .pick-actions {
+  position: sticky; top: -16px; z-index: 2; display: flex; flex-wrap: wrap;
+  gap: 6px; padding: 6px 0; background: var(--panel);
+}
+.dispatch .pick-actions .btn { min-height: 36px; }
+.dispatch .pick-actions + .pick-list { margin-top: 0; }
 .pick-list { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; margin: 10px 0; }
 .pick {
   display: flex; align-items: center; gap: 8px; padding: 4px 8px; cursor: pointer;
@@ -638,8 +644,24 @@ body.has-nudge #app { padding-bottom: 80px; }
 .battle-danger .bd-more { color: var(--muted); flex: 0 0 auto; }
 .report-turn { color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 .report-chronology { word-break: keep-all; overflow-wrap: anywhere; }
-/* Q91: 전환점을 나중에 채우는 동안 두 줄 자리를 잡아 둔다 (채워진 줄은 390px 에서 흔히 두 줄 — body line-height 1.55). js/ui.js missionReport turnLater */
-.report-turn.pending { min-height: calc(2em * 1.55); }
+.battle-gist {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 5px; margin: 8px 0; min-width: 0;
+}
+.gist-chip {
+  font: inherit; font-size: 12px; line-height: 18px; padding: 2px 7px;
+  border: 1px solid var(--edge, #635875); border-radius: 5px; background: var(--bg);
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+button.gist-chip { color: var(--ink); cursor: pointer; }
+button.gist-chip:hover, button.gist-chip:focus-visible { border-color: currentColor; }
+.gist-turn { width: 245px; }
+.gist-down { width: 152px; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .battle-gist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gist-turn { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .gist-down { width: 100%; padding-inline: 2px; }
+}
 /* Q70: 패주·후퇴 구분 한 줄 (범례 맨 아래, 줄 이름 칸만큼 들여) */
 .sym-legend-diff { padding: 2px 0 1px 30px; border-top: 1px solid rgba(255, 255, 255, 0.06); line-height: 15px; word-break: keep-all; overflow-wrap: anywhere; }
 @media (max-width: 520px) {

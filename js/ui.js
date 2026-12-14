@@ -1433,15 +1433,11 @@ const UI = (() => {
     return lines;
   }
 
-  // 보고서 머리 한 줄: 「전투 n초 · 쓰러진 단원 n명」. Q70: 최종 결전 사천왕 판은 각개 전투와 토벌전을 통틀어 센 수라 「결전 전체」로 적고
-  // 단계별로 나눈다 — 각개 전투의 우리 편성(d.spec.groups[0])에 있었는데 토벌대(f.raid.spec 아군 무리)에 없는 단원이 각개에서 쓰러진 단원, 나머지가 토벌전 (보고서에 있는 값만 읽는다)
-  // Q78: 지원군·외부 용병단도 쓰러졌으면(T: Battle.turning) 이 수가 직속 단원만 센 것임을 적고 그쪽 수를 덧붙인다 (D21: 화면의 지원군 쓰러짐과 「쓰러진 단원 0명」)
-  function battleHeadLine(r, timedOut, T, exactTime) {
+  // 결전은 단계별 쓰러짐도 따로 남긴다.
+  function battleHeadLine(r, timedOut, exactTime) {
     // Q115 남은 곳: 손상된 보고서(battle: {} 등)는 시간이 없다 — 「NaN초」 대신 「기록 없음」
     const downs = r.members.filter((m) => m.down), t = Number.isFinite(r.battle.t) ? `${exactTime ? r.battle.t.toFixed(2) : Math.round(r.battle.t)}초` : '기록 없음', f = r.final;
-    const others = T ? [T.supportDown ? `지원 부대원 ${T.supportDown}명` : '', T.extDown ? `외부 용병단 ${T.extDown}명` : ''].filter(Boolean) : [];
-    const downTxt = others.length ? `쓰러진 직속 단원 ${downs.length}명 (${others.join('·')}도 쓰러짐)` : `쓰러진 단원 ${downs.length}명`;
-    if (!(f && f.duels)) return `${timedOut ? `시간 초과(${t})` : `${f && f.raid ? '토벌전' : '전투'} ${t}`} · ${downTxt}`;
+    if (!(f && f.duels)) return (f?.raid ? '토벌전 ' : '전투 ') + t;
     const inRaid = new Set(), inDuel = new Set();
     if (f.raid) f.raid.spec.groups.forEach((g) => { if (g.side === 0) g.units.forEach((u) => { if (u.id) inRaid.add(u.id); }); });
     f.duels.forEach((d) => (d.spec.groups[0].units || []).forEach((u) => { if (u.id && !inRaid.has(u.id)) inDuel.add(u.id); }));
@@ -1465,7 +1461,7 @@ const UI = (() => {
     return turnValid(T, b);
   }
   // Q91: 전환점은 판 전체를 처음부터 다시 돌려 센다 (Battle.turning, 느린 폰에서 한 판에 수백 ms). 새로고침하면 그 기억이 비어, 묶인 귀환 창이
-  //  모든 판을 한 작업에서 세느라 첫 그림·첫 터치가 2초 넘게 늦었다. 창은 전환점 없이 먼저 그리고(자리에 「전환점 계산 중…」),
+  //  모든 판을 한 작업에서 세느라 첫 그림·첫 터치가 2초 넘게 늦었다. 창은 전환점 없이 먼저 그리고(자리에 「결정적 순간 …」),
   //  그린 뒤 짧게 나눠(TURN_SLICE ms 마다 쉬며) 한 판씩 차례로 세어 채운다. 센 값·글은 Battle.turning 과 같다 (같은 틱 순서 — Battle.turningLater).
   //  창이 바뀌면(전투 보기 등) 그 일은 줄에서 빼고, 창을 다시 그릴 때 다시 줄을 세운다 — 세던 판은 이어서, 끝까지 본 판은 Battle 이 기억해 바로 채운다
   const TURN_SLICE = 30;
@@ -1481,21 +1477,28 @@ const UI = (() => {
     turnSeen.set(r, T);
     return T;
   }
-  const turnJobs = [];   // [{ r, node, fill }]
+  const turnJobs = [];   // 전환점 { r, node, fill } 또는 피해 집계 { node, slice }
   let turnArmed = false;
   function turnLater(r, node, fill) {
-    turnJobs.push({ r, node, fill });
+    scheduleTurn({ r, node, fill });
+  }
+  function scheduleTurn(job) {
+    turnJobs.push(job);
     if (turnArmed) return;
     turnArmed = true;
     // 창을 그린 다음에 (rAF 안에서 건 setTimeout 은 그 프레임을 그린 뒤의 작업)
     requestAnimationFrame(() => setTimeout(turnPump, 0));
   }
   function turnPump() {
-    turnArmed = false;
     const until = performance.now() + TURN_SLICE;
     while (turnJobs.length && performance.now() < until) {
       const job = turnJobs[0];
       if (!job.node.isConnected) { turnJobs.shift(); continue; }   // 창이 바뀌었다
+      if (job.slice) {
+        if (!job.slice(until)) break;
+        turnJobs.shift();
+        continue;
+      }
       let T;
       if (turnSeen.has(job.r)) T = turnSeen.get(job.r);
       else {
@@ -1510,7 +1513,8 @@ const UI = (() => {
       turnJobs.shift();
       job.fill(T);
     }
-    if (turnJobs.length) { turnArmed = true; setTimeout(turnPump, 0); }
+    if (turnJobs.length) setTimeout(turnPump, 0);
+    else turnArmed = false;
   }
   function turnLine(T) {
     if (!T) return null;
@@ -1650,6 +1654,84 @@ const UI = (() => {
 
   const REPORT_TITLES = { great: '대성공!', success: '의뢰 성공', fail: '의뢰 실패', disaster: '대실패...' };
   // D34: item — 같은 날 귀환 보고 한 창(returnsReport)의 한 항목. 첫 초점·「확인」은 그 창이 갖고, 항목 아래에는 item.foot(전투 보기 줄)을 단다
+  // 전환점에는 적 쓰러짐 수가 없다. 직속 처치 수는 지원군·부활을 놓치므로
+  // 마지막 재생이 맞으면 재사용하고, 아니면 Q91과 같은 시간 한도 안에서만 나눠 센다.
+  const enemyDowns = new WeakMap();
+  function countEnemyDown(b, node, fill) {
+    if (!turnUsable(b) || b.hash == null) return fill(null);
+    if (enemyDowns.has(b)) return fill(enemyDowns.get(b));
+    let st = Battle.last();
+    const finish = (hash) => {
+      const n = hash === b.hash
+        ? st.units.filter((u) => u.side === 1 && !u.alive && !u.summon && !u.recruit).length : null;
+      enemyDowns.set(b, n);
+      fill(n);
+    };
+    if (st?.real && st.over && Battle.record(st).hash === b.hash) return finish(b.hash);
+    st = null;
+    scheduleTurn({ node, slice(until) {
+      try {
+        if (!st) st = Battle.begin(b.spec);
+        while (!st.over && performance.now() < until) Battle.step(st);
+        if (!st.over) return false;
+        finish(Battle.record(st).hash);
+      } catch { fill(null); }
+      return true;
+    } });
+  }
+
+  // 이미 끝난 전투의 사실만 표시한다. 예상 띠·승산은 설명에도 넣지 않는다.
+  function reportGist(r, M, T0, top, good, reason, notes, turn) {
+    const b = r.battle, events = b?.ults || r.replayUlts;
+    const ults = Array.isArray(events) ? events.filter((x) => x?.s === 0 || x?.s === 1) : [];
+    if (!b && !ults.length) return null;
+    const bar = el('div', { class: 'battle-gist', role: 'group', 'aria-label': '전투 요약' });
+    const chip = (text, cls, title) => el('span', { class: 'gist-chip ' + cls, text, title });
+    const end = b?.end || M?.end;
+    const label = { wipe: good ? '전멸시킴' : '아군 전멸', rout: good ? '적 패주' : '전열 붕괴',
+      time: good ? '거점 지킴' : '시간 초과', retreat: '전열 붕괴' }[end];
+    if (label) bar.append(chip(label, good ? 'good' : 'bad', reason));
+    const moment = chip('결정적 순간 …', 'gist-turn');
+    const down = chip('쓰러짐 아군 … · 적 …', 'gist-down');
+    const show = (T) => {
+      const line = turn || turnLine(T);
+      if (line) {
+        moment.title = line;
+        moment.textContent = '결정적 순간 · ' + line.replace(/^(사기 )?전환점: /, '').split(' → ')[0];
+        if (!moment.parentNode) bar.append(moment);
+      } else moment.remove();
+      if (!b) return;
+      const own = r.members.filter((m) => m.down).length;
+      const ally = own + (T?.supportDown || 0) + (T?.extDown || 0);
+      down.title = `직속 ${own} · 지원 ${T?.supportDown || 0} · 외부 ${T?.extDown || 0}`;
+      const stages = r.final?.duels ? [...r.final.duels, ...(r.final.raid ? [r.final.raid] : [])] : [b];
+      let count = 0, left = stages.length, known = true;
+      for (const stage of stages) countEnemyDown(stage, down, (n) => {
+        if (n == null) known = false;
+        count += n || 0;
+        if (!--left) down.textContent = `쓰러짐 아군 ${ally} · 적 ${known ? count : '—'}`;
+      });
+    };
+    if (T0 === undefined) {
+      bar.append(moment);
+      turnLater(r, moment, (T) => {
+        bar.style.minHeight = bar.offsetHeight + 'px';
+        show(T);
+      });
+    } else show(T0);
+    if (b) bar.append(down);
+    if (top) bar.append(chip('★ ' + top.name, 'warn', '직속 최고 기여 · ' + top.name));
+    if (ults.length) {
+      const index = notes.findIndex((n) => /^(적 )?궁극기 「/.test(n));
+      const attrs = index < 0 ? {} : { type: 'button', onclick: () =>
+        bar.parentNode.querySelector('.notes')?.children[index]?.scrollIntoView({ block: 'center' }) };
+      const times = (s) => ults.filter((x) => x.s === s).length;
+      bar.append(el(index < 0 ? 'span' : 'button', { class: 'gist-chip', ...attrs }, '궁극기 ',
+        el('span', { class: 'good', text: '아군 ' + times(0) }), ' · ', el('span', { class: 'bad', text: '적 ' + times(1) })));
+    }
+    return bar.childElementCount ? bar : null;
+  }
+
   function missionReport(r, item) {
     const titles = REPORT_TITLES;
     const good = r.outcome === 'great' || r.outcome === 'success';
@@ -1665,7 +1747,7 @@ const UI = (() => {
       : null;
     const c = r.quest;
     // Q78 전환점. Q91: 아직 세지 않은 판(T0 undefined)은 창을 먼저 그리고 나중에 채운다
-    const T0 = turnNow(r), T = T0 === undefined ? null : T0, turn = M ? morTurn(M) : turnLine(T);
+    const T0 = turnNow(r), turn = M && morTurn(M);
     const left = M ? morLeft(r) : null;
     // 굴림 모드 재생에서 터진 궁극기 (P3): 결과는 굴림이 정했고 방금 본 재생의 것이다 (전투 모드는 r.notes 에 이미 있다)
     const notes = r.battle || !r.replayUlts ? r.notes : r.notes.concat(r.replayUlts.map(ultNote).filter(Boolean));
@@ -1726,32 +1808,16 @@ const UI = (() => {
           e.lost ? el('div', { class: 'bad small', text: `인원 -${e.lost}` }) : null)));
     });
     const effects = effectLines(r);
-    const headEl = r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, T, M?.exactTime) }) : null;
-    const turnEl = turn ? el('div', { class: 'small report-turn', text: turn })
-      : T0 === undefined && !M ? el('div', { class: 'small muted report-turn pending', text: '전환점 계산 중…' }) : null;   // Q91
-    // MOR: 사기 전환점은 기록(mlog)에 있어 세지 않는다 — 나중에 세는 것은 머리 줄(지원군·외부 용병단 쓰러짐)만
-    if (T0 === undefined && M) { if (headEl) turnLater(r, headEl, (T1) => { headEl.textContent = battleHeadLine(r, timedOut, T1, M?.exactTime); }); }
-    else if (T0 === undefined) {
-      turnLater(r, turnEl, (T1) => {   // Q91: 머리 줄(지원군·외부 용병단 쓰러짐)과 전환점 줄을 채운다
-        // Q91: 채울 때 창이 들썩이지 않게 — 자리 표시는 두 줄을 미리 잡고(css .report-turn.pending), 채운 뒤에도 머리 줄+전환점 줄이
-        //  그 높이보다 줄지 않게 잡아 둔다(늘어난 머리 줄만큼은 전환점 칸에서 덜어 냄). 넘칠 때만 아래가 밀린다. 글은 그대로 다 보인다
-        const before = (headEl ? headEl.offsetHeight : 0) + turnEl.offsetHeight;
-        if (headEl) headEl.textContent = battleHeadLine(r, timedOut, T1, M?.exactTime);
-        const line = turnLine(T1);
-        if (line) {
-          turnEl.textContent = line; turnEl.classList.remove('muted', 'pending');
-          if (before) turnEl.style.minHeight = `${Math.max(0, before - (headEl ? headEl.offsetHeight : 0))}px`;
-        } else turnEl.remove();
-      });
-    }
+    const gist = reportGist(r, M, T0, top, good, reason, notes, turn);
     return el('div', { class: 'report' },
       // 첫 초점은 제목(확인 버튼이 아니라): 「결과 보기」에서 Enter 를 두 번 눌러도 보고서가 바로 닫히지 않는다
       el('div', { class: `report-banner ${good ? 'good' : 'bad'} ${r.outcome}`, text: titles[r.outcome], tabindex: item ? null : '-1', 'data-autofocus': item ? null : '' }),
       el('h3', { text: c.title }),
-      reason ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
+      gist,
+      reason && (!gist || M) ? el('p', { class: `small report-end ${good ? 'muted' : 'bad'}`, text: reason }) : null,
       el('div', { class: 'small muted', text: `${PROVINCES[c.province].name} · 의뢰주 ${FACTIONS[c.issuer].name}${c.target ? ` · 대상 ${FACTIONS[c.target].name}` : ''}` }),
-      headEl,
-      turnEl,
+      r.battle ? el('div', { class: 'small muted', text: battleHeadLine(r, timedOut, M?.exactTime) }) : null,
+      turn ? el('div', { class: 'small report-turn', text: turn }) : null,
       // MOR: 사기 흐름(시작·끝·고비)과, 진 판이면 전투 사기(편)·의욕(단원)을 가른 한 줄 (D38)
       M ? el('div', { class: 'small muted', text: morFlow(M) }) : null,
       ...(successions.length ? successionTimeline(M, successions, good) : []),

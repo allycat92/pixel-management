@@ -791,14 +791,17 @@
     if (!freeCount) return el('div', { class: 'muted', text: '보낼 용병단 없음' });
     return manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null;
   }
+  // 카드와 추천 편성에서 같은 출격 단원 기준으로 계산한다.
+  function battleStrength(c, us) {
+    try { return c ? Stats.strength(Game.muster(c, us)) : null; } catch { return null; }
+  }
   // 출격 전력 한 줄: 인원·평균 레벨·전력 점수 (직속은 고른 단원, 외부는 그 용병단 수준). 예상이 아니라 우리 쪽 세기만 (주인 12-03)
   function strengthText(us, c) {
     const { allMembers, ext } = Game.unitParts(us);
     const head = allMembers.length + ext.reduce((a, co) => a + co.size, 0);
     const lv = allMembers.reduce((a, m) => a + m.level, 0) + ext.reduce((a, co) => a + co.level * co.size, 0);
     if (!head) return '—';
-    let pw = null;
-    try { pw = c ? Stats.strength(Game.muster(c, us)) : null; } catch (e) { pw = null; }
+    const pw = battleStrength(c, us);
     return `${head}명 · 평균 Lv.${Math.round(lv / head * 10) / 10}${pw != null ? ` · 전력 ${pw}` : ''}`;
   }
   // D47: 인원이 셋이 안 되는 외부 용병단 — 전투에는 Game.extFieldSize(3)명이 서지만 권장 인원·대성공 셈에는 그 용병단의 지금 인원만 들어간다 (규칙 그대로, 보이기만).
@@ -834,9 +837,15 @@
     return { text, cls: n && !a ? 'warn' : 'muted', tired: a < n, why: out.length ? `빠진 단원: ${out.join(' · ')}` : '', tiredLines };
   }
 
+  // 불러오기와 새 게임은 상태 객체를 교체한다. 첫 출격 창에서 이전 판의 기록을 비운다.
+  const lastPick = new Map();
+  const pickSessions = new WeakSet();
+
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
   function openDispatch(c) {
     const s = Game.state;
+    if (!pickSessions.has(s)) { lastPick.clear(); pickSessions.add(s); }
+    const pickKeyName = c.campaign ? 'campaign' : c.type;
     const battle = Game.battleMode();
     const slots = Game.dispatchSlots(c); // 일반 의뢰 1개, 결전 2~3개 (직속·외부 합쳐 최대 MAX_DISPATCH)
     const sel = new Map(); // companyId -> Set(memberIds) | true
@@ -889,6 +898,37 @@
     const KINGS_EXT = '최종 결전에는 직속 용병단만 보낼 수 있습니다.';
     const extRefusalOf = (co) => (c.kings ? KINGS_EXT : Game.extRefusal(co, c));
     const lockedOf = (co) => !!((!co.own && extRefusalOf(co)) || (co.own && !Game.availableMembers(co).length));
+    // 수동 선택과 달리 자동 편성에는 탈진한 단원을 넣지 않는다.
+    function eligible(co, saved) {
+      if (!co || co.missionId || lockedOf(co)) return null;
+      if (!co.own) return { companyId: co.id };
+      const ids = Game.availableMembers(co).filter((m) => m.fatigue < 80 && (!saved || saved.memberIds?.includes(m.id))).map((m) => m.id);
+      return ids.length ? { companyId: co.id, memberIds: ids } : null;
+    }
+    function fillPick(restore) {
+      const choices = restore
+        ? lastPick.get(pickKeyName).map((u) => eligible(Game.company(u.companyId), u)).filter(Boolean)
+        : comps.map((co) => eligible(co)).filter(Boolean);
+      if (!restore) {
+        const power = new Map(choices.map((u) => [u, battle ? (battleStrength(c, [u]) ?? -1) : Game.unitsPower(c, [u])]));
+        choices.sort((a, b) => power.get(b) - power.get(a));
+      }
+      if (c.story) {
+        const i = choices.findIndex((u) => u.memberIds && !Game.storyHeroMissing(c, [u]));
+        if (i < 0) return UI.toast(restore ? '지난 편성을 지금은 쓸 수 없습니다' : '이야기 영웅이 지금 출격할 수 없습니다.');
+        choices.unshift(...choices.splice(i, 1));
+      }
+      if (!choices.length) return UI.toast(restore ? '지난 편성을 지금은 쓸 수 없습니다' : '지금 보낼 수 있는 용병단이 없습니다.');
+      sel.clear();
+      for (const u of choices.slice(0, slots)) sel.set(u.companyId, u.memberIds ? new Set(u.memberIds) : true);
+      refresh();
+      if (!restore) UI.toast(`추천 편성: 용병단 ${sel.size}개를 골랐습니다`);
+    }
+    const pickActions = el('div', { class: 'pick-actions' },
+      el('button', { type: 'button', class: 'btn small guard', text: '추천 편성', onclick: () => fillPick(false),
+        title: '지금 보낼 수 있는 용병단 가운데 전력이 높은 순으로 칸을 채웁니다. 탈진한 단원은 넣지 않습니다.' }),
+      lastPick.has(pickKeyName) ? el('button', { type: 'button', class: 'btn small guard', text: '지난 편성', onclick: () => fillPick(true) }) : null);
+
     const focusKey = (key) => { const t = document.querySelector(`.dispatch [data-fkey="${key}"]`); if (t) t.focus(); };
     function pickKey(e, co) {
       if (e.target !== e.currentTarget) return;   // Q86: 카드 안 「?」 단추의 키는 그 단추의 것 (고르기·이동 아님)
@@ -1033,6 +1073,7 @@
       const us = units();
       UI.closeModal();
       Game.dispatch(c.id, us);
+      if (s.missions.some((mi) => mi.contract === c)) lastPick.set(pickKeyName, us);
       // 키보드: 다른 의뢰의 「출격 준비」가 남아 있으면 그쪽, 없으면 「다음 날」로
       const a = document.activeElement;
       if (!a || a.textContent !== DISPATCH_BTN) document.getElementById('next-day').focus();
@@ -1045,7 +1086,7 @@
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
       el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),
-      listBox, memberBox, summary,
+      pickActions, listBox, memberBox, summary,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }), go)));
   }
   UI.openDispatch = openDispatch;
