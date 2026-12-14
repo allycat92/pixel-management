@@ -1,11 +1,17 @@
 # 에이전트 일감 표
 
-클라우드 Claude 가 관리한다. 에이전트는 「지금 차례」에서 자기 이름이 적힌 **맨 위 줄 하나만** 한다.
-상태: `READY` 해도 됨 · `REVIEW` 올라옴, 클라우드 검토 중 · `DONE` 게임 브랜치에 들어감 · `FIX` 고칠 점 있음(줄의 메모대로)
+도트가 관리한다(주인 2026-12-13). 에이전트는 「지금 차례」에서 자기 이름이 적힌 **맨 위 줄 하나만** 한다.
+상태: `READY` 해도 됨 · `REVIEW` 올라옴, 총괄 검토 중 · `DONE` 게임 브랜치에 들어감 · `FIX` 고칠 점 있음(줄의 메모대로)
 
 애니메이션 메인 프로듀서 Grok은 `agent/grok`에 검토 및 배정 초안을 올린다. 실제 일감 문서와 대기열은 총괄이 게임 브랜치에 반영하며, 실행 담당을 「누구」에 적는다. Grok의 애니메이션 의견을 우선하되 검증된 기술 오류는 따로 기록하고, 최종 승인·에셋 등록은 기존 절차대로 한다. 공식 상시 지시문 변경 제안은 `agent/grok` `7dd3a8b` 참고.
 
 ## 지금 차례
+
+> **2026-12-14 20:54 KST 주인 결정: 팀 역할 확정.** 총괄·텍스트/문구 최종 책임 **Gemini** · 구현 **Codex** · 실플레이 QA/데이터 측정 **Dot(GPT)** · **신규 콘텐츠/시스템 상세 기획서 및 리팩터링 설계 초안 전담 Claude** (`P*` 일감, 읽기 전용 설계 문서 납품 — 게임 코드·텍스트 직접 수정 금지, `agent/claude` 보고).
+
+> **14:44 KST 주인 결정: Gemini가 새 총괄.** 인계는 `agent/antigravity` 경로에서 수락한다. 아래 예전 Dot 총괄 문구보다 이 결정이 우선한다. Dot은 일반 QA만, Codex는 구현을 유지한다.
+
+> **12-13 주인 승인: 도트 총괄·QA / Codex 구현 / Gemini 독립 검수.** 클로드에게 새 일감을 배정하지 않는다. 기존 게임·납품 브랜치 이름과 그래픽 보류는 유지한다. Codex는 이관 일감 한 건만 처리하고 검수 상태와 결과를 저장소에 남긴다. Gemini 검수는 기존 Antigravity 연락 경로(`agent/antigravity`)를 쓰되 이관 검수 일감에서는 코드·에셋을 바꾸지 않는다. 도트가 후보 빌드를 실제 플레이로 확인하고 별도 비공개 테스트판에 올린다. 이 공지는 게임 브랜치 병합 권한을 확대하지 않는다.
 
 > **🤝 12-08 주인 「너무 혼자 작업하지 말고 gpt랑 그록에 하청도 좀 줘」:** 대장 영입 시험(§6.4.2) 둘레 일을 나눈다. **Grok — 글 일감 `L1`**(모션 보류와 무관한 글만, 그림·영상 없음) 지금 READY. **GPT — `D28` 독립 재측정 · `Q62` 플레이 확인 · `D29` 남은 FAIL 선 원인 나누기** 는 시험이 게임 브랜치에 합쳐지면 총괄이 READY 로 바꾼다(그때 G76 보다 먼저). GPT 가 그사이 할 일은 G76 그대로.
 
@@ -21,6 +27,104 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| GPT | `Q155-c83-f4-f2-recheck` | **DONE — 게임 반영 `7859afdc` (`080bd2bb` PASS)** | Dot 일반 QA(`eac40b3c`): 390/1280px F4 키보드·마우스 「용어 모두 보기」(콘솔 0) + F2 버튼 초점 1~9 탭 전환 9/9(모달·입력칸 차단) + 59/59 + MD5 3종 통과 (`tasks/Q155-c83-f4-f2-recheck.md`) |
+| Codex | `C83-c82-f4-hide-and-f2-shortcut-fix` | **DONE — 게임 반영 `7859afdc` (Q155 PASS)** | Q154 FIX: F4 `hide()` 재진입 `NotFoundError` 수정 + `pointerdown` 보강 + F2 `1~9` 탭 단축키 일반 버튼 초점 허용 (`tasks/C83-c82-f4-hide-and-f2-shortcut-fix.md`) |
+| Codex | `C82-p8-mobile-a11y-ux-polish` | **DONE — 게임 반영 `7859afdc` (Q154+Q155 PASS)** | Claude P8 파트 2: F1 메뉴 접기/sticky · F2 탭 자동스크롤/`1~9` 단축키 · F3 칩 페이드 · F4 용어 바로가기 · F5 빈 상태 안내 + `#toast` aria-live (`tasks/C82-p8-mobile-a11y-ux-polish.md`) |
+| Codex | `C81-p8-onboarding-and-help-polish` | **DONE — 게임 반영 `7859afdc` (Q154+Q155 PASS)** | Claude P8 파트 1: 도움말 G2~G6 보강 + 용어 `staff`/`merit`/`refine` + `tipMark` + D1–D15 「처음 할 일」 체크리스트 (`tasks/C81-p8-onboarding-and-help-polish.md`) |
+| GPT | `Q154-c81-c82-p8-browser-qa` | **DONE — FIX `5fe07686` (→ C83)** | Dot 일반 QA(`d3e19418`): C81·F1/F3/F5 모두 PASS; F4 키보드 Enter 「용어 모두 보기」 `hide()` 재진입 `NotFoundError` + F2 탭 클릭 후 숫자 키 무시 발견 → C83 발행 (`tasks/Q154-c81-c82-p8-browser-qa.md`) |
+| GPT | `D72-post-c80-full-verify-and-release-check` | **DONE — PASS `3441440e`** | 최종 통합 검증(`7a4fa394`): `verify_all.js --full` **62/62 PASS**(264.81초, `morale_test` 364/364) + `costs_test` **133/133** + 390/1280px 9탭+메뉴 스모크·봉인 미그림 SHA-256 동일·MD5 3종 일치 (`tasks/D72-post-c80-full-verify-and-release-check.md`) |
+| Claude | `P8-onboarding-and-release-readiness-spec` | **DONE — PASS `5d3c82e7` (→ C81·C82 발행)** | 4스위치 ON 도움말 공백 6곳(G1~G6)·D1–D15 처음 할 일 + 390px/키보드/빈 상태 UX 마찰 Top 5(F1~F5) 감사·설계 통과 → C81·C82 발행 (`tasks/P8-onboarding-and-release-readiness-spec.md`) |
+| GPT | `Q153-c78-c79-p7-browser-qa` | **DONE — 게임 반영 `7a4fa394` (`59909365` PASS)** | Dot 일반 QA(`56751108`): 390/1280px 14시나리오 전수 통과(저장 백업/복원·사전백업·2단확인·낡은탭·도감 합치기/덮어쓰기·엔딩/파산 훈장·새 회차 목표·비공개 `???` 보호·콘솔 0·59/59) (`tasks/Q153-c78-c79-p7-browser-qa.md`) |
+| Codex | `C79-p7-ending-medals-and-replay-goals` | **DONE — 게임 반영 `7a4fa394` (Q153 PASS)** | Claude P7(E-1·E-2): 엔딩/게임오버 「이번 판 훈장」+「도감 보기/뒤로」 + 새 회차 접힌 「지난 회차 · 다음 목표」 카드(비공개 `???` 보호·`medalList`/`medalsOf`·`run_codex_test` 111/111) (`tasks/C79-p7-ending-medals-and-replay-goals.md`) |
+| Codex | `C78-p7-save-codex-backup-ui` | **DONE — 게임 반영 `7a4fa394` (Q153 PASS)** | Claude P7(B-1·B-2): 메뉴 저장 파일 받기/불러오기(2단 확인·자동 사전 백업·리로드 1회 토스트) + 도감 받기/불러오기(합치기/덮어쓰기·`code` 구분) (`tasks/C78-p7-save-codex-backup-ui.md`) |
+| Codex | `C80-fix-morale-test-fixture` | **DONE — 게임 반영 `0995b739`** | D71 FIX: `tools/sim/morale_test.js` 모의 DOM(`append` 등)·`turnUsable` 보강(`morale_test --bot` 364/364 · `verify_all --full` 62/62 · `--quick` 59/59, MD5 3종 일치) (`tasks/C80-fix-morale-test-fixture.md`) |
+| GPT | `D71-full-verify-and-oos-smoke` | **DONE — FIX `cd9cfe40` (→ C80)** | 독립 검증(`d87ebfbc`): 표본외 101–124 전투 19구원·1제패·1파산(중앙 D298) / 굴림 **24/24 구원·0파산**(중앙 D188)·`costs_test` 133/133; `morale_test.js` 모의 DOM `bar.append` 누락(61/62) 발견 → C80 발행 (`tasks/D71-full-verify-and-oos-smoke.md`) |
+| Claude | `P7-save-backup-ui-and-endgame-polish-spec` | **DONE — PASS `4427aa85` (→ C78·C79 발행)** | 저장·도감 백업/복원 UI(B-1/B-2) + 엔딩 신규 훈장 하이라이트·도감 연결(E-1) + 새 회차 공개 목표 카드(E-2, 비공개 보호) 설계 통과 → C78·C79 발행 (`tasks/P7-save-backup-ui-and-endgame-polish-spec.md`) |
+| Codex | `C77-codex-export-import-core` | **DONE — 게임 반영 `579f072f`** | `js/run-codex.js` 회차 도감·훈장 16종 JSON 내보내기·불러오기(`exportJson`/`importJson`, merge/replace, 손상·알 수 없는 키 거부, `run_codex_test` 103/103, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C77-codex-export-import-core.md`) |
+| GPT | `Q152-c75-c76-p6-browser-qa` | **DONE — 게임 반영 `d87ebfbc` (`46caa4c3` PASS)** | Dot 일반 QA(`0e3b90c3`): 용병단 할 일 7종·일괄 장착(수동 JSON 일치·물려주기 건너뜀·`sig` 제외)·지도 판도(봉인 미그림 픽셀 동일·`#9fd3ff`·깃발/핀 분리)·세력 한눈·390/1280px·콘솔 0·55/55 통과 (`tasks/Q152-c75-c76-p6-browser-qa.md`) |
+| Codex | `C76-p6-bulk-equip-preview` | **DONE — 게임 반영 `d87ebfbc` (Q152 PASS)** | Claude P6(I-2): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) (`tasks/C76-p6-bulk-equip-preview.md`) |
+| Codex | `C75-p6-mgmt-todo-and-map-overview` | **DONE — 게임 반영 `d87ebfbc` (Q152 PASS)** | Claude P6(I-1·M-1·M-1b·M-2): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) (`tasks/C75-p6-mgmt-todo-and-map-overview.md`) |
+| GPT | `D70-all-on-battle-sinks-and-medals-check` | **DONE — 측정 완료 `84984fc3`** | 독립 측정(`31cd83b4`): 전투 B0 20구원·0파산(최대 87.6k) vs B1 18구원·0파산(최대 54.7k); `swift_dawn` 전투 ≤D220 **B0 3/24·B1 2/24**, 굴림 ≤D120 **1/24**, 공유 아카이브 5재앙 8판째 달성 확인 (`tasks/D70-all-on-battle-sinks-and-medals-check.md`) |
+| GPT | `Q151-c74-battle-strength-recheck` | **DONE — 게임 반영 `31cd83b4` (`1e9e245e` PASS)** | Dot 일반 QA(`e9861823`): 전투 새벽 종 13,423·굴림 들불 10,225 일치·상태/RNG 불변·390/1280px·콘솔 0·55/55·MD5 3종 통과 (`tasks/Q151-c74-battle-strength-recheck.md`) |
+| GPT | `D69-all-on-evil-roll-and-5cal-matrix` | **DONE — 측정 완료 `63d1d81e`** | 독립 측정(`c0b8b116`): 악의 길 굴림 **24/24승**(서약 후 91–93일·천익2/천명19/영웅3) + 5대 재앙 전투 **25/25승**(서약 후 91–99일·천익4/천명15/영웅6)·파산 0·수도 불일치 **0/50**·C66 차단 100% (`tasks/D69-all-on-evil-roll-and-5cal-matrix.md`) |
+| Claude | `P6-world-overview-and-management-qol-spec` | **DONE — PASS `e258b9a2` (→ C75·C76 발행)** | 용병단 「할 일」 칩(I-1)·창고 일괄 장착 미리보기(I-2)·지도 판도 칩+강조(M-1/1b, 봉인 미그림)·세력 한눈 머리(M-2) 설계 통과 → C75·C76 발행 (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Codex | `C74-c69-battle-strength-sort-fix` | **DONE — 게임 반영 `31cd83b4` (Q151 PASS)** | Q150 FIX: 전투 모드 `fillPick` 추천 편성 점수를 카드 표시 전력(`Stats.strength(Game.muster(...))`)과 통일, 굴림은 `unitsPower` 유지 (`tasks/C74-c69-battle-strength-sort-fix.md`) |
+| Codex | `C70-medals-d67-threshold-polish` | **DONE — 게임 반영 `31cd83b4` (Q150+Q151 PASS)** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 (`run_codex_test` 71/71) (`tasks/C70-medals-d67-threshold-polish.md`) |
+| Codex | `C69-dispatch-recommended-formation` | **DONE — 게임 반영 `31cd83b4` (Q150+Q151 PASS)** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
+| Codex | `C68-battle-report-gist-chips` | **DONE — 게임 반영 `31cd83b4` (Q150+Q151 PASS)** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) (`tasks/C68-battle-report-gist-chips.md`) |
+| Codex | `C73-save-export-import-core` | **DONE — 게임 반영 `3483aeeb`** | `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 거부·롤백, `save_compat_test` 226/226, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C73-save-export-import-core.md`) |
+| GPT | `Q150-c68-c69-browser-qa` | **DONE — FIX `a5ae30b0` (→ C74)** | Dot 일반 QA(`1fc91699`): C68 한눈 요약·결전/굴림·C70 훈장 모두 PASS; C69 전투 모드 추천 편성 전력 정렬(`unitsPower` vs 카드 `Stats.strength`) 불일치 1건 발견 → C74 발행 (`tasks/Q150-c68-c69-browser-qa.md`) |
+| Codex | `C72-content-and-ui-integrity-test` | **DONE — 게임 반영 `c0b8b116`** | 순수 무결성 테스트: `content_integrity_test.js` 1062/1062(`index.html` 스크립트 순서·세계 2 교차 참조·훈장/한국어 문구·`runSummary`, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C72-content-and-ui-integrity-test.md`) |
+| GPT | `D68-c67-roll-sinks-recheck` | **DONE — 측정 완료 `f7dcc09a`** | 독립 측정(`494f3510`): C67 굴림 R2 72판 — C0/C1 모두 **24/24 구원·0파산·중앙 D183.5**(종료 금화 중앙 42–43.8k, 15만+ 해소), `swift_dawn` ≤D120 1/24(#24 D119)로 굴림 D120 유지 확정 (`tasks/D68-c67-roll-sinks-recheck.md`) |
+| Codex | `C71-all-switches-and-roll-seal-test` | **DONE — 게임 반영 `b2b90821`** | 순수 회귀 테스트: 4스위치 기본 ON + C67 굴림/전투 `sealGate` 경계값(`all_switches_test` 55/55, `verify_all --quick` 57/57 ok, MD5 3종 일치) (`tasks/C71-all-switches-and-roll-seal-test.md`) |
+| GPT | `Q149-c67-roll-seal-gate-qa` | **DONE — 게임 반영 `494f3510` (`01a221bb` PASS)** | Dot 일반 QA(`970f9707`): 390/1280px 굴림 36/35·34 vs 전투 52/45·50 분기·D171 동일 편성 굴림만 대두 확인·55/55·MD5 3종 일치 (`tasks/Q149-c67-roll-seal-gate-qa.md`) |
+| Codex | `C67-roll-mode-seal-gate-r2` | **DONE — 게임 반영 `494f3510` (Q149 PASS)** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 전투 모드 불변, UI 체크리스트 동기화, `verify_all --quick` 55/55, 신규 MD5 `c6166b07...`) (`tasks/C67-roll-mode-seal-gate-r2.md`) |
+| GPT | `D67-medals-threshold-distribution` | **DONE — 측정 완료 `abc4f168` (→ C70)** | 길드 훈장 16종 72판 분포 실측: `swift_dawn` 전투 0/24(최단 D185) → 전투 220일 분리 권고, `full_hall` 동시 보유 문구 명확화 권고 → C70 (`tasks/D67-medals-threshold-distribution.md`) |
+| Claude | `P5-battle-report-and-preset-spec` | **DONE — PASS `5fcc40d9` (→ C68·C69 발행)** | 전투 리포트 「한눈 요약」 칩(band/R 미노출) + 출격 모달 「추천/지난 편성」 버튼 설계 통과 → C68·C69 발행 (`tasks/P5-battle-report-and-preset-spec.md`) |
+| GPT | `Q148-c65-c66-browser-qa` | **DONE — 게임 반영 `2d270a64` (`7d65130e` PASS)** | Dot 일반 QA(`362f089f`): 390/1280px 훈장 16종·비공개 5종 `???`·최초 획득 유지·서약 차단 8명·합류 보존·도감 미노출·콘솔 0·55/55 통과 (`tasks/Q148-c65-c66-browser-qa.md`) |
+| Codex | `C66-evil-oath-light-captains-block` | **DONE — 게임 반영 `2d270a64` (Q148 PASS)** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·`서약으로 등 돌림`·A3 도감 비노출·`evil_path` 144/144) (`tasks/C66-evil-oath-light-captains-block.md`) |
+| Codex | `C65-guild-medals-codex` | **DONE — 게임 반영 `2d270a64` (Q148 PASS)** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 + `pixel-guild-codex-v1` `medals` + `hidden` `???`·`run_codex` 66/66·`verify_all --quick` 55/55) (`tasks/C65-guild-medals-codex.md`) |
+| GPT | `D66-roll-seal-gate-bundle-sweep` | **DONE — 검증 완료 `225dad0c` (R2 채택 → C67)** | 144판 표본외 검증: R2(`36/35·34`) **48/48 구원·0파산·0미종료**(중앙 D183.5–189, 표본외 +7/−5/−2) 채택 기준 완벽 통과 → C67 발행 (`tasks/D66-roll-seal-gate-bundle-sweep.md`) |
+| GPT | `D65-roll-seal-readiness-diagnosis` | **DONE — 진단 완료 `eaadacc9` (→ D66)** | 154판 진단: 굴림 48판 `sealGate` 직접 통과 0(별 5.66 vs 전투 6.69, Lv35+ XP 2,611 vs 4,952); 성장 ×3.0 파산 증가로 보류, 굴림 전용 평균+대장 묶음 검증 권고 → D66 (`tasks/D65-roll-seal-readiness-diagnosis.md`) |
+| Claude | `P4-achievements-and-evil-lore-spec` | **DONE — PASS `9f6ae94d` (→ C65·C66 발행)** | 길드 훈장 16종(도감 전용·MD5 불변) + 악의 길 빛 대장 8명 A안(24/24승·92.5일·밸런스 무영향) 설계 통과 (`tasks/P4-achievements-and-evil-lore-spec.md`) |
+| GPT | `Q147-c64-p3-polish-browser-qa` | **DONE — 게임 반영 `9c731dc9` (`db3eb8f0` PASS)** | Dot 일반 QA(`be2137a4`): 서약 후 지부 `서약으로 적대`·운영 기록 4종·D37 손상 도감 안전 로드(64개 `???`)·390/1280px·55/55·MD5 3종 통과 (`tasks/Q147-c64-p3-polish-browser-qa.md`) |
+| Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **DONE — 게임 반영 `9c731dc9` (Q147 PASS)** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) + 회차 도감 4스위치 지표·A3 스포일러 차단·A6 손상 도감 방어(`verify_all --quick` 55/55 ok) (`tasks/C64-p3-scout-oath-copy-and-codex-polish.md`) |
+| GPT | `D64-all-on-balance-sweep` | **DONE — 측정 완료 `73133c52` (→ D65)** | 4스위치 ON 완전체 스윕(`153456e5`): 악의 길 **24/24승·파산 0**(90–99일), 선한 길 전투 **20/24 구원**(중앙 D286·파산 0), 굴림 기본 13구원·3파산·7미종료(큰 봉인 준비 지연 규명 → D65) (`tasks/D64-all-on-balance-sweep.md`) |
+| Claude | `P3-all-on-integration-and-codex-ui-spec` | **DONE — PASS `5478f231` (→ C64 발행)** | 4스위치 전면 활성화 교차 점검 통과: 4스위치 ON 악의 길 **24/24승·파산 0**(90–99일), E1 서약 스카우트 문구 버그·E6 로어 이슈·C61 4스위치 필드/A3/A6 규명 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
+| GPT | `Q146-c61-run-codex-browser-qa` | **DONE — 게임 반영 `153456e5` (`d5a9967f` PASS)** | Dot 일반 QA(`7c76e727`): 연대기 64개 `???`·구원/재시작 분리·헌납 7일 재개/한도 -20/서약 숨김·390/1280px·콘솔 0·54/54 통과 (`tasks/Q146-c61-run-codex-browser-qa.md`) |
+| GPT | `Q145-c60-roll-sponsor-browser-qa` | **DONE — 게임 반영 `153456e5` (`6b031fd9` PASS)** | Dot 일반 QA(`330b6507`): 굴림 D149 미노출/D150·대두 개방·의뢰 탭 3단계·국력 -8·7일 쿨다운·390/1280px·49/49 통과 (`tasks/Q145-c60-roll-sponsor-browser-qa.md`) |
+| Codex | `C63-ui-evil-module-split` | **DONE — 게임 반영 `153456e5`** | 악의 길·하늘의 문 UI `js/ui-evil.js` 안전 분리(31개 DOM 해시 동일, 병합 후 `verify_all --quick` 55/55 ok) (`tasks/C63-ui-evil-module-split.md`) |
+| Codex | `C62-war-chest-donation-r3` | **DONE — 게임 반영 `153456e5` (Q146 PASS)** | 재앙기 군자금 헌납 R3(소/중/대·7일 쿨다운·재앙당 mod -20 상한·세력 탭 모달·`SIM_SINKS=donate` + `war_chest_test` 72/72) (`tasks/C62-war-chest-donation-r3.md`) |
+| Codex | `C61-run-summary-and-codex` | **DONE — 게임 반영 `153456e5` (Q146 PASS)** | 이번 판 요약(`Game.runSummary`) + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭, `???` 스포일러 보호 + `run_codex_test` 27/27) (`tasks/C61-run-summary-and-codex.md`) |
+| Codex | `C60-roll-mode-sponsor-r1` | **DONE — 게임 반영 `153456e5` (Q145 PASS)** | 굴림 모드 후원 작전 개방 R1(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test` 248/248, MD5 3종 불변) (`tasks/C60-roll-mode-sponsor-r1.md`) |
+| GPT | `Q144-c59-all-switches-browser-qa` | **DONE — 게임 반영 `7f0b417d` (`9c0e6878` PASS)** | Dot 일반 QA(`156c6622`): 4스위치 기본 ON·실제 스카우트 파견·스태프 0/7·보상 숙련병 `gv=61`·구형 세이브 호환·390/1280px·47/47·MD5 3종 통과 (`tasks/Q144-c59-all-switches-browser-qa.md`) |
+| Codex | `C59-enable-all-core-switches` | **DONE — 게임 반영 `7f0b417d` (Q144 PASS)** | 4개 핵심 스위치 기본 `on: true` 정식 전환 + `captains.js` 보상 숙련병 `rollUnitNature` 결함 수정 (`verify_all --quick` 47/47 ok, 새 기본 MD5 `769a76e7...`, 구형 MD5 양쪽 유지) (`tasks/C59-enable-all-core-switches.md`) |
+| GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **DONE — 측정 완료 `61b73068`** | 독립 측정(`c2144e94`): B1(`SIM_PROMO_GUARD=payday`) 단독 **24/24승·파산 0**(시드 3·22 해소, 시드 17 대기 125→34일); B2/B3(`SIM_OATH_RESERVE=1`)는 파산 증가(3·4건)로 미채택 확정 (`tasks/D63-c56-oath-reserve-and-promo-guard-ab.md`) |
+| Claude | `P2-roll-sponsor-and-ui-evil-spec` | **DONE — PASS `d32cca19`** | 상세 설계 초안 통과: R1 굴림 후원 개방(견본 44/44 MD5 불변)·굴림 150k 꼬리 단련 해소 확인·`ui-evil.js` 35줄(후순위)·군자금 헌납(3-A)/회차 도감(3-B) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
+| Codex | `C58-save-compat-test-suite` | **DONE — 게임 반영 `7e8f685a`** | 세이브/로드 호환성·마이그레이션 회귀 테스트(`save_compat_test` 124/124, `verify_all --quick` 46/46 ok 13.33s) (`tasks/C58-save-compat-test-suite.md`) |
+| GPT | `D62-c54-light-host-5cal-battle-sweep` | **DONE — 측정 완료 `44e3352d` (→ D63)** | 독립 측정(`9d699e95`): 5대 재앙 전투 25/25 `dark_victory`(파산 0·오류 0·불일치 0/35·서약 후 중앙 93일); 천익/천명/영웅 4/21/0(`demons` 4/5 천익, 나머지 3재앙 상대국력 0/15 천익) (`tasks/D62-c54-light-host-5cal-battle-sweep.md`) |
+| Codex | `C57-verify-all-runner` | **DONE — 게임 반영 `c2144e94`** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`): `--quick` 44/44 ok (18.43s, 전체 `js/`·`tools/sim/` 문법 + 4개 회귀 테스트 + 양쪽 MD5 일치) (`tasks/C57-verify-all-runner.md`) |
+| Codex | `C56-bot-d61-knobs-and-cap-pool-test` | **DONE — 게임 반영 `7c845ce7`** | D61 반영(`SIM_PROMO_GUARD` 이중 합산 보정 + `SIM_OATH_RESERVE=1`) + C49 대장 20명 풀 전용 회귀 테스트(`cap_pool_test` 905/905·`evil_path` 125/125·양쪽 MD5 일치) (`tasks/C56-bot-d61-knobs-and-cap-pool-test.md`) |
+| GPT | `Q143-c53-c54-browser-qa` | **DONE — 게임 반영 `9d699e95` (`d78494a8` PASS)** | Dot 일반 QA(`be88081a`): 390/1280px `js/evil_path.js` HTTP 200·3형태(천익/천명/영웅)·저장 왕복·실제 출격·콘솔 0·Node 3종·MD5 통과 (`tasks/Q143-c53-c54-browser-qa.md`) |
+| Codex | `C55-evil-path-regression-suite` | **DONE — 게임 반영 `9d699e95`** | M9+M10 악의 길 전용 결정적 회귀 테스트 스위트(`tools/sim/evil_path_test.js`, 125/125, 0.65s, 게임 코드 무변경) (`tasks/C55-evil-path-regression-suite.md`) |
+| Codex | `C54-light-host-variety-and-oath-telemetry` | **DONE — 게임 반영 `9d699e95` (Q143 PASS)** | 빛의 군세 3형태 편중 해소(봉인 천사 연결 + 상대 국력 비교) + `SIM_OATH_CAL`/`SIM_PROMO_GUARD` 스위치; 병합 후 전체 회귀(`evil_path` 125/125·`cap_rumor` 199/199·`scout` 528/528·`morale` 366/366·`endings`·`battle`·양쪽 MD5) 통과 (`tasks/C54-light-host-variety-and-oath-telemetry.md`) |
+| GPT | `D61-m10-roll-tail-and-oath-breakdown` | **DONE — 측정 완료 `d611944e` (→ C56)** | 독립 측정(`f1537e33`): 굴림 단련 48쌍 15만+ 2→0(중앙 69.3k→28.7k, 구원 48/48); 악의 길 22/24승(서약 후 중앙 93.5일, 불일치 0/30), 시드 3·22 봇 원인 규명 (`tasks/D61-m10-roll-tail-and-oath-breakdown.md`) |
+| Codex | `C53-fix-c49-sim-tests-and-split-evil-path` | **DONE — 게임 반영 `37ac9f9e`** | Claude P1 기반: C49 시뮬 테스트 2건(`endings.js` 통과·`cap_rumor_test.js` 199/199) 복구 + M9 24개 메서드 `js/evil_path.js` 안전 분리(`scout` 528/528·`morale` 366/366·`battle` 400·양쪽 MD5 바이트 동일) (`tasks/C53-fix-c49-sim-tests-and-split-evil-path.md`) |
+| Claude | `P1-evil-path-module-and-m10-spec` | **DONE — PASS `025e6402` (→ C53 발행)** | 상세 설계 초안 통과: `js/evil_path.js` 분리표·로더 10곳·사전 측정(빛의 군세 60/60 천명 편중 규명)·C49 깨진 테스트 2건 발견 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
+| GPT | `Q142-c52-in-flight-return-qa` | **DONE — 게임 반영 `f1537e33` (`6e3db14d` PASS)** | Dot 일반 QA: C52(`79e2f888`, PR #18) 방어 맹주 완전 멸망 후 D94 승리 귀환 89영지 소유자 변경 0·`dark_victory`·카드 0·390/1280·MD5 통과 (`tasks/Q142-c52-in-flight-return-qa.md`) |
+| Codex | `C52-c51-in-flight-leader-fall-fix` | **DONE — 게임 반영 `f1537e33` (PR #18, C51+C52)** | Q141 FIX + D60 1순위 수정 통합 반영: `scout` 528/528·`morale` 366/366·`battle` 400 불일치 0·양쪽 MD5(`f8b2...`/`9352...`) 일치 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
+| Codex | `C51-oath-capital-target-ownership` | **DONE — 게임 반영 `f1537e33` (C52 포함)** | D60 1순위 수정: 소유권 불일치 24/31→0/30, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백 (`tasks/C51-oath-capital-target-ownership.md`) |
+| GPT | `D60-m10-integrated-balance-sweep` | **DONE — 측정 완료 `e5643b35` (→ C51)** | M10 통합 밸런스 스윕 (`5cab8b8d`): 4조건 24시드×365일 완료(선한 길 24/24·악의 길 23/24 서약 후 중앙 94일·굴림 48/48 미종료 0); 수도 공략 소유권 불일치 24/31 발견 → C51 배정 (`tasks/D60-m10-integrated-balance-sweep.md`) |
+| GPT | `Q140-c50-heroes-coalition-qa` | **DONE — 게임 반영 `5cab8b8d` (`5b8b2237` PASS)** | Dot 일반 QA: C50(`389a5727`, PR #16) 양쪽 패권 완전 멸망 후 영웅 연합군 공략 출격·패배 시 재도전·승리 시에만 `dark_victory`·괄호 중복 제거·MD5 모두 통과 (`tasks/Q140-c50-heroes-coalition-qa.md`) |
+| GPT | `Q139-c49-captain-pool-qa` | **DONE — 게임 반영 `5cab8b8d` (`32641628` PASS)** | Dot 일반 QA: C49(`5f25fdda`) 4/5/5/6=20명 풀·소문 전 비공개·접수대 390/1280·저장 왕복·구형 30명·맞수·스카우팅 도착·MD5 모두 통과 (`tasks/Q139-c49-captain-pool-qa.md`) |
+| Codex | `C50-c48-heroes-coalition-fix` | **DONE — 게임 반영 `5cab8b8d` (PR #16)** | 트랙 1 완성(C48+C50): 하늘의 문·빛의 군세 3형태·양쪽 멸망 영웅 연합군 전투 보장·Q137 방어 코드 (`tasks/C50-c48-heroes-coalition-fix.md`) |
+| Codex | `C49-captain-random-pool` | **DONE — 게임 반영 `5cab8b8d`** | 트랙 2 완성: 세계 2 시기별(4/5/5/6=20명) 대장 랜덤 풀; 병합 후 `scout_test` 528/528·`morale_test` 366/366·`battle.js 100` 400 불일치 0·MD5(`f8b2...`/`9352...`) 일치 (`tasks/C49-captain-random-pool.md`) |
+| GPT | `Q138-c48-heaven-gate-qa` | **DONE — FIX `16087144` (→ C50)** | Dot 일반 QA: 3형태 편성·390/1280·Q137 구형 저장·MD5 통과; 양쪽 완전 멸망 시 전투 없이 즉시 엔딩 1건 발견 → C50 배정 (`tasks/Q138-c48-heaven-gate-qa.md`) |
+| Codex | `C48-m9-heaven-gate-and-light-host` | **REVIEW — PR #14 `7aba134c`, 총괄 코드 검수 통과 · Q138 브라우저 QA 대기** | 하늘의 문·빛의 군세 3형태·Q137 방어 코드 (24판 21승, 서약 후 중앙 93일, MD5 일치; Codex Chrome 차단 → Q138 위임) (`tasks/C48-m9-heaven-gate-and-light-host.md`) |
+| GPT | `Q137-c47-m9-pacing-qa` | **DONE — 게임 반영 `b2e00434` (주인 통과 기준 충족)** | Dot 일반 QA `21a54d2b`: 새 판 3승+89일·단일 조건 차단·390/1280·독립 봇 4/4(서약 후 89–93일)·MD5 통과 (유일 FIX는 미병합 C46 개발 저장 카드 잔존, 출격 차단·실유저 영향 없음) (`tasks/Q137-c47-m9-pacing-qa.md`) |
+| Codex | `C47-m9-pacing-and-oath-buildup` | **DONE — 게임 반영 `b2e00434` (PR #13)** | M9 최종 통합(C42–C47): 보급 3승·서약 후 89일 해금, 24판 22승 서약 후 중앙 93일(최소 89·최대 107), 병합 후 검증 `morale_test --bot` 366/366·`battle.js 100` 400건 불일치 0·MD5 일치 (`tasks/C47-m9-pacing-and-oath-buildup.md`) |
+| GPT | `Q136-c46-m9-integrated-qa` | **DONE — PASS `ddd265a8`** | Dot 일반 QA: M9 통합 후보 `fe4dd8e0`(PR #12) 390/1280 서약 모달·보급전 적 성광 교단·자가 토벌 차단·통합 승리/초기화·선한 길 회귀 모두 통과 (`tasks/Q136-c46-m9-integrated-qa.md`) |
+| Codex | `C46-m9-fix-q134-and-self-slay` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | Q134 2건·자가 토벌 차단 (`tasks/C46-m9-fix-q134-and-self-slay.md`) |
+| Codex | `C45-m9-oath-bot-sim-and-pack` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 통합 스택 + `SIM_OATH=1` 24판×300일 측정 (`tasks/C45-m9-oath-bot-sim-and-pack.md`) |
+| GPT | `Q134-c43-m9-stage2-qa` | **DONE — FIX `2f177e99` (→ C46 해결)** | Dot 일반 QA: 390 서약 모달 잘림 + 보급 지원 적 세력 오지정 2건 발견 → C46 해결 (`tasks/Q134-c43-m9-stage2-qa.md`) |
+| GPT | `Q135-c44-m9-stage3-qa` | **DONE — PASS `2f177e99`** | Dot 일반 QA: PR #10 C44(`1d56d5e5`) 빛의 연합 맹주·수도 공략·승/패 엔딩 390/1280·초기화 통과 (`tasks/Q135-c44-m9-stage3-qa.md`) |
+| Codex | `C44-m9-light-faction-and-evil-endings` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 3단계(빛의 연합 맹주·수도 공략·어둠의 승리/빛의 귀환 엔딩) (`tasks/C44-m9-light-faction-and-evil-endings.md`) |
+| GPT | `Q133-c42-m9-stage1-qa` | **DONE — PASS `120e591e`** | Dot 일반 QA: PR #8 C42(`00f50ecb`) 전투 모드 2종 귀환·390/1280 경계·옛 저장·에우리아 차단 통과 (`tasks/Q133-c42-m9-stage1-qa.md`) |
+| Codex | `C43-m9-oath-and-calamity-choice` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 2단계(주 1회 거래·서약·재앙 선택·마물 지원군) (`tasks/C43-m9-oath-and-calamity-choice.md`) |
+| Codex | `C42-m9-corruption-and-cult-quests` | **DONE — 게임 반영 `b2e00434` (C47 포함)** | M9 악의 길 1단계(타락도·봉기 지원·별의 서고 파괴 공작) (`tasks/C42-m9-corruption-and-cult-quests.md`) |
+| Antigravity | `A21-c41-message-review` | **DONE — PASS `8664da70`** | PR #7 C41 후보 `0b38259c` 독립 390px 검수 통과 (`tasks/A21-c41-message-review.md`) |
+| Antigravity | `LEAD-GEMINI` | **DONE — ACK `6df1c7da`** | Gemini 총괄 인계 수락 및 기존 일감 확인 (`tasks/LEAD-GEMINI.md`) |
+| Codex | `C41-battle-message-clarity` | **DONE — 게임 반영 `b2e00434` (PR #7)** | A18 실화면 근거: 대장 쓰러짐 피아 표시·패주 문구 통일; A21 PASS 후 병합 완료 (`tasks/C41-battle-message-clarity.md`) |
+| Codex | `C39-first-battle-morale-help` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ddff4c4`, Gemini `ad8263b` PASS; C38·C40과 합쳐 `morale_test --bot` 366/366·`battle.js 100` 불일치 0 통과 (`tasks/C39-first-battle-morale-help.md`) |
+| Codex | `C40-c38-report-regression` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `9bbd852c`, Gemini A20 `18710253` PASS; 게임 브랜치 반영 완료 (`tasks/C40-c38-report-regression.md`) |
+| Antigravity | `A18-battle-message-clarity` | **DONE — `ad8263b`** | 피아·패주 문구 혼동 재현, C41로 후속 (`tasks/A18-battle-message-clarity.md`) |
+| Antigravity | `A19-c39-help-review` | **DONE — PASS `ad8263b`** | C39 후보 독립 Chrome 검수 (`tasks/A19-c39-help-review.md`) |
+| Antigravity | `A20-c40-regression-review` | **DONE — PASS `18710253`** | Gemini: C40 표시 회귀 검사 독립 검수 통과 (`tasks/A20-c40-regression-review.md`) |
+| Codex | `C38-succession-result` | **DONE — 게임 반영 `64f408d9` (주인 12-13 승인)** | 후보 `ec035e6`, Codex `2cc9416`, Gemini `c5c6484` PASS; 게임 브랜치 반영 완료 (`tasks/C38-succession-result.md`) |
+| Codex | `C38-PACK` | **DONE — 게임 반영 `64f408d9`** | 코드 4파일 분리본 `ec035e6` 게임 브랜치 반영 완료 (`tasks/C38-PACK.md`) |
+| Antigravity | `A17-W1` | **DONE — 기준 납품 `b95675c`** | Gemini: C38 수정판의 390px 합격 기준 (`tasks/A17-W1.md`) |
+| Antigravity | `A17-W2` | **DONE — 독립 검수 PASS `c5c6484`** | 후보 `e08cdb3e` 독립 Chrome 검수 통과. 시드 2 실전 재실행은 미확인 (`tasks/A17-W2.md`) |
+| Antigravity | `A17-succession-clarity-review` | **DONE — 검수 납품 `adbca32`** | Gemini 읽기 전용 교차 검수: 390/1280 결과의 승계 문구, 독립 확인 (`tasks/A17-succession-clarity-review.md`) |
 | Grok | `L3-trial-before-lines` | **DONE** | (12-08 주인 「A와 B 모두」 → A 8 · B 24 줄 `js/content.js` 반영, 한 줄씩 대조 검토 문제 없음. B1 「트롤을 쓰러뜨리고」 제안 글 그대로, B21 끝에 한 문장 덧붙임. 게이트 그대로) `agent/grok` `a88f612` 42줄 목록 → 총괄 제안 `reports/data/L3-chapter-flow-review.md`(A 고치기 권함 8 · B 주인 판단 24 · C 그대로 13). 고른 줄은 L1 과 함께 시험 합친 뒤 넣음 |
 | Grok | `L2-scout-text-polish` | **DONE — 게임에 넣음 (12-08)** | `959ba46` 46건 중 표 40줄: 넣음 34 · 이미 고쳐짐 1(「(출격 없음)」 이야기 판만) · 건너뜀 1(scoutRankLine 거점 곳) · 버림 3(영입 일지 줄임·소식 틀 하나로·한스(한스 상단)) · 사범 후보 괄호는 접수원일 때만 뺌; 덤 2건(josa·빈 지부 이름). 「약 4레벨」은 규칙 값에서 읽음, HUD 「접수대 n명」은 스카우팅 판만. 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
 | Grok | `L1-captain-trial-lines` | **DONE — 게임에 넣음 (12-08)** | 주인 통과본(`reports/data/L1-trial-lines-final.json`) → `CAPTAINS[k].chapters[i].trialLine` 60줄(자리표 {의뢰}·{지방}·{guild} 는 `capTrialLine` 이 채움) · `trialRelax`·`trialFail`(넓힘·마지막 시험 실패 일지 끝 대장 한마디) · 기존 장 글 21곳(이야기 판과 공유). 관문 md5 여섯·스카우트 지문 그대로, scout_test 421/421 |
@@ -108,7 +212,7 @@
 | GPT | `Q118-perf-profile` | DONE (12-10) | 기호 전투 부대 테두리 합성(390 프레임 66ms)·귀환 3건 다음 날 판정 동기(0.9~1.1초)·D300 상점 전체 다시 그리기(0.57초)·지도·일지·용병단 → 성능 묶음 |
 | GPT | `D49-scout-ending-gate` | DONE (12-10) | 미종료 13판 중 9판은 채비 B 평균 Lv50 하나만 모자람(중앙 3.75)·봇 교체/유보금 편향·세력 탭에 모자란 몫 표시 제안(고침 묶음 3)·문턱은 주인 판단 |
 | GPT | `D50-scout-gate-bot-pair` | DONE (12-10) | 사람처럼 키워도 채비 2~5/24판(D257–294)·구원 10→15판은 재앙 우회 늘어난 것·표시 보강 권고·문턱은 주인 판단 |
-| GPT | `Q132-newcomer-morale-d30` | **READY (12-11) — 기준판 `f30f9c6`** | 처음 하는 사람 D1–D30: 사기·의욕·대장 쓰러짐·부관 승계가 화면에서 읽히는가 (`tasks/Q132-newcomer-morale-d30.md`) |
+| GPT | `Q132-newcomer-morale-d30` | **REVIEW (납품 `c599846`, 보충 `d8f2cef`)** | 처음 하는 사람 D1–D30: 사기·의욕·대장 쓰러짐·부관 승계가 화면에서 읽히는가 (`tasks/Q132-newcomer-morale-d30.md`) |
 | GPT | `D63-first-ult-timeline` | DONE (12-11) | 첫 궁극기 중앙 기본 D21·스카우팅 D31; 12초 갈래 D6·D3, 체력 조건 뺌 D7·D14; 발동 비율 +5~25pp, 단계 승률 ±1~2pp; 굴림 md5 그대로·전투 판정 md5 바뀜; 12초 갈래는 12.00초 정각 발동 많음 → 주인 판단 대기 |
 | GPT | `D62-captain-ult-visibility` | DONE (12-11) | 39명 10전당 궁극기 0.56(리코·니클라)~5.26(오토); ★3 전투는 39명 모두 자연 0/12; 20% 미만 18명 조건 선택지 단독 시험 — 굴림 md5 그대로, 전투 판정 md5 12개 바뀜; 기호 화면 금색 띠·고리로 보임 → 주인 판단 대기, D63 첫 궁극기까지 |
 | GPT | `D61-dead-passive-ult-check` | DONE (12-11) | 패시브 9종 모두 같은 시드 있음/없음 짝에서 수치가 바뀜 — 죽은 코드 0(D60 0은 계측 빈틈: preferDamage↔preferDmg 키 등); 궁극기 드묾은 조건 불충족(아멜리 44/503·바렌 84/543·이사벨 65/558); 미참전 19명 자연 4명 발동·조건판 19/19; exsaint 등 화면은 한국어 → D62 궁극기 보이는 빈도 |
