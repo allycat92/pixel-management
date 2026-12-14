@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C69-dispatch-recommended-formation` | **REVIEW** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/f40cc4b6c100915dfd46c420cc02ad6ac0a7876e/docs/agents/tasks/C69-dispatch-recommended-formation.md)) |
 | Codex | `C68-battle-report-gist-chips` | **REVIEW** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/a05e478ef209ee1463d34774685244734189baed/docs/agents/tasks/C68-battle-report-gist-chips.md)) |
 | Codex | `C67-roll-mode-seal-gate-r2` | **REVIEW** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 48/48 구원·0파산·0미종료, 전투 모드 52/45·50 불변, 구형 MD5 양쪽 유지 + 신규 MD5 갱신) ([요청서](https://github.com/allycat92/pixel-management/blob/fe1d7effa916d50ec37ff0dd5d850f733b4c6f93/docs/agents/tasks/C67-roll-mode-seal-gate-r2.md)) |
 | Codex | `C66-evil-oath-light-captains-block` | **REVIEW** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·총괄 확정 문구·A3 도감 비노출·MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/0e51bee2fbdef0645221356bb61ba6cb1b49dbb3/docs/agents/tasks/C66-evil-oath-light-captains-block.md)) |
