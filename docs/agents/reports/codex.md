@@ -954,3 +954,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - `tools/sim/save_compat_test.js` 추가, `verify_all.js` quick 편입. 게임 본체 변경 없음. 시드 91, 새 VM에서 세계 2 선한 길 91일차 출격 중 9개 항목(등급은 rank(), 활성 출격은 missions) 비교 및 101일차 진행, 악의 길 3형태와 서약·타락 보존 확인.
 - 구형 30명 풀, Q137 보급 2승·준비 88일 각각 카드 제거 및 정상 카드 유지, 세계 1 거절·원문 백업과 새 판 저장 후 백업 유지, 깨진 JSON·빈 문자열 거절 통과.
 - `node tools/sim/save_compat_test.js` 124/124, quick 내 재실행 124/124 (0.66초). `node tools/sim/verify_all.js --quick` 46/46 (19.62초), MD5 양쪽 일치, 종료 0. 공백 검사 통과, 검증 트리와 GitHub 트리 일치. 요청 범위 내 미확인 사항 없음.
+
+## C59-enable-all-core-switches — STARTED
+
+- 요청서 blob `d5cd12ced0b0037b6642e208e71730c8634fb96b`, 인계 `ccdbc7b41c54bf2843a1c66cac9d3735c9732b23`, 기준 `7e8f685a`.
