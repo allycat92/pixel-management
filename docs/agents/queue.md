@@ -27,9 +27,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C56-bot-d61-knobs-and-cap-pool-test` | **READY** | D61 반영(`SIM_PROMO_GUARD` 이중 합산 보정 + `SIM_OATH_RESERVE=1` 옵트인 스위치) + C49 대장 20명 풀 전용 회귀 테스트(`tools/sim/cap_pool_test.js`, 게임 코드 무변경) (`tasks/C56-bot-d61-knobs-and-cap-pool-test.md`) |
+| Codex | `C57-verify-all-runner` | **READY** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`, `--quick`/`--full`, Windows·Linux 공용, 게임 코드 무변경) (`tasks/C57-verify-all-runner.md`) |
 | GPT | `D62-c54-light-host-5cal-battle-sweep` | **READY** | 독립 측정(`9d699e95`): 5대 재앙 전투 모드 25시드(`SIM_OATH_CAL=rr`) 빛의 군세 3형태 분포·재앙별 승률/서약 후 경과일·나머지 3재앙 상대 국력 실측 (`tasks/D62-c54-light-host-5cal-battle-sweep.md`) |
 | Claude | `P2-roll-sponsor-and-ui-evil-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 굴림 모드 후원 작전 개방(R1) ② `js/ui-evil.js` 안전 분리 ③ 다음 신규 콘텐츠 2건(군자금 헌납 R3 · 회차 도감) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
+| Codex | `C56-bot-d61-knobs-and-cap-pool-test` | **DONE — 게임 반영 `7c845ce7`** | D61 반영(`SIM_PROMO_GUARD` 이중 합산 보정 + `SIM_OATH_RESERVE=1`) + C49 대장 20명 풀 전용 회귀 테스트(`cap_pool_test` 905/905·`evil_path` 125/125·양쪽 MD5 일치) (`tasks/C56-bot-d61-knobs-and-cap-pool-test.md`) |
 | GPT | `Q143-c53-c54-browser-qa` | **DONE — 게임 반영 `9d699e95` (`d78494a8` PASS)** | Dot 일반 QA(`be88081a`): 390/1280px `js/evil_path.js` HTTP 200·3형태(천익/천명/영웅)·저장 왕복·실제 출격·콘솔 0·Node 3종·MD5 통과 (`tasks/Q143-c53-c54-browser-qa.md`) |
 | Codex | `C55-evil-path-regression-suite` | **DONE — 게임 반영 `9d699e95`** | M9+M10 악의 길 전용 결정적 회귀 테스트 스위트(`tools/sim/evil_path_test.js`, 125/125, 0.65s, 게임 코드 무변경) (`tasks/C55-evil-path-regression-suite.md`) |
 | Codex | `C54-light-host-variety-and-oath-telemetry` | **DONE — 게임 반영 `9d699e95` (Q143 PASS)** | 빛의 군세 3형태 편중 해소(봉인 천사 연결 + 상대 국력 비교) + `SIM_OATH_CAL`/`SIM_PROMO_GUARD` 스위치; 병합 후 전체 회귀(`evil_path` 125/125·`cap_rumor` 199/199·`scout` 528/528·`morale` 366/366·`endings`·`battle`·양쪽 MD5) 통과 (`tasks/C54-light-host-variety-and-oath-telemetry.md`) |
