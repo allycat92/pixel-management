@@ -933,3 +933,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - `tools/sim/verify_all.js` 한 파일 추가. Windows PowerShell에서 `node tools/sim/verify_all.js --quick` 44/44 (16.84초), `--full` 47/47 (124.36초) 모두 종료 0. 문법 38개, evil_path 125/125, cap_pool 905/905, cap_rumor 199/199, scout 528/528, morale --bot 366/366, endings 및 battle 100 통과.
 - 세계 2의 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치. 메모리에서 off 기대값만 0으로 바꾼 기본 모드에서 기대·실측 출력과 43/44, 종료 1 확인.
 - 공백 검사 통과, 로컬 검증 트리와 GitHub 트리 일치. 셸 없이 Node 실행 파일과 인수 배열 사용. Linux 실기 실행은 미확인.
+
+## C58-save-compat-test-suite — STARTED
+
+- 요청서 blob `677bf5bae0013dea313e8395483eab28198d6acf`, 인계 `57428cc40b72c723987b39061112c1b9affc249f`, 기준 `c2144e94`.
