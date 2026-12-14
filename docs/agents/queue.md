@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q153-c78-c79-p7-browser-qa` | **REVIEW — PASS** | 390/1280px 저장 복원·낡은 탭 차단, 도감 합치기/덮어쓰기, 엔딩 훈장·새 회차 비공개 보호 통과. 콘솔/404 0, 59/59. [보고](reports/gpt-qa.md#Q153-c78-c79-p7-browser-qa) |
 | GPT | `D71-full-verify-and-oos-smoke` | **REVIEW — FIX** | `d87ebfbc`: 전체 61/62(사기 DOM 테스트 도구 오류), 비용 133/133·MD5 3종 일치. 표본외 전투 구원 19/24·파산 1, 굴림 24/24·파산 0. [보고](reports/gpt-qa.md#d71-full-verify-and-oos-smoke) |
 | GPT | `Q152-c75-c76-p6-browser-qa` | **REVIEW — PASS** | 390/1280 할 일·판도 이동, 일괄 장착 의존 줄 건너뜀 및 수동/로드 일치. 봉인 지도 미표시와 55/55 확인. [보고](reports/gpt-qa.md#q152-c75-c76-p6-browser-qa) |
 | GPT | `D70-all-on-battle-sinks-and-medals-check` | **REVIEW — 측정 완료** | 전투 소모처 ON 구원 20→18/24, 미종료 2→4(파산 0), 종료 최대 금화 87,573→54,730. 훈장 이른 새벽 3/2/1건. [측정](reports/gpt-qa.md#d70-all-on-battle-sinks-and-medals-check) |
