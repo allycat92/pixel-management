@@ -257,17 +257,19 @@ check(alternate.patron && alternate.crowned && !alternate.all_calamities, 'alter
     ].map(patch => JSON.stringify({ ...first, ...patch }))];
   for (const bad of invalid) {
     const res = C.importJson(bad, { mode: 'replace' });
-    check(res.ok === false && res.reason === '올바른 도감 파일 형식이 아닙니다.' && store.get(key) === saved,
+    check(res.ok === false && res.code === 'file' && res.reason === '올바른 도감 파일 형식이 아닙니다.' && store.get(key) === saved,
       'reject invalid file before writing');
   }
   store.set(key, '{');
+  check(C.importJson('{').code === 'file', 'file error precedes local error');
+  check(C.importJson(backup).code === 'local' && C.exportJson({ preserveDamaged: true }) === '{', 'local error and recovery');
   check(C.exportJson() === empty && store.get(key) === '{', 'damaged export fallback');
   store.set(key, saved);
 }
 const snap = store.get(key), err = G.saveErr;
 ctx.localStorage.setItem = () => { throw new Error('quota'); };
 const failed = C.importJson(snap, { mode: 'replace' });
-check(failed.ok === false && failed.reason === '도감 파일을 저장하는 중 문제가 발생했습니다.' && store.get(key) === snap, 'import quota');
+check(failed.ok === false && failed.code === 'write' && failed.reason === '도감 파일을 저장하는 중 문제가 발생했습니다.' && store.get(key) === snap, 'import quota');
 C.record();
 ctx.localStorage.getItem = () => { throw new Error('denied'); };
 C.record();
