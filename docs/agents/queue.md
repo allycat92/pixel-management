@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C54-light-host-variety-and-oath-telemetry` | **REVIEW** | 빛의 군세 3형태 편중 해소(봉인 천사 연결 + 나머지 3재앙 상대 국력 비교) + `SIM_OATH_CAL`/`SIM_PROMO_GUARD` 측정 스위치 ([요청서](https://github.com/allycat92/pixel-management/blob/62e198dfce0120cfd09b289b072cc4af9478155c/docs/agents/tasks/C54-light-host-variety-and-oath-telemetry.md)) |
 | Codex | `C53-fix-c49-sim-tests-and-split-evil-path` | **REVIEW** | Claude P1 기반: C49 이후 깨진 시뮬 테스트 2건(`endings.js`·`cap_rumor_test.js`) 복구 + M9 24개 메서드 `js/evil_path.js` 안전 분리(로더 일괄 갱신·양쪽 MD5 및 `SIM_OATH=1` 바이트 동일) ([요청서](https://github.com/allycat92/pixel-management/blob/fa87d85f609d04748ca6db20ec1926c999d70b3b/docs/agents/tasks/C53-fix-c49-sim-tests-and-split-evil-path.md)) |
 | Codex | `C52-c51-in-flight-leader-fall-fix` | **REVIEW** | Q141 FIX: `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 ([요청서](https://github.com/allycat92/pixel-management/blob/ae8988cb6e99a55dd920eb4d497b479072c936c7/docs/agents/tasks/C52-c51-in-flight-leader-fall-fix.md)) |
 | Codex | `C50-c48-heroes-coalition-fix` | **REVIEW** | Q138 FIX: 교단·왕국 양쪽 완전 멸망 시 살아남은 최강 세력을 영웅 연합군 맹주로 지정해 수도 공략 전투 보장 + 세력 탭 괄호 중복 제거 ([요청서](https://github.com/allycat92/pixel-management/blob/59f75508b2c220839468297b3e4b1dcb77f7fb3b/docs/agents/tasks/C50-c48-heroes-coalition-fix.md)) |
