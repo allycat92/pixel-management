@@ -1005,3 +1005,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C63-ui-evil-module-split — STARTED
 
 - 요청서 blob `cb8109347f34c88c9ac488ee8054ee4a2b32be7b`, 인계 `8c0b3ab5a80a3df60c83e40fe2ab9a36db370059`, 기준 `7c76e727`.
+
+## C63-ui-evil-module-split — REVIEW
+
+- 요청서 blob `cb8109347f34c88c9ac488ee8054ee4a2b32be7b`, 기준 `7c76e727`, 후보 [`48468e9a02b24977b73327cfccc286ea90af15ac`](https://github.com/allycat92/pixel-management/commit/48468e9a02b24977b73327cfccc286ea90af15ac), 납품 브랜치 `agent/codex-c63`.
+- UIEvil.factionStatus, oathReport, darkTradeButton을 js/ui-evil.js로 옮기고 index.html에서 ui-tabs.js 다음에 로드한다. 기준 UI에 cultQuest 전용 헬퍼가 없어 의뢰 공용 렌더링은 그대로 뒀다. 엔진·CSS 변경 없음.
+- `node --check js/ui-evil.js`, `verify_all.js --quick` 55/55 (24.28초), `--full` 58/58 (157.89초) 종료 0. 구형·신규 MD5 3종 일치. morale --bot 363/363, endings와 battle 100 통과. 공백 검사 및 검증 트리와 GitHub 트리 일치.
+- Chrome headless 390·1280px에서 기준과 후보에 같은 시드 적용. 테스트용으로 메뉴·보고서 함수를 노출해 거래 가능/대기/숨김, 서약 목록·확인창·거절·저장 재로드, 타락·서약·준비·맹주 멸망·하늘의 문 3형태와 의뢰 탭을 비교했다. 각 31개 DOM 표본의 종합 해시 1462632912로 전후 일치, 실행 오류 0. 픽셀 단위 비교는 미실행.
