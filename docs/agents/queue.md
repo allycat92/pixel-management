@@ -28,6 +28,9 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Codex | `C53-fix-c49-sim-tests-and-split-evil-path` | **READY** | Claude P1 기반: C49 이후 깨진 시뮬 테스트 2건(`endings.js`·`cap_rumor_test.js`) 복구 + M9 24개 메서드 `js/evil_path.js` 안전 분리(로더 일괄 갱신·양쪽 MD5 및 `SIM_OATH=1` 바이트 동일) (`tasks/C53-fix-c49-sim-tests-and-split-evil-path.md`) |
+| Codex | `C54-light-host-variety-and-oath-telemetry` | **READY (C53 직후 착수)** | 빛의 군세 3형태 편중 해소(봉인 천사 연결 + 나머지 3재앙 상대 국력 비교) + `SIM_OATH_CAL`/`SIM_PROMO_GUARD` 측정 스위치 (`tasks/C54-light-host-variety-and-oath-telemetry.md`) |
+| GPT | `D61-m10-roll-tail-and-oath-breakdown` | **READY** | 독립 측정(`f1537e33`): 굴림 장기 꼬리 금화(C0 vs C1 `SIM_SINKS=refine` 48시드) + C51+C52 반영 후 악의 길 24시드 구간 분해(시드 3·22 원인 규명) (`tasks/D61-m10-roll-tail-and-oath-breakdown.md`) |
+| Claude | `P2-roll-sponsor-and-ui-evil-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 굴림 모드 후원 작전 개방(R1) ② `js/ui-evil.js` 안전 분리 ③ 다음 신규 콘텐츠 2건(군자금 헌납 R3 · 회차 도감) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
 | Claude | `P1-evil-path-module-and-m10-spec` | **DONE — PASS `025e6402` (→ C53 발행)** | 상세 설계 초안 통과: `js/evil_path.js` 분리표·로더 10곳·사전 측정(빛의 군세 60/60 천명 편중 규명)·C49 깨진 테스트 2건 발견 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
 | GPT | `Q142-c52-in-flight-return-qa` | **DONE — 게임 반영 `f1537e33` (`6e3db14d` PASS)** | Dot 일반 QA: C52(`79e2f888`, PR #18) 방어 맹주 완전 멸망 후 D94 승리 귀환 89영지 소유자 변경 0·`dark_victory`·카드 0·390/1280·MD5 통과 (`tasks/Q142-c52-in-flight-return-qa.md`) |
 | Codex | `C52-c51-in-flight-leader-fall-fix` | **DONE — 게임 반영 `f1537e33` (PR #18, C51+C52)** | Q141 FIX + D60 1순위 수정 통합 반영: `scout` 528/528·`morale` 366/366·`battle` 400 불일치 0·양쪽 MD5(`f8b2...`/`9352...`) 일치 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
