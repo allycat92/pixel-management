@@ -1123,3 +1123,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - js/game.js에 exportSaveJson 및 importSaveJson 추가. 일반 load와 파일 가져오기가 같은 보정 함수를 사용한다. 별도 상태에서 보정하고 기존 저장 보호 조건과 save를 통과한 뒤 진행 상태를 교체한다. 도중 실패하면 본거지와 거리표도 복구한다. UI·CSS·도감 변경 없음.
 - `node tools/sim/save_compat_test.js` 226/226 통과. 진행 없는 내보내기, 직렬화 일치·난수 및 저장 부작용 없음, 다른 판에서 일차·금화·대장·스카우트·스태프·서약 복원, 구형 세계 2 보정 저장 확인. 세계 1·손상·필수 항목 누락 거부, 보정 예외·쓰기 거절·다른 탭 충돌 시 기존 상태와 보관 칸 포함 저장소 무손상 확인.
 - `node tools/sim/verify_all.js --quick` 59/59 통과(27.95초, 종료 0). MD5 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 및 GitHub 트리 대조 통과. 저장소 오류는 Node 모의 저장소에서 검증. 브라우저 파일 선택은 후속 UI 범위.
+
+## C74-c69-battle-strength-sort-fix — STARTED
+
+- 요청서 blob `e4a6a3d897454bd2526ea0ed22c52af5c4f35275`, 인계 `b7fa3c0550649c86c043f8f4f7394fcfa8f047a8`, 기준 `1fc91699`.
