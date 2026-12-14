@@ -330,7 +330,7 @@ Object.assign(Game, {
       const cp = { id: s.nextId++, attacker: cal, defender: leader, slots: 2, capital: true };
       const c = this.campaignCard(cp, capital, 'attack', cal, leader, this.campaignLevel(capital));
       c.cultQuest = 'oathCapital';
-      c.title = '빛의 연합 수도 공략';
+      c.title = this.oathCapitalTitle();
       s.contracts.unshift(c);
     }
   },
@@ -1104,6 +1104,7 @@ Object.assign(Game, {
     if (won && c.cultQuest) {
       if (c.cultQuest === 'oath' && this.oathCalamity(c.issuer)) {
         s.oath.supply = (s.oath.supply ?? 0) + 1;
+        this.openHeavenGate();
       }
       if (this.cultQuestEligible(c)) {
         if (c.cultQuest === 'rebellion') this.triggerRebellion(c.target, 'guild', this.missionRng(mission, 0x6d397262));
