@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C67-roll-mode-seal-gate-r2` | **REVIEW** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 48/48 구원·0파산·0미종료, 전투 모드 52/45·50 불변, 구형 MD5 양쪽 유지 + 신규 MD5 갱신) ([요청서](https://github.com/allycat92/pixel-management/blob/fe1d7effa916d50ec37ff0dd5d850f733b4c6f93/docs/agents/tasks/C67-roll-mode-seal-gate-r2.md)) |
 | Codex | `C66-evil-oath-light-captains-block` | **REVIEW** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·총괄 확정 문구·A3 도감 비노출·MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/0e51bee2fbdef0645221356bb61ba6cb1b49dbb3/docs/agents/tasks/C66-evil-oath-light-captains-block.md)) |
 | Codex | `C65-guild-medals-codex` | **REVIEW** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 추가 + `pixel-guild-codex-v1` `medals` 하위 호환 + 연대기 서가 + `hidden` `???`, MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/0e51bee2fbdef0645221356bb61ba6cb1b49dbb3/docs/agents/tasks/C65-guild-medals-codex.md)) |
 | Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **REVIEW** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) 수정 + `runSummary`/회차 도감 4스위치 필드·A3 스포일러 차단·A6 손상 도감 방어(MD5 3종 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/99bbbc0cc5d066a65063a53f8f82c2518a127fb8/docs/agents/tasks/C64-p3-scout-oath-copy-and-codex-polish.md)) |
