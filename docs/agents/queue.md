@@ -25,10 +25,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q140-c50-heroes-coalition-qa` | **DONE — PASS `5b8b2237`** | Dot 일반 QA: C50(`389a5727`, PR #16) 양쪽 패권 완전 멸망 후 영웅 연합군 공략 출격·패배 시 재도전·승리 시에만 `dark_victory`·괄호 중복 제거·MD5 모두 통과 (`tasks/Q140-c50-heroes-coalition-qa.md`) |
-| GPT | `Q139-c49-captain-pool-qa` | **DONE — PASS `32641628`** | Dot 일반 QA: C49(`5f25fdda`) 4/5/5/6=20명 풀·소문 전 비공개·접수대 390/1280·저장 왕복·구형 30명·맞수·스카우팅 도착·MD5 모두 통과 (`tasks/Q139-c49-captain-pool-qa.md`) |
-| Codex | `C50-c48-heroes-coalition-fix` | **REVIEW — PR #16 `389a5727`, Q140 PASS `5b8b2237` · 병합 승인 대기** | 트랙 1 완성(C48+C50): 하늘의 문·빛의 군세 3형태·양쪽 멸망 영웅 연합군 전투 보장·Q137 방어 코드, C49와 충돌 0, MD5 일치 (`tasks/C50-c48-heroes-coalition-fix.md`) |
-| Codex | `C49-captain-random-pool` | **REVIEW — `5f25fdda`, Q139 PASS `32641628` · 병합 승인 대기** | 트랙 2 완성: 세계 2 시기별(4/5/5/6=20명) 대장 랜덤 풀, 스카우팅 530/530·사기 366/366·전투 400 불일치 0·끈 판 MD5 일치 (`tasks/C49-captain-random-pool.md`) |
+| GPT | `D60-m10-integrated-balance-sweep` | **READY** | M10 통합 밸런스 스윕 (`5cab8b8d`): 세계 2 24시드×365일 선한 길(20명 vs 30명 풀)·악의 길(3형태·파산·페이싱)·굴림 모드 장기 꼬리 종합 측정 및 조정안 도출 (`tasks/D60-m10-integrated-balance-sweep.md`) |
+| GPT | `Q140-c50-heroes-coalition-qa` | **DONE — 게임 반영 `5cab8b8d` (`5b8b2237` PASS)** | Dot 일반 QA: C50(`389a5727`, PR #16) 양쪽 패권 완전 멸망 후 영웅 연합군 공략 출격·패배 시 재도전·승리 시에만 `dark_victory`·괄호 중복 제거·MD5 모두 통과 (`tasks/Q140-c50-heroes-coalition-qa.md`) |
+| GPT | `Q139-c49-captain-pool-qa` | **DONE — 게임 반영 `5cab8b8d` (`32641628` PASS)** | Dot 일반 QA: C49(`5f25fdda`) 4/5/5/6=20명 풀·소문 전 비공개·접수대 390/1280·저장 왕복·구형 30명·맞수·스카우팅 도착·MD5 모두 통과 (`tasks/Q139-c49-captain-pool-qa.md`) |
+| Codex | `C50-c48-heroes-coalition-fix` | **DONE — 게임 반영 `5cab8b8d` (PR #16)** | 트랙 1 완성(C48+C50): 하늘의 문·빛의 군세 3형태·양쪽 멸망 영웅 연합군 전투 보장·Q137 방어 코드 (`tasks/C50-c48-heroes-coalition-fix.md`) |
+| Codex | `C49-captain-random-pool` | **DONE — 게임 반영 `5cab8b8d`** | 트랙 2 완성: 세계 2 시기별(4/5/5/6=20명) 대장 랜덤 풀; 병합 후 `scout_test` 528/528·`morale_test` 366/366·`battle.js 100` 400 불일치 0·MD5(`f8b2...`/`9352...`) 일치 (`tasks/C49-captain-random-pool.md`) |
 | GPT | `Q138-c48-heaven-gate-qa` | **DONE — FIX `16087144` (→ C50)** | Dot 일반 QA: 3형태 편성·390/1280·Q137 구형 저장·MD5 통과; 양쪽 완전 멸망 시 전투 없이 즉시 엔딩 1건 발견 → C50 배정 (`tasks/Q138-c48-heaven-gate-qa.md`) |
 | Codex | `C48-m9-heaven-gate-and-light-host` | **REVIEW — PR #14 `7aba134c`, 총괄 코드 검수 통과 · Q138 브라우저 QA 대기** | 하늘의 문·빛의 군세 3형태·Q137 방어 코드 (24판 21승, 서약 후 중앙 93일, MD5 일치; Codex Chrome 차단 → Q138 위임) (`tasks/C48-m9-heaven-gate-and-light-host.md`) |
 | GPT | `Q137-c47-m9-pacing-qa` | **DONE — 게임 반영 `b2e00434` (주인 통과 기준 충족)** | Dot 일반 QA `21a54d2b`: 새 판 3승+89일·단일 조건 차단·390/1280·독립 봇 4/4(서약 후 89–93일)·MD5 통과 (유일 FIX는 미병합 C46 개발 저장 카드 잔존, 출격 차단·실유저 영향 없음) (`tasks/Q137-c47-m9-pacing-qa.md`) |
