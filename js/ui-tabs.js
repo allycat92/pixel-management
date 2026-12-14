@@ -1220,18 +1220,19 @@
         el('div', { text }));
     }
     const ri = RANKS.findIndex((r) => r.name === SG.rank), rankOk = Game.rankIndex() >= ri;
-    const cls = (SG.clauses || []).map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
+    const clauses = Game.sealGateClauses(SG) || [];
+    const cls = clauses.map((cl) => ({ need: cl[0], have: Game.examCount(cl), text: Game.examText([cl]) }));
     const done = (rankOk ? 1 : 0) + cls.filter((c) => c.have >= c.need).length, all = 1 + cls.length;
     // 조건 하나에 한 줄, 표시 ◆(갖춤) / □(아직). 조건 안의 「·」(최상급·평균 Lv52)와 갈리게 (12-05 검토). 머리 칩의 수는 조건 수, 줄 끝의 수는 용병단 수
     const line = (ok, text, extra) => el('li', { class: ok ? 'good' : '' }, el('b', { class: 'seal-mark', text: ok ? '◆' : '□' }), ` ${text}`,
       extra ? el('span', { class: 'muted', text: ` ${extra}` }) : null);
     return el('div', { class: 'seal-gate small' },
       el('div', { class: 'chips' },
-        el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(SG.clauses)}` }, `큰 봉인 채비: 조건 ${done}/${all}`), heldChip),
+        el('span', { class: 'chip warn', title: `큰 봉인 채비: 길드 등급 ${SG.rank} 이상, ${Game.examText(clauses)}` }, `큰 봉인 채비: 조건 ${done}/${all}`), heldChip),
       el('div', { text: '길드가 큰 재앙에 맞설 채비를 갖추기 전에는 수호 세력이 몰려도 큰 봉인이 버팁니다.' }),
       el('ul', { class: 'seal-checklist' },
         line(rankOk, `길드 등급 ${SG.rank} 이상`, rankOk ? null : `— 지금 ${RANKS[Game.rankIndex()].name}`),   // D49: 모자라면 지금 등급
-        (SG.clauses || []).map((cl, i) => {
+        clauses.map((cl, i) => {
           const c = cls[i], li = line(c.have >= c.need, c.text, `— 갖춘 용병단 ${c.have}개`), gaps = c.have >= c.need ? [] : examGaps(cl, c.need - c.have);
           if (gaps.length) li.append(el('ul', { class: 'seal-gaps muted' }, gaps.map((t) => el('li', { text: t }))));
           return li;

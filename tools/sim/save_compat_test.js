@@ -12,7 +12,7 @@ function check(ok, label) {
   checks++;
 }
 
-function boot(raw, legacyRules = false) {
+function boot(raw, legacyRules = false, sealGate) {
   const store = new Map();
   const ctx = vm.createContext({
     console, Math: Object.assign(Object.create(Math), { random: mulberry(91) }),
@@ -22,6 +22,7 @@ function boot(raw, legacyRules = false) {
       removeItem(k) { store.delete(k); },
     },
   });
+  if (sealGate) ctx.RANK_KNOBS = { pace: { sealGate } };
   if (legacyRules) {
     for (const key of ['PACE', 'UNIT', 'SCOUT', 'MERIT']) ctx[key + '_KNOBS'] = { on: false };
   }
@@ -166,5 +167,22 @@ for (const raw of ['{"world":', '']) check(boot(raw).G.load() === false, 'invali
   check(G.load() && G.state.world === 2 && G.storedRaw() === raw, 'corrupt archive leaves game intact');
   check(codex.load().runs.length === 0 && backups.every(k => !store.has(k)), 'empty archive without backup changes');
 }
+
+// 큰 봉인 판정과 화면이 같은 조항을 쓴다. 옛 설정은 공통 조항으로 돌아간다.
+function checkGate(mode, expected, gate) {
+  const { G } = boot(undefined, false, gate);
+  G.newGame(mode);
+  G.rankIndex = () => 99;
+  let seen;
+  G.examPass = clauses => { seen = clauses; return true; };
+  check(G.sealStatus().now === 'guild' && JSON.stringify(seen) === JSON.stringify(expected),
+    'seal gate ' + mode + ' ' + JSON.stringify(expected));
+}
+checkGate('battle', [[3, 2, 52, 45], [5, 2, 50, 0]]);
+checkGate('roll', [[3, 2, 36, 35], [5, 2, 34, 0]]);
+const customGate = { clauses: [[2, 1, 21, 10]], rollClauses: [[1, 1, 18, 9]] };
+checkGate('battle', customGate.clauses, customGate);
+checkGate('roll', customGate.rollClauses, customGate);
+checkGate('roll', customGate.clauses, { clauses: customGate.clauses, rollClauses: null });
 
 console.log('save_compat_test: ' + checks + '/' + checks + ' ok');
