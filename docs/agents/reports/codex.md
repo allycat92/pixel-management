@@ -958,3 +958,12 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C59-enable-all-core-switches — STARTED
 
 - 요청서 blob `d5cd12ced0b0037b6642e208e71730c8634fb96b`, 인계 `ccdbc7b41c54bf2843a1c66cac9d3735c9732b23`, 기준 `7e8f685a`.
+
+## C59-enable-all-core-switches — REVIEW
+
+- 요청서 blob `d5cd12ced0b0037b6642e208e71730c8634fb96b`, 기준 `7e8f685a`, 후보 [`156c66228e31b5bf90b3d68862a48cc3d50a09d9`](https://github.com/allycat92/pixel-management/commit/156c66228e31b5bf90b3d68862a48cc3d50a09d9), 납품 브랜치 `agent/codex-c59`.
+- 후반 성장 rule 8, 개성화 v2, 스카우트(스태프·대장 이벤트 포함), 대장 공적 기본 활성화. 새 VM에서 4종과 대장 풀을 각각 하나씩 끄고 나머지 설정 유지 확인.
+- 실제 결함 수정. endings의 scout 판에서 대장 합류 보상 숙련병에 성장값이 없었다. js/captains.js에서 일반 고용과 같은 rollUnitNature(s.nextId)를 개성화 판의 보상 숙련병에도 전달했다. 기존 성장값 검사를 그대로 통과했다.
+- 시험 환경 수정. 꺼진 조합은 노브로 명시하고 UI 대역에 toast 추가. 결전 승급 심사와 맞수 전체 명단 조건을 고정했다. totalwar-other 시드 1004·1005는 선포 전에 수도를 잃어 바로 해방됐으므로 전면전 사례에서 수도 보유를 보장하고 별도 즉시 해방 검사는 유지했다.
+- 세계 2 6시드×200일 새 기본 MD5 `769a76e7df99fe75f41c4346ad68389d` 2회 연속 동일, 통합 검사에서도 일치. 구형 4종 off + 대장 풀 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 유지.
+- `node tools/sim/verify_all.js --full` 50/50 ok (157.69초), 종료 0. evil_path 125/125, cap_pool 905/905, cap_rumor 199/199, scout 528/528, save_compat 145/145(구형 4종 off 저장 이어하기·신규 왕복), morale 363/363, endings 전체 통과. battle 100 별도 실행 400건 불일치 0. 공백 검사 통과, GitHub 트리와 검증 트리 일치. 실브라우저 Q144는 도트 검수 대기.
