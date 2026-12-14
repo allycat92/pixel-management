@@ -27,11 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `Q155-c83-f4-f2-recheck` | **READY** | Dot 일반 QA(`eac40b3c`, `origin/agent/codex-c83`): Q154 FIX F4 키보드·마우스 「용어 모두 보기」 + F2 버튼 초점 `1~9` 탭 단축키 재확인 (`tasks/Q155-c83-f4-f2-recheck.md`) |
-| Codex | `C83-c82-f4-hide-and-f2-shortcut-fix` | **REVIEW — 총괄 코드 검수 PASS (`eac40b3c`) · Q155 대기** | Q154 FIX(`d3e19418` 기준, `js/ui.js`): F4 `hide()` 재진입 `NotFoundError` 수정(참조 먼저 비움) + `pointerdown` 보강 + F2 `1~9` 탭 단축키 일반 버튼 초점 허용 (`tasks/C83-c82-f4-hide-and-f2-shortcut-fix.md`) |
+| GPT | `Q155-c83-f4-f2-recheck` | **DONE — 게임 반영 `7859afdc` (`080bd2bb` PASS)** | Dot 일반 QA(`eac40b3c`): 390/1280px F4 키보드·마우스 「용어 모두 보기」(콘솔 0) + F2 버튼 초점 1~9 탭 전환 9/9(모달·입력칸 차단) + 59/59 + MD5 3종 통과 (`tasks/Q155-c83-f4-f2-recheck.md`) |
+| Codex | `C83-c82-f4-hide-and-f2-shortcut-fix` | **DONE — 게임 반영 `7859afdc` (Q155 PASS)** | Q154 FIX: F4 `hide()` 재진입 `NotFoundError` 수정 + `pointerdown` 보강 + F2 `1~9` 탭 단축키 일반 버튼 초점 허용 (`tasks/C83-c82-f4-hide-and-f2-shortcut-fix.md`) |
+| Codex | `C82-p8-mobile-a11y-ux-polish` | **DONE — 게임 반영 `7859afdc` (Q154+Q155 PASS)** | Claude P8 파트 2: F1 메뉴 접기/sticky · F2 탭 자동스크롤/`1~9` 단축키 · F3 칩 페이드 · F4 용어 바로가기 · F5 빈 상태 안내 + `#toast` aria-live (`tasks/C82-p8-mobile-a11y-ux-polish.md`) |
+| Codex | `C81-p8-onboarding-and-help-polish` | **DONE — 게임 반영 `7859afdc` (Q154+Q155 PASS)** | Claude P8 파트 1: 도움말 G2~G6 보강 + 용어 `staff`/`merit`/`refine` + `tipMark` + D1–D15 「처음 할 일」 체크리스트 (`tasks/C81-p8-onboarding-and-help-polish.md`) |
 | GPT | `Q154-c81-c82-p8-browser-qa` | **DONE — FIX `5fe07686` (→ C83)** | Dot 일반 QA(`d3e19418`): C81·F1/F3/F5 모두 PASS; F4 키보드 Enter 「용어 모두 보기」 `hide()` 재진입 `NotFoundError` + F2 탭 클릭 후 숫자 키 무시 발견 → C83 발행 (`tasks/Q154-c81-c82-p8-browser-qa.md`) |
-| Codex | `C82-p8-mobile-a11y-ux-polish` | **REVIEW — 총괄 코드 검수 PASS (`d3e19418`) · Q154 대기** | Claude P8 파트 2(`40b33458` 기준): F1 메뉴 접기/sticky · F2 탭 자동스크롤/`1~9` 단축키 · F3 칩 페이드 · F4 용어 바로가기 · F5 빈 상태 안내 + `#toast` aria-live(UI 전용·MD5 불변) (`tasks/C82-p8-mobile-a11y-ux-polish.md`) |
-| Codex | `C81-p8-onboarding-and-help-polish` | **REVIEW — 총괄 코드 검수 PASS (`40b33458`) · Q154 대기** | Claude P8 파트 1(`7a4fa394` 기준): 도움말 G2~G6 보강 + 용어 `staff`/`merit`/`refine` + `tipMark` + D1–D15 「처음 할 일」 체크리스트(UI 전용·MD5 불변) (`tasks/C81-p8-onboarding-and-help-polish.md`) |
 | GPT | `D72-post-c80-full-verify-and-release-check` | **DONE — PASS `3441440e`** | 최종 통합 검증(`7a4fa394`): `verify_all.js --full` **62/62 PASS**(264.81초, `morale_test` 364/364) + `costs_test` **133/133** + 390/1280px 9탭+메뉴 스모크·봉인 미그림 SHA-256 동일·MD5 3종 일치 (`tasks/D72-post-c80-full-verify-and-release-check.md`) |
 | Claude | `P8-onboarding-and-release-readiness-spec` | **DONE — PASS `5d3c82e7` (→ C81·C82 발행)** | 4스위치 ON 도움말 공백 6곳(G1~G6)·D1–D15 처음 할 일 + 390px/키보드/빈 상태 UX 마찰 Top 5(F1~F5) 감사·설계 통과 → C81·C82 발행 (`tasks/P8-onboarding-and-release-readiness-spec.md`) |
 | GPT | `Q153-c78-c79-p7-browser-qa` | **DONE — 게임 반영 `7a4fa394` (`59909365` PASS)** | Dot 일반 QA(`56751108`): 390/1280px 14시나리오 전수 통과(저장 백업/복원·사전백업·2단확인·낡은탭·도감 합치기/덮어쓰기·엔딩/파산 훈장·새 회차 목표·비공개 `???` 보호·콘솔 0·59/59) (`tasks/Q153-c78-c79-p7-browser-qa.md`) |
