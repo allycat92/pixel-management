@@ -982,3 +982,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C61-run-summary-and-codex — STARTED
 
 - 요청서 blob `b47dce3fb55a10f42c39d0d6a924c148a90b175a`, 인계 `3e759bed02b760fa80c192d3bf87b280bd82bfce`, 기준 `330b6507`.
+
+## C61-run-summary-and-codex — REVIEW
+
+- 요청서 blob `b47dce3fb55a10f42c39d0d6a924c148a90b175a`, 기준 `330b6507`, 후보 [`02022fac2b2f46a56bfc6294df24fa9f832db66f`](https://github.com/allycat92/pixel-management/commit/02022fac2b2f46a56bfc6294df24fa9f832db66f), 납품 브랜치 `agent/codex-c61`.
+- Game.runSummary()는 상태·난수를 변경하지 않고 엔딩 및 재앙 기록을 복사한다. UI에서 엔딩 표시와 새 게임 전환 시 pixel-guild-codex-v1을 재조회해 판·결말 중복을 갱신하고 최근 30판 및 전체 발견 이력을 저장한다. 미발견 항목은 ???, 비밀 문구는 저장·표시하지 않는다.
+- `run_codex_test.js` 27/27. 20·30명 풀, 영웅·서약·빛의 군세·스태프, 저장 분리·덮어쓰기·상한·재병합·마스킹·저장소 오류 방어 확인. `node tools/sim/verify_all.js --quick` 52/52 ok (24.57초), 종료 0. 구형 풀 off/on 및 신규 MD5 3종 일치. 공백 검사 통과, 검증 트리와 GitHub 트리 일치.
+- Chrome headless에서 연대기 탭을 직접 렌더링해 긴 길드명과 30판 기록, 35개 상세 항목 모두 펼친 상태 확인. 뷰포트 390/1280px에서 도감 표시 폭과 스크롤 폭 각각 307/307, 1052/1052px. 미발견 대장 이름 노출 없음. 실제 엔딩·새 게임 버튼 클릭 흐름은 별도 미확인. salt가 없는 판은 요청대로 길드명과 최초 보유 로그일에 의존하므로 같은 조건이면 기록이 겹칠 수 있다.
