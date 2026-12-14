@@ -27,7 +27,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C83-c82-f4-hide-and-f2-shortcut-fix` | **READY** | Q154 FIX(`d3e19418` 기준, `js/ui.js`): F4 `hide()` 재진입 `NotFoundError` 수정(참조 먼저 비움) + F2 `1~9` 탭 단축키 일반 버튼 초점 허용(모달·입력칸 차단 유지) (`tasks/C83-c82-f4-hide-and-f2-shortcut-fix.md`) |
+| GPT | `Q155-c83-f4-f2-recheck` | **READY** | Dot 일반 QA(`eac40b3c`, `origin/agent/codex-c83`): Q154 FIX F4 키보드·마우스 「용어 모두 보기」 + F2 버튼 초점 `1~9` 탭 단축키 재확인 (`tasks/Q155-c83-f4-f2-recheck.md`) |
+| Codex | `C83-c82-f4-hide-and-f2-shortcut-fix` | **REVIEW — 총괄 코드 검수 PASS (`eac40b3c`) · Q155 대기** | Q154 FIX(`d3e19418` 기준, `js/ui.js`): F4 `hide()` 재진입 `NotFoundError` 수정(참조 먼저 비움) + `pointerdown` 보강 + F2 `1~9` 탭 단축키 일반 버튼 초점 허용 (`tasks/C83-c82-f4-hide-and-f2-shortcut-fix.md`) |
 | GPT | `Q154-c81-c82-p8-browser-qa` | **DONE — FIX `5fe07686` (→ C83)** | Dot 일반 QA(`d3e19418`): C81·F1/F3/F5 모두 PASS; F4 키보드 Enter 「용어 모두 보기」 `hide()` 재진입 `NotFoundError` + F2 탭 클릭 후 숫자 키 무시 발견 → C83 발행 (`tasks/Q154-c81-c82-p8-browser-qa.md`) |
 | Codex | `C82-p8-mobile-a11y-ux-polish` | **REVIEW — 총괄 코드 검수 PASS (`d3e19418`) · Q154 대기** | Claude P8 파트 2(`40b33458` 기준): F1 메뉴 접기/sticky · F2 탭 자동스크롤/`1~9` 단축키 · F3 칩 페이드 · F4 용어 바로가기 · F5 빈 상태 안내 + `#toast` aria-live(UI 전용·MD5 불변) (`tasks/C82-p8-mobile-a11y-ux-polish.md`) |
 | Codex | `C81-p8-onboarding-and-help-polish` | **REVIEW — 총괄 코드 검수 PASS (`40b33458`) · Q154 대기** | Claude P8 파트 1(`7a4fa394` 기준): 도움말 G2~G6 보강 + 용어 `staff`/`merit`/`refine` + `tipMark` + D1–D15 「처음 할 일」 체크리스트(UI 전용·MD5 불변) (`tasks/C81-p8-onboarding-and-help-polish.md`) |
