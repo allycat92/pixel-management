@@ -1135,3 +1135,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - Chrome headless 390/1280px에서 playtest/near_final.json D221 출격 중 단원 대기 복귀 후 #1160 모래 신전 정찰 임무 확인. 전투는 새벽 종 13,423 선택(폭풍 12,291·들불 11,730), 굴림은 들불 10,225 선택(새벽 종 9,655·폭풍 8,434). 두 모드 모두 클릭 전후 Game.state 직렬화 동일, Math.random 호출 0.
 - 두 폭에서 이야기 영웅 우선, 피로 80 제외, 지난 편성 부분 복원·사용 불가·불러오기 초기화, 3개 단과 사천왕 4개 단 추천 검증. 가로 넘침·콘솔 오류·전투 승산 노출 0.
 - `node tools/sim/verify_all.js --quick` 55/55 통과(26.31초, 종료 0). 지정 기준판 MD5 구형 풀 off/on 및 기본 f8b2beb9… / 93523d6c… / 769a76e7… 동일. 공백 검사·GitHub 트리 대조 통과. 요청 범위 내 미확인 사항 없음.
+
+## C75-p6-mgmt-todo-and-map-overview — STARTED
+
+- 요청서 blob `4b9dc7ae19ee7a1a2c1f20a20a7eede9db45b1c9`, 인계 `807e8e8db9b904ea63128684aa971aed3340409c`, 기준 `e9861823`.
