@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **REVIEW** | 승급 가드 단독 24/24 승·파산 0. 보류 단독 21/24 승, 병행 20/24 승. 마왕군 17번 B1 대기 125→34일, 보류 시 출격 없이 파산. [측정](reports/gpt-qa.md#D63-c56-oath-reserve-and-promo-guard-ab) |
 | GPT | `D62-c54-light-host-5cal-battle-sweep` | **REVIEW** | C54+C55 전투 25/25 승, 천익/천명/영웅 4/21/0. 상대국력 3재앙 천명 15/15, 수도 불일치 0/35, 시드 17 출격 대기 125일. [측정](reports/gpt-qa.md#D62-c54-light-host-5cal-battle-sweep) |
 | GPT | `Q143-c53-c54-browser-qa` | **REVIEW — PASS** | C53+C54 `be88081a`: 실브라우저 두 너비에서 3형태·저장 왕복·실제 출격 확인, 콘솔 0, Node 3종·MD5 일치. [검수](reports/gpt-qa.md#Q143-c53-c54-browser-qa) |
 | GPT | `D61-m10-roll-tail-and-oath-breakdown` | **REVIEW** | 굴림 단련 48쌍 15만+ 2→0, 모두 구원. 악의 길 22승·2파산, 수도 불일치 0/30, 시드 3 출격 문턱·22 정산 전 승급 원인 확인. [측정](reports/gpt-qa.md#D61-m10-roll-tail-and-oath-breakdown) |
