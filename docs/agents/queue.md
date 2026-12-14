@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C60-roll-mode-sponsor-r1` | **REVIEW** | Claude P2 R1 기반: 굴림 모드 후원 작전 개방(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test.js`, 모든 MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/37abca759fe60c46d8b95bfc8c4906ef12f604b8/docs/agents/tasks/C60-roll-mode-sponsor-r1.md)) |
 | Codex | `C59-enable-all-core-switches` | **REVIEW** | 4개 핵심 스위치(`PACE_RULES`·`UNIT_RULES`·`SCOUT_RULES`·`CAPTAIN_MERIT`) 기본 `on: true` 정식 전환 + `verify_all.js` 구형/신규 MD5 및 전체 회귀 정합화 ([요청서](https://github.com/allycat92/pixel-management/blob/ccdbc7b41c54bf2843a1c66cac9d3735c9732b23/docs/agents/tasks/C59-enable-all-core-switches.md)) |
 | Codex | `C58-save-compat-test-suite` | **REVIEW** | 세이브/로드 호환성·마이그레이션 전용 회귀 테스트(`tools/sim/save_compat_test.js` + `verify_all.js` 편입, 3초 이내, 게임 코드 무변경 — `ca0fe6e5` 제안 승인) ([요청서](https://github.com/allycat92/pixel-management/blob/6d0fbe7c0dd40259b51bf07bf999800b79d9d0e8/docs/agents/tasks/C58-save-compat-test-suite.md)) |
 | Codex | `C57-verify-all-runner` | **REVIEW** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`, `--quick`/`--full`, Windows·Linux 공용, 게임 코드 무변경) ([요청서](https://github.com/allycat92/pixel-management/blob/393577096048ad7d62ca641d9f1632986c296c70/docs/agents/tasks/C57-verify-all-runner.md)) |
