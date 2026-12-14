@@ -855,3 +855,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C52-c51-in-flight-leader-fall-fix — STARTED
 
 - 요청서 blob `c736cad89e3c766c32a489196b3e2fd9e80ea8a1`, 인계 `ae8988cb6e99a55dd920eb4d497b479072c936c7`, 기준 `1ea93cd8`.
+
+## C52-c51-in-flight-leader-fall-fix — REVIEW
+
+- 요청서 blob `c736cad89e3c766c32a489196b3e2fd9e80ea8a1`, 기준 `1ea93cd8`, 후보 `79e2f8887667f5a441fc6e5f52bffc75905012b0`, [초안 PR #18](https://github.com/allycat92/pixel-management/pull/18).
+- 원래 방어 맹주가 멸망한 경우 귀환 시 승리·서약 일치·재앙 생존·준비 완료를 확인해 영지 이동 없이 엔딩을 연다. 출격 전 옛 카드는 계속 차단된다.
+- Node 전투 재현에서 양쪽 빛의 세력을 멸망시키고 씨족·북부의 세력을 높여 맹주 순서를 정했다. 씨족 수도로 출격 후 붉은 모래는 북부, 나머지 씨족 영지는 중립으로 넘겼다. 일일 판정에서 북부가 새 맹주가 됐다. 동결된 아군 능력치를 높인 전투에서 실제 승리 귀환 후 모든 영지 소유자 동일, `dark_victory` 진입, 수도 공략 카드 0장 확인.
+- `node --check js/contract.js`, `git diff --check` 통과. scout 528/528, morale --bot 366/366, battle 100 총 400건 승패 불일치 0. 6시드×200일 대장 풀 off MD5 `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
