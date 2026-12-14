@@ -207,8 +207,67 @@ check(alternate.patron && alternate.crowned && !alternate.all_calamities, 'alter
   const { met } = G.runSummary().captains;
   check(!met.includes('censer') && met.includes('purifier'), 'oath loss does not reveal a captain');
 }
+// Cross-device archive backup. Use actual records for both rule sets.
+{
+  store.delete(key);
+  const empty = C.exportJson();
+  check(!store.has(key) && !JSON.parse(empty).runs.length, 'empty export does not write');
+  s.bossDefeated = { wheat: true };
+  C.record('salvation');
+  const raw = store.get(key), backup = C.exportJson(), first = JSON.parse(backup);
+  check(first.runs.length === 1 && first.seen.bosses.wheat && first.medals.dawn &&
+    store.get(key) === raw, 'read-only export of real record');
+  store.delete(key);
+  const restored = C.importJson(backup);
+  check(restored.ok && restored.runs === 1 && restored.medals === Object.keys(first.medals).length &&
+    C.exportJson() === backup, 'round trip into empty storage');
+
+  store.delete(key);
+  state.bossDefeated = { mist: true };
+  state.calamityLog = [{ key: 'deep', day: 11 }];
+  record(108, 140, 'conquest');
+  const second = JSON.parse(C.exportJson());
+  second.medals.dawn = { run: second.runs[0].run, day: 5 };
+  const other = JSON.stringify(second);
+  store.set(key, backup);
+  const result = C.importJson(other, { mode: 'merge' });
+  const merged = C.load();
+  check(result.ok && result.runs === 2 && merged.medals.crowned && merged.medals.dawn.run === r.run &&
+    merged.seen.calamities.demons && merged.seen.calamities.deep && merged.seen.endings.salvation &&
+    merged.seen.endings.conquest && merged.seen.bosses.wheat && merged.seen.bosses.mist &&
+    merged.seen.captains[a] && merged.seen.heroes.kai, 'union and local first award');
+  check(C.importJson(other).runs === 2, 'duplicate run id');
+  check(C.importJson(other, { mode: 'replace' }).runs === 1 && !C.load().seen.endings.salvation &&
+    C.load().medals.dawn.day === 5, 'replace removes local-only history');
+  second.medals.dawn.at = 300;
+  first.medals.dawn.at = 200;
+  store.set(key, JSON.stringify(second));
+  check(C.importJson(JSON.stringify(first)).ok && C.load().medals.dawn.at === 200 &&
+    C.importJson(JSON.stringify(second)).ok && C.load().medals.dawn.at === 200, 'earliest timestamp');
+  const full = JSON.parse(backup);
+  full.runs = Array.from({ length: 30 }, (_, i) => ({ ...full.runs[0], run: 'roll/' + i }));
+  store.set(key, JSON.stringify(full));
+  check(C.importJson(other).runs === 30 && C.load().runs[0].run === 'roll/1', 'merge history cap');
+  const saved = store.get(key);
+  const invalid = [null, {}, '', '{', 'null', '[]', '{"v":1}', '{"__proto__":{}}',
+    ...[{ v: 2 }, { future: {} }, { runs: [{}] }, { runs: [{ ...first.runs[0], day: -1 }] },
+      { seen: null }, { medals: [] }, { medals: { unknown: { run: 'x', day: 1 } } },
+      { medals: { dawn: { run: 'x', day: '1' } } },
+      ...Object.keys(first.seen).map(group => ({ seen: { ...first.seen, [group]: { constructor: 'x' } } })),
+    ].map(patch => JSON.stringify({ ...first, ...patch }))];
+  for (const bad of invalid) {
+    const res = C.importJson(bad, { mode: 'replace' });
+    check(res.ok === false && res.reason === '올바른 도감 파일 형식이 아닙니다.' && store.get(key) === saved,
+      'reject invalid file before writing');
+  }
+  store.set(key, '{');
+  check(C.exportJson() === empty && store.get(key) === '{', 'damaged export fallback');
+  store.set(key, saved);
+}
 const snap = store.get(key), err = G.saveErr;
 ctx.localStorage.setItem = () => { throw new Error('quota'); };
+const failed = C.importJson(snap, { mode: 'replace' });
+check(failed.ok === false && failed.reason === '도감 파일을 저장하는 중 문제가 발생했습니다.' && store.get(key) === snap, 'import quota');
 C.record();
 ctx.localStorage.getItem = () => { throw new Error('denied'); };
 C.record();
