@@ -903,3 +903,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C55-evil-path-regression-suite — STARTED
 
 - 요청서 blob `1f2fd0ce6215e5ddbbdec75e9e230c75f4073e6a`, 인계 `b3480673372c1914b75db282ba5f531ed8141f70`, 기준 `be88081a`.
+
+## C55-evil-path-regression-suite — REVIEW
+
+- 요청서 blob `1f2fd0ce6215e5ddbbdec75e9e230c75f4073e6a`, 기준 `be88081a`, 후보 [`9e25bd76df294b67a8789b99ef547fa04a98bf39`](https://github.com/allycat92/pixel-management/commit/9e25bd76df294b67a8789b99ef547fa04a98bf39), 납품 브랜치 `agent/codex-c55`.
+- `tools/sim/evil_path_test.js` 한 파일 추가. 8개 그룹으로 거래·타락, 서약 고정·아군 공격 차단, 보급 3승과 89일 경계, 빛의 군세 3형태, 수도 소유권, 출격 중 맹주 멸망, 영웅 부재·영입 지휘관, 구형 저장 정리와 두 엔딩을 검사한다. 맹주 승계 사례는 국력 순서를 고정하고 출격 편성 아군 능력치를 높여 전투와 귀환을 실행했다.
+- `node tools/sim/evil_path_test.js` 3회 모두 `evil_path_test: 125/125 ok`, 종료 코드 0. 프로세스 시작 포함 624·664·620ms. 구문·공백 검사 통과.
+- endings 전체, cap_rumor 199/199, scout 528/528, morale --bot 366/366 통과. 선한 길 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
