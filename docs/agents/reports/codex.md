@@ -1034,3 +1034,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - runSummary에 fallen·endDay·truths·bosses 추가. RunCodex.record에서만 16종 판정, 재앙 발견 합집합 반영 후 최초 획득 판과 날짜를 기록한다. 이전 30판이 잘려도 훈장은 보존한다.
 - `run_codex_test.js` 65/65. 16종 획득, 120일 경계·전사자, 4종 기능 지표, 재앙 누적, 최초 획득 유지, 구형/손상 자료와 숨김 확인. `node tools/sim/verify_all.js --quick` 55/55 ok (26.14초), 종료 0, MD5 3종 일치. 공백 검사 및 GitHub 트리 일치.
 - Chrome headless 390/1280px에서 30판·상세 37개를 펼치고 훈장 서가 0/16 확인. 숨김 5종의 제목·조건 모두 ??? 처리, DOM 노출 없음. 폭/스크롤 폭 307/307 및 1052/1052px. 요청 범위 내 미확인 사항 없음.
+
+## C66-evil-oath-light-captains-block — STARTED
+
+- 요청서 blob `95e9c5c91172b3374205e99d055c8250e15eb422`, 인계 `0e51bee2fbdef0645221356bb61ba6cb1b49dbb3`, 기준 `3fed6f1f`.
