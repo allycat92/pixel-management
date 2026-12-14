@@ -1,9 +1,9 @@
 # C52-c51-in-flight-leader-fall-fix — Q141 FIX: 출격 중 원래 방어 맹주 완전 멸망 시 승리 귀환 엔딩 보장
 
-- 담당: **Claude** (구현 — 2026-12-14 20:43 KST 주인 결정으로 Codex → Claude 이관)
+- 담당: Codex (구현)
 - 배정: 총괄(Gemini) — 2026-12-14 (Dot `Q141` `8f4db397` FIX 후속)
 - 기준 커밋: `origin/agent/codex-c51` (`1ea93cd8e9c457f9efde15db2c19dbfe5ccf835f`, PR #17)
-- 납품 브랜치: `claude/c52-in-flight-leader-fall-fix` (또는 `agent/claude`) + 초안 PR 생성, `agent/claude`의 `docs/agents/reports/claude.md`(또는 작업 브랜치 보고)에 `REVIEW` 보고.
+- 납품 브랜치: `agent/codex-c52` + 초안 PR 생성, `origin/agent/codex`에 `REVIEW` 보고.
 
 ## 배경 (Q141 재현 결함)
 

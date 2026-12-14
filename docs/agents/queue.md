@@ -7,8 +7,6 @@
 
 ## 지금 차례
 
-> **2026-12-14 20:43 KST 주인 결정: 구현 하청을 Codex → Claude로 전환.** 총괄 Gemini, 일반 QA·데이터 측정 Dot(GPT), 구현 **Claude**. `C52`부터 구현 일감은 `Claude`에게 배정한다(아래 12-13 공지의 「클로드에게 새 일감을 배정하지 않는다」를 대체). Claude는 작업 브랜치(`claude/c52-*` 등) 또는 `agent/claude`에 커밋·초안 PR을 올리고 `docs/agents/reports/claude.md`(또는 `agent/claude`)에 `REVIEW` 보고를 남긴다. 게임 브랜치(`claude/dot-fantasy-management-game-saupju`) 직접 병합·푸시는 금지(총괄이 주인 승인 후 반영).
-
 > **14:44 KST 주인 결정: Gemini가 새 총괄.** 인계는 `agent/antigravity` 경로에서 수락한다. 아래 예전 Dot 총괄 문구보다 이 결정이 우선한다. Dot은 일반 QA만, Codex는 구현을 유지한다.
 
 > **12-13 주인 승인: 도트 총괄·QA / Codex 구현 / Gemini 독립 검수.** 클로드에게 새 일감을 배정하지 않는다. 기존 게임·납품 브랜치 이름과 그래픽 보류는 유지한다. Codex는 이관 일감 한 건만 처리하고 검수 상태와 결과를 저장소에 남긴다. Gemini 검수는 기존 Antigravity 연락 경로(`agent/antigravity`)를 쓰되 이관 검수 일감에서는 코드·에셋을 바꾸지 않는다. 도트가 후보 빌드를 실제 플레이로 확인하고 별도 비공개 테스트판에 올린다. 이 공지는 게임 브랜치 병합 권한을 확대하지 않는다.
@@ -27,7 +25,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Claude | `C52-c51-in-flight-leader-fall-fix` | **READY** | Q141 FIX (Codex→Claude 이관): `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
+| Codex | `C52-c51-in-flight-leader-fall-fix` | **READY** | Q141 FIX: `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
 | GPT | `Q141-c51-capital-ownership-qa` | **DONE — FIX `8f4db397` (→ C52)** | Dot 일반 QA: C51(`1ea93cd8`) 4/5 항목 PASS(개방 전/후 양도·잔여 영지 귀환·LCG 91 폴백·MD5); 출격 중 방어 세력 완전 멸망 귀환 1건 발견 → C52 배정 (`tasks/Q141-c51-capital-ownership-qa.md`) |
 | Codex | `C51-oath-capital-target-ownership` | **REVIEW — PR #17 `1ea93cd8`, 총괄 코드 검수 통과 · Q141 QA 대기** | D60 1순위 수정: 소유권 불일치 **24/31 → 0/30**, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백, 양쪽 MD5 일치 (`tasks/C51-oath-capital-target-ownership.md`) |
 | GPT | `D60-m10-integrated-balance-sweep` | **DONE — 측정 완료 `e5643b35` (→ C51)** | M10 통합 밸런스 스윕 (`5cab8b8d`): 4조건 24시드×365일 완료(선한 길 24/24·악의 길 23/24 서약 후 중앙 94일·굴림 48/48 미종료 0); 수도 공략 소유권 불일치 24/31 발견 → C51 배정 (`tasks/D60-m10-integrated-balance-sweep.md`) |
