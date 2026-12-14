@@ -299,6 +299,38 @@
     }
   }
 
+  const introKey = 'pixel-guild-intro-v1';
+  let introDismissed = false;
+  function introChecklist(root, s, own) {
+    if (s.day > 15 || introDismissed) return;
+    try { if (localStorage.getItem(introKey)) return; } catch { /* Storage is optional. */ }
+    const assigned = own.flatMap(c => Game.members(c)).filter(m => !Game.isCaptain(m)).length;
+    const steps = [
+      ['첫 대장 고르기', !Game.needsStarter(), 'recruit', ['.cap-fold', '.cap-roster']],
+      ['단원을 용병단에 배속', assigned >= 2, 'companies', ['.company-grid']],
+      ['첫 출격', s.stats.completed + s.stats.failed > 0 || s.missions.length > 0, 'contracts', ['.quest-card']],
+      ['첫 정산 넘기기', s.day > 7, 'companies', ['#panel .panel-head']],
+      ['시설 하나 증축', Object.values(s.facilities).some(level => level > 0), 'facilities', []],
+    ];
+    const done = steps.filter(([, checked]) => checked).length;
+    if (done === steps.length) return;
+    const card = el('section', { class: 'intro-checklist' },
+      el('details', { open: s.day === 1 },
+        el('summary', { text: '처음 할 일 ' + done + '/' + steps.length }),
+        steps.map(([label, checked, tab, targets]) => el('button', {
+          type: 'button', class: checked ? 'linkish good' : 'linkish',
+          text: (checked ? '✓ ' : '○ ') + label + ' ▸',
+          'aria-label': (checked ? '완료 ' : '미완료 ') + label,
+          onclick: () => jumpTab(tab, targets),
+        }))),
+      el('button', { type: 'button', class: 'btn small', text: '닫기', 'aria-label': '처음 할 일 닫기', onclick: () => {
+        introDismissed = true;
+        try { localStorage.setItem(introKey, '1'); } catch { /* Dismiss for this page. */ }
+        card.remove();
+      } }));
+    root.querySelector('.panel-head').after(card);
+  }
+
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
@@ -337,6 +369,7 @@
       : el('p', { class: 'muted small', text: '접수대 탭에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
 
     managementBar(root, grid, reserve, tasks);
+    introChecklist(root, s, own);
     root.append(el('h2', { class: 'mt', text: `외부 계약 용병단 (${ext.length})` }));
     root.append(ext.length ? el('div', { class: 'company-grid' }, ext.map((c) => extCompanyPanel(c))) :
       el('p', { class: 'muted small', text: Game.marketFac() === 'barracks' ? '시설 탭 사무실의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' : '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
@@ -1712,7 +1745,7 @@
       ri && Game.capRumorNoProxy(key) ? el('div', { class: 'small muted cap-noproxy', text: Game.capRumorNoProxy(key) }) : null,
       // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
       challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
-        `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
+        `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), CAPTAIN_MERIT.on ? UI.h.tipMark(UI.h.glossTip('merit'), '공적 설명') : null, el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
         : STARTER_DIFFICULTY[key] ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', text: `창설 난이도 ${STARTER_DIFF_NAMES[STARTER_DIFFICULTY[key]]}` })) : null,
       // 단별 합류 보상 (CAPTAIN_MERIT, plan v2.3 — 꺼져 있으면 안 보임): 과제를 쫓기 전에 보이게
       CAPTAIN_MERIT.on && challenge && cs.status !== 'joined' && cs.status !== 'lost' ? (() => {
@@ -2266,7 +2299,8 @@
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
-      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${goldNum(sum.wage)}` : '시설을 증축해 길드를 키우세요.' })));
+      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${goldNum(sum.wage)}` : '시설을 증축해 길드를 키우세요.' }),
+      staffOn ? UI.h.tipMark(UI.h.glossTip('staff'), '스태프 설명') : null));
     // Q104: 증축하면 다음 정산에서 새로 떠날 이 (UI.h.forecastIf — Game.paydayForecast 를 금고 − 비용으로 읽기만). 없으면 아무것도 적지 않는다
     const payNow = Game.paydayForecast(undefined, s.gold);
     const buildLeave = (cost) => (s.gold < cost ? [] : UI.h.newLeavers(payNow, UI.h.forecastIf(null, s.gold - cost)));

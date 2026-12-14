@@ -1534,3 +1534,11 @@ body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-
 @media (max-width: 480px) {
   .ending-medals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.intro-checklist { position: relative; margin-bottom: 10px; padding: 4px 12px; background: var(--inset); border: 1px solid var(--line); }
+.intro-checklist summary { line-height: 44px; margin-right: 68px; cursor: pointer; color: var(--gold); }
+.intro-checklist > .btn { position: absolute; right: 8px; top: 4px; min-height: 44px; }
+.intro-checklist .linkish { display: block; text-align: left; width: 100%; min-height: 36px; }
+@media (max-width: 760px) {
+  .intro-checklist .linkish { min-height: 44px; }
+}
