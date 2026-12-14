@@ -27,10 +27,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C63-ui-evil-module-split` | **READY** | Claude P2 파트 2 기반: 악의 길·하늘의 문 UI 렌더링 `js/ui-evil.js` 안전 분리(DOM 클래스·문구·동작 100% 동일, MD5 3종 불변) (`tasks/C63-ui-evil-module-split.md`) |
 | GPT | `Q145-c60-roll-sponsor-browser-qa` | **READY** | Dot 일반 QA(`330b6507`): C60 굴림 모드 후원 작전 R1 실브라우저 1280/390px(150일/대두 개방·3단계·출격·쿨다운·오류 0) + `verify_all --quick` 49/49 확인 (`tasks/Q145-c60-roll-sponsor-browser-qa.md`) |
-| GPT | `Q146-c61-run-codex-browser-qa` | **READY (Q145 직후 착수)** | Dot 일반 QA(`7c76e727`): C61(회차 도감 `???` 스포일러 보호·저장 분리) + C62(재앙기 군자금 헌납 R3 세력 탭 모달·쿨다운) 통합 1280/390px + 54/54 확인 (`tasks/Q146-c61-run-codex-browser-qa.md`) |
+| GPT | `Q146-c61-run-codex-browser-qa` | **READY (Q145 직후 착수)** | Dot 일반 QA(`48468e9a`): C61(회차 도감) + C62(군자금 헌납 R3) + C63(`js/ui-evil.js` 로드·악의 길 배너) 통합 1280/390px + 55/55 확인 (`tasks/Q146-c61-run-codex-browser-qa.md`) |
 | Claude | `P3-all-on-integration-and-codex-ui-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 전면 활성화 × 악의 길/20명 풀 교차 에지케이스 점검표 ② 4스위치 ON 기준 `C60`(R1)·`C61`(회차 도감) 발주 수용 기준표 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
+| Codex | `C63-ui-evil-module-split` | **REVIEW — `48468e9a`, 총괄 검수 + 55/55 통과 · Q146 통합 대기** | Claude P2 파트 2 기반: 악의 길·하늘의 문 UI `js/ui-evil.js` 안전 분리(31개 DOM 해시 `1462632912` 전후 동일, `verify_all --quick` 55/55·`--full` 58/58, MD5 3종 불변) (`tasks/C63-ui-evil-module-split.md`) |
 | Codex | `C62-war-chest-donation-r3` | **REVIEW — `7c76e727`, 총괄 코드·문구 검수 + 54/54 통과 · Q146 통합 대기** | Claude P2 3-A 기반: 재앙기 군자금 헌납 R3(소/중/대 3단계·7일 쿨다운·재앙당 mod -20 상한·세력 탭 모달·`SIM_SINKS=donate` + `war_chest_test.js` 72/72, MD5 3종 불변) (`tasks/C62-war-chest-donation-r3.md`) |
 | Codex | `C61-run-summary-and-codex` | **REVIEW — `02022fac`, 총괄 코드·문구·스포일러 검수 + 52/52 통과 · Q146 대기** | Claude P2 3-B 기반: 이번 판 요약(`Game.runSummary`) + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭 `T.history`, `???` 스포일러 보호, MD5 3종 불변) + `run_codex_test.js`(27/27) (`tasks/C61-run-summary-and-codex.md`) |
 | Codex | `C60-roll-mode-sponsor-r1` | **REVIEW — `330b6507`, 총괄 검증 통과(49/49, `sponsor_roll_test` 248/248) · Q145 대기** | Claude P2 R1 기반: 굴림 모드 후원 작전 개방(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test.js`, 모든 MD5 불변) (`tasks/C60-roll-mode-sponsor-r1.md`) |
