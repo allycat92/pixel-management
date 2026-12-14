@@ -1666,19 +1666,19 @@
       el('div', { class: 'cap-pair' }, STARTER_CAPTAINS.filter((k) => s.captains[k].status !== 'lost').map((k) => captainCard(k))),
       el('div', { class: 'small muted', text: `떠난 후보: ${STARTER_CAPTAINS.filter((k) => s.captains[k].status === 'lost').map((k) => `${CAPTAINS[k].name}(${CAPTAIN_CLASSES[k].name})`).join(', ')}` })));
     CAPTAIN_PHASES.forEach((ph) => {
-      const st = s.phases[ph.key];
-      const joined = ph.list.filter((k) => s.captains[k].status === 'joined').length;
+      const st = s.phases[ph.key], captains = Game.phaseCaptains(ph);
+      const joined = captains.filter((k) => s.captains[k].status === 'joined').length;
       // CR: 소문 판 — 소문 전 대장은 카드 없이 수만 (이름·직업·소재지·조건 숨김, 주인 12-09 결정 2). 소문 전에 떠난 대장(cs.quiet)은 수에서도 빠진다
-      const hidden = ph.list.filter((k) => Game.capHidden(k) && s.captains[k].status !== 'lost').length;
+      const hidden = captains.filter((k) => Game.capHidden(k) && s.captains[k].status !== 'lost').length;
       const head = el('div', { class: 'cap-phase-head' }, el('b', { text: `${ph.name} 영입 과제` }),
         el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})`
-          : Game.capRumorOn() ? ` 합류 ${joined}/${ph.list.length}명${hidden ? ` · 아직 소문 없는 대장 ${hidden}명` : ''}`
-          : ` 합류 ${joined}/${ph.list.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
+          : Game.capRumorOn() ? ` 합류 ${joined}/${captains.length}명${hidden ? ` · 아직 소문 없는 대장 ${hidden}명` : ''}`
+          : ` 합류 ${joined}/${captains.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
       const order = { pursuing: 0, foe: 0, challenge: 1, locked: 1, joined: 2, lost: 3 };
       const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0)   // 차례를 기다리는 대장은 과제 앞
         + (s.captains[k].status === 'challenge' && s.captains[k].wait == null && !Game.capRumorInfo(k) ? 0.25 : 0);   // CR: 소문 대장(소재지) → 옛 저장의 과제 중 대장 순
-      const list = [...ph.list].filter((k) => !Game.capHidden(k)).sort((a, b) => rank(a) - rank(b));
+      const list = captains.filter((k) => !Game.capHidden(k)).sort((a, b) => rank(a) - rank(b));
       // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
       box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, list.length ? el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k))) : null));
     });

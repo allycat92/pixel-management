@@ -16,7 +16,7 @@ const randBy = (r, a, b) => a + Math.floor(r() * (b - a + 1));
 const pickBy = (r, arr) => arr[Math.floor(r() * arr.length)];
 // 섞기: 늘 (길이-1)번만 난수를 쓴다. `sort(() => Math.random() - 0.5)` 는 JS 엔진마다 비교 횟수가 달라
 // 같은 시드라도 Node 와 브라우저의 난수 흐름이 갈린다(Q33).
-const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
+const shuffle = (arr, random = Math.random) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STORY_EXPIRES = 99999;
 // Q79: 정산 날 금화가 모자라 떠날 때의 일지 끝말 (js/game.js weeklyPayday · js/scout.js staffPayday). 화면(js/ui.js payLeaves)이 같은 글로 그날의 이탈을 찾는다 — 글을 바꾸면 둘 다
@@ -113,6 +113,7 @@ const Game = {
     this.fillContracts(true);
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     if (s.capRumor && !s.unitSalt) s.capSalt = this.unitSaltSeed();   // CR: 대장 소문 주사위의 판 소금 (개성화 판이 아니어도 판마다 다르게 — 세계 난수 없음)
+    this.initCapPool();  // 첫 게시판으로 판 소금을 만든 뒤, 대장 풀을 한 번만 정한다.
     // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
     if (s.unitRule === 2) units.forEach((m) => {
       const n = this.rollUnitNature(m.id);
