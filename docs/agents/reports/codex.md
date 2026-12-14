@@ -1049,3 +1049,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C67-roll-mode-seal-gate-r2 — STARTED
 
 - 요청서 blob `3331626ca6386e11a73a10cabe782a82800fb9f6`, 인계 `fe1d7effa916d50ec37ff0dd5d850f733b4c6f93`, 기준 `362f089f`.
+
+## C67-roll-mode-seal-gate-r2 — REVIEW
+
+- 요청서 blob `3331626ca6386e11a73a10cabe782a82800fb9f6`, 기준 `362f089f`, 후보 [`970f970743482e8aa769a2ca3a0dc53e1464e720`](https://github.com/allycat92/pixel-management/commit/970f970743482e8aa769a2ca3a0dc53e1464e720), 납품 브랜치 `agent/codex-c67`.
+- 판정과 UI 조건·툴팁이 같은 조항을 사용. 굴림 R2 36/35·34, 전투 52/45·50 유지. `save_compat_test.js` 153/153 (두 모드별 기본값, 사용자 지정 조항, rollClauses 없을 때 기존 조항 적용).
+- 세계 2 `SIM_JSON=1 node tools/sim/bot.js 6 200` 굴림 기본 MD5 기존 `769a76e7df99fe75f41c4346ad68389d` → `c6166b07955a937bacbc395bb5c5d83b` 연속 2회 동일 확인 후 갱신. `SIM_RESOLVE=battle` 변경 전후 65,675바이트, `22d18f55831e36a9baf8ab8a5c735298` 동일.
+- `node tools/sim/verify_all.js --full` 58/58 통과 (147.21초, 종료 0). 구형 4스위치 OFF pool off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 불변. 공백 검사 통과, GitHub 트리와 로컬 일치. 브라우저 육안 확인과 D66 별도 144판 재실행은 미실시.
