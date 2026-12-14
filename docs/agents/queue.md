@@ -27,10 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C72-content-and-ui-integrity-test` | **READY** | 순수 무결성 테스트(`b2b90821` 기준): `index.html` 스크립트 순서·세계 2 데이터 교차 참조·훈장/한국어 문구·`runSummary` 무결성(`tools/sim/content_integrity_test.js`) + `verify_all.js` 연결 (`tasks/C72-content-and-ui-integrity-test.md`) |
-| GPT | `D68-c67-roll-sinks-recheck` | **READY** | 독립 측정(`494f3510`): C67 굴림 R2 반영 후 굴림 소모처 C0 vs C1(`sponsor,donate,refine`) vs C2(`refine`) 24시드 + 이른 새벽 분포 재확인 (`tasks/D68-c67-roll-sinks-recheck.md`) |
-| GPT | `Q150-c68-c69-browser-qa` | **READY (D68 직후 착수)** | Dot 일반 QA(`1fc91699`, `origin/agent/codex-c70`): C68 한눈 요약 칩 + C69 출격 추천/지난 편성 + C70 훈장 보정 390/1280px 통합 실브라우저 QA (`tasks/Q150-c68-c69-browser-qa.md`) |
+| Codex | `C73-save-export-import-core` | **READY** | `c0b8b116` 기준: `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 안전 거부·롤백) + `save_compat_test.js` 검증(UI 무변경·MD5 불변) (`tasks/C73-save-export-import-core.md`) |
+| GPT | `Q150-c68-c69-browser-qa` | **READY** | Dot 일반 QA(`1fc91699`, `origin/agent/codex-c70`): C68 한눈 요약 칩 + C69 출격 추천/지난 편성 + C70 훈장 보정 390/1280px 통합 실브라우저 QA (`tasks/Q150-c68-c69-browser-qa.md`) |
 | Claude | `P6-world-overview-and-management-qol-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 ON 중후반 길드 관리 피로도 완화 UI 2건 ② 세계 지도/세력 판도 한눈 요약 개선(MD5 무영향) (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Codex | `C72-content-and-ui-integrity-test` | **DONE — 게임 반영 `c0b8b116`** | 순수 무결성 테스트: `content_integrity_test.js` 1062/1062(`index.html` 스크립트 순서·세계 2 교차 참조·훈장/한국어 문구·`runSummary`, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C72-content-and-ui-integrity-test.md`) |
+| GPT | `D68-c67-roll-sinks-recheck` | **DONE — 측정 완료 `f7dcc09a`** | 독립 측정(`494f3510`): C67 굴림 R2 72판 — C0/C1 모두 **24/24 구원·0파산·중앙 D183.5**(종료 금화 중앙 42–43.8k, 15만+ 해소), `swift_dawn` ≤D120 1/24(#24 D119)로 굴림 D120 유지 확정 (`tasks/D68-c67-roll-sinks-recheck.md`) |
 | Codex | `C71-all-switches-and-roll-seal-test` | **DONE — 게임 반영 `b2b90821`** | 순수 회귀 테스트: 4스위치 기본 ON + C67 굴림/전투 `sealGate` 경계값(`all_switches_test` 55/55, `verify_all --quick` 57/57 ok, MD5 3종 일치) (`tasks/C71-all-switches-and-roll-seal-test.md`) |
 | Codex | `C70-medals-d67-threshold-polish` | **REVIEW — 총괄 코드 검수 PASS (`1fc91699`) · Q150 대기** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 (`run_codex_test` 71/71) (`tasks/C70-medals-d67-threshold-polish.md`) |
 | Codex | `C69-dispatch-recommended-formation` | **REVIEW — 총괄 코드 검수 PASS (`650b2016`) · Q150 대기** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
