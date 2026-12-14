@@ -27,8 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C65-guild-medals-codex` | **READY** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 추가 + `pixel-guild-codex-v1` `medals` 하위 호환 + 연대기 서가 + `hidden` `???`, MD5 3종 불변) (`tasks/C65-guild-medals-codex.md`) |
+| Codex | `C66-evil-oath-light-captains-block` | **READY (C65 직후 착수)** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·총괄 확정 문구·A3 도감 비노출·MD5 3종 불변) (`tasks/C66-evil-oath-light-captains-block.md`) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **READY** | 독립 진단(`9c731dc9`): D64 후속 — 4스위치 ON 굴림 모드 미종료 7판의 큰 봉인 준비 미달 세부 항목 분해(전투 모드 대조) + 최소 침습 해소 레버 제안 (`tasks/D65-roll-seal-readiness-diagnosis.md`) |
-| Claude | `P4-achievements-and-evil-lore-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 길드 훈장/업적 12–16종(`pixel-guild-codex-v1` 확장, MD5 무영향) ② 악의 길 빛 계열 대장 로어 정합성(E6) 3안 비교표 (`tasks/P4-achievements-and-evil-lore-spec.md`) |
+| Claude | `P5-battle-report-and-preset-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 아이콘 전투 리포트 승패 원인 요약 개선(UI 전용) ② 출격 편성 QoL(추천 편성 채우기 등, MD5 무영향) (`tasks/P5-battle-report-and-preset-spec.md`) |
+| Claude | `P4-achievements-and-evil-lore-spec` | **DONE — PASS `9f6ae94d` (→ C65·C66 발행)** | 길드 훈장 16종(도감 전용·MD5 불변) + 악의 길 빛 대장 8명 A안(24/24승·92.5일·밸런스 무영향) 설계 통과 (`tasks/P4-achievements-and-evil-lore-spec.md`) |
 | GPT | `Q147-c64-p3-polish-browser-qa` | **DONE — 게임 반영 `9c731dc9` (`db3eb8f0` PASS)** | Dot 일반 QA(`be2137a4`): 서약 후 지부 `서약으로 적대`·운영 기록 4종·D37 손상 도감 안전 로드(64개 `???`)·390/1280px·55/55·MD5 3종 통과 (`tasks/Q147-c64-p3-polish-browser-qa.md`) |
 | Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **DONE — 게임 반영 `9c731dc9` (Q147 PASS)** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) + 회차 도감 4스위치 지표·A3 스포일러 차단·A6 손상 도감 방어(`verify_all --quick` 55/55 ok) (`tasks/C64-p3-scout-oath-copy-and-codex-polish.md`) |
 | GPT | `D64-all-on-balance-sweep` | **DONE — 측정 완료 `73133c52` (→ D65)** | 4스위치 ON 완전체 스윕(`153456e5`): 악의 길 **24/24승·파산 0**(90–99일), 선한 길 전투 **20/24 구원**(중앙 D286·파산 0), 굴림 기본 13구원·3파산·7미종료(큰 봉인 준비 지연 규명 → D65) (`tasks/D64-all-on-balance-sweep.md`) |
