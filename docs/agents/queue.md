@@ -27,9 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C58-save-compat-test-suite` | **READY (5번 조건 확정: 세계 1 거절·원문 백업 검증)** | 세이브/로드 호환성·마이그레이션 전용 회귀 테스트(`tools/sim/save_compat_test.js` + `verify_all.js` 편입, 3초 이내, 게임 코드 무변경 — `ca0fe6e5` 제안 승인) (`tasks/C58-save-compat-test-suite.md`) |
+| Codex | `C59-enable-all-core-switches` | **READY (주인 결정 최우선)** | 4개 핵심 스위치(`PACE_RULES`·`UNIT_RULES`·`SCOUT_RULES`·`CAPTAIN_MERIT`) 기본 `on: true` 정식 전환 + `verify_all.js` 구형/신규 MD5 및 전체 회귀 정합화 (`tasks/C59-enable-all-core-switches.md`) |
 | GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **READY** | 독립 측정(`c2144e94`): C56 `SIM_PROMO_GUARD=payday` · `SIM_OATH_RESERVE=1` 4조건 24시드 짝 비교 + D62 시드 17(`demons`) 대기 단축 검증 (`tasks/D63-c56-oath-reserve-and-promo-guard-ab.md`) |
-| Claude | `P2-roll-sponsor-and-ui-evil-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 굴림 모드 후원 작전 개방(R1) ② `js/ui-evil.js` 안전 분리 ③ 다음 신규 콘텐츠 2건(군자금 헌납 R3 · 회차 도감) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
+| Claude | `P3-all-on-integration-and-codex-ui-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 전면 활성화 × 악의 길/20명 풀 교차 에지케이스 점검표 ② 4스위치 ON 기준 `C60`(R1)·`C61`(회차 도감) 발주 수용 기준표 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
+| Claude | `P2-roll-sponsor-and-ui-evil-spec` | **DONE — PASS `d32cca19`** | 상세 설계 초안 통과: R1 굴림 후원 개방(견본 44/44 MD5 불변)·굴림 150k 꼬리 단련 해소 확인·`ui-evil.js` 35줄(후순위)·군자금 헌납(3-A)/회차 도감(3-B) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
+| Codex | `C58-save-compat-test-suite` | **DONE — 게임 반영 `7e8f685a`** | 세이브/로드 호환성·마이그레이션 회귀 테스트(`save_compat_test` 124/124, `verify_all --quick` 46/46 ok 13.33s) (`tasks/C58-save-compat-test-suite.md`) |
 | GPT | `D62-c54-light-host-5cal-battle-sweep` | **DONE — 측정 완료 `44e3352d` (→ D63)** | 독립 측정(`9d699e95`): 5대 재앙 전투 25/25 `dark_victory`(파산 0·오류 0·불일치 0/35·서약 후 중앙 93일); 천익/천명/영웅 4/21/0(`demons` 4/5 천익, 나머지 3재앙 상대국력 0/15 천익) (`tasks/D62-c54-light-host-5cal-battle-sweep.md`) |
 | Codex | `C57-verify-all-runner` | **DONE — 게임 반영 `c2144e94`** | 통합 회귀·결정성 원클릭 검증 러너(`tools/sim/verify_all.js`): `--quick` 44/44 ok (18.43s, 전체 `js/`·`tools/sim/` 문법 + 4개 회귀 테스트 + 양쪽 MD5 일치) (`tasks/C57-verify-all-runner.md`) |
 | Codex | `C56-bot-d61-knobs-and-cap-pool-test` | **DONE — 게임 반영 `7c845ce7`** | D61 반영(`SIM_PROMO_GUARD` 이중 합산 보정 + `SIM_OATH_RESERVE=1`) + C49 대장 20명 풀 전용 회귀 테스트(`cap_pool_test` 905/905·`evil_path` 125/125·양쪽 MD5 일치) (`tasks/C56-bot-d61-knobs-and-cap-pool-test.md`) |
