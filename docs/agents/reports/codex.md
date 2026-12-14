@@ -993,3 +993,11 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C62-war-chest-donation-r3 — STARTED
 
 - 요청서 blob `d9fae96d347f5a4b312f76e33346ea59d44ffc6b`, 인계 `08fe5207e43d0bddf0349150683acc46c962d2c9`, 기준 `02022fac`.
+
+## C62-war-chest-donation-r3 — REVIEW
+
+- 요청서 blob `d9fae96d347f5a4b312f76e33346ea59d44ffc6b`, 기준 `02022fac`, 후보 [`7c76e7276b5115acff59d8e237b637db4d34427f`](https://github.com/allycat92/pixel-management/commit/7c76e7276b5115acff59d8e237b637db4d34427f), 납품 브랜치 `agent/codex-c62`.
+- 재앙 대두 중 전투·굴림 공용 군자금 헌납, 국력순 3세력 및 소·중·대, 길드 전체 7일 제한. 재앙별 누적 -20을 넘는 마지막 헌납은 남은 국력 감소량만 적용하고 정가와 보정 평판을 미리 표시한다. 한도 도달 시 차단. stats.donated와 runSummary().donated는 누적 금액.
+- `war_chest_test.js` 72/72 통과. 양쪽 모드 개방·차단, 동률 순서, 금화·국력·평판, 경계일, 재앙별 상한, 난수 불변 및 자동 저장 왕복 검증. `node tools/sim/verify_all.js --quick` 54/54 ok (25.44초), 종료 0. 구형 풀 off/on·신규 MD5 3종 일치. 공백 검사 통과 및 GitHub 트리 일치.
+- Chrome headless 390/1280px 세력 탭에서 실제 클릭. 모달 내부 폭과 스크롤 폭 각각 307/307, 484/484px. 9개 중 대 3개 금화 부족 표시 및 비활성, 소 클릭 후 9,000→6,000금 및 누계 3,000 확인.
+- SIM_SINKS=donate는 후원 뒤 단련 전에 기존 sinkReserve를 남기고 가능한 최대 효과를 선택한다. 일반 굴림 6시드×365일 한도에서 헌납 0건. 재앙 대두와 10만 금을 지정한 시드 1에서는 전투·굴림 각각 20,000금 헌납 확인. 자연 진행에서의 장기 균형은 미확인.
