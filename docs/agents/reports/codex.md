@@ -967,3 +967,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 시험 환경 수정. 꺼진 조합은 노브로 명시하고 UI 대역에 toast 추가. 결전 승급 심사와 맞수 전체 명단 조건을 고정했다. totalwar-other 시드 1004·1005는 선포 전에 수도를 잃어 바로 해방됐으므로 전면전 사례에서 수도 보유를 보장하고 별도 즉시 해방 검사는 유지했다.
 - 세계 2 6시드×200일 새 기본 MD5 `769a76e7df99fe75f41c4346ad68389d` 2회 연속 동일, 통합 검사에서도 일치. 구형 4종 off + 대장 풀 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 유지.
 - `node tools/sim/verify_all.js --full` 50/50 ok (157.69초), 종료 0. evil_path 125/125, cap_pool 905/905, cap_rumor 199/199, scout 528/528, save_compat 145/145(구형 4종 off 저장 이어하기·신규 왕복), morale 363/363, endings 전체 통과. battle 100 별도 실행 400건 불일치 0. 공백 검사 통과, GitHub 트리와 검증 트리 일치. 실브라우저 Q144는 도트 검수 대기.
+
+## C60-roll-mode-sponsor-r1 — STARTED
+
+- 요청서 blob `f0602afd3db70aa5d1fed357d7e439e146a6b014`, 인계 `37abca759fe60c46d8b95bfc8c4906ef12f604b8`, 기준 `156c6622`.
