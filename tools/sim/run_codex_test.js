@@ -12,7 +12,7 @@ function check(ok, label) {
   checks++;
 }
 
-function boot(pool) {
+function boot(pool, legacyRules = false) {
   let calls = 0;
   const rnd = mulberry(62);
   const ctx = vm.createContext({
@@ -24,6 +24,9 @@ function boot(pool) {
       removeItem(k) { store.delete(k); },
     },
   });
+  if (legacyRules) {
+    for (const key of ['UNIT', 'PACE', 'SCOUT', 'MERIT']) ctx[key + '_KNOBS'] = { on: false };
+  }
   script.runInContext(ctx);
   const G = ctx.Game;
   G.newGame('battle');
@@ -31,7 +34,14 @@ function boot(pool) {
   return { ctx, G, s: G.state, calls: () => calls, C: vm.runInContext('RunCodex', ctx) };
 }
 
-const old = boot(false);
+const old = boot(false, true);
+check(old.G.save(), 'old save');
+const legacyRaw = old.G.storedRaw();
+const restored = boot(true);
+store.set(vm.runInContext('SAVE_KEY', old.ctx), legacyRaw);
+check(restored.G.load(), 'old game under new defaults');
+const off = restored.G.runSummary();
+check(off.staff === null && off.staffCount === 0 && off.unitTop === null && off.paceRule === 0, 'legacy fields');
 delete old.s.salt;
 const legacy = old.G.runSummary();
 check(legacy.poolSize === 30 && legacy.captains.unseen.length === 30, 'legacy roster');
@@ -41,10 +51,17 @@ const { ctx, G, s, calls, C } = boot(true);
 const [a, b, c, d] = s.capPool;
 for (const [i, status] of ['joined', 'lost', 'gone', 'foe'].entries()) s.captains[s.capPool[i]].status = status;
 s.captains[b].quiet = true;
-s.staff = { cook: {}, clerk: null, guard: {} };
+check(vm.runInContext('UNIT_RULES.on && PACE_RULES.on && SCOUT_RULES.on && CAPTAIN_MERIT.on', ctx), 'four defaults');
+check(G.runSummary().staff.top === null, 'empty staff');
+s.staff = { keeper: { g: 0 }, medic: null, secretary: { g: 2 } };
+const units = s.mercs.filter(m => G.isOrdinaryUnit(m));
+[100, 82, 99].forEach((gv, i) => { units[i].gv = gv; });
+s.stats.donated = 8000;
+const outside = vm.runInContext('CAPTAIN_PHASES.flatMap(p => p.list)', ctx).find(k => !s.capPool.includes(k));
+s.captains[outside] = { status: 'foe', known: true };
 s.heroes = { kai: { appeared: true }, lyra: { hired: true }, grom: { appeared: false } };
 s.oath = { calamity: 'beasts', day: 12 };
-s.heavenGate = { form: 'heroes' };
+s.heavenGate = { form: 'heroes', leader: outside };
 s.calamityLog = [{ day: 15, key: 'demons', seal: 'secret' }];
 s.stats.sponsored = 4;
 s.day = 88;
@@ -54,6 +71,12 @@ check(calls() === n && JSON.stringify(s) === before, 'read-only summary');
 check(r.world === 2 && r.resolve === 'battle' && r.rank === G.rank().name && r.poolSize === 20, 'new game');
 check(r.captains.joined[0] === a && r.captains.lost.join() === [b, c].join() &&
   r.captains.foe[0] === d && r.captains.unseen.length === 16, 'captain states');
+check(r.staff.n === 2 && r.staff.roles.join() === 'keeper,secretary' && r.staff.top === 2, 'staff roles and top grade');
+check(r.unitTop.S === 1 && r.unitTop.A === 2 && r.paceRule === 8 && r.donated === 8000, 'unit grades and rules');
+const tier = vm.runInContext('CAPTAIN_CHALLENGES', ctx)[a].tier;
+check(Object.keys(r.meritTiers).length === 4 && r.meritTiers[tier] === 1 &&
+  Object.values(r.meritTiers).reduce((x, y) => x + y) === 1, 'joined merit distribution');
+check(!r.captains.met.includes(outside) && !r.captains.met.includes(s.capPool[4]), 'undisclosed captains');
 check(r.heroes.met.join() === 'kai,lyra' && r.heroes.joined.join() === 'lyra', 'heroes');
 check(r.oath.hostForm === 'heroes' && r.oath.day === 12 && r.oath.calamity === 'beasts', 'oath');
 check(r.staffCount === 2 && r.sponsored === 4 && r.calamities[0].key === 'demons', 'activities');
@@ -74,6 +97,7 @@ C.record('salvation');
 s.day++;
 C.record('salvation');
 let book = C.load();
+check(!Object.hasOwn(book.seen.captains, outside) && C.name(book, 'captains', outside) === '???', 'commander outside pool');
 check(book.v === 1 && book.runs.length === 1 && book.runs[0].day === 89, 'upsert');
 check(G.storedRaw() === gameSave && !store.get(key).includes('secret'), 'separate compact archive');
 for (const [group, seen, hidden] of [

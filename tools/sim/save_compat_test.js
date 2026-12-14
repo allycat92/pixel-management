@@ -4,7 +4,7 @@
 
 const vm = require('vm');
 const { makeScript, mulberry } = require('./bot.js');
-const script = makeScript(['battle.js']);
+const script = makeScript(['battle.js', 'run-codex.js']);
 let checks = 0;
 
 function check(ok, label) {
@@ -29,7 +29,7 @@ function boot(raw, legacyRules = false) {
   const { key, backups, phases } = vm.runInContext(
     '({ key: SAVE_KEY, backups: SAVE_BACKUP_KEYS, phases: CAPTAIN_PHASES })', ctx);
   if (raw !== undefined) store.set(key, raw);
-  return { G: ctx.Game, starter: ctx.STARTER_CAPTAINS[0], store, backups, phases };
+  return { codex: vm.runInContext('RunCodex', ctx), G: ctx.Game, starter: ctx.STARTER_CAPTAINS[0], store, backups, phases };
 }
 
 function start({ G, starter } = boot()) {
@@ -158,5 +158,13 @@ for (const missing of ['supply', 'days']) {
 
 // 6. Truncated JSON and empty storage values.
 for (const raw of ['{"world":', '']) check(boot(raw).G.load() === false, 'invalid save ' + raw);
+
+// The UI archive is independent of the game save and its backup slots.
+{
+  const raw = save(start()), { G, store, backups, codex } = boot(raw);
+  store.set('pixel-guild-codex-v1', '{"runs":[');
+  check(G.load() && G.state.world === 2 && G.storedRaw() === raw, 'corrupt archive leaves game intact');
+  check(codex.load().runs.length === 0 && backups.every(k => !store.has(k)), 'empty archive without backup changes');
+}
 
 console.log('save_compat_test: ' + checks + '/' + checks + ' ok');

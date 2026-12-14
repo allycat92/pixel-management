@@ -165,7 +165,9 @@ Object.assign(Game, {
     const v = this.standing(f);
     // Q114-1: 평판 때문에 닫혔으면 다시 열리는 문턱을 적는다 — 열림 = 적대(hostileAt 이하)가 아니고 평판 stopBelow 이상 (위 판정 그대로).
     // 「배신자 길드」 표시는 평판으로 풀리지 않으므로 예전처럼 상태 이름만
-    if (this.guildHostile(f) || v < D.stopBelow) {
+    const hostile = this.guildHostile(f);
+    if (hostile && this.state.oath && FACTION_KEYS.includes(f) && !WORLD.cults[f]) return { door: 'stop', why: '서약으로 적대' };
+    if (hostile || v < D.stopBelow) {
       const need = Math.max(D.stopBelow, WORLD.rules.conquest.hostileAt + 1), traitor = !!(this.state.traitor && this.state.traitor[f]);
       return { door: 'stop', why: traitor ? `${nm} ${this.standingState(v).label}` : `${nm} 평판 ${need} 이상 필요 (지금 ${v})` };
     }
