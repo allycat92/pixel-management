@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q144-c59-all-switches-browser-qa` | **REVIEW — PASS** | C59 `156c6622` 새 기본 4종·실제 스카우트 파견·보상 숙련병 성장·구형 저장 390/1280 통과. Node 47/47·MD5 3종 일치. [검수](reports/gpt-qa.md#Q144-c59-all-switches-browser-qa) |
 | GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **REVIEW** | 승급 가드 단독 24/24 승·파산 0. 보류 단독 21/24 승, 병행 20/24 승. 마왕군 17번 B1 대기 125→34일, 보류 시 출격 없이 파산. [측정](reports/gpt-qa.md#D63-c56-oath-reserve-and-promo-guard-ab) |
 | GPT | `D62-c54-light-host-5cal-battle-sweep` | **REVIEW** | C54+C55 전투 25/25 승, 천익/천명/영웅 4/21/0. 상대국력 3재앙 천명 15/15, 수도 불일치 0/35, 시드 17 출격 대기 125일. [측정](reports/gpt-qa.md#D62-c54-light-host-5cal-battle-sweep) |
 | GPT | `Q143-c53-c54-browser-qa` | **REVIEW — PASS** | C53+C54 `be88081a`: 실브라우저 두 너비에서 3형태·저장 왕복·실제 출격 확인, 콘솔 0, Node 3종·MD5 일치. [검수](reports/gpt-qa.md#Q143-c53-c54-browser-qa) |
