@@ -27,10 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C71-all-switches-and-roll-seal-test` | **READY** | 순수 회귀 테스트(`494f3510` 기준): 4스위치 기본 ON 교차 동작 + C67 굴림/전투 `sealGate` 경계값 테스트(`tools/sim/all_switches_test.js`) + `verify_all.js` 연결 (`tasks/C71-all-switches-and-roll-seal-test.md`) |
+| Codex | `C72-content-and-ui-integrity-test` | **READY** | 순수 무결성 테스트(`b2b90821` 기준): `index.html` 스크립트 순서·세계 2 데이터 교차 참조·훈장/한국어 문구·`runSummary` 무결성(`tools/sim/content_integrity_test.js`) + `verify_all.js` 연결 (`tasks/C72-content-and-ui-integrity-test.md`) |
 | GPT | `D68-c67-roll-sinks-recheck` | **READY** | 독립 측정(`494f3510`): C67 굴림 R2 반영 후 굴림 소모처 C0 vs C1(`sponsor,donate,refine`) vs C2(`refine`) 24시드 + 이른 새벽 분포 재확인 (`tasks/D68-c67-roll-sinks-recheck.md`) |
 | GPT | `Q150-c68-c69-browser-qa` | **READY (D68 직후 착수)** | Dot 일반 QA(`1fc91699`, `origin/agent/codex-c70`): C68 한눈 요약 칩 + C69 출격 추천/지난 편성 + C70 훈장 보정 390/1280px 통합 실브라우저 QA (`tasks/Q150-c68-c69-browser-qa.md`) |
 | Claude | `P6-world-overview-and-management-qol-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 ON 중후반 길드 관리 피로도 완화 UI 2건 ② 세계 지도/세력 판도 한눈 요약 개선(MD5 무영향) (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Codex | `C71-all-switches-and-roll-seal-test` | **DONE — 게임 반영 `b2b90821`** | 순수 회귀 테스트: 4스위치 기본 ON + C67 굴림/전투 `sealGate` 경계값(`all_switches_test` 55/55, `verify_all --quick` 57/57 ok, MD5 3종 일치) (`tasks/C71-all-switches-and-roll-seal-test.md`) |
 | Codex | `C70-medals-d67-threshold-polish` | **REVIEW — 총괄 코드 검수 PASS (`1fc91699`) · Q150 대기** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 (`run_codex_test` 71/71) (`tasks/C70-medals-d67-threshold-polish.md`) |
 | Codex | `C69-dispatch-recommended-formation` | **REVIEW — 총괄 코드 검수 PASS (`650b2016`) · Q150 대기** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
 | Codex | `C68-battle-report-gist-chips` | **REVIEW — 총괄 코드 검수 PASS (`013b77cb`) · Q150 대기** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) (`tasks/C68-battle-report-gist-chips.md`) |
