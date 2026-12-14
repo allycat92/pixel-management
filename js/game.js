@@ -337,6 +337,7 @@ const Game = {
       mission.rseed = this.rollMissionSeed(mission);
     }
     if (this.yearTurns) {
+      this.beginAccounts(true);
       this.restoreBirthYears(st);
       this.openRivalYear();
     }
@@ -1387,9 +1388,50 @@ const Game = {
     return r > 0 ? this.state.day + Math.floor((m.fatigue - 80) / r) + 1 : null;
   },
   rel(a, b) { return (a.rel && a.rel[b.id]) || 0; },
+  bondTier(value) {
+    if (value <= RIVAL_REL) return '불화';
+    if (this.yearTurns && value >= 60) return '맹우';
+    return value >= FRIEND_REL ? '전우' : '동료';
+  },
+  partyBond(m, party) {
+    let friends = 0, rivals = 0, trusted = false;
+    for (const x of party) {
+      if (x.id === m.id) continue;
+      const v = this.rel(m, x);
+      if (v >= FRIEND_REL) friends++;
+      if (v <= RIVAL_REL) rivals++;
+      if (this.yearTurns && v >= 60) trusted = true;
+    }
+    return (1 + 0.08 * Math.min(friends, 2) + (trusted ? 0.04 : 0)) * Math.pow(0.9, rivals);
+  },
+  talkBlock(a, b) {
+    const s = this.state;
+    if (!this.yearTurns || a === b || !s.mercs.includes(a) || !s.mercs.includes(b)) return '대상 없음';
+    if (s.talkYear === s.day) return '올해 면담 완료';
+    if (a.status === 'quest' || b.status === 'quest') return '귀환 후 가능';
+    if (this.rel(a, b) >= 100) return '친밀도 최고';
+    if (s.gold < 20) return '금화 부족';
+    return '';
+  },
+  guildTalk(a, b) {
+    if (this.talkBlock(a, b)) return false;
+    const s = this.state, before = this.rel(a, b);
+    s.talkYear = s.day;
+    s.gold -= 20;
+    this.addRel(a, b, before < 0 ? 25 : 15);
+    this.log('길드 면담 · ' + a.name + ' · ' + b.name + ' 친밀도 ' + before + ' → ' + this.rel(a, b), 'good');
+    this.saveManagement();
+    return true;
+  },
   addRel(a, b, d) {
     a.rel = a.rel || {}; b.rel = b.rel || {};
-    const v = clamp(this.rel(a, b) + d, -100, 100);
+    const before = this.rel(a, b), v = clamp(before + d, -100, 100);
+    if (this.yearTurns && this.bondTier(before) !== this.bondTier(v)) {
+      const tier = this.bondTier(v), label = this.bondTier(before) + ' → ' + tier;
+      this.state.accounts?.bonds.push(a.name + ' · ' + b.name + '  ' + label);
+      this.careerEvent(a, label + ' · ' + b.name);
+      this.careerEvent(b, label + ' · ' + a.name);
+    }
     a.rel[b.id] = v; b.rel[a.id] = v;
   },
   friendsOf(m) { return this.state.mercs.filter((x) => x.id !== m.id && this.rel(m, x) >= FRIEND_REL); },
@@ -1397,11 +1439,11 @@ const Game = {
   traitsClash(a, b) { return TRAIT_CLASH.some(([x, y]) => (this.hasTrait(a, x) && this.hasTrait(b, y)) || (this.hasTrait(a, y) && this.hasTrait(b, x))); },
 
   feastCost() { return 20 + 15 * this.state.mercs.filter((m) => m.status !== 'quest').length; },
-  feastReady() { return this.state.day - (this.state.lastFeast ?? -99) >= 7; },
+  feastReady() { return this.state.day - (this.state.lastFeast ?? -99) >= (this.yearTurns ? 1 : 7); },
   // L13: 연회를 열 수 없는 까닭 (없으면 null) — 단추(js/ui-tabs.js)와 feast 가 같은 조건을 쓴다
   feastBlock() {
     const s = this.state;
-    if (!this.feastReady()) return '연회는 일주일에 한 번만 열 수 있습니다.';
+    if (!this.feastReady()) return this.yearTurns ? '연회는 한 해 한 번만 열 수 있습니다.' : '연회는 일주일에 한 번만 열 수 있습니다.';
     if (s.gold < this.feastCost()) return '금화가 부족합니다.';
     if (!s.mercs.some((m) => m.status !== 'quest')) return '연회에 참석할 단원이 없습니다.';
     return null;
@@ -1603,10 +1645,7 @@ const Game = {
     // 컨디션
     p *= this.moraleState(m).mul * this.fatigueState(m).mul;
     if (party) {
-      const others = party.filter((x) => x.id !== m.id);
-      const friends = others.filter((x) => this.rel(m, x) >= FRIEND_REL).length;
-      const rivals = others.filter((x) => this.rel(m, x) <= RIVAL_REL).length;
-      p *= (1 + 0.08 * Math.min(friends, 2)) * Math.pow(0.9, rivals);
+      p *= this.partyBond(m, party);
       if (party.some((x) => x.trait === 'commander')) p *= 1.08;
     }
     return Math.round(p);
@@ -1685,6 +1724,7 @@ const Game = {
   // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
   enlist(m, birthYear) {
     this.state.mercs.push(m);
+    if (this.state.accounts) this.state.accounts.joined++;
     if (this.yearTurns && this.isOrdinaryUnit(m)) {
       const s = this.state;
       (s.enlisted ??= {})[m.id] = s.day;
@@ -1718,6 +1758,7 @@ const Game = {
   archiveCareer(m, end) {
     const s = this.state;
     if (!Array.isArray(s.alumni)) s.alumni = [];
+    if (s.accounts) s.accounts[end === '은퇴' ? 'retired' : 'fallen'].push(m.name);
     s.alumni.push({ name: m.name, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, career: this.careerOf(m).slice() });
   },
@@ -1754,6 +1795,7 @@ const Game = {
 
   removeMerc(m, reason, kind = '', cohesionLoss = 10) {
     const s = this.state;
+    if (s.accounts) s.accounts.left++;
     if (s.birthYears) delete s.birthYears[m.id];
     if (s.enlisted) delete s.enlisted[m.id];
     if (s.apprentices) delete s.apprentices[m.id];
@@ -1955,6 +1997,34 @@ const Game = {
     this.save();
     this.emit();
   },
+  // 결산 범위는 직전 정산 종료부터 이번 귀환·급여·세계 사건 처리까지다.
+  beginAccounts(partial = false) {
+    const s = this.state;
+    if (!this.yearTurns || s.accounts) return;
+    s.accounts = {
+      year: s.day, partial, opening: s.gold, fame: s.rep, roster: s.mercs.length,
+      completed: s.stats.completed, failed: s.stats.failed, reward: 0, payroll: 0,
+      joined: 0, left: 0, retired: [], fallen: [], bonds: [], wins: 0, losses: 0
+    };
+  },
+  closeAccounts() {
+    const s = this.state, a = s.accounts;
+    if (!a || a.year >= s.day) return;
+    const summary = {
+      ...a, closing: s.gold, other: s.gold - a.opening - a.reward + a.payroll,
+      repChange: s.rep - a.fame, remaining: s.mercs.length,
+      completed: s.stats.completed - a.completed, failed: s.stats.failed - a.failed,
+      unpaid: this.backPayTotal()
+    };
+    const list = s.annualReports ??= [];
+    list.unshift(summary);
+    if (list.length > 20) list.pop();
+    this.log(a.year + '년 경영 결산 · 금고 ' + a.opening + ' → ' + s.gold + '금 · 의뢰 성공 ' + summary.completed + '건');
+    if (!s.over) s.pendingReports.push({ special: 'annual', summary });
+    delete s.accounts;
+    this.beginAccounts();
+  },
+
   // 하루 일 (예전 nextDay 의 몸통). 이미 끝난 게임이면 false
   dayRun() {
     const s = this.state;
@@ -2006,7 +2076,11 @@ const Game = {
     });
 
     // 주간 정산과 세계 외교
-    if (this.yearTurns || s.day % 7 === 1) this.weeklyPayday();
+    if (this.yearTurns || s.day % 7 === 1) {
+      const gold = s.gold;
+      this.weeklyPayday();
+      if (s.accounts) s.accounts.payroll += gold - s.gold;
+    }
     else this.expireCompanies();   // COST: 만료일에 대기 중인 외부 용병단은 그날 떠난다 (정산일은 weeklyPayday 의 weeklyCompanies — 마지막 유지비 뒤)
 
     if (s.day % 7 === 1) this.worldWeekly();
@@ -2055,6 +2129,7 @@ const Game = {
       s.pendingReports.push({ special: 'empty' });
     }
     if (!s.over && !s.oath && this.corruption() >= 60) this.queueOath();
+    this.closeAccounts();
     return true;
   },
 

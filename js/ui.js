@@ -626,9 +626,12 @@ const UI = (() => {
   }
 
   function relationLine(m) {
-    const f = Game.friendsOf(m), r = Game.rivalsOf(m);
-    if (!f.length && !r.length) return null;
+    const friends = Game.friendsOf(m), r = Game.rivalsOf(m);
+    if (!friends.length && !r.length) return null;
+    const trusted = friends.filter(x => Game.bondTier(Game.rel(m, x)) === '맹우');
+    const f = friends.filter(x => !trusted.includes(x));
     return el('div', { class: 'rel-line small' },
+      trusted.length ? el('span', { class: 'good', text: `맹우 · ${trusted.map(x => x.name).join(', ')}` }) : null,
       f.length ? el('span', { class: 'good', text: `전우: ${f.map((x) => x.name).join(', ')}` }) : null,
       r.length ? el('span', { class: 'bad', text: `불화: ${r.map((x) => x.name).join(', ')}` }) : null);
   }
@@ -905,6 +908,51 @@ const UI = (() => {
         : el('p', { class: 'small muted', text: '다음 이정표부터 기록합니다.' }));
   }
 
+  function bondBook(m) {
+    if (!Game.yearTurns) return null;
+    const peers = Game.state.mercs.filter(x => x !== m).sort((a, b) => Game.rel(m, b) - Game.rel(m, a));
+    return el('details', { class: 'career-book bond-book' },
+      el('summary', { text: '단원 관계 및 면담 · 맹우 ' + peers.filter(x => Game.rel(m, x) >= 60).length + '명' }),
+      el('p', { class: 'small muted', text: '함께 출격하면 전우(30 이상) 한 명당 전력 +8%로 최대 두 명까지 적용됩니다. 맹우(60 이상)가 있으면 추가 +4%를 한 번 받습니다. 불화(−20 이하)는 한 명마다 전력이 10%씩 감소합니다.' }),
+      el('p', { class: 'small', text: '길드 전체에서 매년 한 쌍만 면담할 수 있습니다. 비용은 20금입니다.' }),
+      ...peers.map(x => {
+        const score = Game.rel(m, x), block = Game.talkBlock(m, x);
+        const gain = Math.min(100 - score, score < 0 ? 25 : 15);
+        return el('div', { class: 'row-inline' },
+          el('span', { class: score < 0 ? 'bad' : score >= 30 ? 'good' : '', text: x.name + ' · ' + Game.bondTier(score) + ' ' + signed(score) + (Game.traitsClash(m, x) ? ' · 성격 충돌' : '') }),
+          el('button', { class: 'btn small guard', disabled: block ? 'disabled' : null,
+            text: block || (score < 0 ? '중재' : '면담') + ' +' + gain + ' · 20금',
+            onclick: () => {
+              if (Game.guildTalk(m, x)) {
+                openMerc(m.id);
+                const book = document.querySelector('.merc-detail .bond-book');
+                if (book) book.open = true;
+              }
+            } }));
+      }));
+  }
+
+  function accountsView(a) {
+    const delta = a.closing - a.opening;
+    const line = (label, value, cls = '') => el('div', { class: 'row-inline' },
+      el('strong', { text: label }), el('span', { class: cls, text: value }));
+    return el('section', { class: 'annual-accounts' },
+      a.partial ? el('p', { class: 'muted small', text: '기존 저장을 불러온 시점부터 집계했습니다.' }) : null,
+      line('금고', goldNum(a.opening) + ' → ' + goldNum(a.closing) + '금 (' + signedGold(delta) + ')', delta < 0 ? 'bad' : 'good'),
+      line('의뢰 실수령', signedGold(a.reward) + '금'),
+      line('급여·유지비 지급', signedGold(-a.payroll) + '금'),
+      line('기타 수입·지출 합계', signedGold(a.other) + '금'),
+      a.unpaid ? line('미지급 급여', goldNum(a.unpaid) + '금', 'warn') : null,
+      el('hr'),
+      line('의뢰', '성공 ' + a.completed + '건 · 실패 ' + a.failed + '건 · 명성 ' + signed(a.repChange)),
+      line('경쟁 용병단', a.wins + '승 ' + a.losses + '패'),
+      line('단원', a.roster + ' → ' + a.remaining + '명 · 입단 ' + a.joined + '명 · 기타 이탈 ' + (a.left - a.fallen.length - a.retired.length) + '명'),
+      line('은퇴', a.retired.join(', ') || '없음'),
+      line('전사', a.fallen.join(', ') || '없음', a.fallen.length ? 'bad' : ''),
+      a.bonds.length ? el('details', { class: 'career-book' }, el('summary', { text: '관계 변화 ' + a.bonds.length + '건' }),
+        ...a.bonds.map(text => el('div', { class: 'small', text }))) : null);
+  }
+
   function openMerc(mercId) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -941,6 +989,7 @@ const UI = (() => {
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '36세부터 힘·민첩·지력·체력이 매년 1%p, 41세부터 매년 2%p씩 감소합니다(63세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
       Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 사범 지도 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
+      bondBook(m),
       careerBook(m),
       Game.isOrdinaryUnit(m) && Game.retirementBlock(m)
         ? el('p', { class: 'small muted', text: Game.retirementBlock(m) }) : null,
@@ -2470,6 +2519,13 @@ const UI = (() => {
             finishSlot();
           });
         })) : el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
+    }
+    if (r.special === 'annual') {
+      return el('div', { class: 'report' },
+        el('div', { class: 'report-banner', text: r.summary.year + '년 길드 경영 결산' }),
+        accountsView(r.summary),
+        el('p', { class: 'muted small', text: '길드 일지에서 최근 20년의 결산을 다시 볼 수 있습니다.' }),
+        el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary guard', text: '확인', onclick: finishSlot })));
     }
     if (r.special === 'payleave') {
       // Q79: 정산 이탈 요약만 있는 날 (위 payNote)
@@ -4182,7 +4238,7 @@ const UI = (() => {
 
   return {
     init, render, toast, tabs, setTab, codexTools,
-    h: { el, yearText, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, careerBook, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
+    h: { el, accountsView, yearText, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, careerBook, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
     openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };

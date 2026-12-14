@@ -249,10 +249,11 @@
   }
   // D48: 연회 단추의 풀이와, 지금 참석자 모두가 이미 상한(의욕 100·피로 0·관계 끝)이라 바뀌는 것이 없을 때의 한 줄 (Game.feastNoEffect — 막지 않는다)
   // D51 B1: 의욕 +15 는 기본량 (Game.changeMorale — 특성 배율·반올림·100 상한), 피로는 15 를 빼고 0 에서 멈춘다 (Game.feast)
-  const FEAST_TIP = '길드에 있는 단원 의욕 기본 +15(특성에 따라 다름), 피로 최대 15 회복, 서로 친밀도 상승 (주 1회)';
+  const FEAST_TIP = '길드에 있는 단원 의욕 기본 +15(특성에 따라 다름), 피로 최대 15 회복, 서로 친밀도 +4';
   const FEAST_IDLE = '지금 참석자에게는 효과 없음';
   const feastIdle = () => !Game.feastBlock() && Game.feastNoEffect();
-  const feastTitle = () => (feastIdle() ? `${FEAST_TIP}\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : FEAST_TIP);
+  const feastTitle = () => FEAST_TIP + (Game.yearTurns ? ' (연 1회)' : ' (주 1회)') +
+    (feastIdle() ? `\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : '');
   const feastIdleNote = () => (feastIdle() ? el('span', { class: 'small muted feast-idle', text: FEAST_IDLE }) : null);
 
   let mgmtFilter = null;
@@ -355,7 +356,7 @@
     const feastNo = Game.feastBlock();
     const feast = el('button', { class: 'btn small guard', disabled: feastNo ? 'disabled' : null, 'aria-describedby': feastNo && Game.feastReady() ? 'feast-why' : null,
       title: feastTitle(), onclick: () => Game.feast() },
-    Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
+    Game.feastReady() ? `연회 열기 (${Game.feastCost()})` : Game.yearTurns ? '연회 (내년)' : `연회 (${7 - (s.day - s.lastFeast)}일 후)`);
     const feastWhy = feastNo && Game.feastReady() ? el('span', { class: 'small warn', id: 'feast-why', text: feastNo.replace(/^연회에 /, '').replace(/\.$/, '') }) : feastIdleNote();
     const hasRoom = own.length < Game.maxCompanies(), cost = Game.companyCost();
     const create = el('button', { class: 'btn small primary', disabled: !hasRoom || s.gold < cost ? 'disabled' : null,
@@ -2432,6 +2433,12 @@
   // Q118: 일지 탭을 열 때마다 200줄을 새로 만들었다 — 같은 일지 항목(객체)·같은 날·종류·글·아이콘 그림이면 지난번 만든 줄을 다시 붙인다 (요소는 같다)
   const logLineMemo = new WeakMap();
   T.log = (root) => {
+    const reports = Game.state.annualReports;
+    if (reports?.length) root.append(el('details', { class: 'career-book annual-history' },
+      el('summary', { text: '길드 경영 결산 · 최근 ' + reports.length + '년' }),
+      ...reports.map(a => el('details', { class: 'career-book' },
+        el('summary', { text: a.year + '년 · 금고 ' + signed(a.closing - a.opening) + '금 · 명성 ' + signed(a.repChange) }),
+        UI.h.accountsView(a)))));
     const probe = uiIcon('war', 14), iconSig = probe ? probe.getAttribute('style') : '';   // 아틀라스가 늦게 오거나 축소 판이 바뀌면 줄을 새로 만든다
     const taken = new Set();
     const lines = Game.state.log.map((l) => {

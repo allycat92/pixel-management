@@ -383,6 +383,7 @@ Object.assign(Game, {
     STARTER_CAPTAINS.forEach((k) => { s.captains[k].status = k === key ? 'joined' : 'lost'; });
     const m = this.makeNamedCaptain(key, 2);
     this.enlist(m);
+    if (this.yearTurns) { delete s.accounts; this.beginAccounts(); }
     const co = this.ownCompanies()[0];
     if (co) { m.companyId = co.id; co.leaderId = m.id; }
     this.log(`${CAPTAINS[key].title} ${m.name}${josa(m.name, '이', '가')} 첫 용병대장이 되었습니다. 다른 후보 ${STARTER_CAPTAINS.length - 1}명은 각자의 길을 찾아 떠났습니다.`, 'good');

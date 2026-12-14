@@ -16,7 +16,7 @@ function start(mode = 'battle', seed = 71, annual = true) {
   G.yearTurns = annual;
   G.newGame(mode);
   G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
-  return { G, s: G.state, co: G.ownCompanies()[0] };
+  return { G, s: G.state, co: G.ownCompanies()[0], stats: vm.runInContext('Stats', ctx) };
 }
 
 const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).map(m => m.id) }];
@@ -227,4 +227,57 @@ for (const mode of ['battle', 'roll']) {
   G.openRivalYear();
   assert.equal(b.offer.bonus, Math.ceil(c.reward * 0.25));
 }
-console.log('year_test: instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');
+// Cash flow, turnover, diplomacy and relationship records must survive reload.
+for (const mode of ['battle', 'roll']) {
+  const { G, s, co, stats } = start(mode);
+  const [a, b, c] = s.mercs;
+  s.pendingReports = [];
+  G.addRel(a, b, 45);
+  const party = [a,b];
+  const before = G.power(a, null, party);
+  assert.ok(G.guildTalk(a, b));
+  assert.equal(G.rel(b, a), 60);
+  assert.equal(G.partyBond(a, party), 1.12);
+  assert.equal(stats.parts(a, { party }).bond, 1.12);
+  assert.ok(G.power(a, null, party) > before);
+  assert.equal(G.guildTalk(a, c), false);
+  assert.equal(s.gold, s.accounts.opening - 20);
+  G.addRel(a, c, 70);
+  assert.equal(G.partyBond(a, [a,b,c]), 1.2);
+  const id = s.rivalry.offer.id;
+  assert.ok(G.dispatch(id, units(G, co)));
+  const reward = s.pendingReports.find(x => x.quest?.id === id).gold;
+  assert.equal(s.annualReports, undefined);
+  const sub = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
+  G.enlist(sub, s.day - 40);
+  assert.ok(G.retire(sub.id));
+  G.dayRun();
+  const r = s.annualReports[0];
+  assert.equal(r.year, 1);
+  assert.equal(r.roster, 4);
+  assert.equal(r.joined, 1);
+  assert.equal(r.retired[0], sub.name);
+  assert.equal(r.completed, 1);
+  assert.equal(r.reward, reward);
+  assert.equal(r.wins, 1);
+  assert.ok(r.payroll > 0);
+  assert.equal(r.opening + r.reward + r.other - r.payroll, s.gold);
+  assert.equal(r.closing, s.accounts.opening);
+  assert.ok(r.bonds.some(line => line.includes('맹우')));
+  G.save();
+  assert.ok(G.load());
+  G.closeAccounts();
+  assert.equal(G.state.annualReports.length, 1);
+  assert.equal(G.state.pendingReports.filter(x => x.special === 'annual').length, 1);
+  const [x,y] = G.state.mercs;
+  G.addRel(x,y,-100);
+  assert.equal(G.bondTier(G.rel(x,y)), '불화');
+  const val = G.rel(x,y);
+  assert.ok(G.guildTalk(x,y));
+  assert.equal(G.rel(x,y), val + 25);
+  G.feast();
+  assert.equal(G.feastReady(), false);
+  G.dayRun();
+  assert.equal(G.feastReady(), true);
+}
+console.log('year_test: accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

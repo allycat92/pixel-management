@@ -341,6 +341,13 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .run-codex h3 { margin: 0; }
 .career-book { padding: 4px 10px; margin: 8px 0; background: #241b29; border-left: 3px solid var(--gold); overflow-wrap: anywhere; }
 .career-book summary { cursor: pointer; color: var(--gold); padding: 10px 0; }
+.annual-accounts > .row-inline, .bond-book > .row-inline {
+  padding: 7px 0; border-bottom: 1px solid var(--line); justify-content: space-between;
+}
+.annual-accounts > .row-inline span { text-align: right; margin-left: auto; font-variant-numeric: tabular-nums; }
+.annual-accounts > .row-inline:first-of-type { color: var(--gold); }
+.annual-accounts hr { border: 0; margin: 6px 0; }
+.bond-book > .row-inline button { margin-left: auto; }
 .career-book ol { list-style: none; padding: 0; margin: 0 0 8px; }
 .career-book li { padding: 5px 0; border-top: 1px solid var(--line); }
 .career-book strong { display: inline-block; min-width: 5em; color: var(--ink); }

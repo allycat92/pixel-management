@@ -734,6 +734,7 @@ Object.assign(Game, {
     const s = this.state, b = s.rivalry, rival = b?.teams[team];
     if (!rival) return;
     rival[won ? 'losses' : 'wins']++;
+    if (s.accounts) s.accounts[won ? 'wins' : 'losses']++;
     const line = s.day + '년 · ' + rival.name + ' 상대 ' + (won ? '승' : '패') + ' · ' + reason;
     b.history.unshift(line);
     b.history.length = Math.min(8, b.history.length);
@@ -1019,6 +1020,7 @@ Object.assign(Game, {
       s.stats.failed++;
     }
     this.settleRival(c, won, report);
+    if (s.accounts) s.accounts.reward += report.gold;
     s.gold += report.gold;
     const rep0 = s.rep;
     s.rep = Math.max(0, s.rep + report.rep);
@@ -1154,8 +1156,10 @@ Object.assign(Game, {
         const d = this.traitsClash(a, b) ? -6 : (outcome === 'great' ? 8 : won ? 5 : 3) * (a.companyId === b.companyId ? 1 : 0.5);
         this.addRel(a, b, d);
         if (before < FRIEND_REL && this.rel(a, b) >= FRIEND_REL) {
-          this.careerEvent(a, '새 전우 · ' + b.name);
-          this.careerEvent(b, '새 전우 · ' + a.name);
+          if (!this.yearTurns) {
+            this.careerEvent(a, '새 전우 · ' + b.name);
+            this.careerEvent(b, '새 전우 · ' + a.name);
+          }
           this.log(`${a.name}${josa(a.name, '과', '와')} ${b.name}${josa(b.name, '이', '가')} 전우가 되었습니다!`, 'good');
         }
         if (before > RIVAL_REL && this.rel(a, b) <= RIVAL_REL) this.log(`${a.name}${josa(a.name, '과', '와')} ${b.name}의 사이가 틀어졌습니다.`, 'bad');
