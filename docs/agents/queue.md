@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C80-fix-morale-test-fixture` | **REVIEW** | D71 FIX(`579f072f` 기준): `tools/sim/morale_test.js` 모의 DOM(`append` 등)·`turnUsable` 보강으로 `verify_all.js --full` 62/62 복구(게임 코드 무변경) ([요청서](https://github.com/allycat92/pixel-management/blob/08b93d1d89978447e086dea3906a9ba39f77f9e7/docs/agents/tasks/C80-fix-morale-test-fixture.md)) |
 | Codex | `C79-p7-ending-medals-and-replay-goals` | **REVIEW** | Claude P7(E-1·E-2, `C78` 기준): 엔딩/게임오버 「이번 판 훈장」+「도감 보기」 + 새 회차 접힌 「지난 회차 · 다음 목표」 카드(비공개 `???` 보호·`medalList`/`medalsOf`·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/25a99252746f46997631134a3695ff227ba05989/docs/agents/tasks/C79-p7-ending-medals-and-replay-goals.md)) |
 | Codex | `C78-p7-save-codex-backup-ui` | **REVIEW** | Claude P7(B-1·B-2, `579f072f` 기준): 메뉴 저장 파일 받기/불러오기(2단 확인·자동 사전 백업·리로드 토스트) + 도감 받기/불러오기(합치기/덮어쓰기·`code` 구분, `js/game.js` 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/25a99252746f46997631134a3695ff227ba05989/docs/agents/tasks/C78-p7-save-codex-backup-ui.md)) |
 | Codex | `C77-codex-export-import-core` | **REVIEW** | `d87ebfbc` 기준: `js/run-codex.js` 회차 도감·훈장 JSON 내보내기·불러오기(`exportJson`/`importJson`, merge/replace, 손상 안전 거부) + `run_codex_test.js` 검증(UI 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/39f517d47d60c1632665fe6f4c2066788a94bb63/docs/agents/tasks/C77-codex-export-import-core.md)) |
