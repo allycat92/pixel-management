@@ -3449,11 +3449,13 @@ const UI = (() => {
     const isMark = (n) => !!(n && n.classList && n.classList.contains('tip-q'));
     function hide() {
       if (watch) { clearInterval(watch); watch = 0; }
-      if (tip) tip.remove();
+      const closing = tip;
       // Q86: 「?」 단추의 열림 표시·말풍선 연결을 거둔다
       if (isMark(anchor)) { anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-describedby'); }
       if (anchor) anchor.classList.remove('tap-tip-far');
       tip = null; anchor = null; byKey = false; keep = null;
+      // 초점이 있던 단추를 제거하면 focusout이 동기적으로 다시 들어올 수 있다.
+      closing?.remove();
     }
     function show(n) {
       const text = titleOf(n);
@@ -3477,6 +3479,7 @@ const UI = (() => {
         } }));
       }
       // Q88: 말풍선을 눌러도 초점이 「?」 단추를 떠나지 않게 — 떠나면 아래 focusout 이 click 전에 말풍선을 지워 click 이 오지 않는다
+      tip.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') e.preventDefault(); });
       tip.addEventListener('mousedown', (e) => e.preventDefault());
       anchor = n;
       if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', body.id); }
@@ -3686,7 +3689,8 @@ const UI = (() => {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
-      if (!modalOpen && e.target === document.body && !justClosed() && !e.isComposing &&
+      if (!modalOpen && !justClosed() && !e.isComposing &&
+          !e.target?.closest?.('input, textarea, select, [contenteditable]') &&
           !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
         const button = document.querySelectorAll('.tabs .tab')[Number(e.key) - 1];
         if (button && !button.disabled) { e.preventDefault(); setTab(button.dataset.tab); }
