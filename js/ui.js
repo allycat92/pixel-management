@@ -1021,6 +1021,87 @@ const UI = (() => {
   // Q96: 대여 장비 표시 — 창고 후보 줄과 지금 장착 줄이 같은 깃발·「대여」와 본문 설명을 쓴다 (터치에서는 title 이 안 보인다). 장착·단련·판매 규칙은 그대로
   const loanChip = (it) => (it && it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null);
   const loanNote = (it) => (it && it.loan ? el('div', { class: 'small muted', text: '대여품 — 판매·단련 불가' }) : null);
+  function equipDiff(it, cur) {
+    return Object.keys(STAT_NAMES).map((k) => {
+      const d = (it.bonus[k] || 0) - (cur && cur.bonus[k] ? cur.bonus[k] : 0);
+      return d ? `${STAT_NAMES[k]}${signed(d)}` : null;
+    }).filter(Boolean).join(' ');
+  }
+
+  const gearScore = it => it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0;
+
+  function bulkPlan() {
+    const own = new Set(Game.ownCompanies().map(c => c.id));
+    const rank = m => Game.isCaptain(m) ? 0 : Game.isAide(m) ? 1 : 2;
+    const members = Game.state.mercs.filter(m =>
+      m.status !== 'quest' && (m.companyId == null || own.has(m.companyId)))
+      .sort((a, b) => rank(a) - rank(b) || b.level - a.level);
+    const rows = [];
+    const pools = new Map();
+    const bestFirst = (a, b) => gearScore(b) - gearScore(a);
+    for (const slot of ['weapon', 'armor', 'trinket']) {
+      pools.set(slot, Game.state.inventory.filter(it => it.slot === slot).sort(bestFirst));
+    }
+    // 각 칸은 한 번만 방문한다. 창고 복사본에 벗은 장비를 돌려 다음 사람에게 넘긴다.
+    for (const upgrade of [false, true]) {
+      for (const [slot, pool] of pools) {
+        for (const m of members) {
+          const cur = m.equip[slot];
+          if (!pool.length) break;
+          if (!!cur !== upgrade || gearScore(pool[0]) <= gearScore(cur)) continue;
+          rows.push({ m, cur, it: pool.shift() });
+          if (cur) {
+            pool.push(cur);
+            pool.sort(bestFirst);
+          }
+        }
+      }
+    }
+    return rows;
+  }
+
+  function bulkEquipButton() {
+    const disabled = !Game.state.inventory.length || !bulkPlan().length;
+    return el('button', { class: 'btn small guard bulk-equip', text: '일괄 장착 ▸', disabled,
+      title: disabled ? '지금 더 나은 장비가 없습니다' : null, onclick: openBulkEquip });
+  }
+
+  function openBulkEquip() {
+    const rows = bulkPlan();
+    const empty = rows.filter(r => !r.cur).length;
+    const submit = el('button', { class: 'btn primary guard', onclick: confirm });
+    const checks = rows.map(() => el('input', { type: 'checkbox', checked: true, onchange: update }));
+    function update() {
+      const n = checks.filter(c => c.checked).length;
+      submit.textContent = '선택한 ' + n + '개 장착';
+      submit.disabled = !n;
+    }
+    function confirm() {
+      // 앞 줄 선택이 바뀌어도 다른 장비로 대체하지 않고 실제 창고에 돌아온 것만 장착한다.
+      let skipped = 0;
+      rows.forEach(({ m, cur, it }, i) => {
+        if (!checks[i].checked) return;
+        if (m.status === 'quest' || m.equip[it.slot] !== cur || !Game.state.inventory.includes(it)) {
+          skipped++;
+          return;
+        }
+        Game.equip(m.id, it.id);
+      });
+      closeModal();
+      if (skipped) toast(skipped + '개는 앞 줄을 꺼서 건너뜀');
+    }
+    update();
+    openModal(el('div', { class: 'bulk-preview' },
+      el('h2', { text: rows.length + '개 장착 제안 · 빈 칸 ' + empty + ' · 상향 ' + (rows.length - empty) }),
+      el('div', { class: 'bulk-list' }, rows.map(({ m, cur, it }, i) =>
+        el('label', { class: 'bulk-row' }, checks[i], mini(m.look),
+          el('span', {}, el('b', { text: m.name + ' · ' + SLOT_NAMES[it.slot] }),
+            el('span', {}, cur ? cur.name : '빈 칸', loanChip(cur), ' → ', it.name, loanChip(it)),
+            el('span', { class: 'small diff', text: '변화: ' + equipDiff(it, cur) }))))),
+      el('div', { class: 'modal-actions wrap' }, submit,
+        el('button', { class: 'btn', text: '취소', onclick: closeModal }))));
+  }
+
   function openEquip(mercId) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -1054,10 +1135,7 @@ const UI = (() => {
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
       options.forEach((it) => {
-        const diffText = Object.keys(STAT_NAMES).map((k) => {
-          const d = (it.bonus[k] || 0) - (cur && cur.bonus[k] ? cur.bonus[k] : 0);
-          return d ? `${STAT_NAMES[k]}${signed(d)}` : null;
-        }).filter(Boolean).join(' ');
+        const diffText = equipDiff(it, cur);
         body.append(el('div', { class: 'row item-row' },
           itemIcon(it.base, it.tier, 2),
           el('div', { class: 'grow' },
@@ -3866,7 +3944,7 @@ const UI = (() => {
   return {
     init, render, toast, tabs, setTab,
     h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
-    openModal, closeModal, confirmBox, openMerc, openTransfer,   // Q113-1: 예비 인원 「배속」도 이 창
+    openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };
 })();

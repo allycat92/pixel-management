@@ -1503,3 +1503,9 @@ body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-
   .map-more { display: none; }
   .map-filters, .map-places { margin-bottom: 4px; }
 }
+
+.bulk-list { max-height: 55vh; overflow-y: auto; }
+.bulk-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.bulk-row input { width: 20px; height: 20px; accent-color: var(--gold); }
+.bulk-row > span:last-child { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.bulk-row:has(input:not(:checked)) > span { opacity: .6; }

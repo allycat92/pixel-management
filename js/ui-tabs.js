@@ -287,6 +287,7 @@
     const labels = { promo: '승급 가능', cap: '상한 도달', gear: '빈 장비 칸', tired: '탈진', injured: '부상' };
     for (const [k, n] of Object.entries(counts)) {
       if (n) bar.append(overviewButton(labels[k] + ' ' + n, () => apply(mgmtFilter === k ? null : k), { 'data-filter': k }));
+      if (k === 'gear') bar.append(UI.bulkEquipButton());
     }
     const empty = Object.keys(FACILITIES).filter(k => Game.staffSeatLine(k)?.kind === 'empty').length;
     if (empty) bar.append(overviewButton('스태프 빈 자리 ' + empty, () => jumpTab('facilities', ['.staff-seat.seat-empty'])));
