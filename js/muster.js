@@ -230,7 +230,8 @@ Object.assign(Game, {
           const guard = us.map((u, j) => {
             const key = heroes[j], captain = key && CAPTAINS[key];
             const cls = captain ? CAPTAIN_CLASSES[key].style : j % 2 === 0 ? 'warrior' : 'cleric';
-            const named = captain ? captain.name : gate ? (j === 0 && gate.form !== 'heroes' ? gate.leader : '천사 병사') : (j ? '성광 수호대' : '천사');
+            const gateName = gate?.form === 'heroes' ? '영웅 연합군 지휘관' : gate?.leader;
+            const named = captain ? captain.name : gate ? (j === 0 ? gateName : '천사 병사') : (j ? '성광 수호대' : '천사');
             const look = captain ? { ...captain.look, cls, cap: key }
               : { ...u.look, cls, adv: cls === 'warrior' ? 'paladin' : undefined, tint: { outfit: color, accent } };
             return { ...u, cls, named, leader: j === 0, look,
