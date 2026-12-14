@@ -27,9 +27,12 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C68-battle-report-gist-chips` | **READY** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) (`tasks/C68-battle-report-gist-chips.md`) |
+| Codex | `C69-dispatch-recommended-formation` | **READY (C68 직후 착수)** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
 | GPT | `D67-medals-threshold-distribution` | **READY** | 독립 측정(`2d270a64`): 길드 훈장 16종 문턱 분포 실측(선한 전투 24 · 악의 전투 24 · 굴림 24 = 72판, 도달 불가능/과다 항목 점검) (`tasks/D67-medals-threshold-distribution.md`) |
 | GPT | `Q149-c67-roll-seal-gate-qa` | **READY (D67 직후 착수)** | Dot 일반 QA(`970f9707`): C67 굴림(`36/35·34`) vs 전투(`52/45·50`) 「큰 봉인 채비」 UI 분기 1280/390px + 55/55 + 신규 MD5 `c6166b07...` 확인 (`tasks/Q149-c67-roll-seal-gate-qa.md`) |
-| Claude | `P5-battle-report-and-preset-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 아이콘 전투 리포트 승패 원인 요약 개선(UI 전용) ② 출격 편성 QoL(추천 편성 채우기 등, MD5 무영향) (`tasks/P5-battle-report-and-preset-spec.md`) |
+| Claude | `P6-world-overview-and-management-qol-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 ON 중후반 길드 관리 피로도 완화 UI 2건 ② 세계 지도/세력 판도 한눈 요약 개선(MD5 무영향) (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Claude | `P5-battle-report-and-preset-spec` | **DONE — PASS `5fcc40d9` (→ C68·C69 발행)** | 아이콘 전투 리포트 한눈 요약 칩 + 출격 추천/지난 편성 QoL 설계 통과(주인 12-03 band/R 비노출·UI 전용·MD5 불변) (`tasks/P5-battle-report-and-preset-spec.md`) |
 | Codex | `C67-roll-mode-seal-gate-r2` | **REVIEW — `970f9707`, 총괄 검수 + 55/55 통과 · Q149 대기** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 전투 모드 52/45·50 불변, UI 체크리스트 동기화, 구형 MD5 양쪽 유지 + 신규 MD5 `c6166b07...`) (`tasks/C67-roll-mode-seal-gate-r2.md`) |
 | GPT | `Q148-c65-c66-browser-qa` | **DONE — 게임 반영 `2d270a64` (`7d65130e` PASS)** | Dot 일반 QA(`362f089f`): 390/1280px 훈장 16종·비공개 5종 `???`·최초 획득 유지·서약 차단 8명·합류 보존·도감 미노출·콘솔 0·55/55 통과 (`tasks/Q148-c65-c66-browser-qa.md`) |
 | Codex | `C66-evil-oath-light-captains-block` | **DONE — 게임 반영 `2d270a64` (Q148 PASS)** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·`서약으로 등 돌림`·A3 도감 비노출·`evil_path` 144/144) (`tasks/C66-evil-oath-light-captains-block.md`) |
