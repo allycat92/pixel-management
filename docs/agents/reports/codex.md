@@ -1200,3 +1200,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - 요청서 blob `c460ae3c5844f21f523afc0ca5d1b8d1e284449d`, 기준 `579f072f`, 후보 [`ea5ee110446402e4c3813be3f41a13583f7d6786`](https://github.com/allycat92/pixel-management/commit/ea5ee110446402e4c3813be3f41a13583f7d6786), 납품 브랜치 `agent/codex-c80`.
 - 기준판에서 reportGist의 TypeError: bar.append is not a function 재현. tools/sim/morale_test.js 한 파일만 수정. 모의 노드의 자식·부모 연결, append/remove, textContent, classList, style을 보강하고 실제 ui.js의 turnUsable을 발췌. 요약 칩과 재생 정보 없는 적 쓰러짐 표시 회귀 검사 추가. 게임 코드와 화면 변경 없음.
 - `node tools/sim/morale_test.js --bot` 364 통과, 실패 0. `node tools/sim/verify_all.js --full` 62/62 통과(148.29초, 종료 0). endings.js와 battle.js 100 포함. MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치. 실브라우저 재검증은 범위 밖.
+
+## C81-p8-onboarding-and-help-polish — STARTED
+
+- 요청서 blob `a45be513bda1030ab6a7d7e1fc5ae9fd04bd5cc9`, 인계 `b1613211b054aaf407c4a2eb224f5cda5ae33bd9`, 기준 `7a4fa394`.
