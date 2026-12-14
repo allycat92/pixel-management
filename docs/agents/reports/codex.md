@@ -1204,3 +1204,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C81-p8-onboarding-and-help-polish — STARTED
 
 - 요청서 blob `a45be513bda1030ab6a7d7e1fc5ae9fd04bd5cc9`, 인계 `b1613211b054aaf407c4a2eb224f5cda5ae33bd9`, 기준 `7a4fa394`.
+
+## C81-p8-onboarding-and-help-polish — REVIEW
+
+- 요청서 blob `a45be513bda1030ab6a7d7e1fc5ae9fd04bd5cc9`, 기준 `7a4fa394`, 후보 [`40b33458bf1fa18a9549cc2861367a10cfe6593c`](https://github.com/allycat92/pixel-management/commit/40b33458bf1fa18a9549cc2861367a10cfe6593c), 납품 브랜치 `agent/codex-c81`.
+- UI 파일 3개만 변경. 시설명에 맞춰 ‘길드 여관의 침상’으로 표기. G2~G6, 스태프·공적·단련 풀이 및 설명 버튼, 직속 단원 수(대장 제외) 등으로 계산하는 처음 할 일 5개 추가. 닫힘은 기기별 UI 키에만 저장. 숫자 단축키는 이번 범위에서 안내만 추가하고 실제 연결은 C82 대상.
+- Chrome headless 390/1280px에서 D1 펼침·5개 이동, D7 정산 전·D8 완료·D15 접힘·D16 숨김, 닫힘 키와 탭 재방문, 재앙 전후 헌납 안내, 스포일러 비노출 및 설명 버튼 확인. Game.save/load 전후 Game.exportSaveJson 문자열 동일. 가로 넘침·콘솔 오류 0. 실기기 터치는 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(27.31초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
