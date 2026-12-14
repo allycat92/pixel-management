@@ -1016,3 +1016,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C64-p3-scout-oath-copy-and-codex-polish — STARTED
 
 - 요청서 blob `c11dc3096813428171aa9cdddbe89b4d6bb40d23`, 인계 `99bbbc0cc5d066a65063a53f8f82c2518a127fb8`, 기준 `153456e5`.
+
+## C64-p3-scout-oath-copy-and-codex-polish — REVIEW
+
+- 요청서 blob `c11dc3096813428171aa9cdddbe89b4d6bb40d23`, 기준 `153456e5`, 후보 [`be2137a4e4bd573ef0ea55914fb5c5d87c95f8a8`](https://github.com/allycat92/pixel-management/commit/be2137a4e4bd573ef0ea55914fb5c5d87c95f8a8), 납품 브랜치 `agent/codex-c64`.
+- 스카우트 거점 개방 판정을 유지하고 서약으로 적대하는 기존 세력의 안내를 ‘서약으로 적대’로 변경. 이번 판 상세에 일반 대원 S/A, 스태프 역할·최고 등급(내부 등급 번호, 없으면 null), 합류 대장 1~4단 분포, 헌납 금액과 성장 규칙 버전 표시. 공개되지 않은 대장과 풀 밖 지휘관은 발견 목록에서 제외.
+- `node tools/sim/verify_all.js --quick` 55/55 ok (27.05초), 종료 0. evil_path 126/126, run_codex 37/37, save_compat 148/148. 4종 off 구형 저장 불러오기와 현행 기본판, 서약·영웅 연합군, 도감 JSON 손상 시 게임 저장·백업 분리, 상태·난수 불변 확인. MD5 구형 풀 off/on과 신규 모두 일치. 공백 검사 및 GitHub 트리 일치.
+- Chrome headless 390/1280px에서 스태프 전 역할·긴 길드명·30판을 넣고 36개 상세 항목을 모두 펼쳐 지표 및 ??? 마스킹 확인. 도감 너비/스크롤 너비 307/307, 1052/1052px로 넘침 없음. 요청 범위 내 미확인 사항 없음.
