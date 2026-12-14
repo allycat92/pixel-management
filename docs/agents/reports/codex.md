@@ -1060,3 +1060,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C68-battle-report-gist-chips — STARTED
 
 - 요청서 blob `2d8575ac1e35e3198d4f0acb6b46a5f2fcae5b2f`, 인계 `a05e478ef209ee1463d34774685244734189baed`, 기준 `2d270a64`.
+
+## C68-battle-report-gist-chips — REVIEW
+
+- 요청서 blob `2d8575ac1e35e3198d4f0acb6b46a5f2fcae5b2f`, 기준 `2d270a64`, 후보 [`013b77cb72fbead5516cd888678cec1dd2757e7e`](https://github.com/allycat92/pixel-management/commit/013b77cb72fbead5516cd888678cec1dd2757e7e), 납품 브랜치 `agent/codex-c68`.
+- js/ui.js와 css/style.css만 변경. 배너·제목 아래에 결과, 결정적 순간, 양측 쓰러짐, 수훈, 편별 궁극기 표시. 사기 상세와 결전 단계별 내역 유지. 적 쓰러짐은 기존 전환점 기록에 없어 같은 해시의 재생 결과를 재사용하거나 굳힌 편성을 짧게 나눠 재생해 집계. 해시 확인 불가 시 — 표시.
+- Chrome headless 임시 보고서로 390px / 1280px 검증. 전투 계산 후 칩 5개(아군 0·적 1, ★ 리코, 궁극기 2·1), 결과 문구 6종과 사기 상세 확인. 지연 집계 전후 높이 각각 82→82px / 53→53px. 가로 넘침 0, 콘솔 오류 0, band·R 시험값 DOM 노출 0. 장기 캠페인과 다단계 결전 실플레이는 미확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(28.72초, 종료 0). 구형 풀 off/on 및 기본 MD5 f8b2beb9… / 93523d6c… / 769a76e7… 모두 일치. 공백 검사 통과, GitHub 트리와 로컬 일치.
