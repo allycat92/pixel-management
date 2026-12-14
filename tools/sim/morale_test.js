@@ -770,13 +770,55 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   const head1 = src.indexOf('\n  }\n', head0);
   const report0 = src.indexOf('  function morOf(');
   const report1 = src.indexOf('\n  }\n', src.indexOf('  function missionReport(', report0));
+  // Keep element children separate from text, as reportGist checks childElementCount.
+  function el(tag, attrs = {}, ...children) {
+    const nodes = [];
+    const classes = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+    const node = {
+      tag, attrs, style: {}, parentNode: null,
+      classList: {
+        contains: k => classes.has(k),
+        add(...keys) { keys.forEach(k => classes.add(k)); attrs.class = [...classes].join(' '); },
+        remove(...keys) { keys.forEach(k => classes.delete(k)); attrs.class = [...classes].join(' '); },
+      },
+      get children() { return nodes.filter(n => typeof n !== 'string'); },
+      get childElementCount() { return this.children.length; },
+      get textContent() { return nodes.map(n => typeof n === 'string' ? n : n.textContent).join(''); },
+      set textContent(value) {
+        for (const child of this.children) child.remove();
+        nodes.length = 0;
+        nodes.push(String(value));
+      },
+      append(...items) {
+        for (const child of items) {
+          if (typeof child !== 'object') { nodes.push(String(child)); continue; }
+          child.remove();
+          child.parentNode = this;
+          nodes.push(child);
+        }
+      },
+      remove() {
+        if (this.parentNode) this.parentNode.detach(this);
+      },
+      detach(child) {
+        nodes.splice(nodes.indexOf(child), 1);
+        child.parentNode = null;
+      },
+    };
+    if (attrs.text != null) node.textContent = attrs.text;
+    node.append(...children.flat().filter(c => c != null && c !== false));
+    return node;
+  }
+  const usable = src.split('\n').find(line => line.startsWith('  const turnUsable ='));
+  if (!usable) throw new Error('UI turnUsable helper not found');
   const render = new Function('env', `
     const { Morale, josa, el, PROVINCES, FACTIONS, turnNow, effectLines, icon, signedGold, signed } = env;
+    ${usable}
     ${src.slice(head0, head1 + 4)}
     ${src.slice(report0, report1 + 4)}
     return missionReport;
   `)({
-    Morale: Mo, josa: R('josa'), el: (tag, attrs, ...children) => ({ tag, attrs, children }),
+    Morale: Mo, josa: R('josa'), el,
     PROVINCES: R('PROVINCES'), FACTIONS: R('FACTIONS'),
     turnNow: () => null, effectLines: () => [], icon: () => null, signedGold: String, signed: String,
   });
@@ -794,6 +836,11 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
     successions: [{ s: 0, t: 10.55, role: 'acting', name: '볼드' }],
   };
   const d8Panel = report(d8);
+  const gist = d8Panel.children.find(n => n.classList.contains('battle-gist'));
+  check('C80 report summary: attached chips and unavailable replay count',
+    gist?.parentNode === d8Panel && gist.children.every(n => n.parentNode === gist) &&
+    gist.textContent.includes('전열 붕괴') && gist.textContent.includes('쓰러짐 아군 0 · 적 —'));
+
   sameLines('C38 D8 report fixture: sorted exact chronology', chronology(d8Panel), [
     '10.50초 · 바렌 쓰러짐', '10.55초 · 대리 부관 볼드가 지휘를 이어받았습니다.', '10.60초 · 볼드 쓰러짐', '12.45초 · 아군 후퇴',
   ]);
