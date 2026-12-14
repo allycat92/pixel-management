@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C72-content-and-ui-integrity-test` | **REVIEW** | 순수 무결성 테스트(`b2b90821` 기준): `index.html` 스크립트 순서·세계 2 데이터 교차 참조·훈장/한국어 문구·`runSummary` 무결성(`tools/sim/content_integrity_test.js`) + `verify_all.js` 연결 ([요청서](https://github.com/allycat92/pixel-management/blob/e1767620bca96635bc80614c15a879856ad99433/docs/agents/tasks/C72-content-and-ui-integrity-test.md)) |
 | Codex | `C71-all-switches-and-roll-seal-test` | **REVIEW** | 순수 회귀 테스트(`494f3510` 기준): 4스위치 기본 ON 교차 동작 + C67 굴림/전투 `sealGate` 경계값 테스트(`tools/sim/all_switches_test.js`) + `verify_all.js` 연결 ([요청서](https://github.com/allycat92/pixel-management/blob/f707d52ac3e6bea52aa0e58e235b058b7c67481d/docs/agents/tasks/C71-all-switches-and-roll-seal-test.md)) |
 | Codex | `C70-medals-d67-threshold-polish` | **REVIEW** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 ([요청서](https://github.com/allycat92/pixel-management/blob/f40cc4b6c100915dfd46c420cc02ad6ac0a7876e/docs/agents/tasks/C70-medals-d67-threshold-polish.md)) |
 | Codex | `C69-dispatch-recommended-formation` | **REVIEW** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/f40cc4b6c100915dfd46c420cc02ad6ac0a7876e/docs/agents/tasks/C69-dispatch-recommended-formation.md)) |
