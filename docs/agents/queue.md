@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `D69-all-on-evil-roll-and-5cal-matrix` | **REVIEW — 측정 완료** | 굴림 24/24·재앙별 전투 25/25 어둠 승리, 파산·수도 소유권 불일치·C66 차단 누락 0. [측정](reports/gpt-qa.md#d69-all-on-evil-roll-and-5cal-matrix) |
 | GPT | `Q150-c68-c69-browser-qa` | **REVIEW — FIX** | C69 추천이 전투 화면 전력 13,423보다 11,730을 선택(390/1280). C68 요약·궁극기 이동·C70 훈장 및 55/55 통과. [보고](reports/gpt-qa.md#q150-c68-c69-browser-qa) |
 | GPT | `D68-c67-roll-sinks-recheck` | **REVIEW — 측정 완료** | 72판: 기본/소모처 3종 24/24 구원, 단련만 #12 파산. D120 이내 모든 조건 #24 한 건. [측정](reports/gpt-qa.md#d68-c67-roll-sinks-recheck) |
 | GPT | `Q149-c67-roll-seal-gate-qa` | **REVIEW — PASS** | 390/1280 굴림 36/35·34, 전투 52/45·50 일치. 동일 편성 D171 굴림만 대두·전투 봉인 대기 유지. 55/55 및 MD5 3종 일치. [보고](reports/gpt-qa.md#q149-c67-roll-seal-gate-qa) |
