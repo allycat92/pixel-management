@@ -1168,3 +1168,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - RunCodex.exportJson/importJson과 회귀 테스트만 변경. 세계 2 키·필드 검증 후 한 번만 저장. 구형 v1의 bosses·medals 생략 허용. 기본 병합은 같은 회차 ID에서 더 진행된 일차를 택하고 30회 제한, 양쪽 at이 있으면 빠른 훈장 기록을 택하고 그 외에는 기존 기록 유지. 기존 저장이 손상된 경우 병합을 거부하고 검증된 파일의 명시적 replace만 허용.
 - `node tools/sim/run_codex_test.js` 103/103 통과. 빈 저장소 복원, 합집합·중복·상한·최초 획득, 교체, 손상·알 수 없는 키 거부와 저장 예외 확인. 저장 예외는 모의 localStorage로 검증. 실제 기기 간 전송 및 UI 연결은 범위 밖.
 - `node tools/sim/verify_all.js --quick` 59/59 통과(25.80초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub 트리와 로컬 인덱스 일치.
+
+## C78-p7-save-codex-backup-ui — STARTED
+
+- 요청서 blob `3e28abf1d38ddc39b6a78208ce3cf16ab723c7ac`, 인계 `25a99252746f46997631134a3695ff227ba05989`, 기준 `579f072f`.
