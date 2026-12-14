@@ -27,11 +27,12 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C68-battle-report-gist-chips` | **READY** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) (`tasks/C68-battle-report-gist-chips.md`) |
-| Codex | `C69-dispatch-recommended-formation` | **READY (C68 직후 착수)** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
-| Codex | `C70-medals-d67-threshold-polish` | **READY (C69 직후 착수)** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 (`tasks/C70-medals-d67-threshold-polish.md`) |
+| Codex | `C70-medals-d67-threshold-polish` | **READY** | Dot D67 반영: `swift_dawn`(전투 220일·굴림 120일 분리) + `full_hall` 문구(`대장 8명 동시 보유`) 보정 (`tasks/C70-medals-d67-threshold-polish.md`) |
 | GPT | `D68-c67-roll-sinks-recheck` | **READY** | 독립 측정(`494f3510`): C67 굴림 R2 반영 후 굴림 소모처 C0 vs C1(`sponsor,donate,refine`) vs C2(`refine`) 24시드 + 이른 새벽 분포 재확인 (`tasks/D68-c67-roll-sinks-recheck.md`) |
+| GPT | `Q150-c68-c69-browser-qa` | **READY (D68 직후 착수)** | Dot 일반 QA(`650b2016`, `origin/agent/codex-c69`): C68 전투 리포트 한눈 요약 칩 + C69 출격 추천/지난 편성 390/1280px 실브라우저 QA (`tasks/Q150-c68-c69-browser-qa.md`) |
 | Claude | `P6-world-overview-and-management-qol-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 ON 중후반 길드 관리 피로도 완화 UI 2건 ② 세계 지도/세력 판도 한눈 요약 개선(MD5 무영향) (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Codex | `C69-dispatch-recommended-formation` | **REVIEW — 총괄 코드 검수 PASS (`650b2016`) · Q150 대기** | Claude P5 파트 2 기반: 출격 모달 「추천 편성」 + 「지난 편성」(세션 메모리) 버튼(UI 전용·band/R 미노출·MD5 불변) (`tasks/C69-dispatch-recommended-formation.md`) |
+| Codex | `C68-battle-report-gist-chips` | **REVIEW — 총괄 코드 검수 PASS (`013b77cb`) · Q150 대기** | Claude P5 파트 1 기반: 아이콘 전투 리포트 상단 「한눈 요약」 칩(결과 까닭·결정적 순간·쓰러짐·★ 수훈·궁극기, UI 전용·band/R 미노출·MD5 불변) (`tasks/C68-battle-report-gist-chips.md`) |
 | GPT | `Q149-c67-roll-seal-gate-qa` | **DONE — 게임 반영 `494f3510` (`01a221bb` PASS)** | Dot 일반 QA(`970f9707`): 390/1280px 굴림 36/35·34 vs 전투 52/45·50 분기·D171 동일 편성 굴림만 대두 확인·55/55·MD5 3종 일치 (`tasks/Q149-c67-roll-seal-gate-qa.md`) |
 | Codex | `C67-roll-mode-seal-gate-r2` | **DONE — 게임 반영 `494f3510` (Q149 PASS)** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 전투 모드 불변, UI 체크리스트 동기화, `verify_all --quick` 55/55, 신규 MD5 `c6166b07...`) (`tasks/C67-roll-mode-seal-gate-r2.md`) |
 | GPT | `D67-medals-threshold-distribution` | **DONE — 측정 완료 `abc4f168` (→ C70)** | 길드 훈장 16종 72판 분포 실측: `swift_dawn` 전투 0/24(최단 D185) → 전투 220일 분리 권고, `full_hall` 동시 보유 문구 명확화 권고 → C70 (`tasks/D67-medals-threshold-distribution.md`) |
