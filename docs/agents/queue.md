@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C78-p7-save-codex-backup-ui` | **REVIEW** | Claude P7(B-1·B-2, `579f072f` 기준): 메뉴 저장 파일 받기/불러오기(2단 확인·자동 사전 백업·리로드 토스트) + 도감 받기/불러오기(합치기/덮어쓰기·`code` 구분, `js/game.js` 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/25a99252746f46997631134a3695ff227ba05989/docs/agents/tasks/C78-p7-save-codex-backup-ui.md)) |
 | Codex | `C77-codex-export-import-core` | **REVIEW** | `d87ebfbc` 기준: `js/run-codex.js` 회차 도감·훈장 JSON 내보내기·불러오기(`exportJson`/`importJson`, merge/replace, 손상 안전 거부) + `run_codex_test.js` 검증(UI 무변경·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/39f517d47d60c1632665fe6f4c2066788a94bb63/docs/agents/tasks/C77-codex-export-import-core.md)) |
 | Codex | `C76-p6-bulk-equip-preview` | **REVIEW** | Claude P6(I-2, `C75` 기준): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/8b44059d483f28b362cccff3ae9509ccedb7c45b/docs/agents/tasks/C76-p6-bulk-equip-preview.md)) |
 | Codex | `C75-p6-mgmt-todo-and-map-overview` | **REVIEW** | Claude P6(I-1·M-1·M-1b·M-2, `e9861823` 기준): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) ([요청서](https://github.com/allycat92/pixel-management/blob/807e8e8db9b904ea63128684aa971aed3340409c/docs/agents/tasks/C75-p6-mgmt-todo-and-map-overview.md)) |
