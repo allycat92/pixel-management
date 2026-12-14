@@ -1112,3 +1112,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - tools/sim/content_integrity_test.js 신규 추가, verify_all.js의 quick·full 공통 목록에 연결. 게임 JS·HTML·CSS 변경 없음.
 - `node tools/sim/content_integrity_test.js` 1062/1062 통과(러너 측정 0.25초). 스크립트 경로·중복·상대 순서, 세계 2 대장 직업(CAPTAIN_CLASSES.style)·서약 명단·영지 양방향 인접·재앙과 봉인/군세, 스태프 7종·결말·훈장 16종 문구, 전투 새 판 runSummary 확인. 비공개 훈장 표는 검사 전용 VM에서 추출. 메모리에서 스크립트 중복 2건, 서약 대장 참조 오류, 훈장 ID 중복·undefined 제목, UI 초기화 예외를 넣은 6건 모두 검출.
 - `node tools/sim/verify_all.js --quick` 59/59 통과(26.40초, 종료 0). 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사·GitHub 트리 대조 통과. UI 검사는 최소 DOM으로 전역 로드와 공개 API까지 확인. 브라우저 렌더링 및 --full 별도 실행은 미실시.
+
+## C73-save-export-import-core — STARTED
+
+- 요청서 blob `6f266dce825a5c2dec4e842f174dafdfff05770f`, 인계 `4515c00eed3669596eea71eef24bb29cc663d05f`, 기준 `c0b8b116`.
