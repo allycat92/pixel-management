@@ -4,7 +4,6 @@
 const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // 패권국 수도: 길드가 낀 결전은 장악도가 이 값 이하일 때만 수도를 넘긴다 (그 위면 장악도만 이만큼 깎인다)
 const CAPITAL_FALL_AT = 40;
-const OATH_SUPPLY_NEED = 3, OATH_PREP_DAYS = 89;
 
 Object.assign(Game, {
   initWorld() {
@@ -824,169 +823,6 @@ Object.assign(Game, {
     c.rep *= 3;
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
-  },
-  openCultContact() {
-    const s = this.state;
-    if (s.cultContact || this.corruption() < 30) return;
-    s.cultContact = true;
-    const text = '추종 세력의 전령이 길드를 찾아왔습니다. 남몰래 맡길 일이 있다고 합니다.';
-    this.log(text, 'world');
-    s.pendingReports.push({ special: 'news', title: '추종 세력과 접촉', factions: [], text });
-  },
-  oathSeals() {
-    return WORLD.seals.filter((seal) => seal.grade === 'great' && !this.calamitySlain(seal.holds));
-  },
-  calamitySlain(key) {
-    const s = this.state;
-    return s.calamityDefeated === key || (s.calamityLog || []).some((r) => r.key === key && r.end === 'slain');
-  },
-  queueOath() {
-    const s = this.state;
-    if ((s.oathOfferAfter || 0) > s.day || s.reportSlot?.item?.special === 'cultOath' ||
-        s.pendingReports.some((r) => r.special === 'cultOath') || !this.oathSeals().length) return;
-    s.pendingReports.push({ special: 'cultOath' });
-  },
-  answerOath(key) {
-    const s = this.state;
-    if (s.oath || s.over || this.corruption() < 60 || s.reportSlot?.item?.special !== 'cultOath') return false;
-    if (key == null) {
-      s.oathOfferAfter = s.day + 7;
-      return true;
-    }
-    if (!this.oathSeals().some((seal) => seal.holds === key)) return false;
-    s.oath = { calamity: key, day: s.day, supply: 0 };
-    delete s.oathOfferAfter;
-    this.log(`${FACTIONS[key].name}의 편에 서겠다고 서약했습니다.`, 'world');
-    this.chooseOathLeader();
-    this.dropDeadTargets();
-    this.cultBoard();
-    return true;
-  },
-
-  oathEnemy() {
-    const oath = this.state.oath;
-    if (!oath) return null;
-    if (oath.leader && !this.isDestroyed(oath.leader)) return oath.leader;
-    if (this.lightPowersFallen()) return this.strongestOathEnemy();
-    const candidates = this.aliveFactions().filter((f) => FACTIONS[f].hegemon && CAPITALS[f] &&
-      this.guildHostile(f) && this.provincesOf(f).length);
-    return ['church', 'crown'].find((key) => candidates.includes(key)) ||
-      candidates.sort((a, b) => this.strength(b) - this.strength(a))[0] || null;
-  },
-  chooseOathLeader() {
-    const s = this.state, oath = s.oath;
-    if (!oath || oath.leader) return;
-    const f = this.oathEnemy();
-    if (!f) return;
-    oath.leader = f;
-    const text = `${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 빛의 연합을 이끌고 길드에 맞섭니다.`;
-    this.log(text, 'world');
-    s.pendingReports.push({ special: 'news', title: '빛의 연합 결성', factions: [f], text });
-  },
-  oathPreparation() {
-    const s = this.state, oath = s.oath;
-    if (!oath) return null;
-    const supply = oath.supply ?? 0;
-    const daysLeft = Math.max(0, oath.day + OATH_PREP_DAYS - s.day);
-    return { supply, need: OATH_SUPPLY_NEED, daysLeft, ready: supply >= OATH_SUPPLY_NEED && daysLeft === 0 };
-  },
-  lightPowersFallen() { return this.isDestroyed('church') && this.isDestroyed('crown'); },
-  strongestOathEnemy() {
-    return this.aliveFactions().filter((f) =>
-      !this.isCalamity(f) && CAPITALS[f] && this.guildHostile(f) && this.provincesOf(f).length)
-      .sort((a, b) => this.strength(b) - this.strength(a))[0] || null;
-  },
-  chooseLightHostForm() {
-    const contesting = (f) => !this.isDestroyed(f) && this.provincesOf(f).length > 2;
-    const church = contesting('church'), crown = contesting('crown');
-    if (church && (!crown || this.strength('church') >= this.strength('crown'))) {
-      return { form: 'wingchurch', name: '천익 교단', leader: '대천사 루미엘', faction: 'church' };
-    }
-    if (crown) return { form: 'heavencrown', name: '천명 왕국', leader: '대천사 아우렐', faction: 'crown' };
-    const enemy = this.lightPowersFallen() ? this.strongestOathEnemy() : this.oathEnemy();
-    return { form: 'heroes', name: '영웅 연합군', leader: '영웅 연합군', faction: enemy || this.state.oath.leader };
-  },
-  openHeavenGate() {
-    const s = this.state, oath = s.oath;
-    if (!oath || s.over || s.heavenGate) return;
-    const risen = s.calamity === oath.calamity && s.calamityDay >= oath.day;
-    if (!risen && !this.oathPreparation().ready) return;
-    const host = this.chooseLightHostForm();
-    s.heavenGate = { day: s.day, ...host };
-    oath.leader = host.faction;
-    this.dropDeadTargets();
-    s.contracts.forEach((c) => {
-      if (c.cultQuest === 'oathCapital') c.title = this.oathCapitalTitle();
-    });
-    const leader = host.leader === host.name ? '' : `(${host.leader})`;
-    const text = `천공 첨탑에서 하늘의 문이 열렸습니다. ${host.name}${leader}의 빛의 군세가 재앙에 맞섭니다.`;
-    this.log(text, 'world');
-    s.pendingReports.push({ special: 'news', title: '하늘의 문 개방', factions: host.faction ? [host.faction] : [], text });
-  },
-  oathCapitalTitle() {
-    return `${this.state.heavenGate?.name || '빛의 연합'} 수도 공략`;
-  },
-  oathEndingCheck(capitalWon = false) {
-    const s = this.state, oath = s.oath;
-    if (!oath || s.over) return !!s.over;
-    const { calamity: cal, leader: f } = oath;
-    const vars = { cal: FACTIONS[cal].name, f: s.heavenGate?.name || FACTIONS[f]?.name || '빛의 연합' };
-    if (this.calamitySlain(cal)) {
-      s.won = false;
-      this.endGame('light_return', { cal, f, vars });
-    } else if (capitalWon || (f ? this.isDestroyed(f) : this.lightPowersFallen())) {
-      if (!capitalWon && this.lightPowersFallen() && this.strongestOathEnemy()) return false;
-      // 맹주가 먼저 멸망해도 준비 기간은 거친다. 보급 상대까지 사라지면 기간만 채운다.
-      const prep = this.oathPreparation();
-      if (!prep.ready && (prep.daysLeft || this.oathEnemy())) return false;
-      s.won = true;
-      this.endGame('dark_victory', { cal, f, vars });
-    }
-    if (s.over) s.contracts = s.contracts.filter((c) => c.cultQuest !== 'oathCapital');
-    return !!s.over;
-  },
-
-  oathCapitalProvince(leader) {
-    if (!leader) return null;
-    const cap = CAPITALS[leader];
-    if (cap && this.owner(cap) === leader) return cap;
-    const distance = PROV_DIST[cap] || {};
-    return this.provincesOf(leader).slice().sort((a, b) =>
-      Number(!!PROVINCES[b].landmarks?.length) - Number(!!PROVINCES[a].landmarks?.length) ||
-      PROVINCES[b].tier - PROVINCES[a].tier ||
-      (distance[a] ?? Infinity) - (distance[b] ?? Infinity) ||
-      a.localeCompare(b)
-    )[0] || null;
-  },
-
-  currentOathCapital(c) {
-    const { oath, over } = this.state;
-    return !!(oath?.leader && !over && c.target === oath.leader && c.issuer === oath.calamity &&
-      !this.calamitySlain(oath.calamity));
-  },
-
-  cultQuestEligible(c) {
-    const s = this.state;
-    if (c.cultQuest === 'oathCapital') {
-      return this.currentOathCapital(c) && !this.isDestroyed(c.target) && !!c.province &&
-        c.province === this.oathCapitalProvince(c.target) && this.owner(c.province) === c.target &&
-        this.oathPreparation().ready;
-    }
-    if (this.corruption() < 30 || !s.cultContact) return false;
-    if (c.cultQuest === 'oath') return !!(c.target && c.target === this.oathEnemy() &&
-      c.issuer === s.oath?.calamity && !this.calamitySlain(c.issuer));
-    if (c.cultQuest === 'starvault') return !!this.sealByKey('starvault') && !s.seals?.starvault && !this.storyDone('archmagus', 1);
-    const h = c.target, cap = CAPITALS[h];
-    return c.cultQuest === 'rebellion' && !!WORLD.rules.rebellion?.leaders[h] && !this.isDestroyed(h) && !s.calamity &&
-      !s.rebellions?.[h] && this.owner(cap) === h && ADJACENCY[cap].some((p) => this.owner(p) === h);
-  },
-
-  // 별의 서고 (지키는 세력 없음): 「몰림」으로는 깨지지 않고 악의 길에서 플레이어가 고른 파괴 공작으로만 깨진다.
-  sabotageSeal(key) {
-    const seal = this.sealByKey(key);
-    if (!seal || seal.keepers.length) return false;
-    this.breakSeal(seal, null);
-    return true;
   },
 
   // ───────── 패권 섬멸전 (paceRule >= 5 판, js/data.js HEGEMON_WAR — 주인 12-05 「한쪽이 멸망하기 전까지는 끝나지 않는 전쟁」) ─────────
@@ -2248,20 +2084,7 @@ Object.assign(Game, {
   endingDaily() {
     const s = this.state, C = WORLD.rules.conquest;
     if (s.over) return true;
-    if (s.oath) {
-      this.chooseOathLeader();
-      this.openHeavenGate();
-      if (s.heavenGate && this.lightPowersFallen() &&
-          (!s.heavenGate.faction || this.isDestroyed(s.heavenGate.faction))) {
-        const host = this.chooseLightHostForm();
-        if (host.faction && !this.isDestroyed(host.faction)) {
-          Object.assign(s.heavenGate, host);
-          s.oath.leader = host.faction;
-          this.dropDeadTargets();
-        }
-      }
-      return this.oathEndingCheck();
-    }
+    if (s.oath) return this.oathDaily();
     const tw = s.totalWar;
     if (tw && !tw.end) {
       if (s.calamity) return false;   // 재앙과 싸우는 동안 전면전은 멈춰 있다 (riseCalamity)

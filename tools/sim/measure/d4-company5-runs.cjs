@@ -13,7 +13,7 @@ const root=process.env.SIM_ROOT||path.resolve(__dirname,'../../..');
 const prelude='var STAT_KNOBS = '+JSON.stringify(stats)+';';
 let script=makeScript(mode==='battle'?['battle.js']:[],prelude);
 if(Object.keys(roll).length||process.env.D4_EXT||process.env.D4_EXT_NOP){
- const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','captains.js','stats.js','muster.js',...(mode==='battle'?['battle.js']:[])];
+ const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','evil_path.js','captains.js','stats.js','muster.js',...(mode==='battle'?['battle.js']:[])];
  let src=files.map(f=>fs.readFileSync(path.join(root,'js',f),'utf8')).join('\n');
  function swap(re,repl){assert(re.test(src),String(re));src=src.replace(re,repl);}
  if(Object.keys(roll).length)swap(/const PASSIVE_ROLL = \{ ([^\n}]+) \};/,(_,body)=>{
