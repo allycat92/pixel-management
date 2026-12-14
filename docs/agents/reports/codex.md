@@ -947,3 +947,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C58-save-compat-test-suite — STARTED
 
 - 요청서 blob `3f34bbdd9fa68d25834e1343238d6819120dd271`, 인계 `6d0fbe7c0dd40259b51bf07bf999800b79d9d0e8`, 기준 `c2144e94`. 5번 변경 승인 후 재개.
+
+## C58-save-compat-test-suite — REVIEW
+
+- 요청서 blob `3f34bbdd9fa68d25834e1343238d6819120dd271`, 기준 `c2144e94`, 후보 [`36ffd6bc75283d7dc33c32ca90054334ded45d8e`](https://github.com/allycat92/pixel-management/commit/36ffd6bc75283d7dc33c32ca90054334ded45d8e), 납품 브랜치 `agent/codex-c58`.
+- `tools/sim/save_compat_test.js` 추가, `verify_all.js` quick 편입. 게임 본체 변경 없음. 시드 91, 새 VM에서 세계 2 선한 길 91일차 출격 중 9개 항목(등급은 rank(), 활성 출격은 missions) 비교 및 101일차 진행, 악의 길 3형태와 서약·타락 보존 확인.
+- 구형 30명 풀, Q137 보급 2승·준비 88일 각각 카드 제거 및 정상 카드 유지, 세계 1 거절·원문 백업과 새 판 저장 후 백업 유지, 깨진 JSON·빈 문자열 거절 통과.
+- `node tools/sim/save_compat_test.js` 124/124, quick 내 재실행 124/124 (0.66초). `node tools/sim/verify_all.js --quick` 46/46 (19.62초), MD5 양쪽 일치, 종료 0. 공백 검사 통과, 검증 트리와 GitHub 트리 일치. 요청 범위 내 미확인 사항 없음.
