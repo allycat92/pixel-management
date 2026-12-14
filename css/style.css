@@ -1483,3 +1483,23 @@ body.save-warn-on .modal { padding-top: calc(16px + var(--save-warn-h, 0px)); }
 body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-h, 0px)); }
 /* Q115: 열지 못한 저장을 지키는 창 (js/ui.js showHeldSave) */
 .held-save .save-backup { margin: 6px 0; }
+
+/* 용병단 할 일과 판도 바로가기 */
+.overview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.overview-row:empty, .overview-row [hidden] { display: none; }
+.overview-row > * { flex: none; }
+.overview-row .btn { min-height: 34px; white-space: nowrap; }
+.overview-row .btn[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); background: #493827; }
+.mrow.need-dim { opacity: .35; }
+.company-panel.no-hit .members { display: none; }
+.map-layout > :first-child { min-width: 0; }
+.map-places.expanded { max-height: none; }
+.map-more { margin-bottom: 8px; }
+.map-places { max-height: 78px; overflow-y: auto; }
+.map-places .btn { display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 640px) {
+  .overview-row { flex-wrap: nowrap; overflow-x: auto; padding: 2px; }
+  .map-layout { grid-template-columns: minmax(0, 1fr); }
+  .map-more { display: none; }
+  .map-filters, .map-places { margin-bottom: 4px; }
+}

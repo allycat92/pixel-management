@@ -9,10 +9,10 @@
   const SECOND_COMPANY_HINT = '용병단을 하나 더 꾸려 대원을 나누면 한쪽이 출격 중일 때 다른 쪽이 의뢰를 맡을 수 있습니다.';
 
   // ───────── 용병단 ─────────
-  function memberRow(m, c) {
+  function memberRow(m, c, needs) {
     const cap = Game.isCaptain(m), aide = !cap && c && Game.isAide(m, c);
     return el('button', { type: 'button', class: `mrow ${m.status} ${cap ? 'captain-row' : ''} ${aide ? 'aide-row' : ''}`,
-      'data-fkey': `merc-${m.id}`, 'aria-label': `${m.name} 상세`, onclick: () => UI.openMerc(m.id) },
+      'data-need': needs.join(' '), 'data-fkey': `merc-${m.id}`, 'aria-label': `${m.name} 상세`, onclick: () => UI.openMerc(m.id) },
       mini(m.look),
       el('span', { class: 'grow' },
         el('span', { class: 'mname' }, cap ? el('span', { class: 'crown', title: '용병대장' }, uiIcon('crown', 14, '', '♛')) : null,
@@ -24,12 +24,12 @@
       el('span', { class: 'mtags' },
         m.status === 'injured' ? el('span', { class: 'tag tag-injured', text: Game.injuryBackDay(m) ? `부상 · ${Game.injuryBackDay(m)}일차 복귀` : `부상 ${Math.ceil(m.injury)}일` }) : null,   // L14: 상세·출격 창과 같은 복귀 예정일
         m.status === 'quest' ? el('span', { class: 'tag tag-quest', text: '출격' }) : null,
-        (Game.canPromote(m) || Game.canMaster(m)) && m.status !== 'quest' ? el('span', { class: 'tag tag-promo', text: Game.canMaster(m) ? '최상급 승급 가능' : '승급 가능' })
-          : !cap && Game.atCap(m) && (m.hcls ? !!Game.heroNextCap(m) : Game.classTier(m) < 2) ? el('span', { class: 'tag tag-promo', text: m.hcls ? '상한 — 이야기 필요' : '상한 도달' }) : null,
+        needs.includes('promo') ? el('span', { class: 'tag tag-promo', text: Game.canMaster(m) ? '최상급 승급 가능' : '승급 가능' })
+          : needs.includes('cap') ? el('span', { class: 'tag tag-promo', text: m.hcls ? '상한 — 이야기 필요' : '상한 도달' }) : null,
         ...condTags(m)));
   }
 
-  function ownCompanyPanel(c) {
+  function ownCompanyPanel(c, tasks) {
     const s = Game.state;
     const leader = Game.leader(c);
     const aide = Game.aideOf(c);
@@ -58,7 +58,7 @@
           mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일 후 귀환` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           mi ? el('div', { class: 'small muted', text: mi.contract.title }) : null)),
       ms.length ? aideSlotLine(c, aide, units) : null,
-      el('div', { class: 'members' }, ms.length ? ms.map((m) => memberRow(m, c)) : el('div', { class: 'pad' },
+      el('div', { class: 'members' }, ms.length ? ms.map((m) => memberRow(m, c, tasks.get(m).needs)) : el('div', { class: 'pad' },
         el('p', { class: 'muted small', text: '대장이 없어도 일반 단원 한 명을 배속하면 첫 출격을 할 수 있습니다.' }),
         el('div', { class: 'row-inline' },
           el('button', { class: 'btn small', text: '예비 단원 배속', 'data-fkey': `assign-reserve-${c.id}`, disabled: c.missionId ? 'disabled' : null,
@@ -253,6 +253,51 @@
   const feastTitle = () => (feastIdle() ? `${FEAST_TIP}\n${FEAST_IDLE} (참석자 모두 의욕 100·피로 0·서로 친밀도 최고)` : FEAST_TIP);
   const feastIdleNote = () => (feastIdle() ? el('span', { class: 'small muted feast-idle', text: FEAST_IDLE }) : null);
 
+  let mgmtFilter = null;
+  function overviewButton(text, onclick, attrs = {}) {
+    return el('button', { type: 'button', class: 'btn small guard', text, onclick, ...attrs });
+  }
+
+  function memberNeeds(m, stock) {
+    const needs = [];
+    if (m.status !== 'quest' && (Game.canPromote(m) || Game.canMaster(m))) needs.push('promo');
+    else if (!Game.isCaptain(m) && Game.atCap(m) && (m.hcls ? Game.heroNextCap(m) : Game.classTier(m) < 2)) needs.push('cap');
+    const slots = ['weapon', 'armor', 'trinket'].filter(k => !m.equip?.[k] && stock.has(k)).length;
+    if (slots) needs.push('gear');
+    if (m.fatigue >= 80) needs.push('tired');
+    if (m.status === 'injured') needs.push('injured');
+    return { needs, slots };
+  }
+
+  function managementBar(root, grid, reserve, tasks) {
+    const counts = { promo: 0, cap: 0, gear: 0, tired: 0, injured: 0 };
+    const rows = [...root.querySelectorAll('.mrow')];
+    for (const { needs, slots } of tasks.values()) {
+      for (const k of needs) counts[k] += k === 'gear' ? slots : 1;
+    }
+    const bar = el('div', { class: 'overview-row mgmt-todo', role: 'group', 'aria-label': '할 일' });
+    const reset = overviewButton('모두 보기', () => apply(null));
+    function apply(key) {
+      mgmtFilter = key;
+      for (const btn of bar.querySelectorAll('[data-filter]')) btn.setAttribute('aria-pressed', String(btn.dataset.filter === key));
+      for (const row of rows) row.classList.toggle('need-dim', !!key && !row.dataset.need.split(' ').includes(key));
+      for (const panel of grid.children) panel.classList.toggle('no-hit', !!key && !panel.querySelector('.mrow:not(.need-dim)'));
+      reset.hidden = !key;
+    }
+    const labels = { promo: '승급 가능', cap: '상한 도달', gear: '빈 장비 칸', tired: '탈진', injured: '부상' };
+    for (const [k, n] of Object.entries(counts)) {
+      if (n) bar.append(overviewButton(labels[k] + ' ' + n, () => apply(mgmtFilter === k ? null : k), { 'data-filter': k }));
+    }
+    const empty = Object.keys(FACILITIES).filter(k => Game.staffSeatLine(k)?.kind === 'empty').length;
+    if (empty) bar.append(overviewButton('스태프 빈 자리 ' + empty, () => jumpTab('facilities', ['.staff-seat.seat-empty'])));
+    if (reserve.length) bar.append(overviewButton('예비 ' + reserve.length, () => root.querySelector('#reserve-head').scrollIntoView({ block: 'center' })));
+    apply(counts[mgmtFilter] ? mgmtFilter : null);
+    if (bar.childElementCount) {
+      bar.append(reset);
+      root.querySelector('.panel-head').after(bar);
+    }
+  }
+
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
@@ -278,16 +323,19 @@
     const exam = examBox();   // UIB2 (Q123 #2): 다음 등급의 승급 심사 — 바로 아래 용병단 칸이 바로가기
     if (exam) root.append(exam);
     const grid = el('div', { class: 'company-grid' });
-    own.forEach((c) => grid.append(ownCompanyPanel(c)));
+    const stock = new Set(s.inventory.map(it => it.slot));
+    const tasks = new Map(s.mercs.map(m => [m, memberNeeds(m, stock)]));
+    own.forEach((c) => grid.append(ownCompanyPanel(c, tasks)));
     root.append(grid);
 
     root.append(el('h2', { class: 'mt', id: 'reserve-head', text: `예비 인원 (${reserve.length})` }));   // Q67: 고용 안내 「용병단 탭에서 배속 ▶」이 여기로
     root.append(reserve.length
-      ? el('div', { class: 'members reserve' }, reserve.map((m) => el('div', { class: 'reserve-item' }, memberRow(m, null),
+      ? el('div', { class: 'members reserve' }, reserve.map((m) => el('div', { class: 'reserve-item' }, memberRow(m, null, tasks.get(m).needs),
         el('button', { class: 'btn small guard', text: '배속', disabled: m.status === 'quest' ? 'disabled' : null,
           onclick: (e) => { e.stopPropagation(); quickAssign(m); } }))))
       : el('p', { class: 'muted small', text: '접수대 탭에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
 
+    managementBar(root, grid, reserve, tasks);
     root.append(el('h2', { class: 'mt', text: `외부 계약 용병단 (${ext.length})` }));
     root.append(ext.length ? el('div', { class: 'company-grid' }, ext.map((c) => extCompanyPanel(c))) :
       el('p', { class: 'muted small', text: Game.marketFac() === 'barracks' ? '시설 탭 사무실의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' : '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
@@ -1092,6 +1140,60 @@
   UI.openDispatch = openDispatch;
 
   // ───────── 지도 ─────────
+  let mapFilter = null;
+  function shakenSeals() {
+    return sealRows().filter(r => ['omen', 'warn', 'fallen', 'cracked', 'held', 'resonanceHeld'].includes(r.state)).length;
+  }
+
+  function mapOverview(pickRegion) {
+    const s = Game.state;
+    const filters = [
+      ['front', '전선', WorldMap.fronts()],
+      ['branch', '지부', new Set([homeProvince(), ...Object.keys(s.branches).filter(k => s.branches[k])])],
+      ['rumor', '대장 소문', new Set(Game.capRumorPins())],
+      ['boss', '결전·보스', new Set(s.contracts.filter(c => c.boss || c.campaign).map(c => c.province))],
+      ['posted', '게시 의뢰', new Set(s.contracts.filter(c => Game.provinceOpen(c.province)).map(c => c.province))],
+    ];
+    const bar = el('div', { class: 'overview-row map-filters', role: 'toolbar', 'aria-label': '판도 거르기' });
+    const list = el('div', { class: 'overview-row map-places', role: 'list', 'aria-label': '해당 영지' });
+    const more = overviewButton('더 보기', () => {
+      const expanded = list.classList.toggle('expanded');
+      more.textContent = expanded ? '접기' : '더 보기';
+      more.setAttribute('aria-expanded', String(expanded));
+    }, { hidden: true, 'aria-expanded': 'false' });
+    more.classList.add('map-more');
+    function apply(key) {
+      const active = filters.find(([k, , set]) => k === key && set.size);
+      mapFilter = active ? key : null;
+      WorldMap.highlight = active ? active[2] : new Set();
+      WorldMap.steadyFronts = mapFilter === 'front';
+      for (const btn of bar.querySelectorAll('[data-filter]')) btn.setAttribute('aria-pressed', String(btn.dataset.filter === mapFilter));
+      list.replaceChildren();
+      list.classList.remove('expanded');
+      more.hidden = true;
+      more.textContent = '더 보기';
+      more.setAttribute('aria-expanded', 'false');
+      if (!active) return;
+      for (const region of Object.values(WORLD.regions)) for (const p of region.provinces) {
+        if (!WorldMap.highlight.has(p)) continue;
+        const owner = s.provinces[p].owner;
+        const btn = overviewButton(PROVINCES[p].name, () => { pickRegion(p); WorldMap.focus(p); },
+          { 'aria-label': PROVINCES[p].name + ' · ' + FACTIONS[owner].name });
+        btn.prepend(factionFlag(owner, 1, true));
+        list.append(el('span', { role: 'listitem' }, btn));
+      }
+      requestAnimationFrame(() => { more.hidden = list.scrollHeight <= list.clientHeight; });
+    }
+    for (const [key, label, set] of filters) {
+      if (set.size) bar.append(overviewButton(label + ' ' + set.size + (key === 'posted' ? '곳' : ''),
+        () => apply(mapFilter === key ? null : key), { 'data-filter': key }));
+    }
+    const n = shakenSeals();
+    if (n) bar.append(overviewButton('봉인: 흔들림 ' + n + ' ▸', () => jumpTab('factions', ['.seal-panel'])));
+    apply(mapFilter);
+    return [bar, list, more];
+  }
+
   T.map = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
@@ -1189,6 +1291,7 @@
     root.append(el('div', { class: 'map-layout' }, el('div', {},
       el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: '영지 찾기' }), select,
         el('button', { class: 'btn small', text: '전체 지도', onclick: () => WorldMap.zoomOut() })),
+      ...mapOverview(pickRegion),
       el('div', { class: 'map-wrap' }, cvs)), info));
   };
 
@@ -1457,11 +1560,37 @@
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
   }
 
+  function factionOverview(root) {
+    const s = Game.state, live = Game.aliveFactions();
+    const hostile = live.filter(f => Game.standingState(Game.standing(f)).label === '적대');
+    const trusted = live.filter(f => Game.standing(f) >= 45);
+    const bar = el('div', { class: 'overview-row faction-overview', role: 'group', 'aria-label': '판도 한눈' },
+      el('b', { class: 'small', text: '판도 한눈' }));
+    function add(text, target, enabled, color) {
+      const btn = overviewButton(text, () => {
+        const node = root.querySelector(target);
+        if (!node) return;
+        const fold = node.closest('details');
+        if (fold) fold.open = true;
+        node.scrollIntoView({ block: 'center' });
+      }, { disabled: !enabled });
+      if (color) btn.classList.add(color);
+      bar.append(btn);
+    }
+    add('전쟁 ' + s.wars.length, '.war-row', s.wars.length);
+    add('길드 적대 ' + hostile.length, '[data-faction="' + hostile[0] + '"]', hostile.length, 'bad');
+    add('신뢰 이상 ' + trusted.length, '[data-faction="' + trusted[0] + '"]', trusted.length, 'good');
+    add('봉인 흔들림 ' + shakenSeals(), '.seal-panel', true);
+    if (s.calamity) add(`재앙: ${FACTIONS[s.calamity].name} · 점령 ${Game.provincesOf(s.calamity).length}/${Game.darknessAt()}`, '.calamity-panel', true);
+    return bar;
+  }
+
   T.factions = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '세력' }),
       el('span', { class: 'muted small', text: `평판이 높을수록 혜택이 커지지만 쉽게 깎이고, 깊이 떨어진 평판은 잘 오르지 않습니다. 길드 명성 보정: ${Game.fameShield() === 1 ? '없음' : `평판 하락 -${Math.round((1 - Game.fameShield()) * 100)}%`}` })));
+    root.append(factionOverview(root));
     UIEvil.factionStatus(root);
     root.append(calamityPanel());
     if (Game.warChestOpen()) root.append(el('button', { class: 'btn', text: '군자금 헌납', onclick: openWarChest }));
@@ -1491,7 +1620,7 @@
       }
       // 세력 문장 그림(ui/faction_crests)을 40px 소켓 하나로 통일 (중복 깃발 제거)
       const crestEl = factionCrest(f, 40, 'faction-crest') || factionFlag(f, 4);
-      return el('div', { class: `card faction-card ${F.hegemon ? 'hegemon' : ''}`, style: `--fc:${F.color}` },
+      return el('div', { 'data-faction': f, class: `card faction-card ${F.hegemon ? 'hegemon' : ''}`, style: `--fc:${F.color}` },
         el('div', { class: 'card-head' }, el('div', { class: 'crest-socket' }, crestEl),
           el('div', { class: 'card-title' },
             el('div', { class: 'name' }, F.name, F.hegemon ? el('span', { class: 'chip hegemon-chip', text: '패권국' }) : null),
@@ -2087,7 +2216,16 @@
   };
   // Q79: 대장 카드의 「조건에 맞는 의뢰 보기」 → 의뢰 탭에서 그 시험에 셀 의뢰만 (capTrialHit + capTrialHitAtReturn — 칩은 넓힌 시험 1을 뺌)
   UI.nav.trial = (key) => { trialFilter = key; jumpTab('contracts', ['.trial-filter']); };
-  UI.nav.leave = (t) => { if (t !== 'contracts') { trialFilter = null; quick.short = false; quick.go = false; } if (t !== 'recruit') staffSeek = null; };
+  UI.nav.leave = (t) => {
+    if (t !== 'contracts') { trialFilter = null; quick.short = false; quick.go = false; }
+    if (t !== 'recruit') staffSeek = null;
+    if (t !== 'companies') mgmtFilter = null;
+    if (t !== 'map' && mapFilter) {
+      mapFilter = null;
+      WorldMap.highlight = new Set();
+      WorldMap.steadyFronts = false;
+    }
+  };
 
   // ───────── 시설 ─────────
   // (P1.5) 시설 행의 길드 스태프 한 줄 (s.staff 판·효과가 붙는 역할만 — Game.staffSeatLine). 찬 자리 [내보내기], 빈 자리 접수대 탭 길잡이, 0단계 회색
