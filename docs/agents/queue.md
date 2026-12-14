@@ -27,8 +27,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C81-p8-onboarding-and-help-polish` | **READY** | Claude P8 파트 1(`7a4fa394` 기준): 도움말 G2~G6 보강 + 용어 `staff`/`merit`/`refine` + `tipMark` + D1–D15 「처음 할 일」 체크리스트(UI 전용·MD5 불변) (`tasks/C81-p8-onboarding-and-help-polish.md`) |
+| Codex | `C82-p8-mobile-a11y-ux-polish` | **READY (C81 직후 착수)** | Claude P8 파트 2(`C81` 기준): F1 메뉴 접기/sticky · F2 탭 자동스크롤/`1~9` 단축키 · F3 칩 페이드 · F4 용어 바로가기 · F5 빈 상태 안내 + `#toast` aria-live(UI 전용·MD5 불변) (`tasks/C82-p8-mobile-a11y-ux-polish.md`) |
 | GPT | `D72-post-c80-full-verify-and-release-check` | **READY** | 최종 통합 검증(`7a4fa394`): `verify_all.js --full` 62/62 + `costs_test.js` 133/133 + 390/1280px 전 탭 스모크 점검 (`tasks/D72-post-c80-full-verify-and-release-check.md`) |
-| Claude | `P8-onboarding-and-release-readiness-spec` | **READY** | 읽기 전용 감사·설계(`579f072f` 기준): ① 4스위치 ON 초보 온보딩·도움말 정합성 공백 ② 390px 모바일·키보드·마무리 UX 마찰 Top 3–5(MD5 무영향) (`tasks/P8-onboarding-and-release-readiness-spec.md`) |
+| Claude | `P8-onboarding-and-release-readiness-spec` | **DONE — PASS `5d3c82e7` (→ C81·C82 발행)** | 4스위치 ON 도움말 공백 6곳(G1~G6)·D1–D15 처음 할 일 + 390px/키보드/빈 상태 UX 마찰 Top 5(F1~F5) 감사·설계 통과 → C81·C82 발행 (`tasks/P8-onboarding-and-release-readiness-spec.md`) |
 | GPT | `Q153-c78-c79-p7-browser-qa` | **DONE — 게임 반영 `7a4fa394` (`59909365` PASS)** | Dot 일반 QA(`56751108`): 390/1280px 14시나리오 전수 통과(저장 백업/복원·사전백업·2단확인·낡은탭·도감 합치기/덮어쓰기·엔딩/파산 훈장·새 회차 목표·비공개 `???` 보호·콘솔 0·59/59) (`tasks/Q153-c78-c79-p7-browser-qa.md`) |
 | Codex | `C79-p7-ending-medals-and-replay-goals` | **DONE — 게임 반영 `7a4fa394` (Q153 PASS)** | Claude P7(E-1·E-2): 엔딩/게임오버 「이번 판 훈장」+「도감 보기/뒤로」 + 새 회차 접힌 「지난 회차 · 다음 목표」 카드(비공개 `???` 보호·`medalList`/`medalsOf`·`run_codex_test` 111/111) (`tasks/C79-p7-ending-medals-and-replay-goals.md`) |
 | Codex | `C78-p7-save-codex-backup-ui` | **DONE — 게임 반영 `7a4fa394` (Q153 PASS)** | Claude P7(B-1·B-2): 메뉴 저장 파일 받기/불러오기(2단 확인·자동 사전 백업·리로드 1회 토스트) + 도감 받기/불러오기(합치기/덮어쓰기·`code` 구분) (`tasks/C78-p7-save-codex-backup-ui.md`) |
