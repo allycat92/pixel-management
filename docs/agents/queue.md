@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q154-c81-c82-p8-browser-qa` | **REVIEW — FIX** | 390/1280 키보드 Enter로 용어 링크 실행 시 DOM 예외·메뉴 미열림. 시작 안내·빈 게시판·터치 대조·59/59 통과. [보고](reports/gpt-qa.md#Q154-c81-c82-p8-browser-qa) |
 | GPT | `D72-post-c80-full-verify-and-release-check` | **REVIEW — PASS** | `7a4fa394` 전체 62/62, C80 사기 364/364, 비용 133/133·MD5 3종 일치. 390/1280px 9탭·메뉴, 봉인 미그림 확인. [보고](reports/gpt-qa.md#d72-post-c80-full-verify-and-release-check) |
 | GPT | `Q153-c78-c79-p7-browser-qa` | **REVIEW — PASS** | 390/1280px 저장 복원·낡은 탭 차단, 도감 합치기/덮어쓰기, 엔딩 훈장·새 회차 비공개 보호 통과. 콘솔/404 0, 59/59. [보고](reports/gpt-qa.md#Q153-c78-c79-p7-browser-qa) |
 | GPT | `D71-full-verify-and-oos-smoke` | **REVIEW — FIX** | `d87ebfbc`: 전체 61/62(사기 DOM 테스트 도구 오류), 비용 133/133·MD5 3종 일치. 표본외 전투 구원 19/24·파산 1, 굴림 24/24·파산 0. [보고](reports/gpt-qa.md#d71-full-verify-and-oos-smoke) |
