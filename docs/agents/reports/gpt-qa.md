@@ -14601,3 +14601,16 @@ B0와 양쪽 모두 이긴 짝만 보면 승리일 변화 중앙은 B1 0일(22�
 - 재현: `SIM_SEED=1 SIM_WORLD=2 SIM_RESOLVE=roll SIM_OATH=1 SIM_JSON=1 node tools/sim/bot.js 24 365 --jobs 2`. 전투는 `SIM_RESOLVE=battle SIM_OATH_CAL=<beasts|demons|dead|blight|deep>` 및 `5 365`. 임무·서약 계측은 별도 실행 래퍼에서 읽기만 했으며 굴림 #1 원형 CLI JSON과 결과 동일 확인.
 - 기본 출력 형식 JSON MD5(굴림, beasts, demons, dead, blight, deep): `f19928cd9a8e45abe78db0f62110b8be`, `f49f2b88c448321631a74d06f32ee7be`, `cce99649738a1cf12d5a81f4ca3b0176`, `ae048883351c88ec18e258687eb990bb`, `37855cfb9d362205ce1cf750a768f653`, `4940f38810729d49cf0f7e9639c16287`.
 
+## Q151-c74-battle-strength-recheck
+
+**REVIEW — PASS (2026-12-15 KST).** C74 통합 후보 `e9861823f1bdfd604e1f3ddd153c19924f3852e3`, Chromium 158, 390×844 / 1280×800. 후보 기준, 게임 코드·자산 미변경.
+
+| 모드 | 두 화면에서 실제 추천 | 비교 |
+|---|---|---|
+| 전투 | **새벽 종 #168 · 13,423** | 표시 최고치와 일치. Q150에서 골랐던 들불 #61은 11,730, 폭풍 #4는 12,291. [390px](shots/Q151-c74-battle-strength-recheck/battle-390.jpg) |
+| 굴림 | **들불 #61 · 10,225** | 기존 전력 기준 유지. 새벽 종 9,655, 폭풍 8,434. [390px](shots/Q151-c74-battle-strength-recheck/roll-390.jpg) |
+
+- 재현: `playtest/near_final.json` D221 저장에서 Q150과 같이 진행 중 두 의뢰/대기 보고를 시험용으로 비우고 출격 단원을 대기로 복귀, 전투/굴림 저장 각각 로드 → #1160 「모래 신전 정찰 임무」 → 출격 준비 → 추천 편성. 기존 보유 편성·레벨·장비 유지. 두 모드·두 너비에서 추천 클릭 전후 직렬화한 게임 상태와 계측 RNG(시드 1 LCG) 일치. 전투 준비창에 예상 띠·승산 수치/툴팁 없음.
+- 전투 회귀: D1 바렌 #14, 피로 86인 구성원 제외. 낮은 전력 부대라도 이야기 영웅을 포함하면 우선. #14 실제 출격·귀환 → 같은 종류 #16에서 지난 4인 복원, 그중 2번 부상 시 나머지 3인 복원, 같은 페이지 저장 로드·메뉴 새 게임으로 초기화. 두 너비에서 출격 창 가로 스크롤 0, 브라우저 예외·콘솔 경고·HTTP 404 0.
+- `node tools/sim/verify_all.js --quick` **55/55**; 현재 기본 MD5 `769a76e7df99fe75f41c4346ad68389d`, 구형 풀 OFF/ON `f8b2beb949f935df0053e8a39aeb1799` / `93523d6c9e9b0f677845b4ee4df82381` 일치.
+

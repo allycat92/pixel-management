@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q151-c74-battle-strength-recheck` | **REVIEW — PASS** | 390/1280 전투 최고 전력 13,423 추천, 굴림 10,225 유지. 영웅·탈진·지난 편성·상태/RNG·55/55 통과. [검수](reports/gpt-qa.md#q151-c74-battle-strength-recheck) |
 | GPT | `D69-all-on-evil-roll-and-5cal-matrix` | **REVIEW — 측정 완료** | 굴림 24/24·재앙별 전투 25/25 어둠 승리, 파산·수도 소유권 불일치·C66 차단 누락 0. [측정](reports/gpt-qa.md#d69-all-on-evil-roll-and-5cal-matrix) |
 | GPT | `Q150-c68-c69-browser-qa` | **REVIEW — FIX** | C69 추천이 전투 화면 전력 13,423보다 11,730을 선택(390/1280). C68 요약·궁극기 이동·C70 훈장 및 55/55 통과. [보고](reports/gpt-qa.md#q150-c68-c69-browser-qa) |
 | GPT | `D68-c67-roll-sinks-recheck` | **REVIEW — 측정 완료** | 72판: 기본/소모처 3종 24/24 구원, 단련만 #12 파산. D120 이내 모든 조건 #24 한 건. [측정](reports/gpt-qa.md#d68-c67-roll-sinks-recheck) |
