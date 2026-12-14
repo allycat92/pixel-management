@@ -15,6 +15,7 @@ const KINGS_SIZE = 20;   // 최종 결전 사천왕 (paceRule 4): 4 × 5 를 다
 const SPONSOR_OPEN_DAY = 150;
 const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
 const SPONSOR_BANDS = [3, 2, 1];
+const SPONSOR_ROLL_BANDS = [0.3, 0.5, 0.75];
 // 전면전 공략 보장 (Game.twCapitalCheck, 주인 결정 2026-12-10): 선포한 날부터 first 일 뒤 첫 카드, 카드가 내려간 뒤 cooldown 일 뒤 다시 (보수·★은 보통 결전 카드 그대로)
 const TW_CAP = { first: 0, cooldown: 3 };
 // 후반 보수 시범 (GPT D3 경제 시범안, 2026-12-02): 전투 모드만, from 일부터 일반 의뢰(게시판)·결전의 금화 × mul — 게시할 때 굳힌다 (카드에 보이는 값이 곧 받는 값).
@@ -349,7 +350,7 @@ Object.assign(Game, {
 
   // ───────── 후원 작전 (docs/plans/2026-11-30_late_gold_sinks.md ③) ─────────
   // 길드가 금화를 내고 세력의 작전을 게시판에 올린다: 보상 금화 없음, 이기면 의뢰 세력 평판 +, 상대 지방 장악도 - (지방은 넘어가지 않는다).
-  // 전투 모드에서만 (난이도를 다섯 단어로 고른다). 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,
+  // 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,
   // 세계 난수(Math.random)를 쓰지 않으므로 사도 안 사도 내일의 세계는 같다.
   // 상대 세력: 전쟁 상대(공성), 전쟁이 아니면 관계 -15 이하의 적대 세력(공작). 재앙이 있으면 재앙을 치는 작전이 먼저.
   sponsorReady(f) {
@@ -357,7 +358,7 @@ Object.assign(Game, {
     return cd == null || this.state.day - cd >= SPONSOR_COOLDOWN;
   },
   // 후원 작전은 후반의 금화 소모처다(주인 11-30). 재앙이 나타났거나 150일이 지나야 열린다 — 그 전에 싼값으로 세력 평판을 사지 못하게.
-  sponsorOpen() { return this.battleMode() && (this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY); },
+  sponsorOpen() { return this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY; },
   sponsorPairs(all) {
     const s = this.state, cal = s.calamity, out = [];
     if (!this.sponsorOpen()) return out;
@@ -402,11 +403,20 @@ Object.assign(Game, {
   // 별마다 후보 카드 둘 (요구 전투력의 ±10% 굴림 때문에 별 하나 사이에 단어가 건너뛰는 일이 있어, 고를 수 있는 단어가 빠지지 않게)
   sponsorOptions() {
     const s = this.state;
-    const cp = this.battleMode() ? this.capability() : null;
-    const co = cp && cp.companyId && this.company(cp.companyId);
+    const battle = this.battleMode();
+    let co;
+    if (battle) {
+      const cp = this.capability();
+      co = cp && cp.companyId && this.company(cp.companyId);
+    } else {
+      const ranked = this.ownCompanies().map((c) => ({ c, ms: this.members(c) }))
+        .filter(({ ms }) => ms.length)
+        .map(({ c, ms }) => ({ c, power: this.ownCompanyPower(c, ms, 'hunt') }));
+      co = ranked.sort((a, b) => b.power - a.power)[0]?.c;
+    }
     if (!co) return [];
     const units = [{ companyId: co.id, memberIds: this.members(co).map((m) => m.id) }];
-    const cap = this.battleCap();
+    const cap = battle ? this.battleCap() : this.maxContractLevel();
     return this.sponsorPairs().map((o) => {
       const bands = {};
       SPONSOR_BANDS.forEach((b) => { bands[b] = null; });
@@ -415,7 +425,12 @@ Object.assign(Game, {
         easiest = 0;
         for (let v = 0; v < 2; v++) {
           const card = this.sponsorCard(o, L, v);
-          const band = this.forecast(this.muster(card, units)).band;
+          let band;
+          if (battle) band = this.forecast(this.muster(card, units)).band;
+          else {
+            const chance = this.successChance(card, units);
+            band = SPONSOR_ROLL_BANDS.filter((threshold) => chance >= threshold).length;
+          }
           if (band in bands && !bands[band]) bands[band] = { ...o, level: L, v, band, card, fee: card.fee, day: s.day };
           easiest = Math.max(easiest, band);
         }

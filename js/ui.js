@@ -1159,18 +1159,7 @@ const UI = (() => {
     const r = slot.item;
     if (!r) return finishSlot();
     if (r.special === 'starter') return openStarterChoice();
-    if (r.special === 'cultOath') {
-      const choose = (key) => { if (Game.answerOath(key)) finishSlot(); else presentSlot(slot); };
-      const seals = Game.oathSeals();
-      if (Game.state.oath || Game.state.over || !seals.length) return finishSlot();
-      return openModal(el('div', { class: 'report' },
-        el('h3', { text: '돌이킬 수 없는 서약' }),
-        el('p', { text: '추종 세력의 전령이 따를 재앙과 그 봉인을 고르라고 합니다. 서약하면 기존 세력은 길드를 적으로 봅니다.' }),
-        el('div', { class: 'oath-options' },
-          seals.map((z) => el('button', { class: 'btn danger guard', text: `${FACTIONS[z.holds].name} · ${z.name}`,
-            onclick: () => confirmBox(`${FACTIONS[z.holds].name}에 서약할까요? 이 선택은 되돌릴 수 없습니다.`, () => choose(z.holds)) })),
-          el('button', { class: 'btn', text: '거절한다', onclick: () => choose(null) }))), true);
-    }
+    if (r.special === 'cultOath') return UIEvil.oathReport(slot, { finishSlot, presentSlot });
     if (r.special === 'notice' && bossRiseKey(r)) {
       // 같은 날 지역 보스 출현 공지가 2건 이상 쌓였다 (QA Q64 — D105 4건 연달아): 한 창에 모은다. 엔진은 그대로 한 건씩 넣고,
       // 나머지는 확인할 때까지 대기열에 둔다 (새로고침하면 다시 모인다 — 저장 모양 그대로)
@@ -2303,6 +2292,7 @@ const UI = (() => {
         el('div', { class: 'modal-actions' }, cont, restart));
     }
     if (r.special === 'ending') {
+      RunCodex.record(r.key);
       // 세계 2 엔딩 (js/faction.js endGame · endingView, 글은 world_v2.json endings[].screen)
       const v = Game.endingView(r);
       const F = r.cal ? FACTIONS[r.cal] : null;
@@ -2956,6 +2946,7 @@ const UI = (() => {
     // Q115 검수 5: 원래 저장을 지키는 창이 떠 있던 동안 낡은 탭이 된 때는 알림이 잠금에 막혔다 — 여기서 다시 띄운다 (이미 떠 있으면 showStaleTab 이 그냥 돌아감)
     if (Game.tabStale) { showStaleTab(); return; }
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
+    if (Game.state && !Game.needsStarter()) RunCodex.record();
     Game.newGame(newMode);
     Game.emit();
   }
@@ -3799,10 +3790,7 @@ const UI = (() => {
         : '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 예전 확률 판정에서는 결과가 먼저 정해지고, 전투 화면은 그 결과를 보여 주는 연출입니다.' }),
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
-      !s.oath ? el('button', { class: 'btn guard', text: '어둠의 거래', disabled: Game.canDarkTrade() ? null : 'disabled',
-        onclick: () => confirmBox('어둠의 거래로 금화 30을 받고 타락을 10 올릴까요? 거래는 7일에 한 번 할 수 있습니다.', () => {
-          if (Game.darkTrade()) { closeModal(); render(); }
-        }) }) : null,
+      UIEvil.darkTradeButton({ closeModal, render }),
       helpBlock(),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger guard', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
