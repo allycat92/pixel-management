@@ -1,8 +1,8 @@
-# Q150-c68-c69-browser-qa — C68 전투 리포트 한눈 요약 칩 + C69 출격 추천/지난 편성 실브라우저 QA
+# Q150-c68-c69-browser-qa — C68 전투 리포트 한눈 요약 칩 + C69 출격 추천/지난 편성 + C70 훈장 문구/기준 실브라우저 QA
 
 - **담당**: Dot (GPT) — 일반 QA (보고 브랜치: `agent/gpt-qa`, 보고서: `docs/agents/reports/gpt-qa.md`)
-- **검증 대상 후보**: `origin/agent/codex-c69` (`650b2016bc35053fe58fed32d4c3c0e65fa597d8`) — `C68` (`013b77cb`) + `C69` (`650b2016`) 포함
-- **참고 기준**: `494f3510` (`claude/dot-fantasy-management-game-saupju`) — `C68`/`C69`는 `2d270a64` 기반의 순수 UI(`css/style.css`, `js/ui.js`, `js/ui-tabs.js`) 변경으로 `C67`과 충돌 없음
+- **검증 대상 후보**: `origin/agent/codex-c70` (`1fc916999d352fc21980debee29920069a126171`) — `C68` (`013b77cb`) + `C69` (`650b2016`) + `C70` (`1fc91699`) 통합 포함
+- **참고 기준**: `494f3510` (`claude/dot-fantasy-management-game-saupju`) — `C68`~`C70`은 `2d270a64` 기반의 UI/도감(`css/style.css`, `js/ui.js`, `js/ui-tabs.js`, `js/run-codex.js`, `tools/sim/run_codex_test.js`) 변경으로 `C67`과 충돌 없음
 
 ## 검증 항목
 
@@ -21,7 +21,10 @@
    - 실제 출격 후 같은 유형 의뢰 다시 열면 `지난 편성` 버튼 표시·복원 동작, 부상/부재 시 부분 복원 또는 전부 불가 토스트(`지난 편성을 지금은 쓸 수 없습니다`) 확인.
    - 새 게임 또는 세이브 불러오기 후 `지난 편성` 세션 메모리 초기화 확인.
    - 추천/지난 편성 클릭 전후 게임 상태(`Game.state`) 및 RNG 변형 없음 확인.
-3. **공통 회귀 및 무결성**
+3. **C70 길드 훈장 문구·기준 보정 확인**
+   - 연대기 탭 훈장 목록에서 `이른 새벽` 힌트가 `전투 220일·굴림 120일 안에 구원 달성`, `대장들의 전당` 힌트가 `대장 8명 동시 보유`로 표시되는지 확인.
+   - `node tools/sim/run_codex_test.js` 71/71 통과 확인.
+4. **공통 회귀 및 무결성**
    - 390×844 / 1280×800 가로 넘침 0, 콘솔/페이지 오류 0, HTTP 404 없음.
    - `node tools/sim/verify_all.js --quick` 통과 및 MD5 3종 일치 확인.
 
