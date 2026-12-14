@@ -914,3 +914,11 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C56-bot-d61-knobs-and-cap-pool-test — STARTED
 
 - 요청서 blob `d2be7192917cb66f90016867d70df70ac00f987b`, 인계 `14fd837fd45547b2daee42b6219438b631e40eba`, 기준 `9e25bd76`.
+
+## C56-bot-d61-knobs-and-cap-pool-test — REVIEW
+
+- 요청서 blob `d2be7192917cb66f90016867d70df70ac00f987b`, 기준 `9e25bd76`, 후보 [`e017ea4ede9e1a6aef335f071f07946e8d6ca002`](https://github.com/allycat92/pixel-management/commit/e017ea4ede9e1a6aef335f071f07946e8d6ca002), 납품 브랜치 `agent/codex-c56`.
+- `SIM_PROMO_GUARD=payday`는 정산액만 사용한다. `SIM_OATH=1 SIM_OATH_RESERVE=1`은 보급 충족 후 준비 5일 전부터 또는 수도 공략 게시 시 전투력 상위 가용 용병단 둘까지 보류한다. 매일 의뢰 검토 전 실제 공략 카드 또는 게시 전 맹주 대상 전투를 기준으로 순위를 정한다.
+- 전투 시드 1에서 준비 5일 전 보류 시작, 보류 중 일반 출격 5회에 보류 용병단 포함 0건, 수도 공략 1회 승리. 시드 3은 기본값에서 기준과 후보 JSON MD5 `9194e95b41468ab4f612bde4d6b06da4` 일치(183일 파산). 보류만 켠 판은 수도 공략 출격 없이 134일 파산, 정산 가드만 켠 판은 172일 어둠의 승리. 각 JS 오류 0.
+- 기본·스카우팅 각 20시드 구성·재현·난이도·소문·접수대·영입 후보와 구형 저장 확인. `cap_pool_test: 905/905 ok` 두 번 1195·1246ms. 실제 `SIM_CAPPOOL_KNOBS={"on":false}`로도 30명 확인. `evil_path_test: 125/125 ok`, JS 구문·공백 검사 통과.
+- 선한 길 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
