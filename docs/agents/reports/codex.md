@@ -1101,3 +1101,7 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 - `node tools/sim/all_switches_test.js` 55/55 통과(러너 측정 0.26초). 새 판 기본 스위치 4개, 직속 최상급 5개 단의 모드별 봉인 경계 10건, 실제 대장 합류 보상 숙련병의 gv·특성 3칸, 스카우트·스태프·등급 심사 확인.
 - 기준판에는 sealReadiness()가 없어 실제 sealStatus().now와 sealReady()로 미리보기·확정 모두 검사. 시작 시 본거지만 열리고 시설은 0단계라 지부 설치와 시설 1단계를 시험 데이터에 적용해 지역 거점·7개 고용 자리가 열리는지 확인.
 - `node tools/sim/verify_all.js --quick` 57/57 통과(27.46초, 종료 0). MD5 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 및 GitHub 트리 대조 통과. --full은 공통 목록 연결 확인, 별도 실행하지 않음.
+
+## C72-content-and-ui-integrity-test — STARTED
+
+- 요청서 blob `72b7ea631c00bcd7d766a74b46918d36f3f61750`, 인계 `e1767620bca96635bc80614c15a879856ad99433`, 기준 `b2b90821`.
