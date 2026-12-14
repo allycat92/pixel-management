@@ -27,7 +27,8 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Claude | `P1-evil-path-module-and-m10-spec` | **READY** | 상세 설계 초안(읽기 전용): `js/evil_path.js` 안전 분리 설계표(로더·의존성·MD5 게이트) + D60 M10 남은 3건 규칙/예외/측정 설계표 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
+| Codex | `C53-fix-c49-sim-tests-and-split-evil-path` | **READY** | Claude P1 기반: C49 이후 깨진 시뮬 테스트 2건(`endings.js`·`cap_rumor_test.js`) 복구 + M9 24개 메서드 `js/evil_path.js` 안전 분리(로더 일괄 갱신·양쪽 MD5 및 `SIM_OATH=1` 바이트 동일) (`tasks/C53-fix-c49-sim-tests-and-split-evil-path.md`) |
+| Claude | `P1-evil-path-module-and-m10-spec` | **DONE — PASS `025e6402` (→ C53 발행)** | 상세 설계 초안 통과: `js/evil_path.js` 분리표·로더 10곳·사전 측정(빛의 군세 60/60 천명 편중 규명)·C49 깨진 테스트 2건 발견 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
 | GPT | `Q142-c52-in-flight-return-qa` | **DONE — 게임 반영 `f1537e33` (`6e3db14d` PASS)** | Dot 일반 QA: C52(`79e2f888`, PR #18) 방어 맹주 완전 멸망 후 D94 승리 귀환 89영지 소유자 변경 0·`dark_victory`·카드 0·390/1280·MD5 통과 (`tasks/Q142-c52-in-flight-return-qa.md`) |
 | Codex | `C52-c51-in-flight-leader-fall-fix` | **DONE — 게임 반영 `f1537e33` (PR #18, C51+C52)** | Q141 FIX + D60 1순위 수정 통합 반영: `scout` 528/528·`morale` 366/366·`battle` 400 불일치 0·양쪽 MD5(`f8b2...`/`9352...`) 일치 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
 | Codex | `C51-oath-capital-target-ownership` | **DONE — 게임 반영 `f1537e33` (C52 포함)** | D60 1순위 수정: 소유권 불일치 24/31→0/30, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백 (`tasks/C51-oath-capital-target-ownership.md`) |
