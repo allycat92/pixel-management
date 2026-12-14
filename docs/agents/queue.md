@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q146-c61-run-codex-browser-qa` | **REVIEW — PASS** | 390/1280 새 도감 64개 이름 가림·구원/재시작 기록 분리·중복 방지, 헌납 7일 재개 및 −20 한도·서약 숨김 통과. Node 54/54. [검수](reports/gpt-qa.md#Q146-c61-run-codex-browser-qa) |
 | GPT | `Q145-c60-roll-sponsor-browser-qa` | **REVIEW — PASS** | 굴림 D149 닫힘, D150/재앙 대두 개방. D156 귀환 국력 −8, 7일 쿨다운. 실제 버튼은 기존 의뢰 탭(검수서 위치 오기). 49/49·MD5 3종 일치. [검수](reports/gpt-qa.md#Q145-c60-roll-sponsor-browser-qa) |
 | GPT | `Q144-c59-all-switches-browser-qa` | **REVIEW — PASS** | C59 `156c6622` 새 기본 4종·실제 스카우트 파견·보상 숙련병 성장·구형 저장 390/1280 통과. Node 47/47·MD5 3종 일치. [검수](reports/gpt-qa.md#Q144-c59-all-switches-browser-qa) |
 | GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **REVIEW** | 승급 가드 단독 24/24 승·파산 0. 보류 단독 21/24 승, 병행 20/24 승. 마왕군 17번 B1 대기 125→34일, 보류 시 출격 없이 파산. [측정](reports/gpt-qa.md#D63-c56-oath-reserve-and-promo-guard-ab) |
