@@ -145,6 +145,41 @@ Object.assign(Game, {
     });
     Object.keys(s.captains).forEach((key) => { if (!this.inCapPool(key)) delete s.captains[key]; });
   },
+  oathBlocksCaptain(key) {
+    const s = this.state;
+    return !!s.oath && OATH_LIGHT_CAPTAINS.includes(key) && s.captains[key]?.status !== 'joined';
+  },
+  blockOathCaptains() {
+    const s = this.state;
+    if (!s.oath) return;
+    const lost = OATH_LIGHT_CAPTAINS.filter((k) => {
+      const cs = s.captains[k];
+      return cs && !['joined', 'lost', 'gone'].includes(cs.status);
+    });
+    if (!lost.length) return;
+    for (const k of lost) {
+      const cs = s.captains[k];
+      if (cs.status === 'locked' || this.capHidden(k)) cs.quiet = true;
+      if (cs.status === 'pursuing') this.capFreed();
+      cs.status = 'lost';
+      cs.why = 'oath';
+      for (const f of ['wait', 'was', 'hold', 'evAt', 'ready', 'rumor', 'loc', 'tAt', 'tDone', 'tClr', 'tRn', 'tp', 'tRes']) delete cs[f];
+    }
+    // 출격은 그대로 정산하고 게시된 영입 의뢰와 남은 대화만 거둔다.
+    for (const h of s.tiebreak?.heroes || []) {
+      if (!lost.includes(h.cap) || !h.recruit || h.joined || h.left) continue;
+      if (h.wait == null) this.capFreed();
+      delete h.wait;
+      h.left = s.day || 1;
+    }
+    s.contracts = s.contracts.filter((c) => !lost.includes(c.capStory?.key) && !lost.includes(c.tbRecruit));
+    const stale = (r) => r?.special === 'dialog' && (lost.includes(r.captain) || r.fork?.some((k) => lost.includes(k)));
+    s.pendingReports = s.pendingReports.filter((r) => !stale(r));
+    if (stale(s.reportSlot?.item)) s.reportSlot = null;
+    this.log('어둠의 서약 소식에 교단과 빛의 대장들이 길드를 등졌습니다.', 'event');
+    this.capTrialFreed();
+  },
+
   // 저장 뒤에 추가된 시기 대장 (갈림길 새 대장: 12-03 넷, 12-04 교단 둘): 옛 저장에는 s.captains 키가 없어 checkCaptains·접수대 탭이 s.captains[k].status 를 읽다 멈춘다.
   // 빠진 키를 채운다 — 시기가 이미 열렸으면 오늘 공개된 과제(공개일·도박꾼 기준을 오늘로: 기한·셈이 지금부터), 아니면 잠김. 옛 저장을 벌하지 않는다.
   // load() 와 checkCaptains 첫머리에서 부른다 (새 게임은 initCaptains 가 이미 다 만든다 — 아무 일도 안 함)
@@ -161,9 +196,10 @@ Object.assign(Game, {
         s.captains[k] = open
           ? { status: 'challenge', ch: 0, phase: ph.key, open: s.day, gb: this.gambleBase() }
           : { status: 'locked', ch: 0, phase: ph.key };
-        if (open) heard.push(k);
+        if (open && !this.oathBlocksCaptain(k)) heard.push(k);
       });
     });
+    this.blockOathCaptains();
     // 이미 열린 시기에 들어온 대장: 시기가 열릴 때처럼 소문 한 줄 (새 게임은 여기 오지 않는다 — 봇 md5 그대로)
     // CR: 소문 판은 숨은 과제로 넣고 이름을 적지 않는다 (접수대의 「아직 소문 없는 대장」 수만 는다)
     if (heard.length && !this.capRumorOn()) this.log(`새 영입 과제: 용병대장 ${heard.length}명의 소문이 새로 들려옵니다 — ${heard.map((k) => `${CAPTAINS[k].title} ${CAPTAINS[k].name}`).join(', ')}. (접수대 탭)`, 'event');
@@ -362,7 +398,7 @@ Object.assign(Game, {
     CAPTAIN_PHASES.forEach((ph) => {
       if (s.phases[ph.key] !== 'locked' || r < ph.rank) return;
       s.phases[ph.key] = 'open';
-      const list = this.phaseCaptains(ph);
+      const list = this.phaseCaptains(ph).filter((k) => !this.oathBlocksCaptain(k));
       if (!list.length) return;
       list.forEach((k) => { const cs = s.captains[k]; if (cs.status === 'locked') { cs.status = 'challenge'; cs.gb = this.gambleBase(); } });
       // 세계 2 봉인의 속삭임 (M6): 강화된 세력의 영웅(부장, 상태 키 'foe')으로 나가 있는 대장은 돌아올 자리를 과제로 바꿔 두고, 소문 목록에는 넣지 않는다
@@ -621,6 +657,7 @@ Object.assign(Game, {
 
   // note: 합류 일지 끝에 붙는 글 (스카우팅 판 영입 시험 — 「(마지막 시험 통과 — 그날 합류)」). 다른 길은 '' 그대로
   captainJoin(key, before = [], r = Math.random, note = '') {
+    if (this.oathBlocksCaptain(key)) return this.blockOathCaptains();
     const s = this.state, C = CAPTAINS[key], cs = s.captains[key], M = this.captainMerit(key);
     const by = this.apartBlocker(key);
     if (by) return this.apartLeave(key, by);
@@ -985,6 +1022,7 @@ Object.assign(Game, {
   },
   // 방문 (checkCaptains — 과제 달성): pAt = tAt = 오늘, 시험 1 을 낸다
   capTrialVisit(key, cs, chName) {
+    if (this.oathBlocksCaptain(key)) return this.blockOathCaptains();
     const s = this.state, C = CAPTAINS[key], nm = C.name, n = (C.chapters || []).length;
     cs.status = 'pursuing';
     cs.pAt = s.day; cs.tAt = s.day; cs.ch = 0; cs.tp = 0;
@@ -1214,6 +1252,7 @@ Object.assign(Game, {
   capRumorFree() { return this.capRumorSlot() && this.capRumorsToday() < (CAP_RUMOR.perDay || 1); },
   // 하루 굴림 (checkCaptains 끝): 자리가 빈 날이면 기다리는 대장마다 cs.rw +1 → 보장(rw ≥ pity) 맨 앞 한 명, 없으면 순서대로 굴려 처음 맞은 한 명
   capRumorRoll() {
+    this.blockOathCaptains();
     const s = this.state, caps = s.captains || {};
     if (!this.capRumorSlot()) return null;
     const list = this.capRumorWaiting();
@@ -1316,6 +1355,7 @@ Object.assign(Game, {
   },
   // 소문이 난다 (하루 굴림·스카우트 — js/scout.js capScoutFound). how: 'roll' | 'pity' | 'scout', head: 일지 머리말 (스카우트 출처)
   capRumorFound(key, how, head) {
+    if (this.oathBlocksCaptain(key)) { this.blockOathCaptains(); return null; }
     const s = this.state, cs = s.captains[key], C = CAPTAINS[key];
     if (!cs || cs.rumor != null) return null;
     cs.rumor = s.day;

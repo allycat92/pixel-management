@@ -12,7 +12,7 @@ function check(ok, message) {
   checks++;
 }
 
-function game() {
+function game(fullRoster = false) {
   const store = new Map();
   const ctx = vm.createContext({
     console, Math: Object.assign(Object.create(Math), { random: mulberry(91) }),
@@ -22,6 +22,7 @@ function game() {
       removeItem(k) { store.delete(k); },
     },
   });
+  if (fullRoster) ctx.CAPPOOL_KNOBS = { on: false };
   script.runInContext(ctx);
   const G = ctx.Game;
   G.devWorld = 2;
@@ -251,6 +252,41 @@ for (const joined of [false, true]) {
   lost.state.calamityDefeated = lost.state.oath.calamity;
   lost.endingDaily();
   check(lost.state.ending?.key === 'light_return' && !capitals(lost).length, '서약 재앙 토벌 시 빛의 귀환');
+}
+
+{
+  const keys = ['saintknight', 'crusader', 'inquisitorlord', 'purifier', 'censer', 'arbalest', 'lightbearer', 'demonhunter'];
+  const G = game(true), s = G.state, caps = s.captains;
+  const blocked = (k) => G.state.captains[k].status === 'lost' && G.state.captains[k].why === 'oath';
+  const logs = [], log = G.log.bind(G);
+  G.log = (...args) => { logs.push(args[0]); log(...args); };
+  const excluded = () => JSON.stringify([caps.pilgrim, caps.hexer]);
+  const before = excluded();
+  Object.assign(caps.crusader, { status: 'challenge', ready: 0, rumor: 1, wait: 1 });
+  G.capTrialVisit('purifier', caps.purifier, 'test');
+  s.contracts.push({ capStory: { key: 'purifier', ch: 0 } });
+  swear(G);
+  for (const k of keys) check(blocked(k), 'oath blocks ' + k);
+  check(before === excluded(), 'pilgrim and hexer unaffected');
+  check(!s.contracts.some(c => c.capStory?.key === 'purifier') && caps.purifier.tAt == null &&
+    caps.crusader.wait == null && s.capFreeDay === s.day, 'trial and queue cleared');
+  s.day++;
+  G.checkCaptains();
+  G.capTrialVisit('purifier', caps.purifier, 'test');
+  check(!G.capRumorFound('crusader', 'scout') && caps.crusader.rumor == null, 'no scout reveal');
+  check(!keys.includes(G.capRumorRoll()) && keys.every(blocked), 'no rumor or trial return');
+  check(logs.filter(x => x === '어둠의 서약 소식에 교단과 빛의 대장들이 길드를 등졌습니다.').length === 1, 'single oath notice');
+
+  const H = game(true), roster = H.state.captains;
+  roster.saintknight.status = 'joined';
+  swear(H);
+  check(roster.saintknight.status === 'joined', 'joined light captain retained');
+  roster.censer = { status: 'challenge', ready: 0 };
+  delete roster.arbalest;
+  check(H.save() && H.load(), 'load pre-block oath save');
+  const loaded = H.state.captains;
+  check(loaded.saintknight.status === 'joined' && ['censer', 'arbalest'].every(k =>
+    loaded[k].status === 'lost' && loaded[k].why === 'oath'), 'migrate old roster and missing phase key');
 }
 
 console.log(`evil_path_test: ${checks}/${checks} ok`);
