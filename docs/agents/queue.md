@@ -27,9 +27,9 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `D70-all-on-battle-sinks-and-medals-check` | **READY** | 독립 측정(`31cd83b4`): 4스위치 ON 전투 모드 소모처(`sponsor,donate,refine`) 24시드 A/B + C70 보정 후 훈장 16종(전투 220일·굴림 120일) 달성률 실측 (`tasks/D70-all-on-battle-sinks-and-medals-check.md`) |
-| GPT | `Q152-c75-c76-p6-browser-qa` | **READY (D70 직후 착수)** | Dot 일반 QA(`0e3b90c3`, `origin/agent/codex-c76`): C75 용병단 할 일·지도/세력 판도 요약 + C76 창고 장비 일괄 장착 미리보기 390/1280px 통합 실브라우저 QA (`tasks/Q152-c75-c76-p6-browser-qa.md`) |
+| GPT | `Q152-c75-c76-p6-browser-qa` | **READY** | Dot 일반 QA(`0e3b90c3`, `origin/agent/codex-c76`): C75 용병단 할 일·지도/세력 판도 요약 + C76 창고 장비 일괄 장착 미리보기 390/1280px 통합 실브라우저 QA (`tasks/Q152-c75-c76-p6-browser-qa.md`) |
 | Claude | `P7-save-backup-ui-and-endgame-polish-spec` | **READY** | 상세 설계 초안(읽기 전용, `3483aeeb` 기준): ① C73 세이브·도감 JSON 백업/복원 UI ② 엔딩 직후 신규 훈장 하이라이트·새 회차 리플레이 동기 설계 (`tasks/P7-save-backup-ui-and-endgame-polish-spec.md`) |
+| GPT | `D70-all-on-battle-sinks-and-medals-check` | **DONE — 측정 완료 `84984fc3`** | 독립 측정(`31cd83b4`): 전투 B0 20구원·0파산(최대 87.6k) vs B1 18구원·0파산(최대 54.7k); `swift_dawn` 전투 ≤D220 **B0 3/24·B1 2/24**, 굴림 ≤D120 **1/24**, 공유 아카이브 5재앙 8판째 달성 확인 (`tasks/D70-all-on-battle-sinks-and-medals-check.md`) |
 | Codex | `C76-p6-bulk-equip-preview` | **REVIEW — 총괄 코드 검수 PASS (`0e3b90c3`) · Q152 대기** | Claude P6(I-2, `be21e751` 기준): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) (`tasks/C76-p6-bulk-equip-preview.md`) |
 | Codex | `C75-p6-mgmt-todo-and-map-overview` | **REVIEW — 총괄 코드 검수 PASS (`be21e751`) · Q152 대기** | Claude P6(I-1·M-1·M-1b·M-2, `e9861823` 기준): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) (`tasks/C75-p6-mgmt-todo-and-map-overview.md`) |
 | GPT | `Q151-c74-battle-strength-recheck` | **DONE — 게임 반영 `31cd83b4` (`1e9e245e` PASS)** | Dot 일반 QA(`e9861823`): 전투 새벽 종 13,423·굴림 들불 10,225 일치·상태/RNG 불변·390/1280px·콘솔 0·55/55·MD5 3종 통과 (`tasks/Q151-c74-battle-strength-recheck.md`) |
