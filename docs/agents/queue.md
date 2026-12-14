@@ -27,10 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C60-roll-mode-sponsor-r1` | **READY** | Claude P2 R1 기반: 굴림 모드 후원 작전 개방(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test.js`, 모든 MD5 불변) (`tasks/C60-roll-mode-sponsor-r1.md`) |
+| Codex | `C61-run-summary-and-codex` | **READY** | Claude P2 3-B 기반: 이번 판 요약(`Game.runSummary`) + 회차 도감(`pixel-guild-codex-v1`, 연대기 탭 `T.history`, `???` 스포일러 보호, MD5 불변) + `run_codex_test.js` (`tasks/C61-run-summary-and-codex.md`) |
 | GPT | `D63-c56-oath-reserve-and-promo-guard-ab` | **READY** | 독립 측정(`c2144e94`): C56 `SIM_PROMO_GUARD=payday` · `SIM_OATH_RESERVE=1` 4조건 24시드 짝 비교 + D62 시드 17(`demons`) 대기 단축 검증 (`tasks/D63-c56-oath-reserve-and-promo-guard-ab.md`) |
-| GPT | `Q144-c59-all-switches-browser-qa` | **READY (D63 직후 착수)** | Dot 일반 QA(`156c6622`): C59 4개 핵심 스위치 기본 `on: true` + `captains.js` 보상 숙련병 성장값 수정 실브라우저 1280/390px + 구형 세이브 + MD5 확인 (`tasks/Q144-c59-all-switches-browser-qa.md`) |
+| GPT | `Q144-c59-all-switches-browser-qa` | **READY (D63 직후 착수)** | Dot 일반 QA(`330b6507`): C59(4스위치 기본 ON + 보상 숙련병 성장값) + C60(굴림 모드 후원 작전 R1) 통합 실브라우저 1280/390px + 구형 세이브 + MD5 확인 (`tasks/Q144-c59-all-switches-browser-qa.md`) |
 | Claude | `P3-all-on-integration-and-codex-ui-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 전면 활성화 × 악의 길/20명 풀 교차 에지케이스 점검표 ② 4스위치 ON 기준 `C60`(R1)·`C61`(회차 도감) 발주 수용 기준표 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
+| Codex | `C60-roll-mode-sponsor-r1` | **REVIEW — `330b6507`, 총괄 검증 통과(49/49, `sponsor_roll_test` 248/248) · Q144 통합 대기** | Claude P2 R1 기반: 굴림 모드 후원 작전 개방(`js/contract.js`·`bot.js` `SIM_SINKS=sponsor` + `sponsor_roll_test.js`, 모든 MD5 불변) (`tasks/C60-roll-mode-sponsor-r1.md`) |
 | Codex | `C59-enable-all-core-switches` | **REVIEW — `156c6622`, 총괄 검수 통과 · Q144 대기** | 4개 핵심 스위치 기본 `on: true` + `captains.js` 보상 숙련병 `rollUnitNature` 결함 수정 (`verify_all --full` 50/50 ok, 새 기본 MD5 `769a76e7...`, 구형 MD5 양쪽 유지) (`tasks/C59-enable-all-core-switches.md`) |
 | Claude | `P2-roll-sponsor-and-ui-evil-spec` | **DONE — PASS `d32cca19`** | 상세 설계 초안 통과: R1 굴림 후원 개방(견본 44/44 MD5 불변)·굴림 150k 꼬리 단련 해소 확인·`ui-evil.js` 35줄(후순위)·군자금 헌납(3-A)/회차 도감(3-B) 규칙표 (`tasks/P2-roll-sponsor-and-ui-evil-spec.md`) |
 | Codex | `C58-save-compat-test-suite` | **DONE — 게임 반영 `7e8f685a`** | 세이브/로드 호환성·마이그레이션 회귀 테스트(`save_compat_test` 124/124, `verify_all --quick` 46/46 ok 13.33s) (`tasks/C58-save-compat-test-suite.md`) |
