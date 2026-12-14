@@ -223,7 +223,7 @@ const RunCodex = (() => {
       line(book.runs.length ? '최근 ' + book.runs.length + '판 · 발견한 이름은 계속 남습니다.' :
         '판을 마치거나 새 게임을 시작하면 이 기기에 기록됩니다.'));
     const earned = Object.keys(book.medals).length;
-    past.append(el('details', { class: 'guild-medals' },
+    past.append(el('details', { class: 'guild-medals', open: !book.runs.length },
       el('summary', { text: '길드 훈장 ' + earned + '/' + medals.length }),
       medals.map(m => {
         const first = book.medals[m.id];

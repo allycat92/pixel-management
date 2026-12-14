@@ -1542,3 +1542,8 @@ body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-
 @media (max-width: 760px) {
   .intro-checklist .linkish { min-height: 44px; }
 }
+
+.menu-help > summary { line-height: 44px; cursor: pointer; color: var(--gold); }
+.game-menu > .modal-actions { position: sticky; bottom: 0; z-index: 2; padding: 8px 0; background: var(--panel); }
+.tip-glossary { display: block; margin-top: 6px; width: 100%; min-height: 36px; }
+.overview-row:not(.at-end) { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }

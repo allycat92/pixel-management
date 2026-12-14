@@ -2785,7 +2785,9 @@ const UI = (() => {
       }
     }
     document.querySelectorAll('.tab').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
+      const current = b.dataset.tab === tab;
+      b.classList.toggle('active', current);
+      b.setAttribute('aria-current', current ? 'page' : 'false');
       const badge = b.querySelector('.badge');
       if (!badge) return;
       const n = {
@@ -3169,6 +3171,7 @@ const UI = (() => {
     if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
     if (t !== tab && nav.leave) nav.leave(t);   // Q79: 의뢰 탭의 시험 거르기는 탭을 옮기면 풀린다 (js/ui-tabs.js)
     tab = t; $('#panel').scrollTop = 0; render();
+    $('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   // Q67: 아직 한 번도 출격하지 않은 판 (첫 대장은 골랐음). 나간 의뢰·완수·실패 기록이 모두 없다 — 저장에 남는 값이라 새로고침해도 같고, 옛 저장은 이미 지나 있다
@@ -3458,13 +3461,25 @@ const UI = (() => {
       if (!text) return;
       tip = document.createElement('div');
       tip.className = 'tap-tip';
-      tip.id = 'tap-tip';
-      tip.setAttribute('role', 'tooltip');
-      tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
+      const body = el('div', { id: 'tap-tip', role: 'tooltip', text: text.trim() });
+      tip.append(body);
+      if (!staleLock && !(modalOpen && $('#modal').dataset.sticky)) {
+        tip.append(el('button', { class: 'btn small tip-glossary', type: 'button', text: '용어 모두 보기', onclick: () => {
+          hide();
+          openMenu();
+          const help = $('.game-menu .menu-help');
+          if (!help) return;
+          help.open = true;
+          const glossary = help.querySelector('.glossary');
+          glossary.tabIndex = -1;
+          glossary.focus({ preventScroll: true });
+          glossary.scrollIntoView({ block: 'start' });
+        } }));
+      }
       // Q88: 말풍선을 눌러도 초점이 「?」 단추를 떠나지 않게 — 떠나면 아래 focusout 이 click 전에 말풍선을 지워 click 이 오지 않는다
       tip.addEventListener('mousedown', (e) => e.preventDefault());
       anchor = n;
-      if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', tip.id); }
+      if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', body.id); }
       document.body.append(tip);
       place();
       // 다시 그리기로 기준 요소가 사라지거나 가려지면 닫는다 (전투 화면처럼 계속 바뀌는 곳, 닫힌 창)
@@ -3517,6 +3532,7 @@ const UI = (() => {
     }
     function onClick(e) {
       if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
+      if (tip && tip.contains(e.target) && e.target.closest('.tip-glossary')) return;
       if (tip && tip.contains(e.target)) {
         // Q88: 말풍선이 그 아래 출격 카드(.pick)를 가렸으면, 닫고 그 카드를 고른다. 단추·링크·보호 단추(.guard)·「?」 에는 넘기지 않는다
         const pt = isTouchClick(e) && lastPt ? lastPt : (e.detail ? { x: e.clientX, y: e.clientY } : null);
@@ -3564,6 +3580,18 @@ const UI = (() => {
         if ((press && press.fired) || now() < swallowUntil) e.preventDefault();
       }, true);
       document.addEventListener('keydown', (e) => {
+        if (tip && e.key === 'Tab' && isMark(anchor)) {
+          const more = tip.querySelector('.tip-glossary');
+          if (more && e.target === anchor && !e.shiftKey) {
+            e.preventDefault(); e.stopPropagation(); more.focus({ preventScroll: true }); return;
+          }
+          if (more && e.target === more) {
+            if (e.shiftKey) { e.preventDefault(); e.stopPropagation(); }
+            anchor.focus({ preventScroll: true });
+            hide();
+            return;
+          }
+        }
         if (e.key === 'Escape' && tip) {
           // Q86: 「?」 단추로 연 말풍선은 닫고 초점을 그 단추에 둔다 (창은 닫지 않는다)
           const mark = isMark(anchor) && anchor.isConnected ? anchor : null;
@@ -3573,7 +3601,7 @@ const UI = (() => {
       }, true);
       // Q86: 키보드로 연 말풍선은 초점이 「?」 단추를 떠나면(Tab 등) 닫는다
       document.addEventListener('focusout', (e) => {
-        if (tip && isMark(anchor) && e.target === anchor && !(e.relatedTarget && tip.contains(e.relatedTarget))) hide();
+        if (tip && isMark(anchor) && (e.target === anchor || tip.contains(e.target)) && e.relatedTarget !== anchor && !tip.contains(e.relatedTarget)) hide();
       });
       // Q86: 키보드로 연 「?」 말풍선은 초점이 그 단추에 있는 동안 스크롤(초점 이동·방향키의 부드러운 스크롤)에 닫지 않고 자리만 옮긴다
       //  Q99: 자리 고르기(조작 요소 재기)는 한 화면 그리기에 한 번만 (스크롤 이벤트가 몰려도)
@@ -3658,6 +3686,12 @@ const UI = (() => {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
+      if (!modalOpen && e.target === document.body && !justClosed() && !e.isComposing &&
+          !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+        const button = document.querySelectorAll('.tabs .tab')[Number(e.key) - 1];
+        if (button && !button.disabled) { e.preventDefault(); setTab(button.dataset.tab); }
+        return;
+      }
       // Q69: Space 로 다음 날은 초점이 어디에도 없을 때만. 방금 다시 그리기로 초점을 잃었다면(접기 머리·단추가 사라짐) 그 Space 는
       // 그 컨트롤을 다시 누르려던 것이므로 날을 넘기지 않는다 — 사람이 화면을 누르거나 Tab 으로 다른 곳을 고르면 풀린다
       if (e.key === ' ' && !modalOpen && e.target === document.body) {
@@ -4101,7 +4135,7 @@ const UI = (() => {
       saveFileRows(),
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       UIEvil.darkTradeButton({ closeModal, render }),
-      helpBlock(),
+      el('details', { class: 'menu-help' }, el('summary', { text: '플레이 방법 · 용어' }), helpBlock(false)),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger guard', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
