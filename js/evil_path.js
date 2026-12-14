@@ -143,11 +143,14 @@ Object.assign(Game, {
   chooseLightHostForm() {
     const contesting = (f) => !this.isDestroyed(f) && this.provincesOf(f).length > 2;
     const church = contesting('church'), crown = contesting('crown');
-    if (church && (!crown || this.strength('church') >= this.strength('crown'))) {
+    const angel = WORLD.seals.find((seal) => seal.holds === this.state.oath.calamity)?.angel;
+    const remaining = (f) => this.strength(f) / FACTIONS[f].strength;
+    const preferChurch = angel === 'lumiel' || (angel !== 'aurel' && remaining('church') >= remaining('crown'));
+    if (church && (!crown || preferChurch)) {
       return { form: 'wingchurch', name: '천익 교단', leader: '대천사 루미엘', faction: 'church' };
     }
     if (crown) return { form: 'heavencrown', name: '천명 왕국', leader: '대천사 아우렐', faction: 'crown' };
-    const enemy = this.lightPowersFallen() ? this.strongestOathEnemy() : this.oathEnemy();
+    const enemy = this.strongestOathEnemy();
     return { form: 'heroes', name: '영웅 연합군', leader: '영웅 연합군', faction: enemy || this.state.oath.leader };
   },
   openHeavenGate() {
