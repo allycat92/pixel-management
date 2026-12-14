@@ -21,6 +21,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Codex | `C52-c51-in-flight-leader-fall-fix` | **REVIEW** | Q141 FIX: `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 ([요청서](https://github.com/allycat92/pixel-management/blob/ae8988cb6e99a55dd920eb4d497b479072c936c7/docs/agents/tasks/C52-c51-in-flight-leader-fall-fix.md)) |
 | Codex | `C50-c48-heroes-coalition-fix` | **REVIEW** | Q138 FIX: 교단·왕국 양쪽 완전 멸망 시 살아남은 최강 세력을 영웅 연합군 맹주로 지정해 수도 공략 전투 보장 + 세력 탭 괄호 중복 제거 ([요청서](https://github.com/allycat92/pixel-management/blob/59f75508b2c220839468297b3e4b1dcb77f7fb3b/docs/agents/tasks/C50-c48-heroes-coalition-fix.md)) |
 | Codex | `C49-captain-random-pool` | **REVIEW** | 트랙 2: 세계 2 새 게임마다 시기별(4/5/5/6=20명) 대장 랜덤 풀(`s.capPool`) 소금 주사위 추출 + 맞수·스카우팅·구형 저장 호환 ([요청서](https://github.com/allycat92/pixel-management/blob/537dd4a9a1a9663aaf745d31df377375cc7b07c4/docs/agents/tasks/C49-captain-random-pool.md)) |
 | Codex | `C47-m9-pacing-and-oath-buildup` | REVIEW | 보급 3승·서약 후 89일에 수도 공략 해금. 24판 중 22승, 서약 후 중앙 93일. 후보 `dd3d0254`, 초안 PR #13 ([요청서](https://github.com/allycat92/pixel-management/blob/cacba93a206100562bace9b2aa6af58d5aae541e/docs/agents/tasks/C47-m9-pacing-and-oath-buildup.md)) |
