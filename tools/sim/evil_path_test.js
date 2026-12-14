@@ -98,6 +98,8 @@ function dispatch(G, card) {
   siege.cultQuest = 'oathCapital';
   s.contracts.push(raid, siege);
   swear(G);
+  const door = G.scoutFactionDoor('crown');
+  check(door.door === 'stop' && door.why === '서약으로 적대', '서약 뒤 스카우트 닫힘 사유');
   s.reportSlot = { item: { special: 'cultOath' } };
   check(!G.answerOath('demons') && s.oath.calamity === 'beasts' && !G.darkTrade(), '서약 비가역');
   s.reportSlot = null;

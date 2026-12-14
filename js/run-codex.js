@@ -73,6 +73,14 @@ const RunCodex = (() => {
       line('대장 이탈 ' + r.captains.lost.length + ' · 적 대장 ' + r.captains.foe.length +
         ' · 만난 영웅 ' + r.heroes.met.length + ' · 재앙 대두 ' + r.calamities.length + '회'));
     if (r.oath) current.append(line('서약을 맺은 날 · ' + r.oath.day + '일차'));
+    const roles = r.staff?.roles.map(k => STAFF_ROLES[k]?.name).filter(Boolean).join(' · ');
+    const top = r.staff?.top != null ? STAFF_GRADES[r.staff.top] : null;
+    current.append(el('details', {},
+      el('summary', { text: '단원과 스태프 · 운영 기록' }),
+      r.unitTop ? line('성장 등급 S ' + r.unitTop.S + '명 · A ' + r.unitTop.A + '명') : null,
+      r.staff ? line('스태프 ' + (roles || '없음') + (top ? ' (최고 ' + top + ')' : '')) : null,
+      line('합류 대장 공적 · ' + Object.entries(r.meritTiers).map(([tier, n]) => tier + '단 ' + n + '명').join(' · ')),
+      line('군자금 헌납 ' + goldNum(r.donated) + '금 · 성장 규칙 ' + (r.paceRule ? 'v' + r.paceRule : '구형'))));
     const past = el('section', { class: 'card era' },
       el('h3', { class: 'era-head', text: '지난 회차 도감' }),
       line(book.runs.length ? '최근 ' + book.runs.length + '판 · 발견한 이름은 계속 남습니다.' :

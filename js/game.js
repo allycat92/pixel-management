@@ -149,7 +149,8 @@ const Game = {
       const cs = s.captains?.[k], status = cs?.status;
       const group = status === 'gone' ? 'lost' : ['joined', 'lost', 'foe'].includes(status) ? status : 'unseen';
       captains[group].push(k);
-      if (cs && !cs.quiet && !this.capHidden(k) &&
+      // Only roster disclosures count. A gate commander outside this pool is not a discovery.
+      if (cs && status !== 'locked' && status !== 'candidate' && !cs.quiet && !this.capHidden(k) &&
           (group !== 'unseen' || status === 'pursuing' || cs.known || cs.met != null || cs.rumor != null)) {
         captains.met.push(k);
       }
@@ -159,6 +160,23 @@ const Game = {
       if (h?.appeared || h?.hired) heroes.met.push(k);
       if (h?.hired) heroes.joined.push(k);
     }
+    const roles = Object.keys(s.staff || {}).filter(k => s.staff[k]);
+    const staff = s.staff ? { n: roles.length, roles, top: null } : null;
+    for (const k of roles) {
+      const g = s.staff[k].g;
+      if (Number.isInteger(g) && (staff.top == null || g > staff.top)) staff.top = g;
+    }
+    const unitTop = s.unitRule === 2 ? { S: 0, A: 0 } : null;
+    if (unitTop) for (const m of s.mercs) {
+      if (!this.isOrdinaryUnit(m)) continue;
+      const grade = this.unitApt(m);
+      if (grade === 'S' || grade === 'A') unitTop[grade]++;
+    }
+    const meritTiers = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (const k of captains.joined) {
+      const tier = CAPTAIN_CHALLENGES[k]?.tier;
+      if (tier in meritTiers) meritTiers[tier]++;
+    }
     const first = s.log?.[s.log.length - 1]?.day ?? 1;
     return {
       run: resolve + '/' + (s.salt ?? (s.guildName + '/' + first)),
@@ -167,7 +185,8 @@ const Game = {
       calamities: JSON.parse(JSON.stringify(s.calamityLog || [])),
       captains, heroes,
       oath: s.oath ? { calamity: s.oath.calamity, day: s.oath.day, hostForm: s.heavenGate?.form || null } : null,
-      staffCount: Object.values(s.staff || {}).filter(Boolean).length, sponsored: s.stats?.sponsored || 0, donated: s.stats?.donated || 0,
+      staff, staffCount: staff?.n || 0, unitTop, meritTiers, paceRule: s.paceRule || 0,
+      sponsored: s.stats?.sponsored || 0, donated: s.stats?.donated || 0,
     };
   },
 
