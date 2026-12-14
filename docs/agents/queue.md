@@ -27,9 +27,9 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C77-codex-export-import-core` | **READY** | `d87ebfbc` 기준: `js/run-codex.js` 회차 도감·훈장 JSON 내보내기·불러오기(`exportJson`/`importJson`, merge/replace, 손상 안전 거부) + `run_codex_test.js` 검증(UI 무변경·MD5 불변) (`tasks/C77-codex-export-import-core.md`) |
 | GPT | `D71-full-verify-and-oos-smoke` | **READY** | 독립 검증(`d87ebfbc`): `verify_all.js --full` + `costs_test.js` + 표본외 시드 101–124 전투·굴림 48판 건강도 점검 (`tasks/D71-full-verify-and-oos-smoke.md`) |
 | Claude | `P7-save-backup-ui-and-endgame-polish-spec` | **READY** | 상세 설계 초안(읽기 전용, `3483aeeb` 기준): ① C73 세이브·도감 JSON 백업/복원 UI ② 엔딩 직후 신규 훈장 하이라이트·새 회차 리플레이 동기 설계 (`tasks/P7-save-backup-ui-and-endgame-polish-spec.md`) |
+| Codex | `C77-codex-export-import-core` | **DONE — 게임 반영 `579f072f`** | `js/run-codex.js` 회차 도감·훈장 16종 JSON 내보내기·불러오기(`exportJson`/`importJson`, merge/replace, 손상·알 수 없는 키 거부, `run_codex_test` 103/103, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C77-codex-export-import-core.md`) |
 | GPT | `Q152-c75-c76-p6-browser-qa` | **DONE — 게임 반영 `d87ebfbc` (`46caa4c3` PASS)** | Dot 일반 QA(`0e3b90c3`): 용병단 할 일 7종·일괄 장착(수동 JSON 일치·물려주기 건너뜀·`sig` 제외)·지도 판도(봉인 미그림 픽셀 동일·`#9fd3ff`·깃발/핀 분리)·세력 한눈·390/1280px·콘솔 0·55/55 통과 (`tasks/Q152-c75-c76-p6-browser-qa.md`) |
 | Codex | `C76-p6-bulk-equip-preview` | **DONE — 게임 반영 `d87ebfbc` (Q152 PASS)** | Claude P6(I-2): 창고 장비 일괄 장착 미리보기 모달(보너스 합·물려주기·체크 재검증·`Game.equip` 호출, UI 전용·MD5 불변) (`tasks/C76-p6-bulk-equip-preview.md`) |
 | Codex | `C75-p6-mgmt-todo-and-map-overview` | **DONE — 게임 반영 `d87ebfbc` (Q152 PASS)** | Claude P6(I-1·M-1·M-1b·M-2): 용병단 「할 일」 칩+흐리게 거르기 · 지도 판도 칩+영지 강조(봉인 미그림) · 세력 「판도 한눈」 머리 줄(UI 전용·MD5 불변) (`tasks/C75-p6-mgmt-todo-and-map-overview.md`) |
