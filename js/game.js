@@ -186,6 +186,8 @@ const Game = {
       captains, heroes,
       oath: s.oath ? { calamity: s.oath.calamity, day: s.oath.day, hostForm: s.heavenGate?.form || null } : null,
       staff, staffCount: staff?.n || 0, unitTop, meritTiers, paceRule: s.paceRule || 0,
+      fallen: s.stats?.fallen || 0, endDay: s.endings?.[s.endings.length - 1]?.day ?? null,
+      truths: Object.keys(s.truthsSeen || {}).length, bosses: Object.keys(s.bossDefeated || {}).length,
       sponsored: s.stats?.sponsored || 0, donated: s.stats?.donated || 0,
     };
   },

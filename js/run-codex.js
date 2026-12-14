@@ -7,6 +7,34 @@ const RunCodex = (() => {
   const losses = { bankrupt: '파산', empty: '빈 길드' };
   const groups = ['captains', 'heroes', 'calamities', 'endings', 'hostForms'];
 
+  const ended = (r, key) => r.endings.some(e => e.key === key);
+  const victory = r => ended(r, 'dark_victory');
+  const medals = [
+    { id: 'dawn', title: '새벽을 지킨 길드', hint: '구원 결말 달성', test: r => ended(r, 'salvation') },
+    { id: 'no_grave', title: '무덤 없는 행군', hint: '전사자 없이 구원 달성', test: r => ended(r, 'salvation') && r.fallen === 0 },
+    { id: 'swift_dawn', title: '이른 새벽', hint: '120일 안에 구원 달성',
+      test: r => r.endings.some(e => e.key === 'salvation' && e.day != null && e.day <= 120) },
+    { id: 'crowned', title: '대륙의 주인', hint: '제패 또는 해방 달성', test: r => ended(r, 'conquest') || ended(r, 'liberation') },
+    { id: 'black_oath', title: '검은 서약', hint: '어둠의 승리 달성', hidden: true, test: victory },
+    { id: 'wing_falls', title: '날개를 꺾다', hint: '천익 교단을 꺾고 어둠의 승리 달성', hidden: true,
+      test: r => victory(r) && r.oath?.hostForm === 'wingchurch' },
+    { id: 'crown_falls', title: '불의 왕관을 꺾다', hint: '천명 왕국을 꺾고 어둠의 승리 달성', hidden: true,
+      test: r => victory(r) && r.oath?.hostForm === 'heavencrown' },
+    { id: 'last_heroes', title: '마지막 영웅들', hint: '영웅 연합군을 꺾고 어둠의 승리 달성', hidden: true,
+      test: r => victory(r) && r.oath?.hostForm === 'heroes' },
+    { id: 'judged', title: '심판의 날', hint: '빛의 귀환 달성', hidden: true, test: r => ended(r, 'light_return') },
+    { id: 'full_hall', title: '대장들의 전당', hint: '대장 8명 이상 합류', test: r => r.captains.joined.length >= 8 },
+    { id: 'legend_merit', title: '전설의 공적', hint: '공적 4단 대장 2명 이상 합류', test: r => r.meritTiers[4] >= 2 },
+    { id: 'full_staff', title: '빈 자리 없는 길드', hint: '명인을 포함해 스태프 7명 고용',
+      test: r => r.staff?.n >= 7 && r.staff.top === 2 },
+    { id: 's_rank', title: '재능의 집', hint: '성장 등급 S 대원 3명 이상 보유', test: r => r.unitTop?.S >= 3 },
+    { id: 'patron', title: '보이지 않는 손', hint: '작전 10회 후원 또는 군자금 50,000금 헌납',
+      test: r => r.sponsored >= 10 || r.donated >= 50000 },
+    { id: 'chronicler', title: '연대기 기록자', hint: '숨은 기록 8개 이상 발견', test: r => r.truths >= 8 },
+    { id: 'all_calamities', title: '다섯 재앙의 증인', hint: '여러 판에 걸쳐 재앙 5종 모두 목격', cross: true,
+      test: (_, book) => CALAMITY_KEYS.length === 5 && CALAMITY_KEYS.every(k => Object.hasOwn(book.seen.calamities, k)) },
+  ];
+
   function normalize(data) {
     const runs = Array.isArray(data?.runs) ? data.runs.filter(r => r && typeof r.run === 'string').slice(-30) : [];
     const seen = {};
@@ -14,7 +42,14 @@ const RunCodex = (() => {
       const entries = data?.seen?.[group];
       seen[group] = entries && typeof entries === 'object' && !Array.isArray(entries) ? entries : {};
     }
-    return { v: 1, runs, seen };
+    const earned = {};
+    if (data?.medals && typeof data.medals === 'object' && !Array.isArray(data.medals)) {
+      for (const { id } of medals) {
+        const m = data.medals[id];
+        if (typeof m?.run === 'string' && Number.isInteger(m.day)) earned[id] = { run: m.run, day: m.day };
+      }
+    }
+    return { v: 1, runs, seen, medals: earned };
   }
 
   function read() {
@@ -48,6 +83,9 @@ const RunCodex = (() => {
       book.runs = book.runs.filter(old => old.run !== entry.run || old.ending !== entry.ending);
       book.runs.push(entry);
       book.runs = book.runs.slice(-30);
+      for (const { id, test } of medals) {
+        if (!book.medals[id] && test(r, book)) book.medals[id] = { run: r.run, day: r.day };
+      }
       localStorage.setItem(key, JSON.stringify(book));
     } catch { /* Optional history must never block a report or a restart. */ }
   }
@@ -85,6 +123,16 @@ const RunCodex = (() => {
       el('h3', { class: 'era-head', text: '지난 회차 도감' }),
       line(book.runs.length ? '최근 ' + book.runs.length + '판 · 발견한 이름은 계속 남습니다.' :
         '판을 마치거나 새 게임을 시작하면 이 기기에 기록됩니다.'));
+    const earned = Object.keys(book.medals).length;
+    past.append(el('details', { class: 'guild-medals' },
+      el('summary', { text: '길드 훈장 ' + earned + '/' + medals.length }),
+      medals.map(m => {
+        const first = book.medals[m.id];
+        if (!first && m.hidden) return line('??? · ???');
+        return el('p', { class: 'era-text small' },
+          el('b', { text: m.title }), ' · ' + m.hint,
+          el('span', { class: first ? 'good' : 'muted', text: first ? ' · 획득 ' + first.day + '일차' : ' · 미획득' }));
+      })));
     function shelf(title, group, keys) {
       const names = keys.map(k => name(book, group, k));
       const found = names.filter(n => n !== '???').length;

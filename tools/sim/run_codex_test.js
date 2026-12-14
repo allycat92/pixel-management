@@ -117,6 +117,79 @@ for (let i = 1; i <= 31; i++) {
 book = C.load();
 check(book.runs.length === 30 && book.runs[0].day === 2 && book.runs[29].day === 31, 'keep last 30');
 check(book.seen.endings.salvation === r.run, 'keep first discovery after trimming');
+// Medals survive history trimming and do not unlock from merely opening the shelf.
+check(book.medals.dawn.run === r.run && book.medals.dawn.day === 88, 'first award survives re-record and pruning');
+check(snapshot.endDay === 88 && snapshot.fallen === 0 && legacy.endDay === null, 'ending summary');
+const fixture = boot(false);
+const state = fixture.s;
+const archive = { v: 1, runs: [{ run: 'old' }], seen: { calamities: { beasts: 'old' } } };
+for (const bad of [undefined, null, [], 'invalid', { black_oath: {} }]) {
+  store.set(key, JSON.stringify({ ...archive, medals: bad }));
+  const read = C.load();
+  check(!Object.keys(read.medals).length && read.runs[0].run === 'old' && read.seen.calamities.beasts === 'old',
+    'legacy or damaged medals');
+}
+const shelf = () => {
+  const root = { append(node) { this.node = node; } };
+  const el = (tag, attrs, ...children) => ({ tag, attrs, children: children.flat(), append(node) { this.children.push(node); } });
+  fixture.C.render(root, el);
+  return JSON.stringify(root.node.children[1].children.find(x => x.attrs.class === 'guild-medals'));
+};
+const hidden = shelf();
+check(hidden.includes('길드 훈장 0/16') && hidden.split('??? · ???').length === 6 &&
+  !/검은 서약|날개를 꺾다|불의 왕관을 꺾다|마지막 영웅들|심판의 날|어둠의 승리|빛의 귀환/.test(hidden), 'hidden titles and hints');
+check(!store.get(key).includes('dawn'), 'render never writes');
+const all = vm.runInContext('CAPTAIN_PHASES.flatMap(p => p.list)', fixture.ctx);
+const challenges = vm.runInContext('CAPTAIN_CHALLENGES', fixture.ctx);
+const ordered = all.slice().sort((a, b) => challenges[b].tier - challenges[a].tier);
+const roster = n => ordered.forEach((k, i) => { state.captains[k].status = i < n ? 'joined' : 'locked'; });
+const crew = state.mercs.filter(m => fixture.G.isOrdinaryUnit(m));
+const entries = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, true]));
+const record = (id, day, end, form) => {
+  state.salt = id;
+  state.day = day;
+  state.over = end;
+  state.endings = end ? [{ key: end, day }] : [];
+  state.oath = form ? { day: 1, calamity: 'beasts' } : null;
+  state.heavenGate = form ? { form } : null;
+  fixture.C.record();
+  return fixture.C.load().medals;
+};
+state.stats.fallen = 1;
+state.stats.donated = 49999;
+state.stats.sponsored = 9;
+state.truthsSeen = entries(7);
+state.bossDefeated = entries(3);
+state.staff = Object.fromEntries(fixture.G.staffRoles().map(k => [k, { g: 1 }]));
+crew.slice(0, 2).forEach(m => { m.gv = 100; });
+state.calamityLog = ['dead', 'deep', 'demons'].map(key => ({ key, day: 1 }));
+roster(1);
+check(!Object.keys(record(101, 99, null)).length, 'below thresholds');
+check(fixture.G.runSummary().bosses === 3 && fixture.G.runSummary().truths === 7, 'summary counts');
+check(Object.keys(record(102, 121, 'salvation')).join() === 'dawn', 'late salvation with casualties');
+state.stats.fallen = 0;
+state.stats.donated = 50000;
+state.truthsSeen = entries(8);
+state.staff.keeper.g = 2;
+crew[2].gv = 100;
+roster(8);
+state.calamityLog = [{ key: 'blight', day: 110 }];
+const good = record(103, 120, 'salvation');
+for (const id of ['no_grave', 'swift_dawn', 'full_hall', 'legend_merit', 'full_staff', 's_rank', 'patron', 'chronicler', 'all_calamities']) {
+  check(good[id]?.day === 120, id);
+}
+check(good.dawn.day === 121, 'first qualifying run retained');
+check(record(104, 130, 'liberation').crowned, 'liberation');
+for (const [form, id] of [['wingchurch', 'wing_falls'], ['heavencrown', 'crown_falls'], ['heroes', 'last_heroes']]) {
+  const won = record(105, 150, 'dark_victory', form);
+  check(won.black_oath && won[id], form);
+}
+check(record(106, 160, 'light_return').judged && shelf().includes('길드 훈장 16/16') && !shelf().includes('???'), 'all medals revealed');
+store.set(key, JSON.stringify(archive));
+state.stats.donated = 0;
+state.stats.sponsored = 10;
+const alternate = record(107, 130, 'conquest');
+check(alternate.patron && alternate.crowned && !alternate.all_calamities, 'alternative criteria');
 const snap = store.get(key), err = G.saveErr;
 ctx.localStorage.setItem = () => { throw new Error('quota'); };
 C.record();
