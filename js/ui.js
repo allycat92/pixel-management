@@ -724,7 +724,7 @@ const UI = (() => {
       el('div', { class: 'stats' },
         statBar('힘', Game.fieldStat(m, 'str'), Game.equipBonus(m, 'str'), statMax, 'f-str'),
         statBar('민첩', Game.fieldStat(m, 'dex'), Game.equipBonus(m, 'dex'), statMax, 'f-dex'),
-        statBar('지력', m.int, Game.equipBonus(m, 'int'), statMax, 'f-int'),
+        statBar('지력', Game.fieldStat(m, 'int'), Game.equipBonus(m, 'int'), statMax, 'f-int'),
         statBar('체력', Game.fieldStat(m, 'maxHp'), Game.equipBonus(m, 'maxHp'), hpMax, 'f-hp')),
       battleLine(m),
       opts.recruit ? null : el('div', { class: 'exp' },
@@ -938,8 +938,8 @@ const UI = (() => {
     }
     openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions, traitFx: true }),
       Game.isOrdinaryUnit(m) ? el('p', { class: 'small ' + (Game.serviceWear(m) ? 'warn' : 'muted'),
-        text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
-          + '36세부터 힘·민첩·체력이 매년 1%p, 41세부터 매년 2%p씩 감소합니다(최대 25%). 지력과 장비 효과는 유지됩니다.' }) : null,
+        text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
+          + '36세부터 힘·민첩·지력·체력이 매년 1%p, 41세부터 매년 2%p씩 감소합니다(63세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
       Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 사범 지도 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
       careerBook(m),
       Game.isOrdinaryUnit(m) && Game.retirementBlock(m)
@@ -4112,7 +4112,7 @@ const UI = (() => {
           battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.'])),
         el('li', { text: '금화가 남으면 시설 탭에서 시설을 증축하세요. 길드 여관의 침상·사무실은 인원과 용병단 수를, 훈련장·의무실 등은 성장과 회복을 돕습니다.' }),
         el('li', { text: '상점에서 산 장비는 장비 창에서 단련해 능력치를 올릴 수 있습니다. 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.' }),
-        el('li', { text: '일반 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 36세부터 힘·민첩·체력이 서서히 감소합니다(최대 25%). 은퇴는 선택입니다. 최근 은퇴자 3명이 사범으로 남아 새 일반 단원에게 4년간 의뢰·훈련 경험치를 한 명당 20% 더 줍니다.' }),
+        el('li', { text: '일반 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 36세부터 힘·민첩·지력·체력이 서서히 감소합니다(63세부터 최대 50%). 은퇴는 선택입니다. 최근 은퇴자 3명이 사범으로 남아 새 일반 단원에게 4년간 의뢰·훈련 경험치를 한 명당 20% 더 줍니다.' }),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '쓰러진 단원은 일반 의뢰 실패 시 기본 6%, 대실패 시 기본 16%, 보스 토벌·최종 결전·개인 이야기 마지막 전투에서는 실패 시 기본 10%, 대실패 시 기본 30% 확률로 전사합니다. 특성과 의무실 등에 따라 달라집니다.',

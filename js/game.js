@@ -1510,11 +1510,11 @@ const Game = {
     if (!this.isOrdinaryUnit(m)) return 0;
     if (!this.yearTurns) return Math.min(25, Math.max(0, (m.quests || 0) - 30));
     const age = this.ageOf(m);
-    return Math.min(25, Math.max(0, age - 35) + Math.max(0, age - 40));
+    return Math.min(50, Math.max(0, age - 35) + Math.max(0, age - 40));
   },
 
   fieldStat(m, stat) {
-    const wear = stat === 'int' ? 0 : this.serviceWear(m);
+    const wear = !this.yearTurns && stat === 'int' ? 0 : this.serviceWear(m);
     return wear ? Math.max(1, Math.round(m[stat] * (100 - wear) / 100)) : m[stat];
   },
   eff(m, stat) { return this.fieldStat(m, stat) + this.equipBonus(m, stat); },

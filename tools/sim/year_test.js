@@ -75,14 +75,17 @@ for (const mode of ['battle', 'roll']) {
   const v = s.mercs[0];
   v.quests = 100;
   const born = s.birthYears[v.id];
-  for (const [age, wear] of [[34,0],[35,0],[36,1],[40,5],[41,7],[50,25],[60,25]]) {
+  for (const [age, wear] of [[34,0],[35,0],[36,1],[40,5],[41,7],[50,25],[60,45],[62,49],[63,50],[75,50]]) {
     s.day = born + age;
     assert.equal(G.ageOf(v), age);
     assert.equal(G.serviceWear(v), wear);
+    for (const k of ['str', 'dex', 'int', 'maxHp']) {
+      assert.equal(G.fieldStat(v, k), Math.max(1, Math.round(v[k] * (100 - wear) / 100)));
+    }
     assert.equal(!!G.retirementBlock(v), age < 35);
   }
   assert.equal(G.retire(v.id), true);
-  assert.equal(s.alumni.at(-1).age, 60);
+  assert.equal(s.alumni.at(-1).age, 75);
   const m = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
   G.enlist(m);
   s.day += 3;
@@ -137,6 +140,22 @@ for (const mode of ['battle', 'roll']) {
   assert.ok(!s.contracts.some(x => x.operation?.stage === 'supplies'));
   assert.ok(!s.contracts.find(x => x.operation?.stage === 'assault').operation.cleared.includes('supplies'));
 }
+// Same promotion path, no gear. At maximum age wear, only the growth ceiling
+// should come close to a prime veteran with captain-grade growth (100).
+{
+  const { G, s } = start();
+  for (const cls of ['warrior', 'archer', 'mage', 'cleric', 'rogue']) {
+    const power = (gv, age) => {
+      const m = G.makeVeteran(cls, G.tierCap(2), mulberry(42), { gv, trait: 'none' });
+      s.birthYears[m.id] = s.day - age;
+      return G.power(m);
+    };
+    const prime = power(100, 30), old = power(120, 63);
+    assert.ok(old > prime * 0.90 && old < prime, cls);
+    assert.ok(power(110, 63) < prime * 0.85, cls);
+  }
+}
+
 // A successful instant dispatch settles exactly once, including across reloads.
 for (const mode of ['battle', 'roll']) {
   const { G, s, co } = start(mode);
