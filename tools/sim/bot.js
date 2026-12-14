@@ -23,7 +23,7 @@
 //   SIM_SINKS=refine,sponsor — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
 //                  기본 봇은 쓰지 않는다 (md5 기준 불변). 켜면 JSON 에 sinks: { refines, refineGold, sponsored, sponsorGold, sponsorWins, sponsorFights } 가 붙는다.
 //                  refine — 장비 단련 (js/game.js refine, docs/plans/2026-11-30_late_gold_sinks.md ①)
-//                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투 모드에서만 뜻이 있다
+//                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투·굴림 모드 공용
 //   --set KEY=VALUE — 조정값 덮어쓰기 (js/stats.js KN 등, 여러 번). 예: --set BOARD_W=[0.05,0.15,0.2,0.3,0.3] --set BM_CAP_AHEAD=3
 //   SIM_ULT_KNOBS='{"tune":{"on":false}}' — 대장 궁극기 조정값 덮어쓰기 (js/classes.js ULT_KNOBS: tune = ULT_TUNE, ult = 대장 키별 CAPTAIN_ULT 수, press = 「압박」 체력 기준).
 //                  on:false 는 전투 엔진만 끈다 (굴림 대응·예상은 그대로 — 켬/끔 승률 비교용)
@@ -143,7 +143,7 @@ const SINK_POLICIES = {
   // 금화가 (주급 + 유지비) 3주치 + 2,000 + 비용을 넘을 때만
   sponsor(G, st) {
     const s = G.state;
-    if (!G.battleMode() || s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
+    if (s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
     if (!G.ownCompanies().some((co) => !co.missionId && G.availableMembers(co).length)) return;
     for (const row of G.sponsorOptions()) {
       const o = row.bands[3];
