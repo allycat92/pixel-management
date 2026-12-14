@@ -167,7 +167,7 @@ const Game = {
       calamities: JSON.parse(JSON.stringify(s.calamityLog || [])),
       captains, heroes,
       oath: s.oath ? { calamity: s.oath.calamity, day: s.oath.day, hostForm: s.heavenGate?.form || null } : null,
-      staffCount: Object.values(s.staff || {}).filter(Boolean).length, sponsored: s.stats?.sponsored || 0,
+      staffCount: Object.values(s.staff || {}).filter(Boolean).length, sponsored: s.stats?.sponsored || 0, donated: s.stats?.donated || 0,
     };
   },
 

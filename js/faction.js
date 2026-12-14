@@ -5,7 +5,57 @@ const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // 패권국 수도: 길드가 낀 결전은 장악도가 이 값 이하일 때만 수도를 넘긴다 (그 위면 장악도만 이만큼 깎인다)
 const CAPITAL_FALL_AT = 40;
 
+const WAR_CHEST_COOLDOWN = 7, WAR_CHEST_LIMIT = 20;
+const WAR_CHEST_TIERS = [
+  { label: '소', gold: 3000, mod: -2, standing: 3 },
+  { label: '중', gold: 8000, mod: -5, standing: 6 },
+  { label: '대', gold: 20000, mod: -10, standing: 10 },
+];
+
 Object.assign(Game, {
+  warChestOpen() {
+    const s = this.state;
+    return !!s.calamity && !s.oath && !s.over;
+  },
+  warChestTargets() {
+    if (!this.warChestOpen()) return [];
+    const enemies = this.warsOf(this.state.calamity);
+    // Stable sort preserves FACTION_KEYS order on ties.
+    return FACTION_KEYS.filter(f => enemies.includes(f) && !FACTIONS[f].neutral && this.willHire(f) && this.provincesOf(f).length)
+      .sort((a, b) => this.strength(b) - this.strength(a)).slice(0, 3);
+  },
+  warChestOptions(f) {
+    if (!this.warChestTargets().includes(f)) return [];
+    const s = this.state, chest = s.warChest;
+    const left = WAR_CHEST_LIMIT + (chest?.given?.[s.calamity]?.mod || 0);
+    const wait = chest?.cd == null ? 0 : chest.cd + WAR_CHEST_COOLDOWN - s.day;
+    return WAR_CHEST_TIERS.map(({ label, gold, mod, standing }, tier) => ({
+      tier, label, gold, mod: Math.max(mod, -left),
+      gain: this.standingAfter(f, standing, false) - this.standing(f),
+      reason: left <= 0 ? '이번 재앙 헌납 한도 도달' : wait > 0 ? wait + '일 뒤 헌납 가능' : s.gold < gold ? '금화 부족' : '',
+    }));
+  },
+  donateWarChest(f, tier, cal = this.state.calamity) {
+    const s = this.state;
+    if (cal !== s.calamity || !Number.isInteger(tier)) return false;
+    const offer = this.warChestOptions(f)[tier];
+    if (!offer || offer.reason) return false;
+    const chest = s.warChest ||= {};
+    const given = chest.given ||= {};
+    const total = given[cal] ||= { gold: 0, mod: 0 };
+    chest.cd = s.day;
+    s.gold -= offer.gold;
+    total.gold += offer.gold;
+    total.mod += offer.mod;
+    s.factions[cal].mod += offer.mod;
+    s.stats.donated = (s.stats.donated || 0) + offer.gold;
+    const out = [];
+    this.changeStanding(f, WAR_CHEST_TIERS[tier].standing, out, false);
+    this.log(FACTIONS[f].name + '에 군자금 ' + goldNum(offer.gold) + '금 헌납 · 평판 +' + out[0].d +
+      ' · ' + FACTIONS[cal].name + ' 국력 ' + offer.mod, 'good');
+    this.saveManagement();
+    return true;
+  },
   initWorld() {
     const s = this.state;
     s.factions = {};

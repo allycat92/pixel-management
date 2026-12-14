@@ -20,7 +20,7 @@
 //                  기본 'roll' 은 오늘 게임 그대로다 (md5 기준 불변).
 //                  4단계: 보낸 인원별 단어 승률, 시간이 다해 진 전투(인원별·유형별), 게시판 폭을 재앙이 일어난 판/아닌 판으로도 나눠 적는다 (stage3_notes.md 「Stage 4」)
 //   --jobs N — 판을 N 개 프로세스로 나눠 돌린다 (결과는 같다. 전투 모드는 한 판에 수십 초)
-//   SIM_SINKS=refine,sponsor — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
+//   SIM_SINKS=refine,sponsor,donate — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
 //                  기본 봇은 쓰지 않는다 (md5 기준 불변). 켜면 JSON 에 sinks: { refines, refineGold, sponsored, sponsorGold, sponsorWins, sponsorFights } 가 붙는다.
 //                  refine — 장비 단련 (js/game.js refine, docs/plans/2026-11-30_late_gold_sinks.md ①)
 //                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투·굴림 모드 공용
@@ -134,7 +134,7 @@ function mulberry(seed) {
   };
 }
 
-// 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 단련)로 부른다. 난수를 쓰지 않는다
+// 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 헌납 → 단련)로 부른다. 난수를 쓰지 않는다
 // st: 판마다의 기록 (JSON 의 sinks), on: 켜진 규칙 이름 집합
 const sinkReserve = (G) => (G.weeklyWageTotal() + G.weeklyUpkeepTotal()) * 3 + 2000;
 const SPONSOR_HOLD = 6000;   // 후원도 켜면 단련은 후원 한 번 값만큼 더 남긴다 (안 그러면 날마다 먼저 도는 단련이 남는 돈을 다 써서 후원이 거의 안 열린다)
@@ -152,6 +152,15 @@ const SINK_POLICIES = {
       if (G.sponsorOperation(o)) { st.sponsored++; st.sponsorGold += g0 - s.gold; if (G.isCalamity(o.target)) st.sponsorCal++; }
       return;
     }
+  },
+  // 주급·유지비 예비금을 남기고, 상한에서 같은 효과라면 작은 금액을 고른다.
+  donate(G, st) {
+    const f = G.warChestTargets()[0];
+    if (!f) return;
+    const spare = G.state.gold - sinkReserve(G);
+    const best = G.warChestOptions(f).filter(o => !o.reason && o.gold <= spare)
+      .sort((a, b) => a.mod - b.mod || a.gold - b.gold)[0];
+    if (best && G.donateWarChest(f, best.tier)) st.donated += best.gold;
   },
   // 장비 단련: 단원이 착용한 전설 장비를 단계가 낮은 것부터 하루 다섯 개까지. 금화가 (주급 + 유지비) 3주치 + 2,000 을 넘는 만큼만 쓴다
   refine(G, st, on) {
@@ -478,7 +487,7 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onDay(Game, ctx): 날마다 봇이 움직이기 전에 (시험 장치)
 function run(seed, days, mode, opts = {}) {
   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
-  const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
+  const sinkSt = { ...(sinkOn.has('donate') ? { donated: 0 } : {}), refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
   const rnd = mulberry(seed);
   const M = Object.create(Math);
   M.random = rnd;

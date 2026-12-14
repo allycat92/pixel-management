@@ -1395,6 +1395,27 @@
   }
 
   let minorFoldOpen = false;   // 세력 탭: 작은 세력 줄을 펼쳐 두었는지 (다시 그려도 유지)
+  function openWarChest() {
+    const s = Game.state, cal = s.calamity;
+    if (!Game.warChestOpen()) return;
+    const targets = Game.warChestTargets();
+    const rows = targets.map(f => el('section', { class: 'card' }, factionTag(f),
+      el('div', { class: 'row-inline' }, Game.warChestOptions(f).map(o =>
+        el('button', { class: 'btn small guard', disabled: o.reason ? 'disabled' : null,
+          onclick: () => { if (Game.donateWarChest(f, o.tier, cal)) UI.closeModal(); } },
+        el('b', { text: o.label + ' · ' + goldNum(o.gold) + '금' }),
+        el('div', { text: '국력 ' + o.mod + ' · 평판 +' + o.gain }),
+        o.reason ? el('div', { text: o.reason }) : null)))));
+    UI.openModal(el('div', { class: 'war-chest' },
+      el('h2', { text: '군자금 헌납' }),
+      el('p', { class: 'small', text: FACTIONS[cal].name + '의 국력을 낮추고 지원한 세력의 평판을 높입니다. ' +
+        '길드 전체에서 ' + WAR_CHEST_COOLDOWN + '일에 한 번, 재앙마다 국력을 최대 ' + WAR_CHEST_LIMIT + '까지 낮출 수 있습니다.' }),
+      el('p', { class: 'small', text: '보유 금화 ' + goldNum(s.gold) + ' · 이번 재앙 국력 감소 ' +
+        Math.abs(s.warChest?.given?.[cal]?.mod || 0) + '/' + WAR_CHEST_LIMIT }),
+      rows.length ? el('div', { class: 'list' }, rows) : el('p', { text: '지금은 지원할 세력이 없습니다.' }),
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal }))));
+  }
+
   T.factions = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
@@ -1421,6 +1442,7 @@
         text: `타락 ${corruption}/100 · 추종 세력 ${s.cultContact ? '접촉' : '미접촉'}` }));
     }
     root.append(calamityPanel());
+    if (Game.warChestOpen()) root.append(el('button', { class: 'btn', text: '군자금 헌납', onclick: openWarChest }));
     if (s.wars.length) {
       root.append(el('h3', { class: 'group-title', text: '진행 중인 전쟁' }));
       root.append(el('div', { class: 'list' }, s.wars.map((w) => {

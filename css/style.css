@@ -263,6 +263,9 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 @media (prefers-reduced-motion: reduce) { .btn.arming::after { animation: none; transform: scaleX(0.5); } }
 .btn.primary { background: linear-gradient(180deg, #deb143 0%, #b88422 100%); color: #141118; font-weight: bold; box-shadow: inset -2px -2px 0 #7c5610, inset 2px 2px 0 #fae08c; }
 .btn.danger { background: #8f2d3a; color: #fff; box-shadow: inset -2px -2px 0 #591a23, inset 2px 2px 0 #bc4e5d; }
+.war-chest .row-inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); }
+.war-chest .btn.guard { flex-direction: column; white-space: normal; overflow-wrap: anywhere; }
+.war-chest .btn.guard:disabled { opacity: .72; }
 .btn.small { padding: 4px 9px; font-size: 12px; }
 
 /* 카드 */
