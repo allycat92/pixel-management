@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `D67-medals-threshold-distribution` | **REVIEW — 측정 완료** | 72판, 이른 새벽 1(굴림)·전투 0, 기본 봇에서 훈장 5종 0. 스태프·후원은 별도 목표 플레이에서 획득. 전투 시간 기준·대장 훈장 문구 검토 권고. [보고](reports/gpt-qa.md#d67-medals-threshold-distribution) |
 | GPT | `Q148-c65-c66-browser-qa` | **REVIEW — PASS** | 390/1280 훈장 16개·비공개 5개와 첫 획득 유지, 서약 차단 8명·합류 보존·도감 미노출. 콘솔 0, Node 55/55. [검수](reports/gpt-qa.md#q148-c65-c66-browser-qa) |
 | GPT | `D66-roll-seal-gate-bundle-sweep` | **REVIEW** | 144판: 표본외 R1 23구원·1파산, R2 24구원·파산 0, 둘 다 미종료 0. R2 우선 권고(표본외 구원 중앙 D189 vs R1 D230). [측정](reports/gpt-qa.md#d66-roll-seal-gate-bundle-sweep) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **REVIEW** | 굴림 48판 길드 준비 직접 통과 0, 같은 전투 10시드 중 1. 핵심은 최상급 단 수가 아니라 대원·대장 후기 레벨. ×3 성장 파산 증가, 평균 조건 완화는 표본외 구원 +1만. [진단](reports/gpt-qa.md#d65-roll-seal-readiness-diagnosis) |
