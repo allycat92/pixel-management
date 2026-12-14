@@ -1139,3 +1139,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C75-p6-mgmt-todo-and-map-overview — STARTED
 
 - 요청서 blob `4b9dc7ae19ee7a1a2c1f20a20a7eede9db45b1c9`, 인계 `807e8e8db9b904ea63128684aa971aed3340409c`, 기준 `e9861823`.
+
+## C75-p6-mgmt-todo-and-map-overview — REVIEW
+
+- 요청서 blob `4b9dc7ae19ee7a1a2c1f20a20a7eede9db45b1c9`, 기준 `e9861823`, 후보 [`be21e751620c148e6c063ba49ba21d8952e39fa2`](https://github.com/allycat92/pixel-management/commit/be21e751620c148e6c063ba49ba21d8952e39fa2), 납품 브랜치 `agent/codex-c75`.
+- 허용된 UI 파일 3개만 수정. 용병단 할 일 필터와 빈 자리·예비 이동, 지도 영지 목록·테두리 강조와 전선 선택 시 깜박임 정지, 깃발 위 소문 핀, 세력 요약과 섹션 이동 구현. 탭 이탈 시 필터 해제. 봉인은 텍스트로만 안내하며 캔버스에 그리지 않음(코드 확인).
+- Chrome headless 390/1280px에서 새 게임과 D221 세이브의 메모리상 시험 상태로 확인. 칩 높이 44/34px, 비해당 단원 불투명도 0.35와 패널 접기, 시설 이동, 지도 5종 강조·영지 선택·확대·해제, 봉인 이동과 세력 집계 확인. 가로 넘침·콘솔 오류·band/.R 노출 0. 깃발과 핀의 실제 픽셀 간격은 육안 확인하지 않음.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(28.60초, 종료 0). 기준판 MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / 769a76e7df99fe75f41c4346ad68389d 동일. 공백 검사 통과, GitHub 트리와 로컬 인덱스 일치.
