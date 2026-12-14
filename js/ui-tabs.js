@@ -254,6 +254,15 @@
   const feastIdleNote = () => (feastIdle() ? el('span', { class: 'small muted feast-idle', text: FEAST_IDLE }) : null);
 
   let mgmtFilter = null;
+  function overviewRow(attrs, ...children) {
+    const row = el('div', attrs, ...children);
+    const update = () => row.classList.toggle('at-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 2);
+    row.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(row);
+    new MutationObserver(update).observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    return row;
+  }
+
   function overviewButton(text, onclick, attrs = {}) {
     return el('button', { type: 'button', class: 'btn small guard', text, onclick, ...attrs });
   }
@@ -275,7 +284,7 @@
     for (const { needs, slots } of tasks.values()) {
       for (const k of needs) counts[k] += k === 'gear' ? slots : 1;
     }
-    const bar = el('div', { class: 'overview-row mgmt-todo', role: 'group', 'aria-label': '할 일' });
+    const bar = overviewRow({ class: 'overview-row mgmt-todo', role: 'group', 'aria-label': '할 일' });
     const reset = overviewButton('모두 보기', () => apply(null));
     function apply(key) {
       mgmtFilter = key;
@@ -297,6 +306,38 @@
       bar.append(reset);
       root.querySelector('.panel-head').after(bar);
     }
+  }
+
+  const introKey = 'pixel-guild-intro-v1';
+  let introDismissed = false;
+  function introChecklist(root, s, own) {
+    if (s.day > 15 || introDismissed) return;
+    try { if (localStorage.getItem(introKey)) return; } catch { /* Storage is optional. */ }
+    const assigned = own.flatMap(c => Game.members(c)).filter(m => !Game.isCaptain(m)).length;
+    const steps = [
+      ['첫 대장 고르기', !Game.needsStarter(), 'recruit', ['.cap-fold', '.cap-roster']],
+      ['단원을 용병단에 배속', assigned >= 2, 'companies', ['.company-grid']],
+      ['첫 출격', s.stats.completed + s.stats.failed > 0 || s.missions.length > 0, 'contracts', ['.quest-card']],
+      ['첫 정산 넘기기', s.day > 7, 'companies', ['#panel .panel-head']],
+      ['시설 하나 증축', Object.values(s.facilities).some(level => level > 0), 'facilities', []],
+    ];
+    const done = steps.filter(([, checked]) => checked).length;
+    if (done === steps.length) return;
+    const card = el('section', { class: 'intro-checklist' },
+      el('details', { open: s.day === 1 },
+        el('summary', { text: '처음 할 일 ' + done + '/' + steps.length }),
+        steps.map(([label, checked, tab, targets]) => el('button', {
+          type: 'button', class: checked ? 'linkish good' : 'linkish',
+          text: (checked ? '✓ ' : '○ ') + label + ' ▸',
+          'aria-label': (checked ? '완료 ' : '미완료 ') + label,
+          onclick: () => jumpTab(tab, targets),
+        }))),
+      el('button', { type: 'button', class: 'btn small', text: '닫기', 'aria-label': '처음 할 일 닫기', onclick: () => {
+        introDismissed = true;
+        try { localStorage.setItem(introKey, '1'); } catch { /* Dismiss for this page. */ }
+        card.remove();
+      } }));
+    root.querySelector('.panel-head').after(card);
   }
 
   T.companies = (root) => {
@@ -337,6 +378,7 @@
       : el('p', { class: 'muted small', text: '접수대 탭에서 고용한 단원은 여기서 대기합니다. 용병단에 배속해야 출격할 수 있습니다.' }));
 
     managementBar(root, grid, reserve, tasks);
+    introChecklist(root, s, own);
     root.append(el('h2', { class: 'mt', text: `외부 계약 용병단 (${ext.length})` }));
     root.append(ext.length ? el('div', { class: 'company-grid' }, ext.map((c) => extCompanyPanel(c))) :
       el('p', { class: 'muted small', text: Game.marketFac() === 'barracks' ? '시설 탭 사무실의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' : '길드 접수대의 용병단 시장에서 외부 용병단과 계약할 수 있습니다.' }));
@@ -703,6 +745,15 @@
     const ret = el('div', { class: 'idle-ret' },
       el('b', { text: `${Math.max(0, soon - s.day)}일 뒤 귀환: ` }), names.join('·') || '—',
       el('span', { class: 'muted', text: ` · 길드에 남은 단원 대기 ${idle.length}명${hurt.length ? ` · 부상 ${hurt.length}명` : ''}${spare ? ` (예비 ${spare}명 — ${seat ? '배속해야 출격' : '지금 들어갈 빈 자리 없음'})` : ''}` }));
+    const payNow = Game.paydayForecast(undefined, s.gold);
+    const dp = Game.daysToPayday();
+    const pay = el('div', { class: `small ${payNow.after < 0 ? 'bad' : 'muted'}`, text: payNow.after < 0 ? `다음 정산(${dp}일 뒤) 뒤 금고 적자 ${g(-payNow.after)}금 (지금 기준)` : `다음 정산(${dp}일 뒤) 뒤 금화 ${g(payNow.after)}금 (지금 기준)` });
+    return el('div', { class: 'idle-box', role: 'region', 'aria-label': '출격 중 할 수 있는 일' }, ret,
+      el('div', { class: 'idle-head' }, el('b', { text: '출격 중 할 수 있는 일' })),
+      idleActs(payNow), pay);
+  }
+  function idleActs(payNow) {
+    const s = Game.state, g = goldNum;
     const acts = [];
     const promo = s.mercs.filter((m) => m.status !== 'quest' && (Game.canPromote(m) || Game.canMaster(m)) && s.gold >= Game.promoteCost(Game.canMaster(m) ? 2 : 1));
     if (promo.length) {
@@ -710,7 +761,6 @@
       acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => UI.openMerc(m0.id) },
         `승급할 수 있는 단원: ${promo.slice(0, 2).map((m) => m.name).join('·')}${promo.length > 2 ? ` 외 ${promo.length - 2}명` : ''} (금화 ${g(Game.promoteCost(Game.canMaster(m0) ? 2 : 1))}) ▶`));
     }
-    const payNow = Game.paydayForecast(undefined, s.gold);
     const fac = Object.keys(FACILITIES).filter((k) => s.facilities[k] < FACILITIES[k].max && s.gold >= Game.facilityCost(k)
       && !UI.h.newLeavers(payNow, UI.h.forecastIf(null, s.gold - Game.facilityCost(k))).length).sort((a, b) => Game.facilityCost(a) - Game.facilityCost(b));
     if (fac.length) acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => jumpTab('facilities', [`.facility[data-fac="${fac[0]}"]`]) },
@@ -728,12 +778,8 @@
     if (Game.scoutOn() && acts.length < 3 && !Game.scoutSendBlock('home') && s.gold >= Game.scoutSendCost('home')) {
       acts.push(el('button', { class: 'btn small', type: 'button', onclick: () => jumpTab('recruit', ['.scout-sites']) }, `숙련병 스카우트 보내기: 본거지 (금화 ${g(Game.scoutSendCost('home'))}) ▶`));
     }
-    const dp = Game.daysToPayday();
-    const pay = el('div', { class: `small ${payNow.after < 0 ? 'bad' : 'muted'}`, text: payNow.after < 0 ? `다음 정산(${dp}일 뒤) 뒤 금고 적자 ${g(-payNow.after)}금 (지금 기준)` : `다음 정산(${dp}일 뒤) 뒤 금화 ${g(payNow.after)}금 (지금 기준)` });
-    return el('div', { class: 'idle-box', role: 'region', 'aria-label': '출격 중 할 수 있는 일' }, ret,
-      el('div', { class: 'idle-head' }, el('b', { text: '출격 중 할 수 있는 일' })),
-      acts.length ? el('div', { class: 'idle-acts' }, acts.slice(0, 3)) : el('div', { class: 'small muted', text: '지금 바로 할 수 있는 승급·증축·지부는 없습니다.' }),
-      pay);
+    return acts.length ? el('div', { class: 'idle-acts' }, acts.slice(0, 3))
+      : el('div', { class: 'small muted', text: '지금 바로 할 수 있는 승급·증축·지부는 없습니다.' });
   }
   T.contracts = (root) => {
     const s = Game.state;
@@ -776,11 +822,15 @@
         el('button', { class: 'btn small', 'data-fkey': 'trial-filter-off', onclick: () => { trialFilter = null; Game.emit(); } }, '모든 의뢰 보기')));
     }
     // 보낼 용병단이 하나도 없다 (주인 결정 7: 한 부대 길드는 60~120일의 절반 넘게 귀환만 기다린다 — Q16, stage3_notes.md 「One-company polish」)
-    if (Game.waitingForReturn()) {
+    const waiting = Game.waitingForReturn();
+    if (waiting) {
       root.append(el('p', { class: 'small muted wait-hint' }, waitHint()));   // Q67: 글 + 시설 탭 링크
       if (!s.pendingReports.length && !s.reportSlot) root.append(idleBox());   // D44-1·3 (아직 보지 않은 보고서가 있으면 금고 값을 미리 보이지 않게 뺀다)
     }
-    if (!s.contracts.length) root.append(el('p', { class: 'empty', text: '지금은 의뢰가 없습니다. 내일 다시 확인하세요.' }));
+    if (!s.contracts.length) {
+      root.append(el('p', { class: 'empty', text: '새 의뢰는 날마다 올라옵니다. 그동안 승급·시설 증축을 살펴보세요.' }));
+      if (!waiting && !s.pendingReports.length && !s.reportSlot) root.append(idleActs(Game.paydayForecast(undefined, s.gold)));
+    }
     else if (tf && !tfHits.length) root.append(el('p', { class: 'empty', text: '지금 게시판에는 이 시험에 셀 의뢰가 없습니다.' }));
     else if (!shown.length) root.append(el('p', { class: 'empty', text: '고른 조건에 맞는 의뢰가 지금 없습니다. 위 단추를 다시 누르면 모두 보입니다.' }));
     groups.forEach(([name, list]) => {
@@ -1155,8 +1205,8 @@
       ['boss', '결전·보스', new Set(s.contracts.filter(c => c.boss || c.campaign).map(c => c.province))],
       ['posted', '게시 의뢰', new Set(s.contracts.filter(c => Game.provinceOpen(c.province)).map(c => c.province))],
     ];
-    const bar = el('div', { class: 'overview-row map-filters', role: 'toolbar', 'aria-label': '판도 거르기' });
-    const list = el('div', { class: 'overview-row map-places', role: 'list', 'aria-label': '해당 영지' });
+    const bar = overviewRow({ class: 'overview-row map-filters', role: 'toolbar', 'aria-label': '판도 거르기' });
+    const list = overviewRow({ class: 'overview-row map-places', role: 'list', 'aria-label': '해당 영지' });
     const more = overviewButton('더 보기', () => {
       const expanded = list.classList.toggle('expanded');
       more.textContent = expanded ? '접기' : '더 보기';
@@ -1275,7 +1325,7 @@
         open ? el('div', { class: 'list' }, contracts.length ? contracts.map((c) => el('div', { class: 'row' },
           factionFlag(c.issuer, 2, true),
           el('div', { class: 'grow' }, el('div', { text: c.title }), el('div', { class: 'small muted', text: `${QUEST_TYPES[c.type].name} · ★${c.level} · 보상 ${c.reward}` })),
-          el('button', { class: 'btn small', text: DISPATCH_BTN, onclick: () => openDispatch(c) }))) : el('div', { class: 'muted small', text: '의뢰가 없습니다.' })) : null,
+          el('button', { class: 'btn small', text: DISPATCH_BTN, onclick: () => openDispatch(c) }))) : el('div', { class: 'muted small', text: Game.canBranch(p) ? '이 영지에 지금 의뢰가 없습니다. 지부를 열면 이 영지 의뢰가 더 자주 올라옵니다.' : '의뢰가 없습니다.' })) : null,
       ].filter(Boolean));
     };
     // 지역마다 <optgroup>, 고르면 그 지역을 확대한다
@@ -1566,7 +1616,7 @@
     const s = Game.state, live = Game.aliveFactions();
     const hostile = live.filter(f => Game.standingState(Game.standing(f)).label === '적대');
     const trusted = live.filter(f => Game.standing(f) >= 45);
-    const bar = el('div', { class: 'overview-row faction-overview', role: 'group', 'aria-label': '판도 한눈' },
+    const bar = overviewRow({ class: 'overview-row faction-overview', role: 'group', 'aria-label': '판도 한눈' },
       el('b', { class: 'small', text: '판도 한눈' }));
     function add(text, target, enabled, color) {
       const btn = overviewButton(text, () => {
@@ -1712,7 +1762,7 @@
       ri && Game.capRumorNoProxy(key) ? el('div', { class: 'small muted cap-noproxy', text: Game.capRumorNoProxy(key) }) : null,
       // 영입 난이도 (주인 12-05 「대장 유닛의 책정된 영입 난이도 표기」): 시기 대장은 과제 단(tier 1–4), 창설 후보는 창설 난이도 — 무엇을 노릴지 계산하게
       challenge ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', title: CAPTAIN_TIER_DESC[challenge.tier] },
-        `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
+        `영입 난이도 ${'★'.repeat(challenge.tier)}${'□'.repeat(4 - challenge.tier)} ${challenge.tier}단`), CAPTAIN_MERIT.on ? UI.h.tipMark(UI.h.glossTip('merit'), '공적 설명') : null, el('span', { class: 'muted', text: ` ${CAPTAIN_TIER_DESC[challenge.tier]}` }))
         : STARTER_DIFFICULTY[key] ? el('div', { class: 'small cap-diff' }, el('span', { class: 'tag cap-diff-tag', text: `창설 난이도 ${STARTER_DIFF_NAMES[STARTER_DIFFICULTY[key]]}` })) : null,
       // 단별 합류 보상 (CAPTAIN_MERIT, plan v2.3 — 꺼져 있으면 안 보임): 과제를 쫓기 전에 보이게
       CAPTAIN_MERIT.on && challenge && cs.status !== 'joined' && cs.status !== 'lost' ? (() => {
@@ -2266,7 +2316,8 @@
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
-      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${goldNum(sum.wage)}` : '시설을 증축해 길드를 키우세요.' })));
+      ? `시설을 증축해 길드를 키우세요. 스태프 ${sum.n}/${sum.max} · 주급 합 ${goldNum(sum.wage)}` : '시설을 증축해 길드를 키우세요.' }),
+      staffOn ? UI.h.tipMark(UI.h.glossTip('staff'), '스태프 설명') : null));
     // Q104: 증축하면 다음 정산에서 새로 떠날 이 (UI.h.forecastIf — Game.paydayForecast 를 금고 − 비용으로 읽기만). 없으면 아무것도 적지 않는다
     const payNow = Game.paydayForecast(undefined, s.gold);
     const buildLeave = (cost) => (s.gold < cost ? [] : UI.h.newLeavers(payNow, UI.h.forecastIf(null, s.gold - cost)));

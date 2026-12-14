@@ -1106,12 +1106,16 @@ const UI = (() => {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
     if (!m) return;
+    const refine = it => {
+      const button = refineButton(it, () => openEquip(m.id));
+      return button ? [button, tipMark(glossTip('refine'), '단련 설명')] : null;
+    };
     const body = el('div', { class: 'merc-detail' },
       el('h2', {}, mini(m.look), ` ${m.name}의 장비`),
       el('p', { class: 'muted small', text: `힘 ${Game.eff(m, 'str')} · 민첩 ${Game.eff(m, 'dex')} · 지력 ${Game.eff(m, 'int')} · 체력 ${Game.eff(m, 'maxHp')} (장비 포함)` }));
     // 영웅 전용 장비 (영웅 개편 판): 넷째 칸 — 해제·교체 없음, 단련만 (전용 옵션 한 줄)
     if (m.equip.sig) {
-      const cur = m.equip.sig, R = Game.heroRewards(m), rb = refineButton(cur, () => openEquip(m.id));
+      const cur = m.equip.sig, R = Game.heroRewards(m), rb = refine(cur);
       body.append(el('h3', { text: SLOT_NAMES.sig }));
       body.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
         el('div', { class: 'grow' },
@@ -1130,7 +1134,7 @@ const UI = (() => {
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null,
           cur ? loanNote(cur) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
-          refineButton(cur, () => openEquip(m.id)),
+          refine(cur),
           el('button', { class: 'btn small guard', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
       const options = s.inventory.filter((it) => it.slot === slot);
       if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
@@ -2781,7 +2785,9 @@ const UI = (() => {
       }
     }
     document.querySelectorAll('.tab').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
+      const current = b.dataset.tab === tab;
+      b.classList.toggle('active', current);
+      b.setAttribute('aria-current', current ? 'page' : 'false');
       const badge = b.querySelector('.badge');
       if (!badge) return;
       const n = {
@@ -3165,6 +3171,7 @@ const UI = (() => {
     if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
     if (t !== tab && nav.leave) nav.leave(t);   // Q79: 의뢰 탭의 시험 거르기는 탭을 옮기면 풀린다 (js/ui-tabs.js)
     tab = t; $('#panel').scrollTop = 0; render();
+    $('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   // Q67: 아직 한 번도 출격하지 않은 판 (첫 대장은 골랐음). 나간 의뢰·완수·실패 기록이 모두 없다 — 저장에 남는 값이라 새로고침해도 같고, 옛 저장은 이미 지나 있다
@@ -3442,11 +3449,13 @@ const UI = (() => {
     const isMark = (n) => !!(n && n.classList && n.classList.contains('tip-q'));
     function hide() {
       if (watch) { clearInterval(watch); watch = 0; }
-      if (tip) tip.remove();
+      const closing = tip;
       // Q86: 「?」 단추의 열림 표시·말풍선 연결을 거둔다
       if (isMark(anchor)) { anchor.setAttribute('aria-expanded', 'false'); anchor.removeAttribute('aria-describedby'); }
       if (anchor) anchor.classList.remove('tap-tip-far');
       tip = null; anchor = null; byKey = false; keep = null;
+      // 초점이 있던 단추를 제거하면 focusout이 동기적으로 다시 들어올 수 있다.
+      closing?.remove();
     }
     function show(n) {
       const text = titleOf(n);
@@ -3454,13 +3463,26 @@ const UI = (() => {
       if (!text) return;
       tip = document.createElement('div');
       tip.className = 'tap-tip';
-      tip.id = 'tap-tip';
-      tip.setAttribute('role', 'tooltip');
-      tip.textContent = text.trim();   // 글만 (innerHTML 은 쓰지 않는다)
+      const body = el('div', { id: 'tap-tip', role: 'tooltip', text: text.trim() });
+      tip.append(body);
+      if (!staleLock && !(modalOpen && $('#modal').dataset.sticky)) {
+        tip.append(el('button', { class: 'btn small tip-glossary', type: 'button', text: '용어 모두 보기', onclick: () => {
+          hide();
+          openMenu();
+          const help = $('.game-menu .menu-help');
+          if (!help) return;
+          help.open = true;
+          const glossary = help.querySelector('.glossary');
+          glossary.tabIndex = -1;
+          glossary.focus({ preventScroll: true });
+          glossary.scrollIntoView({ block: 'start' });
+        } }));
+      }
       // Q88: 말풍선을 눌러도 초점이 「?」 단추를 떠나지 않게 — 떠나면 아래 focusout 이 click 전에 말풍선을 지워 click 이 오지 않는다
+      tip.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') e.preventDefault(); });
       tip.addEventListener('mousedown', (e) => e.preventDefault());
       anchor = n;
-      if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', tip.id); }
+      if (isMark(n)) { n.setAttribute('aria-expanded', 'true'); n.setAttribute('aria-describedby', body.id); }
       document.body.append(tip);
       place();
       // 다시 그리기로 기준 요소가 사라지거나 가려지면 닫는다 (전투 화면처럼 계속 바뀌는 곳, 닫힌 창)
@@ -3513,6 +3535,7 @@ const UI = (() => {
     }
     function onClick(e) {
       if (now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); swallowUntil = 0; return; }
+      if (tip && tip.contains(e.target) && e.target.closest('.tip-glossary')) return;
       if (tip && tip.contains(e.target)) {
         // Q88: 말풍선이 그 아래 출격 카드(.pick)를 가렸으면, 닫고 그 카드를 고른다. 단추·링크·보호 단추(.guard)·「?」 에는 넘기지 않는다
         const pt = isTouchClick(e) && lastPt ? lastPt : (e.detail ? { x: e.clientX, y: e.clientY } : null);
@@ -3560,6 +3583,18 @@ const UI = (() => {
         if ((press && press.fired) || now() < swallowUntil) e.preventDefault();
       }, true);
       document.addEventListener('keydown', (e) => {
+        if (tip && e.key === 'Tab' && isMark(anchor)) {
+          const more = tip.querySelector('.tip-glossary');
+          if (more && e.target === anchor && !e.shiftKey) {
+            e.preventDefault(); e.stopPropagation(); more.focus({ preventScroll: true }); return;
+          }
+          if (more && e.target === more) {
+            if (e.shiftKey) { e.preventDefault(); e.stopPropagation(); }
+            anchor.focus({ preventScroll: true });
+            hide();
+            return;
+          }
+        }
         if (e.key === 'Escape' && tip) {
           // Q86: 「?」 단추로 연 말풍선은 닫고 초점을 그 단추에 둔다 (창은 닫지 않는다)
           const mark = isMark(anchor) && anchor.isConnected ? anchor : null;
@@ -3569,7 +3604,7 @@ const UI = (() => {
       }, true);
       // Q86: 키보드로 연 말풍선은 초점이 「?」 단추를 떠나면(Tab 등) 닫는다
       document.addEventListener('focusout', (e) => {
-        if (tip && isMark(anchor) && e.target === anchor && !(e.relatedTarget && tip.contains(e.relatedTarget))) hide();
+        if (tip && isMark(anchor) && (e.target === anchor || tip.contains(e.target)) && e.relatedTarget !== anchor && !tip.contains(e.relatedTarget)) hide();
       });
       // Q86: 키보드로 연 「?」 말풍선은 초점이 그 단추에 있는 동안 스크롤(초점 이동·방향키의 부드러운 스크롤)에 닫지 않고 자리만 옮긴다
       //  Q99: 자리 고르기(조작 요소 재기)는 한 화면 그리기에 한 번만 (스크롤 이벤트가 몰려도)
@@ -3654,6 +3689,13 @@ const UI = (() => {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && modalOpen) { trapTab(e); return; }
       if (e.key === 'Escape' && modalOpen && !$('#modal').dataset.sticky) closeModal();
+      if (!modalOpen && !justClosed() && !e.isComposing &&
+          !e.target?.closest?.('input, textarea, select, [contenteditable]') &&
+          !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+        const button = document.querySelectorAll('.tabs .tab')[Number(e.key) - 1];
+        if (button && !button.disabled) { e.preventDefault(); setTab(button.dataset.tab); }
+        return;
+      }
       // Q69: Space 로 다음 날은 초점이 어디에도 없을 때만. 방금 다시 그리기로 초점을 잃었다면(접기 머리·단추가 사라짐) 그 Space 는
       // 그 컨트롤을 다시 누르려던 것이므로 날을 넘기지 않는다 — 사람이 화면을 누르거나 Tab 으로 다른 곳을 고르면 풀린다
       if (e.key === ' ' && !modalOpen && e.target === document.body) {
@@ -3932,6 +3974,9 @@ const UI = (() => {
     return `예외는 ${[...by, '용병단에 들지 않은 대장'].filter(Boolean).join(', ')}입니다.`;
   };
   const GLOSS = {
+    staff: '시설에 붙는 길드 스태프입니다. 시설을 지으면 자리가 열리고, 접수대 보고서에서 찾아 고용합니다. 주급을 받으며, 정산 때 못 받으면 먼저 떠납니다.',
+    merit: '대장마다 붙는 공적 단(1~4단)입니다. 단이 높을수록 영입 과제가 어렵고, 합류할 때 더 큰 보상을 가져옵니다.',
+    refine: '장비 능력치를 한 단계씩 올립니다. 비용은 단계마다 커지고 상한이 있습니다.',
     // L14: 전사 −20 은 귀환 정산의 결속도 (js/contract.js) — 전사한 단원이 빠지는 −10 (leaveCompany) 은 따로. 비서(스태프 판)는 새 얼굴 손실을 줄인다
     cohesion: (battle) => `용병단이 손발을 맞춘 정도입니다. 직속 단원의 ${condWhat(battle)}에 ×0.9(0)~×1.1(100)이 곱해집니다(50이면 그대로${battle ? ', 방어는 그대로' : ''}). 출격하고 돌아오면 오르고(이기면 +5, 져도 +2), 전사자가 나오면 1명당 −20(단원이 빠지는 손실은 따로) 크게 떨어집니다. 단원이 빠지거나 싸워 본 용병단에 새 얼굴이 들어와도 조금 떨어집니다${Game.staffOn() ? '(새 얼굴 손실은 비서가 줄여 줌)' : ''}.`,
     // L14: 넘어가는 조건과 예외 (js/faction.js changeControl·isGuardedCapital·scourgeFull, js/contract.js 후원은 공격 세력 없이 5에서 버팀)
@@ -3971,7 +4016,7 @@ const UI = (() => {
   };
   // 화면 첫 자리의 title (터치는 TapTip 으로 탭해 읽는다)
   const glossTip = (k) => (k === 'cohesion' ? `결속도(0~100): ${GLOSS.cohesion(Game.battleMode())}` : k === 'control' ? `장악도(0~100): ${GLOSS.control()}`
-    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : k === 'morale' ? `의욕(0~100): ${GLOSS.morale(Game.battleMode())}` : '');
+    : k === 'fatigue' ? `피로(0~100): ${GLOSS.fatigue(Game.battleMode())}` : k === 'morale' ? `의욕(0~100): ${GLOSS.morale(Game.battleMode())}` : ['staff', 'merit', 'refine'].includes(k) ? GLOSS[k] : '');
   // Q82: 눌러 고르는/여는 카드 안의 풀이는 탭하면 카드가 동작하므로, 처음 하는 사람에게 중요한 풀이는 옆에 작은 「?」 를 따로 붙인다.
   // 「?」 를 누르면 말풍선만 열린다 (TapTip — 카드는 동작하지 않음). 보이는 동그라미 20px · 누르는 자리 32px (css .tip-q).
   // Q86: 키보드로도 읽게 진짜 단추 — Tab 으로 닿고 Enter/Space 로 같은 말풍선을 열고 닫는다(TapTip: aria-expanded·aria-describedby),
@@ -3987,6 +4032,9 @@ const UI = (() => {
       ['의욕(0~100)', GLOSS.morale(battle)],   // MOR 8
       typeof Morale !== 'undefined' && Morale.on() ? ['전투 사기(0~100)', GLOSS.battleMorale(battle)] : null,   // 굴림 판도 전투 보기(재생)는 사기 규칙이라 풀이가 있어야 한다
       s.unitRule === 2 ? ['성장률(0~120, 띠·등급 F~S)', GLOSS.growth(!!s.scoutRule)] : s.unitRule === 1 ? ['자질(E~S)', GLOSS.apt] : null,
+      Game.staffOn() ? ['길드 스태프', GLOSS.staff] : null,
+      CAPTAIN_MERIT.on ? ['대장 공적', GLOSS.merit] : null,
+      ['장비 단련', GLOSS.refine],
       Game.capRumorOn() ? ['대장 소문·길드 지부', GLOSS.capRumor] : null].filter(Boolean);   // CR
     return el('div', { class: 'glossary' }, el('h4', { text: '용어' }),
       el('ul', {}, rows.map(([k, t]) => el('li', {}, el('b', { text: k }), ` — ${t}`))));
@@ -4027,7 +4075,9 @@ const UI = (() => {
           battle ? `패배하고 돌아오면 ${Stats.KN.GRACE_DAYS}일간 유예 주간입니다(새 유예는 ${Stats.KN.GRACE_EVERY}일에 한 번만). 그동안 단원은 떠나는 대신 주급을 다음 정산으로 미룹니다. ${Game.staffOn() ? '스태프·' : ''}외부 용병단은 보호되지 않습니다.` : null,
           // L14: 의욕 이탈 (weeklyPayday 끝 — 집에 있는 일반 단원, 의욕(m.morale) 15 이하, 정산마다 40%. 전투 판정의 유예 주간은 없음)
           `의욕이 15 이하인 단원은 집에 있으면 정산 날 떠날 수 있습니다(용병대장 제외${battle ? ', 유예 주간 제외' : ''}).`,
-          battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.', '스페이스바로 다음 날로 넘어갑니다.'])),
+          battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.'])),
+        el('li', { text: '금화가 남으면 시설 탭에서 시설을 증축하세요. 길드 여관의 침상·사무실은 인원과 용병단 수를, 훈련장·의무실 등은 성장과 회복을 돕습니다.' }),
+        el('li', { text: '상점에서 산 장비는 장비 창에서 단련해 능력치를 올릴 수 있습니다. 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.' }),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '아래 특수 전투가 아니면 전사하지 않습니다.',
@@ -4044,12 +4094,17 @@ const UI = (() => {
           '길드에 전면전을 선포한 세력은 평판과 상관없이 의뢰·정예·장비 대여를 내주지 않습니다.',
           '전면전은 그 세력의 수도가 떨어지면 「해방」으로 끝납니다. 전면전 동안 반패권 연합이 그 수도의 공략전 의뢰를 게시판에 올리고(길드 등급이 그 수도의 결전에 닿고, 길드와 거래하는 연합 세력이 있을 때), 다른 세력이 먼저 수도를 차지해도 해방입니다. 전면전이 열릴 때 그 세력이 이미 수도를 잃었다면 전면전 없이 바로 해방입니다.',
           '재앙과 싸우는 동안에는 전면전과 수도 공략전이 멈춥니다.'])),
+        el('li', { text: '작전 후원: 출격하지 않고 금화로 다른 세력의 작전을 돕습니다. 평판과 장악도가 움직입니다.' }),
+        s.calamity ? el('li', { text: '재앙이 깨어나면 세력 탭에서 군자금을 헌납해 재앙과 싸우는 세력을 도울 수 있습니다.' }) : null,
         el('li', {}, brLines(['의뢰 결과에 따라 영지의 장악도가 바뀝니다. 전쟁 중이면 영지가 다른 세력에게 넘어가기도 합니다.', '세계는 길드가 개입하지 않아도 움직입니다.'])),
         // Q69: 사천왕 최종 결전(Game.kingsFinal 판의 c.kings — js/contract.js)은 직속 용병단만 KINGS_SLOTS(4)개까지 (파견 창 「직속 용병단을 최대 4개까지 고르세요」)
         // D51 A4: 결전 무게 판(Game.warPace — js/contract.js offerCampaign·twCapitalCheck)은 등급 A 전(수도 결전은 S 전)에 cp.slots = 1
         el('li', { text: `대규모 결전에는 의뢰에 따라 용병단을 ${Game.warPace() ? '1~3개까지 보낼 수 있습니다(의뢰 카드에 적힌 수). 길드 등급이 A 미만(수도 결전은 S 미만)이면 1개만 보내 지원합니다.' : '최대 2개 또는 3개까지 보낼 수 있습니다.'} 양쪽 중 한 진영만 선택할 수 있습니다.${Game.kingsFinal() ? ` 단, 사천왕과 맞서는 최종 결전에는 직속 용병단만 최대 ${KINGS_SLOTS}개까지 보낼 수 있습니다.` : ''}` }),
         // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
-        el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp()))),
+        el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())),
+        CAPTAIN_MERIT.on ? el('li', { text: '대장마다 공적 단(1~4단)이 있습니다. 단이 높은 대장일수록 영입 과제가 어렵고, 합류할 때 레벨·전용 장비·숙련 대원·평판 같은 보상을 더 가져옵니다(대장 카드에 적힘).' }) : null,
+        el('li', { text: '키보드: Space 다음 날 · 1~9 탭' }),
+        el('li', { text: '판을 마치면 연대기 탭에 회차 기록과 길드 훈장이 남습니다. 메뉴의 ‘저장 파일’에서 진행과 도감을 파일로 받아 둘 수 있습니다.' })),
       glossaryBlock());
   }
 
@@ -4084,7 +4139,7 @@ const UI = (() => {
       saveFileRows(),
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       UIEvil.darkTradeButton({ closeModal, render }),
-      helpBlock(),
+      el('details', { class: 'menu-help' }, el('summary', { text: '플레이 방법 · 용어' }), helpBlock(false)),
       el('div', { class: 'modal-actions' },
         el('button', { class: 'btn danger guard', text: '새 게임', onclick: () => confirmBox('정말 처음부터 다시 시작할까요? 저장된 진행이 지워집니다.', newGameNow) }),
         el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
