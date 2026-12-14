@@ -12,7 +12,7 @@ function check(ok, label) {
   checks++;
 }
 
-function boot(raw) {
+function boot(raw, legacyRules = false) {
   const store = new Map();
   const ctx = vm.createContext({
     console, Math: Object.assign(Object.create(Math), { random: mulberry(91) }),
@@ -22,6 +22,9 @@ function boot(raw) {
       removeItem(k) { store.delete(k); },
     },
   });
+  if (legacyRules) {
+    for (const key of ['PACE', 'UNIT', 'SCOUT', 'MERIT']) ctx[key + '_KNOBS'] = { on: false };
+  }
   script.runInContext(ctx);
   const { key, backups, phases } = vm.runInContext(
     '({ key: SAVE_KEY, backups: SAVE_BACKUP_KEYS, phases: CAPTAIN_PHASES })', ctx);
@@ -71,9 +74,23 @@ function roundTrip(G, fields) {
   }
   check(s.day === 91 && !s.oath && !G.corruption() && s.capPool.length === 20, 'good path');
   check(s.missions.length === 1 && s.contracts.length > 0, 'active dispatch');
-  const R = roundTrip(G, ['day', 'gold', 'rank', 'mercs', 'companies', 'capPool', 'provinces', 'contracts', 'missions']);
+  check(s.unitRule === 2 && s.paceRule === 8 && s.scoutRule === 1 && s.staff, 'new defaults');
+  const R = roundTrip(G, ['unitRule', 'paceRule', 'scoutRule', 'staff', 'scout', 'day', 'gold', 'rank', 'mercs', 'companies', 'capPool', 'provinces', 'contracts', 'missions']);
   for (let i = 0; i < 10; i++) R.nextDay();
   check(R.state.day === 101 && !R.dayBroken, 'ten more days');
+}
+
+// Load a pre-switch save under current defaults without opting it into new rules.
+{
+  const old = start(boot(undefined, true));
+  old.nextDay();
+  const R = load(save(old)).G;
+  for (const G of [old, R]) {
+    const s = G.state;
+    check(s.day === 2 && !s.unitRule && !s.paceRule && !s.scoutRule && !s.staff && !s.scout, 'legacy rules');
+  }
+  R.nextDay();
+  check(R.state.day === 3 && !R.dayBroken, 'legacy continuation');
 }
 
 // 2. Generate each host through the oath and gate events.

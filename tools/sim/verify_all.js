@@ -60,11 +60,9 @@ function test([file, ...args]) {
   });
 }
 
-function digest(on, expected) {
-  check('world 2 MD5 on:' + on, () => {
-    const settings = { SIM_JSON: '1', SIM_WORLD: '2' };
-    if (!on) settings.SIM_CAPPOOL_KNOBS = JSON.stringify({ on: false });
-    const stdout = node([sim('bot.js'), '6', '200'], settings);
+function digest(label, settings, expected) {
+  check('world 2 MD5 ' + label, () => {
+    const stdout = node([sim('bot.js'), '6', '200'], { SIM_JSON: '1', SIM_WORLD: '2', ...settings });
     const actual = createHash('md5').update(stdout).digest('hex');
     if (actual !== expected) throw new Error('expected ' + expected + ', actual ' + actual);
     return actual;
@@ -72,7 +70,10 @@ function digest(on, expected) {
 }
 
 quick.forEach(test);
-digest(false, 'f8b2beb949f935df0053e8a39aeb1799');
-digest(true, '93523d6c9e9b0f677845b4ee4df82381');
+const off = JSON.stringify({ on: false });
+const legacy = { SIM_PACE_KNOBS: off, SIM_UNIT_KNOBS: off, SIM_SCOUT_KNOBS: off, SIM_MERIT_KNOBS: off };
+digest('legacy pool off', { ...legacy, SIM_CAPPOOL_KNOBS: off }, 'f8b2beb949f935df0053e8a39aeb1799');
+digest('legacy pool on', { ...legacy, SIM_CAPPOOL_KNOBS: JSON.stringify({ on: true }) }, '93523d6c9e9b0f677845b4ee4df82381');
+digest('default', {}, '769a76e7df99fe75f41c4346ad68389d');
 if (mode === '--full') extra.forEach(test);
 console.log('verify_all: ' + passed + '/' + total + ' ok (' + elapsed(started) + ')');

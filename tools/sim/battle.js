@@ -9,7 +9,7 @@ const N = +process.argv[2] || 200;
 const seed0 = +process.argv[3] || 1;
 const PER_GAME = 40; // 한 판에서 고르는 보고서 수 (초반·중반·후반이 고루 섞이게 여러 판에서 모은다)
 // 그림 없이 plan()이 쓰는 UI.h.soldierLook 만 흉내 낸다 (js/ui.js 와 같은 규칙)
-const PRELUDE = `var UI = { h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
+const PRELUDE = `var UI = { toast() {}, h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
   return { cls: sd.classes[i % sd.classes.length], skin: sd.skins[i % sd.skins.length], hair: sd.hairs[(i * 7) % sd.hairs.length], longHair: i % 3 === 1, tint: { outfit: FACTIONS[f].color, accent: FACTIONS[f].accent } }; } } };
 var Sprites = {}; var Art = undefined;`;
 const script = makeScript(['battle.js'], PRELUDE);

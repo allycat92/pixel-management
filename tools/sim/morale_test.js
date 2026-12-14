@@ -8,7 +8,7 @@ const vm = require('vm');
 const { run, makeScript } = require('./bot');
 
 const PRELUDE = `var MOR_KNOBS = { ON: 1 };
-var UI = { h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
+var UI = { toast() {}, h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
   return { cls: sd.classes[i % sd.classes.length], skin: sd.skins[i % sd.skins.length], hair: sd.hairs[(i * 7) % sd.hairs.length], longHair: i % 3 === 1, tint: { outfit: FACTIONS[f].color, accent: FACTIONS[f].accent } }; } } };
 var Sprites = {}; var Art = undefined;`;
 const script = makeScript(['battle.js'], PRELUDE);

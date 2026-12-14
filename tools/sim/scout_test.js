@@ -27,9 +27,9 @@ function boot(knobs, seed = 7, extraPrelude = '') {
   vm.createContext(ctx);
   // 기존 스카우팅 조합은 특정 대장을 직접 쓰는 고정 사례다.
   let pre = `var CAPPOOL_KNOBS = { on: ${!!knobs.pool} };\n${extraPrelude}`;
-  if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
-  if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
-  if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
+  // Explicitly select old saves and partial feature combinations.
+  pre += `var UNIT_KNOBS = {on:${!!knobs.unit}}, PACE_KNOBS = {on:${!!knobs.pace}};\n`;
+  pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout || { on: false })};\n`;
   pre += `var CAPRUMOR_KNOBS = ${JSON.stringify(!knobs.rumor ? { on: false } : knobs.rumor === true ? {} : knobs.rumor)};\n`;   // CR:
   makeScript([], pre).runInContext(ctx);
   const G = ctx.Game;

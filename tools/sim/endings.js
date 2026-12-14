@@ -237,6 +237,12 @@ const S = {
       const s = G.state;
       if (!st.done && s.day >= FORCE_DAY && !s.calamity) {
         st.done = true; st.f = largest(G, st.but);
+        // Keep this fixture on the war path. Lost capitals are covered by totalwar-early.
+        const capital = V(ctx, 'CAPITALS')[st.f];
+        if (capital && G.owner(capital) !== st.f) {
+          G.setOwner(capital, st.f);
+          s.provinces[capital].control = 60;
+        }
         setStanding(G, st.f, -90);
         st.home0 = V(ctx, 'homeProvince()');
         // 46곳: 손본 날의 일상 압박(worldDaily)이 판정(endingDaily) 전에 한 곳을 빼앗아도 45 에 걸리게 (M7 뒤 seed 1000 totalwar-other 가 그날 44 로 내려갔다)
@@ -671,7 +677,7 @@ const U = {
   // 스카우팅 영입 P1 (js/scout.js): 봇 판 위의 불변식. 엔진 단위 검사는 tools/sim/scout_test.js
   scout() {
     const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
-    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre);
+    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre + 'var SCOUT_KNOBS = {on:false};');
     const C0 = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true,"staff":{"on":false}};\n`);   // (P1.5) 스태프만 끈 짝
     const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
     const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
@@ -1446,7 +1452,7 @@ const U = {
   'captain-apart-repost'() {
     const out = [];
     const trial = (rival, won) => {
-      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802));
+      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802), { fullRoster: true });
       const s = G.state, CAP = V(ctx, 'CAPTAINS');
       s.day = 95;
       s.captains.purifier = { status: 'pursuing', ch: 0 };
