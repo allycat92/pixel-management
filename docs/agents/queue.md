@@ -9,6 +9,7 @@
 
 | 누구 | 일감 | 상태 | 내용 |
 |---|---|---|---|
+| GPT | `Q148-c65-c66-browser-qa` | **REVIEW — PASS** | 390/1280 훈장 16개·비공개 5개와 첫 획득 유지, 서약 차단 8명·합류 보존·도감 미노출. 콘솔 0, Node 55/55. [검수](reports/gpt-qa.md#q148-c65-c66-browser-qa) |
 | GPT | `D66-roll-seal-gate-bundle-sweep` | **REVIEW** | 144판: 표본외 R1 23구원·1파산, R2 24구원·파산 0, 둘 다 미종료 0. R2 우선 권고(표본외 구원 중앙 D189 vs R1 D230). [측정](reports/gpt-qa.md#d66-roll-seal-gate-bundle-sweep) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **REVIEW** | 굴림 48판 길드 준비 직접 통과 0, 같은 전투 10시드 중 1. 핵심은 최상급 단 수가 아니라 대원·대장 후기 레벨. ×3 성장 파산 증가, 평균 조건 완화는 표본외 구원 +1만. [진단](reports/gpt-qa.md#d65-roll-seal-readiness-diagnosis) |
 | GPT | `Q147-c64-p3-polish-browser-qa` | **REVIEW — PASS** | 390/1280 서약 후 지부 「서약으로 적대」·운영 기록 4종·D37 손상 도감 안전 로드(미발견 64개 가림) 확인. 55/55·MD5 3종 일치. [보고](reports/gpt-qa.md#q147-c64-p3-polish-browser-qa) |
