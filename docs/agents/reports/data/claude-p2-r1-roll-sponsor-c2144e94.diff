@@ -1,0 +1,61 @@
+diff --git a/js/contract.js b/js/contract.js
+index d9072fc5..fc3ff381 100644
+--- a/js/contract.js
++++ b/js/contract.js
+@@ -15,6 +15,7 @@ const KINGS_SIZE = 20;   // 최종 결전 사천왕 (paceRule 4): 4 × 5 를 다
+ const SPONSOR_OPEN_DAY = 150;
+ const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
+ const SPONSOR_BANDS = [3, 2, 1];
++const SPONSOR_ROLL_BANDS = [0.3, 0.5, 0.75];   // 굴림 모드: 성공 확률이 넘은 문턱 수 = 단계 (3 쉬움 · 2 보통 · 1 어려움)
+ // 전면전 공략 보장 (Game.twCapitalCheck, 주인 결정 2026-12-10): 선포한 날부터 first 일 뒤 첫 카드, 카드가 내려간 뒤 cooldown 일 뒤 다시 (보수·★은 보통 결전 카드 그대로)
+ const TW_CAP = { first: 0, cooldown: 3 };
+ // 후반 보수 시범 (GPT D3 경제 시범안, 2026-12-02): 전투 모드만, from 일부터 일반 의뢰(게시판)·결전의 금화 × mul — 게시할 때 굳힌다 (카드에 보이는 값이 곧 받는 값).
+@@ -357,7 +358,7 @@ Object.assign(Game, {
+     return cd == null || this.state.day - cd >= SPONSOR_COOLDOWN;
+   },
+   // 후원 작전은 후반의 금화 소모처다(주인 11-30). 재앙이 나타났거나 150일이 지나야 열린다 — 그 전에 싼값으로 세력 평판을 사지 못하게.
+-  sponsorOpen() { return this.battleMode() && (this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY); },
++  sponsorOpen() { return (this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY); },
+   sponsorPairs(all) {
+     const s = this.state, cal = s.calamity, out = [];
+     if (!this.sponsorOpen()) return out;
+@@ -402,11 +403,14 @@ Object.assign(Game, {
+   // 별마다 후보 카드 둘 (요구 전투력의 ±10% 굴림 때문에 별 하나 사이에 단어가 건너뛰는 일이 있어, 고를 수 있는 단어가 빠지지 않게)
+   sponsorOptions() {
+     const s = this.state;
+-    const cp = this.battleMode() ? this.capability() : null;
+-    const co = cp && cp.companyId && this.company(cp.companyId);
++    const battle = this.battleMode();
++    const cp = battle ? this.capability() : null;
++    const co = battle ? cp && cp.companyId && this.company(cp.companyId)
++      : this.ownCompanies().filter((x) => this.members(x).length).map((x) => ({ x, p: this.ownCompanyPower(x, this.members(x), 'hunt') })).sort((a, b) => b.p - a.p)[0]?.x;
+     if (!co) return [];
+     const units = [{ companyId: co.id, memberIds: this.members(co).map((m) => m.id) }];
+-    const cap = this.battleCap();
++    const cap = battle ? this.battleCap() : this.maxContractLevel();
++    const bandOf = (card) => battle ? this.forecast(this.muster(card, units)).band : SPONSOR_ROLL_BANDS.filter((t) => this.successChance(card, units) >= t).length;
+     return this.sponsorPairs().map((o) => {
+       const bands = {};
+       SPONSOR_BANDS.forEach((b) => { bands[b] = null; });
+@@ -415,7 +419,7 @@ Object.assign(Game, {
+         easiest = 0;
+         for (let v = 0; v < 2; v++) {
+           const card = this.sponsorCard(o, L, v);
+-          const band = this.forecast(this.muster(card, units)).band;
++          const band = bandOf(card);
+           if (band in bands && !bands[band]) bands[band] = { ...o, level: L, v, band, card, fee: card.fee, day: s.day };
+           easiest = Math.max(easiest, band);
+         }
+diff --git a/tools/sim/bot.js b/tools/sim/bot.js
+index 8ecb357d..1d0b58f9 100644
+--- a/tools/sim/bot.js
++++ b/tools/sim/bot.js
+@@ -143,7 +143,7 @@ const SINK_POLICIES = {
+   // 금화가 (주급 + 유지비) 3주치 + 2,000 + 비용을 넘을 때만
+   sponsor(G, st) {
+     const s = G.state;
+-    if (!G.battleMode() || s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
++    if (s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
+     if (!G.ownCompanies().some((co) => !co.missionId && G.availableMembers(co).length)) return;
+     for (const row of G.sponsorOptions()) {
+       const o = row.bands[3];
