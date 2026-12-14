@@ -27,10 +27,10 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| Codex | `C73-save-export-import-core` | **READY** | `c0b8b116` 기준: `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 안전 거부·롤백) + `save_compat_test.js` 검증(UI 무변경·MD5 불변) (`tasks/C73-save-export-import-core.md`) |
-| Codex | `C74-c69-battle-strength-sort-fix` | **READY (C73 직후 착수)** | Q150 FIX(`1fc91699` 기준): 전투 모드 `fillPick` 추천 편성 점수를 카드 표시 전력(`Stats.strength(Game.muster(...))`)과 통일, 굴림은 `unitsPower` 유지 (`tasks/C74-c69-battle-strength-sort-fix.md`) |
+| Codex | `C74-c69-battle-strength-sort-fix` | **READY** | Q150 FIX(`1fc91699` 기준): 전투 모드 `fillPick` 추천 편성 점수를 카드 표시 전력(`Stats.strength(Game.muster(...))`)과 통일, 굴림은 `unitsPower` 유지 (`tasks/C74-c69-battle-strength-sort-fix.md`) |
 | GPT | `D69-all-on-evil-roll-and-5cal-matrix` | **READY** | 독립 측정(`c0b8b116`): 4스위치 ON 악의 길 굴림 24시드 + 5대 재앙 전투 매트릭스 25판(승률·서약 후 일수·빛의 군세 3형태·불일치 0 확인) (`tasks/D69-all-on-evil-roll-and-5cal-matrix.md`) |
 | Claude | `P6-world-overview-and-management-qol-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 4스위치 ON 중후반 길드 관리 피로도 완화 UI 2건 ② 세계 지도/세력 판도 한눈 요약 개선(MD5 무영향) (`tasks/P6-world-overview-and-management-qol-spec.md`) |
+| Codex | `C73-save-export-import-core` | **DONE — 게임 반영 `3483aeeb`** | `js/game.js` 세이브 JSON 내보내기·불러오기 코어 API(`exportSaveJson`/`importSaveJson`, 손상·세계 1 거부·롤백, `save_compat_test` 226/226, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C73-save-export-import-core.md`) |
 | GPT | `Q150-c68-c69-browser-qa` | **DONE — FIX `a5ae30b0` (→ C74)** | Dot 일반 QA(`1fc91699`): C68 한눈 요약·결전/굴림·C70 훈장 모두 PASS; C69 전투 모드 추천 편성 전력 정렬(`unitsPower` vs 카드 `Stats.strength`) 불일치 1건 발견 → C74 발행 (`tasks/Q150-c68-c69-browser-qa.md`) |
 | Codex | `C72-content-and-ui-integrity-test` | **DONE — 게임 반영 `c0b8b116`** | 순수 무결성 테스트: `content_integrity_test.js` 1062/1062(`index.html` 스크립트 순서·세계 2 교차 참조·훈장/한국어 문구·`runSummary`, `verify_all --quick` 59/59 ok, MD5 3종 일치) (`tasks/C72-content-and-ui-integrity-test.md`) |
 | GPT | `D68-c67-roll-sinks-recheck` | **DONE — 측정 완료 `f7dcc09a`** | 독립 측정(`494f3510`): C67 굴림 R2 72판 — C0/C1 모두 **24/24 구원·0파산·중앙 D183.5**(종료 금화 중앙 42–43.8k, 15만+ 해소), `swift_dawn` ≤D120 1/24(#24 D119)로 굴림 D120 유지 확정 (`tasks/D68-c67-roll-sinks-recheck.md`) |
