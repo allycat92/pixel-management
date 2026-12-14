@@ -78,6 +78,7 @@ function dispatch(G, card) {
   const G = game(), s = G.state;
   s.calamity = 'beasts';
   s.rep = 100000;
+  s.gateRank = G.repRankIndex(); // paceRule 8: campaign access also requires rank exams.
   G.setOwner('dragon', 'beasts');
   const war = { a: 'crown', b: 'beasts', score: 0, weariness: 0 };
   s.wars = [war];

@@ -28,9 +28,9 @@ function boot(knobs = {}, seed = 7, store = {}) {
   vm.createContext(ctx);
   // 고정 대장을 지정하는 시나리오에는 전체 명단을 쓴다.
   let pre = knobs.pool ? '' : 'var CAPPOOL_KNOBS = {on:false};\n';
-  if (knobs.unit) pre += 'var UNIT_KNOBS = {"on":true};\n';
-  if (knobs.pace) pre += 'var PACE_KNOBS = {"on":true};\n';
-  if (knobs.scout) pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout)};\n`;
+  // Explicitly select old saves and partial feature combinations.
+  pre += `var UNIT_KNOBS = {on:${!!knobs.unit}}, PACE_KNOBS = {on:${!!knobs.pace}};\n`;
+  pre += `var SCOUT_KNOBS = ${JSON.stringify(knobs.scout === true ? { on: true } : knobs.scout || { on: false })};\n`;
   if (knobs.rumor === false) pre += 'var CAPRUMOR_KNOBS = {"on":false};\n';
   else if (knobs.rumor && knobs.rumor !== true) pre += `var CAPRUMOR_KNOBS = ${JSON.stringify(knobs.rumor)};\n`;
   makeScript([], pre).runInContext(ctx);

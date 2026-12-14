@@ -170,12 +170,12 @@ const LEVEL_PACE = (() => {
   if (LEVEL_TUNING.pace) mergeLv(t, LEVEL_TUNING.pace);
   return t;
 })();
-// 후반 성장 개편 스위치 (꺼 둠 — UNIT_RULES·CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임에만 s.paceRule = 3 이 붙고,
+// 후반 성장 개편은 새 게임에 기본으로 s.paceRule = 8 이 붙고,
 // 그 판만 LEVEL_PACE 를 읽는다 (Game.pace() — 1 은 P1 때 만든 판: 성장 쪽만, 2 는 등급·봉인 쪽 RANK_PACE 도 — Game.rankPace(), 3 은 시설 쪽 FACILITY_PACE 도 — Game.facPace()).
-// 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: true } (봇: SIM_PACE_KNOBS)
+// 옛 저장·끈 상태로 시작한 판은 지금 규칙 그대로. 도구: var PACE_KNOBS = { on: false } (봇: SIM_PACE_KNOBS)
 // rule: 켰을 때 새 판에 붙일 번호. 4 = 영웅 개편(HERO_PACE, Game.heroPace()) + 최종 결전 4부대·사천왕(Game.kingsFinal()) — 12-05 주인 승인,
 //   docs/plans/2026-12-05_hero_rework.md · 2026-12-05_final_battle_four_kings.md. PACE_KNOBS = { on: true, rule: 3 } 이면 그 전 판(켬 md5 58813524) 재현
-const PACE_RULES = { on: false, rule: 8 };   // 6 = + 중후반 레벨 속도 (LEVEL_TUNING.rankCurve, 12-05), 8 = + rankCurve8 (레벨 더 빠르게·명성 ×0.5·등급 체류, 12-05 주인 두 번째 시험). 7 은 비워 둠(개성화는 unitRule). rule 5·6 으로 그 판 재현
+const PACE_RULES = { on: true, rule: 8 };   // 6 = + 중후반 레벨 속도 (LEVEL_TUNING.rankCurve, 12-05), 8 = + rankCurve8 (레벨 더 빠르게·명성 ×0.5·등급 체류, 12-05 주인 두 번째 시험). 7 은 비워 둠(개성화는 unitRule). rule 5·6 으로 그 판 재현
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.on != null) PACE_RULES.on = !!PACE_KNOBS.on;
 if (typeof PACE_KNOBS !== 'undefined' && PACE_KNOBS && PACE_KNOBS.rule != null) PACE_RULES.rule = PACE_KNOBS.rule;
 const PROMOTE_LEVEL = UNIT_TIERS[1].at;
