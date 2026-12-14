@@ -5,7 +5,7 @@ const RunCodex = (() => {
   const key = 'pixel-guild-codex-v1';
   const hosts = { wingchurch: '천익 교단', heavencrown: '천명 왕국', heroes: '영웅 연합군' };
   const losses = { bankrupt: '파산', empty: '빈 길드' };
-  const groups = ['captains', 'heroes', 'calamities', 'endings', 'hostForms'];
+  const groups = ['captains', 'heroes', 'calamities', 'endings', 'hostForms', 'bosses'];
 
   const ended = (r, key) => r.endings.some(e => e.key === key);
   const victory = r => ended(r, 'dark_victory');
@@ -46,10 +46,93 @@ const RunCodex = (() => {
     if (data?.medals && typeof data.medals === 'object' && !Array.isArray(data.medals)) {
       for (const { id } of medals) {
         const m = data.medals[id];
-        if (typeof m?.run === 'string' && Number.isInteger(m.day)) earned[id] = { run: m.run, day: m.day };
+        if (typeof m?.run === 'string' && Number.isInteger(m.day)) {
+          earned[id] = { run: m.run, day: m.day };
+          if (count(m.at)) earned[id].at = m.at;
+        }
       }
     }
     return { v: 1, runs, seen, medals: earned };
+  }
+
+  const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const text = x => typeof x === 'string' && x.trim().length > 0;
+  const count = x => Number.isSafeInteger(x) && x >= 0;
+  const only = (x, fields) => object(x) && Object.keys(x).every(k => fields.includes(k));
+
+  // Check the raw file before normalize can discard a damaged or unknown field.
+  function decode(raw) {
+    if (typeof raw !== 'string') return null;
+    let data;
+    try { data = JSON.parse(raw); } catch { return null; }
+    if (!only(data, ['v', 'runs', 'seen', 'medals']) || data.v !== 1 ||
+        !Array.isArray(data.runs) || !only(data.seen, groups)) return null;
+    const keys = {
+      captains: CAPTAIN_PHASES.flatMap(p => p.list), heroes: Object.keys(HEROES),
+      calamities: CALAMITY_KEYS, endings: [...Object.keys(WORLD.endings), ...Object.keys(losses)],
+      hostForms: Object.keys(hosts), bosses: Object.keys(BOSSES),
+    };
+    for (const group of groups) {
+      if (group === 'bosses' && !Object.hasOwn(data.seen, group)) continue; // older v1
+      const entries = data.seen[group];
+      if (!only(entries, keys[group]) || !Object.values(entries).every(text)) return null;
+    }
+    const counts = ['day', 'poolSize', 'joined', 'heroes', 'staffCount', 'sponsored'];
+    const fields = ['run', 'guildName', 'rank', 'resolve', 'ending', ...counts];
+    for (const r of data.runs) {
+      if (!only(r, fields) || !text(r.run) || !text(r.guildName) || !RANKS.some(x => x.name === r.rank) ||
+          !['battle', 'roll'].includes(r.resolve) || !(r.ending === null || keys.endings.includes(r.ending)) ||
+          !counts.every(k => count(r[k])) || !r.day || r.joined > r.poolSize) return null;
+    }
+    if (Object.hasOwn(data, 'medals')) { // v1 predates medals
+      if (!only(data.medals, medals.map(m => m.id))) return null;
+      for (const m of Object.values(data.medals)) {
+        if (!only(m, ['run', 'day', 'at']) || !text(m.run) || !count(m.day) || !m.day ||
+            (Object.hasOwn(m, 'at') && !count(m.at))) return null;
+      }
+    }
+    return normalize(data);
+  }
+
+  function exportJson() {
+    try { return JSON.stringify(decode(localStorage.getItem(key)) || normalize()); }
+    catch { return JSON.stringify(normalize()); }
+  }
+
+  function mergeBooks(current, incoming) {
+    const runs = new Map();
+    for (const r of [...current.runs, ...incoming.runs]) {
+      if (!runs.has(r.run) || runs.get(r.run).day < r.day) runs.set(r.run, r);
+    }
+    current.runs = [...runs.values()].slice(-30);
+    for (const group of groups) {
+      current.seen[group] = { ...incoming.seen[group], ...current.seen[group] };
+    }
+    for (const [id, award] of Object.entries(incoming.medals)) {
+      const first = current.medals[id];
+      if (!first || (first.at != null && award.at != null && award.at < first.at)) current.medals[id] = award;
+    }
+    return current;
+  }
+
+  function importJson(raw, opts) {
+    const mode = opts?.mode === undefined ? 'merge' : opts.mode;
+    const incoming = decode(raw);
+    const invalid = { ok: false, reason: '올바른 도감 파일 형식이 아닙니다.' };
+    if (!incoming || !['merge', 'replace'].includes(mode)) return invalid;
+    try {
+      let book = incoming;
+      if (mode === 'merge') {
+        const saved = localStorage.getItem(key);
+        const current = saved == null ? normalize() : decode(saved);
+        if (!current) return invalid; // never silently replace unreadable local history
+        book = mergeBooks(current, incoming);
+      }
+      localStorage.setItem(key, JSON.stringify(book));
+      return { ok: true, runs: book.runs.length, medals: Object.keys(book.medals).length };
+    } catch {
+      return { ok: false, reason: '도감 파일을 저장하는 중 문제가 발생했습니다.' };
+    }
   }
 
   function read() {
@@ -79,6 +162,7 @@ const RunCodex = (() => {
       for (const c of r.calamities) note('calamities', c.key);
       for (const e of r.endings) note('endings', e.key);
       note('endings', entry.ending);
+      for (const k of Object.keys(BOSSES)) if (Game.state.bossDefeated?.[k]) note('bosses', k);
       note('hostForms', r.oath?.hostForm);
       book.runs = book.runs.filter(old => old.run !== entry.run || old.ending !== entry.ending);
       book.runs.push(entry);
@@ -150,5 +234,5 @@ const RunCodex = (() => {
     }
     root.append(el('div', { class: 'list history run-codex' }, current, past));
   }
-  return { load, record, name, render };
+  return { load, record, name, render, exportJson, importJson };
 })();
