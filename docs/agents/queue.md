@@ -27,10 +27,11 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
-| GPT | `D64-all-on-balance-sweep` | **READY** | 독립 측정(`153456e5`): 4스위치 전면 활성화 + M11 완전체 통합 밸런스 스윕(선한 길 전투 · 악의 길 전투 · 굴림 C0 vs C1 `sponsor,donate,refine` 24시드×4조건) (`tasks/D64-all-on-balance-sweep.md`) |
-| GPT | `Q147-c64-p3-polish-browser-qa` | **READY (D64 직후 착수)** | Dot 일반 QA(`be2137a4`): C64 E1(`서약으로 적대`) + 연대기 「단원과 스태프 · 운영 기록」 접기 + 손상 도감 방어(A6) 1280/390px + 55/55 확인 (`tasks/Q147-c64-p3-polish-browser-qa.md`) |
+| GPT | `D65-roll-seal-readiness-diagnosis` | **READY** | 독립 진단(`9c731dc9`): D64 후속 — 4스위치 ON 굴림 모드 미종료 7판의 큰 봉인 준비 미달 세부 항목 분해(전투 모드 대조) + 최소 침습 해소 레버 제안 (`tasks/D65-roll-seal-readiness-diagnosis.md`) |
 | Claude | `P4-achievements-and-evil-lore-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 길드 훈장/업적 12–16종(`pixel-guild-codex-v1` 확장, MD5 무영향) ② 악의 길 빛 계열 대장 로어 정합성(E6) 3안 비교표 (`tasks/P4-achievements-and-evil-lore-spec.md`) |
-| Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **REVIEW — `be2137a4`, 총괄 코드·문구 검수 + 55/55 통과 · Q147 대기** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) 수정 + `runSummary`/회차 도감 4스위치 지표·A3 스포일러 차단·A6 손상 도감 방어(`evil_path` 126·`save_compat` 148·`run_codex` 37·MD5 3종 불변) (`tasks/C64-p3-scout-oath-copy-and-codex-polish.md`) |
+| GPT | `Q147-c64-p3-polish-browser-qa` | **DONE — 게임 반영 `9c731dc9` (`db3eb8f0` PASS)** | Dot 일반 QA(`be2137a4`): 서약 후 지부 `서약으로 적대`·운영 기록 4종·D37 손상 도감 안전 로드(64개 `???`)·390/1280px·55/55·MD5 3종 통과 (`tasks/Q147-c64-p3-polish-browser-qa.md`) |
+| Codex | `C64-p3-scout-oath-copy-and-codex-polish` | **DONE — 게임 반영 `9c731dc9` (Q147 PASS)** | Claude P3 후속: E1 서약 스카우트 닫힘 사유(`서약으로 적대`) + 회차 도감 4스위치 지표·A3 스포일러 차단·A6 손상 도감 방어(`verify_all --quick` 55/55 ok) (`tasks/C64-p3-scout-oath-copy-and-codex-polish.md`) |
+| GPT | `D64-all-on-balance-sweep` | **DONE — 측정 완료 `73133c52` (→ D65)** | 4스위치 ON 완전체 스윕(`153456e5`): 악의 길 **24/24승·파산 0**(90–99일), 선한 길 전투 **20/24 구원**(중앙 D286·파산 0), 굴림 기본 13구원·3파산·7미종료(큰 봉인 준비 지연 규명 → D65) (`tasks/D64-all-on-balance-sweep.md`) |
 | Claude | `P3-all-on-integration-and-codex-ui-spec` | **DONE — PASS `5478f231` (→ C64 발행)** | 4스위치 전면 활성화 교차 점검 통과: 4스위치 ON 악의 길 **24/24승·파산 0**(90–99일), E1 서약 스카우트 문구 버그·E6 로어 이슈·C61 4스위치 필드/A3/A6 규명 (`tasks/P3-all-on-integration-and-codex-ui-spec.md`) |
 | GPT | `Q146-c61-run-codex-browser-qa` | **DONE — 게임 반영 `153456e5` (`d5a9967f` PASS)** | Dot 일반 QA(`7c76e727`): 연대기 64개 `???`·구원/재시작 분리·헌납 7일 재개/한도 -20/서약 숨김·390/1280px·콘솔 0·54/54 통과 (`tasks/Q146-c61-run-codex-browser-qa.md`) |
 | GPT | `Q145-c60-roll-sponsor-browser-qa` | **DONE — 게임 반영 `153456e5` (`6b031fd9` PASS)** | Dot 일반 QA(`330b6507`): 굴림 D149 미노출/D150·대두 개방·의뢰 탭 3단계·국력 -8·7일 쿨다운·390/1280px·49/49 통과 (`tasks/Q145-c60-roll-sponsor-browser-qa.md`) |
