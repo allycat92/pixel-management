@@ -27,8 +27,9 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| GPT | `Q142-c52-in-flight-return-qa` | **READY** | Dot 일반 QA: C52(`79e2f888`, PR #18) 출격 중 방어 맹주 완전 멸망 시 제3세력 보호 + `dark_victory` 귀환 차분 검증 (`tasks/Q142-c52-in-flight-return-qa.md`) |
 | Claude | `P1-evil-path-module-and-m10-spec` | **READY** | 상세 설계 초안(읽기 전용): `js/evil_path.js` 안전 분리 설계표(로더·의존성·MD5 게이트) + D60 M10 남은 3건 규칙/예외/측정 설계표 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
-| Codex | `C52-c51-in-flight-leader-fall-fix` | **READY** | Q141 FIX: `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
+| Codex | `C52-c51-in-flight-leader-fall-fix` | **REVIEW — PR #18 `79e2f888`, 총괄 코드 검수 통과 · Q142 QA 대기** | Q141 FIX (C51+C52): 출격 중 방어 맹주 완전 멸망 귀환 `dark_victory`·제3세력 보호, 양쪽 MD5 일치 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
 | GPT | `Q141-c51-capital-ownership-qa` | **DONE — FIX `8f4db397` (→ C52)** | Dot 일반 QA: C51(`1ea93cd8`) 4/5 항목 PASS(개방 전/후 양도·잔여 영지 귀환·LCG 91 폴백·MD5); 출격 중 방어 세력 완전 멸망 귀환 1건 발견 → C52 배정 (`tasks/Q141-c51-capital-ownership-qa.md`) |
 | Codex | `C51-oath-capital-target-ownership` | **REVIEW — PR #17 `1ea93cd8`, 총괄 코드 검수 통과 · Q141 QA 대기** | D60 1순위 수정: 소유권 불일치 **24/31 → 0/30**, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백, 양쪽 MD5 일치 (`tasks/C51-oath-capital-target-ownership.md`) |
 | GPT | `D60-m10-integrated-balance-sweep` | **DONE — 측정 완료 `e5643b35` (→ C51)** | M10 통합 밸런스 스윕 (`5cab8b8d`): 4조건 24시드×365일 완료(선한 길 24/24·악의 길 23/24 서약 후 중앙 94일·굴림 48/48 미종료 0); 수도 공략 소유권 불일치 24/31 발견 → C51 배정 (`tasks/D60-m10-integrated-balance-sweep.md`) |
