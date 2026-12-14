@@ -1930,6 +1930,21 @@ const UI = (() => {
     cleric: '앞줄을 버틸 전사, 뒤에서 공격할 궁수·마법사',
     rogue: '앞줄을 버틸 전사, 회복할 성직자',
   };
+  function replayGoals() {
+    const book = RunCodex.load();
+    const last = book.runs[book.runs.length - 1];
+    if (!last) return null;
+    const ending = last.ending ? RunCodex.name(book, 'endings', last.ending) : '엔딩 없음';
+    const list = RunCodex.medalList();
+    const goals = list.filter(m => !m.hidden && !book.medals[m.id]).slice(0, 3);
+    return el('details', { class: 'replay-goals small' },
+      el('summary', { 'data-fkey': 'replay-goals', text: '지난 회차 · 다음 목표' }),
+      el('p', { text: `지난 판: ${last.guildName} · ${last.day}일차 · ${last.rank}등급 · ${ending}` }),
+      el('p', { class: 'good', text: `길드 훈장 ${Object.keys(book.medals).length}/${list.length}` }),
+      goals.length ? goals.map(m => el('p', { text: '◇ ' + m.title + ' — ' + m.hint }))
+        : el('p', { text: '공개 훈장을 모두 얻었습니다.' }));
+  }
+
   function openStarterChoice() {
     if (!Game.needsStarter()) return finishSlot();
     // 난이도 순(쉬움 → 어려움)으로 보여 준다. 같은 난이도 안에서는 원래 순서
@@ -1956,6 +1971,7 @@ const UI = (() => {
     openModal(el('div', {},
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
+      replayGoals(),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 앞줄이 버티는 동안 뒤에서 공격하거나 회복할 대원을 함께 두면 안정적입니다. ${Game.capRumorOn()
         ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 지도에 나오는 안내대로 지부나 본거지로 연락하면(아직 등급이 닿지 않은 영지는 등급부터) 찾아와 여러 명을 얻을 수 있습니다.'   // CR · D51 C1: 등급 미달 영지는 지부를 못 열고 우회도 없다 (js/faction.js canBranchWhy 'rank' — js/captains.js capContact)
         : '이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.'}` }),
@@ -2365,6 +2381,29 @@ const UI = (() => {
     if (banner) { banner.tabIndex = -1; banner.dataset.autofocus = ''; }
     return node;
   }
+  function endingMedals() {
+    const book = RunCodex.load(), list = RunCodex.medalList();
+    const ids = RunCodex.medalsOf(Game.runSummary().run, book);
+    if (!ids.length) return el('p', { class: 'muted small', text:
+      `이번 판에 새로 얻은 훈장은 없습니다 · 훈장 ${Object.keys(book.medals).length}/${list.length}` });
+    return el('section', {}, el('h3', { text: '이번 판에 얻은 길드 훈장 ' + ids.length }),
+      el('div', { class: 'ending-medals', role: 'list' },
+        list.filter(m => ids.includes(m.id)).map(m => el('span', {
+          class: 'chip good medal-new', role: 'listitem', text: m.title, title: m.hint,
+        }))));
+  }
+
+  function endingActions(restart, cont) {
+    const view = el('button', { class: 'btn ending-codex', text: '도감 보기', onclick: () => {
+      const box = el('div');
+      RunCodex.render(box, el);
+      box.append(el('div', { class: 'modal-actions' },
+        el('button', { class: 'btn primary', text: '뒤로', onclick: () => presentSlot(Game.state.reportSlot) })));
+      openModal(box, true);
+    } });
+    return el('div', { class: 'modal-actions wrap' }, cont, view, restart);
+  }
+
   function specialReportBody(r) {
     const s = Game.state;
     // 게임이 끝나지 않았으면 새 게임은 확인을 거친다 (취소하면 이 보고서가 다시 열린다: 아직 칸에 남아 있으므로)
@@ -2451,9 +2490,10 @@ const UI = (() => {
         el('h3', { class: 'ending-title', text: `「${v.title}」` }),
         v.lines.map((line) => el('p', { text: line })),
         el('p', { class: 'muted', text: `${r.day}일 · 완수 ${s.stats.completed} · 실패 ${s.stats.failed} · 전사 ${s.stats.fallen} · 명성 ${s.rep}` }),
+        endingMedals(),
         v.foot ? el('p', { class: 'muted small', text: v.foot }) : null,
         // 엔딩은 게임을 끝낸다 (구원 포함, 주인 결정 2026-12-02). 2026-12-02 전 저장에 남은 「계속하기」 구원 보고만 계속 버튼을 둔다 (s.over 없음)
-        el('div', { class: 'modal-actions' }, v.cont || !s.over ? cont : null, restart));
+        endingActions(restart, v.cont || !s.over ? cont : null));
     }
     if (r.special === 'darkness') {
       const F = FACTIONS[s.calamity] || FACTIONS.demons;
@@ -2476,6 +2516,7 @@ const UI = (() => {
         el('p', { text: `음유시인들은 앞으로 수백 년 동안 ${s.guildName}의 이야기를 노래할 것입니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
+    if (r.special === 'bankrupt' || r.special === 'empty') RunCodex.record();
     const msg = r.special === 'bankrupt' ? '빚더미에 올라앉은 길드는 결국 문을 닫았습니다...' : '모든 단원과 계약을 잃고 재기할 자금도 없습니다...';
     return el('div', { class: 'report' },
       el('div', { class: 'report-banner bad disaster', text: '게임 오버' }),
@@ -2484,7 +2525,7 @@ const UI = (() => {
       r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: debtText(s.gold, Game.capBackPay(), Game.bankruptLine()) }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
       // D52 A2: 화면의 값은 최고 기록이 아니라 끝난 날의 명성(s.rep)이다 — 엔딩 줄의 「명성」과 같은 값
       el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),
-      el('div', { class: 'modal-actions' }, restart));
+      endingMedals(), endingActions(restart));
   }
 
   // Q104·L22: 파산 창의 계산 한 줄 — js/game.js nextDay 파산 판정과 같은 식: 빚 = 대장 미룬 주급(capBackPay) − 금고, 한도 = Game.bankruptLine()

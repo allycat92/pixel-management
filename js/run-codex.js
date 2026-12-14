@@ -190,6 +190,14 @@ const RunCodex = (() => {
     return typeof label === 'string' ? label : '???';
   }
 
+  function medalList() {
+    return medals.map(({ id, title, hint, hidden, cross }) => ({ id, title, hint, hidden: !!hidden, cross: !!cross }));
+  }
+
+  function medalsOf(run, book = load()) {
+    return medals.filter(m => book.medals[m.id]?.run === run).map(m => m.id);
+  }
+
   function render(root, el, { tools } = {}) {
     const r = Game.runSummary(), book = load();
     const line = text => el('p', { class: 'era-text small', text });
@@ -222,7 +230,8 @@ const RunCodex = (() => {
         if (!first && m.hidden) return line('??? · ???');
         return el('p', { class: 'era-text small' },
           el('b', { text: m.title }), ' · ' + m.hint,
-          el('span', { class: first ? 'good' : 'muted', text: first ? ' · 획득 ' + first.day + '일차' : ' · 미획득' }));
+          el('span', { class: first ? 'good' : 'muted', text: first ? ' · 획득 ' + first.day + '일차' : ' · 미획득' }),
+          first?.run === r.run ? el('span', { class: 'chip small good', text: '이번 판' }) : null);
       })));
     function shelf(title, group, keys) {
       const names = keys.map(k => name(book, group, k));
@@ -241,5 +250,5 @@ const RunCodex = (() => {
     }
     root.append(el('div', { class: 'list history run-codex' }, current, past));
   }
-  return { load, record, name, render, exportJson, importJson };
+  return { load, record, name, render, exportJson, importJson, medalList, medalsOf };
 })();
