@@ -7,6 +7,8 @@
 
 ## 지금 차례
 
+> **2026-12-14 20:54 KST 주인 결정: 팀 역할 확정.** 총괄·텍스트/문구 최종 책임 **Gemini** · 구현 **Codex** · 실플레이 QA/데이터 측정 **Dot(GPT)** · **신규 콘텐츠/시스템 상세 기획서 및 리팩터링 설계 초안 전담 Claude** (`P*` 일감, 읽기 전용 설계 문서 납품 — 게임 코드·텍스트 직접 수정 금지, `agent/claude` 보고).
+
 > **14:44 KST 주인 결정: Gemini가 새 총괄.** 인계는 `agent/antigravity` 경로에서 수락한다. 아래 예전 Dot 총괄 문구보다 이 결정이 우선한다. Dot은 일반 QA만, Codex는 구현을 유지한다.
 
 > **12-13 주인 승인: 도트 총괄·QA / Codex 구현 / Gemini 독립 검수.** 클로드에게 새 일감을 배정하지 않는다. 기존 게임·납품 브랜치 이름과 그래픽 보류는 유지한다. Codex는 이관 일감 한 건만 처리하고 검수 상태와 결과를 저장소에 남긴다. Gemini 검수는 기존 Antigravity 연락 경로(`agent/antigravity`)를 쓰되 이관 검수 일감에서는 코드·에셋을 바꾸지 않는다. 도트가 후보 빌드를 실제 플레이로 확인하고 별도 비공개 테스트판에 올린다. 이 공지는 게임 브랜치 병합 권한을 확대하지 않는다.
@@ -25,6 +27,7 @@
 
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
+| Claude | `P1-evil-path-module-and-m10-spec` | **READY** | 상세 설계 초안(읽기 전용): `js/evil_path.js` 안전 분리 설계표(로더·의존성·MD5 게이트) + D60 M10 남은 3건 규칙/예외/측정 설계표 (`tasks/P1-evil-path-module-and-m10-spec.md`) |
 | Codex | `C52-c51-in-flight-leader-fall-fix` | **READY** | Q141 FIX: `oathCapital` 출격 중 원래 방어 맹주 완전 멸망으로 `oath.leader`가 바뀌어도, 승리 귀환 시 제3세력 땅 보호 + `dark_victory` 보장 (`tasks/C52-c51-in-flight-leader-fall-fix.md`) |
 | GPT | `Q141-c51-capital-ownership-qa` | **DONE — FIX `8f4db397` (→ C52)** | Dot 일반 QA: C51(`1ea93cd8`) 4/5 항목 PASS(개방 전/후 양도·잔여 영지 귀환·LCG 91 폴백·MD5); 출격 중 방어 세력 완전 멸망 귀환 1건 발견 → C52 배정 (`tasks/Q141-c51-capital-ownership-qa.md`) |
 | Codex | `C51-oath-capital-target-ownership` | **REVIEW — PR #17 `1ea93cd8`, 총괄 코드 검수 통과 · Q141 QA 대기** | D60 1순위 수정: 소유권 불일치 **24/31 → 0/30**, 서약 후 중앙 93.5일, LCG 91 지휘관 폴백, 양쪽 MD5 일치 (`tasks/C51-oath-capital-target-ownership.md`) |
