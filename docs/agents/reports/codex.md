@@ -1172,3 +1172,10 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C78-p7-save-codex-backup-ui — STARTED
 
 - 요청서 blob `3e28abf1d38ddc39b6a78208ce3cf16ab723c7ac`, 인계 `25a99252746f46997631134a3695ff227ba05989`, 기준 `579f072f`.
+
+## C78-p7-save-codex-backup-ui — REVIEW
+
+- 요청서 blob `3e28abf1d38ddc39b6a78208ce3cf16ab723c7ac`, 기준 `579f072f`, 후보 [`8f20b0f5bd928648cf90ac6d24860f1abe7a9845`](https://github.com/allycat92/pixel-management/commit/8f20b0f5bd928648cf90ac6d24860f1abe7a9845), 납품 브랜치 `agent/codex-c78`.
+- 허용 파일 6개만 변경. 진행 미리보기·사전 백업과 2단 확인·새로고침 후 1회 안내, 메뉴·연대기 도감 합치기/덮어쓰기와 file/local/write 구분 추가. 손상된 도감은 UI 다운로드 때 원문을 보존하도록 선택 옵션 추가(인자 없는 exportJson은 종전대로 빈 기본 도감 반환).
+- Chrome headless 390/1280px에서 D50 파일 내용과 이름, 사전 백업 이름, 크기 초과·읽기 오류·손상 파일 거절, 4종 잠금, D51 복원 후 실제 새로고침과 안내 삭제 확인. 연대기 합치기·로컬 손상 안내·2단 교체와 저장 분리, 비공개 이름 비노출 확인. 가로 넘침·콘솔 오류 0. 파일 선택과 다운로드는 File/Blob 및 링크 가로채기로 시험해 OS 저장 완료·iOS Safari는 미확인.
+- `node tools/sim/run_codex_test.js` 105/105, `node tools/sim/save_compat_test.js` 226/226, `node tools/sim/verify_all.js --quick` 59/59 통과(24.99초). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
