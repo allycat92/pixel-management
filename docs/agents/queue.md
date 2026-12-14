@@ -28,11 +28,12 @@
 | 누구 | id | 상태 | 할 일 (자세한 것은 그 줄의 문서) |
 |---|---|---|---|
 | Codex | `C67-roll-mode-seal-gate-r2` | **READY** | Dot D66 채택: 굴림 전용 `sealGate` R2(`[[3,2,36,35],[5,2,34,0]]`, 48/48 구원·0파산·0미종료, 전투 모드 52/45·50 불변, 구형 MD5 양쪽 유지 + 신규 MD5 갱신) (`tasks/C67-roll-mode-seal-gate-r2.md`) |
-| GPT | `Q148-c65-c66-browser-qa` | **READY** | Dot 일반 QA(`362f089f`): C65(길드 훈장 16종·`hidden` 5종 `???`) + C66(서약 시 빛 대장 8명 차단·`서약으로 등 돌림`) 통합 1280/390px + 55/55 확인 (`tasks/Q148-c65-c66-browser-qa.md`) |
+| GPT | `D67-medals-threshold-distribution` | **READY** | 독립 측정(`2d270a64`): 길드 훈장 16종 문턱 분포 실측(선한 전투 24 · 악의 전투 24 · 굴림 24 = 72판, 도달 불가능/과다 항목 점검) (`tasks/D67-medals-threshold-distribution.md`) |
 | Claude | `P5-battle-report-and-preset-spec` | **READY** | 상세 설계 초안(읽기 전용): ① 아이콘 전투 리포트 승패 원인 요약 개선(UI 전용) ② 출격 편성 QoL(추천 편성 채우기 등, MD5 무영향) (`tasks/P5-battle-report-and-preset-spec.md`) |
+| GPT | `Q148-c65-c66-browser-qa` | **DONE — 게임 반영 `2d270a64` (`7d65130e` PASS)** | Dot 일반 QA(`362f089f`): 390/1280px 훈장 16종·비공개 5종 `???`·최초 획득 유지·서약 차단 8명·합류 보존·도감 미노출·콘솔 0·55/55 통과 (`tasks/Q148-c65-c66-browser-qa.md`) |
+| Codex | `C66-evil-oath-light-captains-block` | **DONE — 게임 반영 `2d270a64` (Q148 PASS)** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·`서약으로 등 돌림`·A3 도감 비노출·`evil_path` 144/144) (`tasks/C66-evil-oath-light-captains-block.md`) |
+| Codex | `C65-guild-medals-codex` | **DONE — 게임 반영 `2d270a64` (Q148 PASS)** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 + `pixel-guild-codex-v1` `medals` + `hidden` `???`·`run_codex` 66/66·`verify_all --quick` 55/55) (`tasks/C65-guild-medals-codex.md`) |
 | GPT | `D66-roll-seal-gate-bundle-sweep` | **DONE — 검증 완료 `225dad0c` (R2 채택 → C67)** | 144판 표본외 검증: R2(`36/35·34`) **48/48 구원·0파산·0미종료**(중앙 D183.5–189, 표본외 +7/−5/−2) 채택 기준 완벽 통과 → C67 발행 (`tasks/D66-roll-seal-gate-bundle-sweep.md`) |
-| Codex | `C66-evil-oath-light-captains-block` | **REVIEW — `362f089f`, 총괄 검수 + 55/55 통과 · Q148 통합 대기** | Claude P4 파트 2 A안: 서약 시 미합류 빛 계열 대장 8명 영입 차단(`lost`/`why:'oath'`·확정 문구·A3 도감 비노출·`evil_path` 144/144·MD5 3종 불변) (`tasks/C66-evil-oath-light-captains-block.md`) |
-| Codex | `C65-guild-medals-codex` | **REVIEW — `3fed6f1f`, 총괄 검수 + 55/55 통과 · Q148 통합 대기** | Claude P4 파트 1 기반: 길드 훈장 16종(`runSummary` 4필드 추가 + `pixel-guild-codex-v1` `medals` 하위 호환 + `hidden` `???`·`run_codex` 65/65·MD5 3종 불변) (`tasks/C65-guild-medals-codex.md`) |
 | GPT | `D65-roll-seal-readiness-diagnosis` | **DONE — 진단 완료 `eaadacc9` (→ D66)** | 154판 진단: 굴림 48판 `sealGate` 직접 통과 0(별 5.66 vs 전투 6.69, Lv35+ XP 2,611 vs 4,952); 성장 ×3.0 파산 증가로 보류, 굴림 전용 평균+대장 묶음 검증 권고 → D66 (`tasks/D65-roll-seal-readiness-diagnosis.md`) |
 | Claude | `P4-achievements-and-evil-lore-spec` | **DONE — PASS `9f6ae94d` (→ C65·C66 발행)** | 길드 훈장 16종(도감 전용·MD5 불변) + 악의 길 빛 대장 8명 A안(24/24승·92.5일·밸런스 무영향) 설계 통과 (`tasks/P4-achievements-and-evil-lore-spec.md`) |
 | GPT | `Q147-c64-p3-polish-browser-qa` | **DONE — 게임 반영 `9c731dc9` (`db3eb8f0` PASS)** | Dot 일반 QA(`be2137a4`): 서약 후 지부 `서약으로 적대`·운영 기록 4종·D37 손상 도감 안전 로드(64개 `???`)·390/1280px·55/55·MD5 3종 통과 (`tasks/Q147-c64-p3-polish-browser-qa.md`) |
