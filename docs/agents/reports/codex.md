@@ -937,3 +937,9 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 ## C58-save-compat-test-suite — STARTED
 
 - 요청서 blob `677bf5bae0013dea313e8395483eab28198d6acf`, 인계 `57428cc40b72c723987b39061112c1b9affc249f`, 기준 `c2144e94`.
+
+## C58-save-compat-test-suite — 막힘
+
+- BLOCKED · 요청서 blob `677bf5bae0013dea313e8395483eab28198d6acf`, 기준 `c2144e94`. 필수 5번 세계 1 왕복·진행은 현행 게임에서 지원하지 않는다. 게임 본체 변경 금지 조건과 충돌한다.
+- `js/game.js:69`에서 새 판은 세계 2로 고정된다. 시드 91로 `devWorld = 1` 지정 후 시작·하루 진행·저장한 실제 결과는 world 2, day 2, capPool 20명이었다. 저장본의 world를 1로 바꾸고 capPool·oath를 제거해 새 VM에서 읽자 `js/game.js:205`에 따라 load() false, oldWorldSave true, reason oldWorld, backup true, slot 1이 확인됐다.
+- 요청서 5번을 세계 1 저장의 안전한 거절·원문 백업과 이후 세계 2 새 판 정상 진행 검증으로 바꿔도 될까요? 세계 2를 세계 1로 간주해 통과시키지 않았다. 결정 전 구현 중지. 후보 없음, 전용 테스트 및 quick 미실행.
