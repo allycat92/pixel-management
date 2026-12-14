@@ -94,9 +94,14 @@ const RunCodex = (() => {
     return normalize(data);
   }
 
-  function exportJson() {
-    try { return JSON.stringify(decode(localStorage.getItem(key)) || normalize()); }
-    catch { return JSON.stringify(normalize()); }
+  function exportJson(opts) {
+    // For manual recovery, keep the original bytes instead of downloading an empty book.
+    try {
+      const raw = localStorage.getItem(key);
+      const book = decode(raw);
+      if (!book && raw != null && opts?.preserveDamaged) return raw;
+      return JSON.stringify(book || normalize());
+    } catch { return opts?.preserveDamaged ? null : JSON.stringify(normalize()); }
   }
 
   function mergeBooks(current, incoming) {
@@ -118,20 +123,22 @@ const RunCodex = (() => {
   function importJson(raw, opts) {
     const mode = opts?.mode === undefined ? 'merge' : opts.mode;
     const incoming = decode(raw);
-    const invalid = { ok: false, reason: '올바른 도감 파일 형식이 아닙니다.' };
+    const invalid = { ok: false, code: 'file', reason: '올바른 도감 파일 형식이 아닙니다.' };
     if (!incoming || !['merge', 'replace'].includes(mode)) return invalid;
     try {
       let book = incoming;
       if (mode === 'merge') {
-        const saved = localStorage.getItem(key);
+        const local = { ...invalid, code: 'local' };
+        let saved;
+        try { saved = localStorage.getItem(key); } catch { return local; }
         const current = saved == null ? normalize() : decode(saved);
-        if (!current) return invalid; // never silently replace unreadable local history
+        if (!current) return local; // never silently replace unreadable local history
         book = mergeBooks(current, incoming);
       }
       localStorage.setItem(key, JSON.stringify(book));
       return { ok: true, runs: book.runs.length, medals: Object.keys(book.medals).length };
     } catch {
-      return { ok: false, reason: '도감 파일을 저장하는 중 문제가 발생했습니다.' };
+      return { ok: false, code: 'write', reason: '도감 파일을 저장하는 중 문제가 발생했습니다.' };
     }
   }
 
@@ -183,7 +190,15 @@ const RunCodex = (() => {
     return typeof label === 'string' ? label : '???';
   }
 
-  function render(root, el) {
+  function medalList() {
+    return medals.map(({ id, title, hint, hidden, cross }) => ({ id, title, hint, hidden: !!hidden, cross: !!cross }));
+  }
+
+  function medalsOf(run, book = load()) {
+    return medals.filter(m => book.medals[m.id]?.run === run).map(m => m.id);
+  }
+
+  function render(root, el, { tools } = {}) {
     const r = Game.runSummary(), book = load();
     const line = text => el('p', { class: 'era-text small', text });
     const meta = x => [x.guildName, x.day + '일차', x.rank + '등급', x.resolve === 'battle' ? '전투' : '굴림'].join(' · ');
@@ -204,7 +219,7 @@ const RunCodex = (() => {
       line('합류 대장 공적 · ' + Object.entries(r.meritTiers).map(([tier, n]) => tier + '단 ' + n + '명').join(' · ')),
       line('군자금 헌납 ' + goldNum(r.donated) + '금 · 성장 규칙 ' + (r.paceRule ? 'v' + r.paceRule : '구형'))));
     const past = el('section', { class: 'card era' },
-      el('h3', { class: 'era-head', text: '지난 회차 도감' }),
+      el('div', { class: 'codex-head' }, el('h3', { class: 'era-head', text: '지난 회차 도감' }), tools),
       line(book.runs.length ? '최근 ' + book.runs.length + '판 · 발견한 이름은 계속 남습니다.' :
         '판을 마치거나 새 게임을 시작하면 이 기기에 기록됩니다.'));
     const earned = Object.keys(book.medals).length;
@@ -215,7 +230,8 @@ const RunCodex = (() => {
         if (!first && m.hidden) return line('??? · ???');
         return el('p', { class: 'era-text small' },
           el('b', { text: m.title }), ' · ' + m.hint,
-          el('span', { class: first ? 'good' : 'muted', text: first ? ' · 획득 ' + first.day + '일차' : ' · 미획득' }));
+          el('span', { class: first ? 'good' : 'muted', text: first ? ' · 획득 ' + first.day + '일차' : ' · 미획득' }),
+          first?.run === r.run ? el('span', { class: 'chip small good', text: '이번 판' }) : null);
       })));
     function shelf(title, group, keys) {
       const names = keys.map(k => name(book, group, k));
@@ -234,5 +250,5 @@ const RunCodex = (() => {
     }
     root.append(el('div', { class: 'list history run-codex' }, current, past));
   }
-  return { load, record, name, render, exportJson, importJson };
+  return { load, record, name, render, exportJson, importJson, medalList, medalsOf };
 })();

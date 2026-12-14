@@ -47,6 +47,17 @@ window.addEventListener('DOMContentLoaded', () => {
     UI.init({ newMode: rq === 'roll' ? 'roll' : 'battle' });
     Scene.init(document.getElementById('scene'));
     UI.render();
+    try {
+      const key = 'pixel-guild-import-note';
+      const raw = sessionStorage.getItem(key);
+      if (raw) {
+        sessionStorage.removeItem(key);
+        const note = JSON.parse(raw);
+        if (note.day === Game.state.day && note.guild === Game.state.guildName) {
+          UI.toast('‘' + note.guild + '’ ' + note.day + '일차 저장을 불러왔습니다.');
+        }
+      }
+    } catch { /* Session storage is optional. */ }
   };
   // 일러스트 목록을 먼저 받아 온다 (없거나 늦으면 1.5초 뒤 도트로 시작)
   Promise.race([Art.load(), new Promise((r) => setTimeout(r, 1500))]).then(start, start);

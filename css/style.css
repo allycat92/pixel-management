@@ -1509,3 +1509,28 @@ body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-
 .bulk-row input { width: 20px; height: 20px; accent-color: var(--gold); }
 .bulk-row > span:last-child { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .bulk-row:has(input:not(:checked)) > span { opacity: .6; }
+
+.file-tools, .codex-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.codex-head { justify-content: space-between; margin-bottom: 8px; }
+.file-dialog { overflow-wrap: anywhere; }
+.file-dialog label { display: flex; gap: 6px; min-height: 44px; align-items: center; cursor: pointer; }
+.file-dialog input { flex: none; width: 18px; height: 18px; accent-color: var(--gold); }
+.file-compare { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
+.file-compare dd { margin: 0; color: var(--gold); }
+.file-dialog .modal-actions.wrap .btn { white-space: normal; }
+@media (max-width: 480px) {
+  .file-compare { grid-template-columns: 1fr; }
+  .codex-head, .file-tools { flex-direction: column; align-items: stretch; }
+  .file-tools .btn { min-height: 44px; }
+}
+
+.ending-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ending-medals .medal-new { justify-content: center; padding: 6px 8px; border-color: currentColor; }
+.ending-codex.btn { min-height: 44px; }
+.guild-medals .chip { margin-left: 6px; }
+.replay-goals { background: var(--inset); border: 1px solid var(--line); padding: 0 12px; overflow-wrap: anywhere; }
+.replay-goals summary { line-height: 40px; color: var(--gold); cursor: pointer; }
+.replay-goals p { margin: 0 0 8px; }
+@media (max-width: 480px) {
+  .ending-medals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -136,6 +136,18 @@ const shelf = () => {
   return JSON.stringify(root.node.children[1].children.find(x => x.attrs.class === 'guild-medals'));
 };
 const hidden = shelf();
+const definitions = fixture.C.medalList();
+check(definitions.length === 16 && definitions.every(m => Object.keys(m).sort().join() === 'cross,hidden,hint,id,title' &&
+  typeof m.hidden === 'boolean' && typeof m.cross === 'boolean') && definitions.find(m => m.id === 'all_calamities').cross,
+  'display metadata only');
+definitions[0].title = 'changed';
+check(fixture.C.medalList()[0].title === '새벽을 지킨 길드', 'detached medal list');
+check(definitions.filter(m => m.hidden).every(m => !hidden.includes(m.title) && !hidden.includes(m.hint)),
+  'unearned hidden metadata stays off the shelf');
+const sample = { medals: { patron: { run: 'one' }, dawn: { run: 'one' }, crowned: { run: 'two' } } };
+check(fixture.C.medalsOf('one', sample).join() === 'dawn,patron' && !fixture.C.medalsOf('none', sample).length,
+  'first awards by run in definition order');
+
 check(hidden.includes('길드 훈장 0/16') && hidden.split('??? · ???').length === 6 &&
   !/검은 서약|날개를 꺾다|불의 왕관을 꺾다|마지막 영웅들|심판의 날|어둠의 승리|빛의 귀환/.test(hidden), 'hidden titles and hints');
 check(!store.get(key).includes('dawn'), 'render never writes');
@@ -187,8 +199,12 @@ const good = record(103, 120, 'salvation');
 for (const id of ['no_grave', 'swift_dawn', 'full_hall', 'legend_merit', 'full_staff', 's_rank', 'patron', 'chronicler', 'all_calamities']) {
   check(good[id]?.day === 120, id);
 }
+check(fixture.C.medalsOf(fixture.G.runSummary().run).includes('no_grave') &&
+  !fixture.C.medalsOf(fixture.G.runSummary().run).includes('dawn') && shelf().includes('이번 판'), 'only first awards tagged');
 check(good.dawn.day === 121, 'first qualifying run retained');
 check(record(104, 130, 'liberation').crowned, 'liberation');
+state.salt = 1000;
+check(!shelf().includes('이번 판'), 'new run clears tags');
 for (const [form, id] of [['wingchurch', 'wing_falls'], ['heavencrown', 'crown_falls'], ['heroes', 'last_heroes']]) {
   const won = record(105, 150, 'dark_victory', form);
   check(won.black_oath && won[id], form);
@@ -257,17 +273,19 @@ check(alternate.patron && alternate.crowned && !alternate.all_calamities, 'alter
     ].map(patch => JSON.stringify({ ...first, ...patch }))];
   for (const bad of invalid) {
     const res = C.importJson(bad, { mode: 'replace' });
-    check(res.ok === false && res.reason === '올바른 도감 파일 형식이 아닙니다.' && store.get(key) === saved,
+    check(res.ok === false && res.code === 'file' && res.reason === '올바른 도감 파일 형식이 아닙니다.' && store.get(key) === saved,
       'reject invalid file before writing');
   }
   store.set(key, '{');
+  check(C.importJson('{').code === 'file', 'file error precedes local error');
+  check(C.importJson(backup).code === 'local' && C.exportJson({ preserveDamaged: true }) === '{', 'local error and recovery');
   check(C.exportJson() === empty && store.get(key) === '{', 'damaged export fallback');
   store.set(key, saved);
 }
 const snap = store.get(key), err = G.saveErr;
 ctx.localStorage.setItem = () => { throw new Error('quota'); };
 const failed = C.importJson(snap, { mode: 'replace' });
-check(failed.ok === false && failed.reason === '도감 파일을 저장하는 중 문제가 발생했습니다.' && store.get(key) === snap, 'import quota');
+check(failed.ok === false && failed.code === 'write' && failed.reason === '도감 파일을 저장하는 중 문제가 발생했습니다.' && store.get(key) === snap, 'import quota');
 C.record();
 ctx.localStorage.getItem = () => { throw new Error('denied'); };
 C.record();

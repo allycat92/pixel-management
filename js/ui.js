@@ -1930,6 +1930,21 @@ const UI = (() => {
     cleric: '앞줄을 버틸 전사, 뒤에서 공격할 궁수·마법사',
     rogue: '앞줄을 버틸 전사, 회복할 성직자',
   };
+  function replayGoals() {
+    const book = RunCodex.load();
+    const last = book.runs[book.runs.length - 1];
+    if (!last) return null;
+    const ending = last.ending ? RunCodex.name(book, 'endings', last.ending) : '엔딩 없음';
+    const list = RunCodex.medalList();
+    const goals = list.filter(m => !m.hidden && !book.medals[m.id]).slice(0, 3);
+    return el('details', { class: 'replay-goals small' },
+      el('summary', { 'data-fkey': 'replay-goals', text: '지난 회차 · 다음 목표' }),
+      el('p', { text: `지난 판: ${last.guildName} · ${last.day}일차 · ${last.rank}등급 · ${ending}` }),
+      el('p', { class: 'good', text: `길드 훈장 ${Object.keys(book.medals).length}/${list.length}` }),
+      goals.length ? goals.map(m => el('p', { text: '◇ ' + m.title + ' — ' + m.hint }))
+        : el('p', { text: '공개 훈장을 모두 얻었습니다.' }));
+  }
+
   function openStarterChoice() {
     if (!Game.needsStarter()) return finishSlot();
     // 난이도 순(쉬움 → 어려움)으로 보여 준다. 같은 난이도 안에서는 원래 순서
@@ -1956,6 +1971,7 @@ const UI = (() => {
     openModal(el('div', {},
       eventArt('start'),
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
+      replayGoals(),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 앞줄이 버티는 동안 뒤에서 공격하거나 회복할 대원을 함께 두면 안정적입니다. ${Game.capRumorOn()
         ? '이후 대장은 길드 등급이 오르면 길드를 지켜보기 시작합니다. 길드가 그 대장의 눈에 들면 어디에 머무는지 소문이 들려오고, 지도에 나오는 안내대로 지부나 본거지로 연락하면(아직 등급이 닿지 않은 영지는 등급부터) 찾아와 여러 명을 얻을 수 있습니다.'   // CR · D51 C1: 등급 미달 영지는 지부를 못 열고 우회도 없다 (js/faction.js canBranchWhy 'rank' — js/captains.js capContact)
         : '이후 대장은 길드 등급이 오를 때 공개되는 대장별 영입 과제를 달성해 여러 명을 얻을 수 있습니다.'}` }),
@@ -2365,6 +2381,29 @@ const UI = (() => {
     if (banner) { banner.tabIndex = -1; banner.dataset.autofocus = ''; }
     return node;
   }
+  function endingMedals() {
+    const book = RunCodex.load(), list = RunCodex.medalList();
+    const ids = RunCodex.medalsOf(Game.runSummary().run, book);
+    if (!ids.length) return el('p', { class: 'muted small', text:
+      `이번 판에 새로 얻은 훈장은 없습니다 · 훈장 ${Object.keys(book.medals).length}/${list.length}` });
+    return el('section', {}, el('h3', { text: '이번 판에 얻은 길드 훈장 ' + ids.length }),
+      el('div', { class: 'ending-medals', role: 'list' },
+        list.filter(m => ids.includes(m.id)).map(m => el('span', {
+          class: 'chip good medal-new', role: 'listitem', text: m.title, title: m.hint,
+        }))));
+  }
+
+  function endingActions(restart, cont) {
+    const view = el('button', { class: 'btn ending-codex', text: '도감 보기', onclick: () => {
+      const box = el('div');
+      RunCodex.render(box, el);
+      box.append(el('div', { class: 'modal-actions' },
+        el('button', { class: 'btn primary', text: '뒤로', onclick: () => presentSlot(Game.state.reportSlot) })));
+      openModal(box, true);
+    } });
+    return el('div', { class: 'modal-actions wrap' }, cont, view, restart);
+  }
+
   function specialReportBody(r) {
     const s = Game.state;
     // 게임이 끝나지 않았으면 새 게임은 확인을 거친다 (취소하면 이 보고서가 다시 열린다: 아직 칸에 남아 있으므로)
@@ -2451,9 +2490,10 @@ const UI = (() => {
         el('h3', { class: 'ending-title', text: `「${v.title}」` }),
         v.lines.map((line) => el('p', { text: line })),
         el('p', { class: 'muted', text: `${r.day}일 · 완수 ${s.stats.completed} · 실패 ${s.stats.failed} · 전사 ${s.stats.fallen} · 명성 ${s.rep}` }),
+        endingMedals(),
         v.foot ? el('p', { class: 'muted small', text: v.foot }) : null,
         // 엔딩은 게임을 끝낸다 (구원 포함, 주인 결정 2026-12-02). 2026-12-02 전 저장에 남은 「계속하기」 구원 보고만 계속 버튼을 둔다 (s.over 없음)
-        el('div', { class: 'modal-actions' }, v.cont || !s.over ? cont : null, restart));
+        endingActions(restart, v.cont || !s.over ? cont : null));
     }
     if (r.special === 'darkness') {
       const F = FACTIONS[s.calamity] || FACTIONS.demons;
@@ -2476,6 +2516,7 @@ const UI = (() => {
         el('p', { text: `음유시인들은 앞으로 수백 년 동안 ${s.guildName}의 이야기를 노래할 것입니다.` }),
         el('div', { class: 'modal-actions' }, cont, restart));
     }
+    if (r.special === 'bankrupt' || r.special === 'empty') RunCodex.record();
     const msg = r.special === 'bankrupt' ? '빚더미에 올라앉은 길드는 결국 문을 닫았습니다...' : '모든 단원과 계약을 잃고 재기할 자금도 없습니다...';
     return el('div', { class: 'report' },
       el('div', { class: 'report-banner bad disaster', text: '게임 오버' }),
@@ -2484,7 +2525,7 @@ const UI = (() => {
       r.special === 'bankrupt' ? el('p', { class: 'small bankrupt-debt', text: debtText(s.gold, Game.capBackPay(), Game.bankruptLine()) }) : null,   // Q104·L22: 왜 닫았나 (계산 한 줄)
       // D52 A2: 화면의 값은 최고 기록이 아니라 끝난 날의 명성(s.rep)이다 — 엔딩 줄의 「명성」과 같은 값
       el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),
-      el('div', { class: 'modal-actions' }, restart));
+      endingMedals(), endingActions(restart));
   }
 
   // Q104·L22: 파산 창의 계산 한 줄 — js/game.js nextDay 파산 판정과 같은 식: 빚 = 대장 미룬 주급(capBackPay) − 금고, 한도 = Game.bankruptLine()
@@ -3676,8 +3717,115 @@ const UI = (() => {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return true;
     } catch (e) { toast('파일을 만들지 못했습니다.'); }
   }
+  function pickJson(show) {
+    const input = el('input', { type: 'file', accept: '.json,application/json' });
+    const owner = modalOpen ? $('#modal .modal-body').firstElementChild : null;
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) return toast('파일이 너무 큽니다.');
+      let raw;
+      try { raw = await file.text(); } catch { return toast('파일을 읽지 못했습니다.'); }
+      if (!staleLock && owner === (modalOpen ? $('#modal .modal-body').firstElementChild : null)) show(raw);
+    };
+    input.click();
+  }
+
+  function downloadProgress(suffix = '') {
+    const raw = Game.exportSaveJson();
+    if (!raw) return toast('받을 진행이 없습니다.');
+    return saveFile(raw, 'pixel-guild-save-d' + Game.state.day + suffix + '.json');
+  }
+
+  function importDialog(title, details, actions, error) {
+    actions.append(el('button', { class: 'btn', text: '취소', onclick: closeModal }));
+    openModal(el('div', { class: 'file-dialog' }, el('h2', { text: title }), details, error, actions));
+  }
+
+  function previewSave(raw) {
+    const info = Game.rawSaveInfo(raw);
+    const before = el('input', { type: 'checkbox', checked: true });
+    const error = el('p', { class: 'bad', role: 'alert' });
+    const submit = armButton({ class: 'btn guard' }, '불러와서 덮어쓰기', '한 번 더 누르면 지금 진행이 바뀝니다', () => {
+      if (s && before.checked && !downloadProgress('-before-import')) return;
+      Battle.stop();
+      const res = Game.importSaveJson(raw);
+      if (!res.ok) {
+        error.textContent = res.reason;
+        return toast(res.reason);
+      }
+      try {
+        sessionStorage.setItem('pixel-guild-import-note', JSON.stringify({ day: res.day, guild: res.guild }));
+      } catch { /* The save is already committed. */ }
+      location.reload();
+    }, 'danger');
+    const s = Game.state;
+    importDialog('저장 파일 불러오기', [
+      el('dl', { class: 'file-compare' },
+        el('dt', { text: '불러올 파일' }), el('dd', { text: info?.day != null ? (info.guild || '길드') + ' · ' + info.day + '일차' : '알 수 없는 파일' }),
+        el('dt', { text: '지금 진행' }), el('dd', { text: s ? s.guildName + ' · ' + s.day + '일차' : '없음' })),
+      s && el('label', {}, before, ' 덮어쓰기 전에 지금 진행을 파일로 받기'),
+    ], el('div', { class: 'modal-actions wrap' }, submit), error);
+  }
+
+  function previewCodex(raw) {
+    const error = el('p', { class: 'bad', role: 'alert' });
+    const actions = el('div', { class: 'modal-actions wrap' });
+    const merge = el('input', { type: 'radio', name: 'book-mode', checked: true, onchange: switchMode });
+    const replace = el('input', { type: 'radio', name: 'book-mode', onchange: switchMode });
+    function apply(mode) {
+      const res = RunCodex.importJson(raw, { mode });
+      if (!res.ok) {
+        error.textContent = res.code === 'local'
+          ? '이 기기 도감을 읽지 못해 합치지 않았습니다. 먼저 ‘도감 받기’로 남겨 두고 덮어쓰기를 고르세요.' : res.reason;
+        return toast(error.textContent);
+      }
+      closeModal(); // renders the active tab again
+      toast('도감을 불러왔습니다 — 지난 판 ' + res.runs + ' · 훈장 ' + res.medals);
+    }
+    function switchMode() {
+      const submit = merge.checked
+        ? el('button', { class: 'btn primary', text: '합치기', onclick: () => apply('merge') })
+        : armButton({ class: 'btn guard' }, '덮어쓰기', '한 번 더 누르면 도감이 바뀝니다', () => apply('replace'), 'danger');
+      if (actions.firstChild) actions.firstChild.replaceWith(submit);
+      else actions.append(submit);
+    }
+    switchMode();
+    importDialog('도감 불러오기', [
+      el('label', {}, merge, ' 합치기 (권장)'),
+      el('p', { class: 'small muted', text: '지난 판은 최근 30판까지, 발견한 이름과 훈장은 모두 남습니다.' }),
+      el('label', {}, replace, ' 덮어쓰기'),
+      el('p', { class: 'small muted', text: '이 기기에만 있던 도감 기록은 사라집니다.' }),
+    ], actions, error);
+  }
+
+  function codexTools() {
+    return el('div', { class: 'file-tools' },
+      el('button', { class: 'btn small', text: '도감 받기', onclick: () => {
+        const now = new Date();
+        const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('');
+        const raw = RunCodex.exportJson({ preserveDamaged: true });
+        if (raw == null) return toast('이 기기 도감을 읽지 못했습니다.');
+        saveFile(raw, 'pixel-guild-codex-' + date + '.json');
+      } }),
+      el('button', { class: 'btn small', text: '도감 불러오기…', onclick: () => pickJson(previewCodex) }));
+  }
+
+  function saveFileRows() {
+    const blocked = Game.dayBusy || Game.dayBroken || Game.holdRaw != null || Game.tabStale || (Game.tabGuard && Game.tabChanged());
+    return el('section', {},
+      el('h3', { text: '저장 파일' }),
+      el('p', { class: 'small muted', text: '지금 진행과 여러 판에 걸친 도감은 따로 받습니다.' }),
+      el('div', { class: 'file-tools' },
+        el('button', { class: 'btn small', text: '저장 파일 받기', onclick: () => downloadProgress() }),
+        el('button', { class: 'btn small', text: '저장 파일 불러오기…', disabled: blocked,
+          title: blocked ? '지금은 현재 진행 상황을 덮어쓸 수 없습니다.' : null, onclick: () => pickJson(previewSave) })),
+      el('h3', { text: '회차 도감·훈장' }), codexTools());
+  }
+
   function backupRows() {
     const list = Game.saveBackups();
     if (!list.length) return null;
@@ -3933,6 +4081,7 @@ const UI = (() => {
       el('p', { id: 'battle-preview-help', class: 'small muted', text: battle ? '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 의뢰 결과를 정하는 방식은 바뀌지 않습니다.'
         : '이 설정은 귀환 때 전투 화면을 보여 줄지 여부만 정합니다. 예전 확률 판정에서는 결과가 먼저 정해지고, 전투 화면은 그 결과를 보여 주는 연출입니다.' }),
       typeof BGM !== 'undefined' ? BGM.menuRow(el) : null,   // 배경음악 켜기/끄기·음량·다음 곡 (js/bgm.js, 이 기기에만 기억)
+      saveFileRows(),
       backupRows(),   // Q68: 불러오지 못해 따로 둔 옛 저장 (있을 때만)
       UIEvil.darkTradeButton({ closeModal, render }),
       helpBlock(),
@@ -3942,7 +4091,7 @@ const UI = (() => {
   }
 
   return {
-    init, render, toast, tabs, setTab,
+    init, render, toast, tabs, setTab, codexTools,
     h: { el, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
     openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
