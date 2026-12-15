@@ -279,7 +279,7 @@ Object.assign(Game, {
       if (won && c.boss) this.updateLand(c.province,-5);
       return;
     }
-    if (!this.instantContract(c) || c.relief || c.nearHome || c.lm || c.capPity) return;
+    if (!this.localEventContract(c) || c.relief || c.nearHome || c.lm || c.capPity) return;
     const p = c.province;
     const danger = this.updateLand(p,won ? (c.follow ? -3 : -1) : 2);
     if (c.follow || danger) report.notes.push(PROVINCES[p].name+' · 위험도 '+danger+'/5');
@@ -334,13 +334,13 @@ Object.assign(Game, {
       if (a.danger && !(a.safe>=s.day) && s.day-a.last>=2) this.updateLand(p,1);
     }
     for (const c of s.contracts) {
-      if (c.expires===s.day-1 && this.instantContract(c) && !c.relief && !c.nearHome && !c.capPity && !c.lm)
+      if (c.expires===s.day-1 && this.localEventContract(c) && !c.relief && !c.nearHome && !c.capPity && !c.lm)
         this.updateLand(c.province,c.follow?2:1);
     }
     // 최근에 수복 의뢰를 받은 곳은 뒤로 보내 다른 지역에도 기회를 준다.
     const order = Object.entries(l.lands).sort(([,a],[,b])=>(a.offered||0)-(b.offered||0));
     for (const [p,a] of order) {
-      if (a.danger<4 || !this.provinceOpen(p) || s.contracts.some(c=>c.province===p && c.expires>=s.day && this.instantContract(c)) ||
+      if (a.danger<4 || !this.provinceOpen(p) || s.contracts.some(c=>c.province===p && c.expires>=s.day && this.localEventContract(c)) ||
           s.missions.some(m=>m.contract.province===p)) continue;
       const c = this.makeContract({type:'hunt',province:p,issuer:'locals'});
       a.offered = s.day;

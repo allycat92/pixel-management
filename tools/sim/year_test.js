@@ -427,13 +427,17 @@ for (const route of ['formal', 'leave', 'decline']) {
 }
 
 for (const mode of ['battle', 'roll']) {
-  for (const type of ['hunt', 'magic', 'explore']) {
+  for (const type of ['hunt', 'magic', 'explore', 'escort', 'defense']) {
     const { G, s, co } = start(mode);
     const c = G.makeContract({ type, province: 'frost', issuer: 'north', level: 1 });
     s.contracts.unshift(c);
     const offers = s.contracts.length, count = s.stats.completed + s.stats.failed;
     assert.equal(G.contractDays(c, units(G, co)), 0);
-    assert.equal(G.instantContract({ ...c, boss: 'boss' }), false);
+    assert.ok(G.monsterBoardCard(c));
+    assert.equal(G.yearDuration(c, 20), 0);
+    assert.equal(G.localEventContract(c), !['escort','defense'].includes(type));
+    for (const key of ['boss','story','capStory','campaign'])
+      assert.equal(G.instantContract({ ...c, [key]: true }), false);
     assert.equal(G.dispatch(c.id, units(G, co)), true);
     assert.equal(s.day, 1);
     assert.ok(!co.missionId && !s.missions.length);

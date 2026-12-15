@@ -697,7 +697,7 @@
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
         // D47: 「권장 n명」 풀이 「?」 — 「?」 가 「·」 대신 두 토막을 가르고, 칸이 좁으면 「권장 n명 ?」 뒤에서 접는다 (css .size-line)
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
-          el('span', { text: Game.instantContract(c) ? '즉시 귀환 · 0턴' : `기본 소요 ${Game.yearDuration(c, c.days)}년` })),
+          el('span', { text: Game.instantContract(c) ? '0년 · 즉시 귀환' : `기본 소요 ${Game.yearDuration(c, c.days)}년` })),
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
@@ -761,7 +761,7 @@
   // Q96: 파견 창의 실제 소요 — 카드의 「기본 소요」에 편성·세력 혜택·1일 하한을 더한 값과 귀환 날짜 (js/contract.js dispatch returnDay = day + contractDays)
   function tripText(c, us) {
     const d = Game.contractDays(c, us);
-    return d ? `총 소요 ${d}년 · ${Game.state.day + d}년차 귀환 예정` : '즉시 귀환 · 턴 소모 없음';
+    return d ? `총 소요 ${d}년 · ${Game.state.day + d}년차 귀환 예정` : '0년 · 즉시 귀환';
   }
   // 파견 창: 이 출격이 셀 영입 시험 (소요 days 일 — 고른 용병단의 Game.contractDays, 아직 없으면 카드의 c.days)
   // Q79: 시험 중인 대장마다 셈에 드는지 — 넓힌 시험 1(relaxOnly, 게시판 칩에서는 뺌)도 여기서는 「셈」으로 보인다. 안 들면 「셈 안 됨」과 짧은 까닭 (trialMissWhy)
@@ -956,7 +956,7 @@
     const groups = [
       ['특별', shown.filter((c) => c.campaign || c.story || c.boss || c.capStory)],
       ['세력 분쟁', shown.filter((c) => !c.campaign && !c.story && !c.boss && !c.capStory && c.cat !== 'monster')],
-      ['괴물·치안', shown.filter((c) => !c.campaign && !c.story && !c.boss && !c.capStory && c.cat === 'monster')],
+      ['괴물·치안', shown.filter((c) => Game.monsterBoardCard(c))],
     ];
     if (tf) {
       const C = CAPTAINS[tf], sp = Game.capTrialSpec(tf);

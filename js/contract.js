@@ -182,7 +182,7 @@ Object.assign(Game, {
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
-    if (this.yearTurns && s.day>=6 && issuer==='locals' && this.instantContract(c) && !opts.noDeadline) {
+    if (this.yearTurns && s.day>=6 && issuer==='locals' && this.localEventContract(c) && !opts.noDeadline) {
       const danger = this.localDanger(p);
       if (danger) {
         c.danger = danger;
@@ -739,7 +739,7 @@ Object.assign(Game, {
     board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
   },
   rivalEligible(c) {
-    return this.instantContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
+    return this.localEventContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
   },
   rivalOffer(c) {
     const b = this.state.rivalry;
@@ -773,7 +773,18 @@ Object.assign(Game, {
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
   },
 
+  monsterBoardCard(c) {
+    return c.cat === 'monster' && !c.campaign && !c.story && !c.boss && !c.capStory;
+  },
+
   instantContract(c) {
+    if (!this.yearTurns) return false;
+    if (c.operation) return c.operation.stage === 'recon';
+    return this.monsterBoardCard(c);
+  },
+
+  // 시간 변경과 무관하게 기존 지역 사건과 경쟁단 선점 대상은 유지한다.
+  localEventContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
     return ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
