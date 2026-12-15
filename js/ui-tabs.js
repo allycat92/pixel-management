@@ -80,7 +80,7 @@
       const list = units.filter((m) => m.status !== 'quest');
       UI.openModal(el('div', {},
         el('h2', { text: `「${c.name}」 부관 맡기기` }),
-        el('p', { class: 'muted small', text: '부관 키트(강화 기본기 · 특기)는 특별 용병과 세력 정예만 씁니다. 일반 대원은 대리 부관으로 서서 자기 키트로 싸웁니다. 같은 용병단 안이라 결속도는 떨어지지 않습니다.' }),
+        el('p', { class: 'muted small', text: '일반 단원은 먼저 대리 부관으로 싸울 수 있습니다. 5회 출격 후 단원 상세에서 정식 부관으로 임명하면 부관 키트를 씁니다. 같은 용병단 안이라 결속도는 떨어지지 않습니다.' }),
         list.length ? el('div', { class: 'list' }, list.map((m) => el('div', { class: 'row' }, mini(m.look),
           el('div', { class: 'grow' }, el('div', { text: `${m.name} Lv. ${m.level}` }),
             el('div', { class: 'small muted', text: `${Game.className(m)} · ${Game.hasAideKit(m) ? `부관 키트: ${Game.aideKitOf(m).map((b) => b.name).join(' · ')}${Game.aidePassiveOf(m) ? ` · ◇ ${Game.aidePassiveOf(m).name} (${Game.aidePassiveOf(m).role})` : ''}` : '대리 부관 (자기 키트)'}` })),
@@ -90,7 +90,7 @@
     };
     return el('div', { class: 'company-slots small pad' },
       aide ? el('span', { class: 'muted', text: `부관 ${aide.name} — ${Game.hasAideKit(aide) ? '부관 키트' : '대리 부관 (자기 키트)'} ` })
-        : el('span', { class: 'slot-empty', text: '부관 칸 비어 있음 — 특별 용병·정예는 부관 키트, 일반 대원은 대리 부관' }), ' ',
+        : el('span', { class: 'slot-empty', text: '부관 칸 비어 있음 · 일반 단원도 5회 출격 후 정식 임명 가능' }), ' ',
       el('button', { class: 'btn small', text: aide ? '부관 바꾸기' : '부관 맡기기', 'data-fkey': `aide-${c.id}`, disabled: busy || !units.length ? 'disabled' : null, onclick: pickAide }),
       aide ? el('button', { class: 'btn small guard', text: '대원 칸으로', disabled: busy || units.length >= Game.unitSlots() ? 'disabled' : null,
         title: units.length >= Game.unitSlots() ? '대원 칸이 가득 찼습니다' : '', onclick: () => Game.setAide(c.id, null) }) : null);

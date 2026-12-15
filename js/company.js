@@ -34,7 +34,7 @@ Object.assign(Game, {
   },
   isAide(m, c) { c = c || (m && m.companyId != null ? this.company(m.companyId) : null); return !!(c && m && this.aideOf(c) === m); },
   canAide(m) { return !!m && !this.isCaptain(m); },               // 누구나 부관 칸에 설 수 있다 (일반 대원은 대리 부관, Q2)
-  hasAideKit(m) { return !!m && !this.isCaptain(m) && (!!m.hcls || !!(m.elite && ELITE_AIDE[m.elite])); },   // 부관 키트는 특별 용병·정예만
+  hasAideKit(m) { return !!m && !this.isCaptain(m) && (!!m.officer || !!m.hcls || !!(m.elite && ELITE_AIDE[m.elite])); },   // 특별 용병·정예·정식 임명자
   // 대원 칸 (대장·부관 제외)
   unitsOf(c) { const a = this.aideOf(c); return this.members(c).filter((m) => !this.isCaptain(m) && m !== a); },
   // 이 단원이 이 용병단에 들어갈 자리 (slot: 'aide' | 'member', 없으면 빈 자리 아무 데나). 들어갈 수 없으면 이유, 있으면 null
@@ -163,7 +163,9 @@ Object.assign(Game, {
     const lead = this.leadOf(l), k = this.leadScale(l);
     const vsCal = lead.vsCalamity && contract && (this.isCalamity(contract.target) || contract.boss || contract.final) ? lead.vsCalamity : 0;
     const v = 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
-    return hc ? v * hc.mul : v;
+    const experience = this.commandExperience(l) + this.liaisonBonus(c, ms);
+    const advisor = this.yearTurns && this.state.alumni?.some(a => a.duty === '고문') ? 2 : 0;
+    return (hc ? v * hc.mul : v) * (1 + (experience + advisor) / 100);
   },
   // 영웅 개편 판의 2장 지휘 보조 (굴림): 2장 이상 영웅이 함께 출격하면 ×1.03, 그 영웅의 장기 의뢰면 +0.02. 대장 없는 출격 0.85 → 0.92 (오스윈 0.95).
   // 같은 용병단에 둘이면 큰 것 하나. 없으면 null

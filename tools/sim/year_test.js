@@ -308,4 +308,85 @@ for (const mode of ['battle', 'roll']) {
   assert.ok(G.load());
   assert.deepEqual(identity(G.state.mercs[0].look), u);
 }
-console.log('year_test: portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');
+// A regular member qualifies through actual service. Passing command does not
+// replace the character with a story captain or reset their class and portrait.
+for (const mode of ['battle','roll']) {
+  const { G, s, co } = start(mode);
+  const m = s.mercs[0], leader = G.leader(co);
+  assert.equal(G.advanceOfficer(m.id), false);
+  m.quests = 11;
+  assert.equal(G.advanceOfficer(m.id), true);
+  assert.equal(G.aideOf(co), m);
+  assert.equal(G.kitOf(m).sk.length, 2);
+  assert.equal(G.advanceOfficer(m.id, true), false);
+  const portrait = m.look.officer;
+  assert.ok(Number.isInteger(portrait));
+  G.addRel(m, leader, 60);
+  assert.equal(G.liaisonBonus(co, [leader,m]), 5);
+  assert.equal(G.liaisonBonus(co, [leader]), 0);
+  m.aideRuns = 4;
+  assert.ok(G.dispatch(s.rivalry.offer.id, units(G,co)));
+  assert.equal(m.aideRuns, 5);
+  assert.equal(leader.commandRuns, 1);
+  s.birthYears[leader.id] = s.day - 55;
+  assert.ok(G.retire(leader.id));
+  assert.equal(s.alumni.at(-1).duty, '고문');
+  assert.equal(m.inherited.mentor, leader.name);
+  assert.ok(G.advanceOfficer(m.id,true));
+  assert.equal(G.aideOf(co), null);
+  assert.equal(G.leader(co), m);
+  assert.equal(G.advanceOfficer(m.id,true), false);
+  assert.equal(G.leadOf(m).cls[leader.cls], 0.08);
+  assert.equal(G.className(m), '전사');
+  assert.equal(G.skillsOf(m).actives.length, 2);
+  const next = G.makeContract({type:'hunt',province:'frost',issuer:'north',level:1});
+  s.contracts.unshift(next);
+  assert.ok(G.dispatch(next.id, units(G,co)));
+  assert.equal(m.commandRuns, 1);
+  for (const [age,stage] of [[39,0],[40,1],[54,1],[55,2]]) {
+    s.day = s.birthYears[m.id] + age;
+    assert.equal(G.portraitStage(m.look), stage);
+  }
+  G.save();
+  assert.ok(G.load());
+  const successor = G.leader(G.ownCompanies()[0]);
+  assert.equal(successor.id, m.id);
+  assert.equal(successor.name, m.name);
+  assert.equal(successor.look.officer, portrait);
+  assert.ok(G.isCaptain(successor));
+  assert.equal(G.ageOf(successor),55);
+}
+{
+  const { G, s, co } = start();
+  const h = G.makeHero('kai'), leader = G.leader(co);
+  G.enlist(h);
+  G.assign(h.id, co.id, 'aide');
+  h.quests = 12;
+  h.aideRuns = 5;
+  assert.ok(G.advanceOfficer(h.id, true));
+  assert.equal(h.companyId, null);
+  assert.equal(G.leader(co), leader);
+  assert.ok(G.skillsOf(h).actives.length);
+  assert.equal(h.hero, 'kai');
+  s.day = s.birthYears[h.id] + 63;
+  assert.equal(G.serviceWear(h), 50);
+  assert.ok(G.retire(h.id));
+  assert.ok(s.heroes.kai.retired);
+  assert.ok(!s.recruits.includes(h));
+  assert.equal(s.alumni.at(-1).duty, '고문');
+}
+{
+  const { G,s } = start();
+  const m = s.mercs[0];
+  m.quests = 5;
+  assert.ok(G.advanceOfficer(m.id));
+  s.day = s.birthYears[m.id] + 35;
+  assert.ok(G.retire(m.id));
+  assert.equal(s.alumni.at(-1).duty, '전문 교관');
+  const novice = G.makeUnit('warrior',1), other = G.makeUnit('mage',1);
+  G.enlist(novice);
+  G.enlist(other);
+  assert.equal(G.apprenticeBonus(novice,'training'),30);
+  assert.equal(G.apprenticeBonus(other,'training'),0);
+}
+console.log('year_test: succession, officers, portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

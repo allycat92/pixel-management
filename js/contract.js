@@ -1045,6 +1045,10 @@ Object.assign(Game, {
     allMembers.forEach((m) => {
       const r = { id: m.id, name: m.name, cls: m.cls, look: m.look, exp: 0, levelUp: false, injury: 0, dead: false, company: m.companyId };
       m.missionId = null; m.status = 'idle'; m.quests++;
+      if (this.yearTurns) {
+        if (this.isCaptain(m)) m.commandRuns = (m.commandRuns || 0) + 1;
+        else if (this.isAide(m) && this.hasAideKit(m)) m.aideRuns = (m.aideRuns || 0) + 1;
+      }
       if (m.quests === 1 || m.quests % 10 === 0) this.careerEvent(m, m.quests + '번째 출격 · ' + c.title);
       if (won && m.hero) m.bond += HEROES[m.hero].faction && this.standing(HEROES[m.hero].faction) >= 45 ? 2 : 1;
       // 전투 모드: 실제로 쓰러진 단원만 다치거나(죽거나) 한다. 편성에 들지 못한 단원(옛 저장의 큰 용병단)은 서 있던 것으로 본다

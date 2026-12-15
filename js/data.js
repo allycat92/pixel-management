@@ -95,6 +95,18 @@ const SKIN_TONES = ['#f2c9a0', '#e0ac7e', '#c68a5c', '#8d5a3b', '#f5d6b8'];
 const HAIR_COLORS = ['#2b1d14', '#5a3720', '#a8642a', '#e3c565', '#c9c2b8', '#8c2f2f', '#3a3f6b'];
 
 // G63의 s/l은 머리 길이만 뜻한다. 초상과 전신 그림은 같은 얼굴 키를 쓴다.
+// 고유 인물의 합류 당시 연령. 이미 백발인 인물의 외형도 반영한다.
+const JOIN_AGE = {
+  admiral:45, arbalest:30, archmagus:58, bard:27, beastmaster:32, blademaster:28,
+  censer:26, crusader:31, demonhunter:55, dragonslayer:31, elfwarden:38, fieldmedic:28,
+  fixer:32, frostjarl:39, hedgemage:23, hexer:29, huntress:25, inquisitorlord:38,
+  ironwall:30, khan:37, lancer:26, liberator:39, lightbearer:27, mooncaller:26,
+  pilgrim:24, pirateking:34, purifier:32, rootkeeper:48, runesmith:43, saintknight:28,
+  shadowlord:41, shadowqueen:33, siegemaster:42, spellblade:28, tactician:29, titan:38,
+  veteran:56, warlord:44, windhunter:30,
+  astel:26, belok:25, esben:35, grom:36, haida:26, isaac:24, ivan:54, kai:24,
+  kardin:38, lyra:29, marisol:31, morga:34, ophil:23, oswin:52, pio:23, seraphine:26, torbi:28,
+};
 const UNIT_FACES = {
   warrior: { male: ['s_1', 's_2', 'l_1'], female: ['l_2'] },
   archer:  { male: ['s_2', 'l_1'], female: ['s_1', 'l_2'] },

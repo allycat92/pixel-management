@@ -1057,7 +1057,69 @@ const Game = {
     for (let i = 1; i < level; i++) this.levelUp(m, true, r);
     return m;
   },
-  isCaptain(m) { return m && m.role === 'captain'; },
+  // 직책과 원래 직업은 분리한다. 고유 대장의 이야기 키는 재사용하지 않는다.
+  isCaptain(m) { return !!m && (m.role === 'captain' || !!m.command); },
+  canAge(m) { return !!m && (this.isOrdinaryUnit(m) || !!m.cap || !!m.hcls || !!m.elite); },
+  officerKit(m) {
+    return ELITE_AIDE[m.elite || ({ warrior: 'crown', archer: 'elves', mage: 'north', cleric: 'church', rogue: 'marsh' })[m.cls]];
+  },
+  officerBlock(m, command) {
+    if (!this.yearTurns || !this.state.mercs.includes(m) || !this.canAge(m) || this.isCaptain(m)) return '승진 대상이 아닙니다.';
+    const c = this.company(m.companyId);
+    if (!c?.own || c.missionId || m.status !== 'idle') return '소속 용병단과 본인이 대기 중이어야 합니다.';
+    if (!command) {
+      if (this.hasAideKit(m)) return '이미 부관 자격이 있습니다.';
+      if (this.aideOf(c) && !this.isAide(m, c)) return '부관 자리를 먼저 비워 주세요.';
+      return m.quests >= 5 ? '' : '5회 출격 후 정식 부관 임명 가능';
+    }
+    if (!this.hasAideKit(m) || !this.isAide(m, c)) return '부관 자리에 배치하세요.';
+    if (m.quests < 12 || !(m.aideRuns >= 5)) return '총 12회 출격과 정식 부관 출격 5회 필요';
+    return '';
+  },
+  advanceOfficer(id, command = false) {
+    const s = this.state, m = s.mercs.find(x => x.id === id);
+    if (!m || this.officerBlock(m, command)) return false;
+    const c = this.company(m.companyId);
+    if (!command) {
+      m.officer = true;
+      c.aideId = id;
+      const used = s.mercs.filter(x => x.look.gender === m.look.gender && x.look.officer != null);
+      const counts = [0,1,2,3].map(i => used.filter(x => x.look.officer === i).length);
+      const options = [0,1,2,3].filter(i => counts[i] === Math.min(...counts));
+      m.look = { ...m.look, born: s.birthYears[m.id], officer: options[id % options.length] };
+    } else {
+      const leader = this.leader(c);
+      if (leader) this.learnCommand(m, leader);
+      c.aideId = null;
+      if (leader) m.companyId = null;
+      else c.leaderId = id;
+      m.command = true;
+    }
+    const text = !command ? '정식 부관 임명' : m.companyId == null ? '용병대장 승진 · 예비로 이동' : '용병대장 승진 · 지휘권 인수';
+    this.careerEvent(m, text);
+    this.log(m.name + ' · ' + text, 'good');
+    this.saveManagement();
+    return true;
+  },
+  learnCommand(m, leader) {
+    if (!m || !this.hasAideKit(m) || !m.aideRuns || m.inherited || this.rel(m, leader) < FRIEND_REL) return;
+    const lead = this.leadOf(leader);
+    // 세대마다 효과가 쌓이지 않도록 한 가지 지휘 분야만 물려준다.
+    const types = lead.types && Object.fromEntries(Object.entries(lead.types).map(([k,v]) => [k, v / 2]));
+    m.inherited = { name: leader.inherited?.name || lead.name, mentor: leader.name, cls: leader.cls,
+      types, injury: !types && lead.party?.injury != null ? (1 + lead.party.injury) / 2 : null,
+      specialist: !types && !lead.party?.injury && !lead.cls };
+    this.careerEvent(m, leader.name + '에게 지휘 계승 · ' + lead.name);
+  },
+  commandExperience(m) {
+    return this.yearTurns ? Math.min(10, Math.floor((m.commandRuns || 0) / 3)) : 0;
+  },
+  liaisonBonus(c, ms) {
+    if (!this.yearTurns) return 0;
+    const a = this.aideOf(c), l = this.leader(c);
+    if (!l || !a || !this.hasAideKit(a) || (ms && (!ms.includes(a) || !ms.includes(l)))) return 0;
+    return this.rel(l,a) >= 60 ? 5 : this.rel(l,a) >= FRIEND_REL ? 3 : 0;
+  },
 
   // 새 규칙 판(curve): L > from 이면 e(from) + slope × (L − from) — L20 위가 평평하다
   expToNext(m) {
@@ -1128,7 +1190,7 @@ const Game = {
   // 레벨 상한은 모두 여기서 (새 규칙 판은 lvT().caps — 최상급·대장 60, 영웅 15→25→40→60)
   levelCap(m) {
     const C = this.lvT().caps;
-    if (this.isCaptain(m)) return C ? C.captain : CAPTAIN_CAP;
+    if (m.role === 'captain') return C ? C.captain : CAPTAIN_CAP;
     if (m.hcls && this.heroPace()) return Math.max(HERO_PACE.caps[this.heroIdx(m)], m.joinLv || 0);
     if (m.hcls) return (C ? C.hero : HERO_CAPS)[this.heroCh(m)];
     return C ? C.unit[this.classTier(m)] : UNIT_TIERS[this.classTier(m)].cap;
@@ -1152,7 +1214,7 @@ const Game = {
   growthOf(m) {
     // v2 판: 대장·영웅은 굴리지 않는다 (unitGv — 성능에 맞춘 보장 값). capMul 은 측정용 손잡이 (기본 1 = 지금 수치 그대로)
     const cm = this.state && this.state.unitRule === 2 && typeof UNIT_RULES !== 'undefined' ? UNIT_RULES.capMul : 1;
-    if (this.isCaptain(m)) { const g = { ...CAPTAIN_CLASSES[m.cap].growth }; if (cm !== 1) Object.keys(g).forEach((k) => { g[k] *= cm; }); return g; }
+    if (m.role === 'captain') { const g = { ...CAPTAIN_CLASSES[m.cap].growth }; if (cm !== 1) Object.keys(g).forEach((k) => { g[k] *= cm; }); return g; }
     if (m.hcls) {
       // 특별 용병: 이야기를 진행할수록 성장률이 대장 수준으로 오른다
       const k = this.heroPace() ? HERO_PACE.growth[this.heroIdx(m)] : HERO_GROWTH[this.heroCh(m)], g = {};
@@ -1178,7 +1240,7 @@ const Game = {
     ['str', 'dex', 'int', 'hp'].forEach((k) => {
       const key = k === 'hp' ? 'maxHp' : k;
       let gain;
-      if (this.isCaptain(m)) {
+      if (m.role === 'captain') {
         // 대장: 성장률이 보장되고, 운이 좋으면 더 오른다
         gain = Math.floor(g[k]) + (r() < g[k] % 1 ? 1 : 0) + (r() < 0.15 ? 1 : 0);
       } else {
@@ -1192,14 +1254,14 @@ const Game = {
     if (!silent) {
       this.changeMorale(m, 5);
       const note = this.canPromote(m) ? ' 승급할 수 있습니다!' : this.canMaster(m) ? ' 최상급 직업으로 승급할 수 있습니다!'
-        : this.isCaptain(m) && m.level === CAPTAIN_AWAKEN ? ` 지휘가 무르익었습니다! (「${CAPTAIN_CLASSES[m.cap].lead.name}」 효과 ×1.5)` : '';
+        : m.role === 'captain' && m.level === CAPTAIN_AWAKEN ? ` 지휘가 무르익었습니다! (「${CAPTAIN_CLASSES[m.cap].lead.name}」 효과 ×1.5)` : '';
       this.log(`${m.name}${josa(m.name, '이', '가')} 레벨 ${m.level}${josa(String(m.level), '이', '가')} 되었습니다!${note}`, 'good');
     }
   },
 
   // ───────── 직업 / 전직 ─────────
   className(m) {
-    if (this.isCaptain(m)) return CAPTAIN_CLASSES[m.cap].name;
+    if (m.role === 'captain') return CAPTAIN_CLASSES[m.cap].name;
     if (m.hcls) return HERO_CLASSES[m.hcls].name;
     return m.master ? MASTER_CLASSES[m.master].name : m.adv ? ADV_CLASSES[m.adv].name : CLASSES[m.cls].name;
   },
@@ -1215,7 +1277,7 @@ const Game = {
   //  특별 용병: 고유 패시브 (장을 마칠 때마다 25%씩 강해진다)
   //  대장: 없음 (지휘는 용병단 단위로 따로 계산)
   classChain(m) {
-    if (this.isCaptain(m)) return [];
+    if (m.role === 'captain') return [];
     if (m.hcls) {
       const H = HERO_CLASSES[m.hcls];
       const out = [{ key: `hero:${m.hcls}`, name: H.name, skill: H.skill, fx: H.fx, scale: 1 + this.heroCh(m) * 0.25 }];
@@ -1234,17 +1296,17 @@ const Game = {
   // 대원(정예·대리 부관 포함) 상급 p + 최상급 p (누적, Q8). 대원 칸의 특별 용병은 패시브 없음 (지금 acts·fx 만)
   kitOf(m, c) {
     // 궁극기 (P3, §3): 대장만 — { key: 대장 키, pow: Lv20 각성 ×ULT_TUNE.awaken (Q6) }. 엔진은 CAPTAIN_ULT[key] 의 수를 읽는다
-    if (this.isCaptain(m)) {
+    if (m.role === 'captain') {
       const C = CAPTAIN_CLASSES[m.cap];
       return { sk: C.acts, aide: false, kit: false, p: C.lead.p ? [C.lead.p] : [], ult: C.ult ? { key: m.cap, pow: m.level >= CAPTAIN_AWAKEN ? ULT_TUNE.awaken : 1 } : null };
     }
-    const aide = this.isAide(m, c), kit = aide && this.hasAideKit(m);
+    const aide = this.isAide(m, c), kit = !!m.command || (aide && this.hasAideKit(m));
     if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: this.heroActs(m, kit), aide, kit, p: [...(kit && H.p ? [H.p] : []), ...this.heroPassives(m)] }; }
     const b = this.currentClass(m).b;
     const p = this.memberPassives(m);
     // 정예의 부관 패시브는 앞에 둔다: 노림(prefer)은 뒤의 것이 이기므로, 대원이 전직으로 고른 노림(예: 천공 사수 큰 적)이 세력 기본 노림을 대신한다
-    if (kit && ELITE_AIDE[m.elite].p) p.unshift(ELITE_AIDE[m.elite].p);
-    return { sk: kit ? [eliteAideBasic(b), ELITE_AIDE[m.elite].special] : [b], aide, kit, p };
+    if (kit && this.officerKit(m).p) p.unshift(this.officerKit(m).p);
+    return { sk: kit ? [eliteAideBasic(b), this.officerKit(m).special] : [b], aide, kit, p };
   },
   // 영웅 풀 고르기 (주인 12-05 「이상한 등장조건 붙이지 말고 등장 타이밍에 완전히 랜덤」): 등장 시점은 등급 E·D·C·B·A 하나씩(5번),
   // 4명이면 D 나 B 시점 하나를 빼고, 6명이면 C 나 B 에 한 번 더 (4/5/6 = 25/50/25%). 시점마다 17명 가운데 아무나 하나 (겹치지 않게만) —
@@ -1293,12 +1355,12 @@ const Game = {
   aideKitOf(m) {
     if (!this.hasAideKit(m)) return null;
     if (m.hcls) return this.heroActs(m, true);
-    return [eliteAideBasic(this.currentClass(m).b), ELITE_AIDE[m.elite].special];
+    return [eliteAideBasic(this.currentClass(m).b), this.officerKit(m).special];
   },
   // 부관 칸에 서면 더해지는 전투 패시브 (미리 보기). 없으면 null
   aidePassiveOf(m) {
     if (!this.hasAideKit(m)) return null;
-    return (m.hcls ? HERO_CLASSES[m.hcls].p : ELITE_AIDE[m.elite].p) || null;
+    return (m.hcls ? HERO_CLASSES[m.hcls].p : this.officerKit(m).p) || null;
   },
   // 화면에 보여줄 스킬: 액티브(전투 + 의뢰 효과)와 패시브. 부관 칸이면 부관 키트(aide: true), 아니면 부관 키트 미리 보기(aideKit)를 덧붙인다
   skillsOf(m) {
@@ -1306,7 +1368,7 @@ const Game = {
     const kit = this.kitOf(m);
     if (kit.kit) {
       out.actives = kit.sk.map((b, i) => ({ name: b.name, battle: describeBattle(b), mission: i === 0 && !m.hcls ? out.actives[0].mission : undefined }));
-      out.aide = true;
+      out.aide = kit.aide;
     } else {
       const ak = this.aideKitOf(m);
       if (ak) out.aideKit = ak.map((b) => ({ name: b.name, battle: describeBattle(b) }));
@@ -1315,7 +1377,7 @@ const Game = {
       if (kit.aide) out.standIn = true;
     }
     // 전투 패시브 (P2): 대장 lead.p · 대원 전직 패시브 · 부관 키트 패시브 — 화면에 「◇ 이름: 효과 [역할]」
-    const ep = m.elite && kit.kit ? ELITE_AIDE[m.elite].p : null, ownPrefer = (kit.p || []).some((p) => p !== ep && p.prefer);
+    const ep = (m.elite || m.officer) && kit.kit ? this.officerKit(m).p : null, ownPrefer = (kit.p || []).some((p) => p !== ep && p.prefer);
     out.passives = (kit.p || []).map((p) => {
       const line = { ...passiveLine(p), aide: (m.hcls && kit.kit) || p === ep };
       if (p === ep && p.prefer && ownPrefer) line.desc += ' (노리는 적은 전직 패시브를 따른다)';
@@ -1325,7 +1387,7 @@ const Game = {
   },
   skillsBase(m) {
     const battle = this.battleMode();
-    if (this.isCaptain(m)) {
+    if (m.role === 'captain') {
       const C = CAPTAIN_CLASSES[m.cap], k = this.leadScale(m);
       return { actives: C.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
         passive: { name: C.lead.name, desc: `지휘: ${describeLead(C.lead, battle)}${k > 1 ? ' (×1.5)' : ` — Lv.${CAPTAIN_AWAKEN}부터 ×1.5`}`, lead: true },
@@ -1341,12 +1403,12 @@ const Game = {
   },
   // 전투에서 쓰는 액티브 스킬 [기본기, 특기?] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
   battleSkillsOf(m, c) { return this.kitOf(m, c).sk; },
-  canPromote(m) { return !this.isCaptain(m) && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
-  canMaster(m) { return !this.isCaptain(m) && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
+  canPromote(m) { return m.role !== 'captain' && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
+  canMaster(m) { return m.role !== 'captain' && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
   promote(mercId, key) {
     const s = this.state;
     const m = s.mercs.find((x) => x.id === mercId);
-    const opt = m && !this.isCaptain(m) && PROMOTIONS[m.cls].find((p) => p.key === key);
+    const opt = m && m.role !== 'captain' && PROMOTIONS[m.cls].find((p) => p.key === key);
     if (!m || !opt || !this.canPromote(m) || m.status === 'quest') return;
     const cost = this.promoteCost(1);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
@@ -1387,7 +1449,15 @@ const Game = {
   },
 
   // 대장의 지휘: 레벨 20부터 1.5배
-  leadOf(m) { return this.isCaptain(m) ? CAPTAIN_CLASSES[m.cap].lead : null; },
+  leadOf(m) {
+    if (m?.command) {
+      const mentor = m.inherited;
+      return { name: mentor ? '계승 · ' + mentor.name : '현장 지휘', power: mentor?.specialist ? 0.07 : 0.05,
+        types: mentor?.types, party: mentor?.injury ? { injury: mentor.injury } : undefined,
+        cls: { [mentor?.cls || m.cls]: mentor ? 0.08 : 0.04 } };
+    }
+    return this.isCaptain(m) ? CAPTAIN_CLASSES[m.cap].lead : null;
+  },
   leadScale(m) { return m.level >= CAPTAIN_AWAKEN ? 1.5 : 1; },
 
   // ───────── 컨디션: 피로 / 사기 / 관계 ─────────
@@ -1580,20 +1650,28 @@ const Game = {
     const r = Stats.mix(seed, 0x616765) >>> 0;
     return level > 1 ? 24 + r % 9 : 18 + r % 6;
   },
+  portraitStage(look) {
+    if (!this.yearTurns || look?.born == null) return 0;
+    const age = this.state.day - look.born;
+    return age >= 55 ? 2 : age >= 40 && !look.hcls ? 1 : 0;
+  },
+  joinAge(m) { return JOIN_AGE[m.cap || m.hero] ?? this.startingAge(m.id, m.level); },
   ageOf(m) {
-    if (!this.yearTurns || !this.isOrdinaryUnit(m)) return null;
-    return this.state.day - (this.state.birthYears?.[m.id] ?? this.state.day - this.startingAge(m.id, m.level));
+    if (!this.yearTurns || !this.canAge(m)) return null;
+    const birth = this.state.birthYears?.[m.id] ?? m.look?.born;
+    return birth == null ? this.joinAge(m) : this.state.day - birth;
   },
   restoreBirthYears(s) {
     s.birthYears ??= {};
-    for (const m of s.mercs) if (this.isOrdinaryUnit(m)) {
-      s.birthYears[m.id] ??= (s.enlisted?.[m.id] ?? s.day) - this.startingAge(m.id, m.level);
+    for (const m of s.mercs) if (this.canAge(m)) {
+      s.birthYears[m.id] ??= m.look?.born ?? (s.enlisted?.[m.id] ?? s.day) - this.joinAge(m);
+      if (m.look && (m.hero || m.cap || m.officer)) m.look.born = s.birthYears[m.id];
     }
     for (const p of s.scout?.list || []) p.birthYear ??= s.day - this.startingAge(p.seed, p.level);
   },
   // 성장 원본과 장비는 보존하고 계산할 때만 적용한다.
   serviceWear(m) {
-    if (!this.isOrdinaryUnit(m)) return 0;
+    if (!(this.yearTurns ? this.canAge(m) : this.isOrdinaryUnit(m))) return 0;
     if (!this.yearTurns) return Math.min(25, Math.max(0, (m.quests || 0) - 30));
     const age = this.ageOf(m);
     return Math.min(50, Math.max(0, age - 35) + Math.max(0, age - 40));
@@ -1770,19 +1848,21 @@ const Game = {
     if (this.yearTurns && this.state.accounts && this.isOrdinaryUnit(m)) this.assignUnitFace(m.name, m.look, m.id);
     this.state.mercs.push(m);
     if (this.state.accounts) this.state.accounts.joined++;
-    if (this.yearTurns && this.isOrdinaryUnit(m)) {
+    if (this.yearTurns && this.canAge(m)) {
       const s = this.state;
       (s.enlisted ??= {})[m.id] = s.day;
-      (s.birthYears ??= {})[m.id] = birthYear ?? s.day - this.startingAge(m.id, m.level);
+      (s.birthYears ??= {})[m.id] = birthYear ?? m.look?.born ?? s.day - this.joinAge(m);
+      if (m.look && (m.cap || m.hero)) m.look.born = s.birthYears[m.id];
     }
     const tutors = this.retiredTutors();
-    if (tutors.length && this.isOrdinaryUnit(m)) {
-      const pct = tutors.length * 20, until = this.state.day + (this.yearTurns ? 3 : 27);
+    const teachers = (this.state.alumni || []).filter(a => a.duty === '전문 교관' && a.cls === m.cls).slice(-1);
+    if ((tutors.length || teachers.length) && this.isOrdinaryUnit(m)) {
+      const pct = tutors.length * 20 + teachers.length * 30, until = this.state.day + (this.yearTurns ? 3 : 27);
       (this.state.apprentices ??= {})[m.id] = { pct, until };
     }
     this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
     const grant = this.state.apprentices?.[m.id];
-    if (grant) this.careerEvent(m, '은퇴 사범 ' + tutors.map(a => a.name).join('·') + '의 지도 · 경험치 +' + grant.pct + '%');
+    if (grant) this.careerEvent(m, '은퇴 지도진 ' + tutors.concat(teachers).map(a => a.name).join('·') + '의 지도 · 경험치 +' + grant.pct + '%');
   },
 
   careerOf(m) {
@@ -1800,18 +1880,21 @@ const Game = {
     s.careers[m.id] = list;
   },
 
+  retiredDuty(m) {
+    return this.isCaptain(m) ? '고문' : m.officer || m.hero || m.elite ? '전문 교관' : '사범';
+  },
   archiveCareer(m, end) {
     const s = this.state;
     if (!Array.isArray(s.alumni)) s.alumni = [];
     if (s.accounts) s.accounts[end === '은퇴' ? 'retired' : 'fallen'].push(m.name);
     s.alumni.push({ name: m.name, job: this.className(m), level: m.level, quests: m.quests,
-      age: this.ageOf(m), day: s.day, end, career: this.careerOf(m).slice() });
+      age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
   // 은퇴 사범은 시설 직원과 별개다. 입단 당시의 지도 조건을 고정한다.
   retiredTutors() {
     const list = this.state.alumni;
-    return Array.isArray(list) ? list.filter(a => a.end === '은퇴').slice(-3) : [];
+    return Array.isArray(list) ? list.filter(a => a.end === '은퇴' && (!a.duty || a.duty === '사범')).slice(-3) : [];
   },
 
   apprenticeBonus(m, src) {
@@ -1821,7 +1904,8 @@ const Game = {
   },
 
   retirementBlock(m) {
-    if (!this.isOrdinaryUnit(m)) return '일반 단원만 은퇴할 수 있습니다.';
+    if (!(this.yearTurns ? this.canAge(m) : this.isOrdinaryUnit(m))) return '은퇴 대상이 아닙니다.';
+    if (this.yearTurns && m.owed) return '미지급 급여 정산 후 은퇴할 수 있습니다.';
     if (m.status === 'quest' || m.missionId != null) return '귀환 후 은퇴할 수 있습니다.';
     if (this.yearTurns ? this.ageOf(m) < 35 : !(m.quests >= 10)) return this.yearTurns ? '35세부터 자율 은퇴할 수 있습니다.' : '의뢰 10회 출격 후 은퇴할 수 있습니다.';
     if (this.state.mercs.length <= Stats.KN.GUILD_FLOOR) return '은퇴 후 길드에 최소 ' + Stats.KN.GUILD_FLOOR + '명이 남아야 합니다.';
@@ -1831,9 +1915,16 @@ const Game = {
   retire(id) {
     const m = this.state.mercs.find((x) => x.id === id);
     if (!m || this.retirementBlock(m)) return false;
-    this.careerEvent(m, '명예 은퇴 · 후배 지도');
+    const s = this.state, c = this.company(m.companyId);
+    if (c && this.isCaptain(m)) this.learnCommand(this.aideOf(c), m);
+    if (m.hero) {
+      s.heroes[m.hero].retired = true;
+      s.heroes[m.hero].hired = false;
+      s.contracts = s.contracts.filter(x => x.story?.hero !== m.hero);
+    }
+    this.careerEvent(m, '명예 은퇴 · ' + this.retiredDuty(m));
     this.archiveCareer(m, '은퇴');
-    this.removeMerc(m, '명예롭게 은퇴하고 사범이 되었습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
+    this.removeMerc(m, '명예롭게 은퇴해 ' + this.retiredDuty(m) + ' 역할을 맡았습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
     this.saveManagement();
     return true;
   },
@@ -1844,13 +1935,13 @@ const Game = {
     if (s.birthYears) delete s.birthYears[m.id];
     if (s.enlisted) delete s.enlisted[m.id];
     if (s.apprentices) delete s.apprentices[m.id];
-    if (s.careers && (!m.hero || s.heroes[m.hero].dead)) delete s.careers[m.id];
+    if (s.careers && (!m.hero || s.heroes[m.hero].dead || s.heroes[m.hero].retired)) delete s.careers[m.id];
     this.returnEquipment(m);
     this.leaveCompany(m, cohesionLoss);
     s.mercs = s.mercs.filter((x) => x.id !== m.id);
     // D59: 단원이던 대장이 떠남 — cs.mem (합류 이력). 봉인의 속삭임 부장·「영입」으로 다시 들이지 않는다 (js/captains.js capWasMember)
     if (this.isCaptain(m) && s.captains && s.captains[m.cap]) { s.captains[m.cap].status = 'lost'; s.captains[m.cap].mem = 1; }
-    if (m.hero && !s.heroes[m.hero].dead) {
+    if (m.hero && !s.heroes[m.hero].dead && !s.heroes[m.hero].retired) {
       s.heroes[m.hero].hired = false;
       m.status = 'idle'; m.injury = 0; m.morale = 55; m.companyId = null;
       s.recruits.unshift(m);

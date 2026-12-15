@@ -319,6 +319,13 @@ const UI = (() => {
   const shadowPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('portraits') === 'shadow';
   function shadowPortrait(look, cls) {
     if (!shadowPreview || !Number.isInteger(look?.uniform) || look.cap || look.hcls) return null;
+    if (look.officer != null) {
+      const node = el('span', { class: cls + ' merc-art shadow-portrait officer-art', 'aria-hidden': 'true' });
+      const sheet = look.gender === 'female' ? 'female' : 'male';
+      node.style.backgroundImage = 'url("art/concepts/shadow-roster/' + sheet + '.png")';
+      node.style.backgroundPosition = (look.officer * 100 / 3) + '% ' + (Game.portraitStage(look) * 50) + '%';
+      return node;
+    }
     const branches = PROMOTIONS[look.cls];
     if (!branches) return null;
     const branch = branches.findIndex(x => x.key === look.adv);
@@ -340,7 +347,59 @@ const UI = (() => {
   const bigFace = (look, cls, scale) => (BIG_STANDEE ? standeeFace(look, `${cls} big-standee`, 80, scale) : mercFace(look, cls, scale));
   const portrait = (look, scale = 3) => bigFace(look, 'portrait', scale);
   // 일러스트가 있으면 일러스트, 없으면 도트 초상화
-  const artPortrait = (artId, look, cls = 'portrait', scale = 3) => (BIG_STANDEE ? null : Art.img(artId, `${cls} art-portrait`)) || bigFace(look, cls, scale);
+  // 인물별 원본 머리·수염 색상만 선택한다. 장비와 피부에 가까운 색은 제외한다.
+  const hairPalette = {
+    admiral:[0xc4ab9c,0xa0877b,0x795c4f], arbalest:[0x616979,0x5a5f6d], archmagus:[0xf8e9ea,0x5b4c60],
+    bard:[0x953a36,0x883535], beastmaster:[0x473030,0x412e2f], blademaster:[0x492e2a,0x432c2a],
+    censer:[0x5f3825,0x3c2420], crusader:[0x654441], demonhunter:[0xc5a896,0xd3b9a8],
+    dragonslayer:[0xe8b460,0xc49356], elfwarden:[0xc7b0a4,0xc9b4a7], fieldmedic:[0x3f2c2f,0x4a3131],
+    fixer:[0x433033], frostjarl:[0xe8b367,0xbb8856], hedgemage:[0xba8454,0xe0ad68],
+    hexer:[0x582847], huntress:[0x9f512a,0x89482d], inquisitorlord:[0xeeb36a],
+    ironwall:[0xa8522a,0x984827], khan:[0x4d302c,0x442c2a], lancer:[0x452f32],
+    liberator:[0x3c2829], lightbearer:[0xb57e4c,0xe9ae58], mooncaller:[0x3a3d5f,0x3c3f60],
+    pilgrim:[0xac7c54,0xebb863], pirateking:[0x8c313b], purifier:[0x8b242f,0x6a1928],
+    rootkeeper:[0xbba595,0xa68a77], runesmith:[0xae6131,0x81492f], saintknight:[0xa77544,0xf0b966],
+    shadowlord:[0x492f2e], shadowqueen:[0x472b48,0x442a46], siegemaster:[0x644334,0x754c38],
+    spellblade:[0xccb0a1,0x8f7069], tactician:[0x494374], titan:[0x754438,0x7c483a],
+    veteran:[0xdec6b3,0xac9587], warlord:[0x7e3736,0x682d30], windhunter:[0x402b29,0x3a2726],
+    astel:[0xbfa597,0xc3a799], belok:[0x2c2439], esben:[0xe4ccb5,0xd5c3b3],
+    grom:[0x4b3431,0x472e2f], haida:[0x523230,0x4e322f], isaac:[0x4b3632,0x4d3832],
+    ivan:[0xe1d0bb], kai:[0xe5b469,0xd29e62], kardin:[0x6c6f76,0x4a4b53],
+    lyra:[0x92383e], marisol:[0x4b2d2e,0x422a2c], morga:[0x68465c,0x634158],
+    ophil:[0x983337,0x923033], oswin:[0x968382], pio:[0xd8954c],
+    seraphine:[0xd6a16a,0xc59267], torbi:[0xe1dacd,0x9b8a7d],
+  };
+  function veteranPortrait(img, key, stage) {
+    const colors = hairPalette[key];
+    if (!img || !colors || !stage) return img;
+    const paint = () => {
+      if (!img.parentNode) return;
+      const c = el('canvas', { class: img.className, width: 128, height: 128, 'aria-hidden': 'true' });
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 128, 128);
+      let frame;
+      try { frame = ctx.getImageData(0, 0, 128, 128); } catch { return; }
+      const pixels = frame.data;
+      const tones = colors.map(rgb => [rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
+      for (let y = 0; y < 80; y++) for (let x = 0; x < 128; x++) {
+        const i = (y * 128 + x) * 4;
+        if (!pixels[i+3] || !tones.some(([r,g,b]) => Math.abs(r-pixels[i]) + Math.abs(g-pixels[i+1]) + Math.abs(b-pixels[i+2]) < 25)) continue;
+        const silver = Math.min(240, 88 + (pixels[i] + pixels[i+1] + pixels[i+2]) / 4);
+        const amount = (stage === 1 ? 0.36 : 0.88) * (y > 60 ? (80 - y) / 20 : 1);
+        for (let j = 0; j < 3; j++) pixels[i+j] += (silver - pixels[i+j]) * amount;
+      }
+      ctx.putImageData(frame, 0, 0);
+      img.replaceWith(c);
+    };
+    if (img.complete && img.naturalWidth) queueMicrotask(paint);
+    else img.addEventListener('load', paint, { once: true });
+    return img;
+  }
+  function artPortrait(artId, look, cls = 'portrait', scale = 3) {
+    const img = BIG_STANDEE ? null : Art.img(artId, cls + ' art-portrait');
+    if (!img) return bigFace(look, cls, scale);
+    return veteranPortrait(img, artId.split('/').pop(), Game.portraitStage(look));
+  }
   // 이벤트 그림 (없으면 null)
   const eventArt = (key) => Art.img(Art.idOf.event(key), 'event-art');
   // 그림이 따로 오는 세계 2 엔딩 (G76): event/end_<key>. 구원·암흑시대는 옛 그림 event/savior·darkness 를 쓴다
@@ -588,7 +647,7 @@ const UI = (() => {
 
   function leadBox(m) {
     if (!Game.isCaptain(m)) return null;
-    return el('div', { class: 'lead-box small' }, el('div', { class: 'muted', text: CAPTAIN_CLASSES[m.cap].desc }));
+    return el('div', { class: 'lead-box small' }, el('div', { class: 'muted', text: m.command ? describeLead(Game.leadOf(m), Game.battleMode()) + ' (Lv.20부터 ×1.5)' : CAPTAIN_CLASSES[m.cap].desc }));
   }
 
   // 전투 판정 모드의 화면 눈금 (js/battle.js SHOW_K). 표시 전용
@@ -915,7 +974,7 @@ const UI = (() => {
   // ───────── 단원 상세 ─────────
   function careerBook(m, archived = false) {
     const events = archived ? (Array.isArray(m.career) ? m.career : []) : Game.careerOf(m);
-    const title = archived ? m.day + '일차 · ' + m.end + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
+    const title = archived ? m.day + '일차 · ' + m.end + (m.duty ? ' · ' + m.duty : '') + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
     return el('details', { class: 'career-book' },
       el('summary', { text: title + ' · 출격 ' + m.quests + '회' }),
       events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + '일차' }), ' ' + e.text)))
@@ -967,6 +1026,29 @@ const UI = (() => {
         ...a.bonds.map(text => el('div', { class: 'small', text }))) : null);
   }
 
+  function officerPanel(m) {
+    if (!Game.yearTurns || !Game.canAge(m)) return null;
+    const captain = Game.isCaptain(m), qualified = Game.hasAideKit(m), c = Game.company(m.companyId);
+    const block = Game.officerBlock(m, qualified);
+    const reserve = qualified && c && Game.leader(c);
+    const action = qualified ? '대장 승진' : '정식 부관 임명';
+    const duty = Game.retiredDuty(m);
+    const benefit = duty === '고문' ? '대장이 출격한 모든 용병단 전력 +2% (중복 없음)'
+      : duty === '전문 교관' ? CLASSES[m.cls].name + ' 계열 신입 경험치 +30% (4년, 중복 없음)' : '신입 경험치 +20% (4년, 최근 3명)';
+    return el('section', { class: 'career-book officer-panel' },
+      el('strong', { text: captain ? '용병대장' : qualified ? '정식 부관 자격' : '부관 후보' }),
+      el('div', { class: 'small', text: captain ? '지휘 출격 ' + (m.commandRuns || 0) + '회 · 3회마다 전력 +1% (현재 +' + Game.commandExperience(m) + '%, 최대 10%)'
+        : '출격 ' + m.quests + '회 · 정식 부관 출격 ' + (m.aideRuns || 0) + '회' }),
+      m.inherited ? el('div', { class: 'small good', text: m.inherited.mentor + '에게 계승 · ' + m.inherited.name + ' · ' + CLASSES[m.inherited.cls].name + ' 계열 지휘 강화' }) : null,
+      c && (captain || Game.isAide(m)) ? el('div', { class: 'small muted', text: '대장과 정식 부관 동반 시 전우 +3%, 맹우 +5% · 현재 +' + Game.liaisonBonus(c) + '%' }) : null,
+      !captain ? el('button', { class: 'btn small guard', disabled: block ? 'disabled' : null, text: action,
+        onclick: () => confirmBox(m.name + ' · ' + action + '을 진행할까요? ' +
+          (!qualified ? '기존 직업을 유지하고 부관 자리에 배치됩니다.' : reserve ? '기존 대장은 남고 새 대장은 예비로 이동합니다. 빈 대장 자리에 배치하세요.' : '현재 용병단의 지휘권을 맡습니다.'),
+          () => { if (Game.advanceOfficer(m.id, qualified)) openMerc(m.id); }) }) : null,
+      !captain && block ? el('span', { class: 'small muted', text: ' ' + block }) : null,
+      el('p', { class: 'small muted', text: '은퇴 후 ' + duty + ' · ' + benefit }));
+  }
+
   function openMerc(mercId) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -987,25 +1069,26 @@ const UI = (() => {
     if (m.status !== 'quest') {
       // Q86: 승급·직업 계통은 창만 여는 단추지만 .guard — 414 에서 아래 줄 「해고」 옆 빈 자리 탭이 위 단추로 보정되어 엉뚱한 창이 열렸다
       if (Game.canPromote(m) || Game.canMaster(m)) actions.push(el('button', { class: 'btn small primary guard', text: Game.canMaster(m) ? '최상급 승급' : '승급', onclick: () => openPromote(m.id) }));
-      else if (!Game.isCaptain(m) && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
+      else if (m.role !== 'captain' && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '장비', onclick: () => openEquip(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '이동', onclick: () => openTransfer(m.id) }));
-      if (Game.isOrdinaryUnit(m) && !Game.retirementBlock(m)) {
+      if (!Game.retirementBlock(m)) {
         actions.push(el('button', { class: 'btn small guard', text: '명예 은퇴',
-          onclick: () => confirmBox(m.name + '의 현역 생활을 마칠까요? 다시 영입할 수 없습니다. 은퇴 사범이 되어 새 일반 단원의 성장에 기여합니다. 결속도는 유지됩니다. 장비는 창고로 돌아가고 일대기는 명부에 남습니다.', () => Game.retire(m.id)) }));
+          onclick: () => confirmBox(m.name + '의 현역 생활을 마칠까요? 다시 영입할 수 없습니다. ' + (m.hero ? '남은 개인 의뢰도 종료됩니다. ' : '') + '은퇴 후 ' + Game.retiredDuty(m) + ' 역할을 맡습니다. 결속도는 유지됩니다. 장비는 창고로 돌아가고 일대기는 명부에 남습니다.', () => Game.retire(m.id)) }));
       }
       actions.push(el('button', { class: 'btn small danger guard', text: '해고',
         onclick: () => confirmBox(Game.isCaptain(m) ? `용병대장 ${m.name}${josa(m.name, '을', '를')} 내보낼까요? 대장은 단 한 명뿐인 인물이라 다시는 영입할 수 없습니다.`
           : `${m.name}${josa(m.name, '을', '를')} 해고할까요? 장착한 장비는 창고로 돌아옵니다.`, () => Game.dismiss(m.id)) }));
     }
     openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions, traitFx: true }),
-      Game.isOrdinaryUnit(m) ? el('p', { class: 'small ' + (Game.serviceWear(m) ? 'warn' : 'muted'),
+      Game.ageOf(m) != null ? el('p', { class: 'small ' + (Game.serviceWear(m) ? 'warn' : 'muted'),
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '36세부터 힘·민첩·지력·체력이 매년 1%p, 41세부터 매년 2%p씩 감소합니다(63세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
-      Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 사범 지도 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
+      Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 지도진 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
+      officerPanel(m),
       bondBook(m),
       careerBook(m),
-      Game.isOrdinaryUnit(m) && Game.retirementBlock(m)
+      Game.ageOf(m) != null && Game.retirementBlock(m)
         ? el('p', { class: 'small muted', text: Game.retirementBlock(m) }) : null,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
   }
@@ -1963,7 +2046,7 @@ const UI = (() => {
           : el('div', {},
             // L11: 실제로 쌓인 경험치 (특성 배율·상한 반영). 상한에 막혀 버려진 몫이 있으면 「(상한)」
             el('div', { class: 'small', title: m.expCap != null ? expCapTip(m) : null, text: `경험치 +${m.exp}${m.expCap != null ? ' (상한)' : ''}` }),
-            m.tuition ? el('div', { class: 'good small', text: '은퇴 사범 지도 · 경험치 +' + m.tuition + '%' }) : null,
+            m.tuition ? el('div', { class: 'good small', text: '은퇴 지도진 · 경험치 +' + m.tuition + '%' }) : null,
             m.cu ? el('div', { class: 'good small', title: '길드 기대 레벨보다 낮은 단원은 경험치를 더 받습니다', text: `경험치 ×${m.cu} (선배들의 지도)` }) : null,
             m.levelUp ? el('div', { class: 'good small', text: '레벨 상승!' }) : null,
             // 전투 모드: 전투에서 실제로 쓰러진 단원만 표시한다 (부상은 쓰러졌거나 크게 다친 단원에게만 생긴다)
@@ -4089,7 +4172,7 @@ const UI = (() => {
     control: () => `영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」·「+20」은 이겼을 때의 기본 효과입니다. 「−」는 그때 그 영지가 대상 세력의 땅일 때, 「+」는 의뢰주 세력의 땅일 때만 듭니다. 이미 높으면 덜 오르고(최대 100), 세력·명소에 따라 덜 깎이기도 합니다. 작전 후원 카드의 숫자는 이를 넣어 지금 장악도로 셈한 값입니다. 0이 되면 영지는 그 주인과 전쟁 중인 공격 세력에게 넘어갑니다. 공격 세력이 없거나 전쟁 중이 아니면 5에서 버팁니다. 패권 세력(전면전 상대 포함)의 수도는 결전 없이 넘어가지 않고(재앙에는 이 보호가 없고, 반란 중에는 반군과 그 세력의 전쟁 상대에게도 풀립니다), 작전 후원으로는 영지를 빼앗을 수 없으며, 재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지합니다.`,
     // L14: 아군 부대 수는 보낸 용병단을 포함한 한도 (js/muster.js groupsN) — 지원 부대를 그만큼 보장하지 않는다. 사천왕 결전(kingsSpec)은 지원 부대 없음
     companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ` 아군은 보낸 용병단을 포함해 보통 2부대(★5 이상·결전·보스 토벌은 3부대)까지 서고, 남은 자리에 의뢰주 세력 병사(중립 의뢰는 마을 자경단)가 지원 부대로 섭니다. 의뢰주 세력의 영웅이 함께 싸우는 의뢰(편승)에서는 영웅이 그 지원 부대를 이끌고, 명소의 원군만 자리를 채웠으면 영웅 부대가 따로 한 부대 더 서서 최대 3부대까지 됩니다.${Game.kingsFinal() ? ' 사천왕과 맞서는 최종 결전에는 지원 부대가 없습니다.' : ''}` : ''}`,
-    aide: '부관은 용병단의 둘째 자리입니다. 특별 용병·세력 정예가 서면 부관 키트(강화 기본기·특기)로 싸우는 정식 부관, 일반 대원이 서면 자기 키트 그대로 싸우는 대리 부관입니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
+    aide: '부관은 용병단의 둘째 자리입니다. 일반 단원도 5회 출격 후 상세 화면에서 정식 부관으로 임명할 수 있습니다. 총 12회 출격과 정식 부관 출격 5회를 채우면 대장으로 승진할 수 있습니다. 전임 대장과 전우 이상이면 지휘 특성을 일부 계승합니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
     // L14: 여관은 다치지 않은 단원만 (js/game.js nextDay), 의무실 피로 회복·출격 피로 감면은 새 시설 규칙 판만 (facT().infirmary.rest·march), 관리인·의무관은 스태프 판만.
     //       탈진 자동 제외의 예외: 전투 판정에서 그 이야기 의뢰의 영웅 (js/ui-tabs.js defaultDispatchMembers)
     fatigue: (battle) => {
@@ -4182,7 +4265,7 @@ const UI = (() => {
           battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.'])),
         el('li', { text: '금화가 남으면 시설 탭에서 시설을 증축하세요. 길드 여관의 침상·사무실은 인원과 용병단 수를, 훈련장·의무실 등은 성장과 회복을 돕습니다.' }),
         el('li', { text: '상점에서 산 장비는 장비 창에서 단련해 능력치를 올릴 수 있습니다. 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.' }),
-        el('li', { text: '일반 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 36세부터 힘·민첩·지력·체력이 서서히 감소합니다(63세부터 최대 50%). 은퇴는 선택입니다. 최근 은퇴자 3명이 사범으로 남아 새 일반 단원에게 4년간 의뢰·훈련 경험치를 한 명당 20% 더 줍니다.' }),
+        el('li', { text: '대장과 특별 용병을 포함한 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 36세부터 힘·민첩·지력·체력이 서서히 감소합니다(63세부터 최대 50%). 은퇴는 선택입니다. 최근 은퇴한 일반 사범 3명이 새 일반 단원에게 4년간 의뢰·훈련 경험치를 한 명당 20% 더 줍니다. 전문 교관은 같은 직업 계열 신입에게 30%를 더 주며, 고문은 대장이 이끄는 용병단 전력을 2% 높입니다.' }),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '쓰러진 단원은 일반 의뢰 실패 시 기본 6%, 대실패 시 기본 16%, 보스 토벌·최종 결전·개인 이야기 마지막 전투에서는 실패 시 기본 10%, 대실패 시 기본 30% 확률로 전사합니다. 특성과 의무실 등에 따라 달라집니다.',

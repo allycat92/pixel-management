@@ -1157,6 +1157,7 @@ img.art { image-rendering: pixelated; display: block; }
 .trait.trait-neg { border-color: #8a4646; color: #e6b0b0; }
 /* 일반 단원 얼굴 — 바꿔 칠한 128px 초상 (G63) */
 .shadow-portrait { display: inline-block; flex: none; background-size: 300% 300%; background-repeat: no-repeat; border-radius: 4px; }
+.shadow-portrait.officer-art { background-size: 400% 300%; }
 .portrait.merc-art { width: 64px; height: 64px; }
 .mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
 .mchip .mini.merc-art { width: 24px; height: 24px; }
