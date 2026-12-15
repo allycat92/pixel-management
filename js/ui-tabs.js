@@ -376,6 +376,10 @@
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
     guildDecisions(root);
+    if (Game.yearTurns && s.ledger) {
+      GuildChapters.schools(root,s.ledger);
+      GuildChapters.rivals(root);
+    }
     rivalStandings(root);
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
@@ -563,21 +567,6 @@
         btn(full?'침상 부족':cost+'금 영입',full || s.gold<cost,()=>Game.recruitDisbanded(a.id))));
     }
   }
-  function guildArchive(root,l) {
-    const log = el('div',{class:'guild-records'});
-    const select = el('select',{'aria-label':'길드 연대기 분류'},
-      ...['전체','길드','인물','경쟁단','영지','전역','유산'].map(k=>el('option',{value:k,text:k})));
-    const render = ()=>{
-      const list = l.entries.filter(e=>select.value==='전체' || e.kind===select.value);
-      log.replaceChildren();
-      if (!list.length) log.append(el('p',{class:'small muted',text:'아직 기록이 없습니다.'}));
-      for (const e of list) log.append(el('div',{class:'small'},el('strong',{text:e.year+'년 · '+e.kind+' '}),e.text));
-    };
-    select.addEventListener('change',render);
-    render();
-    root.append(el('details',{class:'career-book guild-archive'},
-      el('summary',{text:'우리 길드 연대기 · '+l.entries.length+'건'}),select,log));
-  }
   function regionalBoard(root) {
     const l = Game.state.ledger;
     if (!Game.yearTurns || !l) return;
@@ -590,7 +579,7 @@
   function localBrief(c) {
     if (!Game.yearTurns) return null;
     const t = Game.rivalInBattle(c);
-    const notes = [c.follow && '후속 · '+c.follow.source+' → 성공 시 위험도 −3',
+    const notes = [c.follow && '후속 · '+c.follow.source+' → '+(c.follow.detail || '성공 시 위험도 −3'),
       c.danger && '게시 당시 위험도 '+c.danger+'/5 · 보수와 요구 전력에 반영',
       t && t.name+(c.boss?' · 지원 부대가 있으면 합류':' · 일반 적 부대에 합류 가능')].filter(Boolean);
     return notes.length ? el('div',{class:'small warn',text:notes.join(' / ')}) : null;
@@ -952,6 +941,7 @@
       el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
     rivalStandings(root);
+    if (Game.yearTurns && s.ledger) GuildChapters.regions(root,s.ledger);
     regionalBoard(root);
     // D44-2: 빠른 거르기 (결전·이야기도 같은 기준 — 거르기만, 결과는 재지 않는다)
     const base = tfHits || s.contracts;
@@ -2401,6 +2391,7 @@
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 부상량 −3 (복귀가 며칠 당겨지는지는 회복 속도에 따라 다름) · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
         el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${goldNum(HERB_PRICE)} 구입`)))));
+    if (Game.yearTurns) GuildChapters.forge(root,s);
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
       const price = Game.shopPrice(it);
@@ -2518,7 +2509,7 @@
   T.history = (root) => {
     RunCodex.render(root, el, { tools: UI.codexTools() });
     const s = Game.state, eras = Game.historyView();
-    if (Game.yearTurns && s.ledger) guildArchive(root,s.ledger);
+    if (Game.yearTurns && s.ledger) GuildChapters.archive(root,s.ledger);
     const all = eras.reduce((a, e) => a + e.truths.length, 0), open = eras.reduce((a, e) => a + e.truths.filter((t) => t.open).length, 0);
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '에르덴 연대기' }),
       el('span', { class: 'muted small', text: `밝혀진 이야기 ${open}/${all} — 이야기와 명소에서 숨은 기록이 열립니다.` })));

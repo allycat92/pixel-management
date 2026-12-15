@@ -992,6 +992,7 @@ const UI = (() => {
       j ? el('div',{class:'small',text:j.home+' 출신 · '+j.goal+' '+(j.done?j.done+'년 달성':j.progress+'/'+j.need+' · 달성 시 사기 +12')}) : null,
       j?.grudge ? el('div',{class:'small warn',text:j.grudge.name+'의 원한 · '+PROVINCES[j.grudge.province].name+'에서 승리 시 사기 +10'}) : null,
       m.after ? el('div',{class:'small',text:m.after}) : null,
+      archived && j?.title ? el('div',{class:'small good',text:j.title+' · '+Game.taleOf(m)[j.route][1]}) : null,
       archived && m.successor ? el('div', { text: (m.successor.formal == null ? '직업 후계자' : m.successor.formal ? '정식 승계' : '교본 승계') + ' · ' + m.successor.name }) : null,
       archived && !m.successor && m.heir ? el('div', { text: '정식 지명 · ' + m.heir.name + ' (' + m.heir.policy + ' 우선)' }) : null,
       archived && Game.manualCount(m) ? el('div', { text: m.job + ' 교본 1권 · 같은 계열의 정식 부관 상세에서 사용' }) : null,
@@ -1058,6 +1059,7 @@ const UI = (() => {
     const order = Game.orderAcceptance(m);
     const command = order ? doctrines[Game.tacticsOf(order.leader).style][0] : null;
     const changes = t.changes.map(([k,v]) => TRAITS[k].name + ' ' + (v > 0 ? '+' : '') + v + '%p');
+    if (t.crest) changes.push('유산 문양 +'+t.crest+'%p');
     return el('details', { class: 'career-book tactics' },
       el('summary', { text: name + ' · 숙련도 ' + t.skill + '/' + t.cap + ' · 전술 판단 ' + t.chance + '%' }),
       el('p', { class: 'small', text: (m.taughtStyle ? m.mentorName + '에게 전수받은 성향 · ' : m.bookStyle ? m.bookSource + ' 교본 · ' : '') + desc }),
@@ -1190,6 +1192,7 @@ const UI = (() => {
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '36세부터 힘·민첩·지력·체력이 매년 1%p, 41세부터 매년 2%p씩 감소합니다(63세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
       Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 지도진 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
+      Game.yearTurns ? GuildChapters.tale(m) : null,
       officerPanel(m),
       bondBook(m),
       careerBook(m),

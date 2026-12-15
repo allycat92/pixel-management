@@ -349,6 +349,20 @@ h3 { font-size: 14px; margin: 10px 0 6px; }
 .annual-accounts hr { border: 0; margin: 6px 0; }
 .bond-book > .row-inline button { margin-left: auto; }
 .career-book ol { list-style: none; padding: 0; margin: 0 0 8px; }
+.chapters { min-width: 0; line-height: 1.55; }
+.chapters[open] { padding-bottom: 12px; }
+.chapter-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); margin-top: 8px; }
+.chapter-row { min-width: 0; padding: 10px 12px; background: var(--inset); border: 1px solid var(--line); border-radius: 4px; margin: 6px 0; }
+.chapter-row > .small { margin: 4px 0; }
+.chapters select, .chapters input { min-width: 0; max-width: 100%; background: var(--inset); border: 1px solid var(--line-brass); color: var(--ink); font: inherit; padding: 7px; margin: 6px 0; }
+.chapters .btn { margin-top: 5px; white-space: normal; }
+.archive-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.archive-tools input { flex: 1 1 150px; }
+.chronicle-line { display: grid; grid-template-columns: 38px minmax(0,1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.chronicle-line .btn { color: var(--gold); padding: 6px 0; margin: 0; }
+.year-bar { display: grid; grid-template-columns: 4em minmax(30px,1fr) 7em; gap: 6px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.chapters progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.year-bar .debt { accent-color: var(--bad); }
 .career-book li { padding: 5px 0; border-top: 1px solid var(--line); }
 .career-book strong { display: inline-block; min-width: 5em; color: var(--ink); }
 .run-codex summary { cursor: pointer; padding: 7px 0; }

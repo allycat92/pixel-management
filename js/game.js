@@ -1130,7 +1130,8 @@ const Game = {
     // 영입·훈련·출격으로 얻은 레벨은 동일하게 취급한다. 옛 저장의 fieldBattles는 읽지 않는다.
     const skill = Math.min(cap, Math.max(0, m.level - 1) * 5);
     const capLevel = 1 + Math.ceil(cap / 5);
-    const bonus = changes.reduce((s, x) => s + x[1], 0);
+    const crest = this.yearTurns ? this.crestPower(m,'trail') : 0;
+    const bonus = changes.reduce((s, x) => s + x[1], 0)+crest;
     const base = 30 + Math.round(skill * 0.6);
     const chance = clamp(base + bonus, 10, 98);
     const maxChance = clamp(30 + Math.round(cap * 0.6) + bonus, 10, 98);
@@ -1142,7 +1143,7 @@ const Game = {
       else if (traits.some(k => ['cautious','coward','survivor'].includes(k))) style = 'careful';
       else style = ({ warrior: 'guard', cleric: 'guard', archer: 'focus', rogue: 'rush', mage: 'careful' })[m.cls] || 'focus';
     }
-    return { style, chance, skill, capLevel, changes, potential, cap, base, maxChance };
+    return { style, chance, skill, capLevel, crest, changes, potential, cap, base, maxChance };
   },
   // 선호는 고유 직업에 귀속된다. 현역 동안에는 예상 후보, 퇴장 시점에만 확정한다.
   heirPolicy(key) {
@@ -2328,6 +2329,7 @@ const Game = {
     };
     const list = s.annualReports ??= [];
     list.unshift(summary);
+    if (this.yearTurns) this.recordYear(summary);
     if (list.length > 20) list.pop();
     this.log(a.year + '년 경영 결산 · 금고 ' + a.opening + ' → ' + s.gold + '금 · 의뢰 성공 ' + summary.completed + '건');
     if (!s.over) s.pendingReports.push({ special: 'annual', summary });

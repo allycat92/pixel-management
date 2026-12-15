@@ -19,13 +19,14 @@ Object.assign(Game, {
       Object.assign(t,{ power:clamp(5+t.wins-t.losses,2,10), bond:0, generation:1,
         chief:['라헬','이안','미르'][i], born:s.day-[43,36,49][i], pact:0 });
     });
+    if (!s.ledger.arcs) this.initChapters();
     for (const m of s.mercs) this.personalStory(m);
   },
   rememberGuild(kind,text) {
     const s = this.state;
     if (!this.yearTurns || !s.ledger) return;
     const entries = s.ledger.entries;
-    entries.unshift({year:s.day,kind,text});
+    entries.unshift({id:++s.ledger.serial,year:s.day,kind,text});
     if (entries.length>400) entries.length = 400;
   },
   chooseGuildPath(key) {
@@ -66,6 +67,7 @@ Object.assign(Game, {
     const solo = direct.length===1 && !groups.some(g=>g.kind==='ext');
     for (const g of direct) for (const u of g.units) {
       const mul = path==='elite' && solo ? 1.08 : path==='arcane' && ['mage','cleric'].includes(u.cls) ? 1.1 : 1;
+      if (solo && this.course('elite',0)) u.st.hp=Math.round(u.st.hp*1.12);
       if (mul!==1) u.st = {...u.st,atk:+(u.st.atk*mul).toFixed(2)};
     }
     const team = this.rivalInBattle(c);
@@ -76,7 +78,9 @@ Object.assign(Game, {
     if (!group) return;
     group.rivalGuild = team.name;
     group.name = team.name+' · '+team.chief;
-    const scale = 1+team.power*0.025;
+    const veteran=[...team.roster].sort((a,b)=>b.level-a.level)[0];
+    group.name+=' · '+veteran.name;
+    const scale = 1+team.power*0.025+Math.min(0.08,veteran.level*0.004);
     for (const u of group.units) u.st = {...u.st,hp:Math.round(u.st.hp*scale),atk:+(u.st.atk*scale).toFixed(2)};
   },
   canStudyBook(m,book) {
@@ -179,9 +183,11 @@ Object.assign(Game, {
       if (age>=58 || fallen || defeat) {
         const old = t.chief;
         t.generation++;
+        const deputy=[...t.roster].filter(m=>s.day-m.born<54).sort((a,b)=>b.level-a.level)[0];
         const heir = [t.successor,t.prospect].filter(x=>x && s.day-x.birthYear<58).sort((a,b)=>b.level-a.level)[0];
-        t.chief = heir?.name || ['세린','카일','이솔','로안','레아','단테'][(i*2+t.generation)%6];
-        t.born = heir?.birthYear ?? s.day-30;
+        if (!heir && deputy) this.noteRival(t,deputy.name+' 대장 승진');
+        t.chief = heir?.name || deputy?.name || ['세린','카일','이솔','로안','레아','단테'][(i*2+t.generation)%6];
+        t.born = heir?.birthYear ?? deputy?.born ?? s.day-30;
         delete t.successor;
         delete t.prospect;
         this.rememberGuild('경쟁단',t.name+' · '+old+(defeat?' 사임':fallen?' 전사':' 은퇴')+' → '+t.generation+'대 '+t.chief);
@@ -242,6 +248,7 @@ Object.assign(Game, {
         const stat = Object.keys(it.bonus)[0];
         if (stat && (it.legacyRank||0)<3) {
           it.bonus[stat]++;
+          if (it.base0) it.base0[stat]++;
           it.legacyRank = (it.legacyRank||0)+1;
         }
       }
@@ -249,7 +256,7 @@ Object.assign(Game, {
     }
   },
   heirloomText(it) {
-    return it?.lineage?.length ? '유산 '+(it.legacyRank||0)+'/3 · '+it.lineage.map(x=>x.name+'('+x.year+'년 '+x.end+')').join(' → ') : '';
+    return it?.lineage?.length ? (it.crest?this.crestText(it)+' · ':'')+'유산 '+(it.legacyRank||0)+'/3 · '+it.lineage.map(x=>x.name+'('+x.year+'년 '+x.end+')').join(' → ') : '';
   },
   localDanger(p) {
     return this.yearTurns ? this.state.ledger?.lands[p]?.danger || 0 : 0;
@@ -266,6 +273,7 @@ Object.assign(Game, {
   },
   regionalResult(c,won,report) {
     const s = this.state, l = s.ledger;
+    if (c.follow?.arc) return this.finishArc(c,won,report);
     if (c.boss || c.final || c.campaign) {
       this.rememberGuild('전역',c.title+(won?' 승리':' 패배'));
       if (won && c.boss) this.updateLand(c.province,-5);
@@ -277,6 +285,8 @@ Object.assign(Game, {
     if (c.follow || danger) report.notes.push(PROVINCES[p].name+' · 위험도 '+danger+'/5');
     if (c.follow) {
       this.rememberGuild('영지',c.title+(won?' 완수':' 실패'));
+      if (won && c.follow.stage!=='search' && this.offerArc(p,c.level,c.title))
+        report.notes.push('지역 사건이 열렸습니다. 의뢰 탭에서 다음 작전을 선택하세요.');
       // 수색에 성공하면 실종자를 습격한 무리까지 추적할 수 있다.
       if (!won || c.follow.stage!=='search') return;
     } else {
@@ -301,7 +311,11 @@ Object.assign(Game, {
     const s = this.state, l = s.ledger;
     if (!l || l.year>=s.day) return;
     l.year = s.day;
+    this.runExpeditions();
     this.rivalTurn();
+    this.renewRivals();
+    this.annualCourse();
+    this.landYear();
     const now = this.guildWorldSnapshot();
     l.world = now;
     for (const f of before.factions) if (!now.factions.includes(f)) this.rememberGuild('전역',FACTIONS[f].name+' 멸망');
@@ -317,7 +331,7 @@ Object.assign(Game, {
     }
     if (s.day<=5) return;
     for (const [p,a] of Object.entries(l.lands)) {
-      if (a.danger && s.day-a.last>=2) this.updateLand(p,1);
+      if (a.danger && !(a.safe>=s.day) && s.day-a.last>=2) this.updateLand(p,1);
     }
     for (const c of s.contracts) {
       if (c.expires===s.day-1 && this.instantContract(c) && !c.relief && !c.nearHome && !c.capPity && !c.lm)

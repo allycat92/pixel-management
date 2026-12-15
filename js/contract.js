@@ -1041,6 +1041,7 @@ Object.assign(Game, {
     }
     this.settleRival(c, won, report);
     if (this.yearTurns) {
+      if (won) this.chapterReward(mission,c,allMembers,report);
       this.resolveGuildEncounter(mission,won,report);
       this.regionalResult(c,won,report);
     }
@@ -1066,6 +1067,8 @@ Object.assign(Game, {
     const risk = fought ? this.battleDeathRisk(special, outcome, mission.deathRule ?? 0) : 0;
     // 의무실 (새 규칙 판, facT().infirmary): 부상·사망 확률 × (1 − 0.1×단계). 옛 표는 × 1 (그대로)
     const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
+    const students = this.yearTurns && this.course('academy',1) ?
+      new Set(allMembers.filter(m=>allMembers.some(a=>a.companyId===m.companyId && a.level>m.level))) : null;
     allMembers.forEach((m) => {
       const r = { id: m.id, name: m.name, cls: m.cls, look: m.look, exp: 0, levelUp: false, injury: 0, dead: false, company: m.companyId };
       m.missionId = null; m.status = 'idle'; m.quests++;
@@ -1110,7 +1113,7 @@ Object.assign(Game, {
       const cu = this.catchUpMul(m, 'mission');
       if (cu > 1) { r.cu = Math.round(cu * 100) / 100; r.exp = Math.round(r.exp * cu); }   // 「선배들의 지도」 (보고서 표시용 배율, gainExp 와 같은 반올림)
       const xo = {};   // L11: 보고서의 경험치는 특성 배율(천재 등)·상한까지 반영한 실제 증가량 (gainExp 가 채운다 — 적용량은 그대로)
-      r.levelUp = this.gainExp(m, Math.round(baseExp * expMul), this.missionRng(mission, 0x67726f, m.id), 'mission', xo);   // 대장 성장 굴림도 임무·단원별 (Q35)
+      r.levelUp = this.gainExp(m, Math.round(baseExp * expMul * (students?.has(m)?1.25:1)), this.missionRng(mission, 0x67726f, m.id), 'mission', xo);   // 대장 성장 굴림도 임무·단원별 (Q35)
       r.exp = xo.exp;
       if (xo.lost > 0) r.expCap = xo.gain;   // L11: 상한에 막혀 버려진 몫이 있다 (받을 양 gain 중 r.exp 만 쌓임)
       if (f) {
@@ -1177,7 +1180,10 @@ Object.assign(Game, {
     });
     // 관계
     const survivors = allMembers.filter((m) => s.mercs.includes(m));
-    if (this.yearTurns) this.finishStories(c,won,survivors,dead,report);
+    if (this.yearTurns) {
+      this.chapterHomecoming(c,won,survivors,dead,report);
+      this.finishStories(c,won,survivors,dead,report);
+    }
     for (let i = 0; i < survivors.length; i++) {
       for (let j = i + 1; j < survivors.length; j++) {
         const a = survivors[i], b = survivors[j];

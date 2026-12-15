@@ -96,6 +96,7 @@ Object.assign(Game, {
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
         if (bm && this.yearTurns) {
+          this.chapterUnit(m,u,c);
           const { chance, style } = this.tacticsOf(m);
           // 수용도 값이 없는 구 편성은 기존 판단 규칙으로 재생한다.
           const order = this.orderAcceptance(m, o.c);
