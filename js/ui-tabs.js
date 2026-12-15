@@ -519,11 +519,15 @@
   // Q104·검수 12-10: 같은 제목 카드 가르기 (표시만). 영지가 서로 다르면 영지 이름을 붙이고 (제목에 이미 그 영지가 들어 있으면 붙이지 않는다),
   //  그래도 같은 글이 둘 이상이면(같은 영지의 「들늑대 토벌」 둘) 게시판 순서대로 「· 1번」「· 2번」
   function rivalBrief(c) {
-    if (c.ruin) return el('p',{class:'good small',text:'발굴 성공 시 '+TIERS[c.ruin.tier].name+' 장비 '+c.ruin.count+'개 확정 · 올해 마감'});
-    const o = Game.rivalOffer(c);
-    if (!o) return null;
-    const rival = Game.state.rivalry.teams[o.team];
-    return el('p', { class: 'small warn', text: rival.name + '과 경쟁 · 성공 시 +' + o.bonus + '금 · 연말에 상대가 선점' });
+    if(c.ruin?.chain) return el('p',{class:'good small',text:c.ruin.guardian?
+      '수호자 격파 · 최고 등급 장비 '+c.ruin.count+'개 확정 · 서로 다른 부위, 기본 보너스 +15% · 전사 위험 증가':
+      '연계 의뢰 · 성공하면 다음 해에 다음 단계가 열립니다. 실패 시 다음 해에 재도전합니다.'});
+    if(c.ruin) return el('p',{class:'good small',text:'기존 탐사 · 성공 시 장비 '+c.ruin.count+'개'});
+    const o=Game.rivalOffer(c), rows=[];
+    if(c.marketRate) rows.push('거래처 영향 '+(c.marketRate>0?'+':'')+c.marketRate+'% 반영');
+    if(o) rows.push(Game.state.rivalry.teams[o.team].name+'과 수주 경쟁 · 성공 시 +'+o.bonus+'금');
+    else if(Game.state.rivalry?.offer && Game.rivalEligible(c)) rows.push(Game.state.rivalry.offer.remaining===1?'이 의뢰에 출격하면 경쟁단이 선점합니다':'출격하면 경쟁단 선점까지 1건 남음');
+    return rows.length?el('p',{class:'small warn',text:rows.join(' · ')}):null;
   }
 
   function guildDecisions(root) {
@@ -593,7 +597,7 @@
     const focus = { hunt: '토벌', explore: '조사', magic: '마법' };
     root.append(el('details', { class: 'career-book' },
       el('summary', { text: '경쟁 용병단 · ' + (c ? b.teams[b.offer.team].name + ' — ' + c.title + ' (+' + b.offer.bonus + '금)' : '상대별 전적 보기') }),
-      el('p', { class: 'muted small', text: '올해 경쟁 의뢰를 완수하면 승리합니다. 실패하거나 해를 넘기면 패배합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
+      el('p', { class: 'muted small', text: '경쟁 의뢰를 완수하면 해당 분야의 거래처를 확보합니다. 다른 경쟁 대상 의뢰 2건을 먼저 처리하거나 해를 넘기면 상대가 선점합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
       el('p', { class: 'muted small', text: '추가 보수는 기본 보수의 20%입니다. 상대에게 뒤진 만큼 1승 차이마다 5%p씩 올라 최대 40%가 됩니다.' }),
       el('p',{class:'small muted',text:'공동 훈련은 연 1회 신뢰 +2입니다. 신뢰 2 이상이면 3년간 보스전 원군으로, −3 이하면 전쟁에서 적으로 만날 수 있습니다. 경쟁은 신뢰를 1씩 낮춥니다.'}),
       ...b.teams.map((t,i) => el('div',{class:'row'},
@@ -945,23 +949,41 @@
     if (Game.yearTurns && s.ledger) {
       const contest = s.contracts.find(c=>Game.rivalOffer(c)), board=s.rivalry;
       if (contest) {
-        const o=board.offer, t=board.teams[o.team], cup=t.cup;
+        const o=board.offer, t=board.teams[o.team], task=QUEST_TYPES[t.specialty].name;
         root.append(el('div',{class:'card rival-match'},
-          el('b',{text:'올해의 맞수 · '+t.name+' 대장 '+t.chief+'  /  우리 '+(cup?.us||0)+' 대 '+(cup?.them||0)}),
-          el('div',{text:contest.title+' · 승리 시 +'+o.bonus+'금 · 연말까지 미완수 시 상대 승리'}),
-          el('div',{class:'small muted',text:'상대별 3전 2선승 · 우승한 쪽에 80금. 역대 우승 '+(cup?.titles||0)+' 대 '+(cup?.lost||0)}),
-          el('button',{class:'btn small',onclick:()=>openDispatch(contest)},'경쟁 의뢰 출격 준비')));
+          el('b',{text:t.name+' 대장 '+t.chief+' · '+task+' 거래처 수주 경쟁'}),
+          el('div',{text:contest.title+' · 성공 시 +'+o.bonus+'금'}),
+          el('div',{class:'small warn',text:'경쟁 표시가 붙은 다른 의뢰를 '+(o.remaining??2)+'건 더 처리하거나 해를 넘기면 '+t.name+'이 선점합니다.'}),
+          el('div',{class:'small',text:'향후 3년간 주민 '+task+' 신규 보수 · 확보 +20% / 실패·선점 −20%. 상대가 수주하면 숙련 지원자에게도 접근합니다.'}),
+          el('button',{class:'btn small',onclick:()=>openDispatch(contest)},'먼저 출격하기')));
       }
-      if (board?.history.length) root.append(el('p',{class:'small',text:board.history[0]+(board.lastCup?' · 최근 결승 '+board.lastCup:'')}));
-      if (s.ledger.ruinYear!==s.day && !s.contracts.some(c=>c.ruin)) {
-        const plan=Game.ruinPlan(false);
-        if (plan.p) root.append(el('div',{class:'card ruin-board'},
-          el('b',{text:PROVINCES[plan.p].name+' 유적 탐사 · 장비 발굴'}),
-          el('div',{class:'small muted',text:'연 1회 한 층만 게시 · 올해 마감 · 금화 보수 ⅓ · 성공 시 장비 확정 · 일반 지도 작성은 제외'}),
-          el('div',{class:'row-inline'},[false,true].map(deep=>{
-            const r=Game.ruinPlan(deep), name=(deep?'심층':'외곽')+' ★'+r.level+' · '+TIERS[r.tier].name+' '+r.count+'개';
-            return el('button',{class:'btn small',onclick:()=>UI.confirmBox(name+' 탐사 의뢰를 게시할까요? 올해는 다른 층을 선택할 수 없습니다.',()=>Game.postRuin(deep))},name);
-          }))));
+      if(board?.history.length) root.append(el('p',{class:'small',text:board.history[0]}));
+      for(const [key,m] of Object.entries(board?.markets||{})) if(m.until>=s.day)
+        root.append(el('div',{class:'small '+(m.won?'good':'warn'),text:QUEST_TYPES[key].name+' · '+(m.won?'우리 길드 +20%':board.teams[m.team].name+' 우선 계약 −20%')+' · '+m.until+'년차까지'}));
+      for(const p of s.scout?.list||[]) if(p.rival?.team!=null && p.until===s.day)
+        root.append(el('button',{class:'btn small',onclick:()=>UI.setTab('recruit')},p.rival.name+'에서 '+p.name+' 영입 시도 · 올해 마감 › 접수대'));
+      if(Game.battleMode()) {
+        const r=Game.ruinPlan(), active=s.contracts.find(c=>c.ruin), wait=r.until>s.day;
+        const panel=el('div',{class:'card ruin-board'});
+        if(!r.unlocked && !active) panel.append(el('details',{},
+          el('summary',{text:'침묵의 왕묘 · 최종 원정 잠김'}),
+          el('div',{text:'길드 S등급 및 지역 보스 3곳 토벌 필요 · 현재 '+RANKS[Game.rankIndex()].name+'등급, '+r.clears+'/3곳'}),
+          el('div',{text:'지도 복원 → 해독사 호위 → 봉인 또는 보물고 → 회랑 방어 → 수호자 격파'})));
+        else if(active) panel.append(el('b',{text:active.title}),rivalBrief(active),
+          el('button',{class:'btn small',onclick:()=>openDispatch(active)},'원정 출격 준비'));
+        else {
+          panel.append(el('b',{text:PROVINCES[r.p].name+' · 침묵의 왕묘 '+(r.step+1)+'/5 · 누적 정복 '+r.completed+'회'}),
+            el('div',{class:'small',text:'지도 복원 → 해독사 호위 → 봉인 또는 보물고 → 회랑 방어 → 수호자 격파'}),
+            el('div',{text:r.step===2?'인장을 봉인에 쓰거나 보물고를 열 수 있습니다.':r.story}),
+            el('div',{class:'small muted',text:'연 1단계 · 실패 시 진척 유지 · 최종 격파 시 최고 등급 장비 '+(r.step<3?'2~3':r.count)+'개 · 서로 다른 부위, 기본 보너스 +15%'}));
+          if(wait) panel.append(el('div',{class:'warn',text:r.until+'년차부터 재개 가능'}));
+          else for(const route of r.step===2?['seal','treasure']:['advance']) {
+            const next=Game.ruinPlan(route);
+            const label=next.name+' ★'+next.level+(r.step===2?(next.risky?' · 수호자 ★14 / 장비 3개':' · 수호자 ★13 / 장비 2개'):'');
+            panel.append(el('button',{class:'btn small',onclick:()=>UI.confirmBox(next.story+' 「'+label+'」 의뢰를 게시할까요?',()=>Game.postRuin(route))},label));
+          }
+        }
+        root.append(panel);
       }
       GuildChapters.regions(root,s.ledger);
     }

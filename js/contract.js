@@ -190,10 +190,15 @@ Object.assign(Game, {
         c.req = Math.round(c.req*(1+danger*0.04));
       }
     }
+    const deal=s.rivalry?.markets?.[c.type];
+    if (this.yearTurns && deal?.until>=s.day && !opts.noDeadline && issuer==='locals' && this.rivalEligible(c)) {
+      c.marketRate=deal.won?20:-20;
+      c.reward=Math.round(c.reward*(1+c.marketRate/100));
+    }
     return c;
   },
 
-  // 세력 분쟁 의뢰 시도: 의뢰 세력이 전쟁 중이거나 적대 세력이 있으면 그 상대를 겨냥
+  // 세력 분쟁 의뢰 시도
   makeConflictContract(issuer) {
     const s = this.state;
     if (!issuer || FACTIONS[issuer].neutral || !this.willHire(issuer)) return null;
@@ -765,9 +770,20 @@ Object.assign(Game, {
     b.history.length = Math.min(8, b.history.length);
     this.log(line, won ? 'good' : 'event');
   },
-  settleRival(c, won, report) {
+  settleRival(c, won, report, preempted=false) {
     const offer = this.rivalOffer(c);
-    if (!offer) return;
+    if (!offer) {
+      const b=this.state.rivalry;
+      if(report && b?.offer && this.rivalEligible(c)) {
+        const other=this.state.contracts.find(x=>x.id===b.offer.id);
+        if(other && (b.offer.remaining=(b.offer.remaining??2)-1)<=0) {
+          const name=b.teams[b.offer.team].name;
+          this.settleRival(other,false,null,true);
+          report.notes.push(name+'이 「'+other.title+'」 선점 · 거래처를 빼앗겼습니다.');
+        }
+      }
+      return;
+    }
     const b = this.state.rivalry, name = b.teams[offer.team].name;
     b.offer = null;
     if (!report) this.state.contracts = this.state.contracts.filter(x => x.id !== c.id);
@@ -775,45 +791,85 @@ Object.assign(Game, {
       if (won) report.gold += offer.bonus;
       report.notes.push(name + (won ? ' 상대 승리 · 추가 보수 +' + offer.bonus + '금' : ' 상대 패배'));
     }
-    const opponent = b.teams[offer.team];
-    const cup = opponent.cup ??= { us:0, them:0, titles:0, lost:0 };
-    cup[won?'us':'them']++;
-    if (cup.us===2 || cup.them===2) {
-      const result = name+'과의 3전 2선승전 '+cup.us+' 대 '+cup.them+
-        (won?' 우승 · 상금 80금':' 패배 · 상대 원정 자금 +80금');
-      if (won) { cup.titles++; report.gold+=80; }
-      else { cup.lost++; opponent.purse+=80; }
-      cup.us=cup.them=0;
-      b.lastCup=result;
-      report?.notes.push(result);
-      this.rememberGuild('경쟁단',result);
-      this.log(result,won?'good':'event');
+    const opponent=b.teams[offer.team], s=this.state;
+    // 분야별로 수주한 거래처가 다음 3년의 신규 의뢰 단가를 결정한다.
+    const market=b.markets ??= {};
+    market[opponent.specialty]={team:offer.team,won,until:s.day+3};
+    const trade=QUEST_TYPES[opponent.specialty].name;
+    let result=(won?'우리 길드':name)+'의 '+trade+' 거래처 확보 · '+(s.day+3)+'년까지 신규 '+trade+' 보수 '+(won?'+20%':'−20%');
+    if(!won) {
+      opponent.purse+=c.reward;
+      const target=(s.scout?.list||[]).filter(p=>!p.rival && p.until>=(report || preempted ? s.day : s.day+1) && ['send','hunt'].includes(p.src))
+        .sort((a,b)=>b.gv-a.gv || b.level-a.level)[0];
+      if(target) {
+        target.until=report || preempted ? s.day : s.day+1;
+        target.rival={name,team:offer.team,until:target.until};
+        result+=' · '+target.name+' 영입 제안, '+target.until+'년차 마감';
+      }
     }
+    report?.notes.push(result);
+    this.rememberGuild('경쟁단',result);
+    this.log(result,won?'good':'event');
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
   },
 
-  ruinPlan(deep) {
-    const s = this.state;
-    const sites = Object.keys(PROVINCES).filter(p => this.provinceOpen(p));
-    const p = sites.length ? sites[Stats.mix(s.salt || 0, s.day, 0x715) % sites.length] : null;
-    const tier = this.shopMaxTier();
-    return { p, level: Math.min(14, 1 + this.rankIndex() + (deep ? 2 : 0)),
-      tier: Math.min(5, tier + (deep ? 1 : 0)), count: deep && tier === 5 ? 2 : 1 };
+  // 한 원정은 같은 영지에 묶인다. 전투 도중 명성이 내려가도 이미 연 원정은 이어 간다.
+  ruinPlan(route) {
+    const s=this.state, l=s.ledger, run=l?.vault;
+    const sites=Object.keys(BOSSES).filter(p=>s.bossDefeated[p] && PROVINCES[p] && ENEMIES[BOSSES[p].enemy]?.boss);
+    const completed=l?.vaults || 0;
+    const p=run?.p || (sites.length ? sites[completed % sites.length] : null);
+    const step=run?.step || 0;
+    const risky=step===2 ? route==='treasure' : run?.risky;
+    const stages=[
+      ['사라진 조사대의 지도','explore',10,'조사대의 마지막 야영지에서 지하 수로의 입구를 찾는다.'],
+      ['수로의 등불','escort',11,'해독사를 호위해 수문에 새겨진 두 갈래의 봉인을 읽는다.'],
+      risky?['왕가의 보물고','hunt',13,'보물고의 인장을 챙긴다. 수호자가 온전한 힘으로 깨어난다.']:
+        ['봉인의 역문','magic',12,'인장을 소모해 마지막 수호자의 힘을 약화한다.'],
+      ['무너지는 회랑','defense',13,'석문이 열릴 때까지 조사대를 지켜 심장부로 가는 길을 연다.'],
+      ['심장부의 수호자','hunt',risky?14:13,'수호자를 쓰러뜨리고 고대 유산을 회수한다.']
+    ];
+    const [name,type,level,story]=stages[step];
+    const unlocked=!!run || (this.rankIndex()>=RANKS.length-1 && sites.length>=3);
+    return {p,step,name,type,level,story,risky:!!risky,guardian:step===4,unlocked,clears:sites.length,
+      until:l?.vaultNext||0,completed,count:risky?3:2,tier:5};
   },
-  postRuin(deep) {
-    const s = this.state;
-    if (!this.yearTurns || s.over || !s.ledger || s.ledger.ruinYear === s.day || s.contracts.some(c=>c.ruin)) return false;
-    const plan = this.ruinPlan(deep);
-    if (!plan.p) return false;
-    const c = this.makeContract({ type:'explore', province:plan.p, issuer:'locals', level:plan.level,
-      title:PROVINCES[plan.p].name+' 유적 탐사 · '+(deep?'봉인된 심층':'외곽 회랑'), noDeadline:true });
-    c.ruin = plan;
-    c.expires = s.day;
-    c.reward = Math.floor(c.reward / 3);
-    s.ledger.ruinYear = s.day;
+  postRuin(route) {
+    const s=this.state,l=s.ledger;
+    if (!this.yearTurns || !this.battleMode() || s.over || !l || s.contracts.some(c=>c.ruin)) return false;
+    const r=this.ruinPlan(route);
+    if(!r.unlocked || !r.p || s.day<r.until || (r.step===2 ? !['seal','treasure'].includes(route) : route!=='advance')) return false;
+    const c=this.makeContract({province:r.p,issuer:'locals',type:r.type,level:r.level,
+      enemy:r.guardian?BOSSES[r.p].enemy:undefined, title:'침묵의 왕묘 '+(r.step+1)+'/5 · '+r.name,
+      noDeadline:true,size:4+this.contractSizeGrow(),reqSize:4});
+    c.ruin={chain:true,step:r.step,guardian:r.guardian,risky:r.risky,count:r.guardian?r.count:0,tier:5};
+    c.expires=STORY_EXPIRES;
+    c.reward=Math.floor(c.reward/3);
+    const run=l.vault ??= {p:r.p,step:0};
+    run.card=c.id;
     s.contracts.unshift(c);
     this.saveManagement();
     return true;
+  },
+  finishRuin(c,won,report) {
+    const s=this.state,l=s.ledger,run=l?.vault;
+    if(!c.ruin?.chain || !run || run.card!==c.id || run.step!==c.ruin.step) return;
+    delete run.card;
+    l.vaultNext=s.day+1;
+    let result;
+    if(!won) result='퇴각 · 다음 해에 같은 단계 재도전';
+    else if(c.ruin.guardian) {
+      l.vaults=(l.vaults||0)+1;
+      delete l.vault;
+      l.vaultNext=s.day+3;
+      result='왕묘 정복 · '+l.vaultNext+'년차부터 다음 유적 조사 가능';
+    } else {
+      if(run.step===2) run.risky=c.ruin.risky;
+      run.step++;
+      result='다음 해에 「'+this.ruinPlan().name+'」 단계 개방';
+    }
+    report.notes.push(result);
+    this.rememberGuild('영지',c.title+' · '+result);
   },
 
   monsterBoardCard(c) {
@@ -1065,8 +1121,14 @@ Object.assign(Game, {
       const lootRoll = this.missionRng(mission, 0x6c6f6f);
       if (c.ruin) {
         const roll = this.missionRng(mission, 0x715);
+        let pool=Object.keys(ITEM_BASES);
         for (let i=0; i<c.ruin.count; i++) {
-          const item = this.makeItem(pickBy(roll, Object.keys(ITEM_BASES)), c.ruin.tier, roll);
+          const item = this.makeItem(pickBy(roll, pool), c.ruin.tier, roll);
+          if(c.ruin.guardian) {
+            pool=pool.filter(k=>ITEM_BASES[k].slot!==item.slot);
+            item.name='왕묘의 '+item.name;
+            for(const k of Object.keys(item.bonus)) item.bonus[k]=Math.ceil(item.bonus[k]*1.15);
+          }
           s.inventory.push(item);
           report.notes.push('유적 발굴 · '+item.name+' 획득');
         }
@@ -1102,6 +1164,7 @@ Object.assign(Game, {
       s.stats.failed++;
     }
     this.settleRival(c, won, report);
+    if(c.ruin?.chain) this.finishRuin(c,won,report);
     if (this.yearTurns) {
       if (won) this.chapterReward(mission,c,allMembers,report);
       this.resolveGuildEncounter(mission,won,report);

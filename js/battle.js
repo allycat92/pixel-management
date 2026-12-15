@@ -762,7 +762,7 @@ const Battle = (() => {
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
     st.thoughtSeed = seed;
-    if (real?.ground?.version === 1) prepareGround(st,real.ground);
+    if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     fieldCommand(st);
     passiveStart(st);
     ultStart(st);
@@ -2093,16 +2093,55 @@ const Battle = (() => {
     if (sk.aoe) st.fx.push({ kind: 'ring', x: t.x, y: t.y - 6, r: sk.aoe, t: 0, color: '#7ed37e' });
   }
 
-  // 사각형에 진입하는 선분의 매개변수 구간. 이동, 사선, 실제 탄도에 같은 판정을 쓴다.
+  // 같은 윤곽을 미리보기, 이동, 전투 판정에 쓴다. 예전 저장은 사각형 판정을 보존한다.
+  const outlines = new WeakMap();
+  function contour(z) {
+    const old=outlines.get(z);
+    if (old && old.w===z.w && old.x===z.x && old.h===z.h && old.y===z.y) return old.points;
+    const rock=z.kind==='wall', n=rock?14:40, points=[];
+    const phase=(z.shape%997)*0.0063, bend=z.kind==='ice'?0.21:0.1;
+    for (let i=0;i<n;i++) {
+      const t=2*Math.PI*i/n;
+      const r=0.84+0.09*Math.cos(3*t+phase)+0.06*Math.sin(5*t-phase)+0.04*Math.cos(8*t+phase);
+      const a=r*Math.cos(t), b=r*Math.sin(t)+bend*Math.sin(a*4+phase);
+      points.push({x:a,y:b});
+    }
+    for(const k of ['x','y']) {
+      const v=points.map(p=>p[k]), lo=min(...v), hi=max(...v);
+      for(const p of points) p[k]=z[k]+(p[k]-lo)/(hi-lo)*(k==='x'?z.w:z.h);
+    }
+    outlines.set(z,{x:z.x,y:z.y,w:z.w,h:z.h,points});
+    return points;
+  }
+  function inside(u,z) {
+    if(u.x<z.x || u.x>z.x+z.w || u.y<z.y || u.y>z.y+z.h) return false;
+    if(z.shape==null) return true;
+    const pts=contour(z);
+    let hit=false;
+    for(let i=0,j=pts.length-1;i<pts.length;j=i++) {
+      const a=pts[i],b=pts[j];
+      if((a.y>u.y)!==(b.y>u.y) && u.x<(b.x-a.x)*(u.y-a.y)/(b.y-a.y)+a.x) hit=!hit;
+    }
+    return hit;
+  }
   function crosses(a, b, z) {
     const dx = b.x - a.x, dy = b.y - a.y;
     if (!dx && (a.x < z.x || a.x > z.x + z.w)) return false;
     if (!dy && (a.y < z.y || a.y > z.y + z.h)) return false;
     const x = dx ? (z.x - a.x) / dx : 0, y = dy ? (z.y - a.y) / dy : 0;
     const x2 = dx ? x + z.w / dx : 1, y2 = dy ? y + z.h / dy : 1;
-    return max(0, min(x,x2), min(y,y2)) <= min(1, max(x,x2), max(y,y2));
+    if(max(0,min(x,x2),min(y,y2)) > min(1,max(x,x2),max(y,y2))) return false;
+    if(z.shape==null || inside(a,z) || inside(b,z)) return true;
+    const pts=contour(z);
+    for(let i=0,j=pts.length-1;i<pts.length;j=i++) {
+      const p=pts[j],q=pts[i],ex=q.x-p.x,ey=q.y-p.y,det=dx*ey-dy*ex;
+      if(!det) continue;
+      const t=((p.x-a.x)*ey-(p.y-a.y)*ex)/det;
+      const u=((p.x-a.x)*dy-(p.y-a.y)*dx)/det;
+      if(t>=0 && t<=1 && u>=0 && u<=1) return true;
+    }
+    return false;
   }
-  const inside = (u,z) => u.x >= z.x && u.x <= z.x+z.w && u.y >= z.y && u.y <= z.y+z.h;
   const barrier = (st,a,b) => st.ground && st.ground.walls.find(z => crosses(a,b,z));
   const rangeOf = (u,sk) => sk.range + (u.hill && sk.shot && sk.tgt !== 'hurt' ? 12 : 0);
 
@@ -2153,7 +2192,7 @@ const Battle = (() => {
         if (a.alive && !a.fled && a.side !== u.side && dist(a,t) <= 22) damage(st,a,a.maxHp*0.05,false,u);
     } else if (region === 'desert' || region === 'coast') {
       p.zones.push({ kind: region === 'desert' ? 'fire' : 'poison', x:clamp(t.x-16,0,W-32),
-        y:clamp(t.y-12,TOP,BOTTOM-24), w:32, h:24, until:st.tick+100 });
+        y:clamp(t.y-12,TOP,BOTTOM-24), w:32, h:24, ...(p.version>=2?{shape:st.tick}:{}), until:st.tick+100 });
     }
   }
 
@@ -2181,6 +2220,9 @@ const Battle = (() => {
     for (const z of st.ground.zones) {
       if (z.kind !== 'hill' && z.kind !== 'brush') continue;
       const p = { x:clamp(u.x,z.x+4,z.x+z.w-4), y:clamp(u.y,z.y+4,z.y+z.h-4) };
+      for(let i=0; i<4 && !inside(p,z); i++) {
+        p.x=(p.x+z.x+z.w/2)/2; p.y=(p.y+z.y+z.h/2)/2;
+      }
       const d = dist(u,p), range = dist(p,t);
       if (d > 48 || range > reach + (z.kind === 'hill' ? 12 : 0) || range < reach*0.45 ||
           barrier(st,u,p) || barrier(st,p,t)) continue;
@@ -3990,17 +4032,23 @@ const Battle = (() => {
       const x = sx(z.x), y = sy(z.y), w = sx(z.x+z.w)-x, h = sy(z.y+z.h)-y;
       const big = w > z.w, wall = z.kind === 'wall';
       c.save();
-      c.beginPath(); c.rect(x,y,w,h); c.clip();
+      c.beginPath();
+      if(z.shape==null) c.rect(x,y,w,h);
+      else {
+        contour(z).forEach((p,i)=>i?c.lineTo(sx(p.x),sy(p.y)):c.moveTo(sx(p.x),sy(p.y)));
+        c.closePath();
+      }
+      c.clip();
       if (typeof document!=='undefined' && c.drawImage) {
         c.drawImage(reliefTile(z,z.kind,w,h,Math.floor(z.x*173+z.y*37)),x,y,w,h);
       } else { c.fillStyle=base; c.fillRect(x,y,w,h); }
       c.strokeStyle=ink; c.globalAlpha=wall?0.74:0.46;
-      c.lineWidth=big?1.5:1; c.strokeRect(x,y,w,h);
+      c.lineWidth=big?1.5:1; c.stroke();
       if (big && !wall) {
         c.globalAlpha = 1;
         c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = '#10191cdf'; c.fillRect(x+w/2-15,y+3,30,16);
-        c.fillStyle = ink; c.fillText(label,x+w/2,y+11);
+        c.fillStyle = '#10191cdf'; c.fillRect(x+w/2-15,y+h/2-8,30,16);
+        c.fillStyle = ink; c.fillText(label,x+w/2,y+h/2);
       }
       c.restore();
     }

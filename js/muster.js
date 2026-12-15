@@ -54,7 +54,7 @@ Object.assign(Game, {
     return Stats.mix(c.bseed || (this.state && this.state.salt) || 1, c.id); },
   // 특별한 전투: 보스, 최종 결전, 특별 용병·대장 이야기의 마지막 장. 일반 전투보다 전사 위험이 높다.
   specialBattle(c) {
-    if (c.boss || c.final) return true;
+    if (c.boss || c.final || c.ruin?.guardian) return true;
     if (c.story && HEROES[c.story.hero]) return c.story.ch >= this.heroChapters(c.story.hero).length - 1;   // 3장 판의 마리솔·오스윈은 3장이 마지막 장
     if (c.capStory && CAPTAINS[c.capStory.key]) return c.capStory.ch >= CAPTAINS[c.capStory.key].chapters.length - 1;
     return false;
@@ -265,6 +265,13 @@ Object.assign(Game, {
       g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
       g0.tbHero = 'foe';
     }
+    if(c.ruin?.guardian) {
+      for(const g of groups.filter(g=>g.side===1)) for(const u of g.units) {
+        const scale=u.boss ? (c.ruin.risky ? 1.65 : 1.25) : 1.1;
+        u.st={...u.st,hp:Math.round(u.st.hp*scale),atk:+(u.st.atk*Math.sqrt(scale)).toFixed(1)};
+        if(u.boss) g.name='왕묘의 수호자 · '+g.name;
+      }
+    }
     // 예상·실전·재생 모두 같은 적 편성을 쓴다. 지휘관과 이름 있는 적은 증원 저지로 사라지지 않는다.
     if (c.operation?.stage === 'assault') {
       const done = c.operation.cleared;
@@ -301,7 +308,8 @@ Object.assign(Game, {
     const op = c.operation, siege = !!op, boss = !!(c.boss || c.kings || ENEMIES[c.enemy]?.boss);
     const done = op?.stage === 'assault' ? op.cleared : [];
     const zones = [];
-    const add = (kind, x, y, w, h) => zones.push({ kind, x, y, w, h });
+    const seed = this.contractSalt(c);
+    const add = (kind,x,y,w,h) => zones.push({kind,x,y,w,h,shape:Stats.mix(seed,x,y,w,h)});
     const pair = (kind, x, y, w, h) => {
       add(kind, x, y, w, h);
       add(kind, 320 - x - w, y, w, h);
@@ -334,7 +342,7 @@ Object.assign(Game, {
       if (done.includes('heights')) add('hill', 22, 87, 64, 76);
       else pair('hill', 86, low ? 84 : 135, 48, 31);
     }
-    return { version: 1, region, zones, boss };
+    return { version: 2, region, zones, boss };
   },
   groundBrief(c) {
     const p = this.groundPlan(c);

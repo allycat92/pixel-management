@@ -58,10 +58,11 @@ function campaign(G, s) {
     assert.equal(zones.filter(z => z.kind === 'hill').length,1);
     if (region === 'forest') assert.equal(zones.filter(z=>z.kind==='brush').length,1);
   }
-  function duel(kind) {
+  function duel(kind,shaped=false) {
     const wall = kind === 'wall';
     const zones = [{kind,x:wall?154:0,y:wall?106:80,w:wall?12:320,h:wall?38:90}];
-    const st = B.begin({...old,ground:{version:1,zones}});
+    if(shaped) zones[0].shape=1234;
+    const st = B.begin({...old,ground:{version:shaped?2:1,zones}});
     const a = st.units[0], b = st.units.find(u=>u.side===1);
     for (const u of st.units) {
       u.stunUntil = 200;
@@ -73,6 +74,14 @@ function campaign(G, s) {
     a.skills = [{...a.skills[0],shot:null,range:10,left:100}];
     a.tactics = {chance:0,style:'rush'};
     return {st,a,b};
+  }
+  {
+    const {st,a,b}=duel('mud',true);
+    Object.assign(a,{x:2,y:82,stunUntil:200});
+    Object.assign(b,{x:160,y:125});
+    B.step(st);
+    assert.equal(a.groundSpeed,1);
+    assert.equal(b.groundSpeed,0.6);
   }
   for (const kind of ['mud','ice','fire','poison','hill','brush']) {
     const {st,a} = duel(kind);
@@ -624,49 +633,78 @@ for (const mode of ['battle', 'roll']) {
   G.openRivalYear();
   assert.equal(b.offer.bonus, Math.ceil(c.reward * 0.25));
 }
-// Annual ruins, departure fatigue and rival series survive a mid-year reload.
-for (const deep of [false,true]) {
-  const { G, s, co } = start();
+// Old cards resolve once. New vault runs require S rank and three cleared sites.
+for (const route of ['seal','treasure']) {
+  const {G,s,ctx}=start();
   assert.equal(G.marchFatigue(0,{cat:'monster'}),5);
   assert.equal(G.marchFatigue(0,{cat:'monster',boss:true}),10);
   assert.equal(G.marchFatigue(1,{cat:'conflict'}),17);
-  const plan=G.ruinPlan(deep);
-  assert.ok(G.postRuin(deep));
-  assert.ok(!G.postRuin(!deep));
-  const card=s.contracts[0];
-  assert.equal(card.ruin.tier,deep?2:1);
-  assert.equal(card.province,plan.p);
-  assert.ok(!G.rivalEligible(card));
-  assert.ok(G.save() && G.load());
-  assert.ok(!G.postRuin(deep));
-  const restored=G.state, party=G.ownCompanies()[0];
-  for (const m of G.availableMembers(party)) m.str=m.dex=m.int=m.maxHp=999;
-  const before=restored.inventory.length;
-  assert.ok(G.dispatch(card.id,units(G,party)));
-  const report=restored.pendingReports.find(r=>r.quest?.id===card.id);
-  assert.ok(report.notes.some(n=>n.includes('유적 발굴')));
-  assert.equal(restored.inventory[before].tier,plan.tier);
-  assert.equal(restored.day,1);
-  assert.ok(!G.postRuin(deep));
-  assert.ok(!G.dispatch(card.id,units(G,party)));
-  restored.day++;
-  assert.ok(G.postRuin(!deep));
-}
-{
-  const {G,s}=start();
-  const board=s.rivalry,t=board.teams[0];
-  for(const win of [true,false,true,false,false]){
-    const c=G.makeContract({type:'hunt',province:'frost',issuer:'locals'});
-    board.offer={id:c.id,team:0,bonus:10};
-    const report={gold:0,notes:[]};
-    G.settleRival(c,win,report);
-    if(report.notes.some(n=>n.includes('우승'))) assert.equal(report.gold,90);
+  assert.ok(!G.postRuin('advance'));
+  for(const p of vm.runInContext('Object.keys(BOSSES).slice(0,3)',ctx)) s.bossDefeated[p]=true;
+  assert.ok(!G.postRuin('advance'));
+  s.rep=4000; s.gateRank=6;
+  assert.ok(G.ruinPlan().unlocked);
+  const site=G.ruinPlan().p;
+  for(let step=0;step<5;step++) {
+    assert.equal(G.ruinPlan().step,step);
+    if(step===2) assert.ok(!G.postRuin('advance'));
+    assert.ok(G.postRuin(step===2?route:'advance'));
+    assert.ok(!G.postRuin('advance'));
+    assert.ok(G.save() && G.load());
+    const st=G.state,card=st.contracts.find(c=>c.ruin);
+    assert.equal(card.province,site);
+    assert.ok(!G.rivalEligible(card));
+    assert.equal(card.ruin.count,step===4?(route==='seal'?2:3):0);
+    if(step===4) {
+      assert.equal(card.level,route==='seal'?13:14);
+      assert.ok(G.specialBattle(card));
+      assert.ok(G.groundPlan(card).boss);
+    }
+    const co=G.ownCompanies()[0];
+    for(const m of G.members(co)) Object.assign(m,{status:'idle',fatigue:0,str:2500,dex:2500,int:2500,maxHp:4000,hp:4000});
+    const before=st.inventory.length;
+    assert.ok(G.dispatch(card.id,units(G,co)));
+    const report=st.pendingReports.find(r=>r.quest?.id===card.id);
+    assert.equal(report.notes.filter(n=>n.includes('유적 발굴')).length,card.ruin.count);
+    const drops=st.inventory.slice(before,before+card.ruin.count);
+    assert.equal(new Set(drops.map(m=>m.slot)).size,card.ruin.count);
+    assert.ok(drops.every(item=>item.tier===5 && item.name.startsWith('왕묘의 ')));
+    assert.ok(!G.postRuin('advance'));
+    assert.ok(!G.dispatch(card.id,units(G,co)));
+    st.day++;
   }
-  assert.equal(t.cup.titles,1);
-  assert.equal(t.cup.lost,1);
-  assert.equal(t.cup.them+t.cup.us,0);
+  assert.equal(G.state.ledger.vaults,1);
+  assert.ok(!G.postRuin('advance'));
+  G.state.day+=2;
+  assert.ok(G.postRuin('advance'));
+  const retry=G.state.contracts.shift();
+  G.finishRuin(retry,false,{notes:[]});
+  assert.equal(G.ruinPlan().step,0);
+  assert.ok(!G.postRuin('advance'));
+  G.state.day++;
+  assert.ok(G.postRuin('advance'));
+}
+for(const win of [false,true]) {
+  const {G,s}=start(), b=s.rivalry;
+  const target=s.contracts.find(c=>G.rivalOffer(c));
+  const next=()=>G.makeContract({type:'hunt',province:'wheat',issuer:'locals'});
+  const prospect={src:'send',name:'test',gv:100,level:10,until:s.day+4};
+  const report={gold:0,notes:[]};
+  if(!win) {
+    s.scout.list.push(prospect);
+    G.settleRival(next(),true,report);
+    assert.equal(b.offer.remaining,1);
+    G.settleRival(next(),true,report);
+    assert.equal(prospect.rival.team,0);
+    assert.ok(!s.contracts.includes(target));
+    s.scout.list.pop();
+  } else G.settleRival(target,true,report);
+  assert.equal(b.offer,null);
+  assert.equal(next().marketRate,win?20:-20);
   assert.ok(G.save() && G.load());
-  assert.equal(G.state.rivalry.teams[0].cup.titles,1);
+  assert.equal(next().marketRate,win?20:-20);
+  G.state.day+=4;
+  assert.equal(next().marketRate,undefined);
 }
 // Cash flow, turnover, diplomacy and relationship records must survive reload.
 for (const mode of ['battle', 'roll']) {
