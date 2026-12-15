@@ -1156,6 +1156,7 @@ img.art { image-rendering: pixelated; display: block; }
 .trait.trait-spec { border-color: #8a7a3f; color: #f0dc9a; }
 .trait.trait-neg { border-color: #8a4646; color: #e6b0b0; }
 /* 일반 단원 얼굴 — 바꿔 칠한 128px 초상 (G63) */
+.shadow-portrait { display: inline-block; flex: none; background-size: 300% 300%; background-repeat: no-repeat; border-radius: 4px; }
 .portrait.merc-art { width: 64px; height: 64px; }
 .mini.merc-art { width: 32px; height: 32px; image-rendering: auto; }
 .mchip .mini.merc-art { width: 24px; height: 24px; }
@@ -1234,6 +1235,7 @@ h2 > .mini.standee { vertical-align: -12px; }
 .prospect.rival { border-color: #a8433a; }
 .prospect-head { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .prospect-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.prospect-face .shadow-portrait { width: 46px; height: 46px; }
 .prospect-face { position: relative; width: 46px; height: 54px; }
 .prospect-emblem { position: absolute; right: -6px; bottom: -6px; line-height: 0; }
 .prospect-name { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 14px; }

@@ -115,6 +115,7 @@ const Game = {
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     if (s.capRumor && !s.unitSalt) s.capSalt = this.unitSaltSeed();   // CR: 대장 소문 주사위의 판 소금 (개성화 판이 아니어도 판마다 다르게 — 세계 난수 없음)
     this.openRivalYear();
+    if (this.yearTurns) this.restoreUnitFaces(s);
     this.initCapPool();  // 첫 게시판으로 판 소금을 만든 뒤, 대장 풀을 한 번만 정한다.
     // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
     if (s.unitRule === 2) units.forEach((m) => {
@@ -339,6 +340,7 @@ const Game = {
     if (this.yearTurns) {
       this.beginAccounts(true);
       this.restoreBirthYears(st);
+      this.restoreUnitFaces(st);
       this.openRivalYear();
     }
     if (this.yearTurns && !st.yearRules) {
@@ -632,7 +634,42 @@ const Game = {
   },
 
   // ───────── 용병: 대장과 대원 ─────────
-  uniqueMercName(r = Math.random) {
+  // 얼굴은 성장·전투 난수와 독립적으로 한 번만 배정한다. 저장 이관 시 이름과 색은 유지한다.
+  assignUnitFace(name, look, seed, preserve = false) {
+    if (!this.yearTurns || !look || look.cap || look.hcls || look.npc) return;
+    const faces = UNIT_FACES[look.cls];
+    if (!faces) return;
+    const gender = UNIT_NAMES.female.includes(name) ? 'female' : UNIT_NAMES.male.includes(name) ? 'male' : null;
+    if (look.uniform != null && (!gender || faces[gender].includes(look.face) && look.gender === gender)) return;
+    const s = this.state, variants = faces[gender];
+    const peers = [...s.mercs, ...s.recruits, ...(s.scout?.list || [])]
+      .map(x => x.look).filter(x => x && x !== look && x.cls === look.cls && x.face);
+    const hash = Stats.mix(seed, 0x66616365) >>> 0;
+    const counts = [0, 0, 0];
+    for (const p of peers) if (p.uniform != null) counts[p.uniform]++;
+    const ids = [0, 1, 2].filter(i => counts[i] === Math.min(...counts));
+    look.uniform ??= ids[hash % ids.length];
+    if (!gender) return;
+    const count = face => peers.filter(x => x.face === face).length;
+    const least = Math.min(...variants.map(count));
+    const pool = variants.filter(face => count(face) === least);
+    look.gender = gender;
+    look.face = pool[hash % pool.length];
+    look.longHair = look.face.startsWith('l');
+    if (preserve) return;
+    const same = peers.filter(x => x.face === look.face);
+    const free = UNIT_HAIR.filter(hair => !same.some(x => x.hair === hair));
+    const distinct = UNIT_HAIR.filter(hair => !same.some(x => x.hair === hair && x.skin === look.skin));
+    const colors = free.length ? free : distinct.length ? distinct : UNIT_HAIR;
+    look.hair = colors[(hash >>> 8) % colors.length];
+  },
+  restoreUnitFaces(s) {
+    for (const m of [...s.mercs, ...s.recruits]) {
+      if (this.isOrdinaryUnit(m)) this.assignUnitFace(m.name, m.look, m.id, true);
+    }
+    for (const p of s.scout?.list || []) this.assignUnitFace(p.name, p.look, p.seed, true);
+  },
+  uniqueMercName(r = Math.random, unit = false) {
     const usedNames = new Set(this.state ? [...this.state.mercs, ...this.state.recruits].map((m) => m.name) : []);
     if (this.state && this.state.scout) this.state.scout.list.forEach((p) => usedNames.add(p.name));   // 스카우팅 판의 지원자 이름 (끈 판은 s.scout 가 없어 집합 그대로)
     if (this.state && this.state.staff) {   // (P1.5) 스태프와 스태프 카드 이름 (s.staff 가 있는 판만)
@@ -641,6 +678,12 @@ const Game = {
     }
     Object.values(HEROES).forEach((h) => usedNames.add(h.name));
     Object.values(CAPTAINS).forEach((c) => usedNames.add(c.name));
+    if (unit && this.yearTurns) {
+      const names = [...UNIT_NAMES.male, ...UNIT_NAMES.female];
+      const available = names.filter(n => !usedNames.has(n));
+      if (available.length) return pickBy(r, available);
+      return pickBy(r, names);
+    }
     let name = pickBy(r, NAMES), tries = 0;
     while (usedNames.has(name) && tries++ < 40) name = pickBy(r, NAMES);
     return name;
@@ -651,7 +694,7 @@ const Game = {
     const nameRng = r === Math.random ? r : Stats.rng(Math.floor(r() * 4294967296) || 1);
     return {
       id: this.state ? this.state.nextId++ : 0,
-      name: this.uniqueMercName(nameRng), role, cls, level: 1, exp: 0,
+      name: this.uniqueMercName(nameRng, role === 'unit' && !!this.state?.unitSalt), role, cls, level: 1, exp: 0,
       str: stats.str, dex: stats.dex, int: stats.int, maxHp: stats.hp,
       trait: 'none', grow: { str: 0, dex: 0, int: 0, hp: 0 },
       status: 'idle', injury: 0, missionId: null, quests: 0, bond: 0, companyId: null,
@@ -666,6 +709,7 @@ const Game = {
   //      숙련병의 이미 올린 레벨에도 자질이 반영된다. Lv1 기초치 = floor(기초치 × 배율), 남는 소수는 성장 누적기(m.grow)로
   makeUnit(cls, level = 1, r = Math.random, nat = null) {
     const m = this.baseMerc('unit', cls, CLASSES[cls].base, r);
+    if (this.state?.yearRules && this.state.unitSalt) this.assignUnitFace(m.name, m.look, m.id);
     if (nat) {
       // v2 판(nat.gv): 성장률 값을 적고 기초치는 약한 배율(aptBaseMul). v1 판: 자질 글자, 기초치·성장 같은 배율
       if (nat.gv != null) m.gv = nat.gv; else m.apt = nat.apt || 'C';
@@ -1723,6 +1767,7 @@ const Game = {
 
   // 단원이 길드를 떠날 때 공통 처리 (장비 회수, 용병단에서 빠짐, 특별 용병은 접수대로)
   enlist(m, birthYear) {
+    if (this.yearTurns && this.state.accounts && this.isOrdinaryUnit(m)) this.assignUnitFace(m.name, m.look, m.id);
     this.state.mercs.push(m);
     if (this.state.accounts) this.state.accounts.joined++;
     if (this.yearTurns && this.isOrdinaryUnit(m)) {

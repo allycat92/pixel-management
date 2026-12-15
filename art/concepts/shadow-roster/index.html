@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>은빛 늑대 길드 · 직업별 초상화 시안</title>
+<style>
+*{box-sizing:border-box}body{background:#16121c;color:#f6eee4;font:16px/1.55 system-ui,sans-serif;margin:0 auto;max-width:1060px;padding:clamp(14px,4vw,42px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,4vw,34px)}h2{margin:26px 0 10px;color:#edc585;font-size:18px}
+a{color:#241829;background:#edc585;text-decoration:none;font-weight:700;padding:9px 16px;border-radius:5px}
+p{color:#c3b5c9;margin-top:12px;font-size:14px}
+section{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+figure{margin:0;background:#251f2c;text-align:center;border-radius:6px;overflow:hidden}
+figcaption{font-size:clamp(12px,1.25vw,14px);padding:6px 0}
+div{aspect-ratio:1;background-size:300% 300%;background-repeat:no-repeat}
+figure:nth-child(3n+1){color:#edc585}
+@media(max-width:820px){section{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<header><h1>은빛 늑대 길드 · 직업 초상화</h1><a href="../../../index.html?portraits=shadow">게임에서 미리 보기</a></header>
+<p>일반 단원 전용 시안 · 각 계열의 첫 세 칸은 기본 복장입니다. 다음 세 칸씩은 상급 직업 하나와 그 직업에서 갈라지는 최상급 직업 둘입니다.</p>
+<main></main>
+<script>
+const groups = {
+  warrior: '전사 성기사 수호기사 성전사 검성 검신 광전사',
+  archer: '궁수 레인저 대륙_순찰자 야수_사냥꾼 저격수 천궁 노궁_대장',
+  mage: '마법사 원소술사 대마도사 뇌우술사 결계술사 봉인술사 시간술사',
+  cleric: '성직자 대사제 성자 신탁자 전투사제 심판관 성당_기사',
+  rogue: '도적 암살자 무영 독술사 대도 괴도 밀수왕'
+};
+for (const [key, names] of Object.entries(groups)) {
+  const [base, ...paths] = names.split(' ');
+  const heading = document.createElement('h2'), row = document.createElement('section');
+  heading.textContent = base + ' 계열';
+  document.querySelector('main').append(heading,row);
+  [base+' Ⅰ',base+' Ⅱ',base+' Ⅲ',...paths].forEach((name, i) => {
+    const fig = document.createElement('figure'), img = document.createElement('div'), label = document.createElement('figcaption');
+    img.style.backgroundImage = 'url(' + key + '.png)';
+    img.style.backgroundPosition = (i%3)*50+'% '+Math.floor(i/3)*50+'%';
+    label.textContent = name.replace('_',' ');
+    fig.append(img,label);
+    row.append(fig);
+  });
+}
+</script>
+</html>

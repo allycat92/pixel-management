@@ -241,6 +241,7 @@ const Sprites = (() => {
   function mercTemplate(look) {
     if (!look || look.cap || look.hcls || look.npc) return null;
     const base = MERC_BASE.includes(look.cls) ? look.cls : 'warrior';
+    if (look.face && UNIT_FACES[base]?.[look.gender]?.includes(look.face)) return `${base}_${look.face}`;
     const str = `${look.skin}${look.hair}${look.cls}${look.adv || ''}`;
     let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
     return `${base}_${look.longHair ? 'l' : 's'}_${(h % 2) + 1}`;

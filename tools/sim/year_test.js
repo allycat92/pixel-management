@@ -280,4 +280,32 @@ for (const mode of ['battle', 'roll']) {
   G.dayRun();
   assert.equal(G.feastReady(), true);
 }
-console.log('year_test: accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');
+// Old rosters keep their names. The recruit, promotion and save paths keep a single identity.
+{
+  const { G, s } = start();
+  const m = s.mercs[0];
+  m.name = '아리아';
+  delete m.look.uniform;
+  delete m.look.face;
+  delete m.look.gender;
+  G.save();
+  assert.ok(G.load());
+  const veteran = G.state.mercs[0];
+  assert.equal(veteran.name, '아리아');
+  assert.equal(veteran.look.gender, 'female');
+  assert.equal(veteran.look.face, 'l_2');
+  const p = G.state.scout.list[0];
+  G.scoutHire(p.key);
+  const hire = G.state.mercs.at(-1);
+  assert.equal(hire.name, p.name);
+  const identity = look => [look.gender, look.face, look.uniform, look.skin, look.hair];
+  assert.deepEqual(identity(hire.look), identity(p.look));
+  const u = identity(veteran.look);
+  G.applyPromotion(veteran, 'paladin');
+  G.applyMaster(veteran, 'guardian');
+  G.state.day += 45;
+  G.save();
+  assert.ok(G.load());
+  assert.deepEqual(identity(G.state.mercs[0].look), u);
+}
+console.log('year_test: portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

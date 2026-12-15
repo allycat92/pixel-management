@@ -315,7 +315,21 @@ const UI = (() => {
     return atlasIcon('ui/class_emblems', idx, 7, 5, px, cls);
   };
   // 단원 얼굴: 일반 단원은 그림 틀을 바꿔 칠한 초상(G63), 없으면(대장·영웅·그림 전) 코드 도트
-  const mercFace = (look, cls, scale) => { const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
+  // 검토용 시안은 ?portraits=shadow 에서만 보인다. 고유 초상과 원본 그림은 유지한다.
+  const shadowPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('portraits') === 'shadow';
+  function shadowPortrait(look, cls) {
+    if (!shadowPreview || !Number.isInteger(look?.uniform) || look.cap || look.hcls) return null;
+    const branches = PROMOTIONS[look.cls];
+    if (!branches) return null;
+    const branch = branches.findIndex(x => x.key === look.adv);
+    const rank = look.master && branch >= 0 ? MASTERS[look.adv].findIndex(x => x.key === look.master) + 1 : 0;
+    const row = branch + 1, col = branch < 0 ? look.uniform : rank;
+    const node = el('span', { class: cls + ' merc-art shadow-portrait', 'aria-hidden': 'true' });
+    node.style.backgroundImage = 'url("art/concepts/shadow-roster/' + look.cls + '.png")';
+    node.style.backgroundPosition = (col * 50) + '% ' + (row * 50) + '%';
+    return node;
+  }
+  const mercFace = (look, cls, scale) => { const preview = shadowPortrait(look, cls); if (preview) return preview; const a = Sprites.mercArt(look); return a ? Sprites.clone(a, `${cls} merc-art`) : Sprites.clone(Sprites.merc(look, scale, 0), cls); };
   // 전신 도트 얼굴 (계획 2026-12-05 S1, 주인 「상반신 포트레잇 말고」): 전투 시트 대기 칸을 발 기준으로 자른 서 있는 그림 (Sprites.standee).
   // 작은 칸(목록 줄·창 머리·파견 칩·의뢰 보고 단원 칸)은 대장·영웅·일반 단원 모두 이것 — 한 목록 안에서 화풍이 하나. 시트가 없으면 코드 도트.
   // px: 배율 기준 높이(80 = 시트 원래 크기 — 캔버스 72×90, 40 = 정확히 절반 — 36×45)
@@ -332,9 +346,9 @@ const UI = (() => {
   // 그림이 따로 오는 세계 2 엔딩 (G76): event/end_<key>. 구원·암흑시대는 옛 그림 event/savior·darkness 를 쓴다
   const ENDING_ART = ['conquest', 'liberation', 'hegemony'];
   // 목록 줄·창 머리: 정확히 절반(40) — 0.6배(48)는 2×2 평균 뒤 한 번 더 부드럽게 줄여 얼굴·외곽선이 뭉개졌다 (검토 12-05)
-  const mini = (look) => standeeFace(look, 'mini', 40, 2);
+  const mini = (look) => shadowPortrait(look, 'mini') || standeeFace(look, 'mini', 40, 2);
   // 파견 창 출격 단원 칩: 목록과 같은 절반 크기 (칸 여백만 CSS 로 줄인다)
-  const chipFace = (look) => standeeFace(look, 'mini chip-face', 40, 2);
+  const chipFace = (look) => shadowPortrait(look, 'mini chip-face') || standeeFace(look, 'mini chip-face', 40, 2);
   const bonusText = (b) => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k]}+${v}`).join(' ');
   const signed = (v) => `${v > 0 ? '+' : ''}${v}`;
   const signedGold = (v) => `${v > 0 ? '+' : ''}${goldNum(v)}`;   // Q100: 금화 증감은 쉼표 표기
@@ -804,7 +818,7 @@ const UI = (() => {
       el('div', { class: 'prospect-head', role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false', 'data-fkey': `prospect-${p.key}`,   // Q69: 펼치고 접어 다시 그려도 이 머리로 초점
         title: open ? '접기' : '눌러서 능력치·스킬 보기', onclick: toggle,
         onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
-        el('div', { class: 'portrait-wrap prospect-face' }, mini(p.look), el('span', { class: 'prospect-emblem' }, classEmblem(p.cls, 18))),
+        el('div', { class: 'portrait-wrap prospect-face' }, mini({ ...p.look, adv: p.adv, master: p.mst }), el('span', { class: 'prospect-emblem' }, classEmblem(p.cls, 18))),
         el('div', { class: 'grow' },
           el('div', { class: 'prospect-name' },
             el('span', { class: `cls cls-${p.cls}`, text: cname }), ' ', el('b', { text: p.name }),

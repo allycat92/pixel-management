@@ -258,9 +258,10 @@ Object.assign(Game, {
     // 띠 [lo, lo + w]: 진짜 등급 g 를 늘 품고 0..6 안에서 폭을 자르지 않는다 (끝 등급에서 좁아지면 진짜가 공짜로 샌다)
     const g = this.gvIndex(nat.gv), ww = Math.min(w, top), a = Math.max(0, g - ww), b = Math.min(g, top - ww);
     const lo = a + Math.floor(r() * (b - a + 1));
-    const name = this.uniqueMercName(Stats.rng(Math.floor(r() * 4294967296) || 1));   // 이름 다시 뽑기 횟수가 뒤 굴림을 밀지 않게 갈라 쓴다 (baseMerc 와 같은 방식)
+    const name = this.uniqueMercName(Stats.rng(Math.floor(r() * 4294967296) || 1), true);   // 이름 다시 뽑기 횟수가 뒤 굴림을 밀지 않게 갈라 쓴다 (baseMerc 와 같은 방식)
     const morale = randBy(r, 60, 75);
     const look = { cls, skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 };
+    this.assignUnitFace(name, look, seed);
     let adv = null, mst = null;
     if (level > this.tierCap(0)) {
       adv = pickBy(r, PROMOTIONS[cls]).key;
@@ -537,7 +538,7 @@ Object.assign(Game, {
   },
   // 카드 펼침용 가짜 대원 (화면 전용): s.nextId 를 되돌리고 저장하지 않는다. 지원자·뒷조사 상태별로 캐시
   prospectPreview(p) {
-    const s = this.state, ck = `${s.unitSalt}:${p.key}:${p.known ? 1 : 0}`;
+    const s = this.state, ck = `${s.unitSalt}:${p.key}:${p.seed}:${p.name}:${p.look.face}:${p.look.hair}:${p.known ? 1 : 0}`;
     this._prospectCache = this._prospectCache || new Map();
     if (this._prospectCache.has(ck)) return this._prospectCache.get(ck);
     const id = s.nextId, m = this.prospectUnit(p, false);
