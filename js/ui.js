@@ -1041,10 +1041,10 @@ const UI = (() => {
   }
 
   const doctrines = {
-    rush: ['돌격', '적 치유사와 후열을 먼저 압박합니다.'],
-    guard: ['호위', '아군 후열에 접근한 적을 먼저 막습니다.'],
-    focus: ['집중 공격', '대장의 표적과 체력이 낮은 적에 화력을 모읍니다.'],
-    careful: ['신중', '약해진 적을 노리고 자신을 위협하는 적과 거리를 벌립니다.']
+    rush: ['돌격', '적 후열을 압박합니다. 전열이 후열보다 적으면 대형을 다시 잡느라 다음 행동이 늦어집니다.'],
+    guard: ['호위', '후열을 위협하는 적에게 빠르게 반격합니다. 지킬 후열이 없는 근접 부대는 대응이 늦어집니다.'],
+    focus: ['집중 공격', '대장의 표적과 빈사 상태의 적을 노립니다. 아군과 같은 적을 공격할 수 있으면 다음 공격이 빨라집니다.'],
+    careful: ['신중', '사격 거리를 넓히고 기회를 기다립니다. 체력이 절반 아래로 떨어지면 더 빠르게 대응합니다.']
   };
   function tacticsPanel(m) {
     if (!Game.battleMode()) return null;
@@ -1062,7 +1062,8 @@ const UI = (() => {
       order ? el('div', { class: 'small', text: order.leader.name + '의 ' + command + ' 지시 · 수용도 ' + order.chance +
         '% (기본 45% · 친밀도 ' + signed(order.bond) + '%p · 결속 ' + signed(order.cohesion) + '%p · 특성 ' + signed(order.traits) + '%p)' })
         : el('div', { class: 'small', text: Game.isCaptain(m) ? '판단에 성공하면 부대에 ' + name + ' 지시를 내립니다.' : '대장이 없으면 본인 성향에 따릅니다.' }),
-      el('div', { class: 'small muted', text: '2초마다 개인 판단과 지시 수용(10~95%)을 따로 판정합니다. 사격할 적이 있으면 도발을 제외하고 사거리 밖 적을 쫓지 않습니다.' }));
+      el('div', { class: 'small muted', text: '2초마다 개인 판단과 지시 수용(10~95%)을 따로 판정합니다. 판단에 실패하면 다음 행동 준비가 5% 늦어지고, 성공하면 불리한 전술로 인한 지연이 절반으로 줄어듭니다.' }),
+      el('div', { class: 'small muted', text: '전열보다 후열이 많으면 사격과 치유 준비가 16% 늦어집니다. 사격할 적이 있으면 도발을 제외하고 사거리 밖 적을 쫓지 않습니다.' }));
   }
 
   function heirPanel(m) {

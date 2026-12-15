@@ -67,7 +67,8 @@ function campaign(G, s) {
   G.addRel(cap, m, 40);
   assert.equal(G.orderAcceptance(m).chance, frozen + 10);
   assert.equal(B.run(spec).hash, hash);
-  function cast(style, chance, mode, accept) {
+  assert.ok(spec.groups[0].units.every(u => u.tactics.drill === 1));
+  function cast(style, chance, mode, accept, drill = false) {
     const st = B.begin(JSON.parse(saved));
     const [leader, u, friend] = st.units.filter(x => x.side === 0);
     const [near, far, third] = st.units.filter(x => x.side === 1);
@@ -75,7 +76,18 @@ function campaign(G, s) {
     leader.tactics = { chance: mode === 'order' ? 100 : 0, style: 'rush' };
     Object.assign(u, { x: 100, stunUntil: 0, tactics: { chance, style }, cls: 'mage', pv: null, ultD: null, healer: false });
     if (accept != null) u.tactics.accept = accept;
-    const heal = mode === 'heal';
+    if (drill) u.tactics.drill = 1;
+    const timed = ['tempo','support','frontOnly','exposed'].includes(mode);
+    if (timed) {
+      leader.tactics = { chance: 100, style };
+      leader.x = 125;
+      leader.target = mode === 'support' ? near : null;
+      for (const a of st.units.filter(a => a.side === 0 && a !== u)) {
+        a.skills = [{ range: 20, left: 10, shot: mode === 'exposed' ? 'arrow' : null }];
+        a.healer = false;
+      }
+    }
+    const heal = mode === 'heal' || mode === 'critical';
     u.skills = [{ left: 10, shot: 'arrow', range: 100 },
       { name: 'test', left: 0, range: 100, cd: 6, shot: 'arrow', tgt: heal ? 'hurt' : 'enemy', aoe: mode === 'group' ? 12 : 0, dmg: 1 }];
     Object.assign(near, { healer: false, skills: [{ left: 4 }], captain: false, x: 130 });
@@ -93,6 +105,7 @@ function campaign(G, s) {
       near.x = 196; far.x = 203; third.x = 250;
       u.target = far; u.retarget = 0.4;
     }
+    if (mode === 'frontOnly') delete u.skills[0].shot;
     if (mode === 'front') {
       for (const e of st.units.filter(x => x.side === 1)) {
         e.healer = false;
@@ -111,10 +124,11 @@ function campaign(G, s) {
     if (mode === 'finish') far.hp = far.maxHp * 0.1;
     if (heal) {
       friend.x = 120; friend.hp = friend.maxHp * 0.45;
-      leader.x = 145; leader.hp = leader.maxHp * 0.40;
+      leader.x = 145; leader.hp = leader.maxHp * (mode === 'critical' ? 0.15 : 0.40);
       near.target = friend; near.reach = 20;
     }
     B.step(st);
+    if (timed) return u.skills[1].left;
     const target = st.shots.find(x => x.from === u).to;
     return [near, far, leader, friend].indexOf(target);
   }
@@ -138,6 +152,18 @@ function campaign(G, s) {
   assert.equal(cast('focus', 100, 'finish'), 1);
   assert.equal(cast('guard', 0, 'heal'), 2);
   assert.equal(cast('guard', 100, 'heal'), 3);
+  assert.equal(cast('guard', 0, 'heal', 0, true), 3); // nearest injured ally
+  assert.equal(cast('guard', 0, 'critical', 0, true), 2);
+  const single = cast('focus', 100, 'tempo', 100, true);
+  assert.ok(cast('focus', 100, 'support', 100, true) < single);
+  assert.ok(cast('focus', 0, 'tempo', 100, true) > single);
+  assert.equal(cast('focus', 100, 'support', 100), cast('focus', 100, 'tempo', 100));
+  const pace = (style, mode, chance = 100) =>
+    cast(style, chance, mode, 100, true) / cast(style, chance, mode, 100);
+  assert.ok(Math.abs(pace('focus', 'support') - 0.9) < 1e-6);
+  assert.ok(pace('rush', 'frontOnly') < 1 && pace('rush', 'exposed') > 1);
+  assert.ok(Math.abs(pace('guard', 'frontOnly') - 1.055) < 1e-6);
+  assert.ok(Math.abs(pace('guard', 'frontOnly', 0) - 1.16) < 1e-6);
   s.contracts.unshift(card);
   assert.ok(G.dispatch(card.id, units(G,co)));
   assert.equal(m.fieldBattles, 26);

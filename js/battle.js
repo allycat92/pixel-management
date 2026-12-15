@@ -2123,7 +2123,11 @@ const Battle = (() => {
     }
     // 사거리 밖에서는 사격 각도부터 확보한다. 가까운 적을 지나쳐 후열을 쫓지 않는다.
     if (u.tactics.accept != null && sk.shot && sk === u.skills[0] && dist(e,u) > sk.range + sizeOf(e)) return 0;
-    if (!u.alert) return bonus * 0.25;
+    if (!u.alert) {
+      // 시야가 좁아지면 이미 아군이 노리는 적보다 가까운 다른 적에게 화력이 흩어진다.
+      const split = u.tactics?.drill && u.g.captain !== u && u.g.captain.target === e;
+      return bonus * 0.25 - (split ? 6 : 0);
+    }
     if (u.tactics.accept != null && style === 'rush') {
       const weak = 1 - ratio(e);
       if (sk.shot) {
@@ -2161,7 +2165,9 @@ const Battle = (() => {
         if (a.side !== u.side) continue;
         const ratio = a.hp / a.maxHp;
         if (ratio >= threshold || dist(a, u) > sk.range) continue;
-        const score = ratio - (u.alert && sk.left <= 0 ? triage(u, a, sk, live) : 0);
+        const score = u.tactics?.drill && !u.alert && ratio >= 0.25
+          ? 0.25 + 0.4 * dist(a, u) / sk.range
+          : ratio - (u.alert && sk.left <= 0 ? triage(u, a, sk, live) : 0);
         if (score < worst) { worst = score; best = a; }
       }
       return best;
@@ -2183,8 +2189,42 @@ const Battle = (() => {
     return best;
   }
 
+  // 출격 당시의 전술만 사용한다. 구버전 기록은 원래의 행동 주기를 유지한다.
+  function actionPace(u, t, live) {
+    const c = u.g.captain;
+    const led = c?.tactics && c.leader && c.alive && !c.fled && !c.g.routed;
+    const plan = led ? c.tactics.style : u.tactics.style;
+    let front = 0, rear = 0, support = 0;
+    for (const a of live) {
+      if (a.g !== u.g || !a.alive || a.fled || a.summon) continue;
+      if (isBack(a)) rear++;
+      else front++;
+      if (a !== u && a.target === t && dist(a,t) <= a.reach + 14) support++;
+    }
+    // 판단 실패는 다음 행동을 준비하는 데 시간이 든다. 지시를 수용한 단원은 연계가 빠르다.
+    // 밀린 후열은 사격·시전 위치를 잡는 시간이 더 필요하다.
+    const exposed = isBack(u) && front < rear && front + rear > 1;
+    const ready = u.alert ? 0 : 0.05;
+    const sync = !led || u === c || (u.accepts && c.alert) ? 1 : 0.45;
+    let delay = 0;
+    if (plan === 'focus' && support && !u.healer) {
+      delay = front < rear ? -0.065 : -0.10;
+      if (!u.alert) delay *= 0.8;
+    }
+    if (plan === 'rush') {
+      if (front < rear) delay = 0.075;
+      else if (front === rear) delay = u.alert ? -0.03 : -0.01;
+      else delay = u.alert ? -0.045 : -0.015;
+    }
+    if (plan === 'guard') delay = !rear && front > 1 ? 0.11 : t.side !== u.side && isDiver(t, live) ? -0.12 : 0;
+    if (plan === 'careful') delay = ratio(u) < 0.5 ? -0.08 : 0.04;
+    // 불리한 지시라도 상황을 읽은 단원은 대형을 고쳐 잡는 지연을 절반으로 줄인다.
+    if (delay > 0 && u.alert) delay *= 0.5;
+    return 1 + (exposed ? 0.16 : 0) + ready + delay * sync;
+  }
   function useSkill(st, u, sk, t, live) {
     sk.left = sk.cd * (0.9 + st.r() * 0.2);
+    if (u.tactics?.drill) sk.left *= actionPace(u, t, live);
     u.hold = st.t + HOLD;
     if (sk !== u.skills[0] && (u.named || u.captain || u.boss)) st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
     if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });

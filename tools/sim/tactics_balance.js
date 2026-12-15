@@ -1,5 +1,7 @@
 'use strict';
 // node tools/sim/tactics_balance.js [paired seeds per case] > results.json
+// --targets uses a paired 2x2 design. Add --holdout for fresh seeds from 50001,
+// --previous to run the pre-drill battle code with otherwise identical inputs.
 // Both sides use the same jobs and equipment. Only the left side's decision threshold
 // changes within a case. Keep the right side on the normal enemy (no tactics) path.
 const assert = require('node:assert/strict');
@@ -59,6 +61,52 @@ function match(layout, scale, style) {
 }
 const rows = [];
 const round = x => +x.toFixed(2);
+// Matched 2x2 design. Pairings are fixed before running any seeds.
+// Each group keeps its original stats, equipment, traits and order acceptance.
+function targets() {
+  const pairs = { mixed: ['rush','focus'], melee: ['guard','rush'], ranged: ['rush','focus'] };
+  const offset = holdout ? 50001 : 1;
+  const mean = a => a.reduce((sum, v) => sum + v, 0) / n;
+  function estimate(a, b) {
+    const d = a.map((v,i) => v - (b ? b[i] : 0));
+    const avg = mean(d);
+    const margin = 1.96 * Math.sqrt(mean(d.map(v => (v-avg)**2))/(n-1));
+    return [avg, avg-margin, avg+margin].map(x => round(100*x));
+  }
+  function summary([a,b,c,d]) {
+    return { rates: [a,b,c,d].map(s => estimate(s)[0]), skillWeak: estimate(b,a),
+      skillFit: estimate(d,c), styleLow: estimate(c,a), styleHigh: estimate(d,b), combined: estimate(d,a) };
+  }
+  const results = {}, pooled = Array.from({length:4}, () => Array(n).fill(0));
+  for (const [layout, styles] of Object.entries(pairs)) {
+    const cells = [];
+    for (const style of styles) {
+      const spec = match(layout, 1, style);
+      for (const chance of [30,90]) {
+        for (const u of spec.groups[0].units) {
+          u.tactics.chance = chance;
+          if (process.argv.includes('--previous')) delete u.tactics.drill;
+        }
+        const wins = Array.from({length:n}, (_,i) => {
+          spec.seed = offset+i;
+          const rec = B.run(spec);
+          if (!i) assert.equal(B.run(JSON.parse(JSON.stringify(spec))).hash, rec.hash);
+          const win = Number(rec.winner === 0);
+          pooled[cells.length][i] += win/3;
+          return win;
+        });
+        cells.push(wins);
+      }
+    }
+    results[layout] = summary(cells);
+  }
+  return { n, offset, pairs, results, pooled: summary(pooled) };
+}
+if (process.argv.includes('--targets')) {
+  console.log(JSON.stringify(targets()));
+  return;
+}
+
 function probe(layout, scale = 1, style = null, scope = 'all', acceptance = null) {
   const spec = match(layout, scale, style);
   const grid = scope === 'all' ? [30, 60, 72, 90] : [30, 90];
@@ -68,6 +116,7 @@ function probe(layout, scale = 1, style = null, scope = 'all', acceptance = null
       u.tactics.chance = varies ? chance : 72;
       if (acceptance != null && !u.leader) u.tactics.accept = acceptance;
       if (process.argv.includes('--legacy')) delete u.tactics.accept;
+      if (process.argv.includes('--legacy') || process.argv.includes('--previous')) delete u.tactics.drill;
     }
     let taken = 0, down = 0, time = 0;
     const wins = Array.from({ length: n }, (_,i) => {
