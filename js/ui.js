@@ -988,7 +988,9 @@ const UI = (() => {
     const title = archived ? m.day + '일차 · ' + m.end + (m.duty ? ' · ' + m.duty : '') + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
     return el('details', { class: 'career-book' },
       el('summary', { text: title + ' · 출격 ' + m.quests + '회' }),
-      archived && m.successor ? el('div', { text: '직업 후계자 · ' + m.successor.name }) : null,
+      archived && m.successor ? el('div', { text: (m.successor.formal == null ? '직업 후계자' : m.successor.formal ? '정식 승계' : '교본 승계') + ' · ' + m.successor.name }) : null,
+      archived && !m.successor && m.heir ? el('div', { text: '정식 지명 · ' + m.heir.name + ' (' + m.heir.policy + ' 우선)' }) : null,
+      archived && Game.manualCount(m) ? el('div', { text: m.job + ' 교본 1권 · 같은 계열의 정식 부관 상세에서 사용' }) : null,
       events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + '일차' }), ' ' + e.text)))
         : el('p', { class: 'small muted', text: '다음 이정표부터 기록합니다.' }));
   }
@@ -1038,6 +1040,19 @@ const UI = (() => {
         ...a.bonds.map(text => el('div', { class: 'small', text }))) : null);
   }
 
+  function heirPanel(m) {
+    const plan = Game.heirPlan(m);
+    if (!plan) return null;
+    const h = plan.heir;
+    return el('section', { class: 'career-book' },
+      el('strong', { text: '후계자 선정 · ' + plan.policy + ' 우선' }),
+      el('div', { class: 'small', text: h ? '현재 1순위 ' + h.name + ' · 친밀도 ' + h.bond + ' · 잠재력 ' + h.potential + ' · 전투력 ' + h.strength
+        : '후보 없음 · 지금 떠나면 ' + Game.className(m) + ' 교본 1권을 남깁니다.' }),
+      el('div', { class: 'small muted', text: CLASSES[m.cls].name + ' 계열 정식 부관 출신 · 친밀도 30 이상' +
+        (CAPTAIN_CLASSES[m.cap || m.legacy] ? ' · 대장 승진 요건 충족' : '') +
+        ' · 둘 다 대기 중이면 매년 후계 수업으로 친밀도 +5. 은퇴·전사 시 지명이 확정됩니다.' }));
+  }
+
   function lineagePanel(m) {
     if (m.cap || m.hero) {
       const stages = [0, 1, 2];
@@ -1048,7 +1063,8 @@ const UI = (() => {
             veteranPortrait(Art.img(Art.idOf.merc(m), 'portrait art-portrait'), m.cap || m.hero, stage),
             el('div', { text: ['기본', '40세부터', '55세부터'][stage] })))));
     }
-    if (m.legacy) return el('p', { class: 'good small', text: m.mentorName + '의 후계자 · ' + Game.className(m) });
+    if (m.legacy) return el('p', { class: 'good small', text: m.mentorName + (m.formalHeir == null ? '의 후계자' : m.formalHeir ? '의 정식 후계자' : '의 교본으로 승계') + ' · ' + Game.className(m) +
+      (m.legacyTrait ? ' · 전수 특성 ' + TRAITS[m.legacyTrait].name : '') });
     if (!m.officer) return null;
     const entries = (Game.state.alumni || []).map((a, i) => {
       const key = Game.legacyOf(a), job = CAPTAIN_CLASSES[key] || HERO_CLASSES[key];
@@ -1057,15 +1073,21 @@ const UI = (() => {
       const promote = CAPTAIN_CLASSES[key] && !Game.isCaptain(m);
       const reserve = promote && m.companyId && Game.leader(Game.company(m.companyId));
       const preview = { ...m.look, legacy: key };
+      const benefit = a.heir ? '정식 지명 · ' + a.heir.name + ' (' + a.heir.policy + ' 우선) · 잠재력 ' + a.heir.potential + ' → ' + Math.min(120, a.heir.potential + 8) +
+        (a.trait && a.heir.id === m.id && !Game.hasTrait(m, a.trait) ? ' · ' + TRAITS[a.trait].name + ' 전수' : '') : '교본 ' + Game.manualCount(a) + '권 · 사용 시 1권 소모, 추가 전수 없음';
       return el('div', { class: 'career-book' },
         el('div', { class: 'row-inline' }, shadowPortrait(preview, 'portrait'),
           el('strong', { text: a.name + ' · ' + job.name })),
         el('p', { class: 'small', text: (job.aideActs || job.acts).map(x => x.name).join(' · ') + ' · ' + (job.lead?.name || job.skill) }),
+        el('div', { class: 'small good', text: benefit }),
         el('button', { class: 'btn small guard succeed', disabled: block ? 'disabled' : null,
-          text: promote ? '대장 승진 및 계승' : '직업 계승',
-          onclick: () => confirmBox(m.name + '의 ' + Game.className(m) + ' 직업을 ' + job.name + ' 직업으로 교체할까요? ' +
+          text: (promote ? '대장 승진 및 ' : '') + (a.heir ? '정식 승계' : '교본 사용'),
+          onclick: () => confirmBox(benefit + ' · ' + m.name + '의 ' + Game.className(m) + ' 직업을 ' + job.name + ' 직업으로 교체할까요? ' +
             '기존 직업 기술과 성장 방식이 바뀝니다. 개인 이야기와 전용 장비는 물려받지 않습니다. 한 번만 선택할 수 있습니다.' +
             (reserve ? ' 승진 후 예비로 이동합니다.' : ''), () => { if (Game.succeed(m.id, i)) openMerc(m.id); }) }),
+        a.heir?.id === m.id ? el('button', { class: 'btn small guard decline-heir', text: '지명 포기',
+          onclick: () => confirmBox('정식 승계를 포기하고 ' + job.name + ' 교본 1권을 남길까요? 잠재력과 특성 전수 기회가 사라집니다. 되돌릴 수 없습니다.',
+            () => { if (Game.declineHeir(m.id, a)) openMerc(m.id); }) }) : null,
         block ? el('span', { class: 'small muted', text: ' ' + block }) : null);
     }).filter(Boolean);
     return el('section', { class: 'career-book' }, el('strong', { text: CLASSES[m.cls].name + ' 계열 고유직업 계승' }),
@@ -1085,6 +1107,7 @@ const UI = (() => {
       el('strong', { text: captain ? '용병대장' : qualified ? '정식 부관 자격' : '부관 후보' }),
       el('div', { class: 'small', text: captain ? '지휘 출격 ' + (m.commandRuns || 0) + '회 · 3회마다 전력 +1% (현재 +' + Game.commandExperience(m) + '%, 최대 10%)'
         : '출격 ' + m.quests + '회 · 정식 부관 출격 ' + (m.aideRuns || 0) + '회' }),
+      heirPanel(m),
       lineagePanel(m),
       c && (captain || Game.isAide(m)) ? el('div', { class: 'small muted', text: '대장과 정식 부관 동반 시 전우 +3%, 맹우 +5% · 현재 +' + Game.liaisonBonus(c) + '%' }) : null,
       !captain ? el('button', { class: 'btn small guard', disabled: block ? 'disabled' : null, text: action,

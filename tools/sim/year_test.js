@@ -29,6 +29,57 @@ function campaign(G, s) {
   s.contracts.unshift(c);
   return c;
 }
+// A mentor ranks only compatible, trusted officers. Choice stays fixed after departure.
+for (const route of ['formal', 'leave', 'decline']) {
+  const formal = route === 'formal';
+  const { G, s, co } = start();
+  const mentor = G.leader(co);
+  mentor.trait = 'brave';
+  const officers = [60, 95, 75].map((gv, i) => {
+    const m = G.makeUnit('warrior', 1, mulberry(41+i), { gv });
+    G.enlist(m);
+    Object.assign(m, { officer: true, companyId: co.id, quests: 12, aideRuns: 5, str: i === 2 ? 200 : 10, trait: 'lucky' });
+    G.addRel(mentor, m, 55 - i * 10);
+    return m;
+  });
+  const [friend, talent, strong] = officers;
+  for (const [key, expected] of [['ironwall', friend], ['tactician', talent], ['blademaster', strong]]) {
+    mentor.cap = key;
+    assert.equal(G.heirPlan(mentor).heir.id, expected.id);
+  }
+  G.addRel(mentor, strong, -20);
+  assert.notEqual(G.heirPlan(mentor).heir.id, strong.id);
+  G.addRel(mentor, strong, 20);
+  G.teachHeirs();
+  assert.equal(G.rel(mentor, strong), 40);
+  G.archiveCareer(mentor, '전사');
+  G.removeMerc(mentor, '', '', 0);
+  co.aideId = friend.id;
+  assert.equal(G.succeed(friend.id, 0), false);
+  assert.equal(G.manualCount(s.alumni[0]), 0);
+  if (!formal) {
+    if (route === 'leave') G.removeMerc(strong, '', '', 0);
+    else {
+      assert.equal(G.declineHeir(friend.id, s.alumni[0]), false);
+      assert.ok(G.declineHeir(strong.id, s.alumni[0]));
+      assert.equal(G.declineHeir(strong.id, s.alumni[0]), false);
+    }
+    assert.equal(G.manualCount(s.alumni[0]), 1);
+  }
+  co.aideId = formal ? strong.id : friend.id;
+  G.save();
+  assert.ok(G.load());
+  const a = G.state.alumni[0], m = G.aideOf(G.ownCompanies()[0]);
+  assert.ok(G.succeed(m.id, 0));
+  assert.equal(G.manualCount(a), 0);
+  assert.equal(m.formalHeir, formal);
+  assert.equal(m.gv, formal ? 83 : 60);
+  assert.equal(G.hasTrait(m, 'brave'), formal);
+  assert.ok(G.hasTrait(m, 'lucky'));
+  assert.equal(G.growthOf(m).str > G.growthOf(mentor).str, formal);
+  assert.equal(G.succeed(m.id, 0), false);
+}
+
 // Every unique class can pass down without transferring its owner's identity.
 {
   const { G, s, co, ctx } = start();
@@ -43,6 +94,7 @@ function campaign(G, s) {
     co.aideId = m.id;
     s.alumni = [{ name: '전임자', job: job.name, end: '전사' }];
     assert.equal(G.legacyOf(s.alumni[0]), key);
+    assert.equal(G.manualCount(s.alumni[0]), 1);
     const base = m.cls;
     m.cls = base === 'mage' ? 'warrior' : 'mage';
     assert.equal(G.succeed(m.id, 0), false);
@@ -57,6 +109,7 @@ function campaign(G, s) {
     s.birthYears[m.id] = s.day - 60;
     assert.ok(G.retire(m.id));
     assert.equal(s.alumni.at(-1).legacy, key);
+    assert.equal(s.alumni.at(-1).manual, 1);
   }
 }
 // Convert a daily save once, leaving a deployed party's snapshot and return date intact.

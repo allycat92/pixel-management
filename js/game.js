@@ -959,10 +959,10 @@ const Game = {
     return g;
   },
   // 특성 세 칸 (첫 칸 m.trait, m.trait2·m.trait3 — v2 판 일반 대원만)
-  hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k); },
-  traitsOf(m) { return [m.trait, m.trait2, m.trait3].filter((k) => k && k !== 'none' && TRAITS[k]); },
+  hasTrait(m, k) { return !!m && (m.trait === k || m.trait2 === k || m.trait3 === k || m.legacyTrait === k); },
+  traitsOf(m) { return [m.trait, m.trait2, m.trait3, m.legacyTrait].filter((k) => k && k !== 'none' && TRAITS[k]); },
   // 범용 특성 효과(UNIT_RULES.fx)가 붙은 대원인가 — 옛 판·대장·영웅·정예는 false (그 판 계산이 한 글자도 안 바뀌게)
-  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || this.fxOf(m.trait, m)); },
+  hasFx(m) { return typeof UNIT_RULES !== 'undefined' && !!(m.trait2 || m.trait3 || this.fxOf(m.trait, m) || m.legacyTrait); },
   // 특성 하나의 효과표 — 옛 특성의 개성화 덤(v2only)은 v2 판의 일반 대원에게만 (옛 판·대장·영웅·정예는 null)
   fxOf(k, m) {
     const f = k && UNIT_RULES.fx[k];
@@ -974,7 +974,7 @@ const Game = {
   traitFx(m, key, type) {
     if (typeof UNIT_RULES === 'undefined') return 1;
     let x = 1;
-    [m.trait, m.trait2, m.trait3].forEach((k) => {
+    this.traitsOf(m).forEach((k) => {
       const f = this.fxOf(k, m);
       if (!f) return;
       if (key === 'power' || key === 'cat') {
@@ -988,7 +988,7 @@ const Game = {
   // 더하는 효과 (파티 gold·success)
   traitAdd(m, key) {
     if (!this.hasFx(m)) return 0;
-    return [m.trait, m.trait2, m.trait3].reduce((a, k) => { const f = this.fxOf(k, m); return a + (f && f[key] || 0); }, 0);
+    return this.traitsOf(m).reduce((a, k) => { const f = this.fxOf(k, m); return a + (f && f[key] || 0); }, 0);
   },
   // 자질 규칙 판의 모집 주사위 소금: 세계 난수(Math.random)를 더 쓰지 않는다. 전투 소금이 이미 있으면 거기서, 없으면 이미 굴려 둔
   // 첫날 상태(시작 대원 이름·사기·외형, 첫 의뢰판, 대장 후보)를 섞는다 — 판마다 다르고, 같은 판이면 같다
@@ -1103,6 +1103,63 @@ const Game = {
     // 이전 저장의 명부에는 당시 직업명만 있다.
     return LEGACY_JOBS.find(k => (CAPTAIN_CLASSES[k] || HERO_CLASSES[k]).name === a.job) || null;
   },
+  // 선호는 고유 직업에 귀속된다. 현역 동안에는 예상 후보, 퇴장 시점에만 확정한다.
+  heirPolicy(key) {
+    if (['tactician','hedgemage','fieldmedic','beastmaster','runesmith','spellblade','hexer','elfwarden',
+      'siegemaster','archmagus','mooncaller','rootkeeper','towerheir','falconer','bogwitch','runecarver','alchemist'].includes(key)) return '잠재력';
+    if (['blademaster','lancer','huntress','windhunter','liberator','warlord','khan','pirateking','dragonslayer',
+      'demonhunter','titan','purifier','arbalest','pitchampion','bountyhunter','harpooner','whiteblade','dragonhunter'].includes(key)) return '전투력';
+    return '관계';
+  },
+  heirPlan(mentor) {
+    const key = mentor.legacy || mentor.cap || mentor.hcls;
+    if (!this.yearTurns || !key) return null;
+    const policy = this.heirPolicy(key), captain = !!CAPTAIN_CLASSES[key];
+    const candidates = this.state.mercs.filter(m => m !== mentor && this.isOrdinaryUnit(m) && m.officer &&
+      !m.legacy && m.cls === mentor.cls && (!captain || m.command || (m.quests >= 12 && m.aideRuns >= 5)) &&
+      this.rel(mentor, m) >= FRIEND_REL && !this.state.alumni?.some(a => !a.successor && a.heir?.id === m.id));
+    const ranked = candidates.map(m => {
+      const bond = this.rel(mentor, m);
+      const potential = m.gv ?? this.gvOfMul(this.aptMul(m) * this.gvMul(UNIT_RULES.ref));
+      const strength = Math.round(this.eff(m,'str') + this.eff(m,'dex') + this.eff(m,'int') + this.eff(m,'maxHp') / 10);
+      return { id: m.id, name: m.name, bond, potential, strength, policy,
+        score: policy === '관계' ? bond : policy === '잠재력' ? potential : strength };
+    });
+    ranked.sort((a,b) => b.score - a.score || b.bond - a.bond || a.id - b.id);
+    return { policy, heir: ranked[0] };
+  },
+  teachHeirs() {
+    if (!this.yearTurns) return;
+    for (const mentor of this.state.mercs) {
+      if (mentor.status !== 'idle') continue;
+      const heir = this.heirPlan(mentor)?.heir;
+      const pupil = heir && this.state.mercs.find(m => m.id === heir.id);
+      if (!pupil || pupil.status !== 'idle') continue;
+      this.addRel(mentor, pupil, 5);
+      this.state.accounts?.bonds.push(mentor.name + ' → ' + pupil.name + ' · 후계 수업 (+5)');
+    }
+  },
+  leaveLegacy(m) {
+    const plan = this.heirPlan(m);
+    if (!plan) return {};
+    const heir = plan.heir;
+    const trait = this.traitsOf(m).find(k => ['brave','sturdy','lucky','genius','diligent'].includes(k));
+    const note = heir ? heir.name + ' 지명 · ' + heir.policy + ' 우선' : '계승 교본 1권 보관';
+    this.log(m.name + ' · ' + this.className(m) + ' · ' + note, 'good');
+    return heir ? { heir, trait } : { manual: 1 };
+  },
+  // 구 저장의 미승계 명부도 한 권으로 취급한다. 장비 자동 판매와 분리해 명부에 보관한다.
+  manualCount(a) {
+    return !a.successor && !a.heir && this.legacyOf(a) ? (a.manual ?? 1) : 0;
+  },
+  declineHeir(id, a) {
+    if (!this.yearTurns || !this.state.alumni?.includes(a) || a.successor || !a.heir || a.heir.id !== id) return false;
+    this.log(a.heir.name + '의 지명 해제 · ' + a.job + ' 계승 교본 1권 보관');
+    delete a.heir;
+    a.manual = 1;
+    if (this.state.mercs.some(m => m.id === id)) this.saveManagement();
+    return true;
+  },
   successionBlock(m, a) {
     const s = this.state, key = this.legacyOf(a);
     if (!this.yearTurns || !key || !s.alumni?.includes(a) || a.successor || !s.mercs.includes(m)
@@ -1110,6 +1167,9 @@ const Game = {
     const job = CAPTAIN_CLASSES[key] || HERO_CLASSES[key];
     if (!job || job.style !== m.cls) return '같은 기본 직업 계열만 계승 가능';
     if (s.mercs.some(x => (x.cap || x.hcls || x.legacy) === key)) return '현역 보유자가 있습니다.';
+    if (a.heir && a.heir.id !== m.id) return a.heir.name + ' 정식 지명';
+    if (!a.heir && !this.manualCount(a)) return '계승 교본 없음';
+    if (s.alumni.some(x => x !== a && !x.successor && x.heir?.id === m.id)) return '다른 직업의 정식 후계자입니다.';
     if (m.status !== 'idle' || this.company(m.companyId)?.missionId) return '귀환 및 회복 후 가능';
     if (CAPTAIN_CLASSES[key] && !this.isCaptain(m)) return this.officerBlock(m, true);
     return '';
@@ -1127,8 +1187,16 @@ const Game = {
       delete m[stage];
       delete m.look[stage];
     }
-    a.successor = { id, name: m.name };
-    const text = a.name + '의 고유직업 계승 · ' + this.className(m);
+    const formal = !!a.heir;
+    if (formal) {
+      const before = a.heir.potential;
+      m.gv = Math.min(120, before + 8);
+      m.legacyGrowth = this.gvMul(m.gv) / this.gvMul(before);
+      if (a.trait && !this.hasTrait(m, a.trait)) m.legacyTrait = a.trait;
+    } else a.manual = 0;
+    m.formalHeir = formal;
+    a.successor = { id, name: m.name, formal };
+    const text = a.name + (formal ? '의 정식 계승 · ' : '의 교본 계승 · ') + this.className(m);
     this.careerEvent(m, text);
     this.log(m.name + ' · ' + text, 'good');
     if (m.xpBank) this.gainExp(m, 0);
@@ -1248,7 +1316,11 @@ const Game = {
   growthOf(m) {
     // v2 판: 대장·영웅은 굴리지 않는다 (unitGv — 성능에 맞춘 보장 값). capMul 은 측정용 손잡이 (기본 1 = 지금 수치 그대로)
     const cm = this.state && this.state.unitRule === 2 && typeof UNIT_RULES !== 'undefined' ? UNIT_RULES.capMul : 1;
-    if (m.legacy) return { ...(CAPTAIN_CLASSES[m.legacy] || HERO_CLASSES[m.legacy]).growth };
+    if (m.legacy) {
+      const g = { ...(CAPTAIN_CLASSES[m.legacy] || HERO_CLASSES[m.legacy]).growth };
+      if (m.legacyGrowth) for (const k of Object.keys(g)) g[k] *= m.legacyGrowth;
+      return g;
+    }
     if (m.role === 'captain') { const g = { ...CAPTAIN_CLASSES[m.cap].growth }; if (cm !== 1) Object.keys(g).forEach((k) => { g[k] *= cm; }); return g; }
     if (m.hcls) {
       // 특별 용병: 이야기를 진행할수록 성장률이 대장 수준으로 오른다
@@ -1932,7 +2004,7 @@ const Game = {
     const s = this.state;
     if (!Array.isArray(s.alumni)) s.alumni = [];
     if (s.accounts) s.accounts[end === '은퇴' ? 'retired' : 'fallen'].push(m.name);
-    s.alumni.push({ name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
+    s.alumni.push({ ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
@@ -1983,6 +2055,7 @@ const Game = {
     this.returnEquipment(m);
     this.leaveCompany(m, cohesionLoss);
     s.mercs = s.mercs.filter((x) => x.id !== m.id);
+    for (const a of s.alumni || []) if (a.heir?.id === m.id && !a.successor) this.declineHeir(m.id, a);
     // D59: 단원이던 대장이 떠남 — cs.mem (합류 이력). 봉인의 속삭임 부장·「영입」으로 다시 들이지 않는다 (js/captains.js capWasMember)
     if (this.isCaptain(m) && s.captains && s.captains[m.cap]) { s.captains[m.cap].status = 'lost'; s.captains[m.cap].mem = 1; }
     if (m.hero && !s.heroes[m.hero].dead && !s.heroes[m.hero].retired) {
@@ -2211,6 +2284,7 @@ const Game = {
     if (s.over) return false;
     const prevRank = this.rankIndex();
     if (s.rivalry?.offer) this.settleRival(s.contracts.find(c => c.id === s.rivalry.offer.id), false);
+    this.teachHeirs();
     s.day++;
     if (s.scoutRule) this.scoutDaily();   // 스카우팅 판: 돌아온 스카우트·지원자 기한 (난수 없음)
 
