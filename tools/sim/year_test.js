@@ -16,7 +16,7 @@ function start(mode = 'battle', seed = 71, annual = true) {
   G.yearTurns = annual;
   G.newGame(mode);
   G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
-  return { G, s: G.state, co: G.ownCompanies()[0], stats: vm.runInContext('Stats', ctx) };
+  return { G, ctx, s: G.state, co: G.ownCompanies()[0], stats: vm.runInContext('Stats', ctx) };
 }
 
 const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).map(m => m.id) }];
@@ -28,6 +28,36 @@ function campaign(G, s) {
   const c = G.campaignCard({ id: s.nextId++, attacker: w.a, defender: w.b, slots: 1 }, 'frost', 'attack', w.a, w.b, 3);
   s.contracts.unshift(c);
   return c;
+}
+// Every unique class can pass down without transferring its owner's identity.
+{
+  const { G, s, co, ctx } = start();
+  const jobs = vm.runInContext('LEGACY_JOBS.map(k => [k, CAPTAIN_CLASSES[k], HERO_CLASSES[k]])', ctx);
+  assert.equal(new Set(jobs.map(j => j[0])).size, 56);
+  G.removeMerc(G.leader(co), '', '', 0);
+  for (const [key, captain, hero] of jobs) {
+    const job = captain || hero;
+    const m = G.makeUnit(job.style, 1, mulberry(99), {gv:60});
+    G.enlist(m);
+    Object.assign(m, { companyId: co.id, officer: true, quests: 12, aideRuns: 5 });
+    co.aideId = m.id;
+    s.alumni = [{ name: '전임자', job: job.name, end: '전사' }];
+    assert.equal(G.legacyOf(s.alumni[0]), key);
+    const base = m.cls;
+    m.cls = base === 'mage' ? 'warrior' : 'mage';
+    assert.equal(G.succeed(m.id, 0), false);
+    m.cls = base;
+    assert.ok(G.succeed(m.id, 0), key);
+    assert.equal(G.className(m), job.name);
+    assert.equal(m.look.legacy, key);
+    assert.ok(!m.hero && !m.cap && !m.hcls);
+    assert.equal(G.kitOf(m).sk, captain ? job.acts : job.aideActs);
+    assert.ok(G.skillsOf(m).actives.length);
+    G.growthOf(m);
+    s.birthYears[m.id] = s.day - 60;
+    assert.ok(G.retire(m.id));
+    assert.equal(s.alumni.at(-1).legacy, key);
+  }
 }
 // Convert a daily save once, leaving a deployed party's snapshot and return date intact.
 {
@@ -331,13 +361,15 @@ for (const mode of ['battle','roll']) {
   s.birthYears[leader.id] = s.day - 55;
   assert.ok(G.retire(leader.id));
   assert.equal(s.alumni.at(-1).duty, '고문');
-  assert.equal(m.inherited.mentor, leader.name);
-  assert.ok(G.advanceOfficer(m.id,true));
+  assert.ok(G.succeed(m.id, 0));
+  assert.equal(m.mentorName, leader.name);
+  assert.equal(G.succeed(m.id, 0), false);
   assert.equal(G.aideOf(co), null);
   assert.equal(G.leader(co), m);
   assert.equal(G.advanceOfficer(m.id,true), false);
-  assert.equal(G.leadOf(m).cls[leader.cls], 0.08);
-  assert.equal(G.className(m), '전사');
+  assert.equal(G.leadOf(m), G.leadOf(leader));
+  assert.equal(G.className(m), G.className(leader));
+  assert.equal(G.kitOf(m).sk, G.kitOf(leader).sk);
   assert.equal(G.skillsOf(m).actives.length, 2);
   const next = G.makeContract({type:'hunt',province:'frost',issuer:'north',level:1});
   s.contracts.unshift(next);
@@ -346,6 +378,7 @@ for (const mode of ['battle','roll']) {
   for (const [age,stage] of [[39,0],[40,1],[54,1],[55,2]]) {
     s.day = s.birthYears[m.id] + age;
     assert.equal(G.portraitStage(m.look), stage);
+    assert.equal(G.portraitStage({ born: m.look.born, hcls: 'silverscout' }), stage);
   }
   G.save();
   assert.ok(G.load());

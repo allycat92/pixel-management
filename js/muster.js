@@ -91,7 +91,7 @@ Object.assign(Game, {
       const us = ms.slice(0, GROUP_MAX).map((m) => {
         const sh = Stats.sheet(m, { type: c.type, party: o.ms, company: o.c, members: o.ms, contract: c, aid });
         const kit = this.kitOf(m, o.c);
-        const u = { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
+        const u = { id: m.id, named: m.name, look: m.look, cls: m.cls, job: m.legacy || m.master || m.adv || m.hcls || m.cap || m.cls, trait: m.trait, level: m.level,
           leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: kit.sk,
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };

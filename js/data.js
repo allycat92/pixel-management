@@ -96,6 +96,13 @@ const HAIR_COLORS = ['#2b1d14', '#5a3720', '#a8642a', '#e3c565', '#c9c2b8', '#8c
 
 // G63의 s/l은 머리 길이만 뜻한다. 초상과 전신 그림은 같은 얼굴 키를 쓴다.
 // 고유 인물의 합류 당시 연령. 이미 백발인 인물의 외형도 반영한다.
+// 후계자 복장 시트 순서. 앞 세 장은 4×4, 마지막은 3×3.
+const LEGACY_JOBS = [
+  'blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade',
+  'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen',
+  'titan', 'purifier', 'censer', 'mooncaller', 'rootkeeper', 'crusader', 'arbalest', 'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander', 'frostshield', 'falconer',
+  'bogwitch', 'bountyhunter', 'battlemonk', 'harpooner', 'runecarver', 'alchemist', 'whiteblade', 'dragonhunter',
+];
 const JOIN_AGE = {
   admiral:45, arbalest:30, archmagus:58, bard:27, beastmaster:32, blademaster:28,
   censer:26, crusader:31, demonhunter:55, dragonslayer:31, elfwarden:38, fieldmedic:28,

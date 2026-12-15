@@ -20,7 +20,7 @@
           el('span', { class: 'lv', text: ` Lv. ${m.level}` + (Game.ageOf(m) == null ? '' : ` · ${Game.ageOf(m)}세`) }), m.hero ? el('span', { class: 'hero-mark', title: '특별 용병' }, uiIcon('star', 13, '', '★')) : null),
         el('span', { class: 'small muted' }, cap
           ? `${Game.className(m)} · 지휘 「${Game.leadOf(m).name}」${m.trait !== 'none' ? ` · ${TRAITS[m.trait].name}` : ''}`
-          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
+          : `${aide ? (Game.hasAideKit(m) ? '부관 · ' : '대리 부관 · ') : ''}${Game.className(m)} (${m.legacy ? '후계자' : m.hcls ? `특별 · 이야기 ${Game.heroCh(m)}/${Game.heroStoryLength(m)}장` : UNIT_TIERS[Game.classTier(m)].name})${Game.state.unitRule === 2 && Game.unitGv(m) != null ? ` · 성장 ${Game.gvGrade(Game.unitGv(m))[0]}·${Game.unitGv(m)}` : Game.unitApt(m) ? ` · 자질 ${Game.unitApt(m)}` : ''}${Game.traitsOf(m).map((k) => ` · ${TRAITS[k].name}`).join('')}`)),
       el('span', { class: 'mtags' },
         Game.serviceWear(m) ? el('span', { class: 'tag tag-injured', text: '노화 −' + Game.serviceWear(m) + '%' }) : null,
         Game.apprenticeBonus(m, 'mission') ? el('span', { class: 'tag tag-promo', text: '지도 +' + Game.apprenticeBonus(m, 'mission') + '%' }) : null,
@@ -273,7 +273,7 @@
   function memberNeeds(m, stock) {
     const needs = [];
     if (m.status !== 'quest' && (Game.canPromote(m) || Game.canMaster(m))) needs.push('promo');
-    else if (!Game.isCaptain(m) && Game.atCap(m) && (m.hcls ? Game.heroNextCap(m) : Game.classTier(m) < 2)) needs.push('cap');
+    else if (!m.legacy && !Game.isCaptain(m) && Game.atCap(m) && (m.hcls ? Game.heroNextCap(m) : Game.classTier(m) < 2)) needs.push('cap');
     const slots = ['weapon', 'armor', 'trinket'].filter(k => !m.equip?.[k] && stock.has(k)).length;
     if (slots) needs.push('gear');
     if (m.fatigue >= 80) needs.push('tired');

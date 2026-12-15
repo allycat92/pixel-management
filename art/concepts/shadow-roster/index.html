@@ -45,5 +45,22 @@ for (const [key, names] of Object.entries(groups)) {
     row.append(fig);
   });
 }
+const jobs = ["검귀","철벽 수호자","전술가","창기병","덫사냥꾼","떠돌이 마법사","야전 의무관","해결사","노병","바람 사냥꾼","그림자 두목","음유 검객","야수 조련사","룬 대장장이","순례 기사","마검사","성광 기사","저주술사","해방 검투사","퇴역 제독","엘프 숲지기","전쟁군주","초원의 칸","공성 기술자","대심문관","해적왕","서리 영주","용살자","마귀 사냥꾼","대현자","빛의 사도","밤의 여왕","거인의 피","성화 마도사","성전 척후","달의 무녀","뿌리지기","성전 기사","성광 석궁수","은빛 순찰자","파문 성녀","가면 의적","투기장 패왕","마탑 계승자","해적 선장","몰락 기사단장","얼음 방패 처녀","초원 매사냥꾼","늪의 산파 마녀","현상금 사냥꾼","전투 수도사","작살 사냥꾼","설원 룬 새김꾼","궁정 연금술사","백발 검객","잿빛 용 사냥꾼"];
+for (const [first, last, title] of [[0,39,'대장'],[39,56,'특별 부관']]) {
+  const heading = document.createElement('h2'), row = document.createElement('section');
+  if (!first) heading.id = 'legacy';
+  heading.textContent = title + ' 직업 후계자 · ' + (last-first) + '종';
+  document.body.append(heading,row);
+  for (let i=first; i<last; i++) {
+    const fig = document.createElement('figure'), img = document.createElement('div'), label = document.createElement('figcaption');
+    const page = Math.floor(i/16), pos = i%16, size = page === 3 ? 3 : 4;
+    img.style.backgroundImage = 'url(legacy' + page + '.png)';
+    img.style.backgroundSize = size*100 + '% ' + size*100 + '%';
+    img.style.backgroundPosition = pos%size*100/(size-1)+'% '+Math.floor(pos/size)*100/(size-1)+'%';
+    label.textContent = jobs[i];
+    fig.append(img,label);
+    row.append(fig);
+  }
+}
 </script>
 </html>

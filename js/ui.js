@@ -319,6 +319,16 @@ const UI = (() => {
   const shadowPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('portraits') === 'shadow';
   function shadowPortrait(look, cls) {
     if (!shadowPreview || !Number.isInteger(look?.uniform) || look.cap || look.hcls) return null;
+    if (look.legacy) {
+      const index = LEGACY_JOBS.indexOf(look.legacy);
+      if (index < 0) return null;
+      const page = Math.floor(index / 16), pos = index % 16, size = page === 3 ? 3 : 4;
+      const node = el('span', { class: cls + ' merc-art shadow-portrait legacy-art', 'aria-hidden': 'true' });
+      node.style.backgroundImage = 'url("art/concepts/shadow-roster/legacy' + page + '.png")';
+      node.style.backgroundSize = (size * 100) + '% ' + (size * 100) + '%';
+      node.style.backgroundPosition = (pos % size * 100 / (size - 1)) + '% ' + (Math.floor(pos / size) * 100 / (size - 1)) + '%';
+      return node;
+    }
     if (look.officer != null) {
       const node = el('span', { class: cls + ' merc-art shadow-portrait officer-art', 'aria-hidden': 'true' });
       const sheet = look.gender === 'female' ? 'female' : 'male';
@@ -641,6 +651,7 @@ const UI = (() => {
   }
   function roleBadge(m) {
     if (Game.isCaptain(m)) return el('span', { class: 'role-badge captain', title: `용병대장: 고유 직업, 높은 성장률, 레벨 상한 ${Game.levelCap(m)}` }, uiIcon('crown', 13, '', '♛'), ' 대장');
+    if (m.legacy) return el('span', { class: 'role-badge hero', text: '후계자' });
     if (m.hcls) return el('span', { class: 'role-badge hero', title: '특별 용병: 고유 직업을 가진 대원. 이야기를 진행할수록 강해진다' }, uiIcon('star', 13, '', '★'), ' 특별 용병');
     return el('span', { class: 'role-badge unit', title: '용병 대원: 승급하면서 직업을 선택한다', text: `${UNIT_TIERS[Game.classTier(m)].name} 대원` });
   }
@@ -977,6 +988,7 @@ const UI = (() => {
     const title = archived ? m.day + '일차 · ' + m.end + (m.duty ? ' · ' + m.duty : '') + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
     return el('details', { class: 'career-book' },
       el('summary', { text: title + ' · 출격 ' + m.quests + '회' }),
+      archived && m.successor ? el('div', { text: '직업 후계자 · ' + m.successor.name }) : null,
       events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + '일차' }), ' ' + e.text)))
         : el('p', { class: 'small muted', text: '다음 이정표부터 기록합니다.' }));
   }
@@ -1026,6 +1038,40 @@ const UI = (() => {
         ...a.bonds.map(text => el('div', { class: 'small', text }))) : null);
   }
 
+  function lineagePanel(m) {
+    if (m.cap || m.hero) {
+      const stages = [0, 1, 2];
+      return el('details', { class: 'career-book' },
+        el('summary', { text: '연령별 초상 · ' + m.name }),
+        el('div', { class: 'row-inline' }, ...stages.map(stage =>
+          el('div', { class: 'small muted' },
+            veteranPortrait(Art.img(Art.idOf.merc(m), 'portrait art-portrait'), m.cap || m.hero, stage),
+            el('div', { text: ['기본', '40세부터', '55세부터'][stage] })))));
+    }
+    if (m.legacy) return el('p', { class: 'good small', text: m.mentorName + '의 후계자 · ' + Game.className(m) });
+    if (!m.officer) return null;
+    const entries = (Game.state.alumni || []).map((a, i) => {
+      const key = Game.legacyOf(a), job = CAPTAIN_CLASSES[key] || HERO_CLASSES[key];
+      if (!job || job.style !== m.cls || a.successor) return null;
+      const block = Game.successionBlock(m, a);
+      const promote = CAPTAIN_CLASSES[key] && !Game.isCaptain(m);
+      const reserve = promote && m.companyId && Game.leader(Game.company(m.companyId));
+      const preview = { ...m.look, legacy: key };
+      return el('div', { class: 'career-book' },
+        el('div', { class: 'row-inline' }, shadowPortrait(preview, 'portrait'),
+          el('strong', { text: a.name + ' · ' + job.name })),
+        el('p', { class: 'small', text: (job.aideActs || job.acts).map(x => x.name).join(' · ') + ' · ' + (job.lead?.name || job.skill) }),
+        el('button', { class: 'btn small guard succeed', disabled: block ? 'disabled' : null,
+          text: promote ? '대장 승진 및 계승' : '직업 계승',
+          onclick: () => confirmBox(m.name + '의 ' + Game.className(m) + ' 직업을 ' + job.name + ' 직업으로 교체할까요? ' +
+            '기존 직업 기술과 성장 방식이 바뀝니다. 개인 이야기와 전용 장비는 물려받지 않습니다. 한 번만 선택할 수 있습니다.' +
+            (reserve ? ' 승진 후 예비로 이동합니다.' : ''), () => { if (Game.succeed(m.id, i)) openMerc(m.id); }) }),
+        block ? el('span', { class: 'small muted', text: ' ' + block }) : null);
+    }).filter(Boolean);
+    return el('section', { class: 'career-book' }, el('strong', { text: CLASSES[m.cls].name + ' 계열 고유직업 계승' }),
+      ...(entries.length ? entries : [el('p', { class: 'small muted', text: '은퇴·전사한 같은 계열의 대장이나 특별 용병이 남긴 직업이 없습니다.' })]));
+  }
+
   function officerPanel(m) {
     if (!Game.yearTurns || !Game.canAge(m)) return null;
     const captain = Game.isCaptain(m), qualified = Game.hasAideKit(m), c = Game.company(m.companyId);
@@ -1039,7 +1085,7 @@ const UI = (() => {
       el('strong', { text: captain ? '용병대장' : qualified ? '정식 부관 자격' : '부관 후보' }),
       el('div', { class: 'small', text: captain ? '지휘 출격 ' + (m.commandRuns || 0) + '회 · 3회마다 전력 +1% (현재 +' + Game.commandExperience(m) + '%, 최대 10%)'
         : '출격 ' + m.quests + '회 · 정식 부관 출격 ' + (m.aideRuns || 0) + '회' }),
-      m.inherited ? el('div', { class: 'small good', text: m.inherited.mentor + '에게 계승 · ' + m.inherited.name + ' · ' + CLASSES[m.inherited.cls].name + ' 계열 지휘 강화' }) : null,
+      lineagePanel(m),
       c && (captain || Game.isAide(m)) ? el('div', { class: 'small muted', text: '대장과 정식 부관 동반 시 전우 +3%, 맹우 +5% · 현재 +' + Game.liaisonBonus(c) + '%' }) : null,
       !captain ? el('button', { class: 'btn small guard', disabled: block ? 'disabled' : null, text: action,
         onclick: () => confirmBox(m.name + ' · ' + action + '을 진행할까요? ' +
@@ -1069,7 +1115,7 @@ const UI = (() => {
     if (m.status !== 'quest') {
       // Q86: 승급·직업 계통은 창만 여는 단추지만 .guard — 414 에서 아래 줄 「해고」 옆 빈 자리 탭이 위 단추로 보정되어 엉뚱한 창이 열렸다
       if (Game.canPromote(m) || Game.canMaster(m)) actions.push(el('button', { class: 'btn small primary guard', text: Game.canMaster(m) ? '최상급 승급' : '승급', onclick: () => openPromote(m.id) }));
-      else if (m.role !== 'captain' && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
+      else if (!m.legacy && m.role !== 'captain' && !m.hcls) actions.push(el('button', { class: 'btn small guard', text: '직업 계통', onclick: () => openPromote(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '장비', onclick: () => openEquip(m.id) }));
       actions.push(el('button', { class: 'btn small', text: '이동', onclick: () => openTransfer(m.id) }));
       if (!Game.retirementBlock(m)) {
@@ -4172,7 +4218,7 @@ const UI = (() => {
     control: () => `영지를 쥔 세력의 지배력입니다. 의뢰 카드의 「장악도 −12」·「+20」은 이겼을 때의 기본 효과입니다. 「−」는 그때 그 영지가 대상 세력의 땅일 때, 「+」는 의뢰주 세력의 땅일 때만 듭니다. 이미 높으면 덜 오르고(최대 100), 세력·명소에 따라 덜 깎이기도 합니다. 작전 후원 카드의 숫자는 이를 넣어 지금 장악도로 셈한 값입니다. 0이 되면 영지는 그 주인과 전쟁 중인 공격 세력에게 넘어갑니다. 공격 세력이 없거나 전쟁 중이 아니면 5에서 버팁니다. 패권 세력(전면전 상대 포함)의 수도는 결전 없이 넘어가지 않고(재앙에는 이 보호가 없고, 반란 중에는 반군과 그 세력의 전쟁 상대에게도 풀립니다), 작전 후원으로는 영지를 빼앗을 수 없으며, 재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지합니다.`,
     // L14: 아군 부대 수는 보낸 용병단을 포함한 한도 (js/muster.js groupsN) — 지원 부대를 그만큼 보장하지 않는다. 사천왕 결전(kingsSpec)은 지원 부대 없음
     companies: (battle) => `직속 용병단은 길드 단원으로 꾸린 용병단입니다(사무실을 증축하면 더 둘 수 있음). 외부 용병단은 4주 계약으로 빌리는 용병단으로, 계약금·주간 유지비를 내고 의뢰 보상의 몫을 떼어 줍니다.${battle ? ` 아군은 보낸 용병단을 포함해 보통 2부대(★5 이상·결전·보스 토벌은 3부대)까지 서고, 남은 자리에 의뢰주 세력 병사(중립 의뢰는 마을 자경단)가 지원 부대로 섭니다. 의뢰주 세력의 영웅이 함께 싸우는 의뢰(편승)에서는 영웅이 그 지원 부대를 이끌고, 명소의 원군만 자리를 채웠으면 영웅 부대가 따로 한 부대 더 서서 최대 3부대까지 됩니다.${Game.kingsFinal() ? ' 사천왕과 맞서는 최종 결전에는 지원 부대가 없습니다.' : ''}` : ''}`,
-    aide: '부관은 용병단의 둘째 자리입니다. 일반 단원도 5회 출격 후 상세 화면에서 정식 부관으로 임명할 수 있습니다. 총 12회 출격과 정식 부관 출격 5회를 채우면 대장으로 승진할 수 있습니다. 전임 대장과 전우 이상이면 지휘 특성을 일부 계승합니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
+    aide: '부관은 용병단의 둘째 자리입니다. 일반 단원도 5회 출격 후 상세 화면에서 정식 부관으로 임명할 수 있습니다. 총 12회 출격과 정식 부관 출격 5회를 채우면 대장으로 승진할 수 있습니다. 일반 단원 출신 정식 부관과 대장은 은퇴·전사한 같은 직업 계열의 고유직업을 하나 계승할 수 있습니다. 「대원 3/3」은 대장·부관을 뺀 대원 칸만 셉니다.',
     // L14: 여관은 다치지 않은 단원만 (js/game.js nextDay), 의무실 피로 회복·출격 피로 감면은 새 시설 규칙 판만 (facT().infirmary.rest·march), 관리인·의무관은 스태프 판만.
     //       탈진 자동 제외의 예외: 전투 판정에서 그 이야기 의뢰의 영웅 (js/ui-tabs.js defaultDispatchMembers)
     fatigue: (battle) => {
