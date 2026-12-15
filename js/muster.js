@@ -95,6 +95,10 @@ Object.assign(Game, {
           leader: this.isCaptain(m), unique: this.isCaptain(m) || !!m.hcls, sk: kit.sk,
           art: m.cap ? `portrait/captain/${m.cap}` : m.hero ? `portrait/hero/${m.hero}` : null, capKey: m.cap || null, heroKey: m.hero || null,
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
+        if (bm && this.yearTurns) {
+          const { chance, style } = this.tacticsOf(m);
+          u.tactics = { chance, style };
+        }
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
         if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다
         if (kit.ult) u.ult = kit.ult;   // 궁극기 (P3): { key, pow } — 엔진이 CAPTAIN_ULT[key] 를 읽는다

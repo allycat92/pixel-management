@@ -29,6 +29,63 @@ function campaign(G, s) {
   s.contracts.unshift(c);
   return c;
 }
+// Run the real step loop with controlled positions and no competing casts.
+{
+  const { G, s, co, ctx } = start();
+  const B = vm.runInContext('Battle', ctx);
+  const m = s.mercs[0];
+  const novice = { ...m, trait: 'none', trait2: null, trait3: null, fieldBattles: 0 };
+  assert.equal(G.tacticsOf(novice).chance, 30);
+  assert.equal(G.tacticsOf({ ...novice, trait: 'focused' }).chance, 45);
+  assert.equal(G.tacticsOf({ ...novice, trait: 'impatient' }).chance, 18);
+  assert.equal(G.tacticsOf({ ...novice, fieldBattles: 100, trait: 'genius' }).chance, 98);
+  const card = G.makeContract({ type: 'hunt', province: 'frost', issuer: 'north', level: 1 });
+  const spec = G.muster(card, units(G, co));
+  const saved = JSON.stringify(spec), hash = B.run(spec).hash;
+  m.fieldBattles = 25;
+  assert.equal(B.run(JSON.parse(saved)).hash, hash);
+  assert.equal(G.muster(card, units(G, co)).groups[0].units.find(u => u.id === m.id).tactics.chance, G.tacticsOf(m).chance);
+  function cast(style, chance, mode) {
+    const st = B.begin(JSON.parse(saved));
+    const [leader, u, friend] = st.units.filter(x => x.side === 0);
+    const [near, far, third] = st.units.filter(x => x.side === 1);
+    for (const x of st.units) Object.assign(x, { stunUntil: 5, x: 400, y: 100, stealthUntil: 0 });
+    leader.tactics = { chance: mode === 'order' ? 100 : 0, style: 'rush' };
+    Object.assign(u, { x: 100, stunUntil: 0, tactics: { chance, style }, cls: 'mage', pv: null, ultD: null, healer: false });
+    const heal = mode === 'heal';
+    u.skills = [{ left: 10, shot: 'arrow', range: 100 },
+      { name: 'test', left: 0, range: 100, cd: 6, shot: 'arrow', tgt: heal ? 'hurt' : 'enemy', aoe: mode === 'group' ? 12 : 0, dmg: 1 }];
+    Object.assign(near, { healer: false, skills: [{ left: 4 }], captain: false, x: 130 });
+    far.x = 155; far.healer = true; third.x = 160;
+    if (mode === 'hidden') far.stealthUntil = 5;
+    if (mode === 'taunt') { u.tauntUntil = 5; u.tauntBy = near; }
+    if (mode === 'guard') { near.x = 135; friend.x = 172; friend.healer = true; }
+    if (mode === 'finish') far.hp = far.maxHp * 0.1;
+    if (heal) {
+      friend.x = 120; friend.hp = friend.maxHp * 0.45;
+      leader.x = 145; leader.hp = leader.maxHp * 0.40;
+      near.target = friend; near.reach = 20;
+    }
+    B.step(st);
+    const target = st.shots.find(x => x.from === u).to;
+    return [near, far, leader, friend].indexOf(target);
+  }
+  assert.equal(cast('rush', 0), 0);
+  assert.equal(cast('rush', 100), 1);
+  assert.equal(cast('rush', 100, 'hidden'), 0);
+  assert.equal(cast('rush', 100, 'taunt'), 0);
+  assert.equal(cast('careful', 100), 0);
+  assert.equal(cast('careful', 100, 'order'), 1);
+  assert.equal(cast('careful', 100, 'group'), 1);
+  assert.equal(cast('guard', 100, 'guard'), 1);
+  assert.equal(cast('focus', 100, 'finish'), 1);
+  assert.equal(cast('guard', 0, 'heal'), 2);
+  assert.equal(cast('guard', 100, 'heal'), 3);
+  s.contracts.unshift(card);
+  assert.ok(G.dispatch(card.id, units(G,co)));
+  assert.equal(m.fieldBattles, 26);
+}
+
 // A mentor ranks only compatible, trusted officers. Choice stays fixed after departure.
 for (const route of ['formal', 'leave', 'decline']) {
   const formal = route === 'formal';
@@ -73,6 +130,7 @@ for (const route of ['formal', 'leave', 'decline']) {
   assert.ok(G.succeed(m.id, 0));
   assert.equal(G.manualCount(a), 0);
   assert.equal(m.formalHeir, formal);
+  assert.equal(m.taughtStyle, formal ? 'rush' : undefined);
   assert.equal(m.gv, formal ? 83 : 60);
   assert.equal(G.hasTrait(m, 'brave'), formal);
   assert.ok(G.hasTrait(m, 'lucky'));

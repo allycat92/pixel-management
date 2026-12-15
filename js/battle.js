@@ -761,6 +761,7 @@ const Battle = (() => {
     });
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
+    st.thoughtSeed = seed;
     passiveStart(st);
     ultStart(st);
     // MOR: 사기 규칙 (spec.mr). 옛 편성은 st.mor 이 없어 옛 후퇴·패주 규칙 그대로 (기록 해시 그대로)
@@ -2083,14 +2084,58 @@ const Battle = (() => {
   }
 
   // 스킬을 쓸 대상 찾기 (없으면 null)
+  // 2초 단위로 판단을 고정한다. 프레임 수나 대상 수가 바뀌어도 전투 난수열을 소비하지 않는다.
+  function assess(st, u) {
+    const windowId = Math.floor(st.t / 2);
+    if (u.thoughtAt === windowId) return;
+    u.thoughtAt = windowId;
+    u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
+  }
+  function orders(u) {
+    const c = u.g.captain;
+    return c && c.leader && c.alive && !c.fled && !c.g.routed && c.alert ? c.tactics.style : u.tactics.style;
+  }
+  // 낮을수록 먼저 노린다. 사거리·은신·도발은 점수보다 앞서 검사한다.
+  function aimBonus(u, e, live, sk) {
+    const style = orders(u);
+    let bonus = 0;
+    if (style === 'rush') bonus += e.healer ? 56 : isBack(e) ? 38 : e.captain ? 24 : 0;
+    if (style === 'guard' && isDiver(e, live)) bonus += 64;
+    if (style === 'focus') {
+      const leader = u.g.captain;
+      if (leader !== u && leader?.alive && !leader.fled && leader.target === e) bonus += 32;
+      bonus += 38 * (1 - ratio(e));
+    }
+    if (style === 'careful') bonus += (e.target === u ? 12 : 0) + 50 * (1 - ratio(e));
+    if (u.cls === 'rogue' && isBack(e)) bonus += 36;
+    if (u.cls === 'warrior' && isDiver(e, live)) bonus += 24;
+    if (u.cls === 'archer' && ratio(e) < 0.3) bonus += 25;
+    if (sk?.exec) bonus += 65 * (1 - ratio(e));
+    if (sk?.aoe && sk.tgt !== 'self') {
+      for (const f of live) if (f !== e && f.side === e.side && !f.g.routed && dist(f,e) <= sk.aoe) bonus += 50;
+    }
+    return bonus;
+  }
+  function triage(u, a, sk, live) {
+    let urgency = 0;
+    for (const f of live) {
+      if (f.g.routed) continue;
+      if (f.side !== u.side && f.target === a && dist(f,a) <= f.reach + 12) urgency += 0.12;
+      if (sk.aoe && f !== a && f.side === u.side && dist(f,a) <= sk.aoe) urgency += (1 - ratio(f)) * 0.35;
+    }
+    return min(0.35, urgency) + (ratio(a) < 0.25 ? 0.45 : 0);
+  }
   function pickTarget(st, u, sk, live) {
     if (sk.tgt === 'self') return live.some((e) => e.side !== u.side && !e.g.routed && dist(e, u) < 70) ? u : null;
     if (sk.tgt === 'hurt') {
-      let best = null, worst = sk === u.skills[0] ? 0.9 : 0.7;
+      const threshold = sk === u.skills[0] ? 0.9 : 0.7;
+      let best = null, worst = threshold;
       for (const a of live) {
         if (a.side !== u.side) continue;
         const ratio = a.hp / a.maxHp;
-        if (ratio < worst && dist(a, u) <= sk.range) { worst = ratio; best = a; }
+        if (ratio >= threshold || dist(a, u) > sk.range) continue;
+        const score = ratio - (u.alert && sk.left <= 0 ? triage(u, a, sk, live) : 0);
+        if (score < worst) { worst = score; best = a; }
       }
       return best;
     }
@@ -2099,7 +2144,14 @@ const Battle = (() => {
     for (const e of live) {
       if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
       const d = (sk.shot ? dist(e, u) : meleeDist(e, u)) - sizeOf(e);
-      if (d <= reach && d < bd) { bd = d; best = e; }
+      if (!(d <= reach)) continue;
+      if (u.tactics && u.tauntUntil > st.t && u.tauntBy === e) return e;
+      let score = d;
+      if (u.alert && sk !== u.skills[0]) {
+        if (u.pv?.prefer) score += preferBonus(st, u, e, live);
+        score -= aimBonus(u, e, live, sk) + (e === u.target ? 24 : 0);
+      }
+      if (score < bd) { bd = score; best = e; }
     }
     return best;
   }
@@ -2142,7 +2194,7 @@ const Battle = (() => {
     let targets = [t];
     if (sk.hits > 1) {
       targets = live.filter((e) => e.side !== u.side && !e.g.routed && !(e.stealthUntil > st.t) && dist(e, u) - sizeOf(e) <= max(sk.range, 30) + 20)
-        .sort((a, b) => dist(a, u) - dist(b, u)).slice(0, sk.hits);
+        .sort((a, b) => u.alert && (a === t || b === t) ? Number(b === t) - Number(a === t) : dist(a, u) - dist(b, u)).slice(0, sk.hits);
       if (!targets.length) targets = [t];
     }
     const fromX = u.x, fromY = u.y;
@@ -2221,7 +2273,10 @@ const Battle = (() => {
     });
     const live = units.filter((u) => u.alive && !u.fled);
     if (st.pp && !st.over && st.tick % PT === 0) passiveTick(st, live);
-    for (const u of live) { u.ox = u.x; u.oy = u.y; u.dashed = false; }
+    for (const u of live) {
+      u.ox = u.x; u.oy = u.y; u.dashed = false;
+      if (u.tactics) assess(st, u);
+    }
     for (const u of live) {
       u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
       // 대기 감소(cdr, 40% 상한)는 시계를 빨리 돌린다. 침묵이면 특기 시계가 멈추고 특기도 쓰지 못한다
@@ -2279,7 +2334,8 @@ const Battle = (() => {
           const pref = u.pv && u.pv.prefer;
           for (const e of live) {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
-            const d = abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0);
+            const d = abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
+              - (u.alert ? aimBonus(u, e, live, basic) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
           }
@@ -2311,7 +2367,7 @@ const Battle = (() => {
         // 달리는 중: 끝날 때까지 같은 쪽으로 (가장자리 BACK_ROOM 앞이면 멈춘다)
         if (keepRunning(st, u, live, basic) && (bk = backOff(st, u, live, dx, dy, d, u.runDir))) running = true;
         else endRun(st, u);
-      } else if (!hold && basic.shot && d < reach * 0.45 && basic.left > 0 && !(u.runNext > st.t) && !(special && special.left > 0 && special.left < RUN_MIN) && (bk = backOff(st, u, live, dx, dy, d, null)) && clearAhead(u, live, bk[0], bk[1]) && (first = runStep(u, live, bk, tg, SPD))) {
+      } else if (!hold && basic.shot && d < reach * (u.alert ? (orders(u) === 'careful' ? 0.58 : u.cls === 'archer' ? 0.54 : 0.45) : 0.45) && basic.left > 0 && !(u.runNext > st.t) && !(special && special.left > 0 && special.left < RUN_MIN) && (bk = backOff(st, u, live, dx, dy, d, null)) && clearAhead(u, live, bk[0], bk[1]) && (first = runStep(u, live, bk, tg, SPD))) {
         u.run = st.t; u.runDir = bk; running = true; u.runFace = u.face;
       }
       if (running) {

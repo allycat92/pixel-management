@@ -1103,6 +1103,27 @@ const Game = {
     // 이전 저장의 명부에는 당시 직업명만 있다.
     return LEGACY_JOBS.find(k => (CAPTAIN_CLASSES[k] || HERO_CLASSES[k]).name === a.job) || null;
   },
+  // 숙련도는 출격 직전에 고정한다. 기존 저장은 첫 전투 전까지 출격 이력을 근사치로 쓴다.
+  fieldExperience(m) {
+    return m.fieldBattles ?? (m.quests || 0);
+  },
+  tacticsOf(m) {
+    const traits = this.traitsOf(m);
+    const mods = { focused: 15, genius: 12, cautious: 10, scout: 6, reckless: -18, impatient: -12, hothead: -8 };
+    const changes = traits.filter(k => mods[k]).map(k => [k, mods[k]]);
+    const experience = this.fieldExperience(m);
+    const skill = Math.min(100, experience * 4);
+    const chance = clamp(30 + Math.round(skill * 0.6) + changes.reduce((s, x) => s + x[1], 0), 10, 98);
+    let style = m.taughtStyle;
+    if (!style) {
+      if (traits.some(k => ['hothead','reckless','brave','berserker'].includes(k))) style = 'rush';
+      else if (traits.some(k => ['guardian','sturdy','saint','loyal'].includes(k))) style = 'guard';
+      else if (traits.some(k => ['genius','focused','hawkeye','keen'].includes(k))) style = 'focus';
+      else if (traits.some(k => ['cautious','coward','survivor'].includes(k))) style = 'careful';
+      else style = ({ warrior: 'guard', cleric: 'guard', archer: 'focus', rogue: 'rush', mage: 'careful' })[m.cls] || 'focus';
+    }
+    return { style, chance, skill, experience, changes };
+  },
   // 선호는 고유 직업에 귀속된다. 현역 동안에는 예상 후보, 퇴장 시점에만 확정한다.
   heirPolicy(key) {
     if (['tactician','hedgemage','fieldmedic','beastmaster','runesmith','spellblade','hexer','elfwarden',
@@ -1146,7 +1167,7 @@ const Game = {
     const trait = this.traitsOf(m).find(k => ['brave','sturdy','lucky','genius','diligent'].includes(k));
     const note = heir ? heir.name + ' 지명 · ' + heir.policy + ' 우선' : '계승 교본 1권 보관';
     this.log(m.name + ' · ' + this.className(m) + ' · ' + note, 'good');
-    return heir ? { heir, trait } : { manual: 1 };
+    return heir ? { heir, trait, style: this.tacticsOf(m).style } : { manual: 1 };
   },
   // 구 저장의 미승계 명부도 한 권으로 취급한다. 장비 자동 판매와 분리해 명부에 보관한다.
   manualCount(a) {
@@ -1189,6 +1210,7 @@ const Game = {
     }
     const formal = !!a.heir;
     if (formal) {
+      if (a.style) m.taughtStyle = a.style;
       const before = a.heir.potential;
       m.gv = Math.min(120, before + 8);
       m.legacyGrowth = this.gvMul(m.gv) / this.gvMul(before);

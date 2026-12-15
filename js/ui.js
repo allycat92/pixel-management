@@ -1040,6 +1040,24 @@ const UI = (() => {
         ...a.bonds.map(text => el('div', { class: 'small', text }))) : null);
   }
 
+  const doctrines = {
+    rush: ['돌격', '적 치유사와 후열을 먼저 압박합니다.'],
+    guard: ['호위', '아군 후열에 접근한 적을 먼저 막습니다.'],
+    focus: ['집중 공격', '대장의 표적과 체력이 낮은 적에 화력을 모읍니다.'],
+    careful: ['신중', '약해진 적을 노리고 자신을 위협하는 적과 거리를 벌립니다.']
+  };
+  function tacticsPanel(m) {
+    if (!Game.battleMode()) return null;
+    const t = Game.tacticsOf(m), [name, desc] = doctrines[t.style];
+    const changes = t.changes.map(([k,v]) => TRAITS[k].name + ' ' + (v > 0 ? '+' : '') + v + '%p');
+    return el('details', { class: 'career-book tactics' },
+      el('summary', { text: name + ' · 숙련도 ' + t.skill + '/100 · 전술 판단 ' + t.chance + '%' }),
+      el('p', { class: 'small', text: (m.taughtStyle ? m.mentorName + '에게 전수받은 성향 · ' : '') + desc }),
+      el('div', { class: 'small', text: '실전 ' + t.experience + '회 · 전투 출격마다 숙련도 +4 · 기본 판단 ' +
+        (30 + Math.round(t.skill * 0.6)) + '%' + (changes.length ? ' · ' + changes.join(' · ') : '') }),
+      el('div', { class: 'small muted', text: '2초마다 판단합니다(10~98%). 성공하면 상황에 맞춰 행동하고, 대장도 성공하면 대장의 성향을 따릅니다. 실패하면 기본 행동을 유지합니다.' }));
+  }
+
   function heirPanel(m) {
     const plan = Game.heirPlan(m);
     if (!plan) return null;
@@ -1074,6 +1092,7 @@ const UI = (() => {
       const reserve = promote && m.companyId && Game.leader(Game.company(m.companyId));
       const preview = { ...m.look, legacy: key };
       const benefit = a.heir ? '정식 지명 · ' + a.heir.name + ' (' + a.heir.policy + ' 우선) · 잠재력 ' + a.heir.potential + ' → ' + Math.min(120, a.heir.potential + 8) +
+        (a.style && Game.battleMode() ? ' · ' + doctrines[a.style][0] + ' 전술 전수' : '') +
         (a.trait && a.heir.id === m.id && !Game.hasTrait(m, a.trait) ? ' · ' + TRAITS[a.trait].name + ' 전수' : '') : '교본 ' + Game.manualCount(a) + '권 · 사용 시 1권 소모, 추가 전수 없음';
       return el('div', { class: 'career-book' },
         el('div', { class: 'row-inline' }, shadowPortrait(preview, 'portrait'),
@@ -1107,6 +1126,7 @@ const UI = (() => {
       el('strong', { text: captain ? '용병대장' : qualified ? '정식 부관 자격' : '부관 후보' }),
       el('div', { class: 'small', text: captain ? '지휘 출격 ' + (m.commandRuns || 0) + '회 · 3회마다 전력 +1% (현재 +' + Game.commandExperience(m) + '%, 최대 10%)'
         : '출격 ' + m.quests + '회 · 정식 부관 출격 ' + (m.aideRuns || 0) + '회' }),
+      tacticsPanel(m),
       heirPanel(m),
       lineagePanel(m),
       c && (captain || Game.isAide(m)) ? el('div', { class: 'small muted', text: '대장과 정식 부관 동반 시 전우 +3%, 맹우 +5% · 현재 +' + Game.liaisonBonus(c) + '%' }) : null,
