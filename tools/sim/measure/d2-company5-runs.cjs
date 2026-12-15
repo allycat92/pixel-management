@@ -8,7 +8,7 @@ const knobs=rollKnobs&&JSON.parse(rollKnobs);
 function withRollKnobs(){
  const fs=require('fs'),path=require('path'),vm=require('vm');
  const root=process.env.SIM_ROOT||path.resolve(__dirname,'../../..');
- const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','captains.js','stats.js','muster.js'];
+ const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','evil_path.js','captains.js','stats.js','muster.js'];
  let src=files.map(f=>fs.readFileSync(path.join(root,'js',f),'utf8')).join('\n');
  for(const [key,value] of Object.entries(knobs)){
   assert(['AIDE_ROLL_MUL','SQUAD_POWER','EXT_MEMBER_MUL'].includes(key)&&Number.isFinite(value));

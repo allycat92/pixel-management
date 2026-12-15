@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{spawn}=require('node:child_process');
 const [ra,oa,jobs='8',arm0='base',n0='24',worker,mode,arm,seed0]=process.argv.slice(2);
 const root=path.resolve(ra||'.'),out=path.resolve(oa||'/tmp/d48'),pin='39e07a5595b586982351a13d9530304b69a94869';
-const files=['data.js','classes.js','worlds/v1.js','worlds/v2.js','world.js','content.js','unit_rules.js','game.js','company.js','faction.js','contract.js','captains.js','scout.js','stats.js','morale.js','muster.js','battle.js'].filter(f=>fs.existsSync(path.join(root,'js',f)));
+const files=['data.js','classes.js','worlds/v1.js','worlds/v2.js','world.js','content.js','unit_rules.js','game.js','company.js','faction.js','contract.js','evil_path.js','captains.js','scout.js','stats.js','morale.js','muster.js','battle.js'].filter(f=>fs.existsSync(path.join(root,'js',f)));
 const names={
  resolveMission:'rewards',sell:'sales',tiebreakReward:'other_in',applyEffects:'event',captainJoin:'other_in',
  staffPayday:'staff_wage',scoutHireStaff:'staff_sign',staffInspect:'staff_inspect',contractCompany:'ext_sign',renewCompany:'ext_renew',

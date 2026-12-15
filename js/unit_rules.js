@@ -1,19 +1,19 @@
 // ───────── 일반 대원 자질(E~S)·고유 특성 (docs/plans/2026-12-03_unit_grades_and_branch_recruit.md P1) ─────────
-// 꺼 둔 스위치 (대장 합류 보상 CAPTAIN_MERIT 와 같은 방식). 켜져 있을 때 만든 새 게임(s.unitRule = 1)에서만
+// 구형 자질 규칙(s.unitRule = 1)에서는
 // 접수대 대원(hireUnit)이 만들 때 한 번 자질 한 글자와 특성 하나를 굴려 대원에 적는다 — 그 뒤로는 읽기만 한다.
 //   apt[g]: mul — Lv1 기초치(힘·민첩·지력·체력)와 성장률(growthOf 전체: 기본 + 상급·마스터) 둘 다에 곱한다 (주인 답 1가·2나).
 //           승급 보너스는 자질과 무관. w — 나올 비율(가중치). cost — 고용비 배율 (§2.3)
 //   traits: 특성 가중치 (평범 55 · 좋은 25 · 거래형 12 · 나쁜 8, §3). traitGroup·traitCost: 무리별 고용비 배율
 //   (거래형은 주급 공식에서 이미 탐욕 ×1.3 / 성실 ×0.8 로 갈린다 — 고용비의 기본값은 특성을 뺀 주급으로 잡아 두 번 걸리지 않게)
 // 자질·특성이 없는 대원(시작 3명·세력 정예·측정 도구의 makeUnit(cls, L)·옛 저장)은 C·평범으로 읽는다.
-// on: false — 게임에서는 끔. 도구는 스크립트 앞머리에 var UNIT_KNOBS = { on: true } (봇: SIM_UNIT_KNOBS).
+// 기본 켜짐. 구형 판 재현은 UNIT_KNOBS = { on: false } (봇: SIM_UNIT_KNOBS).
 // 대원에 적히는 것: v1 판 m.apt(글자) · v2 판 m.gv(0–120). 특성 m.trait(첫 칸) · m.trait2·m.trait3(v2 만). 특성 판정은 Game.hasTrait(m, k) 로 세 칸을 본다
 // ── v2 (12-05 유닛 개성화, docs/plans/2026-12-05_unit_individuality.md — 주인 「권함대로 구현」) ──
 // v: 2 면 새 게임은 s.unitRule = 2: 자질 글자 대신 성장률 값 gv(0–120)를 굴린다. v: 1 이면 옛 자질(E~S) 판 (봇 SIM_UNIT_KNOBS='{"on":true,"v":1}')
 //   curve: 값 → 성장 배율 꺾은 직선 [값, 배율] (0 ×0.5 · 60 ×1.0 = 지금 대원 · 120 ×2.5). baseK: 기초치 배율 = 1 + (성장 배율 − 1) × baseK
 //   roll: 0–die 고른 수 n 개의 합 + center − die×n/2 (가운데 60, 양끝 드묾). grades: [글자, 아래 끝 값, 고용비 배율] F~S (UI 배지·몸값)
 const UNIT_RULES = {
-  on: false,
+  on: true,
   v: 2,
   // 100 = 지금 대장 성장(주인 12-05 「기존 1.00배율 대장의 성장률을 100으로」): 대장 성장표는 최상급 대원 성장 합의 약 1.3배 (전사 1.20 · 궁수 1.33 · 마법사 1.32 · 성직자 1.29 · 도적 1.24)
   curve: [[0, 0.5], [60, 1], [100, 1.3], [120, 2.5]],
@@ -179,7 +179,7 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
   ['scout', 'lost'], ['guardian', 'impatient'], ['frenzy', 'bulwark'], ['moneybug', 'frugal'], ['diligent', 'drowsy'], ['vigor', 'glutton'], ['brave', 'monsterfear']];
 
 // ───────── 스카우팅 영입 (docs/plans/2026-12-07_scouting_recruit.md §4, P1 — 주인 12-07 「1. 예」) ─────────
-// 꺼 둔 스위치 (UNIT_RULES·PACE_RULES 와 같은 방식). 켜져 있을 때 만든 새 게임 중 유닛 개성화 v2(s.unitRule 2)·paceRule 8 이상 판에만 s.scoutRule = 1 이 붙는다.
+// 켜져 있을 때 만든 새 게임 중 유닛 개성화 v2(s.unitRule 2)·paceRule 8 이상 판에만 s.scoutRule = 1 이 붙는다.
 // 그 판은 직업 단추 즉시 고용(hireUnit) 대신 「주간 지원자 목록」과 「숙련병 스카우트」로 대원을 들인다 (js/scout.js). 옛 판·끈 판은 지금 모집 흐름 그대로.
 //   home: 본거지 주간 지원자 n + perTavern2 × ⌊접수대 단계 / 2⌋명 (직업 5개 하나씩 보장), 성장률 띠 폭 w(+1 글자), narrowAt 단계부터 한 칸 좁게, 보이는 특성 shown 개
 //   refresh: 「다시 수소문」 신병 n명, 주 max 번, 값 max(min, k × V)
@@ -204,9 +204,9 @@ const NAT_CLASH = [['hothead', 'cautious'], ['bloomer', 'prodigy'], ['hale', 'fr
 //     regionMul: (P2) 거점 지역 특기 역할(region[].staff)의 뽑기 배율 (needMul 과 곱함)
 //     inspect: 뒷조사 값 max(min, k × 띠 계약금 평균) · limits: march 출정 피로 합(의무실 + 의무관) · train 훈련 배율 · send 숙련병 스카우트 인원 상한
 //     listMax: 스태프 카드 최대 장 수 · botCap: 봇 스태프 상한 (P2 봇 규칙)
-// 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: true } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
+// 도구는 스크립트 앞머리에 var SCOUT_KNOBS = { on: false } (봇: SIM_SCOUT_KNOBS) — 깊이 합친다 (js/data.js mergeTune: {"send":{"k":1.3}} 는 send 의 다른 값을 지우지 않음)
 const SCOUT_RULES = {
-  on: false,
+  on: true,
   home: { n: 5, perTavern2: 1, w: 2, narrowAt: 4, shown: 1 },
   refresh: { n: 3, max: 2, k: 0.25, min: 30 },
   inspect: { k: 0.35, min: 15 },
@@ -286,3 +286,9 @@ if (typeof SCOUT_KNOBS !== 'undefined' && SCOUT_KNOBS) {
 //   스카우팅 −.62/−.46/−.65/−.90). 시기 첫 합류 +3~5일은 p/pity 로 없어지지 않는다 (다음 날 소문 → 지부 → 다음 날 연락 — 설계의 몫, 주인 보고)
 const CAP_RUMOR = { on: true, p: 0.75, pity: 3, perDay: 1 };
 if (typeof CAPRUMOR_KNOBS !== 'undefined' && CAPRUMOR_KNOBS) Object.assign(CAP_RUMOR, CAPRUMOR_KNOBS);
+
+const CAP_POOL = { on: true, pick: { early: 4, mid1: 5, mid2: 5, late: 6 } };
+if (typeof CAPPOOL_KNOBS !== 'undefined' && CAPPOOL_KNOBS) {
+  const pick = { ...CAP_POOL.pick, ...CAPPOOL_KNOBS.pick };
+  Object.assign(CAP_POOL, CAPPOOL_KNOBS, { pick });
+}

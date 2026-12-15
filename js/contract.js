@@ -15,6 +15,7 @@ const KINGS_SIZE = 20;   // 최종 결전 사천왕 (paceRule 4): 4 × 5 를 다
 const SPONSOR_OPEN_DAY = 150;
 const SPONSOR_FEE = 1.5, SPONSOR_DAYS = 7, SPONSOR_COOLDOWN = 7, SPONSOR_SAFE_PROVINCES = 2, SPONSOR_CAL_MOD = -8, SPONSOR_ROWS = 8;
 const SPONSOR_BANDS = [3, 2, 1];
+const SPONSOR_ROLL_BANDS = [0.3, 0.5, 0.75];
 // 전면전 공략 보장 (Game.twCapitalCheck, 주인 결정 2026-12-10): 선포한 날부터 first 일 뒤 첫 카드, 카드가 내려간 뒤 cooldown 일 뒤 다시 (보수·★은 보통 결전 카드 그대로)
 const TW_CAP = { first: 0, cooldown: 3 };
 // 후반 보수 시범 (GPT D3 경제 시범안, 2026-12-02): 전투 모드만, from 일부터 일반 의뢰(게시판)·결전의 금화 × mul — 게시할 때 굳힌다 (카드에 보이는 값이 곧 받는 값).
@@ -189,7 +190,7 @@ Object.assign(Game, {
     const s = this.state;
     if (!issuer || FACTIONS[issuer].neutral || !this.willHire(issuer)) return null;
     const doc = this.doctrine(issuer);
-    let enemies = this.warsOf(issuer);
+    let enemies = this.warsOf(issuer).filter((f) => !this.oathCalamity(f));
     const cal = this.state.calamity;
     if (cal && enemies.includes(cal) && Math.random() < 0.75) enemies = [cal];
     // 전면전: 반패권 연합 세력은 주로 그 세력을 친다 (전면전이 없으면 난수를 뽑지 않는다)
@@ -288,14 +289,15 @@ Object.assign(Game, {
     // 전투 모드: 게시판이 BM_BOARD_EXTRA 칸 넓다 — 벅찬 의뢰가 이길 만한 일감의 자리를 빼앗지 않게 (검증 3·5번)
     let max = 3 + s.facilities.board * this.facT().board.slots + (s.resolve === 'battle' ? Stats.KN.BM_BOARD_EXTRA : 0);
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
-    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c)); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
+    s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
     }
     if (s.resolve === 'battle') this.reliefCheck();   // 전투 모드: 대장만 남은 길드에 구호 의뢰
+    if (this.corruption() >= 30) this.cultBoard();
   },
 
   // ───────── 초반 가까운 의뢰 (GPT Q52, WORLD.tuning.nearBoard) ─────────
@@ -311,7 +313,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge
+    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -348,7 +350,7 @@ Object.assign(Game, {
 
   // ───────── 후원 작전 (docs/plans/2026-11-30_late_gold_sinks.md ③) ─────────
   // 길드가 금화를 내고 세력의 작전을 게시판에 올린다: 보상 금화 없음, 이기면 의뢰 세력 평판 +, 상대 지방 장악도 - (지방은 넘어가지 않는다).
-  // 전투 모드에서만 (난이도를 다섯 단어로 고른다). 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,
+  // 카드는 저장의 소금 × 날 × 작전으로 정한 난수열로 만든다 — 목록에 보인 카드가 곧 산 카드이고,
   // 세계 난수(Math.random)를 쓰지 않으므로 사도 안 사도 내일의 세계는 같다.
   // 상대 세력: 전쟁 상대(공성), 전쟁이 아니면 관계 -15 이하의 적대 세력(공작). 재앙이 있으면 재앙을 치는 작전이 먼저.
   sponsorReady(f) {
@@ -356,7 +358,7 @@ Object.assign(Game, {
     return cd == null || this.state.day - cd >= SPONSOR_COOLDOWN;
   },
   // 후원 작전은 후반의 금화 소모처다(주인 11-30). 재앙이 나타났거나 150일이 지나야 열린다 — 그 전에 싼값으로 세력 평판을 사지 못하게.
-  sponsorOpen() { return this.battleMode() && (this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY); },
+  sponsorOpen() { return this.lateGame() || this.state.day >= SPONSOR_OPEN_DAY; },
   sponsorPairs(all) {
     const s = this.state, cal = s.calamity, out = [];
     if (!this.sponsorOpen()) return out;
@@ -365,7 +367,7 @@ Object.assign(Game, {
       const wars = this.warsOf(f);
       this.activeFactions().forEach((t) => {
         // 지방 2개 이하의 세력은 상대로 삼지 않는다 (금화로 세력을 망하게 하지 않게)
-        if (t === f || this.provincesOf(t).length <= SPONSOR_SAFE_PROVINCES) return;
+        if (t === f || this.oathCalamity(t) || this.provincesOf(t).length <= SPONSOR_SAFE_PROVINCES) return;
         const war = wars.includes(t);
         if (!war && (this.isCalamity(t) || this.relation(f, t) > -15)) return;
         const front = this.reachable(f, t).filter((p) => this.provinceOpen(p))
@@ -401,11 +403,20 @@ Object.assign(Game, {
   // 별마다 후보 카드 둘 (요구 전투력의 ±10% 굴림 때문에 별 하나 사이에 단어가 건너뛰는 일이 있어, 고를 수 있는 단어가 빠지지 않게)
   sponsorOptions() {
     const s = this.state;
-    const cp = this.battleMode() ? this.capability() : null;
-    const co = cp && cp.companyId && this.company(cp.companyId);
+    const battle = this.battleMode();
+    let co;
+    if (battle) {
+      const cp = this.capability();
+      co = cp && cp.companyId && this.company(cp.companyId);
+    } else {
+      const ranked = this.ownCompanies().map((c) => ({ c, ms: this.members(c) }))
+        .filter(({ ms }) => ms.length)
+        .map(({ c, ms }) => ({ c, power: this.ownCompanyPower(c, ms, 'hunt') }));
+      co = ranked.sort((a, b) => b.power - a.power)[0]?.c;
+    }
     if (!co) return [];
     const units = [{ companyId: co.id, memberIds: this.members(co).map((m) => m.id) }];
-    const cap = this.battleCap();
+    const cap = battle ? this.battleCap() : this.maxContractLevel();
     return this.sponsorPairs().map((o) => {
       const bands = {};
       SPONSOR_BANDS.forEach((b) => { bands[b] = null; });
@@ -414,7 +425,12 @@ Object.assign(Game, {
         easiest = 0;
         for (let v = 0; v < 2; v++) {
           const card = this.sponsorCard(o, L, v);
-          const band = this.forecast(this.muster(card, units)).band;
+          let band;
+          if (battle) band = this.forecast(this.muster(card, units)).band;
+          else {
+            const chance = this.successChance(card, units);
+            band = SPONSOR_ROLL_BANDS.filter((threshold) => chance >= threshold).length;
+          }
           if (band in bands && !bands[band]) bands[band] = { ...o, level: L, v, band, card, fee: card.fee, day: s.day };
           easiest = Math.max(easiest, band);
         }
@@ -468,7 +484,7 @@ Object.assign(Game, {
     const sides = [['attack', attacker, defender], ['defend', defender, attacker]];
     let offered = 0;
     sides.forEach(([side, issuer, target]) => {
-      if (!this.willHire(issuer)) return;
+      if (!this.willHire(issuer) || this.oathCalamity(target)) return;
       s.contracts.unshift(this.campaignCard(cp, p, side, issuer, target, level));
       offered++;
     });
@@ -671,6 +687,17 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if (this.oathCalamity(c.target)) {
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      this.toast('서약한 재앙을 상대로 출격할 수 없습니다.');
+      return this.emit();
+    }
+    if (c.cultQuest && !this.cultQuestEligible(c)) {
+      s.contracts = s.contracts.filter((x) => x.id !== contractId);
+      if (c.cultQuest === 'oathCapital') this.cultBoard();
+      this.toast('조건이 바뀌어 이 의뢰를 맡을 수 없습니다.');
+      return this.emit();
+    }
     const stale = c.lmFeather && this.lmStale(c);
     if (stale) {
       // 세계 2 봉인 강화 의뢰인데 그 봉인이 그새 금이 가거나 공명·붕괴했다 (M7): 게시판에서 내리고 출격을 막는다 (보통은 그날 fillContracts·불러오기가 이미 내린다)
@@ -1054,6 +1081,17 @@ Object.assign(Game, {
     }
     // 명소: 길드의 첫 방문 기록 (M8 역사 탭의 landmark:<영지>), 봉인 강화 의뢰의 깃털
     this.lmVisit(c.province); if (c.lm && (won || c.lmFeather)) this.lmContractWon(c, report, won);   // 봉인이 바뀐 봉인 강화는 지더라도 까닭 한 줄 (M7)
+    if (won && c.cultQuest) {
+      if (c.cultQuest === 'oath' && this.oathCalamity(c.issuer)) {
+        s.oath.supply = (s.oath.supply ?? 0) + 1;
+        this.openHeavenGate();
+      }
+      if (this.cultQuestEligible(c)) {
+        if (c.cultQuest === 'rebellion') this.triggerRebellion(c.target, 'guild', this.missionRng(mission, 0x6d397262));
+        else if (c.cultQuest === 'starvault') this.sabotageSeal('starvault');
+      }
+      this.addCorruption(6);
+    }
     this.trackMission(mission, won, dead.length);
     // 스카우팅 판 대장 영입 시험 (§6.4.2): 세기만 — 대화·합류는 같은 날 checkCaptains. 쓰러진 단원 수 (전투 모드 fate 1, 굴림 판정은 다치거나 전사 — 난수 없음) 는 test.noDown 을 켰을 때만 본다
     if (this.capTrialOn()) this.capTrialWin(mission, won, report.members.filter((r) => r.dead || (fates ? r.down : r.injury > 0)).length);
@@ -1110,6 +1148,11 @@ Object.assign(Game, {
   // ───────── 세력 영향 적용 ─────────
   // exposeRoll: 공작 발각(30%) 굴림의 난수열. 귀환 때는 임무 난수열을 받는다 (Q35)
   applyContractEffects(c, outcome, report, exposeRoll = Math.random) {
+    // 서약 전에 나간 출격은 귀환하되 서약한 재앙에는 의뢰 효과를 적용하지 않는다.
+    if (this.oathCalamity(c.target)) {
+      report.notes.push('서약한 재앙을 향한 작전은 취소되었습니다.');
+      return;
+    }
     const won = outcome === 'great' || outcome === 'success';
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];
     const boost = outcome === 'great' ? 1.3 : 1;
@@ -1127,6 +1170,23 @@ Object.assign(Game, {
     const w = c.target ? this.war(c.issuer, c.target) : null;
     const scoreFor = (d) => { if (w) w.score += w.a === c.issuer ? d : -d; };
 
+    if (c.cultQuest === 'oathCapital') {
+      const { oath, over } = this.state;
+      if (!won || over || !oath || c.issuer !== oath.calamity || this.calamitySlain(oath.calamity)) return;
+      // 출격 중 원래 맹주가 멸망했다면 후임 맹주의 영지를 건드리지 않고 승리만 반영한다.
+      if (this.isDestroyed(c.target)) {
+        if (this.oathPreparation().ready) this.oathEndingCheck(true);
+      } else if (this.currentOathCapital(c)) {
+        const p = this.owner(c.province) === c.target ? c.province : this.oathCapitalProvince(c.target);
+        if (!p) {
+          this.oathEndingCheck(true);
+        } else if (this.oathPreparation().ready && this.transferProvince(p, c.issuer)) {
+          report.notes.push(`${PROVINCES[p].name}: ${FACTIONS[c.target].name} → ${FACTIONS[c.issuer].name}`);
+          this.oathEndingCheck(true);
+        }
+      }
+      return;
+    }
     if (c.final) {
       if (won) this.defeatCalamity();
       return;
@@ -1209,7 +1269,7 @@ Object.assign(Game, {
   checkFinalBattle() {
     const s = this.state;
     const cal = s.calamity;
-    if (!cal) return;
+    if (!cal || this.oathCalamity(cal)) return;
     const lair = this.finalLair();
     const posted = s.contracts.find((c) => c.final);
     if (posted && lair) {

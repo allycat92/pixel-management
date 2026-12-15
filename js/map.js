@@ -348,6 +348,13 @@ const WorldMap = (() => {
   }
 
   // 전쟁 전선: 하루에 한 번 (소유·전쟁이 바뀌어도 다시) 센다. 그림마다 Game.reachable 을 부르지 않는다
+  const mapKey = () => PROVINCE_KEYS.map(k => Game.state.provinces[k].owner).join(',') + (artMap() ? '|art' : '');
+  function currentFronts(key) {
+    const s = Game.state;
+    const fk = `${s.day}|${key}|${s.wars.map(w => w.a + '-' + w.b).join(',')}`;
+    if (fk !== frontKey) { frontKey = fk; fronts = frontSet(); }
+    return fronts;
+  }
   function frontSet() {
     const s = Game.state, out = new Set();
     new Set(PROVINCE_KEYS.map((k) => s.provinces[k].owner)).forEach((o) => {
@@ -469,22 +476,21 @@ const WorldMap = (() => {
 
   function draw(ctx, now) {
     const s = Game.state;
-    const art = !!artMap();
-    const key = PROVINCE_KEYS.map((k) => s.provinces[k].owner).join(',') + (art ? '|art' : '');
+    const key = mapKey();
     if (key !== baseKey) { buildBase(); baseKey = key; }
-    const fk = `${s.day}|${key}|${s.wars.map((w) => `${w.a}-${w.b}`).join(',')}`;
-    if (fk !== frontKey) { frontKey = fk; fronts = frontSet(); }
+    const activeFronts = currentFronts(key);
     const z = zoom ? 2 : 1, ox = zoom ? zoom[0] : 0, oy = zoom ? zoom[1] : 0;
     const sx = (x) => Math.round((x - ox) * z), sy = (y) => Math.round((y - oy) * z);
     const outline = (o) => ctx.drawImage(o.cv, sx(o.x), sy(o.y), o.cv.width * z, o.cv.height * z);
     const blink = Math.floor(now / 400) % 2 === 0;
     ctx.drawImage(base, ox, oy, W / z, H / z, 0, 0, W, H);
+    for (const k of WorldMap.highlight) outline(outlineOf(k, '#9fd3ff'));
     if (hover && hover !== selected) outline(outlineOf(hover, '#efe6d6'));
     if (blink && PROVINCES[selected]) outline(outlineOf(selected, '#f2c94c'));
     // 수도 별·명소 그림, 전선 칼, 지부 깃발, 결전 표시 (봉인은 그리지 않는다)
     const off = zoom ? 13 : 10, labelY = {}; // 이름은 그림 줄 가운데에서 off 아래. 가장자리에서 그림 줄을 밀면 이름도 같이 민다
     const markBoxes = []; // 전체 보기: 그린 수도 별·명소 그림 상자 [x, y, w, h] (지역 이름이 피한다)
-    const pins = Game.capRumorPins ? Game.capRumorPins() : [];   // CR: 대장 소문 소재지 (지부·본거지가 없는 영지라 깃발 자리에 그린다)
+    const pins = Game.capRumorPins ? Game.capRumorPins() : [];   // CR: 대장 소문 소재지 (깃발과 겹치면 그 위에 그린다)
     PROVINCE_KEYS.forEach((k) => {
       const [x, y] = PROVINCES[k].pos;
       const X = sx(x), cy = sy(y);
@@ -504,11 +510,11 @@ const WorldMap = (() => {
         if (!zoom) markBoxes.push([cx, Y - Math.floor(r.h / 2), r.w, r.h]);
         cx += r.w + gap;
       });
-      if (fronts.has(k) && blink) drawSwords(ctx, left - 4, Y);
+      if (activeFronts.has(k) && (WorldMap.steadyFronts || blink)) drawSwords(ctx, left - 4, Y);
       if (zoom && !Game.provinceOpen(k)) drawLock(ctx, right + 5, Y + 3);
       if (s.branches[k]) drawFlag(ctx, right + 2, Y + 3, '#7a2430');
       else if (k === homeProvince()) drawFlag(ctx, right + 2, Y + 3, '#d9a441'); // 길드 본거지 (망명하면 옮겨 간다)
-      else if (pins.includes(k)) drawPin(ctx, right + (zoom && !Game.provinceOpen(k) ? 10 : 2), Y + 3);
+      if (pins.includes(k)) drawPin(ctx, right + (zoom && !Game.provinceOpen(k) ? 10 : 2), s.branches[k] || k === homeProvince() ? Y - 6 : Y + 3);
       if (s.contracts.some((c) => c.province === k && (c.boss || c.campaign)) && !blink) {
         const bm = markOf('boss');   // 보스 표식 그림 (G75): 아래 끝을 코드 점의 아래 끝(Y - top - 2)에 맞춰 그림 줄을 덮지 않게
         if (bm) ctx.drawImage(bm, X - (bm.width >> 1), Math.max(1, Math.round(Y - top - 1) - bm.height));
@@ -646,6 +652,8 @@ const WorldMap = (() => {
 
   return {
     create,
+    highlight: new Set(), steadyFronts: false,
+    fronts() { return new Set(currentFronts(mapKey())); },
     get selected() { return selected; },
     set selected(k) { selected = k; },
     // 확대: focus(k) 는 k 의 지역을 ×2 로, zoomOut 은 전체 보기로

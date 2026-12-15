@@ -5,6 +5,10 @@
 //                  Game.devWorld = 2 로 에르덴을 돌린다. 세계 2 가 없던 체크아웃은 오류)
 //   SIM_SEED=1 (기본) — 판마다 seed+i 로 Math.random 을 고정해 재현 가능하게 돌린다.
 //   SIM_JSON=1 — 요약 대신 판별 결과를 JSON 으로 출력
+//   SIM_OATH_CAL=beasts|demons|dead|blight|deep|rr — 서약 재앙 고정 또는 시드 순환 (SIM_OATH=1 전용)
+//   SIM_PROMO_GUARD=payday — 승급 전에 미룬 급료를 포함한 정산액을 남긴다 (SIM_OATH=1 전용)
+//   SIM_OATH_RESERVE=1 — 수도 공략 준비 5일 전부터 강한 용병단 둘을 남긴다 (SIM_OATH=1 전용)
+//   SIM_OATH=1 — 주마다 어둠의 거래, 첫 재앙에 서약, 추종 의뢰 우선. 결과에 타락 도달일과 서약 기록을 덧붙인다.
 //   SIM_SHADOW=1 — 귀환 때의 그림자 능력치 전투(js/muster.js shadowResolve)도 돌린다 (14배쯤 느리다. 결과는 같아야 한다 — 그림자가 게임을
 //                  건드리지 않는지 보는 시험. 기본은 끔: 일상 검사(md5)를 빠르게. 측정은 tools/sim/shadow.js)
 //   새 게임은 늘 대륙 에르덴 (89 영지, js/worlds/v2.js). 옛 대륙(세계 1)은 2026-12-02 에 없앴다. SIM_WORLD=2 (opts.world 2)는
@@ -16,10 +20,10 @@
 //                  기본 'roll' 은 오늘 게임 그대로다 (md5 기준 불변).
 //                  4단계: 보낸 인원별 단어 승률, 시간이 다해 진 전투(인원별·유형별), 게시판 폭을 재앙이 일어난 판/아닌 판으로도 나눠 적는다 (stage3_notes.md 「Stage 4」)
 //   --jobs N — 판을 N 개 프로세스로 나눠 돌린다 (결과는 같다. 전투 모드는 한 판에 수십 초)
-//   SIM_SINKS=refine,sponsor — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
+//   SIM_SINKS=refine,sponsor,donate — 후반 금화 소모처를 쓰는 봇 규칙을 켠다 (쉼표로 여럿, opts.sinks 로도). 기본은 끔: 플레이어가 고르는 일이라
 //                  기본 봇은 쓰지 않는다 (md5 기준 불변). 켜면 JSON 에 sinks: { refines, refineGold, sponsored, sponsorGold, sponsorWins, sponsorFights } 가 붙는다.
 //                  refine — 장비 단련 (js/game.js refine, docs/plans/2026-11-30_late_gold_sinks.md ①)
-//                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투 모드에서만 뜻이 있다
+//                  sponsor — 후원 작전 (js/contract.js sponsorOperation, 같은 문서 ③). 전투·굴림 모드 공용
 //   --set KEY=VALUE — 조정값 덮어쓰기 (js/stats.js KN 등, 여러 번). 예: --set BOARD_W=[0.05,0.15,0.2,0.3,0.3] --set BM_CAP_AHEAD=3
 //   SIM_ULT_KNOBS='{"tune":{"on":false}}' — 대장 궁극기 조정값 덮어쓰기 (js/classes.js ULT_KNOBS: tune = ULT_TUNE, ult = 대장 키별 CAPTAIN_ULT 수, press = 「압박」 체력 기준).
 //                  on:false 는 전투 엔진만 끈다 (굴림 대응·예상은 그대로 — 켬/끔 승률 비교용)
@@ -47,6 +51,7 @@
 //                  스태프만 끈 짝 (c0): SIM_SCOUT_KNOBS='{"on":true,"staff":{"on":false}}'
 //                  짝 측정: tools/sim/measure/s1-scout.cjs (끔·fill·base 같은 시드)
 //   SIM_MOR_KNOBS='{"on":1}' — MOR: 전투 사기 게이지 켜기·손잡이 덮어쓰기 (js/stats.js Stats.MOR, docs/plans/2026-12-09_morale.md). 기본 켬 (주인 12-10). {"on":0} 은 옛 후퇴·패주 규칙, 옛 md5 (12-10 앞 기준)
+//   SIM_CAPPOOL_KNOBS='{"on":false}' — 대장 랜덤 풀을 끄고 기존 시기 대장 전원을 쓴다.
 //   SIM_CAPRUMOR_KNOBS='{"on":false}' — CR: 대장 영입 소문·지부 (js/unit_rules.js CAP_RUMOR, 게임 기본 켬) 덮어쓰기. {"on":false} 는 옛 대장 규칙 (조건을 채우면 바로 찾아옴 — 옛 md5 그대로).
 //                  {"p":1,"pity":1} 등은 측정용. 소문 판은 봇이 capBranchBot 으로 소문 대장의 지부를 연다 (금화 ≥ 한 주 급료·유지비 + 지부값, 막힌 영지는 같은 지역 가장 싼 영지 — 지역 전체가 막혔으면 이웃 지역 가장 싼 영지).
 //                  소문 판의 JSON 에만 capRumor: { cap: { 대장: [ready, rumor, met, 상태, 합류일] }, branch: [[날, 영지, 대장]], branches, how: { roll, pity, scout } } 가 붙는다.
@@ -59,7 +64,7 @@ const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
 // worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
-const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'evil_path.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
@@ -74,6 +79,7 @@ const SCOUT_KNOBS = process.env.SIM_SCOUT_KNOBS ? JSON.parse(process.env.SIM_SCO
 const KINGS_N = 4;   // 최종 결전 사천왕의 직속 용병단 수 (js/company.js KINGS_SLOTS)
 const BOSS_KNOBS = process.env.SIM_BOSS_KNOBS ? JSON.parse(process.env.SIM_BOSS_KNOBS) : null;   // 지역 보스 규칙 (js/content.js BOSS_RULES) 덮어쓰기. {"on":false,"legacy":true} = 12-05 옛 규칙
 const HERO_KNOBS = process.env.SIM_HERO_KNOBS ? JSON.parse(process.env.SIM_HERO_KNOBS) : null;   // 영웅 개편 표 (js/classes.js HERO_PACE) 덮어쓰기. {"off":true} = paceRule 4 판도 옛 영웅 규칙
+const CAPPOOL_KNOBS = process.env.SIM_CAPPOOL_KNOBS ? JSON.parse(process.env.SIM_CAPPOOL_KNOBS) : null;
 const CAPRUMOR_KNOBS = process.env.SIM_CAPRUMOR_KNOBS ? JSON.parse(process.env.SIM_CAPRUMOR_KNOBS) : null;   // CR: 대장 영입 소문 (js/unit_rules.js CAP_RUMOR) 덮어쓰기. {"on":false} = 옛 대장 규칙
 const MOR_KNOBS = process.env.SIM_MOR_KNOBS ? JSON.parse(process.env.SIM_MOR_KNOBS) : null;   // MOR: 전투 사기 게이지 (js/stats.js Stats.MOR) 덮어쓰기. 기본 켬 (주인 12-10 — 새 편성에 사기 규칙). {"on":0} = 옛 규칙·옛 md5
 const FAC_BOT_RESERVE = +(process.env.SIM_FAC_RESERVE || 4);   // 시설 쪽 새 규칙 판의 봇: 대장 아닌 예비 상한 (영입만 멈춘다)
@@ -91,6 +97,7 @@ function makeScript(extra = [], prelude = '') {
   if (SCOUT_KNOBS) prelude = `var SCOUT_KNOBS = ${JSON.stringify(SCOUT_KNOBS)};\n${prelude}`;
   if (BOSS_KNOBS) prelude = `var BOSS_KNOBS = ${JSON.stringify(BOSS_KNOBS)};\n${prelude}`;
   if (HERO_KNOBS) prelude = `var HERO_KNOBS = ${JSON.stringify(HERO_KNOBS)};\n${prelude}`;
+  if (CAPPOOL_KNOBS) prelude = `var CAPPOOL_KNOBS = ${JSON.stringify(CAPPOOL_KNOBS)};\n${prelude}`;
   if (CAPRUMOR_KNOBS) prelude = `var CAPRUMOR_KNOBS = ${JSON.stringify(CAPRUMOR_KNOBS)};\n${prelude}`;   // CR:
   if (MOR_KNOBS) prelude = `var MOR_KNOBS = ${JSON.stringify(MOR_KNOBS)};\n${prelude}`;   // MOR:
   const src = prelude + '\n' + [...FILES, ...extra].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n')
@@ -102,6 +109,13 @@ function makeScript(extra = [], prelude = '') {
 let SCRIPT = null;
 // 기본 봇은 게임과 똑같이 그림자 전투까지 돌린다 (battle.js 는 그림 없이도 읽힌다): 그림자가 게임의 난수·상태를 건드리지 않는지 md5 로 지킨다.
 const SHADOW = HAS_STATS && process.env.SIM_SHADOW === '1';
+const OATH = process.env.SIM_OATH === '1';
+const OATH_CAL = OATH && process.env.SIM_OATH_CAL;
+const OATH_ROTATION = ['beasts', 'demons', 'dead', 'blight', 'deep'];
+if (OATH_CAL && OATH_CAL !== 'rr' && !OATH_ROTATION.includes(OATH_CAL)) throw Error('Invalid SIM_OATH_CAL: ' + OATH_CAL);
+const OATH_RESERVE = OATH && process.env.SIM_OATH_RESERVE === '1';
+const PROMO_PAYDAY = OATH && process.env.SIM_PROMO_GUARD === 'payday';
+const CULT_QUESTS = new Set(['oathCapital', 'oath', 'rebellion', 'starvault']);
 // 결과를 정하는 방식: 'roll' (기본) | 'battle' (--resolve battle 또는 SIM_RESOLVE=battle)
 const argResolve = process.argv.indexOf('--resolve');
 const RESOLVE = (argResolve > 0 ? process.argv[argResolve + 1] : process.env.SIM_RESOLVE) === 'battle' && HAS_STATS ? 'battle' : 'roll';
@@ -120,7 +134,7 @@ function mulberry(seed) {
   };
 }
 
-// 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 단련)로 부른다. 난수를 쓰지 않는다
+// 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 헌납 → 단련)로 부른다. 난수를 쓰지 않는다
 // st: 판마다의 기록 (JSON 의 sinks), on: 켜진 규칙 이름 집합
 const sinkReserve = (G) => (G.weeklyWageTotal() + G.weeklyUpkeepTotal()) * 3 + 2000;
 const SPONSOR_HOLD = 6000;   // 후원도 켜면 단련은 후원 한 번 값만큼 더 남긴다 (안 그러면 날마다 먼저 도는 단련이 남는 돈을 다 써서 후원이 거의 안 열린다)
@@ -129,7 +143,7 @@ const SINK_POLICIES = {
   // 금화가 (주급 + 유지비) 3주치 + 2,000 + 비용을 넘을 때만
   sponsor(G, st) {
     const s = G.state;
-    if (!G.battleMode() || s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
+    if (s.contracts.some((c) => c.sponsored) || s.gold < sinkReserve(G) + 2000) return;
     if (!G.ownCompanies().some((co) => !co.missionId && G.availableMembers(co).length)) return;
     for (const row of G.sponsorOptions()) {
       const o = row.bands[3];
@@ -138,6 +152,15 @@ const SINK_POLICIES = {
       if (G.sponsorOperation(o)) { st.sponsored++; st.sponsorGold += g0 - s.gold; if (G.isCalamity(o.target)) st.sponsorCal++; }
       return;
     }
+  },
+  // 주급·유지비 예비금을 남기고, 상한에서 같은 효과라면 작은 금액을 고른다.
+  donate(G, st) {
+    const f = G.warChestTargets()[0];
+    if (!f) return;
+    const spare = G.state.gold - sinkReserve(G);
+    const best = G.warChestOptions(f).filter(o => !o.reason && o.gold <= spare)
+      .sort((a, b) => a.mod - b.mod || a.gold - b.gold)[0];
+    if (best && G.donateWarChest(f, best.tier)) st.donated += best.gold;
   },
   // 장비 단련: 단원이 착용한 전설 장비를 단계가 낮은 것부터 하루 다섯 개까지. 금화가 (주급 + 유지비) 3주치 + 2,000 을 넘는 만큼만 쓴다
   refine(G, st, on) {
@@ -464,11 +487,15 @@ const CHECK_DAYS_BM = [30, 60, 90, 120, 180, 240, 300, 365];   // 전투 모드�
 // opts.onDay(Game, ctx): 날마다 봇이 움직이기 전에 (시험 장치)
 function run(seed, days, mode, opts = {}) {
   const sinkNames = opts.sinks || SINKS, sinks = sinkList(sinkNames), sinkOn = new Set(sinkNames);
-  const sinkSt = { refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
+  const sinkSt = { ...(sinkOn.has('donate') ? { donated: 0 } : {}), refineGold: 0, sponsored: 0, sponsorGold: 0, sponsorCal: 0, sponsorFights: 0, sponsorWins: 0, sponsorCalWins: 0 };
   const rnd = mulberry(seed);
   const M = Object.create(Math);
   M.random = rnd;
   const ctx = { localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} }, console, Math: M };
+  const cycleIndex = ((seed - 1) % OATH_ROTATION.length + OATH_ROTATION.length) % OATH_ROTATION.length;
+  const oathCal = OATH_CAL === 'rr' ? OATH_ROTATION[cycleIndex] : OATH_CAL;
+  const oathSt = OATH ? { day30: null, day60: null, trades: [], departures: {}, errors: 0 } : null;
+  if (oathSt) ctx.console = { ...console, error: (...args) => { oathSt.errors++; console.error(...args); } };
   vm.createContext(ctx);
   const battle = (opts.resolve || RESOLVE) === 'battle';
   const knobbed = opts.knobs && Object.keys(opts.knobs).length ? makeScript(battle || SHADOW ? ['battle.js'] : [], `var STAT_KNOBS = ${JSON.stringify(opts.knobs)};`) : null;
@@ -495,6 +522,11 @@ function run(seed, days, mode, opts = {}) {
   G.state.pendingReports = [];
   G.chooseStarter(ctx.STARTER_CAPTAINS[Math.floor(rnd() * 3)]);
   const s = G.state;
+  const markCorruption = () => {
+    const n = G.corruption();
+    if (n >= 30) oathSt.day30 ??= s.day;
+    if (n >= 60) oathSt.day60 ??= s.day;
+  };
   // 스카우팅 판 봇 (s.scoutRule 판만 쓰고, JSON 의 scout 도 그 판에만)
   const scoutMode = opts.scoutBot || SCOUT_BOT;
   if (!SCOUT_BOTS.includes(scoutMode)) throw new Error(`unknown scoutBot: ${scoutMode} (${SCOUT_BOTS.join(', ')})`);
@@ -531,6 +563,10 @@ function run(seed, days, mode, opts = {}) {
   for (let d = 0; d < days; d++) {
     if (s.over) break;
     if (opts.onDay) opts.onDay(G, ctx);   // 시험 장치 (tools/sim/endings.js): 봇이 움직이기 전에 세계를 손본다
+    if (oathSt) {
+      if (G.canDarkTrade() && G.darkTrade()) oathSt.trades.push(s.day);
+      markCorruption();
+    }
     sinks.forEach((f) => f(G, sinkSt, sinkOn));
     const pay = () => (G.weeklyWageTotal() + G.weeklyUpkeepTotal());
     // 후반 성장 개편 판(s.paceRule)만 켜는 봇 고침 둘 (docs/plans/2026-12-04_late_growth_top_tier.md §5). 끈 판은 옛 규칙 그대로 (md5 불변)
@@ -603,10 +639,12 @@ function run(seed, days, mode, opts = {}) {
     // 후반 성장 개편 판(s.paceRule)만: 승급비 + 지출(상급 한 주 치 · 최상급 두 주 치, 시설 규칙과 같은 꼴) + 200 을 남긴다 (옛 gold > 650 / > 1400 은 지도로
     // 여럿이 한꺼번에 L10·L20 에 닿는 날 승급비를 연달아 쓰고 바로 급료일에 파산했다 — 굴림 1004 일 71 최상급 3명, 굴림 18 일 57 상급 8명). 끈 판은 옛 규칙 그대로 (md5 불변)
     // 새 규칙 판의 승급비는 G.promoteCost (훈련장 승급 교육 −6%/단계 — 옛 시설 표는 PROMOTE_COST·MASTER_COST 그대로)
+    const useReserve = paceBot || PROMO_PAYDAY;
+    const promoReserve = () => PROMO_PAYDAY ? G.paydayTotal() : pay();
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
-      if (G.canPromote(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(1) + pay() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && (paceBot ? s.gold > pCost(2) + pay() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canPromote(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(1) + promoReserve() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);
@@ -641,8 +679,15 @@ function run(seed, days, mode, opts = {}) {
     const trialPrio = !!(G.capTrialOn && G.capTrialOn()) && process.env.SIM_CAPTRIAL_PRIO !== '0', trialHit = new Map();
     const trialOf = (c) => { if (!trialHit.has(c)) trialHit.set(c, G.capTrialHit(c).length ? 5e5 : 0); return trialHit.get(c); };
     const special = (c) => (c.story || c.boss || c.campaign || c.capStory || c.sponsored ? 1e6 : trialPrio ? trialOf(c) : 0);
+    const oathPrep = oathSt && G.oathPreparation();
+    const cultPriority = (c) => {
+      if (!oathSt || !CULT_QUESTS.has(c.cultQuest) || !G.cultQuestEligible(c)) return 0;
+      if (c.cultQuest === 'oathCapital') return 2;
+      if (c.cultQuest === 'oath') return oathPrep.supply < oathPrep.need ? 2 : 0;
+      return 1;
+    };
     s.contracts.forEach((c) => { if (c.campaign && !c.final) seenCamp.add(c.campaign.id); });
-    const cs = s.contracts.slice().sort((a, b) => special(b) + b.reward - special(a) - a.reward);
+    const cs = s.contracts.slice().sort((a, b) => cultPriority(b) - cultPriority(a) || special(b) + b.reward - special(a) - a.reward);
     // 최종 결전 사천왕 (paceRule 4, 전투 모드): 직속 용병단 넷이 다 함께 나서면 우세 이상이면, 다른 의뢰는 멈추고 쉬며 넷을 모은다 (옛 판에는 c.kings 가 없다)
     let kingsHold = false;
     const kq = battle && s.contracts.find((q) => q.kings);
@@ -651,16 +696,35 @@ function run(seed, days, mode, opts = {}) {
         .sort((a, b) => G.unitsPower(kq, [b]) - G.unitsPower(kq, [a])).slice(0, KINGS_N);
       kingsHold = cos.length > 0 && G.forecast(G.muster(kq, cos)).band >= 3;
     }
+    // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
+    const minMembers = battle ? 1 : 2;
+    const rested = (co) => G.availableMembers(co).filter((m) => m.fatigue < 80);
+    const available = (c) => s.companies.filter((co) => !co.missionId &&
+      (co.own ? rested(co).length >= minMembers : !G.extRefusal(co, c)));
+    const unitOf = (co) => co.own ? { companyId: co.id, memberIds: rested(co).map((m) => m.id) } : { companyId: co.id };
+    // 게시 전에도 공략전 기준으로 하루 한 번만 순위를 정한다. 일반 의뢰마다 보류 대상이 바뀌지 않는다.
+    let reserved;
+    if (OATH_RESERVE && oathPrep && oathPrep.supply >= oathPrep.need) {
+      const capital = cs.find((c) => c.cultQuest === 'oathCapital');
+      if (capital || oathPrep.daysLeft <= 5) {
+        const assault = capital || { type: 'battle', target: s.oath.leader, issuer: s.oath.calamity };
+        const ranked = available(assault).map((co) => ({ id: co.id, power: G.unitsPower(assault, [unitOf(co)]) }));
+        ranked.sort((a, b) => b.power - a.power);
+        reserved = new Set(ranked.slice(0, 2).map((x) => x.id));
+      }
+    }
     for (const c of cs) {
       if (!s.contracts.includes(c)) continue;
-      if (kingsHold && !c.kings) continue;
+      const cult = cultPriority(c);
+      if (kingsHold && !c.kings && !cult) continue;
       if (mode === 'monster' && c.cat !== 'monster') continue;
       if (policy && !policy(c, G)) continue;
-      // 전투 모드: 대장 혼자인 용병단도 보낸다 (구호 의뢰를 받을 수 있게)
-      const minMembers = battle ? 1 : 2;
-      const free = s.companies.filter((co) => !co.missionId && (co.own ? G.availableMembers(co).filter((m) => m.fatigue < 80).length >= minMembers : !G.extRefusal(co, c)));
-      if (!free.length) break;
-      const unitOf = (co) => (co.own ? { companyId: co.id, memberIds: G.availableMembers(co).filter((m) => m.fatigue < 80).map((m) => m.id) } : { companyId: co.id });
+      let free = available(c);
+      if (reserved && c.cultQuest !== 'oathCapital') free = free.filter((co) => !reserved.has(co.id));
+      if (!free.length) {
+        if (reserved) continue;
+        break;
+      }
       let units;
       if (c.story) {
         const co = free.find((x) => x.own && G.availableMembers(x).some((m) => m.hero === c.story.hero));
@@ -686,7 +750,7 @@ function run(seed, days, mode, opts = {}) {
         if (opts.onBattleOffer) opts.onBattleOffer(c, units, spec, est, G, ctx);
         takenR = est.R;
         if (!seenOffer.has(c.id)) { seenOffer.add(c.id); bs.offered[band]++; }
-        take = band >= 3 || (band === 2 && rnd() < 0.34);
+        take = band >= 3 || (!cult && band === 2 && rnd() < 0.34);
         // 재앙이 암흑시대 문턱(점령 G.darknessAt()-2 이상 — rules.darkness.at 45)에 다가오면: 최종 결전과 재앙 상대 결전은 백중이면 받고, 열세도 3번에 1번
         const doom = s.calamity && G.provincesOf(s.calamity).length >= G.darknessAt() - 2 && (c.final || (c.campaign && G.isCalamity(c.target)));
         if (doom && (band === 2 || (band === 1 && rnd() < 0.34))) take = true;
@@ -701,6 +765,7 @@ function run(seed, days, mode, opts = {}) {
         const before = s.missions.length;
         G.dispatch(c.id, units);
         if (s.missions.length > before) {
+          if (oathSt && CULT_QUESTS.has(c.cultQuest)) oathSt.departures[c.cultQuest] = (oathSt.departures[c.cultQuest] || 0) + 1;
           chances.push(battle ? takenR : ch);
           units.forEach((u) => groupSizes.push(u.memberIds ? u.memberIds.length : G.company(u.companyId).size));
           if (c.final) { finalTries++; finalChance += battle ? takenR : ch; }
@@ -710,7 +775,16 @@ function run(seed, days, mode, opts = {}) {
       }
     }
     G.nextDay();
+    if (oathSt) markCorruption();
     s.pendingReports.forEach((r) => {
+      if (oathSt && r.special === 'cultOath' && !s.reportSlot && !s.oath && !s.over) {
+        const seals = G.oathSeals();
+        const seal = oathCal ? seals.find((z) => z.holds === oathCal) : seals[0];
+        if (seal) {
+          s.reportSlot = { item: r };
+          try { G.answerOath(seal.holds); } finally { s.reportSlot = null; }
+        }
+      }
       if (r.special === 'dialog' && r.choice) G.applyChoice(r.choice.hero, r.choice.ch, coin());
       // 세계 2 봉인의 속삭임: 꺾은 영웅의 갈래를 무작위로 (처치·포로·영입 — 배신자 갈래들이 고루 돌게). 세계 1 에는 이 보고서가 없다
       if (r.special === 'tbChoice') { const br = G.tbBranches(r.hero); G.tiebreakReward(r.hero, br[Math.floor(rnd() * br.length)]); }   // 고를 때의 갈래 (맞수가 합류했으면 영입 없음)
@@ -799,6 +873,7 @@ function run(seed, days, mode, opts = {}) {
     ...(BOSS_KNOBS ? { bossSeen: s.bossSeen || {}, bossDead: s.bossDefeated, dead: FACTION_KEYS_OF(G).filter((f) => G.isDestroyed(f)).length } : {}),
     calamity: s.calamity || (s.calamityDefeated ? 'defeated' : null), calDay: s.calamityDay || 0,
     calDefeated: !!s.calamityDefeated, calDefDay, completed: s.stats.completed, failed: s.stats.failed, fallen: s.stats.fallen,
+    ...(oathSt ? { oath: { ...oathSt, day: s.oath?.day ?? null, calamity: s.oath?.calamity ?? null, leader: s.oath?.leader ?? null, supply: s.oath?.supply ?? 0 } } : {}),
     ...(bs ? { battle: bs } : {}),
     w2: w2Record(G, s, w2top),
     ...(sinks.length ? { sinks: { names: sinkNames, refines: s.stats.refines || 0, ...sinkSt } } : {}),
@@ -986,6 +1061,22 @@ function summarize(res, days) {
     ['calamity defeated (avg day)', `${res.filter((r) => r.calDefeated).length} (${Math.round(avg((r) => r.calDefDay) * N / Math.max(1, res.filter((r) => r.calDefeated).length))})`],
     ['dark age (game over)', res.filter((r) => r.over === 'darkness').length],
   ];
+  if (res.every((r) => r.oath)) {
+    const sorted = (values) => values.filter((n) => n != null).sort((a, b) => a - b);
+    const median = (values) => (values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2 : '-');
+    const reached = (key) => { const values = sorted(res.map((r) => r.oath[key])); return `${median(values)} (n=${values.length})`; };
+    const victories = res.filter((r) => r.over === 'dark_victory');
+    const span = (values) => values.length ? `${values[0]} / ${median(values)} / ${values.at(-1)}` : '-';
+    const sworn = res.filter((r) => r.oath.day != null).length;
+    rows.push(
+      ['oath: corruption 30 / 60 (median day)', `${reached('day30')} / ${reached('day60')}`],
+      ['oath: sworn', `${sworn}/${N}`],
+      ['oath: dark victory game day (min / median / max)', span(sorted(victories.map((r) => r.day)))],
+      ['oath: days from oath to dark victory (min / median / max)', span(sorted(victories.map((r) => r.day - r.oath.day)))],
+      ['oath: supply wins (min / median / max)', span(sorted(res.map((r) => r.oath.supply)))],
+      ['oath: fallen / logged JavaScript errors (total)', `${res.reduce((n, r) => n + r.fallen, 0)} / ${res.reduce((n, r) => n + r.oath.errors, 0)}`],
+    );
+  }
   if (res.every((r) => r.w2)) rows.push(...w2Rows(res, days));
   if (res.every((r) => r.battle)) {
     // 전투 모드 표: 판들을 합친 값

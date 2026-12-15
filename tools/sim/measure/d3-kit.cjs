@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const {mulberry}=require('../bot.js');
 const math=Object.create(Math);math.random=mulberry(7417);
 const root=path.resolve(__dirname,'../../..');
-const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','captains.js','stats.js','muster.js','battle.js'];
+const files=['data.js','classes.js','worlds/v2.js','world.js','content.js','game.js','company.js','faction.js','contract.js','evil_path.js','captains.js','stats.js','muster.js','battle.js'];
 let src=files.map(f=>fs.readFileSync(path.join(root,'js',f),'utf8')).join('\n');
 const dotGuard=process.env.D3_DOT_GUARD==='1';
 if(dotGuard){

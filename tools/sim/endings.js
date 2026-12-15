@@ -237,6 +237,12 @@ const S = {
       const s = G.state;
       if (!st.done && s.day >= FORCE_DAY && !s.calamity) {
         st.done = true; st.f = largest(G, st.but);
+        // Keep this fixture on the war path. Lost capitals are covered by totalwar-early.
+        const capital = V(ctx, 'CAPITALS')[st.f];
+        if (capital && G.owner(capital) !== st.f) {
+          G.setOwner(capital, st.f);
+          s.provinces[capital].control = 60;
+        }
         setStanding(G, st.f, -90);
         st.home0 = V(ctx, 'homeProvince()');
         // 46곳: 손본 날의 일상 압박(worldDaily)이 판정(endingDaily) 전에 한 곳을 빼앗아도 45 에 걸리게 (M7 뒤 seed 1000 totalwar-other 가 그날 44 로 내려갔다)
@@ -632,6 +638,7 @@ function freshGame(rng, opts = {}) {
   M.random = rng;
   const ctx = { localStorage: { setItem(k, v) { store.set(k, String(v)); }, getItem(k) { return store.has(k) ? store.get(k) : null; }, removeItem(k) { store.delete(k); } }, console, Math: M };
   vm.createContext(ctx);
+  if (opts.fullRoster) ctx.CAPPOOL_KNOBS = { on: false };
   makeScript().runInContext(ctx);
   const G = ctx.Game;
   G.equipGuard = false; G.shadowBattle = false;
@@ -670,7 +677,7 @@ const U = {
   // 스카우팅 영입 P1 (js/scout.js): 봇 판 위의 불변식. 엔진 단위 검사는 tools/sim/scout_test.js
   scout() {
     const pre = 'var UNIT_KNOBS = {"on":true};\nvar PACE_KNOBS = {"on":true};\n';
-    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre);
+    const SCOUT = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true};\n`), OFF = makeScript([], pre + 'var SCOUT_KNOBS = {on:false};');
     const C0 = makeScript([], `${pre}var SCOUT_KNOBS = {"on":true,"staff":{"on":false}};\n`);   // (P1.5) 스태프만 끈 짝
     const truth = (p) => JSON.stringify([p.seed, p.src, p.cls, p.level, p.gv, p.traits, p.lo, p.w, p.adv, p.mst, p.look, p.morale, p.origin]);
     const FN = ['scoutWeekly', 'scoutDaily', 'scoutRefresh', 'scoutSend', 'scoutInspect', 'scoutHire', 'prospectPreview', 'prospectAsk', 'prospectBand',
@@ -844,7 +851,7 @@ const U = {
     [['basic', BASIC, null], ['scout', SCOUT, 'base']].forEach(([tag, script, bot]) => {
       const A = game(script, bot, true), s = A.G.state, caps = s.captains;
       check(s.capRumor === 1 && !!A.r.capRumor, `captain-rumor ${tag}: rumour rule on, JSON capRumor block`);
-      const phase = V(A.ctx, 'CAPTAIN_PHASES').flatMap((ph) => ph.list);
+      const phase = V(A.ctx, 'CAPTAIN_PHASES').flatMap((ph) => A.G.phaseCaptains(ph));
       const came = phase.filter((k) => ['pursuing', 'joined'].includes(caps[k].status) && !caps[k].known && caps[k].met != null);
       const bad = came.filter((k) => !(caps[k].ready < caps[k].rumor && caps[k].rumor < caps[k].met));
       check(came.length >= 1 && !bad.length, `captain-rumor ${tag}: every visiting phase captain went ready < rumour < contact`, JSON.stringify(bad.map((k) => [k, caps[k].ready, caps[k].rumor, caps[k].met])));
@@ -1445,7 +1452,7 @@ const U = {
   'captain-apart-repost'() {
     const out = [];
     const trial = (rival, won) => {
-      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802));
+      const { G, ctx } = freshGame(mulberry(rival ? 5801 : 5802), { fullRoster: true });
       const s = G.state, CAP = V(ctx, 'CAPTAINS');
       s.day = 95;
       s.captains.purifier = { status: 'pursuing', ch: 0 };
@@ -1667,8 +1674,8 @@ const U = {
   // 길드의 세 갈래 (주인 결정 2026-12-02 6, 같은 문서 「적대 / 편승 / 방관」): 같은 강화 세력·영웅으로 카드 → 출격 → 저장·다시 열기 → 귀환
   'tiebreak-paths'() {
     const out = [];
-    const fresh = (seed) => {
-      const { G, ctx } = freshGame(mulberry(seed));
+    const fresh = (seed, opts) => {
+      const { G, ctx } = freshGame(mulberry(seed), opts);
       const s = G.state;
       s.rep = 100000; s.day = 100; s.gold = 100000; s.pendingReports = [];
       const tb = G.fireTiebreak('crown');
@@ -1807,7 +1814,7 @@ const U = {
     // 맞수(동시 영입 불가, plan §18·§22): 맞수가 이미 합류한 부장에게는 영입 갈래가 없다 (처치·포로 보상만 날리는 함정 — 12-04 검토).
     // 영입 갈래를 고른 뒤 「속삭임 끊기」 중에 맞수가 합류하면 떠나고 의뢰도 내린다 (h.left, 다시 올리지 않음, 의뢰를 마쳐도 합류 없음)
     {
-      const { G, tb } = fresh(8484);
+      const { G, tb } = fresh(8484, { fullRoster: true });
       const s = G.state, i = tb.heroes.findIndex((h) => h.kind === 'lt'), h = tb.heroes[i], k = 'purifier', rival = 'liberator';
       // 시험 장치: 이 부장을 정화의 불꽃(apart 부족 연합)으로 바꾼다
       if (h.cap !== k) {
@@ -2540,7 +2547,7 @@ const U = {
   // 5. 연대기 (M8, migration.md §5 Content): 해금 키 갈래마다 진실이 열리는지, 열리기 전에는 글이 어디에도 없는지 (docs/world_v2/SPOILERS.md)
   history() {
     const out = [];
-    const { G, ctx } = freshGame(mulberry(5208));
+    const { G, ctx } = freshGame(mulberry(5208), { fullRoster: true });
     const ERAS = V(ctx, 'WORLD.eras'), HER = V(ctx, 'HEROES'), CAP = V(ctx, 'CAPTAINS'), PROV = V(ctx, 'PROVINCES');
     const truths = ERAS.flatMap((e) => e.truths.map((t, i) => ({ e, t, k: `${e.key}:${i}` })));
     check(ERAS.length === 9 && truths.length >= 13 && ERAS.every((e) => e.name && e.years && e.public), 'nine eras with public text exported to WORLD.eras', `${ERAS.length} eras, ${truths.length} truths`);

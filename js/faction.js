@@ -5,7 +5,57 @@ const relKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 // 패권국 수도: 길드가 낀 결전은 장악도가 이 값 이하일 때만 수도를 넘긴다 (그 위면 장악도만 이만큼 깎인다)
 const CAPITAL_FALL_AT = 40;
 
+const WAR_CHEST_COOLDOWN = 7, WAR_CHEST_LIMIT = 20;
+const WAR_CHEST_TIERS = [
+  { label: '소', gold: 3000, mod: -2, standing: 3 },
+  { label: '중', gold: 8000, mod: -5, standing: 6 },
+  { label: '대', gold: 20000, mod: -10, standing: 10 },
+];
+
 Object.assign(Game, {
+  warChestOpen() {
+    const s = this.state;
+    return !!s.calamity && !s.oath && !s.over;
+  },
+  warChestTargets() {
+    if (!this.warChestOpen()) return [];
+    const enemies = this.warsOf(this.state.calamity);
+    // Stable sort preserves FACTION_KEYS order on ties.
+    return FACTION_KEYS.filter(f => enemies.includes(f) && !FACTIONS[f].neutral && this.willHire(f) && this.provincesOf(f).length)
+      .sort((a, b) => this.strength(b) - this.strength(a)).slice(0, 3);
+  },
+  warChestOptions(f) {
+    if (!this.warChestTargets().includes(f)) return [];
+    const s = this.state, chest = s.warChest;
+    const left = WAR_CHEST_LIMIT + (chest?.given?.[s.calamity]?.mod || 0);
+    const wait = chest?.cd == null ? 0 : chest.cd + WAR_CHEST_COOLDOWN - s.day;
+    return WAR_CHEST_TIERS.map(({ label, gold, mod, standing }, tier) => ({
+      tier, label, gold, mod: Math.max(mod, -left),
+      gain: this.standingAfter(f, standing, false) - this.standing(f),
+      reason: left <= 0 ? '이번 재앙 헌납 한도 도달' : wait > 0 ? wait + '일 뒤 헌납 가능' : s.gold < gold ? '금화 부족' : '',
+    }));
+  },
+  donateWarChest(f, tier, cal = this.state.calamity) {
+    const s = this.state;
+    if (cal !== s.calamity || !Number.isInteger(tier)) return false;
+    const offer = this.warChestOptions(f)[tier];
+    if (!offer || offer.reason) return false;
+    const chest = s.warChest ||= {};
+    const given = chest.given ||= {};
+    const total = given[cal] ||= { gold: 0, mod: 0 };
+    chest.cd = s.day;
+    s.gold -= offer.gold;
+    total.gold += offer.gold;
+    total.mod += offer.mod;
+    s.factions[cal].mod += offer.mod;
+    s.stats.donated = (s.stats.donated || 0) + offer.gold;
+    const out = [];
+    this.changeStanding(f, WAR_CHEST_TIERS[tier].standing, out, false);
+    this.log(FACTIONS[f].name + '에 군자금 ' + goldNum(offer.gold) + '금 헌납 · 평판 +' + out[0].d +
+      ' · ' + FACTIONS[cal].name + ' 국력 ' + offer.mod, 'good');
+    this.saveManagement();
+    return true;
+  },
   initWorld() {
     const s = this.state;
     s.factions = {};
@@ -42,11 +92,19 @@ Object.assign(Game, {
   // 재앙은 의뢰하지 않지만 (willHire) 옛 저장에 재앙이 낸 개인 의뢰가 남았을 수 있다: 토벌된 뒤에는 사라진 의뢰주로 친다
   // 세계 2: 지금 깨어 있는 재해(s.scourge)도 살아 있는 상대이고, 끝난 반란의 반군은 사라진 상대다
   deadFaction(f) { return this.isDestroyed(f) || (this.isCalamity(f) && !this.liveHost(f)) || (!!FACTIONS[f].rebel && !this.rebellionOf(f)); },
-  deadIssuer(c) { const i = c && c.issuer; return !!i && this.deadFaction(i); },
+  deadIssuer(c) {
+    const i = c && c.issuer;
+    // 접촉 의뢰는 반군이 땅에 나타나기 전에도 그 세력이 낸다.
+    if ((c?.cultQuest === 'oath' || c?.cultQuest === 'oathCapital') && this.cultQuestEligible(c)) return false;
+    if (c?.cultQuest && WORLD.cults[i] && !this.isDestroyed(i)) return false;
+    return !!i && this.deadFaction(i);
+  },
   deadTarget(c) {
     const t = c && c.target;
-    return this.deadIssuer(c) || (!!t && this.deadFaction(t));
+    return this.oathCalamity(t) || this.deadIssuer(c) || (!!t && this.deadFaction(t)) ||
+      ((c?.cultQuest === 'oath' || c?.cultQuest === 'oathCapital') && !this.cultQuestEligible(c));
   },
+  oathCalamity(f) { return f != null && this.state.oath?.calamity === f; },
   // 깨어 있는 재앙·재해인가 (재앙 표시를 단 세력 중 지금 땅을 가진 것)
   liveHost(f) { const s = this.state; return s.calamity === f || (!!s.scourge && s.scourge.key === f); },
   dropDeadTargets() {
@@ -418,6 +476,7 @@ Object.assign(Game, {
     const lost = [taken.length ? `빌린 장비 회수: ${taken.join(', ')}` : null, elites ? `접수대의 정예 후보 ${elites}명 떠남` : null].filter(Boolean).join(' · ');
     if (lost) this.log(`${FACTIONS[f].name} 멸망 — ${lost}`, 'bad');
     s.pendingReports.push({ special: 'news', title: `${FACTIONS[f].name} 멸망`, factions: [f], text: lost ? `${text}\n${lost}` : text });
+    if (s.oath?.leader === f) this.oathEndingCheck();
     // 재앙은 멸망이 아니라 수호 세력의 「몰림」으로 봉인이 깨질 때 깨어난다 (cornerDaily → breakSeal)
   },
 
@@ -473,6 +532,7 @@ Object.assign(Game, {
     // 전면전 중에 재앙이 깨어나면 전면전은 멈추고 대동맹으로 (패권 세력도 합류, 적대는 남는다 — totalWar.calamity). 위에서 전면전의 싸움도 거두었다
     const tw = s.totalWar;
     if (tw && !tw.end && !tw.paused) { tw.paused = s.day; this.totalWarNews('pause', tw); }
+    this.openHeavenGate();
   },
   // 암흑시대 문턱: 재앙이 이만큼 지방을 차지하면 어둠 엔딩 (rules.darkness.at 45)
   darknessAt() { return WORLD.rules.darkness.at; },
@@ -501,7 +561,7 @@ Object.assign(Game, {
     // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)
     const due = this.deferredSealBreaks()[0];
     const next = !!due && this.sealCanBreak(due.seal, due.h);
-    if (next) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
+    if (next || s.oath) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
     else this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
     const dropped = s.contracts.filter((c) => c.target === key).length; // 이 재앙을 상대로 한 것만 센다
     this.dropDeadTargets();
@@ -509,6 +569,7 @@ Object.assign(Game, {
     const cl = (s.calamityLog || []).filter((x) => x.key === key && !x.end).pop();
     if (cl) { cl.end = 'slain'; cl.endDay = s.day; }
     s.resonance = 0;   // 봉인 공명은 「지금 재앙」의 국력에만 붙는다: 다음 재앙(반란의 봉인 예외)이 물려받지 않는다
+    if (s.oath?.calamity === key) { this.oathEndingCheck(); return; }
     // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
     // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
     // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
@@ -520,7 +581,7 @@ Object.assign(Game, {
       this.breakSeal(due.seal, due.h);
       if (s.calamity) return;
     }
-    this.salvationEnding(key);
+    if (!s.oath) this.salvationEnding(key);
   },
 
   // ───────── 봉인·재해·패권 반란 (migration.md §5 Seals, M4; docs/plans/2026-12-01_jarls_and_hegemon_rebellion.md) ─────────
@@ -673,11 +734,12 @@ Object.assign(Game, {
   sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
   // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
   sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
+  sealGateClauses(gate) { return this.battleMode() ? gate.clauses : (gate.rollClauses || gate.clauses); },
   // 지금 준비됐나 (상태를 바꾸지 않는다): backstopDay 가 지났거나 (null = 뒷문 없음), 등급 rank 이상 + 조항
   sealReadyNow() {
     const SG = this.rkT().sealGate;
     if (SG.backstopDay != null && this.state.day > SG.backstopDay) return 'backstop';
-    return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(SG.clauses) ? 'guild' : null;
+    return this.rankIndex() >= RANKS.findIndex((r) => r.name === SG.rank) && this.examPass(this.sealGateClauses(SG)) ? 'guild' : null;
   },
   // 준비됐나. 한 번 준비되면 그대로다 (대원이 죽거나 떠나도 — 승급 심사와 같은 방식). 큰 재앙이 한 번이라도 깨어났으면 (시험 장치 포함) 준비된 것으로 친다.
   // 옛 표·옛 판은 늘 true
@@ -813,14 +875,6 @@ Object.assign(Game, {
     c.expires = STORY_EXPIRES;
     s.contracts.unshift(c);
   },
-  // 별의 서고 (지키는 세력 없음): 「몰림」으로는 깨지지 않고 악의 길에서 플레이어가 고른 파괴 공작으로만 깨진다.
-  // TODO(M9 악의 길): 그 파괴 공작 의뢰가 성공하면 this.sabotageSeal('starvault') — 재해가 없고 큰 재앙이 깨어 있지 않을 때 재해, 아니면 공명
-  sabotageSeal(key) {
-    const seal = this.sealByKey(key);
-    if (!seal || seal.keepers.length) return false;
-    this.breakSeal(seal, null);
-    return true;
-  },
 
   // ───────── 패권 섬멸전 (paceRule >= 5 판, js/data.js HEGEMON_WAR — 주인 12-05 「한쪽이 멸망하기 전까지는 끝나지 않는 전쟁」) ─────────
   // s.annih = { f: 과팽창 패권, r: 선포한 경쟁 패권(없으면 null), side: [연합], day, n, paused, end, endDay, loser } (s.annihs 에 지난 것까지), s.overPlan[h] = 문턱을 넘은 첫날
@@ -946,7 +1000,6 @@ Object.assign(Game, {
     return !!rb && !rb.end && (attacker === rb.cult || this.atWar(attacker, o));
   },
   // 반란의 단 하나의 입구. cause: 'world' (세계 흐름) | 'guild' (악의 길 「봉기 지원」, M9). 패권마다 게임당 한 번. 반란 기록 또는 null
-  // TODO(M9 악의 길): 타락 30 이상으로 추종 세력과 접촉한 길드의 「봉기 지원」 의뢰가 성공하면 this.triggerRebellion(h, 'guild', 임무 난수열)
   triggerRebellion(h, cause = 'world', r = Math.random) {
     const s = this.state, RR = WORLD.rules.rebellion;
     if (!RR || !RR.leaders[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h) || s.calamity) return null;
@@ -2054,10 +2107,11 @@ Object.assign(Game, {
     });
   },
   // 길드와 적대인가: 평판 hostileAt(-30) 이하, 또는 「배신자 길드」 표시 (타이 브레이커 영웅을 이김 — s.traitor[f], M6).
-  // TODO(M9 악의 길): 서약 뒤 재앙 전이면 어느 세력이든 적대 (서약이 드러나 전면전)
   guildHostile(f) {
     const s = this.state;
-    return this.standing(f) <= WORLD.rules.conquest.hostileAt || !!(s.traitor && s.traitor[f]);
+    if (s.oath && (f === s.oath.calamity || WORLD.cults[f]?.follows === s.oath.calamity)) return false;
+    return !!(s.oath && FACTION_KEYS.includes(f) && !FACTIONS[f].neutral && !FACTIONS[f].rebel && !WORLD.cults[f] && !this.isCalamity(f)) ||
+      this.standing(f) <= WORLD.rules.conquest.hostileAt || !!(s.traitor && s.traitor[f]);
   },
   // 엔딩 갈래의 평판 단계: ally (allyAt 이상) | hostile (적대, 또는 전면전의 상대였음) | neutral
   standingTier(f) {
@@ -2081,6 +2135,7 @@ Object.assign(Game, {
   endingDaily() {
     const s = this.state, C = WORLD.rules.conquest;
     if (s.over) return true;
+    if (s.oath) return this.oathDaily();
     const tw = s.totalWar;
     if (tw && !tw.end) {
       if (s.calamity) return false;   // 재앙과 싸우는 동안 전면전은 멈춰 있다 (riseCalamity)
@@ -2233,10 +2288,11 @@ Object.assign(Game, {
     }
     const br = S.branches && r.f ? S.branches[r.f] : null;
     const lines = S.lines.map((l) => this.fillText(l, vars));
+    if (r.key === 'light_return' && vars.f) lines.push(`${vars.f}${josa(vars.f, '이', '가')} 재앙에 맞섰습니다.`);
     if (br) lines.push(this.fillText(br.line, vars));
     if (S.standing && r.tier && S.standing[r.tier]) lines.push(this.fillText(S.standing[r.tier], vars));
     return { title: br ? `${S.title} — ${br.name}` : S.title, banner: S.banner, lines, foot: S.foot ? this.fillText(S.foot, vars) : '',
-      good: !['darkness', 'hegemony'].includes(r.key), cont: false };
+      good: !['darkness', 'hegemony', 'light_return'].includes(r.key), cont: false };
   },
 
   // ───────── 매일: 전선 압박, 결전 생성·자동 결판 ─────────
@@ -2294,7 +2350,7 @@ Object.assign(Game, {
           press(s.calamity, v, this.war(s.calamity, v));
         }
       }
-      if (this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
+      if (!s.oath && this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
         const C = FACTIONS[s.calamity];
         this.endGame('darkness', { cal: s.calamity, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(s.calamity).length } });
       }
@@ -2317,7 +2373,7 @@ Object.assign(Game, {
     // 아무도 맡지 않은 결전은 국력대로 결판
     const seen = new Set();
     s.contracts.filter((c) => c.campaign && c.expires < s.day).forEach((c) => {
-      if (c.campaign.twCap) return;   // 전면전 공략 보장 카드 (twCapitalCheck): 길드 몫의 의뢰라 내려가도 세력끼리 결판내지 않는다
+      if (c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
       if (seen.has(c.campaign.id)) return;
       seen.add(c.campaign.id);
       this.autoResolveCampaign(c.campaign, c.province);

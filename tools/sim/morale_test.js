@@ -8,7 +8,7 @@ const vm = require('vm');
 const { run, makeScript } = require('./bot');
 
 const PRELUDE = `var MOR_KNOBS = { ON: 1 };
-var UI = { h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
+var UI = { toast() {}, h: { soldierLook(f, i) { const sd = FACTIONS[f].soldier || FACTIONS.crown.soldier;
   return { cls: sd.classes[i % sd.classes.length], skin: sd.skins[i % sd.skins.length], hair: sd.hairs[(i * 7) % sd.hairs.length], longHair: i % 3 === 1, tint: { outfit: FACTIONS[f].color, accent: FACTIONS[f].accent } }; } } };
 var Sprites = {}; var Art = undefined;`;
 const script = makeScript(['battle.js'], PRELUDE);
@@ -745,7 +745,7 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   const morRec = R('Game').morRec.call({}, { mr: 1, mor: rec.mor, m0: rec.m0, mlog: [], mkey: [], how: null, wd: [], pool: rec.pool });
   check('muster.morRec passes pool', JSON.stringify(morRec.pool) === '[1,0]' && !('pool' in R('Game').morRec.call({}, { mr: 1, mor: [1, 1] })), morRec);
   // 보고서 줄 (js/ui.js morFlow 를 그대로 떼어 돌린다 — ui.js 는 화면 없이 읽지 않으므로)
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../../js/ui.js'), 'utf8');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../js/ui.js'), 'utf8').replace(/\r\n/g, '\n');
   const a = src.indexOf('  const morSec = '), b = src.indexOf('\n', a), f0 = src.indexOf('  function morFlow(M) {'), f1 = src.indexOf('\n  }\n', f0);
   const morFlow = new Function('Morale', `${src.slice(a, b)}\n${src.slice(f0, f1 + 4)}\nreturn morFlow;`)(Mo);
   const M = { mor: rec.mor, m0: rec.m0, mkey: [], pool: rec.pool };
@@ -765,6 +765,106 @@ for (const [tick, want, win] of [[1791, 'retreat', 1], [1792, 'time', 0]]) {
   check('report reason: only support left, routed (disaster)', morReason({ ...base, end: 'rout', mkey: [{ t: 9, s: 0, k: 'gone', o: 0 }] }, false, true) === '단원이 모두 쓰러지고 지휘할 사람 없는 지원 부대가 달아났습니다 (12초).');
   check('report reason: plain retreat unchanged', morReason({ ...base, mkey: [{ t: 9, s: 0, k: 'gone', o: 1 }] }, false, false) === '아군 사기가 바닥나 질서 있게 물러났습니다 (12초).');
   check('report result line: l → 질서 있게 후퇴(남은 지원 부대는 패주)', morVsMood({ ...base, mkey: gl }, { members: [] }) === '전투 결과: 질서 있게 후퇴(남은 지원 부대는 패주)' && morVsMood({ ...base, mkey: [] }, { members: [] }) === '전투 결과: 질서 있게 후퇴');
+  // C38: 실제 결과 창의 표시 경로를 DOM 없는 작은 노드로 실행한다. 입력은 화면 검수에서 얻은 픽스처다.
+  const head0 = src.indexOf('  function battleHeadLine(');
+  const head1 = src.indexOf('\n  }\n', head0);
+  const report0 = src.indexOf('  function morOf(');
+  const report1 = src.indexOf('\n  }\n', src.indexOf('  function missionReport(', report0));
+  // Keep element children separate from text, as reportGist checks childElementCount.
+  function el(tag, attrs = {}, ...children) {
+    const nodes = [];
+    const classes = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+    const node = {
+      tag, attrs, style: {}, parentNode: null,
+      classList: {
+        contains: k => classes.has(k),
+        add(...keys) { keys.forEach(k => classes.add(k)); attrs.class = [...classes].join(' '); },
+        remove(...keys) { keys.forEach(k => classes.delete(k)); attrs.class = [...classes].join(' '); },
+      },
+      get children() { return nodes.filter(n => typeof n !== 'string'); },
+      get childElementCount() { return this.children.length; },
+      get textContent() { return nodes.map(n => typeof n === 'string' ? n : n.textContent).join(''); },
+      set textContent(value) {
+        for (const child of this.children) child.remove();
+        nodes.length = 0;
+        nodes.push(String(value));
+      },
+      append(...items) {
+        for (const child of items) {
+          if (typeof child !== 'object') { nodes.push(String(child)); continue; }
+          child.remove();
+          child.parentNode = this;
+          nodes.push(child);
+        }
+      },
+      remove() {
+        if (this.parentNode) this.parentNode.detach(this);
+      },
+      detach(child) {
+        nodes.splice(nodes.indexOf(child), 1);
+        child.parentNode = null;
+      },
+    };
+    if (attrs.text != null) node.textContent = attrs.text;
+    node.append(...children.flat().filter(c => c != null && c !== false));
+    return node;
+  }
+  const usable = src.split('\n').find(line => line.startsWith('  const turnUsable ='));
+  if (!usable) throw new Error('UI turnUsable helper not found');
+  const render = new Function('env', `
+    const { Morale, josa, el, PROVINCES, FACTIONS, turnNow, effectLines, icon, signedGold, signed } = env;
+    ${usable}
+    ${src.slice(head0, head1 + 4)}
+    ${src.slice(report0, report1 + 4)}
+    return missionReport;
+  `)({
+    Morale: Mo, josa: R('josa'), el,
+    PROVINCES: R('PROVINCES'), FACTIONS: R('FACTIONS'),
+    turnNow: () => null, effectLines: () => [], icon: () => null, signedGold: String, signed: String,
+  });
+  const report = (battle) => render({
+    battle, outcome: 'fail', quest: { title: '회담장 경호', province: 'royal', issuer: 'crown' },
+    members: [], ext: [], notes: [], gold: 0, rep: 0,
+  }, {});
+  const texts = (panel) => panel.children.map((x) => x?.attrs?.text).filter(Boolean);
+  const chronology = (panel) => panel.children.filter((x) => x?.attrs?.class?.split(' ').includes('report-chronology')).map((x) => x.attrs.text);
+  const sameLines = (name, actual, expected) => check(name, JSON.stringify(actual) === JSON.stringify(expected), actual);
+
+  const d8 = {
+    mr: 1, end: 'retreat', t: 12.45, mor: [0, 59],
+    mlog: [{ s: 0, t: 10.60, d: -19.2, c: 'down:볼드' }, { s: 0, t: 10.50, d: -12.5, c: 'down:바렌' }],
+    successions: [{ s: 0, t: 10.55, role: 'acting', name: '볼드' }],
+  };
+  const d8Panel = report(d8);
+  const gist = d8Panel.children.find(n => n.classList.contains('battle-gist'));
+  check('C80 report summary: attached chips and unavailable replay count',
+    gist?.parentNode === d8Panel && gist.children.every(n => n.parentNode === gist) &&
+    gist.textContent.includes('전열 붕괴') && gist.textContent.includes('쓰러짐 아군 0 · 적 —'));
+
+  sameLines('C38 D8 report fixture: sorted exact chronology', chronology(d8Panel), [
+    '10.50초 · 바렌 쓰러짐', '10.55초 · 대리 부관 볼드가 지휘를 이어받았습니다.', '10.60초 · 볼드 쓰러짐', '12.45초 · 아군 후퇴',
+  ]);
+  const d8Text = texts(d8Panel);
+  check('C38 D8 report fixture: header and turning points use exact time',
+    d8Text.some((s) => s.startsWith('전투 12.45초')) &&
+    d8Text.some((s) => s.startsWith('사기 전환점:') && s.includes('10.50초') && s.includes('10.60초')), d8Text);
+
+  // 시드 2 결과의 표시 픽스처. 전투 재실행이 아니다.
+  const control = {
+    ...d8, t: undefined,
+    mlog: [{ s: 0, t: 6.50, d: -9, c: 'down:바렌' }, { s: 0, d: -1, c: 'down:이름 없음' }],
+    successions: [{ s: 0, t: 6.55, role: 'acting', name: '모건' }, { s: 0, role: 'aide', name: '시각 없음' }],
+  };
+  sameLines('C38 control fixture: 6.50 then 6.55, omit untimed events', chronology(report(control)), [
+    '6.50초 · 바렌 쓰러짐', '6.55초 · 대리 부관 모건이 지휘를 이어받았습니다.',
+  ]);
+
+  const legacy = { ...d8 };
+  delete legacy.successions;
+  const legacyPanel = report(legacy);
+  sameLines('C38 legacy result: no chronology without stored succession', chronology(legacyPanel), []);
+  check('C38 legacy result: original integer times', texts(legacyPanel).some((s) => s.startsWith('전투 12초')) &&
+    texts(legacyPanel).some((s) => s.startsWith('사기 전환점:') && s.includes('11초')), texts(legacyPanel));
 }
 
 // 30. 기본 켬 (주인 12-10): 덮어쓰기 없는 맥락은 ON 1 — 새 편성에 mr. MOR_KNOBS { ON: 0 }·{ on: 0 } (bot.js {"on":0}, 브라우저 window.MOR_KNOBS) 은 옛 규칙 (끈 판도 계속 시험)
