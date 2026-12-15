@@ -1,0 +1,109 @@
+'use strict';
+// node tools/sim/tactics_balance.js [paired seeds per case] > results.json
+// Both sides use the same jobs and equipment. Only the left side's decision threshold
+// changes within a case. Keep the right side on the normal enemy (no tactics) path.
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const { makeScript, mulberry } = require('./bot.js');
+const n = Number(process.argv[2] || 400);
+assert.ok(Number.isInteger(n) && n > 1);
+const ctx = vm.createContext({ console, Math: Object.assign(Object.create(Math), { random: mulberry(71) }),
+  localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} } });
+// --orders runs a diagnostic copy in the VM. Keep leader flags intact for morale.
+const diagnostic = process.argv.includes('--orders');
+makeScript(diagnostic ? [] : ['battle.js']).runInContext(ctx);
+if (diagnostic) {
+  let src = require('node:fs').readFileSync(require.resolve('../../js/battle.js'), 'utf8');
+  for (const [pattern, patch] of [
+    ['return c && c.leader', 'return !globalThis.noOrders && c && c.leader'],
+    ["if (style === 'rush') bonus", "if (style === 'rush' && !(globalThis.stopRush && u.leader)) bonus"]
+  ]) {
+    assert.equal(src.split(pattern).length, 2, 'Check AI diagnostic hook ' + pattern);
+    src = src.replace(pattern, patch);
+  }
+  vm.runInContext(src, ctx);
+}
+const G = ctx.Game, B = vm.runInContext('Battle', ctx);
+G.yearTurns = true;
+G.newGame('battle');
+G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
+const co = G.ownCompanies()[0], leader = G.leader(co);
+const card = G.makeContract({ type: 'hunt', province: 'frost', issuer: 'north', level: 1 });
+const classes = ['warrior', 'cleric', 'archer', 'mage', 'rogue'];
+const pool = classes.flatMap(cls => [0,1,2].map(i => {
+  const m = G.makeUnit(cls, 2, mulberry(37+i), { gv: 60 });
+  G.enlist(m);
+  m.companyId = co.id;
+  return m;
+}));
+const formations = {
+  mixed: ['warrior','cleric','archer'],
+  melee: ['warrior','warrior','rogue'],
+  ranged: ['mage','archer','cleric'],
+};
+function match(layout, scale, style) {
+  const used = [leader.id];
+  for (const cls of formations[layout]) used.push(pool.find(m => m.cls === cls && !used.includes(m.id)).id);
+  const base = G.muster(card, [{ companyId: co.id, memberIds: used }]);
+  const own = base.groups[0];
+  assert.deepEqual(Array.from(own.units, u => u.id).sort(), used.sort());
+  assert.ok(own.units[0].leader);
+  own.units[0].tactics.style = style || 'rush';
+  const enemy = { ...own, side: 1, player: false, units: own.units.map(u => ({
+    ...u, id: u.id + 1000, tactics: undefined, st: { ...u.st, hp: u.st.hp * scale, atk: u.st.atk * scale }
+  })) };
+  return { ...base, mor: { ...base.mor, s: [60,60] }, groups: [own, enemy] };
+}
+const rows = [];
+const round = x => +x.toFixed(2);
+function probe(layout, scale = 1, style = null, scope = 'all') {
+  const spec = match(layout, scale, style);
+  const grid = scope === 'all' ? [30, 60, 72, 90] : [30, 90];
+  const samples = grid.map(chance => {
+    for (const u of spec.groups[0].units) {
+      const varies = scope === 'all' || (scope === 'leader' ? u.leader : !u.leader);
+      u.tactics.chance = varies ? chance : 72;
+    }
+    let taken = 0, down = 0, time = 0;
+    const wins = Array.from({ length: n }, (_,i) => {
+      spec.seed = i+1;
+      const rec = B.run(spec);
+      if (!i) assert.equal(B.run(JSON.parse(JSON.stringify(spec))).hash, rec.hash);
+      time += rec.t;
+      for (const unit of rec.units.slice(0,4)) {
+        taken += unit[4];
+        if (unit[0] === 1) down++;
+      }
+      return Number(rec.winner === 0);
+    });
+    return { chance, wins, rate: round(100 * wins.reduce((a,b) => a+b,0)/n),
+      damage: round(taken/n), down: round(down/n), seconds: round(time/n) };
+  });
+  function contrast(i,j) {
+    const a = samples[i], b = samples[j];
+    const diffs = b.wins.map((x,k) => x - a.wins[k]);
+    const up = diffs.filter(x => x > 0).length, back = diffs.filter(x => x < 0).length;
+    const mean = (up-back)/n;
+    const margin = 1.96 * Math.sqrt(Math.max(0,(up+back)/n - mean*mean)/(n-1));
+    return { from: a.chance, to: b.chance, up, back, delta: round(100*mean),
+      ci: [round(100*(mean-margin)),round(100*(mean+margin))] };
+  }
+  const pairs = [contrast(0,grid.length-1)];
+  if (grid.length > 2) pairs.push(contrast(0,2), contrast(1,2), contrast(2,3));
+  rows.push({ layout, scale, style: style || 'rush', scope, pairs, samples: samples.map(({wins,...rest}) => rest) });
+}
+if (diagnostic) {
+  for (const mode of ['base','noOrders','stopRush','both','focus','guard','careful']) {
+    ctx.noOrders = mode === 'noOrders' || mode === 'both';
+    ctx.stopRush = mode === 'stopRush' || mode === 'both';
+    probe('ranged', 1, ['focus','guard','careful'].includes(mode) ? mode : null);
+    rows.at(-1).mode = mode;
+  }
+} else {
+  for (const layout of Object.keys(formations)) {
+    for (const k of [0.9, 1, 1.1]) probe(layout, k);
+    for (const scope of ['leader','members']) probe(layout, 1, null, scope);
+  }
+  for (const style of ['guard','focus','careful']) probe('mixed', 1, style);
+}
+console.log(JSON.stringify({ n, rows }, null, 2));

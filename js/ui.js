@@ -1051,10 +1051,12 @@ const UI = (() => {
     const t = Game.tacticsOf(m), [name, desc] = doctrines[t.style];
     const changes = t.changes.map(([k,v]) => TRAITS[k].name + ' ' + (v > 0 ? '+' : '') + v + '%p');
     return el('details', { class: 'career-book tactics' },
-      el('summary', { text: name + ' · 숙련도 ' + t.skill + '/100 · 전술 판단 ' + t.chance + '%' }),
+      el('summary', { text: name + ' · 숙련도 ' + t.skill + '/' + t.cap + ' · 전술 판단 ' + t.chance + '%' }),
       el('p', { class: 'small', text: (m.taughtStyle ? m.mentorName + '에게 전수받은 성향 · ' : '') + desc }),
-      el('div', { class: 'small', text: '실전 ' + t.experience + '회 · 전투 출격마다 숙련도 +4 · 기본 판단 ' +
-        (30 + Math.round(t.skill * 0.6)) + '%' + (changes.length ? ' · ' + changes.join(' · ') : '') }),
+      el('div', { class: 'small', text: '잠재력 ' + t.potential + ' · 숙련도 상한 ' + t.cap + ' · 최대 판단 성공률 ' + t.maxChance + '%' }),
+      el('div', { class: 'small', text: '실전 ' + t.experience + '회 · ' +
+        (t.skill === t.cap ? '상한 도달' : '출격당 +4 · 상한까지 ' + Math.ceil((t.cap - t.skill) / 4) + '회') +
+        ' · 기본 판단 ' + t.base + '%' + (changes.length ? ' · ' + changes.join(' · ') : '') }),
       el('div', { class: 'small muted', text: '2초마다 판단합니다(10~98%). 성공하면 상황에 맞춰 행동하고, 대장도 성공하면 대장의 성향을 따릅니다. 실패하면 기본 행동을 유지합니다.' }));
   }
 
@@ -1092,6 +1094,7 @@ const UI = (() => {
       const reserve = promote && m.companyId && Game.leader(Game.company(m.companyId));
       const preview = { ...m.look, legacy: key };
       const benefit = a.heir ? '정식 지명 · ' + a.heir.name + ' (' + a.heir.policy + ' 우선) · 잠재력 ' + a.heir.potential + ' → ' + Math.min(120, a.heir.potential + 8) +
+        (Game.battleMode() ? ' · 숙련도 상한 ' + Game.masteryCap(a.heir.potential) + ' → ' + Game.masteryCap(a.heir.potential + 8) : '') +
         (a.style && Game.battleMode() ? ' · ' + doctrines[a.style][0] + ' 전술 전수' : '') +
         (a.trait && a.heir.id === m.id && !Game.hasTrait(m, a.trait) ? ' · ' + TRAITS[a.trait].name + ' 전수' : '') : '교본 ' + Game.manualCount(a) + '권 · 사용 시 1권 소모, 추가 전수 없음';
       return el('div', { class: 'career-book' },

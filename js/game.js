@@ -1107,13 +1107,26 @@ const Game = {
   fieldExperience(m) {
     return m.fieldBattles ?? (m.quests || 0);
   },
+  fieldPotential(m) {
+    // 일반 단원 출신은 승진해도 본인 자질을 쓴다. 구 저장의 문자 자질은 같은 성장 배율로 환산한다.
+    if (m.gv != null) return m.gv;
+    if (m.cap || m.hcls) return this.unitGv(m) ?? 100;
+    return this.gvOfMul(this.aptMul(m) * this.gvMul(UNIT_RULES.ref));
+  },
+  masteryCap(potential) {
+    return 40 + Math.floor(clamp(potential, 0, 120) / 2);
+  },
   tacticsOf(m) {
     const traits = this.traitsOf(m);
     const mods = { focused: 15, genius: 12, cautious: 10, scout: 6, reckless: -18, impatient: -12, hothead: -8 };
     const changes = traits.filter(k => mods[k]).map(k => [k, mods[k]]);
     const experience = this.fieldExperience(m);
-    const skill = Math.min(100, experience * 4);
-    const chance = clamp(30 + Math.round(skill * 0.6) + changes.reduce((s, x) => s + x[1], 0), 10, 98);
+    const potential = this.fieldPotential(m), cap = this.masteryCap(potential);
+    const skill = Math.min(cap, experience * 4);
+    const bonus = changes.reduce((s, x) => s + x[1], 0);
+    const base = 30 + Math.round(skill * 0.6);
+    const chance = clamp(base + bonus, 10, 98);
+    const maxChance = clamp(30 + Math.round(cap * 0.6) + bonus, 10, 98);
     let style = m.taughtStyle;
     if (!style) {
       if (traits.some(k => ['hothead','reckless','brave','berserker'].includes(k))) style = 'rush';
@@ -1122,7 +1135,7 @@ const Game = {
       else if (traits.some(k => ['cautious','coward','survivor'].includes(k))) style = 'careful';
       else style = ({ warrior: 'guard', cleric: 'guard', archer: 'focus', rogue: 'rush', mage: 'careful' })[m.cls] || 'focus';
     }
-    return { style, chance, skill, experience, changes };
+    return { style, chance, skill, experience, changes, potential, cap, base, maxChance };
   },
   // 선호는 고유 직업에 귀속된다. 현역 동안에는 예상 후보, 퇴장 시점에만 확정한다.
   heirPolicy(key) {
@@ -1141,7 +1154,7 @@ const Game = {
       this.rel(mentor, m) >= FRIEND_REL && !this.state.alumni?.some(a => !a.successor && a.heir?.id === m.id));
     const ranked = candidates.map(m => {
       const bond = this.rel(mentor, m);
-      const potential = m.gv ?? this.gvOfMul(this.aptMul(m) * this.gvMul(UNIT_RULES.ref));
+      const potential = this.fieldPotential(m);
       const strength = Math.round(this.eff(m,'str') + this.eff(m,'dex') + this.eff(m,'int') + this.eff(m,'maxHp') / 10);
       return { id: m.id, name: m.name, bond, potential, strength, policy,
         score: policy === '관계' ? bond : policy === '잠재력' ? potential : strength };

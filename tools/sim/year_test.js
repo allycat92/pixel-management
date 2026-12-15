@@ -38,7 +38,19 @@ function campaign(G, s) {
   assert.equal(G.tacticsOf(novice).chance, 30);
   assert.equal(G.tacticsOf({ ...novice, trait: 'focused' }).chance, 45);
   assert.equal(G.tacticsOf({ ...novice, trait: 'impatient' }).chance, 18);
-  assert.equal(G.tacticsOf({ ...novice, fieldBattles: 100, trait: 'genius' }).chance, 98);
+  for (const [gv, cap, chance] of [[0,40,54],[60,70,72],[100,90,84],[119,99,89],[120,100,90]]) {
+    const veteran = { ...novice, gv, fieldBattles: 100 };
+    const t = G.tacticsOf(veteran);
+    assert.equal(t.cap, cap);
+    assert.equal(t.skill, cap);
+    assert.equal(t.chance, chance);
+    assert.equal(G.tacticsOf({ ...veteran, fieldBattles: 0 }).maxChance, chance);
+  }
+  assert.equal(G.tacticsOf({ ...novice, gv: 120, fieldBattles: 100, trait: 'genius' }).chance, 98);
+  assert.equal(G.tacticsOf({ ...novice, gv: 60, fieldBattles: 17 }).skill, 68);
+  assert.equal(G.tacticsOf({ ...novice, gv: 60, fieldBattles: 18 }).skill, 70);
+  assert.equal(G.tacticsOf({ ...novice, gv: null, apt: 'C', command: true }).cap, 70);
+  assert.equal(G.tacticsOf(G.leader(co)).cap, 90);
   const card = G.makeContract({ type: 'hunt', province: 'frost', issuer: 'north', level: 1 });
   const spec = G.muster(card, units(G, co));
   const saved = JSON.stringify(spec), hash = B.run(spec).hash;
@@ -127,7 +139,11 @@ for (const route of ['formal', 'leave', 'decline']) {
   G.save();
   assert.ok(G.load());
   const a = G.state.alumni[0], m = G.aideOf(G.ownCompanies()[0]);
+  m.fieldBattles = 25;
+  const before = G.tacticsOf(m);
   assert.ok(G.succeed(m.id, 0));
+  assert.equal(G.tacticsOf(m).skill, before.skill + (formal ? 4 : 0));
+  assert.equal(m.fieldBattles, 25);
   assert.equal(G.manualCount(a), 0);
   assert.equal(m.formalHeir, formal);
   assert.equal(m.taughtStyle, formal ? 'rush' : undefined);
