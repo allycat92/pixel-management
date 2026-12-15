@@ -965,11 +965,8 @@
       if(Game.battleMode()) {
         const r=Game.ruinPlan(), active=s.contracts.find(c=>c.ruin), wait=r.until>s.day;
         const panel=el('div',{class:'card ruin-board'});
-        if(!r.unlocked && !active) panel.append(el('details',{},
-          el('summary',{text:'침묵의 왕묘 · 최종 원정 잠김'}),
-          el('div',{text:'길드 S등급 및 지역 보스 3곳 토벌 필요 · 현재 '+RANKS[Game.rankIndex()].name+'등급, '+r.clears+'/3곳'}),
-          el('div',{text:'지도 복원 → 해독사 호위 → 봉인 또는 보물고 → 회랑 방어 → 수호자 격파'})));
-        else if(active) panel.append(el('b',{text:active.title}),rivalBrief(active),
+        panel.append(el('div',{class:'warn small',text:'고난도 원정 ★10~14 · 길드 등급에 따라 난이도가 낮아지지 않습니다.'}));
+        if(active) panel.append(el('b',{text:active.title}),rivalBrief(active),
           el('button',{class:'btn small',onclick:()=>openDispatch(active)},'원정 출격 준비'));
         else {
           panel.append(el('b',{text:PROVINCES[r.p].name+' · 침묵의 왕묘 '+(r.step+1)+'/5 · 누적 정복 '+r.completed+'회'}),
@@ -1601,6 +1598,9 @@
     return !z ? x.key : z.gate && z.keepers.indexOf(x.by) > 0 ? z.gate.name : z.name;   // 부족 연합 쪽은 「산의 문」으로만 (SPOILERS.md 4, sealHold 와 같게)
   }
   function sealGateBox() {
+    if (Game.yearTurns) return el('div',{class:'seal-gate small warn',text:Game.state.sealWait
+      ? '보류된 큰 봉인이 다음 연말에 판정됩니다. 길드 등급과 전력에 관계없이 재앙이 깨어날 수 있습니다.'
+      : '수호 세력이 몰리면 길드 등급과 전력에 관계없이 큰 봉인이 깨질 수 있습니다.'});
     const s = Game.state, st = Game.sealStatus ? Game.sealStatus() : null;
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();

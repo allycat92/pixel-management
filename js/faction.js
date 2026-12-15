@@ -731,7 +731,7 @@ Object.assign(Game, {
   // ───────── 큰 봉인 준비 (새 규칙 판, js/data.js RANK_TUNING.sealGate — docs/plans/2026-12-04_late_growth_top_tier.md §3.3) ─────────
   // 큰 봉인을 지키는 세력이 몰려도 길드가 큰 재앙에 맞설 준비(등급 S + 최상급 용병단 조항)를 갖추기 전에는 봉인이 버틴다.
   // s.sealWait = { key, by, day, more: [{ key, by, day }] } (같은 날 둘째 큰 봉인 — 깨질 때 옛 규칙처럼 공명), s.sealReady = { day, by: 'guild' | 'backstop' | 'calamity' }
-  sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
+  sealGateOn() { return !this.yearTurns && this.rankPace() && !!this.rkT().sealGate; },
   // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
   sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
   sealGateClauses(gate) { return this.battleMode() ? gate.clauses : (gate.rollClauses || gate.clauses); },
@@ -776,7 +776,8 @@ Object.assign(Game, {
   // 하루 한 번 (sealWorldDaily 맨 앞): 준비된 첫날을 적고, 버티던 봉인이 있으면 그날 깬다 (같은 날 붙든 둘째 봉인은 그 뒤에 — 옛 규칙처럼 공명)
   sealWaitDaily() {
     const s = this.state;
-    if (!this.sealGateOn()) return;
+    // 연 단위 저장에서 이전에 보류한 봉인은 다음 세계 정산 때 한 번만 처리한다.
+    if (!this.sealGateOn() && !(this.yearTurns && s.sealWait)) return;
     const ready = this.sealReady(), w = s.sealWait;
     if (!w || !ready) return;
     delete s.sealWait;

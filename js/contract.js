@@ -813,10 +813,10 @@ Object.assign(Game, {
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
   },
 
-  // 한 원정은 같은 영지에 묶인다. 전투 도중 명성이 내려가도 이미 연 원정은 이어 간다.
+  // 첫해부터 도전할 수 있다. 진행 중인 원정은 같은 영지에 남긴다.
   ruinPlan(route) {
     const s=this.state, l=s.ledger, run=l?.vault;
-    const sites=Object.keys(BOSSES).filter(p=>s.bossDefeated[p] && PROVINCES[p] && ENEMIES[BOSSES[p].enemy]?.boss);
+    const sites=Object.keys(BOSSES).filter(p=>PROVINCES[p] && ENEMIES[BOSSES[p].enemy]?.boss);
     const completed=l?.vaults || 0;
     const p=run?.p || (sites.length ? sites[completed % sites.length] : null);
     const step=run?.step || 0;
@@ -830,15 +830,14 @@ Object.assign(Game, {
       ['심장부의 수호자','hunt',risky?14:13,'수호자를 쓰러뜨리고 고대 유산을 회수한다.']
     ];
     const [name,type,level,story]=stages[step];
-    const unlocked=!!run || (this.rankIndex()>=RANKS.length-1 && sites.length>=3);
-    return {p,step,name,type,level,story,risky:!!risky,guardian:step===4,unlocked,clears:sites.length,
+    return {p,step,name,type,level,story,risky:!!risky,guardian:step===4,
       until:l?.vaultNext||0,completed,count:risky?3:2,tier:5};
   },
   postRuin(route) {
     const s=this.state,l=s.ledger;
     if (!this.yearTurns || !this.battleMode() || s.over || !l || s.contracts.some(c=>c.ruin)) return false;
     const r=this.ruinPlan(route);
-    if(!r.unlocked || !r.p || s.day<r.until || (r.step===2 ? !['seal','treasure'].includes(route) : route!=='advance')) return false;
+    if(!r.p || s.day<r.until || (r.step===2 ? !['seal','treasure'].includes(route) : route!=='advance')) return false;
     const c=this.makeContract({province:r.p,issuer:'locals',type:r.type,level:r.level,
       enemy:r.guardian?BOSSES[r.p].enemy:undefined, title:'침묵의 왕묘 '+(r.step+1)+'/5 · '+r.name,
       noDeadline:true,size:4+this.contractSizeGrow(),reqSize:4});

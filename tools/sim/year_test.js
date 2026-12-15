@@ -633,17 +633,38 @@ for (const mode of ['battle', 'roll']) {
   G.openRivalYear();
   assert.equal(b.offer.bonus, Math.ceil(c.reward * 0.25));
 }
-// Old cards resolve once. New vault runs require S rank and three cleared sites.
+// Annual games have no guild readiness gate. Older pending seals are settled once.
+for (const mode of ['battle','roll']) {
+  for (const pending of [false,true]) {
+    const {G,s,ctx}=start(mode);
+    const seal=vm.runInContext("WORLD.seals.find(x=>x.grade==='great')",ctx);
+    const by=seal.keepers[0];
+    assert.equal(G.rankIndex(),0);
+    assert.ok(!G.sealGateOn() && G.sealReady());
+    assert.equal(G.sealStatus(),null);
+    assert.ok(!s.calamity);
+    if (pending) {
+      s.sealWait={key:seal.key,by,day:s.day};
+      assert.ok(G.save() && G.load());
+      G.dayRun();
+    } else G.breakSeal(seal,by);
+    assert.equal(G.state.sealWait,undefined);
+    assert.equal(G.state.calamity,seal.holds);
+    const count=G.state.resonance;
+    G.sealWaitDaily();
+    assert.equal(G.state.resonance,count);
+  }
+}
+// A first-year guild can post a full difficulty vault without boss clears.
 for (const route of ['seal','treasure']) {
-  const {G,s,ctx}=start();
+  const {G,s}=start();
   assert.equal(G.marchFatigue(0,{cat:'monster'}),5);
   assert.equal(G.marchFatigue(0,{cat:'monster',boss:true}),10);
   assert.equal(G.marchFatigue(1,{cat:'conflict'}),17);
-  assert.ok(!G.postRuin('advance'));
-  for(const p of vm.runInContext('Object.keys(BOSSES).slice(0,3)',ctx)) s.bossDefeated[p]=true;
-  assert.ok(!G.postRuin('advance'));
-  s.rep=4000; s.gateRank=6;
-  assert.ok(G.ruinPlan().unlocked);
+  assert.equal(s.day,1);
+  assert.equal(G.rankIndex(),0);
+  assert.equal(Object.values(s.bossDefeated).filter(Boolean).length,0);
+  assert.equal(G.ruinPlan().level,10);
   const site=G.ruinPlan().p;
   for(let step=0;step<5;step++) {
     assert.equal(G.ruinPlan().step,step);
