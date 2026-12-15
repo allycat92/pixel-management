@@ -64,7 +64,7 @@ const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
 // worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
-const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'evil_path.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'guild_years.js', 'guild_chapters.js', 'evil_path.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
@@ -501,6 +501,8 @@ function run(seed, days, mode, opts = {}) {
   const knobbed = opts.knobs && Object.keys(opts.knobs).length ? makeScript(battle || SHADOW ? ['battle.js'] : [], `var STAT_KNOBS = ${JSON.stringify(opts.knobs)};`) : null;
   (opts.script || knobbed || (battle ? (SCRIPT_BATTLE = SCRIPT_BATTLE || makeScript(['battle.js'])) : (SCRIPT = SCRIPT || makeScript(SHADOW ? ['battle.js'] : [])))).runInContext(ctx);
   const G = ctx.Game;
+  // 이전 경영 결과를 비교하는 회귀 검사 전용. 실제 게임과 기본 봇은 누적 출격 후유증을 적용한다.
+  if (process.env.SIM_LEGACY_CAREERS === '1') G.serviceWear = () => 0;
   // 옛 봇은 출격 중인 단원에게도 장비를 갈아 끼운다. 그 판을 그대로 재현해야 md5 기준이 유지되므로 장비 잠금(js/muster.js)을 끈다.
   // opts.equipGuard: true 면 실제 게임처럼 잠근다 (결과가 기준과 달라진다).
   G.equipGuard = !!opts.equipGuard;

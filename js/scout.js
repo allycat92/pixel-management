@@ -46,9 +46,9 @@ Object.assign(Game, {
     if (!s.scout) s.scout = { wk: -1, n: 0, list: [], sent: {}, refresh: 0, pending: [], rankHi: 0, st: { fee: 0, inspect: 0, hire: 0, hireGold: 0, swap: 0, poached: 0, expired: 0, lastSwap: 0 } };
     return s.scout;
   },
-  scoutWeek() { return Math.floor((this.state.day - 1) / 7); },
+  scoutWeek() { if (this.yearTurns) return this.state.day - 1; return Math.floor((this.state.day - 1) / 7); },
   // 이번 주 목록이 떠나는 날 (다음 정산 전날)
-  scoutWeekEnd() { return 7 * (this.scoutWeek() + 1); },
+  scoutWeekEnd() { if (this.yearTurns) return this.state.day; return 7 * (this.scoutWeek() + 1); },
   // 숙련 지원자 레벨 Ls = clamp(min(veteranLevel, ⌊훈련 천장⌋ − lvGap), 2, lateCap('vet')) — 천장은 가장 센 직속 단 대원 평균 − 2 라서 Ls 는 평균 −4.
   // 직속 단에 대원이 없으면 veteranLevel 만
   scoutLevel() {
@@ -258,9 +258,10 @@ Object.assign(Game, {
     // 띠 [lo, lo + w]: 진짜 등급 g 를 늘 품고 0..6 안에서 폭을 자르지 않는다 (끝 등급에서 좁아지면 진짜가 공짜로 샌다)
     const g = this.gvIndex(nat.gv), ww = Math.min(w, top), a = Math.max(0, g - ww), b = Math.min(g, top - ww);
     const lo = a + Math.floor(r() * (b - a + 1));
-    const name = this.uniqueMercName(Stats.rng(Math.floor(r() * 4294967296) || 1));   // 이름 다시 뽑기 횟수가 뒤 굴림을 밀지 않게 갈라 쓴다 (baseMerc 와 같은 방식)
+    const name = this.uniqueMercName(Stats.rng(Math.floor(r() * 4294967296) || 1), true);   // 이름 다시 뽑기 횟수가 뒤 굴림을 밀지 않게 갈라 쓴다 (baseMerc 와 같은 방식)
     const morale = randBy(r, 60, 75);
     const look = { cls, skin: pickBy(r, SKIN_TONES), hair: pickBy(r, HAIR_COLORS), longHair: r() < 0.4 };
+    this.assignUnitFace(name, look, seed);
     let adv = null, mst = null;
     if (level > this.tierCap(0)) {
       adv = pickBy(r, PROMOTIONS[cls]).key;
@@ -268,7 +269,7 @@ Object.assign(Game, {
     }
     sc.n++;
     return { key: `p${sc.n}`, seed, src, site, cls, level, gv: nat.gv, traits, lo, w: ww, shown: Math.max(0, Math.min(shown, traits.length)), adv, mst,
-      name, look, morale, origin: this.scoutSiteRegion(site), rival: null, until: s.day, known: false };
+      name, look, morale, origin: this.scoutSiteRegion(site), rival: null, until: s.day, ...(this.yearTurns ? { birthYear: s.day - this.startingAge(seed, level) } : {}), known: false };
   },
   // 목록에 넣고 최대 길이로 자른다 (가장 오래된 것부터)
   scoutAdd(list) {
@@ -371,6 +372,11 @@ Object.assign(Game, {
   scoutRivalRoll(p, owner) {
     const s = this.state, Rv = SCOUT_RULES.rival, r = Stats.rng(Stats.mix(p.seed, SCOUT_TAG.rival));
     if (r() >= (Rv.base + Rv.perGrade * this.gvIndex(p.gv)) * this.scoutRankRow('poach')) return null;
+    if (s.rivalry) {
+      const team = Math.floor(r() * s.rivalry.teams.length);
+      p.until = Math.min(p.until, s.day + Rv.days);
+      return p.rival = { team, name: s.rivalry.teams[team].name, until: p.until };
+    }
     const mk = s.market || [], fav = owner ? mk.filter((c) => c.sympathy === owner) : [], pool = fav.length ? fav : mk;
     p.rival = { name: pool.length ? pool[Math.floor(r() * pool.length)].name : '다른 길드', until: s.day + Rv.days };
     p.until = Math.min(p.until, p.rival.until);
@@ -405,6 +411,8 @@ Object.assign(Game, {
       gone.forEach((p) => {
         if (p.rival && p.rival.until < s.day) {   // (P2) 경쟁 기한이 지나 다른 단이 데려감
           sc.st.poached++;
+          if (this.yearTurns && s.rivalry?.teams[p.rival.team]) s.rivalry.teams[p.rival.team].prospect = p;
+          this.scoreRival(p.rival.team, false, p.name + ' 영입 실패');
           this.log(`${p.rival.name}${josa(p.rival.name, '이', '가')} ${p.name}${josa(p.name, '을', '를')} 데려갔습니다.`);
         } else if (p.src === 'send' || p.src === 'hunt') {
           sc.st.expired++;
@@ -531,7 +539,7 @@ Object.assign(Game, {
   },
   // 카드 펼침용 가짜 대원 (화면 전용): s.nextId 를 되돌리고 저장하지 않는다. 지원자·뒷조사 상태별로 캐시
   prospectPreview(p) {
-    const s = this.state, ck = `${s.unitSalt}:${p.key}:${p.known ? 1 : 0}`;
+    const s = this.state, ck = `${s.unitSalt}:${p.key}:${p.seed}:${p.name}:${p.look.face}:${p.look.hair}:${p.known ? 1 : 0}`;
     this._prospectCache = this._prospectCache || new Map();
     if (this._prospectCache.has(ck)) return this._prospectCache.get(ck);
     const id = s.nextId, m = this.prospectUnit(p, false);
@@ -549,7 +557,8 @@ Object.assign(Game, {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     const m = this.prospectUnit(p, true);
-    s.mercs.push(m);
+    this.enlist(m, p.birthYear);
+    if (p.rival) this.scoreRival(p.rival.team, true, p.name + ' 영입 성공');
     sc.list = sc.list.filter((x) => x.key !== key);
     sc.st.hire++;
     sc.st.hireGold += cost;
@@ -575,8 +584,8 @@ Object.assign(Game, {
     const v = STAFF_ROLES[role].fx[key];
     return (v && v[p.g]) || 0;
   },
-  staffWage(g) { return SCOUT_RULES.staff.wage[g]; },
-  staffFeeOf(g) { return this.staffWage(g) * SCOUT_RULES.staff.fee; },
+  staffWage(g) { const w = SCOUT_RULES.staff.wage[g]; return this.yearTurns ? Math.round(w / 7) : w; },
+  staffFeeOf(g) { return SCOUT_RULES.staff.wage[g] * SCOUT_RULES.staff.fee; },
   // 주급 합 (정산·다음 정산 예고·머리줄)
   staffWageTotal() { const S = this.state.staff; return S ? Object.values(S).reduce((a, p) => a + p.wage, 0) : 0; },
   // 머리줄·시설 탭: { n: 고용한 수, max: 효과가 붙는 자리 수, wage: 주급 합 }
@@ -960,7 +969,7 @@ Object.assign(Game, {
     const list = this.heroWaiting();
     if (!this.scoutOn() || !list.length) return null;
     const w = this.scoutWait().heroes, left = Math.min(...list.map((k) => Math.max(1, SCOUT_RULES.hero.pityWk - (w[k] || 0))));
-    return this.daysToPayday() + 7 * (left - 1);
+    return this.daysToPayday() + (this.yearTurns ? 1 : 7) * (left - 1);
   },
   // 금테 줄 항목이 연고 거점(§6.2 — 1장 지역 ∪ 연고 세력 homeland)의 숙련병 스카우트에서 나왔나 (「연고 거점에서 찾음」 칩)
   scoutNewsFav(x) {
@@ -1000,7 +1009,7 @@ Object.assign(Game, {
     const cs = this.state.captains[key];
     if (!this.scoutOn() || this.capRumorOn() || !this.capScoutKey(key) || !cs || cs.status !== 'challenge' || cs.ready == null || cs.found) return '';   // CR: 소문 판은 없음 (소재지는 대장 카드의 📍 줄)
     const left = Math.max(1, SCOUT_RULES.capScout.pityWk - ((this.scoutWait().caps[key]) || 0));
-    const days = this.daysToPayday() + 7 * (left - 1);
+    const days = this.daysToPayday() + (this.yearTurns ? 1 : 7) * (left - 1);
     return `조건 충족 — ${this.scoutRegionName(this.capScoutRegion(key))} 거점·대륙 수배에서 소문을 찾는 중 (늦어도 ${days}일 뒤)`;
   },
 });

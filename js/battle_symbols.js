@@ -556,7 +556,9 @@ const BattleSym = (() => {
     }
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
-    function tick(clock) {
+    let rate = 1;
+    function tick(clock, speed=1) {
+      rate = Math.min(2,speed);
       for (const u of st.units) {
         if (!u.alive || u.fled) {
           trail.delete(u); vel.delete(u);
@@ -611,12 +613,13 @@ const BattleSym = (() => {
           // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
           // 시전자 이름표는 짧게(기술 이름만), 그리고 자기 띠가 떠 있는 동안은 숨긴다 — 같은 궁극기가 띠와 이름표로 두 번 보였다 (12-06).
           // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
-          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 };
+          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 * rate };
           fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
           fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
           flashT = t0;
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
           if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
+          K.recordCast?.(f.side,f.by || f.unit?.named || f.unit?.mon || '궁극기',f.name);
           banners.push(ban);
         }
       }
@@ -655,9 +658,11 @@ const BattleSym = (() => {
       }
       const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
       const color = skillColor(sk, u.side, SHOT_COLOR);
-      fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: major ? 1 : 0.7 });
-      // 이름표는 특기·궁극기를 가진 이름 있는 인물(대장·영웅)과 보스만 (주인 11-30: 일반 유닛 기술은 뻔하다). 정예 부관(부관 키트의 세력 특기)도 — 컷인은 없다 (설계안 §4.3)
-      if (u.unique || u.boss || u.aide === 1) tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
+      fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: (major ? 1 : 0.7) * rate });
+      const who = u.named || u.mon || u.g.name;
+      if (!sk.name) return;
+      K.recordCast?.(u.side,who,sk.name);
+      tags.push({ u, x: u.x, y: u.y, text: sk.name, who, side: u.side, major, color, t0: clock, dur: 2.6 * rate });
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -722,17 +727,22 @@ const BattleSym = (() => {
     function paintFieldBase(c, bgArt) {
       c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
       c.fillStyle = '#18251f'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+      if(K.reliefTile) {
+        c.save(); c.globalAlpha=0.78;
+        c.drawImage(K.reliefTile(st,terrain,PITCH.w,PITCH.h,terrain?.charCodeAt(0)||1),PITCH.x,PITCH.y);
+        c.restore();
+      }
       // 전장 그림(지형 배경)을 판 밑에 옅게 깐다 — 현장감 (주인 11-30). 기호가 묻히지 않게 어둡게 덮는다
       if (bgArt) {
         c.save(); c.imageSmoothingEnabled = false;
-        c.globalAlpha = 0.55; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
-        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.45)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 0.48; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.28)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
         c.restore();
       }
     }
     // 격자·가운데 선·테두리는 판에 바로 긋는다 — 지난 프레임이 남긴 lineCap·lineJoin(둥근 끝·모서리)을 그대로 따르던 그림이라 한 겹에 담으면 달라진다
     function paintFieldLines(c) {
-      c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1;
+      c.strokeStyle = 'rgba(255,255,255,0.025)'; c.lineWidth = 1;
       c.beginPath();
       for (let x = 0; x <= 320; x += 20) { c.moveTo(Math.round(sx(x)) + 0.5, PITCH.y); c.lineTo(Math.round(sx(x)) + 0.5, PITCH.y + PITCH.h); }
       for (let y = TOP; y <= BOTTOM; y += 15) { c.moveTo(PITCH.x, Math.round(sy(y)) + 0.5); c.lineTo(PITCH.x + PITCH.w, Math.round(sy(y)) + 0.5); }
@@ -785,6 +795,7 @@ const BattleSym = (() => {
         c.fillStyle = '#18251f';   // Q118 검수: 직접 그릴 때 판에 남던 채우기 색을 그대로 남긴다 (뒤에서 색을 정하지 않고 채우는 그림이 생겨도 같게)
       }
       paintFieldLines(c);
+      if (st.ground) K.drawGround(c,st,sx,sy);
 
       c.save();
       c.beginPath(); c.rect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); c.clip();
@@ -1285,7 +1296,7 @@ const BattleSym = (() => {
       // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
       const shown = tags.filter((L) => !(L.ban && bans.includes(L.ban)));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
-      // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (2초 → 1.3초) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
+      // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (기본 시간의 80%) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
       // 넓은 화면에는 판 아래 기술 이름 줄이 없다: 다섯째부터는 가장 먼저 뜬 이름표가 일찍 지는 것이다 (이미 떠 있던 것 — 새 기술 이름은 늘 보인다)
       const tagCap = big > 1 ? 3 : 4;
       const keep = new Set([...shown.filter((L) => L.major).slice(-tagCap), ...shown.filter((L) => !L.major).reverse()].slice(0, tagCap));
@@ -1294,13 +1305,14 @@ const BattleSym = (() => {
       tagBoxes = [];
       if (!strip) shown.forEach((L) => {
         if (!keep.has(L)) return;
-        const dur = crowd.length && crowd.includes(L) ? Math.min(L.dur, 1.3) : L.dur;
+        const dur = crowd.length && crowd.includes(L) ? L.dur * 0.8 : L.dur;
         const age = clock - L.t0, a = age < dur * 0.7 ? 1 : 1 - (age - dur * 0.7) / (dur * 0.3);
         if (a <= 0) return;
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
         c.font = `bold ${size}px ${FONT}`;
-        const w = c.measureText(L.text).width + 10, h = size + 6;
+        const display = L.who ? L.who+' · '+L.text : L.text;
+        const w = c.measureText(display).width + 10, h = size + 6;
         const cx = clamp(x, w / 2 + 4, CW - w / 2 - 4);
         // 자리 후보: 위로 몇 칸 → 아래로 몇 칸 → 양옆. 겹침이 없는 첫 자리, 없으면 가장 덜 겹치는 자리 (Q38: 위가 막히면 제자리로 돌아와 부대 이름을 가렸다)
         const top = HEAD_H + h / 2 + 2, bot = CH - h / 2 - 2, up = y0 - R(u) - 18 - Math.min(age, 0.4) * 14, down = y0 + R(u) + 12 + h / 2, side = w / 2 + R(u) + 10;
@@ -1326,7 +1338,7 @@ const BattleSym = (() => {
           L.off = [px - x, y - y0];
         }
         const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
-        const tb = pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1));
+        const tb = pill(c, display, px, y, size, col, L.color, clamp(a, 0, 1));
         placed.push(tb); tagBoxes.push(tb);
       });
       c.globalAlpha = 1;
@@ -1384,7 +1396,7 @@ const BattleSym = (() => {
       });
 
       // 기술 이름 줄 (좁은 화면, 12-06): 판 아래 한 줄에 오래된 것부터 왼쪽으로. 왼쪽 띠 색 = 시전자 부대 색 (판의 덩어리·현황판 색 칸과 같다).
-      // 이름 있는 인물은 「누구 기술」, 자리가 모자라면 기술 이름만, 그래도 모자라면 오래된 것부터 뺀다
+      // 폭이 부족하면 가장 최근의 시전자와 기술을 남긴다. 이전 시전은 기록에서 확인한다.
       if (strip) {
         c.fillStyle = '#0d1216'; c.fillRect(0, CH, CW, strip);
         c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(PITCH.x, CH, PITCH.w, 1);
@@ -1392,14 +1404,13 @@ const BattleSym = (() => {
         const size = 18, x0 = 52, room = CW - x0 - 6, gap = 6;
         c.font = `bold ${size}px ${FONT}`;
         let list = shown.filter((L) => !keep || keep.has(L)).sort((p, q) => p.t0 - q.t0);
-        const txt = (L, who) => (who && L.u.named ? `${L.u.named} ${L.text}` : L.text);
-        const width = (ls, who) => ls.reduce((s, L) => s + c.measureText(txt(L, who)).width + 10 + gap, -gap);
-        const who = width(list, true) <= room;
-        while (list.length > 1 && width(list, who) > room) list = list.slice(1);
+        const txt = L => (L.who || L.u.named) ? `${L.who || L.u.named} ${L.text}` : L.text;
+        const width = ls => ls.reduce((s, L) => s + c.measureText(txt(L)).width + 10 + gap, -gap);
+        while (list.length > 1 && width(list) > room) list = list.slice(1);
         let px = x0;
         list.forEach((L) => {
           const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
-          const t1 = txt(L, who), w = c.measureText(t1).width + 10;
+          const t1 = txt(L), w = c.measureText(t1).width + 10;
           const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
           pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(gk(L.u.g)) || L.color, clamp(a, 0, 1));
           px += w + gap;

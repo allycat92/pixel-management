@@ -13,6 +13,7 @@ window.addEventListener('storage', (e) => {
 
 window.addEventListener('DOMContentLoaded', () => {
   const start = () => {
+    Game.yearTurns = true;
     // 주소 스위치: ?resolve=battle 이면 전투가 결과를 정하는 모드, ?resolve=roll 이면 예전 확률 판정 (저장에 남는다)
     const params = new URLSearchParams(location.search);
     const rq = params.get('resolve');

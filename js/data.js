@@ -94,6 +94,49 @@ const NAMES = [
 const SKIN_TONES = ['#f2c9a0', '#e0ac7e', '#c68a5c', '#8d5a3b', '#f5d6b8'];
 const HAIR_COLORS = ['#2b1d14', '#5a3720', '#a8642a', '#e3c565', '#c9c2b8', '#8c2f2f', '#3a3f6b'];
 
+// G63의 s/l은 머리 길이만 뜻한다. 초상과 전신 그림은 같은 얼굴 키를 쓴다.
+// 고유 인물의 합류 당시 연령. 이미 백발인 인물의 외형도 반영한다.
+// 후계자 복장 시트 순서. 앞 세 장은 4×4, 마지막은 3×3.
+const LEGACY_JOBS = [
+  'blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade',
+  'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen',
+  'titan', 'purifier', 'censer', 'mooncaller', 'rootkeeper', 'crusader', 'arbalest', 'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander', 'frostshield', 'falconer',
+  'bogwitch', 'bountyhunter', 'battlemonk', 'harpooner', 'runecarver', 'alchemist', 'whiteblade', 'dragonhunter',
+];
+const JOIN_AGE = {
+  admiral:45, arbalest:30, archmagus:58, bard:27, beastmaster:32, blademaster:28,
+  censer:26, crusader:31, demonhunter:55, dragonslayer:31, elfwarden:38, fieldmedic:28,
+  fixer:32, frostjarl:39, hedgemage:23, hexer:29, huntress:25, inquisitorlord:38,
+  ironwall:30, khan:37, lancer:26, liberator:39, lightbearer:27, mooncaller:26,
+  pilgrim:24, pirateking:34, purifier:32, rootkeeper:48, runesmith:43, saintknight:28,
+  shadowlord:41, shadowqueen:33, siegemaster:42, spellblade:28, tactician:29, titan:38,
+  veteran:56, warlord:44, windhunter:30,
+  astel:26, belok:25, esben:35, grom:36, haida:26, isaac:24, ivan:54, kai:24,
+  kardin:38, lyra:29, marisol:31, morga:34, ophil:23, oswin:52, pio:23, seraphine:26, torbi:28,
+};
+const UNIT_FACES = {
+  warrior: { male: ['s_1', 's_2', 'l_1'], female: ['l_2'] },
+  archer:  { male: ['s_2', 'l_1'], female: ['s_1', 'l_2'] },
+  mage:    { male: ['s_1', 'l_2'], female: ['s_2', 'l_1'] },
+  cleric:  { male: ['s_1', 's_2', 'l_2'], female: ['l_1'] },
+  rogue:   { male: ['s_1', 's_2'], female: ['l_1', 'l_2'] },
+};
+const UNIT_NAMES = {
+  male: [
+    '레온', '카엘', '브란', '토린', '가렌', '하른', '드레이크', '오스카', '리안', '볼드',
+    '케인', '로웬', '에단', '그림', '다리우스', '테오', '자크', '울프', '바르크', '키릴', '노아',
+    '에릭', '발터', '휴고', '루카스', '라울', '마티아스', '로난', '세드릭', '루벤', '하겐',
+    '카스퍼', '로데릭', '오토', '이삭', '펠릭스', '알빈', '니콜라스', '다니엘', '에밀',
+  ],
+  female: [
+    '아리아', '세릴', '미라', '엘리스', '루나', '실비아', '이벨', '페이', '니아', '시엘',
+    '마르타', '벨라', '일레인', '카라', '셀레네', '에린', '모건', '헬가', '아델',
+    '그레타', '린다', '카밀라', '프리다', '아녜스', '로제', '클라라', '릴리아', '올리비아', '이네스',
+    '리디아', '나탈리아', '에바', '세실리아', '힐다', '베로니카', '플로라', '소피아', '브리타', '엘레나', '아멜리아',
+  ],
+};
+const UNIT_HAIR = [...HAIR_COLORS, '#783c29', '#422d45', '#bb8b52', '#554a44', '#c17859'];
+
 // 의뢰 유형: 스탯 가중치가 다르다
 // rule: 능력치 전투(js/stats.js)에서 이긴 것으로 치는 조건 — 'hold' 는 끝까지 버텨도 승리, 없으면 'field'(시간 안에 적을 무너뜨려야 승리)
 const QUEST_TYPES = {

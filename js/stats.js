@@ -396,10 +396,7 @@ const Stats = (() => {
     p.fatigue = Game.fatigueState(m).mul;
     p.bond = 1;
     if (party) {
-      const others = party.filter((x) => x.id !== m.id);
-      const friends = others.filter((x) => Game.rel(m, x) >= FRIEND_REL).length;
-      const rivals = others.filter((x) => Game.rel(m, x) <= RIVAL_REL).length;
-      p.bond = (1 + 0.08 * Math.min(friends, 2)) * Math.pow(0.9, rivals) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
+      p.bond = Game.partyBond(m, party) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
     }
     p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract, true) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
     p.apt = type ? aptOf(m, type) : 1;
