@@ -1044,7 +1044,6 @@ Object.assign(Game, {
     const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
     allMembers.forEach((m) => {
       const r = { id: m.id, name: m.name, cls: m.cls, look: m.look, exp: 0, levelUp: false, injury: 0, dead: false, company: m.companyId };
-      if (this.yearTurns && mission.spec?.bm) m.fieldBattles = this.fieldExperience(m) + (fought ? 1 : 0);
       m.missionId = null; m.status = 'idle'; m.quests++;
       if (this.yearTurns) {
         if (this.isCaptain(m)) m.commandRuns = (m.commandRuns || 0) + 1;

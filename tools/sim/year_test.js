@@ -29,32 +29,70 @@ function campaign(G, s) {
   s.contracts.unshift(c);
   return c;
 }
+// Same treasury, different client history. Include debt and legacy weekly mode.
+for (const gold of [0, 10000]) for (const completed of [0, 8]) {
+  const { G, s } = start();
+  s.stats.completed = completed;
+  assert.equal(G.guildRent(5), 0);
+  assert.equal(G.guildRent(6), completed ? 0 : 10);
+  assert.equal(G.guildRent(20), completed ? 20 : 60);
+  s.day = 10;
+  s.gold = gold;
+  const f = G.paydayForecast();
+  assert.equal(f.rent, completed ? 10 : 50);
+  assert.equal(f.need, G.paydayTotal());
+  s.day++;
+  G.weeklyPayday();
+  assert.equal(s.gold, f.after);
+  G.yearTurns = false;
+  assert.equal(G.guildRent(), 0);
+}
+// Hold cash and roster constant at the start, compare twelve annual bills.
+for (const completed of [0, 8]) {
+  const { G, s } = start();
+  s.gold = 10000;
+  s.stats.completed = completed;
+  let paid = 0;
+  for (let year = 1; year <= 12; year++) {
+    const due = G.guildRent();
+    G.dayRun();
+    const r = s.annualReports[0];
+    assert.equal(r.year, year);
+    assert.equal(r.rent, due);
+    assert.equal(r.closing, r.opening + r.reward + r.other - r.payroll);
+    paid += r.rent;
+  }
+  assert.equal(paid, completed ? 50 : 270);
+}
 // Run the real step loop with controlled positions and no competing casts.
 {
   const { G, s, co, ctx } = start();
   const B = vm.runInContext('Battle', ctx);
   const m = s.mercs[0];
-  const novice = { ...m, trait: 'none', trait2: null, trait3: null, fieldBattles: 0 };
+  const novice = { ...m, trait: 'none', trait2: null, trait3: null, level: 1 };
   assert.equal(G.tacticsOf(novice).chance, 30);
   assert.equal(G.tacticsOf({ ...novice, trait: 'focused' }).chance, 45);
   assert.equal(G.tacticsOf({ ...novice, trait: 'impatient' }).chance, 18);
   for (const [gv, cap, chance] of [[0,40,54],[60,70,72],[100,90,84],[119,99,89],[120,100,90]]) {
-    const veteran = { ...novice, gv, fieldBattles: 100 };
+    const veteran = { ...novice, gv, level: 21 };
     const t = G.tacticsOf(veteran);
     assert.equal(t.cap, cap);
     assert.equal(t.skill, cap);
     assert.equal(t.chance, chance);
-    assert.equal(G.tacticsOf({ ...veteran, fieldBattles: 0 }).maxChance, chance);
+    assert.equal(G.tacticsOf({ ...veteran, level: 1 }).maxChance, chance);
   }
-  assert.equal(G.tacticsOf({ ...novice, gv: 120, fieldBattles: 100, trait: 'genius' }).chance, 98);
-  assert.equal(G.tacticsOf({ ...novice, gv: 60, fieldBattles: 17 }).skill, 68);
-  assert.equal(G.tacticsOf({ ...novice, gv: 60, fieldBattles: 18 }).skill, 70);
+  assert.equal(G.tacticsOf({ ...novice, gv: 120, level: 21, trait: 'genius' }).chance, 98);
+  assert.equal(G.tacticsOf({ ...novice, gv: 60, level: 14 }).skill, 65);
+  assert.equal(G.tacticsOf({ ...novice, gv: 60, level: 15 }).skill, 70);
   assert.equal(G.tacticsOf({ ...novice, gv: null, apt: 'C', command: true }).cap, 70);
   assert.equal(G.tacticsOf(G.leader(co)).cap, 90);
   const card = G.makeContract({ type: 'hunt', province: 'frost', issuer: 'north', level: 1 });
   const spec = G.muster(card, units(G, co));
   const saved = JSON.stringify(spec), hash = B.run(spec).hash;
-  m.fieldBattles = 25;
+  assert.equal(G.tacticsOf({ ...novice, fieldBattles: 500, quests: 500 }).skill, 0);
+  assert.equal(G.tacticsOf(G.makeVeteran('warrior',4,mulberry(1),{gv:60})).skill, 15);
+  G.gainExp(m,G.expToNext(m),mulberry(7),'training');
+  assert.equal(G.tacticsOf(m).skill,5);
   assert.equal(B.run(JSON.parse(saved)).hash, hash);
   assert.equal(G.muster(card, units(G, co)).groups[0].units.find(u => u.id === m.id).tactics.chance, G.tacticsOf(m).chance);
   const cap = G.leader(co);
@@ -67,7 +105,31 @@ function campaign(G, s) {
   G.addRel(cap, m, 40);
   assert.equal(G.orderAcceptance(m).chance, frozen + 10);
   assert.equal(B.run(spec).hash, hash);
-  assert.ok(spec.groups[0].units.every(u => u.tactics.drill === 1));
+  assert.ok(spec.groups[0].units.every(u => u.tactics.drill === 2));
+  {
+    assert.ok(!B.begin(JSON.parse(saved)).field);
+    const multi = JSON.parse(saved);
+    const extra = JSON.parse(saved).groups[0];
+    extra.units.forEach(u => { u.id += 1000; u.tactics.chance = 99; });
+    multi.groups.push(extra);
+    const st = B.begin(multi);
+    B.step(st);
+    assert.equal(st.field.chief.tactics.chance, 99);
+    st.field.chief.alive = false;
+    B.step(st);
+    assert.ok(st.field.chief.alive && st.field.chief.tactics.chance < 99);
+    for (const g of multi.groups) for (const u of g.units) if (u.tactics) u.tactics.drill = 1;
+    assert.ok(!B.begin(multi).field);
+    s.rep = 3200;
+    s.gateRank = 6;
+    s.provClears.wheat = 100;
+    delete s.regionClears;
+    G.checkBosses();
+    const boss = B.begin(G.muster(s.contracts.find(c => c.boss === 'wheat'), units(G, co)));
+    assert.ok(boss.field.boss.boss);
+    while (!boss.over && !boss.field.boss.openUntil) B.step(boss);
+    assert.ok(boss.field.boss.openUntil > boss.t);
+  }
   function cast(style, chance, mode, accept, drill = false) {
     const st = B.begin(JSON.parse(saved));
     const [leader, u, friend] = st.units.filter(x => x.side === 0);
@@ -166,7 +228,7 @@ function campaign(G, s) {
   assert.ok(Math.abs(pace('guard', 'frontOnly', 0) - 1.16) < 1e-6);
   s.contracts.unshift(card);
   assert.ok(G.dispatch(card.id, units(G,co)));
-  assert.equal(m.fieldBattles, 26);
+  assert.equal(m.fieldBattles, undefined);
 }
 
 // A mentor ranks only compatible, trusted officers. Choice stays fixed after departure.
@@ -210,11 +272,11 @@ for (const route of ['formal', 'leave', 'decline']) {
   G.save();
   assert.ok(G.load());
   const a = G.state.alumni[0], m = G.aideOf(G.ownCompanies()[0]);
-  m.fieldBattles = 25;
+  m.level = 21;
   const before = G.tacticsOf(m);
   assert.ok(G.succeed(m.id, 0));
   assert.equal(G.tacticsOf(m).skill, before.skill + (formal ? 4 : 0));
-  assert.equal(m.fieldBattles, 25);
+  assert.equal(m.level, 21);
   assert.equal(G.manualCount(a), 0);
   assert.equal(m.formalHeir, formal);
   assert.equal(m.taughtStyle, formal ? 'rush' : undefined);

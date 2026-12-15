@@ -196,7 +196,7 @@ function turnoverSetup(mode,seed=71) {
   for (const m of s.mercs) {
     s.birthYears[m.id]=s.day-(m===next?28:38);
     while (m.level<8) G.levelUp(m,true,mulberry(m.level*31+m.id));
-    m.quests=m.fieldBattles=m===next?15:25;
+    m.quests=m===next?15:25;
   }
   old.commandRuns=25;
   assert.ok(G.advanceOfficer(next.id));

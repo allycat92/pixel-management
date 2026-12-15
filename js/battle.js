@@ -762,6 +762,7 @@ const Battle = (() => {
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
     st.thoughtSeed = seed;
+    fieldCommand(st);
     passiveStart(st);
     ultStart(st);
     // MOR: 사기 규칙 (spec.mr). 옛 편성은 st.mor 이 없어 옛 후퇴·패주 규칙 그대로 (기록 해시 그대로)
@@ -2031,6 +2032,9 @@ const Battle = (() => {
         else if (v.vsMon && e.mon) d *= 1 + v.vsMon;
         if (v.preferDmg && basic && isDiver(e, st.units.filter((a) => a.alive && !a.fled))) d *= 1 + v.preferDmg;
       }
+      // 보스 특기를 읽고 피해를 줄이거나, 시전 직후 2초간 빈틈을 노린다.
+      if (e.field?.boss === u && e.alert && !basic && e.stunUntil <= st.t) d *= 0.60;
+      if (u.field?.boss === e && u.alert && e.openUntil > st.t) d *= 1.35;
       dealt += damage(st, e, d, crit && e === t, u);
       if (sk === u.skills[1]) u.spHits = (u.spHits || 0) + 1;   // 궁극기 「(자기 특기)가 적 n명을 맞히면」 (특기를 쓸 때마다 0 부터)
       if (u.pounce && e === t && e.alive) { stunFor(st, e, u.pounce); u.pounce = 0; }   // 늑대 왕의 사냥: 첫 덮침 기절
@@ -2085,6 +2089,40 @@ const Battle = (() => {
 
   // 스킬을 쓸 대상 찾기 (없으면 null)
   // 2초 단위로 판단을 고정한다. 프레임 수나 대상 수가 바뀌어도 전투 난수열을 소비하지 않는다.
+  // 새 편성만 전장 지휘를 쓴다. 지원군과 예전 저장의 전투 난수열은 건드리지 않는다.
+  function fieldCommand(st) {
+    const corps = st.groups.filter(g => g.side === 0 && g.captain?.leader && g.captain.tactics?.drill === 2);
+    if (!corps.length) return;
+    const boss = st.units.find(e => e.side === 1 && e.boss);
+    if (!boss && corps.length < 2) return;
+    const leaders = corps.map(g => g.captain).sort((a,b) => b.tactics.chance - a.tactics.chance || b.level - a.level);
+    const field = { leaders, boss, chief: null, mark: null };
+    st.field = field;
+    for (const g of corps) for (const u of g.units) if (u.tactics?.drill === 2) u.field = field;
+  }
+  function directField(st, live) {
+    const f = st.field;
+    const c = f.chief = f.leaders.find(a => a.alive && !a.fled && !a.g.routed);
+    f.mark = null;
+    if (!c || !c.alert) return;
+    if (f.boss?.alive && f.boss.openUntil > st.t) f.mark = f.boss;
+    else if (c.target?.alive && !c.target.fled && !c.target.g.routed) f.mark = c.target;
+    if (c.tactics.style === 'guard') {
+      const threat = live.find(e => e.side !== c.side && !e.g.routed && e.target?.alive && isBack(e.target) && dist(e,e.target) < 32);
+      if (threat) f.mark = threat;
+    }
+  }
+  function fieldAim(st,u,e) {
+    if (!u.field || !u.alert) return 0;
+    const { boss, chief, mark } = u.field;
+    if (e === boss && boss.openUntil > st.t) return 72;
+    if ((e.summon || (boss && e !== boss && e.g === boss.g)) && e.target && isBack(e.target)) return 40;
+    if (e === mark && chief !== u && u.accepts) {
+      if (chief.tactics.style === 'focus') return 40;
+      if (chief.tactics.style === 'guard') return 24;
+    }
+    return 0;
+  }
   function assess(st, u) {
     const windowId = Math.floor(st.t / 2);
     if (u.thoughtAt === windowId) return;
@@ -2182,7 +2220,7 @@ const Battle = (() => {
       let score = d;
       if (tacticalAim(u) && sk !== u.skills[0]) {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
-        score -= aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
+        score -= fieldAim(st,u,e) + aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
       }
       if (score < bd) { bd = score; best = e; }
     }
@@ -2219,12 +2257,25 @@ const Battle = (() => {
     if (plan === 'guard') delay = !rear && front > 1 ? 0.11 : t.side !== u.side && isDiver(t, live) ? -0.12 : 0;
     if (plan === 'careful') delay = ratio(u) < 0.5 ? -0.08 : 0.04;
     // 불리한 지시라도 상황을 읽은 단원은 대형을 고쳐 잡는 지연을 절반으로 줄인다.
+    const field = u.field;
+    if (field) {
+      const chief = field.chief;
+      const joint = u.alert && chief?.alert && (u === chief || u.accepts || t === field.mark);
+      const plan = chief?.tactics.style;
+      const multi = field.leaders.length > 1;
+      const wave = multi && front >= rear && plan === 'rush';
+      const linked = plan === 'focus' && (t === field.mark || support);
+      if (joint && (wave || linked)) delay -= !rear && wave ? 0.19 : multi && rear ? 0.05 : 0.12;
+      if (!u.alert && multi) delay += rear ? 0.025 : 0.08;
+      if (field.boss?.alive && plan === 'rush' && front <= rear) delay += 0.10;
+    }
     if (delay > 0 && u.alert) delay *= 0.5;
     return 1 + (exposed ? 0.16 : 0) + ready + delay * sync;
   }
   function useSkill(st, u, sk, t, live) {
     sk.left = sk.cd * (0.9 + st.r() * 0.2);
     if (u.tactics?.drill) sk.left *= actionPace(u, t, live);
+    if (st.field?.boss === u && sk === u.skills[1]) u.openUntil = st.t + 2;
     u.hold = st.t + HOLD;
     if (sk !== u.skills[0] && (u.named || u.captain || u.boss)) st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
     if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });
@@ -2344,6 +2395,7 @@ const Battle = (() => {
       u.ox = u.x; u.oy = u.y; u.dashed = false;
       if (u.tactics) assess(st, u);
     }
+    if (st.field) directField(st, live);
     for (const u of live) {
       u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
       // 대기 감소(cdr, 40% 상한)는 시계를 빨리 돌린다. 침묵이면 특기 시계가 멈추고 특기도 쓰지 못한다
@@ -2405,7 +2457,7 @@ const Battle = (() => {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
             if (firing && dist(e,u) > basic.range + sizeOf(e)) continue;
             const d = abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
-              - (tacticalAim(u) ? aimBonus(u, e, live, basic) : 0);
+              - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
           }
