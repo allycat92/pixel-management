@@ -411,6 +411,7 @@ Object.assign(Game, {
       gone.forEach((p) => {
         if (p.rival && p.rival.until < s.day) {   // (P2) 경쟁 기한이 지나 다른 단이 데려감
           sc.st.poached++;
+          if (this.yearTurns && s.rivalry?.teams[p.rival.team]) s.rivalry.teams[p.rival.team].prospect = p;
           this.scoreRival(p.rival.team, false, p.name + ' 영입 실패');
           this.log(`${p.rival.name}${josa(p.rival.name, '이', '가')} ${p.name}${josa(p.name, '을', '를')} 데려갔습니다.`);
         } else if (p.src === 'send' || p.src === 'hunt') {

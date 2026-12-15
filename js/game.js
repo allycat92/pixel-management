@@ -803,6 +803,7 @@ const Game = {
     if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
     // (P1.5) 사범: 천장 아래·대장 아닌 대원만 ×1.1/×1.2/×1.3 (상한 staff.limits.train). s.staff 가 있는 판만 — 끈 판 식은 그대로
     if (this.state.staff && ceil != null && !this.isCaptain(m) && m.level < ceil) xp *= Math.min(SCOUT_RULES.staff.limits.train, 1 + this.staffFx('trainer', 'xp'));
+    if (this.yearTurns && this.state.ledger?.path==='academy') xp *= 1.35;
     return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m) * (this.hasFx(m) ? this.traitFx(m, 'train') : 1));
   },
   // 범용 특성 「교관」: 같은 용병단에 교관(자기 말고)이 있으면 훈련장 경험치 +mentor (여럿이어도 한 번). 교관이 없는 판은 1
@@ -1133,7 +1134,7 @@ const Game = {
     const base = 30 + Math.round(skill * 0.6);
     const chance = clamp(base + bonus, 10, 98);
     const maxChance = clamp(30 + Math.round(cap * 0.6) + bonus, 10, 98);
-    let style = m.taughtStyle;
+    let style = m.taughtStyle || m.bookStyle;
     if (!style) {
       if (traits.some(k => ['hothead','reckless','brave','berserker'].includes(k))) style = 'rush';
       else if (traits.some(k => ['guardian','sturdy','saint','loyal'].includes(k))) style = 'guard';
@@ -1237,6 +1238,7 @@ const Game = {
     } else a.manual = 0;
     m.formalHeir = formal;
     a.successor = { id, name: m.name, formal };
+    if (this.yearTurns) this.rememberGuild('인물',a.name+' → '+m.name+(formal?' 정식 승계':' 교본 승계'));
     const text = a.name + (formal ? '의 정식 계승 · ' : '의 교본 계승 · ') + this.className(m);
     this.careerEvent(m, text);
     this.log(m.name + ' · ' + text, 'good');
@@ -1844,7 +1846,8 @@ const Game = {
   // 새 규칙 판(lvT().wage): L > from 이면 w(from) + 레벨당 unit/captain — L20 위는 기울기만 (제곱식이 L50 에서 주급을 3배로 부풀리지 않게)
   wage(m) {
     const base = this.baseWage(m);
-    return this.yearTurns ? Math.max(1, Math.round(base / 7)) : base;
+    const discount = this.state.ledger?.path==='corps' && this.isOrdinaryUnit(m) && !this.isCaptain(m);
+    return this.yearTurns ? Math.max(1, Math.round(base * (discount ? 0.85 : 1) / 7)) : base;
   },
   baseWage(m) {
     const W = this.lvT().wage, cap = this.isCaptain(m), L = W && m.level > W.from ? W.from : m.level;
@@ -2005,6 +2008,10 @@ const Game = {
   enlist(m, birthYear) {
     if (this.yearTurns && this.state.accounts && this.isOrdinaryUnit(m)) this.assignUnitFace(m.name, m.look, m.id);
     this.state.mercs.push(m);
+    if (this.yearTurns && this.state.ledger) {
+      this.personalStory(m);
+      if (this.isCaptain(m) || m.hero) this.rememberGuild('인물',m.name+' 입단 · '+this.className(m));
+    }
     if (this.state.accounts) this.state.accounts.joined++;
     if (this.yearTurns && this.canAge(m)) {
       const s = this.state;
@@ -2045,7 +2052,11 @@ const Game = {
     const s = this.state;
     if (!Array.isArray(s.alumni)) s.alumni = [];
     if (s.accounts) s.accounts[end === '은퇴' ? 'retired' : 'fallen'].push(m.name);
-    s.alumni.push({ ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
+    if (this.yearTurns) {
+      this.markHeirlooms(m,end);
+      this.rememberGuild('인물',this.className(m)+' '+m.name+' '+end+' · 출격 '+m.quests+'회');
+    }
+    s.alumni.push({ ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
@@ -2258,6 +2269,11 @@ const Game = {
     if (m.status === 'quest' && this.equipGuard !== false) return;   // 출격 중인 단원의 장비는 못 바꾼다: 전투 입력은 출격 때 굳는다 (js/muster.js)
     if (m.equip[it.slot]) s.inventory.push(m.equip[it.slot]);
     m.equip[it.slot] = it;
+    if (this.yearTurns && it.lineage && it.lastBearer!==m.id) {
+      it.lastBearer = m.id;
+      this.careerEvent(m,it.lineage.at(-1).name+'의 '+it.name+' 계승');
+      this.rememberGuild('유산',it.name+' → '+m.name);
+    }
     s.inventory = s.inventory.filter((x) => x.id !== itemId);
     this.saveManagement();
   },
@@ -2324,6 +2340,7 @@ const Game = {
     const s = this.state;
     if (s.over) return false;
     const prevRank = this.rankIndex();
+    const before = this.yearTurns ? s.ledger.world : null;
     if (s.rivalry?.offer) this.settleRival(s.contracts.find(c => c.id === s.rivalry.offer.id), false);
     this.teachHeirs();
     s.day++;
@@ -2387,6 +2404,7 @@ const Game = {
       this.log(ev.text ? `${ev.text} (${res})` : res, 'event');
     }
 
+    if (this.yearTurns) this.guildYearEnd(before);
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
     if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && !c.cultQuest)) this.fillContracts(true);
@@ -2401,6 +2419,7 @@ const Game = {
     if (newRank > prevRank) {
       // Q96 L18-7: 새로 열린 영지가 있을 때만 그 수를 적는다 (A→S 처럼 열린 영지가 없는 등급도 있다). 글만 — 해금 규칙은 그대로
       const opened = PROVINCE_KEYS.filter((k) => PROVINCES[k].tier > prevRank && PROVINCES[k].tier <= newRank);
+      if (this.yearTurns) this.rememberGuild('길드','길드 등급 '+RANKS[newRank].name+' 승급');
       this.log(`길드 등급이 ${RANKS[newRank].name}${josa(RANKS[newRank].name, '으로', '로')} 올랐습니다!${opened.length ? ` 새 영지 ${opened.length}곳에서 의뢰를 맡을 수 있습니다.` : ''}`, 'good');
       opened.forEach((k) => this.log(`활동 범위 확대: 「${PROVINCES[k].name}」의 의뢰를 맡을 수 있습니다.`, 'event'));
       this.refreshShop();

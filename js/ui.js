@@ -985,13 +985,17 @@ const UI = (() => {
   // ───────── 단원 상세 ─────────
   function careerBook(m, archived = false) {
     const events = archived ? (Array.isArray(m.career) ? m.career : []) : Game.careerOf(m);
-    const title = archived ? m.day + '일차 · ' + m.end + (m.duty ? ' · ' + m.duty : '') + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
+    const j = m.journey;
+    const title = archived ? m.day + (Game.yearTurns?'년 · ':'일차 · ') + m.end + (m.duty ? ' · ' + m.duty : '') + (m.age == null ? '' : ' 당시 ' + m.age + '세') + ' · ' + m.name + ' (' + m.job + ' Lv.' + m.level + ')' : '개인 일대기';
     return el('details', { class: 'career-book' },
       el('summary', { text: title + ' · 출격 ' + m.quests + '회' }),
+      j ? el('div',{class:'small',text:j.home+' 출신 · '+j.goal+' '+(j.done?j.done+'년 달성':j.progress+'/'+j.need+' · 달성 시 사기 +12')}) : null,
+      j?.grudge ? el('div',{class:'small warn',text:j.grudge.name+'의 원한 · '+PROVINCES[j.grudge.province].name+'에서 승리 시 사기 +10'}) : null,
+      m.after ? el('div',{class:'small',text:m.after}) : null,
       archived && m.successor ? el('div', { text: (m.successor.formal == null ? '직업 후계자' : m.successor.formal ? '정식 승계' : '교본 승계') + ' · ' + m.successor.name }) : null,
       archived && !m.successor && m.heir ? el('div', { text: '정식 지명 · ' + m.heir.name + ' (' + m.heir.policy + ' 우선)' }) : null,
       archived && Game.manualCount(m) ? el('div', { text: m.job + ' 교본 1권 · 같은 계열의 정식 부관 상세에서 사용' }) : null,
-      events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + '일차' }), ' ' + e.text)))
+      events.length ? el('ol', {}, events.map((e) => el('li', {}, el('strong', { text: e.day + (Game.yearTurns?'년':'일차') }), ' ' + e.text)))
         : el('p', { class: 'small muted', text: '다음 이정표부터 기록합니다.' }));
   }
 
@@ -1056,7 +1060,7 @@ const UI = (() => {
     const changes = t.changes.map(([k,v]) => TRAITS[k].name + ' ' + (v > 0 ? '+' : '') + v + '%p');
     return el('details', { class: 'career-book tactics' },
       el('summary', { text: name + ' · 숙련도 ' + t.skill + '/' + t.cap + ' · 전술 판단 ' + t.chance + '%' }),
-      el('p', { class: 'small', text: (m.taughtStyle ? m.mentorName + '에게 전수받은 성향 · ' : '') + desc }),
+      el('p', { class: 'small', text: (m.taughtStyle ? m.mentorName + '에게 전수받은 성향 · ' : m.bookStyle ? m.bookSource + ' 교본 · ' : '') + desc }),
       el('div', { class: 'small', text: '잠재력 ' + t.potential + ' · 숙련도 상한 ' + t.cap + ' · 최대 판단 성공률 ' + t.maxChance + '%' }),
       el('div', { class: 'small', text: '레벨당 숙련도 +5 · ' +
         (t.skill === t.cap ? '상한 도달' : 'Lv.' + t.capLevel + '에 상한 도달') +
@@ -1408,6 +1412,7 @@ const UI = (() => {
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null }, cur ? cur.name : '장착 안 함', cur ? loanChip(cur) : null),
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null,
+          cur?.lineage ? el('div',{class:'small good',text:Game.heirloomText(cur)}) : null,
           cur ? loanNote(cur) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
           refine(cur),
@@ -1421,6 +1426,7 @@ const UI = (() => {
           el('div', { class: 'grow' },
             el('div', { class: `item-name tier-text-${it.tier}` }, it.name, loanChip(it)),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
+            it.lineage ? el('div',{class:'small good',text:Game.heirloomText(it)}) : null,
             loanNote(it),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
           el('div', { class: 'item-actions' },

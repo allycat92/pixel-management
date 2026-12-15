@@ -128,7 +128,10 @@ Object.assign(Game, {
     });
 
     // 최종 결전 사천왕 (전투 모드): 지원 부대·속삭임 편승 없이 각개 전투 넷 + 토벌전 (kingsSpec)
-    if (bm && c.kings && typeof KINGS !== 'undefined') return this.kingsSpec(c, groups, sc, salt, missionId);
+    if (bm && c.kings && typeof KINGS !== 'undefined') {
+      if (this.yearTurns && s.ledger) this.guildFormation(c,groups);
+      return this.kingsSpec(c, groups, sc, salt, missionId);
+    }
 
     // 아군 지원 부대: 의뢰주 세력의 병사들 (진영 부대 수를 적과 맞춘다). 부대마다 제 시드를 쓴다.
     const groupsN = Math.min(MAX_GROUPS, c.campaign || c.final || c.boss || c.level >= 5 ? 3 : 2);
@@ -184,7 +187,7 @@ Object.assign(Game, {
 
     // 적군: 2~3개 부대, 부대마다 우두머리 + 3~4 (보스는 + 3~4, ★6 이상 꽉 찬 부대가 더 잦다). 의뢰에만 달린 난수 — 보낸 용병단과 무관하다.
     const r = Stats.rng(foeSeed);
-    const extra = c.level >= 6 ? 1 : 0;   // 높은 난이도일수록 꽉 찬 부대가 나온다
+    const extra = c.level >= 6 || c.danger >= 4 ? 1 : 0;   // 높은 난이도일수록 꽉 찬 부대가 나온다
     if (c.enemy) {
       const def = ENEMIES[c.enemy] || {};
       const cal = FACTIONS[c.target] && FACTIONS[c.target].calamity ? c.target : null;
@@ -284,6 +287,7 @@ Object.assign(Game, {
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
+    if (this.yearTurns && bm && s.ledger) this.guildFormation(c,groups);
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);

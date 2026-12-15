@@ -182,6 +182,14 @@ Object.assign(Game, {
     // 전투 모드: 저장의 소금을 의뢰에 굳혀 둔다 (전투 시드·적 편성. 날마다 바뀌지 않고, 의뢰 번호로 미리 알 수 없다)
     if (s.resolve === 'battle' && s.salt) c.bseed = Stats.mix(s.salt, c.id, 0x5a17);
     if (s.resolve === 'battle' && aim != null) c.aim = aim;
+    if (this.yearTurns && s.day>=6 && issuer==='locals' && this.instantContract(c) && !opts.noDeadline) {
+      const danger = this.localDanger(p);
+      if (danger) {
+        c.danger = danger;
+        c.reward = Math.round(c.reward*(1+danger*0.08));
+        c.req = Math.round(c.req*(1+danger*0.04));
+      }
+    }
     return c;
   },
 
@@ -720,6 +728,7 @@ Object.assign(Game, {
         .map(([name, specialty]) => ({ name, specialty, wins: 0, losses: 0 })),
       history: []
     };
+    this.prepareGuildYears();
     if (board.year === s.day) return;
     board.year = s.day;
     const team = (s.day - 1) % board.teams.length, rival = board.teams[team];
@@ -730,7 +739,7 @@ Object.assign(Game, {
     board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
   },
   rivalEligible(c) {
-    return this.instantContract(c) && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
+    return this.instantContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
   },
   rivalOffer(c) {
     const b = this.state.rivalry;
@@ -740,8 +749,13 @@ Object.assign(Game, {
     const s = this.state, b = s.rivalry, rival = b?.teams[team];
     if (!rival) return;
     rival[won ? 'losses' : 'wins']++;
+    if (this.yearTurns) {
+      rival.power = clamp(rival.power+(won?-1:1),0,10);
+      rival.bond = Math.max(-5,rival.bond-1);
+    }
     if (s.accounts) s.accounts[won ? 'wins' : 'losses']++;
     const line = s.day + '년 · ' + rival.name + ' 상대 ' + (won ? '승' : '패') + ' · ' + reason;
+    if (this.yearTurns) this.rememberGuild('경쟁단',line.slice(line.indexOf('·')+2));
     b.history.unshift(line);
     b.history.length = Math.min(8, b.history.length);
     this.log(line, won ? 'good' : 'event');
@@ -1026,6 +1040,10 @@ Object.assign(Game, {
       s.stats.failed++;
     }
     this.settleRival(c, won, report);
+    if (this.yearTurns) {
+      this.resolveGuildEncounter(mission,won,report);
+      this.regionalResult(c,won,report);
+    }
     if (s.accounts) s.accounts.reward += report.gold;
     s.gold += report.gold;
     const rep0 = s.rep;
@@ -1159,6 +1177,7 @@ Object.assign(Game, {
     });
     // 관계
     const survivors = allMembers.filter((m) => s.mercs.includes(m));
+    if (this.yearTurns) this.finishStories(c,won,survivors,dead,report);
     for (let i = 0; i < survivors.length; i++) {
       for (let j = i + 1; j < survivors.length; j++) {
         const a = survivors[i], b = survivors[j];
