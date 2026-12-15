@@ -533,10 +533,26 @@
       ...b.history.map(line => el('div', { class: 'small muted', text: line }))));
   }
 
+  function groundPreview(c) {
+    if (c.operation?.stage === 'recon') return null;
+    const plan = Game.groundPlan(c.operation ? { ...c, operation: { ...c.operation, stage: 'assault' } } : c);
+    if (!plan) return null;
+    const map = el('canvas');
+    map.width = 640; map.height = 180;
+    map.style.cssText = 'display:block;width:100%;max-width:640px;margin:6px auto;border-radius:6px;background:#192d2a';
+    const ctx = map.getContext('2d');
+    Battle.drawGround(ctx,{ground:plan},x=>x*2,y=>(y-80)*2);
+    return el('details', { class:'small' },
+      el('summary', {text:(c.operation ? '결전' : '전장') + ' 지형도 · 왼쪽 아군 / 오른쪽 적군'}), map,
+      el('div', { class:'muted', text:'예상 전력에는 지형 효과가 포함되지 않습니다. 판단에 성공한 단원은 위험 지대를 피하고 사격할 자리를 찾습니다.' }));
+  }
+
   function operationBrief(c) {
-    if (!c.operation) return null;
+    const ground = Game.groundBrief(c);
+    if (!c.operation) return ground ? el('div', { class: 'small muted', text: ground }) : null;
+    const works = Game.battleMode() ? Game.siegeWorks(c) : {};
     const { stage, tried, cleared } = c.operation;
-    const steps = [['recon', '정찰'], ['supplies', '보급 차단'], ['reserves', '증원 저지'], ['assault', '결전']];
+    const steps = [['recon', '정찰'], ['supplies', '보급 차단'], ['reserves', '증원 저지'], ...Object.entries(works).map(([k,v]) => [k,v[0]]), ['assault', '결전']];
     const note = {
       recon: '즉시 귀환 · 정찰에 성공하면 결전과 선택 작전이 열립니다. 실패하면 공략을 중단합니다.',
       supplies: '선택 · 1년 · 성공 시 결전의 적 체력 −45%. 실패하면 다시 시도할 수 없습니다.',
@@ -549,7 +565,8 @@
         return el('span', { class: 'chip ' + (done ? 'good' : used ? 'bad' : stage === k ? 'warn' : 'muted'),
           text: (done ? '✓ ' : used ? '실패 · ' : stage === k ? '▶ ' : '') + label });
       })),
-      el('div', { text: note[stage] }),
+      el('div', { text: note[stage] || '선택 · 1년 · 성공 시 결전에서 ' + Game.siegeWorks(c)[stage][1] + '. 실패 시 재시도 불가.' }),
+      ground && stage !== 'recon' ? el('div', { text: '결전 지형 · ' + Game.groundBrief({ ...c, operation: { ...c.operation, stage: 'assault' } }) }) : null,
       stage === 'assault' ? el('div', { class: 'good', text: '적 약화 · ' + [
         cleared.includes('supplies') && '체력 −45%', cleared.includes('reserves') && '부대당 일반 병사 −1'
       ].filter(Boolean).join(' · ').replace(/^$/, '없음') }) : null);
@@ -1242,7 +1259,7 @@
     if (!sel.size) { const only = comps.filter((co) => !lockedOf(co)); if (only.length === 1) sel.set(only[0].id, only[0].own ? defaultMembers(only[0]) : true); }
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
-      el('h2', { text: c.title }), rivalBrief(c), operationBrief(c),
+      el('h2', { text: c.title }), rivalBrief(c), operationBrief(c), groundPreview(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
       el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),

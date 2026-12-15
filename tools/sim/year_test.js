@@ -29,6 +29,95 @@ function campaign(G, s) {
   s.contracts.unshift(c);
   return c;
 }
+// Terrain is frozen at dispatch. Replays never mutate the saved map.
+{
+  const { G, s, co, ctx } = start();
+  const B = vm.runInContext('Battle', ctx);
+  const card = G.makeContract({type:'hunt', province:'frost', issuer:'north', level:1});
+  const spec = G.muster(card,units(G,co));
+  const old = {...spec};
+  delete old.ground;
+  assert.ok(!B.begin(old).ground);
+  const province = {};
+  for (const [id,p] of Object.entries(vm.runInContext('PROVINCES',ctx))) province[p.terrain] = id;
+  for (const region of ['plains','forest','swamp','coast','desert','mountain','holy','frost']) {
+    const c = {...card,province:province[region]};
+    const ground = G.groundPlan(c);
+    assert.equal(ground.region,region);
+    const fixture = {...spec,ground};
+    const serialized = JSON.stringify(fixture);
+    const result = B.run(fixture);
+    assert.equal(result.hash, B.run(JSON.parse(serialized)).hash);
+    assert.equal(JSON.stringify(fixture),serialized);
+    assert.notEqual(result.end,'time',region);
+    const base = {...campaign(G,s).operation.base,province:c.province};
+    const works = Object.keys(G.siegeWorks(base));
+    const final = G.siegeCard(base,'assault',works,works);
+    const zones = G.groundPlan(final).zones;
+    assert.ok(!zones.some(z => ['wall','mud'].includes(z.kind)));
+    assert.equal(zones.filter(z => z.kind === 'hill').length,1);
+    if (region === 'forest') assert.equal(zones.filter(z=>z.kind==='brush').length,1);
+  }
+  function duel(kind) {
+    const wall = kind === 'wall';
+    const zones = [{kind,x:wall?154:0,y:wall?106:80,w:wall?12:320,h:wall?38:90}];
+    const st = B.begin({...old,ground:{version:1,zones}});
+    const a = st.units[0], b = st.units.find(u=>u.side===1);
+    for (const u of st.units) {
+      u.stunUntil = 200;
+      u.x = u.side ? 285 : 30;
+      u.y = 80;
+    }
+    Object.assign(a,{x:130,y:125,stunUntil:0,healer:false,ultUsed:true,target:b,retarget:100});
+    Object.assign(b,{x:190,y:125});
+    a.skills = [{...a.skills[0],shot:null,range:10,left:100}];
+    a.tactics = {chance:0,style:'rush'};
+    return {st,a,b};
+  }
+  for (const kind of ['mud','ice','fire','poison','hill','brush']) {
+    const {st,a} = duel(kind);
+    const hp = a.hp;
+    B.step(st);
+    assert.equal(a.groundSpeed,kind==='mud'?0.6:kind==='ice'?1.4:1);
+    assert.equal(a.hill,kind==='hill');
+    assert.equal(a.brush,kind==='brush');
+    if (kind === 'fire' || kind === 'poison') {
+      while (st.tick < 20) B.step(st);
+      assert.ok(a.hp < hp);
+    }
+  }
+  // Force a boss cast and check changes stay on this battle's copy.
+  for (const region of ['swamp','forest','desert','coast','mountain','holy','frost']) {
+    const ground = G.groundPlan({...card,province:province[region],boss:true});
+    const st = B.begin({...old,ground});
+    const boss = st.units.find(u => u.side === 1), target = st.units[0];
+    for (const u of st.units) u.stunUntil = 100;
+    Object.assign(target,{x:90,y:125});
+    Object.assign(boss,{boss:true,stunUntil:0,x:120,y:125});
+    boss.skills = [boss.skills[0],{...boss.skills[0],tgt:'enemy',dmg:0.1,range:70,left:0}];
+    const before = JSON.stringify(ground);
+    B.step(st);
+    assert.ok(boss.skills[1].left>0,region);
+    if (region==='swamp') assert.ok(st.ground.zones[0].w > ground.zones[0].w);
+    if (region==='forest') assert.ok(boss.stealthUntil>st.t);
+    if (region==='coast' || region==='desert') assert.equal(st.ground.zones.length,ground.zones.length+1);
+    if (region==='mountain' || region==='holy') assert.equal(st.ground.zones.length,ground.zones.length-1);
+    if (region==='frost') assert.ok(boss.x < 120);
+    assert.equal(JSON.stringify(ground),before);
+  }
+  const {st,a,b} = duel('wall');
+  st.shots.push({x:150,y:116,to:b,from:a,sk:a.skills[0],speed:1000});
+  const hp = b.hp;
+  B.step(st);
+  assert.equal(st.shots.length,0);
+  assert.equal(b.hp,hp);
+  while (st.tick < 200 && a.x < 168) {
+    B.step(st);
+    assert.ok(a.x<154 || a.x>166 || a.y<106 || a.y>144);
+  }
+  assert.ok(a.x>=168,'even a novice should get around the wall');
+}
+
 // Same treasury, different client history. Include debt and legacy weekly mode.
 for (const gold of [0, 10000]) for (const completed of [0, 8]) {
   const { G, s } = start();
@@ -390,7 +479,10 @@ for (const mode of ['battle', 'roll']) {
   assert.equal(s.day, 1);
   const options = () => G.state.contracts.filter(c => c.operation);
   const pick = stage => options().find(c => c.operation.stage === stage);
-  assert.equal(options().length, 3);
+  assert.equal(options().length, 5);
+  assert.ok(pick('engineers') && pick('heights'));
+  const engineering = pick('engineers');
+  assert.equal(G.contractDays(engineering,units(G,co)),1);
   const stale = pick('assault').id;
   for (const stage of ['supplies','reserves','assault']) {
     const c = pick(stage);
@@ -417,6 +509,10 @@ for (const mode of ['battle', 'roll']) {
   G.siegeReturn(c, false, { notes: [] });
   assert.equal(s.contracts.filter(x => x.operation?.stage === 'assault').length, 0);
   const card = (ops) => G.siegeCard(c.operation.base, 'assault', ['recon', ...ops], ['recon', ...ops]);
+  const map = ops => G.muster(card(ops), units(G, co)).ground.zones;
+  assert.ok(map([]).some(z=>z.kind==='wall'));
+  assert.ok(!map(['engineers']).some(z=>z.kind==='wall'));
+  assert.equal(map(['heights']).filter(z=>z.kind==='hill').length,1);
   const groups = ops => G.muster(card(ops), units(G, co)).groups.filter(g => g.side === 1);
   const plain = groups([]), cut = groups(['supplies']), thin = groups(['reserves']);
   plain.forEach((g,i) => {

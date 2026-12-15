@@ -284,9 +284,69 @@ Object.assign(Game, {
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
+    const ground = this.groundPlan(c);
+    if (ground) spec.ground = ground;
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
   },
-  // MOR: 전투 사기 게이지 (js/morale.js). Stats.MOR.ON (기본 켬 — 주인 12-10)이면 새 편성에 mr: 1 과 사기 정보(무게·겁 없음·특성·시작값)를 굳힌다. 꺼져 있으면({"on":0}) 편성 그대로
+  // 전투 기록에는 지역명과 함께 실제 사각형을 저장한다. 좌표는 유닛의 발 기준.
+  groundPlan(c) {
+    if (!this.yearTurns || !this.battleMode()) return null;
+    const region = PROVINCES[c.province]?.terrain;
+    if (!region) return null;
+    const op = c.operation, siege = !!op, boss = !!(c.boss || c.kings || ENEMIES[c.enemy]?.boss);
+    const done = op?.stage === 'assault' ? op.cleared : [];
+    const zones = [];
+    const add = (kind, x, y, w, h) => zones.push({ kind, x, y, w, h });
+    const pair = (kind, x, y, w, h) => {
+      add(kind, x, y, w, h);
+      add(kind, 320 - x - w, y, w, h);
+    };
+    const low = (op?.base.id ?? c.id ?? 0) % 2;
+    const y = low ? 130 : 86;
+    if (region === 'forest') {
+      if (!done.includes('logging')) pair('brush', 87, 101, 51, 48);
+      add('brush', 142, y, 36, 32);
+    } else if (region === 'swamp' || region === 'coast') {
+      const depth = region === 'swamp' ? 54 : 32;
+      if (!done.includes('dam')) add('mud', 117, low ? 170-depth : 80, 86, depth);
+      add('poison', 148, low ? 145 : 85, 24, 20);
+    } else if (region === 'frost') {
+      add('ice', 83, 101, 154, 48);
+    } else if (region === 'mountain') {
+      pair('fire', 115, 114, 30, 22);
+      if (!done.includes('engineers')) {
+        add('wall', 153, 80, 14, 26);
+        add('wall', 153, 144, 14, 26);
+      }
+    } else if (region === 'desert') {
+      add('fire', 137, y, 46, 31);
+    } else {
+      pair('brush', 99, y, 34, 29);
+    }
+    if ((siege || region === 'holy' || region === 'desert') && region !== 'mountain' && !done.includes('engineers'))
+      add('wall', 154, 107, 12, 36);
+    if (siege || ['plains','holy','desert'].includes(region)) {
+      if (done.includes('heights')) add('hill', 22, 87, 64, 76);
+      else pair('hill', 86, low ? 84 : 135, 48, 31);
+    }
+    return { version: 1, region, zones, boss };
+  },
+  groundBrief(c) {
+    const p = this.groundPlan(c);
+    if (!p) return '';
+    const labels = { wall:'암벽 · 통행과 투사체 차단', brush:'수풀 · 투사체 25% 회피', mud:'늪 · 이동 −40%',
+      ice:'빙판 · 이동 +40%, 미끄러짐', fire:'화염 · 초당 체력 −3%', poison:'독 · 초당 체력 −2%', hill:'고지 · 투사체 사거리 +12, 수풀 회피 무시' };
+    const danger = { forest:'수풀 은신', swamp:'늪 확장 및 감속 면역', coast:'독지대 확장', frost:'빙판 돌진',
+      mountain:'낙석과 암벽 붕괴', desert:'화염 흔적', plains:'수풀 매복', holy:'암벽 붕괴' };
+    return [...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');
+  },
+  siegeWorks(c) {
+    const region = PROVINCES[c.province]?.terrain;
+    return { engineers: ['공병 투입','암벽 철거'], heights: ['고지 점령','적 고지를 없애고 아군 출발 지점에 고지 확보'],
+      ...(region === 'forest' ? { logging:['벌목','양쪽 수풀 제거'] } : {}),
+      ...(['swamp','coast'].includes(region) ? { dam:['제방 건설','늪 제거'] } : {}) };
+  },
+  // 새 편성에 사기 시작값과 특성을 굳힌다.
   morPrep(spec) {
     if (spec && typeof Morale !== 'undefined' && Morale.on()) Morale.prep(spec, this);
     return spec;
@@ -360,6 +420,8 @@ Object.assign(Game, {
   kingsSpec(c, own, sc, salt, missionId) {
     const cal = c.target, open = this.kingsOpen(cal), KN = this.kingsKN();
     const base = { v: 1, rule: 'field', limit: KN.LIMIT, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
+    const ground = this.groundPlan(c);
+    if (ground) base.ground = ground;
     const duels = [], skipped = [];
     own.forEach((g, n) => {
       const slot = open[n];
@@ -403,6 +465,7 @@ Object.assign(Game, {
     // 토벌대: 각개 전투에서 쓰러지지 않은 대원 (진 용병단 포함 — 주인 12-05) + 건너뛴 용병단 전원. 무리는 용병단마다 그대로, 수습 채우기 없음
     const ownGroups = spec.groups.filter((g) => g.side === 0).map((g) => (survivors.has(g.companyId) ? { ...g, units: survivors.get(g.companyId) } : g));
     const base = { v: 1, rule: 'field', limit: spec.limit, lv: spec.lv, k: 1, terrain: spec.terrain, bm: 1, kind: spec.kind };
+    if (spec.ground) base.ground = spec.ground;
     const anyLeft = ownGroups.some((g) => g.units.some((u) => !u.recruit));
     let raid = null, rec = null, verdict, est = { R: 0, band: 0 }, share = 0;
     if (anyLeft) {

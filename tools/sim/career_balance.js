@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/career_balance.js <multi|boss|opening|board|turnover> [seed count]
+// node tools/sim/career_balance.js <multi|boss|opening|board|turnover|terrain> [seed count]
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { makeScript, mulberry } = require('./bot.js');
@@ -14,7 +14,7 @@ function start(seed=71) {
   G.yearTurns=true;
   G.newGame('battle');
   G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
-  return {G, s:G.state, co:G.ownCompanies()[0], B:vm.runInContext('Battle',ctx)};
+  return {G, s:G.state, co:G.ownCompanies()[0], provinces:vm.runInContext('PROVINCES',ctx), B:vm.runInContext('Battle',ctx)};
 }
 const units = G => G.ownCompanies().map(c=>({companyId:c.id, memberIds:G.availableMembers(c).map(m=>m.id)}));
 const avg = a=>a.reduce((s,x)=>s+x,0)/a.length;
@@ -257,7 +257,33 @@ function turnover() {
   }
 }
 
-const cases={opening,board,turnover,multi,boss:bosses};
+// Control enemy composition and seeds. Only the battlefield changes within a row.
+function terrain() {
+  const {G,B,provinces}=team(mixed,2,1);
+  const c=G.makeContract({type:'hunt',province:'frost',issuer:'north',level:1});
+  const spec=G.muster(c,units(G));
+  const enemy=spec.groups[0];
+  const foe={...enemy,side:1,player:false,kind:'foe',
+    units:enemy.units.map(u=>({...u,id:u.id+1000,tactics:undefined}))};
+  const maps={flat:null};
+  for (const [province,p] of Object.entries(provinces)) {
+    if (!maps[p.terrain]) maps[p.terrain]=G.groundPlan({...c,province});
+  }
+  for (const [name,layout] of Object.entries({melee,ranged})) {
+    const x=team(layout,2,1);
+    const own=x.G.muster(c,units(x.G)).groups[0];
+    for (const u of own.units) u.tactics.chance=65;
+    const win={},timeouts={};
+    for (const [region,ground] of Object.entries(maps)) {
+      const runs=Array.from({length:n},(_,i)=>B.run({...spec,ground,groups:[own,foe],seed:51001+i}));
+      win[region]=pct(runs.map(r=>+(r.winner===0)));
+      timeouts[region]=runs.filter(r=>r.end==='time').length;
+    }
+    console.log(JSON.stringify({name,n,win,timeouts}));
+  }
+}
+
+const cases={opening,board,turnover,multi,boss:bosses,terrain};
 const job=process.argv[2];
-if (!Object.hasOwn(cases,job)) throw Error('Choose opening, board, turnover, multi or boss');
+if (!Object.hasOwn(cases,job)) throw Error('Choose opening, board, turnover, multi, boss or terrain');
 cases[job]();

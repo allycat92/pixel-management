@@ -785,6 +785,7 @@ const BattleSym = (() => {
         c.fillStyle = '#18251f';   // Q118 검수: 직접 그릴 때 판에 남던 채우기 색을 그대로 남긴다 (뒤에서 색을 정하지 않고 채우는 그림이 생겨도 같게)
       }
       paintFieldLines(c);
+      if (st.ground) K.drawGround(c,st,sx,sy);
 
       c.save();
       c.beginPath(); c.rect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); c.clip();

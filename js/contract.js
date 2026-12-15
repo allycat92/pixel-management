@@ -672,7 +672,7 @@ Object.assign(Game, {
     const s = this.state, final = stage === 'assault';
     const names = { recon: '정찰', supplies: '보급 차단', reserves: '증원 저지', assault: '최종 결전' };
     const c = { ...base, campaign: { ...base.campaign }, operation: { base, stage, tried, cleared },
-      title: base.title + ' · ' + names[stage], id: stage === 'recon' ? base.id : s.nextId++,
+      title: base.title + ' · ' + (names[stage] || this.siegeWorks(base)[stage][0]), id: stage === 'recon' ? base.id : s.nextId++,
       expires: stage === 'recon' ? base.expires : s.day + 3, days: stage === 'recon' ? 0 : 1 };
     if (!final) {
       c.campaign.slots = 1;
@@ -698,8 +698,14 @@ Object.assign(Game, {
     if (!this.siegeActive(c)) { report.notes.push('전황이 바뀌어 공략전이 종료되었습니다.'); return; }
     if (stage === 'recon' && !won) { report.notes.push('정찰 실패로 공략을 중단했습니다.'); return; }
     const used = [...tried, stage], done = won ? [...cleared, stage] : cleared;
-    const choices = ['assault', 'supplies', 'reserves'].filter(k => !used.includes(k));
+    const works = this.battleMode() ? this.siegeWorks(base) : {};
+    const choices = ['assault', 'supplies', 'reserves', ...Object.keys(works)].filter(k => !used.includes(k));
     this.state.contracts.unshift(...choices.map(k => this.siegeCard(base, k, used, done)));
+    if (works[stage] && won) {
+      report.notes.push(works[stage][0] + ' 성공. 결전에서 ' + works[stage][1] + '.');
+      return;
+    }
+    if (stage === 'recon' && this.battleMode()) report.notes.push('정찰 결과 · ' + this.groundBrief(c));
     report.notes.push(stage === 'recon' ? '정찰 완료. 바로 결전에 나서거나 추가 작전으로 적을 약화할 수 있습니다.'
       : !won ? '작전 실패. 적 전력은 그대로이며 같은 작전을 다시 시도할 수 없습니다.'
       : stage === 'supplies' ? '보급 차단 성공. 결전에서 적 체력 −45%.' : '증원 저지 성공. 결전에서 적 부대마다 일반 병력이 최대 1명 줄어듭니다.');
