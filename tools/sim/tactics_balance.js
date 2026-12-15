@@ -11,11 +11,14 @@ const ctx = vm.createContext({ console, Math: Object.assign(Object.create(Math),
   localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} } });
 // --orders runs a diagnostic copy in the VM. Keep leader flags intact for morale.
 const diagnostic = process.argv.includes('--orders');
+const holdout = process.argv.includes('--holdout');
 makeScript(diagnostic ? [] : ['battle.js']).runInContext(ctx);
 if (diagnostic) {
   let src = require('node:fs').readFileSync(require.resolve('../../js/battle.js'), 'utf8');
   for (const [pattern, patch] of [
     ['return c && c.leader', 'return !globalThis.noOrders && c && c.leader'],
+    ["if (style === 'rush' && u.tactics.accept", "if (style === 'rush' && !(globalThis.stopRush && u.leader) && u.tactics.accept"],
+    ["if (u.tactics.accept != null && style === 'rush')", "if (u.tactics.accept != null && style === 'rush' && !(globalThis.stopRush && u.leader))"],
     ["if (style === 'rush') bonus", "if (style === 'rush' && !(globalThis.stopRush && u.leader)) bonus"]
   ]) {
     assert.equal(src.split(pattern).length, 2, 'Check AI diagnostic hook ' + pattern);
@@ -56,17 +59,19 @@ function match(layout, scale, style) {
 }
 const rows = [];
 const round = x => +x.toFixed(2);
-function probe(layout, scale = 1, style = null, scope = 'all') {
+function probe(layout, scale = 1, style = null, scope = 'all', acceptance = null) {
   const spec = match(layout, scale, style);
   const grid = scope === 'all' ? [30, 60, 72, 90] : [30, 90];
   const samples = grid.map(chance => {
     for (const u of spec.groups[0].units) {
       const varies = scope === 'all' || (scope === 'leader' ? u.leader : !u.leader);
       u.tactics.chance = varies ? chance : 72;
+      if (acceptance != null && !u.leader) u.tactics.accept = acceptance;
+      if (process.argv.includes('--legacy')) delete u.tactics.accept;
     }
     let taken = 0, down = 0, time = 0;
     const wins = Array.from({ length: n }, (_,i) => {
-      spec.seed = i+1;
+      spec.seed = i + (holdout ? 1001 : 1);
       const rec = B.run(spec);
       if (!i) assert.equal(B.run(JSON.parse(JSON.stringify(spec))).hash, rec.hash);
       time += rec.t;
@@ -90,9 +95,13 @@ function probe(layout, scale = 1, style = null, scope = 'all') {
   }
   const pairs = [contrast(0,grid.length-1)];
   if (grid.length > 2) pairs.push(contrast(0,2), contrast(1,2), contrast(2,3));
-  rows.push({ layout, scale, style: style || 'rush', scope, pairs, samples: samples.map(({wins,...rest}) => rest) });
+  rows.push({ layout, scale, acceptance, style: style || 'rush', scope, pairs, samples: samples.map(({wins,...rest}) => rest) });
 }
-if (diagnostic) {
+if (holdout) {
+  for (const layout of Object.keys(formations)) probe(layout);
+} else if (process.argv.includes('--acceptance')) {
+  for (const accept of [10, 50, 95]) probe('ranged', 1, 'rush', 'all', accept);
+} else if (diagnostic) {
   for (const mode of ['base','noOrders','stopRush','both','focus','guard','careful']) {
     ctx.noOrders = mode === 'noOrders' || mode === 'both';
     ctx.stopRush = mode === 'stopRush' || mode === 'both';

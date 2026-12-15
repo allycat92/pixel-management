@@ -1049,6 +1049,8 @@ const UI = (() => {
   function tacticsPanel(m) {
     if (!Game.battleMode()) return null;
     const t = Game.tacticsOf(m), [name, desc] = doctrines[t.style];
+    const order = Game.orderAcceptance(m);
+    const command = order ? doctrines[Game.tacticsOf(order.leader).style][0] : null;
     const changes = t.changes.map(([k,v]) => TRAITS[k].name + ' ' + (v > 0 ? '+' : '') + v + '%p');
     return el('details', { class: 'career-book tactics' },
       el('summary', { text: name + ' · 숙련도 ' + t.skill + '/' + t.cap + ' · 전술 판단 ' + t.chance + '%' }),
@@ -1057,7 +1059,10 @@ const UI = (() => {
       el('div', { class: 'small', text: '실전 ' + t.experience + '회 · ' +
         (t.skill === t.cap ? '상한 도달' : '출격당 +4 · 상한까지 ' + Math.ceil((t.cap - t.skill) / 4) + '회') +
         ' · 기본 판단 ' + t.base + '%' + (changes.length ? ' · ' + changes.join(' · ') : '') }),
-      el('div', { class: 'small muted', text: '2초마다 판단합니다(10~98%). 성공하면 상황에 맞춰 행동하고, 대장도 성공하면 대장의 성향을 따릅니다. 실패하면 기본 행동을 유지합니다.' }));
+      order ? el('div', { class: 'small', text: order.leader.name + '의 ' + command + ' 지시 · 수용도 ' + order.chance +
+        '% (기본 45% · 친밀도 ' + signed(order.bond) + '%p · 결속 ' + signed(order.cohesion) + '%p · 특성 ' + signed(order.traits) + '%p)' })
+        : el('div', { class: 'small', text: Game.isCaptain(m) ? '판단에 성공하면 부대에 ' + name + ' 지시를 내립니다.' : '대장이 없으면 본인 성향에 따릅니다.' }),
+      el('div', { class: 'small muted', text: '2초마다 개인 판단과 지시 수용(10~95%)을 따로 판정합니다. 사격할 적이 있으면 도발을 제외하고 사거리 밖 적을 쫓지 않습니다.' }));
   }
 
   function heirPanel(m) {

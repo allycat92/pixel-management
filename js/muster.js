@@ -97,7 +97,9 @@ Object.assign(Game, {
           st: { hp: sh.hp, atk: sh.atk, def: sh.def }, mul: sh.mul };
         if (bm && this.yearTurns) {
           const { chance, style } = this.tacticsOf(m);
-          u.tactics = { chance, style };
+          // 수용도 값이 없는 구 편성은 기존 판단 규칙으로 재생한다.
+          const order = this.orderAcceptance(m, o.c);
+          u.tactics = { chance, style, accept: order?.chance ?? 0 };
         }
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
         if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다

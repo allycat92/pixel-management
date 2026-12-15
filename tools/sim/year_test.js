@@ -57,18 +57,54 @@ function campaign(G, s) {
   m.fieldBattles = 25;
   assert.equal(B.run(JSON.parse(saved)).hash, hash);
   assert.equal(G.muster(card, units(G, co)).groups[0].units.find(u => u.id === m.id).tactics.chance, G.tacticsOf(m).chance);
-  function cast(style, chance, mode) {
+  const cap = G.leader(co);
+  assert.equal(G.orderAcceptance(cap), null);
+  const base = G.orderAcceptance(novice).chance;
+  assert.equal(G.orderAcceptance({ ...novice, trait: 'loyal' }).chance, base + 15);
+  assert.equal(G.orderAcceptance({ ...novice, trait: 'loner' }).chance, base - 15);
+  assert.equal(G.orderAcceptance({ ...novice, fieldBattles: 25 }).chance, base);
+  const frozen = spec.groups[0].units.find(u => u.id === m.id).tactics.accept;
+  G.addRel(cap, m, 40);
+  assert.equal(G.orderAcceptance(m).chance, frozen + 10);
+  assert.equal(B.run(spec).hash, hash);
+  function cast(style, chance, mode, accept) {
     const st = B.begin(JSON.parse(saved));
     const [leader, u, friend] = st.units.filter(x => x.side === 0);
     const [near, far, third] = st.units.filter(x => x.side === 1);
     for (const x of st.units) Object.assign(x, { stunUntil: 5, x: 400, y: 100, stealthUntil: 0 });
     leader.tactics = { chance: mode === 'order' ? 100 : 0, style: 'rush' };
     Object.assign(u, { x: 100, stunUntil: 0, tactics: { chance, style }, cls: 'mage', pv: null, ultD: null, healer: false });
+    if (accept != null) u.tactics.accept = accept;
     const heal = mode === 'heal';
     u.skills = [{ left: 10, shot: 'arrow', range: 100 },
       { name: 'test', left: 0, range: 100, cd: 6, shot: 'arrow', tgt: heal ? 'hurt' : 'enemy', aoe: mode === 'group' ? 12 : 0, dmg: 1 }];
     Object.assign(near, { healer: false, skills: [{ left: 4 }], captain: false, x: 130 });
     far.x = 155; far.healer = true; third.x = 160;
+    if (accept != null && mode === 'order') {
+      near.scale = 1;
+      far.x = 140;
+    }
+    if (mode === 'range') {
+      // The preferred healer moved out of reach during the retarget cooldown.
+      u.skills[0].left = 0;
+      u.skills[0].dmg = 1;
+      u.skills[0].cd = 1;
+      u.skills[1].left = 5;
+      near.x = 196; far.x = 203; third.x = 250;
+      u.target = far; u.retarget = 0.4;
+    }
+    if (mode === 'front') {
+      for (const e of st.units.filter(x => x.side === 1)) {
+        e.healer = false;
+        e.skills = [{ left: 4 }];
+        e.scale = 1;
+      }
+      u.skills = [{ left: 4, range: 30, dmg: 1 }];
+      near.x = 114; far.x = 123; far.captain = true;
+      near.hp = near.maxHp * 0.15;
+      B.step(st);
+      return [near, far].indexOf(u.target);
+    }
     if (mode === 'hidden') far.stealthUntil = 5;
     if (mode === 'taunt') { u.tauntUntil = 5; u.tauntBy = near; }
     if (mode === 'guard') { near.x = 135; friend.x = 172; friend.healer = true; }
@@ -87,7 +123,16 @@ function campaign(G, s) {
   assert.equal(cast('rush', 100, 'hidden'), 0);
   assert.equal(cast('rush', 100, 'taunt'), 0);
   assert.equal(cast('careful', 100), 0);
-  assert.equal(cast('careful', 100, 'order'), 1);
+  assert.equal(cast('careful', 100, 'order'), 1); // old snapshot
+  assert.equal(cast('careful', 100, 'order', 100), 1);
+  assert.equal(cast('careful', 100, 'order', 0), 0);
+  assert.equal(cast('careful', 0, 'order', 100), 1);
+  assert.equal(cast('careful', 0, 'order', 0), 0);
+  assert.equal(cast('rush', 100, 'range', 100), 0);
+  assert.equal(cast('rush', 0, 'range', 0), 0);
+  assert.equal(cast('rush', 100, 'front', 100), 0);
+  assert.equal(cast('rush', 100, 'taunt', 100), 0);
+  assert.equal(cast('rush', 100, 'hidden', 100), 0);
   assert.equal(cast('careful', 100, 'group'), 1);
   assert.equal(cast('guard', 100, 'guard'), 1);
   assert.equal(cast('focus', 100, 'finish'), 1);

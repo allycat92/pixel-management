@@ -1116,6 +1116,15 @@ const Game = {
   masteryCap(potential) {
     return 40 + Math.floor(clamp(potential, 0, 120) / 2);
   },
+  orderAcceptance(m, c = this.company(m.companyId)) {
+    const leader = c && this.leader(c);
+    if (!leader || leader.id === m.id) return null;
+    const bond = Math.round(this.rel(m, leader) * 0.25);
+    const cohesion = Math.round((c.cohesion || 0) * 0.2);
+    const mods = { loyal: 15, loner: -15, troublemaker: -12 };
+    const traits = this.traitsOf(m).reduce((v,k) => v + (mods[k] || 0), 0);
+    return { leader, bond, cohesion, traits, chance: clamp(45 + bond + cohesion + traits, 10, 95) };
+  },
   tacticsOf(m) {
     const traits = this.traitsOf(m);
     const mods = { focused: 15, genius: 12, cautious: 10, scout: 6, reckless: -18, impatient: -12, hothead: -8 };

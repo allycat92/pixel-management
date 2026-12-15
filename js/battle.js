@@ -2089,13 +2089,23 @@ const Battle = (() => {
     const windowId = Math.floor(st.t / 2);
     if (u.thoughtAt === windowId) return;
     u.thoughtAt = windowId;
+    if (u.tactics.accept != null) {
+      u.accepts = Stats.mix(0x51ac, st.thoughtSeed, windowId, u.id) / 4294967296 < u.tactics.accept / 100;
+    }
     u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
   }
   function orders(u) {
     const c = u.g.captain;
-    return c && c.leader && c.alive && !c.fled && !c.g.routed && c.alert ? c.tactics.style : u.tactics.style;
+    return c && c.leader && c.alive && !c.fled && !c.g.routed && c.alert &&
+      (u.tactics.accept == null || u.accepts) ? c.tactics.style : u.tactics.style;
   }
-  // 낮을수록 먼저 노린다. 사거리·은신·도발은 점수보다 앞서 검사한다.
+  // 성향은 평소의 우선순위다. 판단에 성공하면 직업별 역할과 표적 상태도 고려한다.
+  function tacticalAim(u) { return u.alert || u.tactics?.accept != null; }
+  // 사격 목표가 있으면 사거리 밖 적에게 끌려가지 않는다. 도발은 별도 처리한다.
+  function hasShot(st, u, sk, live) {
+    return sk.shot && u.tactics?.accept != null && live.some(e => e.side !== u.side && !e.g.routed &&
+      !(e.stealthUntil > st.t) && dist(e,u) <= sk.range + sizeOf(e));
+  }
   function aimBonus(u, e, live, sk) {
     const style = orders(u);
     let bonus = 0;
@@ -2107,6 +2117,23 @@ const Battle = (() => {
       bonus += 38 * (1 - ratio(e));
     }
     if (style === 'careful') bonus += (e.target === u ? 12 : 0) + 50 * (1 - ratio(e));
+    // 후열이 없는 난전에서는 적 대장에게 몰리지 않고 닿는 적부터 마무리한다.
+    if (style === 'rush' && u.tactics.accept != null && !sk.shot && !live.some(f => f.side !== u.side && !f.g.routed && isBack(f))) {
+      return u.alert && meleeDist(u,e) <= sk.range + BODY + sizeOf(e) ? 40 * (1 - ratio(e)) : 0;
+    }
+    // 사거리 밖에서는 사격 각도부터 확보한다. 가까운 적을 지나쳐 후열을 쫓지 않는다.
+    if (u.tactics.accept != null && sk.shot && sk === u.skills[0] && dist(e,u) > sk.range + sizeOf(e)) return 0;
+    if (!u.alert) return bonus * 0.25;
+    if (u.tactics.accept != null && style === 'rush') {
+      const weak = 1 - ratio(e);
+      if (sk.shot) {
+        const c = u.g.captain;
+        const support = c !== u && c.alive && !c.fled && c.target === e;
+        bonus = bonus * 0.3 + 60 * weak + (support ? 36 : 0);
+      } else if (u.cls !== 'rogue') {
+        bonus = bonus * 0.5 + 40 * weak;
+      }
+    }
     if (u.cls === 'rogue' && isBack(e)) bonus += 36;
     if (u.cls === 'warrior' && isDiver(e, live)) bonus += 24;
     if (u.cls === 'archer' && ratio(e) < 0.3) bonus += 25;
@@ -2147,9 +2174,9 @@ const Battle = (() => {
       if (!(d <= reach)) continue;
       if (u.tactics && u.tauntUntil > st.t && u.tauntBy === e) return e;
       let score = d;
-      if (u.alert && sk !== u.skills[0]) {
+      if (tacticalAim(u) && sk !== u.skills[0]) {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
-        score -= aimBonus(u, e, live, sk) + (e === u.target ? 24 : 0);
+        score -= aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
       }
       if (score < bd) { bd = score; best = e; }
     }
@@ -2324,7 +2351,8 @@ const Battle = (() => {
       // 목표 재선정: 가까운 적, 같은 높이(전열)를 조금 더 선호. 근접은 자리가 다 찬 적을 피한다 (한 명에게 우르르 몰리지 않게)
       u.retarget -= DT;
       const crowd = isMelee(u);
-      if (!u.target || !u.target.alive || u.target.fled || u.target.side === u.side || u.target.g.routed || u.retarget <= 0 || u.target.stealthUntil > st.t) {
+      if (!u.target || !u.target.alive || u.target.fled || u.target.side === u.side || u.target.g.routed || u.retarget <= 0 || u.target.stealthUntil > st.t ||
+          (u.tactics?.accept != null && basic.shot && !(u.tauntUntil > st.t) && dist(u,u.target) > basic.range + sizeOf(u.target) && hasShot(st,u,basic,live))) {
         u.retarget = 0.4 + r() * 0.3;
         const tb = u.tauntBy;
         if (tb && u.tauntUntil > st.t && tb.alive && !tb.fled && tb.side !== u.side && !(tb.stealthUntil > st.t)) u.target = tb;   // 도발: 그 적만 노린다
@@ -2332,10 +2360,12 @@ const Battle = (() => {
           let best = null, bd = Infinity, cd = Infinity;
           const cur = u.target && u.target.alive && !u.target.fled && u.target.side !== u.side && !u.target.g.routed && !(u.target.stealthUntil > st.t) ? u.target : null;
           const pref = u.pv && u.pv.prefer;
+          const firing = hasShot(st, u, basic, live);
           for (const e of live) {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
+            if (firing && dist(e,u) > basic.range + sizeOf(e)) continue;
             const d = abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
-              - (u.alert ? aimBonus(u, e, live, basic) : 0);
+              - (tacticalAim(u) ? aimBonus(u, e, live, basic) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
           }
