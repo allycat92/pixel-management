@@ -816,8 +816,8 @@ const Game = {
   infirmaryCut(key) { return 1 - this.facT().infirmary[key] * this.state.facilities.infirmary; },
   // 출정 피로 10 + 7×일, 새 규칙 판은 의무실 −march×단계 (옛 표 그대로)
   // (P1.5) 의무관 −4/−8/−12% 를 의무실 몫에 더한다 — 합 상한 staff.limits.march (0.5). s.staff 가 있는 판만
-  marchFatigue(days) {
-    const f = 10 + days * 7;
+  marchFatigue(days, c) {
+    const f = this.yearTurns && c && this.monsterBoardCard(c) && !c.operation ? 5 : 10 + days * 7;
     let k = this.facT().infirmary.march * this.state.facilities.infirmary;
     if (this.state.staff) k = Math.min(SCOUT_RULES.staff.limits.march, k + this.staffFx('medic', 'march'));
     return k ? Math.round(f * (1 - k)) : f;

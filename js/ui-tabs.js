@@ -519,6 +519,7 @@
   // Q104·검수 12-10: 같은 제목 카드 가르기 (표시만). 영지가 서로 다르면 영지 이름을 붙이고 (제목에 이미 그 영지가 들어 있으면 붙이지 않는다),
   //  그래도 같은 글이 둘 이상이면(같은 영지의 「들늑대 토벌」 둘) 게시판 순서대로 「· 1번」「· 2번」
   function rivalBrief(c) {
+    if (c.ruin) return el('p',{class:'good small',text:'발굴 성공 시 '+TIERS[c.ruin.tier].name+' 장비 '+c.ruin.count+'개 확정 · 올해 마감'});
     const o = Game.rivalOffer(c);
     if (!o) return null;
     const rival = Game.state.rivalry.teams[o.team];
@@ -697,7 +698,7 @@
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
         // D47: 「권장 n명」 풀이 「?」 — 「?」 가 「·」 대신 두 토막을 가르고, 칸이 좁으면 「권장 n명 ?」 뒤에서 접는다 (css .size-line)
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
-          el('span', { text: Game.instantContract(c) ? '0년 · 즉시 귀환' : `기본 소요 ${Game.yearDuration(c, c.days)}년` })),
+          el('span', { text: Game.instantContract(c) ? '0년 · 즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.yearDuration(c, c.days)}년` })),
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
@@ -941,7 +942,29 @@
       el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
     rivalStandings(root);
-    if (Game.yearTurns && s.ledger) GuildChapters.regions(root,s.ledger);
+    if (Game.yearTurns && s.ledger) {
+      const contest = s.contracts.find(c=>Game.rivalOffer(c)), board=s.rivalry;
+      if (contest) {
+        const o=board.offer, t=board.teams[o.team], cup=t.cup;
+        root.append(el('div',{class:'card rival-match'},
+          el('b',{text:'올해의 맞수 · '+t.name+' 대장 '+t.chief+'  /  우리 '+(cup?.us||0)+' 대 '+(cup?.them||0)}),
+          el('div',{text:contest.title+' · 승리 시 +'+o.bonus+'금 · 연말까지 미완수 시 상대 승리'}),
+          el('div',{class:'small muted',text:'상대별 3전 2선승 · 우승한 쪽에 80금. 역대 우승 '+(cup?.titles||0)+' 대 '+(cup?.lost||0)}),
+          el('button',{class:'btn small',onclick:()=>openDispatch(contest)},'경쟁 의뢰 출격 준비')));
+      }
+      if (board?.history.length) root.append(el('p',{class:'small',text:board.history[0]+(board.lastCup?' · 최근 결승 '+board.lastCup:'')}));
+      if (s.ledger.ruinYear!==s.day && !s.contracts.some(c=>c.ruin)) {
+        const plan=Game.ruinPlan(false);
+        if (plan.p) root.append(el('div',{class:'card ruin-board'},
+          el('b',{text:PROVINCES[plan.p].name+' 유적 탐사 · 장비 발굴'}),
+          el('div',{class:'small muted',text:'연 1회 한 층만 게시 · 올해 마감 · 금화 보수 ⅓ · 성공 시 장비 확정 · 일반 지도 작성은 제외'}),
+          el('div',{class:'row-inline'},[false,true].map(deep=>{
+            const r=Game.ruinPlan(deep), name=(deep?'심층':'외곽')+' ★'+r.level+' · '+TIERS[r.tier].name+' '+r.count+'개';
+            return el('button',{class:'btn small',onclick:()=>UI.confirmBox(name+' 탐사 의뢰를 게시할까요? 올해는 다른 층을 선택할 수 없습니다.',()=>Game.postRuin(deep))},name);
+          }))));
+      }
+      GuildChapters.regions(root,s.ledger);
+    }
     regionalBoard(root);
     // D44-2: 빠른 거르기 (결전·이야기도 같은 기준 — 거르기만, 결과는 재지 않는다)
     const base = tfHits || s.contracts;
@@ -2048,10 +2071,10 @@
     CAPTAIN_PHASES.forEach((ph) => {
       const st = s.phases[ph.key], captains = Game.phaseCaptains(ph);
       const joined = captains.filter((k) => s.captains[k].status === 'joined').length;
-      // CR: 소문 판 — 소문 전 대장은 카드 없이 수만 (이름·직업·소재지·조건 숨김, 주인 12-09 결정 2). 소문 전에 떠난 대장(cs.quiet)은 수에서도 빠진다
+      // 소문 전에도 목표를 공개한다. 소재지는 실제 소문이 난 뒤 표시한다.
       const hidden = captains.filter((k) => Game.capHidden(k) && s.captains[k].status !== 'lost').length;
       const head = el('div', { class: 'cap-phase-head' }, el('b', { text: `${ph.name} 영입 과제` }),
-        el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 공개 (현재 ${RANKS[r].name})`
+        el('span', { class: 'small muted', text: st === 'locked' ? ` 길드 등급 ${RANKS[ph.rank].name} 달성 시 활성화 (현재 ${RANKS[r].name})`
           : Game.capRumorOn() ? ` 합류 ${joined}/${captains.length}명${hidden ? ` · 아직 소문 없는 대장 ${hidden}명` : ''}`
           : ` 합류 ${joined}/${captains.length}명 · 과제는 서로 부딪히니 어떤 대장을 노릴지 고르세요` }));
       // 진행 중 → 영입 의뢰 중 → 합류 → 떠남 순
@@ -2059,8 +2082,19 @@
       const rank = (k) => order[s.captains[k].status] - (s.captains[k].wait != null && s.captains[k].status === 'challenge' ? 0.5 : 0)   // 차례를 기다리는 대장은 과제 앞
         + (s.captains[k].status === 'challenge' && s.captains[k].wait == null && !Game.capRumorInfo(k) ? 0.25 : 0);   // CR: 소문 대장(소재지) → 옛 저장의 과제 중 대장 순
       const list = captains.filter((k) => !Game.capHidden(k)).sort((a, b) => rank(a) - rank(b));
+      const guide = hidden ? el('details',{class:'career-book rumor-guide'},
+        el('summary',{text:'소문 발동 조건 · '+hidden+'명'}),
+        el('p',{class:'muted small',text:'해당 등급에서 조건을 모두 채우면 다음 해부터 영입 자리가 빌 때 순서대로 판정합니다. 각 '+Math.round(CAP_RUMOR.p*100)+'%, '+CAP_RUMOR.pity+'번째부터 우선 확정 · 연 '+CAP_RUMOR.perDay+'명. 소재지는 소문이 난 뒤 공개됩니다.'}),
+        ...captains.filter(k=>Game.capHidden(k)&&s.captains[k].status!=='lost').map(k=>{
+          const cs=s.captains[k], ch=Game.challengeOf(k);
+          if (!ch) return null;
+          return el('div',{class:'card small'},
+            el('b',{text:CAPTAINS[k].name+' · '+ch.name}),
+            el('div',{class:'warn',text:st==='locked'?'길드 '+RANKS[ph.rank].name+'부터':cs.ready!=null?'조건 달성 · 소문 대기 '+(cs.rw||0)+'회':ch.ok?'조건 충족':'진행 중'}),
+            ...ch.conds.map(cd=>el('div',{class:cd.dead?'bad':cd.ok?'good':'muted',text:(cd.dead?'× ':cd.ok?'✓ ':'· ')+cd.text})));
+        })) : null;
       // Q67: data-phase — 영입 과제 알림의 「접수대에서 대장 보기 ▶」가 그 시기 과제로 스크롤한다
-      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, list.length ? el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k))) : null));
+      box.append(el('div', { class: `cap-phase ${st}`, 'data-phase': ph.key }, head, guide, list.length ? el('div', { class: 'cap-pair' }, list.map((k) => captainCard(k))) : null));
     });
     return box;
   }

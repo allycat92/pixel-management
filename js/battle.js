@@ -3919,6 +3919,69 @@ const Battle = (() => {
     mud:['#584835','#d4b47a','늪'], hill:['#756236','#ffdf84','고지'],
     fire:['#963626','#ff9957','화염'], poison:['#603f73','#e1a5fa','독'], wall:['#303541','#c3ccd3','암벽']
   };
+  // 전투 난수와 분리한 높이장. 왼쪽 위에서 비추는 빛과 표면의 기울기로 음영을 만든다.
+  const groundTiles = new WeakMap();
+  function reliefTile(key,kind,w,h,seed) {
+    w=Math.max(1,Math.ceil(w)); h=Math.max(1,Math.ceil(h));
+    const cached=groundTiles.get(key);
+    if (cached && cached.width===w && cached.height===h) return cached;
+    const tile=document.createElement('canvas');
+    tile.width=w; tile.height=h;
+    const c=tile.getContext('2d'), img=c.createImageData(w,h);
+    const rock=kind==='wall', wet=kind==='mud'||kind==='poison', frost=kind==='ice';
+    const base=groundInk[kind]?.[0] || ({forest:'#264732',plains:'#556239',desert:'#987044',mountain:'#66554b',
+      swamp:'#344544',coast:'#446467',holy:'#756950',frost:'#718aa0'})[kind] || '#53634a';
+    const rgb=[1,3,5].map(i=>parseInt(base.slice(i,i+2),16));
+    const rand=(x,y)=>{
+      let n=Math.imul(x,374761393)+Math.imul(y,668265263)+seed;
+      n=Math.imul(n^(n>>>13),1274126177);
+      return ((n^(n>>>16))>>>0)/4294967296;
+    };
+    const mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t);
+    function noise(x,y) {
+      const i=Math.floor(x),j=Math.floor(y),u=x-i;
+      return mix(mix(rand(i,j),rand(i+1,j),u),mix(rand(i,j+1),rand(i+1,j+1),u),y-j);
+    }
+    const scale=groundInk[kind]?0.56:1.6, heights=new Float32Array(w*h);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const a=x/scale,b=y/scale;
+      let z=noise(a/52,b/39)*0.53+noise(a/17,b/13)*0.27+noise(a/6,b/5)*0.14+rand(x,y)*0.06;
+      if (rock || frost) {
+        // 불규칙한 돌의 절리와 얼음 균열
+        const u=x/17+z*0.28,v=y/13+z*0.22;
+        let first=9,second=9;
+        for(let i=Math.floor(u)-1;i<=Math.floor(u)+1;i++) for(let j=Math.floor(v)-1;j<=Math.floor(v)+1;j++){
+          const d=(u-i-rand(i,j))**2+(v-j-rand(j,i+77))**2;
+          if(d<first){second=first;first=d;}else if(d<second)second=d;
+        }
+        z=rock?z*0.6+Math.min(0.42,(second-first)*2):z+(second-first<0.045?0.33:0);
+      }
+      heights[y*w+x]=z;
+    }
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const i=y*w+x,z=heights[i],edge=Math.min(x,y,w-x-1,h-y-1);
+      const slope=2*z-heights[x?i-1:i]-heights[y?i-w:i];
+      let light=(z-0.5)*106+slope*(rock?96:52);
+      if(wet && z<0.5) light=-25+noise(x/12,y)*19+(z>0.48?28:0);
+      if(kind==='fire') light+=Math.max(0,z-0.45)*165;
+      if(kind==='hill') light+=24*Math.sin(Math.PI*x/w)*Math.sin(Math.PI*y/h);
+      for(let j=0;j<3;j++) img.data[i*4+j]=rgb[j]+light*(kind==='fire'&&j===2?0.28:1);
+      img.data[i*4+3]=!groundInk[kind]?255:rock?255:Math.min(229,Math.max(65,100+edge*18+(z-0.5)*230));
+    }
+    c.putImageData(img,0,0);
+    if(wet || kind==='brush') {
+      for(let i=0;i<w*h/24;i++){
+        const x=rand(i,22)*w,y=rand(i,37)*h;
+        c.strokeStyle=i%2?'#c8d78b88':'#122316aa';
+        c.beginPath(); c.moveTo(x,y);
+        if(wet && heights[Math.floor(y)*w+Math.floor(x)]<0.5) c.lineTo(x+4,y);
+        else c.lineTo(x+rand(i,88)*4-2,y-2-rand(i,91)*5);
+        c.stroke();
+      }
+    }
+    groundTiles.set(key,tile);
+    return tile;
+  }
   function drawGround(c,st,sx,sy) {
     if (!st.ground) return;
     c.save();
@@ -3928,23 +3991,11 @@ const Battle = (() => {
       const big = w > z.w, wall = z.kind === 'wall';
       c.save();
       c.beginPath(); c.rect(x,y,w,h); c.clip();
-      c.globalAlpha = wall ? 1 : 0.66;
-      c.fillStyle = base; c.fillRect(x,y,w,h);
-      c.strokeStyle = ink; c.lineWidth = big ? 2 : 1;
-      c.strokeRect(x,y,w,h);
-      c.globalAlpha = wall ? 0.7 : 0.35;
-      c.lineWidth = 1;
-      c.beginPath();
-      for (let j=0; j<h; j+=12) {
-        for (let i=(j%24 ? -8 : 0); i<w; i+=16) {
-          const a=x+i,b=y+j;
-          if (wall) c.rect(a,b,16,12);
-          else if (z.kind==='ice') { c.moveTo(a,b+11); c.lineTo(a+10,b+1); }
-          else if (z.kind==='mud' || z.kind==='poison') { c.moveTo(a,b+6); c.lineTo(a+8,b+6); }
-          else { c.moveTo(a+2,b+9); c.lineTo(a+7,b+3); c.lineTo(a+12,b+9); }
-        }
-      }
-      c.stroke();
+      if (typeof document!=='undefined' && c.drawImage) {
+        c.drawImage(reliefTile(z,z.kind,w,h,Math.floor(z.x*173+z.y*37)),x,y,w,h);
+      } else { c.fillStyle=base; c.fillRect(x,y,w,h); }
+      c.strokeStyle=ink; c.globalAlpha=wall?0.74:0.46;
+      c.lineWidth=big?1.5:1; c.strokeRect(x,y,w,h);
       if (big && !wall) {
         c.globalAlpha = 1;
         c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4729,7 +4780,21 @@ const Battle = (() => {
     stage.append(cvs, cutin);
     // 기호 보기 (js/battle_symbols.js, 주인 요청 2026-11-30): 그림 대신 기호로 진형·스킬·이동 방향을 보여 준다.
     // 그리는 것만 바꾼다 — 전투 진행(step)·기록(record)·현황판은 그대로다. 보는 사람마다 기억한다 (기본은 그림 보기).
-    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { drawGround, TOP, BOTTOM, DT, SHOT_COLOR, buffSum, showNum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
+    const casts = document.createElement('details');
+    casts.className = 'battle-casts';
+    const latest = document.createElement('summary'), previous = document.createElement('div');
+    latest.textContent = '기술 기록 · 사용한 기술이 여기에 표시됩니다';
+    casts.append(latest,previous);
+    function recordCast(side,who,skill) {
+      const row = document.createElement('div');
+      row.className = side ? 'warn' : 'good';
+      row.textContent = Math.floor(st.t)+'초 · '+(side?'적 ':'아군 ')+who+' · '+skill;
+      previous.prepend(row);
+      if (previous.childElementCount>60) previous.lastChild.remove();
+      latest.textContent = '기술 기록 · '+row.textContent;
+      latest.className = row.className;
+    }
+    const sym = typeof BattleSym !== 'undefined' ? BattleSym.create(st, { reliefTile, recordCast, drawGround, TOP, BOTTOM, DT, SHOT_COLOR, buffSum, showNum, terrain: PROVINCES[q.province] && PROVINCES[q.province].terrain }, names) : null;
     let symOn = !!sym && BattleSym.load();
     let symCvs = null, symBtn = null, legend = null;
     // 현황판 색 칸: 기호 보기에서는 판 위 무리 색(BattleSym.groupShades — 아군 파랑 계열·적 빨강 계열)과 맞춘다. 그림 보기는 용병단 깃발 색
@@ -4811,7 +4876,7 @@ const Battle = (() => {
     // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
     // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
     foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, danger, srcNote, legend, roster, foot].filter(Boolean));
+    wrap.append(...[head, stage, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
@@ -4883,7 +4948,7 @@ const Battle = (() => {
         acc -= DT;
         step(st);
         turnWatch.after();   // Q78: 결과 보고서의 전환점 한 줄 (읽기만)
-        if (sym) sym.tick(view.clock);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
+        if (sym) sym.tick(view.clock,speeds[speedIdx]);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
         ingest(view, st);

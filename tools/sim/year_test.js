@@ -624,6 +624,50 @@ for (const mode of ['battle', 'roll']) {
   G.openRivalYear();
   assert.equal(b.offer.bonus, Math.ceil(c.reward * 0.25));
 }
+// Annual ruins, departure fatigue and rival series survive a mid-year reload.
+for (const deep of [false,true]) {
+  const { G, s, co } = start();
+  assert.equal(G.marchFatigue(0,{cat:'monster'}),5);
+  assert.equal(G.marchFatigue(0,{cat:'monster',boss:true}),10);
+  assert.equal(G.marchFatigue(1,{cat:'conflict'}),17);
+  const plan=G.ruinPlan(deep);
+  assert.ok(G.postRuin(deep));
+  assert.ok(!G.postRuin(!deep));
+  const card=s.contracts[0];
+  assert.equal(card.ruin.tier,deep?2:1);
+  assert.equal(card.province,plan.p);
+  assert.ok(!G.rivalEligible(card));
+  assert.ok(G.save() && G.load());
+  assert.ok(!G.postRuin(deep));
+  const restored=G.state, party=G.ownCompanies()[0];
+  for (const m of G.availableMembers(party)) m.str=m.dex=m.int=m.maxHp=999;
+  const before=restored.inventory.length;
+  assert.ok(G.dispatch(card.id,units(G,party)));
+  const report=restored.pendingReports.find(r=>r.quest?.id===card.id);
+  assert.ok(report.notes.some(n=>n.includes('유적 발굴')));
+  assert.equal(restored.inventory[before].tier,plan.tier);
+  assert.equal(restored.day,1);
+  assert.ok(!G.postRuin(deep));
+  assert.ok(!G.dispatch(card.id,units(G,party)));
+  restored.day++;
+  assert.ok(G.postRuin(!deep));
+}
+{
+  const {G,s}=start();
+  const board=s.rivalry,t=board.teams[0];
+  for(const win of [true,false,true,false,false]){
+    const c=G.makeContract({type:'hunt',province:'frost',issuer:'locals'});
+    board.offer={id:c.id,team:0,bonus:10};
+    const report={gold:0,notes:[]};
+    G.settleRival(c,win,report);
+    if(report.notes.some(n=>n.includes('우승'))) assert.equal(report.gold,90);
+  }
+  assert.equal(t.cup.titles,1);
+  assert.equal(t.cup.lost,1);
+  assert.equal(t.cup.them+t.cup.us,0);
+  assert.ok(G.save() && G.load());
+  assert.equal(G.state.rivalry.teams[0].cup.titles,1);
+}
 // Cash flow, turnover, diplomacy and relationship records must survive reload.
 for (const mode of ['battle', 'roll']) {
   const { G, s, co, stats } = start(mode);

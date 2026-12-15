@@ -142,7 +142,7 @@ Object.assign(Game, {
     const days = opts.days || this.travelDays(p) + (level > 5 ? 1 : 0);
     // D39: 틀 고르기 → 장소 고르기 (난수 두 번, 옛 줄과 같은 순서). 지정 제목(opts.title)이면 둘 다 굴리지 않는다 — 옛 줄과 같다
     const tpl = opts.title ? null : pick(t.titles), place = opts.title ? null : pick(PROVINCES[p].places);
-    const title = opts.title || this.contractTitle(tpl, place, enemy, target, issuer);
+    const title = opts.title || this.contractTitle(this.yearTurns && tpl === '{pOf} 유적 탐사' ? '{pOf} 유적 지도 작성' : tpl, place, enemy, target, issuer);
     // 권장 인원이 용병단 크기에 맞춰 줄었으므로(옛 4~6명 → 2~4명) 요구 전투력은 옛 인원 기준(×1.25)으로 매긴다
     const req = Math.round(24 * Math.pow(1.4, level - 1) * (0.9 + Math.random() * 0.2) * (0.8 + Math.min(reqSize * 1.25, 6) * 0.1));
     // 금화는 전쟁에서 나온다: 전쟁 의뢰 ×1.5, 평시 분쟁 ×0.7, 외교 ×0.6, 괴물·치안 ×0.3
@@ -299,7 +299,7 @@ Object.assign(Game, {
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
@@ -321,7 +321,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
+    const pool = s.contracts.filter((c) => !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -733,7 +733,12 @@ Object.assign(Game, {
     board.year = s.day;
     const team = (s.day - 1) % board.teams.length, rival = board.teams[team];
     const pool = s.contracts.filter(c => this.rivalEligible(c));
-    const c = pool.find(c => c.type === rival.specialty) || pool[0];
+    let c = pool.find(c => c.type === rival.specialty) || pool[0];
+    if (!c && this.provinceOpen(homeProvince())) {
+      c = this.makeContract({province:homeProvince(),type:rival.specialty,issuer:'locals',noDeadline:true});
+      c.expires = s.day;
+      s.contracts.push(c);
+    }
     // 게시 시 확정해 같은 해의 영입 경쟁 결과로 게시 보수가 달라지지 않는다.
     const pct = 20 + Math.min(20, 5 * Math.max(0, rival.wins - rival.losses));
     board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
@@ -770,7 +775,45 @@ Object.assign(Game, {
       if (won) report.gold += offer.bonus;
       report.notes.push(name + (won ? ' 상대 승리 · 추가 보수 +' + offer.bonus + '금' : ' 상대 패배'));
     }
+    const opponent = b.teams[offer.team];
+    const cup = opponent.cup ??= { us:0, them:0, titles:0, lost:0 };
+    cup[won?'us':'them']++;
+    if (cup.us===2 || cup.them===2) {
+      const result = name+'과의 3전 2선승전 '+cup.us+' 대 '+cup.them+
+        (won?' 우승 · 상금 80금':' 패배 · 상대 원정 자금 +80금');
+      if (won) { cup.titles++; report.gold+=80; }
+      else { cup.lost++; opponent.purse+=80; }
+      cup.us=cup.them=0;
+      b.lastCup=result;
+      report?.notes.push(result);
+      this.rememberGuild('경쟁단',result);
+      this.log(result,won?'good':'event');
+    }
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
+  },
+
+  ruinPlan(deep) {
+    const s = this.state;
+    const sites = Object.keys(PROVINCES).filter(p => this.provinceOpen(p));
+    const p = sites.length ? sites[Stats.mix(s.salt || 0, s.day, 0x715) % sites.length] : null;
+    const tier = this.shopMaxTier();
+    return { p, level: Math.min(14, 1 + this.rankIndex() + (deep ? 2 : 0)),
+      tier: Math.min(5, tier + (deep ? 1 : 0)), count: deep && tier === 5 ? 2 : 1 };
+  },
+  postRuin(deep) {
+    const s = this.state;
+    if (!this.yearTurns || s.over || !s.ledger || s.ledger.ruinYear === s.day || s.contracts.some(c=>c.ruin)) return false;
+    const plan = this.ruinPlan(deep);
+    if (!plan.p) return false;
+    const c = this.makeContract({ type:'explore', province:plan.p, issuer:'locals', level:plan.level,
+      title:PROVINCES[plan.p].name+' 유적 탐사 · '+(deep?'봉인된 심층':'외곽 회랑'), noDeadline:true });
+    c.ruin = plan;
+    c.expires = s.day;
+    c.reward = Math.floor(c.reward / 3);
+    s.ledger.ruinYear = s.day;
+    s.contracts.unshift(c);
+    this.saveManagement();
+    return true;
   },
 
   monsterBoardCard(c) {
@@ -787,7 +830,7 @@ Object.assign(Game, {
   localEventContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
-    return ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
+    return !c.ruin && ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
       !c.campaign && !c.boss && !c.final && !c.scourge && !c.story && !c.capStory && !c.cultQuest &&
       c.tbHero == null && !c.tbRecruit && !c.sponsored && !c.lmFeather;
   },
@@ -894,7 +937,7 @@ Object.assign(Game, {
     });
     allMembers.forEach((m) => {
       m.status = 'quest'; m.missionId = mission.id; m.lastQuest = s.day;
-      m.fatigue = Math.min(100, m.fatigue + this.marchFatigue(days));   // 10 + 7×일 (새 규칙 판: 의무실 −8%/단계)
+      m.fatigue = Math.min(100, m.fatigue + this.marchFatigue(days,c));   // 괴물·치안 5, 일반 출격 10 + 7×기간에 시설 보정
     });
     const names = [...own.map((o) => o.c.name), ...ext.map((e) => e.name)].join(', ');
     this.log('[' + c.title + '] ' + names + ' 출격. (' + (days ? days + (this.yearTurns ? '년' : '일') + ' 소요' : '즉시 귀환') + ')');
@@ -1020,6 +1063,14 @@ Object.assign(Game, {
       s.stats.completed++;
       // 보물 사냥: 나오는지·무엇인지·능력치 모두 임무의 전리품 난수열에서 (Q35)
       const lootRoll = this.missionRng(mission, 0x6c6f6f);
+      if (c.ruin) {
+        const roll = this.missionRng(mission, 0x715);
+        for (let i=0; i<c.ruin.count; i++) {
+          const item = this.makeItem(pickBy(roll, Object.keys(ITEM_BASES)), c.ruin.tier, roll);
+          s.inventory.push(item);
+          report.notes.push('유적 발굴 · '+item.name+' 획득');
+        }
+      }
       if (lootRoll() < mods.loot) {
         const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), mission.lootTier || this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
