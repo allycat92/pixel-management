@@ -458,7 +458,14 @@ for (const mode of ['battle', 'roll']) {
   const v = s.mercs[0];
   v.quests = 100;
   const born = s.birthYears[v.id];
-  for (const [age, wear] of [[34,0],[35,0],[36,1],[40,5],[41,7],[50,25],[60,45],[62,49],[63,50],[75,50]]) {
+  s.day = born + 49;
+  assert.ok(G.save() && G.load());
+  const restored = G.state.mercs.find(m => m.id === v.id);
+  assert.equal(G.serviceWear(restored), 0);
+  G.state.day++;
+  assert.equal(G.serviceWear(restored), 1);
+  G.state = s;
+  for (const [age, wear] of [[34,0],[35,0],[36,0],[49,0],[50,1],[54,5],[55,7],[60,17],[63,23],[76,49],[77,50],[85,50]]) {
     s.day = born + age;
     assert.equal(G.ageOf(v), age);
     assert.equal(G.serviceWear(v), wear);
@@ -468,7 +475,7 @@ for (const mode of ['battle', 'roll']) {
     assert.equal(!!G.retirementBlock(v), age < 35);
   }
   assert.equal(G.retire(v.id), true);
-  assert.equal(s.alumni.at(-1).age, 75);
+  assert.equal(s.alumni.at(-1).age, 85);
   const m = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
   G.enlist(m);
   s.day += 3;
@@ -540,9 +547,9 @@ for (const mode of ['battle', 'roll']) {
       s.birthYears[m.id] = s.day - age;
       return G.power(m);
     };
-    const prime = power(100, 30), old = power(120, 63);
+    const prime = power(100, 30), old = power(120, 77);
     assert.ok(old > prime * 0.90 && old < prime, cls);
-    assert.ok(power(110, 63) < prime * 0.85, cls);
+    assert.ok(power(110, 77) < prime * 0.85, cls);
   }
 }
 
@@ -761,7 +768,7 @@ for (const mode of ['battle','roll']) {
   assert.equal(G.leader(co), leader);
   assert.ok(G.skillsOf(h).actives.length);
   assert.equal(h.hero, 'kai');
-  s.day = s.birthYears[h.id] + 63;
+  s.day = s.birthYears[h.id] + 77;
   assert.equal(G.serviceWear(h), 50);
   assert.ok(G.retire(h.id));
   assert.ok(s.heroes.kai.retired);

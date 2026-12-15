@@ -1835,7 +1835,7 @@ const Game = {
     if (!(this.yearTurns ? this.canAge(m) : this.isOrdinaryUnit(m))) return 0;
     if (!this.yearTurns) return Math.min(25, Math.max(0, (m.quests || 0) - 30));
     const age = this.ageOf(m);
-    return Math.min(50, Math.max(0, age - 35) + Math.max(0, age - 40));
+    return Math.min(50, Math.max(0, age - 49) + Math.max(0, age - 54));
   },
 
   fieldStat(m, stat) {
