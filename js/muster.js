@@ -72,6 +72,12 @@ Object.assign(Game, {
     // 전투 모드: 적 편성과 전투 시드가 저장의 소금에서 나온다 (의뢰 번호만으로는 예측할 수 없고, 날짜를 섞지 않아 하루가 지나도 같다)
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
     const sc = Stats.scale(c, this.effectiveReq(c), bm, this.starTab());
+    const site=this.armyProfile(c);
+    if(site) {
+      sc.lv=site.regular;
+      sc.k=0.83*this.effectiveReq(c)/c.req;
+      sc.site=site;
+    }
     const foeSeed = bm ? Stats.mix(salt, 0xf0e) : c.foe || c.id * 7919 + 17;   // 의뢰마다 하나
     const rInt = (r, a, b) => a + Math.floor(r() * (b - a + 1));
     const rPick = (r, arr) => arr[Math.floor(r() * arr.length)];
@@ -150,7 +156,7 @@ Object.assign(Game, {
       const r = Stats.rng(Stats.mix(foeSeed, 0x5a9, i));
       const n = rInt(r, GROUP_MIN + 1, GROUP_MAX), base = rInt(r, 0, 99);   // 지원 부대 4~5명
       const lr = i === 0 && ally && rf && rf.ally && rf.ally.f === ally ? rf.ally : null;
-      const k = Stats.KN.SUPPORT_K * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
+      const k = (site ? 0.83 : Stats.KN.SUPPORT_K) * (ally ? 1 : Stats.KN.VILLAGER_K) * (lr ? LM_REINF_K : 1);
       const us = Array.from({ length: n }, (_, j) => {
         if (oathSupport) {
           const mon = FACTIONS[f].monsters[(base + j) % FACTIONS[f].monsters.length];
@@ -160,7 +166,7 @@ Object.assign(Game, {
           return u;
         }
         const lk = factionSoldierLook(f, base + j);
-        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
+        return { look: lk, cls: lk.cls, st: Stats.generic(lk.cls, site?.defender===0?site.core:sc.lv, j === 0 || (lr && j < lr.count) ? 'leader' : 'minion', k) };
       });
       const g = { side: 0, kind: 'support', name: oathSupport ? `${FACTIONS[f].name} 지원군` : lr ? `${lr.unit} (${lr.name})` : ally ? `${FACTIONS[f].short} ${FACTIONS[f].unitName}` : '마을 자경단', color: FACTIONS[f].color, units: us };
       if (lr) g.landmark = lr.lm;
@@ -233,7 +239,7 @@ Object.assign(Game, {
         const base = rInt(r, 0, 99);
         const us = Array.from({ length: n }, (_, j) => {
           const lk = factionSoldierLook(f, base + j), rank = j === 0 ? 'leader' : 'minion';
-          return { look: lk, cls: lk.cls, rank, st: Stats.generic(lk.cls, sc.lv, rank, sc.k) };
+          return { look: lk, cls: lk.cls, rank, st: Stats.generic(lk.cls, site?.core ?? sc.lv, rank, sc.k) };
         });
         if (oathCapital && i === groupsN - 1) {
           const gate = s.heavenGate;
@@ -303,7 +309,7 @@ Object.assign(Game, {
     }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
-      ...(armySize ? {armySize,frontVersion:1} : {}),
+      ...(armySize ? {armySize,frontVersion:1,site} : {}),
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
@@ -311,6 +317,24 @@ Object.assign(Game, {
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
+  },
+  // 지역 단계와 별개로 수도·성곽·도시의 실제 위치를 우선한다.
+  armySite(p) {
+    const area=PROVINCES[p];
+    const fort=['nfort','inquisition','burning','rockfort'].includes(p);
+    const city=['verna','oasis','cursemarket','chainmarket'].includes(p);
+    const tier=area.capital?5:fort?4:city?3:Math.min(4,area.tier);
+    const castle=!!area.capital || fort || city;
+    return {tier,castle,stars:[3,5,6,7,9,10][tier],
+      name:['개척지','변방 영지','일반 영지',city?'주요 도시':'중심 영지',fort?'요새':'전략 요충지','수도'][tier],
+      troops:['민병대','경비대','정규군','숙련병','정예병','근위대'][tier],
+      regular:[3,5,8,11,16,21][tier], core:[4,8,12,19,27,31][tier]};
+  },
+  armyProfile(c) {
+    if (!this.armySize(c)) return null;
+    const site=this.armySite(c.province);
+    const defender=c.type==='warDefense'||['defend','defense'].includes(c.campaign?.side)?0:1;
+    return {...site,defender};
   },
   armySize(c) {
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||
@@ -329,10 +353,14 @@ Object.assign(Game, {
       // 기존 부대의 개성은 그대로 두고 증원 병종을 정한다. 치유사나 광역 공격수 쏠림 방지.
       const count=Math.ceil(left/5);
       const mix={warrior:0,archer:0,mage:0,cleric:0};
-      const weight={warrior:5,archer:3,mage:2,cleric:2};
+      const weight={warrior:5,archer:3,mage:2,cleric:2,rogue:0};
+      for(const cls of F.soldier?.classes||[]) if(Object.hasOwn(weight,cls)) weight[cls]+=0.85;
+      const home=side===sc.site.defender;
+      if(home && sc.site.castle) weight.archer+=1;
       for (const g of army) for (const u of g.units)
         if (Object.hasOwn(mix,u.cls)) mix[u.cls]++;
-      const roles=Object.keys(mix);
+      const roles=Object.keys(weight).filter(k=>weight[k]>0);
+      mix.rogue=army.flatMap(g=>g.units).filter(u=>u.cls==='rogue').length;
       for (let i=0;i<count;i++) {
         const n=Math.ceil(left/(count-i)), base=Stats.mix(seed,side,i,357)%100;
         const units=Array.from({length:n},(_,j)=>{
@@ -340,10 +368,11 @@ Object.assign(Game, {
           const need=k=>mix[k]/weight[k]-(k===look.cls?0.25:0);
           look.cls=roles.reduce((a,b)=>need(a)<=need(b)?a:b);
           mix[look.cls]++;
-          return {look,cls:look.cls,rank,st:Stats.generic(look.cls,sc.lv,rank,sc.k)};
+          const lv=home && j===0 ? sc.site.core : sc.lv;
+          return {look,cls:look.cls,rank,st:Stats.generic(look.cls,lv,rank,side?sc.k:0.83)};
         });
         groups.push({side,kind:side?'foe':'support',color:F.color,
-          name:F.short+' '+F.unitName+' '+(army.length+i+1)+'대',units});
+          name:(home?F.short+' '+sc.site.troops:F.unitName)+' '+(army.length+i+1)+'대',units});
         left-=n;
       }
     }
@@ -353,6 +382,7 @@ Object.assign(Game, {
     if (!this.yearTurns || !this.battleMode()) return null;
     const region = PROVINCES[c.province]?.terrain;
     if (!region) return null;
+    const site=this.armyProfile(c);
     const op = c.operation, siege = !!op, boss = !!(c.boss || c.kings || ENEMIES[c.enemy]?.boss);
     const done = op?.stage === 'assault' ? op.cleared : [];
     const zones = [];
@@ -384,6 +414,26 @@ Object.assign(Game, {
     } else {
       pair('brush', 99, y, 34, 29);
     }
+    if (site) {
+      const {defender,castle,tier}=site;
+      const x=defender?176:132;
+      // 두 벽 사이의 통로가 성문이다. 진입한 공격군만 감속한다.
+      if (castle && !done.includes('engineers')) {
+        const gap=tier===5?34:tier===4?40:48;
+        const h=(90-gap)/2;
+        zones.push({kind:'wall',fort:true,x,y:80,w:12,h},
+          {kind:'wall',fort:true,x,y:170-h,w:12,h},
+          {kind:'gate',x:defender?172:120,y:80+h,w:28,h:gap});
+      } else if (!castle && tier>=3 && !done.includes('engineers') && region!=='mountain') {
+        add('wall',x,low?80:141,12,29);
+      }
+      if (done.includes('heights')) add('hill',68,96,78,58);
+      else if (castle || tier>=2 || region==='mountain') {
+        const w=castle?86:52;
+        add('hill',defender?188:132-w,castle?80:y,w,castle?90:34);
+      }
+      return {version:2,region,zones,boss,defender,castle};
+    }
     if ((siege || region === 'holy' || region === 'desert') && region !== 'mountain' && !done.includes('engineers'))
       add('wall', 154, 107, 12, 36);
     if (siege || ['plains','holy','desert'].includes(region)) {
@@ -395,15 +445,25 @@ Object.assign(Game, {
   groundBrief(c) {
     const p = this.groundPlan(c);
     if (!p) return '';
-    const labels = { wall:'암벽 · 통행과 투사체 차단', brush:'수풀 · 투사체 25% 회피', mud:'늪 · 이동 −40%',
-      ice:'빙판 · 이동 +40%, 미끄러짐', fire:'화염 · 초당 체력 −3%', poison:'독 · 초당 체력 −2%', hill:'고지 · 투사체 사거리 +12, 수풀 회피 무시' };
+    const labels = { gate:'성문 · 공격군 이동 −45%, 수비군이 바깥에서 받는 피해 −30%', wall:p.castle?'성벽 · 통행과 투사체 차단, 수비 고지에서 사격 가능':'암벽 · 통행과 투사체 차단', brush:'수풀 · 투사체 25% 회피', mud:'늪 · 이동 −40%',
+      ice:'빙판 · 이동 +40%, 미끄러짐', fire:'화염 · 초당 체력 −3%', poison:'독 · 초당 체력 −2%', hill:'고지 · 투사체 사거리 +12, 수풀 회피 무시'+(p.version===2?', 저지대에서 받는 투사체 피해 −30%':'') };
     const danger = { forest:'수풀 은신', swamp:'늪 확장 및 감속 면역', coast:'독지대 확장', frost:'빙판 돌진',
       mountain:'낙석과 암벽 붕괴', desert:'화염 흔적', plains:'수풀 매복', holy:'암벽 붕괴' };
-    return [...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');
+    const site=this.armyProfile(c);
+    const info=site?[site.name+' · '+(site.defender?'적군':'아군')+' 수비 · '+site.troops+' Lv.'+site.core+' / 증원 Lv.'+site.regular]:[];
+    if(site) {
+      const f=FACTIONS[site.defender?c.target:c.issuer];
+      const roles=[...new Set(f.soldier?.classes)].map(k=>CLASSES[k]?.name).filter(Boolean);
+      if(roles.length) info.push(f.short+' 주력 병종 · '+roles.join('·'));
+    }
+    return [...info,...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');
   },
   siegeWorks(c) {
     const region = PROVINCES[c.province]?.terrain;
-    return { engineers: ['공병 투입','암벽 철거'], heights: ['고지 점령','적 고지를 없애고 아군 출발 지점에 고지 확보'],
+    const site=this.armyProfile(c.operation?.base||c);
+    const wall=c.operation?.stage==='engineers' ||!site || site.tier>=3 || region==='mountain';
+    return { ...(wall?{engineers: ['공병 투입',site?.castle?'성벽 돌파 · 성문 감속 제거':'암벽 철거']}:{}),
+      heights: ['고지 점령','적 고지를 없애고 아군 진영에 고지 확보'],
       ...(region === 'forest' ? { logging:['벌목','양쪽 수풀 제거'] } : {}),
       ...(['swamp','coast'].includes(region) ? { dam:['제방 건설','늪 제거'] } : {}) };
   },
@@ -608,6 +668,7 @@ Object.assign(Game, {
     if (!this.battleMode()) return true;
     if (c.kings) return false;
     const cp = c.campaign;
+    if (this.armySize(c)) return true;
     if (cp && cp.champ) {
       if (cp.capital) return false;
       if (cp.lead) {
@@ -620,9 +681,9 @@ Object.assign(Game, {
   },
   champApply(c, groups, sc, seed, GROUP_MAX) {
     const cp = c.campaign, KN = Stats.KN, r = Stats.rng(Stats.mix(seed, 0xc4a));
-    const roster = this.champRoster(cp, r);
+    const roster = sc.site?.tier<=1 ? ['h'] : this.champRoster(cp,r);
     const S = RANKS.findIndex((x) => x.name === 'S');
-    const lv = cp.capital ? Math.max(sc.lv, KN.KINGS_LV) : cp.lead ? Math.max(sc.lv, KN.CHAMP_LV[this.rankIndex() >= S ? 1 : 0]) : sc.lv;
+    const lv = sc.site ? sc.site.core : cp.capital ? Math.max(sc.lv, KN.KINGS_LV) : cp.lead ? Math.max(sc.lv, KN.CHAMP_LV[this.rankIndex() >= S ? 1 : 0]) : sc.lv;
     const place = (gs, units) => units.forEach((u, i) => {
       const g = gs[i % gs.length];
       if (i < gs.length) g.units[0] = u;
@@ -633,7 +694,7 @@ Object.assign(Game, {
       const gs = groups.filter((g) => g.side === s0 && (s0 === 1 || g.kind === 'support'));
       if (!gs.length) return;
       // 수도 결전은 병사도 재앙 결전 급 (KINGS_LV·CAP_K), 길드가 주도하는 보통 결전은 적 병사 레벨만 바닥까지 (CHAMP_LV)
-      if (cp.capital || (cp.lead && lv > sc.lv && s0 === 1)) gs.forEach((g) => g.units.forEach((u) => { if (!u.unique && u.cls) u.st = Stats.generic(u.cls, lv, u.rank === 'leader' ? 'leader' : 'minion', cp.capital ? KN.CAP_K : 1); }));
+      if (!sc.site && (cp.capital || (cp.lead && lv > sc.lv && s0 === 1))) gs.forEach((g) => g.units.forEach((u) => { if (!u.unique && u.cls) u.st = Stats.generic(u.cls, lv, u.rank === 'leader' ? 'leader' : 'minion', cp.capital ? KN.CAP_K : 1); }));
       place(gs, roster.map((kind) => this.champUnit(f, kind, lv, k, r, ally)));
       gs.forEach((g) => { g.champ = true; });
     };

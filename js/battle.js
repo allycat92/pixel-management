@@ -2044,6 +2044,8 @@ const Battle = (() => {
     victims.forEach((e) => {
       if (e !== t && barrier(st,t,e)) return;
       let d = base * (e === t ? 1 : 0.7);
+      if (sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
+      else if (e.atGate && u.side!==e.side && (e.side?u.x<188:u.x>132)) d *= 0.7;
       // 능력치 전투: 비율 방어 — K · 공격 / (공격 + 방어 × (1 - 관통)). 방어가 높아도 피해가 0 이 되지는 않는다.
       if (st.real) {
         const pierce = sk.pierce != null ? sk.pierce : (Stats.KN.PIERCE[sk.shot] || 0);
@@ -2161,7 +2163,10 @@ const Battle = (() => {
     }
     return false;
   }
-  const barrier = (st,a,b) => st.ground && st.ground.walls.find(z => crosses(a,b,z));
+  const barrier = (st,a,b,over=false) => st.ground && st.ground.walls.find(z => !(over && z.fort) && crosses(a,b,z));
+  // 성 안 고지의 사수만 성벽 너머로 쏜다. 이동 및 폭발 판정은 벽을 그대로 쓴다.
+  const parapet = (st,u) => u.hill && st.ground?.castle && u.side===st.ground.defender;
+  const shotBlock = (st,u,t,sk) => barrier(st,u,t,sk.shot && parapet(st,u));
   const rangeOf = (u,sk) => sk.range + (u.hill && sk.shot && sk.tgt !== 'hurt' ? 12 : 0);
 
   function prepareGround(st, plan) {
@@ -2175,13 +2180,17 @@ const Battle = (() => {
     if (p.zones.some(z => z.until <= st.tick)) p.zones = p.zones.filter(z => !z.until || z.until > st.tick);
     for (const u of st.units) {
       if (!u.alive || u.fled) continue;
-      u.hill = u.brush = u.ice = false;
+      u.atGate = u.hill = u.brush = u.ice = false;
       u.groundSpeed = 1;
       let loss = 0;
       for (const z of p.zones) {
         if (!inside(u,z)) continue;
         if (z.kind === 'mud' && !u.boss) u.groundSpeed *= 0.6;
         if (z.kind === 'ice') { u.ice = true; u.groundSpeed *= u.boss ? 1.85 : 1.4; }
+        if (z.kind === 'gate') {
+          if (u.side!==p.defender) u.groundSpeed *= 0.55;
+          else u.atGate=true;
+        }
         if (z.kind === 'hill') u.hill = true;
         if (z.kind === 'brush') u.brush = true;
         if (z.kind === 'fire' || z.kind === 'poison') loss = max(loss, z.kind === 'fire' ? 0.03 : 0.02);
@@ -2331,7 +2340,7 @@ const Battle = (() => {
   // 사격 목표가 있으면 사거리 밖 적에게 끌려가지 않는다. 도발은 별도 처리한다.
   function hasShot(st, u, sk, live) {
     return sk.shot && u.tactics?.accept != null && live.some(e => e.side !== u.side && !e.g.routed &&
-      !(e.stealthUntil > st.t) && dist(e,u) <= rangeOf(u,sk) + sizeOf(e) && !barrier(st,u,e));
+      !(e.stealthUntil > st.t) && dist(e,u) <= rangeOf(u,sk) + sizeOf(e) && !shotBlock(st,u,e,sk));
   }
   function aimBonus(u, e, live, sk) {
     const style = orders(u);
@@ -2409,7 +2418,7 @@ const Battle = (() => {
     for (const e of live) {
       if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
       const d = (sk.shot ? dist(e, u) : meleeDist(e, u)) - sizeOf(e);
-      if (!(d <= reach) || barrier(st,u,e)) continue;
+      if (!(d <= reach) || shotBlock(st,u,e,sk)) continue;
       if (u.tactics && u.tauntUntil > st.t && u.tauntBy === e) return e;
       let score = d;
       if (tacticalAim(u) && sk !== u.skills[0]) {
@@ -2506,7 +2515,7 @@ const Battle = (() => {
     // 공격: 여러 대상이면 가까운 순으로
     let targets = [t];
     if (sk.hits > 1) {
-      targets = live.filter((e) => e.side !== u.side && !e.g.routed && !(e.stealthUntil > st.t) && !barrier(st,u,e) && dist(e, u) - sizeOf(e) <= max(rangeOf(u,sk), 30) + 20)
+      targets = live.filter((e) => e.side !== u.side && !e.g.routed && !(e.stealthUntil > st.t) && !shotBlock(st,u,e,sk) && dist(e, u) - sizeOf(e) <= max(rangeOf(u,sk), 30) + 20)
         .sort((a, b) => u.alert && (a === t || b === t) ? Number(b === t) - Number(a === t) : dist(a, u) - dist(b, u)).slice(0, sk.hits);
       if (!targets.length) targets = [t];
     }
@@ -2525,7 +2534,7 @@ const Battle = (() => {
       shot: sk.shot || null, aoe: sk.aoe || 0, hits: sk.hits || 1, stun: !!sk.stun, dash: !!sk.dash, exec: !!sk.exec,
       x: u.x, y: u.y, fx0: fromX, fy0: fromY, face: u.face, targets: targets.slice(0, 6).map((e) => [e.x, e.y]), t: 0 });
     targets.forEach((e) => {
-      if (sk.shot) st.shots.push({ kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170, mul,
+      if (sk.shot) st.shots.push({ over:parapet(st,u), kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170, mul,
         meteor: special && sk.shot === 'fire' && (sk.aoe || 0) >= 20 });
       else { u.lunge = 0.15; strike(st, u, e, sk, mul); }
     });
@@ -2744,8 +2753,8 @@ const Battle = (() => {
           const firing = hasShot(st, u, basic, live);
           for (const e of live) {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
-            if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || barrier(st,u,e))) continue;
-            const d = (u.alert && barrier(st,u,e) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
+            if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || shotBlock(st,u,e,basic))) continue;
+            const d = (u.alert && shotBlock(st,u,e,basic) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
               - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
               - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
             if (e === cur) cd = d;
@@ -2762,7 +2771,7 @@ const Battle = (() => {
       const reach = rangeOf(u,basic) + sizeOf(tg) + (basic.shot ? 0 : BODY);
       // 근접: 목표 곁의 자기 자리로 간다 (정면·비스듬히 위아래). 자리가 다 찼으면 한 걸음 물러서 기다린다.
       const melee = !basic.shot;
-      const blocked = barrier(st,u,tg);
+      const blocked = shotBlock(st,u,tg,basic);
       const md = blocked ? max(reach+1,d) : melee ? meleeDist(u, tg) : d;
       let gx = tg.x, gy = tg.y;
       if (melee) {
@@ -2798,6 +2807,10 @@ const Battle = (() => {
         if (abs(mx) > 0.05) u.face = mx > 0 ? 1 : -1;
         u.moving = true; u.wantStep = SPD * DT;
       } else if (hold || waitRun) { /* 선 채로 */ }
+      else if (st.ground?.castle && st.ground.walls.length && st.ground.defender===u.side &&
+          st.t<6 && melee && md>reach && (u.side?u.x<191:u.x>129) && (u.side?tg.x<176:tg.x>144)) {
+        // 성문 밖까지 먼저 추격하지 않는다.
+      }
       else if (post || md > reach || (melee && ed > 3) || (!melee && crowdedAt(u, live))) {
         // 대장 근처로 모이려는 힘을 약간 섞는다 (부대 대형 유지) — 목표에 닿기 전까지만
         let mx = ex / (ed || 1), my = ey / (ed || 1);
@@ -2815,7 +2828,7 @@ const Battle = (() => {
         u.x += (mx / ml) * stepLen; u.y += (my / ml) * stepLen;
         u.moving = stepLen > 0.2; u.wantStep = stepLen;
       }
-      if (!running && md <= reach && basic.left <= 0 && !barrier(st,u,tg)) useSkill(st, u, basic, tg, live);
+      if (!running && md <= reach && basic.left <= 0 && !shotBlock(st,u,tg,basic)) useSkill(st, u, basic, tg, live);
     }
     // 겹침 방지: 가로로 넓고 깊이(세로)로 얕은 타원 간격. 큰 도트가 한 덩어리로 뭉개지지 않게 한다.
     // 이번 틱에 제 발로 움직인 쪽(걷기·물러서기·도주·돌진)이 비켜 선다: 서 있는 유닛은 지나가는 유닛에게 밀리지 않는다.
@@ -2892,7 +2905,7 @@ const Battle = (() => {
       const stepLen = s.speed * DT;
       if (st.ground?.walls.length) {
         const k = min(1,stepLen/(dd || 1));
-        if (barrier(st,{x:s.x,y:s.y+9},{x:s.x+(tx-s.x)*k,y:s.y+9+(ty-s.y)*k})) {
+        if (barrier(st,{x:s.x,y:s.y+9},{x:s.x+(tx-s.x)*k,y:s.y+9+(ty-s.y)*k},s.over)) {
           st.shots.splice(i,1);
           continue;
         }
@@ -4087,6 +4100,7 @@ const Battle = (() => {
   }
 
   const groundInk = {
+    gate:['#95643a','#ffe3a4','성문'],
     ice:['#417ca1','#a8f3ff','빙판'], brush:['#234d38','#9adb77','수풀'],
     mud:['#584835','#d4b47a','늪'], hill:['#756236','#ffdf84','고지'],
     fire:['#963626','#ff9957','화염'], poison:['#603f73','#e1a5fa','독'], wall:['#303541','#c3ccd3','암벽']
@@ -4172,6 +4186,17 @@ const Battle = (() => {
       if (typeof document!=='undefined' && c.drawImage) {
         c.drawImage(reliefTile(z,z.kind,w,h,Math.floor(z.x*173+z.y*37)),x,y,w,h);
       } else { c.fillStyle=base; c.fillRect(x,y,w,h); }
+      if(z.fort){
+        c.fillStyle='#4a525d';c.fillRect(x,y,w,h);
+        const block=big?9:5;
+        for(let j=0;j<h/block;j++) for(let i=-1;i<=2;i++){
+          const dx=x+(i+(j%2)*0.5)*w/2;
+          c.fillStyle=(j+i)%2?'#9398a0':'#7e8691';
+          c.fillRect(dx+1,y+j*block+1,w/2-1,block-1);
+        }
+        c.fillStyle='#333c46';
+        for(let i=0;i<h;i+=block*2)c.fillRect(x,y+i,w*0.25,block);
+      }
       c.strokeStyle=ink; c.globalAlpha=wall?0.74:0.46;
       c.lineWidth=big?1.5:1; c.stroke();
       if (big && !wall) {

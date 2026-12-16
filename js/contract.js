@@ -130,7 +130,9 @@ Object.assign(Game, {
     const issuer = opts.issuer || this.owner(p);
     const target = opts.target || null;
     this._aim = null;
-    const level = opts.level || this.contractLevel(p, this.isCalamity(target) ? 1 : 0); // 재앙 토벌은 한 단계 더 험하다
+    const regional = !opts.level && this.yearTurns && this.battleMode() && ['siege','warDefense'].includes(opts.type)
+      && target && this.atWar(issuer,target) && !this.isCalamity(issuer) && !this.isCalamity(target);
+    const level = opts.level || (regional ? this.armySite(p).stars : this.contractLevel(p, this.isCalamity(target) ? 1 : 0)); // 재앙 토벌은 한 단계 더 험하다
     const aim = this._aim;   // 전투 모드: battleLevel 이 겨냥한 예상 단계 (게시판의 층 나누기)
     const enemy = t.cat === 'monster' ? (opts.enemy || this.monsterEnemy(opts.type, p, level))
       : this.isCalamity(target) ? (opts.enemy || pick(FACTIONS[target].monsters)) : (opts.enemy || null);
@@ -485,7 +487,7 @@ Object.assign(Game, {
     const cp = { id: s.nextId++, attacker, defender, slots: 2 };
     // 길드가 아직 그 지방에 닿지 못하면 국력대로 바로 결판
     if (PROVINCES[p].tier > this.rankIndex() + 1 || this.rankIndex() < 1) { this.autoResolveCampaign(cp, p); return; }
-    const level = this.campaignLevel(p);   // 재앙이 깨어난 뒤 결전 난이도 (기본 +3)
+    const level = this.campaignLevel(p,cp);
     cp.slots = level >= 7 ? 3 : 2;
     // 결전 무게 (paceRule 5, 주인 12-05): 적 편에 특수 유닛, 등급 A 전(수도 결전은 S 전)에는 부대 하나로 지원만 (아군 특수 유닛이 주도 — js/muster.js champApply)
     if (this.warPace && this.warPace()) {
@@ -521,7 +523,9 @@ Object.assign(Game, {
     return this.yearTurns && side === 'attack' ? this.siegeCard(c, 'recon') : c;
   },
   // 결전 난이도 (★): 영지 단계의 기본 ★ 과 길드 등급 + 2 중 큰 쪽, 재앙이 깨어난 뒤 +lateCampaignLevel
-  campaignLevel(p) {
+  campaignLevel(p,cp) {
+    if (cp && this.yearTurns && this.battleMode() && !this.isCalamity(cp.attacker) && !this.isCalamity(cp.defender))
+      return this.armySite(p).stars;
     const late = this.lateGame() ? WORLD.tuning.lateCampaignLevel ?? 3 : 0;
     return clamp(Math.max(TIER_LEVELS[PROVINCES[p].tier][1], this.rankIndex() + 2) + late, 3, this.maxContractLevel());
   },
@@ -550,7 +554,7 @@ Object.assign(Game, {
     let c;
     try {
       const cp = { id: s.nextId++, attacker: issuer, defender: f, slots: 2, twCap: true };
-      const level = this.campaignLevel(cap);
+      const level = this.campaignLevel(cap,cp);
       cp.slots = level >= 7 ? 3 : 2;
       if (this.warPace && this.warPace()) {   // 결전 무게 (paceRule 5): offerCampaign 과 같다
         cp.champ = true;

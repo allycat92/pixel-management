@@ -133,4 +133,45 @@ for(const key of ['small','big']){
  for(let i=0;i<120&&!st.over;i++) B.step(st);
  assert.ok(!st.groups[2].waiting);
 }
-console.log('army_test: fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
+{
+ const {G,B,small,party,assault}=start(7);
+ assert.equal(G.armySite('royal').tier,5);
+ assert.equal(G.armySite('wheat').tier,0);
+ assert.ok(!G.armySite('frostpass').castle);
+ assert.ok(G.armySite('nfort').stars>G.armySite('manaspring').stars);
+ const mix=f=>{
+  const groups=[];
+  G.musterArmies({...small,target:f},groups,50,{lv:16,k:0.83,site:G.armyProfile(small)},52);
+  const soldiers=groups.filter(g=>g.side===1).flatMap(g=>g.units);
+  return cls=>soldiers.filter(u=>u.cls===cls).length;
+ };
+ const elves=mix('elves'),north=mix('north');
+ assert.ok(elves('archer')>north('archer') && north('cleric')>elves('cleric'));
+ const atk={...small,province:'nfort'};
+ const def={...atk,type:'warDefense',issuer:'north',target:'crown'};
+ for(const [card,side] of [[atk,1],[def,0]]){
+  const spec=G.muster(card,party),ground=spec.ground;
+  assert.equal(ground.defender,side);
+  assert.match(G.groundBrief(card),/성문/);
+  assert.equal(ground.zones.filter(z=>z.fort).length,2);
+  const gate=ground.zones.find(z=>z.kind==='gate');
+  assert.equal(gate.x+gate.w/2,side?186:134);
+  const st=B.begin(spec);
+  const pair=[0,1].map(i=>st.units.find(u=>u.side===i));
+  for(const u of pair){u.x=gate.x+gate.w/2;u.y=125;}
+  B.step(st);
+  assert.ok(pair[side].atGate&&!pair[1-side].atGate);
+  assert.equal(pair[1-side].groundSpeed,pair[side].groundSpeed*0.55);
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
+ }
+ const base=assault([]).operation.base;
+ assert.ok(!G.siegeWorks({...base,province:'frostpass'}).engineers);
+ const fort={...base,province:'nfort'};
+ assert.ok(G.siegeWorks(fort).engineers);
+ assert.match(G.siegeWorks(G.siegeCard(fort,'recon')).engineers[1],/성벽/);
+ const ops=['engineers','heights'];
+ const cleared=G.groundPlan(G.siegeCard(fort,'assault',ops,ops));
+ assert.ok(!cleared.zones.some(z=>z.kind==='wall'||z.kind==='gate'));
+ assert.ok(cleared.zones.find(z=>z.kind==='hill').x<160);
+}
+console.log('army_test: regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
