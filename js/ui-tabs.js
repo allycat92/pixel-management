@@ -1316,9 +1316,11 @@
       memberBox.replaceChildren(...[...sel.entries()].filter(([, v]) => v !== true).map(([id, set]) => {
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
+        const mix = Game.eliteFriction(Game.availableMembers(co).filter(m=>set.has(m.id)));
         return el('div', { class: 'member-pick' },
           battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null,c.raidSize) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
+          mix.count > 1 ? el('div',{class:'small warn',text:`정예 ${mix.count}세력 혼성 · 정예 전력 −${mix.power}% · 귀환 시 다른 세력 정예끼리 친밀도 −${mix.loss}`}) : null,
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
             'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? (Game.hasAideKit(m) ? '부관 ' : '대리 부관 ') : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
@@ -1923,8 +1925,9 @@
         el('div', { class: 'perks' },
           perkLine(v >= 45, `평판 45 신뢰: ${F.perk.desc}`),
           loanLine(f, 0),
-          perkLine(v >= ELITE_AT, `평판 ${ELITE_AT}부터 정산 때 정예 지원자 1명 (${TRAITS[FACTION_TRAITS[f]].name})`),
-          perkNote('접수대에 그 세력 정예 후보가 없을 때만 · 평판 0 미만이면 고용한 정예가 소환될 수 있음'),
+          perkLine(v >= ELITE_AT, `평판 ${ELITE_AT} · 상급 ${ADV_CLASSES[ELITE_JOBS[f].adv].name}`),
+          perkLine(v >= ELITE_MASTER_AT, `평판 ${ELITE_MASTER_AT} · 최상급 ${MASTER_CLASSES[ELITE_JOBS[f].master].name}`),
+          perkNote(`정예 ${Game.eliteCount(f)}/${ELITE_LIMIT}명 · 정산 때 1명 지원 · 잠재성 90 이상, 긍정 특성 보장 · 평판 0 미만 소환`),
           loanLine(f, 1),
           loanLine(f, 2)),
         el('div', { class: 'chips rel-chips' }, FACTION_KEYS.filter((g) => g !== f && !Game.isDestroyed(g)).map((g) => {
@@ -2226,15 +2229,17 @@
       // (P2) 스카우팅 판: 자격을 얻었지만 아직 소문을 못 찾은 영웅 수 (이름은 숨김 — 보고서가 찾으면 금테 줄)
       s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 보고서마다 나올 수 있고, 늦어도 ${Game.heroPityDays()}일 뒤엔 주간 목록에 옵니다.` }) : null));
     const grid = el('div', { class: 'grid' });
+    root.append(el('p',{class:'small muted',text:`세력 정예는 평판 ${ELITE_AT}부터 상급, ${ELITE_MASTER_AT}부터 최상급이 지원합니다. 세력별 최대 ${ELITE_LIMIT}명입니다. 같은 부대에 다른 세력 정예가 섞이면 세력 하나가 늘 때마다 정예 전력 −5%, 귀환 시 다른 세력 정예끼리 친밀도 −5.`}));
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
       const noBed = full && !Game.isCaptain(m);
-      const btn = el('button', { class: 'btn primary small guard', disabled: noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), ` ${goldNum(cost)} 영입`);   // Q67: 예비 인원 안내
+      const stale = !Game.validElite(m);
+      const btn = el('button', { class: 'btn primary small guard', disabled: stale || noBed || s.gold < cost ? 'disabled' : null, onclick: () => { Game.hire(m.id); UI.nudgeReserve(m); } }, icon('coin'), stale ? '파견 조건 변경 · 정산 대기' : ` ${goldNum(cost)} 영입`);
       const card = mercCard(m, { recruit: true, actions: [btn, noBed ? lodgingHint() : null] });
       if (m.hero) { card.classList.add('hero-recruit'); card.dataset.hero = m.hero; }   // (P2) 스카우트 보고서 ★ 카드의 「자세히 ▸」 자리
       const h = m.hero && HEROES[m.hero];
       const desc = m.elite
-        ? el('p', { class: 'small desc hero-desc' }, factionFlag(m.elite, 1), ` ${FACTIONS[m.elite].name} 정예 대원 · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())} · 평판이 0 아래로 떨어지면 소환됨`)
+        ? el('p', { class: 'small desc hero-desc' }, factionFlag(m.elite, 1), ` ${FACTIONS[m.elite].name} 정예 ${Game.eliteCount(m.elite)}/${ELITE_LIMIT}명 · ${m.master?'최상급':'상급'} · 잠재성 ${Game.fieldPotential(m)} · ${TRAITS[m.trait].name} · ${describeTrait(m.trait, Game.battleMode())} · 평판 0 미만 소환`)
         : h
         ? el('p', { class: 'small desc hero-desc' }, `특별 용병 · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())}`, h.faction ? el('span', { class: 'muted' }, ` · 연고: ${FACTIONS[h.faction].name}`) : null)
         : null;

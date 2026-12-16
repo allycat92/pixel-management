@@ -150,8 +150,8 @@ const FACTION_LOANS = {
     { at: 75, base: 'leather', name: '붉은 모래 전사 갑옷', bonus: { hp: 24, dex: 8 } },
   ],
 };
-// 평판 60 이상이면 매주 세력 정예 용병이 길드 접수대에 온다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
-const ELITE_AT = 60;
+// 매 정산에 평판별 정예 지원자를 갱신한다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
+const ELITE_AT = 60, ELITE_MASTER_AT = 90, ELITE_LIMIT = 2;
 const ELITE_LEVEL_BONUS = { elves: 4 }; // 엘프 정예는 수백 년을 산 숙련자다
 const FACTION_TRAITS = { crown: 'royalguard', north: 'northknight', cities: 'broker', church: 'blessed', elves: 'sylvan', clans: 'warcry' };
 

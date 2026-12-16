@@ -646,7 +646,7 @@ function run(seed, days, mode, opts = {}) {
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
       if (G.canPromote(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(1) + promoReserve() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][ctx.MASTERS[m.adv].length === 1 ? 0 : coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);

@@ -1572,7 +1572,7 @@ const Game = {
   // 전투에서 쓰는 액티브 스킬 [기본기, 특기 1~2개] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
   battleSkillsOf(m, c) { return this.kitOf(m, c).sk; },
   canPromote(m) { return !m.legacy && m.role !== 'captain' && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
-  canMaster(m) { return !m.legacy && m.role !== 'captain' && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
+  canMaster(m) { return !m.legacy && m.role !== 'captain' && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL && (!ADV_CLASSES[m.adv]?.faction || this.standing(m.elite) >= ELITE_MASTER_AT); },
   promote(mercId, key) {
     const s = this.state;
     const m = s.mercs.find((x) => x.id === mercId);
@@ -1606,13 +1606,13 @@ const Game = {
   applyPromotion(m, key) {
     const opt = ADV_CLASSES[key];
     m.adv = key;
-    m.look = { ...m.look, adv: key };
+    m.look = { ...m.look, adv: opt.portraitJob || key };
     Object.entries(opt.bonus).forEach(([k, v]) => { m[k] += v; });
   },
   applyMaster(m, key) {
     const mc = MASTER_CLASSES[key];
     m.master = key;
-    m.look = { ...m.look, master: key };
+    m.look = { ...m.look, master: mc.portraitJob || key };
     Object.entries(mc.bonus).forEach(([k, v]) => { m[k] += v; });
   },
 
@@ -1673,6 +1673,11 @@ const Game = {
     if (this.yearTurns && value >= 60) return '맹우';
     return value >= FRIEND_REL ? '전우' : '동료';
   },
+  eliteFriction(party) {
+    const factions = new Set(party.filter(x=>x.elite).map(x=>x.elite));
+    const extra = this.yearTurns ? Math.max(0, factions.size - 1) : 0;
+    return { count:factions.size, power:5*extra, loss:5*extra };
+  },
   partyBond(m, party) {
     let friends = 0, rivals = 0, trusted = false;
     for (const x of party) {
@@ -1682,7 +1687,7 @@ const Game = {
       if (v <= RIVAL_REL) rivals++;
       if (this.yearTurns && v >= 60) trusted = true;
     }
-    return (1 + 0.08 * Math.min(friends, 2) + (trusted ? 0.04 : 0)) * Math.pow(0.9, rivals);
+    return (1 + 0.08 * Math.min(friends, 2) + (trusted ? 0.04 : 0)) * Math.pow(0.9, rivals) * (m.elite ? 1 - this.eliteFriction(party).power / 100 : 1);
   },
   talkBlock(a, b) {
     const s = this.state;
@@ -1989,6 +1994,8 @@ const Game = {
     const m = s.recruits.find((r) => r.id === id);
     if (!m) return;
     if (m.elite && this.totalWarFoe && this.totalWarFoe(m.elite)) return this.toast(`${FACTIONS[m.elite].name}${josa(FACTIONS[m.elite].name, '과', '와')} 전면전 중이라 그 정예는 영입할 수 없습니다.`);
+    if (this.yearTurns && m.elite && this.eliteCount(m.elite) >= ELITE_LIMIT) return this.toast('같은 세력의 정예는 최대 ' + ELITE_LIMIT + '명까지 보유할 수 있습니다.');
+    if (this.yearTurns && !this.validElite(m)) return this.toast('정예 파견 조건이 바뀌었습니다. 다음 정산에 새 지원자를 확인하세요.');
     if (!this.isCaptain(m) && this.bedsUsed() >= this.capacity()) return this.toast(this.bedsFullText());
     const cost = this.hireCost(m);
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
@@ -2540,7 +2547,7 @@ const Game = {
     this.weeklyCompanies();
     if (!this.yearTurns || s.day % 7 === 1) this.refreshRecruits();
     const applicants = s.scoutRule ? this.scoutWeekly() : 0;   // 스카우팅 판: 이번 주 본거지 지원자
-    if (!this.yearTurns || s.day % 7 === 1) this.weeklyElites();
+    this.weeklyElites();   // 세력 파견은 매 정산마다 평판과 남은 정원을 확인한다.
     this.refreshShop();
     if ((this.yearTurns ? s.day : Math.floor(s.day / 7)) % 2 === 0) this.refreshMarket();
     // Q71: 두 사실을 한 문장에 접지 않고 나눈다 (「지원자 n명이, 상점에 … 들어왔습니다」)

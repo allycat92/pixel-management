@@ -1421,3 +1421,35 @@ for (const [key, h] of Object.entries(HERO_CLASSES)) {
   h.acts = [...h.acts, HERO_ACTIVE[key]];
   h.aideActs = [...h.aideActs, HERO_ACTIVE[key]];
 }
+
+// 정예 계통은 일반 전직 선택지에 넣지 않는다. 성장·패시브·외형은 같은 계열을 따르고 특기는 세력별로 둔다.
+const ELITE_JOBS = {};
+function eliteLine(f, adv, master, names, skills) {
+  const a = 'elite_' + f, t = a + '_master';
+  ADV_CLASSES[a] = { ...ADV_CLASSES[adv], key:a, name:names[0], portraitJob:adv, faction:f };
+  MASTER_CLASSES[t] = { ...MASTER_CLASSES[master], key:t, from:a, name:names[1], portraitJob:master, faction:f };
+  MASTERS[a] = [MASTER_CLASSES[t]];
+  MEMBER_ACTIVE[a] = skills[0];
+  MEMBER_ACTIVE[t] = skills[1];
+  ELITE_JOBS[f] = { adv:a, master:t, cls:ADV_CLASSES[a].base };
+}
+eliteLine('crown','paladin','guardian',['왕실 방패병','금관 근위기사'],
+  [SK.rally('방패 맞대기',{def:0.18,dur:4},26,12),SK.rally('금관의 성채',{def:0.26,stunRes:0.4,dur:5},32,12)]);
+eliteLine('north','paladin','crusader',['설원 맹약기사','백야의 서약기사'],
+  [SK.melee('빙결 강타',1.3,9,{slow:2}),SK.melee('동토 가르기',1.45,9,{aoe:15,slow:2})]);
+eliteLine('cities','sniper','arbalest',['상단 쇠뇌수','황금 인장 사수'],
+  [SK.shot('계약의 표적','bolt',1.55,105,9,{exec:0.4}),SK.shot('채무 청산','bolt',1.02,110,9,{hits:2,exec:0.45})]);
+eliteLine('church','highpriest','saint',['성유 사제','대성당 축성관'],
+  [SK.heal('성유 도포',1.4,65,9,{buff:{def:0.12,dur:3}}),SK.heal('순례자의 안식',1.15,70,10,{aoe:26,buff:{def:0.14,dur:3}})]);
+eliteLine('elves','ranger','pathfinder',['수림 감시자','고목의 파수꾼'],
+  [SK.shot('뿌리 올가미','arrow',1.35,100,8,{slow:2}),SK.shot('가시넝쿨 비','arrow',1.35,104,9,{aoe:20,slow:2.5})]);
+eliteLine('clans','swordmaster','berserker',['혈맹 전사','붉은 송곳니'],
+  [SK.melee('피의 맹약',1.45,8,{drain:0.35}),SK.melee('굶주린 초승달',1.55,9,{aoe:14,drain:0.4})]);
+eliteLine('jarls','swordmaster','swordsaint',['협만 도끼병','폭풍 도끼전사'],
+  [SK.melee('방패 쪼개기',1.45,9,{stun:0.6}),SK.melee('너울 내려찍기',1.6,10,{aoe:16,stun:0.9})]);
+eliteLine('marsh','warder','sealmaster',['늪지 주술사','독안개 현자'],
+  [SK.shot('독이끼','curse',0.8,80,9,{dot:[0.27,4]}),SK.shot('검은 수렁','curse',0.9,85,10,{aoe:17,dot:[0.3,4]})]);
+eliteLine('corsairs','assassin','nightblade',['갑판 기습병','검은 돛 약탈자'],
+  [SK.shot('돛줄 절단','dagger',1.45,55,8,{slow:1.6}),SK.shot('파도에 숨은 칼','dagger',1.05,65,9,{hits:2,stun:0.5})]);
+eliteLine('khan','ranger','beastcaller',['초원 유격수','바람갈기 명궁'],
+  [SK.shot('질풍 속사','arrow',0.88,95,9,{hits:2}),SK.shot('지평선 연사','arrow',0.78,100,9,{hits:3})]);

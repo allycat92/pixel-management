@@ -20,6 +20,98 @@ function start(mode = 'battle', seed = 71, annual = true) {
 }
 
 const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).map(m => m.id) }];
+// Faction offers, promotion, roster-wide limits and same-company friction.
+{
+  const {G,s}=start();
+  s.factions.crown.standing=70;
+  G.nextDay();
+  const first=s.recruits.find(m=>m.elite==='crown');
+  assert.ok(first && G.classTier(first)===1);
+  s.factions.crown.standing=100;
+  const gold=s.gold;
+  G.hire(first.id);
+  assert.equal(s.gold,gold);
+  G.nextDay();
+  const second=s.recruits.find(m=>m.elite==='crown');
+  assert.ok(second && G.classTier(second)===2 && second.id!==first.id);
+  s.factions.crown.standing=0;
+  G.weeklyElites();
+  assert.ok(!s.recruits.some(m=>m.elite==='crown'));
+}
+{
+  const {G,s,ctx}=start(), jobs=new Set(), skills=new Set();
+  const categories=vm.runInContext('UNIT_RULES.traitCat',ctx);
+  for(const f of G.aliveFactions()){
+    for(const v of [59,60,89,90,100]){
+      s.factions[f].standing=v;
+      G.weeklyElites();
+      const m=s.recruits.find(r=>r.elite===f);
+      if(v<60){ assert.ok(!m);continue; }
+      assert.equal(G.classTier(m),v>=90?2:1);
+      assert.ok(m.gv>=90 && categories[m.trait]==='pos');
+      assert.ok(G.validElite(m));
+      jobs.add(G.className(m));
+      skills.add(G.kitOf(m).sk.at(-1).name);
+      assert.ok(G.skillsOf(m).actives.at(-1).battle);
+    }
+    s.factions[f].standing=0;
+  }
+  assert.equal(jobs.size,20);
+  assert.equal(skills.size,20);
+}
+{
+  const {G,s}=start();
+  s.gold=100000;
+  s.factions.crown.standing=60;
+  G.weeklyElites();
+  const a=s.recruits.find(m=>m.elite==='crown');
+  G.hire(a.id);
+  a.level=20;
+  assert.ok(!G.canMaster(a));
+  s.factions.crown.standing=90;
+  G.weeklyElites();
+  const b=s.recruits.find(m=>m.elite==='crown');
+  assert.ok(G.canMaster(a));
+  G.promoteMaster(a.id,b.master);
+  assert.equal(a.master,b.master);
+  G.hire(b.id);
+  a.status='quest';
+  G.weeklyElites();
+  assert.ok(!s.recruits.some(m=>m.elite==='crown'));
+  const extra=G.makeElite('crown'), gold=s.gold;
+  s.recruits.push(extra);
+  G.hire(extra.id);
+  assert.equal(s.gold,gold);
+  assert.equal(G.eliteCount('crown'),2);
+  a.status='idle';
+  G.removeMerc(b,'test');
+  G.weeklyElites();
+  assert.ok(G.validElite(extra));
+  G.save();
+  assert.ok(G.load());
+  assert.equal(G.eliteCount('crown'),1);
+  assert.equal(G.className(G.state.mercs.find(m=>m.id===a.id)),G.className(a));
+}
+{
+  const {G,s,co}=start();
+  const [a,b,c,d]=['crown','north','elves','crown'].map(f=>G.makeElite(f));
+  assert.equal(G.partyBond(a,[a,d]),1);
+  assert.equal(G.partyBond(a,[a,b,d]),0.95);
+  assert.equal(G.partyBond(a,[a,b,c]),0.90);
+  assert.equal(G.partyBond(G.leader(co),[a,b,c]),1);
+  for(const m of G.availableMembers(co)) if(!G.isCaptain(m)) G.assign(m.id,null);
+  for(const m of [a,b,c]){
+    G.enlist(m);
+    G.assign(m.id,co.id,m===a?'aide':'member');
+    assert.equal(m.companyId,co.id);
+  }
+  const card=G.makeContract({type:'hunt',province:'wheat',issuer:'locals',level:1});
+  s.contracts.unshift(card);
+  assert.ok(G.dispatch(card.id,units(G,co)));
+  assert.equal(G.rel(a,b),-10);
+  assert.equal(G.rel(c,b),-10);
+}
+
 
 
 function campaign(G, s) {
@@ -962,6 +1054,20 @@ for (const mode of ['battle','roll']) {
     trigger(aide);
   }
   assert.equal(names.size,91);
+  for(const f of G.aliveFactions()){
+    const before=s.factions[f].standing;
+    for(const v of [60,90]){
+      s.factions[f].standing=v;
+      const m=G.makeElite(f);
+      check(m,2);
+      const aide=G.aideKitOf(m);
+      assert.equal(aide.length,3);
+      assert.deepEqual(aide[2],G.kitOf(m).sk[1]);
+      trigger(aide);
+    }
+    s.factions[f].standing=before;
+  }
+  assert.equal(names.size,111);
   // When the original special has no target, try the other ready special this tick.
   for(const inReach of [false,true]){
     const spec=JSON.parse(JSON.stringify(sample));
@@ -985,4 +1091,4 @@ for (const mode of ['battle','roll']) {
   assert.ok(enemies.length);
   for(const g of enemies) g.units.forEach((u,i)=>assert.equal(u.sk.length,i?2:3));
 }
-console.log('year_test: 91 additional actives, succession, officers, portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');
+console.log('year_test: 20 faction jobs, elite quotas and friction, 111 additional actives, succession, officers, portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

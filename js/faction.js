@@ -217,7 +217,19 @@ Object.assign(Game, {
       });
     });
   },
-  makeElite(f) {
+  eliteCount(f) { return this.state.mercs.filter(m=>m.elite===f).length; },
+  eliteOffer(f) {
+    const v = this.standing(f);
+    if (!this.yearTurns) return Number(v >= ELITE_AT && !this.isDestroyed(f) && !this.totalWarFoe(f));
+    if (!ELITE_JOBS[f] || v < ELITE_AT || this.isDestroyed(f) || this.totalWarFoe(f) || this.eliteCount(f) >= ELITE_LIMIT) return 0;
+    return v >= ELITE_MASTER_AT ? 2 : 1;
+  },
+  validElite(m) {
+    if (!this.yearTurns) return !m.elite || !!this.eliteOffer(m.elite);
+    return !m.elite || (ADV_CLASSES[m.adv]?.faction === m.elite && this.eliteOffer(m.elite) === this.classTier(m));
+  },
+  // 연 단위 전환 전의 모집 및 난수 순서는 기존 모의전에서 유지한다.
+  legacyElite(f) {
     const sd = FACTIONS[f].soldier;
     const cls = pick(sd.classes);
     const level = clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite'));   // 새 규칙 판: max(26, 기대 − 2)
@@ -230,18 +242,37 @@ Object.assign(Game, {
       if (level > c1) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
     }
     m.trait = FACTION_TRAITS[f];
+    m.str += 2; m.dex += 2; m.int += 2; m.maxHp += 6;
+    return m;
+  },
+  makeElite(f) {
+    const m = this.yearTurns ? this.trainedElite(f) : this.legacyElite(f);
+    const sd = FACTIONS[f].soldier, cls = m.cls;
     m.elite = f;
     m.title = `${FACTIONS[f].short} 정예`;
     m.look = { ...m.look, cls, skin: pick(sd.skins), hair: pick(sd.hairs), longHair: Math.random() < 0.3, tint: { outfit: FACTIONS[f].color, accent: FACTIONS[f].accent } };
-    m.str += 2; m.dex += 2; m.int += 2; m.maxHp += 6;
+    return m;
+  },
+  trainedElite(f) {
+    const {cls,adv,master} = ELITE_JOBS[f];
+    const high = this.standing(f) >= ELITE_MASTER_AT;
+    const level = Math.min(this.tierCap(high ? 2 : 1), clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3,5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite')));
+    const trait = pick(Object.keys(UNIT_RULES.traitCat).filter(k=>UNIT_RULES.traitCat[k]==='pos' && !UNIT_RULES.fx[k]?.v2only));
+    const m = this.makeUnit(cls, Math.min(level,this.tierCap(0)), Math.random, {gv:rand(90,100),trait});
+    this.applyPromotion(m,adv);
+    while (m.level < Math.min(level,this.tierCap(1))) this.levelUp(m,true);
+    if (high) {
+      this.applyMaster(m,master);
+      while (m.level < level) this.levelUp(m,true);
+    }
     return m;
   },
   weeklyElites() {
     const s = this.state;
     // 세계 2 전면전의 상대는 정예도 보내지 않는다 (대여와 같게, 멈춘 동안도)
-    s.recruits = s.recruits.filter((r) => !r.elite || (!this.isDestroyed(r.elite) && this.standing(r.elite) >= ELITE_AT && !this.totalWarFoe(r.elite)));
+    s.recruits = s.recruits.filter(r => this.validElite(r));
     this.aliveFactions().forEach((f) => {
-      if (this.standing(f) >= ELITE_AT && !this.totalWarFoe(f) && !s.recruits.some((r) => r.elite === f)) {
+      if (this.eliteOffer(f) && !s.recruits.some((r) => r.elite === f)) {
         s.recruits.unshift(this.makeElite(f));
         this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 정예 용병을 길드 접수대로 보냈습니다.`, 'good');
       }

@@ -1007,7 +1007,7 @@ const UI = (() => {
     const peers = Game.state.mercs.filter(x => x !== m).sort((a, b) => Game.rel(m, b) - Game.rel(m, a));
     return el('details', { class: 'career-book bond-book' },
       el('summary', { text: '단원 관계 및 면담 · 맹우 ' + peers.filter(x => Game.rel(m, x) >= 60).length + '명' }),
-      el('p', { class: 'small muted', text: '함께 출격하면 전우(30 이상) 한 명당 전력 +8%로 최대 두 명까지 적용됩니다. 맹우(60 이상)가 있으면 추가 +4%를 한 번 받습니다. 불화(−20 이하)는 한 명마다 전력이 10%씩 감소합니다.' }),
+      el('p', { class: 'small muted', text: '같은 부대에 여러 세력의 정예를 배치하면 출신 세력이 하나 늘 때마다 정예 전력이 5%씩 감소하고, 서로 다른 세력 정예끼리 귀환 시 친밀도가 5씩 감소합니다. 함께 출격하면 전우(30 이상) 한 명당 전력 +8%로 최대 두 명까지 적용됩니다. 맹우(60 이상)가 있으면 추가 +4%를 한 번 받습니다. 불화(−20 이하)는 한 명마다 전력이 10%씩 감소합니다.' }),
       el('p', { class: 'small', text: '길드 전체에서 매년 한 쌍만 면담할 수 있습니다. 비용은 20금입니다.' }),
       ...peers.map(x => {
         const score = Game.rel(m, x), block = Game.talkBlock(m, x);
@@ -1259,6 +1259,8 @@ const UI = (() => {
         Object.entries(bonus).flatMap(([k, v]) => [' ', el('span', { class: 'stat-token', text: `${statName[k]}+${v}` })])) : null,
       foot);
     const baseLook = { ...m.look, adv: undefined, master: undefined };
+    const faction = ADV_CLASSES[m.adv]?.faction;
+    const branches = faction ? [ADV_CLASSES[m.adv]] : PROMOTIONS[m.cls];
     const skillText = (c) => `전투: ${describeBattle(c.b)} / 의뢰: ${describeFx(c.fx, Game.battleMode())}`;
     // 계통도: 기본 직업 → 두 갈래 상급 → 각각의 최상급
     // 승급비·상한은 판의 표 (Game.promoteCost — 새 규칙 판은 훈련장 「승급 교육」 할인, Game.tierCap — 새 규칙 판 10·20·60). 옛 판은 PROMOTE_COST·MASTER_COST·UNIT_TIERS 그대로
@@ -1268,7 +1270,7 @@ const UI = (() => {
       el('div', { class: 'tree-col' }, el('div', { class: 'tree-title', text: `기본 (레벨 상한 ${Game.tierCap(0)})` }),
         card(baseLook, CLASSES[m.cls].name, CLASS_SKILLS[m.cls].name, skillText(CLASS_SKILLS[m.cls]), null, null, !m.adv)),
       el('div', { class: 'tree-col' }, el('div', { class: 'tree-title' }, `상급 · 레벨 ${PROMOTE_LEVEL} · ${goldNum(costA)} 금화`, cut(costA, PROMOTE_COST), ` (상한 ${Game.tierCap(1)})`),
-        PROMOTIONS[m.cls].map((p) => {
+        branches.map((p) => {
           const can = Game.canPromote(m);
           const locked = m.adv && m.adv !== p.key;
           const foot = m.adv === p.key ? el('div', { class: 'small good', text: '현재 직업 계통' })
@@ -1277,21 +1279,21 @@ const UI = (() => {
               title: can ? '' : `레벨 ${PROMOTE_LEVEL}부터 승급할 수 있습니다` },
             [icon('coin'), ` ${goldNum(costA)} 승급`], [icon('coin'), ` ${goldNum(costA)} 내고 ${p.name} — 한 번 더 누르기`],
             () => { Game.promote(m.id, p.key); openPromote(m.id); }, 'danger');
-          const c = card({ ...baseLook, adv: p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
+          const c = card({ ...baseLook, adv: p.portraitJob || p.key }, p.name, p.skill, skillText(p), p.bonus, foot, m.adv === p.key && !m.master, p.p);
           if (locked) c.classList.add('locked');
           return c;
         })),
       el('div', { class: 'tree-col masters' }, el('div', { class: 'tree-title' }, `최상급 · 레벨 ${MASTER_LEVEL} · ${goldNum(costM)} 금화`, cut(costM, MASTER_COST), ` (상한 ${Game.tierCap(2)})`),
-        PROMOTIONS[m.cls].flatMap((p) => MASTERS[p.key].map((mc) => {
+        branches.flatMap((p) => MASTERS[p.key].map((mc) => {
           const mine = m.adv === p.key;
-          const foot = m.master === mc.key ? el('div', { class: 'small good', text: '현재 직업' })
+          const foot = faction && !m.master && Game.standing(faction) < ELITE_MASTER_AT ? el('div', {class:'small warn',text:'최상급 승급에 세력 평판 ' + ELITE_MASTER_AT + ' 필요'}) : m.master === mc.key ? el('div', { class: 'small good', text: '현재 직업' })
             : m.master ? el('div', { class: 'small muted', text: '다른 갈래를 골랐습니다' })
             : !mine ? el('div', { class: 'small muted', text: `${p.name}에서 승급` })
             : armButton({ class: 'btn primary small guard', disabled: !Game.canMaster(m) || s.gold < costM ? 'disabled' : null,
               title: Game.canMaster(m) ? '' : `레벨 ${MASTER_LEVEL}부터 승급할 수 있습니다` },
             [icon('coin'), ` ${goldNum(costM)} 승급`], [icon('coin'), ` ${goldNum(costM)} 내고 ${mc.name} — 한 번 더 누르기`],
             () => { Game.promoteMaster(m.id, mc.key); openPromote(m.id); }, 'danger');
-          const c = card({ ...baseLook, adv: p.key, master: mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
+          const c = card({ ...baseLook, adv: p.portraitJob || p.key, master: mc.portraitJob || mc.key }, mc.name, mc.skill, skillText(mc), mc.bonus, foot, m.master === mc.key, mc.p && { ...mc.p, desc: `${mc.p.desc} (+ ${p.p.name})` });
           if ((m.adv && !mine) || (m.master && m.master !== mc.key)) c.classList.add('locked');
           return c;
         }))));
