@@ -459,7 +459,9 @@ Object.assign(Game, {
         const w=castle?86:52;
         add('hill',defender?188:132-w,castle?80:y,w,castle?90:34);
       }
-      return {version:2,region,zones,boss,defender,castle};
+      // 출격할 때 저장해 이전 전투의 재생과 분리한다.
+      const breachMorale=castle && !done.includes('engineers') && typeof Morale!=='undefined' && Morale.on() ? {gain:18,loss:24} : null;
+      return {version:2,region,zones,boss,defender,castle,...(breachMorale?{breachMorale}:{})};
     }
     if ((siege || region === 'holy' || region === 'desert') && region !== 'mountain' && !done.includes('engineers'))
       add('wall', 154, 107, 12, 36);
@@ -484,6 +486,7 @@ Object.assign(Game, {
       if(roles.length) info.push(f.short+' 주력 병종 · '+roles.join('·'));
       const engines=this.siegeEngines(c);
       if(engines.length) info.push((site.defender?'아군':'적군')+' 투석기 · 고지 우선 광역 포격'+(engines.includes('ram')?' / 공성전차 · 두 번 충돌 시 성벽과 성문 제거'+(site.defender?' · 증원군 호위 (전사 최대 2명, 치유사 최대 1명, 원거리 엄호)':''):''));
+      if(p.breachMorale) info.push(`성벽 돌파 시 기본 사기 변화 · 공격군 +${p.breachMorale.gain}, 수비군 −${p.breachMorale.loss}`);
       if(site.vanguard && !this.tbHeroOf?.(c)) info.push('적 공성군 · '+(site.vanguard===2?'장수와 용사':'장수')+' 참전');
     }
     return [...info,...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');
@@ -492,7 +495,7 @@ Object.assign(Game, {
     const region = PROVINCES[c.province]?.terrain;
     const site=this.armyProfile(c.operation?.base||c);
     const wall=c.operation?.stage==='engineers' ||!site || site.tier>=3 || region==='mountain';
-    return { ...(wall?{engineers: ['공병 투입',site?.castle?'성벽 돌파 · 성문 감속 제거':'암벽 철거']}:{}),
+    return { ...(wall?{engineers: ['공병 투입',site?.castle?'성벽 사전 철거 · 성문 감속 제거 (전투 중 돌파 사기 변화 없음)':'암벽 철거']}:{}),
       heights: ['고지 점령','적 고지를 없애고 아군 진영에 고지 확보'],
       ...(region === 'forest' ? { logging:['벌목','양쪽 수풀 제거'] } : {}),
       ...(['swamp','coast'].includes(region) ? { dam:['제방 건설','늪 제거'] } : {}) };

@@ -1,35 +1,45 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
 // Keep the same campaign generation order as engines, including the four earlier provinces.
-function capitalPair(G,ctx,party,card,escort){
+const pairedMode=mode=>mode?.startsWith('escort') || mode?.startsWith('breach');
+function capitalPair(G,ctx,party,card,mode){
+ const paired=pairedMode(mode),shock=mode.startsWith('breach');
  const selected=party.slice(0,3).map((u,j)=>({...u,deployment:['center','left','right'][j]}));
  const muster=()=>G.muster(card,selected);
  const original=G.siegeEngines;
  let plain;
- if(!escort) {
+ if(!paired) {
   try {G.siegeEngines=()=>[];plain=muster();} finally {G.siegeEngines=original;}
  }
  const armed=muster();
- if(escort){
+ if(paired){
   assert.equal(armed.ramEscort,1);
   plain={...armed};
-  delete plain.ramEscort;
+  if(shock){
+   assert.ok(armed.mr && armed.ground.breachMorale);
+   plain.ground={...armed.ground};
+   delete plain.ground.breachMorale;
+  } else delete plain.ramEscort;
  }
  const roster=spec=>spec.groups.flatMap(g=>g.units);
  const slots=roster(armed).flatMap((u,i)=>u.engine?[i]:[]);
  assert.equal(slots.length,2);
  assert.equal(armed.seed,plain.seed);
- assert.equal(JSON.stringify(armed.ground),JSON.stringify(plain.ground));
+ assert.equal(JSON.stringify(shock?{...armed.ground,breachMorale:undefined}:armed.ground),JSON.stringify(plain.ground));
  const fixed=spec=>JSON.stringify(roster(spec).filter((_,i)=>!slots.includes(i)));
  assert.equal(fixed(plain),fixed(armed));
  const a=ctx.Battle.run(plain),b=ctx.Battle.run(armed);
  const event=label=>b.frontLog.find(e=>e.text.includes(label))?.t;
  const breach=event('성벽 돌파');
+ if(shock){
+  assert.equal(breach,a.frontLog.find(e=>e.text.includes('성벽 돌파'))?.t);
+  if(!breach) assert.equal(a.hash,b.hash);
+ }
  const ram=roster(armed).findIndex(u=>u.engine==='ram');
  const cat=roster(armed).findIndex(u=>u.engine==='catapult');
  const dealt=rec=>slots.reduce((s,i)=>s+rec.units[i][3],0);
@@ -61,7 +71,7 @@ function summarizeCapital(samples){
  const open=samples.filter(r=>r.breach);
  const gain=count(r=>!r.before&&r.after),loss=count(r=>r.before&&!r.after);
  console.log(JSON.stringify({n:samples.length,before:count(r=>r.before),after:count(r=>r.after),
-  oldBreach:count(r=>r.oldBreach),oldContact:count(r=>r.oldContact),gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
+  oldBreach:count(r=>r.oldBreach),oldContact:count(r=>r.oldContact),gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,previousOpenWins:open.filter(r=>r.before).length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
   noBreachDown:count(r=>!r.breach&&r.ramDown),breachSec:mean('breach',open),
   duration:mean('duration'),catDamage:mean('catDamage'),engines:mean('engines'),normal:mean('normal'),heal:mean('heal')}));
 }
@@ -80,10 +90,10 @@ function comparePlaces(G,ctx,party,mode) {
   assert.ok(recon?.operation.base.campaign.champ && (mode==='field'||mode==='engines'||recon.campaign.lead));
   assert.equal(recon.campaign.capital,p==='valen');
   const card=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
-  if(mode==='capital'||mode==='prepared'||mode.startsWith('escort')){
+  if(mode==='capital'||mode==='prepared'||pairedMode(mode)){
    if(p!=='valen')continue;
    if(mode.endsWith('prepared'))card.operation.cleared=card.operation.tried=['recon','supplies','reserves'];
-   return [capitalPair(G,ctx,party,card,mode.startsWith('escort'))];
+   return [capitalPair(G,ctx,party,card,mode)];
   }
   if(mode==='fort'||mode==='field'||mode==='engines'){
    if(!G.armySite(p).castle)continue;
@@ -101,6 +111,11 @@ function comparePlaces(G,ctx,party,mode) {
     if(mode==='field' && label==='siege'){
      assert.equal(spec.ramEscort,1);
      check('siege-unescorted',{...spec,ramEscort:0});
+    }
+    if(mode==='field'){
+     const ground={...spec.ground};
+     delete ground.breachMorale;
+     check(label+'-steady',{...spec,ground});
     }
     check(label,spec);
     if(control)check(label+'-open',{...spec,ground:{...spec.ground,castle:false,
@@ -272,7 +287,7 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared'].includes(places));
  if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
@@ -283,7 +298,7 @@ if(!isMainThread){
    if(samples.length%(n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;
    assert.equal(new Set(samples.map(s=>s.i)).size,n);
-   if(places==='capital'||places==='prepared'||places?.startsWith('escort')){
+   if(places==='capital'||places==='prepared'||pairedMode(places)){
     const pairs=samples.sort((a,b)=>a.i-b.i).map(s=>s.rows[0]);
     for(const [i,row] of pairs.slice(0,54).entries())if(row.before!==row.after)
      console.log({seed:i+1,after:row.after,centralDown:row.centralDown,breach:row.breach});

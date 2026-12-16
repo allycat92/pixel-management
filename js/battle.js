@@ -2642,7 +2642,13 @@ const Battle = (() => {
           p.walls=p.walls.filter(z=>!z.fort);
           for(const unit of st.units) unit.atGate=false;
           st.escort=null;
-          frontEvent(st,{side:u.side,name:u.named},'성벽 돌파',true);
+          let text='성벽 돌파';
+          if(st.mor && p.breachMorale) {
+            const gain=Morale.change(st,u.side,p.breachMorale.gain,'breach');
+            const loss=Morale.change(st,p.defender,-p.breachMorale.loss,'wallLost');
+            text+=` · 사기 공격군 +${gain}, 수비군 ${loss}`;
+          }
+          frontEvent(st,{side:u.side,name:u.named},text,true);
         } else frontEvent(st,{side:u.side,name:u.named},'성문 충돌',true);
       }
       return true;
