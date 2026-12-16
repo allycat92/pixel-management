@@ -274,6 +274,11 @@ Object.assign(Game, {
         if(u.boss) g.name='왕묘의 수호자 · '+g.name;
       }
     }
+    const armySize = this.armySize(c);
+    if (armySize) {
+      this.musterArmies(c,groups,armySize,sc,foeSeed);
+      groups.sort((a,b)=>a.side-b.side);
+    }
     // 예상·실전·재생 모두 같은 적 편성을 쓴다. 지휘관과 이름 있는 적은 증원 저지로 사라지지 않는다.
     if (c.operation?.stage === 'assault') {
       const done = c.operation.cleared;
@@ -294,6 +299,7 @@ Object.assign(Game, {
     }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
+      ...(armySize ? {armySize} : {}),
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
@@ -302,7 +308,34 @@ Object.assign(Game, {
     if (ground) spec.ground = ground;
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
   },
-  // 전투 기록에는 지역명과 함께 실제 사각형을 저장한다. 좌표는 유닛의 발 기준.
+  armySize(c) {
+    if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||
+        c.cultQuest || c.boss || !FACTIONS[c.target] || !FACTIONS[c.issuer] ||
+        this.isCalamity(c.target) || this.isCalamity(c.issuer)) return 0;
+    if (c.operation) return c.operation.stage==='assault' ? 50 : 0;
+    if (c.campaign) return 50;
+    return ['siege','warDefense'].includes(c.type) ? 30 : 0;
+  },
+  // 길드와 기존 원군을 보존하고 부족한 인원만 세력군으로 채운다.
+  musterArmies(c, groups, size, sc, seed) {
+    for (const side of [0,1]) {
+      const f=side ? c.target : c.issuer, F=FACTIONS[f];
+      const army=groups.filter(g=>g.side===side);
+      let left=size-army.reduce((n,g)=>n+g.units.length,0);
+      const count=Math.ceil(left/5);
+      for (let i=0;i<count;i++) {
+        const n=Math.ceil(left/(count-i)), base=Stats.mix(seed,side,i,357)%100;
+        const units=Array.from({length:n},(_,j)=>{
+          const look=factionSoldierLook(f,base+j), rank=j?'minion':'leader';
+          return {look,cls:look.cls,rank,st:Stats.generic(look.cls,sc.lv,rank,sc.k)};
+        });
+        groups.push({side,kind:side?'foe':'support',color:F.color,
+          name:F.short+' '+F.unitName+' '+(army.length+i+1)+'대',units});
+        left-=n;
+      }
+    }
+  },
+  // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
   groundPlan(c) {
     if (!this.yearTurns || !this.battleMode()) return null;
     const region = PROVINCES[c.province]?.terrain;

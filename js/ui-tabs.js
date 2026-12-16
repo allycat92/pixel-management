@@ -696,7 +696,7 @@
         c.enemy ? el('span', { class: 'small muted', text: `· ${c.enemy}` }) : null),
       el('div', { class: 'quest-info' },
         c.sponsored ? el('div', { class: 'muted' }, icon('coin'), ' 후원 · 보상 없음')
-          : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${goldNum(c.reward)}`, c.war ? el('span', { class: 'chip war', text: '전쟁' }) : null),
+          : el('div', { class: c.war ? 'war-gold' : '' }, icon('coin'), ` 보상 ${goldNum(c.reward)}`, c.war ? el('span', { class: 'chip war', text: Game.armySize(c) ? '대회전 · '+armyLabel(c) : '전쟁' }) : null),
         el('div', {}, icon('star'), ` 명성 +${c.rep}`),
         // 예상 전황(압도~무모)은 보이지 않는다 (주인 12-03 「압도~무모 판단 그거 빼자」): 난이도 ★ 와 권장 인원을 보고 용병단 전력은 플레이어가 판단한다
         Game.battleMode() ? dispatchNote(c, free.length, manualOnly) : el('div', { text: `권장 전투력 ${Game.effectiveReq(c)}` }),
@@ -1139,6 +1139,10 @@
   const pickSessions = new WeakSet();
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
+  function armyLabel(c) {
+    const n=Game.armySize(c);
+    return n+' 대 '+(c.operation?.cleared.includes('reserves')?'최대 '+n+' · 적 증원 차단':n);
+  }
   function openDispatch(c) {
     const s = Game.state;
     if (!pickSessions.has(s)) { lastPick.clear(); pickSessions.add(s); }
@@ -1380,7 +1384,9 @@
     if (!sel.size) { const only = comps.filter((co) => !lockedOf(co)); if (only.length === 1) sel.set(only[0].id, only[0].own ? defaultMembers(only[0]) : true); }
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
-      el('h2', { text: c.title }), rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),
+      el('h2', { text: c.title }),
+      Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  파견한 용병단 외의 인원은 세력군이 채웁니다.'}) : null,
+      rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
       el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),

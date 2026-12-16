@@ -22,6 +22,8 @@ const Battle = (() => {
   // 깊이(세로)로 10만 떨어지면 몸의 2/3가 겹쳐 한 덩어리로 보이므로, 같은 편은 깊이로 넉넉히 벌리고 엇갈려 선다.
   const SEP_X = 18, SEP_Y = 18;      // 같은 편끼리 최소 간격 (가로·깊이)
   const SEP_FOE_X = 13, SEP_FOE_Y = 16; // 맞붙은 적과의 최소 간격 (근접 사거리보다 짧아야 한다)
+  const spacingX = (g,same) => g.dense ? (same ? 10 : 9) : same ? SEP_X : SEP_FOE_X;
+  const spacingY = (g,same) => g.dense ? 9 : same ? SEP_Y : SEP_FOE_Y;
   const BODY = 6;                    // 근접 공격이 닿는 거리에 더하는 몸 폭
   const DEPTH = 0.6;                 // 근접 거리에서 깊이(세로) 차이를 덜 센다: 비스듬히 위·아래에서 붙어도 닿는다
   // 근접 교전 자리: 목표 앞(정면)과 비스듬히 위·아래, 큰 적은 뒤쪽 위·아래까지. [가로(공격자 쪽으로), 깊이]
@@ -706,7 +708,9 @@ const Battle = (() => {
     const units = [];
     const gs = groups.map((g, gi) => ({ ...g, id: gi, side: g.side, units: [], routed: false, captain: null, flipped: false, downs: 0, revives: 0, heir: null, routMul: 1 }));
     const bySide = [gs.filter((g) => g.side === 0), gs.filter((g) => g.side === 1)];
+    const armySize = real?.armySize || 0;
     bySide.forEach((list, side) => {
+      let baseIndex=0;
       list.forEach((g, i) => {
         // 부대는 한 줄로 위아래에 늘어선다 (진영당 최대 3개). 가운데 부대는 조금 뒤에 서서 겹쳐 보이지 않게 한다.
         // 4개 부대(최종 결전 사천왕의 토벌대, paceRule 4)는 2×2: 앞 열 둘(cx 122) · 뒤 열 둘(cx 44) — 띠 넷은 겹친다 (조사 §3-②). 3개 이하는 지금 그대로
@@ -723,6 +727,19 @@ const Battle = (() => {
         };
         const kits = groups[g.id].units.map((ud, k) => skillsOfUd(ud, k === 0));
         const slots = formation(kits);
+        // 대회전은 진영별 5열로 전개한다. 부대 안에서 근접병이 앞선다.
+        if (armySize) {
+          const rows=armySize/5, step=(BOTTOM-TOP)/rows;
+          const order=kits.map(([b],k)=>({k,back:b.tgt==='hurt'?2:b.shot?1:0})).sort((a,b)=>a.back-b.back);
+          order.forEach(({k},j)=>{
+            const n=baseIndex+j;
+            const lane=(Math.floor(n/5)+Math.floor(rows/2))%rows;
+            const x=113-23*(n%5), y=TOP+step*(lane+0.5);
+            slots[k]=[x-(side===0?cx:W-cx),y-cy];
+          });
+          baseIndex+=kits.length;
+          g.dense=true;
+        }
         g.units = groups[g.id].units.map((ud, k) => {
           const captain = k === 0;
           const base = ud.mon ? { ...MONSTER_STATS } : { ...(CLASS_STATS[ud.cls] || CLASS_STATS.warrior) };
@@ -761,6 +778,7 @@ const Battle = (() => {
     });
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
+    if (armySize) st.armySize=armySize;
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     fieldCommand(st);
@@ -812,7 +830,7 @@ const Battle = (() => {
     for (const o of live) {
       if (o.x <= p.x - 29 || o.x >= p.x + 29 || o.y <= p.y - 24 || o.y >= p.y + 24 || o === u || o === t || !o.alive || o.moving) continue;
       const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
-      const mx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, my = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const mx = spacingX(u.g,same) + big * 0.75, my = spacingY(u.g,same) + big * 0.5;
       const dx = (o.x - p.x) / mx, dy = (o.y - p.y) / my;
       if (dx * dx + dy * dy < 0.64) return true;
     }
@@ -853,7 +871,7 @@ const Battle = (() => {
       if (u.sq && o.side === u.side && !o.moving) continue;   // 비집고 지나가는 중 (SQUEEZE): 서 있는 아군은 돌아가지 않는다
       if (o.moving && (o.vx || 0) * dx + (o.vy || 0) * dy > 0.7 * u.speed * DT) continue;  // 같은 쪽으로 비슷하게 가는 몸은 따라간다
       const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
-      const MX = (same ? SEP_X : SEP_FOE_X) + big * 0.75, MY = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const MX = spacingX(u.g,same) + big * 0.75, MY = spacingY(u.g,same) + big * 0.5;
       const rx = (o.x - u.x) / MX, ry = (o.y - u.y) / MY;
       if (rx > STEER_LOOK || rx < -STEER_LOOK || ry > STEER_LOOK || ry < -STEER_LOOK) continue;
       let nx = dx / MX, ny = dy / MY; const nl = len2(nx, ny) || 1; nx /= nl; ny /= nl;
@@ -954,7 +972,7 @@ const Battle = (() => {
     for (const o of live) {
       if (o === u || o.x <= px - 36 || o.x >= px + 36 || o.y <= py - 30 || o.y >= py + 30) continue;
       const same = o.side === u.side, big = sizeOf(u) + sizeOf(o);
-      const sx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, sy = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const sx = spacingX(u.g,same) + big * 0.75, sy = spacingY(u.g,same) + big * 0.5;
       const ox = o.x - u.x, oy = o.y - u.y;
       if (ox * mx + oy * my <= 0) continue;   // 뒤나 옆에 선 몸은 상관없다
       const nx = (o.x - px) / sx, ny = (o.y - py) / sy;
@@ -976,7 +994,7 @@ const Battle = (() => {
       if (o === u || !o.alive || o.fled || o.x <= px - 36 || o.x >= px + 36 || o.y <= py - 30 || o.y >= py + 30) continue;
       const same = o.side === u.side;
       if (same && o.g.routed) continue;
-      const big = sizeOf(u) + sizeOf(o), sx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, sy = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+      const big = sizeOf(u) + sizeOf(o), sx = spacingX(u.g,same) + big * 0.75, sy = spacingY(u.g,same) + big * 0.5;
       const nx = (o.x - px) / sx, ny = (o.y - py) / sy, nd = sqrt(nx * nx + ny * ny);
       if (nd >= 1 || nd < 1e-6) continue;
       const om = o.x !== o.ox || o.y !== o.oy || o.moving;   // 이번 틱에 (또는 지난 틱에) 제 발로 움직인 몸은 반씩 비킨다
@@ -993,7 +1011,7 @@ const Battle = (() => {
     for (const o of live) {
       if (o.x <= u.x - 28 || o.x >= u.x + 28 || o.y <= u.y - 24 || o.y >= u.y + 24) continue;
       if (o === u || !o.alive || o.moving || o.side !== u.side) continue;
-      const big = sizeOf(u) + sizeOf(o), mx = SEP_X + big * 0.75, my = SEP_Y + big * 0.5;
+      const big = sizeOf(u) + sizeOf(o), mx = spacingX(u.g,true) + big * 0.75, my = spacingY(u.g,true) + big * 0.5;
       const dx = (o.x - u.x) / mx, dy = (o.y - u.y) / my;
       if (dx * dx + dy * dy < 0.6) return true;
     }
@@ -2717,7 +2735,7 @@ const Battle = (() => {
         const same = a.side === b.side;
         if (!b.alive || a.fled || b.fled || (same && (a.g.routed || b.g.routed))) continue;
         const big = sizeOf(a) + sizeOf(b);
-        const mx = (same ? SEP_X : SEP_FOE_X) + big * 0.75, my = (same ? SEP_Y : SEP_FOE_Y) + big * 0.5;
+        const mx = spacingX(a.g,same) + big * 0.75, my = spacingY(a.g,same) + big * 0.5;
         const ddx = (b.x - a.x) || (j % 2 ? 0.01 : -0.01), ddy = b.y - a.y;
         if (abs(ddx) >= mx || abs(ddy) >= my) continue;
         const nx = ddx / mx, ny = ddy / my;

@@ -152,6 +152,7 @@ const BattleSym = (() => {
     return c;
   }
   function radiusOf(u) {
+    if (u.g?.dense) return u.leader ? 10 : u.captain ? 8 : 6.5;
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
     return u.captain ? 10.5 : u.recruit ? 8 : 9.5;
@@ -971,6 +972,7 @@ const BattleSym = (() => {
         return u.face > 0 ? 0 : Math.PI;
       };
       live.forEach((u) => {
+        if (st.armySize && !u.captain) return;
         const v = vel.get(u), x = sx(u.x), y = sy(u.y), r = R(u) + 4;
         const spd = v ? Math.hypot(v[0] * PSX, v[1] * PSY) / DT : 0;   // 화면 px/초
         const routed = u.g.routed, kiting = u.run != null;
@@ -1002,7 +1004,7 @@ const BattleSym = (() => {
         const k = clamp(u.hp / u.maxHp, 0, 1), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
         c.beginPath(); c.arc(x, y, hr, 0, Math.PI * 2); c.stroke();
-        if (k > 0) { c.strokeStyle = hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
+        if (k > 0) { c.strokeStyle = st.armySize ? SIDE[u.side].main : hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
         // 몸. 상징물(직업·고유 직업·적)이 있으면 어두운 몸 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(그림 없음) 부대 색 + 역할 기호
         const em = emblemOf(u);
         const eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
@@ -1194,6 +1196,7 @@ const BattleSym = (() => {
       });
       groupInfo.forEach((A) => {
         const g = A.g;
+        if (st.armySize && !g.player && !g.rivalGuild && !g.landmark && !g.tbHero) return;
         let nm = shortName.get(g.id) || fullName(g);
         // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
         if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
@@ -1295,10 +1298,11 @@ const BattleSym = (() => {
       tags = tags.filter((L) => clock - L.t0 < L.dur);
       // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
       const shown = tags.filter((L) => !(L.ban && bans.includes(L.ban)));
+      if (st.armySize) shown.sort((a,b)=>Number(!!a.u.g.player)-Number(!!b.u.g.player));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
       // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (기본 시간의 80%) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
       // 넓은 화면에는 판 아래 기술 이름 줄이 없다: 다섯째부터는 가장 먼저 뜬 이름표가 일찍 지는 것이다 (이미 떠 있던 것 — 새 기술 이름은 늘 보인다)
-      const tagCap = big > 1 ? 3 : 4;
+      const tagCap = st.armySize ? 3 : big > 1 ? 3 : 4;
       const keep = new Set([...shown.filter((L) => L.major).slice(-tagCap), ...shown.filter((L) => !L.major).reverse()].slice(0, tagCap));
       const crowd = [...keep].filter((L) => !L.ban).sort((p, q) => q.t0 - p.t0).slice(2);   // 가장 최근 둘을 뺀 나머지
       // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
@@ -1311,7 +1315,9 @@ const BattleSym = (() => {
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
         c.font = `bold ${size}px ${FONT}`;
-        const display = L.who ? L.who+' · '+L.text : L.text;
+        const display = st.armySize && !u.g.player && !u.named
+          ? (u.side ? '적군' : '아군')+' · '+L.text
+          : L.who ? L.who+' · '+L.text : L.text;
         const w = c.measureText(display).width + 10, h = size + 6;
         const cx = clamp(x, w / 2 + 4, CW - w / 2 - 4);
         // 자리 후보: 위로 몇 칸 → 아래로 몇 칸 → 양옆. 겹침이 없는 첫 자리, 없으면 가장 덜 겹치는 자리 (Q38: 위가 막히면 제자리로 돌아와 부대 이름을 가렸다)
