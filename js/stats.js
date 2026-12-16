@@ -409,6 +409,8 @@ const Stats = (() => {
     const r = raw(m), p = parts(m, ctx);
     let mul = p.trait * p.morale * p.fatigue * p.bond * p.lead * p.apt;
     if (KN.COND_EXP !== 1) mul = Math.pow(mul, KN.COND_EXP);
+    p.harmony = Game.guildHarmony(m);
+    mul *= p.harmony;
     // 범용 특성(유닛 개성화 v2)의 체력·공격·방어 배율 — 새 특성이 없는 대원은 모두 1
     const fx = Game.hasFx(m)
       ? { hp: Game.traitFx(m, 'hp'), atk: Game.traitFx(m, 'atk'), def: Game.traitFx(m, 'def') } : null;

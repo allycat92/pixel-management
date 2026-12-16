@@ -319,7 +319,20 @@ const UI = (() => {
   // 단원 얼굴: 일반 단원은 그림 틀을 바꿔 칠한 초상(G63), 없으면(대장·영웅·그림 전) 코드 도트
   // 검토용 시안은 ?portraits=shadow 에서만 보인다. 고유 초상과 원본 그림은 유지한다.
   const shadowPreview = typeof location !== 'undefined' && new URLSearchParams(location.search).get('portraits') === 'shadow';
+  // 그림 한 줄에 두 세력, 각 세력은 상급과 최상급 순서다.
+  const eliteFaces = ['crown','north','cities','church','elves','clans','jarls','marsh','corsairs','khan'];
   function shadowPortrait(look, cls) {
+    if (look?.elite && look.adv && !look.legacy && !look.cap && !look.hcls) {
+      const index = eliteFaces.indexOf(look.elite);
+      if (index >= 0) {
+        const node = el('span', {class:cls+' merc-art shadow-portrait elite-art','aria-hidden':'true'});
+        const cell = 2 * index + Number(!!look.master);
+        node.style.backgroundImage = 'url("art/concepts/shadow-roster/elites.png")';
+        node.style.backgroundSize = '400% 500%';
+        node.style.backgroundPosition = (cell % 4 * 100 / 3) + '% ' + (Math.floor(cell / 4) * 25) + '%';
+        return node;
+      }
+    }
     if (!shadowPreview || !Number.isInteger(look?.uniform) || look.cap || look.hcls) return null;
     if (look.legacy) {
       const index = LEGACY_JOBS.indexOf(look.legacy);
@@ -408,7 +421,7 @@ const UI = (() => {
     return img;
   }
   function artPortrait(artId, look, cls = 'portrait', scale = 3) {
-    const img = BIG_STANDEE ? null : Art.img(artId, cls + ' art-portrait');
+    const img = BIG_STANDEE || look?.elite ? null : Art.img(artId, cls + ' art-portrait');
     if (!img) return bigFace(look, cls, scale);
     return veteranPortrait(img, artId.split('/').pop(), Game.portraitStage(look));
   }
@@ -700,7 +713,7 @@ const UI = (() => {
       el('span', { class: 'bs-title', text: '전투' }),
       num(bm ? '전투 체력' : '체력', sh.hp), num('공격', sh.atk), num('방어', sh.def),
       el('span', { class: `chip cond-chip ${sh.mul > 1.001 ? 'good' : sh.mul < 0.999 ? 'bad' : ''}`,
-        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 의욕 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
+        title: `컨디션 = 특성·직업 ×${p.trait.toFixed(2)} · 의욕 ×${p.morale.toFixed(2)} · 피로 ×${p.fatigue.toFixed(2)} · 길드 화합 ×${p.harmony.toFixed(2)}`, text: `컨디션 ×${sh.mul.toFixed(2)}` }));
   }
 
   function equipRow(m) {
@@ -1007,7 +1020,7 @@ const UI = (() => {
     const peers = Game.state.mercs.filter(x => x !== m).sort((a, b) => Game.rel(m, b) - Game.rel(m, a));
     return el('details', { class: 'career-book bond-book' },
       el('summary', { text: '단원 관계 및 면담 · 맹우 ' + peers.filter(x => Game.rel(m, x) >= 60).length + '명' }),
-      el('p', { class: 'small muted', text: '같은 부대에 여러 세력의 정예를 배치하면 출신 세력이 하나 늘 때마다 정예 전력이 5%씩 감소하고, 서로 다른 세력 정예끼리 귀환 시 친밀도가 5씩 감소합니다. 함께 출격하면 전우(30 이상) 한 명당 전력 +8%로 최대 두 명까지 적용됩니다. 맹우(60 이상)가 있으면 추가 +4%를 한 번 받습니다. 불화(−20 이하)는 한 명마다 전력이 10%씩 감소합니다.' }),
+      el('p', { class: 'small muted', text: '예비 인원까지 포함해 정예 출신 세력이 하나 늘 때마다 길드 전원의 전력이 5%씩 감소하고, 서로 다른 세력 정예끼리 매년 친밀도가 5씩 감소합니다. 함께 출격하면 전우(30 이상) 한 명당 전력 +8%로 최대 두 명까지 적용됩니다. 맹우(60 이상)가 있으면 추가 +4%를 한 번 받습니다. 불화(−20 이하)는 한 명마다 전력이 10%씩 감소합니다.' }),
       el('p', { class: 'small', text: '길드 전체에서 매년 한 쌍만 면담할 수 있습니다. 비용은 20금입니다.' }),
       ...peers.map(x => {
         const score = Game.rel(m, x), block = Game.talkBlock(m, x);

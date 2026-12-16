@@ -1356,10 +1356,9 @@ Object.assign(Game, {
       for (let j = i + 1; j < survivors.length; j++) {
         const a = survivors[i], b = survivors[j];
         const before = this.rel(a, b);
-        // 출격한 부대 안에서만 출신이 다른 정예끼리 충돌한다. 전사한 동료도 출격 당시에는 함께 있었다.
-        const friction = a.elite && b.elite && a.elite !== b.elite && a.companyId != null && a.companyId === b.companyId
-          ? this.eliteFriction(allMembers.filter(m=>m.companyId === a.companyId)).loss : 0;
-        const d = friction ? -friction : this.traitsClash(a, b) ? -6 : (outcome === 'great' ? 8 : won ? 5 : 3) * (a.companyId === b.companyId ? 1 : 0.5);
+        // 다른 세력 정예끼리의 관계는 예비 인원까지 포함해 연말에 한 번 정산한다.
+        if (this.yearTurns && a.elite && b.elite && a.elite !== b.elite) continue;
+        const d = this.traitsClash(a, b) ? -6 : (outcome === 'great' ? 8 : won ? 5 : 3) * (a.companyId === b.companyId ? 1 : 0.5);
         this.addRel(a, b, d);
         if (before < FRIEND_REL && this.rel(a, b) >= FRIEND_REL) {
           if (!this.yearTurns) {

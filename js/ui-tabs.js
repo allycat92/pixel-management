@@ -1316,11 +1316,9 @@
       memberBox.replaceChildren(...[...sel.entries()].filter(([, v]) => v !== true).map(([id, set]) => {
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
-        const mix = Game.eliteFriction(Game.availableMembers(co).filter(m=>set.has(m.id)));
         return el('div', { class: 'member-pick' },
           battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null,c.raidSize) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
-          mix.count > 1 ? el('div',{class:'small warn',text:`정예 ${mix.count}세력 혼성 · 정예 전력 −${mix.power}% · 귀환 시 다른 세력 정예끼리 친밀도 −${mix.loss}`}) : null,
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
             'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? (Game.hasAideKit(m) ? '부관 ' : '대리 부관 ') : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
@@ -1329,6 +1327,9 @@
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
           }, chipFace(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
       }));
+      const friction = Game.eliteFriction();
+      if (friction.power && memberBox.childElementCount) memberBox.prepend(el('div',{class:'small warn',
+        text:`예비 포함 정예 ${friction.count}세력 · 길드 전원 전력 −${friction.power}% · 다른 세력 정예끼리 매년 친밀도 −${friction.loss}`}));
       if (keep && document.activeElement !== active) focusKey(keep);
 
       const us = units();
@@ -2229,7 +2230,9 @@
       // (P2) 스카우팅 판: 자격을 얻었지만 아직 소문을 못 찾은 영웅 수 (이름은 숨김 — 보고서가 찾으면 금테 줄)
       s.scoutRule && Game.heroWaiting().length ? el('span', { class: 'small warn', text: `특별 용병 ${Game.heroWaiting().length}명의 소문을 쫓는 중 — 보고서마다 나올 수 있고, 늦어도 ${Game.heroPityDays()}일 뒤엔 주간 목록에 옵니다.` }) : null));
     const grid = el('div', { class: 'grid' });
-    root.append(el('p',{class:'small muted',text:`세력 정예는 평판 ${ELITE_AT}부터 상급, ${ELITE_MASTER_AT}부터 최상급이 지원합니다. 세력별 최대 ${ELITE_LIMIT}명입니다. 같은 부대에 다른 세력 정예가 섞이면 세력 하나가 늘 때마다 정예 전력 −5%, 귀환 시 다른 세력 정예끼리 친밀도 −5.`}));
+    root.append(el('p',{class:'small muted',text:`세력 정예는 평판 ${ELITE_AT}부터 상급, ${ELITE_MASTER_AT}부터 최상급이 지원합니다. 세력별 최대 ${ELITE_LIMIT}명입니다. 예비 인원도 포함해 두 번째 세력부터 세력 하나당 길드 전원 전력 −5%, 다른 세력 정예끼리 매년 친밀도 −5.`}));
+    const mix = Game.eliteFriction();
+    if (mix.power) root.append(el('p',{class:'small warn',text:`정예 ${mix.count}세력 · 길드 전원 전력 −${mix.power}% · 다른 세력 정예끼리 매년 친밀도 −${mix.loss}`}));
     s.recruits.forEach((m) => {
       const cost = Game.hireCost(m);
       const noBed = full && !Game.isCaptain(m);
@@ -2243,6 +2246,11 @@
         : h
         ? el('p', { class: 'small desc hero-desc' }, `특별 용병 · ${TRAITS[m.trait].name}: ${describeTrait(m.trait, Game.battleMode())}`, h.faction ? el('span', { class: 'muted' }, ` · 연고: ${FACTIONS[h.faction].name}`) : null)
         : null;
+      if (m.elite && !stale) {
+        const after = Game.eliteFriction(m);
+        if (after.power > mix.power) desc.append(el('strong',{class:'warn',
+          text:` · 영입 시 길드 전원 전력 −${after.power}% · 다른 세력 정예끼리 매년 친밀도 −${after.loss}`}));
+      }
       if (desc) card.insertBefore(desc, card.querySelector('.stats'));
       grid.append(card);
     });

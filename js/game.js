@@ -668,6 +668,7 @@ const Game = {
   restoreUnitFaces(s) {
     for (const m of [...s.mercs, ...s.recruits]) {
       if (this.isOrdinaryUnit(m)) this.assignUnitFace(m.name, m.look, m.id, true);
+      if (m.elite && ADV_CLASSES[m.adv]?.faction === m.elite) m.look.elite = m.elite;
     }
     for (const p of s.scout?.list || []) this.assignUnitFace(p.name, p.look, p.seed, true);
   },
@@ -1606,7 +1607,7 @@ const Game = {
   applyPromotion(m, key) {
     const opt = ADV_CLASSES[key];
     m.adv = key;
-    m.look = { ...m.look, adv: opt.portraitJob || key };
+    m.look = { ...m.look, adv: opt.portraitJob || key, ...(opt.faction ? {elite:opt.faction} : {}) };
     Object.entries(opt.bonus).forEach(([k, v]) => { m[k] += v; });
   },
   applyMaster(m, key) {
@@ -1673,10 +1674,23 @@ const Game = {
     if (this.yearTurns && value >= 60) return '맹우';
     return value >= FRIEND_REL ? '전우' : '동료';
   },
-  eliteFriction(party) {
-    const factions = new Set(party.filter(x=>x.elite).map(x=>x.elite));
+  eliteFriction(candidate = null) {
+    const factions = new Set(this.state.mercs.filter(m=>m.elite).map(m=>m.elite));
+    if (candidate?.elite) factions.add(candidate.elite);
     const extra = this.yearTurns ? Math.max(0, factions.size - 1) : 0;
     return { count:factions.size, power:5*extra, loss:5*extra };
+  },
+  guildHarmony(m) {
+    if (!this.yearTurns || !this.state?.mercs.includes(m)) return 1;
+    return 1 - this.eliteFriction().power / 100;
+  },
+  settleEliteFriction() {
+    const {loss} = this.eliteFriction();
+    if (!loss) return;
+    const elites = this.state.mercs.filter(m=>m.elite);
+    for (let i=0; i<elites.length; i++) for (let j=i+1; j<elites.length; j++) {
+      if (elites[i].elite !== elites[j].elite) this.addRel(elites[i], elites[j], -loss);
+    }
   },
   partyBond(m, party) {
     let friends = 0, rivals = 0, trusted = false;
@@ -1687,7 +1701,7 @@ const Game = {
       if (v <= RIVAL_REL) rivals++;
       if (this.yearTurns && v >= 60) trusted = true;
     }
-    return (1 + 0.08 * Math.min(friends, 2) + (trusted ? 0.04 : 0)) * Math.pow(0.9, rivals) * (m.elite ? 1 - this.eliteFriction(party).power / 100 : 1);
+    return (1 + 0.08 * Math.min(friends, 2) + (trusted ? 0.04 : 0)) * Math.pow(0.9, rivals);
   },
   talkBlock(a, b) {
     const s = this.state;
@@ -1937,7 +1951,7 @@ const Game = {
     });
     p *= 1 + bonus;
     // 컨디션
-    p *= this.moraleState(m).mul * this.fatigueState(m).mul;
+    p *= this.moraleState(m).mul * this.fatigueState(m).mul * this.guildHarmony(m);
     if (party) {
       p *= this.partyBond(m, party);
       if (party.some((x) => x.trait === 'commander')) p *= 1.08;
@@ -2547,6 +2561,7 @@ const Game = {
     this.weeklyCompanies();
     if (!this.yearTurns || s.day % 7 === 1) this.refreshRecruits();
     const applicants = s.scoutRule ? this.scoutWeekly() : 0;   // 스카우팅 판: 이번 주 본거지 지원자
+    if (this.yearTurns) this.settleEliteFriction();
     this.weeklyElites();   // 세력 파견은 매 정산마다 평판과 남은 정원을 확인한다.
     this.refreshShop();
     if ((this.yearTurns ? s.day : Math.floor(s.day / 7)) % 2 === 0) this.refreshMarket();

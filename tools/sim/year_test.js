@@ -93,23 +93,44 @@ const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).
   assert.equal(G.className(G.state.mercs.find(m=>m.id===a.id)),G.className(a));
 }
 {
-  const {G,s,co}=start();
+  const {G,s,co,stats}=start();
+  s.facilities.dorm=3;
   const [a,b,c,d]=['crown','north','elves','crown'].map(f=>G.makeElite(f));
-  assert.equal(G.partyBond(a,[a,d]),1);
-  assert.equal(G.partyBond(a,[a,b,d]),0.95);
-  assert.equal(G.partyBond(a,[a,b,c]),0.90);
-  assert.equal(G.partyBond(G.leader(co),[a,b,c]),1);
-  for(const m of G.availableMembers(co)) if(!G.isCaptain(m)) G.assign(m.id,null);
-  for(const m of [a,b,c]){
-    G.enlist(m);
-    G.assign(m.id,co.id,m===a?'aide':'member');
-    assert.equal(m.companyId,co.id);
-  }
+  const ordinary=G.availableMembers(co).find(m=>!G.isCaptain(m)), leader=G.leader(co);
+  const before=stats.sheet(ordinary), basePower=G.power(leader);
+  G.enlist(a); G.enlist(d);
+  assert.equal(G.eliteFriction(b).power,5);
+  assert.equal(G.eliteFriction(d).power,0);
+  assert.equal(G.guildHarmony(leader),1);
+  G.enlist(b);
+  assert.equal(G.guildHarmony(ordinary),0.95);
+  G.enlist(c);
+  assert.equal(G.guildHarmony(leader),0.90);
+  assert.equal(G.guildHarmony(a),0.90);
+  assert.equal(G.guildHarmony(G.makeUnit('mage')),1);
+  assert.equal(stats.sheet(ordinary).parts.harmony,0.90);
+  assert.ok(stats.sheet(ordinary).hp < before.hp);
+  assert.ok(Math.abs(G.power(leader)-basePower*0.9)<=1);
+  G.assign(a.id,co.id,'aide');
+  G.assign(ordinary.id,null);
+  G.assign(b.id,co.id,'member');
+  assert.equal(b.companyId,co.id);
+  assert.equal(c.companyId,null);
   const card=G.makeContract({type:'hunt',province:'wheat',issuer:'locals',level:1});
   s.contracts.unshift(card);
   assert.ok(G.dispatch(card.id,units(G,co)));
+  assert.equal(G.rel(a,b),0);
+  for(const m of [a,b,c])s.factions[m.elite].standing=70;
+  G.nextDay();
   assert.equal(G.rel(a,b),-10);
   assert.equal(G.rel(c,b),-10);
+  assert.equal(G.rel(d,a),0);
+  G.removeMerc(c,'test');
+  assert.equal(G.guildHarmony(leader),0.95);
+  G.removeMerc(b,'test');
+  assert.equal(G.guildHarmony(leader),1);
+  assert.ok(G.save() && G.load());
+  assert.equal(G.state.mercs.find(m=>m.id===a.id).look.elite,'crown');
 }
 
 
@@ -1059,6 +1080,14 @@ for (const mode of ['battle','roll']) {
     for(const v of [60,90]){
       s.factions[f].standing=v;
       const m=G.makeElite(f);
+      const job=G.currentClass(m);
+      const [basic,extra]=vm.runInContext('[('+(v===90?'MASTER_CLASSES':'ADV_CLASSES')+'["'+job.portraitJob+'"]).b,MEMBER_ACTIVE["'+job.portraitJob+'"]]',ctx);
+      const rate=vm.runInContext('skillRate',ctx);
+      assert.ok(rate(job.b)>=1.149*rate(basic),job.name);
+      assert.equal(m.look.elite,f);
+      const skill=G.kitOf(m).sk.at(-1);
+      if(f==='crown') assert.ok(skill.buff.def>=0.22 && skill.cd<=11);
+      else assert.ok(rate(skill)>=1.19*rate(extra),job.name);
       check(m,2);
       const aide=G.aideKitOf(m);
       assert.equal(aide.length,3);
