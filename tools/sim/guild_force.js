@@ -1,18 +1,25 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
 // Keep the same campaign generation order as engines, including the four earlier provinces.
-function capitalPair(G,ctx,party,card){
+function capitalPair(G,ctx,party,card,escort){
  const selected=party.slice(0,3).map((u,j)=>({...u,deployment:['center','left','right'][j]}));
  const muster=()=>G.muster(card,selected);
  const original=G.siegeEngines;
  let plain;
- try {G.siegeEngines=()=>[];plain=muster();} finally {G.siegeEngines=original;}
+ if(!escort) {
+  try {G.siegeEngines=()=>[];plain=muster();} finally {G.siegeEngines=original;}
+ }
  const armed=muster();
+ if(escort){
+  assert.equal(armed.ramEscort,1);
+  plain={...armed};
+  delete plain.ramEscort;
+ }
  const roster=spec=>spec.groups.flatMap(g=>g.units);
  const slots=roster(armed).flatMap((u,i)=>u.engine?[i]:[]);
  assert.equal(slots.length,2);
@@ -26,7 +33,8 @@ function capitalPair(G,ctx,party,card){
  const ram=roster(armed).findIndex(u=>u.engine==='ram');
  const cat=roster(armed).findIndex(u=>u.engine==='catapult');
  const dealt=rec=>slots.reduce((s,i)=>s+rec.units[i][3],0);
- return {before:a.winner===0,after:b.winner===0,breach,contact:event('성문 충돌'),
+ return {oldBreach:a.frontLog.some(e=>e.text.includes('성벽 돌파')),oldContact:a.frontLog.some(e=>e.text.includes('성문 충돌')),
+  before:a.winner===0,after:b.winner===0,breach,contact:event('성문 충돌'),
   ramDown:b.units[ram][0]===1,catDamage:b.units[cat][3],normal:dealt(a),engines:dealt(b),
   centralDown:[a,b].map(rec=>rec.units[0][2]/20),
   heal:slots.reduce((s,i)=>s+a.units[i][6],0),duration:b.t};
@@ -53,7 +61,7 @@ function summarizeCapital(samples){
  const open=samples.filter(r=>r.breach);
  const gain=count(r=>!r.before&&r.after),loss=count(r=>r.before&&!r.after);
  console.log(JSON.stringify({n:samples.length,before:count(r=>r.before),after:count(r=>r.after),
-  gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
+  oldBreach:count(r=>r.oldBreach),oldContact:count(r=>r.oldContact),gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
   noBreachDown:count(r=>!r.breach&&r.ramDown),breachSec:mean('breach',open),
   duration:mean('duration'),catDamage:mean('catDamage'),engines:mean('engines'),normal:mean('normal'),heal:mean('heal')}));
 }
@@ -72,10 +80,10 @@ function comparePlaces(G,ctx,party,mode) {
   assert.ok(recon?.operation.base.campaign.champ && (mode==='field'||mode==='engines'||recon.campaign.lead));
   assert.equal(recon.campaign.capital,p==='valen');
   const card=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
-  if(mode==='capital'||mode==='prepared'){
+  if(mode==='capital'||mode==='prepared'||mode.startsWith('escort')){
    if(p!=='valen')continue;
-   if(mode==='prepared')card.operation.cleared=card.operation.tried=['recon','supplies','reserves'];
-   return [capitalPair(G,ctx,party,card)];
+   if(mode.endsWith('prepared'))card.operation.cleared=card.operation.tried=['recon','supplies','reserves'];
+   return [capitalPair(G,ctx,party,card,mode.startsWith('escort'))];
   }
   if(mode==='fort'||mode==='field'||mode==='engines'){
    if(!G.armySite(p).castle)continue;
@@ -89,6 +97,10 @@ function comparePlaces(G,ctx,party,mode) {
      const rec=ctx.Battle.run(battle);
      const breach=Number(rec.frontLog.some(e=>e.text.includes('성벽 돌파')));
      rows.push({p,count,tag,won:Number(rec.winner===0),breach});
+    }
+    if(mode==='field' && label==='siege'){
+     assert.equal(spec.ramEscort,1);
+     check('siege-unescorted',{...spec,ramEscort:0});
     }
     check(label,spec);
     if(control)check(label+'-open',{...spec,ground:{...spec.ground,castle:false,
@@ -260,7 +272,7 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines','capital','prepared'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared'].includes(places));
  if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
@@ -271,7 +283,7 @@ if(!isMainThread){
    if(samples.length%(n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;
    assert.equal(new Set(samples.map(s=>s.i)).size,n);
-   if(places==='capital'||places==='prepared'){
+   if(places==='capital'||places==='prepared'||places?.startsWith('escort')){
     const pairs=samples.sort((a,b)=>a.i-b.i).map(s=>s.rows[0]);
     for(const [i,row] of pairs.slice(0,54).entries())if(row.before!==row.after)
      console.log({seed:i+1,after:row.after,centralDown:row.centralDown,breach:row.breach});
@@ -281,7 +293,7 @@ if(!isMainThread){
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
-     if(places==='engines'){console.log([row.p,row.tag,row.count,sum('won'),sum('breach')].join(','));continue;}
+     if(places==='engines'||places==='field'){console.log([row.p,row.tag,row.count,sum('won'),sum('breach')].join(','));continue;}
      if(places!=='places'){console.log([row.p,row.tag,row.count,sum('won')].join(','));continue;}
      console.log([row.p,row.count,row.stars,row.lv,sum('core')/n,Math.round(sum('hp')/n),sum('won')].join(','));
      continue;

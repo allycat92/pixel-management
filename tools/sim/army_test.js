@@ -201,6 +201,26 @@ for(const key of ['small','big']){
   const ram=st.units.find(u=>u.engine==='ram');
   const cat=st.units.find(u=>u.engine==='catapult');
   const gate=st.ground.zones.find(z=>z.kind==='gate');
+  if(side===0){
+   assert.equal(spec.ramEscort,1);
+   assert.equal(st.escort.ram,ram);
+   assert.ok(st.escort.guards.length>0 && st.escort.guards.length<=2);
+   for(const u of st.units.filter(u=>u.escortOffset!=null))
+    assert.ok(u.g.kind==='support' && !u.captain && !u.engine && (u.healer||u.cls==='warrior'));
+   const legacy=JSON.parse(saved);
+   delete legacy.ramEscort;
+   assert.ok(!B.begin(legacy).escort);
+   const lost=B.begin(spec);
+   lost.escort.ram.alive=false;
+   B.step(lost);
+   assert.ok(!lost.escort);
+   const routed=B.begin(spec);
+   routed.escort.ram.g.routed=true;
+   B.step(routed);
+   assert.ok(!routed.escort);
+  } else {
+   assert.ok(!spec.ramEscort && !st.escort);
+  }
   ram.x=gate.x+gate.w/2;ram.y=125;
   for(const u of st.units) if(!u.engine) u.stunUntil=10;
   for(let i=0;i<24;i++) B.step(st);
@@ -208,6 +228,7 @@ for(const key of ['small','big']){
   assert.ok(st.frontLog.some(e=>e.text.includes('고지 포격')));
   for(let i=0;i<20;i++) B.step(st);
   assert.ok(cat.dealt>0 && st.volley.hit);
+  assert.ok(!st.escort);
   assert.ok(!st.ground.zones.some(z=>z.fort||z.kind==='gate'));
   assert.equal(st.ground.walls.length,0);
   assert.equal(st.frontLog.filter(e=>e.text.includes('성벽 돌파')).length,1);
@@ -215,6 +236,7 @@ for(const key of ['small','big']){
   assert.equal(B.run(spec).hash,B.run(JSON.parse(saved)).hash);
  }
  const cleared=G.muster({...assault(['engineers']),province:'nfort'},party);
+ assert.ok(!cleared.ramEscort);
  assert.equal(engines(cleared).length,1);
  assert.equal(engines(cleared)[0].engine,'catapult');
  assert.equal(count(cleared,0),50);

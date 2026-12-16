@@ -324,6 +324,8 @@ Object.assign(Game, {
     if (this.yearTurns && bm && s.ledger) this.guildFormation(c,groups);
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
+    if (armySize && groups.some(g=>g.kind==='support' && g.units.some(u=>u.engine==='ram')))
+      spec.ramEscort=1;
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
   },
   // 지역 단계와 별개로 수도·성곽·도시의 실제 위치를 우선한다.
@@ -481,7 +483,7 @@ Object.assign(Game, {
       const roles=[...new Set(f.soldier?.classes)].map(k=>CLASSES[k]?.name).filter(Boolean);
       if(roles.length) info.push(f.short+' 주력 병종 · '+roles.join('·'));
       const engines=this.siegeEngines(c);
-      if(engines.length) info.push((site.defender?'아군':'적군')+' 투석기 · 고지 우선 광역 포격'+(engines.includes('ram')?' / 공성전차 · 두 번 충돌 시 성벽과 성문 제거':''));
+      if(engines.length) info.push((site.defender?'아군':'적군')+' 투석기 · 고지 우선 광역 포격'+(engines.includes('ram')?' / 공성전차 · 두 번 충돌 시 성벽과 성문 제거'+(site.defender?' · 증원군 호위 (전사 최대 2명, 치유사 최대 1명, 원거리 엄호)':''):''));
       if(site.vanguard && !this.tbHeroOf?.(c)) info.push('적 공성군 · '+(site.vanguard===2?'장수와 용사':'장수')+' 참전');
     }
     return [...info,...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');

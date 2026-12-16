@@ -782,6 +782,7 @@ const Battle = (() => {
     if (armySize && real.frontVersion===1) deployFronts(st);
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
+    if(real?.ramEscort===1) assignEscort(st);
     fieldCommand(st);
     passiveStart(st);
     ultStart(st);
@@ -1972,13 +1973,14 @@ const Battle = (() => {
   // o: DOT_HIT (지속 피해 — 숫자를 띄우지 않는다), NO_GUARD (대신 맞은 몫 — 다시 넘기지 않는다), DOT_GUARD (지속 피해의 대신 맞은 몫 — 둘 다)
   function damage(st, target, dmg, crit, src, o) {
     if (!target.alive) return 0;
-    if (st.pp) {
+    if (st.pp || st.escort?.ram===target) {
       // 표식(받는 피해 +) → 대신 맞기(가장 가까운 보호자가 share 만큼, 35% 상한) → 받는 피해 − → 보호막
       const vu = target.buffs.length ? buffSum(target, 'vuln', st.t) : 0;
       if (vu) dmg *= 1 + vu;
-      const gb = !(o && o.noGuard) && target.guardBy;
+      const escort = target.engine==='ram' && escortGuard(st,target);
+      const gb = !(o && o.noGuard) && (escort || target.guardBy);
       if (gb && gb.alive && !gb.fled && gb !== target) {
-        const part = dmg * min(0.35, gb.pv.guard.share);
+        const part = dmg * (escort ? 0.35 : min(0.35, gb.pv.guard.share));
         dmg -= part;
         damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
@@ -2585,6 +2587,41 @@ const Battle = (() => {
     st.events.push(e);
     st.frontLog.push(e);
   }
+  // 전차가 있는 새 출격만 적용한다. 기존 지원병의 직업·능력치와 전선 소속은 그대로 둔다.
+  function assignEscort(st) {
+    const ram=st.units.find(u=>u.engine==='ram' && u.g.kind==='support' && u.side===0);
+    if(!ram || !st.ground?.zones.some(z=>z.kind==='gate')) return;
+    const pool=st.units.filter(u=>u.side===ram.side && u.g.kind==='support' && !u.engine &&
+      !u.captain && !u.named && !u.g.waiting).sort((a,b)=>dist(a,ram)-dist(b,ram));
+    const guards=pool.filter(u=>u.cls==='warrior').slice(0,2).sort((a,b)=>a.y-b.y);
+    const medic=pool.find(u=>u.healer);
+    guards.forEach((u,i)=>{u.escortOffset=i?11:-11;});
+    if(medic) medic.escortOffset=0;
+    st.escort={ram,guards,medic};
+  }
+  function escortAction(st,u,live,speed) {
+    const {ram}=st.escort, basic=u.skills[0];
+    if(basic.left<=0) {
+      let t=pickTarget(st,u,basic,live);
+      // 위급한 아군을 살리는 것이 전차의 가벼운 손상보다 우선이다.
+      if(u.healer && (!t || ram.hp/ram.maxHp<t.hp/t.maxHp+0.12) &&
+          ram.hp<ram.maxHp*0.9 && dist(u,ram)<=basic.range && !barrier(st,u,ram)) t=ram;
+      if(t) { u.face=t.x>=u.x?1:-1; useSkill(st,u,basic,t,live); return; }
+    }
+    if(u.hold>st.t || (u.healer && dist(u,ram)<basic.range*0.7 && !barrier(st,u,ram))) return;
+    const x=ram.x+(u.healer?-23:10),y=clamp(ram.y+u.escortOffset,TOP+2,BOTTOM-2);
+    const dx=x-u.x,dy=y-u.y,d=len2(dx,dy);
+    if(d<=2) return;
+    const path=routeVector(st,u,{x,y}) || [dx/d,dy/d];
+    const v=min(d,speed*DT);
+    u.x+=v*path[0]; u.y+=v*path[1]; u.face=dx>=0?1:-1;
+    u.moving=true; u.wantStep=v;
+  }
+  function escortGuard(st,ram) {
+    if(st.escort?.ram!==ram || !ram.alive || ram.g.routed) return null;
+    return st.escort.guards.find(u=>u.alive && !u.fled && !u.g.routed && u.side===ram.side &&
+      !(u.stunUntil>st.t) && dist(u,ram)<=20 && !barrier(st,u,ram));
+  }
   // 성벽 충돌과 포격은 전투 상태에만 기록한다. 저장한 최초 편성은 건드리지 않는다.
   function siegeAction(st,u,live,speed) {
     const p=st.ground;
@@ -2604,6 +2641,7 @@ const Battle = (() => {
           p.zones=p.zones.filter(z=>!z.fort && z.kind!=='gate');
           p.walls=p.walls.filter(z=>!z.fort);
           for(const unit of st.units) unit.atGate=false;
+          st.escort=null;
           frontEvent(st,{side:u.side,name:u.named},'성벽 돌파',true);
         } else frontEvent(st,{side:u.side,name:u.named},'성문 충돌',true);
       }
@@ -2738,6 +2776,10 @@ const Battle = (() => {
       }
     });
     if (st.fronts && !st.over) advanceFronts(st);
+    if(st.escort) {
+      const {ram}=st.escort;
+      if(!ram.alive || ram.fled || ram.g.routed || ram.side!==0) st.escort=null;
+    }
     const live = units.filter((u) => u.alive && !u.fled);
     if (st.pp && !st.over && st.tick % PT === 0) passiveTick(st, live);
     for (const u of live) {
@@ -2767,6 +2809,9 @@ const Battle = (() => {
       }
       if (st.over || u.stunUntil > st.t) { endRun(st, u); continue; }
       if (u.engine && siegeAction(st,u,live,SPD)) continue;
+      if(st.escort && u.escortOffset!=null && u.side===st.escort.ram.side && !(u.tauntUntil>st.t)) {
+        escortAction(st,u,live,SPD); continue;
+      }
       // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];
       if (special && special.left <= 0 && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
@@ -2804,11 +2849,14 @@ const Battle = (() => {
           const cur = u.target && u.target.alive && !u.target.fled && u.target.side !== u.side && !u.target.g.routed && !(u.target.stealthUntil > st.t) ? u.target : null;
           const pref = u.pv && u.pv.prefer;
           const firing = hasShot(st, u, basic, live);
+          const cover=u.g.kind==='support' && basic.shot && st.escort?.ram;
           for (const e of live) {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
             if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || shotBlock(st,u,e,basic))) continue;
             const d = (u.alert && shotBlock(st,u,e,basic) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
               - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
+              - (cover && dist(e,cover)<=24 && dist(e,u)<=rangeOf(u,basic)+sizeOf(e) &&
+                 !shotBlock(st,u,e,basic) ? (e.target===cover?80:45) : 0)
               - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
@@ -2905,7 +2953,13 @@ const Battle = (() => {
         const nd = sqrt(nd2);
         const ux = nx / nd, uy = ny / nd;
         let pa, pb;
-        if (a.dashed !== b.dashed) {
+        // 지원병만 전차 진로를 양보한다. 직속·외부 부대와 적은 기존 충돌 규칙을 쓴다.
+        if (same && st.escort && (a===st.escort.ram || b===st.escort.ram) &&
+            a.g.kind==='support' && b.g.kind==='support' && !a.dashed && !b.dashed &&
+            !((a===st.escort.ram?b:a).stunUntil>st.t)) {
+          pa=a===st.escort.ram?0:1-nd;
+          pb=b===st.escort.ram?0:1-nd;
+        } else if (a.dashed !== b.dashed) {
           pa = a.dashed ? 1 - nd : 0; pb = b.dashed ? 1 - nd : 0;
         } else if (a.own !== b.own) {
           // 서 있는 아군 곁은 걷는 쪽이 조금 겹쳐 지나가도 된다 (몸 사이를 빠져나가는 정도): 그보다 깊을 때만 걷는 쪽을 물린다
