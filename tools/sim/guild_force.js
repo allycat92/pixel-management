@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|fort-levels] [pressure]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|fort-levels|siege-levels] [pressure|scan|targets JSON] [siege seed offset]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -196,7 +196,12 @@ function comparePlaces(G,ctx,party,mode) {
  }
  return rows;
 }
-function run(seed,stage,script,places=false){
+function run(seed,stage,script,places=false,siteKey=null){
+ const survey=places==='siege-levels';
+ if(survey && !siteKey){
+  const list=stage===4?['nfort','inquisition','burning','rockfort']:['skad','valen','silverwood','royal','blackwater','sanctum','redsand','port','khanate','redsail'];
+  return list.filter(k=>!workerData.targets||workerData.targets[k]).flatMap(k=>run(seed,stage,script,places,k));
+ }
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),
   localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
  script.runInContext(ctx);
@@ -210,8 +215,8 @@ function run(seed,stage,script,places=false){
  s.facilities.barracks=stage-1;
  s.facilities.dorm=Math.min(rank,ctx.FACILITIES.dorm.max);
  assert.equal(G.maxCompanies(),stage);
- const level=G.parLevel();
- assert.equal(level,[6,8,11,20,36][stage-1]);
+ assert.equal(G.parLevel(),[6,8,11,20,36][stage-1]);
+ const level=survey && stage===5 ? 28 : G.parLevel();
  const [issuer,target]=seed%2?['crown','north']:['north','crown'];
  const province=regions[stage-1],stars=[5,6,7,8,10][stage-1],war=G.campaignLevel(province);
  const small=G.makeContract({province,issuer,target,type:'siege',level:stars});
@@ -260,11 +265,12 @@ function run(seed,stage,script,places=false){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
- if(places==='war-elites'||places==='elite-roster'||places==='fort-levels'){
+ if(survey||places==='war-elites'||places==='elite-roster'||places==='fort-levels'){
   const factions=G.aliveFactions(), index=(seed-1)%factions.length;
-  const target=factions[index], issuer=factions[(index+1+Math.floor((seed-1)/factions.length)%(factions.length-1))%factions.length];
   const lands=vm.runInContext('PROVINCES',ctx);
-  const province=['frostpass','manaspring','verna','nfort',Object.keys(lands).find(p=>lands[p].capital && lands[p].owner===target)][stage-1];
+  const target=survey && stage===5 ? lands[siteKey].owner : factions[index];
+  const issuer=factions[(factions.indexOf(target)+1+(survey && stage===5 ? seed-1 : Math.floor((seed-1)/factions.length))%(factions.length-1))%factions.length];
+  const province=siteKey||['frostpass','manaspring','verna','nfort',Object.keys(lands).find(p=>lands[p].capital && lands[p].owner===target)][stage-1];
   const site=G.armySite(province), stars=site.stars;
   // Fix the front, but use live campaign generation and rank-dependent deployment rules.
   const war={a:issuer,b:target};
@@ -276,7 +282,7 @@ function run(seed,stage,script,places=false){
   const recon=s.contracts.find(c=>c.operation?.stage==='recon');
   assert.ok(recon?.operation.base.campaign.champ);
   const rows=[];
-  if(places==='fort-levels'){
+  if(survey||places==='fort-levels'){
    // Preserve the contract order, equipment and seeds of the stage 4 war-elites comparison.
    G.makeContract({province,issuer,target,type:'siege',level:stars});
    const operation=cleared=>G.siegeCard(recon.operation.base,'assault',cleared,cleared);
@@ -285,10 +291,12 @@ function run(seed,stage,script,places=false){
     const troops=party.slice(0,n).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
     assert.ok(n<=G.dispatchSlots(card));
     const spec=G.muster(card,troops);
-    assert.equal(spec.site.name,'요새');
+    assert.equal(spec.site.tier,stage);
+    assert.equal(spec.ground.region,lands[province].terrain);
     return Number(ctx.Battle.run(spec).winner===0);
    }
-   for(const lv of [20,24,28,32,36]){
+   const levels=stage===4?[20,24,28,32,36]:[28,32,36,40,44,48,52,56,58];
+   for(const lv of levels){
     for(const t of party.slice(0,3))for(const m of G.availableMembers(G.company(t.companyId))){
      const goal=lv+(G.isCaptain(m)?2:G.isAide(m,G.company(t.companyId))?1:0);
      while(m.level<goal){
@@ -304,7 +312,10 @@ function run(seed,stage,script,places=false){
      }
      assert.equal(m.level,goal);
     }
-    for(const n of [2,3])rows.push({lv,n,rush:trial(rush,n),prepared:trial(prepared,n)});
+    for(const n of [2,3]){
+     if(survey && workerData.targets && !workerData.targets[province][n]?.includes(lv))continue;
+     rows.push({province,lv,n,rush:survey&&!workerData.targets?0:trial(rush,n),prepared:trial(prepared,n)});
+    }
    }
    return rows;
   }
@@ -535,7 +546,7 @@ if(!isMainThread){
  const {first,step,n,min,max}=workerData;
  for(let i=first;i<=n;i+=step){
   const rows=[];
-  for(let j=min;j<=max;j++)rows.push(...run(i,j,script,workerData.places));
+  for(let j=min;j<=max;j++)rows.push(...run(i+workerData.offset,j,script,workerData.places));
   parentPort.postMessage({i,rows});
  }
 }else{
@@ -544,13 +555,17 @@ if(!isMainThread){
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6],pressure=process.argv[7]==='pressure';
  if(pressure)assert.equal(places,'raid-mix');
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster','fort-levels'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster','fort-levels','siege-levels'].includes(places));
  if(places==='patterns'||places==='raid-lines'||isOrderTrial(places))assert.ok(min>=3&&max<=4);
+ else if(places==='siege-levels')assert.ok(min>=4&&max<=5);
  else if(places==='fort-levels')assert.ok(min===4&&max===4);
  else if(places && places!=='raids' && places!=='actives' && places!=='war-elites')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
+ const targets=places==='siege-levels' && process.argv[7] && process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
+ const offset=places==='siege-levels'?Number(process.argv[8]||0):0;
+ assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    samples.push(sample);
@@ -577,9 +592,17 @@ if(!isMainThread){
     for(const [key,totals] of [...groups].sort()) console.log([key,...totals].join(','));
     return;
    }
+   if(places==='siege-levels' && targets){
+    const expected=Object.values(targets).flatMap(groups=>Object.values(groups)).flat().length;
+    assert.ok(expected>0 && samples.every(s=>s.rows.length===expected),'Unknown battlefield, party count or level');
+   }
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
+     if(places==='siege-levels'){
+      console.log([row.province,row.lv,row.n,targets?sum('rush'):'-',sum('prepared')].join(','));
+      continue;
+     }
      if(places==='fort-levels'){
       console.log([row.lv,row.n,sum('rush'),sum('prepared')].join(','));
       continue;

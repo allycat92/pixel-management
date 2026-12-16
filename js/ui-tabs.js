@@ -631,11 +631,18 @@
     if (!c.operation) return ground ? el('div', { class: 'small muted', text: ground }) : null;
     const works = Game.battleMode() ? Game.siegeWorks(c) : {};
     const { stage, tried, cleared, base } = c.operation;
-    const rating = Game.fortAssaultRating(base);
-    const slots = Game.dispatchSlots(base);
-    const guidance = slots === 1 ? '지원 참전 · 1부대만 출격 가능'
-      : '보급 차단·증원 저지 후 권장 · ' + (slots >= 3 ? 'Lv.24 이상 3부대 또는 ' : '') + 'Lv.28 이상 2부대 (부대당 5명)'
-        + (slots >= 3 && base.size > 10 && Stats.KN.GREAT_HEADS ? ` · 대성공은 ${base.size}명 이상 필요` : '');
+    const recommendation = Game.siegeRecommendation(base);
+    const guidance = recommendation && (() => {
+      const {kind, rating, slots, two, three} = recommendation;
+      const title = kind + ' 최종 결전 ★' + rating;
+      if (slots === 1) return title + ' · 지원 참전 · 1부대만 출격 가능';
+      const options = [];
+      if (slots >= 3 && three) options.push('Lv.' + three + ' 이상 3부대');
+      if (two) options.push('Lv.' + two + ' 이상 2부대');
+      if (!options.length) return title + ' · 2부대는 추가 작전 권장';
+      const required = slots >= 3 && base.size > 10 && Stats.KN.GREAT_HEADS ? ` · 대성공은 ${base.size}명 이상 필요` : '';
+      return title + ' · 보급 차단·증원 저지 성공 후 권장 · ' + options.join(' 또는 ') + ' (부대당 5명, 일반 단원 기준)' + required;
+    })();
     const steps = [['recon', '정찰'], ['supplies', '보급 차단'], ['reserves', '증원 저지'], ...Object.entries(works).map(([k,v]) => [k,v[0]]), ['assault', '결전']];
     const note = {
       recon: '즉시 귀환 · 정찰에 성공하면 결전과 선택 작전이 열립니다. 실패하면 공략을 중단합니다.',
@@ -644,7 +651,7 @@
       assault: '1년 · 지금 결전에 나서면 남은 작전을 포기합니다. 준비가 부족하면 큰 전력 우위가 필요합니다.'
     };
     return el('div', { class: 'operation-brief small' },
-      rating ? el('div', {class:'warn', text:`요새 최종 결전 ★${rating} · ${guidance}`}) : null,
+      guidance ? el('div', {class:'warn', text:guidance}) : null,
       el('div', { class: 'chips' }, steps.map(([k, label]) => {
         const done = cleared.includes(k), used = tried.includes(k);
         return el('span', { class: 'chip ' + (done ? 'good' : used ? 'bad' : stage === k ? 'warn' : 'muted'),

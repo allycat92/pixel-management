@@ -20,7 +20,9 @@ const count=(spec,side)=>spec.groups.filter(g=>g.side===side).reduce((n,g)=>n+g.
 // The fort rating guides recruitment without scaling the garrison or side missions.
 {
  const {G,s,party}=start(51);
- for(const p of ['nfort','inquisition','burning','rockfort','verna','valen','frost']){
+ const capitals=['skad','valen','silverwood','royal','blackwater','sanctum','redsand','port','khanate','redsail'];
+ for(const p of ['nfort','inquisition','burning','rockfort','verna','frost',...capitals]){
+  const capital=capitals.includes(p);
   const cp={id:s.nextId++,attacker:'crown',defender:'north',slots:3,champ:true,lead:true};
   const level=G.campaignLevel(p,cp);
   const recon=G.campaignCard(cp,p,'attack','crown','north',level);
@@ -30,6 +32,16 @@ const count=(spec,side)=>spec.groups.filter(g=>g.side===side).reduce((n,g)=>n+g.
   assert.equal(G.siegeCard(base,'supplies').level,level-1);
   assert.equal(G.campaignCard(cp,p,'defend','north','crown',level).level,level);
   assert.equal(G.fortAssaultRating(base),fort?10:null);
+  const rec=G.siegeRecommendation(base);
+  if(fort||capital){
+   assert.equal(rec.kind,fort?'요새':'수도');
+   assert.equal(rec.rating,10);
+   assert.equal(rec.slots,3);
+   assert.ok(rec.three>=20 && rec.three<=58);
+   assert.ok(rec.two===null || (rec.two>=rec.three && rec.two<=58));
+   assert.equal(G.siegeRecommendation({...base,campaign:{...base.campaign,side:'defend'}}),null);
+   assert.equal(G.siegeRecommendation({...base,campaign:{...base.campaign,slots:1,lead:false}}).slots,1);
+  }else assert.equal(rec,null);
   const done=['recon','supplies','reserves'];
   const assault=G.siegeCard(base,'assault',done,done);
   assert.equal(assault.level,fort?10:level);

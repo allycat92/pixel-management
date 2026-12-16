@@ -1,6 +1,24 @@
 // 의뢰: 생성, 파견, 판정, 세력 영향, 대규모 결전, 특별 용병 이야기, 보스
 'use strict';
 
+// 보급 차단·증원 저지 성공 후 일반 단원 기준 레벨. docs/reviews/siege_levels.md 참조.
+const SIEGE_LEVELS = {
+  nfort: { two: 28, three: 24 },
+  inquisition: { two: 32, three: 24 },
+  burning: { two: 28, three: 24 },
+  rockfort: { two: 32, three: 24 },
+  skad: { two: 56, three: 44 },
+  valen: { two: 56, three: 44 },
+  silverwood: { two: null, three: 48 },
+  royal: { two: null, three: 48 },
+  blackwater: { two: 52, three: 40 },
+  sanctum: { two: null, three: 52 },
+  redsand: { two: 52, three: 40 },
+  port: { two: null, three: 48 },
+  khanate: { two: 56, three: 44 },
+  redsail: { two: 56, three: 44 },
+};
+
 // 지방 등급별 의뢰 난이도 범위
 const TIER_LEVELS = [[1, 3], [2, 5], [3, 6], [4, 8], [5, 9], [7, 10]];
 const LATE_MAX_LEVEL = 14;
@@ -681,6 +699,15 @@ Object.assign(Game, {
     const missing = Math.max(0, contract.size - this.unitsHeadcount(units));
     c -= missing * 0.06;
     return clamp(c, 0.03, 0.97);
+  },
+
+  siegeRecommendation(base) {
+    const levels = SIEGE_LEVELS[base?.province];
+    if (!levels || !this.yearTurns || !this.battleMode() || base.campaign?.side !== 'attack' ||
+        base.enemy || base.cultQuest || base.final) return null;
+    const fortRating = this.fortAssaultRating(base);
+    return { ...levels, kind: fortRating ? '요새' : '수도',
+      rating: fortRating ?? base.level, slots: this.dispatchSlots(base) };
   },
 
   // 요새 결전의 권장 난도만 올린다. 원본은 정찰·선택 작전과 병력 편성에 그대로 사용한다.
