@@ -1,0 +1,143 @@
+'use strict';
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage]
+const assert=require('node:assert/strict'),vm=require('node:vm');
+const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
+const {makeScript,mulberry}=require('./bot.js');
+const plans=['spread','center','reserve','focus'];
+const regions=['frostpass','skad','nfort','frost','icethrone'];
+function run(seed,stage,script){
+ const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),
+  localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
+ script.runInContext(ctx);
+ const G=ctx.Game,rng=mulberry(33441+seed);
+ G.yearTurns=true;G.newGame('battle');
+ const s=G.state,caps=ctx.STARTER_CAPTAINS;
+ G.chooseStarter(caps[(seed-1)%caps.length]);
+ const rank=stage+1;
+ const {rep,name}=vm.runInContext('RANKS',ctx)[rank];
+ s.rep=rep;s.gateRank=rank;
+ s.facilities.barracks=stage-1;
+ s.facilities.dorm=Math.min(rank,ctx.FACILITIES.dorm.max);
+ assert.equal(G.maxCompanies(),stage);
+ const level=G.parLevel();
+ assert.equal(level,[6,8,11,20,36][stage-1]);
+ const [issuer,target]=seed%2?['crown','north']:['north','crown'];
+ const province=regions[stage-1],stars=[5,6,7,8,10][stage-1],war=G.campaignLevel(province);
+ const small=G.makeContract({province,issuer,target,type:'siege',level:stars});
+ const cp={id:s.nextId++,attacker:target,defender:issuer,slots:war>=7?3:2};
+ const defense=G.campaignCard(cp,province,'defense',issuer,target,war);
+ const recon=G.campaignCard({...cp,id:s.nextId++,attacker:issuer,defender:target},province,'attack',issuer,target,war);
+ const assault=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
+ const heroes=Object.keys(s.heroAt).filter(k=>s.heroAt[k]<=rank).sort((a,b)=>s.heroAt[a]-s.heroAt[b]);
+ const weapon=vm.runInContext('CLASS_WEAPON',ctx);
+ const party=[],tier=G.shopMaxTier()-1;
+ for(let i=0;i<stage;i++){
+  const co=i?G.createCompany(true):G.ownCompanies()[0];
+  function add(m,slot){G.enlist(m);G.assign(m.id,co.id,slot);assert.equal(m.companyId,co.id);}
+  if(i){
+   add(G.makeCaptain(caps[(seed-1+i*2)%caps.length],1,rng));
+   for(const cls of ['warrior','cleric','archer'])add(G.makeUnit(cls,1,rng,{gv:60}),'member');
+  }
+  const hero=heroes[i];
+  const aide=hero?G.makeHero(hero,rng):G.makeUnit('mage',1,rng,{gv:60});
+  add(aide,'aide');
+  if(hero)s.heroes[hero].hired=true;
+  else {aide.quests=5;assert.ok(G.advanceOfficer(aide.id));}
+  assert.ok(G.isAide(aide,co)&&G.hasAideKit(aide));
+  const list=G.availableMembers(co);
+  assert.equal(list.length,5);
+  for(const m of list){
+   const goal=Math.max(m.level,level+(G.isCaptain(m)?2:m===aide?1:0));
+   while(m.level<goal){
+    if(G.atCap(m)){
+     if(m.hero){
+      assert.ok(s.heroes[m.hero].ch<G.heroStoryLength(m));
+      s.heroes[m.hero].ch++;continue;
+     }
+     const opts=m.adv?ctx.MASTERS[m.adv]:ctx.PROMOTIONS[m.cls];
+     const key=opts[(seed+i)%opts.length].key;
+     if(m.adv)G.applyMaster(m,key);else G.applyPromotion(m,key);
+    }
+    assert.ok(!G.atCap(m));G.levelUp(m,true,rng);
+   }
+   assert.equal(m.level,goal);
+   for(const base of [weapon[m.cls],['mage','cleric'].includes(m.cls)?'robe':'leather']){
+    const item=G.makeItem(base,tier,rng);m.equip[item.slot]=item;
+   }
+  }
+  co.cohesion=30+stage*10;
+  party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
+ }
+ assert.ok(G.bedsUsed()<=G.capacity());
+ const original=G.muster,needle='const OWN_MAX = c.kings ? KINGS_SLOTS : MAX_GROUPS;';
+ assert.ok(original.toString().includes(needle));
+ const muster=vm.runInContext('({'+original.toString().replace(needle,'const OWN_MAX = 5;')+'}).muster',ctx);
+ const result=[];
+ for(const [type,card] of Object.entries({small,defense,assault})){
+  let enemy;
+  for(let count=1;count<=stage;count++){
+   const selected=party.slice(0,count),spec=muster.call(G,card,selected);
+   if(count<=3)assert.equal(JSON.stringify(spec),JSON.stringify(original.call(G,card,selected)));
+   const size=type==='small'?30:50;
+   assert.equal(spec.armySize,size);
+   const own=spec.groups.filter(g=>g.kind==='own');
+   assert.equal(own.length,count);
+   for(const g of own){
+    assert.equal(g.units.length,5);
+    assert.equal(g.units.filter(u=>u.leader).length,1);
+    assert.equal(g.units.filter(u=>u.aide===1).length,1);
+    assert.equal(g.units.filter(u=>!u.leader&&!u.aide).length,3);
+   }
+   for(const side of [0,1])assert.equal(spec.groups.filter(g=>g.side===side).flatMap(g=>g.units).length,size);
+   const signature=JSON.stringify([spec.seed,spec.ground,spec.groups.filter(g=>g.side===1)]);
+   if(enemy)assert.equal(signature,enemy);
+   enemy=signature;
+   const wins=[];
+   for(const plan of plans){
+    if(plan==='center'&&count===1){wins.push(wins[0]);continue;}
+    const copy=JSON.parse(JSON.stringify(spec));
+    copy.groups.filter(g=>g.kind==='own').forEach((g,j)=>{
+     g.deployment=plan==='center'?'center':plan==='reserve'&&j===count-1?'reserve':['center','left','right','left','right'][j];
+     if(plan==='focus')for(const u of g.units)u.tactics.directive='focus';
+    });
+    wins.push(Number(ctx.Battle.run(copy).winner===0));
+   }
+   result.push({name,type,count,lv:spec.lv,wins});
+  }
+ }
+ return result;
+}
+
+if(!isMainThread){
+ const script=makeScript(['battle.js']);
+ const {first,step,n,min,max}=workerData;
+ for(let i=first;i<=n;i+=step){
+  const rows=[];
+  for(let j=min;j<=max;j++)rows.push(...run(i,j,script));
+  parentPort.postMessage({i,rows});
+ }
+}else{
+ const [n=54,workers=4,min=1,max=5]=process.argv.slice(2).map(Number);
+ assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
+ assert.ok(min<=max&&max<=5&&workers<=24);
+ const samples=[];
+ for(let first=1;first<=Math.min(workers,n);first++){
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max}});
+  w.on('exit',code=>assert.equal(code,0));
+  w.on('message',sample=>{
+   samples.push(sample);
+   if(samples.length%9===0)console.error('completed',samples.length);
+   if(samples.length!==n)return;
+   assert.equal(new Set(samples.map(s=>s.i)).size,n);
+   for(const [k,row] of sample.rows.entries()){
+    const {name,type,count,lv}=row;
+    const all=samples.map(s=>s.rows[k].wins);
+    const wins=plans.map((_,j)=>all.reduce((a,r)=>a+r[j],0));
+    const flips=all.filter(r=>r.includes(0)&&r.includes(1)).length;
+    const gain=count===1?0:samples.filter(s=>s.rows[k].wins[0]>s.rows[k-1].wins[0]).length;
+    const loss=count===1?0:samples.filter(s=>s.rows[k].wins[0]<s.rows[k-1].wins[0]).length;
+    console.log([name,type,count,lv,...wins,flips,gain,loss].join(','));
+   }
+  });
+ }
+}
