@@ -217,7 +217,7 @@ Object.assign(Game, {
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
-        beast.st={hp:Math.round(stats.hp*(grand?27:16)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
+        beast.st={hp:Math.round(stats.hp*this.raidHpScale(c.raidSize)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
         const [basic,special]=Stats.monsterSkills(beast);
         beast.sk=[{...basic,aoe:grand?17:13,...(pattern.pressure?{pressure:true}:{})},
           {...special,...pattern.skill,edge:pattern.blast?0.65:1,
@@ -369,6 +369,8 @@ Object.assign(Game, {
     const vanguard=c.type==='warDefense' && !c.campaign && site.castle ? (site.tier===5?2:1) : 0;
     return {...site,defender,vanguard};
   },
+  // 지원병까지 직업 특기를 사용하므로 연합 공격대의 화력 증가분을 반영한다.
+  raidHpScale(size) { return size===50 ? 36 : 20; },
   armySize(c) {
     if(this.yearTurns && this.battleMode() && c.raidSize && c.raidSize===QUEST_TYPES[c.type]?.raidSize) return c.raidSize;
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||

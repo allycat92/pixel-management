@@ -501,7 +501,7 @@ const BattleSym = (() => {
     const seen = new WeakSet();      // 이미 옮겨 온 st.fx
     const shotTrail = new Map();     // 날아가는 투사체 → 지나온 점들
     const downSeen = new Set();
-    let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
+    let fxs = [], tags = [];
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
     let lastClock = null, scale = 0, layer = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
     const rings = new Map();             // Q118: 부대 → 테두리 고리용 작은 캔버스 (부대마다 따로 — 한 프레임에 같은 캔버스를 얹고 또 고쳐 그리면 통째로 복사된다)
@@ -522,7 +522,6 @@ const BattleSym = (() => {
     let flashT = -9;                 // 궁극기 판 섬광 시각
     const morMemo = {};              // MOR: 사기 막대 아래 고비 글을 벽시계로 붙잡는 자리 (Morale.caption)
     const NUM_DUR = 0.8, MERGE = 0.35, DIE = 0.5, KICK = 0.24;
-    const BAN_MIN = 2.0, BAN_SLOTS = 2;   // Q78: 궁극기 띠 최소 표시(연출 시계 — 1배속에서 1.3배 빠르다)·동시 자리
     // 효과 자리(시뮬레이션 좌표)에 있는 유닛: 같은 틱에 밀었으면 바로 그 자리다. 없으면 가까운 유닛 (side 가 있으면 그 편만)
     function unitAt(x, y, side) {
       let best = null, bd = 36;
@@ -589,6 +588,12 @@ const BattleSym = (() => {
         if (seen.has(f)) continue;
         seen.add(f);
         const t0 = clock;
+        if (f.kind === 'label' && f.caster) {
+          const u = f.caster, who = u.named || u.g.name;
+          K.recordCast?.(u.side, who, f.text);
+          tags.push({ u, x: u.x, y: u.y, text: f.text, who, side: u.side, major: true,
+            color: skillColor(f.skill, u.side, SHOT_COLOR), t0, dur: 2.6 * rate });
+        }
         if (f.kind === 'boom') fxs.push({ kind: 'area', x: f.x, y: f.y + 8, r: f.r, color: f.color, t0, dur: 0.8 });
         else if (f.kind === 'ring') fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: f.r, color: f.color, t0, dur: 1, soft: true });
         else if (f.kind === 'heal') {
@@ -617,17 +622,11 @@ const BattleSym = (() => {
         }
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
         else if (f.kind === 'ult') {
-          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
-          // 시전자 이름표는 짧게(기술 이름만), 그리고 자기 띠가 떠 있는 동안은 숨긴다 — 같은 궁극기가 띠와 이름표로 두 번 보였다 (12-06).
-          // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
-          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 * rate };
+          // 일회성 궁극기는 금빛 효과만 유지한다.
           fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
           fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
           flashT = t0;
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
-          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
-          K.recordCast?.(f.side,f.by || f.unit?.named || f.unit?.mon || '궁극기',f.name);
-          banners.push(ban);
         }
       }
       const flying = new Set(st.shots);
@@ -656,7 +655,7 @@ const BattleSym = (() => {
         }
       }
     }
-    // 스킬을 썼다: 기본기 근접은 짧은 타격선, 특기는 파동 + 이름표
+    // 스킬을 썼다: 기본기 근접은 짧은 타격선, 특기는 파동. 이름표는 실제 발동 이벤트에서만 만든다.
     function used(u, i, clock) {
       const sk = u.skills[i];
       if (i === 0) {
@@ -666,10 +665,6 @@ const BattleSym = (() => {
       const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
       const color = skillColor(sk, u.side, SHOT_COLOR);
       fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: (major ? 1 : 0.7) * rate });
-      const who = u.named || u.mon || u.g.name;
-      if (!sk.name) return;
-      K.recordCast?.(u.side,who,sk.name);
-      tags.push({ u, x: u.x, y: u.y, text: sk.name, who, side: u.side, major, color, t0: clock, dur: 2.6 * rate });
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -1154,38 +1149,6 @@ const BattleSym = (() => {
       const placed = [];
       const overlaps = (b) => placed.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
       const overlapArea = (b) => placed.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
-      // 궁극기 띠 (P3)의 자리: 머리띠 바로 아래, 가장 최근 것 하나. 부대 이름표·스킬 이름표보다 먼저 자리를 잡아 이름표가 띠 밑에 깔리지 않게 한다 (그리기는 이름표 뒤)
-      // Q78: 바꿔 끼우지 않고 줄 세운다 — 띠 자리 둘, 띄운 띠는 적어도 BAN_MIN(연출 시계 2.0 ≈ 1배속 1.5초) 남는다.
-      // 자리가 차 있으면 새 궁극기는 기다렸다가 가장 오래 뜬 띠(BAN_MIN 지난 것)의 자리에 뜬다. 기다리는 띠는 둘까지 (넘치면 가장 오래 기다린 것을 뺀다).
-      // 토벌전에서 오르가의 띠가 0.23초 만에 브로크의 띠로 바뀌어 읽히지 않았다. 일반 기술 이름표는 그대로
-      banners = banners.filter((b) => (b.shownAt == null ? clock - b.t0 < b.dur + BAN_MIN : clock - b.shownAt < b.dur)); // 그림 보기 동안 쌓인 띠는 뒤늦게 띄우지 않는다 (기다림은 길어야 BAN_MIN 남짓)
-      {
-        let showing = banners.filter((b) => b.shownAt != null);
-        const waiting = banners.filter((b) => b.shownAt == null);
-        while (waiting.length > BAN_SLOTS) banners.splice(banners.indexOf(waiting.shift()), 1);
-        while (waiting.length) {
-          const used = new Set(showing.map((b) => b.slot));
-          let slot = [0, 1].find((q) => !used.has(q));
-          if (slot == null) {
-            const old = showing.reduce((a, b) => (b.shownAt < a.shownAt ? b : a));
-            if (clock - old.shownAt < BAN_MIN) break;
-            banners.splice(banners.indexOf(old), 1);
-            showing = showing.filter((b) => b !== old);
-            slot = old.slot;
-          }
-          const b = waiting.shift();
-          b.shownAt = clock; b.slot = slot;
-          showing.push(b);
-        }
-      }
-      const bans = banners.filter((b) => b.shownAt != null), banSize = Math.round(17 * big), banY = HEAD_H + 22;
-      const banYOf = (b) => banY + b.slot * (banSize + 10);
-      bans.forEach((b) => {
-        c.font = `bold ${banSize}px ${FONT}`;
-        const bw = c.measureText(b.text).width + 10, bh = banSize + 6, yy = banYOf(b);
-        placed.push({ x: CW / 2 - bw / 2 - 4, y: yy - bh / 2 - 2, w: bw + 8, h: bh + 4 });
-      });
-
       // 이름표가 기호를 덮지 않게: 자리 후보마다 다른 이름표·기호와 겹친 넓이를 재어 가장 덜 겹치는 자리 (첫 후보 = 덩어리 뒤쪽)
       // Q70: 상자는 체력 고리(우두머리는 금 테두리)까지 — 이름표가 고리 위에 얹혀 피해 숫자·고리·이름이 한자리에 몰리지 않게
       const ringOf = (u) => { const sh = shapeOf(u); return R(u) + (sh === 'circle' ? 4.5 : sh === 'diamond' ? 6.5 : 8); };
@@ -1304,17 +1267,16 @@ const BattleSym = (() => {
       }
       c.restore();   // 판 자르기 끝
 
-      // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색
+      // 대장·부관 특기 이름표는 시전자 위에 떠올랐다 사라진다.
       tags = tags.filter((L) => clock - L.t0 < L.dur);
-      // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
-      const shown = tags.filter((L) => !(L.ban && bans.includes(L.ban)));
+      const shown = tags.slice();
       if (st.armySize) shown.sort((a,b)=>Number(!!a.u.g.player)-Number(!!b.u.g.player));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
       // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (기본 시간의 80%) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
       // 넓은 화면에는 판 아래 기술 이름 줄이 없다: 다섯째부터는 가장 먼저 뜬 이름표가 일찍 지는 것이다 (이미 떠 있던 것 — 새 기술 이름은 늘 보인다)
       const tagCap = st.armySize ? 3 : big > 1 ? 3 : 4;
-      const keep = new Set([...shown.filter((L) => L.major).slice(-tagCap), ...shown.filter((L) => !L.major).reverse()].slice(0, tagCap));
-      const crowd = [...keep].filter((L) => !L.ban).sort((p, q) => q.t0 - p.t0).slice(2);   // 가장 최근 둘을 뺀 나머지
+      const keep = new Set(shown.slice(-tagCap));
+      const crowd = [...keep].sort((p, q) => q.t0 - p.t0).slice(2);
       // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
       tagBoxes = [];
       if (!strip) shown.forEach((L) => {
@@ -1404,12 +1366,6 @@ const BattleSym = (() => {
       c.fillStyle = '#ffffff'; c.fillRect(bx + bw / 2 - 1, by - 3, 2, bh + 6);
       label(c, '양쪽 남은 체력', CW / 2, rowB, cs, 'rgba(244,241,234,0.62)', 'center');
       }
-
-      // 궁극기 띠 (P3): 자리는 위에서 잡았다. Q78: 둘까지 (자리마다), 띄운 때부터 잰다
-      bans.forEach((b) => {
-        const age = clock - b.shownAt, a = age < b.dur * 0.75 ? 1 : 1 - (age - b.dur * 0.75) / (b.dur * 0.25);
-        pill(c, b.text, CW / 2, banYOf(b), banSize, b.side === 0 ? GOLD : '#ff9a8a', b.side === 0 ? GOLD : SIDE[1].main, clamp(a, 0, 1));
-      });
 
       // 기술 이름 줄 (좁은 화면, 12-06): 판 아래 한 줄에 오래된 것부터 왼쪽으로. 왼쪽 띠 색 = 시전자 부대 색 (판의 덩어리·현황판 색 칸과 같다).
       // 폭이 부족하면 가장 최근의 시전자와 기술을 남긴다. 이전 시전은 기록에서 확인한다.

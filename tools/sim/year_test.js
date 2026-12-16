@@ -900,11 +900,15 @@ for (const mode of ['battle','roll']) {
   const card=G.makeContract({province:'wheat',type:'hunt',enemy:'고블린',issuer:'locals',level:2});
   const sample=G.muster(card,units(G,co));
   const names=new Set();
-  function trigger(sk,silent=false) {
+  function trigger(sk,silent=false,role='leader') {
     const spec=JSON.parse(JSON.stringify(sample));
     delete spec.ground;
     const actor=spec.groups[0].units[0];
     actor.sk=sk; delete actor.ult; delete actor.p;
+    actor.leader=role==='leader';
+    actor.capKey=null;
+    actor.aide=role==='aide'?1:role==='acting'?2:0;
+    actor.unique=role!=='member';
     const st=B.begin(spec),u=st.units[0],enemy=st.units.find(q=>q.side===1);
     u.x=145;u.y=enemy.y=125;enemy.x=154;
     u.hp=u.maxHp*0.4;
@@ -914,7 +918,9 @@ for (const mode of ['battle','roll']) {
     if(silent) u.silenceUntil=2;
     B.step(st);
     assert.equal(extra.left>0,!silent,extra.name);
-    assert.equal(st.fx.some(f=>f.kind==='label' && f.text===extra.name),!silent,extra.name);
+    const visible=!silent && role!=='member' && role!=='unassigned';
+    assert.equal(st.fx.some(f=>f.kind==='label' && f.caster===u && f.text===extra.name),visible,extra.name);
+    assert.equal(st.cutins.some(c=>c.skill===extra.name),visible,extra.name);
     assert.ok(u.skills[0].left>5);
     if(sk.length===3) assert.ok(u.skills[1].left>5);
   }
@@ -931,6 +937,10 @@ for (const mode of ['battle','roll']) {
     names.add(b.name);
     trigger(sk);
     trigger(sk,true);
+    trigger(sk,false,'member');
+    trigger(sk,false,'aide');
+    trigger(sk,false,'acting');
+    trigger(sk,false,'unassigned');
   }
   for(const cls of Object.keys(CLASS_SKILLS)){
     const m=G.makeUnit(cls);

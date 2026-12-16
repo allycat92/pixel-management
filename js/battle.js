@@ -1569,11 +1569,8 @@ const Battle = (() => {
     st.ultLog.push({ u, key: u.ult.key, t: st.t });
     const who = u.named || (u.side === 0 ? '아군 대장' : '적 대장');
     st.events.push({ kind: 'ult', side: u.side, name: u.named, skill: D.name, t: st.t, good: u.side === 0, text: `${u.side === 0 ? '' : '적 '}궁극기 — ${who}의 「${D.name}」!` });
-    st.fx.push({ kind: 'ult', x: x0, y: y0, t: 0, side: u.side, name: D.name, by: u.named || '', unit: u });   // 기호 보기의 고리·이름표·띠 (그림 보기는 읽지 않는다)
-    st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: `${u.side === 0 ? '' : '적 '}궁극기 「${D.name}」`, t: 0, side: u.side });
+    st.fx.push({ kind: 'ult', x: x0, y: y0, t: 0, side: u.side, name: D.name, by: u.named || '', unit: u });   // 기호 보기의 금빛 고리
     st.fx.push({ kind: 'cast', x: x0, y: y0, t: 0, r: 40, color: '#f2c94c' });
-    // 컷인 (§4.3, 주인 11-28): 궁극기는 늘 — 아군 고유 인물은 초상, 적의 이름 있는 대장은 초상 없는 띠 「적 궁극기 — 이름」
-    if (u.unique) st.cutins.push({ t: st.t, name: u.named, skill: D.name, art: u.side === 0 ? u.art : null, look: u.look, ult: true, foe: u.side !== 0 });
     return true;
   }
   // 궁극기 한 번의 타격: 시전자의 지금 공격력 × mul (빗나감·치명타·흔들림 없음). 능력치 전투는 비율 방어 (o.pierce 관통, 1 = 방어 무시).
@@ -2601,10 +2598,12 @@ const Battle = (() => {
     if (st.field?.boss === u && sk === u.skills[1]) u.openUntil = st.t + 2;
     if (sk === u.skills[1]) bossGround(st,u,t);
     u.hold = st.t + HOLD;
-    if (sk !== u.skills[0] && (u.named || u.captain || u.boss)) st.fx.push({ kind: 'label', x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
+    // 선두(captain)는 일반 지원병일 수도 있다. 실제 직책과 발동한 특기만 알린다.
+    const announce = sk !== u.skills[0] && sk.cd > 0 && !u.mon && !u.engine && (u.leader || u.aide || u.capKey);
+    if (announce) st.fx.push({ kind: 'label', caster: u, skill: sk, x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
     if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });
-    // 아군 대장·특별 용병의 특기는 컷인으로 보여 준다 — 주인 11-28: 인물마다 전투당 첫 사용만 (궁극기는 늘, fireUlt)
-    if (sk !== u.skills[0] && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
+    // 아군 고유 간부의 특기는 전투당 첫 사용만 컷인으로 보여 준다.
+    if (announce && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
     if (sk !== u.skills[0]) {
       if (sk === u.skills[1]) u.spHits = 0;
       if (st.mor) u.mcast = (u.mcast || 0) + 1;   // MOR: 특기 번호 — 보스 일격·포효의 사기 충격은 특기 한 번에 한 번 (js/morale.js hits)
@@ -5284,7 +5283,7 @@ const Battle = (() => {
     const casts = document.createElement('details');
     casts.className = 'battle-casts';
     const latest = document.createElement('summary'), previous = document.createElement('div');
-    latest.textContent = '기술 기록 · 사용한 기술이 여기에 표시됩니다';
+    latest.textContent = '기술 기록 · 대장과 부관의 특기만 표시됩니다';
     casts.append(latest,previous);
     function recordCast(side,who,skill) {
       const row = document.createElement('div');
@@ -5381,22 +5380,17 @@ const Battle = (() => {
     if (frontBar) frontBar.className='battle-fronts small';
     wrap.append(...[head, stage, frontBar, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
-    const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
     const showCutin = (c, long) => {
-      // 적의 이름 있는 대장 궁극기는 초상 없는 띠 「적 궁극기 — 이름」 (§4.3)
-      const pic = c.foe || c.merged ? null : (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
+      const pic = (typeof Art !== 'undefined' && Art.img(c.art, 'cutin-pic')) || Sprites.clone(Sprites.merc(c.look, 6, 0), 'cutin-pic');
       const txt = document.createElement('div');
       txt.className = 'cutin-text';
       txt.innerHTML = '';
-      const n = document.createElement('div'); n.className = 'cutin-name'; n.textContent = c.ult ? `${c.foe ? '적 궁극기' : '궁극기'} — ${c.name || ''}` : c.name || '';
+      const n = document.createElement('div'); n.className = 'cutin-name'; n.textContent = c.name || '';
       const k = document.createElement('div'); k.className = 'cutin-skill'; k.textContent = c.skill;
       txt.append(n, k);
       cutin.replaceChildren(...[pic, txt].filter(Boolean));
       cutin.classList.remove('play');
-      cutin.classList.toggle('ult', !!c.ult);
-      cutin.classList.toggle('foe', !!c.foe);
-      cutin.classList.toggle('merged', !!c.merged);   // 합친 띠는 한 줄 (좁은 화면에서 넘치면 말줄임)
       cutin.classList.toggle('short', !long);
       void cutin.offsetWidth; // 애니메이션 다시 시작
       cutin.classList.add('play');
@@ -5406,17 +5400,7 @@ const Battle = (() => {
     // 다음 소식이 바로 밀어냈다 (D38). 재생 빠르기는 그대로, 보이기만
     const MOR_PIN_MS = 2600;
     let pinEv = null, pinUntil = 0;
-    // 끝맺음 띠 (GPT D4 #1): 결판 유지(END_HOLD)가 끝날 때 아직 대기열에 남은 궁극기 컷인은 버리지 않고 한 줄 짧은 띠
-    // 「궁극기 — A · B」로 합쳐 잠깐(CUT_TAIL_MS) 보여 준 뒤 결과로 넘긴다. 보여 주기만 — 전투 진행·기록은 끝난 뒤라 그대로. 「결과 보기」는 언제나 바로 닫는다
-    // 기다릴 것이 없어도 막 띄운 띠는 CUT_MIN_MS는 보이게 한 뒤 닫는다 (끝나기 직전에 대기열을 떠난 컷인이 번쩍 지나가지 않게).
-    // 기호 보기는 끝맺음 띠를 기다리지 않고 예전처럼 바로 넘긴다 (기호 보기의 컷인은 아군 궁극기 초상만 — 아래 loop)
-    const CUT_TAIL_MS = 750, CUT_MIN_MS = 450;
-    let tail = null, tailEnd = 0, tailSet = false;   // tail: 합칠 궁극기 목록 (띠를 띄우기 전), tailEnd: 닫을 시각
-    const mergeUlts = (list) => {
-      if (list.length === 1) return list[0];
-      const allFoe = list.every((c) => c.foe);
-      return { ult: true, merged: true, foe: allFoe, name: list.map((c) => (c.foe && !allFoe ? `적 ${c.name || ''}` : c.name || '')).join(' · '), skill: list.map((c) => c.skill).join(' · ') };
-    };
+    const CUT_MIN_MS = 450;   // 결판 직전에 뜬 특기 컷인의 최소 표시 시간
 
     // Q78: 끝까지 본 판은 전환점(먼저 무너진 부대·후퇴 시각)을 기억해 둔다 — 결과 창이 같은 판을 다시 돌리지 않게. 건너뛴 판은 결과 창이 따로 센다
     const turnWatch = real ? watchTurn(st) : { after() {} };
@@ -5457,19 +5441,17 @@ const Battle = (() => {
         ingest(view, st);
       }
       updateView(view, dt);
-      // 컷인 (주인 11-28): 인물마다 전투당 첫 특기 + 궁극기. 궁극기는 대기열 앞에 넣어 버리지 않는다 (§4.3), 보통 컷인은 앞에 기다리는 것이 있으면 버린다.
+      // 그림 보기에서는 간부의 첫 특기를 컷인으로 표시한다.
       // 1배속은 1.3초 간격·길게, 2·4배속은 0.7초 간격·짧게
       const longCut = speeds[speedIdx] === 1, cutGap = longCut ? 1300 : 700;
+      const closing = st.over && st.t - st.endT > END_HOLD;
       while (st.cutins.length > cutShown) {
         const c = st.cutins[cutShown++];
-        // 기호 보기 (12-07): 아군 궁극기만 초상이 판 왼쪽 위로 잠깐 미끄러져 들어온다 (.battle-stage.sym .cutin.ult). 첫 특기 컷인·적 궁극기(초상 없음)는
-        // 판 위 이름표·궁극기 띠가 이미 말하므로 대기열에 넣지 않는다 — 안 보이는 컷인이 간격(cutGap)을 차지해 궁극기 초상이 늦지 않게
-        if (symOn && (!c.ult || c.foe)) continue;
-        if (c.ult) { const i = cutQ.findIndex((x) => !x.ult); cutQ.splice(i < 0 ? cutQ.length : i, 0, c); }
-        else if (!cutQ.length && now - lastCut > cutGap) cutQ.push(c);
+        if (!symOn && !closing && now - lastCut > cutGap) {
+          showCutin(c, longCut);
+          lastCut = now;
+        }
       }
-      const closing = st.over && st.t - st.endT > END_HOLD;
-      if (!closing && cutQ.length && now - lastCut > cutGap) { showCutin(cutQ.shift(), longCut); lastCut = now; }
       const ended = st.over && st.t - st.endT > 0.6;
       const endLabel = ended ? { text: endText(), good: won } : null;
       if (symOn) sym.draw(symCvs, view.clock, endLabel);
@@ -5505,7 +5487,7 @@ const Battle = (() => {
         if (st.events.length !== shownEvents || announceRetreat) {
           for (let i = shownEvents; i < st.events.length; i++) if (st.events[i].key) { pinEv = st.events[i]; pinUntil = now + MOR_PIN_MS; }
           shownEvents = st.events.length;
-          let events = st.events.slice(announceRetreat ? -1 : -2);
+          let events = st.events.filter(e => e.kind !== 'ult').slice(announceRetreat ? -1 : -2);
           if (pinEv && now < pinUntil && !events.includes(pinEv)) events = [pinEv, events[events.length - 1]];
           if (announceRetreat) {
             retreatShown = true;
@@ -5529,18 +5511,7 @@ const Battle = (() => {
           }));
         }
       }
-      if (closing) {
-        if (symOn) return finish(true);
-        if (!tailSet) {
-          tailSet = true;
-          tail = cutQ.filter((c) => c.ult);
-          cutQ.length = 0;
-          if (!tail.length) { tail = null; tailEnd = lastCut + CUT_MIN_MS; }
-        }
-        // 띄운 컷인이 막 시작했으면 조금(짧은 띠의 절반 남짓) 보여 준 뒤에 바꾼다
-        if (tail && now - lastCut > Math.min(cutGap, CUT_MIN_MS)) { showCutin(mergeUlts(tail), false); lastCut = now; tail = null; tailEnd = now + CUT_TAIL_MS; }
-        if (!tail && now >= tailEnd) return finish(true);
-      }
+      if (closing && (symOn || now - lastCut >= CUT_MIN_MS)) return finish(true);
       raf = requestAnimationFrame(loop);
     };
     const start = () => {

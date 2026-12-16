@@ -1,9 +1,9 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix] [pressure]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives] [pressure]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
-const isOrderTrial=mode=>mode==='raid-orders'||mode==='raid-mix';
+const isOrderTrial=mode=>mode==='raid-orders'||mode==='raid-mix'||mode==='raid-auto';
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
 // Keep the same campaign generation order as engines, including the four earlier provinces.
@@ -260,6 +260,45 @@ function run(seed,stage,script,places=false){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
+ if(places==='actives'){
+  const rows=[], extras=vm.runInContext('new Set([MEMBER_ACTIVE,CAPTAIN_ACTIVE,HERO_ACTIVE].flatMap(m=>Object.values(m).map(a=>a.name)))',ctx);
+  function compare(name,c){
+   const troops=party.slice(0,G.dispatchSlots(c)).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
+   const spec=G.muster(c,troops);
+   let raw=spec;
+   if(c.raidSize){
+    const legacy=Object.create(G);
+    legacy.raidHpScale=size=>size===50?27:16;
+    raw=legacy.muster(c,troops);
+    assert.equal(raw.seed,spec.seed);
+   }
+   const base=structuredClone(raw);
+   let count=0;
+   for(const u of base.groups.flatMap(g=>g.units)){
+    if(!extras.has(u.sk?.at(-1)?.name))continue;
+    u.sk=u.sk.slice(0,-1);
+    count++;
+   }
+   assert.ok(count>=5);
+   const pre=Number(ctx.Battle.run(base).winner===0),win=Number(ctx.Battle.run(spec).winner===0);
+   const untuned=raw===spec?win:Number(ctx.Battle.run(raw).winner===0);
+   rows.push({stage,name,pre,untuned,win,gain:win>pre?1:0,loss:win<pre?1:0});
+  }
+  if(stage>=3){
+   const size=stage===3?30:50;
+   assert.ok(G.postMonsterRaid(size));
+   const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
+   for(const [enemy,r] of Object.entries(G.raidPatterns))if(r.size===size){
+    const province=Object.keys(lands).find(p=>lands[p].terrain===r.lands[0]);
+    compare(enemy,{...card,enemy,province});
+   }
+  }
+  compare('siege',small);
+  compare('defense',defense);
+  compare('assault',assault);
+  compare('hunt',G.makeContract({type:'hunt',province,issuer:'locals',enemy:'고블린',level:stars}));
+  return rows;
+ }
  if(places==='patterns'||places==='raid-lines'||isOrderTrial(places)){
   const size=stage===3?30:50,rows=[];
   assert.ok(G.postMonsterRaid(size));
@@ -268,7 +307,7 @@ function run(seed,stage,script,places=false){
   if(places==='raid-lines'||isOrderTrial(places)){
    const native=Object.entries(G.raidPatterns).filter(([,r])=>r.size===size && (!workerData.pressure || r.pressure)).map(([enemy,r])=>[enemy,r.lands[0]]);
    const orders=isOrderTrial(places);
-   const lines=orders?Object.fromEntries(['auto',...Object.keys(G.raidOrders)].map(k=>[k,['center','left','right']])):{spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
+   const lines=orders?Object.fromEntries((places==='raid-auto'?['auto']:['auto',...Object.keys(G.raidOrders)]).map(k=>[k,['center','left','right']])):{spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
    if(places==='raid-mix'){
     // All ordered pairs (30) and all permutations of three different orders (50).
     const keys=Object.keys(G.raidOrders);
@@ -394,9 +433,9 @@ if(!isMainThread){
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6],pressure=process.argv[7]==='pressure';
  if(pressure)assert.equal(places,'raid-mix');
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives'].includes(places));
  if(places==='patterns'||places==='raid-lines'||isOrderTrial(places))assert.ok(min>=3&&max<=4);
- else if(places && places!=='raids')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
+ else if(places && places!=='raids' && places!=='actives')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
   const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure}});
@@ -416,6 +455,10 @@ if(!isMainThread){
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
+     if(places==='actives'){
+      console.log([row.stage,row.name,sum('pre'),sum('untuned'),sum('win'),sum('gain'),sum('loss')].join(','));
+      continue;
+     }
      if(places==='patterns'||places==='raid-lines'||isOrderTrial(places)){
       console.log([row.size,row.enemy,row.directive,row.terrain,sum('won'),...(isOrderTrial(places)?[sum('gain'),sum('loss')]:[])].join(','));
       continue;
