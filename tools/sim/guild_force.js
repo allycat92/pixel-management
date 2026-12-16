@@ -265,9 +265,9 @@ function run(seed,stage,script,places=false){
   const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
   // Keep the contract, roster, reinforcement rolls and battle seed fixed across comparisons.
   if(places==='raid-lines'){
-   const native={'숲 트롤':'forest','전갈 거인':'desert','설인':'frost','서리 트롤':'frost','리치의 망령':'swamp','와이번':'mountain'};
+   const native=Object.entries(G.raidPatterns).filter(([,r])=>r.size===size).map(([enemy,r])=>[enemy,r.lands[0]]);
    const lines={spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
-   for(const [enemy,terrain] of Object.entries(native)){
+   for(const [enemy,terrain] of native){
     const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
     let seed0;
     for(const [directive,line] of Object.entries(lines)){
@@ -284,6 +284,7 @@ function run(seed,stage,script,places=false){
    return rows;
   }
   for(const enemy of Object.keys(G.raidPatterns)){
+   if(G.raidPatterns[enemy].size!==size) continue;
    let seed0;
    for(const directive of ['rush','guard','terrain']){
     const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,directive,deployment:['center','left','right'][j]}));

@@ -237,6 +237,7 @@ const UI = (() => {
     return atlasIcon('ui/faction_crests', idx, 7, 4, px, cls);
   };
   const enemyAtlas = (name) => {
+    name=ENEMIES[name]?.raidEmblem||name;
     let idx = ENEMY_KEYS_1.indexOf(name);
     if (idx >= 0) return { id: 'ui/enemy_emblems', idx, rows: 5 };
     idx = ENEMY_KEYS_2.indexOf(name);

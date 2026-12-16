@@ -92,9 +92,10 @@ const BattleSym = (() => {
     const lk = u.look || {};
     if (u.kingCal && u.king != null && KING_EMBLEM_CALS.includes(u.kingCal)) return { id: 'ui/enemy_emblems_erden', i: KING_EMBLEM_BASE + KING_EMBLEM_CALS.indexOf(u.kingCal) * 4 + u.king, tier: 0 };
     if (u.mon) {
-      let i = ENEMY_EMBLEMS.indexOf(u.mon);
+      const mon=(typeof ENEMIES!=='undefined' && ENEMIES[u.mon]?.raidEmblem)||u.mon;
+      let i = ENEMY_EMBLEMS.indexOf(mon);
       if (i >= 0) return { id: 'ui/enemy_emblems', i, tier: 0 };
-      i = ENEMY_EMBLEMS_ERDEN.indexOf(u.mon);
+      i = ENEMY_EMBLEMS_ERDEN.indexOf(mon);
       return i >= 0 ? { id: 'ui/enemy_emblems_erden', i, tier: 0 } : null;
     }
     const hc = lk.hcls || (u.heroKey && typeof HEROES !== 'undefined' && HEROES[u.heroKey] && HEROES[u.heroKey].hcls);

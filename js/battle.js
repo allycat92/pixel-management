@@ -2432,9 +2432,11 @@ const Battle = (() => {
         if (sk.aim==='weak') score=e.hp/e.maxHp*1000+d/100;
         if (sk.aim==='rear') score=-d-(isBack(e)?150:0);
         if (sk.aim==='heal' && e.healer) score-=150;
-        if (sk.aim==='cluster') {
+        if (sk.aim==='chief' && e.captain) score-=150;
+        if (sk.aim==='armor') score-=e.def*150;
+        if (sk.aim==='cluster' || sk.aim==='alone') {
           for (const a of live) if (a.side===e.side && !a.g.routed &&
-              dist(a,e)<=sk.aoe+sizeOf(a) && !barrier(st,e,a)) score-=150;
+              dist(a,e)<=sk.aoe+sizeOf(a) && !barrier(st,e,a)) score+=sk.aim==='alone'?150:-150;
         }
       } else if (tacticalAim(u) && sk !== u.skills[0]) {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
@@ -3183,7 +3185,8 @@ const Battle = (() => {
   let tabSource = null, tabCache = null;
   function tablesDigest() {
     if (fixedTables === null) {
-      const monsterTable = Object.keys(ENEMIES).map((mon) => [mon, ENEMIES[mon].tpl,
+      // 공격대 전용 종은 sk를 저장하므로 구 전투용 기술표 해시에서 제외한다.
+      const monsterTable = Object.keys(ENEMIES).filter(mon=>!ENEMIES[mon].raidEmblem).map((mon) => [mon, ENEMIES[mon].tpl,
         monsterSkills({ mon }), monsterSkills({ mon, bigMon: true }), monsterSkills({ mon, boss: true, bigMon: true })]);
       // 5인 용병대 P1: 진형 칸과 부관 키트 표도 (부관 키트는 편성(spec)의 sk 로 굳혀 들어가지만, 표가 바뀌었는지 tab 으로도 보이게 — 설계안 §4.2)
       fixedTables = JSON.stringify([VER, DT, CLASS_STATS, MONSTER_STATS.speed, GENERIC_SPECIAL, SLOW_MUL,

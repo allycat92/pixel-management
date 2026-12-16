@@ -216,9 +216,9 @@ Object.assign(Game, {
         const beast=mon(c.enemy,true);
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
-        beast.st={hp:Math.round(stats.hp*(grand?27:16)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
-        const [basic,special]=Stats.monsterSkills(beast);
         const pattern=this.raidPatterns[c.enemy];
+        beast.st={hp:Math.round(stats.hp*(grand?27:16)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
+        const [basic,special]=Stats.monsterSkills(beast);
         beast.sk=[{...basic,aoe:grand?17:13},{...special,...pattern.skill,
           aoe:Math.round((grand?42:34)*(pattern.radius||1)),cd:grand?4:5}];
         groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
@@ -421,12 +421,22 @@ Object.assign(Game, {
   },
   // 특기 수치는 출격 시 전투 기록에 복사한다. 이전 전투에는 적용하지 않는다.
   raidPatterns: {
-    '숲 트롤': {hint:'가까운 전열을 휩쓸고 피해의 일부를 회복합니다.',skill:{name:'포식의 일격',drain:0.24,stun:0,dmg:1.7}},
-    '전갈 거인': {hint:'부상자를 노려 주변까지 4초 동안 중독시킵니다.',skill:{name:'맹독 꼬리',aim:'weak',dot:[0.18,4],stun:0,dmg:1.25,range:34}},
-    '설인': {hint:'먼 후열에 바위를 던져 좁은 범위를 기절시킵니다.',skill:{name:'빙하 투척',aim:'rear',shot:'bolt',range:92,stun:1.3,dmg:2.1},radius:0.72},
-    '서리 트롤': {hint:'전열을 중심으로 넓게 냉기를 퍼뜨려 3초 동안 이동을 늦춥니다.',skill:{name:'서리 파동',slow:3,stun:0,dmg:1.45},radius:1.25},
-    '리치의 망령': {hint:'치유사를 우선 저주해 주변 병력의 생명력도 흡수합니다.',skill:{name:'영혼 갈취',aim:'heal',range:86,drain:0.32,stun:0,dmg:1.55},radius:0.82},
-    '와이번': {hint:'가장 많은 병력이 모인 곳에 불을 뿜어 3초 동안 화상을 입힙니다.',skill:{name:'작열 숨결',aim:'cluster',dot:[0.16,3],stun:0,dmg:1.18},radius:0.88},
+    '숲 트롤': {size:30,lands:['forest','plains'],hint:'가까운 전열을 휩쓸고 피해의 일부를 회복합니다.',skill:{name:'포식의 일격',drain:0.24,stun:0,dmg:1.7}},
+    '전갈 거인': {size:30,lands:['desert','plains'],hint:'부상자를 노려 주변까지 4초 동안 중독시킵니다.',skill:{name:'맹독 꼬리',aim:'weak',dot:[0.18,4],stun:0,dmg:1.25,range:34}},
+    '설인': {size:30,lands:['frost'],hint:'먼 후열에 바위를 던져 좁은 범위를 기절시킵니다.',skill:{name:'빙하 투척',aim:'rear',shot:'bolt',range:92,stun:1.3,dmg:2.1},radius:0.72},
+    '서리 트롤': {size:30,lands:['frost','mountain'],hint:'전열을 중심으로 넓게 냉기를 퍼뜨려 3초 동안 이동을 늦춥니다.',skill:{name:'서리 파동',slow:3,stun:0,dmg:1.45},radius:1.25},
+    '리치의 망령': {size:30,lands:['swamp','holy'],hint:'치유사를 우선 저주해 주변 병력의 생명력도 흡수합니다.',skill:{name:'영혼 갈취',aim:'heal',range:86,drain:0.32,stun:0,dmg:1.55},radius:0.82},
+    '와이번': {size:30,lands:['mountain','coast'],hint:'가장 많은 병력이 모인 곳에 불을 뿜어 3초 동안 화상을 입힙니다.',skill:{name:'작열 숨결',aim:'cluster',dot:[0.16,3],stun:0,dmg:1.18},radius:0.88},
+    '황야의 송곳니': {hp:1.3,size:30,lands:['plains','forest'],hint:'고립된 병사에게 달려들며 체력이 낮으면 추가 피해를 줍니다.',skill:{name:'핏빛 추격',aim:'alone',dash:true,exec:0.5,stun:0.4,dmg:2.15},radius:1.06},
+    '해안 집게거인': {hp:1.16,size:30,lands:['coast','swamp'],hint:'방어력이 가장 높은 적을 집게로 내리쳐 방어의 절반을 무시합니다.',skill:{name:'갑각 분쇄',aim:'armor',range:32,pierce:0.5,stun:0.55,dmg:1.7},radius:0.94},
+    '천둥발굽 베헤모스': {size:50,lands:['plains'],hint:'가까운 전열을 넓게 짓밟아 기절시킵니다.',skill:{name:'뇌진 발구르기',stun:1.05,dmg:1.45},radius:1.14},
+    '가시왕 모르단': {size:50,lands:['forest'],hint:'밀집한 곳에 가시를 솟구치게 해 이동을 늦추고 출혈을 입힙니다.',skill:{name:'가시 감옥',aim:'cluster',range:42,slow:3,dot:[0.12,3],stun:0,dmg:1.15},radius:0.85},
+    '검은 늪의 히드라': {hp:1.23,size:50,lands:['swamp','forest'],hint:'가까운 세 명을 물어 주변까지 중독시킵니다.',skill:{name:'세 갈래 독니',hits:3,range:28,dot:[0.14,3],stun:0,dmg:0.94},radius:0.61},
+    '모래잠복자 카르둠': {hp:1.24,size:50,lands:['desert','plains'],hint:'고립된 적을 향해 돌진해 기절시키고 모래로 이동을 늦춥니다.',skill:{name:'유사 붕괴',aim:'alone',dash:true,stun:1.4,slow:4,dmg:1.95},radius:0.95},
+    '빙관의 거신': {size:50,lands:['frost'],hint:'방어력이 높은 적 주변을 얼리고 방어를 일부 무시합니다.',skill:{name:'빙하 파쇄',aim:'armor',range:36,pierce:0.35,slow:3,stun:0.75,dmg:1.55},radius:0.92},
+    '잿불룡 발카르': {hp:0.87,size:50,lands:['mountain'],hint:'먼 후열에 화산탄을 쏘아 주변까지 4초 동안 불태웁니다.',skill:{name:'화산탄',aim:'rear',range:100,dot:[0.12,4],stun:0,dmg:1.25},radius:0.79},
+    '황혼의 심판자': {size:50,lands:['holy','plains'],hint:'부대장을 우선 저주해 주변의 생명력을 흡수합니다.',skill:{name:'왕관의 저주',aim:'chief',range:90,drain:0.45,stun:0.5,dmg:1.7},radius:0.83},
+    '심해군주 네레이': {size:50,lands:['coast'],hint:'체력 비율이 낮은 적을 노리며 빈사 상태일 때 더 큰 피해를 줍니다.',skill:{name:'심연의 소용돌이',aim:'weak',range:85,exec:0.52,slow:2,stun:0,dmg:1.55},radius:0.9},
   },
 
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.

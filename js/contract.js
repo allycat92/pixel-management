@@ -822,17 +822,20 @@ Object.assign(Game, {
     const s=this.state;
     if(!this.yearTurns || !this.battleMode() || s.over || ![30,50].includes(size)) return null;
     const grand=size===50, type=grand?'grandHunt':'greatHunt';
-    const targets={plains:['숲 트롤','전갈 거인'],forest:['숲 트롤'],swamp:['리치의 망령'],
-      desert:['전갈 거인'],frost:['설인','서리 트롤'],mountain:['와이번','리치의 망령'],
-      holy:['리치의 망령'],coast:['와이번']};
-    const lands=PROVINCE_KEYS.filter(p=>this.provinceOpen(p) && targets[PROVINCES[p].terrain]);
-    if(!lands.length) return null;
-    const seed=Stats.mix(s.salt||1,s.day,0xb055);
-    const p=lands[(seed+(grand?1:0))%lands.length];
-    const pool=targets[PROVINCES[p].terrain];
-    const enemy=pool[(s.day+(grand?1:0))%pool.length];
+    const active=s.contracts.find(c=>c.raidSize===size);
+    // 이미 게시한 의뢰는 개방 지역이 바뀌거나 구 저장에서 넘어와도 그대로 둔다.
+    const open=PROVINCE_KEYS.filter(p=>this.provinceOpen(p));
+    const pool=Object.keys(this.raidPatterns).filter(name=>{
+      const r=this.raidPatterns[name];
+      return r.size===size && open.some(p=>r.lands.includes(PROVINCES[p].terrain));
+    });
+    if(!pool.length && !active) return null;
+    const offset=Stats.mix(s.salt||1,size,0xb055);
+    const enemy=active?.enemy||pool[(offset+s.day)%pool.length];
+    const lands=open.filter(p=>this.raidPatterns[enemy].lands.includes(PROVINCES[p].terrain));
+    const p=active?.province||lands[Stats.mix(offset,s.day)%lands.length];
     return {province:p,type,enemy,level:grand?11:7,size,slots:grand?3:2,
-      active:s.contracts.find(c=>c.raidSize===size),done:s.raidYear?.[size]===s.day};
+      active,done:s.raidYear?.[size]===s.day};
   },
   postMonsterRaid(size) {
     const r=this.monsterRaidPlan(size);
