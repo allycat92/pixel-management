@@ -149,6 +149,16 @@ for(const key of ['small','big']){
  assert.ok(elves('archer')>north('archer') && north('cleric')>elves('cleric'));
  const atk={...small,province:'nfort'};
  const def={...atk,type:'warDefense',issuer:'north',target:'crown'};
+ for(const [card,n] of [[atk,0],[def,1],[{...def,province:'valen'},2],[{...def,province:'frostpass'},0]]){
+  const spec=G.muster(card,party);
+  const foes=spec.groups.filter(g=>g.side===1).flatMap(g=>g.units);
+  assert.equal(foes.length,30);
+  assert.equal(foes.filter(u=>u.unique).length,n);
+  assert.equal(G.groundBrief(card).includes('적 공성군'),n>0);
+  if(n) assert.equal(foes[0].champ,3);
+  if(n===2) assert.ok(foes.some(u=>u.unique && u.named.endsWith(' 용사')));
+ }
+ assert.equal(G.armyProfile({...assault([]),province:'valen'}).vanguard,0);
  for(const [card,side] of [[atk,1],[def,0]]){
   const spec=G.muster(card,party),ground=spec.ground;
   assert.equal(ground.defender,side);

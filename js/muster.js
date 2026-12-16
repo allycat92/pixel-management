@@ -267,6 +267,14 @@ Object.assign(Game, {
     // 세계 2 봉인의 속삭임 (M6, js/faction.js tbHeroOf): 아직 꺾이지 않은 영웅이 적 첫 부대의 우두머리 자리에 선다 (난수를 쓰지 않는다).
     // 우두머리는 그림 자리 채움 적(ENEMIES, 보스 — tools/world/export_v2.py TB_ENEMY), 부장은 그 대장의 외형·직업 (큰 괴물 등급의 능력치)
     const hero = this.tbHeroOf ? this.tbHeroOf(c) : null;
+    if (site?.vanguard && !hero) {
+      const rng=Stats.rng(Stats.mix(foeSeed,0xc4a));
+      const foes=groups.filter(g=>g.side===1);
+      // 기존 부대장을 교체한다. 수도에서는 지휘 전력을 두 부대에 나눈다.
+      const k=(site.vanguard===2?0.9:1)*this.effectiveReq(c)/c.req;
+      for(let i=0;i<site.vanguard;i++)
+        foes[i].units[0]=this.champUnit(c.target,i===0?3:'h',site.core,k,rng,false);
+    }
     const g0 = hero && groups.find((g) => g.side === 1);
     if (g0) {
       g0.units[0] = this.tbHeroUnit(hero, sc, bm, false);
@@ -334,7 +342,9 @@ Object.assign(Game, {
     if (!this.armySize(c)) return null;
     const site=this.armySite(c.province);
     const defender=c.type==='warDefense'||['defend','defense'].includes(c.campaign?.side)?0:1;
-    return {...site,defender};
+    // 성곽을 노리는 30인 공성군은 장수가 이끌고 수도 공략에는 용사도 동행한다.
+    const vanguard=c.type==='warDefense' && !c.campaign && site.castle ? (site.tier===5?2:1) : 0;
+    return {...site,defender,vanguard};
   },
   armySize(c) {
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||
@@ -455,6 +465,7 @@ Object.assign(Game, {
       const f=FACTIONS[site.defender?c.target:c.issuer];
       const roles=[...new Set(f.soldier?.classes)].map(k=>CLASSES[k]?.name).filter(Boolean);
       if(roles.length) info.push(f.short+' 주력 병종 · '+roles.join('·'));
+      if(site.vanguard && !this.tbHeroOf?.(c)) info.push('적 공성군 · '+(site.vanguard===2?'장수와 용사':'장수')+' 참전');
     }
     return [...info,...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');
   },
