@@ -225,6 +225,7 @@ for(const key of ['small','big']){
   for(const u of st.units) if(!u.engine) u.stunUntil=10;
   for(let i=0;i<24;i++) B.step(st);
   assert.ok(st.ground.walls.length && st.volley?.from===cat);
+  assert.ok(!st.advance);
   const shock=e=>e.c==='breach'||e.c==='wallLost';
   assert.equal(st.mor.log.filter(shock).length,0);
   assert.match(G.groundBrief(card),/공격군 \+18, 수비군 −24/);
@@ -242,21 +243,43 @@ for(const key of ['small','big']){
   assert.equal(events.length,1);
   assert.ok(changes.every(e=>e.t===events[0].t));
   assert.ok(events[0].text.includes('사기'));
+  if(side===0){
+   assert.equal(spec.breachAdvance,1);
+   assert.ok(events[0].text.includes('돌파구로 진입'));
+   assert.equal(st.advance.x,gate.x+gate.w/2);
+   const wave=st.units.filter(u=>u.entryY!=null);
+   assert.ok(wave.length && wave.every(u=>!u.side && !u.engine && !u.healer &&
+    u.entryY>gate.y && u.entryY<gate.y+gate.h));
+   assert.equal(new Set(wave.map(u=>u.entryY)).size,3);
+   for(let i=0;i<80&&!st.over;i++) B.step(st);
+   assert.ok(!st.advance);
+   const hold=JSON.parse(saved);
+   const own=hold.groups.find(g=>g.kind==='own');
+   own.units[0].tactics.directive='protect';
+   const guard=B.begin(hold);
+   const r=guard.units.find(u=>u.engine==='ram');
+   r.x=gate.x+gate.w/2;r.y=125;
+   for(const u of guard.units) if(!u.engine) u.stunUntil=10;
+   for(let i=0;i<44;i++) B.step(guard);
+   assert.ok(guard.advance && guard.units.every(u=>u.g.kind!=='own'||u.entryY==null));
+  } else assert.ok(!st.advance && !spec.breachAdvance);
   // 이전 기록의 성벽은 그대로 무너지지만 사기에는 영향을 주지 않는다.
   const old=JSON.parse(saved);
   delete old.ground.breachMorale;
+  delete old.breachAdvance;
   const prev=B.begin(old);
   const oldRam=prev.units.find(u=>u.engine==='ram');
   oldRam.x=gate.x+gate.w/2; oldRam.y=125;
   for(const u of prev.units) if(!u.engine) u.stunUntil=10;
   for(let i=0;i<44;i++) B.step(prev);
   assert.equal(prev.ground.walls.length,0);
+  assert.ok(!prev.advance);
   assert.equal(prev.mor.log.filter(shock).length,0);
   assert.equal(JSON.stringify(spec),saved);
   assert.equal(B.run(spec).hash,B.run(JSON.parse(saved)).hash);
  }
  const cleared=G.muster({...assault(['engineers']),province:'nfort'},party);
- assert.ok(!cleared.ramEscort && !cleared.ground.breachMorale);
+ assert.ok(!cleared.ramEscort && !cleared.ground.breachMorale && !cleared.breachAdvance);
  assert.equal(engines(cleared).length,1);
  assert.equal(engines(cleared)[0].engine,'catapult');
  assert.equal(count(cleared,0),50);

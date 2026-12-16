@@ -783,6 +783,7 @@ const Battle = (() => {
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     if(real?.ramEscort===1) assignEscort(st);
+    if(real?.breachAdvance===1) st.breachAdvance=true;
     fieldCommand(st);
     passiveStart(st);
     ultStart(st);
@@ -2622,6 +2623,25 @@ const Battle = (() => {
     return st.escort.guards.find(u=>u.alive && !u.fled && !u.g.routed && u.side===ram.side &&
       !(u.stunUntil>st.t) && dist(u,ram)<=20 && !barrier(st,u,ram));
   }
+  // 전차가 열어 둔 성문 안으로 진입한다. 이미 들어간 병력은 안쪽에서 싸운다.
+  function breachAdvance(st,gate) {
+    const x=gate.x+gate.w/2, y=gate.y+gate.h/2;
+    st.advance={x,y,until:st.t+4};
+    for(const u of st.units) {
+      if(u.side!==0 || u.summon || u.engine || u.healer || !u.alive || u.fled || u.g.routed || u.g.waiting) continue;
+      if(['protect','delay'].includes(u.g.captain?.tactics?.directive)) continue;
+      u.entryY=y+((u.g.lane??1)-1)*gate.h*0.36;
+      u.retarget=0;
+    }
+  }
+  function advanceAim(u,e,entry,sk) {
+    // 앞줄은 바로 닿는 적부터 정리하고 뒷줄은 같은 통로의 빈틈을 노린다.
+    const canHit=sk.shot ? dist(u,e)<=rangeOf(u,sk)+sizeOf(e) :
+      meleeDist(u,e)<=sk.range+BODY+sizeOf(e);
+    const lane=max(0,35-abs(e.y-u.entryY));
+    if(!canHit) return !sk.shot && e.x>=entry.x ? lane : 0;
+    return 100+lane+70*(1-ratio(e))+(e.commander?65:e.healer?30:0);
+  }
   // 성벽 충돌과 포격은 전투 상태에만 기록한다. 저장한 최초 편성은 건드리지 않는다.
   function siegeAction(st,u,live,speed) {
     const p=st.ground;
@@ -2647,6 +2667,10 @@ const Battle = (() => {
             const gain=Morale.change(st,u.side,p.breachMorale.gain,'breach');
             const loss=Morale.change(st,p.defender,-p.breachMorale.loss,'wallLost');
             text+=` · 사기 공격군 +${gain}, 수비군 ${loss}`;
+          }
+          if(st.breachAdvance && u.side===0){
+            breachAdvance(st,gate);
+            text+=' · 돌파구로 진입';
           }
           frontEvent(st,{side:u.side,name:u.named},text,true);
         } else frontEvent(st,{side:u.side,name:u.named},'성문 충돌',true);
@@ -2729,6 +2753,7 @@ const Battle = (() => {
   function step(st) {
     const { r, units } = st;
     st.t += DT; st.tick++;
+    if(st.advance && st.t>=st.advance.until) st.advance=null;
     // 능력치 전투는 결판이 난 뒤로 아무것도 더 정하지 않는다 (배신·패주 판정도 멈춘다): 결판 순간의 기록이 화면 유지 시간 동안 바뀌지 않게
     const done = st.real && st.over;
     if (st.ground && !st.over) groundTick(st);
@@ -2845,6 +2870,7 @@ const Battle = (() => {
       // 목표 재선정: 가까운 적, 같은 높이(전열)를 조금 더 선호. 근접은 자리가 다 찬 적을 피한다 (한 명에게 우르르 몰리지 않게)
       u.retarget -= DT;
       const crowd = isMelee(u);
+      const entry=st.advance && u.entryY!=null && u.side===0 && !(u.tauntUntil>st.t) ? st.advance : null;
       if (!u.target || !u.target.alive || u.target.fled || u.target.side === u.side || u.target.g.routed || u.retarget <= 0 || u.target.stealthUntil > st.t ||
           (u.tactics?.accept != null && basic.shot && !(u.tauntUntil > st.t) && dist(u,u.target) > basic.range + sizeOf(u.target) && hasShot(st,u,basic,live))) {
         u.retarget = 0.4 + r() * 0.3;
@@ -2861,6 +2887,7 @@ const Battle = (() => {
             if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || shotBlock(st,u,e,basic))) continue;
             const d = (u.alert && shotBlock(st,u,e,basic) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
               - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
+              - (entry ? advanceAim(u,e,entry,basic) : 0)
               - (cover && dist(e,cover)<=24 && dist(e,u)<=rangeOf(u,basic)+sizeOf(e) &&
                  !shotBlock(st,u,e,basic) ? (e.target===cover?80:45) : 0)
               - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
@@ -2886,7 +2913,11 @@ const Battle = (() => {
         if (p) { gx = p.x; gy = p.y; } else { gx = tg.x + u.slotSide * (reach + 14); gy = u.y; }
       }
       const post = firingPost(st,u,tg,reach);
-      if (post) { gx = post.x; gy = post.y; }
+      const entering=entry && melee && u.x<entry.x+8 && tg.x>=entry.x-16 && !blocked && (md>reach || basic.left>0);
+      if(entering) {
+        gx=entry.x+16;
+        gy=(u.entryY+tg.y)/2;
+      } else if (post) { gx = post.x; gy = post.y; }
       else if (melee && !blocked && Math.abs(dx)>44 && acceptedPlan(u)==='flank') {
         const y = clamp(tg.y + (u.id%2 ? 26 : -26), TOP+3, BOTTOM-3);
         if (!barrier(st,u,{x:gx,y})) gy = y;
@@ -2922,11 +2953,11 @@ const Battle = (() => {
         // 대장 근처로 모이려는 힘을 약간 섞는다 (부대 대형 유지) — 목표에 닿기 전까지만
         let mx = ex / (ed || 1), my = ey / (ed || 1);
         const cap = u.g.captain;
-        if (md > reach && !u.captain && cap.alive) {
+        if (!entering && md > reach && !u.captain && cap.alive) {
           const cx = cap.x - u.x, cy = cap.y - u.y, cd = len2(cx, cy);
           if (cd > 32) { mx += (cx / cd) * 0.45; my += (cy / cd) * 0.45; }
         }
-        const sv = routeVector(st,u,post || tg) || steer(u, live, mx, my, gx, gy, tg);
+        const sv = routeVector(st,u,entering?{x:gx,y:gy}:post || tg) || steer(u, live, mx, my, gx, gy, tg);
         if (sv) { mx = sv[0]; my = sv[1]; }
         const ml = len2(mx, my) || 1;
         // 이미 닿은 채 자리를 고쳐 서는 중이면 천천히

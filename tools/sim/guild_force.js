@@ -1,14 +1,32 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
 // Keep the same campaign generation order as engines, including the four earlier provinces.
-const pairedMode=mode=>mode?.startsWith('escort') || mode?.startsWith('breach');
+// Count distinct melee units crossing the inner wall edge within 4s of a breach.
+function trackEntry(B,spec){
+ const st=B.begin(spec),wall=st.ground.walls.find(z=>z.fort);
+ const inside=wall.x+wall.w,entered=new Set();
+ let start,eligible;
+ while(!st.over){
+  B.step(st);
+  if(st.ground.hits!==2)continue;
+  if(start==null){
+   start=st.t;
+   eligible=st.units.filter(u=>!u.side && u.alive && !u.fled && !u.g.routed && !u.g.waiting &&
+    !u.healer && !u.engine && !u.summon && !u.skills[0].shot && u.ox<inside);
+  }
+  if(st.t-start<=4)for(const u of eligible)
+   if(u.alive && !u.fled && !u.g.routed && u.x>=inside)entered.add(u);
+ }
+ return {...B.record(st),entered:entered.size};
+}
+const pairedMode=mode=>mode?.startsWith('escort') || mode?.startsWith('breach') || mode?.startsWith('advance');
 function capitalPair(G,ctx,party,card,mode){
- const paired=pairedMode(mode),shock=mode.startsWith('breach');
+ const paired=pairedMode(mode),shock=mode.startsWith('breach'),advance=mode.startsWith('advance');
  const selected=party.slice(0,3).map((u,j)=>({...u,deployment:['center','left','right'][j]}));
  const muster=()=>G.muster(card,selected);
  const original=G.siegeEngines;
@@ -20,7 +38,10 @@ function capitalPair(G,ctx,party,card,mode){
  if(paired){
   assert.equal(armed.ramEscort,1);
   plain={...armed};
-  if(shock){
+  if(advance){
+   assert.equal(armed.breachAdvance,1);
+   delete plain.breachAdvance;
+  } else if(shock){
    assert.ok(armed.mr && armed.ground.breachMorale);
    plain.ground={...armed.ground};
    delete plain.ground.breachMorale;
@@ -33,17 +54,18 @@ function capitalPair(G,ctx,party,card,mode){
  assert.equal(JSON.stringify(shock?{...armed.ground,breachMorale:undefined}:armed.ground),JSON.stringify(plain.ground));
  const fixed=spec=>JSON.stringify(roster(spec).filter((_,i)=>!slots.includes(i)));
  assert.equal(fixed(plain),fixed(armed));
- const a=ctx.Battle.run(plain),b=ctx.Battle.run(armed);
+ const fight=spec=>advance?trackEntry(ctx.Battle,spec):ctx.Battle.run(spec);
+ const a=fight(plain),b=fight(armed);
  const event=label=>b.frontLog.find(e=>e.text.includes(label))?.t;
  const breach=event('성벽 돌파');
- if(shock){
+ if(shock||advance){
   assert.equal(breach,a.frontLog.find(e=>e.text.includes('성벽 돌파'))?.t);
   if(!breach) assert.equal(a.hash,b.hash);
  }
  const ram=roster(armed).findIndex(u=>u.engine==='ram');
  const cat=roster(armed).findIndex(u=>u.engine==='catapult');
  const dealt=rec=>slots.reduce((s,i)=>s+rec.units[i][3],0);
- return {oldBreach:a.frontLog.some(e=>e.text.includes('성벽 돌파')),oldContact:a.frontLog.some(e=>e.text.includes('성문 충돌')),
+ return {oldEntry:a.entered,entry:b.entered,oldBreach:a.frontLog.some(e=>e.text.includes('성벽 돌파')),oldContact:a.frontLog.some(e=>e.text.includes('성문 충돌')),
   before:a.winner===0,after:b.winner===0,breach,contact:event('성문 충돌'),
   ramDown:b.units[ram][0]===1,catDamage:b.units[cat][3],normal:dealt(a),engines:dealt(b),
   centralDown:[a,b].map(rec=>rec.units[0][2]/20),
@@ -72,6 +94,7 @@ function summarizeCapital(samples){
  const gain=count(r=>!r.before&&r.after),loss=count(r=>r.before&&!r.after);
  console.log(JSON.stringify({n:samples.length,before:count(r=>r.before),after:count(r=>r.after),
   oldBreach:count(r=>r.oldBreach),oldContact:count(r=>r.oldContact),gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,previousOpenWins:open.filter(r=>r.before).length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
+  ...(samples[0].entry!=null?{oldEntry:mean('oldEntry',open),entry:mean('entry',open)}:{}),
   noBreachDown:count(r=>!r.breach&&r.ramDown),breachSec:mean('breach',open),
   duration:mean('duration'),catDamage:mean('catDamage'),engines:mean('engines'),normal:mean('normal'),heal:mean('heal')}));
 }
@@ -110,6 +133,8 @@ function comparePlaces(G,ctx,party,mode) {
     }
     if(mode==='field' && label==='siege'){
      assert.equal(spec.ramEscort,1);
+     assert.equal(spec.breachAdvance,1);
+     check('siege-before',{...spec,breachAdvance:0});
      check('siege-unescorted',{...spec,ramEscort:0});
     }
     if(mode==='field'){
@@ -287,7 +312,7 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared'].includes(places));
  if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
