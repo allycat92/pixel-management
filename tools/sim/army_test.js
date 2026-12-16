@@ -424,8 +424,10 @@ for(const size of [30,50]){
  }
  // Compare the same hit on the primary, an adjacent ally and an outer target.
  const spec=G.muster(card,party.map(u=>({...u,directive:'scatter'})));
- const splash=evading=>{
+ const splash=(evading,edge)=>{
   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
+  if(edge==null) delete boss.skills[1].edge;
+  else boss.skills[1].edge=edge;
   const targets=st.units.slice(0,4);
   for(const [j,u] of targets.entries()){
    u.x=[222,213,195,191][j]; u.y=125; u.hp=u.maxHp=10000; u.pv=null;
@@ -439,6 +441,50 @@ for(const size of [30,50]){
  };
  const hits=splash(false);
  assert.ok(hits.every(d=>d>0));
- assert.deepEqual(splash(true),hits.map((d,j)=>j<2?d:d/2));
+ assert.deepEqual(splash(true),hits.map((d,j)=>j<2?d:d/2)); // saved legacy skill
+ assert.deepEqual(splash(true,1),hits);
+ splash(true,0.65).forEach((d,j)=>assert.ok(Math.abs(d-hits[j]*(j<2?1:0.65))<1e-8));
+ // A fresh frontliner takes over before the first defender falls below 40%.
+ const rotation=G.muster(card,party.map(u=>({...u,directive:'rotate'})));
+ const st=B.begin({...rotation,ground:null}),boss=st.raidBoss;
+ const [lead,front]=st.units;
+ assert.ok(boss.skills[0].pressure);
+ for(const [i,u] of [lead,front].entries()){
+  Object.assign(u.tactics,{chance:100,accept:100});
+  u.x=221-i*12;u.y=125;
+  u.hp=u.maxHp=10000;
+  u.skills.forEach(k=>k.left=5);
+ }
+ boss.skills[0].left=0;boss.skills[1].left=5;
+ B.step(st);
+ assert.equal(lead.strain,1);
+ B.step(st);
+ assert.ok(lead.hp>lead.maxHp*0.4 && lead.restUntil>st.t && front.relieveUntil>st.t);
+ assert.ok(lead.partner===front && front.partner===lead);
+ assert.ok(boss.regroupUntil>st.t && boss.openUntil>st.t && boss.skills[0].left>1.4 && boss.skills[1].left>6);
+ lead.x=boss.x-45;
+ B.step(st);
+ assert.equal(lead.strain,0);
+
+ // Only a nearby, combat-capable guard can block the extra rear-line hit.
+ const exposed=(directive,far,stunned)=>{
+  const spec=G.muster(card,party.map(u=>({...u,directive})));
+  const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
+  const [lead,front,medic]=st.units;
+  for(const [j,u] of [lead,front,medic].entries()){
+   u.x=j===2?220:far?140:194-j*4;
+   u.y=125; u.hp=u.maxHp=10000; u.pv=null;
+   Object.assign(u.tactics,{chance:100,accept:100});
+   u.skills.forEach(k=>k.left=5);
+   if(stunned && j!==2) u.stunUntil=1;
+  }
+  Object.assign(boss.skills[1],{snipe:true,left:0,aoe:5,aim:'heal'});
+  B.step(st);
+  return medic.taken;
+ };
+ const direct=exposed('auto');
+ assert.ok(direct>0 && exposed('screen')<direct*0.35);
+ assert.equal(exposed('screen',true),exposed('auto',true));
+ assert.equal(exposed('screen',false,true),exposed('auto',false,true));
 }
 console.log('army_test: raid orders, raid skills, monster raids, siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');

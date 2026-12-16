@@ -2052,8 +2052,26 @@ const Battle = (() => {
       if (e !== t && barrier(st,t,e)) return;
       let d = base * (e === t ? 1 : 0.7);
       // 산개 직후 광역기 가장자리에 걸친 경우만 빗맞는다. 직격과 평타는 그대로다.
-      if (u===st.raidBoss && !basic && e!==t && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
-          dist(e,t)>sk.aoe*0.6) d*=0.5;
+      if (u===st.raidBoss) {
+        // 이전 전투는 edge가 없어 종전의 산개 판정을 유지한다.
+        if (!basic && e!==t && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
+            dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)) d*=sk.edge??0.5;
+        // 노출된 후열은 직격에 취약하다. 보호자의 거리와 전투 가능 여부를 피격 때 확인한다.
+        if (sk.snipe && isBack(e)) {
+          const covered=rearGuard(st,e);
+          if(covered) d*=0.45;
+          else d*=e===t?1.85:1.25;
+        }
+        if(e.strain) d*=1+0.4*e.strain;
+        // 교대 쌍이 서로 닿는 동안만 신선한 전열이 연타를 끊고 받쳐 준다.
+        if (u.skills[0].pressure && e.braceUntil>st.t && e.partner?.alive && !e.partner.fled &&
+            e.partner.stunUntil<=st.t && dist(e,e.partner)<32 && !barrier(st,e,e.partner)) d*=0.5;
+        if(sk.pressure && !isBack(e)) {
+          e.strain=min(3,(e.strain||0)+1);
+          e.strainEnd=st.t+3;
+          if(e.strain===2) st.fx.push({kind:'label',x:e.x,y:e.y-22,text:'방어 약화',t:0,side:e.side});
+        }
+      }
       if (sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
       else if (e.atGate && u.side!==e.side && (e.side?u.x<188:u.x>132)) d *= 0.7;
       // 능력치 전투: 비율 방어 — K · 공격 / (공격 + 방어 × (1 - 관통)). 방어가 높아도 피해가 0 이 되지는 않는다.
@@ -2359,17 +2377,33 @@ const Battle = (() => {
     const boss=st.raidBoss;
     if(!boss.alive || boss.g.routed || u.hold>st.t || u.tauntUntil>st.t) return false;
     const plan=acceptedPlan(u), d=dist(u,boss);
-    if(plan==='rotate' && !isBack(u) && u.hp<=u.maxHp*0.4 && d<32 &&
+    const pressured=boss.skills[0].pressure;
+    if(plan==='rotate' && !isBack(u) && (u.hp<=u.maxHp*0.4 || u.strain>=1) && d<(pressured?36:32) &&
         !(u.g.exchangeUntil>st.t) && !(u.restUntil>st.t)) {
       const relief=u.g.units.find(a=>a!==u && a.alive && !a.fled && !isBack(a) &&
-        a.hp>a.maxHp*0.55 && a.stunUntil<=st.t && acceptedPlan(a)==='rotate');
+        a.hp>a.maxHp*0.55 && a.stunUntil<=st.t && acceptedPlan(a)==='rotate' &&
+        (!pressured || (dist(u,a)<32 && !barrier(st,u,a))));
       if(relief) {
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
+        if(pressured) {
+          // 연타를 받던 전열을 가까운 동료가 인계하면 적이 목표를 놓쳐 빈틈이 생긴다.
+          if(u.strain && dist(relief,boss)<=36 && !barrier(st,relief,boss) && !(boss.regroupUntil>st.t)) {
+            boss.regroupUntil=st.t+4;
+            boss.skills[0].left+=0.85;
+            boss.skills[1].left+=1.6;
+            boss.openUntil=max(boss.openUntil||0,st.t+1.5);
+            st.fx.push({kind:'label',x:boss.x,y:boss.y-24,text:'연타 중단',t:0,side:boss.side});
+          }
+          relief.strain=0;
+          u.braceUntil=relief.braceUntil=st.t+1.6;
+          u.partner=relief; relief.partner=u;
+          u.g.exchangeUntil=st.t+2.6;
+        }
         st.fx.push({kind:'label',x:u.x,y:u.y-22,text:'교대',t:0,side:u.side});
       }
     }
-    if(u.restUntil>st.t && u.hp<u.maxHp*0.65) {
+    if(u.restUntil>st.t && (u.hp<u.maxHp*0.65 || u.strain)) {
       raidStep(st,u,speed,boss.x-56,u.y);
       return true;
     }
@@ -2502,7 +2536,10 @@ const Battle = (() => {
       if (u.tactics && u.tauntUntil > st.t && u.tauntBy === e) return e;
       let score = d;
       // 공격대 특기도 사거리·은신·차폐·도발 판정 이후에만 대상을 고른다.
-      if (u.raidSize && sk.aim) {
+      if (sk.pressure) {
+        // 자세가 무너진 전열을 연속으로 노린다. 교대해 사거리에서 벗어나면 추격을 멈춘다.
+        score-=40*(e.strain||0);
+      } else if (u.raidSize && sk.aim) {
         if (sk.aim==='weak') score=e.hp/e.maxHp*1000+d/100;
         if (sk.aim==='rear') score=-d-(isBack(e)?150:0);
         if (sk.aim==='heal' && e.healer) score-=150;
@@ -2914,6 +2951,7 @@ const Battle = (() => {
     if (st.pp && !st.over && st.tick % PT === 0) passiveTick(st, live);
     for (const u of live) {
       u.ox = u.x; u.oy = u.y; u.dashed = false;
+      if (u.strain && (u.strainEnd<=st.t || dist(u,st.raidBoss)>36)) u.strain=0;
       if (u.tactics) assess(st, u);
     }
     if (st.field) directField(st, live);
