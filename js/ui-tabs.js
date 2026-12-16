@@ -1317,7 +1317,7 @@
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
         return el('div', { class: 'member-pick' },
-          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null) : null,
+          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null,c.raidSize) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,

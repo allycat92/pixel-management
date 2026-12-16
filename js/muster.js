@@ -108,7 +108,7 @@ Object.assign(Game, {
           // 수용도 값이 없는 구 편성은 기존 판단 규칙으로 재생한다.
           const order = this.orderAcceptance(m, o.c);
           u.tactics = { chance, style, drill: 2, accept: order?.chance ?? 0 };
-          if(o.directive && o.directive!=='auto' && Object.hasOwn(this.fieldOrders,o.directive)) u.tactics.directive=o.directive;
+          if(o.directive && o.directive!=='auto' && (Object.hasOwn(this.fieldOrders,o.directive) || (c.raidSize && Object.hasOwn(this.raidOrders,o.directive)))) u.tactics.directive=o.directive;
           this.eraUnit(m,u);
         }
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)

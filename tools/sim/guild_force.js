@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -259,26 +259,32 @@ function run(seed,stage,script,places=false){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
- if(places==='patterns'||places==='raid-lines'){
+ if(places==='patterns'||places==='raid-lines'||places==='raid-orders'){
   const size=stage===3?30:50,rows=[];
   assert.ok(G.postMonsterRaid(size));
   const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
   // Keep the contract, roster, reinforcement rolls and battle seed fixed across comparisons.
-  if(places==='raid-lines'){
+  if(places==='raid-lines'||places==='raid-orders'){
    const native=Object.entries(G.raidPatterns).filter(([,r])=>r.size===size).map(([enemy,r])=>[enemy,r.lands[0]]);
-   const lines={spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
+   const orders=places==='raid-orders';
+   const lines=orders?Object.fromEntries(['auto',...Object.keys(G.raidOrders)].map(k=>[k,['center','left','right']])):{spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
    for(const [enemy,terrain] of native){
     const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
-    let seed0;
+    let seed0,baseline;
     for(const [directive,line] of Object.entries(lines)){
-     const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,deployment:line[j]}));
+     const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,deployment:line[j],directive:orders?directive:undefined}));
      const spec=G.muster({...card,enemy,province},troops);
      seed0??=spec.seed;
      assert.equal(spec.seed,seed0);
      assert.equal(spec.ground.region,terrain);
      assert.equal(spec.groups.filter(g=>g.deployment==='reserve').length,Number(directive==='reserve'));
      const won=Number(ctx.Battle.run(spec).winner===0);
-     rows.push({size,enemy,directive,terrain,won});
+     if(orders){
+      const expected=directive==='auto'?undefined:directive;
+      assert.equal(spec.groups.flatMap(g=>g.units).filter(u=>u.tactics && u.tactics.directive===expected && u.named).length,troops.length*5);
+     }
+     baseline??=won;
+     rows.push({size,enemy,directive,terrain,won,gain:Number(won>baseline),loss:Number(won<baseline)});
     }
    }
    return rows;
@@ -373,8 +379,8 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines'].includes(places));
- if(places==='patterns'||places==='raid-lines')assert.ok(min>=3&&max<=4);
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders'].includes(places));
+ if(places==='patterns'||places==='raid-lines'||places==='raid-orders')assert.ok(min>=3&&max<=4);
  else if(places && places!=='raids')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
@@ -395,8 +401,8 @@ if(!isMainThread){
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
-     if(places==='patterns'||places==='raid-lines'){
-      console.log([row.size,row.enemy,row.directive,row.terrain,sum('won')].join(','));
+     if(places==='patterns'||places==='raid-lines'||places==='raid-orders'){
+      console.log([row.size,row.enemy,row.directive,row.terrain,sum('won'),...(places==='raid-orders'?[sum('gain'),sum('loss')]:[])].join(','));
       continue;
      }
      if(places==='raids'){

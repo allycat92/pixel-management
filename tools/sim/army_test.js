@@ -387,4 +387,58 @@ for(const size of [30,50]){
  assert.equal(G.monsterRaidPlan(50).enemy,'와이번');
  assert.equal(B.begin(G.muster(s.contracts[0],party)).raidBoss.mon,'와이번');
 }
-console.log('army_test: raid skills, monster raids, siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
+{
+ const {G,s,B,party,small}=start();
+ assert.ok(G.postMonsterRaid(30));
+ const card={...s.contracts[0],enemy:'숲 트롤'};
+ for(const directive of Object.keys(G.raidOrders)){
+  const troops=party.map(u=>({...u,directive}));
+  assert.ok(!G.muster(small,troops).groups[0].units[0].tactics.directive);
+  const spec=G.muster(card,troops);
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
+  for(const chance of [0,100]){
+   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
+   const [lead,front,medic,archer]=st.units;
+   for(const [j,u] of [lead,front,medic,archer].entries()){
+    assert.equal(u.tactics.directive,directive);
+    Object.assign(u.tactics,{chance,accept:100});
+    u.x=218-j*5;u.y=125;
+    u.skills.forEach(k=>k.left=5);
+    u.pv=null;
+   }
+   boss.skills[0].left=5;
+   boss.skills[1].left=directive==='screen'?0:0.8;
+   if(directive==='rotate') lead.hp=lead.maxHp*0.35;
+   B.step(st);
+   if(directive==='scatter') assert.equal(!!lead.evasiveUntil,!!chance);
+   if(directive==='screen') assert.equal(st.fx.some(e=>e.kind==='guard'),!!chance);
+   if(directive==='rotate'){
+    assert.equal(!!lead.restUntil,!!chance);
+    assert.equal(!!front.relieveUntil,!!chance);
+    if(chance){
+     for(let i=0;i<8;i++) B.step(st);
+     assert.ok(lead.x<front.x && lead.x<218);
+    }
+   }
+  }
+ }
+ // Compare the same hit on the primary, an adjacent ally and an outer target.
+ const spec=G.muster(card,party.map(u=>({...u,directive:'scatter'})));
+ const splash=evading=>{
+  const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
+  const targets=st.units.slice(0,4);
+  for(const [j,u] of targets.entries()){
+   u.x=[222,213,195,191][j]; u.y=125; u.hp=u.maxHp=10000; u.pv=null;
+   u.skills.forEach(k=>k.left=5);
+   u.tactics.chance=0;
+   if(evading) u.evasiveUntil=1;
+  }
+  boss.skills[1].left=0;
+  B.step(st);
+  return targets.map(u=>u.taken);
+ };
+ const hits=splash(false);
+ assert.ok(hits.every(d=>d>0));
+ assert.deepEqual(splash(true),hits.map((d,j)=>j<2?d:d/2));
+}
+console.log('army_test: raid orders, raid skills, monster raids, siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');

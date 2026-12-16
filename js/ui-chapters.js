@@ -161,7 +161,7 @@ const GuildChapters = (() => {
       available.length?el('div',{},pick,btn(l.honored===s.day?'올해 헌액 완료':'50금 헌액',l.honored===s.day||s.gold<50,()=>Game.honorMember(Number(pick.value)))):null,
       ...l.roll.map(a=>row(a.year+'년 헌액',txt(a.text)))));
   }
-  function directive(co,picks,refresh,deployments){
+  function directive(co,picks,refresh,deployments,raid){
     let placement=null;
     if (deployments) {
       const choices=[
@@ -175,7 +175,8 @@ const GuildChapters = (() => {
       placement=el('div',{class:'deployment'},el('label',{},co.name+' 배치 ',select),
         txt(choices.find(a=>a[0]===select.value)[2]));
     }
-    const control=options(co.name+' 작전',Object.entries(Game.fieldOrders).map(([k,v])=>[k,v[0]]));
+    const orders=raid?{...Game.fieldOrders,...Game.raidOrders}:Game.fieldOrders;
+    const control=options(co.name+' 작전',Object.entries(orders).map(([k,v])=>[k,v[0]]));
     control.value=picks.get(co.id)||'auto';
     control.dataset.fkey='order-'+co.id;
     control.onchange=()=>{
@@ -183,7 +184,7 @@ const GuildChapters = (() => {
       refresh();
     };
     return el('div',{class:'field-directive'},placement,el('label',{},co.name+' 작전 ',control),
-      txt(Game.fieldOrders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
+      txt(orders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
   }
   function eraMember(m){
     const scar=m.scar,set=Game.relicSet(m);

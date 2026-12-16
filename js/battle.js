@@ -1977,14 +1977,15 @@ const Battle = (() => {
   // o: DOT_HIT (지속 피해 — 숫자를 띄우지 않는다), NO_GUARD (대신 맞은 몫 — 다시 넘기지 않는다), DOT_GUARD (지속 피해의 대신 맞은 몫 — 둘 다)
   function damage(st, target, dmg, crit, src, o) {
     if (!target.alive) return 0;
-    if (st.pp || st.escort?.ram===target) {
+    const screen=st.raidBoss && src===st.raidBoss && !o?.noGuard && rearGuard(st,target);
+    if (st.pp || st.escort?.ram===target || screen) {
       // 표식(받는 피해 +) → 대신 맞기(가장 가까운 보호자가 share 만큼, 35% 상한) → 받는 피해 − → 보호막
       const vu = target.buffs.length ? buffSum(target, 'vuln', st.t) : 0;
       if (vu) dmg *= 1 + vu;
       const escort = target.engine==='ram' && escortGuard(st,target);
-      const gb = !(o && o.noGuard) && (escort || target.guardBy);
+      const gb = !(o && o.noGuard) && (escort || screen || target.guardBy);
       if (gb && gb.alive && !gb.fled && gb !== target) {
-        const part = dmg * (escort ? 0.35 : min(0.35, gb.pv.guard.share));
+        const part = dmg * (escort || screen ? 0.35 : min(0.35, gb.pv.guard.share));
         dmg -= part;
         damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
@@ -2050,6 +2051,9 @@ const Battle = (() => {
     victims.forEach((e) => {
       if (e !== t && barrier(st,t,e)) return;
       let d = base * (e === t ? 1 : 0.7);
+      // 산개 직후 광역기 가장자리에 걸친 경우만 빗맞는다. 직격과 평타는 그대로다.
+      if (u===st.raidBoss && !basic && e!==t && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
+          dist(e,t)>sk.aoe*0.6) d*=0.5;
       if (sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
       else if (e.atGate && u.side!==e.side && (e.side?u.x<188:u.x>132)) d *= 0.7;
       // 능력치 전투: 비율 방어 — K · 공격 / (공격 + 방어 × (1 - 관통)). 방어가 높아도 피해가 0 이 되지는 않는다.
@@ -2329,6 +2333,75 @@ const Battle = (() => {
     }
     u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
   }
+  // 공격대 명령은 대장 판단과 단원의 수용 판정을 통과할 때 시작한다.
+  function rearGuard(st,target) {
+    if (!isBack(target) || target.g.routed || target.g.waiting) return null;
+    let best=null, near=46;
+    for (const a of target.g.units) {
+      if (!a.alive || a.fled || isBack(a) || a.stunUntil>st.t || a.hp<=a.maxHp*0.35 ||
+          acceptedPlan(a)!=='screen' || barrier(st,a,target)) continue;
+      const d=dist(a,target);
+      if (d<=near) { best=a; near=d; }
+    }
+    return best;
+  }
+  function raidStep(st,u,speed,x,y) {
+    endRun(st,u);
+    x=clamp(x,6,W-6); y=clamp(y,TOP+3,BOTTOM-3);
+    const dx=x-u.x,dy=y-u.y,d=len2(dx,dy);
+    if(d<2) return;
+    const path=routeVector(st,u,{x,y}) || [dx/d,dy/d];
+    const v=min(d,speed*DT);
+    u.x+=v*path[0]; u.y+=v*path[1]; u.face=dx>=0?1:-1;
+    u.moving=true; u.wantStep=v;
+  }
+  function raidManeuver(st,u,live,speed) {
+    const boss=st.raidBoss;
+    if(!boss.alive || boss.g.routed || u.hold>st.t || u.tauntUntil>st.t) return false;
+    const plan=acceptedPlan(u), d=dist(u,boss);
+    if(plan==='rotate' && !isBack(u) && u.hp<=u.maxHp*0.4 && d<32 &&
+        !(u.g.exchangeUntil>st.t) && !(u.restUntil>st.t)) {
+      const relief=u.g.units.find(a=>a!==u && a.alive && !a.fled && !isBack(a) &&
+        a.hp>a.maxHp*0.55 && a.stunUntil<=st.t && acceptedPlan(a)==='rotate');
+      if(relief) {
+        u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
+        relief.relieveUntil=st.t+1.6;
+        st.fx.push({kind:'label',x:u.x,y:u.y-22,text:'교대',t:0,side:u.side});
+      }
+    }
+    if(u.restUntil>st.t && u.hp<u.maxHp*0.65) {
+      raidStep(st,u,speed,boss.x-56,u.y);
+      return true;
+    }
+    if(u.relieveUntil>st.t && d>u.skills[0].range+sizeOf(boss)+BODY) {
+      raidStep(st,u,speed,boss.x,boss.y);
+      return true;
+    }
+    const sk=boss.skills[1];
+    if(plan!=='scatter' || sk.left>1.1 || d>sk.range+sk.aoe+15 ||
+        (sk.left<=0 && d>sk.range+BODY) || boss.stunUntil>st.t+1.1) return false;
+    // 공격·치유가 준비되면 본래 행동을 우선한다. 전열은 타격 거리 안에서만 이동한다.
+    const rear=isBack(u), reach=rangeOf(u,u.skills[0])+sizeOf(boss)+(rear?0:BODY);
+    if(d>reach || u.skills.some(k=>k.left<=DT)) return false;
+    // 주변 아군이 적은 방향으로 이동한다. 한 번 정한 방향은 잠시 유지한다.
+    if(!(u.spreadUntil>st.t)) {
+      let up=0,down=0;
+      for(const a of live) if(a!==u && a.side===u.side && !a.g.routed && dist(a,u)<sk.aoe) {
+        if(a.y<u.y) up++; else down++;
+      }
+      if(up+down<2) return false;
+      const sign=up===down?(u.y<boss.y?-1:1):up<down?-1:1;
+      const x=u.x-(rear?16:0),y=clamp(u.y+sign*(rear?28:14),TOP+3,BOTTOM-3);
+      const k=min(1,(reach-1)/(len2(x-boss.x,y-boss.y)||1));
+      u.spreadY=boss.y+(y-boss.y)*k;
+      u.spreadX=boss.x+(x-boss.x)*k;
+      u.spreadUntil=st.t+0.65;
+    }
+    if(len2(u.spreadX-u.x,u.spreadY-u.y)<2) return false;
+    raidStep(st,u,speed,u.spreadX,u.spreadY);
+    u.evasiveUntil=st.t+0.7;
+    return true;
+  }
   function acceptedPlan(u) {
     const c=u.g.captain;
     return c?.leader && c.alive && !c.fled && !c.g.routed && c.alert && (u===c || u.accepts)
@@ -2336,7 +2409,7 @@ const Battle = (() => {
   }
   function orders(u) {
     const plan=acceptedPlan(u);
-    if(plan) return ({flank:'rush',delay:'careful',protect:'guard',terrain:'careful'})[plan] || plan;
+    if(plan) return ({flank:'rush',delay:'careful',protect:'guard',terrain:'careful',screen:'guard',rotate:'careful',scatter:'careful'})[plan] || plan;
     const c = u.g.captain;
     return c && c.leader && c.alive && !c.fled && !c.g.routed && c.alert &&
       (u.tactics.accept == null || u.accepts) ? c.tactics.style : u.tactics.style;
@@ -2412,7 +2485,8 @@ const Battle = (() => {
         if (a.side !== u.side) continue;
         const ratio = a.hp / a.maxHp;
         if (ratio >= threshold || dist(a, u) > sk.range || (sk.shot && barrier(st,u,a))) continue;
-        const score = u.tactics?.drill && !u.alert && ratio >= 0.25
+        const score = a.restUntil>st.t && a.g===u.g && acceptedPlan(u)==='rotate' ? ratio-1 :
+          u.tactics?.drill && !u.alert && ratio >= 0.25
           ? 0.25 + 0.4 * dist(a, u) / sk.range
           : ratio - (u.alert && sk.left <= 0 ? triage(u, a, sk, live) : 0);
         if (score < worst) { worst = score; best = a; }
@@ -2864,6 +2938,7 @@ const Battle = (() => {
         continue;
       }
       if (st.over || u.stunUntil > st.t) { endRun(st, u); continue; }
+      if (st.raidBoss && u.side===0 && u.tactics?.directive && raidManeuver(st,u,live,SPD)) continue;
       if (u.engine && siegeAction(st,u,live,SPD)) continue;
       if(st.escort && u.escortOffset!=null && u.side===st.escort.ram.side && !(u.tauntUntil>st.t)) {
         escortAction(st,u,live,SPD); continue;
