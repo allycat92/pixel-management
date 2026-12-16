@@ -5,7 +5,40 @@ const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads')
 const {makeScript,mulberry}=require('./bot.js');
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
-function run(seed,stage,script){
+function comparePlaces(G,ctx,party) {
+ const s=G.state,rows=[],id=s.nextId;
+ const sites=['frostpass','manaspring','nfort','frost','valen'];
+ // Hold the attacker and objective fixed, even if this front is not open on the starting map.
+ G.pickAttacker=()=>'crown';
+ G.reachable=()=>sites;
+ for(const p of sites){
+  assert.equal(G.owner(p),'north');
+  s.contracts=[];s.nextId=id;
+  G.pressTarget=()=>p;
+  G.offerCampaign({a:'crown',b:'north'});
+  const recon=s.contracts.find(c=>c.operation?.stage==='recon');
+  assert.ok(recon?.operation.base.campaign.champ && recon.campaign.lead);
+  assert.equal(recon.campaign.capital,p==='valen');
+  const card=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
+  assert.equal(G.dispatchSlots(card),3);
+  let enemy;
+  for(let count=1;count<=3;count++){
+   const selected=party.slice(0,count).map((unit,j)=>({...unit,deployment:['center','left','right'][j]}));
+   const spec=G.muster(card,selected);
+   for(const side of [0,1])assert.equal(spec.groups.filter(g=>g.side===side).flatMap(g=>g.units).length,50);
+   const foes=spec.groups.filter(g=>g.side===1);
+   const signature=JSON.stringify(foes);
+   if(enemy)assert.equal(signature,enemy);
+   enemy=signature;
+   const core=foes.filter(g=>g.champ).flatMap(g=>g.units).length;
+   const hp=foes.flatMap(g=>g.units).reduce((v,u)=>v+u.st.hp,0);
+   const won=Number(ctx.Battle.run(spec).winner===0);
+   rows.push({p,count,stars:card.level,lv:spec.lv,core,hp,won});
+  }
+ }
+ return rows;
+}
+function run(seed,stage,script,places=false){
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),
   localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
  script.runInContext(ctx);
@@ -69,6 +102,7 @@ function run(seed,stage,script){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
+ if(places)return comparePlaces(G,ctx,party);
  const original=G.muster,needle='const OWN_MAX = c.kings ? KINGS_SLOTS : MAX_GROUPS;';
  assert.ok(original.toString().includes(needle));
  const muster=vm.runInContext('({'+original.toString().replace(needle,'const OWN_MAX = 5;')+'}).muster',ctx);
@@ -113,16 +147,18 @@ if(!isMainThread){
  const {first,step,n,min,max}=workerData;
  for(let i=first;i<=n;i+=step){
   const rows=[];
-  for(let j=min;j<=max;j++)rows.push(...run(i,j,script));
+  for(let j=min;j<=max;j++)rows.push(...run(i,j,script,workerData.places));
   parentPort.postMessage({i,rows});
  }
 }else{
  const [n=54,workers=4,min=1,max=5]=process.argv.slice(2).map(Number);
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
+ const places=process.argv[6]==='places';
+ if(places)assert.ok(min===5&&max===5);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    samples.push(sample);
@@ -130,6 +166,11 @@ if(!isMainThread){
    if(samples.length!==n)return;
    assert.equal(new Set(samples.map(s=>s.i)).size,n);
    for(const [k,row] of sample.rows.entries()){
+    if(places){
+     const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
+     console.log([row.p,row.count,row.stars,row.lv,sum('core')/n,Math.round(sum('hp')/n),sum('won')].join(','));
+     continue;
+    }
     const {name,type,count,lv}=row;
     const all=samples.map(s=>s.rows[k].wins);
     const wins=plans.map((_,j)=>all.reduce((a,r)=>a+r[j],0));
