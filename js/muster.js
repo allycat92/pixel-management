@@ -355,7 +355,8 @@ Object.assign(Game, {
   warElitePlan(c) {
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.raidSize || c.kings || c.cultQuest ||
         !ELITE_JOBS[c.issuer] || !ELITE_JOBS[c.target]) return null;
-    const stars = c.level || 1;
+    // 결전의 권장 난도와 별개로 파견 정예는 원래 전장의 등급을 따른다.
+    const stars = (c.operation?.stage === 'assault' ? c.operation.base.level : c.level) || 1;
     const tier = Math.max(this.armyProfile(c)?.tier ?? 0, [4,6,7,9,10].filter(n=>stars>=n).length);
     return {tier, rate:[0,10,20,35,50,65][tier], master:[0,0,0,15,30,45][tier]};
   },

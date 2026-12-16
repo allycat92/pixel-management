@@ -17,6 +17,34 @@ function start(seed=1){
  return {G,s,B,party,small,recon,big,assault};
 }
 const count=(spec,side)=>spec.groups.filter(g=>g.side===side).reduce((n,g)=>n+g.units.length,0);
+// The fort rating guides recruitment without scaling the garrison or side missions.
+{
+ const {G,s,party}=start(51);
+ for(const p of ['nfort','inquisition','burning','rockfort','verna','valen','frost']){
+  const cp={id:s.nextId++,attacker:'crown',defender:'north',slots:3,champ:true,lead:true};
+  const level=G.campaignLevel(p,cp);
+  const recon=G.campaignCard(cp,p,'attack','crown','north',level);
+  const base=recon.operation.base;
+  const fort=['nfort','inquisition','burning','rockfort'].includes(p);
+  assert.equal(recon.level,level-2);
+  assert.equal(G.siegeCard(base,'supplies').level,level-1);
+  assert.equal(G.campaignCard(cp,p,'defend','north','crown',level).level,level);
+  assert.equal(G.fortAssaultRating(base),fort?10:null);
+  const done=['recon','supplies','reserves'];
+  const assault=G.siegeCard(base,'assault',done,done);
+  assert.equal(assault.level,fort?10:level);
+  assert.equal(base.level,level);
+  if(!fort) continue;
+  assert.equal(G.warElitePlan(assault).rate,50);
+  const previous={...assault,level};
+  assert.equal(JSON.stringify(G.muster(assault,party)),JSON.stringify(G.muster(previous,party)));
+  if(p==='nfort'){
+   s.contracts.unshift(previous);
+   assert.ok(G.save() && G.load());
+   assert.equal(G.state.contracts.find(c=>c.id===previous.id).level,10);
+  }
+ }
+}
 // Faction troops are chosen only among rank-and-file soldiers of the matching class.
 {
  const {G,B,party,small,big}=start(214);

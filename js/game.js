@@ -343,6 +343,10 @@ const Game = {
       this.beginAccounts(true);
       this.restoreBirthYears(st);
       this.restoreUnitFaces(st);
+      // 접수대에 남은 결전만 재평가한다. 이미 출격한 편성과 전투 기록은 유지한다.
+      for (const c of st.contracts) if (c.operation?.stage === 'assault') {
+        c.level = this.fortAssaultRating(c.operation.base) ?? c.level;
+      }
       this.openRivalYear();
     }
     if (this.yearTurns && !st.yearRules) {

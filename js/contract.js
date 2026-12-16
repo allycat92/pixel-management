@@ -683,6 +683,15 @@ Object.assign(Game, {
     return clamp(c, 0.03, 0.97);
   },
 
+  // 요새 결전의 권장 난도만 올린다. 원본은 정찰·선택 작전과 병력 편성에 그대로 사용한다.
+  fortAssaultRating(base) {
+    if (!this.yearTurns || !this.battleMode() || base.campaign?.side !== 'attack' ||
+        base.enemy || base.cultQuest || !PROVINCES[base.province]) return null;
+    const site = this.armySite(base.province);
+    if (!site.castle || site.tier !== 4) return null;
+    return Math.max(base.level, 10);
+  },
+
   // 공략전은 정찰 한 장으로 시작한다. 같은 전역의 선택지는 출격 시 모두 내려가며
   // 귀환 결과에 따라 남은 선택지만 새 번호로 올린다. 원본 카드를 직접 바꾸지 않는다.
   siegeCard(base, stage, tried = [], cleared = []) {
@@ -691,7 +700,9 @@ Object.assign(Game, {
     const c = { ...base, campaign: { ...base.campaign }, operation: { base, stage, tried, cleared },
       title: base.title + ' · ' + (names[stage] || this.siegeWorks(base)[stage][0]), id: stage === 'recon' ? base.id : s.nextId++,
       expires: stage === 'recon' ? base.expires : s.day + 3, days: stage === 'recon' ? 0 : 1 };
-    if (!final) {
+    if (final) {
+      c.level = this.fortAssaultRating(base) ?? base.level;
+    } else {
       c.campaign.slots = 1;
       c.campaign.champ = false;
       c.type = stage === 'recon' ? 'explore' : 'raid';
