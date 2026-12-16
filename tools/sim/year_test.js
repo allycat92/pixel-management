@@ -817,7 +817,7 @@ for (const mode of ['battle','roll']) {
   m.quests = 11;
   assert.equal(G.advanceOfficer(m.id), true);
   assert.equal(G.aideOf(co), m);
-  assert.equal(G.kitOf(m).sk.length, 2);
+  assert.equal(G.kitOf(m).sk.length, 3);
   assert.equal(G.advanceOfficer(m.id, true), false);
   const portrait = m.look.officer;
   assert.ok(Number.isInteger(portrait));
@@ -840,7 +840,7 @@ for (const mode of ['battle','roll']) {
   assert.equal(G.leadOf(m), G.leadOf(leader));
   assert.equal(G.className(m), G.className(leader));
   assert.equal(G.kitOf(m).sk, G.kitOf(leader).sk);
-  assert.equal(G.skillsOf(m).actives.length, 2);
+  assert.equal(G.skillsOf(m).actives.length, 3);
   const next = G.makeContract({type:'hunt',province:'frost',issuer:'north',level:1});
   s.contracts.unshift(next);
   assert.ok(G.dispatch(next.id, units(G,co)));
@@ -892,4 +892,87 @@ for (const mode of ['battle','roll']) {
   assert.equal(G.apprenticeBonus(novice,'training'),30);
   assert.equal(G.apprenticeBonus(other,'training'),0);
 }
-console.log('year_test: succession, officers, portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');
+// Check every added skill through the same dispatch kits, descriptions and AI as live play.
+{
+  const {G,s,ctx,co}=start();
+  const {Battle:B,CLASS_SKILLS,PROMOTIONS,MASTERS,CAPTAIN_CLASSES,HERO_CLASSES,HEROES}=vm.runInContext(
+    '({Battle,CLASS_SKILLS,PROMOTIONS,MASTERS,CAPTAIN_CLASSES,HERO_CLASSES,HEROES})',ctx);
+  const card=G.makeContract({province:'wheat',type:'hunt',enemy:'고블린',issuer:'locals',level:2});
+  const sample=G.muster(card,units(G,co));
+  const names=new Set();
+  function trigger(sk,silent=false) {
+    const spec=JSON.parse(JSON.stringify(sample));
+    delete spec.ground;
+    const actor=spec.groups[0].units[0];
+    actor.sk=sk; delete actor.ult; delete actor.p;
+    const st=B.begin(spec),u=st.units[0],enemy=st.units.find(q=>q.side===1);
+    u.x=145;u.y=enemy.y=125;enemy.x=154;
+    u.hp=u.maxHp*0.4;
+    u.skills.forEach(a=>a.left=6);
+    const extra=u.skills.at(-1);
+    extra.left=0;
+    if(silent) u.silenceUntil=2;
+    B.step(st);
+    assert.equal(extra.left>0,!silent,extra.name);
+    assert.equal(st.fx.some(f=>f.kind==='label' && f.text===extra.name),!silent,extra.name);
+    assert.ok(u.skills[0].left>5);
+    if(sk.length===3) assert.ok(u.skills[1].left>5);
+  }
+  function check(m,n) {
+    const {sk}=G.kitOf(m), shown=G.skillsOf(m).actives;
+    assert.equal(sk.length,n);
+    assert.equal(shown.length,n);
+    assert.equal(new Set(sk.map(a=>a.name)).size,n);
+    const b=sk.at(-1);
+    assert.equal(b.name,shown.at(-1).name);
+    assert.ok(shown.at(-1).battle.includes(b.cd+'초'));
+    if(b.slow) assert.ok(shown.at(-1).battle.includes('둔화 '+b.slow+'초'));
+    assert.ok(!names.has(b.name),b.name);
+    names.add(b.name);
+    trigger(sk);
+    trigger(sk,true);
+  }
+  for(const cls of Object.keys(CLASS_SKILLS)){
+    const m=G.makeUnit(cls);
+    check(m,2);
+    for(const a of PROMOTIONS[cls]){
+      check({...m,adv:a.key},2);
+      for(const t of MASTERS[a.key])check({...m,adv:a.key,master:t.key},2);
+    }
+  }
+  for(const key of Object.keys(CAPTAIN_CLASSES))check(G.makeCaptain(key),3);
+  for(const key of Object.keys(HERO_CLASSES)){
+    const m=G.makeHero(Object.keys(HEROES).find(k=>HEROES[k].hcls===key));
+    check(m,3);
+    const b=G.kitOf(m).sk[2];
+    s.heroes[m.hero].ch=3;
+    const aide=G.aideKitOf(m);
+    assert.equal(aide.length,3);
+    assert.deepEqual(aide[2],b);
+    trigger(aide);
+  }
+  assert.equal(names.size,91);
+  // When the original special has no target, try the other ready special this tick.
+  for(const inReach of [false,true]){
+    const spec=JSON.parse(JSON.stringify(sample));
+    delete spec.ground;
+    const actor=spec.groups[0].units[0];
+    delete actor.p; delete actor.ult;
+    actor.sk=CAPTAIN_CLASSES.blademaster.acts;
+    const st=B.begin(spec),u=st.units[0];
+    u.x=140;u.y=125;
+    for(const enemy of st.units.filter(e=>e.side===1)){
+      enemy.x=inReach?150:180;enemy.y=125;
+    }
+    u.skills[1].left=u.skills[2].left=0;
+    B.step(st);
+    assert.equal(u.skills[1].left>0,inReach);
+    assert.equal(u.skills[2].left>0,!inReach);
+  }
+  // Generic soldiers and leaders get their own extra skill, with no monster changes.
+  const war=G.makeContract({province:'frost',issuer:'crown',target:'north',type:'siege',level:3});
+  const enemies=G.muster(war,units(G,co)).groups.filter(g=>g.side===1);
+  assert.ok(enemies.length);
+  for(const g of enemies) g.units.forEach((u,i)=>assert.equal(u.sk.length,i?2:3));
+}
+console.log('year_test: 91 additional actives, succession, officers, portraits, accounts, relationships, instant returns, annual terms, aging, rival contracts and recruitment, campaign branches and saves passed');

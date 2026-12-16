@@ -335,6 +335,12 @@ Object.assign(Game, {
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
+    // 직속 외의 일반 병력도 새 출격 때만 추가 기술을 기록한다. 기존 전투 기록은 그대로 재생한다.
+    for (const group of groups) group.units.forEach((u,i)=>{
+      if (u.sk || u.mon || u.engine || !CLASS_SKILLS[u.cls]) return;
+      const basic=CLASS_SKILLS[u.cls].b, extra=MEMBER_ACTIVE[u.cls];
+      u.sk=i===0 ? [basic,GENERIC_SPECIAL[u.cls],extra] : [basic,extra];
+    });
     if (this.yearTurns && bm && s.ledger) this.guildFormation(c,groups);
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;

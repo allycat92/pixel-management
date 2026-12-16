@@ -598,7 +598,7 @@ const UI = (() => {
     // 이름 → 그 줄의 설명 칸: 전투 패시브가 앞 줄(특기·지휘)과 이름이 같으면 새 줄 대신 그 줄 아래에 붙인다 (같은 이름 두 줄로 보이지 않게)
     const byName = {};
     const rows = sk.actives.map((a, i) => {
-      const d = el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? (sk.aide ? '[부관 기본기] ' : '[기본기] ') : i ? '[특기] ' : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` });
+      const d = el('span', { class: 'sk-desc', text: `${i === 0 && sk.actives.length > 1 ? (sk.aide ? '[부관 기본기] ' : '[기본기] ') : i ? (sk.actives.length > 2 ? '[특기 '+i+'] ' : '[특기] ') : ''}${a.battle}${a.mission ? ` / 의뢰: ${a.mission}` : ''}` });
       byName[a.name] = byName[a.name] || d;
       return el('div', { class: 'sk-row' }, el('span', { class: `skill act ${i ? 'special' : ''}`, text: `◆ ${a.name}` }), d);
     });
@@ -620,7 +620,7 @@ const UI = (() => {
     });
     if (sk.aideKit) rows.push(el('div', { class: 'sk-row aide-kit' },
       el('span', { class: 'skill passive', title: '부관 칸에 서면 쓰는 키트 (대원 칸이면 위의 키트 그대로)', text: '◈ 부관 키트' }),
-      el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기]' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ')
+      el('span', { class: 'sk-desc', text: sk.aideKit.map((a, i) => `${i ? '[특기 '+i+']' : '[기본기]'} ${a.name}: ${a.battle}`).join(' / ')
         + (sk.aidePassive ? ` / [패시브] ${sk.aidePassive.name}: ${sk.aidePassive.desc.replace(/\n/g, ' ')} — 역할: ${sk.aidePassive.role}` : '') })));
     if (sk.standIn) rows.push(el('div', { class: 'sk-row' },
       el('span', { class: 'skill passive', text: '◈ 대리 부관' }),

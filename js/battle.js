@@ -61,14 +61,6 @@ const Battle = (() => {
   const SLOW_MUL = 0.5;   // 느려짐(거미줄): 이동 속도 배율
   const SHOT_COLOR = { arrow: '#e8e4d8', fire: '#ff9a3c', curse: '#b47aff', bolt: '#7fd6ff', dagger: '#e0e8f0', holy: '#fff2a8', web: '#e4e4ec' };
 
-  // 범용 부대장(외부 용병단 단장, 세력 부대장)이 쓰는 특기
-  const GENERIC_SPECIAL = {
-    warrior: SK.melee('돌격', 1.5, 9, { dash: true, stun: 0.4 }),
-    archer: SK.shot('일제 사격', 'arrow', 0.8, 95, 8, { hits: 3 }),
-    mage: SK.shot('화염 폭발', 'fire', 1.4, 85, 9, { aoe: 20 }),
-    cleric: SK.heal('집단 치유', 0.9, 60, 10, { aoe: 35 }),
-    rogue: SK.melee('급소 찌르기', 1.8, 8, { exec: 0.6, dash: true }),
-  };
   // 괴물 스킬
   function monsterSkills(ud) {
     const tpl = ENEMIES[ud.mon] && ENEMIES[ud.mon].tpl;
@@ -2614,7 +2606,7 @@ const Battle = (() => {
     // 아군 대장·특별 용병의 특기는 컷인으로 보여 준다 — 주인 11-28: 인물마다 전투당 첫 사용만 (궁극기는 늘, fireUlt)
     if (sk !== u.skills[0] && u.unique && u.side === 0 && !u.cutDone) { u.cutDone = true; st.cutins.push({ t: st.t, name: u.named, skill: sk.name, art: u.art, look: u.look }); }
     if (sk !== u.skills[0]) {
-      u.spHits = 0;
+      if (sk === u.skills[1]) u.spHits = 0;
       if (st.mor) u.mcast = (u.mcast || 0) + 1;   // MOR: 특기 번호 — 보스 일격·포효의 사기 충격은 특기 한 번에 한 번 (js/morale.js hits)
       if (st.ultUnits && st.ultUnits.length && isCaster(u)) { u.castT = st.t; st.ultPoke = true; }   // 궁극기 「적 마법사·치유사가 특기를 쓰면」
     }
@@ -2983,10 +2975,22 @@ const Battle = (() => {
       }
       // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];
-      if (special && special.left <= 0 && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
-      if (special && special.left <= 0 && !silent) {   // 침묵: 특기를 쓰지 못한다 (주인 12-03 「특기 봉쇄」 — 대기만 멈추는 게 아니라 발동도 막음)
-        const t = pickTarget(st, u, special, live);
-        if (t) { endRun(st, u); useSkill(st, u, special, t, live); continue; }
+      const ready = special && special.left <= 0 || u.skills[2]?.left <= 0;
+      if (ready && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
+      if (ready && !silent) {
+        // 기존 특기를 먼저 검사한다. 사거리 밖이거나 치유 대상이 없으면 다음 특기도 시도한다.
+        let cast = false;
+        for (let i=1; i<u.skills.length; i++) {
+          const sk=u.skills[i];
+          if (sk.left>0) continue;
+          const t=pickTarget(st,u,sk,live);
+          if (!t) continue;
+          endRun(st,u);
+          useSkill(st,u,sk,t,live);
+          cast=true;
+          break;
+        }
+        if (cast) continue;
       }
       const basic = u.skills[0];
       // 치유형: 다친 아군이 있으면 치유, 없으면 전열 뒤를 따라간다

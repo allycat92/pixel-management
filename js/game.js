@@ -1445,7 +1445,7 @@ const Game = {
     const c = this.currentClass(m);
     return [{ key: c.key, name: c.name, skill: c.skill, fx: c.fx }];
   },
-  // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 특기?], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
+  // 자리까지 본 전투 키트 (5인 용병대 P1, 설계안 §2.1): { sk: [기본기, 기존 특기(있는 경우), 추가 특기], aide: 부관 칸인가, kit: 부관 키트를 쓰는가 }
   // c: 그 단원이 서는 용병단 (없으면 지금 소속). 부관 키트는 특별 용병(aideActs)·세력 정예(eliteAideBasic + ELITE_AIDE 특기)가 부관 칸에 설 때만.
   // 대리 부관(일반 대원)과 대원 칸의 특별 용병·정예는 자기 키트 그대로. 궁극기(ult)는 대장만 (P3).
   // p (P2, 설계안 §2.1·§5): 전투 패시브 목록 — 대장 lead.p, 부관 키트(특별 용병 HERO_P·정예 ELITE_AIDE_P) + 정예의 대원 패시브,
@@ -1461,11 +1461,11 @@ const Game = {
     const legacy = this.specialJob(m);
     if (legacy) return { sk: kit ? legacy.aideActs : legacy.acts, aide, kit, p: kit && legacy.p ? [legacy.p] : [] };
     if (m.hcls) { const H = HERO_CLASSES[m.hcls]; return { sk: this.heroActs(m, kit), aide, kit, p: [...(kit && H.p ? [H.p] : []), ...this.heroPassives(m)] }; }
-    const b = this.currentClass(m).b;
+    const {b,key:job} = this.currentClass(m);
     const p = this.memberPassives(m);
     // 정예의 부관 패시브는 앞에 둔다: 노림(prefer)은 뒤의 것이 이기므로, 대원이 전직으로 고른 노림(예: 천공 사수 큰 적)이 세력 기본 노림을 대신한다
     if (kit && this.officerKit(m).p) p.unshift(this.officerKit(m).p);
-    return { sk: kit ? [eliteAideBasic(b), this.officerKit(m).special] : [b], aide, kit, p };
+    return { sk: kit ? [eliteAideBasic(b), this.officerKit(m).special, MEMBER_ACTIVE[job]] : [b, MEMBER_ACTIVE[job]], aide, kit, p };
   },
   // 영웅 풀 고르기 (주인 12-05 「이상한 등장조건 붙이지 말고 등장 타이밍에 완전히 랜덤」): 등장 시점은 등급 E·D·C·B·A 하나씩(5번),
   // 4명이면 D 나 B 시점 하나를 빼고, 6명이면 C 나 B 에 한 번 더 (4/5/6 = 25/50/25%). 시점마다 17명 가운데 아무나 하나 (겹치지 않게만) —
@@ -1501,7 +1501,7 @@ const Game = {
   heroActs(m, aideKit) {
     const H = HERO_CLASSES[m.hcls], base = aideKit ? H.aideActs : H.acts, R = this.heroRewards(m);
     if (!R || !R.up || this.heroIdx(m) < 3) return base;
-    return base.map((b, i) => (i === 0 ? { ...b, ...((aideKit && R.up.aideBasic) || R.up.basic) } : { ...b, ...R.up.special }));
+    return base.map((b, i) => (i === 0 ? { ...b, ...((aideKit && R.up.aideBasic) || R.up.basic) } : i === 1 ? { ...b, ...R.up.special } : b));
   },
   // 대원의 전직 패시브: [상급, 최상급] (기본 직업은 없음)
   memberPassives(m) {
@@ -1515,7 +1515,8 @@ const Game = {
     if (!this.hasAideKit(m)) return null;
     if (this.specialJob(m)) return this.specialJob(m).aideActs;
     if (m.hcls) return this.heroActs(m, true);
-    return [eliteAideBasic(this.currentClass(m).b), this.officerKit(m).special];
+    const job = this.currentClass(m);
+    return [eliteAideBasic(job.b), this.officerKit(m).special, MEMBER_ACTIVE[job.key]];
   },
   // 부관 칸에 서면 더해지는 전투 패시브 (미리 보기). 없으면 null
   aidePassiveOf(m) {
@@ -1564,9 +1565,11 @@ const Game = {
         passive: { name: H.skill, desc: `${describeFx(H.fx, battle, false)}${sc > 1 ? ` (효과 ×${sc})` : ''}` } };
     }
     const c = this.currentClass(m);
-    return { actives: [{ name: c.skill, battle: describeBattle(c.b), mission: describeFx(c.fx, battle) }], passive: null };
+    const extra = MEMBER_ACTIVE[c.key];
+    return { actives: [{ name: c.skill, battle: describeBattle(c.b), mission: describeFx(c.fx, battle) },
+      {name:extra.name, battle:describeBattle(extra)}], passive: null };
   },
-  // 전투에서 쓰는 액티브 스킬 [기본기, 특기?] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
+  // 전투에서 쓰는 액티브 스킬 [기본기, 특기 1~2개] — 자리(c: 그 용병단, 없으면 지금 소속)까지 본다 (kitOf)
   battleSkillsOf(m, c) { return this.kitOf(m, c).sk; },
   canPromote(m) { return !m.legacy && m.role !== 'captain' && !m.hcls && !m.adv && m.level >= PROMOTE_LEVEL; },
   canMaster(m) { return !m.legacy && m.role !== 'captain' && !m.hcls && m.adv && !m.master && m.level >= MASTER_LEVEL; },
