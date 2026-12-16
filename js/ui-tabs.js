@@ -1407,6 +1407,7 @@
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
+      c.raidSize ? el('div',{class:'small',text:Game.raidPatterns[c.enemy].skill.name+' · '+Game.raidPatterns[c.enemy].hint}) : null,
       c.raidSize ? el('div',{class:'small',text:armyLabel(c)+' · 빈자리는 지원군이 채웁니다. 체력 60% 이하에서 격노'+(c.raidSize===50?', 25% 이하에서 폭주':'')+' 상태가 되어 광역기를 더 자주 씁니다.'}) :
       Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  빈자리는 세력군이 채웁니다. 전선 지휘관이 쓰러지고 병력이 60% 이하로 줄면 해당 전선이 무너집니다.'}) : null,
       rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),

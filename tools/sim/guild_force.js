@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -259,6 +259,49 @@ function run(seed,stage,script,places=false){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
+ if(places==='patterns'||places==='raid-lines'){
+  const size=stage===3?30:50,rows=[];
+  assert.ok(G.postMonsterRaid(size));
+  const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
+  // Keep the contract, roster, reinforcement rolls and battle seed fixed across comparisons.
+  if(places==='raid-lines'){
+   const native={'숲 트롤':'forest','전갈 거인':'desert','설인':'frost','서리 트롤':'frost','리치의 망령':'swamp','와이번':'mountain'};
+   const lines={spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
+   for(const [enemy,terrain] of Object.entries(native)){
+    const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
+    let seed0;
+    for(const [directive,line] of Object.entries(lines)){
+     const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,deployment:line[j]}));
+     const spec=G.muster({...card,enemy,province},troops);
+     seed0??=spec.seed;
+     assert.equal(spec.seed,seed0);
+     assert.equal(spec.ground.region,terrain);
+     assert.equal(spec.groups.filter(g=>g.deployment==='reserve').length,Number(directive==='reserve'));
+     const won=Number(ctx.Battle.run(spec).winner===0);
+     rows.push({size,enemy,directive,terrain,won});
+    }
+   }
+   return rows;
+  }
+  for(const enemy of Object.keys(G.raidPatterns)){
+   let seed0;
+   for(const directive of ['rush','guard','terrain']){
+    const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,directive,deployment:['center','left','right'][j]}));
+    const spec=G.muster({...card,enemy},troops);
+    seed0??=spec.seed;
+    assert.equal(spec.seed,seed0);
+    assert.equal(spec.groups.flatMap(g=>g.units).filter(u=>u.tactics?.directive===directive).length,troops.length*5);
+    for(const terrain of ['plains','swamp','frost','mountain']){
+     const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
+     const ground=G.groundPlan({...card,province,enemy});
+     assert.equal(ground.region,terrain);
+     const won=Number(ctx.Battle.run({...spec,terrain,ground}).winner===0);
+     rows.push({size,enemy,directive,terrain,won});
+    }
+   }
+  }
+  return rows;
+ }
  if(places==='raids'){
   const rows=[];
   for(const size of [30,50]){
@@ -329,8 +372,9 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids'].includes(places));
- if(places && places!=='raids')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines'].includes(places));
+ if(places==='patterns'||places==='raid-lines')assert.ok(min>=3&&max<=4);
+ else if(places && places!=='raids')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
   const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places}});
@@ -350,6 +394,10 @@ if(!isMainThread){
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
+     if(places==='patterns'||places==='raid-lines'){
+      console.log([row.size,row.enemy,row.directive,row.terrain,sum('won')].join(','));
+      continue;
+     }
      if(places==='raids'){
       console.log([row.p,row.tag,row.count,sum('won'),(sum('time')/n).toFixed(1),Math.round(sum('hp')/n)].join(','));
       continue;

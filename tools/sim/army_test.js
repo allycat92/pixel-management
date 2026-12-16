@@ -328,4 +328,41 @@ for(const size of [30,50]){
  G.state.day++;
  assert.ok(G.postMonsterRaid(size));
 }
-console.log('army_test: monster raids, siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
+{
+ const {G,B,party,s}=start(41);
+ assert.ok(G.postMonsterRaid(30));
+ const card=s.contracts.find(q=>q.raidSize===30);
+ const names=new Set();
+ for(const enemy of Object.keys(G.raidPatterns)){
+  const spec=G.muster({...card,enemy},party);
+  const state=B.begin({...spec,ground:null}),boss=state.raidBoss;
+  const sk=boss.skills[1];
+  names.add(sk.name);
+  // Freeze the front, a wounded unit and a distant group for the first cast.
+  const allies=state.units.filter(u=>!u.side);
+  const xs=[220,208,177,173,168];
+  for(const [i,u] of allies.entries()){
+   u.x=xs[i]??30;u.y=125;u.healer=i===3;u.stunUntil=5;
+   if(i===4) u.skills[0].shot='bolt';
+   u.hp=u.maxHp*(i===1?0.4:1);
+  }
+  boss.hp=boss.maxHp*0.8;
+  boss.skills[0].left=5;
+  sk.left=0;
+  B.step(state);
+  const cast=state.fx.find(f=>f.kind==='skill'&&f.boss&&f.special);
+  assert.ok(cast,enemy);
+  const x=cast.targets[0][0];
+  if(enemy==='전갈 거인') assert.equal(x,208);
+  if(enemy==='설인') assert.equal(x,168);
+  if(enemy==='리치의 망령') assert.equal(x,173);
+  if(enemy==='와이번') assert.ok(x<190);
+  if(enemy==='숲 트롤') assert.ok(boss.hp>boss.maxHp*0.8);
+  if(enemy==='서리 트롤') assert.ok(allies[0].slowUntil>2);
+  for(let i=0;i<12;i++) B.step(state);
+  if(sk.dot) assert.ok(allies.some(u=>u.dots?.some(d=>d.src===boss)),enemy);
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
+ }
+ assert.equal(names.size,6);
+}
+console.log('army_test: raid skills, monster raids, siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');

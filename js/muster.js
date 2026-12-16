@@ -218,7 +218,9 @@ Object.assign(Game, {
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         beast.st={hp:Math.round(stats.hp*(grand?27:16)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
         const [basic,special]=Stats.monsterSkills(beast);
-        beast.sk=[{...basic,aoe:grand?17:13},{...special,aoe:grand?42:34,cd:grand?4:5}];
+        const pattern=this.raidPatterns[c.enemy];
+        beast.sk=[{...basic,aoe:grand?17:13},{...special,...pattern.skill,
+          aoe:Math.round((grand?42:34)*(pattern.radius||1)),cd:grand?4:5}];
         groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
       }
       for (let i = 0; !c.raidSize && i < groupsN; i++) {
@@ -417,6 +419,16 @@ Object.assign(Game, {
     if (!this.armyProfile(c)?.castle) return [];
     return c.operation?.cleared?.includes('engineers') ? ['catapult'] : ['catapult','ram'];
   },
+  // 특기 수치는 출격 시 전투 기록에 복사한다. 이전 전투에는 적용하지 않는다.
+  raidPatterns: {
+    '숲 트롤': {hint:'가까운 전열을 휩쓸고 피해의 일부를 회복합니다.',skill:{name:'포식의 일격',drain:0.24,stun:0,dmg:1.7}},
+    '전갈 거인': {hint:'부상자를 노려 주변까지 4초 동안 중독시킵니다.',skill:{name:'맹독 꼬리',aim:'weak',dot:[0.18,4],stun:0,dmg:1.25,range:34}},
+    '설인': {hint:'먼 후열에 바위를 던져 좁은 범위를 기절시킵니다.',skill:{name:'빙하 투척',aim:'rear',shot:'bolt',range:92,stun:1.3,dmg:2.1},radius:0.72},
+    '서리 트롤': {hint:'전열을 중심으로 넓게 냉기를 퍼뜨려 3초 동안 이동을 늦춥니다.',skill:{name:'서리 파동',slow:3,stun:0,dmg:1.45},radius:1.25},
+    '리치의 망령': {hint:'치유사를 우선 저주해 주변 병력의 생명력도 흡수합니다.',skill:{name:'영혼 갈취',aim:'heal',range:86,drain:0.32,stun:0,dmg:1.55},radius:0.82},
+    '와이번': {hint:'가장 많은 병력이 모인 곳에 불을 뿜어 3초 동안 화상을 입힙니다.',skill:{name:'작열 숨결',aim:'cluster',dot:[0.16,3],stun:0,dmg:1.18},radius:0.88},
+  },
+
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
   groundPlan(c) {
     if (!this.yearTurns || !this.battleMode()) return null;

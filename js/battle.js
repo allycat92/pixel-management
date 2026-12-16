@@ -2427,7 +2427,16 @@ const Battle = (() => {
       if (!(d <= reach) || shotBlock(st,u,e,sk)) continue;
       if (u.tactics && u.tauntUntil > st.t && u.tauntBy === e) return e;
       let score = d;
-      if (tacticalAim(u) && sk !== u.skills[0]) {
+      // 공격대 특기도 사거리·은신·차폐·도발 판정 이후에만 대상을 고른다.
+      if (u.raidSize && sk.aim) {
+        if (sk.aim==='weak') score=e.hp/e.maxHp*1000+d/100;
+        if (sk.aim==='rear') score=-d-(isBack(e)?150:0);
+        if (sk.aim==='heal' && e.healer) score-=150;
+        if (sk.aim==='cluster') {
+          for (const a of live) if (a.side===e.side && !a.g.routed &&
+              dist(a,e)<=sk.aoe+sizeOf(a) && !barrier(st,e,a)) score-=150;
+        }
+      } else if (tacticalAim(u) && sk !== u.skills[0]) {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
         score -= fieldAim(st,u,e) + aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
       }
