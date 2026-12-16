@@ -92,7 +92,9 @@ const BattleSym = (() => {
     const lk = u.look || {};
     if (u.kingCal && u.king != null && KING_EMBLEM_CALS.includes(u.kingCal)) return { id: 'ui/enemy_emblems_erden', i: KING_EMBLEM_BASE + KING_EMBLEM_CALS.indexOf(u.kingCal) * 4 + u.king, tier: 0 };
     if (u.mon) {
-      const mon=(typeof ENEMIES!=='undefined' && ENEMIES[u.mon]?.raidEmblem)||u.mon;
+      const mon=u.mon;
+      const raid=typeof ENEMIES!=='undefined' && ENEMIES[mon]?.raidEmblem;
+      if (raid) return {...raid,tier:0};
       let i = ENEMY_EMBLEMS.indexOf(mon);
       if (i >= 0) return { id: 'ui/enemy_emblems', i, tier: 0 };
       i = ENEMY_EMBLEMS_ERDEN.indexOf(mon);
@@ -118,7 +120,8 @@ const BattleSym = (() => {
     if (embCache.has(key)) return embCache.get(key);
     const img = typeof Art !== 'undefined' && Art.image ? Art.image(id) : null;
     if (!img || typeof document === 'undefined') return null;
-    let src = img, sx0 = (i % EMB_COLS) * EMB_CELL, sy0 = Math.floor(i / EMB_COLS) * EMB_CELL, size = EMB_CELL;
+    const cols=Art.grid?.(id)?.cols || EMB_COLS;
+    let src = img, sx0 = (i % cols) * EMB_CELL, sy0 = Math.floor(i / cols) * EMB_CELL, size = EMB_CELL;
     while (size / 2 >= px) {
       const half = document.createElement('canvas'); half.width = half.height = size / 2;
       const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';

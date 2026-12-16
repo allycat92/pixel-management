@@ -237,7 +237,8 @@ const UI = (() => {
     return atlasIcon('ui/faction_crests', idx, 7, 4, px, cls);
   };
   const enemyAtlas = (name) => {
-    name=ENEMIES[name]?.raidEmblem||name;
+    const raid=ENEMIES[name]?.raidEmblem;
+    if (raid) return {id:raid.id,idx:raid.i,cols:5,rows:2};
     let idx = ENEMY_KEYS_1.indexOf(name);
     if (idx >= 0) return { id: 'ui/enemy_emblems', idx, rows: 5 };
     idx = ENEMY_KEYS_2.indexOf(name);
@@ -246,7 +247,7 @@ const UI = (() => {
   };
   const enemyEmblem = (name, px = 42, cls = 'enemy-ic') => {
     const a = enemyAtlas(name);
-    return a ? atlasIcon(a.id, a.idx, 7, a.rows, px, cls) : null;
+    return a ? atlasIcon(a.id, a.idx, a.cols || 7, a.rows, px, cls) : null;
   };
   // 괴물 큰 그림 (지역 보스 알림·전설의 길드 줄): 전신 도트 시트의 대기 칸(sheet/monster/<이름>, 계획 2026-12-05 §3.3 — 그림이 오면 이것부터)
   // → 상징물(enemyEmblem) → 코드 괴물(마지막 대체). px: 그림 칸 한 변, cls: 붙일 class, codeScale: 코드 괴물 배율

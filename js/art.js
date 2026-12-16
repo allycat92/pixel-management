@@ -1,4 +1,4 @@
-// 외부 그림(일러스트) 불러오기: assets/art/manifest.json 에 등록된 그림만 쓰고,
+// 외부 그림(일러스트) 불러오기: 기본 목록과 공격대 문장을 합쳐 쓰고,
 // 없는 그림은 각 화면이 기존 코드 생성 도트로 대신한다. (그림 작업 절차는 art/README.md)
 'use strict';
 
@@ -44,6 +44,7 @@ const Art = (() => {
         const res = await fetch('assets/art/manifest.json', { cache: 'no-cache' });
         if (res.ok) manifest = await res.json();
       } catch (e) { manifest = {}; }
+      manifest['ui/raid_emblems'] = {file:'art/ui/raid_emblems.png', w:640, h:256};
       // 전투 컷인처럼 캔버스·즉시 표시에 쓰는 그림은 미리 받아 둔다.
       // Q91: 첫 화면을 그린 뒤 조금씩 (새로고침 직후 한 작업에서 Image 330여 개를 만들어 첫 그림·첫 터치가 늦었다 — 느린 폰 300ms 대).
       //  그사이 화면이 찾는 그림은 want 가 그 자리에서 받기 시작한다 (image·sheetReadyState)
