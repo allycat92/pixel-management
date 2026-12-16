@@ -17,6 +17,48 @@ function start(seed=1){
  return {G,s,B,party,small,recon,big,assault};
 }
 const count=(spec,side)=>spec.groups.filter(g=>g.side===side).reduce((n,g)=>n+g.units.length,0);
+// Faction troops are chosen only among rank-and-file soldiers of the matching class.
+{
+ const {G,B,party,small,big}=start(214);
+ const ctx=vm.createContext({console});script.runInContext(ctx);
+ const jobs=vm.runInContext('ELITE_JOBS',ctx);
+ for(const f of G.aliveFactions()){
+  const {cls,adv,master}=jobs[f];
+  const other=f==='north'?'crown':'north';
+  for(const [level,count] of [[1,0],[4,2],[6,4],[7,7],[9,10],[10,13]]){
+   const card={...small,type:'raid',issuer:other,target:f,level};
+   const soldier=()=>({cls,look:{cls},st:{hp:100,atk:10,def:5}});
+   const groups=Array.from({length:5},()=>({side:1,kind:'foe',units:Array.from({length:5},soldier)}));
+   const fixed=[{engine:'ram'},{named:'npc'},{unique:true},{mon:'npc'},{rank:'leader'},{cls:cls==='mage'?'archer':'mage'}];
+   groups.push({side:1,kind:'foe',units:[soldier(),...fixed.map(x=>({...soldier(),...x}))]});
+   G.musterWarElites(card,groups,9);
+   const elite=groups.flatMap(g=>g.units).filter(u=>u.warElite);
+   assert.equal(elite.length,count);
+   assert.ok(groups.every(g=>!g.units[0].warElite));
+   assert.ok(groups.at(-1).units.every(u=>!u.warElite));
+   for(const u of elite){
+    assert.equal(u.warElite,f);
+    assert.equal(u.job,u.look.master?master:adv);
+    assert.equal(u.sk.length,2);
+    assert.equal(u.p.length,u.look.master?2:1);
+   }
+  }
+ }
+ for(const c of [small,big]){
+  const spec=G.muster(c,party);
+  assert.equal(JSON.stringify(spec),JSON.stringify(G.muster(c,party)));
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
+  for(const side of [0,1]){
+   const f=side?c.target:c.issuer;
+   const elite=spec.groups.filter(g=>g.side===side).flatMap(g=>g.units).filter(u=>u.warElite);
+   assert.ok(elite.length && elite.every(u=>u.warElite===f&&u.cls===jobs[f].cls));
+  }
+  assert.ok(spec.groups.filter(g=>g.kind==='own').every(g=>g.units.every(u=>!u.warElite)));
+ }
+ for(const extra of [{war:false},{raidSize:50},{enemy:'npc'},{target:'locals'},{kings:true}]){
+  assert.equal(G.warElitePlan({...small,...extra}),null);
+ }
+}
 for(const key of ['small','big']){
  const game=start(),{G,s,B,party}=game,c=game[key],n=key==='small'?30:50;
  s.contracts.unshift(c);

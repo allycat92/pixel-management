@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives] [pressure]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster] [pressure]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -260,6 +260,85 @@ function run(seed,stage,script,places=false){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
+ if(places==='war-elites'||places==='elite-roster'){
+  const factions=G.aliveFactions(), index=(seed-1)%factions.length;
+  const target=factions[index], issuer=factions[(index+1+Math.floor((seed-1)/factions.length)%(factions.length-1))%factions.length];
+  const lands=vm.runInContext('PROVINCES',ctx);
+  const province=['frostpass','manaspring','verna','nfort',Object.keys(lands).find(p=>lands[p].capital && lands[p].owner===target)][stage-1];
+  const site=G.armySite(province), stars=site.stars;
+  // Fix the front, but use live campaign generation and rank-dependent deployment rules.
+  const war={a:issuer,b:target};
+  s.wars=[war]; s.contracts=[];
+  G.pickAttacker=()=>issuer;
+  G.reachable=()=>[province];
+  G.pressTarget=()=>province;
+  G.offerCampaign(war);
+  const recon=s.contracts.find(c=>c.operation?.stage==='recon');
+  assert.ok(recon?.operation.base.campaign.champ);
+  const rows=[];
+  if(places==='elite-roster'){
+   // Same capital assault, then replace two warriors. Further factions stay in reserve.
+   const troops=party.slice(0,3).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
+   G.makeContract({province,issuer,target,type:'siege',level:stars});
+   G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
+   const ops=['recon','supplies','reserves'];
+   const card=G.siegeCard(recon.operation.base,'assault',ops,ops);
+   const initial=G.muster(card,troops);
+   const fixed=b=>JSON.stringify(b.groups.filter(g=>g.kind!=='own'));
+   const before=Number(ctx.Battle.run(initial).winner===0);
+   const factions=['crown','north','clans','jarls'];
+   function field(tag){
+    const spec=G.muster(card,troops);
+    assert.equal(initial.seed,spec.seed);
+    assert.equal(fixed(spec),fixed(initial));
+    const after=Number(ctx.Battle.run(spec).winner===0);
+    rows.push({stage,tag,target,issuer,before,after,ally:0,enemy:0,gain:+(after>before),loss:+(after<before)});
+   }
+   const key=factions[seed%4];
+   for(const i of [1,2]){
+    const ordinary=G.availableMembers(G.company(party[i].companyId)).find(m=>G.isOrdinaryUnit(m)&&m.cls==='warrior');
+    s.factions[key].standing=90;
+    const m=G.makeElite(key);
+    while(m.level<ordinary.level)G.levelUp(m,true,rng);
+    Object.assign(ordinary,{...m,id:ordinary.id,companyId:ordinary.companyId,equip:ordinary.equip,rel:ordinary.rel});
+   }
+   field('single');
+   for(const i of [1,2]){
+    const f=factions[(seed+i)%4];
+    s.factions[f].standing=90;
+    const reserve=G.makeElite(f);
+    G.enlist(reserve);
+    assert.ok(G.bedsUsed()<=G.capacity());
+    assert.equal(G.eliteFriction().power,5*i);
+    field('reserve'+i);
+   }
+   return rows;
+  }
+  function pair(tag,card,n){
+   const troops=party.slice(0,Math.min(n,G.dispatchSlots(card))).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
+   const base=Object.create(G);
+   base.warElitePlan=()=>null;
+   const old=base.muster(card,troops), spec=G.muster(card,troops);
+   assert.equal(spec.armySize,tag==='siege'?30:50);
+   assert.ok(G.warElitePlan(card));
+   assert.equal(old.seed,spec.seed);
+   const units=(b,side)=>b.groups.filter(g=>g.side===side).flatMap(g=>g.units);
+   const counts=[0,1].map(side=>{
+    const plain=units(old,side),now=units(spec,side);
+    assert.equal(plain.length,now.length);
+    now.forEach((u,i)=>assert.equal(u.cls,plain[i].cls));
+    return now.filter(u=>u.warElite).length;
+   });
+   const before=Number(ctx.Battle.run(old).winner===0), after=Number(ctx.Battle.run(spec).winner===0);
+   rows.push({stage,tag,target,issuer,before,after,ally:counts[0],enemy:counts[1],gain:+(after>before),loss:+(after<before)});
+  }
+  pair('siege',G.makeContract({province,issuer,target,type:'siege',level:stars}),stage>=4?2:1);
+  pair('defense',s.contracts.find(c=>c.campaign?.side==='defend'),1);
+  if(stage>=4)pair('rush',G.siegeCard(recon.operation.base,'assault',['recon'],['recon']),stage===5?3:2);
+  const ops=['recon','supplies','reserves'];
+  pair('assault',G.siegeCard(recon.operation.base,'assault',ops,ops),stage===5?3:2);
+  return rows;
+ }
  if(places==='actives'){
   const rows=[], extras=vm.runInContext('new Set([MEMBER_ACTIVE,CAPTAIN_ACTIVE,HERO_ACTIVE].flatMap(m=>Object.values(m).map(a=>a.name)))',ctx);
   function compare(name,c){
@@ -433,9 +512,9 @@ if(!isMainThread){
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6],pressure=process.argv[7]==='pressure';
  if(pressure)assert.equal(places,'raid-mix');
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster'].includes(places));
  if(places==='patterns'||places==='raid-lines'||isOrderTrial(places))assert.ok(min>=3&&max<=4);
- else if(places && places!=='raids' && places!=='actives')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
+ else if(places && places!=='raids' && places!=='actives' && places!=='war-elites')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
   const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure}});
@@ -451,6 +530,19 @@ if(!isMainThread){
      console.log({seed:i+1,after:row.after,centralDown:row.centralDown,breach:row.breach});
     if(n>54){summarizeCapital(pairs.slice(0,54));summarizeCapital(pairs.slice(54));}
     return summarizeCapital(pairs);
+   }
+   if(places==='war-elites'||places==='elite-roster'){
+    const groups=new Map();
+    for(const r of samples.flatMap(s=>s.rows)){
+     for(const f of ['all',r.target]){
+      const key=[r.stage,r.tag,f].join(',');
+      const totals=groups.get(key)||[0,0,0,0,0,0,0];
+      [1,r.before,r.after,r.gain,r.loss,r.ally,r.enemy].forEach((v,i)=>totals[i]+=v);
+      groups.set(key,totals);
+     }
+    }
+    for(const [key,totals] of [...groups].sort()) console.log([key,...totals].join(','));
+    return;
    }
    for(const [k,row] of sample.rows.entries()){
     if(places){

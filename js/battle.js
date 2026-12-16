@@ -5366,7 +5366,7 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend({ fronts:!!st.fronts, ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
+      legend = BattleSym.legend({ elites:st.units.some(u=>u.warElite), fronts:!!st.fronts, ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
         mr: !!st.mor, solo: !!(st.mor && !st.mor.pool[1]) });   // MOR: 사기 규칙 전투의 범례 (사기 막대·후퇴/패주/무너짐·☆)
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';

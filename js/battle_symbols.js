@@ -180,6 +180,16 @@ const BattleSym = (() => {
   }
   // 역할 기호 (흰 선): 근접 칼, 원거리 화살촉(바라보는 쪽), 마법 네 꼭지 별, 치유 십자
   // 먼저 어두운 테두리를 한 번 그리고 흰 기호를 얹는다 (밝은 부대 색 위에서도 읽히게)
+  function eliteBadge(c,x,y,master) {
+    c.save();
+    c.lineWidth=1;
+    c.strokeStyle=DARK;
+    c.fillStyle=master?GOLD:'#e5f5ff';
+    c.beginPath();
+    c.moveTo(x,y-4); c.lineTo(x+3,y); c.lineTo(x,y+4); c.lineTo(x-3,y);
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
   function glyph(c, role, x, y, r, ang) {
     c.save(); c.globalAlpha *= 0.55; glyphPass(c, role, x, y, r, ang, DARK, 2.2); c.restore();
     glyphPass(c, role, x, y, r, ang, INK, 0);
@@ -1032,6 +1042,7 @@ const BattleSym = (() => {
           c.save(); c.font='bold 14px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
           c.fillStyle='#fff2bd'; c.fillText(u.engine==='ram'?'차':'투',x,y); c.restore();
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
+        if (u.warElite) eliteBadge(c,x-r*0.8,y-r*0.8,u.look.master);
         if (u.commander) star(c,x+r*0.78,y-r*0.82,7,GOLD);
         else if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, st.fronts?'#eee':GOLD);
         // MOR: ☆ 지휘를 이은 사람 — 대장이 쓰러진 무리에서 지휘를 이은 사람(기사단 전법) 또는 서 있는 부관 (사기 규칙 전투만, 빈 별)
@@ -1489,6 +1500,7 @@ const BattleSym = (() => {
     // Q70: 금 테두리는 u.unique — 용병대장·고유 직업 영웅(muster: isCaptain || hcls)과 적의 이름 있는 장수·용사. 「고유」만으로는 대상이 안 읽혀 대상을 적는다
     item('금테 = 용병대장·영웅·적 장수', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
+    if (opts.elites) item('세력 정예 · 은색 상급 / 금색 최상급', c=>{eliteBadge(c,6,11,false); eliteBadge(c,16,11,true);});
     item('은색 겹고리 = 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); }, 20, '우리 용병단의 부관 (부관 기술을 가진 단원)');
     item('점선 겹고리 = 대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); }, 20, '부관 자리를 임시로 맡은 단원');
     // Q70: 상징물 아래 금 점 — 직업 단계(UNIT_TIERS 기본·상급·최상급): 상급 직업 1개, 최상급 직업 2개 (emblemOf 의 tier)

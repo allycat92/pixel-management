@@ -329,6 +329,7 @@ Object.assign(Game, {
         }
       }
     }
+    this.musterWarElites(c, groups, foeSeed);
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
       ...(armySize ? {armySize,frontVersion:1,site} : {}),
@@ -350,6 +351,45 @@ Object.assign(Game, {
     return this.morPrep(bm && c.campaign && missionId != null ? this.battleBetrayalSpec(spec, c, missionId, ext, true) : spec);
   },
   // 지역 단계와 별개로 수도·성곽·도시의 실제 위치를 우선한다.
+  // 지역 등급과 의뢰 난도 중 높은 쪽을 따른다. 비율의 분모는 같은 직군의 일반 병사다.
+  warElitePlan(c) {
+    if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.raidSize || c.kings || c.cultQuest ||
+        !ELITE_JOBS[c.issuer] || !ELITE_JOBS[c.target]) return null;
+    const stars = c.level || 1;
+    const tier = Math.max(this.armyProfile(c)?.tier ?? 0, [4,6,7,9,10].filter(n=>stars>=n).length);
+    return {tier, rate:[0,10,20,35,50,65][tier], master:[0,0,0,15,30,45][tier]};
+  },
+  musterWarElites(c, groups, seed) {
+    const plan = this.warElitePlan(c);
+    if (!plan?.rate) return;
+    for (const side of [0,1]) {
+      const f = side ? c.target : c.issuer, line = ELITE_JOBS[f];
+      const pool = [];
+      for (const g of groups) {
+        if (g.side !== side || g.kind !== (side ? 'foe' : 'support')) continue;
+        for (const u of g.units.slice(1)) {
+          if (u.cls === line.cls && !u.mon && !u.engine && !u.unique && !u.named && !u.leader && !u.boss && !u.sk &&
+              (!u.rank || u.rank==='minion')) pool.push(u);
+        }
+      }
+      // 편성용 독립 난수. 소수점 확률 반올림으로 작은 부대에도 같은 기대 비율을 적용한다.
+      const r = Stats.rng(Stats.mix(seed,0xe117,side));
+      const n = Math.floor(pool.length * plan.rate/100 + r());
+      const masters = Math.floor(n * plan.master/100 + r());
+      for (let i=0; i<n; i++) {
+        const j=i+Math.floor(r()*(pool.length-i));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+        const u=pool[i], master=i<masters ? line.master : null;
+        const job=this.currentClass({cls:u.cls,adv:line.adv,master});
+        u.warElite=f;
+        u.job=job.key;
+        u.look={...u.look,elite:f,adv:ADV_CLASSES[line.adv].portraitJob,...(master?{master:job.portraitJob}:{})};
+        u.sk=[job.b,MEMBER_ACTIVE[job.key]];
+        u.p=this.memberPassives({adv:line.adv,master});
+        passiveStats(u);
+      }
+    }
+  },
   armySite(p) {
     const area=PROVINCES[p];
     const fort=['nfort','inquisition','burning','rockfort'].includes(p);
@@ -532,6 +572,15 @@ Object.assign(Game, {
       mountain:'낙석과 암벽 붕괴', desert:'화염 흔적', plains:'수풀 매복', holy:'암벽 붕괴' };
     const site=this.armyProfile(c);
     const info=site?[site.name+' · '+(site.defender?'적군':'아군')+' 수비 · '+site.troops+' Lv.'+site.core+' / 증원 Lv.'+site.regular]:[];
+    const plan=this.warElitePlan(c);
+    if (plan?.rate) {
+      const line=f=>{
+        const {adv,master}=ELITE_JOBS[f];
+        return ADV_CLASSES[adv].name+(plan.master?'·'+MASTER_CLASSES[master].name:'');
+      };
+      info.push('동일 직군 일반병의 약 '+plan.rate+'% 정예 편성'+(plan.master?' (정예 중 최상급 '+plan.master+'%)':''),
+        '아군 '+line(c.issuer)+' / 적군 '+line(c.target));
+    }
     if(site) {
       const f=FACTIONS[site.defender?c.target:c.issuer];
       const roles=[...new Set(f.soldier?.classes)].map(k=>CLASSES[k]?.name).filter(Boolean);
