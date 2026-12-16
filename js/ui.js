@@ -1192,6 +1192,7 @@ const UI = (() => {
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '50세부터 힘·민첩·지력·체력이 매년 1%p, 55세부터 매년 2%p씩 감소합니다(77세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
       Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 지도진 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + '일차까지)' }) : null,
+      Game.yearTurns ? GuildChapters.eraMember(m) : null,
       Game.yearTurns ? GuildChapters.tale(m) : null,
       officerPanel(m),
       bondBook(m),
@@ -2691,7 +2692,12 @@ const UI = (() => {
         el('button', { class: 'btn primary', text: '뒤로', onclick: () => presentSlot(Game.state.reportSlot) })));
       openModal(box, true);
     } });
-    return el('div', { class: 'modal-actions wrap' }, cont, view, restart);
+    const token=Game.yearTurns && Game.legacyToken();
+    const ep=token && Game.guildEpilogue();
+    return el('div',{},ep?el('div',{class:'card guild-epilogue'},
+      el('b',{text:ep[0]}),el('p',{text:ep[1]}),
+      el('button',{class:'btn small guard',onclick:()=>confirmBox('현재 진행을 끝내고 '+ep[2]+' 혜택으로 새 회차를 시작할까요?',()=>startNewGame(token))},'계승 시작 · '+ep[2])):null,
+      el('div', { class: 'modal-actions wrap' }, cont, view, restart));
   }
 
   function specialReportBody(r) {
@@ -2799,7 +2805,7 @@ const UI = (() => {
         eventArt('darkness') || el('div', { class: 'report-members' }, Sprites.clone(Sprites.monster(F.leader, 4, 0), 'big-portrait')),
         el('p', { text: `${F.name}${josa(F.name, '이', '가')} 대륙의 대부분을 집어삼켰습니다. ${F.leader}의 그림자 아래, 길드의 깃발도 꺾였습니다.` }),
         el('p', { class: 'muted', text: `${s.day}일 동안 버텼습니다. 종료 시 명성 ${s.rep}` }),   // D52 A2: 끝난 날의 명성 (아래 게임 오버와 같은 글)
-        el('div', { class: 'modal-actions' }, restart));
+        endingActions(restart));
     }
     if (r.special === 'legend') {
       return el('div', { class: 'report' },
@@ -3428,7 +3434,7 @@ const UI = (() => {
   }
 
   // 새 게임: 옛 게임의 대기 보고서가 새 게임에서 열리지 않도록 상태를 먼저 바꾸고 나서 그린다
-  function newGameNow() {
+  function newGameNow(token) {
     Battle.stop();
     Game.clearSave();
     // Q69: 낡은 탭은 다른 탭의 저장을 지우지도 덮지도 않는다 (clearSave 가 거절하고 알림 창을 띄움).
@@ -3437,11 +3443,12 @@ const UI = (() => {
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
     if (Game.state && !Game.needsStarter()) RunCodex.record();
     Game.newGame(newMode);
+    if(token?.gift) Game.receiveToken(token);
     Game.emit();
   }
-  function startNewGame() {
+  function startNewGame(token) {
     const d = hideModal();
-    newGameNow();
+    newGameNow(token);
     if (!modalOpen) restoreFocus(d);
   }
 

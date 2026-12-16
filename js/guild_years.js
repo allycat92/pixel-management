@@ -20,6 +20,7 @@ Object.assign(Game, {
         chief:['라헬','이안','미르'][i], born:s.day-[43,36,49][i], pact:0 });
     });
     if (!s.ledger.arcs) this.initChapters();
+    this.eraInit();
     for (const m of s.mercs) this.personalStory(m);
   },
   rememberGuild(kind,text) {
@@ -80,7 +81,14 @@ Object.assign(Game, {
     group.name = team.name+' · '+team.chief;
     const veteran=[...team.roster].sort((a,b)=>b.level-a.level)[0];
     group.name+=' · '+veteran.name;
-    const scale = 1+team.power*0.025+Math.min(0.08,veteran.level*0.004);
+    const scale = 1+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
+    group.units[0].named=team.chief;
+    const reserves=[...team.roster].sort((a,b)=>b.level-a.level);
+    for (const u of group.units.slice(1)) {
+      if (u.named || u.mon) continue;
+      const n=reserves.findIndex(m=>m.cls===u.cls);
+      if (n>=0) u.named=reserves.splice(n,1)[0].name;
+    }
     for (const u of group.units) u.st = {...u.st,hp:Math.round(u.st.hp*scale),atk:+(u.st.atk*scale).toFixed(2)};
   },
   canStudyBook(m,book) {
@@ -167,10 +175,10 @@ Object.assign(Game, {
         buyer.power = Math.min(10,buyer.power+1);
         const p = t.prospect;
         const m = p ? this.prospectUnit(p,true) :
-          this.makeVeteran(['archer','rogue','mage'][i],this.veteranLevel(),Stats.rng(Stats.mix(i,s.day,41)),{gv:80});
+          this.makeVeteran(['archer','rogue','mage'][i%3],this.veteranLevel(),Stats.rng(Stats.mix(i,s.day,41)),{gv:80});
         Object.assign(m,{formerGuild:t.name,until:s.day+2,formerBirth:p?.birthYear ?? s.day-28});
         l.refugees.push(m);
-        const [style,label] = [['rush','돌격'],['guard','호위'],['focus','집중 공격']][i];
+        const [style,label] = [['rush','돌격'],['guard','호위'],['focus','집중 공격']][i%3];
         if (this.battleMode()) l.books.push({key:i+'-'+t.generation,guild:t.name,style,label,until:s.day+2});
         const news = t.name+' 몰락 · 주력은 '+buyer.name+'에 합류, '+m.name+' 영입 가능';
         this.rememberGuild('경쟁단',news);
@@ -316,6 +324,7 @@ Object.assign(Game, {
     this.renewRivals();
     this.annualCourse();
     this.landYear();
+    this.eraYear();
     const now = this.guildWorldSnapshot();
     l.world = now;
     for (const f of before.factions) if (!now.factions.includes(f)) this.rememberGuild('전역',FACTIONS[f].name+' 멸망');

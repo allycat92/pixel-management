@@ -55,9 +55,9 @@ const GuildChapters = (() => {
       grid(s.rivalry.teams.map((t,i)=>{
         const q=t.plan,[name,desc]=Game.rivalOrders[q.task];
         const can=!['drill','escort'].includes(q.task);
-        return row(t.name+' · '+name,txt(PROVINCES[q.p].name+' · 자금 '+t.purse+'금'),
+        return row(t.name+' · '+name,txt(PROVINCES[q.p].name+' · 자금 '+t.purse+'금 · 훈련소 '+(t.camp||0)+'단계'),
           txt(desc+(can?' · 성공률 '+Game.rivalOdds(t)+'%':''),''),
-          ...t.roster.map(m=>txt(m.name+' · '+CLASSES[m.cls].name+' Lv.'+m.level+' · '+(s.day-m.born)+'세')),
+          ...t.roster.map(m=>txt(m.name+(m.former?' (우리 길드 출신)':'')+' · '+CLASSES[m.cls].name+' Lv.'+m.level+' · '+(s.day-m.born)+'세 · 장비 '+(m.gear||0)+'등급')),
           can?btn(q.backed?'출자 완료':'35금 출자',s.gold<35||s.ledger.partnerYear===s.day,()=>Game.partnerTrip(i,q.year)):null,
           t.records.length?book('', '최근 활동',...t.records.map(e=>txt(e.year+'년 '+e.text))):null);
       }))));
@@ -161,5 +161,84 @@ const GuildChapters = (() => {
       available.length?el('div',{},pick,btn(l.honored===s.day?'올해 헌액 완료':'50금 헌액',l.honored===s.day||s.gold<50,()=>Game.honorMember(Number(pick.value)))):null,
       ...l.roll.map(a=>row(a.year+'년 헌액',txt(a.text)))));
   }
-  return {tale,schools,rivals,regions,forge,archive};
+  function directive(co,picks,refresh){
+    const control=options(co.name+' 작전',Object.entries(Game.fieldOrders).map(([k,v])=>[k,v[0]]));
+    control.value=picks.get(co.id)||'auto';
+    control.dataset.fkey='order-'+co.id;
+    control.onchange=()=>{
+      if(control.value==='auto') picks.delete(co.id); else picks.set(co.id,control.value);
+      refresh();
+    };
+    return el('div',{class:'field-directive'},el('label',{},co.name+' 작전 ',control),
+      txt(Game.fieldOrders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
+  }
+  function eraMember(m){
+    const scar=m.scar,set=Game.relicSet(m);
+    if(!m.parentName && !scar && !set && !m.hasChild) return null;
+    return row('단원의 이력',m.parentName?txt(m.parentName+'의 자녀 · 2세대','good'):null,
+      m.hasChild?txt('자녀의 성장 기록은 접수대 가문 명부에서 확인합니다.'):null,
+      set?txt('왕묘의 '+Game.setNames[set]+' 두 부위 · '+Game.setEffects[set],'good'):null,
+      scar?txt(scar.year+'년 '+scar.source+' · '+Game.scarKinds[scar.kind].join(' · ')+(scar.treated?' · 재활로 불이익 절반':''),'warn'):null,
+      scar && !scar.treated?ask('재활 · 90금 + 약초 2개',m.status!=='idle'||Game.state.gold<90||Game.state.herbs<2,
+        '재활로 후유증의 불이익을 영구히 절반으로 줄일까요?',()=>{if(Game.rehabilitate(m.id)) UI.openMerc(m.id);}):null);
+  }
+  function eraPanel(root,tab){
+    const s=Game.state,e=s.ledger?.era;
+    if(!Game.yearTurns || !e) return;
+    if(tab==='companies' && e.petition){
+      const p=e.petition,m=s.mercs.find(x=>x.id===p.id),friend=s.mercs.find(x=>x.id===p.friend);
+      if(!m) return;
+      const off=!Game.freeToLeave(m);
+      root.append(row(m.name+'의 독립 요청 · '+p.until+'년까지',
+        txt('의욕 '+Math.round(m.morale)+' · 기한이 지나면 의욕 65 이상은 잔류하고, 그 미만은 결별합니다. 출격 중이거나 후계자로 지정되면 떠나지 않습니다.','warn'),
+        txt('재계약은 의욕 90으로 회복합니다. 독립을 지원하면 우호 협정 4년, 결별하면 거래처 3년 상실'+(friend?' · '+friend.name+'도 동행 가능':'')),
+        ask('재계약 · 120금',off||s.gold<120,'120금으로 재계약할까요?',()=>Game.signCharter('retain')),
+        ask('독립 지원',off,m.name+'이 길드를 떠나 우호 용병단을 창설합니다. 승인할까요?',()=>Game.signCharter('charter')),
+        ask('결별',off,'단원 이탈과 거래처 상실을 감수하고 결별할까요?',()=>Game.signCharter('break'))));
+    }
+    if(tab==='factions') root.append(book('courts','왕위와 외교 방침',
+      grid(Object.entries(e.courts).filter(([f])=>!Game.isDestroyed(f)).map(([f,r])=>
+        row(FACTIONS[f].name+' · '+r.gen+'대 '+r.name,txt(Game.reigns[r.type].join(' · '),''),
+          txt(r.until+'년차 왕위 교체 예정'+(r.target && [0,2].includes(r.type)?' · 주시 대상 '+FACTIONS[r.target].name:'')))))));
+    if(tab==='recruit'){
+      const alive=e.families.filter(h=>!h.joined), ready=alive.filter(h=>s.day-h.born>=18);
+      root.append(book('families','가문 명부 · 영입 가능 '+ready.length+'명',
+        txt('25~42세 일반 단원 중 근속 2년 이상인 단원에게 자녀가 생길 수 있습니다. 부모 직업과 첫 특성을 물려받으며 잠재력에는 개인차가 있습니다.'),
+        grid(alive.map(h=>row(h.parent+'의 자녀 · '+(s.day-h.born)+'세',
+          txt(CLASSES[h.cls].name+' · 잠재력 '+h.gv+' · 영입 기간 '+(h.born+18)+'~'+(h.born+24)+'년차'),
+          s.day-h.born>=18?ask('Lv.2 영입 · 60금',s.gold<60||Game.bedsUsed()>=Game.capacity(),
+            h.parent+'의 자녀를 영입할까요?',()=>Game.recruitKin(h.id)):null)))));
+    }
+    if(tab==='facilities'){
+      const q=e.crisis;
+      if(q){
+        const [title,label,cost,loss]=Game.crises[q.kind],herbs=q.kind==='plague';
+        root.append(row(PROVINCES[q.p].name+' · '+(q.chain?'연쇄 재난 · ':'')+title,
+          txt(q.until+'년차까지 구호하지 않으면 '+loss+(q.chain?'':' · 추가 재난 발생'),'warn'),
+          ask(label+' · '+(herbs?'약초 '+cost+'개':cost+'금'),(herbs?s.herbs:s.gold)<cost,'구호에 나서 현지 위험을 1 낮출까요?',()=>Game.relief())));
+      }
+      root.append(book('estates','본거지와 지부 경영 · 운영 '+Object.keys(e.estates).length+'곳',
+        txt('한 영지에 시설 하나를 세웁니다. 2단계는 생산량 두 배입니다. 위험 3 이상이거나 재난이 진행 중이면 중단됩니다.'),
+        grid(Game.estateSites().map(p=>{
+          const a=e.estates[p],paused=Game.localDanger(p)>=3||q?.p===p;
+          return row(PROVINCES[p].name+(a?' · '+Game.estateKinds[a.kind][0]+' '+a.level+'단계':''),
+            paused?txt('운영 중단','warn'):null,
+            ...Object.entries(Game.estateKinds).filter(([k])=>!a||k===a.kind).map(([k,[name,info]])=>
+              el('div',{},txt(info),a?.level===2?null:ask(name+(a?' 증축 · 240금':' 건설 · 160금'),s.gold<(a?240:160),
+                name+(a?'을 2단계로 올릴까요?':' 시설을 건설할까요? 시설 종류는 변경할 수 없습니다.'),()=>Game.buildEstate(p,k)))));
+        }))));
+    }
+    if(tab==='history'){
+      const ep=Game.guildEpilogue();
+      root.append(book('inheritance','길드의 발자취 · '+(e.previous?.round||1)+'회차',
+        e.previous?txt('선대 '+e.previous.name+' · '+e.previous.title,'good'):null,
+        txt('현재 예상 후일담 · '+ep[0],''),txt(ep[1]),txt('종료 후 계승 가능 · '+ep[2],'good'),
+        txt('왕묘 정복 → 재난 구호 3회 → 독립단 창설 → 2세대 재직 → 일반 순으로 후일담이 결정됩니다.'),
+        txt('구호 '+e.aid+'회 · 독립단 '+e.branches+'곳 · 왕묘 정복 '+(s.ledger.vaults||0)+'회')));
+    }
+    if(tab==='shop') root.append(book('relics','왕묘 유산 · 두 부위 세트',
+      txt('같은 세트 두 부위를 함께 착용하면 전투 효과가 생깁니다. 정복할 때마다 여명 → 황혼 → 해류 순으로 바뀝니다.'),
+      ...Object.keys(Game.setNames).map(k=>txt(Game.setNames[k]+' · '+Game.setEffects[k],''))));
+  }
+  return {tale,schools,rivals,regions,forge,archive,directive,eraMember,eraPanel};
 })();

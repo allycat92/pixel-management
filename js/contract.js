@@ -606,7 +606,7 @@ Object.assign(Game, {
       if (!c) return;
       if (c.own) {
         const ms = (u.memberIds || []).map((id) => this.state.mercs.find((m) => m.id === id)).filter(Boolean);
-        own.push({ c, ms });
+        own.push({ c, ms, directive:u.directive });
       } else ext.push(c);
     });
     return { own, ext, allMembers: own.flatMap((o) => o.ms) };
@@ -1125,7 +1125,8 @@ Object.assign(Game, {
           const item = this.makeItem(pickBy(roll, pool), c.ruin.tier, roll);
           if(c.ruin.guardian) {
             pool=pool.filter(k=>ITEM_BASES[k].slot!==item.slot);
-            item.name='왕묘의 '+item.name;
+            item.set=['dawn','dusk','tide'][(s.ledger.vaults||0)%3];
+            item.name='왕묘의 '+this.setNames[item.set]+' · '+item.name;
             for(const k of Object.keys(item.bonus)) item.bonus[k]=Math.ceil(item.bonus[k]*1.15);
           }
           s.inventory.push(item);
@@ -1298,6 +1299,7 @@ Object.assign(Game, {
         }
       }
       if (this.yearTurns && r.injury) r.injury = m.injury = Math.ceil(r.injury / 3) + (mission.startDay === s.day ? 0 : 1);
+      if(this.yearTurns && r.injury) this.recordScar(m,r,mission,report);
       if (special && won) this.careerEvent(m, c.title + ' · 승리');
       if (r.injury >= (this.yearTurns ? 2 : 5)) this.careerEvent(m, c.title + ' · 부상 ' + r.injury + '일');
       report.members.push(r);

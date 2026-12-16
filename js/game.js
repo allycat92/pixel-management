@@ -2130,6 +2130,7 @@ const Game = {
     const s = this.state;
     const m = s.mercs.find((x) => x.id === id);
     if (!m || m.status === 'quest') return;
+    if(this.yearTurns) this.recruitDismissed(m);
     this.removeMerc(m, '길드를 떠났습니다.');
     this.saveManagement();
   },

@@ -375,6 +375,7 @@
             s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
+    GuildChapters.eraPanel(root,'companies');
     guildDecisions(root);
     if (Game.yearTurns && s.ledger) {
       GuildChapters.schools(root,s.ledger);
@@ -940,6 +941,7 @@
   T.contracts = (root) => {
     const s = Game.state;
     if (trialFilter && (!Game.capTrialOn() || !Game.capTrialKeys().includes(trialFilter))) trialFilter = null;
+    if (s.ledger?.era?.crisis) root.append(el('button',{class:'btn small warn',onclick:()=>UI.setTab('facilities')},'재난 구호 · '+s.ledger.era.crisis.until+'년차까지 › 시설'));
     const tf = trialFilter, tfHits = tf ? trialHits(tf) : null;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '의뢰' }),
@@ -1164,7 +1166,8 @@
         .filter(Boolean).sort((a, b) => a.day - b.day);
       return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${o.day}일차`).join(' · ')} 귀환 예정` }) : null;
     };
-    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v] }))
+    const directives=new Map();
+    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}) }))
       .filter((u) => !u.memberIds || u.memberIds.length);
     // Q104: 따로 합류하는 아군 지원 부대 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
     // Q120 F1: 빈 자리 셈(groupsN − 보낸 용병단 수)이 아니라 실제 출격과 같은 편성(Game.muster)의 지원 부대를 센다 — 명소의 원군과 편승 영웅 부대가
@@ -1288,6 +1291,7 @@
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
         return el('div', { class: 'member-pick' },
+          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
@@ -1838,6 +1842,7 @@
   }
 
   T.factions = (root) => {
+    GuildChapters.eraPanel(root,'factions');
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '세력' }),
@@ -2132,6 +2137,7 @@
   }
 
   T.recruit = (root) => {
+    GuildChapters.eraPanel(root,'recruit');
     const s = Game.state;
     const full = Game.bedsUsed() >= Game.capacity();
     const lodgingHint = () => el('span', { class: 'small warn', text: Game.bedsFullText() });   // 새 규칙 판은 「여관을 증축하거나 사무실을 늘리세요」
@@ -2439,6 +2445,7 @@
   }
 
   T.shop = (root) => {
+    GuildChapters.eraPanel(root,'shop');
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
       el('span', { class: 'muted small', text: `정산·길드 등급 상승·${FACILITIES.forge.name} 증축 때 새 진열 · 다음 진열 상한 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name.replace(/의$/, '')} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
@@ -2528,6 +2535,7 @@
   }
 
   T.facilities = (root) => {
+    GuildChapters.eraPanel(root,'facilities');
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '길드 시설' }), el('span', { class: 'muted small', text: sum
@@ -2563,6 +2571,7 @@
   // ───────── 연대기 (M8) ─────────
   // 시대마다 공개 글. 숨은 진실은 열렸을 때만 글을 보이고, 아니면 해금 갈래만 (Game.historyView 가 글을 넘기지 않는다 — SPOILERS.md)
   T.history = (root) => {
+    GuildChapters.eraPanel(root,'history');
     RunCodex.render(root, el, { tools: UI.codexTools() });
     const s = Game.state, eras = Game.historyView();
     if (Game.yearTurns && s.ledger) GuildChapters.archive(root,s.ledger);

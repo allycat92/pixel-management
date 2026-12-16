@@ -91,7 +91,7 @@ Object.assign(Game,{
   },
   rivalOdds(t) {
     const level=t.roster.reduce((v,m)=>v+m.level,0);
-    return clamp(81-t.plan.need+t.power*3+Math.floor(level/3)+(t.scouted?12:0)+(t.plan.backed?18:0),12,95);
+    return clamp(81-t.plan.need+t.power*3+Math.floor(level/3)+(t.camp||0)*2+t.roster.reduce((v,m)=>v+(m.gear||0),0)+(t.scouted?12:0)+(t.plan.backed?18:0),12,95);
   },
   partnerTrip(i,year) {
     const s=this.state,t=s.rivalry?.teams[i],q=t?.plan;
@@ -130,6 +130,7 @@ Object.assign(Game,{
           this.rememberGuild('경쟁단',news);
           this.log(news,'event');
         }
+        this.rivalBudget(t,i,success);
         if (t.power>1 && !success && t.purse<40) t.power--;
         if (success && t.power>1 && t.purse>=200) { t.purse-=100; t.power=Math.min(10,t.power+1); }
       }

@@ -2224,7 +2224,7 @@ const Battle = (() => {
         p.x=(p.x+z.x+z.w/2)/2; p.y=(p.y+z.y+z.h/2)/2;
       }
       const d = dist(u,p), range = dist(p,t);
-      if (d > 48 || range > reach + (z.kind === 'hill' ? 12 : 0) || range < reach*0.45 ||
+      if (d > (acceptedPlan(u)==='terrain'?80:48) || range > reach + (z.kind === 'hill' ? 12 : 0) || range < reach*0.45 ||
           barrier(st,u,p) || barrier(st,p,t)) continue;
       const lure = t.target === u && st.ground.zones.some(h => ['mud','fire','poison'].includes(h.kind) && crosses(p,t,h));
       const score = (z.kind === 'hill' ? 50 : 40) - d + (lure ? 25 : 0);
@@ -2295,7 +2295,14 @@ const Battle = (() => {
     }
     u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
   }
+  function acceptedPlan(u) {
+    const c=u.g.captain;
+    return c?.leader && c.alive && !c.fled && !c.g.routed && c.alert && (u===c || u.accepts)
+      ? c.tactics?.directive : null;
+  }
   function orders(u) {
+    const plan=acceptedPlan(u);
+    if(plan) return ({flank:'rush',delay:'careful',protect:'guard',terrain:'careful'})[plan] || plan;
     const c = u.g.captain;
     return c && c.leader && c.alive && !c.fled && !c.g.routed && c.alert &&
       (u.tactics.accept == null || u.accepts) ? c.tactics.style : u.tactics.style;
@@ -2310,6 +2317,11 @@ const Battle = (() => {
   function aimBonus(u, e, live, sk) {
     const style = orders(u);
     let bonus = 0;
+    const plan=acceptedPlan(u);
+    if(plan==='protect' && e.target===u.g.captain) bonus+=115;
+    if(plan==='flank' && isBack(e)) bonus+=65;
+    if(plan==='rush' && !isBack(e)) bonus+=58;
+    if(plan==='delay' && e.target===u) bonus+=45;
     if (style === 'rush') bonus += e.healer ? 56 : isBack(e) ? 38 : e.captain ? 24 : 0;
     if (style === 'guard' && isDiver(e, live)) bonus += 64;
     if (style === 'focus') {
@@ -2394,7 +2406,7 @@ const Battle = (() => {
   function actionPace(u, t, live) {
     const c = u.g.captain;
     const led = c?.tactics && c.leader && c.alive && !c.fled && !c.g.routed;
-    const plan = led ? c.tactics.style : u.tactics.style;
+    const plan = acceptedPlan(u) ? orders(u) : led ? c.tactics.style : u.tactics.style;
     let front = 0, rear = 0, support = 0;
     for (const a of live) {
       if (a.g !== u.g || !a.alive || a.fled || a.summon) continue;
@@ -2646,6 +2658,10 @@ const Battle = (() => {
       }
       const post = firingPost(st,u,tg,reach);
       if (post) { gx = post.x; gy = post.y; }
+      else if (melee && !blocked && Math.abs(dx)>44 && acceptedPlan(u)==='flank') {
+        const y = clamp(tg.y + (u.id%2 ? 26 : -26), TOP+3, BOTTOM-3);
+        if (!barrier(st,u,{x:gx,y})) gy = y;
+      }
       const ex = gx - u.x, ey = gy - u.y, ed = len2(ex, ey);
       u.sq = u.squeeze > st.t; u.short = md > reach; u.md = md;
       u.far = md > reach + GHOST_FAR || u.sq;   // 거듭 막혔던 걸음은 잠깐 서 있는 아군 사이를 비집고 지나간다 (아래 stuckN)
@@ -2657,7 +2673,7 @@ const Battle = (() => {
         // 달리는 중: 끝날 때까지 같은 쪽으로 (가장자리 BACK_ROOM 앞이면 멈춘다)
         if (keepRunning(st, u, live, basic) && (bk = backOff(st, u, live, dx, dy, d, u.runDir))) running = true;
         else endRun(st, u);
-      } else if (!blocked && !hold && basic.shot && d < reach * (u.alert ? (orders(u) === 'careful' ? 0.58 : u.cls === 'archer' ? 0.54 : 0.45) : 0.45) && basic.left > 0 && !(u.runNext > st.t) && !(special && special.left > 0 && special.left < RUN_MIN) && (bk = backOff(st, u, live, dx, dy, d, null)) && clearAhead(u, live, bk[0], bk[1]) && (first = runStep(u, live, bk, tg, SPD))) {
+      } else if (!blocked && !hold && basic.shot && d < reach * (u.alert ? (acceptedPlan(u) === 'delay' ? 0.74 : orders(u) === 'careful' ? 0.58 : u.cls === 'archer' ? 0.54 : 0.45) : 0.45) && basic.left > 0 && !(u.runNext > st.t) && !(special && special.left > 0 && special.left < RUN_MIN) && (bk = backOff(st, u, live, dx, dy, d, null)) && clearAhead(u, live, bk[0], bk[1]) && (first = runStep(u, live, bk, tg, SPD))) {
         u.run = st.t; u.runDir = bk; running = true; u.runFace = u.face;
       }
       if (running) {

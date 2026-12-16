@@ -2437,7 +2437,7 @@ Object.assign(Game, {
       const t = d.targets[b] || 1;
       const threshold = d.warAt + (d.targets[b] ? 10 : -15); // 주적이 아니면 웬만해선 먼저 치지 않는다
       if (this.relation(a, b) > threshold || !this.reachable(a, b).length) return;
-      if (Math.random() < clamp(0.08 * d.aggression * t, 0, 0.6)) this.startWar(a, b);
+      if (Math.random() < clamp(0.08 * d.aggression * t * (this.yearTurns ? this.royalAggression(a,b) : 1), 0, 0.6)) this.startWar(a, b);
     });
     // 강화: 두 세력의 강화 성향 평균. 공세 측이 크게 이기고 있으면 버틴다
     s.wars.slice().forEach((w) => {
