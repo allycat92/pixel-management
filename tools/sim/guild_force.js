@@ -1,10 +1,62 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
 const plans=['spread','center','reserve','focus'];
 const regions=['frostpass','skad','nfort','frost','icethrone'];
+// Keep the same campaign generation order as engines, including the four earlier provinces.
+function capitalPair(G,ctx,party,card){
+ const selected=party.slice(0,3).map((u,j)=>({...u,deployment:['center','left','right'][j]}));
+ const muster=()=>G.muster(card,selected);
+ const original=G.siegeEngines;
+ let plain;
+ try {G.siegeEngines=()=>[];plain=muster();} finally {G.siegeEngines=original;}
+ const armed=muster();
+ const roster=spec=>spec.groups.flatMap(g=>g.units);
+ const slots=roster(armed).flatMap((u,i)=>u.engine?[i]:[]);
+ assert.equal(slots.length,2);
+ assert.equal(armed.seed,plain.seed);
+ assert.equal(JSON.stringify(armed.ground),JSON.stringify(plain.ground));
+ const fixed=spec=>JSON.stringify(roster(spec).filter((_,i)=>!slots.includes(i)));
+ assert.equal(fixed(plain),fixed(armed));
+ const a=ctx.Battle.run(plain),b=ctx.Battle.run(armed);
+ const event=label=>b.frontLog.find(e=>e.text.includes(label))?.t;
+ const breach=event('성벽 돌파');
+ const ram=roster(armed).findIndex(u=>u.engine==='ram');
+ const cat=roster(armed).findIndex(u=>u.engine==='catapult');
+ const dealt=rec=>slots.reduce((s,i)=>s+rec.units[i][3],0);
+ return {before:a.winner===0,after:b.winner===0,breach,contact:event('성문 충돌'),
+  ramDown:b.units[ram][0]===1,catDamage:b.units[cat][3],normal:dealt(a),engines:dealt(b),
+  centralDown:[a,b].map(rec=>rec.units[0][2]/20),
+  heal:slots.reduce((s,i)=>s+a.units[i][6],0),duration:b.t};
+}
+// Exact two-sided paired test. Under no directional effect the discordant
+// pairs split evenly. Scale the binomial weights from the centre to avoid overflow.
+function pairedStats(gain,loss,n){
+ const m=gain+loss,tail=Math.min(gain,loss),mid=Math.floor(m/2);
+ let total=0,extreme=0,weight=1;
+ for(let k=mid;k>=0;k--){
+  const mass=weight*(k===m-k?1:2);
+  total+=mass;
+  if(k<=tail)extreme+=mass;
+  weight*=k/(m-k+1);
+ }
+ const delta=(gain-loss)/n;
+ const error=1.96*Math.sqrt(Math.max(0,m/n-delta*delta)/(n-1));
+ return {p:extreme/total,deltaPP:delta*100,
+  ci95PP:n>1&&m>=20?[(delta-error)*100,(delta+error)*100]:null};
+}
+function summarizeCapital(samples){
+ const count=fn=>samples.filter(fn).length;
+ const mean=(key,set=samples)=>set.length?+(set.reduce((a,r)=>a+r[key],0)/set.length).toFixed(2):null;
+ const open=samples.filter(r=>r.breach);
+ const gain=count(r=>!r.before&&r.after),loss=count(r=>r.before&&!r.after);
+ console.log(JSON.stringify({n:samples.length,before:count(r=>r.before),after:count(r=>r.after),
+  gain,loss,...pairedStats(gain,loss,samples.length),open:open.length,openWins:open.filter(r=>r.after).length,contact:count(r=>r.contact),
+  noBreachDown:count(r=>!r.breach&&r.ramDown),breachSec:mean('breach',open),
+  duration:mean('duration'),catDamage:mean('catDamage'),engines:mean('engines'),normal:mean('normal'),heal:mean('heal')}));
+}
 function comparePlaces(G,ctx,party,mode) {
  const s=G.state,rows=[],id=s.nextId;
  const sites=['frostpass','manaspring','nfort','frost','valen'];
@@ -20,6 +72,11 @@ function comparePlaces(G,ctx,party,mode) {
   assert.ok(recon?.operation.base.campaign.champ && (mode==='field'||mode==='engines'||recon.campaign.lead));
   assert.equal(recon.campaign.capital,p==='valen');
   const card=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
+  if(mode==='capital'||mode==='prepared'){
+   if(p!=='valen')continue;
+   if(mode==='prepared')card.operation.cleared=card.operation.tried=['recon','supplies','reserves'];
+   return [capitalPair(G,ctx,party,card)];
+  }
   if(mode==='fort'||mode==='field'||mode==='engines'){
    if(!G.armySite(p).castle)continue;
    const def=s.contracts.find(c=>c.campaign?.side==='defend');
@@ -203,7 +260,7 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field','engines'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared'].includes(places));
  if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
@@ -211,9 +268,16 @@ if(!isMainThread){
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    samples.push(sample);
-   if(samples.length%9===0)console.error('completed',samples.length);
+   if(samples.length%(n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;
    assert.equal(new Set(samples.map(s=>s.i)).size,n);
+   if(places==='capital'||places==='prepared'){
+    const pairs=samples.sort((a,b)=>a.i-b.i).map(s=>s.rows[0]);
+    for(const [i,row] of pairs.slice(0,54).entries())if(row.before!==row.after)
+     console.log({seed:i+1,after:row.after,centralDown:row.centralDown,breach:row.breach});
+    if(n>54){summarizeCapital(pairs.slice(0,54));summarizeCapital(pairs.slice(54));}
+    return summarizeCapital(pairs);
+   }
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
