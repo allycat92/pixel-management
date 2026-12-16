@@ -381,11 +381,26 @@ Object.assign(Game, {
           const lv=home && j===0 ? sc.site.core : sc.lv;
           return {look,cls:look.cls,rank,st:Stats.generic(look.cls,lv,rank,side?sc.k:0.83)};
         });
+        // 공격군 지원병 두 자리를 대형 유닛으로 바꾼다. 지휘관과 직속 단원은 유지한다.
+        if(!home && i===0) {
+          const engines=this.siegeEngines(c);
+          engines.forEach((engine,index)=>{
+            const cls=engine==='ram'?'warrior':'archer';
+            const look={...units[n-1-index].look,cls};
+            units[n-1-index]={engine,cls,look,scale:2,rank:'big',
+              named:engine==='ram'?'공성전차':'투석기',
+              st:Stats.generic(cls,sc.lv,'big',side?sc.k:0.83)};
+          });
+        }
         groups.push({side,kind:side?'foe':'support',color:F.color,
           name:(home?F.short+' '+sc.site.troops:F.unitName)+' '+(army.length+i+1)+'대',units});
         left-=n;
       }
     }
+  },
+  siegeEngines(c) {
+    if (!this.armyProfile(c)?.castle) return [];
+    return c.operation?.cleared?.includes('engineers') ? ['catapult'] : ['catapult','ram'];
   },
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
   groundPlan(c) {
@@ -465,6 +480,8 @@ Object.assign(Game, {
       const f=FACTIONS[site.defender?c.target:c.issuer];
       const roles=[...new Set(f.soldier?.classes)].map(k=>CLASSES[k]?.name).filter(Boolean);
       if(roles.length) info.push(f.short+' 주력 병종 · '+roles.join('·'));
+      const engines=this.siegeEngines(c);
+      if(engines.length) info.push((site.defender?'아군':'적군')+' 투석기 · 고지 우선 광역 포격'+(engines.includes('ram')?' / 공성전차 · 두 번 충돌 시 성벽과 성문 제거':''));
       if(site.vanguard && !this.tbHeroOf?.(c)) info.push('적 공성군 · '+(site.vanguard===2?'장수와 용사':'장수')+' 참전');
     }
     return [...info,...new Set(p.zones.map(z => labels[z.kind])), ...(p.boss ? ['보스 특기 · ' + danger[p.region] + (p.zones.some(z=>z.kind==='fire' || z.kind==='poison') ? ' · 지형 피해 면역' : '')] : [])].join(' / ');

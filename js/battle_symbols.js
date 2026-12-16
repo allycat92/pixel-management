@@ -58,7 +58,7 @@ const BattleSym = (() => {
   // 역할: 치유 / 마법(불·저주·번개) / 원거리(화살·단검·거미줄) / 근접
   const MAGIC = { fire: 1, curse: 1, bolt: 1 };
   const roleOf = (u) => (u.healer ? 'heal' : u.skills[0].shot ? (MAGIC[u.skills[0].shot] ? 'magic' : 'ranged') : 'melee');
-  const shapeOf = (u) => (u.boss ? 'hex' : u.mon ? 'diamond' : 'circle');
+  const shapeOf = (u) => (u.engine ? 'diamond' : u.boss ? 'hex' : u.mon ? 'diamond' : 'circle');
   // 직업 상징물 (주인 11-30: 직업마다 그림 하나, 단계는 점으로, 테두리는 세력 색. 괴물은 색으로만)
   // ui/class_emblems: 128px 칸 7×5, 아래 순서 (G54 시안을 그대로 아이콘으로 — 주인 「아이콘은 차라리 저게 낫다」)
   const EMBLEMS = ['warrior', 'archer', 'mage', 'cleric', 'rogue', 'paladin', 'guardian', 'crusader', 'swordmaster', 'swordsaint', 'berserker',
@@ -152,6 +152,7 @@ const BattleSym = (() => {
     return c;
   }
   function radiusOf(u) {
+    if (u.engine) return 12;
     if (u.g?.dense) return u.leader ? 10 : u.captain ? 8 : 6.5;
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
@@ -1006,7 +1007,7 @@ const BattleSym = (() => {
         c.beginPath(); c.arc(x, y, hr, 0, Math.PI * 2); c.stroke();
         if (k > 0) { c.strokeStyle = st.armySize ? SIDE[u.side].main : hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
         // 몸. 상징물(직업·고유 직업·적)이 있으면 어두운 몸 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(그림 없음) 부대 색 + 역할 기호
-        const em = emblemOf(u);
+        const em = u.engine ? null : emblemOf(u);
         const eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
         const ePx = em ? Math.round(r * eK * scale) : 0, eCv = em ? emblemCanvas(em.id, em.i, ePx) : null;
         bodyPath(c, shape, x, y, r);
@@ -1027,6 +1028,9 @@ const BattleSym = (() => {
         if (eCv) {
           drawBodyEmblem(c, eCv, shape, x, y, r, eK);
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
+        } else if (u.engine) {
+          c.save(); c.font='bold 14px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+          c.fillStyle='#fff2bd'; c.fillText(u.engine==='ram'?'차':'투',x,y); c.restore();
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
         if (u.commander) star(c,x+r*0.78,y-r*0.82,7,GOLD);
         else if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, st.fronts?'#eee':GOLD);

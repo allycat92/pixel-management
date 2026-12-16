@@ -2579,12 +2579,63 @@ const Battle = (() => {
       }
     }
   }
-  function frontEvent(st,f,text) {
-    const good=text==='지휘 승계'||text.endsWith('예비대 투입');
+  function frontEvent(st,f,text,success=false) {
+    const good=success || text==='지휘 승계'||text.endsWith('예비대 투입');
     const e={t:+st.t.toFixed(2),text:(f.side?'적군 ':'아군 ')+f.name+' · '+text,side:f.side,key:true,good:f.side?!good:good};
     st.events.push(e);
     st.frontLog.push(e);
   }
+  // 성벽 충돌과 포격은 전투 상태에만 기록한다. 저장한 최초 편성은 건드리지 않는다.
+  function siegeAction(st,u,live,speed) {
+    const p=st.ground;
+    if (!p || u.side===p.defender) return false;
+    if (u.engine==='ram') {
+      const gate=p.zones.find(z=>z.kind==='gate');
+      if (!gate) return false;
+      const dx=gate.x+gate.w/2-u.x, dy=gate.y+gate.h/2-u.y, d=len2(dx,dy);
+      if (d>16) {
+        const v=min(d,speed*DT*0.72);
+        u.x+=v*dx/d; u.y+=v*dy/d; u.moving=true; u.wantStep=v;
+      } else if (!(u.nextBreach>st.t)) {
+        u.nextBreach=st.t+1.6;
+        u.lunge=0.2;
+        p.hits=(p.hits||0)+1;
+        if (p.hits>=2) {
+          p.zones=p.zones.filter(z=>!z.fort && z.kind!=='gate');
+          p.walls=p.walls.filter(z=>!z.fort);
+          for(const unit of st.units) unit.atGate=false;
+          frontEvent(st,{side:u.side,name:u.named},'성벽 돌파',true);
+        } else frontEvent(st,{side:u.side,name:u.named},'성문 충돌',true);
+      }
+      return true;
+    }
+    if(st.t<1.2 || u.nextCast>st.t) return true;
+    const enemies=live.filter(e=>e.side!==u.side && !e.g.routed && e.alive);
+    if (!enemies.length) return false;
+    let best=-1,target;
+    for(const e of enemies) {
+      const score=(e.hill?100:0)+enemies.filter(q=>dist(q,e)<=20).length;
+      if(score>best){best=score;target=e;}
+    }
+    u.nextCast=st.t+5;
+    st.volley={x:target.x,y:target.y,from:u,t:st.t};
+    frontEvent(st,{side:u.side,name:u.named},target.hill?'고지 포격':'밀집 대형 포격',true);
+    return true;
+  }
+  function volleyTick(st) {
+    const v=st.volley;
+    if(st.t-v.t<0.8) return;
+    if(!v.hit) {
+      v.hit=true;
+      for(const e of st.units) {
+        if(!e.alive || e.fled || e.side===v.from.side) continue;
+        const d=dist(e,v);
+        if(d<=20) damage(st,e,v.from.atk*(0.6-0.024*d),false,v.from);
+      }
+    }
+    if(st.t-v.t>1.3) st.volley=null;
+  }
+
   function advanceFronts(st) {
     for (const f of st.fronts.flat()) {
       if (f.broken || !f.chief) continue;
@@ -2637,6 +2688,7 @@ const Battle = (() => {
     // 능력치 전투는 결판이 난 뒤로 아무것도 더 정하지 않는다 (배신·패주 판정도 멈춘다): 결판 순간의 기록이 화면 유지 시간 동안 바뀌지 않게
     const done = st.real && st.over;
     if (st.ground && !st.over) groundTick(st);
+    if (st.volley && !st.over) volleyTick(st);
     // 궁극기 (P3, §4.2): 펄스·지연 효과를 먼저, 그다음 조건 평가 — 후퇴·패주 검사보다 앞 (「아군이 쓰러지면」이 후퇴와 같은 틱에 지지 않게).
     // 결판 뒤에는 둘 다 하지 않는다
     if (st.ultUnits && !st.over) {
@@ -2714,6 +2766,7 @@ const Battle = (() => {
         continue;
       }
       if (st.over || u.stunUntil > st.t) { endRun(st, u); continue; }
+      if (u.engine && siegeAction(st,u,live,SPD)) continue;
       // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];
       if (special && special.left <= 0 && u.ultD && !u.ultUsed && tryUlt(st, u, live)) { endRun(st, u); continue; }
@@ -4206,6 +4259,17 @@ const Battle = (() => {
         c.fillStyle = ink; c.fillText(label,x+w/2,y+h/2);
       }
       c.restore();
+    }
+    if(st.volley) {
+      const {x,y,t,from,hit}=st.volley, k=min(1,(st.t-t)/0.8);
+      c.strokeStyle='#ffb649'; c.fillStyle=hit?'#ff8a3499':'#ff8a3433'; c.lineWidth=2;
+      c.beginPath(); c.ellipse(sx(x),sy(y),abs(sx(x+20)-sx(x)),abs(sy(y+20)-sy(y)),0,0,2*Math.PI);
+      c.fill(); c.stroke();
+      if(!hit){
+        c.fillStyle='#432b25'; c.beginPath();
+        c.arc(sx(from.x+(x-from.x)*k),sy(from.y+(y-from.y)*k-80*k*(1-k)),5,0,2*Math.PI);
+        c.fill(); c.stroke();
+      }
     }
     c.restore();
   }

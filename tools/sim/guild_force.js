@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -17,10 +17,10 @@ function comparePlaces(G,ctx,party,mode) {
   G.pressTarget=()=>p;
   G.offerCampaign({a:'crown',b:'north'});
   const recon=s.contracts.find(c=>c.operation?.stage==='recon');
-  assert.ok(recon?.operation.base.campaign.champ && (mode==='field'||recon.campaign.lead));
+  assert.ok(recon?.operation.base.campaign.champ && (mode==='field'||mode==='engines'||recon.campaign.lead));
   assert.equal(recon.campaign.capital,p==='valen');
   const card=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
-  if(mode==='fort'||mode==='field'){
+  if(mode==='fort'||mode==='field'||mode==='engines'){
    if(!G.armySite(p).castle)continue;
    const def=s.contracts.find(c=>c.campaign?.side==='defend');
    const assault=(...ops)=>({...card,operation:{...card.operation,cleared:['recon',...ops],tried:['recon',...ops]}});
@@ -30,12 +30,27 @@ function comparePlaces(G,ctx,party,mode) {
     assert.ok(spec.ground.zones.some(z=>z.kind==='gate')===!c.operation?.cleared.includes('engineers'));
     function check(tag,battle){
      const rec=ctx.Battle.run(battle);
-     rows.push({p,count,tag,won:Number(rec.winner===0)});
+     const breach=Number(rec.frontLog.some(e=>e.text.includes('성벽 돌파')));
+     rows.push({p,count,tag,won:Number(rec.winner===0),breach});
     }
     check(label,spec);
     if(control)check(label+'-open',{...spec,ground:{...spec.ground,castle:false,
       zones:spec.ground.zones.filter(z=>!['gate','hill','wall'].includes(z.kind))}});
    };
+   function compareEngines(label,c,n){
+    const original=G.siegeEngines;
+    try {
+     for(const list of [[],['catapult'],['ram'],['catapult','ram']]){
+      G.siegeEngines=()=>list;
+      test(label+'-'+(list.join('+')||'none'),c,n,false);
+     }
+    } finally {G.siegeEngines=original;}
+   }
+   if(mode==='engines' && party.length===5){
+    compareEngines('assault',card,p==='nfort'?2:3);
+    compareEngines('defend',def,1);
+    continue;
+   }
    if(mode==='fort'){
     const count=p==='nfort'?2:3;
     test('attack',card,count,true);
@@ -48,7 +63,8 @@ function comparePlaces(G,ctx,party,mode) {
     const [issuer,target]=type==='siege'?['crown','north']:['north','crown'];
     const small=G.makeContract({province:p,issuer,target,type});
     assert.equal(G.armySize(small),30);
-    test(type,small,1,true);
+    if(mode==='engines') compareEngines(type,small,1);
+    else test(type,small,1,true);
    }
    continue;
   }
@@ -187,8 +203,8 @@ if(!isMainThread){
  assert.ok([n,workers,min,max].every(v=>Number.isInteger(v)&&v>0));
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6];
- assert.ok(!places||['places','fort','field'].includes(places));
- if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3)));
+ assert.ok(!places||['places','fort','field','engines'].includes(places));
+ if(places)assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
   const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places}});
@@ -201,6 +217,7 @@ if(!isMainThread){
    for(const [k,row] of sample.rows.entries()){
     if(places){
      const sum=key=>samples.reduce((a,s)=>a+s.rows[k][key],0);
+     if(places==='engines'){console.log([row.p,row.tag,row.count,sum('won'),sum('breach')].join(','));continue;}
      if(places!=='places'){console.log([row.p,row.tag,row.count,sum('won')].join(','));continue;}
      console.log([row.p,row.count,row.stars,row.lv,sum('core')/n,Math.round(sum('hp')/n),sum('won')].join(','));
      continue;

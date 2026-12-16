@@ -184,4 +184,39 @@ for(const key of ['small','big']){
  assert.ok(!cleared.zones.some(z=>z.kind==='wall'||z.kind==='gate'));
  assert.ok(cleared.zones.find(z=>z.kind==='hill').x<160);
 }
-console.log('army_test: regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
+{
+ const {G,B,party,small,assault}=start(12);
+ const castle={...small,province:'nfort'};
+ const engines=spec=>spec.groups.flatMap(g=>g.units).filter(u=>u.engine);
+ assert.equal(engines(G.muster(small,party)).length,0);
+ for(const side of [0,1]){
+  const card=side?{...castle,type:'warDefense',issuer:'north',target:'crown'}:castle;
+  const spec=G.muster(card,party),saved=JSON.stringify(spec);
+  const list=engines(spec);
+  assert.equal(list.length,2);
+  assert.ok(list.every(u=>u.scale===2 && spec.groups.some(g=>g.side===side &&
+   g.kind===(side?'foe':'support') && g.units.indexOf(u)>0)));
+  const st=B.begin(spec);
+  // 정지한 수비대가 고지에 있을 때 양쪽에서 같은 방식으로 포격하고 성벽을 돌파한다.
+  const ram=st.units.find(u=>u.engine==='ram');
+  const cat=st.units.find(u=>u.engine==='catapult');
+  const gate=st.ground.zones.find(z=>z.kind==='gate');
+  ram.x=gate.x+gate.w/2;ram.y=125;
+  for(const u of st.units) if(!u.engine) u.stunUntil=10;
+  for(let i=0;i<24;i++) B.step(st);
+  assert.ok(st.ground.walls.length && st.volley?.from===cat);
+  assert.ok(st.frontLog.some(e=>e.text.includes('고지 포격')));
+  for(let i=0;i<20;i++) B.step(st);
+  assert.ok(cat.dealt>0 && st.volley.hit);
+  assert.ok(!st.ground.zones.some(z=>z.fort||z.kind==='gate'));
+  assert.equal(st.ground.walls.length,0);
+  assert.equal(st.frontLog.filter(e=>e.text.includes('성벽 돌파')).length,1);
+  assert.equal(JSON.stringify(spec),saved);
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(saved)).hash);
+ }
+ const cleared=G.muster({...assault(['engineers']),province:'nfort'},party);
+ assert.equal(engines(cleared).length,1);
+ assert.equal(engines(cleared)[0].engine,'catapult');
+ assert.equal(count(cleared,0),50);
+}
+console.log('army_test: siege engines, regional defenses, fronts, reserves, collapse, deployment, saves, campaign operations, return and replay passed');
