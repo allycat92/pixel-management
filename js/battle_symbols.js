@@ -152,6 +152,7 @@ const BattleSym = (() => {
     return c;
   }
   function radiusOf(u) {
+    if (u.raidSize) return u.raidSize===50?25:20;
     if (u.engine) return 12;
     if (u.g?.dense) return u.leader ? 10 : u.captain ? 8 : 6.5;
     if (u.boss) return 16;

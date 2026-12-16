@@ -358,7 +358,7 @@ const Stats = (() => {
   }
   // 의뢰 유형 적성: 그 유형이 높이 치는 능력치를 가진 단원에게 주는 덤 (1.00 ~ APT_MAX, 벌은 없다)
   const WAVG = (() => {
-    const ks = Object.keys(QUEST_TYPES), o = { str: 0, dex: 0, int: 0 };
+    const ks = Object.keys(QUEST_TYPES).filter(k=>!QUEST_TYPES[k].raidSize), o = { str: 0, dex: 0, int: 0 };
     ks.forEach((k) => ['str', 'dex', 'int'].forEach((a) => { o[a] += QUEST_TYPES[k].weights[a] / ks.length; }));
     return o;
   })();

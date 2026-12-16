@@ -595,7 +595,7 @@
     const s = Game.state, b = s.rivalry;
     if (!b) return;
     const c = s.contracts.find(x => Game.rivalOffer(x));
-    const focus = { hunt: '토벌', explore: '조사', magic: '마법' };
+    const focus = { hunt: '소탕', explore: '조사', magic: '마법' };
     root.append(el('details', { class: 'career-book' },
       el('summary', { text: '경쟁 용병단 · ' + (c ? b.teams[b.offer.team].name + ' — ' + c.title + ' (+' + b.offer.bonus + '금)' : '상대별 전적 보기') }),
       el('p', { class: 'muted small', text: '경쟁 의뢰를 완수하면 해당 분야의 거래처를 확보합니다. 다른 경쟁 대상 의뢰 2건을 먼저 처리하거나 해를 넘기면 상대가 선점합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
@@ -673,7 +673,8 @@
     const visual = c.enemy
       ? (enemyEmblem(c.enemy, 44) || Sprites.clone(Sprites.monster(c.enemy, 3, 0), 'monster'))
       : (factionCrest(c.target || c.issuer, 44) || Sprites.clone(Sprites.merc(UI.h.soldierLook(c.target || c.issuer, c.id), 3, 0, true), 'monster'));
-    const banner = c.final ? el('div', { class: 'story-banner final-banner' }, uiIcon('skull', 14, '', '☠'), ` 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}${c.kings ? ` · 남은 간부 ${Game.kingsOpen(c.target).map((i) => `[${KING_ROLES[i].name}] ${Game.kingOf(c.target, i).name}`).join(', ') || '없음 — 수장과 바로 토벌전'}` : ''}`)
+    const banner = c.raidSize ? el('div',{class:'story-banner boss-banner',text:armyLabel(c)})
+      : c.final ? el('div', { class: 'story-banner final-banner' }, uiIcon('skull', 14, '', '☠'), ` 최종 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${FACTIONS[c.target].name}${c.kings ? ` · 남은 간부 ${Game.kingsOpen(c.target).map((i) => `[${KING_ROLES[i].name}] ${Game.kingOf(c.target, i).name}`).join(', ') || '없음 — 수장과 바로 토벌전'}` : ''}`)
       : c.campaign ? el('div', { class: 'story-banner campaign-banner' }, uiIcon('war', 14, '', '⚔'), ` 대규모 결전 · 용병단 최대 ${c.campaign.slots}개 투입 · ${c.campaign.side === 'attack' ? '공격 측' : '방어 측'}`)
       : story ? el('div', { class: 'story-banner' }, uiIcon('star', 14, '', '★'), ` ${story.name}의 이야기 ${c.story.ch + 1}장`)
       : c.capStory ? el('div', { class: 'story-banner captain-banner' }, uiIcon('crown', 14, '', '♛'), ` 대장 영입 · ${CAPTAINS[c.capStory.key].name} ${c.capStory.ch + 1}/${CAPTAINS[c.capStory.key].chapters.length}장`)
@@ -965,6 +966,26 @@
       for(const p of s.scout?.list||[]) if(p.rival?.team!=null && p.until===s.day)
         root.append(el('button',{class:'btn small',onclick:()=>UI.setTab('recruit')},p.rival.name+'에서 '+p.name+' 영입 시도 · 올해 마감 › 접수대'));
       if(Game.battleMode()) {
+        const raids=el('div',{class:'card ruin-board'});
+        raids.append(el('b',{text:'대형 몬스터 공격대'}),
+          el('div',{class:'small muted',text:'규모별 연 1회 · 즉시 귀환 · 부족한 인원은 지원군이 채웁니다. 실패해도 올해 기회는 소진됩니다.'}));
+        for(const size of [30,50]){
+          const r=Game.monsterRaidPlan(size);
+          if(!r) continue;
+          const a=r.active||r;
+          const label=QUEST_TYPES[a.type].name+' · '+size+'인';
+          raids.append(el('div',{class:'row'},
+            enemyEmblem(a.enemy,36),
+            el('div',{class:'grow'},el('b',{text:label+' · '+a.enemy}),
+              el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(size===50?'A':'B')+'등급 권장'})),
+            r.done?el('span',{class:'chip muted',text:'올해 종료'}):
+            el('button',{class:'btn small','data-fkey':'raid-'+size,onclick:()=>{
+              if(!r.active && !Game.postMonsterRaid(size)) return;
+              const c=Game.state.contracts.find(q=>q.raidSize===size);
+              if(c) openDispatch(c);
+            }},'출격 준비')));
+        }
+        root.append(raids);
         const r=Game.ruinPlan(), active=s.contracts.find(c=>c.ruin), wait=r.until>s.day;
         const panel=el('div',{class:'card ruin-board'});
         panel.append(el('div',{class:'warn small',text:'고난도 원정 ★10~14 · 길드 등급에 따라 난이도가 낮아지지 않습니다.'}));
@@ -1140,6 +1161,7 @@
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
   function armyLabel(c) {
+    if(c.raidSize) return c.raidSize+'인 공격대 · 대형 몬스터 1마리 · 최대 '+Game.dispatchSlots(c)+'부대';
     const n=Game.armySize(c);
     return n+' 대 '+(c.operation?.cleared.includes('reserves')?'최대 '+n+' · 적 증원 차단':n);
   }
@@ -1328,7 +1350,7 @@
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), UI.h.tipMark(sizeTip(), '권장 인원 설명'), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
-              : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
+              : el('div', { class: 'muted', text: slots>1 ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           // D47: 권장 인원에 세는 직속·외부와 따로 서는 아군 지원 부대를 나눠서. 셋이 안 되는 외부 용병단은 전투에 서는 수와 세는 수를 함께
           heads ? el('div', { class: 'small muted dispatch-heads', text: heads }) : null,
           ...(!missingHero ? Game.unitParts(us).ext.filter(extShort).map((co) => el('div', { class: 'small muted ext-short', text: extShortTip(co) })) : []),
@@ -1358,7 +1380,7 @@
         us.length && headsLine(us, 0) ? el('div', { class: 'small muted dispatch-heads', text: headsLine(us, 0) }) : null,
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: tripText(c, us) })
-          : el('div', { class: 'muted', text: c.campaign ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
+          : el('div', { class: 'muted', text: slots>1 ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : Game.yearDuration(c, c.days)),
         c.final ? null : slotLine(us),
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
@@ -1385,6 +1407,7 @@
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
+      c.raidSize ? el('div',{class:'small',text:armyLabel(c)+' · 빈자리는 지원군이 채웁니다. 체력 60% 이하에서 격노'+(c.raidSize===50?', 25% 이하에서 폭주':'')+' 상태가 되어 광역기를 더 자주 씁니다.'}) :
       Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  빈자리는 세력군이 채웁니다. 전선 지휘관이 쓰러지고 병력이 60% 이하로 줄면 해당 전선이 무너집니다.'}) : null,
       rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),

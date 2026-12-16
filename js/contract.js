@@ -306,7 +306,7 @@ Object.assign(Game, {
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
@@ -328,7 +328,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
+    const pool = s.contracts.filter((c) => !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -817,6 +817,37 @@ Object.assign(Game, {
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
   },
 
+  // 매년 같은 대상을 표시한다. 게시판을 열거나 다시 읽어도 난수열을 소비하지 않는다.
+  monsterRaidPlan(size) {
+    const s=this.state;
+    if(!this.yearTurns || !this.battleMode() || s.over || ![30,50].includes(size)) return null;
+    const grand=size===50, type=grand?'grandHunt':'greatHunt';
+    const targets={plains:['숲 트롤','전갈 거인'],forest:['숲 트롤'],swamp:['리치의 망령'],
+      desert:['전갈 거인'],frost:['설인','서리 트롤'],mountain:['와이번','리치의 망령'],
+      holy:['리치의 망령'],coast:['와이번']};
+    const lands=PROVINCE_KEYS.filter(p=>this.provinceOpen(p) && targets[PROVINCES[p].terrain]);
+    if(!lands.length) return null;
+    const seed=Stats.mix(s.salt||1,s.day,0xb055);
+    const p=lands[(seed+(grand?1:0))%lands.length];
+    const pool=targets[PROVINCES[p].terrain];
+    const enemy=pool[(s.day+(grand?1:0))%pool.length];
+    return {province:p,type,enemy,level:grand?11:7,size,slots:grand?3:2,
+      active:s.contracts.find(c=>c.raidSize===size),done:s.raidYear?.[size]===s.day};
+  },
+  postMonsterRaid(size) {
+    const r=this.monsterRaidPlan(size);
+    if(!r || r.done || r.active) return false;
+    const c=this.makeContract({province:r.province,type:r.type,issuer:'locals',enemy:r.enemy,
+      title:QUEST_TYPES[r.type].name+' · '+r.enemy,level:r.level,size:r.slots*5,reqSize:4,days:1});
+    c.raidSize=size;
+    c.expires=this.state.day;
+    c.reward=Math.round(c.reward*(size===50?2.5:1.8));
+    c.rep*=2;
+    this.state.contracts.unshift(c);
+    this.saveManagement();
+    return true;
+  },
+
   // 첫해부터 도전할 수 있다. 진행 중인 원정은 같은 영지에 남긴다.
   ruinPlan(route) {
     const s=this.state, l=s.ledger, run=l?.vault;
@@ -922,7 +953,7 @@ Object.assign(Game, {
 
   // ───────── 파견 ─────────
   // 한 의뢰에 보낼 수 있는 용병단 수: 일반 의뢰 1개, 결전은 의뢰에 적힌 수(2~3), 어떤 경우에도 3개까지
-  dispatchSlots(contract) { return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
+  dispatchSlots(contract) { if(contract.raidSize) return contract.raidSize===50?3:2; return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
   dispatch(contractId, units) {
     const s = this.state;
     const c = s.contracts.find((x) => x.id === contractId);
@@ -977,6 +1008,10 @@ Object.assign(Game, {
     if (refused) return this.toast(`「${refused.name}」: ${this.extRefusal(refused, c)}`);
     const chance = this.successChance(c, units);
     const days = this.contractDays(c, units);
+    if(c.raidSize) {
+      if(c.expires<s.day || s.raidYear?.[c.raidSize]===s.day) return this.toast('올해 모집이 끝난 공격대입니다.');
+      (s.raidYear??={})[c.raidSize]=s.day;
+    }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, returnDay: s.day + days, chance };
     mission.refStar = this.boldStar();   // 길드 기준 ★ 을 떠날 때 굳힌다 (도박꾼 계열 과제, js/captains.js)

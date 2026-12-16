@@ -778,7 +778,10 @@ const Battle = (() => {
     });
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
-    if (armySize) st.armySize=armySize;
+    if (armySize) {
+      st.armySize=armySize;
+      st.raidBoss=units.find(u=>u.raidSize);
+    }
     if (armySize && real.frontVersion===1) deployFronts(st);
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
@@ -2575,6 +2578,7 @@ const Battle = (() => {
         const rows=f.size>12?3:2;
         soldiers.sort((a,b)=>Number(isBack(a))-Number(isBack(b)));
         soldiers.forEach((u,i)=>{
+          if(u.raidSize){u.x=238;u.y=125;return;}
           const x=113-Math.floor(i/rows)*Math.min(20,80/Math.max(1,Math.ceil(f.size/rows)-1));
           u.x=side?W-x:x;
           u.y=TOP+30*f.index+(i%rows+0.5)*30/rows;
@@ -2806,6 +2810,16 @@ const Battle = (() => {
         st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side, gid: g.id });
       }
     });
+    if(st.raidBoss && !st.over && st.raidBoss.alive) {
+      const b=st.raidBoss;
+      const phase=b.raidSize===50 && b.hp<=b.maxHp*0.25?2:b.hp<=b.maxHp*0.6?1:0;
+      if(phase>(b.raidPhase||0)){
+        b.raidPhase=phase;
+        b.skills[1].cd*=0.75;
+        b.skills[1].left=min(b.skills[1].left,0.7);
+        frontEvent(st,{name:b.mon,side:1},phase===2?'폭주':'격노',true);
+      }
+    }
     if (st.fronts && !st.over) advanceFronts(st);
     if(st.escort) {
       const {ram}=st.escort;
@@ -5354,8 +5368,10 @@ const Battle = (() => {
           const lines=st.fronts[0].map((f,i)=>f.name+' '+status(f)+' / '+status(st.fronts[1][i]));
           const waiting=st.reserves.filter(g=>g.waiting && !g.routed).length;
           if (waiting) lines.push('예비 '+waiting+'대');
-          frontBar.textContent='아군 / 적군　'+lines.join('　');
-          frontBar.title='아군 / 적군 · 금색 별은 전선 지휘관, !는 지휘 공백';
+          frontBar.textContent=st.raidBoss
+            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
+            : '아군 / 적군　'+lines.join('　');
+          frontBar.title=(st.raidBoss?'몬스터 체력과 상태 / 아군':'아군 / 적군')+' · 금색 별은 전선 지휘관, !는 지휘 공백';
         }
         if (st.events.length !== shownEvents || announceRetreat) {
           for (let i = shownEvents; i < st.events.length; i++) if (st.events[i].key) { pinEv = st.events[i]; pinUntil = now + MOR_PIN_MS; }

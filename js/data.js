@@ -3,13 +3,13 @@
 
 const CLASSES = {
   warrior: {
-    name: '전사', desc: '튼튼한 근접 전투 요원. 토벌과 호위에 강하다.',
+    name: '전사', desc: '튼튼한 근접 전투 요원. 소탕과 호위에 강하다.',
     base: { str: 8, dex: 4, int: 2, hp: 32 },
     growth: { str: 2.2, dex: 1.0, int: 0.3, hp: 6 },
     outfit: '#9c3b2e', accent: '#d9a441', headgear: 'helmet', weapon: 'sword',
   },
   archer: {
-    name: '궁수', desc: '날렵한 원거리 사수. 탐사와 토벌 모두 무난하다.',
+    name: '궁수', desc: '날렵한 원거리 사수. 탐사와 소탕 모두 무난하다.',
     base: { str: 5, dex: 8, int: 3, hp: 24 },
     growth: { str: 1.2, dex: 2.2, int: 0.6, hp: 4 },
     outfit: '#3f7a3a', accent: '#a7d26a', headgear: 'band', weapon: 'bow',
@@ -141,8 +141,8 @@ const UNIT_HAIR = [...HAIR_COLORS, '#783c29', '#422d45', '#bb8b52', '#554a44', '
 // rule: 능력치 전투(js/stats.js)에서 이긴 것으로 치는 조건 — 'hold' 는 끝까지 버텨도 승리, 없으면 'field'(시간 안에 적을 무너뜨려야 승리)
 const QUEST_TYPES = {
   hunt: {
-    cat: 'monster', name: '토벌', icon: 'sword', weights: { str: 1.3, dex: 0.8, int: 0.6, hp: 0.12 },
-    titles: ['{e} 토벌', '{e} 소굴 소탕', '{e} 무리 퇴치', '날뛰는 {e} 처치'],
+    cat: 'monster', name: '소탕', icon: 'sword', weights: { str: 1.3, dex: 0.8, int: 0.6, hp: 0.12 },
+    titles: ['{e} 소탕', '{e} 소굴 소탕', '{e} 무리 퇴치', '날뛰는 {e} 처치'],
   },
   escort: {
     cat: 'monster', name: '호위', icon: 'shield', weights: { str: 1.0, dex: 0.9, int: 0.6, hp: 0.2 }, rule: 'hold',
@@ -195,6 +195,8 @@ const QUEST_TYPES = {
     cat: 'campaign', name: '결전', icon: 'sword', weights: { str: 1.1, dex: 0.8, int: 0.8, hp: 0.2 },
     titles: ['{p} 회전', '{p} 결전', '{p} 공방전'],
   },
+  greatHunt: {cat:'monster',name:'토벌',icon:'sword',raidSize:30,weights:{str:1.3,dex:0.8,int:0.6,hp:0.12},titles:['{e} 토벌']},
+  grandHunt: {cat:'monster',name:'대토벌',icon:'sword',raidSize:50,weights:{str:1.3,dex:0.8,int:0.6,hp:0.12},titles:['{e} 대토벌']},
 };
 
 // 시설 설명은 FACILITY_TUNING(아래) 표에서 만든다 — 글이 코드와 다시 어긋나지 않게 (모든 판: 판의 표 Game.facT() 를 읽는다. 글만이라 md5 는 그대로).

@@ -73,6 +73,7 @@ Object.assign(Game, {
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
     const sc = Stats.scale(c, this.effectiveReq(c), bm, this.starTab());
     const site=this.armyProfile(c);
+    if(c.raidSize) sc.lv=c.raidSize===50?21:11;
     if(site) {
       sc.lv=site.regular;
       sc.k=0.83*this.effectiveReq(c)/c.req;
@@ -210,7 +211,17 @@ Object.assign(Game, {
         if (bm) u.sk = Stats.monsterSkills(u);   // 전투 모드: 공격 방식은 틀이 정한다 (주술만 원거리). 예상(forecast)도 이 스킬을 읽는다
         return u;
       };
-      for (let i = 0; i < groupsN; i++) {
+      if(c.raidSize) {
+        const grand=c.raidSize===50;
+        const beast=mon(c.enemy,true);
+        Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize});
+        const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
+        beast.st={hp:Math.round(stats.hp*(grand?27:16)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
+        const [basic,special]=Stats.monsterSkills(beast);
+        beast.sk=[{...basic,aoe:grand?17:13},{...special,aoe:grand?42:34,cd:grand?4:5}];
+        groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
+      }
+      for (let i = 0; !c.raidSize && i < groupsN; i++) {
         const lead = i === 0 ? c.enemy : (def.boss ? rPick(r, pool) : c.enemy);
         const ldef = ENEMIES[lead] || {};
         const us = [mon(lead, true)];
@@ -342,7 +353,7 @@ Object.assign(Game, {
       regular:[3,5,8,11,16,21][tier], core:[4,8,12,19,27,31][tier]};
   },
   armyProfile(c) {
-    if (!this.armySize(c)) return null;
+    if (c.raidSize || !this.armySize(c)) return null;
     const site=this.armySite(c.province);
     const defender=c.type==='warDefense'||['defend','defense'].includes(c.campaign?.side)?0:1;
     // 성곽을 노리는 30인 공성군은 장수가 이끌고 수도 공략에는 용사도 동행한다.
@@ -350,6 +361,7 @@ Object.assign(Game, {
     return {...site,defender,vanguard};
   },
   armySize(c) {
+    if(this.yearTurns && this.battleMode() && c.raidSize && c.raidSize===QUEST_TYPES[c.type]?.raidSize) return c.raidSize;
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||
         c.cultQuest || c.boss || !FACTIONS[c.target] || !FACTIONS[c.issuer] ||
         this.isCalamity(c.target) || this.isCalamity(c.issuer)) return 0;
@@ -359,7 +371,7 @@ Object.assign(Game, {
   },
   // 길드와 기존 원군을 보존하고 부족한 인원만 세력군으로 채운다.
   musterArmies(c, groups, size, sc, seed) {
-    for (const side of [0,1]) {
+    for (const side of c.raidSize?[0]:[0,1]) {
       const f=side ? c.target : c.issuer, F=FACTIONS[f];
       const army=groups.filter(g=>g.side===side);
       let left=size-army.reduce((n,g)=>n+g.units.length,0);
@@ -368,7 +380,7 @@ Object.assign(Game, {
       const mix={warrior:0,archer:0,mage:0,cleric:0};
       const weight={warrior:5,archer:3,mage:2,cleric:2,rogue:0};
       for(const cls of F.soldier?.classes||[]) if(Object.hasOwn(weight,cls)) weight[cls]+=0.85;
-      const home=side===sc.site.defender;
+      const home=side===sc.site?.defender;
       if(home && sc.site.castle) weight.archer+=1;
       for (const g of army) for (const u of g.units)
         if (Object.hasOwn(mix,u.cls)) mix[u.cls]++;
@@ -385,7 +397,7 @@ Object.assign(Game, {
           return {look,cls:look.cls,rank,st:Stats.generic(look.cls,lv,rank,side?sc.k:0.83)};
         });
         // 공격군 지원병 두 자리를 대형 유닛으로 바꾼다. 지휘관과 직속 단원은 유지한다.
-        if(!home && i===0) {
+        if(!c.raidSize && !home && i===0) {
           const engines=this.siegeEngines(c);
           engines.forEach((engine,index)=>{
             const cls=engine==='ram'?'warrior':'archer';
@@ -396,7 +408,7 @@ Object.assign(Game, {
           });
         }
         groups.push({side,kind:side?'foe':'support',color:F.color,
-          name:(home?F.short+' '+sc.site.troops:F.unitName)+' '+(army.length+i+1)+'대',units});
+          name:(c.raidSize?'연합 지원대':home?F.short+' '+sc.site.troops:F.unitName)+' '+(army.length+i+1)+'대',units});
         left-=n;
       }
     }
@@ -411,7 +423,7 @@ Object.assign(Game, {
     const region = PROVINCES[c.province]?.terrain;
     if (!region) return null;
     const site=this.armyProfile(c);
-    const op = c.operation, siege = !!op, boss = !!(c.boss || c.kings || ENEMIES[c.enemy]?.boss);
+    const op = c.operation, siege = !!op, boss = !!(c.raidSize || c.boss || c.kings || ENEMIES[c.enemy]?.boss);
     const done = op?.stage === 'assault' ? op.cleared : [];
     const zones = [];
     const seed = this.contractSalt(c);

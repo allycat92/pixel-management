@@ -1064,7 +1064,7 @@ s.pendingReports = [];
   Object.values(S().captains).forEach((c) => { if (c.status === 'pursuing') c.status = 'locked'; });   // 앞 시험에서 쫓던 대장은 비켜 둔다
   S().phases.early = 'open'; S().phases.mid1 = 'open'; S().phases.mid2 = 'open'; S().phases.late = 'open';
   const bold = G8.boldStar();
-  // 1–7. 나린 (windhunter, 초반): 장 1 금빛 밀밭(왕관령)/토벌 「늑대왕의 흔적」, 장 2 늑대 숲(발렌 공작령)/토벌 「숲 끝의 사냥」
+  // 1–7. 나린 (windhunter, 초반): 장 1 금빛 밀밭(왕관령)/소탕 「늑대왕의 흔적」, 장 2 늑대 숲(발렌 공작령)/소탕 「숲 끝의 사냥」
   {
     const C = V(B8, 'CAPTAINS.windhunter'), cs = cap('windhunter', { status: 'challenge', open: S().day });
     const undo = forceOk(['windhunter']);
@@ -1075,10 +1075,10 @@ s.pendingReports = [];
     check(cs.status === 'pursuing' && cs.tAt === d0 && cs.pAt === d0 && cs.evAt === undefined && cs.ch === 0 && cs.tp === 0, `1 방문: tAt = pAt = 오늘, evAt 없음 ${JSON.stringify(cs)}`);
     check(!!r && eq(r.lines, [...C.intro, ...C.chapters[0].before]) && r.kicker === '영입 시험 1/2 — 늑대왕의 흔적', `1 방문 대화 = 소개 + 장 1 앞 (시험 내용) · kicker ${r && r.kicker}`);
     check(!!r && /시험 1\/2/.test(r.foot) && /오늘부터 보낸 출격만/.test(r.foot)
-      && r.foot === '영입 과제 「시험 과제」 달성 — 나린이 시험을 냅니다. 시험 1/2 「늑대왕의 흔적」: 왕관령 의뢰나 토벌 의뢰 1건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다). 마지막 시험을 통과한 날 바로 합류합니다.', `1 foot: ${r && r.foot}`);
+      && r.foot === '영입 과제 「시험 과제」 달성 — 나린이 시험을 냅니다. 시험 1/2 「늑대왕의 흔적」: 왕관령 의뢰나 소탕 의뢰 1건을 이기고 돌아오세요 (오늘부터 보낸 출격만 셉니다). 마지막 시험을 통과한 날 바로 합류합니다.', `1 foot: ${r && r.foot}`);
     check(logHas(/바람을 쫓는 사냥꾼 나린이 길드를 찾아와 영입 시험을 냈습니다 — 「늑대왕의 흔적」 \(1\/2\)/, d0), '1 일지: 영입 시험을 냈습니다');
     check(!S().contracts.some((c) => c.capStory) && !S().missions.some((m) => m.contract.capStory), '1 capStory 영입 의뢰 없음');
-    check(G8.capTrialText('windhunter') === '왕관령 의뢰 또는 토벌 의뢰 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 어느 보통 의뢰든(지역·종류 제한 풀림)', `카드 줄: ${G8.capTrialText('windhunter')}`);
+    check(G8.capTrialText('windhunter') === '왕관령 의뢰 또는 소탕 의뢰 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 어느 보통 의뢰든(지역·종류 제한 풀림)', `카드 줄: ${G8.capTrialText('windhunter')}`);
     check(G8.capEventLeft('windhunter') === null, 'capEventLeft 는 영입 시험에서 null');
     const steps = [];
     // 2. 승리 없는 날
@@ -1088,7 +1088,7 @@ s.pendingReports = [];
     steps.push(`${cs.status}:${cs.ch}`);
     // 3·4. 방문 전에 떠난 출격 · 맞지 않는 승리는 셈 0 · 게시판 표시
     day(d0 + 2);
-    const okC = K('wheat', 'hunt', 1, '금빛 밀밭 늑대 토벌'), badC = K('port', 'escort', 1, '항구 호위'), regC = K('border', 'escort', 1, '국경 호송');
+    const okC = K('wheat', 'hunt', 1, '금빛 밀밭 늑대 소탕'), badC = K('port', 'escort', 1, '항구 호위'), regC = K('border', 'escort', 1, '국경 호송');
     check(eq(G8.capTrialHit(okC).map((h) => h.key), ['windhunter']) && eq(G8.capTrialHit(regC).map((h) => h.key), ['windhunter']) && !G8.capTrialHit(badC).length
       && !G8.capTrialHit({ ...okC, story: { hero: 'kai', ch: 0 } }).length && !G8.capTrialHit({ ...okC, sponsored: 1 }).length && G8.capTrialHit(okC)[0].relaxOnly === false, '게시판: 맞는 카드만 (보통 의뢰만)');
     win(okC, d0 - 1, bold);
@@ -1109,20 +1109,20 @@ s.pendingReports = [];
     const p = repOf('windhunter');
     check(!!p && p.title === '늑대왕의 흔적' && /시험 1\/2 통과/.test(p.kicker) && eq(p.lines[0], [null, '용병단이 「국경 호송」(동부 국경령)에서 돌아왔습니다.']) && eq(p.lines[1], C.chapters[0].trialLine)
       && eq(p.lines.slice(2), [...C.chapters[0].trialAfter, ...C.chapters[1].before]) && !eq(C.chapters[0].trialAfter, C.chapters[0].after), `4 통과 대화 = 의뢰 서술 + 결과 줄 + 장 1 시험 판 뒤(trialAfter, L4) + 장 2 앞 ${p && JSON.stringify(p.lines[0])}`);
-    check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
+    check(!!p && p.foot === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 소탕 의뢰를 길드 기준 ★${bold} 이상으로 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`, `4 통과 foot: ${p && p.foot}`);
     check(cs.ch === 1 && cs.tAt === d0 + 3 && cs.tp === 0 && cs.tDone === undefined && cs.status === 'pursuing', '4 다음 단계: ch 1 · tAt 오늘 · tp 0');
     check(logHas(/나린의 영입 시험 「늑대왕의 흔적」 통과 \(1\/2\)/, d0 + 3), '4 통과 일지');
-    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로) · 통과하는 날 합류`, `마지막 시험 카드 줄: ${G8.capTrialText('windhunter')}`);
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 소탕 · 기준 ★${bold} 이상 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로) · 통과하는 날 합류`, `마지막 시험 카드 줄: ${G8.capTrialText('windhunter')}`);
     // test.noDown 손잡이 (기본 끔 — 검토 12-08): 켜면 글에 「한 명도 쓰러지지 않고」
     RULES.capEvent.test.noDown = true;
-    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 토벌 · 기준 ★${bold} 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로) · 통과하는 날 합류`
-      && G8.capTrialAsk('windhunter') === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 토벌 의뢰를 길드 기준 ★${bold} 이상으로, 한 명도 쓰러지지 않고 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`,
+    check(G8.capTrialText('windhunter') === `발렌 공작령 또는 소탕 · 기준 ★${bold} 이상 · 한 명도 쓰러지지 않고 · 시험을 낸 날부터 보낸 출격만 · 8일 뒤엔 지역·종류 제한 풀림(★ 기준은 그대로) · 통과하는 날 합류`
+      && G8.capTrialAsk('windhunter') === `마지막 시험 2/2 「숲 끝의 사냥」 — 발렌 공작령 의뢰나 소탕 의뢰를 길드 기준 ★${bold} 이상으로, 한 명도 쓰러지지 않고 1건 이기세요 (오늘부터 보낸 출격만 셉니다). 통과하는 날 바로 합류합니다.`,
       `noDown 켬: 카드 줄·요구 ${G8.capTrialText('windhunter')}`);
     RULES.capEvent.test.noDown = false;
     steps.push(`${cs.status}:${cs.ch}`);
     // 5. 마지막 시험: ★ 미달 → 셈 0 · 실패 아님 / (noDown 켬) 쓰러진 단원 → 실패 / 짐 → 실패 (일지에 까닭)
     day(d0 + 4);
-    const fin = (lv, t) => K('wolfwood', 'hunt', lv, t || '늑대 숲 트롤 토벌');
+    const fin = (lv, t) => K('wolfwood', 'hunt', lv, t || '늑대 숲 트롤 소탕');
     check(!G8.capTrialHit(fin(bold - 1)).length && G8.capTrialHit(fin(bold)).length === 1 && G8.capTrialHit(fin(bold))[0].last, '게시판: 마지막 시험은 기준 ★ 이상 카드만');
     win(fin(bold - 1), d0 + 3, bold);
     check((cs.tp || 0) === 0 && !cs.tf, '5 기준 ★ 미달 승리는 셈 0 · 실패 아님');
@@ -1156,7 +1156,7 @@ s.pendingReports = [];
   // 8. 넓힘: 모로 (shadowlord, 초반) 장 1 항구(세렌 해안)/호위, 장 2 왕도(왕관령)/방어
   {
     const d1 = S().day + 1, cs = cap('shadowlord', { status: 'pursuing', ch: 0, pAt: d1, tAt: d1, tp: 0 });
-    const off = K('wheat', 'hunt', bold, '밀밭 늑대 토벌');
+    const off = K('wheat', 'hunt', bold, '밀밭 늑대 소탕');
     day(d1 + 7);
     check(!G8.capTrialHit(off).length, '8 넓힘 전: 맞지 않는 카드는 표시 없음');
     win(off, d1 + 1, bold);
@@ -1200,11 +1200,11 @@ s.pendingReports = [];
     win(dc, d2 + 1, bold);
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (A 2/2)');
     check(cs.status === 'joined' && cs.tp === 2, '9 두 건째 승리로 합류');
-    // share: 가르마크(warlord 장 1 회색 호수/발렌 공작령/토벌)와 공성 대가(siegemaster 장 1 발렌/토벌)
+    // share: 가르마크(warlord 장 1 회색 호수/발렌 공작령/소탕)와 공성 대가(siegemaster 장 1 발렌/소탕)
     const d3 = d2 + 3;
     const a = cap('warlord', { status: 'pursuing', ch: 0, pAt: d3 - 1, tAt: d3, tp: 0 }), b = cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d3, tAt: d3, tp: 0 });
     day(d3 + 1);
-    const hc = K('ashhill', 'hunt', 1, '잿빛 언덕 토벌');
+    const hc = K('ashhill', 'hunt', 1, '잿빛 언덕 소탕');
     check(eq(G8.capTrialHit(hc).map((h) => h.key).sort(), ['siegemaster', 'warlord']), '10 게시판: 한 카드에 두 대장');
     win(hc, d3, bold);
     check(a.tp === 1 && b.tp === 1 && a.tDone === d3 + 1 && b.tDone === d3 + 1, '10 share: 승리 하나가 두 대장에 셈');
@@ -1337,7 +1337,7 @@ s.pendingReports = [];
     const cs3 = cap('siegemaster', { status: 'pursuing', ch: 0, pAt: d6 - 5, evAt: d6 - 1 });
     S().contracts.push({ id: 'old', capStory: { key: 'siegemaster', ch: 0 }, title: '옛 영입 의뢰', province: 'valen', type: 'hunt', level: 9 });
     noRandom(B8, () => G8.checkCaptains(), 'checkCaptains (capStory 남은 옛 저장)');
-    win(K('valen', 'hunt', bold, '발렌 토벌'), d6, bold);
+    win(K('valen', 'hunt', bold, '발렌 소탕'), d6, bold);
     check(cs3.ch === 0 && cs3.tAt === undefined && !cs3.tp, '13 게시된 capStory 가 있으면 시험을 시작하지 않고 세지도 않는다');
     S().contracts = S().contracts.filter((c) => c.id !== 'old');
     cs3.ch = 1;   // completeCaptainChapter 가 장을 넘김
