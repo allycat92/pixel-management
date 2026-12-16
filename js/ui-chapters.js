@@ -161,7 +161,20 @@ const GuildChapters = (() => {
       available.length?el('div',{},pick,btn(l.honored===s.day?'올해 헌액 완료':'50금 헌액',l.honored===s.day||s.gold<50,()=>Game.honorMember(Number(pick.value)))):null,
       ...l.roll.map(a=>row(a.year+'년 헌액',txt(a.text)))));
   }
-  function directive(co,picks,refresh){
+  function directive(co,picks,refresh,deployments){
+    let placement=null;
+    if (deployments) {
+      const choices=[
+        ['left','좌익','전장 위쪽'],['center','중앙','전장 가운데'],['right','우익','전장 아래쪽'],
+        ['reserve','예비대','후방에서 대기하다 지휘 공백, 전선 병력 30% 손실, 피격 또는 6초 경과 시 취약한 전선에 합류']
+      ];
+      const select=options(co.name+' 배치',choices);
+      select.value=deployments.get(co.id)||'center';
+      select.dataset.fkey='deployment-'+co.id;
+      select.onchange=()=>{ deployments.set(co.id,select.value); refresh(); };
+      placement=el('div',{class:'deployment'},el('label',{},co.name+' 배치 ',select),
+        txt(choices.find(a=>a[0]===select.value)[2]));
+    }
     const control=options(co.name+' 작전',Object.entries(Game.fieldOrders).map(([k,v])=>[k,v[0]]));
     control.value=picks.get(co.id)||'auto';
     control.dataset.fkey='order-'+co.id;
@@ -169,7 +182,7 @@ const GuildChapters = (() => {
       if(control.value==='auto') picks.delete(co.id); else picks.set(co.id,control.value);
       refresh();
     };
-    return el('div',{class:'field-directive'},el('label',{},co.name+' 작전 ',control),
+    return el('div',{class:'field-directive'},placement,el('label',{},co.name+' 작전 ',control),
       txt(Game.fieldOrders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
   }
   function eraMember(m){

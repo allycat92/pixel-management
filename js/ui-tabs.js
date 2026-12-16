@@ -1170,8 +1170,8 @@
         .filter(Boolean).sort((a, b) => a.day - b.day);
       return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${o.day}일차`).join(' · ')} 귀환 예정` }) : null;
     };
-    const directives=new Map();
-    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}) }))
+    const directives=new Map(), deployments=new Map();
+    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}), ...(deployments.has(id)?{deployment:deployments.get(id)}:{}) }))
       .filter((u) => !u.memberIds || u.memberIds.length);
     // Q104: 따로 합류하는 아군 지원 부대 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
     // Q120 F1: 빈 자리 셈(groupsN − 보낸 용병단 수)이 아니라 실제 출격과 같은 편성(Game.muster)의 지원 부대를 센다 — 명소의 원군과 편승 영웅 부대가
@@ -1295,7 +1295,7 @@
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
         return el('div', { class: 'member-pick' },
-          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh) : null,
+          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
@@ -1385,7 +1385,7 @@
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
-      Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  파견한 용병단 외의 인원은 세력군이 채웁니다.'}) : null,
+      Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  빈자리는 세력군이 채웁니다. 전선 지휘관이 쓰러지고 병력이 60% 이하로 줄면 해당 전선이 무너집니다.'}) : null,
       rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),

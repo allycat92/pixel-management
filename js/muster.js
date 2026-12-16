@@ -276,6 +276,10 @@ Object.assign(Game, {
     }
     const armySize = this.armySize(c);
     if (armySize) {
+      for (const g of groups.filter(g=>g.kind==='own')) {
+        const order=units.find(u=>u.companyId===g.companyId)?.deployment;
+        g.deployment=['left','right','reserve'].includes(order)?order:'center';
+      }
       this.musterArmies(c,groups,armySize,sc,foeSeed);
       groups.sort((a,b)=>a.side-b.side);
     }
@@ -299,7 +303,7 @@ Object.assign(Game, {
     }
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
-      ...(armySize ? {armySize} : {}),
+      ...(armySize ? {armySize,frontVersion:1} : {}),
       rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
@@ -322,11 +326,20 @@ Object.assign(Game, {
       const f=side ? c.target : c.issuer, F=FACTIONS[f];
       const army=groups.filter(g=>g.side===side);
       let left=size-army.reduce((n,g)=>n+g.units.length,0);
+      // 기존 부대의 개성은 그대로 두고 증원 병종을 정한다. 치유사나 광역 공격수 쏠림 방지.
       const count=Math.ceil(left/5);
+      const mix={warrior:0,archer:0,mage:0,cleric:0};
+      const weight={warrior:5,archer:3,mage:2,cleric:2};
+      for (const g of army) for (const u of g.units)
+        if (Object.hasOwn(mix,u.cls)) mix[u.cls]++;
+      const roles=Object.keys(mix);
       for (let i=0;i<count;i++) {
         const n=Math.ceil(left/(count-i)), base=Stats.mix(seed,side,i,357)%100;
         const units=Array.from({length:n},(_,j)=>{
           const look=factionSoldierLook(f,base+j), rank=j?'minion':'leader';
+          const need=k=>mix[k]/weight[k]-(k===look.cls?0.25:0);
+          look.cls=roles.reduce((a,b)=>need(a)<=need(b)?a:b);
+          mix[look.cls]++;
           return {look,cls:look.cls,rank,st:Stats.generic(look.cls,sc.lv,rank,sc.k)};
         });
         groups.push({side,kind:side?'foe':'support',color:F.color,
@@ -696,6 +709,10 @@ Object.assign(Game, {
       report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
         R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}),
         ...this.morRec(rec) };   // MOR: 사기 규칙 전투의 끝 사기·큰 변화·물러난 방식
+      if (rec.frontLog) {
+        report.battle.frontLog=rec.frontLog;
+        for (const e of rec.frontLog) report.notes.push(e.t+'초 · '+e.text);
+      }
       this.judgedHere.add(report.battle);   // 이 화면에서 방금 판정한 전투: 재생 전에 다시 돌려 보지 않는다 (Battle.play, 검증 6번)
       return { spec, rec, verdict, est, share };
     } catch (e) {

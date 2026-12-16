@@ -1028,7 +1028,8 @@ const BattleSym = (() => {
           drawBodyEmblem(c, eCv, shape, x, y, r, eK);
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
-        if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);
+        if (u.commander) star(c,x+r*0.78,y-r*0.82,7,GOLD);
+        else if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, st.fronts?'#eee':GOLD);
         // MOR: ☆ 지휘를 이은 사람 — 대장이 쓰러진 무리에서 지휘를 이은 사람(기사단 전법) 또는 서 있는 부관 (사기 규칙 전투만, 빈 별)
         else if (st.mor && commandsNow(u)) star(c, x + r * 0.78, y - r * 0.82, 5, GOLD, true);
         // 부관: 체력 고리 바깥의 은색 이중 테두리 (대리 부관은 점선)
@@ -1461,7 +1462,7 @@ const BattleSym = (() => {
     sumB.textContent = '기호 설명';
     const hint = document.createElement('span');
     hint.className = 'sym-legend-hint';
-    hint.textContent = '★ 부대 대장 · 은색 겹고리 부관 · 금테 용병대장·영웅·적 장수';
+    hint.textContent = opts.fronts ? '금별 전선 지휘관 · 흰별 부대 대장 · ! 지휘 공백' : '★ 부대 대장 · 은색 겹고리 부관 · 금테 용병대장·영웅·적 장수';
     sum.append(sumB, hint);
     sum.addEventListener('click', () => { byHand = true; });
     box.append(sum);
@@ -1514,7 +1515,7 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', null, '#8a96a3', 6.5));
     item('금 육각형 = 보스', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     // Q78: 별은 u.captain — 무리마다 첫 유닛 (아군 용병단의 용병대장, 지원·적 무리의 우두머리). 뜻을 말로
-    item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
+    item(opts.fronts?'금별 = 전선 지휘관':'★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
       ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원 부대·적 무리는 우두머리). 적 우두머리가 쓰러지면 적 사기가 크게 떨어집니다. 용병대장이 쓰러지면 아군 사기가 조금 더 떨어지지만, 부관이 서 있으면 부관이 지휘를 이어 대장 충격이 없고 대장이 쓰러진 몫도 절반만 떨어집니다 (지원 부대 우두머리는 보통 한 명 몫)'
       : '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원 부대·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
     // MOR: ☆ = 대장이 쓰러진 뒤 지휘를 이은 사람 (부관·지휘를 잇는 기술). 서 있으면 그 편은 질서 있게 후퇴한다

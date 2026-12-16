@@ -779,6 +779,7 @@ const Battle = (() => {
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
       real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
     if (armySize) st.armySize=armySize;
+    if (armySize && real.frontVersion===1) deployFronts(st);
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     fieldCommand(st);
@@ -1557,7 +1558,7 @@ const Battle = (() => {
     st.ultPoke = false;
     let live = null;
     for (const u of st.ultUnits) {
-      if (u.ultUsed || !u.alive || u.fled || u.g.routed) continue;
+      if (u.ultUsed || !u.alive || u.fled || u.g.routed || u.g.waiting) continue;
       live = live || st.units.filter((e) => e.alive && !e.fled);
       tryUlt(st, u, live);
     }
@@ -2282,7 +2283,7 @@ const Battle = (() => {
   }
   function directField(st, live) {
     const f = st.field;
-    const c = f.chief = f.leaders.find(a => a.alive && !a.fled && !a.g.routed);
+    const c = f.chief = f.leaders.find(a => a.alive && !a.fled && !a.g.routed && !a.g.waiting);
     f.mark = null;
     if (!c || !c.alert) return;
     if (f.boss?.alive && f.boss.openUntil > st.t) f.mark = f.boss;
@@ -2530,6 +2531,97 @@ const Battle = (() => {
     });
   }
 
+  const frontNames = ['좌익','중앙','우익'];
+  function deployFronts(st) {
+    st.fronts = [];
+    st.reserves = [];
+    st.frontLog = [];
+    for (const side of [0,1]) {
+      const lines = frontNames.map((name,index)=>({side,index,name,groups:[],size:0}));
+      st.fronts.push(lines);
+      // 먼저 직속 부대를 놓고, 세력군은 가장 얇은 전선부터 보강한다.
+      for (const g of st.groups.filter(g=>g.side===side)) {
+        const order = g.deployment;
+        if (order==='reserve') {
+          const depth=st.reserves.length;
+          st.reserves.push(g);
+          g.waiting=true;
+          g.units.forEach((u,i)=>{ u.x=7+depth*11; u.y=TOP+15+i*15; });
+          continue;
+        }
+        const lane=['left','center','right'].indexOf(order);
+        const f=lines[lane] || [lines[1],lines[0],lines[2]].reduce((a,b)=>a.size<=b.size?a:b);
+        f.groups.push(g);
+        f.size+=g.units.length;
+        g.lane=f.index;
+      }
+      for (const f of lines) {
+        const soldiers=f.groups.flatMap(g=>g.units);
+        if (!soldiers.length) continue;
+        f.chief=f.groups[0].captain;
+        f.chief.commander=true;
+        const rows=f.size>12?3:2;
+        soldiers.sort((a,b)=>Number(isBack(a))-Number(isBack(b)));
+        soldiers.forEach((u,i)=>{
+          const x=113-Math.floor(i/rows)*Math.min(20,80/Math.max(1,Math.ceil(f.size/rows)-1));
+          u.x=side?W-x:x;
+          u.y=TOP+30*f.index+(i%rows+0.5)*30/rows;
+        });
+      }
+    }
+  }
+  function frontEvent(st,f,text) {
+    const good=text==='지휘 승계'||text.endsWith('예비대 투입');
+    const e={t:+st.t.toFixed(2),text:(f.side?'적군 ':'아군 ')+f.name+' · '+text,side:f.side,key:true,good:f.side?!good:good};
+    st.events.push(e);
+    st.frontLog.push(e);
+  }
+  function advanceFronts(st) {
+    for (const f of st.fronts.flat()) {
+      if (f.broken || !f.chief) continue;
+      const leader=f.chief;
+      if (!leader.alive && leader.g.heir?.alive && !leader.g.heir.fled && !leader.g.routed) {
+        leader.commander=false;
+        f.chief=leader.g.heir;
+        f.chief.commander=true;
+        frontEvent(st,f,'지휘 승계');
+      }
+      const lost=!f.chief.alive || f.chief.fled || f.chief.g.routed || f.chief.side!==f.side;
+      if (lost && !f.lost) frontEvent(st,f,'지휘 공백');
+      f.lost=lost;
+      f.active=0;
+      for (const g of f.groups) if (!g.routed && g.side===f.side)
+        for (const u of g.units) if (u.alive && !u.fled && u.g===g) f.active++;
+    }
+    // 예비대가 도착할 시간을 주고 전선이 전부 비면 즉시 투입한다.
+    for (const g of st.reserves) {
+      if (!g.waiting || g.routed) continue;
+      const lines=st.fronts[g.side].filter(f=>!f.broken);
+      if (!lines.length) continue;
+      const pressure=f=>1-f.active/f.size+(f.lost?0.5:0);
+      const f=lines.reduce((a,b)=>pressure(a)>=pressure(b)?a:b);
+      if (st.tick*DT<6 && pressure(f)<0.3 && !g.units.some(u=>u.hp<u.maxHp)) continue;
+      g.waiting=false;
+      g.lane=f.index;
+      f.groups.push(g);
+      f.size+=g.units.length;
+      f.active+=g.units.filter(u=>u.alive&&!u.fled).length;
+      if (f.lost && g.captain.alive && !g.captain.fled) {
+        f.chief.commander=false;
+        f.chief=g.captain;
+        f.chief.commander=true;
+        f.lost=false;
+      }
+      frontEvent(st,f,g.name+' 예비대 투입');
+    }
+    for (const f of st.fronts.flat()) {
+      if (f.broken || !f.lost || f.active>f.size*0.6) continue;
+      f.broken=true;
+      for (const g of f.groups) if (g.side===f.side && !g.routed) g.routed=true;
+      frontEvent(st,f,'전선 붕괴');
+    }
+  }
+
   function step(st) {
     const { r, units } = st;
     st.t += DT; st.tick++;
@@ -2584,6 +2676,7 @@ const Battle = (() => {
         st.events.push({ t: st.t, text: `${g.name} 패주!`, side: g.side, gid: g.id });
       }
     });
+    if (st.fronts && !st.over) advanceFronts(st);
     const live = units.filter((u) => u.alive && !u.fled);
     if (st.pp && !st.over && st.tick % PT === 0) passiveTick(st, live);
     for (const u of live) {
@@ -2598,6 +2691,7 @@ const Battle = (() => {
       const cdk = u.pa.cdr || bcdr ? 1 / (1 - min(0.4, u.pa.cdr + bcdr)) : 1, silent = u.silenceUntil > st.t;
       u.skills.forEach((sk, i) => { if (!(i && silent)) sk.left -= DT * cdk; });
       u.moving = false; u.wantStep = 0; u.far = false; u.short = false; u.sq = false;
+      if (u.g.waiting && !u.g.routed) continue;
       const spdK = u.pa.spd || u.buffs.length ? max(0.3, 1 + u.pa.spd + buffSum(u, 'spd', st.t)) : 1;
       const SPD = u.speed * (u.slowUntil > st.t ? SLOW_MUL : 1) * spdK * (u.groundSpeed || 1);   // 거미줄에 걸리면 느리게
       if (u.g.routed) {
@@ -2652,6 +2746,7 @@ const Battle = (() => {
             if (e.side === u.side || e.g.routed || e.stealthUntil > st.t) continue;
             if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || barrier(st,u,e))) continue;
             const d = (u.alert && barrier(st,u,e) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
+              - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
               - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
@@ -2947,6 +3042,7 @@ const Battle = (() => {
     const ults = (st.ultLog || []).map((x) => ({ i: idx.has(x.u) ? idx.get(x.u) : -1, k: x.key, t: +x.t.toFixed(2), s: x.u.side }));
     const rec = { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
     // MOR: 사기 규칙 전투 — tab 에 사기 손잡이(Stats.MOR)를 섞고, 해시 밖에 mr·mor(끝 사기)·mlog(큰 변화)·how·wd(줄마다 후퇴 o/패주 r/겁쟁이 c)를 붙인다
+    if (st.frontLog) rec.frontLog=st.frontLog;
     if (st.mor) { rec.tab = morDigest(rec.tab); Object.assign(rec, Morale.recordOf(st)); }
     return rec;
   }
@@ -4948,7 +5044,7 @@ const Battle = (() => {
       symCvs = document.createElement('canvas');
       symCvs.width = CW; symCvs.height = CH; symCvs.className = 'battle-canvas sym';
       stage.insertBefore(symCvs, cutin);
-      legend = BattleSym.legend({ ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
+      legend = BattleSym.legend({ fronts:!!st.fronts, ally: st.groups.filter((g) => g.side === 0).length, foe: st.groups.filter((g) => g.side === 1).length,
         mr: !!st.mor, solo: !!(st.mor && !st.mor.pool[1]) });   // MOR: 사기 규칙 전투의 범례 (사기 막대·후퇴/패주/무너짐·☆)
       symBtn = document.createElement('button');
       symBtn.className = 'btn small';
@@ -4958,7 +5054,9 @@ const Battle = (() => {
     // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
     // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
     foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
-    wrap.append(...[head, stage, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
+    const frontBar=st.fronts && document.createElement('div');
+    if (frontBar) frontBar.className='battle-fronts small';
+    wrap.append(...[head, stage, frontBar, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     const cutQ = [];   // 보여 줄 컷인 (궁극기가 앞)
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
@@ -5071,6 +5169,14 @@ const Battle = (() => {
       if (now - rosterTick > 200 || announceRetreat) {
         rosterTick = now;
         timer.textContent = ` ${Math.floor(st.t)}초`;
+        if (frontBar) {
+          const status=f=>f.broken?'붕괴':(f.lost?'!':'')+(f.active??f.size);
+          const lines=st.fronts[0].map((f,i)=>f.name+' '+status(f)+' / '+status(st.fronts[1][i]));
+          const waiting=st.reserves.filter(g=>g.waiting && !g.routed).length;
+          if (waiting) lines.push('예비 '+waiting+'대');
+          frontBar.textContent='아군 / 적군　'+lines.join('　');
+          frontBar.title='아군 / 적군 · 금색 별은 전선 지휘관, !는 지휘 공백';
+        }
         if (st.events.length !== shownEvents || announceRetreat) {
           for (let i = shownEvents; i < st.events.length; i++) if (st.events[i].key) { pinEv = st.events[i]; pinUntil = now + MOR_PIN_MS; }
           shownEvents = st.events.length;
