@@ -62,9 +62,7 @@ body button.btn.small.guard{min-height:34px}
 [data-tab=facilities]{--x:75%}
 [data-tab=history]{--x:87.5%}
 [data-tab=log]{--x:100%}
-#app .command-dock .tabs .tab{flex-direction:column;gap:2px;min-height:78px;padding:8px 4px 10px}
-#app .command-dock .tab .office{width:32px;height:32px}
-#app .command-dock .badge:not(:empty){position:absolute;top:6px;right:8px;text-shadow:none;line-height:17px}
+
 .command-dock h3{display:flex;gap:10px;align-items:center;justify-content:center;margin:0 0 10px}
 .command-dock h3::before,.command-dock h3::after{content:'';flex:1;background:url(guild/divider.svg) right center/100% 14px no-repeat;height:14px}
 .world-desk .post-link,.post-office .post-strip,.dossier .identity-strip,.dispatch .march-strip{
@@ -82,14 +80,7 @@ body button.btn.small.guard{min-height:34px}
   #app .tabs .tab{min-width:0;padding-inline:9px;gap:2px}
   #app .tab .office{width:18px;height:18px}
 }
-@media(max-width:959px){
-  .command-dock h3{display:none}
-  #app .command-dock .tabs .tab{min-height:45px;flex-direction:row;gap:4px;padding:5px}
-  #app .command-dock .tab .office{width:23px;height:23px}
-  #app .command-dock .badge:not(:empty){position:static;line-height:16px}
-  #app.world-desk{padding-bottom:174px}
-  #app>.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-}
+
 @media(max-width:760px),(pointer:coarse){
   body button.btn.small,body button.btn.small.guard,body #toggle-hall{min-height:44px}
   #app>.topbar{padding:10px 12px}
@@ -103,8 +94,7 @@ body button.btn.small.guard{min-height:34px}
   .dispatch .march-strip{padding-inline:9px}
 }
 @media(max-width:380px){
-  #app .command-dock .tab .office,#app>.tabs .tab .office{width:16px;height:16px}
-  #app .command-dock .tabs .tab,#app>.tabs .tab{font-size:11px;padding-inline:2px;gap:1px}
+
   #app .tab .badge:not(:empty){padding-inline:2px;min-width:14px}
 }
 
@@ -114,18 +104,82 @@ body button.btn.small.guard{min-height:34px}
   border:0;border-radius:50%;box-shadow:none;color:#fff4cb;text-shadow:0 1px #381510;
   min-width:23px;line-height:24px;padding:0 5px;font-size:11px;font-weight:bold;
 }
-#app .command-dock .badge:not(:empty){top:4px;right:5px}
+
 #app .post-link{padding-block:10px}
 @media(max-width:1100px){
   #app .tabs .tab .badge:not(:empty){min-width:19px;line-height:21px;padding:0 3px}
 }
 @media(max-width:380px){
   .top-actions{gap:3px}
-  #app .command-dock .tabs .tab{border-image-width:8px}
+
   .top-actions #menu-btn,.top-actions #first-contract,.top-actions #next-day{font-size:11px;padding-inline:8px}
   .top-actions #first-contract{flex:1.3}
   #app .tabs .tab .badge:not(:empty){font-size:10px;min-width:16px;line-height:19px}
 }
 @media(prefers-reduced-motion:reduce){
   #app .tabs .tab,body button.btn,body #toggle-hall{transition:none}
+}
+
+/* One anchored tray. Its leaf opens over the current view without reflowing it. */
+:root{--dock-space:calc(98px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:var(--dock-space)}
+body #app,body #app.world-desk{padding-bottom:var(--dock-space)}
+body.has-nudge #app{padding-bottom:calc(var(--dock-space) + 126px)}
+body .toast{bottom:var(--dock-space)}
+body.has-nudge .toast{bottom:calc(var(--dock-space) + 126px)}
+body .nudge{bottom:var(--dock-space)}
+body:has(.desk-key[aria-expanded=true]) .nudge{visibility:hidden}
+#app>.command-dock{
+  position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));right:max(10px, (100% - 1470px)/2);
+  width:min(415px,100% - 20px);z-index:35;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  overflow:visible;box-shadow:0 5px 15px #140902bb
+}
+#app .command-dock>.tab,#app .desk-key{
+  position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  min-width:0;width:100%;height:66px;padding:5px 0;font-size:13px;letter-spacing:1px
+}
+#app .command-dock .office{width:28px;height:28px}
+#app .desk-key .office{display:block;background:url(guild/offices.svg) var(--x) center/900% 100% no-repeat}
+[aria-controls=ops]{--x:12.5%}
+[aria-controls=staff]{--x:0%}
+[aria-controls=estate]{--x:75%}
+[aria-controls=records]{--x:87.5%}
+.desk-key::after{
+  content:'';position:absolute;top:6px;left:7px;width:5px;height:5px;
+  border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(-45deg)
+}
+#app .desk-key[aria-expanded=true]{--face:var(--pine);color:#fff5cb;text-shadow:0 1px #13251b}
+.desk-key[aria-expanded=true]::after{transform:rotate(135deg)}
+.desk-count:not(:empty){
+  position:absolute;right:1px;top:1px;min-width:21px;line-height:22px;font-size:11px;letter-spacing:0;
+  background:url(guild/seal.svg) center/100% 100%;color:#fff3cc;text-shadow:0 1px #34190c
+}
+.desk-leaf:not([hidden]){
+  position:absolute;bottom:calc(100% + 7px);left:0;right:0;display:grid;gap:5px;
+  max-height:calc(100dvh - var(--dock-space) - 12px);overflow:auto;overscroll-behavior:contain;
+  background:var(--fibers),linear-gradient(125deg,#493021,#26160f);background-blend-mode:soft-light,normal;border:4px solid transparent;border-image:var(--binding) 28 / 21px stretch;
+  padding:13px;box-shadow:0 6px 22px #120804b8;scrollbar-color:#ae7944 #27170c
+}
+@media(min-width:960px){
+  .world-desk#app>.command-dock{width:350px;right:max(32px, (100% - 1436px)/2)}
+  .world-desk .map-side{padding-bottom:76px}
+}
+.command-dock .desk-leaf h3{margin:2px 4px 6px}
+#app .desk-leaf .tab{justify-content:flex-start;text-align:left;gap:12px;padding:10px 14px;font-size:14px}
+#app .desk-leaf small{display:block;font-size:12px;opacity:.8;margin-top:3px}
+#app .desk-leaf .badge{margin-left:auto}
+.desk-posts:not(:empty){display:grid;gap:2px;margin-top:4px;padding:12px 17px;border:2px solid transparent;
+  border-image:var(--charter) 15 fill / 14px stretch;background:#ebcf91;color:#502c14;font-size:12px}
+.desk-posts button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;
+  color:#36200d;background:none;border:0;border-top:1px solid #92693277;cursor:pointer;min-height:44px;padding:4px}
+.desk-posts button span{flex:none}
+.desk-posts button:is(:hover,:focus-visible){background:#b987433d;outline:1px solid #875222}
+@media(max-width:420px){
+  #app .desk-key,#app .command-dock>.tab{font-size:12px}
+  .desk-key::after{left:4px;width:3px;height:3px}
+  .desk-count:not(:empty){min-width:17px;line-height:18px;font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .desk-leaf:not([hidden]){animation:unfold .18s ease-out;transform-origin:bottom}
+  @keyframes unfold{from{opacity:.45;transform:translateY(8px) scaleY(.86)}}
 }

@@ -59,18 +59,44 @@
       </div>
     </section>
 
-    <nav class="tabs" aria-label="길드 업무">
-      <button class="tab" data-tab="companies"><span class="office" aria-hidden="true"></span>용병단</button>
-      <button class="tab" data-tab="contracts"><span class="office" aria-hidden="true"></span>의뢰 <span class="badge"></span></button>
+    <nav class="tabs command-dock" aria-label="길드 업무">
       <button class="tab" data-tab="map"><span class="office" aria-hidden="true"></span>지도</button>
-      <button class="tab" data-tab="factions"><span class="office" aria-hidden="true"></span>세력 <span class="badge"></span></button>
-      <button class="tab" data-tab="recruit"><span class="office" aria-hidden="true"></span>접수대 <span class="badge"></span></button>
-      <button class="tab" data-tab="shop"><span class="office" aria-hidden="true"></span>상점</button>
-      <button class="tab" data-tab="facilities"><span class="office" aria-hidden="true"></span>시설</button>
-      <button class="tab" data-tab="history"><span class="office" aria-hidden="true"></span>연대기</button>
-      <button class="tab" data-tab="log"><span class="office" aria-hidden="true"></span>일지</button>
+      <div class="desk-group">
+        <button class="btn desk-key" aria-expanded="false" aria-controls="ops"><span class="office" aria-hidden="true"></span>작전<span class="desk-count"></span></button>
+        <section id="ops" class="desk-leaf" aria-labelledby="ops-title" hidden>
+          <h3 id="ops-title">출정 및 외교</h3>
+          <button class="tab" data-tab="contracts"><span class="office" aria-hidden="true"></span><span>의뢰 게시판<small>전체 의뢰 · 합동 출격</small></span><span class="badge"></span></button>
+          <button class="tab" data-tab="factions"><span class="office" aria-hidden="true"></span><span>세력<small>우호도 · 전쟁 현황</small></span><span class="badge"></span></button>
+          <div class="desk-posts" data-page="jobs"></div>
+        </section>
+      </div>
+      <div class="desk-group">
+        <button class="btn desk-key" aria-expanded="false" aria-controls="staff"><span class="office" aria-hidden="true"></span>인사<span class="desk-count"></span></button>
+        <section id="staff" class="desk-leaf" aria-labelledby="staff-title" hidden>
+          <h3 id="staff-title">단원 및 부대</h3>
+          <button class="tab" data-tab="companies"><span class="office" aria-hidden="true"></span><span>용병단<small>부대 편성 · 장비 관리</small></span><span class="badge"></span></button>
+          <button class="tab" data-tab="recruit"><span class="office" aria-hidden="true"></span><span>접수대<small>신규 영입 · 대장 소문</small></span><span class="badge"></span></button>
+          <div class="desk-posts" data-page="move"></div>
+        </section>
+      </div>
+      <div class="desk-group">
+        <button class="btn desk-key" aria-expanded="false" aria-controls="estate"><span class="office" aria-hidden="true"></span>내정<span class="desk-count"></span></button>
+        <section id="estate" class="desk-leaf" aria-labelledby="estate-title" hidden>
+          <h3 id="estate-title">보급 및 건설</h3>
+          <button class="tab" data-tab="shop"><span class="office" aria-hidden="true"></span><span>상점<small>장비 구입 · 치료 약초</small></span><span class="badge"></span></button>
+          <button class="tab" data-tab="facilities"><span class="office" aria-hidden="true"></span><span>시설<small>길드 시설 강화</small></span><span class="badge"></span></button>
+          <div class="desk-posts" data-page="build"></div>
+        </section>
+      </div>
+      <div class="desk-group">
+        <button class="btn desk-key" aria-expanded="false" aria-controls="records"><span class="office" aria-hidden="true"></span>기록<span class="desk-count"></span></button>
+        <section id="records" class="desk-leaf" aria-labelledby="records-title" hidden>
+          <h3 id="records-title">길드의 발자취</h3>
+          <button class="tab" data-tab="history"><span class="office" aria-hidden="true"></span><span>연대기<small>길드의 역사와 업적</small></span><span class="badge"></span></button>
+          <button class="tab" data-tab="log"><span class="office" aria-hidden="true"></span><span>일지<small>최근 소식 · 활동 내역</small></span><span class="badge"></span></button>
+        </section>
+      </div>
     </nav>
-    <p class="tabs-hint small muted">옆으로 밀어 더 보기 ↔</p>
 
     <main id="panel" class="panel"></main>
   </div>

@@ -3169,6 +3169,11 @@ const UI = (() => {
         (b.dataset.tab === 'contracts' && s.contracts.some((c) => c.story || c.campaign || c.boss))
         || (b.dataset.tab === 'recruit' && (s.recruits.some((r) => r.hero) || (Game.scoutOn() && (Game.scoutState().list.some((p) => p.rival) || Game.capEventHeld().length)))));
     });
+    for (const group of document.querySelectorAll('.desk-group')) {
+      const key = group.querySelector('.desk-key');
+      key.classList.toggle('primary', !!group.querySelector('.tab.active'));
+      key.querySelector('.desk-count').textContent = group.querySelector('.badge')?.textContent || '';
+    }
     $('#next-day').disabled = !!s.over;
     // Q67: 새 판의 첫 출격 전에만 「첫 의뢰 고르기 ▶」 (저장에서 다시 읽는 신호 — 나간 의뢰도, 끝난 의뢰 기록도 없음. 한 번 출격하면 다시 뜨지 않는다)
     $('#first-contract').hidden = !firstDispatchPending();
@@ -3265,8 +3270,7 @@ const UI = (() => {
     const root = $('#panel');
     const scroll = root.scrollTop;
     renderTop(true);
-    const docked=root.querySelector('.command-dock .tabs');
-    if(docked)root.before(docked);
+    closeDesk();
     $('#app').classList.toggle('world-desk',tab==='map');
     root.replaceChildren();
     (tabs[tab] || tabs.companies)(root);
@@ -3286,6 +3290,7 @@ const UI = (() => {
   let staleLock = false;      // Q69: 낡은 탭 알림이 떠 있다 — 다른 창을 열거나 닫지 않는다 (Q115: 하루가 도중에 멈춘 알림·원래 저장을 지키는 창도 같은 잠금)
   function openModal(content, sticky) {
     if (staleLock) return;
+    closeDesk();
     const m = $('#modal');
     const body = m.querySelector('.modal-body');
     if (!modalOpen) opener = describeFocus(document.activeElement);
@@ -3547,12 +3552,57 @@ const UI = (() => {
     toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
   }
 
+  let deskKey = null;
+  function closeDesk() {
+    if (!deskKey) return;
+    const key = deskKey;
+    deskKey = null;
+    key.setAttribute('aria-expanded', 'false');
+    if (key.nextElementSibling.contains(document.activeElement)) key.focus({preventScroll:true});
+    key.nextElementSibling.hidden = true;
+  }
+
+  function initDesk() {
+    const dock = $('.command-dock');
+    dock.querySelectorAll('.desk-key').forEach(key => key.addEventListener('click', () => {
+      const fold = key === deskKey;
+      closeDesk();
+      if (fold) return;
+      const leaf = key.nextElementSibling;
+      const posts = leaf.querySelector('.desk-posts');
+      if (posts && Game.yearTurns) {
+        const page = posts.dataset.page;
+        const action = {jobs:'출격', move:'배치', build:'증축'}[page];
+        posts.replaceChildren(el('strong', {text:'지부별 ' + action}));
+        for (const p of Game.guildPosts()) {
+          const count = page === 'jobs'
+            ? Game.state.contracts.filter(c => Game.contractPost(c) === p).length + '건'
+            : Game.state.companies.filter(c => Game.stationOf(c) === p && !c.missionId).length + '부대 대기';
+          posts.append(el('button', {type:'button', onclick:() => nav.openPost(p,page)},
+            el('b',{text:Game.postName(p)}), el('span',{text:page === 'build' ? '시설 증축 ›' : count + ' ›'})));
+        }
+      }
+      deskKey = key;
+      key.setAttribute('aria-expanded','true');
+      leaf.hidden = false;
+      leaf.scrollTop = 0;
+    }));
+    for (const event of ['pointerdown','focusin']) document.addEventListener(event, e => {
+      if (!dock.contains(e.target)) closeDesk();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && deskKey) {
+        e.preventDefault();
+        closeDesk();
+      }
+    });
+  }
+
   function setTab(t) {
     if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
     if (t !== tab && nav.leave) nav.leave(t);   // Q79: 의뢰 탭의 시험 거르기는 탭을 옮기면 풀린다 (js/ui-tabs.js)
     tab = t; $('#panel').scrollTop = 0; render();
-    if(tab==='map')window.scrollTo(0,0);
-    else $('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    window.scrollTo(0,0);
   }
 
   // Q67: 아직 한 번도 출격하지 않은 판 (첫 대장은 골랐음). 나간 의뢰·완수·실패 기록이 모두 없다 — 저장에 남는 값이라 새로고침해도 같고, 옛 저장은 이미 지나 있다
@@ -4047,6 +4097,7 @@ const UI = (() => {
 
   function init(opts = {}) {
     if (opts.newMode === 'roll' || opts.newMode === 'battle') newMode = opts.newMode;
+    initDesk();
     document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
     // Q85: 다음 날·귀환까지는 손가락 누름 사이 DAY_MS 를 둔다 (두 번 빠르게 누른 탭이 이틀을 넘기지 않게). 마우스·키보드는 그대로
     const DAY_MS = 200;
@@ -4087,7 +4138,9 @@ const UI = (() => {
       if (!modalOpen && !justClosed() && !e.isComposing &&
           !e.target?.closest?.('input, textarea, select, [contenteditable]') &&
           !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
-        const button = document.querySelectorAll('.tabs .tab')[Number(e.key) - 1];
+        // Keep the original number shortcuts independent of menu grouping.
+        const dest = ['companies','contracts','map','factions','recruit','shop','facilities','history','log'][Number(e.key)-1];
+        const button = document.querySelector('.tabs [data-tab="' + dest + '"]');
         if (button && !button.disabled) { e.preventDefault(); setTab(button.dataset.tab); }
         return;
       }
@@ -4502,7 +4555,8 @@ const UI = (() => {
         el('li',{text:'지부마다 매년 현지 의뢰 한 건이 생깁니다. 거점 시설은 해당 거점만, 시설 메뉴의 길드 공통 증축은 전 거점에 적용됩니다.'}),
         el('li', { text: '한 턴은 한 계절입니다. 겨울을 넘기면 급여·훈련·나이와 세계 정세가 갱신됩니다. 괴물·치안과 공략전 정찰은 즉시 귀환하며 공략전의 준비 작전과 결전은 각각 한 계절 걸립니다.' }),
         el('li', { text: '공략전 최종결전에서 패배하면 보수를 받지 못하고 계약 보수의 20%를 배상합니다. 출격 때 낸 원정비도 돌려받지 못합니다.' }),
-        el('li', { text: '키보드: Space 다음 계절 · 1~9 탭' }),
+        el('li', { text: '바로가기 · 1 용병단 / 2 의뢰 / 3 지도 / 4 세력 / 5 접수대 / 6 상점 / 7 시설 / 8 연대기 / 9 일지' }),
+        el('li', { text: '하단 업무 버튼을 다시 누르거나 Esc를 누르면 펼친 메뉴가 닫힙니다. Space로 다음 계절을 시작합니다.' }),
         el('li', { text: '판을 마치면 연대기 탭에 회차 기록과 길드 훈장이 남습니다. 메뉴의 ‘저장 파일’에서 진행과 도감을 파일로 받아 둘 수 있습니다.' })),
       glossaryBlock());
   }

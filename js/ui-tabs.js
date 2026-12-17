@@ -1683,6 +1683,7 @@
       el('div',{class:'modal-actions'},btn('닫기',UI.closeModal))));
   }
 
+  UI.nav.openPost = openPost;
   T.map = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
@@ -1800,7 +1801,7 @@
         return el('button',{class:'post-link','data-post':p,onclick:()=>{pickRegion(p);openPost(p)}},
           uiIcon('branch',18),el('b',{text:Game.postName(p)}),el('span',{text:'대기 '+n+'부대 · 의뢰 '+count}));
       })):null),
-      el('aside',{class:'map-side'},info,el('div',{class:'command-dock'},el('h3',{text:'길드 운영'}),document.querySelector('#app > .tabs')))));
+      el('aside',{class:'map-side'},info)));
 
   };
 
