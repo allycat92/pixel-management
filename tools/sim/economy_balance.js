@@ -2,6 +2,8 @@
 // node tools/sim/economy_balance.js all 27 [years] [--raw|--csv]
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const modes=['idle','post','light','active','late','mixed','quick','twice','seasonal','expand'];
+const focus=['siegeReady','vaultReady','raidReady','mixedReady'];
+const endgame=['war','vault','raid','combined',...focus];
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']);
 function play(seed,mode,years){
@@ -15,8 +17,11 @@ function play(seed,mode,years){
  assert.equal(s.gold,450);
  assert.equal(s.accounts.opening,450);
  assert.equal(s.day,1);assert.equal(G.seasonIndex(),0);
- const managed=!['idle','light'].includes(mode),frequent=['quick','seasonal','expand'].includes(mode);
- const any=['twice','seasonal','expand'].includes(mode);
+ const ready=focus.includes(mode),policy=ready?endgame[focus.indexOf(mode)]:mode;
+ const high=endgame.includes(mode), events=[];
+ let training=0,craft=0,promotion=0,expedition=0;
+ const managed=!['idle','light'].includes(mode),frequent=high||['quick','seasonal','expand'].includes(mode);
+ const any=high||['twice','seasonal','expand'].includes(mode);
  let long=0,jobs=0,hires=0,retired=0,low=0,spent=0,arrears=0,negative=0,expanded=0,secondJobs=0;
  let immediateGold=0,termGold=0,termWins=0,termReturns=0,fees=0;
  let payroll=0,reward=0,turns=0,readyYears=0;
@@ -25,6 +30,11 @@ function play(seed,mode,years){
   while(s.pendingReports.length){
    const r=s.pendingReports.shift();
    if(r.quest){
+    const c=r.quest;
+    if(high && (c.operation||c.ruin||c.raidSize)){
+     const kind=c.ruin?'vault'+c.ruin.step:c.raidSize?String(c.raidTier||c.raidSize):c.operation.stage+G.armySite(c.province).tier;
+     events.push({year:s.day,kind,site:c.province,win:['great','success'].includes(r.outcome),gold:r.gold,fee:r.expedition||0,balance:s.gold});
+    }
     if(G.instantContract(r.quest))immediateGold+=r.gold;
     else {
      termGold+=r.gold;termReturns++;
@@ -59,18 +69,18 @@ function play(seed,mode,years){
    }
    if(s.ledger.era.crisis) G.relief();
    if(s.ledger.era.petition) G.signCharter('charter');
-   const old=s.mercs.find(m=>G.isOrdinaryUnit(m)&&G.ageOf(m)>=50&&!G.retirementBlock(m));
+   const old=s.mercs.find(m=>G.isOrdinaryUnit(m)&&G.ageOf(m)>=(ready?65:50)&&!G.retirementBlock(m));
    if(old && s.gold>150 && applicant && G.prospectAsk(applicant)<s.gold-50)
     retired+=+G.retire(old.id);
-   if(mode==='expand' && !expanded && co && !co.missionId){
+   if((mode==='expand' && !expanded || high && G.ownCompanies().length<3 && (!expanded || year>=20)) && co && !co.missionId){
     // Promote an eligible aide, then pay for the office and company normally.
     const officer=G.members(co).find(m=>!G.officerBlock(m,false));
     if(officer)G.advanceOfficer(officer.id);
     const aide=G.aideOf(co);
-    const cost=G.companyCost()+(G.maxCompanies()<2?G.facilityCost('barracks'):0);
+    const cost=G.companyCost()+(G.maxCompanies()<=G.ownCompanies().length?G.facilityCost('barracks'):0);
     if(aide && !G.officerBlock(aide,true) && s.gold>=cost+Math.max(150,3*G.paydayTotal())){
-     if(G.maxCompanies()<2)G.upgrade('barracks');
-     if(G.maxCompanies()>=2 && G.advanceOfficer(aide.id,true)){
+     if(G.maxCompanies()<=G.ownCompanies().length)G.upgrade('barracks');
+     if(G.maxCompanies()>G.ownCompanies().length && G.advanceOfficer(aide.id,true)){
       const next=G.createCompany(false);
       assert.ok(next);G.assign(aide.id,next.id);assert.equal(G.leader(next),aide);
       expanded=year;
@@ -98,6 +108,21 @@ function play(seed,mode,years){
      }
     }
    }
+   if(high){
+    const reserve=Math.max(600,G.paydayTotal()*3);
+    for(const m of s.mercs.filter(m=>m.status==='idle')){
+     const before=s.gold;
+     if(G.canPromote(m)&&s.gold>=reserve+G.promoteCost(1))G.promote(m.id,ctx.PROMOTIONS[m.cls][0].key);
+     if(G.canMaster(m)&&s.gold>=reserve+G.promoteCost(2))G.promoteMaster(m.id,ctx.MASTERS[m.adv][0].key);
+     promotion+=before-s.gold;
+    }
+    if(s.gold>=reserve+1100&&G.runCourse())training+=400;
+    const target=s.mercs.find(m=>m.status==='idle'&&(m.equip.armor?.tier||0)<5);
+    if(target&&s.gold>=reserve+3000&&s.facilities.forge>=5){
+     const item=G.commissionItem('plate');
+     assert.ok(item);craft+=2000;G.equip(target.id,item.id);
+    }
+   }
    spent+=stock-s.gold;
   }
   finances(year);
@@ -106,14 +131,41 @@ function play(seed,mode,years){
    const longJob=mode==='mixed' && year%3===0;
    const go=frequent||(!['idle','post'].includes(mode)&&!(mode==='late'&&year<=6)&&
     (season===0||season===2&&mode!=='light'&&!longJob));
+   let deployed=[];
+   if(high && year>=(ready?28:12)){
+    const teams=G.ownCompanies().filter(t=>!t.missionId && G.leader(t)?.status==='idle')
+      .map(t=>({t,ms:G.availableMembers(t).filter(m=>m.fatigue<80)}))
+      .filter(u=>u.ms.length>=4&&u.ms.includes(G.leader(u.t)))
+      .sort((a,b)=>b.ms.reduce((v,m)=>v+m.level,0)-a.ms.reduce((v,m)=>v+m.level,0));
+    const priority=x=>['supplies','assault','recon'].indexOf(x.operation.stage);
+    let c=(policy==='war'||policy==='combined')&&s.contracts.filter(x=>x.operation&&priority(x)>=0&&
+      G.armySite(x.province).castle && G.armySite(x.province).tier>=4 &&
+      G.siegeActive(x)).sort((a,b)=>priority(a)-priority(b))[0];
+    if(!c && teams.length && (!ready || season===0 && year%2===0 && s.gold>800 && teams[0].ms.length===5) && (policy==='vault'||policy==='combined')){
+     G.postRuin(G.ruinPlan().step===2?'seal':'advance');
+     c=s.contracts.find(x=>x.ruin?.chain);
+    }
+    if(!c && teams.length>=2 && (policy==='raid'||policy==='combined') && season===0 && year>=20 && (!ready||year%2===1&&s.gold>800)){
+     const key=year<(ready?40:30)?50:[50,'ancient','calamity'][year%3];
+     if(G.postMonsterRaid(key))c=s.contracts.find(x=>(x.raidTier||x.raidSize)===key);
+    }
+    if(c&&teams.length&&s.gold>=G.expeditionCost(c)){
+     const selected=teams.slice(0,G.dispatchSlots(c));
+     if(G.dispatch(c.id,selected.map(({t,ms})=>({companyId:t.id,memberIds:ms.map(m=>m.id)})))===true){
+      expedition+=G.expeditionCost(c);deployed=selected.map(u=>u.t);jobs++;worked=true;
+      if(!G.instantContract(c))long++;
+      reports();
+     }
+    }
+   }
    if(go)for(const team of G.ownCompanies()){
-    if(team.missionId||G.leader(team)?.status!=='idle'||s.over)continue;
+    if(deployed.includes(team)||team.missionId||G.leader(team)?.status!=='idle'||s.over)continue;
     const ms=G.availableMembers(team).filter(m=>m.fatigue<80);
     if(!ms.includes(G.leader(team)))continue;
     const maxLevel=Math.max(2,Math.ceil(ms.reduce((v,m)=>v+m.level,0)/ms.length)+1);
     const targets=s.contracts.filter(c=>!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
       c.size<=ms.length&&c.level<=maxLevel&&(any||!!G.instantContract(c)!==longJob))
-      .sort((a,b)=>a.level-b.level||b.reward-a.reward);
+      .sort((a,b)=>ready&&year>=10&&a.level<=5&&b.level<=5?b.reward-a.reward:a.level-b.level||b.reward-a.reward);
     for(const c of targets){
      const instant=G.instantContract(c);
      if(G.dispatch(c.id,[{companyId:team.id,memberIds:ms.map(m=>m.id)}])){
@@ -140,7 +192,7 @@ function play(seed,mode,years){
   snapshots.push({year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
- return {mode,seed,starter:ctx.STARTER_CAPTAINS[idx],snapshots};
+ return {mode,seed,...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
 }
 function quantile(a,p){
  if(!a.length)return null;
@@ -165,8 +217,8 @@ if(!isMainThread){
 }else{
  const requested=process.argv[2]||'all',n=Number(process.argv[3]||27),years=Number(process.argv[4]||40);
  assert.ok(Number.isSafeInteger(n)&&n>0&&Number.isSafeInteger(years)&&years>0);
- assert.ok(requested==='all'||modes.includes(requested));
- const selected=requested==='all'?modes:[requested];
+ assert.ok(requested==='all'||requested==='high'||requested==='ready'||endgame.includes(requested)||modes.includes(requested));
+ const selected=requested==='all'?modes:requested==='high'?endgame.slice(0,4):requested==='ready'?focus:[requested];
  const csv=new Map();
  for(const mode of selected){
   const worker=new Worker(__filename,{workerData:{mode,n,years}});

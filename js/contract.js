@@ -328,6 +328,12 @@ Object.assign(Game, {
   },
 
   makeRandomContract() {
+    const c=this.rollBoardContract();
+    if(this.yearTurns && !this.instantContract(c) && !c.tbLead) c.reward=Math.round(c.reward*0.75);
+    return c;
+  },
+
+  rollBoardContract() {
     const p = this.pickProvince();
     const owner = this.owner(p);
     if (!this.willHire(owner) && this.fallenLand(p)) {
@@ -1032,6 +1038,15 @@ Object.assign(Game, {
 
   // ───────── 파견 ─────────
   // 한 의뢰에 보낼 수 있는 용병단 수: 일반 의뢰 1개, 결전은 의뢰에 적힌 수(2~3), 어떤 경우에도 3개까지
+  expeditionCost(c) {
+    if(!this.yearTurns || !this.battleMode()) return 0;
+    if(c.raidSize) return ({ancient:180,calamity:300})[c.raidTier] || 0;
+    const site=this.armyProfile(c);
+    if(!site) return 0;
+    const supply=this.armySize(c)===50?100:50;
+    return supply+(site.defender?this.siegeEngines(c).length*40:0);
+  },
+
   dispatchSlots(contract) { if(contract.raidSize) return contract.raidSize===50?3:2; return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
   dispatch(contractId, units) {
     const s = this.state;
@@ -1087,12 +1102,20 @@ Object.assign(Game, {
     if (refused) return this.toast(`「${refused.name}」: ${this.extRefusal(refused, c)}`);
     const chance = this.successChance(c, units);
     const days = this.contractDays(c, units);
+    const expedition=this.expeditionCost(c);
+    if(expedition && s.gold<expedition) return this.toast('원정비 '+expedition+'금이 필요합니다.');
     if(c.raidSize) {
       if(c.expires<s.day || s.raidYear?.[c.raidTier||c.raidSize]===s.day) return this.toast('올해 모집이 끝난 공격대입니다.');
       (s.raidYear??={})[c.raidTier||c.raidSize]=s.day;
     }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, ...(this.yearTurns?{startSeason:this.seasonIndex(),marchCost:this.marchFatigue(days,c)}:{}), ...this.tripDate(days), chance };
+    if(expedition) {
+      s.gold-=expedition;
+      if(s.accounts) s.accounts.expedition=(s.accounts.expedition||0)+expedition;
+      mission.expedition=expedition;
+      this.log(c.title+' 원정비 −'+expedition+'금');
+    }
     mission.refStar = this.boldStar();   // 길드 기준 ★ 을 떠날 때 굳힌다 (도박꾼 계열 과제, js/captains.js)
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
@@ -1289,6 +1312,10 @@ Object.assign(Game, {
       this.regionalResult(c,won,report);
     }
     if (s.accounts) s.accounts.reward += report.gold;
+    if(mission.expedition) {
+      report.expedition=mission.expedition;
+      report.notes.push('출격 시 원정비 '+mission.expedition+'금 지불 · 순수입 '+(report.gold-mission.expedition)+'금');
+    }
     s.gold += report.gold;
     const rep0 = s.rep;
     s.rep = Math.max(0, s.rep + report.rep);

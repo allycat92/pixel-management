@@ -242,6 +242,10 @@ Object.assign(Game, {
   scoutPending(site) { return this.scoutState().pending.find((x) => x.site === site) || null; },
 
   // ───────── 지원자 만들기 ─────────
+  recruitRate(i,level) {
+    const extra=this.yearTurns && level>1 ? (i>=6?0.6:i===5?0.4:i===4?0.2:0) : 0;
+    return this.gradeCostAt(i)*(1+extra);
+  },
   gradeCostAt(i) { const G = SCOUT_RULES.gradeCost; return G && G[i] != null ? G[i] : UNIT_RULES.grades[i][2]; },
   // 성장률 값의 등급 색인 (F..S = 0..6)
   gvIndex(gv) { const G = UNIT_RULES.grades; let i = 0; G.forEach((x, j) => { if (gv >= x[1]) i = j; }); return i; },
@@ -489,13 +493,13 @@ Object.assign(Game, {
     const R = UNIT_RULES, rv = p.rival ? SCOUT_RULES.rival.mul : 1;
     if (p.known) {
       // hireCost(m) 과 같은 식·같은 곱 순서 (natureCostMul = 등급 배율 × 특성 catCost) — 등급 배율만 gradeCost 손잡이를 따른다
-      const u = this.prospectTrueUnit(p), nm = this.gradeCostAt(this.gvIndex(p.gv)) * this.traitsOf(u).reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
+      const u = this.prospectTrueUnit(p), nm = this.recruitRate(this.gvIndex(p.gv),p.level) * this.traitsOf(u).reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
       const real = Math.round(this.wage({ ...u, trait: 'none', trait2: null, trait3: null }) * (p.level > 1 ? 3 : 2) * nm);
       return rv === 1 ? real : Math.round(real * rv);
     }
     const b = this.prospectBand(p);
     let g = 0;
-    for (let i = b.lo; i <= b.hi; i++) g += this.gradeCostAt(i);
+    for (let i = b.lo; i <= b.hi; i++) g += this.recruitRate(i,p.level);
     g /= b.hi - b.lo + 1;
     const t = this.prospectTraits(p).shown.reduce((x, k) => x * (R.catCost[R.traitCat[k]] || 1), 1);
     return Math.round(this.prospectBaseValue(p) * g * t * rv);

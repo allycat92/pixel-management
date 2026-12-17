@@ -2175,6 +2175,34 @@ const Game = {
 
   // ───────── 장비 / 상점 ─────────
   // r: 난수열 (상점은 세계 난수, 임무 전리품은 임무 시드의 난수열 — Q35)
+  advancedCourse() {
+    const s=this.state;
+    if(!this.yearTurns || s.over || s.facilities.training<4 || s.courseYear===s.day) return [];
+    return s.mercs.filter(m=>m.status==='idle' && !this.atCap(m));
+  },
+  runCourse() {
+    const s=this.state, students=this.advancedCourse();
+    if(!students.length || s.gold<400) return false;
+    s.gold-=400;
+    if(s.accounts) s.accounts.development=(s.accounts.development||0)+400;
+    s.courseYear=s.day;
+    for(const m of students) this.gainExp(m,Math.ceil(this.expToNext(m)*0.35),undefined,'training');
+    this.log('고급 합동 훈련 '+students.length+'명 · −400금');
+    this.saveManagement();
+    return true;
+  },
+  commissionItem(base) {
+    const s=this.state;
+    if(!this.yearTurns || s.over || s.facilities.forge<5 || !Object.hasOwn(ITEM_BASES,base) || s.gold<2000) return false;
+    const item=this.makeItem(base,5);
+    s.inventory.push(item);
+    s.gold-=2000;
+    if(s.accounts) s.accounts.development=(s.accounts.development||0)+2000;
+    this.log(item.name+' 주문 제작 · 창고 입고 · −2000금');
+    this.saveManagement();
+    return item;
+  },
+
   makeItem(base, tier, r = Math.random) {
     const b = ITEM_BASES[base], t = TIERS[tier];
     const bonus = {};
