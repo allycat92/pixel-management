@@ -223,6 +223,10 @@ Object.assign(Game, {
         beast.sk=[{...basic,aoe:grand?17:13,...(pattern.pressure?{pressure:true}:{})},
           {...special,...pattern.skill,edge:pattern.blast?0.65:1,
           aoe:Math.round((grand?42:34)*(pattern.radius||1)),cd:grand?4:5}];
+        const phases=this.raidPhases[c.enemy];
+        if(phases)beast.raidPhases=phases.map(({skill,blast},i)=>({
+          ...special,stun:0,...skill,edge:blast?0.65:1,cd:beast.sk[1].cd*0.75**(i+1)
+        }));
         groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
       }
       for (let i = 0; !c.raidSize && i < groupsN; i++) {
@@ -496,6 +500,42 @@ Object.assign(Game, {
     '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다.',skill:{name:'악몽의 인분',snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
     '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.27,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다.',skill:{name:'창공의 벼락',aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},
     '일식룡 모르바': {tier:'calamity',size:50,hp:4.45,lands:['holy'],blast:true,hint:'부대장 주변에 일식의 숨결을 뿜습니다. 체력이 낮을수록 더 큰 피해를 줍니다.',skill:{name:'검은 해의 숨결',aim:'chief',range:96,exec:0.8,slow:3,stun:0,dmg:2},radius:1.05},
+  },
+
+  // 격노·폭주 특기는 서로 독립된 기술이다. 출격 시 전투 기록에 두 단계 모두 저장한다.
+  raidPhases: {
+    '녹각왕 에르딘': [
+      {hint:'치유사를 가시로 꿰뚫고 생명력을 흡수합니다.',skill:{name:'수액 갈취',aim:'heal',snipe:true,shot:'bolt',range:96,aoe:31,drain:0.35,dmg:2.8}},
+      {hint:'부대장에게 돌진해 주변을 기절시킵니다.',blast:true,skill:{name:'숲의 진노',aim:'chief',dash:true,range:78,aoe:45,stun:1,dmg:2.97}}
+    ],
+    '황금갑충 케프라': [
+      {hint:'밀집한 병력에 모래를 뿜어 이동을 늦춥니다.',blast:true,skill:{name:'사구 붕괴',aim:'cluster',range:46,aoe:45,slow:3,dmg:0.87}},
+      {hint:'부상자에게 돌진해 체력이 낮을수록 큰 피해를 줍니다.',skill:{name:'단두의 턱',aim:'weak',dash:true,range:68,aoe:33,exec:0.7,pierce:0.4,dmg:1.15}}
+    ],
+    '설야의 파수꾼': [
+      {hint:'밀집한 곳에 눈보라를 일으켜 이동을 늦춥니다.',blast:true,skill:{name:'극야의 돌풍',aim:'cluster',range:94,shot:'bolt',aoe:45,slow:4,dmg:1.5}},
+      {hint:'치유사 주변에 얼음창을 퍼부어 기절시킵니다.',skill:{name:'동결의 창',aim:'heal',snipe:true,range:105,shot:'bolt',aoe:32,pierce:0.35,stun:1.1,dmg:1.9}}
+    ],
+    '심연아귀 루멘': [
+      {hint:'중장갑에 돌진해 3초 동안 중독시킵니다.',skill:{name:'맹독 돌진',aim:'armor',range:55,dash:true,aoe:23,dot:[0.1,3],dmg:0.7}},
+      {hint:'부상자에게 뛰어들어 생명력을 흡수합니다.',skill:{name:'심연의 포식',aim:'weak',dash:true,range:90,aoe:25,drain:0.4,exec:0.4,dmg:0.9}}
+    ],
+    '화산군주 라가르': [
+      {hint:'후열로 화산탄을 쏘아 3초 동안 불태웁니다.',skill:{name:'분화구 포격',aim:'rear',snipe:true,shot:'fire',range:100,aoe:35,dot:[0.15,3],dmg:1.1}},
+      {hint:'밀집한 곳으로 도약해 주변을 기절시키고 불태웁니다.',blast:true,skill:{name:'칼데라 붕괴',aim:'cluster',dash:true,range:68,aoe:47,stun:0.8,dot:[0.15,3],dmg:1.01}}
+    ],
+    '흉몽나방 베스페라': [
+      {hint:'부대장 주변에 독안개를 깔아 이동을 늦춥니다.',blast:true,skill:{name:'혼미의 장막',aim:'chief',range:96,aoe:42,slow:3,dot:[0.15,4],dmg:1.75}},
+      {hint:'부상자의 생명력을 흡수합니다. 노출된 후열은 특히 위험합니다.',skill:{name:'꿈의 포식자',aim:'weak',snipe:true,range:100,aoe:34,drain:0.5,exec:0.55,dmg:2.05}}
+    ],
+    '폭풍조 아르켄': [
+      {hint:'중장갑에 벼락을 내려 방어의 절반을 무시합니다.',skill:{name:'피뢰의 낙인',aim:'armor',range:88,shot:'bolt',aoe:35,pierce:0.5,stun:0.8,dmg:2.32}},
+      {hint:'후열을 추적하는 번개로 주변까지 기절시킵니다.',skill:{name:'뇌운 추격',aim:'rear',snipe:true,range:104,shot:'bolt',aoe:36,stun:1,dmg:2.2}}
+    ],
+    '일식룡 모르바': [
+      {hint:'고립된 병사의 생명력을 빼앗습니다.',skill:{name:'그림자 잠식',aim:'alone',range:108,aoe:34,drain:0.45,slow:3,dmg:0.92}},
+      {hint:'밀집한 곳을 불태웁니다. 부상자는 추가 피해를 받습니다.',blast:true,skill:{name:'멸광의 불길',aim:'cluster',range:96,shot:'fire',aoe:44,dot:[0.13,3],exec:0.6,dmg:0.7}}
+    ]
   },
 
   raidBrief(enemy) {

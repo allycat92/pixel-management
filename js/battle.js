@@ -1135,7 +1135,7 @@ const Battle = (() => {
   }
   // 전투 시작: 시작 효과(opening)·은신·소환·포격 시계. 패시브가 하나라도 있으면 st.pp
   function passiveStart(st) {
-    st.pp = st.units.some((u) => u.pv || u.ult || u.skills.some((sk) => sk.dot));   // 궁극기(P3)가 있는 전투도 (빗나감·표식·보호막 규칙을 쓴다)
+    st.pp = st.units.some((u) => u.pv || u.ult || u.skills.some((sk) => sk.dot) || u.raidPhases?.some(sk=>sk.dot));   // 궁극기(P3)가 있는 전투도 (빗나감·표식·보호막 규칙을 쓴다)
     if (!st.pp) return;
     st.provAura = st.units.filter((u) => u.pv && (u.pv.aura.length || u.pv.debuff.length || u.pv.allyDown.length));
     st.provGuard = st.units.filter((u) => u.pv && u.pv.guard);
@@ -2927,10 +2927,18 @@ const Battle = (() => {
       const b=st.raidBoss;
       const phase=b.raidSize===50 && b.hp<=b.maxHp*0.25?2:b.hp<=b.maxHp*0.6?1:0;
       if(phase>(b.raidPhase||0)){
+        const next=b.raidPhases?.[phase-1], current=b.skills[1];
+        const label=phase===2?'폭주':'격노';
+        if(next){
+          // 이미 날아간 투사체는 이전 기술을 유지한다. 회복해도 이전 단계로 돌아가지 않는다.
+          b.skills[1]=passiveSkill({...next,left:min(current.left,0.7)},1,b.pv);
+        }else{
+          // 기존 토벌과 단계별 기술 도입 전 기록의 재생 규칙.
+          current.cd*=0.75;
+          current.left=min(current.left,0.7);
+        }
         b.raidPhase=phase;
-        b.skills[1].cd*=0.75;
-        b.skills[1].left=min(b.skills[1].left,0.7);
-        frontEvent(st,{name:b.mon,side:1},phase===2?'폭주':'격노',true);
+        frontEvent(st,{name:b.mon,side:1},next?label+' · '+next.name:label,true);
       }
     }
     if (st.fronts && !st.over) advanceFronts(st);
@@ -5480,7 +5488,7 @@ const Battle = (() => {
           const waiting=st.reserves.filter(g=>g.waiting && !g.routed).length;
           if (waiting) lines.push('예비 '+waiting+'대');
           frontBar.textContent=st.raidBoss
-            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
+            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+(st.raidBoss.raidPhases?' · '+st.raidBoss.skills[1].name:'')+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
             : '아군 / 적군　'+lines.join('　');
           frontBar.title=(st.raidBoss?'몬스터 체력과 상태 / 아군':'아군 / 적군')+' · 금색 별은 전선 지휘관, !는 지휘 공백';
         }

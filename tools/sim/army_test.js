@@ -454,6 +454,55 @@ for(const key of ['ancient','calamity']){
   const state=B.begin({...spec,ground:null}),boss=state.raidBoss;
   const sk=boss.skills[1];
   names.add(sk.name);
+  if(pattern.tier){
+   const phases=G.raidPhases[enemy];
+   assert.equal(phases.length,2);
+   const original=JSON.stringify(spec);
+   const trial=B.begin({...spec,ground:null}),b=trial.raidBoss;
+   const allies=trial.units.filter(u=>!u.side);
+   for(const [i,u] of allies.entries()){
+    u.x=190+i%5*5; u.y=118+i%7; u.stunUntil=10; u.maxHp*=20; u.hp=u.maxHp;
+   }
+   b.x=235;b.y=125;b.skills[0].left=10;
+   const first=b.skills[1];
+   for(const [i,hp] of [0.6,0.25].entries()){
+    const prev=b.skills[1],next=phases[i].skill;
+    names.add(next.name);
+    b.hp=b.maxHp*hp;prev.left=0;
+    B.step(trial);
+    const active=b.skills[1];
+    assert.equal(b.raidPhase,i+1);
+    assert.notEqual(active,prev);
+    assert.notEqual(active.aim,prev.aim);
+    assert.equal(active.name,next.name);
+    assert.equal(active.cd,first.cd*0.75**(i+1));
+    assert.equal(active.aoe,next.aoe);
+    assert.equal(active.range,next.range);
+    assert.equal(active.snipe,next.snipe);
+    assert.ok(trial.frontLog.some(e=>e.text.includes(next.name)));
+    const cast=trial.fx.find(f=>f.kind==='skill'&&f.boss&&f.special&&f.aoe===next.aoe);
+    assert.ok(cast,next.name);
+    assert.equal(cast.dash,!!next.dash);
+    b.hp=b.maxHp;
+    B.step(trial);
+    assert.equal(b.skills[1],active);
+    assert.equal(trial.frontLog.filter(e=>e.text.includes(next.name)).length,1);
+    trial.fx.length=0;
+   }
+   assert.equal(JSON.stringify(spec),original);
+   const skip=B.begin(spec);
+   skip.raidBoss.hp=skip.raidBoss.maxHp*0.2;
+   B.step(skip);
+   assert.equal(skip.raidBoss.skills[1].name,phases[1].skill.name);
+   assert.equal(skip.raidBoss.skills[1].cd,2.25);
+   const old=JSON.parse(original);
+   delete old.groups.find(g=>g.side===1).units[0].raidPhases;
+   const legacy=B.begin(old);
+   legacy.raidBoss.hp=legacy.raidBoss.maxHp*0.2;
+   B.step(legacy);
+   assert.equal(legacy.raidBoss.skills[1].name,sk.name);
+   assert.equal(legacy.raidBoss.skills[1].cd,3);
+  }else assert.ok(!boss.raidPhases);
   // Freeze the front, a wounded unit and a distant group for the first cast.
   const allies=state.units.filter(u=>!u.side);
   const xs=sk.dash?[204,180,179,178,177]:sk.hits===3?[220,218,216,174,168]:[220,208,177,173,168];
@@ -483,7 +532,7 @@ for(const key of ['ancient','calamity']){
 
   assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
  }
- assert.equal(names.size,24);
+ assert.equal(names.size,40);
  assert.equal(seen.size,Object.keys(G.raidPatterns).length);
  // A grand raid already posted under the shared roster keeps its original enemy.
  assert.ok(G.postMonsterRaid(50));
