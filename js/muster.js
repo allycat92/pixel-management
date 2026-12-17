@@ -492,13 +492,13 @@ Object.assign(Game, {
     '잿불룡 발카르': {hp:0.8,size:50,lands:['mountain'],hint:'먼 후열에 화산탄을 쏘아 주변까지 4초 동안 불태웁니다.',skill:{name:'화산탄',snipe:true,aim:'rear',range:100,dot:[0.12,4],stun:0,dmg:1.25},radius:0.79},
     '황혼의 심판자': {blast:true,size:50,lands:['holy','plains'],hint:'부대장을 우선 저주해 주변의 생명력을 흡수합니다.',skill:{name:'왕관의 저주',aim:'chief',range:90,drain:0.45,stun:0.5,dmg:1.7},radius:0.83},
     '심해군주 네레이': {blast:true,size:50,lands:['coast'],hint:'체력 비율이 낮은 적을 노리며 빈사 상태일 때 더 큰 피해를 줍니다.',skill:{name:'심연의 소용돌이',aim:'weak',range:85,exec:0.52,slow:2,stun:0,dmg:1.55},radius:0.9},
-    '녹각왕 에르딘': {tier:'ancient',size:50,hp:1.35,lands:['forest'],blast:true,hint:'병력이 밀집한 곳에 가시뿌리를 뻗어 이동을 늦추고 생명력을 흡수합니다. 산개로 외곽 뿌리를 피하면 흡혈을 끊고 반격합니다.',skill:{name:'천년근의 포옹',evade:0.05,aim:'cluster',range:48,slow:3,drain:0.32,stun:0,dmg:1.6},radius:1.08},
-    '황금갑충 케프라': {tier:'ancient',size:50,hp:3.55,lands:['desert'],pressure:true,hint:'중장갑을 노려 방어를 절반 무시하고 상처를 남깁니다. 교대로 연타를 끊으면 출혈을 지우고 반격합니다.',skill:{name:'황금 턱날',relief:0.055,aim:'armor',range:36,pierce:0.5,dot:[0.12,3],stun:0,dmg:1.7},radius:0.95},
+    '녹각왕 에르딘': {tier:'ancient',size:50,hp:1.48,lands:['forest'],blast:true,hint:'병력이 밀집한 곳에 가시뿌리를 뻗어 이동을 늦추고 생명력을 흡수합니다. 산개로 외곽 뿌리를 피하면 흡혈을 끊고 반격합니다.',skill:{name:'천년근의 포옹',evade:0.05,aim:'cluster',range:48,slow:3,drain:0.32,stun:0,dmg:1.6},radius:1.08},
+    '황금갑충 케프라': {tier:'ancient',size:50,hp:3.82,lands:['desert'],pressure:true,hint:'중장갑을 노려 방어를 절반 무시하고 상처를 남깁니다. 교대로 연타를 끊으면 출혈을 지우고 반격합니다.',skill:{name:'황금 턱날',relief:0.055,aim:'armor',range:36,pierce:0.5,dot:[0.12,3],stun:0,dmg:1.7},radius:0.95},
     '설야의 파수꾼': {tier:'ancient',size:50,hp:1.55,lands:['frost'],hint:'먼 후열에 얼음 깃을 쏘아 기절시킨 뒤 이동을 늦춥니다. 후열 보호로 직격 기절을 막으면 반격합니다.',skill:{name:'백야의 깃비',block:0.065,aim:'rear',snipe:true,range:100,shot:'bolt',slow:3,stun:1.2,dmg:1.8},radius:0.86},
     '심연아귀 루멘': {tier:'ancient',size:50,hp:4.8,lands:['coast'],pressure:true,hint:'고립된 병사에게 돌진해 생명력을 흡수합니다. 교대로 연타를 끊으면 반격합니다.',skill:{name:'심해의 유인등',relief:0.045,aim:'alone',range:86,dash:true,drain:0.45,stun:0.6,dmg:2},radius:0.88},
     '화산군주 라가르': {tier:'calamity',size:50,hp:2.17,lands:['mountain'],pressure:true,hint:'전열을 뒤흔들고 주변을 4초 동안 불태웁니다. 교대로 연타를 끊으면 화상을 지우고 반격합니다.',skill:{name:'용암 갈기',relief:0.04,dot:[0.18,4],stun:0.85,dmg:1.5},radius:1.18},
-    '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다. 치유사를 보호하면 흡혈을 끊고 반격합니다.',skill:{name:'악몽의 인분',siphon:0.065,snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
-    '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.27,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다. 산개로 외곽 기절을 피하면 반격합니다.',skill:{name:'창공의 벼락',evade:0.065,aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},
+    '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다. 치유사를 보호하면 흡혈을 끊고 반격합니다.',skill:{name:'악몽의 인분',siphon:0.10,snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
+    '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.27,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다. 산개로 외곽 기절을 피하면 반격합니다.',skill:{name:'창공의 벼락',evade:0.085,aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},
     '일식룡 모르바': {tier:'calamity',size:50,hp:4.45,lands:['holy'],blast:true,hint:'부대장 주변의 전열 방어를 약화시킵니다. 근접 교대로 연타를 끊으면 모르바 최대 체력 5%만큼 반격합니다.',skill:{name:'검은 해의 숨결',sunder:0.05,aim:'chief',range:96,exec:0.8,slow:3,stun:0,dmg:1.72},radius:1.05},
   },
 
@@ -522,15 +522,15 @@ Object.assign(Game, {
     ],
     '화산군주 라가르': [
       {hint:'후열로 화산탄을 쏘아 3초 동안 불태웁니다. 후열 보호로 직격 화상을 막으면 반격합니다.',skill:{name:'분화구 포격',block:0.055,aim:'rear',snipe:true,shot:'fire',range:100,aoe:35,dot:[0.15,3],dmg:1.1}},
-      {hint:'밀집한 곳으로 도약해 주변을 기절시키고 불태웁니다. 산개로 외곽 화상을 피하면 반격합니다.',blast:true,skill:{name:'칼데라 붕괴',evade:0.045,aim:'cluster',dash:true,range:68,aoe:47,stun:0.8,dot:[0.15,3],dmg:1.01}}
+      {hint:'밀집한 곳으로 도약해 주변을 기절시키고 불태웁니다. 산개로 외곽 화상을 피하면 반격합니다.',blast:true,skill:{name:'칼데라 붕괴',evade:0.012,aim:'cluster',dash:true,range:68,aoe:47,stun:0.8,dot:[0.15,3],dmg:1.01}}
     ],
     '흉몽나방 베스페라': [
-      {hint:'부대장 주변에 독안개를 깔아 이동을 늦춥니다. 산개로 외곽 독을 피하면 반격합니다.',blast:true,skill:{name:'혼미의 장막',evade:0.05,aim:'chief',range:96,aoe:42,slow:3,dot:[0.15,4],dmg:1.75}},
-      {hint:'부상자의 생명력을 흡수합니다. 노출된 후열은 특히 위험합니다. 후열 보호로 흡혈을 끊으면 반격합니다.',skill:{name:'꿈의 포식자',siphon:0.055,aim:'weak',snipe:true,range:100,aoe:34,drain:0.5,exec:0.55,dmg:2.05}}
+      {hint:'부대장 주변에 독안개를 깔아 이동을 늦춥니다. 산개로 외곽 독을 피하면 반격합니다.',blast:true,skill:{name:'혼미의 장막',evade:0.075,aim:'chief',range:96,aoe:42,slow:3,dot:[0.15,4],dmg:1.75}},
+      {hint:'부상자의 생명력을 흡수합니다. 노출된 후열은 특히 위험합니다. 후열 보호로 흡혈을 끊으면 반격합니다.',skill:{name:'꿈의 포식자',siphon:0.085,aim:'weak',snipe:true,range:100,aoe:34,drain:0.5,exec:0.55,dmg:2.05}}
     ],
     '폭풍조 아르켄': [
-      {hint:'중장갑에 벼락을 내려 방어의 절반을 무시합니다. 방어가 약해진 전열을 교대하면 반격합니다.',skill:{name:'피뢰의 낙인',sunder:0.055,aim:'armor',range:88,shot:'bolt',aoe:35,pierce:0.5,stun:0.8,dmg:2.32}},
-      {hint:'후열을 추적하는 번개로 주변까지 기절시킵니다. 후열 보호로 직격 기절을 막으면 반격합니다.',skill:{name:'뇌운 추격',block:0.055,aim:'rear',snipe:true,range:104,shot:'bolt',aoe:36,stun:1,dmg:2.2}}
+      {hint:'중장갑에 벼락을 내려 방어의 절반을 무시합니다. 방어가 약해진 전열을 교대하면 반격합니다.',skill:{name:'피뢰의 낙인',sunder:0.095,aim:'armor',range:88,shot:'bolt',aoe:35,pierce:0.5,stun:0.8,dmg:2.32}},
+      {hint:'후열을 추적하는 번개로 주변까지 기절시킵니다. 후열 보호로 직격 기절을 막으면 반격합니다.',skill:{name:'뇌운 추격',block:0.09,aim:'rear',snipe:true,range:104,shot:'bolt',aoe:36,stun:1,dmg:2.2}}
     ],
     '일식룡 모르바': [
       {hint:'직속 후열을 추적합니다. 후열 보호로 흡혈을 끊으면 모르바 최대 체력 10%만큼 반격하고 다음 특기를 늦춥니다.',skill:{name:'그림자 잠식',aim:'rear',snipe:true,siphon:0.10,range:108,aoe:24,drain:0.45,slow:3,dmg:0.8}},
