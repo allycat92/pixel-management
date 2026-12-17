@@ -1263,7 +1263,10 @@
       if (co) sel.set(co.id, defaultMembers(co));
     }
     const listBox = el('div', { class: 'pick-list' });
-    const memberBox = el('div', {});
+    const memberBox = el('div', {class:'dispatch-roster'});
+    const manifest=el('div',{class:'march-strip','aria-live':'polite'});
+    const fee=Game.expeditionCost(c),fine=Game.assaultPenalty(c);
+    const field=(label,value,alert=false)=>el('div',{},el('span',{text:label}),el('strong',{class:alert?'alert':'',text:value}));
     const summary = el('div', { class: 'dispatch-summary' });
     const go = el('button', { class: 'btn primary guard', text: '출격!' });   // Q83: .guard — 손가락이 단추 밖에서 닿은 탭은 무시 (js/ui.js TouchGuard)
 
@@ -1404,11 +1407,16 @@
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
-            'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? (Game.hasAideKit(m) ? '부관 ' : '대리 부관 ') : ''}${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`,
+            'aria-label': `${Game.isCaptain(m) ? '용병대장 ' : Game.isAide(m) ? (Game.hasAideKit(m) ? '부관 ' : '대리 부관 ') : ''}${m.name} ${Game.className(m)} 레벨 ${m.level} 피로 ${Math.ceil(m.fatigue)}`,
             title: Game.isCaptain(m) ? `용병대장 ${m.name}` : Game.isAide(m) ? `${Game.hasAideKit(m) ? '부관' : '대리 부관'} ${m.name}` : m.name,
             class: `mchip ${set.has(m.id) ? 'on' : ''} ${m.fatigue >= 80 ? 'tired' : ''}`,
             onclick: () => { if (set.has(m.id)) set.delete(m.id); else set.add(m.id); refresh(); },
-          }, chipFace(m.look), Game.isCaptain(m) ? uiIcon('crown', 13, '', '♛') : Game.isAide(m) ? uiIcon('aide', 13, '', '◈') : null, `${m.name}${m.fatigue >= 50 ? ` (${Game.fatigueState(m).label})` : ''}`))));
+          }, chipFace(m.look), el('span',{class:'unit-caption'},
+            el('b',{},Game.isCaptain(m)?uiIcon('crown',13,'','♛'):Game.isAide(m)?uiIcon('aide',13,'','◈'):null,m.name+' Lv.'+m.level),
+            el('span',{class:'small',text:Game.className(m)}),
+            el('span',{class:'small '+(m.fatigue>=80?'bad':m.fatigue>=50?'warn':'muted'),
+              text:'피로 '+Math.ceil(m.fatigue)+(m.fatigue>=50?' · '+Game.fatigueState(m).label:'')}))))));
+
       }));
       const friction = Game.eliteFriction();
       if (friction.power && memberBox.childElementCount) memberBox.prepend(el('div',{class:'small warn',
@@ -1416,6 +1424,15 @@
       if (keep && document.activeElement !== active) focusKey(keep);
 
       const us = units();
+      const duration=us.length?Game.contractDays(c,us):Game.yearDuration(c,c.days);
+      const headCount=us.length?Game.unitsHeadcount(us):0;
+      manifest.replaceChildren(
+        field('편성 부대',us.length+' / '+slots),
+        field('출격 / 권장',headCount+' / '+c.size+'명',headCount<c.size),
+        field(us.length?'소요 기간':'기본 소요',duration?Game.tripTime(duration):'즉시 귀환'),
+        field('계약 보수',goldNum(c.reward)+'금'),
+        field('원정비',fee?goldNum(fee)+'금':'없음',fee>0&&s.gold<fee)
+      );
       const missingHero = Game.storyHeroMissing(c, us);
       if (sel.size && !us.length) {
         summary.replaceChildren(...[
@@ -1491,8 +1508,8 @@
     // Q106: 고를 수 있는 용병단이 하나뿐이면 미리 고른다 (위 이야기 의뢰 자동 선택이 없을 때만 — 직속은 탈진 뺀 기본 단원)
     if (!sel.size) { const only = comps.filter((co) => !lockedOf(co)); if (only.length === 1) sel.set(only[0].id, only[0].own ? defaultMembers(only[0]) : true); }
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
-    UI.openModal(el('div', { class: 'dispatch' },
-      el('h2', { text: c.title }),
+    const intel=el('section',{class:'war-intel'},
+      el('h3',{text:'전장 정보'}),
       c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       c.raidSize ? el('div',{class:'small raid-roles',text:'중앙 전열이 적을 붙잡으면 양익의 측면 공격이 강해집니다. 중앙이 붕괴하면 몬스터가 후열을 우선 노립니다.'}) : null,
       c.raidSize ? el('div',{class:'small',text:Game.raidBrief(c.enemy)}) : null,
@@ -1503,8 +1520,31 @@
       rivalBrief(c), localBrief(c), operationBrief(c), groundPreview(c),
       el('div', { class: 'parties' }, el('span', { class: 'small muted', text: `${PROVINCES[c.province].name} · ${QUEST_TYPES[c.type].name} · ★${c.level} · 의뢰주` }),
         factionTag(c.issuer), c.target ? el('span', { class: 'small muted', text: '대' }) : null, c.target ? factionTag(c.target) : null),
-      el('div', { class: 'small' }, '성공 시: ', effectPreview(c)),
-      pickActions, listBox, memberBox, summary,
+      el('div',{class:'small'},'계약 명성 +'+c.rep,effectPreview(c)),
+    );
+    const terrain=intel.querySelector('canvas')?.closest('details');
+    if(terrain && window.matchMedia('(min-width:761px)').matches) terrain.open=true;
+    function jump(label,selector) {
+      return el('button',{class:'btn small',text:label,onclick:e=>{
+        const target=e.currentTarget.closest('.dispatch').querySelector(selector);
+        target.tabIndex=-1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start'});
+      }});
+    }
+    UI.openModal(el('div',{class:'dispatch'},
+      el('div',{class:'folio-title'},el('h2',{text:c.title}),
+        el('span',{text:'난이도 ★'+c.level})),
+      manifest,
+      fine?el('div',{class:'loss-note',text:'패배 시 보수 없음 · 배상금 '+goldNum(fine)+'금 · 원정비 포함 손실 '+goldNum(fine+fee)+'금'}):null,
+      fee&&s.gold<fee?el('div',{class:'loss-note',text:'원정비 부족 · 보유 '+goldNum(s.gold)+'금'}):null,
+      el('nav',{class:'dispatch-jumps','aria-label':'출격 준비 바로가기'},
+        jump('전장 정보','.war-intel'),jump('부대 편성','.muster-desk'),jump('출격 확인','.dispatch-summary')),
+      el('div',{class:'orders-layout'},intel,
+        el('section',{class:'muster-desk'},
+          el('div',{class:'muster-head'},el('h3',{text:'부대 편성'}),pickActions),
+          listBox,memberBox)),
+      summary,
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }), go)));
   }
   UI.openDispatch = openDispatch;

@@ -1204,7 +1204,12 @@ const UI = (() => {
         onclick: () => confirmBox(Game.isCaptain(m) ? `용병대장 ${m.name}${josa(m.name, '을', '를')} 내보낼까요? 대장은 단 한 명뿐인 인물이라 다시는 영입할 수 없습니다.`
           : `${m.name}${josa(m.name, '을', '를')} 해고할까요? 장착한 장비는 창고로 돌아옵니다.`, () => Game.dismiss(m.id)) }));
     }
-    openModal(el('div', { class: 'merc-detail' }, mercCard(m, { actions, traitFx: true }),
+    const card=mercCard(m,{actions,traitFx:true});
+    const identity=card.querySelector('.card-head');
+    const actionsBar=card.querySelector('.card-foot');
+    const gear=card.querySelector('.equip-row');
+    const record=el('section',{class:'service-record'},
+      el('h3',{text:'복무 기록과 진로'}),
       Game.ageOf(m) != null ? el('p', { class: 'small ' + (Game.serviceWear(m) ? 'warn' : 'muted'),
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '50세부터 힘·민첩·지력·체력이 매년 1%p, 55세부터 매년 2%p씩 감소합니다(77세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
@@ -1216,6 +1221,16 @@ const UI = (() => {
       careerBook(m),
       Game.ageOf(m) != null && Game.retirementBlock(m)
         ? el('p', { class: 'small muted', text: Game.retirementBlock(m) }) : null,
+    );
+    const roster=s.mercs.filter(x=>(x.companyId??null)===(m.companyId??null));
+    const pos=roster.indexOf(m);
+    const sibling=(step,label)=>el('button',{class:'btn small',text:label,onclick:()=>openMerc(roster[(pos+step+roster.length)%roster.length].id)});
+    openModal(el('div',{class:'merc-detail dossier'},
+      el('div',{class:'folio-title'},el('h2',{text:'단원 명부 · '+m.name}),
+        roster.length>1?el('div',{class:'row-inline'},sibling(-1,'‹ 이전'),el('span',{class:'small',text:(pos+1)+' / '+roster.length}),sibling(1,'다음 ›')):null),
+      el('div',{class:'identity-strip'},identity,el('div',{class:'gear-mini'},gear,el('span',{class:'small',text:'장착 '+Object.values(m.equip).filter(Boolean).length+' / '+(m.equip.sig?4:3)}))),
+      actionsBar,
+      el('div',{class:'folio-columns'},el('section',{class:'combat-file'},el('h3',{text:'능력과 전투 기술'}),card),record),
       el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '닫기', onclick: closeModal }))));
   }
 
@@ -1396,41 +1411,68 @@ const UI = (() => {
     update();
     openModal(el('div', { class: 'bulk-preview' },
       el('h2', { text: rows.length + '개 장착 제안 · 빈 칸 ' + empty + ' · 상향 ' + (rows.length - empty) }),
+      el('p',{class:'muted small',text:'각 장비를 현재 장비와 따로 비교합니다. 체크한 항목만 장착합니다.'}),
       el('div', { class: 'bulk-list' }, rows.map(({ m, cur, it }, i) =>
         el('label', { class: 'bulk-row' }, checks[i], mini(m.look),
           el('span', {}, el('b', { text: m.name + ' · ' + SLOT_NAMES[it.slot] }),
             el('span', {}, cur ? cur.name : '빈 칸', loanChip(cur), ' → ', it.name, loanChip(it)),
-            el('span', { class: 'small diff', text: '변화: ' + equipDiff(it, cur) }))))),
+            el('span', { class: 'small diff', text: '변화: ' + equipDiff(it, cur) }),combatChange(m,it))))),
       el('div', { class: 'modal-actions wrap' }, submit,
         el('button', { class: 'btn', text: '취소', onclick: closeModal }))));
   }
 
-  function openEquip(mercId) {
+  function combatChange(m,it) {
+    const before=Stats.sheet(m);
+    const after=Stats.sheet({...m,equip:{...m.equip,[it.slot]:it}});
+    const scale=Game.battleMode()?showK():1;
+    return el('div',{class:'combat-change small'},[['atk','공격'],['def','방어'],['hp','전투 체력']].map(([k,label])=>{
+      const diff=Math.round(after[k]*scale)-Math.round(before[k]*scale);
+      return el('span',{class:diff>0?'good':diff<0?'bad':'muted',text:label+' '+(diff?signed(diff):'±0')});
+    }));
+  }
+
+  function openEquip(mercId,selected) {
     const s = Game.state;
     const m = s.mercs.find((x) => x.id === mercId);
     if (!m) return;
+    if(m.status==='quest') return openMerc(m.id);
+    const slots=['weapon','armor','trinket',...(m.equip.sig?['sig']:[])];
+    const active=selected||slots.find(k=>s.inventory.some(it=>it.slot===k))||'weapon';
     const refine = it => {
-      const button = refineButton(it, () => openEquip(m.id));
+      const button = refineButton(it, () => openEquip(m.id,active));
       return button ? [button, tipMark(glossTip('refine'), '단련 설명')] : null;
     };
-    const body = el('div', { class: 'merc-detail' },
-      el('h2', {}, mini(m.look), ` ${m.name}의 장비`),
+    const body = el('div', { class: 'merc-detail armory' },
+      el('div',{class:'folio-title'},el('h2',{},mini(m.look),' '+m.name+'의 장비'),
+        el('span',{},icon('coin'),' '+goldNum(s.gold)+'금')),
+      battleLine(m),
       el('p', { class: 'muted small', text: `힘 ${Game.eff(m, 'str')} · 민첩 ${Game.eff(m, 'dex')} · 지력 ${Game.eff(m, 'int')} · 체력 ${Game.eff(m, 'maxHp')} (장비 포함)` }));
     // 영웅 전용 장비 (영웅 개편 판): 넷째 칸 — 해제·교체 없음, 단련만 (전용 옵션 한 줄)
-    if (m.equip.sig) {
+    const rack=el('div',{class:'gear-rack',role:'group','aria-label':'부위별 보유 장비'});
+    const pane=el('section',{class:'gear-pane'});
+    for(const k of slots){
+      const it=m.equip[k];
+      rack.append(el('button',{class:'gear-choice',type:'button','aria-pressed':String(k===active),
+        onclick:()=>{openEquip(m.id,k);$('.gear-choice[aria-pressed="true"]').focus({preventScroll:true});}},
+        it?itemIcon(it.base,it.tier,3):emptySlotIcon(k,24),
+        el('span',{},el('b',{text:SLOT_NAMES[k]}),el('span',{class:'small',text:k==='sig'?'전용 장비':'창고 '+s.inventory.filter(t=>t.slot===k).length+'개'}),
+        el('strong',{text:it?.name||'빈 칸'}))));
+    }
+    body.append(el('div',{class:'gear-layout'},rack,pane));
+    if (active==='sig' && m.equip.sig) {
       const cur = m.equip.sig, R = Game.heroRewards(m), rb = refine(cur);
-      body.append(el('h3', { text: SLOT_NAMES.sig }));
-      body.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
+      pane.append(el('h3', { text: SLOT_NAMES.sig }));
+      pane.append(el('div', { class: 'row item-row current' }, itemIcon(cur.base, cur.tier, 3),
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur.tier}`, text: cur.name }),
           el('div', { class: 'small muted', text: bonusText(cur.bonus) }),
           R && R.opt ? el('div', { class: 'small good', text: `전용 옵션 「${R.opt.name}」: ${R.opt.desc}` }) : null),
         rb ? el('div', { class: 'item-actions' }, rb) : null));
     }
-    ['weapon', 'armor', 'trinket'].forEach((slot) => {
-      const cur = m.equip[slot];
-      body.append(el('h3', { text: SLOT_NAMES[slot] }));
-      body.append(el('div', { class: 'row item-row current' },
+    if(active!=='sig'){
+      const slot=active,cur=m.equip[slot];
+      pane.append(el('h3',{text:'현재 '+SLOT_NAMES[slot]}));
+      pane.append(el('div', { class: 'row item-row current' },
         cur ? itemIcon(cur.base, cur.tier, 3) : el('span', { class: 'slot-empty big', text: '—' }),
         el('div', { class: 'grow' },
           el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null }, cur ? cur.name : '장착 안 함', cur ? loanChip(cur) : null),
@@ -1439,23 +1481,24 @@ const UI = (() => {
           cur ? loanNote(cur) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
           refine(cur),
-          el('button', { class: 'btn small guard', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id); } })) : null));
-      const options = s.inventory.filter((it) => it.slot === slot);
-      if (!options.length) body.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
+          el('button', { class: 'btn small guard', text: '해제', onclick: () => { Game.unequip(m.id, slot); openEquip(m.id,slot); } })) : null));
+      const options=s.inventory.filter(it=>it.slot===slot).sort((a,b)=>b.tier-a.tier);
+      pane.append(el('h3',{text:'창고 · '+options.length+'개'}));
+      if (!options.length) pane.append(el('div', { class: 'muted small pad', text: '창고에 해당 장비가 없습니다. 상점에서 구입하세요.' }));
       options.forEach((it) => {
         const diffText = equipDiff(it, cur);
-        body.append(el('div', { class: 'row item-row' },
+        pane.append(el('div', { class: 'row item-row tier-'+it.tier },
           itemIcon(it.base, it.tier, 2),
           el('div', { class: 'grow' },
             el('div', { class: `item-name tier-text-${it.tier}` }, it.name, loanChip(it)),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             it.lineage ? el('div',{class:'small good',text:Game.heirloomText(it)}) : null,
             loanNote(it),
-            diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null),
+            diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null,combatChange(m,it)),
           el('div', { class: 'item-actions' },
-            el('button', { class: 'btn small primary guard', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id); } }))));
+            el('button', { class: 'btn small primary guard', text: '장착', onclick: () => { Game.equip(m.id, it.id); openEquip(m.id,slot); } }))));
       });
-    });
+    }
     body.append(el('div', { class: 'modal-actions' }, el('button', { class: 'btn primary', text: '뒤로', onclick: () => openMerc(m.id) })));
     openModal(body);
   }
