@@ -2215,7 +2215,7 @@ Object.assign(Game, {
       if (s.loans) delete s.loans[this.loanKey(f, i)];
     });
     const closed = this.provincesOf(f).filter((p) => s.branches[p]);
-    closed.forEach((p) => { delete s.branches[p]; });
+    closed.forEach(p=>this.closePost(p));
     tw.branches = closed.length;
     this.totalWarNews('start', tw, { capCard: this.twCapNote(f) });   // Q107: 공략전 카드가 실제로 오르는지 (js/contract.js twCapNote — twCapitalCheck 와 같은 조건)
     // 길드 본거지가 그 세력 땅이면 「망명」: 우호도가 가장 높은 연합 세력의 수도로 (이동 거리의 출발점도 옮긴다)
@@ -2231,6 +2231,12 @@ Object.assign(Game, {
     s.home = to;
     setHome(to);
     delete s.branches[to];
+    if(s.outposts?.[old]){
+      const dest=(s.outposts[to]??={});
+      for(const k of Object.keys(this.postFacilities))dest[k]=Math.max(dest[k]||0,s.outposts[old][k]||0);
+      delete s.outposts[old];
+    }
+    s.contracts=s.contracts.filter(c=>c.post!==old);
     tw.exile = { from: old, to, day: s.day };
     this.totalWarNews('exile', tw, { old: PROVINCES[old].name, new: PROVINCES[to].name });
   },
@@ -2518,6 +2524,86 @@ Object.assign(Game, {
 
   // ───────── 길드 지부 ─────────
   branchCost(p) { return 180 + PROVINCES[p].tier * 140; },
+  guildPosts() {
+    return [homeProvince(),...PROVINCE_KEYS.filter(p=>p!==homeProvince() && this.state.branches[p])];
+  },
+  stationOf(co) {
+    return this.yearTurns && co?.station && this.state.branches[co.station] ? co.station : homeProvince();
+  },
+  postName(p) { return PROVINCES[p].name+(p===homeProvince()?' 본거지':' 지부'); },
+  postLevel(p,key) { return this.yearTurns ? this.state.outposts?.[p]?.[key]||0 : 0; },
+  stationedLevel(m,key) {
+    return m.companyId==null ? 0 : this.postLevel(this.stationOf(this.company(m.companyId)),key);
+  },
+  postFacilities: {
+    drill:['훈련 마당',180,'정산 때 대기 단원 경험치 +8'],
+    beds:['휴게소',140,'주둔 단원 연간 기본 피로 회복 +8'],
+    desk:['의뢰소',220,'매년 현지 의뢰 +1건']
+  },
+  postPrice(p,key) { return this.postFacilities[key][1]*(1+this.postLevel(p,key)); },
+  upgradePost(p,key) {
+    const s=this.state;
+    if(!this.yearTurns || s.over || !this.guildPosts().includes(p) || !Object.hasOwn(this.postFacilities,key))return false;
+    const cost=this.postPrice(p,key),lv=this.postLevel(p,key);
+    if(lv>=3 || s.gold<cost)return false;
+    const post=((s.outposts??={})[p]??={});
+    post[key]=lv+1;
+    s.gold-=cost;
+    if(s.accounts)s.accounts.postSpend=(s.accounts.postSpend||0)+cost;
+    if(key==='desk')this.stockPost(p);
+    this.log(this.postName(p)+' · '+this.postFacilities[key][0]+' '+(lv+1)+'단계 증축 (−'+cost+'금)');
+    this.saveManagement();
+    return true;
+  },
+  stationBlock(co,p) {
+    if(!this.yearTurns || this.state.over || !co || !this.guildPosts().includes(p))return '배치 불가';
+    if(co.missionId)return '출격 중';
+    if(this.stationOf(co)===p)return '주둔 중';
+    if(co.movedAt===this.state.day*4+this.seasonIndex())return '다음 계절에 재배치 가능';
+    return '';
+  },
+  stationCompany(id,p) {
+    const co=this.company(id);
+    if(this.stationBlock(co,p))return false;
+    co.station=p===homeProvince()?null:p;
+    co.movedAt=this.state.day*4+this.seasonIndex();
+    this.log(co.name+' · '+this.postName(p)+' 배치');
+    this.saveManagement();
+    return true;
+  },
+  // A local board issues its annual quota once. Taking a card never refills it.
+  stockPost(p) {
+    const s=this.state, limit=Number(p!==homeProvince())+this.postLevel(p,'desk');
+    if(!this.yearTurns || !limit || !this.guildPosts().includes(p))return;
+    const post=((s.outposts??={})[p]??={});
+    if(post.year!==s.day){post.year=s.day;post.issued=0;}
+    while(post.issued<limit){
+      const type=pick(['hunt','explore','defense','magic','escort']);
+      const c=this.latePay(this.makeContract({province:p,issuer:'locals',type}));
+      c.post=p;
+      c.expires=s.day;
+      s.contracts.push(c);
+      post.issued++;
+    }
+  },
+  contractPost(c) {
+    if(!this.yearTurns)return null;
+    if(c.post)return c.post;
+    if(c.guildBoard)return this.state.branches[c.province]?c.province:homeProvince();
+    return null;
+  },
+  canDeployFrom(co,c) {
+    const p=this.contractPost(c);
+    return !p || this.stationOf(co)===p;
+  },
+  closePost(p) {
+    const s=this.state;
+    delete s.branches[p];
+    for(const co of s.companies)if(co.station===p){delete co.station;delete co.movedAt;}
+    if(s.outposts)delete s.outposts[p];
+    s.contracts=s.contracts.filter(c=>c.post!==p);
+  },
+
   canBranch(p) {
     const o = this.owner(p);
     return this.provinceOpen(p) && p !== homeProvince() && !this.state.branches[p] && (FACTIONS[o].neutral || this.standing(o) >= 0) && !this.totalWarFoe(o);
@@ -2547,6 +2633,7 @@ Object.assign(Game, {
     const before = this.capRumorOn() ? this.capRumorUnmet().filter((k) => !this.capContact(k)) : [];   // CR: 이 지부로 연락이 닿는 소문 대장
     s.gold -= cost;
     s.branches[p] = true;
+    this.stockPost(p);
     const met = before.filter((k) => this.capContact(k)), names = met.map((k) => CAPTAINS[k].name).join('·');
     // CR (Q95): 때는 하나만 — 자리가 비면 「내일 찾아옵니다」, 영입 중이면 「지금 영입 중인 대장의 영입이 끝난 다음 날 찾아옵니다」.
     // 때는 이번에 닿은 대장 가운데 가장 먼저 판정되는 대장 (s.captains 키 순서 — 그보다 앞서 이미 연락이 닿은 대장도 capComeWhen 이 본다).

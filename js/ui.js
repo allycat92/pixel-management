@@ -9,7 +9,7 @@ const FACTION_MARK = { crown: 3, north: 1, cities: 0, church: 1, elves: 2, clans
   cult_ember: 3, cult_blackoath: 1, scourge_sand: 0, scourge_giant: 2, scourge_star: 1 };
 
 const UI = (() => {
-  let tab = 'companies';
+  let tab = 'map';
   let modalOpen = false;
   let newMode = 'battle'; // 새 게임의 판정 방식 (js/main.js 가 주소 ?resolve= 를 읽어 init 으로 넘긴다)
   const tabs = {};
@@ -1052,7 +1052,8 @@ const UI = (() => {
       a.rent != null ? el('div', { class: 'small muted', text: '첫 5년은 무료입니다. 6년 차부터 연 10금씩 최대 60금까지 오릅니다. 누적 의뢰 완수 1건당 매년 5금씩 최대 40금을 후원받습니다.' }) : null,
       a.expedition ? line('원정비', signedGold(-a.expedition)+'금') : null,
       a.development ? line('합동 훈련·주문 제작', signedGold(-a.development)+'금') : null,
-      line('기타 수입·지출 합계', signedGold(a.other+(a.expedition||0)+(a.development||0)) + '금'),
+      a.postSpend?line('거점 증축',signedGold(-a.postSpend)+'금'):null,
+      line('기타 수입·지출 합계', signedGold(a.other+(a.expedition||0)+(a.development||0)+(a.postSpend||0)) + '금'),
       a.unpaid ? line('미지급 급여', goldNum(a.unpaid) + '금', 'warn') : null,
       el('hr'),
       line('의뢰', '성공 ' + a.completed + '건 · 실패 ' + a.failed + '건 · 명성 ' + signed(a.repChange)),
@@ -2936,7 +2937,7 @@ const UI = (() => {
   // 의뢰 카드(ui-tabs.js) · 출격 알약 · HUD 가 같은 파견 가능 판정을 공유한다 (Q60)
   function contractReadyCompanies(c) {
     const s = Game.state;
-    return s.companies.filter((co) => !co.missionId && (co.own
+    return s.companies.filter((co) => !co.missionId && Game.canDeployFrom(co,c) && (co.own
       ? Game.availableMembers(co).length > 0
       : !Game.extRefusal(co, c)));
   }
@@ -3264,6 +3265,9 @@ const UI = (() => {
     const root = $('#panel');
     const scroll = root.scrollTop;
     renderTop(true);
+    const docked=root.querySelector('.command-dock .tabs');
+    if(docked)root.before(docked);
+    $('#app').classList.toggle('world-desk',tab==='map');
     root.replaceChildren();
     (tabs[tab] || tabs.companies)(root);
     root.scrollTop = scroll;
@@ -3510,7 +3514,10 @@ const UI = (() => {
     if (Game.tabStale) { showStaleTab(); return; }
     // 새 게임은 전투 판정 모드. 주소 ?resolve=roll 로 연 창만 예전 확률 판정 (js/main.js 가 주소를 읽고 지운다)
     if (Game.state && !Game.needsStarter()) RunCodex.record();
+    tab='map';
     Game.newGame(newMode);
+    WorldMap.selected=homeProvince();
+    WorldMap.zoomOut();
     if(token?.gift) Game.receiveToken(token);
     Game.emit();
   }
@@ -3544,7 +3551,8 @@ const UI = (() => {
     if (t !== tab) reserveNudge = null;   // Q67: 예비 인원 안내는 접수대에 있는 동안만
     if (t !== tab && nav.leave) nav.leave(t);   // Q79: 의뢰 탭의 시험 거르기는 탭을 옮기면 풀린다 (js/ui-tabs.js)
     tab = t; $('#panel').scrollTop = 0; render();
-    $('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    if(tab==='map')window.scrollTo(0,0);
+    else $('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }
 
   // Q67: 아직 한 번도 출격하지 않은 판 (첫 대장은 골랐음). 나간 의뢰·완수·실패 기록이 모두 없다 — 저장에 남는 값이라 새로고침해도 같고, 옛 저장은 이미 지나 있다
@@ -4062,7 +4070,7 @@ const UI = (() => {
       toggleHall.setAttribute('aria-expanded',String(visible));
       toggleHall.textContent=visible?'현황 접기 ▴':'길드 현황 ▾';
     }
-    try { showHall(localStorage.getItem('guild-hall-folded')!=='1'); } catch { showHall(true); }
+    try { showHall(localStorage.getItem('guild-hall-folded')==='0'); } catch { showHall(false); }
     toggleHall.addEventListener('click',()=>{
       showHall(hall.hidden);
       try { localStorage.setItem('guild-hall-folded',hall.hidden?'1':'0'); } catch { /* session only */ }
@@ -4490,6 +4498,8 @@ const UI = (() => {
         // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
         el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())),
         CAPTAIN_MERIT.on ? el('li', { text: '대장마다 공적 단(1~4단)이 있습니다. 단이 높은 대장일수록 영입 과제가 어렵고, 합류할 때 레벨·전용 장비·숙련 대원·평판 같은 보상을 더 가져옵니다(대장 카드에 적힘).' }) : null,
+        el('li',{text:'지도에서 본거지나 지부를 눌러 용병단을 배치하고 현지 의뢰를 받습니다. 출격 중이 아닌 부대는 계절마다 한 번 무료로 이동합니다. 공략전·대토벌은 여러 거점에서 함께 출격할 수 있습니다.'}),
+        el('li',{text:'지부마다 매년 현지 의뢰 한 건이 생깁니다. 거점 시설은 해당 거점만, 시설 메뉴의 길드 공통 증축은 전 거점에 적용됩니다.'}),
         el('li', { text: '한 턴은 한 계절입니다. 겨울을 넘기면 급여·훈련·나이와 세계 정세가 갱신됩니다. 괴물·치안과 공략전 정찰은 즉시 귀환하며 공략전의 준비 작전과 결전은 각각 한 계절 걸립니다.' }),
         el('li', { text: '공략전 최종결전에서 패배하면 보수를 받지 못하고 계약 보수의 20%를 배상합니다. 출격 때 낸 원정비도 돌려받지 못합니다.' }),
         el('li', { text: '키보드: Space 다음 계절 · 1~9 탭' }),

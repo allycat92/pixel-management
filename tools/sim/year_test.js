@@ -20,6 +20,64 @@ function start(mode = 'battle', seed = 71, annual = true) {
 }
 
 const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).map(m => m.id) }];
+// Per-post offers, roster restrictions and improvements survive save/load.
+{
+  const {G,s,co}=start();
+  const home=G.guildPosts()[0], p='wheat', ids=units(G,co);
+  assert.equal(G.stationOf(co),home);
+  assert.equal(s.gold,450);
+  G.buildBranch(p);
+  assert.equal(s.gold,270);
+  const local=()=>G.state.contracts.filter(c=>c.post===p);
+  const card=local()[0];
+  assert.equal(local().length,1);
+  assert.notEqual(G.dispatch(card.id,ids),true);
+  assert.ok(s.contracts.includes(card));
+  assert.equal(G.upgradePost(p,'desk'),true);
+  assert.equal(s.gold,50);
+  assert.equal(G.upgradePost(p,'desk'),false);
+  assert.equal(G.postLevel(home,'desk'),0);
+  assert.equal(local().length,2);
+  assert.ok(G.stationCompany(co.id,p));
+  assert.equal(G.stationCompany(co.id,home),false);
+  assert.equal(G.canDeployFrom(co,{guildBoard:true,province:home}),false);
+  assert.equal(G.canDeployFrom(co,{campaign:{},province:home}),true);
+  assert.ok(G.save()&&G.load());
+  assert.equal(G.stationOf(G.company(co.id)),p);
+  assert.equal(G.dispatch(card.id,ids),true);
+  G.stockPost(p);
+  assert.equal(local().length,1);
+  assert.equal(G.state.accounts.postSpend,220);
+  for(let i=0;i<4;i++) G.nextDay();
+  assert.equal(local().length,2);
+  assert.ok(local().every(x=>x.expires===2));
+  assert.equal(G.state.annualReports[0].postSpend,220);
+  assert.ok(G.stationCompany(co.id,home));
+  G.closePost(p);
+  assert.equal(local().length,0);
+  assert.equal(G.postLevel(p,'desk'),0);
+}
+{
+  const {G,s,co}=start(),p='wheat',home=G.guildPosts()[0];
+  // Simulate a pre-post save with an existing branch.
+  delete s.postRules;
+  s.branches[p]=true;
+  for(const c of s.contracts)delete c.guildBoard;
+  assert.ok(G.save()&&G.load()&&G.load());
+  assert.equal(G.state.contracts.filter(c=>c.post===p).length,1);
+  assert.ok(G.state.contracts.some(c=>G.contractPost(c)===home));
+  const squad=G.company(co.id),m=G.members(squad)[0];
+  const rest=G.dailyRest(m),xp=G.trainXpOf(m,null);
+  assert.ok(G.upgradePost(p,'drill')&&G.upgradePost(p,'beds'));
+  assert.equal(G.dailyRest(m),rest);
+  assert.equal(G.trainXpOf(m,null),xp);
+  assert.ok(G.stationCompany(co.id,p));
+  assert.ok(G.dailyRest(m)>rest && G.trainXpOf(m,null)>xp);
+  G.closePost(p);
+  assert.equal(G.stationOf(squad),home);
+  assert.equal(G.dailyRest(m),rest);
+  assert.equal(G.trainXpOf(m,null),xp);
+}
 // Four playable seasons, one annual settlement and one birthday.
 {
   const {G,s,co}=start();

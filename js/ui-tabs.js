@@ -50,6 +50,7 @@
         companyFlag(c, 3),
         el('div', { class: 'grow' },
           el('div', { class: 'cname', text: c.name }),
+          Game.yearTurns?el('button',{class:'linkish small',text:Game.postName(Game.stationOf(c))+' · 배치 ›',onclick:()=>openPost(Game.stationOf(c),'move')}):null,
           el('div', { class: `small ${leader ? 'muted' : 'bad'}`, text: `${leader ? `대장 ${leader.name}(${Game.className(leader)})` : battle ? '대장 없음' : '대장 없음 (전투력 -15%)'} · 부관 ${aide ? `${aide.name}${Game.hasAideKit(aide) ? '' : '(대리)'}` : '없음'} · 대원 ${units.length}/${Game.unitSlots()} · 전적 ${c.wins}승 ${c.losses}패${battle ? '' : ` · 기본 전투력 ${ms.length ? Game.ownCompanyPower(c, ms, null) : 0}`}` }),
           battle && ms.length ? el('div', { class: 'small muted' }, el('b', { text: `전력 ${Game.companyStrength(c)}` }), ` · 단원 합계 · ${combatStats(stats)}`) : null,
           lead ? el('div', { class: 'small lead-line', title: leadText }, '지휘 ', el('b', { text: `「${lead.name}」` }), ` ${leadText}${Game.leadScale(leader) > 1 ? ' (×1.5)' : ''}`) : null,
@@ -715,6 +716,7 @@
         : c.boss ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 지역 보스 · ${BOSSES[c.boss].name}`)   // Q67: 큰 재앙(세력)과 구별 — 출현 공지의 「지역 보스」 칩과 같은 말
         : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
+      Game.contractPost(c)?el('button',{class:'linkish small',text:Game.postName(Game.contractPost(c))+' ›',onclick:()=>openPost(Game.contractPost(c))}):null,
       banner, rivalBrief(c), localBrief(c), operationBrief(c),
       c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       el('div', { class: 'card-head' },
@@ -1248,14 +1250,14 @@
     const n=Game.armySize(c);
     return n+' 대 '+(c.operation?.cleared.includes('reserves')?'최대 '+n+' · 적 증원 차단':n);
   }
-  function openDispatch(c) {
+  function openDispatch(c,back) {
     const s = Game.state;
     if (!pickSessions.has(s)) { lastPick.clear(); pickSessions.add(s); }
     const pickKeyName = c.campaign ? 'campaign' : c.type;
     const battle = Game.battleMode();
     const slots = Game.dispatchSlots(c); // 일반 의뢰 1개, 결전 2~3개 (직속·외부 합쳐 최대 MAX_DISPATCH)
     const sel = new Map(); // companyId -> Set(memberIds) | true
-    const comps = s.companies.filter((co) => !co.missionId);
+    const comps = s.companies.filter((co) => !co.missionId && Game.canDeployFrom(co,c));
     const defaultMembers = (co) => new Set(defaultDispatchMembers(c, Game.availableMembers(co)).map((m) => m.id));
     // 이야기 의뢰: 특별 용병이 있는 용병단을 자동 선택
     if (c.story) {
@@ -1310,7 +1312,7 @@
     const lockedOf = (co) => !!((!co.own && extRefusalOf(co)) || (co.own && !Game.availableMembers(co).length));
     // 수동 선택과 달리 자동 편성에는 탈진한 단원을 넣지 않는다.
     function eligible(co, saved) {
-      if (!co || co.missionId || lockedOf(co)) return null;
+      if (!co || !comps.includes(co) || co.missionId || lockedOf(co)) return null;
       if (!co.own) return { companyId: co.id };
       const ids = Game.availableMembers(co).filter((m) => m.fatigue < 80 && (!saved || saved.memberIds?.includes(m.id))).map((m) => m.id);
       return ids.length ? { companyId: co.id, memberIds: ids } : null;
@@ -1536,6 +1538,9 @@
       el('div',{class:'folio-title'},el('h2',{text:c.title}),
         el('span',{text:'난이도 ★'+c.level})),
       manifest,
+      Game.contractPost(c)?el('button',{class:'btn small dispatch-post',
+        onclick:()=>openPost(Game.contractPost(c),'move'),
+        text:Game.postName(Game.contractPost(c))+' · '+(comps.length?'배치 관리':'대기 부대 없음 · 배치하기')}):null,
       fine?el('div',{class:'loss-note',text:'패배 시 보수 없음 · 배상금 '+goldNum(fine)+'금 · 원정비 포함 손실 '+goldNum(fine+fee)+'금'}):null,
       fee&&s.gold<fee?el('div',{class:'loss-note',text:'원정비 부족 · 보유 '+goldNum(s.gold)+'금'}):null,
       el('nav',{class:'dispatch-jumps','aria-label':'출격 준비 바로가기'},
@@ -1545,7 +1550,7 @@
           el('div',{class:'muster-head'},el('h3',{text:'부대 편성'}),pickActions),
           listBox,memberBox)),
       summary,
-      el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: UI.closeModal }), go)));
+      el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '취소', onclick: typeof back==='function'?back:UI.closeModal }), go)));
   }
   UI.openDispatch = openDispatch;
 
@@ -1604,11 +1609,85 @@
     return [bar, list, more];
   }
 
+  function openPost(p,page='jobs'){
+    const s=Game.state;
+    if(!Game.guildPosts().includes(p))return UI.closeModal();
+    const stationed=s.companies.filter(co=>Game.stationOf(co)===p);
+    const jobs=s.contracts.filter(c=>Game.contractPost(c)===p);
+    const waiting=stationed.filter(co=>!co.missionId);
+    const ready=waiting.flatMap(co=>co.own?Game.availableMembers(co):[]);
+    const visit=key=>openPost(p,key);
+    const btn=(text,onclick,disabled=false,style='')=>el('button',{type:'button',class:'btn small '+style,text,onclick,disabled});
+    const left=el('section',{class:'post-garrison'},el('h3',{text:'주둔 용병단 · '+stationed.length+'개'}));
+    for(const co of stationed){
+      const out=s.missions.find(mi=>mi.id===co.missionId);
+      const available=co.own?Game.availableMembers(co):[];
+      left.append(el('div',{class:'post-company'},
+        el('div',{class:'row-inline'},companyFlag(co),el('b',{text:co.name})),
+        el('div',{class:'small muted',text:out?'출격 중 · '+Game.tripTime(Game.turnsLeft(out))+' 후 귀환':
+          co.own?'대기 '+available.length+' / '+Game.members(co).length+'명':'외부 계약 · '+co.size+'명'}),
+        !out&&co.own?Game.members(co).map(m=>el('button',{class:'post-member',onclick:()=>UI.openMerc(m.id)},
+          chipFace(m.look),el('span',{},el('b',{text:m.name+' Lv.'+m.level}),
+            el('span',{class:'small muted',text:Game.className(m)})),
+          el('span',{class:'small '+(m.status!=='idle'||m.fatigue>=80?'bad':'good'),
+            text:m.status==='idle'?'피로 '+Math.ceil(m.fatigue):m.status==='injured'?'부상':'출격 중'}))):null));
+    }
+    if(!stationed.length)left.append(el('p',{class:'muted',text:'주둔 부대가 없습니다. 배치에서 용병단을 불러오세요.'}));
+    left.append(btn('용병단 편성',()=>{UI.closeModal();UI.setTab('companies')}));
+    const right=el('section',{class:'post-work'});
+    const nav=el('div',{class:'post-nav'},...[
+      ['jobs','의뢰 '+jobs.length],['move','배치'],['build','시설 증축']
+    ].map(([k,label])=>btn(label,()=>visit(k),false,k===page?'primary':'')));
+    right.append(nav);
+    if(page==='jobs'){
+      const quota=Number(p!==homeProvince())+Game.postLevel(p,'desk');
+      right.append(el('p',{class:'small muted',text:(quota?'현지 의뢰 연 '+quota+'건 · ':'')+'담당 일반 의뢰는 이곳에서 출격합니다. 공략전·대토벌 등 합동 의뢰는 전체 게시판에서 편성하세요.'}));
+      if(!jobs.length)right.append(el('p',{text:'남은 의뢰가 없습니다. 의뢰소를 증축하면 현지 의뢰가 추가됩니다.'}));
+      for(const c of jobs){
+        const can=goCompanies(c).length>0,fee=Game.expeditionCost(c);
+        right.append(el('div',{class:'post-job'},
+          el('div',{class:'grow'},el('strong',{text:c.title}),
+            el('div',{class:'small muted',text:PROVINCES[c.province].name+' · ★'+c.level+' · 권장 '+c.size+'명 · '+(Game.instantContract(c)?'즉시 귀환':Game.tripTime(Game.yearDuration(c,c.days)))}),
+            el('span',{class:'small warn',text:'보수 '+goldNum(c.reward)+'금'+(fee?' · 원정비 '+fee+'금':'')+(c.post?' · 올해 마감':'')})),
+          btn(!can?'대기 부대 필요':fee&&fee>s.gold?'원정비 부족':'출격 준비',()=>openDispatch(c,()=>visit('jobs')),!can||!!fee&&fee>s.gold,'primary')));
+      }
+      right.append(btn('전체 의뢰 게시판',()=>{UI.closeModal();UI.setTab('contracts')}));
+    }else if(page==='move'){
+      right.append(el('p',{class:'small muted',text:'부대별 계절당 1회 무료 이동 · 출격 중에는 이동 불가 · 거점을 옮기면 이전 거점의 일반 의뢰에 출격할 수 없습니다.'}));
+      for(const co of s.companies){
+        const here=Game.stationOf(co);
+        const dest=here===p?Game.guildPosts().filter(q=>q!==p):[p];
+        const select=el('select',{class:'input','aria-label':co.name+' 배치할 거점'},dest.map(q=>el('option',{value:q,text:Game.postName(q)})));
+        const why=dest.length?Game.stationBlock(co,dest[0]):'다른 지부 없음';
+        right.append(el('div',{class:'post-job'},el('div',{class:'grow'},el('b',{text:co.name}),
+          el('div',{class:'small muted',text:'현재 '+Game.postName(here)}),
+          dest.length>1?select:null),
+          btn(why||(here===p?(dest.length>1?'이동':Game.postName(dest[0])+' 이동'):'여기에 배치'),()=>{
+            if(Game.stationCompany(co.id,select.value))visit('move');
+          },!!why,'guard')));
+      }
+    }else{
+      right.append(el('p',{class:'small muted',text:'이 거점에만 적용 · 최대 3단계 · 아래 효과는 단계당 수치입니다. 길드 공통 시설과 함께 적용됩니다.'}));
+      for(const [key,[name,,desc]] of Object.entries(Game.postFacilities)){
+        const level=Game.postLevel(p,key),price=Game.postPrice(p,key);
+        right.append(el('div',{class:'post-job'},el('div',{class:'grow'},
+          el('b',{text:name+' '+level+' / 3'}),el('div',{class:'small muted',text:desc})),
+          btn(level===3?'완료':goldNum(price)+'금 증축',()=>{if(Game.upgradePost(p,key))visit('build')},level===3||s.gold<price,'guard')));
+      }
+      right.append(btn('길드 공통 시설',()=>{UI.closeModal();UI.setTab('facilities')}));
+    }
+    UI.openModal(el('div',{class:'post-office'},
+      el('div',{class:'folio-title'},el('h2',{},uiIcon('branch',22),Game.postName(p)),el('span',{},icon('coin'),' '+goldNum(s.gold)+'금')),
+      el('div',{class:'post-strip'},'대기 '+waiting.length+'부대 · 직속 대기 '+ready.length+'명 · 출격 중 '+(stationed.length-waiting.length)+'부대'),
+      el('div',{class:'post-columns'},left,right),
+      el('div',{class:'modal-actions'},btn('닫기',UI.closeModal))));
+  }
+
   T.map = (root) => {
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '대륙 에르덴' }),
-      el('span', { class: 'muted small ic-line' }, '색은 영지를 다스리는 세력입니다. ', uiIcon('war', 13, '', '⚔'), ' 전쟁 중인 전선, ', uiIcon('star', 13, '', '★'), ' 수도 · 지역을 누르면 두 배 확대 (바다/우클릭: 전체 지도).')));
+      el('span', { class: 'muted small ic-line' }, '색은 영지를 다스리는 세력입니다. ', uiIcon('war', 13, '', '⚔'), ' 전쟁 중인 전선, ', uiIcon('star', 13, '', '★'), ' 수도 · 거점을 누르면 지부 관리 · 다른 영지는 확대 (바다/우클릭: 전체 지도).')));
     const info = el('div', { class: 'region-info' });
     // 지역 영향력 (세력마다 그 지역에 가진 지방의 장악도 합 ÷ 지역 지방 수, 저장하지 않고 그때 센다)과 명소·고개
     const regionLines = (p) => {
@@ -1641,6 +1720,8 @@
       const wars = Game.warsOf(owner).filter((f) => Game.reachable(f, owner).includes(p));
       const boss = BOSSES[p];
       info.replaceChildren(...[
+        Game.yearTurns&&Game.guildPosts().includes(p)?el('button',{class:'btn primary enter-post',text:Game.postName(p)+' 열기',onclick:()=>openPost(p)}):null,
+        Game.yearTurns&&p!==homeProvince()&&!s.branches[p]&&!Game.canBranch(p)?el('div',{class:'small muted',text:Game.canBranchText(Game.canBranchWhy(p))}):null,
         el('h3', { class: 'region-name', text: pr.name }),
         Game.yearTurns ? el('div',{class:Game.localDanger(p)>=4?'small warn':'small muted',
           text:'몬스터 위험도 '+Game.localDanger(p)+'/5'+(Game.localDanger(p)>=4?' · 황폐화':'')}) : null,
@@ -1673,7 +1754,7 @@
         // Q104: 지부를 연 직후 연락이 닿은 소문 대장 (Game.buildBranch 와 같은 셈 — 연 뒤에 capContact 가 참이 된 대장, 때는 capComeWhen). 이 화면에서 연 지부만, 다음 날 지운다
         s.branches[p] && branchMet && branchMet.p === p && branchMet.day === s.day && branchMet.text ? el('div', { class: 'good small branch-met', role: 'status', text: branchMet.text }) : null,
         s.branches[p] ? null
-          : Game.canBranch(p) ? el('button', { class: 'btn small guard', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => openBranch(p) },
+          : Game.canBranch(p) ? el('button', { class: 'btn small guard establish-post', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => {openBranch(p);if(Game.yearTurns&&s.branches[p])openPost(p)} },
             uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
@@ -1691,20 +1772,36 @@
     };
     // 지역마다 <optgroup>, 고르면 그 지역을 확대한다
     const option = (p) => el('option', { value: p, text: PROVINCES[p].name });
-    const select = el('select', { id: 'map-region', class: 'input', onchange: (e) => { WorldMap.focus(e.target.value); pickRegion(e.target.value); } },
+    const select = el('select', { id: 'map-region', class: 'input', onchange: (e) => { WorldMap.focus(e.target.value); visitRegion(e.target.value); } },
       Object.values(WORLD.regions).map((R) => el('optgroup', { label: R.name }, R.provinces.map(option))));
     function pickRegion(p) {
       WorldMap.selected = p;
       select.value = p;
       fill(p);
     }
-    const cvs = WorldMap.create(pickRegion);
+    function visitRegion(p){
+      pickRegion(p);
+      if(Game.yearTurns && Game.guildPosts().includes(p))openPost(p);
+      else {
+        info.scrollTop=0;
+        if(window.innerWidth<960)info.scrollIntoView({block:'start'});
+      }
+    }
+    const cvs = WorldMap.create(visitRegion);
     pickRegion(WorldMap.selected);
-    root.append(el('div', { class: 'map-layout' }, el('div', {},
+    root.append(el('div', { class: 'map-layout' }, el('div', {class:'cartography'},
       el('div', { class: 'map-region-control' }, el('label', { for: 'map-region', text: '영지 찾기' }), select,
         el('button', { class: 'btn small', text: '전체 지도', onclick: () => WorldMap.zoomOut() })),
-      ...mapOverview(pickRegion),
-      el('div', { class: 'map-wrap' }, cvs)), info));
+      ...mapOverview(visitRegion),
+      el('div', { class: 'map-wrap' }, cvs),
+      Game.yearTurns?el('div',{class:'post-links'},Game.guildPosts().map(p=>{
+        const n=s.companies.filter(co=>Game.stationOf(co)===p&&!co.missionId).length;
+        const count=s.contracts.filter(c=>Game.contractPost(c)===p).length;
+        return el('button',{class:'post-link','data-post':p,onclick:()=>{pickRegion(p);openPost(p)}},
+          uiIcon('branch',18),el('b',{text:Game.postName(p)}),el('span',{text:'대기 '+n+'부대 · 의뢰 '+count}));
+      })):null),
+      el('aside',{class:'map-side'},info,el('div',{class:'command-dock'},el('h3',{text:'길드 운영'}),document.querySelector('#app > .tabs')))));
+
   };
 
   // ───────── 세력 ─────────

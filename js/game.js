@@ -66,7 +66,7 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
-      ...(this.yearTurns ? { yearRules: 1, season: 0 } : {}),
+      ...(this.yearTurns ? { yearRules: 1, season: 0, postRules: 1 } : {}),
       world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
       company5: 1,  // 5인 용병대(대장 1 + 부관 1 + 대원 3) 규칙으로 만든 저장 (normalizeCompanies 참고)
@@ -343,6 +343,17 @@ const Game = {
       this.beginAccounts(true);
       this.restoreBirthYears(st);
       this.restoreUnitFaces(st);
+      if(!st.postRules){
+        // Only classify ordinary listings. Preserve special objectives and deployed missions.
+        for(const c of st.contracts){
+          if(!c.post && !c.operation && !c.campaign && !c.boss && !c.story && !c.capStory &&
+             !c.raidSize && !c.ruin && !c.final && !c.sponsored && !c.relief && !c.cultQuest &&
+             !c.lm && !c.scourge && !c.tbRecruit && c.tbHero==null && !c.capPity && !c.follow)c.guildBoard=true;
+        }
+        st.postRules=1;
+        if(!st.over)for(const p of this.guildPosts())this.stockPost(p);
+        seedAdded=true;
+      }
       // 접수대에 남은 결전만 재평가한다. 이미 출격한 편성과 전투 기록은 유지한다.
       for (const c of st.contracts) if (c.operation?.stage === 'assault') {
         c.level = this.fortAssaultRating(c.operation.base) ?? c.level;
@@ -812,6 +823,7 @@ const Game = {
     if (T.share && ceil != null && !this.isCaptain(m) && m.level < ceil) xp = Math.max(xp, T.share * lv * this.expToNext(m));
     // (P1.5) 사범: 천장 아래·대장 아닌 대원만 ×1.1/×1.2/×1.3 (상한 staff.limits.train). s.staff 가 있는 판만 — 끈 판 식은 그대로
     if (this.state.staff && ceil != null && !this.isCaptain(m) && m.level < ceil) xp *= Math.min(SCOUT_RULES.staff.limits.train, 1 + this.staffFx('trainer', 'xp'));
+    if(this.yearTurns)xp+=8*this.stationedLevel(m,'drill');
     if (this.yearTurns && this.state.ledger?.path==='academy') xp *= 1.35;
     return Math.round(xp * (this.hasTrait(m, 'lazy') ? 0.5 : 1) * this.mentorMul(m) * (this.hasFx(m) ? this.traitFx(m, 'train') : 1));
   },
@@ -1660,6 +1672,7 @@ const Game = {
     const s = this.state, FT = this.facT();
     let homeRest = s.facilities.infirmary * (FT.infirmary.rest || 0);
     if (s.staff) homeRest += this.staffFx('keeper', 'rest');
+    if(this.yearTurns)homeRest+=8*this.stationedLevel(m,'beds');
     return ((m.status === 'injured' ? 10 : 15 + s.facilities.dorm * (FT.dorm.rest || 0)) + homeRest) * (this.hasFx(m) ? this.traitFx(m, 'rest') : 1);
   },
   // 부상에서 돌아오는 날 (예정): 그날 아침 부상이 0 이하가 되면 대기로 돌아온다 (nextDay)
@@ -2501,7 +2514,7 @@ const Game = {
         if (m.injury <= 0) { m.injury = 0; m.status = 'idle'; this.log(`${m.name}${josa(m.name, '이', '가')} 부상에서 회복했습니다.`); }
         // 재활 (그날 다쳐 있던 단원). 대장의 레벨업 굴림은 날·단원별 난수열 — 세계 난수(Math.random)가 의무실 단계로 갈리지 않게
         if (rehab) this.gainExp(m, this.trainXpOf(m, ceil), Stats.rng(Stats.mix(s.day, 0x726568, m.id)), 'training');
-      } else if (m.status === 'idle' && trainLv > 0) {
+      } else if (m.status === 'idle' && (trainLv > 0 || this.stationedLevel(m,'drill'))) {
         this.gainExp(m, this.trainXpOf(m, ceil), undefined, 'training');
       }
     });
@@ -2526,11 +2539,12 @@ const Game = {
     if (this.yearTurns) this.guildYearEnd(before);
     this.fillContracts(false);
     // 일반 의뢰가 하나도 없으면 비상 보충 — 후원 작전 카드는 일반 의뢰로 세지 않는다 (Q37, fillContracts 의 정원 규칙과 같게)
-    if (!s.contracts.some((c) => !c.story && !c.boss && !c.campaign && !c.sponsored && !c.cultQuest)) this.fillContracts(true);
+    if (!s.contracts.some((c) => !c.post && !c.story && !c.boss && !c.campaign && !c.sponsored && !c.cultQuest)) this.fillContracts(true);
     this.capPityCheck();     // 대장 과제의 특정 임무 보장 (주인 12-05, js/captains.js CAP_PITY)
     this.nearBoardCheck();   // 초반: 해 볼 만한 1~2일 의뢰가 없으면 가까운 의뢰 한 장 (GPT Q52, js/contract.js)
     this.twCapitalCheck();   // 전면전: 그 세력 수도의 길드 공략전 카드 보장 (주인 결정 2026-12-10, js/contract.js)
 
+    if(this.yearTurns)for(const p of this.guildPosts())this.stockPost(p);
     this.openRivalYear();
     this.gateDaily();   // 새 규칙 판: 승급 심사 (하루 한 칸). 옛 표는 아무것도 하지 않는다
     if (this.curvePace() && this.rankCurve().dwell) this.rankMark();   // rule 8 판 등급 체류 (gateDaily dwell). rule 6 판은 적지 않는다
