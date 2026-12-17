@@ -1,12 +1,12 @@
 // 기호 전투 보기 (주인 요청 2026-11-30): 그림이 다 갖춰지기 전에도 전투를 읽을 수 있게, 축구 매니저의 2D 경기 화면처럼
 // 용병단과 괴물을 기호로 그린다. 강조할 것 세 가지 —
 //   1) 진형과 대치: 진영마다 전선(가장 앞선 유닛을 잇는 선)과 그 뒤 영역, 부대 덩어리, 부대가 노리는 부대 화살표
-//   2) 스킬 사용: 시전 파동 + 스킬 이름, 범위 원(실제 반경), 투사체 점과 꼬리, 치유 +, 돌진 선
+//   2) 스킬 사용: 기술명과 지면 파동(실제 반경), 도트 투사체, 치유 +, 돌진 선
 //   3) 이동 방향: 속도에서 뽑은 진행 화살표와 짧게 사라지는 자취
-// 타격감 (12-07, 그림 없이 코드로): 작은 피해 숫자(치명은 크고 따뜻한 색 「치명」)·초록 치유 숫자, 맞은 기호가 때린 쪽 반대로 2–3px 밀렸다 돌아옴,
-// 큰 타격·궁극기의 굵은 고리 섬광, 쓰러질 때 기호가 옅어지며 작아짐 (그 뒤 ✕). 궁극기 초상 컷인은 js/battle.js·css 가 띄운다 (.battle-stage.sym .cutin.ult)
+// 타격감: 작은 피해 숫자(치명은 크고 따뜻한 색 「치명」)·초록 치유 숫자, 맞은 기호가 때린 쪽 반대로 2–3px 밀렸다 돌아옴,
+// 큰 타격의 얇은 고리와 대장 궁극기 섬광, 쓰러질 때 기호가 옅어지며 작아짐 (그 뒤 ✕). 궁극기 초상 컷인은 js/battle.js·css 가 띄운다 (.battle-stage.sym .cutin.ult)
 // 보기 전용이다. 전투 상태(st)는 읽기만 하고, 기호 쪽 기록은 모두 이 모듈의 Map/WeakSet 에 둔다 (유닛·투사체·효과 객체에 키를 붙이지 않는다).
-// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 그림 파일은 두 가지만 읽는다: 지형 바닥(bg/battle/*)과 직업 상징물(ui/class_emblems).
+// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 지형·직업 상징물과 전투 시트(css/guild/battle-*.png)를 읽는다.
 // 그림이 없거나 아직 안 불러졌으면 도형·역할 기호로 그린다.
 // js/battle.js 의 play() 가 BattleSym 이 있을 때만 쓴다 (시뮬레이션 도구는 이 파일을 읽지 않는다).
 'use strict';
@@ -567,7 +567,8 @@ const BattleSym = (() => {
     const base = elements[sk?.shot] || (sk?.buff?'ward':sk?.stun?'quake':'blade');
     const form = boss?.[0] || pair?.[slot-1] || (ult && style) || base;
     const accent = boss?.[1] || (style!==form ? style : pair?.[slot===1?1:0]);
-    return {form,accent,rich,cast:sk?.aoe || sk?.shot,phase:u.raidPhase||0,mage:u.cls==='mage'};
+    const large = ult ? !!(u.leader || u.capKey) && !u.general : !!u.boss && rich;
+    return {form,accent,rich,large,direction:u.face || (u.side ? -1 : 1),phase:u.raidPhase||0,mage:u.cls==='mage'};
   }
 
   function tile(c,id,x,y,w,h,alpha,angle=0) {
@@ -581,24 +582,61 @@ const BattleSym = (() => {
     c.restore();
   }
 
-  const clipFrame = p => p<.18 ? 0 : p<.42 ? 1 : p<.7 ? 2 : 3;
-  const lift = form => form==='claw' || form==='ward' ? 0 : .18;
+  // The ground atlas has three rows of hollow ripples and four 64×16 slash streaks.
+  const floorSheet = typeof Image === 'undefined' ? null : new Image();
+  if (floorSheet) floorSheet.src = 'css/guild/battle-ground.png';
+  const cuts = m => m.form==='blade' || m.form==='claw';
+  function floorTile(c,id,x,y,w,h,alpha) {
+    if (!floorSheet?.naturalWidth) return;
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.globalAlpha*=alpha;
+    c.drawImage(floorSheet,id%4*64,Math.floor(id/4)*64,64,id>=12?16:64,x-w/2,y-h/2,w,h);
+    c.restore();
+  }
 
-  // The first three poses share a planted base. The fourth breaks into debris.
-  function impact(c,m,x,y,w,h,p,alpha,casting=false) {
-    const frame = clipFrame(p);
-    const form = casting && m.cast && m.accent ? m.accent : m.form;
-    const fade = Math.min(1,(1-p)*5);
-    tile(c,clips[form]+frame,x,y-lift(form)*h,w,h,alpha*fade);
-    if (!casting && m.rich && m.accent && p>.24) {
-      const count = 1 + m.phase;
-      for(let i=0;i<count;i++){
-        const q=(p-.24-i*.055)/.76;
-        if(q<0) continue;
-        const dx=(i-(count-1)/2)*.33;
-        tile(c,clips[m.accent]+Math.min(3,Math.floor(q*4)),x+w*dx,y-h*.08,w*.59,h*.59,alpha*.8*fade);
+  function slash(c,m,x,y,w,h,p) {
+    const id=m.form==='claw'?15:m.accent==='sun'?14:m.accent==='frost'?13:12;
+    c.save();
+    c.translate(x,y);
+    c.scale(m.direction,1);
+    c.rotate(-.22);
+    floorTile(c,id,(p-.5)*w*.92,0,w*.68,Math.min(12,h*.26),.95*Math.min(1,(1-p)*4));
+    c.restore();
+  }
+
+  function impact(c,m,x,y,r,p) {
+    if (!(r>0)) return;
+    const rx=r*PSX, ry=r*PSY;
+    c.save();
+    // Both the expanding wave and any secondary fragments stop at the hit boundary.
+    c.beginPath();
+    c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    c.clip();
+    const edge=1-(1-Math.min(1,p/.68))**2;
+    const k=.32+.68*edge;
+    const fade=Math.min(1,(1-p)*3.5);
+    const alpha=m.large ? .88 : m.rich ? .74 : m.mage ? .66 : .5;
+    floorTile(c,clips[m.form]/4,x,y,rx*2*k,ry*2*k,alpha*fade);
+    if (m.large) {
+      const frame=p<.18?0:p<.42?1:p<.7?2:3;
+      tile(c,clips[m.form]+frame,x,y-ry*.1,rx*1.96,ry*1.75,.91*fade);
+      if (m.accent && p>.24) {
+        const count=1+m.phase;
+        for(let i=0;i<count;i++){
+          const q=(p-.24-i*.055)/.76;
+          if(q<0) continue;
+          const dx=(i-(count-1)/2)*.54;
+          tile(c,clips[m.accent]+Math.min(3,Math.floor(q*4)),x+rx*dx,y+ry*.24,rx*.83,ry*.83,.68*fade);
+        }
       }
+    } else if (cuts(m)) {
+      slash(c,m,x,y,2*rx,2*ry,p);
+    } else if (m.rich && m.accent && p>.15) {
+      const sub=.25+.57*edge;
+      floorTile(c,clips[m.accent]/4,x,y,rx*2*sub,ry*2*sub,.36*fade);
     }
+    c.restore();
   }
 
   function projectile(s,m) {
@@ -714,8 +752,8 @@ const BattleSym = (() => {
         }
         if (f.kind === 'boom' || f.kind === 'ring') {
           const soft=f.kind==='ring', mark=signature(f.caster,f.skill,f.ultimate);
-          fxs.push({kind:'area',mark,x:f.x,y:f.y+(soft?6:8),r:f.r,color:f.color,t0,
-            dur:mark?.rich ? .84*rate : soft?1:.8,soft});
+          const duration=mark ? (mark.large ? .84 : cuts(mark) ? .2 : mark.rich ? .48 : .36)*rate : soft?1:.8;
+          fxs.push({kind:'area',mark,x:f.x,y:f.y+(soft?6:8),r:f.r,color:f.color,t0,dur:duration,soft});
         }
         else if (f.kind === 'heal') {
           fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
@@ -739,14 +777,16 @@ const BattleSym = (() => {
             const dx = a ? (v.x - a.x) * PSX : (f.dir || 1), dy = a ? (v.y - a.y) * PSY : 0, L = Math.hypot(dx, dy) || 1;
             kick.set(v, { dx: dx / L, dy: dy / L, k: f.big ? 1.4 : 1, t0 });
           }
-          if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: 0.32, r: v ? radiusOf(v) : 8 });
+          if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: .2*rate, r: v ? radiusOf(v) : 8 });
         }
-        else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
+        else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: .22*rate });
         else if (f.kind === 'ult') {
-          // 궁극기는 시전자 고유 문양 위에 금빛 테두리를 남긴다.
-          fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 23, castOnly:true, mark:signature(f.unit,null,true), color: GOLD, t0, dur: 1.4 * rate });
-          fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
-          flashT = t0;
+          // 궁극기 발동 표시는 시전자 발밑에만 남긴다. 실제 피격 지점은 boom에서 처리.
+          const mark=signature(f.unit,null,true);
+          if (mark) {
+            fxs.push({kind:'pulse',mark,u:f.unit,x:f.x,y:f.y,t0,dur:(mark.large ? .72 : .32)*rate});
+            if (mark.large) flashT=t0;
+          }
         }
       }
       for (const s of st.shots) {
@@ -774,12 +814,12 @@ const BattleSym = (() => {
     function used(u, i, clock) {
       const sk = u.skills[i];
       if (i === 0) {
-        if (!u.healer && !sk.shot && u.target) fxs.push({ kind: 'strike', a: u, b: u.target, side: u.side, t0: clock, dur: 0.3 });
+        if (!u.healer && !sk.shot && u.target) fxs.push({ kind: 'strike', a: u, b: u.target, side: u.side, t0: clock, dur: .14*rate });
         return;
       }
-      const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
-      const color = skillColor(sk, u.side, SHOT_COLOR);
-      fxs.push({ kind: 'pulse', mark:signature(u,sk), u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: (major ? 1 : 0.7) * rate });
+      const mark=signature(u,sk);
+      if (mark.rich && !sk.aoe) fxs.push({kind:'pulse',mark,u,x:u.x,y:u.y,t0:clock,
+        dur:(cuts(mark) ? .18 : .3)*rate});
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -1015,15 +1055,23 @@ const BattleSym = (() => {
         c.globalAlpha = 1;
       });
 
-      // 범위 효과 (실제 반경의 타원): 커지며 나타나 옅어진다
+      // 범위 효과와 시전 표시는 유닛을 그리기 전에 지면에만 표시한다.
       fxs.forEach((f) => {
-        if (f.kind !== 'area') return;
+        if (f.kind !== 'area' && f.kind !== 'pulse') return;
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
+        if(f.kind==='pulse') {
+          const u=f.u, alive=u.alive && !u.fled, x=sx(alive?u.x:f.x), y=sy(alive?u.y:f.y);
+          const m=f.mark, d=2*R(u);
+          if(cuts(m) && !m.large) slash(c,m,x,y+d*.32,d*1.65,d,p);
+          else {
+            const size=d*(m.large ? 2.25 : 1.5);
+            floorTile(c,clips[m.accent || m.form]/4,x,y,size,size*.83,.85*(1-p));
+          }
+          return;
+        }
         if(f.mark) {
-          const w=Math.max(36,f.r*PSX*2.35), h=Math.max(36,f.r*PSY*2);
-          const alpha=f.mark.rich ? .95 : f.mark.mage ? .86 : .58;
-          impact(c,f.mark,sx(f.x),sy(f.y),w,h,p,alpha,f.castOnly);
+          impact(c,f.mark,sx(f.x),sy(f.y),f.r,p);
           return;
         }
         const g = Math.min(1, p / 0.15), e = 1 - (1 - g) * (1 - g), k = 0.45 + 0.55 * e;
@@ -1210,39 +1258,27 @@ const BattleSym = (() => {
       for (const s of st.shots) {
         const m=shotMarks.get(s);
         const angle=Math.atan2((s.to.y-s.y-9)*PSY,(s.to.x-s.x)*PSX);
-        const size=s.meteor ? 39 : m?.rich ? 32 : m?.mage ? 26 : 21;
+        const size=m?.large ? 32 : m?.rich || s.meteor ? 24 : m?.mage ? 21 : 17;
         tile(c,projectile(s,m),sx(s.x)-Math.cos(angle)*size*.27,sy(s.y+9)-Math.sin(angle)*size*.27,size,size,1,angle);
       }
 
-      // 맞은 자리 불꽃, 치유 +, 쓰러짐 고리, 시전 파동
+      // 맞은 자리 불꽃, 치유 +, 쓰러짐 고리
       fxs.forEach((f) => {
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
-        if (f.kind==='area' && !f.soft && !f.castOnly && (f.mark?.rich || f.mark?.mage)) {
-          // Let just the crest of the blast show through dense formations, below numbers.
-          if(p<.7) {
-            const h=Math.max(36,f.r*PSY*2);
-            tile(c,clips[f.mark.form]+clipFrame(p),sx(f.x),sy(f.y)-h*lift(f.mark.form),
-              Math.max(36,f.r*PSX*2.35),h,.48*(1-p/.7));
-          }
-        } else if (f.kind === 'hit') {
-          const x = sx(f.x), y = sy(f.y), r0 = f.big ? 6 : 3, r1 = r0 + (f.big ? 9 : 5) * p;
+        if (f.kind === 'hit') {
+          const x = sx(f.x), y = sy(f.y), r0 = f.big ? 5 : 3, r1 = r0 + (f.big ? 5 : 3) * p;
           c.strokeStyle = rgba(f.big ? '#ffe680' : '#ffffff', 1 - p); c.lineWidth = f.big ? 2.5 : 1.8; c.lineCap = 'round';
           c.beginPath();
           for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); }
           c.stroke();
         } else if (f.kind === 'flash') {
-          // 큰 타격·궁극기의 고리 섬광: 흰 원판이 번쩍 → 굵은 고리가 빠르게 퍼지며 가늘어진다 (궁극기는 금색 두 겹)
-          const u = f.u, on = u && u.alive && !u.fled, x = sx(on ? u.x : f.x), y = sy(on ? u.y : f.y), r = (u ? R(u) : f.r) + 2;
-          const reach = f.ult ? 46 : 16;
-          if (p < 0.2) { c.fillStyle = rgba('#ffffff', (f.ult ? 0.55 : 0.45) * (1 - p / 0.2)); c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill(); }
-          (f.ult ? [0, 0.18] : [0]).forEach((d) => {
-            const q = (p - d) / (1 - d);
-            if (q <= 0) return;
-            const eq = 1 - (1 - q) * (1 - q);
-            c.strokeStyle = rgba(q < 0.25 ? '#ffffff' : f.color, 0.95 * (1 - q)); c.lineWidth = (f.ult ? 6 : 4) * (1 - q) + 1;
-            c.beginPath(); c.arc(x, y, r + eq * reach, 0, Math.PI * 2); c.stroke();
-          });
+          // Keep the centre clear even when many units take damage together.
+          const u=f.u, on=u && u.alive && !u.fled;
+          const x=sx(on?u.x:f.x), y=sy(on?u.y:f.y), r=(u?R(u):f.r)+2;
+          c.strokeStyle=rgba(f.color,.74*(1-p));
+          c.lineWidth=1+1.6*(1-p);
+          c.beginPath(); c.arc(x,y,r+8*p,0,2*Math.PI); c.stroke();
         } else if (f.kind === 'heal') {
           const x = sx(f.x) + 8, y = sy(f.y) - 10 - p * 12, s = 5;
           c.globalAlpha = 1 - p;
@@ -1254,19 +1290,6 @@ const BattleSym = (() => {
         } else if (f.kind === 'down') {
           c.strokeStyle = rgba('#ffffff', 0.7 * (1 - p)); c.lineWidth = 2;
           c.beginPath(); c.arc(sx(f.x), sy(f.y), f.r + 4 + p * 14, 0, Math.PI * 2); c.stroke();
-        } else if (f.kind === 'pulse') {
-          const u = f.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : f.x), y = sy(alive ? u.y : f.y), r = R(u);
-          if (f.mark?.rich) {
-            impact(c,f.mark,x,y-r-5,34,34,p,.94,true);
-            return;
-          }
-          const rings = f.major ? [0, 0.22] : [0];
-          rings.forEach((d) => {
-            const q = (p - d) / (1 - d);
-            if (q <= 0) return;
-            c.strokeStyle = rgba(f.color, 0.95 * (1 - q)); c.lineWidth = (f.major ? 4 : 3) * (1 - q) + 1;
-            c.beginPath(); c.arc(x, y, r + 4 + q * (f.major ? 34 : 22), 0, Math.PI * 2); c.stroke();
-          });
         }
       });
 
@@ -1352,7 +1375,7 @@ const BattleSym = (() => {
       });
       // 궁극기 판 섬광: 판 전체가 0.3초 옅은 금빛으로 번쩍 (움직임 줄이기에서는 없음)
       const fa = clock - flashT;
-      if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.16 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
+      if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.08 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
 
       // 피해·치유 숫자 (12-07): 맞은 기호 머리 위에서 톡 튀어 올라 천천히 뜨다가 옅어진다. 이름표·기호 위에 얹는다
       // 보통 피해 흰색(아군이 받은 피해는 분홍), 치명은 크고 주황 금색 + 작은 「치명」, 치유 초록 「+n」, 빗나감·회피는 작은 회색 글자
