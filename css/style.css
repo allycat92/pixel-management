@@ -94,6 +94,7 @@ button, input { font-family: inherit; font-size: inherit; }
 }
 .guild { display: flex; flex-direction: column; gap: 1px; }
 .guild-name { font-weight: bold; font-size: 16px; color: var(--gold); letter-spacing: 0.02em; }
+#season-note { color: var(--gold); margin: 4px 0; text-align:center; }
 .day { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .resources { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .res {
@@ -621,6 +622,12 @@ body.has-nudge #app { padding-bottom: 80px; }
 .battle-canvas { width: 100%; height: auto; aspect-ratio: auto 320 / 180; border: 2px solid var(--shadow); display: block; image-rendering: pixelated; box-sizing: border-box; }
 /* 기호 보기 (js/battle_symbols.js): 도형·글자라 매끈하게 줄이고 늘린다. 캔버스 해상도는 화면 배율에 맞춰 스스로 키운다 */
 .battle-canvas.sym { image-rendering: auto; }
+.battle-watch { margin: 4px auto; width: 100%; max-width:644px; text-align:center; font-size:12px; line-height:1.45; }
+.watch-squads { display:flex; gap:3px; flex-wrap:wrap; justify-content:center; }
+.watch-squads span { background:#232d36; color:#c4d7dd; padding:2px 6px; border-radius:3px; overflow-wrap:anywhere; }
+.watch-squads .active { background:#654820; color:#ffde89; box-shadow:inset 0 0 0 1px #cb9952; }
+.watch-note { color:var(--gold); min-height:1.45em; overflow-wrap:anywhere; }
+.battle-stage.paused .cutin.play { animation-play-state:paused; }
 .battle-stage.sym .cutin { display: none; }
 /* 기호 보기의 궁극기 컷인 (12-07): 아군 궁극기만, 초상 한 장이 판 왼쪽 위(머리띠 바로 아래)로 미끄러져 들어와 잠깐 머물고 사라진다.
    글자는 판 위 궁극기 띠가 말하므로 숨긴다. 판을 오래 가리지 않게 작게(판 높이의 약 1/4)·짧게 (1배속 1.0초, 2·4배속 0.6초) */

@@ -554,7 +554,7 @@ const UI = (() => {
   function statusLabel(m) {
     if (m.status === 'quest') {
       const mi = Game.state.missions.find((x) => x.id === m.missionId);
-      return el('span', { class: 'tag tag-quest', text: `출격 중 (${mi ? mi.returnDay - Game.state.day : '?'}일)` });
+      return el('span', { class: 'tag tag-quest', text: `출격 중 (${mi ? Game.tripTime(Game.turnsLeft(mi)) : '?'})` });
     }
     // L14: 부상 칸은 출격 창과 같은 실제 회복식으로 잰 복귀 예정일 (Game.injuryBackDay — 의무실·의무관·교단·명소·특성 반영, 읽기만)
     if (m.status === 'injured') { const d = Game.injuryBackDay(m); return el('span', { class: 'tag tag-injured', text: d ? `부상 · ${d}일차 복귀 예정` : `부상 (${Math.ceil(m.injury)}일)` }); }
@@ -958,7 +958,7 @@ const UI = (() => {
       const before = Game.paydayForecast(undefined, s.gold);
       const after = forecastIf((st) => { const old = st.staff; st.staff = { ...old, [c.role]: { name: c.name, wage } }; return () => { st.staff = old; }; }, left);
       const fresh = newLeavers(before, after);
-      return [el('p', { class: 'small muted', text: `계약 뒤 금고 ${g(left)}금 · 다음 정산(${Game.daysToPayday()}일 뒤) 실제 지출 ${g(after.deduct)}금 · 정산 뒤 ${after.after < 0 ? `금고 적자 ${g(-after.after)}금` : `${g(after.after)}금`} (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`})` }),
+      return [el('p', { class: 'small muted', text: `계약 뒤 금고 ${g(left)}금 · 다음 정산(${Game.payWait()} 뒤) 실제 지출 ${g(after.deduct)}금 · 정산 뒤 ${after.after < 0 ? `금고 적자 ${g(-after.after)}금` : `${g(after.after)}금`} (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`})` }),
         fresh.length ? el('p', { class: 'small bad', text: `이 고용으로 다음 정산에 새로 떠남: ${fresh.join(' · ')}` }) : null,
         // UIB2 (Q123 #1): 이 고용으로 정산 뒤 빚이 한도를 넘게 될 때만 (Game.paydayForecast bankrupt — 파산 판정과 같은 식)
         after.bankrupt && !before.bankrupt ? el('p', { class: 'small bad pay-ruin', text: `이 고용 뒤 다음 정산에서 빚이 한도를 넘어 파산합니다 (지금 기준${wr.lo === wr.hi ? '' : `, 주급 ${wage} 기준`}).` }) : null];
@@ -2912,7 +2912,13 @@ const UI = (() => {
     if (gi) gi.replaceChildren(icon('coin'));
     if (rpi) rpi.replaceChildren(icon('star'));
     $('#guild-name').textContent = s.guildName;
-    $('#day').textContent = `길드력 ${s.day}년 · 1턴 1년`;
+    $('#day').textContent = `길드력 ${s.day}년 ${Game.seasons[Game.seasonIndex()].name}`;
+    const season=Game.seasons[Game.seasonIndex()];
+    $('#next-day').textContent=Game.yearTurns ? (Game.seasonIndex()===3?'새해 정산 ▶':'다음 계절 ▶') : '다음 날 ▶';
+    $('#day').title=season.hint;
+    const climate=$('#season-note');
+    if(climate)climate.textContent=Game.yearTurns?season.name+' · '+season.hint:'';
+    $('#next-day').title=season.hint;
     $('#gold').textContent = goldNum(shown.gold);   // Q100: 금고도 일지·단추와 같은 쉼표 표기
     $('#gold').classList.toggle('neg', shown.gold < 0);
     $('#rep').textContent = shown.rep;
@@ -2950,9 +2956,9 @@ const UI = (() => {
       const ownCanAccept = ownReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
       const extCanAccept = extReady.filter((co) => readyPerContract.some((list) => list.includes(co))).length;
       const dueToday = s.contracts.filter((c) => !c.final && c.expires !== STORY_EXPIRES && c.expires <= s.day).length;
-      const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Math.max(0, m.returnDay - s.day))) : null;
+      const nextRet = s.missions.length ? Math.min(...s.missions.map((m) => Game.turnsLeft(m))) : null;
       // D44-1: 가장 먼저 돌아오는 출격의 용병단 이름 (출격 알약 풀이)
-      const nextRetNames = nextRet == null ? [] : [...new Set(s.missions.filter((m) => Math.max(0, m.returnDay - s.day) === nextRet)
+      const nextRetNames = nextRet == null ? [] : [...new Set(s.missions.filter((m) => Game.turnsLeft(m) === nextRet)
         .flatMap((m) => m.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
       lastHudSnap = {
         ownTotal: ownAll.length,
@@ -3015,8 +3021,8 @@ const UI = (() => {
           pillCls = 'away'; pillIcon = 'branch'; pillFallback = '⚑';
           // D44-1: 보낼 용병단이 없을 때 가장 빠른 귀환을 같이 (이름은 풀이에 — 좁은 화면에서 알약이 넘치지 않게)
           // 검수 W3: 보고서를 보기 전(unseenQuest)에는 스냅샷이 멈춰 있어 날 수가 낡는다 — 그동안은 날 수를 적지 않는다
-          pillText = unseenQuest ? ` 출격 중 (${snap.missions})` : ` 출격 중 (${snap.missions}) · ${snap.nextRet}일 뒤 귀환`;
-          pillTitle = unseenQuest ? '출격 중 (눌러서 용병단 탭으로)' : `${snap.nextRet}일 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
+          pillText = unseenQuest ? ` 출격 중 (${snap.missions})` : ` 출격 중 (${snap.missions}) · ${Game.tripTime(snap.nextRet)} 뒤 귀환`;
+          pillTitle = unseenQuest ? '출격 중 (눌러서 용병단 탭으로)' : `${Game.tripTime(snap.nextRet)} 뒤 귀환: ${snap.nextRetNames.join('·')} (눌러서 용병단 탭으로)`;
         }
         readyPill.className = `ready-pill ${pillCls}`;
         readyPill.dataset.targetTab = canDispatch ? 'contracts' : 'companies';
@@ -3040,7 +3046,7 @@ const UI = (() => {
         hudGrid.replaceChildren(
           hudCard('용병단 현황', '전투 보고 대기', '전투가 끝나면 갱신됩니다', 'info', 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 의뢰', '결과 확인 중', '보고 창에서 확인', 'info', 'contracts', uiIcon('war', 15, '', '⚔')),
-          hudCard('정산 예정', `${Game.daysToPayday()}일 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
+          hudCard('정산 예정', `${Game.payWait()} 남음`, '전투 보고 뒤 갱신', '', 'companies', uiIcon('coin', 15)),
           hudCard('대륙 정세', s.calamity ? `재앙: ${FACTIONS[s.calamity].short}` : `전쟁 ${s.wars.length}건`,
             `지부 ${Object.keys(s.branches).length}곳 · ${s.scoutRule ? '접수대' : '모집'} ${Game.recruitBoardCount()}명`,
             s.calamity ? 'bad' : s.wars.length ? 'warn' : '', 'factions', uiIcon(s.calamity ? 'skull' : 'landmark', 15, '', s.calamity ? '☠' : '🏛')));
@@ -3054,7 +3060,7 @@ const UI = (() => {
         const questVal = snap.missions ? `출격 ${snap.missions}건` : snap.dueToday ? `오늘 마감 ${snap.dueToday}건` : `게시 ${snap.contracts}건`;
         // 「의뢰 탭에서 출격」은 붙는 칸(\u00a0): 390px 에서 두 줄로 접힐 때 「·」 뒤에서만 끊긴다 (QA Q64, css .hud-stat-sub)
         const questSub = snap.nextRet != null
-          ? `최단 귀환 ${snap.nextRet}일 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
+          ? `최단 귀환 ${Game.tripTime(snap.nextRet)} 후${snap.dueToday ? ` · 마감 ${snap.dueToday}건` : ''}`
           : canDispatch
             ? (snap.dueToday ? `게시 ${snap.contracts}건 중 오늘 마감 (수락 ${snap.dispatchableContracts}건)` : `수락 가능 ${snap.dispatchableContracts}건 · 의뢰\u00a0탭에서\u00a0출격`)
             : hasIdle ? '대기 중이나 맡을 수 있는 의뢰 없음'
@@ -3095,7 +3101,7 @@ const UI = (() => {
         hudGrid.replaceChildren(
           hudCard('용병단 현황', readyLabel, compSub, compCls, 'companies', uiIcon('crown', 15, '', '♛')),
           hudCard('진행 · 마감 의뢰', questVal, questSub, questCls, 'contracts', uiIcon('war', 15, '', '⚔')),
-          hudCard('정산 예정 (추정)', `${snap.daysToPayday}일 남음`, paySub, deficit ? 'bad' : '', 'companies', uiIcon('coin', 15), payTip),
+          hudCard('정산 예정 (추정)', `${Game.payWait()} 남음`, paySub, deficit ? 'bad' : '', 'companies', uiIcon('coin', 15), payTip),
           hudCard('대륙 정세', snap.calamity ? `재앙: ${FACTIONS[snap.calamity].short}` : `전쟁 ${snap.wars}건`,
             snap.calamity ? '세력 탭에서 최종 결전 확인' : `지부 ${snap.branches}곳 · ${s.scoutRule ? '접수대' : '모집'} ${snap.recruits}명`,
             snap.calamity ? 'bad' : snap.wars ? 'warn' : '', 'factions', uiIcon(snap.calamity ? 'skull' : 'landmark', 15, '', snap.calamity ? '☠' : '🏛')));
@@ -4023,7 +4029,7 @@ const UI = (() => {
       if (e.key === ' ' && !modalOpen && e.target === document.body) {
         e.preventDefault();
         if (justClosed()) return;   // Q86: 방금 닫은 창의 키(또는 그때부터 누르고 있는 키의 반복)는 날짜를 넘기지 않는다
-        if (focusDropped) { focusDropped = false; toast('화면이 다시 그려져 이번 Space로는 해를 넘기지 않았습니다. 한 번 더 누르면 다음 해입니다.'); return; }
+        if (focusDropped) { focusDropped = false; toast('화면이 다시 그려져 이번 Space로는 계절을 넘기지 않았습니다. 한 번 더 누르면 다음 계절입니다.'); return; }
         Game.nextDay();
       }
     });
@@ -4315,7 +4321,7 @@ const UI = (() => {
       const cut = [I.march ? '의무실' : null, staff ? '의무관' : null].filter(Boolean).join('·');
       const hurt = [I.rest ? '의무실' : null, staff ? '관리인' : null].filter(Boolean).join('·');
       // L14: 의무실·관리인 회복은 다치지 않은 단원도 받는다 (js/game.js dailyRest·nextDay homeRest) — 두 갈래에 같은 목록
-      return `괴물·치안 의뢰는 출격 피로 5, 그 외에는 10 + 7×소요 연수만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 하루 기본 15 풀립니다(여관${hurt ? `·${hurt}` : ''}이 늘려 줌). 다친 단원은 하루 기본 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 다친 단원도 받음)` : ''}. 시설을 더한 회복량에 특성에 따라 배율이 붙습니다. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
+      return `괴물·치안 의뢰는 출격 피로 5, 그 외에는 10 + 7×소요 계절 수(가을 −2, 겨울 +2)만큼 쌓이고${cut ? `(${cut}이 줄여 줌)` : ''}, 집에서 쉬면 연간 기본 15를 봄·여름·가을·겨울에 5:3:4:4 비율로 나누어 회복합니다(여관${hurt ? `·${hurt}` : ''}이 늘려 줌). 다친 단원은 연간 기본 10이고 여관 효과를 받지 않습니다${hurt ? `(${hurt} 효과는 다친 단원도 받음)` : ''}. 시설을 더한 회복량에 특성에 따라 배율이 붙습니다. 50 이상 「피곤」은 ${condWhat(battle)} ×0.9, 80 이상 「탈진」은 ×0.75${battle ? '' : '에 다칠 확률이 1.5배'}이고 출격 준비에서 자동으로 빠집니다${battle ? '(이야기 의뢰의 주인공 영웅은 빼지 않음)' : ''}. 직접 고르면 보낼 수 있습니다.`;
     },
     // L14: 지원자 성장률은 대개 띠로 보이지만 뒷조사했거나 띠가 한 등급이면 그 등급 (Game.prospectBand)
     growth: (scout) => `레벨이 오를 때 능력치가 느는 폭의 배율입니다(60 = ×1.0, 100 = ×1.3). 첫 능력치에도 조금 곱해지고 몸값을 정합니다.${scout ? ' 스카우팅 판의 지원자는 뒷조사 전에는 성장률을 대개 범위(띠)로 보여 줍니다. 띠가 한 등급이면 그 등급입니다.' : ''}`,
@@ -4425,8 +4431,8 @@ const UI = (() => {
         // Q73: 대장 줄 (기본 판 영입 의뢰 · 스카우팅 판 영입 시험/이야기 — js/captains.js 영입 시험 §6.4.2) — 맨 뒤 (규칙이 가장 많음)
         el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())),
         CAPTAIN_MERIT.on ? el('li', { text: '대장마다 공적 단(1~4단)이 있습니다. 단이 높은 대장일수록 영입 과제가 어렵고, 합류할 때 레벨·전용 장비·숙련 대원·평판 같은 보상을 더 가져옵니다(대장 카드에 적힘).' }) : null,
-        el('li', { text: '한 턴은 1년입니다. 괴물·치안 의뢰는 모두 0년으로, 출격 즉시 귀환합니다. 공략전은 정찰 후 바로 결전하거나 1년씩 들여 적 보급과 증원을 끊을 수 있습니다.' }),
-        el('li', { text: '키보드: Space 다음 해 · 1~9 탭' }),
+        el('li', { text: '한 턴은 한 계절입니다. 겨울을 넘기면 급여·훈련·나이와 세계 정세가 갱신됩니다. 괴물·치안과 공략전 정찰은 즉시 귀환하며 공략전의 준비 작전과 결전은 각각 한 계절 걸립니다.' }),
+        el('li', { text: '키보드: Space 다음 계절 · 1~9 탭' }),
         el('li', { text: '판을 마치면 연대기 탭에 회차 기록과 길드 훈장이 남습니다. 메뉴의 ‘저장 파일’에서 진행과 도감을 파일로 받아 둘 수 있습니다.' })),
       glossaryBlock());
   }

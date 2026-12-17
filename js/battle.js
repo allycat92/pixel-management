@@ -1978,7 +1978,7 @@ const Battle = (() => {
         const part = dmg * (escort || screen ? share : min(0.35, gb.pv.guard.share));
         dmg -= part;
         damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
-        if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
+        if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', tacticId:screen?gb.g.id:null, x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
       }
     }
     dmg *= defMul(target, st.t, src);
@@ -2058,7 +2058,7 @@ const Battle = (() => {
           if(covered && sk.siphon && e===t){
             interceptor=covered;
             u.skills[1].left+=1.5;
-            st.fx.push({kind:'label',x:u.x,y:u.y-24,text:'흡혈 차단',t:0,side:u.side});
+            st.fx.push({kind:'label',x:u.x,y:u.y-24,text:'흡혈 차단',tacticId:covered.g.id,t:0,side:u.side});
           }
           if(covered && sk.block){
             resisted=true;
@@ -2127,7 +2127,7 @@ const Battle = (() => {
     if ((interceptor || dodger) && u.alive) {
       const counter=sk.siphon || sk.block || sk.evade;
       damage(st,u,u.maxHp*counter,false,interceptor || dodger,NO_GUARD);
-      if(!sk.siphon) st.fx.push({kind:'label',x:u.x,y:u.y-24,text:dodger?'산개 반격':'보호 반격',t:0,side:u.side});
+      if(!sk.siphon) st.fx.push({kind:'label',tacticId:(interceptor||dodger).g.id,x:u.x,y:u.y-24,text:dodger?'산개 반격':'보호 반격',t:0,side:u.side});
     } else if (sk.drain && u.alive) {
       u.hp = min(u.maxHp, u.hp + dealt * sk.drain);
       if (dealt > 0) st.fx.push({ kind: 'drain', x: t.x, y: t.y, tx: u.x, ty: u.y, t: 0 });
@@ -2438,7 +2438,7 @@ const Battle = (() => {
             boss.skills[0].left+=0.85;
             boss.skills[1].left+=1.6;
             boss.openUntil=max(boss.openUntil||0,st.t+1.5);
-            st.fx.push({kind:'label',x:boss.x,y:boss.y-24,text:'연타 중단',t:0,side:boss.side});
+            st.fx.push({kind:'label',x:boss.x,y:boss.y-24,text:'연타 중단',tacticId:relief.g.id,t:0,side:boss.side});
           }
         }
         if(pressured || boss.raidRoles){
@@ -2452,7 +2452,7 @@ const Battle = (() => {
           boss.exposedUntil=st.t+2;
           boss.retarget=0;
         }
-        st.fx.push({kind:'label',x:u.x,y:u.y-22,text:'교대',t:0,side:u.side});
+        st.fx.push({kind:'label',x:u.x,y:u.y-22,text:'교대',tacticId:u.g.id,t:0,side:u.side});
       }
     }
     if(u.restUntil>st.t && (u.hp<u.maxHp*0.65 || u.strain || (boss.raidRoles && u.restUntil>st.t+1.4))) {
@@ -5336,7 +5336,7 @@ const Battle = (() => {
 
     const speedBtn = document.createElement('button');
     speedBtn.className = 'btn small';
-    const speeds = [1, 2, 4];
+    const speeds = [1, 2, 4, 0.5];
     let speedIdx = speedMemo;   // 고른 배속은 다음 전투·이어 보기에도 그대로 (화면만)
     const setSpeed = () => { speedBtn.textContent = `속도 ×${speeds[speedIdx]}`; };
     setSpeed();
@@ -5450,10 +5450,89 @@ const Battle = (() => {
     }
     // 소식 줄(궁극기·대장 쓰러짐·패주·배신)은 단추 줄 왼쪽에 (12-06): 범례와 현황판 사이에 따로 두면 첫 소식까지 30px 가 비어 있었다.
     // 단추 높이 안에서 두 줄까지라 소식이 생겨도 화면이 들썩이지 않는다
-    foot.append(...[ticker, speedBtn, symBtn, skip].filter(Boolean));
+    // 관전 시계만 바꾼다. 재생 중에도 전투는 항상 같은 DT 단위로 진행한다.
+    const watch=document.createElement('div');
+    watch.className='battle-watch';
+    const notice=document.createElement('div');
+    notice.className='watch-note';
+    const squads=document.createElement('div');
+    squads.className='watch-squads';
+    const badges=new Map();
+    const directives=typeof Game==='undefined'?{}:{...Game.fieldOrders,...Game.raidOrders};
+    for(const g of st.groups.filter(g=>!g.side && g.kind==='own' && !g.betray)){
+      const badge=document.createElement('span');
+      squads.append(badge);
+      badges.set(g,{badge,until:0});
+    }
+    watch.append(squads,notice);
+    const size=st.raidBoss?.raidSize;
+    const range=size===50?[60,90]:size?[45,60]:q.operation||q.campaign||q.final?[45,70]:
+      st.fronts||q.war||q.cat==='conflict'?[30,50]:[15,25];
+    const duration=report.battle?.t || 0;
+    const pace=duration>0?clamp(duration/clamp(duration*2.5,...range),0.12,1):0.45;
+    let paused=false, preview=3, slow=0, watchTime=0, noteUntil=0, noteRank=0, eventIndex=0;
+    const pause=document.createElement('button');
+    pause.className='btn small';
+    pause.textContent='일시정지';
+    pause.setAttribute('aria-pressed','false');
+    pause.addEventListener('click',()=>{
+      paused=!paused;
+      pause.textContent=paused?'재생':'일시정지';
+      pause.setAttribute('aria-pressed',String(paused));
+      stage.classList.toggle('paused',paused);
+      if(!paused)preview=0;
+    });
+    function highlight(text,rank,g) {
+      const b=badges.get(g);
+      if(b)b.until=watchTime+2;
+      if(noteUntil>watchTime && rank<=noteRank)return;
+      noteRank=rank;
+      noteUntil=watchTime+(rank===3?2.5:1.8);
+      notice.textContent=(b && rank<3?names[g.id]+' · ':'')+text;
+      if(rank===3 && speeds[speedIdx]===1)slow=1.4;
+    }
+    function watchTick(){
+      while(eventIndex<st.events.length){
+        const e=st.events[eventIndex++];
+        // 지원군 분대장의 전사 소식은 기존 소식 줄에만 둔다.
+        const captainDown=/대장이 쓰러/.test(e.text) && badges.has(st.groups[e.gid]);
+        if(captainDown || /전선 붕괴|격노|폭주|성벽 돌파|지휘 공백/.test(e.text))
+          highlight(newsText(e),3, captainDown?st.groups[e.gid]:null);
+      }
+      for(const f of st.fx){
+        if(f.t!==0 || f.tacticId==null)continue;
+        const g=st.groups[f.tacticId];
+        if(!badges.has(g))continue;
+        const text=f.kind==='guard'?'후열 피해 분담':f.text;
+        highlight(text,f.kind==='guard'||text==='교대'?1:2,g);
+      }
+    }
+    let lastOrderTick=-1;
+    function showOrders(){
+      for(const [g,b] of badges){
+        b.badge.classList.toggle('active',b.until>watchTime);
+        if(lastOrderTick===st.tick)continue;
+        const chief=g.captain,plan=chief?.tactics?.directive||'auto';
+        const lane=g.waiting?'예비':(['좌익','중앙','우익'][g.lane]||'');
+        const label=directives[plan]?.[0]||'자율 판단';
+        const ready=g.units.filter(u=>u.alive && !u.fled && !u.summon);
+        const following=ready.filter(u=>acceptedPlan(u)===plan).length;
+        const status=g.routed?'패주':!chief?.alive?'지휘 공백':preview>0||g.waiting||plan==='auto'?label:
+          label+' 수용 '+following+'/'+ready.length;
+        const text=[lane,names[g.id],status].filter(Boolean).join(' · ');
+        if(b.badge.textContent!==text)b.badge.textContent=text;
+      }
+      lastOrderTick=st.tick;
+      if(watchTime>=noteUntil){
+        const text=preview>0?'초기 배치 · '+Math.ceil(preview)+'초 후 교전':paused?'일시정지':st.over?'전투 종료':'교전 중';
+        if(notice.textContent!==text)notice.textContent=text;
+      }
+    }
+    showOrders();
+    foot.append(...[ticker, pause, speedBtn, symBtn, skip].filter(Boolean));
     const frontBar=st.fronts && document.createElement('div');
     if (frontBar) frontBar.className='battle-fronts small';
-    wrap.append(...[head, stage, frontBar, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
+    wrap.append(...[head, stage, watch, frontBar, sym && casts, danger, srcNote, legend, roster, foot].filter(Boolean));
     let cutShown = 0, lastCut = -1e9;
     // long: 1배속 (주인 11-28 「1배속만 길게」) — 2·4배속은 짧게 (.short)
     const showCutin = (c, long) => {
@@ -5498,27 +5577,34 @@ const Battle = (() => {
     };
     let last = performance.now(), acc = 0, rosterTick = 0;
     const loop = (now) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = paused?0:clamp((now-last)/1000,0,0.1);
       last = now;
+      watchTime+=dt;
+      const speed=speeds[speedIdx];
+      preview=Math.max(0,preview-dt*speed);
+      slow=Math.max(0,slow-dt);
+      const rate=st.over?speed:preview>0?0:speed*pace*(slow>0 && speed===1?0.45:1);
       // 큰 타격 순간에는 잠깐 멈춘다 (타격감)
       // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다. 기호 보기에는 멈춤이 없다 (빠르기만 다르다)
       if (symOn) view.stop = 0;
       if (view.stop > 0) view.stop = Math.max(0, view.stop - dt);
-      else { acc += dt * speeds[speedIdx] * 1.3; view.clock += dt * Math.min(2, speeds[speedIdx]) * 1.3; view.idleClock = (view.idleClock || 0) + dt; }
+      else { acc += dt * rate; view.clock += dt * Math.min(2, rate); view.idleClock = (view.idleClock || 0) + dt; }
       view.speedK = speeds[speedIdx];
       while (acc >= DT) {
         acc -= DT;
         step(st);
+        watchTick();
         turnWatch.after();   // Q78: 결과 보고서의 전환점 한 줄 (읽기만)
-        if (sym) sym.tick(view.clock,speeds[speedIdx]);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
+        if (sym) sym.tick(view.clock,rate);   // 기호 보기의 자취·스킬 사용은 틱마다 모은다 (그림 보기 중에도: 바꿔 보면 바로 이어지게)
         st.fx.forEach((f) => { f.t += DT; });
         st.fx = st.fx.filter((f) => f.t < (f.kind === 'label' ? 1.2 : 0.7));
         ingest(view, st);
       }
+      showOrders();
       updateView(view, dt);
       // 그림 보기에서는 간부의 첫 특기를 컷인으로 표시한다.
       // 1배속은 1.3초 간격·길게, 2·4배속은 0.7초 간격·짧게
-      const longCut = speeds[speedIdx] === 1, cutGap = longCut ? 1300 : 700;
+      const longCut = speeds[speedIdx] <= 1, cutGap = longCut ? 1300 : 700;
       const closing = st.over && st.t - st.endT > END_HOLD;
       while (st.cutins.length > cutShown) {
         const c = st.cutins[cutShown++];
@@ -5586,7 +5672,7 @@ const Battle = (() => {
           }));
         }
       }
-      if (closing && (symOn || now - lastCut >= CUT_MIN_MS)) return finish(true);
+      if (!paused && closing && (symOn || now - lastCut >= CUT_MIN_MS)) return finish(true);
       raf = requestAnimationFrame(loop);
     };
     const start = () => {

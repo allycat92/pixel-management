@@ -20,18 +20,67 @@ function start(mode = 'battle', seed = 71, annual = true) {
 }
 
 const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).map(m => m.id) }];
+// Four playable seasons, one annual settlement and one birthday.
+{
+  const {G,s,co}=start();
+  const m=G.availableMembers(co)[0], age=G.ageOf(m);
+  let payroll=0;
+  const pay=G.weeklyPayday.bind(G);
+  G.weeklyPayday=()=>{payroll++;return pay()};
+  m.fatigue=80;
+  assert.equal(G.restTurns(m),1);
+  const annualRest=G.dailyRest(m);
+  const march=G.marchFatigue(2,{war:true});
+  const rests=[];
+  for(let i=0;i<4;i++){
+    assert.equal(G.seasonIndex(),i);
+    assert.equal(G.turnsLeft(G.tripDate(3)),3);
+    assert.equal(G.turnsLeft({returnDay:2}),4-i);
+    assert.equal(G.tripDate(2).returnDay,i>=2?2:1);
+    assert.equal(G.marchFatigue(0,{cat:'monster',type:'hunt'}),5);
+    const cost=G.marchFatigue(2,{war:true});
+    if(i===2)assert.ok(cost<march);
+    if(i===3)assert.ok(cost>march);
+    const before=m.fatigue;
+    G.nextDay();
+    rests.push(before-m.fatigue);
+    assert.equal(payroll,i===3?1:0);
+    assert.equal(s.day,i===3?2:1);
+    assert.equal(G.ageOf(m),age+(i===3?1:0));
+  }
+  assert.ok(rests[0]>rests[1]);
+  assert.ok(Math.abs(rests.reduce((a,b)=>a+b,0)-annualRest)<1e-8);
+  assert.equal(G.seasonIndex(),0);
+}
+// A winter crossing survives save/load and only resolves on the scheduled turn.
+{
+  const {G,s,co}=start();
+  s.season=3;
+  const card=G.makeContract({type:'siege',province:'frost',issuer:'crown',target:'north',level:3,days:4});
+  card.campaign={id:s.nextId++,side:'defense',slots:1};
+  s.contracts.unshift(card);
+  assert.ok(G.dispatch(card.id,units(G,co)));
+  assert.equal(G.turnsLeft(s.missions[0]),2);
+  G.nextDay();
+  assert.ok(G.save() && G.load());
+  assert.equal(G.turnsLeft(G.state.missions[0]),1);
+  G.nextDay();
+  assert.equal(G.state.missions.length,0);
+  assert.equal(G.state.day,2);
+  assert.equal(G.seasonIndex(),1);
+}
 // Faction offers, promotion, roster-wide limits and same-company friction.
 {
   const {G,s}=start();
   s.factions.crown.standing=70;
-  G.nextDay();
+  for(let i=0;i<4;i++)G.nextDay();
   const first=s.recruits.find(m=>m.elite==='crown');
   assert.ok(first && G.classTier(first)===1);
   s.factions.crown.standing=100;
   const gold=s.gold;
   G.hire(first.id);
   assert.equal(s.gold,gold);
-  G.nextDay();
+  for(let i=0;i<4;i++)G.nextDay();
   const second=s.recruits.find(m=>m.elite==='crown');
   assert.ok(second && G.classTier(second)===2 && second.id!==first.id);
   s.factions.crown.standing=0;
@@ -121,7 +170,7 @@ const units = (G, co) => [{ companyId: co.id, memberIds: G.availableMembers(co).
   assert.ok(G.dispatch(card.id,units(G,co)));
   assert.equal(G.rel(a,b),0);
   for(const m of [a,b,c])s.factions[m.elite].standing=70;
-  G.nextDay();
+  for(let i=0;i<4;i++)G.nextDay();
   assert.equal(G.rel(a,b),-10);
   assert.equal(G.rel(c,b),-10);
   assert.equal(G.rel(d,a),0);
@@ -633,7 +682,8 @@ for (const mode of ['battle', 'roll']) {
       assert.ok(pick('assault').operation.cleared.includes(stage));
     }
   }
-  assert.equal(G.state.day, 4);
+  assert.equal(G.state.day, 1);
+  assert.equal(G.seasonIndex(),3);
   assert.equal(options().length, 0);
 }
 {

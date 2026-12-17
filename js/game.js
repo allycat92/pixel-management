@@ -66,7 +66,7 @@ const Game = {
   newGame(mode) {
     this.state = {
       version: SAVE_VERSION,
-      ...(this.yearTurns ? { yearRules: 1 } : {}),
+      ...(this.yearTurns ? { yearRules: 1, season: 0 } : {}),
       world: 2, // 대륙 에르덴 (js/worlds/v2.js). 불러오기(load)가 옛 대륙(세계 1)의 저장을 가려낸다
       squadRule: 1, // 3~4인 용병단 규칙으로 만든 저장 (normalizeCompanies 참고)
       company5: 1,  // 5인 용병대(대장 1 + 부관 1 + 대원 3) 규칙으로 만든 저장 (normalizeCompanies 참고)
@@ -349,6 +349,7 @@ const Game = {
       }
       this.openRivalYear();
     }
+    if (this.yearTurns && (!Number.isInteger(st.season) || st.season < 0 || st.season > 3)) st.season = 0;
     if (this.yearTurns && !st.yearRules) {
       // 이미 출격한 의뢰는 고정한 편성과 결과 규칙을 보존한다.
       st.yearRules = 1;
@@ -404,7 +405,7 @@ const Game = {
     let spec = null;
     const back = [];
     try {
-      const march = this.marchFatigue(Math.max(0, (mission.returnDay || 0) - (mission.startDay || 0)));
+      const march = mission.marchCost ?? this.marchFatigue(Math.max(0, (mission.returnDay || 0) - (mission.startDay || 0)));
       this.unitParts(mission.units || []).allMembers.forEach((m) => {
         if (typeof m.fatigue !== 'number') return;
         back.push([m, m.fatigue]);
@@ -466,6 +467,7 @@ const Game = {
       if (!obj(c)) return 'contract';
       if (!Array.isArray(mi.units) || !mi.units.every((u) => obj(u) && (u.memberIds == null || Array.isArray(u.memberIds)))) return 'units';
       if (mi.returnDay !== null && !isFinite(Number(mi.returnDay))) return 'day';
+      if ([mi.startSeason,mi.returnSeason].some(v=>v!=null && (!Number.isInteger(v)||v<0||v>3))) return 'day';
       // 검수 뒤: 영지(province)도 본다 — 영지·종류가 상한 출격은 편성 다시 만들기도 못 하고, 귀환 날 판정이 읽다가 터져 하루가 넘어가지 않았다 (fd05131 에서 확인. q115b 9번 사례)
       if (!FACTIONS[c.issuer] || (c.target != null && !FACTIONS[c.target]) || !QUEST_TYPES[c.type] || !PROVINCES[c.province]) return 'contract';
       return null;
@@ -824,7 +826,7 @@ const Game = {
   // 출정 피로 10 + 7×일, 새 규칙 판은 의무실 −march×단계 (옛 표 그대로)
   // (P1.5) 의무관 −4/−8/−12% 를 의무실 몫에 더한다 — 합 상한 staff.limits.march (0.5). s.staff 가 있는 판만
   marchFatigue(days, c) {
-    const f = this.yearTurns && c && this.monsterBoardCard(c) && !c.operation ? 5 : 10 + days * 7;
+    const f = this.yearTurns && c && this.monsterBoardCard(c) && !c.operation ? 5 : 10 + days * 7 + (this.yearTurns && days && c ? this.seasons[this.seasonIndex()].march : 0);
     let k = this.facT().infirmary.march * this.state.facilities.infirmary;
     if (this.state.staff) k = Math.min(SCOUT_RULES.staff.limits.march, k + this.staffFx('medic', 'march'));
     return k ? Math.round(f * (1 - k)) : f;
@@ -2323,13 +2325,72 @@ const Game = {
   // Q115: 하루 넘기기. 하루 일(dayRun)을 다 마친 뒤에만 저장한다 — 도중의 다시 그리기(emit → 보고 창)가 부르는 저장은 dayBusy 로 미룬다.
   // 브라우저(tabGuard)에서 도중에 오류가 나면 저장하지 않고(마지막 저장 그대로) dayBroken 을 켜 더는 날을 넘기지도 저장하지도 않는다 — 알림은 onDayError (js/ui.js, 새로고침).
   // 시뮬레이터·봇은 예전 그대로 (오류는 던진다)
+  // day는 연간 장부·나이·세계 사건의 기준이다.
+  seasons: [
+    {name:'봄', hint:'휴식 회복 증가', march:0},
+    {name:'여름', hint:'휴식 회복 감소', march:0},
+    {name:'가을', hint:'장기 출격 피로 −2', march:-2},
+    {name:'겨울', hint:'장기 출격 피로 +2 · 다음 턴 연간 정산', march:2}
+  ],
+  seasonIndex() { return this.yearTurns ? this.state.season ?? 0 : 0; },
+  tripDate(turns) {
+    const n=this.seasonIndex()+turns;
+    return this.yearTurns ? {returnDay:this.state.day+Math.floor(n/4), returnSeason:n%4} : {returnDay:this.state.day+turns};
+  },
+  turnsLeft(mi) {
+    const years=mi.returnDay-this.state.day;
+    // 기존 출격은 기록된 귀환 연도의 봄에 도착한다.
+    return Math.max(0,this.yearTurns ? years*4+(mi.returnSeason??0)-this.seasonIndex() : years);
+  },
+  payWait() { return this.yearTurns ? (4-this.seasonIndex())+'계절' : this.daysToPayday()+'일'; },
+  tripTime(n) { return n+(this.yearTurns?'계절':'일'); },
+  returnDate(mi) {
+    return this.yearTurns ? mi.returnDay+'년 '+this.seasons[mi.returnSeason??0].name : mi.returnDay+'일차';
+  },
+  resolveReturns() {
+    const s=this.state, due=s.missions.filter(mi=>this.turnsLeft(mi)===0);
+    s.missions=s.missions.filter(mi=>this.turnsLeft(mi)>0);
+    for(const mi of due) this.resolveMission(mi);
+  },
+  restAmount(m,season) {
+    const rest=this.dailyRest(m);
+    if(season==null)return rest;
+    // 봄 5, 여름 3, 가을·겨울 4씩 누적량을 나눠 연간 회복량을 보존한다.
+    const weights=[0,5,8,12,16];
+    const end=season===3?rest:Math.round(rest*weights[season+1]/16);
+    return end-Math.round(rest*weights[season]/16);
+  },
+  restMember(m,season) {
+    if(m.status!=='quest')m.fatigue=Math.max(0,m.fatigue-this.restAmount(m,season));
+  },
+  restTurns(m) {
+    if(!this.yearTurns)return Math.max(0,this.restBackDay(m)-this.state.day);
+    if(!(this.dailyRest(m)>0))return 0;
+    let left=m.fatigue,n=0;
+    while(left>=80 && n<100){
+      left-=this.restAmount(m,(this.seasonIndex()+n)%4);
+      n++;
+    }
+    return n;
+  },
+  advanceTurn() {
+    const s=this.state;
+    if(s.over)return false;
+    if(!this.yearTurns)return this.dayRun();
+    const season=this.seasonIndex();
+    if(season===3)return this.dayRun(true);
+    s.season=season+1;
+    this.resolveReturns();
+    for(const m of s.mercs)this.restMember(m,season);
+    return true;
+  },
   nextDay() {
-    if (!this.tabGuard) { if (this.dayRun()) { this.save(); this.emit(); } return; }
+    if (!this.tabGuard) { if (this.advanceTurn()) { this.save(); this.emit(); } return; }
     if (this.dayBroken) return;
     let done;
     const from = this.state && this.state.day;
     this.dayBusy = true;
-    try { done = this.dayRun(); } catch (e) {
+    try { done = this.advanceTurn(); } catch (e) {
       this.dayBroken = { day: from, err: String((e && e.message) || e) };
       if (typeof console !== 'undefined') console.error('[Q115 하루 넘기기]', e);
       if (typeof this.onDayError === 'function') { try { this.onDayError(); } catch (e2) { /* 알림을 못 띄워도 저장은 막혀 있다 */ } }
@@ -2369,20 +2430,19 @@ const Game = {
   },
 
   // 하루 일 (예전 nextDay 의 몸통). 이미 끝난 게임이면 false
-  dayRun() {
+  dayRun(fromWinter = false) {
     const s = this.state;
     if (s.over) return false;
     const prevRank = this.rankIndex();
     const before = this.yearTurns ? s.ledger.world : null;
     if (s.rivalry?.offer) this.settleRival(s.contracts.find(c => c.id === s.rivalry.offer.id), false);
     this.teachHeirs();
+    if(this.yearTurns)s.season=0;
     s.day++;
     if (s.scoutRule) this.scoutDaily();   // 스카우팅 판: 돌아온 스카우트·지원자 기한 (난수 없음)
 
     // 의뢰 귀환
-    const due = s.missions.filter((mi) => mi.returnDay <= s.day);
-    s.missions = s.missions.filter((mi) => mi.returnDay > s.day);
-    due.forEach((mi) => this.resolveMission(mi));
+    this.resolveReturns();
 
     // 세계 진행 (전쟁 압박, 전역 결판)
     this.worldDaily();
@@ -2394,10 +2454,8 @@ const Game = {
     const FT = this.facT(), FD = FT.dorm, FI = FT.infirmary, trainLv = s.facilities.training;
     const medic = s.staff ? this.staffFx('medic', 'heal') : 0;   // (P1.5) 의무관: 의무실 항 안에 +0.15/+0.30/+0.45 (곱하지 않음, s.staff 판만)
     const heal = (1 + s.facilities.infirmary * FI.heal + medic) * (this.perk('church') ? 1.5 : 1) * this.lmHealMul();   // 명소 (곡창·달빛 샘: 본거지·지부가 가까우면)
-    let homeRest = s.facilities.infirmary * FI.rest;   // 새 규칙 판: 의무실 피로 회복 +2×단계 (여관과 더함, 다친 단원도)
     let calm = FD.calmAt != null && s.facilities.dorm >= FD.calmAt;   // 새 규칙 판: 여관 3단계부터 「7일 넘게 쉬면 사기 −2」 없음
     if (s.staff) {   // (P2) 관리인: 집 피로 회복 +2/+4/+6 (다친 단원도), 숙련부터 「7일 넘게 쉬어도 사기 −2」 없음 (s.staff 판만 — 끈 판 식은 그대로)
-      homeRest += this.staffFx('keeper', 'rest');
       if (this.staffFx('keeper', 'calm')) calm = true;
     }
     const rehab = FI.rehabAt != null && s.facilities.infirmary >= FI.rehabAt && trainLv > 0;   // 새 규칙 판: 의무실 3단계부터 다친 단원도 훈련
@@ -2405,7 +2463,7 @@ const Game = {
     const ceil = FT.training.share && trainLv > 0 ? this.trainCeiling() : null;
     s.mercs.forEach((m) => {
       const idleDays = s.day - (m.lastQuest ?? s.day);
-      if (m.status !== 'quest') m.fatigue = Math.max(0, m.fatigue - ((m.status === 'injured' ? 10 : 15 + s.facilities.dorm * FD.rest) + homeRest) * (this.hasFx(m) ? this.traitFx(m, 'rest') : 1));
+      this.restMember(m,fromWinter?3:null);
       if (m.status !== 'quest' && idleDays > 7 && !calm && (!this.isCaptain(m) || this.company(m.companyId))) this.changeMorale(m, -2);
       else if (m.morale > 80) this.changeMorale(m, -2);
       else if (m.morale > 70) this.changeMorale(m, -1);
@@ -2704,7 +2762,7 @@ const Game = {
       this.nextDay();
       n++;
       if (this.dayBroken) break;   // Q115: 하루가 도중에 멈췄다 (저장하지 않음)
-      if (s.over || s.pendingReports.length || s.reportSlot || s.day % 7 === 1) break;
+      if (s.over || s.pendingReports.length || s.reportSlot || (this.yearTurns ? s.season===0 : s.day % 7 === 1)) break;
       if ([...specials()].some((id) => !seen.has(id))) break;
     }
     return n;

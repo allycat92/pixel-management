@@ -57,7 +57,7 @@
             el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${c.cohesion}%` })),
             el('span', { class: 'small', text: Math.round(c.cohesion) }))),   // Q99: 표시만 반올림
         el('div', { class: 'company-status' },
-          mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일 후 귀환` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
+          mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${Game.tripTime(Game.turnsLeft(mi))} 후 귀환` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           mi ? el('div', { class: 'small muted', text: mi.contract.title }) : null)),
       ms.length ? aideSlotLine(c, aide, units) : null,
       el('div', { class: 'members' }, ms.length ? ms.map((m) => memberRow(m, c, tasks.get(m).needs)) : el('div', { class: 'pad' },
@@ -170,7 +170,7 @@
             el('div', { class: 'bar thin' }, el('div', { class: `bar-fill ${c.loyalty < 30 ? 'f-worst' : 'f-loyal'}`, style: `width:${c.loyalty}%` })),
             el('span', { class: 'small', text: c.loyalty }))),
         el('div', { class: 'company-status' },
-          market ? null : mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${mi.returnDay - s.day}일` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
+          market ? null : mi ? el('span', { class: 'tag tag-quest', text: `출격 중 · ${Game.tripTime(Game.turnsLeft(mi))}` }) : el('span', { class: 'tag tag-idle', text: '대기' }),
           market ? null : el('div', { class: `small ${left <= 7 ? 'bad' : 'muted'}`, text: left > 0 ? `계약 ${left}일 남음` : '계약 만료' }))),
       el('div', { class: 'small muted pad', text: `보상 몫 ${c.share}% · 주간 유지비 ${goldNum(c.upkeep)}${market ? ` · 계약금 ${goldNum(c.signFee)}` : ''} · 전적 ${c.wins}승 ${c.losses}패` }),
       // COST: 유지비를 실제로 낼 정산일 (계약한 날 뒤 ~ 만료일, 4주 계약이면 4번 — Game.upkeepDays). 만료 뒤 출격 중이면 임무만 마치고 떠난다
@@ -225,7 +225,7 @@
     const s = Game.state, due = Game.paydayTotal() + c.upkeep, left = s.gold - c.signFee, poor = s.gold < c.signFee, short = !poor && left < due;
     const id = `ext-pay-${c.id}`, label = [icon('coin'), ` ${goldNum(c.signFee)} 4주 계약`];
     const line = el('div', { class: `small ${short ? 'bad' : 'muted'}`, id: `${id}-line`, text: poor ? `계약금 ${goldNum(c.signFee)}금 — 보유 ${goldNum(s.gold)}금으로는 모자랍니다`
-      : `계약하면 다음 정산(${Game.daysToPayday()}일 뒤) 전체 청구액 ${goldNum(due)}금 / 계약 뒤 금고 ${goldNum(left)}금 (지금 기준)` });   // L22: 청구액 (위 companyBudget 과 같은 말)
+      : `계약하면 다음 정산(${Game.payWait()} 뒤) 전체 청구액 ${goldNum(due)}금 / 계약 뒤 금고 ${goldNum(left)}금 (지금 기준)` });   // L22: 청구액 (위 companyBudget 과 같은 말)
     let armed = false, armedAt = 0, note = null;
     const disarm = () => { armed = false; b.replaceChildren(...label); b.classList.remove('danger'); if (note) { note.remove(); note = null; } };
     const b = el('button', { class: 'btn primary small guard', type: 'button', 'aria-describedby': `${id}-line`, disabled: poor ? 'disabled' : null, onclick: () => {
@@ -653,9 +653,9 @@
     const steps = [['recon', '정찰'], ['supplies', '보급 차단'], ['reserves', '증원 저지'], ...Object.entries(works).map(([k,v]) => [k,v[0]]), ['assault', '결전']];
     const note = {
       recon: '즉시 귀환 · 정찰에 성공하면 결전과 선택 작전이 열립니다. 실패하면 공략을 중단합니다.',
-      supplies: '선택 · 1년 · 성공 시 결전의 적 체력 −45%. 실패하면 다시 시도할 수 없습니다.',
-      reserves: '선택 · 1년 · 성공 시 결전의 적 부대마다 일반 병사 1명 감소. 실패하면 다시 시도할 수 없습니다.',
-      assault: '1년 · 지금 결전에 나서면 남은 작전을 포기합니다. 준비가 부족하면 큰 전력 우위가 필요합니다.'
+      supplies: '선택 · 1계절 · 성공 시 결전의 적 체력 −45%. 실패하면 다시 시도할 수 없습니다.',
+      reserves: '선택 · 1계절 · 성공 시 결전의 적 부대마다 일반 병사 1명 감소. 실패하면 다시 시도할 수 없습니다.',
+      assault: '1계절 · 지금 결전에 나서면 남은 작전을 포기합니다. 준비가 부족하면 큰 전력 우위가 필요합니다.'
     };
     return el('div', { class: 'operation-brief small' },
       guidance ? el('div', {class:'warn', text:guidance}) : null,
@@ -664,7 +664,7 @@
         return el('span', { class: 'chip ' + (done ? 'good' : used ? 'bad' : stage === k ? 'warn' : 'muted'),
           text: (done ? '✓ ' : used ? '실패 · ' : stage === k ? '▶ ' : '') + label });
       })),
-      el('div', { text: note[stage] || '선택 · 1년 · 성공 시 결전에서 ' + Game.siegeWorks(c)[stage][1] + '. 실패 시 재시도 불가.' }),
+      el('div', { text: note[stage] || '선택 · 1계절 · 성공 시 결전에서 ' + Game.siegeWorks(c)[stage][1] + '. 실패 시 재시도 불가.' }),
       ground && stage !== 'recon' ? el('div', { text: '결전 지형 · ' + Game.groundBrief({ ...c, operation: { ...c.operation, stage: 'assault' } }) }) : null,
       stage === 'assault' ? el('div', { class: 'good', text: '적 약화 · ' + [
         cleared.includes('supplies') && '체력 −45%', cleared.includes('reserves') && '부대당 일반 병사 −1'
@@ -725,7 +725,7 @@
         !Game.battleMode() && manualOnly ? el('div', { class: 'small warn', text: EXHAUSTED_DISPATCH }) : null,
         // D47: 「권장 n명」 풀이 「?」 — 「?」 가 「·」 대신 두 토막을 가르고, 칸이 좁으면 「권장 n명 ?」 뒤에서 접는다 (css .size-line)
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
-          el('span', { text: Game.instantContract(c) ? '0년 · 즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.yearDuration(c, c.days)}년` })),
+          el('span', { text: Game.instantContract(c) ? '즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.tripTime(Game.yearDuration(c, c.days))}` })),
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
@@ -780,7 +780,7 @@
     const then = later.map((h) => {
       const sp = Game.capTrialSpec(h.key), n = nm(h.key), t = sp.ch.title, at = h.at === h.ret ? '그날' : `${h.at}일째에`;
       // Q67: 넓힘이 무엇을 바꾸는지 (지역·종류 제한만 — 마지막 시험의 ★ 기준은 그대로, capTrialFits)
-      const head = `${days}일 뒤(${h.ret}일째 예정) 돌아오면 ${n}의 ${sp.last ? '마지막 시험' : '시험'} 「${t}」${josa(t, '이', '가')} ${at} 넓혀져(지역·종류 제한이 풀림${sp.last ? ', ★ 기준은 그대로' : ''}) 이 의뢰도 셉니다`;
+      const head = `${Game.tripTime(days)} 뒤(${Game.returnDate(Game.tripDate(days))} 예정) 돌아오면 ${n}의 ${sp.last ? '마지막 시험' : '시험'} 「${t}」${josa(t, '이', '가')} ${at} 넓혀져(지역·종류 제한이 풀림${sp.last ? ', ★ 기준은 그대로' : ''}) 이 의뢰도 셉니다`;
       return sp.last ? `${head} — ${sp.noDown ? '이기고 한 명도 쓰러지지 않으면' : '이기면'} ${trialFinalWin(h.key, sp, true)}, ${sp.noDown ? '지거나 쓰러지면' : '지면'} 마지막 시험 실패 1번 — 다시 도전할 수 있습니다`   // L10 T3
         : `${head} (이길 때만)`;
     });
@@ -789,7 +789,7 @@
   // Q96: 파견 창의 실제 소요 — 카드의 「기본 소요」에 편성·세력 혜택·1일 하한을 더한 값과 귀환 날짜 (js/contract.js dispatch returnDay = day + contractDays)
   function tripText(c, us) {
     const d = Game.contractDays(c, us);
-    return d ? `총 소요 ${d}년 · ${Game.state.day + d}년차 귀환 예정` : '0년 · 즉시 귀환';
+    return d ? `총 소요 ${Game.tripTime(d)} · ${Game.returnDate(Game.tripDate(d))} 귀환 예정 · 피로 +${Game.marchFatigue(d,c)}` : '즉시 귀환';
   }
   // 파견 창: 이 출격이 셀 영입 시험 (소요 days 일 — 고른 용병단의 Game.contractDays, 아직 없으면 카드의 c.days)
   // Q79: 시험 중인 대장마다 셈에 드는지 — 넓힌 시험 1(relaxOnly, 게시판 칩에서는 뺌)도 여기서는 「셈」으로 보인다. 안 들면 「셈 안 됨」과 짧은 까닭 (trialMissWhy)
@@ -846,7 +846,7 @@
   function waitHint() {
     const s = Game.state, own = Game.ownCompanies();
     // 모두 나가 있을 때와, 집에 있는 용병단이 있지만 보낼 단원이 없을 때(모두 부상·빈 용병단)를 가른다 (넘기기는 둘 다 귀환·회복에서 멈춘다)
-    const lines = [Game.yearTurns ? '지금 출격할 수 있는 단원이 없습니다. 다음 해에 복귀와 회복을 확인하세요.' : Game.waitingForOwnReturn() ? '직속 용병단은 모두 출격 중입니다. 외부 용병단을 보내지 않으려면 위의 「직속 귀환까지 ▶▶」를 누르세요.'
+    const lines = [Game.yearTurns ? '지금 출격할 수 있는 단원이 없습니다. 다음 계절에 복귀와 회복을 확인하세요.' : Game.waitingForOwnReturn() ? '직속 용병단은 모두 출격 중입니다. 외부 용병단을 보내지 않으려면 위의 「직속 귀환까지 ▶▶」를 누르세요.'
       : Game.allAway() ? '모든 용병단이 의뢰에 나가 있습니다. 위의 「귀환까지 ▶▶」로 귀환하는 날까지 넘길 수 있습니다.'
       : '지금 보낼 수 있는 용병단이 없습니다 (의뢰에 나갔거나, 남은 용병단에 나갈 수 있는 단원이 없습니다). 위의 「귀환까지 ▶▶」로 귀환하거나 단원이 회복하는 날까지 넘길 수 있습니다.'];
     if (own.length === 1) {
@@ -915,18 +915,17 @@
   // 소문 난 곳 지부(소문 판, 지금 세울 수 있고 금화가 있음 — 대장 이름은 적지 않는다) · 숙련병 스카우트(스카우팅 판). 결과·승산은 적지 않는다
   function idleBox() {
     const s = Game.state, g = goldNum;
-    const soon = Math.min(...s.missions.map((mi) => mi.returnDay));
-    const names = [...new Set(s.missions.filter((mi) => mi.returnDay === soon).flatMap((mi) => mi.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
+    const soon = Math.min(...s.missions.map((mi) => Game.turnsLeft(mi)));
+    const names = [...new Set(s.missions.filter((mi) => Game.turnsLeft(mi) === soon).flatMap((mi) => mi.units.map((u) => { const co = Game.company(u.companyId); return co ? `「${co.name}」` : null; })).filter(Boolean))];
     const home = s.mercs.filter((m) => m.status !== 'quest'), idle = home.filter((m) => m.status === 'idle'), hurt = home.filter((m) => m.status === 'injured');
     const spares = idle.filter((m) => m.companyId == null), spare = spares.length;
     // 검수 W1: 예비 인원 가운데 지금 들어갈 빈 자리(대기 중인 직속 용병단의 대장·부관·대원 칸 — 배속 창과 같은 잣대)가 있는 사람이 있을 때만 「배속해야 출격」
     const seat = spares.some((m) => Game.ownCompanies().some((c) => !c.missionId && !Game.slotProblem(m, c)));
     const ret = el('div', { class: 'idle-ret' },
-      el('b', { text: `${Math.max(0, soon - s.day)}일 뒤 귀환: ` }), names.join('·') || '—',
+      el('b', { text: `${Game.tripTime(soon)} 뒤 귀환: ` }), names.join('·') || '—',
       el('span', { class: 'muted', text: ` · 길드에 남은 단원 대기 ${idle.length}명${hurt.length ? ` · 부상 ${hurt.length}명` : ''}${spare ? ` (예비 ${spare}명 — ${seat ? '배속해야 출격' : '지금 들어갈 빈 자리 없음'})` : ''}` }));
     const payNow = Game.paydayForecast(undefined, s.gold);
-    const dp = Game.daysToPayday();
-    const pay = el('div', { class: `small ${payNow.after < 0 ? 'bad' : 'muted'}`, text: payNow.after < 0 ? `다음 정산(${dp}일 뒤) 뒤 금고 적자 ${g(-payNow.after)}금 (지금 기준)` : `다음 정산(${dp}일 뒤) 뒤 금화 ${g(payNow.after)}금 (지금 기준)` });
+    const pay = el('div', { class: `small ${payNow.after < 0 ? 'bad' : 'muted'}`, text: payNow.after < 0 ? `다음 정산(${Game.payWait()} 뒤) 뒤 금고 적자 ${g(-payNow.after)}금 (지금 기준)` : `다음 정산(${Game.payWait()} 뒤) 뒤 금화 ${g(payNow.after)}금 (지금 기준)` });
     return el('div', { class: 'idle-box', role: 'region', 'aria-label': '출격 중 할 수 있는 일' }, ret,
       el('div', { class: 'idle-head' }, el('b', { text: '출격 중 할 수 있는 일' })),
       idleActs(payNow), pay);
@@ -1037,7 +1036,7 @@
     const qBtn = (k, label, n) => el('button', { class: `btn small${quick[k] ? ' primary' : ''}`, type: 'button', 'aria-pressed': String(quick[k]), 'data-fkey': `quick-${k}`,
       onclick: () => { quick[k] = !quick[k]; Game.emit(); } }, `${label} ${n}건`);
     if (s.contracts.length) root.append(el('div', { class: 'quick-filter row-inline', role: 'group', 'aria-label': '의뢰 빠르게 거르기' },
-      qBtn('short', '즉시·1년 의뢰', base.filter(isShort).length), qBtn('go', '지금 인원으로 갈 수 있는 것', base.filter(isGo).length),
+      qBtn('short', '즉시·1계절 의뢰', base.filter(isShort).length), qBtn('go', '지금 인원으로 갈 수 있는 것', base.filter(isGo).length),
       quick.go ? el('span', { class: 'small muted', text: '보낼 용병단이 있는 의뢰만 — 권장 인원은 따지지 않습니다' }) : null,
       quick.short ? el('span', { class: 'small muted', text: '카드의 기본 소요 기준 — 실제 날 수는 편성에 따라 달라질 수 있습니다' }) : null));
     const groups = [
@@ -1085,7 +1084,7 @@
       root.append(el('div', { class: 'list' }, missions.map((mi) => el('div', { class: 'row' },
         mi.units.map((u) => { const co = Game.company(u.companyId); return co ? companyFlag(co) : null; }),
         el('div', { class: 'grow' }, el('div', { text: mi.contract.title }), el('div', { class: 'small muted', text: PROVINCES[mi.contract.province].name })),
-        el('span', { class: 'tag tag-quest', text: `${mi.returnDay - s.day}일 후 귀환` })))));
+        el('span', { class: 'tag tag-quest', text: `${Game.tripTime(Game.turnsLeft(mi))} 후 귀환` })))));
     }
   };
 
@@ -1168,11 +1167,11 @@
     });
     // Q97-4: 회복까지 남은 날이 같은 탈진 단원이 둘 이상이면 한 줄로 묶고 이름은 그 아래 짧게 (「5명 탈진 · 1일 쉬면 모두 회복」 / 「에단·리코·…」). 하나뿐이면 예전 꼴
     const groups = new Map();
-    avail.filter((m) => !auto.includes(m)).forEach((m) => { const d = Game.restBackDay(m), k = d && d > s.day ? d - s.day : 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); });
+    avail.filter((m) => !auto.includes(m)).forEach((m) => { const k = Game.restTurns(m); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); });
     const tiredLines = [];
     groups.forEach((ms, k) => {
-      if (ms.length < 2) { out.push(`${ms[0].name} 탈진${k ? ` — ${k}일 쉬면 풀림` : ''}`); return; }
-      tiredLines.push({ head: `${ms.length}명 탈진${k ? ` · ${k}일 쉬면 모두 회복` : ''}`, names: ms.map((m) => m.name).join('·') });
+      if (ms.length < 2) { out.push(`${ms[0].name} 탈진${k ? ` — ${Game.tripTime(k)} 쉬면 풀림` : ''}`); return; }
+      tiredLines.push({ head: `${ms.length}명 탈진${k ? ` · ${Game.tripTime(k)} 쉬면 모두 회복` : ''}`, names: ms.map((m) => m.name).join('·') });
     });
     return { text, cls: n && !a ? 'warn' : 'muted', tired: a < n, why: out.length ? `빠진 단원: ${out.join(' · ')}` : '', tiredLines };
   }
@@ -1210,9 +1209,9 @@
     const slotLine = (us) => (us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'} slot-line`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null);
     // UIB2 (Q123 #3): 최종 결전 — 아직 출격 중인 직속 용병단과 귀환 예정일 (출격할 때 정해진 mission.returnDay, 위 막대 「n일 뒤 귀환」과 같은 값). 기다리라는 권유는 적지 않는다
     const ownOutLine = () => {
-      const out = Game.ownCompanies().filter((co) => co.missionId).map((co) => { const mi = s.missions.find((x) => x.id === co.missionId); return mi ? { name: co.name, day: mi.returnDay } : null; })
+      const out = Game.ownCompanies().filter((co) => co.missionId).map((co) => { const mi = s.missions.find((x) => x.id === co.missionId); return mi ? { name: co.name, day: Game.turnsLeft(mi) } : null; })
         .filter(Boolean).sort((a, b) => a.day - b.day);
-      return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${o.day}일차`).join(' · ')} 귀환 예정` }) : null;
+      return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${Game.tripTime(o.day)} 후`).join(' · ')} 귀환 예정` }) : null;
     };
     const directives=new Map(), deployments=new Map();
     const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}), ...(deployments.has(id)?{deployment:deployments.get(id)}:{}) }))
@@ -2417,12 +2416,11 @@
     // 경쟁 → 스카우트(숙련) → 본거지·수소문 순, 같은 무리 안에서는 기한이 짧은 순 (목록 순서는 유지)
     const rank = (p) => (p.rival ? 0 : p.src === 'send' || p.src === 'hunt' ? 1 : 2);
     list.sort((a, b) => rank(a) - rank(b) || a.until - b.until);
-    const dp = Game.daysToPayday();
     root.append(el('div', { class: 'panel-head mt scout-head' },
       el('h2', { text: `접수대 — 스카우트 보고서 (${wk}주차)` }),
-      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${dp}일 뒤` })));
+      el('span', { class: `small ${full ? 'warn' : 'muted'}`, text: `침상 ${Game.bedsUsed()}/${Game.capacity()}${full ? ' (가득)' : ''} · ${Game.scoutRankLine()} · 새 지원자 ${Game.payWait()} 뒤` })));
     // Q96-9: 주간 목록 갱신과 각 후보의 기한을 한 줄로 잇는다 (띠 = 성장률 범위)
-    root.append(el('p', { class: 'small muted scout-week-note', text: `본거지 주간 목록은 다음 정산 때 갱신됩니다(${dp}일 뒤). 각 후보는 카드의 기한까지만 머뭅니다. 띠는 가능한 성장률 범위입니다.` }));
+    root.append(el('p', { class: 'small muted scout-week-note', text: `본거지 주간 목록은 다음 정산 때 갱신됩니다(${Game.payWait()} 뒤). 각 후보는 카드의 기한까지만 머뭅니다. 띠는 가능한 성장률 범위입니다.` }));
     if (full) root.append(el('p', { class: 'small warn scout-full', text: Game.bedsFullText() }));
     // (P2) ★ 특별 카드 (§4.6 ⑩ — 카드 순서 ★ 특별 → 경쟁 → 스태프 → 지원자): 갈림길 맞이하기 · 이번 주 영웅·소문 대장 소식 · 소문을 쫓는 중 한 줄
     const special = scoutSpecialBlock();
@@ -2441,7 +2439,7 @@
       root.append(el('p', { class: 'small muted scout-legend', text: `${q ? '「?」 = 아직 모르는 숨은 특성 · ' : ''}뒷조사는 정보를 사는 것입니다 — 성장률·숨은 특성이 드러나고, 호가는 실제 몸값으로 바뀌어 오를 수도 내릴 수도 있습니다.` }));
     }
     if (list.length || staff.length) root.append(el('div', { class: 'prospect-grid' }, rivals.map((p) => UI.h.prospectRow(p)), staff.map((c) => UI.h.staffRow(c)), rest.map((p) => UI.h.prospectRow(p))));
-    if (!list.length) root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${dp}일 뒤 정산 때 새 지원자가 찾아옵니다.` }));
+    if (!list.length) root.append(el('p', { class: 'empty', text: `이번 주 지원자를 모두 만났습니다. ${Game.payWait()} 뒤 정산 때 새 지원자가 찾아옵니다.` }));
     // 다시 수소문 (주 refresh.max 번)
     const rc = Game.scoutRefreshCost(), rl = Game.scoutRefreshLeft();
     root.append(el('div', { class: 'row-inline scout-refresh' },
@@ -2471,7 +2469,7 @@
       const here = list.filter((p) => (hunt ? p.src === 'hunt' : p.src === 'send' && p.site === site));
       let state;
       if (job) state = el('span', { class: 'chip warn scout-state', text: `돌아오는 중 · ${Math.max(1, job.at - s.day)}일 뒤 ${job.n}명` });
-      else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`, text: hunt ? '이번 주 수배함' : '이번 주 보냄' });
+      else if (sent) state = el('span', { class: 'chip scout-state', title: `다음 정산(${Game.payWait()} 뒤)부터 다시 보낼 수 있습니다`, text: hunt ? '이번 주 수배함' : '이번 주 보냄' });
       else if (stop) state = el('span', { class: 'chip scout-state muted', text: '닫힘' });
       else state = el('button', { class: 'btn primary small guard', disabled: block || s.gold < fee ? 'disabled' : null, title: block || null,
         onclick: () => { const r = hunt ? Game.scoutHunt() : Game.scoutSend(site); if (r) { UI.toast(`${hunt ? '대륙 수배' : '숙련병 스카우트'} 출발 — ${r.at - s.day}일 뒤 ${r.n}명`); Game.emit(); } } },
@@ -2480,7 +2478,7 @@
       const line = hunt ? '' : Game.scoutSiteLine(site, true, true);   // Q114-2: 덤은 아래 「총 n명 (… 덤 포함)」에
       const daysText = `${days}일`;
       const sub = job ? `숙련 Lv.${job.lv} 기준 · ${job.n}명이 오는 중`
-        : sent ? `다음 정산(${dp}일 뒤)부터 다시 보낼 수 있습니다`
+        : sent ? `다음 정산(${Game.payWait()} 뒤)부터 다시 보낼 수 있습니다`
         : hunt ? `숙련 Lv.${lv} · ${n}명 · 뒷조사까지${huntStaff ? ' · 스태프 1장' : ''} · ${daysText} 뒤`
         : stop ? Game.scoutSiteLine(site)
         : `숙련 Lv.${lv} 기준 · ${Game.scoutSendCountText(site)} · ${daysText} 뒤 도착${line ? ` — ${line}` : ''}${block ? ` · ${block}` : ''}`;

@@ -525,8 +525,9 @@ const WorldMap = (() => {
     const home = homeProvince();
     s.missions.forEach((mi, i) => {
       const [hx, hy] = PROVINCES[home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
-      const total = Math.max(1, mi.returnDay - mi.startDay);
-      let p = clamp((s.day - mi.startDay + 0.5) / total, 0, 1);
+      const years=mi.returnDay-mi.startDay;
+      const total=Math.max(1,Game.yearTurns?4*years+(mi.returnSeason??0)-(mi.startSeason??0):years);
+      let p=clamp((total-Game.turnsLeft(mi)+0.5)/total,0,1);
       p = p < 0.5 ? p * 2 : (1 - p) * 2;
       if (mi.contract.province === home) p = 0.5;
       const x = sx(hx + (tx - hx) * p) + (i % 3) * 4 - 4, y = sy(hy + (ty - hy) * p) - 4 - (i % 2) * 3;

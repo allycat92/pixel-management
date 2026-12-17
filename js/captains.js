@@ -917,7 +917,7 @@ Object.assign(Game, {
   capTrialHitAtReturn(c, days) {
     const s = this.state, E = SCOUT_RULES.capEvent;
     if (!this.capTrialOn() || !this.capTrialPlain(c) || E.relax == null || !(days > 0)) return [];
-    const ref = this.boldStar(), ret = s.day + days;
+    const ref = this.boldStar(), ret = this.tripDate(days).returnDay;
     return this.capTrialKeys().map((k) => {
       const cs = s.captains[k];
       if (this.capTrialFits(k, cs, c, ref, s.day, s.day) || this.capTrialFits(k, cs, c, ref, s.day, ret) !== 2) return null;

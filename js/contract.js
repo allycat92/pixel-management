@@ -1092,7 +1092,7 @@ Object.assign(Game, {
       (s.raidYear??={})[c.raidTier||c.raidSize]=s.day;
     }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
-    const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, returnDay: s.day + days, chance };
+    const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, ...(this.yearTurns?{startSeason:this.seasonIndex(),marchCost:this.marchFatigue(days,c)}:{}), ...this.tripDate(days), chance };
     mission.refStar = this.boldStar();   // 길드 기준 ★ 을 떠날 때 굳힌다 (도박꾼 계열 과제, js/captains.js)
     // 전투 입력을 지금(출격 피로가 붙기 전) 굳혀 둔다: mission.spec, mission.est (js/muster.js). 아직은 그림자 — 결과는 chance 가 정한다.
     if (this.freezeMission) this.freezeMission(mission, c, units);
@@ -1110,10 +1110,10 @@ Object.assign(Game, {
     });
     allMembers.forEach((m) => {
       m.status = 'quest'; m.missionId = mission.id; m.lastQuest = s.day;
-      m.fatigue = Math.min(100, m.fatigue + this.marchFatigue(days,c));   // 괴물·치안 5, 일반 출격 10 + 7×기간에 시설 보정
+      m.fatigue = Math.min(100, m.fatigue + (mission.marchCost ?? this.marchFatigue(days,c)));   // 괴물·치안 5, 일반 출격 10 + 7×기간에 시설 보정
     });
     const names = [...own.map((o) => o.c.name), ...ext.map((e) => e.name)].join(', ');
-    this.log('[' + c.title + '] ' + names + ' 출격. (' + (days ? days + (this.yearTurns ? '년' : '일') + ' 소요' : '즉시 귀환') + ')');
+    this.log('[' + c.title + '] ' + names + ' 출격. (' + (days ? this.tripTime(days) + ' 소요' : '즉시 귀환') + ')');
     if (!days) {
       s.missions = s.missions.filter(x => x.id !== mission.id);
       this.resolveMission(mission);
