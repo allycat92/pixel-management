@@ -14,7 +14,37 @@ function start(seed=1){
  const recon=G.campaignCard(cp,'frost','attack','crown','north',3);
  const big=G.campaignCard(cp,'frost','defense','north','crown',3);
  const assault=ops=>G.siegeCard(recon.operation.base,'assault',['recon',...ops],['recon',...ops]);
- return {G,s,B,party,small,recon,big,assault};
+ return {G,s,B,ctx,party,small,recon,big,assault};
+}
+// Ground spells lock a point across walls. They never track the initial victim.
+{
+ const {B,ctx}=start(82);
+ const spells=vm.runInContext('[MASTER_CLASSES.archmage.b,MEMBER_ACTIVE.archmage,CAPTAIN_CLASSES.archmagus.acts[1]]',ctx);
+ for(const sk of spells){
+  const unit={cls:'warrior',st:{hp:1000,atk:25,def:10}};
+  const spec={seed:73,ground:{version:1,zones:[{kind:'wall',x:154,y:80,w:6,h:90}]},groups:[
+   {side:0,name:'caster',units:[{...unit,cls:'mage',sk:[sk]}]},
+   {side:1,name:'targets',units:[unit,unit]}
+  ]};
+  const st=B.begin(spec),[caster,first,other]=st.units;
+  for(const u of st.units){u.y=125;u.x=u.side?180:115;u.stunUntil=u.side?10:0;}
+  other.x=230;
+  caster.skills[0].left=0;
+  B.step(st);
+  const mark=st.fx.find(f=>f.kind==='fall');
+  assert.ok(mark,sk.name);
+  assert.equal(st.shots.length,0);
+  first.x=250;
+  other.x=mark.x;
+  other.y=mark.y;
+  for(let i=1;i<Math.round(sk.fall/.05);i++)B.step(st);
+  assert.equal(other.hp,other.maxHp);
+  B.step(st);
+  assert.equal(first.hp,first.maxHp);
+  assert.ok(other.hp<other.maxHp);
+  assert.ok(st.fx.some(f=>f.kind==='boom' && f.x===mark.x && f.y+8===mark.y && f.r===sk.aoe));
+  assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
+ }
 }
 // Deterministic faction officers and their serialized specializations.
 {

@@ -38,6 +38,7 @@ function describeBattle(b) {
     if (def) effects.push(`자신이 받는 피해 -${pct(def)}`);
     parts.push(`적중 시 ${effects.join(' · ')} (${dur}초)`);
   }
+  if (b.fall) parts.push(`지점 지정 · ${b.fall}초 뒤 낙하 · 벽 너머 시전 가능`);
   parts.push(`재사용 ${b.cd}초`);
   return parts.join(' · ');
 }
@@ -265,7 +266,7 @@ const MASTERS = {
       fx: { self: { types: { siege: 0.35, battle: 0.2 } } } },
   ],
   elementalist: [
-    { key: 'archmage', name: '대마도사', skill: '메테오', b: SK.shot('메테오', 'fire', 1.6, 90, 2.2, { aoe: 22 }),
+    { key: 'archmage', name: '대마도사', skill: '메테오', b: SK.shot('메테오', 'fire', 1.6, 90, 2.2, { aoe: 22, fall: 0.45 }),
       bonus: { int: 10, maxHp: 6 }, growth: { int: 1.0 }, outfit: '#5a1414', accent: '#f2c94c',
       fx: { self: { types: { hunt: 0.4, magic: 0.4, siege: 0.4, battle: 0.4 } } } },
     { key: 'stormmage', name: '뇌우술사', skill: '연쇄 번개', b: SK.shot('연쇄 번개', 'bolt', 1.0, 90, 1.6, { hits: 3, stun: 0.3 }),
@@ -463,7 +464,7 @@ const CAPTAIN_CLASSES = {
     [SK.shot('은탄', 'bolt', 3.2, 80, 0.85), SK.heal('퇴마의 빛', 1.4, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),  // 주인 3단 상향 12-05: 은탄 1.8→3.2·퇴마의 빛 1.2→1.4·자기 체력 +30%, 0.96→1.34 (d18-team-kit balanced 20 160 ÷ 0.9976)
   archmagus: cap('대현자', 'mage', '세상에 남은 마지막 대현자. 별을 떨어뜨리는 주문을 안다.', L('#1a1a4a', '#f2f2ff', 'hat', 'staff'),
     { name: '대현자의 가르침', power: 0.06, cls: { mage: 0.15 }, types: { magic: 0.2 }, vsCalamity: 0.15 },
-    [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30 })], { int: 1.5 }),
+    [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30, fall: 0.55 })], { int: 1.5 }),
   lightbearer: cap('빛의 사도', 'cleric', '새벽을 가져온다는 예언의 사도. 그녀 곁에서는 죽음도 머뭇거린다.', L('#f2ecd8', '#f39c12', 'none', 'mace'),
     { name: '새벽의 약속', power: 0.04, vsCalamity: 0.15, party: { death: 0.2, injury: 0.6 } },
     [SK.heal('빛의 숨결', 1.4, 80, 1.4, { aoe: 10 }), SK.heal('새벽의 기적', 2.0, 90, 12, { aoe: 50, buff: { def: 0.3, dur: 5 } })], { int: 1, hp: 0.5 }),
@@ -1340,7 +1341,7 @@ const MEMBER_ACTIVE = {
   beastcaller: SK.shot('사냥꾼의 그물','web',0.95,88,10,{slow:2.5,aoe:16}),
   skyarcher: SK.shot('유성시','arrow',1.55,115,10,{stun:0.55}),
   arbalest: SK.shot('파성 쇠뇌','bolt',1.95,105,11,{exec:0.35}),
-  archmage: SK.shot('불비','fire',1.32,95,11,{aoe:19}),
+  archmage: SK.shot('불비','fire',1.32,95,11,{aoe:19,fall:0.4}),
   stormmage: SK.shot('분기 뇌격','bolt',0.92,95,10,{hits:2,stun:0.45}),
   sealmaster: SK.rally('호신 부적',{def:0.11,stunRes:0.2,dur:3},36,13),
   chronomancer: SK.shot('시간의 늪','bolt',1.15,92,10,{aoe:18,slow:3}),

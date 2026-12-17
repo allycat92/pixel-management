@@ -555,6 +555,65 @@ const BattleSym = (() => {
   const variants={frost:'frost',leaf:'venom',gale:'gale',tide:'tide',eclipse:'void',sun:'gold',
     blade:'spear',claw:'dagger',ward:'boltArrow',quake:'meteor',storm:'bolt',fire:'fire'};
 
+  // Spell names also resolve old replays whose units have no job key.
+  const skySheet = typeof Image === 'undefined' ? null : new Image();
+  if (skySheet) skySheet.src='css/guild/battle-sky.png';
+  const skyRows = {
+    '메테오':0,'불비':0,'화산탄 낙하':0,'화산탄':0,'분화구 포격':0,
+    '별의 낙하':1,'왕도 유성우':1,'동짓밤의 별똥비':1,'반딧불 별무리':1,
+    '북극성 낙하':1,'등대의 낙성':1,'타락한 성좌':1,
+    '함포 지원':2,'포격 지원':2,'갑판 포격':2,'투석 사격':2,
+    '번개 폭풍':3,'창공의 벼락':3,'피뢰의 낙인':3
+  };
+  function skyTile(c,row,frame,x,y,w,h,angle,alpha=1) {
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.globalAlpha*=alpha;
+    c.translate(x,y);
+    c.rotate(angle);
+    c.drawImage(skySheet,frame*64,row*40,64,40,-.72*w,-h/2,w,h);
+    c.restore();
+  }
+
+  // Derive the path from remaining travel, never schedule independent damage or a delayed hit.
+  function flight(c,s,m,sy,clock) {
+    const tx=sx(s.to.x), ty=sy(s.to.y);
+    const dx=s.to.x-s.x, dy=s.to.y-9-s.y;
+    const left=Math.hypot(dx,dy), total=left+Math.hypot(s.x-s.sx,s.y-s.sy);
+    const t=total ? 1-left/total : 1;
+    const frame=Math.floor(clock*16)%4;
+    const room=Math.max(0,ty-PITCH.y-5);
+    if (m.sky===2) {
+      const height=Math.min(58,total*.64,room);
+      const lift=4*height*t*(1-t);
+      const angle=Math.atan2(dy*PSY*total/Math.max(1,left)-4*height*(1-2*t),dx*PSX*total/Math.max(1,left));
+      skyTile(c,2,frame,sx(s.x),sy(s.y+9)-lift,28,18,angle);
+      return;
+    }
+    if (m.sky===3) {
+      // Lightning connects to the moving target only on the last few ticks.
+      const length=Math.min(85,room);
+      const reach=clamp(1-left/48,0,1);
+      if(reach>0) skyTile(c,3,frame,tx,ty-length+length*reach*.72,length*reach,16,Math.PI/2,reach);
+      return;
+    }
+    fallingRock(c,m,s.sk,tx,ty,room,t,frame);
+  }
+
+  function fallingRock(c,m,skill,tx,ty,room,t,frame,calm=false) {
+    const size=m.large ? 52 : m.rich ? 44 : 35;
+    const distance=calm ? 14+(1-t)*24 : (1-t*t)*124;
+    const side=tx<PITCH.x+90 ? -1 : tx>PITCH.x+PITCH.w-90 ? 1 : m.direction;
+    const vx=side*(room<60 ? .84 : .47), vy=Math.min(.9,room/138);
+    const angle=Math.atan2(vy,vx);
+    const x=tx-vx*distance,y=ty-vy*distance;
+    if(skill.name==='불비'){
+      skyTile(c,0,(frame+1)%4,x-12,y-10,17,11,angle,.85);
+      skyTile(c,0,(frame+3)%4,x+11,y-18,15,10,angle,.8);
+    }
+    skyTile(c,m.sky,frame,x,y,size,Math.round(size*.625),angle);
+  }
+
   function signature(u,sk,ult=false) {
     if (!u) return null;
     const major = u.general || u.capKey || u.leader || u.aide || u.boss || u.king!=null;
@@ -568,7 +627,8 @@ const BattleSym = (() => {
     const form = boss?.[0] || pair?.[slot-1] || (ult && style) || base;
     const accent = boss?.[1] || (style!==form ? style : pair?.[slot===1?1:0]);
     const large = ult ? !!(u.leader || u.capKey) && !u.general : !!u.boss && rich;
-    return {form,accent,rich,large,direction:u.face || (u.side ? -1 : 1),phase:u.raidPhase||0,mage:u.cls==='mage'};
+    const sky=skyRows[sk?.name] ?? (sk?.fall ? 0 : undefined);
+    return {form:sky===1?'storm':form,sky,accent,rich,large,direction:u.face || (u.side ? -1 : 1),phase:u.raidPhase||0,mage:u.cls==='mage'};
   }
 
   function tile(c,id,x,y,w,h,alpha,angle=0) {
@@ -618,6 +678,11 @@ const BattleSym = (() => {
     const fade=Math.min(1,(1-p)*3.5);
     const alpha=m.large ? .88 : m.rich ? .74 : m.mage ? .66 : .5;
     floorTile(c,clips[m.form]/4,x,y,rx*2*k,ry*2*k,alpha*fade);
+    if (m.sky!=null && !m.large && p<.58) {
+      const debris=m.sky===2?'quake':m.sky===1?'sun':m.form;
+      const size=Math.min(m.rich?46:34,rx*1.6);
+      tile(c,clips[debris]+Math.floor(p*6.8),x,y-size*.16,size,size,.82*(1-p/.58));
+    }
     if (m.large) {
       const frame=p<.18?0:p<.42?1:p<.7?2:3;
       tile(c,clips[m.form]+frame,x,y-ry*.1,rx*1.96,ry*1.75,.91*fade);
@@ -641,7 +706,7 @@ const BattleSym = (() => {
 
   function projectile(s,m) {
     if(s.heal) return missiles.holy;
-    if(s.meteor) return missiles.meteor;
+    if(m?.sky===0) return missiles.meteor;
     if(m?.rich) return missiles[variants[m.form]];
     if(s.kind==='arrow' && (s.from.generalKit==='arbalest' || s.from.heroKey==='kardin')) return missiles.boltArrow;
     return missiles[s.kind] ?? missiles.arrow;
@@ -1106,6 +1171,23 @@ const BattleSym = (() => {
         c.beginPath(); c.moveTo(x0 + ((x1 - x0) / d) * R(u), y0 + ((y1 - y0) / d) * R(u)); c.lineTo(x1 - ((x1 - x0) / d) * R(tg), y1 - ((y1 - y0) / d) * R(tg)); c.stroke();
       });
 
+      // Draw overhead spells under counters, names and health bars.
+      const showSky=!calm && skySheet?.naturalWidth;
+      for(const f of st.fx) {
+        if(f.kind!=='fall' || st.over) continue;
+        const p=(st.t-f.at)/f.skill.fall;
+        if(p<0 || p>=1-1e-8) continue;
+        const x=sx(f.x), y=sy(f.y), r=f.skill.aoe;
+        const m=signature(f.caster,f.skill);
+        // The landing marker never follows a unit or expands beyond the actual radius.
+        floorTile(c,clips[m.form]/4,x,y,2*r*PSX,2*r*PSY,.22+.27*p);
+        if(skySheet?.naturalWidth) fallingRock(c,m,f.skill,x,y,Math.max(0,y-PITCH.y-5),p,calm?1:Math.floor(p*8)%4,calm);
+      }
+      if(showSky) for(const s of st.shots){
+        const m=shotMarks.get(s);
+        if(m?.sky!=null && s.sx!=null) flight(c,s,m,sy,clock);
+      }
+
       // 돌진 선, 근접 타격선, 흡혈 선
       fxs.forEach((f) => {
         const p = (clock - f.t0) / f.dur;
@@ -1257,8 +1339,9 @@ const BattleSym = (() => {
       // Keep the missile tip on its simulation trajectory. Trails are painted into the tile.
       for (const s of st.shots) {
         const m=shotMarks.get(s);
+        if(showSky && m?.sky!=null && s.sx!=null) continue;
         const angle=Math.atan2((s.to.y-s.y-9)*PSY,(s.to.x-s.x)*PSX);
-        const size=m?.large ? 32 : m?.rich || s.meteor ? 24 : m?.mage ? 21 : 17;
+        const size=m?.large ? 32 : m?.rich ? 24 : m?.mage ? 21 : 17;
         tile(c,projectile(s,m),sx(s.x)-Math.cos(angle)*size*.27,sy(s.y+9)-Math.sin(angle)*size*.27,size,size,1,angle);
       }
 

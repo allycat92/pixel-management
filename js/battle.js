@@ -2015,9 +2015,10 @@ const Battle = (() => {
 
   // 공격 스킬 한 번이 대상에 닿았을 때
   // mul: 특기 뒤 강화된 기본기 (afterSpecial)
-  function strike(st, u, t, sk, mul = 1) {
-    if (!t.alive) return;
-    if (sk.shot && t.brush && !u.hill && st.r() < 0.25) {
+  function strike(st, u, t, sk, mul = 1, point = null) {
+    const center = point || t;
+    if (!point && !t.alive) return;
+    if (!point && sk.shot && t.brush && !u.hill && st.r() < 0.25) {
       st.fx.push({kind:'pop', x:t.x,y:t.y-18,text:'엄폐',miss:true,ally:t.side===0,t:0});
       return;
     }
@@ -2028,18 +2029,18 @@ const Battle = (() => {
       const dg = !sk.aoe && t.pv ? t.pv.dodge : 0;
       const missed = ms > 0 && st.r() < ms;   // 빗나감이 먼저 굴리고, 빗나가지 않았을 때만 회피를 굴린다 (난수 소비는 전과 같다)
       if (missed || (dg > 0 && st.r() < dg)) {
-        st.fx.push({ kind: 'pop', x: t.x, y: t.y - 18, text: missed ? '빗나감' : '회피', miss: true, ally: t.side === 0, named: !!t.named, t: 0 });
+        st.fx.push({ kind: 'pop', x: center.x, y: center.y - 18, text: missed ? '빗나감' : '회피', miss: true, ally: t.side === 0, named: !!t.named, t: 0 });
         return;
       }
     }
     const crit = st.r() < 0.1;
     const A = u.atk * atkMul(u, st.t);
     const base = A * sk.dmg * mul * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
-    const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, t) <= sk.aoe + sizeOf(e)) : [t];
-    if (!victims.includes(t)) victims.push(t);
+    const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, center) <= sk.aoe + sizeOf(e)) : [t];
+    if (!point && !victims.includes(t)) victims.push(t);
     let dealt = 0, interceptor = null, dodger = null;
     victims.forEach((e) => {
-      if (e !== t && barrier(st,t,e)) return;
+      if ((point || e !== t) && barrier(st,center,e)) return;
       let d = base * (e === t ? 1 : 0.7), resisted = false;
       // 산개 직후 광역기 가장자리에 걸친 경우만 빗맞는다. 직격과 평타는 그대로다.
       if (u===st.raidBoss) {
@@ -2082,7 +2083,7 @@ const Battle = (() => {
           if(sk.sunder || e.strain===2) st.fx.push({kind:'label',x:e.x,y:e.y-22,text:'방어 약화',t:0,side:e.side});
         }
       }
-      if (sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
+      if (!point && sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
       else if (e.atGate && u.side!==e.side && (e.side?u.x<188:u.x>132)) d *= 0.7;
       // 능력치 전투: 비율 방어 — K · 공격 / (공격 + 방어 × (1 - 관통)). 방어가 높아도 피해가 0 이 되지는 않는다.
       if (st.real) {
@@ -2120,9 +2121,9 @@ const Battle = (() => {
     });
     if (st.mor && !basic && u.side === 1) Morale.hits(st, u, sk, victims.length);   // MOR: 보스 특기·큰 몬스터 포효
     const special = !basic;
-    st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
+    st.fx.push({ kind: 'hit', x: center.x, y: center.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
-    if (sk.aoe) st.fx.push({ kind: 'boom', caster:u, skill:sk, x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
+    if (sk.aoe) st.fx.push({ kind: 'boom', caster:u, skill:sk, x: center.x, y: center.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
     // 같은 광역기를 여러 명이 피하더라도 반격은 한 번만 적용한다.
     if ((interceptor || dodger) && u.alive) {
       const counter=sk.siphon || sk.block || sk.evade;
@@ -2216,7 +2217,7 @@ const Battle = (() => {
   const barrier = (st,a,b,over=false) => st.ground && st.ground.walls.find(z => !(over && z.fort) && crosses(a,b,z));
   // 성 안 고지의 사수만 성벽 너머로 쏜다. 이동 및 폭발 판정은 벽을 그대로 쓴다.
   const parapet = (st,u) => u.hill && st.ground?.castle && u.side===st.ground.defender;
-  const shotBlock = (st,u,t,sk) => barrier(st,u,t,sk.shot && parapet(st,u));
+  const shotBlock = (st,u,t,sk) => !sk.fall && barrier(st,u,t,sk.shot && parapet(st,u));
   const rangeOf = (u,sk) => sk.range + (u.hill && sk.shot && sk.tgt !== 'hurt' ? 12 : 0);
 
   function prepareGround(st, plan) {
@@ -2717,7 +2718,12 @@ const Battle = (() => {
       shot: sk.shot || null, aoe: sk.aoe || 0, hits: sk.hits || 1, stun: !!sk.stun, dash: !!sk.dash, exec: !!sk.exec,
       x: u.x, y: u.y, fx0: fromX, fy0: fromY, face: u.face, targets: targets.slice(0, 6).map((e) => [e.x, e.y]), t: 0 });
     targets.forEach((e) => {
-      if (sk.shot) st.shots.push({ over:parapet(st,u), kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170, mul,
+      if (sk.fall) {
+        // Lock a ground point. Even if the target moves or dies the spell lands here.
+        const point = {x:e.x, y:e.y};
+        st.fx.push({kind:'fall', ...point, caster:u, skill:sk, at:st.t, t:0});
+        later(st,sk.fall,()=>strike(st,u,e,sk,mul,point));
+      } else if (sk.shot) st.shots.push({ over:parapet(st,u), kind: sk.shot, from: u, to: e, x: u.x, y: u.y - 9, sx: u.x, sy: u.y - 9, sk, speed: 170, mul,
         meteor: special && sk.shot === 'fire' && (sk.aoe || 0) >= 20 });
       else { u.lunge = 0.15; strike(st, u, e, sk, mul); }
     });
@@ -3367,10 +3373,11 @@ const Battle = (() => {
   // ───────── 능력치 전투 (그림자) ─────────
   // spec(js/muster.js 가 출격 때 굳힌 편성) 하나로 한 판을 끝까지 돌린다. 같은 spec 이면 언제나 같은 기록이 나온다.
   // 전투 계산을 바꾸면 VER 을 올린다. 편성 밖에서 읽는 표(스킬·속도·조정값)는 tab 요약값으로 따로 지킨다.
-  const VER = 6;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02).
+  const VER = 7;   // 2: 공격 뒤 제자리(HOLD)·원거리 물러서기(backOff) (2026-11-28). 3: 5인 용병대 — 5칸 진형(formation)·부대 4~5명 (2026-12-02).
                    // 4: 5인 용병대 P2 — 전투 패시브(대원·부관·대장·외부 용병단), 특기의 독·이동·기절 저항 버프 (2026-12-02)
                    // 5: 5인 용병대 P3 — 대장 궁극기(조건 평가·펄스 st.pending·부활·불사·변신·소환), 이름 있는 적 대장(부장)의 궁극기, 기절 면역·대기 감소 버프 (2026-12-02)
                    // 6: 침묵 중 특기 사용 금지 (주인 12-03, GPT D3) (2026-12-03)
+                   // 7: 지점 지정 낙하 마법 (sk.fall)
   const fnv = (h, v) => { for (let i = 0; i < 4; i++) { h ^= (v >>> (i * 8)) & 0xff; h = Math.imul(h, 0x01000193) >>> 0; } return h; };
   let fixedTables = null;
   let tabSource = null, tabCache = null;
@@ -5250,7 +5257,9 @@ const Battle = (() => {
     if (real) {
       const fresh = typeof Game !== 'undefined' && Game.judgedHere && Game.judgedHere.has(report.battle);
       const rec = fresh ? null : run(real);
-      if (rec && (rec.ver !== report.battle.ver || rec.hash !== report.battle.hash)) {
+      // v6 skills lack the fall field and still resolve as projectiles. Require matching results.
+      const legacy = rec?.ver === 7 && report.battle.ver === 6;
+      if (rec && ((!legacy && rec.ver !== report.battle.ver) || rec.hash !== report.battle.hash)) {
         const skip = document.createElement('div');
         setTimeout(onDone, 0);
         return skip;
