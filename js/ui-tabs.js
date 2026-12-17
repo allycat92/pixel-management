@@ -1433,6 +1433,7 @@
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
       c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
+      c.raidSize ? el('div',{class:'small raid-roles',text:'중앙 전열이 적을 붙잡으면 양익의 측면 공격이 강해집니다. 중앙이 붕괴하면 몬스터가 후열을 우선 노립니다.'}) : null,
       c.raidSize ? el('div',{class:'small',text:Game.raidBrief(c.enemy)}) : null,
       c.raidSize && Game.raidPhases[c.enemy] ? Game.raidPhases[c.enemy].map(({skill,hint},i)=>
         el('div',{class:'small raid-phase'},el('b',{text:(i?'폭주 25%':'격노 60%')+' · '+skill.name+'　'}),hint)) : null,

@@ -1974,7 +1974,8 @@ const Battle = (() => {
       const escort = target.engine==='ram' && escortGuard(st,target);
       const gb = !(o && o.noGuard) && (escort || screen || target.guardBy);
       if (gb && gb.alive && !gb.fled && gb !== target) {
-        const part = dmg * (escort || screen ? 0.35 : min(0.35, gb.pv.guard.share));
+        const share=screen && src.raidRoles && raidWing(screen)?0.45:0.35;
+        const part = dmg * (escort || screen ? share : min(0.35, gb.pv.guard.share));
         dmg -= part;
         damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
@@ -2051,9 +2052,14 @@ const Battle = (() => {
           if(covered) d*=0.45;
           else d*=e===t?1.85:1.25;
         }
+        if(u.raidRoles){
+          if(holdingCenter(st,e)) d*=0.90;
+          if(!basic && e!==t && raidWing(e) && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
+              dist(e,t)>sk.aoe*0.55) d*=0.72;
+        }
         if(e.strain) d*=1+0.4*e.strain;
         // 교대 쌍이 서로 닿는 동안만 신선한 전열이 연타를 끊고 받쳐 준다.
-        if (u.skills[0].pressure && e.braceUntil>st.t && e.partner?.alive && !e.partner.fled &&
+        if ((u.skills[0].pressure || u.raidRoles) && e.braceUntil>st.t && e.partner?.alive && !e.partner.fled &&
             e.partner.stunUntil<=st.t && dist(e,e.partner)<32 && !barrier(st,e,e.partner)) d*=0.5;
         if(sk.pressure && !isBack(e)) {
           e.strain=min(3,(e.strain||0)+1);
@@ -2079,6 +2085,12 @@ const Battle = (() => {
       // 보스 특기를 읽고 피해를 줄이거나, 시전 직후 2초간 빈틈을 노린다.
       if (e.field?.boss === u && e.alert && !basic && e.stunUntil <= st.t) d *= 0.60;
       if (u.field?.boss === e && u.alert && e.openUntil > st.t) d *= 1.35;
+      // 중앙이 붙잡은 동안 양익은 측면을 공략하고 교대 직후의 빈틈을 노린다.
+      if(e.raidRoles && raidWing(u) && u.alert && st.raidAnchor && holdingCenter(st,st.raidAnchor)){
+        const flank=acceptedPlan(u)==='flank';
+        if(flank || abs(u.y-e.y)>=10) d*=flank?1.22:1.10;
+        if(e.exposedUntil>st.t) d*=1.35;
+      }
       dealt += damage(st, e, d, crit && e === t, u);
       if (sk === u.skills[1]) u.spHits = (u.spHits || 0) + 1;   // 궁극기 「(자기 특기)가 적 n명을 맞히면」 (특기를 쓸 때마다 0 부터)
       if (u.pounce && e === t && e.alive) { stunFor(st, e, u.pounce); u.pounce = 0; }   // 늑대 왕의 사냥: 첫 덮침 기절
@@ -2341,9 +2353,24 @@ const Battle = (() => {
     u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
   }
   // 공격대 명령은 대장 판단과 단원의 수용 판정을 통과할 때 시작한다.
+  // 출격 당시 역할 규칙만 적용한다. 예비대는 실제 합류한 전선을 따른다.
+  function raidWing(u) {
+    return u.g.kind==='own' && (u.g.lane===0 || u.g.lane===2) && !u.g.waiting && !u.g.routed;
+  }
+  function holdingCenter(st,u) {
+    return u.g.kind==='own' && u.g.lane===1 && !u.g.waiting && !u.g.routed && u.alive && !u.fled &&
+      !isBack(u) && u.stunUntil<=st.t && !(u.restUntil>st.t) && !(u.stealthUntil>st.t);
+  }
+  // 특기의 고유 표적과 도발은 유지한다. 중앙이 무너지면 기본 공격으로 노출된 후열을 압박한다.
+  function raidPriority(st,e) {
+    if(st.fronts?.[0][1].broken) return isBack(e)?85:0;
+    if(e.restUntil>st.t) return -55;
+    if(!holdingCenter(st,e)) return 0;
+    return e.relieveUntil>st.t?75:acceptedPlan(e)==='rotate'?38:12;
+  }
   function rearGuard(st,target) {
     if (!isBack(target) || target.g.routed || target.g.waiting) return null;
-    let best=null, near=46;
+    let best=null, near=st.raidBoss?.raidRoles && raidWing(target)?58:46;
     for (const a of target.g.units) {
       if (!a.alive || a.fled || isBack(a) || a.stunUntil>st.t || a.hp<=a.maxHp*0.35 ||
           acceptedPlan(a)!=='screen' || barrier(st,a,target)) continue;
@@ -2367,11 +2394,13 @@ const Battle = (() => {
     if(!boss.alive || boss.g.routed || u.hold>st.t || u.tauntUntil>st.t) return false;
     const plan=acceptedPlan(u), d=dist(u,boss);
     const pressured=boss.skills[0].pressure;
-    if(plan==='rotate' && !isBack(u) && (u.hp<=u.maxHp*0.4 || u.strain>=1) && d<(pressured?36:32) &&
+    const center=boss.raidRoles && u.g.lane===1;
+    if(plan==='rotate' && !isBack(u) && (u.hp<=u.maxHp*(center?0.60:boss.raidRoles?0.50:0.4) || u.strain>=1) && d<(pressured?36:32) &&
         !(u.g.exchangeUntil>st.t) && !(u.restUntil>st.t)) {
       const relief=u.g.units.find(a=>a!==u && a.alive && !a.fled && !isBack(a) &&
         a.hp>a.maxHp*0.55 && a.stunUntil<=st.t && acceptedPlan(a)==='rotate' &&
-        (!pressured || (dist(u,a)<32 && !barrier(st,u,a))));
+        (!boss.raidRoles || (!(a.restUntil>st.t) && (u.strain || a.hp/a.maxHp>u.hp/u.maxHp) && dist(a,boss)<=42 && !barrier(st,a,boss))) &&
+        (!(pressured || boss.raidRoles) || (dist(u,a)<32 && !barrier(st,u,a))));
       if(relief) {
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
@@ -2384,15 +2413,22 @@ const Battle = (() => {
             boss.openUntil=max(boss.openUntil||0,st.t+1.5);
             st.fx.push({kind:'label',x:boss.x,y:boss.y-24,text:'연타 중단',t:0,side:boss.side});
           }
+        }
+        if(pressured || boss.raidRoles){
           relief.strain=0;
-          u.braceUntil=relief.braceUntil=st.t+1.6;
+          if(boss.raidRoles) u.strain=0;
+          u.braceUntil=relief.braceUntil=st.t+(center?2.1:1.6);
           u.partner=relief; relief.partner=u;
-          u.g.exchangeUntil=st.t+2.6;
+          u.g.exchangeUntil=st.t+(center?2.4:boss.raidRoles?3:2.6);
+        }
+        if(center){
+          boss.exposedUntil=st.t+2;
+          boss.retarget=0;
         }
         st.fx.push({kind:'label',x:u.x,y:u.y-22,text:'교대',t:0,side:u.side});
       }
     }
-    if(u.restUntil>st.t && (u.hp<u.maxHp*0.65 || u.strain)) {
+    if(u.restUntil>st.t && (u.hp<u.maxHp*0.65 || u.strain || (boss.raidRoles && u.restUntil>st.t+1.4))) {
       raidStep(st,u,speed,boss.x-56,u.y);
       return true;
     }
@@ -2542,6 +2578,7 @@ const Battle = (() => {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
         score -= fieldAim(st,u,e) + aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
       }
+      if (u.raidRoles && sk===u.skills[0]) score-=raidPriority(st,e);
       if (score < bd) { bd = score; best = e; }
     }
     return best;
@@ -2953,6 +2990,8 @@ const Battle = (() => {
       if (u.strain && (u.strainEnd<=st.t || dist(u,st.raidBoss)>36)) u.strain=0;
       if (u.tactics) assess(st, u);
     }
+    if(st.raidBoss?.raidRoles) st.raidAnchor=live.find(u=>holdingCenter(st,u) &&
+      dist(u,st.raidBoss)<=36 && !barrier(st,u,st.raidBoss));
     if (st.field) directField(st, live);
     for (const u of live) {
       u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
@@ -3036,6 +3075,7 @@ const Battle = (() => {
             if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || shotBlock(st,u,e,basic))) continue;
             const d = (u.alert && shotBlock(st,u,e,basic) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
               - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
+              - (u.raidRoles ? raidPriority(st,e) : 0)
               - (entry ? advanceAim(u,e,entry,basic) : 0)
               - (cover && dist(e,cover)<=24 && dist(e,u)<=rangeOf(u,basic)+sizeOf(e) &&
                  !shotBlock(st,u,e,basic) ? (e.target===cover?80:45) : 0)

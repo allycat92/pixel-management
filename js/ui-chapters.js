@@ -165,7 +165,9 @@ const GuildChapters = (() => {
     let placement=null;
     if (deployments) {
       const choices=[
-        ['left','좌익','전장 위쪽'],['center','중앙','전장 가운데'],['right','우익','전장 아래쪽'],
+        ['left','좌익',raid?'전장 위쪽 · 측면 공격과 산개·후열 보호 강화':'전장 위쪽'],
+        ['center','중앙',raid?'중앙 전열이 기본 공격을 유도하고 받는 피해가 10% 감소합니다. 교대하면 양익이 반격할 틈이 생깁니다.':'전장 가운데'],
+        ['right','우익',raid?'전장 아래쪽 · 측면 공격과 산개·후열 보호 강화':'전장 아래쪽'],
         ['reserve','예비대','후방에서 대기하다 지휘 공백, 전선 병력 30% 손실, 피격 또는 6초 경과 시 취약한 전선에 합류']
       ];
       const select=options(co.name+' 배치',choices);

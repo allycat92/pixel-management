@@ -214,7 +214,7 @@ Object.assign(Game, {
       if(c.raidSize) {
         const grand=c.raidSize===50;
         const beast=mon(c.enemy,true);
-        Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize});
+        Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize,raidRoles:1});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
         const power=pattern.tier==='calamity'?1.55:pattern.tier==='ancient'?1.3:1;

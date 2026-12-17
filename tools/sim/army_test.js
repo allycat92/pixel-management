@@ -577,8 +577,9 @@ for(const key of ['ancient','calamity']){
  }
  // Compare the same hit on the primary, an adjacent ally and an outer target.
  const spec=G.muster(card,party.map(u=>({...u,directive:'scatter'})));
- const splash=(evading,edge)=>{
+ const splash=(evading,edge,wing=false)=>{
   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
+  if(wing)st.units[0].g.lane=0;
   if(edge==null) delete boss.skills[1].edge;
   else boss.skills[1].edge=edge;
   const targets=st.units.slice(0,4);
@@ -597,6 +598,11 @@ for(const key of ['ancient','calamity']){
  assert.deepEqual(splash(true),hits.map((d,j)=>j<2?d:d/2)); // saved legacy skill
  assert.deepEqual(splash(true,1),hits);
  splash(true,0.65).forEach((d,j)=>assert.ok(Math.abs(d-hits[j]*(j<2?1:0.65))<1e-8));
+ const wingHits=splash(false,1,true);
+ const evaded=splash(true,1,true);
+ assert.equal(evaded[0],wingHits[0]);
+ assert.ok(evaded[3]<wingHits[3]);
+ assert.ok(hits[0]<wingHits[0]);
  // A fresh frontliner takes over before the first defender falls below 40%.
  const rotation=G.muster(card,party.map(u=>({...u,directive:'rotate'})));
  const st=B.begin({...rotation,ground:null}),boss=st.raidBoss;
@@ -613,17 +619,76 @@ for(const key of ['ancient','calamity']){
  assert.equal(lead.strain,1);
  B.step(st);
  assert.ok(lead.hp>lead.maxHp*0.4 && lead.restUntil>st.t && front.relieveUntil>st.t);
+ assert.equal(lead.strain,0);
  assert.ok(lead.partner===front && front.partner===lead);
  assert.ok(boss.regroupUntil>st.t && boss.openUntil>st.t && boss.skills[0].left>1.4 && boss.skills[1].left>6);
  lead.x=boss.x-45;
  B.step(st);
  assert.equal(lead.strain,0);
 
+ // The same wing attack needs an engaged central frontliner for a flank bonus.
+ const wingStrike=(held,open)=>{
+  const data=G.muster(card,party.map(u=>({...u,deployment:'left',directive:'flank'})));
+  const state=B.begin({...data,ground:null}),b=state.raidBoss;
+  const a=state.units[0],guard=state.units.find(u=>u.g.kind==='support'&&!u.skills[0].shot&&!u.healer);
+  for(const u of state.units){
+   u.skills.forEach(k=>k.left=10);
+   if(u!==a&&u!==guard&&u!==b)u.stunUntil=5;
+  }
+  Object.assign(a.tactics,{chance:100,accept:100});
+  guard.g.kind='own';guard.g.lane=1;
+  guard.x=held?217:110;guard.y=125;
+  a.x=231;a.y=125;a.skills[0].left=0;
+  if(open)b.exposedUntil=2;
+  B.step(state);
+  assert.equal(!!state.raidAnchor,held);
+  return b.taken;
+ };
+ const plain=wingStrike(false,false);
+ assert.ok(plain>0);
+ assert.equal(wingStrike(false,true),plain);
+ assert.ok(wingStrike(true,false)>plain);
+ assert.ok(wingStrike(true,true)>wingStrike(true,false));
+ // A rested fighter can relieve a wounded ally even without a pressure attack.
+ const exchange=(deployment,legacy=false,far=false)=>{
+  const data=G.muster(card,party.map(u=>({...u,deployment,directive:'rotate'})));
+  const enemy=data.groups.find(g=>g.side===1).units[0];
+  assert.equal(enemy.raidRoles,1);
+  if(legacy)delete enemy.raidRoles;
+  const state=B.begin({...data,ground:null}),b=state.raidBoss;
+  b.skills[0].pressure=false;
+  b.skills.forEach(k=>k.left=5);
+  const [a,r]=state.units;
+  for(const u of [a,r]){
+   Object.assign(u.tactics,{chance:100,accept:100});
+   u.x=u===a?222:far?150:211;u.y=125;
+   u.skills.forEach(k=>k.left=5);
+  }
+  a.hp=a.maxHp*0.55;
+  B.step(state);
+  return {a,r,b,state};
+ };
+ const rotated=exchange('center');
+ assert.ok(rotated.a.braceUntil>0 && rotated.r.relieveUntil>0 && rotated.b.exposedUntil>0);
+ assert.equal(rotated.b.target,rotated.r);
+ for(const {a,b} of [exchange('left'),exchange('center',true),exchange('center',false,true)]){
+  assert.ok(!a.restUntil && !b.exposedUntil);
+ }
+ // A broken middle opens the back line to basic attacks. Skill targeting remains separate.
+ const broken=exchange('left');
+ const middle=broken.state.fronts[0][1];
+ middle.broken=true;
+ const archer=broken.state.units[3];
+ archer.x=213; archer.y=125;
+ broken.b.retarget=0;
+ B.step(broken.state);
+ assert.ok(broken.b.target.healer || broken.b.target.skills[0].shot);
  // Only a nearby, combat-capable guard can block the extra rear-line hit.
- const exposed=(directive,far,stunned)=>{
+ const exposed=(directive,far,stunned,wing=false)=>{
   const spec=G.muster(card,party.map(u=>({...u,directive})));
   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
   const [lead,front,medic]=st.units;
+  if(wing)lead.g.lane=2;
   for(const [j,u] of [lead,front,medic].entries()){
    u.x=j===2?220:far?140:194-j*4;
    u.y=125; u.hp=u.maxHp=10000; u.pv=null;
@@ -637,6 +702,7 @@ for(const key of ['ancient','calamity']){
  };
  const direct=exposed('auto');
  assert.ok(direct>0 && exposed('screen')<direct*0.35);
+ assert.ok(exposed('screen',false,false,true)<exposed('screen'));
  assert.equal(exposed('screen',true),exposed('auto',true));
  assert.equal(exposed('screen',false,true),exposed('auto',false,true));
 }
