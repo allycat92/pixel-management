@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
-// mythic-orders runs at stage 5. Optional JSON maps each monster index to order
+// mythic-orders runs at stage 5. Optional JSON maps selected monster indices to order
 // indices from the scan. Auto is always included. Last output column is wins in seed order.
 const isOrderTrial=mode=>mode==='raid-orders'||mode==='raid-mix'||mode==='raid-auto';
 const plans=['spread','center','reserve','focus'];
@@ -305,6 +305,7 @@ function run(seed,stage,script,places=false,siteKey=null){
      const orders=Object.keys(G.raidOrders),plans=Object.keys(G.fieldOrders).map(k=>[k,k,k]);
      for(const a of orders)for(const b of orders)for(const c of orders)plans.push([a,b,c]);
      const selected=workerData.selection?.[id];
+     if(workerData.selection && !Object.hasOwn(workerData.selection,id))continue;
      if(workerData.selection)assert.ok(Array.isArray(selected)&&selected.every(i=>Number.isInteger(i)&&plans[i]));
      let base,seed0;
      for(const [index,commands] of plans.entries()){

@@ -2037,7 +2037,7 @@ const Battle = (() => {
     const base = A * sk.dmg * mul * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
     const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, t) <= sk.aoe + sizeOf(e)) : [t];
     if (!victims.includes(t)) victims.push(t);
-    let dealt = 0;
+    let dealt = 0, interceptor = null;
     victims.forEach((e) => {
       if (e !== t && barrier(st,t,e)) return;
       let d = base * (e === t ? 1 : 0.7);
@@ -2049,6 +2049,11 @@ const Battle = (() => {
         // 노출된 후열은 직격에 취약하다. 보호자의 거리와 전투 가능 여부를 피격 때 확인한다.
         if (sk.snipe && isBack(e)) {
           const covered=rearGuard(st,e);
+          if(covered && sk.siphon && e===t){
+            interceptor=covered;
+            u.skills[1].left+=1.5;
+            st.fx.push({kind:'label',x:u.x,y:u.y-24,text:'흡혈 차단',t:0,side:u.side});
+          }
           if(covered) d*=0.45;
           else d*=e===t?1.85:1.25;
         }
@@ -2061,10 +2066,10 @@ const Battle = (() => {
         // 교대 쌍이 서로 닿는 동안만 신선한 전열이 연타를 끊고 받쳐 준다.
         if ((u.skills[0].pressure || u.raidRoles) && e.braceUntil>st.t && e.partner?.alive && !e.partner.fled &&
             e.partner.stunUntil<=st.t && dist(e,e.partner)<32 && !barrier(st,e,e.partner)) d*=0.5;
-        if(sk.pressure && !isBack(e)) {
+        if((sk.pressure || sk.sunder) && !isBack(e)) {
           e.strain=min(3,(e.strain||0)+1);
           e.strainEnd=st.t+3;
-          if(e.strain===2) st.fx.push({kind:'label',x:e.x,y:e.y-22,text:'방어 약화',t:0,side:e.side});
+          if(sk.sunder || e.strain===2) st.fx.push({kind:'label',x:e.x,y:e.y-22,text:'방어 약화',t:0,side:e.side});
         }
       }
       if (sk.shot && e.hill && !u.hill && st.ground?.version===2) d *= 0.7;
@@ -2107,7 +2112,9 @@ const Battle = (() => {
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
     if (sk.aoe) st.fx.push({ kind: 'boom', x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
-    if (sk.drain && u.alive) {
+    if (interceptor && u.alive) {
+      damage(st,u,u.maxHp*sk.siphon,false,interceptor,NO_GUARD);
+    } else if (sk.drain && u.alive) {
       u.hp = min(u.maxHp, u.hp + dealt * sk.drain);
       if (dealt > 0) st.fx.push({ kind: 'drain', x: t.x, y: t.y, tx: u.x, ty: u.y, t: 0 });
     }
@@ -2404,10 +2411,11 @@ const Battle = (() => {
       if(relief) {
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
-        if(pressured) {
+        if(pressured || boss.skills[1].sunder) {
           // 연타를 받던 전열을 가까운 동료가 인계하면 적이 목표를 놓쳐 빈틈이 생긴다.
           if(u.strain && dist(relief,boss)<=36 && !barrier(st,relief,boss) && !(boss.regroupUntil>st.t)) {
             boss.regroupUntil=st.t+4;
+            if(boss.skills[1].sunder) damage(st,boss,boss.maxHp*boss.skills[1].sunder,false,relief,NO_GUARD);
             boss.skills[0].left+=0.85;
             boss.skills[1].left+=1.6;
             boss.openUntil=max(boss.openUntil||0,st.t+1.5);
@@ -2566,7 +2574,7 @@ const Battle = (() => {
         score-=40*(e.strain||0);
       } else if (u.raidSize && sk.aim) {
         if (sk.aim==='weak') score=e.hp/e.maxHp*1000+d/100;
-        if (sk.aim==='rear') score=-d-(isBack(e)?150:0);
+        if (sk.aim==='rear') score=-d-(isBack(e)?(sk.siphon && e.g.kind==='own'?300:150):0);
         if (sk.aim==='heal' && e.healer) score-=150;
         if (sk.aim==='chief' && e.captain) score-=150;
         if (sk.aim==='armor') score-=e.def*150;

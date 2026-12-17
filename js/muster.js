@@ -225,7 +225,7 @@ Object.assign(Game, {
           aoe:Math.round((grand?42:34)*(pattern.radius||1)),cd:grand?4:5}];
         const phases=this.raidPhases[c.enemy];
         if(phases)beast.raidPhases=phases.map(({skill,blast},i)=>({
-          ...special,stun:0,...skill,edge:blast?0.65:1,cd:beast.sk[1].cd*0.75**(i+1)
+          ...special,stun:0,...skill,edge:skill.edge??(blast?0.65:1),cd:beast.sk[1].cd*0.75**(i+1)
         }));
         groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
       }
@@ -499,7 +499,7 @@ Object.assign(Game, {
     '화산군주 라가르': {tier:'calamity',size:50,hp:2.17,lands:['mountain'],pressure:true,hint:'전열을 뒤흔들고 주변을 4초 동안 불태웁니다.',skill:{name:'용암 갈기',dot:[0.18,4],stun:0.85,dmg:1.5},radius:1.18},
     '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다.',skill:{name:'악몽의 인분',snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
     '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.27,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다.',skill:{name:'창공의 벼락',aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},
-    '일식룡 모르바': {tier:'calamity',size:50,hp:4.45,lands:['holy'],blast:true,hint:'부대장 주변에 일식의 숨결을 뿜습니다. 체력이 낮을수록 더 큰 피해를 줍니다.',skill:{name:'검은 해의 숨결',aim:'chief',range:96,exec:0.8,slow:3,stun:0,dmg:2},radius:1.05},
+    '일식룡 모르바': {tier:'calamity',size:50,hp:4.45,lands:['holy'],blast:true,hint:'부대장 주변의 전열 방어를 약화시킵니다. 근접 교대로 연타를 끊으면 모르바 최대 체력 5%만큼 반격합니다.',skill:{name:'검은 해의 숨결',sunder:0.05,aim:'chief',range:96,exec:0.8,slow:3,stun:0,dmg:1.72},radius:1.05},
   },
 
   // 격노·폭주 특기는 서로 독립된 기술이다. 출격 시 전투 기록에 두 단계 모두 저장한다.
@@ -533,8 +533,8 @@ Object.assign(Game, {
       {hint:'후열을 추적하는 번개로 주변까지 기절시킵니다.',skill:{name:'뇌운 추격',aim:'rear',snipe:true,range:104,shot:'bolt',aoe:36,stun:1,dmg:2.2}}
     ],
     '일식룡 모르바': [
-      {hint:'고립된 병사의 생명력을 빼앗습니다.',skill:{name:'그림자 잠식',aim:'alone',range:108,aoe:34,drain:0.45,slow:3,dmg:0.92}},
-      {hint:'밀집한 곳을 불태웁니다. 부상자는 추가 피해를 받습니다.',blast:true,skill:{name:'멸광의 불길',aim:'cluster',range:96,shot:'fire',aoe:44,dot:[0.13,3],exec:0.6,dmg:0.7}}
+      {hint:'직속 후열을 추적합니다. 후열 보호로 흡혈을 끊으면 모르바 최대 체력 10%만큼 반격하고 다음 특기를 늦춥니다.',skill:{name:'그림자 잠식',aim:'rear',snipe:true,siphon:0.10,range:108,aoe:24,drain:0.45,slow:3,dmg:0.8}},
+      {hint:'밀집한 곳을 불태우며 부상자에게 추가 피해를 줍니다. 산개하면 가장자리 피해가 크게 줄어듭니다.',blast:true,skill:{name:'멸광의 불길',aim:'cluster',range:96,shot:'fire',aoe:44,edge:0.25,dot:[0.13,3],exec:0.6,dmg:0.7}}
     ]
   },
 

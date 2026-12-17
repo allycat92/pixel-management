@@ -520,6 +520,15 @@ for(const key of ['ancient','calamity']){
   assert.ok(cast,enemy);
   const x=cast.targets[0][0];
   if(sk.dash) assert.ok(boss.x<238,enemy);
+  if(enemy==='일식룡 모르바'){
+   assert.ok(sk.sunder && !boss.skills[0].pressure);
+   for(let i=0;i<16 && !allies.some(u=>u.strain);i++) B.step(state);
+   assert.ok(allies.some(u=>u.strain===1));
+   assert.ok(!allies[3].strain && !allies[4].strain);
+   const [shadow,fire]=boss.raidPhases;
+   assert.ok(shadow.aim==='rear' && shadow.snipe && shadow.drain>0);
+   assert.ok(fire.aim==='cluster' && fire.edge<sk.edge);
+  }
   if(enemy==='전갈 거인') assert.equal(x,208);
   if(enemy==='설인') assert.equal(x,168);
   if(enemy==='리치의 망령') assert.equal(x,173);
@@ -650,7 +659,7 @@ for(const key of ['ancient','calamity']){
  assert.ok(wingStrike(true,false)>plain);
  assert.ok(wingStrike(true,true)>wingStrike(true,false));
  // A rested fighter can relieve a wounded ally even without a pressure attack.
- const exchange=(deployment,legacy=false,far=false)=>{
+ const exchange=(deployment,legacy=false,far=false,sunder=false)=>{
   const data=G.muster(card,party.map(u=>({...u,deployment,directive:'rotate'})));
   const enemy=data.groups.find(g=>g.side===1).units[0];
   assert.equal(enemy.raidRoles,1);
@@ -665,9 +674,17 @@ for(const key of ['ancient','calamity']){
    u.skills.forEach(k=>k.left=5);
   }
   a.hp=a.maxHp*0.55;
+  if(sunder){
+   b.skills[1].sunder=G.raidPatterns['일식룡 모르바'].skill.sunder;
+   a.strain=1;
+   a.strainEnd=3;
+  }
   B.step(state);
   return {a,r,b,state};
  };
+ const counter=exchange('center',false,false,true);
+ assert.ok(!counter.a.strain && counter.b.taken>0 && counter.b.skills[1].left>5);
+ assert.equal(exchange('center',false,true,true).b.taken,0);
  const rotated=exchange('center');
  assert.ok(rotated.a.braceUntil>0 && rotated.r.relieveUntil>0 && rotated.b.exposedUntil>0);
  assert.equal(rotated.b.target,rotated.r);
@@ -684,7 +701,7 @@ for(const key of ['ancient','calamity']){
  B.step(broken.state);
  assert.ok(broken.b.target.healer || broken.b.target.skills[0].shot);
  // Only a nearby, combat-capable guard can block the extra rear-line hit.
- const exposed=(directive,far,stunned,wing=false)=>{
+ const exposed=(directive,far,stunned,wing=false,siphon=false)=>{
   const spec=G.muster(card,party.map(u=>({...u,directive})));
   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
   const [lead,front,medic]=st.units;
@@ -696,10 +713,20 @@ for(const key of ['ancient','calamity']){
    u.skills.forEach(k=>k.left=5);
    if(stunned && j!==2) u.stunUntil=1;
   }
-  Object.assign(boss.skills[1],{snipe:true,left:0,aoe:5,aim:'heal'});
+  if(siphon){
+   const shadow=G.raidPhases['일식룡 모르바'][0].skill;
+   Object.assign(boss.skills[1],shadow,{shot:null,left:0});
+   boss.hp=boss.maxHp*0.8;
+  }else Object.assign(boss.skills[1],{snipe:true,left:0,aoe:5,aim:'heal'});
   B.step(st);
+  if(siphon) return {heal:boss.hp-boss.maxHp*0.8,cd:boss.skills[1].left,blocked:st.fx.some(f=>f.text==='흡혈 차단')};
   return medic.taken;
  };
+ const blocked=exposed('screen',false,false,false,true);
+ const drained=exposed('auto',false,false,false,true);
+ assert.ok(blocked.blocked && blocked.heal<0);
+ assert.ok(!drained.blocked && drained.heal>0);
+ assert.ok(Math.abs(blocked.cd-drained.cd-1.5)<1e-8);
  const direct=exposed('auto');
  assert.ok(direct>0 && exposed('screen')<direct*0.35);
  assert.ok(exposed('screen',false,false,true)<exposed('screen'));
