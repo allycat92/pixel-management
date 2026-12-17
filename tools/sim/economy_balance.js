@@ -1,4 +1,7 @@
 'use strict';
+// node tools/sim/economy_balance.js all 27 [years] [--raw|--csv]
+const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
+const modes=['idle','post','light','active','late','mixed','quick','twice','seasonal','expand'];
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']);
 function play(seed,mode,years){
@@ -10,11 +13,43 @@ function play(seed,mode,years){
  G.chooseStarter(ctx.STARTER_CAPTAINS[idx]);
  const s=G.state;
  assert.equal(s.gold,450);
- let long=0,jobs=0,hires=0,retired=0,low=0,spent=0;
- const snapshots={};
+ assert.equal(s.accounts.opening,450);
+ assert.equal(s.day,1);assert.equal(G.seasonIndex(),0);
+ const managed=!['idle','light'].includes(mode),frequent=['quick','seasonal','expand'].includes(mode);
+ const any=['twice','seasonal','expand'].includes(mode);
+ let long=0,jobs=0,hires=0,retired=0,low=0,spent=0,arrears=0,negative=0,expanded=0,secondJobs=0;
+ let immediateGold=0,termGold=0,termWins=0,termReturns=0,fees=0;
+ let payroll=0,reward=0,turns=0,readyYears=0;
+ const snapshots=[];
+ function reports(){
+  while(s.pendingReports.length){
+   const r=s.pendingReports.shift();
+   if(r.quest){
+    if(G.instantContract(r.quest))immediateGold+=r.gold;
+    else {
+     termGold+=r.gold;termReturns++;
+     if(['great','success'].includes(r.outcome))termWins++;
+    }
+   }
+   if(r.special==='dialog'&&r.choice)G.applyChoice(r.choice.hero,r.choice.ch,0);
+   if(r.special==='tbChoice')G.tiebreakReward(r.hero,G.tbBranches(r.hero)[0]);
+   if(r.special==='cultOath'&&!s.oath&&!s.over&&G.oathSeals().length){
+    s.reportSlot={item:r};
+    try{G.answerOath(null)}finally{s.reportSlot=null}
+   }
+  }
+ }
+ function finances(year){
+  assert.ok(Number.isFinite(s.gold));
+  if(!negative&&s.gold<0)negative=year;
+  if(!arrears&&G.backPayTotal()>0)arrears=year;
+  if(!low&&(s.gold<G.paydayTotal()||G.backPayTotal()))low=year;
+ }
  for(let year=1;year<=years&&!s.over;year++){
-  s.pendingReports.length=0;
-  const co=G.ownCompanies()[0],managed=['active','post','late','mixed'].includes(mode);
+  reports();
+  const co=G.ownCompanies()[0];
+  const opening=s.gold;
+  let worked=false;
   if(managed){
    const stock=s.gold;
    const applicant=G.scoutState().list.slice().sort((a,b)=>G.prospectAsk(a)-G.prospectAsk(b))[0];
@@ -27,13 +62,30 @@ function play(seed,mode,years){
    const old=s.mercs.find(m=>G.isOrdinaryUnit(m)&&G.ageOf(m)>=50&&!G.retirementBlock(m));
    if(old && s.gold>150 && applicant && G.prospectAsk(applicant)<s.gold-50)
     retired+=+G.retire(old.id);
-   if(co && s.mercs.length<5){
+   if(mode==='expand' && !expanded && co && !co.missionId){
+    // Promote an eligible aide, then pay for the office and company normally.
+    const officer=G.members(co).find(m=>!G.officerBlock(m,false));
+    if(officer)G.advanceOfficer(officer.id);
+    const aide=G.aideOf(co);
+    const cost=G.companyCost()+(G.maxCompanies()<2?G.facilityCost('barracks'):0);
+    if(aide && !G.officerBlock(aide,true) && s.gold>=cost+Math.max(150,3*G.paydayTotal())){
+     if(G.maxCompanies()<2)G.upgrade('barracks');
+     if(G.maxCompanies()>=2 && G.advanceOfficer(aide.id,true)){
+      const next=G.createCompany(false);
+      assert.ok(next);G.assign(aide.id,next.id);assert.equal(G.leader(next),aide);
+      expanded=year;
+     }
+    }
+   }
+   const dest=G.ownCompanies().filter(c=>!c.missionId&&G.members(c).length<5)
+     .sort((a,b)=>G.members(a).length-G.members(b).length)[0];
+   if(dest&&s.mercs.length<5*G.ownCompanies().length){
     const kin=s.ledger.era.families.find(h=>!h.joined&&s.day-h.born>=18);
     const r=applicant;
     const size=s.mercs.length;
     if(kin && s.gold>=60+G.paydayTotal()) G.recruitKin(kin.id);
     else if(r && s.gold>=G.prospectAsk(r)+G.paydayTotal()) G.scoutHire(r.key);
-    if(s.mercs.length>size){hires++;G.assign(s.mercs.at(-1).id,co.id);}
+    if(s.mercs.length>size){hires++;G.assign(s.mercs.at(-1).id,dest.id);}
    }
    if(mode!=='post'){
     const reserve=Math.max(150,3*G.paydayTotal());
@@ -48,39 +100,86 @@ function play(seed,mode,years){
    }
    spent+=stock-s.gold;
   }
-  const longJob=mode==='mixed' && year%3===0;
-  const limit=mode==='idle'||mode==='post'||(mode==='late'&&year<=6)?0:mode==='light'||longJob?1:2;
-  if(limit && co && G.leader(co)?.status==='idle'){
-   let n=0;
-   const targets=s.contracts.filter(c=>!!G.instantContract(c)!==longJob&&!c.operation&&!c.ruin&&!c.boss).sort((a,b)=>a.level-b.level||b.reward-a.reward);
-   for(const c of targets){
-    const ms=G.availableMembers(co);
-    if(c.size>ms.length||c.level>Math.max(2,Math.ceil(ms.reduce((v,m)=>v+m.level,0)/ms.length)+1))continue;
-    if(G.dispatch(c.id,[{companyId:co.id,memberIds:ms.map(m=>m.id)}])){
-     jobs++;if(longJob)long++;if(++n>=limit||s.over) break;
+  finances(year);
+  for(let season=0;season<4&&!s.over;season++){
+   assert.equal(G.seasonIndex(),season);assert.equal(s.day,year);
+   const longJob=mode==='mixed' && year%3===0;
+   const go=frequent||(!['idle','post'].includes(mode)&&!(mode==='late'&&year<=6)&&
+    (season===0||season===2&&mode!=='light'&&!longJob));
+   if(go)for(const team of G.ownCompanies()){
+    if(team.missionId||G.leader(team)?.status!=='idle'||s.over)continue;
+    const ms=G.availableMembers(team).filter(m=>m.fatigue<80);
+    if(!ms.includes(G.leader(team)))continue;
+    const maxLevel=Math.max(2,Math.ceil(ms.reduce((v,m)=>v+m.level,0)/ms.length)+1);
+    const targets=s.contracts.filter(c=>!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
+      c.size<=ms.length&&c.level<=maxLevel&&(any||!!G.instantContract(c)!==longJob))
+      .sort((a,b)=>a.level-b.level||b.reward-a.reward);
+    for(const c of targets){
+     const instant=G.instantContract(c);
+     if(G.dispatch(c.id,[{companyId:team.id,memberIds:ms.map(m=>m.id)}])){
+      jobs++;worked=true;if(!instant)long++;if(team!==co)secondJobs++;
+      reports();break;
+     }
     }
    }
+   finances(year);
+   if(s.over)break;
+   G.nextDay();turns++;
+   assert.equal(s.day,year+Number(season===3));
+   assert.equal(G.seasonIndex(),(season+1)%4);
+   if(season===3){
+    const a=s.annualReports[0];
+    assert.equal(a.year,year);assert.equal(a.opening,opening);assert.equal(a.closing,s.gold);
+    assert.equal(a.closing,a.opening+a.reward-a.payroll+a.other);
+    reward+=a.reward;payroll+=a.payroll;fees+=a.rent||0;
+   }
+   finances(year);reports();
   }
-  if(!s.over) assert.ok(G.dayRun());
-  assert.ok(Number.isFinite(s.gold));
-  assert.equal(s.day,year+1);
-  if(!low && (s.gold<G.paydayTotal()||G.backPayTotal()))low=year;
-  if([5,10,20,30,40,years].includes(year)||s.over)
-   snapshots[year]={net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,over:s.over||null};
+  if(turns===4*year)assert.equal(reward,immediateGold+termGold);
+  if(worked)readyYears++;
+  snapshots.push({year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
+   over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
- return snapshots;
+ return {mode,seed,starter:ctx.STARTER_CAPTAINS[idx],snapshots};
 }
-const median=a=>{a.sort((x,y)=>x-y);const i=Math.floor(a.length/2);return a.length%2?a[i]:(a[i-1]+a[i])/2;};
-function run(mode,n,years){
- const samples=Array.from({length:n},(_,i)=>play(i+1,mode,years));
- for(const y of [5,10,20,30,40].filter(y=>y<=years)){
-  const rows=samples.map(a=>a[y]||Object.values(a).at(-1)),alive=rows.filter(a=>!a.over);
-  const med=k=>alive.length?median(alive.map(a=>a[k])):null;
-  console.log(mode,y,JSON.stringify({n,low:rows.filter(a=>a.low).length,bankrupt:rows.filter(a=>a.over==='bankrupt').length,alive:alive.length,net:med('net'),long:med('long'),jobs:med('jobs'),retired:med('retired'),hires:med('hires'),spent:med('spent')}));
+function quantile(a,p){
+ if(!a.length)return null;
+ const i=(a.length-1)*p,j=Math.floor(i);
+ return +(a[j]+(i-j)*(a[Math.ceil(i)]-a[j])).toFixed(1);
+}
+function summarize(mode,samples,y){
+ const rows=samples.map(a=>a.snapshots[y-1]||a.snapshots.at(-1)),alive=rows.filter(a=>!a.over);
+ const count=k=>rows.filter(a=>a[k]).length;
+ const stat=(k,p=0.5)=>quantile(alive.map(a=>a[k]).sort((x,z)=>x-z),p);
+ return {mode,y,n:rows.length,alive:alive.length,bankrupt:rows.filter(a=>a.over==='bankrupt').length,
+  low:count('low'),negative:count('negative'),arrears:count('arrears'),expanded:count('expanded'),
+  p10:stat('net',0.1),p90:stat('net',0.9),...Object.fromEntries(
+  ['net','jobs','long','reward','immediateGold','termGold','termWins','termReturns','payroll','fees','spent','hires','retired','secondJobs','readyYears','roster'].map(k=>[k,stat(k)]))};
+}
+function csvRows({mode,seed,starter,snapshots}){
+ return snapshots.map(r=>[mode,seed,starter,...Object.values(r)].join(','));
+}
+if(!isMainThread){
+ const {mode,n,years}=workerData;
+ parentPort.postMessage(Array.from({length:n},(_,i)=>play(i+1,mode,years)));
+}else{
+ const requested=process.argv[2]||'all',n=Number(process.argv[3]||27),years=Number(process.argv[4]||40);
+ assert.ok(Number.isSafeInteger(n)&&n>0&&Number.isSafeInteger(years)&&years>0);
+ assert.ok(requested==='all'||modes.includes(requested));
+ const selected=requested==='all'?modes:[requested];
+ const csv=new Map();
+ for(const mode of selected){
+  const worker=new Worker(__filename,{workerData:{mode,n,years}});
+  worker.once('message',samples=>{
+   if(process.argv.includes('--csv')){
+    csv.set(mode,samples);
+    if(csv.size===selected.length){
+     console.log(['mode','seed','starter',...Object.keys(samples[0].snapshots[0])].join(','));
+     for(const key of selected)for(const row of csv.get(key))console.log(csvRows(row).join('\n'));
+    }
+   }else if(process.argv.includes('--raw'))console.log(JSON.stringify(samples));
+   else for(const y of new Set([5,10,20,30,40,50,years].filter(x=>x<=years)))
+    console.log(JSON.stringify(summarize(mode,samples,y)));
+  });
  }
 }
-const modes=['idle','post','light','active','late','mixed'];
-const requested=process.argv[2]||'all', count=Number(process.argv[3]||27);
-assert.ok(Number.isInteger(count)&&count>0);
-assert.ok(requested==='all'||modes.includes(requested));
-for(const mode of modes) if(requested==='all'||mode===requested) run(mode,count,40);
