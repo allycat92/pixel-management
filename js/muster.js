@@ -5,6 +5,83 @@
 // 3단계: Game.RESOLVE === 'battle' 이면 굳힌 편성의 전투가 결과를 정한다 (battleResolve). 브라우저의 새 게임 기본(11-27). 'roll' 은 예전 판정 — stage3_notes.md
 'use strict';
 
+// 이름, 고정 전투 교범, 고유 특기, 이명, 특기 주기 배율. 앞 여섯은 장수, 뒤 둘은 수도 대장군.
+const GENERAL_ROLL = {
+  crown: [
+    ['레오릭','crusader','금사자 돌격','왕실 창기대장',0.885], ['아델린','arbalest','왕관의 일제사격','왕비의 사수',1.105],
+    ['마티아스','runesmith','백성벽의 맹세','서문 파수장',1.065], ['로웨나','lightbearer','여왕의 자비','빈민가의 성녀',0.925],
+    ['에드릭','archmagus','왕도 유성우','별탑 원장',1.135], ['실베르','demonhunter','은십자 축복','은빛 사제',0.865],
+    ['갈라하르','dragonslayer','왕검 단두','용의 맹약자',1.085], ['이솔데','windhunter','황금 매의 연사','황금 매',0.905]
+  ],
+  north: [
+    ['베른하르트','runesmith','빙벽 진형','동문 수비대장',0.888], ['프리다','beastmaster','설원 늑대몰이','설원의 사냥꾼',1.108],
+    ['엘가르','crusader','흑록 돌격','흑록 기사',1.068], ['로잘린','archmagus','동짓밤의 별똥비','겨울 별지기',0.928],
+    ['울리히','arbalest','공작의 쇠비','산성의 눈',1.138], ['미레나','censer','보랏빛 안개','안개 백작',0.868],
+    ['볼프람','titan','동토 분쇄','동토의 망치',1.088], ['카타리나','shadowqueen','극야의 검무','긴 밤의 주인',0.908]
+  ],
+  cities: [
+    ['피에로','arbalest','도선교 십자사격','수문관',0.891], ['벨리사','censer','수은 연무','수은상',1.111],
+    ['루치오','purifier','유리 가마','유리 장인',1.071], ['테레사','lightbearer','시민 구호령','구호원장',0.931],
+    ['막시모','runesmith','금고 봉쇄','금고지기',1.141], ['니콜로','elfwarden','시계탑 저격','종탑 저격수',0.871],
+    ['도리아','shadowqueen','가면극의 피날레','천의 얼굴',1.091], ['파비안','windhunter','은화 소나기','은화 공작',0.911]
+  ],
+  church: [
+    ['라파엘','lightbearer','일곱 종의 은총','새벽 종지기',0.894], ['클레아','purifier','단죄의 화관','심판관',1.114],
+    ['바실리','crusader','성묘 탈환','성묘 기사',1.074], ['베로니카','arbalest','순교자의 화살비','순례길 수호자',0.934],
+    ['라자르','demonhunter','속죄 기도','고해 사제',1.144], ['엘리안','censer','장례의 향','장례사',0.874],
+    ['세베린','dragonslayer','이단 처형','백의 참수인',1.094], ['아그네스','titan','대성당의 종격','대종의 목소리',0.914]
+  ],
+  elves: [
+    ['아란델','elfwarden','월계수의 추적','월계수 순찰자',0.897], ['리오라','rootkeeper','찔레 왕좌','찔레 공녀',1.117],
+    ['세린델','beastmaster','순록의 행진','순록의 벗',1.077], ['나이아','lightbearer','샘물의 축복','샘지기',0.937],
+    ['페일린','archmagus','반딧불 별무리','별빛 직조사',1.147], ['타르웬','censer','수면 꽃가루','잠의 정원사',0.877],
+    ['아에린','windhunter','은숲의 장대비','은숲의 바람',1.097], ['실라스','shadowqueen','초승달의 춤','그믐의 칼',0.917]
+  ],
+  clans: [
+    ['크루간','beastmaster','붉은 송곳니','붉은 이빨',0.900], ['타샤','rootkeeper','들장미 덫','가시술사',1.120],
+    ['우르크','runesmith','가죽북 울림','전쟁 북지기',1.080], ['마카','purifier','들불의 제전','초원 불지기',0.940],
+    ['라툼','crusader','멧돼지 돌진','강철 어금니',1.150], ['오르사','arbalest','뼈화살 세례','뼈깃 사수',0.880],
+    ['브로칸','titan','산맥 쪼개기','산을 가른 자',1.100], ['샤이라','dragonslayer','거수 목따기','거수 사냥꾼',0.920]
+  ],
+  jarls: [
+    ['하콘','runesmith','방패벽 결속','방패 형제장',0.903], ['시그네','beastmaster','흰곰의 행군','백곰의 딸',1.123],
+    ['비요른','crusader','쇄빙선 돌격','쇄빙선장',1.083], ['루나르','archmagus','북극성 낙하','밤하늘 길잡이',0.943],
+    ['아스트리','demonhunter','오로라의 숨','극광의 사제',1.153], ['스텐','arbalest','작살 소나기','포경 대장',0.883],
+    ['할바르','titan','빙하 붕괴','빙해의 왕손',1.103], ['에이라','windhunter','눈보라 연사','겨울바람',0.923]
+  ],
+  marsh: [
+    ['네사','censer','늪독 안개','독초 수집가',0.906], ['로건','rootkeeper','검은 갈대 감옥','갈대늪 파수꾼',1.126],
+    ['에녹','beastmaster','악어떼 습격','악어지기',1.086], ['모린','purifier','도깨비불 윤무','늪불지기',0.946],
+    ['칼릭','elfwarden','갈대밭 매복','물새 사냥꾼',1.156], ['비비안','lightbearer','연꽃의 이슬','연못의 치유사',0.886],
+    ['마브','shadowqueen','물그림자 칼춤','두 번째 그림자',1.106], ['그렌','dragonslayer','수룡 도살','수룡의 원수',0.926]
+  ],
+  corsairs: [
+    ['로코','arbalest','좌현 포격','포술장',0.909], ['카밀라','purifier','화약고 폭파','화약 배합사',1.129],
+    ['델마르','crusader','갑판 강습','접현 대장',1.089], ['네리사','censer','먹물 연막','검은 물결',0.949],
+    ['바르토','runesmith','닻 내리기','쇠닻 갑판장',1.159], ['산티아','archmagus','등대의 낙성','등대 약탈자',0.889],
+    ['카시안','windhunter','무역풍 난사','계절풍의 기수',1.109], ['마르셀라','shadowqueen','붉은 파도 검무','핏빛 선장',0.929]
+  ],
+  khan: [
+    ['바투','beastmaster','초원의 이리떼','회색 늑대',0.912], ['사란','elfwarden','매사냥','매지기',1.132],
+    ['테무르','crusader','철기 돌파','철기 선봉장',1.092], ['알탄','arbalest','반월 궁진','반월 궁사',0.952],
+    ['보르테','lightbearer','푸른 하늘의 숨','푸른 하늘의 무녀',1.162], ['쿠빌','purifier','초원 방화','들불 기수',0.892],
+    ['나란','windhunter','천리 질사','천리의 눈',1.112], ['오고타','dragonslayer','칸의 참수도','황금 천막의 칼',0.932]
+  ],
+  cult_ember: [
+    ['칼데르','purifier','분화구','용광로지기',0.915], ['신드라','archmagus','화산탄 낙하','불비의 예언자',1.135],
+    ['아슈','censer','잿가루 장막','재의 순례자',1.095], ['로크','crusader','불씨 돌진','잿빛 선봉장',0.955],
+    ['밀라','arbalest','유황 화살비','유황 광부',1.165], ['세탄','runesmith','숯불 방진','숯불 대장장이',0.895],
+    ['바르칸','titan','용암 균열','화산의 심장',1.115], ['이그라','dragonslayer','불길의 낫','불의 수확자',0.935]
+  ],
+  cult_blackoath: [
+    ['오르벤','censer','침묵의 연기','검은 향지기',0.918], ['리세트','rootkeeper','맹약의 사슬','서약의 간수',1.138],
+    ['제르','demonhunter','핏빛 세례','피의 세례자',1.098], ['모르텐','beastmaster','검은 사냥개','장송의 사냥꾼',0.958],
+    ['에스라','archmagus','타락한 성좌','별을 지운 자',1.168], ['사일','elfwarden','서약자의 표적','침묵의 추적자',0.898],
+    ['녹티아','shadowqueen','열세 번째 밤','밤의 서약자',1.118], ['카론','windhunter','망각의 화살비','망각의 인도자',0.938]
+  ]
+};
+
+
 // 결과를 정하는 방식: 'roll' (기본, 오늘의 성공 확률 판정) | 'battle' (출격 때 굳힌 편성의 능력치 전투).
 // 저장에 남는다(state.resolve, 없으면 'roll'). 브라우저의 새 게임은 Game.newGame('battle') 로 시작한다(js/main.js·ui.js newGameNow, 주소 ?resolve=roll 이면 'roll').
 // 인자 없는 Game.newGame() 은 'roll' 그대로 — 봇·시뮬레이터(tools/sim)의 회귀 기준(md5)을 지키려는 것이다.
@@ -829,6 +906,19 @@ Object.assign(Game, {
   // 보통 결전: 적 편에 3단 대장급 1 + 영웅급 1. 수도 결전: 4단 대장급 1 + 영웅급 2–3 + 3단 대장급 1, 나머지 병사도 KINGS_LV·CAP_K (재앙 결전 급).
   // 길드가 주도하지 못하는 결전(c.campaign.lead 거짓 — 등급 A 전, 수도 결전은 S 전)에는 의뢰주 쪽 지원 부대에도 같은 편성이 CHAMP_ALLY 배율로 선다.
   // 대장급은 그 단의 대장 키트(기본기·지휘 패시브·궁극기)를 세력 병사 외형으로 쓴다. 의뢰에만 달린 난수 (보낸 용병단과 무관)
+  generals(f) {
+    return (GENERAL_ROLL[f] || []).map(([name,key,skill,title,pace],i) => {
+      // First special trades burst for frequency. Do not mutate shared captain skills.
+      const acts = CAPTAIN_CLASSES[key].acts.slice(), sk = {...acts[1],name:skill};
+      const scaled = value => +(value*pace).toFixed(2);
+      sk.cd = scaled(sk.cd);
+      if (sk.dmg) sk.dmg = scaled(sk.dmg);
+      if (sk.heal) sk.heal = scaled(sk.heal);
+      if (sk.buff) sk.buff = {...sk.buff,dur:scaled(sk.buff.dur)};
+      acts[1] = sk;
+      return {id:f+'_'+i,index:i,kind:i<6?3:4,name,title,key,acts,pace};
+    });
+  },
   champRoster(cp, r) { return cp.capital ? [4, 'h', 'h', ...(r() < 0.5 ? ['h'] : []), 3] : [3, 'h']; },
   champUnit(f, kind, lv, k, r, ally) {
     const KN = Stats.KN, F = FACTIONS[f] || FACTIONS.locals, idx = Math.floor(r() * 100);
@@ -836,11 +926,14 @@ Object.assign(Game, {
       const lk = factionSoldierLook(f, idx);
       return { look: lk, cls: lk.cls, named: `${F.short} 용사`, unique: true, rank: 'big', st: Stats.generic(lk.cls, lv, 'big', KN.CHAMP_KH * k) };
     }
-    const keys = Object.keys(CAPTAIN_CHALLENGES).filter((x) => CAPTAIN_CHALLENGES[x].tier === kind && CAPTAIN_CLASSES[x]).sort();
-    const key = keys[Math.floor(r() * keys.length)], CC = CAPTAIN_CLASSES[key];
-    const lk = { ...factionSoldierLook(f, idx), cls: CC.style };
-    const u = { look: lk, cls: CC.style, named: `${F.short} ${kind === 4 ? '대장군' : '장수'}`, unique: true, rank: 'big', champ: kind,
-      st: Stats.generic(CC.style, lv, 'big', KN.CHAMP_K[kind === 4 ? 1 : 0] * k * (CC.ult && !ally ? ULT_TUNE.tbK : 1)), sk: CC.acts };
+    const pool = this.generals(f).filter(g=>g.kind===kind);
+    const general = pool[Math.floor(r()*pool.length)];
+    // Non-military factions have no general staff.
+    const key = general?.key || (kind===4?'titan':'crusader'), CC = CAPTAIN_CLASSES[key];
+    const lk = { ...factionSoldierLook(f, general?.index ?? idx), cls: CC.style };
+    const u = { look: lk, cls: CC.style, general: general?.id, generalKit: general?.key, generalTitle: general?.title,
+      named: general?.name || `${F.short} ${kind === 4 ? '대장군' : '장수'}`, unique: true, rank: 'big', champ: kind,
+      st: Stats.generic(CC.style, lv, 'big', KN.CHAMP_K[kind === 4 ? 1 : 0] * k * (CC.ult && !ally ? ULT_TUNE.tbK : 1)), sk: general?.acts || CC.acts };
     if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
     if (CC.ult) u.ult = { key, pow: 1 };
     return u;

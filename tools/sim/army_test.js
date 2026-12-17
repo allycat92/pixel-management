@@ -16,6 +16,35 @@ function start(seed=1){
  const assault=ops=>G.siegeCard(recon.operation.base,'assault',['recon',...ops],['recon',...ops]);
  return {G,s,B,party,small,recon,big,assault};
 }
+// Deterministic faction officers and their serialized specializations.
+{
+ const {G,B,party,small}=start(150);
+ const names=new Set(), skills=new Set();
+ const spec=G.muster(small,party);
+ for(const f of ['crown','north','cities','church','elves','clans','jarls','marsh','corsairs','khan','cult_ember','cult_blackoath']){
+  const roster=G.generals(f);
+  assert.equal(roster.length,8);
+  for(const g of roster){
+   const pool=roster.filter(x=>x.kind===g.kind);
+   const roll=(pool.indexOf(g)+.5)/pool.length;
+   const officer=G.champUnit(f,g.kind,18,1,()=>roll,false);
+   assert.equal(officer.general,g.id);
+   assert.equal(officer.generalTitle,g.title);
+   assert.equal(officer.generalKit,g.key);
+   assert.equal(officer.named,g.name);
+   assert.equal(officer.sk[1].name,g.acts[1].name);
+   assert.ok(officer.sk[1].cd>0 && officer.sk[2].cd>0);
+   names.add(officer.named);skills.add(officer.sk[1].name);
+   spec.groups.find(group=>group.side===1).units[0]=officer;
+   const saved=JSON.parse(JSON.stringify(spec));
+   const replay=B.begin(saved);
+   assert.equal(replay.units.find(u=>u.general===g.id).skills[1].name,g.acts[1].name);
+   if(g.index===0 || g.index===7)assert.equal(B.run(spec).hash,B.run(saved).hash);
+  }
+ }
+ assert.equal(names.size,96);
+ assert.equal(skills.size,96);
+}
 const count=(spec,side)=>spec.groups.filter(g=>g.side===side).reduce((n,g)=>n+g.units.length,0);
 // The fort rating guides recruitment without scaling the garrison or side missions.
 {

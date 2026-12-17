@@ -1619,7 +1619,7 @@ const Battle = (() => {
     if (d > stop) { u.x = t.x - ((t.x - u.x) / d) * stop; u.y = t.y - ((t.y - u.y) / d) * stop; u.dashed = true; }
     u.face = t.x >= u.x ? 1 : -1; u.target = t; u.retarget = 0.5;
   }
-  const BOOM = (st, x, y, r, color) => st.fx.push({ kind: 'boom', x, y: y - 8, r, t: 0, color });
+  const BOOM = (st, u, x, y, r, color) => st.fx.push({ kind: 'boom', caster:u, ultimate:true, x, y: y - 8, r, t: 0, color });
   // 궁극기 동작 (CAPTAIN_ULT[key].fx). (st, 시전자, 표의 수, 조건이 준 목표 { t }, 서 있는 단위, 각성 배율) → false 면 목표가 없어 다음 평가로
   const ULT_FX = {
     // 검귀난무: 제자리 회전베기 n번, 그동안 흡혈·기절 면역
@@ -1644,7 +1644,7 @@ const Battle = (() => {
       later(st, D.dur, () => {
         if (!u.alive || u.fled) return;
         foesIn(st, u, u.x, u.y, D.endR).forEach((e) => stunFor(st, e, D.endStun));
-        BOOM(st, u.x, u.y, D.endR, '#7fd6e8');
+        BOOM(st, u, u.x, u.y, D.endR, '#7fd6e8');
       });
     },
     // 필승의 포진: 용병단 대기 감소 + 대장·부관 특기 즉시
@@ -1834,7 +1834,7 @@ const Battle = (() => {
         if (!best) return;
         const x = best.x, y = best.y;
         foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun, shot: 'fire' }));
-        BOOM(st, x, y, D.aoe, '#ff9a3c');
+        BOOM(st, u, x, y, D.aoe, '#ff9a3c');
       });
     },
     // 세계수의 분노: 우리 후열 주변의 적 묶기 + 후열 결계
@@ -1872,10 +1872,10 @@ const Battle = (() => {
       if (!t) return false;
       const x = t.x, y = t.y;
       foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg * pw, { pierce: 1, shot: 'fire' }));
-      BOOM(st, x, y, D.aoe, '#ff9a3c');
+      BOOM(st, u, x, y, D.aoe, '#ff9a3c');
       later(st, D.delay, () => {
         foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg2 * pw, { pierce: 1, shot: 'fire' }));
-        BOOM(st, x, y, D.aoe, '#ffd84a');
+        BOOM(st, u, x, y, D.aoe, '#ffd84a');
       });
     },
     // 화형 선고: 그 시전자에게 신성 일격 + 침묵, 주변 피해, 자기 주변 아군 치유
@@ -1885,7 +1885,7 @@ const Battle = (() => {
       ultHit(st, u, t, D.dmg * pw, { shot: 'holy' });
       if (t.alive) t.silenceUntil = max(t.silenceUntil || 0, st.t + D.silence * (t.boss ? 0.5 : 1));
       foesIn(st, u, t.x, t.y, D.aoe).forEach((e) => { if (e !== t) ultHit(st, u, e, D.dmg2 * pw, { shot: 'holy' }); });
-      BOOM(st, t.x, t.y, D.aoe, '#fff2a8');
+      BOOM(st, u, t.x, t.y, D.aoe, '#fff2a8');
       alliesIn(st, u, u.x, u.y, D.r).forEach((q) => { if (q.hp < q.maxHp) ultHeal(st, u, q, D.heal * pw); });
     },
     // 약탈의 밤: 처치마다 그 아군 회복·특기 즉시 (damage 의 처치 자리), 용병단 공격 +
@@ -1929,7 +1929,7 @@ const Battle = (() => {
       if (!fs.length) return false;
       fs.forEach((e) => ultHit(st, u, e, D.dmg * pw, { stun: D.stun, shot: 'fire' }));
       skillFx(st, u, { shot: 'fire', aoe: 30, targets: fs });
-      fs.slice(0, 6).forEach((e) => BOOM(st, e.x, e.y, 18, '#ff9a3c'));
+      fs.slice(0, 6).forEach((e) => BOOM(st, u, e.x, e.y, 18, '#ff9a3c'));
     },
     // 새벽의 부활: 쓰러진 용병단 아군 전원 일으킴 (상한 안에서) + 주변 치유
     dawn(st, u, D, c, live, pw) {
@@ -1955,7 +1955,7 @@ const Battle = (() => {
       skillFx(st, u, { aoe: D.aoe, stun: true, targets: fs.length ? fs : [u] });
       later(st, D.delay, () => {
         foesIn(st, u, x, y, D.aoe).forEach((e) => ultHit(st, u, e, D.dmg2 * pw));
-        BOOM(st, x, y, D.aoe, '#b0987a');
+        BOOM(st, u, x, y, D.aoe, '#b0987a');
       });
     },
   };
@@ -2122,7 +2122,7 @@ const Battle = (() => {
     const special = !basic;
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
-    if (sk.aoe) st.fx.push({ kind: 'boom', x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
+    if (sk.aoe) st.fx.push({ kind: 'boom', caster:u, skill:sk, x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
     // 같은 광역기를 여러 명이 피하더라도 반격은 한 번만 적용한다.
     if ((interceptor || dodger) && u.alive) {
       const counter=sk.siphon || sk.block || sk.evade;
@@ -2161,7 +2161,7 @@ const Battle = (() => {
       if (sk.buff) addBuff(st, a, sk.buff);
       if (u.pv && u.pv.healBuff) addBuff(st, a, { def: u.pv.healBuff.dr, dur: u.pv.healBuff.dur }, 'healBuff');
     });
-    if (sk.aoe) st.fx.push({ kind: 'ring', x: t.x, y: t.y - 6, r: sk.aoe, t: 0, color: '#7ed37e' });
+    if (sk.aoe) st.fx.push({ kind: 'ring', caster:u, skill:sk, x: t.x, y: t.y - 6, r: sk.aoe, t: 0, color: '#7ed37e' });
   }
 
   // 같은 윤곽을 미리보기, 이동, 전투 판정에 쓴다. 예전 저장은 사각형 판정을 보존한다.
@@ -2663,7 +2663,7 @@ const Battle = (() => {
     if (sk === u.skills[1]) bossGround(st,u,t);
     u.hold = st.t + HOLD;
     // 선두(captain)는 일반 지원병일 수도 있다. 실제 직책과 발동한 특기만 알린다.
-    const announce = sk !== u.skills[0] && sk.cd > 0 && !u.mon && !u.engine && (u.leader || u.aide || u.capKey);
+    const announce = sk !== u.skills[0] && sk.cd > 0 && !u.mon && !u.engine && (u.leader || u.aide || u.capKey || u.general);
     if (announce) st.fx.push({ kind: 'label', caster: u, skill: sk, x: u.x, y: u.y - 26, text: sk.name, t: 0, side: u.side });
     if (sk !== u.skills[0]) st.fx.push({ kind: 'cast', x: u.x, y: u.y, t: 0, r: max(12, sk.aoe || 12), color: sk.tgt === 'hurt' ? '#7ed37e' : SHOT_COLOR[sk.shot] || (sk.buff ? '#f2c94c' : '#ffffff') });
     // 아군 고유 간부의 특기는 전투당 첫 사용만 컷인으로 보여 준다.
@@ -2684,7 +2684,7 @@ const Battle = (() => {
       if (st.mor) Morale.cry(st, u, sk);   // MOR: 사기형 외침
       st.fx.push({ kind: 'skill', type: 'rally', x: u.x, y: u.y, r: sk.aoe, def: !!sk.buff.def, t: 0 });
       st.units.filter((a) => a.alive && !a.fled && a.side === u.side && dist(a, u) <= sk.aoe).forEach((a) => addBuff(st, a, sk.buff));
-      st.fx.push({ kind: 'ring', x: u.x, y: u.y - 6, r: sk.aoe, t: 0, color: sk.buff.def ? '#7fd6e8' : '#ef6a6a' });
+      st.fx.push({ kind: 'ring', caster:u, skill:sk, x: u.x, y: u.y - 6, r: sk.aoe, t: 0, color: sk.buff.def ? '#7fd6e8' : '#ef6a6a' });
       return;
     }
     if (sk.tgt === 'hurt') {

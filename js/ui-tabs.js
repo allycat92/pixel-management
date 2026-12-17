@@ -2127,6 +2127,7 @@
       const v = Game.standing(f);
       const ss = Game.standingState(v);
       const provs = Game.provincesOf(f);
+      const generals = Game.generals(f);
       if (Game.isDestroyed(f)) {
         return el('div', { class: 'card faction-card destroyed', style: `--fc:${F.color}` },
           el('div', { class: 'card-head' }, el('div', { class: 'crest-socket' }, factionFlag(f, 4)),
@@ -2142,6 +2143,12 @@
             el('div', { class: 'small muted', text: `국력 ${Game.strength(f)} · 영토 ${provs.length}곳` }))),
         el('p', { class: 'small muted desc', text: F.desc }),
         doctrineBox(f),
+        el('details',{class:'ledger-fold'},
+          el('summary',{text:'장군 명부 · '+generals.length+'명'}),
+          generals.map(g=>el('div',{class:'post-company'},
+            el('strong',{text:(g.kind===4?'대장군 ':'장수 ')+g.name+' · '+g.title}),
+            el('div',{class:'small',text:CAPTAIN_CLASSES[g.key].name+' · '+g.acts[1].name+' / '+g.acts[2].name}),
+            el('div',{class:'small muted',text:g.acts[1].name+' · '+describeBattle(g.acts[1])})))),
         el('div', { class: 'standing' },
           el('span', { class: 'small', text: '평판' }),
           el('div', { class: 'stand-bar' }, el('div', { class: 'stand-mid' }),

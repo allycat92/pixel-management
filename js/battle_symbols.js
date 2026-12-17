@@ -101,7 +101,7 @@ const BattleSym = (() => {
       return i >= 0 ? { id: 'ui/enemy_emblems_erden', i, tier: 0 } : null;
     }
     const hc = lk.hcls || (u.heroKey && typeof HEROES !== 'undefined' && HEROES[u.heroKey] && HEROES[u.heroKey].hcls);
-    for (const k of [u.capKey, lk.cap, hc]) { const i = k ? UNIQUE_EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/unique_emblems', i, tier: 0 }; }
+    for (const k of [u.generalKit, u.capKey, lk.cap, hc]) { const i = k ? UNIQUE_EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/unique_emblems', i, tier: 0 }; }
     for (const k of [lk.master, lk.adv, u.cls, lk.cls]) { const i = k ? EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/class_emblems', i, tier: lk.master ? 2 : lk.adv ? 1 : 0 }; }
     return null;
   };
@@ -501,7 +501,232 @@ const BattleSym = (() => {
   }
 
   // ───────── 전투 하나의 기호 보기 ─────────
-  // st: 전투 상태 (읽기만), K: battle.js 의 상수·도우미 { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, groupAlive }, names: 부대 표시 이름 (현황판과 같은 번호)
+  // 기호 전투 전용. 시뮬레이션 난수와 분리하고, 실제 착탄과 시전 문양을 구분한다.
+  const motifs = {
+    blade:['ff9268','blademaster lancer veteran crusader dragonslayer kai ivan kardin'],
+    ward:['74dfff','ironwall runesmith saintknight oswin torbi esben'],
+    storm:['77bdff','tactician spellblade archmagus siegemaster astel'],
+    leaf:['8dea80','huntress beastmaster elfwarden rootkeeper haida'],
+    fire:['ff792d','hedgemage warlord purifier pio ophil'],
+    sun:['ffdb66','fieldmedic pilgrim inquisitorlord lightbearer demonhunter arbalest seraphine isaac'],
+    eclipse:['cd85ff','fixer shadowlord hexer shadowqueen censer lyra morga'],
+    tide:['56efd7','bard admiral pirateking mooncaller marisol belok'],
+    quake:['ffb464','liberator titan grom'],
+    frost:['acfaff','frostjarl'],
+    gale:['c0ffec','windhunter khan']
+  };
+  const crests = {};
+  for (const [form,[color,keys]] of Object.entries(motifs))
+    keys.split(' ').forEach((key,i)=>{crests[key]={form,color:'#'+color,points:4+i};});
+  // Each pair is the first and second active. Both retain the owner's crest colour.
+  const techniques = {
+    blademaster:'blade gale',ironwall:'ward quake',tactician:'ward storm',lancer:'blade tide',
+    huntress:'leaf gale',hedgemage:'storm fire',fieldmedic:'sun ward',fixer:'eclipse blade',
+    veteran:'quake blade',windhunter:'gale tide',shadowlord:'eclipse blade',bard:'tide sun',
+    beastmaster:'leaf blade',runesmith:'ward quake',pilgrim:'sun tide',spellblade:'blade storm',
+    saintknight:'sun ward',hexer:'eclipse ward',liberator:'quake gale',admiral:'fire storm',
+    elfwarden:'gale leaf',warlord:'fire blade',khan:'quake gale',siegemaster:'quake blade',
+    inquisitorlord:'fire sun',pirateking:'tide fire',frostjarl:'frost gale',dragonslayer:'blade quake',
+    demonhunter:'sun ward',archmagus:'fire storm',lightbearer:'sun ward',shadowqueen:'blade eclipse',
+    titan:'quake ward',purifier:'fire sun',censer:'eclipse sun',mooncaller:'leaf tide',
+    rootkeeper:'leaf ward',crusader:'ward blade',arbalest:'sun storm',
+    kai:'leaf gale',seraphine:'sun tide',lyra:'eclipse blade',grom:'fire quake',astel:'eclipse storm',
+    marisol:'fire gale',oswin:'ward blade',torbi:'frost quake',haida:'blade gale',morga:'eclipse leaf',
+    pio:'ward blade',isaac:'sun tide',belok:'blade tide',esben:'ward storm',ophil:'fire tide',
+    ivan:'blade frost',kardin:'blade quake'
+  };
+  for(const k of Object.keys(techniques)) techniques[k]=techniques[k].split(' ');
+  const beasts = {
+    '숲 트롤':'leaf 87c748','전갈 거인':'blade c0e939','설인':'frost b5eaff','서리 트롤':'tide 63d2ff',
+    '리치의 망령':'eclipse 9892ff','와이번':'fire ff7436','황야의 송곳니':'blade f54b52','해안 집게거인':'quake ffa679',
+    '천둥발굽 베헤모스':'storm ffea68','가시왕 모르단':'leaf adcf45','검은 늪의 히드라':'blade 5cec98','모래잠복자 카르둠':'tide e8b364',
+    '빙관의 거신':'frost 6fbcff','잿불룡 발카르':'fire ff522d','황혼의 심판자':'sun e792ff','심해군주 네레이':'tide 55b3ff',
+    '녹각왕 에르딘':'leaf 55ed9d','황금갑충 케프라':'ward ffcb3d','설야의 파수꾼':'gale b5ecff','심연아귀 루멘':'eclipse 4deafa',
+    '화산군주 라가르':'quake ff6225','흉몽나방 베스페라':'gale ef83ff','폭풍조 아르켄':'storm 74eaff','일식룡 모르바':'eclipse ff6b77'
+  };
+  Object.entries(beasts).forEach(([name,pair],i)=>{
+    const [form,hex]=pair.split(' ');
+    crests[name]={form,color:'#'+hex,points:5+i%5};
+  });
+  const banners = {
+    crown:'ffd261', north:'c8a7ff', cities:'6af7de', church:'fff6ac', elves:'92ff92', clans:'ff9567',
+    jarls:'8adfff', marsh:'88dbaa', corsairs:'ff6772', khan:'ffb34d', cult_ember:'ff733f', cult_blackoath:'c081ff'
+  };
+  const elements = {fire:'fire',bolt:'storm',holy:'sun',curse:'eclipse',web:'ward',arrow:'gale',dagger:'blade'};
+  function signature(u,sk,ult=false) {
+    if (!u) return null;
+    const special=ult || (sk!==u.skills[0] && !sk?.isBasic);
+    const major=u.general || u.capKey || u.leader || u.aide || u.boss || u.king!=null;
+    if (!major && u.cls!=='mage') return null;
+    const key=u.general || u.capKey || u.heroKey || u.mon || u.job || u.named || u.cls;
+    const style=crests[key];
+    let seed=0;
+    for (const ch of String(key)) seed=(seed*31+ch.charCodeAt(0))>>>0;
+    const slot=ult?3:Math.max(0,u.skills.indexOf(sk));
+    const form=techniques[u.generalKit || key]?.[slot-1] || style?.form || elements[sk?.shot] || (sk?.buff?'ward':sk?.stun?'quake':'blade');
+    const banner=u.general && banners[u.general.slice(0,-2)];
+    const color=banner?'#'+banner:style?.color || '#'+motifs[form][0];
+    const phase=u.raidPhase||0;
+    return {form,color,mage:u.cls==='mage',points:(style?.points || 4+seed%5)+phase,
+      angle:(seed%32)*Math.PI/16,dir:slot===2?-1:1,slot,phase,rich:!!major && special};
+  }
+
+  // Normalized ground plane. Draw below counters so the insignia and HP remain legible.
+  function sigil(c,mark,x,y,rx,ry,p) {
+    const {form,color,points,angle,dir,rich,slot,phase}=mark;
+    const a=Math.PI*2/points, q=1-(1-p)**3;
+    c.save(); c.translate(x,y); c.scale(rx,ry);
+    c.globalAlpha*=Math.min(1,p*12,1.5*(1-p))*(rich?0.93:0.62);
+    c.lineWidth=1.6/Math.max(12,Math.min(rx,ry)); c.lineJoin='round';
+    c.strokeStyle=color; c.fillStyle=color;
+    if (rx>34 && (rich || mark.mage)) {
+      const glow=c.createRadialGradient(0,0,0,0,0,1);
+      glow.addColorStop(0,color+'08');
+      glow.addColorStop(.5,color+'18');
+      glow.addColorStop(.84,color+'56');
+      glow.addColorStop(1,color+'00');
+      c.fillStyle=glow; c.fillRect(-1,-1,2,2);
+    }
+    c.rotate(angle+dir*q*.6);
+    const ring=r=>{c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();};
+    if (rich) {
+      ring(.98);
+      c.lineWidth*=1.7;
+      c.beginPath();c.arc(0,0,.93,0,1.3);c.stroke();
+      c.beginPath();c.arc(0,0,.93,Math.PI,Math.PI+1.3);c.stroke();
+      c.lineWidth/=1.7;
+      c.setLineDash([.1,.06]); ring(.88); c.setLineDash([]);
+      if (phase || slot===3) { c.strokeStyle='#fff0bf'; ring(.6+q*.26); c.strokeStyle=color; }
+    }
+    if (form==='eclipse') {
+      c.beginPath();c.arc(0,0,.56,0,2*Math.PI);c.fillStyle='#211332cc';c.fill();c.stroke();
+      c.fillStyle=color;
+    }
+    c.rotate(dir*p*(slot===2?1.9:1));
+    const r=.48+q*.43;
+    for(let i=0;i<points;i++){
+      c.rotate(a);
+      c.beginPath();
+      switch(form){
+        case 'storm': case 'quake':
+          c.moveTo(.12,0);c.lineTo(.42,-.08);c.lineTo(.52,.04);c.lineTo(r,-.12);
+          if(form==='quake'){c.moveTo(.52,.04);c.lineTo(.72,.19);}
+          break;
+        case 'frost':
+          c.moveTo(.12,0);c.lineTo(r,0);c.moveTo(r-.1,-.13);c.lineTo(r-.28,0);c.lineTo(r-.1,.13);break;
+        case 'tide': case 'gale':
+          c.moveTo(.2,0);c.quadraticCurveTo(.65,.36,r,0);
+          if(form==='gale') c.quadraticCurveTo(.73,.12,.56,.09);
+          break;
+        case 'blade':
+          c.moveTo(.3,-.17);c.lineTo(r,.05);c.lineTo(.49,-.04);c.closePath();break;
+        case 'sun':
+          c.moveTo(.16,0);c.lineTo(r,0);c.moveTo(.57,-.095);c.lineTo(.57,.095);break;
+        case 'ward':
+          c.moveTo(r,0);c.lineTo(r*Math.cos(a),r*Math.sin(a));c.lineTo(.58*Math.cos(a/2),.58*Math.sin(a/2));c.closePath();break;
+        case 'leaf': case 'fire':
+          c.moveTo(.35,0);c.bezierCurveTo(.4,-.18,.7,-.15,r,form==='fire' ? .19 : 0);
+          c.quadraticCurveTo(.61,.12,.35,0);break;
+        case 'eclipse':
+          c.arc(0,0,r,-a*.29,a*.29);c.lineTo(.65,0);break;
+      }
+      if(form!=='storm' && form!=='quake' && form!=='sun' && form!=='frost'){
+        c.fillStyle=color+'7a'; c.fill();
+      }
+      c.stroke();
+      if (rich) {
+        c.fillStyle=i%2?'#fff9d6':color;
+        c.fillRect(r-.04,-.035,.07,.07);
+      }
+    }
+    c.restore();
+  }
+
+  // 짧은 착탄 파편은 기호 위, 피해 수치 아래에 그린다.
+  function burst(c,mark,x,y,rx,ry,p) {
+    if (p>=.78) return;
+    const {form,color,angle,points,phase,dir}=mark;
+    const t=p/.78, flight=Math.sin(Math.PI*t), radius=.18+.7*(1-(1-t)**2);
+    const n=Math.min(12,points+phase);
+    c.save();
+    c.globalAlpha*=.96*(1-t*t);
+    c.strokeStyle=color;
+    c.lineWidth=1.7;
+    for(let i=0;i<n;i++){
+      const spin=form==='tide'||form==='gale'||form==='eclipse';
+      const a=angle+i*Math.PI*2/n+(spin?dir*t*2.5:0);
+      const r=(form==='eclipse'?1-radius:radius)*(i%2 ? .8 : 1);
+      const dx=Math.cos(a)*rx*r,dy=Math.sin(a)*ry*r;
+      const lift=flight*(10+i%3*6+phase*4);
+      c.fillStyle=i%3?color:'#fff7dd';
+      const X=x+dx,Y=y+dy;
+      if(form==='storm' && i%2===0 && t<.48){
+        c.beginPath();c.moveTo(X+7,Y-lift-32);c.lineTo(X-5,Y-16);c.lineTo(X+5,Y-18);c.lineTo(X,Y);c.stroke();
+      }else if(form==='leaf'||form==='frost'||form==='ward'){
+        c.beginPath();c.moveTo(X-4,Y);c.lineTo(X+dx*.18,Y-lift);c.lineTo(X+3,Y-2);c.fill();
+      }else if(form==='sun'||form==='fire'){
+        c.fillRect(X,Y-lift,2,form==='sun'?9:4);
+        c.fillRect(X+3,Y-lift*.65,2,2);
+      }else if(form==='blade'||form==='gale'){
+        c.beginPath();c.moveTo(X-dy*.25,Y+dx*.2);c.quadraticCurveTo(X,Y-lift*.55,X+dy*.2,Y-dx*.18);c.stroke();
+      }else{
+        c.fillRect(X-2,Y-lift,4,4);
+        c.fillRect(X-1,Y-lift*.72,2,2);
+      }
+    }
+    c.restore();
+  }
+
+  function missile(c,s,x,y,dx,dy,mark,col,clock) {
+    const k=s.kind, rich=mark?.rich;
+    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
+    const z=s.meteor?1.6:rich?1.25:1;
+    c.scale(z,z); c.fillStyle=col;c.strokeStyle='#201526';c.lineWidth=1;
+    if (rich) {
+      c.strokeStyle=mark.color;
+      const wave=Math.sin(clock*17+mark.angle)*2;
+      for (const side of [-1,1]){
+        c.beginPath(); c.moveTo(2,side*2);
+        c.quadraticCurveTo(-5,side*(6+wave),-12,side*(mark.slot===2?2:5));
+        c.stroke();
+      }
+      c.strokeStyle='#201526';
+    }
+    if (k==='dagger') {
+      c.beginPath();c.moveTo(7,0);c.lineTo(-3,-3);c.lineTo(-3,3);c.closePath();c.stroke();c.fill();
+      c.fillStyle='#d9954d';c.fillRect(-5,-4,2,8);c.fillRect(-9,-1,4,2);
+    } else if (k==='arrow') {
+      c.beginPath();c.moveTo(6,0);c.lineTo(-1,-3);c.lineTo(-1,-1);c.lineTo(-10,-1);
+      c.lineTo(-10,1);c.lineTo(-1,1);c.lineTo(-1,3);c.closePath();c.stroke();c.fill();
+      c.strokeStyle=rich?mark.color:'#ac8960';c.lineWidth=1.6;
+      c.beginPath();c.moveTo(-11,-2);c.lineTo(-8,0);c.lineTo(-11,2);c.stroke();
+    } else if(k==='bolt'){
+      c.beginPath();c.moveTo(-16,2);c.lineTo(-5,-3);c.lineTo(-7,2);c.lineTo(5,-1);
+      c.strokeStyle=col;c.lineWidth=4;c.stroke();c.strokeStyle='#fff';c.lineWidth=1.4;c.stroke();
+    } else {
+      if(k==='fire'){
+        c.beginPath();c.moveTo(-16,0);c.lineTo(-5,-2);c.lineTo(-8,-5);c.lineTo(2,-3);
+        c.lineTo(2,3);c.lineTo(-9,4);c.lineTo(-5,2);c.fill();
+      }
+      c.rotate(clock*6);c.strokeStyle=col;
+      c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();
+      c.fillStyle=k==='curse'?'#301941':'#fffad8';c.fillRect(-2,-2,4,4);
+      if (k==='holy') { c.fillRect(-1,-7,2,14);c.fillRect(-7,-1,14,2); }
+      if (k==='curse') c.strokeRect(-4,-4,8,8);
+      if (k==='web') {
+        c.beginPath();
+        for(let i=0;i<6;i++){
+          c.rotate(Math.PI/3);
+          c.moveTo(0,0);c.lineTo(7,0);
+          c.moveTo(5,0);c.quadraticCurveTo(2.6,1.5,2.5,4.33);
+        }
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  // st는 읽기 전용. K는 전투 상수와 그리기 도우미, names는 현황판과 같은 부대 이름.
   function create(st, K, names) {
     const { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain } = K;
     const sy = (y) => PY0 + (y - TOP) * PSY;
@@ -509,6 +734,7 @@ const BattleSym = (() => {
     const vel = new Map();           // 유닛 → [vx, vy] 틱당 이동의 지수 평균
     const lastLeft = new Map();      // 유닛 → 지난 틱의 스킬별 남은 재사용 시간 (늘어나면 방금 쓴 것)
     const seen = new WeakSet();      // 이미 옮겨 온 st.fx
+    const shotMarks = new WeakMap();
     const shotTrail = new Map();     // 날아가는 투사체 → 지나온 점들
     const downSeen = new Set();
     let fxs = [], tags = [];
@@ -600,12 +826,15 @@ const BattleSym = (() => {
         const t0 = clock;
         if (f.kind === 'label' && f.caster) {
           const u = f.caster, who = u.named || u.g.name;
-          K.recordCast?.(u.side, who, f.text);
+          K.recordCast?.(u.side, u.generalTitle ? u.generalTitle+' '+who : who, f.text);
           tags.push({ u, x: u.x, y: u.y, text: f.text, who, side: u.side, major: true,
             color: skillColor(f.skill, u.side, SHOT_COLOR), t0, dur: 2.6 * rate });
         }
-        if (f.kind === 'boom') fxs.push({ kind: 'area', x: f.x, y: f.y + 8, r: f.r, color: f.color, t0, dur: 0.8 });
-        else if (f.kind === 'ring') fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: f.r, color: f.color, t0, dur: 1, soft: true });
+        if (f.kind === 'boom' || f.kind === 'ring') {
+          const soft=f.kind==='ring', mark=signature(f.caster,f.skill,f.ultimate);
+          fxs.push({kind:'area',mark,x:f.x,y:f.y+(soft?6:8),r:f.r,color:f.color,t0,
+            dur:mark?.rich ? .84*rate : soft?1:.8,soft});
+        }
         else if (f.kind === 'heal') {
           fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
           const hu = unitAt(f.x, f.y + 14);
@@ -632,8 +861,8 @@ const BattleSym = (() => {
         }
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
         else if (f.kind === 'ult') {
-          // 일회성 궁극기는 금빛 효과만 유지한다.
-          fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
+          // 궁극기는 시전자 고유 문양 위에 금빛 테두리를 남긴다.
+          fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 23, castOnly:true, mark:signature(f.unit,null,true), color: GOLD, t0, dur: 1.4 * rate });
           fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
           flashT = t0;
           if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
@@ -642,7 +871,10 @@ const BattleSym = (() => {
       const flying = new Set(st.shots);
       for (const s of st.shots) {
         let p = shotTrail.get(s);
-        if (!p) shotTrail.set(s, (p = s.sx != null ? [s.sx, s.sy] : []));
+        if (!p) {
+          shotTrail.set(s, (p = s.sx != null ? [s.sx, s.sy] : []));
+          shotMarks.set(s,signature(s.from,s.sk));
+        }
         p.push(s.x, s.y);
         if (p.length > 14) p.splice(0, 2);
       }
@@ -674,7 +906,7 @@ const BattleSym = (() => {
       }
       const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
       const color = skillColor(sk, u.side, SHOT_COLOR);
-      fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: (major ? 1 : 0.7) * rate });
+      fxs.push({ kind: 'pulse', mark:signature(u,sk), u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: (major ? 1 : 0.7) * rate });
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -915,6 +1147,9 @@ const BattleSym = (() => {
         if (f.kind !== 'area') return;
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
+        if(f.mark) {
+          sigil(c,f.mark,sx(f.x),sy(f.y),f.r*PSX,f.r*PSY,p);
+        }
         const g = Math.min(1, p / 0.15), e = 1 - (1 - g) * (1 - g), k = 0.45 + 0.55 * e;
         c.beginPath(); c.ellipse(sx(f.x), sy(f.y), f.r * PSX * k, f.r * PSY * k, 0, 0, Math.PI * 2);
         c.fillStyle = rgba(f.color, 0.2 * (1 - p)); c.fill();
@@ -1095,27 +1330,29 @@ const BattleSym = (() => {
         chipBoxes.push({ x: left, y: cy - chipS / 2, w, h: chipS });
       });
 
-      // 투사체: 점 + 꼬리
+      // 진행 방향을 화면 좌표로 투영한 투사체와 잔광
       st.shots.forEach((s) => {
-        const p = shotTrail.get(s), col = s.heal ? HEAL : SHOT_COLOR[s.kind] || '#ffffff';
+        const p = shotTrail.get(s), mark=shotMarks.get(s);
+        const col = s.heal ? HEAL : SHOT_COLOR[s.kind] || '#ffffff';
         if (p && p.length >= 4) {
           const n = p.length / 2;
           c.lineCap = 'round';
           for (let i = 1; i < n; i++) {
-            c.strokeStyle = rgba(col, 0.75 * (i / n)); c.lineWidth = s.meteor ? 4 : 2.5;
+            c.strokeStyle = rgba(mark?.color || col, (mark?.rich ? .9 : .52)*(i/n));
+            c.lineWidth = (s.meteor?6:mark?.rich?4:1.8)*i/n;
             c.beginPath(); c.moveTo(sx(p[i * 2 - 2]), sy(p[i * 2 - 1] + 9)); c.lineTo(sx(p[i * 2]), sy(p[i * 2 + 1] + 9)); c.stroke();
           }
         }
-        const x = sx(s.x), y = sy(s.y + 9), rr = s.meteor ? 5.5 : 3.5;
-        c.fillStyle = col; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, rr * 0.45, 0, Math.PI * 2); c.fill();
+        missile(c,s,sx(s.x),sy(s.y+9),(s.to.x-s.x)*PSX,(s.to.y-s.y-9)*PSY,mark,col,clock);
       });
 
       // 맞은 자리 불꽃, 치유 +, 쓰러짐 고리, 시전 파동
       fxs.forEach((f) => {
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
-        if (f.kind === 'hit') {
+        if (f.kind==='area' && !f.soft && !f.castOnly && (f.mark?.rich || f.mark?.mage)) {
+          burst(c,f.mark,sx(f.x),sy(f.y),f.r*PSX,f.r*PSY,p);
+        } else if (f.kind === 'hit') {
           const x = sx(f.x), y = sy(f.y), r0 = f.big ? 6 : 3, r1 = r0 + (f.big ? 9 : 5) * p;
           c.strokeStyle = rgba(f.big ? '#ffe680' : '#ffffff', 1 - p); c.lineWidth = f.big ? 2.5 : 1.8; c.lineCap = 'round';
           c.beginPath();
@@ -1146,6 +1383,10 @@ const BattleSym = (() => {
           c.beginPath(); c.arc(sx(f.x), sy(f.y), f.r + 4 + p * 14, 0, Math.PI * 2); c.stroke();
         } else if (f.kind === 'pulse') {
           const u = f.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : f.x), y = sy(alive ? u.y : f.y), r = R(u);
+          if (f.mark?.rich) {
+            sigil(c,f.mark,x,y,r+15,r+15,p);
+            return;
+          }
           const rings = f.major ? [0, 0.22] : [0];
           rings.forEach((d) => {
             const q = (p - d) / (1 - d);
@@ -1221,7 +1462,7 @@ const BattleSym = (() => {
       // 간부 이름 (Q70): 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전 「재앙에 합류한 간부」 — 셋이 한 무리)는 기호마다 이름을 작게 단다.
       // 기호 아래 → 위 → 옆 가운데 덜 겹치는 자리. 무리 구조·전투는 그대로 (그리기만)
       live.forEach((u) => {
-        if (!(u.kingCal && u.king != null && u.named) || u.g.name.includes(u.named)) return;
+        if (!(u.general || (u.kingCal && u.king != null && u.named)) || u.g.name.includes(u.named)) return;
         const size = Math.round(11 * big), r = ringOf(u), x = sx(u.x), y = sy(u.y);
         c.font = `bold ${size}px ${FONT}`;
         const w = c.measureText(u.named).width + 10, h = size + 6;
