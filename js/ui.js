@@ -3537,7 +3537,10 @@ const UI = (() => {
     jump(t, sels) {
       setTab(t);
       const to = sels.map((q) => document.querySelector(q)).find(Boolean);
-      if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+      if (to) {
+        for(let p=to.parentElement;p;p=p.parentElement) if(p.matches('details.ledger-fold')) p.open=true;
+        to.scrollIntoView({block:'start'});
+      } else window.scrollTo(0,0);
     },
   };
 
@@ -4010,6 +4013,17 @@ const UI = (() => {
     $('#skip-day').addEventListener('click', dayStep(() => Game.skipToReturn()));
     $('#first-contract').addEventListener('click', (e) => { if (!modalOpen && !(e.detail === 0 && justClosed())) nav.jump('contracts', []); });   // Q67
     $('#menu-btn').addEventListener('click', openMenu);
+    const hall=$('#guild-hall'), toggleHall=$('#toggle-hall');
+    function showHall(visible) {
+      hall.hidden=!visible;
+      toggleHall.setAttribute('aria-expanded',String(visible));
+      toggleHall.textContent=visible?'현황 접기 ▴':'길드 현황 ▾';
+    }
+    try { showHall(localStorage.getItem('guild-hall-folded')!=='1'); } catch { showHall(true); }
+    toggleHall.addEventListener('click',()=>{
+      showHall(hall.hidden);
+      try { localStorage.setItem('guild-hall-folded',hall.hidden?'1':'0'); } catch { /* session only */ }
+    });
     $('#modal').addEventListener('click', (e) => {
       if (e.target.id === 'modal' && !$('#modal').dataset.sticky) closeModal();
     });
@@ -4434,6 +4448,7 @@ const UI = (() => {
         el('li', {}, brLines(s.scoutRule ? scoutHelpText()[1] : capBasicHelp())),
         CAPTAIN_MERIT.on ? el('li', { text: '대장마다 공적 단(1~4단)이 있습니다. 단이 높은 대장일수록 영입 과제가 어렵고, 합류할 때 레벨·전용 장비·숙련 대원·평판 같은 보상을 더 가져옵니다(대장 카드에 적힘).' }) : null,
         el('li', { text: '한 턴은 한 계절입니다. 겨울을 넘기면 급여·훈련·나이와 세계 정세가 갱신됩니다. 괴물·치안과 공략전 정찰은 즉시 귀환하며 공략전의 준비 작전과 결전은 각각 한 계절 걸립니다.' }),
+        el('li', { text: '공략전 최종결전에서 패배하면 보수를 받지 못하고 계약 보수의 20%를 배상합니다. 출격 때 낸 원정비도 돌려받지 못합니다.' }),
         el('li', { text: '키보드: Space 다음 계절 · 1~9 탭' }),
         el('li', { text: '판을 마치면 연대기 탭에 회차 기록과 길드 훈장이 남습니다. 메뉴의 ‘저장 파일’에서 진행과 도감을 파일로 받아 둘 수 있습니다.' })),
       glossaryBlock());

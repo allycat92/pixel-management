@@ -349,6 +349,16 @@
       + ' — 지금 영입하는 일반 단원은 4년간 의뢰·훈련 경험치 +' + tutors.length * 20 + '%' }) : null;
   }
 
+  const foldState = new Set();
+  function ledgerFold(key,label) {
+    const d=el('details',{class:'ledger-fold',open:foldState.has(key)},
+      el('summary',{'data-fkey':'fold-'+key,text:label}));
+    d.addEventListener('toggle',()=>{
+      if(d.isConnected) d.open ? foldState.add(key) : foldState.delete(key);
+    });
+    return d;
+  }
+
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
@@ -375,6 +385,7 @@
             s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
+    const policyStart=root.lastElementChild;
     GuildChapters.eraPanel(root,'companies');
     guildDecisions(root);
     if (Game.yearTurns && s.ledger) {
@@ -382,6 +393,9 @@
       GuildChapters.rivals(root);
     }
     rivalStandings(root);
+    const council=ledgerFold('council','길드 방침 · 사범 · 경쟁단');
+    while(policyStart.nextElementSibling) council.append(policyStart.nextElementSibling);
+    if(council.childElementCount>1) root.append(council);
     // 용병단이 하나뿐이고 더 만들 수 있으면 한 줄 안내 (주인 결정 7)
     if (own.length === 1 && hasRoom) root.append(el('p', { class: 'small muted', text: SECOND_COMPANY_HINT }));
     const exam = examBox();   // UIB2 (Q123 #2): 다음 등급의 승급 심사 — 바로 아래 용병단 칸이 바로가기
@@ -727,6 +741,7 @@
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
           el('span', { text: Game.instantContract(c) ? '즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.tripTime(Game.yearDuration(c, c.days))}` })),
         Game.expeditionCost(c) ? el('div',{class:'small warn',text:'출격 시 원정비 '+Game.expeditionCost(c)+'금 · 패배 시에도 지불'}) : null,
+        Game.assaultPenalty(c) ? el('strong',{class:'bad',text:'패배 시 보수 없음 · 배상금 '+goldNum(Game.assaultPenalty(c))+'금'}) : null,
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
           text: `현재 ${heads}/권장 ${c.size} · 출격 가능` }) : null,
@@ -790,8 +805,8 @@
   // Q96: 파견 창의 실제 소요 — 카드의 「기본 소요」에 편성·세력 혜택·1일 하한을 더한 값과 귀환 날짜 (js/contract.js dispatch returnDay = day + contractDays)
   function tripText(c, us) {
     const d = Game.contractDays(c, us);
-    const fee=Game.expeditionCost(c);
-    return (fee?'원정비 '+fee+'금'+(Game.state.gold<fee?' (부족)':'')+' · ':'')+(d ? `총 소요 ${Game.tripTime(d)} · ${Game.returnDate(Game.tripDate(d))} 귀환 예정 · 피로 +${Game.marchFatigue(d,c)}` : '즉시 귀환');
+    const fee=Game.expeditionCost(c), fine=Game.assaultPenalty(c);
+    return (fine?'패배 시 배상금 '+goldNum(fine)+'금 · 총 손실 '+goldNum(fee+fine)+'금 · ':'')+(fee?'원정비 '+fee+'금'+(Game.state.gold<fee?' (부족)':'')+' · ':'')+(d ? `총 소요 ${Game.tripTime(d)} · ${Game.returnDate(Game.tripDate(d))} 귀환 예정 · 피로 +${Game.marchFatigue(d,c)}` : '즉시 귀환');
   }
   // 파견 창: 이 출격이 셀 영입 시험 (소요 days 일 — 고른 용병단의 Game.contractDays, 아직 없으면 카드의 c.days)
   // Q79: 시험 중인 대장마다 셈에 드는지 — 넓힌 시험 1(relaxOnly, 게시판 칩에서는 뺌)도 여기서는 「셈」으로 보인다. 안 들면 「셈 안 됨」과 짧은 까닭 (trialMissWhy)
@@ -886,7 +901,7 @@
   // L22·Q106: 시설 「접수대 보고서에서 찾기」로 찾는 스태프 역할 (화면만 — 접수대를 떠나면 풀림)
   let staffSeek = null;
   // D44-2: 의뢰 탭 빠른 거르기 (화면만 — 탭을 옮기면 풀림). short: 카드의 「기본 소요」 1~2일 · go: 지금 출격 준비를 열어 보낼 수 있는 의뢰
-  const quick = { short: false, go: false };
+  const quick = { query:'', instant:false, short: false, go: false };
   // D44-2·4: 지금 이 의뢰에 보낼 수 있는 용병단 — 출격 준비 창과 같은 잠금(js/ui-tabs.js openDispatch lockedOf: 직속은 대기 단원이 있어야, 외부는 거절하지 않아야,
   // 최종 결전은 직속만)과 이야기 의뢰의 영웅(그 영웅이 대기 중인 직속 — Game.dispatch 의 storyHeroMissing). 결과를 재지 않는다
   function goCompanies(c) {
@@ -968,14 +983,19 @@
     const tf = trialFilter, tfHits = tf ? trialHits(tf) : null;
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '의뢰' }),
-      el('span', { class: 'muted small', text: '금화는 전쟁 의뢰에서 나옵니다. 괴물·치안 의뢰는 보수가 적은 대신 명성과 경험을 쌓기 좋습니다.' }),
+      el('span', { class: 'muted small', text: '전쟁은 높은 보수, 괴물·치안은 즉시 귀환과 명성 획득에 유리합니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
-    rivalStandings(root);
+    const standings=el('div');
+    rivalStandings(standings);
+    let match;
     if (Game.yearTurns && s.ledger) {
       const contest = s.contracts.find(c=>Game.rivalOffer(c)), board=s.rivalry;
       if (contest) {
         const o=board.offer, t=board.teams[o.team], task=QUEST_TYPES[t.specialty].name;
-        root.append(el('div',{class:'card rival-match'},
+        match=ledgerFold('match',t.name+'과 수주 경쟁 · +'+o.bonus+'금');
+        root.append(match);
+        match.append(standings);
+        match.append(el('div',{class:'card rival-match'},
           el('b',{text:t.name+' 대장 '+t.chief+' · '+task+' 거래처 수주 경쟁'}),
           el('div',{text:contest.title+' · 성공 시 +'+o.bonus+'금'}),
           el('div',{class:'small warn',text:'경쟁 표시가 붙은 다른 의뢰를 '+(o.remaining??2)+'건 더 처리하거나 해를 넘기면 '+t.name+'이 선점합니다.'}),
@@ -1008,7 +1028,12 @@
               if(c) openDispatch(c);
             }},'출격 준비')));
         }
-        root.append(raids);
+        const expeditions=el('div',{class:'expedition-index'});
+        if(match) expeditions.append(match);
+        const hunt=ledgerFold('hunt','토벌 · 대토벌');
+        hunt.append(raids);
+        expeditions.append(hunt);
+        root.append(expeditions);
         const r=Game.ruinPlan(), active=s.contracts.find(c=>c.ruin), wait=r.until>s.day;
         const panel=el('div',{class:'card ruin-board'});
         panel.append(el('div',{class:'warn small',text:'고난도 원정 ★10~14 · 길드 등급에 따라 난이도가 낮아지지 않습니다.'}));
@@ -1026,20 +1051,24 @@
             panel.append(el('button',{class:'btn small',onclick:()=>UI.confirmBox(next.story+' 「'+label+'」 의뢰를 게시할까요?',()=>Game.postRuin(route))},label));
           }
         }
-        root.append(panel);
+        const vault=ledgerFold('vault','유적 탐사 · 왕묘 '+(r.step+1)+'/5');
+        vault.append(panel);
+        expeditions.append(vault);
       }
       GuildChapters.regions(root,s.ledger);
     }
+    if(!match && standings.childElementCount) root.append(standings);
     regionalBoard(root);
     // D44-2: 빠른 거르기 (결전·이야기도 같은 기준 — 거르기만, 결과는 재지 않는다)
     const base = tfHits || s.contracts;
-    const isShort = (c) => Game.yearDuration(c, c.days) <= 1, isGo = (c) => goCompanies(c).length > 0;
-    const shown = base.filter((c) => (!quick.short || isShort(c)) && (!quick.go || isGo(c)));
+    const isShort = (c) => Game.yearDuration(c, c.days) <= 1, isGo = (c) => goCompanies(c).length > 0 && (!Game.expeditionCost(c)||s.gold>=Game.expeditionCost(c));
+    const shown = base.filter((c) => (!quick.instant || Game.instantContract(c)) && (!quick.short || isShort(c)) && (!quick.go || isGo(c)));
     const qBtn = (k, label, n) => el('button', { class: `btn small${quick[k] ? ' primary' : ''}`, type: 'button', 'aria-pressed': String(quick[k]), 'data-fkey': `quick-${k}`,
       onclick: () => { quick[k] = !quick[k]; Game.emit(); } }, `${label} ${n}건`);
     if (s.contracts.length) root.append(el('div', { class: 'quick-filter row-inline', role: 'group', 'aria-label': '의뢰 빠르게 거르기' },
-      qBtn('short', '즉시·1계절 의뢰', base.filter(isShort).length), qBtn('go', '지금 인원으로 갈 수 있는 것', base.filter(isGo).length),
-      quick.go ? el('span', { class: 'small muted', text: '보낼 용병단이 있는 의뢰만 — 권장 인원은 따지지 않습니다' }) : null,
+      Game.yearTurns ? qBtn('instant','즉시 귀환',base.filter(c=>Game.instantContract(c)).length) : null,
+      qBtn('short', '즉시·1계절 의뢰', base.filter(isShort).length), qBtn('go', '출격 가능', base.filter(isGo).length),
+      quick.go ? el('span', { class: 'small muted', text: '부대와 원정비 기준 · 권장 인원 제외' }) : null,
       quick.short ? el('span', { class: 'small muted', text: '카드의 기본 소요 기준 — 실제 날 수는 편성에 따라 달라질 수 있습니다' }) : null));
     const groups = [
       ['특별', shown.filter((c) => c.campaign || c.story || c.boss || c.capStory)],
@@ -1075,11 +1104,42 @@
     }
     else if (tf && !tfHits.length) root.append(el('p', { class: 'empty', text: '지금 게시판에는 이 시험에 셀 의뢰가 없습니다.' }));
     else if (!shown.length) root.append(el('p', { class: 'empty', text: '고른 조건에 맞는 의뢰가 지금 없습니다. 위 단추를 다시 누르면 모두 보입니다.' }));
+    const sections=[];
     groups.forEach(([name, list]) => {
       if (!list.length) return;
-      root.append(el('h3', { class: 'group-title', text: `${name} (${list.length})` }));
-      root.append(el('div', { class: 'grid' }, list.map(contractCard)));
+      const heading=el('h3',{class:'group-title'});
+      const grid=el('div',{class:'grid'},list.map(contractCard));
+      const keys=list.map(c=>[c.title,PROVINCES[c.province]?.name,FACTIONS[c.issuer]?.name,
+        FACTIONS[c.target]?.name,QUEST_TYPES[c.type]?.name,c.enemy].join(' ').toLowerCase());
+      sections.push({name,heading,grid,keys});
+      root.append(heading,grid);
     });
+    const filters=root.querySelector('.quick-filter');
+    if(filters){
+      const count=el('span',{class:'small muted',role:'status'});
+      const search=el('input',{type:'search',class:'ledger-search',placeholder:'의뢰명 · 지역 · 세력',
+        'aria-label':'의뢰명, 지역, 세력 검색','data-fkey':'quest-search',value:quick.query});
+      function filterBoard(){
+        quick.query=search.value;
+        const q=quick.query.trim().toLowerCase();
+        let total=0;
+        for(const {name,heading,grid,keys} of sections){
+          let n=0;
+          keys.forEach((k,i)=>{
+            const hit=k.includes(q);
+            grid.children[i].hidden=!hit;
+            if(hit)n++;
+          });
+          heading.hidden=grid.hidden=!n;
+          heading.textContent=name+' ('+n+')';
+          total+=n;
+        }
+        count.textContent=total?'표시 '+total+'건':'일치하는 의뢰 없음';
+      }
+      search.addEventListener('input',filterBoard);
+      filters.append(search,count);
+      filterBoard();
+    }
     const missions = s.missions;
     if (missions.length) {
       root.append(el('h3', { class: 'group-title', text: `진행 중 (${missions.length})` }));
@@ -2560,7 +2620,7 @@
   // Q79: 대장 카드의 「조건에 맞는 의뢰 보기」 → 의뢰 탭에서 그 시험에 셀 의뢰만 (capTrialHit + capTrialHitAtReturn — 칩은 넓힌 시험 1을 뺌)
   UI.nav.trial = (key) => { trialFilter = key; jumpTab('contracts', ['.trial-filter']); };
   UI.nav.leave = (t) => {
-    if (t !== 'contracts') { trialFilter = null; quick.short = false; quick.go = false; }
+    if (t !== 'contracts') { trialFilter = null; quick.query=''; quick.instant=false; quick.short = false; quick.go = false; }
     if (t !== 'recruit') staffSeek = null;
     if (t !== 'companies') mgmtFilter = null;
     if (t !== 'map' && mapFilter) {

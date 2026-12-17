@@ -1038,6 +1038,10 @@ Object.assign(Game, {
 
   // ───────── 파견 ─────────
   // 한 의뢰에 보낼 수 있는 용병단 수: 일반 의뢰 1개, 결전은 의뢰에 적힌 수(2~3), 어떤 경우에도 3개까지
+  assaultPenalty(c) {
+    return this.yearTurns && c.operation?.stage==='assault' && c.campaign?.side==='attack'
+      ? Math.max(1,Math.round(c.reward*0.2)) : 0;
+  },
   expeditionCost(c) {
     if(!this.yearTurns || !this.battleMode()) return 0;
     if(c.raidSize) return ({ancient:180,calamity:300})[c.raidTier] || 0;
@@ -1110,6 +1114,8 @@ Object.assign(Game, {
     }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, ...(this.yearTurns?{startSeason:this.seasonIndex(),marchCost:this.marchFatigue(days,c)}:{}), ...this.tripDate(days), chance };
+    const penalty=this.assaultPenalty(c);
+    if(penalty) mission.assaultPenalty=penalty;
     if(expedition) {
       s.gold-=expedition;
       if(s.accounts) s.accounts.expedition=(s.accounts.expedition||0)+expedition;
@@ -1284,11 +1290,13 @@ Object.assign(Game, {
       // 질서 있게 물러난 판(end 'retreat')은 우리 단원이 모두 쓰러졌어도(수습만 물러남) 기본 몫을 받는다 (검증 7번)
       // MOR: 사기 규칙 전투(spec.mr)의 90초 시간 끝은 패배 그대로, 질서 있는 후퇴로 친다 (주인 결정 12-09 2 — 기본 몫·의욕 ×0.5). 옛 편성은 옛 그대로
       const orderly = fought.rec.end === 'retreat' || (fought.spec.mr && fought.rec.end === 'time');
-      report.gold = Math.round(c.reward * ((outcome === 'fail' || orderly ? KB.LOSS_PAY : 0) + KB.LOSS_PAY_SHARE * fought.share));
+      report.gold = mission.assaultPenalty ? -mission.assaultPenalty : Math.round(c.reward * ((outcome === 'fail' || orderly ? KB.LOSS_PAY : 0) + KB.LOSS_PAY_SHARE * fought.share));
       report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       // 패배 보수는 늘 나눠 적는다 (주인 결정 7, Q16 P3): 기본 몫(실패·질서 있는 후퇴)과 꺾은 적 전력의 몫. 전멸(대참사, 후퇴 아님)은 꺾은 몫만
       const pct = Math.round(fought.share * 100);
-      if (outcome === 'fail' || orderly) {
+      if (mission.assaultPenalty) {
+        report.notes.push('공략전 결전 패배 · 보수 없이 배상금 '+mission.assaultPenalty+'금 지불 (계약 보수의 20%)');
+      } else if (outcome === 'fail' || orderly) {
         const base = Math.round(c.reward * KB.LOSS_PAY);
         report.notes.push(`패배 보수 금화 ${report.gold} — 기본 몫 ${base}(보수 ${Math.round(KB.LOSS_PAY * 100)}%) + 꺾은 적 전력 약 ${pct}%에 대한 몫 ${report.gold - base}.`);
       } else report.notes.push(`패배 보수 금화 ${report.gold}: ${fought.rec.end === 'wipe' ? '아군 전멸이라' : fought.spec.mr && fought.rec.end === 'rout' ? '지휘할 사람 없이 패주해' : '질서 있게 후퇴하지 못해'} 기본 몫은 없고 꺾은 적 전력 약 ${pct}%의 몫만 받았습니다.`);   // L12: 전멸이 아닌 패주·대실패는 그 까닭으로, L11: 반올림한 비율이라 「약」
@@ -1300,7 +1308,8 @@ Object.assign(Game, {
       }
       s.stats.failed++;
     } else {
-      report.gold = outcome === 'fail' ? Math.round(c.reward * 0.1) : 0;
+      report.gold = mission.assaultPenalty ? -mission.assaultPenalty : outcome === 'fail' ? Math.round(c.reward * 0.1) : 0;
+      if(mission.assaultPenalty) report.notes.push('공략전 결전 패배 · 배상금 '+mission.assaultPenalty+'금 지불');
       report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       s.stats.failed++;
     }

@@ -191,6 +191,24 @@ function campaign(G, s) {
   s.contracts.unshift(c);
   return c;
 }
+// Defeat in the final assault replaces all partial pay, even after a save/load.
+{
+  const {G,s,co}=start();
+  const recon=campaign(G,s);
+  assert.equal(G.assaultPenalty(recon),0);
+  const final=G.siegeCard(recon.operation.base,'assault',['recon'],['recon']);
+  s.contracts.unshift(final);
+  const fee=G.expeditionCost(final),fine=G.assaultPenalty(final);
+  assert.ok(fine>0 && fee>0);
+  assert.ok(G.dispatch(final.id,units(G,co)));
+  assert.equal(s.gold,450-fee);
+  assert.ok(G.save() && G.load());
+  G.nextDay();
+  const r=G.state.pendingReports.find(x=>x.quest?.id===final.id);
+  assert.equal(r.gold,-fine);
+  assert.equal(r.expedition,fee);
+  assert.ok(r.notes.some(line=>line.includes('배상금')));
+}
 // Terrain is frozen at dispatch. Replays never mutate the saved map.
 {
   const { G, s, co, ctx } = start();
@@ -670,11 +688,14 @@ for (const mode of ['battle', 'roll']) {
     const c = pick(stage);
     assert.ok(c);
     assert.equal(G.contractDays(c, units(G, co)), 1);
+    const penalty=stage==='assault'?Math.max(1,Math.round(c.reward*.2)):0;
+    assert.equal(G.assaultPenalty(c),penalty);
     assert.ok(G.dispatch(c.id, units(G, co)));
     assert.equal(options().length, 0);
     assert.ok(!G.dispatch(stale, units(G, co)));
     assert.ok(G.save() && G.load());
     assert.equal(G.state.missions.length, 1);
+    assert.equal(G.state.missions[0].assaultPenalty||0,penalty);
     G.nextDay();
     assert.ok(!pick(stage));
     if (stage !== 'assault') {
