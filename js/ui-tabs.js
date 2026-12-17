@@ -626,6 +626,13 @@
       el('div', { class:'muted', text:'예상 전력에는 지형 효과가 포함되지 않습니다. 판단에 성공한 단원은 위험 지대를 피하고 사격할 자리를 찾습니다.' }));
   }
 
+  function raidGuidance(enemy, size) {
+    const options = Game.raidRecommendation(enemy, size);
+    if (!options?.length) return null;
+    const levels = options.map(r => r.count + '부대 Lv.' + r.level).join(' / ');
+    return el('div', {class:'small warn', text:'권장 · ' + levels + ' (부대당 5명, 일반 단원 기준)'});
+  }
+
   function operationBrief(c) {
     const ground = Game.groundBrief(c);
     if (!c.operation) return ground ? el('div', { class: 'small muted', text: ground }) : null;
@@ -695,6 +702,7 @@
         : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
       banner, rivalBrief(c), localBrief(c), operationBrief(c),
+      c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       el('div', { class: 'card-head' },
         el('div', { class: 'quest-icon' }, visual),
         el('div', { class: 'card-title' },
@@ -990,7 +998,8 @@
           raids.append(el('div',{class:'row'},
             enemyEmblem(a.enemy,36),
             el('div',{class:'grow'},el('b',{text:label+' · '+a.enemy}),
-              el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(size===50?'A':'B')+'등급 권장'})),
+              el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(size===50?'A':'B')+'등급 권장'}),
+              raidGuidance(a.enemy, size)),
             r.done?el('span',{class:'chip muted',text:'올해 종료'}):
             el('button',{class:'btn small','data-fkey':'raid-'+size,onclick:()=>{
               if(!r.active && !Game.postMonsterRaid(size)) return;
@@ -1423,6 +1432,7 @@
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     UI.openModal(el('div', { class: 'dispatch' },
       el('h2', { text: c.title }),
+      c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       c.raidSize ? el('div',{class:'small',text:Game.raidBrief(c.enemy)}) : null,
       c.raidSize ? el('div',{class:'small',text:armyLabel(c)+' · 빈자리는 지원군이 채웁니다. 체력 60% 이하에서 격노'+(c.raidSize===50?', 25% 이하에서 폭주':'')+' 상태가 되어 광역기를 더 자주 씁니다.'}) :
       Game.armySize(c) ? el('div',{class:'small',text:'대회전 · '+armyLabel(c)+'  |  빈자리는 세력군이 채웁니다. 전선 지휘관이 쓰러지고 병력이 60% 이하로 줄면 해당 전선이 무너집니다.'}) : null,

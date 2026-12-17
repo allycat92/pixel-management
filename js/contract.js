@@ -1,6 +1,26 @@
 // 의뢰: 생성, 파견, 판정, 세력 영향, 대규모 결전, 특별 용병 이야기, 보스
 'use strict';
 
+// 직속 1·2·3부대 순서. 자동 전술, 부대당 5명 기준 (docs/reviews/raid_levels.md).
+const RAID_LEVELS = {
+  '숲 트롤': [16, 12],
+  '전갈 거인': [20, 12],
+  '설인': [16, 12],
+  '서리 트롤': [16, 12],
+  '리치의 망령': [20, 12],
+  '와이번': [16, 12],
+  '황야의 송곳니': [20, 12],
+  '해안 집게거인': [16, 12],
+  '천둥발굽 베헤모스': [40, 24, 20],
+  '가시왕 모르단': [58, 32, 24],
+  '검은 늪의 히드라': [44, 24, 20],
+  '모래잠복자 카르둠': [40, 20, 16],
+  '빙관의 거신': [40, 24, 20],
+  '잿불룡 발카르': [40, 24, 24],
+  '황혼의 심판자': [28, 24, 20],
+  '심해군주 네레이': [24, 24, 20],
+};
+
 // 보급 차단·증원 저지 성공 후 일반 단원 기준 레벨. docs/reviews/siege_levels.md 참조.
 const SIEGE_LEVELS = {
   nfort: { two: 28, three: 24 },
@@ -853,6 +873,12 @@ Object.assign(Game, {
     this.rememberGuild('경쟁단',result);
     this.log(result,won?'good':'event');
     this.scoreRival(offer.team, won, c.title + (!report ? ' 선점당함' : won ? ' 완수' : ' 실패'));
+  },
+
+  raidRecommendation(enemy, size) {
+    const levels = RAID_LEVELS[enemy];
+    if (!levels || this.raidPatterns[enemy]?.size !== size) return null;
+    return levels.map((level, i) => ({ level, count: i + 1 })).filter(r => r.level).reverse();
   },
 
   // 매년 같은 대상을 표시한다. 게시판을 열거나 다시 읽어도 난수열을 소비하지 않는다.

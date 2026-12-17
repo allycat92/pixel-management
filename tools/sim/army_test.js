@@ -419,6 +419,11 @@ for(const size of [30,50]){
   const plan=G.monsterRaidPlan(size);
   const enemy=plan.enemy,pattern=G.raidPatterns[enemy];
   assert.equal(pattern.size,size);
+  const advice=G.raidRecommendation(enemy,size);
+  assert.equal(advice[0].count,plan.slots);
+  assert.equal(G.raidRecommendation(enemy,80-size),null);
+  assert.ok(advice.every(({count,level},i)=>count===plan.slots-i && Number.isInteger(level)
+   && level>=8 && level<=58 && (!i || level>=advice[i-1].level)),enemy);
   assert.ok(!seen.has(enemy),enemy);
   seen.add(enemy);
   assert.ok(G.postMonsterRaid(size));
