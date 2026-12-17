@@ -457,6 +457,15 @@ for(const key of ['ancient','calamity']){
   if(pattern.tier){
    const phases=G.raidPhases[enemy];
    assert.equal(phases.length,2);
+   // Counter rules travel with the replay, including both phase changes.
+   for(const skill of [sk,...boss.raidPhases]){
+    const rules=['evade','block','siphon','sunder','relief'].filter(k=>skill[k]);
+    assert.equal(rules.length,skill.name==='멸광의 불길'?0:1,skill.name);
+    if(skill.relief)assert.ok(boss.skills[0].pressure);
+    if(skill.block || skill.siphon)assert.ok(skill.snipe);
+    if(skill.siphon)assert.ok(skill.drain);
+    if(skill.evade)assert.ok(skill.aoe>0);
+   }
    const original=JSON.stringify(spec);
    const trial=B.begin({...spec,ground:null}),b=trial.raidBoss;
    const allies=trial.units.filter(u=>!u.side);
@@ -586,7 +595,7 @@ for(const key of ['ancient','calamity']){
  }
  // Compare the same hit on the primary, an adjacent ally and an outer target.
  const spec=G.muster(card,party.map(u=>({...u,directive:'scatter'})));
- const splash=(evading,edge,wing=false)=>{
+ const splash=(evading,edge,wing=false,counter=false)=>{
   const st=B.begin({...spec,ground:null}),boss=st.raidBoss;
   if(wing)st.units[0].g.lane=0;
   if(edge==null) delete boss.skills[1].edge;
@@ -598,10 +607,19 @@ for(const key of ['ancient','calamity']){
    u.tactics.chance=0;
    if(evading) u.evasiveUntil=1;
   }
+  if(counter)Object.assign(boss.skills[1],{evade:0.05,stun:1,slow:2});
   boss.skills[1].left=0;
   B.step(st);
+  if(counter){
+   assert.ok(targets[0].stunUntil>0 && targets[1].stunUntil>0);
+   assert.equal(st.fx.filter(f=>f.text==='산개 반격').length,evading?1:0);
+   for(const u of targets.slice(2))assert.equal(u.stunUntil>0,!evading);
+   assert.equal(boss.taken>0,evading);
+  }
   return targets.map(u=>u.taken);
  };
+ splash(true,0.65,false,true);
+ splash(false,0.65,false,true);
  const hits=splash(false);
  assert.ok(hits.every(d=>d>0));
  assert.deepEqual(splash(true),hits.map((d,j)=>j<2?d:d/2)); // saved legacy skill
@@ -674,7 +692,12 @@ for(const key of ['ancient','calamity']){
    u.skills.forEach(k=>k.left=5);
   }
   a.hp=a.maxHp*0.55;
-  if(sunder){
+  if(sunder==='relief'){
+   b.skills[0].pressure=true;
+   Object.assign(b.skills[1],G.raidPatterns['황금갑충 케프라'].skill);
+   a.strain=1;a.strainEnd=3;
+   for(const ally of [a,r])ally.dots=[b,r].map(src=>({src,per:0,until:3}));
+  }else if(sunder){
    b.skills[1].sunder=G.raidPatterns['일식룡 모르바'].skill.sunder;
    a.strain=1;
    a.strainEnd=3;
@@ -682,6 +705,12 @@ for(const key of ['ancient','calamity']){
   B.step(state);
   return {a,r,b,state};
  };
+ const cleansed=exchange('center',false,false,'relief');
+ assert.ok(cleansed.b.taken>0);
+ for(const ally of [cleansed.a,cleansed.r]){
+  assert.equal(ally.dots.length,1);
+  assert.equal(ally.dots[0].src,cleansed.r);
+ }
  const counter=exchange('center',false,false,true);
  assert.ok(!counter.a.strain && counter.b.taken>0 && counter.b.skills[1].left>5);
  assert.equal(exchange('center',false,true,true).b.taken,0);
@@ -713,15 +742,21 @@ for(const key of ['ancient','calamity']){
    u.skills.forEach(k=>k.left=5);
    if(stunned && j!==2) u.stunUntil=1;
   }
-  if(siphon){
+  if(siphon==='ice'){
+   if(!far){ lead.x=177;front.x=176; } // Inside guard reach, outside the ice burst.
+   Object.assign(boss.skills[1],G.raidPhases['설야의 파수꾼'][1].skill,{shot:null,left:0});
+  }else if(siphon){
    const shadow=G.raidPhases['일식룡 모르바'][0].skill;
    Object.assign(boss.skills[1],shadow,{shot:null,left:0});
    boss.hp=boss.maxHp*0.8;
   }else Object.assign(boss.skills[1],{snipe:true,left:0,aoe:5,aim:'heal'});
   B.step(st);
+  if(siphon==='ice')return [boss.taken>0,medic.stunUntil>0];
   if(siphon) return {heal:boss.hp-boss.maxHp*0.8,cd:boss.skills[1].left,blocked:st.fx.some(f=>f.text==='흡혈 차단')};
   return medic.taken;
  };
+ assert.deepEqual(exposed('screen',false,false,false,'ice'),[true,false]);
+ assert.deepEqual(exposed('screen',true,false,false,'ice'),[false,true]);
  const blocked=exposed('screen',false,false,false,true);
  const drained=exposed('auto',false,false,false,true);
  assert.ok(blocked.blocked && blocked.heal<0);

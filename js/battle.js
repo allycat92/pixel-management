@@ -2037,15 +2037,21 @@ const Battle = (() => {
     const base = A * sk.dmg * mul * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
     const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, t) <= sk.aoe + sizeOf(e)) : [t];
     if (!victims.includes(t)) victims.push(t);
-    let dealt = 0, interceptor = null;
+    let dealt = 0, interceptor = null, dodger = null;
     victims.forEach((e) => {
       if (e !== t && barrier(st,t,e)) return;
-      let d = base * (e === t ? 1 : 0.7);
+      let d = base * (e === t ? 1 : 0.7), resisted = false;
       // 산개 직후 광역기 가장자리에 걸친 경우만 빗맞는다. 직격과 평타는 그대로다.
       if (u===st.raidBoss) {
         // 이전 전투는 edge가 없어 종전의 산개 판정을 유지한다.
         if (!basic && e!==t && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
-            dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)) d*=sk.edge??0.5;
+            dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)){
+          d*=sk.edge??0.5;
+          if(sk.evade){
+            dodger??=e;
+            resisted=true;
+          }
+        }
         // 노출된 후열은 직격에 취약하다. 보호자의 거리와 전투 가능 여부를 피격 때 확인한다.
         if (sk.snipe && isBack(e)) {
           const covered=rearGuard(st,e);
@@ -2053,6 +2059,10 @@ const Battle = (() => {
             interceptor=covered;
             u.skills[1].left+=1.5;
             st.fx.push({kind:'label',x:u.x,y:u.y-24,text:'흡혈 차단',t:0,side:u.side});
+          }
+          if(covered && sk.block){
+            resisted=true;
+            if(e===t) interceptor=covered;
           }
           if(covered) d*=0.45;
           else d*=e===t?1.85:1.25;
@@ -2099,6 +2109,7 @@ const Battle = (() => {
       dealt += damage(st, e, d, crit && e === t, u);
       if (sk === u.skills[1]) u.spHits = (u.spHits || 0) + 1;   // 궁극기 「(자기 특기)가 적 n명을 맞히면」 (특기를 쓸 때마다 0 부터)
       if (u.pounce && e === t && e.alive) { stunFor(st, e, u.pounce); u.pounce = 0; }   // 늑대 왕의 사냥: 첫 덮침 기절
+      if(resisted) return;
       const stun = (sk.stun || 0) + (basic && v ? v.onHit.reduce((a, h) => a + (h.stun || 0), 0) : 0);
       if (stun && e.alive) stunFor(st, e, stun);
       if (sk.slow && e.alive) e.slowUntil = max(e.slowUntil || 0, st.t + sk.slow * (e.boss ? 0.4 : e.bigMon ? 0.7 : 1));
@@ -2112,8 +2123,11 @@ const Battle = (() => {
     st.fx.push({ kind: 'hit', x: t.x, y: t.y - 8, dir: u.face, melee: !sk.shot, style: sk.shot ? null : meleeStyle(sk), big: crit || special, special, t: 0,
       color: SHOT_COLOR[sk.shot] || (u.side === 0 ? '#bfe8ff' : '#ffb0a0') });
     if (sk.aoe) st.fx.push({ kind: 'boom', x: t.x, y: t.y - 8, r: sk.aoe, t: 0, color: SHOT_COLOR[sk.shot] || '#f39c12' });
-    if (interceptor && u.alive) {
-      damage(st,u,u.maxHp*sk.siphon,false,interceptor,NO_GUARD);
+    // 같은 광역기를 여러 명이 피하더라도 반격은 한 번만 적용한다.
+    if ((interceptor || dodger) && u.alive) {
+      const counter=sk.siphon || sk.block || sk.evade;
+      damage(st,u,u.maxHp*counter,false,interceptor || dodger,NO_GUARD);
+      if(!sk.siphon) st.fx.push({kind:'label',x:u.x,y:u.y-24,text:dodger?'산개 반격':'보호 반격',t:0,side:u.side});
     } else if (sk.drain && u.alive) {
       u.hp = min(u.maxHp, u.hp + dealt * sk.drain);
       if (dealt > 0) st.fx.push({ kind: 'drain', x: t.x, y: t.y, tx: u.x, ty: u.y, t: 0 });
@@ -2415,7 +2429,12 @@ const Battle = (() => {
           // 연타를 받던 전열을 가까운 동료가 인계하면 적이 목표를 놓쳐 빈틈이 생긴다.
           if(u.strain && dist(relief,boss)<=36 && !barrier(st,relief,boss) && !(boss.regroupUntil>st.t)) {
             boss.regroupUntil=st.t+4;
-            if(boss.skills[1].sunder) damage(st,boss,boss.maxHp*boss.skills[1].sunder,false,relief,NO_GUARD);
+            const skill=boss.skills[1];
+            if(skill.relief && skill.dot){
+              for(const ally of [u,relief]) if(ally.dots) ally.dots=ally.dots.filter(dot=>dot.src!==boss);
+            }
+            const counter=skill.sunder || skill.relief;
+            if(counter) damage(st,boss,boss.maxHp*counter,false,relief,NO_GUARD);
             boss.skills[0].left+=0.85;
             boss.skills[1].left+=1.6;
             boss.openUntil=max(boss.openUntil||0,st.t+1.5);
@@ -2574,8 +2593,8 @@ const Battle = (() => {
         score-=40*(e.strain||0);
       } else if (u.raidSize && sk.aim) {
         if (sk.aim==='weak') score=e.hp/e.maxHp*1000+d/100;
-        if (sk.aim==='rear') score=-d-(isBack(e)?(sk.siphon && e.g.kind==='own'?300:150):0);
-        if (sk.aim==='heal' && e.healer) score-=150;
+        if (sk.aim==='rear') score=-d-(isBack(e)?((sk.siphon || sk.block) && e.g.kind==='own'?300:150):0);
+        if (sk.aim==='heal' && e.healer) score-=(sk.block || sk.siphon) && e.g.kind==='own'?300:150;
         if (sk.aim==='chief' && e.captain) score-=150;
         if (sk.aim==='armor') score-=e.def*150;
         if (sk.aim==='cluster' || sk.aim==='alone') {
