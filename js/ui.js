@@ -238,7 +238,7 @@ const UI = (() => {
   };
   const enemyAtlas = (name) => {
     const raid=ENEMIES[name]?.raidEmblem;
-    if (raid) return {id:raid.id,idx:raid.i,cols:5,rows:2};
+    if (raid) return {id:raid.id,idx:raid.i,cols:raid.cols||5,rows:2};
     let idx = ENEMY_KEYS_1.indexOf(name);
     if (idx >= 0) return { id: 'ui/enemy_emblems', idx, rows: 5 };
     idx = ENEMY_KEYS_2.indexOf(name);

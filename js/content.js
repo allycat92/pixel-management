@@ -67,6 +67,16 @@ for (const [i,[name,base,arch]] of [
   ['황혼의 심판자','데스 나이트','caster'],
   ['심해군주 네레이','바다뱀','caster'],
 ].entries()) ENEMIES[name]={...ENEMIES[base],arch,big:true,boss:false,raidEmblem:{id:"ui/raid_emblems",i}};
+for (const [i,[name,base,arch]] of [
+  ['녹각왕 에르딘','숲 트롤','brute'],
+  ['황금갑충 케프라','전갈 거인','brute'],
+  ['설야의 파수꾼','와이번','caster'],
+  ['심연아귀 루멘','바다뱀','brute'],
+  ['화산군주 라가르','지옥견','brute'],
+  ['흉몽나방 베스페라','리치의 망령','caster'],
+  ['폭풍조 아르켄','와이번','caster'],
+  ['일식룡 모르바','고룡 이그니스','caster'],
+].entries()) ENEMIES[name]={...ENEMIES[base],arch,big:true,boss:false,raidEmblem:{id:'ui/mythic_emblems',i,cols:4}};
 
 // ───────── 재앙급 괴물 (보스) ─────────
 // 지방 의뢰를 clears번 성공하면 등장 (주인 12-05 시험판: 4–6 → 3 — 너무 드물었다, 봇 300일 6판 0–3마리). 처치하면 그 지방 소유 세력의 평판이 크게 오르고 지방 보상 +10%.

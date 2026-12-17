@@ -270,7 +270,7 @@ function run(seed,stage,script,places=false,siteKey=null){
  assert.ok(G.bedsUsed()<=G.capacity());
  if(places==='raid-levels'){
   const rows=[],cards={},lands=vm.runInContext('PROVINCES',ctx);
-  for(const size of stage===5?[30,50]:[stage===3?30:50]){
+  for(const size of stage===5?[30,50,'ancient','calamity']:[stage===3?30:50]){
    assert.ok(G.postMonsterRaid(size));
    cards[size]=s.contracts[0];
   }
@@ -288,7 +288,8 @@ function run(seed,stage,script,places=false,siteKey=null){
    }
    if(!levels.includes(lv))continue;
    for(const [id,[enemy,r]] of Object.entries(G.raidPatterns).entries()){
-    const size=r.size,card=cards[size];
+    const size=r.size,card=cards[r.tier||size];
+    if(r.tier&&!targets)continue;
     if(!card)continue;
     const terrain=r.lands[(seed-1)%r.lands.length];
     const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
@@ -449,7 +450,7 @@ function run(seed,stage,script,places=false,siteKey=null){
    const size=stage===3?30:50;
    assert.ok(G.postMonsterRaid(size));
    const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
-   for(const [enemy,r] of Object.entries(G.raidPatterns))if(r.size===size){
+   for(const [enemy,r] of Object.entries(G.raidPatterns))if(!r.tier&&r.size===size){
     const province=Object.keys(lands).find(p=>lands[p].terrain===r.lands[0]);
     compare(enemy,{...card,enemy,province});
    }
@@ -466,7 +467,7 @@ function run(seed,stage,script,places=false,siteKey=null){
   const card=s.contracts[0],lands=vm.runInContext('PROVINCES',ctx);
   // Keep the contract, roster, reinforcement rolls and battle seed fixed across comparisons.
   if(places==='raid-lines'||isOrderTrial(places)){
-   const native=Object.entries(G.raidPatterns).filter(([,r])=>r.size===size && (!workerData.pressure || r.pressure)).map(([enemy,r])=>[enemy,r.lands[0]]);
+   const native=Object.entries(G.raidPatterns).filter(([,r])=>!r.tier&&r.size===size && (!workerData.pressure || r.pressure)).map(([enemy,r])=>[enemy,r.lands[0]]);
    const orders=isOrderTrial(places);
    const lines=orders?Object.fromEntries((places==='raid-auto'?['auto']:['auto',...Object.keys(G.raidOrders)]).map(k=>[k,['center','left','right']])):{spread:['center','left','right'],center:['center','center','center'],reserve:['center','reserve','right']};
    if(places==='raid-mix'){
@@ -504,7 +505,7 @@ function run(seed,stage,script,places=false,siteKey=null){
    return rows;
   }
   for(const enemy of Object.keys(G.raidPatterns)){
-   if(G.raidPatterns[enemy].size!==size) continue;
+   if(G.raidPatterns[enemy].tier||G.raidPatterns[enemy].size!==size) continue;
    let seed0;
    for(const directive of ['rush','guard','terrain']){
     const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,directive,deployment:['center','left','right'][j]}));

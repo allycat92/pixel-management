@@ -410,13 +410,30 @@ for(const size of [30,50]){
  G.state.day++;
  assert.ok(G.postMonsterRaid(size));
 }
+for(const key of ['ancient','calamity']){
+ const {G,s,party}=start(92);
+ s.rep=4000;s.gateRank=6;
+ const keys=[30,50,'ancient','calamity'];
+ for(const k of keys)assert.ok(G.postMonsterRaid(k));
+ assert.ok(G.save()&&G.load());
+ const c=G.monsterRaidPlan(key).active;
+ assert.equal(c.raidTier,key);
+ assert.equal(c.level,key==='ancient'?13:14);
+ assert.equal(G.contractDays(c,party),0);
+ assert.ok(G.dispatch(c.id,party));
+ assert.ok(G.save()&&G.load());
+ for(const k of keys)assert.equal(G.monsterRaidPlan(k).done,k===key);
+ assert.ok(!G.postMonsterRaid(key));
+ G.state.day++;
+ assert.ok(G.postMonsterRaid(key));
+}
 {
  const {G,B,party,s}=start(41);
  s.rep=4000;s.gateRank=6;
  const names=new Set(),seen=new Set();
- for(const size of [30,50]) for(let year=1;year<=8;year++){
+ for(const key of [30,50,'ancient','calamity']) for(let year=1;year<=(typeof key==='number'?8:4);year++){
   s.day=year;
-  const plan=G.monsterRaidPlan(size);
+  const plan=G.monsterRaidPlan(key),size=plan.size;
   const enemy=plan.enemy,pattern=G.raidPatterns[enemy];
   assert.equal(pattern.size,size);
   const advice=G.raidRecommendation(enemy,size);
@@ -426,7 +443,7 @@ for(const size of [30,50]){
    && level>=8 && level<=58 && (!i || level>=advice[i-1].level)),enemy);
   assert.ok(!seen.has(enemy),enemy);
   seen.add(enemy);
-  assert.ok(G.postMonsterRaid(size));
+  assert.ok(G.postMonsterRaid(key));
   const card=s.contracts.shift();
   assert.equal(card.enemy,enemy);
   assert.equal(card.province,plan.province);
@@ -466,7 +483,7 @@ for(const size of [30,50]){
 
   assert.equal(B.run(spec).hash,B.run(JSON.parse(JSON.stringify(spec))).hash);
  }
- assert.equal(names.size,16);
+ assert.equal(names.size,24);
  assert.equal(seen.size,Object.keys(G.raidPatterns).length);
  // A grand raid already posted under the shared roster keeps its original enemy.
  assert.ok(G.postMonsterRaid(50));

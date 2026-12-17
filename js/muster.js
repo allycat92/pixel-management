@@ -217,7 +217,8 @@ Object.assign(Game, {
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
-        beast.st={hp:Math.round(stats.hp*this.raidHpScale(c.raidSize)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)).toFixed(1),def:stats.def};
+        const power=pattern.tier==='calamity'?1.55:pattern.tier==='ancient'?1.3:1;
+        beast.st={hp:Math.round(stats.hp*this.raidHpScale(c.raidSize)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)*power).toFixed(1),def:stats.def};
         const [basic,special]=Stats.monsterSkills(beast);
         beast.sk=[{...basic,aoe:grand?17:13,...(pattern.pressure?{pressure:true}:{})},
           {...special,...pattern.skill,edge:pattern.blast?0.65:1,
@@ -487,6 +488,14 @@ Object.assign(Game, {
     '잿불룡 발카르': {hp:0.8,size:50,lands:['mountain'],hint:'먼 후열에 화산탄을 쏘아 주변까지 4초 동안 불태웁니다.',skill:{name:'화산탄',snipe:true,aim:'rear',range:100,dot:[0.12,4],stun:0,dmg:1.25},radius:0.79},
     '황혼의 심판자': {blast:true,size:50,lands:['holy','plains'],hint:'부대장을 우선 저주해 주변의 생명력을 흡수합니다.',skill:{name:'왕관의 저주',aim:'chief',range:90,drain:0.45,stun:0.5,dmg:1.7},radius:0.83},
     '심해군주 네레이': {blast:true,size:50,lands:['coast'],hint:'체력 비율이 낮은 적을 노리며 빈사 상태일 때 더 큰 피해를 줍니다.',skill:{name:'심연의 소용돌이',aim:'weak',range:85,exec:0.52,slow:2,stun:0,dmg:1.55},radius:0.9},
+    '녹각왕 에르딘': {tier:'ancient',size:50,hp:1.35,lands:['forest'],blast:true,hint:'병력이 밀집한 곳에 가시뿌리를 뻗어 이동을 늦추고 생명력을 흡수합니다.',skill:{name:'천년근의 포옹',aim:'cluster',range:48,slow:3,drain:0.32,stun:0,dmg:1.6},radius:1.08},
+    '황금갑충 케프라': {tier:'ancient',size:50,hp:3.55,lands:['desert'],pressure:true,hint:'중장갑을 노려 방어를 절반 무시하고 상처를 남깁니다.',skill:{name:'황금 턱날',aim:'armor',range:36,pierce:0.5,dot:[0.12,3],stun:0,dmg:1.7},radius:0.95},
+    '설야의 파수꾼': {tier:'ancient',size:50,hp:1.55,lands:['frost'],hint:'먼 후열에 얼음 깃을 쏘아 기절시킨 뒤 이동을 늦춥니다.',skill:{name:'백야의 깃비',aim:'rear',snipe:true,range:100,shot:'bolt',slow:3,stun:1.2,dmg:1.8},radius:0.86},
+    '심연아귀 루멘': {tier:'ancient',size:50,hp:4.8,lands:['coast'],pressure:true,hint:'고립된 병사에게 돌진해 생명력을 흡수합니다.',skill:{name:'심해의 유인등',aim:'alone',range:86,dash:true,drain:0.45,stun:0.6,dmg:2},radius:0.88},
+    '화산군주 라가르': {tier:'calamity',size:50,hp:2.17,lands:['mountain'],pressure:true,hint:'전열을 뒤흔들고 주변을 4초 동안 불태웁니다.',skill:{name:'용암 갈기',dot:[0.18,4],stun:0.85,dmg:1.5},radius:1.18},
+    '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다.',skill:{name:'악몽의 인분',snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
+    '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.27,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다.',skill:{name:'창공의 벼락',aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},
+    '일식룡 모르바': {tier:'calamity',size:50,hp:4.45,lands:['holy'],blast:true,hint:'부대장 주변에 일식의 숨결을 뿜습니다. 체력이 낮을수록 더 큰 피해를 줍니다.',skill:{name:'검은 해의 숨결',aim:'chief',range:96,exec:0.8,slow:3,stun:0,dmg:2},radius:1.05},
   },
 
   raidBrief(enemy) {

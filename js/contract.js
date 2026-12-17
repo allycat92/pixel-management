@@ -19,6 +19,14 @@ const RAID_LEVELS = {
   '잿불룡 발카르': [40, 24, 24],
   '황혼의 심판자': [28, 24, 20],
   '심해군주 네레이': [24, 24, 20],
+  '녹각왕 에르딘': [null, null, 48],
+  '황금갑충 케프라': [null, null, 44],
+  '설야의 파수꾼': [null, null, 44],
+  '심연아귀 루멘': [null, null, 44],
+  '화산군주 라가르': [null, null, 58],
+  '흉몽나방 베스페라': [null, null, 56],
+  '폭풍조 아르켄': [null, null, 56],
+  '일식룡 모르바': [null, null, 56],
 };
 
 // 보급 차단·증원 저지 성공 후 일반 단원 기준 레벨. docs/reviews/siege_levels.md 참조.
@@ -882,33 +890,37 @@ Object.assign(Game, {
   },
 
   // 매년 같은 대상을 표시한다. 게시판을 열거나 다시 읽어도 난수열을 소비하지 않는다.
-  monsterRaidPlan(size) {
+  monsterRaidPlan(key) {
+    const tier=key==='ancient'||key==='calamity'?key:null;
+    const size=tier?50:key;
     const s=this.state;
     if(!this.yearTurns || !this.battleMode() || s.over || ![30,50].includes(size)) return null;
     const grand=size===50, type=grand?'grandHunt':'greatHunt';
-    const active=s.contracts.find(c=>c.raidSize===size);
+    const active=s.contracts.find(c=>(c.raidTier||c.raidSize)===key);
     // 이미 게시한 의뢰는 개방 지역이 바뀌거나 구 저장에서 넘어와도 그대로 둔다.
     const open=PROVINCE_KEYS.filter(p=>this.provinceOpen(p));
     const pool=Object.keys(this.raidPatterns).filter(name=>{
       const r=this.raidPatterns[name];
-      return r.size===size && open.some(p=>r.lands.includes(PROVINCES[p].terrain));
+      return (r.tier||r.size)===key && open.some(p=>r.lands.includes(PROVINCES[p].terrain));
     });
     if(!pool.length && !active) return null;
-    const offset=Stats.mix(s.salt||1,size,0xb055);
+    const offset=Stats.mix(s.salt||1,tier==='ancient'?51:tier?52:size,0xb055);
     const enemy=active?.enemy||pool[(offset+s.day)%pool.length];
     const lands=open.filter(p=>this.raidPatterns[enemy].lands.includes(PROVINCES[p].terrain));
     const p=active?.province||lands[Stats.mix(offset,s.day)%lands.length];
-    return {province:p,type,enemy,level:grand?11:7,size,slots:grand?3:2,
-      active,done:s.raidYear?.[size]===s.day};
+    const label=tier==='ancient'?'고대종 토벌':tier?'재앙급 토벌':QUEST_TYPES[type].name;
+    return {province:p,type,enemy,label,level:tier==='calamity'?14:tier?13:grand?11:7,size,slots:grand?3:2,
+      active,done:s.raidYear?.[key]===s.day};
   },
-  postMonsterRaid(size) {
-    const r=this.monsterRaidPlan(size);
+  postMonsterRaid(key) {
+    const r=this.monsterRaidPlan(key);
     if(!r || r.done || r.active) return false;
     const c=this.makeContract({province:r.province,type:r.type,issuer:'locals',enemy:r.enemy,
-      title:QUEST_TYPES[r.type].name+' · '+r.enemy,level:r.level,size:r.slots*5,reqSize:4,days:1});
-    c.raidSize=size;
+      title:r.label+' · '+r.enemy,level:r.level,size:r.slots*5,reqSize:4,days:1});
+    c.raidSize=r.size;
+    if(key!==r.size) c.raidTier=key;
     c.expires=this.state.day;
-    c.reward=Math.round(c.reward*(size===50?2.5:1.8));
+    c.reward=Math.round(c.reward*(key==='calamity'?4:key==='ancient'?3.25:key===50?2.5:1.8));
     c.rep*=2;
     this.state.contracts.unshift(c);
     this.saveManagement();
@@ -1076,8 +1088,8 @@ Object.assign(Game, {
     const chance = this.successChance(c, units);
     const days = this.contractDays(c, units);
     if(c.raidSize) {
-      if(c.expires<s.day || s.raidYear?.[c.raidSize]===s.day) return this.toast('올해 모집이 끝난 공격대입니다.');
-      (s.raidYear??={})[c.raidSize]=s.day;
+      if(c.expires<s.day || s.raidYear?.[c.raidTier||c.raidSize]===s.day) return this.toast('올해 모집이 끝난 공격대입니다.');
+      (s.raidYear??={})[c.raidTier||c.raidSize]=s.day;
     }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, returnDay: s.day + days, chance };

@@ -989,21 +989,21 @@
       if(Game.battleMode()) {
         const raids=el('div',{class:'card ruin-board'});
         raids.append(el('b',{text:'대형 몬스터 공격대'}),
-          el('div',{class:'small muted',text:'규모별 연 1회 · 즉시 귀환 · 부족한 인원은 지원군이 채웁니다. 실패해도 올해 기회는 소진됩니다.'}));
-        for(const size of [30,50]){
-          const r=Game.monsterRaidPlan(size);
+          el('div',{class:'small muted',text:'토벌 종류별 연 1회 · 즉시 귀환 · 부족한 인원은 지원군이 채웁니다. 실패해도 올해 기회는 소진됩니다.'}));
+        for(const key of [30,50,'ancient','calamity']){
+          const r=Game.monsterRaidPlan(key);
           if(!r) continue;
           const a=r.active||r;
-          const label=QUEST_TYPES[a.type].name+' · '+size+'인';
+          const size=r.size,label=r.label+' · '+size+'인';
           raids.append(el('div',{class:'row'},
             enemyEmblem(a.enemy,36),
             el('div',{class:'grow'},el('b',{text:label+' · '+a.enemy}),
-              el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(size===50?'A':'B')+'등급 권장'}),
+              el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(key!==size?'S':size===50?'A':'B')+'등급 권장'}),
               raidGuidance(a.enemy, size)),
             r.done?el('span',{class:'chip muted',text:'올해 종료'}):
-            el('button',{class:'btn small','data-fkey':'raid-'+size,onclick:()=>{
-              if(!r.active && !Game.postMonsterRaid(size)) return;
-              const c=Game.state.contracts.find(q=>q.raidSize===size);
+            el('button',{class:'btn small','data-fkey':'raid-'+key,onclick:()=>{
+              if(!r.active && !Game.postMonsterRaid(key)) return;
+              const c=Game.state.contracts.find(q=>(q.raidTier||q.raidSize)===key);
               if(c) openDispatch(c);
             }},'출격 준비')));
         }
