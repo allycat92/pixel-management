@@ -45,6 +45,7 @@ const Art = (() => {
         if (res.ok) manifest = await res.json();
       } catch (e) { manifest = {}; }
       manifest['ui/raid_emblems'] = {file:'art/ui/raid_emblems.png', w:640, h:256};
+      manifest['ui/mythic_emblems'] = {file:'art/ui/mythic_emblems.png', w:512, h:256};
       // 전투 컷인처럼 캔버스·즉시 표시에 쓰는 그림은 미리 받아 둔다.
       // Q91: 첫 화면을 그린 뒤 조금씩 (새로고침 직후 한 작업에서 Image 330여 개를 만들어 첫 그림·첫 터치가 늦었다 — 느린 폰 300ms 대).
       //  그사이 화면이 찾는 그림은 want 가 그 자리에서 받기 시작한다 (image·sheetReadyState)
