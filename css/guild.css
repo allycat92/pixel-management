@@ -1,0 +1,131 @@
+/* Frame and plate corners keep their original aspect ratio as labels grow. */
+:root{
+  --oak:url(guild/oak.svg);
+  --honey:url(guild/honey.svg);
+  --pine:url(guild/pine.svg);
+  --wine:url(guild/wine.svg);
+  --binding:url(guild/frame.svg);
+  --charter:url(guild/charter.svg);
+}
+#app>.topbar,#app>#panel,.modal>.modal-body,.guild-hero,.world-desk .map-wrap{
+  border-image:var(--binding) 28 / 23px / 3px stretch;
+  box-shadow:0 4px 12px #130804b8;
+}
+#app>.topbar{padding:14px 22px}
+.topbar .guild{position:relative;padding-left:54px}
+.topbar .guild::before{
+  content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:44px;height:48px;background:url(guild/wolf.svg) center/contain no-repeat
+}
+.world-desk .map-wrap{border-width:5px;border-image-width:25px;background:#17242b}
+.world-desk .region-info,.post-company,.orders-layout .war-intel,.gear-pane .current{
+  border-image:var(--binding) 28 / 15px / 1px stretch;
+  padding:14px
+}
+#app .tabs{
+  gap:3px;padding:5px;background:#1a100c;
+  border-image:var(--binding) 28 / 16px / 2px stretch;
+}
+#app .tabs .tab,body button.btn,body #toggle-hall,body .ledger-fold>summary{
+  --face:var(--oak);
+  background:#57311e padding-box;color:#fff3d1;
+  border:2px solid transparent;
+  border-image:var(--face) 12 fill / 11px stretch;
+  box-shadow:none;text-shadow:0 1px #301808;
+  padding-inline:13px;
+  transition:filter .1s,transform .1s;
+}
+body button.btn.small,body #toggle-hall{min-height:32px;padding-inline:11px}
+body .ledger-fold>summary{padding-inline:15px}
+body button.btn.primary,#app .tabs .tab.active,body button.btn[aria-pressed="true"]{
+  --face:var(--honey);background-color:#eabb65;color:#341b0b;text-shadow:0 1px #ffe8aa;
+}
+body button.btn.first-go{--face:var(--pine);background-color:#2e6352}
+body button.btn.danger,.starter-card button.btn.primary{--face:var(--wine);background-color:#86362c;color:#fff2da;text-shadow:0 1px #401310}
+#app .tabs .tab:hover,body button.btn:enabled:hover,body #toggle-hall:hover{filter:brightness(1.17)}
+#app .tabs .tab:active,body button.btn:enabled:active,body #toggle-hall:active{filter:brightness(.9);transform:translateY(2px);box-shadow:none}
+body button.btn:disabled{filter:saturate(.4);opacity:.6}
+body button.btn:focus-visible,#app button.tab:focus-visible{outline:2px solid #92decd;outline-offset:-4px}
+body button.btn.small.guard{min-height:34px}
+.top-actions #next-day,.top-actions #first-contract{min-height:42px}
+#app .tab .office{
+  display:inline-block;flex:none;width:22px;height:22px;
+  background:url(guild/offices.svg) var(--x) center/900% 100% no-repeat;
+  filter:drop-shadow(0 2px 0 #170d0870);
+}
+[data-tab=companies]{--x:0%}
+[data-tab=contracts]{--x:12.5%}
+[data-tab=map]{--x:25%}
+[data-tab=factions]{--x:37.5%}
+[data-tab=recruit]{--x:50%}
+[data-tab=shop]{--x:62.5%}
+[data-tab=facilities]{--x:75%}
+[data-tab=history]{--x:87.5%}
+[data-tab=log]{--x:100%}
+#app .command-dock .tabs .tab{flex-direction:column;gap:2px;min-height:78px;padding:8px 4px 10px}
+#app .command-dock .tab .office{width:32px;height:32px}
+#app .command-dock .badge:not(:empty){position:absolute;top:6px;right:8px;text-shadow:none;line-height:17px}
+.command-dock h3{display:flex;gap:10px;align-items:center;justify-content:center;margin:0 0 10px}
+.command-dock h3::before,.command-dock h3::after{content:'';flex:1;background:url(guild/divider.svg) right center/100% 14px no-repeat;height:14px}
+.world-desk .post-link,.post-office .post-strip,.dossier .identity-strip,.dispatch .march-strip{
+  border:3px solid transparent;background:#efd59f padding-box;
+  border-image:var(--charter) 15 fill / 14px stretch;
+  outline:0;box-shadow:none;
+  padding:15px 20px;
+}
+.world-desk .post-link:focus-visible{outline:2px solid #92decd}
+.world-desk .post-link:hover{filter:brightness(1.08)}
+.world-desk .post-link{padding-block:14px}
+.post-office .post-nav button.btn{min-height:44px}
+.folio-title,.bulk-preview>h2{border-image:var(--binding) 28 / 17px / 1px stretch;padding:13px 16px}
+@media(max-width:1100px){
+  #app .tabs .tab{min-width:0;padding-inline:9px;gap:2px}
+  #app .tab .office{width:18px;height:18px}
+}
+@media(max-width:959px){
+  .command-dock h3{display:none}
+  #app .command-dock .tabs .tab{min-height:45px;flex-direction:row;gap:4px;padding:5px}
+  #app .command-dock .tab .office{width:23px;height:23px}
+  #app .command-dock .badge:not(:empty){position:static;line-height:16px}
+  #app.world-desk{padding-bottom:174px}
+  #app>.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px),(pointer:coarse){
+  body button.btn.small,body button.btn.small.guard,body #toggle-hall{min-height:44px}
+  #app>.topbar{padding:10px 12px}
+  .topbar .guild{padding-left:0}
+  .topbar .guild::before{display:none}
+  .guild-name::before{content:'';display:inline-block;width:26px;height:29px;vertical-align:middle;margin-right:6px;background:url(guild/wolf.svg) center/contain no-repeat}
+  #app>#panel,.modal>.modal-body{border-image-width:15px}
+  .world-desk .map-wrap{border-image-width:16px}
+  .post-office .post-nav .btn.small,.dispatch-jumps button.btn.small{padding-inline:6px}
+  .top-actions #next-day,.top-actions #first-contract{min-width:0;padding-inline:8px}
+  .dispatch .march-strip{padding-inline:9px}
+}
+@media(max-width:380px){
+  #app .command-dock .tab .office,#app>.tabs .tab .office{width:16px;height:16px}
+  #app .command-dock .tabs .tab,#app>.tabs .tab{font-size:11px;padding-inline:2px;gap:1px}
+  #app .tab .badge:not(:empty){padding-inline:2px;min-width:14px}
+}
+
+.command-dock h3::after{transform:scaleX(-1)}
+#app .tabs .tab .badge:not(:empty){
+  background:#872817 url(guild/seal.svg) center/100% 100% no-repeat;
+  border:0;border-radius:50%;box-shadow:none;color:#fff4cb;text-shadow:0 1px #381510;
+  min-width:23px;line-height:24px;padding:0 5px;font-size:11px;font-weight:bold;
+}
+#app .command-dock .badge:not(:empty){top:4px;right:5px}
+#app .post-link{padding-block:10px}
+@media(max-width:1100px){
+  #app .tabs .tab .badge:not(:empty){min-width:19px;line-height:21px;padding:0 3px}
+}
+@media(max-width:380px){
+  .top-actions{gap:3px}
+  #app .command-dock .tabs .tab{border-image-width:8px}
+  .top-actions #menu-btn,.top-actions #first-contract,.top-actions #next-day{font-size:11px;padding-inline:8px}
+  .top-actions #first-contract{flex:1.3}
+  #app .tabs .tab .badge:not(:empty){font-size:10px;min-width:16px;line-height:19px}
+}
+@media(prefers-reduced-motion:reduce){
+  #app .tabs .tab,body button.btn,body #toggle-hall{transition:none}
+}

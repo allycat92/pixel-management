@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="32" viewBox="0 0 288 32" stroke="#20130e" stroke-width="1.5" stroke-linejoin="round" shape-rendering="crispEdges">
+  <!-- Company -->
+  <g>
+    <path fill="#f4bd63" d="M3 6 16 2 29 6V17L25 24 16 30 7 24 3 17Z"/>
+    <path fill="#38756b" d="M6 8 16 5 26 8V17L22 23 16 26 10 23 6 17Z"/>
+    <path fill="#174438" stroke="none" d="M16 6 25 9V17L21 22 16 25Z"/>
+    <path fill="#e8eee7" d="M14 19V9L16 6 18 9V19H21V21H11V19Z"/>
+    <path fill="#ffda80" d="M14 21H18V25H14Z"/>
+  </g>
+  <!-- Contract -->
+  <g transform="translate(32)">
+    <path fill="#b17b4a" d="M8 3H27Q31 4 30 10H18L14 29H6Q1 29 2 21H6Z"/>
+    <path fill="#f6dfa0" d="M8 3H27Q24 4 24 10L22 26Q21 29 17 29H6Q9 28 8 23L5 21 6 8Q6 4 8 3Z"/>
+    <path fill="none" stroke="#895131" d="M10 9H21M10 13H19M10 17H16M5 21H12"/>
+    <path fill="#b43831" d="M20 21 17 30 21 28 25 30 24 20Z"/>
+    <circle cx="22" cy="19" r="5" fill="#c63c31"/><path stroke="#ffb06b" d="M19 19 22 16 24 18"/>
+  </g>
+  <!-- Atlas -->
+  <g transform="translate(64)">
+    <path fill="#f0cf85" d="M2 7 11 4 20 7 29 4V25L20 28 11 25 2 28Z"/>
+    <path fill="#c99551" stroke="none" d="M11 5 20 8V27L11 24Z"/>
+    <path fill="#528b80" stroke="none" d="M3 19 9 13 14 18 17 17 21 21 28 15V24L20 27 11 24 3 27Z"/>
+    <path fill="none" stroke="#fff0bd" d="M4 22 10 17 15 22 21 20 27 23"/>
+    <path fill="#d44332" d="M16 16 11 9V5L14 2H19L22 5V9Z"/>
+    <circle cx="16.5" cy="7" r="2" fill="#ffe49a" stroke="none"/>
+  </g>
+  <!-- Standard -->
+  <g transform="translate(96)">
+    <path fill="#bc8441" d="M5 29V4H8V29Z"/>
+    <path fill="#912438" d="M7 6Q12 3 18 6L29 5 25 12 28 19 18 20 8 18Z"/>
+    <path fill="#d74c42" d="M8 6 19 4V17L8 19Z"/>
+    <path fill="#ffd579" stroke="none" d="M13 6 17 11 13 15 10 11Z"/>
+    <path fill="#ffe599" d="M6 1 10 5 6 8 3 5Z"/>
+  </g>
+  <!-- Tavern -->
+  <g transform="translate(128)">
+    <path fill="#dca452" d="M17 9H28L31 13V21L27 25H16V21H25L26 14H17Z"/>
+    <path fill="#a3592b" d="M4 8H23V27L20 29H7L4 26Z"/>
+    <path stroke="#e4943d" stroke-width="3" d="M8 12V25M15 12V25"/>
+    <path fill="#d3d6ba" d="M3 11H24V15H3ZM3 23H24V27H3Z"/>
+    <path fill="#fff2bd" d="M3 10Q0 6 5 5Q6 0 12 3Q18 0 19 5Q26 3 24 11H12V17H8V10Z"/>
+  </g>
+  <!-- Trading -->
+  <g transform="translate(160)">
+    <path fill="#bc7541" d="M10 9 6 3H23L19 10Q29 16 26 26L20 29H7L3 24Q2 15 10 9Z"/>
+    <path fill="#edab58" stroke="none" d="M9 12H15L10 16 7 23 5 20Z"/>
+    <path fill="#ffe18f" d="M8 8H21V11H8Z"/>
+    <circle cx="21" cy="21" r="8" fill="#ffcf52"/>
+    <circle cx="21" cy="21" r="5" fill="#d98422" stroke="#9b551a"/>
+    <path fill="#fff1a1" stroke="none" d="M21 17 24 21 21 25 18 21Z"/>
+  </g>
+  <!-- Forge -->
+  <g transform="translate(192)">
+    <path fill="#ad632c" d="M4 26 18 9 22 13 8 30Z"/>
+    <path stroke="#f0bb67" d="M6 26 17 13"/>
+    <path fill="#8797a1" d="M7 8 13 2 18 3 28 13 29 18 23 24 19 20 20 17 13 10 10 11Z"/>
+    <path fill="#dbe5e0" d="M8 7 13 2H17L27 12 23 16 13 7 10 10Z"/>
+    <path fill="#f5b950" d="M18 16 23 11 26 14 21 19Z"/>
+  </g>
+  <!-- Chronicle -->
+  <g transform="translate(224)">
+    <path fill="#633022" d="M4 4 24 2 28 6V27L7 30 4 27Z"/>
+    <path fill="#f9dfa1" d="M5 23 26 20V26L6 29Z"/>
+    <path fill="#884333" d="M4 4 25 2V21L4 24Z"/>
+    <path stroke="#e9b669" fill="none" d="M9 4V23M12 7 22 6V17L12 18Z"/>
+    <path fill="#e7be62" stroke="none" d="M17 8 20 12 17 16 14 12Z"/>
+    <path fill="#c74231" d="M17 23 22 22V31L19 29 17 31Z"/>
+  </g>
+  <!-- Journal -->
+  <g transform="translate(256)">
+    <path fill="#365668" d="M4 18H15L18 24V29H2V23Z"/>
+    <path fill="#d49a47" d="M4 16H16V20H4Z"/>
+    <path fill="#e3ebe7" d="M10 19 13 9 20 3 30 1 27 9 23 10 25 12 19 17Z"/>
+    <path fill="#81a9bc" stroke="none" d="M13 17 28 3 25 8 20 10 22 12 18 16Z"/>
+    <path stroke="#f7c866" d="M9 21 25 6M6 23V26"/>
+  </g>
+</svg>

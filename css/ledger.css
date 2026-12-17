@@ -63,8 +63,6 @@ body {
 .tab {color:#f6dfb9;min-height:44px;border-color:#291407;box-shadow:inset 1px 0 #96653a;display:flex;align-items:center;justify-content:center;gap:6px}
 .tab:hover:not(.active){background:#724529;color:#fff4d6}
 .tab.active {color:#40210e;box-shadow:inset 0 -4px #a54726}
-.tab svg {width:18px;height:18px;flex:none;color:#efc579}
-.tab.active svg{color:#7e3418}
 .tab .badge:not(:empty){background:#8a3022;color:#fff2d8;border-color:#5b251a;box-shadow:inset 0 1px #c37150}
 .btn:not(.primary,.danger,.first-go) {
   color:#ffedc9;background:linear-gradient(#66442a,#472a19);
@@ -117,7 +115,6 @@ body {
   #panel {padding:12px 10px}
   .tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .tab {min-width:0;padding:6px 2px;gap:3px;border-bottom:1px solid #281508}
-  .tab svg {width:15px;height:15px}
   .tabs-hint{display:none}
   .intro-checklist .linkish {min-height:44px}
   .guild-hud {padding:8px}
@@ -250,7 +247,6 @@ body {
 .command-dock h3{margin:0 0 6px;color:#ffd68b;font-size:14px;letter-spacing:1px;text-align:right}
 .command-dock .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
 .command-dock .tab{min-width:0;padding:8px 2px;gap:3px;border-bottom:1px solid #2c140c;min-height:52px}
-.command-dock .tab svg{width:16px}
 .command-dock .tab .badge{margin-left:0}
 .post-links{display:flex;gap:8px;overflow:auto;padding:10px 2px 4px}
 .post-link,.post-strip{color:#40240e;background:var(--vellum);background-blend-mode:multiply,normal;border:1px solid #9a6f3f;padding:9px 12px}
@@ -274,7 +270,7 @@ body {
 @media(max-width:959px){
   .world-desk .map-layout,.post-columns{grid-template-columns:minmax(0,1fr)}
   .world-desk .region-info{flex:auto;max-height:46vh}
-  .world-desk .command-dock{position:fixed;right:8px;bottom:8px;z-index:25;max-width:calc(100vw - 16px);width:360px}
+  .world-desk .command-dock{position:fixed;right:8px;bottom:8px;z-index:25;max-width:calc(100% - 16px);width:360px}
   .command-dock h3{display:none}
   .command-dock .tab{min-height:44px;font-size:12px}
   #app.world-desk{padding-bottom:155px}
