@@ -256,6 +256,8 @@ const GuildChapters = (() => {
     if(tab==='factions')root.append(book('patrons','경쟁단 지부와 후원 세력 · '+s.rivalry.teams.length,
       grid(s.rivalry.teams.map(t=>row(t.name+' · '+(t.purse||0)+'금',
         txt(t.patron?FACTIONS[t.patron].name+' 전속 · '+t.term+'년까지':'독립'),
+        t.ally?txt(t.ally+' 연합 · '+t.alliedUntil+'년까지'):null,
+        t.feud?txt('전사자 '+t.feud+' · 전쟁에서 격파해 복수','warn'):null,
         txt((t.offices||[]).map(p=>PROVINCES[p].name).join(' · ')||'지부 없음'))))));
     if(tab==='recruit' && (h.exiles.length||h.mergers.length)){
       const full=Game.bedsUsed()>=Game.capacity();
@@ -279,9 +281,48 @@ const GuildChapters = (() => {
       scar && !scar.treated?ask('재활 · 90금 + 약초 2개',m.status!=='idle'||Game.state.gold<90||Game.state.herbs<2,
         '재활로 후유증의 불이익을 영구히 절반으로 줄일까요?',()=>{if(Game.rehabilitate(m.id)) UI.openMerc(m.id);}):null);
   }
+  function frontPanel(root,tab,s){
+    const b=s.rivalry, race=b.race, o=b.offer;
+    if(tab==='companies' && o && !o.reserved){
+      const c=s.contracts.find(c=>c.id===o.id);
+      if(c)root.append(book('bid','수주 경쟁 · '+b.teams[o.team].name+' · '+c.title,
+        txt('다른 경쟁 대상 의뢰 '+(o.remaining??2)+'건 후 선점됩니다. 올해 안에 완료하면 추가 '+o.bonus+'금.'),
+        ask('보수 양보 · 연말까지 확보',false,'추가 '+o.bonus+'금을 포기하고 연말까지 선점을 막을까요?',()=>Game.reserveBid(c.id))));
+    }
+    if(tab==='recruit'){
+      if(race)root.append(row('영입 경쟁 · '+race.name+' ↔ '+b.teams[race.team].name,
+        txt(race.until+'년까지 '+(race.cap?'소문 소재지에서 대장과 접촉하세요. 늦으면 경쟁단 세력이 강해집니다.':'영입하지 않으면 경쟁단에서 2년간 복무합니다.'),'warn')));
+      for(const t of b.teams)if(t.guest)root.append(txt(t.guest.m.name+' · '+t.name+' 복무 중 · '+t.guest.until+'년 복귀'));
+    }
+    if(tab!=='factions')return;
+    const wars=s.wars.filter(w=>Game.regularFront(w));
+    root.append(book('fronts','전황과 강화 교섭 · 일반 전쟁 '+wars.length+'건',
+      ...Object.values(s.ledger.treaties||{}).filter(t=>t.until>=s.day).map(t=>
+        txt(FACTIONS[t.a].name+' ↔ '+FACTIONS[t.b].name+' · '+t.until+'년까지 불가침','good')),
+      txt('전쟁별로 매년 한쪽의 요청을 의뢰판에 올릴 수 있습니다. 목표 일치 시 공헌 +2, 전황 +4. 보급 40 이하부터 전선이 황폐해집니다. 양국 공헌은 종전 때 상계해 차이 1점당 12~32금, 최대 480금을 받습니다.'),
+      grid(wars.map(w=>{
+        const x=Game.warFront(w),reason=Game.truceReason(w);
+        return row(FACTIONS[w.a].short+' ↔ '+FACTIONS[w.b].short+' · '+(s.day-w.start+1)+'년째',
+          txt('우세 '+(w.score?FACTIONS[w.score>0?w.a:w.b].short+' '+Math.round(Math.abs(w.score)):'없음')+' · 피로 '+Math.floor(w.weariness)),
+          ...[w.a,w.b].map(f=>{
+            const a=x[f],order=Game.frontOrder(w,f);
+            const mercs=b.teams.filter(t=>t.patron===f && t.term>=s.day).map(t=>t.name);
+            return el('div',{class:'chapter-row'},
+              el('strong',{text:FACTIONS[f].name+' · '+a.goal}),
+              txt(a.goal==='국경 사수'?'방어·수성':a.goal==='영토 확장'?'습격·공성':'공작·구출'),
+              txt('보급 '+a.supply+' · 공헌 '+a.merit+(mercs.length?' · '+mercs.join(', '):''),a.supply<=40?'warn':'muted'),
+              order?txt(PROVINCES[order.province].name+' · '+order.effect):null,
+              order?btn(order.label+' 게시',false,()=>Game.postFront(x.id,f)):null);
+          }),
+          txt(x.posted===s.day?'올해 요청 게시 완료':'요청이 없으면 접근 가능 지역과 고용 관계를 확인하세요.'),
+          txt(reason||'양국 중재 가능 · 양쪽 평판 +4 · 3년 불가침'),
+          ask('강화 중재',!!reason,'지금 전쟁을 끝내고 양국 공헌을 정산할까요?',()=>Game.brokerTruce(x.id)));
+      }))));
+  }
   function eraPanel(root,tab){
     const s=Game.state,e=s.ledger?.era;
     if(!Game.yearTurns || !e) return;
+    frontPanel(root,tab,s);
     chronicle(root,tab,s,s.ledger.chronicle);
     if(tab==='companies' && e.petition){
       const p=e.petition,m=s.mercs.find(x=>x.id===p.id),friend=s.mercs.find(x=>x.id===p.friend);

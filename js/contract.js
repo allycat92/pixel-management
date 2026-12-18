@@ -860,7 +860,7 @@ Object.assign(Game, {
     const offer = this.rivalOffer(c);
     if (!offer) {
       const b=this.state.rivalry;
-      if(report && b?.offer && this.rivalEligible(c)) {
+      if(report && b?.offer && !b.offer.reserved && this.rivalEligible(c)) {
         const other=this.state.contracts.find(x=>x.id===b.offer.id);
         if(other && (b.offer.remaining=(b.offer.remaining??2)-1)<=0) {
           const name=b.teams[b.offer.team].name;
@@ -1075,6 +1075,11 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if(c.order?.revenge && (this.rivalInBattle(c)?.name!==c.order.revenge || !this.rivalInBattle(c)?.feud)){
+      s.contracts=s.contracts.filter(x=>x!==c);
+      this.toast('복수 대상이 전선을 떠났거나 원한이 해소되었습니다.');
+      return this.emit();
+    }
     if (this.oathCalamity(c.target)) {
       s.contracts = s.contracts.filter((x) => x.id !== contractId);
       this.toast('서약한 재앙을 상대로 출격할 수 없습니다.');
@@ -1131,6 +1136,10 @@ Object.assign(Game, {
       (s.raidYear??={})[c.raidTier||c.raidSize]=s.day;
     }
     s.contracts = s.contracts.filter((x) => x.id !== contractId && (!c.campaign || !x.campaign || x.campaign.id !== c.campaign.id));
+    if(this.yearTurns && c.war){
+      const front=this.warFront(this.war(c.issuer,c.target));
+      if(front)c.frontId=front.id;
+    }
     const mission = { id: s.nextId++, contract: c, units: units.map((u) => ({ ...u })), startDay: s.day, ...(this.yearTurns?{startSeason:this.seasonIndex(),marchCost:this.marchFatigue(days,c)}:{}), ...this.tripDate(days), chance };
     const penalty=this.assaultPenalty(c);
     if(penalty) mission.assaultPenalty=penalty;
@@ -1357,8 +1366,15 @@ Object.assign(Game, {
     // L12: 명성 0 바닥에 막히면 보고서·일지에는 실제 변화를 적는다 (명목 손실은 repNom 에 — 표시용)
     if (s.rep - rep0 !== report.rep) { report.repNom = report.rep; report.rep = s.rep - rep0; }
 
+    // 영지 함락으로 전쟁이 끝나기 전에 마지막 출전의 공헌도 정산한다.
+    if(this.yearTurns){
+      this.officerResults(fought,won,report);
+      this.fieldResult(c,won,report,fought);
+    }
     // 세력 영향
     if (c.operation && c.operation.stage !== 'assault') this.siegeReturn(c, won, report);
+    else if(c.frontId && this.war(c.issuer,c.target)?.front?.id!==c.frontId)
+      report.notes.push('종전 후 귀환 · 전황과 공헌은 변하지 않습니다.');
     else this.applyContractEffects(c, outcome, report, this.missionRng(mission, 0x657870));
 
     // 직속 단원
@@ -1489,6 +1505,7 @@ Object.assign(Game, {
     // 관계
     const survivors = allMembers.filter((m) => s.mercs.includes(m));
     if (this.yearTurns) {
+      this.rememberFallen(fought,dead,report);
       this.serviceResult(c,won,report,fought);
       this.chapterHomecoming(c,won,survivors,dead,report);
       this.finishStories(c,won,survivors,dead,report);

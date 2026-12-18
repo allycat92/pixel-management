@@ -47,7 +47,7 @@ Object.assign(Game, {
   },
   guildPact(i) {
     const s = this.state, t = s.rivalry?.teams[i];
-    if (!this.yearTurns || !this.battleMode() || !t || s.over || s.gold<60 || t.giftYear===s.day) return false;
+    if (!this.yearTurns || !this.battleMode() || !t || s.over || s.gold<60 || t.giftYear===s.day || t.feud) return false;
     s.gold -= 60;
     t.giftYear = s.day;
     t.bond = Math.min(5,t.bond+2);
@@ -61,11 +61,12 @@ Object.assign(Game, {
     const s = this.state, teams = s.rivalry.teams;
     if (c.boss) return teams.filter(t=>t.pact>=s.day && t.bond>=2).sort((a,b)=>b.power-a.power)[0];
     if(c.war && !c.final && !c.cultQuest){
-      const hired=teams.find(t=>t.patron===c.target && t.patron && t.term>=s.day && !(t.pact>=s.day));
+      const hired=teams.filter(t=>t.patron===c.target && t.patron && t.term>=s.day && !(t.pact>=s.day))
+        .sort((a,b)=>Number(!!b.feud)-Number(!!a.feud)||b.power-a.power)[0];
       if(hired)return hired;
     }
     if (c.war && !c.final && !c.cultQuest && !c.operation)
-      return teams.find(t=>t.bond<=-3 && t.power>=4);
+      return teams.find(t=>!t.patron && t.bond<=-3 && t.power>=4);
     return null;
   },
   guildFormation(c,groups) {
@@ -86,7 +87,9 @@ Object.assign(Game, {
     group.name = team.name+' · '+team.chief;
     const veteran=[...team.roster].sort((a,b)=>b.level-a.level)[0];
     group.name+=' · '+veteran.name;
-    const scale = 1+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
+    if(team.ally)group.name+=' · '+team.ally+' 연합';
+    if(team.guest)group.name+=' · '+team.guest.m.name;
+    const scale = 1+(team.ally?0.05:0)+(team.guest?0.05:0)+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
     group.units[0].named=team.chief;
     const reserves=[...team.roster].sort((a,b)=>b.level-a.level);
     for (const u of group.units.slice(1)) {
@@ -180,9 +183,13 @@ Object.assign(Game, {
         const member=[...t.roster].sort((a,b)=>b.level-a.level)[0];
         h.mergers.push({id:++l.serial,name:t.name,member:{...member},sites:t.offices||[],price:160+member.level*10,until:s.day+2});
         this.replaceRival(t,i,t.roster.indexOf(member));
+        const inherited=Math.floor(t.purse/2);
         t.offices=[];delete t.patron;t.purse=60;
-        const buyer = teams.filter(r=>r!==t).sort((a,b)=>b.power-a.power)[0];
+        const buyer = teams.find(r=>r.name===t.ally) || teams.filter(r=>r!==t).sort((a,b)=>b.power-a.power)[0];
         buyer.power = Math.min(10,buyer.power+1);
+        buyer.purse=Math.min(300,buyer.purse+inherited);
+        if(buyer.ally===t.name)delete buyer.ally;
+        delete t.ally;
         const p = t.prospect;
         const m = p ? this.prospectUnit(p,true) :
           this.makeVeteran(['archer','rogue','mage'][i%3],this.veteranLevel(),Stats.rng(Stats.mix(i,s.day,41)),{gv:80});
@@ -337,6 +344,7 @@ Object.assign(Game, {
     this.eraYear();
     this.commandYear();
     this.bandYear();
+    this.rivalDiplomacy();
     this.districtYear();
     const now = this.guildWorldSnapshot();
     l.world = now;

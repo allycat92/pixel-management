@@ -115,6 +115,7 @@ const Game = {
     if (s.unitRule) s.unitSalt = this.unitSaltSeed();
     if (s.capRumor && !s.unitSalt) s.capSalt = this.unitSaltSeed();   // CR: 대장 소문 주사위의 판 소금 (개성화 판이 아니어도 판마다 다르게 — 세계 난수 없음)
     this.openRivalYear();
+    if(this.yearTurns)for(const w of s.wars)this.warFront(w);
     if (this.yearTurns) this.restoreUnitFaces(s);
     this.initCapPool();  // 첫 게시판으로 판 소금을 만든 뒤, 대장 풀을 한 번만 정한다.
     // 유닛 개성화 v2: 시작 대원 3명도 범용 특성을 굴린다 (성장률은 60 고정 — 판마다 시작 세기는 같게). 소금 주사위라 세계 난수 흐름 그대로
@@ -2058,6 +2059,7 @@ const Game = {
     this.enlist(m);
     if (m.hero) {
       s.heroes[m.hero].hired = true;
+      this.winRace('hero',m.hero);
       this.log(`특별 용병 「${m.title}」 ${m.name}${josa(m.name, '이', '가')} 길드에 합류했습니다! 함께 의뢰를 완수하면 이야기가 이어집니다. (-${goldNum(cost)} 금화)`, 'good');
       // 특별 용병의 서사는 영입한 순간부터 시작된다
       s.pendingReports.push({ special: 'dialog', hero: m.hero, title: `${m.title} ${m.name}`, lines: HEROES[m.hero].intro,

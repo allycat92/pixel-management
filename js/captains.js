@@ -668,6 +668,7 @@ Object.assign(Game, {
     const level = M.lv ? (base >= 20 ? base : Math.min(base + M.lv, 19)) : base;
     const m = this.makeNamedCaptain(key, level, r);
     cs.status = 'joined';
+    this.winRace('cap',key);
     delete cs.wait;
     this.capFreed();   // 합류 대화가 뜨는 날: 기다리던 대장은 다음 날 찾아온다 (영입 자리)
     this.enlist(m);

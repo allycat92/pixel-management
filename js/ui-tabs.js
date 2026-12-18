@@ -548,8 +548,13 @@
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
     if(c.restoration)rows.push('귀환로 확보 · 파손과 피란 −3, 교역 +1');
     if(c.marketRate) rows.push('거래처 영향 '+(c.marketRate>0?'+':'')+c.marketRate+'% 반영');
-    if(o) rows.push(Game.state.rivalry.teams[o.team].name+'과 수주 경쟁 · 성공 시 +'+o.bonus+'금');
-    else if(Game.state.rivalry?.offer && Game.rivalEligible(c)) rows.push(Game.state.rivalry.offer.remaining===1?'이 의뢰에 출격하면 경쟁단이 선점합니다':'출격하면 경쟁단 선점까지 1건 남음');
+    if(c.order)rows.push(c.order.effect);
+    const front=c.war && Game.war(c.issuer,c.target)?.front;
+    if(front && !front.closed)rows.push(front[c.issuer].goal+' · 승리 공헌 +'+Game.frontMerit(c,front[c.issuer]));
+    const rival=c.war && Game.rivalInBattle(c);
+    if(rival)rows.push('적측 참전 후보 · '+rival.name+(rival.origin?' (우리 단 출신)':''));
+    if(o) rows.push(o.reserved?'연말까지 우선 수주권 확보':Game.state.rivalry.teams[o.team].name+'과 수주 경쟁 · 성공 시 +'+o.bonus+'금');
+    else if(Game.state.rivalry?.offer && !Game.state.rivalry.offer.reserved && Game.rivalEligible(c)) rows.push(Game.state.rivalry.offer.remaining===1?'이 의뢰에 출격하면 경쟁단이 선점합니다':'출격하면 경쟁단 선점까지 1건 남음');
     return rows.length?el('p',{class:'small warn',text:rows.join(' · ')}):null;
   }
 
@@ -619,8 +624,8 @@
     const c = s.contracts.find(x => Game.rivalOffer(x));
     const focus = { hunt: '소탕', explore: '조사', magic: '마법' };
     root.append(el('details', { class: 'career-book' },
-      el('summary', { text: '경쟁 용병단 · ' + (c ? b.teams[b.offer.team].name + ' — ' + c.title + ' (+' + b.offer.bonus + '금)' : '상대별 전적 보기') }),
-      el('p', { class: 'muted small', text: '경쟁 의뢰를 완수하면 해당 분야의 거래처를 확보합니다. 다른 경쟁 대상 의뢰 2건을 먼저 처리하거나 해를 넘기면 상대가 선점합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
+      el('summary', { text: '경쟁 용병단 · ' + (c ? b.teams[b.offer.team].name + ' — ' + c.title + (b.offer.reserved?' (우선 수주)':' (+' + b.offer.bonus + '금)') : '상대별 전적 보기') }),
+      el('p', { class: 'muted small', text: '경쟁 의뢰를 완수하면 해당 분야의 거래처를 확보합니다. 우선 수주권 없이 다른 경쟁 대상 의뢰 2건을 먼저 처리하거나 해를 넘기면 상대가 선점합니다. 같은 지원자를 두고 영입한 결과도 전적에 포함됩니다.' }),
       el('p', { class: 'muted small', text: '추가 보수는 기본 보수의 20%입니다. 상대에게 뒤진 만큼 1승 차이마다 5%p씩 올라 최대 40%가 됩니다.' }),
       el('p',{class:'small muted',text:'공동 훈련은 연 1회 신뢰 +2입니다. 신뢰 2 이상이면 3년간 보스전 원군으로, −3 이하면 전쟁에서 적으로 만날 수 있습니다. 경쟁은 신뢰를 1씩 낮춥니다.'}),
       ...b.teams.map((t,i) => el('div',{class:'row'},
@@ -629,7 +634,7 @@
           t.prospect?el('div',{class:'small',text:'영입 인재 · '+t.prospect.name}):null,
           t.successor?el('div',{class:'small',text:'우리 길드 출신 대장 후보 · '+t.successor.name}):null,
           t.pact>=s.day && t.bond>=2 ? el('div',{class:'small good',text:t.pact+'년까지 보스전 협력'}):null),
-        el('button',{class:'btn small guard',disabled:!Game.battleMode() || t.giftYear===s.day || s.gold<60?'disabled':null,
+        el('button',{class:'btn small guard',disabled:!Game.battleMode() || t.feud || t.giftYear===s.day || s.gold<60?'disabled':null,
           onclick:()=>Game.guildPact(i)},t.giftYear===s.day?'훈련 완료':'공동 훈련 60금'))),
       ...b.history.map(line => el('div', { class: 'small muted', text: line }))));
   }
@@ -1001,15 +1006,16 @@
       const contest = s.contracts.find(c=>Game.rivalOffer(c)), board=s.rivalry;
       if (contest) {
         const o=board.offer, t=board.teams[o.team], task=QUEST_TYPES[t.specialty].name;
-        match=ledgerFold('match',t.name+'과 수주 경쟁 · +'+o.bonus+'금');
+        match=ledgerFold('match',t.name+'과 수주 경쟁 · '+(o.reserved?'우선 수주':'+'+o.bonus+'금'));
         root.append(match);
         match.append(standings);
         match.append(el('div',{class:'card rival-match'},
           el('b',{text:t.name+' 대장 '+t.chief+' · '+task+' 거래처 수주 경쟁'}),
-          el('div',{text:contest.title+' · 성공 시 +'+o.bonus+'금'}),
-          el('div',{class:'small warn',text:'경쟁 표시가 붙은 다른 의뢰를 '+(o.remaining??2)+'건 더 처리하거나 해를 넘기면 '+t.name+'이 선점합니다.'}),
+          el('div',{text:contest.title+(o.reserved?' · 추가 보수 양보':' · 성공 시 +'+o.bonus+'금')}),
+          el('div',{class:'small warn',text:o.reserved?'연말까지 우선 수주권을 확보했습니다. 해를 넘기면 상대가 선점합니다.':'경쟁 표시가 붙은 다른 의뢰를 '+(o.remaining??2)+'건 더 처리하거나 해를 넘기면 '+t.name+'이 선점합니다.'}),
           el('div',{class:'small',text:'향후 3년간 주민 '+task+' 신규 보수 · 확보 +20% / 실패·선점 −20%. 상대가 수주하면 숙련 지원자에게도 접근합니다.'}),
-          el('button',{class:'btn small',onclick:()=>openDispatch(contest)},'먼저 출격하기')));
+          o.reserved?null:el('button',{class:'btn small guard',onclick:()=>UI.confirmBox('추가 '+o.bonus+'금을 포기하고 연말까지 선점을 막을까요?',()=>Game.reserveBid(contest.id))},'우선 수주 입찰'),
+          el('button',{class:'btn small',onclick:()=>openDispatch(contest)},'출격하기')));
       }
       if(board?.history.length) root.append(el('p',{class:'small',text:board.history[0]}));
       for(const [key,m] of Object.entries(board?.markets||{})) if(m.until>=s.day)

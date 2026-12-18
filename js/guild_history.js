@@ -97,6 +97,7 @@ Object.assign(Game,{
         else if(won && group.side===1 && roll<4){a.captive=s.day+2;note='포로 · 2년 뒤 석방';}
         else {a.injury=s.day+1;note='부상 · 이듬해까지 요양';}
       }
+      if(a.dead || a.captive>s.day)(report.commandLoss??=[]).push(group.side);
       const msg=u.named+' · '+note+' · 통산 '+a.fights+'전 '+a.wins+'승';
       report.notes.push(msg);this.rememberGuild('전역',msg);
     }
@@ -208,7 +209,6 @@ Object.assign(Game,{
   serviceResult(c,won,report,fought){
     const s=this.state,h=s.ledger?.chronicle;
     if(!h) return;
-    this.officerResults(fought,won,report);
     if(c.war && (!c.operation || c.operation.stage==='assault')){
       const a=h.districts[c.province]??=this.district(c.province);
       a.raided=s.day+1;a.peace=0;

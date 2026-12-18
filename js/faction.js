@@ -463,10 +463,16 @@ Object.assign(Game, {
         text: `「${da.motto}」 — ${FACTIONS[a].name}${josa(FACTIONS[a].name, '이', '가')} ${da.name}의 기치 아래 ${FACTIONS[b].name}에 전쟁을 선포했습니다. 길드와 거래하는 세력만 전쟁 의뢰를 낼 수 있습니다.` });
     }
   },
+  retainWars(keep) {
+    const s=this.state;
+    for(const w of s.wars)if(w.front && !keep(w))this.closeFront(w);
+    s.wars=s.wars.filter(keep);
+  },
   endWar(a, b, reason) {
     const s = this.state;
     const w = this.war(a, b);
     if (!w) return;
+    if(w.front)this.closeFront(w);
     s.wars = s.wars.filter((x) => x !== w);
     s.relations[relKey(a, b)] = Math.max(this.relation(a, b), -30);
     // 진행 중인 결전 의뢰 취소
@@ -485,7 +491,7 @@ Object.assign(Game, {
     if (this.isDestroyed(f)) return;
     s.destroyed.push(f);
     (s.fellBy = s.fellBy || {})[f] = by || null;   // 누가 무너뜨렸나 (몰림의 원인 — 봉인의 속삭임 결판, tbJudge)
-    s.wars.filter((w) => w.a === f || w.b === f).forEach((w) => { s.wars = s.wars.filter((x) => x !== w); });
+    this.retainWars(w=>w.a!==f && w.b!==f);
     const before = s.contracts.length;
     s.contracts = s.contracts.filter((c) => c.issuer !== f && c.target !== f);
     const dropped = before - s.contracts.length;
@@ -538,7 +544,7 @@ Object.assign(Game, {
     // 봉인을 깬 수호 세력이 그날 싸우던 세력 (대동맹으로 거두기 전 — 봉인의 속삭임 결판 tbJudge 가 읽는다)
     const byFoes = opt.by ? this.warsOf(opt.by).filter((g) => FACTION_KEYS.includes(g)) : null;
     // 대동맹: 세력들 사이의 전쟁이 멈추고, 모두가 재앙과 싸운다 (반란·재해와의 싸움은 그대로)
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge);
+    this.retainWars(w => w.rebel || w.scourge);
     const alive = this.aliveFactions();
     alive.forEach((a) => alive.forEach((b) => { if (a < b) this.changeRelation(a, b, 30); }));
     alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
@@ -977,7 +983,7 @@ Object.assign(Game, {
     s.annih = a;
     (s.annihs = s.annihs || []).push(a);
     // 연합 안의 싸움은 멈춘다 (반란·재해와의 싸움은 그대로)
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(side.includes(w.a) && side.includes(w.b)));
+    this.retainWars(w => w.rebel || w.scourge || w.calamity || !(side.includes(w.a) && side.includes(w.b)));
     side.forEach((x) => side.forEach((y) => { if (x < y) this.changeRelation(x, y, 30); }));
     this.annihWars(a);
     const F = FACTIONS[f], R = r ? FACTIONS[r] : null;
@@ -990,7 +996,7 @@ Object.assign(Game, {
     const s = this.state;
     a.side.filter((g) => !this.isDestroyed(g) && this.provincesOf(g).length).forEach((g) => {
       const w = this.war(g, a.f);
-      if (w) w.annih = true;
+      if (w) { if(w.front)this.closeFront(w); w.annih = true; }
       else s.wars.push({ a: g, b: a.f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), annih: true });
       s.relations[relKey(g, a.f)] = Math.min(this.relation(g, a.f), -60);
     });
@@ -2196,14 +2202,14 @@ Object.assign(Game, {
     s.recruits = s.recruits.filter((r) => r.elite !== f);   // 접수대에 와 있던 그 세력 정예도 돌아간다 (Q44)
     const allies = this.aliveFactions().filter((g) => g !== f && this.provincesOf(g).length);
     // 반패권 연합: 연합 안의 전쟁은 멈추고 (재앙 대동맹과 같은 틀) 서로 관계 +30. 반란·재해와의 싸움은 그대로
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));
+    this.retainWars(w => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));
     allies.forEach((a) => allies.forEach((b) => {
       if (a < b) { s.relations[relKey(a, b)] = Math.max(this.relation(a, b), -30); this.changeRelation(a, b, C.allianceRelations); }
     }));
     // 모두 그 세력과 전쟁 (상한 무시, 강화 없음 — w.total)
     allies.forEach((g) => {
       const w = this.war(g, f);
-      if (w) w.total = true;
+      if (w) { if(w.front)this.closeFront(w); w.total = true; }
       else s.wars.push({ a: g, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), total: true });
       s.relations[relKey(g, f)] = Math.min(this.relation(g, f), -60);
     });
@@ -2348,7 +2354,7 @@ Object.assign(Game, {
       if (!fronts.length) return;
       const p = this.pressTarget(att, w, fronts);
       const ratio = this.strength(att) / this.strength(def);
-      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * this.lmAttackMul(att, p);   // 재앙이 쥔 명소의 지역 공격
+      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * this.lmAttackMul(att, p) * (this.yearTurns?this.frontPressure(w,att):1);   // 재앙이 쥔 명소의 지역 공격
       if (this.isGuardedCapital(p, att)) this.changeControl(p, -rand(0, 2), null); // 패권국 수도는 일상 압박으로 함락되지 않음
       else if (this.isCapital(p)) this.changeControl(p, hit * 0.6, att);       // 약소국의 수도는 끈질기게 버티지만 결국 무너진다
       else this.changeControl(p, hit, att);
@@ -2356,6 +2362,7 @@ Object.assign(Game, {
     };
     s.wars.forEach((w) => {
       w.weariness += 0.7;
+      if(this.yearTurns)this.frontYear(w);
       if (w.calamity || w.scourge) {
         // 동맹 세력의 반격 (재앙·재해의 공세는 아래에서 하루 한 번)
         const ally = w.b;
@@ -2468,7 +2475,7 @@ Object.assign(Game, {
     const cap = WORLD.tuning;
     const regular = () => s.wars.filter((w) => !w.rebel && !w.scourge && !w.annih).length; // 반란·재해와의 싸움은 전쟁 상한에 세지 않는다 (세계 2)
     shuffle(decl).forEach(([a, b]) => {
-      if (regular() >= cap.warCap || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
+      if (regular() >= cap.warCap || this.underTruce(a,b) || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
       if (this.warsOf(a).length >= cap.warCapPer) return;
       const d = this.doctrine(a);
       const t = d.targets[b] || 1;
@@ -2486,7 +2493,7 @@ Object.assign(Game, {
     // 국경 분쟁: 맞닿은 두 세력 사이에 사건이 터진다
     if (Math.random() < 0.5) {
       const pairs = [];
-      if (!s.calamity && !this.totalWarActive()) alive.forEach((a) => alive.forEach((b) => { if (a < b && !this.atWar(a, b) && this.frontOf(a, b).length) pairs.push([a, b]); }));
+      if (!s.calamity && !this.totalWarActive()) alive.forEach((a) => alive.forEach((b) => { if (a < b && !this.underTruce(a,b) && !this.atWar(a, b) && this.frontOf(a, b).length) pairs.push([a, b]); }));
       if (pairs.length) {
         const [a, b] = pick(pairs);
         this.changeRelation(a, b, -rand(10, 20));
