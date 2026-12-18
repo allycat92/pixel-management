@@ -304,6 +304,49 @@ function run(seed,stage,script,places=false,siteKey=null){
      if(lv!==recommended.get(enemy))continue;
      const orders=Object.keys(G.raidOrders),plans=Object.keys(G.fieldOrders).map(k=>[k,k,k]);
      for(const a of orders)for(const b of orders)for(const c of orders)plans.push([a,b,c]);
+     if(workerData.phases){
+      assert.equal(G.raidRecommendation(enemy,r.size)[0].count,3);
+      const {phaseKeys,lanes}=require('./raid_strategies.js');
+      const keys=phaseKeys(G,enemy);
+      const strategies=[
+       ['auto',keys.map(()=>['auto','auto','auto'])],
+       ['fixed',keys.map(()=>lanes[keys[0]])],
+       ['phase',keys.map(k=>lanes[k])],
+       ['uniform',keys.map(k=>[k,k,k])]
+      ];
+      let base;
+      for(const [index,[label,cmd]] of strategies.entries()){
+       const troops=party.slice(0,3).map((u,j)=>({...u,deployment:['center','left','right'][j],directive:cmd[0][j],
+         ...(index>=2?{plan:{rage:cmd[1][j],frenzy:cmd[2][j]}}:{})}));
+       const spec=G.muster({...card,enemy,province},troops);
+       assert.equal(spec.ground.region,terrain);
+       assert.equal(spec.groups.filter(g=>!g.side).flatMap(g=>g.units).length,50);
+       const own=spec.groups.filter(g=>g.kind==='own');
+       assert.equal(own.length,3);
+       for(const g of own){
+        const t=troops.find(t=>t.companyId===g.companyId);
+        assert.equal(g.deployment,t.deployment);
+        assert.equal(g.units.length,5);
+        assert(g.units.some(u=>u.aide)&&g.units.some(u=>u.leader));
+        assert.equal(g.units[0].tactics.directive||'auto',t.directive);
+        if(t.plan)assert.deepEqual({...g.plan},t.plan);
+       }
+       const frozen=JSON.stringify(spec,(k,v)=>k==='directive'||k==='plan'?undefined:v);
+       base??=frozen;assert(frozen===base,'setup changed');
+       const st=ctx.Battle.begin(spec);
+       let phase=0;
+       while(!st.over){
+        ctx.Battle.step(st);
+        if(st.raidBoss.raidPhase>phase){
+         phase=st.raidBoss.raidPhase;
+         if(index>=2)for(const g of st.groups.filter(g=>g.kind==='own'&&!g.routed&&!g.waiting))
+          assert.equal(g.phaseDirective,g.plan[phase===1?'rage':'frenzy']);
+        }
+       }
+       rows.push({id,lv,index,enemy,keys:keys.join('/'),label,phase,won:Number(st.winner===0),tier:r.tier});
+      }
+      continue;
+     }
      const selected=workerData.selection?.[id];
      if(workerData.selection && !Object.hasOwn(workerData.selection,id))continue;
      if(workerData.selection)assert.ok(Array.isArray(selected)&&selected.every(i=>Number.isInteger(i)&&plans[i]));
@@ -636,14 +679,16 @@ if(!isMainThread){
  else if(places==='fort-levels')assert.ok(min===4&&max===4);
  else if(places && places!=='raids' && places!=='actives' && places!=='war-elites')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
  const targets=['raid-levels','siege-levels'].includes(places) && process.argv[7] && process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
- const selection=places==='mythic-orders'&&process.argv[7]&&process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
+ const phases=places==='mythic-orders'&&process.argv[7]==='phases';
+ const selection=!phases&&places==='mythic-orders'&&process.argv[7]&&process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
  const offset=['siege-levels','raid-levels','mythic-orders'].includes(places)?Number(process.argv[8]||0):0;
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
+   if(phases){console.log(JSON.stringify(sample));return;}
    samples.push(sample);
    if(samples.length%(places==='raid-mix'?18:n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;

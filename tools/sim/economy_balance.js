@@ -6,7 +6,9 @@ const focus=['siegeReady','vaultReady','raidReady','mixedReady'];
 const endgame=['war','vault','raid','combined',...focus];
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']);
-function play(seed,mode,years){
+function play(seed,mode,years,budget='base'){
+ const advances=[];
+ const expenses={support:0,repair:0,exile:0,takeover:0},counts={...expenses};
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
  script.runInContext(ctx);
  const G=ctx.Game;
@@ -123,6 +125,27 @@ function play(seed,mode,years){
      assert.ok(item);craft+=2000;G.equip(target.id,item.id);
     }
    }
+   if(budget!=='base'){
+    const reserve=(budget==='reserve'||budget==='field')?Math.max(600,G.paydayTotal()*3):0;
+    function pay(key,price,action){
+     const before=s.gold;
+     if(before<reserve+price || !action())return;
+     assert.equal(before-s.gold,price);
+     expenses[key]+=price;counts[key]++;
+    }
+    const h=s.ledger.chronicle;
+    for(const x of [...h.exiles])pay('exile',320,()=>G.enlistExile(x.id));
+    for(const x of [...h.mergers])pay('takeover',x.price,()=>G.buyBand(x.id));
+    for(const p of G.guildPosts().sort((a,b)=>G.district(b).damage-G.district(a).damage)){
+     const offer=G.localCase(p);
+     if(offer)pay('support',offer.cost,()=>G.settleCase(p,'fund',offer));
+     pay('repair',180,()=>G.investDistrict(p));
+    }
+    for(const m of s.mercs.filter(m=>m.formerGuild&&!m.companyId&&m.status==='idle')){
+     const t=G.ownCompanies().find(t=>!t.missionId&&G.members(t).length<5);
+     if(t)G.assign(m.id,t.id);
+    }
+   }
    spent+=stock-s.gold;
   }
   finances(year);
@@ -151,7 +174,19 @@ function play(seed,mode,years){
     }
     if(c&&teams.length&&s.gold>=G.expeditionCost(c)){
      const selected=teams.slice(0,G.dispatchSlots(c));
-     if(G.dispatch(c.id,selected.map(({t,ms})=>({companyId:t.id,memberIds:ms.map(m=>m.id)})))===true){
+     const group=selected.map(({t,ms})=>({companyId:t.id,memberIds:ms.map(m=>m.id)}));
+     let detail;
+     if(budget==='field' && c.raidTier){
+      const {lanes,phaseKeys}=require('./raid_strategies.js');
+      const cmd=phaseKeys(G,c.enemy).map(k=>lanes[k]);
+      group.forEach((o,j)=>Object.assign(o,{deployment:['center','left','right'][j],directive:cmd[0][j],
+       plan:{rage:cmd[1][j],frenzy:cmd[2][j]}}));
+      const members=selected.flatMap(u=>u.ms);
+      detail={enemy:c.enemy,level:members.reduce((n,m)=>n+m.level,0)/members.length,
+       target:G.raidRecommendation(c.enemy,50)[0].level,heads:members.length,year};
+     }
+     if(G.dispatch(c.id,group)===true){
+      if(detail)advances.push(detail);
       expedition+=G.expeditionCost(c);deployed=selected.map(u=>u.t);jobs++;worked=true;
       if(!G.instantContract(c))long++;
       reports();
@@ -192,7 +227,7 @@ function play(seed,mode,years){
   snapshots.push({year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
- return {mode,seed,...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
+ return {mode,seed,...(workerData?.compare?{budget,expenses,counts,advances}:{}),...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
 }
 function quantile(a,p){
  if(!a.length)return null;
@@ -217,7 +252,25 @@ function summarize(mode,samples,y){
 function csvRows({mode,seed,starter,snapshots}){
  return snapshots.map(r=>[mode,seed,starter,...Object.values(r)].join(','));
 }
-if(!isMainThread){
+if(!isMainThread && workerData.compare){
+ const {i,mode,years,budget}=workerData;
+ const {events,snapshots,expenses,counts,advances}=play(i,mode,years,budget);
+ parentPort.postMessage({i,mode,budget,expenses,counts,advances,events,last:snapshots.at(-1)});
+}else if(isMainThread && process.argv[2]==='compare'){
+ // node tools/sim/economy_balance.js compare 24 60 8 vaultReady,mixedReady
+ const n=+process.argv[3],years=+process.argv[4],workers=+process.argv[5];
+ assert([n,years,workers].every(v=>Number.isSafeInteger(v)&&v>0)&&workers<=24);
+ const queue=[];
+ for(let i=1;i<=n;i++)for(const mode of process.argv[6].split(',')){
+  assert(focus.includes(mode));
+  for(const budget of process.argv.includes('--field')?['field']:['base','reserve','all'])queue.push({compare:true,i,mode,years,budget});
+ }
+ function next(){
+  if(!queue.length)return;
+  new Worker(__filename,{workerData:queue.shift()}).once('message',row=>{console.log(JSON.stringify(row));next()});
+ }
+ for(let i=0;i<workers;i++)next();
+}else if(!isMainThread){
  const {mode,n,years}=workerData;
  parentPort.postMessage(Array.from({length:n},(_,i)=>play(i+1,mode,years)));
 }else{
