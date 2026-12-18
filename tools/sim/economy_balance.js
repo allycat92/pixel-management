@@ -134,6 +134,7 @@ function play(seed,mode,years,budget='base',diplomacy){
  let long=0,jobs=0,hires=0,retired=0,low=0,spent=0,arrears=0,negative=0,expanded=0,secondJobs=0;
  let immediateGold=0,termGold=0,termWins=0,termReturns=0,fees=0;
  let payroll=0,reward=0,turns=0,readyYears=0;
+ let localHires=0,localHireGold=0;
  const snapshots=[];
  // Preserve historical comparisons with --legacy-manager. No change to player dispatch.
  const adaptive=expandedRules && !workerData.legacyManager && !workerData.retry;
@@ -301,7 +302,14 @@ function play(seed,mode,years,budget='base',diplomacy){
      const crew=G.officeTeam(p).filter(m=>m.status==='idle');
      if(!crew.length)continue;
      if(!crew.some(m=>m.id===G.office(p).id))G.appointPost(p,crew[0].id,'local');
-     if(s.gold>=keep+520&&(G.postKind(p)==='mountain'||s.mercs.length<16)&&G.localOrder(p))metrics.local++;
+     const headcount=s.mercs.length,beforeOrder=s.gold;
+     if(s.gold>=keep+520&&(G.postKind(p)==='mountain'||headcount<16)&&G.localOrder(p)){
+      metrics.local++;
+      if(s.mercs.length>headcount){
+       localHires+=s.mercs.length-headcount;
+       localHireGold+=beforeOrder-s.gold;
+      }
+     }
     }
     const w=G.spoils();
     for(const enemy of Object.keys(w.parts)){
@@ -451,7 +459,12 @@ function play(seed,mode,years,budget='base',diplomacy){
    const ms=s.mercs.filter(m=>m.companyId);
    checkpoints.push({year,level:ms.reduce((v,m)=>v+m.level,0)/(ms.length||1),heads:ms.length,training:s.facilities.training,staff:!!G.staffCurrent('trainer'),gold:s.gold});
   }
-  snapshots.push({...(audit?{gold:s.gold,posts:G.guildPosts().length,companies:G.ownCompanies().length,fallen:s.stats.fallen,leaders:G.ownCompanies().map(t=>G.leader(t)?.id||0)}:{}),year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
+  // Cumulative manager purchases, excluding free arrivals and the starting roster.
+  const costs=coach?.stats.fees||{};
+  const scoutHires=coach?.stats.recruitLog.length??hires;
+  snapshots.push({...(audit?{scoutHires,localHires,hireGold:(costs.recruits||0)+localHireGold,
+   scoutGold:costs.scout||0,courseGold:costs.course||0,promotionGold:costs.promotion||0,
+   gearGold:(costs.shop||0)+(costs.craft||0),gold:s.gold,posts:G.guildPosts().length,companies:G.ownCompanies().length,fallen:s.stats.fallen,leaders:G.ownCompanies().map(t=>G.leader(t)?.id||0)}:{}),year,net:s.gold-G.backPayTotal(),jobs,long,hires:scoutHires+localHires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
  return {mode,seed,fights,metrics:{...metrics,projects:expenses,officeYears:Object.values(metrics.localYears).reduce((a,b)=>a+b,0),

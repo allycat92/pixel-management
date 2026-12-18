@@ -72,7 +72,8 @@ const war=[...tactics(sieges,r=>r.stage===4?'fort':'capital',40,10),...tactics(s
 assert.equal(war.length,44);
 csv('raids',boss);
 csv('wars',war);
-csv('economy',rows.map(({hires,...r})=>r));
+// Older audit logs always reported zero hires, even when the trainer recruited.
+csv('economy',rows.map(({hires,...r})=>({...r,hires:r.scoutHires==null?null:hires})));
 csv('actual-fights',field);
 const details=runs.flatMap(r=>{const a=r.events.filter(e=>['calamity','ancient'].includes(e.kind));
 assert.equal(a.length,r.advances.length);
