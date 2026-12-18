@@ -471,7 +471,7 @@ const Stats = (() => {
     const low = normal ? (KN.BM_LOW_K[star] || 1) : bm && q.final ? KN.BM_FINAL_K : 1;
     return { lv, k: base * KN.ENEMY_K * (KN.KIND_K[kindOf(q)] || 1) * low, kraw: base };
   }
-  // 이긴 것으로 치는 조건: field = 제한 시간 안에 적을 무너뜨려야 한다, hold = 끝까지 버텨도 이긴다
+  // 이긴 것으로 치는 조건: field = 적을 무너뜨려야 한다, hold = 끝까지 버텨도 이긴다
   const ruleOf = (q) => (q.boss || q.final ? 'field' : (QUEST_TYPES[q.type] && QUEST_TYPES[q.type].rule) || 'field');
 
   // ───────── 예상 전력비 (전술·위치·시드 없이 능력치와 스킬 빈도만으로) ─────────
@@ -550,7 +550,7 @@ const Stats = (() => {
   const timeSurvival = (tk, lim, edge) => 1 / (1 + Math.pow((tk - edge) / (KN.BM_TIME_TAU * lim), KN.BM_TIME_K));
   // 표시는 전투 예상과 같은 시간 보정식에서 온다. 버티는 의뢰에는 해당하지 않는다.
   function timeRisk(spec) {
-    if (!spec.bm || spec.rule === 'hold' || KN.BM_TIME_K <= 0) return false;
+    if (!spec.bm || spec.limit === 0 || spec.rule === 'hold' || KN.BM_TIME_K <= 0) return false;
     const lim = spec.limit || KN.LIMIT, edge = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups)*(spec.hpScale||1);
     // 현 보정값에서 약 31초: Q11의 2인 거점 공략부터 이유를 표시한다.
     return tk > edge && timeSurvival(tk, lim, edge) <= 0.92;
@@ -672,7 +672,7 @@ const Stats = (() => {
       // 궁극기의 기대값 (P3): 궁극기를 빼고 본 단어로 발동 확률을 고른다
       if (spec.groups.some((g) => g.units.some((u) => u.ult))) cal *= ultCal(spec, bandOf(sure(m * cal)));
       // 4단계 시간 보정: 버티는 의뢰가 아니면 적을 다 깎는 어림 시간으로 ① R 을 고치고 ② 시간 초과의 몫만큼 승률을 깎는다
-      if (spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
+      if (spec.limit !== 0 && spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
         const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd)*(spec.hpScale||1);
         const R1 = sure(m * cal * Math.pow(KN.BM_TIME_MID * lim / Math.max(tk, T0), KN.BM_TIME_BIAS));
         return tk > T0 ? fromP(R1, timeSurvival(tk, lim, T0)) : { R: +R1.toFixed(3), band: bandOf(+R1.toFixed(3)) };

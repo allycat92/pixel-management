@@ -816,6 +816,9 @@ for (const mode of ['battle', 'roll']) {
 for (const mode of ['battle', 'roll']) {
   const { G, s, co } = start(mode);
   const { id, team, bonus } = s.rivalry.offer;
+  // The forecast affects starting offers. Use a trained party for the victory settlement fixture.
+  const rng = mulberry(71);
+  for (const unit of G.availableMembers(co)) for (let i=0;i<4;i++) G.levelUp(unit,true,rng);
   const m = s.mercs[0], age = G.ageOf(m);
   assert.ok(G.dispatch(id, units(G, co)));
   assert.equal(G.ageOf(m), age);

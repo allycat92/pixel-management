@@ -212,7 +212,7 @@ function measureRaid(G,B,card,party,lv,terrain){
   plan:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
  const spec=G.muster(card,troops);
  assert.equal(spec.ground.region,terrain);
- assert.equal(spec.hpScale,1.65);assert.equal(spec.limit,135);
+ assert.equal(spec.hpScale,1.65);assert.equal(spec.limit,0);
  assert.equal(spec.groups.filter(g=>!g.side).flatMap(g=>g.units).length,size);
  const own=spec.groups.filter(g=>g.kind==='own');
  assert.equal(own.length,size===30?2:3);
@@ -236,7 +236,7 @@ function measureRaid(G,B,card,party,lv,terrain){
   }
  }
  const rec=B.record(st);
- assert.equal(rec.end==='time'&&rec.winner===0,false);
+ assert.notEqual(rec.end,'time');
  return {enemy,tier:pattern.tier||String(size),lv,terrain,cmd:cmd.map(v=>v.join('/')).join('>'),
   phase,checks,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
 }

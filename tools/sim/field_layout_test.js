@@ -49,7 +49,11 @@ function start(seed=1){
   assert.ok(left>24&&left<104,region+' '+left);
  }
  const spec=G.muster(small,party),old=JSON.parse(JSON.stringify(spec));
+ assert.equal(spec.limit,0);
+ assert.equal(vm.runInContext('Stats',ctx).timeRisk(spec),false);
+ assert.equal(B.begin(JSON.parse(JSON.stringify(spec))).limit,Infinity);
  delete old.hpScale;old.limit=90;
+ assert.equal(B.begin(old).limit,90);
  const a=B.begin(old),b=B.begin(spec);
  assert.equal(a.units.length,b.units.length);
  for(let i=0;i<a.units.length;i++){

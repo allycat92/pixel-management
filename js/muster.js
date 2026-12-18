@@ -417,10 +417,12 @@ Object.assign(Game, {
       }
     }
     this.musterWarElites(c, groups, foeSeed);
+    // Zero persists through JSON as an untimed battle. Older orders retain their saved deadline.
+    const rule = Stats.ruleOf(c);
     const spec = {
       v: 1, seed: bm ? Stats.mix(salt, 0xb7) : Stats.mix(foeSeed, day == null ? s.day : day, 0xb7), terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null,
       ...(armySize ? {armySize,frontVersion:1,site} : {}),
-      rule: Stats.ruleOf(c), limit: Stats.KN.LIMIT, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
+      rule, limit: rule === 'hold' ? Stats.KN.LIMIT : 0, lv: sc.lv, k: +sc.k.toFixed(3), need: c.size, heads: this.unitsHeadcount(units),
       ...(bm ? { bm: 1, kind: Stats.kindOf(c) } : {}), groups,   // 전투 모드 편성 표시 (예상 보정이 읽는다)
     };
     // 직속 외의 일반 병력도 새 출격 때만 추가 기술을 기록한다. 기존 전투 기록은 그대로 재생한다.
@@ -636,7 +638,6 @@ Object.assign(Game, {
   // Keep the multiplier on the frozen spec so old departures and replays stay intact.
   setBattleHealth(spec,c){
     spec.hpScale=c.raidSize?1.65:spec.armySize?2.1:2.35;
-    if(spec.rule!=='hold')spec.limit=c.raidSize?135:120;
   },
 
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
@@ -841,7 +842,7 @@ Object.assign(Game, {
   // 대진: 보낸 순서대로 용병단 1–4 가 남은 간부를 자리 순으로 맡는다
   kingsSpec(c, own, sc, salt, missionId) {
     const cal = c.target, open = this.kingsOpen(cal), KN = this.kingsKN();
-    const base = { v: 1, rule: 'field', limit: KN.LIMIT, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
+    const base = { v: 1, rule: 'field', limit: 0, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
     const ground = this.groundPlan(c);
     if(this.yearTurns)this.setBattleHealth(base,c);
     if (ground) base.ground = ground;

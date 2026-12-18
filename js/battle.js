@@ -769,7 +769,7 @@ const Battle = (() => {
       });
     });
     const st = { r, units, groups: gs, shots: [], fx: [], t: 0, tick: 0, over: false, winner: null, endT: 0, events: [], cutins: [],
-      real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit ? real.limit : MAX_TIME, end: null };
+      real: !!real, rule: real ? real.rule || 'field' : null, limit: real && real.limit === 0 && real.rule !== 'hold' ? Infinity : real?.limit || MAX_TIME, end: null };
     if (armySize) {
       st.armySize=armySize;
       st.raidBoss=units.find(u=>u.raidSize);
@@ -2949,12 +2949,42 @@ const Battle = (() => {
     }
   }
 
+  // Only intervene when neither army has lost ground for 90 consecutive seconds.
+  // Count reserves but not summons. Absolute battle duration never decides a field battle.
+  function checkStalemate(st) {
+    if (!st.exhaustion) {
+      const hp = [0, 0];
+      for (const u of st.units) {
+        if (u.alive && !u.fled && !u.g.routed && !u.summon) hp[u.side] += u.hp;
+      }
+      if (!st.lowHp) st.lowHp = hp.slice();
+      for (const side of [0, 1]) {
+        if (hp[side] < st.lowHp[side] * 0.99) {
+          st.lowHp[side] = hp[side];
+          st.lastProgress = st.tick;
+        }
+      }
+      if ((st.tick - (st.lastProgress || 0)) * DT < 90) return;
+      st.events.push({ t: st.t, text: '교착 장기화 · 양측 전투원 탈진', side: 0 });
+    }
+    st.exhaustion = (st.exhaustion || 0) + 1;
+    const active = st.units.filter(u => u.alive && !u.fled && !u.g.routed && !u.g.waiting);
+    // Resolve the most wounded first, breaking exact ties without favoring either side.
+    const first = st.r() < 0.5 ? 0 : 1;
+    active.sort((a,b) => a.hp/a.maxHp - b.hp/b.maxHp || (a.side === first) - (b.side === first));
+    for (const u of active) {
+      damage(st, u, u.maxHp * 0.01 * st.exhaustion, false, null, DOT_GUARD);
+      if (!u.alive && !sideActive(st, u.side)) break;
+    }
+  }
+
   function step(st) {
     const { r, units } = st;
     st.t += DT; st.tick++;
     if(st.advance && st.t>=st.advance.until) st.advance=null;
     // 능력치 전투는 결판이 난 뒤로 아무것도 더 정하지 않는다 (배신·패주 판정도 멈춘다): 결판 순간의 기록이 화면 유지 시간 동안 바뀌지 않게
     const done = st.real && st.over;
+    if (!st.over && st.limit === Infinity && st.tick % 20 === 0) checkStalemate(st);
     if (st.ground && !st.over) groundTick(st);
     if (st.volley && !st.over) volleyTick(st);
     // 궁극기 (P3, §4.2): 펄스·지연 효과를 먼저, 그다음 조건 평가 — 후퇴·패주 검사보다 앞 (「아군이 쓰러지면」이 후퇴와 같은 틱에 지지 않게).
@@ -3327,7 +3357,7 @@ const Battle = (() => {
       if (!a || !b || st.t >= st.limit) {
         st.over = true; st.endT = st.t;
         if (a && b && st.real) {
-          // 능력치 전투의 시간 제한: 버티는 의뢰(hold)는 끝까지 서 있으면 승리, 그 밖(field)은 적을 못 무너뜨렸으면 패배
+          // 거점 방어와 구버전 저장 전투의 시간 제한: 버티는 의뢰(hold)는 끝까지 서 있으면 승리, 그 밖(field)은 적을 못 무너뜨렸으면 패배
           st.winner = st.rule === 'hold' ? 0 : 1; st.end = 'time';
         } else if (a && b) {
           const hpOf = (side) => units.filter((u) => u.side === side && u.alive && !u.fled && !u.summon).reduce((sum, u) => sum + u.hp, 0);
