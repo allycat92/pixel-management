@@ -2076,13 +2076,14 @@ const Battle = (() => {
         if(u.raidRoles){
           if(holdingCenter(st,e)) d*=0.90;
           if(st.raidCover && holdingCenter(st,st.raidPin)){
+            if(wings && u.lightningRelay && (e.g===st.raidPin.g || linkedWing(st,e))) resisted=true;
             if(e.g===st.raidPin.g) d*=st.raidCover===5?0.72:0.85;
             else if(linkedWing(st,e)) d*=basic?0.85:0.60;
           }
           if(!basic && e!==t && raidWing(e) && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
               dist(e,t)>sk.aoe*0.55) d*=0.72;
         }
-        if(e.strain) d*=1+0.4*e.strain;
+        if(e.strain) d*=1+(u.strainBonus??0.4)*e.strain;
         // 교대 쌍이 서로 닿는 동안만 신선한 전열이 연타를 끊고 받쳐 준다.
         if ((u.skills[0].pressure || u.raidRoles) && e.braceUntil>st.t && e.partner?.alive && !e.partner.fled &&
             e.partner.stunUntil<=st.t && dist(e,e.partner)<32 && !barrier(st,e,e.partner)) d*=0.5;
@@ -2149,7 +2150,7 @@ const Battle = (() => {
       if(responders.length){
         const lead=responders[0];
         // Cap reflected force so high-HP endurance bosses retain their advantage.
-        const force=min(u.maxHp*0.06,u.atk*12);
+        const force=u.lightningRelay ? min(u.maxHp*0.08,u.atk*14) : min(u.maxHp*0.06,u.atk*12);
         damage(st,u,force*(responders.length>1?1:0.6),false,lead.captain,NO_GUARD);
         st.fx.push({kind:'label',tacticId:lead.id,x:u.x,y:u.y-24,text:'연계 반격',t:0,side:u.side});
       }
@@ -2402,7 +2403,7 @@ const Battle = (() => {
   function raidCoordination(st,live) {
     const boss=st.raidBoss;
     st.raidPin=live.find(u=>holdingCenter(st,u) && acceptedPlan(u)==='rotate' &&
-      dist(u,boss)<=36 && !barrier(st,u,boss));
+      dist(u,boss)<=(boss.lightningRelay?44:36) && !barrier(st,u,boss));
     st.raidCover=0;
     if(!st.raidPin) return;
     const sk=boss.skills[1];

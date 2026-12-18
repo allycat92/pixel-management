@@ -199,7 +199,7 @@ function comparePlaces(G,ctx,party,mode) {
  return rows;
 }
 // Keep a counter on one wing as ordinary bosses speed up. Mythics change skills.
-// node tools/sim/guild_force.js 108 20 5 5 raid-pace other-mythics (or lumen)
+// node tools/sim/guild_force.js 108 20 5 5 raid-pace other-mythics (or lumen / trio)
 function raidOrderMatrix(G,enemy){
  const {lanes,phaseKeys}=require('./raid_strategies.js');
  const {rotate:r,screen:s,scatter:a}=lanes;
@@ -367,6 +367,7 @@ function run(seed,stage,script,places=false,siteKey=null){
      if(pace){
       if(workerData.matrix){
        if(!r.tier || (enemy==='심연아귀 루멘')!==(workerData.matrix==='lumen'))continue;
+       if(workerData.matrix==='trio' && !['녹각왕 에르딘','황금갑충 케프라','폭풍조 아르켄'].includes(enemy))continue;
        const control={};
        for(const [label,orders] of Object.entries(raidOrderMatrix(G,enemy)))
         rows.push({label,...measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain,orders,control)});
@@ -756,7 +757,7 @@ if(!isMainThread){
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,matrix:['lumen','other-mythics'].includes(process.argv[7])?process.argv[7]:null}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,matrix:['lumen','other-mythics','trio'].includes(process.argv[7])?process.argv[7]:null}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    if(phases||places==='raid-pace'){console.log(JSON.stringify(sample));return;}

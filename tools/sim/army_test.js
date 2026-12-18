@@ -36,6 +36,15 @@ function start(seed=1){
  }
  function hit(mode){
   const spec=JSON.parse(JSON.stringify(data));
+  if(mode.startsWith('storm')){
+   const storm=G.muster({...card,enemy:'폭풍조 아르켄'},party);
+   const b=spec.groups.find(g=>g.side).units[0]=storm.groups.find(g=>g.side).units[0];
+   assert.equal(b.lightningRelay,true);
+   if(mode==='stormOld')delete b.lightningRelay;
+   b.sk[1].shot=null;
+   for(const g of spec.groups)if(g.kind==='own'&&g.deployment!=='center')
+    for(const u of g.units)u.tactics.directive='scatter';
+  }
   if(mode==='old')spec.groups.find(g=>g.side).units[0].raidRoles=1;
   const st=B.begin({...spec,ground:null}),b=st.raidBoss;
   b.x=235;b.y=125;
@@ -54,6 +63,12 @@ function start(seed=1){
   B.step(st);
   return st;
  }
+ const storm=hit('storm'),oldStorm=hit('stormOld');
+ const stunned=st=>st.units.filter(u=>u.g.kind==='own'&&u.stunUntil>st.t).length;
+ assert.equal(storm.raidCover,5);
+ assert.equal(stunned(storm),0);
+ assert.ok(stunned(oldStorm)>0);
+ assert.ok(storm.raidBoss.taken>oldStorm.raidBoss.taken);
  const both=hit('both'),one=hit('one');
  assert.equal(both.raidCover,5);
  assert.equal(one.raidCover,4);
@@ -560,6 +575,8 @@ for(const key of ['ancient','calamity']){
   assert.ok(pattern.lands.includes(spec.ground.region));
   const state=B.begin({...spec,ground:null}),boss=state.raidBoss;
   const sk=boss.skills[1];
+  assert.equal(!!boss.lightningRelay,enemy==='폭풍조 아르켄');
+  assert.equal(boss.strainBonus,enemy==='황금갑충 케프라'?0.22:undefined);
   assert.equal(boss.raidRoles,pattern.tier && enemy!=='심연아귀 루멘'?2:1);
   names.add(sk.name);
   if(pattern.tier){
