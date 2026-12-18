@@ -24,7 +24,15 @@ function launch(G,s){
   return mission;
 }
 {
-  const {G,s}=init(),w=s.wars[0],x=w.front;
+  // The rival commander can now repel the raid. Verify both outcomes.
+  const {G,s}=init(51),w=s.wars[0],x=w.front;
+  const m=launch(G,s);
+  G.resolveMission(m);
+  assert.equal(x.crown.supply,100);
+  assert.equal(x.north.merit,0);
+}
+{
+  const {G,s}=init(52),w=s.wars[0],x=w.front;
   assert.notEqual(x.crown.goal,x.north.goal);
   const m=launch(G,s);
   G.resolveMission(m);
@@ -56,7 +64,7 @@ function launch(G,s){
   assert.equal(s.gold,gold+66+fee);
 }
 {
-  const {G,s}=init(),w=s.wars[0],m=launch(G,s);
+  const {G,s}=init(52),w=s.wars[0],m=launch(G,s);
   G.endWar(w.a,w.b);
   G.startWar(w.a,w.b);
   const newer=G.war(w.a,w.b),x=G.warFront(newer);

@@ -1218,6 +1218,7 @@ const UI = (() => {
           (s.apprentices[m.id].pct&&s.apprentices[m.id].until>=s.day?' · 전문 교관 +30% 포함, '+s.apprentices[m.id].until+'년까지':''):
           s.apprentices[m.id].until + (Game.yearTurns?'년까지':'일차까지'))+')' }) : null,
       Game.yearTurns ? GuildChapters.eraMember(m) : null,
+      Game.yearTurns ? GuildChapters.service(Game.state.ledger?.people?.[m.id]) : null,
       Game.yearTurns ? GuildChapters.tale(m) : null,
       officerPanel(m),
       bondBook(m),
@@ -1481,6 +1482,7 @@ const UI = (() => {
           el('div', { class: `item-name tier-text-${cur ? cur.tier : 0}`, title: refineTip(cur).trim() || null }, cur ? cur.name : '장착 안 함', cur ? loanChip(cur) : null),
           cur ? el('div', { class: 'small muted', text: bonusText(cur.bonus) }) : null,
           cur?.lineage ? el('div',{class:'small good',text:Game.heirloomText(cur)}) : null,
+          cur?.rune ? el('div',{class:'small good',text:Game.runeText(cur)}) : null,
           cur?.deeds ? el('div',{class:'small',text:Game.deedsText(cur)}) : null,
           cur ? loanNote(cur) : null),
         cur ? el('div', { class: 'item-actions' },   // Q81: 단련·해제 한 묶음 (좁으면 묶음째 아랫줄 — 상점 itemRow 와 같은 규칙)
@@ -1497,6 +1499,7 @@ const UI = (() => {
             el('div', { class: `item-name tier-text-${it.tier}` }, it.name, loanChip(it)),
             el('div', { class: 'small muted', text: bonusText(it.bonus) }),
             it.lineage ? el('div',{class:'small good',text:Game.heirloomText(it)}) : null,
+            it?.rune ? el('div',{class:'small good',text:Game.runeText(it)}) : null,
             it?.deeds ? el('div',{class:'small',text:Game.deedsText(it)}) : null,
             loanNote(it),
             diffText ? el('div', { class: 'small diff', text: `변화: ${diffText}` }) : null,combatChange(m,it)),

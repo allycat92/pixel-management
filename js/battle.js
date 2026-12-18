@@ -780,6 +780,14 @@ const Battle = (() => {
       if(st.raidBoss)st.sectors=[{at:0,phase:0,downs:0}];
     }
     st.planned=gs.filter(g=>g.plan);
+    if(real?.warOrders && st.fronts){
+      st.war=true;
+      if(!units.some(u=>u.side===1&&(u.general||u.champ||u.rivalChief))){
+        const chief=st.fronts[1][1].chief;
+        if(chief)chief.fieldGeneral=true;
+      }
+      for(const g of st.planned)g.duty=g.plan.duty;
+    }
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     if(real?.ramEscort===1) assignEscort(st);
@@ -1971,6 +1979,8 @@ const Battle = (() => {
   // o: DOT_HIT (지속 피해 — 숫자를 띄우지 않는다), NO_GUARD (대신 맞은 몫 — 다시 넘기지 않는다), DOT_GUARD (지속 피해의 대신 맞은 몫 — 둘 다)
   function damage(st, target, dmg, crit, src, o) {
     if (!target.alive) return 0;
+    if(st.counterUntil>st.t && src?.side===st.ground.defender && src.side!==target.side &&
+        !src.skills[0].shot && dist(src,target)<26)dmg*=1.14;
     const screen=st.raidBoss && src===st.raidBoss && !o?.noGuard && rearGuard(st,target);
     if (st.pp || st.escort?.ram===target || screen) {
       // 표식(받는 피해 +) → 대신 맞기(가장 가까운 보호자가 share 만큼, 35% 상한) → 받는 피해 − → 보호막
@@ -1984,12 +1994,22 @@ const Battle = (() => {
         dmg -= part;
         markOrder(gb.g,'shared',part);
         if(screen)markOrder(gb.g,'guards');
-        damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
+        damage(st, gb, screen&&gb.runes?.guard?part*(1-.25*gb.runes.guard):part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', tacticId:screen?gb.g.id:null, x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
       }
     }
     dmg *= defMul(target, st.t, src);
+    if(src?.runes?.flank && acceptedPlan(src)==='flank' && isBack(target))dmg*=1+.1*src.runes.flank;
     if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
+    if(target===st.raidBoss && src?.g?.kind==='own' && !st.broken && !o?.dot){
+      const cutting=src.g.plan?.priority==='part' && src.g.captain?.alert && (src.captain||src.accepts);
+      if(cutting)dmg*=.9;
+      st.fracture=(st.fracture||0)+min(dmg,target.hp)*(crit?2:1)*(cutting?2.5:1);
+      if(st.fracture>=target.maxHp*.24){
+        st.broken=true;
+        if(st.frontLog)frontEvent(st,src.g,'부위 파괴 · 승리 시 추가 소재',true);
+      }
+    }
     if (src) src.dealt += min(dmg, target.hp);
     target.taken += dmg;
     target.hp -= dmg;
@@ -2007,6 +2027,7 @@ const Battle = (() => {
       target.alive = false;
       target.hp = 0;
       target.downAt = st.t;
+      if(target.side===1 && (target.general||target.champ||target.rivalChief||target.fieldGeneral))warEvent(st,'decapitate');
       if(st.sectors && !target.side && !target.summon)st.sectors.at(-1).downs++;
       if (!target.summon) target.g.downs++;
       if (src) {
@@ -2061,6 +2082,7 @@ const Battle = (() => {
             dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)){
           d*=sk.edge??0.5;
           markOrder(e.g,'evades');
+          if(e.runes?.scatter)d*=1-.3*e.runes.scatter;
           if(sk.evade){
             dodger??=e;
             resisted=true;
@@ -2484,6 +2506,8 @@ const Battle = (() => {
         (!(pressured || boss.raidRoles) || (dist(u,a)<32 && !barrier(st,u,a))));
       if(relief) {
         markOrder(u.g,'swaps');
+        const rank=max(u.runes?.rotate||0,relief.runes?.rotate||0);
+        if(rank)for(const a of [u,relief])setShield(a,a.maxHp*.08*rank);
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
         if(pressured || boss.skills[1].sunder) {
@@ -2581,6 +2605,12 @@ const Battle = (() => {
       if(u.cls==='warrior' && e.target?.g===u.g && isBack(e.target))bonus+=42;
       if(u.cls==='archer' && e.healer)bonus+=22;
       if(u.cls==='rogue' && isBack(e))bonus+=32;
+    }
+    if(plan){
+      if(u.g.duty==='archers' && e.skills[0].shot && !e.healer)bonus+=145;
+      if(u.g.envelop && isBack(e))bonus+=95;
+      if(u.g.duty==='pin' && e.g.lane===1)bonus+=70;
+      if(u.g.duty==='pursue')bonus+=145*(1-ratio(e));
     }
     if(plan==='protect' && e.target===u.g.captain) bonus+=115;
     if(plan==='flank' && isBack(e)) bonus+=65;
@@ -2857,6 +2887,41 @@ const Battle = (() => {
     if(medic) medic.escortOffset=0;
     st.escort={ram,guards,medic};
   }
+  function warEvent(st,event){
+    if(!st.war || st[event])return;
+    st[event]=true;
+    for(const g of st.planned){
+      const action=g.plan[event];
+      if(!action || g.routed)continue;
+      g.duty=action;
+      for(const u of g.units){
+        u.retarget=0;
+        if(action==='regroup')delete u.entryY;
+      }
+      g.reform=action==='regroup'?st.t+4:0;
+      frontEvent(st,g,(event==='opening'?'성벽 개방':'적 장군 전사')+' · '+
+        ({rush:'돌격',archers:'후열 견제',regroup:'재정비',pursue:'추격'})[action],true);
+    }
+  }
+  function warOrders(st){
+    const pin=st.planned.some(g=>g.duty==='pin' && g.lane===1 && !g.routed && g.captain.alive && !g.captain.fled);
+    for(const g of st.planned){
+      if(g.waiting || g.routed)continue;
+      if(g.duty==='regroup' && st.t>=g.reform)g.duty=g.plan.duty;
+      g.phaseDirective=({pin:'guard',wing:'flank',archers:'flank',escort:'protect',regroup:'guard',rush:'rush',pursue:'rush'})[g.duty];
+      g.envelop=pin && g.duty==='wing' && g.lane!==1;
+      if(g.plan.duty!=='escort')continue;
+      for(const [i,u] of g.units.entries()){
+        if(g.duty==='escort' && st.escort && acceptedPlan(u)==='protect'){
+          u.escortOffset=u.healer?0:i%2?10:-10;
+          if(!u.healer&&!st.escort.guards.includes(u))st.escort.guards.unshift(u);
+        }else if(u.escortOffset!=null){
+          delete u.escortOffset;
+          if(st.escort)st.escort.guards=st.escort.guards.filter(a=>a!==u);
+        }
+      }
+    }
+  }
   function escortAction(st,u,live,speed) {
     const {ram}=st.escort, basic=u.skills[0];
     if(basic.left<=0) {
@@ -2886,7 +2951,7 @@ const Battle = (() => {
     st.advance={x,y,until:st.t+4};
     for(const u of st.units) {
       if(u.side!==0 || u.summon || u.engine || u.healer || !u.alive || u.fled || u.g.routed || u.g.waiting) continue;
-      if(['protect','delay'].includes(u.g.captain?.tactics?.directive)) continue;
+      if(u.g.duty==='regroup' || (!u.g.duty && ['protect','delay'].includes(u.g.captain?.tactics?.directive))) continue;
       u.entryY=y+((u.g.lane??1)-1)*gate.h*0.36;
       u.retarget=0;
     }
@@ -2919,6 +2984,12 @@ const Battle = (() => {
           p.walls=p.walls.filter(z=>!z.fort);
           for(const unit of st.units) unit.atGate=false;
           st.escort=null;
+          warEvent(st,'opening');
+          if(st.war){
+            st.counterUntil=st.t+5;
+            st.gap={x:gate.x+gate.w/2,y:gate.y+gate.h/2};
+            frontEvent(st,{side:p.defender,name:'성문 수비대'},'돌파구 역습',true);
+          }
           let text='성벽 돌파';
           if(st.mor && p.breachMorale) {
             const gain=Morale.change(st,u.side,p.breachMorale.gain,'breach');
@@ -2987,7 +3058,9 @@ const Battle = (() => {
       const mode=g.plan?.relief;
       const f=(mode==='center' && lines.find(x=>x.index===1)) || lines.reduce((a,b)=>pressure(a)>=pressure(b)?a:b);
       const [timeout,loss]=mode==='early'?[4,.15]:mode==='late'?[9,.5]:[6,.3];
-      if (st.tick*DT<timeout && pressure(f)<loss && !g.units.some(u=>u.hp<u.maxHp)) continue;
+      const signal=mode==='gate'?'opening':mode==='general'?'decapitate':null;
+      if (signal?(!st[signal] && st.t<18 && pressure(f)<.6 && !g.units.some(u=>u.hp<u.maxHp)):
+          st.tick*DT<timeout && pressure(f)<loss && !g.units.some(u=>u.hp<u.maxHp)) continue;
       g.waiting=false;
       g.lane=f.index;
       f.groups.push(g);
@@ -3146,6 +3219,7 @@ const Battle = (() => {
         }
       }
     }
+    if(st.war)warOrders(st);
     if(st.raidBoss?.raidRoles) st.raidAnchor=live.find(u=>holdingCenter(st,u) &&
       dist(u,st.raidBoss)<=36 && !barrier(st,u,st.raidBoss));
     if(!st.over && st.real && (st.tick===1 || st.tick%40===0)){
@@ -3246,6 +3320,7 @@ const Battle = (() => {
             if (firing && (dist(e,u) > rangeOf(u,basic) + sizeOf(e) || shotBlock(st,u,e,basic))) continue;
             const d = (u.alert && shotBlock(st,u,e,basic) ? 55 : 0) + abs(e.x - u.x) + abs(e.y - u.y) * 1.4 + (e.captain ? -6 : 0) + (crowd ? min(48, crowdOf(e, u) * 16) : 0) + (pref ? preferBonus(st, u, e, live) : 0)
               - (st.fronts && e.g.lane===u.g.lane ? 32 : 0)
+              - (st.counterUntil>st.t && u.side===st.ground.defender && dist(e,st.gap)<35?65:0)
               - (u.raidRoles ? raidPriority(st,e) : 0)
               - (entry ? advanceAim(u,e,entry,basic) : 0)
               - (cover && dist(e,cover)<=24 && dist(e,u)<=rangeOf(u,basic)+sizeOf(e) &&
@@ -3306,10 +3381,14 @@ const Battle = (() => {
         u.moving = true; u.wantStep = SPD * DT;
       } else if (hold || waitRun) { /* 선 채로 */ }
       else if (st.ground?.castle && st.ground.walls.length && st.ground.defender===u.side &&
-          st.t<6 && melee && md>reach && (u.side?u.x<191:u.x>129) && (u.side?tg.x<176:tg.x>144)) {
+          st.t<(st.war?12:6) && melee && md>reach && (u.side?u.x<191:u.x>129) && (u.side?tg.x<176:tg.x>144)) {
         // 성문 밖까지 먼저 추격하지 않는다.
       }
-      else if(u.g.plan?.line && !entering && (u.g.flipped?W-u.x:u.x)>=(u.g.plan.line==='home'?108:W/2)
+      else if(!entering && md>reach && acceptedPlan(u)==='guard' &&
+          (u.g.duty==='regroup'||(u.g.duty==='pin'&&u.x>=W/2&&dx>0))){
+        endRun(st,u);
+      }
+      else if(u.g.plan?.line && !['rush','pursue'].includes(u.g.duty) && !entering && (u.g.flipped?W-u.x:u.x)>=(u.g.plan.line==='home'?108:W/2)
         && (u.g.flipped?dx<0:dx>0) && md>reach){
         endRun(st,u);
       }
@@ -3564,7 +3643,7 @@ const Battle = (() => {
     });
     const phases=(st.sectors||[]).map((p,i,a)=>({...p,
       seconds:+((a[i+1]?.at??st.endT)-p.at).toFixed(2),at:+p.at.toFixed(2)}));
-    return {teams,phases,links:st.links||0,counters:st.counters||0,
+    return {teams,phases,broken:!!st.broken,links:st.links||0,counters:st.counters||0,
       returned:showNum(st.returned||0),firstLink:st.firstLink};
   }
   function record(st) {

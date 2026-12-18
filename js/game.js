@@ -1256,6 +1256,11 @@ const Game = {
     if (CAPTAIN_CLASSES[key] && !this.isCaptain(m)) this.takeCommand(m);
     m.legacy = key;
     m.mentorName = a.name;
+    if(this.yearTurns){
+      const page=this.serviceBook(m);
+      page.line=a.name+(a.heir?' (정식)':' (교본)');
+      page.predecessor=a.memberId;
+    }
     m.look = { ...m.look, legacy: key };
     delete m.inherited;
     for (const stage of ['adv', 'master']) {
@@ -1286,6 +1291,7 @@ const Game = {
     if (this.leader(c)) m.companyId = null;
     else c.leaderId = m.id;
     m.command = true;
+    if(this.yearTurns&&this.state.ledger)this.serviceBook(m).command??=this.state.day;
   },
   captainJob(m) { return m.cap || (m.legacy && CAPTAIN_CLASSES[m.legacy] ? m.legacy : null); },
   specialJob(m) { return m.legacy && HERO_CLASSES[m.legacy]; },
@@ -2099,6 +2105,12 @@ const Game = {
     }
     this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
     const grant = this.state.apprentices?.[m.id];
+    if(this.yearTurns&&this.state.ledger){
+      const a=this.serviceBook(m);
+      if(a.end==='퇴단'){delete a.end;delete a.left;}
+      if(this.isCaptain(m))a.command??=this.state.day;
+      if(grant)a.masters=tutors.concat(teachers).map(q=>({id:q.memberId,name:q.name}));
+    }
     if (grant) this.careerEvent(m, '은퇴 지도진 ' + tutors.concat(teachers).map(a => a.name).join('·') + '의 지도 · 경험치 +' + this.apprenticeBonus(m,'training') + '%' + (grant.target?' · 목표 Lv.'+grant.target:''));
   },
 
@@ -2125,10 +2137,11 @@ const Game = {
     if (!Array.isArray(s.alumni)) s.alumni = [];
     if (s.accounts) s.accounts[end === '은퇴' ? 'retired' : 'fallen'].push(m.name);
     if (this.yearTurns) {
+      this.farewell(m,end);
       this.markHeirlooms(m,end);
       this.rememberGuild('인물',this.className(m)+' '+m.name+' '+end+' · 출격 '+m.quests+'회');
     }
-    s.alumni.push({ ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
+    s.alumni.push({ memberId:m.id, ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
@@ -2216,6 +2229,8 @@ const Game = {
   removeMerc(m, reason, kind = '', cohesionLoss = 10) {
     const s = this.state;
     if (s.accounts) s.accounts.left++;
+    const page=s.ledger?.people?.[m.id];
+    if(this.yearTurns && page && !page.end)this.farewell(m,'퇴단');
     if (s.birthYears) delete s.birthYears[m.id];
     if (s.enlisted) delete s.enlisted[m.id];
     if (s.apprentices) delete s.apprentices[m.id];
@@ -2504,6 +2519,7 @@ const Game = {
     const season=this.seasonIndex();
     if(season===3)return this.dayRun(true);
     s.season=season+1;
+    if(s.season===2)this.settleContest();
     this.resolveReturns();
     for(const m of s.mercs)this.restMember(m,season);
     return true;
@@ -2647,6 +2663,7 @@ const Game = {
     this.checkHeroes();
     this.checkCaptains();
     this.checkBosses();
+    if(this.yearTurns)this.rivalContest();
 
     // 파산 판정
     // 전투 모드는 빚이 한 주 급료(DEBT_WEEKS)까지는 버틴다 (예전 'roll' 은 -300)

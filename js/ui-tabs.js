@@ -1040,8 +1040,11 @@
             enemyEmblem(a.enemy,36),
             el('div',{class:'grow'},el('b',{text:label+' · '+a.enemy}),
               el('div',{class:'small',text:PROVINCES[a.province].name+' · ★'+r.level+' · 최대 '+r.slots+'부대 · '+(key!==size?'S':size===50?'A':'B')+'등급 권장'}),
+              s.ledger.contest?.enemy===a.enemy&&!r.done&&!s.ledger.contest.done?
+                el('div',{class:'small warn',text:s.ledger.contest.team+' · 가을 선점 시도'}):null,
+              el('div',{class:'small',text:'소재 · '+Game.partNames[a.enemy]+' → '+Game.designs[Game.partDesign(a.enemy)][1]}),
               raidGuidance(a.enemy, size)),
-            r.done?el('span',{class:'chip muted',text:'올해 종료'}):
+            r.done?el('span',{class:'chip muted',text:s.ledger.contest?.taken&&s.ledger.contest.key===key?s.ledger.contest.team+' 선점':'올해 종료'}):
             el('button',{class:'btn small','data-fkey':'raid-'+key,onclick:()=>{
               if(!r.active && !Game.postMonsterRaid(key)) return;
               const c=Game.state.contracts.find(q=>(q.raidTier||q.raidSize)===key);
@@ -1675,7 +1678,7 @@
     left.append(btn('용병단 편성',()=>{UI.closeModal();UI.setTab('companies')}));
     const right=el('section',{class:'post-work'});
     const nav=el('div',{class:'post-nav'},...[
-      ['jobs','의뢰 '+jobs.length],['move','배치'],['build','시설 증축']
+      ['jobs','의뢰 '+jobs.length],['move','배치'],['build','시설 증축'],['office','지부 운영']
     ].map(([k,label])=>btn(label,()=>visit(k),false,k===page?'primary':'')));
     right.append(nav);
     if(page==='jobs'){
@@ -1691,6 +1694,8 @@
           btn(!can?'대기 부대 필요':fee&&fee>s.gold?'원정비 부족':'출격 준비',()=>openDispatch(c,()=>visit('jobs')),!can||!!fee&&fee>s.gold,'primary')));
       }
       right.append(btn('전체 의뢰 게시판',()=>{UI.closeModal();UI.setTab('contracts')}));
+    }else if(page==='office'){
+      right.append(GuildChapters.officePanel(p,()=>visit('office')));
     }else if(page==='move'){
       right.append(el('p',{class:'small muted',text:'부대별 계절당 1회 무료 이동 · 출격 중에는 이동 불가 · 거점을 옮기면 이전 거점의 일반 의뢰에 출격할 수 없습니다.'}));
       for(const co of s.companies){
@@ -2749,6 +2754,7 @@
       el('div', { class: 'grow' },
         el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null),
         it.lineage ? el('div',{class:'small good',text:Game.heirloomText(it)}) : null,
+        it?.rune ? el('div',{class:'small good',text:Game.runeText(it)}) : null,
         it?.deeds ? el('div',{class:'small',text:Game.deedsText(it)}) : null,
         el('div', { class: 'small' }, el('span', { class: 'muted', text: `${SLOT_NAMES[it.slot]} · ` }), bonusText(it.bonus))),
       el('div', { class: 'item-actions' },
@@ -2775,7 +2781,7 @@
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
       const price = Game.shopPrice(it);
-      return itemRow(it, price, '구입', () => Game.buy(it.id), s.gold < price);
+      return itemRow(it, price, s.ledger?.contest?.item===it.id&&!s.ledger.contest.done?'가을 선점 전 구입':'구입', () => Game.buy(it.id), s.gold < price);
     }) : el('p', { class: 'empty', text: '모두 팔렸습니다.' })));
     root.append(el('h3', { class: 'group-title', text: `창고 (${s.inventory.length})` }));
     root.append(el('div', { class: 'list' }, s.inventory.length ? s.inventory.map((it) =>

@@ -137,7 +137,15 @@ function start(seed=71) {
     assert.equal(new Set(s.mercs.map(m=>m.id)).size,s.mercs.length);
     assert.ok(s.ledger.entries.length<=400);
   }
-  assert.ok(s.rivalry.teams.every(t=>t.generation>=2));
+  for(const t of s.rivalry.teams){
+    if(t.origin && t.generation===1){
+      assert.ok(t.since>1 && t.since<=s.day && s.day-t.born<58);
+      assert.ok(s.rivalry.teams.some(parent=>parent.name===t.origin&&parent.split));
+    }else{
+      assert.ok(t.generation>=2 && t.line.length>0);
+      assert.equal(t.line[0].to,t.since);
+    }
+  }
   assert.ok(G.save() && G.load());
   assert.equal(G.state.day,36);
 }

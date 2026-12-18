@@ -22,7 +22,11 @@ Object.assign(Game, {
     if (!s.ledger.arcs) this.initChapters();
     this.eraInit();
     this.initHistory();
-    for (const m of s.mercs) this.personalStory(m);
+    for (const m of s.mercs){
+      this.personalStory(m);
+      const a=this.serviceBook(m);
+      if(this.isCaptain(m))a.command??=s.day;
+    }
   },
   rememberGuild(kind,text) {
     const s = this.state;
@@ -91,11 +95,20 @@ Object.assign(Game, {
     if(team.guest)group.name+=' · '+team.guest.m.name;
     const scale = 1+(team.ally?0.05:0)+(team.guest?0.05:0)+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
     group.units[0].named=team.chief;
-    const reserves=[...team.roster].sort((a,b)=>b.level-a.level);
+    group.rivalGeneration=team.generation;
+    group.units[0].rivalChief=true;group.units[0].leader=true;
+    group.units[0].tactics={style:team.specialty==='hunt'?'rush':team.specialty==='magic'?'focus':'guard',
+      chance:Math.min(94,48+team.power*4+veteran.level),brain:Stats.mix(team.generation,team.born,43),field:1};
+    if(team.formerChief)group.reunion=team.formerChief;
+    const reserves=[...team.roster].sort((a,b)=>Number(!!b.former)-Number(!!a.former)||b.level-a.level);
     for (const u of group.units.slice(1)) {
       if (u.named || u.mon) continue;
       const n=reserves.findIndex(m=>m.cls===u.cls);
-      if (n>=0) u.named=reserves.splice(n,1)[0].name;
+      if(n>=0){
+        const member=reserves.splice(n,1)[0];
+        u.named=member.name;
+        if(member.former)group.reunion??=member.former;
+      }
     }
     for (const u of group.units) u.st = {...u.st,hp:Math.round(u.st.hp*scale),atk:+(u.st.atk*scale).toFixed(2)};
   },
@@ -122,12 +135,20 @@ Object.assign(Game, {
     const s = this.state, i = s.rivalry.teams.findIndex(t=>t.name===g.rivalGuild);
     if (i<0) return;
     const t = s.rivalry.teams[i];
+    const page=s.ledger.people?.[g.reunion];
+    if(page){
+      const mentor=page.masters[0]?.name;
+      const text=g.rivalGuild+'의 '+page.name+' 재회 · '+(mentor?mentor+'의 옛 제자':'옛 동료')+(g.side?'와 적으로 만났다':'와 다시 함께 싸웠다');
+      report.notes.push(text);this.rememberGuild('인물',text);
+      this.noteRival(t,text);
+      page.reunion=s.day+'년 '+text;
+    }
     if (g.side===1) {
       this.scoreRival(i,won,'전쟁 · '+mission.contract.title);
-      if (won) t.battleLoss = true;
+      if (won && (!g.rivalGeneration||g.rivalGeneration===t.generation)) t.battleLoss = true;
     } else {
       if (won) t.bond = Math.min(5,t.bond+1);
-      else t.battleLoss = true;
+      else if(!g.rivalGeneration||g.rivalGeneration===t.generation)t.battleLoss = true;
       this.rememberGuild('경쟁단',t.name+' 공동 토벌 '+(won?'승리':'패배'));
     }
     report.notes.push(g.name+(g.side===1?' 상대 전쟁':' 공동 토벌')+' · '+(won?'승리':'패배'));
@@ -147,7 +168,7 @@ Object.assign(Game, {
     delete s.ledger.transfer;
     if (accept) {
       const birthYear = s.birthYears[m.id];
-      if (!t.successor || t.successor.level<m.level) t.successor = {name:m.name,birthYear,level:m.level};
+      if (!t.successor || t.successor.level<m.level) t.successor = {name:m.name,birthYear,level:m.level,former:m.id};
       this.removeMerc(m,t.name+'으로 이적했습니다.');
       s.gold += offer.fee;
       t.power = Math.min(10,t.power+1);
@@ -175,7 +196,9 @@ Object.assign(Game, {
     l.refugees = l.refugees.filter(m=>m.until>=s.day);
     teams.forEach((t,i)=>{
       const age = s.day-t.born;
-      const defeat = t.power<=1;
+      const insolvent=t.purse<=0;
+      const defeat = t.power<=1 || insolvent;
+      if(!defeat && age<50 && !t.battleLoss && (s.day+i)%5===0)this.splitBand(t,i);
       const fallen = t.battleLoss && t.power<=4 && Stats.mix(s.day,i,t.generation)%5===0;
       delete t.battleLoss;
       if (defeat) {
@@ -197,7 +220,7 @@ Object.assign(Game, {
         l.refugees.push(m);
         const [style,label] = [['rush','돌격'],['guard','호위'],['focus','집중 공격']][i%3];
         if (this.battleMode()) l.books.push({key:i+'-'+t.generation,guild:t.name,style,label,until:s.day+2});
-        const news = t.name+' 몰락 · 주력은 '+buyer.name+'에 합류, '+m.name+' 영입 가능';
+        const news = t.name+(insolvent?' 파산':' 몰락')+' · 주력은 '+buyer.name+'에 합류, '+m.name+' 영입 가능';
         this.rememberGuild('경쟁단',news);
         this.log(news+' · 용병단 탭에서 '+m.until+'년까지 확인하세요.','event');
         t.power = 4;
@@ -207,12 +230,15 @@ Object.assign(Game, {
       }
       if (age>=58 || fallen || defeat) {
         const old = t.chief;
+        (t.line??=[]).unshift({name:old,from:t.since||1,to:s.day,end:defeat?'사임':fallen?'전사':'은퇴'});
+        t.line.length=Math.min(12,t.line.length);t.since=s.day;
         t.generation++;
         const deputy=[...t.roster].filter(m=>s.day-m.born<54).sort((a,b)=>b.level-a.level)[0];
         const heir = [t.successor,t.prospect].filter(x=>x && s.day-x.birthYear<58).sort((a,b)=>b.level-a.level)[0];
         if (!heir && deputy) this.noteRival(t,deputy.name+' 대장 승진');
         t.chief = heir?.name || deputy?.name || ['세린','카일','이솔','로안','레아','단테'][(i*2+t.generation)%6];
         t.born = heir?.birthYear ?? deputy?.born ?? s.day-30;
+        t.formerChief=heir?.former || (!heir && deputy?.former) || null;
         delete t.successor;
         delete t.prospect;
         this.rememberGuild('경쟁단',t.name+' · '+old+(defeat?' 사임':fallen?' 전사':' 은퇴')+' → '+t.generation+'대 '+t.chief);
@@ -344,6 +370,7 @@ Object.assign(Game, {
     this.eraYear();
     this.commandYear();
     this.bandYear();
+    this.officeYear();
     this.rivalDiplomacy();
     this.districtYear();
     const now = this.guildWorldSnapshot();

@@ -1511,6 +1511,17 @@ Object.assign(Game, {
     const survivors = allMembers.filter((m) => s.mercs.includes(m));
     if (this.yearTurns) {
       this.rememberFallen(fought,dead,report);
+      this.collectSpoils(c,won,report);
+      if(won && c.pioneer){
+        const o=this.office(c.post);
+        o.clear++;this.updateLand(c.post,-1);
+        if(o.clear%3===0){this.rebuild(c.post,1);this.spoils().ore++;}
+        report.notes.push('개척 '+o.clear+'회 · 위험 감소'+(o.clear%3===0?' · 복구와 광석 +1':''));
+      }
+      for(const m of allMembers){
+        const r=report.members.find(x=>x.id===m.id);
+        if(r)this.serviceEntry(m,c,r,won,report);
+      }
       this.serviceResult(c,won,report,fought);
       this.chapterHomecoming(c,won,survivors,dead,report);
       this.finishStories(c,won,survivors,dead,report);

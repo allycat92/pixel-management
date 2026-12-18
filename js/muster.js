@@ -187,6 +187,8 @@ Object.assign(Game, {
           u.tactics = { chance, style, drill: 2, accept: order?.chance ?? 0 };
           if(o.directive && o.directive!=='auto' && (Object.hasOwn(this.fieldOrders,o.directive) || (c.raidSize && Object.hasOwn(this.raidOrders,o.directive)))) u.tactics.directive=o.directive;
           this.eraUnit(m,u);
+          for(const it of Object.values(m.equip||{}))if(it?.rune)
+            (u.runes??={})[it.rune]=it.tempered?1.5:1;
           if(m.exile && !u.leader && !kit.aide){
             const f=m.exile.slice(0,-2),g=this.generals(f).find(v=>v.id===m.exile);
             if(g){u.sk=g.acts;u.generalKit=g.key;}

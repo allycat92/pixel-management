@@ -367,6 +367,8 @@ Object.assign(Game,{
     } else {
       this.gainExp(pupil,Math.ceil(this.expToNext(pupil)*0.8),Stats.rng(Stats.mix(pupil.id,s.day,315)),'training');
       this.addRel(mentor,pupil,15);
+      const page=this.serviceBook(pupil);
+      if(!page.masters.some(a=>a.id===mentor.id))page.masters.push({id:mentor.id,name:mentor.name});
       this.careerEvent(pupil,mentor.name+'에게 '+j.title+'의 경험을 배웠다.');
       j.afterword=pupil.name+'에게 '+j.title+'의 경험을 전했다.';
     }

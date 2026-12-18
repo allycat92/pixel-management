@@ -50,12 +50,19 @@ const GuildChapters = (() => {
   function rivals(root) {
     const s=Game.state;
     if (!Game.yearTurns || !s.ledger) return;
+    const race=s.ledger.contest;
+    if(race&&!race.done)root.append(row(race.team+' · 가을 선점 예고',txt([race.enemy,s.shop.find(it=>it.id===race.item)?.name].filter(Boolean).join(' · ')),txt('먼저 출격하거나 구입하세요. 동맹 또는 공동 출자 시 경쟁을 중단합니다.')));
     root.append(book('expeditions','경쟁단 원정 · '+(s.ledger.partnerYear===s.day?'공동 출자 완료':'연 1회 공동 출자'),
       txt('35금을 출자하면 성공률 +18%p. 다음 결산에 신뢰 +1, 성공 시 70금을 받습니다. 호위·훈련 기간에는 출자할 수 없습니다.'),
       grid(s.rivalry.teams.map((t,i)=>{
         const q=t.plan,[name,desc]=Game.rivalOrders[q.task];
         const can=!['drill','escort'].includes(q.task);
-        return row(t.name+' · '+name,txt(PROVINCES[q.p].name+' · 자금 '+t.purse+'금 · 훈련소 '+(t.camp||0)+'단계'),
+        return row(t.name+' · '+name,
+          txt(t.generation+'대 '+t.chief+' · '+(s.day-t.born)+'세'+(t.patron?' · '+FACTIONS[t.patron].name+' 전속 '+t.term+'년까지':'')),
+          t.origin?txt(t.origin+'에서 독립'):null,
+          t.line?.length?book('line','대장 계보',...t.line.map(a=>txt(a.from+'~'+a.to+'년 '+a.name+' · '+a.end))):null,
+          ...t.roster.filter(m=>m.relic||m.former).map(m=>txt(m.name+' · '+(m.relic||'')+(m.former?' 옛 동료':''))),
+          txt(PROVINCES[q.p].name+' · 자금 '+t.purse+'금 · 훈련소 '+(t.camp||0)+'단계'),
           txt(desc+(can?' · 성공률 '+Game.rivalOdds(t)+'%':''),''),
           ...t.roster.map(m=>txt(m.name+(m.former?' (우리 길드 출신)':'')+' · '+CLASSES[m.cls].name+' Lv.'+m.level+' · '+(s.day-m.born)+'세 · 장비 '+(m.gear||0)+'등급')),
           can?btn(q.backed?'출자 완료':'35금 출자',s.gold<35||s.ledger.partnerYear===s.day,()=>Game.partnerTrip(i,q.year)):null,
@@ -98,6 +105,7 @@ const GuildChapters = (() => {
 
   function forge(root,s) {
     if (!Game.yearTurns || !Game.battleMode()) return;
+    root.append(smithy(s));
     const items=s.inventory.filter(it=>it.lineage?.length && !it.crest && !it.loan);
     if (!items.length) return;
     const select=options('문양을 새길 유산',items.map(it=>[it.id,it.name+' · '+it.lineage.at(-1).name]));
@@ -111,7 +119,63 @@ const GuildChapters = (() => {
         }))))));
   }
 
+  function service(a){
+    if(!a)return null;
+    const s=Game.state,people=Object.values(s.ledger.people||{});
+    const pupils=people.filter(b=>b.masters.some(x=>x.id===a.id)).map(b=>b.name);
+    const heirs=people.filter(b=>b.predecessor===a.id).map(b=>b.name);
+    return book('service',a.name+' · '+a.runs+'전 '+a.wins+'승 · '+a.kills+'처치',
+      txt(a.joined+'년 입단'+(a.end?' · '+a.left+'년 '+a.end:'')),
+      a.command?txt('대장 '+a.command+'년~'+(a.left||'현재')+' · 지휘 '+(a.led||0)+'전 '+(a.victories||0)+'승','good'):null,
+      a.titles.length?txt(a.titles.join(' · '),'good'):null,
+      a.masters.length?txt('스승 · '+a.masters.map(x=>x.name).join(', ')):null,
+      pupils.length?txt('제자 · '+pupils.join(', ')):null,
+      a.line?txt('선대 · '+a.line):null,heirs.length?txt('후계 · '+heirs.join(', ')):null,
+      a.reunion?txt(a.reunion):null,...a.battles.map(x=>txt(x)));
+  }
+  function memorial(root,l){
+    const people=Object.values(l.people||{}).reverse();
+    for(const [title,end] of [['전사자 추모비','전사'],['은퇴자 명예의 전당','은퇴'],['대장 열전','지휘']]){
+      const list=people.filter(a=>end==='지휘'?a.command:a.end===end);
+      const old=(Game.state.alumni||[]).filter(a=>!a.memberId&&a.end===end);
+      const panel=book('memorial',title+' · '+(list.length+old.length)+'명');
+      panel.ontoggle=()=>{
+        if(panel.open&&panel.children.length===1)panel.append(...list.map(service),...old.map(a=>row(a.name,txt(a.day+'년 · '+a.job+' · 출격 '+a.quests+'회'))));
+      };
+      root.append(panel);
+    }
+  }
+  function smithy(s){
+    const w=s.ledger.workshop||{ore:0,parts:{},plans:[]};
+    const cards=Object.entries(w.parts).map(([enemy,n])=>{
+      const k=Game.partDesign(enemy),[,name,desc]=Game.designs[k];
+      const stock=s.inventory.filter(it=>it.sourceBeast===enemy&&!it.tempered);
+      return row(enemy+'의 '+Game.partNames[enemy]+' ×'+n,txt(name+' · '+desc,'good'),
+        btn('제작 240금',n<1||s.facilities.forge<2||s.gold<240,()=>Game.smith(enemy)),
+        w.plans.includes(k)?txt('고대 도면 보유 · 장착 해제 후 개량'):txt('유적에서 개량 도면 탐색'),
+        ...stock.map(it=>btn('창고 #'+it.id+' 개량 360금',!w.plans.includes(k)||n<1||s.facilities.forge<2||s.gold<360,()=>Game.smith(enemy,it.id))));
+    });
+    return book('smithy','거수 대장간 · 소재 '+Object.values(w.parts).reduce((a,b)=>a+b,0)+'개 · 광석 '+w.ore,
+      txt('대장간 2단계부터 제작·개량마다 소재 1개 소모. 개량은 1회, 각 능력치 +2와 전술 효과 1.5배.'),
+      txt('토벌 승리로 소재 1개. 직속 부대가 직접 피해로 최대 체력 24%를 깎으면 부위 파괴로 1개 추가됩니다. 치명타는 2배로 계산합니다.'),
+      txt('유적 3단계부터 승리 시 도면 획득 · '+(w.plans.map(k=>Game.designs[k][1]).join(', ')||'보유 도면 없음')),grid(cards));
+  }
+  function officePanel(p,refresh){
+    const s=Game.state,k=Game.postKind(p),[name,desc]=Game.postTypes[k];
+    const o=s.ledger.offices?.[p]||{},crew=Game.officeTeam(p),ready=crew.filter(m=>m.status==='idle');
+    const chief=crew.find(m=>m.id===o.id),pick=options('지부장 후보',ready.map(m=>[m.id,m.name+' Lv.'+m.level]));
+    const policy=options('지부 방침',[['local','지역 특화'],['trade','교역 25금'],['train','주둔 훈련 경험치 18']]);
+    if(chief?.status==='idle')pick.value=String(o.id);
+    policy.value=o.mode||'local';
+    const offer={capital:['사관학교 출신 영입',520],coast:['외국인 숙련병 영입',340],mountain:['광석 3개로 5등급 중갑 제작',180]}[k];
+    return row(name+' · '+(chief?.name||'지부장 공석'),txt(desc),txt('결산 때 지부장이 현지 대기 중이어야 합니다. 교역은 교역로 상태에 따라 줄어듭니다.'),
+      txt(o.last?o.year+'년 · '+o.last:'지난 실적 없음'),k==='frontier'?txt('개척 '+(o.clear||0)+'회 · 3회마다 지역 복구와 광석 +1'):null,
+      ready.length?el('div',{class:'plan-fields'},pick,policy,btn('임명 및 방침 적용',false,()=>{if(Game.appointPost(p,+pick.value,policy.value))refresh();})):txt('대기 단원이 필요합니다.'),
+      offer?btn(o.bought===s.day?'올해 주문 완료':offer[0]+' · '+offer[1]+'금',o.bought===s.day||chief?.status!=='idle'||s.gold<offer[1]||
+        (k==='mountain'?(s.ledger.workshop?.ore||0)<3:Game.bedsUsed()>=Game.capacity()),()=>{if(Game.localOrder(p))refresh();}):null);
+  }
   function archive(root,l) {
+    memorial(root,l);
     const s=Game.state;
     const log=el('div',{class:'guild-records'});
     const category=options('연대기 분류',['전체','길드','인물','경쟁단','영지','전역','유산','별표'].map(k=>[k,k]));
@@ -282,6 +346,11 @@ const GuildChapters = (() => {
   function plan(co,picks,refresh,army,raid,compact=false){
     const raw=picks.get(co.id)||{}, fields={...Game.planChoices};
     if(!army)delete fields.relief;
+    else if(!raid){
+      Object.assign(fields,Game.warChoices);
+      fields.relief=['예비대 투입',{...fields.relief[1],gate:'성벽 돌파',general:'적 장군 전사'}];
+    }
+    if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 피해 ×2.5)'}];
     if(raid&&!compact){
       const opts={auto:'기본 작전 유지'};
       for(const [k,v] of Object.entries({...Game.fieldOrders,...Game.raidOrders}))if(k!=='auto')opts[k]=v[0];
@@ -300,6 +369,7 @@ const GuildChapters = (() => {
     const fold=book('battle-plan','세부 작전 · '+(Object.keys(raw).length||'기본'),
       el('div',{class:'plan-fields'},inputs),
       txt('피격 또는 적 접근 시 대기를 끝내며 최대 12초 대기합니다. 방어선은 추격 기준입니다. 철수에는 대장의 판단이 필요합니다.'));
+    if(army&&!raid)fold.append(txt('중앙 고정 부대가 버티면 양익 포위가 후열을 노립니다. 사건 대기 예비대는 피격·전선 위기·18초 경과 시에도 투입됩니다. 재정비는 4초간 추격을 멈춥니다. 적 장군이 없으면 중앙 지휘관을 기준으로 합니다.'));
     fold.open=picks.has(co.id);
     return fold;
   }
@@ -480,5 +550,5 @@ const GuildChapters = (() => {
       txt('같은 세트 두 부위를 함께 착용하면 전투 효과가 생깁니다. 정복할 때마다 여명 → 황혼 → 해류 순으로 바뀝니다.'),
       ...Object.keys(Game.setNames).map(k=>txt(Game.setNames[k]+' · '+Game.setEffects[k],''))));
   }
-  return {localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,orderBoard,directive,eraMember,eraPanel};
+  return {officePanel,service,localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,orderBoard,directive,eraMember,eraPanel};
 })();
