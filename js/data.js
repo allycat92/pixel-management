@@ -225,6 +225,7 @@ const FACILITIES = {
       g != null ? '선배 지도: 대장 아닌 대원이 기준 레벨보다 낮으면 의뢰·훈련 경험치 배율' : null,
       g != null ? `(1레벨 차이마다 +${CU.perLevel}배, 최대 ${CU.max}배)` : null,
       g != null ? `선배 지도 기준 레벨: 길드 기대 레벨과 천장 −${g} 중 높은 쪽` : null,   // 단계마다 바뀌는 몫만 따로 한 줄 (시설 카드 「다음:」은 바뀐 줄만 보임)
+      facLive() && Game.yearTurns && l>=4 ? `영입 시 은퇴 사범 1명당 ${l+1}년간 의뢰·훈련 경험치 +${20+(l-3)*5}%` : null,
       T.promoCut ? `상급·최상급 승급비 −${facPct(T.promoCut * l)}%` : null].filter(Boolean).join('\n');
   } },
   infirmary: { name: '의무실', max: 5, baseCost: 130, desc: (l) => {

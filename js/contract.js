@@ -1065,6 +1065,10 @@ Object.assign(Game, {
   },
 
   dispatchSlots(contract) { if(contract.raidSize) return contract.raidSize===50?3:2; return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
+  salvageOffer(c) {
+    if(!this.yearTurns || c.ruin || !(c.level>=5) || this.supplyLevel()<15)return null;
+    return c.level>=8 ? {chance:0.25,tier:4} : {chance:0.15,tier:3};
+  },
   dispatch(contractId, units) {
     const s = this.state;
     const c = s.contracts.find((x) => x.id === contractId);
@@ -1144,6 +1148,9 @@ Object.assign(Game, {
     if (!mission.spec?.bm) mission.rseed = this.rollMissionSeed(mission);
     // 전리품 등급도 떠날 때 정한다 (Q36): 귀환 전 명성·유통망(옛 대장간)이 바뀌어도 이 출격의 보상 등급은 같다.
     mission.lootTier = this.shopMaxTier();
+    // Freeze the salvage offer with the mission. Old departures keep their original odds.
+    const salvage=this.salvageOffer(c);
+    if(salvage)mission.salvage=salvage;
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
     ext.forEach((e) => {
@@ -1294,10 +1301,15 @@ Object.assign(Game, {
           report.notes.push('유적 발굴 · '+item.name+' 획득');
         }
       }
-      if (lootRoll() < mods.loot) {
+      const drop=lootRoll();
+      if (drop < mods.loot) {
         const it = this.makeItem(pickBy(lootRoll, Object.keys(ITEM_BASES)), mission.lootTier || this.shopMaxTier(), lootRoll);
         s.inventory.push(it);
         report.notes.push(`전리품: 「${it.name}」 획득`);   // L9 E7: 의뢰 종류와 무관한 확률 전리품 (지역 보스·영웅 고유 보상은 따로)
+      }else if(mission.salvage && drop<mods.loot+mission.salvage.chance){
+        const item=this.makeItem(pickBy(lootRoll,['sword','bow','staff','dagger','mace','plate','leather','robe']),mission.salvage.tier,lootRoll);
+        s.inventory.push(item);
+        report.notes.push('회수 장비 · '+item.name+' 획득');
       }
     } else if (fought) {
       // 전투 모드: 무찌른 적 전력만큼 보수를 받는다 (실패 10% + 비율 × 0.5, 대참사는 비율 몫만). 패배 뒤 한 주는 탈주가 없다

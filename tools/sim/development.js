@@ -1,7 +1,7 @@
 'use strict';
 // Management policy for economy_balance. Only public game actions spend gold or change the roster.
 module.exports=function development(G,globalData,safe){
- const s=G.state,stats={fees:{},veterans:[],trainerYears:0,tutorYears:0,classes:0,students:0,gear:0};
+ const s=G.state,stats={fees:{},recruitLog:[],veterans:[],trainerYears:0,tutorYears:0,classes:0,students:0,gear:0};
  const keep=()=>{
   if(!safe)return Math.max(180,2*G.paydayTotal());
   const due=G.paydayTotal();
@@ -75,6 +75,7 @@ module.exports=function development(G,globalData,safe){
    const count=s.mercs.length;
    spend('recruits',()=>G.scoutHire(p.key));
    if(count===s.mercs.length)break;
+   stats.recruitLog.push({year:s.day,source:p.src,level:p.level,tuition:G.apprenticeBonus(s.mercs.at(-1),'training')});
    if(p.src==='send')stats.veterans.push(p.level);
    roster();
   }

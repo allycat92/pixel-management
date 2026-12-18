@@ -347,7 +347,7 @@
   function tutorLine() {
     const tutors = Game.retiredTutors();
     return tutors.length ? el('p', { class: 'small good', text: '은퇴 사범 · ' + tutors.map(a => a.name).join(', ')
-      + ' — 지금 영입하는 일반 단원은 4년간 의뢰·훈련 경험치 +' + tutors.length * 20 + '%' }) : null;
+      + ' · 신규 일반 단원은 '+Game.tutorTerms().years+'년간 의뢰·훈련 경험치 +' + tutors.length * Game.tutorTerms().pct + '%' }) : null;
   }
 
   const foldState = new Set();
@@ -540,6 +540,8 @@
       '연계 의뢰 · 성공하면 다음 해에 다음 단계가 열립니다. 실패 시 다음 해에 재도전합니다.'});
     if(c.ruin) return el('p',{class:'good small',text:'기존 탐사 · 성공 시 장비 '+c.ruin.count+'개'});
     const o=Game.rivalOffer(c), rows=[];
+    const salvage=Game.salvageOffer(c);
+    if(salvage)rows.push('승리 시 '+salvage.tier+'등급 무기·방어구 회수 확률 최대 '+Math.round(salvage.chance*100)+'% · 일반 전리품 우선');
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
     if(c.restoration)rows.push('귀환로 확보 · 파손과 피란 −3, 교역 +1');
     if(c.marketRate) rows.push('거래처 영향 '+(c.marketRate>0?'+':'')+c.marketRate+'% 반영');
@@ -2668,7 +2670,7 @@
       el('h2', { text: '숙련병 스카우트' }),
       // L22·Q106: used/cap 은 거점 수가 아니라 이번 주 보낸 횟수 / 한 주 상한 (js/scout.js scoutSitesUsed·scoutSiteCap)
       el('span', { class: 'muted small' }, brLines([`이번 주 파견 ${used}/${cap}${Game.scoutRankHi() < SCOUT_RULES.rank.sites.length - 1 ? ` (길드 등급 S는 ${SCOUT_RULES.rank.sites[SCOUT_RULES.rank.sites.length - 1]}번)` : ''} · 거점마다 1회`,
-        `숙련 지원자 레벨은 가장 강한 직속 용병단 대원 평균보다 ${Game.facT().training.ceilGap + SCOUT_RULES.lvGap}레벨 이상 낮습니다(최소 Lv.2). 실제 값은 아래 거점 카드에 있습니다.`,
+        Game.yearTurns ? `대장 제외 직속 3명 이상인 부대 중 최고 평균 Lv.${Game.supplyLevel()} · 접수대 2~5단계에서 평균 Lv.12 이상이면 60~75%를 숙련병 기준에 반영합니다(보정 한도 Lv.36). 접수대 3단계와 평균 Lv.15부터 본거지 정기 모집에 숙련 기준의 80%인 지원자 1명이 포함됩니다.` : `숙련 지원자 레벨은 가장 강한 직속 용병단 대원 평균보다 ${Game.facT().training.ceilGap + SCOUT_RULES.lvGap}레벨 이상 낮습니다(최소 Lv.2). 실제 값은 아래 거점 카드에 있습니다.`,
         `지원자는 ${Game.scoutKeep() + 1}일 머뭅니다(도착일 포함).`]))));
     const sendRow = (site) => {
       const job = Game.scoutPending(site), sent = site === 'hunt' ? Game.scoutHuntedThisWeek() : Game.scoutSentThisWeek(site);
@@ -2726,6 +2728,8 @@
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
       el('span', { class: 'muted small', text: `정산·길드 등급 상승·${FACILITIES.forge.name} 증축 때 새 진열 · 다음 진열 상한 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name.replace(/의$/, '')} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
+    if(Game.yearTurns)root.append(el('p',{class:'small muted',text:
+      '대장 제외 직속 3명 이상인 부대 중 최고 평균 Lv.'+Game.supplyLevel()+' · 평균 15/25/35와 유통망 2/3/5단계를 함께 달성하면 상점 상한이 최소 3/4/5등급으로 오릅니다. '+(Game.localShopTier()?'다음 진열에 상한 등급 무기·방어구 각 1개 보장. 나머지는 기존 가격대입니다.':'')}));
     root.append(el('div', { class: 'list' }, el('div', { class: 'row item-row' },
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 부상량 −3 (복귀가 며칠 당겨지는지는 회복 속도에 따라 다름) · 보유 ${s.herbs}개` })),

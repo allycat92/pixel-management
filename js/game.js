@@ -798,6 +798,16 @@ const Game = {
     return cut ? Math.round(base * (1 - cut)) : base;
   },
   // 훈련 천장: 가장 센 직속 용병단(대장 아닌 대원이 있는)의 대장 아닌 평균 레벨 − ceilGap. 직속 용병단에 대원이 없으면 null
+  // Require a trained core so parking one veteran alone cannot unlock supply tiers.
+  supplyLevel() {
+    if(!this.yearTurns)return 0;
+    let best=0;
+    for(const c of this.ownCompanies()){
+      const crew=this.members(c).filter(m=>!this.isCaptain(m));
+      if(crew.length>=3)best=Math.max(best,Math.floor(crew.reduce((n,m)=>n+m.level,0)/crew.length));
+    }
+    return best;
+  },
   trainCeiling() {
     let top = null;
     this.ownCompanies().forEach((c) => {
@@ -2069,7 +2079,9 @@ const Game = {
     const tutors = this.retiredTutors();
     const teachers = (this.state.alumni || []).filter(a => a.duty === '전문 교관' && a.cls === m.cls).slice(-1);
     if ((tutors.length || teachers.length) && this.isOrdinaryUnit(m)) {
-      const pct = tutors.length * 20 + teachers.length * 30, until = this.state.day + (this.yearTurns ? 3 : 27);
+      const {pct:rate,years}=this.tutorTerms();
+      const pct = tutors.length * rate + teachers.length * 30;
+      const until = this.state.day + (this.yearTurns ? (tutors.length?years:4)-1 : 27);
       (this.state.apprentices ??= {})[m.id] = { pct, until };
     }
     this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
@@ -2108,6 +2120,10 @@ const Game = {
   },
 
   // 은퇴 사범은 시설 직원과 별개다. 입단 당시의 지도 조건을 고정한다.
+  tutorTerms() {
+    const stage=this.yearTurns?Math.max(0,this.state.facilities.training-3):0;
+    return {pct:20+5*stage,years:4+stage};
+  },
   retiredTutors() {
     const list = this.state.alumni;
     return Array.isArray(list) ? list.filter(a => a.end === '은퇴' && (!a.duty || a.duty === '사범')).slice(-3) : [];
@@ -2244,13 +2260,22 @@ const Game = {
     let maxTier = this.shopMaxTier();
     let count = this.facT().forge.shelf[0] + this.facT().forge.shelf[1] * s.facilities.forge;
     // (P2) 전속상인 (s.staff 판만): 진열 +2/+3/+4, 명인 상점 최대 등급 +1 (상한 5 — shopMaxTier 는 그대로라 의뢰 전리품 등급 불변)
-    if (s.staff) { maxTier = this.shopTierShown(); count += this.staffFx('merchant', 'shelf'); }
+    if (s.staff) count += this.staffFx('merchant', 'shelf');
+    const supply=this.localShopTier();
+    maxTier=Math.min(5,maxTier+(s.staff?this.staffFx('merchant','tier'):0));
     s.shop = [];
     // 단원 직업에 맞는 무기를 하나는 꼭 진열
     const classes = s.mercs.map((m) => m.cls);
     for (let i = 0; i < count; i++) {
-      const base = i === 0 && classes.length ? CLASS_WEAPON[pick(classes)] : pick(Object.keys(ITEM_BASES));
-      const tier = clamp(rand(maxTier - 1, maxTier), 1, 5);
+      let base = i === 0 && classes.length ? CLASS_WEAPON[pick(classes)] : pick(Object.keys(ITEM_BASES));
+      let tier = clamp(rand(maxTier - 1, maxTier), 1, 5);
+      if(supply && i<2){
+        const crew=s.mercs.filter(m=>m.companyId && CLASS_WEAPON[m.cls]);
+        const slot=i?'armor':'weapon';
+        const need=crew.sort((a,b)=>(a.equip[slot]?.tier||0)-(b.equip[slot]?.tier||0)||b.level-a.level)[0];
+        if(need)base=i?(['mage','cleric'].includes(need.cls)?'robe':need.cls==='warrior'?'plate':'leather'):CLASS_WEAPON[need.cls];
+        tier=this.shopTierShown();
+      }
       s.shop.push(this.makeItem(base, tier));
     }
   },

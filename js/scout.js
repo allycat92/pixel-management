@@ -55,7 +55,11 @@ Object.assign(Game, {
     const ceil = this.trainCeiling();
     let L = this.veteranLevel();
     if (ceil != null) L = Math.min(L, Math.floor(ceil) - SCOUT_RULES.lvGap);
-    return clamp(L, 2, this.lateCap('vet'));
+    const base=clamp(L,2,this.lateCap('vet'));
+    const core=this.supplyLevel(), desk=this.state.facilities.tavern;
+    if(core<12 || desk<2)return base;
+    const trained=Math.floor(core*(50+5*desk)/100);
+    return Math.max(base,Math.min(36,trained,Math.floor(ceil)-SCOUT_RULES.lvGap));
   },
   // 기준값 V = Ls 의 C·평범 숙련병 값 (주급 × 3). 금고 잔고는 어느 값에도 들어가지 않는다
   scoutBase() { return this.hireCost({ role: 'unit', cls: 'warrior', level: this.scoutLevel(), trait: 'none' }); },
@@ -288,12 +292,13 @@ Object.assign(Game, {
     sc.list = sc.list.filter((p) => p.src !== 'home' && p.src !== 'refresh');
     sc.wk = wk;
     sc.refresh = 0;
+    const graduate=this.state.facilities.tavern>=3 && this.supplyLevel()>=15 ? Math.floor(this.scoutLevel()*.8) : 1;
     const n = this.scoutHomeCount(), w = this.scoutHomeWidth(), site = SCOUT_SITE_ID.home, end = this.scoutWeekEnd();
     const classes = Object.keys(CLASSES).slice(), ro = Stats.rng(Stats.mix(s.unitSalt || 1, SCOUT_TAG.order, wk, site));
     for (let i = classes.length - 1; i > 0; i--) { const j = Math.floor(ro() * (i + 1)); const t = classes[i]; classes[i] = classes[j]; classes[j] = t; }
     const out = [];
     for (let i = 0; i < n; i++) {
-      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.home, wk, site, i), 'home', 'home', classes[i] || null, 1, w, this.scoutHomeShown());
+      const p = this.makeProspect(Stats.mix(s.unitSalt || 1, SCOUT_TAG.home, wk, site, i), 'home', 'home', classes[i] || null, i===n-1?graduate:1, w, this.scoutHomeShown());
       p.until = end;
       out.push(p);
       this.scoutAdd([p]);   // 하나씩 넣어 다음 지원자의 이름 굴림이 앞 이름을 피하게
@@ -763,8 +768,12 @@ Object.assign(Game, {
     return v;
   },
   // (P2) 상점 최대 등급 (refreshShop·상점 머리 글): shopMaxTier + 전속상인 명인 +1 (상한 5). shopMaxTier 자체(의뢰 전리품 등급)는 그대로 — 보상 인상 금지
+  localShopTier() {
+    const lv=this.supplyLevel(),forge=this.state.facilities.forge;
+    return lv>=35 && forge>=5 ? 5 : lv>=25 && forge>=3 ? 4 : lv>=15 && forge>=2 ? 3 : 0;
+  },
   shopTierShown() {
-    const t = this.shopMaxTier();
+    const t = Math.max(this.shopMaxTier(),this.localShopTier());
     return this.state.staff ? Math.min(5, t + this.staffFx('merchant', 'tier')) : t;
   },
   // 주간 정산 (weeklyPayday — 대원 정산 앞): need = 단원 주급 + 유지비 + 미룬 급료. 금화 − need 로 주급 큰 순서(같으면 역할 표 순서)대로 주고,
