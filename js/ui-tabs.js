@@ -1276,7 +1276,11 @@
     const s = Game.state;
     if (!pickSessions.has(s)) { lastPick.clear(); pickSessions.add(s); }
     const pickKeyName = c.raidSize ? 'raid-'+c.enemy : c.campaign ? 'campaign' : c.type;
-    if(s.lastOrders?.[pickKeyName])lastPick.set(pickKeyName,s.lastOrders[pickKeyName]);
+    if(s.lastOrders?.[pickKeyName]!=null){
+      const saved=GuildChapters.lastFormation(s.lastOrders[pickKeyName],c);
+      if(saved.length)lastPick.set(pickKeyName,saved);
+      else lastPick.delete(pickKeyName);
+    }
     const slot={value:0};
     const battle = Game.battleMode();
     const slots = Game.dispatchSlots(c); // 일반 의뢰 1개, 결전 2~3개 (직속·외부 합쳐 최대 MAX_DISPATCH)
@@ -1542,7 +1546,8 @@
       if (Game.dispatch(c.id, us) === true) {
         lastPick.set(pickKeyName,us);
         if(battle && Game.yearTurns){
-          (s.lastOrders??={})[pickKeyName]=us;
+          if(!s.lastOrders||typeof s.lastOrders!=='object'||Array.isArray(s.lastOrders))s.lastOrders={};
+          s.lastOrders[pickKeyName]=us;
           Game.save();
         }
       }

@@ -29,6 +29,17 @@ assert.equal(maps.deployments.get(id),'left');
 assert.equal(maps.directives.get(id),'rotate');
 assert.deepEqual({...maps.plans.get(id)},plan);
 const co=G.company(id),c=G.state.contracts.find(x=>x.raidSize===50);
+const restore=vm.runInContext('GuildChapters.lastFormation',ctx);
+const valid={companyId:id,memberIds:Array.from(G.availableMembers(co),m=>m.id),directive:'rotate',deployment:'left',plan};
+const mixed=[null,{companyId:id,memberIds:{}},valid,valid];
+const copy=JSON.stringify(mixed);
+assert.deepEqual(JSON.parse(JSON.stringify(restore(mixed,c))),[valid]);
+assert.equal(JSON.stringify(mixed),copy);
+assert.equal(restore({},c).length,0);
+assert.equal(restore([{companyId:id}],c).length,0);
+const [fallback]=restore([{...valid,directive:'retired',deployment:'obsolete'}],c);
+assert.equal(fallback.deployment,undefined);
+assert.equal(fallback.directive,undefined);
 const spec=G.muster(c,[{companyId:id,memberIds:G.availableMembers(co).map(m=>m.id),
   deployment:maps.deployments.get(id),directive:maps.directives.get(id),plan:maps.plans.get(id)}]);
 assert.equal(spec.balance,4);

@@ -236,6 +236,29 @@ const GuildChapters = (() => {
       available.length?el('div',{},pick,btn(l.honored===s.day?'올해 헌액 완료':'50금 헌액',l.honored===s.day||s.gold<50,()=>Game.honorMember(Number(pick.value)))):null,
       ...l.roll.map(a=>row(a.year+'년 헌액',txt(a.text)))));
   }
+  // A missing roster is valid only for a hired company. Never fill missing members automatically.
+  function lastFormation(raw,c){
+    if(!Array.isArray(raw))return [];
+    const rows=[],seen=new Set();
+    for(const u of raw){
+      if(!Number.isSafeInteger(u?.companyId)||seen.has(u.companyId))continue;
+      const co=Game.company(u.companyId);
+      if(!co)continue;
+      const row={companyId:co.id};
+      if(co.own){
+        if(!Array.isArray(u.memberIds))continue;
+        row.memberIds=[...new Set(u.memberIds.filter(Number.isSafeInteger))];
+        if(!row.memberIds.length)continue;
+        if(Game.armySize(c)&&['left','center','right','reserve'].includes(u.deployment))row.deployment=u.deployment;
+        if(typeof u.directive==='string' && (Object.hasOwn(Game.fieldOrders,u.directive) ||
+          (c.raidSize && Object.hasOwn(Game.raidOrders,u.directive))))row.directive=u.directive;
+        if(u.plan && typeof u.plan==='object')row.plan=Game.cleanPlan(u.plan,c);
+      }
+      seen.add(co.id);
+      rows.push(row);
+    }
+    return rows;
+  }
   function orderBoard(c,companies,maps,refresh,slot){
     const {plans,directives,deployments}=maps;
     const army=Game.armySize(c),raid=c.raidSize;
@@ -571,5 +594,5 @@ const GuildChapters = (() => {
       txt('같은 세트 두 부위를 함께 착용하면 전투 효과가 생깁니다. 정복할 때마다 여명 → 황혼 → 해류 순으로 바뀝니다.'),
       ...Object.keys(Game.setNames).map(k=>txt(Game.setNames[k]+' · '+Game.setEffects[k],''))));
   }
-  return {officePanel,service,localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,orderBoard,directive,eraMember,eraPanel};
+  return {lastFormation,officePanel,service,localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,orderBoard,directive,eraMember,eraPanel};
 })();
