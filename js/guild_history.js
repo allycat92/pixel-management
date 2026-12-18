@@ -391,6 +391,12 @@ Object.assign(Game,{
     decapitate:['적 장군 전사 시',{keep:'임무 유지',pursue:'잔병 추격',regroup:'전열 재정비'}]
   },
   // Read only the deployment snapshot. Later roster and preset changes do not affect the report.
+  pursuitReportText(t){
+    const reason={pending:'추격 중 표적 검토 없음',noCaptain:'전환 시 대장 부재',
+      noPlan:'표적 검토 시 추격 지시 미적용',evaluated:'지시 적용 중 부상 표적 없음'};
+    return '추격 전환 · '+(t.pursuitAimAt!=null?t.pursuitAimAt+'초 부상자 우선순위 첫 적용':
+      reason[t.pursuitStatus]||'부상자 우선순위 적용 기록 없음');
+  },
   reserveReportText(r){
     if(!r)return '';
     const mode=({gate:'성벽 돌파',general:'적 장군 전사'})[r.mode]||this.planChoices.relief[1][r.mode]||'기본';

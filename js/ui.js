@@ -2192,8 +2192,7 @@ const UI = (() => {
           el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
         orders?small('출격 지시 · '+orders):null,
         t.relief?small(Game.reserveReportText(t.relief)):null,
-        t.afterGeneral==='pursue'?small('추격 전환 · '+(t.pursuitAimAt!=null
-          ?t.pursuitAimAt+'초 부상자 우선순위 첫 적용':'부상자 우선순위 적용 기회 없음')):null,
+        t.afterGeneral==='pursue'?small(Game.pursuitReportText(t)):null,
         t.afterGeneral==='regroup'?small('전열 재정비 지시'):null,
         el('div',{class:'tactic-metrics'},metric('준 피해',t.dealt),metric('받은 피해',t.taken),
           metric('보호막 흡수',t.shield),metric('치유',t.healed)),

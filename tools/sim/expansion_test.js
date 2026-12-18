@@ -51,6 +51,17 @@ function start(seed=1){
   }
   for(let i=0;i<100 && audit.pursuitAimAt==null && !sim.over;i++)B.step(sim);
   assert.ok(audit.pursuitAimAt>=audit.relief.at);
+  assert.match(G.pursuitReportText(audit),/첫 적용/);
+  assert.match(G.pursuitReportText({afterGeneral:'pursue'}),/기록 없음/);
+  const lost=B.begin(reserve),leader=lost.reserves[0].captain;
+  leader.hp=0;leader.alive=false;
+  const target=lost.fronts[1][1].chief;
+  target.hp=1;target.shield=0;
+  const bow=lost.units.find(u=>!u.side&&!u.g.waiting&&!u.engine&&!u.healer);
+  bow.x=target.x-4;bow.y=target.y;bow.target=target;bow.atk=100000;
+  for(let i=0;i<150&&!lost.over;i++)B.step(lost);
+  assert.match(G.pursuitReportText(lost.reserves[0].audit),/전환 시 대장 부재/);
+  assert.match(G.pursuitReportText({pursuitStatus:'noPlan'}),/추격 지시 미적용/);
   // A commander can fall even if no unit was told to react.
   const passive=B.begin(G.muster(c,[party]));
   const enemy=passive.fronts[1][1].chief;
@@ -65,10 +76,10 @@ function start(seed=1){
   damage.reserves[0].units[0].hp--;
   B.step(damage);
   assert.equal(damage.reserves[0].audit.relief.reason,'hit');
-  const lost=B.begin(reserve);
-  lost.fronts[0][1].chief.fled=true;
-  B.step(lost);
-  assert.equal(lost.reserves[0].audit.relief.reason,'command');
+  const fled=B.begin(reserve);
+  fled.fronts[0][1].chief.fled=true;
+  B.step(fled);
+  assert.equal(fled.reserves[0].audit.relief.reason,'command');
   const casualties=B.begin(reserve),line=casualties.fronts[0][1];
   for(const u of line.groups.flatMap(g=>g.units).filter(u=>u!==line.chief).slice(0,Math.ceil(line.size*.35)))u.fled=true;
   B.step(casualties);

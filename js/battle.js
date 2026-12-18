@@ -2639,6 +2639,12 @@ const Battle = (() => {
     const style = orders(u);
     let bonus = 0;
     const plan=acceptedPlan(u);
+    const audit=u.g.audit;
+    if(u.g.duty==='pursue' && audit && audit.pursuitAimAt==null && e.alive && !e.fled){
+      // Keep the furthest confirmed step across all members and candidates.
+      if(plan)audit.pursuitStatus='evaluated';
+      else if(audit.pursuitStatus==='pending')audit.pursuitStatus='noPlan';
+    }
     if(u.alert && u.tactics.field){
       const p=u.g.plan?.priority;
       if(p && u.g.captain?.alert && (u.captain || u.accepts) &&
@@ -2942,7 +2948,10 @@ const Battle = (() => {
       const action=g.plan[event];
       if(!action || g.routed)continue;
       g.duty=action;
-      if(event==='decapitate' && g.audit)g.audit.afterGeneral=action;
+      if(event==='decapitate' && g.audit){
+        g.audit.afterGeneral=action;
+        if(action==='pursue')g.audit.pursuitStatus=g.captain?.alive && !g.captain.fled?'pending':'noCaptain';
+      }
       for(const u of g.units){
         u.retarget=0;
         if(action==='regroup')delete u.entryY;
