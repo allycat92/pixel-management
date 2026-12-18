@@ -189,7 +189,10 @@ function play(seed,mode,years,budget='base',diplomacy){
  for(let year=1;year<=years&&!s.over;year++){
   failedSeals.clear();
   reports();
-  const co=G.ownCompanies()[0];
+  const scale=workerData?.scale;
+  const canLead=t=>G.aideOf(t)&&!G.officerBlock(G.aideOf(t),true)?1:0;
+  const co=scale?G.ownCompanies().filter(t=>!t.missionId&&G.leader(t))
+   .sort((a,b)=>canLead(b)-canLead(a)||G.members(b).length-G.members(a).length)[0]:G.ownCompanies()[0];
   const opening=s.gold;
   let worked=false;
   if(managed){
@@ -204,13 +207,13 @@ function play(seed,mode,years,budget='base',diplomacy){
    const old=s.mercs.find(m=>G.isOrdinaryUnit(m)&&G.ageOf(m)>=(ready?65:50)&&!G.retirementBlock(m));
    if(old && s.gold>150 && applicant && G.prospectAsk(applicant)<s.gold-50)
     retired+=+G.retire(old.id);
-   if((mode==='expand' && !expanded || high && G.ownCompanies().length<3 && (!expanded || year>=20)) && co && !co.missionId){
+   if((mode==='expand' && !expanded || high && G.ownCompanies().length<(scale?20:3) && (!expanded || year>=20) && (!scale || G.ownCompanies().every(t=>G.leader(t)&&G.members(t).length>=4))) && co && !co.missionId){
     // Promote an eligible aide, then pay for the office and company normally.
     const officer=G.members(co).find(m=>!G.officerBlock(m,false));
     if(officer)G.advanceOfficer(officer.id);
     const aide=G.aideOf(co);
     const cost=G.companyCost()+(G.maxCompanies()<=G.ownCompanies().length?G.facilityCost('barracks'):0);
-    if(aide && !G.officerBlock(aide,true) && s.gold>=cost+Math.max(150,3*G.paydayTotal())){
+    if(aide && !G.officerBlock(aide,true) && s.gold>=cost+Math.max(150,3*G.paydayTotal())+(scale&&G.ownCompanies().length>=3?2000:0)){
      if(G.maxCompanies()<=G.ownCompanies().length)G.upgrade('barracks');
      if(G.maxCompanies()>G.ownCompanies().length && G.advanceOfficer(aide.id,true)){
       const next=G.createCompany(false);
@@ -428,7 +431,7 @@ function play(seed,mode,years,budget='base',diplomacy){
      // Only use the pre-deployment forecast available to players, never the result.
      if(risky && workerData.budget==='uphill' && G.forecast(G.muster(c,units)).band>2)continue;
      if(G.dispatch(c.id,units)){
-      jobs++;worked=true;if(!instant)long++;if(team!==co)secondJobs++;
+      jobs++;worked=true;if(!instant)long++;if(team!==G.ownCompanies()[0])secondJobs++;
       reports();break;
      }
     }
@@ -464,7 +467,7 @@ function play(seed,mode,years,budget='base',diplomacy){
   const scoutHires=coach?.stats.recruitLog.length??hires;
   snapshots.push({...(audit?{scoutHires,localHires,hireGold:(costs.recruits||0)+localHireGold,
    scoutGold:costs.scout||0,courseGold:costs.course||0,promotionGold:costs.promotion||0,
-   gearGold:(costs.shop||0)+(costs.craft||0),gold:s.gold,posts:G.guildPosts().length,companies:G.ownCompanies().length,fallen:s.stats.fallen,leaders:G.ownCompanies().map(t=>G.leader(t)?.id||0)}:{}),year,net:s.gold-G.backPayTotal(),jobs,long,hires:scoutHires+localHires,retired,spent,low,arrears,negative,
+   gearGold:(costs.shop||0)+(costs.craft||0),gold:s.gold,posts:G.guildPosts().length,companies:G.ownCompanies().length,fallen:s.stats.fallen,leaders:G.ownCompanies().map(t=>G.leader(t)?.id||0)}:{}),year,firstSeal:s.calamityLog?.[0]?.day||null,net:s.gold-G.backPayTotal(),jobs,long,hires:scoutHires+localHires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
  return {mode,seed,fights,metrics:{...metrics,projects:expenses,officeYears:Object.values(metrics.localYears).reduce((a,b)=>a+b,0),
@@ -522,13 +525,13 @@ if(!isMainThread && workerData.compare){
  assert(Number.isSafeInteger(offset)&&offset>=0);
  const configs={'--invest':['home','branches'],'--retry':['home','branches'],'--expansion':['home','branches'],'--audit':['home','branches'],'--uphill':['uphill'],'--solo':['solo'],'--risk':['risk'],'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
  const legacyManager=process.argv.includes('--legacy-manager');
- const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset=') && arg!=='--legacy-manager');
+ const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset=') && arg!=='--legacy-manager'&&arg!=='--scale');
  assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
  const budgets=configs[flags[0]]||['base','reserve','all'];
  const queue=[];
  for(let i=offset+1;i<=n+offset;i++)for(const mode of process.argv[6].split(',')){
   assert(focus.includes(mode));
-  for(const budget of budgets)queue.push({compare:true,i,mode,years,legacyManager,...(['--audit','--expansion','--retry','--invest'].includes(flags[0])?{invest:flags[0]==='--invest',retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
+  for(const budget of budgets)queue.push({compare:true,i,mode,years,scale:process.argv.includes('--scale'),legacyManager,...(['--audit','--expansion','--retry','--invest'].includes(flags[0])?{invest:flags[0]==='--invest',retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
  }
  function next(){
   if(!queue.length)return;

@@ -1091,6 +1091,8 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if(c.feudId && (s.feud?.start!==c.feudId || !this.feudValid(s.feud) || s.day>=s.feud.end))
+      return this.toast('영지전이 끝났습니다.');
     if(c.order?.revenge && (this.rivalInBattle(c)?.name!==c.order.revenge || !this.rivalInBattle(c)?.feud)){
       s.contracts=s.contracts.filter(x=>x!==c);
       this.toast('복수 대상이 전선을 떠났거나 원한이 해소되었습니다.');
@@ -1695,6 +1697,12 @@ Object.assign(Game, {
       return;
     }
     const won = outcome === 'great' || outcome === 'success';
+    if(c.feudId){
+      const w=this.state.feud;
+      if(w?.start!==c.feudId)return report.notes.push('영지전 종결 후 귀환');
+      report.notes.push(this.finishFeud(won?c.house:c.house===w.a?w.b:w.a));
+      return;
+    }
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];
     const boost = outcome === 'great' ? 1.3 : 1;
     const out = report.standing;

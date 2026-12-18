@@ -21,7 +21,7 @@ Object.assign(Game, {
   members(c) { return this.state.mercs.filter((m) => m.companyId === c.id); },
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
-  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 사무실 단계 (js/data.js FACILITY_TUNING)
+  maxCompanies() { return facCompanies(this.facT(),this.state.facilities.barracks); },
   // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (사무실 단계와 상관없다, Q1)
   unitSlots() { return 3; },
   companySize() { return 1 + 1 + this.unitSlots(); },
@@ -64,6 +64,8 @@ Object.assign(Game, {
     const used = new Set([...this.state.companies, ...this.state.market].map((c) => c.name));
     let n = pick(COMPANY_NAME_A), guard = 0;
     while (used.has(`${n} 용병단`) && guard++ < 50) n = pick(COMPANY_NAME_A);
+    const base=n;
+    for(let i=2;used.has(`${n} 용병단`);i++)n=base+' 제'+i;
     return `${n} 용병단`;
   },
 
@@ -76,7 +78,7 @@ Object.assign(Game, {
       if (s.gold < cost) return this.toast('금화가 부족합니다.');
       s.gold -= cost;
     }
-    const used = new Set(s.companies.map((c) => c.color));
+    const used = new Set(this.ownCompanies().map((c) => c.color));
     const color = COMPANY_COLORS.find((c) => !used.has(c)) || pick(COMPANY_COLORS);
     // (P1.5) 비서: 창설 응집력 20 → 25/30/35 (s.staff 판만)
     const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: s.staff ? 20 + this.staffFx('secretary', 'found') : 20, wins: 0, losses: 0, missionId: null };

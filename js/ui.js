@@ -2190,6 +2190,7 @@ const UI = (() => {
       const row=el('div',{class:'tactic-team'},
         el('div',{class:'tactic-title'},el('b',{},[lane[t.lane],t.name].filter(Boolean).join(' · ')),
           el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
+        t.runeBoosts?small('전술 장비로 거수 피해 강화 '+t.runeBoosts+'회','good'):null,
         orders?small('출격 지시 · '+orders):null,
         t.relief?small(Game.reserveReportText(t.relief)):null,
         t.afterGeneral==='pursue'?small(Game.pursuitReportText(t)):null,
@@ -2212,6 +2213,8 @@ const UI = (() => {
       d.generalDownAt!=null?small('적 지휘관 전사 · '+d.generalDownAt+'초'):null,
       stages.length?el('div',{class:'stage-strip'},stages):null,
       stages.length?small('쓰러짐은 지원군 포함 · 부활 전 쓰러짐도 집계'):null,
+      Number.isFinite(d.partPct)?el('div',{class:'cohesion'},el('span',{class:'small',text:'부위 파괴 '+d.partPct+'%'}),
+        el('div',{class:'bar thin'},el('div',{class:'bar-fill f-cohesion',style:'width:'+d.partPct+'%'}))):null,
       stages.length && typeof d.broken==='boolean'?small(d.broken?'부위 파괴 성공':'부위 파괴 미달',d.broken?'good':'muted'):null,
       linked?small('연계 '+d.links+'회 · 반격 '+d.counters+'회 · 반격 피해 '+amount(d.returned)+
         (d.links?' · 첫 연계 '+d.firstLink+'초':' · 중앙 교대와 양익 대응, 대장 상태를 확인하세요.'),d.links?'good':'warn'):null,

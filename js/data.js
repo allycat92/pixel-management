@@ -208,10 +208,10 @@ const FACILITIES = {
       l ? `쉬는 단원(다친 단원 제외) 피로 회복 +${D.rest * l}/일` : null,
       D.calmAt != null && l >= D.calmAt ? '7일 넘게 쉬어도 의욕 −2/일이 붙지 않음' : null].filter(Boolean).join(' · ');
   } },
-  barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
+  barracks:  { name: '사무실', max: 9, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
     // 스카우팅 판 (주인 12-07 답 3): 외부 용병단 시장 2 + ⌊단계 / 2⌋곳을 길드 접수대 대신 사무실이 맡는다 (최대 4곳 그대로 — js/company.js refreshMarket)
-    const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l, M = T.tavern.market;
+    const T = facTab(), nCo = facCompanies(T,l), M = T.tavern.market;
     return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}${facScout() ? ` · 외부 용병단 시장 최대 ${M[0] + Math.floor(l / M[1])}곳(2주마다 시장을 갱신할 때 반영)` : ''}`;   // Q96 L18-5: 증축해도 시장은 다음 갱신 때 늘어난다 (js/company.js marketFac)
   } },
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
@@ -306,7 +306,7 @@ const STAFF_ROLES = {
 // pace 는 s.paceRule >= 3 인 판(Game.facPace() — P1 성장 쪽 판 1 · 등급 쪽 판 2 는 옛 표)만 읽는 「새 표」 덮어쓰기 (FACILITY_PACE, Game.facT()).
 //   dorm: beds [기본, 단계당] 침상 (옛 6 + 3×단계). bedsCo [기본, 단계당, 최대 용병단당] 이 있으면 둘 중 큰 쪽 (옛 null — 새 표 2 + 2×단계 + 4×최대 용병단:
 //         사무실 4·여관 5 면 32). rest: 쉬는 단원 피로 회복 +rest×단계/일 (옛에도 있던 숨은 효과 2). calmAt: 이 단계부터 「7일 넘게 쉬면 사기 −2」 없음 (옛 null)
-//   barracks.co: 직속 용병단 최대 co[0] + co[1]×단계
+//   barracks.co: 4단계까지 co[0] + co[1]×단계, 이후 단계당 2개 추가 (facCompanies)
 //   training: 쉬는 단원 경험치 단계 × LEVEL_TUNING.trainXp (7, 레벨 표 쪽 값 — 지도 배율 받음) 에 더해
 //         share: 「레벨 몫 훈련」 대장 아닌 쉬는 대원이 훈련 천장(가장 센 직속 용병단의 대장 아닌 평균 레벨 − ceilGap) 아래면 하루 max(trainXp×단계, share×단계×자기 다음 레벨 경험치) (옛 0)
 //         mentorGap[단계]: 「선배 지도 넓힘」 대장 아닌 대원의 기대 레벨 = max(등급 기대 레벨, 천장 − mentorGap[단계]) (옛 null)
@@ -355,6 +355,8 @@ const facVetCapT = () => (facLive() ? Game.lvT() : LEVEL_TUNING).lateCaps.vet;  
 const facVetCap = () => (facLive() ? Game.lateCap('vet') : LEVEL_TUNING.lateCaps.vet.min);
 const facPct = (x) => Math.round(x * 1000) / 10;   // 0.012 × 5 → 6, 0.08 × 3 → 24
 // 여관 침상 (Game.capacity 와 설명이 같이 쓴다): 옛 식 beds, bedsCo 가 있으면 둘 중 큰 쪽 — 옛 식보다 줄어드는 경우는 없다
+// Preserve existing offices. Each regional administration adds three commands.
+const facCompanies = (T,lv) => T.barracks.co[0]+T.barracks.co[1]*lv+2*Math.max(0,lv-4);
 const facBeds = (D, lv, nCo) => { const n = D.beds[0] + D.beds[1] * lv; return D.bedsCo ? Math.max(n, D.bedsCo[0] + D.bedsCo[1] * lv + D.bedsCo[2] * nCo) : n; };
 
 const RANKS = [

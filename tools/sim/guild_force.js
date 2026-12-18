@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
+// raid-pace expanded 0 parts compares phase/parts/noRune and records part progress and boosted hits.
 // mythic-orders runs at stage 5. Optional JSON maps selected monster indices to order
 // indices from the scan. Auto is always included. Last output column is wins in seed order.
 const isOrderTrial=mode=>mode==='raid-orders'||mode==='raid-mix'||mode==='raid-auto';
@@ -225,6 +226,7 @@ function expandedOrders(G,B,card,party,lv,terrain){
     [mix,['rotate',k,k],['rotate',k,'screen']]};
  const control={},rows=[];
  for(const [label,orders] of Object.entries({...plans,parts:plans.phase,noRune:plans.phase})){
+  if(workerData.partAudit&&!['phase','parts','noRune'].includes(label))continue;
   const v=measureRaid(G,B,card,party,lv,terrain,orders,control,label);
   rows.push({label,...v});
  }
@@ -322,7 +324,7 @@ function measureRaid(G,B,card,party,lv,terrain,orders,control,label){
  const rec=B.record(st);
  assert.notEqual(rec.end,'time');
  return {enemy,tier:pattern.tier||String(size),lv,terrain,cmd:cmd.map(v=>v.join('/')).join('>'),
-  phase,checks,broken:+rec.debrief.broken,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
+  phase,checks,...(workerData.partAudit?{progress:rec.debrief.partPct||0,boosts:rec.debrief.teams.reduce((n,t)=>n+(t.runeBoosts||0),0)}:{}),broken:+rec.debrief.broken,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
 }
 function run(seed,stage,script,places=false,siteKey=null){
  const survey=places==='siege-levels';
@@ -883,7 +885,7 @@ if(!isMainThread){
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,expansion,timing:places==='siege-levels'&&(process.argv[7]==='timing'||expansion),matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
+  const w=new Worker(__filename,{workerData:{partAudit:process.argv[9]==='parts',first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,expansion,timing:places==='siege-levels'&&(process.argv[7]==='timing'||expansion),matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    if(expansion||phases||places==='raid-pace'||(places==='siege-levels'&&(process.argv[7]==='timing'||expansion))){console.log(JSON.stringify(sample));return;}

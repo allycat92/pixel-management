@@ -2017,7 +2017,9 @@ const Battle = (() => {
         if(a.runes?.[key] && a.alive && !a.fled && a.stunUntil<=st.t && acceptedPlan(a)===plan)
           rank=max(rank,a.runes[key]);
       }
-      dmg*=1+max(.14*rank,src.g.riposte>st.t ? .50 : 0);
+      const counter=src.g.riposte>st.t ? .50 : 0;
+      if(rank && .14*rank>counter && dmg>0)markOrder(src.g,'runeBoosts');
+      dmg*=1+max(.14*rank,counter);
     }else if(st.balance>=2 && src?.g?.riposte>st.t && target===st.raidBoss)dmg*=1.32;
     if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
     if(target===st.raidBoss && src?.g?.kind==='own' && !st.broken && !o?.dot){
@@ -2031,7 +2033,8 @@ const Battle = (() => {
       st.fracture=(st.fracture||0)+min(dmg,target.hp)*(crit?2:1)*weight;
       // Ordinary 50-person raids have a larger share of support troops.
       const threshold=st.balance>=3 ? target.fracturePct/100 : st.balance>=2 ? .30 : .24;
-      if(st.fracture>=target.maxHp*threshold){
+      st.fractureGoal=target.maxHp*threshold;
+      if(st.fracture>=st.fractureGoal){
         st.broken=true;
         if(st.frontLog)frontEvent(st,src.g,'부위 파괴 · 승리 시 추가 소재',true);
       }
@@ -3715,7 +3718,7 @@ const Battle = (() => {
     });
     const phases=(st.sectors||[]).map((p,i,a)=>({...p,
       seconds:+((a[i+1]?.at??st.endT)-p.at).toFixed(2),at:+p.at.toFixed(2)}));
-    return {teams,phases,...(st.war?{generalDownAt:st.generalDownAt??null}:{}),broken:!!st.broken,links:st.links||0,counters:st.counters||0,
+    return {teams,phases,...(st.fractureGoal?{partPct:min(100,Math.floor(100*st.fracture/st.fractureGoal))}:{}),...(st.war?{generalDownAt:st.generalDownAt??null}:{}),broken:!!st.broken,links:st.links||0,counters:st.counters||0,
       returned:showNum(st.returned||0),firstLink:st.firstLink};
   }
   function record(st) {

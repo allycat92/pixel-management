@@ -407,6 +407,13 @@
     const grid = el('div', { class: 'company-grid' });
     const stock = new Set(s.inventory.map(it => it.slot));
     const tasks = new Map(s.mercs.map(m => [m, memberNeeds(m, stock)]));
+    if(Game.yearTurns && own.length>5){
+      const select=el('select',{'aria-label':'주둔지별 용병단 보기'},
+        el('option',{value:'',text:'모든 주둔지'}),
+        ...Array.from(new Set(own.map(c=>Game.stationOf(c)))).map(p=>el('option',{value:p,text:Game.postName(p)})));
+      select.onchange=()=>own.forEach((c,i)=>{grid.children[i].hidden=!!select.value&&Game.stationOf(c)!==select.value;});
+      root.append(select);
+    }
     own.forEach((c) => grid.append(ownCompanyPanel(c, tasks)));
     root.append(grid);
 
@@ -444,6 +451,8 @@
     return `${verb} ${name} ${fall}`;
   }
   function effectPreview(c) {
+    if(c.feudId)return el('div',{class:'chips'},el('span',{class:'chip warn',
+      text:'승리 시 '+c.house+' 관할 · 패배 시 상대 귀족 관할 · 왕국 평판 유지'}));
     if (c.operation && c.operation.stage !== 'assault') return null;
     const kind = c.cat === 'monster' ? 'monster' : c.type;
     const eff = CONTRACT_EFFECTS[kind].win;
@@ -1029,6 +1038,21 @@
       for(const p of s.scout?.list||[]) if(p.rival?.team!=null && p.until===s.day)
         root.append(el('button',{class:'btn small',onclick:()=>UI.setTab('recruit')},p.rival.name+'에서 '+p.name+' 영입 시도 · 올해 마감 › 접수대'));
       if(Game.battleMode()) {
+        const feud=s.feud;
+        if(Game.feudValid(feud)){
+          const panel=el('div',{class:'card ruin-board'},el('b',{text:'왕국 영지전 · '+Game.feudText()}),
+            el('p',{class:'small',text:feud.end+'년차 결판 · '+Game.feudLevy()+'곳의 병력이 왕국 공세에서 이탈했습니다. 승리한 귀족이 이 땅을 다스립니다. 왕국 소속은 유지됩니다.'}));
+          const posted=s.contracts.find(c=>c.feudId===feud.start);
+          if(s.missions.some(m=>m.contract.feudId===feud.start))panel.append('지원 부대 출전 중');
+          else if(posted)panel.append(el('button',{class:'btn small',onclick:()=>openDispatch(posted)},posted.title));
+          else if(Game.provinceOpen(feud.p)&&Game.willHire('crown')){
+            for(const side of [feud.a,feud.b])panel.append(el('button',{class:'btn small',
+              onclick:()=>UI.confirmBox(side+' 편으로 의뢰를 게시하면 상대편을 선택할 수 없습니다.',()=>{
+                const c=Game.postFeud(side);if(c)openDispatch(c);
+              })},side+' 지원'));
+          }else panel.append('해당 지역 개방 및 왕국 고용 가능 시 참전');
+          root.append(panel);
+        }
         const raids=el('div',{class:'card ruin-board'});
         raids.append(el('b',{text:'대형 몬스터 공격대'}),
           el('div',{class:'small muted',text:'토벌 종류별 연 1회 · 즉시 귀환 · 부족한 인원은 지원군이 채웁니다. 실패해도 올해 기회는 소진됩니다.'}));
@@ -1785,6 +1809,7 @@
         el('div', { class: 'parties' }, factionTag(owner), el('span', { class: 'small muted', text: `${TERRAIN[pr.terrain].name}${Game.isCapital(p) ? ' · 수도' : ''}${p === homeProvince() ? ' · 길드 본거지' : ''}` })),
         el('div', { class: 'cohesion' }, el('span', { class: 'small muted', text: '장악도' }),
           el('div', { class: 'bar thin' }, el('div', { class: 'bar-fill f-cohesion', style: `width:${st.control}%` })), el('span', { class: 'small', text: st.control })),
+        Game.yearTurns&&Game.crownHouse(p)?el('div',{class:'small',text:Game.crownHouse(p)+(s.feud&&[s.feud.a,s.feud.b].includes(Game.crownHouse(p))?' · 영지전 중 · '+Game.feudText():'')}):null,
         ...regionLines(p),
         wars.length ? el('div', { class: 'small bad ic-line' }, uiIcon('war', 14, '', '⚔'), ' 전선: ', wars.map((f) => FACTIONS[f].name).join(', ')) : null,
         el('div', { class: 'small muted', text: open ? `활동 가능 · ${(() => {   // L9 M1: 고정 TIER_LEVELS 대신 지금 게시된 의뢰의 ★ 범위 (없으면 의뢰의 ★ 를 보라는 말)
@@ -1915,7 +1940,8 @@
   function sealGateBox() {
     if (Game.yearTurns) return el('div',{class:'seal-gate small warn',text:Game.state.sealWait
       ? '보류된 큰 봉인이 다음 연말에 판정됩니다. 길드 등급과 전력에 관계없이 재앙이 깨어날 수 있습니다.'
-      : '수호 세력이 몰리면 길드 등급과 전력에 관계없이 큰 봉인이 깨질 수 있습니다.'});
+      : '수호 세력이 몰리면 언제든 큰 봉인이 깨질 수 있습니다. 50년차부터 시작 영지의 10% 이상을 잃고 전쟁 중이면 손실 비율에 따라 매년 부담 +3~12, 그 외에는 −12. 부담 100에 붕괴합니다. '+
+        Object.entries(Game.state.cornered||{}).filter(([,c])=>!c.done&&c.strain>0).map(([f,c])=>FACTIONS[f].name+' '+c.strain+'/100').join(' · ')});
     const s = Game.state, st = Game.sealStatus ? Game.sealStatus() : null;
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();
@@ -2002,7 +2028,7 @@
       // 두 자물쇠의 줄은 저마다 자기 쪽에서 생긴 일만 적는다 (Q41): 산의 문이 깨져 재앙이 깨어나면 「부족 연합 · 산의 문 깨짐」이고
       // 맹약 줄은 「깨짐」으로 적지 않는다. 둘이 한 봉인이라는 것이 드러난 뒤(story:titan:1)에만 다른 쪽에서 깨진 것도 함께 적는다
       if (st && seal.gate && st.by !== f && !(st.result === 'rise' && Game.gateLinked())) st = null;
-      let state = st ? st.result : c.done ? 'fallen' : c.q > 0 ? 'warn' : c.omen ? 'omen' : 'intact';
+      let state = st ? st.result : c.done ? 'fallen' : c.q > 0 || c.strain>=80 ? 'warn' : c.omen ? 'omen' : 'intact';
       if (st && (st.result === 'resonance' || st.result === 'cracked') && Game.rebelSeal(seal, f)) state = st.result === 'resonance' ? 'resonanceHeld' : 'cracked';
       if (st && st.result === 'scourge' && !(s.scourge && s.scourge.key === seal.holds)) {
         const lg = (s.scourgeLog || []).filter((x) => x.key === seal.holds && x.end).pop();

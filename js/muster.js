@@ -301,7 +301,11 @@ Object.assign(Game, {
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize,raidRoles:1});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
-        beast.fracturePct=pattern.tier?29:grand?25:27;
+        // Most support damage bypasses parts. Keep exposed weak points viable
+        // on support-heavy encounters and reinforce the two frequent auto-breaks.
+        beast.fracturePct=({'황야의 송곳니':26,'모래잠복자 카르둠':21,'천둥발굽 베헤모스':23,
+          '검은 늪의 히드라':23,'빙관의 거신':22,'심해군주 네레이':23.5,'심연아귀 루멘':28,
+          '잿불룡 발카르':27,'흉몽나방 베스페라':30})[c.enemy]??(pattern.tier?29:grand?25:27);
         if(pattern.tier && !pattern.soloTactics)beast.raidRoles=2;
         if(pattern.strainBonus!=null)beast.strainBonus=pattern.strainBonus;
         if(pattern.lightningRelay)beast.lightningRelay=true;
