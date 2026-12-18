@@ -89,6 +89,23 @@ function start(seed=1){
   const u=spec.groups[0].units.find(x=>x.id===m.id);
   assert.equal(u.runes.rotate,1.5);
   for(const a of spec.groups[0].units){a.st.atk*=500;a.st.hp*=100;a.tactics.chance=100;a.tactics.accept=100;}
+  assert.equal(spec.balance,4);
+  // A defeated captain's last judgement must not keep directing attacks.
+  function openingDamage(balance,alert){
+    const battle=B.begin({...spec,balance,ground:null});
+    const g=battle.groups.find(x=>x.kind==='own');
+    Object.assign(g.captain,{alive:false,hp:0,alert});
+    Object.assign(battle.raidBoss,{x:220,y:125});
+    for(const a of battle.units){
+      if(a.g!==g){a.stunUntil=10;continue;}
+      Object.assign(a,{x:210,y:125,atk:120});
+    }
+    for(let i=0;i<80&&!battle.fracture;i++)B.step(battle);
+    assert.ok(battle.fracture>0);
+    return battle.fracture;
+  }
+  assert.ok(openingDamage(3,true)>openingDamage(3,false));
+  assert.equal(openingDamage(spec.balance,true),openingDamage(spec.balance,false));
   const rec=B.run(spec);
   assert.ok(rec.debrief.broken);
   assert.equal(rec.frontLog.filter(e=>e.text.includes('부위 파괴')).length,1);

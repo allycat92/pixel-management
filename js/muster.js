@@ -449,7 +449,7 @@ Object.assign(Game, {
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
     if(this.yearTurns && bm){
-      spec.balance=3;
+      spec.balance=c.raidSize?4:3;
       this.prepareField(c,spec,units);
       this.setBattleHealth(spec,c);
     }

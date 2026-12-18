@@ -2018,7 +2018,9 @@ const Battle = (() => {
     }else if(st.balance>=2 && src?.g?.riposte>st.t && target===st.raidBoss)dmg*=1.32;
     if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
     if(target===st.raidBoss && src?.g?.kind==='own' && !st.broken && !o?.dot){
-      const cutting=src.g.plan?.priority==='part' && src.g.captain?.alert && (src.captain||src.accepts);
+      const cutting=src.g.plan?.priority==='part' && (st.balance>=4
+        ? followsCaptain(src)
+        : src.g.captain?.alert && (src.captain||src.accepts));
       if(cutting)dmg*=.9;
       // Count actual HP removed. Ordinary hits glance off the shell, called
       // shots trade damage for a concentrated strike at the same weak point.
@@ -2607,9 +2609,13 @@ const Battle = (() => {
     u.evasiveUntil=st.t+0.7;
     return true;
   }
+  function followsCaptain(u) {
+    const c=u.g.captain;
+    return c?.leader && c.alive && !c.fled && !c.g.routed && c.alert && (u===c || u.accepts);
+  }
   function acceptedPlan(u) {
     const c=u.g.captain;
-    return c?.leader && c.alive && !c.fled && !c.g.routed && c.alert && (u===c || u.accepts)
+    return followsCaptain(u)
       ? (c.g.phaseDirective || c.tactics?.directive) : null;
   }
   function orders(u) {
