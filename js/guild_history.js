@@ -390,6 +390,15 @@ Object.assign(Game,{
     opening:['성벽 돌파 시',{keep:'임무 유지',rush:'돌파구 돌격',archers:'사격수 추격',regroup:'전열 재정비'}],
     decapitate:['적 장군 전사 시',{keep:'임무 유지',pursue:'잔병 추격',regroup:'전열 재정비'}]
   },
+  // Read only the deployment snapshot. Later roster and preset changes do not affect the report.
+  raidOrderText(group,size){
+    if(group?.kind!=='own'||![30,50].includes(size))return '';
+    const base=group.units?.[0]?.tactics?.directive||'auto',p=group.plan||{};
+    const label=k=>this.raidOrders[k]?.[0]||this.fieldOrders[k]?.[0]||this.fieldOrders.auto[0];
+    const stages=['경계 '+label(base),'격노 '+label(p.rage||base)];
+    if(size===50)stages.push('폭주 '+label(p.frenzy||base));
+    return stages.join(' → ')+(p.priority==='part'?' · 부위 집중':'');
+  },
   cleanPlan(raw,c){
     const plan={};
     for(const [k,[,choices]] of Object.entries(this.planChoices))

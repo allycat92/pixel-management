@@ -2177,7 +2177,12 @@ const UI = (() => {
     const small=(text,style='muted')=>el('div',{class:'small '+style,text});
     const metric=(title,n)=>el('span',{},title,el('strong',{},amount(n)));
     const lane={center:'중앙',left:'좌익',right:'우익',reserve:'예비'};
-    const teams=d.teams.map(t=>{
+    // The debrief preserves the original allied group order, including support troops.
+    const groups=b.spec?.groups?.filter(g=>!g.side)||[];
+    const teams=d.teams.map((t,i)=>{
+      const g=groups[i];
+      const orders=d.phases?.length && t.kind==='own' && g?.name===t.name
+        ?Game.raidOrderText(g,b.spec?.armySize):'';
       const notes=[];
       for(const [key,name] of [['swaps','교대'],['interrupts','연타 차단'],['evades','산개 회피'],['guards','후열 보호'],['counters','연계 반격 참여']])
         if(t[key])notes.push(name+' '+t[key]+'회');
@@ -2185,6 +2190,7 @@ const UI = (() => {
       const row=el('div',{class:'tactic-team'},
         el('div',{class:'tactic-title'},el('b',{},[lane[t.lane],t.name].filter(Boolean).join(' · ')),
           el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
+        orders?small('출격 지시 · '+orders):null,
         el('div',{class:'tactic-metrics'},metric('준 피해',t.dealt),metric('받은 피해',t.taken),
           metric('보호막 흡수',t.shield),metric('치유',t.healed)),
         t.shared?small('대신 받은 피해 · 방어 적용 전 '+amount(t.shared)):null,
@@ -2193,7 +2199,7 @@ const UI = (() => {
           (t.orders?' · 단원 미수용 '+(t.refused||0)+'/'+t.orders+'회':'')):null);
       return row;
     });
-    const stages=d.phases.map(p=>el('div',{},el('b',{},['경계','격노','폭주'][p.phase]),
+    const stages=(d.phases||[]).map(p=>el('div',{},el('b',{},['경계','격노','폭주'][p.phase]),
       el('strong',{},p.seconds.toFixed(1)+'초'),small('쓰러짐 '+p.downs+'회')));
     const direct=teams.filter((_,i)=>d.teams[i].kind==='own');
     const support=teams.filter((_,i)=>d.teams[i].kind!=='own');
@@ -2202,6 +2208,7 @@ const UI = (() => {
       el('summary',{},'전투 분석 · 아군 '+teams.length+'부대'),
       stages.length?el('div',{class:'stage-strip'},stages):null,
       stages.length?small('쓰러짐은 지원군 포함 · 부활 전 쓰러짐도 집계'):null,
+      stages.length && typeof d.broken==='boolean'?small(d.broken?'부위 파괴 성공':'부위 파괴 미달',d.broken?'good':'muted'):null,
       linked?small('연계 '+d.links+'회 · 반격 '+d.counters+'회 · 반격 피해 '+amount(d.returned)+
         (d.links?' · 첫 연계 '+d.firstLink+'초':' · 중앙 교대와 양익 대응, 대장 상태를 확인하세요.'),d.links?'good':'warn'):null,
       direct,
