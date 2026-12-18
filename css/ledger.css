@@ -283,3 +283,38 @@ body {
   .post-nav .btn.small{padding:5px 3px}
   .modal:has(.post-office){padding-inline:6px}
 }
+
+/* Dispatch map, phase orders and the after-action ledger */
+.order-board,.tactical-report{margin:12px 0;padding:12px;color:#f6e4be;background:linear-gradient(125deg,#382618,#251a15);border:1px solid #a07543;box-shadow:inset 0 0 0 3px #25180f;min-width:0;overflow-wrap:anywhere}
+.order-tools,.tactic-title,.order-field label,.tactical-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.order-board select{min-width:0;max-width:100%;width:100%;padding:4px 2px;background:#261c18;color:#ffe1a1;border:1px solid #a07648;font:inherit;min-height:36px}
+.order-tools select,.order-field select{width:auto;flex:1}
+.order-tools strong,.tactical-report summary,.tactic-title b{color:#ffdb86}
+.order-field,.tactical-row,.tactic-team,.tactical-report[open]>summary{margin-top:8px;padding:8px 0;border-top:1px solid #715337}
+.order-map{display:grid;grid-template-columns:minmax(55px,1fr) minmax(85px,2fr) minmax(44px,1fr);grid-template-areas:"reserve left foe" "reserve center foe" "reserve right foe";gap:4px;padding:7px;margin-top:6px;background:repeating-linear-gradient(10deg,#e8c88e66 0 1px,transparent 1px 9px),#caa56e;border:2px solid #80502d}
+.zone-left{grid-area:left}.zone-center{grid-area:center}.zone-right{grid-area:right}.zone-reserve{grid-area:reserve}
+.order-zone,.order-foe{font:inherit;display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;min-height:43px;padding:5px 2px;gap:3px;text-align:center;overflow-wrap:anywhere}
+.order-zone{color:#fff4d2;background:#384d40;border:1px solid #1f3327;cursor:pointer}
+.order-zone span{font-size:12px}
+.order-foe{grid-area:foe;color:#602516;font-weight:bold;border-left:2px dashed #87432d}
+.lane-buttons,.order-phases,.tactic-metrics,.stage-strip{display:flex;gap:4px;flex-wrap:wrap}
+.lane-buttons button{background:#241b13;color:#edce98;font:inherit;border:1px solid #735537;padding:5px;min-height:34px;cursor:pointer}
+.lane-buttons button[aria-pressed=true],.lane-buttons button:hover,.order-zone:hover{background:#f9df96;color:#412814}
+.order-phases,.tactical-row>.small{flex-basis:100%}
+.order-phases label,.stage-strip>div,.tactic-metrics>span{flex:1;min-width:0;font-size:12px;display:grid;gap:4px}
+.order-hint:empty{display:none}
+.order-hint,.tactical-report .small,.order-field .small{line-height:1.6;font-size:12px}
+.tactical-report summary{cursor:pointer;padding:5px 0}
+.tactical-report[open]>summary{border:0;margin:0}
+.tactic-metrics,.stage-strip{margin:7px 0}
+.tactic-metrics>span,.stage-strip>div{text-align:center;background:#1a14119c;color:#cfb68d;padding:7px 2px}
+.tactic-metrics strong,.stage-strip strong{color:#ffe8af;font-size:14px;font-variant-numeric:tabular-nums}
+.tactic-team .small.muted,.order-board .small.muted,.tactical-report .small.muted{color:#d6bc99}
+@media(max-width:520px){
+ .order-board,.tactical-report{padding:8px}
+ .order-tools strong{width:100%}
+ .order-phases select{font-size:12px}
+ .tactic-metrics>span{flex-basis:44%}
+ .tactical-row>.lane-buttons{width:100%}
+ .lane-buttons button{flex:1}
+}

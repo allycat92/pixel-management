@@ -57,7 +57,8 @@ function start(seed=1){
  const a=B.begin(old),b=B.begin(spec);
  assert.equal(a.units.length,b.units.length);
  for(let i=0;i<a.units.length;i++){
-  assert.equal(b.units[i].maxHp,Math.round(a.units[i].maxHp*2.1));
+  assert.equal(spec.hpScale,8.5);
+  assert.equal(b.units[i].maxHp,Math.round(a.units[i].maxHp*spec.hpScale));
   assert.equal(b.units[i].atk,a.units[i].atk);
   assert.equal(b.units[i].def,a.units[i].def);
   assert.equal(b.units[i].skills[0].cd,a.units[i].skills[0].cd);

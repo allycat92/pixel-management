@@ -71,6 +71,8 @@ function start(seed=1){
  assert.ok(storm.raidBoss.taken>oldStorm.raidBoss.taken);
  const both=hit('both'),one=hit('one');
  assert.equal(both.raidCover,5);
+ assert.equal(both.counters,1);
+ assert.ok(both.returned>0);
  assert.equal(one.raidCover,4);
  assert.equal(both.fx.filter(f=>f.text==='연계 반격').length,1);
  assert.ok(both.raidBoss.taken>one.raidBoss.taken && one.raidBoss.taken>0);
@@ -248,6 +250,9 @@ for(const key of ['small','big']){
  const result=B.run(JSON.parse(JSON.stringify(report.battle.spec)));
  assert.equal(result.hash,report.battle.hash);
  assert.equal(JSON.stringify(result.frontLog),JSON.stringify(report.battle.frontLog));
+ assert.equal(JSON.stringify(result.debrief),JSON.stringify(report.battle.debrief));
+ assert.equal(result.debrief.teams.reduce((sum,g)=>sum+g.total,0),n);
+ assert.ok(result.debrief.teams.some(g=>g.taken>0&&g.dealt>0));
  for(const e of result.frontLog) assert.ok(report.notes.includes(e.t+'초 · '+e.text));
  assert.equal(result.units.length,n*2);
  assert.ok(result.units.every(row=>row.every(Number.isFinite)));

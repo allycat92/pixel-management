@@ -775,6 +775,10 @@ const Battle = (() => {
       st.raidBoss=units.find(u=>u.raidSize);
     }
     if (armySize && real.frontVersion===1) deployFronts(st);
+    if(real){
+      for(const g of gs)if(!g.side)g.audit={};
+      if(st.raidBoss)st.sectors=[{at:0,phase:0,downs:0}];
+    }
     st.planned=gs.filter(g=>g.plan);
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
@@ -1978,12 +1982,14 @@ const Battle = (() => {
         const share=screen && src.raidRoles && raidWing(screen)?0.45:0.35;
         const part = dmg * (escort || screen ? share : min(0.35, gb.pv.guard.share));
         dmg -= part;
+        markOrder(gb.g,'shared',part);
+        if(screen)markOrder(gb.g,'guards');
         damage(st, gb, part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', tacticId:screen?gb.g.id:null, x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
       }
     }
     dmg *= defMul(target, st.t, src);
-    if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; }
+    if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
     if (src) src.dealt += min(dmg, target.hp);
     target.taken += dmg;
     target.hp -= dmg;
@@ -2001,6 +2007,7 @@ const Battle = (() => {
       target.alive = false;
       target.hp = 0;
       target.downAt = st.t;
+      if(st.sectors && !target.side && !target.summon)st.sectors.at(-1).downs++;
       if (!target.summon) target.g.downs++;
       if (src) {
         src.kills++;
@@ -2053,6 +2060,7 @@ const Battle = (() => {
         if (!basic && e!==t && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
             dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)){
           d*=sk.edge??0.5;
+          markOrder(e.g,'evades');
           if(sk.evade){
             dodger??=e;
             resisted=true;
@@ -2151,7 +2159,11 @@ const Battle = (() => {
         const lead=responders[0];
         // Cap reflected force so high-HP endurance bosses retain their advantage.
         const force=u.lightningRelay ? min(u.maxHp*0.08,u.atk*14) : min(u.maxHp*0.06,u.atk*12);
+        const hpBefore=u.hp;
         damage(st,u,force*(responders.length>1?1:0.6),false,lead.captain,NO_GUARD);
+        st.counters=(st.counters||0)+1;
+        st.returned=(st.returned||0)+max(0,hpBefore-u.hp);
+        for(const g of responders)markOrder(g,'counters');
         st.fx.push({kind:'label',tacticId:lead.id,x:u.x,y:u.y-24,text:'연계 반격',t:0,side:u.side});
       }
     }
@@ -2404,6 +2416,7 @@ const Battle = (() => {
     const boss=st.raidBoss;
     st.raidPin=live.find(u=>holdingCenter(st,u) && acceptedPlan(u)==='rotate' &&
       dist(u,boss)<=(boss.lightningRelay?44:36) && !barrier(st,u,boss));
+    const previous=st.raidCover;
     st.raidCover=0;
     if(!st.raidPin) return;
     const sk=boss.skills[1];
@@ -2412,6 +2425,10 @@ const Battle = (() => {
       if(!u.captain || !raidWing(u) || u.stunUntil>st.t || acceptedPlan(u)!==response) continue;
       if(dist(u,boss)>100 || barrier(st,u,boss)) continue;
       st.raidCover|=1<<u.g.lane;
+    }
+    if(st.raidCover && !previous){
+      st.links=(st.links||0)+1;
+      st.firstLink??=+st.t.toFixed(1);
     }
   }
   function linkedWing(st,u) {
@@ -2466,11 +2483,13 @@ const Battle = (() => {
         (!boss.raidRoles || (!(a.restUntil>st.t) && (u.strain || a.hp/a.maxHp>u.hp/u.maxHp) && dist(a,boss)<=42 && !barrier(st,a,boss))) &&
         (!(pressured || boss.raidRoles) || (dist(u,a)<32 && !barrier(st,u,a))));
       if(relief) {
+        markOrder(u.g,'swaps');
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
         if(pressured || boss.skills[1].sunder) {
           // 연타를 받던 전열을 가까운 동료가 인계하면 적이 목표를 놓쳐 빈틈이 생긴다.
           if(u.strain && dist(relief,boss)<=36 && !barrier(st,relief,boss) && !(boss.regroupUntil>st.t)) {
+            markOrder(u.g,'interrupts');
             boss.regroupUntil=st.t+4;
             const skill=boss.skills[1];
             if(skill.relief && skill.dot){
@@ -3090,6 +3109,7 @@ const Battle = (() => {
           current.cd*=0.75;
           current.left=min(current.left,0.7);
         }
+        if(st.sectors)st.sectors.push({at:st.t,phase,downs:0});
         b.raidPhase=phase;
         frontEvent(st,{name:b.mon,side:1},next?label+' · '+next.name:label,true);
       }
@@ -3128,6 +3148,20 @@ const Battle = (() => {
     }
     if(st.raidBoss?.raidRoles) st.raidAnchor=live.find(u=>holdingCenter(st,u) &&
       dist(u,st.raidBoss)<=36 && !barrier(st,u,st.raidBoss));
+    if(!st.over && st.real && (st.tick===1 || st.tick%40===0)){
+      for(const g of st.groups){
+        if(!g.audit || g.kind!=='own' || g.waiting || g.routed)continue;
+        const c=g.captain;
+        if(!c?.tactics)continue;
+        markOrder(g,'windows');
+        if(!c.alive || c.fled || c.stunUntil>st.t)markOrder(g,'absent');
+        else if(!c.alert)markOrder(g,'missed');
+        else for(const u of g.units)if(u!==c && u.alive && !u.fled && u.tactics?.accept!=null){
+          markOrder(g,'orders');
+          if(!u.accepts)markOrder(g,'refused');
+        }
+      }
+    }
     if(st.raidBoss?.raidRoles===2) raidCoordination(st,live);
     if (st.field) directField(st, live);
     for (const u of live) {
@@ -3516,6 +3550,23 @@ const Battle = (() => {
   const END_CODE = { wipe: 1, rout: 2, retreat: 3, time: 4 };
   // 결판이 난 상태 → 기록. units 는 편성 순서대로 한 줄씩 [결말, 체력%, 쓰러진 틱, 준 피해, 받은 피해, 처치, 치유] (모두 정수)
   // 결말: 0 무사, 1 쓰러짐, 2 물러남(도주했거나 부대가 패주). hash 는 판정이 읽는 값을 모두 덮는다 (승패·끝난 틱·끝난 까닭·줄 전부).
+  // Diagnostic counters never consume combat RNG or enter the replay hash.
+  function markOrder(g,key,n=1){
+    if(g?.audit)g.audit[key]=(g.audit[key]||0)+n;
+  }
+  function debrief(st){
+    const teams=st.groups.filter(g=>g.audit).map(g=>{
+      const sum=k=>showNum(g.units.reduce((s,u)=>s+(u[k]||0),0));
+      return {...g.audit,name:g.name,kind:g.kind,lane:g.deployment,
+        total:g.units.length,alive:g.units.filter(u=>u.alive).length,
+        dealt:sum('dealt'),taken:sum('taken'),healed:sum('healed'),
+        shield:showNum(g.audit.shield||0),shared:showNum(g.audit.shared||0)};
+    });
+    const phases=(st.sectors||[]).map((p,i,a)=>({...p,
+      seconds:+((a[i+1]?.at??st.endT)-p.at).toFixed(2),at:+p.at.toFixed(2)}));
+    return {teams,phases,links:st.links||0,counters:st.counters||0,
+      returned:showNum(st.returned||0),firstLink:st.firstLink};
+  }
   function record(st) {
     const rows = [];
     st.groups.forEach((g) => g.units.forEach((u) => rows.push([
@@ -3531,6 +3582,7 @@ const Battle = (() => {
     const ults = (st.ultLog || []).map((x) => ({ i: idx.has(x.u) ? idx.get(x.u) : -1, k: x.key, t: +x.t.toFixed(2), s: x.u.side }));
     const rec = { ver: VER, tab: tablesDigest(), winner: st.winner, t: +st.endT.toFixed(2), ticks, end, units: rows, hash: h, ults };
     // MOR: 사기 규칙 전투 — tab 에 사기 손잡이(Stats.MOR)를 섞고, 해시 밖에 mr·mor(끝 사기)·mlog(큰 변화)·how·wd(줄마다 후퇴 o/패주 r/겁쟁이 c)를 붙인다
+    if(st.real)rec.debrief=debrief(st);
     if (st.frontLog) rec.frontLog=st.frontLog;
     if (st.mor) { rec.tab = morDigest(rec.tab); Object.assign(rec, Morale.recordOf(st)); }
     return rec;

@@ -161,6 +161,97 @@ const GuildChapters = (() => {
       available.length?el('div',{},pick,btn(l.honored===s.day?'올해 헌액 완료':'50금 헌액',l.honored===s.day||s.gold<50,()=>Game.honorMember(Number(pick.value)))):null,
       ...l.roll.map(a=>row(a.year+'년 헌액',txt(a.text)))));
   }
+  function orderBoard(c,companies,maps,refresh,slot){
+    const {plans,directives,deployments}=maps;
+    const army=Game.armySize(c),raid=c.raidSize;
+    const orders=raid?{...Game.fieldOrders,...Game.raidOrders}:Game.fieldOrders;
+    const lanes={left:'좌익',center:'중앙',right:'우익',reserve:'예비'};
+    const lane=id=>deployments.get(id)||'center';
+    const phases=raid===50?['base','rage','frenzy']:raid?['base','rage']:['base'];
+    const labels={base:raid?'경계':'기본 전술',rage:'격노 60%',frenzy:'폭주 25%'};
+    const selected=(id,k)=>k==='base'?directives.get(id)||'auto':plans.get(id)?.[k]||'auto';
+    const effective=(id,k)=>selected(id,k)==='auto'?selected(id,'base'):selected(id,k);
+    const saved=Game.state.orderBooks?.[raid|| (army?'army':'field')]||[];
+    const save=()=>{
+      const books=Game.state.orderBooks??={};
+      const pages=books[raid|| (army?'army':'field')]??=[];
+      pages[slot.value]=companies.map(({id})=>({id,lane:lane(id),directive:selected(id,'base'),plan:{...plans.get(id)}}));
+      const ok=Game.save();
+      refresh(); UI.toast(ok?'작전 '+(slot.value+1)+' 저장 완료':'저장 실패 · 현재 플레이에서만 사용할 수 있습니다');
+    };
+    const load=()=>{
+      const page=saved[slot.value];
+      if(!page)return;
+      const unused=page.filter(x=>!companies.some(co=>co.id===x.id));
+      let applied=0;
+      for(const {id} of companies){
+        const preset=page.find(x=>x.id===id)||unused.shift();
+        if(!preset)continue;
+        applied++;
+        if(army)deployments.set(id,preset.lane);
+        directives.set(id,preset.directive);
+        plans.set(id,Game.cleanPlan(preset.plan,c));
+      }
+      refresh(); UI.toast(applied+'개 부대에 작전 적용 · 다른 부대는 선택 순서로 배정');
+    };
+    const picker=options('작전 보관함',[0,1,2].map(i=>[i,'작전 '+(i+1)+(saved[i]?' · '+saved[i].length+'대':' · 비어 있음')]));
+    picker.value=String(slot.value);
+    picker.dataset.fkey='preset';
+    picker.onchange=()=>{slot.value=Number(picker.value);refresh();};
+    const sections=companies.map(co=>{
+      const id=co.id;
+      const pos=army?el('div',{class:'lane-buttons',role:'group','aria-label':co.name+' 배치'},
+        Object.entries(lanes).map(([k,title])=>el('button',{type:'button','aria-pressed':String(lane(id)===k),
+          'data-fkey':'lane-'+id+'-'+k,onclick:()=>{deployments.set(id,k);refresh();}},title))):null;
+      const inputs=phases.map(k=>{
+        const list=Object.entries(orders).map(([v,t])=>[v,k!=='base'&&v==='auto'?'기본 유지':t[0]]);
+        const control=options(co.name+' '+labels[k],list);
+        control.value=selected(id,k);
+        control.dataset.fkey=k==='base'?'order-'+id:'plan-'+k+'-'+id;
+        control.onchange=()=>{
+          if(k==='base')directives.set(id,control.value);
+          else plans.set(id,Game.cleanPlan({...plans.get(id),[k]:control.value},c));
+          refresh();
+        };
+        return el('label',{},labels[k],control);
+      });
+      return el('section',{class:'tactical-row'},el('strong',{},co.name),pos,
+        el('div',{class:'order-phases'},inputs),txt(orders[effective(id,'base')][1]));
+    });
+    const hint=[];
+    if(army){
+      const center=companies.filter(t=>lane(t.id)==='center');
+      if(!center.length)hint.push(txt('중앙 직속 부대 없음 · 지원군이 중앙을 맡습니다.','warn'));
+      if(companies.some(t=>lane(t.id)==='reserve'))hint.push(txt('예비대는 전선 손실이나 지휘 공백에 맞춰 합류합니다.'));
+      const p=Game.raidPatterns[c.enemy];
+      if(p?.tier&&!p.soloTactics){
+        const skills=[p.skill,...Game.raidPhases[c.enemy].map(x=>x.skill)];
+        for(const [i,k] of phases.entries()){
+          const response=skills[i].evade||skills[i].aim==='cluster'?'scatter':'screen';
+          const ready=center.some(t=>effective(t.id,k)==='rotate');
+          const wings=['left','right'].filter(l=>companies.some(t=>lane(t.id)===l&&effective(t.id,k)===response));
+          hint.push(txt(labels[k]+' · '+(!ready?'중앙 교대 필요':!wings.length?'양익에 '+orders[response][0]+' 필요':
+            (wings.length===2?'양익':lanes[wings[0]])+' 연계 가능'),ready&&wings.length?'good':'warn'));
+        }
+        hint.push(txt('실전에서는 중앙의 접근과 대장의 판단, 단원의 지시 수용이 필요합니다.'));
+      }else if(raid)hint.push(txt('중앙은 전열 유지, 양익은 산개와 후열 보호에 유리합니다.'));
+    }
+    let field=null;
+    if(army){
+      if(!companies.some(t=>t.id===slot.unit))slot.unit=companies[0].id;
+      const target=options('배치할 부대',companies.map(t=>[t.id,t.name]));
+      target.value=String(slot.unit);
+      target.onchange=()=>{slot.unit=Number(target.value);};
+      const cells=Object.entries(lanes).map(([k,v])=>el('button',{type:'button',class:'order-zone zone-'+k,
+        'data-fkey':'map-'+k,onclick:()=>{deployments.set(slot.unit,k);refresh();}},
+        el('b',{},v),el('span',{},companies.filter(t=>lane(t.id)===k).map(t=>t.name).join(' · ')||'—')));
+      field=el('div',{class:'order-field'},el('label',{},'배치할 부대 ',target),txt('부대를 선택하고 아래 전장의 위치를 누르세요.'),
+        el('div',{class:'order-map'},cells,el('span',{class:'order-foe'},raid?c.enemy:'적진')));
+    }
+    return el('div',{class:'order-board'},el('div',{class:'order-tools'},el('strong',{},'작전표'),picker,
+      btn(saved[slot.value]?'덮어쓰기':'저장',false,save),btn('적용',!saved[slot.value],load)),
+      field,sections,el('div',{class:'order-hint','aria-live':'polite'},hint));
+  }
   function directive(co,picks,refresh,deployments,raid){
     let placement=null;
     if (deployments) {
@@ -188,10 +279,10 @@ const GuildChapters = (() => {
     return el('div',{class:'field-directive'},placement,el('label',{},co.name+' 작전 ',control),
       txt(orders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
   }
-  function plan(co,picks,refresh,army,raid){
+  function plan(co,picks,refresh,army,raid,compact=false){
     const raw=picks.get(co.id)||{}, fields={...Game.planChoices};
     if(!army)delete fields.relief;
-    if(raid){
+    if(raid&&!compact){
       const opts={auto:'기본 작전 유지'};
       for(const [k,v] of Object.entries({...Game.fieldOrders,...Game.raidOrders}))if(k!=='auto')opts[k]=v[0];
       fields.rage=['2단계',opts]; if(raid===50)fields.frenzy=['3단계',opts];
@@ -389,5 +480,5 @@ const GuildChapters = (() => {
       txt('같은 세트 두 부위를 함께 착용하면 전투 효과가 생깁니다. 정복할 때마다 여명 → 황혼 → 해류 순으로 바뀝니다.'),
       ...Object.keys(Game.setNames).map(k=>txt(Game.setNames[k]+' · '+Game.setEffects[k],''))));
   }
-  return {localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,directive,eraMember,eraPanel};
+  return {localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,orderBoard,directive,eraMember,eraPanel};
 })();

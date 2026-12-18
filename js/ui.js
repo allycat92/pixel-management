@@ -2167,6 +2167,44 @@ const UI = (() => {
     return bar.childElementCount ? bar : null;
   }
 
+  function tacticalReport(b){
+    const d=b?.debrief;
+    if(!d?.teams?.length)return null;
+    const amount=n=>Math.round(n||0).toLocaleString('ko-KR');
+    const small=(text,style='muted')=>el('div',{class:'small '+style,text});
+    const metric=(title,n)=>el('span',{},title,el('strong',{},amount(n)));
+    const lane={center:'중앙',left:'좌익',right:'우익',reserve:'예비'};
+    const teams=d.teams.map(t=>{
+      const notes=[];
+      for(const [key,name] of [['swaps','교대'],['interrupts','연타 차단'],['evades','산개 회피'],['guards','후열 보호'],['counters','연계 반격 참여']])
+        if(t[key])notes.push(name+' '+t[key]+'회');
+      const pct=Math.round(100*t.alive/Math.max(1,t.total));
+      const row=el('div',{class:'tactic-team'},
+        el('div',{class:'tactic-title'},el('b',{},[lane[t.lane],t.name].filter(Boolean).join(' · ')),
+          el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
+        el('div',{class:'tactic-metrics'},metric('준 피해',t.dealt),metric('받은 피해',t.taken),
+          metric('보호막 흡수',t.shield),metric('치유',t.healed)),
+        t.shared?small('대신 받은 피해 · 방어 적용 전 '+amount(t.shared)):null,
+        notes.length?small(notes.join(' · '),'good'):null,
+        t.windows?small('지휘 점검 '+t.windows+'회 · 지휘 불가 '+(t.absent||0)+'회 · 판단 실패 '+(t.missed||0)+'회'+
+          (t.orders?' · 단원 미수용 '+(t.refused||0)+'/'+t.orders+'회':'')):null);
+      return row;
+    });
+    const stages=d.phases.map(p=>el('div',{},el('b',{},['경계','격노','폭주'][p.phase]),
+      el('strong',{},p.seconds.toFixed(1)+'초'),small('쓰러짐 '+p.downs+'회')));
+    const direct=teams.filter((_,i)=>d.teams[i].kind==='own');
+    const support=teams.filter((_,i)=>d.teams[i].kind!=='own');
+    const linked=b.spec?.groups?.some(g=>g.units.some(u=>u.raidRoles===2));
+    return el('details',{class:'tactical-report',open:stages.length?'open':null},
+      el('summary',{},'전투 분석 · 아군 '+teams.length+'부대'),
+      stages.length?el('div',{class:'stage-strip'},stages):null,
+      stages.length?small('쓰러짐은 지원군 포함 · 부활 전 쓰러짐도 집계'):null,
+      linked?small('연계 '+d.links+'회 · 반격 '+d.counters+'회 · 반격 피해 '+amount(d.returned)+
+        (d.links?' · 첫 연계 '+d.firstLink+'초':' · 중앙 교대와 양익 대응, 대장 상태를 확인하세요.'),d.links?'good':'warn'):null,
+      direct,
+      support.length?el('details',{},el('summary',{},'지원군·외부 부대 '+support.length+'개'),support):null,
+      small('지휘는 전투 시작부터 2초마다 점검합니다. 생존은 전투 종료 시점이며 후퇴한 인원도 포함합니다.'));
+  }
   function missionReport(r, item) {
     const titles = REPORT_TITLES;
     const good = r.outcome === 'great' || r.outcome === 'success';
@@ -2261,6 +2299,7 @@ const UI = (() => {
       r.final && r.final.duels ? kingsReport(r) : null,
       // 최종 결전을 한 번 전투로 치른 보고(굴림 모드·사천왕 전 판): 집결 카드가 없으니 여기 결전 그림을 싣는다 (사천왕 판은 집결 카드에서 보였다)
       c.final && !(r.final && r.final.duels) ? eventArt('final') : null,
+      tacticalReport(r.battle),
       members,
       el('div', { class: 'report-rewards' },
         el('span', {}, icon('coin'), ` ${signedGold(r.gold)}`),

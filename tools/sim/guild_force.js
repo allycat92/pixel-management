@@ -263,6 +263,7 @@ function run(seed,stage,script,places=false,siteKey=null){
  const survey=places==='siege-levels';
  if(survey && !siteKey){
   const list=stage===4?['nfort','inquisition','burning','rockfort']:['skad','valen','silverwood','royal','blackwater','sanctum','redsand','port','khanate','redsail'];
+  if(workerData.timing)return run(seed,stage,script,places,list[(seed-1)%list.length]);
   return list.filter(k=>!workerData.targets||workerData.targets[k]).flatMap(k=>run(seed,stage,script,places,k));
  }
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),
@@ -501,6 +502,31 @@ function run(seed,stage,script,places=false,siteKey=null){
       G.levelUp(m,true,rng);
      }
      assert.equal(m.level,goal);
+    }
+    if(workerData.timing){
+     if(lv!==G.siegeRecommendation(recon.operation.base).three)continue;
+     const troops=party.slice(0,3).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
+     for(const [approach,card] of Object.entries({rush,prepared})){
+      const spec=G.muster(card,troops);
+      assert.equal(spec.site.tier,stage);
+      for(const variant of ['before','live','unescorted','reserve']){
+       if(approach==='rush'&&variant!=='live')continue;
+       const input=JSON.parse(JSON.stringify(spec));
+       if(variant==='before'){
+        const current=G.setBattleHealth;
+        try{
+         G.setBattleHealth=s=>{s.hpScale=2.1;};
+         Object.assign(input,G.muster(card,troops));
+        }finally{G.setBattleHealth=current;}
+       }
+       if(variant==='unescorted')delete input.ramEscort;
+       if(variant==='reserve')input.groups.filter(g=>g.kind==='own')[2].deployment='reserve';
+       const rec=ctx.Battle.run(input);
+       const event=key=>rec.frontLog.find(e=>e.text.includes(key))?.t||0;
+       rows.push({province,stage,lv,approach,variant,t:rec.t,won:+!rec.winner,end:rec.end,breach:event('성벽 돌파'),reserve:event('예비대 투입')});
+      }
+     }
+     continue;
     }
     for(const n of [2,3]){
      if(survey && workerData.targets && !workerData.targets[province][n]?.includes(lv))continue;
@@ -751,17 +777,17 @@ if(!isMainThread){
  else if(places==='siege-levels')assert.ok(min>=4&&max<=5);
  else if(places==='fort-levels')assert.ok(min===4&&max===4);
  else if(places && places!=='raids' && places!=='actives' && places!=='war-elites')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
- const targets=['raid-levels','siege-levels'].includes(places) && process.argv[7] && process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
+ const targets=['raid-levels','siege-levels'].includes(places) && process.argv[7] && !(process.argv[7]==='scan'||places==='siege-levels'&&process.argv[7]==='timing')?JSON.parse(process.argv[7]):null;
  const phases=places==='mythic-orders'&&process.argv[7]==='phases';
  const selection=!phases&&places==='mythic-orders'&&process.argv[7]&&process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
  const offset=['siege-levels','raid-levels','mythic-orders'].includes(places)?Number(process.argv[8]||0):0;
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,timing:places==='siege-levels'&&process.argv[7]==='timing',matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
-   if(phases||places==='raid-pace'){console.log(JSON.stringify(sample));return;}
+   if(phases||places==='raid-pace'||(places==='siege-levels'&&process.argv[7]==='timing')){console.log(JSON.stringify(sample));return;}
    samples.push(sample);
    if(samples.length%(places==='raid-mix'?18:n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;

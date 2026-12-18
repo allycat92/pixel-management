@@ -638,10 +638,24 @@ Object.assign(Game, {
     return [p.skill.name+' · '+p.hint,counter,roles].filter(Boolean).join(' ');
   },
 
-  // Both sides use the same HP budget. Do not scale attack, defense or skill timers.
+  // Preserve raid tuning and timed objectives. Fortified defenders need enough
+  // endurance to contest the breach even when the attacker cut their supplies.
   // Keep the multiplier on the frozen spec so old departures and replays stay intact.
   setBattleHealth(spec,c){
-    spec.hpScale=c.raidSize?1.65:spec.armySize?2.1:2.35;
+    if(c.raidSize){spec.hpScale=1.65;return;}
+    if(spec.armySize){
+      const assault=c.operation?.stage==='assault' && spec.site?.tier>=4;
+      const capital=spec.site?.tier===5;
+      spec.hpScale=assault?(capital?13:9.5):8.5;
+      if(assault)for(const g of spec.groups)if(g.side===1)for(const u of g.units)
+        u.st={...u.st,hp:Math.round(u.st.hp*(capital?1.6:1.1)),
+          atk:capital?+(u.st.atk*1.16).toFixed(1):u.st.atk};
+      return;
+    }
+    spec.hpScale=2.35;
+    if(c.ruin || c.boss || c.final || c.kings)return;
+    if(c.cat==='monster')spec.hpScale=c.level>=5?4.5:3.5;
+    if(c.cat==='conflict')spec.hpScale=5.5;
   },
 
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
@@ -885,7 +899,7 @@ Object.assign(Game, {
       survivors.set(d.companyId, left);
       addC(d.spec, rec);
       if (won) downNow.push(d.slot); else { joined.push(d.slot); allWon = false; }
-      const out = { slot: d.slot, companyId: d.companyId, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, spec: d.spec, ...this.morRec(rec) };   // MOR: 단계마다 따로
+      const out = { slot: d.slot, companyId: d.companyId, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, debrief:rec.debrief, R: est.R, band: est.band, spec: d.spec, ...this.morRec(rec) };   // MOR: 단계마다 따로
       this.judgedHere.add(out);
       return out;
     });
@@ -919,7 +933,7 @@ Object.assign(Game, {
       rec = { units: [], winner: 1, end: 'wipe', t: last ? last.t : 0, ver: last && last.ver, tab: last && last.tab, hash: last && last.hash };
       verdict = { outcome: 'disaster', won: false, ours: 0, down: 0, standing: 0, fled: 0, low: 0, mvp: 0 };
     }
-    const raidOut = raid ? { ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, R: est.R, band: est.band, foeShare: +share.toFixed(3), spec: raid, ...this.morRec(rec) } : null;
+    const raidOut = raid ? { ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, debrief:rec.debrief, R: est.R, band: est.band, foeShare: +share.toFixed(3), spec: raid, ...this.morRec(rec) } : null;
     report.final = { v: 1, cal: K.cal, duels, skipped: K.skipped.slice(), free: K.free.slice(), joined, downNow: [...new Set(downNow)].sort(), raid: raidOut };
     report.battle = raidOut || (duels.length ? duels[duels.length - 1] : null);
     if (report.battle) this.judgedHere.add(report.battle);
@@ -1101,7 +1115,7 @@ Object.assign(Game, {
       // 궁극기 발동 (P3, 기록의 ults — 해시 밖): 보고서 한 줄·측정용 { s: 편, k: 대장 키, n: 이름, t: 초 }
       const flat = spec.groups.flatMap((g) => g.units);
       const ults = (rec.ults || []).map((x) => ({ s: x.s, k: x.k, n: (flat[x.i] && flat[x.i].named) || null, t: x.t }));
-      report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end,
+      report.battle = { v: 1, ver: rec.ver, tab: rec.tab, hash: rec.hash, winner: rec.winner, t: rec.t, end: rec.end, debrief:rec.debrief,
         R: est.R, band: est.band, foeShare: +share.toFixed(3), spec, ...(ults.length ? { ults } : {}),
         ...this.morRec(rec) };   // MOR: 사기 규칙 전투의 끝 사기·큰 변화·물러난 방식
       if (rec.frontLog) {

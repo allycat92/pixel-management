@@ -999,7 +999,8 @@ for (const mode of ['battle', 'roll']) {
   assert.equal(G.partyBond(a, [a,b,c]), 1.2);
   const id = s.rivalry.offer.id;
   assert.ok(G.dispatch(id, units(G, co)));
-  const reward = s.pendingReports.find(x => x.quest?.id === id).gold;
+  const {gold:reward,outcome} = s.pendingReports.find(x => x.quest?.id === id);
+  const win = Number(['great','success'].includes(outcome));
   assert.equal(s.annualReports, undefined);
   const sub = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
   G.enlist(sub, s.day - 40);
@@ -1010,9 +1011,11 @@ for (const mode of ['battle', 'roll']) {
   assert.equal(r.roster, 4);
   assert.equal(r.joined, 1);
   assert.equal(r.retired[0], sub.name);
-  assert.equal(r.completed, 1);
+  assert.equal(r.completed, win);
+  assert.equal(r.failed, 1-win);
   assert.equal(r.reward, reward);
-  assert.equal(r.wins, 1);
+  assert.equal(r.wins, win);
+  assert.equal(r.losses, 1-win);
   assert.ok(r.payroll > 0);
   assert.equal(r.opening + r.reward + r.other - r.payroll, s.gold);
   assert.equal(r.closing, s.accounts.opening);

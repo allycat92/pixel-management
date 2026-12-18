@@ -1271,7 +1271,9 @@
   function openDispatch(c,back) {
     const s = Game.state;
     if (!pickSessions.has(s)) { lastPick.clear(); pickSessions.add(s); }
-    const pickKeyName = c.campaign ? 'campaign' : c.type;
+    const pickKeyName = c.raidSize ? 'raid-'+c.enemy : c.campaign ? 'campaign' : c.type;
+    if(s.lastOrders?.[pickKeyName])lastPick.set(pickKeyName,s.lastOrders[pickKeyName]);
+    const slot={value:0};
     const battle = Game.battleMode();
     const slots = Game.dispatchSlots(c); // 일반 의뢰 1개, 결전 2~3개 (직속·외부 합쳐 최대 MAX_DISPATCH)
     const sel = new Map(); // companyId -> Set(memberIds) | true
@@ -1350,7 +1352,18 @@
       }
       if (!choices.length) return UI.toast(restore ? '지난 편성을 지금은 쓸 수 없습니다' : '지금 보낼 수 있는 용병단이 없습니다.');
       sel.clear();
-      for (const u of choices.slice(0, slots)) sel.set(u.companyId, u.memberIds ? new Set(u.memberIds) : true);
+      if(restore){deployments.clear();directives.clear();plans.clear();}
+      for (const u of choices.slice(0, slots)){
+        const id=u.companyId;
+        sel.set(id,u.memberIds?new Set(u.memberIds):true);
+        if(!restore||!u.memberIds)continue;
+        const past=lastPick.get(pickKeyName).find(v=>v.companyId===id);
+        if(past.deployment && Game.armySize(c))deployments.set(id,past.deployment);
+        if(past.directive && (Object.hasOwn(Game.fieldOrders,past.directive) || (c.raidSize&&Object.hasOwn(Game.raidOrders,past.directive))))directives.set(id,past.directive);
+        if(past.plan)plans.set(id,Game.cleanPlan(past.plan,c));
+      }
+      if(restore && lastPick.get(pickKeyName).some(u=>!sel.has(u.companyId)||u.memberIds?.some(id=>!sel.get(u.companyId)?.has?.(id))))
+        UI.toast('현재 출격 가능한 부대와 단원만 복원했습니다.');
       refresh();
       if (!restore) UI.toast(`추천 편성: 용병단 ${sel.size}개를 골랐습니다`);
     }
@@ -1423,8 +1436,7 @@
         const co = Game.company(id);
         const labelId = `mp-${c.id}-${id}`;
         return el('div', { class: 'member-pick' },
-          battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null,c.raidSize) : null,
-          battle && Game.yearTurns ? GuildChapters.plan(co,plans,refresh,Game.armySize(c),c.raidSize) : null,
+          battle && Game.yearTurns ? GuildChapters.plan(co,plans,refresh,Game.armySize(c),c.raidSize,true) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
@@ -1439,6 +1451,8 @@
               text:'피로 '+Math.ceil(m.fatigue)+(m.fatigue>=50?' · '+Game.fatigueState(m).label:'')}))))));
 
       }));
+      const own=units().filter(u=>u.memberIds).map(u=>Game.company(u.companyId));
+      if(battle&&Game.yearTurns&&own.length)memberBox.prepend(GuildChapters.orderBoard(c,own,{plans,directives,deployments},refresh,slot));
       const friction = Game.eliteFriction();
       if (friction.power && memberBox.childElementCount) memberBox.prepend(el('div',{class:'small warn',
         text:`예비 포함 정예 ${friction.count}세력 · 길드 전원 전력 −${friction.power}% · 다른 세력 정예끼리 매년 친밀도 −${friction.loss}`}));
@@ -1521,7 +1535,13 @@
     go.addEventListener('click', () => {
       const us = units();
       UI.closeModal();
-      if (Game.dispatch(c.id, us) === true) lastPick.set(pickKeyName, us);
+      if (Game.dispatch(c.id, us) === true) {
+        lastPick.set(pickKeyName,us);
+        if(battle && Game.yearTurns){
+          (s.lastOrders??={})[pickKeyName]=us;
+          Game.save();
+        }
+      }
       // 키보드: 다른 의뢰의 「출격 준비」가 남아 있으면 그쪽, 없으면 「다음 날」로
       const a = document.activeElement;
       if (!a || a.textContent !== DISPATCH_BTN) document.getElementById('next-day').focus();
