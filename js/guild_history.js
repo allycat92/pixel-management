@@ -574,6 +574,7 @@ Object.assign(Game,{
       }else{
         const c=this.latePay(this.makeContract({province:p,issuer:'locals',type:'hunt'}));
         Object.assign(c,{post:p,expires:s.day,pioneer:true});
+        this.quoteLocal(c);
         s.contracts.push(c);note='개척 의뢰 · '+c.title;
       }
       if(o.campus){

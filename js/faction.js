@@ -438,7 +438,8 @@ Object.assign(Game, {
     if(w){
       if(!this.feudValid(w))return this.finishFeud(null);
       if(s.day<w.end || s.missions.some(m=>m.contract.feudId===w.start))return;
-      const attack=s.provinces[w.from].control,defend=s.provinces[w.p].control;
+      const attack=s.provinces[w.from].control+this.arms(w.a).troops*5;
+      const defend=s.provinces[w.p].control+this.arms(w.b).fort*5;
       return this.finishFeud(attack>defend || (attack===defend && w.start%2) ? w.a : w.b);
     }
     if(s.day<3 || s.day<(s.feudLast?.end||0)+3 || s.calamity || s.over || this.totalWarFoe('crown') ||
@@ -462,7 +463,9 @@ Object.assign(Game, {
     const c=this.makeContract({type:'raid',province:w.p,issuer:'crown',days:1,
       title:'영지전 · '+side+' 지원 · '+PROVINCES[w.p].name});
     c.reward=Math.round(c.reward*(1+this.houseFavor(side)/400));
-    c.feudId=w.start;c.house=side;c.expires=w.end-1;
+    c.feudId=w.start;c.house=side;
+    if(side===w.b)c.mobilized=Math.floor(this.arms(w.a).troops/2);
+    c.garrison=side===w.a?this.arms(w.b).fort:this.arms(w.a).troops;c.expires=w.end-1;
     s.contracts.unshift(c);
     this.saveManagement();
     return c;
@@ -1856,7 +1859,7 @@ Object.assign(Game, {
   // 방어 배율 (공격자가 장악도를 깎을 때): 이 영지의 방어 (vsRegion 이면 그 지역에 땅을 가진 공격자에게만), 주인이 쥔 명소의 지역 방어.
   // 여러 개면 곱하되 ×0.5 아래로는 내려가지 않는다
   lmDefense(p, owner, attacker) {
-    let m = 1;
+    let m = owner==='crown'&&this.yearTurns?1-.04*this.arms(this.crownHouse(p)).fort:1;
     const R = PROVINCES[p].region;
     this.lmAt(p).forEach((l) => {
       const o = l.owner || {};
@@ -2517,7 +2520,7 @@ Object.assign(Game, {
     });
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
     this.sealWorldDaily();
-    if(this.yearTurns){this.fiefYear();this.musterHouses();this.invasionYear();}
+    if(this.yearTurns){this.armsYear();this.fiefYear();this.musterHouses();this.invasionYear();}
     this.lmDaily();   // 명소: 주인이 바뀐 명소의 소식
     this.historyCheck();   // 연대기: 새로 열린 진실 (M8)
   },
@@ -2681,6 +2684,7 @@ Object.assign(Game, {
       const type=pick(['hunt','explore','defense','magic','escort']);
       const c=this.latePay(this.makeContract({province:p,issuer:'locals',type}));
       c.post=p;
+      this.quoteLocal(c);
       c.expires=s.day;
       s.contracts.push(c);
       post.issued++;

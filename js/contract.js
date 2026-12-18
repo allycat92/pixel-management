@@ -324,11 +324,23 @@ Object.assign(Game, {
   contractSizeGrow() { return this.companySize() - 4; },
 
   // LATE_PAY: 게시하는 일반 의뢰·결전 카드의 금화 (난수를 쓰지 않는다)
+  localLoad(p){
+    const s=this.state,h=s.jobLoad?.[p];
+    return h?Math.max(0,h.value-2*Math.max(0,s.day-h.year)):0;
+  },
+  quoteLocal(c){
+    if(!this.yearTurns||c.localRate!=null||!(c.post||c.guildBoard)||c.issuer!=='locals'||
+       c.cat!=='monster'||c.story||c.operation||c.raidSize||c.ruin||c.boss||c.sealTask||c.scourge||c.relief)return c;
+    c.localRate=Math.min(45,Math.max(0,this.localLoad(c.province)-1)*9);
+    c.localDiscount=Math.round(c.reward*c.localRate/100);
+    c.reward-=c.localDiscount;
+    return c;
+  },
   latePay(c) {
     const s = this.state, L = LATE_PAY;
     if (L.battleOnly && s.resolve !== 'battle') return c;
     if (s.day >= L.from && c.reward > 0) c.reward = Math.round(c.reward * L.mul);
-    return this.priceInstantJob(c);
+    return this.quoteLocal(this.priceInstantJob(c));
   },
 
   // Regional jobs skip the board's general discount. Apply only the excess reduction.
@@ -1186,6 +1198,11 @@ Object.assign(Game, {
     // Freeze the salvage offer with the mission. Old departures keep their original odds.
     const salvage=this.salvageOffer(c);
     if(salvage)mission.salvage=salvage;
+    if(c.localRate!=null){
+      const value=Math.min(8,this.localLoad(c.province)+1);
+      (s.jobLoad??={})[c.province]={year:s.day,value};
+      if(s.accounts)s.accounts.discount=(s.accounts.discount||0)+c.localDiscount;
+    }
     if(c.sealTask)c.sealTask.started=s.day;
     if(c.invasion)this.defenseLine(c).sent++;
     s.missions.push(mission);

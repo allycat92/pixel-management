@@ -558,6 +558,9 @@
     const market=Game.warMarket(c.province);
     if(c.type==='escort' && market.route<100)rows.push('호위 성공 시 이 지역은 이듬해까지 우회로로 교역 정상화');
     if(market.inflation && Game.expeditionCost(c))rows.push('현지 물가 +'+market.inflation+'% 원정비 반영');
+    if(c.localRate)rows.push('지역 의뢰 수요 감소 · 게시 보수에 −'+c.localRate+'% 반영');
+    if(c.mobilized)rows.push('선봉에 '+c.mobilized+'명 추가 동원');
+    if(c.garrison)rows.push('상대 가문 군비 '+c.garrison+'단계 · 적 체력 +'+4*c.garrison+'% / 공격력 +'+2.5*c.garrison+'%');
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
     if(c.peaceOrder)rows.push('중재 우선 의뢰 · 보수에 120금 포함 · '+c.expires+'년까지 선점 보호');
     if(c.peaceOrder==='trade')rows.push('성공 시 교역 +2 (최대 5)');
@@ -1020,9 +1023,15 @@
       const status=!lands.length?'영지 상실':busy?'영지전 이탈':!r?'평시':r.joined?r.reason:'거부 · '+r.reason;
       court.append(el('div',{class:'row'},el('div',{class:'grow'},
         el('b',{},name+' · '+Game.peerage[name].trait+' · 평판 '+Game.houseFavor(name)),
-        note(lands.length+'곳 · '+status),
+        note(lands.length+'곳 · '+status+' · 병력 '+Game.arms(name).troops+'/5 · 요새 '+Game.arms(name).fort+'/5 · 군자금 '+Game.arms(name).fund+'금'),
         note(posts.filter(b=>b!==name&&Game.houseBond(name,b)).map(b=>b+' '+signed(Game.houseBond(name,b))).join(' / '))),
         !busy&&lands.length&&r&&!r.joined?button('참전 지원 180금',()=>Game.persuadeHouse(name),s.gold<180):null));
+    }
+    court.append(note('병력은 영지전 공세, 요새는 수비와 영토 방어에 적용됩니다. 가문은 영지 수입과 경쟁 가문의 군비를 보고 매년 투자합니다.'));
+    const fee=Game.peaceCost();
+    if(fee){
+      const start=s.feud.start;
+      court.append(button('영지전 중재 '+fee+'금',()=>UI.confirmBox(Game.feudText()+'을 끝내고 두 가문의 관계를 30, 양측 평판을 6 올릴까요?',()=>Game.brokerFeud(start)),s.gold<fee));
     }
     root.append(court);
     const plans=FACTION_KEYS.map(f=>Game.sealPlan(f)).filter(Boolean);
@@ -1040,8 +1049,10 @@
     }
     if(s.invasion&&!s.oath){
       const lines=s.invasion.lines.filter(l=>Game.invasionValid(l)),sent=lines.reduce((n,l)=>n+l.sent,0),slots=lines.reduce((n,l)=>n+l.slots,0);
-      const panel=board('재앙 대방위전 · '+lines.length+'개 전선 · '+sent+'/'+slots+'부대 출전',true);
-      panel.append(note('겨울까지 구역당 직속 1부대 출격 · 다음 봄 동시 귀환 · 성공마다 장악도 +12, 실패·미배치마다 기본 −10. 영지가 함락될 수 있습니다.'));
+      const stage=s.invasion.escalation||0;
+      const panel=board('재앙 대방위전 · '+(s.invasion.wave||1)+'차 · '+lines.length+'개 전선 · '+sent+'/'+slots+'부대 출전',true);
+      panel.append(note('겨울까지 구역당 직속 1부대 출격 · 다음 봄 동시 귀환 · 성공마다 장악도 +12, 실패·미배치마다 기본 −'+(10+stage)+'. 영지가 함락될 수 있습니다.'));
+      if(stage)panel.append(note('장기 침공 · 적 체력 +'+stage*4+'%, 공격력 +'+stage*2.5+'%'+(stage>=2?' · 선봉에 대형 개체 합류':'')));
       for(const l of lines){
         const names=s.missions.filter(m=>m.contract.invasion&&m.contract.province===l.p)
           .map(m=>Game.company(m.units[0].companyId)?.name).filter(Boolean);
@@ -1767,6 +1778,7 @@
       ['jobs','의뢰 '+jobs.length],['move','배치'],['build','시설 증축'],['office','지부 운영']
     ].map(([k,label])=>btn(label,()=>visit(k),false,k===page?'primary':'')));
     right.append(nav);
+    right.append(el('div',{class:'small muted',text:'지부당 연 15금 + 다른 지부마다 18금 · 전체 연 '+goldNum(Game.branchExpense())+'금 · 현지 수주 누적 '+Game.localLoad(p)+'/8 · 매년 2 회복 · 새 일반 의뢰 최대 45% 감액'}));
     if(page==='jobs'){
       const quota=Number(p!==homeProvince())+Game.postLevel(p,'desk');
       right.append(el('p',{class:'small muted',text:(quota?'현지 의뢰 연 '+quota+'건 · ':'')+'담당 일반 의뢰는 이곳에서 출격합니다. 공략전·대토벌 등 합동 의뢰는 전체 게시판에서 편성하세요.'}));
@@ -1776,7 +1788,7 @@
         right.append(el('div',{class:'post-job'},
           el('div',{class:'grow'},el('strong',{text:c.title}),
             el('div',{class:'small muted',text:PROVINCES[c.province].name+' · ★'+c.level+' · 권장 '+c.size+'명 · '+(Game.instantContract(c)?'즉시 귀환':Game.tripTime(Game.yearDuration(c,c.days)))}),
-            el('span',{class:'small warn',text:'보수 '+goldNum(c.reward)+'금'+(fee?' · 원정비 '+fee+'금':'')+(c.post?' · 올해 마감':'')})),
+            el('span',{class:'small warn',text:'보수 '+goldNum(c.reward)+'금'+(fee?' · 원정비 '+fee+'금':'')+(c.localRate?' · 수요 −'+c.localRate+'%':'')+(c.post?' · 올해 마감':'')})),
           btn(!can?'대기 부대 필요':fee&&fee>s.gold?'원정비 부족':'출격 준비',()=>openDispatch(c,()=>visit('jobs')),!can||!!fee&&fee>s.gold,'primary')));
       }
       right.append(btn('전체 의뢰 게시판',()=>{UI.closeModal();UI.setTab('contracts')}));
@@ -1889,7 +1901,7 @@
         s.branches[p] && branchMet && branchMet.p === p && branchMet.day === s.day && branchMet.text ? el('div', { class: 'good small branch-met', role: 'status', text: branchMet.text }) : null,
         s.branches[p] ? null
           : Game.canBranch(p) ? el('button', { class: 'btn small guard establish-post', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => {openBranch(p);if(Game.yearTurns&&s.branches[p])openPost(p)} },
-            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}`) : null,
+            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}${Game.yearTurns?' · 연간 운영비 +'+(Game.branchExpense(Game.guildPosts().length)-Game.branchExpense())+'금':''}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `지역 보스: ${boss.name}` }),

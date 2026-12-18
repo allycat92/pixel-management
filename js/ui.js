@@ -1047,7 +1047,9 @@ const UI = (() => {
       a.partial ? el('p', { class: 'muted small', text: '기존 저장을 불러온 시점부터 집계했습니다.' }) : null,
       line('금고', goldNum(a.opening) + ' → ' + goldNum(a.closing) + '금 (' + signedGold(delta) + ')', delta < 0 ? 'bad' : 'good'),
       line('의뢰 실수령', signedGold(a.reward) + '금'),
-      line('급여·유지비 지급', signedGold((a.rent || 0) - a.payroll) + '금'),
+      line('급여·유지비 지급', signedGold((a.rent || 0)+(a.admin||0)-a.payroll) + '금'),
+      a.admin ? line('지부 운영·행정비',signedGold(-a.admin)+'금') : null,
+      a.discount ? line('지역 수요에 따른 수주가 감소분 (보수에 반영)',goldNum(a.discount)+'금') : null,
       a.rent != null ? line('회관 임대료 (후원 적용)', signedGold(-a.rent) + '금') : null,
       a.rent != null ? el('div', { class: 'small muted', text: '첫 5년은 무료입니다. 6년 차부터 연 10금씩 최대 60금까지 오릅니다. 누적 의뢰 완수 1건당 매년 5금씩 최대 40금을 후원받습니다.' }) : null,
       a.expedition ? line('원정비', signedGold(-a.expedition)+'금') : null,
@@ -3183,7 +3185,7 @@ const UI = (() => {
         let payFull = deficit
           ? `필요 ${g(F.need)}금 중 실제 지출 ${g(F.deduct)}금 · ${afterText}${F.staffLeave.length ? ` · 떠남: 스태프 ${F.staffLeave.join('·')}` : ''}${F.extLeave.length ? ` · 떠남: 외부 ${F.extLeave.map((n) => `「${n}」`).join('·')}` : ''}${F.mercLeave.length ? ` · 떠남: 단원 ${F.mercLeave.join('·')}` : ''}${reBackText}${F.capOwed.length ? ` · 대장 ${F.capOwed.join('·')} 주급은 다음 정산으로 미룸` : ''}${F.defer.length ? ` · ${F.defer.join('·')} 주급은 다음 정산으로 미룸(유예 주간)` : ''}`
           : `예정 지출 ${g(F.deduct)}금${F.staff ? ` (스태프 ${g(F.staff)})` : ''}${F.back - F.reBackSum ? ` (미룬 주급 ${g(F.back - F.reBackSum)} 포함)` : ''} · 정산 후 ${g(F.after)}금 남음${reBackText}`;   // Q96-5: 지금 금화에서 뺀 값 (추정)
-        if (Game.yearTurns) payFull += ` · 회관 임대료 ${F.rent}금 포함. 첫 5년 무료, 이후 매년 10금씩 최대 60금. 의뢰 완수 1건당 매년 5금씩 최대 40금 후원.`;
+        if (Game.yearTurns) payFull += ` · 지부 운영·행정비 ${F.admin||0}금, 회관 임대료 ${F.rent}금 포함. 첫 5년 무료, 이후 매년 10금씩 최대 60금. 의뢰 완수 1건당 매년 5금씩 최대 40금 후원.`;
         // 아랫줄(HUD 카드 글)은 짧게 — 넉넉할 때는 「정산 후 2,810금 · 지출 1,190금」 두 덩어리 (Q110: 320 에서 「남음」까지 붙이면 셋째 줄로 밀려 지출 금액이 잘렸다). 스태프 몫은 「?」 풍선·제목에.
         // 모자랄 때는 모자란 금액 → 떠나는 수를 앞에 (Q110·Q103: 「정산 후 17금 · 9명 떠남 · 1894금 부족」은 320 두 줄에서 부족액이 통째로, 390 에서 「821…」처럼 숫자가 잘렸다).
         // 정산 뒤 금화(또는 빚)·실제 지출·필요 금액·이름은 「?」 풍선에. 떠나는 이가 있으면 「주급 미룸」도 풍선에만.

@@ -1,11 +1,11 @@
 'use strict';
-// node tools/sim/corps_balance.js [seeds] [years] [first seed]
+// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed]  // --fixed continues after ten full years
 const {Worker,isMainThread,workerData}=require('node:worker_threads');
 if(isMainThread){
  for(let i=0;i<+(process.argv[2]||4);i++)
-  new Worker(__filename,{workerData:{seed:i+Number(process.argv[4]||1),years:+(process.argv[3]||130)}});
+  new Worker(__filename,{workerData:{seed:i+Number(process.argv[4]||1),years:+(process.argv[3]||130),fixed:process.argv.includes('--fixed')}});
 }else run(workerData);
-function run({seed,years}){
+function run({seed,years,fixed}){
  const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed);
  assert.equal(s.gold,450);assert.equal(s.accounts.opening,450);
  // No browser persistence or rendering. Game randomness, bills and combat remain live.
@@ -94,8 +94,8 @@ function run({seed,years}){
   if(manned===20&&!full)full=year;
   active=n===20&&!G.backPayTotal()?active+1:0;
   streak=manned===20&&!G.backPayTotal()?streak+1:0;best=Math.max(best,streak);
-  const done=s.over||year===years||best>=10;
-  if(done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,done}));
+  const done=!!s.over||year===years||(!fixed&&best>=10);
+  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
 }

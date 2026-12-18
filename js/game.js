@@ -2691,10 +2691,12 @@ const Game = {
     const upkeep = dueCos.reduce((a, c) => a + c.upkeep, 0);
     // 미룬 급료(m.owed)는 다음 정산에 함께 갚는다 (검증 2번: 미루는 것이지 탕감이 아니다) — 전투 모드 유예 주간의 단원 몫과, 두 모드 모두 대장이 못 받은 몫 (COST)
     const back = this.backPayTotal();
-    const rent = this.guildRent(s.day - 1);
+    const rent = this.guildRent(s.day - 1), admin=this.branchExpense();
+    if(s.accounts)s.accounts.admin=admin;
+    if(admin)this.log('지부 운영 및 행정비 '+admin+'금 청구.');
     if (s.accounts) s.accounts.rent = rent;
     if (rent) this.log(`길드 회관 임대료 ${rent}금 청구. 의뢰를 완수하면 단골 후원으로 임대료가 줄어듭니다(최대 40금).`);
-    const total = wages + upkeep + back + rent;
+    const total = wages + upkeep + back + rent + admin;
     // COST 재검: 대장의 미룬 주급은 다른 몫을 모두 낼 수 있을 때만 낸다. 모자라면 그 몫부터 다시 미루고(capBackDefer), 그 몫 때문에
     // 스태프·외부 용병단·단원이 떠나지는 않는다 — 대장 몫이 없던 때의 정산 순서는 그대로
     const capBack = this.capBackPay();
@@ -2792,6 +2794,10 @@ const Game = {
   },
   // 다음 정산에 낼 돈 (주급 + 유지비 + 미룬 급료, (P1.5) + 스태프 주급 — s.staff 판만). 빚 문턱(weeklyWageTotal)은 그대로
   // 유지비는 그 정산에 실제로 낼 외부 용병단만 (COST: 그 전에 계약이 끝나는 용병단은 빼고 — paydayUpkeepTotal)
+  branchExpense(n=this.yearTurns?this.guildPosts().length-1:0){
+    // Annual local staff plus coordination between branch pairs.
+    return n>0?n*(15+18*(n-1)):0;
+  },
   guildRent(year = this.state.day) {
     if (!this.yearTurns) return 0;
     const support = Math.min(40, (this.state.stats?.completed || 0) * 5);
@@ -2799,7 +2805,7 @@ const Game = {
   },
   paydayTotal() { return this.memberPaydayTotal() + (this.state.staff ? this.staffWageTotal() : 0); },
   // 그중 단원 몫 (주급 + 유지비 + 미룬 급료). 유예 주간 안내는 이것과 견준다 — 스태프 주급만 모자라면 단원은 다 받고 스태프가 떠난다 (staffPayday)
-  memberPaydayTotal() { return this.weeklyWageTotal() + this.paydayUpkeepTotal() + this.backPayTotal() + this.guildRent(); },
+  memberPaydayTotal() { return this.weeklyWageTotal() + this.paydayUpkeepTotal() + this.backPayTotal() + this.guildRent() + this.branchExpense(); },
   // COST (C): 다음 정산이 지금 상태 그대로 열리면 실제로 빠질 금화 — weeklyPayday 의 순서를 그대로 따라 읽기만 한다 (상태·난수를 건드리지 않음).
   //   need: 청구액 (paydayTotal) · deduct: 실제 차감액 (모자라면 떠나는 스태프·외부 용병단·단원 몫과 미룬 대장 주급을 뺀 값, 빚이 되는 몫 포함) · after: 정산 뒤 금화.
   //   staffLeave · extLeave · mercLeave: 떠날 이름 (스태프 → 대기 중 외부 용병단 → 집에 있는 일반 단원 주급 높은 순), capOwed · defer: 다음 정산으로 미뤄질 대장 · 단원 (유예 주간).
@@ -2812,8 +2818,8 @@ const Game = {
     const wages = this.weeklyWageTotal(), back = this.backPayTotal();
     const dueCos = this.extCompanies().filter((c) => this.upkeepDue(c, payDay));
     const upkeep = dueCos.reduce((a, c) => a + c.upkeep, 0);
-    const rent = this.guildRent(payDay - 1), total = wages + upkeep + back + rent;
-    const f = { payDay, wages, upkeep, rent, back, staff: 0, need: total, deduct: 0, after: gold0, short: false,
+    const rent = this.guildRent(payDay - 1), admin=this.branchExpense(), total = wages + upkeep + back + rent + admin;
+    const f = { payDay, wages, upkeep, rent, admin, back, staff: 0, need: total, deduct: 0, after: gold0, short: false,
       staffLeave: [], extLeave: [], mercLeave: [], capOwed: [], defer: [], reBack: [], reBackSum: 0, capBack: this.capBackPay() };
     let gold = gold0, staffPaid = 0;
     if (s.staff) {   // staffPayday 와 같은 순서: 금화 − 단원 몫(대장의 미룬 주급 빼고)으로 주급 큰 스태프부터, 못 받으면 떠남

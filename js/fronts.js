@@ -339,6 +339,12 @@ Object.assign(Game,{
     return this.officeTeam(p).find(m=>m.id===id && m.status==='idle' &&
       (this.isCaptain(m)||this.isAide(m,this.company(m.companyId))));
   },
+  commandPolicy(m){
+    const {chance,skill,style}=this.tacticsOf(m);
+    const risk=style==='rush'?1:['guard','careful'].includes(style)?-1:0;
+    return {style,chance,skill,fatigue:65+risk*8,ratio:.72+risk*.09-chance*.001,
+      label:({rush:'적극',guard:'보호',careful:'신중',focus:'선별'})[style]||'균형'};
+  },
   delegateSeason(){
     const s=this.state;
     if(!this.yearTurns||!this.battleMode()||s.over)return;
@@ -348,9 +354,10 @@ Object.assign(Game,{
       if(!o?.commander||o.delegated===stamp||s.over)continue;
       const chief=this.postCommander(p,o.commander);
       if(!chief){o.dispatchNote='지휘관 부재 · 자동 수주 보류';continue;}
+      const policy=this.commandPolicy(chief);
       o.dispatchNote='출격 가능한 현지 즉시 의뢰 없음';
       const crew=this.ownCompanies().filter(t=>!t.missionId&&this.stationOf(t)===p)
-        .map(t=>({t,ms:this.availableMembers(t).filter(m=>m.fatigue<65)}))
+        .map(t=>({t,ms:this.availableMembers(t).filter(m=>m.fatigue<policy.fatigue)}))
         .filter(({t,ms})=>ms.length>=3&&ms.includes(this.leader(t)))
         .sort((a,b)=>b.ms.length-a.ms.length||this.leader(b.t).level-this.leader(a.t).level);
       const jobs=s.contracts.filter(c=>c.post===p&&c.expires>=s.day&&this.instantContract(c)&&
@@ -359,7 +366,11 @@ Object.assign(Game,{
         c.issuer==='locals' && !this.expeditionCost(c)).sort((a,b)=>b.reward-a.reward);
       for(const {t,ms} of crew){
         const level=ms.reduce((n,m)=>n+m.level,0)/ms.length;
-        const job=jobs.find(c=>c.size<=ms.length&&c.level<=Math.max(2,Math.floor(level*.65)));
+        const weight=policy.chance/100;
+        const ceiling=Math.max(2,Math.floor(level*policy.ratio));
+        const score=c=>c.reward/(1+weight*(c.level/ceiling)**2*(policy.style==='focus' ? .45 : 1));
+        const job=jobs.filter(c=>c.size<=ms.length&&c.level<=ceiling)
+          .sort((a,b)=>score(b)-score(a))[0];
         if(!job)continue;
         o.delegated=stamp;
         if(this.dispatch(job.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){
@@ -396,6 +407,42 @@ Object.assign(Game,{
       const delta=a===patron?(winner===a?15:5):[w.a,w.b].includes(a)?-10:Math.sign(this.houseBond(a,patron))*3;
       h.favor[a]=clamp(this.houseFavor(a)+delta,-100,100);
     }
+  },
+  arms(name){return this.state.armories?.[name]||{fund:0,troops:0,fort:0};},
+  armsYear(){
+    const s=this.state;
+    if(!this.yearTurns||!this.battleMode()||!CAPITALS.crown||s.over)return;
+    for(const [name,h] of Object.entries(this.peerage)){
+      const count=this.provincesOf('crown').filter(p=>this.crownHouse(p)===name).length;
+      if(!count)continue;
+      const a=(s.armories??={})[name]??={fund:0,troops:0,fort:0};
+      if(a.year===s.day)continue;
+      a.year=s.day;
+      const enemy=this.arms(h.rival);
+      const alert=this.houseBusy(name)||this.houseBond(name,h.rival) < -25;
+      a.fund=Math.min(600,a.fund+count*8+(alert?20:0));
+      const offensive=h.loyal>=65;
+      const key=a.fort<enemy.troops||a.fort===a.troops&&!offensive?'fort':'troops';
+      const next=a[key]>=5?(key==='fort'?'troops':'fort'):key;
+      const price=100+90*a[next];
+      if(a[next]<5&&a.fund>=price){a.fund-=price;a[next]++;}
+    }
+  },
+  peaceCost(){
+    const s=this.state,w=s.feud;
+    if(!this.feudValid(w)||s.missions.some(m=>m.contract.feudId===w.start)||s.contracts.some(c=>c.feudId===w.start))return 0;
+    return 220+Math.max(0,-this.houseBond(w.a,w.b))*4;
+  },
+  brokerFeud(start){
+    const s=this.state,w=s.feud,cost=this.peaceCost();
+    if(!cost||w.start!==start||s.gold<cost)return false;
+    s.gold-=cost;
+    this.finishFeud(null);
+    const h=s.court,pair=[w.a,w.b].sort().join('/');
+    h.bonds[pair]=Math.min(100,h.bonds[pair]+22);
+    for(const name of [w.a,w.b])h.favor[name]=Math.min(100,this.houseFavor(name)+6);
+    this.log('영지전 중재 · 양측 평판 +6 · −'+cost+'금');
+    this.saveManagement();return true;
   },
   musterHouses(){
     const s=this.state;
@@ -494,7 +541,7 @@ Object.assign(Game,{
     if(w){
       for(const line of w.lines){
         if(!this.invasionValid(line))continue;
-        const delta=12*line.wins-10*(line.slots-line.wins);
+        const delta=12*line.wins-(10+(w.escalation||0))*(line.slots-line.wins);
         const before=s.provinces[line.p].control;
         this.changeControl(line.p,delta,delta<0?w.key:null);
         line.result=this.owner(line.p)!==line.f?'함락':'장악도 '+before+' → '+s.provinces[line.p].control;
@@ -507,6 +554,8 @@ Object.assign(Game,{
     if(!s.calamity||s.over||s.oath)return;
     const k=s.calamity,rise=s.calamityDay;
     if((s.day-rise)%3!==0)return;
+    const wave=1+Math.floor((s.day-rise)/3);
+    const escalation=Math.min(5,wave-1);
     const breadth=s.wardedRise===rise?3:5;
     const lines=[],fronts=this.warsOf(k).filter(f=>FACTION_KEYS.includes(f)).map(f=>
       this.reachable(k,f).slice().sort((a,b)=>s.provinces[a].control-s.provinces[b].control));
@@ -519,7 +568,7 @@ Object.assign(Game,{
       }
     }
     if(!lines.length)return;
-    s.invasion={key:k,rise,year:s.day,lines};
+    s.invasion={key:k,rise,year:s.day,wave,escalation,lines};
     s.pendingReports.push({special:'notice',title:'재앙의 동시 침공',enemy:FACTIONS[k].leader,
       lines:lines.map(l=>[null,PROVINCES[l.p].name+' · 장악도 '+s.provinces[l.p].control+' · '+l.slots+'개 방위 구역']),
       foot:'올겨울까지 의뢰 탭의 대방위전에서 부대를 배치하세요. 비워 둔 구역은 장악도를 잃습니다.'});
@@ -533,7 +582,7 @@ Object.assign(Game,{
     const task=['길목 사수','피란민 보호','보급로 방어','후위 결전'][line.sent];
     const c=this.makeContract({type:'warDefense',issuer:line.f,target:w.key,province:p,days:2,size:5,reqSize:4,
       title:'대방위전 · '+PROVINCES[p].name+' · '+task});
-    c.invasion={year:w.year,rise:w.rise,slot:line.sent};c.expires=s.day;
+    c.invasion={year:w.year,rise:w.rise,slot:line.sent,escalation:w.escalation||0};c.expires=s.day;
     c.sealBounty=true;
     s.contracts.unshift(c);this.saveManagement();return c;
   },

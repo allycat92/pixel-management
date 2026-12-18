@@ -335,6 +335,12 @@ Object.assign(Game, {
         const us = [mon(lead, true)];
         const n = ldef.boss ? rInt(r, 3, 4) : Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);
         for (let j = 0; j < n; j++) us.push(mon(minion(), false));
+        const wave=c.invasion?.escalation||0;
+        if(wave>=2&&i===0){
+          const elites=pool.filter(name=>ENEMIES[name].big);
+          const elite=mon(elites.length?rPick(r,elites):lead,true);
+          if(us.length<GROUP_MAX)us.push(elite);else us[us.length-1]=elite;
+        }
         groups.push({ side: 1, kind: 'foe', name: ldef.boss ? lead : `${lead} 무리`, color: cal ? FACTIONS[cal].color : '#7a2430', units: us });
       }
       // 세계 2: 재앙이 쥔 명소의 원군 자리는 재앙의 괴물이 된다 (답 31). 적 부대가 꽉 찼으면 마지막 부대를 그 원군으로 바꾼다. 따로 난수열을 쓴다
@@ -354,7 +360,8 @@ Object.assign(Game, {
     } else {
       const f = c.target || c.issuer;
       for (let i = 0; i < groupsN; i++) {
-        const n = 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);   // 부대장 + 3~4
+        const n = c.feudId && c.mobilized!=null && i===0 ? GROUP_MIN+c.mobilized
+          : 1 + Math.min(GROUP_MAX - 1, rInt(r, GROUP_MIN, GROUP_MAX - 1) + extra);   // 부대장 + 3~4
         const base = rInt(r, 0, 99);
         const us = Array.from({ length: n }, (_, j) => {
           const lk = factionSoldierLook(f, base + j), rank = j === 0 ? 'leader' : 'minion';
@@ -399,6 +406,12 @@ Object.assign(Game, {
       g0.units[0] = this.tbHeroUnit(hero, sc, bm, false);
       g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
       g0.tbHero = 'foe';
+    }
+    if(c.garrison||c.invasion?.escalation){
+      const stage=c.garrison||c.invasion.escalation;
+      for(const g of groups.filter(g=>g.side===1))for(const u of g.units){
+        u.st={...u.st,hp:Math.round(u.st.hp*(1+stage*.04)),atk:+(u.st.atk*(1+stage*.025)).toFixed(1)};
+      }
     }
     if(c.ruin?.guardian) {
       for(const g of groups.filter(g=>g.side===1)) for(const u of g.units) {
