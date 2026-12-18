@@ -2192,6 +2192,9 @@ const UI = (() => {
           el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
         orders?small('출격 지시 · '+orders):null,
         t.relief?small(Game.reserveReportText(t.relief)):null,
+        t.afterGeneral==='pursue'?small('추격 전환 · '+(t.pursuitAimAt!=null
+          ?t.pursuitAimAt+'초 부상자 우선순위 첫 적용':'부상자 우선순위 적용 기회 없음')):null,
+        t.afterGeneral==='regroup'?small('전열 재정비 지시'):null,
         el('div',{class:'tactic-metrics'},metric('준 피해',t.dealt),metric('받은 피해',t.taken),
           metric('보호막 흡수',t.shield),metric('치유',t.healed)),
         t.shared?small('대신 받은 피해 · 방어 적용 전 '+amount(t.shared)):null,
@@ -2207,6 +2210,7 @@ const UI = (() => {
     const linked=b.spec?.groups?.some(g=>g.units.some(u=>u.raidRoles===2));
     return el('details',{class:'tactical-report',open:stages.length?'open':null},
       el('summary',{},'전투 분석 · 아군 '+teams.length+'부대'),
+      d.generalDownAt!=null?small('적 지휘관 전사 · '+d.generalDownAt+'초'):null,
       stages.length?el('div',{class:'stage-strip'},stages):null,
       stages.length?small('쓰러짐은 지원군 포함 · 부활 전 쓰러짐도 집계'):null,
       stages.length && typeof d.broken==='boolean'?small(d.broken?'부위 파괴 성공':'부위 파괴 미달',d.broken?'good':'muted'):null,

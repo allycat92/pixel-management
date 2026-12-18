@@ -2635,7 +2635,7 @@ const Battle = (() => {
     return sk.shot && u.tactics?.accept != null && live.some(e => e.side !== u.side && !e.g.routed &&
       !(e.stealthUntil > st.t) && dist(e,u) <= rangeOf(u,sk) + sizeOf(e) && !shotBlock(st,u,e,sk));
   }
-  function aimBonus(u, e, live, sk) {
+  function aimBonus(st, u, e, live, sk) {
     const style = orders(u);
     let bonus = 0;
     const plan=acceptedPlan(u);
@@ -2652,7 +2652,12 @@ const Battle = (() => {
       if(u.g.duty==='archers' && e.skills[0].shot && !e.healer)bonus+=145;
       if(u.g.envelop && isBack(e))bonus+=95;
       if(u.g.duty==='pin' && e.g.lane===1)bonus+=70;
-      if(u.g.duty==='pursue')bonus+=145*(1-ratio(e));
+      if(u.g.duty==='pursue'){
+        const weight=145*(1-ratio(e));
+        bonus+=weight;
+        // A scoring bonus is not proof that the target changed or an attack landed.
+        if(weight>0 && u.g.audit && e.alive && !e.fled)u.g.audit.pursuitAimAt??=+st.t.toFixed(2);
+      }
     }
     if(plan==='protect' && e.target===u.g.captain) bonus+=115;
     if(plan==='flank' && isBack(e)) bonus+=65;
@@ -2746,7 +2751,7 @@ const Battle = (() => {
         }
       } else if (tacticalAim(u) && sk !== u.skills[0]) {
         if (u.pv?.prefer) score += preferBonus(st, u, e, live);
-        score -= fieldAim(st,u,e) + aimBonus(u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
+        score -= fieldAim(st,u,e) + aimBonus(st, u, e, live, sk) + (u.alert && e === u.target ? 24 : 0);
       }
       if (u.raidRoles && sk===u.skills[0]) score-=raidPriority(st,e);
       if (score < bd) { bd = score; best = e; }
@@ -2932,10 +2937,12 @@ const Battle = (() => {
   function warEvent(st,event){
     if(!st.war || st[event])return;
     st[event]=true;
+    if(event==='decapitate')st.generalDownAt=+st.t.toFixed(2);
     for(const g of st.planned){
       const action=g.plan[event];
       if(!action || g.routed)continue;
       g.duty=action;
+      if(event==='decapitate' && g.audit)g.audit.afterGeneral=action;
       for(const u of g.units){
         u.retarget=0;
         if(action==='regroup')delete u.entryY;
@@ -3381,7 +3388,7 @@ const Battle = (() => {
               - (entry ? advanceAim(u,e,entry,basic) : 0)
               - (cover && dist(e,cover)<=24 && dist(e,u)<=rangeOf(u,basic)+sizeOf(e) &&
                  !shotBlock(st,u,e,basic) ? (e.target===cover?80:45) : 0)
-              - (tacticalAim(u) ? aimBonus(u, e, live, basic) + fieldAim(st,u,e) : 0);
+              - (tacticalAim(u) ? aimBonus(st, u, e, live, basic) + fieldAim(st,u,e) : 0);
             if (e === cur) cd = d;
             if (d < bd) { bd = d; best = e; }
           }
@@ -3699,7 +3706,7 @@ const Battle = (() => {
     });
     const phases=(st.sectors||[]).map((p,i,a)=>({...p,
       seconds:+((a[i+1]?.at??st.endT)-p.at).toFixed(2),at:+p.at.toFixed(2)}));
-    return {teams,phases,broken:!!st.broken,links:st.links||0,counters:st.counters||0,
+    return {teams,phases,...(st.war?{generalDownAt:st.generalDownAt??null}:{}),broken:!!st.broken,links:st.links||0,counters:st.counters||0,
       returned:showNum(st.returned||0),firstLink:st.firstLink};
   }
   function record(st) {

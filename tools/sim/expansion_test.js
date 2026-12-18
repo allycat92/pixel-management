@@ -40,6 +40,27 @@ function start(seed=1){
   assert.ok(!sim.reserves[0].waiting);
   assert.equal(sim.reserves[0].duty,'pursue');
   assert.equal(sim.reserves[0].audit.relief.reason,'general');
+  const audit=sim.reserves[0].audit;
+  assert.equal(audit.afterGeneral,'pursue');
+  assert.ok(sim.generalDownAt<=audit.relief.at);
+  for(const u of sim.units){
+    if(u.side===1 && u.alive)u.hp*=.8;
+    if(u.g===sim.reserves[0] && u.tactics){
+      u.tactics.chance=100;u.tactics.accept=100;u.retarget=0;u.thoughtAt=-1;
+    }
+  }
+  for(let i=0;i<100 && audit.pursuitAimAt==null && !sim.over;i++)B.step(sim);
+  assert.ok(audit.pursuitAimAt>=audit.relief.at);
+  // A commander can fall even if no unit was told to react.
+  const passive=B.begin(G.muster(c,[party]));
+  const enemy=passive.fronts[1][1].chief;
+  enemy.hp=1;enemy.shield=0;
+  const attacker=passive.units.find(u=>!u.side&&!u.engine&&!u.healer);
+  Object.assign(attacker,{x:enemy.x-4,y:enemy.y,target:enemy,atk:100000});
+  for(let i=0;i<150&&!passive.decapitate;i++)B.step(passive);
+  assert.ok(passive.generalDownAt>0);
+  assert.ok(!passive.frontLog.some(e=>e.text.includes('적 장군 전사')));
+  assert.ok(!passive.groups.some(g=>g.audit?.afterGeneral));
   const damage=B.begin(reserve);
   damage.reserves[0].units[0].hp--;
   B.step(damage);

@@ -72,6 +72,16 @@ const war=[...tactics(sieges,r=>r.stage===4?'fort':'capital',40,10),...tactics(s
 assert.equal(war.length,44);
 csv('raids',boss);
 csv('wars',war);
+if(sieges.every(r=>Object.hasOwn(r,'generalDownAt'))){
+ csv('pursuit',sieges.map(r=>{
+  assert.ok(r.aimTeams<=r.pursuitTeams);
+  if(r.pursuitTeams)assert.ok(r.generalDownAt!=null);
+  if(r.aimTeams)assert.ok(r.firstAim>=r.generalDownAt && r.firstAim<=r.seconds+.01);
+  return {seed:r.i,stage:r.stage,province:r.province,order:r.label,won:r.won,seconds:r.seconds,
+   generalDownAt:r.generalDownAt,reserveAt:r.relief?.at,reserveReason:r.relief?.reason,
+   pursuitTeams:r.pursuitTeams,aimTeams:r.aimTeams,firstAim:r.firstAim};
+ }));
+}
 // Historical logs only say that a reserve entered, not why. Never infer the cause from a later event.
 const reserveTrials=sieges.filter(r=>r.label==='gate'||r.label==='general');
 if(reserveTrials.some(r=>r.relief)){

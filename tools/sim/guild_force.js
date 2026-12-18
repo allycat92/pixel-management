@@ -254,14 +254,20 @@ function expandedSiege(G,B,prepared,rush,party,stage,lv,province){
    u.runes={guard:1.5};
   }
   const rec=B.run(spec),log=rec.frontLog;
+  const {generalDownAt}=rec.debrief;
+  const pursuit=rec.debrief.teams.filter(t=>t.afterGeneral==='pursue');
+  const applied=pursuit.filter(t=>t.pursuitAimAt!=null);
+  assert.ok(applied.every(t=>generalDownAt!=null && t.pursuitAimAt>=generalDownAt));
   const relief=rec.debrief.teams.find(t=>t.kind==='own' && t.lane==='reserve')?.relief;
   if(label==='gate'||label==='general'){
    assert.equal(relief?.mode,label);
    assert.equal(relief.at,log.find(e=>e.text.includes('예비대 투입'))?.t);
   }
   rows.push({stage,province,lv,label,won:+(rec.winner===0),seconds:rec.t,
-   ...(relief?{relief,signalAt:log.find(e=>e.text.includes(label==='gate'?'성벽 돌파':'적 장군 전사'))?.t}:{}),
-   breach:+log.some(e=>e.text.includes('성벽 돌파')),general:+log.some(e=>e.text.includes('적 장군 전사')),
+   generalDownAt,pursuitTeams:pursuit.length,aimTeams:applied.length,
+   firstAim:applied.length?Math.min(...applied.map(t=>t.pursuitAimAt)):null,
+   ...(relief?{relief,signalAt:label==='gate'?log.find(e=>e.text.includes('성벽 돌파'))?.t:generalDownAt}:{}),
+   breach:+log.some(e=>e.text.includes('성벽 돌파')),general:+(generalDownAt!=null),
    reserve:+log.some(e=>e.text.includes('예비대 투입')),rival:+spec.groups.some(g=>g.rivalGuild)});
  }
  return rows;
