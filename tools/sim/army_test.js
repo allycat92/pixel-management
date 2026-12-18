@@ -16,6 +16,54 @@ function start(seed=1){
  const assault=ops=>G.siegeCard(recon.operation.base,'assault',['recon',...ops],['recon',...ops]);
  return {G,s,B,ctx,party,small,recon,big,assault};
 }
+// A linked counter requires contact in the center and a responding wing.
+{
+ const {G,B,party,s}=start(41);
+ s.rep=4000;s.gateRank=6;
+ assert.ok(G.postMonsterRaid('ancient'));
+ const card={...s.contracts[0],enemy:'황금갑충 케프라'};
+ const data=G.muster(card,[{...party[0],deployment:'center',directive:'rotate'}]);
+ const center=data.groups.find(g=>g.kind==='own');
+ const boss=data.groups.find(g=>g.side).units[0];
+ assert.equal(boss.raidRoles,2);
+ for(const deployment of ['left','right']){
+  const wing=JSON.parse(JSON.stringify(center));
+  wing.companyId+=data.groups.length;
+  wing.deployment=deployment;
+  for(const u of wing.units)u.tactics.directive='screen';
+  wing.plan={rage:'scatter',frenzy:'screen'};
+  data.groups.push(wing);
+ }
+ function hit(mode){
+  const spec=JSON.parse(JSON.stringify(data));
+  if(mode==='old')spec.groups.find(g=>g.side).units[0].raidRoles=1;
+  const st=B.begin({...spec,ground:null}),b=st.raidBoss;
+  b.x=235;b.y=125;
+  for(const u of st.units){
+   u.skills.forEach(k=>k.left=10);
+   if(u.side)continue;
+   u.hp=u.maxHp=100000;
+   u.x=216;u.y=125;
+   if(u.g.kind!=='own'){u.stunUntil=5;continue;}
+   Object.assign(u.tactics,{chance:100,accept:100});
+   if(mode==='far'&&u.g.lane===1)u.x=40;
+   if(mode==='one'&&u.g.lane===0)u.stunUntil=5;
+   if(mode==='wrong'&&u.g.lane!==1)u.tactics.directive='scatter';
+  }
+  b.skills[1].left=0;
+  B.step(st);
+  return st;
+ }
+ const both=hit('both'),one=hit('one');
+ assert.equal(both.raidCover,5);
+ assert.equal(one.raidCover,4);
+ assert.equal(both.fx.filter(f=>f.text==='연계 반격').length,1);
+ assert.ok(both.raidBoss.taken>one.raidBoss.taken && one.raidBoss.taken>0);
+ for(const mode of ['old','wrong','far']){
+  const st=hit(mode);
+  assert.ok(!st.raidCover && !st.raidBoss.taken,mode);
+ }
+}
 // Ground spells lock a point across walls. They never track the initial victim.
 {
  const {B,ctx}=start(82);
@@ -512,6 +560,7 @@ for(const key of ['ancient','calamity']){
   assert.ok(pattern.lands.includes(spec.ground.region));
   const state=B.begin({...spec,ground:null}),boss=state.raidBoss;
   const sk=boss.skills[1];
+  assert.equal(boss.raidRoles,pattern.tier && enemy!=='심연아귀 루멘'?2:1);
   names.add(sk.name);
   if(pattern.tier){
    const phases=G.raidPhases[enemy];

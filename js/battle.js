@@ -2039,6 +2039,10 @@ const Battle = (() => {
     const base = A * sk.dmg * mul * (0.85 + st.r() * 0.3) * (crit ? 1.7 : 1);
     const victims = sk.aoe ? st.units.filter((e) => e.alive && !e.fled && e.side !== u.side && dist(e, center) <= sk.aoe + sizeOf(e)) : [t];
     if (!point && !victims.includes(t)) victims.push(t);
+    // The wing strikes once per boss special, never once per victim. A shot
+    // from an earlier phase cannot trigger a counter against the new skill.
+    const wings=u===st.raidBoss && st.raidCover && sk===u.skills[1] &&
+      holdingCenter(st,st.raidPin) ? st.raidCover : 0;
     let dealt = 0, interceptor = null, dodger = null;
     victims.forEach((e) => {
       if ((point || e !== t) && barrier(st,center,e)) return;
@@ -2071,6 +2075,10 @@ const Battle = (() => {
         }
         if(u.raidRoles){
           if(holdingCenter(st,e)) d*=0.90;
+          if(st.raidCover && holdingCenter(st,st.raidPin)){
+            if(e.g===st.raidPin.g) d*=st.raidCover===5?0.72:0.85;
+            else if(linkedWing(st,e)) d*=basic?0.85:0.60;
+          }
           if(!basic && e!==t && raidWing(e) && e.evasiveUntil>st.t && e.stunUntil<=st.t &&
               dist(e,t)>sk.aoe*0.55) d*=0.72;
         }
@@ -2107,6 +2115,7 @@ const Battle = (() => {
         const flank=acceptedPlan(u)==='flank';
         if(flank || abs(u.y-e.y)>=10) d*=flank?1.22:1.10;
         if(e.exposedUntil>st.t) d*=1.35;
+        if(linkedWing(st,u)) d*=1.55;
       }
       dealt += damage(st, e, d, crit && e === t, u);
       if (sk === u.skills[1]) u.spHits = (u.spHits || 0) + 1;   // 궁극기 「(자기 특기)가 적 n명을 맞히면」 (특기를 쓸 때마다 0 부터)
@@ -2133,6 +2142,17 @@ const Battle = (() => {
     } else if (sk.drain && u.alive) {
       u.hp = min(u.maxHp, u.hp + dealt * sk.drain);
       if (dealt > 0) st.fx.push({ kind: 'drain', x: t.x, y: t.y, tx: u.x, ty: u.y, t: 0 });
+    }
+    if(wings && u.alive && holdingCenter(st,st.raidPin)){
+      const responders=st.groups.filter(g=>g.captain?.alive && !g.captain.fled &&
+        g.captain.stunUntil<=st.t && linkedWing(st,g.captain));
+      if(responders.length){
+        const lead=responders[0];
+        // Cap reflected force so high-HP endurance bosses retain their advantage.
+        const force=min(u.maxHp*0.06,u.atk*12);
+        damage(st,u,force*(responders.length>1?1:0.6),false,lead.captain,NO_GUARD);
+        st.fx.push({kind:'label',tacticId:lead.id,x:u.x,y:u.y-24,text:'연계 반격',t:0,side:u.side});
+      }
     }
     if (sk.selfBuff) addBuff(st, u, sk.selfBuff);
     const v = u.pv;
@@ -2377,6 +2397,26 @@ const Battle = (() => {
   }
   // 공격대 명령은 대장 판단과 단원의 수용 판정을 통과할 때 시작한다.
   // 출격 당시 역할 규칙만 적용한다. 예비대는 실제 합류한 전선을 따른다.
+  // Only a frontliner in contact can pin the boss. Each wing follows its own
+  // captain; support units and a routed or stunned captain cannot coordinate.
+  function raidCoordination(st,live) {
+    const boss=st.raidBoss;
+    st.raidPin=live.find(u=>holdingCenter(st,u) && acceptedPlan(u)==='rotate' &&
+      dist(u,boss)<=36 && !barrier(st,u,boss));
+    st.raidCover=0;
+    if(!st.raidPin) return;
+    const sk=boss.skills[1];
+    const response=sk.evade || sk.aim==='cluster' ? 'scatter' : 'screen';
+    for(const u of live){
+      if(!u.captain || !raidWing(u) || u.stunUntil>st.t || acceptedPlan(u)!==response) continue;
+      if(dist(u,boss)>100 || barrier(st,u,boss)) continue;
+      st.raidCover|=1<<u.g.lane;
+    }
+  }
+  function linkedWing(st,u) {
+    return st.raidCover && raidWing(u) && (st.raidCover & (1<<u.g.lane)) &&
+      holdingCenter(st,st.raidPin) && u.g.captain?.stunUntil<=st.t && acceptedPlan(u);
+  }
   function raidWing(u) {
     return u.g.kind==='own' && (u.g.lane===0 || u.g.lane===2) && !u.g.waiting && !u.g.routed;
   }
@@ -3087,6 +3127,7 @@ const Battle = (() => {
     }
     if(st.raidBoss?.raidRoles) st.raidAnchor=live.find(u=>holdingCenter(st,u) &&
       dist(u,st.raidBoss)<=36 && !barrier(st,u,st.raidBoss));
+    if(st.raidBoss?.raidRoles===2) raidCoordination(st,live);
     if (st.field) directField(st, live);
     for (const u of live) {
       u.flash = max(0, u.flash - DT); u.lunge = max(0, u.lunge - DT);
@@ -5717,7 +5758,7 @@ const Battle = (() => {
           const waiting=st.reserves.filter(g=>g.waiting && !g.routed).length;
           if (waiting) lines.push('예비 '+waiting+'대');
           frontBar.textContent=st.raidBoss
-            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+(st.raidBoss.raidPhases?' · '+st.raidBoss.skills[1].name:'')+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
+            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+(st.raidBoss.raidPhases?' · '+st.raidBoss.skills[1].name:'')+(st.raidCover?' · '+(st.raidCover===5?'양익':st.raidCover===1?'좌익':'우익')+' 연계':'')+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
             : '아군 / 적군　'+lines.join('　');
           frontBar.title=(st.raidBoss?'몬스터 체력과 상태 / 아군':'아군 / 적군')+' · 금색 별은 전선 지휘관, !는 지휘 공백';
         }
