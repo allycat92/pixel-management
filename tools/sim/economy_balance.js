@@ -135,11 +135,17 @@ function play(seed,mode,years,budget='base',diplomacy){
  let immediateGold=0,termGold=0,termWins=0,termReturns=0,fees=0;
  let payroll=0,reward=0,turns=0,readyYears=0;
  const snapshots=[];
+ // Preserve historical comparisons with --legacy-manager. No change to player dispatch.
+ const adaptive=expandedRules && !workerData.legacyManager && !workerData.retry;
+ const failedSeals=new Set();
  function reports(){
   while(s.pendingReports.length){
    const r=s.pendingReports.shift();
    if(r.quest){
     const c=r.quest;
+    if(adaptive && c.scourge && !['great','success'].includes(r.outcome)){
+     for(const g of r.battle?.spec.groups||[])if(g.kind==='own')failedSeals.add(c.scourge+'/'+g.companyId);
+    }
     trial?.report(r);
     if(audit&&r.battle){
      const b=r.battle,sp=b.spec;
@@ -153,7 +159,7 @@ function play(seed,mode,years,budget='base',diplomacy){
       c.cat==='conflict'?'war':c.scourge?'scourge':c.boss?'regionalBoss':c.cat==='monster'?(c.level>=5?'elite':'small'):c.cat;
      fights.push([s.day,kind,c.type,b.t,Number(b.winner===0),b.end,b.frontLog?.find(e=>e.text.includes('성벽 돌파'))?.t||0,r.gold,
       {instant:G.instantContract(c),reward:c.reward,title:c.title,level:c.level,outcome:r.outcome,
-       source:c.follow?.source||c.scourge||c.boss||c.raidTier||(c.guildBoard?'board':c.pioneer?'pioneer':null)}]);
+       company:c.scourge?sp.groups.find(g=>g.kind==='own')?.companyId:undefined,source:c.follow?.source||c.scourge||c.boss||c.raidTier||(c.guildBoard?'board':c.pioneer?'pioneer':null)}]);
     }
     if(high && (c.operation||c.ruin||c.raidSize)){
      const kind=c.ruin?'vault'+c.ruin.step:c.raidSize?String(c.raidTier||c.raidSize):c.operation.stage+G.armySite(c.province).tier;
@@ -180,6 +186,7 @@ function play(seed,mode,years,budget='base',diplomacy){
   if(!low&&(s.gold<G.paydayTotal()||G.backPayTotal()))low=year;
  }
  for(let year=1;year<=years&&!s.over;year++){
+  failedSeals.clear();
   reports();
   const co=G.ownCompanies()[0];
   const opening=s.gold;
@@ -392,10 +399,10 @@ function play(seed,mode,years,budget='base',diplomacy){
     const ms=G.availableMembers(team).filter(m=>m.fatigue<80);
     if(!ms.includes(G.leader(team)))continue;
     const mean=ms.reduce((v,m)=>v+m.level,0)/ms.length;
-    // Sensitivity test: relax only the manager's filter after a full idle year.
-    const idle=workerData?.retry && snapshots.at(-1)?.jobs===(snapshots.at(-2)?.jobs??0);
+    // Allow three stars only after completing a full year without a job.
+    const idle=(adaptive || workerData?.retry) && year>1 && snapshots.at(-1)?.jobs===(snapshots.at(-2)?.jobs??0);
     const maxLevel=safe?Math.max(idle?3:2,Math.ceil(mean*.65)):Math.max(2,Math.ceil(mean)+1);
-    const targets=s.contracts.filter(c=>!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
+    const targets=s.contracts.filter(c=>!failedSeals.has(c.scourge+'/'+team.id)&&!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
       (trial?.difficult(c)||c.size<=ms.length&&c.level<=maxLevel)&&(any||!!G.instantContract(c)!==longJob))
       .sort((a,b)=>safe&&(year<12||s.gold<1000||ms.length<4)?
        Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level||b.reward-a.reward:
@@ -501,13 +508,14 @@ if(!isMainThread && workerData.compare){
  const offset=Number(process.argv.find(arg=>arg.startsWith('--offset='))?.slice(9)??0);
  assert(Number.isSafeInteger(offset)&&offset>=0);
  const configs={'--invest':['home','branches'],'--retry':['home','branches'],'--expansion':['home','branches'],'--audit':['home','branches'],'--uphill':['uphill'],'--solo':['solo'],'--risk':['risk'],'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
- const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset='));
+ const legacyManager=process.argv.includes('--legacy-manager');
+ const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset=') && arg!=='--legacy-manager');
  assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
  const budgets=configs[flags[0]]||['base','reserve','all'];
  const queue=[];
  for(let i=offset+1;i<=n+offset;i++)for(const mode of process.argv[6].split(',')){
   assert(focus.includes(mode));
-  for(const budget of budgets)queue.push({compare:true,i,mode,years,...(['--audit','--expansion','--retry','--invest'].includes(flags[0])?{invest:flags[0]==='--invest',retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
+  for(const budget of budgets)queue.push({compare:true,i,mode,years,legacyManager,...(['--audit','--expansion','--retry','--invest'].includes(flags[0])?{invest:flags[0]==='--invest',retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
  }
  function next(){
   if(!queue.length)return;
