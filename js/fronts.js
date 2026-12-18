@@ -21,6 +21,37 @@ Object.assign(Game,{
     }
     return w.front;
   },
+  // Prices and access are derived from live fronts. A treaty reopens that route immediately.
+  warMarket(p=homeProvince()){
+    const s=this.state,out={inflation:0,route:100,detour:false};
+    if(!this.yearTurns || !s.ledger?.chronicle || !s.provinces[p])return out;
+    const f=this.owner(p);
+    let local=0,world=0;
+    for(const w of s.wars){
+      const years=s.day-w.start+1;
+      if(years<4 || !this.regularFront(w))continue;
+      world+=Math.min(3,years-3);
+      if(f!==w.a && f!==w.b)continue;
+      const supply=w.front?.[f].supply??100;
+      const border=this.frontOf(f,f===w.a?w.b:w.a);
+      const exposed=border.includes(p);
+      const closed=border.length && (supply<=40 || years>=8);
+      if(closed)out.route=Math.min(out.route,exposed?0:50);
+      local=Math.max(local,Math.min(14,2*(years-3))+(supply<=40?5:0));
+    }
+    if(out.route<100 && this.district(p).detourUntil>=s.day){
+      out.detour=true;out.route=100;
+    }
+    out.inflation=Math.min(30,Math.min(8,world)+local+(out.route<100?5:0));
+    return out;
+  },
+  marketPrice(base,p){
+    return base+Math.round(base*this.warMarket(p).inflation/100);
+  },
+  postTrade(p,base){
+    const market=this.warMarket(p);
+    return Math.floor(base*market.route/100);
+  },
   frontPressure(w,att){
     const x=this.warFront(w);
     if(!x)return 1;
@@ -79,7 +110,7 @@ Object.assign(Game,{
     const s=this.state,f=this.owner(p),a=this.district(p);
     if(!a.peace || !Object.values(s.ledger.treaties||{}).some(t=>t.until>=s.day &&
       (t.a===f || t.b===f) && !this.atWar(t.a,t.b)))return 0;
-    return 20+5*a.trade;
+    return this.postTrade(p,20+5*a.trade);
   },
   peaceOrders(w){
     const s=this.state,sites=[w.a,w.b].flatMap(f=>this.provincesOf(f)).filter(p=>this.provinceOpen(p));

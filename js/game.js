@@ -2276,12 +2276,13 @@ const Game = {
   },
   commissionItem(base) {
     const s=this.state;
-    if(!this.yearTurns || s.over || s.facilities.forge<5 || !Object.hasOwn(ITEM_BASES,base) || s.gold<2000) return false;
+    const cost=this.commissionPrice();
+    if(!this.yearTurns || s.over || s.facilities.forge<5 || !Object.hasOwn(ITEM_BASES,base) || s.gold<cost) return false;
     const item=this.makeItem(base,5);
     s.inventory.push(item);
-    s.gold-=2000;
-    if(s.accounts) s.accounts.development=(s.accounts.development||0)+2000;
-    this.log(item.name+' 주문 제작 · 창고 입고 · −2000금');
+    s.gold-=cost;
+    if(s.accounts) s.accounts.development=(s.accounts.development||0)+cost;
+    this.log(item.name+' 주문 제작 · 창고 입고 · −'+cost+'금');
     this.saveManagement();
     return item;
   },
@@ -2305,7 +2306,10 @@ const Game = {
   shopMaxTier() {
     return clamp(1 + Math.floor(this.rankIndex() * 0.6) + (this.state.facilities.forge >= this.facT().forge.tierAt ? 1 : 0), 1, 5);
   },
-  shopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * this.facT().forge.cut - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
+  herbPrice() { return this.marketPrice(HERB_PRICE); },
+  commissionPrice() { return this.marketPrice(2000); },
+  shopPrice(item) { return this.marketPrice(this.baseShopPrice(item)); },
+  baseShopPrice(item) { return Math.round(item.price * (1 - this.state.facilities.forge * this.facT().forge.cut - (this.perk('cities') ? 0.15 : 0) - this.lmShopCut())); },   // 명소: 의회 회관을 다른 세력이 쥐면 그 주인 우호 45+ 로
   sellPrice(item) { return Math.round(item.price * 0.4 * (this.perk('corsairs') ? 1.2 : 1) * this.lmSellMul()); }, // 붉은 돛 형제단 신뢰: 판매가 +20%, 명소 (밀수꾼 부두) +15%
 
   refreshShop() {
@@ -2399,8 +2403,8 @@ const Game = {
 
   buyHerb() {
     const s = this.state;
-    if (s.gold < HERB_PRICE) return this.toast('금화가 부족합니다.');
-    s.gold -= HERB_PRICE; s.herbs++;
+    if (s.gold < this.herbPrice()) return this.toast('금화가 부족합니다.');
+    s.gold -= this.herbPrice(); s.herbs++;
     this.saveManagement();
   },
 

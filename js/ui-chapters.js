@@ -235,8 +235,10 @@ const GuildChapters = (() => {
       pick('work','3명 파견 · 피로 +20',false));
   }
   function region(p){
-    const a=Game.district(p);
-    return txt('파손 '+a.damage+' · 피란 '+a.refugees+' · 교역 '+a.trade+' · 평화 '+a.peace+'년',a.damage>=3?'bad':'muted');
+    const a=Game.district(p),market=Game.warMarket(p);
+    const route=market.detour?'우회로 이용 · '+a.detourUntil+'년까지':market.route===0?'교역로 단절':market.route===50?'교역 수입 절반':'교역로 정상';
+    return txt('파손 '+a.damage+' · 피란 '+a.refugees+' · 교역 '+a.trade+' · 평화 '+a.peace+'년 · '+route+
+      (market.inflation?' · 물가 +'+market.inflation+'%':''),market.route<100||a.damage>=3?'bad':'muted');
   }
   function chronicle(root,tab,s,h){
     if(!h)return;
@@ -301,6 +303,7 @@ const GuildChapters = (() => {
       ...Object.values(s.ledger.treaties||{}).filter(t=>t.until>=s.day).map(t=>
         txt(FACTIONS[t.a].name+' ↔ '+FACTIONS[t.b].name+' · '+t.until+'년까지 불가침','good')),
       txt('전쟁별로 매년 한쪽의 요청을 의뢰판에 올릴 수 있습니다. 목표 일치 시 공헌 +2, 전황 +4. 보급 40 이하부터 전선이 황폐해집니다. 양국 공헌은 종전 때 상계해 차이 1점당 12~32금, 최대 480금을 받습니다.'),
+      txt('전쟁 4년 차부터 물가가 오릅니다. 보급 40 이하 또는 8년 차부터 접경 교역은 끊기고 내륙 수입은 절반이 됩니다. 현지 호위 의뢰에 성공하면 이듬해까지 우회로를 이용합니다.'),
       txt('직접 중재하면 양국이 각각 기본 180금에 국경 최대 파손 1단계당 30금을 더 지급합니다. 개방된 영지가 있으면 복구·교역 의뢰 2건을 우선 배정합니다.'),
       txt('불가침 기간에는 양국의 평온한 지부마다 매년 20금에 교역 단계당 5금을 더 받습니다. 같은 지부에서 여러 조약의 보너스가 겹치지는 않습니다.'),
       grid(wars.map(w=>{
@@ -309,11 +312,14 @@ const GuildChapters = (() => {
           txt('우세 '+(w.score?FACTIONS[w.score>0?w.a:w.b].short+' '+Math.round(Math.abs(w.score)):'없음')+' · 피로 '+Math.floor(w.weariness)),
           ...[w.a,w.b].map(f=>{
             const a=x[f],order=Game.frontOrder(w,f);
+            const border=Game.frontOf(f,f===w.a?w.b:w.a);
+            const cut=border.filter(p=>Game.warMarket(p).route===0);
             const mercs=b.teams.filter(t=>t.patron===f && t.term>=s.day).map(t=>t.name);
             return el('div',{class:'chapter-row'},
               el('strong',{text:FACTIONS[f].name+' · '+a.goal}),
               txt(a.goal==='국경 사수'?'방어·수성':a.goal==='영토 확장'?'습격·공성':'공작·구출'),
               txt('보급 '+a.supply+' · 공헌 '+a.merit+(mercs.length?' · '+mercs.join(', '):''),a.supply<=40?'warn':'muted'),
+              cut.length?txt('교역 단절 · '+cut.map(p=>PROVINCES[p].name).join(', '),'warn'):null,
               order?txt(PROVINCES[order.province].name+' · '+order.effect):null,
               order?btn(order.label+' 게시',false,()=>Game.postFront(x.id,f)):null);
           }),

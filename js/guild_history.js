@@ -192,12 +192,15 @@ Object.assign(Game,{
         if(a.refugees) a.refugees--;
       }
       if(posts.includes(p)){
-        if(a.trade && !a.damage)s.gold+=a.trade*3;
-        const income=this.peaceIncome(p);
-        if(income){
-          s.gold+=income;
-          this.rememberGuild('영지',PROVINCES[p].name+' 평화 교역 +'+income+'금');
+        const market=this.warMarket(p);
+        if((a.route??100)!==market.route){
+          a.route=market.route;
+          this.rememberGuild('영지',PROVINCES[p].name+' 교역로 '+(a.route===0?'단절':a.route===50?'제한 · 수입 절반':'재개'));
         }
+        const regular=this.postTrade(p,a.damage?0:a.trade*3);
+        const income=this.peaceIncome(p);
+        s.gold+=regular+income;
+        if(income)this.rememberGuild('영지',PROVINCES[p].name+' 평화 교역 +'+income+'금');
       }
     }
     const p=Object.keys(h.districts).filter(p=>this.provinceOpen(p) && this.district(p).damage>=3 &&
@@ -219,6 +222,11 @@ Object.assign(Game,{
     if(c.war && (!c.operation || c.operation.stage==='assault')){
       const a=h.districts[c.province]??=this.district(c.province);
       a.raided=s.day+1;a.peace=0;
+    }
+    if(won && c.type==='escort' && this.warMarket(c.province).route<100){
+      const a=h.districts[c.province]??=this.district(c.province);
+      a.detourUntil=s.day+1;
+      report.notes.push('우회 교역로 확보 · '+a.detourUntil+'년까지 교역 정상화');
     }
     if(won && c.peaceOrder==='trade'){
       const a=h.districts[c.province]??=this.district(c.province);

@@ -16,11 +16,11 @@ for(const {fight,mediate} of pairs){
  assert.equal(mediate.mediations,mediate.eligible);
  for(const row of [fight,mediate]){
   row.direct=row.warGold+row.payout-row.warFees;
-  for(const k of ['peaceFees','postIncome','peaceGold','peaceJobs'])row[k]??=0;
+  for(const k of ['inflationCost','tradeLoss','restrictedYears','priceTotal','peaceFees','postIncome','peaceGold','peaceJobs'])row[k]??=0;
  }
 }
 const metrics=['year','net','reward','payroll','spent','jobs','battles','wins','warGold','warFees',
- 'payout','direct','peaceFees','postIncome','peaceGold','peaceJobs','mediations','brokerPay','deaths','fallen','roster','away'];
+ 'payout','direct','inflationCost','tradeLoss','restrictedYears','priceTotal','peaceFees','postIncome','peaceGold','peaceJobs','mediations','brokerPay','deaths','fallen','roster','away'];
 if(args.includes('--csv')){
  console.log(['scenario','seed','starter','policy','firstYear',...metrics,'over','arrearsYear','negativeYear','ending'].join(','));
  for(const p of pairs)for(const key of ['fight','mediate']){

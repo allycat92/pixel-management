@@ -241,7 +241,8 @@ Object.assign(Game, {
     if(this.yearTurns && s.ledger?.chronicle && issuer==='locals' && !opts.noDeadline && this.rivalEligible(c)){
       const a=this.district(p);
       const rivals=s.rivalry.teams.filter(t=>t.offices?.includes(p) && t.specialty===c.type && !(t.pact>=s.day));
-      const rate=a.trade*2-a.damage*2-Math.min(10,rivals.length*5);
+      const route=this.warMarket(p).route;
+      const rate=Math.floor(a.trade*2*route/100)-a.damage*2-Math.min(10,rivals.length*5);
       if(rate){
         c.tradeRate=rate;c.reward=Math.round(c.reward*(1+rate/100));
         if(rivals.length)c.competition=rivals[0].name;
@@ -1056,6 +1057,10 @@ Object.assign(Game, {
       ? Math.max(1,Math.round(c.reward*0.2)) : 0;
   },
   expeditionCost(c) {
+    const base=this.baseExpeditionCost(c);
+    return base?this.marketPrice(base,c.province):0;
+  },
+  baseExpeditionCost(c) {
     if(!this.yearTurns || !this.battleMode()) return 0;
     if(c.raidSize) return ({ancient:180,calamity:300})[c.raidTier] || 0;
     const site=this.armyProfile(c);

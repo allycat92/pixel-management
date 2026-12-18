@@ -545,6 +545,9 @@
     const o=Game.rivalOffer(c), rows=[];
     const salvage=Game.salvageOffer(c);
     if(salvage)rows.push('승리 시 '+salvage.tier+'등급 무기·방어구 회수 확률 최대 '+Math.round(salvage.chance*100)+'% · 일반 전리품 우선');
+    const market=Game.warMarket(c.province);
+    if(c.type==='escort' && market.route<100)rows.push('호위 성공 시 이 지역은 이듬해까지 우회로로 교역 정상화');
+    if(market.inflation && Game.expeditionCost(c))rows.push('현지 물가 +'+market.inflation+'% 원정비 반영');
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
     if(c.peaceOrder)rows.push('중재 우선 의뢰 · 보수에 120금 포함 · '+c.expires+'년까지 선점 보호');
     if(c.peaceOrder==='trade')rows.push('성공 시 교역 +2 (최대 5)');
@@ -2736,6 +2739,8 @@
 
   T.shop = (root) => {
     GuildChapters.eraPanel(root,'shop');
+    const market=Game.warMarket(),herbPrice=Game.herbPrice();
+    if(market.inflation)root.append(el('p',{class:'small warn',text:'본거지 전시 물가 +'+market.inflation+'% · 장비·약초·주문 제작에 반영됩니다. 원정비는 출격 대상 지역 물가를 따릅니다.'}));
     const s = Game.state;
     root.append(el('div', { class: 'panel-head' }, el('h2', { text: '상점' }),
       el('span', { class: 'muted small', text: `정산·길드 등급 상승·${FACILITIES.forge.name} 증축 때 새 진열 · 다음 진열 상한 ${TIERS[Game.shopTierShown ? Game.shopTierShown() : Game.shopMaxTier()].name.replace(/의$/, '')} 등급${Game.perk('cities') ? ' · 자유 도시 할인 적용' : Game.lmShopCut() ? ' · 의회 회관 할인 적용' : ''}` })));
@@ -2745,7 +2750,7 @@
       el('div', { class: 'item-icon' }, itemIcon('herb', 0, 3)),
       el('div', { class: 'grow' }, el('div', { class: 'item-name', text: '치료 약초' }), el('div', { class: 'small muted', text: `부상자에게 쓰면 부상량 −3 (복귀가 며칠 당겨지는지는 회복 속도에 따라 다름) · 보유 ${s.herbs}개` })),
       el('div', { class: 'item-actions' },
-        el('button', { class: 'btn small guard', disabled: s.gold < HERB_PRICE ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${goldNum(HERB_PRICE)} 구입`)))));
+        el('button', { class: 'btn small guard', disabled: s.gold < herbPrice ? 'disabled' : null, onclick: () => Game.buyHerb() }, icon('coin'), ` ${goldNum(herbPrice)} 구입`)))));
     if (Game.yearTurns) GuildChapters.forge(root,s);
     root.append(el('h3', { class: 'group-title', text: '진열대' }));
     root.append(el('div', { class: 'list' }, s.shop.length ? s.shop.map((it) => {
@@ -2837,8 +2842,8 @@
         el('button',{class:'btn small guard',disabled:!n||Game.state.gold<400?'disabled':null,onclick:()=>Game.runCourse(),
           text:Game.state.courseYear===Game.state.day?'올해 훈련 완료':'합동 훈련 '+n+'명 · 400금'}),
         el('div',{class:'small',text:'유통망 5단계 · 전설 장비를 제작해 창고에 보관합니다.'}),base,
-        el('button',{class:'btn small guard',disabled:Game.state.facilities.forge<5||Game.state.gold<2000?'disabled':null,
-          onclick:()=>Game.commissionItem(base.value),text:'주문 제작 · 2,000금'})));
+        el('button',{class:'btn small guard',disabled:Game.state.facilities.forge<5||Game.state.gold<Game.commissionPrice()?'disabled':null,
+          onclick:()=>Game.commissionItem(base.value),text:'주문 제작 · '+goldNum(Game.commissionPrice())+'금'})));
     }
     const s = Game.state, staffOn = Game.staffOn();
     const sum = staffOn ? Game.staffSummary() : null;

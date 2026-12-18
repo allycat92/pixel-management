@@ -9,7 +9,7 @@ const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']
 // Both policies pursue the same front jobs. Only the decision to broker peace differs.
 function diplomacyTrial(G,s,policy){
  const risky=['risk','solo','uphill'].includes(workerData.budget);
- const totals={peaceFees:0,postIncome:0,peaceGold:0,peaceJobs:0,eligible:0,mediations:0,settlements:0,payout:0,brokerPay:0,battles:0,wins:0,warGold:0,warFees:0,deaths:0};
+ const totals={inflationCost:0,tradeLoss:0,restrictedYears:0,priceTotal:0,peaceFees:0,postIncome:0,peaceGold:0,peaceJobs:0,eligible:0,mediations:0,settlements:0,payout:0,brokerPay:0,battles:0,wins:0,warGold:0,warFees:0,deaths:0};
  const close=G.closeFront,dispatch=G.dispatch;
  let first=null;
  G.closeFront=function(w){
@@ -25,6 +25,7 @@ function diplomacyTrial(G,s,policy){
   const n=s.missions.length,result=dispatch.call(this,id,units);
   if(s.missions.length>n){
    const m=s.missions.at(-1);
+   totals.inflationCost+=(m.expedition||0)-G.baseExpeditionCost(m.contract);
    if(m.contract.frontId)totals.warFees+=m.expedition||0;
   }
   return result;
@@ -35,9 +36,32 @@ function diplomacyTrial(G,s,policy){
   totals.postIncome+=gold;
   return gold;
  };
+ const trade=G.postTrade,buy=G.buy,craft=G.commissionItem;
+ G.postTrade=function(p,base){
+  const gold=trade.call(this,p,base);
+  totals.tradeLoss+=base-gold;
+  return gold;
+ };
+ G.buy=function(id){
+  const item=s.shop.find(it=>it.id===id),before=s.gold;
+  const base=item&&G.baseShopPrice(item);
+  const result=buy.call(this,id);
+  if(s.gold<before)totals.inflationCost+=before-s.gold-base;
+  return result;
+ };
+ G.commissionItem=function(key){
+  const before=s.gold,result=craft.call(this,key);
+  if(result)totals.inflationCost+=before-s.gold-2000;
+  return result;
+ };
  const seen=new Set();
  return {
   season(season){
+   if(!season){
+    const market=G.warMarket();
+    totals.priceTotal+=market.inflation;
+    if(market.route<100)totals.restrictedYears++;
+   }
    for(const w of [...s.wars]){
     if(!G.regularFront(w)||G.truceReason(w))continue;
     first??={year:s.day,season,gold:s.gold,front:w.front.id,score:w.score,jobs:totals.battles};
@@ -205,8 +229,9 @@ function play(seed,mode,years,budget='base',diplomacy){
      if(s.gold>=reserve+1100&&G.runCourse())training+=400;
      const target=s.mercs.find(m=>m.status==='idle'&&(m.equip.armor?.tier||0)<5);
      if(target&&s.gold>=reserve+3000&&s.facilities.forge>=5){
+      const cost=G.commissionPrice();
       const item=G.commissionItem('plate');
-      assert.ok(item);craft+=2000;G.equip(target.id,item.id);
+      assert.ok(item);craft+=cost;G.equip(target.id,item.id);
      }
     }
    }
