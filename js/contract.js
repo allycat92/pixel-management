@@ -238,6 +238,15 @@ Object.assign(Game, {
         c.req = Math.round(c.req*(1+danger*0.04));
       }
     }
+    if(this.yearTurns && s.ledger?.chronicle && issuer==='locals' && !opts.noDeadline && this.rivalEligible(c)){
+      const a=this.district(p);
+      const rivals=s.rivalry.teams.filter(t=>t.offices?.includes(p) && t.specialty===c.type && !(t.pact>=s.day));
+      const rate=a.trade*2-a.damage*2-Math.min(10,rivals.length*5);
+      if(rate){
+        c.tradeRate=rate;c.reward=Math.round(c.reward*(1+rate/100));
+        if(rivals.length)c.competition=rivals[0].name;
+      }
+    }
     const deal=s.rivalry?.markets?.[c.type];
     if (this.yearTurns && deal?.until>=s.day && !opts.noDeadline && issuer==='locals' && this.rivalEligible(c)) {
       c.marketRate=deal.won?20:-20;
@@ -950,8 +959,11 @@ Object.assign(Game, {
       ['무너지는 회랑','defense',13,'석문이 열릴 때까지 조사대를 지켜 심장부로 가는 길을 연다.'],
       ['심장부의 수호자','hunt',risky?14:13,'수호자를 쓰러뜨리고 고대 유산을 회수한다.']
     ];
-    const [name,type,level,story]=stages[step];
-    return {p,step,name,type,level,story,risky:!!risky,guardian:step===4,
+    const [theme,intro,extra,first,second]=this.vaultTheme(completed);
+    const [name,base,lv,story]=stages[step];
+    const type=(step===0?first:step===1?second:null)||base;
+    const level=lv+extra;
+    return {theme,p,step,name,type,level,story:intro && step<2?intro:story,risky:!!risky,guardian:step===4,
       until:l?.vaultNext||0,completed,count:risky?3:2,tier:5};
   },
   postRuin(route) {
@@ -960,7 +972,7 @@ Object.assign(Game, {
     const r=this.ruinPlan(route);
     if(!r.p || s.day<r.until || (r.step===2 ? !['seal','treasure'].includes(route) : route!=='advance')) return false;
     const c=this.makeContract({province:r.p,issuer:'locals',type:r.type,level:r.level,
-      enemy:r.guardian?BOSSES[r.p].enemy:undefined, title:'침묵의 왕묘 '+(r.step+1)+'/5 · '+r.name,
+      enemy:r.guardian?BOSSES[r.p].enemy:undefined, title:r.theme+' '+(r.step+1)+'/5 · '+r.name,
       noDeadline:true,size:4+this.contractSizeGrow(),reqSize:4});
     c.ruin={chain:true,step:r.step,guardian:r.guardian,risky:r.risky,count:r.guardian?r.count:0,tier:5};
     c.expires=STORY_EXPIRES;
@@ -982,7 +994,7 @@ Object.assign(Game, {
       l.vaults=(l.vaults||0)+1;
       delete l.vault;
       l.vaultNext=s.day+3;
-      result='왕묘 정복 · '+l.vaultNext+'년차부터 다음 유적 조사 가능';
+      result=this.vaultTheme(l.vaults-1)[0]+' 정복 · '+l.vaultNext+'년차부터 다음 유적 조사 가능';
     } else {
       if(run.step===2) run.risky=c.ruin.risky;
       run.step++;
@@ -1363,6 +1375,7 @@ Object.assign(Game, {
       const f = fates ? (fates.get(m.id) || { fate: 0, hp: 100 }) : null;
       if (f) { r.down = f.fate === 1; r.fled = f.fate === 2; }
       const cb = contrib && contrib.get(m.id);
+      if(this.yearTurns) this.equipmentRecord(m,cb,c,won);
       if (cb) r.bt = cb;   // 표시 전용: 보고서의 「피해 · 처치 · 치유」 줄 (js/ui.js missionReport)
       let deathChance = (outcome === 'disaster' ? 0.3 : 0) * mods.death;
       // 전투 모드에서는 쓰러진 단원만, 용병단별 최대 한 명까지.
@@ -1463,6 +1476,7 @@ Object.assign(Game, {
     // 관계
     const survivors = allMembers.filter((m) => s.mercs.includes(m));
     if (this.yearTurns) {
+      this.serviceResult(c,won,report,fought);
       this.chapterHomecoming(c,won,survivors,dead,report);
       this.finishStories(c,won,survivors,dead,report);
     }

@@ -21,6 +21,7 @@ Object.assign(Game, {
     });
     if (!s.ledger.arcs) this.initChapters();
     this.eraInit();
+    this.initHistory();
     for (const m of s.mercs) this.personalStory(m);
   },
   rememberGuild(kind,text) {
@@ -59,6 +60,10 @@ Object.assign(Game, {
     if (!this.yearTurns || !this.battleMode() || !this.state.ledger) return null;
     const s = this.state, teams = s.rivalry.teams;
     if (c.boss) return teams.filter(t=>t.pact>=s.day && t.bond>=2).sort((a,b)=>b.power-a.power)[0];
+    if(c.war && !c.final && !c.cultQuest){
+      const hired=teams.find(t=>t.patron===c.target && t.patron && t.term>=s.day && !(t.pact>=s.day));
+      if(hired)return hired;
+    }
     if (c.war && !c.final && !c.cultQuest && !c.operation)
       return teams.find(t=>t.bond<=-3 && t.power>=4);
     return null;
@@ -171,6 +176,11 @@ Object.assign(Game, {
       const fallen = t.battleLoss && t.power<=4 && Stats.mix(s.day,i,t.generation)%5===0;
       delete t.battleLoss;
       if (defeat) {
+        const h=l.chronicle;
+        const member=[...t.roster].sort((a,b)=>b.level-a.level)[0];
+        h.mergers.push({id:++l.serial,name:t.name,member:{...member},sites:t.offices||[],price:160+member.level*10,until:s.day+2});
+        this.replaceRival(t,i,t.roster.indexOf(member));
+        t.offices=[];delete t.patron;t.purse=60;
         const buyer = teams.filter(r=>r!==t).sort((a,b)=>b.power-a.power)[0];
         buyer.power = Math.min(10,buyer.power+1);
         const p = t.prospect;
@@ -325,6 +335,9 @@ Object.assign(Game, {
     this.annualCourse();
     this.landYear();
     this.eraYear();
+    this.commandYear();
+    this.bandYear();
+    this.districtYear();
     const now = this.guildWorldSnapshot();
     l.world = now;
     for (const f of before.factions) if (!now.factions.includes(f)) this.rememberGuild('전역',FACTIONS[f].name+' 멸망');

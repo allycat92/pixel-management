@@ -540,6 +540,8 @@
       '연계 의뢰 · 성공하면 다음 해에 다음 단계가 열립니다. 실패 시 다음 해에 재도전합니다.'});
     if(c.ruin) return el('p',{class:'good small',text:'기존 탐사 · 성공 시 장비 '+c.ruin.count+'개'});
     const o=Game.rivalOffer(c), rows=[];
+    if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
+    if(c.restoration)rows.push('귀환로 확보 · 파손과 피란 −3, 교역 +1');
     if(c.marketRate) rows.push('거래처 영향 '+(c.marketRate>0?'+':'')+c.marketRate+'% 반영');
     if(o) rows.push(Game.state.rivalry.teams[o.team].name+'과 수주 경쟁 · 성공 시 +'+o.bonus+'금');
     else if(Game.state.rivalry?.offer && Game.rivalEligible(c)) rows.push(Game.state.rivalry.offer.remaining===1?'이 의뢰에 출격하면 경쟁단이 선점합니다':'출격하면 경쟁단 선점까지 1건 남음');
@@ -1042,7 +1044,7 @@
         if(active) panel.append(el('b',{text:active.title}),rivalBrief(active),
           el('button',{class:'btn small',onclick:()=>openDispatch(active)},'원정 출격 준비'));
         else {
-          panel.append(el('b',{text:PROVINCES[r.p].name+' · 침묵의 왕묘 '+(r.step+1)+'/5 · 누적 정복 '+r.completed+'회'}),
+          panel.append(el('b',{text:PROVINCES[r.p].name+' · '+r.theme+' '+(r.step+1)+'/5 · 누적 정복 '+r.completed+'회'}),
             el('div',{class:'small',text:'지도 복원 → 해독사 호위 → 봉인 또는 보물고 → 회랑 방어 → 수호자 격파'}),
             el('div',{text:r.step===2?'인장을 봉인에 쓰거나 보물고를 열 수 있습니다.':r.story}),
             el('div',{class:'small muted',text:'연 1단계 · 실패 시 진척 유지 · 최종 격파 시 최고 등급 장비 '+(r.step<3?'2~3':r.count)+'개 · 서로 다른 부위, 기본 보너스 +15%'}));
@@ -1280,8 +1282,8 @@
         .filter(Boolean).sort((a, b) => a.day - b.day);
       return out.length ? el('div', { class: 'small muted own-out', text: `출격 중인 직속: ${out.map((o) => `「${o.name}」 ${Game.tripTime(o.day)} 후`).join(' · ')} 귀환 예정` }) : null;
     };
-    const directives=new Map(), deployments=new Map();
-    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}), ...(deployments.has(id)?{deployment:deployments.get(id)}:{}) }))
+    const plans=new Map(), directives=new Map(), deployments=new Map();
+    const units = () => [...sel.entries()].map(([id, v]) => (v === true ? { companyId: id } : { companyId: id, memberIds: [...v], ...(directives.has(id)?{directive:directives.get(id)}:{}), ...(plans.has(id)&&Object.keys(plans.get(id)).length?{plan:plans.get(id)}:{}), ...(deployments.has(id)?{deployment:deployments.get(id)}:{}) }))
       .filter((u) => !u.memberIds || u.memberIds.length);
     // Q104: 따로 합류하는 아군 지원 부대 수. 사천왕 결전은 지원 부대 없음 (kingsSpec)
     // Q120 F1: 빈 자리 셈(groupsN − 보낸 용병단 수)이 아니라 실제 출격과 같은 편성(Game.muster)의 지원 부대를 센다 — 명소의 원군과 편승 영웅 부대가
@@ -1406,6 +1408,7 @@
         const labelId = `mp-${c.id}-${id}`;
         return el('div', { class: 'member-pick' },
           battle && Game.yearTurns ? GuildChapters.directive(co,directives,refresh,Game.armySize(c)?deployments:null,c.raidSize) : null,
+          battle && Game.yearTurns ? GuildChapters.plan(co,plans,refresh,Game.armySize(c),c.raidSize) : null,
           el('div', { class: 'small muted', id: labelId, text: `${co.name} 출격 단원 (눌러서 제외/포함)` }),
           el('div', { class: 'chips', role: 'group', 'aria-labelledby': labelId }, Game.availableMembers(co).map((m) => el('button', {
             type: 'button', role: 'checkbox', 'aria-checked': set.has(m.id) ? 'true' : 'false', 'data-fkey': `m-${m.id}`,
@@ -1679,6 +1682,7 @@
     UI.openModal(el('div',{class:'post-office'},
       el('div',{class:'folio-title'},el('h2',{},uiIcon('branch',22),Game.postName(p)),el('span',{},icon('coin'),' '+goldNum(s.gold)+'금')),
       el('div',{class:'post-strip'},'대기 '+waiting.length+'부대 · 직속 대기 '+ready.length+'명 · 출격 중 '+(stationed.length-waiting.length)+'부대'),
+      Game.yearTurns?GuildChapters.localCase(p):null,
       el('div',{class:'post-columns'},left,right),
       el('div',{class:'modal-actions'},btn('닫기',UI.closeModal))));
   }
@@ -1721,6 +1725,7 @@
       const wars = Game.warsOf(owner).filter((f) => Game.reachable(f, owner).includes(p));
       const boss = BOSSES[p];
       info.replaceChildren(...[
+        Game.yearTurns?GuildChapters.region(p):null,
         Game.yearTurns&&Game.guildPosts().includes(p)?el('button',{class:'btn primary enter-post',text:Game.postName(p)+' 열기',onclick:()=>openPost(p)}):null,
         Game.yearTurns&&p!==homeProvince()&&!s.branches[p]&&!Game.canBranch(p)?el('div',{class:'small muted',text:Game.canBranchText(Game.canBranchWhy(p))}):null,
         el('h3', { class: 'region-name', text: pr.name }),
@@ -2145,10 +2150,7 @@
         doctrineBox(f),
         el('details',{class:'ledger-fold'},
           el('summary',{text:'장군 명부 · '+generals.length+'명'}),
-          generals.map(g=>el('div',{class:'post-company'},
-            el('strong',{text:(g.kind===4?'대장군 ':'장수 ')+g.name+' · '+g.title}),
-            el('div',{class:'small',text:CAPTAIN_CLASSES[g.key].name+' · '+g.acts[1].name+' / '+g.acts[2].name}),
-            el('div',{class:'small muted',text:g.acts[1].name+' · '+describeBattle(g.acts[1])})))),
+          generals.map(GuildChapters.officer)),
         el('div', { class: 'standing' },
           el('span', { class: 'small', text: '평판' }),
           el('div', { class: 'stand-bar' }, el('div', { class: 'stand-mid' }),
@@ -2711,6 +2713,7 @@
       el('div', { class: 'grow' },
         el('div', { class: `item-name tier-text-${it.tier}`, title: refineTip(it).trim() || null }, it.name, it.loan ? el('span', { class: 'chip loan', title: '대여품 — 판매·단련 불가' }, factionFlag(it.loan, 1), ' 대여') : null),
         it.lineage ? el('div',{class:'small good',text:Game.heirloomText(it)}) : null,
+        it?.deeds ? el('div',{class:'small',text:Game.deedsText(it)}) : null,
         el('div', { class: 'small' }, el('span', { class: 'muted', text: `${SLOT_NAMES[it.slot]} · ` }), bonusText(it.bonus))),
       el('div', { class: 'item-actions' },
         extra || null,

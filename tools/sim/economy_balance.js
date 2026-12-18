@@ -203,7 +203,13 @@ function summarize(mode,samples,y){
  const rows=samples.map(a=>a.snapshots[y-1]||a.snapshots.at(-1)),alive=rows.filter(a=>!a.over);
  const count=k=>rows.filter(a=>a[k]).length;
  const stat=(k,p=0.5)=>quantile(alive.map(a=>a[k]).sort((x,z)=>x-z),p);
- return {mode,y,n:rows.length,alive:alive.length,bankrupt:rows.filter(a=>a.over==='bankrupt').length,
+ const encounters={};
+ for(const sample of samples)for(const e of sample.events||[]){
+   if(e.year>y)continue;
+   const tally=encounters[e.kind]??={attempts:0,wins:0};
+   tally.attempts++;tally.wins+=Number(e.win);
+ }
+ return {mode,y,...(samples[0].events?{encounters}:{}),n:rows.length,alive:alive.length,bankrupt:rows.filter(a=>a.over==='bankrupt').length,
   low:count('low'),negative:count('negative'),arrears:count('arrears'),expanded:count('expanded'),
   p10:stat('net',0.1),p90:stat('net',0.9),...Object.fromEntries(
   ['net','jobs','long','reward','immediateGold','termGold','termWins','termReturns','payroll','fees','spent','hires','retired','secondJobs','readyYears','roster'].map(k=>[k,stat(k)]))};

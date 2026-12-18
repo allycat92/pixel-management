@@ -775,6 +775,7 @@ const Battle = (() => {
       st.raidBoss=units.find(u=>u.raidSize);
     }
     if (armySize && real.frontVersion===1) deployFronts(st);
+    st.planned=gs.filter(g=>g.plan);
     st.thoughtSeed = seed;
     if ([1,2].includes(real?.ground?.version)) prepareGround(st,real.ground);
     if(real?.ramEscort===1) assignEscort(st);
@@ -2372,7 +2373,7 @@ const Battle = (() => {
     if (u.tactics.accept != null) {
       u.accepts = Stats.mix(0x51ac, st.thoughtSeed, windowId, u.id) / 4294967296 < u.tactics.accept / 100;
     }
-    u.alert = Stats.mix(st.thoughtSeed, u.id, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
+    u.alert = Stats.mix(st.thoughtSeed, u.id??u.tactics.brain, windowId, 0xacca) / 4294967296 < u.tactics.chance / 100;
   }
   // 공격대 명령은 대장 판단과 단원의 수용 판정을 통과할 때 시작한다.
   // 출격 당시 역할 규칙만 적용한다. 예비대는 실제 합류한 전선을 따른다.
@@ -2492,7 +2493,7 @@ const Battle = (() => {
   function acceptedPlan(u) {
     const c=u.g.captain;
     return c?.leader && c.alive && !c.fled && !c.g.routed && c.alert && (u===c || u.accepts)
-      ? c.tactics?.directive : null;
+      ? (c.g.phaseDirective || c.tactics?.directive) : null;
   }
   function orders(u) {
     const plan=acceptedPlan(u);
@@ -2512,6 +2513,15 @@ const Battle = (() => {
     const style = orders(u);
     let bonus = 0;
     const plan=acceptedPlan(u);
+    if(u.alert && u.tactics.field){
+      const p=u.g.plan?.priority;
+      if(p && u.g.captain?.alert && (u.captain || u.accepts) &&
+          ((p==='chief' && e.captain)||(p==='support' && e.healer)||
+           (p==='shooter' && e.skills[0].shot)||(p==='weak' && ratio(e)<.4)))bonus+=92;
+      if(u.cls==='warrior' && e.target?.g===u.g && isBack(e.target))bonus+=42;
+      if(u.cls==='archer' && e.healer)bonus+=22;
+      if(u.cls==='rogue' && isBack(e))bonus+=32;
+    }
     if(plan==='protect' && e.target===u.g.captain) bonus+=115;
     if(plan==='flank' && isBack(e)) bonus+=65;
     if(plan==='rush' && !isBack(e)) bonus+=58;
@@ -2914,8 +2924,10 @@ const Battle = (() => {
       const lines=st.fronts[g.side].filter(f=>!f.broken);
       if (!lines.length) continue;
       const pressure=f=>1-f.active/f.size+(f.lost?0.5:0);
-      const f=lines.reduce((a,b)=>pressure(a)>=pressure(b)?a:b);
-      if (st.tick*DT<6 && pressure(f)<0.3 && !g.units.some(u=>u.hp<u.maxHp)) continue;
+      const mode=g.plan?.relief;
+      const f=(mode==='center' && lines.find(x=>x.index===1)) || lines.reduce((a,b)=>pressure(a)>=pressure(b)?a:b);
+      const [timeout,loss]=mode==='early'?[4,.15]:mode==='late'?[9,.5]:[6,.3];
+      if (st.tick*DT<timeout && pressure(f)<loss && !g.units.some(u=>u.hp<u.maxHp)) continue;
       g.waiting=false;
       g.lane=f.index;
       f.groups.push(g);
@@ -3023,6 +3035,26 @@ const Battle = (() => {
       if (u.strain && (u.strainEnd<=st.t || dist(u,st.raidBoss)>36)) u.strain=0;
       if (u.tactics) assess(st, u);
     }
+    for(const g of st.planned){
+      if(g.routed || g.waiting)continue;
+      const p=g.plan,b=st.raidBoss?.raidPhase;
+      g.phaseDirective=b===2?p.frenzy:b===1?p.rage:null;
+      if(!g.engaged && p.engage){
+        g.engaged=st.t>=(p.engage==='wait'?3:12) || g.units.some(u=>u.hp<u.maxHp ||
+          live.some(e=>e.side!==u.side && (e.x-u.x)**2+(e.y-u.y)**2<3025));
+      }
+      if(p.withdraw && g.captain?.alive && g.captain.alert){
+        let total=0,left=0;
+        for(const u of g.units){
+          total+=u.maxHp;
+          if(u.alive && !u.fled)left+=u.hp;
+        }
+        if(left<=total*(p.withdraw==='early'?.35:.2)){
+          g.routed=g.morder=true;
+          st.events.push({t:st.t,text:g.name+' 체력 기준 도달 · 철수',side:g.side,gid:g.id});
+        }
+      }
+    }
     if(st.raidBoss?.raidRoles) st.raidAnchor=live.find(u=>holdingCenter(st,u) &&
       dist(u,st.raidBoss)<=36 && !barrier(st,u,st.raidBoss));
     if (st.field) directField(st, live);
@@ -3046,8 +3078,8 @@ const Battle = (() => {
         u.run = null;
         continue;
       }
-      if (st.over || u.stunUntil > st.t) { endRun(st, u); continue; }
-      if (st.raidBoss && u.side===0 && u.tactics?.directive && raidManeuver(st,u,live,SPD)) continue;
+      if (st.over || u.stunUntil > st.t || (u.g.plan?.engage && !u.g.engaged)) { endRun(st, u); continue; }
+      if (st.raidBoss && u.side===0 && (u.g.phaseDirective || u.tactics?.directive) && raidManeuver(st,u,live,SPD)) continue;
       if (u.engine && siegeAction(st,u,live,SPD)) continue;
       if(st.escort && u.escortOffset!=null && u.side===st.escort.ram.side && !(u.tauntUntil>st.t)) {
         escortAction(st,u,live,SPD); continue;
@@ -3170,6 +3202,10 @@ const Battle = (() => {
       else if (st.ground?.castle && st.ground.walls.length && st.ground.defender===u.side &&
           st.t<6 && melee && md>reach && (u.side?u.x<191:u.x>129) && (u.side?tg.x<176:tg.x>144)) {
         // 성문 밖까지 먼저 추격하지 않는다.
+      }
+      else if(u.g.plan?.line && !entering && (u.g.flipped?W-u.x:u.x)>=(u.g.plan.line==='home'?108:W/2)
+        && (u.g.flipped?dx<0:dx>0) && md>reach){
+        endRun(st,u);
       }
       else if (post || md > reach || (melee && ed > 3) || (!melee && crowdedAt(u, live))) {
         // 대장 근처로 모이려는 힘을 약간 섞는다 (부대 대형 유지) — 목표에 닿기 전까지만
@@ -5473,6 +5509,13 @@ const Battle = (() => {
       squads.append(badge);
       badges.set(g,{badge,until:0});
     }
+    const enemy=st.groups.find(g=>g.side && g.command)?.command;
+    if(enemy){
+      const line=document.createElement('span');
+      line.textContent=enemy.name+' · '+enemy.label+' · 공격 +'+enemy.bonus+'%';
+      line.title=enemy.line;
+      squads.append(line);
+    }
     watch.append(squads,notice);
     const size=st.raidBoss?.raidSize;
     const range=size===50?[60,90]:size?[45,60]:q.operation||q.campaign||q.final?[45,70]:
@@ -5521,19 +5564,19 @@ const Battle = (() => {
       for(const [g,b] of badges){
         b.badge.classList.toggle('active',b.until>watchTime);
         if(lastOrderTick===st.tick)continue;
-        const chief=g.captain,plan=chief?.tactics?.directive||'auto';
+        const chief=g.captain,plan=g.phaseDirective||chief?.tactics?.directive||'auto';
         const lane=g.waiting?'예비':(['좌익','중앙','우익'][g.lane]||'');
         const label=directives[plan]?.[0]||'자율 판단';
         const ready=g.units.filter(u=>u.alive && !u.fled && !u.summon);
         const following=ready.filter(u=>acceptedPlan(u)===plan).length;
-        const status=g.routed?'패주':!chief?.alive?'지휘 공백':preview>0||g.waiting||plan==='auto'?label:
+        const status=g.routed?(g.morder?'철수':'패주'):g.plan?.engage&&!g.engaged&&!g.waiting?'교전 대기':!chief?.alive?'지휘 공백':preview>0||g.waiting||plan==='auto'?label:
           label+' 수용 '+following+'/'+ready.length;
         const text=[lane,names[g.id],status].filter(Boolean).join(' · ');
         if(b.badge.textContent!==text)b.badge.textContent=text;
       }
       lastOrderTick=st.tick;
       if(watchTime>=noteUntil){
-        const text=preview>0?'초기 배치 · '+Math.ceil(preview)+'초 후 교전':paused?'일시정지':st.over?'전투 종료':'교전 중';
+        const text=preview>0 && enemy?enemy.line:preview>0?'초기 배치 · '+Math.ceil(preview)+'초 후 교전':paused?'일시정지':st.over?'전투 종료':'교전 중';
         if(notice.textContent!==text)notice.textContent=text;
       }
     }

@@ -188,6 +188,87 @@ const GuildChapters = (() => {
     return el('div',{class:'field-directive'},placement,el('label',{},co.name+' 작전 ',control),
       txt(orders[control.value][1]+' · 대장 판단과 단원 수용에 따라 실행'));
   }
+  function plan(co,picks,refresh,army,raid){
+    const raw=picks.get(co.id)||{}, fields={...Game.planChoices};
+    if(!army)delete fields.relief;
+    if(raid){
+      const opts={auto:'기본 작전 유지'};
+      for(const [k,v] of Object.entries({...Game.fieldOrders,...Game.raidOrders}))if(k!=='auto')opts[k]=v[0];
+      fields.rage=['2단계',opts]; if(raid===50)fields.frenzy=['3단계',opts];
+    }
+    const inputs=Object.entries(fields).map(([k,[name,values]])=>{
+      const select=options(co.name+' '+name,Object.entries(values));
+      select.value=raw[k]||Object.keys(values)[0];
+      select.dataset.fkey='plan-'+k+'-'+co.id;
+      select.onchange=()=>{
+        picks.set(co.id,Game.cleanPlan({...raw,[k]:select.value},{raidSize:raid}));
+        refresh();
+      };
+      return el('label',{},name,select);
+    });
+    const fold=book('battle-plan','세부 작전 · '+(Object.keys(raw).length||'기본'),
+      el('div',{class:'plan-fields'},inputs),
+      txt('피격 또는 적 접근 시 대기를 끝내며 최대 12초 대기합니다. 방어선은 추격 기준입니다. 철수에는 대장의 판단이 필요합니다.'));
+    fold.open=picks.has(co.id);
+    return fold;
+  }
+  function officer(g){
+    const a=Game.officerLife(g.id),year=Game.state.day;
+    const [label,,,land,line]=Game.officerProfile(g);
+    const state=a.out || (a.dead?'전사':a.captive>=year?'포로':a.injury>=year?'요양 중':'현역');
+    return row((g.kind===4||a.promoted?'대장군 ':'장수 ')+Game.officerName(g,a)+' · '+g.title,
+      txt(state+' · '+(year-a.born)+'세 · '+a.fights+'전 '+a.wins+'승 · '+label,''),
+      txt(CAPTAIN_CLASSES[g.key].name+' · '+g.acts[1].name+' / '+g.acts[2].name),
+      txt('“'+line+'”'),txt(describeBattle(g.acts[1])));
+  }
+  function localCase(p){
+    const x=Game.localCase(p);
+    if(!x)return null;
+    const s=Game.state;
+    const pick=(mode,label,off)=>btn(label,off,()=>{
+      if(Game.settleCase(p,mode,x))UI.nav.openPost(p);
+      else UI.confirmBox('지부에 피로 75 이하의 대기 단원이 한 부대에 3명 필요합니다.',()=>{});
+    });
+    return book('district-case','지역 지원 · '+x.title,region(p),
+      txt('전 지부에서 연 1회 · 교역 +1, 위험 −1, 파손과 피란 −1. 약초 지원은 파손과 피란 −2, 인력 지원은 피란 −2.'),
+      pick('fund',x.cost+'금 지원',s.gold<x.cost),pick('supply','약초 2개 지원',!(s.herbs>=2)),
+      pick('work','3명 파견 · 피로 +20',false));
+  }
+  function region(p){
+    const a=Game.district(p);
+    return txt('파손 '+a.damage+' · 피란 '+a.refugees+' · 교역 '+a.trade+' · 평화 '+a.peace+'년',a.damage>=3?'bad':'muted');
+  }
+  function chronicle(root,tab,s,h){
+    if(!h)return;
+    if(tab==='companies')root.append(book('tradition','부대 전통',grid(s.companies.filter(c=>c.own).map(c=>{
+      const t=Game.companyLegacy(c.id);
+      const effect={siege:'전쟁 공격력 +5%',hunt:'보스전 공격력 +5%',mountain:'산악 공격력 +5%',guard:'체력 +3%',scar:'체력 +3%'};
+      return row(c.name+' · '+(Game.traditionNames[t.title]||'전통 형성 중'),
+        txt(t.runs+'전 '+t.wins+'승 · 전사 '+t.losses+'명'),
+        txt(t.title?effect[t.title]+' · 8레벨 이하 판단 +5%p':'분야별 3승부터 전통 형성 · 불굴의 방패는 8승'),
+        txt(Object.entries(t.score).map(([k,n])=>Game.traditionNames[k]+' '+n).join(' · ')));
+    }))));
+    if(tab==='facilities')root.append(book('districts','지부별 복구와 교역',grid(Game.guildPosts().map(p=>{
+      const a=Game.district(p);
+      return row(PROVINCES[p].name,region(p),ask('복구 · 180금',s.gold<180||(!a.damage&&a.trade>=5),
+        PROVINCES[p].name+'에 180금을 투자해 파손과 피란을 2씩 줄이고 교역을 1 높일까요?',()=>Game.investDistrict(p)));
+    }))));
+    if(tab==='factions')root.append(book('patrons','경쟁단 지부와 후원 세력 · '+s.rivalry.teams.length,
+      grid(s.rivalry.teams.map(t=>row(t.name+' · '+(t.purse||0)+'금',
+        txt(t.patron?FACTIONS[t.patron].name+' 전속 · '+t.term+'년까지':'독립'),
+        txt((t.offices||[]).map(p=>PROVINCES[p].name).join(' · ')||'지부 없음'))))));
+    if(tab==='recruit' && (h.exiles.length||h.mergers.length)){
+      const full=Game.bedsUsed()>=Game.capacity();
+      root.append(book('refuge','망명 장군과 해산 용병단',grid([
+        ...h.exiles.map(x=>row(x.name+' · '+FACTIONS[x.f].name,txt(x.until+'년까지 · Lv.'+x.level),
+          ask('영입 · 320금',full||s.gold<320,x.name+'을 영입할까요?',()=>Game.enlistExile(x.id)))),
+        ...h.mergers.map(x=>row(x.name+' · '+x.member.name,txt(x.until+'년까지 · 지부 '+x.sites.length+'곳 복구'),
+          ask('인수 · '+x.price+'금',full||s.gold<x.price,x.name+'의 잔여 자산을 인수할까요?',()=>Game.buyBand(x.id))))
+      ])));
+    }
+    if(tab==='history' && h.fallen.length)root.append(book('fallen','장군 열전 · 최근 '+h.fallen.length+'명',
+      grid(h.fallen.map(x=>row(x.year+'년 · '+x.name,txt(FACTIONS[x.f].name+' · '+x.wins+'승 · '+x.end))))));
+  }
   function eraMember(m){
     const scar=m.scar,set=Game.relicSet(m);
     if(!m.parentName && !scar && !set && !m.hasChild) return null;
@@ -201,6 +282,7 @@ const GuildChapters = (() => {
   function eraPanel(root,tab){
     const s=Game.state,e=s.ledger?.era;
     if(!Game.yearTurns || !e) return;
+    chronicle(root,tab,s,s.ledger.chronicle);
     if(tab==='companies' && e.petition){
       const p=e.petition,m=s.mercs.find(x=>x.id===p.id),friend=s.mercs.find(x=>x.id===p.friend);
       if(!m) return;
@@ -256,5 +338,5 @@ const GuildChapters = (() => {
       txt('같은 세트 두 부위를 함께 착용하면 전투 효과가 생깁니다. 정복할 때마다 여명 → 황혼 → 해류 순으로 바뀝니다.'),
       ...Object.keys(Game.setNames).map(k=>txt(Game.setNames[k]+' · '+Game.setEffects[k],''))));
   }
-  return {tale,schools,rivals,regions,forge,archive,directive,eraMember,eraPanel};
+  return {localCase,plan,region,officer,tale,schools,rivals,regions,forge,archive,directive,eraMember,eraPanel};
 })();

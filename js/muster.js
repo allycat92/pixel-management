@@ -187,6 +187,10 @@ Object.assign(Game, {
           u.tactics = { chance, style, drill: 2, accept: order?.chance ?? 0 };
           if(o.directive && o.directive!=='auto' && (Object.hasOwn(this.fieldOrders,o.directive) || (c.raidSize && Object.hasOwn(this.raidOrders,o.directive)))) u.tactics.directive=o.directive;
           this.eraUnit(m,u);
+          if(m.exile && !u.leader && !kit.aide){
+            const f=m.exile.slice(0,-2),g=this.generals(f).find(v=>v.id===m.exile);
+            if(g){u.sk=g.acts;u.generalKit=g.key;}
+          }
         }
         if (kit.aide) u.aide = kit.kit ? 1 : 2;   // 부관 칸: 1 부관 키트, 2 대리 부관 (기호 보기 표시 — 전투 계산은 sk 만 본다)
         if (kit.p && kit.p.length) { u.p = kit.p; passiveStats(u); }   // 전투 패시브 (P2): 자기 능력치 곱(self)은 여기서 st 에 굽는다
@@ -217,6 +221,7 @@ Object.assign(Game, {
     // 최종 결전 사천왕 (전투 모드): 지원 부대·속삭임 편승 없이 각개 전투 넷 + 토벌전 (kingsSpec)
     if (bm && c.kings && typeof KINGS !== 'undefined') {
       if (this.yearTurns && s.ledger) this.guildFormation(c,groups);
+      if(this.yearTurns)this.prepareField(c,{groups,terrain:PROVINCES[c.province]?.terrain},units);
       return this.kingsSpec(c, groups, sc, salt, missionId);
     }
 
@@ -427,6 +432,7 @@ Object.assign(Game, {
     if (this.yearTurns && bm && s.ledger) this.guildFormation(c,groups);
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
+    if(this.yearTurns && bm)this.prepareField(c,spec,units);
     if (armySize && groups.some(g=>g.kind==='support' && g.units.some(u=>u.engine==='ram')))
       spec.ramEscort=1;
     if(spec.ramEscort) spec.breachAdvance=1;
@@ -926,7 +932,13 @@ Object.assign(Game, {
       const lk = factionSoldierLook(f, idx);
       return { look: lk, cls: lk.cls, named: `${F.short} 용사`, unique: true, rank: 'big', st: Stats.generic(lk.cls, lv, 'big', KN.CHAMP_KH * k) };
     }
-    const pool = this.generals(f).filter(g=>g.kind===kind);
+    const records=this.yearTurns && this.state?.ledger?.chronicle;
+    const pool = this.generals(f).filter(g=>{
+      if(g.kind!==kind)return false;
+      if(!records)return true;
+      const a=this.officerLife(g.id);
+      return !a.out && !a.dead && !(a.injury>=this.state.day) && !(a.captive>=this.state.day);
+    });
     const general = pool[Math.floor(r()*pool.length)];
     // Non-military factions have no general staff.
     const key = general?.key || (kind===4?'titan':'crusader'), CC = CAPTAIN_CLASSES[key];
@@ -934,6 +946,10 @@ Object.assign(Game, {
     const u = { look: lk, cls: CC.style, general: general?.id, generalKit: general?.key, generalTitle: general?.title,
       named: general?.name || `${F.short} ${kind === 4 ? '대장군' : '장수'}`, unique: true, rank: 'big', champ: kind,
       st: Stats.generic(CC.style, lv, 'big', KN.CHAMP_K[kind === 4 ? 1 : 0] * k * (CC.ult && !ally ? ULT_TUNE.tbK : 1)), sk: general?.acts || CC.acts };
+    if(general && records){
+      const a=this.officerLife(general.id);
+      u.generation=a.gen;u.named=this.officerName(general,a);
+    }
     if (CC.lead.p) { u.p = [CC.lead.p]; passiveStats(u); }
     if (CC.ult) u.ult = { key, pow: 1 };
     return u;

@@ -844,6 +844,10 @@ const BattleSym = (() => {
           }
           if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: .2*rate, r: v ? radiusOf(v) : 8 });
         }
+        else if(f.kind==='skill' && (f.type==='heal'||f.type==='rally') && (f.aoe||f.r)>0){
+          const form=f.type==='heal'?'leaf':'ward';
+          fxs.push({kind:'area',mark:{form,rich:false},x:f.x,y:f.y,r:f.aoe||f.r,t0,dur:.42*rate});
+        }
         else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: .22*rate });
         else if (f.kind === 'ult') {
           // 궁극기 발동 표시는 시전자 발밑에만 남긴다. 실제 피격 지점은 boom에서 처리.
@@ -1195,9 +1199,14 @@ const BattleSym = (() => {
         if (f.kind === 'dash') {
           const x0 = sx(f.x0), y0 = sy(f.y0), x1 = sx(f.x), y1 = sy(f.y);
           if (Math.hypot(x1 - x0, y1 - y0) < 6) return;
-          c.globalAlpha = 1 - p; c.setLineDash([7, 5]);
-          arrow(c, x0, y0, x1, y1, 3, SIDE[f.side].light, 11);
-          c.setLineDash([]); c.globalAlpha = 1;
+          const angle=Math.atan2(y1-y0,x1-x0);
+          const len=Math.hypot(x1-x0,y1-y0);
+          const step=Math.min(28,len);
+          for(let i=0;i<3;i++){
+            const t=Math.min(1,p*1.6)-i*step*.55/len;
+            if(t<0)break;
+            tile(c,clips.gale+Math.min(3,Math.floor(p*4)),x0+(x1-x0)*t,y0+(y1-y0)*t,step,13,(1-p)*(.8-i*.18),angle);
+          }
         } else if (f.kind === 'strike') {
           const a = f.a, b = f.b, x0 = sx(a.x), y0 = sy(a.y), x1 = sx(b.x), y1 = sy(b.y), d = Math.hypot(x1 - x0, y1 - y0) || 1;
           c.strokeStyle = rgba(p < 0.3 ? '#ffffff' : SIDE[f.side].light, 0.9 * (1 - p)); c.lineWidth = 3; c.lineCap = 'round';
@@ -1342,6 +1351,14 @@ const BattleSym = (() => {
         if(showSky && m?.sky!=null && s.sx!=null) continue;
         const angle=Math.atan2((s.to.y-s.y-9)*PSY,(s.to.x-s.x)*PSX);
         const size=m?.large ? 32 : m?.rich ? 24 : m?.mage ? 21 : 17;
+        if(!calm && s.kind==='arrow' && s.sk?.hits>1 && s.sx!=null){
+          const d=Math.hypot(s.x-s.sx,s.y-s.sy);
+          const t=d/(d+Math.hypot(s.to.x-s.x,s.to.y-s.y-9)||1);
+          const lift=Math.min(16,Math.max(0,sy(s.y+9)-PITCH.y-4))*4*t*(1-t);
+          tile(c,projectile(s,m),sx(s.x),sy(s.y+9)-lift,size,size,.93,
+            angle+Math.sign(Math.cos(angle))*(t-.5)*.8);
+          continue;
+        }
         tile(c,projectile(s,m),sx(s.x)-Math.cos(angle)*size*.27,sy(s.y+9)-Math.sin(angle)*size*.27,size,size,1,angle);
       }
 

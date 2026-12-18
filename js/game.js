@@ -342,6 +342,7 @@ const Game = {
     if (this.yearTurns) {
       this.beginAccounts(true);
       this.restoreBirthYears(st);
+      this.initHistory();
       this.restoreUnitFaces(st);
       if(!st.postRules){
         // Only classify ordinary listings. Preserve special objectives and deployed missions.

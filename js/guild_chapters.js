@@ -144,7 +144,7 @@ Object.assign(Game,{
     const pos=Stats.mix(s.day,i,n)%names.length;
     const name=names.slice(pos).concat(names.slice(0,pos)).find(x=>x!==t.chief && !t.roster.some(m=>m.name===x));
     t.roster[n]={name,cls:old.cls,born:s.day-20,level:2,wins:0};
-    this.noteRival(t,old.name+'의 자리 → '+name+' 입단');
+    this.noteRival(t,(old.name?old.name+'의 자리 → ':'')+name+' 입단');
   },
   renewRivals() {
     const s=this.state;

@@ -183,3 +183,12 @@ body:has(.desk-key[aria-expanded=true]) .nudge{visibility:hidden}
   .desk-leaf:not([hidden]){animation:unfold .18s ease-out;transform-origin:bottom}
   @keyframes unfold{from{opacity:.45;transform:translateY(8px) scaleY(.86)}}
 }
+
+.battle-plan { margin:6px 0 10px; padding:6px 10px; border:1px solid #ac854e80; border-radius:5px; background:#7b4a1612 }
+.plan-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:8px 12px; margin:10px 0 }
+.plan-fields label { display:grid; gap:3px; font-size:13px; font-weight:600; min-width:0 }
+.plan-fields select { width:100%; min-height:36px; border:1px solid #966738; border-radius:4px; padding:4px; color:#422814; background:#f4e4bb }
+.chapters .chapter-row { min-width:0; overflow-wrap:anywhere; line-height:1.55 }
+.chapters .chapter-row strong { display:block; margin-bottom:4px }
+.fallen .chapter-grid, .patrons .chapter-grid { max-height:48vh; overflow:auto; overscroll-behavior:contain }
+@media(max-width:540px){.plan-fields select{min-height:42px;font-size:16px}.chapters summary{padding-block:9px}}

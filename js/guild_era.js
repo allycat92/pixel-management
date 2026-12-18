@@ -65,7 +65,7 @@ Object.assign(Game,{
         this.eraNews('인물','독립 협상이 종료되었습니다. 단원은 길드에 남았습니다.');
       } else this.signCharter('break',true);
     }
-    if(e.petition || e.cooldown>s.day || s.mercs.length<=Stats.KN.GUILD_FLOOR || s.rivalry.teams.length>=7) return;
+    if(e.petition || e.cooldown>s.day || s.mercs.length<=Stats.KN.GUILD_FLOOR || s.rivalry.teams.length>=16) return;
     const m=s.mercs.filter(x=>this.freeToLeave(x) && x.level>=6 && s.day-(s.enlisted?.[x.id]??s.day)>=6 &&
       (x.morale<45 || (x.quests>=12 && (x.officer || this.isAide(x)) && !x.kept)))
       .sort((a,b)=>a.morale-b.morale || b.level-a.level)[0];
@@ -86,7 +86,7 @@ Object.assign(Game,{
       this.eraNews('인물',m.name+'과 재계약 · 의욕 90');
     }else{
       const teams=s.rivalry.teams, amicable=action==='charter';
-      if(s.mercs.length<=Stats.KN.GUILD_FLOOR || teams.length>=7) return false;
+      if(s.mercs.length<=Stats.KN.GUILD_FLOOR || teams.length>=16) return false;
       const friend=s.mercs.find(v=>v.id===p.friend);
       const follow=!amicable && this.freeToLeave(friend) && s.mercs.length>Stats.KN.GUILD_FLOOR+1 && this.rel(m,friend)>=FRIEND_REL;
       const specialty=['mage','cleric'].includes(m.cls)?'magic':['rogue','archer'].includes(m.cls)?'explore':'hunt';
