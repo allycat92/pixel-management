@@ -2909,6 +2909,10 @@ const Game = {
     const specials = () => new Set(s.contracts.filter((c) => c.story || c.capStory || c.boss || c.campaign).map((c) => c.id));
     let n = 0;
     while (n < maxDays && this.waitingForReturn()) {
+      if(this.yearTurns&&this.seasonIndex()===3&&this.supplyLines().some(l=>!l.paid)){
+        this.toast('미보급 전선이 있어 겨울에 멈췄습니다. 의뢰 탭을 확인하세요.');
+        break;
+      }
       const seen = specials();
       this.nextDay();
       n++;

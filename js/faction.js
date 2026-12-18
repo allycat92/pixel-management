@@ -476,11 +476,11 @@ Object.assign(Game, {
     return Math.random() < wa / (wa + wb) ? a : b;
   },
 
-  changeControl(p, d, attacker, out) {
+  changeControl(p, d, attacker, out, collapse=false) {
     const pr = this.state.provinces[p];
     const before = pr.control;
-    if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
-    if (d < 0 && attacker) d *= this.lmDefense(p, pr.owner, attacker); // 명소의 방어 (요새·지역 방어)
+    if (!collapse && d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
+    if (!collapse && d < 0 && attacker) d *= this.lmDefense(p, pr.owner, attacker); // 명소의 방어 (요새·지역 방어)
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)

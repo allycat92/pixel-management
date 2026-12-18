@@ -1,11 +1,11 @@
 'use strict';
-// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed]  // --fixed continues after ten full years
+// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect]  // --fixed continues after ten full years
 const {Worker,isMainThread,workerData}=require('node:worker_threads');
 if(isMainThread){
  for(let i=0;i<+(process.argv[2]||4);i++)
-  new Worker(__filename,{workerData:{seed:i+Number(process.argv[4]||1),years:+(process.argv[3]||130),fixed:process.argv.includes('--fixed')}});
+  new Worker(__filename,{workerData:{seed:i+Number(process.argv[4]||1),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')}});
 }else run(workerData);
-function run({seed,years,fixed}){
+function run({seed,years,fixed,neglect}){
  const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed);
  assert.equal(s.gold,450);assert.equal(s.accounts.opening,450);
  // No browser persistence or rendering. Game randomness, bills and combat remain live.
@@ -33,6 +33,8 @@ function run({seed,years,fixed}){
   const old=s.mercs.find(m=>!G.isCaptain(m)&&G.isOrdinaryUnit(m)&&G.ageOf(m)>=65&&!G.retirementBlock(m));
   if(old&&s.gold>reserve()+800)G.retire(old.id);
   coach.recruit();
+  // Prioritize front supply each spring while keeping three payrolls in reserve.
+  if(!neglect)for(const l of G.supplyLines())if(!l.paid&&s.gold>=s.frontSupply.cost+reserve())G.supplyFront(l.p);
   for(const t of own()){
    if(own().length>=20||own().some(c=>!G.leader(c)||G.members(c).length<4))break;
    const a=G.aideOf(t),more=G.maxCompanies()<=own().length;
@@ -95,7 +97,7 @@ function run({seed,years,fixed}){
   active=n===20&&!G.backPayTotal()?active+1:0;
   streak=manned===20&&!G.backPayTotal()?streak+1:0;best=Math.max(best,streak);
   const done=!!s.over||year===years||(!fixed&&best>=10);
-  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
+  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
 }

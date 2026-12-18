@@ -1054,8 +1054,9 @@ const UI = (() => {
       a.rent != null ? el('div', { class: 'small muted', text: '첫 5년은 무료입니다. 6년 차부터 연 10금씩 최대 60금까지 오릅니다. 누적 의뢰 완수 1건당 매년 5금씩 최대 40금을 후원받습니다.' }) : null,
       a.expedition ? line('원정비', signedGold(-a.expedition)+'금') : null,
       a.development ? line('합동 훈련·주문 제작', signedGold(-a.development)+'금') : null,
+      a.supply?line('재앙 전선 보급',signedGold(-a.supply)+'금'):null,
       a.postSpend?line('거점 증축',signedGold(-a.postSpend)+'금'):null,
-      line('기타 수입·지출 합계', signedGold(a.other+(a.expedition||0)+(a.development||0)+(a.postSpend||0)) + '금'),
+      line('기타 수입·지출 합계', signedGold(a.other+(a.supply||0)+(a.expedition||0)+(a.development||0)+(a.postSpend||0)) + '금'),
       a.unpaid ? line('미지급 급여', goldNum(a.unpaid) + '금', 'warn') : null,
       el('hr'),
       line('의뢰', '성공 ' + a.completed + '건 · 실패 ' + a.failed + '건 · 명성 ' + signed(a.repChange)),
@@ -4171,7 +4172,12 @@ const UI = (() => {
       if (e && e.pointerType === 'touch' && t - dayAt < DAY_MS) return;
       dayAt = t; fn();
     };
-    $('#next-day').addEventListener('click', dayStep(() => Game.nextDay()));
+    const advanceSeason=()=>{
+      const unpaid=Game.yearTurns&&Game.seasonIndex()===3?Game.supplyLines().filter(l=>!l.paid):[];
+      if(!unpaid.length)return Game.nextDay();
+      confirmBox('미보급 전선 '+unpaid.map(l=>PROVINCES[l.p].name).join(', ')+'이 붕괴합니다. 의뢰 탭에서 보급할 수 있습니다. 그대로 새해를 맞을까요?',()=>Game.nextDay());
+    };
+    $('#next-day').addEventListener('click', dayStep(advanceSeason));
     const dlChip = $('#deadline-chip');   // Q79: 영입 과제 마감 임박 → 접수대의 그 대장 카드
     if (dlChip) dlChip.addEventListener('click', () => { if (!modalOpen && dlChip.dataset.cap && nav.captain) nav.captain(dlChip.dataset.cap); });
     $('#skip-day').addEventListener('click', dayStep(() => Game.skipToReturn()));
@@ -4212,7 +4218,7 @@ const UI = (() => {
         e.preventDefault();
         if (justClosed()) return;   // Q86: 방금 닫은 창의 키(또는 그때부터 누르고 있는 키의 반복)는 날짜를 넘기지 않는다
         if (focusDropped) { focusDropped = false; toast('화면이 다시 그려져 이번 Space로는 계절을 넘기지 않았습니다. 한 번 더 누르면 다음 계절입니다.'); return; }
-        Game.nextDay();
+        advanceSeason();
       }
     });
     document.addEventListener('keydown', (e) => { byKeyboard = true; keyHeld = { at: e.repeat ? keyHeld.at : performance.now(), repeat: !!e.repeat }; }, true);

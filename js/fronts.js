@@ -534,10 +534,46 @@ Object.assign(Game,{
     return !!line&&s.invasion?.lines.includes(line)&&s.calamity===s.invasion.key&&
       s.calamityDay===s.invasion.rise&&!s.oath&&!s.over&&this.owner(line.p)===line.f&&this.atWar(line.f,s.calamity);
   },
+  supplyLines(){
+    const s=this.state,b=s.frontSupply;
+    if(!b||s.over||s.oath||!s.calamity||s.calamity!==b.key||s.calamityDay!==b.rise)return [];
+    return b.lines.filter(l=>this.owner(l.p)===l.f&&this.atWar(l.f,b.key));
+  },
+  supplyFront(p=null){
+    const s=this.state,b=s.frontSupply;
+    if(!b||b.year!==s.day)return false;
+    const rows=this.supplyLines().filter(l=>!l.paid&&(p===null||l.p===p));
+    const cost=rows.length*b.cost;
+    if(!rows.length||s.gold<cost)return false;
+    s.gold-=cost;
+    for(const l of rows)l.paid=true;
+    if(s.accounts)s.accounts.supply=(s.accounts.supply||0)+cost;
+    this.log('전선 보급 · '+rows.map(l=>PROVINCES[l.p].name).join(', ')+' · −'+cost+'금','world');
+    this.saveManagement();
+    return true;
+  },
+  settleSupply(){
+    const s=this.state,b=s.frontSupply;
+    if(!b||b.year>=s.day)return;
+    const lost=[];
+    for(const l of this.supplyLines()){
+      if(l.paid||s.over||s.calamity!==b.key)continue;
+      // A supply collapse bypasses fortification bonuses, but preserves capital protection.
+      this.changeControl(l.p,-100,b.key,null,true);
+      const line=s.invasion?.lines.find(x=>x.p===l.p);
+      const result=this.owner(l.p)===b.key?'함락':'장악도 '+s.provinces[l.p].control;
+      if(line)line.result='보급 단절 · '+result;
+      lost.push([null,PROVINCES[l.p].name+' · 보급 단절 · '+result]);
+      this.log('보급 단절 · '+PROVINCES[l.p].name+' '+result,'bad');
+    }
+    if(lost.length)s.pendingReports.push({special:'notice',title:'전선 보급 단절',lines:lost,foot:'의뢰 탭에서 매년 겨울까지 보급하세요.'});
+    delete s.frontSupply;
+  },
   invasionYear(){
     const s=this.state,w=s.invasion;
     if(!this.yearTurns||!this.battleMode())return;
-    if(w && w.year===s.day)return;
+    if(w?.year===s.day||s.frontSupply?.year===s.day)return;
+    this.settleSupply();
     if(w){
       for(const line of w.lines){
         if(!this.invasionValid(line))continue;
@@ -553,7 +589,7 @@ Object.assign(Game,{
     }
     if(!s.calamity||s.over||s.oath)return;
     const k=s.calamity,rise=s.calamityDay;
-    if((s.day-rise)%3!==0)return;
+    const assault=(s.day-rise)%3===0;
     const wave=1+Math.floor((s.day-rise)/3);
     const escalation=Math.min(5,wave-1);
     const breadth=s.wardedRise===rise?3:5;
@@ -568,10 +604,14 @@ Object.assign(Game,{
       }
     }
     if(!lines.length)return;
+    const cost=4800+900*escalation;
+    s.frontSupply={key:k,rise,year:s.day,cost,lines:lines.map(({p,f})=>({p,f,paid:false}))};
+    this.log('전선 보급 필요 · '+lines.length+'곳 · 겨울까지 총 '+cost*lines.length+'금','bad');
+    if(!assault)return;
     s.invasion={key:k,rise,year:s.day,wave,escalation,lines};
     s.pendingReports.push({special:'notice',title:'재앙의 동시 침공',enemy:FACTIONS[k].leader,
       lines:lines.map(l=>[null,PROVINCES[l.p].name+' · 장악도 '+s.provinces[l.p].control+' · '+l.slots+'개 방위 구역']),
-      foot:'올겨울까지 의뢰 탭의 대방위전에서 부대를 배치하세요. 비워 둔 구역은 장악도를 잃습니다.'});
+      foot:'매년 겨울까지 의뢰 탭에서 전선당 '+cost+'금을 보급하세요. 미보급 전선은 승리해도 붕괴합니다. 올해는 방위대도 배치하세요.'});
     this.log('재앙 동시 침공 · '+lines.length+'개 전선 · 의뢰 탭에서 겨울까지 방위대를 보내세요.','bad');
   },
   postDefense(p){

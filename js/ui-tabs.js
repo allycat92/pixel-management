@@ -747,6 +747,7 @@
         : c.scourge ? el('div', { class: 'story-banner boss-banner' }, uiIcon('skull', 14, '', '☠'), ` 재해 · ${FACTIONS[c.scourge].name} — 이기면 봉인이 다시 닫힙니다`) : null;
     return el('div', { class: `card quest-card cat-${c.cat} ${story ? 'story' : ''} ${c.boss || c.scourge ? 'boss' : ''} ${c.campaign ? 'campaign' : ''} ${c.final ? 'final' : ''}` },
       Game.contractPost(c)?el('button',{class:'linkish small',text:Game.postName(Game.contractPost(c))+' ›',onclick:()=>openPost(Game.contractPost(c))}):null,
+      c.crisisRate?el('div',{class:'small warn',text:'재앙 전시 감액 · 평시 보수의 '+c.crisisRate+'% 지급'}):null,
       banner, rivalBrief(c), localBrief(c), operationBrief(c),
       c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       el('div', { class: 'card-head' },
@@ -1045,6 +1046,17 @@
             '현재 부담 '+(s.cornered[q.f].strain||0)+'/100 · 단계별 성공 시 8 / 12 / 30 감소')),
           button(away?'작전 중':q.wait?'내년 재개':'출격 준비',()=>{const c=Game.postSeal(q.f);if(c)openDispatch(c);},away||q.wait)));
       }
+      root.append(panel);
+    }
+    const supply=Game.supplyLines();
+    if(supply.length){
+      const b=s.frontSupply,unpaid=supply.filter(l=>!l.paid),total=unpaid.length*b.cost;
+      const panel=board('재앙 전선 보급 · '+s.day+'년 · 미보급 '+unpaid.length+'곳',true);
+      panel.append(el('p',{class:'small warn',text:'겨울까지 매년 보급해야 합니다. 미보급 전선은 전투에 이겨도 다음 봄에 붕괴합니다. 재앙군 상대 신규 의뢰 보수는 평시의 20%입니다.'}));
+      if(total)panel.append(button('남은 전선 일괄 보급 '+total+'금',()=>Game.supplyFront(),s.gold<total));
+      for(const l of supply)panel.append(el('div',{class:'row'},
+        el('div',{class:'grow',text:PROVINCES[l.p].name+' · '+FACTIONS[l.f].name+' · 장악도 '+s.provinces[l.p].control}),
+        button(l.paid?'보급 완료':'보급 '+b.cost+'금',()=>Game.supplyFront(l.p),l.paid||s.gold<b.cost)));
       root.append(panel);
     }
     if(s.invasion&&!s.oath){

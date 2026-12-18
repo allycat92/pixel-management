@@ -253,6 +253,10 @@ Object.assign(Game, {
       c.marketRate=deal.won?20:-20;
       c.reward=Math.round(c.reward*(1+c.marketRate/100));
     }
+    if(this.yearTurns && s.calamity && c.target===s.calamity){
+      c.crisisRate=20;
+      c.reward=Math.round(c.reward*c.crisisRate/100);
+    }
     return c;
   },
 
