@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|mythic-orders|raid-pace|raid-levels|fort-levels|siege-levels] [pressure|scan|targets JSON] [seed offset]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|mythic-orders|raid-pace|raid-levels|fort-levels|siege-levels] [expanded|pressure|scan|targets JSON] [seed offset]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -213,7 +213,54 @@ function raidOrderMatrix(G,enemy){
     {holdRage:[first,rage,rage],late:[first,first,rage]})
  };
 }
-function measureRaid(G,B,card,party,lv,terrain,orders,control){
+
+// Controlled combat only. Keep item stats, enemy, terrain and RNG fixed.
+// One improved tactical item per direct company. No campaign finances here.
+function expandedOrders(G,B,card,party,lv,terrain){
+ const p=G.raidPatterns[card.enemy],k=p.blast||p.skill.aim==='cluster'?'scatter':p.pressure?'rotate':'screen';
+ const all=x=>[[x,x,x]],mix=['rotate','scatter','screen'];
+ const plans={auto:all('auto'),scatter:all('scatter'),screen:all('screen'),rotate:all('rotate'),
+   split:[mix],cover:[['rotate','screen','screen']],wide:[['rotate','scatter','scatter']],
+   phase:p.tier?raidOrderMatrix(G,card.enemy).phase:
+    [mix,['rotate',k,k],['rotate',k,'screen']]};
+ const control={},rows=[];
+ for(const [label,orders] of Object.entries({...plans,parts:plans.phase,noRune:plans.phase})){
+  const v=measureRaid(G,B,card,party,lv,terrain,orders,control,label);
+  rows.push({label,...v});
+ }
+ return rows;
+}
+function expandedSiege(G,B,prepared,rush,party,stage,lv,province){
+ const rows=[];
+ const modes={auto:[],rush:['rush','rush','rush'],pin:['pin','wing','wing'],escort:['pin','escort','wing'],
+   archers:['pin','archers','archers'],advance:['pin','escort','wing'],reform:['pin','escort','wing'],
+   gate:['pin','escort','wing'],general:['pin','escort','wing'],unprepared:['pin','escort','wing']};
+ for(const [label,roles] of Object.entries(modes)){
+  const reacting=['advance','gate','general','unprepared','reform'].includes(label);
+  const troops=party.slice(0,3).map((t,i)=>{
+   const reserve=i===2&&['gate','general'].includes(label);
+   return {...t,deployment:reserve?'reserve':['center','left','right'][i],
+    directive:label==='rush'?'rush':'auto',
+    plan:{...(roles.length&&label!=='rush'?{duty:roles[i]}:{}),
+      ...(reacting?{opening:'rush',decapitate:label==='reform'?'regroup':'pursue'}:{}),
+      ...(reserve?{relief:label}:{})}};
+  });
+  const spec=G.muster(label==='unprepared'?rush:prepared,troops);
+  assert.ok(spec.warOrders&&spec.armySize===50);
+  const own=spec.groups.filter(g=>g.kind==='own');
+  assert.equal(own.length,3);
+  for(const g of own){
+   const u=g.units.find(x=>x.cls==='warrior')||g.units[0];
+   u.runes={guard:1.5};
+  }
+  const rec=B.run(spec),log=rec.frontLog;
+  rows.push({stage,province,lv,label,won:+(rec.winner===0),seconds:rec.t,
+   breach:+log.some(e=>e.text.includes('성벽 돌파')),general:+log.some(e=>e.text.includes('적 장군 전사')),
+   reserve:+log.some(e=>e.text.includes('예비대 투입')),rival:+spec.groups.some(g=>g.rivalGuild)});
+ }
+ return rows;
+}
+function measureRaid(G,B,card,party,lv,terrain,orders,control,label){
  const {enemy,raidSize:size}=card,pattern=G.raidPatterns[enemy];
  const {phaseKeys,lanes}=require('./raid_strategies.js');
  const counter=pattern.blast||pattern.skill.aim==='cluster'?'scatter':pattern.pressure?'rotate':'screen';
@@ -224,6 +271,7 @@ function measureRaid(G,B,card,party,lv,terrain,orders,control){
  const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,
   deployment:['center','left','right'][j],directive:cmd[0][j],
   plan:cmd.length===1?{}:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
+ if(label==='parts')troops[0].plan.priority='part';
  const spec=G.muster(card,troops);
  if(control){
   const frozen=JSON.stringify(spec,(k,v)=>k==='directive'||k==='plan'?undefined:v);
@@ -242,6 +290,11 @@ function measureRaid(G,B,card,party,lv,terrain,orders,control){
   for(const u of g.units)assert.equal(u.tactics.directive||'auto',t.directive);
   assert.deepEqual({...g.plan},t.plan);
  }
+ if(label&&label!=='noRune')own.forEach((g,i)=>{
+  const rune=['rotate','scatter','guard'][i],cls=i===1?'archer':'warrior';
+  const u=g.units.find(x=>x.cls===cls);
+  assert.ok(u);u.runes={[rune]:1.5};
+ });
  const st=B.begin(spec);
  let phase=0,checks=0;
  while(!st.over){
@@ -257,7 +310,7 @@ function measureRaid(G,B,card,party,lv,terrain,orders,control){
  const rec=B.record(st);
  assert.notEqual(rec.end,'time');
  return {enemy,tier:pattern.tier||String(size),lv,terrain,cmd:cmd.map(v=>v.join('/')).join('>'),
-  phase,checks,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
+  phase,checks,broken:+rec.debrief.broken,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
 }
 function run(seed,stage,script,places=false,siteKey=null){
  const survey=places==='siege-levels';
@@ -333,6 +386,29 @@ function run(seed,stage,script,places=false,siteKey=null){
   party.push({companyId:co.id,memberIds:list.map(m=>m.id)});
  }
  assert.ok(G.bedsUsed()<=G.capacity());
+ if(workerData.expansion&&places==='field'){
+  const rows=[];
+  const loc=['frostpass','manaspring','nfort','frost','valen'][(seed-1)%5];
+  const target=G.owner(loc);
+  for(const type of ['siege','warDefense']){
+   const c=G.makeContract({province:loc,issuer:'crown',target,type,level:G.armySite(loc).stars});
+   assert.equal(G.dispatchSlots(c),1);
+   const modes={auto:{},rush:{directive:'rush'},flank:{directive:'flank'},pin:{plan:{duty:'pin'}},
+    archers:{plan:{duty:'archers',decapitate:'pursue'}},react:{plan:{duty:type==='siege'?'escort':'pin',opening:'rush',decapitate:'pursue'}}};
+   for(const [label,o] of Object.entries(modes)){
+    const enemy=s.rivalry.teams[0];
+    if(seed%2){enemy.patron=target;enemy.term=s.day+4;}
+    const spec=G.muster(c,[{...party[0],...o}]);
+    assert.equal(spec.armySize,30);
+    const g=spec.groups.find(g=>g.kind==='own');
+    g.units.find(u=>u.cls==='warrior').runes={flank:1.5};
+    const rec=ctx.Battle.run(spec);
+    rows.push({type,province:loc,label,level,rival:+spec.groups.some(g=>g.rivalGuild),
+     won:+(rec.winner===0),seconds:rec.t});
+   }
+  }
+  return rows;
+ }
  if(mythic||places==='raid-levels'){
   const rows=[],cards={},lands=vm.runInContext('PROVINCES',ctx);
   for(const size of stage===5?[30,50,'ancient','calamity']:[stage===3?30:50]){
@@ -342,7 +418,9 @@ function run(seed,stage,script,places=false,siteKey=null){
   const targets=workerData.targets;
   const recommended=new Map();
   if(mythic)for(const [enemy,r] of Object.entries(G.raidPatterns)){
-   if(r.tier)recommended.set(enemy,G.raidRecommendation(enemy,r.size)[0].level);
+   if(workerData.expansion){
+    if(stage===5?r.tier:!r.tier&&r.size===(stage===3?30:50))recommended.set(enemy,G.raidRecommendation(enemy,r.size)[0].level);
+   }else if(r.tier)recommended.set(enemy,G.raidRecommendation(enemy,r.size)[0].level);
    else if(pace)recommended.set(enemy,G.parLevel());
   }
   const levels=mythic?[...new Set(recommended.values())]:targets?[...new Set(Object.values(targets).flatMap(v=>Object.values(v).flat()))].sort((a,b)=>a-b)
@@ -366,7 +444,9 @@ function run(seed,stage,script,places=false,siteKey=null){
     if(mythic){
      if(lv!==recommended.get(enemy))continue;
      if(pace){
-      if(workerData.matrix){
+      if(workerData.expansion){
+       rows.push(...expandedOrders(G,ctx.Battle,{...card,enemy,province},party,lv,terrain));
+      }else if(workerData.matrix){
        if(!r.tier || (enemy==='심연아귀 루멘')!==(workerData.matrix==='lumen'))continue;
        if(workerData.matrix==='duo' && !['황금갑충 케프라','폭풍조 아르켄'].includes(enemy))continue;
        if(workerData.matrix==='trio' && !['녹각왕 에르딘','황금갑충 케프라','폭풍조 아르켄'].includes(enemy))continue;
@@ -505,6 +585,10 @@ function run(seed,stage,script,places=false,siteKey=null){
     }
     if(workerData.timing){
      if(lv!==G.siegeRecommendation(recon.operation.base).three)continue;
+     if(workerData.expansion){
+      rows.push(...expandedSiege(G,ctx.Battle,prepared,rush,party,stage,lv,province));
+      continue;
+     }
      const troops=party.slice(0,3).map((u,i)=>({...u,deployment:['center','left','right'][i]}));
      for(const [approach,card] of Object.entries({rush,prepared})){
       const spec=G.muster(card,troops);
@@ -772,22 +856,25 @@ if(!isMainThread){
  const places=process.argv[6],pressure=process.argv[7]==='pressure';
  if(pressure)assert.equal(places,'raid-mix');
  assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster','mythic-orders','raid-pace','raid-levels','fort-levels','siege-levels'].includes(places));
- if(places==='raid-levels')assert.ok((min>=3&&max<=4)||(min===5&&max===5));
+ const expansion=process.argv[7]==='expanded';
+ if(expansion)assert.ok(['field','raid-pace','siege-levels'].includes(places));
+ if(places==='raid-pace'&&expansion)assert.ok(min>=3);
+ else if(places==='raid-levels')assert.ok((min>=3&&max<=4)||(min===5&&max===5));
  else if(places==='patterns'||places==='raid-lines'||isOrderTrial(places))assert.ok(min>=3&&max<=4);
  else if(places==='siege-levels')assert.ok(min>=4&&max<=5);
  else if(places==='fort-levels')assert.ok(min===4&&max===4);
  else if(places && places!=='raids' && places!=='actives' && places!=='war-elites')assert.ok(min===max && (min===5 || (places==='field'&&min>=3) || (places==='engines'&&min===4)));
- const targets=['raid-levels','siege-levels'].includes(places) && process.argv[7] && !(process.argv[7]==='scan'||places==='siege-levels'&&process.argv[7]==='timing')?JSON.parse(process.argv[7]):null;
+ const targets=['raid-levels','siege-levels'].includes(places) && process.argv[7] && !(process.argv[7]==='scan'||places==='siege-levels'&&(process.argv[7]==='timing'||expansion))?JSON.parse(process.argv[7]):null;
  const phases=places==='mythic-orders'&&process.argv[7]==='phases';
  const selection=!phases&&places==='mythic-orders'&&process.argv[7]&&process.argv[7]!=='scan'?JSON.parse(process.argv[7]):null;
  const offset=['siege-levels','raid-levels','mythic-orders'].includes(places)?Number(process.argv[8]||0):0;
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,timing:places==='siege-levels'&&process.argv[7]==='timing',matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,expansion,timing:places==='siege-levels'&&(process.argv[7]==='timing'||expansion),matrix:['lumen','other-mythics','trio','duo'].includes(process.argv[7])?process.argv[7]:null}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
-   if(phases||places==='raid-pace'||(places==='siege-levels'&&process.argv[7]==='timing')){console.log(JSON.stringify(sample));return;}
+   if(expansion||phases||places==='raid-pace'||(places==='siege-levels'&&(process.argv[7]==='timing'||expansion))){console.log(JSON.stringify(sample));return;}
    samples.push(sample);
    if(samples.length%(places==='raid-mix'?18:n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;
