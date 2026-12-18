@@ -138,6 +138,7 @@ Object.assign(Game,{
     const treaties=s.ledger.treaties??={};
     treaties[relKey(w.a,w.b)]={a:w.a,b:w.b,until:s.day+3};
     for(const f of [w.a,w.b])this.changeStanding(f,4);
+    this.directorLearn('speech',3,'envoy');
     this.rememberGuild('전역','강화 중재 성공 · 수수료 +'+fee+'금 · 우선 의뢰 '+orders+'건 · 양국 평판 +4 · '+(s.day+3)+'년까지 불가침');
     this.saveManagement();return true;
   },
@@ -441,6 +442,7 @@ Object.assign(Game,{
     const h=s.court,pair=[w.a,w.b].sort().join('/');
     h.bonds[pair]=Math.min(100,h.bonds[pair]+22);
     for(const name of [w.a,w.b])h.favor[name]=Math.min(100,this.houseFavor(name)+6);
+    this.directorLearn('speech',3,'envoy');
     this.log('영지전 중재 · 양측 평판 +6 · −'+cost+'금');
     this.saveManagement();return true;
   },
@@ -547,6 +549,7 @@ Object.assign(Game,{
     if(!rows.length||s.gold<cost)return false;
     s.gold-=cost;
     for(const l of rows)l.paid=true;
+    this.directorLearn('supply',rows.length);
     if(s.accounts)s.accounts.supply=(s.accounts.supply||0)+cost;
     this.log('전선 보급 · '+rows.map(l=>PROVINCES[l.p].name).join(', ')+' · −'+cost+'금','world');
     this.saveManagement();
@@ -604,7 +607,7 @@ Object.assign(Game,{
       }
     }
     if(!lines.length)return;
-    const cost=4800+900*escalation;
+    const cost=this.directorCost(4800+900*escalation,'front');
     s.frontSupply={key:k,rise,year:s.day,cost,lines:lines.map(({p,f})=>({p,f,paid:false}))};
     this.log('전선 보급 필요 · '+lines.length+'곳 · 겨울까지 총 '+cost*lines.length+'금','bad');
     if(!assault)return;

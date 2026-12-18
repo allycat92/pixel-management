@@ -1086,7 +1086,7 @@ Object.assign(Game, {
   },
   expeditionCost(c) {
     const base=this.baseExpeditionCost(c);
-    return base?this.marketPrice(base,c.province):0;
+    return base?this.directorCost(this.marketPrice(base,c.province),'expedition'):0;
   },
   baseExpeditionCost(c) {
     if(!this.yearTurns || !this.battleMode()) return 0;
@@ -1403,7 +1403,13 @@ Object.assign(Game, {
     this.settleRival(c, won, report);
     if(c.ruin?.chain) this.finishRuin(c,won,report);
     if (this.yearTurns) {
-      if (won) this.chapterReward(mission,c,allMembers,report);
+      if(won){
+        if(own.length>=2||c.war)this.directorLearn('command',1,own.length>=2?'veteran':null);
+        if(c.invasion)this.directorLearn('supply',1,'shield');
+        else if(c.raidSize||c.campaign||mission.expedition)this.directorLearn('supply');
+        if(c.type==='envoy'||(c.war&&!c.invasion))this.directorLearn('speech');
+        this.chapterReward(mission,c,allMembers,report);
+      }
       this.resolveGuildEncounter(mission,won,report);
       this.regionalResult(c,won,report);
     }
@@ -1504,7 +1510,7 @@ Object.assign(Game, {
         let dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
         if (!won && (fought.rec.end === 'retreat' || (fought.spec.mr && fought.rec.end === 'time'))) dm = Math.round(dm * KB.RETREAT_MORALE);   // 질서 있게 물러났다 (대참사도: 남은 수습이 데리고 물러났다). MOR: 사기 규칙 전투의 시간 끝도
         const mo0 = m.morale;
-        if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
+        if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m,dm<0&&own.length>1&&this.directorHas('veteran')?dm*.8:dm);
         if (fought.spec.mr) r.dm = m.morale - (mo0 ?? 65);   // MOR: 보고서의 단원별 「의욕 −3」 (보이기만 — 사기 규칙 전투의 보고서에만 적는다)
         if (saved) inj = injEff = 1;   // 의무실이 살린 단원: 반드시 다친다 (공용 난수는 쓰지 않는다 — 위)
         if (inj > 0) {
@@ -1531,7 +1537,7 @@ Object.assign(Game, {
       if (this.isCaptain(m) && outcome === 'disaster') inj = injEff = 1;
       if (m.fatigue >= 80) { inj *= 1.5; injEff *= 1.5; }
       const dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
-      if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m, dm);
+      if (dm > 0 || !mods.noMoraleLoss) this.changeMorale(m,dm<0&&own.length>1&&this.directorHas('veteran')?dm*.8:dm);
       if (saved) {
         // 의무실이 살린 단원 (옛 판정이면 전사 — 대참사뿐): 크게 다친다. 기간은 임무·단원별 난수열 (공용 난수는 쓰지 않는다)
         r.injury = 2 + Math.floor(this.missionRng(mission, 0x736176, m.id)() * 3) + (outcome === 'disaster' ? 2 : 0);
@@ -1594,7 +1600,7 @@ Object.assign(Game, {
     dead.forEach((r) => {
       s.mercs.forEach((m) => {
         const grief = (m.rel && m.rel[r.id]) >= FRIEND_REL;
-        this.changeMorale(m, grief ? -25 : -8);
+        this.changeMorale(m,(grief?-25:-8)*(this.directorHas('iron') ? .7 : 1));
         if (grief) this.careerEvent(m, '전우를 잃음 · ' + r.name);
         if (grief) this.log(`${m.name}${josa(m.name, '이', '가')} 전우 ${r.name}${josa(r.name, '이', '가')} 전사해 깊이 슬퍼합니다.`, 'bad');
       });

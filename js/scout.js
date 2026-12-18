@@ -260,6 +260,9 @@ Object.assign(Game, {
     const classes = Object.keys(CLASSES);
     if (!cls) cls = classes[Math.floor(r() * classes.length)];
     else if (Array.isArray(cls)) cls = cls[Math.floor(r() * cls.length)];
+    if(this.directorHas('talent')&&seed%10===0)best=Math.max(2,best||1);
+    w=Math.max(0,w-Math.floor(this.directorSkill('eye')/25));
+    shown+=Math.floor(this.directorSkill('eye')/40);
     let nat = this.rollNatureWith(r);
     for (let i = 1; i < (best || 1); i++) { const x = this.rollNatureWith(r); if (x.gv > nat.gv) nat = x; }
     const traits = [nat.trait, nat.trait2, nat.trait3].filter((k) => k && k !== 'none');

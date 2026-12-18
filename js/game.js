@@ -1665,6 +1665,7 @@ const Game = {
 
   // ───────── 컨디션: 피로 / 사기 / 관계 ─────────
   changeMorale(m, d) {
+    if(d<0)d*=1-this.directorBoost("trust",10)/100;
     if (d && this.hasFx(m)) d *= this.traitFx(m, d < 0 ? 'moraleLoss' : 'moraleGain');
     m.morale = clamp(Math.round((m.morale ?? 65) + d), 0, 100);
   },
@@ -1754,7 +1755,7 @@ const Game = {
     const s = this.state, before = this.rel(a, b);
     s.talkYear = s.day;
     s.gold -= 20;
-    this.addRel(a, b, before < 0 ? 25 : 15);
+    this.addRel(a,b,Math.round((before<0?25:15)*(1+this.directorBoost('trust',10)/100-(this.directorHas('iron') ? .2 : 0))));
     this.log('길드 면담 · ' + a.name + ' · ' + b.name + ' 친밀도 ' + before + ' → ' + this.rel(a, b), 'good');
     this.saveManagement();
     return true;
@@ -2086,6 +2087,7 @@ const Game = {
       this.personalStory(m);
       if (this.isCaptain(m) || m.hero) this.rememberGuild('인물',m.name+' 입단 · '+this.className(m));
     }
+    if(this.director())this.directorLearn('eye',1,this.fieldPotential(m)>=90?'talent':null);
     if (this.state.accounts) this.state.accounts.joined++;
     if (this.yearTurns && this.canAge(m)) {
       const s = this.state;
@@ -2141,7 +2143,9 @@ const Game = {
       this.markHeirlooms(m,end);
       this.rememberGuild('인물',this.className(m)+' '+m.name+' '+end+' · 출격 '+m.quests+'회');
     }
-    s.alumni.push({ memberId:m.id, ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
+    if(end==='은퇴')this.directorLearn('trust',2);
+    else if(end==='전사')this.directorLearn('trust',0,'iron');
+    s.alumni.push({ memberId:m.id, look:m.look, heroKey:m.hero, directorTraits:this.traitsOf(m), ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
@@ -2210,7 +2214,7 @@ const Game = {
     return '';
   },
 
-  retire(id) {
+  retire(id, deferSave=false) {
     const m = this.state.mercs.find((x) => x.id === id);
     if (!m || this.retirementBlock(m)) return false;
     const s = this.state;
@@ -2222,7 +2226,7 @@ const Game = {
     this.careerEvent(m, '명예 은퇴 · ' + this.retiredDuty(m));
     this.archiveCareer(m, '은퇴');
     this.removeMerc(m, '명예롭게 은퇴해 ' + this.retiredDuty(m) + ' 역할을 맡았습니다. 장비는 창고로 돌아왔습니다.', 'good', 0);
-    this.saveManagement();
+    if(!deferSave)this.saveManagement();
     return true;
   },
 
@@ -2563,7 +2567,7 @@ const Game = {
     };
     const list = s.annualReports ??= [];
     list.unshift(summary);
-    if (this.yearTurns) this.recordYear(summary);
+    if (this.yearTurns) { this.directorYear(summary); this.recordYear(summary); }
     if (list.length > 20) list.pop();
     this.log(a.year + '년 경영 결산 · 금고 ' + a.opening + ' → ' + s.gold + '금 · 의뢰 성공 ' + summary.completed + '건');
     if (!s.over) s.pendingReports.push({ special: 'annual', summary });
@@ -2796,7 +2800,7 @@ const Game = {
   // 유지비는 그 정산에 실제로 낼 외부 용병단만 (COST: 그 전에 계약이 끝나는 용병단은 빼고 — paydayUpkeepTotal)
   branchExpense(n=this.yearTurns?this.guildPosts().length-1:0){
     // Annual local staff plus coordination between branch pairs.
-    return n>0?n*(15+18*(n-1)):0;
+    return n>0?this.directorCost(n*(15+18*(n-1)),'finance'):0;
   },
   guildRent(year = this.state.day) {
     if (!this.yearTurns) return 0;

@@ -1054,9 +1054,10 @@ const UI = (() => {
       a.rent != null ? el('div', { class: 'small muted', text: '첫 5년은 무료입니다. 6년 차부터 연 10금씩 최대 60금까지 오릅니다. 누적 의뢰 완수 1건당 매년 5금씩 최대 40금을 후원받습니다.' }) : null,
       a.expedition ? line('원정비', signedGold(-a.expedition)+'금') : null,
       a.development ? line('합동 훈련·주문 제작', signedGold(-a.development)+'금') : null,
+      a.director?line('단장 지시',signedGold(-a.director)+'금'):null,
       a.supply?line('재앙 전선 보급',signedGold(-a.supply)+'금'):null,
       a.postSpend?line('거점 증축',signedGold(-a.postSpend)+'금'):null,
-      line('기타 수입·지출 합계', signedGold(a.other+(a.supply||0)+(a.expedition||0)+(a.development||0)+(a.postSpend||0)) + '금'),
+      line('기타 수입·지출 합계', signedGold(a.other+(a.director||0)+(a.supply||0)+(a.expedition||0)+(a.development||0)+(a.postSpend||0)) + '금'),
       a.unpaid ? line('미지급 급여', goldNum(a.unpaid) + '금', 'warn') : null,
       el('hr'),
       line('의뢰', '성공 ' + a.completed + '건 · 실패 ' + a.failed + '건 · 명성 ' + signed(a.repChange)),
@@ -2362,9 +2363,19 @@ const UI = (() => {
         : el('p', { text: '공개 훈장을 모두 얻었습니다.' }));
   }
 
+  function directorForm(){
+    const name=el('input',{maxlength:14,value:'에린','aria-label':'단장 이름'});
+    const origin=el('select',{'aria-label':'단장 출신'},Object.entries(Game.directorOrigins).map(([k,[label,focus]])=>
+      el('option',{value:k,text:label+' · '+Game.directorSkills[focus][0]+' 30'})));
+    const node=el('div',{class:'card director-office'},el('b',{text:'단장 · 나의 출신'}),
+      el('div',{class:'row-inline'},name,origin),
+      el('div',{class:'small muted',text:'30세로 취임합니다. 주특기 외 능력은 5에서 시작하며 활동에 따라 성장합니다.'}));
+    return {node,apply:()=>Game.beginDirector(origin.value,name.value)};
+  }
   function openStarterChoice() {
     if (!Game.needsStarter()) return finishSlot();
     // 난이도 순(쉬움 → 어려움)으로 보여 준다. 같은 난이도 안에서는 원래 순서
+    const director=Game.yearTurns&&!Game.director()?directorForm():null;
     const order = STARTER_CAPTAINS.slice().sort((a, b) => (STARTER_DIFFICULTY[a] || 2) - (STARTER_DIFFICULTY[b] || 2));
     const cards = order.map((k) => {
       const C = CAPTAINS[k], CC = CAPTAIN_CLASSES[k], d = STARTER_DIFFICULTY[k] || 2;
@@ -2378,7 +2389,7 @@ const UI = (() => {
         // Q96-1: 누구와 잘 맞는지 — 대장의 기본 계열(CC.style)로만 정하는 한 줄 (승률·수치 없음)
         STARTER_PARTNER[CC.style] ? el('div', { class: 'small muted', text: `함께 두기 좋은 역할: ${STARTER_PARTNER[CC.style]}` }) : null,
         el('div', { class: 'small pitch', text: `“${C.pitch[0][1]}”` }),
-        el('button', { class: 'btn primary guard', onclick: () => { Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
+        el('button', { class: 'btn primary guard', onclick: () => { director?.apply(); Game.state.reportSlot = null; Game.chooseStarter(k); finishSlot(); } }, `${C.name}${josa(C.name, '과', '와')} 시작한다`),
         // Q67: 난이도·역할·고르기 단추를 먼저 읽게 — 기술 3개·수치·능력치는 접어 둔다 (글은 그대로, 펼치면 전부)
         el('details', { class: 'starter-skills small' }, el('summary', { text: '기술 보기' }),
           skillList({ actives: CC.acts.map((b) => ({ name: b.name, battle: describeBattle(b) })),
@@ -2386,7 +2397,7 @@ const UI = (() => {
           el('div', { class: 'small muted', text: `힘 ${CC.base.str} · 민첩 ${CC.base.dex} · 지력 ${CC.base.int} · 체력 ${CC.base.hp}` })));
     });
     openModal(el('div', {},
-      eventArt('start'),
+      eventArt('start'),director?.node,
       el('h2', { text: `첫 용병대장을 고르세요 (${cards.length}명)` }),
       replayGoals(),
       el('p', { class: 'muted small', text: `용병단을 이끌 대장입니다. 대장은 고유 직업, 전투 기술 2개와 지휘 능력을 갖춘 단 한 명뿐인 인물이며, 선택받지 못한 ${STARTER_CAPTAINS.length - 1}명은 다시 만날 수 없습니다. 난이도(쉬움·보통·어려움)는 이 대장으로 시작한 길드가 얼마나 수월하게 자리 잡는지를 뜻합니다. 앞줄이 버티는 동안 뒤에서 공격하거나 회복할 대원을 함께 두면 안정적입니다. ${Game.capRumorOn()
@@ -4669,7 +4680,7 @@ const UI = (() => {
   return {
     init, render, toast, tabs, setTab, codexTools,
     h: { el, accountsView, yearText, icon, uiIcon, renderRichText, itemIcon, emptySlotIcon, facilityIcon, traitIcon, factionCrest, enemyEmblem, classEmblem, kingFace, kingsRow, monsterPicture, portrait, artPortrait, eventArt, mini, chipFace, bonusText, signed, refineButton, refineTip, companyFlag, factionFlag, factionTag, soldierLook, condTags, statusLabel, mercCard, careerBook, prospectRow, staffRow, wageDelta, roleBadge, aideBadge, skillList, showK, contractReadyCompanies, brLines, capDeskHelp, glossTip, tipMark, armWait, forecastIf, newLeavers, shownRankIndex: () => rankAt(shownTop().rep) },
-    openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
+    directorForm, openModal, closeModal, confirmBox, openMerc, openTransfer, bulkEquipButton,   // Q113-1: 예비 인원 「배속」도 이 창
     nav, nudgeReserve,   // Q67
   };
 })();

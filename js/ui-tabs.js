@@ -363,6 +363,79 @@
     return d;
   }
 
+  function directorOffice(root,s){
+    const d=Game.director(),panel=ledgerFold('director','단장 집무실 · '+(d?d.generation+'대 '+d.name+' · '+(d.orderYear===s.day?'지시 완료':'지시 가능'):'출신 선택'));
+    root.append(panel);
+    const note=text=>el('div',{class:'small muted',text});
+    const btn=(text,onclick,disabled=false)=>el('button',{class:'btn small',text,onclick,disabled});
+    if(!d){
+      const form=UI.directorForm();
+      panel.append(form.node,btn('단장 취임',()=>{if(form.apply())Game.saveManagement();}));
+      return;
+    }
+    const body=el('div',{class:'director-office'});
+    panel.append(body);
+    const skillText=stats=>Object.entries(stats).map(([k,v])=>Game.directorSkills[k][0]+' '+v).join(' · ');
+    const face=d.look.cap||d.heroKey?UI.h.artPortrait(Art.idOf.merc({cap:d.look.cap,hero:d.heroKey}),d.look):UI.h.portrait(d.look,3);
+    const effects={
+      command:'다부대 명령 수용 +'+Game.directorBoost('command',5)+'%p',
+      finance:'지부 관리비 −'+Game.directorBoost('finance',8)+'%',
+      speech:'평판 획득 +'+Game.directorBoost('speech',10)+'%',
+      eye:'신규 지원자 등급 폭 −'+Math.floor(d.skills.eye/25)+' · 공개 특성 +'+Math.floor(d.skills.eye/40),
+      trust:'사기 손실 −'+Game.directorBoost('trust',10)+'% · 면담 +'+Game.directorBoost('trust',10)+'%',
+      supply:'원정비·보급비 −'+Game.directorBoost('supply',8)+'%'
+    };
+    body.append(el('div',{class:'row'},face,
+      el('div',{class:'grow'},el('b',{text:d.name+' · '+(s.day-d.born)+'세'}),
+        note((d.route||'창립')+' · '+Game.directorOrigins[d.origin][0]+' · '+d.since+'년 취임'),
+        note('개인 특성 '+d.traits.length+'/3 · '+(d.traits.map(k=>Game.directorTraits[k][0]).join(' · ')||'경력에 따라 획득')))),
+      note('능력당 한 해 최대 4점 · 현재 효과 (특성 별도)'),
+      el('div',{class:'director-grid'},Object.entries(Game.directorSkills).map(([k,[label,how,effect]])=>
+        el('div',{},el('b',{text:label+' '+d.skills[k]}),el('progress',{max:100,value:d.skills[k]}),note(effects[k]),note('성장 · '+how+' / 최대 · '+effect)))),
+      el('details',{},el('summary',{text:'특성 획득 기록과 조건'}),
+        Object.entries(Game.directorTraits).map(([k,[title,condition,effect]])=>
+          el('p',{class:d.traits.includes(k)?'small good':'small',text:title+' · '+(d.traits.includes(k)?'보유':condition+' (현재 '+(d.counts[k]||0)+')')+' · '+effect}))));
+    const actions=el('details',{},el('summary',{text:'단장 지시 · 연 1회'}));
+    body.append(actions);
+    for(const [k,[title,cost,desc]] of Object.entries(Game.directorOrders)){
+      const targets=k==='envoy'?FACTION_KEYS.filter(f=>Game.standingAfter(f,5,false)>Game.standing(f)).map(f=>[f,FACTIONS[f].name]):
+        k==='reinforce'?Game.supplyLines().filter(l=>l.paid&&s.provinces[l.p].control<100).map(l=>[l.p,PROVINCES[l.p].name]):[];
+      const pick=targets.length?el('select',{'aria-label':title+' 대상'},targets.map(([value,text])=>el('option',{value,text}))):null;
+      const block=Game.directorOrderBlock(k,targets[0]?.[0]);
+      actions.append(el('div',{class:'row'},el('div',{class:'grow'},el('b',{text:title+' · '+cost+'금'}),note(desc),block?note(block):null),
+        pick,btn('지시',()=>Game.directorOrder(k,pick?.value),!!block)));
+    }
+    const years=Math.max(0,d.since+10-s.day);
+    const succession=el('details',{},el('summary',{text:'후계자 · '+(years?years+'년 후 승계 가능':'승계 가능')}),
+      note('재임 10년부터 직접 승계할 수 있습니다. 가문 후보는 60세가 되면 다음 세대로 바뀝니다. 35~69세 은퇴자와 은퇴 가능한 대장이 후보입니다.'),
+      note('선대 능력의 20%는 역대 최고치만큼 보존됩니다. 가문은 35%와 주특기 10점, 내부는 10%와 개인 경력을 더합니다. 특성은 새로 얻습니다.'));
+    body.append(succession);
+    const candidates=Game.directorCandidates();
+    const chosen=candidates.find(x=>x.id===d.heir);
+    const select=el('select',{'aria-label':'승계 후보'},candidates.map(c=>el('option',{value:c.id,selected:c.id===d.heir,
+      text:c.route+' · '+c.name+' · '+c.age+'세'})));
+    const preview=el('div');
+    function show(){
+      const c=Game.directorSuccessor(select.value||candidates[0].id);
+      preview.replaceChildren();
+      if(!c)return;
+      const current=d.heir===c.id;
+      preview.append(note(Game.directorOrigins[c.origin][0]+(c.level?' · Lv.'+c.level+' · 출격 '+c.quests+'회':'')+(c.specialty?' · '+TRAITS[c.specialty].name:'')),
+        note('취임 예상 · '+skillText(c.skills)));
+      if(c.route==='은퇴자')preview.append(note('단장 취임과 함께 기존 은퇴 직책을 내려놓습니다.'));
+      if(c.route==='현역 대장')preview.append(el('p',{class:'small warn',text:(c.company||'예비 명단')+'에서 은퇴하며 장비는 창고로 돌아옵니다.'}));
+      preview.append(btn(current?'지정됨':'후계자 지정',()=>Game.nameDirectorHeir(c.id),current),
+        btn('승계 확정',()=>UI.confirmBox(c.name+'에게 단장직을 넘깁니다. '+(c.route==='현역 대장'?'현역 대장직에서 은퇴합니다. ':'')+'진행할까요?',()=>Game.handoverDirector(c.id)),!current||!!years));
+    }
+    select.addEventListener('change',show);
+    succession.append(note('지정 후보 · '+(chosen?.name||(d.heir?'현재 승계 불가':'미지정'))),select,preview);
+    show();
+    body.append(el('details',{},el('summary',{text:'역대 단장과 경력'}),
+      note('전승 능력 · '+(skillText(d.legacy)||'첫 세대')),
+      d.history.map(h=>note(h.since+'~'+h.end+'년 · '+h.name+' · '+skillText(h.skills))),
+      s.ledger.entries.filter(e=>e.kind==='단장').slice(0,10).map(e=>note(e.year+'년 · '+e.text))));
+  }
+
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
@@ -389,6 +462,7 @@
             s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
+    if(Game.yearTurns&&s.ledger)directorOffice(root,s);
     const policyStart=root.lastElementChild;
     GuildChapters.eraPanel(root,'companies');
     guildDecisions(root);

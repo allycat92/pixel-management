@@ -184,7 +184,9 @@ Object.assign(Game, {
           const { chance, style } = this.tacticsOf(m);
           // 수용도 값이 없는 구 편성은 기존 판단 규칙으로 재생한다.
           const order = this.orderAcceptance(m, o.c);
-          u.tactics = { chance, style, drill: 2, accept: order?.chance ?? 0 };
+          const coordination=own.length>1?this.directorBoost('command',5):0;
+          u.tactics = { chance, style, drill: 2, accept: order?Math.min(100,order.chance+coordination):0 };
+          if(c.invasion&&this.directorHas('shield'))u.st.def=Math.round(u.st.def*1.05);
           if(o.directive && o.directive!=='auto' && (Object.hasOwn(this.fieldOrders,o.directive) || (c.raidSize && Object.hasOwn(this.raidOrders,o.directive)))) u.tactics.directive=o.directive;
           this.eraUnit(m,u);
           for(const it of Object.values(m.equip||{}))if(it?.rune)

@@ -1592,3 +1592,10 @@ body.save-warn-on .modal-body { max-height: calc(100vh - 32px - var(--save-warn-
 .ruin-board { border-left: 3px solid #70b7ae; }
 .ruin-board .row-inline { flex-wrap: wrap; }
 .rumor-guide .card { padding: 8px; margin: 5px 0; }
+
+.director-office {display:grid;gap:10px;padding:12px;min-width:0}
+.director-office .row {flex-wrap:wrap;gap:8px}
+.director-office select,.director-office input {max-width:100%;min-width:0;padding:6px;border:1px solid #856037;border-radius:4px;background:#f1dfb6;color:#382519;font:inherit}
+.director-office summary {cursor:pointer;padding:7px 0;font-weight:bold}
+.director-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
+.director-grid progress {display:block;width:100%;height:8px;accent-color:#af802f}

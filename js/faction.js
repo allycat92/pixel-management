@@ -146,6 +146,7 @@ Object.assign(Game, {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
       d = d * (d > 0 ? w.gain : w.loss);
+      if(d>0)d*=1+this.directorBoost('speech',10)/100+(st.standing<0&&this.directorHas('envoy') ? .2 : 0);
       if (d > 0) d *= this.lmStandingMul(f);   // 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }

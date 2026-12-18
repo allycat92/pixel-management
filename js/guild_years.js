@@ -410,3 +410,183 @@ Object.assign(Game, {
     }
   }
 });
+
+// 단장 개인 기록은 길드 방침과 별개다. 기존 저장은 집무실에서 출신을 정한 뒤 시작한다.
+Object.assign(Game,{
+  directorOrigins:{
+    officer:['퇴역 장교','command','warrior'], noble:['몰락 귀족','speech','cleric'],
+    merchant:['상단 출신','finance','rogue'], veteran:['전직 용병','trust','warrior'],
+    scholar:['학자','eye','mage'], pioneer:['개척민','supply','archer']
+  },
+  directorSkills:{
+    command:['통솔','다부대·전쟁 승리','다부대 명령 수용 +5%p'],
+    finance:['흑자·지부 운영','지부 관리비 −8%'],
+    speech:['교섭·중재','평판 획득 +10%'],
+    eye:['영입·특별 훈련','지원자 등급 범위 축소·특성 공개'],
+    trust:['장기근속·은퇴','사기 손실 −10%·면담 효과 +10%'],
+    supply:['원정·전선 보급','원정비·보급비 −8%']
+  },
+  directorTraits:{
+    veteran:['백전노장','다부대 승리 12회','다부대 패전 사기 손실 −20%'],
+    talent:['인재 수집가','잠재력 90 이상 5명 영입','지원자 10%가 잠재력 두 번 중 높은 값 사용'],
+    envoy:['불패의 협상가','중재 성공 3회','적대 평판 회복 +20%'],
+    iron:['철혈의 단장','전사자 5명','전사 충격 −30% · 면담 효과 −20%'],
+    frugal:['구두쇠','포상 없이 8년 연속 흑자','지부 관리비 −4% · 매년 사기 −2'],
+    shield:['대륙의 방패','방위 구역 10회 사수','재앙 보급비 −5% · 방위대 방어력 +5%']
+  },
+  directorOrders:{
+    draft:['긴급 충원',200,'숙소에 신병 1명 즉시 영입'],
+    train:['특별 훈련',350,'대기 인원 다음 레벨 경험치 20% 지급'],
+    reinforce:['전선 집중 지원',500,'보급한 전선 한 곳 장악도 +20'],
+    award:['특별 포상',300,'전원 사기 +10'],
+    envoy:['외교 사절',250,'선택한 세력 평판 기본 +5']
+  },
+  director(){return this.yearTurns?this.state?.ledger?.director:null;},
+  directorSkill(key){return this.director()?.skills[key]||0;},
+  directorHas(key){return !!this.director()?.traits.includes(key);},
+  directorBoost(key,max){return Math.round(this.directorSkill(key)*max/100);},
+  directorCost(cost,key){
+    const cut=key==='finance'?this.directorBoost(key,8)+(this.directorHas('frugal')?4:0):
+      this.directorBoost('supply',8)+(key==='front'&&this.directorHas('shield')?5:0);
+    return Math.round(cost*(100-cut)/100);
+  },
+  beginDirector(origin,name){
+    const s=this.state;
+    if(!this.yearTurns||!s.ledger||s.over||this.director()||!Object.hasOwn(this.directorOrigins,origin))return false;
+    const [,focus,cls]=this.directorOrigins[origin];
+    const skills=Object.fromEntries(Object.keys(this.directorSkills).map(k=>[k,k===focus?30:5]));
+    s.ledger.director={name:String(name||'').trim().slice(0,14)||'에린',origin,skills,
+      look:{cls,uniform:1,skin:'#e9bf91',hair:'#51382c'},born:s.day-30,since:s.day,
+      generation:1,traits:[],counts:{},growth:{},history:[],legacy:{}};
+    this.rememberGuild('단장',this.director().name+' 취임 · '+this.directorOrigins[origin][0]);
+    return true;
+  },
+  directorLearn(key,amount=1,feat=null){
+    const d=this.director();
+    if(!d)return;
+    // 즉시 의뢰 반복으로 한 해에 모든 능력이 완성되는 것을 막는다.
+    const gain=Math.min(amount,4-(d.growth[key]||0),100-d.skills[key]);
+    d.skills[key]+=gain;
+    d.growth[key]=(d.growth[key]||0)+gain;
+    if(!feat)return;
+    const count=d.counts[feat]=(d.counts[feat]||0)+1;
+    const thresholds={veteran:12,talent:5,envoy:3,iron:5,frugal:8,shield:10};
+    if(count<thresholds[feat]||d.traits.includes(feat)||d.traits.length>=3)return;
+    d.traits.push(feat);
+    const text=d.name+' · '+this.directorTraits[feat][0]+' 특성 획득';
+    this.rememberGuild('단장',text);
+    this.log(text,'event');
+  },
+  directorYear(a){
+    const d=this.director(),s=this.state;
+    if(!d)return;
+    const profit=a.closing>a.opening;
+    if(!profit||d.award===a.year)d.counts.frugal=0;
+    this.directorLearn('finance',Number(profit)+Number(this.guildPosts().length>1),profit&&d.award!==a.year?'frugal':null);
+    if(s.mercs.some(m=>s.day-s.enlisted?.[m.id]>=5))this.directorLearn('trust');
+    if(this.directorHas('frugal'))for(const m of s.mercs)this.changeMorale(m,-2);
+    d.growth={};
+    if(d.heir==='family'&&s.day-d.since>=50&&(s.day-d.since-10)%40===0)delete d.heir;
+    if(s.day-d.since===10||(s.day-d.since>10&&s.day-d.born===65))this.log('단장 집무실에서 가문 후계자나 내부 인사에게 지휘권을 넘길 수 있습니다.','event');
+  },
+  directorOrderBlock(key,target){
+    const d=this.director(),s=this.state,o=this.directorOrders[key];
+    if(!d||s.over||!Object.hasOwn(this.directorOrders,key))return '지시 불가';
+    if(d.orderYear===s.day)return '올해 지시 완료';
+    if(s.gold<o[1])return '금화 부족';
+    if(key==='draft'&&this.bedsUsed()>=this.capacity())return '숙소 부족';
+    if(key==='train'&&!s.mercs.some(m=>m.status==='idle'&&!this.atCap(m)))return '훈련 대상 없음';
+    if(key==='reinforce'&&!this.supplyLines().some(l=>l.p===target&&l.paid&&s.provinces[l.p].control<100))return '보급 완료한 손상 전선 필요';
+    if(key==='envoy'&&(!FACTION_KEYS.includes(target)||!(this.standingAfter(target,5,false)>this.standing(target))))return '교섭 대상 없음';
+    return '';
+  },
+  directorOrder(key,target){
+    if(this.directorOrderBlock(key,target))return false;
+    const s=this.state,d=this.director(),[label,cost]=this.directorOrders[key];
+    d.orderYear=s.day;
+    s.gold-=cost;
+    if(s.accounts)s.accounts.director=cost;
+    let detail='';
+    if(key==='draft'){
+      const m=this.makeUnit('warrior',1,Math.random,this.rollNatureWith(Math.random));
+      this.enlist(m);detail=m.name;
+    }else if(key==='train'){
+      for(const m of s.mercs)if(m.status==='idle'&&!this.atCap(m))this.gainExp(m,Math.ceil(this.expToNext(m)*.2),undefined,'training');
+      this.directorLearn('eye',2);
+    }else if(key==='reinforce'){
+      this.changeControl(target,20);detail=PROVINCES[target].name;
+      this.directorLearn('supply');
+    }else if(key==='award'){
+      d.award=s.day;
+      for(const m of s.mercs)this.changeMorale(m,10);
+      this.directorLearn('trust');
+    }else{
+      this.changeStanding(target,5,[],false);detail=FACTIONS[target].name;
+      this.directorLearn('speech',2);
+    }
+    const text=d.name+' · '+label+' '+detail+' −'+cost+'금';
+    this.log(text,'good');this.rememberGuild('단장',text);
+    this.saveManagement();
+    return true;
+  },
+  directorCandidates(){
+    const d=this.director(),s=this.state;
+    if(!d)return [];
+    // 미성년인 가문 후보는 재임 10년째 성년이 된다. 장기 재임 시 다음 세대 친족이 이어받는다.
+    const tenure=s.day-d.since,branch=Math.max(0,Math.floor((tenure-10)/40));
+    const list=[{id:'family',name:['리안','세린','에단','로엔','유나','엘린'][(d.generation+branch)%6],
+      origin:d.origin,age:10+tenure-40*branch,route:'가문'}];
+    const add=(m,id,age,captain,route)=>{
+      if(id==null||age==null||age>69||age<35||d.history.some(h=>h.member===id)||d.member===id)return;
+      const traits=m.directorTraits||this.traitsOf(m);
+      const origin=traits.includes('genius')?'scholar':traits.includes('loyal')?'veteran':
+        traits.includes('scout')?'pioneer':captain?'officer':'veteran';
+      list.push({id:String(id),member:id,name:m.name,age,route,origin,heroKey:m.heroKey||m.hero,company:this.company(m.companyId)?.name,look:m.look,level:m.level,quests:m.quests||0,
+        specialty:traits.find(k=>['genius','loyal','scout'].includes(k))});
+    };
+    for(const m of s.mercs)if(this.isCaptain(m)&&!this.retirementBlock(m))add(m,m.id,this.ageOf(m),true,'현역 대장');
+    for(const a of s.alumni||[])if(a.end==='은퇴'&&!a.directed&&a.age!=null)
+      add(a,a.memberId,a.age+s.day-a.day,a.duty==='고문','은퇴자');
+    return list;
+  },
+  directorSuccessor(id){
+    const d=this.director(),s=this.state,c=this.directorCandidates().find(x=>x.id===id);
+    if(!c)return null;
+    const family=id==='family',legacy={},skills={};
+    for(const [k,v] of Object.entries(d.skills)){
+      legacy[k]=Math.max(d.legacy[k]||0,Math.floor(v*.2));
+      const base=legacy[k]+Math.floor(v*(family ? .35 : .1));
+      const training=k===this.directorOrigins[c.origin][1]?(family?10:Math.min(40,10+c.level)):0;
+      skills[k]=Math.min(100,base+training+(!family&&k==='command'?Math.min(15,Math.floor(c.quests/5)):0));
+    }
+    return {...c,skills,legacy};
+  },
+  nameDirectorHeir(id){
+    const d=this.director();
+    if(this.state.over||!this.directorSuccessor(id))return false;
+    d.heir=id;this.saveManagement();return true;
+  },
+  handoverDirector(id){
+    const d=this.director(),s=this.state;
+    if(!d||s.over||s.day-d.since<10||d.heir!==id)return false;
+    const c=this.directorSuccessor(id);
+    if(!c)return false;
+    if(c.route==='현역 대장'&&!this.retire(c.member,true))return false;
+    if(c.member!=null){
+      const a=s.alumni.find(a=>a.memberId===c.member);
+      a.directed=true;a.duty='단장';
+    }
+    if(d.member!=null){
+      const former=s.alumni.find(a=>a.memberId===d.member);
+      if(former)former.duty='전임 단장';
+    }
+    const history=d.history.concat({name:d.name,member:d.member,since:d.since,end:s.day,traits:d.traits,skills:d.skills});
+    s.ledger.director={name:c.name,member:c.member,heroKey:c.heroKey,origin:c.origin,route:c.route,look:c.look||
+      {cls:this.directorOrigins[c.origin][2],uniform:d.generation%3,skin:'#e9bf91',hair:'#51382c'},
+      born:s.day-c.age,since:s.day,generation:d.generation+1,traits:[],skills:c.skills,
+      legacy:c.legacy,counts:{},growth:{},history,orderYear:d.orderYear};
+    const text=d.name+' → '+c.name+' · '+c.route+' 승계';
+    this.rememberGuild('단장',text);this.log(text,'good');
+    this.saveManagement();return true;
+  }
+});
