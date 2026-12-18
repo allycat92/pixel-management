@@ -551,7 +551,7 @@ const Stats = (() => {
   // 표시는 전투 예상과 같은 시간 보정식에서 온다. 버티는 의뢰에는 해당하지 않는다.
   function timeRisk(spec) {
     if (!spec.bm || spec.rule === 'hold' || KN.BM_TIME_K <= 0) return false;
-    const lim = spec.limit || KN.LIMIT, edge = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups);
+    const lim = spec.limit || KN.LIMIT, edge = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups)*(spec.hpScale||1);
     // 현 보정값에서 약 31초: Q11의 2인 거점 공략부터 이유를 표시한다.
     return tk > edge && timeSurvival(tk, lim, edge) <= 0.92;
   }
@@ -673,7 +673,7 @@ const Stats = (() => {
       if (spec.groups.some((g) => g.units.some((u) => u.ult))) cal *= ultCal(spec, bandOf(sure(m * cal)));
       // 4단계 시간 보정: 버티는 의뢰가 아니면 적을 다 깎는 어림 시간으로 ① R 을 고치고 ② 시간 초과의 몫만큼 승률을 깎는다
       if (spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
-        const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd);
+        const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd)*(spec.hpScale||1);
         const R1 = sure(m * cal * Math.pow(KN.BM_TIME_MID * lim / Math.max(tk, T0), KN.BM_TIME_BIAS));
         return tk > T0 ? fromP(R1, timeSurvival(tk, lim, T0)) : { R: +R1.toFixed(3), band: bandOf(+R1.toFixed(3)) };
       }

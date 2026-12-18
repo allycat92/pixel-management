@@ -432,7 +432,10 @@ Object.assign(Game, {
     if (this.yearTurns && bm && s.ledger) this.guildFormation(c,groups);
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
-    if(this.yearTurns && bm)this.prepareField(c,spec,units);
+    if(this.yearTurns && bm){
+      this.prepareField(c,spec,units);
+      this.setBattleHealth(spec,c);
+    }
     if (armySize && groups.some(g=>g.kind==='support' && g.units.some(u=>u.engine==='ram')))
       spec.ramEscort=1;
     if(spec.ramEscort) spec.breachAdvance=1;
@@ -629,6 +632,13 @@ Object.assign(Game, {
     return [p.skill.name+' · '+p.hint,counter].filter(Boolean).join(' ');
   },
 
+  // Both sides use the same HP budget. Do not scale attack, defense or skill timers.
+  // Keep the multiplier on the frozen spec so old departures and replays stay intact.
+  setBattleHealth(spec,c){
+    spec.hpScale=c.raidSize?1.65:spec.armySize?2.1:2.35;
+    if(spec.rule!=='hold')spec.limit=c.raidSize?135:120;
+  },
+
   // 전투 기록에 지역명과 실제 지형 좌표를 저장한다.
   groundPlan(c) {
     if (!this.yearTurns || !this.battleMode()) return null;
@@ -638,61 +648,85 @@ Object.assign(Game, {
     const op = c.operation, siege = !!op, boss = !!(c.raidSize || c.boss || c.kings || ENEMIES[c.enemy]?.boss);
     const done = op?.stage === 'assault' ? op.cleared : [];
     const zones = [];
-    const seed = this.contractSalt(c);
-    const add = (kind,x,y,w,h) => zones.push({kind,x,y,w,h,shape:Stats.mix(seed,x,y,w,h)});
-    const pair = (kind, x, y, w, h) => {
-      add(kind, x, y, w, h);
-      add(kind, 320 - x - w, y, w, h);
+    // A single relief pattern connects related features. Optional siege works only
+    // remove features, never reroll the rest of the battlefield.
+    const seed = this.contractSalt(op?.base || c);
+    const rng=Stats.rng(Stats.mix(seed,0x72696467));
+    const between=(a,b)=>a+Math.floor(rng()*(b-a+1));
+    const east=rng()<0.5,low=rng()<0.5;
+    const add=(kind,x,y,w,h)=>{
+      x=clamp(x,0,320-w);y=clamp(y,80,170-h);
+      zones.push({kind,x,y,w,h,shape:Stats.mix(seed,x,y,w,h)});
     };
-    const low = (op?.base.id ?? c.id ?? 0) % 2;
-    const y = low ? 130 : 86;
-    if (region === 'forest') {
-      if (!done.includes('logging')) pair('brush', 87, 101, 51, 48);
-      add('brush', 142, y, 36, 32);
-    } else if (region === 'swamp' || region === 'coast') {
-      const depth = region === 'swamp' ? 54 : 32;
-      if (!done.includes('dam')) add('mud', 117, low ? 170-depth : 80, 86, depth);
-      add('poison', 148, low ? 145 : 85, 24, 20);
-    } else if (region === 'frost') {
-      add('ice', 83, 101, 154, 48);
-    } else if (region === 'mountain') {
-      pair('fire', 115, 114, 30, 22);
-      if (!done.includes('engineers')) {
-        add('wall', 153, 80, 14, 26);
-        add('wall', 153, 144, 14, 26);
+    // Coordinates run from the main bank towards the open side of the valley.
+    const patch=(kind,x,y,w,h)=>add(kind,east?320-x-w:x,low?170-y-h:80+y,w,h);
+    const bank=between(83,112), bend=between(12,29);
+    if(region==='forest'){
+      const main=between(56,76),depth=between(38,57);
+      const edge=between(0,9),spur=between(34,50),tail=between(23,39);
+      if(!done.includes('logging')){
+        patch('brush',bank-13,edge,main,depth);
+        patch('brush',bank+main-23,bend,spur,tail);
       }
-    } else if (region === 'desert') {
-      add('fire', 137, y, 46, 31);
-    } else {
-      pair('brush', 99, y, 34, 29);
+      patch('brush',between(177,209),between(47,60),between(28,48),27);
+    }else if(region==='swamp'||region==='coast'){
+      const width=between(77,112),depth=region==='swamp'?between(45,64):between(25,39);
+      const inlet=between(94,124),pool=between(0,8);
+      if(!done.includes('dam'))patch('mud',inlet,pool,width,depth);
+      patch('poison',inlet+Math.floor(width*.56),pool+Math.floor(depth*.28),between(21,32),between(15,23));
+    }else if(region==='frost'){
+      // Two separate ice sheets leave a winding strip of bare ground.
+      const split=between(139,180);
+      patch('ice',bank-17,between(2,15),split-bank+17,between(36,56));
+      patch('ice',split+between(4,12),between(29,46),between(55,83),between(29,44));
+    }else if(region==='mountain'){
+      const ridge=between(130,154),upper=between(18,32),lower=between(13,25);
+      patch('fire',ridge-29,upper-8,between(24,39),between(15,23));
+      patch('fire',ridge+between(27,42),between(43,56),between(18,27),between(11,18));
+      if(!done.includes('engineers')){
+        patch('wall',ridge,0,between(11,18),upper);
+        patch('wall',ridge+between(8,24),90-lower,between(13,22),lower);
+      }
+    }else if(region==='desert'){
+      patch('fire',bank-7,between(2,22),between(38,53),between(23,37));
+    }else{
+      patch('brush',bank,between(2,17),between(37,54),between(21,34));
+      patch('brush',between(160,205),bend+between(10,25),between(20,32),between(14,25));
     }
+    const relief=Stats.rng(Stats.mix(seed,0x68696c6c));
+    const shift=Math.floor(relief()*21)-10;
+    const y=low?130-shift:87+shift;
     if (site) {
       const {defender,castle,tier}=site;
       const x=defender?176:132;
       // 두 벽 사이의 통로가 성문이다. 진입한 공격군만 감속한다.
       if (castle && !done.includes('engineers')) {
         const gap=tier===5?34:tier===4?40:48;
-        const h=(90-gap)/2;
+        const h=(90-gap)/2+shift;
         zones.push({kind:'wall',fort:true,x,y:80,w:12,h},
-          {kind:'wall',fort:true,x,y:170-h,w:12,h},
+          {kind:'wall',fort:true,x,y:80+h+gap,w:12,h:90-gap-h},
           {kind:'gate',x:defender?172:120,y:80+h,w:28,h:gap});
       } else if (!castle && tier>=3 && !done.includes('engineers') && region!=='mountain') {
-        add('wall',x,low?80:141,12,29);
+        const length=28+shift;
+        add('wall',x,low?80:170-length,12,length);
       }
-      if (done.includes('heights')) add('hill',68,96,78,58);
+      if (done.includes('heights')) add('hill',68+shift,96-shift,78,58);
       else if (castle || tier>=2 || region==='mountain') {
         const w=castle?86:52;
-        add('hill',defender?188:132-w,castle?80:y,w,castle?90:34);
+        add('hill',defender?188:132-w,castle?80+Math.max(0,shift):y,w,castle?90-Math.abs(shift):34);
       }
       // 출격할 때 저장해 이전 전투의 재생과 분리한다.
       const breachMorale=castle && !done.includes('engineers') && typeof Morale!=='undefined' && Morale.on() ? {gain:18,loss:24} : null;
       return {version:2,region,zones,boss,defender,castle,...(breachMorale?{breachMorale}:{})};
     }
     if ((siege || region === 'holy' || region === 'desert') && region !== 'mountain' && !done.includes('engineers'))
-      add('wall', 154, 107, 12, 36);
+      patch('wall',143+shift,12+Math.floor(relief()*24),12,31+Math.abs(shift));
     if (siege || ['plains','holy','desert'].includes(region)) {
-      if (done.includes('heights')) add('hill', 22, 87, 64, 76);
-      else pair('hill', 86, low ? 84 : 135, 48, 31);
+      if (done.includes('heights')) add('hill', 31+shift, 87, 64, 76);
+      else {
+        patch('hill',bank-17,46+Math.floor(relief()*12),54+shift,31);
+        if(relief()<0.72)patch('hill',183+shift,4+Math.floor(relief()*15),37,24);
+      }
     }
     return { version: 2, region, zones, boss };
   },
@@ -809,6 +843,7 @@ Object.assign(Game, {
     const cal = c.target, open = this.kingsOpen(cal), KN = this.kingsKN();
     const base = { v: 1, rule: 'field', limit: KN.LIMIT, lv: KN.KINGS_LV, k: 1, terrain: PROVINCES[c.province] ? PROVINCES[c.province].terrain : null, bm: 1, kind: Stats.kindOf(c) };
     const ground = this.groundPlan(c);
+    if(this.yearTurns)this.setBattleHealth(base,c);
     if (ground) base.ground = ground;
     const duels = [], skipped = [];
     own.forEach((g, n) => {
@@ -853,6 +888,7 @@ Object.assign(Game, {
     // 토벌대: 각개 전투에서 쓰러지지 않은 대원 (진 용병단 포함 — 주인 12-05) + 건너뛴 용병단 전원. 무리는 용병단마다 그대로, 수습 채우기 없음
     const ownGroups = spec.groups.filter((g) => g.side === 0).map((g) => (survivors.has(g.companyId) ? { ...g, units: survivors.get(g.companyId) } : g));
     const base = { v: 1, rule: 'field', limit: spec.limit, lv: spec.lv, k: 1, terrain: spec.terrain, bm: 1, kind: spec.kind };
+    if(spec.hpScale)base.hpScale=spec.hpScale;
     if (spec.ground) base.ground = spec.ground;
     const anyLeft = ownGroups.some((g) => g.units.some((u) => !u.recruit));
     let raid = null, rec = null, verdict, est = { R: 0, band: 0 }, share = 0;

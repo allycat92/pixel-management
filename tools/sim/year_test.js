@@ -339,8 +339,11 @@ function campaign(G, s) {
     const st = B.begin({...old,ground});
     const boss = st.units.find(u => u.side === 1), target = st.units[0];
     for (const u of st.units) u.stunUntil = 100;
-    Object.assign(target,{x:90,y:125});
-    Object.assign(boss,{boss:true,stunUntil:0,x:120,y:125});
+    // 은신과 빙판 돌진은 이번 의뢰에서 실제로 생성한 지형 안에서 시전한다.
+    const zone=ground.zones.find(z=>z.kind===(region==='forest'?'brush':'ice'));
+    const x=zone?zone.x+zone.w/2:120,y=zone?zone.y+zone.h/2:125;
+    Object.assign(target,{x:x-30,y});
+    Object.assign(boss,{boss:true,stunUntil:0,x,y});
     boss.skills = [boss.skills[0],{...boss.skills[0],tgt:'enemy',dmg:0.1,range:70,left:0}];
     const before = JSON.stringify(ground);
     B.step(st);
@@ -349,7 +352,7 @@ function campaign(G, s) {
     if (region==='forest') assert.ok(boss.stealthUntil>st.t);
     if (region==='coast' || region==='desert') assert.equal(st.ground.zones.length,ground.zones.length+1);
     if (region==='mountain' || region==='holy') assert.equal(st.ground.zones.length,ground.zones.length-1);
-    if (region==='frost') assert.ok(boss.x < 120);
+    if (region==='frost') assert.ok(boss.x < x);
     assert.equal(JSON.stringify(ground),before);
   }
   const {st,a,b} = duel('wall');

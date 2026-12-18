@@ -744,7 +744,7 @@ const Battle = (() => {
           if (S && ud.mon && Stats.ARCH[ud.arch]) base.speed = Stats.ARCH[ud.arch].speed;   // 괴물의 속도는 틀이 정한다
           // 전투 패시브 (P2): 능력치 전투는 muster 가 self 곱을 st 에 이미 구웠다. 굴림 재생(강도 str)만 여기서 곱한다
           const pv = typeof mergePassives !== 'undefined' ? mergePassives(ud.p) : null;
-          const hp = (S ? S.hp : base.hp * str * (captain && !ud.mon ? 1.6 : 1) * (ud.unique ? 1.15 : 1)) * (pv && !S ? pv.self.hp : 1);
+          const hp = (S ? (real.hpScale ? Math.round(S.hp*real.hpScale) : S.hp) : base.hp * str * (captain && !ud.mon ? 1.6 : 1) * (ud.unique ? 1.15 : 1)) * (pv && !S ? pv.self.hp : 1);
           const fwd = side === 0 ? 1 : -1;
           const [sx, sy] = slots[k];
           const ox = fwd * sx, oy = sy;
@@ -5517,12 +5517,8 @@ const Battle = (() => {
       squads.append(line);
     }
     watch.append(squads,notice);
-    const size=st.raidBoss?.raidSize;
-    const range=size===50?[60,90]:size?[45,60]:q.operation||q.campaign||q.final?[45,70]:
-      st.fronts||q.war||q.cat==='conflict'?[30,50]:[15,25];
-    const duration=report.battle?.t || 0;
-    const pace=duration>0?clamp(duration/clamp(duration*2.5,...range),0.12,1):0.45;
-    let paused=false, preview=3, slow=0, watchTime=0, noteUntil=0, noteRank=0, eventIndex=0;
+    // After deployment the selected speed is the simulation clock.
+    let paused=false, preview=3, watchTime=0, noteUntil=0, noteRank=0, eventIndex=0;
     const pause=document.createElement('button');
     pause.className='btn small';
     pause.textContent='일시정지';
@@ -5541,7 +5537,6 @@ const Battle = (() => {
       noteRank=rank;
       noteUntil=watchTime+(rank===3?2.5:1.8);
       notice.textContent=(b && rank<3?names[g.id]+' · ':'')+text;
-      if(rank===3 && speeds[speedIdx]===1)slow=1.4;
     }
     function watchTick(){
       while(eventIndex<st.events.length){
@@ -5634,8 +5629,7 @@ const Battle = (() => {
       watchTime+=dt;
       const speed=speeds[speedIdx];
       preview=Math.max(0,preview-dt*speed);
-      slow=Math.max(0,slow-dt);
-      const rate=st.over?speed:preview>0?0:speed*pace*(slow>0 && speed===1?0.45:1);
+      const rate=preview>0?0:speed;
       // 큰 타격 순간에는 잠깐 멈춘다 (타격감)
       // 연출 시계(view.clock)도 함께 멈춘다 → 동작 애니메이션이 그 순간에 얼어붙는다. 기호 보기에는 멈춤이 없다 (빠르기만 다르다)
       if (symOn) view.stop = 0;
