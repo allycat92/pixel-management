@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|mythic-orders|raid-levels|fort-levels|siege-levels] [pressure|scan|targets JSON] [seed offset]
+// node tools/sim/guild_force.js [samples] [workers] [first stage] [last stage] [places|fort|field|engines|capital|prepared|escort|escort-prepared|breach|breach-prepared|advance|advance-prepared|raids|patterns|raid-lines|raid-orders|raid-mix|raid-auto|actives|war-elites|elite-roster|mythic-orders|raid-pace|raid-levels|fort-levels|siege-levels] [pressure|scan|targets JSON] [seed offset]
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {Worker,isMainThread,workerData,parentPort}=require('node:worker_threads');
 const {makeScript,mulberry}=require('./bot.js');
@@ -198,6 +198,48 @@ function comparePlaces(G,ctx,party,mode) {
  }
  return rows;
 }
+// Keep a counter on one wing as ordinary bosses speed up. Mythics change skills.
+function measureRaid(G,B,card,party,lv,terrain){
+ const {enemy,raidSize:size}=card,pattern=G.raidPatterns[enemy];
+ const {phaseKeys,lanes}=require('./raid_strategies.js');
+ const counter=pattern.blast||pattern.skill.aim==='cluster'?'scatter':pattern.pressure?'rotate':'screen';
+ const flank=counter==='scatter'?'scatter':'screen';
+ const cmd=pattern.tier?phaseKeys(G,enemy).map(k=>lanes[k]):
+  size===30?[['focus',flank],['rotate',flank]]:
+  [['rotate',flank,'focus'],lanes[counter],['rotate','focus',flank]];
+ const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,
+  deployment:['center','left','right'][j],directive:cmd[0][j],
+  plan:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
+ const spec=G.muster(card,troops);
+ assert.equal(spec.ground.region,terrain);
+ assert.equal(spec.hpScale,1.65);assert.equal(spec.limit,135);
+ assert.equal(spec.groups.filter(g=>!g.side).flatMap(g=>g.units).length,size);
+ const own=spec.groups.filter(g=>g.kind==='own');
+ assert.equal(own.length,size===30?2:3);
+ for(const g of own){
+  const t=troops.find(t=>t.companyId===g.companyId);
+  assert.equal(g.deployment,t.deployment);assert.equal(g.units.length,5);
+  assert.ok(g.units.some(u=>u.aide)&&g.units.some(u=>u.leader));
+  for(const u of g.units)assert.equal(u.tactics.directive,t.directive);
+  assert.deepEqual({...g.plan},t.plan);
+ }
+ const st=B.begin(spec);
+ let phase=0,checks=0;
+ while(!st.over){
+  B.step(st);
+  if(st.raidBoss.raidPhase>phase){
+   phase=st.raidBoss.raidPhase;
+   for(const g of st.groups.filter(g=>g.kind==='own'&&!g.routed&&!g.waiting)){
+    assert.equal(g.phaseDirective,g.plan[phase===1?'rage':'frenzy']);
+    checks++;
+   }
+  }
+ }
+ const rec=B.record(st);
+ assert.equal(rec.end==='time'&&rec.winner===0,false);
+ return {enemy,tier:pattern.tier||String(size),lv,terrain,cmd:cmd.map(v=>v.join('/')).join('>'),
+  phase,checks,end:rec.end,won:+(rec.winner===0),seconds:rec.t,hp:Math.max(0,Math.round(st.raidBoss.hp/st.raidBoss.maxHp*100))};
+}
 function run(seed,stage,script,places=false,siteKey=null){
  const survey=places==='siege-levels';
  if(survey && !siteKey){
@@ -218,7 +260,7 @@ function run(seed,stage,script,places=false,siteKey=null){
  s.facilities.dorm=Math.min(rank,ctx.FACILITIES.dorm.max);
  assert.equal(G.maxCompanies(),stage);
  assert.equal(G.parLevel(),[6,8,11,20,36][stage-1]);
- const mythic=places==='mythic-orders';
+ const pace=places==='raid-pace',mythic=pace||places==='mythic-orders';
  const level=(mythic||places==='raid-levels')?{3:8,4:12,5:28}[stage]:survey && stage===5 ? 28 : G.parLevel();
  const [issuer,target]=seed%2?['crown','north']:['north','crown'];
  const province=regions[stage-1],stars=[5,6,7,8,10][stage-1],war=G.campaignLevel(province);
@@ -281,6 +323,7 @@ function run(seed,stage,script,places=false,siteKey=null){
   const recommended=new Map();
   if(mythic)for(const [enemy,r] of Object.entries(G.raidPatterns)){
    if(r.tier)recommended.set(enemy,G.raidRecommendation(enemy,r.size)[0].level);
+   else if(pace)recommended.set(enemy,G.parLevel());
   }
   const levels=mythic?[...new Set(recommended.values())]:targets?[...new Set(Object.values(targets).flatMap(v=>Object.values(v).flat()))].sort((a,b)=>a-b)
    :stage===5?[44,52]:stage===3?[8,12,16,20,24,28]:[12,16,20,24,28,32,36,40];
@@ -302,6 +345,10 @@ function run(seed,stage,script,places=false,siteKey=null){
     const province=Object.keys(lands).find(p=>lands[p].terrain===terrain);
     if(mythic){
      if(lv!==recommended.get(enemy))continue;
+     if(pace){
+      rows.push(measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain));
+      continue;
+     }
      const orders=Object.keys(G.raidOrders),plans=Object.keys(G.fieldOrders).map(k=>[k,k,k]);
      for(const a of orders)for(const b of orders)for(const c of orders)plans.push([a,b,c]);
      if(workerData.phases){
@@ -672,7 +719,7 @@ if(!isMainThread){
  assert.ok(min<=max&&max<=5&&workers<=24);
  const places=process.argv[6],pressure=process.argv[7]==='pressure';
  if(pressure)assert.equal(places,'raid-mix');
- assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster','mythic-orders','raid-levels','fort-levels','siege-levels'].includes(places));
+ assert.ok(!places||['places','fort','field','engines','capital','prepared','escort','escort-prepared','breach','breach-prepared','advance','advance-prepared','raids','patterns','raid-lines','raid-orders','raid-mix','raid-auto','actives','war-elites','elite-roster','mythic-orders','raid-pace','raid-levels','fort-levels','siege-levels'].includes(places));
  if(places==='raid-levels')assert.ok((min>=3&&max<=4)||(min===5&&max===5));
  else if(places==='patterns'||places==='raid-lines'||isOrderTrial(places))assert.ok(min>=3&&max<=4);
  else if(places==='siege-levels')assert.ok(min>=4&&max<=5);
@@ -688,7 +735,7 @@ if(!isMainThread){
   const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
-   if(phases){console.log(JSON.stringify(sample));return;}
+   if(phases||places==='raid-pace'){console.log(JSON.stringify(sample));return;}
    samples.push(sample);
    if(samples.length%(places==='raid-mix'?18:n>100?108:9)===0)console.error('completed',samples.length);
    if(samples.length!==n)return;
