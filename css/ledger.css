@@ -309,7 +309,10 @@ body {
 .tactic-metrics,.stage-strip{margin:7px 0}
 .tactic-metrics>span,.stage-strip>div{text-align:center;background:#1a14119c;color:#cfb68d;padding:7px 2px}
 .tactic-metrics strong,.stage-strip strong{color:#ffe8af;font-size:14px;font-variant-numeric:tabular-nums}
-.tactic-team .small.muted,.order-board .small.muted,.tactical-report .small.muted{color:#d6bc99}
+.strategy-board>summary{cursor:pointer;font-weight:bold;color:#ffdb86;padding:4px 0}
+.strategy-board .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #715337}
+.strategy-board .grow{flex:1 1 220px;overflow-wrap:anywhere}
+.strategy-board .small.muted,.tactic-team .small.muted,.order-board .small.muted,.tactical-report .small.muted{color:#d6bc99}
 @media(max-width:520px){
  .order-board,.tactical-report{padding:8px}
  .order-tools strong{width:100%}

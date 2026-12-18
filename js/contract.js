@@ -380,7 +380,7 @@ Object.assign(Game, {
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
@@ -402,7 +402,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
+    const pool = s.contracts.filter((c) => !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -1030,13 +1030,14 @@ Object.assign(Game, {
   localEventContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
-    return !c.ruin && ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
+    return !c.sealTask && !c.ruin && ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
       !c.campaign && !c.boss && !c.final && !c.scourge && !c.story && !c.capStory && !c.cultQuest &&
       c.tbHero == null && !c.tbRecruit && !c.sponsored && !c.lmFeather;
   },
 
   yearDuration(c, days) {
     if (!this.yearTurns) return days;
+    if(c.invasion)return 4-this.seasonIndex();
     if (this.instantContract(c)) return 0;
     if (c.operation) return 1;
     if (c.campaign || c.final) return 2;
@@ -1091,6 +1092,12 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if(c.invasion && (s.day!==c.invasion.year||this.defenseLine(c)?.sent!==c.invasion.slot))
+      return this.toast('이미 마감된 방위 구역입니다.');
+    if(c.sealTask){
+      const q=this.sealPlan(c.sealTask.f);
+      if(!q||q.wait||q.key!==c.sealTask.key||q.step!==c.sealTask.step)return this.toast('봉인 상태가 바뀌었습니다.');
+    }
     if(c.feudId && (s.feud?.start!==c.feudId || !this.feudValid(s.feud) || s.day>=s.feud.end))
       return this.toast('영지전이 끝났습니다.');
     if(c.order?.revenge && (this.rivalInBattle(c)?.name!==c.order.revenge || !this.rivalInBattle(c)?.feud)){
@@ -1142,6 +1149,7 @@ Object.assign(Game, {
     if (own.some((o) => o.c.missionId || !o.ms.length) || ext.some((e) => e.missionId)) return;
     if (own.some((o) => o.ms.length > SQUAD_MAX || o.ms.some((m) => m.companyId !== o.c.id))) return;
     if (allMembers.some((m) => m.status !== 'idle')) return;
+    if(c.invasion && (!own.length||!own[0].ms.includes(this.leader(own[0].c))))return this.toast('직속 대장과 부대가 필요합니다.');
     if (c.kings && ext.length) return this.toast('최종 결전에는 직속 용병단만 보낼 수 있습니다.');   // 사천왕 결전 (시안 §4.1)
     const refused = ext.find((e) => this.extRefusal(e, c));
     if (refused) return this.toast(`「${refused.name}」: ${this.extRefusal(refused, c)}`);
@@ -1178,6 +1186,8 @@ Object.assign(Game, {
     // Freeze the salvage offer with the mission. Old departures keep their original odds.
     const salvage=this.salvageOffer(c);
     if(salvage)mission.salvage=salvage;
+    if(c.sealTask)c.sealTask.started=s.day;
+    if(c.invasion)this.defenseLine(c).sent++;
     s.missions.push(mission);
     own.forEach((o) => { o.c.missionId = mission.id; });
     ext.forEach((e) => {
@@ -1351,7 +1361,7 @@ Object.assign(Game, {
         report.notes.push('공략전 결전 패배 · 보수 없이 배상금 '+mission.assaultPenalty+'금 지불 (계약 보수의 20%)');
       } else if (c.sealBounty) {
         report.gold=0;
-        report.notes.push('재해 토벌 실패 · 봉인을 닫아야 보수가 지급됩니다.');
+        report.notes.push(c.invasion||c.sealTask?'작전 실패 · 보수 없음':'재해 토벌 실패 · 봉인을 닫아야 보수가 지급됩니다.');
       } else if (outcome === 'fail' || orderly) {
         const base = Math.round(c.reward * KB.LOSS_PAY);
         report.notes.push(`패배 보수 금화 ${report.gold} — 기본 몫 ${base}(보수 ${Math.round(KB.LOSS_PAY * 100)}%) + 꺾은 적 전력 약 ${pct}%에 대한 몫 ${report.gold - base}.`);
@@ -1697,10 +1707,17 @@ Object.assign(Game, {
       return;
     }
     const won = outcome === 'great' || outcome === 'success';
+    if(c.sealTask)return this.sealResult(c.sealTask,won,report);
+    if(c.invasion){
+      const line=this.defenseLine(c);
+      if(line&&won)line.wins++;
+      report.notes.push(line?'방위 구역 '+(won?'사수':'돌파당함')+' · 전선 전체 결과는 연말에 집계':'전선 종료 후 귀환');
+      return;
+    }
     if(c.feudId){
       const w=this.state.feud;
       if(w?.start!==c.feudId)return report.notes.push('영지전 종결 후 귀환');
-      report.notes.push(this.finishFeud(won?c.house:c.house===w.a?w.b:w.a));
+      report.notes.push(this.finishFeud(won?c.house:c.house===w.a?w.b:w.a,c.house));
       return;
     }
     const eff = (CONTRACT_EFFECTS[c.cat === 'monster' ? 'monster' : c.type] || CONTRACT_EFFECTS.monster)[won ? 'win' : 'lose'];

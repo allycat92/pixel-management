@@ -2516,6 +2516,8 @@ const Game = {
     const s=this.state;
     if(s.over)return false;
     if(!this.yearTurns)return this.dayRun();
+    this.delegateSeason();
+    if(s.over)return true;
     const season=this.seasonIndex();
     if(season===3)return this.dayRun(true);
     s.season=season+1;

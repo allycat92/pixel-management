@@ -38,6 +38,28 @@ const start=require('./seal_timing.js'), assert=require('node:assert/strict');
  assert.equal(G.bedsUsed(),80);
  assert.equal(G.state.mercs.length,100);
  assert.ok(G.ownCompanies().every(t=>G.leader(t)&&G.aideOf(t)&&G.availableMembers(t).length===5));
+ const world=G.state;
+ G.breakSeal(G.sealsOf('north')[0],'north');
+ world.day+=6;G.invasionYear();
+ assert.equal(world.invasion.lines.length,5);
+ const teams=G.ownCompanies();
+ for(const l of world.invasion.lines){
+  assert.equal(l.slots,4);
+  for(let i=0;i<4;i++){
+   const t=teams.pop(),c=G.postDefense(l.p);
+   assert.equal(G.postDefense(l.p).id,c.id);
+   assert.ok(G.dispatch(c.id,[{companyId:t.id,memberIds:G.availableMembers(t).map(m=>m.id)}]));
+  }
+  assert.ok(!G.postDefense(l.p));
+ }
+ assert.equal(world.missions.length,20);
+ assert.ok(world.missions.every(m=>G.turnsLeft(m)===4));
+ assert.ok(G.save()&&G.load());
+ assert.equal(G.state.missions.length,20);
+ G.state.day++;G.resolveReturns();G.invasionYear();
+ assert.equal(G.state.missions.length,0);
+ assert.equal(G.state.lastInvasion.lines.reduce((n,l)=>n+l.sent,0),20);
+ assert.equal(G.state.pendingReports.filter(r=>r.quest?.invasion).length,20);
 }
 for(const result of ['success','fail','foreign','auto','dispatch']){
  const {G,s}=start(2);
@@ -92,3 +114,66 @@ for(const result of ['success','fail','foreign','auto','dispatch']){
  assert.ok(s.calamity);
 }
 console.log('20 companies, fief orders, save/load, returns, borders and seal stress passed');
+{
+ const {G,s}=start(4);
+ G.musterHouses();
+ const r=s.levy.rows.find(x=>!x.joined);
+ assert.ok(r);
+ const cost=s.gold,before=G.unavailableLevy();
+ assert.ok(G.persuadeHouse(r.name));
+ assert.ok(!G.persuadeHouse(r.name));
+ assert.equal(cost-s.gold,180);
+ assert.ok(G.unavailableLevy()<before);
+ assert.equal(G.houseFavor(r.name),8);
+ s.day=3;G.fiefYear();
+ const w=s.feud,bond=G.houseBond(w.a,w.b),favor=G.houseFavor(w.a);
+ G.finishFeud(w.a,w.a);
+ assert.equal(G.houseFavor(w.a),favor+15);
+ assert.equal(G.houseBond(w.a,w.b),bond-12);
+ assert.ok(G.save()&&G.load());
+ assert.equal(G.houseFavor(w.a),favor+15);
+}
+{
+ const {G,s}=start(8);
+ s.day=65;s.cornered={north:{strain:80,q:2,omen:60}};
+ const report={notes:[]};
+ for(let i=0;i<3;i++){
+  const c=G.postSeal('north');
+  assert.equal(c.sealTask.step,i);
+  s.contracts=s.contracts.filter(x=>x!==c);
+  G.applyContractEffects(c,'success',report);
+  assert.ok(!G.postSeal('north'));
+  s.day++;
+ }
+ assert.equal(s.cornered.north.strain,30);
+ assert.equal(s.cornered.north.q,0);
+ G.breakSeal(G.sealsOf('north')[0],'north');
+ G.invasionYear();
+ assert.equal(G.state.invasion.lines.length,5);
+ const first=G.postSeal('north');
+ s.contracts=s.contracts.filter(x=>x!==first);
+ G.applyContractEffects(first,'fail',report);
+ assert.equal(G.sealPlan('north').step,0);assert.ok(!G.postSeal('north'));
+ for(let i=0;i<3;i++){
+  s.day++;G.invasionYear();
+  const c=G.postSeal('north');
+  assert.ok(c.sealTask.crisis);
+  s.contracts=s.contracts.filter(x=>x!==c);G.applyContractEffects(c,'success',report);
+ }
+ assert.equal(s.wardedRise,s.calamityDay);
+ assert.ok(s.calamity&&!G.postSeal('north'));
+ s.day+=3;G.invasionYear();
+ assert.equal(s.invasion.lines.length,3);
+}
+{
+ const {G,s}=start(3),t=G.ownCompanies()[0],p=G.stationOf(t);
+ const c=G.makeContract({type:'hunt',province:p,issuer:'locals',level:1,size:3});
+ c.post=p;s.contracts.unshift(c);
+ G.delegateSeason();assert.ok(s.contracts.includes(c));
+ assert.ok(G.delegatePost(p,G.leader(t).id));
+ assert.ok(G.save()&&G.load());
+ G.delegateSeason();G.delegateSeason();
+ assert.equal(G.office(p).autoJobs,1);
+ assert.ok(G.delegatePost(p,null));
+}
+console.log('House levies, seal chains, containment and optional auto dispatch passed');

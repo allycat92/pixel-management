@@ -324,3 +324,221 @@ Object.assign(Game,{
     if(s.day>1)this.talentRace();
   }
 });
+
+Object.assign(Game,{
+  delegatePost(p,id){
+    if(!this.yearTurns||this.state.over||!this.guildPosts().includes(p))return false;
+    const o=this.office(p);
+    if(id!=null&&!this.postCommander(p,id))return false;
+    o.commander=id;
+    o.dispatchNote=id?'다음 계절 전환부터 위임':'자동 수주 중지';
+    this.saveManagement();
+    return true;
+  },
+  postCommander(p,id){
+    return this.officeTeam(p).find(m=>m.id===id && m.status==='idle' &&
+      (this.isCaptain(m)||this.isAide(m,this.company(m.companyId))));
+  },
+  delegateSeason(){
+    const s=this.state;
+    if(!this.yearTurns||!this.battleMode()||s.over)return;
+    const stamp=s.day*4+this.seasonIndex();
+    for(const p of this.guildPosts()){
+      const o=s.ledger?.offices?.[p];
+      if(!o?.commander||o.delegated===stamp||s.over)continue;
+      const chief=this.postCommander(p,o.commander);
+      if(!chief){o.dispatchNote='지휘관 부재 · 자동 수주 보류';continue;}
+      o.dispatchNote='출격 가능한 현지 즉시 의뢰 없음';
+      const crew=this.ownCompanies().filter(t=>!t.missionId&&this.stationOf(t)===p)
+        .map(t=>({t,ms:this.availableMembers(t).filter(m=>m.fatigue<65)}))
+        .filter(({t,ms})=>ms.length>=3&&ms.includes(this.leader(t)))
+        .sort((a,b)=>b.ms.length-a.ms.length||this.leader(b.t).level-this.leader(a.t).level);
+      const jobs=s.contracts.filter(c=>c.post===p&&c.expires>=s.day&&this.instantContract(c)&&
+        !c.story&&!c.order&&!c.restoration&&!c.scourge&&!c.raidSize&&!c.sponsored&&
+        !c.frontId&&!c.sealTask&&!c.invasion&&!c.feudId&&!c.operation&&!c.ruin&&!c.rival&&
+        c.issuer==='locals' && !this.expeditionCost(c)).sort((a,b)=>b.reward-a.reward);
+      for(const {t,ms} of crew){
+        const level=ms.reduce((n,m)=>n+m.level,0)/ms.length;
+        const job=jobs.find(c=>c.size<=ms.length&&c.level<=Math.max(2,Math.floor(level*.65)));
+        if(!job)continue;
+        o.delegated=stamp;
+        if(this.dispatch(job.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){
+          o.dispatchNote=s.day+'년 '+this.seasons[this.seasonIndex()].name+' · '+t.name+' · '+job.title;
+          o.autoJobs=(o.autoJobs||0)+1;
+        }
+        break;
+      }
+    }
+  },
+});
+
+Object.assign(Game,{
+  peerage:{
+    '강나루 백작령':{trait:'통상 중시',rival:'서부 변경백령',ally:'북로 후작령',loyal:46},
+    '서부 변경백령':{trait:'자치 중시',rival:'강나루 백작령',ally:'남부 백작령',loyal:30},
+    '동부 변경백령':{trait:'강경파',rival:'북로 후작령',ally:'남부 백작령',loyal:72},
+    '남부 백작령':{trait:'향토 방위',rival:'동부 변경백령',ally:'서부 변경백령',loyal:52},
+    '북로 후작령':{trait:'왕당파',rival:'동부 변경백령',ally:'강나루 백작령',loyal:80}
+  },
+  houseBond(a,b){
+    const key=[a,b].sort().join('/');
+    const base=this.peerage[a]?.rival===b||this.peerage[b]?.rival===a?-20:
+      this.peerage[a]?.ally===b||this.peerage[b]?.ally===a?15:0;
+    return this.state.court?.bonds[key]??base;
+  },
+  houseFavor(a){return this.state.court?.favor[a]||0;},
+  houseHistory(w,winner,patron){
+    const h=this.state.court??={favor:{},bonds:{}};
+    const pair=[w.a,w.b].sort().join('/');
+    h.bonds[pair]=clamp(this.houseBond(w.a,w.b)+(winner?-12:8),-100,100);
+    if(!patron)return;
+    for(const a of Object.keys(this.peerage)){
+      const delta=a===patron?(winner===a?15:5):[w.a,w.b].includes(a)?-10:Math.sign(this.houseBond(a,patron))*3;
+      h.favor[a]=clamp(this.houseFavor(a)+delta,-100,100);
+    }
+  },
+  musterHouses(){
+    const s=this.state;
+    if(!this.yearTurns||!this.battleMode()||!CAPITALS.crown)return;
+    if(!this.warsOf('crown').length||this.owner(CAPITALS.crown)!=='crown'){
+      delete s.levy;return;
+    }
+    if(s.levy?.until>s.day&&s.levy.crisis===s.calamity)return;
+    const rows=[];
+    for(const [name,h] of Object.entries(this.peerage)){
+      const lands=this.provincesOf('crown').filter(p=>this.crownHouse(p)===name);
+      if(!lands.length)continue;
+      const threatened=lands.some(p=>ADJACENCY[p].some(q=>this.atWar('crown',this.owner(q))));
+      const need=name==='남부 백작령'&&!threatened?15:0;
+      const score=h.loyal+this.houseFavor(name)+(threatened?15:0)+(s.calamity?25:0)-need;
+      rows.push({name,score,reason:score>=55?'응소':need?'향토 수비 우선':'왕실과 불화',joined:score>=55});
+    }
+    s.levy={rows,crisis:s.calamity,until:s.day+4};
+    this.log('왕국 징집령 · '+rows.filter(r=>r.joined).length+'/'+rows.length+'가문 응소','world');
+  },
+  houseBusy(name){
+    const w=this.state.feud;
+    return this.feudValid(w)&&(name===w.a||name===w.b);
+  },
+  persuadeHouse(name){
+    const s=this.state,r=s.levy?.rows.find(x=>x.name===name);
+    if(!r||r.joined||s.over||s.gold<180||this.houseBusy(name)||s.levy.until<=s.day)return false;
+    s.gold-=180;
+    const h=s.court??={favor:{},bonds:{}};
+    h.favor[name]=clamp(this.houseFavor(name)+8,-100,100);
+    r.joined=true;r.reason='길드 군수 지원';
+    this.log(name+' 참전 · 군수 지원 −180금','world');
+    this.saveManagement();return true;
+  },
+  unavailableLevy(){
+    const s=this.state;
+    if(!s.levy)return this.feudLevy();
+    return this.provincesOf('crown').filter(p=>{
+      const name=this.crownHouse(p);
+      return this.houseBusy(name)||s.levy.rows.some(r=>r.name===name&&!r.joined);
+    }).length;
+  },
+});
+
+Object.assign(Game,{
+  sealPlan(f){
+    const s=this.state,c=s.cornered?.[f],z=this.sealsOf(f).find(z=>z.grade==='great');
+    if(!this.yearTurns||!z||s.over||s.oath||s.calamityDefeated&&!s.calamity)return null;
+    const crisis=s.calamity&&s.calamitySeal?.by===f;
+    if(!crisis&&(!c||s.calamity||c.done||(!c.strain&&!c.omen&&!c.q&&!s.sealWorks?.[f+'/ward']?.step)||!this.sealCanBreak(z,f)))return null;
+    const key=f+'/'+(crisis?s.calamityDay:'ward'),r=s.sealWorks?.[key];
+    if(r?.complete && (crisis||s.day<r.complete+5))return null;
+    const step=r?.complete?0:r?.step||0;
+    const title=(crisis?['파편 수색','결계석 호송','외곽 봉인 복구']:['균열 조사','봉인재 호송','수호진 보강'])[step];
+    return {key,f,step,title,crisis:!!crisis,p:z.site,wait:r?.attempt===s.day};
+  },
+  postSeal(f){
+    const s=this.state,q=this.sealPlan(f);
+    if(!q||q.wait||s.missions.some(m=>m.contract.sealTask?.key===q.key))return false;
+    const old=s.contracts.find(c=>c.sealTask?.key===q.key);
+    if(old)return old;
+    const c=this.makeContract({province:q.p,issuer:'locals',type:['explore','escort','magic'][q.step],
+      title:FACTIONS[f].name+' · '+q.title,days:1,noDeadline:true});
+    c.sealTask=q;c.expires=s.day+1;c.sealBounty=true;
+    s.contracts.unshift(c);this.saveManagement();return c;
+  },
+  sealResult(q,won,report){
+    const s=this.state,now=this.sealPlan(q.f);
+    if(!now||q.key!==now.key||q.step!==now.step)return report.notes.push('봉인 상태 변경 · 작업 종료');
+    const r=(s.sealWorks??={})[q.key]={step:q.step,attempt:q.started??s.day};
+    if(!won)return report.notes.push('봉인 작업 실패 · 다음 해 재시도');
+    if(!q.crisis){
+      const c=s.cornered[q.f];
+      c.strain=Math.max(0,(c.strain||0)-[8,12,30][q.step]);
+      if(q.step===2)c.q=0;
+      report.notes.push('봉인 부담 '+c.strain+'/100');
+    }
+    if(++r.step===3){
+      r.complete=s.day;
+      if(q.crisis){
+        s.wardedRise=s.calamityDay;
+        s.factions[s.calamity].mod-=10;
+      }
+      report.notes.push(q.crisis?'외곽 봉인 복구 · 다음 침공부터 전선 2곳 차단 · 수장은 최종 결전으로 처치':'수호진 보강 완료 · 5년 뒤 재시공 가능');
+    }else report.notes.push('봉인 작업 '+r.step+'/3 · 다음 해 후속 의뢰 개방');
+  },
+  invasionValid(line){
+    const s=this.state;
+    return !!line&&s.invasion?.lines.includes(line)&&s.calamity===s.invasion.key&&
+      s.calamityDay===s.invasion.rise&&!s.oath&&!s.over&&this.owner(line.p)===line.f&&this.atWar(line.f,s.calamity);
+  },
+  invasionYear(){
+    const s=this.state,w=s.invasion;
+    if(!this.yearTurns||!this.battleMode())return;
+    if(w && w.year===s.day)return;
+    if(w){
+      for(const line of w.lines){
+        if(!this.invasionValid(line))continue;
+        const delta=12*line.wins-10*(line.slots-line.wins);
+        const before=s.provinces[line.p].control;
+        this.changeControl(line.p,delta,delta<0?w.key:null);
+        line.result=this.owner(line.p)!==line.f?'함락':'장악도 '+before+' → '+s.provinces[line.p].control;
+        this.log(PROVINCES[line.p].name+' 방위 '+line.wins+'/'+line.slots+' 성공 · '+(delta<0?'전선 후퇴':'전선 사수'),'world');
+      }
+      s.lastInvasion=w;
+      delete s.invasion;
+      s.contracts=s.contracts.filter(c=>!c.invasion);
+    }
+    if(!s.calamity||s.over||s.oath)return;
+    const k=s.calamity,rise=s.calamityDay;
+    if((s.day-rise)%3!==0)return;
+    const breadth=s.wardedRise===rise?3:5;
+    const lines=[],fronts=this.warsOf(k).filter(f=>FACTION_KEYS.includes(f)).map(f=>
+      this.reachable(k,f).slice().sort((a,b)=>s.provinces[a].control-s.provinces[b].control));
+    // Take one province per opponent before expanding an existing front.
+    while(lines.length<breadth&&fronts.some(x=>x.length)){
+      for(const group of fronts){
+        if(!group.length||lines.length>=breadth)continue;
+        const p=group.shift(),f=this.owner(p);
+        lines.push({p,f,wins:0,sent:0,slots:Math.min(4,2+Math.floor((s.day-rise)/3))});
+      }
+    }
+    if(!lines.length)return;
+    s.invasion={key:k,rise,year:s.day,lines};
+    s.pendingReports.push({special:'notice',title:'재앙의 동시 침공',enemy:FACTIONS[k].leader,
+      lines:lines.map(l=>[null,PROVINCES[l.p].name+' · 장악도 '+s.provinces[l.p].control+' · '+l.slots+'개 방위 구역']),
+      foot:'올겨울까지 의뢰 탭의 대방위전에서 부대를 배치하세요. 비워 둔 구역은 장악도를 잃습니다.'});
+    this.log('재앙 동시 침공 · '+lines.length+'개 전선 · 의뢰 탭에서 겨울까지 방위대를 보내세요.','bad');
+  },
+  postDefense(p){
+    const s=this.state,w=s.invasion,line=w?.lines.find(x=>x.p===p);
+    if(!this.invasionValid(line)||line.sent>=line.slots)return false;
+    const prev=s.contracts.find(c=>c.invasion&&c.province===p);
+    if(prev)return prev;
+    const task=['길목 사수','피란민 보호','보급로 방어','후위 결전'][line.sent];
+    const c=this.makeContract({type:'warDefense',issuer:line.f,target:w.key,province:p,days:2,size:5,reqSize:4,
+      title:'대방위전 · '+PROVINCES[p].name+' · '+task});
+    c.invasion={year:w.year,rise:w.rise,slot:line.sent};c.expires=s.day;
+    c.sealBounty=true;
+    s.contracts.unshift(c);this.saveManagement();return c;
+  },
+  defenseLine(c){
+    const s=this.state,w=s.invasion,line=w?.lines.find(x=>x.p===c.province);
+    return this.invasionValid(line)&&w.year===c.invasion.year&&w.rise===c.invasion.rise?line:null;
+  },
+});

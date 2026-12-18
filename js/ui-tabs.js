@@ -451,6 +451,7 @@
     return `${verb} ${name} ${fall}`;
   }
   function effectPreview(c) {
+    if(c.invasion||c.sealTask)return el('div',{class:'small warn',text:c.invasion?'다음 봄 귀환 · 직속 대장 필수 · 방위 성공 수에 따라 장악도 변화':'단계별 연 1회 · 성공 시 다음 단계 해금'});
     if(c.feudId)return el('div',{class:'chips'},el('span',{class:'chip warn',
       text:'승리 시 '+c.house+' 관할 · 패배 시 상대 귀족 관할 · 왕국 평판 유지'}));
     if (c.operation && c.operation.stage !== 'assault') return null;
@@ -769,7 +770,7 @@
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
           el('span', { text: Game.instantContract(c) ? '즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.tripTime(Game.yearDuration(c, c.days))}` })),
         Game.expeditionCost(c) ? el('div',{class:'small warn',text:'출격 시 원정비 '+Game.expeditionCost(c)+'금 · 패배 시에도 지불'}) : null,
-        c.sealBounty ? el('strong',{class:'bad',text:'재해 봉인 성공 시에만 보수 지급'}) : null,
+        c.sealBounty ? el('strong',{class:'bad',text:'작전 성공 시에만 보수 지급'}) : null,
         Game.assaultPenalty(c) ? el('strong',{class:'bad',text:'패배 시 보수 없음 · 배상금 '+goldNum(Game.assaultPenalty(c))+'금'}) : null,
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
@@ -1005,6 +1006,58 @@
     return acts.length ? el('div', { class: 'idle-acts' }, acts.slice(0, 3))
       : el('div', { class: 'small muted', text: '지금 바로 할 수 있는 승급·증축·지부는 없습니다.' });
   }
+  function strategyBoard(root,s){
+    const note=text=>el('div',{class:'small muted',text});
+    const button=(text,onclick,disabled=false)=>el('button',{type:'button',class:'btn small',text,onclick,disabled});
+    const board=(name,open)=>el('details',{class:'card ruin-board strategy-board',open:open?'open':null},el('summary',{},name));
+    const posts=Object.keys(Game.peerage);
+    const court=board('왕국 귀족 회의 · '+(s.levy?'징집령 '+s.levy.until+'년차 갱신':'동원 해제'),false);
+    court.append(note('영지전 지원으로 가문별 평판과 다음 계약 보수가 변합니다. 지원금 180금으로 이번 징집에 참여시키고 평판을 8 올릴 수 있습니다.'));
+    for(const name of posts){
+      const lands=Game.provincesOf('crown').filter(p=>Game.crownHouse(p)===name);
+      const r=s.levy?.rows.find(x=>x.name===name);
+      const busy=Game.houseBusy(name);
+      const status=!lands.length?'영지 상실':busy?'영지전 이탈':!r?'평시':r.joined?r.reason:'거부 · '+r.reason;
+      court.append(el('div',{class:'row'},el('div',{class:'grow'},
+        el('b',{},name+' · '+Game.peerage[name].trait+' · 평판 '+Game.houseFavor(name)),
+        note(lands.length+'곳 · '+status),
+        note(posts.filter(b=>b!==name&&Game.houseBond(name,b)).map(b=>b+' '+signed(Game.houseBond(name,b))).join(' / '))),
+        !busy&&lands.length&&r&&!r.joined?button('참전 지원 180금',()=>Game.persuadeHouse(name),s.gold<180):null));
+    }
+    root.append(court);
+    const plans=FACTION_KEYS.map(f=>Game.sealPlan(f)).filter(Boolean);
+    if(plans.length){
+      const panel=board('봉인 수호 · '+plans.length+'곳',true);
+      for(const q of plans){
+        const away=s.missions.some(m=>m.contract.sealTask?.key===q.key);
+        panel.append(el('div',{class:'row'},el('div',{class:'grow'},
+          el('b',{},FACTIONS[q.f].name+' · '+(q.step+1)+'/3 · '+q.title),
+          note(q.crisis?'복구 시 다음 침공부터 전선 2곳 감소 · 최종 결전은 별도':
+            '현재 부담 '+(s.cornered[q.f].strain||0)+'/100 · 단계별 성공 시 8 / 12 / 30 감소')),
+          button(away?'작전 중':q.wait?'내년 재개':'출격 준비',()=>{const c=Game.postSeal(q.f);if(c)openDispatch(c);},away||q.wait)));
+      }
+      root.append(panel);
+    }
+    if(s.invasion&&!s.oath){
+      const lines=s.invasion.lines.filter(l=>Game.invasionValid(l)),sent=lines.reduce((n,l)=>n+l.sent,0),slots=lines.reduce((n,l)=>n+l.slots,0);
+      const panel=board('재앙 대방위전 · '+lines.length+'개 전선 · '+sent+'/'+slots+'부대 출전',true);
+      panel.append(note('겨울까지 구역당 직속 1부대 출격 · 다음 봄 동시 귀환 · 성공마다 장악도 +12, 실패·미배치마다 기본 −10. 영지가 함락될 수 있습니다.'));
+      for(const l of lines){
+        const names=s.missions.filter(m=>m.contract.invasion&&m.contract.province===l.p)
+          .map(m=>Game.company(m.units[0].companyId)?.name).filter(Boolean);
+        panel.append(el('div',{class:'row'},el('div',{class:'grow'},
+          el('b',{},PROVINCES[l.p].name+' · '+FACTIONS[l.f].name+' · 장악도 '+s.provinces[l.p].control),
+          note(l.sent+'/'+l.slots+'부대 · '+(names.join(', ')||'미배치'))),
+          button(l.sent>=l.slots?'배치 완료':'구역 방어',()=>{const c=Game.postDefense(l.p);if(c)openDispatch(c);},l.sent>=l.slots)));
+      }
+      root.append(panel);
+    }
+    if(s.lastInvasion){
+      const w=s.lastInvasion,panel=board(w.year+'년차 대방위전 결과',false);
+      for(const l of w.lines)panel.append(note(PROVINCES[l.p].name+' · '+l.sent+'부대 출전 · '+l.wins+'/'+l.slots+'구역 사수 · '+(l.result||'전황 변경')));
+      root.append(panel);
+    }
+  }
   T.contracts = (root) => {
     const s = Game.state;
     if (trialFilter && (!Game.capTrialOn() || !Game.capTrialKeys().includes(trialFilter))) trialFilter = null;
@@ -1038,6 +1091,7 @@
       for(const p of s.scout?.list||[]) if(p.rival?.team!=null && p.until===s.day)
         root.append(el('button',{class:'btn small',onclick:()=>UI.setTab('recruit')},p.rival.name+'에서 '+p.name+' 영입 시도 · 올해 마감 › 접수대'));
       if(Game.battleMode()) {
+        strategyBoard(root,s);
         const feud=s.feud;
         if(Game.feudValid(feud)){
           const panel=el('div',{class:'card ruin-board'},el('b',{text:'왕국 영지전 · '+Game.feudText()}),
@@ -1535,7 +1589,8 @@
           kingsBracket(c, us),
           ...(c.final ? [slotLine(us), ownOutLine()] : []),   // UIB2 (Q123 #3): 최종 결전은 「출격!」 바로 위에
         ].filter(Boolean));
-        go.disabled = !us.length || missingHero || (Game.expeditionCost(c)>0 && Game.state.gold<Game.expeditionCost(c));
+        go.disabled = !us.length || missingHero ||
+          (c.invasion&&!us.some(u=>u.memberIds?.includes(Game.leader(Game.company(u.companyId))?.id))) || (Game.expeditionCost(c)>0 && Game.state.gold<Game.expeditionCost(c));
         return;
       }
       const pw = Game.unitsPower(c, us);
@@ -1613,7 +1668,7 @@
       Game.contractPost(c)?el('button',{class:'btn small dispatch-post',
         onclick:()=>openPost(Game.contractPost(c),'move'),
         text:Game.postName(Game.contractPost(c))+' · '+(comps.length?'배치 관리':'대기 부대 없음 · 배치하기')}):null,
-      c.sealBounty?el('div',{class:'loss-note',text:'재해 봉인 실패 시 후퇴·부분 격파 보수 없음'}):null,
+      c.sealBounty?el('div',{class:'loss-note',text:'작전 실패 시 후퇴·부분 격파 보수 없음'}):null,
       fine?el('div',{class:'loss-note',text:'패배 시 보수 없음 · 배상금 '+goldNum(fine)+'금 · 원정비 포함 손실 '+goldNum(fine+fee)+'금'}):null,
       fee&&s.gold<fee?el('div',{class:'loss-note',text:'원정비 부족 · 보유 '+goldNum(s.gold)+'금'}):null,
       el('nav',{class:'dispatch-jumps','aria-label':'출격 준비 바로가기'},

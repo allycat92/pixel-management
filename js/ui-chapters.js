@@ -174,11 +174,16 @@ const GuildChapters = (() => {
     const s=Game.state,k=Game.postKind(p),[name,desc]=Game.postTypes[k];
     const o=s.ledger.offices?.[p]||{},crew=Game.officeTeam(p),ready=crew.filter(m=>m.status==='idle');
     const chief=crew.find(m=>m.id===o.id),pick=options('지부장 후보',ready.map(m=>[m.id,m.name+' Lv.'+m.level]));
+    const command=options('자동 수주 지휘관',[['','위임 해제'],...ready.filter(m=>Game.postCommander(p,m.id)).map(m=>[m.id,m.name+' Lv.'+m.level])]);
+    command.value=String(o.commander||'');
     const policy=options('지부 방침',[['local','지역 특화'],['trade','교역 25금'],['train','주둔 훈련 경험치 18']]);
     if(chief?.status==='idle')pick.value=String(o.id);
     policy.value=o.mode||'local';
     const offer={capital:['사관학교 출신 영입',520],coast:['외국인 숙련병 영입',340],mountain:['광석 3개로 5등급 중갑 제작',180]}[k];
-    return row(name+' · '+(chief?.name||'지부장 공석'),txt(desc),txt('결산 때 지부장이 현지 대기 중이어야 합니다. 교역은 교역로 상태에 따라 줄어듭니다.'),
+    return row(name+' · '+(chief?.name||'지부장 공석'),txt(desc),
+      txt('계절을 넘길 때 현지 즉시 의뢰 1건 자동 수주 · 피로 65 미만 3인 이상, 대장 필수 · 부상과 전사 가능'),
+      txt('위임 지휘관 · '+(o.commander?(crew.find(m=>m.id===o.commander)?.name||'이탈'):'없음')+' · '+(o.dispatchNote||'수주 기록 없음')),
+      el('div',{class:'plan-fields'},command,btn('위임 적용',false,()=>{if(Game.delegatePost(p,command.value?+command.value:null))refresh();})),txt('결산 때 지부장이 현지 대기 중이어야 합니다. 교역은 교역로 상태에 따라 줄어듭니다.'),
       txt(o.last?o.year+'년 · '+o.last:'지난 실적 없음'),k==='frontier'?txt('개척 '+(o.clear||0)+'회 · 3회마다 지역 복구와 광석 +1'):null,
       ready.length?el('div',{class:'plan-fields'},pick,policy,btn('임명 및 방침 적용',false,()=>{if(Game.appointPost(p,+pick.value,policy.value))refresh();})):txt('대기 단원이 필요합니다.'),
       project(p,refresh),

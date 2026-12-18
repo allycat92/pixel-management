@@ -416,13 +416,14 @@ Object.assign(Game, {
   },
   offensiveStrength(f,other){
     const power=this.strength(f);
-    if(f!=='crown' || !this.yearTurns || !this.state.feud || this.isCalamity(other) || FACTIONS[other]?.rebel)return power;
-    return power*(1-this.feudLevy()/Math.max(1,this.provincesOf(f).length));
+    if(f!=='crown' || !this.yearTurns || (!this.state.feud&&!this.state.levy) || this.isCalamity(other) || FACTIONS[other]?.rebel)return power;
+    return power*(1-this.unavailableLevy()/Math.max(1,this.provincesOf(f).length));
   },
-  finishFeud(side){
+  finishFeud(side,patron){
     const s=this.state,w=s.feud;
     if(!w)return;
     if(!this.feudValid(w))side=null;
+    this.houseHistory(w,side,side?patron:null);
     if(side===w.a)s.provinces[w.p].house=w.a;
     const text=this.feudText(w)+(side?' · '+side+' 승리':' · 휴전');
     this.log(text,'world');
@@ -450,7 +451,8 @@ Object.assign(Game, {
         edges.push({a,b,from,p,start:s.day,end:s.day+3});
     }
     if(!edges.length)return;
-    s.feud=edges[(s.day*17+lands.length)%edges.length];
+    const deck=!s.court?edges:edges.flatMap(e=>Array(1+Math.max(0,Math.round(-this.houseBond(e.a,e.b)/10))).fill(e));
+    s.feud=deck[(s.day*17+lands.length)%deck.length];
     this.log('영지전 발발 · '+this.feudText()+' · 양측 병력은 왕국 공세에서 이탈합니다.','world');
   },
   postFeud(side){
@@ -459,6 +461,7 @@ Object.assign(Game, {
       !this.willHire('crown')||s.contracts.some(c=>c.feudId===w.start)||s.missions.some(m=>m.contract.feudId===w.start))return false;
     const c=this.makeContract({type:'raid',province:w.p,issuer:'crown',days:1,
       title:'영지전 · '+side+' 지원 · '+PROVINCES[w.p].name});
+    c.reward=Math.round(c.reward*(1+this.houseFavor(side)/400));
     c.feudId=w.start;c.house=side;c.expires=w.end-1;
     s.contracts.unshift(c);
     this.saveManagement();
@@ -665,6 +668,8 @@ Object.assign(Game, {
     s.wars = s.wars.filter((w) => !w.calamity);
     s.calamity = null;
     s.calamityDefeated = key;
+    delete s.invasion;
+    s.contracts=s.contracts.filter(c=>!c.invasion&&!c.sealTask);
     if (s.calamityLair) delete s.calamityLair;
     // 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
     // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)
@@ -2512,7 +2517,7 @@ Object.assign(Game, {
     });
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
     this.sealWorldDaily();
-    if(this.yearTurns)this.fiefYear();
+    if(this.yearTurns){this.fiefYear();this.musterHouses();this.invasionYear();}
     this.lmDaily();   // 명소: 주인이 바뀐 명소의 소식
     this.historyCheck();   // 연대기: 새로 열린 진실 (M8)
   },
@@ -2688,6 +2693,7 @@ Object.assign(Game, {
     return null;
   },
   canDeployFrom(co,c) {
+    if(c.invasion)return !!co?.own&&this.leader(co)?.status==='idle';
     const p=this.contractPost(c);
     return !p || this.stationOf(co)===p;
   },
