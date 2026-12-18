@@ -391,6 +391,13 @@ Object.assign(Game,{
     decapitate:['적 장군 전사 시',{keep:'임무 유지',pursue:'잔병 추격',regroup:'전열 재정비'}]
   },
   // Read only the deployment snapshot. Later roster and preset changes do not affect the report.
+  reserveReportText(r){
+    if(!r)return '';
+    const mode=({gate:'성벽 돌파',general:'적 장군 전사'})[r.mode]||this.planChoices.relief[1][r.mode]||'기본';
+    const reason=({gate:'성벽 돌파',general:'적 장군 전사',hit:'예비대 피격',command:'지휘 공백',
+      loss:'전선 손실',timeout:'대기 시간 경과'})[r.reason];
+    return '예비대 지시 · '+mode+' / '+(reason?r.at+'초 '+r.front+' 투입 · '+reason:'전투 종료까지 미투입');
+  },
   raidOrderText(group,size){
     if(group?.kind!=='own'||![30,50].includes(size))return '';
     const base=group.units?.[0]?.tactics?.directive||'auto',p=group.plan||{};

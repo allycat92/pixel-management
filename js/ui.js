@@ -2191,6 +2191,7 @@ const UI = (() => {
         el('div',{class:'tactic-title'},el('b',{},[lane[t.lane],t.name].filter(Boolean).join(' · ')),
           el('span',{},'생존 '+t.alive+'/'+t.total+' · '+pct+'%')),
         orders?small('출격 지시 · '+orders):null,
+        t.relief?small(Game.reserveReportText(t.relief)):null,
         el('div',{class:'tactic-metrics'},metric('준 피해',t.dealt),metric('받은 피해',t.taken),
           metric('보호막 흡수',t.shield),metric('치유',t.healed)),
         t.shared?small('대신 받은 피해 · 방어 적용 전 '+amount(t.shared)):null,

@@ -776,7 +776,10 @@ const Battle = (() => {
     }
     if (armySize && real.frontVersion===1) deployFronts(st);
     if(real){
-      for(const g of gs)if(!g.side)g.audit={};
+      for(const g of gs)if(!g.side){
+        g.audit={};
+        if(g.waiting)g.audit.relief={mode:g.plan?.relief||'auto'};
+      }
       if(st.raidBoss)st.sectors=[{at:0,phase:0,downs:0}];
     }
     st.balance=real?.balance||1;
@@ -3101,9 +3104,16 @@ const Battle = (() => {
       const [timeout,loss]=mode==='early'?[4,.15]:mode==='late'?[9,.5]:[6,.3];
       const signal=mode==='gate'?'opening':mode==='general'?'decapitate':null;
       const deadline=st.balance>=2 ? (signal==='opening'?10:12) : 18;
-      if (signal?(!st[signal] && st.t<deadline && pressure(f)<(st.balance>=2 ? .30 : .60) && !g.units.some(u=>u.hp<u.maxHp)):
-          st.tick*DT<timeout && pressure(f)<loss && !g.units.some(u=>u.hp<u.maxHp)) continue;
+      const signaled=signal && st[signal];
+      const hit=g.units.some(u=>u.hp<u.maxHp);
+      const safe=pressure(f)<(signal?(st.balance>=2 ? .30 : .60):loss);
+      if(!signaled && !hit && safe && (signal?st.t<deadline:st.tick*DT<timeout))continue;
       g.waiting=false;
+      // Record why the reserve moved before it replaces a fallen commander.
+      if(g.audit?.relief){
+        const reason=signaled ? mode : hit ? 'hit' : safe ? 'timeout' : f.lost ? 'command' : 'loss';
+        Object.assign(g.audit.relief,{reason,at:+st.t.toFixed(2),front:f.name});
+      }
       if(signal&&st.balance>=2)g.reliefUntil=st.t+5;
       g.lane=f.index;
       f.groups.push(g);

@@ -330,7 +330,7 @@ const GuildChapters = (() => {
     if(army){
       const center=companies.filter(t=>lane(t.id)==='center');
       if(!center.length)hint.push(txt('중앙 직속 부대 없음 · 지원군이 중앙을 맡습니다.','warn'));
-      if(companies.some(t=>lane(t.id)==='reserve'))hint.push(txt('예비대는 전선 손실이나 지휘 공백에 맞춰 합류합니다.'));
+      if(companies.some(t=>lane(t.id)==='reserve'))hint.push(txt('예비대는 기본·중앙 6초, 조기(손실 15%) 4초, 후기(손실 50%) 9초까지 대기합니다. 피격·전선 손실·지휘 공백으로 더 일찍 투입될 수 있습니다.'));
       const p=Game.raidPatterns[c.enemy];
       if(p?.tier&&!p.soloTactics){
         const skills=[p.skill,...Game.raidPhases[c.enemy].map(x=>x.skill)];
