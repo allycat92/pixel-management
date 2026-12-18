@@ -199,18 +199,21 @@ function comparePlaces(G,ctx,party,mode) {
  return rows;
 }
 // Keep a counter on one wing as ordinary bosses speed up. Mythics change skills.
-// node tools/sim/guild_force.js 108 16 5 5 raid-pace lumen
-function lumenOrders(){
- const {rotate:r,screen:s,scatter:a}=require('./raid_strategies.js').lanes;
+// node tools/sim/guild_force.js 108 20 5 5 raid-pace other-mythics (or lumen)
+function raidOrderMatrix(G,enemy){
+ const {lanes,phaseKeys}=require('./raid_strategies.js');
+ const {rotate:r,screen:s,scatter:a}=lanes;
+ const keys=phaseKeys(G,enemy),[first,rage,final]=keys.map(k=>lanes[k]);
  const all=k=>[k,k,k];
  return {
   auto:[all('auto')],scatter:[all('scatter')],screen:[all('screen')],rotate:[all('rotate')],
   mixRotate:[r],mixScreen:[s],mixScatter:[a],split:[['rotate','scatter','screen']],
-  uniform:[all('rotate'),all('rotate'),all('screen')],
-  phase:[r,r,s],switch:[a,r,s],early:[r,s,s]
+  uniform:keys.map(all),phase:[first,rage,final],
+  ...(enemy==='심연아귀 루멘'?{switch:[a,r,s],early:[r,s,s]}:
+    {holdRage:[first,rage,rage],late:[first,first,rage]})
  };
 }
-function measureRaid(G,B,card,party,lv,terrain,orders){
+function measureRaid(G,B,card,party,lv,terrain,orders,control){
  const {enemy,raidSize:size}=card,pattern=G.raidPatterns[enemy];
  const {phaseKeys,lanes}=require('./raid_strategies.js');
  const counter=pattern.blast||pattern.skill.aim==='cluster'?'scatter':pattern.pressure?'rotate':'screen';
@@ -222,6 +225,11 @@ function measureRaid(G,B,card,party,lv,terrain,orders){
   deployment:['center','left','right'][j],directive:cmd[0][j],
   plan:cmd.length===1?{}:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
  const spec=G.muster(card,troops);
+ if(control){
+  const frozen=JSON.stringify(spec,(k,v)=>k==='directive'||k==='plan'?undefined:v);
+  control.base??=frozen;
+  assert.ok(control.base===frozen,'non-order setup changed');
+ }
  assert.equal(spec.ground.region,terrain);
  assert.equal(spec.hpScale,1.65);assert.equal(spec.limit,0);
  assert.equal(spec.groups.filter(g=>!g.side).flatMap(g=>g.units).length,size);
@@ -357,9 +365,11 @@ function run(seed,stage,script,places=false,siteKey=null){
     if(mythic){
      if(lv!==recommended.get(enemy))continue;
      if(pace){
-      if(workerData.lumen){
-       if(enemy==='심연아귀 루멘')for(const [label,orders] of Object.entries(lumenOrders()))
-        rows.push({label,...measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain,orders)});
+      if(workerData.matrix){
+       if(!r.tier || (enemy==='심연아귀 루멘')!==(workerData.matrix==='lumen'))continue;
+       const control={};
+       for(const [label,orders] of Object.entries(raidOrderMatrix(G,enemy)))
+        rows.push({label,...measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain,orders,control)});
       }else rows.push(measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain));
       continue;
      }
@@ -746,7 +756,7 @@ if(!isMainThread){
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,lumen:process.argv[7]==='lumen'}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,matrix:['lumen','other-mythics'].includes(process.argv[7])?process.argv[7]:null}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    if(phases||places==='raid-pace'){console.log(JSON.stringify(sample));return;}
