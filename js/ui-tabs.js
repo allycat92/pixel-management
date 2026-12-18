@@ -546,7 +546,9 @@
     const salvage=Game.salvageOffer(c);
     if(salvage)rows.push('승리 시 '+salvage.tier+'등급 무기·방어구 회수 확률 최대 '+Math.round(salvage.chance*100)+'% · 일반 전리품 우선');
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
-    if(c.restoration)rows.push('귀환로 확보 · 파손과 피란 −3, 교역 +1');
+    if(c.peaceOrder)rows.push('중재 우선 의뢰 · 보수에 120금 포함 · '+c.expires+'년까지 선점 보호');
+    if(c.peaceOrder==='trade')rows.push('성공 시 교역 +2 (최대 5)');
+    if(c.restoration)rows.push((c.peaceOrder?'복구단 경비':'귀환로 확보')+' · 파손과 피란 −3, 교역 +1');
     if(c.marketRate) rows.push('거래처 영향 '+(c.marketRate>0?'+':'')+c.marketRate+'% 반영');
     if(c.order)rows.push(c.order.effect);
     const front=c.war && Game.war(c.issuer,c.target)?.front;

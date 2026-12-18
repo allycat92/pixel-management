@@ -45,15 +45,15 @@ function launch(G,s){
   assert.equal(G.brokerTruce(x.id),false);
   s.missions.pop();
   x.crown.merit=1;
-  const gold=s.gold;
+  const gold=s.gold,fee=G.mediationTerms(w).fee;
   assert.ok(G.brokerTruce(x.id));
-  assert.equal(s.gold,gold+66);
+  assert.equal(s.gold,gold+66+fee);
   assert.ok(G.underTruce(w.b,w.a));
   s.day+=4;
   assert.ok(!G.underTruce(w.a,w.b));
   G.closeFront(w);
   assert.equal(G.brokerTruce(x.id),false);
-  assert.equal(s.gold,gold+66);
+  assert.equal(s.gold,gold+66+fee);
 }
 {
   const {G,s}=init(),w=s.wars[0],m=launch(G,s);
@@ -152,5 +152,44 @@ function launch(G,s){
   G.migrateSave();
   assert.equal(G.state.contracts.find(c=>c.order).frontId,x.id);
   assert.equal(G.postFront(x.id,w.b),false);
+}
+{
+  const {G,s}=init(),w=s.wars[0],x=w.front,p=G.guildPosts()[0];
+  assert.equal(G.mediationTerms(w).fee,360);
+  for(const f of [w.a,w.b]){
+    const q=G.frontOf(f,f===w.a?w.b:w.a)[0];
+    s.ledger.chronicle.districts[q]={...G.district(q),damage:5};
+  }
+  assert.equal(G.mediationTerms(w).fee,660);
+  w.weariness=70;x.crown.merit=3;
+  const before=s.gold;
+  assert.ok(G.brokerTruce(x.id));
+  assert.equal(s.gold-before,726);
+  const cards=s.contracts.filter(c=>c.peaceOrder);
+  assert.equal(cards.length,2);
+  for(const c of cards){
+    assert.equal(c.expires,s.day+3);
+    assert.ok(c.reward>120 && !G.rivalEligible(c));
+    const h=s.ledger.chronicle;
+    h.districts[c.province]={...G.district(c.province),trade:0,damage:4};
+    G.serviceResult(c,false,{notes:[],members:[]});
+    assert.equal(G.district(c.province).trade,0);
+    G.serviceResult(c,true,{notes:[],members:[]});
+    assert.equal(G.district(c.province).trade,c.restoration?1:2);
+    assert.equal(G.district(c.province).damage,c.restoration?1:4);
+  }
+  const d=s.ledger.chronicle.districts[p]={...G.district(p),peace:1,trade:5};
+  assert.equal(G.peaceIncome(p),45);
+  s.ledger.treaties.extra={a:w.a,b:'cities',until:s.day+3};
+  assert.equal(G.peaceIncome(p),45);
+  d.peace=0;assert.equal(G.peaceIncome(p),0);
+  d.peace=1;s.day+=4;assert.equal(G.peaceIncome(p),0);
+}
+{
+  const {G,s}=init(),w=s.wars[0],gold=s.gold;
+  w.front.crown.merit=3;
+  G.endWar(w.a,w.b);
+  assert.equal(s.gold-gold,66);
+  assert.ok(!s.contracts.some(c=>c.peaceOrder));
 }
 console.log('fronts: mobilization, dispatch, feuds, supply, withdrawal, mediation, settlement, rematch, recruitment, alliance and bid passed');

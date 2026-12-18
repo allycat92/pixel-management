@@ -67,14 +67,47 @@ Object.assign(Game,{
     const s=this.state;
     return this.yearTurns && (s.ledger?.treaties?.[relKey(a,b)]?.until||0)>=s.day;
   },
+  mediationTerms(w){
+    const sides=[w.a,w.b].map(f=>{
+      const border=this.frontOf(f,f===w.a?w.b:w.a);
+      const damage=Math.max(0,...border.map(p=>this.district(p).damage));
+      return {f,damage,fee:180+30*damage};
+    });
+    return {sides,fee:sides[0].fee+sides[1].fee};
+  },
+  peaceIncome(p){
+    const s=this.state,f=this.owner(p),a=this.district(p);
+    if(!a.peace || !Object.values(s.ledger.treaties||{}).some(t=>t.until>=s.day &&
+      (t.a===f || t.b===f) && !this.atWar(t.a,t.b)))return 0;
+    return 20+5*a.trade;
+  },
+  peaceOrders(w){
+    const s=this.state,sites=[w.a,w.b].flatMap(f=>this.provincesOf(f)).filter(p=>this.provinceOpen(p));
+    if(!sites.length)return 0;
+    const damaged=[...sites].sort((a,b)=>this.district(b).damage-this.district(a).damage)[0];
+    const market=sites.sort((a,b)=>this.district(b).trade-this.district(a).trade).find(p=>p!==damaged)||damaged;
+    for(const [province,type,title] of [[damaged,'defense','전후 복구단 경비'],[market,'escort','교역로 재개 호위']]){
+      const c=this.makeContract({province,type,issuer:'locals',title:title+' · '+PROVINCES[province].name,
+        level:Math.max(2,PROVINCES[province].tier+1),noDeadline:true});
+      c.peaceOrder=type==='defense'?'repair':'trade';
+      c.restoration=type==='defense';
+      c.expires=s.day+3;
+      c.reward+=120;
+      s.contracts.unshift(c);
+    }
+    return 2;
+  },
   brokerTruce(id){
     const s=this.state,w=s.wars.find(v=>v.front?.id===id);
     if(s.over || !w || this.truceReason(w))return false;
+    const {fee}=this.mediationTerms(w);
     this.endWar(w.a,w.b,'용병단의 중재로');
+    s.gold+=fee;
+    const orders=this.peaceOrders(w);
     const treaties=s.ledger.treaties??={};
     treaties[relKey(w.a,w.b)]={a:w.a,b:w.b,until:s.day+3};
     for(const f of [w.a,w.b])this.changeStanding(f,4);
-    this.rememberGuild('전역','강화 중재 성공 · 양국 평판 +4 · '+(s.day+3)+'년까지 불가침');
+    this.rememberGuild('전역','강화 중재 성공 · 수수료 +'+fee+'금 · 우선 의뢰 '+orders+'건 · 양국 평판 +4 · '+(s.day+3)+'년까지 불가침');
     this.saveManagement();return true;
   },
   closeFront(w){

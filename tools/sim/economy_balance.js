@@ -8,7 +8,8 @@ const vm=require('node:vm'),assert=require('node:assert/strict');
 const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']);
 // Both policies pursue the same front jobs. Only the decision to broker peace differs.
 function diplomacyTrial(G,s,policy){
- const totals={eligible:0,mediations:0,settlements:0,payout:0,brokerPay:0,battles:0,wins:0,warGold:0,warFees:0,deaths:0};
+ const risky=['risk','solo','uphill'].includes(workerData.budget);
+ const totals={peaceFees:0,postIncome:0,peaceGold:0,peaceJobs:0,eligible:0,mediations:0,settlements:0,payout:0,brokerPay:0,battles:0,wins:0,warGold:0,warFees:0,deaths:0};
  const close=G.closeFront,dispatch=G.dispatch;
  let first=null;
  G.closeFront=function(w){
@@ -28,6 +29,12 @@ function diplomacyTrial(G,s,policy){
   }
   return result;
  };
+ const income=G.peaceIncome;
+ G.peaceIncome=function(p){
+  const gold=income.call(this,p);
+  totals.postIncome+=gold;
+  return gold;
+ };
  const seen=new Set();
  return {
   season(season){
@@ -36,9 +43,10 @@ function diplomacyTrial(G,s,policy){
     first??={year:s.day,season,gold:s.gold,front:w.front.id,score:w.score,jobs:totals.battles};
     seen.add(w.front.id);totals.eligible=seen.size;
     if(policy==='mediate'){
-     const before=s.gold;
+     const before=s.gold,fee=G.mediationTerms(w).fee;
+     totals.peaceFees+=fee;
      assert.ok(G.brokerTruce(w.front.id));
-     totals.mediations++;totals.brokerPay+=s.gold-before;
+     totals.mediations++;totals.brokerPay+=s.gold-before-fee;
     }
    }
    if(season || s.day<8 || s.gold<Math.max(1000,3*G.paydayTotal()))return;
@@ -56,12 +64,17 @@ function diplomacyTrial(G,s,policy){
    if(best)G.postFront(best.id,best.f);
   },
   report(r){
+   if(r.quest.peaceOrder){totals.peaceJobs++;totals.peaceGold+=r.gold;}
    if(!r.quest.frontId)return;
    totals.battles++;totals.warGold+=r.gold;
    if(['great','success'].includes(r.outcome))totals.wins++;
    totals.deaths+=r.members.filter(m=>m.dead).length;
   },
+  difficult(c){
+   return risky && c.war && G.regularFront(G.war(c.issuer,c.target));
+  },
   priority(c){
+   if(c.peaceOrder)return 3;
    return c.order?2:c.war&&G.regularFront(G.war(c.issuer,c.target))?1:0;
   },
   result(){return {...totals,first,away:s.missions.length,fallen:s.stats.fallen};}
@@ -278,17 +291,22 @@ function play(seed,mode,years,budget='base',diplomacy){
     const mean=ms.reduce((v,m)=>v+m.level,0)/ms.length;
     const maxLevel=safe?Math.max(2,Math.ceil(mean*.65)):Math.max(2,Math.ceil(mean)+1);
     const targets=s.contracts.filter(c=>!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
-      c.size<=ms.length&&c.level<=maxLevel&&(any||!!G.instantContract(c)!==longJob))
+      (trial?.difficult(c)||c.size<=ms.length&&c.level<=maxLevel)&&(any||!!G.instantContract(c)!==longJob))
       .sort((a,b)=>safe&&(year<12||s.gold<1000||ms.length<4)?
        Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level||b.reward-a.reward:
        coach&&year>=6?
         (b.reward+20*b.level+40*Number(G.instantContract(b)))-(a.reward+20*a.level+40*Number(G.instantContract(a))):
         ready&&year>=10&&a.level<=5&&b.level<=5?b.reward-a.reward:a.level-b.level||b.reward-a.reward);
     if(trial && year>=8 && ms.length>=4 && s.gold>=Math.max(1000,3*G.paydayTotal()))
-     targets.sort((a,b)=>trial.priority(b)-trial.priority(a));
+     targets.sort((a,b)=>trial.priority(b)-trial.priority(a)||(trial.difficult(a)&&trial.difficult(b)?b.level-a.level:0));
     for(const c of targets){
      const instant=G.instantContract(c);
-     if(G.dispatch(c.id,[{companyId:team.id,memberIds:ms.map(m=>m.id)}])){
+     const risky=trial?.difficult(c);
+     const party=risky?[G.leader(team),...ms.filter(m=>m!==G.leader(team)).slice(0,workerData.budget==='solo'?0:1)]:ms;
+     const units=[{companyId:team.id,memberIds:party.map(m=>m.id)}];
+     // Only use the pre-deployment forecast available to players, never the result.
+     if(risky && workerData.budget==='uphill' && G.forecast(G.muster(c,units)).band>2)continue;
+     if(G.dispatch(c.id,units)){
       jobs++;worked=true;if(!instant)long++;if(team!==co)secondJobs++;
       reports();break;
      }
@@ -343,19 +361,20 @@ function csvRows({mode,seed,starter,snapshots}){
 }
 if(!isMainThread && workerData.compare){
  const {i,mode,years,budget}=workerData;
- if(budget==='diplomacy'){
+ if(['diplomacy','risk','solo','uphill'].includes(budget)){
   const pair=['fight','mediate'].map(policy=>{
    const {starter,snapshots,trial}=play(i,mode,years,'sustainable',policy);
    return {starter,...snapshots.at(-1),...trial};
   });
   assert.deepEqual(pair[0].first,pair[1].first);
   if(!pair[0].first)assert.deepEqual(pair[0],pair[1]);
-  parentPort.postMessage({i,fight:pair[0],mediate:pair[1]});
+  parentPort.postMessage({i,budget,fight:pair[0],mediate:pair[1]});
  }else{
   const {events,snapshots,expenses,counts,advances,checkpoints,development}=play(i,mode,years,budget);
   parentPort.postMessage({i,mode,budget,expenses,counts,advances,checkpoints,development,events,last:snapshots.at(-1)});
  }
 }else if(isMainThread && process.argv[2]==='compare'){
+ // --risk and --solo relax regular war selection and dispatch two members or just the captain.
  // compare 72 60 12 mixedReady --diplomacy pairs continued fighting with immediate mediation.
  // compare 36 60 16 mixedReady --training [--offset=36] runs paired AI trials.
  // --develop compares the initial aggressive policy against the same baseline.
@@ -364,7 +383,7 @@ if(!isMainThread && workerData.compare){
  assert([n,years,workers].every(v=>Number.isSafeInteger(v)&&v>0)&&workers<=24);
  const offset=Number(process.argv.find(arg=>arg.startsWith('--offset='))?.slice(9)??0);
  assert(Number.isSafeInteger(offset)&&offset>=0);
- const configs={'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
+ const configs={'--uphill':['uphill'],'--solo':['solo'],'--risk':['risk'],'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
  const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset='));
  assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
  const budgets=configs[flags[0]]||['base','reserve','all'];

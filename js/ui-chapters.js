@@ -250,7 +250,8 @@ const GuildChapters = (() => {
     }))));
     if(tab==='facilities')root.append(book('districts','지부별 복구와 교역',grid(Game.guildPosts().map(p=>{
       const a=Game.district(p);
-      return row(PROVINCES[p].name,region(p),ask('복구 · 180금',s.gold<180||(!a.damage&&a.trade>=5),
+      const peace=Game.peaceIncome(p);
+      return row(PROVINCES[p].name,region(p),peace?txt('평화 교역 · 연말까지 평온하면 +'+peace+'금','good'):null,ask('복구 · 180금',s.gold<180||(!a.damage&&a.trade>=5),
         PROVINCES[p].name+'에 180금을 투자해 파손과 피란을 2씩 줄이고 교역을 1 높일까요?',()=>Game.investDistrict(p)));
     }))));
     if(tab==='factions')root.append(book('patrons','경쟁단 지부와 후원 세력 · '+s.rivalry.teams.length,
@@ -300,8 +301,10 @@ const GuildChapters = (() => {
       ...Object.values(s.ledger.treaties||{}).filter(t=>t.until>=s.day).map(t=>
         txt(FACTIONS[t.a].name+' ↔ '+FACTIONS[t.b].name+' · '+t.until+'년까지 불가침','good')),
       txt('전쟁별로 매년 한쪽의 요청을 의뢰판에 올릴 수 있습니다. 목표 일치 시 공헌 +2, 전황 +4. 보급 40 이하부터 전선이 황폐해집니다. 양국 공헌은 종전 때 상계해 차이 1점당 12~32금, 최대 480금을 받습니다.'),
+      txt('직접 중재하면 양국이 각각 기본 180금에 국경 최대 파손 1단계당 30금을 더 지급합니다. 개방된 영지가 있으면 복구·교역 의뢰 2건을 우선 배정합니다.'),
+      txt('불가침 기간에는 양국의 평온한 지부마다 매년 20금에 교역 단계당 5금을 더 받습니다. 같은 지부에서 여러 조약의 보너스가 겹치지는 않습니다.'),
       grid(wars.map(w=>{
-        const x=Game.warFront(w),reason=Game.truceReason(w);
+        const x=Game.warFront(w),reason=Game.truceReason(w),terms=Game.mediationTerms(w);
         return row(FACTIONS[w.a].short+' ↔ '+FACTIONS[w.b].short+' · '+(s.day-w.start+1)+'년째',
           txt('우세 '+(w.score?FACTIONS[w.score>0?w.a:w.b].short+' '+Math.round(Math.abs(w.score)):'없음')+' · 피로 '+Math.floor(w.weariness)),
           ...[w.a,w.b].map(f=>{
@@ -315,8 +318,9 @@ const GuildChapters = (() => {
               order?btn(order.label+' 게시',false,()=>Game.postFront(x.id,f)):null);
           }),
           txt(x.posted===s.day?'올해 요청 게시 완료':'요청이 없으면 접근 가능 지역과 고용 관계를 확인하세요.'),
+          txt('중재 수수료 '+terms.fee+'금 · '+terms.sides.map(v=>FACTIONS[v.f].short+' '+v.fee+'금').join(' + '),'good'),
           txt(reason||'양국 중재 가능 · 양쪽 평판 +4 · 3년 불가침'),
-          ask('강화 중재',!!reason,'지금 전쟁을 끝내고 양국 공헌을 정산할까요?',()=>Game.brokerTruce(x.id)));
+          ask('강화 중재',!!reason,'지금 전쟁을 끝내고 종전 포상과 별도로 중재 수수료 '+terms.fee+'금을 받을까요?',()=>Game.brokerTruce(x.id)));
       }))));
   }
   function eraPanel(root,tab){

@@ -191,7 +191,14 @@ Object.assign(Game,{
         else a.trade=Math.min(5,a.trade+1);
         if(a.refugees) a.refugees--;
       }
-      if(posts.includes(p) && a.trade && !a.damage) s.gold+=a.trade*3;
+      if(posts.includes(p)){
+        if(a.trade && !a.damage)s.gold+=a.trade*3;
+        const income=this.peaceIncome(p);
+        if(income){
+          s.gold+=income;
+          this.rememberGuild('영지',PROVINCES[p].name+' 평화 교역 +'+income+'금');
+        }
+      }
     }
     const p=Object.keys(h.districts).filter(p=>this.provinceOpen(p) && this.district(p).damage>=3 &&
       !s.contracts.some(c=>c.restoration && c.province===p))
@@ -212,6 +219,11 @@ Object.assign(Game,{
     if(c.war && (!c.operation || c.operation.stage==='assault')){
       const a=h.districts[c.province]??=this.district(c.province);
       a.raided=s.day+1;a.peace=0;
+    }
+    if(won && c.peaceOrder==='trade'){
+      const a=h.districts[c.province]??=this.district(c.province);
+      a.trade=Math.min(5,a.trade+2);
+      report.notes.push('교역로 재개 · 교역 +2 (최대 5)');
     }
     if(won && c.restoration){
       this.rebuild(c.province,3);
