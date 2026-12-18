@@ -346,6 +346,9 @@
 
   function tutorLine() {
     const tutors = Game.retiredTutors();
+    const plan=Game.tutorPlan(tutors);
+    if(plan)return el('p',{class:'small good',text:'은퇴 사범 · '+tutors.map(a=>a.name+' Lv.'+(a.level||'?')).join(', ')+
+      ' · 새 일반 단원은 Lv.'+plan.target+'까지 레벨 차이 1당 의뢰·훈련 경험치 +'+plan.rate+'% (최대 +300%). 연말 대기 시 개인 지도로 남은 차이의 ¼만큼 성장합니다(올림, 최대 4레벨, 승급 필요).'});
     return tutors.length ? el('p', { class: 'small good', text: '은퇴 사범 · ' + tutors.map(a => a.name).join(', ')
       + ' · 신규 일반 단원은 '+Game.tutorTerms().years+'년간 의뢰·훈련 경험치 +' + tutors.length * Game.tutorTerms().pct + '%' }) : null;
   }

@@ -1834,9 +1834,18 @@ const Game = {
     const cu = this.catchUpMul(m, src);
     if (cu > 1) amount = Math.round(amount * cu);
     const tuition = this.apprenticeBonus(m, src);
-    if (tuition) amount = Math.round(amount * (100 + tuition) / 100);
-    if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
-    if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
+    const grant=tuition && this.state.apprentices[m.id];
+    const guided=grant?.target>m.level;
+    if (tuition && !guided) amount = Math.round(amount * (100 + tuition) / 100);
+    if(src!=='tutorLesson'){
+      if (this.hasTrait(m, 'genius')) amount = Math.round(amount * 1.5);
+      if (this.hasFx(m)) amount = Math.round(amount * this.traitFx(m, 'xp'));
+    }
+    if(guided){
+      const boosted=this.tutoredExp(m,amount,grant);
+      if(out && amount>0)out.tuition=Math.round(100*(boosted-amount)/amount);
+      amount=boosted;
+    }
     m.exp += amount;
     if (m.xpBank && !this.atCap(m)) { m.exp += m.xpBank; m.xpBank = 0; }
     let leveled = false, lost = 0;
@@ -2080,13 +2089,15 @@ const Game = {
     const teachers = (this.state.alumni || []).filter(a => a.duty === '전문 교관' && a.cls === m.cls).slice(-1);
     if ((tutors.length || teachers.length) && this.isOrdinaryUnit(m)) {
       const {pct:rate,years}=this.tutorTerms();
-      const pct = tutors.length * rate + teachers.length * 30;
-      const until = this.state.day + (this.yearTurns ? (tutors.length?years:4)-1 : 27);
-      (this.state.apprentices ??= {})[m.id] = { pct, until };
+      const plan=this.tutorPlan(tutors);
+      const pct=(plan?0:tutors.length*rate)+teachers.length*30;
+      const until=this.state.day+(this.yearTurns?(tutors.length?years:4)-1:27);
+      if(pct || plan?.target>m.level)
+        (this.state.apprentices ??= {})[m.id]={pct,until,...(plan?.target>m.level?plan:{})};
     }
     this.careerEvent(m, (this.careerOf(m).length ? '재입단' : '입단') + ' · ' + this.className(m) + ' Lv.' + m.level);
     const grant = this.state.apprentices?.[m.id];
-    if (grant) this.careerEvent(m, '은퇴 지도진 ' + tutors.concat(teachers).map(a => a.name).join('·') + '의 지도 · 경험치 +' + grant.pct + '%');
+    if (grant) this.careerEvent(m, '은퇴 지도진 ' + tutors.concat(teachers).map(a => a.name).join('·') + '의 지도 · 경험치 +' + this.apprenticeBonus(m,'training') + '%' + (grant.target?' · 목표 Lv.'+grant.target:''));
   },
 
   careerOf(m) {
@@ -2129,10 +2140,50 @@ const Game = {
     return Array.isArray(list) ? list.filter(a => a.end === '은퇴' && (!a.duty || a.duty === '사범')).slice(-3) : [];
   },
 
+  tutorPlan(tutors=this.retiredTutors()){
+    const levels=tutors.map(t=>t.level).filter(n=>Number.isInteger(n)&&n>0);
+    if(!this.yearTurns||!levels.length)return null;
+    const stage=Math.max(0,this.state.facilities.training-3);
+    return {target:Math.max(...levels),rate:8+stage*2+2*(levels.length-1)};
+  },
+  tutorRate(plan,level){
+    return Math.min(300,Math.max(0,plan.target-level)*plan.rate);
+  },
   apprenticeBonus(m, src) {
     if (src !== 'mission' && src !== 'training') return 0;
-    const grant = this.state.apprentices?.[m.id];
-    return grant && this.state.day <= grant.until && this.isOrdinaryUnit(m) ? grant.pct : 0;
+    const grant=this.state.apprentices?.[m.id];
+    if(!grant||!this.isOrdinaryUnit(m))return 0;
+    const fixed=this.state.day<=grant.until?grant.pct:0;
+    return fixed+(grant.target?this.tutorRate(grant,m.level):0);
+  },
+  // Spend the unboosted XP budget one level at a time. Mentor XP cannot spill past the target.
+  tutoredExp(m,amount,grant){
+    const fixed=this.state.day<=grant.until?grant.pct:0;
+    let remaining=amount,gain=0,stored=m.exp+(m.xpBank||0);
+    for(let lv=m.level;lv<grant.target&&remaining>0;lv++){
+      const need=this.expToNext({level:lv})-stored;
+      if(need<=0){stored=-need;continue;}
+      const factor=1+(fixed+this.tutorRate(grant,lv))/100;
+      if(remaining*factor<need)return gain+Math.round(remaining*factor);
+      remaining-=need/factor;
+      gain+=need;
+      stored=0;
+    }
+    return gain+Math.round(remaining*(1+fixed/100));
+  },
+
+  tutorLesson(m){
+    const s=this.state,grant=s.apprentices?.[m.id];
+    if(!this.yearTurns||!grant?.target||m.status!=='idle'||!this.isOrdinaryUnit(m)||
+       m.level>=grant.target||this.atCap(m)||grant.lesson===s.day)return;
+    // Annual class fills a quarter of the gap, at most four levels. Promotion is still required.
+    const start=m.level,limit=Math.min(grant.target,this.levelCap(m),start+4,start+Math.ceil((grant.target-start)/4));
+    let xp=-m.exp-(m.xpBank||0);
+    for(let level=start;level<limit;level++)xp+=this.expToNext({level});
+    if(xp<=0)return;
+    grant.lesson=s.day;
+    this.gainExp(m,xp,Stats.rng(Stats.mix(s.day,0x747574,m.id)),'tutorLesson');
+    if(m.level>start)this.careerEvent(m,'은퇴 사범 개인 지도 · Lv.'+start+' → '+m.level+' (목표 Lv.'+grant.target+')');
   },
 
   retirementBlock(m) {
@@ -2543,6 +2594,7 @@ const Game = {
       } else if (m.status === 'idle' && (trainLv > 0 || this.stationedLevel(m,'drill'))) {
         this.gainExp(m, this.trainXpOf(m, ceil), undefined, 'training');
       }
+      if(this.yearTurns)this.tutorLesson(m);
     });
 
     // 주간 정산과 세계 외교

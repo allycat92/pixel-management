@@ -704,6 +704,7 @@ for (const mode of ['battle', 'roll']) {
   assert.deepEqual([...G.upkeepDaysIfSigned()], [2,3,4,5]);
   const v = s.mercs[0];
   v.quests = 100;
+  v.level = 21;
   const born = s.birthYears[v.id];
   s.day = born + 49;
   assert.ok(G.save() && G.load());
@@ -726,8 +727,12 @@ for (const mode of ['battle', 'roll']) {
   const m = G.makeUnit('warrior', 1, mulberry(99), {gv:60});
   G.enlist(m);
   s.day += 3;
-  assert.equal(G.apprenticeBonus(m, 'training'), 20);
-  s.day++;
+  assert.equal(G.apprenticeBonus(m, 'training'), 160);
+  s.day+=8;
+  assert.equal(G.apprenticeBonus(m, 'mission'), 160);
+  m.level=20;
+  assert.equal(G.apprenticeBonus(m, 'training'), 8);
+  m.level=21;
   assert.equal(G.apprenticeBonus(m, 'mission'), 0);
 }
 {

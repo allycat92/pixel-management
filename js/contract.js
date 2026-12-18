@@ -1421,6 +1421,7 @@ Object.assign(Game, {
       const xo = {};   // L11: 보고서의 경험치는 특성 배율(천재 등)·상한까지 반영한 실제 증가량 (gainExp 가 채운다 — 적용량은 그대로)
       r.levelUp = this.gainExp(m, Math.round(baseExp * expMul * (students?.has(m)?1.25:1)), this.missionRng(mission, 0x67726f, m.id), 'mission', xo);   // 대장 성장 굴림도 임무·단원별 (Q35)
       r.exp = xo.exp;
+      if(xo.tuition!=null)r.tuition=xo.tuition;
       if (xo.lost > 0) r.expCap = xo.gain;   // L11: 상한에 막혀 버려진 몫이 있다 (받을 양 gain 중 r.exp 만 쌓임)
       if (f) {
         // 전투 모드의 부상 (설계 6장): 쓰러짐 — 이기면 0.6, 지면 0.9 (대참사 +2일), 서 있었지만 체력 25% 미만 — 0.3 (1~2일), 물러남 — 없음.

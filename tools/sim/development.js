@@ -75,7 +75,9 @@ module.exports=function development(G,globalData,safe){
    const count=s.mercs.length;
    spend('recruits',()=>G.scoutHire(p.key));
    if(count===s.mercs.length)break;
-   stats.recruitLog.push({year:s.day,source:p.src,level:p.level,tuition:G.apprenticeBonus(s.mercs.at(-1),'training')});
+   const hire=s.mercs.at(-1);
+   const target=Math.max(0,...G.retiredTutors().map(t=>t.level||0));
+   stats.recruitLog.push({id:hire.id,year:s.day,source:p.src,level:p.level,target,tuition:G.apprenticeBonus(hire,'training')});
    if(p.src==='send')stats.veterans.push(p.level);
    roster();
   }
@@ -108,6 +110,14 @@ module.exports=function development(G,globalData,safe){
   }
  }
  function season(n){
+  if(n===0)for(const r of stats.recruitLog){
+   const years=s.day-r.year;
+   if(r.target<=r.level||years<=0||r.caught)continue;
+   const m=s.mercs.find(x=>x.id===r.id);
+   if(!m)continue;
+   if(years===5)r.level5=m.level;
+   if(m.level>=r.target)r.caught=years;
+  }
   roster();
   for(const m of active()){
    if(G.canPromote(m)&&s.gold>=keep()+G.promoteCost(1))spend('promotion',()=>G.promote(m.id,globalData.PROMOTIONS[m.cls][0].key));

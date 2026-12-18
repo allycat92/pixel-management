@@ -1214,7 +1214,9 @@ const UI = (() => {
       Game.ageOf(m) != null ? el('p', { class: 'small ' + (Game.serviceWear(m) ? 'warn' : 'muted'),
         text: `${Game.ageOf(m)}세 · ` + (Game.serviceWear(m) ? '노화 · 힘·민첩·지력·체력 −' + Game.serviceWear(m) + '% (표시 수치에 반영). ' : '')
           + '50세부터 힘·민첩·지력·체력이 매년 1%p, 55세부터 매년 2%p씩 감소합니다(77세부터 최대 50%). 장비 효과는 유지됩니다.' }) : null,
-      Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 지도진 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + s.apprentices[m.id].until + (Game.yearTurns?'년까지)':'일차까지)') }) : null,
+      Game.apprenticeBonus(m, 'mission') ? el('p', { class: 'good small', text: '은퇴 지도진 · 의뢰·훈련 경험치 +' + Game.apprenticeBonus(m, 'mission') + '% (' + (s.apprentices[m.id].target>m.level?'사범 목표 Lv.'+s.apprentices[m.id].target+' · 연말 대기 시 개인 지도'+
+          (s.apprentices[m.id].pct&&s.apprentices[m.id].until>=s.day?' · 전문 교관 +30% 포함, '+s.apprentices[m.id].until+'년까지':''):
+          s.apprentices[m.id].until + (Game.yearTurns?'년까지':'일차까지'))+')' }) : null,
       Game.yearTurns ? GuildChapters.eraMember(m) : null,
       Game.yearTurns ? GuildChapters.tale(m) : null,
       officerPanel(m),
@@ -4528,7 +4530,7 @@ const UI = (() => {
           battle ? '대장에게 미룬 주급에서 금고를 뺀 값이 빚입니다(금고가 적자면 그 적자만큼 더). 이 빚이 300금과 한 주 단원 주급 중 큰 금액을 넘으면 파산합니다.' : '금고에서 대장에게 미룬 주급을 뺀 값이 -300 아래로 떨어지면 파산합니다.'])),
         el('li', { text: '금화가 남으면 시설 탭에서 시설을 증축하세요. 길드 여관의 침상·사무실은 인원과 용병단 수를, 훈련장·의무실 등은 성장과 회복을 돕습니다.' }),
         el('li', { text: '상점에서 산 장비는 장비 창에서 단련해 능력치를 올릴 수 있습니다. 다른 장비로 바꾸면 단련은 옮겨지지 않습니다.' }),
-        el('li', { text: '대장과 특별 용병을 포함한 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 50세부터 힘·민첩·지력·체력이 서서히 감소합니다(77세부터 최대 50%). 은퇴는 선택입니다. 최근 은퇴한 사범 최대 3명이 새 일반 단원에게 의뢰·훈련 경험치를 한 명당 4년간 20% 더 줍니다. 영입 시 훈련장이 4단계면 5년간 25%, 5단계면 6년간 30%입니다. 전문 교관은 같은 직업 계열 신입에게 30%를 더 주며, 고문은 대장이 이끄는 용병단 전력을 2% 높입니다.' }),
+        el('li', { text: '대장과 특별 용병을 포함한 단원은 35세부터 단원 정보에서 명예 은퇴를 선택할 수 있습니다. 50세부터 힘·민첩·지력·체력이 서서히 감소합니다(77세부터 최대 50%). 은퇴는 선택입니다. 새 일반 단원은 입단 당시 최근 은퇴 사범 3명 중 가장 높은 레벨까지 지도를 받습니다. 레벨 차이 1당 의뢰·훈련 경험치가 8% 늘고, 추가 사범 한 명마다 2%p, 훈련장 4·5단계에서 각각 2·4%p가 더해집니다. 사범 보너스는 최대 300%이며 목표에 가까워지면 줄어듭니다. 연말 대기 중이면 개인 지도로 남은 레벨 차이의 ¼만큼 성장합니다(올림, 최대 4레벨). 직업 상한에서는 승급이 필요합니다. 전문 교관은 같은 직업 계열 신입에게 30%를 더 주며, 고문은 대장이 이끄는 용병단 전력을 2% 높입니다.' }),
         // 용병대장은 전사하지 않는다 (js/contract.js isCaptain → deathChance 0)
         // L14: 전투 판정 — 끝까지 서 있어도 체력 25% 미만이면 가벼운 부상 (Stats.KN.INJ_LOW), 전사는 용병단마다 한 명·길드 인원 GUILD_FLOOR 아래로는 없음 (js/contract.js — 전사만 막는다. 떠남·해고는 별개)
         battle ? el('li', {}, brLines(['쓰러진 단원은 그 전투에서 더 싸우지 못합니다. 전투가 끝난 뒤 부상으로 쉴 수도 있습니다. 끝까지 서 있어도 체력이 25% 미만이면 가볍게 다칠 수 있습니다.', '쓰러진 단원은 일반 의뢰 실패 시 기본 6%, 대실패 시 기본 16%, 보스 토벌·최종 결전·개인 이야기 마지막 전투에서는 실패 시 기본 10%, 대실패 시 기본 30% 확률로 전사합니다. 특성과 의무실 등에 따라 달라집니다.',
