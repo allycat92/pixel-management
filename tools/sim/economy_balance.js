@@ -16,6 +16,9 @@ function play(seed,mode,years,budget='base'){
  const idx=(seed-1)%ctx.STARTER_CAPTAINS.length;
  G.chooseStarter(ctx.STARTER_CAPTAINS[idx]);
  const s=G.state;
+ const safe=budget==='sustainable';
+ const coach=(safe||budget==='develop')?require('./development.js')(G,ctx,safe):null;
+ const checkpoints=[];
  assert.equal(s.gold,450);
  assert.equal(s.accounts.opening,450);
  assert.equal(s.day,1);assert.equal(G.seasonIndex(),0);
@@ -65,7 +68,7 @@ function play(seed,mode,years,budget='base'){
   if(managed){
    const stock=s.gold;
    const applicant=G.scoutState().list.slice().sort((a,b)=>G.prospectAsk(a)-G.prospectAsk(b))[0];
-   if(mode==='post' || year>=5){
+   if((mode==='post' || year>=5)&&(!safe||s.gold>=1300+3*G.paydayTotal())){
     const p=G.estateSites()[0];
     if(s.gold>= (year===1?160:240)+2*G.paydayTotal()) G.buildEstate(p,'post');
    }
@@ -89,44 +92,50 @@ function play(seed,mode,years,budget='base'){
      }
     }
    }
-   const dest=G.ownCompanies().filter(c=>!c.missionId&&G.members(c).length<5)
-     .sort((a,b)=>G.members(a).length-G.members(b).length)[0];
-   if(dest&&s.mercs.length<5*G.ownCompanies().length){
-    const kin=s.ledger.era.families.find(h=>!h.joined&&s.day-h.born>=18);
-    const r=applicant;
-    const size=s.mercs.length;
-    if(kin && s.gold>=60+G.paydayTotal()) G.recruitKin(kin.id);
-    else if(r && s.gold>=G.prospectAsk(r)+G.paydayTotal()) G.scoutHire(r.key);
-    if(s.mercs.length>size){hires++;G.assign(s.mercs.at(-1).id,dest.id);}
-   }
-   if(mode!=='post'){
-    const reserve=Math.max(150,3*G.paydayTotal());
-    const fac=['training','forge','dorm','board'].sort((a,b)=>s.facilities[a]-s.facilities[b])[0];
-    if(s.gold>=reserve+G.facilityCost(fac)) G.upgrade(fac);
-    for(const item of s.shop.slice().sort((a,b)=>b.tier-a.tier)){
-     const m=s.mercs.find(m=>m.status==='idle' && (m.equip[item.slot]?.tier??-1)<item.tier);
-     if(m && s.gold>=reserve+G.shopPrice(item)){
-      G.buy(item.id); G.equip(m.id,item.id); break;
+   if(coach){
+    coach.annual();
+    coach.recruit();
+    coach.equip();
+   }else{
+    const dest=G.ownCompanies().filter(c=>!c.missionId&&G.members(c).length<5)
+      .sort((a,b)=>G.members(a).length-G.members(b).length)[0];
+    if(dest&&s.mercs.length<5*G.ownCompanies().length){
+     const kin=s.ledger.era.families.find(h=>!h.joined&&s.day-h.born>=18);
+     const r=applicant;
+     const size=s.mercs.length;
+     if(kin && s.gold>=60+G.paydayTotal()) G.recruitKin(kin.id);
+     else if(r && s.gold>=G.prospectAsk(r)+G.paydayTotal()) G.scoutHire(r.key);
+     if(s.mercs.length>size){hires++;G.assign(s.mercs.at(-1).id,dest.id);}
+    }
+    if(mode!=='post'){
+     const reserve=Math.max(150,3*G.paydayTotal());
+     const fac=['training','forge','dorm','board'].sort((a,b)=>s.facilities[a]-s.facilities[b])[0];
+     if(s.gold>=reserve+G.facilityCost(fac)) G.upgrade(fac);
+     for(const item of s.shop.slice().sort((a,b)=>b.tier-a.tier)){
+      const m=s.mercs.find(m=>m.status==='idle' && (m.equip[item.slot]?.tier??-1)<item.tier);
+      if(m && s.gold>=reserve+G.shopPrice(item)){
+       G.buy(item.id); G.equip(m.id,item.id); break;
+      }
+     }
+    }
+    if(high){
+     const reserve=Math.max(600,G.paydayTotal()*3);
+     for(const m of s.mercs.filter(m=>m.status==='idle')){
+      const before=s.gold;
+      if(G.canPromote(m)&&s.gold>=reserve+G.promoteCost(1))G.promote(m.id,ctx.PROMOTIONS[m.cls][0].key);
+      if(G.canMaster(m)&&s.gold>=reserve+G.promoteCost(2))G.promoteMaster(m.id,ctx.MASTERS[m.adv][0].key);
+      promotion+=before-s.gold;
+     }
+     if(s.gold>=reserve+1100&&G.runCourse())training+=400;
+     const target=s.mercs.find(m=>m.status==='idle'&&(m.equip.armor?.tier||0)<5);
+     if(target&&s.gold>=reserve+3000&&s.facilities.forge>=5){
+      const item=G.commissionItem('plate');
+      assert.ok(item);craft+=2000;G.equip(target.id,item.id);
      }
     }
    }
-   if(high){
-    const reserve=Math.max(600,G.paydayTotal()*3);
-    for(const m of s.mercs.filter(m=>m.status==='idle')){
-     const before=s.gold;
-     if(G.canPromote(m)&&s.gold>=reserve+G.promoteCost(1))G.promote(m.id,ctx.PROMOTIONS[m.cls][0].key);
-     if(G.canMaster(m)&&s.gold>=reserve+G.promoteCost(2))G.promoteMaster(m.id,ctx.MASTERS[m.adv][0].key);
-     promotion+=before-s.gold;
-    }
-    if(s.gold>=reserve+1100&&G.runCourse())training+=400;
-    const target=s.mercs.find(m=>m.status==='idle'&&(m.equip.armor?.tier||0)<5);
-    if(target&&s.gold>=reserve+3000&&s.facilities.forge>=5){
-     const item=G.commissionItem('plate');
-     assert.ok(item);craft+=2000;G.equip(target.id,item.id);
-    }
-   }
    if(budget!=='base'){
-    const reserve=(budget==='reserve'||budget==='field')?Math.max(600,G.paydayTotal()*3):0;
+    const reserve=(budget==='reserve'||budget==='field'||coach)?Math.max(600,G.paydayTotal()*3):0;
     function pay(key,price,action){
      const before=s.gold;
      if(before<reserve+price || !action())return;
@@ -151,11 +160,16 @@ function play(seed,mode,years,budget='base'){
   finances(year);
   for(let season=0;season<4&&!s.over;season++){
    assert.equal(G.seasonIndex(),season);assert.equal(s.day,year);
+   if(coach){
+    const before=s.gold;
+    coach.season(season);
+    spent+=before-s.gold;
+   }
    const longJob=mode==='mixed' && year%3===0;
    const go=frequent||(!['idle','post'].includes(mode)&&!(mode==='late'&&year<=6)&&
     (season===0||season===2&&mode!=='light'&&!longJob));
    let deployed=[];
-   if(high && year>=(ready?28:12)){
+   if(high && year>=(ready?28:12)&&(!safe||s.gold>=Math.max(1000,3*G.paydayTotal()))){
     const teams=G.ownCompanies().filter(t=>!t.missionId && G.leader(t)?.status==='idle')
       .map(t=>({t,ms:G.availableMembers(t).filter(m=>m.fatigue<80)}))
       .filter(u=>u.ms.length>=4&&u.ms.includes(G.leader(u.t)))
@@ -176,14 +190,14 @@ function play(seed,mode,years,budget='base'){
      const selected=teams.slice(0,G.dispatchSlots(c));
      const group=selected.map(({t,ms})=>({companyId:t.id,memberIds:ms.map(m=>m.id)}));
      let detail;
-     if(budget==='field' && c.raidTier){
+     if((budget==='field'||coach) && c.raidTier){
       const {lanes,phaseKeys}=require('./raid_strategies.js');
       const cmd=phaseKeys(G,c.enemy).map(k=>lanes[k]);
       group.forEach((o,j)=>Object.assign(o,{deployment:['center','left','right'][j],directive:cmd[0][j],
        plan:{rage:cmd[1][j],frenzy:cmd[2][j]}}));
       const members=selected.flatMap(u=>u.ms);
       detail={enemy:c.enemy,level:members.reduce((n,m)=>n+m.level,0)/members.length,
-       target:G.raidRecommendation(c.enemy,50)[0].level,heads:members.length,year};
+       target:G.raidRecommendation(c.enemy,50)[0].level,heads:members.length,year,tier:c.raidTier,gear:members.reduce((n,m)=>n+(m.equip.weapon?.tier||0)+(m.equip.armor?.tier||0),0)/(2*members.length),aides:selected.filter(u=>u.ms.some(m=>G.isAide(m,u.t)&&G.hasAideKit(m))).length};
      }
      if(G.dispatch(c.id,group)===true){
       if(detail)advances.push(detail);
@@ -197,10 +211,15 @@ function play(seed,mode,years,budget='base'){
     if(deployed.includes(team)||team.missionId||G.leader(team)?.status!=='idle'||s.over)continue;
     const ms=G.availableMembers(team).filter(m=>m.fatigue<80);
     if(!ms.includes(G.leader(team)))continue;
-    const maxLevel=Math.max(2,Math.ceil(ms.reduce((v,m)=>v+m.level,0)/ms.length)+1);
+    const mean=ms.reduce((v,m)=>v+m.level,0)/ms.length;
+    const maxLevel=safe?Math.max(2,Math.ceil(mean*.65)):Math.max(2,Math.ceil(mean)+1);
     const targets=s.contracts.filter(c=>!c.operation&&!c.ruin&&!c.raidSize&&!c.boss&&!c.final&&
       c.size<=ms.length&&c.level<=maxLevel&&(any||!!G.instantContract(c)!==longJob))
-      .sort((a,b)=>ready&&year>=10&&a.level<=5&&b.level<=5?b.reward-a.reward:a.level-b.level||b.reward-a.reward);
+      .sort((a,b)=>safe&&(year<12||s.gold<1000||ms.length<4)?
+       Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level||b.reward-a.reward:
+       coach&&year>=6?
+        (b.reward+20*b.level+40*Number(G.instantContract(b)))-(a.reward+20*a.level+40*Number(G.instantContract(a))):
+        ready&&year>=10&&a.level<=5&&b.level<=5?b.reward-a.reward:a.level-b.level||b.reward-a.reward);
     for(const c of targets){
      const instant=G.instantContract(c);
      if(G.dispatch(c.id,[{companyId:team.id,memberIds:ms.map(m=>m.id)}])){
@@ -224,10 +243,14 @@ function play(seed,mode,years,budget='base'){
   }
   if(turns===4*year)assert.equal(reward,immediateGold+termGold);
   if(worked)readyYears++;
+  if(workerData?.compare && year%10===0){
+   const ms=s.mercs.filter(m=>m.companyId);
+   checkpoints.push({year,level:ms.reduce((v,m)=>v+m.level,0)/(ms.length||1),heads:ms.length,training:s.facilities.training,staff:!!G.staffCurrent('trainer'),gold:s.gold});
+  }
   snapshots.push({year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
- return {mode,seed,...(workerData?.compare?{budget,expenses,counts,advances}:{}),...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
+ return {mode,seed,...(workerData?.compare?{budget,expenses,counts,advances,checkpoints,development:coach?.stats}:{}),...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
 }
 function quantile(a,p){
  if(!a.length)return null;
@@ -254,16 +277,24 @@ function csvRows({mode,seed,starter,snapshots}){
 }
 if(!isMainThread && workerData.compare){
  const {i,mode,years,budget}=workerData;
- const {events,snapshots,expenses,counts,advances}=play(i,mode,years,budget);
- parentPort.postMessage({i,mode,budget,expenses,counts,advances,events,last:snapshots.at(-1)});
+ const {events,snapshots,expenses,counts,advances,checkpoints,development}=play(i,mode,years,budget);
+ parentPort.postMessage({i,mode,budget,expenses,counts,advances,checkpoints,development,events,last:snapshots.at(-1)});
 }else if(isMainThread && process.argv[2]==='compare'){
- // node tools/sim/economy_balance.js compare 24 60 8 vaultReady,mixedReady
+ // compare 36 60 16 mixedReady --training [--offset=36] runs paired AI trials.
+ // --develop compares the initial aggressive policy against the same baseline.
+ // --sustainable runs the policy that saves for expansion by itself.
  const n=+process.argv[3],years=+process.argv[4],workers=+process.argv[5];
  assert([n,years,workers].every(v=>Number.isSafeInteger(v)&&v>0)&&workers<=24);
+ const offset=Number(process.argv.find(arg=>arg.startsWith('--offset='))?.slice(9)??0);
+ assert(Number.isSafeInteger(offset)&&offset>=0);
+ const configs={'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
+ const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset='));
+ assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
+ const budgets=configs[flags[0]]||['base','reserve','all'];
  const queue=[];
- for(let i=1;i<=n;i++)for(const mode of process.argv[6].split(',')){
+ for(let i=offset+1;i<=n+offset;i++)for(const mode of process.argv[6].split(',')){
   assert(focus.includes(mode));
-  for(const budget of process.argv.includes('--field')?['field']:['base','reserve','all'])queue.push({compare:true,i,mode,years,budget});
+  for(const budget of budgets)queue.push({compare:true,i,mode,years,budget});
  }
  function next(){
   if(!queue.length)return;
