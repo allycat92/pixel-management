@@ -143,14 +143,17 @@ function play(seed,mode,years,budget='base',diplomacy){
     trial?.report(r);
     if(audit&&r.battle){
      const b=r.battle,sp=b.spec;
+     if(c.sealBounty && !['great','success'].includes(r.outcome))assert.equal(r.gold,0,'failed seal bounty');
      if(b.debrief?.broken)metrics.broken++;
      if(sp.groups.some(g=>g.rivalGuild&&g.side))metrics.enemyBands++;
      if(sp.groups.some(g=>g.units.some(u=>u.runes)))metrics.runeFights++;
      const kind=c.raidSize?(c.raidTier||String(c.raidSize)):c.ruin?'ruin':
       c.operation?.stage==='assault'?'assault'+G.armySite(c.province).tier:
       sp.armySize?'army'+sp.armySize:c.operation?c.operation.stage:
-      c.cat==='conflict'?'war':c.cat==='monster'?(c.level>=5?'elite':'small'):c.cat;
-     fights.push([s.day,kind,c.type,b.t,Number(b.winner===0),b.end,b.frontLog?.find(e=>e.text.includes('성벽 돌파'))?.t||0,r.gold]);
+      c.cat==='conflict'?'war':c.scourge?'scourge':c.boss?'regionalBoss':c.cat==='monster'?(c.level>=5?'elite':'small'):c.cat;
+     fights.push([s.day,kind,c.type,b.t,Number(b.winner===0),b.end,b.frontLog?.find(e=>e.text.includes('성벽 돌파'))?.t||0,r.gold,
+      {instant:G.instantContract(c),reward:c.reward,title:c.title,level:c.level,outcome:r.outcome,
+       source:c.follow?.source||c.scourge||c.boss||c.raidTier||(c.guildBoard?'board':c.pioneer?'pioneer':null)}]);
     }
     if(high && (c.operation||c.ruin||c.raidSize)){
      const kind=c.ruin?'vault'+c.ruin.step:c.raidSize?String(c.raidTier||c.raidSize):c.operation.stage+G.armySite(c.province).tier;

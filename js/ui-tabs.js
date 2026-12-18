@@ -760,6 +760,7 @@
         el('div', { class: 'size-line' }, el('span', { class: 'nowrap' }, el('span', { title: sizeTip(), text: `권장 ${c.size}명` }), UI.h.tipMark(sizeTip(), '권장 인원 설명')),
           el('span', { text: Game.instantContract(c) ? '즉시 귀환 · 피로 +'+Game.marchFatigue(0,c) : `기본 소요 ${Game.tripTime(Game.yearDuration(c, c.days))}` })),
         Game.expeditionCost(c) ? el('div',{class:'small warn',text:'출격 시 원정비 '+Game.expeditionCost(c)+'금 · 패배 시에도 지불'}) : null,
+        c.sealBounty ? el('strong',{class:'bad',text:'재해 봉인 성공 시에만 보수 지급'}) : null,
         Game.assaultPenalty(c) ? el('strong',{class:'bad',text:'패배 시 보수 없음 · 배상금 '+goldNum(Game.assaultPenalty(c))+'금'}) : null,
         // D44-4: 결전(지원·주도·최종)은 지금 보낼 수 있는 인원을 권장 옆에 — 권장보다 적어도 출격할 수 있다 (승산이 아니라 인원 수만)
         heads ? el('div', { class: 'small campaign-heads', title: `현재 = 지금 보낼 수 있는 용병단을 인원 많은 순으로 최대 ${Game.dispatchSlots(c)}개 골라, 탈진하지 않은 대기 단원 수(외부 용병단은 그 인원)를 더한 수${headsParts(c, go)}. 권장 인원보다 적어도 출격할 수 있습니다`,
@@ -1583,6 +1584,7 @@
       Game.contractPost(c)?el('button',{class:'btn small dispatch-post',
         onclick:()=>openPost(Game.contractPost(c),'move'),
         text:Game.postName(Game.contractPost(c))+' · '+(comps.length?'배치 관리':'대기 부대 없음 · 배치하기')}):null,
+      c.sealBounty?el('div',{class:'loss-note',text:'재해 봉인 실패 시 후퇴·부분 격파 보수 없음'}):null,
       fine?el('div',{class:'loss-note',text:'패배 시 보수 없음 · 배상금 '+goldNum(fine)+'금 · 원정비 포함 손실 '+goldNum(fine+fee)+'금'}):null,
       fee&&s.gold<fee?el('div',{class:'loss-note',text:'원정비 부족 · 보유 '+goldNum(s.gold)+'금'}):null,
       el('nav',{class:'dispatch-jumps','aria-label':'출격 준비 바로가기'},

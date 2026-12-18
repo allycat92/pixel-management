@@ -1341,6 +1341,9 @@ Object.assign(Game, {
       const pct = Math.round(fought.share * 100);
       if (mission.assaultPenalty) {
         report.notes.push('공략전 결전 패배 · 보수 없이 배상금 '+mission.assaultPenalty+'금 지불 (계약 보수의 20%)');
+      } else if (c.sealBounty) {
+        report.gold=0;
+        report.notes.push('재해 토벌 실패 · 봉인을 닫아야 보수가 지급됩니다.');
       } else if (outcome === 'fail' || orderly) {
         const base = Math.round(c.reward * KB.LOSS_PAY);
         report.notes.push(`패배 보수 금화 ${report.gold} — 기본 몫 ${base}(보수 ${Math.round(KB.LOSS_PAY * 100)}%) + 꺾은 적 전력 약 ${pct}%에 대한 몫 ${report.gold - base}.`);
@@ -1353,7 +1356,7 @@ Object.assign(Game, {
       }
       s.stats.failed++;
     } else {
-      report.gold = mission.assaultPenalty ? -mission.assaultPenalty : outcome === 'fail' ? Math.round(c.reward * 0.1) : 0;
+      report.gold = mission.assaultPenalty ? -mission.assaultPenalty : !c.sealBounty && outcome === 'fail' ? Math.round(c.reward * 0.1) : 0;
       if(mission.assaultPenalty) report.notes.push('공략전 결전 패배 · 배상금 '+mission.assaultPenalty+'금 지불');
       report.rep = -Math.round(this.repLossBase(c) * (outcome === 'disaster' ? 0.6 : 0.3));
       s.stats.failed++;

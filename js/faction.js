@@ -907,6 +907,8 @@ Object.assign(Game, {
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[site].tier][1], this.rankIndex() + 2), 3, this.maxContractLevel());
     const c = this.makeContract({ province: site, issuer, target: key, type: 'hunt', enemy: F.leader, title: `재해 토벌 — ${F.leader}`, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
     c.scourge = key;
+    // Failed attempts immediately repost the same seal. Only closing it earns the bounty.
+    if(this.yearTurns && this.battleMode())c.sealBounty=true;
     c.req = Math.round(c.req * 1.3);
     c.reward = Math.round(c.reward * 4);
     c.rep *= 3;
