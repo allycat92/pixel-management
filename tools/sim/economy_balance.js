@@ -6,7 +6,68 @@ const focus=['siegeReady','vaultReady','raidReady','mixedReady'];
 const endgame=['war','vault','raid','combined',...focus];
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const {makeScript,mulberry}=require('./bot.js'), script=makeScript(['battle.js']);
-function play(seed,mode,years,budget='base'){
+// Both policies pursue the same front jobs. Only the decision to broker peace differs.
+function diplomacyTrial(G,s,policy){
+ const totals={eligible:0,mediations:0,settlements:0,payout:0,brokerPay:0,battles:0,wins:0,warGold:0,warFees:0,deaths:0};
+ const close=G.closeFront,dispatch=G.dispatch;
+ let first=null;
+ G.closeFront=function(w){
+  const before=s.gold,open=w.front&&!w.front.closed;
+  const result=close.call(this,w);
+  if(open){
+   totals.settlements++;
+   totals.payout+=s.gold-before;
+  }
+  return result;
+ };
+ G.dispatch=function(id,units){
+  const n=s.missions.length,result=dispatch.call(this,id,units);
+  if(s.missions.length>n){
+   const m=s.missions.at(-1);
+   if(m.contract.frontId)totals.warFees+=m.expedition||0;
+  }
+  return result;
+ };
+ const seen=new Set();
+ return {
+  season(season){
+   for(const w of [...s.wars]){
+    if(!G.regularFront(w)||G.truceReason(w))continue;
+    first??={year:s.day,season,gold:s.gold,front:w.front.id,score:w.score,jobs:totals.battles};
+    seen.add(w.front.id);totals.eligible=seen.size;
+    if(policy==='mediate'){
+     const before=s.gold;
+     assert.ok(G.brokerTruce(w.front.id));
+     totals.mediations++;totals.brokerPay+=s.gold-before;
+    }
+   }
+   if(season || s.day<8 || s.gold<Math.max(1000,3*G.paydayTotal()))return;
+   const choices=[];
+   for(const w of s.wars.filter(w=>G.regularFront(w))){
+    for(const f of [w.a,w.b]){
+     const o=G.frontOrder(w,f);
+     if(!o)continue;
+     const x=w.front,other=x[o.target].merit;
+     if(other>x[f].merit)continue;
+     choices.push({id:x.id,f,priority:G.frontMerit(o,x[f])+Math.min(3,x[f].merit)});
+    }
+   }
+   const best=choices.sort((a,b)=>b.priority-a.priority)[0];
+   if(best)G.postFront(best.id,best.f);
+  },
+  report(r){
+   if(!r.quest.frontId)return;
+   totals.battles++;totals.warGold+=r.gold;
+   if(['great','success'].includes(r.outcome))totals.wins++;
+   totals.deaths+=r.members.filter(m=>m.dead).length;
+  },
+  priority(c){
+   return c.order?2:c.war&&G.regularFront(G.war(c.issuer,c.target))?1:0;
+  },
+  result(){return {...totals,first,away:s.missions.length,fallen:s.stats.fallen};}
+ };
+}
+function play(seed,mode,years,budget='base',diplomacy){
  const advances=[];
  const expenses={support:0,repair:0,exile:0,takeover:0},counts={...expenses};
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
@@ -21,6 +82,7 @@ function play(seed,mode,years,budget='base'){
  const checkpoints=[];
  assert.equal(s.gold,450);
  assert.equal(s.accounts.opening,450);
+ const trial=diplomacy?diplomacyTrial(G,s,diplomacy):null;
  assert.equal(s.day,1);assert.equal(G.seasonIndex(),0);
  const ready=focus.includes(mode),policy=ready?endgame[focus.indexOf(mode)]:mode;
  const high=endgame.includes(mode), events=[];
@@ -36,6 +98,7 @@ function play(seed,mode,years,budget='base'){
    const r=s.pendingReports.shift();
    if(r.quest){
     const c=r.quest;
+    trial?.report(r);
     if(high && (c.operation||c.ruin||c.raidSize)){
      const kind=c.ruin?'vault'+c.ruin.step:c.raidSize?String(c.raidTier||c.raidSize):c.operation.stage+G.armySite(c.province).tier;
      events.push({year:s.day,kind,site:c.province,win:['great','success'].includes(r.outcome),gold:r.gold,fee:r.expedition||0,balance:s.gold});
@@ -165,6 +228,7 @@ function play(seed,mode,years,budget='base'){
     coach.season(season);
     spent+=before-s.gold;
    }
+   trial?.season(season);
    const longJob=mode==='mixed' && year%3===0;
    const go=frequent||(!['idle','post'].includes(mode)&&!(mode==='late'&&year<=6)&&
     (season===0||season===2&&mode!=='light'&&!longJob));
@@ -220,6 +284,8 @@ function play(seed,mode,years,budget='base'){
        coach&&year>=6?
         (b.reward+20*b.level+40*Number(G.instantContract(b)))-(a.reward+20*a.level+40*Number(G.instantContract(a))):
         ready&&year>=10&&a.level<=5&&b.level<=5?b.reward-a.reward:a.level-b.level||b.reward-a.reward);
+    if(trial && year>=8 && ms.length>=4 && s.gold>=Math.max(1000,3*G.paydayTotal()))
+     targets.sort((a,b)=>trial.priority(b)-trial.priority(a));
     for(const c of targets){
      const instant=G.instantContract(c);
      if(G.dispatch(c.id,[{companyId:team.id,memberIds:ms.map(m=>m.id)}])){
@@ -250,7 +316,7 @@ function play(seed,mode,years,budget='base'){
   snapshots.push({year,net:s.gold-G.backPayTotal(),jobs,long,hires,retired,spent,low,arrears,negative,
    over:s.over||null,payroll,fees,reward,immediateGold,termGold,termWins,termReturns,expanded,secondJobs,turns,readyYears,roster:s.mercs.length});
  }
- return {mode,seed,...(workerData?.compare?{budget,expenses,counts,advances,checkpoints,development:coach?.stats}:{}),...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
+ return {mode,seed,trial:trial?.result(),...(workerData?.compare?{budget,expenses,counts,advances,checkpoints,development:coach?.stats}:{}),...(high?{events,training,craft,promotion,expedition,rank:G.rankIndex()}:{}),starter:ctx.STARTER_CAPTAINS[idx],snapshots};
 }
 function quantile(a,p){
  if(!a.length)return null;
@@ -277,9 +343,20 @@ function csvRows({mode,seed,starter,snapshots}){
 }
 if(!isMainThread && workerData.compare){
  const {i,mode,years,budget}=workerData;
- const {events,snapshots,expenses,counts,advances,checkpoints,development}=play(i,mode,years,budget);
- parentPort.postMessage({i,mode,budget,expenses,counts,advances,checkpoints,development,events,last:snapshots.at(-1)});
+ if(budget==='diplomacy'){
+  const pair=['fight','mediate'].map(policy=>{
+   const {starter,snapshots,trial}=play(i,mode,years,'sustainable',policy);
+   return {starter,...snapshots.at(-1),...trial};
+  });
+  assert.deepEqual(pair[0].first,pair[1].first);
+  if(!pair[0].first)assert.deepEqual(pair[0],pair[1]);
+  parentPort.postMessage({i,fight:pair[0],mediate:pair[1]});
+ }else{
+  const {events,snapshots,expenses,counts,advances,checkpoints,development}=play(i,mode,years,budget);
+  parentPort.postMessage({i,mode,budget,expenses,counts,advances,checkpoints,development,events,last:snapshots.at(-1)});
+ }
 }else if(isMainThread && process.argv[2]==='compare'){
+ // compare 72 60 12 mixedReady --diplomacy pairs continued fighting with immediate mediation.
  // compare 36 60 16 mixedReady --training [--offset=36] runs paired AI trials.
  // --develop compares the initial aggressive policy against the same baseline.
  // --sustainable runs the policy that saves for expansion by itself.
@@ -287,7 +364,7 @@ if(!isMainThread && workerData.compare){
  assert([n,years,workers].every(v=>Number.isSafeInteger(v)&&v>0)&&workers<=24);
  const offset=Number(process.argv.find(arg=>arg.startsWith('--offset='))?.slice(9)??0);
  assert(Number.isSafeInteger(offset)&&offset>=0);
- const configs={'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
+ const configs={'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
  const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset='));
  assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
  const budgets=configs[flags[0]]||['base','reserve','all'];
