@@ -301,6 +301,7 @@ Object.assign(Game, {
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize,raidRoles:1});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
+        beast.fracturePct=pattern.tier?29:grand?25:27;
         if(pattern.tier && !pattern.soloTactics)beast.raidRoles=2;
         if(pattern.strainBonus!=null)beast.strainBonus=pattern.strainBonus;
         if(pattern.lightningRelay)beast.lightningRelay=true;
@@ -448,7 +449,7 @@ Object.assign(Game, {
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
     if(this.yearTurns && bm){
-      spec.balance=2;
+      spec.balance=3;
       this.prepareField(c,spec,units);
       this.setBattleHealth(spec,c);
     }

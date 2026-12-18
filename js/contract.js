@@ -328,6 +328,11 @@ Object.assign(Game, {
     const s = this.state, L = LATE_PAY;
     if (L.battleOnly && s.resolve !== 'battle') return c;
     if (s.day >= L.from && c.reward > 0) c.reward = Math.round(c.reward * L.mul);
+    // Price ordinary instant jobs on posting, before mission shares and outcome bonuses.
+    if(s.day>40 && c.reward>900 && !c.operation && this.localEventContract(c) && this.instantContract(c)){
+      const pressure=Math.min(1,(s.day-40)/20);
+      c.reward=Math.round(900+(c.reward-900)*(1-.8*pressure));
+    }
     return c;
   },
 

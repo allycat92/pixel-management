@@ -421,10 +421,10 @@ Object.assign(Game,{
     '흉몽나방 베스페라':'몽진','폭풍조 아르켄':'뇌우깃','일식룡 모르바':'일식린'
   },
   designs:{
-    rotate:['plate','교대 방패','교대 시 자신과 교대자에게 최대 체력 16% 보호막 · 2.5초간 부대의 거수 공격 피해 +32%'],
-    scatter:['bow','풍절궁','산개 회피 시 해당 피해 추가 50% 감소 · 3초간 부대의 거수 공격 피해 +32%'],
-    guard:['amulet','수호 부적','후열 보호 시 대신 받는 피해 44% 감소 · 2.5초간 부대의 거수 공격 피해 +32%'],
-    flank:['dagger','매복검','측면 돌파 중 후열에 주는 피해 28% 증가']
+    rotate:['plate','교대 방패','교대 시 자신과 교대자에게 최대 체력 16% 보호막 · 4초간 부대의 거수 공격 피해 +50%'],
+    scatter:['bow','풍절궁','산개 회피 시 해당 피해 추가 50% 감소 · 4초간 부대의 거수 공격 피해 +50%'],
+    guard:['amulet','수호 부적','후열 보호 시 대신 받는 피해 44% 감소 · 4초간 부대의 거수 공격 피해 +50%'],
+    flank:['dagger','매복검','측면 돌파 중 후열에 주는 피해 40% 증가']
   },
   partDesign(enemy){
     const a=this.raidPatterns[enemy];
@@ -476,7 +476,8 @@ Object.assign(Game,{
     return true;
   },
   runeText(it){
-    return this.designs[it.rune][2]+(it.tempered?' · 기본 효과 ×'+this.runeScale(it):'');
+    const bonus=it.rune==='flank'?'':' · 지시 일치 시 거수 피해 +'+Number((14*this.runeScale(it)).toFixed(1))+'% (반격과 중복 불가)';
+    return this.designs[it.rune][2]+bonus+(it.tempered?' · 기본 효과 ×'+this.runeScale(it):'');
   },
   smith(enemy,id){
     const s=this.state;

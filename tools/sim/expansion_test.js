@@ -17,7 +17,7 @@ function start(seed=1){
   const r=G.campaignCard({id:1,attacker:'crown',defender:'north',slots:3},'nfort','attack','crown','north',4);
   const c=G.siegeCard(r.operation.base,'assault',['recon'],['recon']);
   const spec=G.muster(c,[{...party,plan:{duty:'escort',opening:'rush',decapitate:'regroup'}}]);
-  assert.equal(spec.balance,2);
+  assert.equal(spec.balance,3);
   assert.equal(B.begin({...spec,balance:undefined}).balance,1);
   const st=B.begin(spec);
   assert.ok(st.war&&st.escort&&st.fronts[1][1].chief.fieldGeneral);
@@ -182,6 +182,19 @@ for(const k of ['mountain','capital','coast','forest','frontier']){
   assert.equal(G.state.ledger.people[party.memberIds[0]].runs,1);
 }
 {
+  const {G,s}=start(31);
+  const price=(day,reward,extra={})=>{
+    s.day=day;
+    return G.latePay({cat:'monster',type:'hunt',reward,...extra}).reward;
+  };
+  assert.equal(price(40,2000),2000);
+  assert.equal(price(50,2000),1560);
+  assert.equal(price(60,2000),1100);
+  assert.equal(price(90,800),760);
+  for(const extra of [{ruin:{}},{type:'greatHunt'},{type:'grandHunt'},{story:true},{operation:{stage:'recon'}},{cat:'conflict'}])
+    assert.equal(price(90,2000,extra),1900);
+}
+{
   const {G,s,B,party}=start(41);
   s.rep=4000;s.gateRank=6;
   assert.ok(G.postMonsterRaid('ancient'));
@@ -200,5 +213,7 @@ for(const k of ['mountain','capital','coast','forest','frontier']){
   front.hp=front.maxHp*.35;
   B.step(st);
   assert.equal(crew.filter(u=>u.shield>=u.maxHp*.239).length,2);
+  assert.equal(front.g.riposte,st.t+4);
+  assert.equal(B.begin({...spec,balance:2}).balance,2);
 }
 console.log('expansion: siege events, raids, rivals, five regional offices, crafting, mentor reunions, dispatch and reload passed');

@@ -1997,24 +1997,36 @@ const Battle = (() => {
         markOrder(gb.g,'shared',part);
         if(screen)markOrder(gb.g,'guards');
         const ward=screen&&gb.runes?.guard;
-        if(ward && st.balance>=2)gb.g.riposte=st.t+2.5;
+        if(ward && st.balance>=2)gb.g.riposte=st.t+(st.balance>=3?4:2.5);
         const absorbed=direct ? .48 : ward ? (st.balance>=2 ? .44 : .25)*ward : 0;
         damage(st, gb, part*(1-absorbed), false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', tacticId:screen?gb.g.id:null, x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
       }
     }
     dmg *= defMul(target, st.t, src);
-    if(src?.runes?.flank && acceptedPlan(src)==='flank' && isBack(target))dmg*=1+(st.balance>=2 ? .28 : .1)*src.runes.flank;
-    if(st.balance>=2 && src?.g?.riposte>st.t && target===st.raidBoss)dmg*=1.32;
+    if(src?.runes?.flank && acceptedPlan(src)==='flank' && isBack(target))dmg*=1+(st.balance>=3 ? .40 : st.balance>=2 ? .28 : .1)*src.runes.flank;
+    if(st.balance>=3 && target===st.raidBoss && src?.g?.kind==='own'){
+      // One matching bearer per squad. A successful response replaces the standing bonus.
+      const plan=acceptedPlan(src);
+      const key=plan==='screen'?'guard':plan==='rotate'||plan==='scatter'?plan:null;
+      let rank=0;
+      if(key)for(const a of src.g.units){
+        if(a.runes?.[key] && a.alive && !a.fled && a.stunUntil<=st.t && acceptedPlan(a)===plan)
+          rank=max(rank,a.runes[key]);
+      }
+      dmg*=1+max(.14*rank,src.g.riposte>st.t ? .50 : 0);
+    }else if(st.balance>=2 && src?.g?.riposte>st.t && target===st.raidBoss)dmg*=1.32;
     if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
     if(target===st.raidBoss && src?.g?.kind==='own' && !st.broken && !o?.dot){
       const cutting=src.g.plan?.priority==='part' && src.g.captain?.alert && (src.captain||src.accepts);
       if(cutting)dmg*=.9;
       // Count actual HP removed. Ordinary hits glance off the shell, called
       // shots trade damage for a concentrated strike at the same weak point.
-      const weight=st.balance>=2 ? (cutting?1.1:.24) : (cutting?2.5:1);
+      const weight=st.balance>=3 ? (cutting?1.1:.28) : st.balance>=2 ? (cutting?1.1:.24) : (cutting?2.5:1);
       st.fracture=(st.fracture||0)+min(dmg,target.hp)*(crit?2:1)*weight;
-      if(st.fracture>=target.maxHp*(st.balance>=2 ? .30 : .24)){
+      // Ordinary 50-person raids have a larger share of support troops.
+      const threshold=st.balance>=3 ? target.fracturePct/100 : st.balance>=2 ? .30 : .24;
+      if(st.fracture>=target.maxHp*threshold){
         st.broken=true;
         if(st.frontLog)frontEvent(st,src.g,'부위 파괴 · 승리 시 추가 소재',true);
       }
@@ -2093,7 +2105,7 @@ const Battle = (() => {
           markOrder(e.g,'evades');
           if(e.runes?.scatter){
             d*=1-(st.balance>=2 ? .5 : .3)*e.runes.scatter;
-            if(st.balance>=2)e.g.riposte=st.t+3;
+            if(st.balance>=2)e.g.riposte=st.t+(st.balance>=3?4:3);
           }
           if(sk.evade){
             dodger??=e;
@@ -2527,7 +2539,7 @@ const Battle = (() => {
         const rank=max(u.runes?.rotate||0,relief.runes?.rotate||0);
         if(rank){
           for(const a of [u,relief])setShield(a,a.maxHp*(st.balance>=2 ? .16 : .08)*rank);
-          if(st.balance>=2)u.g.riposte=st.t+2.5;
+          if(st.balance>=2)u.g.riposte=st.t+(st.balance>=3?4:2.5);
         }
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;

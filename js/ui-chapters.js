@@ -165,8 +165,9 @@ const GuildChapters = (() => {
     });
     return book('smithy','거수 대장간 · 소재 '+Object.values(w.parts).reduce((a,b)=>a+b,0)+'개 · 광석 '+w.ore,
       project(null),
+      txt('거수전에서 교대 방패·풍절궁·수호 부적 착용자가 해당 지시를 따르면 같은 지시를 따르는 부대원의 피해 +14% × 장비 배율. 대응 성공 시 4초간 부대 피해 +50%. 가장 높은 효과만 적용.'),
       txt('대장간 2단계부터 제작·개량마다 소재 1개 소모. 개량은 1회, 각 능력치 +2와 기본 전술 효과 '+Game.runeScale({tempered:true})+'배.'),
-      txt('토벌 승리로 소재 1개. 직속 부대의 부위 피해가 최대 체력 30%에 도달하면 승리 시 소재 1개 추가. 지속 피해 제외, 일반 타격 24%·부위 집중 110% 반영, 치명타 2배.'),
+      txt('토벌 승리로 소재 1개. 직속 부대의 부위 피해가 최대 체력의 27%(일반 대토벌 25%, 고대종·재앙급 29%)에 도달하면 승리 시 소재 1개 추가. 지속 피해 제외, 일반 타격 28%·부위 집중 110% 반영, 치명타 2배.'),
       txt('유적 3단계부터 승리 시 도면 획득 · '+(w.plans.map(k=>Game.designs[k][1]).join(', ')||'보유 도면 없음')),grid(cards));
   }
   function officePanel(p,refresh){
@@ -360,7 +361,7 @@ const GuildChapters = (() => {
       Object.assign(fields,Game.warChoices);
       fields.relief=['예비대 투입',{...fields.relief[1],gate:'성벽 돌파',general:'적 장군 전사'}];
     }
-    if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 기여 24%→110%)'}];
+    if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 기여 28%→110%)'}];
     if(raid&&!compact){
       const opts={auto:'기본 작전 유지'};
       for(const [k,v] of Object.entries({...Game.fieldOrders,...Game.raidOrders}))if(k!=='auto')opts[k]=v[0];
