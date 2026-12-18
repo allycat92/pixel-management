@@ -432,12 +432,16 @@ for(const key of ['small','big']){
   }
   ram.x=gate.x+gate.w/2;ram.y=125;
   for(const u of st.units) if(!u.engine) u.stunUntil=10;
-  for(let i=0;i<24;i++) B.step(st);
-  assert.ok(st.ground.walls.length && st.volley?.from===cat);
+  for(let i=0;i<16;i++) B.step(st);
+  assert.ok(st.ground.walls.length);
   assert.ok(!st.advance);
   const shock=e=>e.c==='breach'||e.c==='wallLost';
   assert.equal(st.mor.log.filter(shock).length,0);
   assert.match(G.groundBrief(card),/공격군 \+18, 수비군 −24/);
+  // At 1.2 s the reinforced attacking ram has already struck twice.
+  for(let i=0;i<8;i++) B.step(st);
+  assert.equal(st.ground.walls.length===0,!!ram.assaultRam);
+  assert.ok(st.volley?.from===cat);
   assert.ok(st.frontLog.some(e=>e.text.includes('고지 포격')));
   for(let i=0;i<20;i++) B.step(st);
   assert.ok(cat.dealt>0 && st.volley.hit);

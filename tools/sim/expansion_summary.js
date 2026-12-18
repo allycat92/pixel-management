@@ -90,4 +90,21 @@ csv('management',[...runs,...retry].map((r,i)=>{
  return {i:r.i,policy:r.policy,mode:i>=36?'retry':'standard',year:last.year,over:last.over,net:last.net,jobs:last.jobs,...m,...projects,
   ...Object.fromEntries(['capital','mountain','coast','forest','frontier'].map(k=>[k,localYears[k]||0]))};
 }));
+if(fs.existsSync(path.join(dir,'control.jsonl'))){
+ const controls=readLog('control');
+ assert.equal(controls.length,36);
+ assert.equal(runs.length,36);
+ assert.equal(new Set(runs.map(r=>r.i+'-'+r.policy)).size,36);
+ csv('investment',runs.map(r=>{
+  const c=controls.find(c=>c.i===r.i&&c.policy===r.policy);
+  assert.equal(c.starter,r.starter);
+  assert.equal(c.metrics.labGold+c.metrics.campusGold,0);
+  const a=r.snapshots.at(-1),b=c.snapshots.at(-1);
+  for(const x of [a,b])assert.ok(x.over||x.year===100);
+  return {seed:r.i,policy:r.policy,starter:r.starter,lab:r.metrics.labGold,campus:r.metrics.campusGold,
+    year:a.year,controlYear:b.year,over:a.over,controlOver:b.over,net60:r.snapshots[59]?.net,control60:c.snapshots[59]?.net,
+    net:a.net,control:b.net,delta:a.over||b.over?null:a.net-b.net,jobs:a.jobs,controlJobs:b.jobs,
+    fallen:a.fallen,controlFallen:b.fallen};
+ }));
+}
 console.log('validated',raids.length,sieges.length,small.length,runs.length,retry.length);

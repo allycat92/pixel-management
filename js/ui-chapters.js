@@ -145,6 +145,14 @@ const GuildChapters = (() => {
       root.append(panel);
     }
   }
+  function project(p,refresh){
+    const q=Game.investment(p);
+    if(!q)return null;
+    return row(q.name+' · '+q.level+'/3',txt(q.effect),txt('선택 투자 · 유지비 없음'),
+      q.cost?ask((q.level+1)+'단계 · '+q.cost+'금'+(q.why?' · '+q.why:''),!!q.why,
+        q.name+'에 '+q.cost+'금을 투자할까요? 잔액 '+(Game.state.gold-q.cost)+'금',
+        ()=>{if(Game.investLongTerm(p,q.level))refresh?.();}):txt('최고 단계','good'));
+  }
   function smithy(s){
     const w=s.ledger.workshop||{ore:0,parts:{},plans:[]};
     const cards=Object.entries(w.parts).map(([enemy,n])=>{
@@ -156,8 +164,9 @@ const GuildChapters = (() => {
         ...stock.map(it=>btn('창고 #'+it.id+' 개량 360금',!w.plans.includes(k)||n<1||s.facilities.forge<2||s.gold<360,()=>Game.smith(enemy,it.id))));
     });
     return book('smithy','거수 대장간 · 소재 '+Object.values(w.parts).reduce((a,b)=>a+b,0)+'개 · 광석 '+w.ore,
-      txt('대장간 2단계부터 제작·개량마다 소재 1개 소모. 개량은 1회, 각 능력치 +2와 전술 효과 1.5배.'),
-      txt('토벌 승리로 소재 1개. 직속 부대가 직접 피해로 최대 체력 24%를 깎으면 부위 파괴로 1개 추가됩니다. 치명타는 2배로 계산합니다.'),
+      project(null),
+      txt('대장간 2단계부터 제작·개량마다 소재 1개 소모. 개량은 1회, 각 능력치 +2와 기본 전술 효과 '+Game.runeScale({tempered:true})+'배.'),
+      txt('토벌 승리로 소재 1개. 직속 부대의 부위 피해가 최대 체력 30%에 도달하면 승리 시 소재 1개 추가. 지속 피해 제외, 일반 타격 24%·부위 집중 110% 반영, 치명타 2배.'),
       txt('유적 3단계부터 승리 시 도면 획득 · '+(w.plans.map(k=>Game.designs[k][1]).join(', ')||'보유 도면 없음')),grid(cards));
   }
   function officePanel(p,refresh){
@@ -171,6 +180,7 @@ const GuildChapters = (() => {
     return row(name+' · '+(chief?.name||'지부장 공석'),txt(desc),txt('결산 때 지부장이 현지 대기 중이어야 합니다. 교역은 교역로 상태에 따라 줄어듭니다.'),
       txt(o.last?o.year+'년 · '+o.last:'지난 실적 없음'),k==='frontier'?txt('개척 '+(o.clear||0)+'회 · 3회마다 지역 복구와 광석 +1'):null,
       ready.length?el('div',{class:'plan-fields'},pick,policy,btn('임명 및 방침 적용',false,()=>{if(Game.appointPost(p,+pick.value,policy.value))refresh();})):txt('대기 단원이 필요합니다.'),
+      project(p,refresh),
       offer?btn(o.bought===s.day?'올해 주문 완료':offer[0]+' · '+offer[1]+'금',o.bought===s.day||chief?.status!=='idle'||s.gold<offer[1]||
         (k==='mountain'?(s.ledger.workshop?.ore||0)<3:Game.bedsUsed()>=Game.capacity()),()=>{if(Game.localOrder(p))refresh();}):null);
   }
@@ -350,7 +360,7 @@ const GuildChapters = (() => {
       Object.assign(fields,Game.warChoices);
       fields.relief=['예비대 투입',{...fields.relief[1],gate:'성벽 돌파',general:'적 장군 전사'}];
     }
-    if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 피해 ×2.5)'}];
+    if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 기여 24%→110%)'}];
     if(raid&&!compact){
       const opts={auto:'기본 작전 유지'};
       for(const [k,v] of Object.entries({...Game.fieldOrders,...Game.raidOrders}))if(k!=='auto')opts[k]=v[0];
@@ -369,7 +379,7 @@ const GuildChapters = (() => {
     const fold=book('battle-plan','세부 작전 · '+(Object.keys(raw).length||'기본'),
       el('div',{class:'plan-fields'},inputs),
       txt('피격 또는 적 접근 시 대기를 끝내며 최대 12초 대기합니다. 방어선은 추격 기준입니다. 철수에는 대장의 판단이 필요합니다.'));
-    if(army&&!raid)fold.append(txt('중앙 고정 부대가 버티면 양익 포위가 후열을 노립니다. 사건 대기 예비대는 피격·전선 위기·18초 경과 시에도 투입됩니다. 재정비는 4초간 추격을 멈춥니다. 적 장군이 없으면 중앙 지휘관을 기준으로 합니다.'));
+    if(army&&!raid)fold.append(txt('중앙 고정 부대가 버티면 양익 포위가 후열을 노립니다. 사건 대기 예비대는 피격·전선 손실 30% 또는 돌파 대기 10초·장군 전사 대기 12초에 합류하며 5초간 이동이 빨라집니다. 재정비는 4초간 추격을 멈춥니다. 적 장군이 없으면 중앙 지휘관을 기준으로 합니다.'));
     fold.open=picks.has(co.id);
     return fold;
   }

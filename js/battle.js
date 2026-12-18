@@ -779,6 +779,7 @@ const Battle = (() => {
       for(const g of gs)if(!g.side)g.audit={};
       if(st.raidBoss)st.sectors=[{at:0,phase:0,downs:0}];
     }
+    st.balance=real?.balance||1;
     st.planned=gs.filter(g=>g.plan);
     if(real?.warOrders && st.fronts){
       st.war=true;
@@ -1990,22 +1991,30 @@ const Battle = (() => {
       const gb = !(o && o.noGuard) && (escort || screen || target.guardBy);
       if (gb && gb.alive && !gb.fled && gb !== target) {
         const share=screen && src.raidRoles && raidWing(screen)?0.45:0.35;
-        const part = dmg * (escort || screen ? share : min(0.35, gb.pv.guard.share));
+        const direct=st.balance>=2 && escort && gb.g.kind==='own';
+        const part = dmg * (direct ? .55:escort || screen ? share : min(0.35, gb.pv.guard.share));
         dmg -= part;
         markOrder(gb.g,'shared',part);
         if(screen)markOrder(gb.g,'guards');
-        damage(st, gb, screen&&gb.runes?.guard?part*(1-.25*gb.runes.guard):part, false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
+        const ward=screen&&gb.runes?.guard;
+        if(ward && st.balance>=2)gb.g.riposte=st.t+2.5;
+        const absorbed=direct ? .48 : ward ? (st.balance>=2 ? .44 : .25)*ward : 0;
+        damage(st, gb, part*(1-absorbed), false, src, o === DOT_HIT ? DOT_GUARD : NO_GUARD);
         if (!(gb.guardFx > st.t)) { gb.guardFx = st.t + 0.5; st.fx.push({ kind: 'guard', tacticId:screen?gb.g.id:null, x: gb.x, y: gb.y, tx: target.x, ty: target.y, t: 0, side: target.side }); }
       }
     }
     dmg *= defMul(target, st.t, src);
-    if(src?.runes?.flank && acceptedPlan(src)==='flank' && isBack(target))dmg*=1+.1*src.runes.flank;
+    if(src?.runes?.flank && acceptedPlan(src)==='flank' && isBack(target))dmg*=1+(st.balance>=2 ? .28 : .1)*src.runes.flank;
+    if(st.balance>=2 && src?.g?.riposte>st.t && target===st.raidBoss)dmg*=1.32;
     if (target.shield > 0) { const a = min(target.shield, dmg); target.shield -= a; dmg -= a; markOrder(target.g,'shield',a); }
     if(target===st.raidBoss && src?.g?.kind==='own' && !st.broken && !o?.dot){
       const cutting=src.g.plan?.priority==='part' && src.g.captain?.alert && (src.captain||src.accepts);
       if(cutting)dmg*=.9;
-      st.fracture=(st.fracture||0)+min(dmg,target.hp)*(crit?2:1)*(cutting?2.5:1);
-      if(st.fracture>=target.maxHp*.24){
+      // Count actual HP removed. Ordinary hits glance off the shell, called
+      // shots trade damage for a concentrated strike at the same weak point.
+      const weight=st.balance>=2 ? (cutting?1.1:.24) : (cutting?2.5:1);
+      st.fracture=(st.fracture||0)+min(dmg,target.hp)*(crit?2:1)*weight;
+      if(st.fracture>=target.maxHp*(st.balance>=2 ? .30 : .24)){
         st.broken=true;
         if(st.frontLog)frontEvent(st,src.g,'부위 파괴 · 승리 시 추가 소재',true);
       }
@@ -2082,7 +2091,10 @@ const Battle = (() => {
             dist(e,t)>sk.aoe*(sk.edge==null?0.6:0.7)){
           d*=sk.edge??0.5;
           markOrder(e.g,'evades');
-          if(e.runes?.scatter)d*=1-.3*e.runes.scatter;
+          if(e.runes?.scatter){
+            d*=1-(st.balance>=2 ? .5 : .3)*e.runes.scatter;
+            if(st.balance>=2)e.g.riposte=st.t+3;
+          }
           if(sk.evade){
             dodger??=e;
             resisted=true;
@@ -2102,6 +2114,12 @@ const Battle = (() => {
           }
           if(covered) d*=0.45;
           else d*=e===t?1.85:1.25;
+        }
+        if(u.response && u.raidPhase && !basic){
+          // Enraged specials punish a missed handoff, an unguarded rear or a tight cluster.
+          if(u.response==='rotate' && e.strain && !(e.braceUntil>st.t))d*=1.55;
+          if(u.response==='screen' && isBack(e) && !resisted)d*=1.4;
+          if(u.response==='scatter' && e!==t && !resisted)d*=1.5;
         }
         if(u.raidRoles){
           if(holdingCenter(st,e)) d*=0.90;
@@ -2507,7 +2525,10 @@ const Battle = (() => {
       if(relief) {
         markOrder(u.g,'swaps');
         const rank=max(u.runes?.rotate||0,relief.runes?.rotate||0);
-        if(rank)for(const a of [u,relief])setShield(a,a.maxHp*.08*rank);
+        if(rank){
+          for(const a of [u,relief])setShield(a,a.maxHp*(st.balance>=2 ? .16 : .08)*rank);
+          if(st.balance>=2)u.g.riposte=st.t+2.5;
+        }
         u.restUntil=st.t+2.6; u.g.exchangeUntil=st.t+4;
         relief.relieveUntil=st.t+1.6;
         if(pressured || boss.skills[1].sunder) {
@@ -2972,11 +2993,13 @@ const Battle = (() => {
       const gate=p.zones.find(z=>z.kind==='gate');
       if (!gate) return false;
       const dx=gate.x+gate.w/2-u.x, dy=gate.y+gate.h/2-u.y, d=len2(dx,dy);
+      const screened=st.balance>=2 && st.escort?.ram===u && st.escort.guards.some(a=>
+        a.g.kind==='own' && a.alive && !a.fled && !a.g.routed && a.stunUntil<=st.t && dist(u,a)<=24);
       if (d>16) {
-        const v=min(d,speed*DT*0.72);
+        const v=min(d,speed*DT*(screened||u.assaultRam ? 1 : .72));
         u.x+=v*dx/d; u.y+=v*dy/d; u.moving=true; u.wantStep=v;
       } else if (!(u.nextBreach>st.t)) {
-        u.nextBreach=st.t+1.6;
+        u.nextBreach=st.t+(screened||u.assaultRam ? .95 : 1.6);
         u.lunge=0.2;
         p.hits=(p.hits||0)+1;
         if (p.hits>=2) {
@@ -3059,9 +3082,11 @@ const Battle = (() => {
       const f=(mode==='center' && lines.find(x=>x.index===1)) || lines.reduce((a,b)=>pressure(a)>=pressure(b)?a:b);
       const [timeout,loss]=mode==='early'?[4,.15]:mode==='late'?[9,.5]:[6,.3];
       const signal=mode==='gate'?'opening':mode==='general'?'decapitate':null;
-      if (signal?(!st[signal] && st.t<18 && pressure(f)<.6 && !g.units.some(u=>u.hp<u.maxHp)):
+      const deadline=st.balance>=2 ? (signal==='opening'?10:12) : 18;
+      if (signal?(!st[signal] && st.t<deadline && pressure(f)<(st.balance>=2 ? .30 : .60) && !g.units.some(u=>u.hp<u.maxHp)):
           st.tick*DT<timeout && pressure(f)<loss && !g.units.some(u=>u.hp<u.maxHp)) continue;
       g.waiting=false;
+      if(signal&&st.balance>=2)g.reliefUntil=st.t+5;
       g.lane=f.index;
       f.groups.push(g);
       f.size+=g.units.length;
@@ -3247,7 +3272,7 @@ const Battle = (() => {
       u.moving = false; u.wantStep = 0; u.far = false; u.short = false; u.sq = false;
       if (u.g.waiting && !u.g.routed) continue;
       const spdK = u.pa.spd || u.buffs.length ? max(0.3, 1 + u.pa.spd + buffSum(u, 'spd', st.t)) : 1;
-      const SPD = u.speed * (u.slowUntil > st.t ? SLOW_MUL : 1) * spdK * (u.groundSpeed || 1);   // 거미줄에 걸리면 느리게
+      const SPD = u.speed * (u.g.reliefUntil>st.t?1.45:1) * (u.slowUntil > st.t ? SLOW_MUL : 1) * spdK * (u.groundSpeed || 1);   // 거미줄에 걸리면 느리게
       if (u.g.routed) {
         // 자기 진영 쪽 가장자리로 도주
         const dir = u.g.side === 0 && !u.g.flipped ? -1 : 1;
@@ -3262,7 +3287,10 @@ const Battle = (() => {
       if (st.raidBoss && u.side===0 && (u.g.phaseDirective || u.tactics?.directive) && raidManeuver(st,u,live,SPD)) continue;
       if (u.engine && siegeAction(st,u,live,SPD)) continue;
       if(st.escort && u.escortOffset!=null && u.side===st.escort.ram.side && !(u.tauntUntil>st.t)) {
-        escortAction(st,u,live,SPD); continue;
+        if(st.balance<2 || u.g.kind!=='own' || dist(u,st.escort.ram)>24 || u.healer){
+          escortAction(st,u,live,SPD); continue;
+        }
+        // In formation the escort may use officer skills and ultimate attacks.
       }
       // 특기: 준비되면 먼저 쓴다. 궁극기 조건은 특기를 쓰기 직전에도 본다 (§4.2 — 맞으면 궁극기가 먼저)
       const special = u.skills[1];

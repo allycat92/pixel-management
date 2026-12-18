@@ -17,6 +17,8 @@ function start(seed=1){
   const r=G.campaignCard({id:1,attacker:'crown',defender:'north',slots:3},'nfort','attack','crown','north',4);
   const c=G.siegeCard(r.operation.base,'assault',['recon'],['recon']);
   const spec=G.muster(c,[{...party,plan:{duty:'escort',opening:'rush',decapitate:'regroup'}}]);
+  assert.equal(spec.balance,2);
+  assert.equal(B.begin({...spec,balance:undefined}).balance,1);
   const st=B.begin(spec);
   assert.ok(st.war&&st.escort&&st.fronts[1][1].chief.fieldGeneral);
   const gate=st.ground.zones.find(z=>z.kind==='gate');
@@ -100,6 +102,35 @@ function start(seed=1){
   assert.equal(G.state.ledger.people[m.id].end,'은퇴');
   assert.equal(G.state.mercs[1].equip.armor.rune,'rotate');
 }
+{
+  const {G,s}=start(41),p=G.guildPosts()[0],a=G.officeTeam(p)[0];
+  assert.ok(!G.investLongTerm(null,0));
+  s.facilities.forge=4;
+  G.spoils().plans.push('rotate');
+  assert.ok(!G.investLongTerm(null,0));
+  s.gold=40000;
+  assert.ok(!G.investLongTerm(p,0));
+  assert.ok(G.appointPost(p,a.id,'trade'));
+  for(const site of [null,p]){
+    for(let stage=0;stage<3;stage++){
+      const cash=s.gold,cost=G.investment(site).cost;
+      assert.ok(G.investLongTerm(site,stage));
+      assert.ok(!G.investLongTerm(site,stage));
+      assert.equal(s.gold,cash-cost);
+    }
+    assert.ok(!G.investLongTerm(site,3));
+  }
+  assert.equal(s.gold,9800);
+  assert.equal(G.runeScale({tempered:true}),1.8);
+  assert.equal(G.runeScale({}),1);
+  a.fatigue=50;
+  G.officeYear();G.officeYear();
+  assert.equal(a.fatigue,38);
+  a.status='quest';s.day++;G.officeYear();
+  assert.equal(a.fatigue,38);
+  assert.ok(G.save()&&G.load());
+  for(const site of [null,p])assert.equal(G.investment(site).level,3);
+}
 for(const k of ['mountain','capital','coast','forest','frontier']){
   const {G,s,co}=start(41);
   const p=Object.keys(s.provinces).find(p=>G.postKind(p)===k);
@@ -168,6 +199,6 @@ for(const k of ['mountain','capital','coast','forest','frontier']){
   const front=crew.find(u=>!u.healer&&!u.skills[0].shot);
   front.hp=front.maxHp*.35;
   B.step(st);
-  assert.equal(crew.filter(u=>u.shield>=u.maxHp*.119).length,2);
+  assert.equal(crew.filter(u=>u.shield>=u.maxHp*.239).length,2);
 }
 console.log('expansion: siege events, raids, rivals, five regional offices, crafting, mentor reunions, dispatch and reload passed');

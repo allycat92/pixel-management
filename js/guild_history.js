@@ -421,10 +421,10 @@ Object.assign(Game,{
     '흉몽나방 베스페라':'몽진','폭풍조 아르켄':'뇌우깃','일식룡 모르바':'일식린'
   },
   designs:{
-    rotate:['plate','교대 방패','교대 시 자신과 교대자에게 최대 체력 8% 보호막'],
-    scatter:['bow','풍절궁','산개 회피 시 해당 피해 추가 30% 감소'],
-    guard:['amulet','수호 부적','후열 보호 시 대신 받는 피해 25% 감소'],
-    flank:['dagger','매복검','측면 돌파 중 후열에 주는 피해 10% 증가']
+    rotate:['plate','교대 방패','교대 시 자신과 교대자에게 최대 체력 16% 보호막 · 2.5초간 부대의 거수 공격 피해 +32%'],
+    scatter:['bow','풍절궁','산개 회피 시 해당 피해 추가 50% 감소 · 3초간 부대의 거수 공격 피해 +32%'],
+    guard:['amulet','수호 부적','후열 보호 시 대신 받는 피해 44% 감소 · 2.5초간 부대의 거수 공격 피해 +32%'],
+    flank:['dagger','매복검','측면 돌파 중 후열에 주는 피해 28% 증가']
   },
   partDesign(enemy){
     const a=this.raidPatterns[enemy];
@@ -446,8 +446,37 @@ Object.assign(Game,{
       }else{w.ore++;report.notes.push('고대 합금 광석 +1');}
     }
   },
+  runeScale(it){
+    return it.tempered?1.5+(this.state.ledger?.workshop?.research||0)/10:1;
+  },
+  // A quote is rechecked when the player confirms it. No automatic payments.
+  investment(p=null){
+    const s=this.state,lab=p===null;
+    if(!this.yearTurns||!s.ledger||s.over||(!lab&&!this.guildPosts().includes(p)))return null;
+    const o=lab?s.ledger.workshop:s.ledger.offices?.[p];
+    const level=(lab?o?.research:o?.campus)||0;
+    const cost=(lab?[1800,4200,8000]:[2400,4800,9000])[level];
+    const name=lab?'고대 장비 연구':this.postName(p)+' 연수원';
+    const effect=lab?'단계당 개량 장비의 기본 전술 효과 배율 +0.1':'단계당 결산 시 대기 중인 주둔 단원 경험치 +20, 피로 −4';
+    const why=!cost?'최고 단계':lab
+      ?s.facilities.forge<4?'대장간 4단계 필요':!o?.plans?.length?'고대 도면 1종 필요':''
+      :!this.officeTeam(p).some(m=>m.id===o?.id&&m.status==='idle')?'대기 중인 지부장 필요':'';
+    return {level,cost,name,effect,why:why||(s.gold<cost?'금화 부족':'')};
+  },
+  investLongTerm(p,stage){
+    const q=this.investment(p),s=this.state;
+    if(!q||q.why||q.level!==stage)return false;
+    if(p===null)this.spoils().research=stage+1;
+    else this.office(p).campus=stage+1;
+    s.gold-=q.cost;
+    const key=p===null?'development':'postSpend';
+    if(s.accounts)s.accounts[key]=(s.accounts[key]||0)+q.cost;
+    this.rememberGuild(p===null?'유산':'영지',q.name+' '+(stage+1)+'단계 · −'+q.cost+'금');
+    this.saveManagement();
+    return true;
+  },
   runeText(it){
-    return this.designs[it.rune][2]+(it.tempered?' · 개량 효과 ×1.5':'');
+    return this.designs[it.rune][2]+(it.tempered?' · 기본 효과 ×'+this.runeScale(it):'');
   },
   smith(enemy,id){
     const s=this.state;
@@ -523,6 +552,13 @@ Object.assign(Game,{
         const c=this.latePay(this.makeContract({province:p,issuer:'locals',type:'hunt'}));
         Object.assign(c,{post:p,expires:s.day,pioneer:true});
         s.contracts.push(c);note='개척 의뢰 · '+c.title;
+      }
+      if(o.campus){
+        for(const m of crew){
+          m.fatigue=Math.max(0,(m.fatigue||0)-4*o.campus);
+          this.gainExp(m,20*o.campus,Stats.rng(Stats.mix(m.id,s.day,453)),'training');
+        }
+        note+=' · 연수원 '+crew.length+'명 수료';
       }
       o.last=note;this.rememberGuild('영지',this.postName(p)+' · '+note);
     }

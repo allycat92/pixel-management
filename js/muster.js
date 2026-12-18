@@ -188,7 +188,7 @@ Object.assign(Game, {
           if(o.directive && o.directive!=='auto' && (Object.hasOwn(this.fieldOrders,o.directive) || (c.raidSize && Object.hasOwn(this.raidOrders,o.directive)))) u.tactics.directive=o.directive;
           this.eraUnit(m,u);
           for(const it of Object.values(m.equip||{}))if(it?.rune)
-            (u.runes??={})[it.rune]=it.tempered?1.5:1;
+            (u.runes??={})[it.rune]=this.runeScale(it);
           if(m.exile && !u.leader && !kit.aide){
             const f=m.exile.slice(0,-2),g=this.generals(f).find(v=>v.id===m.exile);
             if(g){u.sk=g.acts;u.generalKit=g.key;}
@@ -310,6 +310,14 @@ Object.assign(Game, {
         beast.sk=[{...basic,aoe:grand?17:13,...(pattern.pressure?{pressure:true}:{})},
           {...special,...pattern.skill,edge:pattern.blast?0.65:1,
           aoe:Math.round((grand?42:34)*(pattern.radius||1)),cd:grand?4:5}];
+        // Ordinary grand hunts punish different mistakes once the boss enrages.
+        if(grand&&!pattern.tier){
+          const attack=beast.sk[1];
+          beast.response=pattern.pressure?'rotate':pattern.blast?'scatter':'screen';
+          if(beast.response==='rotate')attack.relief=.025;
+          if(beast.response==='scatter')attack.evade=.035;
+          if(beast.response==='screen')Object.assign(attack,{block:.032,snipe:true});
+        }
         const phases=this.raidPhases[c.enemy];
         if(phases)beast.raidPhases=phases.map(({skill,blast},i)=>({
           ...special,stun:0,...skill,edge:skill.edge??(blast?0.65:1),cd:beast.sk[1].cd*0.75**(i+1)
@@ -440,6 +448,7 @@ Object.assign(Game, {
     const ground = this.groundPlan(c);
     if (ground) spec.ground = ground;
     if(this.yearTurns && bm){
+      spec.balance=2;
       this.prepareField(c,spec,units);
       this.setBattleHealth(spec,c);
     }
@@ -637,7 +646,8 @@ Object.assign(Game, {
       : p.skill.snipe ? '보호받지 못한 후열은 추가 피해를 받습니다. 가까운 전열이 후열 보호로 막아줄 수 있습니다.'
       : p.blast ? '확산형 특기입니다. 산개하면 가장자리의 피해가 줄어듭니다.' : '';
     const roles=p.tier && !p.soloTactics ? '중앙 교대로 보스를 붙잡고 양익은 광역기에 산개, 저격·연타에 후열 보호로 대응하세요. 연계한 양익은 중앙과 함께 피해를 덜 받고 보스 특기 직후 반격합니다.' : '';
-    return [p.skill.name+' · '+p.hint,counter,roles].filter(Boolean).join(' ');
+    const rage=p.size===50&&!p.tier?'격노 이후 '+(p.pressure?'연타에 방어가 무너지면 큰 피해를 받습니다. 교대로 반격하세요.':p.blast?'밀집한 부대를 강타합니다. 가장자리에서 산개 회피로 반격하세요.':'후열 직격이 강해집니다. 후열 보호로 반격하세요.'):'';
+    return [p.skill.name+' · '+p.hint,counter,roles,rage].filter(Boolean).join(' ');
   },
 
   // Preserve raid tuning and timed objectives. Fortified defenders need enough
@@ -648,6 +658,14 @@ Object.assign(Game, {
     if(spec.armySize){
       const assault=c.operation?.stage==='assault' && spec.site?.tier>=4;
       const capital=spec.site?.tier===5;
+      if(spec.armySize===30 && spec.site?.defender===0){
+        for(const g of spec.groups)if(g.side===1)for(const u of g.units){
+          const engine=!!u.engine;
+          u.st={...u.st,hp:Math.round(u.st.hp*(engine?1.42:1.18)),
+            atk:+(u.st.atk*(engine?1.35:1.16)).toFixed(2)};
+          if(u.engine==='ram')u.assaultRam=true;
+        }
+      }
       spec.hpScale=assault?(capital?13:9.5):8.5;
       if(assault)for(const g of spec.groups)if(g.side===1)for(const u of g.units)
         u.st={...u.st,hp:Math.round(u.st.hp*(capital?1.6:1.1)),

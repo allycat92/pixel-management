@@ -109,7 +109,7 @@ function diplomacyTrial(G,s,policy){
 }
 function play(seed,mode,years,budget='base',diplomacy){
  const audit=workerData?.audit, fights=[],expandedRules=workerData?.expansion;
- const metrics={smith:0,temper:0,local:0,spent:0,taken:0,broken:0,runeFights:0,enemyBands:0,claims:0,localYears:{}};
+ const metrics={labGold:0,campusGold:0,smith:0,temper:0,local:0,spent:0,taken:0,broken:0,runeFights:0,enemyBands:0,claims:0,localYears:{}};
  const advances=[];
  const expenses={support:0,repair:0,exile:0,takeover:0},counts={...expenses};
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),localStorage:{getItem(){return null},setItem(){},removeItem(){}}});
@@ -310,6 +310,19 @@ function play(seed,mode,years,budget='base',diplomacy){
      if(m&&G.smith(enemy)){metrics.smith++;G.equip(m.id,s.inventory.at(-1).id);}
     }
     metrics.spent+=cash-s.gold;
+    if(workerData.invest){
+     // One discretionary project per year, retaining a cash and payroll reserve.
+     const reserve=Math.max(3000,4*G.paydayTotal());
+     for(const p of [null,...G.guildPosts()].sort((a,b)=>G.investment(a).level-G.investment(b).level)){
+      const q=G.investment(p);
+      if(!q||q.why||s.gold<reserve+q.cost)continue;
+      const before=s.gold;
+      assert.ok(G.investLongTerm(p,q.level));
+      assert.equal(before-s.gold,q.cost);
+      metrics[p===null?'labGold':'campusGold']+=q.cost;
+      break;
+     }
+    }
    }
    spent+=stock-s.gold;
   }
@@ -484,14 +497,14 @@ if(!isMainThread && workerData.compare){
  assert([n,years,workers].every(v=>Number.isSafeInteger(v)&&v>0)&&workers<=24);
  const offset=Number(process.argv.find(arg=>arg.startsWith('--offset='))?.slice(9)??0);
  assert(Number.isSafeInteger(offset)&&offset>=0);
- const configs={'--retry':['home','branches'],'--expansion':['home','branches'],'--audit':['home','branches'],'--uphill':['uphill'],'--solo':['solo'],'--risk':['risk'],'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
+ const configs={'--invest':['home','branches'],'--retry':['home','branches'],'--expansion':['home','branches'],'--audit':['home','branches'],'--uphill':['uphill'],'--solo':['solo'],'--risk':['risk'],'--diplomacy':['diplomacy'],'--training':['field','sustainable'],'--sustainable':['sustainable'],'--develop':['field','develop'],'--field':['field']};
  const flags=process.argv.slice(7).filter(arg=>!arg.startsWith('--offset='));
  assert(flags.length<=1&&flags.every(f=>Object.hasOwn(configs,f)));
  const budgets=configs[flags[0]]||['base','reserve','all'];
  const queue=[];
  for(let i=offset+1;i<=n+offset;i++)for(const mode of process.argv[6].split(',')){
   assert(focus.includes(mode));
-  for(const budget of budgets)queue.push({compare:true,i,mode,years,...(['--audit','--expansion','--retry'].includes(flags[0])?{retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
+  for(const budget of budgets)queue.push({compare:true,i,mode,years,...(['--audit','--expansion','--retry','--invest'].includes(flags[0])?{invest:flags[0]==='--invest',retry:flags[0]==='--retry',expansion:flags[0]!=='--audit',audit:budget,budget:'sustainable'}:{budget})});
  }
  function next(){
   if(!queue.length)return;
