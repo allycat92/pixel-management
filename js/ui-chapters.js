@@ -246,11 +246,21 @@ const GuildChapters = (() => {
     const labels={base:raid?'경계':'기본 전술',rage:'격노 60%',frenzy:'폭주 25%'};
     const selected=(id,k)=>k==='base'?directives.get(id)||'auto':plans.get(id)?.[k]||'auto';
     const effective=(id,k)=>selected(id,k)==='auto'?selected(id,'base'):selected(id,k);
-    const saved=Game.state.orderBooks?.[raid|| (army?'army':'field')]||[];
+    const key=raid||(army?'army':'field');
+    const pages=Game.state.orderBooks?.[key];
+    // JSON leaves nulls in sparse slots. Recover valid rows without rewriting the save.
+    const saved=[0,1,2].map(i=>{
+      const page=pages?.[i];
+      if(!Array.isArray(page))return null;
+      const rows=page.filter(x=>Number.isSafeInteger(x?.id));
+      return rows.length?rows:null;
+    });
     const save=()=>{
-      const books=Game.state.orderBooks??={};
-      const pages=books[raid|| (army?'army':'field')]??=[];
-      pages[slot.value]=companies.map(({id})=>({id,lane:lane(id),directive:selected(id,'base'),plan:{...plans.get(id)}}));
+      if(!Game.state.orderBooks || typeof Game.state.orderBooks!=='object' || Array.isArray(Game.state.orderBooks))
+        Game.state.orderBooks={};
+      const books=Game.state.orderBooks;
+      if(!Array.isArray(books[key]))books[key]=saved.slice();
+      books[key][slot.value]=companies.map(({id})=>({id,lane:lane(id),directive:selected(id,'base'),plan:{...plans.get(id)}}));
       const ok=Game.save();
       refresh(); UI.toast(ok?'작전 '+(slot.value+1)+' 저장 완료':'저장 실패 · 현재 플레이에서만 사용할 수 있습니다');
     };
@@ -263,9 +273,9 @@ const GuildChapters = (() => {
         const preset=page.find(x=>x.id===id)||unused.shift();
         if(!preset)continue;
         applied++;
-        if(army)deployments.set(id,preset.lane);
-        directives.set(id,preset.directive);
-        plans.set(id,Game.cleanPlan(preset.plan,c));
+        if(army)deployments.set(id,typeof preset.lane==='string' && Object.hasOwn(lanes,preset.lane)?preset.lane:'center');
+        directives.set(id,typeof preset.directive==='string' && Object.hasOwn(orders,preset.directive)?preset.directive:'auto');
+        plans.set(id,Game.cleanPlan(preset.plan||{},c));
       }
       refresh(); UI.toast(applied+'개 부대에 작전 적용 · 다른 부대는 선택 순서로 배정');
     };
