@@ -392,7 +392,7 @@ const GuildChapters = (() => {
     if(!army)delete fields.relief;
     else if(!raid){
       Object.assign(fields,Game.warChoices);
-      fields.relief=['예비대 투입',{...fields.relief[1],gate:'성벽 돌파',general:'적 장군 전사'}];
+      fields.relief=['예비대 투입',{...fields.relief[1],gate:'최대 10초 · 성벽 돌파 시 조기 투입',general:'최대 12초 · 적 장군 전사 시 조기 투입'}];
     }
     if(raid)fields.priority=['우선 표적',{...fields.priority[1],part:'부위 파괴 (파괴 전 피해 −10%, 부위 기여 28%→110%)'}];
     if(raid&&!compact){
@@ -413,7 +413,7 @@ const GuildChapters = (() => {
     const fold=book('battle-plan','세부 작전 · '+(Object.keys(raw).length||'기본'),
       el('div',{class:'plan-fields'},inputs),
       txt('피격 또는 적 접근 시 대기를 끝내며 최대 12초 대기합니다. 방어선은 추격 기준입니다. 철수에는 대장의 판단이 필요합니다.'));
-    if(army&&!raid)fold.append(txt('중앙 고정 부대가 버티면 양익 포위가 후열을 노립니다. 사건 대기 예비대는 피격·전선 손실 30% 또는 돌파 대기 10초·장군 전사 대기 12초에 합류하며 5초간 이동이 빨라집니다. 재정비는 4초간 추격을 멈춥니다. 적 장군이 없으면 중앙 지휘관을 기준으로 합니다.'));
+    if(army&&!raid)fold.append(txt('중앙 고정 부대가 버티면 양익 포위가 후열을 노립니다. 돌파·장군 전사 대기는 지정 시간이 지나면 사건이 없어도 합류합니다. 피격·지휘 공백·전선 손실 30%에도 조기 투입되며 합류 후 5초간 이동이 빨라집니다. 재정비는 4초간 추격을 멈춥니다. 적 장군이 없으면 중앙 지휘관을 기준으로 합니다.'));
     fold.open=picks.has(co.id);
     return fold;
   }

@@ -72,6 +72,16 @@ const war=[...tactics(sieges,r=>r.stage===4?'fort':'capital',40,10),...tactics(s
 assert.equal(war.length,44);
 csv('raids',boss);
 csv('wars',war);
+// Historical logs only say that a reserve entered, not why. Never infer the cause from a later event.
+const reserveTrials=sieges.filter(r=>r.label==='gate'||r.label==='general');
+if(reserveTrials.some(r=>r.relief)){
+ assert.ok(reserveTrials.every(r=>r.relief?.mode===r.label));
+ csv('reserves',reserveTrials.map(({i,stage,province,label,won,seconds,signalAt,relief})=>{
+  if(relief.reason===label)assert.ok(signalAt<=relief.at);
+  return {seed:i,stage,province,label,won,seconds,signalAt,arrival:relief.at,front:relief.front,
+   reason:relief.reason||'waiting',triggered:+(relief.reason===label)};
+ }));
+}
 // Older audit logs always reported zero hires, even when the trainer recruited.
 csv('economy',rows.map(({hires,...r})=>({...r,hires:r.scoutHires==null?null:hires})));
 csv('actual-fights',field);
