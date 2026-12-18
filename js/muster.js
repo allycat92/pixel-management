@@ -299,7 +299,7 @@ Object.assign(Game, {
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize,raidRoles:1});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
         const pattern=this.raidPatterns[c.enemy];
-        const power=pattern.tier==='calamity'?1.55:pattern.tier==='ancient'?1.3:1;
+        const power=pattern.power ?? (pattern.tier==='calamity'?1.55:pattern.tier==='ancient'?1.3:1);
         beast.st={hp:Math.round(stats.hp*this.raidHpScale(c.raidSize)*(pattern.hp||1)),atk:+(stats.atk*(grand?1.7:1.45)*power).toFixed(1),def:stats.def};
         const [basic,special]=Stats.monsterSkills(beast);
         beast.sk=[{...basic,aoe:grand?17:13,...(pattern.pressure?{pressure:true}:{})},
@@ -583,7 +583,7 @@ Object.assign(Game, {
     '녹각왕 에르딘': {tier:'ancient',size:50,hp:1.48,lands:['forest'],blast:true,hint:'병력이 밀집한 곳에 가시뿌리를 뻗어 이동을 늦추고 생명력을 흡수합니다. 산개로 외곽 뿌리를 피하면 흡혈을 끊고 반격합니다.',skill:{name:'천년근의 포옹',evade:0.05,aim:'cluster',range:48,slow:3,drain:0.32,stun:0,dmg:1.6},radius:1.08},
     '황금갑충 케프라': {tier:'ancient',size:50,hp:3.82,lands:['desert'],pressure:true,hint:'중장갑을 노려 방어를 절반 무시하고 상처를 남깁니다. 교대로 연타를 끊으면 출혈을 지우고 반격합니다.',skill:{name:'황금 턱날',relief:0.055,aim:'armor',range:36,pierce:0.5,dot:[0.12,3],stun:0,dmg:1.7},radius:0.95},
     '설야의 파수꾼': {tier:'ancient',size:50,hp:1.55,lands:['frost'],hint:'먼 후열에 얼음 깃을 쏘아 기절시킨 뒤 이동을 늦춥니다. 후열 보호로 직격 기절을 막으면 반격합니다.',skill:{name:'백야의 깃비',block:0.065,aim:'rear',snipe:true,range:100,shot:'bolt',slow:3,stun:1.2,dmg:1.8},radius:0.86},
-    '심연아귀 루멘': {tier:'ancient',size:50,hp:4.8,lands:['coast'],pressure:true,hint:'고립된 병사에게 돌진해 생명력을 흡수합니다. 교대로 연타를 끊으면 반격합니다.',skill:{name:'심해의 유인등',relief:0.045,aim:'alone',range:86,dash:true,drain:0.45,stun:0.6,dmg:2},radius:0.88},
+    '심연아귀 루멘': {tier:'ancient',size:50,hp:4.8,power:1.18,lands:['coast'],pressure:true,hint:'고립된 병사에게 돌진해 생명력을 흡수합니다. 교대로 연타를 끊으면 반격합니다.',skill:{name:'심해의 유인등',relief:0.045,aim:'alone',range:86,dash:true,drain:0.45,stun:0.6,dmg:2},radius:0.88},
     '화산군주 라가르': {tier:'calamity',size:50,hp:2.17,lands:['mountain'],pressure:true,hint:'전열을 뒤흔들고 주변을 4초 동안 불태웁니다. 교대로 연타를 끊으면 화상을 지우고 반격합니다.',skill:{name:'용암 갈기',relief:0.04,dot:[0.18,4],stun:0.85,dmg:1.5},radius:1.18},
     '흉몽나방 베스페라': {tier:'calamity',size:50,hp:2.39,lands:['swamp'],hint:'치유사 주변에 독가루를 뿌려 생명력을 흡수합니다. 치유사를 보호하면 흡혈을 끊고 반격합니다.',skill:{name:'악몽의 인분',siphon:0.10,snipe:true,aim:'heal',range:96,drain:0.4,dot:[0.14,4],stun:0,dmg:1.7},radius:0.9},
     '폭풍조 아르켄': {tier:'calamity',size:50,hp:1.6,lands:['plains'],blast:true,hint:'밀집한 곳에 번개를 내려 방어를 일부 무시하고 기절시킵니다. 산개로 외곽 기절을 피하면 반격합니다.',skill:{name:'창공의 벼락',evade:0.085,aim:'cluster',range:90,pierce:0.3,stun:1.1,dmg:1.8},radius:1.1},

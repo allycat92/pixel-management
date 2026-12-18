@@ -199,17 +199,28 @@ function comparePlaces(G,ctx,party,mode) {
  return rows;
 }
 // Keep a counter on one wing as ordinary bosses speed up. Mythics change skills.
-function measureRaid(G,B,card,party,lv,terrain){
+// node tools/sim/guild_force.js 108 16 5 5 raid-pace lumen
+function lumenOrders(){
+ const {rotate:r,screen:s,scatter:a}=require('./raid_strategies.js').lanes;
+ const all=k=>[k,k,k];
+ return {
+  auto:[all('auto')],scatter:[all('scatter')],screen:[all('screen')],rotate:[all('rotate')],
+  mixRotate:[r],mixScreen:[s],mixScatter:[a],split:[['rotate','scatter','screen']],
+  uniform:[all('rotate'),all('rotate'),all('screen')],
+  phase:[r,r,s],switch:[a,r,s],early:[r,s,s]
+ };
+}
+function measureRaid(G,B,card,party,lv,terrain,orders){
  const {enemy,raidSize:size}=card,pattern=G.raidPatterns[enemy];
  const {phaseKeys,lanes}=require('./raid_strategies.js');
  const counter=pattern.blast||pattern.skill.aim==='cluster'?'scatter':pattern.pressure?'rotate':'screen';
  const flank=counter==='scatter'?'scatter':'screen';
- const cmd=pattern.tier?phaseKeys(G,enemy).map(k=>lanes[k]):
+ const cmd=orders || (pattern.tier?phaseKeys(G,enemy).map(k=>lanes[k]):
   size===30?[['focus',flank],['rotate',flank]]:
-  [['rotate',flank,'focus'],lanes[counter],['rotate','focus',flank]];
+  [['rotate',flank,'focus'],lanes[counter],['rotate','focus',flank]]);
  const troops=party.slice(0,G.dispatchSlots(card)).map((u,j)=>({...u,
   deployment:['center','left','right'][j],directive:cmd[0][j],
-  plan:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
+  plan:cmd.length===1?{}:{rage:cmd[1][j],...(size===50?{frenzy:cmd[2][j]}:{})}}));
  const spec=G.muster(card,troops);
  assert.equal(spec.ground.region,terrain);
  assert.equal(spec.hpScale,1.65);assert.equal(spec.limit,0);
@@ -220,7 +231,7 @@ function measureRaid(G,B,card,party,lv,terrain){
   const t=troops.find(t=>t.companyId===g.companyId);
   assert.equal(g.deployment,t.deployment);assert.equal(g.units.length,5);
   assert.ok(g.units.some(u=>u.aide)&&g.units.some(u=>u.leader));
-  for(const u of g.units)assert.equal(u.tactics.directive,t.directive);
+  for(const u of g.units)assert.equal(u.tactics.directive||'auto',t.directive);
   assert.deepEqual({...g.plan},t.plan);
  }
  const st=B.begin(spec);
@@ -229,7 +240,7 @@ function measureRaid(G,B,card,party,lv,terrain){
   B.step(st);
   if(st.raidBoss.raidPhase>phase){
    phase=st.raidBoss.raidPhase;
-   for(const g of st.groups.filter(g=>g.kind==='own'&&!g.routed&&!g.waiting)){
+   if(cmd.length>1)for(const g of st.groups.filter(g=>g.kind==='own'&&!g.routed&&!g.waiting)){
     assert.equal(g.phaseDirective,g.plan[phase===1?'rage':'frenzy']);
     checks++;
    }
@@ -346,7 +357,10 @@ function run(seed,stage,script,places=false,siteKey=null){
     if(mythic){
      if(lv!==recommended.get(enemy))continue;
      if(pace){
-      rows.push(measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain));
+      if(workerData.lumen){
+       if(enemy==='심연아귀 루멘')for(const [label,orders] of Object.entries(lumenOrders()))
+        rows.push({label,...measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain,orders)});
+      }else rows.push(measureRaid(G,ctx.Battle,{...card,enemy,province},party,lv,terrain));
       continue;
      }
      const orders=Object.keys(G.raidOrders),plans=Object.keys(G.fieldOrders).map(k=>[k,k,k]);
@@ -732,7 +746,7 @@ if(!isMainThread){
  assert.ok(Number.isSafeInteger(offset)&&offset>=0);
  const samples=[];
  for(let first=1;first<=Math.min(workers,n);first++){
-  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases}});
+  const w=new Worker(__filename,{workerData:{first,step:workers,n,min,max,places,pressure,targets,offset,selection,phases,lumen:process.argv[7]==='lumen'}});
   w.on('exit',code=>assert.equal(code,0));
   w.on('message',sample=>{
    if(phases||places==='raid-pace'){console.log(JSON.stringify(sample));return;}
