@@ -349,6 +349,7 @@ Object.assign(Game, {
     next.follow = {source:c.title,year:s.day,stage:won?'nest':'search'};
     next.title = PROVINCES[p].name+(won?' · 발견한 둥지 소탕':' · 실종자 수색');
     next.reward = Math.round(next.reward*1.25);
+    this.priceInstantJob(next);
     next.expires = s.day+2;
     s.contracts.unshift(next);
     report.notes.push('후속 의뢰 · '+next.title+' ('+next.expires+'년까지)');
@@ -403,6 +404,7 @@ Object.assign(Game, {
       a.offered = s.day;
       c.title = PROVINCES[p].name+' · 황폐지 수복';
       c.follow = {source:'몬스터 번식',year:s.day};
+      this.priceInstantJob(c);
       s.contracts.unshift(c);
       break;
     }

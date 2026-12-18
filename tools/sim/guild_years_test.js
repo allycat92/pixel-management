@@ -89,6 +89,22 @@ function start(seed=71) {
   assert.equal(G.state.mercs[0].equip[it.slot].legacyRank,1);
 }
 {
+  const {G,s,card}=start();
+  s.day=60;
+  const c=card(),make=G.makeContract.bind(G);
+  G.makeContract=opts=>({...make(opts),reward:1600});
+  G.regionalResult(c,false,{notes:[]});
+  const search=s.contracts.find(x=>x.follow);
+  assert.equal(search.reward,1120); // 1600 * 1.25, then 20% above 900
+  s.contracts=[];
+  G.regionalResult(search,true,{notes:[]});
+  assert.equal(s.contracts.find(x=>x.follow).reward,1120);
+  s.contracts=[];
+  G.updateLand('wheat',5);
+  G.dayRun();
+  assert.equal(s.contracts.find(x=>x.follow && x.province==='wheat').reward,1040);
+}
+{
   const {G,s,card,units}=start();
   const c=card(), atk=()=>G.muster(c,units).groups[0].units[0].st.atk;
   const base=atk();
