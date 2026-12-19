@@ -467,6 +467,86 @@
       s.ledger.entries.filter(e=>e.kind==='단장').slice(0,10).map(e=>note(e.year+'년 · '+e.text))));
   }
 
+  function sagaOffice(root,s){
+    const q=Game.saga(),active=s.mercs.filter(m=>m.journey?.vow);
+    const panel=ledgerFold('saga','용병단 연대기 · 서약 '+active.length+' · 편지 '+q.letters.length+' · 유실 '+q.lost.length);
+    root.append(panel);
+    const note=text=>el('div',{class:'small muted',text});
+    const btn=(text,onclick,disabled=false)=>el('button',{class:'btn small',text,onclick,disabled});
+    const row=(text,...parts)=>el('div',{class:'career-book'},el('strong',{text}),...parts);
+    const section=title=>{const d=ledgerFold('saga-'+title,title);panel.append(d);return d;};
+    const region=p=>PROVINCES[p].name;
+    const requests=Game.sagaRequests();
+    if(requests.length){
+      panel.append(note(q.posted===s.day?'올해 의뢰 요청 완료 · 의뢰 게시판에서 확인':'연 1회 지역 의뢰 요청 · 관련 단원이 직접 참가해야 개인 서약이 진행됩니다.'));
+      for(const r of requests)panel.append(btn(r.label+' · '+region(r.p)+' '+QUEST_TYPES[r.type].name+(Game.provinceOpen(r.p)?' 요청':' · 지역 미개방'),
+        ()=>Game.requestSaga(r.p,r.type),q.posted===s.day||!Game.provinceOpen(r.p)));
+    }
+    const book=section('단원의 서약');
+    for(const m of s.mercs){
+      const x=s.mercs.find(x=>x.id===m.journey?.partner&&x.journey?.partner===m.id&&x.id>m.id);
+      if(x)book.append(btn(m.name+' · '+x.name+' 동반 은퇴',()=>UI.confirmBox('두 전우가 함께 은퇴합니다. 진행할까요?',()=>Game.retirePair(m.id,x.id)),
+        !!Game.retirementBlock(m)||!!Game.retirementBlock(x)||s.mercs.length<Stats.KN.GUILD_FLOOR+2));
+    }
+    book.append(note('대기 중인 단원의 서약을 정하고 조건에 맞는 의뢰에 출격하세요. 첫 승리 후 결말을 선택합니다. 복구는 해당 지역 복구 2, 무훈은 공격 +2% (중복 불가), 공통으로 사기 +12.'));
+    const people=section('새 서약 선택');
+    for(const m of [...active,...s.mercs.filter(m=>!m.journey?.vow&&Game.isOrdinaryUnit(m))]){
+      const b=Game.sagaBio(m),v=m.journey.vow;
+      const label=m.name+' · '+(Game.company(m.companyId)?.name||'예비')+' · '+region(b.p)+' '+b.info[0];
+      if(v){
+        const a=Game.vows[v.key];
+        book.append(row(label,note(Game.vowText(v)),v.stage?note(Game.vowScenes[v.key][0]):null,el('div',{class:'row-inline'},
+          v.stage===1?[2,4].map(n=>btn((n===2?'복구':'무훈')+' · '+a[n]+' / '+Game.taskText(a[n+1],v.p),
+            ()=>Game.chooseVow(m.id,v.key,n),m.status!=='idle')):null,
+          btn('서약 중단',()=>UI.confirmBox('진행한 서약을 중단할까요?',()=>Game.chooseVow(m.id,'cancel')),m.status!=='idle'))));
+      }else{
+        const opts=Game.vowOptions(m);
+        if(opts.length)people.append(row(label,note(b.info[1]),el('div',{class:'row-inline'},
+          opts.map(x=>btn(Game.vowText({...x,stage:0}),()=>Game.chooseVow(m.id,x.key))))));
+      }
+    }
+    const mail=section('은퇴자의 편지');
+    mail.append(note('은퇴 후 이듬해부터 도착합니다. 수락 후 두 의뢰에서 순서대로 승리하세요. 자녀나 평생의 전우가 마지막 출격에 참여하면 사기 +15.'));
+    for(const x of q.letters){
+      const a=Game.alumniPaths[x.key];
+      mail.append(row(a[0]+' '+x.name+' · '+x.until+'년까지',note([1,2].map(i=>(i<x.stage?'✓ ':'')+Game.taskText(a[i],x.p)).join(' → ')),note(a[3]),
+        x.accepted?note('수락함 · '+x.stage+'/2 진행 중'):btn('답장 보내기',()=>Game.acceptLetter(x.id))));
+    }
+    const rival=section('독립과 경비권'),b=q.bid;
+    rival.append(note('35~57세 대장의 사기가 50 미만이고 같은 부대에 함께 떠날 친구가 있으면 독립을 허가할 수 있습니다.'));
+    for(const m of s.mercs){
+      const x=Game.breakaway(m);
+      if(x)rival.append(row(m.name+' · '+x.name,btn('독립 허가',()=>UI.confirmBox(m.name+' 은퇴와 '+x.name+' 퇴단 후 독립단을 창단합니다. 허가할까요?',()=>Game.grantBanner(m.id,x.id)))));
+    }
+    if(b)rival.append(row(b.team+' · '+(b.crisis?'재앙 세력전':region(b.p))+' · 올해 안에 승리',
+      note('공동 경비 35금 · 해당 전투 체력 +5%, 성공 시 2년 협정과 지역 복구, 실패 시 우호 -1'),
+      !b.crisis?note('경쟁 승리 시 65금과 상대 전력 -1, 우호 -1. 방치하면 상대가 경비권을 독점합니다.'):null,
+      b.done?note('완료'):b.action?note(b.action==='joint'?'공동 경비 중':'수주 경쟁 중'):
+        el('div',{class:'row-inline'},btn('공동 경비',()=>Game.bidAction('joint'),s.gold<35),!b.crisis?btn('수주 경쟁',()=>Game.bidAction('contest')):null)));
+    const arm=section('전설 장비와 유품');
+    arm.append(note('일반 명품·전설·전승 장비는 전사 시 1점까지 유실됩니다. 전장에서 승리할 때마다 한 점씩 회수합니다. 착용한 전설의 같은 효과는 중첩되지 않습니다.'));
+    for(const [title,desc] of Object.values(Game.legendKinds))arm.append(note(title+' · '+desc));
+    for(const x of q.lost)arm.append(row(x.it.name,note(x.name+' · '+x.year+'년 · '+(x.scouted?'아무 지역':region(x.p))+' 승리로 회수'),
+      !x.scouted?btn('수색대 고용 · 지역 제한 해제 50금',()=>Game.scoutRelic(x.it.id),s.gold<50):null));
+    for(const it of s.inventory.filter(it=>it.deeds?.legend)){
+      arm.append(row(it.name,note(Game.deedsText(it)),el('div',{class:'row-inline'},['lord','rival'].map(who=>{
+        const o=Game.relicOffer(it,who);
+        return o?btn(o.name+' · '+o.price+'금',()=>UI.confirmBox(it.name+' 판매 후 회수할 수 없습니다.'+(o.t?' 경쟁단의 장비가 강화됩니다.':'')+' 판매할까요?',()=>Game.sellLegend(it.id,who,o.name,o.price))):null;
+      }))));
+    }
+    for(const x of q.sales)arm.append(note(x.year+'년 '+x.line+' · '+x.history));
+    const laws=section('용병단 전통');
+    laws.append(note('연 1회 제정 · 두 가지까지 유지 · 단장 승계 때마다 효과 +1%p (최대 4%). 폐지 후 다시 채택하면 2%부터 시작합니다.'));
+    for(const [key,[label,task,need,effect]] of Object.entries(Game.laws)){
+      const law=q.laws.find(x=>x.key===key),n=q.marks[key]||0;
+      laws.append(row(label+' · '+effect+' +'+(law?law.rank+1:2)+'%',note(task+' · '+n+'/'+need),
+        law?note(law.year+'년 '+law.founder+' 제정 · '+law.rank+'단계'):n>=need?
+        el('div',{class:'row-inline'},q.laws.length<2?btn('제정',()=>Game.adoptLaw(key),q.last===s.day):
+          q.laws.map(x=>btn(Game.laws[x.key][0]+' 대신 제정',()=>UI.confirmBox('기존 전통의 계승 단계를 잃습니다. 교체할까요?',()=>Game.adoptLaw(key,x.key)),q.last===s.day))):null));
+    }
+    for(const text of q.history)laws.append(note(text));
+  }
+
   T.companies = (root) => {
     const s = Game.state;
     const own = Game.ownCompanies(), ext = Game.extCompanies(), reserve = Game.reserve();
@@ -493,7 +573,7 @@
             s.alumni.slice().reverse().map((m) => UI.h.careerBook(m, true)),
             el('div', { class: 'modal-actions' }, el('button', { class: 'btn', text: '닫기', onclick: UI.closeModal })))) }) : null),
       hasRoom ? companyBudget('company-budget', cost) : null));
-    if(Game.yearTurns&&s.ledger)directorOffice(root,s);
+    if(Game.yearTurns&&s.ledger){directorOffice(root,s);sagaOffice(root,s);}
     const policyStart=root.lastElementChild;
     GuildChapters.eraPanel(root,'companies');
     guildDecisions(root);

@@ -90,6 +90,7 @@ Object.assign(Game,{
       if(a.out || a.dead || a.gen!==u.generation) continue;
       a.met=true;a.fights++;
       if(won===(group.side===0)) a.wins++;
+      if(won&&group.side===1&&row[0]===1)(report.defeatedGenerals??=[]).push(u.named);
       let note='생환';
       if(row[0]===1){
         const roll=Stats.mix(fought.spec.seed,n,129)%10;
@@ -256,7 +257,7 @@ Object.assign(Game,{
       }
     }
   },
-  equipmentRecord(m,cb,c,won){
+  equipmentRecord(m,cb,c,won,report){
     if(!cb)return;
     for(const [slot,it] of Object.entries(m.equip||{})){
       if(!it || it.loan || slot==='sig')continue;
@@ -268,6 +269,10 @@ Object.assign(Game,{
       }
       if(won && (c.boss || c.raidSize) && !a.bosses.includes(c.enemy||c.title))
         a.bosses.push(c.enemy||c.title);
+      if(it.lineage?.length&&it.lineage.at(-1).id!==m.id&&!it.inheritors?.includes(m.id)){
+        (it.inheritors??=[]).push(m.id);this.sagaMark('forge');
+      }
+      this.recordLegend(it,m,c,won,report);
       if(!a.named && (a.kills>=30 || a.bosses.length>=2 || (new Set(a.users.map(x=>x.id)).size>=3 && a.runs>=20))){
         a.named=true;
         const title=a.bosses.length>=2?'거수의 종언':a.kills>=30?'백전의 불꽃':'대물림';
@@ -280,7 +285,8 @@ Object.assign(Game,{
   },
   deedsText(it){
     const a=it?.deeds;
-    return a ? (a.named?'명품 · ':'')+a.runs+'전 '+a.kills+'처치 · '+a.users.map(x=>x.name).join(' → ')+
+    return a ? (a.legend?this.legendKinds[a.legend][1]+' · ':'')+(a.first?'초대 '+a.first.name+' · ':'')+
+      (a.generals?.length?'격파 장군 '+a.generals.join(', ')+' · ':'')+(a.recovered?a.recovered+'년 회수 · ':'')+(a.named?'명품 · ':'')+a.runs+'전 '+a.kills+'처치 · '+a.users.map(x=>x.name).join(' → ')+
       (a.bosses.length?' · 격파 '+a.bosses.join(', '):'') : '';
   },
   prepareField(c,spec,units){

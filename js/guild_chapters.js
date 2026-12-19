@@ -322,6 +322,7 @@ Object.assign(Game,{
     return this.yearTurns && l?.path===path && l.courses?.[path]?.track===i;
   },
   chapterUnit(m,u,c) {
+    this.sagaUnit(m,u,c);
     const atk=this.crestPower(m,'hunt')+(this.taleSkill(m)==='hunt' && c.cat==='monster'?6:0)+
       (this.course('arcane',0) && ['mage','cleric'].includes(m.cls)?8:0);
     if (atk) u.st.atk=+(u.st.atk*(1+atk/100)).toFixed(2);

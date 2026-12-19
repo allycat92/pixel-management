@@ -396,7 +396,7 @@ Object.assign(Game, {
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
@@ -418,7 +418,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
+    const pool = s.contracts.filter((c) => !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -863,7 +863,7 @@ Object.assign(Game, {
     board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
   },
   rivalEligible(c) {
-    return !c.peaceOrder && this.localEventContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
+    return !c.sagaJob && !c.peaceOrder && this.localEventContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
   },
   rivalOffer(c) {
     const b = this.state.rivalry;
@@ -900,6 +900,7 @@ Object.assign(Game, {
     }
     const b = this.state.rivalry, name = b.teams[offer.team].name;
     b.offer = null;
+    if(report)report.contestGuild=name;
     if (!report) this.state.contracts = this.state.contracts.filter(x => x.id !== c.id);
     else {
       if (won) report.gold += offer.bonus;
@@ -1459,7 +1460,7 @@ Object.assign(Game, {
       const f = fates ? (fates.get(m.id) || { fate: 0, hp: 100 }) : null;
       if (f) { r.down = f.fate === 1; r.fled = f.fate === 2; }
       const cb = contrib && contrib.get(m.id);
-      if(this.yearTurns) this.equipmentRecord(m,cb,c,won);
+      if(this.yearTurns) this.equipmentRecord(m,cb,c,won,report);
       if (cb) r.bt = cb;   // 표시 전용: 보고서의 「피해 · 처치 · 치유」 줄 (js/ui.js missionReport)
       let deathChance = (outcome === 'disaster' ? 0.3 : 0) * mods.death;
       // 전투 모드에서는 쓰러진 단원만, 용병단별 최대 한 명까지.
@@ -1479,9 +1480,11 @@ Object.assign(Game, {
         dead.push(r);
         s.stats.fallen++;
         this.careerEvent(m, c.title + ' · 전사');
+        if(this.yearTurns)this.serviceBook(m).lastField=c.province;
+        const lost=this.yearTurns&&this.loseRelic(m,c,report);
         this.archiveCareer(m, '전사');
         if (m.hero) s.heroes[m.hero].dead = true;
-        this.removeMerc(m, `[${c.title}]에서 전사했습니다... 유품(장비)은 창고로 돌아왔습니다.`, 'bad');
+        this.removeMerc(m, `[${c.title}]에서 전사했습니다... ${lost?"유품 한 점이 전장에 남았습니다.":"유품(장비)은 창고로 돌아왔습니다."}`, 'bad');
         report.members.push(r);
         return;
       }
@@ -1576,6 +1579,7 @@ Object.assign(Game, {
       this.serviceResult(c,won,report,fought);
       this.chapterHomecoming(c,won,survivors,dead,report);
       this.finishStories(c,won,survivors,dead,report);
+      this.sagaReturn({...c,contestGuild:report.contestGuild,reunionGuild:mission.spec?.groups?.find(g=>g.rivalGuild)?.rivalGuild},won,survivors,dead,report);
     }
     for (let i = 0; i < survivors.length; i++) {
       for (let j = i + 1; j < survivors.length; j++) {

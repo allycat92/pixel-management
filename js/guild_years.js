@@ -93,7 +93,7 @@ Object.assign(Game, {
     group.name+=' · '+veteran.name;
     if(team.ally)group.name+=' · '+team.ally+' 연합';
     if(team.guest)group.name+=' · '+team.guest.m.name;
-    const scale = 1+(team.ally?0.05:0)+(team.guest?0.05:0)+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
+    const scale = 1+(team.adviser?.until>=this.state.day ? 0.04 : 0)+(team.ally?0.05:0)+(team.guest?0.05:0)+team.power*0.025+Math.min(0.08,veteran.level*0.004)+(veteran.gear||0)*0.012;
     group.units[0].named=team.chief;
     group.rivalGeneration=team.generation;
     group.units[0].rivalChief=true;group.units[0].leader=true;
@@ -141,6 +141,7 @@ Object.assign(Game, {
       const text=g.rivalGuild+'의 '+page.name+' 재회 · '+(mentor?mentor+'의 옛 제자':'옛 동료')+(g.side?'와 적으로 만났다':'와 다시 함께 싸웠다');
       report.notes.push(text);this.rememberGuild('인물',text);
       this.noteRival(t,text);
+      if(!g.side&&won)this.sagaMark('accord');
       page.reunion=s.day+'년 '+text;
     }
     if (g.side===1) {
@@ -374,6 +375,7 @@ Object.assign(Game, {
     this.officeYear();
     this.rivalDiplomacy();
     this.districtYear();
+    this.alumniYear();this.rivalSagaYear();
     const now = this.guildWorldSnapshot();
     l.world = now;
     for (const f of before.factions) if (!now.factions.includes(f)) this.rememberGuild('전역',FACTIONS[f].name+' 멸망');
@@ -590,7 +592,8 @@ Object.assign(Game,{
         specialty:traits.find(k=>['genius','loyal','scout'].includes(k))});
     };
     for(const m of s.mercs)if(this.isCaptain(m))add(m,m.id,this.ageOf(m),true,'현역 대장');
-    for(const a of s.alumni||[])if(a.end==='은퇴'&&!a.directed&&a.age!=null)
+    for(const a of s.alumni||[])if(a.end==='은퇴'&&!a.directed&&a.age!=null&&
+      !s.rivalry.teams.some(t=>t.formerChief===a.memberId||t.adviser?.former===a.memberId&&t.adviser.until>=s.day))
       add(a,a.memberId,a.age+s.day-a.day,a.duty==='고문','은퇴자');
     return list;
   },
@@ -625,6 +628,7 @@ Object.assign(Game,{
     if(c.route==='현역 대장'&&!this.retire(c.member,true))return false;
     if(c.member!=null){
       const a=s.alumni.find(a=>a.memberId===c.member);
+      const q=this.saga();q.letters=q.letters.filter(x=>x.id!==c.member);
       a.directed=true;a.duty='단장';
     }
     if(d.member!=null){
@@ -637,6 +641,7 @@ Object.assign(Game,{
       born:s.day-c.age,since:s.day,generation:d.generation+1,traits:[],skills:c.skills,
       grade:c.grade,years:c.years,wear:c.wear,credit:c.years,institution:c.institution,
       counts:{},lessons:{},history,orderYear:d.orderYear,award:d.award};
+    this.passLaws(c.name);
     const text=d.name+' → '+c.name+' · '+c.route+' 승계';
     this.rememberGuild('단장',text);this.log(text,'good');
     this.saveManagement();return true;

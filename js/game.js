@@ -344,6 +344,7 @@ const Game = {
       this.beginAccounts(true);
       this.restoreBirthYears(st);
       this.initHistory();
+      this.restoreAlumniPaths();
       this.restoreUnitFaces(st);
       if(!st.postRules){
         // Only classify ordinary listings. Preserve special objectives and deployed missions.
@@ -1117,6 +1118,10 @@ const Game = {
     const c = this.company(m.companyId);
     if (!command) {
       m.officer = true;
+      for(const x of this.members(c))if(x!==m&&this.isOrdinaryUnit(x)&&!this.hasAideKit(x)&&x.quests>=5&&x.quests>=m.quests){
+        this.personalStory(x).passed=id;
+        this.careerEvent(x,m.name+'의 부관 임명 · 뒤처진 자 서약 가능');
+      }
       c.aideId = id;
       const used = s.mercs.filter(x => x.look.gender === m.look.gender && x.look.officer != null);
       const counts = [0,1,2,3].map(i => used.filter(x => x.look.officer === i).length);
@@ -2147,7 +2152,7 @@ const Game = {
       this.rememberGuild('인물',this.className(m)+' '+m.name+' '+end+' · 출격 '+m.quests+'회');
     }
     if(end==='전사')this.directorFeat('iron');
-    s.alumni.push({ memberId:m.id, look:m.look, heroKey:m.hero, directorTraits:this.traitsOf(m), ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
+    s.alumni.push({ ...(this.yearTurns&&end==='은퇴'?{afterLife:this.alumniPath(m)}:{}), memberId:m.id, look:m.look, heroKey:m.hero, directorTraits:this.traitsOf(m), ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
 
@@ -2236,6 +2241,7 @@ const Game = {
     const s = this.state;
     if (s.accounts) s.accounts.left++;
     const page=s.ledger?.people?.[m.id];
+    if(this.yearTurns)this.sagaDeparture(m,page?.end||'퇴단',page?.lastField);
     if(this.yearTurns && page && !page.end)this.farewell(m,'퇴단');
     if (s.birthYears) delete s.birthYears[m.id];
     if (s.enlisted) delete s.enlisted[m.id];

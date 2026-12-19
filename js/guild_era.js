@@ -94,7 +94,7 @@ Object.assign(Game,{
       const roster=['warrior','archer','cleric'].map((cls,n)=>({cls,name:['레아','하온','제드'][n],born:s.day-23-n,level:3,wins:0}));
       if(follow) roster[0]=this.rivalProfile(friend);
       const t={name,chief:m.name,specialty,generation:1,born:s.birthYears[m.id]??s.day-30,roster,records:[],
-        power:clamp(Math.ceil(m.level/3),4,8),wins:0,losses:0,purse:100,bond:amicable?3:-4,pact:amicable?s.day+4:0,origin:m.id};
+        power:clamp(Math.ceil(m.level/3),4,8),wins:0,losses:0,purse:100,bond:amicable?3:-4,pact:amicable?s.day+4:0,origin:m.id,formerChief:m.id};
       teams.push(t);
       this.rivalPlan(t,i);
       if(!amicable) (s.rivalry.markets??={})[specialty]={team:i,won:false,until:s.day+3};
@@ -221,7 +221,7 @@ Object.assign(Game,{
     const s=this.state,h=s.ledger?.era?.families.find(h=>h.id===id);
     if(s.over || !h || h.joined || s.day-h.born<18 || s.day-h.born>24 || s.gold<60 || this.bedsUsed()>=this.capacity()) return false;
     const m=this.makeUnit(h.cls,2,Stats.rng(h.seed),{gv:h.gv,trait:h.trait});
-    m.parentName=h.parent;
+    m.parentName=h.parent;m.parentId=h.parentId;
     this.enlist(m,h.born);
     const parent=s.mercs.find(x=>x.id===h.parentId);
     if(parent){ m.rel[parent.id]=40; parent.rel[m.id]=40; }
