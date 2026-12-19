@@ -1463,6 +1463,8 @@ Object.assign(Game, {
     const special = fought && this.specialBattle(c);
     const risk = fought ? this.battleDeathRisk(special, outcome, mission.deathRule ?? 0) : 0;
     // 의무실 (새 규칙 판, facT().infirmary): 부상·사망 확률 × (1 − 0.1×단계). 옛 표는 × 1 (그대로)
+    // A mapped evacuation route helps survivors on subsequent defeats at this front only.
+    const rescue=!won?this.frontRescue(c):0;
     const injCut = this.infirmaryCut('injury'), deathCut = this.infirmaryCut('death');
     const students = this.yearTurns && this.course('academy',1) ?
       new Set(allMembers.filter(m=>allMembers.some(a=>a.companyId===m.companyId && a.level>m.level))) : null;
@@ -1524,7 +1526,7 @@ Object.assign(Game, {
         if (this.hasTrait(m, 'sturdy') || this.hasTrait(m, 'coward') || m.trait === 'northknight') inj *= 0.5;
       if (this.hasFx(m)) inj *= this.traitFx(m, 'injury');
         // 의무실은 실제 부상 굴림(injuryRoll)에만 붙는다: 공용 난수 소비는 옛 확률 그대로 (세계 난수 흐름이 의무실 단계로 갈리지 않게)
-        let injEff = inj * injCut;
+        let injEff = inj * injCut * (1-rescue);
         // 죽지 않은 단원: 대장이든, 특별하지 않은 전투든, 길드 인원 하한·용병단당 한 명 규칙에 막혔든 (설계 6장 규칙 5) 반드시 다친다
         if (f.fate === 1 && outcome === 'disaster') inj = injEff = 1;
         let dm = { great: 6, success: 2, fail: -6, disaster: -12 }[outcome];
@@ -1542,6 +1544,7 @@ Object.assign(Game, {
             const duration = injuryRoll();
             r.injury = f.fate === 1 ? 2 + Math.floor(duration * 3) + (outcome === 'disaster' ? 2 : 0) : 1 + Math.floor(duration * 2);
             if (mods.healHalf) r.injury = Math.ceil(r.injury / 2);
+            if(rescue && !saved) r.injury=Math.max(1,r.injury-(rescue>=.3?2:1));
             m.status = 'injured'; m.injury = r.injury;
           }
         }
@@ -1705,7 +1708,14 @@ Object.assign(Game, {
     // 의뢰주·상대가 그새 사라졌으면 옛 의뢰를 다시 걸지 않는다 — checkFinalBattle·checkCaptains·checkBosses·checkHeroes 가
     // 살아 있는 의뢰주(또는 자경단)로 새로 올린다 (QA Q8·Q9)
     const repost = !this.deadTarget(c);
-    if (c.final && !won && s.calamity && repost && (!c.endgame||c.target===s.calamity)) s.contracts.unshift({ ...c, id: s.nextId++ });
+    if (c.final && !won && s.calamity && repost && (!c.endgame||c.target===s.calamity)) {
+      const retry={...c,id:s.nextId++};
+      if(c.endgame?.slot<4){
+        retry.endgame={slot:c.endgame.slot,losses:(c.endgame.losses||0)+1};
+        report.notes.push('퇴각로 확보 · 이 전선에서 다시 패하면 일반 부상 위험이 '+Math.round(this.frontRescue(retry)*100)+'% 줄고 회복 기간이 단축됩니다.');
+      }
+      s.contracts.unshift(retry);
+    }
     if (c.capStory) {
       if (won) this.completeCaptainChapter(c.capStory, this.missionRng(mission, 0x6a6f69));
       else if (repost && !this.capStale(c)) s.contracts.unshift({ ...c, id: s.nextId++ });   // 떠난 대장의 의뢰는 다시 걸지 않는다 (Q58)
@@ -1889,6 +1899,9 @@ Object.assign(Game, {
     if (!cal) return null;
     const lairs = FACTIONS[cal].lairs.filter((p) => this.owner(p) === cal);
     return lairs[0] || this.provincesOf(cal)[0] || null;
+  },
+  frontRescue(c){
+    return c.endgame?.slot<4 ? Math.min(2,c.endgame.losses||0)*.18 : 0;
   },
   postFinalFronts(cal,lair){
     const s=this.state, open=this.kingsOpen(cal), slots=open.length?open:[4];

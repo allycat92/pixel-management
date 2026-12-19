@@ -1,7 +1,7 @@
 'use strict';
 // Run from the repository root after collecting final_probe replays.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const dir='docs/reviews/refined/front_replay/';
+const dir=process.argv.includes('--rescue')?'docs/reviews/refined/front_rescue/':'docs/reviews/refined/front_replay/';
 const rows=fs.readdirSync(dir).filter(n=>n.endsWith('.json')).map(n=>JSON.parse(fs.readFileSync(dir+n)));
 const sum=a=>a.reduce((s,v)=>s+v,0);
 function median(a){
@@ -66,4 +66,48 @@ if(!process.argv.includes('--partial')){
      pending:x.attempts.length-a.length,finalDead:sum(a.map(v=>v.dead)),finalInjuries:sum(a.map(v=>v.injuries)),allDead:x.deaths,allInjuries:x.injuries};
  });
  fs.writeFileSync(dir+'results.csv',[Object.keys(out[0]),...out.map(Object.values)].map(r=>r.join(',')).join('\n')+'\n');
+}
+
+// Compare the same openings across versions. Group repeats by opponent within each run.
+if(process.argv.includes('--rescue')&&!process.argv.includes('--partial')){
+ const old=rows.map(x=>JSON.parse(fs.readFileSync('docs/reviews/refined/front_replay/'+x.id+'_'+x.mode+'.json')));
+ const report=[];
+ for(const [i,x] of rows.entries()){
+   const y=old[i];
+   assert.equal(x.start,y.start);
+   if(x.mode!=='delayed'){
+     for(const field of ['members','levels','tiers','groups','power']){
+       assert.deepEqual(x.attempts.slice(0,4).map(a=>a[field]),y.attempts.slice(0,4).map(a=>a[field]));
+     }
+   }
+ }
+ for(const [version,data] of [['before',old],['after',rows]]){
+   for(const mode of ['single','both','first','delayed','all']){
+     const sample=data.filter(x=>mode==='all'||mode===x.mode);
+     for(const target of ['beasts','demons','all']){
+       for(const slot of [0,1,2,3,4,'kings']){
+         const byFront=[];
+         for(const x of sample){
+           const groups=new Map();
+           for(const a of returned(x)){
+             if(target!=='all'&&a.target!==target)continue;
+             if(slot==='kings'?boss(a):a.slot!==slot)continue;
+             const key=a.target+a.slot;
+             if(!groups.has(key))groups.set(key,[]);
+             groups.get(key).push(a);
+           }
+           byFront.push(...groups.values());
+         }
+         if(!byFront.length)continue;
+         const runs=byFront.flat(),repeatLosses=byFront.flatMap(g=>g.slice(1)).filter(a=>!a.won);
+         report.push({version,mode,target,slot,fronts:byFront.length,firstWins:count(byFront,g=>g[0].won),
+           wins:count(runs,a=>a.won),battles:runs.length,injuries:sum(runs.map(a=>a.injuries)),
+           dead:sum(runs.map(a=>a.dead)),repeatLosses:repeatLosses.length,
+           repeatInjuries:sum(repeatLosses.map(a=>a.injuries)),repeatMembers:sum(repeatLosses.map(a=>a.members.length)),
+           maxRuns:Math.max(...byFront.map(g=>g.length))});
+       }
+     }
+   }
+ }
+ fs.writeFileSync(dir+'fronts.csv',[Object.keys(report[0]),...report.map(Object.values)].map(r=>r.join(',')).join('\n')+'\n');
 }

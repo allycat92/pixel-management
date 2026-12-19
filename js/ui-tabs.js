@@ -1624,6 +1624,7 @@
     return el('div',{class:'small raid-roles'},
       el('b',{text:p.field+' · '+p.name}),
       ...[p,...p.phases].map(({skill,hint},i)=>el('div',{text:['경계','격노 60%','폭주 25%'][i]+' · '+skill.name+' — '+hint})),
+      Game.frontRescue(c)?el('div',{text:'퇴각로 확보 · 재패배 시 일반 부상 위험 −'+Math.round(Game.frontRescue(c)*100)+'% · 회복 기간 단축'}):null,
       ...(c.endgame.slot===4?[
         el('div',{class:'warn',text:'점령지 '+p.held+'곳 · 합류 재해 '+p.joined+'개 · 체력 +'+ +(100*p.threat).toFixed(2)+'% · 공격력 +'+ +(50*p.threat).toFixed(2)+'%'}),
         el('div',{text:'참전 장군 · '+(Game.finalGenerals(c).map(u=>u.named).join(', ')||'없음')})

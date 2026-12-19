@@ -655,8 +655,12 @@ Object.assign(Game, {
     });
     const held=this.provincesOf(c.target).length, joined=this.regionalAllies().length;
     const threat=boss?held*.025+joined*.12:0;
+    // HP and attack factors by front. The last two fronts usually draw the remaining companies.
+    const [hp,power]=boss ? (c.target==='beasts'?[6.6,3.95]:[5.45,3.85])
+      : c.target==='beasts' ? [[2.25,1.88],[2.5,2],[1.72,1.48],[1.98,1.62]][i]
+      : [[2.65,2.08],[2.5,2],[1.82,1.55],[2.12,1.75]][i];
     return {tier:'final',name:KINGS[c.target][i]?.name||c.enemy,field,land:land.split(' '),width,held,joined,threat,
-      hp:(boss?(c.target==='beasts'?6.6:5.45):2.5)*(1+threat),power:(boss?(c.target==='beasts'?3.95:3.85):2)*(1+threat*.5),radius:boss?1.15:1.03,
+      hp:hp*(1+threat),power:power*(1+threat*.5),radius:boss?1.15:1.03,
       pressure:modes[i][0]==='r',...skills[0],phases:skills.slice(1)};
   },
   raidPatterns: {
