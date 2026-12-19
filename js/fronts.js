@@ -601,7 +601,9 @@ Object.assign(Game,{
     const assault=(s.day-rise)%3===0;
     const wave=1+Math.floor((s.day-rise)/3);
     const escalation=Math.min(5,wave-1);
-    const breadth=s.wardedRise===rise?3:5;
+    // Lock reinforcements and prices for the year so a midyear liberation cannot reprice paid lines.
+    const allies=this.regionalAllies().map(sc=>sc.key);
+    const breadth=(s.wardedRise===rise?3:5)+allies.length;
     const lines=[],fronts=this.warsOf(k).filter(f=>FACTION_KEYS.includes(f)).map(f=>
       this.reachable(k,f).slice().sort((a,b)=>s.provinces[a].control-s.provinces[b].control));
     // Take one province per opponent before expanding an existing front.
@@ -613,8 +615,10 @@ Object.assign(Game,{
       }
     }
     if(!lines.length)return;
-    const cost=this.directorCost(4800+900*escalation,'front');
-    s.frontSupply={key:k,rise,year:s.day,cost,lines:lines.map(({p,f})=>({p,f,paid:false}))};
+    const baseCost=this.directorCost(4800+900*escalation,'front');
+    const cost=Math.round(baseCost*(1+.15*allies.length));
+    if(allies.length)this.worldNews('재앙군 합류 · '+allies.map(f=>FACTIONS[f].short).join(', ')+' · 전선 상한 +'+allies.length+' · 보급 단가 +'+(15*allies.length)+'%');
+    s.frontSupply={key:k,rise,year:s.day,cost,baseCost,allies,lines:lines.map(({p,f})=>({p,f,paid:false}))};
     this.log('전선 보급 필요 · '+lines.length+'곳 · 겨울까지 총 '+cost*lines.length+'금','bad');
     const keep=this.sealsBook().houses[s.calamitySeal?.by];
     if(keep?.stock&&s.frontSupply.lines.length){s.frontSupply.lines[0].paid=true;keep.stock=false;this.log('비축소에서 첫 전선 보급 완료','good');}

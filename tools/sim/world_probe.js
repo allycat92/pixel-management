@@ -19,6 +19,7 @@ module.exports=function(G,seed,neglect){
  G.worldResult=function(c,won,...rest){
    const kind=c.worldJob?.kind||(c.invasion?'defense':c.sealTask?'seal':'ordinary');
    plus(counts,kind);if(won)plus(wins,kind);
+   if(c.regionalRate)plus(marks,c.regionalRate>0?'recoveryJobs':'disasterJobs');
    return resolve.call(this,c,won,...rest);
  };
  const settle=G.settleSupply;
@@ -104,6 +105,10 @@ module.exports=function(G,seed,neglect){
    if(season!==3)return;
    pay();paid=G.supplyLines().filter(l=>l.paid).length;
    if(regionalPolicy!=='standard'){
+     annual.allies=s.frontSupply?.allies||[];
+     annual.basePrice=s.frontSupply?.baseCost||annual.price;
+     annual.cap=G.greatKeepers().map(h=>G.sealsBook().houses[h].cap);
+     annual.overhead=G.guildPosts().slice(1).reduce((v,p)=>v+G.regionalOverhead(p),0);
      annual.outbreaks=G.regionalHosts().map(sc=>[sc.key,sc.idle||0,sc.step||0,G.provincesOf(sc.key).length]);
      annual.seal=G.greatKeepers().map(h=>G.sealsBook().houses[h].value);
      annual.rival=s.secondHost?G.provincesOf(s.secondHost.key).length:0;

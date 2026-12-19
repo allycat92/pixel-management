@@ -250,6 +250,10 @@ Object.assign(Game, {
         if(rivals.length)c.competition=rivals[0].name;
       }
     }
+    if(this.yearTurns&&issuer==='locals'&&!opts.noDeadline&&!c.war&&!c.story&&!c.boss&&!c.campaign&&!c.final&&!c.capStory){
+      const rate=this.regionalRate(p);
+      if(rate){c.regionalRate=rate;c.reward=Math.round(c.reward*(1+rate/100));}
+    }
     const deal=s.rivalry?.markets?.[c.type];
     if (this.yearTurns && deal?.until>=s.day && !opts.noDeadline && issuer==='locals' && this.rivalEligible(c)) {
       c.marketRate=deal.won?20:-20;

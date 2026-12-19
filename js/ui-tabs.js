@@ -747,6 +747,7 @@
     if(c.localRate)rows.push('지역 의뢰 수요 감소 · 게시 보수에 −'+c.localRate+'% 반영');
     if(c.mobilized)rows.push('선봉에 '+c.mobilized+'명 추가 동원');
     if(c.garrison)rows.push('상대 가문 군비 '+c.garrison+'단계 · 적 체력 +'+4*c.garrison+'% / 공격력 +'+2.5*c.garrison+'%');
+    if(c.regionalRate)rows.push((c.regionalRate>0?'해방 지역 +':'재해 지역 ')+c.regionalRate+'% 반영');
     if(c.tradeRate)rows.push('지역 교역과 경쟁단 '+(c.tradeRate>0?'+':'')+c.tradeRate+'% 반영');
     if(c.peaceOrder)rows.push('중재 우선 의뢰 · 보수에 120금 포함 · '+c.expires+'년까지 선점 보호');
     if(c.peaceOrder==='trade')rows.push('성공 시 교역 +2 (최대 5)');
@@ -1246,6 +1247,7 @@
       const b=s.frontSupply,unpaid=supply.filter(l=>!l.paid),total=unpaid.length*b.cost;
       const panel=board('재앙 전선 보급 · '+s.day+'년 · 미보급 '+unpaid.length+'곳',true);
       panel.append(el('p',{class:'small warn',text:'겨울까지 매년 보급해야 합니다. 미보급 전선은 전투에 이겨도 다음 봄에 붕괴합니다. 재앙군 상대 신규 의뢰 보수는 평시의 20%입니다.'}));
+      if(b.allies?.length)panel.append(el('p',{class:'small bad',text:'올해 합류 · '+b.allies.map(k=>FACTIONS[k].short).join(', ')+' · 전선 상한 +'+b.allies.length+' · 보급 단가 +'+(15*b.allies.length)+'% · 해방 효과는 내년부터 반영'}));
       if(total)panel.append(button('남은 전선 일괄 보급 '+total+'금',()=>Game.supplyFront(),s.gold<total));
       for(const l of supply)panel.append(el('div',{class:'row'},
         el('div',{class:'grow',text:PROVINCES[l.p].name+' · '+FACTIONS[l.f].name+' · 장악도 '+s.provinces[l.p].control}),
@@ -1285,6 +1287,7 @@
     };
     panel.append(note('작전을 선택하면 올해 의뢰 게시판에 등록됩니다. 같은 작전의 다른 경로는 게시를 취소하면 선택할 수 있습니다.'));
     const seals=section('seals','봉인 복구 · 지역 재해 · 두 번째 전선','일반 재해는 방치 2년부터 약탈, 5년부터 교역로 봉쇄와 대봉인 추가 손상, 8년부터 마물 범람을 일으킵니다. 해방 작전에 성공할 때마다 방치 기간이 3년 줄어듭니다. 수호 의뢰는 수호국별로 매년 한 번 진행할 수 있습니다.');
+    seals.append(note('봉쇄 첫해부터 3년마다 남은 대봉인 상한 −1. 봉쇄·범람 중 재앙군에 합류하면 재해마다 전선 상한 +1곳, 보급 단가 +15%. 직접 해방하면 상한 +1~4, 해방지와 인접 지역 일반 의뢰 보수 15년간 +20%.'));
     const offers=Game.worldOffers();
     for(const c of s.contracts.filter(c=>c.worldJob&&!offers.some(j=>Game.worldMatch(j,c.worldJob)))){
       panel.append(el('button',{class:'btn small',text:c.title+' · 조건 변경 · 게시 취소',onclick:()=>Game.cancelWorldJob(c.id)}));
@@ -2038,6 +2041,8 @@
       ['jobs','의뢰 '+jobs.length],['move','배치'],['build','시설 증축'],['office','지부 운영']
     ].map(([k,label])=>btn(label,()=>visit(k),false,k===page?'primary':'')));
     right.append(nav);
+    const regional=Game.regionalRate(p);
+    if(regional)right.append(el('div',{class:regional>0?'small good':'small bad',text:regional>0?'해방 지역 · '+Game.state.regionalRecovery[p]+'년까지 신규 일반 의뢰 보수 +20%':'재해 지역 · 신규 일반 의뢰 보수 '+regional+'%'+(p===homeProvince()?'':' · 지부 경비 연 +'+Game.regionalOverhead(p)+'금')}));
     right.append(el('div',{class:'small muted',text:'지부당 연 15금 + 다른 지부마다 18금 · 전체 연 '+goldNum(Game.branchExpense())+'금 · 현지 수주 누적 '+Game.localLoad(p)+'/8 · 매년 2 회복 · 새 일반 의뢰 최대 45% 감액'}));
     if(page==='jobs'){
       const quota=Number(p!==homeProvince())+Game.postLevel(p,'desk');
@@ -2162,7 +2167,7 @@
         s.branches[p] && branchMet && branchMet.p === p && branchMet.day === s.day && branchMet.text ? el('div', { class: 'good small branch-met', role: 'status', text: branchMet.text }) : null,
         s.branches[p] ? null
           : Game.canBranch(p) ? el('button', { class: 'btn small guard establish-post', disabled: s.gold < Game.branchCost(p) ? 'disabled' : null, onclick: () => {openBranch(p);if(Game.yearTurns&&s.branches[p])openPost(p)} },
-            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}${Game.yearTurns?' · 연간 운영비 +'+(Game.branchExpense(Game.guildPosts().length)-Game.branchExpense())+'금':''}`) : null,
+            uiIcon('branch', 14, '', '⚑'), ' 길드 지부 개설 ', icon('coin'), ` ${goldNum(Game.branchCost(p))}${Game.yearTurns?' · 연간 운영비 +'+(Game.branchExpense(Game.guildPosts().length)-Game.branchExpense()+Game.regionalOverhead(p))+'금':''}`) : null,
         boss && open ? el('div', { class: `row boss-row ${s.bossDefeated[p] ? 'done' : ''}` },
           enemyEmblem(boss.enemy, 32) || Sprites.clone(Sprites.monster(boss.enemy, 2, 0), 'mini'),
           el('div', { class: 'grow' }, el('div', { class: 'small bad', text: `지역 보스: ${boss.name}` }),
@@ -2283,7 +2288,12 @@
     box.append(note('반복 참전은 평시에도 불안을 키우고 복구 상한을 낮춥니다. 전쟁 피해 45 이상과 불안 55 이상이면 수도 인접 영지에서 봉기할 수 있습니다. 기존 패권 팽창도 봉기를 일으킵니다. 중재·구호·복구는 특별 의뢰에서 진행합니다.'));
     if(Game.hostPactActive())box.append(note('한시 동맹 · '+(s.secondHost.until-s.day)+'년간 두 번째 재앙군의 추가 공세가 첫 재앙군만 노립니다.'));
     if(s.secondHost)box.append(note('동시 침공 · '+FACTIONS[s.secondHost.key].name+' · '+s.secondHost.step+'/5 · 재앙군끼리도 교전합니다. 첫 수장 토벌 후 다음 최종 결전이 열립니다.'));
+    const keepers=FACTION_KEYS.filter(f=>Game.sealsOf(f).some(z=>z.grade==='lesser')&&!s.cornered?.[f]?.done);
+    if(keepers.length)box.append(note('일반 봉인 부담 · 18년부터 전쟁과 영지 상실로 누적 · 100에서 파괴'));
+    if(keepers.length)box.append(note(keepers.map(f=>FACTIONS[f].short+' '+(s.cornered?.[f]?.strain||0)).join(' · ')));
     for(const sc of Game.regionalHosts()){
+      const t=Game.regionalStage(sc);
+      box.append(note('재해권 보수 −'+(10*(t+1))+'% · 인접 지부 경비 연 +'+(60*(t+1))+'금'+(t>=2?' · 재앙군 합류 대상 · 상한 피해 누적 '+(sc.scars||0):'')));
       box.append(note(FACTIONS[sc.key].name+' · '+Game.provincesOf(sc.key).length+'/6곳 · 해방 '+(sc.step||0)+'/3 · '+Game.regionalStatus(sc)));
       const raided=Object.keys(sc.raids||{}).filter(p=>sc.raids[p]>=s.day-1);
       if(Game.regionalStage(sc)&&raided.length)box.append(note('습격 지역 · '+raided.map(p=>{

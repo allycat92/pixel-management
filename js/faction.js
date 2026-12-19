@@ -777,12 +777,12 @@ Object.assign(Game, {
       const rb = (s.rebellions || {})[f];
       const rebelCap = !!C.rebelCapital && !!rb && !rb.end && capLost && this.owner(CAPITALS[f]) === rb.cult;
       c.q = !dead && n <= Math.max(C.quarterMin, Math.floor(start * C.quarterShare)) ? c.q + 1 : 0;
-      // Late wars erode a great keeper's ability to maintain the seal.
+      // Ordinary seals can erode from year 18. The shared mountain gate retains its old rules.
       // The existing collapse paths stay live from the very first turn.
-      if(this.yearTurns && !['crown','church'].includes(f) && s.day>=50 && !s.calamity && !s.calamityDefeated &&
+      if(this.yearTurns && !['crown','church'].includes(f) && s.day>=(f==='clans'?50:18) && !s.calamity && !s.calamityDefeated &&
           this.sealsOf(f).some(z=>this.sealCanBreak(z,f))){
         const loss=(start-n)/start;
-        const change=loss>=.1 && this.warsOf(f).length ? Math.min(12,Math.ceil(24*loss)) : -12;
+        const change=f==='clans'?(loss>=.1&&this.warsOf(f).length?Math.min(12,Math.ceil(24*loss)):-12):this.keeperWear(f,loss);
         const before=c.strain||0;
         c.strain=clamp(before+change,0,100);
         if(before<50 && c.strain>=50 && !c.omen && this.sealOmen(f,0))c.omen=s.day;

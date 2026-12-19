@@ -113,7 +113,7 @@ Object.assign(Game,{
       const hit=Math.floor(pending/2)+(stress>1?stress-1:0)+(active?2:0)+Math.floor(x.unrest/40)+
         Math.min(3,neglect)+(s.calamity?1:0)-(quiet&&x.unrest<40?2:0);
       x.wear=(x.wear||0)+pending+stress;
-      const scar=Math.floor(x.wear/15);x.wear%=15;
+      const scar=Math.floor(x.wear/15)+hosts.filter(sc=>sc.scarYear===s.day).length;x.wear%=15;
       this.shiftSeal(h,patrol&&hit>0?Math.max(0,hit-2):hit,scar,
         stress+phase+grievances+(active?3:0)+neglect-(quiet?5:1)-(patrol?2:0));
       if(!this.sealOpen(h))continue;
@@ -135,6 +135,44 @@ Object.assign(Game,{
     return [s.scourge,...(s.moreScourges||[])].filter(Boolean);
   },
   regionalLimit(){return this.yearTurns?6:WORLD.rules.scourge.max;},
+  // Ordinary keepers lose maintenance crews during wars, even before losing land.
+  keeperWear(f,loss){
+    const wars=this.warsOf(f).filter(k=>FACTION_KEYS.includes(k)).length;
+    if(!wars)return loss>=.1?-2:-6;
+    return Math.min(16,3+2*Math.min(2,wars-1)+Math.ceil(24*Math.max(0,loss)));
+  },
+  regionalZone(sc){
+    const sites=Object.keys(sc.origin);
+    return [...new Set([...sites,...sites.flatMap(p=>ADJACENCY[p])])];
+  },
+  regionalRate(p){
+    const s=this.state;
+    if(!this.yearTurns||!p)return 0;
+    let t=0;
+    if(s.scourge)for(const sc of this.regionalHosts()){
+      if(Object.hasOwn(sc.origin,p)||ADJACENCY[p]?.some(q=>Object.hasOwn(sc.origin,q)))
+        t=Math.max(t,1+this.regionalStage(sc));
+    }
+    return t?-10*t:s.regionalRecovery?.[p]>=s.day?20:0;
+  },
+  regionalOverhead(p){
+    return Math.max(0,-this.regionalRate(p))*6;
+  },
+  regionalAllies(){
+    const s=this.state;
+    if(!this.yearTurns||!s.calamity||s.oath)return [];
+    return this.regionalHosts().filter(sc=>this.regionalStage(sc)>=2&&this.provincesOf(sc.key).length);
+  },
+  regionalRestore(sc,report){
+    const s=this.state,zone=this.regionalZone(sc);
+    const restore=Math.min(4,1+Math.floor((sc.scars||0)/2));
+    for(const h of this.greatKeepers())this.shiftSeal(h,-5,-restore,-4);
+    for(const p of zone){
+      (s.regionalRecovery??={})[p]=s.day+14;
+      this.rebuild(p,2);
+    }
+    report.notes.push('남은 대봉인 상한 +'+restore+' · 해방권 '+zone.length+'곳 복구 · '+(s.day+14)+'년까지 일반 의뢰 보수 +20%');
+  },
   regionalStage(sc){
     const n=sc.idle||0;
     return n>=8?3:n>=5?2:n>=2?1:0;
@@ -154,6 +192,13 @@ Object.assign(Game,{
       sc.idle=(sc.idle||0)+1;
       const t=this.regionalStage(sc);
       if(!t)continue;
+      if(t>=2){
+        sc.siegeYears=(sc.siegeYears||0)+1;
+        if(sc.siegeYears%3===1){
+          sc.scars=(sc.scars||0)+1;sc.scarYear=s.day;
+          this.worldNews(FACTIONS[sc.key].short+' 봉쇄 장기화 · 남은 대봉인 복구 상한 −1');
+        }
+      }
       const border=[...new Set(lands.flatMap(p=>ADJACENCY[p]))].filter(p=>FACTION_KEYS.includes(this.owner(p)));
       if(!border.length)continue;
       // Sweep neighboring districts, even when the host cannot annex more land.
@@ -204,7 +249,7 @@ Object.assign(Game,{
       const path=this.regionalRoutes[sc.key]||['전초지 조사','주민 구출','우두머리 토벌'];
       out.push({kind:'regional',token:'regional/'+sc.key,key:sc.key,step,p,target:sc.key,
         type:['explore','defense','hunt'][step],enemy:step===2?F.leader:F.monsters[step%F.monsters.length],
-        title:F.short+' · '+path[step],desc:this.regionalStatus(sc)+' · '+(step===2?'지역 해방 · 유물 장비와 광석 3 · 대봉인 안정 +5':'방치 −3년 · 재해 전력 약화 · '+(step+1)+'/3')});
+        title:F.short+' · '+path[step],desc:this.regionalStatus(sc)+' · '+(step===2?'지역 해방 · 유물 장비와 광석 3 · 안정 +5 · 상한 +1~4 · 15년간 현지 보수 +20%':'방치 −3년 · 재해 전력 약화 · '+(step+1)+'/3')});
     }
     for(const h of this.greatKeepers()){
       const x=this.sealsBook().houses[h];
@@ -247,7 +292,7 @@ Object.assign(Game,{
         this.endScourge('slain',sc);
         const it=this.makeItem('ring',5);it.name=FACTIONS[j.key].leader+'의 '+it.name;
         s.inventory.push(it);this.spoils().ore+=3;
-        for(const h of this.greatKeepers())this.shiftSeal(h,-5,0,-4);
+        this.regionalRestore(sc,report);
         report.notes.push(it.name+' 획득');this.sagaMark('watch');
       }
     }else if(j.kind==='pact'){

@@ -53,6 +53,33 @@ function outbreak(G,h){G.breakSeal(G.sealsOf(h)[0],h);return G.state.scourge;}
    assert.equal(guard[i][2],plain[i][2]);
  }
 }
+{
+ const {G,s}=start(2),sc=outbreak(G,'north');
+ const p=G.regionalZone(sc).find(q=>G.owner(q)==='north');
+ const quote=()=>G.makeContract({type:'hunt',issuer:'locals',province:p});
+ s.branches[p]=true;
+ assert.equal(G.branchExpense(),75);assert.equal(quote().regionalRate,-10);
+ const x=G.sealsBook().houses.crown;
+ const cap=x.cap;
+ for(let i=1;i<=8;i++){
+   s.day++;G.sealCycleYear();
+   assert.equal(x.cap,cap-(i>=5?1:0)-(i===8?1:0));
+ }
+ assert.equal(G.branchExpense(),255);assert.equal(quote().regionalRate,-40);
+ assert.ok(!G.makeContract({type:'hunt',issuer:'locals',province:p,noDeadline:true}).regionalRate);
+ G.breakSeal(G.sealsOf('church')[0],'church');G.invasionYear();
+ assert.equal(G.supplyLines().length,6);assert.equal(s.frontSupply.allies[0],sc.key);
+ assert.equal(s.frontSupply.cost,5520);
+ for(let i=0;i<3;i++)finish(G,G.sealOffers().find(j=>j.kind==='regional'));
+ assert.equal(s.frontSupply.cost,5520);
+ assert.equal(G.regionalAllies().length,0);assert.equal(x.cap,cap);
+ assert.equal(G.sealsBook().houses.church.value,0);
+ assert.equal(G.branchExpense(),15);assert.equal(quote().regionalRate,20);
+ assert.ok(G.save()&&G.load());assert.equal(G.regionalRate(p),20);
+ G.state.day++;G.invasionYear();assert.equal(G.state.frontSupply.cost,4800);
+ G.state.day+=13;assert.equal(G.regionalRate(p),20);
+ G.state.day++;assert.equal(G.regionalRate(p),0);
+}
 for(const h of ['north','elves','cities','jarls','khan']){
  const summary=[];
  for(const act of [false,true]){

@@ -103,13 +103,15 @@ for(const result of ['success','fail','foreign','auto','dispatch']){
  const {G,s}=start(3);
  const lands=G.provincesOf('north').filter(p=>!G.isCapital(p)).slice(0,3);
  for(const p of lands)G.setOwner(p,'crown');
- s.day=49;G.cornerDaily();assert.ok(!s.cornered.north.strain);
- for(s.day=50;s.day<=54;s.day++)G.cornerDaily();
- assert.equal(s.cornered.north.strain,35);
+ s.day=17;G.cornerDaily();assert.ok(!s.cornered.north.strain);
+ for(s.day=18;s.day<=22;s.day++)G.cornerDaily();
+ assert.equal(s.cornered.north.strain,50);
  for(const p of lands)G.setOwner(p,'north');G.cornerDaily();
- assert.equal(s.cornered.north.strain,23);
+ assert.equal(s.cornered.north.strain,53);
+ const wars=s.wars;s.wars=[];s.day++;G.cornerDaily();
+ assert.equal(s.cornered.north.strain,47);s.wars=wars;
  for(const p of lands)G.setOwner(p,'crown');
- for(s.day=56;s.day<=66;s.day++)G.cornerDaily();
+ for(s.day=25;s.day<=31;s.day++)G.cornerDaily();
  assert.equal(s.cornered.north.how,'strain');
  assert.ok(!s.calamity&&s.scourge.key==='dead');
 }

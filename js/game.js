@@ -2808,7 +2808,9 @@ const Game = {
   // 유지비는 그 정산에 실제로 낼 외부 용병단만 (COST: 그 전에 계약이 끝나는 용병단은 빼고 — paydayUpkeepTotal)
   branchExpense(n=this.yearTurns?this.guildPosts().length-1:0){
     // Annual local staff plus coordination between branch pairs.
-    return n>0?this.directorCost(n*(15+18*(n-1)),'finance'):0;
+    if(n<=0)return 0;
+    const extra=this.state.scourge?this.guildPosts().slice(1,n+1).reduce((v,p)=>v+this.regionalOverhead(p),0):0;
+    return this.directorCost(n*(15+18*(n-1)),'finance')+extra;
   },
   guildRent(year = this.state.day) {
     if (!this.yearTurns) return 0;
