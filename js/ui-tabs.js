@@ -1284,7 +1284,7 @@
       f.append(...lines.map(note));panel.append(f);return f;
     };
     panel.append(note('작전을 선택하면 올해 의뢰 게시판에 등록됩니다. 같은 작전의 다른 경로는 게시를 취소하면 선택할 수 있습니다.'));
-    const seals=section('seals','봉인 복구 · 지역 재해 · 두 번째 전선','일반 봉인은 세 단계 작전이나 주변국의 반격으로 수습할 수 있습니다. 수호 의뢰는 수호국별로 매년 한 번 진행할 수 있습니다.');
+    const seals=section('seals','봉인 복구 · 지역 재해 · 두 번째 전선','일반 재해는 방치 2년부터 약탈, 5년부터 교역로 봉쇄와 대봉인 추가 손상, 8년부터 마물 범람을 일으킵니다. 해방 작전에 성공할 때마다 방치 기간이 3년 줄어듭니다. 수호 의뢰는 수호국별로 매년 한 번 진행할 수 있습니다.');
     const offers=Game.worldOffers();
     for(const c of s.contracts.filter(c=>c.worldJob&&!offers.some(j=>Game.worldMatch(j,c.worldJob)))){
       panel.append(el('button',{class:'btn small',text:c.title+' · 조건 변경 · 게시 취소',onclick:()=>Game.cancelWorldJob(c.id)}));
@@ -2276,14 +2276,21 @@
     for(const h of Game.greatKeepers()){
       const x=b.houses[h],rb=s.rebellions?.[h],r=rb?.scale||Game.revoltScale(h);
       box.append(el('div',{class:'career-book'},el('b',{text:FACTIONS[h].name+' · '+Game.sealsOf(h)[0].name+' · 안정 '+x.value+'/'+x.cap}),
-        note('전쟁 피해 '+x.war+' · 누적 참전 '+x.interventions+'회 · 사회 불안 '+x.unrest+'/100 · '+(x.stock?'비축 완료':'비축 없음')),
+        note('전쟁 피해 '+x.war+' · 누적 참전 '+x.interventions+'회 · 사회 불안 '+x.unrest+'/100 · '+(x.stock?'비축 완료':'비축 없음')+(x.patrolUntil>=s.day?' · 수호대 '+x.patrolUntil+'년까지':x.patrolReady>s.day?' · 수호대 '+x.patrolReady+'년 재파견':' · 안정 80 이하 또는 불안 25 이상이면 수호대 파견 가능')),
         note((rb?rb.end?'반란 종결':'봉기 중':'예상 반란')+' '+r.tier+'단계 · 최대 '+r.lands+'곳 · 안정 -'+r.hit+' · 상한 -'+r.scar),
         note(h==='crown'?'침식 시 마물 번식 · 붕괴 징후부터 비룡 출몰':'침식 시 지역 황폐화 · 붕괴 징후부터 망령 출몰')));
     }
     box.append(note('반복 참전은 평시에도 불안을 키우고 복구 상한을 낮춥니다. 전쟁 피해 45 이상과 불안 55 이상이면 수도 인접 영지에서 봉기할 수 있습니다. 기존 패권 팽창도 봉기를 일으킵니다. 중재·구호·복구는 특별 의뢰에서 진행합니다.'));
     if(Game.hostPactActive())box.append(note('한시 동맹 · '+(s.secondHost.until-s.day)+'년간 두 번째 재앙군의 추가 공세가 첫 재앙군만 노립니다.'));
     if(s.secondHost)box.append(note('동시 침공 · '+FACTIONS[s.secondHost.key].name+' · '+s.secondHost.step+'/5 · 재앙군끼리도 교전합니다. 첫 수장 토벌 후 다음 최종 결전이 열립니다.'));
-    for(const sc of Game.regionalHosts())box.append(note(FACTIONS[sc.key].name+' · '+Game.provincesOf(sc.key).length+'/6곳 · 해방 '+(sc.step||0)+'/3'));
+    for(const sc of Game.regionalHosts()){
+      box.append(note(FACTIONS[sc.key].name+' · '+Game.provincesOf(sc.key).length+'/6곳 · 해방 '+(sc.step||0)+'/3 · '+Game.regionalStatus(sc)));
+      const raided=Object.keys(sc.raids||{}).filter(p=>sc.raids[p]>=s.day-1);
+      if(Game.regionalStage(sc)&&raided.length)box.append(note('습격 지역 · '+raided.map(p=>{
+        const m=Game.warMarket(p);
+        return PROVINCES[p].name+' ('+(m.detour?'우회':m.route?'교역 절반':'봉쇄')+' · 물가 +'+m.inflation+'%)';
+      }).join(', ')));
+    }
     box.append(el('button',{class:'btn small',text:'특별 의뢰 보기',onclick:()=>{foldState.add('world-book');foldState.add('world-seals');UI.setTab('contracts');}}));
     for(const line of b.history.slice(0,8))box.append(note(line));
     return box;

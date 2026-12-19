@@ -39,6 +39,10 @@ Object.assign(Game,{
       if(closed)out.route=Math.min(out.route,exposed?0:50);
       local=Math.max(local,Math.min(14,2*(years-3))+(supply<=40?5:0));
     }
+    if(s.scourge){
+      const t=this.regionalDisruption(p);
+      if(t){out.route=Math.min(out.route,t>=2?0:50);local+=5*t;}
+    }
     if(out.route<100 && this.district(p).detourUntil>=s.day){
       out.detour=true;out.route=100;
     }

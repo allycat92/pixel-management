@@ -346,7 +346,10 @@ Object.assign(Game, {
     let mod = this.state.factions[f].mod;
     if (!this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
     let v = (base + mod) * desperate;
-    if(this.yearTurns&&this.regionalHosts().some(x=>x.key===f))v*=0.48;
+    if(this.yearTurns&&this.state.scourge){
+      const sc=this.regionalHosts().find(x=>x.key===f);
+      if(sc)v*=.48+.14*this.regionalStage(sc);
+    }
     // 봉인 공명: 재앙이 깨어난 뒤 다른 수호 세력이 몰릴 때마다 지금 재앙 국력 +15% (rules.calamity.resonanceMul)
     if (this.state.resonance && this.state.calamity === f) v *= 1 + WORLD.rules.calamity.resonanceMul * this.state.resonance;
     // 봉인의 속삭임 (M6): 그 세력 ×(1 + power), 그 세력과 싸우는 공포 연합 +10%
@@ -977,7 +980,7 @@ Object.assign(Game, {
     this.scourgeWars(sc);
     this.log(`☠ 재해: ${F.name} — ${F.leader}${josa(F.leader, '이', '가')} 「${PROVINCES[seal.site].name}」에서 일어났습니다.`, 'world');
     s.pendingReports.push({ special: 'notice', enemy: F.leader, title: `재해: ${F.name}`, lines: [[null, F.rise]],
-      foot: this.yearTurns?`특별 의뢰에서 3단계 해방 작전을 마치거나 이웃 세력이 모든 영지를 되찾으면 재해가 끝납니다. 최대 6곳을 점령하며 방치하면 대봉인이 약해집니다.`:`재해는 대륙을 끝내지는 않습니다. 토벌 의뢰에서 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리거나, 이웃 세력이 모든 영지를 되찾으면 봉인이 다시 닫힙니다. 재해는 영지를 ${this.regionalLimit()}곳까지만 차지할 수 있습니다. 맞닿은 세력들이 재해와 싸웁니다.` });
+      foot: this.yearTurns?`특별 의뢰에서 3단계 해방 작전을 마치거나 이웃 세력이 모든 영지를 되찾으면 재해가 끝납니다. 최대 6곳을 점령합니다. 방치 2년부터 약탈, 5년부터 교역로 봉쇄, 8년부터 마물 범람이 이어집니다.`:`재해는 대륙을 끝내지는 않습니다. 토벌 의뢰에서 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리거나, 이웃 세력이 모든 영지를 되찾으면 봉인이 다시 닫힙니다. 재해는 영지를 ${this.regionalLimit()}곳까지만 차지할 수 있습니다. 맞닿은 세력들이 재해와 싸웁니다.` });
   },
   // 재해와 맞닿은 살아 있는 세력은 모두 재해와 싸운다 (재해가 땅을 넓히면 새 이웃도)
   scourgeWars(sc=this.state.scourge) {

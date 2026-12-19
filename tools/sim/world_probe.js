@@ -5,6 +5,9 @@ module.exports=function(G,seed,neglect){
  const policy=process.argv.find(x=>x.startsWith('--stance='))?.split('=')[1]||'mixed';
  // --stance=late: play the same first century as peace, then prioritize war.
  let stance=policy;
+ // Optional fixture: only the initial outbreak is forced. Funds and outcomes stay live.
+ const outbreak=Number(process.argv.find(x=>x.startsWith('--outbreak='))?.split('=')[1]);
+ const keeper=['north','elves','cities','jarls','khan'][(seed-1)%5];
  const mode=neglect?'none':'supply';
  const rows=[],counts={},wins={},picked={},marks={};
  let lines,paid,fall,annual,attempts,target,opening;
@@ -27,6 +30,7 @@ module.exports=function(G,seed,neglect){
    for(const l of G.supplyLines())if(!l.paid&&s.gold>=s.frontSupply.cost+Math.max(200,G.paydayTotal()*3))G.supplyFront(l.p);
  };
  const begin=year=>{
+   if(year===outbreak)G.breakSeal(G.sealsOf(keeper)[0],keeper);
    if(policy==='late')stance=year<=100?'peace':'war';
    attempts=0;fall=0;opening=s.gold;target=year;
    lines=G.supplyLines().map(l=>l.p);

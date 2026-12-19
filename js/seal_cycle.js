@@ -92,6 +92,9 @@ Object.assign(Game,{
     const s=this.state,b=this.sealsBook();
     if(b.year===s.day||s.over)return;
     b.year=s.day;
+    this.regionalYear();
+    const hosts=this.regionalHosts().filter(sc=>this.provincesOf(sc.key).length);
+    const neglect=hosts.length+(hosts.some(sc=>this.regionalStage(sc)>=2)?1:0);
     for(const h of this.greatKeepers()){
       if(!this.sealOpen(h))continue;
       const x=b.houses[h],rb=s.rebellions?.[h],active=rb&&!rb.end;
@@ -103,15 +106,16 @@ Object.assign(Game,{
       const pending=x.pending||0;x.pending=0;
       x.war+=stress;
       const phase=this.sealPhase(x.value);
-      const neglect=this.regionalHosts().length;
+      const patrol=x.patrolUntil>=s.day;
       const grievances=Math.min(4,Math.floor(((x.localWars||0)+x.interventions)/20));
       const quiet=!stress&&!pending&&!active&&!neglect&&!s.calamity;
       x.peace=quiet?x.peace+1:0;
       const hit=Math.floor(pending/2)+(stress>1?stress-1:0)+(active?2:0)+Math.floor(x.unrest/40)+
-        Math.min(2,neglect)+(s.calamity?1:0)-(quiet&&x.unrest<40?2:0);
+        Math.min(3,neglect)+(s.calamity?1:0)-(quiet&&x.unrest<40?2:0);
       x.wear=(x.wear||0)+pending+stress;
       const scar=Math.floor(x.wear/15);x.wear%=15;
-      this.shiftSeal(h,hit,scar,stress+phase+grievances+(active?3:0)+neglect-(quiet?5:1));
+      this.shiftSeal(h,patrol&&hit>0?Math.max(0,hit-2):hit,scar,
+        stress+phase+grievances+(active?3:0)+neglect-(quiet?5:1)-(patrol?2:0));
       if(!this.sealOpen(h))continue;
       if(!rb&&x.unrest>=55&&x.war>=45)this.triggerRebellion(h,'unrest');
       if(!this.sealOpen(h))continue;
@@ -131,6 +135,55 @@ Object.assign(Game,{
     return [s.scourge,...(s.moreScourges||[])].filter(Boolean);
   },
   regionalLimit(){return this.yearTurns?6:WORLD.rules.scourge.max;},
+  regionalStage(sc){
+    const n=sc.idle||0;
+    return n>=8?3:n>=5?2:n>=2?1:0;
+  },
+  regionalStatus(sc){
+    const t=this.regionalStage(sc),next=[2,5,8][t];
+    return ['발생','약탈','봉쇄','범람'][t]+' · 방치 '+(sc.idle||0)+'년'+
+      (next?' · '+(next-(sc.idle||0))+'년 뒤 '+['약탈','봉쇄','범람'][t]:' · 매년 국경 공세');
+  },
+  regionalYear(){
+    const s=this.state;
+    for(const sc of this.regionalHosts()){
+      const lands=this.provincesOf(sc.key);
+      if(!lands.length)continue;
+      const before=this.regionalStage(sc);
+      if(s.day<=sc.day||sc.progress===s.day||sc.progress===s.day-1)continue;
+      sc.idle=(sc.idle||0)+1;
+      const t=this.regionalStage(sc);
+      if(!t)continue;
+      const border=[...new Set(lands.flatMap(p=>ADJACENCY[p]))].filter(p=>FACTION_KEYS.includes(this.owner(p)));
+      if(!border.length)continue;
+      // Sweep neighboring districts, even when the host cannot annex more land.
+      const hit=[];
+      for(let i=0;i<Math.min(t,border.length);i++){
+        const p=border[(sc.idle+i)%border.length];
+        const districts=s.ledger.chronicle.districts,a=districts[p]??=this.district(p);
+        if(a.damage<5)a.damage++;
+        a.trade=Math.max(0,a.trade-t);
+        a.refugees=Math.min(8,a.refugees+t);
+        a.peace=0;
+        this.updateLand(p,1);
+        (sc.raids??={})[p]=s.day;
+        hit.push(PROVINCES[p].name);
+        if(i===0&&t>=2){
+          if(t===3)this.spawnPack(p,FACTIONS[sc.key].monsters[0],5);
+          this.changeControl(p,-(t===3?15:7),this.isCapital(p)?null:sc.key);
+        }
+      }
+      if(before!==t)this.worldNews(FACTIONS[sc.key].short+' · '+this.regionalStatus(sc)+' · '+hit.join(', ')+' 일대 피해');
+    }
+  },
+  regionalDisruption(p){
+    const s=this.state;
+    let level=0;
+    for(const sc of this.regionalHosts()){
+      if(sc.raids?.[p]>=s.day-1)level=Math.max(level,this.regionalStage(sc));
+    }
+    return level;
+  },
   regionalRoutes:{
     dead:['묘지기 구조','시체 수레 차단','얼음 왕관 봉인'],
     deep:['조류 측량','방파제 방어','가라앉은 왕 토벌'],
@@ -151,7 +204,7 @@ Object.assign(Game,{
       const path=this.regionalRoutes[sc.key]||['전초지 조사','주민 구출','우두머리 토벌'];
       out.push({kind:'regional',token:'regional/'+sc.key,key:sc.key,step,p,target:sc.key,
         type:['explore','defense','hunt'][step],enemy:step===2?F.leader:F.monsters[step%F.monsters.length],
-        title:F.short+' · '+path[step],desc:step===2?'지역 해방 · 유물 장비와 광석 3 · 대봉인 안정 +5':'재해 전력 약화 · '+(step+1)+'/3'});
+        title:F.short+' · '+path[step],desc:this.regionalStatus(sc)+' · '+(step===2?'지역 해방 · 유물 장비와 광석 3 · 대봉인 안정 +5':'방치 −3년 · 재해 전력 약화 · '+(step+1)+'/3')});
     }
     for(const h of this.greatKeepers()){
       const x=this.sealsBook().houses[h];
@@ -163,6 +216,13 @@ Object.assign(Game,{
         if(route==='stock'?(x.stock||x.value>60):route==='ward'?x.value>=x.cap:x.unrest<8)continue;
         out.push({kind:'ward',token:'ward/'+h,key:h,route,p,type,title:FACTIONS[h].short+' · '+title,desc:desc+' · 연 1회'});
       }
+    }
+    for(const h of this.greatKeepers()){
+      const x=this.sealsBook().houses[h],p=this.provincesOf(h)[0];
+      if(!p||s.oath||!this.sealOpen(h)||x.aid===s.day||x.patrolReady>s.day||(x.value>80&&x.unrest<25))continue;
+      out.push({kind:'ward',token:'ward/'+h,key:h,route:'patrol',p,type:'defense',
+        title:FACTIONS[h].short+' · 봉인 수호대 파견',
+        desc:'3년간 매년 안정도 손실 최대 2 경감 · 불안 −2 · 상한과 봉기 즉시 피해 제외 · 올해 수호 의뢰 소모 · 성공 후 5년마다 가능'});
     }
     const z=s.secondHost;
     if(z&&!s.oath){
@@ -182,6 +242,7 @@ Object.assign(Game,{
       if(!sc||j.step!==(sc.step||0))return;
       if(!won){this.updateLand(j.p,1);return;}
       sc.step=j.step+1;s.factions[j.key].mod-=8;
+      sc.idle=Math.max(0,(sc.idle||0)-3);sc.progress=s.day;
       if(sc.step===3){
         this.endScourge('slain',sc);
         const it=this.makeItem('ring',5);it.name=FACTIONS[j.key].leader+'의 '+it.name;
@@ -197,6 +258,7 @@ Object.assign(Game,{
       const x=this.sealsBook().houses[j.key];
       x.aid=s.day;
       if(!won||!this.sealOpen(j.key))return;
+      if(j.route==='patrol'){x.patrolUntil=s.day+3;x.patrolReady=s.day+5;}
       if(j.route==='stock')x.stock=true;
       if(j.route==='ward')this.shiftSeal(j.key,-8);
       if(j.route==='truce')this.shiftSeal(j.key,-3,0,-8);
