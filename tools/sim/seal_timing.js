@@ -1,12 +1,14 @@
 'use strict';
 // Autonomous world turns only. No guild income, battles or player interventions.
 const vm=require('node:vm'),{makeScript,mulberry}=require('./bot.js'),script=makeScript(['battle.js']);
-function start(seed){
+function start(seed,origin){
  const saves=new Map();
  const ctx=vm.createContext({console,Math:Object.assign(Object.create(Math),{random:mulberry(seed)}),localStorage:{getItem:k=>saves.get(k)||null,setItem:(k,v)=>saves.set(k,v),removeItem:k=>saves.delete(k)}});
  script.runInContext(ctx);
  const G=ctx.Game;
- G.yearTurns=true;G.newGame('battle');G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
+ G.yearTurns=true;G.newGame('battle');
+ if(origin&&!G.beginDirector(origin,'에린'))throw Error('director');
+ G.chooseStarter(ctx.STARTER_CAPTAINS[0]);
  return {G,s:G.state,ctx};
 }
 module.exports=start;

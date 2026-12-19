@@ -1,12 +1,15 @@
 'use strict';
-// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect]  // --fixed continues after ten full years
+// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect] [--director=mixed|founder]  // --fixed continues after ten full years
 const {Worker,isMainThread,workerData}=require('node:worker_threads');
 if(isMainThread){
+ const policy=process.argv.find(x=>x.startsWith('--director='))?.split('=')[1];
+ const options={policy,years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
  for(let i=0;i<+(process.argv[2]||4);i++)
-  new Worker(__filename,{workerData:{seed:i+Number(process.argv[4]||1),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')}});
+  new Worker(__filename,{workerData:{...options,seed:i+Number(process.argv[4]||1)}});
 }else run(workerData);
-function run({seed,years,fixed,neglect}){
- const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed);
+function run({seed,years,fixed,neglect,policy}){
+ if(policy&&!['mixed','founder'].includes(policy))throw Error('Unknown director policy');
+ const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed,policy?'officer':null);
  assert.equal(s.gold,450);assert.equal(s.accounts.opening,450);
  // No browser persistence or rendering. Game randomness, bills and combat remain live.
  G.save=()=>true;G.emit=()=>{};
@@ -27,6 +30,16 @@ function run({seed,years,fixed,neglect}){
  for(let year=1;year<=years&&!s.over;year++){
   const opening=s.gold;
   reports();
+  // Wait for a retiree instead of vacating a field command.
+  if(policy==='mixed'&&s.day-G.director().since>=20){
+   const internal=G.director().generation%2===0;
+   const options=G.directorCandidates().filter(c=>internal?c.route==='은퇴자':c.id==='family');
+   const pick=options.sort((a,b)=>b.level-a.level||b.quests-a.quests)[0];
+   if(pick){
+    assert.ok(G.nameDirectorHeir(pick.id));
+    assert.ok(G.handoverDirector(pick.id));
+   }
+  }
   if(s.ledger.era.crisis)G.relief();
   if(s.ledger.era.petition)G.signCharter('charter');
   if(year>=5&&s.gold>reserve()+1300){const p=G.estateSites()[0];if(p)G.buildEstate(p,'post');}
@@ -64,6 +77,12 @@ function run({seed,years,fixed,neglect}){
    }
   }
   coach.recruit();if(s.gold>reserve()+1200||year<5)coach.equip();
+  let order='';
+  if(policy&&s.gold>=reserve()+700){
+   const p=G.supplyLines().find(l=>l.paid&&s.provinces[l.p].control<=80)?.p;
+   const key=p?'reinforce':s.mercs.filter(m=>m.morale<45).length>=3?'award':'train';
+   if(G.directorOrder(key,p))order=key;
+  }
   for(let season=0;season<4&&!s.over;season++){
    if(own().length>=2||s.gold>1800)coach.season(season);else coach.recruit();
    if(!season&&s.levy&&s.gold>reserve()+500)for(const r of s.levy.rows)if(s.gold>reserve()+500)G.persuadeHouse(r.name);
@@ -97,7 +116,9 @@ function run({seed,years,fixed,neglect}){
   active=n===20&&!G.backPayTotal()?active+1:0;
   streak=manned===20&&!G.backPayTotal()?streak+1:0;best=Math.max(best,streak);
   const done=!!s.over||year===years||(!fixed&&best>=10);
-  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
+  const d=G.director();
+  const director=d?{policy,gen:d.generation,route:d.route||'창립',skills:d.skills,traits:d.traits,order,orderCost:a.director||0}:{};
+  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,...director,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
 }

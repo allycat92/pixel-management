@@ -17,7 +17,11 @@ function game(origin='merchant'){
 }
 for(const key of ['merchant','officer','scholar','noble','veteran','pioneer']){
  const {G}=game(key);
- assert.equal(G.directorSkill(G.directorOrigins[key][1]),30);
+ const skill=G.directorOrigins[key][1];
+ assert.equal(G.directorSkill(skill),30);
+ const fields=G.directorSkills[skill];
+ assert.equal(fields.length,3);
+ assert.ok(fields.every(v=>typeof v==='string'&&v.trim()));
 }
 {
  const {G,s}=game();
