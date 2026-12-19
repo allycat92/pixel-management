@@ -8,6 +8,9 @@ module.exports=function(G,seed,neglect){
  // Optional fixture: only the initial outbreak is forced. Funds and outcomes stay live.
  const outbreak=Number(process.argv.find(x=>x.startsWith('--outbreak='))?.split('=')[1]);
  const keeper=['north','elves','cities','jarls','khan'][(seed-1)%5];
+ // --regional=ignore skips liberation only. Both groups still pay for invasion fronts.
+ const regionalPolicy=process.argv.find(x=>x.startsWith('--regional='))?.split('=')[1]||'standard';
+ assert.ok(['active','ignore','standard'].includes(regionalPolicy));
  const mode=neglect?'none':'supply';
  const rows=[],counts={},wins={},picked={},marks={};
  let lines,paid,fall,annual,attempts,target,opening;
@@ -60,7 +63,7 @@ module.exports=function(G,seed,neglect){
  function seasonal(n){
    pay();
    if(!n)story();
-   if(!n&&G.regionalHosts().length)post('regional');
+   if(regionalPolicy!=='ignore'&&(!n||regionalPolicy==='active')&&G.regionalHosts().length)post('regional');
    if(!n&&s.secondHost)post('second');
    if(!n&&stance==='peace'){
      for(const w of [...s.wars])if(w.front&&!G.truceReason(w)&&G.brokerTruce(w.front.id))plus(marks,'truce');
@@ -78,7 +81,9 @@ module.exports=function(G,seed,neglect){
  function post(kind){
    const list=G.worldOffers().filter(x=>x.kind===kind&&!G.worldBusy(x.token));
    if(!list.length||s.contracts.some(c=>c.worldJob?.kind===kind)||s.missions.some(m=>m.contract.worldJob?.kind===kind))return;
-   const j=list[(seed+s.day)%list.length];
+   const j=kind==='regional'&&regionalPolicy==='active'
+     ?list.sort((a,b)=>{const age=k=>G.regionalHosts().find(sc=>sc.key===k)?.idle||0;return age(b.key)-age(a.key)||b.step-a.step;})[0]
+     :list[(seed+s.day)%list.length];
    if(G.postWorldJob(j))plus(picked,kind);
  }
  function act(t,ms,max){
@@ -88,15 +93,21 @@ module.exports=function(G,seed,neglect){
      const repair=s.contracts.find(c=>c.sealTask&&!c.sealTask.crisis);
      if(repair&&G.dispatch(repair.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){attempts++;return true;}
    }
-   const choices=s.contracts.filter(c=>c.worldJob&&G.canDeployFrom(t,c)&&c.size<=ms.length&&
+   const choices=s.contracts.filter(c=>c.worldJob&&(regionalPolicy!=='ignore'||c.worldJob.kind!=='regional')&&G.canDeployFrom(t,c)&&c.size<=ms.length&&
      (urgent.includes(c.worldJob.kind)||c.level<=max+1)&&s.gold>=G.expeditionCost(c)+Math.max(200,G.paydayTotal()*3));
-   choices.sort((a,b)=>Number(urgent.includes(b.worldJob.kind))-Number(urgent.includes(a.worldJob.kind)));
+   const priority=c=>regionalPolicy==='active'&&c.worldJob.kind==='regional'?2:Number(urgent.includes(c.worldJob.kind));
+   choices.sort((a,b)=>priority(b)-priority(a));
    for(const c of choices)if(G.dispatch(c.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){attempts++;return true;}
    return false;
  }
  function beforeAdvance(season){
    if(season!==3)return;
    pay();paid=G.supplyLines().filter(l=>l.paid).length;
+   if(regionalPolicy!=='standard'){
+     annual.outbreaks=G.regionalHosts().map(sc=>[sc.key,sc.idle||0,sc.step||0,G.provincesOf(sc.key).length]);
+     annual.seal=G.greatKeepers().map(h=>G.sealsBook().houses[h].value);
+     annual.rival=s.secondHost?G.provincesOf(s.secondHost.key).length:0;
+   }
    annual.slots=s.invasion?.lines.reduce((n,x)=>n+x.slots,0)||0;
    annual.sent=s.invasion?.lines.reduce((n,x)=>n+x.sent,0)||0;
  }
@@ -111,7 +122,7 @@ module.exports=function(G,seed,neglect){
  }
  function end(){
    const b=G.worldBook(),q=G.saga();
-   console.log(JSON.stringify({seed,mode,stance:policy,cycle:s.sealCycle,rebels:s.rebellions,regional:s.scourgeLog,rows,counts,wins,picked,marks,end:s.over||'',day:s.day,cash:s.gold,
+   console.log(JSON.stringify({seed,mode,stance:policy,regionalPolicy,cycle:s.sealCycle,rebels:s.rebellions,regional:s.scourgeLog,rows,counts,wins,picked,marks,end:s.over||'',day:s.day,cash:s.gold,
      calamities:s.calamityLog||[],seals:s.seals||{},threshold:G.darknessAt(),laws:q.laws.length,
      completed:s.mercs.concat(s.alumni||[]).reduce((v,m)=>v+(m.journey?.endings?.length||0),0),
      letters:(s.alumni||[]).filter(a=>a.afterLife?.done).length,sites:Object.values(b.trails).filter(t=>t.step===3).length,
