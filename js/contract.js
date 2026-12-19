@@ -1404,10 +1404,8 @@ Object.assign(Game, {
     if(c.ruin?.chain) this.finishRuin(c,won,report);
     if (this.yearTurns) {
       if(won){
-        if(own.length>=2||c.war)this.directorLearn('command',1,own.length>=2?'veteran':null);
-        if(c.invasion)this.directorLearn('supply',1,'shield');
-        else if(c.raidSize||c.campaign||mission.expedition)this.directorLearn('supply');
-        if(c.type==='envoy'||(c.war&&!c.invasion))this.directorLearn('speech');
+        if(own.length>=2)this.directorFeat('veteran');
+        if(c.invasion)this.directorFeat('shield');
         this.chapterReward(mission,c,allMembers,report);
       }
       this.resolveGuildEncounter(mission,won,report);

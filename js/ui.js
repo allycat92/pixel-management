@@ -2369,7 +2369,7 @@ const UI = (() => {
       el('option',{value:k,text:label+' · '+Game.directorSkills[focus][0]+' 30'})));
     const node=el('div',{class:'card director-office'},el('b',{text:'단장 · 나의 출신'}),
       el('div',{class:'row-inline'},name,origin),
-      el('div',{class:'small muted',text:'30세로 취임합니다. 주특기 외 능력은 5에서 시작하며 활동에 따라 성장합니다.'}));
+      el('div',{class:'small muted',text:'30세 F등급으로 취임합니다. 출신에 따라 등급별 능력이 정해지며 매년 경력 1년을 쌓습니다. 50세부터 노화가 시작됩니다.'}));
     return {node,apply:()=>Game.beginDirector(origin.value,name.value)};
   }
   function openStarterChoice() {

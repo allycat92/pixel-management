@@ -376,6 +376,7 @@
     const body=el('div',{class:'director-office'});
     panel.append(body);
     const skillText=stats=>Object.entries(stats).map(([k,v])=>Game.directorSkills[k][0]+' '+v).join(' · ');
+    const nextGrade=Game.directorGrades.find(g=>g.years>d.years);
     const face=d.look.cap||d.heroKey?UI.h.artPortrait(Art.idOf.merc({cap:d.look.cap,hero:d.heroKey}),d.look):UI.h.portrait(d.look,3);
     const effects={
       command:'다부대 명령 수용 +'+Game.directorBoost('command',5)+'%p',
@@ -389,9 +390,15 @@
       el('div',{class:'grow'},el('b',{text:d.name+' · '+(s.day-d.born)+'세'}),
         note((d.route||'창립')+' · '+Game.directorOrigins[d.origin][0]+' · '+d.since+'년 취임'),
         note('개인 특성 '+d.traits.length+'/3 · '+(d.traits.map(k=>Game.directorTraits[k][0]).join(' · ')||'경력에 따라 획득')))),
-      note('능력당 한 해 최대 4점 · 현재 효과 (특성 별도)'),
-      el('div',{class:'director-grid'},Object.entries(Game.directorSkills).map(([k,[label,how,effect]])=>
-        el('div',{},el('b',{text:label+' '+d.skills[k]}),el('progress',{max:100,value:d.skills[k]}),note(effects[k]),note('성장 · '+how+' / 최대 · '+effect)))),
+      el('b',{text:d.grade+'등급 · 인정 경력 '+d.years+'년 · '+(nextGrade?(nextGrade.years-d.years)+'년 후 '+nextGrade.name+'등급':'최고 등급')}),
+      note('50세부터 노화 · 현재 −'+d.wear+'% (최대 50%) · 등급과 전승 경력은 유지됩니다.'),
+      el('div',{class:'director-grid'},Game.directorPaths[d.origin].map(k=>{
+        const [label,effect]=Game.directorSkills[k];
+        return el('div',{},el('b',{text:label+' '+d.skills[k]}),el('progress',{max:100,value:d.skills[k]}),note(effects[k]),note('최대 · '+effect));
+      })),
+      el('details',{},el('summary',{text:'등급별 기본 능력 · 노화 적용 전'}),
+        Game.directorGrades.map(g=>el('p',{class:g.name===d.grade?'small good':'small',
+          text:g.name+' · '+g.years+'년부터 · '+skillText(Game.directorProfile(d.origin,g.years,30).skills)}))),
       el('details',{},el('summary',{text:'특성 획득 기록과 조건'}),
         Object.entries(Game.directorTraits).map(([k,[title,condition,effect]])=>
           el('p',{class:d.traits.includes(k)?'small good':'small',text:title+' · '+(d.traits.includes(k)?'보유':condition+' (현재 '+(d.counts[k]||0)+')')+' · '+effect}))));
@@ -407,8 +414,9 @@
     }
     const years=Math.max(0,d.since+10-s.day);
     const succession=el('details',{},el('summary',{text:'후계자 · '+(years?years+'년 후 승계 가능':'승계 가능')}),
-      note('재임 10년부터 직접 승계할 수 있습니다. 가문 후보는 60세가 되면 다음 세대로 바뀝니다. 35~69세 은퇴자와 은퇴 가능한 대장이 후보입니다.'),
-      note('선대 능력의 20%는 역대 최고치만큼 보존됩니다. 가문은 35%와 주특기 10점, 내부는 10%와 개인 경력을 더합니다. 특성은 새로 얻습니다.'));
+      note('재임 10년 후부터 직접 승계합니다. 현역 대장은 18세부터 교육하고 35세부터 은퇴 후 승계합니다. 내부 후보는 69세까지, 가문 후보는 60세에 교체됩니다.'),
+      note('지정하면 매년 결산 때 무료로 1년씩 교육합니다. 출격 중인 후보는 그해 교육을 쉽니다. 3년부터 교육 유형이 적용되고 최대 6년까지 취임 경력에 더합니다.'),
+      note('첫 수업 후 교육 유형이 고정됩니다. 다른 후보를 지정해도 각자 배운 기간은 남습니다. 전승은 역대 최고 경력의 20%, 가문은 선대 35%, 내부는 선대 10%와 개인 경력을 더합니다. 경력 계산은 최대 28년 기준입니다.'));
     body.append(succession);
     const candidates=Game.directorCandidates();
     const chosen=candidates.find(x=>x.id===d.heir);
@@ -420,19 +428,42 @@
       preview.replaceChildren();
       if(!c)return;
       const current=d.heir===c.id;
-      preview.append(note(Game.directorOrigins[c.origin][0]+(c.level?' · Lv.'+c.level+' · 출격 '+c.quests+'회':'')+(c.specialty?' · '+TRAITS[c.specialty].name:'')),
+      const course=d.lessons[c.id],track=course?.origin||c.origin;
+      const program=el('select',{'aria-label':'후계자 교육 유형',disabled:c.trained>0||c.away},
+        Object.entries(Game.directorOrigins).map(([key,[label,skill]])=>el('option',{value:key,selected:key===track,text:label+' · '+Game.directorSkills[skill][0]})));
+      const assign=btn(current?(c.trained===6?'수료':c.away?'교육 일시 중지':'교육 중'):'후계자 지정',()=>Game.nameDirectorHeir(c.id,program.value),current||c.away);
+      program.addEventListener('change',()=>{
+        assign.disabled=current&&program.value===track;
+        assign.textContent=assign.disabled?'교육 중':current?'교육 변경':'후계자 지정';
+      });
+      preview.append(note('교육 '+c.trained+'/6년'+(c.away?' · 출격 중':c.trained===6?' · 수료':'')+
+        (c.level?' · Lv.'+c.level+' · 출격 '+c.quests+'회':'')+(c.specialty?' · '+TRAITS[c.specialty].name:'')),
+        el('div',{class:'row-inline'},program,assign),
+        note('현재 기준 · '+Game.directorOrigins[c.origin][0]+' '+c.grade+'등급 · 노화 −'+c.wear+'%'),
+        note('전승 '+c.institution+'년 + 개인 '+c.personal+'년 + 교육 '+c.trained+'년'),
         note('취임 예상 · '+skillText(c.skills)));
+      if(c.trained<6){
+        const finish=el('div',{class:'small muted'});
+        const graduation=()=>{
+          const origin=program.value||track,age=c.age+6-c.trained;
+          const projected=Game.directorProfile(origin,c.institution+c.personal+6,age);
+          finish.textContent=age>69?'수료 전에 내부 승계 가능 연령을 넘깁니다.':
+            '현 경력 기준 수료 시 · '+Game.directorOrigins[origin][0]+' '+projected.grade+'등급 · '+age+'세 · '+skillText(projected.skills);
+        };
+        program.addEventListener('change',graduation);
+        graduation();preview.append(finish);
+      }
       if(c.route==='은퇴자')preview.append(note('단장 취임과 함께 기존 은퇴 직책을 내려놓습니다.'));
       if(c.route==='현역 대장')preview.append(el('p',{class:'small warn',text:(c.company||'예비 명단')+'에서 은퇴하며 장비는 창고로 돌아옵니다.'}));
-      preview.append(btn(current?'지정됨':'후계자 지정',()=>Game.nameDirectorHeir(c.id),current),
-        btn('승계 확정',()=>UI.confirmBox(c.name+'에게 단장직을 넘깁니다. '+(c.route==='현역 대장'?'현역 대장직에서 은퇴합니다. ':'')+'진행할까요?',()=>Game.handoverDirector(c.id)),!current||!!years));
+      if(c.block)preview.append(note(c.block));
+      preview.append(btn('승계 확정',()=>UI.confirmBox(c.name+'에게 단장직을 넘깁니다. '+(c.route==='현역 대장'?'현역 대장직에서 은퇴합니다. ':'')+'진행할까요?',()=>Game.handoverDirector(c.id)),!current||!!years||!!c.block||c.age<20));
     }
     select.addEventListener('change',show);
     succession.append(note('지정 후보 · '+(chosen?.name||(d.heir?'현재 승계 불가':'미지정'))),select,preview);
     show();
     body.append(el('details',{},el('summary',{text:'역대 단장과 경력'}),
-      note('전승 능력 · '+(skillText(d.legacy)||'첫 세대')),
-      d.history.map(h=>note(h.since+'~'+h.end+'년 · '+h.name+' · '+skillText(h.skills))),
+      note('누적 전승 경력 · '+d.institution+'년'),
+      d.history.map(h=>note(h.since+'~'+h.end+'년 · '+h.name+(h.grade?' · '+h.grade+'등급':'')+' · '+skillText(h.skills))),
       s.ledger.entries.filter(e=>e.kind==='단장').slice(0,10).map(e=>note(e.year+'년 · '+e.text))));
   }
 

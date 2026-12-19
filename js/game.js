@@ -360,6 +360,7 @@ const Game = {
       for (const c of st.contracts) if (c.operation?.stage === 'assault') {
         c.level = this.fortAssaultRating(c.operation.base) ?? c.level;
       }
+      if(st.ledger?.director)this.refreshDirector(st.ledger.director);
       this.openRivalYear();
     }
     if (this.yearTurns && (!Number.isInteger(st.season) || st.season < 0 || st.season > 3)) st.season = 0;
@@ -1905,7 +1906,9 @@ const Game = {
   serviceWear(m) {
     if (!(this.yearTurns ? this.canAge(m) : this.isOrdinaryUnit(m))) return 0;
     if (!this.yearTurns) return Math.min(25, Math.max(0, (m.quests || 0) - 30));
-    const age = this.ageOf(m);
+    return this.ageWear(this.ageOf(m));
+  },
+  ageWear(age) {
     return Math.min(50, Math.max(0, age - 49) + Math.max(0, age - 54));
   },
 
@@ -2087,7 +2090,7 @@ const Game = {
       this.personalStory(m);
       if (this.isCaptain(m) || m.hero) this.rememberGuild('인물',m.name+' 입단 · '+this.className(m));
     }
-    if(this.director())this.directorLearn('eye',1,this.fieldPotential(m)>=90?'talent':null);
+    if(this.director()&&this.fieldPotential(m)>=90)this.directorFeat('talent');
     if (this.state.accounts) this.state.accounts.joined++;
     if (this.yearTurns && this.canAge(m)) {
       const s = this.state;
@@ -2143,8 +2146,7 @@ const Game = {
       this.markHeirlooms(m,end);
       this.rememberGuild('인물',this.className(m)+' '+m.name+' '+end+' · 출격 '+m.quests+'회');
     }
-    if(end==='은퇴')this.directorLearn('trust',2);
-    else if(end==='전사')this.directorLearn('trust',0,'iron');
+    if(end==='전사')this.directorFeat('iron');
     s.alumni.push({ memberId:m.id, look:m.look, heroKey:m.hero, directorTraits:this.traitsOf(m), ...(m.journey ? {journey:m.journey} : {}), ...this.leaveLegacy(m), name: m.name, legacy: m.legacy || m.cap || m.hcls, job: this.className(m), level: m.level, quests: m.quests,
       age: this.ageOf(m), day: s.day, end, cls: m.cls, duty: end === '은퇴' ? this.retiredDuty(m) : null, career: this.careerOf(m).slice() });
   },
