@@ -636,6 +636,7 @@
     return `${verb} ${name} ${fall}`;
   }
   function effectPreview(c) {
+    if(c.worldJob)return null;
     if(c.invasion||c.sealTask)return el('div',{class:'small warn',text:c.invasion?'다음 봄 귀환 · 직속 대장 필수 · 방위 성공 수에 따라 장악도 변화':'단계별 연 1회 · 성공 시 다음 단계 해금'});
     if(c.feudId)return el('div',{class:'chips'},el('span',{class:'chip warn',
       text:'승리 시 '+c.house+' 관할 · 패배 시 상대 귀족 관할 · 왕국 평판 유지'}));
@@ -939,6 +940,7 @@
         el('div', { class: 'quest-icon' }, visual),
         el('div', { class: 'card-title' },
           el('div', { class: 'name', text: cardTitle(c) }),
+          c.worldJob?el('div',{class:'small',text:c.worldJob.desc}):null,
           el('div', { class: 'sub' }, el('span', { class: `qtype q-${c.type}`, text: t.name }), ' ',
             el('span', { class: 'stars', text: `난이도 ★${c.level}` }),   // Q67: 「난이도」를 title 이 아닌 본문으로
             c.level >= Game.boldStar() && Game.boldWanted() ? el('span', { class: 'chip small bold-star', title: `길드 기준 ★${Game.boldStar()} 이상 — 도박꾼 계열 대장 과제에 셉니다`, text: '기준 ★ 이상' }) : null,
@@ -1206,12 +1208,12 @@
       const lands=Game.provincesOf('crown').filter(p=>Game.crownHouse(p)===name);
       const r=s.levy?.rows.find(x=>x.name===name);
       const busy=Game.houseBusy(name);
-      const status=!lands.length?'영지 상실':busy?'영지전 이탈':!r?'평시':r.joined?r.reason:'거부 · '+r.reason;
+      const status=!lands.length?'영지 상실':Game.houseFree(name)?'독립 · 왕실 징집 제외':busy?'영지전 이탈':!r?'평시':r.joined?r.reason:'거부 · '+r.reason;
       court.append(el('div',{class:'row'},el('div',{class:'grow'},
         el('b',{},name+' · '+Game.peerage[name].trait+' · 평판 '+Game.houseFavor(name)),
         note(lands.length+'곳 · '+status+' · 병력 '+Game.arms(name).troops+'/5 · 요새 '+Game.arms(name).fort+'/5 · 군자금 '+Game.arms(name).fund+'금'),
         note(posts.filter(b=>b!==name&&Game.houseBond(name,b)).map(b=>b+' '+signed(Game.houseBond(name,b))).join(' / '))),
-        !busy&&lands.length&&r&&!r.joined?button('참전 지원 180금',()=>Game.persuadeHouse(name),s.gold<180):null));
+        !Game.houseFree(name)&&!busy&&lands.length&&r&&!r.joined?button('참전 지원 180금',()=>Game.persuadeHouse(name),s.gold<180):null));
     }
     court.append(note('병력은 영지전 공세, 요새는 수비와 영토 방어에 적용됩니다. 가문은 영지 수입과 경쟁 가문의 군비를 보고 매년 투자합니다.'));
     const fee=Game.peaceCost();
@@ -1266,6 +1268,59 @@
       root.append(panel);
     }
   }
+  function worldOffice(root,s){
+    const b=Game.worldBook(),d=b.dynasty,w=d.war,a=b.crisis,r=b.standing;
+    const panel=ledgerFold('world-book','대륙 소식과 특별 의뢰'+(w?' · 왕위 계승전':'')+(a?' · '+FACTIONS[a.key].name:'')+' · 군락 '+Object.keys(b.packs).length);
+    root.append(panel);
+    const note=text=>el('div',{class:'small muted',text});
+    const section=(key,label,...lines)=>{
+      const f=ledgerFold('world-'+key,label);
+      f.append(...lines.map(note));panel.append(f);return f;
+    };
+    panel.append(note('작전을 선택하면 올해 의뢰 게시판에 등록됩니다. 같은 작전의 다른 경로는 게시를 취소하면 선택할 수 있습니다.'));
+    const offers=Game.worldOffers();
+    for(const c of s.contracts.filter(c=>c.worldJob&&!offers.some(j=>Game.worldMatch(j,c.worldJob)))){
+      panel.append(el('button',{class:'btn small',text:c.title+' · 조건 변경 · 게시 취소',onclick:()=>Game.cancelWorldJob(c.id)}));
+    }
+    panel.append(note('편지를 완수한 은퇴자와 협정 중인 현지 경쟁단이 도우면 각각 체력 +3%입니다.'));
+    const court=section('court','왕위와 귀족 가문 · '+(w?'계승전 진행 중':d.ruler||'왕실'),
+      w?w.loyal+'의 '+w.heir+' 대 '+w.rebel+'의 '+w.claimant+' · '+w.end+'년 결산 전까지':
+        Game.crownValid()?d.next+'년 이후 차기 계승전 예정':'왕도 상실 또는 외부 위협으로 계승전 중지',
+      '지지도가 가장 높은 진영이 승리합니다. 3승 시 즉시 결산하며 동점이면 적통, 찬탈, 독립 순으로 우선합니다.');
+    if(w)for(const [i,path] of Game.throneRoutes.entries())court.append(note(path[0]+' '+w.votes[i]+'표'+(w.side===i?' · 지원 중 '+w.step+'/3':'')));
+    for(const h of Object.keys(Game.peerage))court.append(note(h+' · '+Game.peerage[h].trait+' · 영지 '+Game.courtLands(h).length+' · 우호 '+Game.houseFavor(h)+(d.free.includes(h)?' · 독립'+(d.protected?.[h]>=s.day?' · 경비 '+d.protected[h]+'년까지':''):'')+(d.house===h?' · 집권':'')));
+    for(const x of d.line.slice(-6).reverse())court.append(note(x.year+'년 '+x.title+' · '+x.king+' · '+x.house));
+    const rep=section('standing','업계 평판 · 신의 '+r.honor+' / 악명 '+r.dread+' / 탐사 '+r.craft,
+      '호위·구출·방어는 신의, 습격·파괴 공작은 악명, 조사·유적·공격대는 탐사 명성을 높입니다.',
+      '각 평판 4 / 10 / 18부터 단계별 의뢰가 열립니다. 악명이 신의보다 10 넘게 높으면 신의 의뢰가 중지됩니다.');
+    Game.reputationJobs.forEach(([key,label],i)=>rep.append(note(label+' · '+Game.fameNames[key]+' · '+(b.done['rep/'+i]||0)+'/3')));
+    const trail=section('trail','미개척지 원정 · 발견 '+Object.keys(b.trails).length+'/8',
+      '산길 또는 유적 서약을 마친 단원은 원정 공격 +5%. 공개된 지역에서 출발합니다. 일반 조사와 달리 여러 계절 동안 부대가 복귀하지 않습니다.',
+      '거점은 매년 교역 복구, 약초·광석·탐사 명성 +1 또는 위험 -1 효과를 냅니다. 출발지 위험이 4 이상이면 중단됩니다.');
+    for(const [k,t] of Object.entries(b.trails)){
+      const site=Game.wilderness[k];
+      trail.append(el('details',{class:'career-book'},el('summary',{text:site[0]+' · '+t.step+'/3 · '+site[5]+(t.step===3?Game.localDanger(t.p)>=4?' 중단':' 운영':' 탐사 중')}),t.log.map(note)));
+    }
+    const pack=section('pack','몬스터 분포와 추적','개체 수 7부터 군락이 형성되고 10부터 인접 지역으로 이동합니다. 발자국을 조사하면 공격 +6%를 받고 작은 무리의 둥지도 공격할 수 있습니다.');
+    for(const [p,x] of Object.entries(b.packs))pack.append(note(PROVINCES[p].name+' · '+x.name+' '+x.count+'마리 · 위험 '+Game.localDanger(p)+(x.tracked?' · 추적 완료':'')));
+    const crisis=section('crisis','재앙 저지 작전'+(a?' · '+Game.calamityStories[a.key][0]:''),
+      a?Game.calamityStories[a.key][1]+' · '+a.step+'/5 · 압력 '+a.pressure+' (재앙전 공격 -'+a.pressure+'%)':'봉인이 깨지면 침공 세력에 맞는 작전이 개방됩니다.');
+    if(a)crisis.append(note(Game.crisisTactics[a.key]));
+    if(a)crisis.append(note((a.route==='strike'?'선제 공격 · 공격 +5%':a.route==='rescue'?'구조 · 체력 +7%':'세 번째 작전에서 선제 공격 또는 구조 선택')+' · 전선 보급과 최종 결전 별도'));
+    for(const j of offers){
+      const dest=({court,union:court,protector:court,rep,trail,pack,crisis})[j.kind];
+      const posted=s.contracts.find(c=>c.worldJob?.token===j.token);
+      const busy=Game.worldBusy(j.token);
+      if(busy&&posted&&!Game.worldMatch(j,posted.worldJob))continue;
+      const fee=j.fee?Game.expeditionCost({worldJob:j,province:j.p}):0;
+      dest.append(el('div',{class:'career-book'},el('strong',{text:j.title}),
+        note(PROVINCES[j.p].name+(j.duration?' · '+j.duration+'계절':'')+(fee?' · '+fee+'금':'')+' · '+j.desc),
+        el('button',{class:'btn small',text:posted?'게시 취소':busy?'출격 중':'의뢰 게시',disabled:busy&&!posted,
+          onclick:()=>posted?Game.cancelWorldJob(posted.id):Game.postWorldJob(j)})));
+    }
+    section('news','대륙 연대기',...b.news);
+  }
+
   T.contracts = (root) => {
     const s = Game.state;
     if (trialFilter && (!Game.capTrialOn() || !Game.capTrialKeys().includes(trialFilter))) trialFilter = null;
@@ -1275,6 +1330,7 @@
       el('h2', { text: '의뢰' }),
       el('span', { class: 'muted small', text: '전쟁은 높은 보수, 괴물·치안은 즉시 귀환과 명성 획득에 유리합니다.' }),
       Game.sponsorOpen() ? el('button', { class: 'btn small', 'data-fkey': 'sponsor', onclick: () => openSponsor() }, '작전 후원') : null));
+    if(Game.yearTurns&&s.ledger&&Game.battleMode())worldOffice(root,s);
     const standings=el('div');
     rivalStandings(standings);
     let match;
@@ -2485,6 +2541,7 @@
             el('div', { class: 'name' }, F.name, F.hegemon ? el('span', { class: 'chip hegemon-chip', text: '패권국' }) : null),
             el('div', { class: 'small muted', text: `국력 ${Game.strength(f)} · 영토 ${provs.length}곳` }))),
         el('p', { class: 'small muted desc', text: F.desc }),
+        f==='crown'&&s.ledger?.worldBook?.dynasty.ruler?el('div',{class:'small',text:'국왕 '+s.ledger.worldBook.dynasty.ruler+' · '+s.ledger.worldBook.dynasty.house}):null,
         doctrineBox(f),
         el('details',{class:'ledger-fold'},
           el('summary',{text:'장군 명부 · '+generals.length+'명'}),

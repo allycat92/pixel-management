@@ -363,7 +363,7 @@ Object.assign(Game,{
         .sort((a,b)=>b.ms.length-a.ms.length||this.leader(b.t).level-this.leader(a.t).level);
       const jobs=s.contracts.filter(c=>c.post===p&&c.expires>=s.day&&this.instantContract(c)&&
         !c.story&&!c.order&&!c.restoration&&!c.scourge&&!c.raidSize&&!c.sponsored&&
-        !c.frontId&&!c.sealTask&&!c.invasion&&!c.feudId&&!c.operation&&!c.ruin&&!c.rival&&
+        !c.worldJob&&!c.frontId&&!c.sealTask&&!c.invasion&&!c.feudId&&!c.operation&&!c.ruin&&!c.rival&&
         c.issuer==='locals' && !this.expeditionCost(c)).sort((a,b)=>b.reward-a.reward);
       for(const {t,ms} of crew){
         const level=ms.reduce((n,m)=>n+m.level,0)/ms.length;
@@ -459,8 +459,8 @@ Object.assign(Game,{
       if(!lands.length)continue;
       const threatened=lands.some(p=>ADJACENCY[p].some(q=>this.atWar('crown',this.owner(q))));
       const need=name==='남부 백작령'&&!threatened?15:0;
-      const score=h.loyal+this.houseFavor(name)+(threatened?15:0)+(s.calamity?25:0)-need;
-      rows.push({name,score,reason:score>=55?'응소':need?'향토 수비 우선':'왕실과 불화',joined:score>=55});
+      const score=this.houseFree(name)?0:h.loyal+this.houseFavor(name)+(threatened?15:0)+(s.calamity?25:0)-need;
+      rows.push({name,score,reason:this.houseFree(name)?'독립 영지':score>=55?'응소':need?'향토 수비 우선':'왕실과 불화',joined:score>=55});
     }
     s.levy={rows,crisis:s.calamity,until:s.day+4};
     this.log('왕국 징집령 · '+rows.filter(r=>r.joined).length+'/'+rows.length+'가문 응소','world');
@@ -471,7 +471,7 @@ Object.assign(Game,{
   },
   persuadeHouse(name){
     const s=this.state,r=s.levy?.rows.find(x=>x.name===name);
-    if(!r||r.joined||s.over||s.gold<180||this.houseBusy(name)||s.levy.until<=s.day)return false;
+    if(!r||r.joined||this.houseFree(name)||s.over||s.gold<180||this.houseBusy(name)||s.levy.until<=s.day)return false;
     s.gold-=180;
     const h=s.court??={favor:{},bonds:{}};
     h.favor[name]=clamp(this.houseFavor(name)+8,-100,100);
@@ -484,7 +484,7 @@ Object.assign(Game,{
     if(!s.levy)return this.feudLevy();
     return this.provincesOf('crown').filter(p=>{
       const name=this.crownHouse(p);
-      return this.houseBusy(name)||s.levy.rows.some(r=>r.name===name&&!r.joined);
+      return this.houseFree(name)||this.houseBusy(name)||s.levy.rows.some(r=>r.name===name&&!r.joined);
     }).length;
   },
 });

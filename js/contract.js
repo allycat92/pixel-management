@@ -103,6 +103,8 @@ Object.assign(Game, {
   travelDays(p) { return Math.max(1, rand(1, 2) + Math.max(0, (HOPS[p] ?? 2) - 1) - (this.state.branches[p] ? 1 : 0) - this.lmTravel(p)); },
 
   monsterEnemy(type, p, level) {
+    const pack=this.yearTurns&&this.state.ledger?.worldBook?.packs[p];
+    if(type==='hunt'&&pack?.count>=7)return pack.name;
     if (type === 'magic') return MAGIC_ENEMIES[clamp(Math.floor((level - 1) / 2.5), 0, MAGIC_ENEMIES.length - 1)];
     if (type === 'explore' && Math.random() < 0.12) return '미믹';
     return pick(TERRAIN[PROVINCES[p].terrain].enemies);
@@ -396,7 +398,7 @@ Object.assign(Game, {
     if (s.staff) max += this.staffFx('informant', 'slots');   // (P2) 정보상: 일반 의뢰 자리 +1/+2/+3 (s.staff 판만, 보수 곱은 그대로)
     s.contracts = s.contracts.filter((c) => c.expires >= s.day && !this.deadTarget(c) && !(c.lmFeather && this.lmStale(c)) && !this.capStale(c) && (!c.cultQuest || this.cultQuestEligible(c))); // 떠난 대장의 영입 의뢰도 (Q58). 상대나 의뢰주가 사라진 의뢰도 내린다 (옛 저장). 세계 2: 봉인이 바뀐 봉인 강화 (M7)
     let guard = 0;
-    const normal = () => s.contracts.filter((c) => !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
+    const normal = () => s.contracts.filter((c) => !c.worldJob && !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.boss && !c.campaign && !c.sponsored && c.tbHero == null && !c.tbRecruit && !c.cultQuest).length;   // 후원 작전·봉인의 속삭임(세계 2)의 영웅 토벌·「속삭임 끊기」는 게시판 칸을 차지하지 않는다
     while (normal() < max && guard++ < 12) {
       if (!force && Math.random() < 0.45) break;
       s.contracts.push(this.latePay(this.makeRandomContract()));
@@ -418,7 +420,7 @@ Object.assign(Game, {
     if (s.day > N.until) return;
     const nearOut = s.contracts.filter((c) => c.nearHome).length + s.missions.filter((mi) => mi.contract.nearHome).length;
     if (nearOut >= N.max) return;
-    const pool = s.contracts.filter((c) => !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
+    const pool = s.contracts.filter((c) => !c.worldJob && !c.sagaJob && !c.invasion && !c.sealTask && !c.peaceOrder && !c.post && !c.raidSize && !c.ruin && !c.story && !c.capStory && !c.boss && !c.campaign && !c.final && !c.sponsored && !c.relief && !c.lm && !c.scourge && !c.cultQuest
       && c.tbHero == null && !c.tbRecruit);
     const cos = this.ownCompanies().filter((co) => this.members(co).length);
     if (!pool.length || !cos.length) return;
@@ -863,7 +865,7 @@ Object.assign(Game, {
     board.offer = c ? { id: c.id, team, bonus: Math.ceil(c.reward * pct / 100) } : null;
   },
   rivalEligible(c) {
-    return !c.sagaJob && !c.peaceOrder && this.localEventContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
+    return !c.worldJob && !c.sagaJob && !c.peaceOrder && this.localEventContract(c) && !c.follow && !c.operation && !c.relief && !c.nearHome && !c.lm && !c.capPity;
   },
   rivalOffer(c) {
     const b = this.state.rivalry;
@@ -1040,20 +1042,21 @@ Object.assign(Game, {
   instantContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
-    return this.monsterBoardCard(c);
+    return !c.worldJob?.duration && this.monsterBoardCard(c);
   },
 
   // 시간 변경과 무관하게 기존 지역 사건과 경쟁단 선점 대상은 유지한다.
   localEventContract(c) {
     if (!this.yearTurns) return false;
     if (c.operation) return c.operation.stage === 'recon';
-    return !c.sealTask && !c.ruin && ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
+    return !c.worldJob && !c.sealTask && !c.ruin && ['hunt', 'explore', 'magic'].includes(c.type) && c.cat === 'monster' && !c.war &&
       !c.campaign && !c.boss && !c.final && !c.scourge && !c.story && !c.capStory && !c.cultQuest &&
       c.tbHero == null && !c.tbRecruit && !c.sponsored && !c.lmFeather;
   },
 
   yearDuration(c, days) {
     if (!this.yearTurns) return days;
+    if(c.worldJob?.duration)return c.worldJob.duration;
     if(c.invasion)return 4-this.seasonIndex();
     if (this.instantContract(c)) return 0;
     if (c.operation) return 1;
@@ -1091,6 +1094,7 @@ Object.assign(Game, {
   },
   baseExpeditionCost(c) {
     if(!this.yearTurns || !this.battleMode()) return 0;
+    if(c.worldJob?.fee)return c.worldJob.fee;
     if(c.raidSize) return ({ancient:180,calamity:300})[c.raidTier] || 0;
     const site=this.armyProfile(c);
     if(!site) return 0;
@@ -1109,6 +1113,9 @@ Object.assign(Game, {
     // 열어 둔 파견 창의 의뢰가 그새 내려갔으면 (봉인이 바뀐 봉인 강화 등, M7) 알린다
     if (!c && units.length) return this.toast('이 의뢰는 이미 게시판에서 내려가 맡을 수 없습니다.');
     if (!c || !units.length || this.storyHeroMissing(c, units)) return;
+    if(c.worldJob&&(c.expires<s.day||!this.worldOffers().some(j=>this.worldMatch(j,c.worldJob)))){
+      s.contracts=s.contracts.filter(x=>x!==c);this.toast('상황이 바뀌어 작전이 취소됐습니다.');return this.emit();
+    }
     if(c.invasion && (s.day!==c.invasion.year||this.defenseLine(c)?.sent!==c.invasion.slot))
       return this.toast('이미 마감된 방위 구역입니다.');
     if(c.sealTask){
@@ -1166,6 +1173,7 @@ Object.assign(Game, {
     if (own.some((o) => o.c.missionId || !o.ms.length) || ext.some((e) => e.missionId)) return;
     if (own.some((o) => o.ms.length > SQUAD_MAX || o.ms.some((m) => m.companyId !== o.c.id))) return;
     if (allMembers.some((m) => m.status !== 'idle')) return;
+    if(c.worldJob&&!own.some(o=>o.ms.length))return this.toast('직속 단원이 필요합니다.');
     if(c.invasion && (!own.length||!own[0].ms.includes(this.leader(own[0].c))))return this.toast('직속 대장과 부대가 필요합니다.');
     if (c.kings && ext.length) return this.toast('최종 결전에는 직속 용병단만 보낼 수 있습니다.');   // 사천왕 결전 (시안 §4.1)
     const refused = ext.find((e) => this.extRefusal(e, c));
@@ -1579,6 +1587,7 @@ Object.assign(Game, {
       this.serviceResult(c,won,report,fought);
       this.chapterHomecoming(c,won,survivors,dead,report);
       this.finishStories(c,won,survivors,dead,report);
+      this.worldResult(c,won,survivors,dead,report);
       this.sagaReturn({...c,contestGuild:report.contestGuild,reunionGuild:mission.spec?.groups?.find(g=>g.rivalGuild)?.rivalGuild},won,survivors,dead,report);
     }
     for (let i = 0; i < survivors.length; i++) {
@@ -1736,6 +1745,7 @@ Object.assign(Game, {
       return;
     }
     const won = outcome === 'great' || outcome === 'success';
+    if(c.worldJob)return;
     if(c.sealTask)return this.sealResult(c.sealTask,won,report);
     if(c.invasion){
       const line=this.defenseLine(c);

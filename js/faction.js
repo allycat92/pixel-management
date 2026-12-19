@@ -340,7 +340,9 @@ Object.assign(Game, {
     const n = this.provincesOf(f).length;
     const desperate = n <= this.lastStandAt(f) && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
     // 명소 (M7): 쥔 명소의 국력·수입 (rules.strength 「+ 랜드마크 strength」, 재앙이 쥐어도 받는다 — 답 31)
-    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight + this.lmPower(f);
+    const free=f==='crown'&&this.yearTurns&&this.state.ledger?.worldBook?.dynasty.free.length?
+      this.provincesOf(f).filter(p=>this.houseFree(this.crownHouse(p))).length:0;
+    const base = FACTIONS[f].strength * 0.5 + (n-free) * T.provinceWeight + this.lmPower(f);
     let mod = this.state.factions[f].mod;
     if (!this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
     let v = (base + mod) * desperate;
@@ -445,7 +447,7 @@ Object.assign(Game, {
     }
     if(s.day<3 || s.day<(s.feudLast?.end||0)+3 || s.calamity || s.over || this.totalWarFoe('crown') ||
        this.owner(CAPITALS.crown)!=='crown' || this.provincesOf('crown').length<=this.startProvinces('crown')/2)return;
-    const lands=this.provincesOf('crown').filter(p=>this.crownHouse(p)!=='왕실 직할령');
+    const lands=this.provincesOf('crown').filter(p=>this.crownHouse(p)!=='왕실 직할령'&&!this.houseFree(this.crownHouse(p)));
     const edges=[];
     for(const from of lands)for(const p of ADJACENCY[from]){
       const a=this.crownHouse(from),b=this.crownHouse(p);
@@ -649,6 +651,7 @@ Object.assign(Game, {
     const tw = s.totalWar;
     if (tw && !tw.end && !tw.paused) { tw.paused = s.day; this.totalWarNews('pause', tw); }
     this.openHeavenGate();
+    if(this.yearTurns&&s.ledger&&this.battleMode())this.crisisYear();
   },
   // 암흑시대 문턱: 재앙이 이만큼 지방을 차지하면 어둠 엔딩 (rules.darkness.at 45)
   darknessAt() { return WORLD.rules.darkness.at; },
@@ -672,8 +675,9 @@ Object.assign(Game, {
     s.wars = s.wars.filter((w) => !w.calamity);
     s.calamity = null;
     s.calamityDefeated = key;
+    if(s.ledger?.worldBook)delete s.ledger.worldBook.crisis;
     delete s.invasion;
-    s.contracts=s.contracts.filter(c=>!c.invasion&&!c.sealTask);
+    s.contracts=s.contracts.filter(c=>!c.invasion&&!c.sealTask&&c.worldJob?.kind!=='crisis');
     if (s.calamityLair) delete s.calamityLair;
     // 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
     // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)

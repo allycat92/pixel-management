@@ -375,7 +375,7 @@ Object.assign(Game, {
     this.officeYear();
     this.rivalDiplomacy();
     this.districtYear();
-    this.alumniYear();this.rivalSagaYear();
+    this.alumniYear();this.rivalSagaYear();this.worldYear();
     const now = this.guildWorldSnapshot();
     l.world = now;
     for (const f of before.factions) if (!now.factions.includes(f)) this.rememberGuild('전역',FACTIONS[f].name+' 멸망');
