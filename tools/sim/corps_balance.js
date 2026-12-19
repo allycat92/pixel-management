@@ -1,5 +1,5 @@
 'use strict';
-// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect] [--director=mixed|founder|family|retired|active] [--educate] [--cover] [--early]  // --fixed continues after ten full years
+// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect] [--world] [--director=mixed|founder|family|retired|active] [--educate] [--cover] [--early]  // --fixed continues after ten full years
 const {Worker,isMainThread,workerData}=require('node:worker_threads');
 if(isMainThread){
  const policy=process.argv.find(x=>x.startsWith('--director='))?.split('=')[1];
@@ -7,17 +7,18 @@ if(isMainThread){
  if(cover&&policy!=='active')throw Error('--cover requires --director=active');
  const early=process.argv.includes('--early');
  if(early&&(!cover||!process.argv.includes('--educate')))throw Error('--early requires --cover and --educate');
- const options={policy,early,cover,educate:process.argv.includes('--educate'),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
+ const options={world:process.argv.includes('--world'),policy,early,cover,educate:process.argv.includes('--educate'),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
  for(let i=0;i<+(process.argv[2]||4);i++)
   new Worker(__filename,{workerData:{...options,seed:i+Number(process.argv[4]||1)}});
 }else run(workerData);
-function run({seed,years,fixed,neglect,policy,educate,cover,early}){
+function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
  if(policy&&!['mixed','founder','family','retired','active'].includes(policy))throw Error('Unknown director policy');
  const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed,policy?'officer':null);
  assert.equal(s.gold,450);assert.equal(s.accounts.opening,450);
  // No browser persistence or rendering. Game randomness, bills and combat remain live.
  G.save=()=>true;G.emit=()=>{};
  const coach=require('./development.js')(G,ctx,true);
+ const probe=world?require('./world_probe')(G,seed,neglect):null;
  let defenses=0,works=0,active=0,streak=0,peak=0,first=0,full=0,best=0,jobs=0;
  function reports(){
   while(s.pendingReports.length){
@@ -36,6 +37,7 @@ function run({seed,years,fixed,neglect,policy,educate,cover,early}){
  const vacancies=new Map();
  for(let year=1;year<=years&&!s.over;year++){
   const opening=s.gold;
+  probe?.begin(year);
   reports();
   let succession=null,delayed=false;
   const recovered=[];
@@ -109,7 +111,7 @@ function run({seed,years,fixed,neglect,policy,educate,cover,early}){
   if(old&&s.gold>reserve()+800)G.retire(old.id);
   coach.recruit();
   // Prioritize front supply each spring while keeping three payrolls in reserve.
-  if(!neglect)for(const l of G.supplyLines())if(!l.paid&&s.gold>=s.frontSupply.cost+reserve())G.supplyFront(l.p);
+  if(!probe&&!neglect)for(const l of G.supplyLines())if(!l.paid&&s.gold>=s.frontSupply.cost+reserve())G.supplyFront(l.p);
   for(const t of own()){
    if(own().length>=20||own().some(c=>!G.leader(c)||G.members(c).length<4))break;
    const a=G.aideOf(t),more=G.maxCompanies()<=own().length;
@@ -159,6 +161,7 @@ function run({seed,years,fixed,neglect,policy,educate,cover,early}){
     }
    }
    if(!season&&s.levy&&s.gold>reserve()+500)for(const r of s.levy.rows)if(s.gold>reserve()+500)G.persuadeHouse(r.name);
+   probe?.seasonal(season);
    if(season===0&&s.calamitySeal&&s.calamity)G.postSeal(s.calamitySeal.by);
    for(const t of own()){
     if(t.missionId||s.over)continue;
@@ -174,14 +177,17 @@ function run({seed,years,fixed,neglect,policy,educate,cover,early}){
       reports();continue;
      }
     }
-    const targets=s.contracts.filter(c=>G.canDeployFrom(t,c)&&!c.operation&&!c.raidSize&&!c.feudId&&!c.ruin&&!c.final&&!c.scourge&&!c.boss&&!c.sealTask&&!c.invasion&&c.size<=ms.length&&c.level<=max&& !G.armySize(c))
+    if(probe?.act(t,ms,max)){reports();continue;}
+    const targets=s.contracts.filter(c=>!c.worldJob&&G.canDeployFrom(t,c)&&!c.operation&&!c.raidSize&&!c.feudId&&!c.ruin&&!c.final&&!c.scourge&&!c.boss&&!c.sealTask&&!c.invasion&&c.size<=ms.length&&c.level<=max&& !G.armySize(c))
       .sort((a,b)=>year<10||s.gold<1000?Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level:b.reward-a.reward);
     for(const c of targets)if(G.dispatch(c.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){reports();break;}
    }
+   probe?.beforeAdvance(season);
    G.advanceTurn();reports();
   }
   const a=s.annualReports[0];if(a?.year!==year){assert.ok(s.over);break;}
   assert.equal(a.opening,opening);assert.equal(a.closing,s.gold);assert.equal(a.closing,a.opening+a.reward-a.payroll+a.other);
+  probe?.finish(a);
   const n=own().length,manned=own().filter(t=>G.leader(t)&&G.members(t).length===5).length;
   peak=Math.max(peak,manned);
   if(n===20&&!first)first=year;
@@ -191,7 +197,8 @@ function run({seed,years,fixed,neglect,policy,educate,cover,early}){
   const done=!!s.over||year===years||(!fixed&&best>=10);
   const d=G.director();
   const director=d?{policy,early,cover,delayed,succession,recovered,open:[...vacancies.values()],gen:d.generation,grade:d.grade,age:s.day-d.born,wear:d.wear,credit:d.credit,education:d.lessons[d.heir]?.years||0,route:d.route||'창립',skills:d.skills,traits:d.traits,order,orderCost:a.director||0}:{};
-  if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,...director,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
+  if(!probe&&(fixed||done||year%10===0||year===first||year===full))console.log(JSON.stringify({seed,year,...director,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
+ probe?.end();
 }
