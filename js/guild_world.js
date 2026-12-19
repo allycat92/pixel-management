@@ -301,7 +301,7 @@ Object.assign(Game,{
     if(a.route==='rescue')u.st.hp=Math.round(u.st.hp*1.07);
   },
   worldOffers(){
-    return [...this.throneOffers(),...this.reputationOffers(),...this.trailOffers(),...this.packOffers(),...this.crisisOffers()];
+    return [...this.sealOffers(),...this.throneOffers(),...this.reputationOffers(),...this.trailOffers(),...this.packOffers(),...this.crisisOffers()];
   },
   worldMatch(x,y){
     return x.kind===y.kind&&x.token===y.token&&x.key===y.key&&x.step===y.step&&x.route===y.route&&x.p===y.p;
@@ -330,7 +330,8 @@ Object.assign(Game,{
       c.danger=5;c.garrison=1+Math.floor(j.step/4);
     }
     if(j.kind==='trail'&&j.step===2)c.garrison=2;
-    if(j.kind==='crisis')c.garrison=j.step+1;
+    if(j.kind==='crisis'||j.kind==='second')c.garrison=j.step+1;
+    if(j.kind==='regional'){c.sealBounty=true;c.reward=Math.round(c.reward*(j.step===2?2:1));}
     if(j.kind==='crisis'){
       c.reward=Math.round(c.reward*.5);
       j.desc+=' · '+this.crisisTactics[j.key];
@@ -359,6 +360,8 @@ Object.assign(Game,{
     if(j&&j.kind==='crisis'&&a?.rise!==s.calamityDay)return;
     const fame=(k,n)=>this.noteFame(k,n,report);
     if(a?.key==='dead'&&s.calamity===a.key&&a.step<5&&dead.length)a.pressure=Math.min(6,a.pressure+dead.length);
+    this.sealBattle(c,dead,won);
+    if(j&&['regional','ward','second','pact'].includes(j.kind))return this.sealJobResult(j,won,report);
     if(!j){
       if(won){
         if(c.type==='escort'||c.type==='rescue'||c.type==='defense'||c.invasion||c.sealTask)fame('honor',2);

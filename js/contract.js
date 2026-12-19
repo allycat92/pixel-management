@@ -1705,7 +1705,7 @@ Object.assign(Game, {
     }
     // 세계 2 재해 토벌: 이기면 봉인이 다시 닫힌다 (js/faction.js endScourge). 지면 다시 걸린다 (그 재해가 아직 깨어 있으면)
     if (c.scourge) {
-      if (won && s.scourge && s.scourge.key === c.scourge) this.endScourge('slain');
+      if(won&&this.regionalHosts().some(x=>x.key===c.scourge))this.endScourge('slain',this.regionalHosts().find(x=>x.key===c.scourge));
       else if (!won && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
     }
     // 세계 2 봉인의 속삭임 (M6, js/faction.js): 영웅 토벌·영웅이 지휘한 의뢰를 이기면 그 영웅을 꺾었다 (갈래는 보고서에서). 지면 다음 날 다시 올라온다.

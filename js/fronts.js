@@ -134,6 +134,7 @@ Object.assign(Game,{
     const {fee}=this.mediationTerms(w);
     this.endWar(w.a,w.b,'용병단의 중재로');
     s.gold+=fee;
+    for(const h of this.greatKeepers())this.shiftSeal(h,-3,0,-8,'강화 중재');
     const orders=this.peaceOrders(w);
     const treaties=s.ledger.treaties??={};
     treaties[relKey(w.a,w.b)]={a:w.a,b:w.b,until:s.day+3};
@@ -491,7 +492,8 @@ Object.assign(Game,{
 
 Object.assign(Game,{
   sealPlan(f){
-    const s=this.state,c=s.cornered?.[f],z=this.sealsOf(f).find(z=>z.grade==='great');
+    const s=this.state,c=s.cornered?.[f],z=this.sealsOf(f).find(z=>z.grade==='great'||this.yearTurns&&z.holds===s.calamity);
+    if(f==='clans'&&s.calamitySeal?.by!==f)return null;
     if(!this.yearTurns||!z||s.over||s.oath||s.calamityDefeated&&!s.calamity)return null;
     const crisis=s.calamity&&s.calamitySeal?.by===f;
     if(!crisis&&(!c||s.calamity||c.done||(!c.strain&&!c.omen&&!c.q&&!s.sealWorks?.[f+'/ward']?.step)||!this.sealCanBreak(z,f)))return null;
@@ -518,7 +520,8 @@ Object.assign(Game,{
     if(!won)return report.notes.push('봉인 작업 실패 · 다음 해 재시도');
     if(!q.crisis){
       const c=s.cornered[q.f];
-      c.strain=Math.max(0,(c.strain||0)-[8,12,30][q.step]);
+      if(this.greatKeepers().includes(q.f))this.shiftSeal(q.f,-[8,12,30][q.step],0,-5);
+      else c.strain=Math.max(0,(c.strain||0)-[8,12,30][q.step]);
       if(q.step===2)c.q=0;
       report.notes.push('봉인 부담 '+c.strain+'/100');
     }
@@ -609,6 +612,8 @@ Object.assign(Game,{
     const cost=this.directorCost(4800+900*escalation,'front');
     s.frontSupply={key:k,rise,year:s.day,cost,lines:lines.map(({p,f})=>({p,f,paid:false}))};
     this.log('전선 보급 필요 · '+lines.length+'곳 · 겨울까지 총 '+cost*lines.length+'금','bad');
+    const keep=this.sealsBook().houses[s.calamitySeal?.by];
+    if(keep?.stock&&s.frontSupply.lines.length){s.frontSupply.lines[0].paid=true;keep.stock=false;this.log('비축소에서 첫 전선 보급 완료','good');}
     if(!assault)return;
     s.invasion={key:k,rise,year:s.day,wave,escalation,lines};
     s.pendingReports.push({special:'notice',title:'재앙의 동시 침공',enemy:FACTIONS[k].leader,

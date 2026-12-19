@@ -9,7 +9,7 @@ if(isMainThread){
  if(early&&(!cover||!process.argv.includes('--educate')))throw Error('--early requires --cover and --educate');
  const options={world:process.argv.includes('--world'),policy,early,cover,educate:process.argv.includes('--educate'),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
  for(let i=0;i<+(process.argv[2]||4);i++)
-  new Worker(__filename,{workerData:{...options,seed:i+Number(process.argv[4]||1)}});
+  new Worker(__filename,{argv:process.argv.slice(2),workerData:{...options,seed:i+Number(process.argv[4]||1)}});
 }else run(workerData);
 function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
  if(policy&&!['mixed','founder','family','retired','active'].includes(policy))throw Error('Unknown director policy');
@@ -178,8 +178,8 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
      }
     }
     if(probe?.act(t,ms,max)){reports();continue;}
-    const targets=s.contracts.filter(c=>!c.worldJob&&G.canDeployFrom(t,c)&&!c.operation&&!c.raidSize&&!c.feudId&&!c.ruin&&!c.final&&!c.scourge&&!c.boss&&!c.sealTask&&!c.invasion&&c.size<=ms.length&&c.level<=max&& !G.armySize(c))
-      .sort((a,b)=>year<10||s.gold<1000?Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level:b.reward-a.reward);
+    const targets=s.contracts.filter(c=>(probe?.stance!=='peace'||!c.war)&&!c.worldJob&&G.canDeployFrom(t,c)&&!c.operation&&!c.raidSize&&!c.feudId&&!c.ruin&&!c.final&&!c.scourge&&!c.boss&&!c.sealTask&&!c.invasion&&c.size<=ms.length&&c.level<=max&& !G.armySize(c))
+      .sort((a,b)=>probe?.stance==='war'&&!!a.war!==!!b.war?Number(!!b.war)-Number(!!a.war):year<10||s.gold<1000?Number(G.instantContract(b))-Number(G.instantContract(a))||a.level-b.level:b.reward-a.reward);
     for(const c of targets)if(G.dispatch(c.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){reports();break;}
    }
    probe?.beforeAdvance(season);

@@ -39,7 +39,7 @@ const start=require('./seal_timing.js'), assert=require('node:assert/strict');
  assert.equal(G.state.mercs.length,100);
  assert.ok(G.ownCompanies().every(t=>G.leader(t)&&G.aideOf(t)&&G.availableMembers(t).length===5));
  const world=G.state;
- G.breakSeal(G.sealsOf('north')[0],'north');
+ G.breakSeal(G.sealsOf('church')[0],'church');
  world.day+=6;G.invasionYear();
  assert.equal(world.invasion.lines.length,5);
  const teams=G.ownCompanies();
@@ -111,7 +111,7 @@ for(const result of ['success','fail','foreign','auto','dispatch']){
  for(const p of lands)G.setOwner(p,'crown');
  for(s.day=56;s.day<=66;s.day++)G.cornerDaily();
  assert.equal(s.cornered.north.how,'strain');
- assert.ok(s.calamity);
+ assert.ok(!s.calamity&&s.scourge.key==='dead');
 }
 console.log('20 companies, fief orders, save/load, returns, borders and seal stress passed');
 {
@@ -135,33 +135,33 @@ console.log('20 companies, fief orders, save/load, returns, borders and seal str
 }
 {
  const {G,s}=start(8);
- s.day=65;s.cornered={north:{strain:80,q:2,omen:60}};
+ s.day=65;s.cornered={church:{strain:80,q:2,omen:60}};
  const report={notes:[]};
  for(let i=0;i<3;i++){
-  const c=G.postSeal('north');
+  const c=G.postSeal('church');
   assert.equal(c.sealTask.step,i);
   s.contracts=s.contracts.filter(x=>x!==c);
   G.applyContractEffects(c,'success',report);
-  assert.ok(!G.postSeal('north'));
+  assert.ok(!G.postSeal('church'));
   s.day++;
  }
- assert.equal(s.cornered.north.strain,30);
- assert.equal(s.cornered.north.q,0);
- G.breakSeal(G.sealsOf('north')[0],'north');
+ assert.equal(s.cornered.church.strain,30);
+ assert.equal(s.cornered.church.q,0);
+ G.breakSeal(G.sealsOf('church')[0],'church');
  G.invasionYear();
  assert.equal(G.state.invasion.lines.length,5);
- const first=G.postSeal('north');
+ const first=G.postSeal('church');
  s.contracts=s.contracts.filter(x=>x!==first);
  G.applyContractEffects(first,'fail',report);
- assert.equal(G.sealPlan('north').step,0);assert.ok(!G.postSeal('north'));
+ assert.equal(G.sealPlan('church').step,0);assert.ok(!G.postSeal('church'));
  for(let i=0;i<3;i++){
   s.day++;G.invasionYear();
-  const c=G.postSeal('north');
+  const c=G.postSeal('church');
   assert.ok(c.sealTask.crisis);
   s.contracts=s.contracts.filter(x=>x!==c);G.applyContractEffects(c,'success',report);
  }
  assert.equal(s.wardedRise,s.calamityDay);
- assert.ok(s.calamity&&!G.postSeal('north'));
+ assert.ok(s.calamity&&!G.postSeal('church'));
  s.day+=3;G.invasionYear();
  assert.equal(s.invasion.lines.length,3);
 }

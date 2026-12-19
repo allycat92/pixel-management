@@ -630,7 +630,7 @@
     // 세계 2: 영지 상한에 닿은 재해는 이겨도 넘겨받지 못하고 장악도만 깎는다 (scourgeHeld, Q47 — 최대 40, 최소 1 로 버틴다: 지금 값으로 적는다, Q49)
     if (Game.scourgeFull && Game.scourgeFull(gainer)) {
       const cur = Game.state.provinces[c.province].control, after = Math.max(1, cur - CAPITAL_FALL_AT);
-      return `${verb} ${name} 유지 · 장악도 ${cur === after ? '변화 없음' : `${cur} → ${after}`} (재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지)`;
+      return `${verb} ${name} 유지 · 장악도 ${cur === after ? '변화 없음' : `${cur} → ${after}`} (재해는 영지를 ${Game.regionalLimit()}곳까지만 차지)`;
     }
     if (Game.capitalHolds(c.province, gainer)) return `${verb} ${name} 장악도 -${CAPITAL_FALL_AT} · 수도 유지 (${Game.capitalFallAt(c.province)} 이하에서 ${fall})`;   // 세계 2 명소: 맹약의 불을 쥔 왕도는 30
     return `${verb} ${name} ${fall}`;
@@ -755,6 +755,12 @@
     if(c.order)rows.push(c.order.effect);
     const front=c.war && Game.war(c.issuer,c.target)?.front;
     if(front && !front.closed)rows.push(front[c.issuer].goal+' · 승리 공헌 +'+Game.frontMerit(c,front[c.issuer]));
+    if(Game.yearTurns){
+      if(c.worldJob?.kind==='court'||c.feudId||Game.warIntervention(c)&&!FACTIONS[c.target]?.rebel)
+        rows.push('참전 시 전쟁 피해 누적 · 전사자가 많을수록 반란 위험 증가');
+      else if(Game.warIntervention(c)&&FACTIONS[c.target]?.rebel&&Game.greatKeepers().includes(c.issuer))
+        rows.push('반군 진압 성공 시 대봉인 안정 +2 · 사회 불안 −8');
+    }
     const rival=c.war && Game.rivalInBattle(c);
     if(rival)rows.push('적측 참전 후보 · '+rival.name+(rival.origin?' (우리 단 출신)':''));
     if(o) rows.push(o.reserved?'연말까지 우선 수주권 확보':Game.state.rivalry.teams[o.team].name+'과 수주 경쟁 · 성공 시 +'+o.bonus+'금');
@@ -1278,6 +1284,7 @@
       f.append(...lines.map(note));panel.append(f);return f;
     };
     panel.append(note('작전을 선택하면 올해 의뢰 게시판에 등록됩니다. 같은 작전의 다른 경로는 게시를 취소하면 선택할 수 있습니다.'));
+    const seals=section('seals','봉인 복구 · 지역 재해 · 두 번째 전선','일반 봉인은 세 단계 작전이나 주변국의 반격으로 수습할 수 있습니다. 수호 의뢰는 수호국별로 매년 한 번 진행할 수 있습니다.');
     const offers=Game.worldOffers();
     for(const c of s.contracts.filter(c=>c.worldJob&&!offers.some(j=>Game.worldMatch(j,c.worldJob)))){
       panel.append(el('button',{class:'btn small',text:c.title+' · 조건 변경 · 게시 취소',onclick:()=>Game.cancelWorldJob(c.id)}));
@@ -1308,7 +1315,7 @@
     if(a)crisis.append(note(Game.crisisTactics[a.key]));
     if(a)crisis.append(note((a.route==='strike'?'선제 공격 · 공격 +5%':a.route==='rescue'?'구조 · 체력 +7%':'세 번째 작전에서 선제 공격 또는 구조 선택')+' · 전선 보급과 최종 결전 별도'));
     for(const j of offers){
-      const dest=({court,union:court,protector:court,rep,trail,pack,crisis})[j.kind];
+      const dest=({court,union:court,protector:court,rep,trail,pack,crisis,ward:seals,regional:seals,pact:seals,second:seals})[j.kind];
       const posted=s.contracts.find(c=>c.worldJob?.token===j.token);
       const busy=Game.worldBusy(j.token);
       if(busy&&posted&&!Game.worldMatch(j,posted.worldJob))continue;
@@ -2085,6 +2092,7 @@
     root.append(el('div', { class: 'panel-head' },
       el('h2', { text: '대륙 에르덴' }),
       el('span', { class: 'muted small ic-line' }, '색은 영지를 다스리는 세력입니다. ', uiIcon('war', 13, '', '⚔'), ' 전쟁 중인 전선, ', uiIcon('star', 13, '', '★'), ' 수도 · 거점을 누르면 지부 관리 · 다른 영지는 확대 (바다/우클릭: 전체 지도).')));
+    if(Game.yearTurns&&s.ledger)root.append(sealLedger());
     const info = el('div', { class: 'region-info' });
     // 지역 영향력 (세력마다 그 지역에 가진 지방의 장악도 합 ÷ 지역 지방 수, 저장하지 않고 그때 센다)과 명소·고개
     const regionLines = (p) => {
@@ -2257,11 +2265,31 @@
     const z = Game.sealByKey(x.key);
     return !z ? x.key : z.gate && z.keepers.indexOf(x.by) > 0 ? z.gate.name : z.name;   // 부족 연합 쪽은 「산의 문」으로만 (SPOILERS.md 4, sealHold 와 같게)
   }
+  function sealLedger(){
+    const b=Game.sealsBook(),s=Game.state;
+    const title=Game.greatKeepers().map(h=>{
+      const x=b.houses[h];return FACTIONS[h].short+' '+x.value+'/'+x.cap+' '+Game.sealPhases[Game.sealPhase(x.value)];
+    }).join(' · ');
+    const box=ledgerFold('seal-cycle','대봉인 · '+title+' · 지역 재해 '+Game.regionalHosts().length);
+    const note=text=>el('div',{class:'small',text});
+    box.append(note('전쟁과 영토 상실로 피해가 쌓이면 반란 규모가 커집니다. 봉기가 안정도와 복구 상한을 깎고, 균열이 불안을 키웁니다. 불안 40부터 안정도가 더 감소합니다.'));
+    for(const h of Game.greatKeepers()){
+      const x=b.houses[h],rb=s.rebellions?.[h],r=rb?.scale||Game.revoltScale(h);
+      box.append(el('div',{class:'career-book'},el('b',{text:FACTIONS[h].name+' · '+Game.sealsOf(h)[0].name+' · 안정 '+x.value+'/'+x.cap}),
+        note('전쟁 피해 '+x.war+' · 누적 참전 '+x.interventions+'회 · 사회 불안 '+x.unrest+'/100 · '+(x.stock?'비축 완료':'비축 없음')),
+        note((rb?rb.end?'반란 종결':'봉기 중':'예상 반란')+' '+r.tier+'단계 · 최대 '+r.lands+'곳 · 안정 -'+r.hit+' · 상한 -'+r.scar),
+        note(h==='crown'?'침식 시 마물 번식 · 붕괴 징후부터 비룡 출몰':'침식 시 지역 황폐화 · 붕괴 징후부터 망령 출몰')));
+    }
+    box.append(note('반복 참전은 평시에도 불안을 키우고 복구 상한을 낮춥니다. 전쟁 피해 45 이상과 불안 55 이상이면 수도 인접 영지에서 봉기할 수 있습니다. 기존 패권 팽창도 봉기를 일으킵니다. 중재·구호·복구는 특별 의뢰에서 진행합니다.'));
+    if(Game.hostPactActive())box.append(note('한시 동맹 · '+(s.secondHost.until-s.day)+'년간 두 번째 재앙군의 추가 공세가 첫 재앙군만 노립니다.'));
+    if(s.secondHost)box.append(note('동시 침공 · '+FACTIONS[s.secondHost.key].name+' · '+s.secondHost.step+'/5 · 재앙군끼리도 교전합니다. 첫 수장 토벌 후 다음 최종 결전이 열립니다.'));
+    for(const sc of Game.regionalHosts())box.append(note(FACTIONS[sc.key].name+' · '+Game.provincesOf(sc.key).length+'/6곳 · 해방 '+(sc.step||0)+'/3'));
+    box.append(el('button',{class:'btn small',text:'특별 의뢰 보기',onclick:()=>{foldState.add('world-book');foldState.add('world-seals');UI.setTab('contracts');}}));
+    for(const line of b.history.slice(0,8))box.append(note(line));
+    return box;
+  }
   function sealGateBox() {
-    if (Game.yearTurns) return el('div',{class:'seal-gate small warn',text:Game.state.sealWait
-      ? '보류된 큰 봉인이 다음 연말에 판정됩니다. 길드 등급과 전력에 관계없이 재앙이 깨어날 수 있습니다.'
-      : '수호 세력이 몰리면 언제든 큰 봉인이 깨질 수 있습니다. 50년차부터 시작 영지의 10% 이상을 잃고 전쟁 중이면 손실 비율에 따라 매년 부담 +3~12, 그 외에는 −12. 부담 100에 붕괴합니다. '+
-        Object.entries(Game.state.cornered||{}).filter(([,c])=>!c.done&&c.strain>0).map(([f,c])=>FACTIONS[f].name+' '+c.strain+'/100').join(' · ')});
+    if(Game.yearTurns)return sealLedger();
     const s = Game.state, st = Game.sealStatus ? Game.sealStatus() : null;
     if (!st) return null;
     const SG = Game.rkT().sealGate, held = sealHeldList();
@@ -2340,7 +2368,7 @@
   }
   function sealRows() {
     const s = Game.state, rows = [], gates = [], heldNow = sealHeldList();
-    WORLD.seals.forEach((seal) => seal.keepers.forEach((f) => {
+    Game.sealCatalog().forEach((seal) => seal.keepers.forEach((f) => {
       // 산의 문 줄(용의 맹약의 둘째 수호 세력)은 부족 연합 자신의 상태만 적고, 맹약 줄 곁에 두지 않는다 (맨 뒤, 큰·작은 봉인 표시 없이)
       const gate = !!seal.gate && seal.keepers.indexOf(f) > 0;
       const c = (s.cornered || {})[f] || {};
@@ -2350,7 +2378,7 @@
       if (st && seal.gate && st.by !== f && !(st.result === 'rise' && Game.gateLinked())) st = null;
       let state = st ? st.result : c.done ? 'fallen' : c.q > 0 || c.strain>=80 ? 'warn' : c.omen ? 'omen' : 'intact';
       if (st && (st.result === 'resonance' || st.result === 'cracked') && Game.rebelSeal(seal, f)) state = st.result === 'resonance' ? 'resonanceHeld' : 'cracked';
-      if (st && st.result === 'scourge' && !(s.scourge && s.scourge.key === seal.holds)) {
+      if (st && st.result === 'scourge' && !Game.regionalHosts().some(x=>x.key===seal.holds)) {
         const lg = (s.scourgeLog || []).filter((x) => x.key === seal.holds && x.end).pop();
         if (lg) state = lg.end === 'slain' ? 'slain' : 'driven';
       }
@@ -2409,14 +2437,14 @@
         totalWarChip(), conquestChip(), tiebreakChip(),
         rebels.map((rb) => el('span', { class: 'chip bad' }, factionFlag(rb.cult, 1),
           ` ${FACTIONS[rb.cult].short}: ${FACTIONS[rb.hegemon].short} 수도 근처 봉기 (${s.day - rb.day + 1}일째${Game.owner(CAPITALS[rb.hegemon]) === rb.cult ? ' · 수도 함락' : ''})`))),
-      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 큰 봉인이 깨지면 재앙이, 작은 봉인이 깨지면 재해가 깨어납니다.' }),
+      el('div', { class: 'small', text: '봉인은 지키는 세력의 땅과 맹세에 뿌리를 둡니다. 수호 세력이 몰리면 봉인이 흔들립니다. 대봉인은 최종 재앙을, 일반 봉인은 지역 재해를 일으킵니다.' }),
       sealGateBox(),
       el('details', { class: 'small muted seal-help' }, el('summary', { text: '몰림이란?' }),
         // D51 C3: 4분의 1 이하는 연속 일수 (js/faction.js cornerDaily c.q — 기준을 벗어난 날 0). 재앙이 깨어 있을 때의 예외는 봉인 정체를 밝히지 않고 뭉뚱그린다
-        el('div', { text: `멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 연속(중간에 벗어나면 처음부터) / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 보통은 봉인이 깨지지 않고 그 재앙의 기세만 더하지만, 일부 봉인은 나중에 깨질 수 있습니다.` })),
+        el('div', { text: Game.yearTurns?`대봉인이 파괴되면 재앙군이 출현합니다. 두 군대가 동시에 일어나면 두 수장을 모두 쓰러뜨려야 합니다.`:`멸망 / 시작 영지 4분의 1 이하(기준 최소 ${WORLD.rules.cornered.quarterMin}곳)로 ${WORLD.rules.cornered.quarterDays}일 연속(중간에 벗어나면 처음부터) / 수도를 잃고 시작 영지 절반 이하 / 반군이 수도 점령. 이미 다른 재앙이 깨어 있으면 보통은 봉인이 깨지지 않고 그 재앙의 기세만 더하지만, 일부 봉인은 나중에 깨질 수 있습니다.` })),
       el('div', { class: 'chips' }, rows.map((r) => {
         const [label, cls] = SEAL_STATE[r.state] || SEAL_STATE.intact;
-        return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : r.grade === 'lesser' ? '작은 봉인' : `${FACTIONS[r.f].name}${josa(FACTIONS[r.f].name, '이', '가')} 지키는 ${r.name}` }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(작은 봉인)' : ''} ${label}`);
+        return el('span', { class: `chip ${cls}`, title: r.grade === 'great' ? '큰 봉인' : r.grade === 'lesser' ? '일반 봉인' : `${FACTIONS[r.f].name}${josa(FACTIONS[r.f].name, '이', '가')} 지키는 ${r.name}` }, factionFlag(r.f, 1), ` ${FACTIONS[r.f].short} · ${r.name}${r.grade === 'lesser' ? '(일반 봉인)' : ''} ${label}`);
       })));
   }
 

@@ -51,7 +51,7 @@ const assert=require('node:assert/strict'),start=require('./seal_timing.js');
  assert.equal(front(0).units.length,3);assert.equal(front(2).units.length,5);
 }
 {
- const {G,s}=start(2);G.breakSeal(G.sealsOf('north')[0],'north');s.day+=18;G.invasionYear();
+ const {G,s}=start(2);G.breakSeal(G.sealsOf('church')[0],'church');s.day+=18;G.invasionYear();
  const w=s.invasion,l=w.lines[0],c=G.postDefense(l.p);
  assert.equal(w.escalation,5);
  const t=G.ownCompanies()[0],party=[{companyId:t.id,memberIds:G.availableMembers(t).map(m=>m.id)}];

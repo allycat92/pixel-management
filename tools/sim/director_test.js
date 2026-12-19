@@ -84,7 +84,7 @@ for(const retired of [false,true]){
 }
 {
  const {G,s}=game('pioneer');
- G.breakSeal(G.sealsOf('north')[0],'north');G.invasionYear();
+ G.breakSeal(G.sealsOf('church')[0],'church');G.invasionYear();
  assert.ok(s.frontSupply.cost<4800);
  const p=G.supplyLines()[0].p;
  s.gold=10000;s.provinces[p].control=50;

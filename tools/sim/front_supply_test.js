@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),start=require('./seal_timing.js');
 function crisis(){
  const game=start(2),{G}=game;
- G.breakSeal(G.sealsOf('north')[0],'north');
+ G.breakSeal(G.sealsOf('church')[0],'church');
  G.invasionYear();
  return game;
 }
@@ -15,7 +15,7 @@ function crisis(){
  assert.equal(s.gold,450);
  const card=G.postDefense(first.p);
  assert.equal(card.crisisRate,20);
- assert.equal(G.postSeal('north').crisisRate,undefined);
+ assert.equal(G.postSeal('church').crisisRate,undefined);
  s.gold=5*cost;
  assert.ok(G.supplyFront(first.p));
  assert.equal(G.supplyFront(first.p),false);

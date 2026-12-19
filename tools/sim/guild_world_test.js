@@ -70,7 +70,7 @@ for(const route of ['guide','dig']){
  for(let i=0;i<35;i++){s.day++;G.ecologyYear();}
  assert.ok(Object.keys(b.packs).length<=14);
 }
-for(const f of ['crown','church','north','elves','cities'])for(const route of ['strike','rescue']){
+for(const f of ['crown','church'])for(const route of ['strike','rescue']){
  const {G,s}=start(12);
  G.breakSeal(G.sealsOf(f)[0],f);G.invasionYear();
  const a=G.worldBook().crisis;

@@ -409,6 +409,10 @@ Object.assign(Game, {
       g0.name = `${hero.name}의 부대 (${FACTIONS[c.target].short})`;   // 영웅 토벌·지휘 의뢰의 상대는 늘 강화된 세력
       g0.tbHero = 'foe';
     }
+    if(c.worldJob?.kind==='regional'){
+      for(const g of groups.filter(g=>g.side===1))for(const u of g.units)
+        u.st={...u.st,hp:Math.round(u.st.hp*.86),atk:+(u.st.atk*.90).toFixed(2)};
+    }
     if(c.worldJob?.kind==='crisis')this.crisisFormation(c,groups);
     if(c.garrison||c.invasion?.escalation){
       const stage=c.garrison||c.invasion.escalation;
