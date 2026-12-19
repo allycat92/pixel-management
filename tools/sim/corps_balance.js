@@ -1,14 +1,18 @@
 'use strict';
-// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect] [--director=mixed|founder] [--educate]  // --fixed continues after ten full years
+// node tools/sim/corps_balance.js [seeds] [years] [first seed] [--fixed] [--neglect] [--director=mixed|founder|family|retired|active] [--educate] [--cover] [--early]  // --fixed continues after ten full years
 const {Worker,isMainThread,workerData}=require('node:worker_threads');
 if(isMainThread){
  const policy=process.argv.find(x=>x.startsWith('--director='))?.split('=')[1];
- const options={policy,educate:process.argv.includes('--educate'),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
+ const cover=process.argv.includes('--cover');
+ if(cover&&policy!=='active')throw Error('--cover requires --director=active');
+ const early=process.argv.includes('--early');
+ if(early&&(!cover||!process.argv.includes('--educate')))throw Error('--early requires --cover and --educate');
+ const options={policy,early,cover,educate:process.argv.includes('--educate'),years:+(process.argv[3]||130),neglect:process.argv.includes('--neglect'),fixed:process.argv.includes('--fixed')};
  for(let i=0;i<+(process.argv[2]||4);i++)
   new Worker(__filename,{workerData:{...options,seed:i+Number(process.argv[4]||1)}});
 }else run(workerData);
-function run({seed,years,fixed,neglect,policy,educate}){
- if(policy&&!['mixed','founder'].includes(policy))throw Error('Unknown director policy');
+function run({seed,years,fixed,neglect,policy,educate,cover,early}){
+ if(policy&&!['mixed','founder','family','retired','active'].includes(policy))throw Error('Unknown director policy');
  const assert=require('node:assert/strict'),{G,s,ctx}=require('./seal_timing.js')(seed,policy?'officer':null);
  assert.equal(s.gold,450);assert.equal(s.accounts.opening,450);
  // No browser persistence or rendering. Game randomness, bills and combat remain live.
@@ -27,9 +31,66 @@ function run({seed,years,fixed,neglect,policy,educate}){
   }
  }
  const own=()=>G.ownCompanies(),reserve=()=>Math.max(200,G.paydayTotal()*3);
+ // Without lessons, remember the same preferred captain but only nominate on transfer day.
+ let shortlist;
+ const vacancies=new Map();
  for(let year=1;year<=years&&!s.over;year++){
   const opening=s.gold;
   reports();
+  let succession=null,delayed=false;
+  const recovered=[];
+  if(['family','retired','active'].includes(policy)){
+   const d=G.director(),tenure=s.day-d.since;
+   const term=early?10:20;
+   const ageLimit=early?40:50;
+   const preferred=policy==='active'&&!educate?shortlist:d.heir;
+   const options=G.directorCandidates().filter(c=>{
+    if(policy==='family')return c.id==='family';
+    if(policy==='retired')return c.route==='은퇴자';
+    // Begin up to ten years before the planned handover.
+    if(tenure<term-10||c.route!=='현역 대장'||!c.company||c.age>=ageLimit)return false;
+    if(c.id===preferred)return true;
+    const expected=c.age+Math.max(term-tenure,6);
+    return c.age<=40&&expected>=35&&expected<ageLimit&&!c.away;
+   });
+   const pick=options.find(c=>c.id===preferred)||options.sort((a,b)=>
+     (policy==='active'?Math.abs(a.age-30)-Math.abs(b.age-30):0)||b.level-a.level||b.quests-a.quests)[0];
+   if(policy==='active'&&!educate)shortlist=pick?.id;
+   if(pick&&(educate||(tenure>=term&&!pick.block&&pick.age>=20))){
+    if(d.heir!==pick.id)assert.ok(G.nameDirectorHeir(pick.id));
+    const c=G.directorSuccessor(pick.id);
+    if(tenure>=term&&!c.block&&c.age>=20&&(!educate||c.trained>=6||(policy==='retired'&&c.age===69))){
+     const team=policy==='active'?own().find(t=>G.leader(t)?.id===c.member):null;
+     if(policy==='active')assert.ok(team);
+     let deputy,source;
+     if(cover){
+      // A vacant company cannot field its aide to earn the missing promotion runs.
+      deputy=G.reserve().find(m=>G.isCaptain(m)&&m.status==='idle');
+      if(deputy)source='reserve';
+      else{
+       deputy=[team,...own().filter(t=>t!==team&&G.leader(t))].map(t=>G.aideOf(t))
+        .find(m=>m&&!G.officerBlock(m,true));
+       if(deputy)source=deputy.companyId===team.id?'local':'transfer';
+      }
+      delayed=!deputy;
+     }
+     if(!delayed){
+      succession={age:c.age,trained:c.trained,grade:c.grade,wear:c.wear,team:team?.id,origin:c.origin,source};
+      assert.ok(G.handoverDirector(c.id));
+      shortlist=undefined;
+      if(team){
+       assert.ok(!G.captainOf(team));
+       vacancies.set(team.id,{year,leader:null,full:null});
+       if(cover){
+        if(!G.isCaptain(deputy))assert.ok(G.advanceOfficer(deputy.id,true));
+        if(deputy.companyId!==team.id)G.assign(deputy.id,team.id);
+        assert.equal(G.leader(team),deputy);
+       }
+      }
+     }
+    }
+   }
+  }
   // Wait for a retiree instead of vacating a field command.
   if(policy==='mixed'&&(educate||s.day-G.director().since>=20)){
    const internal=G.director().generation%2===0;
@@ -86,6 +147,17 @@ function run({seed,years,fixed,neglect,policy,educate}){
   }
   for(let season=0;season<4&&!s.over;season++){
    if(own().length>=2||s.gold>1800)coach.season(season);else coach.recruit();
+   // Count seasons lost before dispatch, after the ordinary recruitment and promotion pass.
+   for(const [id,gap] of vacancies){
+    const t=G.company(id),elapsed=4*(year-gap.year)+season;
+    if(t&&G.captainOf(t)){
+     gap.leader??=elapsed;
+     if(G.members(t).length===5){
+      recovered.push({...gap,full:elapsed});
+      vacancies.delete(id);
+     }
+    }
+   }
    if(!season&&s.levy&&s.gold>reserve()+500)for(const r of s.levy.rows)if(s.gold>reserve()+500)G.persuadeHouse(r.name);
    if(season===0&&s.calamitySeal&&s.calamity)G.postSeal(s.calamitySeal.by);
    for(const t of own()){
@@ -118,7 +190,7 @@ function run({seed,years,fixed,neglect,policy,educate}){
   streak=manned===20&&!G.backPayTotal()?streak+1:0;best=Math.max(best,streak);
   const done=!!s.over||year===years||(!fixed&&best>=10);
   const d=G.director();
-  const director=d?{policy,gen:d.generation,grade:d.grade,age:s.day-d.born,wear:d.wear,credit:d.credit,education:d.lessons[d.heir]?.years||0,route:d.route||'창립',skills:d.skills,traits:d.traits,order,orderCost:a.director||0}:{};
+  const director=d?{policy,early,cover,delayed,succession,recovered,open:[...vacancies.values()],gen:d.generation,grade:d.grade,age:s.day-d.born,wear:d.wear,credit:d.credit,education:d.lessons[d.heir]?.years||0,route:d.route||'창립',skills:d.skills,traits:d.traits,order,orderCost:a.director||0}:{};
   if(fixed||done||year%10===0||year===first||year===full)console.log(JSON.stringify({seed,year,...director,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
