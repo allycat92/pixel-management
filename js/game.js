@@ -328,6 +328,10 @@ const Game = {
     this.heroCh3Mark();        // 마리솔·오스윈 3장 (주인 12-05 「켜」): 3장 끔 시절의 rule 8 저장 — 이미 2장을 마친 영웅만 옛 2장 체계(hs.two)로 두고 판 표시
     if (!st.truthsSeen) this.historyCheck();   // 연대기 장부 전의 저장 (M8): 이미 열린 진실은 불러올 때 소식 없이 적는다 (다음 귀환이 연 것과 섞이지 않게)
     let seedAdded = false;
+    if(this.yearTurns && st.calamity && st.contracts.some(c=>c.final&&!c.endgame)){
+      this.checkFinalBattle();
+      seedAdded=st.contracts.some(c=>c.endgame);
+    }
     for (const mission of st.missions) {
       // 검수 3-3: 굴림 출격(rseed)인데 편성에 전투 표시(bm)가 붙은 저장 — 건강한 판에는 없다 (contract.js dispatch 는 bm 이 아닐 때만 rseed). 굴림 출격 그대로 끝나게 편성만 specOdd 로 떼어 둔다
       if (mission.rseed != null && mission.spec && mission.spec.bm) { mission.specOdd = mission.spec; delete mission.spec; seedAdded = true; continue; }

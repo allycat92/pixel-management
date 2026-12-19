@@ -2480,7 +2480,7 @@ const Battle = (() => {
     st.raidCover=0;
     if(!st.raidPin) return;
     const sk=boss.skills[1];
-    const response=sk.evade || sk.aim==='cluster' ? 'scatter' : 'screen';
+    const response=sk.wingOrder || (sk.evade || sk.aim==='cluster' ? 'scatter' : 'screen');
     for(const u of live){
       if(!u.captain || !raidWing(u) || u.stunUntil>st.t || acceptedPlan(u)!==response) continue;
       if(dist(u,boss)>100 || barrier(st,u,boss)) continue;
@@ -5965,7 +5965,7 @@ const Battle = (() => {
           const waiting=st.reserves.filter(g=>g.waiting && !g.routed).length;
           if (waiting) lines.push('예비 '+waiting+'대');
           frontBar.textContent=st.raidBoss
-            ? st.raidBoss.mon+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+(st.raidBoss.raidPhases?' · '+st.raidBoss.skills[1].name:'')+(st.raidCover?' · '+(st.raidCover===5?'양익':st.raidCover===1?'좌익':'우익')+' 연계':'')+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
+            ? (st.raidBoss.named||st.raidBoss.mon)+' '+Math.ceil(100*st.raidBoss.hp/st.raidBoss.maxHp)+'% · '+['경계','격노','폭주'][st.raidBoss.raidPhase||0]+(st.raidBoss.raidPhases?' · '+st.raidBoss.skills[1].name:'')+(st.raidCover?' · '+(st.raidCover===5?'양익':st.raidCover===1?'좌익':'우익')+' 연계':'')+'　'+st.fronts[0].map(f=>f.name+' '+status(f)).join('　')+(waiting?'　예비 '+waiting+'대':'')
             : '아군 / 적군　'+lines.join('　');
           frontBar.title=(st.raidBoss?'몬스터 체력과 상태 / 아군':'아군 / 적군')+' · 금색 별은 전선 지휘관, !는 지휘 공백';
         }

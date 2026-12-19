@@ -2745,6 +2745,8 @@ Object.assign(Game, {
     return null;
   },
   canDeployFrom(co,c) {
+    if(c.endgame)return !!co?.own && this.leader(co)?.status==='idle' &&
+      (c.endgame.slot===4 || !Object.values(this.state.finalForces?.[c.target]||{}).some(ids=>ids.includes(co.id)));
     if(c.invasion)return !!co?.own&&this.leader(co)?.status==='idle';
     const p=this.contractPost(c);
     return !p || this.stationOf(co)===p;

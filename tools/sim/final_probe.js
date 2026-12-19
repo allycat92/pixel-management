@@ -25,6 +25,7 @@ function replay(G,ctx,seed,mode){
  for(const k of Object.keys(s))delete s[k];
  Object.assign(s,snap.s);
  ctx.Math.random=require('./bot').mulberry(snap.rng);
+ G.checkFinalBattle();
  const full=()=>G.ownCompanies().filter(c=>G.leader(c)&&G.members(c).length===5).length;
  const original=JSON.parse(fs.readFileSync('docs/reviews/refined/relief150/'+id+'.json'));
  assert.equal(original.rows[original.calamities[0].day-2].full,20);
@@ -48,9 +49,14 @@ function replay(G,ctx,seed,mode){
  G.worldResult=function(c,won,people,dead,r){
    if(c.final){
      const a=data.attempts.at(-1);
+     if(c.endgame){
+       assert.equal(a.target,c.target);
+       Object.assign(a,{return:at(),won,dead:dead.length,slot:c.endgame.slot,reward:r.gold,cash:s.gold});
+     }else{
      assert.ok(a&&r.final&&r.final.cal===a.target);
      Object.assign(a,{return:at(),won,dead:dead.length,down:r.final.downNow,duels:r.final.duels.length,
        raid:r.final.raid?.winner??null,reward:r.gold,cash:s.gold});
+     }
    }
    return result.call(this,c,won,people,dead,r);
  };
@@ -81,7 +87,8 @@ function replay(G,ctx,seed,mode){
    const a={at:at(),target:c.target,pre:s.gold,fee:G.expeditionCost(c),power:teams.map(t=>t.p),
      groups:teams.map(v=>v.t.id),members:ms.map(m=>m.id),levels:ms.map(m=>m.level),tiers:items.map(i=>i.tier)};
    data.attempts.push(a);
-   if(G.dispatch(c.id,teams.map(v=>({companyId:v.t.id,memberIds:v.ms.map(m=>m.id)})))!==true){
+   const party=teams.map(v=>({companyId:v.t.id,memberIds:v.ms.map(m=>m.id)}));
+   if(G.dispatch(c.id,c.endgame?require('./final_fronts').orders(G,c,party,true):party)!==true){
      data.attempts.pop();data.blocked.push([at(),'refused']);
    }
    check();
@@ -90,7 +97,7 @@ function replay(G,ctx,seed,mode){
    check();
    data.end=s.over||'limit';data.stop=at();data.cash=s.gold;
    data.log=s.calamityLog.map(x=>[x.day,x.key]);data.fullEnd=full();
-   if(data.end==='salvation')assert.equal(data.attempts.filter(x=>x.won).length,data.log.length);
+   if(data.end==='salvation')assert.equal(data.attempts.filter(x=>x.won&&!(x.slot<4)).length,data.log.length);
    console.log(JSON.stringify(data));
  }
  return {send,end,check,year:s.day,front(){data.required+=G.supplyLines().length;data.paid+=G.supplyLines().filter(l=>l.paid).length;}};

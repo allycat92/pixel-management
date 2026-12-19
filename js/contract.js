@@ -1106,7 +1106,7 @@ Object.assign(Game, {
     return supply+(site.defender?this.siegeEngines(c).length*40:0);
   },
 
-  dispatchSlots(contract) { if(contract.raidSize) return contract.raidSize===50?3:2; return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
+  dispatchSlots(contract) { if(contract.endgame)return contract.campaign.slots; if(contract.raidSize) return contract.raidSize===50?3:2; return Math.min(contract.kings ? KINGS_SLOTS : MAX_DISPATCH, contract.campaign ? contract.campaign.slots : 1); },
   salvageOffer(c) {
     if(!this.yearTurns || c.ruin || !(c.level>=5) || this.supplyLevel()<15)return null;
     return c.level>=8 ? {chance:0.25,tier:4} : {chance:0.15,tier:3};
@@ -1171,7 +1171,7 @@ Object.assign(Game, {
       return this.saveManagement();
     }
     const slots = this.dispatchSlots(c);
-    if(units.some(u=>!this.canDeployFrom(this.company(u.companyId),c)))return this.toast('담당 거점에 배치된 용병단만 출격할 수 있습니다.');
+    if(units.some(u=>!this.canDeployFrom(this.company(u.companyId),c)))return this.toast(c.endgame?'대기 중인 대장이 있고 다른 전선을 돌파하지 않은 직속 부대가 필요합니다.':'담당 거점에 배치된 용병단만 출격할 수 있습니다.');
     if (units.length > slots) return this.toast(`이 의뢰에는 용병단을 ${slots}개까지만 보낼 수 있습니다. (직속·외부 합계, 최대 ${MAX_DISPATCH}개)`);
     const { own, ext, allMembers } = this.unitParts(units);
     if (own.some((o) => o.c.missionId || !o.ms.length) || ext.some((e) => e.missionId)) return;
@@ -1179,6 +1179,13 @@ Object.assign(Game, {
     if (allMembers.some((m) => m.status !== 'idle')) return;
     if(c.worldJob&&!own.some(o=>o.ms.length))return this.toast('직속 단원이 필요합니다.');
     if(c.invasion && (!own.length||!own[0].ms.includes(this.leader(own[0].c))))return this.toast('직속 대장과 부대가 필요합니다.');
+    if(c.endgame){
+      const ids=own.map(o=>o.c.id);
+      if(ids.length!==slots || new Set(ids).size!==slots || units.length!==slots ||
+          own.some(o=>!o.ms.includes(this.leader(o.c))) || new Set(allMembers).size!==allMembers.length)
+        return this.toast('대장이 포함된 서로 다른 직속 '+slots+'개 부대가 필요합니다.');
+      c.endgame.teams=ids;
+    }
     if (c.kings && ext.length) return this.toast('최종 결전에는 직속 용병단만 보낼 수 있습니다.');   // 사천왕 결전 (시안 §4.1)
     const refused = ext.find((e) => this.extRefusal(e, c));
     if (refused) return this.toast(`「${refused.name}」: ${this.extRefusal(refused, c)}`);
@@ -1186,7 +1193,7 @@ Object.assign(Game, {
     const days = this.contractDays(c, units);
     const expedition=this.expeditionCost(c);
     if(expedition && s.gold<expedition) return this.toast('원정비 '+expedition+'금이 필요합니다.');
-    if(c.raidSize) {
+    if(c.raidSize && !c.endgame) {
       if(c.expires<s.day || s.raidYear?.[c.raidTier||c.raidSize]===s.day) return this.toast('올해 모집이 끝난 공격대입니다.');
       (s.raidYear??={})[c.raidTier||c.raidSize]=s.day;
     }
@@ -1698,7 +1705,7 @@ Object.assign(Game, {
     // 의뢰주·상대가 그새 사라졌으면 옛 의뢰를 다시 걸지 않는다 — checkFinalBattle·checkCaptains·checkBosses·checkHeroes 가
     // 살아 있는 의뢰주(또는 자경단)로 새로 올린다 (QA Q8·Q9)
     const repost = !this.deadTarget(c);
-    if (c.final && !won && s.calamity && repost) s.contracts.unshift({ ...c, id: s.nextId++ });
+    if (c.final && !won && s.calamity && repost && (!c.endgame||c.target===s.calamity)) s.contracts.unshift({ ...c, id: s.nextId++ });
     if (c.capStory) {
       if (won) this.completeCaptainChapter(c.capStory, this.missionRng(mission, 0x6a6f69));
       else if (repost && !this.capStale(c)) s.contracts.unshift({ ...c, id: s.nextId++ });   // 떠난 대장의 의뢰는 다시 걸지 않는다 (Q58)
@@ -1797,7 +1804,15 @@ Object.assign(Game, {
       return;
     }
     if (c.final) {
-      if (won) this.defeatCalamity();
+      const s=this.state;
+      if(c.endgame && c.target!==s.calamity)return;
+      if(won && c.endgame?.slot<4){
+        const cal=c.target, slot=c.endgame.slot;
+        ((s.kingsDown??={})[cal]??=[]).push(slot);
+        ((s.finalForces??={})[cal]??={})[slot]=c.endgame.teams;
+        report.notes.push(this.kingOf(cal,slot).name+' 격파 · '+(this.kingsOpen(cal).length?'돌파한 부대는 수장전에서 재집결합니다.':'네 전선을 돌파했습니다. 수장전이 열립니다.'));
+        if(!this.kingsOpen(cal).length)this.checkFinalBattle();
+      }else if(won)this.defeatCalamity();
       return;
     }
     if (c.type === 'battle' && c.campaign) {
@@ -1875,11 +1890,36 @@ Object.assign(Game, {
     const lairs = FACTIONS[cal].lairs.filter((p) => this.owner(p) === cal);
     return lairs[0] || this.provincesOf(cal)[0] || null;
   },
+  postFinalFronts(cal,lair){
+    const s=this.state, open=this.kingsOpen(cal), slots=open.length?open:[4];
+    const issuer=this.aliveFactions().sort((a,b)=>this.strength(b)-this.strength(a))[0]||'locals';
+    const valid=c=>c.target===cal && slots.includes(c.endgame?.slot);
+    s.contracts=s.contracts.filter(c=>!c.final || valid(c));
+    for(const slot of slots.slice().reverse()){
+      if(s.missions.some(m=>valid(m.contract)&&m.contract.endgame.slot===slot))continue;
+      let c=s.contracts.find(x=>x.final&&x.endgame?.slot===slot);
+      if(!c){
+        const king=KINGS[cal][slot], boss=slot===4;
+        c=this.makeContract({province:lair,issuer,target:cal,type:'battle',level:10,size:boss?40:20,days:5,
+          enemy:king?.mon||FACTIONS[cal].leader,noDeadline:true,
+          title:boss?'최종 결전 — '+FACTIONS[cal].leader:'사천왕 '+(slot+1)+'전선 — '+king.title+' '+king.name});
+        Object.assign(c,{final:true,endgame:{slot},raidSize:boss?50:30,raidTier:'final',expires:STORY_EXPIRES,
+          campaign:{id:s.nextId++,attacker:issuer,defender:cal,slots:boss?8:4,side:'attack'}});
+        if(boss){c.reward*=4;c.rep=600;delete c.repMul;delete c.repBase;delete c.repCard;}
+        s.contracts.unshift(c);
+      }
+      c.issuer=c.campaign.attacker=issuer;c.province=lair;c.req=this.finalReq();
+    }
+  },
   checkFinalBattle() {
     const s = this.state;
     const cal = s.calamity;
     if (!cal || this.oathCalamity(cal)) return;
     const lair = this.finalLair();
+    if(this.yearTurns && this.battleMode() && this.kingsFinal() && KINGS[cal]){
+      if(lair && !s.missions.some(m=>m.contract.final&&!m.contract.endgame))this.postFinalFronts(cal,lair);
+      return;
+    }
     const posted = s.contracts.find((c) => c.final);
     if (posted && lair) {
       // 세력이 줄어들면 요구 전투력이 갱신된다

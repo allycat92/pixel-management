@@ -660,7 +660,7 @@
     const dt = eff.target && c.target ? stand(c.target, eff.target) : null;
     if (dt != null) parts.push(standChip(c.target, dt, 'bad'));
     // 미뤄 둔 봉인이 있으면 같은 날 다음 재앙이 깨어나므로 (Q47) 「재앙 종식」을 약속하지 않는다 (Q49)
-    if (c.final) parts.push(el('span', { class: 'chip warn', text: `승리 시 ${FACTIONS[c.target].leader} 토벌` }));
+    if (c.final) parts.push(el('span', { class: 'chip warn', text: c.endgame?.slot<4?'승리 시 전선 돌파':`승리 시 ${FACTIONS[c.target].leader} 토벌` }));
     else if (c.type === 'battle' && c.campaign) parts.push(el('span', { class: 'chip warn', text: campaignStakes(c) }));
     else if (eff.control) {
       // Q79: 「장악도 +N」이 누구에게 무슨 뜻인지 (용어 한 줄 + 이 영지의 지금 값 — 깎는 효과는 영지 주인이 대상 세력일 때만, 올리는 효과는 의뢰주일 때만: js/contract.js)
@@ -942,7 +942,7 @@
       Game.contractPost(c)?el('button',{class:'linkish small',text:Game.postName(Game.contractPost(c))+' ›',onclick:()=>openPost(Game.contractPost(c))}):null,
       c.crisisRate?el('div',{class:'small warn',text:'재앙 전시 감액 · 평시 보수의 '+c.crisisRate+'% 지급'}):null,
       banner, rivalBrief(c), localBrief(c), operationBrief(c),
-      c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
+      c.endgame ? finalGuidance(c) : c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       el('div', { class: 'card-head' },
         el('div', { class: 'quest-icon' }, visual),
         el('div', { class: 'card-title' },
@@ -1619,7 +1619,18 @@
   const pickSessions = new WeakSet();
 
   // 파견 창: 용병단 고르기 (결전이면 여러 개), 직속 용병단은 출격 단원 고르기
+  function finalGuidance(c){
+    const p=Game.finalPattern(c);
+    return el('div',{class:'small raid-roles'},
+      el('b',{text:p.field+' · '+p.name}),
+      ...[p,...p.phases].map(({skill,hint},i)=>el('div',{text:['경계','격노 60%','폭주 25%'][i]+' · '+skill.name+' — '+hint})),
+      ...(c.endgame.slot===4?[
+        el('div',{class:'warn',text:'점령지 '+p.held+'곳 · 합류 재해 '+p.joined+'개 · 체력 +'+ +(100*p.threat).toFixed(2)+'% · 공격력 +'+ +(50*p.threat).toFixed(2)+'%'}),
+        el('div',{text:'참전 장군 · '+(Game.finalGenerals(c).map(u=>u.named).join(', ')||'없음')})
+      ]:[el('div',{text:'전선마다 다른 부대가 필요합니다. 돌파한 부대는 수장전에서 다시 합류합니다.'})]));
+  }
   function armyLabel(c) {
+    if(c.endgame)return '최종 결전 · '+(4-Game.kingsOpen(c.target).length)+'/4 전선 돌파 · '+c.raidSize+'인 · 대장 포함 직속 '+Game.dispatchSlots(c)+'개 부대 필수';
     if(c.raidSize) return c.raidSize+'인 공격대 · 대형 몬스터 1마리 · 최대 '+Game.dispatchSlots(c)+'부대';
     const n=Game.armySize(c);
     return n+' 대 '+(c.operation?.cleared.includes('reserves')?'최대 '+n+' · 적 증원 차단':n);
@@ -1653,7 +1664,7 @@
     const go = el('button', { class: 'btn primary guard', text: '출격!' });   // Q83: .guard — 손가락이 단추 밖에서 닿은 탭은 무시 (js/ui.js TouchGuard)
 
     // 고른 용병단 수 / 한 전장의 최대 (결전). UIB2 (Q123 #3): 최종 결전은 이 줄을 대진표 아래 — 「출격!」 바로 위로 옮긴다 (다른 결전은 그대로)
-    const slotLine = (us) => (us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'} slot-line`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null);
+    const slotLine = (us) => (us.length && slots > 1 ? el('div', { class: `small ${us.length >= slots ? 'warn' : 'muted'} slot-line`, text: `용병단 ${us.length}/${slots}개${us.length >= slots ? ' · 더 보내려면 하나를 빼야 합니다' : ''} (한 전장에 아군 부대는 최대 ${c.endgame ? slots : c.kings ? KINGS_SLOTS : MAX_DISPATCH}개${c.kings ? ' — 직속 용병단만, 보낸 순서대로 간부와 각개 전투' : ''})` }) : null);
     // UIB2 (Q123 #3): 최종 결전 — 아직 출격 중인 직속 용병단과 귀환 예정일 (출격할 때 정해진 mission.returnDay, 위 막대 「n일 뒤 귀환」과 같은 값). 기다리라는 권유는 적지 않는다
     const ownOutLine = () => {
       const out = Game.ownCompanies().filter((co) => co.missionId).map((co) => { const mi = s.missions.find((x) => x.id === co.missionId); return mi ? { name: co.name, day: Game.turnsLeft(mi) } : null; })
@@ -1848,7 +1859,7 @@
           missingHero ? storyRequirement(c)
             : us.length ? el('div', { class: 'forecast-line' }, `난이도 ★${c.level} · 출격 `, el('b', { text: strengthText(us, c) }),
               el('span', { class: `small ${head < c.size ? 'bad' : 'muted'}`, text: ` (권장 ${c.size}명)` }), UI.h.tipMark(sizeTip(), '권장 인원 설명'), el('span', { class: 'small muted', text: ` · ${tripText(c, us)}` }))
-              : el('div', { class: 'muted', text: slots>1 ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
+              : el('div', { class: 'muted', text: slots>1 ? (c.endgame ? `대장을 포함해 직속 ${slots}개 부대를 고르세요.` : c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
           // D47: 권장 인원에 세는 직속·외부와 따로 서는 아군 지원 부대를 나눠서. 셋이 안 되는 외부 용병단은 전투에 서는 수와 세는 수를 함께
           heads ? el('div', { class: 'small muted dispatch-heads', text: heads }) : null,
           ...(!missingHero ? Game.unitParts(us).ext.filter(extShort).map((co) => el('div', { class: 'small muted ext-short', text: extShortTip(co) })) : []),
@@ -1864,6 +1875,7 @@
           ...(c.final ? [slotLine(us), ownOutLine()] : []),   // UIB2 (Q123 #3): 최종 결전은 「출격!」 바로 위에
         ].filter(Boolean));
         go.disabled = !us.length || missingHero ||
+          (c.endgame && (us.length!==slots || us.some(u=>!u.memberIds?.includes(Game.leader(Game.company(u.companyId))?.id)))) ||
           (c.invasion&&!us.some(u=>u.memberIds?.includes(Game.leader(Game.company(u.companyId))?.id))) || (Game.expeditionCost(c)>0 && Game.state.gold<Game.expeditionCost(c));
         return;
       }
@@ -1879,7 +1891,7 @@
         us.length && headsLine(us, 0) ? el('div', { class: 'small muted dispatch-heads', text: headsLine(us, 0) }) : null,
         el('div', { class: 'bar big' }, el('div', { class: 'bar-fill f-power', style: `width:${Math.min(100, (pw / req) * 50)}%` }), el('div', { class: 'bar-mark' })),
         us.length ? el('div', { class: 'small muted', text: tripText(c, us) })
-          : el('div', { class: 'muted', text: slots>1 ? (c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
+          : el('div', { class: 'muted', text: slots>1 ? (c.endgame ? `대장을 포함해 직속 ${slots}개 부대를 고르세요.` : c.kings ? `직속 용병단을 최대 ${slots}개까지 고르세요.` : `용병단을 최대 ${slots}개까지 고르세요. (직속·외부 합계)`) : '용병단을 하나 고르세요.' }),
         dispatchTrialNote(c, us.length ? Game.contractDays(c, us) : Game.yearDuration(c, c.days)),
         c.final ? null : slotLine(us),
         head < c.size && us.length ? el('div', { class: 'bad small', text: `권장 인원보다 ${c.size - head}명 부족합니다.` }) : null,
@@ -1913,9 +1925,9 @@
     refresh(); // 창을 열기 전에 채워 두어야 첫 컨트롤로 초점이 간다
     const intel=el('section',{class:'war-intel'},
       el('h3',{text:'전장 정보'}),
-      c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
+      c.endgame ? finalGuidance(c) : c.raidSize ? raidGuidance(c.enemy, c.raidSize) : null,
       c.raidSize ? el('div',{class:'small raid-roles',text:'중앙 전열이 적을 붙잡으면 양익의 측면 공격이 강해집니다. 중앙이 붕괴하면 몬스터가 후열을 우선 노립니다.'}) : null,
-      c.raidSize ? el('div',{class:'small',text:Game.raidBrief(c.enemy)}) : null,
+      c.raidSize && !c.endgame ? el('div',{class:'small',text:Game.raidBrief(c.enemy)}) : null,
       c.raidSize && Game.raidPhases[c.enemy] ? Game.raidPhases[c.enemy].map(({skill,hint},i)=>
         el('div',{class:'small raid-phase'},el('b',{text:(i?'폭주 25%':'격노 60%')+' · '+skill.name+'　'}),hint)) : null,
       c.raidSize ? el('div',{class:'small',text:armyLabel(c)+' · 빈자리는 지원군이 채웁니다. 체력 60% 이하에서 격노'+(c.raidSize===50?', 25% 이하에서 폭주':'')+' 상태가 되어 광역기를 더 자주 씁니다.'}) :
@@ -2488,7 +2500,10 @@
           el('span', { class: 'chip bad', text: `국력 ${Game.strength(cal)} (매일 증가)` }),
           el('span', { class: `chip ${provs.length >= Game.darknessAt() - 2 ? 'bad' : 'warn'}`, text: `점령 ${provs.length}/${Game.darknessAt()} (도달 시 암흑시대)` }),
           el('span', { class: 'chip', text: `${s.day - s.calamityDay + 1}일째` })),
-        fin ? el('div', { class: 'row-inline' },
+        fin?.endgame ? el('div',{class:'row-inline'},
+          el('span',{class:'small',text:armyLabel(fin)}),
+          ...s.contracts.filter(c=>c.endgame).map(c=>el('button',{class:'btn small primary',text:Game.finalPattern(c).name,onclick:()=>openDispatch(c)})))
+        : fin ? el('div', { class: 'row-inline' },
           Game.battleMode() ? el('span', { class: 'small', text: `최종 결전 난이도 ★${fin.level}` })
             : el('span', { class: 'small', text: `최종 결전 요구 전투력 ${fin.req} — 재앙의 영토를 빼앗을수록 낮아집니다.` }),
           el('button', { class: 'btn small primary', text: '최종 결전', onclick: () => openDispatch(fin) })) : null,

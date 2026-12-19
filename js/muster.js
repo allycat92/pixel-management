@@ -144,13 +144,14 @@ Object.assign(Game, {
   muster(c, units, day, missionId) {
     const s = this.state;
     const MAX_GROUPS = 3, GROUP_MIN = 3, GROUP_MAX = 5;
-    const OWN_MAX = c.kings ? KINGS_SLOTS : MAX_GROUPS;   // 최종 결전 4부대 (paceRule 4, c.kings): 아군만 4 — 적은 3 그대로
+    const OWN_MAX = c.endgame ? this.dispatchSlots(c) : c.kings ? KINGS_SLOTS : MAX_GROUPS;   // 최종 결전 4부대 (paceRule 4, c.kings): 아군만 4 — 적은 3 그대로
     const { own, ext, allMembers } = this.unitParts(units);
     // 전투 모드: 적 편성과 전투 시드가 저장의 소금에서 나온다 (의뢰 번호만으로는 예측할 수 없고, 날짜를 섞지 않아 하루가 지나도 같다)
     const bm = this.battleMode(), salt = bm ? this.contractSalt(c) : 0;
     const sc = Stats.scale(c, this.effectiveReq(c), bm, this.starTab());
     const site=this.armyProfile(c);
-    if(c.raidSize) sc.lv=c.raidSize===50?21:11;
+    if(c.endgame){sc.lv=60;sc.k=1;}
+    else if(c.raidSize) sc.lv=c.raidSize===50?21:11;
     if(site) {
       sc.lv=site.regular;
       sc.k=0.83*this.effectiveReq(c)/c.req;
@@ -237,7 +238,7 @@ Object.assign(Game, {
     const fill = Math.max(0, groupsN - groups.length);
     // 세계 2 명소의 원군 (답 30, js/faction.js lmReinforce): 의뢰주가 같은 지역에 쥔 명소의 부대가 첫 지원 부대 자리에 선다 —
     // 그 부대의 앞 count 명은 우두머리 등급, 부대 전체 LM_REINF_K 배
-    const rf = this.lmReinforce ? this.lmReinforce(c) : null;
+    const rf = !c.endgame && this.lmReinforce ? this.lmReinforce(c) : null;
     for (let i = 0; i < fill; i++) {
       const f = ally || 'locals';
       const r = Stats.rng(Stats.mix(foeSeed, 0x5a9, i));
@@ -302,7 +303,8 @@ Object.assign(Game, {
         const beast=mon(c.enemy,true);
         Object.assign(beast,{boss:true,bigMon:true,rank:'boss',scale:grand?5:4,raidSize:c.raidSize,raidRoles:1});
         const stats=Stats.enemy(beast.arch,sc.lv,'boss',sc.k);
-        const pattern=this.raidPatterns[c.enemy];
+        const pattern=c.endgame?this.finalPattern(c):this.raidPatterns[c.enemy];
+        if(c.endgame)beast.named=pattern.name;
         // Most support damage bypasses parts. Keep exposed weak points viable
         // on support-heavy encounters and reinforce the two frequent auto-breaks.
         beast.fracturePct=({'황야의 송곳니':26,'모래잠복자 카르둠':21,'천둥발굽 베헤모스':23,
@@ -325,11 +327,11 @@ Object.assign(Game, {
           if(beast.response==='scatter')attack.evade=.035;
           if(beast.response==='screen')Object.assign(attack,{block:.032,snipe:true});
         }
-        const phases=this.raidPhases[c.enemy];
+        const phases=pattern.phases||this.raidPhases[c.enemy];
         if(phases)beast.raidPhases=phases.map(({skill,blast},i)=>({
           ...special,stun:0,...skill,edge:skill.edge??(blast?0.65:1),cd:beast.sk[1].cd*0.75**(i+1)
         }));
-        groups.push({side:1,kind:'foe',name:c.enemy,color:'#7a2430',units:[beast]});
+        groups.push({side:1,kind:'foe',name:beast.named||c.enemy,color:'#7a2430',units:[beast]});
       }
       for (let i = 0; !c.raidSize && i < groupsN; i++) {
         const lead = i === 0 ? c.enemy : (def.boss ? rPick(r, pool) : c.enemy);
@@ -434,6 +436,12 @@ Object.assign(Game, {
         g.deployment=['left','right','reserve'].includes(order)?order:'center';
       }
       this.musterArmies(c,groups,armySize,sc,foeSeed);
+      if(c.endgame?.slot===4){
+        const officers=this.finalGenerals(c);
+        for(const g of groups.filter(g=>g.kind==='support')){
+          for(let j=0;j<g.units.length && officers.length;j++)g.units[j]=officers.shift();
+        }
+      }
       groups.sort((a,b)=>a.side-b.side);
     }
     // 예상·실전·재생 모두 같은 적 편성을 쓴다. 지휘관과 이름 있는 적은 증원 저지로 사라지지 않는다.
@@ -545,6 +553,7 @@ Object.assign(Game, {
   // 지원병까지 직업 특기를 사용하므로 연합 공격대의 화력 증가분을 반영한다.
   raidHpScale(size) { return size===50 ? 36 : 20; },
   armySize(c) {
+    if(c.endgame)return c.raidSize;
     if(this.yearTurns && this.battleMode() && c.raidSize && c.raidSize===QUEST_TYPES[c.type]?.raidSize) return c.raidSize;
     if (!this.yearTurns || !this.battleMode() || !c.war || c.enemy || c.kings || c.final ||
         c.cultQuest || c.boss || !FACTIONS[c.target] || !FACTIONS[c.issuer] ||
@@ -602,6 +611,54 @@ Object.assign(Game, {
     return c.operation?.cleared?.includes('engineers') ? ['catapult'] : ['catapult','ram'];
   },
   // 특기 수치는 출격 시 전투 기록에 복사한다. 이전 전투에는 적용하지 않는다.
+  finalGenerals(c){
+    const r=Stats.rng(Stats.mix(this.contractSalt(c),0xafe));
+    const officers=[];
+    for(const f of this.aliveFactions()){
+      if(!this.generals(f).length)continue;
+      for(const kind of [4,3]){
+        const u=this.champUnit(f,kind,60,1,r,true);
+        if(u.general){officers.push(u);break;}
+      }
+    }
+    return officers.slice(0,10);
+  },
+  finalPattern(c){
+    const i=c.endgame.slot, boss=i===4;
+    // Each step picks a target, a counter and a different area denial effect.
+    const fronts={
+      beasts:[
+        ['잿빛 협곡','wall fire hill',40,'재의 분쇄','불타는 성채'],
+        ['불씨 고개','fire brush mud',57,'파열 돌진','쌍도끼 난무'],
+        ['유황 분지','poison hill fire',77,'유황 폭풍','맹독 활강'],
+        ['핏빛 절벽','hill wall brush',60,'심장 사냥','핏빛 선회'],
+        ['태초의 화구','fire hill fire',86,'멸국의 숨결','태양 포식','천지 소각']],
+      demons:[
+        ['서약의 문','mud wall poison',66,'망자의 사슬','침묵의 서약'],
+        ['광기의 빙하','ice fire wall',84,'유황 참격','핏빛 쇄도'],
+        ['검은 제단','wall poison brush',30,'혼백 수확','저주 촛불'],
+        ['식인의 수렁','poison mud ice',68,'사냥의 표식','지옥의 이빨'],
+        ['무저갱 황좌','mud poison wall',92,'영혼 징수','심연 처형','종말의 칙령']]
+    };
+    const [field,land,width,...names]=fronts[c.target][i];
+    const modes=c.target==='beasts'?['rs','dr','sh','hs','shd']:['rh','sd','hr','dh','hrs'];
+    const attacks={
+      r:{relief:.055,stun:1.1,dmg:1.85,dot:[.17,4],pressure:true},
+      d:{relief:.05,aim:'alone',dash:true,range:92,drain:.35,dmg:2.1,stun:.65},
+      s:{aim:'cluster',range:100,evade:.05,dmg:1.9,dot:[.21,4]},
+      h:{aim:'heal',range:110,snipe:true,block:.045,siphon:.1,dmg:1.85,drain:.35}
+    };
+    const skills=names.map((name,j)=>{
+      const mode=modes[i][j];
+      return {skill:{name,wingOrder:mode==='s'?'scatter':mode==='h'?'screen':'rotate',aoe:(boss?48:35)+(j*4),...attacks[mode]},blast:mode==='s',
+        hint:({s:'밀집 폭격 · 산개',h:'치유사 흡혈 · 후열 보호',d:'고립 대상 돌진 · 교대',r:'전열 연타 · 교대'})[mode]};
+    });
+    const held=this.provincesOf(c.target).length, joined=this.regionalAllies().length;
+    const threat=boss?held*.025+joined*.12:0;
+    return {tier:'final',name:KINGS[c.target][i]?.name||c.enemy,field,land:land.split(' '),width,held,joined,threat,
+      hp:(boss?(c.target==='beasts'?6.6:5.45):2.5)*(1+threat),power:(boss?(c.target==='beasts'?3.95:3.85):2)*(1+threat*.5),radius:boss?1.15:1.03,
+      pressure:modes[i][0]==='r',...skills[0],phases:skills.slice(1)};
+  },
   raidPatterns: {
     '숲 트롤': {pressure:true,hp:1.02,size:30,lands:['forest','plains'],hint:'가까운 전열을 휩쓸고 피해의 일부를 회복합니다.',skill:{name:'포식의 일격',drain:0.24,stun:0,dmg:1.7}},
     '전갈 거인': {size:30,lands:['desert','plains'],hint:'부상자를 노려 주변까지 4초 동안 중독시킵니다.',skill:{name:'맹독 꼬리',aim:'weak',dot:[0.18,4],stun:0,dmg:1.25,range:34}},
@@ -724,6 +781,13 @@ Object.assign(Game, {
     };
     // Coordinates run from the main bank towards the open side of the valley.
     const patch=(kind,x,y,w,h)=>add(kind,east?320-x-w:x,low?170-y-h:80+y,w,h);
+    if(c.endgame){
+      const p=this.finalPattern(c);
+      patch(p.land[0],between(91,117),between(2,12),p.width,42);
+      patch(p.land[1],between(163,187),between(45,55),53,33);
+      patch(p.land[2],between(124,144),between(50,66),28,21);
+      return {version:2,region,zones,boss};
+    }
     const bank=between(83,112), bend=between(12,29);
     if(region==='forest'){
       const main=between(56,76),depth=between(38,57);

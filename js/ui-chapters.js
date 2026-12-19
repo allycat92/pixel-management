@@ -345,11 +345,11 @@ const GuildChapters = (() => {
       const center=companies.filter(t=>lane(t.id)==='center');
       if(!center.length)hint.push(txt('중앙 직속 부대 없음 · 지원군이 중앙을 맡습니다.','warn'));
       if(companies.some(t=>lane(t.id)==='reserve'))hint.push(txt('예비대는 기본·중앙 6초, 조기(손실 15%) 4초, 후기(손실 50%) 9초까지 대기합니다. 피격·전선 손실·지휘 공백으로 더 일찍 투입될 수 있습니다.'));
-      const p=Game.raidPatterns[c.enemy];
+      const p=c.endgame?Game.finalPattern(c):Game.raidPatterns[c.enemy];
       if(p?.tier&&!p.soloTactics){
-        const skills=[p.skill,...Game.raidPhases[c.enemy].map(x=>x.skill)];
+        const skills=[p.skill,...(p.phases||Game.raidPhases[c.enemy]).map(x=>x.skill)];
         for(const [i,k] of phases.entries()){
-          const response=skills[i].evade||skills[i].aim==='cluster'?'scatter':'screen';
+          const response=skills[i].wingOrder||(skills[i].evade||skills[i].aim==='cluster'?'scatter':'screen');
           const ready=center.some(t=>effective(t.id,k)==='rotate');
           const wings=['left','right'].filter(l=>companies.some(t=>lane(t.id)===l&&effective(t.id,k)===response));
           hint.push(txt(labels[k]+' · '+(!ready?'중앙 교대 필요':!wings.length?'양익에 '+orders[response][0]+' 필요':
