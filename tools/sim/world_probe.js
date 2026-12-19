@@ -2,7 +2,9 @@
 // Instrument the same public actions as the campaign. Do not rewrite cash, outcomes or world state.
 module.exports=function(G,seed,neglect){
  const s=G.state,assert=require('node:assert/strict');
- const stance=process.argv.find(x=>x.startsWith('--stance='))?.split('=')[1]||'mixed';
+ const policy=process.argv.find(x=>x.startsWith('--stance='))?.split('=')[1]||'mixed';
+ // --stance=late: play the same first century as peace, then prioritize war.
+ let stance=policy;
  const mode=neglect?'none':'supply';
  const rows=[],counts={},wins={},picked={},marks={};
  let lines,paid,fall,annual,attempts,target,opening;
@@ -25,6 +27,7 @@ module.exports=function(G,seed,neglect){
    for(const l of G.supplyLines())if(!l.paid&&s.gold>=s.frontSupply.cost+Math.max(200,G.paydayTotal()*3))G.supplyFront(l.p);
  };
  const begin=year=>{
+   if(policy==='late')stance=year<=100?'peace':'war';
    attempts=0;fall=0;opening=s.gold;target=year;
    lines=G.supplyLines().map(l=>l.p);
    annual={seed,mode,year,stock:G.supplyLines().filter(l=>l.paid).length,opening,cal:s.calamity||'',initial:s.calamity?G.provincesOf(s.calamity).length:0,
@@ -104,11 +107,11 @@ module.exports=function(G,seed,neglect){
  }
  function end(){
    const b=G.worldBook(),q=G.saga();
-   console.log(JSON.stringify({seed,mode,stance,cycle:s.sealCycle,rebels:s.rebellions,regional:s.scourgeLog,rows,counts,wins,picked,marks,end:s.over||'',day:s.day,cash:s.gold,
+   console.log(JSON.stringify({seed,mode,stance:policy,cycle:s.sealCycle,rebels:s.rebellions,regional:s.scourgeLog,rows,counts,wins,picked,marks,end:s.over||'',day:s.day,cash:s.gold,
      calamities:s.calamityLog||[],seals:s.seals||{},threshold:G.darknessAt(),laws:q.laws.length,
      completed:s.mercs.concat(s.alumni||[]).reduce((v,m)=>v+(m.journey?.endings?.length||0),0),
      letters:(s.alumni||[]).filter(a=>a.afterLife?.done).length,sites:Object.values(b.trails).filter(t=>t.step===3).length,
      coups:b.dynasty.line.length,standing:b.standing}));
  }
- return {stance,begin,seasonal,act,beforeAdvance,finish,end};
+ return {get stance(){return stance;},begin,seasonal,act,beforeAdvance,finish,end};
 };
