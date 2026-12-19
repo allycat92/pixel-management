@@ -35,9 +35,14 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
  // Without lessons, remember the same preferred captain but only nominate on transfer day.
  let shortlist;
  const vacancies=new Map();
- for(let year=1;year<=years&&!s.over;year++){
+ const finalMode=process.argv.find(x=>x.startsWith('--final-replay='))?.split('=')[1];
+ const capture=process.argv.includes('--final-snap');
+ if(finalMode||capture)assert.ok(world&&!neglect&&policy==='mixed'&&educate&&fixed);
+ const finale=finalMode?require('./final_probe').replay(G,ctx,seed,finalMode):null;
+ for(let year=finale?.year||1;year<=years&&!s.over;year++){
+  if(capture&&s.calamity&&s.calamityLog?.at(-1)?.day===year&&require('./final_probe').snapshot(G,ctx,seed,year))return;
   const opening=s.gold;
-  probe?.begin(year);
+  finale?.front();probe?.begin(year);
   reports();
   let succession=null,delayed=false;
   const recovered=[];
@@ -140,7 +145,7 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
     if(s.mercs.length<own().length*5+2&&s.gold>=reserve()+520&&['capital','coast'].includes(G.postKind(p)))G.localOrder(p);
    }
   }
-  coach.recruit();if(s.gold>reserve()+1200||year<5)coach.equip();
+  coach.recruit();if(s.gold>reserve()+1200||year<5)coach.equip(!!finale);
   let order='';
   if(policy&&s.gold>=reserve()+700){
    const p=G.supplyLines().find(l=>l.paid&&s.provinces[l.p].control<=80)?.p;
@@ -162,6 +167,7 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
    }
    if(!season&&s.levy&&s.gold>reserve()+500)for(const r of s.levy.rows)if(s.gold>reserve()+500)G.persuadeHouse(r.name);
    probe?.seasonal(season);
+   finale?.send();
    if(season===0&&s.calamitySeal&&s.calamity)G.postSeal(s.calamitySeal.by);
    for(const t of own()){
     if(t.missionId||s.over)continue;
@@ -183,7 +189,8 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
     for(const c of targets)if(G.dispatch(c.id,[{companyId:t.id,memberIds:ms.map(m=>m.id)}])===true){reports();break;}
    }
    probe?.beforeAdvance(season);
-   G.advanceTurn();reports();
+   finale?.check();
+   G.advanceTurn();finale?.check();reports();
   }
   const a=s.annualReports[0];if(a?.year!==year){assert.ok(s.over);break;}
   assert.equal(a.opening,opening);assert.equal(a.closing,s.gold);assert.equal(a.closing,a.opening+a.reward-a.payroll+a.other);
@@ -200,5 +207,5 @@ function run({world,seed,years,fixed,neglect,policy,educate,cover,early}){
   if(!probe&&(fixed||done||year%10===0||year===first||year===full))console.log(JSON.stringify({seed,year,...director,supply:a.supply||0,occupied:s.calamity?G.provincesOf(s.calamity).length:0,n,manned,peak,first,full,active,best,gold:s.gold,arrears:G.backPayTotal(),roster:s.mercs.length,jobs,works,defenses,auto:posts.reduce((n,p)=>n+(G.office(p).autoJobs||0),0),posts:posts.length,ending:s.over,seal:s.calamityLog?.[0]?.day,reward:a.reward,payroll:a.payroll,net:s.gold-opening,admin:a.admin||0,discount:a.discount||0,done}));
   if(done)break;
  }
- probe?.end();
+ if(finale)finale.end();else probe?.end();
 }

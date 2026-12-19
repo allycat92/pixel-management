@@ -82,7 +82,7 @@ module.exports=function development(G,globalData,safe){
    roster();
   }
  }
- function equip(){
+ function equip(stockOnly=false){
   const members=active().sort((a,b)=>b.level-a.level);
   const value=(m,it)=>{
    if(!it)return 0;
@@ -94,6 +94,7 @@ module.exports=function development(G,globalData,safe){
    const it=s.inventory.filter(x=>x.slot===slot&&gain(m,x)>0).sort((a,b)=>value(m,b)-value(m,a))[0];
    if(it){G.equip(m.id,it.id);stats.gear++;}
   }
+  if(stockOnly)return;
   const floor=keep()+(s.facilities.training>=4?400:100);
   for(let i=0;i<2;i++){
    const best=s.shop.filter(it=>s.gold>=floor+G.shopPrice(it)).flatMap(it=>members.map(m=>({it,m,g:gain(m,it)})))

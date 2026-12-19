@@ -13,7 +13,7 @@ module.exports=function(G,seed,neglect){
  assert.ok(['active','ignore','standard'].includes(regionalPolicy));
  const mode=neglect?'none':'supply';
  const rows=[],counts={},wins={},picked={},marks={};
- let lines,paid,fall,annual,attempts,target,opening;
+ let lines,openingLines,paid,fall,annual,attempts,target,opening;
  const plus=(o,k,n=1)=>o[k]=(o[k]||0)+n;
  const resolve=G.worldResult;
  G.worldResult=function(c,won,...rest){
@@ -37,7 +37,8 @@ module.exports=function(G,seed,neglect){
    if(year===outbreak)G.breakSeal(G.sealsOf(keeper)[0],keeper);
    if(policy==='late')stance=year<=100?'peace':'war';
    attempts=0;fall=0;opening=s.gold;target=year;
-   lines=G.supplyLines().map(l=>l.p);
+   // A successful final battle can dissolve the front before winter.
+   openingLines=G.supplyLines();lines=openingLines.map(l=>l.p);
    annual={seed,mode,year,stock:G.supplyLines().filter(l=>l.paid).length,opening,cal:s.calamity||'',initial:s.calamity?G.provincesOf(s.calamity).length:0,
      required:lines.length,price:s.frontSupply?.cost||0};
    pay();
@@ -103,7 +104,7 @@ module.exports=function(G,seed,neglect){
  }
  function beforeAdvance(season){
    if(season!==3)return;
-   pay();paid=G.supplyLines().filter(l=>l.paid).length;
+   pay();paid=openingLines.filter(l=>l.paid).length;
    if(regionalPolicy!=='standard'){
      annual.allies=s.frontSupply?.allies||[];
      annual.basePrice=s.frontSupply?.baseCost||annual.price;

@@ -125,13 +125,15 @@ const dayBandOf = (d) => (d <= 30 ? '001-030' : d <= 60 ? '031-060' : d <= 120 ?
 
 function mulberry(seed) {
   let a = seed >>> 0;
-  return () => {
+  const random = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  random.state=()=>a;
+  return random;
 }
 
 // 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 헌납 → 단련)로 부른다. 난수를 쓰지 않는다
