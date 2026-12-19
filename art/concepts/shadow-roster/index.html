@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>은빛 늑대 길드 · 직업별 초상화 시안</title>
+<style>
+*{box-sizing:border-box}body{background:#16121c;color:#f6eee4;font:16px/1.55 system-ui,sans-serif;margin:0 auto;max-width:1060px;padding:clamp(14px,4vw,42px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,4vw,34px)}h2{margin:26px 0 10px;color:#edc585;font-size:18px}
+a{color:#241829;background:#edc585;text-decoration:none;font-weight:700;padding:9px 16px;border-radius:5px}
+p{color:#c3b5c9;margin-top:12px;font-size:14px}
+section{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+figure{margin:0;background:#251f2c;text-align:center;border-radius:6px;overflow:hidden}
+figcaption{font-size:clamp(12px,1.25vw,14px);padding:6px 0}
+div{aspect-ratio:1;background-size:300% 300%;background-repeat:no-repeat}
+figure:nth-child(3n+1){color:#edc585}
+@media(max-width:820px){section{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<header><h1>은빛 늑대 길드 · 직업 초상화</h1><a href="../../../index.html?portraits=shadow">게임에서 미리 보기</a></header>
+<p>일반 단원 전용 시안 · 각 계열의 첫 세 칸은 기본 복장입니다. 다음 세 칸씩은 상급 직업 하나와 그 직업에서 갈라지는 최상급 직업 둘입니다.</p>
+<main></main>
+<h2>길드 출신 지휘관</h2>
+<p>한 열이 같은 인물입니다. 위에서부터 39세 이하, 40~54세, 55세 이상입니다.</p>
+<img src="female.png" alt="여성 지휘관 네 명의 연령별 초상" width="100%">
+<img src="male.png" alt="남성 지휘관 네 명의 연령별 초상" width="100%">
+<script>
+const groups = {
+  warrior: '전사 성기사 수호기사 성전사 검성 검신 광전사',
+  archer: '궁수 레인저 대륙_순찰자 야수_사냥꾼 저격수 천궁 노궁_대장',
+  mage: '마법사 원소술사 대마도사 뇌우술사 결계술사 봉인술사 시간술사',
+  cleric: '성직자 대사제 성자 신탁자 전투사제 심판관 성당_기사',
+  rogue: '도적 암살자 무영 독술사 대도 괴도 밀수왕'
+};
+for (const [key, names] of Object.entries(groups)) {
+  const [base, ...paths] = names.split(' ');
+  const heading = document.createElement('h2'), row = document.createElement('section');
+  heading.textContent = base + ' 계열';
+  document.querySelector('main').append(heading,row);
+  [base+' Ⅰ',base+' Ⅱ',base+' Ⅲ',...paths].forEach((name, i) => {
+    const fig = document.createElement('figure'), img = document.createElement('div'), label = document.createElement('figcaption');
+    img.style.backgroundImage = 'url(' + key + '.png)';
+    img.style.backgroundPosition = (i%3)*50+'% '+Math.floor(i/3)*50+'%';
+    label.textContent = name.replace('_',' ');
+    fig.append(img,label);
+    row.append(fig);
+  });
+}
+const jobs = ["검귀","철벽 수호자","전술가","창기병","덫사냥꾼","떠돌이 마법사","야전 의무관","해결사","노병","바람 사냥꾼","그림자 두목","음유 검객","야수 조련사","룬 대장장이","순례 기사","마검사","성광 기사","저주술사","해방 검투사","퇴역 제독","엘프 숲지기","전쟁군주","초원의 칸","공성 기술자","대심문관","해적왕","서리 영주","용살자","마귀 사냥꾼","대현자","빛의 사도","밤의 여왕","거인의 피","성화 마도사","성전 척후","달의 무녀","뿌리지기","성전 기사","성광 석궁수","은빛 순찰자","파문 성녀","가면 의적","투기장 패왕","마탑 계승자","해적 선장","몰락 기사단장","얼음 방패 처녀","초원 매사냥꾼","늪의 산파 마녀","현상금 사냥꾼","전투 수도사","작살 사냥꾼","설원 룬 새김꾼","궁정 연금술사","백발 검객","잿빛 용 사냥꾼"];
+for (const [first, last, title] of [[0,39,'대장'],[39,56,'특별 부관']]) {
+  const heading = document.createElement('h2'), row = document.createElement('section');
+  if (!first) heading.id = 'legacy';
+  heading.textContent = title + ' 직업 후계자 · ' + (last-first) + '종';
+  document.body.append(heading,row);
+  for (let i=first; i<last; i++) {
+    const fig = document.createElement('figure'), img = document.createElement('div'), label = document.createElement('figcaption');
+    const page = Math.floor(i/16), pos = i%16, size = page === 3 ? 3 : 4;
+    img.style.backgroundImage = 'url(legacy' + page + '.png)';
+    img.style.backgroundSize = size*100 + '% ' + size*100 + '%';
+    img.style.backgroundPosition = pos%size*100/(size-1)+'% '+Math.floor(pos/size)*100/(size-1)+'%';
+    label.textContent = jobs[i];
+    fig.append(img,label);
+    row.append(fig);
+  }
+}
+</script>
+</html>

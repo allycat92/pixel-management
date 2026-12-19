@@ -64,7 +64,7 @@ const vm = require('vm');
 
 const ROOT = process.env.SIM_ROOT || path.resolve(__dirname, '..', '..');
 // worlds/v1.js 는 이 트리에 없다 (existsSync 가 거른다). 옛 대륙을 없애기 전의 체크아웃(SIM_ROOT)은 world.js 가 읽을 때 WORLD_V1 이 있어야 해서 남겨 둔다
-const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'evil_path.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
+const FILES = ['data.js', 'classes.js', 'worlds/v1.js', 'worlds/v2.js', 'world.js', 'content.js', 'unit_rules.js', 'game.js', 'company.js', 'faction.js', 'contract.js', 'guild_years.js', 'guild_chapters.js', 'guild_era.js', 'guild_history.js', 'guild_saga.js', 'guild_world.js', 'seal_cycle.js', 'fronts.js', 'evil_path.js', 'captains.js', 'scout.js', 'stats.js', 'morale.js', 'muster.js']
   .filter((f) => fs.existsSync(path.join(ROOT, 'js', f)));   // 능력치 표가 생기기 전의 체크아웃(SIM_ROOT)도 돌릴 수 있게
 const HAS_STATS = FILES.includes('stats.js');
 // extra: 뒤에 덧붙일 파일(예: battle.js), prelude: 앞에 둘 코드(예: UI 대역)
@@ -125,13 +125,15 @@ const dayBandOf = (d) => (d <= 30 ? '001-030' : d <= 60 ? '031-060' : d <= 120 ?
 
 function mulberry(seed) {
   let a = seed >>> 0;
-  return () => {
+  const random = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  random.state=()=>a;
+  return random;
 }
 
 // 후반 금화 소모처 봇 규칙 (SIM_SINKS / opts.sinks). 하루를 시작할 때 봇의 다른 일보다 먼저, 아래 적힌 순서(후원 → 헌납 → 단련)로 부른다. 난수를 쓰지 않는다
@@ -501,6 +503,8 @@ function run(seed, days, mode, opts = {}) {
   const knobbed = opts.knobs && Object.keys(opts.knobs).length ? makeScript(battle || SHADOW ? ['battle.js'] : [], `var STAT_KNOBS = ${JSON.stringify(opts.knobs)};`) : null;
   (opts.script || knobbed || (battle ? (SCRIPT_BATTLE = SCRIPT_BATTLE || makeScript(['battle.js'])) : (SCRIPT = SCRIPT || makeScript(SHADOW ? ['battle.js'] : [])))).runInContext(ctx);
   const G = ctx.Game;
+  // 이전 경영 결과를 비교하는 회귀 검사 전용. 실제 게임과 기본 봇은 누적 출격 후유증을 적용한다.
+  if (process.env.SIM_LEGACY_CAREERS === '1') G.serviceWear = () => 0;
   // 옛 봇은 출격 중인 단원에게도 장비를 갈아 끼운다. 그 판을 그대로 재현해야 md5 기준이 유지되므로 장비 잠금(js/muster.js)을 끈다.
   // opts.equipGuard: true 면 실제 게임처럼 잠근다 (결과가 기준과 달라진다).
   G.equipGuard = !!opts.equipGuard;
@@ -644,7 +648,7 @@ function run(seed, days, mode, opts = {}) {
     const pCost = (t) => (G.promoteCost ? G.promoteCost(t) : t === 2 ? ctx.MASTER_COST : ctx.PROMOTE_COST);
     s.mercs.forEach((m) => {
       if (G.canPromote(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(1) + promoReserve() + 200 : s.gold > ctx.PROMOTE_COST + 300)) G.promote(m.id, ctx.PROMOTIONS[m.cls][coin()].key);
-      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][coin()].key);
+      if (G.canMaster(m) && m.status !== 'quest' && (useReserve ? s.gold > pCost(2) + promoReserve() * MASTER_WEEKS + 200 : s.gold > 1400)) G.promoteMaster(m.id, ctx.MASTERS[m.adv][ctx.MASTERS[m.adv].length === 1 ? 0 : coin()].key);
     });
     s.shop.slice().forEach((it) => { if (s.gold > G.shopPrice(it) + pay() * 2 + 400) G.buy(it.id); });
     const sum = (it) => (it ? Object.values(it.bonus).reduce((a, b) => a + b, 0) : 0);

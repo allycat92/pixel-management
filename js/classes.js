@@ -25,6 +25,7 @@ function describeBattle(b) {
     parts.push(`${b.shot ? '원거리' : '근접'}${b.aoe ? ' 범위' : ''}${b.hits ? ` ${b.hits}명` : ''} 공격 ×${b.dmg}`);
     if (b.dash) parts.push('돌진');
     if (b.stun) parts.push(`기절 ${b.stun}초`);
+    if (b.slow) parts.push('이동 둔화 '+b.slow+'초');
     if (b.drain) parts.push(`흡혈 ${pct(b.drain)}`);
     if (b.exec) parts.push(`빈사 대상 +${pct(b.exec)}`);
     if (b.dot) parts.push(`${b.shot === 'fire' ? '화상' : '독'} 초당 ×${b.dot[0]} ${b.dot[1]}초`);   // 불 투사체의 지속 피해는 「화상」 (정화의 불꽃 「화형의 원」, 12-03) — 엔진은 같은 dot
@@ -37,6 +38,7 @@ function describeBattle(b) {
     if (def) effects.push(`자신이 받는 피해 -${pct(def)}`);
     parts.push(`적중 시 ${effects.join(' · ')} (${dur}초)`);
   }
+  if (b.fall) parts.push(`지점 지정 · ${b.fall}초 뒤 낙하 · 벽 너머 시전 가능`);
   parts.push(`재사용 ${b.cd}초`);
   return parts.join(' · ');
 }
@@ -264,7 +266,7 @@ const MASTERS = {
       fx: { self: { types: { siege: 0.35, battle: 0.2 } } } },
   ],
   elementalist: [
-    { key: 'archmage', name: '대마도사', skill: '메테오', b: SK.shot('메테오', 'fire', 1.6, 90, 2.2, { aoe: 22 }),
+    { key: 'archmage', name: '대마도사', skill: '메테오', b: SK.shot('메테오', 'fire', 1.6, 90, 2.2, { aoe: 22, fall: 0.45 }),
       bonus: { int: 10, maxHp: 6 }, growth: { int: 1.0 }, outfit: '#5a1414', accent: '#f2c94c',
       fx: { self: { types: { hunt: 0.4, magic: 0.4, siege: 0.4, battle: 0.4 } } } },
     { key: 'stormmage', name: '뇌우술사', skill: '연쇄 번개', b: SK.shot('연쇄 번개', 'bolt', 1.0, 90, 1.6, { hits: 3, stun: 0.3 }),
@@ -462,7 +464,7 @@ const CAPTAIN_CLASSES = {
     [SK.shot('은탄', 'bolt', 3.2, 80, 0.85), SK.heal('퇴마의 빛', 1.4, 70, 10, { aoe: 24, buff: { def: 0.25, dur: 5 } })], { str: 0.5, dex: 0.5 }),  // 주인 3단 상향 12-05: 은탄 1.8→3.2·퇴마의 빛 1.2→1.4·자기 체력 +30%, 0.96→1.34 (d18-team-kit balanced 20 160 ÷ 0.9976)
   archmagus: cap('대현자', 'mage', '세상에 남은 마지막 대현자. 별을 떨어뜨리는 주문을 안다.', L('#1a1a4a', '#f2f2ff', 'hat', 'staff'),
     { name: '대현자의 가르침', power: 0.06, cls: { mage: 0.15 }, types: { magic: 0.2 }, vsCalamity: 0.15 },
-    [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30 })], { int: 1.5 }),
+    [SK.shot('비전 광선', 'bolt', 1.4, 100, 1.6, { hits: 2 }), SK.shot('별의 낙하', 'fire', 2.4, 110, 11, { aoe: 30, fall: 0.55 })], { int: 1.5 }),
   lightbearer: cap('빛의 사도', 'cleric', '새벽을 가져온다는 예언의 사도. 그녀 곁에서는 죽음도 머뭇거린다.', L('#f2ecd8', '#f39c12', 'none', 'mace'),
     { name: '새벽의 약속', power: 0.04, vsCalamity: 0.15, party: { death: 0.2, injury: 0.6 } },
     [SK.heal('빛의 숨결', 1.4, 80, 1.4, { aoe: 10 }), SK.heal('새벽의 기적', 2.0, 90, 12, { aoe: 50, buff: { def: 0.3, dur: 5 } })], { int: 1, hp: 0.5 }),
@@ -1304,3 +1306,155 @@ const MORALE_TEXT = {
     loyal: '대장이 쓰러질 때 우리 편 전투 사기 충격 -1 (의리 단원 3명까지)',
   },
 };
+
+// 범용 부대장(외부 용병단 단장, 세력 부대장)이 쓰는 특기
+const GENERIC_SPECIAL = {
+  warrior: SK.melee('돌격', 1.5, 9, { dash: true, stun: 0.4 }),
+  archer: SK.shot('일제 사격', 'arrow', 0.8, 95, 8, { hits: 3 }),
+  mage: SK.shot('화염 폭발', 'fire', 1.4, 85, 9, { aoe: 20 }),
+  cleric: SK.heal('집단 치유', 0.9, 60, 10, { aoe: 35 }),
+  rogue: SK.melee('급소 찌르기', 1.8, 8, { exec: 0.6, dash: true }),
+};
+
+// 추가 액티브는 현재 직업에서 한 개만 선택한다. 승급 전 직업의 기술은 누적하지 않는다.
+const MEMBER_ACTIVE = {
+  warrior: SK.melee('방패 반격',1.25,9,{selfBuff:{def:0.16,dur:2}}),
+  archer: SK.shot('발목 사격','arrow',1.25,95,9,{slow:1.8}),
+  mage: SK.shot('불꽃 파편','fire',1.05,85,10,{aoe:14}),
+  cleric: SK.heal('상처 봉합',1.4,75,9),
+  rogue: SK.melee('허점 찌르기',1.3,8,{exec:0.45}),
+  paladin: SK.heal('수호의 손',1.1,55,10,{buff:{def:0.12,dur:2}}),
+  swordmaster: SK.melee('잔월 베기',1.25,9,{aoe:14}),
+  ranger: SK.shot('쌍깃 화살','arrow',0.92,95,10,{hits:2}),
+  sniper: SK.shot('숨죽인 일격','arrow',1.65,112,10,{exec:0.45}),
+  elementalist: SK.shot('서릿불','fire',1.1,90,10,{aoe:15,slow:1.3}),
+  warder: SK.shot('봉쇄의 쐐기','bolt',1.2,90,9,{stun:0.55}),
+  highpriest: SK.heal('안식의 종',0.92,78,11,{aoe:19}),
+  battlepriest: SK.heal('전장의 축복',1.2,62,10,{buff:{atk:0.1,dur:3}}),
+  assassin: SK.melee('칼날 흘리기',1.45,9,{exec:0.55,selfBuff:{def:0.2,dur:2}}),
+  thief: SK.shot('모래 뿌리기','dagger',0.85,72,9,{aoe:14,slow:1.7}),
+  guardian: SK.rally('결속의 방벽',{def:0.12,dur:3},30,13),
+  crusader: SK.melee('성화 휩쓸기',1.35,10,{aoe:16,drain:0.18}),
+  swordsaint: SK.melee('낙화검',1.65,9,{dash:true,exec:0.4}),
+  berserker: SK.melee('피의 반격',1.65,9,{drain:0.3}),
+  pathfinder: SK.shot('갈래 화살','arrow',0.85,100,10,{hits:3}),
+  beastcaller: SK.shot('사냥꾼의 그물','web',0.95,88,10,{slow:2.5,aoe:16}),
+  skyarcher: SK.shot('유성시','arrow',1.55,115,10,{stun:0.55}),
+  arbalest: SK.shot('파성 쇠뇌','bolt',1.95,105,11,{exec:0.35}),
+  archmage: SK.shot('불비','fire',1.32,95,11,{aoe:19,fall:0.4}),
+  stormmage: SK.shot('분기 뇌격','bolt',0.92,95,10,{hits:2,stun:0.45}),
+  sealmaster: SK.rally('호신 부적',{def:0.11,stunRes:0.2,dur:3},36,13),
+  chronomancer: SK.shot('시간의 늪','bolt',1.15,92,10,{aoe:18,slow:3}),
+  saint: SK.heal('백합의 기도',1.05,85,11,{aoe:22}),
+  oracle: SK.heal('예견된 구원',1.55,90,10,{buff:{def:0.16,dur:3}}),
+  inquisitor: SK.shot('징벌의 사슬','holy',1.5,72,10,{stun:0.65}),
+  templar: SK.heal('성전의 맹세',1.25,65,10,{buff:{def:0.2,dur:3}}),
+  nightblade: SK.melee('초승달 기습',1.7,9,{dash:true,exec:0.6}),
+  poisoner: SK.shot('독침 세례','arrow',0.85,62,10,{hits:2,dot:[0.14,3]}),
+  phantom: SK.shot('환영 난격','dagger',1.25,76,9,{aoe:15,stun:0.35}),
+  smuggler: SK.shot('화약 주머니','fire',1.1,65,10,{aoe:17,slow:2}),
+};
+
+// 대장과 특별 용병은 승계 시 같은 직업의 기술을 사용한다. 기존 특기와 궁극기의 연결은 유지한다.
+const CAPTAIN_ACTIVE = {
+  blademaster: SK.melee('파공검',1.85,10,{dash:true,exec:0.45}),
+  ironwall: SK.melee('철문 닫기',1.25,11,{aoe:16,stun:0.65}),
+  tactician: SK.shot('퇴로 차단','bolt',1.15,95,11,{aoe:18,slow:2.4}),
+  lancer: SK.melee('창대 휘두르기',1.35,10,{range:16,aoe:16}),
+  huntress: SK.shot('사냥감 추적','arrow',1.75,110,10,{exec:0.55}),
+  hedgemage: SK.shot('잿불 씨앗','fire',1.25,95,11,{dot:[0.24,3]}),
+  fieldmedic: SK.heal('긴급 지혈',1.75,90,10,{buff:{def:0.18,dur:2}}),
+  fixer: SK.shot('은닉 단검','dagger',1.4,68,9,{slow:2}),
+  veteran: SK.melee('노련한 받아치기',1.6,10,{selfBuff:{def:0.24,dur:3}}),
+  windhunter: SK.shot('회오리 화살','arrow',1.1,102,11,{aoe:16,slow:1.5}),
+  shadowlord: SK.melee('어둠의 갈퀴',1.35,10,{aoe:14,drain:0.24}),
+  bard: SK.heal('회복의 후렴',0.85,64,12,{aoe:25}),
+  beastmaster: SK.shot('매의 발톱','arrow',1.6,100,10,{stun:0.55}),
+  runesmith: SK.melee('각인의 망치',1.45,10,{selfBuff:{atk:0.22,dur:3}}),
+  pilgrim: SK.heal('순례자의 샘',1.08,82,12,{aoe:24}),
+  spellblade: SK.shot('마력 파동','bolt',1.35,65,10,{aoe:14}),
+  saintknight: SK.rally('은총의 성역',{def:0.14,dur:3},45,14),
+  hexer: SK.shot('쇠약의 사슬','curse',1.06,90,11,{hits:2,slow:2}),
+  liberator: SK.melee('해방의 발차기',1.6,10,{stun:0.85}),
+  admiral: SK.shot('협공 신호탄','fire',1.2,95,11,{aoe:15,dot:[0.12,2]}),
+  elfwarden: SK.shot('덩굴 화살','arrow',1.15,105,11,{hits:2,slow:1.6}),
+  warlord: SK.melee('전장의 포식자',1.75,10,{drain:0.3}),
+  khan: SK.shot('초원의 추격','arrow',1.25,105,10,{hits:2}),
+  siegemaster: SK.shot('성벽 관통탄','bolt',2,105,11,{stun:0.35}),
+  inquisitorlord: SK.shot('심문관의 낙인','holy',1.6,90,11,{exec:0.55}),
+  pirateking: SK.shot('선장의 산탄','bolt',1.1,58,11,{hits:3}),
+  frostjarl: SK.melee('겨울의 일갈',1.25,11,{aoe:19,slow:2.6}),
+  dragonslayer: SK.melee('역린 가르기',2,11,{exec:0.5}),
+  demonhunter: SK.shot('봉마 탄환','holy',1.55,98,10,{stun:0.7}),
+  archmagus: SK.shot('비전 분광','bolt',1,100,12,{hits:3}),
+  lightbearer: SK.heal('여명의 장막',1.4,88,11,{buff:{def:0.25,dur:3}}),
+  shadowqueen: SK.melee('월식',1.75,10,{dash:true,drain:0.25}),
+  titan: SK.melee('바위 주먹',1.8,10,{range:15,stun:0.6}),
+  purifier: SK.shot('잔불 정화','fire',1.35,90,10,{exec:0.5}),
+  censer: SK.rally('성향의 가호',{stunRes:0.4,def:0.08,dur:4},40,13),
+  mooncaller: SK.heal('은월의 축복',1.55,90,10,{buff:{atk:0.16,dur:3}}),
+  rootkeeper: SK.melee('고목의 포옹',1.35,11,{aoe:16,slow:2,selfBuff:{def:0.15,dur:3}}),
+  crusader: SK.melee('성전의 일섬',1.6,10,{selfBuff:{atk:0.2,dur:3}}),
+  arbalest: SK.shot('심판의 쇠뇌','bolt',1.65,110,10,{exec:0.55}),
+};
+
+const HERO_ACTIVE = {
+  silverscout: SK.shot('은빛 추적탄','arrow',1.45,105,10,{slow:2}),
+  exsaint: SK.heal('속죄의 기도',1.55,85,10,{buff:{def:0.15,dur:3}}),
+  outlaw: SK.shot('도망자의 쇠못','dagger',1.15,65,10,{dot:[0.15,3]}),
+  pitchampion: SK.melee('투사의 역습',1.65,10,{drain:0.24}),
+  towerheir: SK.shot('마탑의 세례','fire',1.15,95,11,{aoe:16}),
+  corsair: SK.shot('쌍권총 속사','bolt',1,95,10,{hits:2}),
+  fallencommander: SK.melee('재기의 검',1.45,10,{selfBuff:{def:0.2,dur:3}}),
+  frostshield: SK.melee('빙판 밀치기',1.15,10,{aoe:14,slow:2}),
+  falconer: SK.shot('매의 눈','arrow',1.55,108,10,{exec:0.45}),
+  bogwitch: SK.shot('수렁의 손','curse',1,88,11,{aoe:16,slow:2.5}),
+  bountyhunter: SK.melee('추격자의 일격',1.45,9,{dash:true,exec:0.35}),
+  battlemonk: SK.heal('맥 짚기',1.25,64,10,{buff:{atk:0.12,dur:2}}),
+  harpooner: SK.melee('닻 내리기',1.35,10,{range:19,stun:0.7}),
+  runecarver: SK.shot('균열의 문자','bolt',1.4,92,10,{stun:0.55}),
+  alchemist: SK.heal('회복 분무',0.95,80,11,{aoe:20}),
+  whiteblade: SK.melee('설광 베기',1.3,10,{aoe:15}),
+  dragonhunter: SK.shot('비늘 파쇄탄','bolt',1.75,110,10,{slow:1.4}),
+};
+for (const [key, c] of Object.entries(CAPTAIN_CLASSES)) c.acts = [...c.acts, CAPTAIN_ACTIVE[key]];
+for (const [key, h] of Object.entries(HERO_CLASSES)) {
+  h.acts = [...h.acts, HERO_ACTIVE[key]];
+  h.aideActs = [...h.aideActs, HERO_ACTIVE[key]];
+}
+
+// 정예 계통은 일반 전직 선택지에 넣지 않는다. 성장과 패시브는 같은 계열을 따르고 기본기와 전용 특기를 강화한다.
+const ELITE_JOBS = {};
+function eliteLine(f, adv, master, names, skills) {
+  const a = 'elite_' + f, t = a + '_master';
+  function trainedBasic(b) {
+    const key = b.tgt === 'hurt' ? 'heal' : 'dmg';
+    return { ...b, [key]: +(b[key] * 1.15).toFixed(3) };
+  }
+  ADV_CLASSES[a] = { ...ADV_CLASSES[adv], b:trainedBasic(ADV_CLASSES[adv].b), key:a, name:names[0], portraitJob:adv, faction:f };
+  MASTER_CLASSES[t] = { ...MASTER_CLASSES[master], b:trainedBasic(MASTER_CLASSES[master].b), key:t, from:a, name:names[1], portraitJob:master, faction:f };
+  MASTERS[a] = [MASTER_CLASSES[t]];
+  MEMBER_ACTIVE[a] = skills[0];
+  MEMBER_ACTIVE[t] = skills[1];
+  ELITE_JOBS[f] = { adv:a, master:t, cls:ADV_CLASSES[a].base };
+}
+eliteLine('crown','paladin','guardian',['왕실 방패병','금관 근위기사'],
+  [SK.rally('방패 맞대기',{def:0.22,dur:4},34,10),SK.rally('금관의 성채',{def:0.3,stunRes:0.45,dur:5},40,11)]);
+eliteLine('north','paladin','crusader',['설원 맹약기사','백야의 서약기사'],
+  [SK.melee('빙결 강타',1.65,8,{slow:2}),SK.melee('동토 가르기',1.7,9,{aoe:18,slow:2})]);
+eliteLine('cities','sniper','arbalest',['상단 쇠뇌수','황금 인장 사수'],
+  [SK.shot('계약의 표적','bolt',1.95,115,9,{exec:0.5}),SK.shot('채무 청산','bolt',1.16,110,9,{hits:2,exec:0.45})]);
+eliteLine('church','highpriest','saint',['성유 사제','대성당 축성관'],
+  [SK.heal('성유 도포',1.15,80,10,{aoe:21,buff:{def:0.12,dur:3}}),SK.heal('순례자의 안식',1.3,90,10,{aoe:26,buff:{def:0.14,dur:3}})]);
+eliteLine('elves','ranger','pathfinder',['수림 감시자','고목의 파수꾼'],
+  [SK.shot('뿌리 올가미','arrow',1.85,100,8,{slow:2}),SK.shot('가시넝쿨 비','arrow',1.8,104,8,{aoe:20,slow:2.5})]);
+eliteLine('clans','swordmaster','berserker',['혈맹 전사','붉은 송곳니'],
+  [SK.melee('피의 맹약',1.9,8,{drain:0.35}),SK.melee('굶주린 초승달',1.82,9,{aoe:14,drain:0.4})]);
+eliteLine('jarls','swordmaster','swordsaint',['협만 도끼병','폭풍 도끼전사'],
+  [SK.melee('방패 쪼개기',1.9,8,{stun:0.6}),SK.melee('너울 내려찍기',1.85,9,{aoe:16,stun:0.9})]);
+eliteLine('marsh','warder','sealmaster',['늪지 주술사','독안개 현자'],
+  [SK.shot('독이끼','curse',1.32,90,8,{dot:[0.27,4]}),SK.shot('검은 수렁','curse',1.22,90,9,{aoe:17,dot:[0.3,4]})]);
+eliteLine('corsairs','assassin','nightblade',['갑판 기습병','검은 돛 약탈자'],
+  [SK.shot('돛줄 절단','dagger',1.75,62,8,{slow:1.6}),SK.shot('파도에 숨은 칼','dagger',1.14,65,9,{hits:2,stun:0.5})]);
+eliteLine('khan','ranger','beastcaller',['초원 유격수','바람갈기 명궁'],
+  [SK.shot('질풍 속사','arrow',1.02,100,9,{hits:2}),SK.shot('지평선 연사','arrow',0.87,100,9,{hits:3})]);

@@ -110,7 +110,8 @@ const ADJACENCY = {};
 // ───────── 용병단 ─────────
 const COMPANY_NAME_A = ['철벽', '붉은 매', '잿빛 늑대', '서리 칼날', '황혼', '검은 방패', '은빛 창', '폭풍', '늑대 이빨',
   '강철 장미', '무쇠 발굽', '바람칼', '흑요석', '들불', '까마귀', '푸른 사자', '모래 전갈', '새벽 종', '쇠사슬', '백랑'];
-const COMPANY_COLORS = ['#9c3b2e', '#3d5a9c', '#3f7a3a', '#6b3d7a', '#c58f1e', '#2e8a8a', '#5a5a6a', '#8f2d4a', '#b0702a', '#3a3f6b'];
+const COMPANY_COLORS = ['#9c3b2e', '#3d5a9c', '#3f7a3a', '#6b3d7a', '#c58f1e', '#2e8a8a', '#5a5a6a', '#8f2d4a', '#b0702a', '#3a3f6b',
+  '#156b82','#7d5744','#677622','#ad425f','#624497','#3a7065','#ba651e','#49576b','#885595','#396323'];
 
 // 외부 용병단 성향
 const DISPOSITIONS = {
@@ -150,8 +151,8 @@ const FACTION_LOANS = {
     { at: 75, base: 'leather', name: '붉은 모래 전사 갑옷', bonus: { hp: 24, dex: 8 } },
   ],
 };
-// 평판 60 이상이면 매주 세력 정예 용병이 길드 접수대에 온다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
-const ELITE_AT = 60;
+// 매 정산에 평판별 정예 지원자를 갱신한다. 평판이 0 아래로 떨어지면 본국으로 소환된다.
+const ELITE_AT = 60, ELITE_MASTER_AT = 90, ELITE_LIMIT = 2;
 const ELITE_LEVEL_BONUS = { elves: 4 }; // 엘프 정예는 수백 년을 산 숙련자다
 const FACTION_TRAITS = { crown: 'royalguard', north: 'northknight', cities: 'broker', church: 'blessed', elves: 'sylvan', clans: 'warcry' };
 

@@ -45,6 +45,19 @@ function begin(groups, o = {}) {
   return B.begin(JSON.parse(JSON.stringify(spec)));
 }
 const KILL = 1e9;
+{
+  const tank = () => man({ st: { hp: KILL, atk: 1, def: 0 } });
+  const field = () => begin([own([tank(),tank()]),foe([tank(),tank()])], {rule:'field',limit:0});
+  const long = field();
+  for (let i=0; i<3000 && !long.over; i++) {
+    if (i%400===0) long.units[2].hp -= KILL/20;
+    B.step(long);
+  }
+  check('ongoing field combat passes 135s without fatigue', !long.over && long.t>149 && !long.exhaustion);
+  const stalled = field();
+  for (let i=0; i<4000 && !stalled.over; i++) B.step(stalled);
+  check('stalled armies exhaust without a timeout verdict', stalled.exhaustion && stalled.over && stalled.end!=='time');
+}
 const hit = (st, v, src) => T.damage(st, v, KILL, false, src || null);   // 실제 쓰러짐 경로 (대신 맞기·치사 방지·Morale.down)
 const logOf = (st, pre, side) => st.mor.log.filter((x) => x.c.startsWith(pre) && (side == null || x.s === side));
 const sum = (xs) => r1(xs.reduce((a, x) => a + x.d, 0));

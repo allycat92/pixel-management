@@ -3,13 +3,13 @@
 
 const CLASSES = {
   warrior: {
-    name: '전사', desc: '튼튼한 근접 전투 요원. 토벌과 호위에 강하다.',
+    name: '전사', desc: '튼튼한 근접 전투 요원. 소탕과 호위에 강하다.',
     base: { str: 8, dex: 4, int: 2, hp: 32 },
     growth: { str: 2.2, dex: 1.0, int: 0.3, hp: 6 },
     outfit: '#9c3b2e', accent: '#d9a441', headgear: 'helmet', weapon: 'sword',
   },
   archer: {
-    name: '궁수', desc: '날렵한 원거리 사수. 탐사와 토벌 모두 무난하다.',
+    name: '궁수', desc: '날렵한 원거리 사수. 탐사와 소탕 모두 무난하다.',
     base: { str: 5, dex: 8, int: 3, hp: 24 },
     growth: { str: 1.2, dex: 2.2, int: 0.6, hp: 4 },
     outfit: '#3f7a3a', accent: '#a7d26a', headgear: 'band', weapon: 'bow',
@@ -94,12 +94,55 @@ const NAMES = [
 const SKIN_TONES = ['#f2c9a0', '#e0ac7e', '#c68a5c', '#8d5a3b', '#f5d6b8'];
 const HAIR_COLORS = ['#2b1d14', '#5a3720', '#a8642a', '#e3c565', '#c9c2b8', '#8c2f2f', '#3a3f6b'];
 
+// G63의 s/l은 머리 길이만 뜻한다. 초상과 전신 그림은 같은 얼굴 키를 쓴다.
+// 고유 인물의 합류 당시 연령. 이미 백발인 인물의 외형도 반영한다.
+// 후계자 복장 시트 순서. 앞 세 장은 4×4, 마지막은 3×3.
+const LEGACY_JOBS = [
+  'blademaster', 'ironwall', 'tactician', 'lancer', 'huntress', 'hedgemage', 'fieldmedic', 'fixer', 'veteran', 'windhunter', 'shadowlord', 'bard', 'beastmaster', 'runesmith', 'pilgrim', 'spellblade',
+  'saintknight', 'hexer', 'liberator', 'admiral', 'elfwarden', 'warlord', 'khan', 'siegemaster', 'inquisitorlord', 'pirateking', 'frostjarl', 'dragonslayer', 'demonhunter', 'archmagus', 'lightbearer', 'shadowqueen',
+  'titan', 'purifier', 'censer', 'mooncaller', 'rootkeeper', 'crusader', 'arbalest', 'silverscout', 'exsaint', 'outlaw', 'pitchampion', 'towerheir', 'corsair', 'fallencommander', 'frostshield', 'falconer',
+  'bogwitch', 'bountyhunter', 'battlemonk', 'harpooner', 'runecarver', 'alchemist', 'whiteblade', 'dragonhunter',
+];
+const JOIN_AGE = {
+  admiral:45, arbalest:30, archmagus:58, bard:27, beastmaster:32, blademaster:28,
+  censer:26, crusader:31, demonhunter:55, dragonslayer:31, elfwarden:38, fieldmedic:28,
+  fixer:32, frostjarl:39, hedgemage:23, hexer:29, huntress:25, inquisitorlord:38,
+  ironwall:30, khan:37, lancer:26, liberator:39, lightbearer:27, mooncaller:26,
+  pilgrim:24, pirateking:34, purifier:32, rootkeeper:48, runesmith:43, saintknight:28,
+  shadowlord:41, shadowqueen:33, siegemaster:42, spellblade:28, tactician:29, titan:38,
+  veteran:56, warlord:44, windhunter:30,
+  astel:26, belok:25, esben:35, grom:36, haida:26, isaac:24, ivan:54, kai:24,
+  kardin:38, lyra:29, marisol:31, morga:34, ophil:23, oswin:52, pio:23, seraphine:26, torbi:28,
+};
+const UNIT_FACES = {
+  warrior: { male: ['s_1', 's_2', 'l_1'], female: ['l_2'] },
+  archer:  { male: ['s_2', 'l_1'], female: ['s_1', 'l_2'] },
+  mage:    { male: ['s_1', 'l_2'], female: ['s_2', 'l_1'] },
+  cleric:  { male: ['s_1', 's_2', 'l_2'], female: ['l_1'] },
+  rogue:   { male: ['s_1', 's_2'], female: ['l_1', 'l_2'] },
+};
+const UNIT_NAMES = {
+  male: [
+    '레온', '카엘', '브란', '토린', '가렌', '하른', '드레이크', '오스카', '리안', '볼드',
+    '케인', '로웬', '에단', '그림', '다리우스', '테오', '자크', '울프', '바르크', '키릴', '노아',
+    '에릭', '발터', '휴고', '루카스', '라울', '마티아스', '로난', '세드릭', '루벤', '하겐',
+    '카스퍼', '로데릭', '오토', '이삭', '펠릭스', '알빈', '니콜라스', '다니엘', '에밀',
+  ],
+  female: [
+    '아리아', '세릴', '미라', '엘리스', '루나', '실비아', '이벨', '페이', '니아', '시엘',
+    '마르타', '벨라', '일레인', '카라', '셀레네', '에린', '모건', '헬가', '아델',
+    '그레타', '린다', '카밀라', '프리다', '아녜스', '로제', '클라라', '릴리아', '올리비아', '이네스',
+    '리디아', '나탈리아', '에바', '세실리아', '힐다', '베로니카', '플로라', '소피아', '브리타', '엘레나', '아멜리아',
+  ],
+};
+const UNIT_HAIR = [...HAIR_COLORS, '#783c29', '#422d45', '#bb8b52', '#554a44', '#c17859'];
+
 // 의뢰 유형: 스탯 가중치가 다르다
 // rule: 능력치 전투(js/stats.js)에서 이긴 것으로 치는 조건 — 'hold' 는 끝까지 버텨도 승리, 없으면 'field'(시간 안에 적을 무너뜨려야 승리)
 const QUEST_TYPES = {
   hunt: {
-    cat: 'monster', name: '토벌', icon: 'sword', weights: { str: 1.3, dex: 0.8, int: 0.6, hp: 0.12 },
-    titles: ['{e} 토벌', '{e} 소굴 소탕', '{e} 무리 퇴치', '날뛰는 {e} 처치'],
+    cat: 'monster', name: '소탕', icon: 'sword', weights: { str: 1.3, dex: 0.8, int: 0.6, hp: 0.12 },
+    titles: ['{e} 소탕', '{e} 소굴 소탕', '{e} 무리 퇴치', '날뛰는 {e} 처치'],
   },
   escort: {
     cat: 'monster', name: '호위', icon: 'shield', weights: { str: 1.0, dex: 0.9, int: 0.6, hp: 0.2 }, rule: 'hold',
@@ -152,6 +195,8 @@ const QUEST_TYPES = {
     cat: 'campaign', name: '결전', icon: 'sword', weights: { str: 1.1, dex: 0.8, int: 0.8, hp: 0.2 },
     titles: ['{p} 회전', '{p} 결전', '{p} 공방전'],
   },
+  greatHunt: {cat:'monster',name:'토벌',icon:'sword',raidSize:30,weights:{str:1.3,dex:0.8,int:0.6,hp:0.12},titles:['{e} 토벌']},
+  grandHunt: {cat:'monster',name:'대토벌',icon:'sword',raidSize:50,weights:{str:1.3,dex:0.8,int:0.6,hp:0.12},titles:['{e} 대토벌']},
 };
 
 // 시설 설명은 FACILITY_TUNING(아래) 표에서 만든다 — 글이 코드와 다시 어긋나지 않게 (모든 판: 판의 표 Game.facT() 를 읽는다. 글만이라 md5 는 그대로).
@@ -163,10 +208,10 @@ const FACILITIES = {
       l ? `쉬는 단원(다친 단원 제외) 피로 회복 +${D.rest * l}/일` : null,
       D.calmAt != null && l >= D.calmAt ? '7일 넘게 쉬어도 의욕 −2/일이 붙지 않음' : null].filter(Boolean).join(' · ');
   } },
-  barracks:  { name: '사무실', max: 4, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
+  barracks:  { name: '사무실', max: 9, baseCost: 220, desc: (l) => {   // 사무실(키 barracks, 옛 이름 병영). 용병단 인원(대장 1 + 부관 1 + 대원 3)은 사무실과 상관없다 (5인 용병대)
     // 새 규칙 판: 침상은 max(옛 식, 여관·용병단 식)이라 사무실 한 단계가 늘리는 침상은 0~4 — 「용병단마다 +4」 대신 그 단계의 실제 침상 수를 보인다
     // 스카우팅 판 (주인 12-07 답 3): 외부 용병단 시장 2 + ⌊단계 / 2⌋곳을 길드 접수대 대신 사무실이 맡는다 (최대 4곳 그대로 — js/company.js refreshMarket)
-    const T = facTab(), B = T.barracks.co, nCo = B[0] + B[1] * l, M = T.tavern.market;
+    const T = facTab(), nCo = facCompanies(T,l), M = T.tavern.market;
     return `직속 용병단 최대 ${nCo}개${T.dorm.bedsCo ? ` · 여관 침상 ${facBeds(T.dorm, facDorm(), nCo)}개` : ''}${facScout() ? ` · 외부 용병단 시장 최대 ${M[0] + Math.floor(l / M[1])}곳(2주마다 시장을 갱신할 때 반영)` : ''}`;   // Q96 L18-5: 증축해도 시장은 다음 갱신 때 늘어난다 (js/company.js marketFac)
   } },
   training:  { name: '훈련장', max: 5, baseCost: 150, desc: (l) => {
@@ -180,6 +225,7 @@ const FACILITIES = {
       g != null ? '선배 지도: 대장 아닌 대원이 기준 레벨보다 낮으면 의뢰·훈련 경험치 배율' : null,
       g != null ? `(1레벨 차이마다 +${CU.perLevel}배, 최대 ${CU.max}배)` : null,
       g != null ? `선배 지도 기준 레벨: 길드 기대 레벨과 천장 −${g} 중 높은 쪽` : null,   // 단계마다 바뀌는 몫만 따로 한 줄 (시설 카드 「다음:」은 바뀐 줄만 보임)
+      facLive() && Game.yearTurns && l>=4 ? `신규 단원 은퇴 사범 지도 · 레벨 차이 1당 추가 경험치 +${(l-3)*2}%p` : null,
       T.promoCut ? `상급·최상급 승급비 −${facPct(T.promoCut * l)}%` : null].filter(Boolean).join('\n');
   } },
   infirmary: { name: '의무실', max: 5, baseCost: 130, desc: (l) => {
@@ -260,7 +306,7 @@ const STAFF_ROLES = {
 // pace 는 s.paceRule >= 3 인 판(Game.facPace() — P1 성장 쪽 판 1 · 등급 쪽 판 2 는 옛 표)만 읽는 「새 표」 덮어쓰기 (FACILITY_PACE, Game.facT()).
 //   dorm: beds [기본, 단계당] 침상 (옛 6 + 3×단계). bedsCo [기본, 단계당, 최대 용병단당] 이 있으면 둘 중 큰 쪽 (옛 null — 새 표 2 + 2×단계 + 4×최대 용병단:
 //         사무실 4·여관 5 면 32). rest: 쉬는 단원 피로 회복 +rest×단계/일 (옛에도 있던 숨은 효과 2). calmAt: 이 단계부터 「7일 넘게 쉬면 사기 −2」 없음 (옛 null)
-//   barracks.co: 직속 용병단 최대 co[0] + co[1]×단계
+//   barracks.co: 4단계까지 co[0] + co[1]×단계, 이후 단계당 2개 추가 (facCompanies)
 //   training: 쉬는 단원 경험치 단계 × LEVEL_TUNING.trainXp (7, 레벨 표 쪽 값 — 지도 배율 받음) 에 더해
 //         share: 「레벨 몫 훈련」 대장 아닌 쉬는 대원이 훈련 천장(가장 센 직속 용병단의 대장 아닌 평균 레벨 − ceilGap) 아래면 하루 max(trainXp×단계, share×단계×자기 다음 레벨 경험치) (옛 0)
 //         mentorGap[단계]: 「선배 지도 넓힘」 대장 아닌 대원의 기대 레벨 = max(등급 기대 레벨, 천장 − mentorGap[단계]) (옛 null)
@@ -309,6 +355,8 @@ const facVetCapT = () => (facLive() ? Game.lvT() : LEVEL_TUNING).lateCaps.vet;  
 const facVetCap = () => (facLive() ? Game.lateCap('vet') : LEVEL_TUNING.lateCaps.vet.min);
 const facPct = (x) => Math.round(x * 1000) / 10;   // 0.012 × 5 → 6, 0.08 × 3 → 24
 // 여관 침상 (Game.capacity 와 설명이 같이 쓴다): 옛 식 beds, bedsCo 가 있으면 둘 중 큰 쪽 — 옛 식보다 줄어드는 경우는 없다
+// Preserve existing offices. Each regional administration adds three commands.
+const facCompanies = (T,lv) => T.barracks.co[0]+T.barracks.co[1]*lv+2*Math.max(0,lv-4);
 const facBeds = (D, lv, nCo) => { const n = D.beds[0] + D.beds[1] * lv; return D.bedsCo ? Math.max(n, D.bedsCo[0] + D.bedsCo[1] * lv + D.bedsCo[2] * nCo) : n; };
 
 const RANKS = [

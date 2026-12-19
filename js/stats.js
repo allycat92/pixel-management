@@ -358,7 +358,7 @@ const Stats = (() => {
   }
   // 의뢰 유형 적성: 그 유형이 높이 치는 능력치를 가진 단원에게 주는 덤 (1.00 ~ APT_MAX, 벌은 없다)
   const WAVG = (() => {
-    const ks = Object.keys(QUEST_TYPES), o = { str: 0, dex: 0, int: 0 };
+    const ks = Object.keys(QUEST_TYPES).filter(k=>!QUEST_TYPES[k].raidSize), o = { str: 0, dex: 0, int: 0 };
     ks.forEach((k) => ['str', 'dex', 'int'].forEach((a) => { o[a] += QUEST_TYPES[k].weights[a] / ks.length; }));
     return o;
   })();
@@ -396,10 +396,7 @@ const Stats = (() => {
     p.fatigue = Game.fatigueState(m).mul;
     p.bond = 1;
     if (party) {
-      const others = party.filter((x) => x.id !== m.id);
-      const friends = others.filter((x) => Game.rel(m, x) >= FRIEND_REL).length;
-      const rivals = others.filter((x) => Game.rel(m, x) <= RIVAL_REL).length;
-      p.bond = (1 + 0.08 * Math.min(friends, 2)) * Math.pow(0.9, rivals) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
+      p.bond = Game.partyBond(m, party) * (party.some((x) => x.trait === 'commander') ? 1.08 : 1);
     }
     p.lead = ctx.company ? Game.cohesionMul(ctx.company) * Game.leaderMul(ctx.company, type, ctx.members, ctx.contract, true) * Game.memberLeadMul(ctx.company, m, ctx.members) : 1;
     p.apt = type ? aptOf(m, type) : 1;
@@ -412,6 +409,8 @@ const Stats = (() => {
     const r = raw(m), p = parts(m, ctx);
     let mul = p.trait * p.morale * p.fatigue * p.bond * p.lead * p.apt;
     if (KN.COND_EXP !== 1) mul = Math.pow(mul, KN.COND_EXP);
+    p.harmony = Game.guildHarmony(m);
+    mul *= p.harmony;
     // 범용 특성(유닛 개성화 v2)의 체력·공격·방어 배율 — 새 특성이 없는 대원은 모두 1
     const fx = Game.hasFx(m)
       ? { hp: Game.traitFx(m, 'hp'), atk: Game.traitFx(m, 'atk'), def: Game.traitFx(m, 'def') } : null;
@@ -472,7 +471,7 @@ const Stats = (() => {
     const low = normal ? (KN.BM_LOW_K[star] || 1) : bm && q.final ? KN.BM_FINAL_K : 1;
     return { lv, k: base * KN.ENEMY_K * (KN.KIND_K[kindOf(q)] || 1) * low, kraw: base };
   }
-  // 이긴 것으로 치는 조건: field = 제한 시간 안에 적을 무너뜨려야 한다, hold = 끝까지 버텨도 이긴다
+  // 이긴 것으로 치는 조건: field = 적을 무너뜨려야 한다, hold = 끝까지 버텨도 이긴다
   const ruleOf = (q) => (q.boss || q.final ? 'field' : (QUEST_TYPES[q.type] && QUEST_TYPES[q.type].rule) || 'field');
 
   // ───────── 예상 전력비 (전술·위치·시드 없이 능력치와 스킬 빈도만으로) ─────────
@@ -551,8 +550,8 @@ const Stats = (() => {
   const timeSurvival = (tk, lim, edge) => 1 / (1 + Math.pow((tk - edge) / (KN.BM_TIME_TAU * lim), KN.BM_TIME_K));
   // 표시는 전투 예상과 같은 시간 보정식에서 온다. 버티는 의뢰에는 해당하지 않는다.
   function timeRisk(spec) {
-    if (!spec.bm || spec.rule === 'hold' || KN.BM_TIME_K <= 0) return false;
-    const lim = spec.limit || KN.LIMIT, edge = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups);
+    if (!spec.bm || spec.limit === 0 || spec.rule === 'hold' || KN.BM_TIME_K <= 0) return false;
+    const lim = spec.limit || KN.LIMIT, edge = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups)*(spec.hpScale||1);
     // 현 보정값에서 약 31초: Q11의 2인 거점 공략부터 이유를 표시한다.
     return tk > edge && timeSurvival(tk, lim, edge) <= 0.92;
   }
@@ -673,8 +672,8 @@ const Stats = (() => {
       // 궁극기의 기대값 (P3): 궁극기를 빼고 본 단어로 발동 확률을 고른다
       if (spec.groups.some((g) => g.units.some((u) => u.ult))) cal *= ultCal(spec, bandOf(sure(m * cal)));
       // 4단계 시간 보정: 버티는 의뢰가 아니면 적을 다 깎는 어림 시간으로 ① R 을 고치고 ② 시간 초과의 몫만큼 승률을 깎는다
-      if (spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
-        const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd);
+      if (spec.limit !== 0 && spec.rule !== 'hold' && KN.BM_TIME_K > 0) {
+        const lim = spec.limit || KN.LIMIT, T0 = KN.BM_TIME_EDGE * lim, tk = killTime(spec.groups, sd)*(spec.hpScale||1);
         const R1 = sure(m * cal * Math.pow(KN.BM_TIME_MID * lim / Math.max(tk, T0), KN.BM_TIME_BIAS));
         return tk > T0 ? fromP(R1, timeSurvival(tk, lim, T0)) : { R: +R1.toFixed(3), band: bandOf(+R1.toFixed(3)) };
       }

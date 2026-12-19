@@ -382,7 +382,8 @@ Object.assign(Game, {
     if (!STARTER_CAPTAINS.includes(key) || s.captains[key].status !== 'candidate') return;
     STARTER_CAPTAINS.forEach((k) => { s.captains[k].status = k === key ? 'joined' : 'lost'; });
     const m = this.makeNamedCaptain(key, 2);
-    s.mercs.push(m);
+    this.enlist(m);
+    if (this.yearTurns) { delete s.accounts; this.beginAccounts(); }
     const co = this.ownCompanies()[0];
     if (co) { m.companyId = co.id; co.leaderId = m.id; }
     this.log(`${CAPTAINS[key].title} ${m.name}${josa(m.name, '이', '가')} 첫 용병대장이 되었습니다. 다른 후보 ${STARTER_CAPTAINS.length - 1}명은 각자의 길을 찾아 떠났습니다.`, 'good');
@@ -667,9 +668,10 @@ Object.assign(Game, {
     const level = M.lv ? (base >= 20 ? base : Math.min(base + M.lv, 19)) : base;
     const m = this.makeNamedCaptain(key, level, r);
     cs.status = 'joined';
+    this.winRace('cap',key);
     delete cs.wait;
     this.capFreed();   // 합류 대화가 뜨는 날: 기다리던 대장은 다음 날 찾아온다 (영입 자리)
-    s.mercs.push(m);
+    this.enlist(m);
     const gains = [];
     if (M.gear) { const it = this.makeUniqueItem(M.gear); s.inventory.push(it); gains.push(`이름 있는 장비 「${it.name}」`); }
     for (let i = 0; i < M.vet; i++) {
@@ -681,7 +683,7 @@ Object.assign(Game, {
         const nat = s.unitRule ? this.rollUnitNature(s.nextId) : null;
         const u = this.makeVeteran(cls, this.veteranLevel(), r, nat);   // 새 규칙 판: 10 넘는 숙련병은 승급된 채로 (lateCaps.vet)
         u.meritVet = 1;   // 영입 과제 「상급 이상 대원」 셈에서 뺀다 (plan §20 안 A)
-        s.mercs.push(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
+        this.enlist(u); gains.push(`숙련 ${CLASSES[cls].name} ${u.name}(Lv.${u.level})`);
       }
     }
     if (M.rep) gains.push(`명성 +${this.addRep(M.rep)}`);
@@ -916,7 +918,7 @@ Object.assign(Game, {
   capTrialHitAtReturn(c, days) {
     const s = this.state, E = SCOUT_RULES.capEvent;
     if (!this.capTrialOn() || !this.capTrialPlain(c) || E.relax == null || !(days > 0)) return [];
-    const ref = this.boldStar(), ret = s.day + days;
+    const ref = this.boldStar(), ret = this.tripDate(days).returnDay;
     return this.capTrialKeys().map((k) => {
       const cs = s.captains[k];
       if (this.capTrialFits(k, cs, c, ref, s.day, s.day) || this.capTrialFits(k, cs, c, ref, s.day, ret) !== 2) return null;

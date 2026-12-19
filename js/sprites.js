@@ -234,13 +234,16 @@ const Sprites = (() => {
     if (cap) { outfit = cap.outfit; accent = cap.accent; }
     if (hc) { outfit = hc.outfit; accent = hc.accent; }
     if (look.tint) { outfit = look.tint.outfit; accent = look.tint.accent; }
-    return { hair: look.hair, skin: look.skin, outfit, accent };
+    const stage = look.officer != null && typeof Game !== 'undefined' ? Game.portraitStage(look) : 0;
+    const hair = stage === 2 ? '#d4ccc3' : stage === 1 ? '#90817c' : look.hair;
+    return { hair, skin: look.skin, outfit, accent };
   }
   // 일반 단원 그림 틀 이름 <기본 직업>_<s|l>_<1|2> — 초상(portrait/merc/*)과 전신 틀(sheet/merc/*)이 같은 규칙이라 같은 단원은 같은 얼굴 번호.
   // look 필드(피부·머리·직업·전직)만으로 정한다 — 게임 난수(시뮬 RNG)를 쓰지 않는다. 대장·영웅(고유 그림이 따로 있음)은 null.
   function mercTemplate(look) {
     if (!look || look.cap || look.hcls || look.npc) return null;
     const base = MERC_BASE.includes(look.cls) ? look.cls : 'warrior';
+    if (look.face && UNIT_FACES[base]?.[look.gender]?.includes(look.face)) return `${base}_${look.face}`;
     const str = `${look.skin}${look.hair}${look.cls}${look.adv || ''}`;
     let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
     return `${base}_${look.longHair ? 'l' : 's'}_${(h % 2) + 1}`;

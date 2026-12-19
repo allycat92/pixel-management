@@ -226,7 +226,7 @@ const Morale = (() => {
     const j = (w, x, y) => (typeof josa === 'function' ? josa(w, x, y) : x);
     const T = { down: a ? `${a} 쓰러짐` : '한 명 쓰러짐', capt: a ? `${a} 대장 쓰러짐` : '대장 쓰러짐', slayer: `학살자 ${a ? `${a} ` : ''}쓰러짐`, kill: '처치',
       boss: a ? `보스 ${a} 쓰러짐` : '보스 쓰러짐', bossSide: a ? `보스 ${a}${j(a, '을', '를')} 잃음` : '보스를 잃음', fearless: '겁 없는 무리 무너짐',
-      betray: '배신', lone: '마지막 한 명이 물러남', revive: a ? `${a} 다시 일어섬` : '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
+      breach: '성벽 돌파', wallLost: '성벽 함락', betray: '배신', lone: '마지막 한 명이 물러남', revive: a ? `${a} 다시 일어섬` : '다시 일어섬', dawn: '새벽의 부활', undying: '서른 번의 전쟁', ballad: '영웅의 발라드', shout: '함성',
       warlord: '군세 통솔', zeal: '성전의 기세', rally: a ? `지휘를 이은 ${a}${j(a, '이', '가')} 대열을 추스름` : '지휘를 이은 사람이 대열을 추스름', warcry: '전쟁 함성 특성의 처치', cry: '외침', march: '행군가', awe: '보스의 위압', bossHit: '보스의 일격', roar: '포효' };
     const t = T[k] || k;
     if (side !== 0 && side !== 1 || !d) return t;

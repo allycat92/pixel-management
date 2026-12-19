@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="44" viewBox="0 0 120 44" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="paint" x2="0" y2="1">
+      <stop stop-color="#aa4c3f"/><stop offset=".48" stop-color="#85302c"/><stop offset="1" stop-color="#591e20"/>
+    </linearGradient>
+    <g id="stud">
+      <path fill="#321b0e" d="M0-3 3 0 0 3-3 0Z"/>
+      <path fill="#e8b868" d="M0-2 2 0 0 2-2 0Z"/>
+      <path fill="#fff3b6" d="M-1-1h2v1h-2z"/>
+    </g>
+  </defs>
+  <path fill="#150e0b" d="M5 0H115V2H118V5H120V39H118V42H115V44H5V42H2V39H0V5H2V2H5Z"/>
+  <path fill="#74451e" d="M6 1H114V3H117V6H119V37H117V40H114V42H6V40H3V37H1V6H3V3H6Z"/>
+  <path fill="#e4b36b" d="M6 1H114V3H117V6H119V33H117V36H114V39H6V36H3V33H1V6H3V3H6Z"/>
+  <path fill="#3f1417" d="M7 3H113V5H116V7H117V35H115V37H112V39H8V37H5V35H3V7H4V5H7Z"/>
+  <path fill="url(#paint)" d="M8 4H112V6H115V8H116V33H114V35H112V37H8V35H6V33H4V8H5V6H8Z"/>
+  <path fill="#e89167" d="M8 4H112V6H8ZM5 7H7V9H5ZM113 7H115V9H113Z"/>
+  <g fill="none" stroke="#3f1417" opacity=".22">
+    <path d="M9 9Q46 6 64 9T111 8M7 13Q15 14 28 12T78 12M9 32Q38 30 73 33T112 31M58 28Q87 30 113 26"/>
+  </g>
+  <path fill="#e89167" opacity=".25" d="M10 10H110V11H10ZM12 34H108V35H12Z"/>
+  <use href="#stud" x="6" y="21"/><use href="#stud" x="114" y="21"/>
+</svg>

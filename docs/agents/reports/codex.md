@@ -606,3 +606,630 @@ C20 후보 `11e1ad5`를 기준 `f4eccc4`와 비교했습니다. 전투 모드 �
 | 전사 | 2 | 8 | 0 |
 | 그림자 여왕 | 2 | 8 | 0 |
 | 합계 | 12 | 48 | 0 |
+
+## C33-crosscheck-sheet-retry — 2026-11-29
+
+- 기준 `28d1e66`, 후보 `2da9dd1`. 로컬 Chrome에서 해당 커밋의 `js/art.js`를 각각 로드하고 Playwright로 `sheet_captain_lancer.png` 요청만 중단하거나 2.2초 지연했다. 매번 새 페이지에서 실행했다.
+- 기준·후보 무실패는 요청 1회. 1회 실패는 1.023초 뒤 2번째 요청에서 복구, 2회 실패는 1.024초와 추가 3.003초 뒤 3번째 요청에서 복구. 3회 실패는 1.015초와 추가 3.003초 뒤 종료했고 관전 캔버스는 시트 없이 동작했다. 지연 성공은 요청 1회였다. 각 경우 테스트 창에서 추가 요청은 없었다.
+- 창기병을 배치해 파견·귀환 후 관전 화면을 4배속으로 설정하고 전투 스텝을 끝까지 진행했다. 시드 `89690692`. 시작·관전·귀환 해시는 기준·대조·실패 주입 3종에서 모두 `1696660917`, 지연 성공에서는 모두 `81144175`였다. 지연 시나리오와 대조군 사이 해시 차이의 원인은 확인하지 못했다.
+- 후보의 JS 변경은 `js/art.js`뿐이다. roll 시뮬레이션 `6 200`의 MD5는 기준값 `f1712f75dd50877f69a65caf254be083`과 일치했다. 재시도 판정 통과. 브라우저 검증 범위는 로컬 Chrome의 창기병 시트와 해당 전투이며 실제 자원 부족은 재현하지 않았다.
+
+## C38-succession-result — 2026-12-13
+
+- 후보 `de98d9a1`. 인계 지시는 `agent/dot-codex-handoff`의 `a9f52a87`에서 받았다. 실제 아군 승계가 정산되는 곳에서 편·시각·유닛 ID·이름·역할을 기록한다. 전투 결과의 선택 필드로 저장하며 공용 결과 창에서 읽는다.
+- Q132 기준판 `f30f9c69`, 새 Chrome 프로필, 스카우팅 세계 시드 13231, 바렌·첫 일반 대원 부관. 공개 재현 절차에서 이전 의뢰 선택을 알 수 없어 첫 1일 일반 의뢰를 택했다. D1 의뢰 12(왕의 다리 보급품 수송 호위), D3 의뢰 19(숲 트롤의 습격 저지), D6 의뢰 21(세관 보급품 수송 호위)로 진행했고 D7 목표 의뢰가 뜨지 않았다. 원본 시드 `2609347330`·해시 `1611885565`는 미확인.
+- 별도 통제 전투에서 고블린 사냥에 같은 부대를 파견하고 대장 전투 HP를 1로 둔 동일 편성을 비교했다. 시드 `2`, 판정 해시 `1535379965`. 후보의 새 필드를 제외한 두 결과 JSON 전체(사기·의욕·보상 포함)가 같았다. 390/1280px에서 결과 단계 저장 후 새로고침, 재생 없이 「6.55초 · 대리 부관 모건이 지휘를 이어받았습니다.」가 보였다. 정식 부관과 승계 패시브만 켠 기술 승계를 각각 구별했다. 승계 없는 편성은 해시 `4017975372`로 양쪽이 같고, 옛 저장처럼 필드를 제거해 복원하면 문구가 나오지 않았다.
+- `node tools/sim/morale_test.js --bot` 361 통과·0 실패(굴림 재생 16 포함), `node tools/sim/battle.js 100` 400건 판정 불일치 0, `node tools/sim/bot.js` 12판 모두 구원·파산 0. 굴림 6×200 JSON MD5는 기준·후보 모두 `f8b2beb949f935df0053e8a39aeb1799`.
+- 통제 전투 결과 화면 [390 기준](shots/C38/base-390.png) · [390 후보](shots/C38/candidate-390.png) · [1280 기준](shots/C38/base-1280.png) · [1280 후보](shots/C38/candidate-1280.png).
+
+## C38 A17 FIX — STARTED
+
+- A17 adbca32, 요청 blob 81c32ae63845858832aa09236a32f037cba8541d. 이 대화에서 화면 수정과 검증에 착수.
+
+## C38 A17 FIX — REVIEW (2026-12-13)
+
+- 후보 `e08cdb3e`, A17 `adbca32`, 요청 blob `81c32ae63845858832aa09236a32f037cba8541d`. 후속 수정 납품. 결과 화면(JS/CSS)에서만 승계가 있는 판의 시각을 소수 둘째 자리로 통일하고, 저장된 아군 이름 있는 쓰러짐·승계·후퇴를 시각 순서로 표시한다. 기록 없는 시각은 경과에서 제외한다.
+- 격리 Chrome에서 스카우팅 LCG 13231, 바렌·대리 부관 볼드, D1 #11 → D3 #13 → D5 #15 → D7 #23으로 원본 D8 재현. 시드 `2609347330`·해시 `1611885565`. 결과 단계 저장 후 재생 없이 새로고침하면 390/1280 모두 10.50초 바렌 → 10.55초 볼드 승계 → 10.60초 볼드 쓰러짐 → 12.45초 아군 후퇴 순으로 표시된다. [390](shots/C38/fix-390.png) · [1280](shots/C38/fix-1280.png)
+- 동일 저장에 기술 승계 역할과 오스윈 이름을 넣은 표시 검증에서 390px 마지막 어절은 한 줄 조각이고 가로 넘침 0이었다. [390 기술 승계](shots/C38/fix-skill-390.png) 같은 결과 화면에 통제 사례 시각을 넣어 6.50 → 6.55 순서 및 시각 누락에 가짜 줄 0을 확인했다. 시드 2는 이번에 다시 전투로 돌리지 않았다. D8의 승계 필드 제거 저장과 실제 D5 무승계(시드 `675171009`, 해시 `2907466961`)를 다시 열면 경과 줄 0.
+- `node --check js/ui.js` 통과, `morale_test.js --bot` 361 통과·0 실패(굴림 재생 16 포함), `battle.js 100` 400건 불일치 0, `bot.js` 12판 구원·파산 0. 엔진·저장 코드는 변경하지 않았다.
+
+## C38-PACK — REVIEW
+
+- 정본 `2a35a85fcf3d27a063357060045603726e433cca`에서 별도 worktree를 만들고 검수된 두 코드 커밋만 적용했다. 제안 `ec035e6d5e416ec048e6c05f0788093aff82f28b`. 변경 파일 `css/style.css`, `js/morale.js`, `js/muster.js`, `js/ui.js`는 검수 후보 `e08cdb3e`와 일치. [초안 PR #5](https://github.com/allycat92/pixel-management/pull/5)
+- JS 문법 통과, 사기 361 통과(Windows CRLF를 검사기가 읽을 때만 LF로 정규화), 전투 판정 400건 불일치 0, 기본 봇 12판 구원. 구형 저장·무승계와 390/1280px 확인은 [Gemini A17-W2 검수](https://github.com/allycat92/pixel-management/blob/c5c648484ced1d64b1b83409d31aba31c66536e0/docs/agents/reports/antigravity.md#a17-w2--review). 통제 시드 2는 독립 검수에서 재실행하지 않았다.
+
+## C39-first-battle-morale-help — STARTED
+
+- 요청 blob `1af358d837b13aa57dfebd228c85687ad842f1c3`. 인계 `e178af45`에서 착수.
+
+## C39-first-battle-morale-help — REVIEW
+
+- 요청 blob `1af358d837b13aa57dfebd228c85687ad842f1c3`, 기준 `2a35a85f`, 후보 `ddff4c4778b68c01e688d0ad8fd194ccab8cd175`. 첫 대장 선택에서 「플레이 방법」을 펼친 첫 문단과 첫 기호 전투에서 「기호 설명」을 펼친 첫 항목에 같은 두 정의를 표시했다. [초안 PR #6](https://github.com/allycat92/pixel-management/pull/6)
+- 별도 Chrome 프로필에서 390px·1280px마다 새 기본 판을 시작하고 바렌 선택 후 실제 첫 파견의 귀환 전투를 열었다. 두 화면에서 모두 정의 원문, 가로 넘침 0, 기존 펼치기·접기와 요약 버튼 포커스를 확인했다. 처리되지 않은 브라우저 예외 0. [390 도움말](shots/C39/help-390.png) · [390 기호 설명](shots/C39/legend-390.png) · [1280 도움말](shots/C39/help-1280.png) · [1280 기호 설명](shots/C39/legend-1280.png)
+- 두 JS 파일 문법과 diff 검사 통과. 브라우저 검증은 Chrome의 두 화면 폭에서 시행했다. 실제 모바일 기기나 다른 브라우저는 시험하지 않았다.
+
+## C40-c38-report-regression — STARTED
+
+- 요청 blob `bae618f4453edd57b6eb98f8b1f379e5f49fe23c`, 인계 `9458d92c`에서 착수.
+
+## C40-c38-report-regression — REVIEW
+
+- 요청 blob `bae618f4453edd57b6eb98f8b1f379e5f49fe23c`. 검수 기준 `ec035e6`에서 `tools/sim/morale_test.js` 한 파일만 바꿨다. [후보 9bbd852c](https://github.com/allycat92/pixel-management/commit/9bbd852c6004204534ac2a859f88f2b8f381aa96)
+- 실제 `missionReport` 표시 경로에 D8·시드 2 픽스처를 넣어 D8 10.50 → 10.55 → 10.60 → 12.45초, 머리말·전환점 정밀도, 통제 6.50 → 6.55초, 시각 누락과 옛 기록의 표시 경계를 검사했다.
+- CRLF 체크아웃에서 `node --check tools/sim/morale_test.js` 통과, `node tools/sim/morale_test.js` 170/170, `node tools/sim/morale_test.js --bot` 366/366. UI 소스를 메모리에서 LF로 정규화한 동일 기본 검사도 170/170이다. `git diff --check` 통과.
+- D8 및 시드 2 전투를 이 픽스처로 재실행한 것은 아니다. DOM 없는 표시 검사이므로 브라우저 줄바꿈은 미확인이다.
+
+## C41-battle-message-clarity — STARTED
+
+- 요청 blob `bcee56b99d4fa12fb363237e03f0d5d6868cce29`, 인계 `949c7e32`에서 착수.
+
+## C41-battle-message-clarity — REVIEW
+
+- 요청 blob `bcee56b99d4fa12fb363237e03f0d5d6868cce29`, 기준 `2a35a85f`, 후보 `0b38259caca5158398c3be90fa0bd7fe0620f916`. 표시만 바꿨다. [초안 PR #7](https://github.com/allycat92/pixel-management/pull/7)
+- Chrome 390px 스카우팅 LCG 13231, 바렌·볼드. D3 시드 `482190407`·해시 `1556865093`에서 「적 왕국군 1대 대장 쓰러짐!」, D5 `675171009`·`2907466961`에서 「적 사기가 바닥나 패주했습니다」, D8 `2609347330`·`1611885565`에서 기존 질서 있는 후퇴 문구를 확인했다. 브라우저 예외 0. [D3 소식](shots/C41/d3-390.png) · [D5 패주](shots/C41/d5-390.png) · [D8 후퇴](shots/C41/d8-390.png)
+- 아군 접두어, 기존 접두어 중복 방지, 일반 단원·단독 보스 문구는 표시 함수 픽스처 5건으로 확인했다. 아군 대장 소식과 겁 없는 적이 남는 분기는 390px에서 별도로 재생하지 않았다. 두 JS 파일 문법 검사, 사기 회귀 검사 361/361(CRLF는 읽을 때 LF로 변환), 전투 400건 불일치 0, 기본 봇 12판 구원.
+
+## C42-m9-corruption-and-cult-quests — STARTED
+
+- 요청 blob `8e487fba523947afa969c7ea884c653f2863e275`, 인계 `51192599`에서 착수.
+
+## C42-m9-corruption-and-cult-quests — REVIEW
+
+- 요청 blob `8e487fba523947afa969c7ea884c653f2863e275`, 기준 `64f408d9`, 후보 `00f50ecbbad521480f01413945d9c5645c9cab7c`. 타락·접촉 선택 필드, 조건부 게시 두 종, 세력 탭 표시를 추가했다. 이번 단계의 최초 타락 입구는 요청서가 허용한 `M9_KNOBS.corruption` 시험 노브로 두었다. 일반 화면에서 타락을 처음 얻는 선택지는 없다. [초안 PR #8](https://github.com/allycat92/pixel-management/pull/8)
+- 격리 Chrome에서 신규·옛 저장 타락 0의 카드·UI 없음, 29 차단, 30에서 카드 두 장과 최초 소식 한 번, 타락·접촉 저장 왕복을 확인했다. 굴림 모드 실제 파견·귀환 경로에 성공 확률 1을 주입해 봉기 `cause: 'guild'`, 별의 그림자 `scourge_star` 및 큰 재앙 활성 시 공명, 두 의뢰 성공 시 30→36을 확인했다. 에우리아 2장 완료 상태에서 서고 의뢰는 내려갔다. 브라우저 예외 0. 성공 경로 검증은 통제 굴림이며 전투 모드 악의 의뢰를 끝까지 플레이하지 않았다.
+- 변경 JS 4개 문법 검사 통과. `node tools/sim/morale_test.js --bot` 366/366, `node tools/sim/battle.js 100` 400건 판정 불일치 0. 선한 길 `SIM_JSON=1 node tools/sim/bot.js 6 200`의 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+
+## C43-m9-oath-and-calamity-choice — 막힘 (BLOCKED)
+
+- 요청 blob `199f7b3bf75916d9b771f048abef44280976f0d9`, 인계 `9cf2a9ea`.
+- 최초 타락을 0에서 올리는 일반 플레이 선택지가 필요하지만, 요청서에는 타락 0 화면의 완전 동일도 절대 조건으로 적혀 있다. 기존 게임에는 재사용할 암시장·어둠의 거래 화면이 없다. 새 입구를 어느 화면에 넣어도 타락 0에서 해당 화면은 달라진다.
+- 질문: 타락 0에서 기존 메뉴 안에 명시적인 「어둠의 거래」 입구만 추가하고, 선택 전 난수·판정과 나머지 일반 화면을 유지해도 되는가?
+
+## C43-m9-oath-and-calamity-choice — STARTED
+
+- 요청 blob `199f7b3bf75916d9b771f048abef44280976f0d9`. 주인 후속 지시에 따라 기존 메뉴의 자발적 입구로 재개한다.
+
+## C43-m9-oath-and-calamity-choice — REVIEW
+
+- 요청 blob `199f7b3bf75916d9b771f048abef44280976f0d9`, C42 기준 `00f50ecb`, 후보 `54267d8fc38323f92033222e6d6551546df53c97`. 주인 후속 지시에 따라 기존 메뉴에 명시적 거래 항목 한 개를 넣었다. 하루 1회 선택으로 금화 +30·타락 +10, 서약 거절 후 재제안은 7일. 서약은 선택 재앙·날짜를 저장하고 보급 지원 의뢰를 추가한다. 서약 자체로 봉인을 즉시 깨지는 않는다. [C42를 대상으로 한 초안 PR #9](https://github.com/allycat92/pixel-management/pull/9)
+- 격리 Chrome 390px에서 시험 노브 없이 실제 메뉴 선택으로 타락 0→30→60, 하루 전환의 제안, 거절·7일 후 재제안, 선택 확인 취소 및 확정, 저장·새로고침, 재서약 거부, 세력 탭 표시를 확인했다. 왕국·교단 적대와 서약 재앙·해당 추종 세력 예외 확인. 보급 지원을 파견하고 아군 마물 지원 편성과 전투 계산 완료를 확인했다. 브라우저 예외 0. 보급 지원의 귀환 보고 화면은 별도로 검증하지 않았다.
+- 변경 JS 전체 문법 검사, 사기 회귀 366/366, 전투 판정 400건 불일치 0, 선한 길 굴림 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+
+## C43-m9-oath-and-calamity-choice — STARTED
+
+- 새 요청 blob `ebcec6121ccb8429fecdd224c37b24e76c2e7d41`, 인계 `920c400f`. 총괄이 확정한 거래 주 1회 조건을 기존 PR #9 후보에 적용한다.
+
+## C43-m9-oath-and-calamity-choice — REVIEW
+
+- 최신 요청 blob `ebcec6121ccb8429fecdd224c37b24e76c2e7d41`, 후보 `fd1289d3d70127b09d8201d4c661a7f8d4f8f187`. 총괄 확정대로 거래를 7일에 한 번으로 제한하고 확인창에 주기를 적었다. [초안 PR #9](https://github.com/allycat92/pixel-management/pull/9)
+- Chrome 390px 실제 메뉴에서 1·8·15·22·29·36일 거래, 중간 1~6일 차단, 타락 0→60, 서약 거절·재제안·복원, 적대와 마물 원군 편성 재확인. 브라우저 예외 0. 보급 의뢰 귀환 화면은 미확인.
+- JS 문법 검사, 사기 회귀 366/366, 전투 판정 400건 불일치 0, 선한 길 굴림 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+
+## C44-m9-light-faction-and-evil-endings — STARTED
+
+- 요청 blob `6c48ddd5a932bf172dfe88d1ee07882b7399562d`, 인계 `be790b23`, 요청서 지정 기준 `54267d8f`. 2026-12-13 22:13 KST Codex 예약에서 착수.
+
+## C44-m9-light-faction-and-evil-endings — REVIEW
+
+- 요청 blob `6c48ddd5a932bf172dfe88d1ee07882b7399562d`, 후보 `1d56d5e5befdfe6fa4f21bf72a019a1dda28a2a0`, [초안 PR #10](https://github.com/allycat92/pixel-management/pull/10). 요청서의 `54267d8f`에서 분기. PR 기준 `agent/codex-c43`의 현재 끝은 거래 쿨다운을 포함하는 `fd1289d3`; 후보 검증은 요청서 지정 분기점 위에서 실행했다.
+- 서약 뒤 교단·왕국 순으로 맹주를 정하고, 그 밖의 패권은 국력순으로 고른다. 수도 공략은 용병단 두 자리를 열고 재앙 원군 한 자리를 남긴다. 빛의 원군은 기존 성기사·성직자 기호를 쓴다. 수도 공략 승리·맹주 멸망은 「어둠의 승리」, 서약 재앙 토벌은 「빛의 귀환」으로 이어진다.
+- `node --check` 6개, `git diff --check`, `node tools/sim/endings.js`, 기본 `node tools/sim/bot.js` 통과. 사기 회귀 366/366, 전투 400건 불일치 0, 선한 길 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 기준 일치.
+- Chrome 390px에서 교단 맹주·소식 1건·의뢰 1장, 성광 대성당의 적 천사·성광 수호대, 아군 마물 지원군을 확인했다. 파견 뒤 아군 능력치를 올려 결전을 이겨 수도 소유가 `beasts`로 넘어가는 것을 확인했다. 토벌은 `defeatCalamity()` 호출로 재현했다. 두 엔딩 화면·새로고침 유지 및 새 게임 초기화, 브라우저 예외 0건. 일반 난이도로 끝까지 플레이하는 밸런스 검증은 하지 않았다.
+
+## C45-m9-oath-bot-sim-and-pack — STARTED
+
+- 요청 blob `3b9f036a6ad5d223709ca4cd6b4b477226255375`, 인계 `127f72e3`. 2026-12-13 22:28 KST Codex 예약에서 착수.
+
+## C45-m9-oath-bot-sim-and-pack — REVIEW
+
+- 요청 blob `3b9f036a6ad5d223709ca4cd6b4b477226255375`, 후보 `4d5af17565e4f8671b92e3f0302400c6a28994e3`, [초안 PR #11](https://github.com/allycat92/pixel-management/pull/11). 게임 기준 `64f408d9` → C42 `00f50ecb` → C43 최신 `fd1289d3` → C44 적용분 `45ea83c5` → 측정 도구. C45 커밋 자체는 `tools/sim/bot.js`만 바꿨다.
+- `SIM_RESOLVE=battle SIM_OATH=1 node tools/sim/bot.js 24 300` 실행에 `SIM_JSON=1`을 붙여 시드 1–24를 기록했다. 추종 의뢰는 기존 보상 정렬보다 먼저 보고, 전투 판정에서는 예상 우세 이상일 때 출격했다.
+
+| 지표 | 결과 |
+|---|---|
+| 타락 30 / 60 첫 도달일 중앙값 | 15일 / 29일, 각각 24판 |
+| 서약 성공 | 24/24, 모두 30일 |
+| `dark_victory` | 10/24 |
+| `dark_victory` 최저 / 중앙 / 최고 도달일 | 45일 / 75.5일 / 101일 |
+| `light_return` | 13/24 |
+| `darkness` / `bankrupt` / 미종료 | 0 / 1 / 0 |
+| 전사 합계 / JS 오류 | 0 / 0, 종료 코드 0·표준 오류 0바이트 |
+| 추종 의뢰 파견 합계 | 보급 91, 수도 공략 9, 봉기 48, 별의 서고 24 |
+
+- 거래일은 24판 모두 1·8·15·22·29일이었다. 첫 가용 재앙 선택으로 전부 마물 군단에 서약했다. 일반 결전 선택 규칙은 기존 봇을 따랐고, 빛의 귀환 13판 모두 기존 재앙 최종 결전에 한 번 이상 출격했다. 다른 재앙의 밸런스는 이 표본에서 확인하지 않았다.
+- 변경 JS 8개 `node --check`, `git diff --check`, 사기 회귀 366/366, 전투 400건 불일치 0, 엔딩 회귀 및 기본 봇 통과. 선한 길 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 일치.
+
+## C46-m9-fix-q134-and-self-slay — STARTED
+
+- 요청 blob `58ce3569119411c4e5aebfb546da157ec269abf9`, 인계 `6e4ccdd4`, 기준 `4d5af175`. 2026-12-13 22:42 KST Codex 예약에서 착수.
+
+## C46-m9-fix-q134-and-self-slay — REVIEW
+
+- 요청 blob `58ce3569119411c4e5aebfb546da157ec269abf9`, 기준 `4d5af175`, 후보 `fe4dd8e01e98e3661c76daf75092903520e352b3`, [초안 PR #12](https://github.com/allycat92/pixel-management/pull/12).
+- Chrome 390/1280px의 서약 선택지 5개와 거절 버튼 1개 모두 한 열. 버튼 텍스트 잘림·모달 가로 넘침 0. 「재앙 군세 보급 지원」을 파견해 실제 전투에서 아군 마물 지원군과 적 머리글 「적 (성광 교단)」, 교단 병사 두 부대를 확인했다. 브라우저 예외 0.
+- 서약 직전 게시한 자기 재앙의 최종 결전·습격 카드가 확정 직후 내려갔다. 게시판을 다시 채워도 해당 의뢰 0건, 남은 카드 재삽입 시 출격 차단, 서약 전 출격의 귀환에서 토벌 효과 차단을 확인했다. 이때 기존 출격의 결과·귀환 보고는 유지하고 서약 재앙에 대한 세계 효과를 건너뛴다.
+- `node --check` JS 3개, `git diff --check`, 사기 366/366, 전투 400건 불일치 0, 엔딩 회귀와 기본 봇 통과. 선한 길 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 일치.
+
+| 전투 모드 24판 × 최대 300일, 시드 1–24 | 결과 |
+|---|---|
+| 타락 30 / 60 도달 중앙값 | 15일 / 29일 |
+| 서약 | 24/24, 모두 30일에 마물 군단 |
+| 어둠의 승리 | 24/24, 최소 45일 · 중앙 92일 · 최대 136일 |
+| 빛의 귀환 / 암흑시대 / 파산 / 미종료 | 0 / 0 / 0 / 0 |
+| 세계 기록의 서약 재앙 토벌 / 그 밖의 재앙 토벌 | 0 / 13 |
+| 수도 공략 파견 / 전사 / JS 오류 | 21 / 0 / 0 |
+
+- 첫 가용 재앙을 따르는 기존 측정 규칙으로 마물 군단만 표본에 들어왔다. 서약 재앙의 자가 토벌은 0건이고, 이번 표본에서 빛의 귀환도 관측되지 않았다.
+
+## C47-m9-pacing-and-oath-buildup — STARTED
+
+- 요청 blob `57a22c9e60274bce8628a88f2a827765295f9a68`, 인계 `cacba93a`, 기준 `fe4dd8e0`. 2026-12-13 23:18 KST Codex 예약에서 착수.
+
+## C47-m9-pacing-and-oath-buildup — REVIEW
+
+- 요청 blob `57a22c9e60274bce8628a88f2a827765295f9a68`, 기준 `fe4dd8e0`, 후보 `dd3d0254a21987336eebb7f0593373fdcd6aba72`, [초안 PR #13](https://github.com/allycat92/pixel-management/pull/13).
+- 보급 지원 승리를 `s.oath.supply`에 누적하고 3승과 서약 후 89일을 모두 채우면 수도 공략을 연다. 맹주가 먼저 멸망해도 준비 기간과 보급 조건을 적용한다. 보급 상대가 사라진 경우에는 준비 기간만 적용한다. 봉인 위치가 없으면 서약 재앙 본거지 또는 적 수도를 쓴다.
+- 같은 24시드에서 보급 4승·82일은 21승, 서약 후 중앙 87일이었다. 보급 3승으로 바꿔 86일과 89일을 각각 측정했을 때는 둘 다 22승이었고, 중앙값이 89.5일과 93일이었다. 목표에 가까운 89일을 채택했다.
+
+| 전투 판정 24시드 × 최대 300일, 시드 1–24 | 결과 |
+|---|---|
+| 서약 | 24/24, 모두 게임 30일에 마물 군단 |
+| 어둠의 승리 | 22/24 |
+| 승리까지 게임 일수 최소 / 중앙 / 최대 | 119 / 123 / 137일 |
+| 승리까지 서약 후 경과 최소 / 중앙 / 최대 | 89 / 93 / 107일 |
+| 보급 누적 최소 / 중앙 / 최대 | 2 / 6 / 8승 (24판 전체) |
+| 파산 / 미종료 / 전사 / JS 오류 / 서약 재앙 토벌 | 2 / 0 / 0 / 0 / 0 |
+
+- 파산은 시드 13(게임 92일, 금화 −224, 주급 1,161, 보급 2승)과 시드 22(게임 113일, 금화 −383, 주급 994, 보급 4승)였다. 둘 다 주간 정산일에 준비 기간을 채우기 전 파산했다. 시드 22는 보급 요건은 충족했다. 첫 가용 재앙 정책으로 다른 재앙은 표본에 없었다.
+- Chrome 390/1280px에서 준비 문구 가로 넘침·잘림 0. 보급 필드 없는 저장을 0으로 읽고, 실제 전투 판정으로 보급 3승을 쌓는 동안 공략 카드는 0장, 89일째 두 조건 충족 뒤 1장을 확인했다. 조건을 하나씩만 충족한 경우도 막혔고 브라우저 예외는 0건이었다.
+- JS 4개 구문 및 `git diff --check`, 사기 366/366, 전투 400건 불일치 0, 엔딩 회귀·기본 봇 통과. 선한 길 6판×200일 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 일치.
+
+## C48 — STARTED
+
+- 요청서 blob `413a3d0b30bf0bf9edb13e013d5c18d027e0a1f6`
+- 인계 `3fc6f6f22818733a57cf0f73a018fe02a635e61c`, 2026-12-13 22:59 UTC
+
+## C48-m9-heaven-gate-and-light-host — BLOCKED
+
+- 요청서 blob `413a3d0b30bf0bf9edb13e013d5c18d027e0a1f6`, 기준 `b2e00434`, 후보 `7aba134c369d0e31534a5cf72a41849854b5a960`, [초안 PR #14](https://github.com/allycat92/pixel-management/pull/14).
+- 지정한 JS 5개 문법과 `git diff --check`, 엔딩 회귀 통과. 사기 366/366, 전투 400건 불일치 0, 선한 길 6판×200일 roll MD5 `f8b2beb949f935df0053e8a39aeb1799` 일치.
+- Node에서 선한 길 미개방, 준비 완료·재앙 대두의 각 개방 경로, 소식 1회, 세 형태의 공략 카드·마지막 적 부대 편성, 영입한 대장 제외, Q137 구형 저장 즉시 정리, 새 게임 초기화를 재현했다.
+- Chrome 390/1280px 화면 검증 대기. 헤드리스 프로세스 종료 코드 2147483651로 시작 실패. 연결된 Chrome 탭에서도 로컬 시험 URL이 `net::ERR_CONNECTION_TIMED_OUT`으로 끝났다. 실제 팝업과 가로 넘침·잘림은 미확인이다.
+
+| 전투 판정 시드 1–24 × 300일 | 결과 |
+|---|---|
+| 어둠의 승리 / 파산 | 21 / 3 |
+| 서약 후 승리까지 최소 / 중앙 / 최대 | 91 / 93 / 107일 |
+| 하늘의 문 개방 / 미개방 | 23 / 1 |
+| 천익 교단 / 천명 왕국 / 영웅 연합군 | 0 / 23 / 0 |
+| 서약 재앙 자가 토벌 / JS 오류 | 0 / 0 |
+
+## C49-captain-random-pool — STARTED
+
+- 요청서 blob `bf1045cf9df2d88c46f271f2ae9101f6604454ed`, 인계 `a9a36299`, 기준 `b2e00434`.
+
+## C49 — 막힘
+
+- BLOCKED · 요청서 blob `bf1045cf9df2d88c46f271f2ae9101f6604454ed`, 기준 `b2e00434`.
+- 세계 2 선한 길 6시드×200일에서 지정 MD5 `f8b2beb949f935df0053e8a39aeb1799`를 재현했다. 이 기준의 봇 결과 `capRumor.cap`에는 모든 시드에서 시기 대장 30명이 기록된다. 기본 켬으로 20명만 등장시키면 같은 결과를 낼 수 없다.
+- 기존 MD5는 `CAP_POOL.on=false`에서 보존하고, 켠 판은 동일 시드 재실행의 결정론을 별도로 검증해도 되는가? 현행 후반 9명에는 tier 1–2가 0명이므로, 구현 명세의 「있으면」 조건대로 후반은 최소 2명 검사에서 제외하는지도 확인이 필요하다.
+
+## C49-captain-random-pool — STARTED
+
+- 보완 요청 blob `759080eddb022978dc73383aaeef3ba7188f22c3`, 인계 `537dd4a9`, 기준 `b2e00434`.
+
+## C49-captain-random-pool — REVIEW
+
+- 보완 요청 blob `759080eddb022978dc73383aaeef3ba7188f22c3`, 기준 `b2e00434`, 후보 `5f25fddae1f31bf1857a73a9b557c3abe868f11c`, [초안 PR #15](https://github.com/allycat92/pixel-management/pull/15).
+- 시기별 4/5/5/6명 추출. 소금은 첫 게시판이 채워진 뒤에 사용하고 세계 난수 호출은 0회였다. 스카우팅 대장 4명을 보장한다. 풀 밖 대장은 과제·소문·방문·맞수·봉인의 속삭임 후보에서 제외했다.
+- 세계 2 스카우팅 봇 시드 1–12를 각각 220일 돌려 서로 다른 풀 12개를 확인했다. 초반·중반 두 시기 모두 쉬움·보통 최소 2명, 후반은 대상 0명. 스카우팅 대장 누락, 풀 밖 대장 소문·합류, JS 오류 각 0건. 저장 왕복으로 뽑힌 20명을 유지하고 구형 저장은 시기 대장 30명을 유지했다.
+- JS 6개 구문과 `git diff --check`, 사기 366/366, 전투 400건 불일치 0, 스카우팅 530/530 통과. 끈 판 MD5 `f8b2beb949f935df0053e8a39aeb1799` 기존과 일치. 켠 판 동일 시드 두 번의 MD5 `93523d6c9e9b0f677845b4ee4df82381`로 일치.
+- 접수대 수 표시는 같은 시기별 풀에서 계산한다. 브라우저 화면은 별도로 확인하지 않았다.
+
+## C50-c48-heroes-coalition-fix — STARTED
+
+- 요청서 blob `2b949a42dc81b043e7bddd62b01a34ffd46ea1bc`, 인계 `59f75508b2c220839468297b3e4b1dcb77f7fb3b`, 기준 `7aba134c`.
+
+## C50-c48-heroes-coalition-fix — REVIEW
+
+- 요청서 blob `2b949a42dc81b043e7bddd62b01a34ffd46ea1bc`, 기준 `7aba134c`, 후보 `389a5727c001840a222c8a1b082631d011d2397c`, [C48을 기준으로 한 초안 PR #16](https://github.com/allycat92/pixel-management/pull/16).
+- 교단·왕국 완전 멸망 뒤 수도와 영지가 있는 최강 적대 세력을 영웅 연합군 맹주로 선정했다. 공략 상대가 남아 있으면 직접 전투가 열리고, 상대가 모두 멸망했을 때는 기존 자동 엔딩을 유지한다. 세력 탭에서 영웅 연합군 이름이 괄호에 반복되지 않도록 바꿨다.
+- Node에서 D89→D90 자동 승리 없음, 부족 연합 맹주와 붉은 모래 수도 공략, 루치아·엘리노어와 천사 3명 편성 확인. 전투 엔진에서 약한 편성으로 패배, 아군 능력치를 올려 승리를 재현한 뒤 결과를 적용했다. 패배로 엔딩이 열리지 않았고 승리 뒤 수도가 넘어가 어둠의 승리가 열렸다. 상대 전멸 시 자동 승리와 이미 열린 문에서의 맹주 교체도 확인했다.
+- 구문과 `git diff --check`, 사기 366/366, 전투 400건 불일치 0, 선한 길 MD5 `f8b2beb949f935df0053e8a39aeb1799` 일치. 24시드×300일에서 승리 21·파산 3, 서약 후 승리 최소 91일·중앙 93일·최대 107일, 자가 토벌·JS 오류 0건.
+- 세력 탭은 브라우저에서 다시 확인하지 않았다.
+
+## C51-oath-capital-target-ownership — STARTED
+
+- 요청서 blob `0edaa03d3ff4aad68dd7d7100068127526c7b170`, 인계 `229c4b64c90d42b6e27a7f201589f4c31cde8404`, 기준 `5cab8b8d`.
+
+## C51-oath-capital-target-ownership — BLOCKED
+
+- 요청서 blob `0edaa03d3ff4aad68dd7d7100068127526c7b170`, 인계 `229c4b64c90d42b6e27a7f201589f4c31cde8404`, 기준 `5cab8b8d`, 후보 `1ea93cd8e9c457f9efde15db2c19dbfe5ccf835f`. [초안 PR #17](https://github.com/allycat92/pixel-management/pull/17)
+- 원래 수도를 보유하면 우선하고, 잃었으면 보유 영지 중 명소, 티어, 원래 수도까지 거리, 영지 키 순으로 고른다. 게시판 갱신과 파견 때 바뀐 표적을 검증한다. 출격 뒤 귀환에 대체 거점을 적용하고, 무영지 맹주를 이겼으면 영지 이동 없이 엔딩을 검사한다. 미영입 영웅이 없으면 영웅 연합군 지휘관을 세운다.
+- 변경 JS 3개 `node --check`, `git diff --check`, scout 528/528, morale 366/366, battle 400건 불일치 0. `SIM_JSON=1` 봇 6시드×200일에서 대장 풀 off MD5 `f8b2beb949f935df0053e8a39aeb1799`, on MD5 `93523d6c9e9b0f677845b4ee4df82381` 일치.
+- `SIM_OATH=1 SIM_RESOLVE=battle SIM_JSON=1` 봇 24시드×365일, 출격 성공 직후 소유자 계측. 정본 24/31 → 후보 0/30 불일치. 자가 토벌·JS 오류 0. 시드 4·21은 각각 서약 후 99·127일에 승리했다. 전체 승리 중앙값 94 → 93.5일.
+- **승리율 유지 조건 미충족.** 23/24 → 22/24. 시드 3은 정본에서 248일에 소유권 불일치 공략 1회로 승리했고, 후보에서는 해당 공략 출격 없이 183일에 파산했다. 시드 22는 양쪽에서 113일에 승리 없이 종료했다.
+- Node 격리 재현 11/11. 개방 전 붉은 모래를 북부에 양도하면 부족 소유의 잿불 요람(`dragon`)으로 표적이 바뀐다. 게시 후 양도하면 기존 카드 출격 거절과 즉시 재게시를 확인했다. 귀환 효과 직접 호출로 제3세력 영지 보호, 대체 거점 이전, 무영지 승리와 패배 시 영지 유지도 확인했다. LCG 91 초기 풀에서 지정 영웅 세 명이 모두 빠졌고, 첫 유닛에 지휘관 이름이 붙었다.
+- **브라우저 확인 미완료.** 격리 프로필의 Firefox 헤드리스 검증 페이지 실행이 종료 코드 1을 반환해 결과 화면을 얻지 못했다.
+
+## C52-c51-in-flight-leader-fall-fix — STARTED
+
+- 요청서 blob `c736cad89e3c766c32a489196b3e2fd9e80ea8a1`, 인계 `ae8988cb6e99a55dd920eb4d497b479072c936c7`, 기준 `1ea93cd8`.
+
+## C52-c51-in-flight-leader-fall-fix — REVIEW
+
+- 요청서 blob `c736cad89e3c766c32a489196b3e2fd9e80ea8a1`, 기준 `1ea93cd8`, 후보 `79e2f8887667f5a441fc6e5f52bffc75905012b0`, [초안 PR #18](https://github.com/allycat92/pixel-management/pull/18).
+- 원래 방어 맹주가 멸망한 경우 귀환 시 승리·서약 일치·재앙 생존·준비 완료를 확인해 영지 이동 없이 엔딩을 연다. 출격 전 옛 카드는 계속 차단된다.
+- Node 전투 재현에서 양쪽 빛의 세력을 멸망시키고 씨족·북부의 세력을 높여 맹주 순서를 정했다. 씨족 수도로 출격 후 붉은 모래는 북부, 나머지 씨족 영지는 중립으로 넘겼다. 일일 판정에서 북부가 새 맹주가 됐다. 동결된 아군 능력치를 높인 전투에서 실제 승리 귀환 후 모든 영지 소유자 동일, `dark_victory` 진입, 수도 공략 카드 0장 확인.
+- `node --check js/contract.js`, `git diff --check` 통과. scout 528/528, morale --bot 366/366, battle 100 총 400건 승패 불일치 0. 6시드×200일 대장 풀 off MD5 `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
+
+## C53-fix-c49-sim-tests-and-split-evil-path — STARTED
+
+- 요청서 blob `d489434806f6db17af8bfa276b3028b3de47ed6e`, 인계 `fa87d85f609d04748ca6db20ec1926c999d70b3b`, 기준 `f1537e33`.
+
+## C53-fix-c49-sim-tests-and-split-evil-path — REVIEW
+
+- 요청서 blob `d489434806f6db17af8bfa276b3028b3de47ed6e`, 기준 `f1537e33`, 후보 `9b7e2987d3effc6bd9ebe8fc09776cd9d94f0258`, [초안 PR #19](https://github.com/allycat92/pixel-management/pull/19).
+- 특정 대장이 필요한 시나리오에 전체 명단을 사용하고, 기본 20명 풀에서 초반 4명 공개와 풀 밖 대장 제외를 검증했습니다. 소문 시나리오는 실제 시기별 명단을 읽습니다.
+- M9 메서드 24개와 상수 2개를 `js/evil_path.js`로 옮겼습니다. P1에 기재된 D48 재현 스크립트와 D54 보호 목록을 포함해 로더를 갱신했습니다.
+- JS·CJS 15개 구문, 중복 정의, 공백 검사 통과. endings 전체 통과, cap_rumor 199/199, scout 528/528, morale 366/366, battle 400건 불일치 0.
+- 선한 길 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 일치. 세계 2 악의 길 전투 24시드×365일 JSON 원본과 후보 바이트 일치, MD5 `2c309365472c3d2f45793cb07a87c795`.
+- 로컬 검증 트리와 GitHub 트리 `37a2ae610416732992175d4833f7d5249b956477` 일치. 미확인 지정 항목 없음.
+
+## C54-light-host-variety-and-oath-telemetry — STARTED
+
+- 요청서 blob `d45f1513f70501bf809e8859fee5196d30f324f7`, 인계 `62e198dfce0120cfd09b289b072cc4af9478155c`, 기준 `9b7e2987`.
+
+## C54-light-host-variety-and-oath-telemetry — REVIEW
+
+- 요청서 blob `d45f1513f70501bf809e8859fee5196d30f324f7`, 기준 `9b7e2987`, 후보 `be88081ae3672940ac1320080be0972570af439a`, [초안 PR #20](https://github.com/allycat92/pixel-management/pull/20).
+- 봉인 천사와 연결된 세력이 영지를 3곳 이상 보유하면 우선한다. 나머지는 현재 국력을 FACTIONS 기본 국력(교단 120, 왕국 135)으로 나눠 비교한다. 양측이 모두 몰렸다면 최강 적대 세력이 영웅 연합군을 이끈다.
+- 서약 봇에 `SIM_OATH_CAL` 고정·순환과 `SIM_PROMO_GUARD=payday`를 추가했다. P1 기준 정산액과 대장 미룬 급료를 합산한다. 기본 판에서도 실험 옵션을 켜면 승급 가드가 작동한다. 시드 1 deep 고정 전투에서 가드 호출 11회 확인.
+- 세계 2 전투 `SIM_OATH=1 SIM_OATH_CAL=rr`, 시드 1–25, 365일 한도, 승급 옵션 기본값. 각 판 최초 개방 형태와 승리까지의 서약 후 경과일을 집계했다.
+
+| 재앙 | 천익 교단 | 천명 왕국 | 영웅 연합군 | 승리 | 중앙값(일) | 수도 출격 |
+|---|---:|---:|---:|---:|---:|---:|
+| beasts | 0 | 5 | 0 | 5 | 107 | 9 |
+| demons | 4 | 1 | 0 | 5 | 101 | 7 |
+| dead | 0 | 5 | 0 | 5 | 92 | 7 |
+| blight | 0 | 5 | 0 | 5 | 93 | 6 |
+| deep | 0 | 5 | 0 | 5 | 94 | 6 |
+| 전체 | 4 | 21 | 0 | 25 | 93 | 35 |
+
+- demons 시드 17은 47일에 교단 영지 2곳, 왕국 17곳으로 왕국이 나왔다. 나머지 세 재앙 15판에서도 왕국 편중이 남았다. 영웅 연합군은 양측 영지를 각각 2곳으로 줄인 별도 분기에서 확인했다. 상대 국력 동률·역전, 천사 우선과 몰림 대체도 확인했다.
+- 출격 소유권 불일치 0/35, 자가 토벌·JS 오류 0. 별도 계측과 최종 CLI 25판의 재앙·결과·경과일·수도 출격 수 일치.
+- JS 구문·공백 검사, endings 전체, cap_rumor 199/199, scout 528/528, morale 366/366 통과. battle 400건 승패 불일치 0. 선한 길 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
+
+## C55-evil-path-regression-suite — STARTED
+
+- 요청서 blob `1f2fd0ce6215e5ddbbdec75e9e230c75f4073e6a`, 인계 `b3480673372c1914b75db282ba5f531ed8141f70`, 기준 `be88081a`.
+
+## C55-evil-path-regression-suite — REVIEW
+
+- 요청서 blob `1f2fd0ce6215e5ddbbdec75e9e230c75f4073e6a`, 기준 `be88081a`, 후보 [`9e25bd76df294b67a8789b99ef547fa04a98bf39`](https://github.com/allycat92/pixel-management/commit/9e25bd76df294b67a8789b99ef547fa04a98bf39), 납품 브랜치 `agent/codex-c55`.
+- `tools/sim/evil_path_test.js` 한 파일 추가. 8개 그룹으로 거래·타락, 서약 고정·아군 공격 차단, 보급 3승과 89일 경계, 빛의 군세 3형태, 수도 소유권, 출격 중 맹주 멸망, 영웅 부재·영입 지휘관, 구형 저장 정리와 두 엔딩을 검사한다. 맹주 승계 사례는 국력 순서를 고정하고 출격 편성 아군 능력치를 높여 전투와 귀환을 실행했다.
+- `node tools/sim/evil_path_test.js` 3회 모두 `evil_path_test: 125/125 ok`, 종료 코드 0. 프로세스 시작 포함 624·664·620ms. 구문·공백 검사 통과.
+- endings 전체, cap_rumor 199/199, scout 528/528, morale --bot 366/366 통과. 선한 길 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
+
+## C56-bot-d61-knobs-and-cap-pool-test — STARTED
+
+- 요청서 blob `d2be7192917cb66f90016867d70df70ac00f987b`, 인계 `14fd837fd45547b2daee42b6219438b631e40eba`, 기준 `9e25bd76`.
+
+## C56-bot-d61-knobs-and-cap-pool-test — REVIEW
+
+- 요청서 blob `d2be7192917cb66f90016867d70df70ac00f987b`, 기준 `9e25bd76`, 후보 [`e017ea4ede9e1a6aef335f071f07946e8d6ca002`](https://github.com/allycat92/pixel-management/commit/e017ea4ede9e1a6aef335f071f07946e8d6ca002), 납품 브랜치 `agent/codex-c56`.
+- `SIM_PROMO_GUARD=payday`는 정산액만 사용한다. `SIM_OATH=1 SIM_OATH_RESERVE=1`은 보급 충족 후 준비 5일 전부터 또는 수도 공략 게시 시 전투력 상위 가용 용병단 둘까지 보류한다. 매일 의뢰 검토 전 실제 공략 카드 또는 게시 전 맹주 대상 전투를 기준으로 순위를 정한다.
+- 전투 시드 1에서 준비 5일 전 보류 시작, 보류 중 일반 출격 5회에 보류 용병단 포함 0건, 수도 공략 1회 승리. 시드 3은 기본값에서 기준과 후보 JSON MD5 `9194e95b41468ab4f612bde4d6b06da4` 일치(183일 파산). 보류만 켠 판은 수도 공략 출격 없이 134일 파산, 정산 가드만 켠 판은 172일 어둠의 승리. 각 JS 오류 0.
+- 기본·스카우팅 각 20시드 구성·재현·난이도·소문·접수대·영입 후보와 구형 저장 확인. `cap_pool_test: 905/905 ok` 두 번 1195·1246ms. 실제 `SIM_CAPPOOL_KNOBS={"on":false}`로도 30명 확인. `evil_path_test: 125/125 ok`, JS 구문·공백 검사 통과.
+- 선한 길 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치.
+
+## C57-verify-all-runner — STARTED
+
+- 요청서 blob `fc4d4e2b23d353f944ef11a9d281f35e244b12e0`, 인계 `393577096048ad7d62ca641d9f1632986c296c70`, 기준 `7c845ce7`.
+
+## C57-verify-all-runner — REVIEW
+
+- 요청서 blob `fc4d4e2b23d353f944ef11a9d281f35e244b12e0`, 기준 `7c845ce7`, 후보 [`063f85981b459f7d2637da66aaee543693fbec6e`](https://github.com/allycat92/pixel-management/commit/063f85981b459f7d2637da66aaee543693fbec6e), 납품 브랜치 `agent/codex-c57`.
+- `tools/sim/verify_all.js` 한 파일 추가. Windows PowerShell에서 `node tools/sim/verify_all.js --quick` 44/44 (16.84초), `--full` 47/47 (124.36초) 모두 종료 0. 문법 38개, evil_path 125/125, cap_pool 905/905, cap_rumor 199/199, scout 528/528, morale --bot 366/366, endings 및 battle 100 통과.
+- 세계 2의 6시드×200일 MD5 off `f8b2beb949f935df0053e8a39aeb1799`, 기본 on `93523d6c9e9b0f677845b4ee4df82381` 일치. 메모리에서 off 기대값만 0으로 바꾼 기본 모드에서 기대·실측 출력과 43/44, 종료 1 확인.
+- 공백 검사 통과, 로컬 검증 트리와 GitHub 트리 일치. 셸 없이 Node 실행 파일과 인수 배열 사용. Linux 실기 실행은 미확인.
+
+## C58-save-compat-test-suite — STARTED
+
+- 요청서 blob `677bf5bae0013dea313e8395483eab28198d6acf`, 인계 `57428cc40b72c723987b39061112c1b9affc249f`, 기준 `c2144e94`.
+
+## C58-save-compat-test-suite — 막힘
+
+- BLOCKED · 요청서 blob `677bf5bae0013dea313e8395483eab28198d6acf`, 기준 `c2144e94`. 필수 5번 세계 1 왕복·진행은 현행 게임에서 지원하지 않는다. 게임 본체 변경 금지 조건과 충돌한다.
+- `js/game.js:69`에서 새 판은 세계 2로 고정된다. 시드 91로 `devWorld = 1` 지정 후 시작·하루 진행·저장한 실제 결과는 world 2, day 2, capPool 20명이었다. 저장본의 world를 1로 바꾸고 capPool·oath를 제거해 새 VM에서 읽자 `js/game.js:205`에 따라 load() false, oldWorldSave true, reason oldWorld, backup true, slot 1이 확인됐다.
+- 요청서 5번을 세계 1 저장의 안전한 거절·원문 백업과 이후 세계 2 새 판 정상 진행 검증으로 바꿔도 될까요? 세계 2를 세계 1로 간주해 통과시키지 않았다. 결정 전 구현 중지. 후보 없음, 전용 테스트 및 quick 미실행.
+
+## C58-save-compat-test-suite — STARTED
+
+- 요청서 blob `3f34bbdd9fa68d25834e1343238d6819120dd271`, 인계 `6d0fbe7c0dd40259b51bf07bf999800b79d9d0e8`, 기준 `c2144e94`. 5번 변경 승인 후 재개.
+
+## C58-save-compat-test-suite — REVIEW
+
+- 요청서 blob `3f34bbdd9fa68d25834e1343238d6819120dd271`, 기준 `c2144e94`, 후보 [`36ffd6bc75283d7dc33c32ca90054334ded45d8e`](https://github.com/allycat92/pixel-management/commit/36ffd6bc75283d7dc33c32ca90054334ded45d8e), 납품 브랜치 `agent/codex-c58`.
+- `tools/sim/save_compat_test.js` 추가, `verify_all.js` quick 편입. 게임 본체 변경 없음. 시드 91, 새 VM에서 세계 2 선한 길 91일차 출격 중 9개 항목(등급은 rank(), 활성 출격은 missions) 비교 및 101일차 진행, 악의 길 3형태와 서약·타락 보존 확인.
+- 구형 30명 풀, Q137 보급 2승·준비 88일 각각 카드 제거 및 정상 카드 유지, 세계 1 거절·원문 백업과 새 판 저장 후 백업 유지, 깨진 JSON·빈 문자열 거절 통과.
+- `node tools/sim/save_compat_test.js` 124/124, quick 내 재실행 124/124 (0.66초). `node tools/sim/verify_all.js --quick` 46/46 (19.62초), MD5 양쪽 일치, 종료 0. 공백 검사 통과, 검증 트리와 GitHub 트리 일치. 요청 범위 내 미확인 사항 없음.
+
+## C59-enable-all-core-switches — STARTED
+
+- 요청서 blob `d5cd12ced0b0037b6642e208e71730c8634fb96b`, 인계 `ccdbc7b41c54bf2843a1c66cac9d3735c9732b23`, 기준 `7e8f685a`.
+
+## C59-enable-all-core-switches — REVIEW
+
+- 요청서 blob `d5cd12ced0b0037b6642e208e71730c8634fb96b`, 기준 `7e8f685a`, 후보 [`156c66228e31b5bf90b3d68862a48cc3d50a09d9`](https://github.com/allycat92/pixel-management/commit/156c66228e31b5bf90b3d68862a48cc3d50a09d9), 납품 브랜치 `agent/codex-c59`.
+- 후반 성장 rule 8, 개성화 v2, 스카우트(스태프·대장 이벤트 포함), 대장 공적 기본 활성화. 새 VM에서 4종과 대장 풀을 각각 하나씩 끄고 나머지 설정 유지 확인.
+- 실제 결함 수정. endings의 scout 판에서 대장 합류 보상 숙련병에 성장값이 없었다. js/captains.js에서 일반 고용과 같은 rollUnitNature(s.nextId)를 개성화 판의 보상 숙련병에도 전달했다. 기존 성장값 검사를 그대로 통과했다.
+- 시험 환경 수정. 꺼진 조합은 노브로 명시하고 UI 대역에 toast 추가. 결전 승급 심사와 맞수 전체 명단 조건을 고정했다. totalwar-other 시드 1004·1005는 선포 전에 수도를 잃어 바로 해방됐으므로 전면전 사례에서 수도 보유를 보장하고 별도 즉시 해방 검사는 유지했다.
+- 세계 2 6시드×200일 새 기본 MD5 `769a76e7df99fe75f41c4346ad68389d` 2회 연속 동일, 통합 검사에서도 일치. 구형 4종 off + 대장 풀 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 유지.
+- `node tools/sim/verify_all.js --full` 50/50 ok (157.69초), 종료 0. evil_path 125/125, cap_pool 905/905, cap_rumor 199/199, scout 528/528, save_compat 145/145(구형 4종 off 저장 이어하기·신규 왕복), morale 363/363, endings 전체 통과. battle 100 별도 실행 400건 불일치 0. 공백 검사 통과, GitHub 트리와 검증 트리 일치. 실브라우저 Q144는 도트 검수 대기.
+
+## C60-roll-mode-sponsor-r1 — STARTED
+
+- 요청서 blob `f0602afd3db70aa5d1fed357d7e439e146a6b014`, 인계 `37abca759fe60c46d8b95bfc8c4906ef12f604b8`, 기준 `156c6622`.
+
+## C60-roll-mode-sponsor-r1 — REVIEW
+
+- 요청서 blob `f0602afd3db70aa5d1fed357d7e439e146a6b014`, 기준 `156c6622`, 후보 [`330b6507e8e9bbbe982293e4da3327ea71bb862a`](https://github.com/allycat92/pixel-management/commit/330b6507e8e9bbbe982293e4da3327ea71bb862a), 납품 브랜치 `agent/codex-c60`.
+- 굴림도 재앙 대두 또는 150일에 후원 개방. 단원이 있는 직속 용병단 중 사냥 전투력 1위로 별 상한부터 성공률 30·50·75% 문턱별 최고 별을 선택한다. 전투 판정과 기존 UI 유지. 봇은 SIM_SINKS=sponsor 지정 시 굴림에서도 후원.
+- `sponsor_roll_test.js` 248/248 (0.26초). 개방일·재앙 조기 개방, 빈 용병단 제외·난이도 경계, 미리보기 상태·nextId·난수 보존, 비용·기한·출격·승리 귀환·재앙 국력 -8·쿨다운·서약 차단 통과. 굴림 후원 봇 6시드×365일 한도에서 11건 후원, 전투 결과 10건 모두 승리.
+- `node tools/sim/verify_all.js --quick` 49/49 ok (25.80초), 종료 0. MD5 구형 풀 off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381`, 신규 `769a76e7df99fe75f41c4346ad68389d` 모두 일치. 공백 검사 통과, GitHub 트리와 검증 트리 일치. 브라우저 실기 미실행.
+
+## C61-run-summary-and-codex — STARTED
+
+- 요청서 blob `b47dce3fb55a10f42c39d0d6a924c148a90b175a`, 인계 `3e759bed02b760fa80c192d3bf87b280bd82bfce`, 기준 `330b6507`.
+
+## C61-run-summary-and-codex — REVIEW
+
+- 요청서 blob `b47dce3fb55a10f42c39d0d6a924c148a90b175a`, 기준 `330b6507`, 후보 [`02022fac2b2f46a56bfc6294df24fa9f832db66f`](https://github.com/allycat92/pixel-management/commit/02022fac2b2f46a56bfc6294df24fa9f832db66f), 납품 브랜치 `agent/codex-c61`.
+- Game.runSummary()는 상태·난수를 변경하지 않고 엔딩 및 재앙 기록을 복사한다. UI에서 엔딩 표시와 새 게임 전환 시 pixel-guild-codex-v1을 재조회해 판·결말 중복을 갱신하고 최근 30판 및 전체 발견 이력을 저장한다. 미발견 항목은 ???, 비밀 문구는 저장·표시하지 않는다.
+- `run_codex_test.js` 27/27. 20·30명 풀, 영웅·서약·빛의 군세·스태프, 저장 분리·덮어쓰기·상한·재병합·마스킹·저장소 오류 방어 확인. `node tools/sim/verify_all.js --quick` 52/52 ok (24.57초), 종료 0. 구형 풀 off/on 및 신규 MD5 3종 일치. 공백 검사 통과, 검증 트리와 GitHub 트리 일치.
+- Chrome headless에서 연대기 탭을 직접 렌더링해 긴 길드명과 30판 기록, 35개 상세 항목 모두 펼친 상태 확인. 뷰포트 390/1280px에서 도감 표시 폭과 스크롤 폭 각각 307/307, 1052/1052px. 미발견 대장 이름 노출 없음. 실제 엔딩·새 게임 버튼 클릭 흐름은 별도 미확인. salt가 없는 판은 요청대로 길드명과 최초 보유 로그일에 의존하므로 같은 조건이면 기록이 겹칠 수 있다.
+
+## C62-war-chest-donation-r3 — STARTED
+
+- 요청서 blob `d9fae96d347f5a4b312f76e33346ea59d44ffc6b`, 인계 `08fe5207e43d0bddf0349150683acc46c962d2c9`, 기준 `02022fac`.
+
+## C62-war-chest-donation-r3 — REVIEW
+
+- 요청서 blob `d9fae96d347f5a4b312f76e33346ea59d44ffc6b`, 기준 `02022fac`, 후보 [`7c76e7276b5115acff59d8e237b637db4d34427f`](https://github.com/allycat92/pixel-management/commit/7c76e7276b5115acff59d8e237b637db4d34427f), 납품 브랜치 `agent/codex-c62`.
+- 재앙 대두 중 전투·굴림 공용 군자금 헌납, 국력순 3세력 및 소·중·대, 길드 전체 7일 제한. 재앙별 누적 -20을 넘는 마지막 헌납은 남은 국력 감소량만 적용하고 정가와 보정 평판을 미리 표시한다. 한도 도달 시 차단. stats.donated와 runSummary().donated는 누적 금액.
+- `war_chest_test.js` 72/72 통과. 양쪽 모드 개방·차단, 동률 순서, 금화·국력·평판, 경계일, 재앙별 상한, 난수 불변 및 자동 저장 왕복 검증. `node tools/sim/verify_all.js --quick` 54/54 ok (25.44초), 종료 0. 구형 풀 off/on·신규 MD5 3종 일치. 공백 검사 통과 및 GitHub 트리 일치.
+- Chrome headless 390/1280px 세력 탭에서 실제 클릭. 모달 내부 폭과 스크롤 폭 각각 307/307, 484/484px. 9개 중 대 3개 금화 부족 표시 및 비활성, 소 클릭 후 9,000→6,000금 및 누계 3,000 확인.
+- SIM_SINKS=donate는 후원 뒤 단련 전에 기존 sinkReserve를 남기고 가능한 최대 효과를 선택한다. 일반 굴림 6시드×365일 한도에서 헌납 0건. 재앙 대두와 10만 금을 지정한 시드 1에서는 전투·굴림 각각 20,000금 헌납 확인. 자연 진행에서의 장기 균형은 미확인.
+
+## C63-ui-evil-module-split — STARTED
+
+- 요청서 blob `cb8109347f34c88c9ac488ee8054ee4a2b32be7b`, 인계 `8c0b3ab5a80a3df60c83e40fe2ab9a36db370059`, 기준 `7c76e727`.
+
+## C63-ui-evil-module-split — REVIEW
+
+- 요청서 blob `cb8109347f34c88c9ac488ee8054ee4a2b32be7b`, 기준 `7c76e727`, 후보 [`48468e9a02b24977b73327cfccc286ea90af15ac`](https://github.com/allycat92/pixel-management/commit/48468e9a02b24977b73327cfccc286ea90af15ac), 납품 브랜치 `agent/codex-c63`.
+- UIEvil.factionStatus, oathReport, darkTradeButton을 js/ui-evil.js로 옮기고 index.html에서 ui-tabs.js 다음에 로드한다. 기준 UI에 cultQuest 전용 헬퍼가 없어 의뢰 공용 렌더링은 그대로 뒀다. 엔진·CSS 변경 없음.
+- `node --check js/ui-evil.js`, `verify_all.js --quick` 55/55 (24.28초), `--full` 58/58 (157.89초) 종료 0. 구형·신규 MD5 3종 일치. morale --bot 363/363, endings와 battle 100 통과. 공백 검사 및 검증 트리와 GitHub 트리 일치.
+- Chrome headless 390·1280px에서 기준과 후보에 같은 시드 적용. 테스트용으로 메뉴·보고서 함수를 노출해 거래 가능/대기/숨김, 서약 목록·확인창·거절·저장 재로드, 타락·서약·준비·맹주 멸망·하늘의 문 3형태와 의뢰 탭을 비교했다. 각 31개 DOM 표본의 종합 해시 1462632912로 전후 일치, 실행 오류 0. 픽셀 단위 비교는 미실행.
+
+## C64-p3-scout-oath-copy-and-codex-polish — STARTED
+
+- 요청서 blob `c11dc3096813428171aa9cdddbe89b4d6bb40d23`, 인계 `99bbbc0cc5d066a65063a53f8f82c2518a127fb8`, 기준 `153456e5`.
+
+## C64-p3-scout-oath-copy-and-codex-polish — REVIEW
+
+- 요청서 blob `c11dc3096813428171aa9cdddbe89b4d6bb40d23`, 기준 `153456e5`, 후보 [`be2137a4e4bd573ef0ea55914fb5c5d87c95f8a8`](https://github.com/allycat92/pixel-management/commit/be2137a4e4bd573ef0ea55914fb5c5d87c95f8a8), 납품 브랜치 `agent/codex-c64`.
+- 스카우트 거점 개방 판정을 유지하고 서약으로 적대하는 기존 세력의 안내를 ‘서약으로 적대’로 변경. 이번 판 상세에 일반 대원 S/A, 스태프 역할·최고 등급(내부 등급 번호, 없으면 null), 합류 대장 1~4단 분포, 헌납 금액과 성장 규칙 버전 표시. 공개되지 않은 대장과 풀 밖 지휘관은 발견 목록에서 제외.
+- `node tools/sim/verify_all.js --quick` 55/55 ok (27.05초), 종료 0. evil_path 126/126, run_codex 37/37, save_compat 148/148. 4종 off 구형 저장 불러오기와 현행 기본판, 서약·영웅 연합군, 도감 JSON 손상 시 게임 저장·백업 분리, 상태·난수 불변 확인. MD5 구형 풀 off/on과 신규 모두 일치. 공백 검사 및 GitHub 트리 일치.
+- Chrome headless 390/1280px에서 스태프 전 역할·긴 길드명·30판을 넣고 36개 상세 항목을 모두 펼쳐 지표 및 ??? 마스킹 확인. 도감 너비/스크롤 너비 307/307, 1052/1052px로 넘침 없음. 요청 범위 내 미확인 사항 없음.
+
+## C65-guild-medals-codex — STARTED
+
+- 요청서 blob `66a7a76228c27e8aacb74a7977e6934b62fb3fdf`, 인계 `0e51bee2fbdef0645221356bb61ba6cb1b49dbb3`, 기준 `9c731dc9`.
+
+## C65-guild-medals-codex — REVIEW
+
+- 요청서 blob `66a7a76228c27e8aacb74a7977e6934b62fb3fdf`, 기준 `9c731dc9`, 후보 [`3fed6f1f4ddd6953e11f11aa5133d40ae30fed6f`](https://github.com/allycat92/pixel-management/commit/3fed6f1f4ddd6953e11f11aa5133d40ae30fed6f), 납품 브랜치 `agent/codex-c65`.
+- runSummary에 fallen·endDay·truths·bosses 추가. RunCodex.record에서만 16종 판정, 재앙 발견 합집합 반영 후 최초 획득 판과 날짜를 기록한다. 이전 30판이 잘려도 훈장은 보존한다.
+- `run_codex_test.js` 65/65. 16종 획득, 120일 경계·전사자, 4종 기능 지표, 재앙 누적, 최초 획득 유지, 구형/손상 자료와 숨김 확인. `node tools/sim/verify_all.js --quick` 55/55 ok (26.14초), 종료 0, MD5 3종 일치. 공백 검사 및 GitHub 트리 일치.
+- Chrome headless 390/1280px에서 30판·상세 37개를 펼치고 훈장 서가 0/16 확인. 숨김 5종의 제목·조건 모두 ??? 처리, DOM 노출 없음. 폭/스크롤 폭 307/307 및 1052/1052px. 요청 범위 내 미확인 사항 없음.
+
+## C66-evil-oath-light-captains-block — STARTED
+
+- 요청서 blob `95e9c5c91172b3374205e99d055c8250e15eb422`, 인계 `0e51bee2fbdef0645221356bb61ba6cb1b49dbb3`, 기준 `3fed6f1f`.
+
+## C66-evil-oath-light-captains-block — REVIEW
+
+- 요청서 blob `95e9c5c91172b3374205e99d055c8250e15eb422`, 기준 `3fed6f1f`, 후보 [`362f089fbf52a3738e4ad8c59c3fff2e92ae3f90`](https://github.com/allycat92/pixel-management/commit/362f089fbf52a3738e4ad8c59c3fff2e92ae3f90), 납품 브랜치 `agent/codex-c66`.
+- 서약 시 영입 가능한 빛 대장 8명 중 미합류자만 차단하고 시험·대기·게시 의뢰와 관련 대화를 정리. 이미 합류한 대장과 기존 이탈 기록 유지. 구형 저장과 새 시기에도 적용. 지정 로그·카드 사유 반영, 도감 met에서 제외.
+- `node tools/sim/evil_path_test.js` 144/144 (대상 8명, 제외 2명, 합류 유지, 시험 정리, 소문·스카우트 차단, 로그 1회, 저장 이행). `node tools/sim/run_codex_test.js` 66/66 (공개 상태에서도 서약 이탈자 미노출).
+- `node tools/sim/verify_all.js --quick` 55/55 통과 (27.28초, 종료 0). 구형 pool off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381`, 기본 `769a76e7df99fe75f41c4346ad68389d` 일치. 공백 검사 통과, GitHub 트리와 로컬 일치. 브라우저 육안 확인은 미실시.
+
+## C67-roll-mode-seal-gate-r2 — STARTED
+
+- 요청서 blob `3331626ca6386e11a73a10cabe782a82800fb9f6`, 인계 `fe1d7effa916d50ec37ff0dd5d850f733b4c6f93`, 기준 `362f089f`.
+
+## C67-roll-mode-seal-gate-r2 — REVIEW
+
+- 요청서 blob `3331626ca6386e11a73a10cabe782a82800fb9f6`, 기준 `362f089f`, 후보 [`970f970743482e8aa769a2ca3a0dc53e1464e720`](https://github.com/allycat92/pixel-management/commit/970f970743482e8aa769a2ca3a0dc53e1464e720), 납품 브랜치 `agent/codex-c67`.
+- 판정과 UI 조건·툴팁이 같은 조항을 사용. 굴림 R2 36/35·34, 전투 52/45·50 유지. `save_compat_test.js` 153/153 (두 모드별 기본값, 사용자 지정 조항, rollClauses 없을 때 기존 조항 적용).
+- 세계 2 `SIM_JSON=1 node tools/sim/bot.js 6 200` 굴림 기본 MD5 기존 `769a76e7df99fe75f41c4346ad68389d` → `c6166b07955a937bacbc395bb5c5d83b` 연속 2회 동일 확인 후 갱신. `SIM_RESOLVE=battle` 변경 전후 65,675바이트, `22d18f55831e36a9baf8ab8a5c735298` 동일.
+- `node tools/sim/verify_all.js --full` 58/58 통과 (147.21초, 종료 0). 구형 4스위치 OFF pool off `f8b2beb949f935df0053e8a39aeb1799`, on `93523d6c9e9b0f677845b4ee4df82381` 불변. 공백 검사 통과, GitHub 트리와 로컬 일치. 브라우저 육안 확인과 D66 별도 144판 재실행은 미실시.
+
+## C68-battle-report-gist-chips — STARTED
+
+- 요청서 blob `2d8575ac1e35e3198d4f0acb6b46a5f2fcae5b2f`, 인계 `a05e478ef209ee1463d34774685244734189baed`, 기준 `2d270a64`.
+
+## C68-battle-report-gist-chips — REVIEW
+
+- 요청서 blob `2d8575ac1e35e3198d4f0acb6b46a5f2fcae5b2f`, 기준 `2d270a64`, 후보 [`013b77cb72fbead5516cd888678cec1dd2757e7e`](https://github.com/allycat92/pixel-management/commit/013b77cb72fbead5516cd888678cec1dd2757e7e), 납품 브랜치 `agent/codex-c68`.
+- js/ui.js와 css/style.css만 변경. 배너·제목 아래에 결과, 결정적 순간, 양측 쓰러짐, 수훈, 편별 궁극기 표시. 사기 상세와 결전 단계별 내역 유지. 적 쓰러짐은 기존 전환점 기록에 없어 같은 해시의 재생 결과를 재사용하거나 굳힌 편성을 짧게 나눠 재생해 집계. 해시 확인 불가 시 — 표시.
+- Chrome headless 임시 보고서로 390px / 1280px 검증. 전투 계산 후 칩 5개(아군 0·적 1, ★ 리코, 궁극기 2·1), 결과 문구 6종과 사기 상세 확인. 지연 집계 전후 높이 각각 82→82px / 53→53px. 가로 넘침 0, 콘솔 오류 0, band·R 시험값 DOM 노출 0. 장기 캠페인과 다단계 결전 실플레이는 미확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(28.72초, 종료 0). 구형 풀 off/on 및 기본 MD5 f8b2beb9… / 93523d6c… / 769a76e7… 모두 일치. 공백 검사 통과, GitHub 트리와 로컬 일치.
+
+## C69-dispatch-recommended-formation — STARTED
+
+- 요청서 blob `d61ace03dc6561ebabd72212041e9c37c72ccad0`, 인계 `f40cc4b6c100915dfd46c420cc02ad6ac0a7876e`, 기준 `013b77cb`.
+
+## C69-dispatch-recommended-formation — REVIEW
+
+- 요청서 blob `d61ace03dc6561ebabd72212041e9c37c72ccad0`, 기준 `013b77cb`, 후보 [`650b2016bc35053fe58fed32d4c3c0e65fa597d8`](https://github.com/allycat92/pixel-management/commit/650b2016bc35053fe58fed32d4c3c0e65fa597d8), 납품 브랜치 `agent/codex-c69`.
+- js/ui-tabs.js 및 css/style.css만 수정. 추천은 클릭할 때만 가용 단원으로 전력순 편성. 이야기 영웅 우선, 피로 80 이상은 자동 편성에서 제외. 실제 출격이 성립하면 유형별로 지난 편성 저장. 불러오기·새 게임으로 상태 객체가 교체되면 다음 출격 창을 열 때 기록을 읽기 전에 비움. 엔진·저장 코드 변경 없음.
+- Chrome headless 390/1280px에서 추천 전후 게임 상태 동일, 목록 스크롤 300/191px에 버튼 이동 0px, 높이 44/36px. 출격 후 지난 편성 부분 복원(부상 제외), 전부 불가 토스트, 불러오기 초기화, 이야기 영웅, 피로 80 제외, 3칸·사천왕 4칸 전력 내림차순 확인. 가로 넘침·콘솔 오류·band/R 노출 0. 외부 거절은 기존 잠금 조건 재사용, 별도 거절 사례 실플레이 미확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과 (27.57초, 종료 0). 기존 MD5 3종 f8b2beb9… / 93523d6c… / 769a76e7… 일치. 공백 검사 통과, GitHub 트리와 로컬 일치.
+
+## C70-medals-d67-threshold-polish — STARTED
+
+- 요청서 blob `ee30ef29a8ad2cf61797800c6164c665f4a60d6b`, 인계 `f40cc4b6c100915dfd46c420cc02ad6ac0a7876e`, 기준 `650b2016`.
+
+## C70-medals-d67-threshold-polish — REVIEW
+
+- 요청서 blob `ee30ef29a8ad2cf61797800c6164c665f4a60d6b`, 기준 `650b2016`, 후보 [`1fc916999d352fc21980debee29920069a126171`](https://github.com/allycat92/pixel-management/commit/1fc916999d352fc21980debee29920069a126171), 납품 브랜치 `agent/codex-c70`.
+- 지정 기준 브랜치 agent/codex-c69에서 js/run-codex.js와 tools/sim/run_codex_test.js만 수정. 이른 새벽은 전투 220일·굴림 120일 안에 구원 달성 시 획득. 대장들의 전당은 판정 유지, 안내를 ‘대장 8명 동시 보유’로 변경.
+- `node tools/sim/run_codex_test.js` 71/71 통과. 전투 220일 획득·221일 미획득, 굴림 120일 획득·121일 미획득, 두 안내 문구 확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(26.78초, 종료 0). 구형 풀 off/on 및 기본 MD5 f8b2beb9… / 93523d6c… / 769a76e7… 동일. 공백 검사 통과, GitHub 트리와 로컬 일치. 요청 범위 내 미확인 사항 없음.
+
+## C71-all-switches-and-roll-seal-test — STARTED
+
+- 요청서 blob `846b052543915e948e89a0b51c27eafaf7ec9098`, 인계 `f707d52ac3e6bea52aa0e58e235b058b7c67481d`, 기준 `494f3510`.
+
+## C71-all-switches-and-roll-seal-test — REVIEW
+
+- 요청서 blob `846b052543915e948e89a0b51c27eafaf7ec9098`, 기준 `494f3510`, 후보 [`985049f551716ac2ccc16d2af8cb268dc217e861`](https://github.com/allycat92/pixel-management/commit/985049f551716ac2ccc16d2af8cb268dc217e861), 납품 브랜치 `agent/codex-c71`.
+- tools/sim/all_switches_test.js 추가, verify_all.js의 quick·full 공통 목록에 연결. 게임 코드·화면·저장 변경 없음.
+- `node tools/sim/all_switches_test.js` 55/55 통과(러너 측정 0.26초). 새 판 기본 스위치 4개, 직속 최상급 5개 단의 모드별 봉인 경계 10건, 실제 대장 합류 보상 숙련병의 gv·특성 3칸, 스카우트·스태프·등급 심사 확인.
+- 기준판에는 sealReadiness()가 없어 실제 sealStatus().now와 sealReady()로 미리보기·확정 모두 검사. 시작 시 본거지만 열리고 시설은 0단계라 지부 설치와 시설 1단계를 시험 데이터에 적용해 지역 거점·7개 고용 자리가 열리는지 확인.
+- `node tools/sim/verify_all.js --quick` 57/57 통과(27.46초, 종료 0). MD5 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 및 GitHub 트리 대조 통과. --full은 공통 목록 연결 확인, 별도 실행하지 않음.
+
+## C72-content-and-ui-integrity-test — STARTED
+
+- 요청서 blob `72b7ea631c00bcd7d766a74b46918d36f3f61750`, 인계 `e1767620bca96635bc80614c15a879856ad99433`, 기준 `b2b90821`.
+
+## C72-content-and-ui-integrity-test — REVIEW
+
+- 요청서 blob `72b7ea631c00bcd7d766a74b46918d36f3f61750`, 기준 `b2b90821`, 후보 [`9ddab8964cf063c9709a3ee3a3589a04cb458095`](https://github.com/allycat92/pixel-management/commit/9ddab8964cf063c9709a3ee3a3589a04cb458095), 납품 브랜치 `agent/codex-c72`.
+- tools/sim/content_integrity_test.js 신규 추가, verify_all.js의 quick·full 공통 목록에 연결. 게임 JS·HTML·CSS 변경 없음.
+- `node tools/sim/content_integrity_test.js` 1062/1062 통과(러너 측정 0.25초). 스크립트 경로·중복·상대 순서, 세계 2 대장 직업(CAPTAIN_CLASSES.style)·서약 명단·영지 양방향 인접·재앙과 봉인/군세, 스태프 7종·결말·훈장 16종 문구, 전투 새 판 runSummary 확인. 비공개 훈장 표는 검사 전용 VM에서 추출. 메모리에서 스크립트 중복 2건, 서약 대장 참조 오류, 훈장 ID 중복·undefined 제목, UI 초기화 예외를 넣은 6건 모두 검출.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(26.40초, 종료 0). 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사·GitHub 트리 대조 통과. UI 검사는 최소 DOM으로 전역 로드와 공개 API까지 확인. 브라우저 렌더링 및 --full 별도 실행은 미실시.
+
+## C73-save-export-import-core — STARTED
+
+- 요청서 blob `6f266dce825a5c2dec4e842f174dafdfff05770f`, 인계 `4515c00eed3669596eea71eef24bb29cc663d05f`, 기준 `c0b8b116`.
+
+## C73-save-export-import-core — REVIEW
+
+- 요청서 blob `6f266dce825a5c2dec4e842f174dafdfff05770f`, 기준 `c0b8b116`, 후보 [`533c50c270db4ff363593bd96d28aa6f37b1ad54`](https://github.com/allycat92/pixel-management/commit/533c50c270db4ff363593bd96d28aa6f37b1ad54), 납품 브랜치 `agent/codex-c73`.
+- js/game.js에 exportSaveJson 및 importSaveJson 추가. 일반 load와 파일 가져오기가 같은 보정 함수를 사용한다. 별도 상태에서 보정하고 기존 저장 보호 조건과 save를 통과한 뒤 진행 상태를 교체한다. 도중 실패하면 본거지와 거리표도 복구한다. UI·CSS·도감 변경 없음.
+- `node tools/sim/save_compat_test.js` 226/226 통과. 진행 없는 내보내기, 직렬화 일치·난수 및 저장 부작용 없음, 다른 판에서 일차·금화·대장·스카우트·스태프·서약 복원, 구형 세계 2 보정 저장 확인. 세계 1·손상·필수 항목 누락 거부, 보정 예외·쓰기 거절·다른 탭 충돌 시 기존 상태와 보관 칸 포함 저장소 무손상 확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(27.95초, 종료 0). MD5 구형 풀 off f8b2beb949f935df0053e8a39aeb1799, on 93523d6c9e9b0f677845b4ee4df82381, 기본 c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 및 GitHub 트리 대조 통과. 저장소 오류는 Node 모의 저장소에서 검증. 브라우저 파일 선택은 후속 UI 범위.
+
+## C74-c69-battle-strength-sort-fix — STARTED
+
+- 요청서 blob `e4a6a3d897454bd2526ea0ed22c52af5c4f35275`, 인계 `b7fa3c0550649c86c043f8f4f7394fcfa8f047a8`, 기준 `1fc91699`.
+
+## C74-c69-battle-strength-sort-fix — REVIEW
+
+- 요청서 blob `e4a6a3d897454bd2526ea0ed22c52af5c4f35275`, 기준 `1fc91699`, 후보 [`e9861823f1bdfd604e1f3ddd153c19924f3852e3`](https://github.com/allycat92/pixel-management/commit/e9861823f1bdfd604e1f3ddd153c19924f3852e3), 납품 브랜치 `agent/codex-c74`.
+- js/ui-tabs.js만 수정. 전투 카드는 물론 추천도 탈진 제외 후 실제 편성의 Stats.strength(Game.muster(c, us))를 공유. 산출 불가 후보는 뒤로 정렬. 굴림은 기존 unitsPower 유지.
+- Chrome headless 390/1280px에서 playtest/near_final.json D221 출격 중 단원 대기 복귀 후 #1160 모래 신전 정찰 임무 확인. 전투는 새벽 종 13,423 선택(폭풍 12,291·들불 11,730), 굴림은 들불 10,225 선택(새벽 종 9,655·폭풍 8,434). 두 모드 모두 클릭 전후 Game.state 직렬화 동일, Math.random 호출 0.
+- 두 폭에서 이야기 영웅 우선, 피로 80 제외, 지난 편성 부분 복원·사용 불가·불러오기 초기화, 3개 단과 사천왕 4개 단 추천 검증. 가로 넘침·콘솔 오류·전투 승산 노출 0.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(26.31초, 종료 0). 지정 기준판 MD5 구형 풀 off/on 및 기본 f8b2beb9… / 93523d6c… / 769a76e7… 동일. 공백 검사·GitHub 트리 대조 통과. 요청 범위 내 미확인 사항 없음.
+
+## C75-p6-mgmt-todo-and-map-overview — STARTED
+
+- 요청서 blob `4b9dc7ae19ee7a1a2c1f20a20a7eede9db45b1c9`, 인계 `807e8e8db9b904ea63128684aa971aed3340409c`, 기준 `e9861823`.
+
+## C75-p6-mgmt-todo-and-map-overview — REVIEW
+
+- 요청서 blob `4b9dc7ae19ee7a1a2c1f20a20a7eede9db45b1c9`, 기준 `e9861823`, 후보 [`be21e751620c148e6c063ba49ba21d8952e39fa2`](https://github.com/allycat92/pixel-management/commit/be21e751620c148e6c063ba49ba21d8952e39fa2), 납품 브랜치 `agent/codex-c75`.
+- 허용된 UI 파일 3개만 수정. 용병단 할 일 필터와 빈 자리·예비 이동, 지도 영지 목록·테두리 강조와 전선 선택 시 깜박임 정지, 깃발 위 소문 핀, 세력 요약과 섹션 이동 구현. 탭 이탈 시 필터 해제. 봉인은 텍스트로만 안내하며 캔버스에 그리지 않음(코드 확인).
+- Chrome headless 390/1280px에서 새 게임과 D221 세이브의 메모리상 시험 상태로 확인. 칩 높이 44/34px, 비해당 단원 불투명도 0.35와 패널 접기, 시설 이동, 지도 5종 강조·영지 선택·확대·해제, 봉인 이동과 세력 집계 확인. 가로 넘침·콘솔 오류·band/.R 노출 0. 깃발과 핀의 실제 픽셀 간격은 육안 확인하지 않음.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(28.60초, 종료 0). 기준판 MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / 769a76e7df99fe75f41c4346ad68389d 동일. 공백 검사 통과, GitHub 트리와 로컬 인덱스 일치.
+
+## C76-p6-bulk-equip-preview — STARTED
+
+- 요청서 blob `76cf51944a667ef9385143150afc8f4e89efd811`, 인계 `8b44059d483f28b362cccff3ae9509ccedb7c45b`, 기준 `be21e751`.
+
+## C76-p6-bulk-equip-preview — REVIEW
+
+- 요청서 blob `76cf51944a667ef9385143150afc8f4e89efd811`, 기준 `be21e751`, 후보 [`0e3b90c3b634a3a8170de8feb950912c14b03572`](https://github.com/allycat92/pixel-management/commit/0e3b90c3b634a3a8170de8feb950912c14b03572), 납품 브랜치 `agent/codex-c76`.
+- 허용된 UI 파일 3개만 수정. 창고 복사본에서 빈 칸부터 보너스 합으로 제안하고 대장·부관·레벨 순으로 물려주기 반영. 수동 창의 변화 표시를 공유하고 체크된 줄마다 실제 창고와 현재 장비를 재검증한 뒤 Game.equip 호출.
+- Chrome headless 390/1280px 새 게임 시험 데이터에서 미리보기·취소 전후 상태 JSON 동일. 빈 칸 1 + 상향 3(예비·대여품 포함, 출격 중 제외)을 실제 수동 장비 창에서 순서대로 장착한 결과와 일괄 장착 후 단원별 장비·창고 JSON 일치. 앞 상향 해제 시 후속 2건 건너뜀과 토스트 확인. 빈 창고·전체 체크 해제 시 비활성 확인. 42줄 목록 스크롤 정상, 가로 넘침·콘솔 오류 0. 실기기 터치는 미확인.
+- `node tools/sim/verify_all.js --quick` 55/55 통과(27.47초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / 769a76e7df99fe75f41c4346ad68389d 기준판 일치. 공백 검사 통과, GitHub 트리와 로컬 인덱스 일치.
+
+## C77-codex-export-import-core — STARTED
+
+- 요청서 blob `8087ea9567675aa80067b6cbd90d1526109a46c8`, 인계 `39f517d47d60c1632665fe6f4c2066788a94bb63`, 기준 `d87ebfbc`.
+
+## C77-codex-export-import-core — REVIEW
+
+- 요청서 blob `8087ea9567675aa80067b6cbd90d1526109a46c8`, 기준 `d87ebfbc`, 후보 [`2c1f91b25c473115f42cb7e4f4b1e7653dddcd20`](https://github.com/allycat92/pixel-management/commit/2c1f91b25c473115f42cb7e4f4b1e7653dddcd20), 납품 브랜치 `agent/codex-c77`.
+- RunCodex.exportJson/importJson과 회귀 테스트만 변경. 세계 2 키·필드 검증 후 한 번만 저장. 구형 v1의 bosses·medals 생략 허용. 기본 병합은 같은 회차 ID에서 더 진행된 일차를 택하고 30회 제한, 양쪽 at이 있으면 빠른 훈장 기록을 택하고 그 외에는 기존 기록 유지. 기존 저장이 손상된 경우 병합을 거부하고 검증된 파일의 명시적 replace만 허용.
+- `node tools/sim/run_codex_test.js` 103/103 통과. 빈 저장소 복원, 합집합·중복·상한·최초 획득, 교체, 손상·알 수 없는 키 거부와 저장 예외 확인. 저장 예외는 모의 localStorage로 검증. 실제 기기 간 전송 및 UI 연결은 범위 밖.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(25.80초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub 트리와 로컬 인덱스 일치.
+
+## C78-p7-save-codex-backup-ui — STARTED
+
+- 요청서 blob `3e28abf1d38ddc39b6a78208ce3cf16ab723c7ac`, 인계 `25a99252746f46997631134a3695ff227ba05989`, 기준 `579f072f`.
+
+## C78-p7-save-codex-backup-ui — REVIEW
+
+- 요청서 blob `3e28abf1d38ddc39b6a78208ce3cf16ab723c7ac`, 기준 `579f072f`, 후보 [`8f20b0f5bd928648cf90ac6d24860f1abe7a9845`](https://github.com/allycat92/pixel-management/commit/8f20b0f5bd928648cf90ac6d24860f1abe7a9845), 납품 브랜치 `agent/codex-c78`.
+- 허용 파일 6개만 변경. 진행 미리보기·사전 백업과 2단 확인·새로고침 후 1회 안내, 메뉴·연대기 도감 합치기/덮어쓰기와 file/local/write 구분 추가. 손상된 도감은 UI 다운로드 때 원문을 보존하도록 선택 옵션 추가(인자 없는 exportJson은 종전대로 빈 기본 도감 반환).
+- Chrome headless 390/1280px에서 D50 파일 내용과 이름, 사전 백업 이름, 크기 초과·읽기 오류·손상 파일 거절, 4종 잠금, D51 복원 후 실제 새로고침과 안내 삭제 확인. 연대기 합치기·로컬 손상 안내·2단 교체와 저장 분리, 비공개 이름 비노출 확인. 가로 넘침·콘솔 오류 0. 파일 선택과 다운로드는 File/Blob 및 링크 가로채기로 시험해 OS 저장 완료·iOS Safari는 미확인.
+- `node tools/sim/run_codex_test.js` 105/105, `node tools/sim/save_compat_test.js` 226/226, `node tools/sim/verify_all.js --quick` 59/59 통과(24.99초). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
+
+## C79-p7-ending-medals-and-replay-goals — STARTED
+
+- 요청서 blob `9c02f25ab2493365a1a6b3d9c2c0875c9b6df85d`, 인계 `25a99252746f46997631134a3695ff227ba05989`, 기준 `8f20b0f5`.
+
+## C79-p7-ending-medals-and-replay-goals — REVIEW
+
+- 요청서 blob `9c02f25ab2493365a1a6b3d9c2c0875c9b6df85d`, 기준 `8f20b0f5`, 후보 [`56751108eb89bdef2685180bdc6a9d3951342d95`](https://github.com/allycat92/pixel-management/commit/56751108eb89bdef2685180bdc6a9d3951342d95), 납품 브랜치 `agent/codex-c79`.
+- 허용된 4개 파일만 변경. medalList·medalsOf, 연대기 이번 판 표시, 엔딩·파산·빈 길드 훈장과 도감 왕복, 대장 선택 전 접힌 지난 회차와 미획득 공개 목표 3개 구현.
+- Chrome headless 390/1280px 시험 상태에서 구원 3개·파산 1개·빈 길드 0개·어둠의 승리 1개 확인. 미획득 비공개 이름·힌트 미노출, 도감 버튼 44px 이상, Esc·바깥 클릭 차단과 뒤로 복귀, 첫 판 카드 없음·새 회차 꼬리표 제거·공개 목표 완료 확인. 문서·모달·신규 UI 가로 넘침 및 콘솔 오류 0. 기존 배너는 음수 여백으로 보고 본문 양쪽 16px씩 모달 안쪽까지 확장됨. 실기기 터치 미확인.
+- `node tools/sim/run_codex_test.js` 111/111, `node tools/sim/verify_all.js --quick` 59/59 통과(25.24초). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
+
+## C80-fix-morale-test-fixture — STARTED
+
+- 요청서 blob `c460ae3c5844f21f523afc0ca5d1b8d1e284449d`, 인계 `08b93d1d89978447e086dea3906a9ba39f77f9e7`, 기준 `579f072f`.
+
+## C80-fix-morale-test-fixture — REVIEW
+
+- 요청서 blob `c460ae3c5844f21f523afc0ca5d1b8d1e284449d`, 기준 `579f072f`, 후보 [`ea5ee110446402e4c3813be3f41a13583f7d6786`](https://github.com/allycat92/pixel-management/commit/ea5ee110446402e4c3813be3f41a13583f7d6786), 납품 브랜치 `agent/codex-c80`.
+- 기준판에서 reportGist의 TypeError: bar.append is not a function 재현. tools/sim/morale_test.js 한 파일만 수정. 모의 노드의 자식·부모 연결, append/remove, textContent, classList, style을 보강하고 실제 ui.js의 turnUsable을 발췌. 요약 칩과 재생 정보 없는 적 쓰러짐 표시 회귀 검사 추가. 게임 코드와 화면 변경 없음.
+- `node tools/sim/morale_test.js --bot` 364 통과, 실패 0. `node tools/sim/verify_all.js --full` 62/62 통과(148.29초, 종료 0). endings.js와 battle.js 100 포함. MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치. 실브라우저 재검증은 범위 밖.
+
+## C81-p8-onboarding-and-help-polish — STARTED
+
+- 요청서 blob `a45be513bda1030ab6a7d7e1fc5ae9fd04bd5cc9`, 인계 `b1613211b054aaf407c4a2eb224f5cda5ae33bd9`, 기준 `7a4fa394`.
+
+## C81-p8-onboarding-and-help-polish — REVIEW
+
+- 요청서 blob `a45be513bda1030ab6a7d7e1fc5ae9fd04bd5cc9`, 기준 `7a4fa394`, 후보 [`40b33458bf1fa18a9549cc2861367a10cfe6593c`](https://github.com/allycat92/pixel-management/commit/40b33458bf1fa18a9549cc2861367a10cfe6593c), 납품 브랜치 `agent/codex-c81`.
+- UI 파일 3개만 변경. 시설명에 맞춰 ‘길드 여관의 침상’으로 표기. G2~G6, 스태프·공적·단련 풀이 및 설명 버튼, 직속 단원 수(대장 제외) 등으로 계산하는 처음 할 일 5개 추가. 닫힘은 기기별 UI 키에만 저장. 숫자 단축키는 이번 범위에서 안내만 추가하고 실제 연결은 C82 대상.
+- Chrome headless 390/1280px에서 D1 펼침·5개 이동, D7 정산 전·D8 완료·D15 접힘·D16 숨김, 닫힘 키와 탭 재방문, 재앙 전후 헌납 안내, 스포일러 비노출 및 설명 버튼 확인. Game.save/load 전후 Game.exportSaveJson 문자열 동일. 가로 넘침·콘솔 오류 0. 실기기 터치는 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(27.31초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
+
+## C82-p8-mobile-a11y-ux-polish — STARTED
+
+- 요청서 blob `0033f66990ff8338054ff1d6fa74272b2b490786`, 인계 `b1613211b054aaf407c4a2eb224f5cda5ae33bd9`, 기준 `40b33458`.
+
+## C82-p8-mobile-a11y-ux-polish — REVIEW
+
+- 요청서 blob `0033f66990ff8338054ff1d6fa74272b2b490786`, 기준 `40b33458`, 후보 [`d3e19418dfd96ae336621b0a4649c705984a7cd9`](https://github.com/allycat92/pixel-management/commit/d3e19418dfd96ae336621b0a4649c705984a7cd9), 납품 브랜치 `agent/codex-c82`.
+- 허용 파일 5개만 변경. F1~F5 및 토스트 접근성 적용. 닫을 수 없는 보고 창은 메뉴로 교체하지 않도록 보호. 디스크 공간이 부족해 sparse checkout 사용, 누락된 playtest 자료를 포함해 검증 재실행. 브라우저는 기준판과 같은 C81 작업 트리의 assets를 읽기 전용으로 참조.
+- Chrome headless 390×844·1280×844에서 닫기 첫 화면 노출, 메뉴 접힘, 1~9 탭 위치·aria-current, 입력칸·모달 단축키 차단, 칩 끝 페이드 해제, 설명→Tab→용어집 이동 및 Esc 확인. 빈 게시판 바로가기, 지부 가능 영지 안내, 첫 훈장 펼침·비공개 5종 가림, 토스트 aria-live 확인. 가로 넘침·콘솔 오류·전투 band/.R 노출 0. 지도 캔버스 코드 무변경, 봉인 그리기 추가 없음. 실기기·화면 읽기 프로그램 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(26.10초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.
+
+## C83-c82-f4-hide-and-f2-shortcut-fix — STARTED
+
+- 요청서 blob `7d279ccaa40e4698de07d53345f7fb698fa6287d`, 인계 `b2e34ff5e90e9f9fb8963dd6eae51850b8ab7403`, 기준 `d3e19418`.
+
+## C83-c82-f4-hide-and-f2-shortcut-fix — REVIEW
+
+- 요청서 blob `7d279ccaa40e4698de07d53345f7fb698fa6287d`, 기준 `d3e19418`, 후보 [`eac40b3c14bf5824a06ca6847b57aac9c5ae4368`](https://github.com/allycat92/pixel-management/commit/eac40b3c14bf5824a06ca6847b57aac9c5ae4368), 납품 브랜치 `agent/codex-c83`.
+- js/ui.js만 변경. 활성 말풍선과 기준 버튼 참조를 제거 전에 비워 focusout 재진입을 방지하고 마우스 pointerdown 때 초점을 유지. 숫자 단축키는 일반 버튼 초점에서도 허용하고 입력·편집 영역과 모달 등은 차단.
+- Headless Chrome 390×844 / 1280×800 CDP 키보드·마우스 입력으로 확인. 시설 ? → Enter → Tab에서 tip-glossary 초점 → Enter로 메뉴 펼침·용어집 초점 및 스크롤(상단 약 31px), 두 크기 모두 마우스 클릭으로 같은 이동 성공. 콘솔 오류 0. 탭 클릭 후 버튼 초점에서 1~9 순서 전부 전환, 모달과 길드 이름 입력칸에서는 시설 탭 유지. 실기기 터치 미확인.
+- `node tools/sim/verify_all.js --quick` 59/59 통과(26.98초, 종료 0). MD5 구형 풀 off/on 및 기본 f8b2beb949f935df0053e8a39aeb1799 / 93523d6c9e9b0f677845b4ee4df82381 / c6166b07955a937bacbc395bb5c5d83b 일치. 공백 검사 통과, GitHub와 로컬 트리 일치.

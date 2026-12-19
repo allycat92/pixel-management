@@ -106,7 +106,7 @@ Object.assign(Game, {
   },
   oathCalamity(f) { return f != null && this.state.oath?.calamity === f; },
   // 깨어 있는 재앙·재해인가 (재앙 표시를 단 세력 중 지금 땅을 가진 것)
-  liveHost(f) { const s = this.state; return s.calamity === f || (!!s.scourge && s.scourge.key === f); },
+  liveHost(f) { const s = this.state; return s.calamity === f || s.secondHost?.key===f || this.regionalHosts().some(x=>x.key===f); },
   dropDeadTargets() {
     const s = this.state;
     const n = s.contracts.length;
@@ -146,6 +146,7 @@ Object.assign(Game, {
       const w = this.standingWeights(f);
       const sign = Math.sign(d);
       d = d * (d > 0 ? w.gain : w.loss);
+      if(d>0)d*=1+this.directorBoost('speech',10)/100+(st.standing<0&&this.directorHas('envoy') ? .2 : 0);
       if (d > 0) d *= this.lmStandingMul(f);   // 명소 (숲의 성소: 엘프 우호도 상승 +20%)
       d = sign * Math.max(1, Math.round(Math.abs(d)));
     }
@@ -217,7 +218,19 @@ Object.assign(Game, {
       });
     });
   },
-  makeElite(f) {
+  eliteCount(f) { return this.state.mercs.filter(m=>m.elite===f).length; },
+  eliteOffer(f) {
+    const v = this.standing(f);
+    if (!this.yearTurns) return Number(v >= ELITE_AT && !this.isDestroyed(f) && !this.totalWarFoe(f));
+    if (!ELITE_JOBS[f] || v < ELITE_AT || this.isDestroyed(f) || this.totalWarFoe(f) || this.eliteCount(f) >= ELITE_LIMIT) return 0;
+    return v >= ELITE_MASTER_AT ? 2 : 1;
+  },
+  validElite(m) {
+    if (!this.yearTurns) return !m.elite || !!this.eliteOffer(m.elite);
+    return !m.elite || (ADV_CLASSES[m.adv]?.faction === m.elite && this.eliteOffer(m.elite) === this.classTier(m));
+  },
+  // 연 단위 전환 전의 모집 및 난수 순서는 기존 모의전에서 유지한다.
+  legacyElite(f) {
     const sd = FACTIONS[f].soldier;
     const cls = pick(sd.classes);
     const level = clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3, 5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite'));   // 새 규칙 판: max(26, 기대 − 2)
@@ -230,18 +243,37 @@ Object.assign(Game, {
       if (level > c1) { this.applyMaster(m, pick(MASTERS[m.adv]).key); while (m.level < level) this.levelUp(m, true); }
     }
     m.trait = FACTION_TRAITS[f];
+    m.str += 2; m.dex += 2; m.int += 2; m.maxHp += 6;
+    return m;
+  },
+  makeElite(f) {
+    const m = this.yearTurns ? this.trainedElite(f) : this.legacyElite(f);
+    const sd = FACTIONS[f].soldier, cls = m.cls;
     m.elite = f;
     m.title = `${FACTIONS[f].short} 정예`;
     m.look = { ...m.look, cls, skin: pick(sd.skins), hair: pick(sd.hairs), longHair: Math.random() < 0.3, tint: { outfit: FACTIONS[f].color, accent: FACTIONS[f].accent } };
-    m.str += 2; m.dex += 2; m.int += 2; m.maxHp += 6;
+    return m;
+  },
+  trainedElite(f) {
+    const {cls,adv,master} = ELITE_JOBS[f];
+    const high = this.standing(f) >= ELITE_MASTER_AT;
+    const level = Math.min(this.tierCap(high ? 2 : 1), clamp(Math.max(this.lateFloor('elite'), Math.round(this.rankIndex() * 1.6) + rand(3,5) + (ELITE_LEVEL_BONUS[f] || 0)), 3, this.lateCap('elite')));
+    const trait = pick(Object.keys(UNIT_RULES.traitCat).filter(k=>UNIT_RULES.traitCat[k]==='pos' && !UNIT_RULES.fx[k]?.v2only));
+    const m = this.makeUnit(cls, Math.min(level,this.tierCap(0)), Math.random, {gv:rand(90,100),trait});
+    this.applyPromotion(m,adv);
+    while (m.level < Math.min(level,this.tierCap(1))) this.levelUp(m,true);
+    if (high) {
+      this.applyMaster(m,master);
+      while (m.level < level) this.levelUp(m,true);
+    }
     return m;
   },
   weeklyElites() {
     const s = this.state;
     // 세계 2 전면전의 상대는 정예도 보내지 않는다 (대여와 같게, 멈춘 동안도)
-    s.recruits = s.recruits.filter((r) => !r.elite || (!this.isDestroyed(r.elite) && this.standing(r.elite) >= ELITE_AT && !this.totalWarFoe(r.elite)));
+    s.recruits = s.recruits.filter(r => this.validElite(r));
     this.aliveFactions().forEach((f) => {
-      if (this.standing(f) >= ELITE_AT && !this.totalWarFoe(f) && !s.recruits.some((r) => r.elite === f)) {
+      if (this.eliteOffer(f) && !s.recruits.some((r) => r.elite === f)) {
         s.recruits.unshift(this.makeElite(f));
         this.log(`${FACTIONS[f].name}${josa(FACTIONS[f].name, '이', '가')} 정예 용병을 길드 접수대로 보냈습니다.`, 'good');
       }
@@ -308,10 +340,16 @@ Object.assign(Game, {
     const n = this.provincesOf(f).length;
     const desperate = n <= this.lastStandAt(f) && !this.isCalamity(f) ? 1.2 : 1; // 궁지에 몰린 세력은 결사 항전한다
     // 명소 (M7): 쥔 명소의 국력·수입 (rules.strength 「+ 랜드마크 strength」, 재앙이 쥐어도 받는다 — 답 31)
-    const base = FACTIONS[f].strength * 0.5 + n * T.provinceWeight + this.lmPower(f);
+    const free=f==='crown'&&this.yearTurns&&this.state.ledger?.worldBook?.dynasty.free.length?
+      this.provincesOf(f).filter(p=>this.houseFree(this.crownHouse(p))).length:0;
+    const base = FACTIONS[f].strength * 0.5 + (n-free) * T.provinceWeight + this.lmPower(f);
     let mod = this.state.factions[f].mod;
     if (!this.isCalamity(f) && !FACTIONS[f].rebel) mod = clamp(mod, -base * T.modCap, base * T.modCap); // 의뢰로 쌓인 mod 는 기본 국력의 25% 까지 (반군의 봉기 세는 빼고)
     let v = (base + mod) * desperate;
+    if(this.yearTurns&&this.state.scourge){
+      const sc=this.regionalHosts().find(x=>x.key===f);
+      if(sc)v*=.48+.14*this.regionalStage(sc);
+    }
     // 봉인 공명: 재앙이 깨어난 뒤 다른 수호 세력이 몰릴 때마다 지금 재앙 국력 +15% (rules.calamity.resonanceMul)
     if (this.state.resonance && this.state.calamity === f) v *= 1 + WORLD.rules.calamity.resonanceMul * this.state.resonance;
     // 봉인의 속삭임 (M6): 그 세력 ×(1 + power), 그 세력과 싸우는 공포 연합 +10%
@@ -361,17 +399,95 @@ Object.assign(Game, {
     fo[att] = { p, until: s.day + days };
     return p;
   },
+  // A fief changes its administering house, never its sovereign or seal keeper.
+  crownHouse(p){
+    if(!this.yearTurns || this.owner(p)!=='crown')return null;
+    const original={riverford:'강나루 백작령',loggers:'강나루 백작령',windmill:'강나루 백작령',
+      westmarch:'서부 변경백령',wheat:'서부 변경백령',lakeside:'서부 변경백령',
+      border:'동부 변경백령',watchhill:'동부 변경백령',graveyard:'동부 변경백령',lightfield:'동부 변경백령',
+      granary:'남부 백작령',silverroad:'남부 백작령',northroad:'북로 후작령',kingsmine:'북로 후작령'};
+    return this.state.provinces[p].house||original[p]||'왕실 직할령';
+  },
+  feudText(w=this.state.feud){
+    return w?w.a+' 대 '+w.b+' · '+PROVINCES[w.p].name+' 쟁탈전':'';
+  },
+  feudValid(w){
+    const s=this.state;
+    return !!w && !s.calamity && !s.over && !this.totalWarFoe('crown') &&
+      this.owner(CAPITALS.crown)==='crown' && this.crownHouse(w.from)===w.a && this.crownHouse(w.p)===w.b;
+  },
+  feudLevy(){
+    const w=this.state.feud;
+    if(!this.feudValid(w))return 0;
+    return this.provincesOf('crown').filter(p=>[w.a,w.b].includes(this.crownHouse(p))).length;
+  },
+  offensiveStrength(f,other){
+    const power=this.strength(f);
+    if(f!=='crown' || !this.yearTurns || (!this.state.feud&&!this.state.levy) || this.isCalamity(other) || FACTIONS[other]?.rebel)return power;
+    return power*(1-this.unavailableLevy()/Math.max(1,this.provincesOf(f).length));
+  },
+  finishFeud(side,patron){
+    const s=this.state,w=s.feud;
+    if(!w)return;
+    if(!this.feudValid(w))side=null;
+    this.houseHistory(w,side,side?patron:null);
+    if(side===w.a)s.provinces[w.p].house=w.a;
+    const text=this.feudText(w)+(side?' · '+side+' 승리':' · 휴전');
+    this.log(text,'world');
+    s.feudLast={...w,winner:side,end:s.day};
+    s.contracts=s.contracts.filter(c=>c.feudId!==w.start);
+    delete s.feud;
+    return text;
+  },
+  fiefYear(){
+    const s=this.state,w=s.feud;
+    if(!this.yearTurns || !this.battleMode() || !CAPITALS.crown)return;
+    if(w){
+      if(!this.feudValid(w))return this.finishFeud(null);
+      if(s.day<w.end || s.missions.some(m=>m.contract.feudId===w.start))return;
+      const attack=s.provinces[w.from].control+this.arms(w.a).troops*5;
+      const defend=s.provinces[w.p].control+this.arms(w.b).fort*5;
+      return this.finishFeud(attack>defend || (attack===defend && w.start%2) ? w.a : w.b);
+    }
+    if(s.day<3 || s.day<(s.feudLast?.end||0)+3 || s.calamity || s.over || this.totalWarFoe('crown') ||
+       this.owner(CAPITALS.crown)!=='crown' || this.provincesOf('crown').length<=this.startProvinces('crown')/2)return;
+    const lands=this.provincesOf('crown').filter(p=>this.crownHouse(p)!=='왕실 직할령'&&!this.houseFree(this.crownHouse(p)));
+    const edges=[];
+    for(const from of lands)for(const p of ADJACENCY[from]){
+      const a=this.crownHouse(from),b=this.crownHouse(p);
+      if(lands.includes(p) && a!==b && lands.some(q=>q!==p && this.crownHouse(q)===b))
+        edges.push({a,b,from,p,start:s.day,end:s.day+3});
+    }
+    if(!edges.length)return;
+    const deck=!s.court?edges:edges.flatMap(e=>Array(1+Math.max(0,Math.round(-this.houseBond(e.a,e.b)/10))).fill(e));
+    s.feud=deck[(s.day*17+lands.length)%deck.length];
+    this.log('영지전 발발 · '+this.feudText()+' · 양측 병력은 왕국 공세에서 이탈합니다.','world');
+  },
+  postFeud(side){
+    const s=this.state,w=s.feud;
+    if(!this.feudValid(w)||s.day>=w.end||![w.a,w.b].includes(side)||!this.provinceOpen(w.p)||
+      !this.willHire('crown')||s.contracts.some(c=>c.feudId===w.start)||s.missions.some(m=>m.contract.feudId===w.start))return false;
+    const c=this.makeContract({type:'raid',province:w.p,issuer:'crown',days:1,
+      title:'영지전 · '+side+' 지원 · '+PROVINCES[w.p].name});
+    c.reward=Math.round(c.reward*(1+this.houseFavor(side)/400));
+    c.feudId=w.start;c.house=side;
+    if(side===w.b)c.mobilized=Math.floor(this.arms(w.a).troops/2);
+    c.garrison=side===w.a?this.arms(w.b).fort:this.arms(w.a).troops;c.expires=w.end-1;
+    s.contracts.unshift(c);
+    this.saveManagement();
+    return c;
+  },
   // 공세 쪽 고르기: 국력 × 호전성
   pickAttacker(a, b) {
-    const wa = this.strength(a) * this.doctrine(a).aggression, wb = this.strength(b) * this.doctrine(b).aggression;
+    const wa = this.offensiveStrength(a,b) * this.doctrine(a).aggression, wb = this.offensiveStrength(b,a) * this.doctrine(b).aggression;
     return Math.random() < wa / (wa + wb) ? a : b;
   },
 
-  changeControl(p, d, attacker, out) {
+  changeControl(p, d, attacker, out, collapse=false) {
     const pr = this.state.provinces[p];
     const before = pr.control;
-    if (d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
-    if (d < 0 && attacker) d *= this.lmDefense(p, pr.owner, attacker); // 명소의 방어 (요새·지역 방어)
+    if (!collapse && d < 0 && attacker) d *= this.doctrine(pr.owner).defense; // 숲의 엘프, 북부 귀족은 끈질기게 버틴다
+    if (!collapse && d < 0 && attacker) d *= this.lmDefense(p, pr.owner, attacker); // 명소의 방어 (요새·지역 방어)
     pr.control = clamp(Math.round(pr.control + d), 0, 100);
     if (pr.control <= 0 && this.isGuardedCapital(p, attacker)) pr.control = 1; // 패권국의 수도는 결전 없이는 무너지지 않는다
     if (pr.control <= 0 && attacker && attacker !== pr.owner && this.scourgeFull(attacker)) pr.control = 1; // 세계 2 재해는 영지 rules.scourge.max 곳까지만 (보고와 실제 장악도가 같게, 기록 앞에서)
@@ -385,7 +501,7 @@ Object.assign(Game, {
   // 3 → 4 는 되고 4 → 5 는 안 된다
   scourgeFull(to) {
     const s = this.state;
-    return !!s.scourge && s.scourge.key === to && this.provincesOf(to).length >= WORLD.rules.scourge.max;
+    return this.regionalHosts().some(x=>x.key===to)&&this.provincesOf(to).length>=this.regionalLimit();
   },
   // 길드 결전에서 꽉 찬 재해 쪽이 이겼다 (js/contract.js): 지방은 넘어가지 않고 장악도만 CAPITAL_FALL_AT 깎인다 (수도 분기와 같이 교리 방어 배율 없이, 최소 1 로 버틴다).
   // 보고서의 장악도 줄과 실제 장악도가 같다
@@ -393,7 +509,7 @@ Object.assign(Game, {
     const F = FACTIONS[key], pr = this.state.provinces[p], before = pr.control;
     pr.control = Math.max(1, before - CAPITAL_FALL_AT);
     report.control.push({ p, d: pr.control - before });
-    report.notes.push(`재해는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지할 수 있습니다. 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았지만 크게 흔들렸습니다.`);
+    report.notes.push(`재해는 영지를 ${this.regionalLimit()}곳까지만 차지할 수 있습니다. 「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았지만 크게 흔들렸습니다.`);
   },
   // 지방이 넘어갔으면 true. 꽉 찬 재해에게는 넘어가지 않는다 (false — 아무것도 바꾸지 않는다)
   transferProvince(p, to) {
@@ -404,7 +520,8 @@ Object.assign(Game, {
     pr.control = 35;
     // 재해가 넓힌 땅은 재해에게 넘어가기 직전의 주인을 적어 둔다: 토벌·격퇴 때 그 주인이 살아 있으면 돌려받는다 (endScourge, 저장과 함께 — s.scourge.origin).
     // 한 번 적힌 원래 주인은 덮어쓰지 않는다 — 대두 때의 시작 영지도, 되찾겼다 다시 점령된 땅도 rules.scourge.text 대로 원래 주인에게 돌아간다
-    const sc = this.state.scourge;
+    if(from!==to&&FACTION_KEYS.includes(from)&&FACTION_KEYS.includes(to))this.warShock([from],this.isCapital(p)?16:PROVINCES[p].tier>=3?7:4,'loss');
+    const sc=this.regionalHosts().find(x=>x.key===to);
     if (sc && sc.key === to && from !== to && !Object.prototype.hasOwnProperty.call(sc.origin, p)) sc.origin[p] = from;
     const war = this.war(from, to);
     if (war) { war.score += war.a === to ? 15 : -15; war.weariness += 6; }
@@ -432,10 +549,16 @@ Object.assign(Game, {
         text: `「${da.motto}」 — ${FACTIONS[a].name}${josa(FACTIONS[a].name, '이', '가')} ${da.name}의 기치 아래 ${FACTIONS[b].name}에 전쟁을 선포했습니다. 길드와 거래하는 세력만 전쟁 의뢰를 낼 수 있습니다.` });
     }
   },
+  retainWars(keep) {
+    const s=this.state;
+    for(const w of s.wars)if(w.front && !keep(w))this.closeFront(w);
+    s.wars=s.wars.filter(keep);
+  },
   endWar(a, b, reason) {
     const s = this.state;
     const w = this.war(a, b);
     if (!w) return;
+    if(w.front)this.closeFront(w);
     s.wars = s.wars.filter((x) => x !== w);
     s.relations[relKey(a, b)] = Math.max(this.relation(a, b), -30);
     // 진행 중인 결전 의뢰 취소
@@ -454,7 +577,7 @@ Object.assign(Game, {
     if (this.isDestroyed(f)) return;
     s.destroyed.push(f);
     (s.fellBy = s.fellBy || {})[f] = by || null;   // 누가 무너뜨렸나 (몰림의 원인 — 봉인의 속삭임 결판, tbJudge)
-    s.wars.filter((w) => w.a === f || w.b === f).forEach((w) => { s.wars = s.wars.filter((x) => x !== w); });
+    this.retainWars(w=>w.a!==f && w.b!==f);
     const before = s.contracts.length;
     s.contracts = s.contracts.filter((c) => c.issuer !== f && c.target !== f);
     const dropped = before - s.contracts.length;
@@ -507,7 +630,7 @@ Object.assign(Game, {
     // 봉인을 깬 수호 세력이 그날 싸우던 세력 (대동맹으로 거두기 전 — 봉인의 속삭임 결판 tbJudge 가 읽는다)
     const byFoes = opt.by ? this.warsOf(opt.by).filter((g) => FACTION_KEYS.includes(g)) : null;
     // 대동맹: 세력들 사이의 전쟁이 멈추고, 모두가 재앙과 싸운다 (반란·재해와의 싸움은 그대로)
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge);
+    this.retainWars(w => w.rebel || w.scourge);
     const alive = this.aliveFactions();
     alive.forEach((a) => alive.forEach((b) => { if (a < b) this.changeRelation(a, b, 30); }));
     alive.forEach((f) => s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), calamity: true }));
@@ -533,6 +656,7 @@ Object.assign(Game, {
     const tw = s.totalWar;
     if (tw && !tw.end && !tw.paused) { tw.paused = s.day; this.totalWarNews('pause', tw); }
     this.openHeavenGate();
+    if(this.yearTurns&&s.ledger&&this.battleMode())this.crisisYear();
   },
   // 암흑시대 문턱: 재앙이 이만큼 지방을 차지하면 어둠 엔딩 (rules.darkness.at 45)
   darknessAt() { return WORLD.rules.darkness.at; },
@@ -553,14 +677,17 @@ Object.assign(Game, {
       this.setOwner(p, to);
       s.provinces[p].control = 50;
     });
-    s.wars = s.wars.filter((w) => !w.calamity);
+    s.wars = s.wars.filter((w) => !w.calamity||!!s.secondHost&&w.a!==key&&w.b!==key);
     s.calamity = null;
     s.calamityDefeated = key;
+    if(s.ledger?.worldBook)delete s.ledger.worldBook.crisis;
+    delete s.invasion;
+    s.contracts=s.contracts.filter(c=>!c.invasion&&!c.sealTask&&c.worldJob?.kind!=='crisis');
     if (s.calamityLair) delete s.calamityLair;
     // 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면 이 토벌 직후 다음 재앙이 깨어난다 (아래). 그날의 세계 소식은 토벌 사실만 전한다 —
     // 아침 문구는 구원으로 끝나는 토벌에만 (일반 구원과 두 번째 토벌)
     const due = this.deferredSealBreaks()[0];
-    const next = !!due && this.sealCanBreak(due.seal, due.h);
+    const next = !!s.secondHost || !!due && this.sealCanBreak(due.seal, due.h);
     if (next || s.oath) this.log(`⚔ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너졌습니다.`, 'world');
     else this.log(`☀ ${F.leader} 토벌! ${F.name}${josa(F.name, '이', '가')} 무너지고 대륙에 다시 아침이 찾아옵니다.`, 'world');
     const dropped = s.contracts.filter((c) => c.target === key).length; // 이 재앙을 상대로 한 것만 센다
@@ -573,6 +700,7 @@ Object.assign(Game, {
     // 주인 결정 2026-12-02 「끝내기」: 큰 재앙을 토벌하면 구원 엔딩으로 끝난다. 단, 반란으로 미뤄 둔 봉인 깨짐이 걸려 있으면
     // (패권이 반란에 몰린 날 이 재앙이 깨어 있어 공명으로 그친 큰 봉인 — rules.rebellion.sealBreak) 그 재앙이 지금 먼저 깨어나고
     // 게임은 이어진다. 구원은 마지막 재앙을 쓰러뜨릴 때. 보고 순서: 토벌 소식 → (첫 징조) → 대두 → 반군 합류 (같은 대기열, 저장과 함께)
+    if(s.secondHost)return this.nextHost();
     if (next) {
       s.pendingReports.push({ special: 'news', title: `${F.leader} 토벌`, factions: [key],
         text: `${s.day}일째, ${s.guildName}의 용병단들이 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨렸습니다. ${F.name}${josa(F.name, '은', '는')} 흩어졌지만, 대륙에 아침은 아직 오지 않았습니다. 반란에 흔들린 봉인 하나가 이날만을 기다리고 있었습니다.` });
@@ -585,8 +713,8 @@ Object.assign(Game, {
   },
 
   // ───────── 봉인·재해·패권 반란 (migration.md §5 Seals, M4; docs/plans/2026-12-01_jarls_and_hegemon_rebellion.md) ─────────
-  sealsOf(f) { return WORLD.seals.filter((x) => x.keepers.includes(f)); },
-  sealByKey(k) { return WORLD.seals.find((x) => x.key === k); },
+  sealsOf(f) { return this.sealCatalog().filter((x) => x.keepers.includes(f)); },
+  sealByKey(k) { return this.sealCatalog().find((x) => x.key === k); },
   // 해금 키 story:<id>:<n> (docs/world_v2/SPOILERS.md): 그 용병대장·특별 용병의 이야기 n장(0부터)을 마쳤는가
   storyDone(id, n) { const s = this.state, c = (s.captains || {})[id] || (s.heroes || {})[id]; return !!c && (c.ch || 0) > n; },
   // 용의 맹약의 두 자물쇠(맹약의 불·산의 문)가 한 봉인이라는 것이 드러났는가 (SPOILERS.md 4, story:titan:1). 그 전에는 둘을 잇지 않는다
@@ -597,6 +725,11 @@ Object.assign(Game, {
   sealCanBreak(seal, f) {
     const s = this.state;
     if (!seal) return false;
+    if(this.yearTurns){
+      if(s.seals?.[seal.key])return false;
+      if(this.sealByKey(seal.key).grade==='lesser')return true;
+      return !s.calamityDefeated&&!s.secondHost&&(!s.calamity||s.calamity!==seal.holds&&!s.oath);
+    }
     if (this.rebelSeal(seal, f)) return !s.calamity;
     if (s.seals && s.seals[seal.key]) return false;
     return seal.grade === 'great' ? !s.calamity && !s.calamityDefeated : !s.calamity && !s.scourge;
@@ -621,6 +754,7 @@ Object.assign(Game, {
   sealWorldDaily() {
     if (this.endingDaily()) { this.tiebreakDaily(); return; }   // 게임이 끝난 날: 봉인의 속삭임의 결말(제패)만 적는다
     this.sealWaitDaily();   // 새 규칙 판: 버티던 큰 봉인 (길드가 준비되면 깨진다). 옛 표는 아무것도 하지 않는다
+    if(this.yearTurns&&this.state.ledger&&this.battleMode())this.sealCycleYear();
     this.rebellionDaily();
     this.scourgeDaily();
     this.annihDaily();
@@ -643,8 +777,20 @@ Object.assign(Game, {
       const rb = (s.rebellions || {})[f];
       const rebelCap = !!C.rebelCapital && !!rb && !rb.end && capLost && this.owner(CAPITALS[f]) === rb.cult;
       c.q = !dead && n <= Math.max(C.quarterMin, Math.floor(start * C.quarterShare)) ? c.q + 1 : 0;
-      if (dead || c.q >= C.quarterDays || (capLost && n <= start * C.capitalLostShare) || rebelCap) {
-        c.done = s.day; c.how = dead ? 'destroyed' : c.q >= C.quarterDays ? 'quarter' : capLost && n <= start * C.capitalLostShare ? 'capital' : 'rebels';
+      // Ordinary seals can erode from year 18. The shared mountain gate retains its old rules.
+      // The existing collapse paths stay live from the very first turn.
+      if(this.yearTurns && !['crown','church'].includes(f) && s.day>=(f==='clans'?50:18) && !s.calamity && !s.calamityDefeated &&
+          this.sealsOf(f).some(z=>this.sealCanBreak(z,f))){
+        const loss=(start-n)/start;
+        const change=f==='clans'?(loss>=.1&&this.warsOf(f).length?Math.min(12,Math.ceil(24*loss)):-12):this.keeperWear(f,loss);
+        const before=c.strain||0;
+        c.strain=clamp(before+change,0,100);
+        if(before<50 && c.strain>=50 && !c.omen && this.sealOmen(f,0))c.omen=s.day;
+        if(before<80 && c.strain>=80 && !c.warn){c.warn=s.day;this.sealOmen(f,2);}
+      }
+      const exhausted=this.yearTurns && c.strain>=100;
+      if (exhausted || dead || c.q >= C.quarterDays || (capLost && n <= start * C.capitalLostShare) || rebelCap) {
+        c.done = s.day; c.how = dead ? 'destroyed' : c.q >= C.quarterDays ? 'quarter' : capLost && n <= start * C.capitalLostShare ? 'capital' : rebelCap ? 'rebels' : 'strain';
         // 몰림의 원인: 반군이 수도를 쥐었거나(rebels, 또는 수도를 잃고 절반 이하인데 수도 주인이 반군) 반군에게 멸망했으면 'rebels', 아니면 'war'
         // (봉인의 속삭임 결판은 반란이 만든 몰림을 그 세력의 전쟁 결과로 치지 않는다 — tbJudge, 주인 결정 2026-12-02 5)
         const capBy = this.owner(CAPITALS[f]), fell = (s.fellBy || {})[f];
@@ -701,6 +847,13 @@ Object.assign(Game, {
   // 반란에 몰린 패권은 예외 (rebelSeal): 앞서 토벌된 재앙이 있었거나 봉인에 금이 갔어도 그 봉인의 재앙이 깨어난다 (rebel: true)
   // 작은 봉인은 재앙이나 다른 재해가 깨어 있는 동안 몰리면 공명·균열로 쓰인다 — 그 봉인은 그 뒤로 재해를 내지 않는다 (한 번에 하나)
   breakSeal(seal, by) {
+    if(this.yearTurns){
+      seal=this.sealByKey(seal.key);
+      if(!seal||this.state.seals?.[seal.key])return;
+      if(by==='clans'&&seal.holds==='beasts'){
+        this.shiftSeal('crown',20,5,15,'산의 문 상실');return;
+      }
+    }
     const s = this.state;
     // 새 규칙 판 (rkT().sealGate): 큰 재앙이 깨어날 봉인인데 길드가 아직 준비되지 않았으면 버틴다 (s.sealWait — 준비되는 날 sealWaitDaily 가 다시 부른다).
     // 몰림·반란·미뤄 둔 봉인·봉인의 속삭임 붕괴가 모두 이 길을 지난다
@@ -711,8 +864,16 @@ Object.assign(Game, {
       const rebel = this.rebelSeal(seal, by);
       s.seals[seal.key] = { day: s.day, by, result: seal.grade === 'great' ? 'rise' : 'scourge' };
       if (rebel) { s.seals[seal.key].rebel = true; if (had) s.seals[seal.key].was = had.result; }
-      if (seal.grade === 'great') this.riseCalamity(seal.holds, Math.random, { seal, by });
-      else this.riseScourge(seal, by);
+      if(seal.grade==='great'){
+        if(this.yearTurns){
+          const x=this.sealsBook().houses[by];if(x)x.value=0;
+        }
+        if(this.yearTurns&&s.calamity)this.secondRise(seal,by);
+        else this.riseCalamity(seal.holds,Math.random,{seal,by});
+      }else{
+        this.riseScourge(seal,by);
+        if(this.yearTurns)for(const h of this.greatKeepers())this.shiftSeal(h,5,2,4,'일반 봉인 파괴');
+      }
       return;
     }
     // 용의 맹약의 둘째 수호 세력(부족 연합)이 몰린 일은 「산의 문」으로만 적는다 (SPOILERS.md 4, seals[].gate)
@@ -731,7 +892,7 @@ Object.assign(Game, {
   // ───────── 큰 봉인 준비 (새 규칙 판, js/data.js RANK_TUNING.sealGate — docs/plans/2026-12-04_late_growth_top_tier.md §3.3) ─────────
   // 큰 봉인을 지키는 세력이 몰려도 길드가 큰 재앙에 맞설 준비(등급 S + 최상급 용병단 조항)를 갖추기 전에는 봉인이 버틴다.
   // s.sealWait = { key, by, day, more: [{ key, by, day }] } (같은 날 둘째 큰 봉인 — 깨질 때 옛 규칙처럼 공명), s.sealReady = { day, by: 'guild' | 'backstop' | 'calamity' }
-  sealGateOn() { return this.rankPace() && !!this.rkT().sealGate; },
+  sealGateOn() { return !this.yearTurns && this.rankPace() && !!this.rkT().sealGate; },
   // 화면용 (상태를 바꾸지 않는다 — sealReady() 는 준비된 첫날을 적으므로 화면에서 부르지 않는다): { ready: s.sealReady | null, now: 지금 준비됐나, wait: s.sealWait | null } 또는 null (옛 판)
   sealStatus() { const s = this.state; return this.sealGateOn() ? { ready: s.sealReady || null, now: this.sealReadyNow(), wait: s.sealWait || null } : null; },
   sealGateClauses(gate) { return this.battleMode() ? gate.clauses : (gate.rollClauses || gate.clauses); },
@@ -776,7 +937,8 @@ Object.assign(Game, {
   // 하루 한 번 (sealWorldDaily 맨 앞): 준비된 첫날을 적고, 버티던 봉인이 있으면 그날 깬다 (같은 날 붙든 둘째 봉인은 그 뒤에 — 옛 규칙처럼 공명)
   sealWaitDaily() {
     const s = this.state;
-    if (!this.sealGateOn()) return;
+    // 연 단위 저장에서 이전에 보류한 봉인은 다음 세계 정산 때 한 번만 처리한다.
+    if (!this.sealGateOn() && !(this.yearTurns && s.sealWait)) return;
     const ready = this.sealReady(), w = s.sealWait;
     if (!w || !ready) return;
     delete s.sealWait;
@@ -805,7 +967,8 @@ Object.assign(Game, {
     s.factions[key] = s.factions[key] || { standing: -100, mod: 0 };
     s.factions[key].mod = 0;
     const origin = {};
-    s.scourge = { key, seal: seal.key, day: s.day, by, origin };
+    const sc={key,seal:seal.key,day:s.day,by,origin,step:0};
+    if(s.scourge)(s.moreScourges??=[]).push(sc);else s.scourge=sc;
     spawn.forEach((p) => {
       const from = this.owner(p);
       origin[p] = from;
@@ -814,27 +977,29 @@ Object.assign(Game, {
       if (FACTION_KEYS.includes(from) && !this.provincesOf(from).length) this.destroyFaction(from, key);
     });
     (s.scourgeLog = s.scourgeLog || []).push({ key, day: s.day, by });
-    this.scourgeWars();
+    this.scourgeWars(sc);
     this.log(`☠ 재해: ${F.name} — ${F.leader}${josa(F.leader, '이', '가')} 「${PROVINCES[seal.site].name}」에서 일어났습니다.`, 'world');
     s.pendingReports.push({ special: 'notice', enemy: F.leader, title: `재해: ${F.name}`, lines: [[null, F.rise]],
-      foot: `재해는 대륙을 끝내지는 않습니다. 토벌 의뢰에서 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리거나, 이웃 세력이 모든 영지를 되찾으면 봉인이 다시 닫힙니다. 재해는 영지를 ${SR.max}곳까지만 차지할 수 있습니다. 맞닿은 세력들이 재해와 싸웁니다.` });
+      foot: this.yearTurns?`특별 의뢰에서 3단계 해방 작전을 마치거나 이웃 세력이 모든 영지를 되찾으면 재해가 끝납니다. 최대 6곳을 점령합니다. 방치 2년부터 약탈, 5년부터 교역로 봉쇄, 8년부터 마물 범람이 이어집니다.`:`재해는 대륙을 끝내지는 않습니다. 토벌 의뢰에서 ${F.leader}${josa(F.leader, '을', '를')} 쓰러뜨리거나, 이웃 세력이 모든 영지를 되찾으면 봉인이 다시 닫힙니다. 재해는 영지를 ${this.regionalLimit()}곳까지만 차지할 수 있습니다. 맞닿은 세력들이 재해와 싸웁니다.` });
   },
   // 재해와 맞닿은 살아 있는 세력은 모두 재해와 싸운다 (재해가 땅을 넓히면 새 이웃도)
-  scourgeWars() {
-    const s = this.state, key = s.scourge.key, nb = new Set();
+  scourgeWars(sc=this.state.scourge) {
+    const s = this.state, key = sc.key, nb = new Set();
     this.provincesOf(key).forEach((p) => ADJACENCY[p].forEach((q) => { const o = this.owner(q); if (FACTION_KEYS.includes(o) && !this.isDestroyed(o)) nb.add(o); }));
     nb.forEach((f) => { if (!this.atWar(key, f)) s.wars.push({ a: key, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(6, 10), scourge: true }); });
   },
   scourgeDaily() {
     const s = this.state;
     if (!s.scourge) return;
-    if (!this.provincesOf(s.scourge.key).length) { this.endScourge('driven'); return; }
-    this.scourgeWars();
-    this.checkScourgeContract();
+    for(const sc of this.regionalHosts()){
+      if(!this.provincesOf(sc.key).length)this.endScourge('driven',sc);
+      else this.scourgeWars(sc);
+    }
+    if(!this.yearTurns&&s.scourge)this.checkScourgeContract();
   },
   // 재해가 끝난다: how = 'slain' (길드가 우두머리를 쓰러뜨림) | 'driven' (세력들이 땅을 모두 되찾음). 땅은 원래 주인(없으면 가장 센 이웃)에게
-  endScourge(how) {
-    const s = this.state, sc = s.scourge;
+  endScourge(how,sc=this.state.scourge) {
+    const s = this.state;
     if (!sc) return;
     const key = sc.key, F = FACTIONS[key], SR = WORLD.rules.scourge;
     this.provincesOf(key).slice().forEach((p) => {
@@ -850,7 +1015,8 @@ Object.assign(Game, {
     s.wars = s.wars.filter((w) => !(w.scourge && (w.a === key || w.b === key)));
     const log = (s.scourgeLog || []).find((x) => x.key === key && !x.end);
     if (log) { log.end = how; log.endDay = s.day; }
-    s.scourge = null;
+    const others=this.regionalHosts().filter(x=>x!==sc);
+    s.scourge=others.shift()||null;s.moreScourges=others;
     this.dropDeadTargets();
     const text = how === 'slain'
       ? `${F.leader}${josa(F.leader, '이', '가')} 쓰러지고 봉인이 다시 닫혔습니다. 재해가 휩쓸었던 땅이 원래 주인(무너졌으면 가장 센 이웃)에게 돌아갑니다.`   // L16: 위 반환 규칙 그대로
@@ -869,6 +1035,8 @@ Object.assign(Game, {
     const level = clamp(Math.max(TIER_LEVELS[PROVINCES[site].tier][1], this.rankIndex() + 2), 3, this.maxContractLevel());
     const c = this.makeContract({ province: site, issuer, target: key, type: 'hunt', enemy: F.leader, title: `재해 토벌 — ${F.leader}`, level, size: 4 + this.contractSizeGrow(), reqSize: 4, noDeadline: true });
     c.scourge = key;
+    // Failed attempts immediately repost the same seal. Only closing it earns the bounty.
+    if(this.yearTurns && this.battleMode())c.sealBounty=true;
     c.req = Math.round(c.req * 1.3);
     c.reward = Math.round(c.reward * 4);
     c.rep *= 3;
@@ -917,7 +1085,7 @@ Object.assign(Game, {
         const fronts = this.reachable(att, def), w = this.war(att, def);
         if (!fronts.length || !w) return;
         const p = this.pressTarget(att, w, fronts);
-        const ratio = this.strength(att) / this.strength(def);
+        const ratio = this.offensiveStrength(att,def) / this.strength(def);
         this.changeControl(p, -rand(1, 3) * clamp(ratio, 0.5, 2) * WORLD.tuning.pressMul * (this.isCapital(p) ? 0.6 : 1), att);
         w.score += att === w.a ? 1 : -1;
       };
@@ -945,7 +1113,7 @@ Object.assign(Game, {
     s.annih = a;
     (s.annihs = s.annihs || []).push(a);
     // 연합 안의 싸움은 멈춘다 (반란·재해와의 싸움은 그대로)
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(side.includes(w.a) && side.includes(w.b)));
+    this.retainWars(w => w.rebel || w.scourge || w.calamity || !(side.includes(w.a) && side.includes(w.b)));
     side.forEach((x) => side.forEach((y) => { if (x < y) this.changeRelation(x, y, 30); }));
     this.annihWars(a);
     const F = FACTIONS[f], R = r ? FACTIONS[r] : null;
@@ -958,7 +1126,7 @@ Object.assign(Game, {
     const s = this.state;
     a.side.filter((g) => !this.isDestroyed(g) && this.provincesOf(g).length).forEach((g) => {
       const w = this.war(g, a.f);
-      if (w) w.annih = true;
+      if (w) { if(w.front)this.closeFront(w); w.annih = true; }
       else s.wars.push({ a: g, b: a.f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), annih: true });
       s.relations[relKey(g, a.f)] = Math.min(this.relation(g, a.f), -60);
     });
@@ -1002,18 +1170,19 @@ Object.assign(Game, {
   // 반란의 단 하나의 입구. cause: 'world' (세계 흐름) | 'guild' (악의 길 「봉기 지원」, M9). 패권마다 게임당 한 번. 반란 기록 또는 null
   triggerRebellion(h, cause = 'world', r = Math.random) {
     const s = this.state, RR = WORLD.rules.rebellion;
-    if (!RR || !RR.leaders[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h) || s.calamity) return null;
+    if (!RR || !RR.leaders[h] || !FACTION_KEYS.includes(h) || this.isDestroyed(h) || s.calamity&&!(this.yearTurns&&cause==='unrest'&&this.sealOpen(h))) return null;
     s.rebellions = s.rebellions || {};
     if (s.rebellions[h]) return null;
     const cult = RR.leaders[h], cap = CAPITALS[h];
     if (this.owner(cap) !== h) return null;
     const cand = ADJACENCY[cap].filter((q) => this.owner(q) === h);
     if (!cand.length) return null;
-    const n = Math.min(cand.length, randBy(r, RR.provinces[0], RR.provinces[1]));
+    const scale=this.yearTurns?this.revoltScale(h):null;
+    const n=Math.min(cand.length,scale?.lands??randBy(r,RR.provinces[0],RR.provinces[1]));
     const picks = [];
-    while (picks.length < n) { const q = cand[Math.floor(r() * cand.length)]; if (!picks.includes(q)) picks.push(q); }
+    for(let tries=0;picks.length<n;tries++){const q=tries>50?cand.find(p=>!picks.includes(p)):cand[Math.floor(r()*cand.length)];if(!picks.includes(q))picks.push(q);}
     // 반군의 세: 봉기한 날 패권 국력의 power 몫 (rules.rebellion.power) — 땅이 적어도 수도를 칠 수 있는 무리
-    s.factions[cult] = { standing: 0, mod: Math.round(this.strength(h) * RR.power) };
+    s.factions[cult] = { standing: 0, mod: Math.round(this.strength(h) * (scale?scale.power/100:RR.power)) };
     picks.forEach((p) => { this.setOwner(p, cult); s.provinces[p].control = RR.control; });
     s.contracts = s.contracts.filter((c) => c.story || c.boss || c.campaign || c.final || c.scourge || !picks.includes(c.province) || c.cat === 'conflict');
     s.wars.push({ a: cult, b: h, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + randBy(r, 4, 8), rebel: true });
@@ -1024,6 +1193,7 @@ Object.assign(Game, {
       : `${C.name}${josa(C.name, '이', '가')} ${PROVINCES[cap].name} 코앞에서 봉기했습니다. 고룡을 새 왕으로 받들겠다는 자들이 ${names}에 깃발을 올리고 ${H.name}에 맞섭니다. 수도로 가는 길이 끊겨 ${PROVINCES[cap].name}의 방비가 얇아졌습니다.`;
     this.log(`⚑ ${C.name} 봉기: ${H.name} 수도 근처 ${names}`, 'world');
     s.pendingReports.push({ special: 'news', title: `${C.name} 봉기`, factions: [cult, h], text });
+    if(scale)this.revoltImpact(rb,scale);
     return rb;
   },
   rebellionDaily() {
@@ -1120,14 +1290,14 @@ Object.assign(Game, {
     const heldCap = this.owner(CAPITALS[h]) === cult, others = this.provincesOf(cult).filter((p) => !core.has(p)).length;
     this.provincesOf(cult).slice().forEach((p) => {
       const join = how === 'joined' && core.has(p);
-      let to = join ? s.calamity : alive ? h : null;
+      let to = join ? (s.secondHost?.by===h?s.secondHost.key:s.calamity) : alive ? h : null;
       if (!to) {
         const near = ADJACENCY[p].map((q) => this.owner(q)).filter((o) => FACTION_KEYS.includes(o) && !this.isDestroyed(o));
         to = near.length ? near.sort((a, b) => this.strength(b) - this.strength(a))[0] : 'locals';
       }
       this.setOwner(p, to);
       s.provinces[p].control = join ? 60 : RR.returnControl;
-      if (join) s.calamityOrigin[p] = alive ? h : 'locals';
+      if (join) (s.secondHost?.by===h?s.secondHost.origin:s.calamityOrigin)[p] = alive ? h : 'locals';
     });
     if (how === 'suppressed') rb.provinces.forEach((p) => { if (this.owner(p) === h) s.provinces[p].control = RR.returnControl; });
     s.wars = s.wars.filter((w) => !(w.rebel && (w.a === cult || w.b === cult)));
@@ -1136,7 +1306,7 @@ Object.assign(Game, {
       suppressed: `${H.name}${josa(H.name, '이', '가')} ${C.name} 반군을 진압했습니다. 반군이 쥐었던 땅이 다시 ${H.short}의 깃발 아래로 돌아갔지만, 민심은 아직 흉흉합니다.`,
       // 해산 시계는 수도를 쥐었다 잃은 날부터도 다시 돈다 (Q49): 지나간 승패를 단정하지 않는다
       dispersed: `${rb.capDay ? `수도를 잃은 ${C.name} 반군은 끝내 탈환하지 못하고 흩어졌습니다.` : `${C.name} 반군은 수도를 확보하지 못한 채 흩어졌습니다.`} 그들이 쥐었던 땅은 ${H.name}에게 돌아갔지만, 민심은 아직 흉흉합니다.`,
-      joined: `${C.name} 반군이 ${FACTIONS[s.calamity] ? FACTIONS[s.calamity].name : '재앙'}의 깃발 아래로 들어갔습니다. 그들이 기다리던 날이 온 것입니다.`
+      joined: `${C.name} 반군이 ${FACTIONS[s.secondHost?.by===h?s.secondHost.key:s.calamity]?.name||'재앙'}의 깃발 아래로 들어갔습니다. 그들이 기다리던 날이 온 것입니다.`
         + (heldCap ? ` ${PROVINCES[CAPITALS[h]].name}도 그 깃발 아래 놓였습니다.` : '')
         + (others && alive ? ` 반군 편에 섰던 다른 영지 ${others}곳은 다시 ${H.short}의 깃발을 올렸습니다.` : ''),
       won: `${H.name}${josa(H.name, '이', '가')} 무너지자 ${C.name} 반군도 구심점을 잃고 흩어졌습니다.`,
@@ -1727,7 +1897,7 @@ Object.assign(Game, {
   // 방어 배율 (공격자가 장악도를 깎을 때): 이 영지의 방어 (vsRegion 이면 그 지역에 땅을 가진 공격자에게만), 주인이 쥔 명소의 지역 방어.
   // 여러 개면 곱하되 ×0.5 아래로는 내려가지 않는다
   lmDefense(p, owner, attacker) {
-    let m = 1;
+    let m = owner==='crown'&&this.yearTurns?1-.04*this.arms(this.crownHouse(p)).fort:1;
     const R = PROVINCES[p].region;
     this.lmAt(p).forEach((l) => {
       const o = l.owner || {};
@@ -2164,14 +2334,14 @@ Object.assign(Game, {
     s.recruits = s.recruits.filter((r) => r.elite !== f);   // 접수대에 와 있던 그 세력 정예도 돌아간다 (Q44)
     const allies = this.aliveFactions().filter((g) => g !== f && this.provincesOf(g).length);
     // 반패권 연합: 연합 안의 전쟁은 멈추고 (재앙 대동맹과 같은 틀) 서로 관계 +30. 반란·재해와의 싸움은 그대로
-    s.wars = s.wars.filter((w) => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));
+    this.retainWars(w => w.rebel || w.scourge || w.calamity || !(allies.includes(w.a) && allies.includes(w.b)));
     allies.forEach((a) => allies.forEach((b) => {
       if (a < b) { s.relations[relKey(a, b)] = Math.max(this.relation(a, b), -30); this.changeRelation(a, b, C.allianceRelations); }
     }));
     // 모두 그 세력과 전쟁 (상한 무시, 강화 없음 — w.total)
     allies.forEach((g) => {
       const w = this.war(g, f);
-      if (w) w.total = true;
+      if (w) { if(w.front)this.closeFront(w); w.total = true; }
       else s.wars.push({ a: g, b: f, score: 0, weariness: 0, start: s.day, nextCampaign: s.day + rand(4, 8), total: true });
       s.relations[relKey(g, f)] = Math.min(this.relation(g, f), -60);
     });
@@ -2183,7 +2353,7 @@ Object.assign(Game, {
       if (s.loans) delete s.loans[this.loanKey(f, i)];
     });
     const closed = this.provincesOf(f).filter((p) => s.branches[p]);
-    closed.forEach((p) => { delete s.branches[p]; });
+    closed.forEach(p=>this.closePost(p));
     tw.branches = closed.length;
     this.totalWarNews('start', tw, { capCard: this.twCapNote(f) });   // Q107: 공략전 카드가 실제로 오르는지 (js/contract.js twCapNote — twCapitalCheck 와 같은 조건)
     // 길드 본거지가 그 세력 땅이면 「망명」: 우호도가 가장 높은 연합 세력의 수도로 (이동 거리의 출발점도 옮긴다)
@@ -2199,6 +2369,12 @@ Object.assign(Game, {
     s.home = to;
     setHome(to);
     delete s.branches[to];
+    if(s.outposts?.[old]){
+      const dest=(s.outposts[to]??={});
+      for(const k of Object.keys(this.postFacilities))dest[k]=Math.max(dest[k]||0,s.outposts[old][k]||0);
+      delete s.outposts[old];
+    }
+    s.contracts=s.contracts.filter(c=>c.post!==old);
     tw.exile = { from: old, to, day: s.day };
     this.totalWarNews('exile', tw, { old: PROVINCES[old].name, new: PROVINCES[to].name });
   },
@@ -2309,8 +2485,9 @@ Object.assign(Game, {
       const fronts = this.reachable(att, def);
       if (!fronts.length) return;
       const p = this.pressTarget(att, w, fronts);
+      // The levy already affects initiative. Do not penalize damage a second time.
       const ratio = this.strength(att) / this.strength(def);
-      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * this.lmAttackMul(att, p);   // 재앙이 쥔 명소의 지역 공격
+      const hit = -rand(1, 3) * clamp(ratio, 0.5, 2) * T.pressMul * this.lmAttackMul(att, p) * (this.yearTurns?this.frontPressure(w,att):1);   // 재앙이 쥔 명소의 지역 공격
       if (this.isGuardedCapital(p, att)) this.changeControl(p, -rand(0, 2), null); // 패권국 수도는 일상 압박으로 함락되지 않음
       else if (this.isCapital(p)) this.changeControl(p, hit * 0.6, att);       // 약소국의 수도는 끈질기게 버티지만 결국 무너진다
       else this.changeControl(p, hit, att);
@@ -2318,6 +2495,8 @@ Object.assign(Game, {
     };
     s.wars.forEach((w) => {
       w.weariness += 0.7;
+      if(this.yearTurns)this.frontYear(w);
+      if(w.duel)return;
       if (w.calamity || w.scourge) {
         // 동맹 세력의 반격 (재앙·재해의 공세는 아래에서 하루 한 번)
         const ally = w.b;
@@ -2350,9 +2529,18 @@ Object.assign(Game, {
           press(s.calamity, v, this.war(s.calamity, v));
         }
       }
-      if (!s.oath && this.provincesOf(s.calamity).length >= this.darknessAt() && !s.over) {
-        const C = FACTIONS[s.calamity];
-        this.endGame('darkness', { cal: s.calamity, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(s.calamity).length } });
+      const rival=s.secondHost?.key;
+      if(rival){
+        const targets=this.warsOf(rival).filter(f=>(!this.hostPactActive()||f===s.calamity)&&this.reachable(rival,f).length);
+        if(targets.length&&(!s.secondHost.step||s.secondHost.step<5||s.day%2===0)){
+          const v=targets.includes(s.calamity)?s.calamity:pick(targets);
+          press(rival,v,this.war(rival,v));
+        }
+      }
+      const victor=[s.calamity,rival].find(k=>k&&this.provincesOf(k).length>=this.darknessAt());
+      if (!s.oath && victor && !s.over) {
+        const C = FACTIONS[victor];
+        this.endGame('darkness', { cal: victor, vars: { cal: C.name, leader: C.leader, n: this.provincesOf(victor).length } });
       }
     }
     // 전면전: 제패한 세력은 하루 한 번 연합 세력 하나를 덮친다 (재앙의 공세와 같은 틀, 전쟁마다 누르지 않는다)
@@ -2366,20 +2554,21 @@ Object.assign(Game, {
       if (!rb.end && Math.random() < WORLD.rules.rebellion.press) press(rb.cult, rb.hegemon, this.war(rb.cult, rb.hegemon));
     });
     // 재해: 영지 rules.scourge.max 곳까지만, 하루 한 번 맞닿은 세력을 덮친다 (반 확률)
-    if (s.scourge && this.provincesOf(s.scourge.key).length < WORLD.rules.scourge.max) {
-      const k = s.scourge.key, victims = this.warsOf(k).filter((f) => this.reachable(k, f).length);
+    for(const sc of this.regionalHosts())if(!this.scourgeFull(sc.key)){
+      const k = sc.key, victims = this.warsOf(k).filter((f) => this.reachable(k, f).length);
       if (victims.length && Math.random() < 0.5) { const v = pick(victims); press(k, v, this.war(k, v)); }
     }
     // 아무도 맡지 않은 결전은 국력대로 결판
     const seen = new Set();
     s.contracts.filter((c) => c.campaign && c.expires < s.day).forEach((c) => {
-      if (c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
+      if (c.operation?.tried.length || c.campaign.twCap || c.cultQuest === 'oathCapital') return;   // 길드 몫의 수도 공략은 내려가도 세력끼리 결판내지 않는다
       if (seen.has(c.campaign.id)) return;
       seen.add(c.campaign.id);
       this.autoResolveCampaign(c.campaign, c.province);
     });
     s.contracts = s.contracts.filter((c) => !(c.campaign && c.expires < s.day));
     this.sealWorldDaily();
+    if(this.yearTurns){this.armsYear();this.fiefYear();this.musterHouses();this.invasionYear();}
     this.lmDaily();   // 명소: 주인이 바뀐 명소의 소식
     this.historyCheck();   // 연대기: 새로 열린 진실 (M8)
   },
@@ -2387,7 +2576,7 @@ Object.assign(Game, {
   autoResolveCampaign(cp, p) {
     const att = cp.attacker, def = cp.defender;
     if (!this.atWar(att, def)) return;
-    let sa = this.strength(att), sb = this.strength(def);
+    let sa = this.offensiveStrength(att,def), sb = this.strength(def);
     sa *= this.lmWarMul(att); sb *= this.lmWarMul(def);   // 명소의 세계 전투 병력 (warUnits)
     if (Math.random() < sa / (sa + sb)) {
       // 수도는 길드가 개입하지 않은 결전으로는 함락되지 않는다 (포위만 된다)
@@ -2399,7 +2588,7 @@ Object.assign(Game, {
       const flipAt = WORLD.tuning.campaignFlipAt;
       // 재해는 영지 rules.scourge.max 곳까지만: 0 이 되든(changeControl 이 1 로 버틴다) campaignFlipAt 이하든 넘어가지 않는다. 소식도 그대로 적는다
       if (this.owner(p) === def && !this.isCapital(p) && this.state.provinces[p].control <= flipAt && !this.transferProvince(p, att)) {
-        this.log(`「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았습니다: 재해(${FACTIONS[att].name})는 영지를 ${WORLD.rules.scourge.max}곳까지만 차지할 수 있습니다. (장악도 ${this.state.provinces[p].control})`, 'world');
+        this.log(`「${PROVINCES[p].name}」${josa(PROVINCES[p].name, '은', '는')} 넘어가지 않았습니다: 재해(${FACTIONS[att].name})는 영지를 ${this.regionalLimit()}곳까지만 차지할 수 있습니다. (장악도 ${this.state.provinces[p].control})`, 'world');
       }
     } else {
       this.changeControl(p, 20);
@@ -2430,13 +2619,13 @@ Object.assign(Game, {
     const cap = WORLD.tuning;
     const regular = () => s.wars.filter((w) => !w.rebel && !w.scourge && !w.annih).length; // 반란·재해와의 싸움은 전쟁 상한에 세지 않는다 (세계 2)
     shuffle(decl).forEach(([a, b]) => {
-      if (regular() >= cap.warCap || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
+      if (regular() >= cap.warCap || this.underTruce(a,b) || this.atWar(a, b) || !this.provincesOf(a).length || !this.provincesOf(b).length) return;
       if (this.warsOf(a).length >= cap.warCapPer) return;
       const d = this.doctrine(a);
       const t = d.targets[b] || 1;
       const threshold = d.warAt + (d.targets[b] ? 10 : -15); // 주적이 아니면 웬만해선 먼저 치지 않는다
       if (this.relation(a, b) > threshold || !this.reachable(a, b).length) return;
-      if (Math.random() < clamp(0.08 * d.aggression * t, 0, 0.6)) this.startWar(a, b);
+      if (Math.random() < clamp(0.08 * d.aggression * t * (this.yearTurns ? this.royalAggression(a,b) : 1), 0, 0.6)) this.startWar(a, b);
     });
     // 강화: 두 세력의 강화 성향 평균. 공세 측이 크게 이기고 있으면 버틴다
     s.wars.slice().forEach((w) => {
@@ -2448,7 +2637,7 @@ Object.assign(Game, {
     // 국경 분쟁: 맞닿은 두 세력 사이에 사건이 터진다
     if (Math.random() < 0.5) {
       const pairs = [];
-      if (!s.calamity && !this.totalWarActive()) alive.forEach((a) => alive.forEach((b) => { if (a < b && !this.atWar(a, b) && this.frontOf(a, b).length) pairs.push([a, b]); }));
+      if (!s.calamity && !this.totalWarActive()) alive.forEach((a) => alive.forEach((b) => { if (a < b && !this.underTruce(a,b) && !this.atWar(a, b) && this.frontOf(a, b).length) pairs.push([a, b]); }));
       if (pairs.length) {
         const [a, b] = pick(pairs);
         this.changeRelation(a, b, -rand(10, 20));
@@ -2486,6 +2675,90 @@ Object.assign(Game, {
 
   // ───────── 길드 지부 ─────────
   branchCost(p) { return 180 + PROVINCES[p].tier * 140; },
+  guildPosts() {
+    return [homeProvince(),...PROVINCE_KEYS.filter(p=>p!==homeProvince() && this.state.branches[p])];
+  },
+  stationOf(co) {
+    return this.yearTurns && co?.station && this.state.branches[co.station] ? co.station : homeProvince();
+  },
+  postName(p) { return PROVINCES[p].name+(p===homeProvince()?' 본거지':' 지부'); },
+  postLevel(p,key) { return this.yearTurns ? this.state.outposts?.[p]?.[key]||0 : 0; },
+  stationedLevel(m,key) {
+    return m.companyId==null ? 0 : this.postLevel(this.stationOf(this.company(m.companyId)),key);
+  },
+  postFacilities: {
+    drill:['훈련 마당',180,'정산 때 대기 단원 경험치 +8'],
+    beds:['휴게소',140,'주둔 단원 연간 기본 피로 회복 +8'],
+    desk:['의뢰소',220,'매년 현지 의뢰 +1건']
+  },
+  postPrice(p,key) { return this.postFacilities[key][1]*(1+this.postLevel(p,key)); },
+  upgradePost(p,key) {
+    const s=this.state;
+    if(!this.yearTurns || s.over || !this.guildPosts().includes(p) || !Object.hasOwn(this.postFacilities,key))return false;
+    const cost=this.postPrice(p,key),lv=this.postLevel(p,key);
+    if(lv>=3 || s.gold<cost)return false;
+    const post=((s.outposts??={})[p]??={});
+    post[key]=lv+1;
+    s.gold-=cost;
+    if(s.accounts)s.accounts.postSpend=(s.accounts.postSpend||0)+cost;
+    if(key==='desk')this.stockPost(p);
+    this.log(this.postName(p)+' · '+this.postFacilities[key][0]+' '+(lv+1)+'단계 증축 (−'+cost+'금)');
+    this.saveManagement();
+    return true;
+  },
+  stationBlock(co,p) {
+    if(!this.yearTurns || this.state.over || !co || !this.guildPosts().includes(p))return '배치 불가';
+    if(co.missionId)return '출격 중';
+    if(this.stationOf(co)===p)return '주둔 중';
+    if(co.movedAt===this.state.day*4+this.seasonIndex())return '다음 계절에 재배치 가능';
+    return '';
+  },
+  stationCompany(id,p) {
+    const co=this.company(id);
+    if(this.stationBlock(co,p))return false;
+    co.station=p===homeProvince()?null:p;
+    co.movedAt=this.state.day*4+this.seasonIndex();
+    this.log(co.name+' · '+this.postName(p)+' 배치');
+    this.saveManagement();
+    return true;
+  },
+  // A local board issues its annual quota once. Taking a card never refills it.
+  stockPost(p) {
+    const s=this.state, limit=Number(p!==homeProvince())+this.postLevel(p,'desk');
+    if(!this.yearTurns || !limit || !this.guildPosts().includes(p))return;
+    const post=((s.outposts??={})[p]??={});
+    if(post.year!==s.day){post.year=s.day;post.issued=0;}
+    while(post.issued<limit){
+      const type=pick(['hunt','explore','defense','magic','escort']);
+      const c=this.latePay(this.makeContract({province:p,issuer:'locals',type}));
+      c.post=p;
+      this.quoteLocal(c);
+      c.expires=s.day;
+      s.contracts.push(c);
+      post.issued++;
+    }
+  },
+  contractPost(c) {
+    if(!this.yearTurns)return null;
+    if(c.post)return c.post;
+    if(c.guildBoard)return this.state.branches[c.province]?c.province:homeProvince();
+    return null;
+  },
+  canDeployFrom(co,c) {
+    if(c.endgame)return !!co?.own && this.leader(co)?.status==='idle' &&
+      (c.endgame.slot===4 || !Object.values(this.state.finalForces?.[c.target]||{}).some(ids=>ids.includes(co.id)));
+    if(c.invasion)return !!co?.own&&this.leader(co)?.status==='idle';
+    const p=this.contractPost(c);
+    return !p || this.stationOf(co)===p;
+  },
+  closePost(p) {
+    const s=this.state;
+    delete s.branches[p];
+    for(const co of s.companies)if(co.station===p){delete co.station;delete co.movedAt;}
+    if(s.outposts)delete s.outposts[p];
+    s.contracts=s.contracts.filter(c=>c.post!==p);
+  },
+
   canBranch(p) {
     const o = this.owner(p);
     return this.provinceOpen(p) && p !== homeProvince() && !this.state.branches[p] && (FACTIONS[o].neutral || this.standing(o) >= 0) && !this.totalWarFoe(o);
@@ -2515,6 +2788,7 @@ Object.assign(Game, {
     const before = this.capRumorOn() ? this.capRumorUnmet().filter((k) => !this.capContact(k)) : [];   // CR: 이 지부로 연락이 닿는 소문 대장
     s.gold -= cost;
     s.branches[p] = true;
+    this.stockPost(p);
     const met = before.filter((k) => this.capContact(k)), names = met.map((k) => CAPTAINS[k].name).join('·');
     // CR (Q95): 때는 하나만 — 자리가 비면 「내일 찾아옵니다」, 영입 중이면 「지금 영입 중인 대장의 영입이 끝난 다음 날 찾아옵니다」.
     // 때는 이번에 닿은 대장 가운데 가장 먼저 판정되는 대장 (s.captains 키 순서 — 그보다 앞서 이미 연락이 닿은 대장도 capComeWhen 이 본다).

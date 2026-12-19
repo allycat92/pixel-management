@@ -1,12 +1,12 @@
 // 기호 전투 보기 (주인 요청 2026-11-30): 그림이 다 갖춰지기 전에도 전투를 읽을 수 있게, 축구 매니저의 2D 경기 화면처럼
 // 용병단과 괴물을 기호로 그린다. 강조할 것 세 가지 —
 //   1) 진형과 대치: 진영마다 전선(가장 앞선 유닛을 잇는 선)과 그 뒤 영역, 부대 덩어리, 부대가 노리는 부대 화살표
-//   2) 스킬 사용: 시전 파동 + 스킬 이름, 범위 원(실제 반경), 투사체 점과 꼬리, 치유 +, 돌진 선
+//   2) 스킬 사용: 기술명과 지면 파동(실제 반경), 도트 투사체, 치유 +, 돌진 선
 //   3) 이동 방향: 속도에서 뽑은 진행 화살표와 짧게 사라지는 자취
-// 타격감 (12-07, 그림 없이 코드로): 작은 피해 숫자(치명은 크고 따뜻한 색 「치명」)·초록 치유 숫자, 맞은 기호가 때린 쪽 반대로 2–3px 밀렸다 돌아옴,
-// 큰 타격·궁극기의 굵은 고리 섬광, 쓰러질 때 기호가 옅어지며 작아짐 (그 뒤 ✕). 궁극기 초상 컷인은 js/battle.js·css 가 띄운다 (.battle-stage.sym .cutin.ult)
+// 타격감: 작은 피해 숫자(치명은 크고 따뜻한 색 「치명」)·초록 치유 숫자, 맞은 기호가 때린 쪽 반대로 2–3px 밀렸다 돌아옴,
+// 큰 타격의 얇은 고리와 대장 궁극기 섬광, 쓰러질 때 기호가 옅어지며 작아짐 (그 뒤 ✕). 궁극기 초상 컷인은 js/battle.js·css 가 띄운다 (.battle-stage.sym .cutin.ult)
 // 보기 전용이다. 전투 상태(st)는 읽기만 하고, 기호 쪽 기록은 모두 이 모듈의 Map/WeakSet 에 둔다 (유닛·투사체·효과 객체에 키를 붙이지 않는다).
-// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 그림 파일은 두 가지만 읽는다: 지형 바닥(bg/battle/*)과 직업 상징물(ui/class_emblems).
+// 난수를 쓰지 않는다 (같은 전투는 언제나 같은 그림). 지형·직업 상징물과 전투 시트(css/guild/battle-*.png)를 읽는다.
 // 그림이 없거나 아직 안 불러졌으면 도형·역할 기호로 그린다.
 // js/battle.js 의 play() 가 BattleSym 이 있을 때만 쓴다 (시뮬레이션 도구는 이 파일을 읽지 않는다).
 'use strict';
@@ -58,7 +58,7 @@ const BattleSym = (() => {
   // 역할: 치유 / 마법(불·저주·번개) / 원거리(화살·단검·거미줄) / 근접
   const MAGIC = { fire: 1, curse: 1, bolt: 1 };
   const roleOf = (u) => (u.healer ? 'heal' : u.skills[0].shot ? (MAGIC[u.skills[0].shot] ? 'magic' : 'ranged') : 'melee');
-  const shapeOf = (u) => (u.boss ? 'hex' : u.mon ? 'diamond' : 'circle');
+  const shapeOf = (u) => (u.engine ? 'diamond' : u.boss ? 'hex' : u.mon ? 'diamond' : 'circle');
   // 직업 상징물 (주인 11-30: 직업마다 그림 하나, 단계는 점으로, 테두리는 세력 색. 괴물은 색으로만)
   // ui/class_emblems: 128px 칸 7×5, 아래 순서 (G54 시안을 그대로 아이콘으로 — 주인 「아이콘은 차라리 저게 낫다」)
   const EMBLEMS = ['warrior', 'archer', 'mage', 'cleric', 'rogue', 'paladin', 'guardian', 'crusader', 'swordmaster', 'swordsaint', 'berserker',
@@ -92,13 +92,16 @@ const BattleSym = (() => {
     const lk = u.look || {};
     if (u.kingCal && u.king != null && KING_EMBLEM_CALS.includes(u.kingCal)) return { id: 'ui/enemy_emblems_erden', i: KING_EMBLEM_BASE + KING_EMBLEM_CALS.indexOf(u.kingCal) * 4 + u.king, tier: 0 };
     if (u.mon) {
-      let i = ENEMY_EMBLEMS.indexOf(u.mon);
+      const mon=u.mon;
+      const raid=typeof ENEMIES!=='undefined' && ENEMIES[mon]?.raidEmblem;
+      if (raid) return {...raid,tier:0};
+      let i = ENEMY_EMBLEMS.indexOf(mon);
       if (i >= 0) return { id: 'ui/enemy_emblems', i, tier: 0 };
-      i = ENEMY_EMBLEMS_ERDEN.indexOf(u.mon);
+      i = ENEMY_EMBLEMS_ERDEN.indexOf(mon);
       return i >= 0 ? { id: 'ui/enemy_emblems_erden', i, tier: 0 } : null;
     }
     const hc = lk.hcls || (u.heroKey && typeof HEROES !== 'undefined' && HEROES[u.heroKey] && HEROES[u.heroKey].hcls);
-    for (const k of [u.capKey, lk.cap, hc]) { const i = k ? UNIQUE_EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/unique_emblems', i, tier: 0 }; }
+    for (const k of [u.generalKit, u.capKey, lk.cap, hc]) { const i = k ? UNIQUE_EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/unique_emblems', i, tier: 0 }; }
     for (const k of [lk.master, lk.adv, u.cls, lk.cls]) { const i = k ? EMBLEMS.indexOf(k) : -1; if (i >= 0) return { id: 'ui/class_emblems', i, tier: lk.master ? 2 : lk.adv ? 1 : 0 }; }
     return null;
   };
@@ -117,7 +120,8 @@ const BattleSym = (() => {
     if (embCache.has(key)) return embCache.get(key);
     const img = typeof Art !== 'undefined' && Art.image ? Art.image(id) : null;
     if (!img || typeof document === 'undefined') return null;
-    let src = img, sx0 = (i % EMB_COLS) * EMB_CELL, sy0 = Math.floor(i / EMB_COLS) * EMB_CELL, size = EMB_CELL;
+    const cols=Art.grid?.(id)?.cols || EMB_COLS;
+    let src = img, sx0 = (i % cols) * EMB_CELL, sy0 = Math.floor(i / cols) * EMB_CELL, size = EMB_CELL;
     while (size / 2 >= px) {
       const half = document.createElement('canvas'); half.width = half.height = size / 2;
       const hc = half.getContext('2d'); hc.imageSmoothingEnabled = true; hc.imageSmoothingQuality = 'high';
@@ -152,6 +156,9 @@ const BattleSym = (() => {
     return c;
   }
   function radiusOf(u) {
+    if (u.raidSize) return u.raidSize===50?25:20;
+    if (u.engine) return 12;
+    if (u.g?.dense) return u.leader ? 10 : u.captain ? 8 : 6.5;
     if (u.boss) return 16;
     if (u.mon) return 9 + Math.max(0, (u.scale || 1) - 1) * 3;
     return u.captain ? 10.5 : u.recruit ? 8 : 9.5;
@@ -173,6 +180,16 @@ const BattleSym = (() => {
   }
   // 역할 기호 (흰 선): 근접 칼, 원거리 화살촉(바라보는 쪽), 마법 네 꼭지 별, 치유 십자
   // 먼저 어두운 테두리를 한 번 그리고 흰 기호를 얹는다 (밝은 부대 색 위에서도 읽히게)
+  function eliteBadge(c,x,y,master) {
+    c.save();
+    c.lineWidth=1;
+    c.strokeStyle=DARK;
+    c.fillStyle=master?GOLD:'#e5f5ff';
+    c.beginPath();
+    c.moveTo(x,y-4); c.lineTo(x+3,y); c.lineTo(x,y+4); c.lineTo(x-3,y);
+    c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
   function glyph(c, role, x, y, r, ang) {
     c.save(); c.globalAlpha *= 0.55; glyphPass(c, role, x, y, r, ang, DARK, 2.2); c.restore();
     glyphPass(c, role, x, y, r, ang, INK, 0);
@@ -484,7 +501,218 @@ const BattleSym = (() => {
   }
 
   // ───────── 전투 하나의 기호 보기 ─────────
-  // st: 전투 상태 (읽기만), K: battle.js 의 상수·도우미 { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, groupAlive }, names: 부대 표시 이름 (현황판과 같은 번호)
+  // 궁극기와 개별 시전 동작을 위한 직업별 보조 시트.
+  const crests = {};
+  const groups = {
+    blade:'blademaster lancer veteran crusader dragonslayer kai ivan kardin',
+    ward:'ironwall runesmith saintknight oswin torbi esben',
+    storm:'tactician spellblade archmagus siegemaster astel',
+    leaf:'huntress beastmaster elfwarden rootkeeper haida',
+    fire:'hedgemage warlord purifier pio ophil',
+    sun:'fieldmedic pilgrim inquisitorlord lightbearer demonhunter arbalest seraphine isaac',
+    eclipse:'fixer shadowlord hexer shadowqueen censer lyra morga',
+    tide:'bard admiral pirateking mooncaller marisol belok',
+    quake:'liberator titan grom', frost:'frostjarl', gale:'windhunter khan'
+  };
+  for (const [form,keys] of Object.entries(groups))
+    keys.split(' ').forEach(key=>{crests[key]=form;});
+  const techniques = {
+    blademaster:'blade gale',ironwall:'ward quake',tactician:'ward storm',lancer:'blade tide',
+    huntress:'leaf gale',hedgemage:'storm fire',fieldmedic:'sun ward',fixer:'eclipse blade',
+    veteran:'quake blade',windhunter:'gale tide',shadowlord:'eclipse blade',bard:'tide sun',
+    beastmaster:'leaf blade',runesmith:'ward quake',pilgrim:'sun tide',spellblade:'blade storm',
+    saintknight:'sun ward',hexer:'eclipse ward',liberator:'quake gale',admiral:'fire storm',
+    elfwarden:'gale leaf',warlord:'fire blade',khan:'quake gale',siegemaster:'quake blade',
+    inquisitorlord:'fire sun',pirateking:'tide fire',frostjarl:'frost gale',dragonslayer:'blade quake',
+    demonhunter:'sun ward',archmagus:'fire storm',lightbearer:'sun ward',shadowqueen:'blade eclipse',
+    titan:'quake ward',purifier:'fire sun',censer:'eclipse sun',mooncaller:'leaf tide',
+    rootkeeper:'leaf ward',crusader:'ward blade',arbalest:'sun storm',
+    kai:'leaf gale',seraphine:'sun tide',lyra:'eclipse blade',grom:'fire quake',astel:'eclipse storm',
+    marisol:'fire gale',oswin:'ward blade',torbi:'frost quake',haida:'blade gale',morga:'eclipse leaf',
+    pio:'ward blade',isaac:'sun tide',belok:'blade tide',esben:'ward storm',ophil:'fire tide',
+    ivan:'blade frost',kardin:'blade quake'
+  };
+  for(const k of Object.keys(techniques)) techniques[k]=techniques[k].split(' ');
+  const beasts = {
+    '숲 트롤':['leaf','quake'],'전갈 거인':['claw','leaf'],'설인':['frost','quake'],'서리 트롤':['tide','frost'],
+    '리치의 망령':['eclipse','storm'],'와이번':['fire','claw'],'황야의 송곳니':['claw','blade'],'해안 집게거인':['quake','tide'],
+    '천둥발굽 베헤모스':['storm','quake'],'가시왕 모르단':['leaf','claw'],'검은 늪의 히드라':['claw','eclipse'],'모래잠복자 카르둠':['quake','gale'],
+    '빙관의 거신':['frost','ward'],'잿불룡 발카르':['fire','quake'],'황혼의 심판자':['sun','eclipse'],'심해군주 네레이':['tide','gale'],
+    '녹각왕 에르딘':['leaf','sun'],'황금갑충 케프라':['ward','blade'],'설야의 파수꾼':['gale','frost'],'심연아귀 루멘':['eclipse','tide'],
+    '화산군주 라가르':['quake','fire'],'흉몽나방 베스페라':['gale','eclipse'],'폭풍조 아르켄':['storm','gale'],'일식룡 모르바':['eclipse','fire']
+  };
+  // 64px cells, eight per row. Cells 0–47 are four-frame clips, 48–63 are missiles.
+  const atlas = typeof Image === 'undefined' ? null : new Image();
+  if (atlas) atlas.src = 'css/guild/battle-fx.png';
+  const clips = {fire:0,frost:4,storm:8,eclipse:12,leaf:16,sun:20,quake:24,tide:28,
+    blade:32,gale:36,ward:40,claw:44};
+  const missiles = {arrow:48,dagger:49,spear:50,boltArrow:51,fire:52,bolt:53,curse:54,
+    holy:55,web:56,frost:57,venom:58,gale:59,meteor:60,void:61,gold:62,tide:63};
+  const elements = {fire:'fire',bolt:'storm',holy:'sun',curse:'eclipse',web:'ward',arrow:'gale',dagger:'blade'};
+  const livery = {crown:'sun',north:'frost',cities:'storm',church:'ward',elves:'leaf',clans:'quake',
+    jarls:'frost',marsh:'eclipse',corsairs:'tide',khan:'gale',cult_ember:'fire',cult_blackoath:'claw'};
+
+  const variants={frost:'frost',leaf:'venom',gale:'gale',tide:'tide',eclipse:'void',sun:'gold',
+    blade:'spear',claw:'dagger',ward:'boltArrow',quake:'meteor',storm:'bolt',fire:'fire'};
+
+  // Spell names also resolve old replays whose units have no job key.
+  const skySheet = typeof Image === 'undefined' ? null : new Image();
+  if (skySheet) skySheet.src='css/guild/battle-sky.png';
+  const skyRows = {
+    '메테오':0,'불비':0,'화산탄 낙하':0,'화산탄':0,'분화구 포격':0,
+    '별의 낙하':1,'왕도 유성우':1,'동짓밤의 별똥비':1,'반딧불 별무리':1,
+    '북극성 낙하':1,'등대의 낙성':1,'타락한 성좌':1,
+    '함포 지원':2,'포격 지원':2,'갑판 포격':2,'투석 사격':2,
+    '번개 폭풍':3,'창공의 벼락':3,'피뢰의 낙인':3
+  };
+  function skyTile(c,row,frame,x,y,w,h,angle,alpha=1) {
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.globalAlpha*=alpha;
+    c.translate(x,y);
+    c.rotate(angle);
+    c.drawImage(skySheet,frame*64,row*40,64,40,-.72*w,-h/2,w,h);
+    c.restore();
+  }
+
+  // Derive the path from remaining travel, never schedule independent damage or a delayed hit.
+  function flight(c,s,m,sy,clock) {
+    const tx=sx(s.to.x), ty=sy(s.to.y);
+    const dx=s.to.x-s.x, dy=s.to.y-9-s.y;
+    const left=Math.hypot(dx,dy), total=left+Math.hypot(s.x-s.sx,s.y-s.sy);
+    const t=total ? 1-left/total : 1;
+    const frame=Math.floor(clock*16)%4;
+    const room=Math.max(0,ty-PITCH.y-5);
+    if (m.sky===2) {
+      const height=Math.min(58,total*.64,room);
+      const lift=4*height*t*(1-t);
+      const angle=Math.atan2(dy*PSY*total/Math.max(1,left)-4*height*(1-2*t),dx*PSX*total/Math.max(1,left));
+      skyTile(c,2,frame,sx(s.x),sy(s.y+9)-lift,28,18,angle);
+      return;
+    }
+    if (m.sky===3) {
+      // Lightning connects to the moving target only on the last few ticks.
+      const length=Math.min(85,room);
+      const reach=clamp(1-left/48,0,1);
+      if(reach>0) skyTile(c,3,frame,tx,ty-length+length*reach*.72,length*reach,16,Math.PI/2,reach);
+      return;
+    }
+    fallingRock(c,m,s.sk,tx,ty,room,t,frame);
+  }
+
+  function fallingRock(c,m,skill,tx,ty,room,t,frame,calm=false) {
+    const size=m.large ? 52 : m.rich ? 44 : 35;
+    const distance=calm ? 14+(1-t)*24 : (1-t*t)*124;
+    const side=tx<PITCH.x+90 ? -1 : tx>PITCH.x+PITCH.w-90 ? 1 : m.direction;
+    const vx=side*(room<60 ? .84 : .47), vy=Math.min(.9,room/138);
+    const angle=Math.atan2(vy,vx);
+    const x=tx-vx*distance,y=ty-vy*distance;
+    if(skill.name==='불비'){
+      skyTile(c,0,(frame+1)%4,x-12,y-10,17,11,angle,.85);
+      skyTile(c,0,(frame+3)%4,x+11,y-18,15,10,angle,.8);
+    }
+    skyTile(c,m.sky,frame,x,y,size,Math.round(size*.625),angle);
+  }
+
+  function signature(u,sk,ult=false) {
+    if (!u) return null;
+    const major = u.general || u.capKey || u.leader || u.aide || u.boss || u.king!=null;
+    const rich = !!major && (ult || (sk!==u.skills[0] && !sk?.isBasic));
+    const key = u.capKey || u.heroKey || u.mon || u.job;
+    const slot = ult ? 3 : u.skills.indexOf(sk);
+    const pair = techniques[u.generalKit || key];
+    const boss = beasts[u.mon];
+    const style = crests[key] || livery[u.general?.slice(0,-2)];
+    const base = elements[sk?.shot] || (sk?.buff?'ward':sk?.stun?'quake':'blade');
+    const form = boss?.[0] || pair?.[slot-1] || (ult && style) || base;
+    const accent = boss?.[1] || (style!==form ? style : pair?.[slot===1?1:0]);
+    const large = ult ? !!(u.leader || u.capKey) && !u.general : !!u.boss && rich;
+    const sky=skyRows[sk?.name] ?? (sk?.fall ? 0 : undefined);
+    return {form:sky===1?'storm':form,sky,accent,rich,large,direction:u.face || (u.side ? -1 : 1),phase:u.raidPhase||0,mage:u.cls==='mage'};
+  }
+
+  function tile(c,id,x,y,w,h,alpha,angle=0) {
+    if (!atlas?.naturalWidth || !Number.isInteger(id)) return;
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.globalAlpha*=alpha;
+    c.translate(Math.round(x),Math.round(y));
+    if(angle) c.rotate(angle);
+    c.drawImage(atlas,(id%8)*64,Math.floor(id/8)*64,64,64,-Math.round(w/2),-Math.round(h/2),Math.round(w),Math.round(h));
+    c.restore();
+  }
+
+  // The ground atlas has three rows of hollow ripples and four 64×16 slash streaks.
+  const floorSheet = typeof Image === 'undefined' ? null : new Image();
+  if (floorSheet) floorSheet.src = 'css/guild/battle-ground.png';
+  const cuts = m => m.form==='blade' || m.form==='claw';
+  function floorTile(c,id,x,y,w,h,alpha) {
+    if (!floorSheet?.naturalWidth) return;
+    c.save();
+    c.imageSmoothingEnabled=false;
+    c.globalAlpha*=alpha;
+    c.drawImage(floorSheet,id%4*64,Math.floor(id/4)*64,64,id>=12?16:64,x-w/2,y-h/2,w,h);
+    c.restore();
+  }
+
+  function slash(c,m,x,y,w,h,p) {
+    const id=m.form==='claw'?15:m.accent==='sun'?14:m.accent==='frost'?13:12;
+    c.save();
+    c.translate(x,y);
+    c.scale(m.direction,1);
+    c.rotate(-.22);
+    floorTile(c,id,(p-.5)*w*.92,0,w*.68,Math.min(12,h*.26),.95*Math.min(1,(1-p)*4));
+    c.restore();
+  }
+
+  function impact(c,m,x,y,r,p) {
+    if (!(r>0)) return;
+    const rx=r*PSX, ry=r*PSY;
+    c.save();
+    // Both the expanding wave and any secondary fragments stop at the hit boundary.
+    c.beginPath();
+    c.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+    c.clip();
+    const edge=1-(1-Math.min(1,p/.68))**2;
+    const k=.32+.68*edge;
+    const fade=Math.min(1,(1-p)*3.5);
+    const alpha=m.large ? .88 : m.rich ? .74 : m.mage ? .66 : .5;
+    floorTile(c,clips[m.form]/4,x,y,rx*2*k,ry*2*k,alpha*fade);
+    if (m.sky!=null && !m.large && p<.58) {
+      const debris=m.sky===2?'quake':m.sky===1?'sun':m.form;
+      const size=Math.min(m.rich?46:34,rx*1.6);
+      tile(c,clips[debris]+Math.floor(p*6.8),x,y-size*.16,size,size,.82*(1-p/.58));
+    }
+    if (m.large) {
+      const frame=p<.18?0:p<.42?1:p<.7?2:3;
+      tile(c,clips[m.form]+frame,x,y-ry*.1,rx*1.96,ry*1.75,.91*fade);
+      if (m.accent && p>.24) {
+        const count=1+m.phase;
+        for(let i=0;i<count;i++){
+          const q=(p-.24-i*.055)/.76;
+          if(q<0) continue;
+          const dx=(i-(count-1)/2)*.54;
+          tile(c,clips[m.accent]+Math.min(3,Math.floor(q*4)),x+rx*dx,y+ry*.24,rx*.83,ry*.83,.68*fade);
+        }
+      }
+    } else if (cuts(m)) {
+      slash(c,m,x,y,2*rx,2*ry,p);
+    } else if (m.rich && m.accent && p>.15) {
+      const sub=.25+.57*edge;
+      floorTile(c,clips[m.accent]/4,x,y,rx*2*sub,ry*2*sub,.36*fade);
+    }
+    c.restore();
+  }
+
+  function projectile(s,m) {
+    if(s.heal) return missiles.holy;
+    if(m?.sky===0) return missiles.meteor;
+    if(m?.rich) return missiles[variants[m.form]];
+    if(s.kind==='arrow' && (s.from.generalKit==='arbalest' || s.from.heroKey==='kardin')) return missiles.boltArrow;
+    return missiles[s.kind] ?? missiles.arrow;
+  }
+
+  // st는 읽기 전용. K는 전투 상수와 그리기 도우미, names는 현황판과 같은 부대 이름.
   function create(st, K, names) {
     const { TOP, BOTTOM, DT, SHOT_COLOR, buffSum, terrain } = K;
     const sy = (y) => PY0 + (y - TOP) * PSY;
@@ -492,9 +720,9 @@ const BattleSym = (() => {
     const vel = new Map();           // 유닛 → [vx, vy] 틱당 이동의 지수 평균
     const lastLeft = new Map();      // 유닛 → 지난 틱의 스킬별 남은 재사용 시간 (늘어나면 방금 쓴 것)
     const seen = new WeakSet();      // 이미 옮겨 온 st.fx
-    const shotTrail = new Map();     // 날아가는 투사체 → 지나온 점들
+    const shotMarks = new WeakMap();
     const downSeen = new Set();
-    let fxs = [], tags = [], banners = [];   // 그릴 효과, 스킬 이름표, 궁극기 띠 (P3)
+    let fxs = [], tags = [];
     const front = [null, null];      // 진영별 전선 (세로 칸마다 x, 시간에 따라 부드럽게)
     let lastClock = null, scale = 0, layer = null, strip = 0;   // strip: 좁은 화면의 판 아래 기술 이름 줄 높이 (넓은 화면 0)
     const rings = new Map();             // Q118: 부대 → 테두리 고리용 작은 캔버스 (부대마다 따로 — 한 프레임에 같은 캔버스를 얹고 또 고쳐 그리면 통째로 복사된다)
@@ -515,7 +743,6 @@ const BattleSym = (() => {
     let flashT = -9;                 // 궁극기 판 섬광 시각
     const morMemo = {};              // MOR: 사기 막대 아래 고비 글을 벽시계로 붙잡는 자리 (Morale.caption)
     const NUM_DUR = 0.8, MERGE = 0.35, DIE = 0.5, KICK = 0.24;
-    const BAN_MIN = 2.0, BAN_SLOTS = 2;   // Q78: 궁극기 띠 최소 표시(연출 시계 — 1배속에서 1.3배 빠르다)·동시 자리
     // 효과 자리(시뮬레이션 좌표)에 있는 유닛: 같은 틱에 밀었으면 바로 그 자리다. 없으면 가까운 유닛 (side 가 있으면 그 편만)
     function unitAt(x, y, side) {
       let best = null, bd = 36;
@@ -556,7 +783,9 @@ const BattleSym = (() => {
     }
 
     // 틱마다 (play 의 while 안, step 바로 뒤): ×4 에서도 자취·스킬 사용을 빠뜨리지 않는다
-    function tick(clock) {
+    let rate = 1;
+    function tick(clock, speed=1) {
+      rate = Math.min(2,speed);
       for (const u of st.units) {
         if (!u.alive || u.fled) {
           trail.delete(u); vel.delete(u);
@@ -580,8 +809,17 @@ const BattleSym = (() => {
         if (seen.has(f)) continue;
         seen.add(f);
         const t0 = clock;
-        if (f.kind === 'boom') fxs.push({ kind: 'area', x: f.x, y: f.y + 8, r: f.r, color: f.color, t0, dur: 0.8 });
-        else if (f.kind === 'ring') fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: f.r, color: f.color, t0, dur: 1, soft: true });
+        if (f.kind === 'label' && f.caster) {
+          const u = f.caster, who = u.named || u.g.name;
+          K.recordCast?.(u.side, u.generalTitle ? u.generalTitle+' '+who : who, f.text);
+          tags.push({ u, x: u.x, y: u.y, text: f.text, who, side: u.side, major: true,
+            color: skillColor(f.skill, u.side, SHOT_COLOR), t0, dur: 2.6 * rate });
+        }
+        if (f.kind === 'boom' || f.kind === 'ring') {
+          const soft=f.kind==='ring', mark=signature(f.caster,f.skill,f.ultimate);
+          const duration=mark ? (mark.large ? .84 : cuts(mark) ? .2 : mark.rich ? .48 : .36)*rate : soft?1:.8;
+          fxs.push({kind:'area',mark,x:f.x,y:f.y+(soft?6:8),r:f.r,color:f.color,t0,dur:duration,soft});
+        }
         else if (f.kind === 'heal') {
           fxs.push({ kind: 'heal', x: f.x, y: f.y + 14, t0, dur: 0.9 });
           const hu = unitAt(f.x, f.y + 14);
@@ -604,30 +842,25 @@ const BattleSym = (() => {
             const dx = a ? (v.x - a.x) * PSX : (f.dir || 1), dy = a ? (v.y - a.y) * PSY : 0, L = Math.hypot(dx, dy) || 1;
             kick.set(v, { dx: dx / L, dy: dy / L, k: f.big ? 1.4 : 1, t0 });
           }
-          if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: 0.32, r: v ? radiusOf(v) : 8 });
+          if (f.big) fxs.push({ kind: 'flash', x: f.x, y: f.y + 8, u: v, color: f.special ? '#fff2b0' : '#ffffff', t0, dur: .2*rate, r: v ? radiusOf(v) : 8 });
         }
-        else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: 0.7 });
+        else if(f.kind==='skill' && (f.type==='heal'||f.type==='rally') && (f.aoe||f.r)>0){
+          const form=f.type==='heal'?'leaf':'ward';
+          fxs.push({kind:'area',mark:{form,rich:false},x:f.x,y:f.y,r:f.aoe||f.r,t0,dur:.42*rate});
+        }
+        else if (f.kind === 'skill' && f.type === 'atk' && f.dash) fxs.push({ kind: 'dash', x0: f.fx0, y0: f.fy0, x: f.x, y: f.y, side: f.side, t0, dur: .22*rate });
         else if (f.kind === 'ult') {
-          // 궁극기 (5인 용병대 P3, 설계안 §7): 큰 금빛 고리 + 판 위쪽 띠 「궁극기 — 누구 「이름」」 (그림 보기의 컷인 대신 — 기호 보기에서는 컷인을 숨긴다)
-          // 시전자 이름표는 짧게(기술 이름만), 그리고 자기 띠가 떠 있는 동안은 숨긴다 — 같은 궁극기가 띠와 이름표로 두 번 보였다 (12-06).
-          // 다른 궁극기 띠가 곧바로 덮으면 그때부터 이 이름표가 시전자 곁에 남아 누가 썼는지 알려 준다
-          const ban = { text: `${f.side === 0 ? '' : '적 '}궁극기 — ${f.by ? `${f.by} ` : ''}「${f.name}」`, side: f.side, t0, dur: 2.6 };
-          fxs.push({ kind: 'area', x: f.x, y: f.y + 6, r: 70, color: GOLD, t0, dur: 1.4 });
-          fxs.push({ kind: 'flash', x: f.x, y: f.y, u: f.unit || null, color: GOLD, t0, dur: 0.55, r: (f.unit ? radiusOf(f.unit) : 12) + 6, ult: true });
-          flashT = t0;
-          if (f.unit) fxs.push({ kind: 'pulse', u: f.unit, x: f.x, y: f.y, r: radiusOf(f.unit) + 4, color: GOLD, major: true, t0, dur: 1.4 });
-          if (f.unit) tags.push({ u: f.unit, x: f.x, y: f.y, text: f.name, side: f.side, major: true, color: f.side === 0 ? GOLD : SIDE[1].main, t0, dur: ban.dur, ban });
-          banners.push(ban);
+          // 궁극기 발동 표시는 시전자 발밑에만 남긴다. 실제 피격 지점은 boom에서 처리.
+          const mark=signature(f.unit,null,true);
+          if (mark) {
+            fxs.push({kind:'pulse',mark,u:f.unit,x:f.x,y:f.y,t0,dur:(mark.large ? .72 : .32)*rate});
+            if (mark.large) flashT=t0;
+          }
         }
       }
-      const flying = new Set(st.shots);
       for (const s of st.shots) {
-        let p = shotTrail.get(s);
-        if (!p) shotTrail.set(s, (p = s.sx != null ? [s.sx, s.sy] : []));
-        p.push(s.x, s.y);
-        if (p.length > 14) p.splice(0, 2);
+        if (!shotMarks.has(s)) shotMarks.set(s,signature(s.from,s.sk));
       }
-      for (const s of shotTrail.keys()) if (!flying.has(s)) shotTrail.delete(s);
       if (fxs.length > 400) fxs = fxs.slice(-300);
       // 치유 숫자: 이번 틱에 오른 체력 + 받은 피해 = 치유량. 0.3초씩 모아 치유 효과가 있던 것만 「+n」
       for (const u of st.units) {
@@ -646,18 +879,16 @@ const BattleSym = (() => {
         }
       }
     }
-    // 스킬을 썼다: 기본기 근접은 짧은 타격선, 특기는 파동 + 이름표
+    // 스킬을 썼다: 기본기 근접은 짧은 타격선, 특기는 파동. 이름표는 실제 발동 이벤트에서만 만든다.
     function used(u, i, clock) {
       const sk = u.skills[i];
       if (i === 0) {
-        if (!u.healer && !sk.shot && u.target) fxs.push({ kind: 'strike', a: u, b: u.target, side: u.side, t0: clock, dur: 0.3 });
+        if (!u.healer && !sk.shot && u.target) fxs.push({ kind: 'strike', a: u, b: u.target, side: u.side, t0: clock, dur: .14*rate });
         return;
       }
-      const major = !!(u.unique || u.boss || u.captain || u.aide === 1);
-      const color = skillColor(sk, u.side, SHOT_COLOR);
-      fxs.push({ kind: 'pulse', u, x: u.x, y: u.y, r: radiusOf(u), color, major, t0: clock, dur: major ? 1 : 0.7 });
-      // 이름표는 특기·궁극기를 가진 이름 있는 인물(대장·영웅)과 보스만 (주인 11-30: 일반 유닛 기술은 뻔하다). 정예 부관(부관 키트의 세력 특기)도 — 컷인은 없다 (설계안 §4.3)
-      if (u.unique || u.boss || u.aide === 1) tags.push({ u, x: u.x, y: u.y, text: sk.name, side: u.side, major, color, t0: clock, dur: 2 });
+      const mark=signature(u,sk);
+      if (mark.rich && !sk.aoe) fxs.push({kind:'pulse',mark,u,x:u.x,y:u.y,t0:clock,
+        dur:(cuts(mark) ? .18 : .3)*rate});
     }
 
     // 진영 방향: 두 진영 무게중심의 왼쪽·오른쪽 (배신한 부대가 섞여도 맞게)
@@ -722,17 +953,22 @@ const BattleSym = (() => {
     function paintFieldBase(c, bgArt) {
       c.fillStyle = '#0d1216'; c.fillRect(0, 0, CW, CH);
       c.fillStyle = '#18251f'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+      if(K.reliefTile) {
+        c.save(); c.globalAlpha=0.78;
+        c.drawImage(K.reliefTile(st,terrain,PITCH.w,PITCH.h,terrain?.charCodeAt(0)||1),PITCH.x,PITCH.y);
+        c.restore();
+      }
       // 전장 그림(지형 배경)을 판 밑에 옅게 깐다 — 현장감 (주인 11-30). 기호가 묻히지 않게 어둡게 덮는다
       if (bgArt) {
         c.save(); c.imageSmoothingEnabled = false;
-        c.globalAlpha = 0.55; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
-        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.45)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 0.48; c.drawImage(bgArt, PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+        c.globalAlpha = 1; c.fillStyle = 'rgba(10,16,20,0.28)'; c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
         c.restore();
       }
     }
     // 격자·가운데 선·테두리는 판에 바로 긋는다 — 지난 프레임이 남긴 lineCap·lineJoin(둥근 끝·모서리)을 그대로 따르던 그림이라 한 겹에 담으면 달라진다
     function paintFieldLines(c) {
-      c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1;
+      c.strokeStyle = 'rgba(255,255,255,0.025)'; c.lineWidth = 1;
       c.beginPath();
       for (let x = 0; x <= 320; x += 20) { c.moveTo(Math.round(sx(x)) + 0.5, PITCH.y); c.lineTo(Math.round(sx(x)) + 0.5, PITCH.y + PITCH.h); }
       for (let y = TOP; y <= BOTTOM; y += 15) { c.moveTo(PITCH.x, Math.round(sy(y)) + 0.5); c.lineTo(PITCH.x + PITCH.w, Math.round(sy(y)) + 0.5); }
@@ -785,6 +1021,7 @@ const BattleSym = (() => {
         c.fillStyle = '#18251f';   // Q118 검수: 직접 그릴 때 판에 남던 채우기 색을 그대로 남긴다 (뒤에서 색을 정하지 않고 채우는 그림이 생겨도 같게)
       }
       paintFieldLines(c);
+      if (st.ground) K.drawGround(c,st,sx,sy);
 
       c.save();
       c.beginPath(); c.rect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); c.clip();
@@ -887,11 +1124,25 @@ const BattleSym = (() => {
         c.globalAlpha = 1;
       });
 
-      // 범위 효과 (실제 반경의 타원): 커지며 나타나 옅어진다
+      // 범위 효과와 시전 표시는 유닛을 그리기 전에 지면에만 표시한다.
       fxs.forEach((f) => {
-        if (f.kind !== 'area') return;
+        if (f.kind !== 'area' && f.kind !== 'pulse') return;
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
+        if(f.kind==='pulse') {
+          const u=f.u, alive=u.alive && !u.fled, x=sx(alive?u.x:f.x), y=sy(alive?u.y:f.y);
+          const m=f.mark, d=2*R(u);
+          if(cuts(m) && !m.large) slash(c,m,x,y+d*.32,d*1.65,d,p);
+          else {
+            const size=d*(m.large ? 2.25 : 1.5);
+            floorTile(c,clips[m.accent || m.form]/4,x,y,size,size*.83,.85*(1-p));
+          }
+          return;
+        }
+        if(f.mark) {
+          impact(c,f.mark,sx(f.x),sy(f.y),f.r,p);
+          return;
+        }
         const g = Math.min(1, p / 0.15), e = 1 - (1 - g) * (1 - g), k = 0.45 + 0.55 * e;
         c.beginPath(); c.ellipse(sx(f.x), sy(f.y), f.r * PSX * k, f.r * PSY * k, 0, 0, Math.PI * 2);
         c.fillStyle = rgba(f.color, 0.2 * (1 - p)); c.fill();
@@ -924,6 +1175,23 @@ const BattleSym = (() => {
         c.beginPath(); c.moveTo(x0 + ((x1 - x0) / d) * R(u), y0 + ((y1 - y0) / d) * R(u)); c.lineTo(x1 - ((x1 - x0) / d) * R(tg), y1 - ((y1 - y0) / d) * R(tg)); c.stroke();
       });
 
+      // Draw overhead spells under counters, names and health bars.
+      const showSky=!calm && skySheet?.naturalWidth;
+      for(const f of st.fx) {
+        if(f.kind!=='fall' || st.over) continue;
+        const p=(st.t-f.at)/f.skill.fall;
+        if(p<0 || p>=1-1e-8) continue;
+        const x=sx(f.x), y=sy(f.y), r=f.skill.aoe;
+        const m=signature(f.caster,f.skill);
+        // The landing marker never follows a unit or expands beyond the actual radius.
+        floorTile(c,clips[m.form]/4,x,y,2*r*PSX,2*r*PSY,.22+.27*p);
+        if(skySheet?.naturalWidth) fallingRock(c,m,f.skill,x,y,Math.max(0,y-PITCH.y-5),p,calm?1:Math.floor(p*8)%4,calm);
+      }
+      if(showSky) for(const s of st.shots){
+        const m=shotMarks.get(s);
+        if(m?.sky!=null && s.sx!=null) flight(c,s,m,sy,clock);
+      }
+
       // 돌진 선, 근접 타격선, 흡혈 선
       fxs.forEach((f) => {
         const p = (clock - f.t0) / f.dur;
@@ -931,9 +1199,14 @@ const BattleSym = (() => {
         if (f.kind === 'dash') {
           const x0 = sx(f.x0), y0 = sy(f.y0), x1 = sx(f.x), y1 = sy(f.y);
           if (Math.hypot(x1 - x0, y1 - y0) < 6) return;
-          c.globalAlpha = 1 - p; c.setLineDash([7, 5]);
-          arrow(c, x0, y0, x1, y1, 3, SIDE[f.side].light, 11);
-          c.setLineDash([]); c.globalAlpha = 1;
+          const angle=Math.atan2(y1-y0,x1-x0);
+          const len=Math.hypot(x1-x0,y1-y0);
+          const step=Math.min(28,len);
+          for(let i=0;i<3;i++){
+            const t=Math.min(1,p*1.6)-i*step*.55/len;
+            if(t<0)break;
+            tile(c,clips.gale+Math.min(3,Math.floor(p*4)),x0+(x1-x0)*t,y0+(y1-y0)*t,step,13,(1-p)*(.8-i*.18),angle);
+          }
         } else if (f.kind === 'strike') {
           const a = f.a, b = f.b, x0 = sx(a.x), y0 = sy(a.y), x1 = sx(b.x), y1 = sy(b.y), d = Math.hypot(x1 - x0, y1 - y0) || 1;
           c.strokeStyle = rgba(p < 0.3 ? '#ffffff' : SIDE[f.side].light, 0.9 * (1 - p)); c.lineWidth = 3; c.lineCap = 'round';
@@ -960,6 +1233,7 @@ const BattleSym = (() => {
         return u.face > 0 ? 0 : Math.PI;
       };
       live.forEach((u) => {
+        if (st.armySize && !u.captain) return;
         const v = vel.get(u), x = sx(u.x), y = sy(u.y), r = R(u) + 4;
         const spd = v ? Math.hypot(v[0] * PSX, v[1] * PSY) / DT : 0;   // 화면 px/초
         const routed = u.g.routed, kiting = u.run != null;
@@ -991,9 +1265,9 @@ const BattleSym = (() => {
         const k = clamp(u.hp / u.maxHp, 0, 1), hr = r + (shape === 'circle' ? 2.5 : shape === 'diamond' ? 4.5 : 3.5);
         c.lineWidth = 3.5; c.strokeStyle = 'rgba(0,0,0,0.6)';
         c.beginPath(); c.arc(x, y, hr, 0, Math.PI * 2); c.stroke();
-        if (k > 0) { c.strokeStyle = hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
+        if (k > 0) { c.strokeStyle = st.armySize ? SIDE[u.side].main : hpColor(k); c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, hr, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); c.stroke(); }
         // 몸. 상징물(직업·고유 직업·적)이 있으면 어두운 몸 + 세력 색 테두리 + 상징물, 단계 점(상급 1·최종 2). 없으면(그림 없음) 부대 색 + 역할 기호
-        const em = emblemOf(u);
+        const em = u.engine ? null : emblemOf(u);
         const eK = shape === 'circle' ? 1.9 : shape === 'diamond' ? 1.75 : 1.8;
         const ePx = em ? Math.round(r * eK * scale) : 0, eCv = em ? emblemCanvas(em.id, em.i, ePx) : null;
         bodyPath(c, shape, x, y, r);
@@ -1014,8 +1288,13 @@ const BattleSym = (() => {
         if (eCv) {
           drawBodyEmblem(c, eCv, shape, x, y, r, eK);
           for (let i = 0; i < em.tier; i++) { const px = x + (i - (em.tier - 1) / 2) * 5; c.fillStyle = GOLD; c.strokeStyle = DARK; c.lineWidth = 1; c.beginPath(); c.arc(px, y + r + 0.5, 1.9, 0, Math.PI * 2); c.fill(); c.stroke(); }
+        } else if (u.engine) {
+          c.save(); c.font='bold 14px sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+          c.fillStyle='#fff2bd'; c.fillText(u.engine==='ram'?'차':'투',x,y); c.restore();
         } else glyph(c, roleOf(u), x, y, r, angOf(u));
-        if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, GOLD);
+        if (u.warElite) eliteBadge(c,x-r*0.8,y-r*0.8,u.look.master);
+        if (u.commander) star(c,x+r*0.78,y-r*0.82,7,GOLD);
+        else if (u.captain) star(c, x + r * 0.78, y - r * 0.82, u.boss ? 6 : 5, st.fronts?'#eee':GOLD);
         // MOR: ☆ 지휘를 이은 사람 — 대장이 쓰러진 무리에서 지휘를 이은 사람(기사단 전법) 또는 서 있는 부관 (사기 규칙 전투만, 빈 별)
         else if (st.mor && commandsNow(u)) star(c, x + r * 0.78, y - r * 0.82, 5, GOLD, true);
         // 부관: 체력 고리 바깥의 은색 이중 테두리 (대리 부관은 점선)
@@ -1066,44 +1345,40 @@ const BattleSym = (() => {
         chipBoxes.push({ x: left, y: cy - chipS / 2, w, h: chipS });
       });
 
-      // 투사체: 점 + 꼬리
-      st.shots.forEach((s) => {
-        const p = shotTrail.get(s), col = s.heal ? HEAL : SHOT_COLOR[s.kind] || '#ffffff';
-        if (p && p.length >= 4) {
-          const n = p.length / 2;
-          c.lineCap = 'round';
-          for (let i = 1; i < n; i++) {
-            c.strokeStyle = rgba(col, 0.75 * (i / n)); c.lineWidth = s.meteor ? 4 : 2.5;
-            c.beginPath(); c.moveTo(sx(p[i * 2 - 2]), sy(p[i * 2 - 1] + 9)); c.lineTo(sx(p[i * 2]), sy(p[i * 2 + 1] + 9)); c.stroke();
-          }
+      // Keep the missile tip on its simulation trajectory. Trails are painted into the tile.
+      for (const s of st.shots) {
+        const m=shotMarks.get(s);
+        if(showSky && m?.sky!=null && s.sx!=null) continue;
+        const angle=Math.atan2((s.to.y-s.y-9)*PSY,(s.to.x-s.x)*PSX);
+        const size=m?.large ? 32 : m?.rich ? 24 : m?.mage ? 21 : 17;
+        if(!calm && s.kind==='arrow' && s.sk?.hits>1 && s.sx!=null){
+          const d=Math.hypot(s.x-s.sx,s.y-s.sy);
+          const t=d/(d+Math.hypot(s.to.x-s.x,s.to.y-s.y-9)||1);
+          const lift=Math.min(16,Math.max(0,sy(s.y+9)-PITCH.y-4))*4*t*(1-t);
+          tile(c,projectile(s,m),sx(s.x),sy(s.y+9)-lift,size,size,.93,
+            angle+Math.sign(Math.cos(angle))*(t-.5)*.8);
+          continue;
         }
-        const x = sx(s.x), y = sy(s.y + 9), rr = s.meteor ? 5.5 : 3.5;
-        c.fillStyle = col; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, rr * 0.45, 0, Math.PI * 2); c.fill();
-      });
+        tile(c,projectile(s,m),sx(s.x)-Math.cos(angle)*size*.27,sy(s.y+9)-Math.sin(angle)*size*.27,size,size,1,angle);
+      }
 
-      // 맞은 자리 불꽃, 치유 +, 쓰러짐 고리, 시전 파동
+      // 맞은 자리 불꽃, 치유 +, 쓰러짐 고리
       fxs.forEach((f) => {
         const p = (clock - f.t0) / f.dur;
         if (p < 0 || p >= 1) return;
         if (f.kind === 'hit') {
-          const x = sx(f.x), y = sy(f.y), r0 = f.big ? 6 : 3, r1 = r0 + (f.big ? 9 : 5) * p;
+          const x = sx(f.x), y = sy(f.y), r0 = f.big ? 5 : 3, r1 = r0 + (f.big ? 5 : 3) * p;
           c.strokeStyle = rgba(f.big ? '#ffe680' : '#ffffff', 1 - p); c.lineWidth = f.big ? 2.5 : 1.8; c.lineCap = 'round';
           c.beginPath();
           for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); }
           c.stroke();
         } else if (f.kind === 'flash') {
-          // 큰 타격·궁극기의 고리 섬광: 흰 원판이 번쩍 → 굵은 고리가 빠르게 퍼지며 가늘어진다 (궁극기는 금색 두 겹)
-          const u = f.u, on = u && u.alive && !u.fled, x = sx(on ? u.x : f.x), y = sy(on ? u.y : f.y), r = (u ? R(u) : f.r) + 2;
-          const reach = f.ult ? 46 : 16;
-          if (p < 0.2) { c.fillStyle = rgba('#ffffff', (f.ult ? 0.55 : 0.45) * (1 - p / 0.2)); c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fill(); }
-          (f.ult ? [0, 0.18] : [0]).forEach((d) => {
-            const q = (p - d) / (1 - d);
-            if (q <= 0) return;
-            const eq = 1 - (1 - q) * (1 - q);
-            c.strokeStyle = rgba(q < 0.25 ? '#ffffff' : f.color, 0.95 * (1 - q)); c.lineWidth = (f.ult ? 6 : 4) * (1 - q) + 1;
-            c.beginPath(); c.arc(x, y, r + eq * reach, 0, Math.PI * 2); c.stroke();
-          });
+          // Keep the centre clear even when many units take damage together.
+          const u=f.u, on=u && u.alive && !u.fled;
+          const x=sx(on?u.x:f.x), y=sy(on?u.y:f.y), r=(u?R(u):f.r)+2;
+          c.strokeStyle=rgba(f.color,.74*(1-p));
+          c.lineWidth=1+1.6*(1-p);
+          c.beginPath(); c.arc(x,y,r+8*p,0,2*Math.PI); c.stroke();
         } else if (f.kind === 'heal') {
           const x = sx(f.x) + 8, y = sy(f.y) - 10 - p * 12, s = 5;
           c.globalAlpha = 1 - p;
@@ -1115,15 +1390,6 @@ const BattleSym = (() => {
         } else if (f.kind === 'down') {
           c.strokeStyle = rgba('#ffffff', 0.7 * (1 - p)); c.lineWidth = 2;
           c.beginPath(); c.arc(sx(f.x), sy(f.y), f.r + 4 + p * 14, 0, Math.PI * 2); c.stroke();
-        } else if (f.kind === 'pulse') {
-          const u = f.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : f.x), y = sy(alive ? u.y : f.y), r = R(u);
-          const rings = f.major ? [0, 0.22] : [0];
-          rings.forEach((d) => {
-            const q = (p - d) / (1 - d);
-            if (q <= 0) return;
-            c.strokeStyle = rgba(f.color, 0.95 * (1 - q)); c.lineWidth = (f.major ? 4 : 3) * (1 - q) + 1;
-            c.beginPath(); c.arc(x, y, r + 4 + q * (f.major ? 34 : 22), 0, Math.PI * 2); c.stroke();
-          });
         }
       });
 
@@ -1131,38 +1397,6 @@ const BattleSym = (() => {
       const placed = [];
       const overlaps = (b) => placed.some((o) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y);
       const overlapArea = (b) => placed.reduce((t, o) => t + Math.max(0, Math.min(b.x + b.w, o.x + o.w) - Math.max(b.x, o.x)) * Math.max(0, Math.min(b.y + b.h, o.y + o.h) - Math.max(b.y, o.y)), 0);
-      // 궁극기 띠 (P3)의 자리: 머리띠 바로 아래, 가장 최근 것 하나. 부대 이름표·스킬 이름표보다 먼저 자리를 잡아 이름표가 띠 밑에 깔리지 않게 한다 (그리기는 이름표 뒤)
-      // Q78: 바꿔 끼우지 않고 줄 세운다 — 띠 자리 둘, 띄운 띠는 적어도 BAN_MIN(연출 시계 2.0 ≈ 1배속 1.5초) 남는다.
-      // 자리가 차 있으면 새 궁극기는 기다렸다가 가장 오래 뜬 띠(BAN_MIN 지난 것)의 자리에 뜬다. 기다리는 띠는 둘까지 (넘치면 가장 오래 기다린 것을 뺀다).
-      // 토벌전에서 오르가의 띠가 0.23초 만에 브로크의 띠로 바뀌어 읽히지 않았다. 일반 기술 이름표는 그대로
-      banners = banners.filter((b) => (b.shownAt == null ? clock - b.t0 < b.dur + BAN_MIN : clock - b.shownAt < b.dur)); // 그림 보기 동안 쌓인 띠는 뒤늦게 띄우지 않는다 (기다림은 길어야 BAN_MIN 남짓)
-      {
-        let showing = banners.filter((b) => b.shownAt != null);
-        const waiting = banners.filter((b) => b.shownAt == null);
-        while (waiting.length > BAN_SLOTS) banners.splice(banners.indexOf(waiting.shift()), 1);
-        while (waiting.length) {
-          const used = new Set(showing.map((b) => b.slot));
-          let slot = [0, 1].find((q) => !used.has(q));
-          if (slot == null) {
-            const old = showing.reduce((a, b) => (b.shownAt < a.shownAt ? b : a));
-            if (clock - old.shownAt < BAN_MIN) break;
-            banners.splice(banners.indexOf(old), 1);
-            showing = showing.filter((b) => b !== old);
-            slot = old.slot;
-          }
-          const b = waiting.shift();
-          b.shownAt = clock; b.slot = slot;
-          showing.push(b);
-        }
-      }
-      const bans = banners.filter((b) => b.shownAt != null), banSize = Math.round(17 * big), banY = HEAD_H + 22;
-      const banYOf = (b) => banY + b.slot * (banSize + 10);
-      bans.forEach((b) => {
-        c.font = `bold ${banSize}px ${FONT}`;
-        const bw = c.measureText(b.text).width + 10, bh = banSize + 6, yy = banYOf(b);
-        placed.push({ x: CW / 2 - bw / 2 - 4, y: yy - bh / 2 - 2, w: bw + 8, h: bh + 4 });
-      });
-
       // 이름표가 기호를 덮지 않게: 자리 후보마다 다른 이름표·기호와 겹친 넓이를 재어 가장 덜 겹치는 자리 (첫 후보 = 덩어리 뒤쪽)
       // Q70: 상자는 체력 고리(우두머리는 금 테두리)까지 — 이름표가 고리 위에 얹혀 피해 숫자·고리·이름이 한자리에 몰리지 않게
       const ringOf = (u) => { const sh = shapeOf(u); return R(u) + (sh === 'circle' ? 4.5 : sh === 'diamond' ? 6.5 : 8); };
@@ -1183,6 +1417,7 @@ const BattleSym = (() => {
       });
       groupInfo.forEach((A) => {
         const g = A.g;
+        if (st.armySize && !g.player && !g.rivalGuild && !g.landmark && !g.tbHero) return;
         let nm = shortName.get(g.id) || fullName(g);
         // 좁은 화면에 아군 부대가 셋 이상(최종 결전 토벌전 등)이면 「… 용병단」을 줄인다 — 현황판에 온 이름이 있다
         if (big > 1 && g.side === 0 && nAlly >= 3) nm = nm.replace(/\s*용병단$/, '') || nm;
@@ -1223,7 +1458,7 @@ const BattleSym = (() => {
       // 간부 이름 (Q70): 무리 이름에 들지 않은 이름 있는 간부(최종 결전 토벌전 「재앙에 합류한 간부」 — 셋이 한 무리)는 기호마다 이름을 작게 단다.
       // 기호 아래 → 위 → 옆 가운데 덜 겹치는 자리. 무리 구조·전투는 그대로 (그리기만)
       live.forEach((u) => {
-        if (!(u.kingCal && u.king != null && u.named) || u.g.name.includes(u.named)) return;
+        if (!(u.general || (u.kingCal && u.king != null && u.named)) || u.g.name.includes(u.named)) return;
         const size = Math.round(11 * big), r = ringOf(u), x = sx(u.x), y = sy(u.y);
         c.font = `bold ${size}px ${FONT}`;
         const w = c.measureText(u.named).width + 10, h = size + 6;
@@ -1240,7 +1475,7 @@ const BattleSym = (() => {
       });
       // 궁극기 판 섬광: 판 전체가 0.3초 옅은 금빛으로 번쩍 (움직임 줄이기에서는 없음)
       const fa = clock - flashT;
-      if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.16 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
+      if (!calm && fa >= 0 && fa < 0.3) { c.fillStyle = rgba('#ffe9a0', 0.08 * (1 - fa / 0.3)); c.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h); }
 
       // 피해·치유 숫자 (12-07): 맞은 기호 머리 위에서 톡 튀어 올라 천천히 뜨다가 옅어진다. 이름표·기호 위에 얹는다
       // 보통 피해 흰색(아군이 받은 피해는 분홍), 치명은 크고 주황 금색 + 작은 「치명」, 치유 초록 「+n」, 빗나감·회피는 작은 회색 글자
@@ -1280,27 +1515,30 @@ const BattleSym = (() => {
       }
       c.restore();   // 판 자르기 끝
 
-      // 스킬 이름표: 시전자 위에 떠올랐다 사라진다. 큰 기술(대장·특별 용병·우두머리)은 크고 금색
+      // 대장·부관 특기 이름표는 시전자 위에 떠올랐다 사라진다.
       tags = tags.filter((L) => clock - L.t0 < L.dur);
-      // 궁극기 이름표는 자기 띠가 떠 있는 동안 숨긴다 (띠가 같은 것을 말한다)
-      const shown = tags.filter((L) => !(L.ban && bans.includes(L.ban)));
+      const shown = tags.slice();
+      if (st.armySize) shown.sort((a,b)=>Number(!!a.u.g.player)-Number(!!b.u.g.player));
       // 좁은 화면: 스킬 이름표는 셋까지 (큰 기술 먼저, 그다음 최근 것) — 토벌전처럼 아군이 몰리면 이름표 넷 다섯이 덩어리를 덮었다 (12-05 검토)
-      // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (2초 → 1.3초) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
+      // Q70: 넓은 화면(판 위 이름표)은 넷까지 (같은 순서). 셋 이상 떠 있으면 먼저 뜬 이름표는 빨리 옅어진다 (기본 시간의 80%) — 지역 보스 판 교전부에서 이름표·숫자·고리가 한자리에 쌓였다
       // 넓은 화면에는 판 아래 기술 이름 줄이 없다: 다섯째부터는 가장 먼저 뜬 이름표가 일찍 지는 것이다 (이미 떠 있던 것 — 새 기술 이름은 늘 보인다)
-      const tagCap = big > 1 ? 3 : 4;
-      const keep = new Set([...shown.filter((L) => L.major).slice(-tagCap), ...shown.filter((L) => !L.major).reverse()].slice(0, tagCap));
-      const crowd = [...keep].filter((L) => !L.ban).sort((p, q) => q.t0 - p.t0).slice(2);   // 가장 최근 둘을 뺀 나머지
+      const tagCap = st.armySize ? 3 : big > 1 ? 3 : 4;
+      const keep = new Set(shown.slice(-tagCap));
+      const crowd = [...keep].sort((p, q) => q.t0 - p.t0).slice(2);
       // 좁은 화면은 판 위가 아니라 판 아래 줄에 (12-06) — 아래 「기술 이름 줄」
       tagBoxes = [];
       if (!strip) shown.forEach((L) => {
         if (!keep.has(L)) return;
-        const dur = crowd.length && crowd.includes(L) ? Math.min(L.dur, 1.3) : L.dur;
+        const dur = crowd.length && crowd.includes(L) ? L.dur * 0.8 : L.dur;
         const age = clock - L.t0, a = age < dur * 0.7 ? 1 : 1 - (age - dur * 0.7) / (dur * 0.3);
         if (a <= 0) return;
         const u = L.u, alive = u.alive && !u.fled, x = sx(alive ? u.x : L.x), y0 = sy(alive ? u.y : L.y);
         const size = Math.round((L.major ? 16 : 14) * big);
         c.font = `bold ${size}px ${FONT}`;
-        const w = c.measureText(L.text).width + 10, h = size + 6;
+        const display = st.armySize && !u.g.player && !u.named
+          ? (u.side ? '적군' : '아군')+' · '+L.text
+          : L.who ? L.who+' · '+L.text : L.text;
+        const w = c.measureText(display).width + 10, h = size + 6;
         const cx = clamp(x, w / 2 + 4, CW - w / 2 - 4);
         // 자리 후보: 위로 몇 칸 → 아래로 몇 칸 → 양옆. 겹침이 없는 첫 자리, 없으면 가장 덜 겹치는 자리 (Q38: 위가 막히면 제자리로 돌아와 부대 이름을 가렸다)
         const top = HEAD_H + h / 2 + 2, bot = CH - h / 2 - 2, up = y0 - R(u) - 18 - Math.min(age, 0.4) * 14, down = y0 + R(u) + 12 + h / 2, side = w / 2 + R(u) + 10;
@@ -1326,7 +1564,7 @@ const BattleSym = (() => {
           L.off = [px - x, y - y0];
         }
         const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
-        const tb = pill(c, L.text, px, y, size, col, L.color, clamp(a, 0, 1));
+        const tb = pill(c, display, px, y, size, col, L.color, clamp(a, 0, 1));
         placed.push(tb); tagBoxes.push(tb);
       });
       c.globalAlpha = 1;
@@ -1377,14 +1615,8 @@ const BattleSym = (() => {
       label(c, '양쪽 남은 체력', CW / 2, rowB, cs, 'rgba(244,241,234,0.62)', 'center');
       }
 
-      // 궁극기 띠 (P3): 자리는 위에서 잡았다. Q78: 둘까지 (자리마다), 띄운 때부터 잰다
-      bans.forEach((b) => {
-        const age = clock - b.shownAt, a = age < b.dur * 0.75 ? 1 : 1 - (age - b.dur * 0.75) / (b.dur * 0.25);
-        pill(c, b.text, CW / 2, banYOf(b), banSize, b.side === 0 ? GOLD : '#ff9a8a', b.side === 0 ? GOLD : SIDE[1].main, clamp(a, 0, 1));
-      });
-
       // 기술 이름 줄 (좁은 화면, 12-06): 판 아래 한 줄에 오래된 것부터 왼쪽으로. 왼쪽 띠 색 = 시전자 부대 색 (판의 덩어리·현황판 색 칸과 같다).
-      // 이름 있는 인물은 「누구 기술」, 자리가 모자라면 기술 이름만, 그래도 모자라면 오래된 것부터 뺀다
+      // 폭이 부족하면 가장 최근의 시전자와 기술을 남긴다. 이전 시전은 기록에서 확인한다.
       if (strip) {
         c.fillStyle = '#0d1216'; c.fillRect(0, CH, CW, strip);
         c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(PITCH.x, CH, PITCH.w, 1);
@@ -1392,14 +1624,13 @@ const BattleSym = (() => {
         const size = 18, x0 = 52, room = CW - x0 - 6, gap = 6;
         c.font = `bold ${size}px ${FONT}`;
         let list = shown.filter((L) => !keep || keep.has(L)).sort((p, q) => p.t0 - q.t0);
-        const txt = (L, who) => (who && L.u.named ? `${L.u.named} ${L.text}` : L.text);
-        const width = (ls, who) => ls.reduce((s, L) => s + c.measureText(txt(L, who)).width + 10 + gap, -gap);
-        const who = width(list, true) <= room;
-        while (list.length > 1 && width(list, who) > room) list = list.slice(1);
+        const txt = L => (L.who || L.u.named) ? `${L.who || L.u.named} ${L.text}` : L.text;
+        const width = ls => ls.reduce((s, L) => s + c.measureText(txt(L)).width + 10 + gap, -gap);
+        while (list.length > 1 && width(list) > room) list = list.slice(1);
         let px = x0;
         list.forEach((L) => {
           const age = clock - L.t0, a = age < L.dur * 0.7 ? 1 : 1 - (age - L.dur * 0.7) / (L.dur * 0.3);
-          const t1 = txt(L, who), w = c.measureText(t1).width + 10;
+          const t1 = txt(L), w = c.measureText(t1).width + 10;
           const col = L.major && L.side === 0 ? GOLD : L.major ? '#ffd0a0' : SIDE[L.side].light;
           pill(c, t1, px + w / 2, CH + strip / 2, size, col, shade.get(gk(L.u.g)) || L.color, clamp(a, 0, 1));
           px += w + gap;
@@ -1444,7 +1675,7 @@ const BattleSym = (() => {
     sumB.textContent = '기호 설명';
     const hint = document.createElement('span');
     hint.className = 'sym-legend-hint';
-    hint.textContent = '★ 부대 대장 · 은색 겹고리 부관 · 금테 용병대장·영웅·적 장수';
+    hint.textContent = opts.fronts ? '금별 전선 지휘관 · 흰별 부대 대장 · ! 지휘 공백' : '★ 부대 대장 · 은색 겹고리 부관 · 금테 용병대장·영웅·적 장수';
     sum.append(sumB, hint);
     sum.addEventListener('click', () => { byHand = true; });
     box.append(sum);
@@ -1497,7 +1728,7 @@ const BattleSym = (() => {
     item('괴물', (c) => body(c, 'diamond', null, '#8a96a3', 6.5));
     item('금 육각형 = 보스', (c) => { body(c, 'hex', null, '#8a96a3', 6.5); bodyPath(c, 'hex', 11, 11, 9.5); c.lineWidth = 1.2; c.strokeStyle = GOLD; c.stroke(); });
     // Q78: 별은 u.captain — 무리마다 첫 유닛 (아군 용병단의 용병대장, 지원·적 무리의 우두머리). 뜻을 말로
-    item('★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
+    item(opts.fronts?'금별 = 전선 지휘관':'★ = 부대 대장', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0]); star(c, 17, 5, 4, GOLD); }, 20, mr
       ? '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원 부대·적 무리는 우두머리). 적 우두머리가 쓰러지면 적 사기가 크게 떨어집니다. 용병대장이 쓰러지면 아군 사기가 조금 더 떨어지지만, 부관이 서 있으면 부관이 지휘를 이어 대장 충격이 없고 대장이 쓰러진 몫도 절반만 떨어집니다 (지원 부대 우두머리는 보통 한 명 몫)'
       : '별: 그 부대의 대장 (아군 용병단은 용병대장, 지원 부대·적 무리는 우두머리). 대장이 쓰러지면 그 부대가 쉽게 패주합니다');
     // MOR: ☆ = 대장이 쓰러진 뒤 지휘를 이은 사람 (부관·지휘를 잇는 기술). 서 있으면 그 편은 질서 있게 후퇴한다
@@ -1506,6 +1737,7 @@ const BattleSym = (() => {
     // Q70: 금 테두리는 u.unique — 용병대장·고유 직업 영웅(muster: isCaptain || hcls)과 적의 이름 있는 장수·용사. 「고유」만으로는 대상이 안 읽혀 대상을 적는다
     item('금테 = 용병대장·영웅·적 장수', (c) => { bodyPath(c, 'circle', 11, 11, 7); c.fillStyle = SIDE[0].shades[0]; c.fill(); c.lineWidth = 2.5; c.strokeStyle = GOLD; c.stroke(); glyph(c, 'melee', 11, 11, 7, 0); });
     const aideRings = (c, dash) => { c.lineWidth = 1.2; c.strokeStyle = AIDE_SILVER; if (dash) c.setLineDash([2.5, 2.5]); [7.8, 9.8].forEach((rr) => { c.beginPath(); c.arc(11, 11, rr, 0, Math.PI * 2); c.stroke(); }); c.setLineDash([]); };
+    if (opts.elites) item('세력 정예 · 은색 상급 / 금색 최상급', c=>{eliteBadge(c,6,11,false); eliteBadge(c,16,11,true);});
     item('은색 겹고리 = 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, false); }, 20, '우리 용병단의 부관 (부관 기술을 가진 단원)');
     item('점선 겹고리 = 대리 부관', (c) => { body(c, 'circle', 'melee', SIDE[0].shades[0], 5.5); aideRings(c, true); }, 20, '부관 자리를 임시로 맡은 단원');
     // Q70: 상징물 아래 금 점 — 직업 단계(UNIT_TIERS 기본·상급·최상급): 상급 직업 1개, 최상급 직업 2개 (emblemOf 의 tier)

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="76" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="sheet" x2="0" y2="1">
+      <stop stop-color="#c08f51"/><stop offset=".13" stop-color="#eed193"/>
+      <stop offset=".28" stop-color="#f9e4b3"/><stop offset=".74" stop-color="#f6dca6"/>
+      <stop offset="1" stop-color="#b88348"/>
+    </linearGradient>
+    <g id="fold">
+      <path fill="#422410" d="M0 2H12V5H9V71H12V74H0V66H2V48H1V20H0Z"/>
+      <path fill="#be8648" d="M1 3H10V6H8V70H10V73H1V67H3V17H1Z"/>
+      <path fill="#ffe7a5" d="M2 4H8V6H5V68H7V70H3V15H2Z"/>
+      <path fill="#8b592d" d="M6 5H8V68H6Z"/>
+      <path fill="#efd296" d="M8 9H13V67H8Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sheet)" stroke="#7a4723" d="M4 5H146V71H4Z"/>
+  <path stroke="#bf8f52" fill="none" d="M12 11H138V65H12Z"/>
+  <use href="#fold"/><use href="#fold" transform="translate(150 0) scale(-1 1)"/>
+</svg>

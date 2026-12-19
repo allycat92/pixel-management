@@ -21,7 +21,7 @@ Object.assign(Game, {
   members(c) { return this.state.mercs.filter((m) => m.companyId === c.id); },
   reserve() { return this.state.mercs.filter((m) => m.companyId == null); },
   companyBusy(c) { return !!c.missionId; },
-  maxCompanies() { const B = this.facT().barracks.co; return B[0] + B[1] * this.state.facilities.barracks; },   // 1 + 사무실 단계 (js/data.js FACILITY_TUNING)
+  maxCompanies() { return facCompanies(this.facT(),this.state.facilities.barracks); },
   // 용병단 = 용병대장 1 + 부관 1 + 대원 3 (사무실 단계와 상관없다, Q1)
   unitSlots() { return 3; },
   companySize() { return 1 + 1 + this.unitSlots(); },
@@ -34,7 +34,7 @@ Object.assign(Game, {
   },
   isAide(m, c) { c = c || (m && m.companyId != null ? this.company(m.companyId) : null); return !!(c && m && this.aideOf(c) === m); },
   canAide(m) { return !!m && !this.isCaptain(m); },               // 누구나 부관 칸에 설 수 있다 (일반 대원은 대리 부관, Q2)
-  hasAideKit(m) { return !!m && !this.isCaptain(m) && (!!m.hcls || !!(m.elite && ELITE_AIDE[m.elite])); },   // 부관 키트는 특별 용병·정예만
+  hasAideKit(m) { return !!m && !this.isCaptain(m) && (!!m.officer || !!m.hcls || !!(m.elite && ELITE_AIDE[m.elite])); },   // 특별 용병·정예·정식 임명자
   // 대원 칸 (대장·부관 제외)
   unitsOf(c) { const a = this.aideOf(c); return this.members(c).filter((m) => !this.isCaptain(m) && m !== a); },
   // 이 단원이 이 용병단에 들어갈 자리 (slot: 'aide' | 'member', 없으면 빈 자리 아무 데나). 들어갈 수 없으면 이유, 있으면 null
@@ -64,6 +64,8 @@ Object.assign(Game, {
     const used = new Set([...this.state.companies, ...this.state.market].map((c) => c.name));
     let n = pick(COMPANY_NAME_A), guard = 0;
     while (used.has(`${n} 용병단`) && guard++ < 50) n = pick(COMPANY_NAME_A);
+    const base=n;
+    for(let i=2;used.has(`${n} 용병단`);i++)n=base+' 제'+i;
     return `${n} 용병단`;
   },
 
@@ -76,7 +78,7 @@ Object.assign(Game, {
       if (s.gold < cost) return this.toast('금화가 부족합니다.');
       s.gold -= cost;
     }
-    const used = new Set(s.companies.map((c) => c.color));
+    const used = new Set(this.ownCompanies().map((c) => c.color));
     const color = COMPANY_COLORS.find((c) => !used.has(c)) || pick(COMPANY_COLORS);
     // (P1.5) 비서: 창설 응집력 20 → 25/30/35 (s.staff 판만)
     const co = { id: s.nextId++, own: true, name: this.uniqueCompanyName(), color, leaderId: null, aideId: null, cohesion: s.staff ? 20 + this.staffFx('secretary', 'found') : 20, wins: 0, losses: 0, missionId: null };
@@ -163,7 +165,9 @@ Object.assign(Game, {
     const lead = this.leadOf(l), k = this.leadScale(l);
     const vsCal = lead.vsCalamity && contract && (this.isCalamity(contract.target) || contract.boss || contract.final) ? lead.vsCalamity : 0;
     const v = 1 + Math.min(l.level, this.lvT().leadCap ?? CAPTAIN_CAP) * 0.004 + ((lead.power || 0) + ((type && lead.types && lead.types[type]) || 0) + vsCal) * k;
-    return hc ? v * hc.mul : v;
+    const experience = this.commandExperience(l) + this.liaisonBonus(c, ms);
+    const advisor = this.yearTurns && this.state.alumni?.some(a => a.duty === '고문') ? 2 : 0;
+    return (hc ? v * hc.mul : v) * (1 + (experience + advisor) / 100);
   },
   // 영웅 개편 판의 2장 지휘 보조 (굴림): 2장 이상 영웅이 함께 출격하면 ×1.03, 그 영웅의 장기 의뢰면 +0.02. 대장 없는 출격 0.85 → 0.92 (오스윈 0.95).
   // 같은 용병단에 둘이면 큰 것 하나. 없으면 null
@@ -341,6 +345,7 @@ Object.assign(Game, {
     return null;
   },
 
+  companyTerm() { return this.yearTurns ? 4 : EXT_TERM_DAYS; },
   contractCompany(id) {
     const s = this.state;
     const c = s.market.find((x) => x.id === id);
@@ -348,7 +353,7 @@ Object.assign(Game, {
     if (s.gold < c.signFee) return this.toast('금화가 부족합니다.');
     s.gold -= c.signFee;
     s.market = s.market.filter((x) => x.id !== id);
-    c.contractEnd = s.day + EXT_TERM_DAYS;
+    c.contractEnd = s.day + this.companyTerm();
     c.paysLeft = EXT_TERM_DAYS / 7;   // COST: 이 계약으로 낼 주간 유지비 횟수 (4) — 정산마다 하나씩 줄고, 0 이면 더 내지 않는다
     s.companies.push(c);
     this.log(`외부 용병단 「${c.name}」${josa(c.name, '과', '와')} 4주 계약을 맺었습니다. (계약금 -${c.signFee}, 주간 유지비 ${c.upkeep}, 보상 몫 ${c.share}%)`, 'good');
@@ -364,7 +369,7 @@ Object.assign(Game, {
     if (s.gold < cost) return this.toast('금화가 부족합니다.');
     s.gold -= cost;
     c.paysLeft = this.upkeepPaysLeft(c) + EXT_TERM_DAYS / 7;   // COST: 남은 횟수 + 4 (만료 뒤 임무 중 재계약이면 0 + 4) — 새 계약과 같은 셈
-    c.contractEnd = Math.max(c.contractEnd, s.day) + EXT_TERM_DAYS;
+    c.contractEnd = Math.max(c.contractEnd, s.day) + this.companyTerm();
     c.loyalty = Math.min(100, c.loyalty + 5);
     this.log(`「${c.name}」${josa(c.name, '과', '와')} 재계약했습니다. (-${goldNum(cost)} 금화)`);
     this.saveManagement();
@@ -393,12 +398,12 @@ Object.assign(Game, {
   // 앞으로 낼 유지비 정산일 (오늘 뒤 ~ 만료일, 남은 횟수까지) — 계약 화면의 「남은 유지비 n회 · 마지막 d일」
   upkeepDays(c) {
     const out = [], cap = c.paysLeft == null ? Infinity : c.paysLeft;
-    for (let d = this.nextPaydayDay(); d <= c.contractEnd && out.length < cap; d += 7) out.push(d);
+    for (let d = this.nextPaydayDay(); d <= c.contractEnd && out.length < cap; d += this.yearTurns ? 1 : 7) out.push(d);
     return out;
   },
   upkeepPaysLeft(c) { return this.upkeepDays(c).length; },
   // 지금 4주 계약을 맺으면 유지비를 낼 날 (시장 카드)
-  upkeepDaysIfSigned() { const out = []; for (let d = this.nextPaydayDay(); out.length < EXT_TERM_DAYS / 7; d += 7) out.push(d); return out; },
+  upkeepDaysIfSigned() { const out = []; for (let d = this.nextPaydayDay(); out.length < EXT_TERM_DAYS / 7; d += this.yearTurns ? 1 : 7) out.push(d); return out; },
   // 만료된 대기 외부 용병단을 내보낸다 (날마다 — 정산일은 weeklyCompanies 에서 정산 뒤). 출격 중이면 돌아온 날
   expireCompanies() {
     this.extCompanies().forEach((c) => {

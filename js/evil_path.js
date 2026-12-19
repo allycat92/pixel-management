@@ -79,7 +79,7 @@ Object.assign(Game, {
     s.pendingReports.push({ special: 'news', title: '추종 세력과 접촉', factions: [], text });
   },
   oathSeals() {
-    return WORLD.seals.filter((seal) => seal.grade === 'great' && !this.calamitySlain(seal.holds));
+    return this.sealCatalog().filter((seal) => seal.grade === 'great' && !this.calamitySlain(seal.holds));
   },
   calamitySlain(key) {
     const s = this.state;

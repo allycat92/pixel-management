@@ -521,18 +521,20 @@ const WorldMap = (() => {
         else px(ctx, X - 1, Math.round(Y - top - 4), 3, 3, '#ef6a6a');
       }
     });
-    // 출격 중인 용병단 (본부 → 목적지 → 본부)
-    const home = homeProvince();
-    s.missions.forEach((mi, i) => {
+    // 출격 중인 용병단 (주둔지 → 목적지 → 주둔지)
+    s.missions.forEach((mi, index) => mi.units.forEach((unit, offset) => {
+      const co=Game.company(unit.companyId);
+      if(!co)return;
+      const home=Game.stationOf(co),i=index+offset;
       const [hx, hy] = PROVINCES[home].pos, [tx, ty] = PROVINCES[mi.contract.province].pos;
-      const total = Math.max(1, mi.returnDay - mi.startDay);
-      let p = clamp((s.day - mi.startDay + 0.5) / total, 0, 1);
+      const years=mi.returnDay-mi.startDay;
+      const total=Math.max(1,Game.yearTurns?4*years+(mi.returnSeason??0)-(mi.startSeason??0):years);
+      let p=clamp((total-Game.turnsLeft(mi)+0.5)/total,0,1);
       p = p < 0.5 ? p * 2 : (1 - p) * 2;
       if (mi.contract.province === home) p = 0.5;
       const x = sx(hx + (tx - hx) * p) + (i % 3) * 4 - 4, y = sy(hy + (ty - hy) * p) - 4 - (i % 2) * 3;
-      const co = Game.company(mi.units[0].companyId);
-      if (co) ctx.drawImage((Sprites.flagArt && Sprites.flagArt(co.color, '#e8e4d8', 1, true)) || Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
-    });
+      ctx.drawImage((Sprites.flagArt && Sprites.flagArt(co.color, '#e8e4d8', 1, true)) || Sprites.flag(co.color, '#e8e4d8', 1, 2), Math.round(x - 4), Math.round(y - 10 + (Math.floor(now / 300 + i) % 2)));
+    }));
     // 지역 이름 (전체 보기), 지방 이름 (확대했을 때 모두, 아니면 마우스를 올린 곳·선택한 곳만)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -563,6 +565,10 @@ const WorldMap = (() => {
   // 지도 풍선 글: 지방 이름 · 주인, 고개, 명소 (이름과 지금 효과)
   function tipOf(k) {
     const P = PROVINCES[k], o = Game.owner(k), lines = [`${P.name} — ${FACTIONS[o].name}`];
+    if(Game.yearTurns && (Game.state.branches[k] || k===homeProvince())){
+      const available=Game.state.companies.filter(co=>Game.stationOf(co)===k&&!co.missionId);
+      lines.push(Game.postName(k)+' · 대기 '+available.length+'부대 · 눌러서 관리');
+    }
     const pass = (WORLD.passes || []).find((pz) => pz.province === k);
     if (pass) lines.push(`▲ ${pass.name}`);
     if (Game.capRumorMapLines) Game.capRumorMapLines(k).forEach((t) => lines.push(t));   // CR: 대장 소문 (지방 칸과 같은 글)
@@ -626,7 +632,7 @@ const WorldMap = (() => {
     cvs.addEventListener('click', (e) => {
       const p = at(e);
       if (!p) { if (zoom) { zoom = null; draw(ctx, performance.now()); } return; }
-      if (!zoom) zoomTo(p);
+      if (!zoom && !(Game.yearTurns && (Game.state.branches[p] || p===homeProvince()))) zoomTo(p);
       selected = p; onSelect(p);
       draw(ctx, performance.now());
     });

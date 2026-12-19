@@ -44,7 +44,7 @@ function check(label, run) {
   }
 }
 
-const quick = [['content_integrity_test.js'], ['all_switches_test.js'], ['evil_path_test.js'], ['cap_pool_test.js'], ['cap_rumor_test.js'], ['scout_test.js'], ['save_compat_test.js'], ['sponsor_roll_test.js'], ['run_codex_test.js'], ['war_chest_test.js']];
+const quick = [['year_test.js'], ['guild_years_test.js'], ['guild_chapters_test.js'], ['guild_era_test.js'], ['army_test.js'], ['career_test.js'], ['content_integrity_test.js'], ['all_switches_test.js'], ['evil_path_test.js'], ['cap_pool_test.js'], ['cap_rumor_test.js'], ['scout_test.js'], ['save_compat_test.js'], ['sponsor_roll_test.js'], ['run_codex_test.js'], ['war_chest_test.js']];
 const extra = [['morale_test.js', '--bot'], ['endings.js'], ['battle.js', '100']];
 const sim = file => 'tools/sim/' + file;
 const files = ['js', 'js/worlds'].flatMap(dir =>
@@ -72,8 +72,11 @@ function digest(label, settings, expected) {
 quick.forEach(test);
 const off = JSON.stringify({ on: false });
 const legacy = { SIM_PACE_KNOBS: off, SIM_UNIT_KNOBS: off, SIM_SCOUT_KNOBS: off, SIM_MERIT_KNOBS: off };
-digest('legacy pool off', { ...legacy, SIM_CAPPOOL_KNOBS: off }, 'f8b2beb949f935df0053e8a39aeb1799');
-digest('legacy pool on', { ...legacy, SIM_CAPPOOL_KNOBS: JSON.stringify({ on: true }) }, '93523d6c9e9b0f677845b4ee4df82381');
-digest('default', {}, 'c6166b07955a937bacbc395bb5c5d83b');
+digest('pre-wear legacy pool off', { ...legacy, SIM_LEGACY_CAREERS: '1', SIM_CAPPOOL_KNOBS: off }, 'f8b2beb949f935df0053e8a39aeb1799');
+digest('pre-wear legacy pool on', { ...legacy, SIM_LEGACY_CAREERS: '1', SIM_CAPPOOL_KNOBS: JSON.stringify({ on: true }) }, '93523d6c9e9b0f677845b4ee4df82381');
+digest('pre-wear default', { SIM_LEGACY_CAREERS: '1' }, 'c6166b07955a937bacbc395bb5c5d83b');
+digest('legacy pool off', { ...legacy, SIM_CAPPOOL_KNOBS: off }, 'c098edfef444e8fe0e4643483ffbadf4');
+digest('legacy pool on', { ...legacy, SIM_CAPPOOL_KNOBS: JSON.stringify({ on: true }) }, '746eaa4b261a4a3838c741d7e2ea7378');
+digest('default', {}, '396fa88f8bdb426a1112affaac4d179c');
 if (mode === '--full') extra.forEach(test);
 console.log('verify_all: ' + passed + '/' + total + ' ok (' + elapsed(started) + ')');
